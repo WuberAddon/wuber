@@ -1,0 +1,2957 @@
+-- Module: FX.Living.Motion
+-- Purpose: Flat phone-style living motion effects (8 per-skin panel materials, liquid button fills,
+--   breathing/sweeping CTA glow, animated borders, spinning portal swirl, spring card slide-and-settle,
+--   rolling number counters, sliding tab underlines, Paid coin burst + flash, Ready double-flash + ring,
+--   Driver Accept spring-slam + shine, gold shimmer sweep) on ONE shared zero-GC OnUpdate driver.
+-- API: W.FX.Motion, M.AttachLiquid, M.AttachCTA, M.AttachPortalSwirl, M.AttachMaterial, M.AttachBorder,
+--   M.AttachFrame, M.AttachFlipbook, M.AttachTabUnderline, M.SpringIn, M.CountUp, M.RollCounter, M.Burst,
+--   M.PaidBurst, M.ReadyFlash, M.DriverAccept, M.AttachShimmer, M.Flash, M.StopAll, M.Refresh, M.Stats,
+--   M.CellCoords, M.MATERIAL_MODES
+-- Internals: (none)
+-- Uses: Theme.Tokens
+-- Later: (none)
+-- Events: listens On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, SETTINGS; fires (none)
+-- Standalone: no
+-- Test: tests/fx/living_fx_test.lua
+-- From: new (living-themes)
+--
+-- Performance & safety contract:
+--   - Zero per-frame table, string, or closure allocations.
+--   - ONE shared driver frame (created hidden) that hides completely when nothing moves.
+--   - Nothing animates while hidden, in combat (InCombatLockdown()), or with Reduce Motion on.
+--   - NEVER Scale-animates any frame (only Alpha, SetPoint offset, SetRotation, SetTexCoord, Width/Height).
+--   - Nil-safe for /reload before TOC reload.
+
+local _, W = ...
+local Mod = W.Module("FX.Living.Motion", { "Theme.Tokens" })
+local T = W.Theme or {}
+local FX = W.FX
+if not FX then
+	FX = {}
+	W.FX = FX
+end
+
+local M = {}
+FX.Motion = M
+
+local SKIN_DIR = "Interface\\AddOns\\Wuber\\Media\\skins\\"
+local SHEET = SKIN_DIR .. "particles_sheet"
+local TEX = {
+	liquidWave = SKIN_DIR .. "liquid_wave_mask",
+	liquidBody = SKIN_DIR .. "liquid_fill_body",
+	shimmer = SKIN_DIR .. "shimmer_sweep",
+	ctaBorder = SKIN_DIR .. "cta_border_sweep",
+	borderGlow = SKIN_DIR .. "skin_border_glow",
+	borderRunner = SKIN_DIR .. "border_runner",
+	glowHalo = SKIN_DIR .. "glow_halo",
+	portalOuter = SKIN_DIR .. "portal_swirl_outer",
+	portalInner = SKIN_DIR .. "portal_swirl_inner",
+	portalCore = SKIN_DIR .. "portal_core_glow",
+	readyRing = SKIN_DIR .. "ready_ring",
+	expandingRing = SKIN_DIR .. "expanding_ring",
+	coinBurst = SKIN_DIR .. "coin_burst_sheet",
+	readyFlash = SKIN_DIR .. "ready_flash_sheet",
+	driverAccept = SKIN_DIR .. "driver_accept_sheet",
+	sheet = SHEET,
+	matArcane = SKIN_DIR .. "mat_arcane_plasma",
+	matFel = SKIN_DIR .. "mat_fel_fire",
+	matGold = SKIN_DIR .. "mat_liquid_gold",
+	matMolten = SKIN_DIR .. "mat_molten_rock",
+	matFrost = SKIN_DIR .. "mat_frost_ice",
+	matShadow = SKIN_DIR .. "mat_shadow_smoke",
+	matNeon = SKIN_DIR .. "mat_midnight_neon",
+	matDaylight = SKIN_DIR .. "mat_daylight_sun",
+	matColorblind = SKIN_DIR .. "mat_colorblind_safe",
+}
+
+-- Particle sheet cells (256x256, 4x4 grid of 64x64 cells, matching art-pipeline contract)
+local CELL = {
+	ember = 0,
+	mote = 1,
+	spark = 2,
+	streak = 3,
+	snow = 4,
+	snowDot = 5,
+	wisp = 6,
+	dust = 7,
+	coin = 8,
+	coinTilt = 9,
+	star = 10,
+	diamond = 11,
+	sunbeam = 12,
+	bubble = 13,
+	ring = 14,
+	dot = 15,
+}
+M.CELL = CELL
+
+-- Precomputed UV rects for 4x4 particle sheet (small 2px inset avoids neighbor bleed at scale 0.64/1.15)
+local SHEET_UV = {}
+local floor, sin, cos, exp, abs, min, max, pi = math.floor, math.sin, math.cos, math.exp, math.abs, math.min, math.max, math.pi
+local format, tostring, pcall, type = string.format, tostring, pcall, type
+local twoPi = pi * 2
+
+do
+	local pad = 2 / 256
+	for idx = 0, 15 do
+		local col = idx % 4
+		local row = floor(idx / 4)
+		local l = col * 0.25 + pad
+		local r = (col + 1) * 0.25 - pad
+		local t = row * 0.25 + pad
+		local b = (row + 1) * 0.25 - pad
+		SHEET_UV[idx] = { l, r, t, b }
+	end
+end
+
+function M.CellCoords(idx)
+	local uv = SHEET_UV[idx] or SHEET_UV[0]
+	return uv[1], uv[2], uv[3], uv[4]
+end
+
+---------------------------------------------------------------------------
+-- Small helpers (zero allocations on hot path)
+---------------------------------------------------------------------------
+
+local function now()
+	if GetTime then
+		local v = GetTime()
+		if type(v) == "number" then return v end
+	end
+	return 0
+end
+
+local combatFlag = false
+
+local function inCombat()
+	if combatFlag then return true end
+	if InCombatLockdown and InCombatLockdown() then return true end
+	return false
+end
+
+local function isReduced()
+	if T.ReduceMotion and T.ReduceMotion() then return true end
+	local db = W.db
+	if type(db) == "table" and db.fx == "off" then return true end
+	return false
+end
+
+local function blocked()
+	return isReduced() or inCombat()
+end
+
+local function isIntensityOff()
+	local db = W.db
+	return type(db) == "table" and db.particleIntensity == "off"
+end
+
+local function isFlipbookBlocked()
+	return blocked() or isIntensityOff()
+end
+
+local function isVisible(frame)
+	if not frame then return false end
+	if type(frame.IsVisible) == "function" then
+		local ok, v = pcall(frame.IsVisible, frame)
+		if ok then return v == true end
+	end
+	if type(frame.IsShown) == "function" then
+		local ok, v = pcall(frame.IsShown, frame)
+		if ok then return v == true end
+	end
+	return true
+end
+
+local function safeSetRotation(tex, rad)
+	if tex and type(tex.SetRotation) == "function" then
+		pcall(tex.SetRotation, tex, rad)
+	end
+end
+
+local function setA(obj, a)
+	if obj and obj.SetAlpha then obj:SetAlpha(a) end
+end
+
+local function setVC(obj, r, g, b, a)
+	if obj and obj.SetVertexColor then obj:SetVertexColor(r, g, b, a) end
+end
+
+local function safeSetClips(frame)
+	if frame and type(frame.SetClipsChildren) == "function" then
+		pcall(frame.SetClipsChildren, frame, true)
+	end
+end
+
+local function safeSetTexture(tex, path, blend, wrapH, wrapV)
+	if not tex then return end
+	if wrapH then
+		local ok = pcall(tex.SetTexture, tex, path, wrapH, wrapV or "CLAMPTOBLACKADDITIVE")
+		if not ok then pcall(tex.SetTexture, tex, path) end
+	else
+		pcall(tex.SetTexture, tex, path)
+	end
+	if blend and type(tex.SetBlendMode) == "function" then
+		pcall(tex.SetBlendMode, tex, blend)
+	end
+end
+
+local function tokenRGB(role, fbR, fbG, fbB)
+	local themeColors = T.C
+	local c = type(role) == "table" and role or (themeColors and themeColors[role])
+	if type(c) == "table" then
+		return c[1] or fbR, c[2] or fbG, c[3] or fbB
+	end
+	return fbR, fbG, fbB
+end
+
+local function clamp01(v)
+	if v < 0 then return 0 elseif v > 1 then return 1 end
+	return v
+end
+
+local function easeOutCubic(k)
+	local r = 1 - k
+	return 1 - r * r * r
+end
+
+local function frameWidth(f, fallback)
+	if f and type(f.GetWidth) == "function" then
+		local ok, w = pcall(f.GetWidth, f)
+		if ok and type(w) == "number" and w > 1 then return w end
+	end
+	return fallback or 120
+end
+
+local function frameHeight(f, fallback)
+	if f and type(f.GetHeight) == "function" then
+		local ok, h = pcall(f.GetHeight, f)
+		if ok and type(h) == "number" and h > 1 then return h end
+	end
+	return fallback or 32
+end
+
+-- Deterministic pseudo-random helper so bursts do not perturb shared math.random ride IDs
+local rngSeed = 1337
+local function nextRand()
+	rngSeed = (rngSeed * 16807) % 2147483647
+	return (rngSeed - 1) / 2147483646
+end
+
+---------------------------------------------------------------------------
+-- Shared zero-GC driver (ONE OnUpdate for all living motion)
+---------------------------------------------------------------------------
+
+local driver = nil
+local driverShown = false
+local activeList = {}
+local activeCount = 0
+local registry = setmetatable({}, { __mode = "k" }) -- all persistent handles for Refresh / Theme change
+local stepDispatch = {} -- kind -> function(h, elapsed, t) -> keepAlive (bool)
+
+local function syncDriver()
+	if not driver then return end
+	local want = activeCount > 0 and not blocked()
+	if want == driverShown then return end
+	driverShown = want
+	if want then
+		driver:Show()
+	else
+		driver:Hide()
+	end
+end
+
+local function activate(h)
+	if not h or h.active then return end
+	if not driver then
+		driver = CreateFrame("Frame", nil, UIParent)
+		driver:Hide()
+		driver:SetScript("OnUpdate", Mod.onUpdate)
+	end
+	activeCount = activeCount + 1
+	activeList[activeCount] = h
+	h.active = true
+	h.activeIdx = activeCount
+	syncDriver()
+end
+
+local function deactivate(h)
+	if not h or not h.active then return end
+	local idx = h.activeIdx
+	local last = activeList[activeCount]
+	activeList[idx] = last
+	if last then last.activeIdx = idx end
+	activeList[activeCount] = nil
+	activeCount = activeCount - 1
+	h.active = false
+	h.activeIdx = 0
+	syncDriver()
+end
+
+local function onUpdate(_, elapsed)
+	if blocked() then
+		driverShown = false
+		if driver then driver:Hide() end
+		return
+	end
+	if type(elapsed) ~= "number" or elapsed < 0 then elapsed = 0 end
+	if elapsed > 0.1 then elapsed = 0.1 end
+	local t = now()
+	local i = 1
+	while i <= activeCount do
+		local h = activeList[i]
+		local fn = h and stepDispatch[h.kind]
+		local keep = false
+		if fn then
+			keep = fn(h, elapsed, t)
+		end
+		if keep then
+			i = i + 1
+		else
+			-- Swap-remove without allocating
+			local last = activeList[activeCount]
+			activeList[i] = last
+			if last then last.activeIdx = i end
+			activeList[activeCount] = nil
+			activeCount = activeCount - 1
+			if h then
+				h.active = false
+				h.activeIdx = 0
+			end
+		end
+	end
+	if activeCount <= 0 then
+		activeCount = 0
+		driverShown = false
+		if driver then driver:Hide() end
+	end
+end
+Mod.onUpdate = onUpdate
+
+local function hookHostVisibility(h, frame)
+	if not frame or type(frame.SetScript) ~= "function" then return end
+	frame:SetScript("OnShow", function()
+		if h.onHostShow then h:onHostShow() end
+	end)
+	frame:SetScript("OnHide", function()
+		deactivate(h)
+		if h.onHostHide then h:onHostHide() end
+	end)
+end
+
+---------------------------------------------------------------------------
+-- 1. Liquid bottom-up fill on button hover/press
+---------------------------------------------------------------------------
+
+local LiquidProto = {}
+LiquidProto.__index = LiquidProto
+
+local MAX_LIQUID_STRIP = 4
+local MAX_MOMENT_SEC = 1.45
+
+local function liquidApply(h)
+	local p = h.progress
+	local hostW = frameWidth(h.host, 140)
+	local maxH = min(MAX_LIQUID_STRIP, max(1, h.maxHeight or MAX_LIQUID_STRIP))
+	local fillH = min(maxH, maxH * p)
+	if fillH < 0.5 then
+		h.body:Hide()
+		h.wave:Hide()
+		h.bodyShown = false
+		return
+	end
+	if not h.bodyShown then
+		h.body:Show()
+		h.wave:Show()
+		h.bodyShown = true
+	end
+	h.body:SetHeight(fillH)
+	setA(h.body, h.alpha * (0.42 + 0.58 * p))
+	h.wave:SetWidth(hostW)
+	if blocked() then
+		h.wave:SetPoint("BOTTOMLEFT", h.body, "TOPLEFT", 0, -2)
+		setA(h.wave, h.alpha * (p > 0.05 and p < 0.99 and 0.95 or 0.35 * p))
+		h.wave:SetTexCoord(0, 1, 0, 1)
+	else
+		local u = h.waveOffset
+		local wobbleY = -2 + sin(h.wavePhase * 3.8) * 0.5
+		if fillH + (2 + wobbleY) > MAX_LIQUID_STRIP then
+			wobbleY = MAX_LIQUID_STRIP - fillH - 2
+		end
+		h.wave:SetPoint("BOTTOMLEFT", h.body, "TOPLEFT", 0, wobbleY)
+		setA(h.wave, min(1, h.alpha * (p > 0.04 and p < 0.99 and 1.25 or 0.50 * p)))
+		h.wave:SetTexCoord(u, u + 1, 0, 1)
+	end
+end
+
+stepDispatch.liquid = function(h, elapsed)
+	if not isVisible(h.host) then
+		return false
+	end
+	local diff = h.target - h.progress
+	if abs(diff) > 0.002 then
+		local k = min(1, elapsed * h.speed)
+		h.progress = h.progress + diff * k
+		h.wobbleBoost = min(1, h.wobbleBoost + abs(diff) * elapsed * 8)
+	else
+		h.progress = h.target
+		h.wobbleBoost = max(0, h.wobbleBoost - elapsed * 2.6)
+	end
+	local spd = h.waveSpeed * (1 + h.wobbleBoost * 0.9)
+	h.waveOffset = h.waveOffset + elapsed * spd
+	if h.waveOffset >= 1 then h.waveOffset = h.waveOffset - 1 end
+	h.wavePhase = h.wavePhase + elapsed * (2.6 + h.wobbleBoost * 3.0)
+	if h.wavePhase > twoPi * 16 then h.wavePhase = h.wavePhase - twoPi * 16 end
+	liquidApply(h)
+	return h.progress > 0.002 or h.target > 0.002
+end
+
+function LiquidProto.SetColor(self, roleOrTbl)
+	self.colorRole = roleOrTbl or "accent"
+	local r, g, b = tokenRGB(self.colorRole, 0.66, 0.45, 0.96)
+	setVC(self.body, r, g, b, 1)
+	setVC(self.wave, min(1, r + 0.25), min(1, g + 0.25), min(1, b + 0.25), 1)
+end
+
+function LiquidProto:SetProgress(val)
+	val = clamp01(tonumber(val) or 0)
+	self.target = val
+	if blocked() then
+		self.progress = val
+		liquidApply(self)
+		deactivate(self)
+		return
+	end
+	if val > 0 or self.progress > 0 then
+		if isVisible(self.host) then activate(self) else liquidApply(self) end
+	end
+end
+
+function LiquidProto:ShowHover()
+	self.target = self.hoverLevel
+	if blocked() then
+		self.progress = self.hoverLevel
+		liquidApply(self)
+		return
+	end
+	if isVisible(self.host) then activate(self) end
+end
+
+function LiquidProto:ShowPress()
+	self.target = 1
+	if blocked() then
+		self.progress = 1
+		liquidApply(self)
+		return
+	end
+	if isVisible(self.host) then activate(self) end
+end
+
+function LiquidProto:HideFill()
+	self.target = 0
+	if blocked() then
+		self.progress = 0
+		liquidApply(self)
+		deactivate(self)
+		return
+	end
+	if self.progress > 0.002 and isVisible(self.host) then
+		activate(self)
+	else
+		self.progress = 0
+		liquidApply(self)
+		deactivate(self)
+	end
+end
+
+function LiquidProto:Stop()
+	self.target = 0
+	self.progress = 0
+	liquidApply(self)
+	deactivate(self)
+end
+
+function LiquidProto:Refresh()
+	self:SetColor(self.colorRole)
+	if blocked() then
+		self.progress = self.target
+		liquidApply(self)
+		deactivate(self)
+	elseif (self.progress > 0.002 or self.target > 0.002) and isVisible(self.host) then
+		activate(self)
+	end
+end
+
+function LiquidProto:onHostShow()
+	if (self.progress > 0.002 or self.target > 0.002) and not blocked() then
+		activate(self)
+	else
+		liquidApply(self)
+	end
+end
+
+function M.AttachLiquid(btn, opts)
+	if not btn then return nil end
+	if btn.wuberLiquid then return btn.wuberLiquid end
+	opts = opts or {}
+	local holder = CreateFrame("Frame", nil, btn)
+	holder:SetAllPoints(btn)
+	local baseLvl = type(btn.GetFrameLevel) == "function" and (btn:GetFrameLevel() or 1) or 1
+	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl) end
+	safeSetClips(holder)
+
+	local body = holder:CreateTexture(nil, "BACKGROUND", nil, 1)
+	safeSetTexture(body, TEX.liquidBody, "BLEND")
+	body:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 0)
+	body:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, 0)
+	body:SetHeight(1)
+	body:Hide()
+
+	local wave = holder:CreateTexture(nil, "BACKGROUND", nil, 2)
+	safeSetTexture(wave, TEX.liquidWave, "ADD", "REPEAT", "CLAMPTOBLACKADDITIVE")
+	wave:SetHeight(2)
+	wave:SetPoint("BOTTOMLEFT", body, "TOPLEFT", 0, -2)
+	wave:Hide()
+
+	local h = setmetatable({
+		kind = "liquid",
+		host = btn,
+		holder = holder,
+		body = body,
+		wave = wave,
+		bodyShown = false,
+		maxHeight = min(MAX_LIQUID_STRIP, max(1, tonumber(opts.maxHeight) or MAX_LIQUID_STRIP)),
+		colorRole = opts.color or "accent",
+		alpha = opts.alpha or 0.42,
+		hoverLevel = opts.hoverLevel or 0.62,
+		speed = opts.speed or 11,
+		waveSpeed = opts.waveSpeed or 0.55,
+		progress = 0,
+		target = 0,
+		waveOffset = 0,
+		wavePhase = 0,
+		wobbleBoost = 0,
+		active = false,
+		activeIdx = 0,
+	}, LiquidProto)
+	h:SetColor(h.colorRole)
+	hookHostVisibility(h, holder)
+
+	if opts.hookMouse ~= false and type(btn.HookScript) == "function" then
+		pcall(btn.HookScript, btn, "OnEnter", function() h:ShowHover() end)
+		pcall(btn.HookScript, btn, "OnLeave", function() h:HideFill() end)
+		pcall(btn.HookScript, btn, "OnMouseDown", function() h:ShowPress() end)
+		pcall(btn.HookScript, btn, "OnMouseUp", function() h:ShowHover() end)
+	end
+
+	btn.wuberLiquid = h
+	registry[h] = true
+	return h
+end
+
+---------------------------------------------------------------------------
+-- 2. Breathing & sweeping glow on the big Request / Go Open CTA button
+---------------------------------------------------------------------------
+
+local CTAProto = {}
+CTAProto.__index = CTAProto
+
+local function ctaStill(h)
+	local a = h.activeOn and (h.baseAlpha * 0.72) or 0
+	setA(h.halo, a)
+	if h.rim then setA(h.rim, h.activeOn and (h.baseAlpha * 0.85) or 0) end
+	if h.activeOn then
+		h.halo:Show()
+		if h.rim then h.rim:Show() end
+	else
+		h.halo:Hide()
+		if h.rim then h.rim:Hide() end
+	end
+	h.sweep:Hide()
+	h.sweepShown = false
+end
+
+stepDispatch.cta = function(h, elapsed, t)
+	if not h.activeOn or not isVisible(h.host) then
+		return false
+	end
+	local breathe = 0.5 + 0.5 * sin(t * h.breatheRate + h.phase)
+	local a = h.baseAlpha * (0.48 + 0.52 * breathe)
+	setA(h.halo, a)
+	if h.rim then
+		setA(h.rim, min(1, h.baseAlpha * (0.58 + 0.62 * breathe)))
+	end
+
+	local w = frameWidth(h.host, 180)
+	local period = h.sweepPeriod
+	local u = ((t + h.phase) % period) / period
+	if u < h.sweepFrac then
+		local k = u / h.sweepFrac
+		local x = -h.sweepW + (w + h.sweepW * 2) * k
+		h.sweep:SetPoint("LEFT", h.clip, "LEFT", x, 0)
+		setA(h.sweep, h.sweepAlpha * sin(k * pi))
+		if not h.sweepShown then
+			h.sweep:Show()
+			h.sweepShown = true
+		end
+	elseif h.sweepShown then
+		h.sweep:Hide()
+		h.sweepShown = false
+	end
+	return true
+end
+
+function CTAProto:SetColor(glowRole, sweepRole)
+	self.glowRole = glowRole or self.glowRole or "gold"
+	self.sweepRole = sweepRole or self.sweepRole or "goldLight"
+	local gr, gg, gb = tokenRGB(self.glowRole, 0.98, 0.77, 0.24)
+	local sr, sg, sb = tokenRGB(self.sweepRole, 1, 0.92, 0.65)
+	setVC(self.halo, gr, gg, gb, 1)
+	if self.rim then setVC(self.rim, sr, sg, sb, 1) end
+	setVC(self.sweep, sr, sg, sb, 1)
+end
+
+function CTAProto:SetActive(on)
+	self.activeOn = on ~= false
+	if not self.activeOn then
+		ctaStill(self)
+		deactivate(self)
+		return
+	end
+	if blocked() then
+		ctaStill(self)
+		deactivate(self)
+		return
+	end
+	self.halo:Show()
+	if self.rim then self.rim:Show() end
+	if isVisible(self.host) then activate(self) end
+end
+
+function CTAProto:Start() self:SetActive(true) end
+function CTAProto:Stop() self:SetActive(false) end
+
+function CTAProto:Refresh()
+	self:SetColor(self.glowRole, self.sweepRole)
+	if not self.activeOn then
+		ctaStill(self)
+		deactivate(self)
+	elseif blocked() then
+		ctaStill(self)
+		deactivate(self)
+	elseif isVisible(self.host) then
+		self.halo:Show()
+		if self.rim then self.rim:Show() end
+		activate(self)
+	end
+end
+
+function CTAProto:onHostShow()
+	if self.activeOn and not blocked() then
+		self.halo:Show()
+		if self.rim then self.rim:Show() end
+		activate(self)
+	else
+		ctaStill(self)
+	end
+end
+
+function M.AttachCTA(btn, opts)
+	if not btn then return nil end
+	if btn.wuberCTA then return btn.wuberCTA end
+	opts = opts or {}
+
+	local clip = CreateFrame("Frame", nil, btn)
+	clip:SetAllPoints(btn)
+	local baseLvl = type(btn.GetFrameLevel) == "function" and (btn:GetFrameLevel() or 1) or 1
+	if type(clip.SetFrameLevel) == "function" then clip:SetFrameLevel(baseLvl) end
+	safeSetClips(clip)
+
+	local pad = opts.pad or 16
+	local halo = btn:CreateTexture(nil, "BACKGROUND", nil, -2)
+	safeSetTexture(halo, TEX.glowHalo, "ADD")
+	halo:SetPoint("TOPLEFT", btn, "TOPLEFT", -pad, pad * 0.7)
+	halo:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", pad, -pad * 0.7)
+	setA(halo, 0)
+
+	local rim = btn:CreateTexture(nil, "BACKGROUND", nil, -1)
+	safeSetTexture(rim, TEX.ctaBorder, "ADD")
+	rim:SetPoint("TOPLEFT", btn, "TOPLEFT", -6, 5)
+	rim:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 6, -5)
+	setA(rim, 0)
+
+	local sweepW = opts.sweepWidth or 72
+	local sweep = clip:CreateTexture(nil, "BACKGROUND", nil, 3)
+	safeSetTexture(sweep, TEX.shimmer, "ADD")
+	sweep:SetWidth(sweepW)
+	sweep:SetHeight(3)
+	sweep:SetPoint("BOTTOM", clip, "BOTTOM", 0, 0)
+	sweep:Hide()
+
+	local h = setmetatable({
+		kind = "cta",
+		host = btn,
+		clip = clip,
+		halo = halo,
+		rim = rim,
+		sweep = sweep,
+		glowRole = opts.color or "gold",
+		sweepRole = opts.sweepColor or "goldLight",
+		baseAlpha = opts.alpha or 0.62,
+		sweepAlpha = opts.sweepAlpha or 0.55,
+		sweepW = sweepW,
+		breatheRate = opts.breatheRate or 2.3,
+		sweepPeriod = opts.period or 3.2,
+		sweepFrac = opts.sweepFrac or 0.36,
+		phase = opts.phase or 0,
+		activeOn = opts.start ~= false,
+		sweepShown = false,
+		active = false,
+		activeIdx = 0,
+	}, CTAProto)
+	h:SetColor(h.glowRole, h.sweepRole)
+	hookHostVisibility(h, clip)
+
+	btn.wuberCTA = h
+	registry[h] = true
+	if h.activeOn then h:Start() else ctaStill(h) end
+	return h
+end
+
+---------------------------------------------------------------------------
+-- 3. Spinning portal swirl behind the logo
+---------------------------------------------------------------------------
+
+local SwirlProto = {}
+SwirlProto.__index = SwirlProto
+
+local function swirlStill(h)
+	safeSetRotation(h.outer, 0)
+	safeSetRotation(h.inner, 0)
+	setA(h.outer, h.outerAlpha)
+	setA(h.inner, h.innerAlpha)
+	setA(h.core, h.coreAlpha * 0.75)
+end
+
+stepDispatch.swirl = function(h, _, t)
+	if not h.activeOn or not isVisible(h.holder) then
+		return false
+	end
+	local aOuter = -((t % h.outerPeriod) / h.outerPeriod) * twoPi
+	local aInner = ((t % h.innerPeriod) / h.innerPeriod) * twoPi
+	safeSetRotation(h.outer, aOuter)
+	safeSetRotation(h.inner, aInner)
+	setA(h.core, h.coreAlpha * (0.62 + 0.38 * sin(t * 2.4)))
+	return true
+end
+
+function SwirlProto:SetColor(accentRole, coreRole)
+	self.accentRole = accentRole or self.accentRole or "accent"
+	self.coreRole = coreRole or self.coreRole or "glow"
+	local ar, ag, ab = tokenRGB(self.accentRole, 0.66, 0.45, 0.96)
+	local cr, cg, cb = tokenRGB(self.coreRole, 0.85, 0.65, 1.0)
+	setVC(self.outer, ar, ag, ab, 1)
+	setVC(self.inner, min(1, ar + 0.14), min(1, ag + 0.14), min(1, ab + 0.14), 1)
+	setVC(self.core, cr, cg, cb, 1)
+end
+
+function SwirlProto:SetSize(sz)
+	sz = tonumber(sz) or 56
+	self.holder:SetSize(sz, sz)
+	self.outer:SetSize(sz * 1.45, sz * 1.45)
+	self.inner:SetSize(sz * 1.08, sz * 1.08)
+	self.core:SetSize(sz * 0.92, sz * 0.92)
+end
+
+function SwirlProto:Start()
+	self.activeOn = true
+	if blocked() then
+		swirlStill(self)
+		deactivate(self)
+		return
+	end
+	if isVisible(self.holder) then activate(self) end
+end
+
+function SwirlProto:Stop()
+	self.activeOn = false
+	swirlStill(self)
+	deactivate(self)
+end
+
+function SwirlProto:Refresh()
+	self:SetColor(self.accentRole, self.coreRole)
+	if not self.activeOn or blocked() then
+		swirlStill(self)
+		deactivate(self)
+	elseif isVisible(self.holder) then
+		activate(self)
+	end
+end
+
+function SwirlProto:onHostShow()
+	if self.activeOn and not blocked() then
+		activate(self)
+	else
+		swirlStill(self)
+	end
+end
+
+function M.AttachPortalSwirl(host, opts)
+	if not host then return nil end
+	if host.wuberSwirl then return host.wuberSwirl end
+	opts = opts or {}
+
+	local holder = CreateFrame("Frame", nil, host)
+	holder:SetPoint("CENTER", host, "CENTER", opts.x or 0, opts.y or 0)
+	local baseLvl = type(host.GetFrameLevel) == "function" and (host:GetFrameLevel() or 2) or 2
+	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(max(0, baseLvl - 1)) end
+
+	local outer = holder:CreateTexture(nil, "BACKGROUND", nil, -3)
+	safeSetTexture(outer, TEX.portalOuter, "ADD")
+	outer:SetPoint("CENTER", holder, "CENTER", 0, 0)
+
+	local inner = holder:CreateTexture(nil, "BACKGROUND", nil, -2)
+	safeSetTexture(inner, TEX.portalInner, "ADD")
+	inner:SetPoint("CENTER", holder, "CENTER", 0, 0)
+
+	local core = holder:CreateTexture(nil, "BACKGROUND", nil, -1)
+	safeSetTexture(core, TEX.portalCore, "ADD")
+	core:SetPoint("CENTER", holder, "CENTER", 0, 0)
+
+	local h = setmetatable({
+		kind = "swirl",
+		host = host,
+		holder = holder,
+		outer = outer,
+		inner = inner,
+		core = core,
+		accentRole = opts.color or "accent",
+		coreRole = opts.coreColor or "glow",
+		outerAlpha = opts.outerAlpha or 0.55,
+		innerAlpha = opts.innerAlpha or 0.65,
+		coreAlpha = opts.coreAlpha or 0.5,
+		outerPeriod = opts.outerPeriod or 11.0,
+		innerPeriod = opts.innerPeriod or 6.5,
+		activeOn = opts.start ~= false,
+		active = false,
+		activeIdx = 0,
+	}, SwirlProto)
+	h:SetSize(opts.size or 56)
+	h:SetColor(h.accentRole, h.coreRole)
+	hookHostVisibility(h, holder)
+
+	host.wuberSwirl = h
+	registry[h] = true
+	if h.activeOn then h:Start() else swirlStill(h) end
+	return h
+end
+
+---------------------------------------------------------------------------
+-- 4. Spring card slide-and-settle (translation + alpha ONLY, never Scale)
+---------------------------------------------------------------------------
+
+local SpringProto = {}
+SpringProto.__index = SpringProto
+
+local function springPlace(h, dx, dy)
+	local f = h.host
+	local p, rel, rp, x, y = h.ptP, h.ptRel, h.ptRP, h.ptX, h.ptY
+	if not p then return end
+	if rel then
+		f:SetPoint(p, rel, rp, x + dx, y + dy)
+	else
+		f:SetPoint(p, x + dx, y + dy)
+	end
+end
+
+local function springFinish(h)
+	springPlace(h, 0, 0)
+	setA(h.host, h.targetAlpha)
+	h.host.wuberSpring = nil
+	if h.onDone then pcall(h.onDone, h.host) end
+end
+
+stepDispatch.spring = function(h, elapsed)
+	if not isVisible(h.host) then
+		springFinish(h)
+		return false
+	end
+	h.elapsed = h.elapsed + elapsed
+	local t = h.elapsed
+	if t >= h.duration then
+		springFinish(h)
+		return false
+	end
+	-- Damped harmonic spring curve (overshoot ~7% then settle cleanly to 1)
+	local u = t / h.duration
+	local decay = exp(-h.damping * u)
+	local osc = cos(h.freq * u)
+	local progress = 1 - decay * osc
+	local remain = 1 - progress
+	springPlace(h, h.fromX * remain, h.fromY * remain)
+	setA(h.host, h.targetAlpha * min(1, u * 3.2))
+	return true
+end
+
+function SpringProto:Stop()
+	if self.active then
+		deactivate(self)
+	end
+	springFinish(self)
+end
+
+function M.SpringIn(frame, opts)
+	if not frame then return nil end
+	opts = opts or {}
+	if frame.wuberSpring then
+		frame.wuberSpring:Stop()
+	end
+	local p, rel, rp, x, y = "CENTER", nil, "CENTER", 0, 0
+	if type(frame.GetPoint) == "function" then
+		local ok, a, b, c, d, e = pcall(frame.GetPoint, frame, 1)
+		if ok and a then
+			p, rel, rp, x, y = a, b, c, d or 0, e or 0
+		end
+	end
+	local targetAlpha = opts.alpha or 1
+	if blocked() then
+		setA(frame, targetAlpha)
+		if type(frame.Show) == "function" then frame:Show() end
+		if opts.onDone then pcall(opts.onDone, frame) end
+		return nil
+	end
+	local h = setmetatable({
+		kind = "spring",
+		host = frame,
+		ptP = p,
+		ptRel = rel,
+		ptRP = rp,
+		ptX = x,
+		ptY = y,
+		fromX = opts.fromX or 0,
+		fromY = opts.fromY or -22,
+		duration = opts.duration or 0.42,
+		damping = opts.damping or 6.5,
+		freq = opts.freq or 8.4,
+		targetAlpha = targetAlpha,
+		elapsed = 0,
+		onDone = opts.onDone,
+		active = false,
+		activeIdx = 0,
+	}, SpringProto)
+	frame.wuberSpring = h
+	springPlace(h, h.fromX, h.fromY)
+	setA(frame, 0)
+	if type(frame.Show) == "function" then frame:Show() end
+	activate(h)
+	return h
+end
+
+---------------------------------------------------------------------------
+-- 5. Number count-ups (SetFormattedText when available -> zero string GC)
+---------------------------------------------------------------------------
+
+local CountProto = {}
+CountProto.__index = CountProto
+
+local function countWrite(h, val)
+	local fs = h.fs
+	if h.decimals == 0 then
+		val = floor(val + 0.5)
+	end
+	if val == h.lastVal then return end
+	h.lastVal = val
+	if h.hasFmtText then
+		local ok = pcall(fs.SetFormattedText, fs, h.fmt, val)
+		if ok then return end
+		h.hasFmtText = false
+	end
+	pcall(fs.SetText, fs, format(h.fmt, val))
+end
+
+local function countFinish(h)
+	countWrite(h, h.toVal)
+	h.fs.wuberCountUp = nil
+	if h.onDone then pcall(h.onDone, h.fs, h.toVal) end
+end
+
+stepDispatch.count = function(h, elapsed)
+	if not isVisible(h.fs) then
+		countFinish(h)
+		return false
+	end
+	h.elapsed = h.elapsed + elapsed
+	if h.elapsed >= h.duration then
+		countFinish(h)
+		return false
+	end
+	local k = easeOutCubic(h.elapsed / h.duration)
+	local v = h.fromVal + (h.toVal - h.fromVal) * k
+	countWrite(h, v)
+	return true
+end
+
+function CountProto:Stop()
+	if self.active then deactivate(self) end
+	countFinish(self)
+end
+
+function M.CountUp(fs, fromVal, toVal, opts)
+	if not fs then return nil end
+	opts = opts or {}
+	fromVal = tonumber(fromVal) or 0
+	toVal = tonumber(toVal) or 0
+	if fs.wuberCountUp then
+		fs.wuberCountUp:Stop()
+	end
+	local decimals = opts.decimals or 0
+	local fmt = opts.fmt or (decimals > 0 and ("%." .. tostring(decimals) .. "f") or "%d")
+	local hasFmtText = type(fs.SetFormattedText) == "function"
+	if blocked() or fromVal == toVal then
+		if hasFmtText then
+			local ok = pcall(fs.SetFormattedText, fs, fmt, decimals == 0 and floor(toVal + 0.5) or toVal)
+			if not ok then pcall(fs.SetText, fs, format(fmt, toVal)) end
+		else
+			pcall(fs.SetText, fs, format(fmt, toVal))
+		end
+		if opts.onDone then pcall(opts.onDone, fs, toVal) end
+		return nil
+	end
+	local h = setmetatable({
+		kind = "count",
+		fs = fs,
+		fromVal = fromVal,
+		toVal = toVal,
+		duration = opts.duration or 0.55,
+		elapsed = 0,
+		decimals = decimals,
+		fmt = fmt,
+		hasFmtText = hasFmtText,
+		lastVal = nil,
+		onDone = opts.onDone,
+		active = false,
+		activeIdx = 0,
+	}, CountProto)
+	fs.wuberCountUp = h
+	countWrite(h, fromVal)
+	activate(h)
+	return h
+end
+
+local RollCounterProto = {}
+RollCounterProto.__index = RollCounterProto
+
+function RollCounterProto:GetValue()
+	return self.toVal
+end
+
+function RollCounterProto:Snap(val)
+	val = tonumber(val) or 0
+	self.fromVal = val
+	self.toVal = val
+	self.elapsed = self.duration
+	deactivate(self)
+	countWrite(self, val)
+end
+
+function RollCounterProto:SetValue(val, duration)
+	val = tonumber(val) or 0
+	local cur = self.lastVal
+	if cur == nil then cur = self.toVal or 0 end
+	if duration then self.duration = duration end
+	if blocked() or cur == val then
+		self:Snap(val)
+		return
+	end
+	self.fromVal = cur
+	self.toVal = val
+	self.elapsed = 0
+	activate(self)
+end
+
+function RollCounterProto:Stop()
+	self:Snap(self.toVal)
+end
+
+function RollCounterProto:Refresh()
+	if blocked() then
+		self:Snap(self.toVal)
+	end
+end
+
+function M.RollCounter(fs, initialVal, opts)
+	if not fs then return nil end
+	opts = opts or {}
+	local initV = tonumber(initialVal) or 0
+	local decimals = opts.decimals or 0
+	local fmt = opts.fmt or (decimals > 0 and ("%." .. tostring(decimals) .. "f") or "%d")
+	local h = setmetatable({
+		kind = "count",
+		fs = fs,
+		fromVal = initV,
+		toVal = initV,
+		duration = opts.duration or 0.55,
+		elapsed = 0,
+		decimals = decimals,
+		fmt = fmt,
+		hasFmtText = type(fs.SetFormattedText) == "function",
+		lastVal = nil,
+		onDone = opts.onDone,
+		active = false,
+		activeIdx = 0,
+	}, RollCounterProto)
+	countWrite(h, initV)
+	registry[h] = true
+	return h
+end
+
+---------------------------------------------------------------------------
+-- 6. Coin and spark bursts on ride paid (fixed pre-allocated pool)
+---------------------------------------------------------------------------
+
+local MAX_BURST = 32
+local burstHost = nil
+local burstPool = {}
+local burstUsed = 0
+
+local function ensureBurstPool(parent)
+	if not burstHost then
+		burstHost = CreateFrame("Frame", nil, parent or UIParent)
+		burstHost:SetAllPoints(parent or UIParent)
+		local pLvl = parent and type(parent.GetFrameLevel) == "function" and (parent:GetFrameLevel() or 1) or 1
+		if type(burstHost.SetFrameLevel) == "function" then
+			pcall(burstHost.SetFrameLevel, burstHost, max(0, pLvl))
+		end
+		burstHost:Hide()
+		for i = 1, MAX_BURST do
+			local tex = burstHost:CreateTexture(nil, "BACKGROUND", nil, 2)
+			safeSetTexture(tex, TEX.sheet, "ADD")
+			tex:SetSize(14, 14)
+			tex:Hide()
+			burstPool[i] = {
+				tex = tex,
+				alive = false,
+				x = 0, y = 0,
+				vx = 0, vy = 0,
+				life = 0, maxLife = 1,
+				rot = 0, vrot = 0,
+				size = 14,
+				gravity = 220,
+				r = 1, g = 0.85, b = 0.25,
+				anchor = nil,
+				ox = 0, oy = 0,
+				useCoinSheet = false,
+				spinFrames = 0,
+				spinRate = 0,
+				spinPhase = 0,
+				lastCell = -1,
+			}
+		end
+	elseif parent and parent ~= burstHost.lastParent then
+		burstHost.lastParent = parent
+		burstHost:ClearAllPoints()
+		burstHost:SetAllPoints(parent)
+	end
+	return burstHost
+end
+
+local burstRunner = {
+	kind = "burst",
+	active = false,
+	activeIdx = 0,
+}
+
+stepDispatch.burst = function(_, elapsed)
+	local remaining = 0
+	for i = 1, MAX_BURST do
+		local p = burstPool[i]
+		if p and p.alive then
+			p.life = p.life + elapsed
+			if p.life >= p.maxLife then
+				p.alive = false
+				p.tex:Hide()
+				burstUsed = max(0, burstUsed - 1)
+			else
+				remaining = remaining + 1
+				p.vy = p.vy - p.gravity * elapsed
+				p.x = p.x + p.vx * elapsed
+				p.y = p.y + p.vy * elapsed
+				p.rot = p.rot + p.vrot * elapsed
+				local u = p.life / p.maxLife
+				local a = u < 0.7 and 1 or (1 - (u - 0.7) / 0.3)
+				local tx = p.tex
+				tx:SetPoint("CENTER", p.anchor or burstHost, "CENTER", p.ox + p.x, p.oy + p.y)
+				setA(tx, a)
+				if p.spinFrames > 0 then
+					local frameIdx = floor((p.life * p.spinRate + p.spinPhase) % p.spinFrames)
+					if frameIdx ~= p.lastCell then
+						p.lastCell = frameIdx
+						local uv = SHEET_UV[frameIdx]
+						if uv then tx:SetTexCoord(uv[1], uv[2], uv[3], uv[4]) end
+					end
+				end
+				safeSetRotation(tx, p.rot)
+			end
+		end
+	end
+	if remaining == 0 then
+		if burstHost then burstHost:Hide() end
+		return false
+	end
+	return true
+end
+
+function M.Burst(parent, x, y, opts)
+	if blocked() then return nil end
+	opts = opts or {}
+	local host = ensureBurstPool(parent)
+	host:Show()
+
+	local count = min(MAX_BURST, opts.count or 18)
+	local coinR, coinG, coinB = tokenRGB(opts.color or "gold", 0.98, 0.77, 0.24)
+	local sparkR, sparkG, sparkB = tokenRGB(opts.sparkColor or "goldLight", 1, 0.93, 0.65)
+	local speedMin = opts.speedMin or 70
+	local speedMax = opts.speedMax or 190
+	local ox, oy = x or 0, y or 0
+	local spawned = 0
+
+	for i = 1, MAX_BURST do
+		if spawned >= count then break end
+		local p = burstPool[i]
+		if not p.alive then
+			p.alive = true
+			burstUsed = burstUsed + 1
+			local angle = (nextRand() * 1.4 - 0.7) * pi * 0.65 + pi * 0.5
+			local spd = speedMin + nextRand() * (speedMax - speedMin)
+			p.x, p.y = 0, 0
+			p.ox, p.oy = ox, oy
+			p.anchor = parent or host
+			p.vx = cos(angle) * spd
+			p.vy = sin(angle) * spd
+			p.life = 0
+			p.maxLife = min(MAX_MOMENT_SEC, 0.65 + nextRand() * 0.55)
+			p.rot = nextRand() * twoPi
+			p.vrot = (nextRand() * 2 - 1) * 5.2
+			p.gravity = opts.gravity or 260
+			local isCoin = (spawned % 2 == 0)
+			local cell = isCoin and (spawned % 4 == 0 and CELL.coin or CELL.coinTilt) or (spawned % 3 == 0 and CELL.star or CELL.spark)
+			local uv = SHEET_UV[cell]
+			local tx = p.tex
+			if p.useCoinSheet then
+				safeSetTexture(tx, TEX.sheet, isCoin and "BLEND" or "ADD")
+				p.useCoinSheet = false
+			end
+			p.spinFrames = 0
+			p.lastCell = cell
+			tx:SetTexCoord(uv[1], uv[2], uv[3], uv[4])
+			local sz = isCoin and (12 + nextRand() * 6) or (8 + nextRand() * 7)
+			p.size = sz
+			tx:SetSize(sz, sz)
+			if isCoin then
+				setVC(tx, coinR, coinG, coinB, 1)
+				if type(tx.SetBlendMode) == "function" then pcall(tx.SetBlendMode, tx, "BLEND") end
+			else
+				setVC(tx, sparkR, sparkG, sparkB, 1)
+				if type(tx.SetBlendMode) == "function" then pcall(tx.SetBlendMode, tx, "ADD") end
+			end
+			tx:SetPoint("CENTER", p.anchor, "CENTER", ox, oy)
+			setA(tx, 1)
+			tx:Show()
+			spawned = spawned + 1
+		end
+	end
+
+	if spawned > 0 then activate(burstRunner) end
+	return spawned
+end
+
+---------------------------------------------------------------------------
+-- 6b. 4x4 Flipbook FX core (shared by ambient skin FX & Big Moments)
+---------------------------------------------------------------------------
+
+local FlipbookProto = {}
+FlipbookProto.__index = FlipbookProto
+
+stepDispatch.flipbook = function(h, elapsed)
+	if not h.activeOn or not h.boundTex or not isVisible(h.holder or h.host) then
+		h.tex:Hide()
+		return false
+	end
+	if h.respectIntensity and isFlipbookBlocked() then
+		h.tex:Hide()
+		return false
+	end
+	h.elapsed = h.elapsed + elapsed
+	local frameIdx
+	if h.loop then
+		frameIdx = floor(h.elapsed * h.fps) % h.frames
+	else
+		if h.elapsed >= h.duration then
+			h.tex:Hide()
+			if h.onDone then pcall(h.onDone, h.host) end
+			return false
+		end
+		frameIdx = floor((h.elapsed / h.duration) * h.frames)
+		if frameIdx >= h.frames then frameIdx = h.frames - 1 end
+		local u = h.elapsed / h.duration
+		local fade = u > 0.78 and ((1 - u) / 0.22) or 1
+		setA(h.tex, h.alpha * fade)
+	end
+	if frameIdx ~= h.lastFrame then
+		h.lastFrame = frameIdx
+		local uv = SHEET_UV[frameIdx] or SHEET_UV[0]
+		h.tex:SetTexCoord(uv[1], uv[2], uv[3], uv[4])
+	end
+	return true
+end
+
+function FlipbookProto:Stop()
+	self.activeOn = false
+	self.tex:Hide()
+	deactivate(self)
+end
+
+local function playMomentFlipbook(frame, slotKey, texPath, opts)
+	if not frame or blocked() then return nil end
+	opts = opts or {}
+	local h = frame[slotKey]
+	if not h then
+		local tex = frame:CreateTexture(nil, "BACKGROUND", nil, opts.sublevel or 0)
+		tex:SetPoint("CENTER", frame, "CENTER", opts.x or 0, opts.y or 0)
+		tex:Hide()
+		h = setmetatable({
+			kind = "flipbook",
+			host = frame,
+			holder = frame,
+			tex = tex,
+			boundTex = nil,
+			loop = false,
+			respectIntensity = false,
+			frames = opts.frames or 16,
+			fps = 16,
+			duration = min(MAX_MOMENT_SEC, opts.duration or 0.72),
+			alpha = opts.alpha or 0.92,
+			elapsed = 0,
+			lastFrame = -1,
+			onDone = nil,
+			activeOn = false,
+			active = false,
+			activeIdx = 0,
+		}, FlipbookProto)
+		frame[slotKey] = h
+	end
+	if h.boundTex ~= texPath then
+		safeSetTexture(h.tex, texPath, opts.blend or "ADD")
+		h.boundTex = texPath
+	end
+	local baseW = frameWidth(frame, 140)
+	local baseH = frameHeight(frame, 140)
+	local span = opts.size or max(64, min(baseW, baseH) * 1.15)
+	h.tex:SetSize(span, span)
+	if opts.color then
+		local r, g, b = tokenRGB(opts.color, 1, 1, 1)
+		setVC(h.tex, r, g, b, 1)
+	else
+		setVC(h.tex, 1, 1, 1, 1)
+	end
+	local dur = tonumber(opts.duration) or 0.72
+	if dur <= 0.05 then dur = 0.05 end
+	if dur > MAX_MOMENT_SEC then dur = MAX_MOMENT_SEC end
+	h.duration = dur
+	h.frames = opts.frames or 16
+	h.alpha = opts.alpha or 0.92
+	h.elapsed = 0
+	h.lastFrame = 0
+	h.onDone = opts.onDone
+	h.activeOn = true
+	local uv0 = SHEET_UV[0]
+	h.tex:SetTexCoord(uv0[1], uv0[2], uv0[3], uv0[4])
+	setA(h.tex, h.alpha)
+	h.tex:Show()
+	activate(h)
+	return h
+end
+
+function M.PaidBurst(frame, x, y, opts)
+	if blocked() then return 0 end
+	opts = opts or {}
+	local host = ensureBurstPool(frame)
+	host:Show()
+
+	local count = min(MAX_BURST, opts.count or 24)
+	local speedMin = opts.speedMin or 95
+	local speedMax = opts.speedMax or 230
+	local ox, oy = x or 0, y or 0
+	local spawned = 0
+
+	for i = 1, MAX_BURST do
+		if spawned >= count then break end
+		local p = burstPool[i]
+		if not p.alive then
+			p.alive = true
+			burstUsed = burstUsed + 1
+			local angle = (nextRand() * 1.5 - 0.75) * pi * 0.68 + pi * 0.5
+			local spd = speedMin + nextRand() * (speedMax - speedMin)
+			p.x, p.y = 0, 0
+			p.ox, p.oy = ox, oy
+			p.anchor = frame or host
+			p.vx = cos(angle) * spd
+			p.vy = sin(angle) * spd
+			p.life = 0
+			p.maxLife = min(MAX_MOMENT_SEC, 0.72 + nextRand() * 0.58)
+			p.rot = nextRand() * 0.6 - 0.3
+			p.vrot = (nextRand() * 2 - 1) * 3.8
+			p.gravity = opts.gravity or 280
+			local isCoin = (spawned % 3 ~= 2)
+			local tx = p.tex
+			if not p.useCoinSheet then
+				safeSetTexture(tx, TEX.coinBurst, isCoin and "BLEND" or "ADD")
+				p.useCoinSheet = true
+			end
+			if isCoin then
+				local startCell = spawned % 8
+				local uv = SHEET_UV[startCell]
+				p.spinFrames = 8
+				p.spinRate = 11 + nextRand() * 6
+				p.spinPhase = startCell
+				p.lastCell = startCell
+				tx:SetTexCoord(uv[1], uv[2], uv[3], uv[4])
+				local sz = 16 + nextRand() * 8
+				p.size = sz
+				tx:SetSize(sz, sz)
+				setVC(tx, 1, 1, 1, 1)
+				if type(tx.SetBlendMode) == "function" then pcall(tx.SetBlendMode, tx, "BLEND") end
+			else
+				local fxCell = 8 + (spawned % 8)
+				local uv = SHEET_UV[fxCell]
+				p.spinFrames = 0
+				p.lastCell = fxCell
+				tx:SetTexCoord(uv[1], uv[2], uv[3], uv[4])
+				local sz = 11 + nextRand() * 9
+				p.size = sz
+				tx:SetSize(sz, sz)
+				setVC(tx, 1, 0.94, 0.62, 1)
+				if type(tx.SetBlendMode) == "function" then pcall(tx.SetBlendMode, tx, "ADD") end
+			end
+			tx:SetPoint("CENTER", p.anchor, "CENTER", ox, oy)
+			setA(tx, 1)
+			tx:Show()
+			spawned = spawned + 1
+		end
+	end
+
+	if spawned > 0 then activate(burstRunner) end
+	if frame then
+		playMomentFlipbook(frame, "wuberPaidFlip", TEX.coinBurst, {
+			x = ox,
+			y = oy,
+			duration = min(MAX_MOMENT_SEC, opts.duration or 0.85),
+			alpha = opts.flipAlpha or 0.92,
+			blend = "ADD",
+			sublevel = 1,
+		})
+	end
+	if frame and opts.flash ~= false then
+		M.Flash(frame, {
+			color = opts.flashColor or "goldLight",
+			count = 1,
+			duration = min(MAX_MOMENT_SEC, opts.flashDuration or 0.32),
+			alpha = opts.flashAlpha or 0.92,
+		})
+	end
+	return spawned
+end
+
+---------------------------------------------------------------------------
+-- 7. Gold text shimmer sweep
+---------------------------------------------------------------------------
+
+local ShimmerProto = {}
+ShimmerProto.__index = ShimmerProto
+
+stepDispatch.shimmer = function(h, _, t)
+	if not h.activeOn or not isVisible(h.clip) then
+		h.tex:Hide()
+		h.shown = false
+		return false
+	end
+	local w = frameWidth(h.host, 120)
+	local period = h.period
+	local u = ((t + h.phase) % period) / period
+	if u < h.sweepFrac then
+		local k = u / h.sweepFrac
+		local x = -h.sweepW + (w + h.sweepW * 2) * k
+		h.tex:SetPoint("LEFT", h.clip, "LEFT", x, 0)
+		setA(h.tex, h.alpha * sin(k * pi))
+		if not h.shown then
+			h.tex:Show()
+			h.shown = true
+		end
+	elseif h.shown then
+		h.tex:Hide()
+		h.shown = false
+	end
+	return true
+end
+
+function ShimmerProto:SetColor(roleOrTbl)
+	self.colorRole = roleOrTbl or "goldLight"
+	local r, g, b = tokenRGB(self.colorRole, 1, 0.88, 0.45)
+	setVC(self.tex, r, g, b, 1)
+end
+
+function ShimmerProto:Start()
+	self.activeOn = true
+	if blocked() then
+		self.tex:Hide()
+		self.shown = false
+		deactivate(self)
+		return
+	end
+	if isVisible(self.clip) then activate(self) end
+end
+
+function ShimmerProto:Stop()
+	self.activeOn = false
+	self.tex:Hide()
+	self.shown = false
+	deactivate(self)
+end
+
+function ShimmerProto:Refresh()
+	self:SetColor(self.colorRole)
+	if not self.activeOn or blocked() then
+		self.tex:Hide()
+		self.shown = false
+		deactivate(self)
+	elseif isVisible(self.clip) then
+		activate(self)
+	end
+end
+
+function ShimmerProto:onHostShow()
+	if self.activeOn and not blocked() then
+		activate(self)
+	end
+end
+
+function M.AttachShimmer(host, opts)
+	if not host then return nil end
+	if host.wuberShimmer then return host.wuberShimmer end
+	opts = opts or {}
+
+	local clip = CreateFrame("Frame", nil, host)
+	clip:SetAllPoints(host)
+	local baseLvl = type(host.GetFrameLevel) == "function" and (host:GetFrameLevel() or 2) or 2
+	if type(clip.SetFrameLevel) == "function" then clip:SetFrameLevel(baseLvl) end
+	safeSetClips(clip)
+
+	local sweepW = opts.width or 48
+	local tex = clip:CreateTexture(nil, "BACKGROUND", nil, 2)
+	safeSetTexture(tex, TEX.shimmer, "ADD")
+	tex:SetWidth(sweepW)
+	tex:SetHeight(3)
+	tex:SetPoint("BOTTOM", clip, "BOTTOM", 0, 0)
+	tex:Hide()
+
+	local h = setmetatable({
+		kind = "shimmer",
+		host = host,
+		clip = clip,
+		tex = tex,
+		colorRole = opts.color or "goldLight",
+		alpha = opts.alpha or 0.6,
+		sweepW = sweepW,
+		period = opts.period or 3.6,
+		sweepFrac = opts.sweepFrac or 0.34,
+		phase = opts.phase or 0,
+		activeOn = opts.start ~= false,
+		shown = false,
+		active = false,
+		activeIdx = 0,
+	}, ShimmerProto)
+	h:SetColor(h.colorRole)
+	hookHostVisibility(h, clip)
+
+	host.wuberShimmer = h
+	registry[h] = true
+	if h.activeOn then h:Start() end
+	return h
+end
+
+---------------------------------------------------------------------------
+-- 8. Ready-flash / double-flash when a driver accepts or a summon is up
+---------------------------------------------------------------------------
+
+local FlashProto = {}
+FlashProto.__index = FlashProto
+
+stepDispatch.flash = function(h, elapsed)
+	if not isVisible(h.host) then
+		h.tex:Hide()
+		return false
+	end
+	h.elapsed = h.elapsed + elapsed
+	local total = h.duration * h.count + h.gap * (h.count - 1)
+	if h.elapsed >= total then
+		h.tex:Hide()
+		if h.onDone then pcall(h.onDone, h.host) end
+		return false
+	end
+	local cycle = h.duration + h.gap
+	local pos = h.elapsed % cycle
+	if pos <= h.duration then
+		local k = sin((pos / h.duration) * pi)
+		setA(h.tex, h.alpha * k)
+		h.tex:Show()
+	else
+		h.tex:Hide()
+	end
+	return true
+end
+
+function FlashProto:Stop()
+	self.tex:Hide()
+	deactivate(self)
+end
+
+function M.Flash(frame, opts)
+	if not frame or blocked() then return nil end
+	opts = opts or {}
+	local tex = frame.wuberFlashTex
+	if not tex then
+		tex = frame:CreateTexture(nil, "BACKGROUND", nil, -1)
+		safeSetTexture(tex, TEX.glowHalo, "ADD")
+		tex:SetPoint("TOPLEFT", frame, "TOPLEFT", -8, 8)
+		tex:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 8, -8)
+		tex:Hide()
+		frame.wuberFlashTex = tex
+	end
+	local r, g, b = tokenRGB(opts.color or "glow", 0.66, 0.45, 0.96)
+	setVC(tex, r, g, b, 1)
+
+	local h = frame.wuberFlash
+	if not h then
+		h = setmetatable({
+			kind = "flash",
+			host = frame,
+			tex = tex,
+			active = false,
+			activeIdx = 0,
+		}, FlashProto)
+		frame.wuberFlash = h
+	end
+	h.duration = opts.duration or 0.24
+	h.gap = opts.gap or 0.1
+	h.count = opts.count or 2
+	local total = h.duration * h.count + h.gap * (h.count - 1)
+	if total > MAX_MOMENT_SEC and total > 0 then
+		local scale = MAX_MOMENT_SEC / total
+		h.duration = h.duration * scale
+		h.gap = h.gap * scale
+	end
+	h.alpha = opts.alpha or 0.85
+	h.elapsed = 0
+	h.onDone = opts.onDone
+	setA(tex, 0)
+	tex:Show()
+	activate(h)
+	return h
+end
+
+---------------------------------------------------------------------------
+-- 8b. Big Moments: ReadyFlash (double-flash + expanding ring) & DriverAccept (spring-slam + shine)
+---------------------------------------------------------------------------
+
+local RingProto = {}
+RingProto.__index = RingProto
+
+stepDispatch.ring = function(h, elapsed)
+	if not isVisible(h.host) then
+		h.tex:Hide()
+		return false
+	end
+	h.elapsed = h.elapsed + elapsed
+	if h.elapsed >= h.duration then
+		h.tex:Hide()
+		if h.onDone then pcall(h.onDone, h.host) end
+		return false
+	end
+	local u = h.elapsed / h.duration
+	local k = easeOutCubic(u)
+	local sz = h.startSize + (h.endSize - h.startSize) * k
+	h.tex:SetSize(sz, sz)
+	setA(h.tex, h.alpha * (1 - u) * (1 - u * 0.4))
+	return true
+end
+
+function RingProto:Stop()
+	self.tex:Hide()
+	deactivate(self)
+end
+
+function M.ReadyFlash(frame, opts)
+	if not frame or blocked() then return nil end
+	opts = opts or {}
+	M.Flash(frame, {
+		color = opts.color or "glow",
+		count = opts.count or 2,
+		duration = min(MAX_MOMENT_SEC, opts.flashDuration or 0.22),
+		gap = opts.gap or 0.09,
+		alpha = opts.flashAlpha or 0.9,
+	})
+	return playMomentFlipbook(frame, "wuberReadyFlip", TEX.readyFlash, {
+		duration = min(MAX_MOMENT_SEC, opts.duration or 0.64),
+		alpha = opts.alpha or 0.95,
+		blend = "ADD",
+		sublevel = 0,
+		color = opts.ringColor or opts.color,
+		onDone = opts.onDone,
+	})
+end
+
+local ShineProto = {}
+ShineProto.__index = ShineProto
+
+stepDispatch.shine = function(h, elapsed)
+	if not isVisible(h.clip) then
+		h.tex:Hide()
+		return false
+	end
+	h.elapsed = h.elapsed + elapsed
+	if h.elapsed >= h.duration then
+		h.tex:Hide()
+		if h.onDone then pcall(h.onDone, h.host) end
+		return false
+	end
+	local u = h.elapsed / h.duration
+	local w = frameWidth(h.host, 180)
+	local x = -h.sweepW + (w + h.sweepW * 2) * easeOutCubic(u)
+	h.tex:SetPoint("LEFT", h.clip, "LEFT", x, 0)
+	setA(h.tex, h.alpha * sin(u * pi))
+	return true
+end
+
+function ShineProto:Stop()
+	self.tex:Hide()
+	deactivate(self)
+end
+
+function M.DriverAccept(frame, opts)
+	if not frame then return nil end
+	opts = opts or {}
+	local spring = M.SpringIn(frame, {
+		fromX = opts.fromX or 0,
+		fromY = opts.fromY or -28,
+		duration = min(MAX_MOMENT_SEC, opts.duration or 0.38),
+		damping = opts.damping or 5.6,
+		freq = opts.freq or 10.2,
+		alpha = opts.alpha or 1,
+		onDone = opts.onDone,
+	})
+	if blocked() then return spring end
+
+	playMomentFlipbook(frame, "wuberAcceptFlip", TEX.driverAccept, {
+		duration = min(MAX_MOMENT_SEC, opts.flipDuration or 0.72),
+		alpha = opts.flipAlpha or 0.92,
+		blend = "ADD",
+		sublevel = 1,
+	})
+
+	local clip = frame.wuberAcceptClip
+	local tex = frame.wuberAcceptShineTex
+	if not clip then
+		clip = CreateFrame("Frame", nil, frame)
+		clip:SetAllPoints(frame)
+		local baseLvl = type(frame.GetFrameLevel) == "function" and (frame:GetFrameLevel() or 2) or 2
+		if type(clip.SetFrameLevel) == "function" then clip:SetFrameLevel(baseLvl) end
+		safeSetClips(clip)
+		tex = clip:CreateTexture(nil, "BACKGROUND", nil, 2)
+		safeSetTexture(tex, TEX.shimmer, "ADD")
+		tex:SetHeight(3)
+		tex:SetPoint("BOTTOM", clip, "BOTTOM", 0, 0)
+		tex:Hide()
+		frame.wuberAcceptClip = clip
+		frame.wuberAcceptShineTex = tex
+	end
+	local sweepW = opts.sweepWidth or 84
+	tex:SetWidth(sweepW)
+	local r, g, b = tokenRGB(opts.shineColor or "goldLight", 1, 0.95, 0.72)
+	setVC(tex, r, g, b, 1)
+
+	local sh = frame.wuberAcceptShine
+	if not sh then
+		sh = setmetatable({
+			kind = "shine",
+			host = frame,
+			clip = clip,
+			tex = tex,
+			active = false,
+			activeIdx = 0,
+		}, ShineProto)
+		frame.wuberAcceptShine = sh
+	end
+	sh.sweepW = sweepW
+	sh.duration = min(MAX_MOMENT_SEC, opts.shineDuration or 0.46)
+	sh.alpha = opts.shineAlpha or 0.85
+	sh.elapsed = 0
+	sh.onDone = nil
+	setA(tex, 0)
+	tex:Show()
+	activate(sh)
+
+	if opts.flash ~= false then
+		M.Flash(frame, {
+			color = opts.flashColor or "accent",
+			count = 1,
+			duration = 0.24,
+			alpha = opts.flashAlpha or 0.55,
+		})
+	end
+	return sh
+end
+
+---------------------------------------------------------------------------
+-- 9. Panel material renderer (all 8 living skins, zero-GC per-frame)
+---------------------------------------------------------------------------
+
+local MATERIAL_PRESETS = {
+	arcane_plasma   = { tex = TEX.matArcane,   mode = "swirl",        alpha = 0.72, speed = 1.0, blend = "BLEND" },
+	arcane          = { tex = TEX.matArcane,   mode = "swirl",        alpha = 0.72, speed = 1.0, blend = "BLEND" },
+	fel_fire        = { tex = TEX.matFel,      mode = "flame_lick",   alpha = 0.78, speed = 1.0, blend = "BLEND" },
+	fel             = { tex = TEX.matFel,      mode = "flame_lick",   alpha = 0.78, speed = 1.0, blend = "BLEND" },
+	liquid_gold     = { tex = TEX.matGold,     mode = "slosh",        alpha = 0.80, speed = 1.0, blend = "BLEND" },
+	gold            = { tex = TEX.matGold,     mode = "slosh",        alpha = 0.80, speed = 1.0, blend = "BLEND" },
+	molten          = { tex = TEX.matMolten,   mode = "lava_pulse",   alpha = 0.82, speed = 1.0, blend = "BLEND" },
+	frost           = { tex = TEX.matFrost,    mode = "frost_creep",  alpha = 0.76, speed = 1.0, blend = "BLEND" },
+	shadow          = { tex = TEX.matShadow,   mode = "smoke_drift",  alpha = 0.78, speed = 1.0, blend = "BLEND" },
+	midnight_neon   = { tex = TEX.matNeon,     mode = "neon_flicker", alpha = 0.82, speed = 1.0, blend = "BLEND" },
+	neon            = { tex = TEX.matNeon,     mode = "neon_flicker", alpha = 0.82, speed = 1.0, blend = "BLEND" },
+	daylight_deluxe = { tex = TEX.matDaylight, mode = "sun_sweep",    alpha = 0.72, speed = 1.0, blend = "BLEND" },
+	daylight        = { tex = TEX.matDaylight, mode = "sun_sweep",    alpha = 0.72, speed = 1.0, blend = "BLEND" },
+	colorblind_safe = { tex = TEX.matColorblind, mode = "swirl",      alpha = 0.52, speed = 0.7, blend = "BLEND" },
+	shapes          = { tex = TEX.matColorblind, mode = "swirl",      alpha = 0.52, speed = 0.7, blend = "BLEND" },
+}
+M.MATERIAL_MODES = {
+	"swirl", "flame_lick", "slosh", "lava_pulse", "frost_creep", "smoke_drift", "neon_flicker", "sun_sweep",
+}
+
+local function activeSkinId()
+	if T and type(T.ThemeId) == "function" then
+		local ok, id = pcall(T.ThemeId)
+		if ok and type(id) == "string" then return id end
+	end
+	local db = W.db
+	if type(db) == "table" and type(db.theme) == "string" then return db.theme end
+	return nil
+end
+
+local function isLivingSkinId(id)
+	if type(id) ~= "string" or id == "" then return false end
+	local skins = T and T.Skins
+	if type(skins) == "table" and type(skins.Get) == "function" then
+		local ok, def = pcall(skins.Get, id)
+		if ok and type(def) == "table" then return true end
+	end
+	local low = id:lower():gsub("%-", "_"):gsub("_cb$", "")
+	return MATERIAL_PRESETS[id] ~= nil or MATERIAL_PRESETS[low] ~= nil
+end
+
+local function resolveMaterialPreset(skinId)
+	local id = type(skinId) == "string" and skinId or activeSkinId()
+	if not id or not isLivingSkinId(id) then
+		return nil, "swirl", 0.72, 1.0, "BLEND"
+	end
+	local preset = MATERIAL_PRESETS[id]
+	if not preset then
+		local low = id:lower():gsub("%-", "_"):gsub("_cb$", "")
+		preset = MATERIAL_PRESETS[low] or MATERIAL_PRESETS.arcane_plasma
+	end
+	local texPath = preset.tex
+	local mode = preset.mode
+	local skins = T and T.Skins
+	if type(skins) == "table" and type(skins.Get) == "function" then
+		local ok, def = pcall(skins.Get, id)
+		if ok and type(def) == "table" then
+			if type(def.materialTex) == "string" and def.materialTex ~= "" then
+				texPath = def.materialTex:find("\\") and def.materialTex or (SKIN_DIR .. def.materialTex)
+			end
+			if type(def.materialAnim) == "string" and def.materialAnim ~= "" then
+				mode = def.materialAnim
+			end
+		end
+	end
+	return texPath, mode, preset.alpha, preset.speed, preset.blend
+end
+
+local MaterialProto = {}
+MaterialProto.__index = MaterialProto
+
+local function materialStill(h)
+	if not h.boundTex then
+		h.tex:Hide()
+		return
+	end
+	h.tex:SetTexCoord(0, 1, 0, 1)
+	safeSetRotation(h.tex, 0)
+	setA(h.tex, h.activeOn and (h.baseAlpha * 0.78) or 0)
+	if h.activeOn then h.tex:Show() else h.tex:Hide() end
+end
+
+stepDispatch.material = function(h, elapsed, t)
+	if not h.activeOn or not isVisible(h.holder) then
+		return false
+	end
+	local mode = h.mode
+	local spd = h.speed
+	local tex = h.tex
+	local baseA = h.baseAlpha
+	h.age = h.age + elapsed
+
+	if mode == "slosh" then
+		-- Liquid Gold slosh on window drag/move + gentle liquid undulation
+		if h.hasPos then
+			local lx = h.host:GetLeft()
+			local ty = h.host:GetTop()
+			if type(lx) == "number" and type(ty) == "number" then
+				if h.lastLeft ~= nil then
+					local dx = lx - h.lastLeft
+					local dy = ty - h.lastTop
+					if abs(dx) > 0.01 or abs(dy) > 0.01 then
+						h.sloshVx = h.sloshVx - dx * 0.012
+						h.sloshVy = h.sloshVy - dy * 0.012
+					end
+				end
+				h.lastLeft = lx
+				h.lastTop = ty
+			end
+		end
+		-- Damped harmonic slosh spring
+		h.sloshVx = h.sloshVx + (-h.sloshX * 22 - h.sloshVx * 4.5) * elapsed
+		h.sloshVy = h.sloshVy + (-h.sloshY * 22 - h.sloshVy * 4.5) * elapsed
+		h.sloshX = max(-0.18, min(0.18, h.sloshX + h.sloshVx * elapsed))
+		h.sloshY = max(-0.18, min(0.18, h.sloshY + h.sloshVy * elapsed))
+		local idleU = sin(t * 0.85 * spd) * 0.035
+		local idleV = cos(t * 0.65 * spd) * 0.025
+		local u = h.sloshX + idleU
+		local v = h.sloshY + idleV
+		tex:SetTexCoord(u, u + 1, v, v + 1)
+		local energy = min(1, (abs(h.sloshX) + abs(h.sloshY)) * 6)
+		setA(tex, min(1, baseA * (0.82 + 0.14 * sin(t * 1.4) + energy * 0.22)))
+	elseif mode == "flame_lick" then
+		-- Fel flame lick: rising vertical scroll + horizontal wave lick + ember flicker
+		h.scrollV = h.scrollV + elapsed * 0.22 * spd
+		if h.scrollV >= 1 then h.scrollV = h.scrollV - 1 end
+		local u = sin(t * 2.8 * spd) * 0.045 + sin(t * 5.1 * spd) * 0.018
+		local v = h.scrollV
+		tex:SetTexCoord(u, u + 1, v, v + 1)
+		local flick = 0.78 + 0.14 * sin(t * 6.5) + 0.08 * sin(t * 11.3)
+		setA(tex, min(1, baseA * flick))
+	elseif mode == "lava_pulse" then
+		-- Molten lava crack pulse: deep magma glow throb + slow convection drift
+		local pulse = 0.5 + 0.5 * sin(t * 1.65 * spd)
+		local glow = 0.52 + 0.48 * pulse * pulse
+		local u = sin(t * 0.35 * spd) * 0.02
+		local v = cos(t * 0.28 * spd) * 0.02
+		tex:SetTexCoord(u, u + 1, v, v + 1)
+		setA(tex, min(1, baseA * glow))
+	elseif mode == "frost_creep" then
+		-- Frost corner creep: crystalline breathing inward/outward around center
+		local creep = 0.5 + 0.5 * sin(t * 0.9 * spd)
+		local pad = 0.045 * (1 - creep)
+		tex:SetTexCoord(pad, 1 - pad, pad, 1 - pad)
+		setA(tex, min(1, baseA * (0.70 + 0.30 * creep)))
+	elseif mode == "smoke_drift" then
+		-- Shadow smoke drift: slow dual-axis eerie drift + soft void breathing
+		h.scrollU = h.scrollU + elapsed * 0.032 * spd
+		h.scrollV = h.scrollV + elapsed * 0.024 * spd
+		if h.scrollU >= 1 then h.scrollU = h.scrollU - 1 end
+		if h.scrollV >= 1 then h.scrollV = h.scrollV - 1 end
+		local u = h.scrollU + sin(t * 0.55) * 0.025
+		local v = h.scrollV
+		tex:SetTexCoord(u, u + 1, v, v + 1)
+		setA(tex, min(1, baseA * (0.68 + 0.28 * (0.5 + 0.5 * sin(t * 0.85)))))
+	elseif mode == "neon_flicker" then
+		-- Midnight Neon tube flicker-on startup then steady buzz with micro-flicker
+		local age = h.age
+		local a
+		if age < 0.72 then
+			local step = floor(age * 24)
+			local on = (step == 1 or step == 3 or step == 6 or step == 7 or step >= 10)
+			a = on and baseA or (baseA * 0.14)
+		else
+			local cycle = (t * 0.7) % 4.5
+			local dip = (cycle > 4.25 and cycle < 4.34) or (cycle > 4.39 and cycle < 4.44)
+			a = dip and (baseA * 0.38) or (baseA * (0.90 + 0.10 * sin(t * 9.0)))
+		end
+		tex:SetTexCoord(0, 1, 0, 1)
+		setA(tex, min(1, a))
+	elseif mode == "sun_sweep" then
+		-- Daylight Deluxe sunlit diagonal sweep + warm breathing
+		h.scrollU = h.scrollU + elapsed * 0.045 * spd
+		if h.scrollU >= 1 then h.scrollU = h.scrollU - 1 end
+		local u = h.scrollU
+		local v = sin(t * 0.5) * 0.02
+		tex:SetTexCoord(u, u + 1, v, v + 1)
+		setA(tex, min(1, baseA * (0.74 + 0.26 * (0.5 + 0.5 * sin(t * 1.1)))))
+	else
+		-- Arcane Plasma swirl: smooth UV drift + gentle cosmic pulse
+		h.scrollU = h.scrollU + elapsed * 0.055 * spd
+		h.scrollV = h.scrollV + elapsed * 0.038 * spd
+		if h.scrollU >= 1 then h.scrollU = h.scrollU - 1 end
+		if h.scrollV >= 1 then h.scrollV = h.scrollV - 1 end
+		local u = h.scrollU + sin(t * 0.9 * spd) * 0.03
+		local v = h.scrollV + cos(t * 0.75 * spd) * 0.03
+		tex:SetTexCoord(u, u + 1, v, v + 1)
+		setA(tex, min(1, baseA * (0.74 + 0.24 * (0.5 + 0.5 * sin(t * 1.5)))))
+	end
+	return true
+end
+
+function MaterialProto:Nudge(dx, dy)
+	if blocked() then return end
+	self.sloshVx = self.sloshVx - (tonumber(dx) or 0) * 0.015
+	self.sloshVy = self.sloshVy - (tonumber(dy) or 0) * 0.015
+end
+
+function MaterialProto:SetMode(mode)
+	if type(mode) == "string" and mode ~= "" then
+		self.mode = mode
+		self.age = 0
+	end
+end
+
+function MaterialProto:SetSkin(skinId, opts)
+	opts = opts or {}
+	self.skinLocked = (skinId ~= nil)
+	local texPath, mode, defAlpha, defSpd, defBlend = resolveMaterialPreset(skinId)
+	self.skinId = skinId or activeSkinId()
+	self.mode = opts.mode or mode
+	self.baseAlpha = opts.alpha or self.alphaOverride or defAlpha
+	self.speed = opts.speed or self.speedOverride or defSpd
+	self.age = 0
+	if not texPath then
+		self.boundTex = nil
+		self.tex:Hide()
+		deactivate(self)
+		return
+	end
+	if self.boundTex ~= texPath then
+		safeSetTexture(self.tex, texPath, opts.blend or defBlend, "REPEAT", "REPEAT")
+		self.boundTex = texPath
+	end
+	if blocked() or not self.activeOn then
+		materialStill(self)
+		deactivate(self)
+	elseif isVisible(self.holder) then
+		self.tex:Show()
+		activate(self)
+	end
+end
+
+function MaterialProto:Start()
+	self.activeOn = true
+	self.age = 0
+	if not self.boundTex then
+		self.tex:Hide()
+		deactivate(self)
+		return
+	end
+	if blocked() then
+		materialStill(self)
+		deactivate(self)
+		return
+	end
+	self.tex:Show()
+	if isVisible(self.holder) then activate(self) end
+end
+
+function MaterialProto:Stop()
+	self.activeOn = false
+	materialStill(self)
+	deactivate(self)
+end
+
+function MaterialProto:Refresh()
+	if not self.skinLocked then
+		self:SetSkin(nil)
+		self.skinLocked = false
+	elseif not self.boundTex or not self.activeOn or blocked() then
+		materialStill(self)
+		deactivate(self)
+	elseif isVisible(self.holder) then
+		self.tex:Show()
+		activate(self)
+	end
+end
+
+function MaterialProto:onHostShow()
+	self.age = 0
+	if self.boundTex and self.activeOn and not blocked() then
+		self.tex:Show()
+		activate(self)
+	else
+		materialStill(self)
+	end
+end
+
+function M.AttachMaterial(frame, opts)
+	if not frame then return nil end
+	if frame.wuberMaterial then
+		if opts and opts.skin then frame.wuberMaterial:SetSkin(opts.skin, opts) end
+		return frame.wuberMaterial
+	end
+	opts = opts or {}
+
+	local holder = CreateFrame("Frame", nil, frame)
+	holder:SetAllPoints(frame)
+	local baseLvl = type(frame.GetFrameLevel) == "function" and (frame:GetFrameLevel() or 1) or 1
+	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl) end
+	safeSetClips(holder)
+
+	local tex = holder:CreateTexture(nil, "BACKGROUND", nil, -4)
+	tex:SetAllPoints(holder)
+	tex:Hide()
+
+	local texPath, mode, defAlpha, defSpd, defBlend = resolveMaterialPreset(opts.skin)
+	local boundTex = nil
+	if texPath then
+		safeSetTexture(tex, texPath, opts.blend or defBlend, "REPEAT", "REPEAT")
+		boundTex = texPath
+	end
+
+	local hasPos = type(frame.GetLeft) == "function" and type(frame.GetTop) == "function"
+	local initLeft = hasPos and frame:GetLeft() or nil
+	local initTop = hasPos and frame:GetTop() or nil
+
+	local h = setmetatable({
+		kind = "material",
+		host = frame,
+		holder = holder,
+		tex = tex,
+		boundTex = boundTex,
+		skinId = opts.skin or activeSkinId(),
+		skinLocked = (opts.skin ~= nil),
+		mode = opts.mode or mode,
+		baseAlpha = opts.alpha or defAlpha,
+		alphaOverride = opts.alpha,
+		speed = opts.speed or defSpd,
+		speedOverride = opts.speed,
+		hasPos = hasPos,
+		lastLeft = type(initLeft) == "number" and initLeft or nil,
+		lastTop = type(initTop) == "number" and initTop or nil,
+		sloshX = 0,
+		sloshY = 0,
+		sloshVx = 0,
+		sloshVy = 0,
+		scrollU = 0,
+		scrollV = 0,
+		age = 0,
+		activeOn = opts.start ~= false,
+		active = false,
+		activeIdx = 0,
+	}, MaterialProto)
+	hookHostVisibility(h, holder)
+	if type(frame.HookScript) == "function" then
+		pcall(frame.HookScript, frame, "OnDragStart", function()
+			h:Nudge(-14, 6)
+		end)
+		pcall(frame.HookScript, frame, "OnDragStop", function()
+			h:Nudge(18, -8)
+		end)
+	end
+
+	frame.wuberMaterial = h
+	registry[h] = true
+	if h.activeOn and h.boundTex then h:Start() else materialStill(h) end
+	return h
+end
+
+---------------------------------------------------------------------------
+-- 10. Animated borders (running light comet, flicker, breathing glow)
+---------------------------------------------------------------------------
+
+local BorderProto = {}
+BorderProto.__index = BorderProto
+
+local function normalizeBorderMode(mode)
+	if mode == "runner" or mode == "running_light" or mode == "comet" or mode == "swirl" then
+		return "running_light"
+	elseif mode == "shine" or mode == "sun_sweep" then
+		return "shine"
+	elseif mode == "flicker" or mode == "neon_flicker" or mode == "flame_lick" then
+		return "flicker"
+	end
+	return "breathe"
+end
+
+local function borderStill(h)
+	setA(h.glow, h.activeOn and (h.baseAlpha * 0.72) or 0)
+	if h.activeOn then h.glow:Show() else h.glow:Hide() end
+	h.comet:Hide()
+	h.cometShown = false
+end
+
+stepDispatch.border = function(h, elapsed, t)
+	if not h.activeOn or not isVisible(h.holder) then
+		return false
+	end
+	local mode = h.mode
+	local baseA = h.baseAlpha
+	if mode == "running_light" then
+		local breathe = 0.5 + 0.5 * sin(t * 2.0 + h.phase)
+		setA(h.glow, min(1, baseA * (0.48 + 0.48 * breathe)))
+		local w = frameWidth(h.host, 200)
+		local ht = frameHeight(h.host, 260)
+		local perim = (w + ht) * 2
+		if perim < 4 then perim = 400 end
+		local dist = (((t + h.phase) * h.cometSpeed) % 1) * perim
+		local cx, cy, rot
+		if dist < w then
+			-- Top edge: left -> right
+			cx = dist
+			cy = ht
+			rot = 0
+		elseif dist < w + ht then
+			-- Right edge: top -> bottom
+			cx = w
+			cy = ht - (dist - w)
+			rot = -1.5708
+		elseif dist < w * 2 + ht then
+			-- Bottom edge: right -> left
+			cx = w - (dist - w - ht)
+			cy = 0
+			rot = 3.14159
+		else
+			-- Left edge: bottom -> top
+			cx = 0
+			cy = dist - w * 2 - ht
+			rot = 1.5708
+		end
+		h.comet:SetPoint("CENTER", h.holder, "BOTTOMLEFT", cx, cy)
+		safeSetRotation(h.comet, rot)
+		setA(h.comet, min(1, baseA * 1.25))
+		if not h.cometShown then
+			h.comet:Show()
+			h.cometShown = true
+		end
+	elseif mode == "shine" then
+		local breathe = 0.5 + 0.5 * sin(t * 1.6 + h.phase)
+		setA(h.glow, min(1, baseA * (0.50 + 0.42 * breathe)))
+		local w = frameWidth(h.host, 200)
+		local ht = frameHeight(h.host, 260)
+		local sweep = ((t + h.phase) * 0.45) % 1.0
+		local cx = sweep * w
+		local cy = ht - sweep * ht
+		h.comet:SetPoint("CENTER", h.holder, "BOTTOMLEFT", cx, cy)
+		safeSetRotation(h.comet, -0.7854)
+		setA(h.comet, min(1, baseA * sin(sweep * 3.14159) * 1.1))
+		if not h.cometShown then
+			h.comet:Show()
+			h.cometShown = true
+		end
+	elseif mode == "flicker" then
+		if h.cometShown then
+			h.comet:Hide()
+			h.cometShown = false
+		end
+		local cycle = (t + h.phase) % 3.6
+		local dip = (cycle > 3.35 and cycle < 3.44) or (cycle > 3.49 and cycle < 3.55)
+		local a = dip and (baseA * 0.25) or (baseA * (0.76 + 0.24 * (0.5 + 0.5 * sin(t * 12.0))))
+		setA(h.glow, min(1, a))
+	else
+		-- Breathing border glow
+		if h.cometShown then
+			h.comet:Hide()
+			h.cometShown = false
+		end
+		local breathe = 0.5 + 0.5 * sin(t * h.breatheRate + h.phase)
+		setA(h.glow, min(1, baseA * (0.44 + 0.56 * breathe)))
+	end
+	return true
+end
+
+function BorderProto:SetMode(mode)
+	self.mode = normalizeBorderMode(mode)
+	if blocked() or not self.activeOn then
+		borderStill(self)
+		deactivate(self)
+	elseif isVisible(self.holder) then
+		self.glow:Show()
+		activate(self)
+	end
+end
+
+function BorderProto:SetColor(roleOrTbl)
+	self.colorRole = roleOrTbl or self.colorRole or "glow"
+	local r, g, b = tokenRGB(self.colorRole, 0.72, 0.55, 1.0)
+	setVC(self.glow, r, g, b, 1)
+	setVC(self.comet, min(1, r + 0.25), min(1, g + 0.25), min(1, b + 0.25), 1)
+end
+
+function BorderProto:Start()
+	self.activeOn = true
+	if blocked() then
+		borderStill(self)
+		deactivate(self)
+		return
+	end
+	self.glow:Show()
+	if isVisible(self.holder) then activate(self) end
+end
+
+function BorderProto:Stop()
+	self.activeOn = false
+	borderStill(self)
+	deactivate(self)
+end
+
+function BorderProto:Refresh()
+	self:SetColor(self.colorRole)
+	if not self.activeOn or blocked() then
+		borderStill(self)
+		deactivate(self)
+	elseif isVisible(self.holder) then
+		self.glow:Show()
+		activate(self)
+	end
+end
+
+function BorderProto:onHostShow()
+	if self.activeOn and not blocked() then
+		self.glow:Show()
+		activate(self)
+	else
+		borderStill(self)
+	end
+end
+
+function M.AttachBorder(frame, opts)
+	if not frame then return nil end
+	if frame.wuberBorder then
+		if opts and opts.mode then frame.wuberBorder:SetMode(opts.mode) end
+		if opts and opts.color then frame.wuberBorder:SetColor(opts.color) end
+		return frame.wuberBorder
+	end
+	opts = opts or {}
+
+	local holder = CreateFrame("Frame", nil, frame)
+	holder:SetAllPoints(frame)
+	local baseLvl = type(frame.GetFrameLevel) == "function" and (frame:GetFrameLevel() or 2) or 2
+	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl) end
+
+	local pad = opts.pad or 6
+	local glow = holder:CreateTexture(nil, "BACKGROUND", nil, -1)
+	safeSetTexture(glow, TEX.borderGlow, "ADD")
+	glow:SetPoint("TOPLEFT", holder, "TOPLEFT", -pad, pad)
+	glow:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", pad, -pad)
+	setA(glow, 0)
+
+	local cometSz = opts.cometSize or 48
+	local comet = holder:CreateTexture(nil, "BORDER", nil, 0)
+	safeSetTexture(comet, TEX.borderRunner, "ADD")
+	comet:SetWidth(cometSz)
+	comet:SetHeight(14)
+	comet:Hide()
+
+	local h = setmetatable({
+		kind = "border",
+		host = frame,
+		holder = holder,
+		glow = glow,
+		comet = comet,
+		mode = normalizeBorderMode(opts.mode or "running_light"),
+		colorRole = opts.color or "glow",
+		baseAlpha = opts.alpha or 0.72,
+		breatheRate = opts.breatheRate or 2.0,
+		cometSpeed = opts.cometSpeed or 0.24,
+		phase = opts.phase or 0,
+		cometShown = false,
+		activeOn = opts.start ~= false,
+		active = false,
+		activeIdx = 0,
+	}, BorderProto)
+	h:SetColor(h.colorRole)
+	hookHostVisibility(h, holder)
+
+	frame.wuberBorder = h
+	registry[h] = true
+	if h.activeOn then h:Start() else borderStill(h) end
+	return h
+end
+
+---------------------------------------------------------------------------
+-- 11. Sliding tab underline helper
+---------------------------------------------------------------------------
+
+local TabUnderlineProto = {}
+TabUnderlineProto.__index = TabUnderlineProto
+
+local function tabApply(h)
+	local w = max(4, h.curW)
+	h.bar:SetWidth(w)
+	h.bar:SetPoint("BOTTOMLEFT", h.host, "BOTTOMLEFT", h.curX, h.yOffset)
+	h.bar:Show()
+	if h.glow then
+		h.glow:SetWidth(w + 16)
+		h.glow:SetPoint("CENTER", h.bar, "CENTER", 0, 0)
+		h.glow:Show()
+	end
+end
+
+stepDispatch.tabUnderline = function(h, elapsed)
+	if not isVisible(h.host) then
+		h.curX = h.targetX
+		h.curW = h.targetW
+		tabApply(h)
+		return false
+	end
+	local dx = h.targetX - h.curX
+	local dw = h.targetW - h.curW
+	if abs(dx) < 0.35 and abs(dw) < 0.35 then
+		h.curX = h.targetX
+		h.curW = h.targetW
+		tabApply(h)
+		return false
+	end
+	local k = min(1, elapsed * h.speed)
+	h.curX = h.curX + dx * k
+	h.curW = h.curW + dw * k
+	tabApply(h)
+	return true
+end
+
+function TabUnderlineProto:SetColor(roleOrTbl)
+	self.colorRole = roleOrTbl or self.colorRole or "accent"
+	local r, g, b = tokenRGB(self.colorRole, 0.66, 0.45, 0.96)
+	setVC(self.bar, r, g, b, 1)
+	if self.glow then setVC(self.glow, min(1, r + 0.2), min(1, g + 0.2), min(1, b + 0.2), 0.7) end
+end
+
+function TabUnderlineProto:SelectRect(x, w, instant)
+	x = tonumber(x) or 0
+	w = max(8, tonumber(w) or 48)
+	self.targetX = x
+	self.targetW = w
+	if instant or not self.initialized or blocked() or not isVisible(self.host) then
+		self.initialized = true
+		self.curX = x
+		self.curW = w
+		tabApply(self)
+		deactivate(self)
+		return
+	end
+	activate(self)
+end
+
+function TabUnderlineProto:Select(tabBtn, instant)
+	if not tabBtn then return end
+	local hostL = type(self.host.GetLeft) == "function" and self.host:GetLeft() or nil
+	local tabL = type(tabBtn.GetLeft) == "function" and tabBtn:GetLeft() or nil
+	local tabW = frameWidth(tabBtn, 64)
+	local relX = 0
+	if type(hostL) == "number" and type(tabL) == "number" then
+		relX = tabL - hostL
+	elseif type(tabBtn.GetPoint) == "function" then
+		local ok, _, _, _, px = pcall(tabBtn.GetPoint, tabBtn, 1)
+		if ok and type(px) == "number" then relX = px end
+	end
+	self:SelectRect(relX + self.inset, max(8, tabW - self.inset * 2), instant)
+end
+
+function TabUnderlineProto:SelectIndex(idx, total, instant)
+	idx = max(1, tonumber(idx) or 1)
+	total = max(1, tonumber(total) or 1)
+	local hostW = frameWidth(self.host, 240)
+	local slotW = hostW / total
+	self:SelectRect((idx - 1) * slotW + self.inset, max(8, slotW - self.inset * 2), instant)
+end
+
+function TabUnderlineProto:Stop()
+	self.curX = self.targetX
+	self.curW = self.targetW
+	if self.initialized then tabApply(self) end
+	deactivate(self)
+end
+
+function TabUnderlineProto:Refresh()
+	self:SetColor(self.colorRole)
+	if blocked() then
+		self:Stop()
+	end
+end
+
+function M.AttachTabUnderline(host, opts)
+	if not host then return nil end
+	if host.wuberTabUnderline then return host.wuberTabUnderline end
+	opts = opts or {}
+
+	local holder = CreateFrame("Frame", nil, host)
+	holder:SetAllPoints(host)
+	local baseLvl = type(host.GetFrameLevel) == "function" and (host:GetFrameLevel() or 2) or 2
+	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl + 2) end
+
+	local bar = holder:CreateTexture(nil, "OVERLAY", nil, 4)
+	safeSetTexture(bar, TEX.liquidBody, "BLEND")
+	bar:SetHeight(opts.height or 3)
+	bar:Hide()
+
+	local glow = holder:CreateTexture(nil, "OVERLAY", nil, 3)
+	safeSetTexture(glow, TEX.glowHalo, "ADD")
+	glow:SetHeight((opts.height or 3) + 10)
+	glow:Hide()
+
+	local h = setmetatable({
+		kind = "tabUnderline",
+		host = host,
+		holder = holder,
+		bar = bar,
+		glow = glow,
+		colorRole = opts.color or "accent",
+		height = opts.height or 3,
+		yOffset = opts.yOffset or 0,
+		inset = opts.inset or 6,
+		speed = opts.speed or 14,
+		curX = 0,
+		curW = 48,
+		targetX = 0,
+		targetW = 48,
+		initialized = false,
+		active = false,
+		activeIdx = 0,
+	}, TabUnderlineProto)
+	h:SetColor(h.colorRole)
+	hookHostVisibility(h, holder)
+
+	host.wuberTabUnderline = h
+	registry[h] = true
+	return h
+end
+
+---------------------------------------------------------------------------
+-- 12. 9-slice painted frame border (outer edge only, never over text)
+---------------------------------------------------------------------------
+
+local FrameProto = {}
+FrameProto.__index = FrameProto
+
+local FRAME_UV = {
+	tl     = { 0,    0.25, 0,    0.25 },
+	tr     = { 0.75, 1,    0,    0.25 },
+	bl     = { 0,    0.25, 0.75, 1    },
+	br     = { 0.75, 1,    0.75, 1    },
+	top    = { 0.25, 0.75, 0,    0.25 },
+	bottom = { 0.25, 0.75, 0.75, 1    },
+	left   = { 0,    0.25, 0.25, 0.75 },
+	right  = { 0.75, 1,    0.25, 0.75 },
+}
+
+local function resolveFrameTex(skinId)
+	local id = type(skinId) == "string" and skinId or activeSkinId()
+	if not id or not isLivingSkinId(id) then return nil end
+	local skins = T and T.Skins
+	if type(skins) == "table" and type(skins.Get) == "function" then
+		local ok, def = pcall(skins.Get, id)
+		if ok and type(def) == "table" and type(def.frameTex) == "string" and def.frameTex ~= "" then
+			return def.frameTex:find("\\") and def.frameTex or (SKIN_DIR .. def.frameTex)
+		end
+	end
+	local low = id:lower():gsub("%-", "_"):gsub("_cb$", "")
+	return SKIN_DIR .. "frame_" .. low
+end
+
+function FrameProto:SetAlpha(a)
+	self.alpha = clamp01(tonumber(a) or 1)
+	for _, tex in pairs(self.pieces) do
+		setA(tex, self.alpha)
+	end
+end
+
+function FrameProto:Hide()
+	self.visibleOn = false
+	for _, tex in pairs(self.pieces) do
+		tex:Hide()
+	end
+end
+
+function FrameProto:Show()
+	self.visibleOn = true
+	if not self.boundTex then return end
+	for _, tex in pairs(self.pieces) do
+		tex:Show()
+	end
+end
+
+function FrameProto:Stop()
+	self:Hide()
+end
+
+function FrameProto:SetSkin(skinId)
+	self.skinLocked = (skinId ~= nil)
+	self.skinId = skinId or activeSkinId()
+	local texPath = resolveFrameTex(skinId)
+	if not texPath then
+		self.boundTex = nil
+		for _, tex in pairs(self.pieces) do
+			tex:Hide()
+		end
+		return
+	end
+	if self.boundTex ~= texPath then
+		for key, tex in pairs(self.pieces) do
+			safeSetTexture(tex, texPath, "BLEND")
+			local uv = FRAME_UV[key]
+			tex:SetTexCoord(uv[1], uv[2], uv[3], uv[4])
+			setA(tex, self.alpha)
+		end
+		self.boundTex = texPath
+	end
+	if self.visibleOn then
+		for _, tex in pairs(self.pieces) do
+			tex:Show()
+		end
+	end
+end
+
+function FrameProto:Refresh()
+	if not self.skinLocked then
+		self:SetSkin(nil)
+		self.skinLocked = false
+	elseif self.visibleOn and self.boundTex then
+		for _, tex in pairs(self.pieces) do
+			tex:Show()
+		end
+	end
+end
+
+function M.AttachFrame(frame, opts)
+	if not frame then return nil end
+	if frame.wuberFrame then
+		if opts and opts.skin then frame.wuberFrame:SetSkin(opts.skin) end
+		return frame.wuberFrame
+	end
+	opts = opts or {}
+
+	local holder = CreateFrame("Frame", nil, frame)
+	holder:SetAllPoints(frame)
+	if type(holder.EnableMouse) == "function" then pcall(holder.EnableMouse, holder, false) end
+	local baseLvl = type(frame.GetFrameLevel) == "function" and (frame:GetFrameLevel() or 1) or 1
+	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl) end
+
+	local corner = opts.corner or 24
+	local outset = opts.outset or 6
+	local layer = "BORDER"
+	local sub = opts.sublevel or -1
+
+	-- 8 outer perimeter pieces only (NO center slice so text/cards are never covered)
+	local tl = holder:CreateTexture(nil, layer, nil, sub)
+	local tr = holder:CreateTexture(nil, layer, nil, sub)
+	local bl = holder:CreateTexture(nil, layer, nil, sub)
+	local br = holder:CreateTexture(nil, layer, nil, sub)
+	local top = holder:CreateTexture(nil, layer, nil, sub)
+	local bottom = holder:CreateTexture(nil, layer, nil, sub)
+	local left = holder:CreateTexture(nil, layer, nil, sub)
+	local right = holder:CreateTexture(nil, layer, nil, sub)
+
+	tl:SetSize(corner, corner)
+	tr:SetSize(corner, corner)
+	bl:SetSize(corner, corner)
+	br:SetSize(corner, corner)
+	tl:SetPoint("TOPLEFT", holder, "TOPLEFT", -outset, outset)
+	tr:SetPoint("TOPRIGHT", holder, "TOPRIGHT", outset, outset)
+	bl:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", -outset, -outset)
+	br:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", outset, -outset)
+
+	top:SetPoint("TOPLEFT", tl, "TOPRIGHT", 0, 0)
+	top:SetPoint("TOPRIGHT", tr, "TOPLEFT", 0, 0)
+	top:SetHeight(corner)
+
+	bottom:SetPoint("BOTTOMLEFT", bl, "BOTTOMRIGHT", 0, 0)
+	bottom:SetPoint("BOTTOMRIGHT", br, "BOTTOMLEFT", 0, 0)
+	bottom:SetHeight(corner)
+
+	left:SetPoint("TOPLEFT", tl, "BOTTOMLEFT", 0, 0)
+	left:SetPoint("BOTTOMLEFT", bl, "TOPLEFT", 0, 0)
+	left:SetWidth(corner)
+
+	right:SetPoint("TOPRIGHT", tr, "BOTTOMRIGHT", 0, 0)
+	right:SetPoint("BOTTOMRIGHT", br, "TOPRIGHT", 0, 0)
+	right:SetWidth(corner)
+
+	local pieces = {
+		tl = tl, tr = tr, bl = bl, br = br,
+		top = top, bottom = bottom, left = left, right = right,
+	}
+	for _, tex in pairs(pieces) do
+		tex:Hide()
+	end
+
+	local h = setmetatable({
+		kind = "frame9",
+		host = frame,
+		holder = holder,
+		pieces = pieces,
+		boundTex = nil,
+		skinId = opts.skin or activeSkinId(),
+		skinLocked = (opts.skin ~= nil),
+		alpha = opts.alpha or 0.92,
+		visibleOn = opts.start ~= false,
+	}, FrameProto)
+
+	frame.wuberFrame = h
+	registry[h] = true
+	h:SetSkin(opts.skin)
+	return h
+end
+
+---------------------------------------------------------------------------
+-- 13. 4x4 Ambient skin flipbook FX (shared zero-GC OnUpdate driver)
+---------------------------------------------------------------------------
+
+local function resolveFlipbookTex(skinId)
+	local id = type(skinId) == "string" and skinId or activeSkinId()
+	if not id or not isLivingSkinId(id) then return nil end
+	local skins = T and T.Skins
+	if type(skins) == "table" and type(skins.Get) == "function" then
+		local ok, def = pcall(skins.Get, id)
+		if ok and type(def) == "table" and type(def.fxSheet) == "string" and def.fxSheet ~= "" then
+			return def.fxSheet:find("\\") and def.fxSheet or (SKIN_DIR .. def.fxSheet)
+		end
+	end
+	local low = id:lower():gsub("%-", "_"):gsub("_cb$", "")
+	return SKIN_DIR .. "fx_" .. low .. "_sheet"
+end
+
+function FlipbookProto:SetSkin(skinId, opts)
+	opts = opts or {}
+	self.skinLocked = (skinId ~= nil or opts.tex ~= nil)
+	self.skinId = skinId or activeSkinId()
+	local texPath = opts.tex or resolveFlipbookTex(skinId)
+	if not texPath then
+		self.boundTex = nil
+		self.tex:Hide()
+		deactivate(self)
+		return
+	end
+	if self.boundTex ~= texPath then
+		safeSetTexture(self.tex, texPath, opts.blend or self.blend or "ADD")
+		self.boundTex = texPath
+		self.lastFrame = -1
+		local uv0 = SHEET_UV[0]
+		self.tex:SetTexCoord(uv0[1], uv0[2], uv0[3], uv0[4])
+		self.lastFrame = 0
+	end
+	if self.activeOn and not (self.respectIntensity and isFlipbookBlocked()) and not blocked() and isVisible(self.holder or self.host) then
+		setA(self.tex, self.alpha)
+		self.tex:Show()
+		activate(self)
+	else
+		self.tex:Hide()
+		deactivate(self)
+	end
+end
+
+function FlipbookProto:Start()
+	self.activeOn = true
+	if not self.boundTex or blocked() or (self.respectIntensity and isFlipbookBlocked()) then
+		self.tex:Hide()
+		deactivate(self)
+		return
+	end
+	if isVisible(self.holder or self.host) then
+		setA(self.tex, self.alpha)
+		self.tex:Show()
+		activate(self)
+	end
+end
+
+function FlipbookProto:Refresh()
+	if not self.skinLocked and self.loop then
+		self:SetSkin(nil)
+		self.skinLocked = false
+		return
+	end
+	if not self.activeOn or not self.boundTex or blocked() or (self.respectIntensity and isFlipbookBlocked()) then
+		self.tex:Hide()
+		deactivate(self)
+	elseif isVisible(self.holder or self.host) then
+		setA(self.tex, self.alpha)
+		self.tex:Show()
+		activate(self)
+	end
+end
+
+function FlipbookProto:onHostShow()
+	if self.activeOn and self.boundTex and not blocked() and not (self.respectIntensity and isFlipbookBlocked()) then
+		setA(self.tex, self.alpha)
+		self.tex:Show()
+		activate(self)
+	else
+		self.tex:Hide()
+	end
+end
+
+function FlipbookProto:onHostHide()
+	self.tex:Hide()
+end
+
+function M.AttachFlipbook(frame, opts)
+	if not frame then return nil end
+	if frame.wuberFlipbook then
+		if opts and (opts.skin or opts.tex) then
+			frame.wuberFlipbook:SetSkin(opts.skin, opts)
+		end
+		return frame.wuberFlipbook
+	end
+	opts = opts or {}
+
+	local holder = CreateFrame("Frame", nil, frame)
+	holder:SetAllPoints(frame)
+	if type(holder.EnableMouse) == "function" then pcall(holder.EnableMouse, holder, false) end
+	local baseLvl = type(frame.GetFrameLevel) == "function" and (frame:GetFrameLevel() or 1) or 1
+	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl) end
+	safeSetClips(holder)
+
+	local tex = holder:CreateTexture(nil, "BACKGROUND", nil, opts.sublevel or -3)
+	tex:SetAllPoints(holder)
+	tex:Hide()
+
+	local h = setmetatable({
+		kind = "flipbook",
+		host = frame,
+		holder = holder,
+		tex = tex,
+		boundTex = nil,
+		blend = opts.blend or "ADD",
+		skinId = opts.skin or activeSkinId(),
+		skinLocked = (opts.skin ~= nil or opts.tex ~= nil),
+		loop = opts.loop ~= false,
+		respectIntensity = opts.respectIntensity ~= false,
+		frames = opts.frames or 16,
+		fps = opts.fps or 12,
+		duration = min(MAX_MOMENT_SEC, opts.duration or 1.2),
+		alpha = opts.alpha or 0.55,
+		elapsed = 0,
+		lastFrame = -1,
+		onDone = opts.onDone,
+		activeOn = opts.start ~= false,
+		active = false,
+		activeIdx = 0,
+	}, FlipbookProto)
+	hookHostVisibility(h, holder)
+
+	frame.wuberFlipbook = h
+	registry[h] = true
+	h:SetSkin(opts.skin, opts)
+	return h
+end
+
+---------------------------------------------------------------------------
+-- Lifecycle, theme sync, combat & Reduce Motion handling
+---------------------------------------------------------------------------
+
+function M.StopAll()
+	for i = 1, activeCount do
+		local h = activeList[i]
+		if h then
+			if (h.kind == "flash" or h.kind == "ring" or h.kind == "shine" or h.kind == "flipbook") and h.tex then
+				h.tex:Hide()
+			end
+			h.active = false
+			h.activeIdx = 0
+		end
+		activeList[i] = nil
+	end
+	activeCount = 0
+	for i = 1, MAX_BURST do
+		local p = burstPool[i]
+		if p and p.alive then
+			p.alive = false
+			p.tex:Hide()
+		end
+	end
+	burstUsed = 0
+	if burstHost then burstHost:Hide() end
+	for h in pairs(registry) do
+		if h.kind == "liquid" then
+			h.progress = h.target
+			liquidApply(h)
+		elseif h.kind == "cta" then
+			ctaStill(h)
+		elseif h.kind == "swirl" then
+			swirlStill(h)
+		elseif h.kind == "material" then
+			materialStill(h)
+		elseif h.kind == "border" then
+			borderStill(h)
+		elseif h.kind == "flipbook" then
+			h.tex:Hide()
+		elseif h.kind == "tabUnderline" then
+			h.curX = h.targetX
+			h.curW = h.targetW
+			if h.initialized then tabApply(h) end
+		elseif h.kind == "count" then
+			countWrite(h, h.toVal)
+		elseif h.kind == "shimmer" then
+			h.tex:Hide()
+			h.shown = false
+		end
+	end
+	syncDriver()
+end
+
+function M.Refresh()
+	if blocked() then
+		M.StopAll()
+		return
+	end
+	for h in pairs(registry) do
+		if type(h.Refresh) == "function" then
+			pcall(h.Refresh, h)
+		end
+	end
+	syncDriver()
+end
+
+function M.Stats()
+	local regCount = 0
+	for _ in pairs(registry) do regCount = regCount + 1 end
+	return {
+		active = activeCount,
+		driverShown = driverShown,
+		inCombat = inCombat(),
+		reduceMotion = isReduced(),
+		burstUsed = burstUsed,
+		burstPool = MAX_BURST,
+		registered = regCount,
+	}
+end
+
+if type(W.On) == "function" then
+	W.On("PLAYER_REGEN_DISABLED", function()
+		combatFlag = true
+		M.StopAll()
+	end)
+	W.On("PLAYER_REGEN_ENABLED", function()
+		combatFlag = false
+		M.Refresh()
+	end)
+end
+
+if type(W.Listen) == "function" then
+	W.Listen("SETTINGS", function(key)
+		if key == "reduceMotion" or key == "fx" or key == "particleIntensity" or key == "colorblind" or key == "theme" or key == nil then
+			M.Refresh()
+		end
+	end)
+end
+
+if type(W.OnLogin) == "function" then
+	W.OnLogin(function()
+		if type(T.OnTheme) == "function" then
+			T.OnTheme(M, function()
+				M.Refresh()
+			end)
+		end
+	end)
+end

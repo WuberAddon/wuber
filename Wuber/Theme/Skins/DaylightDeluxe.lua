@@ -1,0 +1,80 @@
+-- Module: Theme.Skins.DaylightDeluxe
+-- Purpose: Daylight Deluxe living skin definition (first-class light theme).
+-- API: (registers daylight_deluxe into W.Theme.Skins)
+-- Internals: (none)
+-- Uses: Theme.Tokens, Theme.Skins.Registry
+-- Later: (none)
+-- Events: (none)
+-- Standalone: no
+-- Test: tests/theme/living_themes_test.lua
+
+local _, W = ...
+W.Module("Theme.Skins.DaylightDeluxe", { "Theme.Tokens", "Theme.Skins.Registry" })
+
+local S = W.Theme and W.Theme.Skins
+if type(S) == "table" and type(S.PENDING) == "table" then
+	S.PENDING[#S.PENDING + 1] = {
+	id = "daylight_deluxe",
+	name = "Daylight Deluxe",
+	desc = "Bright paper cards with soft sunlit dust.",
+	particleKind = "dust",
+	materialTex = "mat_daylight_sun",
+	frameTex = "frame_daylight_deluxe",
+	fxSheet = "fx_daylight_deluxe_sheet",
+	materialAnim = "sun_sweep",
+	materialAlpha = 0.58,
+	glowAlpha = 0.68,
+	glowRadius = 18,
+	borderMode = "shine",
+	borderSpeed = 0.95,
+	isLight = true,
+	hex = {
+		bg = "EEF0F6",
+		nightTop = "F8F9FD",
+		panel = "E2E6F2",
+		card = "FFFFFF",
+		hover = "E8ECF6",
+		line = "C4CADB",
+		text = "161824",
+		ink = "FFFFFF",
+		muted = "45495D",
+		accent = "6D3FD6",
+		gold = "905C00",
+		amber = "A14E00",
+		red = "C41E3A",
+		border = "B8922E",
+		glow = "8B63E8",
+		particle = "A78BFA",
+	},
+	liquid = {
+		top = "FFE28A",
+		bottom = "6D3FD6",
+		wave = "FFF8DC",
+		ctaPulse = "C48F00",
+		ctaSweep = "FFFFFF",
+		cbTop = "E6C34A",
+		cbBottom = "005B91",
+		cbWave = "FFF6D6",
+		cbCtaPulse = "0072B2",
+		cbCtaSweep = "FFFFFF",
+	},
+	particles = {
+		kind = "dust",
+		mediumCount = 24,
+		highCount = 46,
+		sizeMin = 10,
+		sizeMax = 22,
+		alphaMin = 0.36,
+		alphaMax = 0.72,
+		speedScale = 1.05,
+		burstCount = 24,
+	},
+	cb = {
+		accent = "006BA8",
+		amber = "945900",
+		red = "B04400",
+		glow = "3A97CC",
+		particle = "56B4E9",
+	},
+}
+end

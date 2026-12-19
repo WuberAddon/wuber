@@ -51,6 +51,10 @@ local META = {
 		{ key = "streamHide", label = "Streaming: hide names", sec = "window", adv = false }, -- (2.7.1) off by default
 		{ key = "streamMark", label = "Streaming: login cover marker", sec = "window", adv = false }, -- (2.7.2) off by default; clicked in google_b2_settings_probe_test.lua
 		{ key = "fxWindow", label = "Effects", sec = "window", adv = false }, -- (2.7.1) same W.db.fx setting as Sound and effects
+		{ key = "colorblind", label = "Colourblind-safe palette", sec = "window", adv = false }, -- living themes
+		{ key = "particleIntensity", label = "Particle intensity", sec = "window", adv = false }, -- living themes
+		{ key = "themeTestBtn", label = "Test living effects", sec = "window", adv = false }, -- living themes
+		{ key = "_info:livingSkins", label = "Living skins", sec = "window", adv = false, infoOnly = true }, -- living themes
 		{ key = "resetPos", label = "Window size", sec = "window", adv = false },
 		{ key = "check", label = "Check my game", sec = "window", adv = false },
 		{ key = "realmTypeBtn", label = "Realm type", sec = "window", adv = false, optional = true },
@@ -1228,6 +1232,42 @@ test("probes2 b20 Settings Driving: takeNextRider toggle updates drive option", 
 	w:advance(0.4)
 	eq(ctl.on, false, "takeNextRider toggled back off")
 	eq(W.Drive.Opt("takeNextRider"), false, "W.Drive.Opt('takeNextRider') is false again")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+test("probes2 b20 Settings Window: living themes controls (colorblind, particleIntensity, themeTestBtn)", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	local st = openSection(ctx, "window", false)
+	local cb = st.controls.colorblind
+	local pi = st.controls.particleIntensity
+	local tb = st.controls.themeTestBtn
+	ok(cb ~= nil, "colorblind control exists")
+	ok(pi ~= nil, "particleIntensity control exists")
+	ok(tb ~= nil, "themeTestBtn control exists")
+
+	c:scrollIntoView(cb)
+	w:advance(0.2)
+	clearOfTop(c, w, st, cb)
+	assertTopmost(c, cb, "Colourblind-safe palette switch")
+	c:clickOn(cb)
+	w:advance(0.3)
+	eq(W.db.colorblind, true, "colorblind toggled on")
+	c:clickOn(cb)
+	w:advance(0.3)
+	eq(W.db.colorblind, false, "colorblind toggled back off")
+
+	if tb and W.UI and W.UI.ThemePicker then
+		c:scrollIntoView(tb)
+		w:advance(0.2)
+		clearOfTop(c, w, st, tb)
+		assertTopmost(c, tb, "Test living effects button")
+		c:clickOn(tb)
+		w:advance(0.3)
+		eq(W.UI.ThemePicker.IsTesting(), true, "themeTestBtn started 20s showcase")
+		W.UI.ThemePicker.StopTest()
+		eq(W.UI.ThemePicker.IsTesting(), false, "showcase stopped cleanly")
+	end
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

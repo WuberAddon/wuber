@@ -167,6 +167,11 @@ function Mod.fxRow(parent, y)
 	fx:SetPoint("BOTTOMLEFT", er, "BOTTOMLEFT", 16, 12)
 	st.controls.fxWindow = fx
 	fx.row = er
+	local tp = UI.ThemePicker
+	if type(tp) == "table" and type(tp.Build) == "function" then
+		local ok, ny = pcall(tp.Build, parent, y)
+		if ok and type(ny) == "number" then y = ny end
+	end
 	return y
 end
 
