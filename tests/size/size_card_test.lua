@@ -14,12 +14,20 @@ local function overlap(a, b)
 	return al < br - 0.5 and ar > bl + 0.5 and ab < bt - 0.5 and at > bb + 0.5
 end
 
+-- opens the window and waits for the card; the What's new card (an update) goes first and is put away as a player would,
+-- and the two are never up together
 local function open(w, r)
 	r.W.UI.Toggle(true)
 	for _ = 1, 80 do
 		w:advance(0.25)
 		local c = r.W.UI.SizeCard()
-		if c and c:IsShown() then return c end
+		local news = rawget(r.env, "WuberNewsCard")
+		if news and news:IsShown() then
+			ok(not (c and c:IsShown()), "never beside the What's new card")
+			r.W.Mod("UI.WhatsNew").Hide()
+		elseif c and c:IsShown() then
+			return c
+		end
 	end
 	return r.W.UI.SizeCard()
 end

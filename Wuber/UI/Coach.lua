@@ -602,7 +602,9 @@ local function maybeSize()
 	if ui.sizeUp or type(W.db) ~= "table" or W.db.sizeAsked == true then return end
 	local win = ui.win
 	if not (win and win:IsShown()) then return end
-	if ui.splashing or ui.coaching or rideActive() or not UI.MayOpen("size") then return sizeLater() end
+	-- (and never beside another card that came by itself: the What's new card, a tip, an offer; one card at a time)
+	local other = type(UI.OtherCardUp) == "function" and UI.OtherCardUp("WuberSizeCard") or nil
+	if ui.splashing or ui.coaching or other or rideActive() or not UI.MayOpen("size") then return sizeLater() end
 	local f = ui.sizeCard or buildSize()
 	ui.sizeCard = f
 	f.picked = false
