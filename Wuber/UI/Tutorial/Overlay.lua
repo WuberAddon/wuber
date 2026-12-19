@@ -25,6 +25,7 @@ local UI = W.UI
 
 local CARD_W, CARD_BASE_H = WIN_W - 24, 128
 local TITLE_LINE = 18
+local SECONDARY_W, SECONDARY_GAP = 200, 6 -- the secondary pill's own row above Skip and Next
 -- the celebration's sparkle row: a strip at the card's top with no words in it (text always sits on the solid card,
 -- nothing moves behind it); the dots only fade, they never travel
 local CELEBRATE_H, SPARKLE_ROW = 150, 16
@@ -214,7 +215,8 @@ local function buildCard()
 	Try(c.text, "SetWordWrap", true)
 	Try(c.text, "SetMaxLines", 0)
 
-	-- Keep Skip, Secondary, and Next/Done on one row with guaranteed clearance inside CARD_W (336).
+	-- Skip and Next/Done on the bottom row; the secondary pill (Practice, Drive, Eats) on its own row above them, so a long
+	-- translation ("Entraînement") never shares the row's width.
 	local nextW = 76
 	for _, word in ipairs({ W.L["Next"], W.L["Done"] }) do
 		nextW = math.max(nextW, math.min(96, math.ceil(N(T.FitWidth(nil, word, "sub", "medium")) or 0) + 22))
@@ -229,9 +231,9 @@ local function buildCard()
 	c.skip.label:SetTextColor(T.RGB("muted"))
 	T.Box(c.skip.label, c.skip, { min = 64, max = 112, pad = 20 })
 
-	c.secondary = T.Pill(host, W.L["Practice"], "dark", 76, 28)
-	c.secondary:SetPoint("RIGHT", c.next, "LEFT", -6, 0)
-	T.Box(c.secondary.label, c.secondary, { min = 68, max = 88, pad = 18, flow = true })
+	c.secondary = T.Pill(host, W.L["Practice"], "dark", SECONDARY_W, 28)
+	c.secondary:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 12, 10 + 28 + SECONDARY_GAP)
+	T.Box(c.secondary.label, c.secondary, { min = 68, max = SECONDARY_W, pad = 18, flow = true })
 	T.Reserve(c.secondary, { W.L["Practice"], W.L["Drive"], W.L["Eats"] })
 	c.secondary:Hide()
 
@@ -400,6 +402,8 @@ function Mod.ShowStep(opts)
 	local xl = T.ParaLines(step.text, T.SIZE.sub, "regular", CARD_W - 32)
 	local texth = wrapH(xl, "sub")
 	local h = CARD_BASE_H + (tl - 1) * math.max(TITLE_LINE, wrapH(2, "body") - T.DrawnSize("body")) + math.max(0, texth - wrapH(2, "sub"))
+	local hasSecondary = opts.secondaryLabel and type(opts.onSecondary) == "function"
+	if hasSecondary then h = h + 28 + SECONDARY_GAP end
 	c:SetHeight(h)
 
 	safeScript(c.next, "OnClick", function()
@@ -411,7 +415,7 @@ function Mod.ShowStep(opts)
 	T.Tip(c.next, isLast and W.L["Done"] or W.L["Next"], isLast and W.L["Finish the tutorial."] or W.L["Go to the next step."])
 	T.Tip(c.skip, W.L["Skip"], W.L["Hide this tutorial. Type /wuber tutorial to replay it."])
 
-	if opts.secondaryLabel and type(opts.onSecondary) == "function" then
+	if hasSecondary then
 		c.secondary:SetLabel(opts.secondaryLabel)
 		safeScript(c.secondary, "OnClick", function() opts.onSecondary() end)
 		T.Tip(c.secondary, opts.secondaryLabel, opts.secondaryTip or opts.secondaryLabel)

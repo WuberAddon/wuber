@@ -53,7 +53,7 @@ local function stageWords(stage)
 	local dest = factionDest()
 	if stage == "ready" then
 		return {
-			status = W.Lf("%s - %s - %s", W.L["Practice driver"], dest, "1g"),
+			status = ("%s - %s - %s"):format(W.L["Practice driver"], dest, "1g"), -- (no words of its own: not a locale key)
 			detail = W.L["No messages are sent in practice mode."],
 			button = W.L["Summon me (practice)"],
 			tipTitle = W.L["Summon me (practice)"],
@@ -62,7 +62,7 @@ local function stageWords(stage)
 	elseif stage == "portal" then
 		return {
 			status = W.L["Practice portal ready"],
-			detail = W.Lf("%s -> %s", W.L["Practice driver"], dest),
+			detail = ("%s -> %s"):format(W.L["Practice driver"], dest),
 			button = W.L["Click practice portal"],
 			tipTitle = W.L["Click practice portal"],
 			tipText = W.L["Step through the practice portal to arrive."],
@@ -70,7 +70,7 @@ local function stageWords(stage)
 	elseif stage == "trade" then
 		return {
 			status = W.L["Practice arrival"],
-			detail = W.Lf("%s (%s)", W.L["Practice driver"], "1g"),
+			detail = ("%s (%s)"):format(W.L["Practice driver"], "1g"),
 			button = W.L["Trade practice driver"],
 			tipTitle = W.L["Trade practice driver"],
 			tipText = W.L["Practice finishing the ride with a local trade step."],
