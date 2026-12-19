@@ -26,6 +26,7 @@ local function setup(opts)
 	end
 	if #names > 1 then w:group(names) end
 	T.settle(w)
+	d.W.db.sizeAsked = true -- (2.9.0) the size card is answered: it has a Done of its own, and these tests click the setup's
 	T.openDrive(d)
 	local W = d.W
 	if opts.fresh then W.Char().wizard = nil end
@@ -263,6 +264,7 @@ test("ui.driver.wizard: a non-Warlock with no Warlock in the crew is warned on s
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR)
 	w:advance(15)
+	r.W.db.sizeAsked = true -- (2.9.0) the size card is answered: it has a Done of its own
 	T.openDrive(r)
 	local W, D = r.W, r.W.Driver
 	W.Char().wizard = nil

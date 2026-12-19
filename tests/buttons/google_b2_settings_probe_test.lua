@@ -209,6 +209,11 @@ local PROBES = {
 		label = function(ctl) return ctl.label:GetText() end },
 	{ key = "drive.fit", sec = "driving", adv = true,
 		skip = "action button: resets Big button size to Fit" },
+	-- (2.9.0) the driving window's own size, by name, and its Reset
+	{ key = "drive.miniSize", sec = "driving", adv = true, kind = "segmented", alt = "large",
+		get = function(W) return W.UI.DriveSizeChoice() end },
+	{ key = "drive.miniSizeReset", sec = "driving", adv = true,
+		skip = "action button: puts the driving window size back to Medium, with Undo (clicked in tests/size/size_card_test.lua)" },
 	{ key = "drive.locked", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.db.drive.button.locked == true end },
 	{ key = "drive.resetPos", sec = "driving", adv = true,
@@ -297,6 +302,9 @@ local PROBES = {
 		get = function(W) return W.db.scale or 1 end,
 		shown = function(ctl) return ctl.value end,
 		label = function(ctl) return ctl.label:GetText() end },
+	-- (2.9.0) the window's size by name (Small is a size every screen has room for)
+	{ key = "sizeChoice", sec = "window", adv = false, kind = "segmented", alt = "small",
+		get = function(W) return W.UI.SizeChoice() end },
 	{ key = "resetPos", sec = "window", adv = false,
 		skip = "action button: resets window position and size" },
 	{ key = "winHeight", sec = "window", adv = false, kind = "segmented", alt = "tall",

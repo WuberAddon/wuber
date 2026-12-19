@@ -5,6 +5,9 @@ local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 local function R(f) return H.rect(f) end
 local function top(r) return r.b + r.h end
+-- a height in the window's own units, whatever size the window is drawn at (H.rect answers in screen pixels):
+-- the display title is 33.6 units tall, a heading 20.4
+local function units(f) return H.rect(f).h / f:GetEffectiveScale() end
 
 local function open(wide, adv)
 	local w = T.newWorld()
@@ -33,7 +36,7 @@ test("h24 f bk: Settings root - display title under the back arrow, hint under i
 			local w, c, st = open(wide, adv)
 			local what = (wide and "unfolded " or "folded ") .. (adv and "Advanced" or "Simple")
 			local back, title, hint, box = R(st.back), R(st.title), R(st.hint), R(st.find.box)
-			ok(title.h >= 34, what .. ": the title is display size (height " .. title.h .. ")")
+			ok(units(st.title) >= 33, what .. ": the title is display size (height " .. units(st.title) .. ")")
 			ok(top(title) <= back.b + 1, what .. ": the title is under the back arrow, not over it")
 			ok(math.abs(title.l - back.l) <= 6, what .. ": the title is on the page's left edge")
 			ok(H.visible(st.hint), what .. ": the hint shows on the root page")
@@ -57,14 +60,14 @@ test("h24 f bk: folded section page - heading-size name beside the back arrow, n
 	P.openSection("riding")
 	w:advance(2)
 	local back, title = R(st.back), R(st.title)
-	ok(title.h < 30, "the section name is heading size (height " .. title.h .. ")")
+	ok(units(st.title) < 26, "the section name is heading size (height " .. units(st.title) .. ")")
 	ok(title.l >= back.l + back.w, "the name is right of the back arrow")
 	ok(math.abs((title.b + title.h / 2) - (back.b + back.h / 2)) <= 8, "the name is level with the back arrow")
 	ok(not H.visible(st.hint), "no hint on a section page")
 	P.back()
 	w:advance(2)
 	title = R(st.title)
-	ok(title.h >= 34, "back at the root the title is display size again")
+	ok(units(st.title) >= 33, "back at the root the title is display size again (height " .. units(st.title) .. ")")
 	ok(top(title) <= R(st.back).b + 1, "and under the back arrow")
 	T.clean(w)
 end)

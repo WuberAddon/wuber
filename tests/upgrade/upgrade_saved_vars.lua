@@ -100,7 +100,8 @@ test("upgrade: Wuber 2.2 rider data keeps every setting the player had, and fill
 	eq(s.drive.stats.rides, 12, "driver lifetime rides")
 	eq(s.flights["H|undercity|tarren mill"].c, 1500, "a saved flight price")
 	-- the migrations that are meant to happen
-	eq(s.scale, 1.15, "the old usual size 1.0 becomes 1.15 (once)")
+	-- (2.9.0) a saved size is never changed: the 1.0 this player had stays 1.0 (until 2.9.0 the upgrade made it the then-usual 1.15)
+	eq(s.scale, 1.0, "the saved size 1.0 stays 1.0")
 	eq(s.scaleV, 2, "scale migration marked")
 	eq(s.flights["H|orgrimmar|ratchet"].tsrc, "own", "Enhanced Flight Map time kept, as own")
 	eq(s.flights["H|orgrimmar|ratchet"].t, 260, "the seconds of that flight kept")
