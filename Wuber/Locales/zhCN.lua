@@ -4767,6 +4767,8 @@ L["Park your driver window anywhere. It stays put."] = "司机窗口想放哪儿
 L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = "Wuber Eats 和侏儒快递员：向法师订水或订餐。"
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide：按你的方式设置开车。"
 L["Your driver window stays where you put it."] = "司机窗口会留在你放的位置。"
+L["Oops, false lead"] = "糟了，线索有误"
+L["Not a ride request: their same words stay hidden until you reload"] = "不是乘车请求：在重新加载前隐藏对方的相同内容"
 
 -- (2.8.1) BALLER MODE, /wuber mem, and What's new card
 L["BALLER MODE"] = "土豪模式"

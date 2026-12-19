@@ -335,6 +335,7 @@ function DR.PortalAsk(text)
 	if carefulMod and carefulMod.PublicFalsePositive and carefulMod.PublicFalsePositive(words) then
 		return nil, "no asking shape"
 	end
+	if carefulMod and carefulMod.SellerPhrase and carefulMod.SellerPhrase(norm) then return nil, "seller word" end -- (#1131)
 	local buyer, want, sellish = false, text:find("?", 1, true) ~= nil, false
 	for _, w in ipairs(words) do
 		if w == "wtb" or w == "lf" or w == "lfs" or w == "lfg" then buyer = true end
