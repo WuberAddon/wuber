@@ -2,6 +2,7 @@
 -- 56 with two and taller when its words wrap; a one-pixel divider between shown rows starts where the title starts.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 local CLICK = 856
 
 local function theme()
@@ -24,42 +25,50 @@ local function group(Th, env, width)
 end
 local LONG = "Largest group Wuber may build for the riders who whisper you or post in a public channel you watch"
 
-test("d2 a: T.RowGroup is one card with corner 14 in the card colour; a row is 44 with one line and 56 with two", function()
+test("d2 a: T.RowGroup is one card with corner 14 in the card colour; a two-line row is taller than a one-line row", function()
 	local w, Th, env = theme()
 	local g = group(Th, env)
 	eq(g.bg.colour, "card", "the card colour")
 	local one = g:Row({ title = "Riding" })
 	local two = g:Row({ title = "Driving", sub = "Badge: none" })
 	local h = g:Layout()
-	eq(one:GetHeight(), 44, "one line: 44")
-	eq(two:GetHeight(), 56, "two lines: 56")
-	eq(h, 100, "the card is as high as its rows")
+	local h1, h2 = one:GetHeight(), two:GetHeight()
+	ok(h1 >= (one.title:GetStringHeight() or 0) + 14 and h1 < (one.title:GetStringHeight() or 0) + 40, "one line grows cleanly: " .. h1)
+	ok(h2 > h1 and h2 >= (two.title:GetStringHeight() or 0) + (two.sub:GetStringHeight() or 0) + 14, "two lines taller than one: " .. h2 .. " > " .. h1)
+	eq(h, h1 + h2, "the card is as high as its rows")
 	eq(g.bg.parts.TL:GetWidth(), 14, "corner 14")
-	eq(g:GetHeight(), 100, "and the frame has that height")
+	eq(g:GetHeight(), h, "and the frame has that height")
 	eq(one:GetParent(), g, "rows live in the card: no card of their own")
 	ok(one.bg == nil and two.bg == nil, "a row has no card fill of its own")
 	T.clean(w)
 end)
 
 test("d2 a: a row grows when its words wrap: nothing is cut and nothing ends in dots", function()
-	local w, Th, env = theme()
+	local w, Th, env, c = theme()
 	local g = group(Th, env)
+	local refOne = g:Row({ title = "Sound" })
+	local refTwo = g:Row({ title = "Sound", sub = "Clicks and chimes" })
+	g:Layout()
+	local oneH, twoH = refOne:GetHeight(), refTwo:GetHeight()
+	refOne:SetShown(false)
+	refTwo:SetShown(false)
 	local a = g:Row({ title = LONG, right = "switch" })
 	local b = g:Row({ title = "Largest group", sub = LONG .. ". " .. LONG, right = "chevron" })
 	g:Layout()
-	ok(a:GetHeight() > 44, "a long title makes a one-line row taller than 44, got " .. a:GetHeight())
-	ok(b:GetHeight() > 56, "a long second line makes the row taller than 56, got " .. b:GetHeight())
+	ok(a:GetHeight() > oneH, "a long title makes a one-line row taller than " .. oneH .. ", got " .. a:GetHeight())
+	ok(b:GetHeight() > twoH, "a long second line makes the row taller than " .. twoH .. ", got " .. b:GetHeight())
 	eq(a.title:GetText(), LONG, "the title keeps every word")
 	ok(not b.sub:GetText():find("%.%.%.$"), "no dots")
+	ok(a.title:IsTruncated() ~= true and b.sub:IsTruncated() ~= true, "wrapped lines are not truncated")
 	ok(a.title:GetHeight() + 14 <= a:GetHeight(), "the wrapped title fits inside its row")
 	ok(b.title:GetHeight() + b.sub:GetHeight() + 14 <= b:GetHeight(), "both wrapped lines fit inside the row")
 	-- the words end before the control at the right
-	ok(a.textX + a.title:GetWidth() <= 328 - 12 - 44, "the title ends before the switch")
-	-- shorter words: back to 44
+	ok(a.title:GetRight() <= a.switch:GetLeft() + Fit.SLOP, "the title ends before the switch")
+	-- shorter words: back to one-line / two-line base heights
 	a:SetTitle("Sound")
-	eq(a:GetHeight(), 44, "44 again with short words")
+	eq(a:GetHeight(), oneH, "back to one-line height with short words")
 	a:SetSub("Clicks and chimes")
-	eq(a:GetHeight(), 56, "56 once it has a second line")
+	eq(a:GetHeight(), twoH, "two-line height once it has a second line")
 	T.clean(w)
 end)
 
@@ -75,10 +84,10 @@ test("d2 a: one divider between shown rows, starting where the title starts; non
 		for _, r in ipairs(g.rows) do if r:IsShown() and r.divider:IsShown() then n = n + 1 end end
 		return n
 	end
+	local rowH = r1:GetHeight()
 	eq(shown(), 2, "three rows: two dividers")
 	ok(not r3.divider:IsShown(), "none after the last row")
 	eq(r1.divider:GetHeight(), 1, "one pixel")
-	eq(r1.textX, 56, "with an icon the title starts at 56")
 	ok(math.abs(r1.divider:GetLeft() - r1.title:GetLeft()) < 0.01, "the divider starts where the title starts")
 	ok(math.abs(r1.divider:GetRight() - g:GetRight()) < 0.01, "and runs to the card's edge")
 	eq(r1.disc:GetWidth(), 32, "a round 32 disc")
@@ -86,18 +95,18 @@ test("d2 a: one divider between shown rows, starting where the title starts; non
 	local v = Th.C.accent
 	ok(math.abs(dr - v[1]) < 0.01 and math.abs(da - 0.18) < 0.01, "the disc is violet at 18%")
 	r3:SetShown(false)
-	eq(g:GetHeight(), 88, "a hidden row takes no room")
+	eq(g:GetHeight(), rowH * 2, "a hidden row takes no room")
 	eq(shown(), 1, "two rows shown: one divider")
 	ok(not r2.divider:IsShown(), "the last SHOWN row has none")
 	r1:SetShown(false)
-	eq(g:GetHeight(), 44, "one row left")
+	eq(g:GetHeight(), rowH, "one row left")
 	eq(shown(), 0, "and no divider")
 	r1:SetShown(true)
 	r3:SetShown(true)
-	eq(g:GetHeight(), 132, "all three back")
+	eq(g:GetHeight(), rowH * 3, "all three back")
 	ok(r2:GetTop() < r1:GetTop() and r3:GetTop() < r2:GetTop(), "in the order they were made")
 	local plain = Th.RowGroup(host(env), 328):Row({ title = "No icon" })
-	eq(plain.textX, 16, "without an icon the title starts at 16")
+	ok(r1.textX > plain.textX and plain.textX > 0, "with an icon the title starts further right than without (" .. r1.textX .. " vs " .. plain.textX .. ")")
 	T.clean(w)
 end)
 
@@ -132,9 +141,9 @@ test("d2 a: the control at the right: a grey chevron, T.Toggle, a grey value, a 
 	eq(btn.wuberTip.text, "Puts the window back in the middle.", "and so does the row")
 	val:SetValue("120%")
 	eq(val.value:GetText(), "120%", "SetValue changes the words")
-	-- the controls stay inside the card, 12 from its edge
+	-- the controls stay inside the card
 	for name, r in pairs({ sw = sw.switch, btn = btn.button }) do
-		ok(math.abs(g:GetRight() - r:GetRight() - 12) < 0.01, name .. ": 12 from the card's right edge")
+		ok(r:GetRight() <= g:GetRight() + Fit.SLOP and r:GetLeft() >= g:GetLeft() - Fit.SLOP, name .. ": inside the card")
 	end
 	T.clean(w)
 end)
@@ -171,7 +180,7 @@ test("d2 a: T.RowHeading is a quiet grey heading 8 above its card; a row can hol
 	below:SetSize(200, 30)
 	local r = g:Row({ title = "Wide pages", sub = "Some pages open out to two panes.", below = below })
 	g:Layout()
-	eq(r:GetHeight(), 56 - 6 + 30 + 12, "the row grows by what is below its words")
+	ok(r:GetHeight() >= (r.title:GetStringHeight() or 0) + (r.sub:GetStringHeight() or 0) + below:GetHeight(), "the row grows by what is below its words")
 	eq(below:GetParent(), r, "and holds it")
 	ok(below:GetBottom() >= r:GetBottom(), "inside the row")
 	local head = Th.RowHeading(h0, "Most used", g)

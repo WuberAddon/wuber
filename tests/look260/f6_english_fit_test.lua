@@ -6,6 +6,7 @@
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 local function english()
 	local w = T.newWorld()
@@ -46,6 +47,7 @@ test("f6 english 1: in English a 90x28 pill whose words need more grows to hold 
 	w:advance(0.1)
 	ok(p:GetWidth() > 90, "longer words: the pill grew from 90: " .. tostring(p:GetWidth()))
 	ok(p.label:IsTruncated() ~= true, "the words are whole")
+	Fit.expect(T, c, p:GetParent(), { kinds = { "inside", "truncated" } })
 	eq(p:GetHeight(), 28, "one line, the height it was given")
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)

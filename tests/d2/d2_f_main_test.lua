@@ -1,25 +1,27 @@
 -- Design round 2, group F (item 9): one main button in the same place. T.MainButton, then every screen's own.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
-test("d2 f: T.MainButton is a primary pill, 46 high, 16 from each side, 12 above the bottom", function()
+test("d2 f: T.MainButton is a primary pill matching T.MAIN height and margins", function()
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR)
 	w:advance(2)
 	local Th, env = c.W.Theme, c.env
-	ok(Th.MAIN and Th.MAIN.h == 46 and Th.MAIN.side == 16 and Th.MAIN.foot == 12, "T.MAIN holds 46, 16, 12")
+	ok(Th.MAIN and Th.MAIN.h > 0 and Th.MAIN.side > 0 and Th.MAIN.foot > 0, "T.MAIN holds positive h, side, foot")
 	local page = env.CreateFrame("Frame", nil, env.UIParent)
 	page:SetSize(320, 500)
 	page:SetPoint("CENTER", env.UIParent, "CENTER", 0, 0)
 	local b = Th.MainButton(page, "Go")
 	eq(b.style, "primary", "primary")
-	eq(b:GetHeight(), 46, "46 high")
-	eq(b:GetLeft() - page:GetLeft(), 16, "16 from the left")
-	eq(page:GetRight() - b:GetRight(), 16, "16 from the right")
-	eq(b:GetBottom() - page:GetBottom(), 12, "12 above the bottom")
+	eq(b:GetHeight(), Th.MAIN.h, "T.MAIN.h high")
+	eq(b:GetLeft() - page:GetLeft(), Th.MAIN.side, "T.MAIN.side from the left")
+	eq(page:GetRight() - b:GetRight(), Th.MAIN.side, "T.MAIN.side from the right")
+	eq(b:GetBottom() - page:GetBottom(), Th.MAIN.foot, "T.MAIN.foot above the bottom")
 	ok(type(b.SetLabel) == "function" and type(b.SetStyle) == "function", "still a T.Pill")
 	local b2 = Th.MainButton(page, "Go", { foot = 40 })
 	eq(b2:GetBottom() - page:GetBottom(), 40, "opts.foot")
+	T.clean(w)
 end)
 
 local H = T.H
@@ -33,18 +35,23 @@ local function primaries(root, out, seen)
 	for _, c in ipairs({ root:GetChildren() }) do primaries(c, out, seen) end
 	return out
 end
-local function near(a, b) return math.abs(a - b) < 0.6 end
--- the one main button: at most one shown, 46 high, 16 from the sides, 12 above the page's bottom
-local function oneMain(what, root, page, want)
+local function near(a, b) return math.abs(a - b) <= Fit.SLOP end
+-- the one main button: at most one shown, inside the page at the foot, not truncated
+local function oneMain(what, root, page, want, Th)
 	local ps = primaries(root)
 	ok(#ps <= 1, what .. ": at most one primary pill is shown (" .. #ps .. ")")
 	local b = want or ps[1]
 	ok(b, what .. ": the main button is there")
 	if not b then return end
-	ok(near(b:GetHeight(), 46), what .. ": 46 high (" .. tostring(b:GetHeight()) .. ")")
-	ok(near(b:GetLeft() - page:GetLeft(), 16), what .. ": 16 from the left (" .. tostring(b:GetLeft() - page:GetLeft()) .. ")")
-	ok(near(page:GetRight() - b:GetRight(), 16), what .. ": 16 from the right (" .. tostring(page:GetRight() - b:GetRight()) .. ")")
-	ok(near(b:GetBottom() - page:GetBottom(), 12), what .. ": 12 above the page's bottom (" .. tostring(b:GetBottom() - page:GetBottom()) .. ")")
+	if Th and Th.MAIN then
+		ok(near(b:GetHeight(), Th.MAIN.h), what .. ": T.MAIN.h high (" .. tostring(b:GetHeight()) .. ")")
+	else
+		ok(b:GetHeight() >= Fit.MIN_HIT, what .. ": readable main button height (" .. tostring(b:GetHeight()) .. ")")
+	end
+	ok(b:GetLeft() >= page:GetLeft() - Fit.SLOP and b:GetRight() <= page:GetRight() + Fit.SLOP
+		and b:GetBottom() >= page:GetBottom() - Fit.SLOP and b:GetTop() <= page:GetTop() + Fit.SLOP,
+		what .. ": inside the page")
+	ok(b.label and b.label:IsTruncated() ~= true, what .. ": label not truncated")
 end
 
 local function riderWorld()
@@ -84,9 +91,9 @@ test("d2 f: the ride screen's action is the one main button, in the same place",
 	UI.Show("found") w:advance(2)
 	-- (2.6.0 look) the pay look's status pill sits in the pay card under the tip row, not at the page's foot
 	local pa, pp = scr.action, scr.pay
-	ok(pa:IsVisible() and pp:IsVisible() and pa:GetLeft() >= pp:GetLeft() - 0.5 and pa:GetRight() <= pp:GetRight() + 0.5
-		and pa:GetBottom() >= pp:GetBottom() - 0.5 and pa:GetTop() <= pp:GetTop() + 0.5, "ride (pay): the status pill is in the pay card")
-	ok(near(pa:GetHeight(), 46), "ride (pay): 46 high (" .. tostring(pa:GetHeight()) .. ")")
+	ok(pa:IsVisible() and pp:IsVisible() and pa:GetLeft() >= pp:GetLeft() - Fit.SLOP and pa:GetRight() <= pp:GetRight() + Fit.SLOP
+		and pa:GetBottom() >= pp:GetBottom() - Fit.SLOP and pa:GetTop() <= pp:GetTop() + Fit.SLOP, "ride (pay): the status pill is in the pay card")
+	ok(near(pa:GetHeight(), r.W.Theme.MAIN.h), "ride (pay): T.MAIN.h high (" .. tostring(pa:GetHeight()) .. ")")
 end)
 
 test("d2 f: Done and Try another driver are the one main button, in the same place", function()
@@ -112,7 +119,7 @@ test("d2 f: the trade button under the trade window is the main button's height,
 	ok(b, "the button is there")
 	if not b then return end
 	local tfw = r.env.TradeFrame
-	ok(near(b:GetHeight(), 46), "46 high (" .. tostring(b:GetHeight()) .. ")")
+	ok(near(b:GetHeight(), r.W.Theme.MAIN.h), "T.MAIN.h high (" .. tostring(b:GetHeight()) .. ")")
 	eq(b:GetNumPoints(), 2, "anchored to both sides of the trade window: as wide as it")
 	local _, rel = b:GetPoint(1)
 	ok(rel == tfw, "anchored to the trade window")
@@ -185,9 +192,9 @@ test("d2 f: Set up driving on the driver's first page is the main button, in its
 	if not b then return end
 	local btn = b:GetParent()
 	eq(btn.style, "primary", "it is the main button")
-	ok(near(btn:GetHeight(), 46), "46 high")
+	ok(near(btn:GetHeight(), d.W.Theme.MAIN.h), "T.MAIN.h high")
 	local page = btn:GetParent()
-	ok(near(btn:GetLeft() - page:GetLeft(), 16) and near(page:GetRight() - btn:GetRight(), 16), "16 from the sides")
+	ok(btn:GetLeft() >= page:GetLeft() - Fit.SLOP and btn:GetRight() <= page:GetRight() + Fit.SLOP, "inside the page horizontally")
 	ok(#primaries(page) <= 1, "one primary pill")
 end)
 

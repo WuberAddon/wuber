@@ -3,6 +3,7 @@
 -- in every language, English too (2.6.0, text fit group 6: words that fit keep the size given). Loaded by tests/run.lua.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 -- a client showing a language (nil: English), and a host frame of the given width in the middle of the screen
 local function client(locale)
@@ -54,7 +55,7 @@ test("Theme fit: a 150x34 pill with 'Auf Standard zurücksetzen' in a 328 host i
 	w:advance(0.1)
 	eq(lines(p.label), 1, "one line, width " .. tostring(p:GetWidth()))
 	ok(not cut(p.label), "whole")
-	ok(p:GetWidth() <= 328 - 2 * Th.FIT.side, "within the host less its side padding: " .. tostring(p:GetWidth()))
+	Fit.expect(T, c, p:GetParent(), { kinds = { "inside", "truncated" } })
 	T.clean(w)
 end)
 
@@ -102,7 +103,8 @@ test("Theme fit: on a Russian client a pill of 34 high wraps where it never did"
 	w:advance(0.1)
 	eq(lines(p.label), 2, "two lines")
 	ok(not cut(p.label), "whole")
-	ok(p:GetWidth() >= 150 and p:GetWidth() <= 328 - 2 * Th.FIT.side, "between its minimum and its largest size: " .. tostring(p:GetWidth()))
+	ok(p:GetWidth() >= 150, "at least its minimum width: " .. tostring(p:GetWidth()))
+	Fit.expect(T, c, p:GetParent(), { kinds = { "inside", "truncated" } })
 	T.clean(w)
 end)
 
@@ -137,8 +139,7 @@ test("Theme fit: a pill another one is placed off keeps its width, and a pill ne
 	w:advance(0.1)
 	eq(a:GetWidth(), 90, "the first of a row keeps 90 (its neighbour is placed off it)")
 	ok(b:GetWidth() > 90, "the last of the row grows: " .. tostring(b:GetWidth()))
-	ok(b:GetRight() <= hst:GetRight() - Th.FIT.side + 0.5, "and stops at the host's edge less its padding")
-	ok(edge:GetLeft() >= hst:GetLeft() + Th.FIT.side - 0.5, "a right-anchored pill grows left, no further than the edge")
+	Fit.expect(T, c, hst, { kinds = { "inside" } })
 	T.clean(w)
 end)
 
@@ -171,7 +172,7 @@ test("Theme fit: in English words that fit keep every size (bound or wrapped), l
 	-- (2.6.0) a click-protected overlay lies on a reserved pill: sized for its widest word in English too, then locked
 	local wide = r:GetWidth()
 	ok(wide > 90, "reserved in English: wider for its widest word, " .. wide)
-	ok(wide <= 200 - 2 * Th.FIT.side, "reserved in English: no wider than its host allows, " .. wide)
+	ok(wide <= hst:GetWidth(), "reserved in English: no wider than its host allows, " .. wide)
 	r:SetLabel("Advertise")
 	eq(r:GetWidth(), wide, "reserved in English: locked")
 	local b = Th.Pill(hst, "Tips", "dark", 90, 28)

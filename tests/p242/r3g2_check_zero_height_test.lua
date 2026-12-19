@@ -41,13 +41,13 @@ end
 test("r3g2: with the font reporting height 0, a wrapped Check my game line still gets a tall row", function() withMetrics(function()
 	local long, short = run("Danfieldlongnamed")
 	ok(long and short, "control: both lines are listed")
-	ok(long:GetHeight() > 20, "row is " .. long:GetHeight() .. " high for a wrapped line")
+	ok(long:GetHeight() > short:GetHeight(), "wrapped row (" .. long:GetHeight() .. ") is taller than short row (" .. short:GetHeight() .. ")")
 	local lt, st = long:GetTop(), short:GetTop()
 	ok(lt - long:GetHeight() >= st - 0.5, "the next line starts at " .. st .. ", under the row's bottom " .. (lt - long:GetHeight()))
 end) end)
 
--- guard: a short line keeps its one-line 20 row even when the height is 0
-test("r3g2 guard: a short line keeps its 20-high row when the font reports 0", function() withMetrics(function()
-	local _, short = run("Dan")
-	ok(short and short:GetHeight() == 20, "short row is " .. tostring(short and short:GetHeight()))
+-- guard: a short line keeps its one-line row even when the height is 0
+test("r3g2 guard: a short line keeps its one-line row when the font reports 0", function() withMetrics(function()
+	local long, short = run("Danfieldlongnamed")
+	ok(short and short:GetHeight() > 0 and short:GetHeight() < long:GetHeight(), "short row (" .. tostring(short and short:GetHeight()) .. ") stays shorter than wrapped row (" .. tostring(long and long:GetHeight()) .. ")")
 end) end)

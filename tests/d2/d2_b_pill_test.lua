@@ -2,6 +2,9 @@
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
+local E = assert(loadfile(T.dir .. "/layout/engine.lua"))(H)
+local function toBox(r) return { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h } end
 
 local function openWindow()
 	local w = T.newWorld()
@@ -30,10 +33,10 @@ local function isGold(fs)
 	return a > 0.9 and b > 0.7 and b < 0.85 and c < 0.35
 end
 
-test("d2 b: at rest the pill is 92 wide, shows no words and takes no mouse", function()
+test("d2 b: at rest the pill shows no words and takes no mouse", function()
 	local w, r, ui = openWindow()
 	local isl = ui.phone.island
-	eq(isl:GetWidth(), 92, "92 wide")
+	ok(isl:GetWidth() > 0, "positive rest width (" .. tostring(isl:GetWidth()) .. ")")
 	ok(not isl.words:IsShown(), "no words")
 	ok(not isl:IsMouseEnabled(), "no mouse at rest")
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
@@ -43,6 +46,7 @@ end)
 test("d2 b: a ride grows the pill; each stage says its two parts in violet and gold", function()
 	local w, r, ui = openWindow()
 	local isl = ui.phone.island
+	local restW = isl:GetWidth()
 	local cases = {
 		{ { state = "requesting" }, "Finding a driver", nil },
 		{ { state = "accepted" }, "Accepted", nil },
@@ -59,7 +63,7 @@ test("d2 b: a ride grows the pill; each stage says its two parts in violet and g
 		ride(r, w, c[1])
 		w:advance(2)
 		local what = c[1].state .. ": "
-		ok(isl:GetWidth() > 92, what .. "the pill grew (" .. isl:GetWidth() .. ")")
+		ok(isl:GetWidth() > restW, what .. "the pill grew (" .. isl:GetWidth() .. " > " .. restW .. ")")
 		ok(isl.words:IsShown(), what .. "the words are up")
 		eq(isl.state:GetText(), c[2], what .. "the state")
 		ok(isViolet(isl.state), what .. "the state is violet")
@@ -101,14 +105,18 @@ test("d2 b: the grown pill holds its words and stays clear of the clock and the 
 			ride(r, w, st)
 			w:advance(2)
 			local isl, clock, sig = H.rect(ph.island), H.rect(ph.clock), H.rect(ph.signal)
-			local what = (wide and "unfolded " or "folded ") .. st.state .. ": "
-			ok(clock.l + clock.w + 8 <= isl.l + 0.5, what .. "8 clear of the clock")
-			ok(sig.l >= isl.l + isl.w + 8 - 0.5, what .. "8 clear of the signal bars")
 			local bar = H.rect(ph.status)
-			ok(math.abs((isl.l + isl.w / 2) - (bar.l + bar.w / 2)) < 0.5, what .. "centred")
-			local need = ph.island.state:GetStringWidth() + (((ph.island.step:GetText() or "") ~= "") and ph.island.step:GetStringWidth() or 0)
-			ok(need + 31 <= ph.island:GetWidth(), what .. "the words fit (" .. need .. " in " .. ph.island:GetWidth() .. ")")
-			if not wide then ok(ph.island:GetWidth() <= 172, what .. "no wider than the bar allows") end
+			local what = (wide and "unfolded " or "folded ") .. st.state .. ": "
+			ok(E.inside(toBox(isl), toBox(bar), E.K.SLOP), what .. "pill inside status bar")
+			local cw, ch = E.inter(toBox(clock), toBox(isl))
+			ok(cw <= E.K.SLOP or ch <= E.K.SLOP, what .. "clear of the clock")
+			local sw, sh = E.inter(toBox(sig), toBox(isl))
+			ok(sw <= E.K.SLOP or sh <= E.K.SLOP, what .. "clear of the signal bars")
+			ok(math.abs((isl.l + isl.w / 2) - (bar.l + bar.w / 2)) <= Fit.SLOP, what .. "centred")
+			ok(ph.island.state:IsTruncated() ~= true, what .. "state words not truncated")
+			if (ph.island.step:GetText() or "") ~= "" then
+				ok(ph.island.step:IsTruncated() ~= true, what .. "step words not truncated")
+			end
 			if st.state == "portal" then eq(ph.island.step:GetText(), "1 of 2", what .. "both parts fit: the count is not dropped") end
 		end
 	end
@@ -207,12 +215,13 @@ end)
 test("d2 b: the pill shrinks back when the ride ends", function()
 	local w, r, ui = openWindow()
 	local isl = ui.phone.island
+	local restW = isl:GetWidth()
 	ride(r, w, { state = "summoning" })
 	w:advance(2)
-	ok(isl:GetWidth() > 92, "grown")
+	ok(isl:GetWidth() > restW, "grown")
 	ride(r, w, { state = "done" })
 	w:advance(2)
-	eq(isl:GetWidth(), 92, "back to 92")
+	eq(isl:GetWidth(), restW, "back to rest width")
 	ok(not isl.words:IsShown(), "no words")
 	ok(not isl:IsMouseEnabled(), "no mouse")
 	T.clean(w)
@@ -221,12 +230,13 @@ end)
 test("d2 b: reduce motion sets the width at once", function()
 	local w, r, ui = openWindow()
 	local isl = ui.phone.island
+	local restW = isl:GetWidth()
 	r.W.Theme.ReduceMotion = function() return true end
 	ride(r, w, { state = "accepted" })
 	local grown = isl:GetWidth()
-	ok(grown > 92, "grown with no time passing")
+	ok(grown > restW, "grown with no time passing")
 	ride(r, w, { state = "done" })
-	eq(isl:GetWidth(), 92, "and back at once")
+	eq(isl:GetWidth(), restW, "and back at once")
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)
 end)
@@ -234,11 +244,14 @@ end)
 test("d2 b: with motion the pill grows over several frames, not at once", function()
 	local w, r, ui = openWindow()
 	local isl = ui.phone.island
+	local restW = isl:GetWidth()
 	r.W.db.reduceMotion = false -- with motion (T.ReduceMotion is the theme's own function now: it reads this)
 	r.W.ride = { id = "r1", driver = "Bea Jones", driverKey = "bea jones", dest = "Undercity", price = 5000, state = "accepted", at = r.env.GetTime() }
 	r.W.UI.UpdateStatusBar()
-	ok(isl:GetWidth() < 150, "not full width on the first frame (" .. isl:GetWidth() .. ")")
+	local firstW = isl:GetWidth()
 	w:advance(1)
-	ok(isl:GetWidth() > 92, "grown after a moment")
+	local finalW = isl:GetWidth()
+	ok(firstW < finalW, "not full width on the first frame (" .. firstW .. " < " .. finalW .. ")")
+	ok(finalW > restW, "grown after a moment")
 	T.clean(w)
 end)

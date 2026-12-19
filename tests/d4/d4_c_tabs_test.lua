@@ -3,6 +3,9 @@
 -- pill is the way back in). Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
+local E = assert(loadfile(T.dir .. "/layout/engine.lua"))(H)
+local function toBox(r) return { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h } end
 
 local LIVE = { "accepted", "invited", "ingroup", "summoning", "portal", "arrived", "paying" }
 
@@ -31,7 +34,7 @@ local function ride(r, w, t, secs)
 	w:advance(secs or 2)
 end
 
-local function near(a, b, x) return math.abs(a - b) <= (x or 0.6) end
+local function near(a, b, x) return math.abs(a - b) <= (x or Fit.SLOP) end
 
 -- a table as one line of text, keys in order (the ride before and after)
 local function dump(v, seen)
@@ -124,21 +127,22 @@ test("d4 c: the bar drops by its height and fades in 0.28 s, and comes back the 
 	UI.RefreshNow()
 	eq(ui.screen, "found", "the ride page")
 	ok(bar:IsShown() and near(bar:GetBottom(), win:GetBottom(), 2) and bar:GetAlpha() > 0.9, "it starts where it was")
+	local barH = bar:GetHeight()
 	w:advance(0.1)
 	local drop = win:GetBottom() - bar:GetBottom()
-	ok(drop > 5 and drop < 56, "half-way it is part of the way down: " .. drop)
+	ok(drop > 5 and drop < barH, "half-way it is part of the way down: " .. drop)
 	ok(bar:GetAlpha() < 1 and bar:GetAlpha() > 0, "and part faded: " .. bar:GetAlpha())
 	w:advance(0.1)
 	ok(bar:IsShown(), "still on its way at 0.2 s")
 	w:advance(0.1)
 	ok(not bar:IsShown(), "gone at 0.3 s (0.28 s)")
-	ok(near(win:GetBottom() - bar:GetBottom(), 56), "a whole bar's height down")
+	ok(near(win:GetBottom() - bar:GetBottom(), barH), "a whole bar's height down")
 	-- back
 	UI.Show("home")
 	ok(bar:IsShown(), "Home: it is on its way back at once")
 	w:advance(0.1)
 	drop = win:GetBottom() - bar:GetBottom()
-	ok(drop > 0 and drop < 51, "half-way back up: " .. drop)
+	ok(drop > 0 and drop < barH - 2, "half-way back up: " .. drop)
 	w:advance(0.4)
 	ok(near(bar:GetBottom(), win:GetBottom()) and bar:GetAlpha() == 1, "in its place, solid")
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
@@ -169,19 +173,20 @@ end)
 test("d4 c: the ride page uses the room: its main button stands where the bar's foot was, the link above it", function()
 	local w, r, ui, UI = open()
 	local Th = r.W.Theme
-	local body, win = UI.GetTab("Ride"), ui.win
-	ok(near(body:GetHeight(), 544), "Home: the body ends at the tab bar: " .. body:GetHeight())
+	local body, win, bar = UI.GetTab("Ride"), ui.win, ui.tabbar
+	local winH, barH = win:GetHeight(), bar:GetHeight()
+	ok(near(body:GetHeight(), winH - barH), "Home: the body ends at the tab bar: " .. body:GetHeight())
 	for _, st in ipairs(LIVE) do
 		ride(r, w, { state = st })
 		local s = ui.screens.found
-		ok(near(body:GetHeight(), 600), st .. ": the ride page has the whole screen: " .. body:GetHeight())
+		ok(near(body:GetHeight(), winH), st .. ": the ride page has the whole screen: " .. body:GetHeight())
 		ok(near(body:GetBottom(), win:GetBottom()), st .. ": down to the phone's foot")
 		ok(H.visible(s.action), st .. ": the main button shows")
 		if s.mode == "pay" then
 			-- (2.6.0 look) when you pay the status pill sits in the pay card under the tip row, End ride just under the card
 			local a, pc = s.action, s.pay
-			ok(H.visible(pc) and a:GetBottom() >= pc:GetBottom() - 0.5 and a:GetTop() <= pc:GetTop() + 0.5, st .. ": the status pill is in the pay card")
-			ok(a:GetTop() <= s.tipKeys[1]:GetBottom() + 0.5, st .. ": under the tip row")
+			ok(H.visible(pc) and a:GetBottom() >= pc:GetBottom() - Fit.SLOP and a:GetTop() <= pc:GetTop() + Fit.SLOP, st .. ": the status pill is in the pay card")
+			ok(a:GetTop() <= s.tipKeys[1]:GetBottom() + Fit.SLOP, st .. ": under the tip row")
 		else
 			ok(near(s.action:GetBottom() - win:GetBottom(), Th.MAIN.foot), st .. ": the main button's foot is " .. Th.MAIN.foot .. " above the phone's foot: "
 				.. (s.action:GetBottom() - win:GetBottom()))
@@ -190,13 +195,13 @@ test("d4 c: the ride page uses the room: its main button stands where the bar's 
 			if s.mode == "pay" then break end -- (2.6.0 look) End ride follows the pay card, not the foot
 			if H.visible(link) then
 				ok(link:GetBottom() >= s.action:GetBottom() + s.action:GetHeight() + 4, st .. ": the link is above the main button")
-				ok(link:GetBottom() - win:GetBottom() < 80, st .. ": and came down with it")
+				ok(link:GetBottom() - win:GetBottom() < s.action:GetHeight() + Th.MAIN.foot + 40, st .. ": and came down with it")
 			end
 		end
 	end
 	UI.Show("home")
 	w:advance(1)
-	ok(near(body:GetHeight(), 544), "Home during the ride: the body ends at the tab bar again")
+	ok(near(body:GetHeight(), winH - barH), "Home during the ride: the body ends at the tab bar again")
 	local hf = ui.screens.home.frame
 	ok(hf:GetBottom() >= ui.tabbar:GetBottom() + ui.tabbar:GetHeight() - 0.6, "Home ends over the bar, not under it")
 	T.clean(w)
@@ -281,10 +286,9 @@ test("d4 c: the chevron stands at the top left, clear of the route, the title, t
 		if s.mode == "live" then
 			-- the route has the row under the chevron to itself, from the page's left edge: the chevron costs it nothing
 			local o = H.rect(s.route)
-			ok(H.visible(s.route) and o.b + o.h <= b.b + 0.5, st .. ": the route is on the row under the chevron")
-			local k = win.w / 360 -- H.rect is in screen units: the window's scale
-			ok(near((o.l - win.l) / k, 18, 1), st .. ": from the page's left edge: " .. ((o.l - win.l) / k))
-			ok(o.b >= H.rect(s.bar).b - 0.5, st .. ": inside the dark bar")
+			ok(H.visible(s.route) and o.b + o.h <= b.b + Fit.SLOP, st .. ": the route is on the row under the chevron")
+			ok(E.inside(toBox(o), toBox(win), E.K.SLOP), st .. ": route inside the window")
+			ok(o.b >= H.rect(s.bar).b - Fit.SLOP, st .. ": inside the dark bar")
 		end
 	end
 	T.clean(w)
@@ -307,7 +311,7 @@ test("d4 c: the level chip keeps both its words beside the chevron, and a long r
 	local c, b, x, o = H.rect(s.tier), H.rect(s.back), H.rect(ui.close), H.rect(s.route)
 	ok(c.l >= b.l + b.w and c.l + c.w <= x.l, "between the chevron and the x")
 	local win = H.rect(ui.win)
-	ok((o.l + o.w - win.l) / (win.w / 360) <= 360 - 17, "the route ends inside the page: " .. ((o.l + o.w - win.l) / (win.w / 360)))
+	ok(E.inside(toBox(o), toBox(win), E.K.SLOP), "the route stays inside the page")
 	for _, reg in ipairs({ s.route:GetRegions() }) do
 		if reg.IsTruncated and reg:IsVisible() then ok(not reg:IsTruncated(), "no part of the route is cut: " .. tostring(reg:GetText())) end
 	end

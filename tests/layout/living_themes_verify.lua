@@ -17,6 +17,7 @@ arg = { [0] = root .. "/tests/run.lua" }
 
 local H = require("harness")
 local E = assert(loadfile(root .. "/tests/layout/engine.lua"))(H)
+local Fit = dofile(root .. "/tests/lib/fit.lua")
 local TL = dofile(root .. "/tools/preview/textlayout.lua")
 local TYPE = dofile(root .. "/tests/layout/type.lua")
 
@@ -27,7 +28,7 @@ local ALL_SKINS = {
 	"frost", "shadow", "daylight_deluxe", "midnight_neon", "colorblind_safe",
 }
 local ALL_LOCALES = { "enUS", "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }
-local SCALES = { 0.64, 1.15 }
+local SCALES = Fit.SIZES
 
 -- Parse optional CLI flags
 local function parseList(s)

@@ -1,6 +1,7 @@
 -- tests/busyzones/pioneer_names_number_test.lua: Pioneer Driver No. N and 100-name scrolling credits (2.6.4, step 04c).
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 test("pioneer number: Pioneer Driver No. 7 from W.PIONEER_NO on console and badge tip; listed without number shows none", function()
 	local w = T.newWorld({ realm = "CAMWOW EU1 Realm 1 PvP" })
@@ -92,9 +93,10 @@ test("pioneer credits: 100 names fit at all three sizes in English in a scrollin
 	local elapsedMs = ((os.clock() - t0) * 1000) / 10
 	ok(elapsedMs < 2.0, string.format("20 lookups took %.3f ms", elapsedMs))
 
-	-- Open Settings at all three sizes (small, medium, large)
-	for _, scale in ipairs({ 0.85, 1.0, 1.15 }) do
+	-- Open Settings across Fit.SIZES
+	for _, scale in ipairs(Fit.SIZES) do
 		W.db.winScale = scale
+		Fit.applySize(r, scale)
 		W.UI.OpenSettings("window")
 		local st = W.UI.settings
 		ok(st.creditsHead and st.creditsHead:IsVisible(), "credits heading visible at scale " .. scale)

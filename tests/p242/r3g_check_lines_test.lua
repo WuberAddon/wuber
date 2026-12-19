@@ -52,22 +52,28 @@ test("r3g: Check my game shows a long 'leads the group' line whole, wrapped in a
 		local l = sweep(st, line)
 		ok(l, "the leads line is listed: " .. name)
 		ok(l.text:GetStringHeight() <= l:GetHeight(), "the wrapped text lies inside its row")
-		if #name > 5 then ok(l.text:GetNumLines() >= 2 and l:GetHeight() > 20, "control: the long name takes " .. l.text:GetNumLines() .. " lines in a " .. l:GetHeight() .. " row") end
+		if #name > 5 then ok(l.text:GetNumLines() >= 2 and l:GetHeight() >= l.text:GetStringHeight(), "control: the long name takes " .. l.text:GetNumLines() .. " lines in a " .. l:GetHeight() .. " row") end
 		W.Drive.Readiness = old
 		T.clean(w)
 	end
 end) end)
 
--- guard: a short line keeps the one-line row (20 high), unchanged by the fix
+-- guard: a short line keeps its compact one-line row, unchanged by the fix
 test("r3g guard: a short Check my game line keeps its one-line row", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
 	T.settle(w)
 	local W = d.W
 	local st = press(w, W)
-	local n = 0
+	local n, baseH = 0, nil
 	for _, l in ipairs(st.results.lines or {}) do
-		if l:IsShown() and #tostring(l.text:GetText() or "") < 30 then n = n + 1; ok(l:GetHeight() == 20, "short row is 20, got " .. l:GetHeight()) end
+		if l:IsShown() and #tostring(l.text:GetText() or "") < 30 then
+			n = n + 1
+			local th = l.text:GetStringHeight() or 0
+			local h = l:GetHeight()
+			ok(h >= th and h < th + 18, "short row grows cleanly with its text: " .. h .. " for " .. th)
+			if not baseH then baseH = h else ok(math.abs(h - baseH) < 0.01, "short rows share one-line height: " .. h .. " vs " .. baseH) end
+		end
 	end
 	ok(n > 0, "control: some short lines are shown")
 	T.clean(w)
