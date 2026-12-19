@@ -4793,6 +4793,9 @@ L["BALLER MODE shades over head"] = "Lunettes du MODE BALLER au-dessus de la tê
 L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Affiche les lunettes d'aviateur dorées au-dessus de votre tête après être passé en MODE BALLER."
 L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Activé : les lunettes d'aviateur dorées apparaissent au-dessus de votre tête pendant un trajet en MODE BALLER et pendant 10 minutes après. Désactivé : masque les lunettes au-dessus de votre propre tête."
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller mode lunettes soleil aviateur or dorées tête dessus plaques noms"
+L["Alerts in battlegrounds"] = "Alertes en champ de bataille"
+L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "Désactivé : Wuber garde ses nouvelles pour lui dans chaque donjon, raid, champ de bataille et arène. Activé : dans un champ de bataille seulement, vous entendez et voyez toujours les voyageurs et les acheteurs possibles, comme dans le monde ouvert. Les fenêtres attendent la fin de votre combat. Les arènes, donjons et raids restent calmes, et Wuber n'invite et ne chuchote jamais personne pour vous dans un champ de bataille."
+L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "champ de bataille bg jcj pvp goulet des chanteguerres arathi alterac alertes sons fenêtres nouvelles instance"
 
 L["Gold Shades Legend"] = "Légende Lunettes d'Or"
 L["Gold Rain Maker"] = "Pluie d'Or"
