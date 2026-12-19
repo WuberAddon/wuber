@@ -427,8 +427,8 @@ W.MILESTONES = W.LWords(function() return {
 	M("pathfinder", W.L["Pathfinder"], W.L["Complete paid summons at 5 different places."], "ride", function(s) return s.drive and s.drive.places >= 5 end, "driving"),
 	M("rushhour", W.L["Rush Hour"], W.L["Complete 3 paid summons within 20 minutes."], "ms_clock", function(s) return s.drive and s.drive.rushHour end, "driving"),
 	-- (2.9.0) GLOW UP (Drive.Glow): the first time a rider's tip lit this character, and the first SUPERNOVA
-	M("firstlight", W.L["First Light"], W.L["Have a rider's tip light you up."], "ms_flame", function(s) return s.drive and (s.drive.glowTop or 0) >= 1 end, "driving"),
-	M("supernova", W.L["Supernova"], W.L["Reach SUPERNOVA."], "trophy", function(s) return s.drive and (s.drive.glowTop or 0) >= #W.GLOW.TIERS end, "driving"),
+	M("firstlight", W.L["First Light"], W.L["Have a rider's tip light you up."], "ms_flame", function(s) return s.drive and (s.drive.glowTop or 0) >= 1 end, "driving"), -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	M("supernova", W.L["Supernova"], W.L["Reach SUPERNOVA."], "trophy", function(s) return s.drive and (s.drive.glowTop or 0) >= #W.GLOW.TIERS end, "driving"), -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
 } end)
 
 -- Name, how to earn and icon for any milestone id, including level-ups "tier1".."tier3".

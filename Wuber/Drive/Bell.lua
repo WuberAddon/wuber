@@ -389,14 +389,14 @@ function DR.GlowBellLine(tier, wasTier, why)
 		local info = call(DR.GlowInfo)
 		return type(info) == "table" and type(DR.GlowProgress) == "function" and W.Str((call(DR.GlowProgress, info))) or nil
 	elseif why == "fade" then
-		if tier < 1 then return W.L["Your GLOW UP is resting. The next tipped ride switches it on."] end
+		if tier < 1 then return W.L["Your GLOW UP is resting. The next tipped ride switches it on."] end -- a chat line (W.Print)
 		local now, left = glowName(tier), glowName(wasTier)
 		return now and left and W.Lf("Cooled to %s. One tipped ride takes you back to %s.", now, left) or nil
 	elseif why == "burnout" then
 		local G = W.GLOW
 		return W.Lf("SUPERNOVA burned out. You're BLAZING: %d more tipped rides to light it again.", G.TIERS[4] - G.NOVA_BACK)
 	elseif why == "parked" then
-		if tier < 1 then return W.L["Your GLOW UP is resting. The next tipped ride switches it on."] end
+		if tier < 1 then return W.L["Your GLOW UP is resting. The next tipped ride switches it on."] end -- a chat line (W.Print)
 		local now = glowName(tier)
 		return now and W.Lf("Your GLOW UP cooled while you were away: %s.", now) or nil
 	end

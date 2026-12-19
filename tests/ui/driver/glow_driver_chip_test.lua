@@ -101,7 +101,15 @@ test("glow driver chip: Settings, Riding has the two rows under the BALLER shade
 	local a = T.rider(w, T.TESTCHAR)
 	w:advance(15)
 	local W = a.W
+	W.db.fold = { v = 1, pages = {}, narrow = true }
+	if W.UI.Fold and W.UI.Fold.Apply then W.UI.Fold.Apply(true) end
+	if not W.UI.IsShown() then
+		W.UI.Toggle(true)
+		W.UI.EndSplash()
+		w:advance(0.5)
+	end
 	W.UI.OpenSettings("riding")
+	w:advance(0.6)
 	local st = W.UI.settings
 	local mine, others, shades = st.controls.glowMine, st.controls.glowOthers, st.controls.ballerOthers
 	ok(mine and others and shades, "the rows")
@@ -112,8 +120,10 @@ test("glow driver chip: Settings, Riding has the two rows under the BALLER shade
 	W.Listen("SETTINGS", function(k) fired[#fired + 1] = k end)
 	for _, k in ipairs({ "glowMine", "glowOthers" }) do
 		local t = st.controls[k]
-		local tg = t.toggle or t
-		tg:GetScript("OnClick")(tg, "LeftButton")
+		a:scrollIntoView(t)
+		w:advance(0.2)
+		a:clickOn(t)
+		w:advance(0.5)
 		eq(W.db[k], false, k .. " saved off")
 	end
 	ok(table.concat(fired, ","):find("glowMine", 1, true) and table.concat(fired, ","):find("glowOthers", 1, true), "SETTINGS with each key: " .. table.concat(fired, ","))

@@ -4772,4 +4772,92 @@ return {
 	{ id = "[circle] <Button> @Trips.lua", screen = "tip_baller_shades" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[circle] <Button> @Window.lua", screen = "tip_baller_shades" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[signal] <Frame> @Phone.lua", screen = "tip_baller_shades" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <Button> @Cards.lua", screen = "done_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <Button> @Cards.lua", screen = "home_glow_rows" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <Button> @Cards.lua", screen = "pay_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(long text) <Button> @Cards.lua", screen = "pay_glow_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "done_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_glow_rows" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "pay_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "pay_glow_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "done_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_glow_rows" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "pay_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "pay_glow_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "confirm_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "done_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "home_glow_rows" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "pay_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "pay_glow_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "settings_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "confirm_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "done_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "home_glow_rows" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "pay_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "pay_glow_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "settings_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "done_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "home_glow_rows" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "pay_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "pay_glow_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "done_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "home_glow_rows" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "pay_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "pay_glow_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "confirm_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "done_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "home_glow_rows" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "pay_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "pay_glow_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "settings_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "confirm_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "done_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "home_glow_rows" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "pay_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "pay_glow_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "settings_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Driver went offline <Button> @Confirm.lua", screen = "confirm_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "confirm_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "done_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "home_glow_rows" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "pay_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "pay_glow_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "settings_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "done_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_glow_rows" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "pay_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "pay_glow_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "done_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_glow_rows" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "pay_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "pay_glow_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "confirm_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "done_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "home_glow_rows" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "pay_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "pay_glow_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "settings_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "confirm_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "done_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "home_glow_rows" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "pay_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "pay_glow_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "settings_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Confirm.lua", screen = "confirm_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "confirm_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "done_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "home_glow_rows" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "pay_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "pay_glow_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "settings_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "done_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "home_glow_rows" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "pay_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "pay_glow_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "confirm_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "done_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "home_glow_rows" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "pay_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "pay_glow_baller" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "settings_glow" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

@@ -430,10 +430,12 @@ do
 		local r, g, b = T.RGB(token)
 		return math.floor((N(r) or 1) * 255 + 0.5), math.floor((N(g) or 1) * 255 + 0.5), math.floor((N(b) or 1) * 255 + 0.5)
 	end
+	-- the four tier names (English in every language, as BALLER MODE), by their English name
+	local TIER_WORDS = W.LWords(function() return { LIT = W.L["LIT"], GLOWING = W.L["GLOWING"], BLAZING = W.L["BLAZING"], SUPERNOVA = W.L["SUPERNOVA"] } end) -- the chip and its Tip title grow to these words
 	local function tierName(tier)
 		local name = type(DR.GlowName) == "function" and S((call(DR.GlowName, tier))) or nil
 		name = name or (W.GLOW and W.GLOW.NAMES and W.GLOW.NAMES[tier])
-		return name and W.L[name] or nil
+		return name and (TIER_WORDS[name] or W.L[name]) or nil
 	end
 	-- D.GlowChipInfo() -> DR.GlowInfo() when the chip shows (tier 1 to 4), else nil
 	function D.GlowChipInfo()

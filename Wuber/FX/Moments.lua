@@ -1226,7 +1226,7 @@ function GM.play(p)
 	local card = GM.card
 	local tierName = glowName(tier)
 	FX.GlowBadge(card.badge, tier)
-	card.kicker:SetText(info.baller and W.L["BALLER GLOW UP"] or W.L["GLOW UP"])
+	card.kicker:SetText(info.baller and W.L["BALLER GLOW UP"] or W.L["GLOW UP"]) -- the card grows to the kicker (kw below), like a toast
 	local line
 	if info.side == "driver" then
 		line = W.Lf("You're %s", tierName)

@@ -193,24 +193,7 @@ local function build(win)
 	st.secY = { riding = { riding, 0 } }
 	local y = section(riding, 6, W.L["Riding"])
 	y = buildRiding8(riding, y)
-	-- (2.8.2) BALLER MODE's Gold Aviator Shades: yours (and whether others hear of them), and other players'
-	y = toggleRow(riding, y, "ballerShades", W.L["Show my BALLER shades"], W.L["Over your head, for you and others."],
-		W.L["On: Gold Aviator Shades over your head for 3 days after a paid BALLER MODE ride. Off: no shades over your head, and nothing is sent about them."], -- the row's tip
-		function() return db().ballerShades ~= false end,
-		function(on) set("ballerShades", on and true or false) end)
-	y = toggleRow(riding, y, "ballerOthers", W.L["Show shades on other players"], W.L["Gold Aviator Shades over other players' heads."],
-		W.L["Shows the Gold Aviator Shades over other players who went BALLER MODE. Needs friendly nameplates on. Hidden in combat and inside instances."], -- the row's tip
-		function() return db().ballerOthers ~= false end,
-		function(on) set("ballerOthers", on and true or false) end)
-	-- (2.9.0) GLOW UP: your own (off: tier 0 everywhere, field 30 says "0"; the count keeps running), and other drivers'
-	y = toggleRow(riding, y, "glowMine", W.L["Show my GLOW UP"], W.L["Over your head and on your row, for you and others."],
-		W.L["On: riders' tips light a GLOW UP over your head and a small badge on your row. Off: no glow on you, for anyone."], -- the row's tip
-		function() return db().glowMine ~= false end,
-		function(on) set("glowMine", on and true or false) end)
-	y = toggleRow(riding, y, "glowOthers", W.L["Show GLOW UP on other players"], W.L["The lights over other drivers' heads."],
-		W.L["Shows other drivers' GLOW UP over their heads. Needs friendly nameplates on. Hidden in combat and inside instances."], -- the row's tip
-		function() return db().glowOthers ~= false end,
-		function(on) set("glowOthers", on and true or false) end)
+	y = RowsMod.buildOverHead(riding, y) -- (2.8.2) BALLER shades, (2.9.0) GLOW UP: the over-head rows (UI.Settings.Rows)
 	local hiddenBtn, hiddenRowFrame
 	y, hiddenBtn, hiddenRowFrame = buttonRow(riding, y, "hidden", W.L["Hidden drivers"], W.L["Drivers you chose to hide."],
 		W.L["In Advanced mode, right-click a driver's card to hide them. This shows every hidden driver again."], W.L["Show all"], function()

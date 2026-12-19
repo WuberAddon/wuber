@@ -387,6 +387,7 @@ drawn	Forget
 drawn	Founder (automatic)
 drawn	Founder (automatic): the crown shows on your card.
 drawn	Full
+drawn	GLOWING
 drawn	Gift ride
 drawn	Gifted
 drawn	Gifted %s
@@ -741,11 +742,13 @@ drawn	Share
 drawn	Share customer notes with this window and see the chat requests it hears. Only mark your own characters.
 drawn	Shift complete
 drawn	Shift-right-click a rider to block them. Riders who leave without paying are not blocked by themselves: that switch is off in Settings.
+drawn	Show GLOW UP on other players
 drawn	Show Gold Aviator Shades above your head after going BALLER MODE.
 drawn	Show a tip
 drawn	Show drivers' notes
 drawn	Show me
 drawn	Show my BALLER shades
+drawn	Show my GLOW UP
 drawn	Show my claim
 drawn	Show my week
 drawn	Show ride passphrase
