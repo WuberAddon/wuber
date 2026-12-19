@@ -1,6 +1,6 @@
 -- 2.9.0 Christmas hat: 24 & 25 Dec (realm/server time with local date fallback), repeats every year,
 -- turns off on 26 Dec, replaces all other over-head emblems/badges/crowns/Pioneer/GLOW UP except
--- BALLER shades (shown together with hat above shades), Settings toggle ("Christmas hat"), and /wuber lab xmas.
+-- BALLER shades (shown together with hat above shades), Settings toggle ("Christmas hat"), and /wuber xmas.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local TESTCHAR, BOB = T.TESTCHAR, T.BOB
@@ -204,7 +204,7 @@ test("xmas hat: overrides crown, VIG, badge, Pioneer emblem, GLOW UP; keeps BALL
 	T.clean(w)
 end)
 
-test("xmas hat: /wuber lab xmas (on/off/toggle), Settings toggle, and combat safety", function()
+test("xmas hat: /wuber xmas (on/off/toggle), Settings toggle, and combat safety", function()
 	local w = T.newWorld()
 	local c = T.rider(w, TESTCHAR)
 	T.settle(w)
@@ -214,11 +214,11 @@ test("xmas hat: /wuber lab xmas (on/off/toggle), Settings toggle, and combat saf
 	setDate(c, 2026, 6, 15)
 	eq(W.XmasHatOn(), false, "off on 15 Jun")
 
-	-- /wuber lab xmas on
-	W.SlashCommand("lab xmas on")
-	eq(W.XmasLab(), true, "lab xmas on sets override")
-	eq(W.XmasHatOn(), true, "XmasHatOn is true under lab override")
-	ok(P.XmasSelf() ~= nil, "self Santa hat appears under lab override")
+	-- /wuber xmas on
+	W.SlashCommand("xmas on")
+	eq(W.XmasPreview(), true, "xmas on sets preview override")
+	eq(W.XmasHatOn(), true, "XmasHatOn is true under preview override")
+	ok(P.XmasSelf() ~= nil, "self Santa hat appears under preview override")
 
 	-- Combat hides self hat, leaving combat brings it back
 	c.combat = true
@@ -228,7 +228,7 @@ test("xmas hat: /wuber lab xmas (on/off/toggle), Settings toggle, and combat saf
 	c:fire("PLAYER_REGEN_ENABLED")
 	ok(P.XmasSelf() ~= nil, "self Santa hat returns after combat")
 
-	-- Settings toggle "Christmas hat" exists, starts on, turns hat off even with lab override on
+	-- Settings toggle "Christmas hat" exists, starts on, turns hat off even with preview override on
 	W.UI.OpenSettings("riding")
 	local ctl = W.UI.settings.controls.xmasHat
 	ok(ctl ~= nil, "Settings has xmasHat toggle")
@@ -236,7 +236,7 @@ test("xmas hat: /wuber lab xmas (on/off/toggle), Settings toggle, and combat saf
 	ctl:SetOn(false)
 	if ctl.put then ctl.put(false, ctl) end
 	eq(W.db.xmasHat, false, "toggle sets db.xmasHat = false")
-	eq(W.XmasHatOn(), false, "XmasHatOn false when setting off even with lab on")
+	eq(W.XmasHatOn(), false, "XmasHatOn false when setting off even with preview on")
 	eq(P.XmasSelf(), nil, "self Santa hat hidden when setting off")
 
 	-- Turn setting back on
@@ -244,14 +244,14 @@ test("xmas hat: /wuber lab xmas (on/off/toggle), Settings toggle, and combat saf
 	if ctl.put then ctl.put(true, ctl) end
 	eq(W.XmasHatOn(), true, "XmasHatOn true when setting back on")
 
-	-- /wuber lab xmas toggle -> off, then toggle -> on, then off
-	W.SlashCommand("lab xmas toggle")
-	eq(W.XmasLab(), false, "lab xmas toggle turns off")
-	eq(P.XmasSelf(), nil, "self Santa hat gone when lab off")
-	W.SlashCommand("lab xmas")
-	eq(W.XmasLab(), true, "bare /wuber lab xmas toggles on")
-	W.SlashCommand("lab xmas off")
-	eq(W.XmasLab(), false, "lab xmas off turns off")
+	-- /wuber xmas toggle -> off, then toggle -> on, then off
+	W.SlashCommand("xmas toggle")
+	eq(W.XmasPreview(), false, "xmas toggle turns off")
+	eq(P.XmasSelf(), nil, "self Santa hat gone when preview off")
+	W.SlashCommand("xmas")
+	eq(W.XmasPreview(), true, "bare /wuber xmas toggles on")
+	W.SlashCommand("xmas off")
+	eq(W.XmasPreview(), false, "xmas off turns off")
 
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)

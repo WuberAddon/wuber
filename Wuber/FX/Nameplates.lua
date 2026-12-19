@@ -2439,7 +2439,7 @@ W.Listen("RIDE", function(r)
 	end
 end)
 ---------------------------------------------------------------------------
--- 2.9.0 Christmas hat: Santa hat over every Wuber player's head on 24 & 25 Dec (or /wuber lab xmas),
+-- 2.9.0 Christmas hat: Santa hat over every Wuber player's head on 24 & 25 Dec (or /wuber xmas),
 -- replacing all other over-head emblems/badges/crowns/GLOW UP except BALLER shades (shown together).
 ---------------------------------------------------------------------------
 

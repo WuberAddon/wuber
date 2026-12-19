@@ -6,7 +6,7 @@
 --   W.CheckVigCode, W.UnlockVig, W.VigFlag, W.VigHeard, W.VIG_CODES, W.VIG_REVOKED, W.MIN_PRICE,
 --   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.NamedRuleset, W.ServerId, W.SetRuleset, W.RulesetChosen, W.RulesetSource, W.RulesetKnown, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
 --   W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
---   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced, W.XMAS_HAT_TEX, W.IsXmasDay, W.XmasLab, W.SetXmasLab, W.XmasHatOn
+--   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced, W.XMAS_HAT_TEX, W.IsXmasDay, W.XmasPreview, W.SetXmasPreview, W.XmasHatOn
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -879,18 +879,10 @@ W.BALLER_BADGE_TEX = "Interface\\AddOns\\Wuber\\Media\\badge_baller_silver"
 W.BALLER_SHADES_TEX = "Interface\\AddOns\\Wuber\\Media\\fx\\baller_shades"
 W.XMAS_HAT_TEX = "Interface\\AddOns\\Wuber\\Media\\fx\\xmas_hat"
 
--- 2.9.0 Christmas hat: realm/server date decides 24 & 25 Dec (falls back to local date if server time is missing),
--- repeats every year, turns off on 26 Dec. Session-only Lab override via /wuber lab xmas.
-local xmasLab = false
+-- 2.9.0 Christmas hat: server time decides 24 & 25 Dec (falls back to local date if server time is missing),
+-- repeats every year, turns off on 26 Dec. Session-only preview override via /wuber xmas.
+local xmasPreview = false
 local function xmasDate()
-	local dtApi = type(_G) == "table" and _G.C_DateAndTime or nil
-	if type(dtApi) == "table" and type(dtApi.GetCurrentCalendarTime) == "function" then
-		local ok, cal = pcall(dtApi.GetCurrentCalendarTime)
-		if ok and type(cal) == "table" then
-			local m, d = W.Num(cal.month), W.Num(cal.monthDay)
-			if m and d then return m, d end
-		end
-	end
 	local srv
 	if type(GetServerTime) == "function" then
 		local ok, t = pcall(GetServerTime)
@@ -914,17 +906,17 @@ function W.IsXmasDay()
 	local m, d = xmasDate()
 	return m == 12 and (d == 24 or d == 25)
 end
-function W.XmasLab() return xmasLab == true end
-function W.SetXmasLab(on)
+function W.XmasPreview() return xmasPreview == true end
+function W.SetXmasPreview(on)
 	local nextOn = on and true or false
-	if xmasLab == nextOn then return xmasLab end
-	xmasLab = nextOn
+	if xmasPreview == nextOn then return xmasPreview end
+	xmasPreview = nextOn
 	if W.Fire then W.Fire("SETTINGS", "xmasHat") end
-	return xmasLab
+	return xmasPreview
 end
 function W.XmasHatOn()
 	if W.db and W.db.xmasHat == false then return false end
-	return xmasLab == true or W.IsXmasDay()
+	return xmasPreview == true or W.IsXmasDay()
 end
 
 -- 2.9.0 GLOW UP: riders' tips light up their driver (Drive.Glow counts; Net.Beacons sends field 30; FX.Nameplates draws).
