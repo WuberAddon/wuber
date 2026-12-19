@@ -1199,6 +1199,9 @@ local function buildWelcome(root)
 	for i = 1, 3 do
 		local icon = T.Icon(v, "check", 14, "glow", "OVERLAY")
 		local t = T.Para(v, "sub", "white", 308, "medium") -- wraps: the longest point (the auto-reply exception) takes more lines
+		-- (2.9.0) even gaps: the guess of a row's lines takes no 7% slack, so a line that fits in the addon's own font
+		-- (Inter) gets no empty second line under it; a line the game finds cut still gets its line (T.ParaFit)
+		t.paraSlack = 1
 		t:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, 0)
 		v.points[i] = { icon = icon, text = t }
 	end
@@ -1211,6 +1214,7 @@ local function buildWelcome(root)
 		T.Para(v.need, "caption", "muted", 312),
 		T.Para(v.need, "caption", "muted", 312),
 	}
+	for _, l in ipairs(v.need.lines) do l.paraSlack = 1 end -- (2.9.0) even gaps, as the points above
 	-- (Design 2) the main button's place; the link under it ("Just open the console") takes the 12 under the page's foot
 	v.go = T.MainButton(v, W.L["Set up driving"], { foot = T.MAIN.foot + 30 + 6 })
 	safeScript(v.go, "OnClick", function() D.ShowScreen("wizard") end)

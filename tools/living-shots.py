@@ -153,6 +153,17 @@ def check_line(name, it, s, drawn, edge, problems):
         problems.append("%s: a RIGHT line ends %.1f off its box's right edge: %s" % (name, drawn[2] - rect[2], short))
 
 
+def _grad_rgba(g0, g1, k, base=None):
+    """a gradient stop between g0 and g1 (r, g, b, a), times the texture's own colour when base is given"""
+    out = []
+    for i in range(4):
+        v = g0[i] + (g1[i] - g0[i]) * k
+        if base is not None and i < 3:
+            v = v * base[i]
+        out.append(max(0, min(255, int(v * 255))))
+    return tuple(out)
+
+
 def render(scene, name="scene"):
     cl, cb, cr, ct = scene["crop"]
     edge = scene.get("win") or [cl, cb, cr, ct]
@@ -177,10 +188,17 @@ def render(scene, name="scene"):
                 layer = Image.new("RGBA", (bw, bh), (int(c[0] * 255), int(c[1] * 255), int(c[2] * 255), 255))
                 gr = it.get("grad")
                 if gr:
+                    g0 = gr[0] if len(gr[0]) >= 4 else list(gr[0]) + [1.0]
+                    g1 = gr[1] if len(gr[1]) >= 4 else list(gr[1]) + [1.0]
                     rd = ImageDraw.Draw(layer)
-                    for yy in range(bh):
-                        k = 1 - yy / max(1, bh - 1)
-                        rd.line([(0, yy), (bw, yy)], fill=tuple(int(c[i] * (gr[0][i] + (gr[1][i] - gr[0][i]) * k) * 255) for i in range(3)) + (255,))
+                    if it.get("gradDir") == "HORIZONTAL":
+                        for xx in range(bw):
+                            k = xx / max(1, bw - 1)
+                            rd.line([(xx, 0), (xx, bh)], fill=_grad_rgba(g0, g1, k, c))
+                    else:
+                        for yy in range(bh):
+                            k = 1 - yy / max(1, bh - 1)
+                            rd.line([(0, yy), (bw, yy)], fill=_grad_rgba(g0, g1, k, c))
                 alpha = a
             else:
                 src = art(it["path"])
@@ -198,12 +216,18 @@ def render(scene, name="scene"):
                 layer = ImageChops.multiply(layer, tint)
                 gr = it.get("grad")
                 if gr:
-                    # a vertical gradient (SetGradient): bottom colour gr[0] to top colour gr[1]
+                    g0 = gr[0] if len(gr[0]) >= 4 else list(gr[0]) + [1.0]
+                    g1 = gr[1] if len(gr[1]) >= 4 else list(gr[1]) + [1.0]
                     ramp = Image.new("RGBA", layer.size)
                     rd = ImageDraw.Draw(ramp)
-                    for yy in range(bh):
-                        k = 1 - yy / max(1, bh - 1)
-                        rd.line([(0, yy), (bw, yy)], fill=tuple(int((gr[0][i] + (gr[1][i] - gr[0][i]) * k) * 255) for i in range(3)) + (255,))
+                    if it.get("gradDir") == "HORIZONTAL":
+                        for xx in range(bw):
+                            k = xx / max(1, bw - 1)
+                            rd.line([(xx, 0), (xx, bh)], fill=_grad_rgba(g0, g1, k))
+                    else:
+                        for yy in range(bh):
+                            k = 1 - yy / max(1, bh - 1)
+                            rd.line([(0, yy), (bw, yy)], fill=_grad_rgba(g0, g1, k))
                     layer = ImageChops.multiply(layer, ramp)
                 alpha = a
                 if it.get("rot"):

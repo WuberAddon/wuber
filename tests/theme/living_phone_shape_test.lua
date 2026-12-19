@@ -146,10 +146,23 @@ test("living phone: no skin draws anything outside the handset's outline (no glo
 		end
 		W.db.reduceMotion = false
 		for p in pairs(aura) do ok(not shown(p), id .. ": the coloured aura round the phone is off") end
+		-- (2.9.0 polish) the 2 px living edge: inside the screen on both sides, in the BACKGROUND layer, under the bezel
+		local art = win.wuberPhoneArt
+		ok(type(art.edgeL) == "table" and #art.edgeL >= 3 and type(art.edgeR) == "table" and #art.edgeR >= 3,
+			id .. ": multi-segment living inner edge on both sides")
+		for s = 1, #art.edgeL do
+			ok(shown(art.edgeL[s]) and shown(art.edgeR[s]), id .. ": living edge segment " .. s .. " shown")
+			local rl, rr = H.rect(art.edgeL[s]), H.rect(art.edgeR[s])
+			ok(rl.l >= wr.l - 0.1 and rl.l + rl.w <= wr.l + 2.5, id .. ": left edge inside the screen")
+			ok(rr.l >= wr.l + wr.w - 2.5 and rr.l + rr.w <= wr.l + wr.w + 0.1, id .. ": right edge inside the screen")
+			ok(S[art.edgeL[s]].layer == "BACKGROUND", id .. ": left edge in the BACKGROUND layer")
+		end
+		ok(art.holder:GetFrameLevel() < bezelLvl, id .. ": the living edge holder is under the bezel")
 	end
 	ok(checked == #SKINS * 16, "every skin checked at every step (" .. checked .. ")")
 	look(W, w, "classic")
 	for p in pairs(aura) do ok(shown(p), "back to the default: its own faint aura is back") end
+	ok(not shown(win.wuberPhoneArt.rimL) and not shown(win.wuberPhoneArt.rimR), "back to the default: the living inner edge is gone")
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)
 end)
@@ -181,6 +194,145 @@ test("living phone: a skin's screen colour is rounded like the default screen ar
 			end
 		end
 		eq(#bad, 0, id .. ": square fills in the handset's corners: " .. table.concat(bad, "; "))
+	end
+	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+	T.clean(w)
+end)
+
+-- Texts on Home, Drive and Settings never touch the rim (it lies in the page margin).
+test("living phone: no text on Home, Drive or Settings sits on or under the painted rim, every skin", function()
+	local W, w, c = open()
+	local win = W.UI.state.win
+	look(W, w, SKINS[1])
+	local art = win.wuberPhoneArt
+	local client = S[c.env.UIParent].client
+	local bad = {}
+	local pages = {
+		{ "Home", function() W.UI.SelectTab("Ride") end },
+		{ "Drive", function() W.UI.SelectTab("Drive") end },
+		{ "Settings", function() W.UI.OpenSettings() end },
+	}
+	for _, id in ipairs(SKINS) do
+		look(W, w, id)
+		for _, pg in ipairs(pages) do
+			pcall(pg[2])
+			w:advance(1)
+			local rims = { H.rect(art.rimL), H.rect(art.rimR) }
+			for _, obj in ipairs(client.widgets) do
+				local s = S[obj]
+				if s.otype == "FontString" and type(s.text) == "string" and s.text ~= "" and shown(obj) and obj:GetEffectiveAlpha() > 0.05 then
+					local r = H.rect(obj)
+					local ink = r and E.inkOf(obj, r)
+					if ink then
+						for _, rr in ipairs(rims) do
+							if ink.l < rr.l + rr.w and ink.r > rr.l and ink.b < rr.b + rr.h and ink.t > rr.b then
+								bad[#bad + 1] = id .. "/" .. pg[1] .. ": " .. s.text
+							end
+						end
+					end
+				end
+			end
+			if pg[1] == "Settings" and W.UI.CloseSettings then pcall(W.UI.CloseSettings) w:advance(0.5) end
+		end
+	end
+	eq(#bad, 0, #bad .. " texts on the rim: " .. table.concat(bad, "; ", 1, math.min(#bad, 8)))
+	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+	T.clean(w)
+end)
+
+test("living phone: the living inner edge rises over time, and Intensity Off or Reduce motion keep it still", function()
+	local W, w = open()
+	look(W, w, "frost")
+	local art = W.UI.state.win.wuberPhoneArt
+	local seen = {}
+	for _ = 1, 20 do
+		w:advance(0.1)
+		seen[("%.3f"):format(art.lastPhase or 0)] = true
+	end
+	local n = 0
+	for _ in pairs(seen) do n = n + 1 end
+	ok(n > 3, "Medium: the living inner edge phase rises over time (" .. n .. " values)")
+	for _, how in ipairs({ "off", "reduce" }) do
+		if how == "off" then W.db.particleIntensity = "off" else W.db.particleIntensity = "medium" W.db.reduceMotion = true end
+		W.FX.Motion.Refresh()
+		w:advance(0.2)
+		local p0 = art.lastPhase or 0
+		local moved = false
+		for _ = 1, 30 do
+			w:advance(0.1)
+			if math.abs((art.lastPhase or 0) - p0) > 1e-6 then moved = true end
+		end
+		ok(not moved, how .. ": the living inner edge is still")
+		ok(shown(art.edgeL[1]) and shown(art.edgeR[1]), how .. ": still drawn, just not moving")
+		W.db.reduceMotion = false
+	end
+	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+	T.clean(w)
+end)
+
+test("living phone: bottom tab bar is one solid strip with equal-width tabs, no per-tab boxes (the clean bar)", function()
+	local W, w = open()
+	local ui = W.Mod("UI.Kit").ui
+	local bar = ui.tabbar
+	for _, id in ipairs({ "classic", "arcane_plasma", "daylight_deluxe" }) do
+		look(W, w, id)
+		ok(shown(bar.fill) and shown(bar.line), id .. ": solid strip and top hairline shown")
+		local widths = {}
+		for _, tab in ipairs(ui.tabs) do
+			if tab.button and shown(tab.button) then
+				widths[#widths + 1] = tab.button:GetWidth()
+				-- no per-tab rounded chip textures behind tab buttons
+				local regs = { tab.button:GetRegions() }
+				local bgTex = 0
+				for _, rg in ipairs(regs) do
+					local st = S[rg]
+					if st and st.otype == "Texture" and st.layer == "BACKGROUND" and shown(rg) then bgTex = bgTex + 1 end
+				end
+				eq(bgTex, 0, id .. "/" .. tab.name .. ": no per-tab box textures")
+			end
+		end
+		ok(#widths >= 2, id .. ": multiple tabs shown")
+		for i = 2, #widths do
+			ok(math.abs(widths[i] - widths[1]) < 0.5, id .. ": equal tab widths (" .. widths[i] .. " vs " .. widths[1] .. ")")
+		end
+	end
+	ok(bar.wuberTabUnderline == nil, "the clean bar has no underline or other switchable extra")
+	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+	T.clean(w)
+end)
+
+test("living phone: top header art has top/bottom fade scrims and Drive welcome text stays wrapped & aligned", function()
+	local W, w = open()
+	local win = W.UI.state.win
+	local wr = H.rect(win)
+	look(W, w, "arcane_plasma")
+	-- Check header art spots have fade scrims
+	local checked = 0
+	for _, sp in ipairs(W.FX.Motion.artSpots or {}) do
+		if sp.name == "home_map" or sp.name == "drive_head" then
+			ok(sp.fadeTop ~= nil and sp.fadeBot ~= nil, sp.name .. ": has top & bottom fade scrims")
+			checked = checked + 1
+		end
+	end
+	ok(checked >= 2, "checked header spots (" .. checked .. ")")
+	-- Check Drive welcome layout
+	pcall(W.UI.SelectTab, "Drive")
+	w:advance(0.5)
+	local driveBody = W.UI.GetTab("Drive")
+	ok(driveBody ~= nil and shown(driveBody), "Drive tab shown")
+	-- Verify all visible FontStrings on Drive stay strictly inside win horizontal bounds
+	local client = S[W.UI.state.win:GetParent()].client
+	for _, obj in ipairs(client.widgets) do
+		local st = S[obj]
+		if st.otype == "FontString" and type(st.text) == "string" and st.text ~= "" and shown(obj) then
+			local p, inDrive = st.parent, false
+			while p do if p == driveBody then inDrive = true break end p = S[p].parent end
+			if inDrive then
+				local r = H.rect(obj)
+				ok(r.l >= wr.l - 0.5 and r.l + r.w <= wr.l + wr.w + 0.5,
+					"Drive text stays inside screen width: " .. st.text .. " (" .. r4(r) .. " vs " .. r4(wr) .. ")")
+			end
+		end
 	end
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)
@@ -241,8 +393,12 @@ test("living phone: shots of the whole phone in every look are written for the p
 							items[#items + 1] = { k = "tex", z = z, box = { r.l, r.b, r.l + r.w, r.b + r.h }, a = a,
 								path = type(s.texture) == "string" and s.texture or "", color = s.color, vertex = s.vertex,
 								blend = s.blend, coord = s.texCoord, rot = tonumber(s.rotation) or 0,
-								grad = (type(s.gradient) == "table" and s.gradient[1] == "VERTICAL") and {
-									{ s.gradient[2].r, s.gradient[2].g, s.gradient[2].b }, { s.gradient[3].r, s.gradient[3].g, s.gradient[3].b } } or nil }
+								-- (Google's polish) the gradient's direction and its alpha: the living edge's corner caps and the art's fade
+								-- scrims are alpha gradients, some of them horizontal
+								gradDir = type(s.gradient) == "table" and s.gradient[1] or nil,
+								grad = (type(s.gradient) == "table" and (s.gradient[1] == "VERTICAL" or s.gradient[1] == "HORIZONTAL")) and {
+									{ s.gradient[2].r, s.gradient[2].g, s.gradient[2].b, s.gradient[2].a or 1 },
+									{ s.gradient[3].r, s.gradient[3].g, s.gradient[3].b, s.gradient[3].a or 1 } } or nil }
 						else
 							local ink = E.inkOf(obj, r) or { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h }
 							-- rect, justify and wrap too: the fake game's ink is one line (no font metrics here), so the picture tool
