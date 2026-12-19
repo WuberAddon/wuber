@@ -450,3 +450,46 @@ test("glow up: the moment waits behind the paid flash, never plays in combat, ca
 	noErrors(w)
 	T.clean(w)
 end)
+
+-- a D as this client hears it from name (Net.Beacons heardBeacon, the real decode), field 30 = glow (nil: 29 fields)
+local function hearD(client, name, glow)
+	local W = client.W
+	local f = { "Ratchet", "1413", "620", "380", "10000", "", "open", "1", "3", W.Faction(), W.GLOW.VER, "", "0", "0", "", "1" }
+	for i = 17, 29 do f[i] = "" end
+	f[30] = glow
+	W.Mod("Net.Beacons").heardBeacon(name, name, W.Key(name), f, "2", "CHANNEL", false)
+	W.Plates.GLOW.dirty = true
+	W.Plates.GlowSweep()
+end
+
+test("glow up: bystanders: unlit then LIT bursts, the first beacon heard lit does not, a fall does not", function()
+	local w = T.newWorld()
+	local obs, W, P, GL = observer(w)
+	local names = bots(w, obs, 3, "Beaconbot")
+	-- (1) a 2.9.0 driver heard first with no field 30, then "0", then "1" with the plate up: a holder and the burst
+	hearD(obs, names[1], nil)
+	eq(P.GlowCount(), 0, "not lit: no holder")
+	hearD(obs, names[1], "0")
+	eq(P.GlowCount(), 0, "switched off: no holder")
+	hearD(obs, names[1], "1")
+	local h = GL.byUnit["nameplate" .. obs:plateIndexOf(names[1])]
+	ok(h and h:IsShown(), "LIT: a holder appears")
+	ok(h and h.burstAt ~= nil, "0 to LIT: the burst plays for a bystander")
+	ok(h and h.burst[1]:IsPlaying(), "its rings grow")
+	-- (2) the first beacon ever heard carries "3": a holder, no burst
+	hearD(obs, names[2], "3")
+	local h2 = GL.byUnit["nameplate" .. obs:plateIndexOf(names[2])]
+	ok(h2 and h2:IsShown(), "lit on the first beacon: a holder")
+	eq(h2 and h2.tier, 2, "GLOWING")
+	eq(h2 and h2.burstAt, nil, "the first beacon heard: no burst")
+	-- (3) a fall 3 -> 1: no burst
+	hearD(obs, names[3], "3")
+	local h3 = GL.byUnit["nameplate" .. obs:plateIndexOf(names[3])]
+	eq(h3 and h3.burstAt, nil, "first heard: quiet")
+	hearD(obs, names[3], "1")
+	eq(h3 and h3.tier, 1, "fell to LIT")
+	eq(h3 and h3.burstAt, nil, "a fall: no burst")
+	eq(W.drivers[W.Key(names[3])].glowRoseAt, nil, "a fall marks no rise")
+	noErrors(w)
+	T.clean(w)
+end)

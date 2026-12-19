@@ -1760,6 +1760,12 @@ function GL.try(unit)
 	GL.byUnit[unit] = h
 	GL.count = GL.count + 1
 	GL.rest(ballerByUnit[unit], tier >= 3)
+	-- a driver heard before at a lower tier who just rose (0 to LIT makes the holder): the burst, as for a held head
+	local d = W.drivers and W.drivers[key]
+	if type(d) == "table" and d.glowRoseAt and W.Now() - d.glowRoseAt < 5 then
+		d.glowRoseAt = nil
+		GL.burst(h, false)
+	end
 	return h
 end
 
@@ -1882,7 +1888,11 @@ function P.GlowSweep()
 					if restack then GL.place(h, h.plate, key)
 					elseif h.laidTier ~= h.tier then GL.layout(h, h.rw or GL.ROOF_W, h.rh or GL.ROOF_H) end
 					GL.rest(ballerByUnit[unit], tier >= 3)
-					if tier > was and was >= 1 then GL.burst(h, false) end
+					if tier > was and was >= 1 then
+						GL.burst(h, false)
+						local d = W.drivers and W.drivers[key]
+						if type(d) == "table" then d.glowRoseAt = nil end
+					end
 				end
 			end
 		end

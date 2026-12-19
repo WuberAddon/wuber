@@ -98,6 +98,9 @@ local LIST = {
 	{ kind = "words", screen = "^confirm_avg", known = "99 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	-- (2.9.0) GLOW UP, the rider's scenes (tests/layout/glow_up_rider_screens.lua)
 	{ kind = "words", screen = "^confirm_glow/", known = "as confirm/ (53-54 words today, budget 40): the request card waits for its rewrite (the word rule, plan 3); the GLOW UP badge itself adds no word" },
+	-- (2.9.0) GLOW UP, the driver's and settings scenes (tests/layout/glow_up_screens.lua)
+	{ kind = "words", screen = "^settings_glow/", reason = "(2.9.0) the Settings page with the two GLOW UP rows under the two BALLER shades rows (brief section 7): the rows' words are the brief's, and Settings pages are counted whole" },
+	{ kind = "words", screen = "^console_glow/", reason = "(2.9.0) the Drive console with the GLOW UP chip's tooltip open (the whole meter, brief section 7): the tooltip's lines are counted with the console's words" },
 	{ kind = "words", screen = "^done_glow/", reason = "(2.9.0) the GLOW UP row under the thank-you card is the brief's (section 5): its one line (\"Your tip took Mia to GLOWING\", 6 words) takes done_paid's 39 words to 45" },
 	{ kind = "words", screen = "^confirm_dial", known = "123 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^confirm_usual_", known = "140 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },

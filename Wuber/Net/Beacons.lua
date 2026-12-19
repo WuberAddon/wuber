@@ -246,8 +246,11 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	-- 2.9.0: field 30 = GLOW UP, one character ("1".."9" bars, "X" SUPERNOVA, "0" switched off); absent (an older driver,
 	-- nothing lit) or anything else: nil. The tier is worked out once here, not per repaint.
 	local glow = f[30]
+	local heldTier = (old and old.ver) and (old.glowTier or 0) or nil -- the tier this client held (nil: the first beacon heard)
 	d.glow = type(glow) == "string" and glow:match("^[0-9X]$") or nil
 	d.glowTier = d.glow and (d.glow == "0" and 0 or W.GlowTier(d.glow)) or nil
+	-- when the tier rose against the held one (FX.Nameplates plays the burst on a holder made just after it, e.g. 0 to LIT)
+	if heldTier ~= nil and (d.glowTier or 0) > heldTier then d.glowRoseAt = W.Now() end
 	d.ruleset = theirs or W.Ruleset()
 	if d.ver then
 		fb.direct[key] = { name = name, at = d.heard, ruleset = d.ruleset }
