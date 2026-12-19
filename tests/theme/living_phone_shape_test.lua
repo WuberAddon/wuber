@@ -79,36 +79,36 @@ test("living phone: every look keeps the default handset's exact shape (body, co
 	T.clean(w)
 end)
 
-test("living phone: the painted art is a rounded glow behind and a rim inside the bezel, under the bezel, never past the outline", function()
+test("living phone: zero outer glow outside the bezel and a 2 px multi-colour living edge strictly inside the screen", function()
 	local W, w, c = open()
 	local ui = W.Mod("UI.Kit").ui
 	local ph, win = ui.phone, W.UI.state.win
 	local M = W.FX.Motion
 	ok(win.wuberPhoneArt == nil and ph.art == nil, "the default look makes no painted look at all")
+	ok(not shown(win.aura.parts.T), "classic: no coloured outer halo outside the bezel")
 	look(W, w, SKINS[1])
 	local art = win.wuberPhoneArt
 	ok(art ~= nil and ph.art == art, "the first living skin attaches the painted look to the real phone")
 	local bezelLvl = ph.bezel:GetFrameLevel()
-	local pr, wr = H.rect(ph), H.rect(win)
-	-- (rects are in screen units: the window's scale applies to the glow's reach too)
-	local out = M.PHONE_GLOW_OUT * pr.w / W.UI.PHONE.w
+	local wr = H.rect(win)
+	eq(M.PHONE_GLOW_OUT, 0, "no outer glow reach outside the bezel")
+	eq(#art.glowParts, 0, "no outer glow parts created")
+	ok(M.PHONE_RIM_W >= 1 and M.PHONE_RIM_W <= 2, "living inner edge is 1-2 px wide (" .. tostring(M.PHONE_RIM_W) .. ")")
 	look(W, w, "classic")
-	ok(not shown(art.rimL) and not shown(art.rimR), "default: no rim")
-	for i = 1, #art.glowParts do ok(not shown(art.glowParts[i]), "default: no glow") end
+	ok(not shown(art.rimL) and not shown(art.rimR), "default: no living inner edge")
 	for _, id in ipairs(SKINS) do
 		look(W, w, id)
-		ok(shown(art.rimL) and shown(art.rimR), id .. ": the rim shows on the real phone")
-		ok(skinArt(art.rimL) and S[art.rimL].texture:find("frame_", 1, true) ~= nil, id .. ": the rim is the skin's painted frame edge")
-		local nGlow = 0
-		for i = 1, #art.glowParts do
-			local p = art.glowParts[i]
-			if shown(p) then nGlow = nGlow + 1 end
-			ok(tostring(S[p].texture):find("edge", 1, true) ~= nil, id .. ": the glow is the phone-shaped edge art, not a square frame")
-			local r = H.rect(p)
-			ok(r.l >= pr.l - out - 0.5 and r.l + r.w <= pr.l + pr.w + out + 0.5 and r.b >= pr.b - out - 0.5 and r.b + r.h <= pr.b + pr.h + out + 0.5,
-				id .. ": the glow stays within " .. out .. " px of the handset (" .. r4(r) .. " vs " .. r4(pr) .. ")")
+		ok(not shown(win.aura.parts.T), id .. ": no coloured outer halo outside the bezel")
+		eq(#art.glowParts, 0, id .. ": zero outer glow parts")
+		ok(type(art.edgeL) == "table" and #art.edgeL >= 3 and type(art.edgeR) == "table" and #art.edgeR >= 3,
+			id .. ": multi-segment living inner edge on both sides")
+		for s = 1, #art.edgeL do
+			ok(shown(art.edgeL[s]) and shown(art.edgeR[s]), id .. ": living edge segment " .. s .. " shown")
+			local rl, rr = H.rect(art.edgeL[s]), H.rect(art.edgeR[s])
+			ok(rl.l >= wr.l - 0.1 and rl.l + rl.w <= wr.l + 2.5, id .. ": left edge strictly inside bezel")
+			ok(rr.l >= wr.l + wr.w - 2.5 and rr.l + rr.w <= wr.l + wr.w + 0.1, id .. ": right edge strictly inside bezel")
+			ok(S[art.edgeL[s]].layer == "BACKGROUND", id .. ": left edge in BACKGROUND layer")
 		end
-		eq(nGlow, 8, id .. ": the glow's eight edge pieces show (its middle stays empty)")
 		-- every skin texture drawn for the window: inside the screen (so inside the bezel) and under the bezel
 		for _, obj in ipairs(c.env and S[c.env.UIParent].client.widgets or {}) do
 			local s = S[obj]
@@ -124,13 +124,10 @@ test("living phone: the painted art is a rounded glow behind and a rim inside th
 				end
 			end
 		end
-		ok(S[art.rimL].layer == "BACKGROUND" and art.holder:GetFrameLevel() < bezelLvl, id .. ": the rim is under the bezel")
-		local rl = H.rect(art.rimL)
-		eq(rl.l, wr.l, id .. ": the rim starts at the bezel's inner edge")
-		ok(rl.w <= W.Mod("UI.Kit").PAD / 2 * wr.w / W.Mod("UI.Kit").WIN_W + 0.01, id .. ": the rim is narrower than half the page margin")
+		ok(art.holder:GetFrameLevel() < bezelLvl, id .. ": the living edge holder is under the bezel")
 	end
 	look(W, w, "classic")
-	ok(not shown(art.rimL) and not shown(art.rimR), "back to the default: the rim is gone")
+	ok(not shown(art.rimL) and not shown(art.rimR), "back to the default: the living inner edge is gone")
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)
 end)
@@ -208,31 +205,103 @@ test("living phone: no text on Home, Drive or Settings sits on or under the pain
 	T.clean(w)
 end)
 
-test("living phone: the glow breathes on the real phone, and Intensity Off or Reduce motion keep it still", function()
+test("living phone: the living inner edge rises over time, and Intensity Off or Reduce motion keep it still", function()
 	local W, w = open()
 	look(W, w, "frost")
 	local art = W.UI.state.win.wuberPhoneArt
 	local seen = {}
 	for _ = 1, 20 do
 		w:advance(0.1)
-		seen[("%.3f"):format(art.glowParts[1]:GetAlpha())] = true
+		seen[("%.3f"):format(art.lastPhase or 0)] = true
 	end
 	local n = 0
 	for _ in pairs(seen) do n = n + 1 end
-	ok(n > 3, "Medium: the glow's alpha moves (" .. n .. " values)")
+	ok(n > 3, "Medium: the living inner edge phase rises over time (" .. n .. " values)")
 	for _, how in ipairs({ "off", "reduce" }) do
 		if how == "off" then W.db.particleIntensity = "off" else W.db.particleIntensity = "medium" W.db.reduceMotion = true end
 		W.FX.Motion.Refresh()
 		w:advance(0.2)
-		local a0 = art.glowParts[1]:GetAlpha()
+		local p0 = art.lastPhase or 0
 		local moved = false
 		for _ = 1, 30 do
 			w:advance(0.1)
-			if math.abs(art.glowParts[1]:GetAlpha() - a0) > 1e-6 then moved = true end
+			if math.abs((art.lastPhase or 0) - p0) > 1e-6 then moved = true end
 		end
-		ok(not moved, how .. ": the glow is still")
-		ok(a0 > 0, how .. ": still drawn, just not moving")
+		ok(not moved, how .. ": the living inner edge is still")
+		ok(shown(art.edgeL[1]) and shown(art.edgeR[1]), how .. ": still drawn, just not moving")
 		W.db.reduceMotion = false
+	end
+	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+	T.clean(w)
+end)
+
+test("living phone: bottom tab bar is one solid strip with equal-width tabs, no per-tab boxes, clean & outlined modes", function()
+	local W, w = open()
+	local ui = W.Mod("UI.Kit").ui
+	local bar = ui.tabbar
+	for _, id in ipairs({ "classic", "arcane_plasma", "daylight_deluxe" }) do
+		look(W, w, id)
+		ok(shown(bar.fill) and shown(bar.line), id .. ": solid strip and top hairline shown")
+		local widths = {}
+		for _, tab in ipairs(ui.tabs) do
+			if tab.button and shown(tab.button) then
+				widths[#widths + 1] = tab.button:GetWidth()
+				-- no per-tab rounded chip textures behind tab buttons
+				local regs = { tab.button:GetRegions() }
+				local bgTex = 0
+				for _, rg in ipairs(regs) do
+					local st = S[rg]
+					if st and st.otype == "Texture" and st.layer == "BACKGROUND" and shown(rg) then bgTex = bgTex + 1 end
+				end
+				eq(bgTex, 0, id .. "/" .. tab.name .. ": no per-tab box textures")
+			end
+		end
+		ok(#widths >= 2, id .. ": multiple tabs shown")
+		for i = 2, #widths do
+			ok(math.abs(widths[i] - widths[1]) < 0.5, id .. ": equal tab widths (" .. widths[i] .. " vs " .. widths[1] .. ")")
+		end
+	end
+	eq(W.UI.TabBarStyle(), "clean", "default tab bar style is clean")
+	eq(W.UI.SetTabBarStyle("outlined"), "outlined", "switches to outlined style")
+	ok(bar.wuberTabUnderline ~= nil and shown(bar.wuberTabUnderline.holder), "outlined mode shows accent underline")
+	eq(W.UI.SetTabBarStyle("clean"), "clean", "switches back to clean style")
+	ok(not shown(bar.wuberTabUnderline.holder), "clean mode hides accent underline")
+	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+	T.clean(w)
+end)
+
+test("living phone: top header art has top/bottom fade scrims and Drive welcome text stays wrapped & aligned", function()
+	local W, w = open()
+	local win = W.UI.state.win
+	local wr = H.rect(win)
+	look(W, w, "arcane_plasma")
+	-- Check header art spots have fade scrims
+	local checked = 0
+	for _, sp in ipairs(W.FX.Motion.artSpots or {}) do
+		if sp.name == "home_map" or sp.name == "drive_head" then
+			ok(sp.fadeTop ~= nil and sp.fadeBot ~= nil, sp.name .. ": has top & bottom fade scrims")
+			checked = checked + 1
+		end
+	end
+	ok(checked >= 2, "checked header spots (" .. checked .. ")")
+	-- Check Drive welcome layout
+	pcall(W.UI.SelectTab, "Drive")
+	w:advance(0.5)
+	local driveBody = W.UI.GetTab("Drive")
+	ok(driveBody ~= nil and shown(driveBody), "Drive tab shown")
+	-- Verify all visible FontStrings on Drive stay strictly inside win horizontal bounds
+	local client = S[W.UI.state.win:GetParent()].client
+	for _, obj in ipairs(client.widgets) do
+		local st = S[obj]
+		if st.otype == "FontString" and type(st.text) == "string" and st.text ~= "" and shown(obj) then
+			local p, inDrive = st.parent, false
+			while p do if p == driveBody then inDrive = true break end p = S[p].parent end
+			if inDrive then
+				local r = H.rect(obj)
+				ok(r.l >= wr.l - 0.5 and r.l + r.w <= wr.l + wr.w + 0.5,
+					"Drive text stays inside screen width: " .. st.text .. " (" .. r4(r) .. " vs " .. r4(wr) .. ")")
+			end
+		end
 	end
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)
@@ -258,8 +327,51 @@ local function enc(v)
 	return "null"
 end
 
+local function dumpScene(client, ph, outPath, skinId)
+	local pr = H.rect(ph)
+	if not pr then return false end
+	local order = {}
+	for i, o in ipairs(client.widgets) do order[o] = i end
+	local items = {}
+	local crop = { pr.l - 30, pr.b - 30, pr.l + pr.w + 30, pr.b + pr.h + 30 }
+	for _, obj in ipairs(client.widgets) do
+		local s = S[obj]
+		if shown(obj) and (s.otype == "Texture" or (s.otype == "FontString" and type(s.text) == "string" and s.text ~= "")) then
+			local r = H.rect(obj)
+			if r and r.w > 0 and r.h > 0 and r.l < crop[3] and r.l + r.w > crop[1] and r.b < crop[4] and r.b + r.h > crop[2] then
+				local f = owner(obj)
+				local z = { STRATA[f:GetFrameStrata()] or 3, f:GetFrameLevel(), order[f] or 0, LAYER[s.layer or "ARTWORK"] or 3, s.sublevel or 0, order[obj] or 0 }
+				local a = E.effAlpha(obj)
+				if s.otype == "Texture" then
+					if type(s.color) == "table" then a = a * (tonumber(s.color[4]) or 1) end
+					if type(s.vertex) == "table" then a = a * (tonumber(s.vertex[4]) or 1) end
+					items[#items + 1] = { k = "tex", z = z, box = { r.l, r.b, r.l + r.w, r.b + r.h }, a = a,
+						path = type(s.texture) == "string" and s.texture or "", color = s.color, vertex = s.vertex,
+						blend = s.blend, coord = s.texCoord, rot = tonumber(s.rotation) or 0,
+						gradDir = type(s.gradient) == "table" and s.gradient[1] or nil,
+						grad = (type(s.gradient) == "table" and (s.gradient[1] == "VERTICAL" or s.gradient[1] == "HORIZONTAL")) and {
+							{ s.gradient[2].r, s.gradient[2].g, s.gradient[2].b, s.gradient[2].a or 1 },
+							{ s.gradient[3].r, s.gradient[3].g, s.gradient[3].b, s.gradient[3].a or 1 } } or nil }
+				else
+					local ink = E.inkOf(obj, r) or { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h }
+					items[#items + 1] = { k = "text", z = z, box = { ink.l, ink.b, ink.r, ink.t },
+						frameBox = { r.l, r.b, r.l + r.w, r.b + r.h },
+						justifyH = obj:GetJustifyH(), justifyV = obj:GetJustifyV(), wordWrap = obj:CanWordWrap(),
+						a = obj:GetEffectiveAlpha(),
+						text = s.text, color = s.textColor, size = s.font and s.font.size }
+				end
+			end
+		end
+	end
+	local fh = assert(io.open(outPath, "w"))
+	fh:write(enc({ skin = skinId, crop = crop, items = items }))
+	fh:close()
+	return true
+end
+
 test("living phone: shots of the whole phone in every look are written for the picture tool", function()
 	local dir = os.getenv("WUBER_SHOTS_DIR")
+	local tabDir = os.getenv("WUBER_TAB_OPTIONS_DIR")
 	local W, w, c = open()
 	local client = S[c.env.UIParent].client
 	local ph = W.Mod("UI.Kit").ui.phone
@@ -270,45 +382,26 @@ test("living phone: shots of the whole phone in every look are written for the p
 		if dir == nil and id ~= "classic" then break end
 		look(W, w, id)
 		for _, tab in ipairs({ "Ride", "Drive" }) do
-		pcall(W.UI.SelectTab, tab)
-		w:advance(1)
-		local pr = H.rect(ph)
-		ok(pr ~= nil, "the handset has a box")
-		if dir and pr then
-			local order = {}
-			for i, o in ipairs(client.widgets) do order[o] = i end
-			local items = {}
-			local crop = { pr.l - 30, pr.b - 30, pr.l + pr.w + 30, pr.b + pr.h + 30 }
-			for _, obj in ipairs(client.widgets) do
-				local s = S[obj]
-				if shown(obj) and (s.otype == "Texture" or (s.otype == "FontString" and type(s.text) == "string" and s.text ~= "")) then
-					local r = H.rect(obj)
-					if r and r.w > 0 and r.h > 0 and r.l < crop[3] and r.l + r.w > crop[1] and r.b < crop[4] and r.b + r.h > crop[2] then
-						local f = owner(obj)
-						local z = { STRATA[f:GetFrameStrata()] or 3, f:GetFrameLevel(), order[f] or 0, LAYER[s.layer or "ARTWORK"] or 3, s.sublevel or 0, order[obj] or 0 }
-						local a = E.effAlpha(obj)
-						if s.otype == "Texture" then
-							if type(s.color) == "table" then a = a * (tonumber(s.color[4]) or 1) end
-							if type(s.vertex) == "table" then a = a * (tonumber(s.vertex[4]) or 1) end
-							items[#items + 1] = { k = "tex", z = z, box = { r.l, r.b, r.l + r.w, r.b + r.h }, a = a,
-								path = type(s.texture) == "string" and s.texture or "", color = s.color, vertex = s.vertex,
-								blend = s.blend, coord = s.texCoord, rot = tonumber(s.rotation) or 0,
-								grad = (type(s.gradient) == "table" and s.gradient[1] == "VERTICAL") and {
-									{ s.gradient[2].r, s.gradient[2].g, s.gradient[2].b }, { s.gradient[3].r, s.gradient[3].g, s.gradient[3].b } } or nil }
-						else
-							local ink = E.inkOf(obj, r) or { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h }
-							items[#items + 1] = { k = "text", z = z, box = { ink.l, ink.b, ink.r, ink.t }, a = obj:GetEffectiveAlpha(),
-								text = s.text, color = s.textColor, size = s.font and s.font.size }
-						end
-					end
-				end
+			pcall(W.UI.SelectTab, tab)
+			w:advance(1)
+			local pr = H.rect(ph)
+			ok(pr ~= nil, "the handset has a box")
+			if dir and dumpScene(client, ph, dir .. "/phone" .. (tab == "Drive" and "_drive" or "") .. "__" .. id .. ".json", id) then
+				written = written + 1
 			end
-			local fh = assert(io.open(dir .. "/phone" .. (tab == "Drive" and "_drive" or "") .. "__" .. id .. ".json", "w"))
-			fh:write(enc({ skin = id, crop = crop, items = items }))
-			fh:close()
-			written = written + 1
 		end
+	end
+	if tabDir then
+		for _, id in ipairs({ "arcane_plasma", "daylight_deluxe", "fel_fire" }) do
+			look(W, w, id)
+			pcall(W.UI.SelectTab, "Ride")
+			for _, style in ipairs({ "clean", "outlined" }) do
+				W.UI.SetTabBarStyle(style)
+				w:advance(0.6)
+				dumpScene(client, ph, tabDir .. "/tab_" .. style .. "__" .. id .. ".json", id)
+			end
 		end
+		W.UI.SetTabBarStyle("clean")
 	end
 	ok(dir == nil or written == #looks * 2, "scenes written: " .. written)
 	T.clean(w)

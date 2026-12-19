@@ -6,7 +6,7 @@
 -- API: UI.WantedScale, UI.ApplyScale, UI.MigrateScale, UI.WantedHeight, UI.ApplyHeight, UI.Raise, UI.AddTab, UI.GetTab, UI.SelectTab,
 --   UI.HideOtherScreens, UI.Dismiss, UI.Refresh, UI.RefreshNow, UI.Toggle, UI.Show, UI.IsShown,
 --   UI.SetSearch, UI.PlaceWindow, UI.PaintGear, UI.AddPage, UI.SyncClose, UI.HEAD_H, UI.TABBAR_H, UI.HEAD_ROW, UI.HeadRoom, UI.HeadPush,
---   UI.HeadControl, UI.HeadHit, UI.HeadLayout, UI.TabsHidden, UI.HeadAbove, UI.AddPage
+--   UI.HeadControl, UI.HeadHit, UI.HeadLayout, UI.TabsHidden, UI.HeadAbove, UI.TabBarStyle, UI.SetTabBarStyle, W.TAB_BAR_STYLE
 -- Internals: savePosition, screens, tabShown, syncTabs, syncDriveTabMark
 -- (design 2, C) The screen from the top: a 56-high header ZONE (UI.HEAD_H) that draws nothing: an invisible strip
 --   (ui.top) the window is dragged by, UNDER the pages, and at its right end the round buttons (fold, cog, x: 32
@@ -530,17 +530,80 @@ function UI.HeadPush(frame)
 	return any
 end
 
--- (design 2, C) the chosen tab has a violet glyph and a violet word, the others are grey; no pill. Only colours
--- change, never an alpha or a texture shown or hidden (in the game a texture keeps the alpha it had
--- when the tab changed while the window was shut), on every change and at open.
-local function paintTab(b)
-	local c = b.tabName == ui.tab and "accent" or ((b.hover or b.wuberPressed) and "white" or "offText")
-	b.glyph:SetVertexColor(T.RGB(c))
-	b.label:SetTextColor(T.RGB(c))
+-- (2.9.0 polish) Bottom tab bar style: "clean" (default: solid themed strip, top hairline, colour + weight only)
+-- or "outlined" (crisp label outline + subtle animated accent underline under the active tab).
+W.TAB_BAR_STYLE = W.TAB_BAR_STYLE or "clean"
+
+function UI.TabBarStyle()
+	local s = (type(W.db) == "table" and W.db.tabBarStyle) or W.TAB_BAR_STYLE
+	return s == "outlined" and "outlined" or "clean"
 end
 
-local function paintTabs()
+local function syncTabUnderline(instant)
+	local bar = ui.tabbar
+	if not bar then return end
+	local outlined = UI.TabBarStyle() == "outlined"
+	local FXM = W.FX and W.FX.Motion
+	if not outlined then
+		if bar.wuberTabUnderline and bar.wuberTabUnderline.holder then
+			bar.wuberTabUnderline.holder:Hide()
+		end
+		return
+	end
+	if not (FXM and type(FXM.AttachTabUnderline) == "function") then return end
+	local ul = bar.wuberTabUnderline or FXM.AttachTabUnderline(bar, { height = 2, yOffset = 2, inset = 14, color = "accent" })
+	if not ul then return end
+	if ul.holder then ul.holder:Show() end
+	local shown, activeIdx = 0, nil
+	for _, tab in ipairs(ui.tabs) do
+		if tab.button and tab.button:IsShown() then
+			shown = shown + 1
+			if tab.name == ui.tab then activeIdx = shown end
+		end
+	end
+	if activeIdx and shown > 0 then
+		ul:SetColor("accent")
+		ul:SelectIndex(activeIdx, shown, instant == true)
+	end
+end
+
+-- (design 2, C) the chosen tab has a violet glyph and a violet bold word, the others are grey; no per-tab boxes.
+-- Only colours and font weight/outline change, on every change, theme switch and at open.
+local function paintTab(b)
+	local active = b.tabName == ui.tab
+	local c = active and "accent" or ((b.hover or b.wuberPressed) and "white" or "offText")
+	b.glyph:SetVertexColor(T.RGB(c))
+	b.label:SetTextColor(T.RGB(c))
+	local weight = active and "bold" or "medium"
+	local outlined = UI.TabBarStyle() == "outlined"
+	if b.wuberTabWeight ~= weight or b.wuberTabOutlined ~= outlined then
+		b.wuberTabWeight = weight
+		b.wuberTabOutlined = outlined
+		if type(T.SetFont) == "function" then
+			T.SetFont(b.label, "caption", weight, outlined and "OUTLINE" or "")
+		end
+		if type(b.label.SetShadowOffset) == "function" then
+			if outlined then
+				pcall(b.label.SetShadowOffset, b.label, 1, -1)
+				if type(b.label.SetShadowColor) == "function" then pcall(b.label.SetShadowColor, b.label, 0, 0, 0, 0.75) end
+			else
+				pcall(b.label.SetShadowOffset, b.label, 0, 0)
+			end
+		end
+	end
+end
+
+local function paintTabs(instant)
 	for _, tab in ipairs(ui.tabs) do paintTab(tab.button) end
+	syncTabUnderline(instant)
+end
+
+function UI.SetTabBarStyle(style)
+	local v = (style == "outlined") and "outlined" or "clean"
+	W.TAB_BAR_STYLE = v
+	if type(W.db) == "table" then W.db.tabBarStyle = v end
+	paintTabs(true)
+	return v
 end
 
 local function tabShown(name)
@@ -1042,13 +1105,10 @@ local function buildWindow()
 	bar.line:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
 	bar.line:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, 0)
 	bar.line:SetHeight(1)
-	-- (2.9.0) a living skin paints the bar's lower edge with its art, under the tabs (FX.Living.Motion 12c)
-	local FXM = W.FX and W.FX.Motion
-	if FXM and type(FXM.ArtSpot) == "function" then FXM.ArtSpot("tabbar", bar, { strip = 0.55, sub = 2, chips = function()
-		local list = {}
-		for i, tab in ipairs(ui.tabs or {}) do list[i] = tab.button end
-		return list
-	end }) end
+	-- (2.9.0 polish) ONE solid themed strip with a clean top hairline and even tabs (no per-tab boxes or busy art)
+	if type(T.OnTheme) == "function" then
+		T.OnTheme(bar, function() paintTabs(true) end)
+	end
 	-- the same colour carries on under the home indicator, round at the handset's bottom corners (its own top
 	-- corners are behind the bar)
 	local under = CreateFrame("Frame", nil, win)

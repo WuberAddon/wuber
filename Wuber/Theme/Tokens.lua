@@ -432,12 +432,13 @@ end
 local fontDirty = setmetatable({}, { __mode = "k" })
 local fitRoom = setmetatable({}, { __mode = "k" })
 
-function T.SetFont(fs, size, weight)
+function T.SetFont(fs, size, weight, flags)
 	local px = fontSize(size)
 	if type(size) == "string" and not weight then weight = T.WEIGHT[size] end
 	-- remembered for fitting: the size asked for (base) and the size drawn now
 	if type(fs) == "table" then
 		fs.wuberPx, fs.wuberWeight = px, weight or "medium"
+		if flags ~= nil then fs.wuberFlags = flags end
 		if not fs.wuberFitting then
 			fs.wuberBase = px
 			fontDirty[fs] = true
@@ -446,6 +447,7 @@ function T.SetFont(fs, size, weight)
 		-- (a snap list watching this text asks its lines again: Theme/Forms.lua)
 		if T.WordsMoved then T.WordsMoved(fs) end
 	end
+	local fontFlags = (flags ~= nil and flags) or (type(fs) == "table" and fs.wuberFlags) or ""
 	-- Arial Narrow runs small next to Inter: a touch larger keeps the layout
 	local draw = (type(fs) == "table" and fs.wuberFlat) and px or drawn(px)
 	local base = setFile(fs, T.FONT, math.floor(draw * 1.12 + 0.5))
@@ -454,7 +456,7 @@ function T.SetFont(fs, size, weight)
 		if font then Try(fs, "SetFontObject", font) end
 	end
 	if T.poppins ~= false then
-		pcall(method, fs, "SetFont", T.FONTS[weight or "medium"] or T.FONTS.medium, draw, "")
+		pcall(method, fs, "SetFont", T.FONTS[weight or "medium"] or T.FONTS.medium, draw, fontFlags)
 	end
 	-- (design round 1) wrapped lines get air: set with the font, so a refit at another size keeps it in step
 	Try(fs, "SetSpacing", math.floor(draw * T.LEADING + 0.5))

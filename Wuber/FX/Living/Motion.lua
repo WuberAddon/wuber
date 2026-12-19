@@ -2743,47 +2743,145 @@ function M.AttachFrame(frame, opts)
 end
 
 ---------------------------------------------------------------------------
--- 12b. The real phone's painted look (2.9.0, the maintainer: "it will still look like an iphone")
---   A living skin keeps Wuber's handset exactly: the same rounded body, corners, bezel, status bar, home bar and
---   layout. The skin may only paint (1) a soft glow BEHIND the handset, in the rounded shape of the phone (the
---   "edge" nine-slice the default aura uses, never a square frame), and (2) a thin painted rim INSIDE the bezel,
---   down the screen's empty left and right margins (the straight edge pieces of frame_<skin>: no corner gems).
---   The bezel (frame level +85) is drawn over both, so the outline on screen is the default phone's.
---   Nothing here is drawn over or under a text: the rim lies in the 18 px page margin, under every page.
+-- 12b. The real phone's living inner edge (2.9.0 polish)
+--   A living skin keeps Wuber's handset crisp with ZERO outer glow/halo outside the bezel.
+--   Inside the phone screen (under all text and under the bezel), it paints a thin 2 px
+--   multi-colour rising edge along the left and right inner edges (with subtle 2 px corner
+--   fade caps), using each skin's multi-colour palette and gliding upward smoothly.
+--   Respects Reduce Motion / Intensity Off / combat (still, still drawn) and Daylight UI.
 --   The default look (and any non-living theme) shows none of it.
 ---------------------------------------------------------------------------
 
-local PHONE_RIM_W = 9
-local PHONE_GLOW_OUT = 26
-local PHONE_GLOW_PX = 48
+local PHONE_RIM_W = 2
+local PHONE_GLOW_OUT = 0
+local PHONE_EDGE = { segs = 4, cornerW = 14, speedScale = 0.45, alphaDark = 0.90, alphaLight = 0.68 }
 local PhoneArtProto = {}
 PhoneArtProto.__index = PhoneArtProto
 
-local function phoneArtAlpha(h, a)
-	local g = h.glowParts
-	for i = 1, #g do setA(g[i], a) end
+local function setColorObj(col, r, g, b, a)
+	if not col then return end
+	if type(col.SetRGBA) == "function" then
+		col:SetRGBA(r, g, b, a)
+	else
+		col.r, col.g, col.b, col.a = r, g, b, a
+	end
+end
+
+local function applyGradV(tex, cBot, cTop, br, bg, bb, ba, tr, tg, tb, ta)
+	if not tex then return end
+	if cBot and cTop and type(tex.SetGradient) == "function" then
+		setColorObj(cBot, br, bg, bb, ba)
+		setColorObj(cTop, tr, tg, tb, ta)
+		if pcall(tex.SetGradient, tex, "VERTICAL", cBot, cTop) then return end
+	end
+	if type(tex.SetGradientAlpha) == "function" then
+		if pcall(tex.SetGradientAlpha, tex, "VERTICAL", br, bg, bb, ba, tr, tg, tb, ta) then return end
+	end
+	setVC(tex, (br + tr) * 0.5, (bg + tg) * 0.5, (bb + tb) * 0.5, (ba + ta) * 0.5)
+end
+
+local function applyGradH(tex, cL, cR, lr, lg, lb, la, rr, rg, rb, ra)
+	if not tex then return end
+	if cL and cR and type(tex.SetGradient) == "function" then
+		setColorObj(cL, lr, lg, lb, la)
+		setColorObj(cR, rr, rg, rb, ra)
+		if pcall(tex.SetGradient, tex, "HORIZONTAL", cL, cR) then return end
+	end
+	if type(tex.SetGradientAlpha) == "function" then
+		if pcall(tex.SetGradientAlpha, tex, "HORIZONTAL", lr, lg, lb, la, rr, rg, rb, ra) then return end
+	end
+	setVC(tex, (lr + rr) * 0.5, (lg + rg) * 0.5, (lb + rb) * 0.5, (la + ra) * 0.5)
+end
+
+local function fillPaletteStop(dst, src, fbR, fbG, fbB)
+	if type(src) == "table" then
+		dst[1], dst[2], dst[3] = src[1] or fbR, src[2] or fbG, src[3] or fbB
+	else
+		dst[1], dst[2], dst[3] = fbR, fbG, fbB
+	end
+end
+
+local function sampleEdgePalette(pal, pos)
+	local n = 4
+	local p = pos % n
+	if p < 0 then p = p + n end
+	local i0 = floor(p) + 1
+	local i1 = (i0 % n) + 1
+	local f = p - floor(p)
+	local c0, c1 = pal[i0], pal[i1]
+	return c0[1] + (c1[1] - c0[1]) * f, c0[2] + (c1[2] - c0[2]) * f, c0[3] + (c1[3] - c0[3]) * f
+end
+
+local function paintLivingEdge(h, phase)
+	if not h.on then return end
+	local pal = h.palette
+	local a = h.edgeAlpha or PHONE_EDGE.alphaDark
+	local n = PHONE_EDGE.segs
+	local cols = h.gradCols
+	for s = 1, n do
+		-- Subtract phase so colour waves rise smoothly UPWARD from bottom (s=1) to top (s=n)
+		local p0 = (s - 1) - phase
+		local p1 = s - phase
+		local br, bg, bb = sampleEdgePalette(pal, p0)
+		local tr, tg, tb = sampleEdgePalette(pal, p1)
+		local cBot, cTop = cols[s], cols[s + 1]
+		applyGradV(h.edgeL[s], cBot, cTop, br, bg, bb, a, tr, tg, tb, a)
+		applyGradV(h.edgeR[s], cBot, cTop, br, bg, bb, a, tr, tg, tb, a)
+		setA(h.edgeL[s], a)
+		setA(h.edgeR[s], a)
+	end
+	-- Subtle 2 px inner corner fade caps (matching bottom & top colours, fading inward to 0 alpha)
+	local br, bg, bb = sampleEdgePalette(pal, -phase)
+	local tr, tg, tb = sampleEdgePalette(pal, n - phase)
+	local cA, cB = cols[n + 2], cols[n + 3]
+	if h.cornerBL then applyGradH(h.cornerBL, cA, cB, br, bg, bb, a * 0.85, br, bg, bb, 0) end
+	if h.cornerBR then applyGradH(h.cornerBR, cA, cB, br, bg, bb, 0, br, bg, bb, a * 0.85) end
+	if h.cornerTL then applyGradH(h.cornerTL, cA, cB, tr, tg, tb, a * 0.85, tr, tg, tb, 0) end
+	if h.cornerTR then applyGradH(h.cornerTR, cA, cB, tr, tg, tb, 0, tr, tg, tb, a * 0.85) end
+	h.lastPhase = phase
+end
+
+local function layoutLivingEdge(h)
+	local hostH = frameHeight(h.holder, 600)
+	local n = PHONE_EDGE.segs
+	local segH = hostH / n
+	for s = 1, n do
+		local yBot = (s - 1) * segH
+		local tL, tR = h.edgeL[s], h.edgeR[s]
+		tL:ClearAllPoints()
+		tL:SetPoint("BOTTOMLEFT", h.holder, "BOTTOMLEFT", 0, yBot)
+		tL:SetSize(PHONE_RIM_W, segH + 0.5)
+		tR:ClearAllPoints()
+		tR:SetPoint("BOTTOMRIGHT", h.holder, "BOTTOMRIGHT", 0, yBot)
+		tR:SetSize(PHONE_RIM_W, segH + 0.5)
+	end
 end
 
 local paintSpots, paintPockets -- (12c, below)
 
 stepDispatch.phoneart = function(h, elapsed, t)
 	if not h.on or not isVisible(h.holder) then return false end
-	local k = 0.5 + 0.5 * sin(t * h.speed + h.phase)
-	phoneArtAlpha(h, h.glowAlpha * (0.62 + 0.38 * k))
+	local phase = (t * h.speed * PHONE_EDGE.speedScale) % PHONE_EDGE.segs
+	paintLivingEdge(h, phase)
 	paintPockets(h, t)
 	return true
 end
 
 local function phoneArtStill(h)
-	phoneArtAlpha(h, h.on and h.glowAlpha * 0.8 or 0)
+	if h.on then
+		paintLivingEdge(h, 0)
+	end
 	paintPockets(h, nil)
 end
 
 function PhoneArtProto:Hide()
 	self.on = false
-	for i = 1, #self.glowParts do self.glowParts[i]:Hide() end
-	self.rimL:Hide()
-	self.rimR:Hide()
+	for i = 1, #self.edgeL do self.edgeL[i]:Hide() end
+	for i = 1, #self.edgeR do self.edgeR[i]:Hide() end
+	if self.cornerTL then self.cornerTL:Hide() end
+	if self.cornerTR then self.cornerTR:Hide() end
+	if self.cornerBL then self.cornerBL:Hide() end
+	if self.cornerBR then self.cornerBR:Hide() end
 	paintSpots(self)
 	deactivate(self)
 end
@@ -2808,26 +2906,22 @@ function PhoneArtProto:Refresh()
 	end
 	self.skinId = id
 	self.on = true
-	local texPath = type(def.frameTex) == "string" and def.frameTex ~= "" and (SKIN_DIR .. def.frameTex) or nil
-	if texPath and self.boundTex ~= texPath then
-		safeSetTexture(self.rimL, texPath, "BLEND")
-		safeSetTexture(self.rimR, texPath, "BLEND")
-		local uv = FRAME_UV.left
-		self.rimL:SetTexCoord(uv[1], uv[2], uv[3], uv[4])
-		uv = FRAME_UV.right
-		self.rimR:SetTexCoord(uv[1], uv[2], uv[3], uv[4])
-		self.boundTex = texPath
-	end
-	setA(self.rimL, self.rimAlpha)
-	setA(self.rimR, self.rimAlpha)
-	self.rimL:SetShown(texPath ~= nil)
-	self.rimR:SetShown(texPath ~= nil)
-	local r, g, b = tokenRGB("glow", 0.72, 0.62, 1.0)
-	for i = 1, #self.glowParts do
-		local p = self.glowParts[i]
-		setVC(p, r, g, b, 1)
-		p:Show()
-	end
+	local skins = T and T.Skins
+	local ms = (type(skins) == "table" and type(skins.MotionStyle) == "function") and skins.MotionStyle(id) or nil
+	local pal = self.palette
+	fillPaletteStop(pal[1], ms and ms.liquidBottom, 0.35, 0.20, 0.72)
+	fillPaletteStop(pal[2], ms and ms.accent, 0.68, 0.48, 0.96)
+	fillPaletteStop(pal[3], ms and ms.glow, 0.76, 0.55, 1.0)
+	fillPaletteStop(pal[4], ms and ms.liquidTop, 0.85, 0.70, 1.0)
+	self.edgeAlpha = (def.isLight == true) and PHONE_EDGE.alphaLight or PHONE_EDGE.alphaDark
+	self.speed = (type(def.borderSpeed) == "number" and def.borderSpeed > 0) and def.borderSpeed or 1.2
+	layoutLivingEdge(self)
+	for i = 1, #self.edgeL do self.edgeL[i]:Show() end
+	for i = 1, #self.edgeR do self.edgeR[i]:Show() end
+	if self.cornerTL then self.cornerTL:Show() end
+	if self.cornerTR then self.cornerTR:Show() end
+	if self.cornerBL then self.cornerBL:Show() end
+	if self.cornerBR then self.cornerBR:Show() end
 	paintSpots(self)
 	if blocked() or not isVisible(self.holder) then
 		deactivate(self)
@@ -2857,54 +2951,78 @@ function M.AttachPhoneArt(win, ph)
 		win.wuberPhoneArt:Refresh()
 		return win.wuberPhoneArt
 	end
-	-- the glow behind the handset: on the window itself, under the screen (BACKGROUND -6; the screen is -4, the
-	-- default aura -7, the shadow -8), in the phone's own rounded shape
+	-- (2.9.0 polish) ZERO outer glow/halo outside the phone bezel: glowParts stays empty.
 	local glowParts = {}
-	if type(T.NineSlice) == "function" then
-		local ok, s = pcall(T.NineSlice, win, "edge", PHONE_GLOW_PX, 0.4, "BACKGROUND", -6, PHONE_GLOW_OUT, ph)
-		if ok and type(s) == "table" and type(s.parts) == "table" then
-			if s.parts.M then s.parts.M:Hide() end
-			for k, p in pairs(s.parts) do
-				if k ~= "M" then
-					if type(p.SetBlendMode) == "function" then pcall(p.SetBlendMode, p, "ADD") end
-					p:Hide()
-					glowParts[#glowParts + 1] = p
-				end
-			end
-		end
-	end
-	-- the painted rim: a frame just over the screen background, under every page (the pages sit higher)
+	-- Thin 2 px animated multi-colour inner edge: strictly inside the screen, under every page and under the bezel.
 	local holder = CreateFrame("Frame", nil, win)
 	holder:SetAllPoints(win)
 	if type(holder.EnableMouse) == "function" then pcall(holder.EnableMouse, holder, false) end
 	local baseLvl = type(win.GetFrameLevel) == "function" and (win:GetFrameLevel() or 1) or 1
 	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl + 1) end
-	local rimL = holder:CreateTexture(nil, "BACKGROUND", nil, 0)
-	rimL:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
-	rimL:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 0)
-	rimL:SetWidth(PHONE_RIM_W)
-	rimL:Hide()
-	local rimR = holder:CreateTexture(nil, "BACKGROUND", nil, 0)
-	rimR:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, 0)
-	rimR:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, 0)
-	rimR:SetWidth(PHONE_RIM_W)
-	rimR:Hide()
+
+	local function makeEdgeTex()
+		local t = holder:CreateTexture(nil, "BACKGROUND", nil, 0)
+		if not pcall(t.SetColorTexture, t, 1, 1, 1, 1) then
+			t:SetTexture(T.MEDIA and (T.MEDIA .. "circle") or TEX.liquidBody)
+		end
+		t:Hide()
+		return t
+	end
+	local edgeL, edgeR = {}, {}
+	for s = 1, PHONE_EDGE.segs do
+		edgeL[s] = makeEdgeTex()
+		edgeR[s] = makeEdgeTex()
+	end
+	local cornerTL = makeEdgeTex()
+	cornerTL:SetPoint("TOPLEFT", holder, "TOPLEFT", PHONE_RIM_W, 0)
+	cornerTL:SetSize(PHONE_EDGE.cornerW, PHONE_RIM_W)
+	local cornerTR = makeEdgeTex()
+	cornerTR:SetPoint("TOPRIGHT", holder, "TOPRIGHT", -PHONE_RIM_W, 0)
+	cornerTR:SetSize(PHONE_EDGE.cornerW, PHONE_RIM_W)
+	local cornerBL = makeEdgeTex()
+	cornerBL:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", PHONE_RIM_W, 0)
+	cornerBL:SetSize(PHONE_EDGE.cornerW, PHONE_RIM_W)
+	local cornerBR = makeEdgeTex()
+	cornerBR:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -PHONE_RIM_W, 0)
+	cornerBR:SetSize(PHONE_EDGE.cornerW, PHONE_RIM_W)
+
+	local gradCols = {}
+	if type(CreateColor) == "function" then
+		for i = 1, PHONE_EDGE.segs + 3 do
+			gradCols[i] = CreateColor(1, 1, 1, 1)
+		end
+	end
 	local h = setmetatable({
 		kind = "phoneart",
 		host = win,
 		phone = ph,
 		holder = holder,
 		glowParts = glowParts,
-		rimL = rimL,
-		rimR = rimR,
+		edgeL = edgeL,
+		edgeR = edgeR,
+		cornerTL = cornerTL,
+		cornerTR = cornerTR,
+		cornerBL = cornerBL,
+		cornerBR = cornerBR,
+		rimL = edgeL[1],
+		rimR = edgeR[1],
+		palette = { { 0.4, 0.2, 0.8 }, { 0.7, 0.5, 1 }, { 0.8, 0.6, 1 }, { 0.9, 0.8, 1 } },
+		gradCols = gradCols,
+		edgeAlpha = PHONE_EDGE.alphaDark,
 		rimAlpha = 1,
-		glowAlpha = 0.95,
-		speed = 1.4,
+		glowAlpha = 0,
+		speed = 1.2,
 		phase = 0,
+		lastPhase = 0,
 		on = false,
 		active = false,
 		activeIdx = 0,
 	}, PhoneArtProto)
+	if type(win.HookScript) == "function" then
+		pcall(win.HookScript, win, "OnSizeChanged", function()
+			if h.on then layoutLivingEdge(h) end
+		end)
+	end
 	hookHostVisibility(h, holder)
 	win.wuberPhoneArt = h
 	M.phoneArt = h
@@ -2984,17 +3102,46 @@ end
 local function makeSpot(sp)
 	if sp.tex then return end
 	local host = sp.host
-	local layer, sub = "BACKGROUND", sp.opts.sub or 7
+	local o = sp.opts
+	local layer, sub = "BACKGROUND", o.sub or 6
 	sp.tex = host:CreateTexture(nil, layer, nil, sub)
 	sp.tex:Hide()
 	sp.skip = { [sp.tex] = true }
 	sp.pockets = {}
-	for i = 1, (sp.opts.pockets or 0) do
-		local p = host:CreateTexture(nil, layer, nil, math.min(7, sub + 0))
+	for i = 1, (o.pockets or 0) do
+		local p = host:CreateTexture(nil, layer, nil, math.min(7, sub))
 		p:SetSize(POCKET, POCKET)
 		p:Hide()
 		sp.pockets[i] = p
 		sp.skip[p] = true
+	end
+	-- (2.9.0 polish) Smooth top & bottom fade scrims so painted header art integrates cleanly with
+	-- the solid status bar strip and blends softly into the page below (no hard square seams).
+	local isHeader = (sp.name == "home_map" or sp.name == "drive_head" or o.band == "top" or o.fadeTop)
+	local wantBot = (sp.name == "home_map" or sp.name == "drive_head" or o.band == "top" or o.fadeBot)
+	local wantTop = isHeader or o.band == "bottom"
+	local scrimSub = math.min(7, sub + 1)
+	if wantTop then
+		local ft = host:CreateTexture(nil, layer, nil, scrimSub)
+		if not pcall(ft.SetColorTexture, ft, 1, 1, 1, 1) then
+			ft:SetTexture(T.MEDIA and (T.MEDIA .. "circle") or TEX.liquidBody)
+		end
+		ft:Hide()
+		sp.fadeTop = ft
+		sp.skip[ft] = true
+	end
+	if wantBot then
+		local fb = host:CreateTexture(nil, layer, nil, scrimSub)
+		if not pcall(fb.SetColorTexture, fb, 1, 1, 1, 1) then
+			fb:SetTexture(T.MEDIA and (T.MEDIA .. "circle") or TEX.liquidBody)
+		end
+		fb:Hide()
+		sp.fadeBot = fb
+		sp.skip[fb] = true
+	end
+	if type(CreateColor) == "function" and (wantTop or wantBot) then
+		sp.fadeC0 = CreateColor(1, 1, 1, 0)
+		sp.fadeC1 = CreateColor(1, 1, 1, 1)
 	end
 end
 
@@ -3044,6 +3191,19 @@ local function layoutSpot(sp)
 		local pt = (o.pocketsAt == "top" and "TOP" or "BOTTOM") .. (right and "RIGHT" or "LEFT")
 		p:SetPoint(pt, tex, pt, right and -(o.pocketX or 6) or (o.pocketX or 6), (o.pocketsAt == "top" and -1 or 1) * (o.pocketY or 6))
 		p:SetSize(s, s)
+	end
+	local th = sp.bandOk and tonumber(tex:GetHeight()) or 0
+	if sp.fadeTop then
+		sp.fadeTop:ClearAllPoints()
+		sp.fadeTop:SetPoint("TOPLEFT", tex, "TOPLEFT", 0, 0)
+		sp.fadeTop:SetPoint("TOPRIGHT", tex, "TOPRIGHT", 0, 0)
+		sp.fadeTop:SetHeight(min(22, max(10, floor((th or 60) * 0.28))))
+	end
+	if sp.fadeBot then
+		sp.fadeBot:ClearAllPoints()
+		sp.fadeBot:SetPoint("BOTTOMLEFT", tex, "BOTTOMLEFT", 0, 0)
+		sp.fadeBot:SetPoint("BOTTOMRIGHT", tex, "BOTTOMRIGHT", 0, 0)
+		sp.fadeBot:SetHeight(min(34, max(12, floor((th or 60) * 0.36))))
 	end
 end
 
@@ -3112,22 +3272,36 @@ paintSpots = function(h)
 			local st = o.strip
 			if st then tex:SetTexCoord(0, 1, st, 1) else tex:SetTexCoord(0, 1, 0, 1) end
 			setVC(tex, 1, 1, 1, 1)
-			setA(tex, light and (o.lightAlpha or 1) or (o.alpha or 1))
+			setA(tex, light and (o.lightAlpha or 0.72) or (o.alpha or 0.92))
 			local fx = type(def.fxSheet) == "string" and def.fxSheet ~= "" and (SKIN_DIR .. def.fxSheet) or nil
 			for _, p in ipairs(sp.pockets) do
 				if fx and p.boundTex ~= fx then
 					safeSetTexture(p, fx, light and "BLEND" or "ADD")
 					p.boundTex = fx
 				end
-				setA(p, light and 0.75 or 0.85)
+				setA(p, light and 0.60 or 0.80)
 			end
 			layoutSpot(sp)
 			tex:SetShown(sp.bandOk == true)
 			for _, p in ipairs(sp.pockets) do p:SetShown(fx ~= nil and sp.bandOk == true) end
+			if sp.fadeTop then
+				local topRole = (o.band == "bottom") and "panel" or "nightTop"
+				local tr, tg, tb = tokenRGB(topRole, 0.08, 0.07, 0.16)
+				applyGradV(sp.fadeTop, sp.fadeC0, sp.fadeC1, tr, tg, tb, 0, tr, tg, tb, 0.95)
+				sp.fadeTop:SetShown(sp.bandOk == true)
+			end
+			if sp.fadeBot then
+				local botRole = (sp.name == "home_map") and "panel" or "black"
+				local br, bg, bb = tokenRGB(botRole, 0.06, 0.06, 0.12)
+				applyGradV(sp.fadeBot, sp.fadeC0, sp.fadeC1, br, bg, bb, 0.98, br, bg, bb, 0)
+				sp.fadeBot:SetShown(sp.bandOk == true)
+			end
 			layoutChips(sp, true)
 		elseif sp.tex then
 			sp.tex:Hide()
 			for _, p in ipairs(sp.pockets) do p:Hide() end
+			if sp.fadeTop then sp.fadeTop:Hide() end
+			if sp.fadeBot then sp.fadeBot:Hide() end
 			layoutChips(sp, false)
 		end
 	end
@@ -3161,6 +3335,8 @@ paintPockets = function(h, t)
 				layoutSpot(sp)
 				sp.tex:SetShown(sp.bandOk == true)
 				for _, p in ipairs(sp.pockets) do p:SetShown(p.boundTex ~= nil and sp.bandOk == true) end
+				if sp.fadeTop then sp.fadeTop:SetShown(sp.bandOk == true) end
+				if sp.fadeBot then sp.fadeBot:SetShown(sp.bandOk == true) end
 			end
 		end
 	end

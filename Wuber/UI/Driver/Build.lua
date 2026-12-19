@@ -1192,18 +1192,20 @@ local function buildWelcome(root)
 	v.title:SetPoint("TOP", v.art, "BOTTOM", 0, -12)
 	v.title:SetWidth(356)
 	T.FitOrWrap(v.title)
-	v.sub = T.Para(v, "sub", "muted", 328)
+	v.sub = T.Para(v, "sub", "muted", 320)
 	v.sub:SetJustifyH("CENTER")
 	v.sub:SetPoint("TOP", v.title, "BOTTOM", 0, -6)
 	v.points = {}
 	for i = 1, 3 do
 		local icon = T.Icon(v, "check", 14, "glow", "OVERLAY")
-		local t = T.Para(v, "sub", "white", 308, "medium") -- wraps: the longest point (the auto-reply exception) takes more lines
+		local t = T.Para(v, "sub", "white", 288, "medium") -- wraps symmetrically inside the screen margins
+		t:SetJustifyH("LEFT")
 		t:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, 0)
 		v.points[i] = { icon = icon, text = t }
 	end
 	v.need = T.Card(v, 336, 74, { colour = { 0.11, 0.10, 0.20, 0.9 }, radius = 12, border = "edge" })
 	v.need.title = T.Para(v.need, "caption", "glow", 312, "bold")
+	v.need.title:SetJustifyH("LEFT")
 	v.need.title:SetPoint("TOPLEFT", v.need, "TOPLEFT", 12, -8)
 	v.need.title:SetPara(W.L["What you need"])
 	v.need.lines = {
@@ -1211,6 +1213,7 @@ local function buildWelcome(root)
 		T.Para(v.need, "caption", "muted", 312),
 		T.Para(v.need, "caption", "muted", 312),
 	}
+	for _, l in ipairs(v.need.lines) do l:SetJustifyH("LEFT") end
 	-- (Design 2) the main button's place; the link under it ("Just open the console") takes the 12 under the page's foot
 	v.go = T.MainButton(v, W.L["Set up driving"], { foot = T.MAIN.foot + 30 + 6 })
 	safeScript(v.go, "OnClick", function() D.ShowScreen("wizard") end)
@@ -1321,18 +1324,24 @@ function placeWelcome(v, w, nudge, art, tight)
 	end
 	v.sub:ClearAllPoints()
 	v.sub:SetPoint("TOP", v.title, "BOTTOM", 0, tight and -3 or -6)
-	local subW = tight and 344 or 328 -- tight: the line under the title takes the page's width, so it wraps less
+	local subW = tight and 332 or 320 -- stays cleanly inside the screen bezels with symmetric side margins
 	v.sub:SetWidth(subW)
 	v.sub.paraW = subW
+	v.sub:SetJustifyH("CENTER")
 	v.title:SetText(w.title)
 	local th = math.ceil(N(v.title:GetStringHeight()) or 26)
 	local h = v.sub:SetPara(w.sub) or 40
 	local y = nudge and -(titleTop + th + 2 + h + 5) or tight and -(titleTop + th + 3 + h + 6) or -(titleTop + th + 6 + h + 10)
+	local leftPad = tight and 16 or 24
+	local pointW = 360 - leftPad - 14 - 10 - leftPad
 	for i, p in ipairs(v.points) do
 		p.icon:ClearAllPoints()
-		p.icon:SetPoint("TOPLEFT", v, "TOPLEFT", tight and 16 or 24, y) -- tight: the points start further left and wrap less
-		p.text:SetWidth(tight and 316 or 308)
-		p.text.paraW = tight and 316 or 308
+		p.icon:SetPoint("TOPLEFT", v, "TOPLEFT", leftPad, y)
+		p.text:ClearAllPoints()
+		p.text:SetPoint("TOPLEFT", p.icon, "TOPRIGHT", 10, 0)
+		p.text:SetJustifyH("LEFT")
+		p.text:SetWidth(pointW)
+		p.text.paraW = pointW
 		local ph = p.text:SetPara(w.points[i]) or 14
 		y = y - ((nudge and math.max(14, ph + 1)) or (tight and math.max(17, ph + 3)) or math.max(20, ph + 6))
 	end
@@ -1341,9 +1350,13 @@ function placeWelcome(v, w, nudge, art, tight)
 	-- tight: the card takes the page's width (348 of 360), so a longer line stays on one line
 	local cardW = tight and 348 or 336
 	v.need:SetWidth(cardW)
+	v.need.title:SetWidth(cardW - 24)
+	v.need.title.paraW = cardW - 24
+	v.need.title:SetJustifyH("LEFT")
 	for _, l in ipairs(v.need.lines) do
 		l:SetWidth(cardW - 24)
 		l.paraW = cardW - 24
+		l:SetJustifyH("LEFT")
 	end
 	local gap = (nudge and 1) or (tight and 1) or 3
 	l1:ClearAllPoints()

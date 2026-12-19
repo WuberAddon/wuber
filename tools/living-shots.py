@@ -49,6 +49,35 @@ def font(size):
     return _fonts[size]
 
 
+def _wrap_lines(draw, text, f, max_w):
+    lines = []
+    for para in text.split("\n"):
+        words = para.split(" ")
+        if not words:
+            lines.append("")
+            continue
+        cur = words[0]
+        for w in words[1:]:
+            cand = cur + " " + w
+            if draw.textlength(cand, font=f) <= max_w:
+                cur = cand
+            else:
+                lines.append(cur)
+                cur = w
+        lines.append(cur)
+    return lines
+
+
+def _grad_rgba(g0, g1, k, base=None):
+    out = []
+    for i in range(4):
+        v = g0[i] + (g1[i] - g0[i]) * k
+        if base is not None and i < 3:
+            v = v * base[i]
+        out.append(max(0, min(255, int(v * 255))))
+    return tuple(out)
+
+
 def render(scene):
     cl, cb, cr, ct = scene["crop"]
     w, h = int((cr - cl) * SCALE), int((ct - cb) * SCALE)
@@ -71,10 +100,17 @@ def render(scene):
                 layer = Image.new("RGBA", (bw, bh), (int(c[0] * 255), int(c[1] * 255), int(c[2] * 255), 255))
                 gr = it.get("grad")
                 if gr:
+                    g0 = gr[0] if len(gr[0]) >= 4 else list(gr[0]) + [1.0]
+                    g1 = gr[1] if len(gr[1]) >= 4 else list(gr[1]) + [1.0]
                     rd = ImageDraw.Draw(layer)
-                    for yy in range(bh):
-                        k = 1 - yy / max(1, bh - 1)
-                        rd.line([(0, yy), (bw, yy)], fill=tuple(int(c[i] * (gr[0][i] + (gr[1][i] - gr[0][i]) * k) * 255) for i in range(3)) + (255,))
+                    if it.get("gradDir") == "HORIZONTAL":
+                        for xx in range(bw):
+                            k = xx / max(1, bw - 1)
+                            rd.line([(xx, 0), (xx, bh)], fill=_grad_rgba(g0, g1, k, c))
+                    else:
+                        for yy in range(bh):
+                            k = 1 - yy / max(1, bh - 1)
+                            rd.line([(0, yy), (bw, yy)], fill=_grad_rgba(g0, g1, k, c))
                 alpha = a
             else:
                 src = art(it["path"])
@@ -92,12 +128,18 @@ def render(scene):
                 layer = ImageChops.multiply(layer, tint)
                 gr = it.get("grad")
                 if gr:
-                    # a vertical gradient (SetGradient): bottom colour gr[0] to top colour gr[1]
+                    g0 = gr[0] if len(gr[0]) >= 4 else list(gr[0]) + [1.0]
+                    g1 = gr[1] if len(gr[1]) >= 4 else list(gr[1]) + [1.0]
                     ramp = Image.new("RGBA", layer.size)
                     rd = ImageDraw.Draw(ramp)
-                    for yy in range(bh):
-                        k = 1 - yy / max(1, bh - 1)
-                        rd.line([(0, yy), (bw, yy)], fill=tuple(int((gr[0][i] + (gr[1][i] - gr[0][i]) * k) * 255) for i in range(3)) + (255,))
+                    if it.get("gradDir") == "HORIZONTAL":
+                        for xx in range(bw):
+                            k = xx / max(1, bw - 1)
+                            rd.line([(xx, 0), (xx, bh)], fill=_grad_rgba(g0, g1, k))
+                    else:
+                        for yy in range(bh):
+                            k = 1 - yy / max(1, bh - 1)
+                            rd.line([(0, yy), (bw, yy)], fill=_grad_rgba(g0, g1, k))
                     layer = ImageChops.multiply(layer, ramp)
                 alpha = a
                 if it.get("rot"):
@@ -120,11 +162,43 @@ def render(scene):
                 canvas = Image.alpha_composite(canvas, lay)
         else:
             c = it.get("color") or [1, 1, 1, 1]
-            d = ImageDraw.Draw(canvas)
-            f = font((it.get("size") or 12) * SCALE)
+            fsize = (it.get("size") or 12) * SCALE
+            f = font(fsize)
             fill = (int(c[0] * 255), int(c[1] * 255), int(c[2] * 255), int(255 * a))
             lay = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
-            ImageDraw.Draw(lay).text(((x0 + x1) / 2, (y0 + y1) / 2), it["text"], font=f, fill=fill, anchor="mm")
+            dl = ImageDraw.Draw(lay)
+            fb = it.get("frameBox")
+            if fb:
+                fx0, fy0, fx1, fy1 = px(fb)
+            else:
+                fx0, fy0, fx1, fy1 = x0, y0, x1, y1
+            jh = (it.get("justifyH") or "CENTER").upper()
+            if jh == "LEFT":
+                tx, ha = fx0, "l"
+            elif jh == "RIGHT":
+                tx, ha = fx1, "r"
+            else:
+                tx, ha = (fx0 + fx1) / 2, "m"
+            text = it["text"]
+            fw = fx1 - fx0
+            if it.get("wordWrap") and fw > 0:
+                lines = _wrap_lines(dl, text, f, fw)
+            else:
+                lines = text.split("\n")
+            jv = (it.get("justifyV") or "MIDDLE").upper()
+            line_h = max(1, int(fsize * 1.24))
+            total_h = line_h * max(1, len(lines))
+            if len(lines) <= 1 and jv == "MIDDLE":
+                dl.text((tx, (fy0 + fy1) / 2), lines[0] if lines else "", font=f, fill=fill, anchor=ha + "m")
+            else:
+                if jv == "TOP":
+                    start_y = fy0
+                elif jv == "BOTTOM":
+                    start_y = max(fy0, fy1 - total_h)
+                else:
+                    start_y = fy0 + max(0.0, (fy1 - fy0 - total_h) / 2.0)
+                for idx, line in enumerate(lines):
+                    dl.text((tx, start_y + idx * line_h), line, font=f, fill=fill, anchor=ha + "a")
             canvas = Image.alpha_composite(canvas, lay)
     return canvas.convert("RGB")
 

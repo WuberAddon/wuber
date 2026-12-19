@@ -402,6 +402,7 @@ local function buildPhone(win)
 	end
 	win.aura = T.NineSlice(win, "edge", 44, 0.4, "BACKGROUND", -7, 14, ph)
 	win.aura:SetColor("accent", 0.22)
+	win.aura:SetShown(false) -- (2.9.0 polish) no outer coloured halo outside the phone bezel on any look
 	-- the screen: the night gradient from the top of the status bar to the bottom of the home
 	-- strip, its corners as round as the bezel's (nothing may show outside the handset)
 	-- (three slices: a left cap, a middle that stretches and a right cap, so the window can
