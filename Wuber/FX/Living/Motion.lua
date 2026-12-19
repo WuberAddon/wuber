@@ -2754,7 +2754,7 @@ end
 ---------------------------------------------------------------------------
 
 local PHONE_RIM_W = 9
-local PHONE_GLOW_OUT = 20
+local PHONE_GLOW_OUT = 26
 local PHONE_GLOW_PX = 48
 local PhoneArtProto = {}
 PhoneArtProto.__index = PhoneArtProto
@@ -2764,15 +2764,19 @@ local function phoneArtAlpha(h, a)
 	for i = 1, #g do setA(g[i], a) end
 end
 
+local paintSpots, paintPockets -- (12c, below)
+
 stepDispatch.phoneart = function(h, elapsed, t)
 	if not h.on or not isVisible(h.holder) then return false end
 	local k = 0.5 + 0.5 * sin(t * h.speed + h.phase)
 	phoneArtAlpha(h, h.glowAlpha * (0.62 + 0.38 * k))
+	paintPockets(h, t)
 	return true
 end
 
 local function phoneArtStill(h)
 	phoneArtAlpha(h, h.on and h.glowAlpha * 0.8 or 0)
+	paintPockets(h, nil)
 end
 
 function PhoneArtProto:Hide()
@@ -2780,6 +2784,7 @@ function PhoneArtProto:Hide()
 	for i = 1, #self.glowParts do self.glowParts[i]:Hide() end
 	self.rimL:Hide()
 	self.rimR:Hide()
+	paintSpots(self)
 	deactivate(self)
 end
 
@@ -2823,6 +2828,7 @@ function PhoneArtProto:Refresh()
 		setVC(p, r, g, b, 1)
 		p:Show()
 	end
+	paintSpots(self)
 	if blocked() or not isVisible(self.holder) then
 		deactivate(self)
 		phoneArtStill(self)
@@ -2891,8 +2897,8 @@ function M.AttachPhoneArt(win, ph)
 		glowParts = glowParts,
 		rimL = rimL,
 		rimR = rimR,
-		rimAlpha = 0.9,
-		glowAlpha = 0.55,
+		rimAlpha = 1,
+		glowAlpha = 0.95,
 		speed = 1.4,
 		phase = 0,
 		on = false,
@@ -2901,12 +2907,289 @@ function M.AttachPhoneArt(win, ph)
 	}, PhoneArtProto)
 	hookHostVisibility(h, holder)
 	win.wuberPhoneArt = h
+	M.phoneArt = h
 	registry[h] = true
 	h:Refresh()
 	return h
 end
 M.PHONE_RIM_W = PHONE_RIM_W
 M.PHONE_GLOW_OUT = PHONE_GLOW_OUT
+
+---------------------------------------------------------------------------
+-- 12c. The painted art in the phone's empty places (2.9.0, the maintainer: "the painted art barely shows")
+--   A living skin paints its material (mat_<skin>: flames, plasma, lava, frost, smoke) where the screen is empty:
+--   the map / header above "Where to?", the Drive page's header round the logo, the empty space under the last
+--   card of the Home sheet, and the tab bar; plus a few of the skin's painted flipbook pockets in those places.
+--   Always UNDER the page's words and cards (the host's BACKGROUND layer, or a frame under its content), never over a
+--   text: a band spot ("top" / "bottom") is cut to the empty part of its host, worked out from what the host shows.
+--   Dark skins add the art (ADD: the painting's dark middle lets the map or panel through, its painted edges glow);
+--   light skins multiply it (MOD: the paper keeps the panel light, the gilded edges show).
+--   UI modules name their places with M.ArtSpot(name, host, opts); nothing is made until a living skin is picked,
+--   so the default look builds nothing.
+---------------------------------------------------------------------------
+
+local spotList = {}
+local POCKET = 84
+local FLIP_FPS = { low = 7, medium = 10, high = 13 }
+
+local function skinDef(id)
+	local def = phoneSkin(id or activeSkinId())
+	return def
+end
+
+-- the box (l, b, r, t) of what a host shows: its words, and the drawn parts of the frames inside it (the host's own
+-- textures are its fill and art, so they do not count); spots' own textures never count
+local function contentBox(host, skip)
+	local lo, hi = nil, nil
+	local function take(rg)
+		local okB, b = pcall(rg.GetBottom, rg)
+		local okT, t = pcall(rg.GetTop, rg)
+		if okB and okT and type(b) == "number" and type(t) == "number" and t > b then
+			if not lo or b < lo then lo = b end
+			if not hi or t > hi then hi = t end
+		end
+	end
+	local function regions(f, own)
+		if type(f.GetRegions) ~= "function" then return end
+		local list = { f:GetRegions() }
+		for i = 1, #list do
+			local rg = list[i]
+			if rg and not skip[rg] and isVisible(rg) then
+				local ot = type(rg.GetObjectType) == "function" and rg:GetObjectType() or ""
+				if ot == "FontString" then
+					local txt = rg:GetText()
+					if type(txt) == "string" and txt:find("%S") and (rg:GetAlpha() or 1) > 0.05 then take(rg) end
+				elseif ot == "Texture" and not own and (rg:GetAlpha() or 1) > 0.05 then
+					take(rg)
+				end
+			end
+		end
+	end
+	local function walk(f, depth)
+		if depth > 8 or type(f.GetChildren) ~= "function" then return end
+		local kids = { f:GetChildren() }
+		for i = 1, #kids do
+			local c = kids[i]
+			if c and not skip[c] and isVisible(c) then
+				regions(c, false)
+				walk(c, depth + 1)
+			end
+		end
+	end
+	regions(host, true)
+	walk(host, 1)
+	return lo, hi
+end
+
+local function makeSpot(sp)
+	if sp.tex then return end
+	local host = sp.host
+	local layer, sub = "BACKGROUND", sp.opts.sub or 7
+	sp.tex = host:CreateTexture(nil, layer, nil, sub)
+	sp.tex:Hide()
+	sp.skip = { [sp.tex] = true }
+	sp.pockets = {}
+	for i = 1, (sp.opts.pockets or 0) do
+		local p = host:CreateTexture(nil, layer, nil, math.min(7, sub + 0))
+		p:SetSize(POCKET, POCKET)
+		p:Hide()
+		sp.pockets[i] = p
+		sp.skip[p] = true
+	end
+end
+
+-- where a spot's art goes now: its whole host (or opts.height from the top), or the empty band of a band spot
+local function layoutSpot(sp)
+	local host, tex = sp.host, sp.tex
+	local o = sp.opts
+	tex:ClearAllPoints()
+	if o.band then
+		local hb, ht = host:GetBottom(), host:GetTop()
+		if type(hb) ~= "number" or type(ht) ~= "number" then sp.bandOk = false return end
+		local lo, hi = contentBox(host, sp.skip)
+		local gap = o.gap or 10
+		local h
+		if o.band == "bottom" then
+			h = (lo or ht) - hb - gap
+			tex:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 0, o.inset or 0)
+			tex:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, o.inset or 0)
+		else
+			h = ht - (hi or hb) - gap
+			tex:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
+			tex:SetPoint("TOPRIGHT", host, "TOPRIGHT", 0, 0)
+		end
+		h = floor((h or 0) - (o.inset or 0))
+		sp.bandOk = h >= (o.min or 28)
+		if sp.bandOk then tex:SetHeight(h) end
+	else
+		tex:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
+		tex:SetPoint("TOPRIGHT", host, "TOPRIGHT", 0, 0)
+		local h = type(o.height) == "function" and o.height() or o.height
+		if type(h) == "number" then
+			tex:SetHeight(h)
+		else
+			tex:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 0, 0)
+		end
+		sp.bandOk = true
+	end
+	-- the pockets sit in the art's lower corners (o.pocketsAt = "top": its upper corners)
+	local s = POCKET
+	if sp.bandOk then
+		local th = tex:GetHeight()
+		if type(th) == "number" and th > 0 and th < s + 8 then s = floor(th - 8) end
+	end
+	for i, p in ipairs(sp.pockets) do
+		p:ClearAllPoints()
+		local right = (i % 2 == 0)
+		local pt = (o.pocketsAt == "top" and "TOP" or "BOTTOM") .. (right and "RIGHT" or "LEFT")
+		p:SetPoint(pt, tex, pt, right and -(o.pocketX or 6) or (o.pocketX or 6), (o.pocketsAt == "top" and -1 or 1) * (o.pocketY or 6))
+		p:SetSize(s, s)
+	end
+end
+
+-- (tab bar) a solid rounded chip in the look's panel colour behind each tab's glyph and word: the words stay on a
+-- solid panel while the art fills the bar round them. The chip's textures are the button's own (BACKGROUND, under
+-- its glyph and word); an empty frame of the button only gives them their box.
+local function layoutChips(sp, show)
+	local o = sp.opts
+	if type(o.chips) ~= "function" then return end
+	sp.chipOf = sp.chipOf or {}
+	local okList, list = pcall(o.chips)
+	if not okList or type(list) ~= "table" then return end
+	for _, btn in ipairs(list) do
+		local ch = sp.chipOf[btn]
+		if show and not ch and type(T.NineSlice) == "function" then
+			local box = CreateFrame("Frame", nil, btn)
+			if type(box.EnableMouse) == "function" then pcall(box.EnableMouse, box, false) end
+			local okS, s = pcall(T.NineSlice, btn, "rounded", 12, 0.25, "BACKGROUND", -3, 0, box)
+			if okS and type(s) == "table" then
+				ch = { box = box, slice = s }
+				sp.chipOf[btn] = ch
+				for _, p in pairs(s.parts) do sp.skip[p] = true end
+			end
+		end
+		if ch then
+			if show then
+				local l, b, r, t
+				local regs = { btn:GetRegions() }
+				for i = 1, #regs do
+					local rg = regs[i]
+					if not sp.skip[rg] and isVisible(rg) then
+						local rl, rb, rr, rt = rg:GetLeft(), rg:GetBottom(), rg:GetRight(), rg:GetTop()
+						if type(rl) == "number" and type(rb) == "number" and type(rr) == "number" and type(rt) == "number" and rr > rl then
+							l, b = l and min(l, rl) or rl, b and min(b, rb) or rb
+							r, t = r and max(r, rr) or rr, t and max(t, rt) or rt
+						end
+					end
+				end
+				local bl, bb = btn:GetLeft(), btn:GetBottom()
+				if l and type(bl) == "number" and type(bb) == "number" then
+					ch.box:ClearAllPoints()
+					ch.box:SetPoint("BOTTOMLEFT", btn, "BOTTOMLEFT", l - bl - 10, b - bb - 4)
+					ch.box:SetSize(r - l + 20, t - b + 8)
+				end
+				pcall(ch.slice.SetColor, ch.slice, "panel")
+			end
+			for _, p in pairs(ch.slice.parts) do p:SetShown(show and true or false) end
+		end
+	end
+end
+
+-- 12c: makes, paints and places every spot for the active skin (none for the default look)
+paintSpots = function(h)
+	local def = h.on and skinDef(h.skinId) or nil
+	local light = def and def.isLight == true
+	for i = 1, #spotList do
+		local sp = spotList[i]
+		if def and sp.host then
+			makeSpot(sp)
+			local tex, o = sp.tex, sp.opts
+			local path = SKIN_DIR .. (def.materialTex or "mat_arcane_plasma")
+			if sp.boundTex ~= path or sp.light ~= light then
+				safeSetTexture(tex, path, light and "MOD" or "ADD")
+				sp.boundTex, sp.light = path, light
+			end
+			local st = o.strip
+			if st then tex:SetTexCoord(0, 1, st, 1) else tex:SetTexCoord(0, 1, 0, 1) end
+			setVC(tex, 1, 1, 1, 1)
+			setA(tex, light and (o.lightAlpha or 1) or (o.alpha or 1))
+			local fx = type(def.fxSheet) == "string" and def.fxSheet ~= "" and (SKIN_DIR .. def.fxSheet) or nil
+			for _, p in ipairs(sp.pockets) do
+				if fx and p.boundTex ~= fx then
+					safeSetTexture(p, fx, light and "BLEND" or "ADD")
+					p.boundTex = fx
+				end
+				setA(p, light and 0.75 or 0.85)
+			end
+			layoutSpot(sp)
+			tex:SetShown(sp.bandOk == true)
+			for _, p in ipairs(sp.pockets) do p:SetShown(fx ~= nil and sp.bandOk == true) end
+			layoutChips(sp, true)
+		elseif sp.tex then
+			sp.tex:Hide()
+			for _, p in ipairs(sp.pockets) do p:Hide() end
+			layoutChips(sp, false)
+		end
+	end
+	h.layoutAt = now()
+end
+
+-- the pockets' frame: animated at the Intensity's speed, a still frame when nothing may move (t = nil); every half
+-- second the band spots are laid out again (a list that grows or shrinks moves the empty space)
+paintPockets = function(h, t)
+	if not h.on then return end
+	local db = W.db
+	local fps = FLIP_FPS[type(db) == "table" and db.particleIntensity or "medium"] or 10
+	local f = t and (floor(t * fps) % 16) or 5
+	local uv = SHEET_UV[f]
+	for i = 1, #spotList do
+		local sp = spotList[i]
+		if sp.pockets then
+			for j, p in ipairs(sp.pockets) do
+				local fj = t and ((f + j * 5) % 16) or f
+				local u = SHEET_UV[fj] or uv
+				p:SetTexCoord(u[1], u[2], u[3], u[4])
+			end
+		end
+	end
+	local tn = t or now()
+	if not h.layoutAt or tn - h.layoutAt > 0.5 or tn < h.layoutAt then
+		h.layoutAt = tn
+		for i = 1, #spotList do
+			local sp = spotList[i]
+			if sp.tex and sp.opts.band and isVisible(sp.host) then
+				layoutSpot(sp)
+				sp.tex:SetShown(sp.bandOk == true)
+				for _, p in ipairs(sp.pockets) do p:SetShown(p.boundTex ~= nil and sp.bandOk == true) end
+			end
+		end
+	end
+end
+
+-- UI modules name an empty place of the phone for the painted art (made only once a living skin is on).
+-- opts: band = "top" | "bottom" (only the host's empty part at that end), height (number or function: from the
+-- host's top), strip (the material's lower part only, from v = strip), pockets (0..2 flipbooks), pocketsAt,
+-- chips (a function giving buttons: each gets a solid panel-coloured chip behind its glyph and word),
+-- sub (BACKGROUND sublevel, 7), alpha / lightAlpha, gap, min, inset.
+function M.ArtSpot(name, host, opts)
+	if not host or type(name) ~= "string" then return nil end
+	for i = 1, #spotList do
+		if spotList[i].name == name and spotList[i].host == host then return spotList[i] end
+	end
+	local sp = { name = name, host = host, opts = opts or {} }
+	spotList[#spotList + 1] = sp
+	-- a band spot is laid out again when its host shows or changes size
+	if type(host.HookScript) == "function" then
+		pcall(host.HookScript, host, "OnShow", function()
+			local hd = M.phoneArt
+			if hd and hd.on then paintSpots(hd) end
+		end)
+	end
+	local hd = M.phoneArt
+	if hd and hd.on then paintSpots(hd) end
+	return sp
+end
+M.artSpots = spotList
 
 ---------------------------------------------------------------------------
 -- 13. 4x4 Ambient skin flipbook FX (shared zero-GC OnUpdate driver)

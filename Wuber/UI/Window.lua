@@ -1020,6 +1020,13 @@ local function buildWindow()
 	bar.line:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
 	bar.line:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, 0)
 	bar.line:SetHeight(1)
+	-- (2.9.0) a living skin paints the bar's lower edge with its art, under the tabs (FX.Living.Motion 12c)
+	local FXM = W.FX and W.FX.Motion
+	if FXM and type(FXM.ArtSpot) == "function" then FXM.ArtSpot("tabbar", bar, { strip = 0.55, sub = 2, chips = function()
+		local list = {}
+		for i, tab in ipairs(ui.tabs or {}) do list[i] = tab.button end
+		return list
+	end }) end
 	-- the same colour carries on under the home indicator, round at the handset's bottom corners (its own top
 	-- corners are behind the bar)
 	local under = CreateFrame("Frame", nil, win)

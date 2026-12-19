@@ -1429,6 +1429,23 @@ function T.Card(parent, w, h, opts)
 	if opts.shadow ~= false then f.shadow = setmetatable({ parts = {} }, Slice) end
 	if opts.border then f.border = setmetatable({ parts = {} }, Slice) end
 	f.bg = T.Rounded(f, opts.colour or "card", T.CORNER.radius, "BACKGROUND", -4)
+	-- (2.9.0) a card given a fixed night colour (the tip card, toasts, the Drive page's "What you need") keeps it in a
+	-- dark look; in a light look it takes the look's card colour, since its words follow the look (dark ink on a night
+	-- fill was unreadable in Daylight)
+	local col = opts.colour
+	if type(col) == "table" and type(T.OnTheme) == "function" and (0.2126 * (col[1] or 0) + 0.7152 * (col[2] or 0) + 0.0722 * (col[3] or 0)) < 0.3 then
+		local fixed = { col[1], col[2], col[3], col[4] or 1 }
+		local function paint()
+			if type(T.IsLight) == "function" and T.IsLight() then
+				local r, g, b = T.RGB("card")
+				f.bg:SetColor({ r, g, b, fixed[4] }, fixed[4])
+			else
+				f.bg:SetColor(fixed, fixed[4])
+			end
+		end
+		paint()
+		T.OnTheme(f, paint)
+	end
 	return f
 end
 
@@ -1571,6 +1588,13 @@ local function rgbMatches(r, g, b, a)
 	end
 	if a ~= nil and math.abs(a - rgbLast.a) > 0.001 then return false end
 	return true
+end
+
+-- (2.9.0) the token (and alpha) the last T.RGB call answered, when r, g, b, a are its answer; else nil. Lets a widget
+-- that stores a colour given to it (a pill's own label colour) store the name too, so a new look repaints it.
+function T.LastToken(r, g, b, a)
+	if rgbMatches(r, g, b, a) then return rgbLast.token, rgbLast.alpha end
+	return nil
 end
 
 local origRGB = T.RGB

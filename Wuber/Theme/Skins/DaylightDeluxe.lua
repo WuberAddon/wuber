@@ -43,7 +43,7 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 		amber = "A14E00",
 		red = "C41E3A",
 		border = "B8922E",
-		glow = "8B63E8",
+		glow = "6D3FD6", -- (2.9.0) also a text colour ("Tip 1 of 5", "What you need", "More"): 4.5:1 on its panels
 		particle = "A78BFA",
 	},
 	liquid = {
@@ -73,7 +73,7 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 		accent = "006BA8",
 		amber = "945900",
 		red = "B04400",
-		glow = "3A97CC",
+		glow = "006BA8",
 		particle = "56B4E9",
 	},
 }

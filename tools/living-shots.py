@@ -105,7 +105,11 @@ def render(scene):
             lay = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
             lay.paste(layer, (x0, y0))
             la = lay.getchannel("A").point(lambda v: int(v * alpha))
-            if it.get("blend") == "ADD":
+            if it.get("blend") == "MOD":
+                # multiply: the canvas times the art, as far as the art's alpha reaches
+                mul = ImageChops.multiply(canvas.convert("RGB"), Image.merge("RGB", lay.split()[:3]))
+                canvas = Image.merge("RGBA", (*Image.composite(mul, canvas.convert("RGB"), la).split(), canvas.getchannel("A")))
+            elif it.get("blend") == "ADD":
                 add = Image.merge("RGB", [ch.point(lambda v: v) for ch in lay.split()[:3]])
                 mask = la
                 glow = Image.composite(add, Image.new("RGB", canvas.size, (0, 0, 0)), mask)

@@ -1156,6 +1156,9 @@ end
 local function buildWelcome(root)
 	local v = CreateFrame("Frame", nil, root)
 	v:SetAllPoints(root)
+	-- (2.9.0) a living skin paints the page's header round the logo, down to the first words (FX.Living.Motion 12c)
+	local FXM = W.FX and W.FX.Motion
+	if FXM and type(FXM.ArtSpot) == "function" then FXM.ArtSpot("drive_head", v, { band = "top", pockets = 2, gap = 14 }) end
 	v.nudge = T.Card(v, 352, 42, { colour = { 0.14, 0.12, 0.24, 0.95 }, radius = 12, border = "gold" })
 	v.nudge:SetPoint("TOP", v, "TOP", 0, -46)
 	v.nudge.close = T.RoundButton(v.nudge, "close", 20, "raised")
@@ -1215,6 +1218,8 @@ local function buildWelcome(root)
 	v.skip = T.Pill(v, W.L["Just open the console"], "ghost", 240, 30)
 	v.skip:SetPoint("TOP", v.go, "BOTTOM", 0, -6)
 	v.skip.label:SetTextColor(T.RGB("muted"))
+	-- (2.9.0) the link's words follow the look (they stayed the first look's grey: unreadable on a light page)
+	if type(T.OnTheme) == "function" then T.OnTheme(v.skip.label, function() v.skip.label:SetTextColor(T.RGB("muted")) end) end
 	safeScript(v.skip, "OnClick", function()
 		if not IsWarlock() then
 			toast(W.L["When a Warlock adds you to their crew, a card asks you to say yes"], "info")

@@ -326,7 +326,8 @@ local function foldButton(bar, right)
 	function b.Paint(self, unfolded, why)
 		self.unfolded, self.why = unfolded and true or false, why
 		if unfolded then self.icon:SetTexCoord(0.5, 1, 0, 1) else self.icon:SetTexCoord(0, 0.5, 0, 1) end
-		self:SetAlpha(why and 0.4 or 1)
+		-- (2.9.0) dimmed, still readable: its word keeps 4.5:1 on every look (at 0.4 it was 3.5:1)
+		self:SetAlpha(why and 0.7 or 1)
 		self.icon:SetVertexColor(T.RGB((self.hover and not why) and "accent" or rest(self)))
 		T.RefreshTip(self)
 	end
