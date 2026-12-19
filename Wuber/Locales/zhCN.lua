@@ -4808,8 +4808,8 @@ L["Wuber Helper is running, but its list is for %s; this character is %s."] = "W
 L["Change it in the Helper, then type /reload."] = "请在 Helper 中修改，然后输入 /reload。"
 L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "Wuber Helper 正在运行，但它的列表是 %s 的，而 Wuber 还不知道此角色的服务器类型。"
 L["Pick your realm type in Settings, or change it in the Helper."] = "请在设置中选择服务器类型，或在 Helper 中修改。"
-L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"
-L["Open it from its icon by your clock, tick this character, then type /reload."] = "请通过时钟旁的图标打开它，勾选此角色，然后输入 /reload。"
+L["Wuber Helper is installed, but no character is ticked in it."] = "Wuber Helper 已安装，但其中没有勾选任何角色。"
+L["Open the Helper from its icon by your clock, tick this character, then type /reload."] = "请通过时钟旁的图标打开 Helper，勾选此角色，然后输入 /reload。"
 L["Which server type are you on?"] = "你在哪种服务器类型上？"
 L["The game doesn't say on this server. Tap it once and Wuber remembers it here."] = "游戏在此服务器上不显示类型。点一次，Wuber 就会在这里记住。"
 L["Alerts in battlegrounds"] = "战场中的提醒"
@@ -4869,6 +4869,8 @@ L["Your bars never fade. SUPERNOVA burns for %d min on the road, then you're BLA
 L["glow up tip light stars beam aura supernova head overhead plates"] = "glow up 小费 灯 星星 光束 光环 supernova 超新星 头顶 姓名板"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"
+-- L["Open it from its icon by your clock, tick this character, then type /reload."] = "请通过时钟旁的图标打开它，勾选此角色，然后输入 /reload。"
 -- L["BALLER MODE shades over head"] = "头顶 BALLER 模式墨镜"
 -- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "开启 BALLER 模式后在你头顶显示金色飞行员墨镜。"
 -- L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "开启：在 BALLER 模式乘车期间以及之后 10 分钟内，头顶会显示金色飞行员墨镜。关闭：隐藏你自己头顶的墨镜。"

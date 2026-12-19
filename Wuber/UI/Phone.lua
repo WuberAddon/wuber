@@ -263,8 +263,8 @@ local function signalTip()
 		if why then return helperTip .. "\n" .. why end
 	elseif hs == "nolist" then
 		-- (2.9.0) the Helper's file is there but holds no list: never "not installed"
-		helperTip = helperTip .. "\n" .. W.L["Wuber Helper is installed, but has no driver list for this character yet."]
-		helperTip = helperTip .. "\n" .. W.L["Open it from its icon by your clock, tick this character, then type /reload."]
+		helperTip = helperTip .. "\n" .. W.L["Wuber Helper is installed, but no character is ticked in it."]
+		helperTip = helperTip .. "\n" .. W.L["Open the Helper from its icon by your clock, tick this character, then type /reload."]
 		return helperTip
 	elseif hs == "stale" then
 		helperTip = helperTip .. "\n" .. W.L["Wuber Helper: installed, but not updating."]

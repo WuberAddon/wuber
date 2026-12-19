@@ -4809,8 +4809,8 @@ L["Wuber Helper is running, but its list is for %s; this character is %s."] = "W
 L["Change it in the Helper, then type /reload."] = "Ändere es im Helper und tippe dann /reload."
 L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "Wuber Helper läuft, aber seine Liste ist für %s, und Wuber kennt den Realmtyp dieses Charakters noch nicht."
 L["Pick your realm type in Settings, or change it in the Helper."] = "Wähle deinen Realmtyp in den Einstellungen oder ändere ihn im Helper."
-L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper ist installiert, hat aber noch keine Fahrerliste für diesen Charakter."
-L["Open it from its icon by your clock, tick this character, then type /reload."] = "Öffne ihn über sein Symbol neben der Uhr, hake diesen Charakter an und gib dann /reload ein."
+L["Wuber Helper is installed, but no character is ticked in it."] = "Wuber Helper ist installiert, aber darin ist kein Charakter angehakt."
+L["Open the Helper from its icon by your clock, tick this character, then type /reload."] = "Öffne den Helper über sein Symbol neben der Uhr, hake diesen Charakter an und gib dann /reload ein."
 L["Which server type are you on?"] = "Auf welchem Servertyp spielst du?"
 L["The game doesn't say on this server. Tap it once and Wuber remembers it here."] = "Das Spiel verrät es auf diesem Server nicht. Tippe einmal darauf, und Wuber merkt es sich hier."
 L["Alerts in battlegrounds"] = "Alarme in Schlachtfeldern"
@@ -4870,6 +4870,8 @@ L["Your bars never fade. SUPERNOVA burns for %d min on the road, then you're BLA
 L["glow up tip light stars beam aura supernova head overhead plates"] = "glow up trinkgeld licht sterne strahl aura supernova kopf namensplaketten plaketten"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper ist installiert, hat aber noch keine Fahrerliste für diesen Charakter."
+-- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Öffne ihn über sein Symbol neben der Uhr, hake diesen Charakter an und gib dann /reload ein."
 -- L["BALLER MODE shades over head"] = "BALLER-MODUS-Brille über dem Kopf"
 -- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Zeigt die goldene Fliegerbrille nach dem BALLER-MODUS über deinem Kopf."
 -- L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "An: Die goldene Fliegerbrille erscheint während einer BALLER-MODUS-Fahrt und 10 Minuten danach über deinem Kopf. Aus: Blendet die Brille über deinem eigenen Kopf aus."

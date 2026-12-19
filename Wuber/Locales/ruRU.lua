@@ -4913,8 +4913,8 @@ L["Wuber Helper is running, but its list is for %s; this character is %s."] = "W
 L["Change it in the Helper, then type /reload."] = "Измените это в Helper, затем введите /reload."
 L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "Wuber Helper работает, но его список для %s, а Wuber пока не знает тип игрового мира этого персонажа."
 L["Pick your realm type in Settings, or change it in the Helper."] = "Выберите тип игрового мира в настройках или измените его в Helper."
-L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."
-L["Open it from its icon by your clock, tick this character, then type /reload."] = "Откройте его через значок у часов, отметьте этого персонажа, затем введите /reload."
+L["Wuber Helper is installed, but no character is ticked in it."] = "Wuber Helper установлен, но в нём не отмечен ни один персонаж."
+L["Open the Helper from its icon by your clock, tick this character, then type /reload."] = "Откройте Helper через значок у часов, отметьте этого персонажа, затем введите /reload."
 L["Which server type are you on?"] = "На каком типе сервера вы играете?"
 L["The game doesn't say on this server. Tap it once and Wuber remembers it here."] = "Игра не сообщает этого на этом сервере. Нажмите один раз, и Wuber запомнит это здесь."
 L["Alerts in battlegrounds"] = "Оповещения на полях боя"
@@ -4974,6 +4974,8 @@ L["Your bars never fade. SUPERNOVA burns for %d min on the road, then you're BLA
 L["glow up tip light stars beam aura supernova head overhead plates"] = "glow up чаевые свет звёзды луч аура supernova сверхновая голова индикаторы"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."
+-- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Откройте его через значок у часов, отметьте этого персонажа, затем введите /reload."
 -- L["BALLER MODE shades over head"] = "Очки РЕЖИМА BALLER над головой"
 -- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Показывать золотые очки-авиаторы над головой после включения РЕЖИМА BALLER."
 -- L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Вкл.: золотые очки-авиаторы появляются над головой во время поездки в РЕЖИМЕ BALLER и на 10 минут после. Выкл.: скрывает очки над вашей головой."

@@ -4967,6 +4967,10 @@ for _, sc in ipairs({
 		{ held = { { rs = "EU-PvP", fac = "A" } }, rs = "EU-PvE", fac = "A" } },
 	{ "home_helper_elsewhere_unknown", "Rider home, signal tip: two Wuber Helper lists, this character's realm type not known",
 		{ held = { { rs = "EU-PvE", fac = "A" }, { rs = "EU-PvP", fac = "A" } }, rs = nil, fac = "A" } },
+	-- (2.9.0) the Helper's file is there but no character is ticked in it (W.HelperStatus "nolist"): "...no character is
+	-- ticked in it." + "Open the Helper from its icon by your clock, tick this character, then type /reload."
+	{ "home_helper_nolist", "Rider home, signal tip: the Wuber Helper is installed, but no character is ticked in it",
+		nil, "nolist" },
 }) do
 	screen({ id = sc[1], side = "rider", unfold = false, title = sc[2],
 		need = gate("the signal tip for a Helper list kept for another realm type (W.HelperElsewhere, the tour's home)", function(W)
@@ -4975,7 +4979,7 @@ for _, sc in ipairs({
 		run = function(w)
 			local r = runOf("home")(w)
 			if r ~= true then return r end
-			if shotStub(w, "HelperStatus", function() return "elsewhere" end) == false then return "no shot stub (L.PhotoKit)" end
+			if shotStub(w, "HelperStatus", function() return sc[4] or "elsewhere" end) == false then return "no shot stub (L.PhotoKit)" end
 			shotStub(w, "HelperElsewhere", function() return sc[3] end)
 			if type(w.UI.UpdateStatusBar) == "function" then pcall(w.UI.UpdateStatusBar) end
 			local ph = type(w.UI.state) == "table" and w.UI.state.phone
