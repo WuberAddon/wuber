@@ -1372,7 +1372,7 @@ P.BALLER_OLD_SECS = BALLER_OLD_SECS
 -- the sweep meets them), the rest stills. How it moves (the effects study's top 10, only what is proven in this client):
 --   * ONE shared driver (GL.driver) whose OnUpdate exists only while a holder moves or a one-shot plays, at most GL.FPS
 --     steps a second, that touches a texture only when its frame changed (the sheets' frames by SetTexCoord; the
---     engine FlipBook on a head waits for the Lab's a_glow_fx check B);
+--     engine FlipBook on a head waits until it is seen working in the real game);
 --   * engine Rotation (one group, REPEAT) on the starburst and the small spark ring, which turns the other way at its
 --     own period while the big ring's frames run at theirs (two periods: the ring never looks rigid);
 --   * the tier-up: the five stars light up one after another, the burst sheet behind them, a shine burst (a soft
