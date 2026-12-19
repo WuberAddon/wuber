@@ -7,7 +7,7 @@ local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local WHY = {
 	{ "UI.Tips", "Why" }, { "UI.Bird", "Why" }, { "UI.Driver.Customers", "WhyInvite" }, { "UI.Rider.Home", "WhyUsual" },
 	{ "UI.Rider.Home", "WhyBounty" }, { "UI.Coach", "Why" }, { "Net.Update", "Why" }, { "UI.Moments", "WhyMilestone" },
-	{ "UI.WhatsNew", "Why" },
+	{ "UI.WhatsNew", "Why" }, { "UI.Tutorial.Core", "Why" },
 }
 
 -- every surface says nil, except the ones in over (name .. "." .. fn = function)

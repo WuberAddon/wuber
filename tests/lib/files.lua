@@ -68,6 +68,8 @@ F.ADDED = { "Core/Registry.lua",
 	"UI/Driver/Demand.lua",
 	-- round 9 (fix round, agent D): the customer book
 	"Drive/Book.lua", "UI/Driver/Customers.lua",
+	-- 2.9.0: First Ride Tutorial
+	"UI/Tutorial/Data.lua", "UI/Tutorial/Practice.lua", "UI/Tutorial/Overlay.lua", "UI/Tutorial/Core.lua",
 	-- 2.3.2 (BRIEF15, agent B): the Pioneers' emblem
 	"FX/Emblem.lua",
 	-- 2.3.2: the bug report

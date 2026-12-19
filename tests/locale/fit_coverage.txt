@@ -183,6 +183,7 @@ drawn	About %s min left. A summon takes about %s sec.
 drawn	About %s saved
 drawn	Accept
 drawn	Accept %s from %s
+drawn	Accept a request
 drawn	Accept summon
 drawn	Accept the driver's invite for you
 drawn	Accept the invite of a seller I whispered
@@ -256,6 +257,7 @@ drawn	Can't tell yet: no other Wuber heard for %d min
 drawn	Cancel
 drawn	Cancel request
 drawn	Cancel ride
+drawn	Cast the summon
 drawn	Casters %d%%, clickers %d%%.
 drawn	Casters' part
 drawn	Change
@@ -272,9 +274,12 @@ drawn	Check again
 drawn	Check my game
 drawn	Checking if riders can see you…
 drawn	Choose
+drawn	Choose the water and food you have ready.
 drawn	Classic
 drawn	Clean pickup
 drawn	Clear
+drawn	Click practice portal
+drawn	Click the portal when it appears
 drawn	Click to help
 drawn	Clickers
 drawn	Clickers available
@@ -342,6 +347,7 @@ drawn	Each window says yes once.
 drawn	Earn your first 5-star rider rating.
 drawn	Earnings
 drawn	Eastern Kingdoms
+drawn	Eats
 drawn	Edit note
 drawn	Effects
 drawn	Ember
@@ -374,6 +380,7 @@ drawn	First Shift
 drawn	First Tip
 drawn	First fare!
 drawn	First picked up: %s, %s
+drawn	First ride done!
 drawn	Five in a Shift
 drawn	Fix first
 drawn	Flight map %d of %d
@@ -394,6 +401,8 @@ drawn	Gifted %s
 drawn	Give it a lift
 drawn	Give lead to %s
 drawn	Globetrotter
+drawn	Go open for orders
+drawn	Go open for riders
 drawn	Go to %s
 drawn	Go-to: %s (%s)
 drawn	Goal reached
@@ -521,6 +530,7 @@ drawn	No driver is open to %s right now.
 drawn	No driver right now
 drawn	No drivers online
 drawn	No friends around? Press %s on the %s tab. In %s, the raiders click.
+drawn	No messages are sent in practice mode.
 drawn	No moving it by accident.
 drawn	No need to tell them about it
 drawn	No note
@@ -582,6 +592,8 @@ drawn	Only you and your own windows see notes. Never the rider.
 drawn	Oops, false lead
 drawn	Open
 drawn	Open - waiting for riders
+drawn	Open Wuber Eats
+drawn	Open Wuber Eats on the Ride screen to deliver food and water.
 drawn	Open a flight map here once and Wuber can compare flying with a summon.
 drawn	Open drivers now: lowest %s, middle %s, highest %s
 drawn	Open for %d minutes
@@ -590,6 +602,7 @@ drawn	Open for a few hours and your best times light up here.
 drawn	Open for a while to see what you make an hour.
 drawn	Open my shift
 drawn	Open needs 2 others in your group to click the portal: invite them from Crew.
+drawn	Open the Drive tab and press Open so riders can see you.
 drawn	Open the Group Finder, go to List yourself, choose the Custom category, pick a Playstyle, click the Note box and type the note below by hand, then List me.
 drawn	Open up
 drawn	Open · waiting for riders
@@ -619,7 +632,10 @@ drawn	Pay by trade after you arrive
 drawn	Pay your helpers by trade.
 drawn	People in your group now. Warlocks summon and click; anyone else clicks the portal.
 drawn	Pick a customer on the left: their note, rides and Gifted stamp show here.
+drawn	Pick a driver, then press Summon me.
 drawn	Pick it up
+drawn	Pick what you make
+drawn	Pick where you want to go
 drawn	Picked up!
 drawn	Pictures
 drawn	Pin %s
@@ -636,8 +652,15 @@ drawn	Portals, sparkles and celebrations.
 drawn	Post a picture of this card in the Wuber Discord's pioneers channel.
 drawn	Post an advert when I go online
 drawn	Posts one line in public chat, always starting [Wuber], so riders find you and get the addon.
+drawn	Practice
+drawn	Practice arrival
+drawn	Practice complete!
+drawn	Practice driver
+drawn	Practice portal ready
 drawn	Press "I can click" and Warlocks who need clickers see you and your zone for 30 minutes.
 drawn	Press Ctrl+C to copy.
+drawn	Press Summon me
+drawn	Press the big summon button to cast and finish the ride.
 drawn	Price
 drawn	Price and place
 drawn	Public chat channels you read, not whispers.
@@ -736,6 +759,7 @@ drawn	Sent %s.
 drawn	Sent next time the Wuber Helper runs.
 drawn	Serve it
 drawn	Set
+drawn	Set a price
 drawn	Set goal
 drawn	Set up driving
 drawn	Share
@@ -790,6 +814,7 @@ drawn	Summon didn't go through, the driver is trying again
 drawn	Summon is %s faster
 drawn	Summon is about %s faster
 drawn	Summon me
+drawn	Summon me (practice)
 drawn	Summon next
 drawn	Summon on its way
 drawn	Summon sent to %s
@@ -799,6 +824,7 @@ drawn	Summon wins by %s
 drawn	Summon wins by about %s
 drawn	Summoning %s
 drawn	Summons
+drawn	Switch Delivering on so nearby players can order.
 drawn	Take down
 drawn	Take off the list
 drawn	Take the next rider while one is on the way
@@ -808,6 +834,7 @@ drawn	Taller lists show more rows.
 drawn	Tansy asks: 'Any Mage port to Ironforge?' You can summon her there. Offer her a summon instead?
 drawn	Tap Advertise above to post in chat.
 drawn	Tap a square for its numbers.
+drawn	Tap your price line to set your fare and place.
 drawn	Tell %s
 drawn	Tell me when a driver opens
 drawn	Tell me when one opens
@@ -865,6 +892,8 @@ drawn	Tonight: off
 drawn	Too many chat channels for Wuber. Leave one: type /leave and its number.
 drawn	Trade %s %s
 drawn	Trade %s after you arrive
+drawn	Trade practice driver
+drawn	Trade the driver when you arrive
 drawn	Trophy shelf
 drawn	Try %s %s
 drawn	Try again a little later.
@@ -878,6 +907,7 @@ drawn	Two words you and the rider both see.
 drawn	Type %s
 drawn	Type %s, click Trade
 drawn	Type /wuber improve clear to empty this list.
+drawn	Type a city or dungeon, or tap a place chip.
 drawn	Typed commands: /wuber drive help
 drawn	Typing your own adverts in Trade? Put Wuber in them: other Wuber players' addons hear it and add you.
 drawn	US
@@ -904,6 +934,7 @@ drawn	Warlocks pause
 drawn	Warlocks who need clickers see you and your zone. If one adds you, accept the crew offer in your Wuber.
 drawn	Warlocks who need people to click their portal. Offer to click for one.
 drawn	Watch again
+drawn	Watch the ride card and click the portal to travel.
 drawn	Watch the runes, then click them in the same order.
 drawn	Water
 drawn	Water: up to %s
@@ -924,8 +955,10 @@ drawn	What's new in Wuber 2.6
 drawn	What's new in Wuber 2.7
 drawn	What's new in Wuber 2.8
 drawn	What's new in Wuber 2.8.1
+drawn	When a rider asks, they appear in your queue.
 drawn	When riders wait
 drawn	When the summon window shows, accept it.
+drawn	When you land, open trade, enter the fare, and click Trade.
 drawn	Where I stand
 drawn	Where to get Wuber
 drawn	Where to?
@@ -993,6 +1026,7 @@ drawn	You have clicked %d portal.
 drawn	You have clicked %d portals.
 drawn	You invite and take the gold.
 drawn	You know the job. Start your own service?
+drawn	You know the whole trip now. Enjoy the ride!
 drawn	You need %s.
 drawn	You need a Warlock to cast: pick one in the next step.
 drawn	You need two others in your group to click the portal before you can open.

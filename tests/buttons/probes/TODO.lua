@@ -4689,7 +4689,7 @@ return {
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "stranger" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "tracker" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "worldmap" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	-- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "chat_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_usual" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "tipcard" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -4795,4 +4795,411 @@ return {
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_search" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "sheet_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "sheet_home_online" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Overlay.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Skip <Button> @Overlay.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Overlay.lua", screen = "home_tutorial_rider_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Close <Button> @Practice.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Summon me (practice) <Button> @Practice.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Overlay.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Skip <Button> @Overlay.lua", screen = "home_tutorial_eats_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Done <Button> @Overlay.lua", screen = "home_tutorial_celebrate" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Done <Button> @Overlay.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Skip <Button> @Overlay.lua", screen = "home_tutorial_rider_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Sell summons <Button> @Build.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Raid summons <Button> @Build.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "50s to Feathermoon Stronghold <Button> @Build.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Build.lua <Frame> @Build.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "-- <Button> @Build.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open <Button> @Build.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Pause <Button> @Build.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Advertise <Button> @Build.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Closed <Button> @Button.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "List me in the Group Finder <Button> @Draw.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Overlay.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Skip <Button> @Overlay.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "console_tutorial_driver_1" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Sell summons <Button> @Build.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Raid summons <Button> @Build.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "50s to Feathermoon Stronghold <Button> @Build.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Build.lua <Frame> @Build.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "-- <Button> @Build.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open <Button> @Build.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Pause <Button> @Build.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Advertise <Button> @Build.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Closed <Button> @Button.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "List me in the Group Finder <Button> @Draw.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Done <Button> @Overlay.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Skip <Button> @Overlay.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "console_tutorial_driver_4" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Overlay.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Skip <Button> @Overlay.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Eats <Button> @Overlay.lua", screen = "home_tutorial_rider_1_mage" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Overlay.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Skip <Button> @Overlay.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Practice <Button> @Overlay.lua", screen = "home_tutorial_rider_1_other" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Overlay.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Skip <Button> @Overlay.lua", screen = "home_tutorial_rider_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Overlay.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Skip <Button> @Overlay.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Overlay.lua", screen = "home_tutorial_practice" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Overlay.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Skip <Button> @Overlay.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Close <Button> @Practice.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Click practice portal <Button> @Practice.lua", screen = "home_tutorial_practice_portal" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Done <Button> @Overlay.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Skip <Button> @Overlay.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Close <Button> @Practice.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trade practice driver <Button> @Practice.lua", screen = "home_tutorial_practice_trade" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Close <Button> @Practice.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Done <Button> @Practice.lua", screen = "home_tutorial_practice_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Overlay.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Skip <Button> @Overlay.lua", screen = "home_tutorial_eats_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "All <Button> @Home.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Search the Group Finder <Button> @Home.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[icons] <Button> @Cards.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ratchet <Button> @Home.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Done <Button> @Overlay.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Skip <Button> @Overlay.lua", screen = "home_tutorial_eats_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Sell summons <Button> @Build.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Raid summons <Button> @Build.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "50s to Feathermoon Stronghold <Button> @Build.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Build.lua <Frame> @Build.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "-- <Button> @Build.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open <Button> @Build.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Pause <Button> @Build.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Advertise <Button> @Build.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Closed <Button> @Button.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "List me in the Group Finder <Button> @Draw.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Overlay.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Skip <Button> @Overlay.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "console_tutorial_driver_2" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Wide <Button> @Phone.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Sell summons <Button> @Build.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Raid summons <Button> @Build.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "50s to Feathermoon Stronghold <Button> @Build.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Build.lua <Frame> @Build.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "-- <Button> @Build.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Open <Button> @Build.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Pause <Button> @Build.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Advertise <Button> @Build.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Closed <Button> @Button.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "List me in the Group Finder <Button> @Draw.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Next <Button> @Overlay.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Skip <Button> @Overlay.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Crew <Button> @Build.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Whisper back: on <Button> @Mini.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Messages <Button> @Build.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Blocked (1) <Button> @Build.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Earnings <Button> @Build.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Customers <Button> @Build.lua", screen = "console_tutorial_driver_3" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

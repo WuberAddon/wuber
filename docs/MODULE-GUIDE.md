@@ -262,6 +262,15 @@ The Wuber Eats screens. Only the Ride home card draws anything so far. Covered b
 - `Wuber/UI/Eats/Tracker.lua` (`UI.Eats.Tracker`): The buyer's tracker: the Mage on the map and the honest estimate line. (empty module so far; a later step fills it).
 - `Wuber/UI/Eats/Offer.lua` (`UI.Eats.Offer`): (2.7.7) Wuber Eats offers in the player's own game: the food and water card (sitting down to eat bought food, or after a fight low on health or mana), the "Wuber Eats is here" card and the Wuber Eats mark beside the minimap button; one Eats card an hour, Not now quiets them for the session, nothing is sent. New file: a full game restart.
 
+## `Wuber/UI/Tutorial/`
+
+First Ride Tutorial (2.9.0): guided rider, driver, and Eats walkthroughs plus a local practice ride card.
+
+- `Wuber/UI/Tutorial/Data.lua` (`UI.Tutorial.Data`): saved state (`W.db.tutorial`), `HasExistingRides()` guard, `PlayerClass()` helper, and `W.LWords` step/celebration copy for rider, driver, and Eats paths.
+- `Wuber/UI/Tutorial/Practice.lua` (`UI.Tutorial.Practice`): self-contained local practice ride card (`WuberTutorialPracticeCard`) with no network traffic, chat, or saved rides.
+- `Wuber/UI/Tutorial/Overlay.lua` (`UI.Tutorial.Overlay`): highlight ring, bobbing pointer, dynamic step card, and celebration overlay with non-text sparkle animations respecting `T.ReduceMotion()`.
+- `Wuber/UI/Tutorial/Core.lua` (`UI.Tutorial.Core`): tutorial controller (`W.UI.Tutorial`), auto-start guards, event advancement, combat pause/resume, `/wuber tutorial` replay, and `Mod.Why()`.
+
 ## `Wuber/Media/`
 
 Packaged font and effect assets (`Wuber/Media/fonts/`, `Wuber/Media/fx/`), with no Lua code. Covered indirectly by `tests/harness.lua`, which fails `T.clean(w)` if any referenced texture or font is missing on disk. Easy to get wrong: adding or renaming a media file requires a full game restart, and every path referenced by `Wuber/Theme/Tokens.lua` must exist on disk.
