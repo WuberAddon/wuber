@@ -481,15 +481,15 @@ do
 		end
 		return table.concat(out)
 	end
-	-- the tooltip's lines under the tier's name: the meter, the progress line, the fade line (not at SUPERNOVA: it burns
-	-- out on its own clock instead)
+	-- the tooltip's lines under the tier's name: the meter, the progress line, the keep line (not at SUPERNOVA: its own
+	-- line says the minutes left)
 	function D.GlowTipLines(info)
 		local lines = { { D.GlowMeter(info.bars), "white" } }
 		local p = type(DR.GlowProgress) == "function" and S((call(DR.GlowProgress, info))) or nil
 		if p and p ~= "" then lines[#lines + 1] = { p, "gold" } end
 		if not info.nova then
-			lines[#lines + 1] = W.Lf("Fades one tier after %d min on the road with no tip. It waits while you're off the road.",
-				math.floor((N(W.GLOW.FADE_SECS) or 3600) / 60))
+			lines[#lines + 1] = W.Lf("Your bars never fade. SUPERNOVA burns for %d min on the road, then you're BLAZING again.",
+				math.floor((N(W.GLOW.NOVA_SECS) or 3600) / 60))
 		end
 		return lines
 	end

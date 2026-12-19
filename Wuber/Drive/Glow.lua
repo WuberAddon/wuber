@@ -16,9 +16,9 @@
 --   a counted ride: bars + 1 (a BALLER one: + BALLER_BARS and at least the next tier), road clock 0; reaching MAX
 --     starts SUPERNOVA (NOVA_SECS). In SUPERNOVA a counted ride adds NOVA_ADD (BALLER: NOVA_ADD_BALLER), never over
 --     NOVA_MAX.
---   FADE_SECS on the road with no counted ride: one tier down, to one bar short of the tier just left.
---   SUPERNOVA runs out: bars NOVA_BACK ("burnout").
---   each full PARK_SECS with no road tick: one tier down at the first road tick back ("parked").
+--   bars never fade below SUPERNOVA: LIT, GLOWING and BLAZING are kept (on the road, closed or logged off) until the
+--     driver reaches SUPERNOVA.
+--   SUPERNOVA runs out (its clock counts road time only): bars NOVA_BACK ("burnout"), and it builds again.
 -- "On the road" is the beacon's own condition on the glow's window: selling (DR.Selling; raid summons never beacon)
 -- on the runner's window (Role "driver" and captain). Crew windows get no glow of their own: every crew window hears
 -- the same PAID fact (Drive.Queue applyPaid fires DRIVE_PAID once per window), only the runner's counts it.
@@ -182,19 +182,8 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, _, _, how, price)
 	end
 end)
 
--- one tier down the fade's way (SUPERNOVA ends to NOVA_BACK); false when nothing is lit
-local function stepDown(g)
-	if g.nova then
-		g.nova, g.bars = nil, G.NOVA_BACK
-		return true
-	end
-	local t = tierOf(g.bars)
-	if t == 0 then return false end
-	g.bars = G.TIERS[t] - 1
-	return true
-end
-
--- The clocks (Drive.Net's 5 s clock). Road time only: closed, logged off or another window adds nothing.
+-- The SUPERNOVA clock (Drive.Net's 5 s clock). Road time only: closed, logged off or another window adds nothing.
+-- Below SUPERNOVA nothing runs down: the bars wait for the next tipped ride however long it takes.
 function DR.GlowTick()
 	local g = saved()
 	if g == nil then return end
@@ -205,19 +194,9 @@ function DR.GlowTick()
 	local t = wall()
 	local last = tonumber(g.seen) or t
 	if not onRoad then
-		-- the first road tick after a break: the parked steps, no road time for the break
+		-- the first road tick after a break: no road time for the break
 		onRoad = true
 		g.seen = t
-		local steps = math.floor((t - last) / G.PARK_SECS)
-		if steps >= 1 then
-			local was = tierNow(g)
-			for _ = 1, steps do
-				if not stepDown(g) then break end
-			end
-			g.road = 0
-			local tier = tierNow(g)
-			if tier ~= was then changed(tier, was, "parked") end
-		end
 		return
 	end
 	g.seen = t
@@ -228,14 +207,6 @@ function DR.GlowTick()
 		if g.nova <= 0 then
 			g.nova, g.bars, g.road = nil, G.NOVA_BACK, 0
 			changed(tierOf(g.bars), #G.TIERS, "burnout")
-		end
-	elseif (tonumber(g.bars) or 0) > 0 then
-		g.road = (tonumber(g.road) or 0) + dt
-		if g.road >= G.FADE_SECS then
-			local was = tierNow(g)
-			stepDown(g)
-			g.road = 0
-			changed(tierNow(g), was, "fade")
 		end
 	end
 end
@@ -248,7 +219,7 @@ function DR.GlowTierNow()
 end
 
 -- DR.GlowInfo() -> { tier = 0..4, bars = 0..10, toNext = <bars to next tier | nil at top>,
---   left = <road secs to the next step down>, nova = true|nil }
+--   left = <SUPERNOVA's road secs left | nil below it>, nova = true|nil }
 function DR.GlowInfo()
 	local tier, bars = DR.GlowTierNow()
 	local g = saved()
@@ -258,7 +229,6 @@ function DR.GlowInfo()
 		info.left = math.max(0, tonumber(g.nova) or 0)
 	else
 		info.toNext = G.TIERS[tier + 1] - bars
-		if tier >= 1 then info.left = math.max(0, G.FADE_SECS - (tonumber(g.road) or 0)) end
 	end
 	return info
 end

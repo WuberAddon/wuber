@@ -227,7 +227,7 @@ function UI.GlowBadgeFrame(parent, size)
 	return f
 end
 
--- The pay card's roof-light sign: sign 2:1 (h high), then the small up arrow; the frame is as wide as both so the BALLER
+-- The pay card's five-star sign: sign 2:1 (h high), then the small up arrow; the frame is as wide as both so the BALLER
 -- row's width never jumps when the arrow comes and goes.
 UI.GLOW_SIGN = { h = 26, arrowW = 16, arrowH = 8, gap = 2, rowGap = 6 }
 

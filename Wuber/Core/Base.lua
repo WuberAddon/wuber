@@ -833,16 +833,18 @@ W.GLOW = {
 	NAMES = { "LIT", "GLOWING", "BLAZING", "SUPERNOVA" }, -- kept in English in every language, as BALLER MODE
 	MAX = 10,              -- bars never go over this
 	BALLER_BARS = 3,       -- bars for one ride whose tip is W.BALLER_TIP or more (and at least one whole tier)
-	FADE_SECS = 3600,      -- seconds on the road since the latest counted ride before one tier down
-	NOVA_SECS = 1800,      -- seconds on the road SUPERNOVA lasts from the ride that reached it
+	-- (bars never fade below SUPERNOVA: LIT, GLOWING and BLAZING are kept, on the road or parked, until SUPERNOVA)
+	NOVA_SECS = 3600,      -- seconds on the road SUPERNOVA lasts from the ride that reached it
 	NOVA_ADD = 600,        -- each counted ride during SUPERNOVA adds this
 	NOVA_ADD_BALLER = 1800, -- a BALLER one adds this
-	NOVA_MAX = 3600,       -- SUPERNOVA time left never goes over this
-	NOVA_BACK = 6,         -- bars after SUPERNOVA burns out
-	PARK_SECS = 604800,    -- each full 7 days with no road time costs one tier
+	NOVA_MAX = 7200,       -- SUPERNOVA time left never goes over this
+	NOVA_BACK = 6,         -- bars after SUPERNOVA burns out (BLAZING), and it builds again
 	TICK_CAP = 120,        -- most seconds one tick may add to the road clock
 	VER = "2.9.0",         -- the first Wuber that knows GLOW UP
-	TEX = "Interface\\AddOns\\Wuber\\Media\\fx\\glow_up",
+	TEX = "Interface\\AddOns\\Wuber\\Media\\fx\\glow_ui", -- the screens' atlas (rider sign, tier badges)
+	ART = "Interface\\AddOns\\Wuber\\Media\\fx\\glow_up\\", -- the over-head sheets (FX.Nameplates GL.SHEETS)
+	STARS = 5,             -- gold stars over every lit driver, at every tier (never fewer)
+	STAR_BOOST = 1.25,     -- the stars drawn this much bigger and brighter than the art's own size and light
 	MAX_PLATES = 8,        -- at most this many glows over heads at once (pooled)
 	MAX_MOVING = 3,        -- at most this many of them animated; the rest are stills
 }

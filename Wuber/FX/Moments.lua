@@ -1059,19 +1059,18 @@ Mod.BallerRun = function() return baller.run end
 Mod.BallerCard = function() return baller.card end
 
 ---------------------------------------------------------------------------
--- (2.9.0) GLOW UP: the one picture atlas (W.GLOW.TEX, 512 x 256, tools/make_media.py --glowup) and its cells, so no other
--- file types a texcoord. FX.GlowBadge(texture, tier) puts a tier's badge (1..4, drawn at 32 px, shown at 18 to 26 px) on a
--- texture; FX.GlowSign(texture, state) the roof-light sign ("off" | "lit" | "baller": dark, gold, white-gold; 2:1).
+-- (2.9.0) GLOW UP: the screens' atlas (W.GLOW.TEX, 256 x 64, tools/make_media.py --glowup) and its cells, so no other
+-- file types a texcoord. FX.GlowBadge(texture, tier) puts a tier's badge (1..4: the five stars as a little crown, drawn at
+-- 32 px, shown at 18 to 26 px) on a texture; FX.GlowSign(texture, state) the five-star sign ("off" | "lit" | "baller":
+-- dark, gold, white-gold; 2:1). (The over-head stars are FX.Nameplates' own sheets, W.GLOW.ART.)
 -- Both set the texture, its texcoords and a plain vertex colour; they return true, or false for an unknown tier/state.
 ---------------------------------------------------------------------------
 
 -- [name] = { x, y, w, h } in atlas pixels (the atlas is GLOW_W x GLOW_H)
-local GLOW_W, GLOW_H = 512, 256
+local GLOW_W, GLOW_H = 256, 64
 FX.GLOW_CELLS = {
 	sign_off = { 0, 0, 64, 32 }, sign_lit = { 64, 0, 64, 32 }, sign_baller = { 128, 0, 64, 32 },
-	badge1 = { 192, 0, 32, 32 }, badge2 = { 224, 0, 32, 32 }, badge3 = { 256, 0, 32, 32 }, badge4 = { 288, 0, 32, 32 },
-	spark = { 320, 0, 16, 16 }, chevron = { 336, 0, 32, 16 }, ring = { 384, 0, 64, 64 },
-	beam = { 0, 64, 32, 192 }, cone = { 32, 64, 64, 192 }, aura = { 96, 64, 128, 112 }, sparkring = { 224, 64, 128, 128 },
+	badge1 = { 0, 32, 32, 32 }, badge2 = { 32, 32, 32, 32 }, badge3 = { 64, 32, 32, 32 }, badge4 = { 96, 32, 32, 32 },
 }
 
 -- left, right, top, bottom of a named cell (nil for an unknown name)
@@ -1086,7 +1085,7 @@ local GLOW_BADGE_CELL = { "badge1", "badge2", "badge3", "badge4" }
 
 local function glowCell(tex, name)
 	if type(tex) ~= "table" or not name then return false end
-	local tx = W.GLOW and W.GLOW.TEX or "Interface\\AddOns\\Wuber\\Media\\fx\\glow_up"
+	local tx = W.GLOW and W.GLOW.TEX or "Interface\\AddOns\\Wuber\\Media\\fx\\glow_ui"
 	pcall(tex.SetTexture, tex, tx)
 	pcall(tex.SetTexCoord, tex, FX.GlowCoords(name))
 	pcall(tex.SetVertexColor, tex, 1, 1, 1, 1)

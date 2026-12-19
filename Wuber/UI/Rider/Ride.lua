@@ -795,7 +795,7 @@ local function buildFound(body)
 	T.Tip(bBtn, W.L["BALLER MODE"], W.L["Add a flat +5g tip to your trade and earn the Silver Badge and Gold Aviator Shades. Press again to undo before trading."])
 	bBtn:Hide()
 	s.ballerBtn = bBtn
-	-- (2.9.0) GLOW UP: the roof-light sign at the BALLER row's right end (the tip keys fill their own row), a tooltip only
+	-- (2.9.0) GLOW UP: the five-star sign at the BALLER row's right end (the tip keys fill their own row), a tooltip only
 	s.glowSign = type(UI.GlowSignFrame) == "function" and UI.GlowSignFrame(pc) or nil
 	-- Short (<2s) Wuber-branded gold/swagger animation on the pay card (texture-only, no text, no Scale, mouse-off)
 	local bFx = CreateFrame("Frame", nil, pc)
