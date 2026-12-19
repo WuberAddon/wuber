@@ -447,8 +447,7 @@ local function stepLayer(layer, dt)
 						if activeCount >= target then
 							hideParticle(p)
 						else
-							spawnAmbient(layer, p, false)
-							activeCount = activeCount + 1
+							spawnAmbient(layer, p, false) -- counted once, below
 						end
 					end
 				end
@@ -604,10 +603,13 @@ function LP.Burst(handle, kind, count, x, y)
 	local cb = isColorblind()
 	local spawned = 0
 	local cellN = #cells
+	-- Free slots first; a full pool of ambient particles (High fills it) gives up some for the burst.
+	for pass = 1, 2 do
 	for i = 1, handle.poolSize do
 		if spawned >= n then break end
 		local p = handle.pool[i]
-		if not p.active then
+		if (pass == 1 and not p.active) or (pass == 2 and p.active and not p.burst) then
+			if p.active and handle.activeCount > 0 then handle.activeCount = handle.activeCount - 1 end -- an ambient one gave its slot up
 			local ang = rand() * TWO_PI
 			local spd = 48 + rand() * 96
 			p.x, p.y = cx, cy
@@ -637,6 +639,7 @@ function LP.Burst(handle, kind, count, x, y)
 			end
 			spawned = spawned + 1
 		end
+	end
 	end
 	if spawned > 0 then
 		handle.burstCount = handle.burstCount + spawned

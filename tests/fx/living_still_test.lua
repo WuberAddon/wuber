@@ -236,3 +236,76 @@ test("LivingHidden: reopening Settings starts the picker again (both sides of hi
 	ok(#runningUpdates(r) > 0, "reopened: the picker runs again")
 	T.clean(w)
 end)
+
+---------------------------------------------------------------------------
+-- bounded: High, every skin, 60 s and 50 bursts
+---------------------------------------------------------------------------
+
+local SKINS = { "arcane_plasma", "fel_fire", "liquid_gold", "molten", "frost", "shadow", "daylight_deluxe", "midnight_neon", "colorblind_safe" }
+
+test("LivingBounded: High with every skin, 60 s and 50 bursts stay inside the pool and the documented caps", function()
+	local w, r, W = openWorld({ reduceMotion = false, particleIntensity = "high" })
+	local LP, M = W.FX.Particles, W.FX.Motion
+	local POOL_CAP, HIGH = 64, LP.COUNTS.high
+	eq(HIGH, 64, "High is documented at 64 ambient particles")
+	local host = r.env.CreateFrame("Frame", nil, r.env.UIParent)
+	host:SetSize(320, 420)
+	host:Show()
+	local layers = {}
+	for i, id in ipairs(SKINS) do layers[i] = LP.Attach(host, { skin = id }) end
+	local worst, worstLayer, worstBurst, worstMotion = 0, 0, 0, 0
+	local bursts = 0
+	local function check()
+		local st = LP.Stats()
+		if st.active > worst then worst = st.active end
+		ok(st.active <= st.pooled, "active (" .. st.active .. ") <= pool size (" .. st.pooled .. ")")
+		for i, h in ipairs(layers) do
+			local live = 0
+			for k = 1, h.poolSize do if h.pool[k].active then live = live + 1 end end
+			if live > worstLayer then worstLayer = live end
+			if live > POOL_CAP or h.poolSize > POOL_CAP then error("layer " .. i .. " over the pool cap: " .. live) end
+			if h.activeCount > HIGH then error("layer " .. i .. " ambient over the High count: " .. h.activeCount) end
+			if h.activeCount + h.burstCount > h.poolSize then error("layer " .. i .. " ambient + burst over its pool") end
+		end
+		local ms = M.Stats()
+		if ms.burstUsed > worstMotion then worstMotion = ms.burstUsed end
+		if ms.burstUsed > ms.burstPool then error("motion burst over MAX_BURST: " .. ms.burstUsed) end
+	end
+	for sec = 1, 60 do
+		for _ = 1, 20 do w:advance(0.05) end
+		if sec % 1 == 0 and bursts < 50 then
+			bursts = bursts + 1
+			local h = layers[(bursts % #layers) + 1]
+			LP.Burst(h, bursts % 2 == 0 and "spark" or "coin", 64, 160, 200)
+			if bursts % 2 == 0 then M.Burst(host, 100, -100, { count = 64 }) else M.PaidBurst(host, 100, -100, { count = 64 }) end
+		end
+		check()
+	end
+	eq(bursts, 50, "50 bursts fired")
+	eq(M.Stats().burstPool, 32, "Motion burst pool is MAX_BURST (32)")
+	ok(worstMotion <= 32, "Motion burst use peaked at " .. worstMotion)
+	ok(worst > 0, "particles did run (peak " .. worst .. ")")
+	for _, h in ipairs(layers) do LP.Detach(h) end
+	T.clean(w)
+end)
+
+test("LivingBounded: a burst still shows at High when ambient particles fill the pool, and the counts are not doubled", function()
+	local w, r, W = openWorld({ reduceMotion = false, particleIntensity = "high" })
+	local LP = W.FX.Particles
+	local host = r.env.CreateFrame("Frame", nil, r.env.UIParent)
+	host:SetSize(320, 420)
+	host:Show()
+	local h = LP.Attach(host, { skin = "molten" })
+	w:advance(3.0)
+	local st = LP.Stats()
+	ok(st.active <= st.pooled, "ambient alone: " .. st.active .. " alive of " .. st.pooled)
+	local n = LP.Burst(h, "spark", 20, 160, 200)
+	eq(n, 20, "a burst of 20 gets slots from a full pool")
+	for _ = 1, 10 do w:advance(0.05) end
+	st = LP.Stats()
+	ok(st.active <= st.pooled, "with the burst: " .. st.active .. " alive of " .. st.pooled)
+	w:advance(4.0)
+	eq(LP.Stats().active <= LP.Stats().pooled, true, "after the burst: still inside the pool")
+	LP.Detach(h)
+	T.clean(w)
+end)
