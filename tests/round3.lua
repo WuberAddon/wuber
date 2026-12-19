@@ -54,7 +54,7 @@ test("phone: the handset is built round the window (bezel, island, status bar, h
 	clean(w)
 end)
 
-test("phone: 15% bigger by default, and the whole phone fits a 1080p screen at the default UI scale", function()
+test("phone: 100% by default (2.9.0), and the whole phone fits a 1080p screen at the default UI scale", function()
 	for _, size in ipairs({ { 1920, 1080 }, { 1365, 768 }, { 1024, 520 } }) do
 		local w = newWorld()
 		local r = rider(w, TESTCHAR, { screenW = size[1], screenH = size[2] })
@@ -66,12 +66,12 @@ test("phone: 15% bigger by default, and the whole phone fits a 1080p screen at t
 		local pr = H.rect(r.W.UI.state.phone)
 		local ue = H.effScale(r.env.UIParent)
 		if size[2] >= 1080 then
-			ok(near(s, 1.15, 0.001), ("default scale 1.15 at %dx%d: %.3f"):format(size[1], size[2], s))
+			ok(near(s, 1.0, 0.001), ("default scale 1.0 at %dx%d: %.3f"):format(size[1], size[2], s))
 		elseif size[2] >= 768 then
-			-- (2.6.5) a short screen (800 tall or less) gives the phone a smaller share: under 1.15, never under 0.8
-			ok(s < 1.15 and s >= 0.8 - 1e-6, ("a short screen: smaller, not under 0.8, at %dx%d: %.3f"):format(size[1], size[2], s))
+			-- (2.6.5) a short screen (800 tall or less) gives the phone a smaller share: under the default, never under 0.8
+			ok(s <= 1.0 and s >= 0.8 - 1e-6, ("a short screen: smaller, not under 0.8, at %dx%d: %.3f"):format(size[1], size[2], s))
 		else
-			ok(s < 1.15 and s >= 0.5, ("a small screen fits it smaller: %.3f"):format(s))
+			ok(s <= 1.0 and s >= 0.5, ("a small screen fits it smaller: %.3f"):format(s))
 		end
 		ok(pr.h <= size[2] * ue and pr.w <= size[1] * ue, ("the phone fits %dx%d: %.0fx%.0f"):format(size[1], size[2], pr.w / ue, pr.h / ue))
 		eq(r.W.db.scale, nil, "nothing saved by opening")
@@ -79,27 +79,27 @@ test("phone: 15% bigger by default, and the whole phone fits a 1080p screen at t
 	end
 end)
 
-test("phone: saved window size: 1.0 (the old default) becomes 1.15 once; other sizes stay", function()
+test("phone: saved window sizes stay (2.9.0: 1.0 is the Medium a player picked, it is not migrated)", function()
 	local w = newWorld()
 	local a = rider(w, TESTCHAR, { saved = { Wuber = { scale = 1 } } })
 	local b = rider(w, "Bea Moon", { saved = { Wuber = { scale = 0.8 } } })
 	local c = rider(w, "Cal Brown", { saved = { Wuber = { scale = 1, scaleV = 2 } } })
 	settle(w)
 	needUI(a)
-	eq(a.W.db.scale, 1.15, "1.0 migrated")
+	eq(a.W.db.scale, 1, "1.0 stays 1.0")
 	eq(a.W.db.scaleV, 2, "marked done")
 	eq(b.W.db.scale, 0.8, "0.8 kept")
 	eq(c.W.db.scale, 1, "already migrated: a chosen 100% stays")
 	for _, r in ipairs({ a, b, c }) do r.W.UI.Toggle(true) end
 	w:advance(2.5)
-	ok(near(winScale(a), 1.15, 0.001), "a at 1.15: " .. winScale(a))
+	ok(near(winScale(a), 1, 0.001), "a at 1.0: " .. winScale(a))
 	ok(near(winScale(b), 0.8, 0.001), "b at 0.8: " .. winScale(b))
 	ok(near(winScale(c), 1, 0.001), "c at 1.0: " .. winScale(c))
 	-- the slider shows 115% and Reset brings back the default
 	a.W.UI.Show("settings")
 	w:advance(1)
 	local st = a.W.UI.settings
-	ok(st and st.controls.scale and near(st.controls.scale.value, 1.15, 0.01), "slider at 115%")
+	ok(st and st.controls.scale and near(st.controls.scale.value, 1.0, 0.01), "slider at 100%")
 	a.W.db.scale = 0.9
 	a.W.Fire("SETTINGS", "scale")
 	w:advance(0.5)
@@ -126,7 +126,7 @@ test("phone: the home indicator closes the app (and the minimap button opens it 
 	ok(r.env.WuberFrame:IsShown(), "open again")
 	w:advance(1)
 	eq(r.env.WuberFrame:GetAlpha(), 1, "fully shown after the zoom")
-	ok(near(winScale(r), 1.15, 0.001), "the zoom leaves the scale alone")
+	ok(near(winScale(r), 1.0, 0.001), "the zoom leaves the scale alone")
 	-- and the close button and Escape still close it
 	r.W.UI.Toggle(false)
 	w:advance(1)
@@ -179,7 +179,7 @@ test("phone: the status bar follows the game clock and the network (signal bars)
 	clean(w)
 end)
 
--- (2.6.5) on a tall screen the phone is at 1.15; a 768-tall one draws it smaller: the button matches at both
+-- (2.6.5) on a tall screen the phone is at the default (1.0 since 2.9.0); a 768-tall one draws it smaller: the button matches at both
 for _, size in ipairs({ { 1920, 1080 }, { 1365, 768 } }) do
 test("phone: the secure Request button still matches the Request pill at the new size (" .. size[2] .. ")", function()
 	local w = newWorld()
@@ -190,8 +190,8 @@ test("phone: the secure Request button still matches the Request pill at the new
 	openConfirm(r, "anita lift")
 	local pill = r.W.UI.state.screens.confirm.request
 	local b = r.env.WuberRequestButton
-	if size[2] >= 1080 then ok(near(winScale(r), 1.15, 0.001), "window at 1.15")
-	else ok(winScale(r) < 1.15 and winScale(r) >= 0.8 - 1e-6, "window under 1.15, not under 0.8: " .. winScale(r)) end
+	if size[2] >= 1080 then ok(near(winScale(r), 1.0, 0.001), "window at 1.0")
+	else ok(winScale(r) <= 1.0 and winScale(r) >= 0.8 - 1e-6, "window under the default, not under 0.8: " .. winScale(r)) end
 	ok(H.visible(b), "secure button shown (" .. list(r:visibleTexts()) .. ")")
 	local pr, br = H.rect(pill), H.rect(b)
 	ok(near(pr.l, br.l) and near(pr.b, br.b) and near(pr.w, br.w) and near(pr.h, br.h),

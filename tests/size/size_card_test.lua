@@ -1,5 +1,5 @@
 -- (2.9.0) Size on first run: the size card (UI.Coach, WuberSizeCard), the sizes by name (UI.SetSize, UI.SetDriveSize), the
--- Settings rows, and the default size that follows the game's UI scale (UI.DEFAULT_SCALE 0.9, a 66% height share).
+-- Settings rows, and the default size (UI.DEFAULT_SCALE 1.0, Medium is 100%).
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
@@ -47,10 +47,40 @@ test("size 2.9.0: a saved size is never changed; no saved size is Fit my screen"
 	local w, r = rider()
 	eq(r.W.UI.SizeChoice(), "fit", "no size saved: Fit my screen")
 	T.clean(w)
+	-- the sizes by name: Medium is the default, 100%
+	eq(r.W.UI.DEFAULT_SCALE, 1.0, "the default size is 100%")
+	eq(r.W.UI.SIZES.medium, r.W.UI.DEFAULT_SCALE, "Medium is the default")
+	ok(r.W.UI.SIZES.small < r.W.UI.SIZES.medium and r.W.UI.SIZES.medium < r.W.UI.SIZES.large, "Small < Medium < Large")
 	local w2, r2 = rider({ coach = true, scale = 1.2, scaleV = 2 })
 	near(r2.W.UI.WantedScale(), 1.2, "a saved 1.2 stays")
 	eq(r2.W.UI.SizeChoice(), "custom", "1.2 is none of the named sizes")
 	T.clean(w2)
+end)
+
+test("size 2.9.0: a new player on a big screen starts at 100%, and Medium is 100%", function()
+	local w, r = rider(nil, { screenW = 3840, screenH = 2160 })
+	near(r.W.UI.WantedScale(), 1.0, "no size saved: 100%")
+	eq(r.W.db.scale, nil, "nothing saved by looking")
+	r.W.UI.SetSize("medium")
+	near(r.W.db.scale, 1.0, "Medium saves 100%")
+	eq(r.W.UI.SizeChoice(), "medium", "and reads as Medium")
+	T.clean(w)
+end)
+
+test("size 2.9.0: MigrateScale never changes a saved size (1.15 and 1.0 stay)", function()
+	for _, saved in ipairs({ 1.15, 1.0, 1.25, 0.8 }) do
+		local w, r = rider({ coach = true, scale = saved })
+		r.W.db.scale, r.W.db.scaleV = saved, nil
+		r.W.UI.MigrateScale()
+		near(r.W.db.scale, saved, "a saved " .. saved .. " stays after the migration")
+		eq(r.W.db.scaleV, 2, "version marked")
+		near(r.W.UI.WantedScale(), math.min(saved, 2), "and the window wants it")
+		T.clean(w)
+	end
+	-- a whole load of a saved 1.15 (his): the window is drawn at 1.15
+	local w, r = rider({ coach = true, scale = 1.15 })
+	near(r.env.WuberFrame:GetScale(), 1.15, "the window drawn at the saved 1.15")
+	T.clean(w)
 end)
 
 test("size 2.9.0: the size card shows once beside the window; a size applies at once; Done ends it for good", function()
@@ -64,8 +94,8 @@ test("size 2.9.0: the size card shows once beside the window; a size applies at 
 		if b.value == "large" then r:clickOn(b) end
 	end
 	w:advance(0.5)
-	near(r.W.db.scale, 1.1, "Large saved")
-	near(r.env.WuberFrame:GetScale(), 1.1, "the window took it at once")
+	near(r.W.db.scale, 1.25, "Large saved")
+	near(r.env.WuberFrame:GetScale(), 1.25, "the window took it at once")
 	ok(not overlap(c, r.env.WuberFrame), "still beside the bigger window")
 	r:clickOn(c.done)
 	w:advance(0.5)
@@ -171,8 +201,8 @@ test("size 2.9.0: Settings, This window: the size by name sets the window and fo
 		if b.value == "small" then r:scrollIntoView(b) r:clickOn(b) end
 	end
 	w:advance(0.5)
-	near(r.W.db.scale, 0.75, "Small saved")
-	near(r.env.WuberFrame:GetScale(), 0.75, "the window took it")
+	near(r.W.db.scale, 0.8, "Small saved")
+	near(r.env.WuberFrame:GetScale(), 0.8, "the window took it")
 	UI.SetSize("fit")
 	w:advance(0.5)
 	eq(seg.value, "fit", "the row follows a size set elsewhere")

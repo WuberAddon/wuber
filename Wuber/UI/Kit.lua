@@ -51,7 +51,10 @@ local WIN_W, WIN_H, TOP_H = 360, 600, 56
 local STATUS_H, HOME_H, BEZEL = 26, 15, 8
 local PHONE_W, PHONE_H = WIN_W + BEZEL * 2, WIN_H + STATUS_H + HOME_H + BEZEL * 2
 local ISLAND_W, ISLAND_H = 92, 20
-UI.DEFAULT_SCALE = 1.15 -- 15% bigger than round two's 1.0 (the author, 17 Nov)
+-- (2.9.0) the window's size when the player picked none: 100% (it was 1.15 from 17 Nov; the maintainer, 19 Dec: 90 is probably
+-- too small for most people). A smaller screen still draws it smaller (UI.WantedScale). A size a player saved (W.db.scale)
+-- is never changed.
+UI.DEFAULT_SCALE = 1.0
 UI.PHONE = { w = PHONE_W, h = PHONE_H, status = STATUS_H, home = HOME_H, bezel = BEZEL }
 local BODY_H = WIN_H - TOP_H
 local PAD = 18

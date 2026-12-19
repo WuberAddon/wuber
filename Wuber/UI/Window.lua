@@ -118,7 +118,7 @@ end
 
 -- (2.6.5) Small game windows: with no size chosen, the whole phone (at its Normal height) takes at most 36% of the
 -- screen's width and 78% of its height on a short screen (1280x720 or 1366x768 at UI scale 1), a share that grows to
--- the whole screen on a tall one (T.ScreenShare), so big screens keep 1.15. Never under PHONE_MIN (its smallest
+-- the whole screen on a tall one (T.ScreenShare), so big screens keep the default (UI.DEFAULT_SCALE, 1.0). Never under PHONE_MIN (its smallest
 -- texts stay readable), unless the screen itself is smaller still (fitScale). The Window size slider wins over this.
 local PHONE_SHARE_SHORT, PHONE_SHARE_TALL, PHONE_MIN = { 0.36, 0.78 }, { 1, 1 }, 0.8
 local function shareScale()
@@ -199,20 +199,21 @@ local function applyScale()
 end
 UI.ApplyScale = applyScale
 
--- Round two saved 1.0 as "the usual size": that is now 1.15 (only once, only that value).
+-- Round two saved 1.0 as "the usual size" and this once turned it into the new default of that time (1.15). (2.9.0) The
+-- default is 1.0 again and a saved 1.0 is the Medium size a player picked: no saved size is ever changed here (1.0, 1.15
+-- or any other), the version mark is all that is set.
 function UI.MigrateScale()
 	local db = W.db
 	if type(db) ~= "table" then return end
 	if (N(db.scaleV) or 1) >= 2 then return end
-	local s = N(db.scale)
-	if s and math.abs(s - 1) < 0.001 then db.scale = UI.DEFAULT_SCALE end
 	db.scaleV = 2
 end
 
 -- (2.9.0) The sizes a player picks by name (the size card, UI.Coach, and Settings, This window): fixed scales, so the
 -- game's own UI scale shrinks or grows them with the rest of the interface. "fit" saves nothing: the size made for the
 -- screen (the default above). A size the slider set that is none of them is "custom".
-UI.SIZES = { small = 0.75, medium = 0.9, large = 1.1 }
+-- Medium is the default size (100%); Small and Large are a fifth below and a quarter above it (the driving window's steps).
+UI.SIZES = { small = 0.8, medium = 1.0, large = 1.25 }
 -- UI.SizeChoice() -> "small" | "medium" | "large" | "fit" | "custom"
 function UI.SizeChoice()
 	local s = N((W.db or {}).scale)

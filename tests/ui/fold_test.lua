@@ -219,9 +219,9 @@ end)
 
 test("ui.fold 3: too small: never unfolds, the button is dimmed with its tip; a wider screen unfolds", function()
 	local w = T.newWorld()
-	local r = T.rider(w, nil, { screenW = 800 })
+	local r = T.rider(w, nil, { screenW = 700 })
 	local W, UI, log, fl = open(w, r)
-	-- (720 + 16) x 1.15 + 16 = 862 > 800
+	-- (720 + 16) x 1.0 + 16 = 752 > 700 (2.9.0: the default is 1.0)
 	eq(UI.Fold.Page(), "ride", "page")
 	eq(win(r):GetWidth(), 360, "folded: no room")
 	eq((UI.Fold.Fits()), false, "Fits")
@@ -241,7 +241,7 @@ test("ui.fold 3: too small: never unfolds, the button is dimmed with its tip; a 
 	eq(win(r):GetWidth(), 360, "still folded at 1.4")
 	W.db.scale = nil
 	UI.ApplyScale() w:advance(1)
-	eq(win(r):GetWidth(), 720, "1000 wide at 1.15 fits (862): unfolds after the size slider")
+	eq(win(r):GetWidth(), 720, "1000 wide at the default 1.0 fits (752): unfolds after the size slider")
 	W.db.scale = 1.4
 	UI.ApplyScale() w:advance(1)
 	eq(win(r):GetWidth(), 360, "too big again: folds")
@@ -356,7 +356,7 @@ test("ui.fold 6: near the right edge it slides left while it widens; folding kee
 	local right = (1920 - 8) / s
 	eq(UI.Fold.IsUnfolded(), true, "unfolded")
 	ok(math.abs(wf:GetRight() + 8 - right) < 0.01, "the phone's right edge is 8 px inside the screen: " .. wf:GetRight())
-	ok(wf:GetLeft() < 1400 - 400, "slid left by the overflow: " .. wf:GetLeft())
+	ok(wf:GetLeft() < 1400 - 100, "slid left by the overflow: " .. wf:GetLeft())
 	eq(W.db.pos[1], "TOPLEFT", "position saved by its top left")
 	ok(math.abs(W.db.pos[3] - wf:GetLeft()) <= 0.5, "saved where it now is")
 	-- Confirm, its Request overlay
