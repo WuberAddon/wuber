@@ -443,7 +443,7 @@ test("eats works: a Mage who reloads mid-order: the buyer's order ends within a 
 	T.clean(w)
 end)
 
-test("eats works: a Mage who logged out: the order to her is No answer after 45 s; a rider without Wuber trades with a Mage and nothing is counted", function()
+test("eats works: a Mage who logged out: the order to her ends at once (she went offline); a rider without Wuber trades with a Mage and nothing is counted", function()
 	local w, m, b = pair(10)
 	-- a player without Wuber whispers and trades: no order, no count, no error
 	w:addBot("Bob Nowuber", { class = "WARRIOR", spot = "Orgrimmar" })
@@ -457,11 +457,11 @@ test("eats works: a Mage who logged out: the order to her is No answer after 45 
 	w:advance(5)
 	local id = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
 	ok(type(id) == "string", "the order goes to the row still listed")
-	w:advance(b.W.Eats.EATS.ANSWER_WAIT + 1)
-	eq(state(b, id), "noanswer", "No answer from this Mage, after 45 s")
+	w:advance(3)
+	-- (2.8.2) the game answers the order's whisper with "No player named": the order ends there, not after 45 s
+	eq(state(b, id), "gone", "Your Mage went offline, at once (was: No answer from this Mage, after 45 s)")
 	ok(not b:said("No player named"), "the game's 'No player named' line is kept out of the buyer's chat")
-	w:advance(b.W.Eats.EATS.COURIER_TTL)
-	eq(#b.W.Eats.Couriers(), 0, "her row is gone 150 s after her last beacon")
+	eq(#b.W.Eats.Couriers(), 0, "her row goes with it (was: 150 s after her last beacon)")
 	eq(#w.errors, 0, "no Lua error")
 	T.clean(w)
 end)
