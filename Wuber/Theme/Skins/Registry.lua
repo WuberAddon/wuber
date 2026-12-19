@@ -5,7 +5,7 @@
 --   T.Skins.List, T.Skins.Order, T.Skins.Active, T.Skins.Set, T.Skins.Apply, T.Skins.IsColorblind,
 --   T.Skins.SetColorblind, T.Skins.ResolveColors, T.Skins.ParticleStyle, T.Skins.MotionStyle,
 --   T.Skins.MaterialStyle, T.Skins.Media
--- Internals: hex, shift, clamp01, buildPalette
+-- Internals: hex, shift, clamp01, buildPalette, ensure (one skin built on its first use; T.THEMES looks skins up through it)
 -- Uses: Theme.Tokens
 -- Later: (none)
 -- Events: fires THEME, SETTINGS (on SetColorblind)
@@ -23,6 +23,7 @@ S.MEDIA = T.MEDIA .. "skins\\"
 S.ORDER = {}
 S.MAP = {}
 S.PENDING = {}
+local listed = {} -- ids already in S.ORDER
 
 local function clamp01(v)
 	if v < 0 then return 0 end
@@ -112,7 +113,8 @@ local function buildLiquid(raw)
 	return out
 end
 
-function S.Register(def)
+-- lazy: built on its first use (S.Get, a T.THEMES lookup); S.Flush then puts it in S.ORDER in its declared place
+function S.Register(def, lazy)
 	if type(def) ~= "table" or type(def.id) ~= "string" or type(def.hex) ~= "table" then
 		error("Theme.Skins.Register: invalid skin definition", 2)
 	end
@@ -141,8 +143,9 @@ function S.Register(def)
 		c = c,
 		cb = cb,
 	}
-	if not S.MAP[def.id] then
+	if not lazy and not listed[def.id] then
 		S.ORDER[#S.ORDER + 1] = def.id
+		listed[def.id] = true
 	end
 	S.MAP[def.id] = entry
 	if type(T.THEMES) == "table" then
@@ -151,6 +154,8 @@ function S.Register(def)
 	return entry
 end
 
+-- (2.9.0) Every skin at once: only for the lists (the theme picker, /wuber theme). A login on any look builds no
+-- skin it does not show: the nine palettes cost about 80 KB, so each is built on its first use (ensure, below).
 function S.Flush()
 	local pending = S.PENDING
 	if not pending or #pending == 0 then return end
@@ -158,15 +163,42 @@ function S.Flush()
 	for i = 1, #pending do
 		local def = pending[i]
 		if type(def) == "table" and type(def.id) == "string" and type(def.hex) == "table" then
-			S.Register(def)
+			if S.MAP[def.id] and S.MAP[def.id].hex == def.hex then -- built early by ensure: now in its place in the list
+				if not listed[def.id] then
+					S.ORDER[#S.ORDER + 1] = def.id
+					listed[def.id] = true
+				end
+			else
+				S.Register(def)
+			end
 		end
 	end
 end
 
-function S.Get(id)
-	S.Flush()
+-- one skin, built the first time something asks for it (nil for a look that is not a skin, such as classic)
+local function ensure(id)
 	if type(id) ~= "string" then return nil end
-	return S.MAP[id]
+	local e = S.MAP[id]
+	if e then return e end
+	local pending = S.PENDING
+	for i = 1, #pending do
+		local def = pending[i]
+		if type(def) == "table" and def.id == id and type(def.hex) == "table" then return S.Register(def, true) end
+	end
+	return nil
+end
+
+-- T.THEMES[id] builds a skin on its first lookup (and finds it again after a language change refills the table)
+if type(T.THEMES) == "table" and getmetatable(T.THEMES) == nil then
+	setmetatable(T.THEMES, { __index = function(t, k)
+		local e = ensure(k)
+		if e then rawset(t, k, e) end
+		return e
+	end })
+end
+
+function S.Get(id)
+	return ensure(id)
 end
 
 function S.List()
@@ -218,7 +250,6 @@ local DEFAULT_CB_LIGHT = {
 }
 
 function S.ResolveColors(id, cb)
-	S.Flush()
 	local th = type(T.THEMES) == "table" and T.THEMES[id] or nil
 	if not th or type(th.c) ~= "table" then return nil end
 	local out = {}
@@ -238,8 +269,7 @@ function S.ResolveColors(id, cb)
 end
 
 function S.Active()
-	S.Flush()
-	return S.MAP[T.activeTheme]
+	return ensure(T.activeTheme)
 end
 
 function S.Apply(id, force)
@@ -251,8 +281,7 @@ function S.Set(id)
 end
 
 function S.ParticleStyle(id)
-	S.Flush()
-	local skin = S.MAP[id or T.activeTheme] or S.MAP.arcane_plasma
+	local skin = ensure(id or T.activeTheme) or ensure("arcane_plasma")
 	local c = S.ResolveColors(skin and skin.id or T.activeTheme) or T.C
 	local p = skin and skin.particles or nil
 	local fxSheet = skin and skin.fxSheet or "fx_arcane_plasma_sheet"
@@ -277,8 +306,7 @@ function S.ParticleStyle(id)
 end
 
 function S.MotionStyle(id)
-	S.Flush()
-	local skin = S.MAP[id or T.activeTheme] or S.MAP.arcane_plasma
+	local skin = ensure(id or T.activeTheme) or ensure("arcane_plasma")
 	local c = S.ResolveColors(skin and skin.id or T.activeTheme) or T.C
 	local cb = S.IsColorblind()
 	local liq = skin and skin.liquid or nil
@@ -319,8 +347,7 @@ function S.MotionStyle(id)
 end
 
 function S.MaterialStyle(id)
-	S.Flush()
-	local skin = S.MAP[id or T.activeTheme] or S.MAP.arcane_plasma
+	local skin = ensure(id or T.activeTheme) or ensure("arcane_plasma")
 	local matTex = skin and skin.materialTex or "mat_arcane_plasma"
 	local frameTex = skin and skin.frameTex or "frame_arcane_plasma"
 	local fxSheet = skin and skin.fxSheet or "fx_arcane_plasma_sheet"
@@ -346,4 +373,3 @@ end
 
 T.Skins = S
 Mod.S = S
-W.OnLogin(function() S.Flush() end)
