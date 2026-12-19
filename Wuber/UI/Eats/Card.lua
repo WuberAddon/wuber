@@ -615,6 +615,52 @@ function Eats.OpenOrder(kinds)
 	return true
 end
 
+-- (2.8.3) whether one of the copy sheets (the bug report, /wuber improve, /wuber netreport, Send feedback) covers the window:
+-- those open the window themselves, and that is not the player opening Wuber Eats
+local SHEETS = { "Shown", "ImproveShown", "NetReportShown", "FeedbackShown" }
+local function sheetUp()
+	local Bug = W.UI and W.UI.Bug
+	if type(Bug) ~= "table" then return false end
+	for _, k in ipairs(SHEETS) do
+		if type(Bug[k]) == "function" then
+			local ok, on = pcall(Bug[k])
+			if ok and on == true then return true end
+		end
+	end
+	return false
+end
+
+-- (2.8.3) the ask for Ride home's slot: once per opening of the window (UI.Opens; never while it zooms out, UI.Closing), not on every draw of Ride home while it
+-- stays open (a beacon redraws the page: an open window asked every minute for as long as it stayed open, hosted
+-- longrun memory driver test); a frame later, once whatever drew the page is done, and only if the window is still open
+-- with no copy sheet over it (/wuber bug opens the window first and its sheet a moment later: asked at once, the bug
+-- report sent an "any Mages?" on the channel; tests/v24/oopsbug_test.lua, tests/v24/improve_list_test.lua)
+-- The ask is the one Eats.AskMages held when the page was drawn: a draw while the Lab's tour runs keeps the tour's stand-in,
+-- even when the tour ends in that same frame (hosted l26 lab auto coverage, part 1)
+local askSoon = false
+local askedOpen = nil -- the UI.Opens() the ask from Ride home last went for
+local function askFromHome()
+	if askSoon then return end
+	local ask = Eats.AskMages
+	if type(ask) ~= "function" then return end
+	askSoon = true
+	W.After(0, function()
+		askSoon = false
+		Eats.Safe("eats-ask", function()
+			local UI = W.UI
+			if type(UI) ~= "table" then return end
+			if not (type(UI.IsShown) == "function" and UI.IsShown()) then return end
+			-- (a window on its way out is shut: the Lab's tour ends by shutting it and drawing Ride home once more)
+			if type(UI.Closing) == "function" and UI.Closing() then return end
+			if sheetUp() then return end
+			local opens = type(UI.Opens) == "function" and UI.Opens() or nil
+			if opens and askedOpen == opens then return end
+			askedOpen = opens
+			ask()
+		end)
+	end)
+end
+
 -- the card placed on Ride home at (x, y) in content; returns the room it takes (its height and a gap; 0 when there is
 -- no card) and the card when it shows
 local function slot(content, width, x, y)
@@ -625,9 +671,10 @@ local function slot(content, width, x, y)
 	-- without a place on the page (not drawn at all) until something else drew Ride home again.
 	if card then card.onHome = true end
 	-- (2.8.3) Ride home placing the Eats card's slot with the window open is the buyer opening Wuber Eats: one "any Mages?"
-	-- on the channel (Eats.AskMages: once a minute at most, never for a Mage), so a Mage shows in seconds, not up to a minute
+	-- on the channel (Eats.AskMages: once a minute at most, never for a Mage), so a Mage shows in seconds, not up to a minute;
+	-- a frame later, and never under a copy sheet (askFromHome)
 	if card and type(Eats.AskMages) == "function" and W.UI and type(W.UI.IsShown) == "function" and W.UI.IsShown() then
-		Eats.Safe("eats-ask", Eats.AskMages)
+		askFromHome()
 	end
 	if not (card and card:IsShown()) then return 0, nil end
 	card.homeY = y

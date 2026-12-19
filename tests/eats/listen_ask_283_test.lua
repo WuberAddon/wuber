@@ -256,6 +256,38 @@ test("eats listen ask: once a minute at most, however often Wuber Eats is opened
 	T.clean(w)
 end)
 
+test("eats listen ask: one ask per opening: a window left open on Ride home for five minutes, redrawn by every beacon, asks once", function()
+	local w, m, b = scene(15)
+	b.W.UI.Show("home")
+	ok(until_(w, 30, function() return asks(w, BUYER) >= 1 end) ~= nil, "opening Wuber asked")
+	-- (the Mage's beacon every minute redraws Ride home: that is no new opening)
+	for _ = 1, 10 do
+		w:advance(30)
+		if type(b.W.UI.Refresh) == "function" then b.W.UI.Refresh(true) end
+	end
+	ok(b.W.UI.IsShown(), "the window stayed open")
+	eq(asks(w, BUYER), 1, "one ask in five minutes with the window open")
+	b.W.UI.Toggle(false)
+	w:advance(2)
+	b.W.UI.Show("home")
+	ok(until_(w, 10, function() return asks(w, BUYER) >= 2 end) ~= nil, "shut and opened again: it asks again")
+	T.clean(w)
+end)
+
+test("eats listen ask: /wuber bug and /wuber improve open the window but are no opening of Wuber Eats: no ask", function()
+	local w, m, b = scene(16)
+	b.W.SlashCommand("bug")
+	w:advance(5)
+	eq(asks(w, BUYER), 0, "no ask while the bug report covers the window")
+	b.W.UI.Bug.Close(true)
+	b.W.UI.Toggle(false)
+	w:advance(2)
+	b.W.SlashCommand("improve")
+	w:advance(5)
+	eq(asks(w, BUYER), 0, "no ask while the improve sheet covers the window")
+	T.clean(w)
+end)
+
 test("eats listen ask: a Mage answers asks at most once in 15 s; no ask from a Mage, with an order on the go or the Eats card hidden", function()
 	local w, m, b = scene(14)
 	local b2 = T.rider(w, BUYER2, { class = "WARRIOR" })
