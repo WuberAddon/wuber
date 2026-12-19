@@ -3497,6 +3497,9 @@ def main():
         return gold_marks_main(sys.argv[2:])
     if sys.argv[1:2] == ["--baller"]:
         return baller_main()
+    if sys.argv[1:2] == ["--skins"]:
+        import make_skin_media
+        return make_skin_media.main(sys.argv[2:])
     only = set(sys.argv[1:])
     if not only:
         print("fonts:", ", ".join(fonts()) or "none")

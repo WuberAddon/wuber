@@ -530,13 +530,20 @@ function UI.HeadPush(frame)
 	return any
 end
 
--- (design 2, C) the chosen tab has a violet glyph and a violet word, the others are grey; no pill. Only colours
--- change, never an alpha or a texture shown or hidden (in the game a texture keeps the alpha it had
--- when the tab changed while the window was shut), on every change and at open.
+-- (design 2, C; 2.9.0 polish, the clean bar) the chosen tab has a violet glyph and a violet bold word, the others are
+-- grey; no pill and no per-tab boxes. Only colours and the word's weight change, never an alpha or a texture shown
+-- or hidden (in the game a texture keeps the alpha it had when the tab changed while the window was shut), on
+-- every change, theme switch and at open.
 local function paintTab(b)
-	local c = b.tabName == ui.tab and "accent" or ((b.hover or b.wuberPressed) and "white" or "offText")
+	local active = b.tabName == ui.tab
+	local c = active and "accent" or ((b.hover or b.wuberPressed) and "white" or "offText")
 	b.glyph:SetVertexColor(T.RGB(c))
 	b.label:SetTextColor(T.RGB(c))
+	local weight = active and "bold" or "medium"
+	if b.wuberTabWeight ~= weight and type(T.SetFont) == "function" then
+		b.wuberTabWeight = weight
+		T.SetFont(b.label, "caption", weight)
+	end
 end
 
 local function paintTabs()
@@ -1042,6 +1049,10 @@ local function buildWindow()
 	bar.line:SetPoint("TOPLEFT", bar, "TOPLEFT", 0, 0)
 	bar.line:SetPoint("TOPRIGHT", bar, "TOPRIGHT", 0, 0)
 	bar.line:SetHeight(1)
+	-- (2.9.0 polish) ONE solid themed strip with a clean top hairline and even tabs (no per-tab boxes or busy art)
+	if type(T.OnTheme) == "function" then
+		T.OnTheme(bar, function() paintTabs() end)
+	end
 	-- the same colour carries on under the home indicator, round at the handset's bottom corners (its own top
 	-- corners are behind the bar)
 	local under = CreateFrame("Frame", nil, win)

@@ -1437,6 +1437,23 @@ function T.Card(parent, w, h, opts)
 	if opts.shadow ~= false then f.shadow = setmetatable({ parts = {} }, Slice) end
 	if opts.border then f.border = setmetatable({ parts = {} }, Slice) end
 	f.bg = T.Rounded(f, opts.colour or "card", T.CORNER.radius, "BACKGROUND", -4)
+	-- (2.9.0) a card given a fixed night colour (the tip card, toasts, the Drive page's "What you need") keeps it in a
+	-- dark look; in a light look it takes the look's card colour, since its words follow the look (dark ink on a night
+	-- fill was unreadable in Daylight)
+	local col = opts.colour
+	if type(col) == "table" and type(T.OnTheme) == "function" and (0.2126 * (col[1] or 0) + 0.7152 * (col[2] or 0) + 0.0722 * (col[3] or 0)) < 0.3 then
+		local fixed = { col[1], col[2], col[3], col[4] or 1 }
+		local function paint()
+			if type(T.IsLight) == "function" and T.IsLight() then
+				local r, g, b = T.RGB("card")
+				f.bg:SetColor({ r, g, b, fixed[4] }, fixed[4])
+			else
+				f.bg:SetColor(fixed, fixed[4])
+			end
+		end
+		paint()
+		T.OnTheme(f, paint)
+	end
 	return f
 end
 
@@ -1581,6 +1598,13 @@ local function rgbMatches(r, g, b, a)
 	return true
 end
 
+-- (2.9.0) the token (and alpha) the last T.RGB call answered, when r, g, b, a are its answer; else nil. Lets a widget
+-- that stores a colour given to it (a pill's own label colour) store the name too, so a new look repaints it.
+function T.LastToken(r, g, b, a)
+	if rgbMatches(r, g, b, a) then return rgbLast.token, rgbLast.alpha end
+	return nil
+end
+
 local origRGB = T.RGB
 function T.RGB(c, alpha)
 	local tok = type(c) == "string" and T.C[c] and c or nil
@@ -1679,7 +1703,52 @@ function T.PillFill(frame, colour, h, layer, sub)
 	return s
 end
 
-local function paintBackdrop(bd)
+local paintBackdrop
+-- one texture's vertical gradient, bottom colour c0 to top colour c1 (a plain colour where the client has none)
+local function gradientOn(t, c0, c1)
+	Try(t, "SetVertexColor", 1, 1, 1, 1)
+	local ok = false
+	if type(CreateColor) == "function" and t.SetGradient then
+		ok = pcall(t.SetGradient, t, "VERTICAL", CreateColor(c0[1], c0[2], c0[3], 1), CreateColor(c1[1], c1[2], c1[3], 1))
+	end
+	if not ok and t.SetGradientAlpha then
+		ok = pcall(t.SetGradientAlpha, t, "VERTICAL", c0[1], c0[2], c0[3], 1, c1[1], c1[2], c1[3], 1)
+	end
+	if not ok then Try(t, "SetVertexColor", (c0[1] + c1[1]) / 2, (c0[2] + c1[2]) / 2, (c0[3] + c1[3]) / 2, 1) end
+end
+
+local function mix(a, b, k) return { a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k } end
+
+-- (2.9.0, the phone keeps its shape) a backdrop that replaces rounded art (the handset's screen) is drawn rounded
+-- too: the "rounded" nine-slice at the art's corner size, each row given its own part of the gradient, so the
+-- corners never stick out of the handset as a square fill did.
+local function paintRound(bd, bottomC, topC)
+	local s = bd.roundFill
+	if not s then
+		local a = CreateFrame("Frame", nil, bd.frame)
+		a:SetPoint("TOPLEFT", bd.frame, "TOPLEFT", 0, bd.top or 0)
+		a:SetPoint("BOTTOMRIGHT", bd.frame, "BOTTOMRIGHT", 0, bd.bottom or 0)
+		Try(a, "EnableMouse", false)
+		s = origNineSlice(bd.frame, "rounded", bd.round[1], bd.round[2], bd.layer or "BACKGROUND", bd.sub or -4, 0, a)
+		bd.roundFill, bd.roundAnchor = s, a
+		a:HookScript("OnSizeChanged", function()
+			if bd.roundOn then paintBackdrop(bd) end
+		end)
+	end
+	local h = tonumber(bd.roundAnchor:GetHeight()) or 0
+	local px = bd.round[1]
+	local lo, hi = 0, 1
+	if h > px * 2 then lo, hi = px / h, 1 - px / h end
+	local cLo, cHi = mix(bottomC, topC, lo), mix(bottomC, topC, hi)
+	local p = s.parts
+	gradientOn(p.BL, bottomC, cLo) gradientOn(p.B, bottomC, cLo) gradientOn(p.BR, bottomC, cLo)
+	gradientOn(p.L, cLo, cHi) gradientOn(p.M, cLo, cHi) gradientOn(p.R, cLo, cHi)
+	gradientOn(p.TL, cHi, topC) gradientOn(p.T, cHi, topC) gradientOn(p.TR, cHi, topC)
+	s:SetShown(true)
+	bd.roundOn = true
+end
+
+function paintBackdrop(bd)
 	local classic = T.activeTheme == T.DEFAULT_THEME
 	if type(bd.showArt) == "function" then
 		pcall(bd.showArt, classic)
@@ -1690,6 +1759,13 @@ local function paintBackdrop(bd)
 	end
 	if classic then
 		if bd.fill then pcall(bd.fill.Hide, bd.fill) end
+		if bd.roundFill then bd.roundFill:SetShown(false) bd.roundOn = false end
+		return
+	end
+	if bd.round then
+		local br, bg, bb = T.RGB("black")
+		local tr, tg, tb = T.RGB("nightTop")
+		paintRound(bd, { br, bg, bb }, { tr, tg, tb })
 		return
 	end
 	local f = bd.fill
@@ -1730,7 +1806,7 @@ function T.RegisterBackdrop(frame, opts)
 	opts = opts or {}
 	local bd = {
 		frame = frame, art = opts.art, showArt = opts.showArt,
-		top = opts.top or 0, bottom = opts.bottom or 0,
+		top = opts.top or 0, bottom = opts.bottom or 0, round = opts.round,
 		layer = opts.layer or "BACKGROUND", sub = opts.sub or -4,
 	}
 	stamp(frame)
@@ -1740,6 +1816,9 @@ function T.RegisterBackdrop(frame, opts)
 end
 
 function T.ThemeId(id)
+	if type(T.Skins) == "table" and type(T.Skins.Flush) == "function" then
+		T.Skins.Flush()
+	end
 	if id == nil then
 		local db = W.db
 		id = type(db) == "table" and db.theme or nil
@@ -1757,13 +1836,26 @@ function T.ApplyTheme(id, force)
 	if id == T.activeTheme and not force then return id end
 	local th = T.THEMES[id]
 	T.activeTheme = id
-	for k, col in pairs(th.c) do
+	local src = th.c
+	if type(T.Skins) == "table" and type(T.Skins.ResolveColors) == "function" then
+		local resolved = T.Skins.ResolveColors(id)
+		if type(resolved) == "table" then src = resolved end
+	end
+	for k, col in pairs(src) do
 		local dst = T.C[k]
 		if type(dst) == "table" then
 			dst[1], dst[2], dst[3], dst[4] = col[1], col[2], col[3], col[4]
 		else
 			T.C[k] = { col[1], col[2], col[3], col[4] }
 		end
+	end
+	if not src.border then
+		local ln = T.C.line
+		T.C.border = { ln[1], ln[2], ln[3], ln[4] }
+	end
+	if not src.particle then
+		local gl = T.C.glow
+		T.C.particle = { gl[1], gl[2], gl[3], gl[4] }
 	end
 	T.C.open = T.C.glow
 	T.C.green = T.C.glow
@@ -1791,6 +1883,14 @@ function T.ApplyTheme(id, force)
 	for _, e in ipairs(inOrder(allBackdrops)) do paintBackdrop(e[2]) end
 	for _, e in ipairs(inOrder(allRepaint)) do pcall(e[2], e[1]) end
 	return id
+end
+
+local LIGHT_THEMES = { daylight = true, parchment = true, rose = true, daylight_deluxe = true }
+function T.IsLight(id)
+	id = T.ThemeId(id or T.activeTheme)
+	local th = T.THEMES[id]
+	if type(th) == "table" and th.isLight ~= nil then return th.isLight == true end
+	return LIGHT_THEMES[id] == true
 end
 
 function T.SetTheme(id)

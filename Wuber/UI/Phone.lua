@@ -350,7 +350,8 @@ local function foldButton(bar, right)
 	function b.Paint(self, unfolded, why)
 		self.unfolded, self.why = unfolded and true or false, why
 		if unfolded then self.icon:SetTexCoord(0.5, 1, 0, 1) else self.icon:SetTexCoord(0, 0.5, 0, 1) end
-		self:SetAlpha(why and 0.4 or 1)
+		-- (2.9.0) dimmed, still readable: its word keeps 4.5:1 on every look (at 0.4 it was 3.5:1)
+		self:SetAlpha(why and 0.7 or 1)
 		self.icon:SetVertexColor(T.RGB((self.hover and not why) and "accent" or rest(self)))
 		T.RefreshTip(self)
 	end
@@ -423,6 +424,21 @@ local function buildPhone(win)
 	ph.ring = T.NineSlice(bezel, "phone", 56, 112 / 256, "ARTWORK", 0)
 	ph.ring.parts.M:Hide()
 	ph.ring:SetColor({ 1, 1, 1, 1 })
+	-- (2.9.0) a living skin paints only inside the screen (FX.Living.Motion AttachPhoneArt and ArtSpot); the handset
+	-- stays the default phone. (19 Dec, the maintainer: "The edge of the phone needs to be crisp.") Nothing coloured
+	-- round the handset under a skin: the aura above takes the skin's accent, so it is hidden while a skin is on and
+	-- only the black shadow is left outside the outline.
+	-- (the painted look is made on the first living skin only: the default look builds and binds nothing for it)
+	function ph.paintArt()
+		local FXM = W.FX and W.FX.Motion
+		local skinned = FXM and type(FXM.PhoneSkin) == "function" and FXM.PhoneSkin(T.activeTheme) ~= nil
+		win.aura:SetShown(not skinned)
+		if ph.art or not FXM or type(FXM.AttachPhoneArt) ~= "function" then return end
+		if not skinned then return end
+		local okArt, art = pcall(FXM.AttachPhoneArt, win, ph)
+		if okArt then ph.art = art end
+	end
+	ph.paintArt()
 	-- side keys: action button and volume on the left, power on the right
 	ph.keys = {
 		sideKey(ph, "LEFT", 112, 24), sideKey(ph, "LEFT", 158, 48), sideKey(ph, "LEFT", 214, 48),
@@ -532,6 +548,7 @@ local function buildPhone(win)
 	T.Press(home, { fill = home.bar.fill })
 	if type(T.OnTheme) == "function" then
 		T.OnTheme(ph, function()
+			ph.paintArt()
 			if T.activeTheme == T.DEFAULT_THEME then
 				ph.signal.dim:SetVertexColor(1, 1, 1, 0.28)
 				ph.battery:SetVertexColor(1, 1, 1, 0.5)

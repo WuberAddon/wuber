@@ -1159,6 +1159,9 @@ end
 local function buildWelcome(root)
 	local v = CreateFrame("Frame", nil, root)
 	v:SetAllPoints(root)
+	-- (2.9.0) a living skin paints the page's header round the logo, down to the first words (FX.Living.Motion 12c)
+	local FXM = W.FX and W.FX.Motion
+	if FXM and type(FXM.ArtSpot) == "function" then FXM.ArtSpot("drive_head", v, { band = "top", pockets = 2, gap = 14 }) end
 	v.nudge = T.Card(v, 352, 42, { colour = { 0.14, 0.12, 0.24, 0.95 }, radius = 12, border = "gold" })
 	v.nudge:SetPoint("TOP", v, "TOP", 0, -46)
 	v.nudge.close = T.RoundButton(v.nudge, "close", 20, "raised")
@@ -1196,6 +1199,9 @@ local function buildWelcome(root)
 	for i = 1, 3 do
 		local icon = T.Icon(v, "check", 14, "glow", "OVERLAY")
 		local t = T.Para(v, "sub", "white", 308, "medium") -- wraps: the longest point (the auto-reply exception) takes more lines
+		-- (2.9.0) even gaps: the guess of a row's lines takes no 7% slack, so a line that fits in the addon's own font
+		-- (Inter) gets no empty second line under it; a line the game finds cut still gets its line (T.ParaFit)
+		t.paraSlack = 1
 		t:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, 0)
 		v.points[i] = { icon = icon, text = t }
 	end
@@ -1208,6 +1214,7 @@ local function buildWelcome(root)
 		T.Para(v.need, "caption", "muted", 312),
 		T.Para(v.need, "caption", "muted", 312),
 	}
+	for _, l in ipairs(v.need.lines) do l.paraSlack = 1 end -- (2.9.0) even gaps, as the points above
 	-- (Design 2) the main button's place; the link under it ("Just open the console") takes the 12 under the page's foot
 	v.go = T.MainButton(v, W.L["Set up driving"], { foot = T.MAIN.foot + 30 + 6 })
 	safeScript(v.go, "OnClick", function() D.ShowScreen("wizard") end)
@@ -1223,6 +1230,8 @@ local function buildWelcome(root)
 	v.skip.label.wuberBox.max = 360 - 2 * T.MAIN.side
 	T.Reserve(v.skip, { W.L["Just open the console"], W.L["Just help a friend's summons"] })
 	v.skip.label:SetTextColor(T.RGB("muted"))
+	-- (2.9.0) the link's words follow the look (they stayed the first look's grey: unreadable on a light page)
+	if type(T.OnTheme) == "function" then T.OnTheme(v.skip.label, function() v.skip.label:SetTextColor(T.RGB("muted")) end) end
 	safeScript(v.skip, "OnClick", function()
 		if not IsWarlock() then
 			toast(W.L["When a Warlock adds you to their crew, a card asks you to say yes"], "info")
