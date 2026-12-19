@@ -410,7 +410,9 @@ function Mod.ShowStep(opts)
 	c:ClearAllPoints()
 	c:SetFrameStrata(ui.strata or "HIGH")
 	c:SetFrameLevel((N(win:GetFrameLevel()) or 0) + 92)
-	if ty > (wt + wb) / 2 then
+	-- a step with no plain target (the secure summon button, a frame not on screen) shows its card at the top: the docked
+	-- summon button and the tab bar sit at the bottom, and the card's buttons must never lie under them
+	if target ~= win and ty > (wt + wb) / 2 then
 		c:SetPoint("BOTTOM", win, "BOTTOMLEFT", WIN_W / 2, (type(UI.TabBottom) == "function" and UI.TabBottom() or 40) + 8)
 	else
 		c:SetPoint("TOP", win, "TOPLEFT", WIN_W / 2, -((N(W.UI.HEAD_ROW) or 44) + 8))
