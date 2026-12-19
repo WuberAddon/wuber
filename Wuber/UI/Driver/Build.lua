@@ -752,7 +752,8 @@ local function buildControls(v)
 	local words = {
 		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"] } },
 		{ v.pause, { W.L["Pause"], W.L["Resume"] } },
-		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"] } },
+		-- (2.8.2) Warlocks (raid summons) takes Advertise's place and width, so its word is counted here too ("Hexenmeister")
+		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"], W.L["Warlocks"] } },
 	}
 	if type(T.FitWidth) == "function" and type(T.FlowShare) == "function" then
 		local need, total = {}, 3 * w
