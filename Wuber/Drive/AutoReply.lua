@@ -2,8 +2,8 @@
 -- Purpose: Auto-reply whisper for clear public summon requests (Wuber 2.4).
 -- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.REPLY_AGAIN, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText,
 --   DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard,
---   DR.ReplyAsked, DR.CanManualReply, DR.ManualReply, DR.SupplyAsk
--- Internals: NeedsMageSupplies, arrowWords, supplyWords, NOT_SUPPLY, SUPPLY_SELL
+--   DR.ReplyAsked, DR.CanManualReply, DR.ManualReply
+-- Internals: NeedsMageSupplies, arrowWords, supplyWords, NOT_SUPPLY
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
 --   DR.MultiStation and DR.Careful are called at run time; the list keeps this file after them in the TOC)
 -- Later: Drive.Core and Drive.Team (DR.char, DR.units, DR.KeyHasApp, DR.UnitClassKey, DR.Send at run time), Drive.Queue (DR.Busy, DR.NeverRider, DR.ServedPlaces, DR.AskedFor, DR.CanInvite, DR.Travelling, DR.Classify,
@@ -1008,23 +1008,6 @@ local function supplyWords(text)
 		water, food = water or w, food or f
 	end
 	return water, food
-end
-
--- (2.8.2, Pi's idea 8) DR.SupplyAsk(text) -> water, food: a buyer's line asking for a Mage's water or food, misspelt
--- or run together ("WTB magewater", "lf watter pls", "wtb lvl 55 foodwater"); a line with no asking word ("magewater is
--- nice"), a seller's ("WTS water") or one that only names "water breathing" asks for nothing (false, false).
-local SUPPLY_SELL = { wts = true, selling = true, sell = true, sells = true, wuber = true }
-function DR.SupplyAsk(text)
-	text = W.Str(text)
-	if not text or text == "" or #text > 160 then return false, false end
-	if DR.HasGameLink and DR.HasGameLink(text) then return false, false end
-	local want = text:find("?", 1, true) ~= nil
-	for w in text:lower():gmatch("%a+") do
-		if SUPPLY_SELL[w] then return false, false end
-		if PORTAL_WANT[w] then want = true end
-	end
-	if not want then return false, false end
-	return supplyWords(text)
 end
 
 function Mod.NeedsMageSupplies(text)

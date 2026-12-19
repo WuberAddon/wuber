@@ -1,5 +1,6 @@
 -- 2.8.2 player ideas (design notes from a read-only review): portal requests written with an arrow typed as ")"
--- ("LF port TB)UC", "LF Port Org --) UC") and misspelt or joined water and food requests (DR.SupplyAsk).
+-- ("LF port TB)UC", "LF Port Org --) UC") and supply words a Mage's water and food request may use ("bread"),
+-- past water that is no Mage's ("water breathing").
 -- Every new pattern has lines that must NOT match: seller adverts, smileys, brackets and look-alikes.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
@@ -84,38 +85,39 @@ test("pi282: ')' that is no arrow, seller adverts and look-alikes never become a
 	T.clean(w)
 end)
 
-test("pi282: DR.SupplyAsk reads misspelt and joined water and food requests", function()
-	local w, _, DR = setup("Undercity")
-	local function both(line) local a, b = DR.SupplyAsk(line) return tostring(a) .. "/" .. tostring(b) end
-	eq(both("WTB magewater"), "true/false", "magewater")
-	eq(both("lf watter pls"), "true/false", "watter")
-	eq(both("wtb lvl 55 foodwater"), "true/true", "foodwater")
-	eq(both("WTB MAGEFOOD 55"), "false/true", "magefood")
-	eq(both("anyone selling conjured bread?"), "false/false", "a buyer asking who sells is still a seller word")
-	eq(both("need mage bread and water"), "true/true", "bread and water")
-	eq(both("LF mage water?"), "true/false", "a question")
+test("pi282: a portal request with misspelt, joined or bread supply words is held as a Mage's supply request", function()
+	local w, a = setup("Undercity")
+	a.W.Eats = nil
+	local Mod = a.W.Mod("Drive.AutoReply")
+	for _, line in ipairs({
+		"wtb port to uc and magewater",
+		"lf port uc watter pls",
+		"wtb port uc lvl 55 foodwater",
+		"WTB port UC + MAGEFOOD",
+		"lf port to uc, need mage bread and water",
+		"wtb port uc conjured bread",
+	}) do
+		ok(Mod.NeedsMageSupplies(line), "supply request: " .. line)
+	end
 	T.clean(w)
 end)
 
-test("pi282: DR.SupplyAsk ignores sellers, lines that ask for nothing and water that is no Mage's", function()
-	local w, _, DR = setup("Undercity")
-	local NOT = {
-		"LF tank for underwater quest",
-		"WTB water breathing pots",
-		"wtb elixir of water walking",
-		"LF water elemental kill group",
-		"magewater is nice",
-		"WTS magewater 1g a stack",
-		"selling food and water, whisper me",
-		"[Wuber Eats] Conjured food & water, up to 6 stacks for 50s. I come to you. Whisper me.",
-		"LF waterfall quest",
-		"wtb pewter",
-		"lf fodder",
-		"",
-	}
-	for _, line in ipairs(NOT) do
-		local a, b = DR.SupplyAsk(line)
-		ok(not a and not b, "asks for nothing: " .. line)
+test("pi282: water that is no Mage's and look-alike words are no supply request", function()
+	local w, a = setup("Undercity")
+	a.W.Eats = nil
+	local Mod = a.W.Mod("Drive.AutoReply")
+	for _, line in ipairs({
+		"wtb port to uc, have water breathing",
+		"wtb port to uc water walking",
+		"wtb port uc waterbreathing pots after",
+		"lf port uc for water elemental kill group",
+		"wtb port uc, need water totem quest",
+		"lf port uc for underwater quest",
+		"lf port uc waterfall quest",
+		"wtb port uc pewter",
+		"lf port uc fodder",
+	}) do
+		ok(not Mod.NeedsMageSupplies(line), "no supply request: " .. line)
 	end
 	T.clean(w)
 end)
