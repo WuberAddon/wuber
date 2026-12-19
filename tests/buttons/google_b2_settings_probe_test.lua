@@ -273,8 +273,10 @@ local PROBES = {
 		get = function(W) return W.db.reduceMotion == true end },
 	{ key = "plates", sec = "sound", adv = false, kind = "toggle",
 		get = function(W) return W.db.plates ~= false and W.db.emblems ~= false end },
-	{ key = "ballerShades", sec = "sound", adv = false, kind = "toggle",
+	{ key = "ballerShades", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.ballerShades ~= false end },
+	{ key = "ballerOthers", sec = "riding", adv = false, kind = "toggle",
+		get = function(W) return W.db.ballerOthers ~= false end },
 	{ key = "nameplates", sec = "sound", adv = false,
 		skip = "game CVar button: turns on WoW friendly nameplates CVar, not a Wuber saved setting" },
 
