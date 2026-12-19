@@ -2,6 +2,7 @@
 -- heights, anchors and show/hide are written only when they change, and the widgets end up exactly as before.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 local SETTERS = { "SetTexture", "SetTexCoord", "SetVertexColor", "SetTextColor", "SetHeight", "ClearAllPoints", "SetPoint", "Show", "Hide" }
 
@@ -51,7 +52,7 @@ local function colours(row)
 end
 
 test("garage270 first shift: an unchanged console draw writes nothing on the list; every change is still drawn", function()
-	local w = T.newWorld()
+	local w = Fit.freshWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
 	w:advance(15)
 	local W, DR, D = a.W, a.W.Drive, a.W.Driver
@@ -94,7 +95,7 @@ test("garage270 first shift: an unchanged console draw writes nothing on the lis
 	local realH = row2.text.GetStringHeight
 	row2.text.GetStringHeight = function() return 40 end
 	D.RefreshNow()
-	eq(row2:GetHeight(), 44, "the taller row")
+	Fit.expect(T, a, row2, { kinds = {}, growth = { frame = row2, content = 40, pad = 2 } })
 	ok(select(5, card.shiftRows[3]:GetPoint(1)) < y3, "the row under it moved down")
 	ok(card:GetHeight() > h, "the card grew")
 	row2.text.GetStringHeight = realH

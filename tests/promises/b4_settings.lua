@@ -326,7 +326,7 @@ return function(Hunt)
 			ctx:advance(0.8)
 			ctx:note("click Always narrow")
 			local win = ui(ctx).win
-			if st.wide or (win and win:GetWidth() > 370) then
+			if st.wide or (ctx.W.UI.Fold and ctx.W.UI.Fold.IsUnfolded()) then
 				ctx:fail(("You set Wide pages to Always narrow and Settings stays wide (width %s)."):format(tostring(win and win:GetWidth())))
 			end
 			press(ctx, rst)

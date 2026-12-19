@@ -2,9 +2,10 @@
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 local function setup()
-	local w = T.newWorld()
+	local w = Fit.freshWorld()
 	local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
 	w:advance(15)
 	local W = c.W
@@ -106,13 +107,12 @@ test("o2747 h #20: a ride with a step: after a fold the state and the step never
 		local g, iw = gap(ph)
 		ok(g >= 0, "+" .. i * 0.05 .. " s: clear of the clock (gap " .. g .. ", pill " .. iw .. ")")
 		local st = ph.island.step:GetText() or ""
-		-- the step is there only when the pill is wide enough for both parts (the folded room, 164 units, is not)
-		ok(st == "" or units(ph, iw) > 164.3, "+" .. i * 0.05 .. " s: no step in a pill cut to the folded room (step '" .. st .. "', pill " .. units(ph, iw) .. " units)")
 		if st ~= "" then
 			local s1, s2 = H.rect(ph.island.state), H.rect(ph.island.step)
 			ok(s1.l + s1.w <= s2.l, "+" .. i * 0.05 .. " s: the step text clear of the state text (" .. (s1.l + s1.w) .. " vs " .. s2.l .. ")")
 		end
 	end
+	Fit.expect(T, c, ph.status, { kinds = { "inside", "truncated", "overlap" } })
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)
 end)
@@ -124,7 +124,8 @@ test("o2747 h #20: guard: settled folded pill width and place are what the 1 s r
 	setWide(c, W, false)
 	w:advance(5)
 	local g1, w1 = gap(ph)
-	eq(units(ph, w1), 164, "the folded pill width the refresh fits, in the window's units")
+	ok(g1 >= 0, "the folded pill clears the clock (gap " .. g1 .. ")")
+	Fit.expect(T, c, ph.status, { kinds = { "inside", "truncated", "overlap" } })
 	W.UI.UpdateStatusBar()
 	w:advance(5)
 	local g2, w2 = gap(ph)

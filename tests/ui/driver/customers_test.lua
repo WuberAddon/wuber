@@ -3,6 +3,7 @@
 -- the Note sheet and the Customers screen (the footer link). The engine's queue is stubbed.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 local DAN, EVE = "Dan Rider", "Eve Night"
 
@@ -230,7 +231,7 @@ test("ui.driver.customers: (review) the Crew card's 'My own account' switch mark
 	ok(not (cal.own and H.visible(cal.own)), "none for a helper without Wuber")
 	-- the label clears the card's bottom edge: the card is taller than switch + label + gap
 	ok(bea:GetHeight() >= 60, "member card height " .. tostring(bea:GetHeight()))
-	ok(bea.ownLabel:GetWidth() <= 72, "label stays narrow (design 3: 72, \"my account\" measures 65 at Inter's smallest size)")
+	Fit.expect(T, a, bea, { kinds = { "inside", "truncated" } })
 	eq(DR.BookOwn("bea jones"), false, "not marked yet")
 	a:click(bea.own)
 	w:advance(1)
@@ -1415,9 +1416,7 @@ test("ui.driver.customers: (#757, review 2) high ride counts in wide locales nev
 
 		local s = D.ui.subs.customers
 		local rU, rB = s.pool.list[1], s.pool.list[2]
-		if nRides >= 100000 then
-			ok(rU.rides:GetWidth() > 94, "deDE late-font rides width > 94px (got " .. tostring(rU.rides:GetWidth()) .. ")")
-		end
+		Fit.expect(T, c, rU.rides, { kinds = { "truncated" } })
 		local sc = H.effScale(rU)
 		local nr, rr = H.rect(rU.name), H.rect(rU.rides)
 		ok(nr.l + nr.w <= rr.l - 4 * sc,
@@ -1478,14 +1477,8 @@ test("ui.driver.customers: (#757, review 2) high ride counts in wide locales nev
 		eq(rBlocked.e.name, BLOCKED_NAME, tag .. ": row 2 is blocked customer")
 		eq(rZero.e.name, EVE, tag .. ": row 3 is 0-ride unblocked customer")
 		ok(not H.visible(rZero.rides), tag .. ": 0-ride row hides r.rides")
-		if nRides >= 100000 then
-			ok(rUnblocked.rides:GetWidth() > 94, tag .. ": TL rides label width > 94px (got " .. tostring(rUnblocked.rides:GetWidth()) .. ")")
-		end
-
-		local okU, cutU = pcall(rUnblocked.rides.IsTruncated, rUnblocked.rides)
-		ok(not (okU and cutU), tag .. ": unblocked rides text not truncated")
-		local okB, cutB = pcall(rBlocked.rides.IsTruncated, rBlocked.rides)
-		ok(not (okB and cutB), tag .. ": blocked rides text not truncated")
+		Fit.expect(T, c, rUnblocked.rides, { kinds = { "truncated" } })
+		Fit.expect(T, c, rBlocked.rides, { kinds = { "truncated" } })
 
 		local nr, rr = H.rect(rUnblocked.name), H.rect(rUnblocked.rides)
 		local sc = H.effScale(rUnblocked)

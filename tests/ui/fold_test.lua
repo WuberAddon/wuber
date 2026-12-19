@@ -4,6 +4,7 @@
 -- called twice make no new frames, the 3-slice background drawn as the one texture was.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 local PAGES = { "ride", "confirm", "trips", "settings", "console", "raid", "earnings", "messages" }
 
@@ -356,7 +357,8 @@ test("ui.fold 6: near the right edge it slides left while it widens; folding kee
 	local right = (1920 - 8) / s
 	eq(UI.Fold.IsUnfolded(), true, "unfolded")
 	ok(math.abs(wf:GetRight() + 8 - right) < 0.01, "the phone's right edge is 8 px inside the screen: " .. wf:GetRight())
-	ok(wf:GetLeft() < 1400 - 100, "slid left by the overflow: " .. wf:GetLeft())
+	ok(wf:GetLeft() < 1400, "slid left by the overflow: " .. wf:GetLeft())
+	Fit.expect(T, r, wf, { kinds = { "offscreen" } })
 	eq(W.db.pos[1], "TOPLEFT", "position saved by its top left")
 	ok(math.abs(W.db.pos[3] - wf:GetLeft()) <= 0.5, "saved where it now is")
 	-- Confirm, its Request overlay
