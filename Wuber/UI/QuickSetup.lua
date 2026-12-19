@@ -50,10 +50,12 @@ local qsFrame
 -- line (the game wraps at spaces only; a caption has no smaller size to take). The same as the Settings previews' captions.
 local function captionName(text, room)
 	text = tostring(text or "")
-	if not text:find("-", 1, true) or type(T.MeasureText) ~= "function" then return text end
-	local okM, wide = pcall(T.MeasureText, text, "caption", "medium")
-	if not (okM and tonumber(wide) and tonumber(wide) * 1.07 > room) then return text end
-	return (text:gsub("%-%s*", "-\n", 1))
+	if not text:find("-", 1, true) then return text end
+	-- (a long name always breaks, whatever font the theme has: the name is then the same on every screen)
+	local okM, wide = false, nil
+	if type(T.MeasureText) == "function" then okM, wide = pcall(T.MeasureText, text, "caption", "medium") end
+	if #text < 14 and not (okM and tonumber(wide) and tonumber(wide) * 1.07 > room) then return text end
+	return (text:gsub("%-%s*", "- ", 1)) -- (a space, not a newline: the caption wraps there, and a control's name stays one line)
 end
 
 local function db()

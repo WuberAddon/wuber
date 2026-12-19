@@ -4855,7 +4855,7 @@ return {
 	{ id = "Shadow <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Daylight Deluxe <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Midnight Neon <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Colourblind-Safe <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Colourblind- Safe <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Full <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Calm <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Still <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -4893,7 +4893,7 @@ return {
 	{ id = "Shadow <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Daylight Deluxe <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Midnight Neon <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "Colourblind-\nSafe <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Colourblind- Safe <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Off <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Low <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Medium <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line

@@ -271,6 +271,9 @@ local function loadCoverage()
 		"PvE <Button> @Pages.lua",
 		"PvP <Button> @Pages.lua",
 		"RP <Button> @Pages.lua",
+		"RP-PvP <Button> @Pages.lua", -- (2.9.0) in view on the realm type scenes now they scroll by the row's real place (settings3 rows)
+		"Hardcore <Button> @Pages.lua",
+		"Run test <Button> @Rows.lua", -- (2.9.0) Test living effects (themeTestBtn: google_b2_settings_probe_test, b20_settings_probes_test)
 		"Normal <Button> @Pages.lua",
 		"Tall <Button> @Pages.lua",
 		"Full <Button> @Pages.lua",
