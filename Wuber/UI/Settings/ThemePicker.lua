@@ -111,6 +111,25 @@ local function stillMode()
 	return reduceMotion() or intensityLevel() == "off"
 end
 
+-- one of Wuber's animations (Theme/Anim.lua keeps a frame's groups in frame.wuberAnims) is playing on this frame or
+-- one it sits in: the window's opening fade, the fold. While an Alpha animation plays the game drops a change of a
+-- texture's alpha, so the previews neither move nor are made then.
+local function animatingUp(frame)
+	local f, depth = frame, 0
+	while f and depth < 12 do
+		local list = f.wuberAnims
+		if type(list) == "table" then
+			for _, ag in pairs(list) do
+				local okP, playing = pcall(ag.IsPlaying, ag)
+				if okP and playing then return true end
+			end
+		end
+		depth = depth + 1
+		f = type(f.GetParent) == "function" and f:GetParent() or nil
+	end
+	return false
+end
+
 local function intensityFactor(level)
 	if level == "off" then return 0 end
 	if level == "low" then return 0.35 end
@@ -211,7 +230,12 @@ end
 
 -- Single shared OnUpdate for all live mini Ride-screen previews: ZERO allocations.
 local function onDriverUpdate(_, elapsed)
-	if not pickerHost or not pickerHost:IsVisible() or inCombat() or stillMode() then
+	if not pickerHost or not pickerHost:IsVisible() then
+		stopDriver() -- (hidden: nothing to draw; the next show starts it again)
+		return
+	end
+	if animatingUp(pickerHost) then return end -- (a fade plays: the game would not draw these alpha changes)
+	if inCombat() or stillMode() then
 		local factor = intensityFactor(intensityLevel())
 		for i = 1, #miniCards do
 			applyStillMini(miniCards[i], factor)
@@ -316,7 +340,17 @@ end
 
 local function startDriver()
 	if #miniCards == 0 or not pickerHost then return end
-	if not pickerHost:IsVisible() or inCombat() or stillMode() then
+	if not pickerHost:IsVisible() then
+		stopDriver() -- (hidden: its show starts it)
+		return
+	end
+	if animatingUp(pickerHost) then
+		-- a fade plays: look again a tenth of a second later (the fade is short)
+		stopDriver()
+		if type(W.After) == "function" then W.After(0.1, function() if pickerHost and pickerHost:IsVisible() then startDriver() end end) end
+		return
+	end
+	if inCombat() or stillMode() then
 		local factor = intensityFactor(intensityLevel())
 		for i = 1, #miniCards do
 			applyStillMini(miniCards[i], factor)
@@ -367,6 +401,17 @@ end
 function TP.Sync()
 	paintPicker()
 end
+
+-- a skin's name for a preview card's caption: a hyphenated name wider than the caption's room ("Colourblind-Safe") breaks
+-- after its hyphen onto the second line (the game wraps at spaces only; a caption has no smaller size to take)
+local function captionName(text, room)
+	text = tostring(text or "")
+	if not text:find("-", 1, true) or type(T.MeasureText) ~= "function" then return text end
+	local okM, wide = pcall(T.MeasureText, text, "caption", "medium")
+	if not (okM and tonumber(wide) and tonumber(wide) * 1.07 > room) then return text end
+	return (text:gsub("%-%s*", "-\n", 1))
+end
+Mod.captionName = captionName
 
 -- Build one mini animated Ride-screen preview card for a skin
 local function buildMiniRide(parent, sid, info, w, h, x, y)
@@ -525,10 +570,10 @@ local function buildMiniRide(parent, sid, info, w, h, x, y)
 	-- Static skin name label (NEVER inside a Scale-animated frame)
 	local label = T.Text(btn, "caption", "white", "CENTER", "medium")
 	label:SetPoint("BOTTOM", btn, "BOTTOM", 0, 4)
-	label:SetWidth(w - 6)
+	label:SetWidth(w - 2) -- (a caption cannot shrink: "Colourblind-Safe" is one word and needs the card's whole width)
 	Try(label, "SetWordWrap", true)
 	Try(label, "SetMaxLines", 2)
-	label:SetText(W.L[(info and (info.name or info.label)) or sid])
+	label:SetText(captionName(W.L[(info and (info.name or info.label)) or sid], w - 2))
 
 	safeScript(btn, "OnEnter", function(self)
 		self.hover = true
@@ -580,7 +625,8 @@ function TP.Build(parent, y)
 	local list = getSkinList()
 	local cols = #list <= 4 and max(1, #list) or 3
 	local nRows = math.ceil(#list / cols)
-	local gap, cardH, rowGap = 6, 70, 6
+	-- (card 80 tall) the canvas takes the top 50, the name below it two caption lines ("Colourblind-Safe" wraps), 4 from the edge
+	local gap, cardH, rowGap = 6, 80, 6
 	local belowH = nRows * cardH + max(0, nRows - 1) * rowGap + 8
 
 	local pr
@@ -590,16 +636,32 @@ function TP.Build(parent, y)
 	pickerHost = pr.below
 	miniCards = {}
 	local cardW = floor((INNER - 28 - gap * max(0, cols - 1)) / cols)
-	for i = 1, #list do
-		local sid = list[i]
-		local info = getSkinInfo(sid)
-		local colIdx = (i - 1) % cols
-		local rowIdx = floor((i - 1) / cols)
-		local mc = buildMiniRide(pr.below, sid, info, cardW, cardH, colIdx * (cardW + gap), 2 + rowIdx * (cardH + rowGap))
-		miniCards[#miniCards + 1] = mc
+	-- The nine previews (about 25 widgets each) are made the first time their row shows, not with Settings: Settings is
+	-- built a moment after the window's first open (UI/Window.lua) and most players never open this page. Not while a
+	-- fade plays either (the game would drop their first alpha): a tenth of a second later.
+	local host, built = pr.below, false
+	local function makeCards()
+		if built or not host:IsVisible() then return end
+		if animatingUp(host) then
+			if type(W.After) == "function" then W.After(0.1, makeCards) end
+			return
+		end
+		built = true
+		for i = 1, #list do
+			local sid = list[i]
+			local info = getSkinInfo(sid)
+			local colIdx = (i - 1) % cols
+			local rowIdx = floor((i - 1) / cols)
+			local mc = buildMiniRide(host, sid, info, cardW, cardH, colIdx * (cardW + gap), 2 + rowIdx * (cardH + rowGap))
+			miniCards[#miniCards + 1] = mc
+		end
+		paintPicker()
 	end
 
-	pr.below:HookScript("OnShow", function() startDriver() end)
+	pr.below:HookScript("OnShow", function()
+		makeCards()
+		startDriver()
+	end)
 	pr.below:HookScript("OnHide", function() stopDriver() end)
 
 	-- Particle intensity row (Off / Low / Medium / High)
@@ -611,7 +673,11 @@ function TP.Build(parent, y)
 		local ch = INTENSITY_CHOICES[i]
 		choices[i] = { value = ch.value, label = W.L[ch.label], tip = W.L[ch.tip] }
 	end
-	if type(segFn) == "function" then
+	-- (script time) its four buttons are made the first time the row shows, as the previews are: the Off / Low / Medium /
+	-- High strip is most of this section's cost, and Settings is built in one go a moment after the window's first open
+	pickerControls.intensity = nil
+	local function makeIntensity()
+		if pickerControls.intensity or type(segFn) ~= "function" or not ir:IsVisible() then return end
 		local seg = segFn(ir, choices, intensityLevel(), function(v)
 			db().particleIntensity = v
 			if W.Fire then W.Fire("SETTINGS", "particleIntensity") end
@@ -630,6 +696,8 @@ function TP.Build(parent, y)
 			RowsMod.st.controls.particleIntensity = seg
 		end
 	end
+	ir:HookScript("OnShow", makeIntensity)
+	makeIntensity()
 
 	-- Colourblind-safe toggle
 	if type(toggleFn) == "function" then
@@ -894,6 +962,9 @@ local function buildTestFrame()
 
 	local title = T.Text(card, "heading", "white", "LEFT", "bold")
 	title:SetPoint("TOPLEFT", card, "TOPLEFT", 16, -14)
+	-- the title keeps clear of the countdown (right edge 62 in, about 30 wide) and the X: a longer title in another
+	-- language takes a notch smaller size (T.Fit) instead of running into "20s"
+	title:SetWidth(W0 - 16 - 62 - 30 - 8)
 	title:SetText(W.L["Theme effects showcase"])
 	f.title = title
 
@@ -1146,6 +1217,8 @@ end
 
 TP.StopTest = stopTest
 function TP.IsTesting() return testRunning end
+-- the Living skins row's preview area (Settings > This window), or nil before Settings is built: the layout scene scrolls to it
+function TP.PreviewHost() return pickerHost end
 
 -- Clean shutdown in combat
 W.On("PLAYER_REGEN_DISABLED", function()

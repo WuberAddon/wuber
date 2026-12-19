@@ -303,6 +303,14 @@ local PROBES = {
 		get = function(W) return W.db.winHeight == "tall" and "tall" or "normal" end },
 	{ key = "theme", sec = "window", adv = false, kind = "segmented", alt = "daylight",
 		get = function(W) return W.db.theme or "classic" end },
+	-- (2.9.0 Living Themes) the Living skins rows under Theme (UI/Settings/ThemePicker.lua)
+	{ key = "colorblind", sec = "window", adv = false, kind = "toggle",
+		get = function(W) return W.db.colorblind == true end },
+	-- (made the first time its row shows, so it is there once the page has been seen)
+	{ key = "particleIntensity", sec = "window", adv = false, kind = "segmented", alt = "low", optional = true,
+		get = function(W) return W.db.particleIntensity or "medium" end },
+	{ key = "themeTestBtn", sec = "window", adv = false,
+		skip = "action button: plays the 20 second effects showcase, no saved setting (clicked in tests/probes2/b20_settings_probes_test.lua)" },
 	{ key = "realmTypeBtn", sec = "window", adv = false,
 		skip = "opens realm type picker when unknown or player-chosen (probed in b20_settings_probes_test.lua)" },
 	{ key = "check", sec = "window", adv = false,

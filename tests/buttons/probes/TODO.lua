@@ -4698,7 +4698,7 @@ return {
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "stranger" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "tracker" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "worldmap" }, -- added by tools/update-gates.sh: probe it, then remove this line
-	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "home" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	-- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "chat_home" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_usual" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "tipcard" }, -- added by tools/update-gates.sh: probe it, then remove this line
@@ -4825,4 +4825,87 @@ return {
 	{ id = "Drive <Button> @Window.lua", screen = "settings_guild_seen" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "[circle] <Button> @Minimap.lua", screen = "settings_guild_seen" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "Clickers <Button> @Window.lua", screen = "settings_guild_seen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "12 settings reset. <Button> @Toasts.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @WhatsNew.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Read more <Button> @WhatsNew.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Undercity <Button> @Home.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Somewhere else <Button> @Home.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Summon me <Button> @Home.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "See all drivers <Button> @Home.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "1 Stowaway out today <Button> @FlightMap.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Undo <Button> @Toasts.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "X <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Arcane Plasma <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Fel Fire <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Liquid Gold <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Molten <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Frost <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Shadow <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Daylight Deluxe <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Midnight Neon <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Colourblind-Safe <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Full <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Calm <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Still <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Looks good <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Skip <Button> @QuickSetup.lua", screen = "living_quick_setup" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "12 settings reset. <Button> @Toasts.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @WhatsNew.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Read more <Button> @WhatsNew.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Booty Bay <Button> @Home.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Orgrimmar <Button> @Home.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Undercity <Button> @Home.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Somewhere else <Button> @Home.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Summon me <Button> @Home.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "See all drivers <Button> @Home.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "STOWAWAYS <Button> @FlightMap.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "1 Stowaway out today <Button> @FlightMap.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Undo <Button> @Toasts.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "X <Button> @ThemePicker.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Stop <Button> @ThemePicker.lua", screen = "living_showcase" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Off <Button> @ThemePicker.lua", screen = "settings_realm_type_unknown" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Low <Button> @ThemePicker.lua", screen = "settings_realm_type_unknown" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Medium <Button> @ThemePicker.lua", screen = "settings_realm_type_unknown" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "High <Button> @ThemePicker.lua", screen = "settings_realm_type_unknown" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Molten <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Frost <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Shadow <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Daylight Deluxe <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Midnight Neon <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Colourblind-\nSafe <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Off <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Low <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Medium <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "High <Button> @ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[signal] <Frame> @Phone.lua", screen = "settings_living_skins" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "(no label) Phone.lua <Button> @Phone.lua", screen = "settings_living_skins" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "[circle] <Button> @Window.lua", screen = "settings_living_skins" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Ride <Button> @Window.lua", screen = "settings_living_skins" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Trips <Button> @Window.lua", screen = "settings_living_skins" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Drive <Button> @Window.lua", screen = "settings_living_skins" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "2 <Button> @Minimap.lua", screen = "settings_living_skins" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Clickers <Button> @Window.lua", screen = "settings_living_skins" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "12 settings reset. <Button> @Toasts.lua", screen = "settings_living_skins" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "Undo <Button> @Toasts.lua", screen = "settings_living_skins" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

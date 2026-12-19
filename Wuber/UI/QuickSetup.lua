@@ -46,6 +46,16 @@ local MOTION_PRESETS = {
 
 local qsFrame
 
+-- a skin's name for a caption: a hyphenated name wider than the caption's room breaks after its hyphen onto the second
+-- line (the game wraps at spaces only; a caption has no smaller size to take). The same as the Settings previews' captions.
+local function captionName(text, room)
+	text = tostring(text or "")
+	if not text:find("-", 1, true) or type(T.MeasureText) ~= "function" then return text end
+	local okM, wide = pcall(T.MeasureText, text, "caption", "medium")
+	if not (okM and tonumber(wide) and tonumber(wide) * 1.07 > room) then return text end
+	return (text:gsub("%-%s*", "-\n", 1))
+end
+
 local function db()
 	if type(W.db) == "table" then return W.db end
 	if type(W.InitDB) == "function" then
@@ -275,7 +285,7 @@ local function buildFrame()
 		b.label:SetWidth(btnW - 8)
 		Try(b.label, "SetWordWrap", true)
 		Try(b.label, "SetMaxLines", 2)
-		b.label:SetText(W.L[(info and (info.name or info.label)) or sid])
+		b.label:SetText(captionName(W.L[(info and (info.name or info.label)) or sid], btnW - 8))
 
 		safeScript(b, "OnEnter", function(self)
 			self.hover = true

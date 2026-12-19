@@ -82,6 +82,20 @@ local function scrollToRealmRow(w)
 		+ ((fxRow and type(fxRow.GetHeight) == "function" and tonumber(fxRow:GetHeight())) or 0)
 		+ ((markRow and type(markRow.GetHeight) == "function" and tonumber(markRow:GetHeight())) or 0)
 	local target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, (st.scrollMin or 0) + 84 + extra))
+	-- (2.9.0) the Living skins rows (previews, particle intensity, colourblind, the showcase button) sit between Effects and
+	-- Realm type too: scroll by where the Realm type row really is, its bottom (the picker open under it) 8 above the
+	-- view's bottom edge, so the shot is the realm row and the rows above it, not the page's end below it
+	local btn = st.controls and st.controls.realmTypeBtn
+	-- (the Check my game row right under it too: the shot is these two rows and what is above them)
+	local chk = st.controls and st.controls.check
+	if chk and type(chk.IsShown) == "function" and chk:IsShown() then btn = chk end
+	local row = btn and type(btn.GetParent) == "function" and btn:GetParent() or nil
+	local cTop = st.content and type(st.content.GetTop) == "function" and tonumber(st.content:GetTop()) or nil
+	local rBot = row and type(row.GetBottom) == "function" and tonumber(row:GetBottom()) or nil
+	local clipH = st.clip and type(st.clip.GetHeight) == "function" and tonumber(st.clip:GetHeight()) or nil
+	if cTop and rBot and clipH then
+		target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, cTop - rBot - clipH + 8))
+	end
 	st.scrollTarget = target
 	st.scroll = target
 	if st.content and st.clip then

@@ -1,6 +1,9 @@
 -- Layout scenes for Living Themes: the Quick Setup card (UI.QuickSetup.Open) and the 20 second effects showcase
 -- (UI.ThemePicker.RunTest), each drawn in its real parent over the Rider home screen.
 -- Installed by tests/layout/extra_screens.lua so it works alone (--screen living_quick_setup) and in a sweep.
+-- Both are top-level frames outside Wuber's window, so the window's own reset does not take them away: a wrapper of
+-- L.PhotoReset (the tour calls it before every screen and at its end; it never calls a scene's hide) closes the card and
+-- stops the showcase, or they stay over every later screen of the sweep (the toasts, Messages, Simple mode).
 local X = {}
 
 function X.install(L, W)
@@ -9,19 +12,29 @@ function X.install(L, W)
 	for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "home" then base = s end end
 	if not (base and type(base.run) == "function" and type(W.UI) == "table") then return added end
 	local QS, TP = W.UI.QuickSetup, W.UI.ThemePicker
+	-- the scenes before these in a sweep may leave Help or Settings over Home (the Send feedback sheet does): Home alone
+	local function homeAlone(w)
+		local okN, News = pcall(w.Mod, "UI.WhatsNew") -- (and the What's new card an earlier screen put up, as realm_type_screens' stage)
+		if okN and type(News) == "table" and type(News.Hide) == "function" then pcall(News.Hide) end
+		if type(w.UI.CloseHelp) == "function" then pcall(w.UI.CloseHelp, true) end
+		if type(w.UI.CloseSettings) == "function" then pcall(w.UI.CloseSettings, true) end
+	end
+	local reset = L.PhotoReset
+	L.PhotoReset = function(w, ...)
+		if type(QS) == "table" and type(QS.IsShown) == "function" and QS.IsShown() and type(QS.Close) == "function" then pcall(QS.Close, false) end
+		if type(TP) == "table" and type(TP.StopTest) == "function" then pcall(TP.StopTest) end
+		if type(reset) == "function" then return reset(w, ...) end
+	end
 	if type(QS) == "table" and type(QS.Open) == "function" then
 		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "living_quick_setup", side = "rider", unfold = true,
 			title = "Rider home with the Quick Setup card: skins, motion level and colourblind-safe palette",
 			run = function(w)
 				local r = base.run(w)
 				if r ~= true then return r end
+				homeAlone(w)
 				w.UI.QuickSetup.Open()
 				if not w.UI.QuickSetup.IsShown() then return "the Quick Setup card did not open" end
 				return true
-			end,
-			hide = function()
-				if type(QS.Close) == "function" then pcall(QS.Close, false) end
-				if type(base.hide) == "function" then pcall(base.hide) end
 			end }
 		added[#added + 1] = "living_quick_setup"
 	end
@@ -31,16 +44,41 @@ function X.install(L, W)
 			run = function(w)
 				local r = base.run(w)
 				if r ~= true then return r end
+				homeAlone(w)
 				if type(QS) == "table" and type(QS.Close) == "function" then pcall(QS.Close, false) end
 				w.UI.ThemePicker.RunTest()
 				if not w.UI.ThemePicker.IsTesting() then return "the showcase did not start" end
 				return true
-			end,
-			hide = function()
-				if type(TP.StopTest) == "function" then pcall(TP.StopTest) end
-				if type(base.hide) == "function" then pcall(base.hide) end
 			end }
 		added[#added + 1] = "living_showcase"
+	end
+	-- Settings > This window scrolled to the Living skins row: the skin previews (made the first time the row shows), the
+	-- particle intensity strip, the colourblind-safe switch and the showcase button, in the Settings page they live in
+	local setBase
+	for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "settings" then setBase = s end end
+	if setBase and type(setBase.run) == "function" and type(TP) == "table" and type(TP.PreviewHost) == "function" then
+		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "settings_living_skins", side = "settings",
+			title = "Settings: This window at Living skins: the skin previews, particle intensity, colourblind-safe palette and the showcase button",
+			run = function(w)
+				local r = setBase.run(w)
+				if r ~= true then return r end
+				local okN, News = pcall(w.Mod, "UI.WhatsNew")
+				if okN and type(News) == "table" and type(News.Hide) == "function" then pcall(News.Hide) end
+				w.UI.OpenSettings("window")
+				local st = w.UI.settings
+				local host = w.UI.ThemePicker.PreviewHost()
+				-- from the Theme row down: Theme, Effects and the Living skins previews under them
+				local row = (st and st.themeRow) or (host and host:GetParent())
+				if not (st and st.content and st.clip and row and host) then return "no Living skins row in Settings" end
+				local cTop, rTop = tonumber(st.content:GetTop()), tonumber(row:GetTop())
+				if not (cTop and rTop) then return "the Living skins row has no place yet" end
+				st.scrollTarget = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, cTop - rTop - 8))
+				st.scroll = st.scrollTarget
+				st.content:ClearAllPoints()
+				st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+				return true
+			end }
+		added[#added + 1] = "settings_living_skins"
 	end
 	return added
 end

@@ -50,6 +50,7 @@ Words.TABLE = {
 	{ "Reading", "^bug_window",   150, 150 },
 	{ "Reading", "^sheet_",       150, 150 }, -- (job 2525, E) the bug sheet over a page: the sheet is what is read
 	{ "Reading", "^clickers_",    150, 150 }, -- (2.6.0) the Clickers tab: a list of asks you chose to open and read (each row: place, need, age, suggested split)
+	{ "Reading", "^living_quick_setup", 150, 150 }, -- (2.9.0) the Quick Setup card ("/wuber theme setup") over Home: a setup card the player opened, read before choosing a look (as the Drive welcome card)
 	{ "Reading", "^welcome_",     150, 150 }, -- (2.6.4 05e) Drive welcome card (96 words of onboarding prose + 10-word nudge)
 	{ "Reading", "^wuber_test",   150, 150 },
 	-- (2.7.0) the flight map page: a list of missing flight paths you chose to open and read, as the Clickers tab's asks

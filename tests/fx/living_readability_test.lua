@@ -383,6 +383,9 @@ test("LivingReadability.MiniRide: the mini Ride previews in Settings and Quick S
 	local bad, seen = {}, {}
 	r:slash("/wuber settings")
 	T.settle(w)
+	-- the previews live on This window (Pages.fxRow) and are made the first time their row shows: open that page
+	W.UI.OpenSettings("window")
+	T.settle(w)
 	local minis = 0
 	for _, obj in ipairs(client.widgets) do
 		local s = S[obj]

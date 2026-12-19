@@ -199,14 +199,4 @@ return {
 		build = "71037",
 		offline = "addon's own frames/widgets state only",
 	},
-	{
-		name = ":Select",
-		calls = 42,
-		first = "Wuber/Locales/deDE.lua:3665",
-		fake = "Selects an option on Wuber's segmented control widget (scanned as :Select method call; matches Blizzard mixin pattern).",
-		evidence = "docs",
-		source = "Blizzard 1.60.1 UI Blizzard_ActionBar/Shared/StanceBar.lua:105 (StanceBarMixin:Select; Wuber calls its own seg:Select)",
-		build = "71037",
-		offline = "addon's own frames/widgets state only",
-	},
 }

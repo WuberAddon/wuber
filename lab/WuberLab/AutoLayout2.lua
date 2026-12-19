@@ -1547,6 +1547,84 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/living_themes_screens.lua: 2.9.0 Living Themes, the Quick Setup card, the effects showcase and
+-- Settings > This window at Living skins (living_quick_setup, living_showcase, settings_living_skins)
+---------------------------------------------------------------------------
+
+do
+	local function homeAlone(w)
+		local News = mod(w, "UI.WhatsNew")
+		if News and type(News.Hide) == "function" then pcall(News.Hide) end
+		if type(w.UI.CloseHelp) == "function" then pcall(w.UI.CloseHelp, true) end
+		if type(w.UI.CloseSettings) == "function" then pcall(w.UI.CloseSettings, true) end
+	end
+	-- the card and the showcase are top-level frames outside Wuber's window: each row takes its own away after its shot
+	local function closeSetup(w)
+		local QS = type(w) == "table" and type(w.UI) == "table" and w.UI.QuickSetup
+		if type(QS) == "table" and type(QS.Close) == "function" then pcall(QS.Close, false) end
+	end
+	local function stopShowcase(w)
+		local TP = type(w) == "table" and type(w.UI) == "table" and w.UI.ThemePicker
+		if type(TP) == "table" and type(TP.StopTest) == "function" then pcall(TP.StopTest) end
+	end
+	screen({ id = "living_quick_setup", side = "rider", unfold = true,
+		title = "Rider home with the Quick Setup card: skins, motion level and colourblind-safe palette",
+		need = gate("UI.QuickSetup.Open and the tour's home", function(W)
+			return type(W.UI) == "table" and type(W.UI.QuickSetup) == "table" and type(W.UI.QuickSetup.Open) == "function" and haveTour("home")
+		end),
+		run = function(w)
+			local r = runOf("home")(w)
+			if r ~= true then return r end
+			homeAlone(w)
+			undo(closeSetup)
+			w.UI.QuickSetup.Open()
+			if not w.UI.QuickSetup.IsShown() then return "the Quick Setup card did not open" end
+			return true
+		end,
+		afterShot = function() closeSetup(L.W()) end })
+	screen({ id = "living_showcase", side = "rider", unfold = true,
+		title = "Rider home with the 20 second theme effects showcase running",
+		need = gate("UI.ThemePicker.RunTest and the tour's home", function(W)
+			return type(W.UI) == "table" and type(W.UI.ThemePicker) == "table" and type(W.UI.ThemePicker.RunTest) == "function" and haveTour("home")
+		end),
+		run = function(w)
+			local r = runOf("home")(w)
+			if r ~= true then return r end
+			homeAlone(w)
+			closeSetup(w)
+			undo(stopShowcase)
+			w.UI.ThemePicker.RunTest()
+			if not w.UI.ThemePicker.IsTesting() then return "the showcase did not start" end
+			return true
+		end,
+		afterShot = function() stopShowcase(L.W()) end })
+	screen({ id = "settings_living_skins", side = "settings",
+		title = "Settings: This window at Living skins: the skin previews, particle intensity, colourblind-safe palette and the showcase button",
+		need = gate("UI.ThemePicker.PreviewHost and the tour's settings", function(W)
+			return type(W.UI) == "table" and type(W.UI.ThemePicker) == "table" and type(W.UI.ThemePicker.PreviewHost) == "function" and haveTour("settings")
+		end),
+		run = function(w)
+			local r = runOf("settings")(w)
+			if r ~= true then return r end
+			local News = mod(w, "UI.WhatsNew")
+			if News and type(News.Hide) == "function" then pcall(News.Hide) end
+			w.UI.OpenSettings("window")
+			local st = w.UI.settings
+			local host = w.UI.ThemePicker.PreviewHost()
+			-- from the Theme row down: Theme, Effects and the Living skins previews under them
+			local row = (st and st.themeRow) or (host and host:GetParent())
+			if not (st and st.content and st.clip and row and host) then return "no Living skins row in Settings" end
+			local cTop, rTop = tonumber(st.content:GetTop()), tonumber(row:GetTop())
+			if not (cTop and rTop) then return "the Living skins row has no place yet" end
+			st.scrollTarget = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, cTop - rTop - 8))
+			st.scroll = st.scrollTarget
+			st.content:ClearAllPoints()
+			st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+			return true
+		end })
+end
+
+---------------------------------------------------------------------------
 -- tests/layout/toast_fit_screens.lua: a toast holds its whole text (toast_long, toast_longword, toast_long_stack)
 ---------------------------------------------------------------------------
 

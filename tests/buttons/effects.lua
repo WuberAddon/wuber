@@ -71,6 +71,24 @@ G.rider2 = {
 	{ id = "No more alerts for Ratchet <Button> @Toasts.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 }
 G.rider3 = {
+	-- (2.9.0 Living Themes) the Quick Setup card ("/wuber theme setup") over the Rider home, and the 20 second effects showcase
+	{ id = "X <Button> @QuickSetup.lua", action = "click", on = "living_quick_setup", expect = "changed", why = "closes the Quick Setup card and keeps the current look" },
+	{ id = "Arcane Plasma <Button> @QuickSetup.lua", action = "click", on = "living_quick_setup", expect = "changed", why = "previews the Arcane Plasma skin at once: the card and the window take its colours" },
+	{ id = "Fel Fire <Button> @QuickSetup.lua", action = "click", on = "living_quick_setup", expect = "changed", why = "previews the Fel Fire skin at once: the card and the window take its colours" },
+	{ id = "Liquid Gold <Button> @QuickSetup.lua", action = "click", on = "living_quick_setup", expect = "changed", why = "previews the Liquid Gold skin at once: the card and the window take its colours" },
+	{ id = "Molten <Button> @QuickSetup.lua", action = "click", on = "living_quick_setup", expect = "changed", why = "previews the Molten skin at once: the card and the window take its colours" },
+	{ id = "Frost <Button> @QuickSetup.lua", action = "click", on = "living_quick_setup", expect = "changed", why = "previews the Frost skin at once: the card and the window take its colours" },
+	{ id = "Shadow <Button> @QuickSetup.lua", action = "click", on = "living_quick_setup", expect = "changed", why = "previews the Shadow skin at once: the card and the window take its colours" },
+	{ id = "Daylight Deluxe <Button> @QuickSetup.lua", action = "click", on = "living_quick_setup", expect = "changed", why = "previews the Daylight Deluxe skin at once: the card and the window take its colours" },
+	{ id = "Midnight Neon <Button> @QuickSetup.lua", action = "click", on = "living_quick_setup", expect = "changed", why = "previews the Midnight Neon skin at once: the card and the window take its colours" },
+	{ id = "Colourblind-Safe <Button> @QuickSetup.lua", action = "click", on = "living_quick_setup", expect = "changed", why = "previews the Colourblind-Safe skin at once: the card and the window take its colours" },
+	{ id = "Full <Button> @QuickSetup.lua", action = "click", on = "living_quick_setup", expect = "same", why = "Full is the motion level already chosen (medium particles, the default): the click keeps it" },
+	{ id = "Calm <Button> @QuickSetup.lua", action = "click", on = "living_quick_setup", expect = "same", why = "picks Calm (light particles, saved): only the pills' ring and fill move, textures the snapshot does not count" },
+	{ id = "Still <Button> @QuickSetup.lua", action = "click", on = "living_quick_setup", expect = "changed", why = "picks the Still motion level: the pill lights" },
+	{ id = "Looks good <Button> @QuickSetup.lua", action = "click", on = "living_quick_setup", expect = "changed", why = "saves the choices, closes the card and shows the Look saved toast" },
+	{ id = "Skip <Button> @QuickSetup.lua", action = "click", on = "living_quick_setup", expect = "changed", why = "closes the card and keeps the current look" },
+	{ id = "X <Button> @ThemePicker.lua", action = "click", on = "living_showcase", expect = "changed", why = "stops the effects showcase and hides its card" },
+	{ id = "Stop <Button> @ThemePicker.lua", action = "click", on = "living_showcase", expect = "changed", why = "stops the effects showcase and hides its card" },
 	-- (2.7.0) Stowaways' screens
 	{ id = "Dan is off the list <Button> @Toasts.lua", action = "click", on = "stow_shelf", expect = "changed" },
 	{ id = "[circle] <Button> @Card.lua", action = "click", on = "stow_shelf", expect = "changed" },
@@ -615,6 +633,23 @@ G.settings2 = {
 	{ id = "Send <Button> @Bug.lua", action = "click", on = "feedback_sheet", expect = "same", why = "empty message does nothing on Send" },
 }
 G.settings3 = {
+	-- (2.9.0 Living Themes) Settings > This window: the Living skins rows (the realm type screens show them above the Realm type row)
+	{ id = "Arcane Plasma <Button> @ThemePicker.lua", on = "settings_realm_type_unknown", skip = "clicked by tests/probes2/b20_settings_probes_test.lua (the skin applies, Classic puts the old look back); a click here would leave the skin on for the rest of the group's walk" },
+	{ id = "Fel Fire <Button> @ThemePicker.lua", on = "settings_realm_type_unknown", skip = "clicked by tests/probes2/b20_settings_probes_test.lua (the skin applies, Classic puts the old look back); a click here would leave the skin on for the rest of the group's walk" },
+	{ id = "Liquid Gold <Button> @ThemePicker.lua", on = "settings_realm_type_unknown", skip = "clicked by tests/probes2/b20_settings_probes_test.lua (the skin applies, Classic puts the old look back); a click here would leave the skin on for the rest of the group's walk" },
+	{ id = "Molten <Button> @ThemePicker.lua", on = "settings_realm_type_unknown", skip = "clicked by tests/probes2/b20_settings_probes_test.lua (the skin applies, Classic puts the old look back); a click here would leave the skin on for the rest of the group's walk" },
+	{ id = "Frost <Button> @ThemePicker.lua", on = "settings_realm_type_unknown", skip = "clicked by tests/probes2/b20_settings_probes_test.lua (the skin applies, Classic puts the old look back); a click here would leave the skin on for the rest of the group's walk" },
+	{ id = "Shadow <Button> @ThemePicker.lua", on = "settings_realm_type_unknown", skip = "clicked by tests/probes2/b20_settings_probes_test.lua (the skin applies, Classic puts the old look back); a click here would leave the skin on for the rest of the group's walk" },
+	{ id = "Daylight Deluxe <Button> @ThemePicker.lua", on = "settings_realm_type_unknown", skip = "clicked by tests/probes2/b20_settings_probes_test.lua (the skin applies, Classic puts the old look back); a click here would leave the skin on for the rest of the group's walk" },
+	{ id = "Midnight Neon <Button> @ThemePicker.lua", on = "settings_realm_type_unknown", skip = "clicked by tests/probes2/b20_settings_probes_test.lua (the skin applies, Classic puts the old look back); a click here would leave the skin on for the rest of the group's walk" },
+	{ id = "Colourblind-\nSafe <Button> @ThemePicker.lua", on = "settings_realm_type_unknown", skip = "clicked by tests/probes2/b20_settings_probes_test.lua (the skin applies, Classic puts the old look back); a click here would leave the skin on for the rest of the group's walk" },
+	{ id = "Off <Button> @ThemePicker.lua", action = "click", on = "settings_realm_type_unknown", expect = "changed", why = "particle intensity Off: saved, the previews stand still" },
+	{ id = "Low <Button> @ThemePicker.lua", action = "click", on = "settings_realm_type_unknown", expect = "changed", why = "particle intensity Low: saved, the strip lights Low" },
+	{ id = "Medium <Button> @ThemePicker.lua", action = "click", on = "settings_realm_type_unknown", expect = "same", why = "Medium is the particle intensity already chosen (the default): the click keeps it" },
+	{ id = "High <Button> @ThemePicker.lua", action = "click", on = "settings_realm_type_unknown", expect = "same", why = "particle intensity High (saved): only the strip's lit segment moves, a texture the snapshot does not count" },
+	{ id = "Run test <Button> @Rows.lua", action = "click", on = "settings_realm_type_unknown", expect = "changed", why = "plays the 20 second effects showcase: its card shows over the window (probed in b20_settings_probes_test.lua)" },
+	{ id = "RP-PvP <Button> @Pages.lua", action = "click", on = "settings_realm_type_unknown", expect = "changed", why = "chooses RP-PvP, saves the realm type and closes the picker (W.Ping is on cooldown from PvE)" },
+	{ id = "Hardcore <Button> @Pages.lua", action = "click", on = "settings_realm_type_unknown", expect = "changed", why = "chooses Hardcore, saves the realm type and closes the picker (W.Ping is on cooldown from PvE)" },
 	{ id = "No note <Frame> @Rows.lua", action = "click", on = "settings_invite_warning", expect = "changed", why = "edit field: a click gives it the focus, its placeholder hint goes (and the focus look shows)" },
 	{ id = "(no label) Rows.lua <EditBox> @Rows.lua", action = "click", on = "settings_invite_warning", expect = "same", why = "edit field: the field already has the focus from the click on its pill, so this click changes nothing more" },
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
