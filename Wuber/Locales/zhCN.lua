@@ -4793,6 +4793,10 @@ L["BALLER MODE shades over head"] = "头顶 BALLER 模式墨镜"
 L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "开启 BALLER 模式后在你头顶显示金色飞行员墨镜。"
 L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "开启：在 BALLER 模式乘车期间以及之后 10 分钟内，头顶会显示金色飞行员墨镜。关闭：隐藏你自己头顶的墨镜。"
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller 模式 墨镜 太阳镜 飞行员 金色 头顶 姓名板"
+L["Wuber Helper is running, but its list is for %s; this character is %s."] = "Wuber Helper 正在运行，但它的列表是 %s 的；此角色是 %s。"
+L["Change it in the Helper, then type /reload."] = "请在 Helper 中修改，然后输入 /reload。"
+L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "Wuber Helper 正在运行，但它的列表是 %s 的，而 Wuber 还不知道此角色的服务器类型。"
+L["Pick your realm type in Settings, or change it in the Helper."] = "请在设置中选择服务器类型，或在 Helper 中修改。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "有人在交易频道请求召唤到你的地点。要让 Wuber 替你密语对方吗？"

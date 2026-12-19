@@ -4796,6 +4796,10 @@ L["BALLER MODE shades over head"] = "Lentes del MODO BALLER sobre la cabeza"
 L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Muestra los lentes de aviador dorados sobre tu cabeza tras activar el MODO BALLER."
 L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Activado: los lentes de aviador dorados aparecen sobre tu cabeza durante un viaje en MODO BALLER y durante 10 minutos después. Desactivado: oculta los lentes sobre tu propia cabeza."
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller modo lentes gafas aviador dorados cabeza encima placas nombres"
+L["Wuber Helper is running, but its list is for %s; this character is %s."] = "Wuber Helper está funcionando, pero su lista es para %s; este personaje es %s."
+L["Change it in the Helper, then type /reload."] = "Cámbialo en el Helper y luego escribe /reload."
+L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "Wuber Helper está funcionando, pero su lista es para %s, y Wuber aún no sabe el tipo de reino de este personaje."
+L["Pick your realm type in Settings, or change it in the Helper."] = "Elige tu tipo de reino en Ajustes o cámbialo en el Helper."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Alguien pide en el chat de Comercio una invocación a tu lugar. ¿Wuber le susurra por ti?"

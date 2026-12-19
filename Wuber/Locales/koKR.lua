@@ -4793,6 +4793,10 @@ L["BALLER MODE shades over head"] = "머리 위 BALLER 모드 선글라스"
 L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "BALLER 모드 사용 후 머리 위에 황금 조종사 선글라스를 표시합니다."
 L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "켜기: BALLER 모드 탑승 중과 이후 10분 동안 머리 위에 황금 조종사 선글라스가 나타납니다. 끄기: 내 머리 위의 선글라스를 숨깁니다."
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller 모드 선글라스 안경 조종사 황금 골드 머리 위 이름표"
+L["Wuber Helper is running, but its list is for %s; this character is %s."] = "Wuber Helper가 실행 중이지만 목록은 %s용입니다. 이 캐릭터는 %s입니다."
+L["Change it in the Helper, then type /reload."] = "Helper에서 바꾼 다음 /reload를 입력하세요."
+L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "Wuber Helper가 실행 중이지만 목록은 %s용이며, Wuber는 아직 이 캐릭터의 서버 유형을 모릅니다."
+L["Pick your realm type in Settings, or change it in the Helper."] = "설정에서 서버 유형을 고르거나 Helper에서 바꾸세요."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "누군가 거래 채팅에서 당신의 장소로 소환을 요청합니다. Wuber가 대신 귓속말할까요?"
