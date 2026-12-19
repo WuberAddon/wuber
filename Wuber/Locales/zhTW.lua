@@ -4770,6 +4770,19 @@ L["Your driver window stays where you put it."] = "司機視窗會留在你放�
 L["Oops, false lead"] = "哎呀，線索有誤"
 L["Not a ride request: their same words stay hidden until you reload"] = "不是乘車請求：在重新載入前隱藏對方的相同內容"
 
+-- (2.8.2) Whisper to riders already in a group / about paying by mail: Everyone, Wuber users only, Nobody
+L["Whisper to riders already in a group"] = "私語已在隊伍中的乘客"
+L["Who is told to leave their group and whisper you again."] = "會被告知離開隊伍並再次私語你的對象。"
+L["Everyone: any rider who asks while you cannot invite them. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."] = "所有人：你無法邀請時提出請求的任何乘客。僅 Wuber 使用者：僅限 Wuber 確認使用 Wuber 的乘客。無人：永遠不提供這則私語。"
+L["Whisper about paying by mail"] = "私語說明郵寄付款"
+L["Who is told they can still pay by mail. What riders owe and the mail list stay as they are."] = "會被告知仍可郵寄付款的對象。乘客所欠的金額和郵件清單維持不變。"
+L["Everyone: any rider who left owing. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."] = "所有人：任何欠款離開的乘客。僅 Wuber 使用者：僅限 Wuber 確認使用 Wuber 的乘客。無人：永遠不提供這則私語。"
+L["Everyone"] = "所有人"
+L["Wuber users only"] = "僅 Wuber 使用者"
+L["Nobody"] = "無人"
+L["busy group leave whisper again wuber users only nobody everyone"] = "忙碌 隊伍 離開 私語 再次 Wuber 使用者 僅 無人 所有人"
+L["mail pay owe whisper wuber users only nobody everyone"] = "郵寄 付款 欠款 私語 Wuber 使用者 僅 無人 所有人"
+L["Choose %s, %s or %s."] = "請選擇 %s、%s 或 %s。"
 -- (2.8.1) BALLER MODE, /wuber mem, and What's new card
 L["BALLER MODE"] = "土豪模式"
 L["%s went BALLER: +5g"] = "%s 開啟了土豪模式：+5g"

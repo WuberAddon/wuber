@@ -4773,6 +4773,19 @@ L["Your driver window stays where you put it."] = "Tu ventana de conductor se qu
 L["Oops, false lead"] = "Ups, pista falsa"
 L["Not a ride request: their same words stay hidden until you reload"] = "No es una solicitud de viaje: sus mismas palabras se ocultan hasta que recargues"
 
+-- (2.8.2) Whisper to riders already in a group / about paying by mail: Everyone, Wuber users only, Nobody
+L["Whisper to riders already in a group"] = "Susurro a pasajeros que ya están en un grupo"
+L["Who is told to leave their group and whisper you again."] = "A quién se le dice que deje su grupo y te susurre de nuevo."
+L["Everyone: any rider who asks while you cannot invite them. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."] = "Todos: cualquier pasajero que pregunte mientras no puedes invitarlo. Solo usuarios de Wuber: solo pasajeros de quienes Wuber sabe que usan Wuber. Nadie: ese susurro nunca se ofrece."
+L["Whisper about paying by mail"] = "Susurro sobre pagar por correo"
+L["Who is told they can still pay by mail. What riders owe and the mail list stay as they are."] = "A quién se le dice que todavía puede pagar por correo. Lo que deben los pasajeros y la lista de correo no cambian."
+L["Everyone: any rider who left owing. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."] = "Todos: cualquier pasajero que se fue debiendo. Solo usuarios de Wuber: solo pasajeros de quienes Wuber sabe que usan Wuber. Nadie: ese susurro nunca se ofrece."
+L["Everyone"] = "Todos"
+L["Wuber users only"] = "Solo usuarios de Wuber"
+L["Nobody"] = "Nadie"
+L["busy group leave whisper again wuber users only nobody everyone"] = "ocupado grupo salir susurro de nuevo usuarios de Wuber solo nadie todos"
+L["mail pay owe whisper wuber users only nobody everyone"] = "correo pagar deuda susurro usuarios de Wuber solo nadie todos"
+L["Choose %s, %s or %s."] = "Elige %s, %s o %s."
 -- (2.8.1) BALLER MODE, /wuber mem, and What's new card
 L["BALLER MODE"] = "MODO BALLER"
 L["%s went BALLER: +5g"] = "%s activó BALLER: +5g"

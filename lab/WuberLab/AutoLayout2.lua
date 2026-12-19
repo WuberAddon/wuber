@@ -1935,6 +1935,7 @@ do
 	end
 	merged("settings_merged", "Chat channels", "Settings > Driving (Advanced) scrolled to Group size and Chat channels")
 	merged("settings_merged_big", "Big button on screen", "Settings > Driving (Advanced) scrolled to Big button on screen and Alert character")
+	merged("settings_whispers", "Whisper to riders already in a group", "Settings > Driving (Advanced) scrolled to the two whisper choices: already in a group, paying by mail")
 end
 
 ---------------------------------------------------------------------------

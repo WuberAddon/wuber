@@ -4875,6 +4875,19 @@ L["Your driver window stays where you put it."] = "Окно водителя о�
 L["Oops, false lead"] = "Ой, ложная заявка"
 L["Not a ride request: their same words stay hidden until you reload"] = "Это не заявка на поездку: те же слова скрыты до перезагрузки"
 
+-- (2.8.2) Whisper to riders already in a group / about paying by mail: Everyone, Wuber users only, Nobody
+L["Whisper to riders already in a group"] = "Шёпот пассажирам, которые уже в группе"
+L["Who is told to leave their group and whisper you again."] = "Кому говорят выйти из группы и написать вам снова."
+L["Everyone: any rider who asks while you cannot invite them. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."] = "Все: любой пассажир, который просит, когда вы не можете его пригласить. Только пользователи Wuber: только пассажиры, о которых Wuber знает, что они используют Wuber. Никто: этот шёпот никогда не предлагается."
+L["Whisper about paying by mail"] = "Шёпот об оплате почтой"
+L["Who is told they can still pay by mail. What riders owe and the mail list stay as they are."] = "Кому говорят, что можно ещё заплатить почтой. Долги пассажиров и список почты остаются как есть."
+L["Everyone: any rider who left owing. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."] = "Все: любой пассажир, который ушёл, не заплатив. Только пользователи Wuber: только пассажиры, о которых Wuber знает, что они используют Wuber. Никто: этот шёпот никогда не предлагается."
+L["Everyone"] = "Все"
+L["Wuber users only"] = "Только пользователи Wuber"
+L["Nobody"] = "Никто"
+L["busy group leave whisper again wuber users only nobody everyone"] = "занят группа выйти шёпот снова пользователи Wuber только никто все"
+L["mail pay owe whisper wuber users only nobody everyone"] = "почта оплата долг шёпот пользователи Wuber только никто все"
+L["Choose %s, %s or %s."] = "Выберите %s, %s или %s."
 -- (2.8.1) BALLER MODE, /wuber mem, and What's new card
 L["BALLER MODE"] = "РЕЖИМ БОССА"
 L["%s went BALLER: +5g"] = "%s включает режим босса: +5g"

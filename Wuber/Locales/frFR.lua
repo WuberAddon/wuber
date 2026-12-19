@@ -4770,6 +4770,19 @@ L["Your driver window stays where you put it."] = "Votre fenêtre de chauffeur r
 L["Oops, false lead"] = "Oups, fausse piste"
 L["Not a ride request: their same words stay hidden until you reload"] = "Pas une demande de trajet : leurs mêmes mots restent masqués jusqu'au rechargement"
 
+-- (2.8.2) Whisper to riders already in a group / about paying by mail: Everyone, Wuber users only, Nobody
+L["Whisper to riders already in a group"] = "Chuchotement aux passagers déjà en groupe"
+L["Who is told to leave their group and whisper you again."] = "À qui l'on dit de quitter son groupe et de vous chuchoter à nouveau."
+L["Everyone: any rider who asks while you cannot invite them. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."] = "Tous : tout passager qui demande quand vous ne pouvez pas l'inviter. Utilisateurs de Wuber seulement : seulement les passagers dont Wuber sait qu'ils utilisent Wuber. Personne : ce chuchotement n'est jamais proposé."
+L["Whisper about paying by mail"] = "Chuchotement sur le paiement par courrier"
+L["Who is told they can still pay by mail. What riders owe and the mail list stay as they are."] = "À qui l'on dit qu'il peut encore payer par courrier. Ce que les passagers doivent et la liste du courrier restent inchangés."
+L["Everyone: any rider who left owing. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."] = "Tous : tout passager parti en devant de l'argent. Utilisateurs de Wuber seulement : seulement les passagers dont Wuber sait qu'ils utilisent Wuber. Personne : ce chuchotement n'est jamais proposé."
+L["Everyone"] = "Tous"
+L["Wuber users only"] = "Utilisateurs de Wuber seulement"
+L["Nobody"] = "Personne"
+L["busy group leave whisper again wuber users only nobody everyone"] = "occupé groupe quitter chuchoter encore utilisateurs de Wuber seulement personne tous"
+L["mail pay owe whisper wuber users only nobody everyone"] = "courrier payer devoir chuchoter utilisateurs de Wuber seulement personne tous"
+L["Choose %s, %s or %s."] = "Choisissez %s, %s ou %s."
 -- (2.8.1) BALLER MODE, /wuber mem, and What's new card
 L["BALLER MODE"] = "MODE BALLER"
 L["%s went BALLER: +5g"] = "%s passe en BALLER : +5g"

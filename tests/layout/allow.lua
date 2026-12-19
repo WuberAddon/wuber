@@ -144,6 +144,7 @@ local LIST = {
 	{ kind = "words", screen = "^settings_sending/", known = "133 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^settings_undo/", known = "82 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^settings_undo_news/", known = "112 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
+	{ kind = "words", screen = "^settings_whispers/", known = "97 words today, budget 70: Settings > Driving scrolled to the two whisper choices shows five rows of words the driver chose to open; waits for the Settings rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^sheet_places/", known = "88 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^tipcard/", known = "59 words today, budget 12: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^tracker/", known = "46 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
