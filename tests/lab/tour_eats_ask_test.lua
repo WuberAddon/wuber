@@ -58,7 +58,7 @@ test("lab tour eats ask: an ask made while the Auto check runs sends nothing, du
 	-- ask the window's own redraw would make now is a real one, not the check's: only that door is shut here, so what is
 	-- counted is what the check's moments left behind, which calls Eats.SendAsk itself)
 	local realAsk = W.Eats.AskMages
-	W.Eats.AskMages = function() return false end
+	W.Eats.AskMages = function() return false end -- stub: the real one asks for this new opening (the player's own, not the check's); only what the check left behind is counted here
 	W.UI.Toggle(true)
 	w:advance(25)
 	W.Eats.AskMages = realAsk

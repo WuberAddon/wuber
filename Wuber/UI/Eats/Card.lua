@@ -635,8 +635,8 @@ end
 -- longrun memory driver test); a frame later, once whatever drew the page is done, and only if the window is still open
 -- with no copy sheet over it (/wuber bug opens the window first and its sheet a moment later: asked at once, the bug
 -- report sent an "any Mages?" on the channel; tests/v24/oopsbug_test.lua, tests/v24/improve_list_test.lua)
--- The ask is the one Eats.AskMages held when the page was drawn: a draw while the Lab's tour runs keeps the tour's stand-in,
--- even when the tour ends in that same frame (hosted l26 lab auto coverage, part 1)
+-- The ask is the one Eats.AskMages held when the page was drawn: a caller that swaps it for a moment (a test's stand-in)
+-- keeps its stand-in for that draw, even when it puts the real one back in the same frame
 local askSoon = false
 local askedOpen = nil -- the UI.Opens() the ask from Ride home last went for
 local function askFromHome()
@@ -650,7 +650,7 @@ local function askFromHome()
 			local UI = W.UI
 			if type(UI) ~= "table" then return end
 			if not (type(UI.IsShown) == "function" and UI.IsShown()) then return end
-			-- (a window on its way out is shut: the Lab's tour ends by shutting it and drawing Ride home once more)
+			-- (a window on its way out is shut: Ride home drawn again while it zooms out is no opening)
 			if type(UI.Closing) == "function" and UI.Closing() then return end
 			if sheetUp() then return end
 			local opens = type(UI.Opens) == "function" and UI.Opens() or nil
