@@ -84,8 +84,10 @@ test("living phone: the painted art is a rounded glow behind and a rim inside th
 	local ui = W.Mod("UI.Kit").ui
 	local ph, win = ui.phone, W.UI.state.win
 	local M = W.FX.Motion
+	ok(win.wuberPhoneArt == nil and ph.art == nil, "the default look makes no painted look at all")
+	look(W, w, SKINS[1])
 	local art = win.wuberPhoneArt
-	ok(art ~= nil and ph.art == art, "the real phone has its painted look attached")
+	ok(art ~= nil and ph.art == art, "the first living skin attaches the painted look to the real phone")
 	local bezelLvl = ph.bezel:GetFrameLevel()
 	local pr, wr = H.rect(ph), H.rect(win)
 	-- (rects are in screen units: the window's scale applies to the glow's reach too)
@@ -169,6 +171,7 @@ end)
 test("living phone: no text on Home, Drive or Settings sits on or under the painted rim, every skin", function()
 	local W, w, c = open()
 	local win = W.UI.state.win
+	look(W, w, SKINS[1])
 	local art = win.wuberPhoneArt
 	local client = S[c.env.UIParent].client
 	local bad = {}
@@ -207,8 +210,8 @@ end)
 
 test("living phone: the glow breathes on the real phone, and Intensity Off or Reduce motion keep it still", function()
 	local W, w = open()
-	local art = W.UI.state.win.wuberPhoneArt
 	look(W, w, "frost")
+	local art = W.UI.state.win.wuberPhoneArt
 	local seen = {}
 	for _ = 1, 20 do
 		w:advance(0.1)

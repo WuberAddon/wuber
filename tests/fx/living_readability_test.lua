@@ -329,6 +329,11 @@ test("LivingReadability.Moments: every Big Moment is over within 1.5 s (fake clo
 					local tex = card[key]
 					if tex and shown(tex) and (S[tex].alpha or 1) > 0.02 then return true end
 				end
+				-- (painted art) the moments' flipbooks (ready flash, coin burst, driver accept)
+				for _, key in ipairs({ "wuberReadyFlip", "wuberPaidFlip", "wuberAcceptFlip" }) do
+					local h = card[key]
+					if h and h.tex and shown(h.tex) and (S[h.tex].alpha or 1) > 0.02 then return true end
+				end
 				return false
 			end
 			ok(alive(), id .. " " .. mo.name .. " starts")

@@ -1479,7 +1479,8 @@ function M.PaidBurst(frame, x, y, opts)
 			duration = min(MAX_MOMENT_SEC, opts.duration or 0.85),
 			alpha = opts.flipAlpha or 0.92,
 			blend = "ADD",
-			sublevel = 1,
+			-- (readability) the lowest sub-level, under the host's own panel: the burst shows past the panel's edge only
+			sublevel = -8,
 		})
 	end
 	if frame and opts.flash ~= false then
@@ -1788,7 +1789,7 @@ function M.DriverAccept(frame, opts)
 		duration = min(MAX_MOMENT_SEC, opts.flipDuration or 0.72),
 		alpha = opts.flipAlpha or 0.92,
 		blend = "ADD",
-		sublevel = 1,
+		sublevel = -8, -- (readability) under the host's own panel, as the ready flash
 	})
 
 	local clip = frame.wuberAcceptClip
@@ -2782,16 +2783,27 @@ function PhoneArtProto:Hide()
 	deactivate(self)
 end
 
+-- a living skin of the registry (T.Skins), never an older theme that only shares a material preset
+local function phoneSkin(id)
+	local skins = T and T.Skins
+	if type(id) ~= "string" or type(skins) ~= "table" or type(skins.Get) ~= "function" then return nil end
+	local ok, def = pcall(skins.Get, id)
+	if ok and type(def) == "table" then return def end
+	return nil
+end
+M.PhoneSkin = phoneSkin
+
 function PhoneArtProto:Refresh()
 	local id = activeSkinId()
-	if not id or not isLivingSkinId(id) then
+	local def = phoneSkin(id)
+	if not def then
 		self.skinId = nil
 		self:Hide()
 		return
 	end
 	self.skinId = id
 	self.on = true
-	local texPath = resolveFrameTex(id)
+	local texPath = type(def.frameTex) == "string" and def.frameTex ~= "" and (SKIN_DIR .. def.frameTex) or nil
 	if texPath and self.boundTex ~= texPath then
 		safeSetTexture(self.rimL, texPath, "BLEND")
 		safeSetTexture(self.rimR, texPath, "BLEND")
@@ -3095,9 +3107,18 @@ function M.StopAll()
 	syncDriver()
 end
 
+-- the handles whose Refresh is safe while still (they only rebind the skin's art and draw it still when blocked)
+local STILL_REBIND = { material = true, frame9 = true, flipbook = true, phoneart = true }
+
 function M.Refresh()
 	if blocked() then
 		M.StopAll()
+		-- (a skin picked while Reduce motion or particles Off is on: its art is bound and shown still, not left on
+		-- the old skin's)
+		for h in pairs(registry) do
+			if STILL_REBIND[h.kind] and type(h.Refresh) == "function" then pcall(h.Refresh, h) end
+		end
+		syncDriver()
 		return
 	end
 	for h in pairs(registry) do

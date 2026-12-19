@@ -401,11 +401,15 @@ local function buildPhone(win)
 	ph.ring:SetColor({ 1, 1, 1, 1 })
 	-- (2.9.0) a living skin's painted look: a glow behind the handset and a painted rim inside the bezel, never a
 	-- frame of its own (the handset stays the default phone: FX.Living.Motion AttachPhoneArt)
-	local FXM = W.FX and W.FX.Motion
-	if FXM and type(FXM.AttachPhoneArt) == "function" then
+	-- (made on the first living skin only: the default look builds and binds nothing for it)
+	function ph.paintArt()
+		local FXM = W.FX and W.FX.Motion
+		if ph.art or not FXM or type(FXM.AttachPhoneArt) ~= "function" or type(FXM.PhoneSkin) ~= "function" then return end
+		if not FXM.PhoneSkin(T.activeTheme) then return end
 		local okArt, art = pcall(FXM.AttachPhoneArt, win, ph)
 		if okArt then ph.art = art end
 	end
+	ph.paintArt()
 	-- side keys: action button and volume on the left, power on the right
 	ph.keys = {
 		sideKey(ph, "LEFT", 112, 24), sideKey(ph, "LEFT", 158, 48), sideKey(ph, "LEFT", 214, 48),
@@ -515,6 +519,7 @@ local function buildPhone(win)
 	T.Press(home, { fill = home.bar.fill })
 	if type(T.OnTheme) == "function" then
 		T.OnTheme(ph, function()
+			ph.paintArt()
 			if T.activeTheme == T.DEFAULT_THEME then
 				ph.signal.dim:SetVertexColor(1, 1, 1, 0.28)
 				ph.battery:SetVertexColor(1, 1, 1, 0.5)
