@@ -61,6 +61,8 @@ local pickerHost
 local pickerDriver
 local pickerActive = false
 local pickerTime = 0
+local pickerAcc = 0 -- time since the previews last moved
+local PICKER_STEP = 1 / 20 -- the mini previews move 20 times a second: small shapes, a third of the work of every frame
 local miniCards = {}
 local pickerControls = {}
 
@@ -217,7 +219,10 @@ local function onDriverUpdate(_, elapsed)
 		stopDriver()
 		return
 	end
-	pickerTime = pickerTime + (elapsed or 0)
+	pickerAcc = pickerAcc + (elapsed or 0)
+	if pickerAcc < PICKER_STEP then return end
+	pickerTime = pickerTime + pickerAcc
+	pickerAcc = 0
 	local t = pickerTime
 	local factor = intensityFactor(intensityLevel())
 	local showDots = factor > 0
@@ -244,7 +249,6 @@ local function onDriverUpdate(_, elapsed)
 		if mc.shimmer then
 			local sweep = (phase * 0.55) % 1.0
 			local sx = -4 + sweep * (mc.ctaW - 8)
-			mc.shimmer:ClearAllPoints()
 			mc.shimmer:SetPoint("BOTTOMLEFT", mc.cta, "BOTTOMLEFT", sx, 0)
 			mc.shimmer:SetAlpha(0.35 * sin(sweep * 3.14159))
 		end
@@ -287,7 +291,6 @@ local function onDriverUpdate(_, elapsed)
 			else
 				rx, ry, rot = 0, -(mh - (d - mw * 2 - mh)), 1.5708
 			end
-			mc.runner:ClearAllPoints()
 			mc.runner:SetPoint("CENTER", mc.mini, "TOPLEFT", rx, ry)
 			if mc.runner.SetRotation then mc.runner:SetRotation(rot) end
 			mc.runner:SetAlpha(0.75)
@@ -301,7 +304,6 @@ local function onDriverUpdate(_, elapsed)
 					local dp = (phase * (0.45 + j * 0.17) + j * 0.33) % 1.0
 					local dx = 8 + ((i * 19 + j * 27) % max(10, mc.w - 20)) + sin(dp * 6.28318) * 3
 					local dy = -6 - (1.0 - dp) * 24
-					d:ClearAllPoints()
 					d:SetPoint("TOPLEFT", mc.mini, "TOPLEFT", dx, dy)
 					d:SetAlpha(sin(dp * 3.14159) * 0.75 * factor)
 				else
@@ -326,6 +328,7 @@ local function startDriver()
 		pickerDriver = CreateFrame("Frame", nil, pickerHost)
 	end
 	pickerActive = true
+	pickerAcc = PICKER_STEP -- the first frame draws
 	pickerDriver:SetScript("OnUpdate", onDriverUpdate)
 	pickerDriver:Show()
 end
