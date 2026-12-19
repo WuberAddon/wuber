@@ -33,9 +33,10 @@ test("dec g: a month of only driving has no Share line, so no Share pill (AUD-18
 	end)
 	local list = M.Months()
 	ok(#list == 1 and list[1].month == 10, "control: the driver-only October is offered by the Wrapped chip (months: " .. #list .. ")")
-	toSlide(w, M, 6)
+	-- (2.8.2) a driver-only month plays three slides: the month, the driver's slide and the summary
+	toSlide(w, M, 3)
 	local st = M.Story()
-	ok(st.index == 6, "setup: on the summary slide (index " .. tostring(st.index) .. ")")
+	ok(st.index == 3 and #st.slides == 3 and st.slides[3].summary, "setup: on the summary slide, the last of 3 (index " .. tostring(st.index) .. " of " .. tostring(#st.slides) .. ")")
 	local line = st.shareLine
 	ok(line == nil, "a driver-only month offers no share line: " .. tostring(line))
 	T.clean(w)
