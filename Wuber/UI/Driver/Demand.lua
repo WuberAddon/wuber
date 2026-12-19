@@ -475,8 +475,8 @@ local function maybeCrewWishToast()
 	if dr("IsWarlock") ~= true or dr("IsCaptain") == false then return false end
 	if dr("Lock") or W.provider then return false end
 	if inCombat() then return false end
-	if type(W.InInstance) ~= "function" then error("W.InInstance missing") end
-	if W.InInstance() == true then return false end
+	if type(W.NewsHeldInside) ~= "function" then error("W.NewsHeldInside missing") end
+	if W.NewsHeldInside() == true then return false end -- (2.8.2) a battleground lets it through with "Alerts in battlegrounds" on
 	local UI = W.UI
 	if not (type(UI) == "table" and type(UI.Toast) == "function") then return false end
 	if type(UI.MayOpen) ~= "function" then error("UI.MayOpen missing") end
@@ -559,8 +559,8 @@ local function ridersLooking(list)
 	if dr("Lock") or W.provider or inCombat() then return nil end
 	local K = D.kit or {}
 	if (K.RaidMode and K.RaidMode()) or dr("Mode") == "raid" then return nil end
-	if type(W.InInstance) ~= "function" then error("W.InInstance missing") end
-	if W.InInstance() == true then return nil end
+	if type(W.NewsHeldInside) ~= "function" then error("W.NewsHeldInside missing") end
+	if W.NewsHeldInside() == true then return nil end -- (2.8.2) a battleground lets it through with "Alerts in battlegrounds" on
 	local src = list ~= nil and list or (type(W.drivers) == "table" and W.drivers or {})
 	local openDests, anyOpen, manned = {}, false, {} -- manned: where any driver heard is open or busy, hearsay too (whereToDrive)
 	for k, drv in pairs(type(src) == "table" and src or {}) do

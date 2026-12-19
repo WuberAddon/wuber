@@ -197,6 +197,7 @@ drawn	Advertise deliveries
 drawn	Advertise in these
 drawn	Advertise!
 drawn	Alert character
+drawn	Alerts in battlegrounds
 drawn	All
 drawn	All %d checks passed. Your game runs Wuber fully.
 drawn	All time: %s · %s
@@ -1051,6 +1052,7 @@ drawn	about %d min
 drawn	about %s
 drawn	auto: 5, or 10 with a crew of 3+
 drawn	baller mode shades sunglasses aviator gold head overhead plates
+drawn	battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance
 drawn	casts %s
 drawn	click Open below
 drawn	click Trade in the trade window

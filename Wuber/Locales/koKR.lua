@@ -4797,6 +4797,9 @@ L["Show shades on other players"] = "다른 플레이어의 선글라스 표시"
 L["Gold Aviator Shades over other players' heads."] = "다른 플레이어 머리 위의 황금 조종사 선글라스."
 L["Shows the Gold Aviator Shades over other players who went BALLER MODE. Needs friendly nameplates on. Hidden in combat and inside instances."] = "볼러 모드를 사용한 다른 플레이어 머리 위에 황금 조종사 선글라스를 표시합니다. 아군 이름표가 켜져 있어야 합니다. 전투 중과 인스턴스 안에서는 숨겨집니다."
 L["Gold Aviator Shades: %s left"] = "황금 조종사 선글라스: %s 남음"
+L["Alerts in battlegrounds"] = "전장 알림"
+L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "끔: Wuber는 모든 던전, 공격대, 전장, 투기장 안에서 알림을 조용히 둡니다. 켬: 전장 안에서만 탑승자와 구매 가능성이 있는 사람을 바깥 세상에서처럼 계속 듣고 봅니다. 창은 전투가 끝날 때까지 기다립니다. 투기장, 던전, 공격대는 조용하게 유지되며, Wuber는 전장에서 절대로 대신 초대하거나 귓속말하지 않습니다."
+L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "전장 bg pvp 전쟁노래 아라시 알터랙 알림 소리 창 소식 인스턴스"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["BALLER MODE shades over head"] = "머리 위 BALLER 모드 선글라스"

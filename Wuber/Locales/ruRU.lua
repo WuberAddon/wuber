@@ -4902,6 +4902,9 @@ L["Show shades on other players"] = "Показывать очки у други
 L["Gold Aviator Shades over other players' heads."] = "Золотые очки-авиаторы над головами других игроков."
 L["Shows the Gold Aviator Shades over other players who went BALLER MODE. Needs friendly nameplates on. Hidden in combat and inside instances."] = "Показывает золотые очки-авиаторы над другими игроками, включившими режим босса. Нужны включённые индикаторы союзников. Скрыты в бою и в подземельях."
 L["Gold Aviator Shades: %s left"] = "Золотые очки-авиаторы: осталось %s"
+L["Alerts in battlegrounds"] = "Оповещения на полях боя"
+L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "Выкл.: Wuber молчит о новостях в каждом подземелье, рейде, на поле боя и арене. Вкл.: только на поле боя вы по-прежнему слышите и видите пассажиров и возможных покупателей, как в открытом мире. Окна ждут, пока закончится бой. Арены, подземелья и рейды остаются тихими, и Wuber никогда не приглашает и не шепчет никому за вас на поле боя."
+L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "поле боя бг pvp ущелье песни войны арати альтерак оповещения звуки окна новости подземелье"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["BALLER MODE shades over head"] = "Очки РЕЖИМА BALLER над головой"

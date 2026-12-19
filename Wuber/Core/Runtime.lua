@@ -4,7 +4,7 @@
 --   InitDB, PLAYER_LOGIN -> W.CheckModules, then the login functions).
 -- API: W.Print, W.Error, W.Safe, W.errorLog, W.eventLog, W.debugLog, W.Debug, W.After, W.Every, W.Now, W.frame, W.On, W.Listen,
 --   W.Fire, W.Sep, W.IsRealmTail, W.SplitName, W.Key, W.Tell, W.Short, W.Full, W.StreamOn, W.ShowName, W.ShowService, W.streamAlias, W.UnitName, W.Me, W.Int, W.Split,
---   W.Money, W.MoneyIcons, W.ParseMoney, W.Clean, W.Ago, W.SOUND, W.Sound, W.QuietWhy, W.InCombat, W.InGroup, W.AfterCombat,
+--   W.Money, W.MoneyIcons, W.ParseMoney, W.Clean, W.Ago, W.SOUND, W.Sound, W.QuietWhy, W.InBattleground, W.NewsHeldInside, W.InCombat, W.InGroup, W.AfterCombat,
 --   W.InInstance, W.blocked, W.blockedAt, W.crumbs, W.Crumb, W.Build, W.IsBlocked, W.IsProven, W.Try, W.RetryBlocked, W.OnLogin, W.GamepadUI
 -- Internals: (none)
 -- Uses: (none)
@@ -536,7 +536,8 @@ end
 
 -- The quiet rules: the one answer to "may news come now?", for sounds (W.Sound's second argument) and for pop-ups
 -- (UI.MayOpen). Returns why not: "combat", "loading" (a loading screen while playing and the first seconds after it), "instance"
--- (a dungeon, raid, battleground or arena), "away" (AFK); nil when news may come. News is what can wait: a favourite or
+-- (a dungeon, raid, battleground or arena; a battleground lets news through with "Alerts in battlegrounds" on, W.NewsHeldInside),
+-- "away" (AFK); nil when news may come. News is what can wait: a favourite or
 -- a watched place online, an advert that is due. What matters now (a summon ready, the portal call, a rider who asked
 -- you) and the answer to the player's own click never ask.
 -- buyer (optional, true): for a possible buyer (a line in public chat) while this player drives: only a fight and an
@@ -551,7 +552,7 @@ end)
 function W.QuietWhy(buyer)
 	if W.InCombat() then return "combat" end
 	if not buyer and (worldLoading or (worldAt and GetTime() - worldAt < QUIET_AFTER_LOAD)) then return "loading" end
-	if W.InInstance() then return "instance" end
+	if W.NewsHeldInside() then return "instance" end
 	if not buyer and type(UnitIsAFK) == "function" then
 		local ok, v = pcall(UnitIsAFK, "player")
 		if ok and W.Plain(v) == true then return "away" end
@@ -616,6 +617,22 @@ function W.InInstance()
 	local v = ok and W.Plain(inside) == true or false
 	if cacheDepth > 0 then inInstanceCache = v end
 	return v
+end
+
+-- (2.8.2) inside a battleground: IsInInstance's second value is "pvp" (an arena is "arena", a dungeon "party", a raid "raid")
+function W.InBattleground()
+	if type(IsInInstance) ~= "function" then return false end
+	local ok, inside, kind = pcall(IsInInstance)
+	return ok and W.Plain(inside) == true and W.Plain(kind) == "pvp" or false
+end
+
+-- (2.8.2) Does this instance hold news back (the quiet rules, favourites online, riders waiting)? Every instance does, except a
+-- battleground while "Alerts in battlegrounds" (W.db.bgAlerts, off by default) is on. Only news: automatic invites and whispers
+-- stay paused in every instance (Drive.Service's DR.AutoPauseReason and Drive.AutoReply ask W.InInstance, not this; a
+-- battleground pauses them even with the automatic pause off).
+function W.NewsHeldInside()
+	if not W.InInstance() then return false end
+	return not (W.db and W.db.bgAlerts == true and W.InBattleground())
 end
 
 -- What the game refused this addon (ADDON_ACTION_BLOCKED / _FORBIDDEN): W.blocked[func] = true.

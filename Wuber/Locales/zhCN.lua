@@ -4797,6 +4797,9 @@ L["Show shades on other players"] = "显示其他玩家的墨镜"
 L["Gold Aviator Shades over other players' heads."] = "其他玩家头顶的金色飞行员墨镜。"
 L["Shows the Gold Aviator Shades over other players who went BALLER MODE. Needs friendly nameplates on. Hidden in combat and inside instances."] = "在开启过土豪模式的其他玩家头顶显示金色飞行员墨镜。需要开启友方姓名板。战斗中和副本内隐藏。"
 L["Gold Aviator Shades: %s left"] = "金色飞行员墨镜：剩余 %s"
+L["Alerts in battlegrounds"] = "战场中的提醒"
+L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "关：Wuber 在所有地下城、团队副本、战场和竞技场中都不推送消息。开：仅在战场中，你仍会像在野外一样听到和看到乘客与可能的买家。弹窗会等你的战斗结束后再出现。竞技场、地下城和团队副本仍保持安静，Wuber 也绝不会在战场中替你邀请或密语任何人。"
+L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "战场 bg pvp 战歌峡谷 阿拉希 奥特兰克 提醒 声音 弹窗 消息 副本"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["BALLER MODE shades over head"] = "头顶 BALLER 模式墨镜"

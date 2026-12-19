@@ -29,6 +29,7 @@ local META = {
 		{ key = "drive.clickersOffline", label = "Keep driving with clickers offline", sec = "driving", adv = true }, -- (2.5.1) off by default
 		{ key = "drive.crewOnCall", label = "Open with my crew on call", sec = "driving", adv = true }, -- (2.6.2) off by default, needs 2 saved crew
 		{ key = "ridersWaiting", label = "Tell me when riders are waiting", sec = "driving", adv = false }, -- (2.6.5 05b) Simple Driving, on by default
+		{ key = "bgAlerts", label = "Alerts in battlegrounds", sec = "driving", adv = false }, -- (2.8.2) Simple Driving, off by default
 		{ key = "drive.lineTest", label = "What would this line do?", sec = "driving", adv = true },
 		{ key = "drive.lineTestSource", label = "What would this line do?", sec = "driving", adv = true },
 		{ key = "drive.answerPortals", label = "Also answer portal requests", sec = "driving", adv = true },
@@ -582,6 +583,37 @@ test("probes2 b20 Settings Driving: ridersWaiting is on by default and a click t
 	w:advance(0.5)
 	eq(ctl.on, true, "ridersWaiting toggled back on")
 	eq(W.db.ridersWaiting, true, "a second click turned it back on")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+---------------------------------------------------------------------------
+-- 5b4. Driving (Simple): bgAlerts (2.8.2, Alerts in battlegrounds, off by default)
+---------------------------------------------------------------------------
+
+test("probes2 b20 Settings Driving: bgAlerts is off by default and a click turns it on and off", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	W.db.coach = true
+	local st = openSection(ctx, "driving", false)
+	local ctl = st.controls.bgAlerts
+	ok(ctl ~= nil, "Alerts in battlegrounds: its switch")
+	if not ctl then return end
+	c:scrollIntoView(ctl)
+	w:advance(0.2)
+	clearOfTop(c, w, st, ctl)
+	assertTopmost(c, ctl, "Alerts in battlegrounds switch")
+	eq(ctl.on, false, "bgAlerts starts off")
+	ok(W.db.bgAlerts ~= true, "the setting starts off")
+
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, true, "bgAlerts toggled on")
+	eq(W.db.bgAlerts, true, "the click turned the setting on")
+
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, false, "bgAlerts toggled back off")
+	ok(W.db.bgAlerts ~= true, "a second click turned it off")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
