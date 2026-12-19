@@ -2,11 +2,12 @@
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
 # WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 4290 keys in all.
-count	1838
+count	1837
 drawn	"Did someone order a spark?"
 drawn	"Going my way?"
 drawn	"Zap! Going up!"
 drawn	%d (%s)
+drawn	%d IN REVIEW
 drawn	%d Mage delivering
 drawn	%d Mages delivering
 drawn	%d Stowaway out today
@@ -20,6 +21,7 @@ drawn	%d clicks
 drawn	%d confirmed summons.
 drawn	%d customer
 drawn	%d customers
+drawn	%d deliveries
 drawn	%d driver
 drawn	%d driver open now
 drawn	%d driver open right now
@@ -29,6 +31,7 @@ drawn	%d drivers open right now
 drawn	%d h
 drawn	%d h ago
 drawn	%d helpers
+drawn	%d helpers thanked
 drawn	%d in progress
 drawn	%d min
 drawn	%d min ago
@@ -59,6 +62,7 @@ drawn	%d riders asked for a ride in the last 10 minutes
 drawn	%d riders asked for a summon in the last 10 minutes
 drawn	%d riders want %s
 drawn	%d rides
+drawn	%d rides \194\183 %d summons
 drawn	%d sec
 drawn	%d settings reset.
 drawn	%d shards
@@ -68,6 +72,8 @@ drawn	%d summons
 drawn	%d to %s
 drawn	%d to go · %d with a driver open now
 drawn	%d trips
+drawn	%d unique rider
+drawn	%d unique riders
 drawn	%d waiting
 drawn	%d%% tip
 drawn	%dg / hour
@@ -179,6 +185,8 @@ drawn	A sound when a new chat request arrives.
 drawn	A summon that beats flying: beside the flight map, on it, and while you fly.
 drawn	A tiny mark the Wuber Streamer Kit looks for.
 drawn	A whisper with one of these is a request.
+drawn	AS A DRIVER
+drawn	AS A RIDER
 drawn	About %s min left. A summon takes about %s sec.
 drawn	About %s saved
 drawn	Accept
@@ -229,9 +237,11 @@ drawn	Badge: %s · advert %s
 drawn	Best for your level
 drawn	Best hour
 drawn	Best hour, last 7 days: %s · %s an hour
+drawn	Best hour: %s
 drawn	Best hours, last %s days
 drawn	Best hours, last 7 days
 drawn	Best shift: %s on %s
+drawn	Best streak: %d days
 drawn	Best time: %s
 drawn	Big button on screen
 drawn	Block
@@ -244,6 +254,7 @@ drawn	Book · %s
 drawn	Booked through Wuber
 drawn	Bramble shouts in Trade: 'LF summon to Booty Bay!' You summon there. Should Wuber whisper Bramble for you?
 drawn	Bring friends to click the portal
+drawn	Busiest day: %s (%d)
 drawn	Busy hour in %d min
 drawn	Button: your click sends them.
 drawn	By clicks
@@ -302,6 +313,7 @@ drawn	Crew ride
 drawn	Crowns over heads (nameplates)
 drawn	Custom
 drawn	Customers
+drawn	DRIVER EARNINGS
 drawn	Dan Rider
 drawn	Day %d of your streak.
 drawn	Day Saver
@@ -321,6 +333,7 @@ drawn	Drag the grip to put your driver window where you like it.
 drawn	Drag to move
 drawn	Drive with Wuber
 drawn	Drive with friends or multibox
+drawn	Driver
 drawn	Driver %d
 drawn	Driver open now
 drawn	Driver sounds
@@ -349,13 +362,18 @@ drawn	End ride
 drawn	Equal
 drawn	Every Wuber user on your realm and faction sees this while you are open.
 drawn	Every setting, and Wuber's extra tools.
+drawn	Everything stays on this PC.
 drawn	Exit the game completely and start it again once: this update adds new files.
 drawn	Explore
 drawn	Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time.
 drawn	Explorer
+drawn	Extra tips: %s
+drawn	FARES PAID
 drawn	FLIGHT MAP
 drawn	FLIGHT PATHS NOTED
 drawn	Fares only
+drawn	Favourite driver count: %d ride
+drawn	Favourite driver count: %d rides
 drawn	Favourite driver: %s
 drawn	Favourite drivers online
 drawn	Fee per order
@@ -397,6 +415,10 @@ drawn	Globetrotter
 drawn	Go to %s
 drawn	Go-to: %s (%s)
 drawn	Goal reached
+drawn	Gold Shades Legend
+drawn	Gold Shades legend.
+drawn	Gold earned
+drawn	Gold shades trips
 drawn	Good summon from %s?
 drawn	Got an idea?
 drawn	Got it
@@ -459,6 +481,8 @@ drawn	Leave their group first, then ask for a ride.
 drawn	Left before the summon
 drawn	Left-click: open or close. Right-click: your driver console. Drag: move.
 drawn	Left-click: open or close. Right-click: your driver console. Shift-right-click: pause or resume driving. Drag: move.
+drawn	Lifetime rides: %d
+drawn	Lifetime verified deliveries across your characters.
 drawn	Light
 drawn	List me in the Group Finder
 drawn	Listed for riders
@@ -469,6 +493,7 @@ drawn	Login tips
 drawn	Look of the Wuber window.
 drawn	Lowest price I accept
 drawn	Loyal
+drawn	MILESTONES
 drawn	Main window
 drawn	Make a report to copy. Nothing is sent.
 drawn	Map
@@ -476,6 +501,7 @@ drawn	Map pins %s · minimap %s
 drawn	Mark as paid
 drawn	Marks this summon paid at no charge
 drawn	Me
+drawn	Medals earned
 drawn	Memory usage isn't available right now.
 drawn	Messages
 drawn	Money and where you are
@@ -529,6 +555,7 @@ drawn	No open driver under your price limit
 drawn	No open drivers under limit
 drawn	No place called %s
 drawn	No rides with you yet
+drawn	No rides yet
 drawn	No settings match
 drawn	No thanks
 drawn	No tip
@@ -580,6 +607,7 @@ drawn	Only the player you just whispered from "Heard in chat", once, for 5 minut
 drawn	Only you and your own windows see notes. Never the rider.
 drawn	Open
 drawn	Open - waiting for riders
+drawn	Open Wrapped
 drawn	Open a flight map here once and Wuber can compare flying with a summon.
 drawn	Open drivers now: lowest %s, middle %s, highest %s
 drawn	Open for %d minutes
@@ -599,6 +627,9 @@ drawn	Order water
 drawn	Other Wuber heard
 drawn	Other continent
 drawn	Other players show as Rider 1 or Driver 2 in Wuber.
+drawn	PLACES VISITED
+drawn	PRIME TIME
+drawn	Paid across %s.
 drawn	Paid too little
 drawn	Parchment
 drawn	Park your driver window anywhere. It stays put.
@@ -615,6 +646,7 @@ drawn	Pay %s %s
 drawn	Pay %s by trade when you land. Nothing up front.
 drawn	Pay by trade after you arrive
 drawn	Pay your helpers by trade.
+drawn	Peak hour
 drawn	People in your group now. Warlocks summon and click; anyone else clicks the portal.
 drawn	Pick a customer on the left: their note, rides and Gifted stamp show here.
 drawn	Pick it up
@@ -629,6 +661,7 @@ drawn	Pioneer Driver No. %d
 drawn	Play Wuber sounds on the Master channel
 drawn	Players Wuber won't invite or summon. Your crew shares this list.
 drawn	Portal clickers get their click count, end-of-shift summary card, clicker request toasts, and a Stay option between portals, while riders see open drivers sooner.
+drawn	Portal clicks: %d
 drawn	Portal requests: %s
 drawn	Portals, sparkles and celebrations.
 drawn	Post a picture of this card in the Wuber Discord's pioneers channel.
@@ -636,6 +669,7 @@ drawn	Post an advert when I go online
 drawn	Posts one line in public chat, always starting [Wuber], so riders find you and get the addon.
 drawn	Press "I can click" and Warlocks who need clickers see you and your zone for 30 minutes.
 drawn	Press Ctrl+C to copy.
+drawn	Prev
 drawn	Price
 drawn	Price and place
 drawn	Public chat channels you read, not whispers.
@@ -651,9 +685,12 @@ drawn	Raid summons - nobody waiting
 drawn	Raid summons are done. Open to everyone for 15 minutes?
 drawn	Raid summons stopped
 drawn	Raincheck
+drawn	Rank: %s
 drawn	Rare: %s, %s to %s
 drawn	Read more
 drawn	Read these
+drawn	Reads local saved data only. Nothing is sent.
+drawn	Ready to share \194\183 no names included.
 drawn	Ready to teleport to %s
 drawn	Realm type
 drawn	Realm type: %s
@@ -683,6 +720,7 @@ drawn	Resume
 drawn	Ride again · %s · %s
 drawn	Ride ended
 drawn	Ride home gives the drivers' list more room with a smaller map you can hide or show.
+drawn	Rider
 drawn	Riders can see you
 drawn	Riders can't see you
 drawn	Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail.
@@ -699,6 +737,7 @@ drawn	Riders' channel
 drawn	Riders: %s
 drawn	Riders: the driver list has a "Sort: Price" / "Sort: Ready now" chip, an "Open now" chip and drivers' notes.
 drawn	Rides
+drawn	Rides taken: %d  (%s saved)
 drawn	Riding
 drawn	Rose
 drawn	Running
@@ -714,11 +753,13 @@ drawn	Search places (Undercity, Ratchet...)
 drawn	Search settings
 drawn	Search the Group Finder
 drawn	Seats riders see
+drawn	Seconds spared instead of running or flying.
 drawn	See all drivers
 drawn	See how
 drawn	See my week
 drawn	See what your game supports.
 drawn	See what's new
+drawn	See your 2026 rides, gold, and highlights.
 drawn	Seen earlier today
 drawn	Select all
 drawn	Sell summons
@@ -744,6 +785,7 @@ drawn	Show Gold Aviator Shades above your head after going BALLER MODE.
 drawn	Show a tip
 drawn	Show drivers' notes
 drawn	Show me
+drawn	Show my character name
 drawn	Show my claim
 drawn	Show my week
 drawn	Show ride passphrase
@@ -797,6 +839,11 @@ drawn	Summon wins by %s
 drawn	Summon wins by about %s
 drawn	Summoning %s
 drawn	Summons
+drawn	Summons completed
+drawn	Summons done: %d  (%s earned)
+drawn	Summons taken
+drawn	TIME SAVED
+drawn	Take a summon or open the queue to fill next year's recap.
 drawn	Take down
 drawn	Take off the list
 drawn	Take the next rider while one is on the way
@@ -853,6 +900,7 @@ drawn	Tick the Warlocks who cast. The first one is the main caster; when they ca
 drawn	Time to pay
 drawn	Tips
 drawn	Tips %s · flight offers %s
+drawn	Tips included: %s
 drawn	To %s
 drawn	To stop the note that says a newer Wuber is out, type /wuber updates off.
 drawn	Today
@@ -861,8 +909,12 @@ drawn	Tonight's goal
 drawn	Tonight: %s
 drawn	Tonight: off
 drawn	Too many chat channels for Wuber. Leave one: type /leave and its number.
+drawn	Top stop: %s (%d)
+drawn	Total medals: %d
+drawn	Total spent
 drawn	Trade %s %s
 drawn	Trade %s after you arrive
+drawn	Travel skipped
 drawn	Trophy shelf
 drawn	Try %s %s
 drawn	Try again a little later.
@@ -881,6 +933,7 @@ drawn	Typing your own adverts in Trade? Put Wuber in them: other Wuber players' 
 drawn	US
 drawn	Unblock
 drawn	Undo
+drawn	Unique destinations
 drawn	Unpaid Intern
 drawn	Unpin
 drawn	Up to 6 stacks (one trade)
@@ -888,7 +941,11 @@ drawn	Update card
 drawn	Usually %s
 drawn	Usually here %s
 drawn	VIG
+drawn	Verified deliveries
 drawn	Very Important Geezer
+drawn	WRAPPED %d
+drawn	WUBER EATS
+drawn	WUBER WRAPPED %d
 drawn	Waiting for %s to accept
 drawn	Waiting for %s to accept...
 drawn	Waiting for %s to come back online: driving goes on by itself.
@@ -948,6 +1005,7 @@ drawn	Worth at least %s of your time
 drawn	Worth it at your rate
 drawn	Wuber %s · summons on demand · no website, no server. /wuber opens this app.
 drawn	Wuber Eats and its gnome courier: Order water or Order food from a Mage.
+drawn	Wuber Eats deliveries: %d
 drawn	Wuber Eats has a gnome courier: press Order water or Order food, and a Mage brings it to you.
 drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee.
 drawn	Wuber can show the %d you lack and who summons there.
@@ -1013,10 +1071,12 @@ drawn	You're on a flight. Riders see you open again when you land.
 drawn	You're on their crew, so they can't take you as a rider.
 drawn	You're ready to drive!
 drawn	You've arrived
+drawn	Your %d in Wuber
 drawn	Your %s in Azeroth
 drawn	Your %s in short
 drawn	Your Mage comes to you. Your spot is shared with them until the order ends.
 drawn	Your Wuber Helper is out of date: wuber.io/helper
+drawn	Your Wuber Wrapped is ready
 drawn	Your badge
 drawn	Your bounty is up: drivers see you want it.
 drawn	Your bounty: %s for %s
@@ -1036,9 +1096,12 @@ drawn	Your portal to %s is coming.
 drawn	Your position on the map
 drawn	Your report
 drawn	Your ride · %s to %s
+drawn	Your rides, routes, and summons from the year.
+drawn	Your story is just starting
 drawn	Your summon is under way
 drawn	Your summons: %s
 drawn	Your time: %s an hour to start with. Set "My time is worth" in Settings.
+drawn	Your title
 drawn	Your week on Wuber
 drawn	Your wish is pinned: drivers see it.
 drawn	Zensunim ping

@@ -762,6 +762,14 @@ local function run(msg)
 		W.Safe("eats", W.Eats.Command, rest) -- (2.6.0) /wuber eats on | off: Wuber Eats' saved switch (Eats/Switch.lua)
 	elseif cmd == "vig" then
 		if type(W.UnlockVig) == "function" then W.Safe("vig", W.UnlockVig, rest) end
+	elseif cmd == "wrapped" then
+		local ui = W.UI
+		local wr = type(ui) == "table" and ui.Wrapped or nil
+		if type(wr) == "table" and type(wr.Open) == "function" then
+			W.Safe("wrapped", wr.Open)
+		else
+			say(W.L["Restart the game to finish updating Wuber."])
+		end
 	elseif cmd == "help" or cmd == "settings" or cmd == "options" or cmd == "perf" or cmd == "emblem"
 		or cmd == "language" or cmd == "eats" then
 		help() -- the Settings screen (also a command word whose part isn't loaded)
@@ -783,7 +791,7 @@ local DRIVE_PARTS = {
 }
 -- Rider-side parts that load late: a table of that name under W.UI (UI.Bug, UI.Fold, UI.Share, UI.Bird, UI.Tips).
 local UI_PARTS = { "Bug", "Fold", "Share" }
-local MOD_PARTS = { { "UI.Bird", "Show" }, { "UI.Tips", "ShowNow" }, { "UI.Rider.ScrollHop", "HomeSlot" }, { "Net.ChannelSlots", "tick" }, { "Net.ChannelScale", "hold" }, { "UI.StreamMark", "Show" }, { "UI.Driver.Reach", "DrawReach" } } -- modules without a UI.* table: a function on the module
+local MOD_PARTS = { { "UI.Bird", "Show" }, { "UI.Tips", "ShowNow" }, { "UI.Rider.ScrollHop", "HomeSlot" }, { "Net.ChannelSlots", "tick" }, { "Net.ChannelScale", "hold" }, { "UI.StreamMark", "Show" }, { "UI.Driver.Reach", "DrawReach" }, { "UI.Wrapped.Data", "Build" }, { "UI.Wrapped.Story", "Open" }, { "UI.Wrapped.Prompt", "PromptDue" } } -- modules without a UI.* table: a function on the module
 function W.MissingParts()
 	local DR = W.Drive
 	local out = {}

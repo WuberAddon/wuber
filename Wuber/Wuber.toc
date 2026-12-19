@@ -120,6 +120,9 @@ UI\InFlight.lua
 UI\Tips.lua
 UI\WhatsNew.lua
 UI\Weekly.lua
+UI\Wrapped\Data.lua
+UI\Wrapped\Story.lua
+UI\Wrapped\Prompt.lua
 UI\Map\Base.lua
 UI\Map\Pins.lua
 UI\Map\Route.lua
