@@ -4794,6 +4794,14 @@ L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Affich
 L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Activé : les lunettes d'aviateur dorées apparaissent au-dessus de votre tête pendant un trajet en MODE BALLER et pendant 10 minutes après. Désactivé : masque les lunettes au-dessus de votre propre tête."
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller mode lunettes soleil aviateur or dorées tête dessus plaques noms"
 
+L["Alliance"] = "Alliance"
+L["Horde"] = "Horde"
+L["Wuber Helper: installed, but its list doesn't match this character."] = "Wuber Helper : installé, mais sa liste ne correspond pas à ce personnage."
+L["List is for %s %s; you're on %s %s. Change it in the Wuber Helper."] = "La liste est pour %s %s ; vous êtes sur %s %s. Changez-le dans Wuber Helper."
+L["Change the realm type and faction in the Wuber Helper, then type /reload."] = "Changez le type de royaume et la faction dans Wuber Helper, puis tapez /reload."
+L["Wuber Helper: installed, waiting for your realm type."] = "Wuber Helper : installé, en attente de votre type de royaume."
+L["Choose your realm type in Wuber Settings so it can load the right list."] = "Choisissez votre type de royaume dans les réglages Wuber afin qu'il puisse charger la bonne liste."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Quelqu'un demande une invocation vers votre lieu dans le canal Commerce. Wuber doit-il lui chuchoter pour vous ?"
 -- L["No, I'll answer them myself"] = "Non, je réponds moi-même"

@@ -4794,6 +4794,14 @@ L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "开启
 L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "开启：在 BALLER 模式乘车期间以及之后 10 分钟内，头顶会显示金色飞行员墨镜。关闭：隐藏你自己头顶的墨镜。"
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller 模式 墨镜 太阳镜 飞行员 金色 头顶 姓名板"
 
+L["Alliance"] = "联盟"
+L["Horde"] = "部落"
+L["Wuber Helper: installed, but its list doesn't match this character."] = "Wuber 助手：已安装，但列表与当前角色不匹配。"
+L["List is for %s %s; you're on %s %s. Change it in the Wuber Helper."] = "列表适用于 %s %s；你当前在 %s %s。请在 Wuber 助手中更改。"
+L["Change the realm type and faction in the Wuber Helper, then type /reload."] = "请在 Wuber 助手中更改服务器类型和阵营，然后输入 /reload。"
+L["Wuber Helper: installed, waiting for your realm type."] = "Wuber 助手：已安装，正在等待服务器类型。"
+L["Choose your realm type in Wuber Settings so it can load the right list."] = "请在 Wuber 设置中选择服务器类型，以便加载正确的列表。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "有人在交易频道请求召唤到你的地点。要让 Wuber 替你密语对方吗？"
 -- L["No, I'll answer them myself"] = "不，我自己回复"

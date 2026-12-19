@@ -308,3 +308,119 @@ test("helper nudge: retries after 60 s when blocked by raid or window, copy box 
 		T.clean(w)
 	end
 end)
+
+test("helper nudge: mismatch, unknown realm type, and SetRuleset reload without /reload", function()
+	-- (a) WuberHelperData loaded for EU-PvP Alliance, character on EU-PvE Alliance
+	do
+		local w = T.newWorld({ realm = H.FOUNDER_REALM })
+		local r = w:addClient(T.TESTCHAR, {
+			faction = "Alliance",
+			realm = H.FOUNDER_REALM,
+			screenW = 1365,
+			screenH = 768,
+		})
+		local W = r.W
+		local now = r.env.time()
+		r.env.WuberHelperData = {
+			v = 1,
+			helper = "1.1.4",
+			made = now - 60,
+			checked = now - 30,
+			["EU-PvP"] = { A = { "Anita Driver|d|1|1", "Bob Rider|r|1|1" } },
+		}
+		W.Mod("Net.Discovery").loadHelperList()
+		W.UI.Toggle(true)
+		eq(W.Ruleset(), "EU-PvE", "character ruleset is EU-PvE")
+		local hs = W.HelperStatus()
+		ok(hs ~= "none", "EU-PvP A list on EU-PvE A character must not report none (got " .. tostring(hs) .. ")")
+		eq(hs, "mismatch", "EU-PvP A list on EU-PvE A character reports mismatch")
+		W.UI.UpdateStatusBar()
+		local ph = W.UI.state.phone
+		rgbEq({ ph.signal.lit:GetVertexColor() }, { W.Theme.RGB("helperAmber") }, "mismatch -> helperAmber")
+		local tip = signalTipText(r)
+		ok(not tip:find("not installed", 1, true), "mismatch tip must not say not installed")
+		ok(not tip:find("wuber.io/helper", 1, true), "mismatch tip must not tell player to download helper")
+		ok(tip:find("EU-PvP", 1, true) and tip:find("Alliance", 1, true), "mismatch tip names list realm type and faction")
+		ok(tip:find("EU-PvE", 1, true), "mismatch tip names character realm type")
+		ok(tip:find("Helper", 1, true), "mismatch tip tells player to change it in the Helper")
+		local Bird = W.Mod("UI.Bird")
+		w:advance(65)
+		local c = Bird.HelperCard and Bird.HelperCard()
+		ok(not (c and H.visible(c)), "mismatch does not show not-installed nudge toast")
+		T.clean(w)
+	end
+
+	-- (b) WuberHelperData loaded for EU-PvP Alliance, W.Ruleset() is nil
+	do
+		local w = T.newWorld({ realm = "Unknown Custom Realm" })
+		local r = w:addClient(T.TESTCHAR, {
+			faction = "Alliance",
+			realm = "Unknown Custom Realm",
+			screenW = 1365,
+			screenH = 768,
+		})
+		local W = r.W
+		local now = r.env.time()
+		r.env.WuberHelperData = {
+			v = 1,
+			helper = "1.1.4",
+			made = now - 60,
+			checked = now - 30,
+			["EU-PvP"] = { A = { "Anita Driver|d|1|1", "Bob Rider|r|1|1" } },
+		}
+		W.Mod("Net.Discovery").loadHelperList()
+		W.UI.Toggle(true)
+		eq(W.Ruleset(), nil, "character ruleset is nil")
+		local hs = W.HelperStatus()
+		ok(hs ~= "none", "nil ruleset with loaded Helper data must not report none (got " .. tostring(hs) .. ")")
+		eq(hs, "ruleset", "nil ruleset with loaded Helper data reports ruleset")
+		W.UI.UpdateStatusBar()
+		local ph = W.UI.state.phone
+		rgbEq({ ph.signal.lit:GetVertexColor() }, { W.Theme.RGB("helperAmber") }, "ruleset -> helperAmber")
+		local tip = signalTipText(r)
+		ok(not tip:find("not installed", 1, true), "ruleset tip must not say not installed")
+		ok(not tip:find("wuber.io/helper", 1, true), "ruleset tip must not tell player to download helper")
+		ok(tip:find("realm type", 1, true), "ruleset tip mentions realm type")
+		T.clean(w)
+	end
+
+	-- (c) W.Ruleset() nil at login, then W.SetRuleset("EU-PvP") -> reloads list without /reload and no duplicate chat spam
+	do
+		local w = T.newWorld({ realm = "Unknown Custom Realm" })
+		local r = w:addClient(T.TESTCHAR, {
+			faction = "Alliance",
+			realm = "Unknown Custom Realm",
+			screenW = 1365,
+			screenH = 768,
+		})
+		local W = r.W
+		local now = r.env.time()
+		r.env.WuberHelperData = {
+			v = 1,
+			helper = "1.1.4",
+			made = now - 60,
+			checked = now - 30,
+			["EU-PvP"] = { A = { "Anita Driver|d|1|1", "Bob Rider|r|1|1" } },
+		}
+		W.Mod("Net.Discovery").loadHelperList()
+		eq(W.Ruleset(), nil, "ruleset starts nil")
+		eq(W.HelperListInfo(), nil, "HelperListInfo nil while ruleset unset")
+		eq(W.SetRuleset("EU-PvP"), true, "SetRuleset returns true")
+		eq(W.HelperStatus(), "ok", "SetRuleset reloads helper list to ok without /reload")
+		local info = W.HelperListInfo()
+		ok(info and info.count == 2 and info.drivers == 1, "HelperListInfo populated after SetRuleset")
+		local connected = 0
+		for _, line in ipairs(r.chatLines or {}) do
+			if line:find("Wuber Helper connected:", 1, true) then connected = connected + 1 end
+		end
+		eq(connected, 1, "connected line printed once after SetRuleset")
+		-- calling SetRuleset again with same data must not duplicate chat spam
+		W.SetRuleset("EU-PvP")
+		connected = 0
+		for _, line in ipairs(r.chatLines or {}) do
+			if line:find("Wuber Helper connected:", 1, true) then connected = connected + 1 end
+		end
+		eq(connected, 1, "no duplicate connected chat line on second SetRuleset")
+		T.clean(w)
+	end
+end)

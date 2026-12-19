@@ -224,18 +224,37 @@ local SIGNAL_TIP = W.LWords(function() return {
 	[4] = W.L["On Wuber's network with drivers online. Full bars."],
 } end)
 
-local HELPER_COLOUR = { none = "helperRed", stale = "helperAmber", ok = "helperGreen" }
+local HELPER_COLOUR = { none = "helperRed", mismatch = "helperAmber", ruleset = "helperAmber", stale = "helperAmber", ok = "helperGreen" }
 local function helperStatus()
-	return type(W.HelperStatus) == "function" and W.HelperStatus() or "mac"
+	if type(W.HelperStatus) ~= "function" then return "mac" end
+	return W.HelperStatus()
 end
 
 local function signalTip()
 	local helperTip = (W.ChannelNote and W.ChannelNote()) or SIGNAL_TIP[UI.SignalBars()] or SIGNAL_TIP[0] -- (2.8: off Wuber's channel)
-	local hs = helperStatus()
+	local hs, detail = helperStatus()
 	if hs == "none" then
 		helperTip = helperTip .. "\n" .. W.L["Wuber Helper: not installed."]
 		helperTip = helperTip .. "\n" .. W.L["It finds open drivers on every layer in seconds. Free for Windows."]
 		helperTip = helperTip .. "\n" .. W.L["Get it at wuber.io/helper"]
+		return helperTip
+	elseif hs == "mismatch" then
+		helperTip = helperTip .. "\n" .. W.L["Wuber Helper: installed, but its list doesn't match this character."]
+		if type(detail) == "table" and detail.listRs and detail.listFac and detail.charRs and detail.charFac then
+			local listFacTip = detail.listFac == "A" and W.L["Alliance"] or (detail.listFac == "H" and W.L["Horde"] or nil)
+			local charFacTip = detail.charFac == "A" and W.L["Alliance"] or (detail.charFac == "H" and W.L["Horde"] or nil)
+			if listFacTip and charFacTip then
+				helperTip = helperTip .. "\n" .. W.Lf("List is for %s %s; you're on %s %s. Change it in the Wuber Helper.", detail.listRs, listFacTip, detail.charRs, charFacTip)
+			else
+				helperTip = helperTip .. "\n" .. W.L["Change the realm type and faction in the Wuber Helper, then type /reload."]
+			end
+		else
+			helperTip = helperTip .. "\n" .. W.L["Change the realm type and faction in the Wuber Helper, then type /reload."]
+		end
+		return helperTip
+	elseif hs == "ruleset" then
+		helperTip = helperTip .. "\n" .. W.L["Wuber Helper: installed, waiting for your realm type."]
+		helperTip = helperTip .. "\n" .. W.L["Choose your realm type in Wuber Settings so it can load the right list."]
 		return helperTip
 	elseif hs == "stale" then
 		helperTip = helperTip .. "\n" .. W.L["Wuber Helper: installed, but not updating."]

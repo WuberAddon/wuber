@@ -9,7 +9,7 @@
 --   Net.Transport.namesLeft)
 -- Uses: Net.Base, Net.Community, Net.Transport, Net.Beacons, Net.Favourites
 -- Later: FX.Emblem (W.EmblemFlag: the whispered Q's field 2)
--- Events: listens On PLAYER_LOGIN; fires (none); sets Net.Beacons.noteDirectory
+-- Events: listens On PLAYER_LOGIN, Listen SETTINGS; fires (none); sets Net.Beacons.noteDirectory
 -- Standalone: no
 -- Test: tests/net/discovery_test.lua
 -- From: Net.lua 3142-3851 (Wuber 2.2.1)
@@ -355,11 +355,28 @@ local function isHelperOutdated(ver)
 	return false
 end
 
-local helperState = { valid = false, outdated = false, count = 0, driversCount = 0, made = nil, checked = nil, loginAt = nil, drivers = {}, asked = {}, askSeq = 0 }
+local helperState = { valid = false, outdated = false, problem = nil, detail = nil, count = 0, driversCount = 0, made = nil, checked = nil, loginAt = nil, drivers = {}, asked = {}, askSeq = 0 }
+
+local function findHelperListEntry(raw)
+	if type(W.SEEDS) ~= "table" then return nil, nil end
+	local keys = {}
+	for k, v in pairs(raw) do
+		if type(k) == "string" and type(W.SEEDS[k]) == "table" and type(v) == "table" then
+			keys[#keys + 1] = k
+		end
+	end
+	table.sort(keys)
+	for _, k in ipairs(keys) do
+		local byR = raw[k]
+		if type(byR.A) == "table" then return k, "A" end
+		if type(byR.H) == "table" then return k, "H" end
+	end
+	return nil, nil
+end
 
 local function loadHelperList()
 	local loginAt = time()
-	helperState = { valid = false, outdated = false, count = 0, driversCount = 0, made = nil, checked = nil, loginAt = loginAt, drivers = {}, asked = {}, askSeq = 0 }
+	helperState = { valid = false, outdated = false, problem = nil, detail = nil, count = 0, driversCount = 0, made = nil, checked = nil, loginAt = loginAt, drivers = {}, asked = {}, askSeq = 0 }
 	local raw = rawget(_G, "WuberHelperData")
 	if type(raw) ~= "table" or raw.v ~= 1 then return end
 	local outdated = isHelperOutdated(raw.helper)
@@ -369,13 +386,27 @@ local function loadHelperList()
 	local checked = num(raw.checked)
 	if not checked or checked < 0 or math.floor(checked) ~= checked then checked = nil end
 	local rs = W.Ruleset()
-	if not rs or type(W.SEEDS) ~= "table" or type(W.SEEDS[rs]) ~= "table" then return end
+	if not rs or type(W.SEEDS) ~= "table" or type(W.SEEDS[rs]) ~= "table" then
+		local listRs, listFac = findHelperListEntry(raw)
+		helperState.problem = "ruleset"
+		helperState.detail = { listRs = listRs, listFac = listFac }
+		return
+	end
 	local fac = type(W.Faction) == "function" and W.Faction() or ""
-	if fac ~= "H" and fac ~= "A" then return end
+	if fac ~= "H" and fac ~= "A" then
+		local listRs, listFac = findHelperListEntry(raw)
+		helperState.problem = "mismatch"
+		helperState.detail = { listRs = listRs, listFac = listFac, charRs = rs, charFac = nil }
+		return
+	end
 	local byRealm = raw[rs]
-	if type(byRealm) ~= "table" then return end
-	local list = byRealm[fac]
-	if type(list) ~= "table" then return end
+	local list = type(byRealm) == "table" and byRealm[fac] or nil
+	if type(list) ~= "table" then
+		local listRs, listFac = findHelperListEntry(raw)
+		helperState.problem = "mismatch"
+		helperState.detail = { listRs = listRs, listFac = listFac, charRs = rs, charFac = fac }
+		return
+	end
 	local count, drivers, seenIdx = 0, {}, {}
 	local cap = math.min(#list, 2000)
 	for i = 1, cap do
@@ -407,7 +438,7 @@ local function loadHelperList()
 		if a.heard ~= b.heard then return a.heard > b.heard end
 		return a.key < b.key
 	end)
-	helperState = { valid = true, outdated = outdated, count = count, driversCount = #drivers, made = made, checked = checked, loginAt = loginAt, drivers = drivers, asked = {}, askSeq = 0, loadedAt = now() }
+	helperState = { valid = true, outdated = outdated, problem = nil, detail = nil, count = count, driversCount = #drivers, made = made, checked = checked, loginAt = loginAt, drivers = drivers, asked = {}, askSeq = 0, loadedAt = now() }
 	if W.db and W.db.helperListMade ~= made then
 		W.db.helperListMade = made
 		W.Print(W.Lf("Wuber Helper connected: %d drivers to check on your realm type and faction.", #drivers))
@@ -415,6 +446,9 @@ local function loadHelperList()
 end
 
 W.OnLogin(loadHelperList)
+W.Listen("SETTINGS", function(key)
+	if key == "ruleset" then loadHelperList() end
+end)
 
 function W.HelperListInfo()
 	if not helperState.valid then return nil end
@@ -424,7 +458,10 @@ end
 function W.HelperStatus()
 	local isMac = rawget(_G, "IsMacClient")
 	if type(isMac) == "function" and W.Plain(isMac()) == true then return "mac" end
-	if not helperState.valid then return "none" end
+	if not helperState.valid then
+		if helperState.problem then return helperState.problem, helperState.detail end
+		return "none"
+	end
 	if type(helperState.checked) == "number" then
 		local ref = helperState.loginAt or time()
 		if ref - helperState.checked > 7200 then return "stale" end

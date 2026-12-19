@@ -4802,6 +4802,14 @@ L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Mostra
 L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Ativado: os óculos aviador dourados aparecem acima da sua cabeça durante uma corrida em MODO BALLER e por 10 minutos depois. Desativado: oculta os óculos sobre sua própria cabeça."
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller modo oculos óculos aviador dourados cabeça cima placas nomes"
 
+L["Alliance"] = "Aliança"
+L["Horde"] = "Horda"
+L["Wuber Helper: installed, but its list doesn't match this character."] = "Wuber Helper: instalado, mas a lista não corresponde a este personagem."
+L["List is for %s %s; you're on %s %s. Change it in the Wuber Helper."] = "A lista é para %s %s; você está em %s %s. Altere no Wuber Helper."
+L["Change the realm type and faction in the Wuber Helper, then type /reload."] = "Altere o tipo de reino e a facção no Wuber Helper e digite /reload."
+L["Wuber Helper: installed, waiting for your realm type."] = "Wuber Helper: instalado, aguardando seu tipo de reino."
+L["Choose your realm type in Wuber Settings so it can load the right list."] = "Escolha seu tipo de reino nas Configurações do Wuber para carregar a lista certa."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Alguém pede no chat de Comércio uma invocação para o seu local. O Wuber deve sussurrar para a pessoa por você?"
 -- L["No, I'll answer them myself"] = "Não, eu mesmo respondo"

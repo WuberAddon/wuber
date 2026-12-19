@@ -4794,6 +4794,14 @@ L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "BALLER
 L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "켜기: BALLER 모드 탑승 중과 이후 10분 동안 머리 위에 황금 조종사 선글라스가 나타납니다. 끄기: 내 머리 위의 선글라스를 숨깁니다."
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller 모드 선글라스 안경 조종사 황금 골드 머리 위 이름표"
 
+L["Alliance"] = "얼라이언스"
+L["Horde"] = "호드"
+L["Wuber Helper: installed, but its list doesn't match this character."] = "Wuber 도우미: 설치되어 있지만 목록이 이 캐릭터와 맞지 않습니다."
+L["List is for %s %s; you're on %s %s. Change it in the Wuber Helper."] = "목록은 %s %s용이고, 현재 캐릭터는 %s %s입니다. Wuber 도우미에서 변경하세요."
+L["Change the realm type and faction in the Wuber Helper, then type /reload."] = "Wuber 도우미에서 서버 유형과 진영을 변경한 다음 /reload를 입력하세요."
+L["Wuber Helper: installed, waiting for your realm type."] = "Wuber 도우미: 설치되어 있으며 서버 유형을 기다리는 중입니다."
+L["Choose your realm type in Wuber Settings so it can load the right list."] = "올바른 목록을 불러올 수 있도록 Wuber 설정에서 서버 유형을 선택하세요."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "누군가 거래 채팅에서 당신의 장소로 소환을 요청합니다. Wuber가 대신 귓속말할까요?"
 -- L["No, I'll answer them myself"] = "아니요, 직접 답할게요"
