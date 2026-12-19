@@ -1732,6 +1732,9 @@ function T.RegisterBackdrop(frame, opts)
 end
 
 function T.ThemeId(id)
+	if type(T.Skins) == "table" and type(T.Skins.Flush) == "function" then
+		T.Skins.Flush()
+	end
 	if id == nil then
 		local db = W.db
 		id = type(db) == "table" and db.theme or nil
@@ -1749,13 +1752,26 @@ function T.ApplyTheme(id, force)
 	if id == T.activeTheme and not force then return id end
 	local th = T.THEMES[id]
 	T.activeTheme = id
-	for k, col in pairs(th.c) do
+	local src = th.c
+	if type(T.Skins) == "table" and type(T.Skins.ResolveColors) == "function" then
+		local resolved = T.Skins.ResolveColors(id)
+		if type(resolved) == "table" then src = resolved end
+	end
+	for k, col in pairs(src) do
 		local dst = T.C[k]
 		if type(dst) == "table" then
 			dst[1], dst[2], dst[3], dst[4] = col[1], col[2], col[3], col[4]
 		else
 			T.C[k] = { col[1], col[2], col[3], col[4] }
 		end
+	end
+	if not src.border then
+		local ln = T.C.line
+		T.C.border = { ln[1], ln[2], ln[3], ln[4] }
+	end
+	if not src.particle then
+		local gl = T.C.glow
+		T.C.particle = { gl[1], gl[2], gl[3], gl[4] }
 	end
 	T.C.open = T.C.glow
 	T.C.green = T.C.glow
@@ -1783,6 +1799,14 @@ function T.ApplyTheme(id, force)
 	for _, e in ipairs(inOrder(allBackdrops)) do paintBackdrop(e[2]) end
 	for _, e in ipairs(inOrder(allRepaint)) do pcall(e[2], e[1]) end
 	return id
+end
+
+local LIGHT_THEMES = { daylight = true, parchment = true, rose = true, daylight_deluxe = true }
+function T.IsLight(id)
+	id = T.ThemeId(id or T.activeTheme)
+	local th = T.THEMES[id]
+	if type(th) == "table" and th.isLight ~= nil then return th.isLight == true end
+	return LIGHT_THEMES[id] == true
 end
 
 function T.SetTheme(id)
