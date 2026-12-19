@@ -53,6 +53,7 @@ local function canAutoStart()
 	if DataMod.HasExistingRides() then return false, "existing_rides" end
 	if inCombat() then return false, "combat" end
 	if not (ui.win and type(ui.win.IsShown) == "function" and ui.win:IsShown()) then return false, "hidden" end
+	if (ui.tab and ui.tab ~= "Ride") or (ui.screen and ui.screen ~= "home") then return false, "hidden" end
 	if ui.coaching then return false, "coach" end
 	if tipCardShown() then return false, "tip" end
 	local okGate, reason = mayOpenNow()
@@ -323,9 +324,28 @@ end
 W.Listen("PAGE", function(screen)
 	if not runtime.active or runtime.pausedCombat then return end
 	local db = DataMod.DB()
-	if db.path == "rider" and db.step == 1 and (screen == "confirm" or screen == "book") then
-		db.step = 2
-		if not inCombat() then showCurrent() end
+	if db.path == "rider" then
+		if (ui.tab and ui.tab ~= "Ride") or ui.settingsOpen then
+			OverlayMod.HideAll()
+			PracticeMod.Stop()
+			return
+		end
+		if db.step == 1 and (screen == "confirm" or screen == "book") then
+			db.step = 2
+		end
+		if not inCombat() then
+			if runtime.celebrating then
+				OverlayMod.ShowCelebrate(function()
+					local cur = DataMod.DB()
+					cur.done = true
+					runtime.active = false
+					runtime.celebrating = false
+					OverlayMod.HideAll()
+				end)
+			else
+				showCurrent()
+			end
+		end
 	elseif db.path == "driver" and db.step == 1 and screen == "drive" then
 		if not inCombat() then showCurrent() end
 	end

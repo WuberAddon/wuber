@@ -94,6 +94,7 @@ test("r28 REC-01: /wuber why says why no bounty is offered on Home, rule by rule
 	W.drivers = {}
 	redraw(w, W)
 	if W.UI.EndCoach then W.UI.EndCoach(); w:advance(0.5) end
+	if W.UI.Tutorial and W.UI.Tutorial.Skip then W.UI.Tutorial.Skip() end
 	r:clickOn(e.more)
 	w:advance(0.5)
 	ok(H.visible(e.bountyGo) and e.bountyGo.place == "Undercity", "the bounty pill for Undercity")

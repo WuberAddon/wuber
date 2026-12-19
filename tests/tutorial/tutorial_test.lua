@@ -355,7 +355,7 @@ test("tutorial: practice mode runs ready -> portal -> trade -> complete with zer
 	ok(card and card:IsShown(), "practice card visible")
 
 	-- Click action button through ready -> portal -> trade -> complete
-	local click = card.action:GetScript("OnClick")
+	local click = card.action:GetScript("OnClick") -- direct-click: practice card action button
 	ok(type(click) == "function", "practice action has OnClick")
 
 	click(card.action, "LeftButton")
