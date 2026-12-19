@@ -161,6 +161,12 @@ notes["2.8.1"] = {
 	W.L["BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades."],
 	W.L["Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory."],
 }
+notes["2.8.2"] = {
+	title = W.L["What's new in Wuber 2.8.2"],
+	W.L["Wuber Eats now works in Simple mode too, and Mages who are Away are paused."],
+	W.L["BALLER shades last 3 days, show over your own head, and every Wuber player near you sees them."],
+	W.L["Drivers get alerts in battlegrounds, guild rides on the house, whisper choices and a way to dismiss false leads."],
+}
 end)
 
 local K = { MAXSAVED = 10 * 365 * 86400, W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }

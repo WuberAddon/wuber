@@ -11,7 +11,7 @@
 --   c.rankChip stays); cardMarks counts its width on the name's line. buildCard(group) makes the row in that group (a plain frame: in a one-row card of its own, flat: T.FlatCard);
 --   fillCard(c, d, glow, hold) lays the group out again unless hold is true (the caller then calls group:Layout()).
 -- API: UI.IsFav, UI.ToggleFav, UI.HideDriver, UI.HeartButton, UI.DangerOf, UI.DangerLine
--- Internals: applySearch, buildCard, buildForYou, buildSearch, chipFor, fillCard, forYouTileTitle, forYouVisible, heartButton, isFav, layoutForYou, matches, medalLook,
+-- Internals: applySearch, buildCard, buildForYou, buildSearch, chipFor, fillCard, flip, forYouTileTitle, forYouVisible, heartButton, isFav, layoutForYou, matches, medalLook, put,
 --   updatedText, heardText (driver list: "heard 2 min ago" after 130 s), shieldChip, usualSummon (FEAT-01 b: "about 45 sec" for an open driver with nobody waiting who sends
 --   their average summon; the list card's right-hand line says "Usually about 45 sec", Confirm's grey line ends with it)
 -- Uses: UI.Kit
@@ -42,6 +42,29 @@ local A = T.Animate
 local ROWK = { heart = 21, chev = 12, gap = 4, price = 2, lead = 4, shield = 6, paused = 0.55, initial = "body", medal = 18 }
 local Try = T.Try
 local UI = W.UI
+
+-- (2.8.2) shown or hidden once: Show or Hide only when the last ask was the other way. Only fillCard shows or hides the parts
+-- it uses this on (a card hidden or shown takes them with it, and that does not change their own state).
+local function flip(o, want)
+	want = want and true or false
+	if o.cardUp == want then return end
+	o.cardUp = want
+	if want then o:Show() else o:Hide() end
+end
+
+-- (2.8.2) one anchor, written once: the part is cleared and anchored again only when the point, the frame it hangs on or the
+-- offset differ from what this function wrote last (kept in c.anch[part]: a table of its own, so the part's fields stay plain).
+-- A part some other code anchors (c.below, placed by the card's layout) has its record dropped first, so the next ask writes it.
+local function put(c, o, point, rel, relPoint, x, y)
+	local a = c.anch
+	if not a then a = {} c.anch = a end
+	local r = a[o]
+	if r and r[1] == point and r[2] == rel and r[3] == relPoint and r[4] == x and r[5] == y then return end
+	if not r then r = {} a[o] = r end
+	r[1], r[2], r[3], r[4], r[5] = point, rel, relPoint, x, y
+	o:ClearAllPoints()
+	o:SetPoint(point, rel, relPoint, x, y)
+end
 
 -- Favourites (W.ToggleFav / W.IsFav from Net, else W.db.favs directly).
 local function isFav(key)
@@ -208,7 +231,7 @@ local function creatorLook(c, on)
 		T.Tip(chip, W.L["Wuber founder"], W.L["The people who made Wuber. Rides with them are the real deal."])
 		c.royal = { chip = chip }
 	end
-	if c.royal then setShown(c.royal.chip, on and true or false) end
+	if c.royal then flip(c.royal.chip, on) end
 end
 
 local function vigLook(c, on)
@@ -218,7 +241,7 @@ local function vigLook(c, on)
 		T.Tip(chip, W.L["VIG"], W.L["Very Important Geezer"])
 		c.vig = { chip = chip }
 	end
-	if c.vig then setShown(c.vig.chip, on and true or false) end
+	if c.vig then flip(c.vig.chip, on) end
 end
 
 -- (2.4) the driver's verified summon rank chip: plain grey T.Badge after the name (after Founder when there is one)
@@ -232,7 +255,7 @@ local function rankLook(c, rank)
 		rung, title = r, t
 	end
 	if not (n and title) then
-		if c.rankChip then c.rankChip:Hide() end
+		if c.rankChip and c.rankUp ~= false then c.rankUp = false c.rankChip:Hide() end
 		c.rankTitle, c.rankTipBody, c.rankRung = nil, nil, nil
 		return
 	end
@@ -251,7 +274,7 @@ local function rankLook(c, rank)
 	c.rankText = text
 	c.rankTitle = title
 	c.rankTipBody = W.Plural(n, "%d verified summon. A summon is verified when a rider who asked through Wuber arrives by it.", "%d verified summons. A summon is verified when a rider who asked through Wuber arrives by it.")
-	c.rankChip:Show()
+	if c.rankUp ~= true then c.rankUp = true c.rankChip:Show() end -- (2.8.2) cardMarks reads c.rankUp, not IsShown
 end
 
 -- (2.6.0 look) the driver's title medal (FX.TitleEmblem, the title art of the Driver rank card) right after the name,
@@ -267,7 +290,18 @@ local function medalLook(c, d)
 		c.medal = FXm.TitleEmblem(c, ROWK.medal, ROWK.medal)
 	end
 	if c.medal then
-		if id then c.medal:SetTitle(id, d.vig and not d.creator) else c.medal:Hide() end
+		-- (2.8.2) the same medal (title and gold) is not set again; c.medalUp is what the medal says after the last set
+		if id then
+			local gold = d.vig and not d.creator and true or false
+			if c.medalId ~= id or c.medalGold ~= gold then
+				c.medalId, c.medalGold = id, gold
+				c.medal:SetTitle(id, gold)
+				c.medalUp = c.medal:IsShown() and true or false
+			end
+		elseif c.medalUp ~= false then
+			c.medalId, c.medalGold, c.medalUp = nil, nil, false
+			c.medal:Hide()
+		end
 	end
 end
 
@@ -371,7 +405,7 @@ local function cardMarks(c, d)
 		c.crownMark = T.Icon(av, "crown", T.ROW.disc - 8, "gold", "OVERLAY")
 		c.crownMark:SetPoint("CENTER", av, "CENTER")
 	end
-	if c.crownMark then setShown(c.crownMark, crown and true or false) end
+	if c.crownMark then flip(c.crownMark, crown) end
 	-- a VIG (not founder) with no badge picked: the gold crown's rest frame stands in the disc
 	local vigCrown = gold and id == nil
 	if vigCrown and not c.vigCrownMark then
@@ -382,7 +416,7 @@ local function cardMarks(c, d)
 		t:SetTexCoord(2 / 512, 62 / 512, 2 / 256, 62 / 256)
 		c.vigCrownMark = t
 	end
-	if c.vigCrownMark then setShown(c.vigCrownMark, vigCrown and true or false) end
+	if c.vigCrownMark then flip(c.vigCrownMark, vigCrown) end
 	local has = id ~= nil and c.mark ~= nil
 	if has and c.markAt ~= c.mark then -- placed and shown once per badge: the picture's centre never moves
 		c.mark:ClearAllPoints()
@@ -390,8 +424,8 @@ local function cardMarks(c, d)
 		c.mark:Show()
 		c.markAt = c.mark
 	end
-	setShown(av.disc, not has)
-	setShown(av.initial, not has and not crown and not vigCrown)
+	flip(av.disc, not has)
+	flip(av.initial, not has and not crown and not vigCrown)
 	local initial = initialOf((S(d.name) and W.ShowName(S(d.name), "driver", "as")) or (S(d.service) and W.ShowService(S(d.service), S(d.name))) or d.who)
 	if av.initialShown ~= initial then
 		av.initialShown = initial
@@ -404,8 +438,8 @@ local function cardMarks(c, d)
 	-- column: the price, the heart and the chevron stand together at the row's middle, as wide as they are.
 	local chip = (d.creator and c.royal and c.royal.chip) or nil
 	local vchip = (d.vig and c.vig and c.vig.chip) or nil
-	local rchip = (c.rankChip and c.rankChip:IsShown()) and c.rankChip or nil
-	local medal = (c.medal and c.medal:IsShown()) and c.medal or nil
+	local rchip = (c.rankChip and c.rankUp == true) and c.rankChip or nil
+	local medal = (c.medal and c.medalUp == true) and c.medal or nil
 	local mw = medal and ROWK.medal + ROWK.gap or 0
 	local block = c.blockW or 0 -- [shield] price, heart
 	-- (the game's own width of the name, in the client's font: Inter's table is too narrow for Korean and Chinese fonts)
@@ -437,7 +471,10 @@ local function cardMarks(c, d)
 	c.priceOnLine = onLine
 	c.priceStacked = stack
 	c.rightW = (onLine or stack) and ROWK.chev or (block + ROWK.gap + ROWK.chev)
-	c.rightFrame:SetWidth(c.rightW)
+	if c.rightWSet ~= c.rightW then -- (2.8.2) the holder's width is written when it changes (Forms writes this same width)
+		c.rightWSet = c.rightW
+		c.rightFrame:SetWidth(c.rightW)
+	end
 	local pbox = nil
 	if stack then
 		pbox = c.priceBox
@@ -445,45 +482,43 @@ local function cardMarks(c, d)
 			pbox = CreateFrame("Frame", nil, c)
 			c.priceBox = pbox
 		end
-		pbox:SetSize(block, ROWK.heart)
-		pbox:Show()
+		if pbox.boxW ~= block then pbox.boxW = block pbox:SetSize(block, ROWK.heart) end
+		flip(pbox, true)
 		T.PlaceOnce(c.heart, "RIGHT", pbox, "RIGHT", 0, 0)
 	elseif onLine then
 		T.PlaceOnce(c.heart, "RIGHT", c.title, "LEFT", roomA, 0)
 	else
 		T.PlaceOnce(c.heart, "RIGHT", c.rightFrame, "RIGHT", -(ROWK.chev + ROWK.gap), 0)
 	end
-	if not stack and c.priceBox then c.priceBox:Hide() end
+	if not stack and c.priceBox then flip(c.priceBox, false) end
 	c.below = nil
-	if c.belowBox then c.belowBox:Hide() end
 	local avail = roomFor(c.rightW) - (onLine and (ROWK.lead + block) or 0)
 	local used = tw
 	local chipBelow, vchipBelow, rchipBelow, medalBelow = false, false, false, false
+	-- (2.8.2) a mark that stands on the name's line is anchored by put (written once); one that goes under the words is
+	-- anchored in the box below (put again) or, when it is alone down there, by the card's layout
 	if medal then
-		medal:ClearAllPoints()
 		if used + mw <= avail then
-			medal:SetPoint("LEFT", c.title, "LEFT", used + ROWK.gap, 0)
+			put(c, medal, "LEFT", c.title, "LEFT", used + ROWK.gap, 0)
 			used = used + mw
 		else
 			medalBelow = true
 		end
 	end
 	if chip then
-		chip:ClearAllPoints()
 		if not medalBelow and used + cw <= avail then
-			chip:SetPoint("LEFT", c.title, "LEFT", used + ROWK.gap, 0)
+			put(c, chip, "LEFT", c.title, "LEFT", used + ROWK.gap, 0)
 			used = used + cw
 		else
 			chipBelow = true
 		end
 	end
 	if vchip then
-		vchip:ClearAllPoints()
 		if not medalBelow and not chipBelow and used + vw <= avail then
 			if chip then
-				vchip:SetPoint("LEFT", chip, "RIGHT", ROWK.gap, 0)
+				put(c, vchip, "LEFT", chip, "RIGHT", ROWK.gap, 0)
 			else
-				vchip:SetPoint("LEFT", c.title, "LEFT", used + ROWK.gap, 0)
+				put(c, vchip, "LEFT", c.title, "LEFT", used + ROWK.gap, 0)
 			end
 			used = used + vw
 		else
@@ -491,20 +526,19 @@ local function cardMarks(c, d)
 		end
 	end
 	if rchip then
-		rchip:ClearAllPoints()
 		if not chipBelow and not vchipBelow and not medalBelow and used + rw <= avail then
 			if vchip then
-				rchip:SetPoint("LEFT", vchip, "RIGHT", ROWK.gap, 0)
+				put(c, rchip, "LEFT", vchip, "RIGHT", ROWK.gap, 0)
 			elseif chip then
-				rchip:SetPoint("LEFT", chip, "RIGHT", ROWK.gap, 0)
+				put(c, rchip, "LEFT", chip, "RIGHT", ROWK.gap, 0)
 			else
-				rchip:SetPoint("LEFT", c.title, "LEFT", used + ROWK.gap, 0)
+				put(c, rchip, "LEFT", c.title, "LEFT", used + ROWK.gap, 0)
 			end
 		else
 			rchipBelow = true
 		end
 	end
-	local items = {}
+	local items, boxOn = {}, false
 	if medalBelow then items[#items + 1] = medal end
 	if chipBelow then items[#items + 1] = chip end
 	if vchipBelow then items[#items + 1] = vchip end
@@ -517,33 +551,38 @@ local function cardMarks(c, d)
 			c.belowBox = box
 		end
 		local maxW = roomFor(c.rightW)
-		local function wOf(it) return N(it:GetWidth()) or 60 end
-		local function hOf(it) return N(it:GetHeight()) or 18 end
-		local total = 0
-		for i, it in ipairs(items) do total = total + wOf(it) + (i > 1 and ROWK.gap or 0) end
+		-- (2.8.2) each part's width is read once (it was read twice), its height once
+		local ws, total = {}, 0
+		for i, it in ipairs(items) do
+			ws[i] = N(it:GetWidth()) or 60
+			total = total + ws[i] + (i > 1 and ROWK.gap or 0)
+		end
 		local side = total <= maxW
 		local prev = items[1]
-		prev:ClearAllPoints()
-		prev:SetPoint("TOPLEFT", box, "TOPLEFT", 0, 0)
-		local bw, bh = wOf(prev), hOf(prev)
+		put(c, prev, "TOPLEFT", box, "TOPLEFT", 0, 0)
+		local bw, bh = ws[1], N(prev:GetHeight()) or 18
 		for i = 2, #items do
 			local it = items[i]
-			it:ClearAllPoints()
+			local ih = N(it:GetHeight()) or 18
 			if side then
-				it:SetPoint("LEFT", prev, "RIGHT", ROWK.gap, 0)
-				bw, bh = bw + ROWK.gap + wOf(it), math.max(bh, hOf(it))
+				put(c, it, "LEFT", prev, "RIGHT", ROWK.gap, 0)
+				bw, bh = bw + ROWK.gap + ws[i], math.max(bh, ih)
 			else
-				it:SetPoint("TOPLEFT", prev, "BOTTOMLEFT", 0, -4)
-				bw, bh = math.max(bw, wOf(it)), bh + 4 + hOf(it)
+				put(c, it, "TOPLEFT", prev, "BOTTOMLEFT", 0, -4)
+				bw, bh = math.max(bw, ws[i]), bh + 4 + ih
 			end
 			prev = it
 		end
-		box:SetSize(bw, bh)
-		box:Show()
+		if box.boxW ~= bw or box.boxH ~= bh then box.boxW, box.boxH = bw, bh box:SetSize(bw, bh) end
+		boxOn = true
 		c.below = box
 	elseif #items == 1 then
-		c.below = items[1]
+		-- alone under the words: the card's layout anchors it, so what put wrote is forgotten (and cleared once)
+		local it = items[1]
+		if c.anch and c.anch[it] then c.anch[it] = nil it:ClearAllPoints() end
+		c.below = it
 	end
+	if c.belowBox then flip(c.belowBox, boxOn) end
 end
 
 -- PvP near the summon spot: the driver's beacon (D field 18, kept by Net on the
@@ -604,6 +643,7 @@ local function shieldChip(c, level)
 		local ww = math.ceil(math.max(N(T.MeasureText(W.L["Danger"], "sub", "bold")) or 0, N(sh.word:GetStringWidth()) or 0) * 1.04) + 2
 		sh.word:SetWidth(ww)
 		sh:SetSize(21 + ww, 18)
+		c.shieldW = 21 + ww -- (2.8.2) the size never changes: fillCard reads this, not GetWidth
 		overCard(sh, c) -- takes the mouse for its tooltip, passes hover and clicks to the card
 		T.Tip(sh, W.L["Danger at the landing spot"], function()
 			local _, body = UI.DangerLine(c.dangerLevel, c.dangerSecs, c.short)
@@ -699,7 +739,8 @@ local function fillCard(c, d, glow, hold)
 	if gz then
 		c.subText = c.subText .. " · " .. string.format(GF.DRAFT_WORDS.card, gz)
 	end
-	local p = money(d.price)
+	-- (2.8.2) a driver whose guild rides are on the house, and we are in that guild: those words, never the gold
+	local p = (type(W.GuildRideWith) == "function" and W.GuildRideWith(d)) and W.L["On the house (guild)"] or money(d.price)
 	-- the row's own SetValue would stop at once (valueText already says p) and leave the price blank: write the words raw
 	c.valueText = p
 	local pw = math.ceil(N(T.MeasureText(p, T.ROW.title, "bold")) or 40) + 2
@@ -717,13 +758,17 @@ local function fillCard(c, d, glow, hold)
 	c.glowLevel = glow or 0 -- (kept for callers: nothing glows)
 	c.dangerLevel, c.dangerSecs = UI.DangerOf(d)
 	shieldChip(c, c.dangerLevel)
-	c.blockW = pw + ROWK.price + ROWK.heart + (c.dangerLevel >= 1 and c.shield:GetWidth() + ROWK.shield or 0)
+	c.blockW = pw + ROWK.price + ROWK.heart + (c.dangerLevel >= 1 and c.shieldW + ROWK.shield or 0)
 	creatorLook(c, d.creator)
 	vigLook(c, d.vig)
 	rankLook(c, d.rank)
 	medalLook(c, d)
 	cardMarks(c, d)
-	c:SetAlpha(c.disabled and ROWK.paused or 1)
+	local alpha = c.disabled and ROWK.paused or 1
+	if c.alphaSet ~= alpha then -- (2.8.2) written when it changes; Home's fade-ins say so when they move it (c.alphaSet)
+		c.alphaSet = alpha
+		c:SetAlpha(alpha)
+	end
 	c.view = d
 	if not hold then c.group:Layout() end
 end

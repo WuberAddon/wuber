@@ -825,6 +825,12 @@ D.screens.note = function(parent)
 	s.facts:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -2)
 	s.facts:SetWidth(320)
 	T.Lines(s.facts, 2) -- (#81) the tip words may take a second line; the note box sits one line lower
+	-- (the line is cut at two lines in a longer language: hovering it reads all of it)
+	s.factsTip = CreateFrame("Frame", nil, b)
+	s.factsTip:SetPoint("TOPLEFT", s.facts, "TOPLEFT", 0, 0)
+	s.factsTip:SetSize(320, 30)
+	s.factsTip:EnableMouse(true)
+	T.Tip(s.factsTip, function() return shown(s.name) end, function() return factsText(s.name) end)
 	s.field = T.Field(b, 320, 92, { multi = true, max = 200, size = "sub",
 		placeholder = W.L["Anything you want to remember (200 letters)"], onChange = function(t) s.cap(t) end })
 	s.cap = capNote(s.field)
@@ -934,6 +940,11 @@ local function buildSide(p)
 	p.facts:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -34)
 	p.facts:SetWidth(SIDE_W)
 	T.Lines(p.facts, 2) -- (playtest) the tip words may take a second line
+	p.factsTip = CreateFrame("Frame", nil, c) -- (the whole line, when it is cut at two: as the Note sheet's)
+	p.factsTip:SetPoint("TOPLEFT", p.facts, "TOPLEFT", 0, 0)
+	p.factsTip:SetSize(SIDE_W, 30)
+	p.factsTip:EnableMouse(true)
+	T.Tip(p.factsTip, function() return shown(p.name) end, function() return p.name and factsText(p.name) or "" end)
 	p.field = T.Field(c, SIDE_W, 110, { multi = true, max = 200, size = "sub",
 		placeholder = W.L["Anything you want to remember (200 letters)"], onChange = function(t) p.cap(t) end })
 	p.cap = capNote(p.field)
@@ -954,6 +965,7 @@ local function buildSide(p)
 	p.app = T.Text(c, "caption", "muted", "LEFT", "medium")
 	p.app:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -278)
 	p.app:SetWidth(SIDE_W)
+	D.WrapLines(p.app, 2) -- (the line takes a second line in a longer language; paintSide moves what is under it)
 	-- the Invite to Wuber action, as the queue row's pill (D.ToggleGetApp), for a rider in the queue
 	p.invite = T.Pill(c, W.L["Invite to Wuber"], "dark", SIDE_W, 36)
 	p.invite:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -278)
@@ -1008,7 +1020,7 @@ end
 -- the right pane for one customer (name), or its empty state (nil)
 local function paintSide(p, name)
 	local has = name ~= nil
-	for _, f in ipairs({ p.title, p.facts, p.field, p.save, p.gift, p.privacy }) do setShown(f, has) end
+	for _, f in ipairs({ p.title, p.facts, p.factsTip, p.field, p.save, p.gift, p.privacy }) do setShown(f, has) end
 	setShown(p.none, not has)
 	local hasServe = serveLook(p.serve, has and name or nil)
 	local hasBlock, isBlk = blockLook(p.block, p.blocked, has and name or nil)
@@ -1041,7 +1053,7 @@ local function paintSide(p, name)
 	elseif why ~= nil then
 		p.app:ClearAllPoints()
 		p.app:SetPoint("TOPLEFT", p.content, "TOPLEFT", PAD, -y)
-		y = y + 24
+		y = y + math.max(24, math.ceil(tonumber(p.app:GetStringHeight()) or 0) + 10)
 	end
 	y = y + CP.paintBlock(p, p.content, name, PAD, y, 36)
 	if hasServe then
@@ -1160,14 +1172,19 @@ local CUE_CLEAR = 30 -- the cue's height plus its gap: a row reaching into it is
 local function scrollCue(s)
 	local sc = s.scroll
 	local lvl = (N(sc:GetFrameLevel()) or 1) + CUE_LIFT
-	if N(s.cue:GetFrameLevel()) ~= lvl then s.cue:SetFrameLevel(lvl) end
+	-- (2.8.2) the level this file set last is the level it has (the cue is set nowhere else); the list's own level is still asked
+	if s.cueLevel ~= lvl then
+		s.cueLevel = lvl
+		s.cue:SetFrameLevel(lvl)
+	end
 	local max, off = N(sc.max) or 0, N(sc.offset) or 0
 	local below = 0
 	local edge = off + (s.contentH or 0) - max -- the view's bottom, in content px
 	local cueOn = max - off > 1
 	for i = 1, s.rowsShown or 0 do
 		local row = s.pool.list[i]
-		local cut = cueOn and (row and row.top or 46 + (i - 1) * ROW_H) + (row and N(row:GetHeight()) or ROW_H - 6) > edge - CUE_CLEAR + 0.5
+		-- (2.8.2) row.h is the height paintCust set: no ask of the game
+		local cut = cueOn and (row and row.top or 46 + (i - 1) * ROW_H) + (row and row.h or ROW_H - 6) > edge - CUE_CLEAR + 0.5
 		if cut then below = below + 1 end
 		-- a row that would peek out under the "Scroll for N more" pill is hidden whole
 		if row and row.SetAlpha and row.cutAlpha ~= (cut and 0 or 1) then
@@ -1176,18 +1193,53 @@ local function scrollCue(s)
 			row:EnableMouse(not cut)
 		end
 	end
-	setShown(s.cue, below > 0)
+	-- (2.8.2) shown or hidden only when the answer changes (this file is the only one that shows or hides the cue)
+	if s.cueOn ~= (below > 0) then
+		s.cueOn = below > 0
+		setShown(s.cue, s.cueOn)
+	end
 	if below < 1 then return end
 	local text = W.Lf("Scroll for %d more", below)
-	if s.cue.label:GetText() ~= text then
+	if s.cueText ~= text then
+		s.cueText = text
 		s.cue.label:SetText(text)
 		local width = T.TextWidth(s.cue.label, text)
 		s.cue:SetWidth(math.floor((width > 0 and width or #text * 6) + 24))
 	end
 end
 
+-- (2.8.2) what a row was last painted from: the facts it shows (raw, so the sub text is not built to find out), and
+-- what the drawing depends on that is not in them: the font set (Inter or the client's), each label's base size, the
+-- drawn size, the fit margin, the words of the language, the name as the stream setting shows it, the place and
+-- day as written. A row whose facts and drawing are all the same is left alone. One scratch list for all rows.
+local look, LOOKS = {}, 24
+local function lookOf(r, e, blk, hasCoupon)
+	look[1], look[2], look[3], look[4], look[5] = e.rides, e.name, shown(e.name), blk ~= nil, e.last
+	look[6], look[7], look[8], look[9], look[10] = e.place, e.note, e.mail, hasCoupon, N(e.gift) ~= nil
+	look[11], look[12], look[13], look[14], look[15] = T.poppins, r.name.wuberBase, r.sub.wuberBase, r.rides.wuberBase, T.DrawnSize("caption")
+	look[16], look[17], look[18], look[19], look[20] = T.FIT and T.FIT.margin, W.L["Blocked"], W.L["last %s"], W.L["no rides yet"], dayText(e.last)
+	look[21], look[22], look[23], look[24] = S(e.place) and W.PlaceLabel(S(e.place)) or nil, r.sub.wuberText, r.name.wuberText, r.rides.wuberText
+end
+local function sameLook(r)
+	local was = r.look
+	if not was then return false end
+	for i = 1, LOOKS do
+		if was[i] ~= look[i] then return false end
+	end
+	return true
+end
+local function keepLook(r)
+	local was = r.look
+	if not was then was = {} r.look = was end
+	for i = 1, LOOKS do was[i] = look[i] end
+end
+
 local function paintCust(r, e)
 	r.e = e
+	local blk0 = blockOf(e.name)
+	local coupon0 = e.coupon == "available" or dr("CouponState", e.name) == "available"
+	lookOf(r, e, blk0, coupon0)
+	if r.h and sameLook(r) then return end
 	local ridesText = (N(e.rides) or 0) > 0 and W.Plural(e.rides, "%d ride", "%d rides") or ""
 	r.rides:SetText(ridesText)
 	local rw = 0
@@ -1257,10 +1309,14 @@ local function paintCust(r, e)
 	elseif r.coupon then
 		r.coupon:Hide()
 	end
-	r:SetHeight(ROW_H - 6 + subH - SUB_LINE + cpH)
+	local h = ROW_H - 6 + subH - SUB_LINE + cpH
+	if r.h ~= h then r:SetHeight(h) end
+	r.h = h -- the height this file gave the row (nothing else sizes it): update and scrollCue read it, they do not ask the game
 	setShown(r.gift, N(e.gift) ~= nil)
 	setShown(r.note, S(e.note) ~= nil)
 	r:Show()
+	lookOf(r, e, blk0, coupon0) -- what the labels hold now (the fit may have changed the sub's text)
+	keepLook(r)
 end
 
 D.screens.customers = function(parent)
@@ -1317,10 +1373,11 @@ D.screens.customers = function(parent)
 		if not okC then W.Error("drive customers cue", err) end
 	end)
 	function s.update()
-		local list = dr("Customers", s.search:Text()) or {}
+		local query = s.search:Text() -- (2.8.2) asked once
+		local list = dr("Customers", query) or {}
 		local n = math.min(#list, LIST_MAX)
 		local y = 46
-		local typed = W.Clean(S(s.search:Text()) or "", 24)
+		local typed = W.Clean(S(query) or "", 24)
 		local tk = (#typed >= 2 and #typed <= 24) and W.Key(typed) or nil
 		local exact = false
 		if tk then
@@ -1329,13 +1386,20 @@ D.screens.customers = function(parent)
 			end
 		end
 		local showNew = tk ~= nil and tk ~= W.myKey and not exact
-		setShown(s.newCard, showNew)
+		-- (2.8.2) shown, hidden and placed only when that changes (this file is the only one that does it)
+		if s.newOn ~= showNew then
+			s.newOn = showNew
+			setShown(s.newCard, showNew)
+		end
 		if showNew then
 			s.newCard.targetName = typed
 			s.newCard.name:SetText(typed)
 			T.Fit(s.newCard.name)
-			s.newCard:ClearAllPoints()
-			s.newCard:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+			if s.newCard.atY ~= y then
+				s.newCard.atY = y
+				s.newCard:ClearAllPoints()
+				s.newCard:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+			end
 			y = y + 54
 		end
 		local wide = isWide()
@@ -1349,22 +1413,35 @@ D.screens.customers = function(parent)
 			local r = s.pool.get(i)
 			paintCust(r, list[i])
 			r.picked = wide and list[i].name == s.picked or nil
-			r.bg:SetColor(r.picked and "raised" or "card")
-			r:ClearAllPoints()
-			r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+			-- (2.8.2) the colour the fill holds now is asked of the fill itself (a hover or a press sets it too), not of a flag
+			local tone = r.picked and "raised" or "card"
+			if r.bg.colour ~= tone then r.bg:SetColor(tone) end
+			if r.top ~= y or not r.placed then
+				r.placed = true
+				r:ClearAllPoints()
+				r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+			end
 			r.top = y -- (2.4 fix round 3) a row with a wrapped note is taller: scrollCue reads this
-			y = y + (N(r:GetHeight()) or ROW_H - 6) + 6
+			y = y + (r.h or ROW_H - 6) + 6
 		end
 		s.pool.hideFrom(n)
-		local filtered = S(s.search:Text()) ~= nil
-		setShown(s.empty, #list == 0)
+		-- a row that is hidden is painted from nothing the next time it shows
+		for i = n + 1, #s.pool.list do s.pool.list[i].look, s.pool.list[i].placed = nil, nil end
+		local filtered = S(query) ~= nil
+		if s.emptyOn ~= (#list == 0) then
+			s.emptyOn = #list == 0
+			setShown(s.empty, s.emptyOn)
+		end
 		if #list == 0 then
 			s.empty:ClearAllPoints()
 			s.empty:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -(y + 2))
 			s.empty:SetText(filtered and W.L["Nobody by that name."] or W.L["Nobody yet. Riders who pay you show here, the latest first, with your notes and gifts."])
 			y = y + (s.empty.paraH or 20)
 		end
-		setShown(s.more, #list > n)
+		if s.moreOn ~= (#list > n) then
+			s.moreOn = #list > n
+			setShown(s.more, s.moreOn)
+		end
 		if #list > n then
 			s.more:ClearAllPoints()
 			s.more:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)

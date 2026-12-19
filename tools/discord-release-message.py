@@ -82,11 +82,13 @@ def lead_in(text):
     if m and (m.group(2) or re.search(r"[:.?!]$", m.group(1).strip())):
         part = m.group(1).strip()
         part = part[:-1] if part.endswith(":") else cut_at_colon(part)
-    else:
-        first = re.split(r"(?<=[.!?])\s", text, 1)[0]     # split before taking the bold out: "**Where to?** says" is one sentence
-        part = cut_at_colon(re.sub(r"\*\*(.+?)\*\*", r"\1", first))
-    part = AUDIENCE.sub("", part).strip().rstrip(".:,;").strip()
-    return part
+        part = AUDIENCE.sub("", part).strip().rstrip(".:,;").strip()
+        if not AUDIENCE_ONLY.match(part):
+            return part
+        # (only the audience word is bold: "**Drivers:** add a friend" falls through to its first sentence)
+    first = re.split(r"(?<=[.!?])\s", text, 1)[0]     # split before taking the bold out: "**Where to?** says" is one sentence
+    part = cut_at_colon(re.sub(r"\*\*(.+?)\*\*", r"\1", first))
+    return AUDIENCE.sub("", part).strip().rstrip(".:,;").strip()
 
 
 def parse(body, name):

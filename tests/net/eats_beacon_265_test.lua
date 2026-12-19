@@ -89,7 +89,7 @@ local GATE = {
 	D = { rider = false, driver = true },
 	X = { rider = false, driver = true },
 	Q = { rider = false, driver = false },
-	U = { rider = false, driver = false }, -- 2.8.1 BALLER MODE: whisper reaches driver; channel held by Net.ChannelSlots.maySend
+	U = { rider = false, driver = false }, -- BALLER shades: a U with no flag stays off; one with its flag goes in the side window (baller_mode_test)
 	H = { rider = true, driver = true },
 	W = { rider = true, driver = true },
 	E = { rider = true, driver = true },

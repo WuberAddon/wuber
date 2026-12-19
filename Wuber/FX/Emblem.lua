@@ -37,7 +37,8 @@
 --
 --   W.Emblem.Kind(key), .Added(unit), .Removed(unit), .Sweep(), .ReleaseAll(), .Count(), .Look(),
 --   .SetLook(n), .Preview(on, kind), .Previewing(), .Status(), .Command(text), .Active(), .Mine(),
---   .SelfHolder(), .LOOKS, .ATLAS, .FrameCoords(i), .Colour(kind)
+--   .SelfHolder(), .LOOKS, .ATLAS, .FrameCoords(i), .Colour(kind), .PlateBottom(key), .PlateTop(key) (2.8.2: the
+--   over-head stack, FX.Nameplates P.StackBottom)
 --   W.EmblemHeard(nameOrKey, flag)   a heard message's hide flag ("0": hidden; anything else: shown)
 --   W.EmblemFlag()                   "0" when I am a Pioneer who hid my emblem, else nil
 
@@ -52,9 +53,6 @@ W.Emblem = E
 local MEDIA = "Interface\\AddOns\\Wuber\\Media\\"
 local MAX_FRAMES = 6
 local GAP = 2               -- px between the plate's top and the emblem
-local BADGE_LIFT = 28       -- over a driver's badge (26 px + its gap)
-local MOO_LIFT = 40         -- the crown's own lift over Moo's cow (FX.Nameplates MOO_LIFT)
-local CROWN_LIFT = 50       -- over a founder's crown (46 px + its gap; only in the preview)
 local PREVIEW_SECS = 120
 local HEARD_TTL = 6 * 3600  -- s: a heard "emblem off" is forgotten after this
 local TICK = 1 / 30         -- s: the spin's frame step
@@ -306,6 +304,7 @@ local function dress(h, kind, key)
 	local L = E.LOOKS[look()]
 	h.kind, h.look = kind, look()
 	h.speed = L.spin
+	h.stackSize = L.size -- (FX.Nameplates stacks the BALLER shades over it)
 	h:SetSize(L.size, L.size)
 	h.halo:SetSize(L.size * L.glow, L.size * L.glow)
 	h:SetAlpha(L.alpha)
@@ -343,16 +342,27 @@ end
 
 local function plates() return W.Plates end
 
+-- (2.8.2) The emblem's bottom on this key's plate: above the crown or badge there (FX.Nameplates' one over-head stack,
+-- P.StackBottom: nothing under it when "Badges over heads" is off), plus the look's own lift. The BALLER shades go
+-- above E.PlateTop.
+function E.PlateBottom(key)
+	local P = plates()
+	local base = P and type(P.StackBottom) == "function" and W.Num(P.StackBottom(key, "emblem")) or 0
+	return GAP + E.LOOKS[look()].lift + base
+end
+
+-- The top of the emblem a key's plate shows (px above the plate's top), or nil when it shows none there.
+function E.PlateTop(key)
+	if not key or listsEmpty() or not wanted() or W.InInstance() or not E.Kind(key) then return nil end
+	return E.PlateBottom(key) + E.LOOKS[look()].size
+end
+
 local function place(h, plate, key)
 	h:ClearAllPoints()
 	if not pcall(h.SetParent, h, plate) then pcall(h.SetParent, h, UIParent) end
 	call(h, "SetScale", 1)
-	local P = plates()
-	local under = P and P.LookFor and P.LookFor(key) -- a badge (or, in the preview, a crown) sits on the plate: go above it
-	if W.db and W.db.plates == false then under = nil end -- crowns and badges off: nothing is drawn there, so nothing to clear
-	local lift = (under == "crown" and CROWN_LIFT) or (under and BADGE_LIFT) or 0
-	if under == "crown" and P.MooLoaded and P.MooLoaded() then lift = lift + MOO_LIFT end -- the crown itself sits above Moo's cow
-	h:SetPoint("BOTTOM", plate, "TOP", 0, GAP + E.LOOKS[look()].lift + lift)
+	h.lift = E.PlateBottom(key)
+	h:SetPoint("BOTTOM", plate, "TOP", 0, h.lift)
 end
 
 local function blocked() return not wanted() or W.InInstance() end
@@ -432,8 +442,8 @@ local function placeSelf()
 	local up = 40 + E.LOOKS[look()].lift
 	if api(IsMounted) == true then up = up + 22 end
 	local P = plates()
-	local crown = preview.on and P and P.SelfCrown and P.SelfCrown()
-	if crown and crown:IsShown() then -- a founder's own crown is over the head: the preview sits above it (crown is 46 high)
+	local crown = P and P.SelfCrown and P.SelfCrown()
+	if crown and crown:IsShown() then -- (2.8.2) your own crown (a founder's preview, a VIG Pioneer's own) is over the head: the emblem sits above it (crown is 46 high)
 		local _, _, _, _, cy = crown:GetPoint(1)
 		cy = W.Num(cy)
 		if cy then up = math.max(up, cy + 46 + E.LOOKS[look()].lift) end
@@ -492,6 +502,7 @@ function E.Sweep()
 			local kind, key = kindForUnit(unit)
 			local P = plates()
 			keep = (not blocked() or previewTarget(unit)) and key == h.key and kind == h.kind and h.look == look() and P and P.GetPlate and P.GetPlate(unit) == h.plate
+				and h.lift == E.PlateBottom(key) -- (2.8.2) a crown or badge came or went under it: placed again
 		end
 		if not keep then drop(unit) end
 	end

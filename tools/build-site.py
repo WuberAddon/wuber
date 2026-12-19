@@ -637,7 +637,8 @@ def main(argv):
             write(os.path.join(out, meta["path"], "index.html"), redirect_page(meta, cfg))
             continue
         write(os.path.join(out, meta["path"], "index.html"), render(meta, cfg, tpl))
-        sitemap.append((base + meta["path"], meta["modified"], meta.get("priority", "0.6")))
+        if meta.get("sitemap", True) and "noindex" not in meta.get("robots", ""):
+            sitemap.append((base + meta["path"], meta["modified"], meta.get("priority", "0.6")))
     sitemap.sort(key=lambda x: (x[0] != base, x[0]))
     write(os.path.join(out, "sitemap.xml"), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n%s\n</urlset>\n' % "\n".join(
         "  <url><loc>%s</loc><lastmod>%s</lastmod><priority>%s</priority></url>" % (html.escape(u), d, pr) for u, d, pr in sitemap))

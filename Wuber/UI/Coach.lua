@@ -426,6 +426,28 @@ W.Listen("MAYOPEN_CLOSED", function()
 	end
 end)
 
+-- (2.8.2) a Wuber Eats offer or order went live while a first-session card is up: it goes away for now (never "done")
+-- and comes back once nothing is live (UI.MayOpen holds both while UI.EatsLive())
+W.Listen("EATS", function(what)
+	if what ~= "offer" and what ~= "order" and what ~= "accepted" then return end
+	if not (type(UI.EatsLive) == "function" and UI.EatsLive()) then return end
+	if ui.coaching then
+		stopCoachForNow()
+		UI.WhenMayOpen("coach", function() UI.MaybeCoach() end, { key = "coach", every = 1, max = 3600 })
+	end
+	local b = ui.frontDoor
+	if b and b:IsShown() then
+		stopFrontDoorForNow()
+		if not ui.frontDoorRetry then
+			ui.frontDoorRetry = true
+			UI.WhenMayOpen("frontDoor", function()
+				ui.frontDoorRetry = false
+				maybeFrontDoor()
+			end, { key = "frontDoor", every = 1, max = 3600 })
+		end
+	end
+end)
+
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.maybeCoach = maybeCoach
 Mod.stopCoachForNow = stopCoachForNow

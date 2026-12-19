@@ -224,9 +224,30 @@ local SIGNAL_TIP = W.LWords(function() return {
 	[4] = W.L["On Wuber's network with drivers online. Full bars."],
 } end)
 
-local HELPER_COLOUR = { none = "helperRed", stale = "helperAmber", ok = "helperGreen" }
+local HELPER_COLOUR = { none = "helperRed", stale = "helperAmber", elsewhere = "helperAmber", ok = "helperGreen" }
 local function helperStatus()
 	return type(W.HelperStatus) == "function" and W.HelperStatus() or "mac"
+end
+
+-- "EU-PvP Alliance" (the side in the game's own words).
+local function realmSide(rs, fac)
+	local side = fac == "A" and (S(rawget(_G, "FACTION_ALLIANCE")) or "Alliance") or (S(rawget(_G, "FACTION_HORDE")) or "Horde")
+	return rs .. " " .. side
+end
+
+-- 2.8.2: the Helper's list is loaded but is for another realm type or side (W.HelperElsewhere): say which, and what to do.
+local function elsewhereTip()
+	local e = type(W.HelperElsewhere) == "function" and W.HelperElsewhere() or nil
+	if type(e) ~= "table" or type(e.held) ~= "table" then return nil end
+	local lists = {}
+	for i = 1, #e.held do lists[#lists + 1] = realmSide(e.held[i].rs, e.held[i].fac) end
+	local have = table.concat(lists, ", ")
+	if e.rs then
+		return W.Lf("Wuber Helper is running, but its list is for %s; this character is %s.", have, realmSide(e.rs, e.fac))
+			.. "\n" .. W.L["Change it in the Helper, then type /reload."]
+	end
+	return W.Lf("Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet.", have)
+		.. "\n" .. W.L["Pick your realm type in Settings, or change it in the Helper."]
 end
 
 local function signalTip()
@@ -237,6 +258,9 @@ local function signalTip()
 		helperTip = helperTip .. "\n" .. W.L["It finds open drivers on every layer in seconds. Free for Windows."]
 		helperTip = helperTip .. "\n" .. W.L["Get it at wuber.io/helper"]
 		return helperTip
+	elseif hs == "elsewhere" then
+		local why = elsewhereTip()
+		if why then return helperTip .. "\n" .. why end
 	elseif hs == "stale" then
 		helperTip = helperTip .. "\n" .. W.L["Wuber Helper: installed, but not updating."]
 		helperTip = helperTip .. "\n" .. W.L["Make sure it is running (look for its icon by your clock), then type /reload."]

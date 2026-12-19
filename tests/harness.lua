@@ -4437,6 +4437,26 @@ function World:groupLine(fromName, text, kind, how)
 	return true
 end
 
+-- A player joins, leaves or changes guild (2.8.2 guild rides on the house): p.guild changes, the player's own client hears
+-- PLAYER_GUILD_UPDATE ("player"), and every online client of the old and the new guild (the player's own too) hears
+-- GUILD_ROSTER_UPDATE, as the game sends both when a guild's roster changes. A test may still set p.guild alone (no events).
+function World:setGuild(name, guild)
+	local p = self:player(name)
+	if not p then return false end
+	local old = p.guild
+	p.guild = guild
+	if p.client and p.client.alive then p.client:fire("PLAYER_GUILD_UPDATE", "player") end
+	local keys = {}
+	for k in pairs(self.players) do keys[#keys + 1] = k end
+	table.sort(keys) -- (a fixed order: the same run every time)
+	for _, k in ipairs(keys) do
+		local q = self.players[k]
+		local member = q == p or (old ~= nil and q.guild == old) or (guild ~= nil and q.guild == guild)
+		if member and q.client and q.client.alive then q.client:fire("GUILD_ROSTER_UPDATE", false) end
+	end
+	return true
+end
+
 -- A guild chat line ("/g", "/guild" in a macro): CHAT_MSG_GUILD to every online player with the same
 -- p.guild (a test sets w:player(name).guild = "Some Guild"). Kept in w.guildPosts { from, guild, text,
 -- how, at }. A player with no guild posts nothing (the game says "You are not in a guild.").

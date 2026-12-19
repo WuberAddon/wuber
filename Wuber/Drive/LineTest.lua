@@ -14,7 +14,7 @@
 -- nothing, invites nobody, and changes no queue, lead, customer or saved value.
 
 local _, W = ...
-local Mod = W.Module("Drive.LineTest", { "Drive.Careful", "Drive.AutoReply", "Drive.Service" })
+W.Module("Drive.LineTest", { "Drive.Careful", "Drive.AutoReply", "Drive.Service" })
 local AutoReplyMod = W.Mod("Drive.AutoReply")
 
 W.Drive = W.Drive or {}
