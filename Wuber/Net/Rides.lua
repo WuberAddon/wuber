@@ -454,12 +454,18 @@ function W.Rate(stars)
 	return true
 end
 
+-- (2.8.2) A finished BALLER ride whose tip window is still open when the rider forgets it (Done, or another screen):
+-- the +5g tip may still come in a second trade with the driver or the crew until the window ends (payRide below).
+local tipRide
+
 -- Forgets the ride (after "Done" or "Try another driver"), cancelling it first if it is
 -- still under way. Does not fire "RIDE".
 function W.ClearRide()
 	if W.RideActive() then W.CancelRide()
 	elseif booking.active then bookingStop("cancelled") end
 	booking.movedOn = {}
+	local r = W.ride
+	if type(r) == "table" and r.baller == true and not r.ballerPaid and r.ballerTipUntil then tipRide = r end
 	W.ride = nil
 	persist(nil)
 end
@@ -1274,6 +1280,7 @@ end
 -- in the fare's own trade or in a second trade inside the tip window.
 local function ballerAward(r)
 	r.ballerPaid, r.ballerTipUntil = true, nil
+	if tipRide == r then tipRide = nil end
 	if r.trip then r.trip.baller = true end -- (the tip came after the ride was kept as a trip)
 	if type(W.AwardBallerBadge) == "function" then W.Safe("baller badge", W.AwardBallerBadge) end
 	local shadesOn = not (W.db and W.db.ballerShades == false)
@@ -1300,6 +1307,7 @@ local function openTipWindow(r)
 	W.After(secs + 0.5, function()
 		if r.ballerTipUntil ~= untilAt or r.ballerPaid or not r.baller then return end
 		r.ballerTipUntil = nil
+		if tipRide == r then tipRide = nil end
 		if W.ride == r or not (W.ride and W.ride.baller) then
 			clearBaller(r)
 		else
@@ -1309,10 +1317,13 @@ local function openTipWindow(r)
 	end)
 end
 
--- The ride a trade may pay: the active ride, or (2.8.2) a finished one whose BALLER tip window is open.
+-- The ride a trade may pay: the active ride, or (2.8.2) a finished one whose BALLER tip window is open, also when
+-- the rider has already pressed Done (tipRide: forgotten, never saved or shown again, only its tip still counts).
 local function payRide()
 	local r = W.ride
 	if W.RideActive() or tipOpen(r) then return r end
+	if tipOpen(tipRide) then return tipRide end
+	tipRide = nil
 	return nil
 end
 
@@ -1336,7 +1347,7 @@ W.On("TRADE_SHOW", function()
 		-- (2.8.2) the BALLER tip's own trade, after the ride: only with the driver or the driver's crew, never anyone else
 		-- (nor a trade the game does not say who it is with)
 		r.moneyBefore = W.RideTrader(r, W.UnitName("npc")) and money() or nil
-		persist(r)
+		if r == W.ride then persist(r) end -- (a ride the rider already forgot is never saved again)
 		return
 	end
 	if W.TradePartnerOK() == false then
@@ -1363,7 +1374,7 @@ W.On("TRADE_ACCEPT_UPDATE", function(mine, theirs)
 		r.tradeBothAt = now()
 		r.tradeComplete = true
 		r.tradeCompleteAt = clock()
-		persist(r)
+		if r == W.ride then persist(r) end
 	end
 end)
 
@@ -1394,7 +1405,7 @@ local function countPaid(r)
 			end
 		end
 		if tipTrade then
-			fireRide(r)
+			if r == W.ride then fireRide(r) end -- (a forgotten ride stays forgotten: no "RIDE" for it)
 		elseif (RANK[r.state] or 0) >= RANK.arrived then advance(r, "done") else fireRide(r) end
 	else
 		fireRide(r) -- part paid: the pay strip shows what is left
@@ -1418,7 +1429,7 @@ local function riderTradeLine(a, b)
 		r.tradeDoneAt = now()
 		r.tradeComplete = true
 		r.tradeCompleteAt = clock()
-		persist(r)
+		if r == W.ride then persist(r) end
 		if r.moneyBefore and r.tradeClosedAt and now() - r.tradeClosedAt <= 5 then
 			-- the window closed first: count it now, or when the purse changes (3 s)
 			if not countPaid(r) then r.moneyUntil = now() + 3 end
