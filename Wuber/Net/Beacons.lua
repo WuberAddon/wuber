@@ -243,6 +243,11 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	-- 2.7.2: field 28 = riders ahead while open (1 or 2; absent or out of range: nil)
 	local ahead = (f[28] or ""):match("^%d+$") and W.Int(f[28]) or nil
 	d.ahead = (d.state == "open" and ahead and ahead >= 1 and ahead <= 2) and ahead or nil
+	-- 2.9.0: field 30 = GLOW UP, one character ("1".."9" bars, "X" SUPERNOVA, "0" switched off); absent (an older driver,
+	-- nothing lit) or anything else: nil. The tier is worked out once here, not per repaint.
+	local glow = f[30]
+	d.glow = type(glow) == "string" and glow:match("^[0-9X]$") or nil
+	d.glowTier = d.glow and (d.glow == "0" and 0 or W.GlowTier(d.glow)) or nil
 	d.ruleset = theirs or W.Ruleset()
 	if d.ver then
 		fb.direct[key] = { name = name, at = d.heard, ruleset = d.ruleset }
@@ -516,6 +521,9 @@ local function normaliseBeacon(b, out)
 	out.seats = localInt(pick(b, "seats", 9)) and clamp(localInt(pick(b, "seats", 9)), 0, 40) or nil -- (a driver addon that gives none: unknown, field 9 goes empty)
 	out.onCall = b.onCall == true or nil
 	out.ahead = localInt(plain(b.ahead)) or nil
+	-- 2.9.0: GLOW UP's one character (D field 30, Drive.Glow); a provider addon's beacon never carries one
+	local glow = plain(b.glow)
+	out.glow = (not W.provider) and type(glow) == "string" and glow:match("^[0-9X]$") or nil
 	return out
 end
 
@@ -572,6 +580,10 @@ local function sigWith(b, price, state)
 	sigParts[13] = b.showPass and "s" or ""
 	sigParts[14] = b.onCall and "c" or ""
 	sigParts[15] = b.ahead or ""
+	-- (2.9.0) GLOW UP's TIER, not its bars ("off" when switched off): a tier change is beaconed at once, a new bar inside a
+	-- tier rides on the next ordinary beacon
+	local glow = b.glow
+	sigParts[16] = glow == nil and "" or glow == "0" and "off" or W.GlowTier(glow)
 	return table.concat(sigParts, "|")
 end
 local function signature(b) -- position alone is not a change (a queue change is, within the 5 s gap)
@@ -663,8 +675,12 @@ local function beaconArgs(b)
 	local rs = type(W.Ruleset) == "function" and W.Ruleset() or nil
 	local rsCode = rs and RULESET_TO_CODE[rs] or nil
 	if rsCode then tail[13] = rsCode end
+	-- (2.9.0) field 30 (tail[14]) = GLOW UP, one character: "1".."9" bars, "X" SUPERNOVA, "0" switched off; not lit: absent,
+	-- so the D is byte for byte the 2.8.2 one (b.glow from Drive.Net netBeacon, DR.GlowWire)
+	local glow = b.glow
+	if type(glow) == "string" and glow:match("^[0-9X]$") then tail[14] = glow end
 	local last = 16
-	for i = 1, 13 do if tail[i] ~= nil then last = 16 + i end end
+	for i = 1, 14 do if tail[i] ~= nil then last = 16 + i end end
 	Mod.noteFull = nil
 	if tail[7] ~= nil then
 		-- the D with the note must fit in 250 bytes (AGENTS.md): else the note stays out of this beacon, every other field whole
@@ -674,7 +690,7 @@ local function beaconArgs(b)
 		if size > 250 then
 			tail[7], Mod.noteFull = nil, true
 			last = 16
-			for i = 1, 13 do if tail[i] ~= nil then last = 16 + i end end
+			for i = 1, 14 do if tail[i] ~= nil then last = 16 + i end end
 		end
 	end
 	for i = 17, last do
@@ -1265,9 +1281,10 @@ function W.GlowOf(key)
 	if key == nil then return 0, nil end
 	if key == W.myKey then
 		local DR = W.Drive
-		local info = type(DR) == "table" and type(DR.GlowInfo) == "function" and DR.GlowInfo() or nil
-		if type(info) ~= "table" then return 0, nil end
-		return info.tier or 0, info.bars
+		-- (DR.GlowTierNow makes no table: the over-head sweep asks this every 2 s; Drive.Glow missing: 0)
+		if type(DR) ~= "table" or type(DR.GlowTierNow) ~= "function" then return 0, nil end
+		local tier, bars = DR.GlowTierNow()
+		return tonumber(tier) or 0, bars
 	end
 	local d = W.drivers and W.drivers[key]
 	if type(d) ~= "table" or d.glow == nil or d.glow == "0" then return 0, nil end

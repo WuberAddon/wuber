@@ -126,6 +126,7 @@ Driver engine: service state, customer queue, raid summons, trade payment detect
 - `Wuber/Drive/Cut.lua` (`Drive.Cut`): clicker cut ledger (`DR.Cut`, `DR.CutSplit`, `DR.CutText`, `DR.CutLog`) for crew shift splits.
 - `Wuber/Drive/Raincheck.lua` (`Drive.Raincheck`): authoritative driver raincheck book (`DR.RaincheckEligible`, `DR.GiveRaincheck`, `DR.RaincheckRedeem`, `DR.Rainchecks`).
 - `Wuber/Drive/Rank.lua` (`Drive.Rank`): driver rank count from verified rider-reported summons (`DR.RankCount`, `DR.RankInfo`).
+- `Wuber/Drive/Glow.lua` (`Drive.Glow`, 2.9.0): GLOW UP, riders' tips light up their driver: counts the runner window's tipped rides from `DRIVE_PAID`, keeps the bars and the road clocks in `W.Char().glow`, fires `DRIVE_GLOW` (`DR.GlowInfo`, `DR.GlowWire`, `DR.GlowTick`, `DR.GlowTierNow`, `DR.GlowName`, `DR.GlowNext`, `DR.GlowProgress`). No UI. Beacon field 30 is built in `Net/Beacons.lua` (`W.GlowTier`, `W.GlowOf`).
 - `Wuber/Drive/Book.lua` (`Drive.Book`): driver customer book (`DR.BookEntry`, `DR.SetNote`, `DR.SetGifted`, `DR.CanGift`, `DR.GiftRide`, `DR.CustomerFacts`) with crew-window sync.
 - `Wuber/Drive/Mail.lua` (`Drive.Mail`): after-the-ride mail instructions and inbox header scan (`DR.MailLine`, `DR.MailScan`, `DR.MailNote`).
 - `Wuber/Drive/Trust.lua` (`Drive.Trust`): the driver's joined view of the player's notes on a rider (empty module so far; a later step fills it).

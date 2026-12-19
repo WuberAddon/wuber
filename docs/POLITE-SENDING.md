@@ -70,6 +70,8 @@ Every limit on what Wuber sends to other players, in plain sentences, each with 
 
 The "wuber" Q above is also shared between a player's own windows (crew, captain, own accounts): together they send one Q per name per hour, an own character is never asked, and the hour is kept over a reload or relog.
 
+GLOW UP adds no message: its bars are one character on the beacon, and only a change of tier sends the beacon early.
+
 ## Riders (what a rider sends to a driver or shares)
 
 | Limit | Constant | Value | Where |
