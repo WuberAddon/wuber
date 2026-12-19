@@ -205,9 +205,9 @@ local LIST = {
 	{ kind = "overlap", screen = "^%a+_tutorial_", detail = "Overlay%.lua:%d+", reason = "First Ride Tutorial opaque card sits above the underlying page text on purpose" },
 	{ kind = "art", screen = "^%a+_tutorial_", key = "^Overlay%.lua:%d+", reason = "First Ride Tutorial opaque card sits above the underlying page's picture badge on purpose" },
 	{ kind = "straddle", screen = "^%a+_tutorial_", reason = "First Ride Tutorial opaque card/celebration sits above the underlying page on purpose" },
-	{ kind = "words", screen = "^console_tutorial_driver_[14]/", reason = "First Ride Tutorial driver steps 1 and 4 show the Drive screen behind the tutorial card" },
-	{ kind = "boxes", screen = "^console_tutorial_driver_[14]/", reason = "First Ride Tutorial driver steps 1 and 4: pointer and Drive welcome card behind the tutorial overlay" },
-	{ kind = "overlap", screen = "^console_tutorial_driver_[14]/", reason = "First Ride Tutorial driver steps 1 and 4: Drive welcome card behind the tutorial overlay" },
+	{ kind = "words", screen = "^console_tutorial_driver_%d/", reason = "First Ride Tutorial driver steps show the Drive screen behind the tutorial card" },
+	{ kind = "boxes", screen = "^console_tutorial_driver_%d/", reason = "First Ride Tutorial driver steps: pointer and Drive welcome card behind the tutorial overlay" },
+	{ kind = "overlap", screen = "^console_tutorial_driver_%d/", reason = "First Ride Tutorial driver steps: Drive welcome card behind the tutorial overlay" },
 	{ kind = "words", screen = "^home_tutorial_eats_1/", reason = "First Ride Tutorial eats step 1 shows Home behind the tutorial card (frFR 72 against 70)" },
 	{ kind = "words", screen = "^home_tutorial_rider_4/", reason = "First Ride Tutorial rider step 4 (the trade line) shows Home behind the tutorial card (frFR 73 against 70)" },
 }

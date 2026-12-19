@@ -56,32 +56,32 @@ local function stageWords(stage)
 			status = ("%s - %s - %s"):format(W.L["Practice driver"], dest, "1g"), -- (no words of its own: not a locale key)
 			detail = W.L["No messages are sent in practice mode."],
 			button = W.L["Summon me (practice)"],
-			tipTitle = W.L["Summon me (practice)"],
-			tipText = W.L["Try the ride steps locally without sending anything."],
+			buttonTipTitle = W.L["Summon me (practice)"],
+			buttonTip = W.L["Try the ride steps locally without sending anything."],
 		}
 	elseif stage == "portal" then
 		return {
 			status = W.L["Practice portal ready"],
 			detail = ("%s -> %s"):format(W.L["Practice driver"], dest),
 			button = W.L["Click practice portal"],
-			tipTitle = W.L["Click practice portal"],
-			tipText = W.L["Step through the practice portal to arrive."],
+			buttonTipTitle = W.L["Click practice portal"],
+			buttonTip = W.L["Step through the practice portal to arrive."],
 		}
 	elseif stage == "trade" then
 		return {
 			status = W.L["Practice arrival"],
 			detail = ("%s (%s)"):format(W.L["Practice driver"], "1g"),
 			button = W.L["Trade practice driver"],
-			tipTitle = W.L["Trade practice driver"],
-			tipText = W.L["Practice finishing the ride with a local trade step."],
+			buttonTipTitle = W.L["Trade practice driver"],
+			buttonTip = W.L["Practice finishing the ride with a local trade step."],
 		}
 	end
 	return {
 		status = W.L["Practice complete!"],
 		detail = W.L["You know the whole trip now. Enjoy the ride!"],
 		button = W.L["Done"],
-		tipTitle = W.L["Done"],
-		tipText = W.L["Close the practice card."],
+		buttonTipTitle = W.L["Done"],
+		buttonTip = W.L["Close the practice card."],
 	}
 end
 
@@ -93,8 +93,8 @@ local function renderStage(card)
 	if card.action then
 		card.action:SetLabel(w.button)
 		card.action:Show()
-		card.actionTipTitle = w.tipTitle
-		card.actionTipText = w.tipText
+		card.actionTipTitle = w.buttonTipTitle
+		card.actionTipText = w.buttonTip
 	end
 	local win = ui.win
 	if win then

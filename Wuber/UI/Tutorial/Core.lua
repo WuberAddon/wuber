@@ -109,15 +109,18 @@ local function secondaryForStep(path, index)
 	if path ~= "rider" or index ~= 1 then return nil, nil, nil end
 	local cls = DataMod.PlayerClass()
 	if cls == "WARLOCK" then
-		return W.L["Drive"], W.L["Switch to the Warlock driving guide."], function()
+		local secondaryTip = W.L["Switch to the Warlock driving guide."]
+		return W.L["Drive"], secondaryTip, function()
 			UI.Tutorial.Start("driver", 1)
 		end
 	elseif cls == "MAGE" then
-		return W.L["Eats"], W.L["Switch to the Wuber Eats guide."], function()
+		local secondaryTip = W.L["Switch to the Wuber Eats guide."]
+		return W.L["Eats"], secondaryTip, function()
 			UI.Tutorial.Start("eats", 1)
 		end
 	end
-	return W.L["Practice"], W.L["Try a local practice ride with no messages sent."], function()
+	local secondaryTip = W.L["Try a local practice ride with no messages sent."]
+	return W.L["Practice"], secondaryTip, function()
 		UI.Tutorial.StartPractice()
 	end
 end
