@@ -1,6 +1,6 @@
 -- Wuber Lab (developer only, never ship): AutoLayout2.lua, the second half of the Auto check's rows for the layout check's
 -- screens (see AutoLayout.lua for what they are and how they differ from the layout check's copies): the scenes of
--- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, weekly_screens.lua, eats_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, clickers_tab_screens.lua, dec_n_screens.lua, left_early_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua, gf_b2/gf_d_screens.lua, stow_screens.lua and hide_names_screens.lua,
+-- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, weekly_screens.lua, eats_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, clickers_tab_screens.lua, dec_n_screens.lua, left_early_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua, gf_b2/gf_d_screens.lua, stow_screens.lua, hide_names_screens.lua and size_screens.lua,
 -- then pay_part (extra_screens.lua's; LAST on purpose: it leaves a ride under way, and a row after it that needs none, the tip
 -- card, would be skipped). lab/AUTO-COVERAGE.md has the table of ids.
 --
@@ -1299,9 +1299,11 @@ do
 		local streamRow = st.controls and st.controls.streamHide and st.controls.streamHide.row
 		local fxRow = st.controls and st.controls.fxWindow and st.controls.fxWindow.row
 		local markRow = st.controls and st.controls.streamMark and st.controls.streamMark.row -- (2.7.2) the login cover marker row too
+		local sizeRow = st.controls and st.controls.sizeChoice and st.controls.sizeChoice.row -- (2.9.0) the Size row, first on the page
 		local extra = ((streamRow and type(streamRow.GetHeight) == "function" and tonumber(streamRow:GetHeight())) or 0)
 			+ ((fxRow and type(fxRow.GetHeight) == "function" and tonumber(fxRow:GetHeight())) or 0)
 			+ ((markRow and type(markRow.GetHeight) == "function" and tonumber(markRow:GetHeight())) or 0)
+			+ ((sizeRow and type(sizeRow.GetHeight) == "function" and tonumber(sizeRow:GetHeight())) or 0)
 		local target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, 150 + extra))
 		st.scrollTarget = target
 		st.scroll = target
@@ -4786,6 +4788,130 @@ for _, sc in ipairs({
 		hide = function()
 			local b = tourScreen("home")
 			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/size_screens.lua: 2.9.0, the size card beside the window (rider, Warlock) and the two size rows in Settings
+-- (the tour sinks UI.MaybeSize: these call UI.Coach's own show, with the saved "asked" mark W.db.sizeAsked stubbed off for the shot)
+---------------------------------------------------------------------------
+
+do
+	local function coachOf(W)
+		local C = mod(W, "UI.Coach")
+		if type(C) == "table" and type(C.maybeSize) == "function" and type(C.hideSize) == "function" then return C end
+		return nil
+	end
+	local function hideNews(w)
+		local M = mod(w, "UI.WhatsNew")
+		if M and type(M.Hide) == "function" then pcall(M.Hide) end
+	end
+	-- the card away (not "done": the saved mark stays as it was)
+	local function hideCard(w)
+		local C = coachOf(w)
+		if C then pcall(C.hideSize, false) end
+	end
+	-- the sizes the player has now, put back by the undo if a shot changed them (it should not: nothing is clicked)
+	local function keepSizes(w)
+		local UI = w.UI
+		local size = type(UI.SizeChoice) == "function" and UI.SizeChoice() or nil
+		local drive = type(UI.DriveSizeChoice) == "function" and UI.DriveSizeChoice() or nil
+		undo(function(W)
+			local U = W.UI
+			if size and type(U.SizeChoice) == "function" and U.SizeChoice() ~= size and type(U.SetSize) == "function" then pcall(U.SetSize, size) end
+			if drive and type(U.DriveSizeChoice) == "function" and U.DriveSizeChoice() ~= drive and type(U.SetDriveSize) == "function" then pcall(U.SetDriveSize, drive) end
+		end)
+	end
+	local function showCard(w)
+		hideNews(w)
+		local C = coachOf(w)
+		if not C then return "no UI.Coach size card" end
+		undo(hideCard)
+		keepSizes(w)
+		if shotStub(w.db, "sizeAsked", nil) == false then return "no shot stub (L.PhotoKit)" end
+		if type(w.UI.state) == "table" then shotStub(w.UI.state, "coaching", false) end
+		-- one card at a time: the server-type question (UI.Bird, once a session) waits off the shot and comes back after it
+		-- (the layout check answers it before its first scene)
+		local Bd = mod(w, "UI.Bird")
+		local ask = Bd and type(Bd.RealmAskCard) == "function" and Bd.RealmAskCard()
+		if ask and ask:IsShown() and type(Bd.HideRealmAsk) == "function" then
+			pcall(Bd.HideRealmAsk, true)
+			undo(function() if not ask:IsShown() then ask:Show() end end)
+		end
+		C.maybeSize()
+		local c = type(w.UI.SizeCard) == "function" and w.UI.SizeCard()
+		if not (c and c:IsShown()) then return "the size card did not show" end
+		return true
+	end
+	local function haveCard(W)
+		return coachOf(W) and type(W.UI.SetSize) == "function" and type(W.UI.SizeCard) == "function" and haveTour("home")
+	end
+	for _, sc in ipairs({
+		{ "size_card", false, "Size card beside the window: Small / Medium / Large / Fit my screen" },
+		{ "size_card_drive", true, "Size card for a Warlock: the driving window's sizes too" },
+	}) do
+		screen({ id = sc[1], side = "rider", unfold = false, title = sc[3],
+			need = gate("the size card (UI.Coach maybeSize, UI.SetSize, the tour's home)", haveCard),
+			run = function(w)
+				local r = runOf("home")(w)
+				if r ~= true then return r end
+				shotStub(w, "IsWarlock", function() return sc[2] end)
+				return showCard(w)
+			end,
+			afterShot = function() hideCard(L.W()) end,
+			hide = function()
+				hideCard(L.W())
+				local b = tourScreen("home")
+				if b and type(b.hide) == "function" then pcall(b.hide) end
+			end })
+	end
+
+	-- a Settings row found by the search and opened, as the "What Wuber sends" row is
+	local function openRow(w, label)
+		local Find, Panel = mod(w, "UI.Settings.Find"), mod(w, "UI.Settings.Panel")
+		if not (Find and Panel) then return "no Settings search" end
+		local hit
+		for _, m in ipairs(Find.match(label:lower())) do if m.label == label then hit = m end end
+		if not hit then return "the search does not find the row " .. label end
+		Panel.openResult(hit)
+		return true
+	end
+	local function haveRows(W)
+		return mod(W, "UI.Settings.Find") and mod(W, "UI.Settings.Panel") and type(W.UI.SetSize) == "function" and haveTour("settings")
+	end
+	screen({ id = "settings_size", side = "settings", unfold = true,
+		title = "Settings: This window, the row \"Size\" over the Window size slider",
+		need = gate("the Size row (UI.SetSize, UI.Settings.Find, the tour's settings)", haveRows),
+		run = function(w)
+			hideNews(w)
+			hideCard(w)
+			keepSizes(w)
+			local r = runOf("settings")(w)
+			if r ~= true then return r end
+			r = openRow(w, w.L["Size"])
+			if r ~= true then return r end
+			local st = w.UI.settings
+			if not (st and st.controls and st.controls.sizeChoice) then return "no Size row" end
+			return true
+		end })
+	screen({ id = "settings_drive_size", side = "settings", unfold = true,
+		title = "Settings: Driving, the row \"Driving window size\" with Reset",
+		need = gate("the Driving window size row (UI.SetDriveSize, UI.Settings.Find, the tour's settings)", function(W)
+			return haveRows(W) and type(W.UI.SetDriveSize) == "function"
+		end),
+		run = function(w)
+			hideNews(w)
+			hideCard(w)
+			keepSizes(w)
+			if shotStub(w, "IsWarlock", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+			local r = runOf("settings")(w)
+			if r ~= true then return r end
+			if type(w.UI.LayoutSettings) == "function" then w.UI.LayoutSettings() end
+			r = openRow(w, w.L["Driving window size"])
+			if r ~= true then return r end
+			local st = w.UI.settings
+			if not (st and st.controls and st.controls["drive.miniSize"]) then return "no Driving window size row" end
+			return true
 		end })
 end
 

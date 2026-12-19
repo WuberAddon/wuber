@@ -222,6 +222,15 @@ G.rider3 = {
 	{ id = "Done <Button> @Decide.lua", action = "click", on = "yd_ready", expect = "changed" },
 	{ id = "Start driving <Button> @Decide.lua", action = "click", on = "yd_ready_open", expect = "changed" },
 	{ id = "(no label) Home.lua <Button> @Home.lua", skip = "slides the sheet to hide/show the map and persists W.db.homeMapHidden across later screens in the walk; probed and restored in tests/buttons/probes/rider.lua" },
+	-- (2.9.0) the size card on its scene, beside the Ride page (its picks are probed in tests/buttons/probes/size.lua)
+	{ id = "To Orgrimmar · No helpers needed <Button> @Cards.lua", action = "click", on = "size_card", expect = "changed" },
+	{ id = "To Ratchet · No helpers needed <Button> @Cards.lua", action = "click", on = "size_card", expect = "changed" },
+	{ id = "[circle] <Button> @Coach.lua", action = "click", on = "size_card", expect = "changed" },
+	{ id = "Small <Button> @Coach.lua", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; probed and put back in tests/buttons/probes/size.lua (tests/buttons/size_probes_test.lua)" },
+	{ id = "Medium <Button> @Coach.lua", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; probed and put back in tests/buttons/probes/size.lua (tests/buttons/size_probes_test.lua)" },
+	{ id = "Large <Button> @Coach.lua", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; probed and put back in tests/buttons/probes/size.lua (tests/buttons/size_probes_test.lua)" },
+	{ id = "Fit my screen <Button> @Coach.lua", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; probed and put back in tests/buttons/probes/size.lua (tests/buttons/size_probes_test.lua)" },
+	{ id = "Done <Button> @Coach.lua", action = "click", on = "size_card", expect = "changed" },
 }
 G.rider4 = {
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
@@ -668,6 +677,11 @@ G.settings3 = {
 	{ id = "Full <Button> @Pages.lua", action = "click", on = "settings_realm_type_unknown", expect = "same", why = "Effects defaults to Full on This window, so clicking Full keeps the active choice (probed in google_b2_settings_probe_test.lua)" },
 	{ id = "Light <Button> @Pages.lua", action = "click", on = "settings_realm_type_unknown", expect = "same", why = "switching Effects segmented control on This window recolours the active pill without changing visibleTexts (probed in google_b2_settings_probe_test.lua)" },
 	{ id = "Off <Button> @Pages.lua", action = "click", on = "settings_realm_type_unknown", expect = "changed", why = "turns Effects off from This window (probed in google_b2_settings_probe_test.lua)" },
+	-- (2.9.0) Settings, This window: the Size row (Small / Medium / Large / Fit my screen)
+	{ id = "Small <Button> @Pages.lua", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; clicked and put back in tests/buttons/google_b2_settings_probe_test.lua (sizeChoice)" },
+	{ id = "Medium <Button> @Pages.lua", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; clicked and put back in tests/buttons/google_b2_settings_probe_test.lua (sizeChoice)" },
+	{ id = "Large <Button> @Pages.lua", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; clicked and put back in tests/buttons/google_b2_settings_probe_test.lua (sizeChoice)" },
+	{ id = "Fit my screen <Button> @Pages.lua", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; clicked and put back in tests/buttons/google_b2_settings_probe_test.lua (sizeChoice)" },
 }
 G.simple = {
 	{ id = "Run the setup again <Button> @Rows.lua", skip = "a click opens the You Drive, You Decide card over the whole window, so the walk's later clicks would hit the card; its own clicks are walked on the yd_ screens (rider3) and in tests/youdecide/you_decide_test.lua" },

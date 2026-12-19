@@ -21,6 +21,7 @@ function Scenes.world(H, opts)
 	w:advance(15)
 	local W = c.W
 	W.db.coach = true
+	W.db.sizeAsked = true -- (2.9.0) the size card is answered: its one show has a path of its own (tests/speed/runs.lua, size_card)
 	W.db.openMapHint = true
 	if W.Char then pcall(function() W.Char().wizard = true end) end
 	local t0 = c.env.GetTime()

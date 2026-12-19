@@ -44,6 +44,7 @@ local META = {
 		{ key = "drive.youDecide", label = "You Drive, You Decide", sec = "driving", adv = false }, -- (2.8.0) Run the setup again: shows the setup card
 		{ key = "drive.fit", label = "Big button size", sec = "driving", adv = true },
 		{ key = "drive.resetPos", label = "Lock the big button", sec = "driving", adv = true },
+		{ key = "drive.miniSizeReset", label = "Driving window size", sec = "driving", adv = true }, -- (2.9.0) back to Medium
 		{ key = "drive.bellForget", label = "Alert character", sec = "driving", adv = true },
 		{ key = "nameplates", label = "Turn on friendly nameplates", sec = "sound", adv = false },
 		{ key = "ballerShades", label = "Show my BALLER shades", sec = "riding", adv = false }, -- (2.8.1) on by default; 2.8.2: Riding
@@ -972,10 +973,12 @@ test("probes2 b20 Settings Actions: Simple and Advanced action buttons and unfol
 	-- Driving (Advanced): Fit, Reset place, and Alert character Forget buttons
 	W.db.drive.button.scale = 1.4
 	W.db.drive.button.pos = { point = "CENTER", x = 40, y = 40 }
+	W.db.miniScale = 1.25 -- (2.9.0) the driving window at Large: its Reset puts it back to Medium (no saved size)
 	st = openSection(ctx, "driving", true)
 	for _, item in ipairs({
 		{ key = "drive.fit", label = "Big button Fit" },
 		{ key = "drive.resetPos", label = "Big button Reset place" },
+		{ key = "drive.miniSizeReset", label = "Driving window size Reset" },
 		{ key = "drive.bellForget", label = "Alert character Forget" },
 	}) do
 		local b = st.controls[item.key]
@@ -986,6 +989,7 @@ test("probes2 b20 Settings Actions: Simple and Advanced action buttons and unfol
 		w:advance(0.3)
 	end
 	eq(W.db.drive.button.pos, nil, "clicking Big button Reset place cleared button pos")
+	eq(W.db.miniScale, nil, "clicking Driving window size Reset put the driving window back to Medium")
 
 	-- Unfolded Settings Panel.lua left navigation buttons (nav.rows, nav.help, nav.bug)
 	if W.UI.Fold then W.UI.Fold.Fits = function() return true end end

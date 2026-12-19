@@ -30,8 +30,17 @@ test("#89: universal.layout reports nothing while the splash fades out, and stil
 	Hunt.loadAll()
 	local p = Hunt.promises["universal.layout"]
 	ok(p, "control: the promise exists")
+	-- (2.9.0) a window saved at 115%, the usual size when this was written (it is 100% now): where the milestone card stands
+	-- against the window, and so the fault made at the end, comes from that size
+	local function saved115(ctx)
+		local s = ctx.saved
+		if type(s) ~= "table" then s = {} ctx.saved = s end
+		local db = (type(s.Wuber) == "table" and s.Wuber) or ((s.chars ~= nil or s.rides ~= nil or s.fx ~= nil) and s) or nil
+		if not db then db = {} s.Wuber = db end
+		db.scale, db.scaleV = 1.15, 2
+	end
 	-- keepCards: skip the 1.5 s quiet start so the build still ends inside the splash's 0.4 s fade
-	local ctx = Hunt.build(Hunt.full(SIT), 1090210571, nil, true)
+	local ctx = Hunt.build(Hunt.full(SIT), 1090210571, saved115, true)
 	local ui = ctx:mod("UI.Kit").ui
 	ok(ui and ui.splash, "control: the window has a splash frame")
 	-- the build ends inside the fade: the addon says the splash is over, the frame is still on screen

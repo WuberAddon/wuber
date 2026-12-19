@@ -158,6 +158,7 @@ function Mod.sizeRow(parent, y)
 		if UI.SetSize then UI.SetSize(v) end
 	end, INNER - 12, 30, { byLabel = true, pad = 6 })
 	seg:SetPoint("BOTTOMLEFT", sr, "BOTTOMLEFT", 6, 12)
+	seg.row = sr
 	st.controls.sizeChoice = seg
 	return y
 end

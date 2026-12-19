@@ -210,6 +210,8 @@ local function loadCoverage()
 		["Show shades on other players"] = { "ballerOthers" },
 		["Turn on friendly nameplates"] = { "nameplates" },
 		["Advanced mode"] = { "advanced" },
+		["Size"] = { "sizeChoice" }, -- (2.9.0) the window's size by name
+		["Driving window size"] = { "drive.miniSize", "drive.miniSizeReset" }, -- (2.9.0) the driving window's size by name, and its Reset
 		["Window size"] = { "scale", "resetPos" },
 		["Window height"] = { "winHeight" },
 		["Theme"] = { "theme" },
@@ -273,6 +275,13 @@ local function loadCoverage()
 		"RP <Button> @Pages.lua",
 		"Normal <Button> @Pages.lua",
 		"Tall <Button> @Pages.lua",
+		"Small <Button> @Pages.lua", -- (2.9.0) Size (sizeChoice: google_b2_settings_probe_test)
+		"Medium <Button> @Pages.lua",
+		"Large <Button> @Pages.lua",
+		"Fit my screen <Button> @Pages.lua",
+		"Small <Button> @Rows.lua", -- (2.9.0) Driving window size (drive.miniSize: google_b2_settings_probe_test)
+		"Medium <Button> @Rows.lua",
+		"Large <Button> @Rows.lua",
 		"Full <Button> @Pages.lua",
 		"Light <Button> @Pages.lua",
 		"Off <Button> @Pages.lua",

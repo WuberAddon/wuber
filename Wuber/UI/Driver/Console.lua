@@ -641,7 +641,8 @@ function D.DrawConsoleSide(v)
 		total, cast, n = N(total), N(cast), N(n)
 		-- (2.9.0, any size) the lines under the gold figure start under its real line: the card gives it 26, and the Korean and
 		-- Chinese fonts' line is taller than that (a caption stood across its foot at the larger window sizes)
-		local drop = math.max(0, math.ceil(N(Try(p.today.gold, "GetStringHeight")) or 0) - 26)
+		-- (the Latin fonts' line, 26.4, stays in the 26 as it always has: the card is 64 there, to the unit)
+		local drop = math.max(0, math.ceil((N(Try(p.today.gold, "GetStringHeight")) or 0) - 26.5))
 		local cardH = 64 + drop
 		if total and cast and n then
 			local function words(sec)

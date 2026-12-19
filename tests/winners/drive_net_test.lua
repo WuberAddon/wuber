@@ -540,6 +540,7 @@ test("breakit Drive.Net: a rider just declined for an old price is not queued by
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
+	d.W.db.sizeAsked = true -- (2.9.0) the size card is answered: its "How big should Wuber be?" would be one more text with Wuber in it
 	local clk = 1000
 	d.env.GetTime = function() return clk end
 	T.goOnline(d, { price = 100000 })

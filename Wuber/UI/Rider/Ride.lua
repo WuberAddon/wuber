@@ -1163,7 +1163,8 @@ local function buildFound(body)
 		card.dest:SetText(W.Lf("to %s", W.PlaceLabel(rv.dest)))
 		-- (2.9.0, any size) the place stands under the fare's real line: 39 down as built, lower where the fare's line is taller
 		-- than the 26 that leaves it (the Korean and Chinese fonts: the place stood across the fare's foot at the larger window sizes)
-		local destY = math.max(39, 13 + math.ceil(N(Try(card.price, "GetStringHeight")) or 0))
+		-- (the Latin fonts' line, 26.4, keeps the 39, to the unit)
+		local destY = 39 + math.max(0, math.ceil((N(Try(card.price, "GetStringHeight")) or 0) - 26.5))
 		if card.destY ~= destY then
 			card.destY = destY
 			card.dest:ClearAllPoints()

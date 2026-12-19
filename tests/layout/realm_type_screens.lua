@@ -78,9 +78,11 @@ local function scrollToRealmRow(w)
 	local streamRow = st.controls and st.controls.streamHide and st.controls.streamHide.row
 	local fxRow = st.controls and st.controls.fxWindow and st.controls.fxWindow.row
 	local markRow = st.controls and st.controls.streamMark and st.controls.streamMark.row -- (2.7.2) the login cover marker row too
+	local sizeRow = st.controls and st.controls.sizeChoice and st.controls.sizeChoice.row -- (2.9.0) the Size row, first on the page
 	local extra = ((streamRow and type(streamRow.GetHeight) == "function" and tonumber(streamRow:GetHeight())) or 0)
 		+ ((fxRow and type(fxRow.GetHeight) == "function" and tonumber(fxRow:GetHeight())) or 0)
 		+ ((markRow and type(markRow.GetHeight) == "function" and tonumber(markRow:GetHeight())) or 0)
+		+ ((sizeRow and type(sizeRow.GetHeight) == "function" and tonumber(sizeRow:GetHeight())) or 0)
 	local target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, (st.scrollMin or 0) + 84 + extra))
 	st.scrollTarget = target
 	st.scroll = target

@@ -29,6 +29,9 @@ local function gap(ph)
 	local isl, clock = H.rect(ph.island), H.rect(ph.clock)
 	return isl.l - (clock.l + clock.w), isl.w
 end
+-- a pill width in the window's own units, to a tenth (H.rect answers in screen pixels, which change with the window's size):
+-- the folded room is 164 units (188.6 pixels at the 115% these tests were written at)
+local function units(ph, px) return math.floor(px / ph.island:GetEffectiveScale() * 10 + 0.5) / 10 end
 
 -- the promise: while a ride shows the pill (ride requested, Settings page), its left edge is never left of the clock's right edge,
 -- at every moment after a fold or unfold: right after it (0 s), then every step until 6 s. The pill is an event (the fold) plus a timer (the 1 s refresh).
@@ -103,8 +106,8 @@ test("o2747 h #20: a ride with a step: after a fold the state and the step never
 		local g, iw = gap(ph)
 		ok(g >= 0, "+" .. i * 0.05 .. " s: clear of the clock (gap " .. g .. ", pill " .. iw .. ")")
 		local st = ph.island.step:GetText() or ""
-		-- the step is there only when the pill is wide enough for both parts (the folded room, 188.6, is not)
-		ok(st == "" or iw > 189, "+" .. i * 0.05 .. " s: no step in a pill cut to the folded room (step '" .. st .. "', pill " .. iw .. ")")
+		-- the step is there only when the pill is wide enough for both parts (the folded room, 164 units, is not)
+		ok(st == "" or units(ph, iw) > 164.3, "+" .. i * 0.05 .. " s: no step in a pill cut to the folded room (step '" .. st .. "', pill " .. units(ph, iw) .. " units)")
 		if st ~= "" then
 			local s1, s2 = H.rect(ph.island.state), H.rect(ph.island.step)
 			ok(s1.l + s1.w <= s2.l, "+" .. i * 0.05 .. " s: the step text clear of the state text (" .. (s1.l + s1.w) .. " vs " .. s2.l .. ")")
@@ -121,7 +124,7 @@ test("o2747 h #20: guard: settled folded pill width and place are what the 1 s r
 	setWide(c, W, false)
 	w:advance(5)
 	local g1, w1 = gap(ph)
-	eq(w1, 188.6, "the folded pill width the refresh fits")
+	eq(units(ph, w1), 164, "the folded pill width the refresh fits, in the window's units")
 	W.UI.UpdateStatusBar()
 	w:advance(5)
 	local g2, w2 = gap(ph)

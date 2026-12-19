@@ -8,7 +8,7 @@
 -- Later: UI.Fold (Apply, when the tips start or stop); the guide waits while UI.Tips' card shows (the frame WuberTipCard, read by its name).
 --   The common rules for opening by itself (combat, a cinematic, the first seconds after login, another self-opening
 --   thing up) are UI.MayOpen("coach") (UI.Kit); its own rules are Home in the Ride tab and no ride.
--- Events: listens (none); fires SETTINGS; (2.9.0, the size card) listens Listen PAGE, Listen MAYOPEN_CLOSED, login
+-- Events: listens (none); fires SETTINGS; (2.9.0, the size card) listens Listen PAGE, Listen MAYOPEN_CLOSED, Listen WINDOW_DRAG, login
 -- Standalone: no
 -- Test: tests/v24/f3_l_coach_test.lua
 -- From: UI.lua 4354-4522 (Wuber 2.2.1)
@@ -705,13 +705,25 @@ W.Listen("MAYOPEN_CLOSED", function()
 	hideSize(false)
 	sizeLater()
 end)
+-- the card beside the window again, now (not while the mouse is on it: a click must land)
+local function sizeBeside()
+	local f = ui.sizeCard
+	if ui.sizeUp and f and not W.Plain(Try(f, "IsMouseOver")) then W.Safe("size card", function() placeSize(f) end) end
+end
 -- the window opening (the PAGE event fires only when the page changes): a look a moment later
 local function hookWindow()
 	local win = ui.win
 	if ui.sizeHooked or not (win and type(win.HookScript) == "function") then return end
 	ui.sizeHooked = true
 	pcall(win.HookScript, win, "OnShow", function() W.After(0.5, function() W.Safe("size card", UI.MaybeSize) end) end)
+	-- the window widening or folding (a wide page slides in beside the handset): the card steps beside it at once, not at
+	-- the next look a second later (until then it lay over the new pane's header, which took no click or drag under it)
+	pcall(win.HookScript, win, "OnSizeChanged", sizeBeside)
 end
+-- and the window dropped after a drag: beside its new place at once (dragged towards the card, it lay under it)
+W.Listen("WINDOW_DRAG", function(on)
+	if not on then sizeBeside() end
+end)
 W.OnLogin(function()
 	W.After(0, hookWindow)
 	W.After(3, function()

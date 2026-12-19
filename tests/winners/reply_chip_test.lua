@@ -17,6 +17,9 @@ end
 local function openDriver(w, name, adv)
 	local d = T.driver(w, name or T.ANA, { spot = "Orgrimmar" })
 	w:advance(5)
+	-- (2.9.0) the size card is answered: this set-up puts the big button somewhere else in one go (no drag a player could
+	-- make), under the place the card took a moment before, and the card looks again only once a second
+	d.W.db.sizeAsked = true
 	if adv ~= nil then d.W.SetAdvanced(adv) else d.W.SetAdvanced(true) end
 	d.W.Drive.SetOpen(true)
 	w:advance(1)
