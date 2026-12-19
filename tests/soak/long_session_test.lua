@@ -88,7 +88,11 @@ local function tableMap(W, db)
 	end
 	-- the shipped lists first (flight masters, places): their rows keep one name however a lookup table reaches them. Walked in
 	-- pairs() order alone, the same 68 flight masters had another path at hour 10 than at hour 2 and looked like growth.
-	local queue, head = { { W.TAXI, "W.TAXI" }, { W.PLACES, "W.PLACES" }, { W, "W" } }, 1
+	-- (the queue's end is counted, never #queue: the walk sets each slot it took to nil, and # of a table with holes may
+	-- give any border, so an entry could land in a slot already passed and its table go uncounted that hour: Theme.Tokens'
+	-- regSeq was left out at some hours and looked like 384 new entries at the last)
+	local queue, head, tail = { { W.TAXI, "W.TAXI" }, { W.PLACES, "W.PLACES" }, { W, "W" } }, 1, 3
+	local function push(v, path) tail = tail + 1 queue[tail] = { v, path } end
 	while queue[head] do
 		local t, path = queue[head][1], queue[head][2]
 		queue[head] = nil
@@ -103,7 +107,7 @@ local function tableMap(W, db)
 					while true do
 						local n, v = debug.getupvalue(t, i)
 						if not n then break end
-						if (type(v) == "table" or type(v) == "function") and not seen[v] then queue[#queue + 1] = { v, where .. "^" .. n } end
+						if (type(v) == "table" or type(v) == "function") and not seen[v] then push(v, where .. "^" .. n) end
 						i = i + 1
 					end
 				end
@@ -112,8 +116,8 @@ local function tableMap(W, db)
 				for k, v in pairs(t) do
 					n = n + 1
 					local kp = type(k) == "string" and k or (type(k) == "number" and "#" or "<key>")
-					if (type(v) == "table" or type(v) == "function") and not seen[v] then queue[#queue + 1] = { v, path .. "." .. kp } end
-					if (type(k) == "table" or type(k) == "function") and not seen[k] then queue[#queue + 1] = { k, path .. ".<key>" } end
+					if (type(v) == "table" or type(v) == "function") and not seen[v] then push(v, path .. "." .. kp) end
+					if (type(k) == "table" or type(k) == "function") and not seen[k] then push(k, path .. ".<key>") end
 				end
 				total = total + n
 				out[path] = (out[path] or 0) + n
