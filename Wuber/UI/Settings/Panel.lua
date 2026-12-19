@@ -344,13 +344,11 @@ local function build(win)
 		st.badges[#st.badges + 1] = bbtn
 	end
 	dy = keyRow(drive, dy)
-	-- (2.8.2) Guild rides on the house: off by default; Drive.Net checks the guild roster as it takes each ride
-	-- (its words are in the search too: "guild", "price")
+	-- (2.8.2) Guild rides on the house: off by default; Drive.Net checks the guild roster as each ride is taken
 	dy = optToggle(drive, dy, "guildHouse", W.L["Guild rides on the house"], W.L["Riders from your own guild pay nothing. Everyone else pays your normal price."])
 	st.driveH = dy + 6
 	drive.baseH = st.driveH
 	pcall(drive.SetHeight, drive, st.driveH)
-
 	-- Driving: Advanced
 	local driveAdv = makePage("driving", true)
 	st.driveAdv = driveAdv
@@ -360,7 +358,6 @@ local function build(win)
 	dy = buildDriving3(driveAdv, dy)
 	driveAdv.baseH = dy + 6
 	pcall(driveAdv.SetHeight, driveAdv, driveAdv.baseH)
-
 	-- Map: always shown
 	local map = makePage("map", false)
 	st.secY.map = { map, 0 }
