@@ -1743,7 +1743,7 @@ function X.install(L, W)
 			end
 		end
 	end
-	-- (2.8.2) First Ride Tutorial: rider step 1, practice card, driver step 1, eats step 1, celebration (tests/layout/tutorial_screens.lua)
+	-- (2.9.0) First Ride Tutorial: rider step 1, practice card, driver step 1, eats step 1, celebration (tests/layout/tutorial_screens.lua)
 	do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")

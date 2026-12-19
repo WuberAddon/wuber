@@ -8010,6 +8010,19 @@ function World:addClient(name, opts)
 			return false
 		end
 	end
+	-- (2.9.0) the First Ride Tutorial starts by itself on a new character's first open of Ride home. Every test character
+	-- is new (no rides), so older tests open Home without it: it is off unless the test opts in, opts.tutorial at
+	-- creation or client.tutorial = true at run time (tests/tutorial/). Only the check is wrapped (through the module
+	-- table); nothing is saved, and Replay or /wuber tutorial still start it.
+	client.tutorial = opts.tutorial == true
+	local okTut, tutCore = pcall(function() return client.W and client.W.Mod and client.W.Mod("UI.Tutorial.Core") end)
+	if okTut and type(tutCore) == "table" and type(tutCore.AutoStartOn) == "function" then
+		local realOn = tutCore.AutoStartOn
+		tutCore.AutoStartOn = function(...)
+			if client.tutorial then return realOn(...) end
+			return false
+		end
+	end
 	for _, addon in ipairs(client.addons) do client:fire("ADDON_LOADED", addon, false) end
 	client:fire("VARIABLES_LOADED")
 	client:fire("PLAYER_LOGIN")

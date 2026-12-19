@@ -5,6 +5,8 @@
 --   tutorial_driver_1       Drive tab open with Warlock Driver step 1 card
 --   tutorial_eats_1         Eats step 1 card
 --   tutorial_celebrate      First ride celebration card visible
+--   tutorial_rider_4        Rider step 4 card (the longest rider text)
+--   tutorial_driver_4       Driver step 4 card (secure summon button: words only, no ring)
 local X = {}
 
 local function mod(W, name)
@@ -160,6 +162,39 @@ function X.install(L, W)
 		hide = function(w) hideAll(w) end,
 	}
 	added[#added + 1] = "tutorial_celebrate"
+
+	-- (2.9.0 review) the longest step texts: rider step 4 (the trade line) and driver step 4 (the secure summon button:
+	-- the card points with words only, no ring)
+	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
+		id = "tutorial_rider_4",
+		side = "rider",
+		title = "First Ride Tutorial: Rider step 4 card (trade the driver)",
+		run = function(w)
+			openHome(w)
+			w.UI.Tutorial.Replay("rider")
+			if not w.UI.Tutorial.Start("rider", 4) then return "the rider step 4 card did not show" end
+			return true
+		end,
+		hide = function(w) hideAll(w) end,
+	}
+	added[#added + 1] = "tutorial_rider_4"
+
+	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
+		id = "tutorial_driver_4",
+		side = "driver",
+		title = "First Ride Tutorial: Warlock Driver step 4 card (cast the summon), no ring on the secure button",
+		run = function(w)
+			local c = w.Char()
+			c.place = c.place or "Orgrimmar"
+			c.price = c.price or 5000
+			openDrive(w)
+			w.UI.Tutorial.Replay("driver")
+			if not w.UI.Tutorial.Start("driver", 4) then return "the driver step 4 card did not show" end
+			return true
+		end,
+		hide = function(w) hideAll(w) end,
+	}
+	added[#added + 1] = "tutorial_driver_4"
 
 	return added
 end

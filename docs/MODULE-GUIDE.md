@@ -264,7 +264,7 @@ The Wuber Eats screens. Only the Ride home card draws anything so far. Covered b
 
 ## `Wuber/UI/Tutorial/`
 
-First Ride Tutorial (2.8.2): guided rider, driver, and Eats walkthroughs plus a local practice ride card.
+First Ride Tutorial (2.9.0): guided rider, driver, and Eats walkthroughs plus a local practice ride card.
 
 - `Wuber/UI/Tutorial/Data.lua` (`UI.Tutorial.Data`): saved state (`W.db.tutorial`), `HasExistingRides()` guard, `PlayerClass()` helper, and `W.LWords` step/celebration copy for rider, driver, and Eats paths.
 - `Wuber/UI/Tutorial/Practice.lua` (`UI.Tutorial.Practice`): self-contained local practice ride card (`WuberTutorialPracticeCard`) with no network traffic, chat, or saved rides.

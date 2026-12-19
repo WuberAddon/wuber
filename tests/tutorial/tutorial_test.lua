@@ -29,6 +29,7 @@ local function newRider(opts)
 	opts = opts or {}
 	local w = T.newWorld()
 	local r = T.rider(w, opts.name or T.TESTCHAR, opts.client)
+	r.tutorial = true -- (the fake game keeps the auto-start off for older tests: these opt in)
 	T.settle(w)
 	w:advance(10)
 	if not opts.keepOthers then
@@ -41,6 +42,7 @@ local function newDriver(opts)
 	opts = opts or {}
 	local w = T.newWorld()
 	local d = T.driver(w, opts.name or T.ANITA, opts.client or { spot = "Orgrimmar" })
+	d.tutorial = true -- (the fake game keeps the auto-start off for older tests: these opt in)
 	T.settle(w)
 	w:advance(10)
 	if not opts.keepOthers then
@@ -732,5 +734,21 @@ test("tutorial: celebration sparkles sit in their own row above the words and on
 		local bottom = dot:GetBottom()
 		ok(bottom ~= nil and bottom >= titleTop, "sparkle " .. i .. " is above the title (" .. tostring(bottom) .. " >= " .. tostring(titleTop) .. ")")
 	end
+	T.clean(w)
+end)
+
+test("tutorial: older fake-game tests open Home without it (off unless the test opts in); Replay still starts it", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR)
+	T.settle(w)
+	w:advance(10)
+	local W = r.W
+	W.db.coach = true
+	W.UI.Toggle(true)
+	w:advance(3)
+	eq(W.UI.Tutorial.State().active, false, "no auto-start without opts.tutorial")
+	eq(W.Mod("UI.Tutorial.Core").Why(), nil, "/wuber why says nothing about it")
+	W.UI.Tutorial.Replay("rider")
+	eq(W.UI.Tutorial.State().active, true, "Replay still starts it")
 	T.clean(w)
 end)

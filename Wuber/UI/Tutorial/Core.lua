@@ -1,6 +1,7 @@
 -- Module: UI.Tutorial.Core
 -- Purpose: Controller for the First Ride Tutorial: auto-start guards, event advancement, combat pause/resume, and /wuber tutorial.
--- API: W.UI.Tutorial (Start, Skip, Replay, Next, Stop, StartPractice, StopPractice, State, Command, OnRealRideDone), Mod.Why
+-- API: W.UI.Tutorial (Start, Skip, Replay, Next, Stop, StartPractice, StopPractice, State, Command, OnRealRideDone), Mod.Why,
+--   Mod.AutoStartOn
 -- Internals: canAutoStart, gameTutorialUp, scheduleRetry, showCurrent, showCelebration, celebrateDone, finishTutorial,
 --   secondaryForStep, hookWindow
 -- Uses: UI.Kit, UI.Window, UI.Tutorial.Data, UI.Tutorial.Practice, UI.Tutorial.Overlay
@@ -75,8 +76,15 @@ local function mayOpenNow()
 	return true, nil
 end
 
+-- Mod.AutoStartOn() -> true: the auto-start may run. (Through the module table: the fake game's older tests, whose
+-- characters all look new, turn it off as they do UI.Driver's SetupDue; tests/tutorial/ opt in.)
+function Mod.AutoStartOn()
+	return true
+end
+
 -- Never for players with rides; never in a fight, a dungeon or while the game's own tutorial is up; only on Ride home.
 local function canAutoStart()
+	if not Mod.AutoStartOn() then return false, "off" end
 	local db = DataMod.DB()
 	if db.done then return false, "done" end
 	if db.skipped then return false, "skipped" end
