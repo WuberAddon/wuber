@@ -4912,6 +4912,10 @@ L["Pick your realm type in Settings, or change it in the Helper."] = "Выбер
 L["Alerts in battlegrounds"] = "Оповещения на полях боя"
 L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "Выкл.: Wuber молчит о новостях в каждом подземелье, рейде, на поле боя и арене. Вкл.: только на поле боя вы по-прежнему слышите и видите пассажиров и возможных покупателей, как в открытом мире. Окна ждут, пока закончится бой. Арены, подземелья и рейды остаются тихими, и Wuber никогда не приглашает и не шепчет никому за вас на поле боя."
 L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "поле боя бг pvp ущелье песни войны арати альтерак оповещения звуки окна новости подземелье"
+L["Your Mage went offline. The order ended."] = "Ваш маг вышел из игры. Заказ завершён."
+L["You missed %d orders in a row, so Delivering is off. Turn it on again when you're back."] = "Вы пропустили заказов подряд: %d, поэтому доставка выключена. Включите её снова, когда вернётесь."
+L["Delivering is paused while you are Away."] = "Доставка приостановлена, пока вы отошли."
+L["Learn Conjure Water or Conjure Food to deliver."] = "Изучите «Сотворение воды» или «Сотворение пищи», чтобы доставлять."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Кто-то в канале Торговля просит призыв к вашему месту. Пусть Wuber шепнёт ему за вас?"
