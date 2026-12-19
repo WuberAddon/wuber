@@ -1712,7 +1712,8 @@ end
 -- founders' servers, the Wuber Helper's servers table or 3 or more other Wuber players there (Core.Base W.Ruleset).
 -- Only when none of those knows it, the first time it matters (the player opens Wuber's window, REALM_ASK_DELAY s or
 -- more after login, so other players had time to say it, and lists no driver, or the Helper's list cannot be picked
--- without the type), this card asks once a session, until it is known: the region
+-- without the type), this card asks once per server (account-wide, W.db.realmAsked[server id]: never again there,
+-- also after Not now), until it is known: the region
 -- (EU picked first, or the region most players here claimed), then one tap on the type sets it for this server
 -- (W.SetRuleset, as Settings' Realm type does). Not now or the x close it for the session. Beside the window, never
 -- over it; a fight, a cinematic or an instance takes it away, unseen, and it asks again when the window next opens.
@@ -1725,6 +1726,23 @@ do
 
 	local function rulesetNow()
 		return type(W.Ruleset) == "function" and call(W.Ruleset) or nil
+	end
+
+	-- once per server: W.db.realmAsked[server id] = true once the card was shown there (a fight or a loading screen that
+	-- put it away unanswered clears it: asked again when the window next opens)
+	local function serverNow()
+		local id = type(W.ServerId) == "function" and call(W.ServerId) or nil
+		return type(id) == "number" and id or nil
+	end
+	local function askedHere()
+		local id, db = serverNow(), W.db
+		return id ~= nil and type(db) == "table" and type(db.realmAsked) == "table" and db.realmAsked[id] == true
+	end
+	local function markAsked(on)
+		local id, db = serverNow(), W.db
+		if not (id and type(db) == "table") then return end
+		if type(db.realmAsked) ~= "table" then db.realmAsked = {} end
+		db.realmAsked[id] = on and true or nil
 	end
 
 	-- the region most players here claimed this session (W.RealmClaims), else EU; and that type, to mark first
@@ -1755,6 +1773,7 @@ do
 		if rulesetNow() ~= nil then return "known" end
 		if not W.db then return "no db" end
 		if ra.shownSession then return "this session" end
+		if askedHere() then return "asked here" end
 		if not force and (not ra.loginAt or GetTime() - ra.loginAt < REALM_ASK_DELAY) then return "login" end
 		if not force and not ra.wanted then return "not needed yet" end
 		if not force and not mattersNow() then return "drivers listed" end
@@ -1887,6 +1906,7 @@ do
 			line = W.L["The game doesn't say on this server. Tap it once and Wuber remembers it here."] } -- drawn by a T.Para line (wraps; the card grows)
 		placeRealmAsk(c, layoutRealmAsk(c))
 		ra.shownSession = true
+		markAsked(true)
 		A.FadeIn(c, 0.2)
 		-- (no timer watches it: a type picked in Settings or learned from other players fires SETTINGS "ruleset", a fight or a
 		-- cinematic MAYOPEN_CLOSED, a loading screen PLAYER_ENTERING_WORLD: each takes it away)
@@ -1897,7 +1917,7 @@ do
 	-- first-open guide or another card in front of it has gone)
 	local function wanted()
 		ra.wanted = true
-		if ra.shownSession or rulesetNow() ~= nil then return end
+		if ra.shownSession or askedHere() or rulesetNow() ~= nil then return end
 		local wait = ra.loginAt and (REALM_ASK_DELAY - (GetTime() - ra.loginAt)) or REALM_ASK_DELAY
 		if wait > 0 then
 			W.After(wait + 0.5, function()
@@ -1926,6 +1946,7 @@ do
 		if c and c:IsShown() then
 			Mod.HideRealmAsk(true)
 			ra.shownSession = false -- (put away unseen: asked again when the window next opens)
+			markAsked(false)
 		end
 	end)
 	W.Listen("SETTINGS", function(key)
@@ -1936,6 +1957,7 @@ do
 		if c and c:IsShown() then
 			Mod.HideRealmAsk(true)
 			ra.shownSession = false -- (a loading screen, an instance perhaps: asked again when the window next opens)
+			markAsked(false)
 		end
 	end)
 end

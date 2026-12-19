@@ -844,6 +844,7 @@ W.DEFAULTS = {
 	serverRuleset = {},     -- 2.6.4: [serverId] = ruleset (account-wide; only values in RULESETS)
 	serverRulesetChosen = {}, -- 2.6.4: [serverId] = true when set by the player via W.SetRuleset
 	serverRulesetHeard = {}, -- 2.8.2: [serverId] = ruleset 3 or more other Wuber players on that server said (a guess: Net.Beacons)
+	realmAsked = {},        -- 2.8.2: [serverId] = true once UI.Bird's realm type question was shown there (asked once per server)
 	openMapHint = false,    -- true once Home showed the "Get OpenMap" hint (shown once, never with OpenMap)
 	tipsOn = true,          -- login tips (UI.Tips): one tip card on the first open after a login
 	tipsSeen = {},          -- the login tips already shown: tipsSeen[id] = true
@@ -959,7 +960,7 @@ function W.InitDB()
 	local db = WuberDB
 	local had = next(db) ~= nil -- saved data from before this load
 	fill(db, W.DEFAULTS)
-	for _, k in ipairs({ "chars", "rides", "favs", "watch", "hidden", "milestones", "toastAt", "blockedBuild", "directory", "tipsSeen", "feedback", "serverRuleset", "serverRulesetChosen", "serverRulesetHeard" }) do
+	for _, k in ipairs({ "chars", "rides", "favs", "watch", "hidden", "milestones", "toastAt", "blockedBuild", "directory", "tipsSeen", "feedback", "serverRuleset", "serverRulesetChosen", "serverRulesetHeard", "realmAsked" }) do
 		if type(db[k]) ~= "table" then db[k] = {} end
 	end
 	if type(db.advertOnline) ~= "boolean" then db.advertOnline = true end

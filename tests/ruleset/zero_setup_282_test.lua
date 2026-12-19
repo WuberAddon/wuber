@@ -235,3 +235,71 @@ test("zero setup 282: one tap answers the card the first time the window opens, 
 	ok(not (kc and kc:IsShown()), "a known realm type is never asked")
 	clean(w)
 end)
+
+test("zero setup 282: the question shows at most once per server, never in a fight, an instance or the first minute", function()
+	local w = newWorld({ realm = "" })
+	local c = add(w, "Once Rider", 7501)
+	settle(w)
+	c.W.db.coach = true
+	local Bird = c.W.Mod("UI.Bird")
+	c.W.UI.Toggle(true)
+	eq(Bird.RealmAskWhy(), "login", "not in the first minute")
+	c.W.UI.Toggle(false)
+	w:advance(61)
+	local oldLock, oldInst = c.env.InCombatLockdown, c.env.IsInInstance
+	c.env.InCombatLockdown = function() return true end
+	eq(Bird.RealmAskWhy(true), "combat", "never in a fight")
+	c.env.InCombatLockdown = oldLock
+	c.env.IsInInstance = function() return true, "party" end
+	eq(Bird.RealmAskWhy(true), "instance", "never in an instance")
+	c.env.IsInInstance = oldInst
+	c.W.UI.Toggle(true)
+	w:advance(2)
+	local card = Bird.RealmAskCard()
+	ok(card and card:IsShown(), "asked once")
+	ok(c:clickText("Not now"), "Not now")
+	w:advance(1)
+	ok(not card:IsShown(), "put away")
+	eq(c.W.Ruleset(), nil, "still not known")
+	-- another character of this account on the same server, in its own session: never asked again there
+	local s = add(w, "Twin Rider", 7501, { db = c.W.db })
+	settle(w)
+	s.W.db.coach = true
+	w:advance(61)
+	s.W.UI.Toggle(true)
+	w:advance(2)
+	local SB = s.W.Mod("UI.Bird")
+	local sc = SB.RealmAskCard()
+	ok(not (sc and sc:IsShown()), "never a second time on this server")
+	eq(SB.RealmAskWhy(true), "asked here")
+	-- the same account on another server is asked there, once
+	local o = add(w, "Other Rider", 7502, { db = c.W.db })
+	settle(w)
+	o.W.db.coach = true
+	w:advance(61)
+	o.W.UI.Toggle(true)
+	w:advance(2)
+	local oc = o.W.Mod("UI.Bird").RealmAskCard()
+	ok(oc and oc:IsShown(), "asked on another server")
+	clean(w)
+end)
+
+test("zero setup 282: when the game names the realm again, the name decides and the guesses step aside", function()
+	local w = newWorld({ realm = "" })
+	drivers(w, 3, 7601, "EU-PvP")
+	local r = add(w, "Named Rider", 7601)
+	settle(w)
+	w:advance(90)
+	r.W.Ping()
+	w:advance(30)
+	eq(r.W.RulesetSource(), "peers", "a guess while the game names nothing")
+	r.env.GetRealmName = function() return "Wuber EU PvE" end
+	eq(r.W.Ruleset(), "EU-PvE", "the name decides")
+	eq(r.W.RulesetSource(), "named")
+	eq(r.W.RulesetKnown(), "EU-PvE", "known")
+	local tag = r.W.RealmClaimTag()
+	ok(tag ~= nil and tag:match("^%u7601$") ~= nil, "and claimed to others: " .. tostring(tag))
+	eq(r.W.HeardRealmClaim("Someone", "B7601"), false, "nothing more is learned")
+	eq(r.W.Mod("UI.Bird").RealmAskWhy(true), "known", "never asked")
+	clean(w)
+end)
