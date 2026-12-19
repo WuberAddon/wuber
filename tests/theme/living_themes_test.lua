@@ -190,37 +190,62 @@ local function contrast(a, b)
 	return (x + 0.05) / (y + 0.05)
 end
 
-test("LivingThemes.Readability: all 9 skins + cb pass WCAG contrast (>=4.5 normal, >=7.0 muted) and solid alpha=1", function()
-	local W, w = loadWorld()
-	local S = W.Theme.Skins
-	local bgs = { "panel", "card", "hover" }
-	local norms = { "white", "accent", "gold", "amber", "red" }
+-- Every text role on every surface role, for every skin, colourblind off and on.
+-- Same text/surface pairs as tests/themeswitcher/table_contrast_test.lua, widened to the whole matrix.
+local READ_SURFACES = { "black", "nightTop", "panel", "card", "hover", "raised", "well" }
+local READ_TEXT = { "white", "muted", "gold", "accent", "amber", "red", "teal" }
+local READ_MIN = 4.5
+local READ_MUTED_MIN = 7.0
+
+local function readabilityFailures(S, ids)
 	local bad = {}
-	for _, id in ipairs(EXPECTED_SKINS) do
+	for _, id in ipairs(ids) do
 		for _, cb in ipairs({ false, true }) do
 			local c = S.ResolveColors(id, cb)
 			local label = id .. (cb and " (cb)" or "")
-			for _, bk in ipairs(bgs) do
+			for _, bk in ipairs(READ_SURFACES) do
 				local bg = c[bk]
-				ok((bg[4] or 1) == 1, label .. "." .. bk .. " must be opaque alpha=1")
-				local mc = contrast(c.muted, bg)
-				if mc < 7.0 then
-					bad[#bad + 1] = ("%s muted on %s: %.2f < 7.0"):format(label, bk, mc)
-				end
-				for _, fg in ipairs(norms) do
-					local r = contrast(c[fg], bg)
-					if r < 4.5 then
-						bad[#bad + 1] = ("%s %s on %s: %.2f < 4.5"):format(label, fg, bk, r)
+				if type(bg) ~= "table" then
+					bad[#bad + 1] = label .. " has no surface " .. bk
+				else
+					if (bg[4] or 1) ~= 1 then
+						bad[#bad + 1] = label .. "." .. bk .. " is not opaque (alpha " .. tostring(bg[4]) .. ")"
+					end
+					for _, fg in ipairs(READ_TEXT) do
+						local want = READ_MIN
+						if fg == "muted" and (bk == "panel" or bk == "card" or bk == "hover") then want = READ_MUTED_MIN end
+						if type(c[fg]) ~= "table" then
+							bad[#bad + 1] = label .. " has no text role " .. fg
+						else
+							local r = contrast(c[fg], bg)
+							if r < want then
+								bad[#bad + 1] = ("%s %s on %s: %.2f < %.1f"):format(label, fg, bk, r, want)
+							end
+						end
 					end
 				end
 			end
-			-- ink on gold CTA
-			local ic = contrast(c.ink, c.gold)
-			if ic < 4.5 then
-				bad[#bad + 1] = ("%s ink on gold: %.2f < 4.5"):format(label, ic)
+			-- the off pill: its label on its own fill and on the card around it
+			local oc = contrast(c.offText, c.card)
+			if oc < READ_MIN then bad[#bad + 1] = ("%s offText on card: %.2f < %.1f"):format(label, oc, READ_MIN) end
+			oc = contrast(c.off, c.card)
+			if oc < READ_MIN then bad[#bad + 1] = ("%s off on card: %.2f < %.1f"):format(label, oc, READ_MIN) end
+			-- button labels: ink on the gold and accent fills
+			for _, fill in ipairs({ "gold", "accent" }) do
+				local ic = contrast(c.ink, c[fill])
+				if ic < READ_MIN then
+					bad[#bad + 1] = ("%s ink on %s: %.2f < %.1f"):format(label, fill, ic, READ_MIN)
+				end
 			end
 		end
 	end
-	eq(#bad, 0, "WCAG failures: " .. table.concat(bad, "; "))
+	return bad
+end
+
+test("LivingThemes.Readability: every text role on every surface, all 9 skins, colourblind off and on", function()
+	local W, w = loadWorld()
+	local S = W.Theme.Skins
+	local bad = readabilityFailures(S, EXPECTED_SKINS)
+	eq(#bad, 0, "contrast failures: " .. table.concat(bad, "; "))
 	T.clean(w)
 end)
