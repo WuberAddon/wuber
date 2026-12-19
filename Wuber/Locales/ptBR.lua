@@ -4801,6 +4801,9 @@ L["BALLER MODE shades over head"] = "Óculos do MODO BALLER sobre a cabeça"
 L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Mostra os óculos aviador dourados acima da sua cabeça após ativar o MODO BALLER."
 L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Ativado: os óculos aviador dourados aparecem acima da sua cabeça durante uma corrida em MODO BALLER e por 10 minutos depois. Desativado: oculta os óculos sobre sua própria cabeça."
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller modo oculos óculos aviador dourados cabeça cima placas nomes"
+L["Alerts in battlegrounds"] = "Alertas em campos de batalha"
+L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "Desligado: o Wuber guarda silêncio sobre as novidades em toda masmorra, raide, campo de batalha e arena. Ligado: só dentro de um campo de batalha, você continua ouvindo e vendo passageiros e possíveis compradores, como no mundo aberto. As janelas esperam o seu combate terminar. Arenas, masmorras e raides continuam em silêncio, e o Wuber nunca convida nem sussurra ninguém por você em um campo de batalha."
+L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "campo de batalha bg jxj pvp ravina brado guerreiro arathi alterac alertas sons janelas novidades instância"
 
 -- (2.8.2) Guild rides on the house (Settings, Driving; the rider's list, request, ride and pay cards; the driver's rows)
 L["Guild rides on the house"] = "Viagens da guilda por conta da casa"

@@ -4793,6 +4793,9 @@ L["BALLER MODE shades over head"] = "頭頂 BALLER 模式墨鏡"
 L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "開啟 BALLER 模式後在你頭頂顯示金色飛行員墨鏡。"
 L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "開啟：在 BALLER 模式搭乘期間以及之後 10 分鐘內，頭頂會顯示金色飛行員墨鏡。關閉：隱藏你自己頭頂的墨鏡。"
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller 模式 墨鏡 太陽眼鏡 飛行員 金色 頭頂 名條"
+L["Alerts in battlegrounds"] = "戰場中的提醒"
+L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "關：Wuber 在所有地城、團隊副本、戰場和競技場中都不推送消息。開：僅在戰場中，你仍會像在野外一樣聽到和看到乘客與可能的買家。彈窗會等你的戰鬥結束後再出現。競技場、地城和團隊副本仍保持安靜，Wuber 也絕不會在戰場中替你邀請或密語任何人。"
+L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "戰場 bg pvp 戰歌峽谷 阿拉希 奧特蘭克 提醒 聲音 彈窗 消息 副本"
 
 -- (2.8.2) Guild rides on the house (Settings, Driving; the rider's list, request, ride and pay cards; the driver's rows)
 L["Guild rides on the house"] = "公會成員乘車由我請客"
