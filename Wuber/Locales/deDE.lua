@@ -2843,7 +2843,7 @@ L["Three short steps: who summons with you, your crew, then a quick check. No co
 L["Three short steps: whose Warlock summons, your crew, then who casts. No commands to type."] = "Drei kurze Schritte: wessen Hexenmeister beschwört, deine Crew, dann wer zaubert. Keine Befehle zu tippen."
 L["Just open the console"] = "Einfach die Konsole öffnen"
 L["When a Warlock adds you to their crew, a card asks you to say yes"] = "Wenn ein Hexenmeister dich zu seiner Crew hinzufügt, fragt eine Karte dich um Zustimmung"
-L["Just help a friend's summons"] = "Einfach die Beschwörungen eines Freundes unterstützen"
+L["Just help a friend's summons"] = "Einfach einem Freund beim Beschwören helfen"
 L["Skip the setup. Open needs two others in your group: set up your crew any time from Crew."] = "Einrichtung überspringen. Offen braucht zwei weitere in deiner Gruppe: Richte deine Crew jederzeit unter Crew ein."
 L["Any class can click a Warlock's portal. When a friend adds you to their crew, a card asks you to say yes; then Wuber calls you when it's time to click."] = "Jede Klasse kann das Portal eines Hexenmeisters klicken. Wenn ein Freund dich zu seiner Crew hinzufügt, fragt eine Karte dich um Zustimmung; dann ruft Wuber dich, wenn es Zeit zum Klicken ist."
 L["Wuber requests"] = "Wuber-Anfragen"

@@ -290,7 +290,10 @@ local function draw(con)
 	local rowH = on and 18 or 0
 	if signed then
 		con.deliver:SetLabel(Eats.Delivering() and WORDS.on or WORDS.off)
-		con.deliver:SetStyle(Eats.Delivering() and "violet" or "dark")
+		-- (2.8.2) no Conjure spell and nothing conjured: its click cannot start Delivering, so it looks off, as Start delivering
+		local noStart = not Eats.Delivering() and type(Eats.CanDeliver) == "function" and not Eats.CanDeliver()
+		con.deliver:SetStyle(Eats.Delivering() and "violet" or (noStart and "off") or "dark")
+		con.deliver.disabled = noStart or nil
 		T.Tip(con.deliver, (Eats.CARD_WORDS and Eats.CARD_WORDS.mage) or WORDS.on) -- ("Deliver as a Mage")
 		T.GrowPill(con.deliver)
 		anchor(con.deliver, "TOPRIGHT", con, "TOPRIGHT", -PAD, -(y - 4))
