@@ -4778,6 +4778,8 @@ L["Park your driver window anywhere. It stays put."] = "Pon tu ventana de conduc
 L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = "Wuber Eats y su repartidor gnomo: pide agua o comida a un mago."
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: configura la conducción a tu manera."
 L["Your driver window stays where you put it."] = "Tu ventana de conductor se queda donde la pones."
+L["Oops, false lead"] = "Ups, pista falsa"
+L["Not a ride request: their same words stay hidden until you reload"] = "No es una solicitud de viaje: sus mismas palabras se ocultan hasta que recargues"
 
 -- (2.8.1) BALLER MODE, /wuber mem, and What's new card
 L["BALLER MODE"] = "MODO BALLER"

@@ -212,7 +212,7 @@ local function live(c)
 	return cs[c.key] == c
 end
 
--- what = "invite" | "next" | "paid" | "oops" | "drop" | "block" | "helper"
+-- what = "invite" | "next" | "paid" | "oops" | "falselead" | "drop" | "block" | "helper"
 function D.RowAction(c, what, reason)
 	if not live(c) then return false end
 	local name = S(c.name)
@@ -230,6 +230,8 @@ function D.RowAction(c, what, reason)
 		if type(DR.MarkPaid) == "function" then call(DR.MarkPaid, c) else call(DR.Do, "PAID", name, 0, "m") end
 	elseif what == "oops" then
 		if type(DR.Oops) ~= "function" or call(DR.Oops, c) ~= true then return false end
+	elseif what == "falselead" then -- (#1131) a lead that was no ride request: gone, and its words stay hidden this session
+		if type(DR.MarkFalseLead) ~= "function" or call(DR.MarkFalseLead, c) ~= true then return false end
 	elseif what == "drop" then
 		call(DR.Do, "DROP", name)
 	elseif what == "block" then

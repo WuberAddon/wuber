@@ -737,6 +737,7 @@ local function publicLine(text, sender, inMarket)
 	local leadOnly = pausedWhy ~= nil and W.InBattleground and W.InBattleground() and W.NewsHeldInside and not W.NewsHeldInside()
 	if pausedWhy and not leadOnly then return end
 	if DR.HasGameLink and DR.HasGameLink(text) then return end -- (LRN-06) a linked item or spell is no request
+	if DR.FalseLead and DR.FalseLead(sender, text) then return end -- (#1131) the driver marked these words a false lead
 	local verdict, why, want = "ignore", nil, nil
 	if DR.Careful then verdict, why, want = DR.Careful(text, "public", sender) end
 	-- the demand log hears a buyer for a place we don't serve (never listed); a seller or bare place name is no demand
