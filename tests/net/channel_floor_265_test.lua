@@ -84,15 +84,33 @@ local function evening(seed, state)
 			if e.from == TESTCHAR and (e.text or ""):match("^Q") then rQ = rQ + 1 end
 		end
 	end
-	if state == "none" then eq(ours(r) + ours(d), 0, "none seed " .. seed .. ": no channel of ours joined") end
-	ok(not r.W.net.warned and not d.W.net.warned, "nothing said in chat")
+	local oursN = ours(r) + ours(d)
+	local warned = r.W.net.warned or d.W.net.warned or false
+	if state == "none" then eq(oursN, 0, "none seed " .. seed .. ": no channel of ours joined") end
+	ok(not warned, "nothing said in chat")
 	T.clean(w)
 	-- (let this evening's clients go: kept to the end of its test, the evenings of one test took over 1 GB and ran
 	-- a PC out of memory)
 	T.H.release()
 	collectgarbage("collect")
 	local per = samples / 2
-	return { listed = shown / samples, dW = dW / MINUTES, rQ = rQ / MINUTES, l1 = s1 / per, l2 = s2 / per }
+	return { listed = shown / samples, dW = dW / MINUTES, rQ = rQ / MINUTES, l1 = s1 / per, l2 = s2 / per,
+		ours = oursN, warned = warned }
+end
+
+-- Memoise each (state, seed) evening at file level so "none" (seeds 1..SEEDS) is not replayed by every case in the same run.
+local MEMO = {}
+local function cachedEvening(seed, state)
+	MEMO[state] = MEMO[state] or {}
+	local r = MEMO[state][seed]
+	if not r then
+		r = evening(seed, state)
+		MEMO[state][seed] = r
+	else
+		if state == "none" then eq(r.ours, 0, "none seed " .. seed .. ": no channel of ours joined") end
+		ok(not r.warned, "nothing said in chat")
+	end
+	return r
 end
 
 local function spread(rows, k)
@@ -117,7 +135,7 @@ local function play(states)
 	local res = {}
 	for _, state in ipairs(states) do res[state] = {} end
 	for seed = 1, SEEDS do
-		for _, state in ipairs(states) do res[state][seed] = evening(seed, state) end
+		for _, state in ipairs(states) do res[state][seed] = cachedEvening(seed, state) end
 	end
 	local lines = {}
 	for _, state in ipairs(states) do
@@ -211,7 +229,7 @@ test("channel floor 265: every name dead (an outage or the pause): riders still 
 			if hears(r, d2) then shown = shown + 1 end
 		end
 		T.clean(w)
-		local base = evening(seed, "none")
+		local base = cachedEvening(seed, "none")
 		if shown / samples < base.listed - 0.1 then
 			worse[#worse + 1] = ("seed %d: listed %.0f%% / %.0f%%"):format(seed, shown / samples * 100, base.listed * 100)
 		end

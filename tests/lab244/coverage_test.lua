@@ -72,28 +72,24 @@ test("lab244: the Auto check on the watched screens: each changed thing is seen,
 	eq(looks(auto), "", "nothing needs a look")
 end)
 
-test("lab244: a watched change whose words never show is a look, not a pass", function()
+test("lab244: a watched change whose words never show or whose screen was not walked is a look, while a walked entry passes", function()
 	local w, c, L = newLab()
 	L.AUTO_WATCH[#L.AUTO_WATCH + 1] = { id = "wzz", what = "a change nobody can see", words = { "zzz no such words zzz" }, screens = { "home" }, on = "text" }
+	L.AUTO_WATCH[#L.AUTO_WATCH + 1] = { id = "wyy", what = "a screen that does not exist", screens = { "home", "nowhere_screen" } }
+	L.AUTO_WATCH[#L.AUTO_WATCH + 1] = { id = "wxx", what = "walked", screens = { "home" } }
 	local auto = runAuto(w, L, { "home" })
-	local found
-	for _, r in ipairs(auto.results or {}) do if r.kind == "watch wzz" then found = r end end
+	local found, seen = nil, {}
+	for _, r in ipairs(auto.results or {}) do
+		if r.kind == "watch wzz" then found = r end
+		seen[r.kind] = r.status
+	end
 	ok(found and found.status == "look", "the missing words are a look: " .. tostring(found and found.status))
 	ok(found and found.detail:find("no screen and in no tooltip", 1, true), "it says why: " .. tostring(found and found.detail))
 	local missing = {}
 	for _, id in ipairs(auto.watch.missing) do missing[id] = true end
 	ok(missing.wzz, "listed as missing in the saved result")
-end)
-
-test("lab244: a screen of an entry that no run walked is a look", function()
-	local w, c, L = newLab()
-	L.AUTO_WATCH[#L.AUTO_WATCH + 1] = { id = "wyy", what = "a screen that does not exist", screens = { "home", "nowhere_screen" } }
-	L.AUTO_WATCH[#L.AUTO_WATCH + 1] = { id = "wxx", what = "walked", screens = { "home" } }
-	local auto = runAuto(w, L, { "home" })
-	local seen = {}
-	for _, r in ipairs(auto.results or {}) do seen[r.kind] = r.status end
 	ok(seen["watch wxx"] == nil, "an entry whose screen was walked passes (no row for a plain pass)")
-	eq(auto.watch.missing[1] ~= "wxx", true, "walked is not missing")
+	eq(missing.wxx, nil, "walked is not missing")
 end)
 
 -- #255 (HUNT-07): the floating big button over a control of the phone is a "buttons" finding of the Auto check

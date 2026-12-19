@@ -57,20 +57,15 @@ local function apart(a, b) return not (a and b) or a.r <= b.l + 0.01 or b.r <= a
 --    every size, in every language, folded and unfolded ("Configurar la conducción" ran under the first dot)
 ---------------------------------------------------------------------------
 
-local function setupProbe(loc, scale, step, wide)
-	local w = T.newWorld()
-	local d = client(w, "Vexy", "MAGE", loc, scale)
+local function setupProbeOn(w, d, scale, step, wide)
 	local W = d.W
-	W.UI.Toggle(true)
-	w:advance(3)
-	W.UI.SelectTab("Drive")
-	w:advance(1)
+	W.db.scale = scale
+	W.Fire("SETTINGS", "scale")
 	d.wide = wide
 	W.db.fold = (not wide) and { v = 1, pages = {}, narrow = true } or nil
 	W.UI.Fold.Apply()
-	w:advance(1)
 	W.UI.ShowDrive("wizard", step == 3 and 3 or nil)
-	w:advance(2)
+	w:advance(1)
 	local wz = W.Driver.ui.subs.wizard
 	ok(wz and H.visible(wz.frame), "the setup shows")
 	local ui = W.Mod("UI.Kit").ui
@@ -96,7 +91,6 @@ local function setupProbe(loc, scale, step, wide)
 		if not apart(dr, words) then out.hits[#out.hits + 1] = ("dot %d over the title (the words end at %.1f, the dot starts at %.1f)"):format(i, words.r, dr.l) end
 		if dr.l < frame.l or dr.r > frame.r then out.hits[#out.hits + 1] = ("dot %d outside the page"):format(i) end
 	end
-	T.clean(w)
 	return out
 end
 
@@ -105,14 +99,22 @@ for _, loc in ipairs({ false, "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "k
 		local undo = pixels(1080 / 1082, loc or nil)
 		local bad = {}
 		local okRun, err = pcall(function()
+			-- Share one world and client per locale across all (scale, wide) combinations (8x fewer world setups).
+			local w = T.newWorld()
+			local d = client(w, "Vexy", "MAGE", loc or nil, SIZES[1])
+			d.W.UI.Toggle(true)
+			w:advance(3)
+			d.W.UI.SelectTab("Drive")
+			w:advance(1)
 			for _, scale in ipairs(SIZES) do
 				-- (unfolded at the two ends and at the default: the dots stand 16 from the pane's edge there, at every size alike)
 				for _, wide in ipairs((scale == 0.6 or scale == 1.0 or scale == 1.6) and { false, true } or { false }) do
-					local r = setupProbe(loc or nil, scale, 1, wide)
+					local r = setupProbeOn(w, d, scale, 1, wide)
 					ok(math.abs(r.winScale - scale) < 0.001, "the window is drawn at " .. scale .. ": " .. tostring(r.winScale))
 					for _, h in ipairs(r.hits) do bad[#bad + 1] = ("%s at %s: '%s': %s"):format(wide and "unfolded" or "folded", scale, r.text, h) end
 				end
 			end
+			T.clean(w)
 		end)
 		undo()
 		if not okRun then error(err, 0) end
@@ -148,9 +150,15 @@ test("any size: T.FitWidth is the game's width at the window's own size, not the
 	local undo = pixels(1080 / 1082)
 	local okRun, err = pcall(function()
 		local wider = 0
-		for _, scale in ipairs({ 0.6, 0.8, 1.0, 1.25 }) do
-			local w, r, fs = labelAt(scale, "caption")
-			local Th = r.W.Theme
+		local w, r, fs = labelAt(0.6, "caption")
+		local Th = r.W.Theme
+		for i, scale in ipairs({ 0.6, 0.8, 1.0, 1.25 }) do
+			if i > 1 then
+				r.W.db.scale = scale
+				r.W.Fire("SETTINGS", "scale")
+				w:advance(0.5)
+				ok(math.abs(r.env.WuberFrame:GetScale() - scale) < 0.001, "the window is drawn at " .. scale)
+			end
 			for _, words in ipairs(WORDS) do
 				fs:SetWidth(400)
 				fs:SetText(words)
@@ -165,8 +173,8 @@ test("any size: T.FitWidth is the game's width at the window's own size, not the
 				-- (the old answer: the wider of the screen-scale probe and the table, with the kit's margin)
 				if scale == 0.6 and game > Th.MeasureText(words, "caption", "bold") * Th.FIT.margin * 1.03 then wider = wider + 1 end
 			end
-			T.clean(w)
 		end
+		T.clean(w)
 		ok(wider > 0, "at 0.6 some of the words draw wider than the width table with the kit's margin says (the case the fix is for)")
 	end)
 	undo()
@@ -175,19 +183,28 @@ end)
 
 -- the first of WORDS (as a heading) that the game draws wider (in the label's units) at `to` than at `from`, with the room
 -- that holds it at `from` (by the table and by the game) and not at `to`
+local tightCache = {}
 local function tightWords(from, to)
-	local w1, r1, a = labelAt(from, "heading")
-	local w2, r2, b = labelAt(to, "heading")
-	local found
-	for _, words in ipairs(WORDS) do
-		a:SetWidth(400) a:SetText(words)
-		b:SetWidth(400) b:SetText(words)
-		local wa, wb = a:GetStringWidth(), b:GetStringWidth()
-		local room = math.ceil(math.max(wa, r1.W.Theme.MeasureText(words, "heading", "bold"))) + 0.5
-		if not found and wb > room + 1 then found = { words = words, room = room, there = wb } end
+	local k = from .. "->" .. to
+	if tightCache[k] then return tightCache[k] end
+	local w, r, fs = labelAt(from, "heading")
+	local rooms = {}
+	for i, words in ipairs(WORDS) do
+		fs:SetWidth(400) fs:SetText(words)
+		local wa = fs:GetStringWidth()
+		rooms[i] = math.ceil(math.max(wa, r.W.Theme.MeasureText(words, "heading", "bold"))) + 0.5
 	end
-	T.clean(w1)
-	T.clean(w2)
+	r.W.db.scale = to
+	r.W.Fire("SETTINGS", "scale")
+	w:advance(0.5)
+	local found
+	for i, words in ipairs(WORDS) do
+		fs:SetWidth(400) fs:SetText(words)
+		local wb = fs:GetStringWidth()
+		if not found and wb > rooms[i] + 1 then found = { words = words, room = rooms[i], there = wb } end
+	end
+	T.clean(w)
+	tightCache[k] = found
 	return found
 end
 

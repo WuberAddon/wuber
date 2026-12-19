@@ -37,7 +37,7 @@ local function slotWorld(seed)
 	return w
 end
 
-test("still here 265: a new rider lists all 40 open drivers within 60 s and keeps them at 5 min (2.6.4: 100% / 100%)", function()
+test("still here 265: a new rider and a reloaded kicked rider (question budget spent) both list all 40 open drivers within 60 s and keep them at 5 min (2.6.4: 100% / 100%)", function()
 	local w = slotWorld(1)
 	local drivers = forty(w)
 	local r = T.rider(w, TESTCHAR)
@@ -57,15 +57,8 @@ test("still here 265: a new rider lists all 40 open drivers within 60 s and keep
 	ok(at60 == 40, "all 40 listed by 60 s (" .. at60 .. ")")
 	ok(low == 40, "none lost between 60 s and 5 min (lowest " .. low .. ")")
 	ok(most <= 2, "at most 2 Wuber channels (" .. most .. ")")
-	T.clean(w)
-end)
 
-test("still here 265: a reloaded rider kicked off her name lists all 40 within 60 s, her question budget spent", function()
-	local w = slotWorld(1)
-	local drivers = forty(w)
-	local r = T.rider(w, TESTCHAR)
-	r.W.UI.Show("home")
-	w:advance(50)
+	-- Reload the rider in the same 40-driver world, spend her question budget, kick her off her name at +20 s
 	r = w:reload(r)
 	r.W.UI.Show("home")
 	-- (as in the grid's reload cell: her rounds have used her whispered questions, NETK.Q_CAP in 70 s, by the time a table
@@ -77,13 +70,13 @@ test("still here 265: a reloaded rider kicked off her name lists all 40 within 6
 		local name = wuberNames(r)[1]
 		kicked = name ~= nil and w:kickFromChannel(name, r, { notice = true, by = "Squat Troll" })
 	end, nil, "kick")
-	local at60 = 0
+	local reloadedAt60 = 0
 	for _ = 1, 12 do
 		w:advance(5)
-		at60 = listed(r, drivers)
+		reloadedAt60 = listed(r, drivers)
 	end
 	ok(kicked, "she was kicked off her Wuber name")
-	ok(at60 == 40, "all 40 listed by 60 s (" .. at60 .. ")")
+	ok(reloadedAt60 == 40, "reloaded: all 40 listed by 60 s (" .. reloadedAt60 .. ")")
 	local tt = r.W.Mod("Net.RingTurn").TT.st
 	ok((tt.confirm or 0) >= 1, "a confirm turn went (" .. tostring(tt.confirm) .. ")")
 	T.clean(w)

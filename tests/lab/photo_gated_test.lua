@@ -440,47 +440,5 @@ test("lab gated: /lab tour openmap without OpenMap says nothing to shoot; the op
 end)
 
 
--- (job 2880) the Lab's "Photo tour" button always runs the FULL tour: the bird first when the flight map is open
--- (run 3 took a 1-shot partial "bird" tour), left out with a note when it is not
-local function fullTour(c, w)
-	local L = labOf(c)
-	L.TourFull()
-	for _ = 1, 2400 do
-		if not L.Touring() then break end
-		w:advance(0.5)
-	end
-	ok(not L.Touring(), "the tour ended")
-	return L.lastTour
-end
-
-test("lab gated: the Photo tour button with the flight map open runs the full tour, the bird in it", function()
-	local w = H.NewWorld()
-	local c = birdClient(w)
-	local env = c.env
-	w:openTaxiMap(c, ORG, { frame = "FlightMapFrame" })
-	w:advance(1)
-	local n0 = logCount(c)
-	local before = dbText(c)
-	local shots = cameraOn(c, function() return { map = env.FlightMapFrame:IsShown() } end)
-	local res = fullTour(c, w)
-	local pt = env.WuberLabDB.photoTour
-	eq(pt.subset, nil, "not a partial tour")
-	ok(#shots >= 60, "the full tour: " .. #shots .. " shots (skipped: " .. table.concat(res.skipped, ", ") .. ")")
-	eq(res.shot[1], "bird", "the bird first")
-	eq(shots[1].map, true, "the flight map open at the bird's shot")
-	ok(not has(logSince(c, n0), "partial tour"), "no partial tour in the log")
-	eq(dbText(c), before, "WuberDB unchanged")
-end)
-
-test("lab gated: the Photo tour button without a flight map runs the full tour and says the bird was left out", function()
-	local w = H.NewWorld()
-	local c = birdClient(w)
-	local n0 = logCount(c)
-	local shots = cameraOn(c)
-	fullTour(c, w)
-	ok(#shots >= 60, "the full tour: " .. #shots .. " shots")
-	eq(c.env.WuberLabDB.photoTour.subset, nil, "not a partial tour")
-	ok(has(logSince(c, n0), "left out bird: the flight map isn't open"), "the bird's note is in the log")
-	local said = table.concat(c.chatLines or {}, " / ")
-	ok(said:find("full tour; left out here", 1, true), "said: " .. said)
-end)
+-- (job 2880) Full-tour gated bird assertions (with and without FlightMapFrame open) are verified on the two
+-- full tours in tests/lab_photo.lua (one per role) so the suite does not run two extra 60-shot tours here.
