@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Capture crisp screenshots and short looping GIFs of all 9 Living Themes
-from F:/wuber-look/LIVING-THEMES-PREVIEW.html for the Draft PR body.
+from LIVING-THEMES-PREVIEW.html for the Draft PR body.
 
 Outputs under docs/living-themes-previews/:
   - <skin_id>.png           (9 individual crisp skin screenshots)
@@ -18,7 +18,7 @@ from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "docs", "living-themes-previews")
-PREVIEW_HTML = "file:///F:/wuber-look/LIVING-THEMES-PREVIEW.html"
+PREVIEW_HTML = os.environ.get("WUBER_PREVIEW_HTML", os.path.abspath(os.path.join(HERE, "..", "..", "wuber-look", "LIVING-THEMES-PREVIEW.html")))
 
 SKIN_IDS = [
     "arcane_plasma",

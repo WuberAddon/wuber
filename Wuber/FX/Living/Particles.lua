@@ -344,6 +344,11 @@ local function spawnAmbient(layer, p, prewarm)
 	p.active = true
 	local tex = p.tex
 	if tex then
+		if not p.texBound then
+			safeCall(tex, "SetTexture", SPRITE_SHEET)
+			safeCall(tex, "SetBlendMode", "ADD")
+			p.texBound = true
+		end
 		applyCell(tex, p.cell)
 		tex:SetSize(p.size, p.size)
 		if p.hasRot then tex:SetRotation(p.rot) end
@@ -620,6 +625,11 @@ function LP.Burst(handle, kind, count, x, y)
 			p.r, p.g, p.b = r, g, b
 			local tex = p.tex
 			if tex then
+				if not p.texBound then
+					safeCall(tex, "SetTexture", SPRITE_SHEET)
+					safeCall(tex, "SetBlendMode", "ADD")
+					p.texBound = true
+				end
 				applyCell(tex, p.cell)
 				tex:SetSize(p.size, p.size)
 				if p.hasRot then tex:SetRotation(p.rot) end
@@ -662,12 +672,11 @@ function LP.Attach(parent, opts)
 	for i = 1, poolSize do
 		local tex = safeCall(f, "CreateTexture", nil, drawLayer, nil, sub)
 		if tex then
-			safeCall(tex, "SetTexture", SPRITE_SHEET)
-			safeCall(tex, "SetBlendMode", "ADD")
 			tex:Hide()
 		end
 		pool[i] = {
 			tex = tex,
+			texBound = false,
 			hasRot = tex ~= nil and type(tex.SetRotation) == "function",
 			active = false,
 			burst = false,

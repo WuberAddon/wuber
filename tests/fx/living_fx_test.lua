@@ -444,3 +444,199 @@ test("LivingFX.Motion: 8 materials, animated borders, tab underline, RollCounter
 	eq(M.Stats().driverShown, false, "StopAll hides driver")
 	T.clean(w)
 end)
+
+local function collectBoundSkinTextures(frame, out)
+	out = out or {}
+	if not frame then return out end
+	if type(frame.GetRegions) == "function" then
+		for _, reg in ipairs({ frame:GetRegions() }) do
+			if type(reg.GetTexture) == "function" then
+				local p = reg:GetTexture()
+				if type(p) == "string" and (p:find("mat_") or p:find("frame_") or p:find("fx_")) then
+					out[p] = true
+				end
+			end
+		end
+	end
+	if type(frame.GetChildren) == "function" then
+		for _, ch in ipairs({ frame:GetChildren() }) do
+			collectBoundSkinTextures(ch, out)
+		end
+	end
+	return out
+end
+
+test("LivingFX.LazyLoad: zero skin textures bound at login; activating one skin binds only that skin", function()
+	local W, w, env, _, LP, M = loadFXWorld({ reduceMotion = false, fx = "on", particleIntensity = "off" })
+	local host = env.CreateFrame("Frame", nil, env.UIParent)
+	host:SetSize(360, 460)
+	host:Show()
+
+	-- Default theme is active (not a living skin): attaching material, frame, flipbook binds ZERO skin TGAs
+	local mat = M.AttachMaterial(host)
+	local frm = M.AttachFrame(host)
+	local flp = M.AttachFlipbook(host)
+	ok(mat ~= nil and frm ~= nil and flp ~= nil, "material, 9-slice frame, and flipbook attached")
+	eq(mat.boundTex, nil, "no material TGA bound on default theme")
+	eq(frm.boundTex, nil, "no 9-slice frame TGA bound on default theme")
+	eq(flp.boundTex, nil, "no flipbook TGA bound on default theme")
+
+	local boundAtLogin = collectBoundSkinTextures(host)
+	local countAtLogin = 0
+	for _ in pairs(boundAtLogin) do countAtLogin = countAtLogin + 1 end
+	eq(countAtLogin, 0, "zero skin textures bound when default Wuber theme is active")
+
+	-- Particle layer with intensity off also binds zero textures until active
+	local pl = LP.Attach(host, { maxCount = 8 })
+	ok(pl ~= nil, "particle layer attached")
+	eq(pl.pool[1].texBound, false, "particle texture lazily deferred while intensity is off")
+
+	-- Now activate frost skin: ONLY frost textures should be bound
+	W.Theme.Skins.Set("frost")
+	M.Refresh()
+	ok(type(mat.boundTex) == "string" and mat.boundTex:find("mat_frost_ice"), "frost bound mat_frost_ice")
+	ok(type(frm.boundTex) == "string" and frm.boundTex:find("frame_frost"), "frost bound frame_frost")
+	ok(type(flp.boundTex) == "string" and flp.boundTex:find("fx_frost_sheet"), "frost bound fx_frost_sheet")
+
+	local boundAfterFrost = collectBoundSkinTextures(host)
+	for path in pairs(boundAfterFrost) do
+		ok(path:find("frost") ~= nil, "unexpected non-frost skin texture bound: " .. tostring(path))
+	end
+
+	LP.Detach(pl)
+	M.StopAll()
+	T.clean(w)
+end)
+
+test("LivingFX.Frame9Slice: 8 outer pieces only (no center over text), 64px corner UVs, live skin switch", function()
+	local W, w, env, _, _, M = loadFXWorld({ reduceMotion = false, fx = "on" })
+	eq(M.AttachFrame(nil), nil, "AttachFrame(nil) is nil-safe")
+
+	local host = env.CreateFrame("Frame", nil, env.UIParent)
+	host:SetSize(360, 460)
+	host:Show()
+
+	local frm = M.AttachFrame(host, { skin = "fel_fire" })
+	ok(frm ~= nil, "AttachFrame returned handle")
+	eq(frm.center, nil, "9-slice frame has NO center piece over text")
+	local pieces = { "tl", "tr", "bl", "br", "top", "bottom", "left", "right" }
+	for _, k in ipairs(pieces) do
+		local p = frm.pieces and frm.pieces[k]
+		ok(p ~= nil, "9-slice has piece: " .. k)
+		if type(p.GetDrawLayer) == "function" then
+			local layer = p:GetDrawLayer()
+			ok(layer ~= "OVERLAY" and layer ~= "HIGHLIGHT", "9-slice piece " .. k .. " not in OVERLAY/HIGHLIGHT")
+		end
+	end
+	ok(type(frm.boundTex) == "string" and frm.boundTex:find("frame_fel_fire"), "bound frame_fel_fire")
+
+	frm:SetSkin("colorblind_safe")
+	ok(type(frm.boundTex) == "string" and frm.boundTex:find("frame_colorblind_safe"), "switched to frame_colorblind_safe")
+
+	M.StopAll()
+	T.clean(w)
+end)
+
+test("LivingFX.Flipbook: 4x4 SetTexCoord stepping on shared driver, zero OnUpdate when hidden/combat/ReduceMotion/Off", function()
+	local W, w, env, r, _, M = loadFXWorld({ reduceMotion = false, fx = "on", particleIntensity = "medium" })
+	eq(M.AttachFlipbook(nil), nil, "AttachFlipbook(nil) is nil-safe")
+
+	local host = env.CreateFrame("Frame", nil, env.UIParent)
+	host:SetSize(360, 460)
+	host:Show()
+
+	local flp = M.AttachFlipbook(host, { skin = "arcane_plasma", fps = 12 })
+	ok(flp ~= nil, "AttachFlipbook returned handle")
+	ok(type(flp.boundTex) == "string" and flp.boundTex:find("fx_arcane_plasma_sheet"), "bound fx_arcane_plasma_sheet")
+	eq(M.Stats().driverShown, true, "flipbook activates shared driver")
+
+	local f0 = flp.lastFrame
+	tickDrivers(w, 15, 0.02) -- 0.30s at 12fps -> ~3 frames
+	ok(flp.lastFrame ~= f0 and flp.lastFrame > 0, "flipbook stepped SetTexCoord frames (from " .. tostring(f0) .. " to " .. tostring(flp.lastFrame) .. ")")
+
+	-- Hidden stops OnUpdate completely
+	host:Hide()
+	eq(flp.active, false, "hiding host deactivates flipbook")
+	eq(M.Stats().driverShown, false, "hiding host stops shared OnUpdate driver")
+
+	-- Show resumes
+	host:Show()
+	eq(M.Stats().driverShown, true, "showing host resumes flipbook")
+
+	-- Intensity Off stops flipbook
+	W.db.particleIntensity = "off"
+	M.Refresh()
+	eq(flp.active, false, "particleIntensity=off stops flipbook")
+	eq(M.Stats().driverShown, false, "particleIntensity=off hides shared driver")
+
+	W.db.particleIntensity = "medium"
+	M.Refresh()
+	eq(M.Stats().driverShown, true, "particleIntensity=medium resumes flipbook")
+
+	-- Reduce Motion stops flipbook
+	W.db.reduceMotion = true
+	M.Refresh()
+	eq(M.Stats().driverShown, false, "Reduce Motion stops flipbook")
+
+	W.db.reduceMotion = false
+	M.Refresh()
+	eq(M.Stats().driverShown, true, "clearing Reduce Motion resumes flipbook")
+
+	-- Combat stops flipbook
+	r:fire("PLAYER_REGEN_DISABLED")
+	eq(M.Stats().driverShown, false, "combat stops flipbook")
+	r:fire("PLAYER_REGEN_ENABLED")
+	eq(M.Stats().driverShown, true, "leaving combat resumes flipbook")
+
+	M.StopAll()
+	eq(M.Stats().driverShown, false, "StopAll hides driver")
+	T.clean(w)
+end)
+
+test("LivingFX.BigMoments: coin_burst, ready_flash, driver_accept sheets wired, duration < 1.5s, BACKGROUND only", function()
+	local W, w, env, _, _, M = loadFXWorld({ reduceMotion = false, fx = "on", particleIntensity = "medium" })
+	local host = env.CreateFrame("Frame", nil, env.UIParent)
+	host:SetSize(360, 460)
+	host:Show()
+
+	-- PaidBurst wires coin_burst_sheet with < 1.5s duration
+	local coins = M.PaidBurst(host, 0, 0, { count = 12, duration = 5.0 })
+	ok(coins > 0, "PaidBurst spawned coins")
+	ok(host.wuberPaidFlip ~= nil, "PaidBurst created coin_burst_sheet flipbook")
+	ok(host.wuberPaidFlip.duration < 1.5, "PaidBurst flipbook duration < 1.5s (got " .. tostring(host.wuberPaidFlip.duration) .. ")")
+	ok(type(host.wuberPaidFlip.boundTex) == "string" and host.wuberPaidFlip.boundTex:find("coin_burst_sheet"), "PaidBurst bound coin_burst_sheet")
+	if type(host.wuberPaidFlip.tex.GetDrawLayer) == "function" then
+		eq(host.wuberPaidFlip.tex:GetDrawLayer(), "BACKGROUND", "PaidBurst flipbook on BACKGROUND layer")
+	end
+
+	-- ReadyFlash wires ready_flash_sheet with < 1.5s duration
+	local rf = M.ReadyFlash(host, { duration = 5.0 })
+	ok(rf ~= nil, "ReadyFlash started")
+	ok(rf.duration < 1.5, "ReadyFlash duration clamped < 1.5s (got " .. tostring(rf.duration) .. ")")
+	ok(type(rf.boundTex) == "string" and rf.boundTex:find("ready_flash_sheet"), "ReadyFlash bound ready_flash_sheet")
+	if type(rf.tex.GetDrawLayer) == "function" then
+		eq(rf.tex:GetDrawLayer(), "BACKGROUND", "ReadyFlash flipbook on BACKGROUND layer")
+	end
+
+	-- DriverAccept wires driver_accept_sheet with < 1.5s duration
+	local card = env.CreateFrame("Frame", nil, host)
+	card:SetSize(280, 64)
+	card:Show()
+	local da = M.DriverAccept(card, { duration = 5.0, flipDuration = 5.0 })
+	ok(da ~= nil, "DriverAccept started")
+	ok(card.wuberAcceptFlip ~= nil, "DriverAccept created driver_accept_sheet flipbook")
+	ok(card.wuberAcceptFlip.duration < 1.5, "DriverAccept flipbook duration < 1.5s (got " .. tostring(card.wuberAcceptFlip.duration) .. ")")
+	ok(type(card.wuberAcceptFlip.boundTex) == "string" and card.wuberAcceptFlip.boundTex:find("driver_accept_sheet"), "DriverAccept bound driver_accept_sheet")
+	if type(card.wuberAcceptFlip.tex.GetDrawLayer) == "function" then
+		eq(card.wuberAcceptFlip.tex:GetDrawLayer(), "BACKGROUND", "DriverAccept flipbook on BACKGROUND layer")
+	end
+
+	-- Advance past 1.5s -> all one-shot Big Moments finish cleanly
+	tickDrivers(w, 85, 0.02)
+	eq(host.wuberPaidFlip.active, false, "PaidBurst flipbook finished < 1.5s")
+	eq(rf.active, false, "ReadyFlash flipbook finished < 1.5s")
+	eq(card.wuberAcceptFlip.active, false, "DriverAccept flipbook finished < 1.5s")
+
+	M.StopAll()
+	T.clean(w)
+end)

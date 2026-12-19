@@ -19,6 +19,8 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	desc = "Midnight navy with electric cyan sparks.",
 	particleKind = "sparks",
 	materialTex = "mat_midnight_neon",
+	frameTex = "frame_midnight_neon",
+	fxSheet = "fx_midnight_neon_sheet",
 	materialAnim = "neon_flicker",
 	materialAlpha = 0.74,
 	glowAlpha = 0.92,

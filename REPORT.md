@@ -1,7 +1,7 @@
 # Wuber Living Themes — Engineering Report
 
 > Status: **Complete & PASS** — `pr-checks: mode=light check=ok suite=quick transcript=- layout=- languages=- scrub=0/0 => PASS in 13m26s` (`#86`). All 9 skins + colourblind variants pass WCAG contrast (0 failures), readable v2 coin-burst screenshots/GIFs visually verified, `layout-check.lua` clean, 0 scrub hits.
-> Branch: `google/living-themes` (worktree: `F:/google-wuber-themes`).
+> Branch: `google/living-themes` (worktree: `wuber-themes`).
 
 ## Overview
 
@@ -135,7 +135,7 @@ New files added (no merge conflicts with existing files):
 
 ## DONE WITH PROOF
 
-- **Preview deliverable (v2, `#59`):** `F:/wuber-look/LIVING-THEMES-PREVIEW.html` rebuilt with real untouched Wuber logo (`logo-96.webp` base64 data URI, `naturalWidth=96`, `filter: none`, zero placeholder circles), distinct animated panel materials for all 9 skins, sine-wave liquid buttons, running border comet, boosted particles (Medium=48, High=120), rolling counters, sliding tab underline, and auto-cycling Big Moments; flag written at `F:/jobs/google-done/GOOGLE-WUBER-LIVING-THEMES-preview2.flag`.
+- **Preview deliverable (v2, `#59`):** `LIVING-THEMES-PREVIEW.html` rebuilt with real untouched Wuber logo (`logo-96.webp` base64 data URI, `naturalWidth=96`, `filter: none`, zero placeholder circles), distinct animated panel materials for all 9 skins, sine-wave liquid buttons, running border comet, boosted particles (Medium=48, High=120), rolling counters, sliding tab underline, and auto-cycling Big Moments; done flag written.
 - **Procedural textures (v1 `#14` + v2 `#55`):** `python tools/make_media.py --skins` generated all 22 pow2 32-bit RGBA TGAs under `Wuber/Media/skins/` (`crest.tga`, `wordmark.tga`, `icon.tga` untouched); round-trip pixel-exact check PASS; contact sheet `docs/skin_media_preview.png`.
 - **Particles standalone check (`#17`):** `lua5.1 tools/check.lua`: 0 failures; all 9 skin profiles, nil-safety, combat/hidden/Reduce Motion stops, and 6,000-frame GC delta (~0.52 KB) verified.
 - **Motion standalone check (`#18`):** `lua5.1 tools/check.lua`: 0 failures; all 8 effects, combat/hidden/Reduce Motion stops, and 60-tick GC delta (0.53 KB) verified.
@@ -149,7 +149,7 @@ New files added (no merge conflicts with existing files):
   - `LivingFX` (`tests/fx/living_fx_test.lua`): **5 passed, 0 failed** (all 9 skin profiles, intensity off/low/medium/high, colourblind remap, hidden=idle, Reduce Motion=still, combat pause/resume, pooled Burst cap raised to 64 in `#63`, zero per-frame GC drift `< 4.0 KB` across 5,400 live frames, zero `CreateAnimation("Scale")`, nil-safe `/reload`). Caught and verified fix for `Motion.lua` `combatFlag` suppression on `PLAYER_REGEN_DISABLED` (`#38` -> `#39`).
   - `LivingThemes` (`tests/theme/living_themes_test.lua`): **4 passed, 0 failed** (all 9 skins registered & live-switching cleanly, `T.THEME_ORDER` preserved at 9 legacy themes, `W.db.colorblind` override live, Settings `ThemePicker` + 20 s `/wuber theme test` showcase + combat stop + slash commands, `QuickSetup` open/dismiss/combat-safe).
 - **Final `scrub-check.py` (public, `#42`):** `scanned 3454 text files, skipped 327 binary; 0 hits` (`scrub-patterns.public.txt`).
-- **Final `scrub-check.py` (private, `#42`):** `scanned 3454 text files, skipped 327 binary; 0 hits` (`F:/agnostic/opensource/scrub-patterns.private.txt`).
+- **Final `scrub-check.py` (private, `#42`):** `scanned 3454 text files, skipped 327 binary; 0 hits` (private scrub patterns).
 - **Gate fixes (`#56`, all 4 run-1 items resolved):**
   - `tests/lib/files.lua`: added all 14 new Living Themes TOC files (`lua5.1 tests/run.lua "files.lua"` -> `1 passed, 0 failed`).
   - `Wuber/FX/Living/Motion.lua`: renamed `MEDIA` -> `SKIN_DIR` (`lua5.1 tests/run.lua "Media texture"` -> `1 passed, 0 failed`).
@@ -159,7 +159,7 @@ New files added (no merge conflicts with existing files):
 - **Final `lua5.1 tools/check.lua` (`@addon-verifier`):** `check: 205 files, 205 modules, 0 failures, 24 warnings` (`CHECK_EXIT=0`).
 - **Final `lua5.1 tests/run.lua "living"` (`@addon-verifier`):** `10 passed, 0 failed, 0 pending, 12170 skipped` (`LIVING_EXIT=0`), covering `LivingFX.Particles` (4/4), `LivingFX.Motion` (2/2 including 8 materials, animated borders, tab underline, RollCounter, Big Moments), `LivingThemes.Registry` (2/2), `LivingThemes.ThemePicker` (1/1), and `LivingThemes.QuickSetup` (1/1).
 - **Final `scrub-check.py` (public, `@addon-verifier`):** `scanned 3454 text files, skipped 327 binary; 0 hits` (`scrub-patterns.public.txt`, `PUB_SCRUB_EXIT=0`).
-- **Final `scrub-check.py` (private, `@addon-verifier`):** `scanned 3454 text files, skipped 327 binary; 0 hits` (`F:/agnostic/opensource/scrub-patterns.private.txt`, `PRIV_SCRUB_EXIT=0`).
+- **Final `scrub-check.py` (private, `@addon-verifier`):** `scanned 3454 text files, skipped 327 binary; 0 hits` (private scrub patterns, `PRIV_SCRUB_EXIT=0`).
 - **Forbidden-word scan (`@addon-verifier`):** `FORBIDDEN_HITS=0` (`\bfree\b`, `\bvip\b`, `\brewards?\b`, personal names, Windows usernames).
 - **Direct check of timed-out `p2` test (`@addon-verifier`):** `lua5.1 tests/run.lua "v24 gauntlet: the reply's own instruction"` -> `PASS` (`1 passed, 0 failed, 0 pending, 12179 skipped` in 16s).
 - **Final `pr-checks.sh` (clean green run, `task-394`, 13m28s — over 10 min due to `Wuber.toc` + `Theme/Tokens.lua` scope, `#86`):**
