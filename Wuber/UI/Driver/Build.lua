@@ -1217,6 +1217,8 @@ local function buildWelcome(root)
 	end)
 	v.skip = T.Pill(v, W.L["Just open the console"], "ghost", 240, 30)
 	v.skip:SetPoint("TOP", v.go, "BOTTOM", 0, -6)
+	-- (2.8.2) wide enough for either of its words (German "Just help a friend's summons" was cut at 240)
+	T.Reserve(v.skip, { W.L["Just open the console"], W.L["Just help a friend's summons"] })
 	v.skip.label:SetTextColor(T.RGB("muted"))
 	safeScript(v.skip, "OnClick", function()
 		if not IsWarlock() then
@@ -1234,6 +1236,15 @@ local function buildWelcome(root)
 	v:Hide()
 	return v
 end
+
+local placeWelcome -- (below) lays out the welcome under a logo of a given size
+-- the welcome's main button (Set up driving), foot px over the page's bottom
+local function placeWelcomeGo(v, foot)
+	v.go:ClearAllPoints()
+	v.go:SetPoint("BOTTOMLEFT", v, "BOTTOMLEFT", T.MAIN.side, foot)
+	v.go:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", -T.MAIN.side, foot)
+end
+local WELCOME_ART_MIN = 56 -- the smallest the welcome's logo gets, in a window too short for the words under a full one
 
 local function paintWelcome(v)
 	local lock = IsWarlock()
@@ -1253,31 +1264,80 @@ local function paintWelcome(v)
 		end
 	end
 	local w = lock and WELCOME.lock or WELCOME.other
-	if v.paintedFor == lock and v.paintedNudge == nudge then return end
-	v.paintedFor, v.paintedNudge = lock, nudge
+	local vh = math.floor(N(v:GetHeight()) or 0)
+	local skipShown = (not lock) or adv
+	if v.paintedFor == lock and v.paintedNudge == nudge and v.paintedH == vh and v.paintedSkip == skipShown then return end
+	v.paintedFor, v.paintedNudge, v.paintedH, v.paintedSkip = lock, nudge, vh, skipShown
+	-- (2.8.2) the words, then the What you need card, stop above the main button and its link. The real logo always
+	-- stays whole: where a language's longer lines would reach the button (German, French), the gaps between the
+	-- lines and in the card close up first, with the logo at its full 88; only a window too short even for that
+	-- gets a smaller logo (never under WELCOME_ART_MIN, never hidden), and only when the smaller logo makes room
+	local raised = T.MAIN.foot + 30 + 6 -- the main button's place over its link ("Just open the console")
+	placeWelcomeGo(v, raised)
+	local floor = vh > 0 and (vh - (raised + T.MAIN.h) - 8) or nil
+	local bottom = placeWelcome(v, w, nudge, 88)
+	if not nudge and floor and bottom > floor then
+		bottom = placeWelcome(v, w, nudge, 88, true)
+		if bottom > floor and not skipShown then
+			-- this character has no link under the main button: the button takes the usual place at the page's foot
+			placeWelcomeGo(v, T.MAIN.foot)
+			floor = floor + (raised - T.MAIN.foot)
+		end
+		local art = 88 - math.ceil(bottom - floor) -- everything under the logo moves up by what it loses
+		-- smaller only where that makes the words fit (a short window); where even the smallest logo would not
+		-- make room, a smaller logo buys nothing and it stays whole
+		if bottom > floor and art >= WELCOME_ART_MIN then placeWelcome(v, w, nudge, art, true) end
+	end
+	v.skip:SetLabel(lock and W.L["Just open the console"] or W.L["Just help a friend's summons"])
+end
+
+-- placeWelcome(v, w, nudge, art, tight) -> how far below the page's top the What you need card ends: lays out the
+-- welcome's title, line, points and card under the whole logo, art px high (88 normally); tight closes up the gaps
+-- between them and inside the card (a language's longer lines), so the logo can stay whole
+function placeWelcome(v, w, nudge, art, tight)
 	local titleTop = 28 + 88 + 12
+	local artGap = tight and 6 or 12
+	local artTop = tight and 20 or 28 -- tight: the logo sits a little higher (still clear of the window's top bar)
 	v.title:ClearAllPoints()
 	if nudge then
 		v.art:Hide()
 		titleTop = 46 + math.ceil(N(v.nudge:GetHeight()) or 34)
 		v.title:SetPoint("TOP", v, "TOP", 0, -titleTop)
 	else
+		v.art:SetSize(art, art)
+		v.art:ClearAllPoints()
+		v.art:SetPoint("TOP", v, "TOP", 0, -artTop)
 		setShown(v.art, true)
-		v.title:SetPoint("TOP", v.art, "BOTTOM", 0, -12)
+		titleTop = artTop + art + artGap
+		v.title:SetPoint("TOP", v.art, "BOTTOM", 0, -artGap)
 	end
+	v.sub:ClearAllPoints()
+	v.sub:SetPoint("TOP", v.title, "BOTTOM", 0, tight and -3 or -6)
+	local subW = tight and 344 or 328 -- tight: the line under the title takes the page's width, so it wraps less
+	v.sub:SetWidth(subW)
+	v.sub.paraW = subW
 	v.title:SetText(w.title)
 	local th = math.ceil(N(v.title:GetStringHeight()) or 26)
 	local h = v.sub:SetPara(w.sub) or 40
-	local y = nudge and -(titleTop + th + 2 + h + 5) or -(titleTop + th + 6 + h + 10)
+	local y = nudge and -(titleTop + th + 2 + h + 5) or tight and -(titleTop + th + 3 + h + 6) or -(titleTop + th + 6 + h + 10)
 	for i, p in ipairs(v.points) do
 		p.icon:ClearAllPoints()
-		p.icon:SetPoint("TOPLEFT", v, "TOPLEFT", 24, y)
+		p.icon:SetPoint("TOPLEFT", v, "TOPLEFT", tight and 16 or 24, y) -- tight: the points start further left and wrap less
+		p.text:SetWidth(tight and 316 or 308)
+		p.text.paraW = tight and 316 or 308
 		local ph = p.text:SetPara(w.points[i]) or 14
-		y = y - (nudge and math.max(14, ph + 1) or math.max(20, ph + 6))
+		y = y - ((nudge and math.max(14, ph + 1)) or (tight and math.max(17, ph + 3)) or math.max(20, ph + 6))
 	end
-	local ny = nudge and -23 or -24
+	local ny = (nudge and -23) or (tight and -22) or -24
 	local l1, l2, l3 = v.need.lines[1], v.need.lines[2], v.need.lines[3]
-	local gap = nudge and 1 or 3
+	-- tight: the card takes the page's width (348 of 360), so a longer line stays on one line
+	local cardW = tight and 348 or 336
+	v.need:SetWidth(cardW)
+	for _, l in ipairs(v.need.lines) do
+		l:SetWidth(cardW - 24)
+		l.paraW = cardW - 24
+	end
+	local gap = (nudge and 1) or (tight and 1) or 3
 	l1:ClearAllPoints()
 	l1:SetPoint("TOPLEFT", v.need, "TOPLEFT", 12, ny)
 	ny = ny - ((l1:SetPara(W.L["A Warlock of level 20+ who knows the summoning spell"]) or 12) + gap)
@@ -1287,10 +1347,12 @@ local function paintWelcome(v)
 	l3:ClearAllPoints()
 	l3:SetPoint("TOPLEFT", v.need, "TOPLEFT", 12, ny)
 	ny = ny - ((l3:SetPara(W.L["A price"]) or 12) + gap)
-	v.need:SetHeight(nudge and (-ny + 2) or (-ny + 6))
+	local needH = (nudge and (-ny + 2)) or (tight and (-ny + 4)) or (-ny + 6)
+	v.need:SetHeight(needH)
 	v.need:ClearAllPoints()
-	v.need:SetPoint("TOP", v, "TOP", 0, nudge and (y - 2) or (y - 4))
-	v.skip:SetLabel(lock and W.L["Just open the console"] or W.L["Just help a friend's summons"])
+	local top = (nudge or tight) and (y - 2) or (y - 4)
+	v.need:SetPoint("TOP", v, "TOP", 0, top)
+	return -top + needH
 end
 
 -- Another addon drives (a third-party provider, or the old 1.x summoning addon): its requests,

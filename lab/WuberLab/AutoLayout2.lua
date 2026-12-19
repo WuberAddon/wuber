@@ -3570,6 +3570,41 @@ screen({ id = "welcome_own_service_nudge", side = "driver",
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
+-- tests/layout/welcome_notlock_screens.lua: Drive welcome for a character who is not a Warlock
+screen({ id = "welcome_notlock", side = "driver",
+	title = "Drive welcome, not a Warlock: Run a summoning service, its line and points",
+	need = gate("Drive welcome for a non-Warlock (W.Driver, the tour's console_closed)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table" and haveTour("console_closed")
+	end),
+	run = function(W)
+		local b = tourScreen("console_closed")
+		if not (b and type(b.run) == "function") then return "no tour console_closed" end
+		local r = b.run(W)
+		if r ~= true then return r end
+		-- a page left pushed by the shot before slides back now: end the slide, so the refresh below shows the welcome
+		if W.Theme and W.Theme.Animate and type(W.Theme.Animate.StopPage) == "function" then pcall(W.Theme.Animate.StopPage) end
+		local dr, d = W.Drive, W.Driver
+		P.shotStub(W, "IsWarlock", function() return false end)
+		if type(dr.IsWarlock) == "function" then P.shotStub(dr, "IsWarlock", function() return false end) end
+		P.shotStub(W, "Advanced", function() return false end)
+		P.shotStub(dr, "IsOpen", function() return false end)
+		P.shotStub(dr, "Crew", function() return {} end)
+		if type(d.CrewCount) == "function" then P.shotStub(d, "CrewCount", function() return 0 end) end
+		local ch = type(W.Char) == "function" and W.Char()
+		if type(ch) == "table" then
+			P.shotStub(ch, "wizard", false)
+			P.shotStub(ch, "welcomed", false)
+			P.shotStub(ch, "drive", false)
+			P.shotStub(ch, "rank", nil)
+		end
+		P.driveRefresh(W)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_closed")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
 ---------------------------------------------------------------------------
 -- tests/layout/pioneer_claim_screens.lua: Pioneer Driver claim card at 420
 ---------------------------------------------------------------------------
