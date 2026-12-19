@@ -4830,7 +4830,7 @@ L["While you are open with \"Guild rides on the house\" on, every Wuber user on 
 L["What's new in Wuber 2.8.2"] = "Wuber 2.8.2 更新內容"
 L["Wuber Eats now works in Simple mode too, and Mages who are Away are paused."] = "Wuber Eats 現在在簡易模式下也能使用，暫離的法師會被暫停。"
 L["BALLER shades last 3 days, show over your own head, and every Wuber player near you sees them."] = "BALLER 墨鏡持續 3 天，會顯示在你自己頭上，附近所有 Wuber 玩家都看得到。"
-L["Drivers get alerts in battlegrounds, guild rides on the house, whisper choices and a way to dismiss false leads."] = "司機可在戰場中收到提醒，可為公會成員免費接送，可選擇密語對象，還能清除誤判的線索。"
+L["Drivers get alerts in battlegrounds, guild rides on the house, whisper choices and a way to dismiss false leads."] = "司機可在戰場中收到提醒，可請公會成員乘車，可選擇密語對象，還能清除誤判的線索。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["BALLER MODE shades over head"] = "頭頂 BALLER 模式墨鏡"

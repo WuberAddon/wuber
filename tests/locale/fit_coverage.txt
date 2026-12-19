@@ -224,6 +224,7 @@ drawn	Auto-accept my driver's invite
 drawn	BALLER MODE
 drawn	BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades.
 drawn	BALLER MODE shades over head
+drawn	BALLER shades last 3 days, show over your own head, and every Wuber player near you sees them.
 drawn	Back
 drawn	Badge: %s · advert %s
 drawn	Best for your level
@@ -327,6 +328,7 @@ drawn	Driver open now
 drawn	Driver sounds
 drawn	Drivers can block riders who don't pay.
 drawn	Drivers can show a two-word passphrase, so you know you've got the right Warlock.
+drawn	Drivers get alerts in battlegrounds, guild rides on the house, whisper choices and a way to dismiss false leads.
 drawn	Drivers on the world map
 drawn	Drivers online
 drawn	Drivers set their own price and note. Wuber can't check them.
@@ -938,6 +940,7 @@ drawn	What's new in Wuber 2.6
 drawn	What's new in Wuber 2.7
 drawn	What's new in Wuber 2.8
 drawn	What's new in Wuber 2.8.1
+drawn	What's new in Wuber 2.8.2
 drawn	When riders wait
 drawn	When the summon window shows, accept it.
 drawn	Where I stand
@@ -968,6 +971,7 @@ drawn	Worth it at your rate
 drawn	Wuber %s · summons on demand · no website, no server. /wuber opens this app.
 drawn	Wuber Eats and its gnome courier: Order water or Order food from a Mage.
 drawn	Wuber Eats has a gnome courier: press Order water or Order food, and a Mage brings it to you.
+drawn	Wuber Eats now works in Simple mode too, and Mages who are Away are paused.
 drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee.
 drawn	Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet.
 drawn	Wuber Helper is running, but its list is for %s; this character is %s.

@@ -4830,7 +4830,7 @@ L["While you are open with \"Guild rides on the house\" on, every Wuber user on 
 L["What's new in Wuber 2.8.2"] = "Wuber 2.8.2의 새로운 기능"
 L["Wuber Eats now works in Simple mode too, and Mages who are Away are paused."] = "이제 간단 모드에서도 Wuber Eats를 쓸 수 있으며, 자리 비움 상태인 마법사는 일시 정지됩니다."
 L["BALLER shades last 3 days, show over your own head, and every Wuber player near you sees them."] = "BALLER 선글라스가 3일 동안 유지되고, 내 머리 위에도 보이며, 근처의 모든 Wuber 플레이어가 볼 수 있습니다."
-L["Drivers get alerts in battlegrounds, guild rides on the house, whisper choices and a way to dismiss false leads."] = "운전자는 전장 알림, 길드원 무료 탑승, 귓속말 선택, 잘못된 단서를 지우는 기능을 쓸 수 있습니다."
+L["Drivers get alerts in battlegrounds, guild rides on the house, whisper choices and a way to dismiss false leads."] = "운전자는 전장 알림, 길드원 탑승 요금 면제, 귓속말 선택, 잘못된 단서를 지우는 기능을 쓸 수 있습니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["BALLER MODE shades over head"] = "머리 위 BALLER 모드 선글라스"
