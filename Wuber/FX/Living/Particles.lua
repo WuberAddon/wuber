@@ -235,6 +235,13 @@ local function isReducedMotion()
 	return false
 end
 
+-- Fully still: Reduce motion, Effects off, or particle Intensity "Off" (no ambient particles and no bursts either).
+local function isStill()
+	if isReducedMotion() then return true end
+	local db = W.db
+	return type(db) == "table" and db.particleIntensity == "off"
+end
+
 local function isColorblind()
 	local db = W.db
 	return type(db) == "table" and db.colorblind == true
@@ -355,7 +362,7 @@ local function spawnAmbient(layer, p, prewarm)
 end
 
 local function layerTargetCount(layer)
-	if isReducedMotion() or isInCombat() then return 0 end
+	if isStill() or isInCombat() then return 0 end
 	local level = layer.intensityOverride or LP.GetIntensity()
 	local n = INTENSITY_COUNTS[level] or 0
 	if layer.maxCount and n > layer.maxCount then n = layer.maxCount end
@@ -375,7 +382,7 @@ end
 local function updateDriverState()
 	if not driver then return end
 	local want = false
-	if not isInCombat() and not isReducedMotion() then
+	if not isInCombat() and not isStill() then
 		for i = 1, layerCount do
 			local layer = layers[i]
 			if layer.visible and (layerTargetCount(layer) > 0 or layer.burstCount > 0) then
@@ -476,7 +483,7 @@ local function stepLayer(layer, dt)
 end
 
 local function onUpdate(_, elapsed)
-	if isInCombat() or isReducedMotion() then
+	if isInCombat() or isStill() then
 		for i = 1, layerCount do
 			hideLayerParticles(layers[i])
 			layers[i].burstCount = 0
@@ -584,7 +591,7 @@ function LP.SetSkin(handle, skinId)
 end
 
 function LP.Burst(handle, kind, count, x, y)
-	if not handle or isReducedMotion() or isInCombat() then return 0 end
+	if not handle or isStill() or isInCombat() then return 0 end
 	local vis = safeCall(handle.parent, "IsVisible")
 	if vis ~= true then return 0 end
 	local cells = BURST_CELLS[kind] or BURST_CELLS.spark

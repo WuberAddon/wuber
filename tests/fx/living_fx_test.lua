@@ -165,11 +165,11 @@ test("LivingFX.Particles: hidden frame, Off, Reduce Motion, and combat all stop 
 end)
 
 test("LivingFX.Particles: pooled Burst spawns up to pool cap and expires cleanly", function()
-	local W, w, env, _, LP = loadFXWorld({ particleIntensity = "off", reduceMotion = false })
+	local W, w, env, _, LP = loadFXWorld({ particleIntensity = "low", reduceMotion = false }) -- (a global Off is fully still: tests/fx/living_still_test.lua)
 	local host = env.CreateFrame("Frame", nil, env.UIParent)
 	host:SetSize(320, 420)
 	host:Show()
-	local h = LP.Attach(host, { skin = "liquid_gold", maxCount = 12 })
+	local h = LP.Attach(host, { skin = "liquid_gold", maxCount = 12, intensity = "off" }) -- no ambient fills the pool
 	ok(h ~= nil, "attached")
 	local n = LP.Burst(h, "coin", 50, 160, 200)
 	eq(n, 12, "burst capped at layer poolSize (12)")

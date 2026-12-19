@@ -104,6 +104,11 @@ local function intensityLevel()
 	return "medium"
 end
 
+-- Reduce motion ON and particle Intensity "Off" each mean fully still: nothing in the picker or the showcase moves.
+local function stillMode()
+	return reduceMotion() or intensityLevel() == "off"
+end
+
 local function intensityFactor(level)
 	if level == "off" then return 0 end
 	if level == "low" then return 0.35 end
@@ -204,7 +209,7 @@ end
 
 -- Single shared OnUpdate for all live mini Ride-screen previews: ZERO allocations.
 local function onDriverUpdate(_, elapsed)
-	if not pickerHost or not pickerHost:IsVisible() or inCombat() or reduceMotion() then
+	if not pickerHost or not pickerHost:IsVisible() or inCombat() or stillMode() then
 		local factor = intensityFactor(intensityLevel())
 		for i = 1, #miniCards do
 			applyStillMini(miniCards[i], factor)
@@ -309,7 +314,7 @@ end
 
 local function startDriver()
 	if #miniCards == 0 or not pickerHost then return end
-	if not pickerHost:IsVisible() or inCombat() or reduceMotion() then
+	if not pickerHost:IsVisible() or inCombat() or stillMode() then
 		local factor = intensityFactor(intensityLevel())
 		for i = 1, #miniCards do
 			applyStillMini(miniCards[i], factor)
@@ -349,7 +354,7 @@ local function paintPicker()
 		local on = reduceMotion()
 		if rm.on ~= on then rm:SetOn(on, true) end
 	end
-	if reduceMotion() then
+	if stillMode() then
 		stopDriver()
 	else
 		startDriver()
@@ -683,8 +688,8 @@ local function onTestUpdate(_, elapsed)
 		stopTest()
 		return
 	end
-	if reduceMotion() then
-		if testFrame.stageText then
+	if stillMode() then
+		if testFrame.stageText and reduceMotion() then
 			testFrame.stageText:SetText(W.L["Reduce Motion is on: static preview."])
 		end
 		if testFrame.progFill then
@@ -1079,7 +1084,7 @@ function TP.RunTest()
 	if f.progFill then f.progFill:SetWidth(2) end
 	if f.flash then f.flash:SetAlpha(0) end
 	f:Show()
-	if not reduceMotion() then
+	if not stillMode() then
 		local curSkin = type(T.ThemeId) == "function" and T.ThemeId() or nil
 		if f.matFX and f.matFX.SetSkin and curSkin then pcall(f.matFX.SetSkin, f.matFX, curSkin) end
 		if f.matFX and f.matFX.Start then pcall(f.matFX.Start, f.matFX) end

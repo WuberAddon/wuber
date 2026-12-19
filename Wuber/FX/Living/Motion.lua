@@ -129,6 +129,8 @@ local function isReduced()
 	if T.ReduceMotion and T.ReduceMotion() then return true end
 	local db = W.db
 	if type(db) == "table" and db.fx == "off" then return true end
+	-- particle Intensity "Off" means fully still, like Reduce motion
+	if type(db) == "table" and db.particleIntensity == "off" then return true end
 	return false
 end
 
@@ -2507,7 +2509,7 @@ end
 
 if type(W.Listen) == "function" then
 	W.Listen("SETTINGS", function(key)
-		if key == "reduceMotion" or key == "fx" or key == "colorblind" or key == "theme" or key == nil then
+		if key == "reduceMotion" or key == "fx" or key == "particleIntensity" or key == "colorblind" or key == "theme" or key == nil then
 			M.Refresh()
 		end
 	end)
