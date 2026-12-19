@@ -2759,13 +2759,10 @@ local PHONE_EDGE = { segs = 4, cornerW = 14, speedScale = 0.45, alphaDark = 0.90
 local PhoneArtProto = {}
 PhoneArtProto.__index = PhoneArtProto
 
+-- a CreateColor colour keeps its parts as fields (r, g, b, a): set them in place, no client call of its own
 local function setColorObj(col, r, g, b, a)
 	if not col then return end
-	if type(col.SetRGBA) == "function" then
-		col:SetRGBA(r, g, b, a)
-	else
-		col.r, col.g, col.b, col.a = r, g, b, a
-	end
+	col.r, col.g, col.b, col.a = r, g, b, a
 end
 
 local function applyGradV(tex, cBot, cTop, br, bg, bb, ba, tr, tg, tb, ta)
