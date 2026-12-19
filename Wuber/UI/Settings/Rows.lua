@@ -99,6 +99,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["What riders see about you"]] = W.L["privacy private public see visible shown reveals who sees data information"],
 	[W.L["Show drivers' notes"]] = W.L["note notes privacy hide drivers list rider"],
 	[W.L["Invite riders who whisper me"]] = W.L["auto invite group party whisper app requests"],
+	[W.L["Guild rides on the house"]] = W.L["guild guildies guildmates no charge price fare on the house"], -- (2.8.2)
 	[W.L["Invite public chat riders"]] = W.L["auto invite trade lfg lookingforgroup public chat riders buyers"],
 	[W.L["Also answer portal requests"]] = W.L["portal port teleport mage whisper public"],
 	[W.L["Group size"]] = W.L["largest group one rider at a time raid group size party"],

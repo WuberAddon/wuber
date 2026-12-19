@@ -72,7 +72,7 @@ local SAVED = { "id", "driver", "addr", "driverKey", "service", "dest", "price",
 	"origGroup", "wasGrouped", "waitingOut", "autoAccepted", "payClicked", "noAddon",
 	"startedAt", "arrivedAt", "arrivedZone", "unpaid", "removed", "endedBy", "flightCost", "flightExact", "paidSoFar",
 	"payee", "payto", "summoner", "summonedBy", "crew", "gifted", "finishing", "summonFailed", "crewRide",
-	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent", "moneyBefore", "tradeComplete", "tradeCompleteAt", "baller" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent; 2.8.1: baller)
+	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent", "moneyBefore", "tradeComplete", "tradeCompleteAt", "baller", "guildRide" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent; 2.8.1: baller)
 
 -- 2.3.0 (W.Raincheck.CanAsk): rideId -> { paidAt (in full, by trade), endedAt } (time(); session, <= 20); also r.paidAt/endedAt (saved)
 local rideTimes, rideTimesOrder = {}, {}
@@ -114,6 +114,7 @@ local function saveTrip(r)
 		flightCost = r.flightCost, flightExact = r.flightExact, unpaid = r.unpaid or nil, -- (ended by the rider or by itself, never paid through Wuber)
 		gift = r.gifted or nil, -- (2.7.0) the driver gifted it: no fare
 		baller = (r.baller and r.paid) and true or nil, -- (2.8.1) BALLER MODE ride
+		guild = r.guildRide or nil, -- (2.8.2) a guild ride on the house
 		savedHow = r.saved and (r.savedHow == "own" or r.savedHow == "shared") and r.savedHow or nil } -- (2.3.0: none = about)
 	W.AddTrip(r.trip)
 	W.Safe("milestones", W.CheckMilestones)
@@ -162,6 +163,24 @@ local function clearBaller(r)
 		W.SendChannel("U", r.id, "0")
 	end
 end
+
+-- (2.8.2) A guild ride on the house (r.guildRide: the driver's gift said "g") has nothing to pay, yet the rider may
+-- still tip with BALLER MODE: on landing it waits on the pay card for GUILD_TIP_WAIT seconds, then is done by itself.
+-- With BALLER MODE on it waits for that trade (or End ride), and looks again each GUILD_TIP_WAIT. Returns true while
+-- the ride waits (the caller does not end it).
+local GUILD_TIP_WAIT = 90
+local function guildWait(r)
+	if not (r and r.guildRide) or r.paid or r ~= W.ride or ENDED[r.state] then return false end
+	r.guildWaitGen = (r.guildWaitGen or 0) + 1
+	local gen = r.guildWaitGen
+	W.After(GUILD_TIP_WAIT, function()
+		if W.ride ~= r or r.guildWaitGen ~= gen or r.paid or ENDED[r.state] or r.state ~= "arrived" then return end
+		if r.baller then guildWait(r) return end
+		advance(r, "done")
+	end)
+	return true
+end
+Mod.guildWait = guildWait
 
 -- Ends the ride (declined, cancelled, timeout, failed). Fires "RIDE".
 local function finish(r, state, reason)
@@ -373,7 +392,7 @@ function W.EndRide(reason)
 	if not W.RideActive() or (RANK[r.state] or 0) < RANK.arrived then return false end
 	r.endedBy = (reason == "auto") and "auto" or "rider"
 	if not r.paid then
-		r.unpaid = true
+		r.unpaid = not r.guildRide or nil -- (2.8.2) a guild ride owed nothing: never unpaid
 		if r.baller then clearBaller(r) end
 	end
 	return advance(r, "done")
@@ -390,7 +409,7 @@ end
 function W.SetBaller(on)
 	local r = W.ride
 	if not W.RideActive() or r.paid or r.unpaid then return false, false end
-	if (num(r.price) or 0) <= 0 then return false, false end
+	if (num(r.price) or 0) <= 0 and not r.guildRide then return false, false end -- (2.8.2: a guild ride may still tip)
 	local want = on and true or nil
 	if (r.baller == true) == (want == true) then return true, want == true end
 	r.baller = want
@@ -403,6 +422,7 @@ function W.SetBaller(on)
 	if (not want or shadesOn) and type(W.SendChannel) == "function" and str(r.id) and r.id ~= "" then
 		W.SendChannel("U", r.id, flag)
 	end
+	if not want and r.guildRide and r.state == "arrived" then guildWait(r) end -- (2.8.2) undone: the wait starts again
 	fireRide(r)
 	return true, want == true
 end
@@ -514,7 +534,7 @@ local function arrive(r)
 		W.Safe("raincheck", W.Raincheck.Used, r.voucher) -- (2.3.0: the rider's copy; the driver's book decides)
 	end
 	local moved = advance(r, "arrived")
-	if (r.price or 0) <= 0 or r.paid then moved = advance(r, "done") or moved end
+	if r.paid or ((r.price or 0) <= 0 and not guildWait(r)) then moved = advance(r, "done") or moved end
 	return moved
 end
 
@@ -633,24 +653,30 @@ end
 
 -- (2.7.0) S with the stage "gift": the driver gives us this ride. No fare from now on: a trade open for it is
 -- closed (else, say there is nothing to pay), a landed ride is done, and the screen says who gave it.
-local function heardGift(key, id)
+-- (2.8.2) note "g" (S's third field): a guild ride on the house (the driver's "Guild rides on the house").
+local function heardGift(key, id, note)
 	local r = W.ride
 	if not (r and id and r.id == id and r.driverKey == key) or r.crewRide then return end
+	if r.gifted and note == "g" and not r.guildRide and not r.paid and not ENDED[r.state] then
+		r.guildRide = true
+		return fireRide(r)
+	end
 	if r.gifted or r.paid or r.state == "cancelled" or r.state == "declined" or r.state == "failed" then return end
 	r.heardAt = now()
 	r.gifted, r.price, r.unpaid, r.moneyBefore = true, 0, nil, nil
+	r.guildRide = note == "g" or nil
 	local trip = r.trip
 	for i = not trip and W.db and W.db.rides and #W.db.rides or 0, 1, -1 do -- after a /reload: find it by id
 		if W.db.rides[i].id == r.id then trip = W.db.rides[i] break end
 	end
-	if trip then trip.price, trip.gift, trip.unpaid = 0, true, nil end
+	if trip then trip.price, trip.gift, trip.unpaid, trip.guild = 0, true, nil, r.guildRide end
 	if tradeShown() then
 		local partner = W.Key(W.UnitName("npc"))
 		if (partner and W.RideTrader(r, partner)) or (not partner and rideGroup(r)) then
 			if W.InCombat() or not W.Try("trade-close", CloseTrade) then W.Fire("GIFT_NOPAY", r) end
 		end
 	end
-	if (RANK[r.state] or 0) >= RANK.arrived then advance(r, "done") end
+	if (RANK[r.state] or 0) >= RANK.arrived and not (r.state == "arrived" and guildWait(r)) then advance(r, "done") end
 	W.Fire("GIFTED", r)
 	fireRide(r)
 end
@@ -682,7 +708,7 @@ local function heardCrew(key, id)
 end
 
 local function heardStage(key, f)
-	if f[2] == "gift" then return heardGift(key, rideId(f[1])) end
+	if f[2] == "gift" then return heardGift(key, rideId(f[1]), f[3]) end
 	if f[2] == "crew" then return heardCrew(key, rideId(f[1])) end
 	local id = rideId(f[1])
 	local stage = f[2] and (STAGE_ALIAS[f[2]] or f[2])
@@ -1230,6 +1256,7 @@ function W.PayFare()
 		return false, W.L["That trade isn't with your driver."]
 	end
 	local fare = clamp(localInt(r.price) or 0, 0, NETK.MAX_PRICE)
+	if fare <= 0 and r.guildRide and r.baller then fare = W.BALLER_TIP or 50000 end -- (2.8.2) a guild ride: only the tip
 	if fare <= 0 then return false, W.L["This ride costs nothing, so there is nothing to pay."] end
 	-- part of it may be paid already (a trade that took only some): what is left is what the purse must cover
 	local left = fare - (localInt(r.paidSoFar) or 0)
@@ -1322,7 +1349,7 @@ end
 local function countPaid(r)
 	local m = money()
 	local fare = num(r.price) or 0
-	if not r.moneyBefore or not m or fare <= 0 then return false end
+	if not r.moneyBefore or not m or (fare <= 0 and not (r.guildRide and r.baller)) then return false end -- (2.8.2: a guild ride's tip)
 	local spent = r.moneyBefore - m
 	if spent <= 0 then return false end
 	r.moneyBefore, r.moneyUntil, r.tradeClosedAt, r.tradeComplete, r.tradeCompleteAt = nil, nil, nil, nil, nil

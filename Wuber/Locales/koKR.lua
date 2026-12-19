@@ -4794,6 +4794,17 @@ L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "BALLER
 L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "켜기: BALLER 모드 탑승 중과 이후 10분 동안 머리 위에 황금 조종사 선글라스가 나타납니다. 끄기: 내 머리 위의 선글라스를 숨깁니다."
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller 모드 선글라스 안경 조종사 황금 골드 머리 위 이름표"
 
+-- (2.8.2) Guild rides on the house (Settings, Driving; the rider's list, request, ride and pay cards; the driver's rows)
+L["Guild rides on the house"] = "길드원 탑승 요금 면제"
+L["Riders from your own guild pay nothing. Everyone else pays your normal price."] = "내 길드의 탑승객은 아무것도 내지 않습니다. 다른 사람은 평소 요금을 냅니다."
+L["Riders from your own guild pay nothing. Everyone else pays your normal price. Your Wuber checks your guild list as it takes each ride, and guild riders see \"On the house (guild)\" on your card."] = "내 길드의 탑승객은 아무것도 내지 않습니다. 다른 사람은 평소 요금을 냅니다. Wuber가 탑승을 받을 때마다 길드 목록을 확인하며, 길드 탑승객은 내 카드에서 \"요금 면제 (길드)\"를 봅니다."
+L["guild guildies guildmates no charge price fare on the house"] = "길드 길드원 요금 가격 면제 guild"
+L["Guildie: on the house"] = "길드원: 요금 면제"
+L["On the house (guild)"] = "요금 면제 (길드)"
+L["On the house"] = "요금 면제"
+L["%s's guild ride: on the house"] = "%s님의 길드 탑승: 요금 면제"
+L["On the house (guild): nothing to pay, no trade."] = "요금 면제 (길드): 낼 것도, 거래도 없습니다."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "누군가 거래 채팅에서 당신의 장소로 소환을 요청합니다. Wuber가 대신 귓속말할까요?"
 -- L["No, I'll answer them myself"] = "아니요, 직접 답할게요"

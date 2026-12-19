@@ -771,8 +771,10 @@ local function buildConfirm(body)
 			local px = card.headline.wuberPx or "title"
 			s.headExtra = card.headline.wuberWrapped and math.ceil(T.DrawnSize(px) + T.Spacing(px)) or 0
 		end
-		card.price:SetText(money(d.price))
-		local total = (N(d.price) or 0) + UI.TipFor(N(d.price) or 0, UI.TipPct())
+		-- (2.8.2) a driver whose guild rides are on the house, and we are in that guild: no fare shown, none to tip on
+		local guildRide = type(W.GuildRideWith) == "function" and W.GuildRideWith(d) == true
+		card.price:SetText(guildRide and W.L["On the house (guild)"] or money(d.price))
+		local total = guildRide and 0 or ((N(d.price) or 0) + UI.TipFor(N(d.price) or 0, UI.TipPct()))
 		local line, tip
 		if adv then line, tip = s.savings(d, total) end
 		s.savedTip = tip
@@ -862,7 +864,9 @@ local function buildConfirm(body)
 		if useRc then due = math.max(0, due - cover) end
 		local payText = adv and W.Lf("Trade %s after you arrive", money(d.price))
 			or W.Lf("Pay %s by trade when you land. Nothing up front.", money(d.price))
-		if useRc then
+		if guildRide then
+			payText = W.L["On the house (guild): nothing to pay, no trade."]
+		elseif useRc then
 			if due > 0 then
 				payText = W.Lf("Raincheck covers %s · trade %s after", money(math.min(cover, N(d.price) or 0)), money(due))
 			else
@@ -889,11 +893,12 @@ local function buildConfirm(body)
 			s.request:SetLabel(BLOCK_TEXT[why] or W.L["Can't request"])
 			s.request:SetActive(false)
 		else
-			local label = W.Lf("Request summon · %s", money(d.price))
+			local fareWords = guildRide and W.L["On the house"] or money(d.price) -- (2.8.2: a guild ride)
+			local label = W.Lf("Request summon · %s", fareWords)
 			if inCombat() then
-				label = W.Lf("Request summon · %s (in combat: no whisper)", money(d.price))
+				label = W.Lf("Request summon · %s (in combat: no whisper)", fareWords)
 			elseif d.state == "busy" then
-				label = W.Lf("Request summon · %s (busy)", money(d.price))
+				label = W.Lf("Request summon · %s (busy)", fareWords)
 			end
 			local small = inCombat()
 			if s.request.small ~= small then

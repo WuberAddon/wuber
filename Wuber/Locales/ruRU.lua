@@ -4899,6 +4899,17 @@ L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Пок
 L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Вкл.: золотые очки-авиаторы появляются над головой во время поездки в РЕЖИМЕ BALLER и на 10 минут после. Выкл.: скрывает очки над вашей головой."
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller режим очки авиаторы золотые голова сверху таблички имена"
 
+-- (2.8.2) Guild rides on the house (Settings, Driving; the rider's list, request, ride and pay cards; the driver's rows)
+L["Guild rides on the house"] = "Поездки для гильдии за счёт заведения"
+L["Riders from your own guild pay nothing. Everyone else pays your normal price."] = "Пассажиры из вашей гильдии ничего не платят. Остальные платят вашу обычную цену."
+L["Riders from your own guild pay nothing. Everyone else pays your normal price. Your Wuber checks your guild list as it takes each ride, and guild riders see \"On the house (guild)\" on your card."] = "Пассажиры из вашей гильдии ничего не платят. Остальные платят вашу обычную цену. Ваш Wuber проверяет список гильдии, принимая каждую поездку, а пассажиры из гильдии видят «За счёт заведения (гильдия)» на вашей карточке."
+L["guild guildies guildmates no charge price fare on the house"] = "гильдия согильдийцы цена плата за счёт заведения guild"
+L["Guildie: on the house"] = "Согильдиец: за счёт заведения"
+L["On the house (guild)"] = "За счёт заведения (гильдия)"
+L["On the house"] = "За счёт заведения"
+L["%s's guild ride: on the house"] = "Поездка гильдии с %s: за счёт заведения"
+L["On the house (guild): nothing to pay, no trade."] = "За счёт заведения (гильдия): платить не нужно, обмена нет."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Кто-то в канале Торговля просит призыв к вашему месту. Пусть Wuber шепнёт ему за вас?"
 -- L["No, I'll answer them myself"] = "Нет, отвечу сам"

@@ -93,9 +93,10 @@ DR.OPT_DEFAULTS = {
 -- (Drive.Chat's DR.WritesEnglish; off by default, never shared with the crew)
 -- (2.5.1) clickersOffline: "Keep driving with clickers offline" (Drive.Service's DR.CrewParked; off by default, power users)
 -- (2.6.2) crewOnCall: "Open with my crew on call" (Drive.Service's DR.CrewParked; off by default)
+-- (2.8.2) guildHouse: "Guild rides on the house" (Drive.Book's DR.GuildHouseRide; off by default, never shared with the crew)
 DR.OPT_LATE = { cutRule = "clicks", cutCaster = 40, watchBounty = true, showPass = false, shareNotes = true, writeEnglish = false,
 	clickersOffline = false, crewOnCall = false, scrollProtection = true, allowScrollHop = false, scrollHopFee = 5000,
-	takeNextRider = false }
+	takeNextRider = false, guildHouse = false }
 
 function DR.Opt(key)
 	local v = DR.opts()[key]
@@ -1400,6 +1401,7 @@ local SNAP = { "key", "name", "state", "source", "order", "paid", "price", "trie
 	"greeted", "thanked", "reminded", "walked", "wuberRide", "wuberBuyer", "wuberLabel", "wuberPrice", "dest", "station", "wuberVer", "prepaid",
 	"voucher", "cover", "fullFare", "paidAt", "gifted", -- (round 9) a redeemed raincheck: paid on arrival after a /reload
 	"crewRide", -- (2.7.0) one of the crew being summoned
+	"guildHouse", "guildLine", "guildCounted", -- (2.8.2) a guild ride on the house, its 0g log line, counted once
 	"coupon", "couponReqId", "couponNotified", "couponPaid", -- (#766) ride coupon state across /reload
 	-- (2.4 fix round, HUNT-120) an automatic invite stays one (Oops is still offered, an Oops clicked is still owed);
 	-- (HUNT-126) "gone": a paid rider who has left the group (his row stays for the thanks). Old saved data has none of them.

@@ -2074,7 +2074,9 @@ local function drawProvider(v)
 			v.cards[i] = card
 		end
 		card.name:SetText(short(r.buyer))
-		card.info:SetText(W.Lf("to %s", W.PlaceLabel(S(r.dest)) or "?") .. "  ·  " .. money(r.price))
+		-- (2.8.2) a rider from the driver's own guild with "Guild rides on the house" on: those words, never a fare
+		local guildWords = dr("GuildHouseLabel", r.buyer)
+		card.info:SetText(W.Lf("to %s", W.PlaceLabel(S(r.dest)) or "?") .. "  ·  " .. (S(guildWords) or money(r.price)))
 		local st = S(r.stage) or S(r.state) or ""
 		card.state:SetText((st:gsub("^%l", string.upper)))
 		card:ClearAllPoints()

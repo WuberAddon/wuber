@@ -4794,6 +4794,17 @@ L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "开启
 L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "开启：在 BALLER 模式乘车期间以及之后 10 分钟内，头顶会显示金色飞行员墨镜。关闭：隐藏你自己头顶的墨镜。"
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller 模式 墨镜 太阳镜 飞行员 金色 头顶 姓名板"
 
+-- (2.8.2) Guild rides on the house (Settings, Driving; the rider's list, request, ride and pay cards; the driver's rows)
+L["Guild rides on the house"] = "公会成员乘车由我请客"
+L["Riders from your own guild pay nothing. Everyone else pays your normal price."] = "你自己公会的乘客无需付费。其他人按你的正常价格付费。"
+L["Riders from your own guild pay nothing. Everyone else pays your normal price. Your Wuber checks your guild list as it takes each ride, and guild riders see \"On the house (guild)\" on your card."] = "你自己公会的乘客无需付费。其他人按你的正常价格付费。Wuber 每次接单时都会核对你的公会名单，公会乘客会在你的卡片上看到“本店请客（公会）”。"
+L["guild guildies guildmates no charge price fare on the house"] = "公会 成员 价格 车费 请客 guild guildies price fare on the house"
+L["Guildie: on the house"] = "公会成员：本店请客"
+L["On the house (guild)"] = "本店请客（公会）"
+L["On the house"] = "本店请客"
+L["%s's guild ride: on the house"] = "%s 的公会乘车：本店请客"
+L["On the house (guild): nothing to pay, no trade."] = "本店请客（公会）：无需付款，无需交易。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "有人在交易频道请求召唤到你的地点。要让 Wuber 替你密语对方吗？"
 -- L["No, I'll answer them myself"] = "不，我自己回复"

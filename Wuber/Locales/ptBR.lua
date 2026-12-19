@@ -4802,6 +4802,17 @@ L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Mostra
 L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Ativado: os óculos aviador dourados aparecem acima da sua cabeça durante uma corrida em MODO BALLER e por 10 minutos depois. Desativado: oculta os óculos sobre sua própria cabeça."
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller modo oculos óculos aviador dourados cabeça cima placas nomes"
 
+-- (2.8.2) Guild rides on the house (Settings, Driving; the rider's list, request, ride and pay cards; the driver's rows)
+L["Guild rides on the house"] = "Viagens da guilda por conta da casa"
+L["Riders from your own guild pay nothing. Everyone else pays your normal price."] = "Passageiros da sua própria guilda não pagam nada. Os demais pagam seu preço normal."
+L["Riders from your own guild pay nothing. Everyone else pays your normal price. Your Wuber checks your guild list as it takes each ride, and guild riders see \"On the house (guild)\" on your card."] = "Passageiros da sua própria guilda não pagam nada. Os demais pagam seu preço normal. Seu Wuber confere a lista da sua guilda ao aceitar cada viagem, e os passageiros da sua guilda veem \"Por conta da casa (guilda)\" no seu cartão."
+L["guild guildies guildmates no charge price fare on the house"] = "guilda membros preço tarifa por conta da casa guild"
+L["Guildie: on the house"] = "Da guilda: por conta da casa"
+L["On the house (guild)"] = "Por conta da casa (guilda)"
+L["On the house"] = "Por conta da casa"
+L["%s's guild ride: on the house"] = "Viagem da guilda com %s: por conta da casa"
+L["On the house (guild): nothing to pay, no trade."] = "Por conta da casa (guilda): nada a pagar, sem troca."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Alguém pede no chat de Comércio uma invocação para o seu local. O Wuber deve sussurrar para a pessoa por você?"
 -- L["No, I'll answer them myself"] = "Não, eu mesmo respondo"

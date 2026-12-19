@@ -699,7 +699,8 @@ local function fillCard(c, d, glow, hold)
 	if gz then
 		c.subText = c.subText .. " · " .. string.format(GF.DRAFT_WORDS.card, gz)
 	end
-	local p = money(d.price)
+	-- (2.8.2) a driver whose guild rides are on the house, and we are in that guild: those words, never the gold
+	local p = (type(W.GuildRideWith) == "function" and W.GuildRideWith(d)) and W.L["On the house (guild)"] or money(d.price)
 	-- the row's own SetValue would stop at once (valueText already says p) and leave the price blank: write the words raw
 	c.valueText = p
 	local pw = math.ceil(N(T.MeasureText(p, T.ROW.title, "bold")) or 40) + 2

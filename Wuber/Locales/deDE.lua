@@ -4795,6 +4795,17 @@ L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Zeigt 
 L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "An: Die goldene Fliegerbrille erscheint während einer BALLER-MODUS-Fahrt und 10 Minuten danach über deinem Kopf. Aus: Blendet die Brille über deinem eigenen Kopf aus."
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller modus brille sonnenbrille fliegerbrille gold kopf namensplaketten plaketten"
 
+-- (2.8.2) Guild rides on the house (Settings, Driving; the rider's list, request, ride and pay cards; the driver's rows)
+L["Guild rides on the house"] = "Gildenfahrten gehen aufs Haus"
+L["Riders from your own guild pay nothing. Everyone else pays your normal price."] = "Fahrgäste aus deiner eigenen Gilde zahlen nichts. Alle anderen zahlen deinen normalen Preis."
+L["Riders from your own guild pay nothing. Everyone else pays your normal price. Your Wuber checks your guild list as it takes each ride, and guild riders see \"On the house (guild)\" on your card."] = "Fahrgäste aus deiner eigenen Gilde zahlen nichts. Alle anderen zahlen deinen normalen Preis. Dein Wuber prüft bei jeder Fahrt, die es annimmt, deine Gildenliste, und Fahrgäste aus deiner Gilde sehen „Aufs Haus (Gilde)“ auf deiner Karte."
+L["guild guildies guildmates no charge price fare on the house"] = "gilde gildenmitglieder preis fahrpreis aufs haus guild"
+L["Guildie: on the house"] = "Gildenmitglied: aufs Haus"
+L["On the house (guild)"] = "Aufs Haus (Gilde)"
+L["On the house"] = "Aufs Haus"
+L["%s's guild ride: on the house"] = "Gildenfahrt mit %s: aufs Haus"
+L["On the house (guild): nothing to pay, no trade."] = "Aufs Haus (Gilde): nichts zu zahlen, kein Handel."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Jemand fragt im Handelschat nach einer Beschwörung zu deinem Ort. Soll Wuber ihm für dich flüstern?"
 -- L["No, I'll answer them myself"] = "Nein, ich antworte selbst"
