@@ -1868,9 +1868,6 @@ L["Login tip: waits for the card or guide on screen to close."] = "登入提示�
 
 -- UI/WhatsNew.lua
 L["What's new in Wuber 2.4"] = "Wuber 2.4 新功能"
-L["Auto mode is careful now: Wuber invites by itself when a whisper clearly asks for a ride (public chat buyers only if you switch that on). Anything a whisper leaves unclear waits in your list as a lead."] = "自動模式更謹慎了：當密語明確要求行程時，Wuber 會自動邀請（公開聊天買家須由你開啟才會處理）。密語中任何不明確的內容會作為線索留在你的名單中。"
-L["Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, \"Whisper back to public requests\" turns it off."] = "Wuber 現在可對明確要求召喚到你所在地點的公開請求回覆一則密語。「設定 > 駕駛 > 『回覆公開請求的密語』」可關閉。"
-L["The flight master's map shows price tags beside places an open driver summons to, and mid-flight Wuber may offer a faster summon."] = "飛行管理員地圖會在有開放司機召喚前往的地點旁顯示價格標籤，飛行途中 Wuber 也可能提供更快的召喚。"
 L["Settings has a new Theme row: Classic, Daylight, Night or Fel. The window changes colour at once."] = "設定新增了「主題」列：經典、日光、夜晚或魔化。視窗會立即變色。"
 L["If a driver removes you from the group at the summon box, the ride now ends with \"Removed from the group\". Map pulses are calmer."] = "如果司機在召喚視窗出現時把你移出小隊，行程現在會以「已移出小隊」結束。地圖閃動更平靜了。"
 L["Drivers: Customers shows the last ride's tip, and you can type \"WTS\" in your own advert line."] = "司機：顧客會顯示上一趟行程的小費，而且你可在自己的廣告行中輸入「WTS」。"
@@ -1884,11 +1881,6 @@ L["Reduce motion now stops the arcane effects at once."] = "「減少動態」�
 L["What's new in Wuber 2.5"] = "Wuber 2.5 新功能"
 L["Wuber now speaks your game's language: German, French, Spanish, Portuguese, Russian, Korean or Chinese. Prefer English? Settings has \"Show Wuber in English\"."] = "Wuber 現已支援你的遊戲語言：德文、法文、西班牙文、葡萄牙文、俄文、韓文或中文。想用英文？請在設定中選擇「以英文顯示 Wuber」。"
 L["New Clickers tab: a Warlock whose crew is short can ask for clickers, and you can offer to click."] = "新增「點擊者」分頁：車隊人手不足的術士可以請求點擊者，你也可以提議去點擊。"
-L["Drivers: while a clicker relogs, Wuber says whom you are waiting for, and driving goes on by itself once they are back online."] = "司機：點擊者重新登入時，Wuber 會顯示你在等誰，對方重新上線後會自動繼續。"
-L["Drivers: you can close the Wuber window while you host. The big button stays on screen."] = "司機：營業時可以關閉 Wuber 視窗，大按鈕會留在畫面上。"
-L["For power users, off by default: in Advanced mode, Settings, Driving has \"Keep driving with clickers offline\"."] = "進階玩家選項，預設關閉：在進階模式中，「設定 > 駕駛」有「點擊者離線時繼續營業」。"
-L["Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off."] = "車隊的點擊者：即使不開進階模式，收入頁現在也會顯示你本班次的分成。"
-L["Public chat: \"wtb tp\" now counts as a summon request, and \"wts tp\" as a summon seller."] = "公共頻道：「wtb tp」現在算作召喚請求，「wts tp」算作召喚賣家。"
 L["Clickers tab: Warlocks can press \"I need clickers\", and anyone can press \"I can click\" so Warlocks who need clickers see them."] = "「點擊者」分頁：術士可以按「我需要點擊者」，任何人都可以按「我可以點擊」，讓需要點擊者的術士看到你。"
 L["Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, \"Share drivers with my guild and group\" turns it off."] = "Wuber 現在會用隱藏訊息詢問你的公會和隊伍認識哪些司機。「設定 > 乘車 > 『與我的公會和隊伍分享司機』」可關閉。"
 L["What's new in Wuber 2.6"] = "Wuber 2.6 新功能"
@@ -4775,6 +4767,8 @@ L["Park your driver window anywhere. It stays put."] = "司機視窗想放哪裡
 L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = "Wuber Eats 和侏儒外送員：向法師訂水或訂餐。"
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide：照你的方式設定開車。"
 L["Your driver window stays where you put it."] = "司機視窗會留在你放的位置。"
+L["Oops, false lead"] = "哎呀，線索有誤"
+L["Not a ride request: their same words stay hidden until you reload"] = "不是乘車請求：在重新載入前隱藏對方的相同內容"
 
 -- (2.8.1) BALLER MODE, /wuber mem, and What's new card
 L["BALLER MODE"] = "土豪模式"

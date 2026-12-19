@@ -60,6 +60,42 @@ local function rankEmblem(card, rung)
 	if card.emblem then card.emblem:Show() end
 end
 local now, safeScript, setShown = StateMod.now, StateMod.safeScript, StateMod.setShown
+-- (2.8.2) The side pane's parts are placed, sized, worded and shown only by this file, so each remembers what it was last given
+-- and is written again only when that changes, or when the theme or a font refreshes (the epoch). Texts compare with what the
+-- widget itself holds (wuberText), so a write from anywhere else is seen.
+local sideEpoch, sideHooked = 0, false
+local function bumpSideEpoch() sideEpoch = sideEpoch + 1 end
+W.Listen("FONT_READY", bumpSideEpoch)
+W.Listen("THEME", bumpSideEpoch)
+W.Listen("THEME_CHANGED", bumpSideEpoch)
+local function sidePlace(f, rel, x, y)
+	local at = f.wuberSideAt
+	if not at then
+		at = {} -- (a table, so a walk over the widget's fields does not wander off to the frame it is anchored to)
+		f.wuberSideAt = at
+	end
+	if at.epoch == sideEpoch and at.rel == rel and at.x == x and at.y == y then return end
+	at.epoch, at.rel, at.x, at.y = sideEpoch, rel, x, y
+	f:ClearAllPoints()
+	f:SetPoint("TOPLEFT", rel, "TOPLEFT", x, y)
+end
+local function sideSize(f, h)
+	if f.wuberSideHEpoch == sideEpoch and f.wuberSideH == h then return end
+	f.wuberSideHEpoch, f.wuberSideH = sideEpoch, h
+	f:SetHeight(h)
+end
+local function sideWords(fs, text)
+	if fs.wuberSideWordsEpoch ~= sideEpoch or fs.wuberText ~= text then
+		fs.wuberSideWordsEpoch = sideEpoch
+		fs:SetText(text)
+	end
+end
+local function sideShow(f, on)
+	on = on and true or false
+	if f.wuberSideOn == on and f.wuberSideOnEpoch == sideEpoch then return end
+	f.wuberSideOn, f.wuberSideOnEpoch = on, sideEpoch
+	if on then f:Show() else f:Hide() end
+end
 local buildConsole, buildProvider, buildWelcome, paintWelcome = BuildMod.buildConsole, BuildMod.buildProvider, BuildMod.buildWelcome, BuildMod.paintWelcome
 local drawConsole, drawProvider, slotWords = DrawMod.drawConsole, DrawMod.drawProvider, DrawMod.slotWords
 local T = W.Theme
@@ -540,6 +576,10 @@ end
 function D.DrawConsoleSide(v)
 	local p = sides.console
 	if not p then return end
+	if not sideHooked then
+		sideHooked = true
+		if type(T.OnTheme) == "function" then T.OnTheme(Mod, bumpSideEpoch) end
+	end
 	local c = p.content
 	local y = 4
 	local helper = D.Role() == "helper"
@@ -568,16 +608,15 @@ function D.DrawConsoleSide(v)
 		if type(m) == "table" and m.here ~= false and not m.me and m.key ~= W.myKey then crew[#crew + 1] = m end
 	end
 	local show = not helper or #crew > 0
-	setShown(p.crewHead, show)
-	setShown(p.shards, show)
+	sideShow(p.crewHead, show)
+	sideShow(p.shards, show)
 	if show then
 		table.insert(crew, 1, { name = W.Me and W.Me() or W.L["Me"], key = W.myKey, role = StateMod.IsWarlock() and "lock" or "helper",
 			shards = StateMod.dr("Shards"), app = true })
-		p.crewHead:ClearAllPoints()
-		p.crewHead:SetPoint("TOPLEFT", c, "TOPLEFT", SIDE_PAD + 4, -y)
+		sidePlace(p.crewHead, c, SIDE_PAD + 4, -y)
 		-- (round 13, I10) the team's total: the chips' own counts added up (UI.Driver.State)
 		local total = D.CrewShards and D.CrewShards(crew) or nil
-		p.shards:SetText(total and ("· " .. W.Plural(total, "%d shard", "%d shards")) or "")
+		sideWords(p.shards, total and ("· " .. W.Plural(total, "%d shard", "%d shards")) or "")
 		y = y + 24
 		local _, turn = StateMod.dr("MayCast")
 		y = D.LaySideChips(p.chips, c, crew, y, turn) + 10
@@ -585,15 +624,15 @@ function D.DrawConsoleSide(v)
 		for _, b in ipairs(p.chips) do b:Hide() end
 	end
 	-- today's takings and the best hours: a driver's (a helper is not paid)
-	setShown(p.today, not helper)
-	if p.rank and helper then p.rank:Hide() end
+	sideShow(p.today, not helper)
+	if p.rank and helper then sideShow(p.rank, false) end
 	if p.heat then setShown(p.heat, not helper) end
-	setShown(p.top, not helper)
+	sideShow(p.top, not helper)
 	if not helper then
 		local rides, copper = D.Today()
 		local c0 = math.max(0, math.floor((N(copper) or 0) + 0.5))
-		p.today.gold:SetText(c0 > 0 and W.Money(c0) or "0g") -- in letters, gold; nothing taken is "0g", never "free"
-		p.today.head:SetText(W.Lf("Today's takings · %s", W.Plural(N(rides) or 0, "%d ride", "%d rides")))
+		sideWords(p.today.gold, c0 > 0 and W.Money(c0) or "0g") -- in letters, gold; nothing taken is "0g", never "free"
+		sideWords(p.today.head, W.Lf("Today's takings · %s", W.Plural(N(rides) or 0, "%d ride", "%d rides")))
 		-- (r46, FEAT-01) "Your summons: about 45 sec": DR.SummonAvg, worded as the Fly or summon card words a summon
 		-- (seconds under a minute, else UI.Duration); nothing before the third counted ride, and the card keeps 64
 		local total, cast, n = nil, nil, nil
@@ -604,47 +643,57 @@ function D.DrawConsoleSide(v)
 			local function words(sec)
 				return W.Lf("about %s", sec < 60 and W.Lf("%d sec", math.floor(sec + 0.5)) or W.UI.Duration(sec))
 			end
-			p.today.avg:SetText(W.Lf("Your summons: %s", words(total)))
+			sideWords(p.today.avg, W.Lf("Your summons: %s", words(total)))
 			local tipText = W.Lf("Request to arrival, averaged over your last %d counted summons. Counted: no queue, arrived, paid by trade. Cast to arrival: %s.", math.floor(n), words(cast))
-			T.Tip(p.today.avgHit, W.L["Your summons"], tipText)
-			p.today.avgHit:Show()
+			-- (2.8.2) the tip is registered again only when its words (or the epoch) differ
+			local hit = p.today.avgHit
+			if hit.wuberTipText ~= tipText or hit.wuberTipEpoch ~= sideEpoch then
+				hit.wuberTipText, hit.wuberTipEpoch = tipText, sideEpoch
+				T.Tip(hit, W.L["Your summons"], tipText)
+			end
+			sideShow(hit, true)
 			cardH = 80
 		else
-			p.today.avgHit:Hide()
+			sideShow(p.today.avgHit, false)
 		end
 		local rec = type(DR.AutoRecordText) == "function" and S(DR.AutoRecordText()) or nil
 		if rec then
 			local lineW = SIDE_W - 28
-			local lines = 1
-			if type(T.MeasureText) == "function" then
-				local tw = N(T.MeasureText(rec, "caption", "medium")) or 0
-				if tw > lineW then lines = math.ceil(tw / lineW) end
+			local rec1 = p.today.record
+			if rec1.wuberMeasured ~= rec or rec1.wuberMeasuredEpoch ~= sideEpoch then -- measured once per words and font
+				local lines = 1
+				if type(T.MeasureText) == "function" then
+					local tw = N(T.MeasureText(rec, "caption", "medium")) or 0
+					if tw > lineW then lines = math.ceil(tw / lineW) end
+				end
+				rec1.wuberMeasured, rec1.wuberMeasuredEpoch, rec1.wuberLines = rec, sideEpoch, lines
 			end
-			local rh = math.max(16, lines * 14 + 2)
-			p.today.recordHit:SetHeight(rh)
-			p.today.recordHit:ClearAllPoints()
-			p.today.recordHit:SetPoint("TOPLEFT", p.today, "TOPLEFT", 14, -(cardH - 8))
-			p.today.record:SetText(rec)
-			p.today.recordHit:Show()
+			local rh = math.max(16, rec1.wuberLines * 14 + 2)
+			sideSize(p.today.recordHit, rh)
+			sidePlace(p.today.recordHit, p.today, 14, -(cardH - 8))
+			sideWords(rec1, rec)
+			sideShow(p.today.recordHit, true)
 			cardH = cardH + rh
 		else
-			p.today.recordHit:Hide()
+			sideShow(p.today.recordHit, false)
 		end
 		local helped = type(D.RidersHelpedText) == "function" and S(D.RidersHelpedText()) or nil
 		if helped then
-			local hgt = p.today.helped:SetPara(helped)
-			local hh = math.max(16, (N(hgt) or 14) + 2)
-			p.today.helpedHit:SetHeight(hh)
-			p.today.helpedHit:ClearAllPoints()
-			p.today.helpedHit:SetPoint("TOPLEFT", p.today, "TOPLEFT", 14, -(cardH - 8))
-			p.today.helpedHit:Show()
+			local para = p.today.helped
+			if para.wuberParaText ~= helped or para.wuberParaEpoch ~= sideEpoch then -- the paragraph is laid once per words and font
+				para.wuberParaText, para.wuberParaEpoch = helped, sideEpoch
+				para.wuberParaH = para:SetPara(helped)
+			end
+			local hh = math.max(16, (N(para.wuberParaH) or 14) + 2)
+			sideSize(p.today.helpedHit, hh)
+			sidePlace(p.today.helpedHit, p.today, 14, -(cardH - 8))
+			sideShow(p.today.helpedHit, true)
 			cardH = cardH + hh
 		else
-			p.today.helpedHit:Hide()
+			sideShow(p.today.helpedHit, false)
 		end
-		p.today:SetHeight(cardH)
-		p.today:ClearAllPoints()
-		p.today:SetPoint("TOPLEFT", c, "TOPLEFT", SIDE_PAD, -y)
+		sideSize(p.today, cardH)
+		sidePlace(p.today, c, SIDE_PAD, -y)
 		y = y + cardH + 10
 		local info = type(DR.RankInfo) == "function" and DR.RankInfo() or nil
 		if p.rank and type(info) == "table" and info.title then
@@ -656,14 +705,18 @@ function D.DrawConsoleSide(v)
 				line = line .. " · " .. W.Lf("%d to %s", N(info.toNext) or 0, W.L[nxt.title])
 			end
 			local lineW = SIDE_W - 28 - RANK_EMBLEM_ROOM
-			local lines = 1
-			if type(T.MeasureText) == "function" then
-				local tw = N(T.MeasureText(line, "sub", "medium")) or 0
-				if tw > lineW then lines = math.ceil(tw / lineW) end
+			local lines = p.rank.wuberLines
+			if p.rank.wuberMeasured ~= line or p.rank.wuberMeasuredEpoch ~= sideEpoch then -- measured once per words and font
+				lines = 1
+				if type(T.MeasureText) == "function" then
+					local tw = N(T.MeasureText(line, "sub", "medium")) or 0
+					if tw > lineW then lines = math.ceil(tw / lineW) end
+				end
+				p.rank.wuberMeasured, p.rank.wuberMeasuredEpoch, p.rank.wuberLines = line, sideEpoch, lines
 			end
 			local textH = math.max(16, lines * 15)
 			local rankH = 12 + textH + 8 + 6 + 12
-			p.rank.text:SetText(line)
+			sideWords(p.rank.text, line)
 			-- (w4) a line the smaller size still cuts wraps (the card is already as tall as the lines)
 			if lines > 1 and T.TextWidth(p.rank.text) > lineW then
 				D.WrapLines(p.rank.text, lines)
@@ -675,34 +728,38 @@ function D.DrawConsoleSide(v)
 			local curAt = info.rung and type(W.RANKS) == "table" and W.RANKS[info.rung] and N(W.RANKS[info.rung].at) or 0
 			local nextAt = N(info.nextAt)
 			local frac = (nextAt and nextAt > curAt) and ((n - curAt) / (nextAt - curAt)) or 1
-			p.rank.bar:SetValue(frac)
+			local bar = p.rank.bar
+			if bar.wuberSideV ~= frac or bar.wuberSideVEpoch ~= sideEpoch then
+				bar.wuberSideV, bar.wuberSideVEpoch = frac, sideEpoch
+				bar:SetValue(frac)
+			end
 			p.rank.nextAt = nextAt
-			p.rank:SetHeight(rankH)
-			p.rank:ClearAllPoints()
-			p.rank:SetPoint("TOPLEFT", c, "TOPLEFT", SIDE_PAD, -y)
-			p.rank:Show()
+			sideSize(p.rank, rankH)
+			sidePlace(p.rank, c, SIDE_PAD, -y)
+			sideShow(p.rank, true)
 			rankEmblem(p.rank, info.rung)
 			y = y + rankH + 10
 		elseif p.rank then
-			p.rank:Hide()
+			sideShow(p.rank, false)
 		end
 		if not p.heat and type(D.BuildHeatmap) == "function" then
 			p.heat = D.BuildHeatmap(c, SIDE_W)
 		end
 		if p.heat and type(D.PaintHeatmap) == "function" then
 			D.PaintHeatmap(p.heat, 7, "me")
-			p.heat:ClearAllPoints()
-			p.heat:SetPoint("TOPLEFT", c, "TOPLEFT", SIDE_PAD, -y)
+			sidePlace(p.heat, c, SIDE_PAD, -y)
 			y = y + (N(p.heat:GetHeight()) or 196) + 8
 			local hours = StateMod.dr("Hours", 7, "me")
 			local th = type(D.TopWindow) == "function" and D.TopWindow(hours) or nil
-			p.top:SetText(th and W.Lf("Top window: %02d:00–%02d:00", th, (th + 3) % 24) or W.L["Open a few hours to find your best ones"])
-			p.top:ClearAllPoints()
-			p.top:SetPoint("TOPLEFT", c, "TOPLEFT", SIDE_PAD + 4, -y)
+			sideWords(p.top, th and W.Lf("Top window: %02d:00–%02d:00", th, (th + 3) % 24) or W.L["Open a few hours to find your best ones"])
+			sidePlace(p.top, c, SIDE_PAD + 4, -y)
 			y = y + 20
 		end
 	end
-	p.scroll:SetContentHeight(y + 6)
+	if p.scroll.wuberSideH ~= y + 6 or p.scroll.wuberSideHEpoch ~= sideEpoch then
+		p.scroll.wuberSideH, p.scroll.wuberSideHEpoch = y + 6, sideEpoch
+		p.scroll:SetContentHeight(y + 6)
+	end
 end
 
 -- a page's layout: remember the state and redraw now (makes nothing after its build)

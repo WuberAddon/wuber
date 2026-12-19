@@ -183,6 +183,8 @@ end
 function W.AddTrip(trip)
 	local list = (W.db or W.InitDB()).rides
 	local t = totals() -- built (from the trips so far) before this one is added: counted once
+	-- totals saved before 2.6.0 kept no bestStreak: take it from the saved trips first, or this trip's streak replaces it
+	if t.bestStreak == nil then t.bestStreak = math.max(tonumber(t.streak) or 0, bestFromTrips()) end
 	trip.ruleset = trip.ruleset or W.Ruleset() -- whose drivers it may suggest later (W.SeenHere); stats count all
 	if not trip.ruleset then trip.heardOn = W.ServerId() end
 	list[#list + 1] = trip

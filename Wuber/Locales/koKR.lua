@@ -1868,9 +1868,6 @@ L["Login tip: waits for the card or guide on screen to close."] = "접속 안내
 
 -- UI/WhatsNew.lua
 L["What's new in Wuber 2.4"] = "Wuber 2.4의 새로운 점"
-L["Auto mode is careful now: Wuber invites by itself when a whisper clearly asks for a ride (public chat buyers only if you switch that on). Anything a whisper leaves unclear waits in your list as a lead."] = "자동 모드가 더 신중해졌습니다: 귓속말이 탑승을 분명히 요청할 때 Wuber가 직접 초대합니다 (공개 대화 구매자는 켠 경우에만). 귓속말로 불분명한 것은 잠재 승객으로 목록에서 대기합니다."
-L["Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, \"Whisper back to public requests\" turns it off."] = "이제 Wuber가 내 장소로 가는 소환을 분명히 요청한 공개 요청에 한 번 귓속말로 답할 수 있습니다. 설정 > 운행의 \"공개 요청에 귓속말 답장\"으로 끌 수 있습니다."
-L["The flight master's map shows price tags beside places an open driver summons to, and mid-flight Wuber may offer a faster summon."] = "비행 조련사의 지도에 예약 가능한 기사가 소환하는 장소 옆으로 가격표가 표시되고, 비행 도중에는 Wuber가 더 빠른 소환을 제안할 수 있습니다."
 L["Settings has a new Theme row: Classic, Daylight, Night or Fel. The window changes colour at once."] = "설정에 테마 줄이 생겼습니다: 클래식, 한낮, 밤, 지옥 마력. 창 색이 즉시 바뀝니다."
 L["If a driver removes you from the group at the summon box, the ride now ends with \"Removed from the group\". Map pulses are calmer."] = "소환 창에서 기사가 파티에서 내보내면 탑승이 \"파티에서 제외됨\"으로 끝납니다. 지도의 깜박임이 더 차분해졌습니다."
 L["Drivers: Customers shows the last ride's tip, and you can type \"WTS\" in your own advert line."] = "기사: 고객 탭에 마지막 탑승의 팁이 표시되고, 내 홍보 문구에 \"WTS\"를 쓸 수 있습니다."
@@ -1884,11 +1881,6 @@ L["Reduce motion now stops the arcane effects at once."] = "'움직임 줄이기
 L["What's new in Wuber 2.5"] = "Wuber 2.5의 새로운 점"
 L["Wuber now speaks your game's language: German, French, Spanish, Portuguese, Russian, Korean or Chinese. Prefer English? Settings has \"Show Wuber in English\"."] = "이제 Wuber가 내 게임 언어로 표시됩니다: 독일어, 프랑스어, 스페인어, 포르투갈어, 러시아어, 한국어, 중국어. 영어가 좋다면 설정에서 “Wuber를 영어로 표시”를 선택하세요."
 L["New Clickers tab: a Warlock whose crew is short can ask for clickers, and you can offer to click."] = "새 도우미 탭: 크루가 부족한 흑마법사가 클릭 도우미를 구할 수 있고, 여러분은 클릭을 제안할 수 있습니다."
-L["Drivers: while a clicker relogs, Wuber says whom you are waiting for, and driving goes on by itself once they are back online."] = "기사: 클릭 도우미가 재접속하는 동안 Wuber가 누구를 기다리는지 알려 주고, 다시 접속하면 운행이 저절로 이어집니다."
-L["Drivers: you can close the Wuber window while you host. The big button stays on screen."] = "기사: 서비스 중에도 Wuber 창을 닫아도 됩니다. 큰 버튼은 화면에 남습니다."
-L["For power users, off by default: in Advanced mode, Settings, Driving has \"Keep driving with clickers offline\"."] = "숙련자용, 기본값은 꺼짐: 고급 모드의 설정 > 운행에 \"클릭 도우미가 오프라인이어도 계속 운행\"이 있습니다."
-L["Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off."] = "크루의 도우미: 이제 고급 모드가 꺼져 있어도 수입에서 이번 근무의 내 몫을 볼 수 있습니다."
-L["Public chat: \"wtb tp\" now counts as a summon request, and \"wts tp\" as a summon seller."] = "공개 채팅: 이제 \"wtb tp\"는 소환 요청으로, \"wts tp\"는 소환 판매자로 인식됩니다."
 L["Clickers tab: Warlocks can press \"I need clickers\", and anyone can press \"I can click\" so Warlocks who need clickers see them."] = "도우미 탭: 흑마법사는 \"도우미가 필요해요\"를 누를 수 있고, 누구나 \"클릭할 수 있어요\"를 눌러 도우미가 필요한 흑마법사에게 보일 수 있습니다."
 L["Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, \"Share drivers with my guild and group\" turns it off."] = "이제 Wuber가 숨겨진 메시지로 길드와 파티에 아는 기사를 묻습니다. 설정 > 탑승의 \"내 길드와 파티에 기사 공유\"로 끌 수 있습니다."
 L["What's new in Wuber 2.6"] = "Wuber 2.6의 새로운 점"
@@ -4775,6 +4767,8 @@ L["Park your driver window anywhere. It stays put."] = "기사 창을 원하는 
 L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = "Wuber Eats와 노움 배달원: 마법사에게 물이나 음식을 주문하세요."
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: 운전을 원하는 대로 설정하세요."
 L["Your driver window stays where you put it."] = "기사 창이 둔 자리에 그대로 있습니다."
+L["Oops, false lead"] = "앗, 잘못된 잠재 승객"
+L["Not a ride request: their same words stay hidden until you reload"] = "탑승 요청이 아님: 같은 말은 다시 불러올 때까지 숨겨집니다"
 
 -- (2.8.1) BALLER MODE, /wuber mem, and What's new card
 L["BALLER MODE"] = "볼러 모드"

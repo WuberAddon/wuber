@@ -3,7 +3,7 @@
 -- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.REPLY_AGAIN, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText,
 --   DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard,
 --   DR.ReplyAsked, DR.CanManualReply, DR.ManualReply
--- Internals: NeedsMageSupplies
+-- Internals: NeedsMageSupplies, supplyWords, NOT_SUPPLY
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
 --   DR.MultiStation and DR.Careful are called at run time; the list keeps this file after them in the TOC)
 -- Later: Drive.Core and Drive.Team (DR.char, DR.units, DR.KeyHasApp, DR.UnitClassKey, DR.Send at run time), Drive.Queue (DR.Busy, DR.NeverRider, DR.ServedPlaces, DR.AskedFor, DR.CanInvite, DR.Travelling, DR.Classify,
@@ -299,7 +299,7 @@ function DR.PortalSeller(text)
 	text = W.Str(text)
 	if not text or text:find("?", 1, true) then return false end
 	local norm = DR.Norm and DR.Norm((text:gsub(">+", " to "))) or text:lower()
-	local words, me = {}, false
+	local words = {}
 	for w in norm:gmatch("%S+") do
 		if PORTAL_WANT[w] or w == "lfm" then return false end
 		words[#words + 1] = w
@@ -335,6 +335,7 @@ function DR.PortalAsk(text)
 	if carefulMod and carefulMod.PublicFalsePositive and carefulMod.PublicFalsePositive(words) then
 		return nil, "no asking shape"
 	end
+	if carefulMod and carefulMod.SellerPhrase and carefulMod.SellerPhrase(norm) then return nil, "seller word" end -- (#1131)
 	local buyer, want, sellish = false, text:find("?", 1, true) ~= nil, false
 	for _, w in ipairs(words) do
 		if w == "wtb" or w == "lf" or w == "lfs" or w == "lfg" then buyer = true end
@@ -787,7 +788,7 @@ local function deliverReply(key, clean, target, place, line, isPortal)
 end
 
 -- dealPrice (accept lower price): the asker's own price the driver accepts; the whisper names it (DR.DealText).
-local function tryReply(sender, text, verdict, invited, justRequested, relayPlace, dealPrice)
+local function tryReply(sender, text, verdict, justRequested, relayPlace, dealPrice)
 	local isPortal = (verdict == "portal")
 	if verdict ~= "invite" and not isPortal then
 		return false, "not a clear request"
@@ -943,7 +944,7 @@ end
 
 function DR.TryReply(sender, text, verdict, invited, justRequested, relayPlace, dealPrice)
 	recordAsked(sender)
-	local ok, why = tryReply(sender, text, verdict, invited, justRequested, relayPlace, dealPrice)
+	local ok, why = tryReply(sender, text, verdict, justRequested, relayPlace, dealPrice)
 	if DR.ReplyNote then DR.ReplyNote(sender, ok, why, "auto") end
 	return ok, why
 end
@@ -952,9 +953,14 @@ end
 -- "foodandwater", "waterpls"), so "fodder" and "pewter" ask for nothing. A longer piece comes before its start.
 local SUPPLY_PIECES = {
 	water = { "watter", "waetr", "watre", "water", "watr", "wter" },
-	food = { "foood", "food", "fodo", "fod" },
+	food = { "foood", "food", "fodo", "fod", "bread" },
 	other = { "conjured", "conj", "mage", "and", "n", "stacks", "stack", "please", "pls", "plz" },
 }
+
+-- (2.8.2, Pi's idea 8) words that name water or food but ask for no Mage's: "water breathing", "water walking",
+-- "water elemental" (one word or two); "underwater" and "waterfall" never match (no piece is "under" or "fall")
+local NOT_SUPPLY = { "water breathing", "waterbreathing", "water walking", "waterwalking", "water elemental", "water elementals",
+	"water totem", "water shield" }
 
 -- what one word asks for: water, food (nothing when any part of it is something else)
 local function supplyWord(word)
@@ -981,13 +987,21 @@ local function supplyWord(word)
 	return water, food
 end
 
-function Mod.NeedsMageSupplies(text)
-	if type(text) ~= "string" then return false end
+-- the water and food a line names ("magewater", "watter", "lvl 55 foodwater"), past the NOT_SUPPLY phrases
+local function supplyWords(text)
+	local lower = " " .. text:lower():gsub("[^%a%d]+", " ") .. " "
+	for _, p in ipairs(NOT_SUPPLY) do lower = lower:gsub(" " .. p .. " ", " ") end
 	local water, food = false, false
-	for word in text:lower():gmatch("%a+") do
+	for word in lower:gmatch("%a+") do
 		local w, f = supplyWord(word)
 		water, food = water or w, food or f
 	end
+	return water, food
+end
+
+function Mod.NeedsMageSupplies(text)
+	if type(text) ~= "string" then return false end
+	local water, food = supplyWords(text)
 	if not water and not food then return false end
 	local E = type(W.Eats) == "table" and W.Eats or nil
 	if not E then return true end

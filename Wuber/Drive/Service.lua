@@ -752,6 +752,7 @@ function DR.RemoveSummoner(name)
 	ch.summoners = list
 	DR.SendService()
 	W.Fire("DRIVE_CREW")
+	W.Fire("SETTINGS", "summoners") -- as DR.SetSummoners: a removal is a change of the list too
 	DR.Changed()
 	return true
 end

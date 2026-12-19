@@ -244,6 +244,7 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | tip_baller_shades | AutoLayout2.lua | folded |
 | console_yd_first | AutoLayout2.lua | folded |
 | settings_helper_outdated | AutoLayout2.lua | unfolded |
+| sheet_falselead_menu | AutoLayout2.lua | folded+unfolded |
 | stow_shelf | AutoLayout2.lua | folded |
 | stow_stage_lift | AutoLayout2.lua | folded |
 | stow_stage_address | AutoLayout2.lua | folded |
