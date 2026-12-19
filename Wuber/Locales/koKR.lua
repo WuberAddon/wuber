@@ -4840,7 +4840,7 @@ L["Smooth living motion and medium particles."] = "부드럽게 살아 움직이
 L["Gentle motion and light particles."] = "은은한 움직임과 적은 입자입니다."
 L["No sliding, pulsing, or particles."] = "슬라이드, 맥동, 입자가 없습니다."
 L["Low"] = "낮음"
-L["Medium"] = "보통"
+-- (L["Medium"]: the one line with the size rows below, the particle intensity strip uses it too)
 L["High"] = "높음"
 L["No ambient particles."] = "주변 입자가 없습니다."
 L["A few subtle particles."] = "은은한 입자가 조금 나옵니다."

@@ -4945,7 +4945,7 @@ L["Smooth living motion and medium particles."] = "Плавная анимаци
 L["Gentle motion and light particles."] = "Мягкая анимация и немного частиц."
 L["No sliding, pulsing, or particles."] = "Без скольжения, пульсации и частиц."
 L["Low"] = "Низкая"
-L["Medium"] = "Средняя"
+-- (L["Medium"]: the one line with the size rows below, the particle intensity strip uses it too)
 L["High"] = "Высокая"
 L["No ambient particles."] = "Без фоновых частиц."
 L["A few subtle particles."] = "Немного неброских частиц."

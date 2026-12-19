@@ -4840,7 +4840,7 @@ L["Smooth living motion and medium particles."] = "流畅的动态效果和中�
 L["Gentle motion and light particles."] = "轻柔的动态效果和少量粒子。"
 L["No sliding, pulsing, or particles."] = "没有滑动、脉动或粒子。"
 L["Low"] = "低"
-L["Medium"] = "中"
+-- (L["Medium"]: the one line with the size rows below, the particle intensity strip uses it too)
 L["High"] = "高"
 L["No ambient particles."] = "没有环境粒子。"
 L["A few subtle particles."] = "少量细微的粒子。"

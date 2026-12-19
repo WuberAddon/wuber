@@ -4841,7 +4841,7 @@ L["Smooth living motion and medium particles."] = "Flüssige lebendige Bewegung 
 L["Gentle motion and light particles."] = "Sanfte Bewegung und wenige Partikel."
 L["No sliding, pulsing, or particles."] = "Kein Gleiten, Pulsieren oder Partikel."
 L["Low"] = "Niedrig"
-L["Medium"] = "Mittel"
+-- (L["Medium"]: the one line with the size rows below, the particle intensity strip uses it too)
 L["High"] = "Hoch"
 L["No ambient particles."] = "Keine Umgebungspartikel."
 L["A few subtle particles."] = "Ein paar dezente Partikel."
