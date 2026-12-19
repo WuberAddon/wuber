@@ -3,7 +3,7 @@
 --   saved, favourite driver, longest hop, new places, streak, tier, and the driver's month.
 -- API: Core.Wrapped.Month, Core.Wrapped.Range, Core.Wrapped.MonthName, Core.Wrapped.Key,
 --   Core.Wrapped.Week, Core.Wrapped.WeekRange, Core.Wrapped.WeekKey
--- Internals: monthRange, weekRange, tripsIn, driverMonth
+-- Internals: monthRange, weekRange, tripsIn, scanRides, driverMonth
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens (none); fires (none)
@@ -105,14 +105,20 @@ local function top(count)
 	return best, bn
 end
 
--- The driver's month from the earnings log: rides taken, gold, the best hour (most gold), and
--- the helpers thanked (people with clicks in the shift splits).
-local function driverMonth(a, b)
-	local d = W.db and W.db.drive
-	local l = type(d) == "table" and d.log or nil
-	if type(l) ~= "table" or type(l.rides) ~= "table" then return nil end
+-- (2.8.2) The payments in [a, b) from the log's ride lines: { rides, gold, bestHour, riders }, remembered while the
+-- log is unchanged. The Trips page asks for six months on each refresh and the log keeps up to 10,000 lines (one read
+-- of them all for each month was about 50 ms a refresh). The log only grows at its end and is trimmed at its front
+-- (merges sort it whole and change its length), so its table, its length and its first and last lines tell a change.
+local SCAN_MEMO_MAX = 32
+local scanMemo, scanMemoN = {}, 0
+local function scanRides(list, a, b)
+	local n = #list
+	local sig = n > 0 and (n .. "\n" .. tostring(list[1]) .. "\n" .. tostring(list[n])) or "0"
+	local key = a .. "-" .. b
+	local m = scanMemo[key]
+	if m and m.list == list and m.sig == sig then return m end
 	local rides, gold, byHour, riders, seenRider = 0, 0, {}, 0, {}
-	for _, line in ipairs(l.rides) do
+	for _, line in ipairs(list) do
 		local at, copper, who = tostring(line):match("^(%d+),(%d+),([^,]*)")
 		at, copper = num(at), num(copper)
 		if at and at >= a and at < b then
@@ -129,7 +135,23 @@ local function driverMonth(a, b)
 			byHour[hour] = (byHour[hour] or 0) + (copper or 0)
 		end
 	end
-	if rides == 0 then return nil end
+	if not m then
+		if scanMemoN >= SCAN_MEMO_MAX then scanMemo, scanMemoN = {}, 0 end
+		scanMemoN = scanMemoN + 1
+	end
+	m = { list = list, sig = sig, rides = rides, gold = gold, bestHour = (top(byHour)), riders = riders }
+	scanMemo[key] = m
+	return m
+end
+
+-- The driver's month from the earnings log: rides taken, gold, the best hour (most gold), and
+-- the helpers thanked (people with clicks in the shift splits).
+local function driverMonth(a, b)
+	local d = W.db and W.db.drive
+	local l = type(d) == "table" and d.log or nil
+	if type(l) ~= "table" or type(l.rides) ~= "table" then return nil end
+	local s = scanRides(l.rides, a, b)
+	if s.rides == 0 then return nil end
 	local helpers, seen = 0, {}
 	if type(l.cut) == "table" then
 		for _, c in ipairs(l.cut) do
@@ -141,8 +163,7 @@ local function driverMonth(a, b)
 			end
 		end
 	end
-	local bestHour = top(byHour)
-	return { rides = rides, gold = gold, bestHour = bestHour, helpers = helpers, riders = riders }
+	return { rides = s.rides, gold = s.gold, bestHour = s.bestHour, helpers = helpers, riders = s.riders }
 end
 
 -- One month's recap (see the header).
