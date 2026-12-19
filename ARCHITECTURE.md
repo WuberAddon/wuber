@@ -69,22 +69,22 @@ not the folder.
 
 | Folder | Modules | Lines |
 |---|---|---|
-| `Wuber/Core/` | 13 | 6930 |
-| `Wuber/Locales/` | 9 | 44576 |
-| `Wuber/Net/` | 39 | 25663 |
-| `Wuber/Theme/` | 6 | 6852 |
-| `Wuber/FX/` | 4 | 3884 |
-| `Wuber/UI/` | 22 | 15390 |
-| `Wuber/UI/Rider/` | 17 | 14328 |
-| `Wuber/UI/Settings/` | 4 | 4970 |
-| `Wuber/UI/Map/` | 4 | 2674 |
-| `Wuber/Drive/` | 30 | 24231 |
-| `Wuber/UI/Driver/` | 17 | 18325 |
-| `Wuber/Eats/` | 11 | 2926 |
-| `Wuber/UI/Eats/` | 6 | 3085 |
+| `Wuber/Core/` | 13 | 7106 |
+| `Wuber/Locales/` | 9 | 45125 |
+| `Wuber/Net/` | 39 | 26309 |
+| `Wuber/Theme/` | 6 | 6871 |
+| `Wuber/FX/` | 4 | 4610 |
+| `Wuber/UI/` | 22 | 15614 |
+| `Wuber/UI/Rider/` | 17 | 14754 |
+| `Wuber/UI/Settings/` | 4 | 5060 |
+| `Wuber/UI/Map/` | 4 | 2722 |
+| `Wuber/Drive/` | 30 | 24742 |
+| `Wuber/UI/Driver/` | 17 | 18928 |
+| `Wuber/Eats/` | 11 | 3093 |
+| `Wuber/UI/Eats/` | 6 | 3153 |
 | `Wuber/Stow/` | 6 | 1004 |
-| `Wuber/UI/Stow/` | 3 | 1442 |
-| total | 191 | 176280 |
+| `Wuber/UI/Stow/` | 3 | 1456 |
+| total | 191 | 180547 |
 
 ### Modules in load order
 
@@ -101,7 +101,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/core/registry_test.lua`; standalone: no
 
 #### 2. Locales.deDE
-`Wuber/Locales/deDE.lua`, 4942 lines. the German (deDE) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/deDE.lua`, 5003 lines. the German (deDE) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.deDE
 - Uses: (none); Later: (none)
@@ -109,7 +109,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 3. Locales.esES
-`Wuber/Locales/esES.lua`, 4941 lines. the Spanish (Spain) (esES) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/esES.lua`, 5002 lines. the Spanish (Spain) (esES) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.esES
 - Uses: (none); Later: (none)
@@ -117,7 +117,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 4. Locales.esMX
-`Wuber/Locales/esMX.lua`, 4944 lines. the Spanish (Latin America) (esMX) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/esMX.lua`, 5005 lines. the Spanish (Latin America) (esMX) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.esMX
 - Uses: (none); Later: (none)
@@ -125,7 +125,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 5. Locales.frFR
-`Wuber/Locales/frFR.lua`, 4939 lines. the French (frFR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/frFR.lua`, 5000 lines. the French (frFR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.frFR
 - Uses: (none); Later: (none)
@@ -133,7 +133,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 6. Locales.koKR
-`Wuber/Locales/koKR.lua`, 4939 lines. the Korean (koKR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/koKR.lua`, 5000 lines. the Korean (koKR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.koKR
 - Uses: (none); Later: (none)
@@ -141,7 +141,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 7. Locales.ptBR
-`Wuber/Locales/ptBR.lua`, 4947 lines. the Portuguese (Brazil) (ptBR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/ptBR.lua`, 5008 lines. the Portuguese (Brazil) (ptBR) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.ptBR
 - Uses: (none); Later: (none)
@@ -149,7 +149,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 8. Locales.ruRU
-`Wuber/Locales/ruRU.lua`, 5046 lines. the Russian (ruRU) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/ruRU.lua`, 5107 lines. the Russian (ruRU) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.ruRU
 - Uses: (none); Later: (none)
@@ -157,7 +157,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 9. Locales.zhCN
-`Wuber/Locales/zhCN.lua`, 4939 lines. the Simplified Chinese (zhCN) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/zhCN.lua`, 5000 lines. the Simplified Chinese (zhCN) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.zhCN
 - Uses: (none); Later: (none)
@@ -165,7 +165,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: (none); standalone: yes
 
 #### 10. Locales.zhTW
-`Wuber/Locales/zhTW.lua`, 4939 lines. the Traditional Chinese (zhTW) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
+`Wuber/Locales/zhTW.lua`, 5000 lines. the Traditional Chinese (zhTW) words of Wuber, machine translated (corrections welcome); Core/Locale.lua runs them on that client.
 
 - API: W.LocalePacks.zhTW
 - Uses: (none); Later: (none)
@@ -181,7 +181,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/locale/gate_test.lua`; standalone: yes
 
 #### 12. Core.Base
-`Wuber/Core/Base.lua`, 992 lines. identity and constants (W.VERSION, PREFIX, CHANNEL, CREATOR), rulesets and seed drivers (the W.SEEDS block tools/build-seeds.js rewrites), secret-value guards (W.Plain/Str/Num), saved-settings defaults and W.InitDB / W.Char.
+`Wuber/Core/Base.lua`, 1024 lines. identity and constants (W.VERSION, PREFIX, CHANNEL, CREATOR), rulesets and seed drivers (the W.SEEDS block tools/build-seeds.js rewrites), secret-value guards (W.Plain/Str/Num), saved-settings defaults and W.InitDB / W.Char.
 
 - API: W.ADDON, Wuber, W.VERSION, W.PREFIX, W.CHANNEL, W.PROTO, W.CREATOR, W.IsCreator, W.IsVig, W.VigGold, W.CheckVigCode, W.UnlockVig, W.VigFlag, W.VigHeard, W.VIG_CODES, W.VIG_REVOKED, W.MIN_PRICE, W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.NamedRuleset, W.ServerId, W.SetRuleset, W.RulesetChosen, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList, W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS, W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced
 - Uses: (none); Later: (none)
@@ -189,7 +189,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/core/base_test.lua`; standalone: no
 
 #### 13. Core.Stats
-`Wuber/Core/Stats.lua`, 418 lines. trips, lifetime totals, W.Stats, rider tiers and milestones (data only).
+`Wuber/Core/Stats.lua`, 488 lines. trips, lifetime totals, W.Stats, rider tiers and milestones (data only).
 
 - API: W.DayInfo, W.PlaceKey, W.RebuildTotals, W.AddTrip, W.Stats, W.TIERS, W.Tier, W.TierName, W.TierProgress, W.RiderLabel, W.RANKS, W.RankOf, W.MILESTONES, W.MilestoneInfo, W.CheckMilestones, W.PlaceFamily, W.AddClick, W.ClickTotal, W.CLICK_VIA_DAYS, W.RodeWith
 - Uses: (none); Later: (none)
@@ -197,9 +197,9 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/core/stats_test.lua` (not written yet); standalone: no
 
 #### 14. Core.Runtime
-`Wuber/Core/Runtime.lua`, 863 lines. Print/Error/Safe/Debug, timers, the event bus (W.On, W.Listen, W.Fire, W.OnLogin), names, money and text helpers, sounds, combat/group facts, the blocked-action guard, and start-up (ADDON_LOADED -> InitDB, PLAYER_LOGIN -> W.CheckModules, then the login functions).
+`Wuber/Core/Runtime.lua`, 916 lines. Print/Error/Safe/Debug, timers, the event bus (W.On, W.Listen, W.Fire, W.OnLogin), names, money and text helpers, sounds, combat/group facts, the blocked-action guard, and start-up (ADDON_LOADED -> InitDB, PLAYER_LOGIN -> W.CheckModules, then the login functions).
 
-- API: W.Print, W.Error, W.Safe, W.errorLog, W.eventLog, W.debugLog, W.Debug, W.After, W.Every, W.Now, W.frame, W.On, W.Listen, W.Fire, W.Sep, W.IsRealmTail, W.SplitName, W.Key, W.Tell, W.Short, W.Full, W.StreamOn, W.ShowName, W.ShowService, W.streamAlias, W.UnitName, W.Me, W.Int, W.Split, W.Money, W.MoneyIcons, W.ParseMoney, W.Clean, W.Ago, W.SOUND, W.Sound, W.QuietWhy, W.InCombat, W.InGroup, W.AfterCombat, W.InInstance, W.blocked, W.blockedAt, W.crumbs, W.Crumb, W.Build, W.IsBlocked, W.IsProven, W.Try, W.RetryBlocked, W.OnLogin, W.GamepadUI
+- API: W.Print, W.Error, W.Safe, W.errorLog, W.eventLog, W.debugLog, W.Debug, W.After, W.Every, W.Now, W.frame, W.On, W.Listen, W.Fire, W.Sep, W.IsRealmTail, W.SplitName, W.Key, W.Tell, W.Short, W.Full, W.StreamOn, W.ShowName, W.ShowService, W.streamAlias, W.UnitName, W.Me, W.Int, W.Split, W.Money, W.MoneyIcons, W.ParseMoney, W.Clean, W.Ago, W.SOUND, W.Sound, W.QuietWhy, W.InBattleground, W.NewsHeldInside, W.InCombat, W.InGroup, W.AfterCombat, W.InInstance, W.blocked, W.blockedAt, W.crumbs, W.Crumb, W.Build, W.IsBlocked, W.IsProven, W.Try, W.RetryBlocked, W.OnLogin, W.GamepadUI
 - Uses: (none); Later: Core.Perf
 - Events: listens On PLAYER_REGEN_ENABLED, On ADDON_ACTION_BLOCKED, On ADDON_ACTION_FORBIDDEN, On ADDON_LOADED, On PLAYER_LEAVING_WORLD, On PLAYER_ENTERING_WORLD, On PLAYER_LOGIN; fires BLOCKED
 - Test: `tests/core/runtime_test.lua` (not written yet); standalone: no
@@ -221,7 +221,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/p242/i_words_test.lua`; standalone: no
 
 #### 17. Core.Places
-`Wuber/Core/Places.lua`, 1320 lines. the place table (W.PLACES), place names and search, positions, anti-spam for driver text, world positions and travel time saved.
+`Wuber/Core/Places.lua`, 1318 lines. the place table (W.PLACES), place names and search, positions, anti-spam for driver text, world positions and travel time saved.
 
 - API: W.PLACES, W.CleanDest, W.NormPlace, W.ExactPlace, W.FindPlace, W.SearchPlaces, W.PlaceAt, W.MyPosition, W.DestHere, W.SamePlace, W.ZoneHere, W.SPAM_WORDS, W.SpamReason, W.SentenceSpam, W.CleanService, W.PlaceLabel, W.PlaceFromWords, W.PlaceForMe, W.InZone, W.EditDistance, W.TyposAllowed, W.ValidDest, W.WorldPos, W.PlaceWorld, W.CROSSINGS, W.SUMMON_SECS, W.TravelSaved, W.TimeValue, W.PLACES_WIRE_MAX, W.PlaceSide, W.PlaceUsable, W.PlaceWire, W.PlaceWireText, W.PlaceMatch, W.PlaceFromWire, W.PlaceFromBeacon, W.TownNear, W.FlightMasterPlace, W.OwnWay
 - Uses: Core.Words; Later: (none)
@@ -253,7 +253,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/core/flighttimes_test.lua`; standalone: no
 
 #### 21. Core.FlightKnown
-`Wuber/Core/FlightKnown.lua`, 195 lines. which flight paths this character has, so the Ride page can later say which are still missing: read from the flight map when the player has it open, and from the player's own landings. Kept per character; reads only: never sends anything, never clicks, never opens the map.
+`Wuber/Core/FlightKnown.lua`, 197 lines. which flight paths this character has, so the Ride page can later say which are still missing: read from the flight map when the player has it open, and from the player's own landings. Kept per character; reads only: never sends anything, never clicks, never opens the map.
 
 - API: W.FlightKnown, W.FlightKnown.MapOpened, W.FlightKnown.Landed, W.FlightKnown.Is, W.FlightKnown.Gaps, W.FLIGHTMAP_ON
 - Uses: Core.Places, Core.Flights; Later: (none)
@@ -261,7 +261,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/core/flightknown_test.lua`; standalone: no
 
 #### 22. Core.Wrapped
-`Wuber/Core/Wrapped.lua`, 307 lines. Azeroth Wrapped, the monthly recap's numbers (pure): rides, places, time and flights saved, favourite driver, longest hop, new places, streak, tier, and the driver's month.
+`Wuber/Core/Wrapped.lua`, 328 lines. Azeroth Wrapped, the monthly recap's numbers (pure): rides, places, time and flights saved, favourite driver, longest hop, new places, streak, tier, and the driver's month.
 
 - API: Core.Wrapped.Month, Core.Wrapped.Range, Core.Wrapped.MonthName, Core.Wrapped.Key, Core.Wrapped.Week, Core.Wrapped.WeekRange, Core.Wrapped.WeekKey
 - Uses: (none); Later: (none)
@@ -269,7 +269,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/core/wrapped_test.lua`; standalone: no
 
 #### 23. Net.Base
-`Wuber/Net/Base.lua`, 1508 lines. Net constants (NETK, kinds, stages, badges, ride ranks), small helpers, names, the wire codec (W.Encode/Decode), the hidden channel (W.ChannelIndex, filters, W.CheckChannel) and the whisper-fallback state table fb (W.fallback).
+`Wuber/Net/Base.lua`, 1535 lines. Net constants (NETK, kinds, stages, badges, ride ranks), small helpers, names, the wire codec (W.Encode/Decode), the hidden channel (W.ChannelIndex, filters, W.CheckChannel) and the whisper-fallback state table fb (W.fallback).
 
 - API: W.drivers, W.incoming, W.ride, W.net, W.STAGES, W.DECLINE_REASONS, W.BADGES, W.BADGE_BY_ID, W.ValidBadge, W.RIDE_RANK, W.RIDE_ENDED, W.RIDE_LIMITS, W.CleanName, W.MacroName, W.Encode, W.Decode, W.NewRideId, W.Faction, W.ChannelIndex, W.OnNetwork, W.HideChannel, W.ChannelFilter, W.NotFoundName, W.ExpectNotFound, W.OwnNotFound, W.fallback, W.SystemFilter, W.CheckChannel, W.NetKind, W.VerAtLeast, W.SeenHere, W.DriverUsuallyOn, W.HourLog (Hours, Yesterday, HeardDriver, HeardAsk, HomeEmpty), NETK.{DRIVER_TTL,OFFER_WAIT,RIDE_TIMEOUT,QUEUE_SILENCE,RESEND_AFTER,BEACON_EVERY,BEACON_JITTER,BEACON_GAP,Q_QUIET,PING_GAP,ACCEPT_WINDOW,BURST,RATE,MAX_QUEUE,MAX_BYTES,MAX_INCOMING,INCOMING_MAX_AGE,RESTORE_MAX_AGE,MAX_PRICE,NOT_FOUND_WINDOW,SEEN_MAX,SEEN_KEEP,SEEN_STALE,HOUR_LOG_DAYS,HOUR_LOG_MAX,HOUR_LOG_QUIET,BOOK_MAX,BOOK_STEP}
 - Uses: (none); Later: Net.Portal, Net.Raincheck, Net.Bounty, Drive.Rank, Drive.ScrollHop (their `heard`, for kinds G, V, W, L, J), Net.Outreach, Net.Channels (the name walk: sync, off, kill, isName) (W.ChannelBase: the game's channel names in every language)
@@ -285,7 +285,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/channel_cycle_265_test.lua`; standalone: no
 
 #### 25. Net.FindLog
-`Wuber/Net/FindLog.lua`, 212 lines. Local ring of the last 500 driver-discovery events (saved in W.db.findLog, never sent anywhere, never printed unless asked) and /wuber findlog summary.
+`Wuber/Net/FindLog.lua`, 253 lines. Local ring of the last 500 driver-discovery events (saved in W.db.findLog, never sent anywhere, never printed unless asked) and /wuber findlog summary.
 
 - API: W.FindLog (Channel, Heard, Hint, Dropped, Window, Print, Clear)
 - Uses: Net.Base; Later: Net.Discovery (W.NameFromKey), UI.Commands (/wuber findlog)
@@ -317,15 +317,15 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/transport_test.lua` (not written yet); standalone: no
 
 #### 29. Net.Beacons
-`Wuber/Net/Beacons.lua`, 1206 lines. D/X/Q both ways: drivers heard by riders (heardBeacon, W.DriversSorted, W.Prominence, W.Ping) and the driver side (provider/engine, W.SendBeacon, the whisper push to riders, Q answers, W.SetDriving).
+`Wuber/Net/Beacons.lua`, 1330 lines. D/X/Q both ways: drivers heard by riders (heardBeacon, W.DriversSorted, W.Prominence, W.Ping) and the driver side (provider/engine, W.SendBeacon, the whisper push to riders, Q answers, W.SetDriving).
 
-- API: W.hiddenDrivers, W.ExpireDrivers, W.IsHidden, W.DriversChanged, W.DriversSorted, W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine, W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere, W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked, W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there), NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
+- API: W.hiddenDrivers, W.ExpireDrivers, W.IsHidden, W.DriversChanged, W.DriversSorted, W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine, W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere, W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked, W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there), W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
 - Uses: Net.Base, Net.Community, Net.Transport; Later: FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room, dirtySent: a dropped D goes once when one would pass)
-- Events: listens (none); fires ADVERT, DRIVERS, ENGINE, SETTINGS; sets Net.Base.onJoined
+- Events: listens On PLAYER_GUILD_UPDATE, On GUILD_ROSTER_UPDATE (W.GuildRideWith's kept answers); fires ADVERT, DRIVERS, ENGINE, SETTINGS; sets Net.Base.onJoined
 - Test: `tests/net/beacons_test.lua` (not written yet); standalone: no
 
 #### 30. Net.DriverList
-`Wuber/Net/DriverList.lua`, 380 lines. the data side of the rider's driver list: the driver's note (D field 23, opt-in), the rider's sorted and filtered roster (price, ready now, best, free only), the open drivers' prices for the driver's price sheet (PriceRange, 2.6.0) and the per-place counts of drivers seen in the last 48 hours (from this PC's own seenDrivers; nothing is sent or asked for).
+`Wuber/Net/DriverList.lua`, 388 lines. the data side of the rider's driver list: the driver's note (D field 23, opt-in), the rider's sorted and filtered roster (price, ready now, best, free only), the open drivers' prices for the driver's price sheet (PriceRange, 2.6.0) and the per-place counts of drivers seen in the last 48 hours (from this PC's own seenDrivers; nothing is sent or asked for).
 
 - API: W.DriverList, W.DriverList.NOTE_MAX, W.DriverList.CleanNote, W.DriverList.Note, W.DriverList.NoteWire, W.DriverList.Full, W.DriverList.Heard, W.DriverList.Sorted, W.DriverList.FreeOnly, W.DriverList.OpenFor, W.DriverList.RecentPlaces, W.DriverList.SeenToday, W.DriverList.PriceRange, W.DriverList.AtFlightMaster (2.7.0)
 - Uses: Net.Base, Net.Beacons; Later: UI.Rider.ListBar (Build B), Settings (Build C)
@@ -333,7 +333,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/driverlist/a_roster_test.lua`; standalone: no
 
 #### 31. Net.Requests
-`Wuber/Net/Requests.lua`, 456 lines. Driver side of a ride: incoming R, accept/decline, stages, queue places, cancels and ratings (W.AcceptRequest, W.SendStage, W.SendQueue...).
+`Wuber/Net/Requests.lua`, 459 lines. Driver side of a ride: incoming R, accept/decline, stages, queue places, cancels and ratings (W.AcceptRequest, W.SendStage, W.SendQueue...).
 
 - API: W.RestoreFinished, W.RestoreIncoming, W.AcceptRequest, W.DeclineRequest, W.SendStage, W.SendGift, W.SendQueue
 - Uses: Net.Base, Net.Beacons; Later: Net.BusyZones (W.BusyZones.Heard: an R's place, run time)
@@ -341,15 +341,15 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/requests_test.lua` (not written yet); standalone: no app) field 8 = the rider's own offer in copper, kept as ride.offer; nothing sends it yet.
 
 #### 32. Net.Rides
-`Wuber/Net/Rides.lua`, 1569 lines. Rider side of a ride: W.RequestRide/CancelRide/Rate/EndRide, stage tracking, arrival, auto-accept of invites and summons, the fare and trade-window payment, restoring a ride after /reload.
+`Wuber/Net/Rides.lua`, 1864 lines. Rider side of a ride: W.RequestRide/CancelRide/Rate/EndRide, stage tracking, arrival, auto-accept of invites and summons, the fare and trade-window payment, restoring a ride after /reload.
 
-- API: W.RideActive, W.AlreadyAt, W.RequestRide, W.CancelRide, W.EndRide, W.Rate, W.ClearRide, W.RequestWhisper, W.RequestMacro, W.CancelWhisper, W.CancelMacro, W.CheckArrival, CX.autoEnd, CX.driverHeard, W.CheckRide, W.GroupKeys, W.AutoLeave, W.tradeOpen, W.FareSteps, W.PayFare, W.RideTrader, W.TradePartnerOK, W.SummonerMapOK, W.FareLeft, W.THANK_GAP, W.THANK_PER_HOUR, W.ValidateThankText, W.ThankDriver, W.Booking, W.Booking.ON, W.Booking.Plan, W.Booking.Start, W.Booking.Cancel, W.Booking.State
+- API: W.RideActive, W.AlreadyAt, W.RequestRide, W.CancelRide, W.EndRide, W.Rate, W.ClearRide, W.RequestWhisper, W.RequestMacro, W.CancelWhisper, W.CancelMacro, W.CheckArrival, CX.autoEnd, CX.driverHeard, W.CheckRide, W.GroupKeys, W.AutoLeave, W.tradeOpen, W.FareSteps, W.PayFare, W.RideTrader, W.TradePartnerOK, W.SummonerMapOK, W.FareLeft, W.THANK_GAP, W.THANK_PER_HOUR, W.BALLER_TIP_WINDOW, W.ValidateThankText, W.ThankDriver, W.Booking, W.Booking.ON, W.Booking.Plan, W.Booking.Start, W.Booking.Cancel, W.Booking.State
 - Uses: Net.Base, Net.Community, Net.Transport; Later: Net.Raincheck (W.Raincheck.ForDriver/Using/Used), Net.Bounty (W.Bounty.Mine/Cancel), Drive.Queue (DR.Classify)
 - Events: listens On CHAT_MSG_SYSTEM, On PARTY_INVITE_REQUEST, On GROUP_ROSTER_UPDATE, On CONFIRM_SUMMON, On CANCEL_SUMMON, On ZONE_CHANGED_NEW_AREA, On PLAYER_REGEN_ENABLED, On PLAYER_ENTERING_WORLD, On ZONE_CHANGED, On ZONE_CHANGED_INDOORS, On TRADE_SHOW, On TRADE_CLOSED, On TRADE_REQUEST_CANCEL, On TRADE_SHOW, On TRADE_ACCEPT_UPDATE, On UI_INFO_MESSAGE, On UI_ERROR_MESSAGE, On TRADE_CLOSED, On PLAYER_MONEY; fires DRIVERS, RAINCHECK, RIDE, TRADE_STRANGER
 - Test: `tests/net/rides_test.lua` (not written yet); standalone: no
 
 #### 33. Net.Favourites
-`Wuber/Net/Favourites.lua`, 420 lines. Favourites, watched destinations, hidden drivers, "your usual", and the FAV_ONLINE / WATCH_HIT toasts (sets Net.Beacons.noteOnline).
+`Wuber/Net/Favourites.lua`, 424 lines. Favourites, watched destinations, hidden drivers, "your usual", and the FAV_ONLINE / WATCH_HIT toasts (sets Net.Beacons.noteOnline).
 
 - API: W.WatchKey, W.IsFav, W.ToggleFav, W.IsWatched, W.AnyWatch, W.ToggleWatch, W.WatchEnded, W.HideDriver, W.ShowAllDrivers, W.Usual, NETK.{TOAST_GAP, FAV_GAP, WATCH_QUIET, WATCH_TTL}
 - Uses: Net.Base; Later: (none)
@@ -365,11 +365,11 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/notes/a_store_test.lua,` (not written yet); standalone: no
 
 #### 35. Net.Discovery
-`Wuber/Net/Discovery.lua`, 1487 lines. Whisper rounds, the gossip mesh (K), known drivers and contacts, community seeds, the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
+`Wuber/Net/Discovery.lua`, 1522 lines. Whisper rounds, the gossip mesh (K), known drivers and contacts, community seeds, the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
 
-- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound, W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus, W.HelperOutdated, W.HELPER_LATEST, NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,OWN_WAIT,SEED_SILENT,SEEDS_OWN,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX,HELPER_SAME_AGE}
+- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound, W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus, W.HelperElsewhere, W.HelperOutdated, W.HELPER_LATEST, NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,OWN_WAIT,SEED_SILENT,SEEDS_OWN,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX,HELPER_SAME_AGE}
 - Uses: Net.Base, Net.Community, Net.Transport, Net.Beacons, Net.Favourites; Later: FX.Emblem (W.EmblemFlag: the whispered Q's field 2)
-- Events: listens On PLAYER_LOGIN; fires (none); sets Net.Beacons.noteDirectory
+- Events: listens On PLAYER_LOGIN, SETTINGS (ruleset); fires (none); sets Net.Beacons.noteDirectory
 - Test: `tests/net/discovery_test.lua` (not written yet); standalone: no
 
 #### 36. Net.HelperChannels
@@ -381,7 +381,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/helper_channels_265_test.lua`; standalone: yes
 
 #### 37. Net.Outreach
-`Wuber/Net/Outreach.lua`, 601 lines. Adverts in public chat ([Wuber] lines, W.AdvertPlan, W.HeardChatLine, [Book] chat link); no community invites (forbidden in this client since round 12: CX.tickInvites is a no-op).
+`Wuber/Net/Outreach.lua`, 604 lines. Adverts in public chat ([Wuber] lines, W.AdvertPlan, W.HeardChatLine, [Book] chat link); no community invites (forbidden in this client since round 12: CX.tickInvites is a no-op).
 
 - API: W.ADVERT_TAG, W.ADVERT_GAP, W.ADVERT_CHANNELS, W.net.advertsHeard, W.net.advertsPosted, W.AdvertText, W.ChannelBase, W.AdvertChannel, W.AdvertWait, W.AdvertWords, W.AdvertOwnText, W.AdvertPlan, W.AdvertPosted, W.HeardChatLine, W.BookChatFilter, W.BookLinkClick, W.NetStatus, W.NetStatusLines, CX.tickInvites, NETK.{ADVERT_MAX}
 - Uses: Net.Base, Net.Community, Net.Favourites, Net.Discovery; Later: (none)
@@ -405,7 +405,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/flights_test.lua` (not written yet); standalone: no
 
 #### 40. Net.Inbox
-`Wuber/Net/Inbox.lua`, 378 lines. Hearing messages: the CHAT_MSG_ADDON / CHAT_MSG_WHISPER dispatchers (over GUILD, PARTY and RAID only a Q and a K are heard, W.db.groupShare), channel notices, club events, the 1 s net tick and Net start-up at login.
+`Wuber/Net/Inbox.lua`, 398 lines. Hearing messages: the CHAT_MSG_ADDON / CHAT_MSG_WHISPER dispatchers (over GUILD, PARTY and RAID only a Q and a K are heard, W.db.groupShare), channel notices, club events, the 1 s net tick and Net start-up at login.
 
 - API: W.NetTick
 - Uses: Net.Base, Net.Community, Net.Beacons, Net.Requests, Net.Rides, Net.Favourites, Net.Discovery; Later: Net.Bounty (tick), Net.GroupRoute (tick), FX.Moments (markRestored), FX.Emblem (W.EmblemHeard: the Q ping's field 2), Net.BusyZones (W.BusyZones.Heard: a Q from a rider), Net.Channels (heard: a message on one of our names; notice: a kick or a ban of this character, or a password set on a name she is in, is a lock)
@@ -413,7 +413,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/inbox_test.lua` (not written yet); standalone: no
 
 #### 41. Net.Rings
-`Wuber/Net/Rings.lua`, 602 lines. Ring upkeep with today's messages. Open drivers at one place keep each other's state first-hand: each driver tells her ring herself (her own D when she opens or changes, her own X when she closes, by whisper), asks ONE ring member a plain Q every 20 seconds, and drops a member only on her own X, on her own whisper bouncing, or after a whole check cycle of silence. Also the names in a K (first-hand only). Part of the rings build: all of it sits behind W.RINGS_ON (Core.Base, off) and does nothing at load but define functions and its constants table.
+`Wuber/Net/Rings.lua`, 649 lines. Ring upkeep with today's messages. Open drivers at one place keep each other's state first-hand: each driver tells her ring herself (her own D when she opens or changes, her own X when she closes, by whisper), asks ONE ring member a plain Q every 20 seconds, and drops a member only on her own X, on her own whisper bouncing, or after a whole check cycle of silence. Also the names in a K (first-hand only). Part of the rings build: all of it sits behind W.RINGS_ON (Core.Base, off) and does nothing at load but define functions and its constants table.
 
 - API: Mod.on, Mod.tick, Mod.ttl, Mod.expire, Mod.bounced, Mod.hasRide, Mod.names, Mod.members, Mod.isMember, Mod.place, Mod.size, Mod.firstHand, Mod.stats, Mod.K
 - Uses: Core.Base; Later: Net.RingList (Mod.members, Mod.place, Mod.firstHand: the rows of a list), Net.RingRider
@@ -453,9 +453,9 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/all_for_one_265_test.lua`; standalone: no
 
 #### 46. Net.RingList
-`Wuber/Net/RingList.lua`, 1999 lines. The list message (kind M) and the extra fields at the end of the question (kind Q) of the rings build, driver side: the codec (building, reading and cleaning them), the lighthouse (an open driver gives her ring's list to riders, pushes changes, gives a second opinion) and the driver-to-driver pull (what she does with pulled rows). Part of the rings build: all of it sits behind TWO switches in Core.Base (both off): W.RINGS_ON (the whole build) and W.RINGS_LISTS_ON (the list message and the new Q fields; needs W.RINGS_ON). It does nothing at load but define functions and its constants table. With either switch off an M is an unknown kind, as today.
+`Wuber/Net/RingList.lua`, 2028 lines. The list message (kind M) and the extra fields at the end of the question (kind Q) of the rings build, driver side: the codec (building, reading and cleaning them), the lighthouse (an open driver gives her ring's list to riders, pushes changes, gives a second opinion) and the driver-to-driver pull (what she does with pulled rows). Part of the rings build: all of it sits behind TWO switches in Core.Base (both off): W.RINGS_ON (the whole build) and W.RINGS_LISTS_ON (the list message and the new Q fields; needs W.RINGS_ON). It does nothing at load but define functions and its constants table. With either switch off an M is an unknown kind, as today.
 
-- API: Mod.on, Mod.ensure, Mod.code, Mod.codesOf, Mod.letter, Mod.encodeRow, Mod.decodeRow, Mod.buildM, Mod.parseM, Mod.qFields, Mod.parseQ, Mod.K; Mod.subscribers, Mod.subscribed, Mod.provisional, Mod.stats; for the hooks: Mod.tick, Mod.asked, Mod.heard, Mod.checkFields, Mod.checkQ, Mod.provSlot; for the trust part: Mod.dropFrom; the packed list (2.6.5): Mod.packRow, Mod.unpackRow, Mod.buildZ, Mod.parseZ, Mod.verFor, Mod.heardZ; the code list (2.6.5): Mod.packCode, Mod.unpackCode, Mod.buildI, Mod.parseI, Mod.peekI, Mod.seqChar, Mod.codesOn, Mod.heardI
+- API: Mod.on, Mod.ensure, Mod.code, Mod.codesOf, Mod.letter, Mod.encodeRow, Mod.decodeRow, Mod.buildM, Mod.parseM, Mod.qFields, Mod.parseQ, Mod.K; Mod.subscribers, Mod.subscribed, Mod.provisional, Mod.stats, Mod.HeldPoolSize; for the hooks: Mod.tick, Mod.asked, Mod.heard, Mod.checkFields, Mod.checkQ, Mod.provSlot; for the trust part: Mod.dropFrom; the packed list (2.6.5): Mod.packRow, Mod.unpackRow, Mod.buildZ, Mod.parseZ, Mod.verFor, Mod.heardZ; the code list (2.6.5): Mod.packCode, Mod.unpackCode, Mod.buildI, Mod.parseI, Mod.peekI, Mod.seqChar, Mod.codesOn, Mod.heardI
 - Uses: Core.Base; Later: Net.Inbox and Net.Beacons call in through one-line hooks (marked "-- rings"); Net.RingRider builds on the codec
 - Events: none at load; the kind M is registered (W.NetKind) the first time a call finds both switches on
 - Test: `tests/net/rings_list_test.lua`; standalone: no
@@ -549,7 +549,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/heading_layer_test.lua`; standalone: no
 
 #### 58. Net.ChannelSlots
-`Wuber/Net/ChannelSlots.lua`, 1921 lines. The channel slots of 2.6.5 (the network spec v4 of 13 Dec 2026, part B, on top of Net.Channels' name walk). Whispers are the network; one small hidden channel per world sits on top, where only open drivers speak. B1: only those who use it now are in it. An open driver holds LIVE and NEXT from the start of her shift until K.AFTER s after she closes; a rider holds her name(s) while her Wuber window is open and K.AFTER s after it closes. A Wuber Eats Mage who is Delivering holds them as a rider does, window shut too (her courier beacon goes only there), and K.AFTER s after Delivering stops. Nobody else is in any Wuber name; nothing is joined at login. At most one join of ours every K.JOIN_GAP s; every name hidden, nothing printed. Leftovers (v3): for as long as Wuber is not in use, every look (K.TICK s) leaves any walk name found joined (the game brings a crashed session's channels back seconds after the first screen). Faction first (the maintainer's question of 13 Dec 2026, Claude's pick): every name of the walk is the faction's own; WuberNet is no place of it. The 2.6.4 bridge: an open driver (or one in her K.AFTER s) who heard a 2.6.4 client in the last K.OLD_KEEP s (any route; the version a D, Q or R carries: Mod.noteVersion) holds WuberNet in NEXT's slot instead of NEXT and speaks there as B4 says: her D every NETK.BEACON_EVERY s and on a change, her X when she closes, one old answer to a channel Q in K.OLD_ANSWER_GAP s, all inside Net.Channels' one budget. Her control and her look down take that slot briefly (Net.Channels leaves WuberNet; it is joined again once nothing is held there). A join of WuberNet that does not take, a lock, or K.OLD_MISSES of her D there with no echo: skipped by Net.Channels' ladder, NEXT again. Never a third Wuber name. The rider's bridge (14 Dec 2026: release-day riders saw no 2.6.4 driver): a rider holds WuberNet as her second Wuber name, only while she heard a 2.6.4 client in the last K.OLD_KEEP s, or lists no driver K.RIDER_OLD_WAIT s after her faction name was joined, and K.AFTER s more (her one look a session, K.OLD_LOOK s, while her saved world says a 2.6.4 client was heard in K.OLD_DAYS, or she never looked); once there she sends ONE cold Q on it (2.6.4 drivers answer it with their D). WuberNet is never her LIVE and names no place. The one-slot swap (14 Dec 2026): a rider with room for one Wuber name only (Mod.riderFree) who lists no driver K.RIDER_OLD_WAIT s after her faction name was joined, while her saved world says a 2.6.4 client was heard in K.OLD_DAYS (or she never looked), holds WuberNet in that slot instead (Mod.oneSlotSwap); back when no 2.6.4 client was heard for K.OLD_KEEP s and K.AFTER s more, or she listed nobody there for K.SWAP_NOBODY s, then her faction name for K.SWAP_REST s at least. 2.6.6 (14 Dec 2026, the never-worse grid): the swap also starts K.SWAP_NOD s after her first cold Q there came back with no driver's answer, and ends when only 2.6.5 drivers answered her; a 2.6.5 driver whose saved world heard a 2.6.4 client in K.OLD_DAYS takes one listen-only look at WuberNet (K.OLD_LOOK s, once a session, driverLook). B2 v4: a driver two slots (LIVE and NEXT, Net.Channels.nextAfter(LIVE): never a name it has skipped or written dead), never a third: while Net.Channels holds a name for its control, a look down or a test (Mod.holds), that name takes NEXT's slot and NEXT is left. A rider one (a second only as B13's bridge). Free slots only, COUNTED: never past Net.Channels' limit (18, or N - 2 once the game's own line was seen) joined in all. A channel that is not ours is never left. B3: only open drivers send on a channel, and only D and X (W.SendChannel asks Mod.maySend); an X whose echo does not come back within K.X_ECHO s goes once more K.X_AGAIN s after the first. Riders never send there, except (ChatGPT's review, item 8) "Clickers wanted" (H), a bounty (W) and the Wuber Eats courier beacon (E), which have no other way to players nobody whispered: anybody holding a name of ours may send them, K.SIDE_MAX in K.SIDE_WINDOW s at most between them. B8 (with Net.Channels, which owns the test, the control and the look down): a driver's join that did not take, with room in her counted list and no limit line, is a dead sign at once (Net.Channels.sign "nojoin"). B9 v3: there is no saved place. A driver's LIVE is Net.Channels' lowest usable name; the last name on which her OWN message came back is written (live / liveAt, server time) only as a note for the Helper and the netreport. B10: every open driver listens on LIVE and NEXT, so a driver who moves is heard by every driver: no split. B11 v3: another driver's word only counts as a voice: from a driver this client lists first-hand as open now, one a driver, her latest (gone with her X, a bounce or her row). v4: voices tell riders where to listen (B13), nothing else: no driver moves, tests or runs a control on any voice. B12 v3: W.ChannelPlaceFlag() for a table's first header field: the place she speaks on whenever her own message came back there in the last 10 minutes (Net.Channels.aliveFor; place 1 is "1", the byte 2.6.4 reads as "I hear the channel"); "0" with no channel, paused or resting in an outage. B13 v4: riders never test or walk. A rider holds the place most voices name (v4: a tie goes to the place of the freshest voice). v4, a silent name: when the name she is in has delivered no message at all for K.SILENT s (since its last message, or since she was in it) and K.SILENT_VOICES or more voices name it, the voices naming it that are older than its last message are set aside until those drivers speak again (Mod.noteNamed), or until the name she went to has given her nothing at all for K.ASIDE_LAPSE s either (then they count again). The bridge: the next place too only when K.VOICES_MIN or more voices, and at least K.BRIDGE_SHARE of all, name it; at most K.BRIDGE_MAX s, and not again until the most-named place changes. No voice: the name she last heard a driver on (saved apart, heardLive), else the Helper's live name (W.HelperChannelHint), else place 1 (the faction's first name, or the first name after it Net.Channels holds usable) at once, as 2.6.4 joined WuberNet. A whispered D names a place only from a driver she asked. A join of hers that does not take is tried once more after K.RETRY_SOON s, then not for K.RETRY_LATER s; nothing counts within K.LOAD_QUIET s of a loading screen. v4: a join that met a lock (Net.Channels was told of a password, a ban or a kick on that name within K.LOCK_LOOK s) waits Net.Channels.lockWait (the ladder: 30 min, 2 h, 8 h); the password dialog itself is Net.Channels' (passwordAsked). A name of ours it no longer holds is left again at most once in its skip time (Net.Channels.mayLeaveAgain: a kicked or banned name stays listed, in game 13 Dec 2026). Her names are never ones Net.Channels holds unusable (Mod.usable). Saved per world (WuberDB.chanCycle.worlds[world], beside Net.Channels' dead names; the Helper reads it after logout): live / liveAt (a driver's note) and heardLive / heardAt (a rider's), server times. The channel log for the test addon (W.ChannelLogOn, set by it only; nil for players): the last K.LOG_MAX events.
+`Wuber/Net/ChannelSlots.lua`, 1931 lines. The channel slots of 2.6.5 (the network spec v4 of 13 Dec 2026, part B, on top of Net.Channels' name walk). Whispers are the network; one small hidden channel per world sits on top, where only open drivers speak. B1: only those who use it now are in it. An open driver holds LIVE and NEXT from the start of her shift until K.AFTER s after she closes; a rider holds her name(s) while her Wuber window is open and K.AFTER s after it closes. A Wuber Eats Mage who is Delivering holds them as a rider does, window shut too (her courier beacon goes only there), and K.AFTER s after Delivering stops. Nobody else is in any Wuber name; nothing is joined at login. At most one join of ours every K.JOIN_GAP s; every name hidden, nothing printed. Leftovers (v3): for as long as Wuber is not in use, every look (K.TICK s) leaves any walk name found joined (the game brings a crashed session's channels back seconds after the first screen). Faction first (the maintainer's question of 13 Dec 2026, Claude's pick): every name of the walk is the faction's own; WuberNet is no place of it. The 2.6.4 bridge: an open driver (or one in her K.AFTER s) who heard a 2.6.4 client in the last K.OLD_KEEP s (any route; the version a D, Q or R carries: Mod.noteVersion) holds WuberNet in NEXT's slot instead of NEXT and speaks there as B4 says: her D every NETK.BEACON_EVERY s and on a change, her X when she closes, one old answer to a channel Q in K.OLD_ANSWER_GAP s, all inside Net.Channels' one budget. Her control and her look down take that slot briefly (Net.Channels leaves WuberNet; it is joined again once nothing is held there). A join of WuberNet that does not take, a lock, or K.OLD_MISSES of her D there with no echo: skipped by Net.Channels' ladder, NEXT again. Never a third Wuber name. The rider's bridge (14 Dec 2026: release-day riders saw no 2.6.4 driver): a rider holds WuberNet as her second Wuber name, only while she heard a 2.6.4 client in the last K.OLD_KEEP s, or lists no driver K.RIDER_OLD_WAIT s after her faction name was joined, and K.AFTER s more (her one look a session, K.OLD_LOOK s, while her saved world says a 2.6.4 client was heard in K.OLD_DAYS, or she never looked); once there she sends ONE cold Q on it (2.6.4 drivers answer it with their D). WuberNet is never her LIVE and names no place. The one-slot swap (14 Dec 2026): a rider with room for one Wuber name only (Mod.riderFree) who lists no driver K.RIDER_OLD_WAIT s after her faction name was joined, while her saved world says a 2.6.4 client was heard in K.OLD_DAYS (or she never looked), holds WuberNet in that slot instead (Mod.oneSlotSwap); back when no 2.6.4 client was heard for K.OLD_KEEP s and K.AFTER s more, or she listed nobody there for K.SWAP_NOBODY s, then her faction name for K.SWAP_REST s at least. 2.6.6 (14 Dec 2026, the never-worse grid): the swap also starts K.SWAP_NOD s after her first cold Q there came back with no driver's answer, and ends when only 2.6.5 drivers answered her; a 2.6.5 driver whose saved world heard a 2.6.4 client in K.OLD_DAYS takes one listen-only look at WuberNet (K.OLD_LOOK s, once a session, driverLook). B2 v4: a driver two slots (LIVE and NEXT, Net.Channels.nextAfter(LIVE): never a name it has skipped or written dead), never a third: while Net.Channels holds a name for its control, a look down or a test (Mod.holds), that name takes NEXT's slot and NEXT is left. A rider one (a second only as B13's bridge). Free slots only, COUNTED: never past Net.Channels' limit (18, or N - 2 once the game's own line was seen) joined in all. A channel that is not ours is never left. B3: only open drivers send on a channel, and only D and X (W.SendChannel asks Mod.maySend); an X whose echo does not come back within K.X_ECHO s goes once more K.X_AGAIN s after the first. Riders never send there, except (ChatGPT's review, item 8) "Clickers wanted" (H), a bounty (W), the Wuber Eats courier beacon (E) and (2.8.2) the BALLER shades (U), which have no other way to players nobody whispered: anybody holding a name of ours may send them, K.SIDE_MAX in K.SIDE_WINDOW s at most between them. B8 (with Net.Channels, which owns the test, the control and the look down): a driver's join that did not take, with room in her counted list and no limit line, is a dead sign at once (Net.Channels.sign "nojoin"). B9 v3: there is no saved place. A driver's LIVE is Net.Channels' lowest usable name; the last name on which her OWN message came back is written (live / liveAt, server time) only as a note for the Helper and the netreport. B10: every open driver listens on LIVE and NEXT, so a driver who moves is heard by every driver: no split. B11 v3: another driver's word only counts as a voice: from a driver this client lists first-hand as open now, one a driver, her latest (gone with her X, a bounce or her row). v4: voices tell riders where to listen (B13), nothing else: no driver moves, tests or runs a control on any voice. B12 v3: W.ChannelPlaceFlag() for a table's first header field: the place she speaks on whenever her own message came back there in the last 10 minutes (Net.Channels.aliveFor; place 1 is "1", the byte 2.6.4 reads as "I hear the channel"); "0" with no channel, paused or resting in an outage. B13 v4: riders never test or walk. A rider holds the place most voices name (v4: a tie goes to the place of the freshest voice). v4, a silent name: when the name she is in has delivered no message at all for K.SILENT s (since its last message, or since she was in it) and K.SILENT_VOICES or more voices name it, the voices naming it that are older than its last message are set aside until those drivers speak again (Mod.noteNamed), or until the name she went to has given her nothing at all for K.ASIDE_LAPSE s either (then they count again). The bridge: the next place too only when K.VOICES_MIN or more voices, and at least K.BRIDGE_SHARE of all, name it; at most K.BRIDGE_MAX s, and not again until the most-named place changes. No voice: the name she last heard a driver on (saved apart, heardLive), else the Helper's live name (W.HelperChannelHint), else place 1 (the faction's first name, or the first name after it Net.Channels holds usable) at once, as 2.6.4 joined WuberNet. A whispered D names a place only from a driver she asked. A join of hers that does not take is tried once more after K.RETRY_SOON s, then not for K.RETRY_LATER s; nothing counts within K.LOAD_QUIET s of a loading screen. v4: a join that met a lock (Net.Channels was told of a password, a ban or a kick on that name within K.LOCK_LOOK s) waits Net.Channels.lockWait (the ladder: 30 min, 2 h, 8 h); the password dialog itself is Net.Channels' (passwordAsked). A name of ours it no longer holds is left again at most once in its skip time (Net.Channels.mayLeaveAgain: a kicked or banned name stays listed, in game 13 Dec 2026). Her names are never ones Net.Channels holds unusable (Mod.usable). Saved per world (WuberDB.chanCycle.worlds[world], beside Net.Channels' dead names; the Helper reads it after logout): live / liveAt (a driver's note) and heardLive / heardAt (a rider's), server times. The channel log for the test addon (W.ChannelLogOn, set by it only; nil for players): the last K.LOG_MAX events.
 
 - API: W.CHANNEL_SLOTS_ON (the switch, on), W.ChannelSlots (diagnostics), W.ChannelWalkLine (netreport), W.ChannelLog, W.ChannelLogText, W.channelLog, W.ChannelPlaceFlag
 - Uses: Core.Base, Net.Base, Net.Channels; Later: Net.Base (blockJoin, sent), Net.Inbox (heard, echo), Net.Transport (maySend), Net.Channels (liveFrom, walkedTo, signGate, noteLeft), Net.ChannelScale (noteNamed, place, lastChan, leftAt), Net.FindLog (W.ChannelLog), UI.Bug (W.ChannelLogText, W.ChannelWalkLine), the rider's ring list (W.ChannelPlaceFlag, noteNamed from a table header)
@@ -581,7 +581,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/net/explore_test.lua`; standalone: no
 
 #### 62. Theme.Tokens
-`Wuber/Theme/Tokens.lua`, 1838 lines. media paths, fonts, sizes, palette (T.C, T.Hex, T.RGB), T.Try, text and fonts (T.SetFont, T.Text, T.Fit, T.MeasureText), textures, nine-slices, pill fills, T.Card.
+`Wuber/Theme/Tokens.lua`, 1846 lines. media paths, fonts, sizes, palette (T.C, T.Hex, T.RGB), T.Try, text and fonts (T.SetFont, T.Text, T.Fit, T.MeasureText), textures, nine-slices, pill fills, T.Card.
 
 - API: W.Theme, T.MEDIA, T.FONTS, T.FONT, T.SIZE, T.WEIGHT, T.SCALE, T.Snap, T.READABLE, T.DrawnSize, T.Hex, T.C, T.C.open, T.C.green, T.RGB, T.RAMP, T.RampRGB, T.Code, T.THEMES, T.THEME_ORDER, T.DEFAULT_THEME, T.ThemeId, T.ThemeInfo, T.ApplyTheme, T.SetTheme, T.OnTheme, T.RegisterBackdrop, T.Try, T.allText, T.RefreshTextUnder, T.RefreshOne, T.RefreshText, T.RefreshTextSoon, T.RefreshPending, T.RefreshWaiting, T.REFRESH_CHUNK (script time: a refresh sets the hidden strings again a few each frame), T.RefreshShown, T.layoutHold, T.HoldLayout, T.LayoutsHeld (speed: the refreshes lay each list card out once), T.textEpoch, T.FONT_WAIT, T.WatchFont, T.SetFont, T.LEADING, T.Spacing, T.WorldText, T.OwnFont, T.MeasureText, T.TextWidth, T.FIT, T.fitFails, T.FitWidth, T.Box, T.Reserve, T.ReservePending, T.FitReport, T.Fit, T.Lines, T.Text, T.ATLAS, T.SetIcon, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha, T.NineSlice, T.Rounded, Pill3:SetColor, Pill3:SetHeight, Pill3:SetShown, T.PillFill, T.Card, T.CORNER, T.SHARE_SHORT, T.SHARE_TALL, T.ScreenSize, T.Roomy, T.ScreenShare ((2.6.5) the share of a small game window a big piece may take)
 - Uses: (none); Later: (none)
@@ -589,7 +589,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/theme/tokens_test.lua`; standalone: no
 
 #### 63. Theme.Anim
-`Wuber/Theme/Anim.lua`, 1057 lines. T.Animate (A.*): fades, moves, slides, pops, zooms, taps, pulses, spinners, staggers; T.Tween; the motion tokens, Reduce motion, timed glides and pages that slide (A.Push, A.PopPage).
+`Wuber/Theme/Anim.lua`, 1065 lines. T.Animate (A.*): fades, moves, slides, pops, zooms, taps, pulses, spinners, staggers; T.Tween; the motion tokens, Reduce motion, timed glides and pages that slide (A.Push, A.PopPage).
 
 - API: T.Animate, T.HasText, A.Stop, A.FadeIn, A.FadeOut, A.Move, A.SlideUp, A.SlideIn, A.SlideOut, A.Pop, A.ZoomIn, A.ZoomOut, A.Tap, Pulse:Stop, Pulse:Start, Pulse:SetColor, Pulse:SetShown, A.Pulse, Spin:Start, Spin:Stop, A.Spin, A.SpinSet, A.Stagger, T.Tween, T.MOTION, T.ReduceMotion, T.Glide, T.GlideStop, A.Push, A.PopPage, A.StopPage
 - Uses: Theme.Tokens; Later: (none)
@@ -605,7 +605,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/theme/widgets_test.lua`; standalone: no
 
 #### 65. Theme.Forms
-`Wuber/Theme/Forms.lua`, 2209 lines. driver-screen building blocks: T.Line, T.Field, T.EdgeFade, T.Scroll, T.Sheet, T.ListButton, T.Para, T.Tag, T.AlertCard, and the list row (design 2): T.RowGroup, group:Row, T.RowHeading. (2.6.0 look) T.FlatCard: the one flat-card look (the fill in the colour of the surface under it, a 1 px "line" edge). T.EdgeFade is the one look for every clipped list (soft top/bottom edges and a thin scroll bar shown while the list can scroll).
+`Wuber/Theme/Forms.lua`, 2212 lines. driver-screen building blocks: T.Line, T.Field, T.EdgeFade, T.Scroll, T.Sheet, T.ListButton, T.Para, T.Tag, T.AlertCard, and the list row (design 2): T.RowGroup, group:Row, T.RowHeading. (2.6.0 look) T.FlatCard: the one flat-card look (the fill in the colour of the surface under it, a 1 px "line" edge). T.EdgeFade is the one look for every clipped list (soft top/bottom edges and a thin scroll bar shown while the list can scroll).
 
 - API: T.Line, T.Outline, Outline:SetColor, Outline:SetAlpha, Outline:SetShown, T.Field, T.EdgeFade, T.Scroll, T.Sheet, T.SheetCard, T.ListButton, T.ParaLines, T.ParaFit, T.Para, T.Tag, T.AlertCard, T.CutOneLine, T.WholeOnHover, T.RowGroup, T.FlatCard, Group:Row, Group:Layout, Group:LayoutNow, T.RowHeading, T.ROW, Row:SetTitle, Row:SetSub, Row:SetValue, Row:SetShown, Row:Wash, Row:Unwash T.WholeOnHover(fs, owner): hovering the owner (default: the nearest mouse-taking ancestor up to 3 up, else a hover-only frame over the label) shows the whole text of a one-line label that is cut at that moment, as the first words of the tip card, before the owner's own T.Tip words; T.Fit sets it on every label it finds cut.
 - Uses: (none); Later: UI.Window (UI.HeadAbove, run time: a sheet with opts.head lifts the header's buttons over its dim while it is up)
@@ -637,15 +637,15 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/fx/effects_test.lua` (not written yet); standalone: no
 
 #### 69. FX.Moments
-`Wuber/FX/Moments.lua`, 874 lines. when effects play: the ride's screen moments, paid/rating bursts, combat and loading stops, the W.SendStage hook.
+`Wuber/FX/Moments.lua`, 1129 lines. when effects play: the ride's screen moments, paid/rating bursts, combat and loading stops, the W.SendStage hook.
 
-- API: FX.OnRide, FX.OnPaid, FX.OnDrivePaid, FX.FareRun, FX.OnRating, FX.OnDriveRitual (gold portal on a founder's or VIG's own cast), FX.OnVig, FX.OnGoalCheck, FX.PlayThanks, FX.RiderGold (2.6.5: Tonight's goal, the thanks after a ride)
+- API: FX.OnRide, FX.OnPaid, FX.OnDrivePaid, FX.FareRun, FX.OnRating, FX.OnDriveRitual (gold portal on a founder's or VIG's own cast), FX.OnVig, FX.OnBaller, FX.StopBaller, FX.OnGoalCheck, FX.PlayThanks, FX.RiderGold (2.6.5: Tonight's goal, the thanks after a ride)
 - Uses: (none); Later: (none)
 - Events: listens Listen RIDE, Listen DRIVE_RITUAL, Listen RATING, Listen PAID, Listen DRIVE_PAID, Listen SETTINGS, On PLAYER_LEAVING_WORLD, On PLAYER_ENTERING_WORLD, On PLAYER_REGEN_DISABLED, On GROUP_ROSTER_UPDATE, On PLAYER_REGEN_ENABLED, login; fires (none); wraps W.SendStage at load (hookSendStage, allow-listed)
 - Test: `tests/fx/moments_test.lua` (not written yet); standalone: no
 
 #### 70. UI.Kit
-`Wuber/UI/Kit.lua`, 830 lines. Rider app shared kit: window constants, the ui state table (UI.state), small helpers, driver and ride views (UI.Drivers, UI.Driver, UI.Ride, UI.Prominence), flight-cost lines, UI.HabitLine, group/network checks.
+`Wuber/UI/Kit.lua`, 858 lines. Rider app shared kit: window constants, the ui state table (UI.state), small helpers, driver and ride views (UI.Drivers, UI.Driver, UI.Ride, UI.Prominence), flight-cost lines, UI.HabitLine, group/network checks.
 
 - API: W.UI, UI.DEFAULT_SCALE, UI.PHONE, UI.LIST_PAD, UI.state, UI.Duration, UI.SummonWait, UI.Ordinal, UI.FillSaved, UI.Prominence, UI.Drivers, UI.Driver, UI.Ride, UI.HabitLine, UI.MayOpen MayOpen(what): the one "may I open now?" answer for everything that opens by itself. what: "bird", "inflight", "tip", "coach", "milestone" or "news". Returns true, or false and the first common rule that says no: "combat", "cinematic" (a cinematic or movie plays), "login" (the first 2 s after login), "other" (with the name of the self-opening thing already up that it waits for). Read-only. Each thing keeps its own extra rules.
 - Uses: (none); Later: UI.Bird (Card: is the Skip the bird card up, for UI.MayOpen)
@@ -653,7 +653,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/kit_test.lua` (not written yet); standalone: yes
 
 #### 71. UI.Toasts
-`Wuber/UI/Toasts.lua`, 803 lines. UI.Toast and the toast queue (one at a time, slides from the top). UI.ChatBox and UI.ClearOfChat: where the game's chat frame is now, and a spot for a Wuber frame clear of it. UI.HudBoxes and UI.ClearOfHud: the shown action bars, micro menu, bags, status bars and party frames (the game's and Daylight UI's), and a spot clear of them and the chat, with room to breathe.
+`Wuber/UI/Toasts.lua`, 805 lines. UI.Toast and the toast queue (one at a time, slides from the top). UI.ChatBox and UI.ClearOfChat: where the game's chat frame is now, and a spot for a Wuber frame clear of it. UI.HudBoxes and UI.ClearOfHud: the shown action bars, micro menu, bags, status bars and party frames (the game's and Daylight UI's), and a spot clear of them and the chat, with room to breathe.
 
 - API: UI.ToastPlace, UI.Toast, UI.ToastIsNews, UI.ToastMatters, UI.ToastShowing, UI.UndoToast, UI.UndoPending, UI.ChatBox, UI.ClearOfChat, UI.HudBoxes, UI.ClearOfHud (2.6.0) UI.Toast's fifth argument, button = { label, tip, fn }: a button of its own at the toast's right (the favourite online toast's "Ride"). (decisions N) UI.UndoToast(text, undo): a toast with an Undo button that stays 10 s; what was reset is kept only in the undo function, which is dropped when the toast goes.
 - Uses: UI.Kit; Later: (none)
@@ -661,7 +661,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/toasts_test.lua` (not written yet); standalone: no
 
 #### 72. UI.Secure
-`Wuber/UI/Secure.lua`, 823 lines. The secure Request/Cancel macro buttons, the advert/go overlays and the share overlay (WuberShareButton): macros, overlay placement, UI.SyncSecure, combat lock handling. (2.6.0) A third advert overlay, WuberEatsAdvertButton (which = "eats"), over the Mage's "Advertise deliveries" pill (W.Eats, guarded: made only when Wuber Eats is built in, never shown in combat; the line is set only in the click itself from Eats.AdvertPlan).
+`Wuber/UI/Secure.lua`, 834 lines. The secure Request/Cancel macro buttons, the advert/go overlays and the share overlay (WuberShareButton): macros, overlay placement, UI.SyncSecure, combat lock handling. (2.6.0) A third advert overlay, WuberEatsAdvertButton (which = "eats"), over the Mage's "Advertise deliveries" pill (W.Eats, guarded: made only when Wuber Eats is built in, never shown in combat; the line is set only in the click itself from Eats.AdvertPlan).
 
 - API: UI.SyncSecure, UI.ArmPlaceRequest
 - Uses: UI.Kit; Later: UI.Share (Target, Macro, Shared: the share pill under WuberShareButton), UI.Rider.HeardRows (UI.HeardBlock.Target, Key: the Whisper pill under WuberHeardButton), Net.Heard (W.Heard.Whisper, Whispered)
@@ -669,7 +669,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/secure_test.lua` (not written yet); standalone: no
 
 #### 73. UI.Window
-`Wuber/UI/Window.lua`, 1633 lines. The app window: screens table, scale, raise, position, tabs (UI.AddTab/GetTab/SelectTab), screen routing (wantedScreen, goTo), buildWindow, UI.Refresh/RefreshNow, UI.Toggle/Show/IsShown/SetSearch, start-up listeners and the login build. the default place keeps the handset off the chat frame and the action bars (UI.ClearOfHud, UI.Toasts, at run time); a saved place (W.db.pos) is never moved.
+`Wuber/UI/Window.lua`, 1693 lines. The app window: screens table, scale, raise, position, tabs (UI.AddTab/GetTab/SelectTab), screen routing (wantedScreen, goTo), buildWindow, UI.Refresh/RefreshNow, UI.Toggle/Show/IsShown/SetSearch, start-up listeners and the login build. the default place keeps the handset off the chat frame and the action bars (UI.ClearOfHud, UI.Toasts, at run time); a saved place (W.db.pos) is never moved.
 
 - API: UI.WantedScale, UI.ApplyScale, UI.MigrateScale, UI.WantedHeight, UI.ApplyHeight, UI.Raise, UI.AddTab, UI.GetTab, UI.SelectTab, UI.HideOtherScreens, UI.Dismiss, UI.Refresh, UI.RefreshNow, UI.Toggle, UI.Show, UI.IsShown, UI.SetSearch, UI.PlaceWindow, UI.PaintGear, UI.AddPage, UI.SyncClose, UI.HEAD_H, UI.TABBAR_H, UI.HEAD_ROW, UI.HeadRoom, UI.HeadPush, UI.HeadControl, UI.HeadHit, UI.HeadLayout, UI.TabsHidden, UI.HeadAbove, UI.AddPage
 - Uses: UI.Kit, UI.Secure; Later: UI.Rider.Cards, UI.Rider.Home, UI.Rider.Confirm, UI.Rider.Ride, UI.Rider.Done, UI.Moments, UI.Coach, UI.Phone, UI.Minimap, UI.Tips (NoteDriveAsked), UI.Fold (Page, Apply), UI.Share (Sync), UI.Rider.Wrapped (Shown), UI.Driver.Demand (ridersLooking, run time) on the way back (A.PopPage), inside the Ride tab's body; a tab change swaps at once. A move ends at once (A.StopPage) when a fight starts, the window hides or folds, a tab is chosen or UI.HideOtherScreens runs; the secure overlays are laid when the move ends. UI.Show on a shut window opens it on the settled page.
@@ -677,7 +677,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/window_test.lua`; standalone: no
 
 #### 74. UI.Rider.HomeMap
-`Wuber/UI/Rider/HomeMap.lua`, 671 lines. Home's map panel: map art, player spot, driver pins on the strip, UI.RouteOnMap, updateMap (also used by Confirm and Found); Dock/Undock move a panel into an unfolded side pane and back (2.3.0).
+`Wuber/UI/Rider/HomeMap.lua`, 686 lines. Home's map panel: map art, player spot, driver pins on the strip, UI.RouteOnMap, updateMap (also used by Confirm and Found); Dock/Undock move a panel into an unfolded side pane and back (2.3.0).
 
 - API: UI.RouteOnMap
 - Uses: UI.Kit; Later: (none)
@@ -701,7 +701,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/rider/worldmap_test.lua`; standalone: no
 
 #### 77. UI.Rider.Cards
-`Wuber/UI/Rider/Cards.lua`, 1038 lines. Driver cards: favourite/hide, heart button, the card menu, the creator look, buildCard/fillCard, search box and filtering. (Design 2, item 10) A driver "card" is a ROW of one card (T.RowGroup of Theme.Forms): the driver's picture at the left (c.avatar: their own badge c.mark, else their initial on a violet-soft disc), the name (c.title) with the Founder badge after it (c.royal.chip, thin gold outline), the second line (c.sub: "To Undercity · No helpers needed", then the state words "Busy · 3 waiting", "Group full", "Usually about 45 sec"; it wraps, the row grows), and at the right the PvP shield when hot, the price in gold (c.price), the heart (c.heart) and a chevron (c.chevron); the price and the heart stand on the name's line when the name leaves room. A name whose longest word is too wide for the price's column: the price and the heart go under the words (c.priceBox). No crown, badge or Pioneer emblem after the name: their words are in the row's tooltip. (2.6.0 look) A driver with a verified rank has their title medal (c.medal, FX.TitleEmblem, 18 px, the founder's crest for a founder) right after the name, before the Founder and rank badges (the grey rank chip c.rankChip stays); cardMarks counts its width on the name's line. buildCard(group) makes the row in that group (a plain frame: in a one-row card of its own, flat: T.FlatCard); fillCard(c, d, glow, hold) lays the group out again unless hold is true (the caller then calls group:Layout()).
+`Wuber/UI/Rider/Cards.lua`, 1107 lines. Driver cards: favourite/hide, heart button, the card menu, the creator look, buildCard/fillCard, search box and filtering. (Design 2, item 10) A driver "card" is a ROW of one card (T.RowGroup of Theme.Forms): the driver's picture at the left (c.avatar: their own badge c.mark, else their initial on a violet-soft disc), the name (c.title) with the Founder badge after it (c.royal.chip, thin gold outline), the second line (c.sub: "To Undercity · No helpers needed", then the state words "Busy · 3 waiting", "Group full", "Usually about 45 sec"; it wraps, the row grows), and at the right the PvP shield when hot, the price in gold (c.price), the heart (c.heart) and a chevron (c.chevron); the price and the heart stand on the name's line when the name leaves room. A name whose longest word is too wide for the price's column: the price and the heart go under the words (c.priceBox). No crown, badge or Pioneer emblem after the name: their words are in the row's tooltip. (2.6.0 look) A driver with a verified rank has their title medal (c.medal, FX.TitleEmblem, 18 px, the founder's crest for a founder) right after the name, before the Founder and rank badges (the grey rank chip c.rankChip stays); cardMarks counts its width on the name's line. buildCard(group) makes the row in that group (a plain frame: in a one-row card of its own, flat: T.FlatCard); fillCard(c, d, glow, hold) lays the group out again unless hold is true (the caller then calls group:Layout()).
 
 - API: UI.IsFav, UI.ToggleFav, UI.HideDriver, UI.HeartButton, UI.DangerOf, UI.DangerLine
 - Uses: UI.Kit; Later: (none)
@@ -709,7 +709,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/rider/cards_test.lua` (not written yet); standalone: no
 
 #### 78. UI.Rider.ListBar
-`Wuber/UI/Rider/ListBar.lua`, 459 lines. the thin sort and filter row of Home's driver list (Sort chip, Open now chip; it stands right above the driver rows), and under the list: "N busy drivers hidden · Show", "Seen in the last 48 hours", and the grey line that says listings cannot be checked. Also the one place that decides whether a driver's note may be shown (NoteOf). Reads the roster rules from W.DriverList (Net.DriverList, Build A).
+`Wuber/UI/Rider/ListBar.lua`, 478 lines. the thin sort and filter row of Home's driver list (Sort chip, Open now chip; it stands right above the driver rows), and under the list: "N busy drivers hidden · Show", "Seen in the last 48 hours", and the grey line that says listings cannot be checked. Also the one place that decides whether a driver's note may be shown (NoteOf). Reads the roster rules from W.DriverList (Net.DriverList, Build A).
 
 - API: UI.Rider.ListBar.Order, SetOrder, NextOrder, FreeOnly, SetFreeOnly, NoteOf, Apply, Build, LayoutBar, LayoutFoot, BuildSeenBlock, LayoutSeenBlock
 - Uses: UI.Kit; Later: UI.Rider.Cards (the note on the row and in its tip), UI.Rider.Confirm (the note under the name), UI.Rider.Home (places the bar and the foot, filters and orders the list)
@@ -741,7 +741,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/rider/flightmap_test.lua`; standalone: no
 
 #### 82. UI.Rider.Home
-`Wuber/UI/Rider/Home.lua`, 2043 lines. Home screen: watch bell, "your usual", raid card, empty state, place chips, buildHome, UI.LayoutCards, per-frame home animation.
+`Wuber/UI/Rider/Home.lua`, 2189 lines. Home screen: watch bell, "your usual", raid card, empty state, place chips, buildHome, UI.LayoutCards, per-frame home animation.
 
 - API: UI.IsWatching, UI.ToggleWatch, UI.RaidHere, UI.BuildRaidCard, UI.FillPlaceChips, UI.LayoutCards, UI.BountyMine, UI.BountyPlace, UI.PinBounty, UI.CancelBounty, UI.BOUNTY_PICKS, UI.BOUNTY_NOTE
 - Uses: UI.Kit, UI.Rider.HomeMap, UI.Rider.Cards, UI.Rider.ListBar; Later: UI.Rider.HeardRows (UI.HeardBlock.Layout, Tick: the "Heard in chat" block under the drivers), UI.Fold (Register: the unfolded "ride" page), UI.Rider.WorldMap (Build, Show: its Here/World control and the world view in the side pane), UI.Share (Register, State: Tell a Warlock share pill), UI.Window (syncTabs)
@@ -749,7 +749,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/rider/home_test.lua` (not written yet); standalone: no
 
 #### 83. UI.Rider.Booking
-`Wuber/UI/Rider/Booking.lua`, 783 lines. the booking widgets Confirm, Finding and the Found screen share: the Fly-vs-Summon dial (and its pure score), and the "Brill -> Undercity" route header.
+`Wuber/UI/Rider/Booking.lua`, 788 lines. the booking widgets Confirm, Finding and the Found screen share: the Fly-vs-Summon dial (and its pure score), and the "Brill -> Undercity" route header.
 
 - API: Booking.CrossWord, Booking.Dial, Booking.RouteHeader, Booking.Score, Booking.DialInfo, Booking.Verdict, Booking.RouteFrom, Booking.Via
 - Uses: UI.Kit; Later: (none)
@@ -757,7 +757,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/rider/booking_test.lua`; standalone: no
 
 #### 84. UI.Rider.Confirm
-`Wuber/UI/Rider/Confirm.lua`, 1495 lines. Confirm screen (book a driver, request via the secure button) and the Finding screen.
+`Wuber/UI/Rider/Confirm.lua`, 1507 lines. Confirm screen (book a driver, request via the secure button) and the Finding screen.
 
 - API: UI.TierChip, UI.RaincheckCover
 - Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Cards, UI.Rider.Booking; Later: UI.Fold (Register: the unfolded "confirm" page, Confirm and Finding), UI.Rider.WorldMap (Build, Show, Wanted: the side pane's Here/World control, the route and the destination's ring)
@@ -765,15 +765,15 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/rider/confirm_test.lua` (not written yet); standalone: no
 
 #### 85. UI.Rider.Pay
-`Wuber/UI/Rider/Pay.lua`, 335 lines. Tips (UI.TIP_STOPS, UI.SetTipPct, UI.TipFor, UI.PayTotal) and the how-to-pay strip under the trade window (UI.TradePartnerOK).
+`Wuber/UI/Rider/Pay.lua`, 368 lines. Tips (UI.TIP_STOPS, UI.SetTipPct, UI.TipFor, UI.PayTotal) and the how-to-pay strip under the trade window (UI.TradePartnerOK).
 
-- API: UI.TIP_STOPS, UI.TIP_QUICK, UI.SetTipPct, UI.TipPct, UI.TipFor, UI.PayTotal, UI.TradePartnerOK, UI.RaincheckCover, UI.RaincheckLine, UI.OpenForPay, UI.OVERPAY_TIMES, UI.OverpayLine
+- API: UI.TIP_STOPS, UI.TIP_QUICK, UI.SetTipPct, UI.TipPct, UI.TipFor, UI.PayTotal, UI.TradePartnerOK, UI.GuildRide, UI.GuildTip, UI.RaincheckCover, UI.RaincheckLine, UI.OpenForPay, UI.OVERPAY_TIMES, UI.OverpayLine
 - Uses: UI.Kit; Later: (none)
 - Events: listens On TRADE_SHOW, Listen RIDE (shows the strip while a trade is open), On PLAYER_TRADE_MONEY (the red line follows the gold typed), On TRADE_CLOSED; fires (none) (UI.Moments calls UI.OpenForPay("arrived") from its RIDE toast)
 - Test: `tests/ui/rider/pay_test.lua` (not written yet); standalone: no
 
 #### 86. UI.Rider.Ride
-`Wuber/UI/Rider/Ride.lua`, 1571 lines. The Driver-found screen (accepted to paying: steps, invite, portal, arrived, pay) and UI.DoAction. (design 4, C) A back chevron at its top left (s.back) shows Home with the tabs; the ride carries on. (2.6.0 look) When you pay, the status bar sits in the pay card right under the tip row and the card fits it.
+`Wuber/UI/Rider/Ride.lua`, 1669 lines. The Driver-found screen (accepted to paying: steps, invite, portal, arrived, pay) and UI.DoAction. (design 4, C) A back chevron at its top left (s.back) shows Home with the tabs; the ride carries on. (2.6.0 look) When you pay, the status bar sits in the pay card right under the tip row and the card fits it.
 
 - API: UI.DoAction, UI.FlexText, UI.RitualText
 - Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Confirm, UI.Rider.Booking; Later: UI.Share (the share pill's registration, at run time)
@@ -789,7 +789,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/rider/done_test.lua` (not written yet); standalone: no
 
 #### 88. UI.Moments
-`Wuber/UI/Moments.lua`, 1043 lines. Ride toasts and minimap flash on RIDE (on arrival with a fare due it asks UI.OpenForPay, from UI.Rider.Pay, to open the app on the pay screen), the milestone / level-up pop card (UI.Celebrate, UI.ShowNextPop), favourite/watch online toasts.
+`Wuber/UI/Moments.lua`, 1047 lines. Ride toasts and minimap flash on RIDE (on arrival with a fare due it asks UI.OpenForPay, from UI.Rider.Pay, to open the app on the pay screen), the milestone / level-up pop card (UI.Celebrate, UI.ShowNextPop), favourite/watch online toasts.
 
 - API: UI.MilestoneIcon, UI.MilestoneTile, UI.MilestoneInfo, UI.ShowNextPop, UI.Celebrate, UI.RaincheckOffer, UI.RaincheckDate, UI.RankCard, UI.FirstFareCard, UI.PioneerClaimCard
 - Uses: UI.Kit, UI.Rider.Ride; Later: UI.Share, UI.WhatsNew (PlaceBeside), UI.Tips (NoteTabAsked)
@@ -797,7 +797,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/moments_test.lua`; standalone: no
 
 #### 89. UI.Coach
-`Wuber/UI/Coach.lua`, 433 lines. First-open coach marks (UI.COACH, UI.CoachStep, UI.ReplayCoach, UI.EndCoach).
+`Wuber/UI/Coach.lua`, 455 lines. First-open coach marks (UI.COACH, UI.CoachStep, UI.ReplayCoach, UI.EndCoach).
 
 - API: UI.COACH, UI.EndCoach, UI.ReplayCoach, UI.CoachStep, UI.MaybeCoach, Mod.Why Why(): nil, or the line /wuber why prints while the guide is held back ("First-open guide: ..."); read-only.
 - Uses: UI.Kit, UI.Window; Later: UI.Fold (Apply, when the tips start or stop); the guide waits while UI.Tips' card shows (the frame WuberTipCard, read by its name). The common rules for opening by itself (combat, a cinematic, the first seconds after login, another self-opening thing up) are UI.MayOpen("coach") (UI.Kit); its own rules are Home in the Ride tab and no ride.
@@ -813,7 +813,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/r25_c_tiptexts.lua`; standalone: no
 
 #### 91. UI.Phone
-`Wuber/UI/Phone.lua`, 711 lines. The splash and the handset round the window (bezel, island, status bar: UI.SignalBars, UI.UpdateStatusBar; the 3-slice screen background and the fold button UI.Fold paints).
+`Wuber/UI/Phone.lua`, 735 lines. The splash and the handset round the window (bezel, island, status bar: UI.SignalBars, UI.UpdateStatusBar; the 3-slice screen background and the fold button UI.Fold paints).
 
 - API: UI.EndSplash, UI.SignalBars, UI.UpdateStatusBar (the island grows into the live pill while a ride runs: Mod.pillWords gives its two parts, Mod.openRide is its click)
 - Uses: UI.Kit, UI.Secure, UI.Window; Later: UI.Fold (the fold button's click: UI.Fold.Toggle)
@@ -837,7 +837,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/share_test.lua`; standalone: no
 
 #### 94. UI.Minimap
-`Wuber/UI/Minimap.lua`, 436 lines. The minimap button (UI.FlashMinimap, UI.RefreshMinimap, UI.MayPause).
+`Wuber/UI/Minimap.lua`, 435 lines. The minimap button (UI.FlashMinimap, UI.RefreshMinimap, UI.MayPause).
 
 - API: UI.MayPause, UI.FlashMinimap, UI.RefreshMinimap
 - Uses: UI.Kit; Later: UI.Window (tabShown, run time), UI.Driver.Demand (ridersLooking, ridersLookingTipLine, run time)
@@ -845,7 +845,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/minimap_test.lua` (not written yet); standalone: no
 
 #### 95. UI.Rider.Trips
-`Wuber/UI/Rider/Trips.lua`, 1062 lines. The Trips tab (was UI_Trips.lua): time saved, rider level, habit chips, milestones and trip history.
+`Wuber/UI/Rider/Trips.lua`, 1087 lines. The Trips tab (was UI_Trips.lua): time saved, rider level, habit chips, milestones and trip history.
 
 - API: UI.trips, UI.TripsHM, UI.BuildTrips, UI.TripsHabits, UI.TripsChips, UI.UpdateTrips, UI.RaincheckList
 - Uses: UI.Kit; Later: UI.Rider.Wrapped (the Wrapped card, chip and story, through W.Mod at run time), UI.Weekly (the Show my week button, 2.6.0, through W.Mod at run time), UI.Fold (Register: the unfolded "trips" page)
@@ -853,7 +853,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/rider/trips_test.lua`; standalone: no
 
 #### 96. UI.Rider.Wrapped
-`Wuber/UI/Rider/Wrapped.lua`, 549 lines. Azeroth Wrapped on the Trips tab: the "Your October in Azeroth" card, the 5-slide story (tap or 6 s, progress bars, paused on hover), the share pill and the last 6 months' chip.
+`Wuber/UI/Rider/Wrapped.lua`, 553 lines. Azeroth Wrapped on the Trips tab: the "Your October in Azeroth" card, the 5-slide story (tap or 6 s, progress bars, paused on hover), the share pill and the last 6 months' chip.
 
 - API: Mod.Due, Mod.Months, Mod.Card, Mod.Chip, Mod.Open, Mod.Close, Mod.Shown, Mod.Next, Mod.Prev, Mod.Slides, Mod.ShareText, Mod.Story, Mod.SyncSummary
 - Uses: UI.Kit; Later: Core.Wrapped (the numbers, through W.Mod at run time), UI.Share (the share pill)
@@ -869,7 +869,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/look260/trophy_shelf_test.lua`; standalone: no
 
 #### 98. UI.Settings.Rows
-`Wuber/UI/Settings/Rows.lua`, 2111 lines. Settings building blocks and option logic: rows, toggles, buttons, "Check my game", driving options. (design 2) A page is groups of rows (T.RowGroup): row() adds a row to the group of the row before it, section() starts a new group under a quiet heading that does not say the page's name again.
+`Wuber/UI/Settings/Rows.lua`, 2201 lines. Settings building blocks and option logic: rows, toggles, buttons, "Check my game", driving options. (design 2) A page is groups of rows (T.RowGroup): row() adds a row to the group of the row before it, section() starts a new group under a quiet heading that does not say the page's name again.
 
 - API: UI.settings
 - Uses: UI.Kit; Later: UI.Tips (IsOn, SetOn: the Tips switch)
@@ -917,7 +917,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/stream_mark_test.lua`; standalone: yes
 
 #### 104. UI.Bird
-`Wuber/UI/Bird.lua`, 1701 lines. "Skip the bird": when the flight map opens and an open driver's summon beats flying, a small card beside the map (never over it), once per open, with Open Wuber.
+`Wuber/UI/Bird.lua`, 1702 lines. "Skip the bird": when the flight map opens and an open driver's summon beats flying, a small card beside the map (never over it), once per open, with Open Wuber.
 
 - API: Mod.Pick, Mod.Card, Mod.Layout, Mod.Place, Mod.Show, Mod.Hide, Mod.Why, Mod.HelperCard, Mod.ShowHelperNudge, Mod.HideHelperNudge, Mod.NextStopCard, Mod.TryNextStop, Mod.HideNextStop, Mod.MageTipCard, Mod.TryMageTip, Mod.HideMageTip, Mod.MageTipWhy, Mod.MageTipSetUp, Mod.MageTipHow Why(): nil, or the line /wuber why prints for a hidden card ("Skip the bird: ..."); read-only.
 - Uses: UI.Kit; Later: (none)
@@ -941,7 +941,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/v24/inflight_test.lua`; standalone: no
 
 #### 107. UI.Tips
-`Wuber/UI/Tips.lua`, 660 lines. Login tips: one short tip sheet inside the phone the first time Wuber opens after a login (not after a /reload), the next unseen tip in order, each tip once, with Show me (the main button), Next tip and Don't show again (a link). Texts and "Show me" targets live in UI.TipTexts.
+`Wuber/UI/Tips.lua`, 666 lines. Login tips: one short tip sheet inside the phone the first time Wuber opens after a login (not after a /reload), the next unseen tip in order, each tip once, with Show me (the main button), Next tip and Don't show again (a link). Texts and "Show me" targets live in UI.TipTexts.
 
 - API: Mod.SetOn, Mod.ShowNow, Mod.ShowAgain, Mod.IsOn, Mod.Hide, Mod.Card, Mod.Next, Mod.Eligible, Mod.Longest, Mod.Layout, Mod.Spot, Mod.OFF_LINE, Mod.Why, Mod.NoteTabAsked, Mod.NoteDriveAsked Card(): the frame WuberTipCard (the phone's primary pane, shown only while a tip is up). It holds .sheet (a T.Sheet: the page behind dims, the card rises from the foot), .kicker ("Tip 4 of 14", a grey caption), .text, .show, .next, .never, .close. Why(): nil, or the line /wuber why prints for a hidden card ("Login tip: ..."); read-only. ShowAgain(): this session's last tip again (else the next one), on Home; the Help row and /wuber tips call it. Spot(frame, secs): a gold ring round a frame for about 3 s (Show me rings the tip's target).
 - Uses: UI.Kit; Later: UI.TipTexts (list, Show), UI.Window (UI.Toggle, UI.SelectTab, UI.Show, UI.CloseSettings), Drive (DR.Role)
@@ -949,7 +949,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/r25_a_tips.lua`; standalone: no
 
 #### 108. UI.WhatsNew
-`Wuber/UI/WhatsNew.lua`, 611 lines. a "What's new" card after an update (2.8.0: first the small update card: the time Wuber has saved this player, one news line and [Read more]): one card per version, once per account, a couple of seconds after login; never on a fresh install, in combat, on a ride, on a flight, while summoning or over another card that opened by itself. The words are one table keyed by version (Mod.NOTES).
+`Wuber/UI/WhatsNew.lua`, 617 lines. a "What's new" card after an update (2.8.0: first the small update card: the time Wuber has saved this player, one news line and [Read more]): one card per version, once per account, a couple of seconds after login; never on a fresh install, in combat, on a ride, on a flight, while summoning or over another card that opened by itself. The words are one table keyed by version (Mod.NOTES).
 
 - API: Mod.NOTES, Mod.Version, Mod.Pending, Mod.Card, Mod.Show, Mod.Expand, Mod.Hide, Mod.Block, Mod.Why, Mod.Longest, Mod.Layout, Mod.PlaceBeside, Mod.SavedLine, Mod.NoRoom Show(v[, expanded]): (2.8.0) the small update card (the title, the time saved, one news line, [Read more], the x); Expand(): [Read more] opens the same card with the lines and one button, [Got it]. [Got it] and the cross count as seen. SavedLine([sec]): the small card's first line ("Wuber has saved you about 3 hours of travel": minutes, hours up to two days, then days), nil under a minute (the card then says "Your rides will count the time you save."). A NOTES entry may carry short = W.L[...]: the small card's news line (else its first line). Version(): this copy's version as "major.minor.patch" ("2.4.3-dev" counts as "2.4.3"), or nil. Pending(): the version whose card is due this session, or nil. Block(): the first rule that holds it back, or nil. Why(): nil, or the line /wuber why prints while the card is held back ("What's new card: ..."); read-only.
 - Uses: UI.Kit; Later: Drive (Busy); UI.MayOpen (UI.Kit) answers for the other self-opening things
@@ -973,7 +973,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/map/base_test.lua` (not written yet); standalone: yes
 
 #### 111. UI.Map.Pins
-`Wuber/UI/Map/Pins.lua`, 814 lines. Map pin widgets: tooltip, placing, levels, pulse, aura ring, crown/badge, creator sparkle, the portal mark's turn, Paint.
+`Wuber/UI/Map/Pins.lua`, 860 lines. Map pin widgets: tooltip, placing, levels, pulse, aura ring, crown/badge, creator sparkle, the portal mark's turn, Paint.
 
 - API: (none)
 - Uses: UI.Map.Base; Later: (none)
@@ -989,7 +989,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/map/route_test.lua` (not written yet); standalone: no
 
 #### 113. UI.Map.Map
-`Wuber/UI/Map/Map.lua`, 994 lines. Pin pool layout (Release, HideAll, PinLevel, Layout), book-from-the-map hover and clicks (M.PlaceUnderCursor, M.BookPlace), M.Refresh, the tick, OpenMap setup, M.Open (the one map opener), M.ShowDriver and wiring.
+`Wuber/UI/Map/Map.lua`, 996 lines. Pin pool layout (Release, HideAll, PinLevel, Layout), book-from-the-map hover and clicks (M.PlaceUnderCursor, M.BookPlace), M.Refresh, the tick, OpenMap setup, M.Open (the one map opener), M.ShowDriver and wiring.
 
 - API: M.PlaceUnderCursor, M.DriversTo, M.TagText, M.BookPlace, M.UpdateHover, M.Refresh, M.SetShown, M.ShowDriver, M.Open, M.Veil, M.OnlyPill, M.redraws, M.RedrawSoon
 - Uses: UI.Map.Base, UI.Map.Pins, UI.Map.Route; Later: UI.InFlight (Driver)
@@ -997,7 +997,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/map/map_test.lua` (not written yet); standalone: no
 
 #### 114. Drive.Core
-`Wuber/Drive/Core.lua`, 1506 lines. Driver engine core (was Drive_Core.lua).
+`Wuber/Drive/Core.lua`, 1549 lines. Driver engine core (was Drive_Core.lua).
 
 - API: W.Drive, DR.SHARD_ITEM, DR.RITUAL_ID, DR.RITUAL_NAME, DR.MACRO_MAX, DR.TEXT_MAX, DR.customers, DR.units, DR.peers, DR.apps, DR.session, DR.ignored, DR.helpers, DR.comm, DR.KEYWORDS, DR.OPT_DEFAULTS, DR.OPT_LATE, DR.Opt, DR.CHAR_KEYS, DR.CleanOpt, DR.InitDB, DR.opts, DR.char, DR.CharOnce, DR.Changed, DR.Alert, DR.PUBLIC_POPUP, DR.PUBLIC_WARNING, DR.SetAutoPublic, DR.PlacePublicWarning, DR.RestorePublicWarning, DR.Lock, DR.Class, DR.IsWarlock, DR.InCrew, DR.Role, DR.Active, DR.SetRunner, DR.IsRunner, DR.CaptainKey, DR.Captain, DR.IsCaptain, DR.CrewEntry, DR.IsCrewKey, DR.IsCrew, DR.TrustKey, DR.IsBellKey, DR.Crew, DR.SetCrewMember, DR.DropCrewMember, DR.AddPlainHelper, DR.AddPlainSummoner, DR.CREW_MAX, DR.SummonerHasApp, DR.InRaid, DR.InGroup, DR.GroupSize, DR.IsLeader, DR.IsLeaderKey, DR.Roster, DR.Visible, DR.SameMap, DR.Here, DR.Online, DR.Dead, DR.UnitClassKey, DR.Shards, DR.Ritual, DR.CantSummon, DR.RITUAL_LEVEL, DR.RitualCooldown, DR.Dest, DR.MaxGroup, DR.FinishedInGroup, DR.FreeSeats, DR.MergeRetired, DR.ImportRR, DR.Snapshot, DR.stayUntil, DR.IsStaying, DR.ClearStay, DR.ExpiredStayCrew, DR.ApplyStay, DR.RestoreQueue, DR.on
 - Uses: (none); Later: Drive.Raincheck (DR.RecentPaidSave/Load with the queue snapshot), Drive.Service (DR.SetOpt)
@@ -1005,7 +1005,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/core_test.lua` (not written yet); standalone: no
 
 #### 115. Drive.Places
-`Wuber/Drive/Places.lua`, 1340 lines. Place names riders use and reading "WTB summon to X" chat lines (was Drive_Places.lua).
+`Wuber/Drive/Places.lua`, 1364 lines. Place names riders use and reading "WTB summon to X" chat lines (was Drive_Places.lua).
 
 - API: W.Drive, DR.Norm, DR.PLACES, DR.Distance, DR.Near, DR.Summonish, DR.PlaceEntry, DR.DestNames, DR.PlaceIn, DR.Mentions, DR.HasGameLink, DR.PublicWant, DR.AskedPlaces, DR.MapOf, DR.PlaceOf, DR.Stations, DR.WorkStations, DR.MultiStation, DR.StationList, DR.SetStation, DR.StationOf, DR.MyStation, DR.ForMyStation, DR.DestIn, DR.Route, DR.ArrivedAt
 - Uses: (none); Later: Drive.Careful (IsWhisperIf at run time)
@@ -1013,15 +1013,15 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/places_test.lua` (not written yet); standalone: no
 
 #### 116. Drive.Careful
-`Wuber/Drive/Careful.lua`, 977 lines. Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
+`Wuber/Drive/Careful.lua`, 1050 lines. Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
 
-- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.OopsPortal, DR.OopsForget, DR.OopsLog, DR.RecordUnsure, DR.UnsureLog, DR.ClearUnsure, DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice, DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine
+- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.CanFalseLead, DR.MarkFalseLead, DR.FalseLead, DR.FalseLeadLog, DR.FalseLeadNames, DR.OopsPortal, DR.OopsForget, DR.OopsLog, DR.RecordUnsure, DR.UnsureLog, DR.ClearUnsure, DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice, DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine
 - Uses: Drive.Places; Later: Drive.Queue, Drive.Log (DR.Remove, DR.Changed, DR.CountWrong at run time), UI.Bug (UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames at run time)
 - Events: (none)
 - Test: `tests/v24/careful_test.lua`; standalone: no
 
 #### 117. Drive.AutoReply
-`Wuber/Drive/AutoReply.lua`, 1017 lines. Auto-reply whisper for clear public summon requests (Wuber 2.4).
+`Wuber/Drive/AutoReply.lua`, 1031 lines. Auto-reply whisper for clear public summon requests (Wuber 2.4).
 
 - API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.REPLY_AGAIN, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText, DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard, DR.ReplyAsked, DR.CanManualReply, DR.ManualReply
 - Uses: Drive.Places, Drive.Careful; Later: Drive.Core and Drive.Team (DR.char, DR.units, DR.KeyHasApp, DR.UnitClassKey, DR.Send at run time), Drive.Queue (DR.Busy, DR.NeverRider, DR.ServedPlaces, DR.AskedFor, DR.CanInvite, DR.Travelling, DR.Classify, DR.Count, DR.FreeSeats, DR.customers, DR.units, DR.leftEarly, DR.LEFT_EARLY_KEEP at run time), Drive.Service (DR.Selling at run time), Drive.Book (DR.ServeHold at run time)
@@ -1029,7 +1029,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/v24/autoreply_test.lua`; standalone: no
 
 #### 118. Drive.Team
-`Wuber/Drive/Team.lua`, 1249 lines. Crew windows on the WUBERT prefix (was Drive_Team.lua).
+`Wuber/Drive/Team.lua`, 1246 lines. Crew windows on the WUBERT prefix (was Drive_Team.lua).
 
 - API: W.Drive, DR.TPREFIX, DR.TPROTO, DR.comm, DR.offers, DR.pendingOffers, DR.FlushComm, DR.CommBacklog, DR.Send, DR.Whisper, DR.Do, DR.Hello, DR.SyncStates, DR.StationsWire, DR.SendConfig, DR.SendService, DR.SendBlocklist, DR.SendCrew, DR.CrewList, DR.SyncAnswerer, DR.SyncOut, DR.SyncNow, DR.OfferCrew, DR.AnswerOffer, DR.RemoveCrew, DR.LeaveCrew, DR.OnTeamAddon, DR.GroupChannel, DR.OfferTick, DR.OFFERS, DR.KnownOffline, DR.CrewWhisper, DR.StartTeam, DR.SendState, DR.SendBulk, DR.KeepOwnConfig, DR.RestoreOwnConfig (a crew member's own price, typed place, largest group, kick and whisper mode: kept aside in W.Char().crewOwn while the captain's CFG rules, put back once on every way out of the crew)
 - Uses: (none); Later: Drive.AutoReply (DR.ReplyHeard for RPL: an asker a crew window whispered), Drive.Leads (DR.Heard for HRD: a chat line a clicker on my own window heard), Drive.Danger (DR.DangerWire for HI field 11, DR.DangerHeard), Drive.Raincheck (DR.RaincheckSync when a window joins), Drive.Raid (DR.RaidSync: the raid rows to a window that joins or reloads, and back to an order keeper that reloads)
@@ -1037,7 +1037,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/team_test.lua` (not written yet); standalone: no
 
 #### 119. Drive.Queue
-`Wuber/Drive/Queue.lua`, 2163 lines. Riders and their states (was Drive_Queue.lua).
+`Wuber/Drive/Queue.lua`, 2228 lines. Riders and their states (was Drive_Queue.lua).
 
 - API: W.Drive, DR.customers, DR.units, DR.ignored, DR.helpers, DR.session, DR.requestFilters, DR.RANK, DR.Rank, DR.LEAD_TTL, DR.QUEUE_TTL, DR.WAIT_TTL, DR.CAST_TTL, DR.AWAY_AFTER, DR.ResolveKey, DR.Find, DR.CleanName, DR.Create, DR.SetState, DR.Remove, DR.Sorted, DR.Count, DR.Due, DR.NeverRider, DR.WuberLine, DR.Classify, DR.Wanted, DR.ResetRide, DR.Lead, DR.Request, DR.Invite, DR.ClickInvites (r30: whisper invites off, a queued rider's row click invites when the timer would), DR.SetPriority, DR.MarkPaid, DR.NotRider, DR.Market, DR.PublicLine, DR.Busy, DR.LeaderOf, DR.CanInvite, DR.LeadTarget, DR.HandLead, DR.LeadFix, DR.NextWaiting, DR.PumpInvites, DR.owing, DR.OWING_GRACE, DR.recentLeft, DR.LEFT_KEEP (riders who left in the last 120 s: a late PAID still counts), DR.leftEarly, DR.LEFT_EARLY_KEEP (riders who left or declined before the summon: a Block row for 30 minutes), DR.DecidesNonPayer, DR.OwingTick, DR.SyncRoster, DR.LockPrice, DR.AppDeal, DR.OFFER_GAP, DR.offerRefused, DR.Apply, DR.QueueTick, DR.PLACE_SETTLE, DR.MOVED_TTL, DR.moved, DR.ServedPlaces, DR.PlaceOK, DR.PlaceStale, DR.PlaceSweep, DR.Travelling (a request's place; riders for a place the driver left), DR.AskedFor, DR.AskOK (a request naming a place we don't serve is a lead, never invited), DR.DEAL_KEEP, DR.AgreedPrice (accept lower price: a public asker's own price, kept on their record)
 - Uses: Drive.Careful, Drive.AutoReply; Later: Drive.Raincheck (DR.RaincheckFact: DR.Apply hands it the IOU facts), Drive.Service (DR.SendConfig, DR.Summoners: a Warlock who left a typed place), Drive.Chat (DR.PlacesText), Drive.Book (DR.ServeHold: a held rider's request is a lead, never queued by itself; DR.RegularPrice: a returning rider's lower fare), Drive.Log (DR.CountRide: the lifetime count of a fare paid just after the rider left), Drive.Leads (RaidJoinSound)
@@ -1045,7 +1045,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/queue_test.lua`; standalone: no
 
 #### 120. Drive.Leads
-`Wuber/Drive/Leads.lua`, 463 lines. Lead whisper-back notes, reason codes, and relayed public-request reply (Wuber 2.6.3).
+`Wuber/Drive/Leads.lua`, 464 lines. Lead whisper-back notes, reason codes, and relayed public-request reply (Wuber 2.6.3).
 
 - API: W.Drive, DR.REPLY_CODES, DR.HEARD_GAP, DR.LEAD_TTL_WHISPER, DR.LEAD_TTL_BUSY, DR.LEAD_AGAIN, DR.LEAD_SOUND_GAP, DR.RELAY_RING_HOLD, DR.ReplyNote, DR.ReplyStatus, DR.ReplyTip, DR.RelayReply, DR.ManualReplyState, DR.Forward, DR.Heard, DR.LeadLife, DR.LeadAgain
 - Uses: Drive.AutoReply, Drive.Queue; Later: (none)
@@ -1053,9 +1053,9 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/leads_test.lua`; standalone: no
 
 #### 121. Drive.Chat
-`Wuber/Drive/Chat.lua`, 787 lines. What riders are told and how it leaves (was Drive_Chat.lua).
+`Wuber/Drive/Chat.lua`, 821 lines. What riders are told and how it leaves (was Drive_Chat.lua).
 
-- API: W.Drive, DR.TEXT_MAX, DR.ADVERT_MAX, DR.MACRO_MAX, DR.TEMPLATES, DR.PAYTO_TEMPLATES, DR.TEMPLATE_ORDER, DR.PLACEHOLDERS, DR.RAID_TEMPLATES, DR.chat, DR.attempts, DR.Keyword, DR.ServiceName, DR.Guild, DR.Template, DR.PayeeKey, DR.KeyHasApp, DR.IsPlainSummoner, DR.PayeeBlind, DR.PayeeHasApp, DR.ShortOf, DR.PlacesText, DR.Text, DR.TemplateSpam, DR.SetTemplate, DR.ChatMode, DR.Speaks, DR.RunnerWindow, DR.ModeNow, DR.Pending, DR.MarkSent, DR.PriceAsked, DR.PumpChat, DR.WatchEcho, DR.ResetChat, DR.ChatBox, DR.OpenBox, DR.WritesEnglish, DR.SaidLf (localisation: the language other players are written to, and a sentence in it)
+- API: W.Drive, DR.TEXT_MAX, DR.ADVERT_MAX, DR.MACRO_MAX, DR.TEMPLATES, DR.PAYTO_TEMPLATES, DR.TEMPLATE_ORDER, DR.PLACEHOLDERS, DR.RAID_TEMPLATES, DR.chat, DR.attempts, DR.Keyword, DR.ServiceName, DR.Guild, DR.Template, DR.PayeeKey, DR.KeyHasApp, DR.IsPlainSummoner, DR.PayeeBlind, DR.PayeeHasApp, DR.ShortOf, DR.PlacesText, DR.Text, DR.TemplateSpam, DR.SetTemplate, DR.ChatMode, DR.Speaks, DR.RunnerWindow, DR.ModeNow, DR.WhisperChoice, DR.WhisperAllowed, DR.Pending, DR.MarkSent, DR.PriceAsked, DR.PumpChat, DR.WatchEcho, DR.ResetChat, DR.ChatBox, DR.OpenBox, DR.WritesEnglish, DR.SaidLf (localisation: the language other players are written to, and a sentence in it)
 - Uses: (none); Later: (none) (Drive.Book's DR.GetAppOwed / DR.GetAppSent and Drive.Mail's DR.MailOwed / DR.MailSent are reached through DR at run time, from DR.Pending and DR.MarkSent)
 - Events: listens On CHAT_MSG_WHISPER_INFORM, CHAT_MSG_WHISPER, CHAT_MSG_PARTY, CHAT_MSG_PARTY_LEADER, CHAT_MSG_RAID, CHAT_MSG_RAID_LEADER; fires DRIVE_ALERT
 - Test: `tests/drive/chat_test.lua` (not written yet); standalone: no
@@ -1069,7 +1069,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/trade_test.lua` (not written yet); standalone: no
 
 #### 123. Drive.Service
-`Wuber/Drive/Service.lua`, 1161 lines. Open/pause, price, place, service, caster, summoners, who casts, soul shards, advert targets.
+`Wuber/Drive/Service.lua`, 1173 lines. Open/pause, price, place, service, caster, summoners, who casts, soul shards, advert targets.
 
 - API: W.Drive, DR.refusals, DR.adPosted, DR.IsOpen, DR.Selling, DR.Mode, DR.RaidOn, DR.IsPaused, DR.AutoPauseReason, DR.AutoPauseLine, DR.AutoPauseCheck (driver auto pause), DR.CREW_NEED, DR.CREW_LINE, DR.CrewHere, DR.CrewShort, DR.CrewOffline (Open needs the crew, 2.4.8), DR.InviteMissingCrew, DR.CrewRefusalButtons (2.6.2: refusal buttons when crew is short), DR.CrewWaitLine (2.5.1: a crew member relogging), DR.CrewParked, DR.CrewStops, DR.CrewHold, DR.CrewParkedLine, DR.CrewOnCall (2.5.1/2.6.2: "Keep driving with clickers offline", "Open with my crew on call"), DR.ClickersOfflineWire, DR.ClickersOfflineHeard (2.5.1: a crew window follows its captain's setting), DR.TakesNext, DR.TakeNextWire, DR.TakeNextHeard, DR.ClearTakeNext, DR.TakeNextKnown ("Take the next rider while one is on the way", for the summons of two Warlocks: a crew window follows its captain's setting), DR.SetOpen, DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf, DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder, DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs, DR.TeamShards, DR.ShardsChanged, DR.AdTargets, DR.NextAd, DR.MarkAdvert, DR.AdvertDue, DR.AdvertText, DR.CheckAdvert
 - Uses: (none); Later: (none)
@@ -1085,7 +1085,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/linetester/line_tester_test.lua`; standalone: no
 
 #### 125. Drive.Ready
-`Wuber/Drive/Ready.lua`, 546 lines. Guild, blocklist, ready-to-drive checks (DR.Readiness), provider hand-off, the once-a-second DR.Tick.
+`Wuber/Drive/Ready.lua`, 597 lines. Guild, blocklist, ready-to-drive checks (DR.Readiness), provider hand-off, the once-a-second DR.Tick.
 
 - API: DR.NONPAY_REASON, DR.BlockEntry, DR.Blacklist, DR.Unblacklist, DR.BlockedList, DR.LeftEarlyList, DR.BlockLeftEarly, DR.DismissLeftEarly (a rider who left before the summon: the Block row), DR.NonPayer, DR.Refuse, DR.BlockedAskToast, DR.Readiness, DR.Ready, DR.FirstShiftTicks, DR.Tick
 - Uses: Drive.Service; Later: Drive.Danger, Drive.Cut, Drive.Raincheck (DR.DangerTick, DR.CutTick, DR.RaincheckTick from DR.Tick), Drive.Mail (DR.MailOwes from DR.NonPayer: the rider is listed as owing and may be told "you can still pay by mail")
@@ -1101,7 +1101,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/raid_test.lua`; standalone: no
 
 #### 127. Drive.Log
-`Wuber/Drive/Log.lua`, 1651 lines. Earnings log and stats (was Drive_Log.lua).
+`Wuber/Drive/Log.lua`, 1702 lines. Earnings log and stats (was Drive_Log.lua).
 
 - API: W.Drive, DR.Log, DR.LogRide, DR.LogTeamRide, DR.LogRaid, DR.RaidCount, DR.LogAsk, DR.LogNet, DR.LogRivals, DR.Rivals, DR.LogTick, DR.ResetStats, DR.RestoreStats, DR.Stats, DR.LogSince, DR.LogTotals, DR.Hours, DR.BestHours, DR.TryHours, DR.BusySoon, DR.ServerDay, DR.Streak, DR.TonightRides, DR.IsBestNight, DR.EarningsRecords, DR.WDAYS, DR.Heatmap, DR.RideCount, DR.RecentRides, DR.RidersHelped, DR.ShiftCheck, DR.ShiftSummary, DR.LogReport, DR.LogPrune, DR.SummonAvg (FEAT-01: the usual summon time of the last 20 whole rides; 2.6.0: the median, so one slow ride does not move it), DR.CountAuto, DR.CountWrong, DR.AutoRecord, DR.AutoRecordText, DR.CountRide (a full fare from a rider who left the group a moment ago: Drive.Queue's applyPaid), DR.LogRating, DR.RatingSummary, DR.MedalStats, DR.LogThankYou, DR.HearThank, DR.RecentThanks
 - Uses: (none); Later: (none)
@@ -1109,7 +1109,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/log_test.lua` (not written yet); standalone: no
 
 #### 128. Drive.Cast
-`Wuber/Drive/Cast.lua`, 1460 lines. Big-button helpers and state, stations, raid assignment, the ritual watcher (spellcast events, DR.CastWatch).
+`Wuber/Drive/Cast.lua`, 1464 lines. Big-button helpers and state, stations, raid assignment, the ritual watcher (spellcast events, DR.CastWatch).
 
 - API: W.Drive, DR.Button, DR.RITUAL_ID, DR.MACRO_MAX, B.state, DR.ButtonStation, DR.calls, DR.RaidAssign, DR.cast, DR.RitualBusy, DR.NextSummon, DR.CastFinish, DR.watching, DR.CastWatch, DR.CasterBusy, DR.PortalClickers, DR.PortalSpare, DR.TurnHold (two Warlocks in one crew: who is in the middle of a summon, who clicks their portal, and whether this Warlock may take the next rider meanwhile; all of it only while DR.TakesNext, "Take the next rider while one is on the way", is on), DR.PortalWhy (why this Warlock clicks all the same: an id, a name, the crew clickers counted here; the words are DR.PortalWhyLine, Drive.Plan), DR.SummonLook, DR.SummonSeen (2.4: the game's own word on a group member's summon, C_IncomingSummon; looked at once a second from DR.CastWatch, never from painting), DR.SummonTrouble (#394: why a cast now would fail, for the button's words), DR.SummonPending, DR.SummonHeld (2.4, the double-summon guard: DR.NextSummon never gives a rider the game says has a summon waiting; the button's PreClick looks once more first)
 - Uses: (none); Later: (none)
@@ -1125,7 +1125,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/plan_test.lua`; standalone: no
 
 #### 130. Drive.AutoLines
-`Wuber/Drive/AutoLines.lua`, 371 lines. Lines sent by themselves: the greeting, the pay reminder and "You're next" as a whisper to the driver's own rider (Wuber 2.4).
+`Wuber/Drive/AutoLines.lua`, 373 lines. Lines sent by themselves: the greeting, the pay reminder and "You're next" as a whisper to the driver's own rider (Wuber 2.4).
 
 - API: W.Drive, DR.LINES, DR.LINE_KINDS, DR.LineOn, DR.SetLineOn, DR.LineTakes, DR.CanLine, DR.TryLine, DR.PumpLines, DR.LastLine
 - Uses: Drive.Chat, Drive.Plan; Later: Drive.Queue (DR.customers, DR.units, DR.NeverRider, DR.WuberLine, DR.Sorted, DR.PlaceOK, DR.AskOK, DR.IsLeader at run time), Drive.Service (DR.Selling, DR.IsPaused at run time), Drive.Book (DR.ServeHold at run time)
@@ -1133,7 +1133,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/dec/dec_r_lines_test.lua`; standalone: no
 
 #### 131. Drive.Button
-`Wuber/Drive/Button.lua`, 1466 lines. The secure WuberDriveButton: size, place, key binding, dock/float, paint, clicks, skin, DR.BuildButton, Skip, start-up.
+`Wuber/Drive/Button.lua`, 1511 lines. The secure WuberDriveButton: size, place, key binding, dock/float, paint, clicks, skin, DR.BuildButton, Skip, start-up.
 
 - API: DR.AutoScale, DR.Scale, DR.SetScale, DR.ResetPosition, DR.ApplyBinding, DR.SetKey, B.Place, B.Dock, B.Floating, B.Docked, B.Solo, B.MiniRows, B.SetShown, B.SetLocked, B.Locked, B.CanMove, B.StartDrag, B.StopDrag, B.KeepClosed, B.PlacedBox, B.Refresh, B.Clicked, DR.BuildButton, DR.SkipTarget, DR.Skip
 - Uses: Drive.Cast, Drive.Plan; Later: (none)
@@ -1141,7 +1141,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/button_test.lua`; standalone: no
 
 #### 132. Drive.Net
-`Wuber/Drive/Net.lua`, 905 lines. Engine to network bridge (was Drive_Net.lua).
+`Wuber/Drive/Net.lua`, 927 lines. Engine to network bridge (was Drive_Net.lua).
 
 - API: W.Drive, DR.net, DR.NetDriver, DR.NetBeacon, DR.NetCheck, DR.NetAfterChange, DR.NetHeldBack, DR.ENGINE, DR.NetAttach, W.PassphraseOn, DR.PassWire, DR.PassHeard
 - Uses: (none); Later: Drive.Danger (DR.DangerLevel: beacon D field 18), Drive.Raincheck (DR.RaincheckRedeem: R field 7, A's last field), Drive.Rank (DR.RankCount: beacon D field 22)
@@ -1149,7 +1149,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/net_test.lua` (not written yet); standalone: no
 
 #### 133. Drive.Bell
-`Wuber/Drive/Bell.lua`, 833 lines. The alert character (was Drive_Bell.lua).
+`Wuber/Drive/Bell.lua`, 840 lines. The alert character (was Drive_Bell.lua).
 
 - API: W.Drive, DR.bell, DR.BellCanSend, DR.BellActive, DR.BellHello, DR.Ring, DR.BellAlert, DR.BellDismiss, DR.BellClear, DR.BellSet, DR.BellTest, DR.BellForget, DR.AlertWindow, DR.SetAlertWindow
 - Uses: (none); Later: (none)
@@ -1165,7 +1165,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/danger_test.lua`; standalone: no
 
 #### 135. Drive.Kitchen
-`Wuber/Drive/Kitchen.lua`, 178 lines. the live portal tracker's driver side: in the network driver's window, turns DRIVE_RITUAL phases into W.SendRitual for riders that came through the app.
+`Wuber/Drive/Kitchen.lua`, 182 lines. the live portal tracker's driver side: in the network driver's window, turns DRIVE_RITUAL phases into W.SendRitual for riders that came through the app.
 
 - API: DR.CLICKERS, DR.kitchen, DR.KitchenSend, DR.RiderVersionOk
 - Uses: (none); Later: (none)
@@ -1173,7 +1173,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/kitchen_test.lua`; standalone: no
 
 #### 136. Drive.Cut
-`Wuber/Drive/Cut.lua`, 274 lines. the clicker cut ledger: each crew member's casts and clicks this shift (the same reducer in every crew window), the fair split at shift end and the shift log's cut entries.
+`Wuber/Drive/Cut.lua`, 277 lines. the clicker cut ledger: each crew member's casts and clicks this shift (the same reducer in every crew window), the fair split at shift end and the shift log's cut entries.
 
 - API: DR.cut, DR.Cut, DR.CutText, DR.CutSplit, DR.CutTick, DR.CutLog, DR.CUT_LOG_MAX
 - Uses: (none); Later: (none)
@@ -1197,18 +1197,18 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/v24/rem_rank_test.lua`; standalone: no
 
 #### 139. Drive.Book
-`Wuber/Drive/Book.lua`, 978 lines. the driver's customer book (round 9, Y1 and Y3): one note per rider, the Gifted stamp and the "Get Wuber" stamp, the facts the earnings log already has (rides, last ride, last place), and the book's sync between this driver's OWN crew windows (addon whispers to trusted crew members only).
+`Wuber/Drive/Book.lua`, 1013 lines. the driver's customer book (round 9, Y1 and Y3): one note per rider, the Gifted stamp and the "Get Wuber" stamp, the facts the earnings log already has (rides, last ride, last place), and the book's sync between this driver's OWN crew windows (addon whispers to trusted crew members only).
 
-- API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CanGift, DR.GiftRide, DR.CustomerFacts, DR.Customers, DR.GetAppState, DR.ServeHold, DR.SetServeHold, DR.OopsHold, DR.OopsMigrate, DR.LiftOopsHold, DR.OwesFare, DR.HasWuber, DR.AskGetApp, DR.GetAppOwed, DR.GetAppSent, DR.BookShareOn, DR.BookOwn, DR.SetBookOwn, DR.BookPeers, DR.BookHeard, DR.BookTick, DR.BookBacklog, DR.Regulars, DR.SetRegulars, DR.SetRegularsPart, DR.RegularPrice
+- API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CanGift, DR.GiftRide, DR.GuildHouseRide, DR.GuildHouseLabel (2.8.2), DR.CustomerFacts, DR.Customers, DR.GetAppState, DR.ServeHold, DR.SetServeHold, DR.OopsHold, DR.OopsMigrate, DR.LiftOopsHold, DR.OwesFare, DR.HasWuber, DR.AskGetApp, DR.GetAppOwed, DR.GetAppSent, DR.BookShareOn, DR.BookOwn, DR.SetBookOwn, DR.BookPeers, DR.BookHeard, DR.BookTick, DR.BookBacklog, DR.Regulars, DR.SetRegulars, DR.SetRegularsPart, DR.RegularPrice
 - Uses: (none); Later: Drive.Mail (DR.MailNote, DR.MailList: DR.Customers lists a rider whose mail was seen; DR.MailRecord: OwesFare), Drive.Raincheck (DR.CouponList, DR.CouponState: DR.Customers lists a player with an active coupon) (Drive.Core, Drive.Team, Drive.Chat and Drive.Log load earlier: reached through DR at run time: DR.Crew, DR.TrustKey, DR.peers, DR.Whisper, DR.CommBacklog, DR.ChatMode, DR.Log, DR.Opt, DR.IsCrewKey, DR.WuberLine, DR.TPREFIX)
 - Events: listens On CHAT_MSG_ADDON (round 12: notes who runs Wuber, nothing else), On CHAT_MSG_SYSTEM ("No player named" after a sync whisper; a chat filter added at login hides that line), login; Drive.Ready's DR.Tick calls DR.BookTick once a second; Drive.Team's whisper handler hands BKH / BKQ / BKR to DR.BookHeard; Drive.Chat's DR.Pending / DR.MarkSent call DR.GetAppOwed / DR.GetAppSent; fires (none: DR.Changed after an edit)
 - Test: `tests/drive/book_test.lua`; standalone: no
 
 #### 140. Drive.Mail
-`Wuber/Drive/Mail.lua`, 323 lines. payment by mail, as an after-the-ride option only (the author's decision of 21 Nov 2026). Wuber prepares and explains; the player sends the mail himself. The rider is told what to do ("Send 5g to Anita Lift by mail, subject Wuber."; on his own Done screen after "Still owe the fare?"); at an open mailbox the driver's Wuber READS the inbox headers and notes a mail with money from a rider who still owes ("Mail seen: 5g from Dan, 21 Nov."). A mail never makes a ride paid: the driver still clicks Mark as paid (DR.MarkPaid, by hand, so no raincheck).
+`Wuber/Drive/Mail.lua`, 328 lines. payment by mail, as an after-the-ride option only (the author's decision of 21 Nov 2026). Wuber prepares and explains; the player sends the mail himself. The rider is told what to do ("Send 5g to Anita Lift by mail, subject Wuber."; on his own Done screen after "Still owe the fare?"); at an open mailbox the driver's Wuber READS the inbox headers and notes a mail with money from a rider who still owes ("Mail seen: 5g from Dan, 21 Nov."). A mail never makes a ride paid: the driver still clicks Mark as paid (DR.MarkPaid, by hand, so no raincheck).
 
 - API: DR.MAIL, DR.MailLine, DR.MailOwes, DR.MailRecord, DR.MailList, DR.MailNote, DR.MailScan, DR.MailOwed, DR.MailSent; Mod.Line (the sentence, for the rider's Done screen), Mod.RiderLine (the sentence for a ride that ended unpaid after arriving, or nil), Mod.Offers (the whispers this window still owes, for tests)
-- Uses: (none); Later: (none) (Drive.Core, Drive.Queue, Drive.Chat and Drive.Ready load earlier: reached through DR at run time: DR.Due, DR.customers, DR.owing, DR.PayeeKey, DR.CrewEntry, DR.peers, DR.ChatMode, DR.Alert, DR.Changed)
+- Uses: (none); Later: (none) (Drive.Core, Drive.Queue, Drive.Chat and Drive.Ready load earlier: reached through DR at run time: DR.Due, DR.customers, DR.owing, DR.PayeeKey, DR.CrewEntry, DR.peers, DR.ChatMode, DR.WhisperAllowed, DR.Alert, DR.Changed)
 - Events: listens On MAIL_SHOW, On MAIL_INBOX_UPDATE (reads the headers, nothing else), Listen DRIVE_PAID (a rider who pays after all is off the list); Drive.Ready's DR.NonPayer calls DR.MailOwes; Drive.Chat's DR.Pending / DR.MarkSent call DR.MailOwed / DR.MailSent; fires DRIVE_ALERT (through DR.Alert: the note)
 - Test: `tests/dec/dec_q_mail_test.lua`; standalone: no
 
@@ -1229,7 +1229,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/scroll_hop_test.lua`; standalone: no
 
 #### 143. Drive.Commands
-`Wuber/Drive/Commands.lua`, 741 lines. /wuber drive commands (was Drive_Commands.lua).
+`Wuber/Drive/Commands.lua`, 760 lines. /wuber drive commands (was Drive_Commands.lua).
 
 - API: W.Drive, DR.COMMAND_TOGGLES, DR.COMMANDS, DR.Command
 - Uses: (none); Later: UI.Driver.State (D.OPEN_WHY, D.AdvertPlan, D.AdvertWhy, read at run time)
@@ -1237,7 +1237,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/commands_test.lua` (not written yet); standalone: no
 
 #### 144. UI.Driver.State
-`Wuber/UI/Driver/State.lua`, 1061 lines. Drive tab kit and state: layout constants, helpers (D.kit), engine read-outs, D.Role/Mode, going online and pausing (D.SetOnline, D.SetPaused), advert hooks for the secure overlays (D.AdvertPlan/Target/Clicked/Why, D.PaintAdvert).
+`Wuber/UI/Driver/State.lua`, 1067 lines. Drive tab kit and state: layout constants, helpers (D.kit), engine read-outs, D.Role/Mode, going online and pausing (D.SetOnline, D.SetPaused), advert hooks for the secure overlays (D.AdvertPlan/Target/Clicked/Why, D.PaintAdvert).
 
 - API: W.Drive, W.Driver, D.screens, D.kit, D.FOLD, D.wide, D.Wide, D.CrewCount, D.Fix, D.Today, D.Stations, D.StationReady, D.PayeeName, D.Role, D.Mode, D.OPEN_WHY, D.ShiftEnded, D.SetOnline, (D.SetOnline(false) asks "N riders are still with you. Close anyway?" when riders are listed), D.CanPause, D.SetPaused, D.AdvertPlan, D.AdvertWhy, D.AdvertTarget, D.AdvertClicked, D.PaintAdvert, D.CrewShards, D.ShiftMinutes, D.SetShiftMinutes, D.CycleShiftMinutes, D.ShiftTimerText, D.CheckShiftTimer, D.RidersHelpedText
 - Uses: (none); Later: (none)
@@ -1245,7 +1245,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/driver/state_test.lua` (not written yet); standalone: no
 
 #### 145. UI.Driver.Rows
-`Wuber/UI/Driver/Rows.lua`, 1423 lines. Queue rows: what a row says (D.Describe, D.RowTip), what its clicks do (D.RowAction, D.RowClick, D.OpenMenu, raid rows), D.Row / D.PaintRow.
+`Wuber/UI/Driver/Rows.lua`, 1446 lines. Queue rows: what a row says (D.Describe, D.RowTip), what its clicks do (D.RowAction, D.RowClick, D.OpenMenu, raid rows), D.Row / D.PaintRow.
 
 - API: D.STATE, D.Describe, D.RowTip, D.RowAction, D.RowClick, D.CopyName, D.OpenMenu, D.RaidAction, D.RaidRowClick, D.DescribeRaid, D.RaidTip, D.Row, D.FlatRow, D.LayRow, D.RideCount, D.PaintAgain, D.HookAgainTip, D.PaintRaidRow, D.PaintRow, D.RowArcane, D.Passphrase, D.RaincheckRide, D.GiveRaincheck, D.ToggleGetApp, D.CanAddRider, D.AddRider (the "Add rider" pill on a "came with Dan?" row: the menu's first choice in one click)
 - Uses: UI.Driver.State; Later: UI.Driver.Mini (UI.ShowDrive, when D.OpenMenu finds the Drive page hidden)
@@ -1253,7 +1253,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/driver/rows_test.lua`; standalone: no
 
 #### 146. UI.Driver.Build
-`Wuber/UI/Driver/Build.lua`, 1876 lines. Building the console: status strip, the big-button slot, controls, middle list (the queue's card, v.qcards), crew chips, (2.6.0 look) its cards flat (FLAT, T.FlatCard: see-through on the window's art, a 1 px "line" edge; Mod.FLAT for UI.Driver.Draw), the "Your business" list (v.business, v.links: the five pages as rows at the end of the page), mode bar, welcome and provider views.
+`Wuber/UI/Driver/Build.lua`, 1941 lines. Building the console: status strip, the big-button slot, controls, middle list (the queue's card, v.qcards), crew chips, (2.6.0 look) its cards flat (FLAT, T.FlatCard: see-through on the window's art, a 1 px "line" edge; Mod.FLAT for UI.Driver.Draw), the "Your business" list (v.business, v.links: the five pages as rows at the end of the page), mode bar, welcome and provider views.
 
 - API: D.SetMode, D.CalmSegmented, D.FuelGauge, D.PlaceModeBar, D.BuildOpenHeader
 - Uses: UI.Driver.State, UI.Driver.Rows; Later: UI.Driver.Console (D.Refresh, when the header's buttons change beside the switch)
@@ -1261,7 +1261,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/driver/build_test.lua`; standalone: no
 
 #### 147. UI.Driver.Draw
-`Wuber/UI/Driver/Draw.lua`, 2071 lines. Drawing the console each refresh: status, slot, controls, ready list, filter, queue, crew names line ("You · Mia · Vex", "Taking turns") and chips, community strip, the "Your business" list at the page's end, drawConsole/drawProvider.
+`Wuber/UI/Driver/Draw.lua`, 2150 lines. Drawing the console each refresh: status, slot, controls, ready list, filter, queue, crew names line ("You · Mia · Vex", "Taking turns") and chips, community strip, the "Your business" list at the page's end, drawConsole/drawProvider.
 
 - API: D.RaidTonight, D.HERO_LOOK, D.SlotWords, D.FuelInfo, D.PaintFuel, D.ChipCount, D.WhisperWord, D.OpenHeaderState, D.PaintOpenHeader UI.Driver.Build's FLAT: see-through on the window's art, a 1 px "line" edge); the gold-edged cards keep their look.
 - Uses: UI.Driver.State, UI.Driver.Build; Later: UI.Driver.Console (D.Refresh), UI.Driver.Raid (drawRaid, hideRaid), UI.Driver.Demand (drawLine, hideLine, List, D.DemandCard, drawBusy, hideBusy)
@@ -1269,7 +1269,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/driver/draw_test.lua`; standalone: no
 
 #### 148. UI.Driver.Reach
-`Wuber/UI/Driver/Reach.lua`, 654 lines. "Can riders see you?": ONE row under the Drive slot while Open (a coloured disc, a body line, a muted caption, a "N more" chip, a chevron) and the check sheet it opens (six checks, a "Fix first" card, Check again, Close). Riders come first: while anyone is on the page (a rider in the queue, or a card about one) the row is gone and a small still mark before the words of the "YOU ARE OPEN" header takes its place: same colours, same sheet, its words in the tooltip. The mark takes no height and no text width, whatever it says, so it never moves a rider. (No header, as while paused: no mark.) The state is pure: D.ReachState(now, facts) decides from a facts table that D.ReachFacts reads from the game (nothing is sent, nothing is joined, nothing is written down). First match wins: not listed, paused, Group full, busy, rest or 24 h pause, the riders' channel, the driver's messages not coming back, riders elsewhere, then checking, then ok. GREEN ONLY WITH PROOF: the driver's own echo on the driver's faction channel within 10 min AND (another Wuber heard on that channel within 5 min OR a rider asked within 15 min). WuberNet's echoes and voices never count, the driver's own echo alone never counts; unsure is "check". Net.Channels, Net.ChannelSlots and Net.Base are only read (type-checked, under pcall).
+`Wuber/UI/Driver/Reach.lua`, 667 lines. "Can riders see you?": ONE row under the Drive slot while Open (a coloured disc, a body line, a muted caption, a "N more" chip, a chevron) and the check sheet it opens (six checks, a "Fix first" card, Check again, Close). Riders come first: while anyone is on the page (a rider in the queue, or a card about one) the row is gone and a small still mark before the words of the "YOU ARE OPEN" header takes its place: same colours, same sheet, its words in the tooltip. The mark takes no height and no text width, whatever it says, so it never moves a rider. (No header, as while paused: no mark.) The state is pure: D.ReachState(now, facts) decides from a facts table that D.ReachFacts reads from the game (nothing is sent, nothing is joined, nothing is written down). First match wins: not listed, paused, Group full, busy, rest or 24 h pause, the riders' channel, the driver's messages not coming back, riders elsewhere, then checking, then ok. GREEN ONLY WITH PROOF: the driver's own echo on the driver's faction channel within 10 min AND (another Wuber heard on that channel within 5 min OR a rider asked within 15 min). WuberNet's echoes and voices never count, the driver's own echo alone never counts; unsure is "check". Net.Channels, Net.ChannelSlots and Net.Base are only read (type-checked, under pcall).
 
 - API: D.ReachState, D.ReachFacts, D.DrawReach, D.ReachSheetUp, D.ReachReset, D.ReachTicking, D.screens.reach
 - Uses: UI.Driver.State, UI.Driver.Draw; Later: UI.Driver.Console (D.ShowSheet, D.SheetOpen, D.Refresh, D.WrapLines), UI.Driver.Screens (D.screens, UI.drive), Net.Channels, Net.ChannelSlots, Net.Base (read at run time)
@@ -1277,7 +1277,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/drive/reach_test.lua,` (not written yet); standalone: no
 
 #### 149. UI.Driver.Raid
-`Wuber/UI/Driver/Raid.lua`, 660 lines. Raid-summon console parts: summoners, not-here rows, raid queue drawing (folded: a "+N more below" / "Not here (N) below" cue at the list's edge).
+`Wuber/UI/Driver/Raid.lua`, 678 lines. Raid-summon console parts: summoners, not-here rows, raid queue drawing (folded: a "+N more below" / "Not here (N) below" cue at the list's edge).
 
 - API: D.RaidSummoners, D.ClassColour, D.DrawRaidSide, D.FOLD.raid
 - Uses: UI.Driver.State, UI.Driver.Draw; Later: (none)
@@ -1285,7 +1285,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/driver/raid_test.lua`; standalone: no
 
 #### 150. UI.Driver.Console
-`Wuber/UI/Driver/Console.lua`, 869 lines. Screens, sheets and the big button's dock (D.ShowScreen, D.ShowSheet, D.Slot, D.SyncDock), refresh, D.Build, the Drive tab, wiring.
+`Wuber/UI/Driver/Console.lua`, 1004 lines. Screens, sheets and the big button's dock (D.ShowScreen, D.ShowSheet, D.Slot, D.SyncDock), refresh, D.Build, the Drive tab, wiring.
 
 - API: D.ShowScreen, D.CurrentScreen, D.ShowSheet, D.SheetOpen, D.PageOver, D.Slot, D.SyncDock, D.Refresh, D.RefreshNow, D.Build, D.Toggle, D.SideChip, D.PaintSideChip, D.LaySideChips, D.SidePane, D.DrawConsoleSide, D.WideLayout, D.FOLD.console (r18: unfolded, the riders stay on the left under the buttons; the side pane has the crew, today's takings and the best hours; r46: a grey "Your summons: about 45 sec" line under the takings figure from DR.SummonAvg, once 3 summons are counted, with its own tip; 2.4 p2: the careful record line from DR.AutoRecordText right under it, with its own tip) "console" pops it (A.PopPage), inside the Drive tab's body; D.pageMoving is true while one travels (D.Slot then gives no slot) and the dock and the overlays are laid when it ends; in combat the swap is at once.
 - Uses: UI.Kit, UI.Driver.State, UI.Driver.Build, UI.Driver.Draw; Later: UI.Driver.Earnings (D.BuildHeatmap, D.PaintHeatmap, D.TopWindow), UI.Driver.Demand (List, D.DemandCard), run time
@@ -1301,7 +1301,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/driver/screens_test.lua` (not written yet); standalone: no
 
 #### 152. UI.Driver.Wizard
-`Wuber/UI/Driver/Wizard.lua`, 1052 lines. The crew wizard (3 steps), people rows reused by Crew, summoner order (D.SaveSummoners). (design 2, N) the next step is pushed in from the right, a step back popped (A.Push, A.PopPage).
+`Wuber/UI/Driver/Wizard.lua`, 1057 lines. The crew wizard (3 steps), people rows reused by Crew, summoner order (D.SaveSummoners). (design 2, N) the next step is pushed in from the right, a step back popped (A.Push, A.PopPage).
 
 - API: D.SaveSummoners, D.screens.wizard
 - Uses: UI.Driver.Screens; Later: (none)
@@ -1309,7 +1309,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/driver/wizard_test.lua` (not written yet); standalone: no
 
 #### 153. UI.Driver.Crew
-`Wuber/UI/Driver/Crew.lua`, 419 lines. The Crew screen.
+`Wuber/UI/Driver/Crew.lua`, 424 lines. The Crew screen.
 
 - API: D.screens.crew
 - Uses: UI.Driver.Screens, UI.Driver.Wizard; Later: UI.Driver.Customers (D.CrewOwnMark: the "My own account" switch on member cards, round 9)
@@ -1325,7 +1325,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/driver/messages_test.lua`; standalone: no
 
 #### 155. UI.Driver.Earnings
-`Wuber/UI/Driver/Earnings.lua`, 1582 lines. Earnings screen, the 24 h chart, best hours, the 7x24 heatmap (D.HeatGrid, D.BuildHeatmap...), the crew's cut and the rainchecks given (the end-of-shift card is UI.Driver.Sheets' since 2.3).
+`Wuber/UI/Driver/Earnings.lua`, 1643 lines. Earnings screen, the 24 h chart, best hours, the 7x24 heatmap (D.HeatGrid, D.BuildHeatmap...), the crew's cut and the rainchecks given (the end-of-shift card is UI.Driver.Sheets' since 2.3).
 
 - API: D.TopWindow, D.screens.earnings, D.HeatGrid, D.BuildHeatmap, D.HeatInfo, D.PaintHeatmap, D.CutRows, D.CutFor, D.CutWords, D.CutRowWords, D.CutRuleText, D.RaincheckCounts, D.PaintCut, D.PaintIou, D.FOLD.earnings, D.OwnCutRows, D.BestSquare
 - Uses: UI.Driver.Screens; Later: (none)
@@ -1333,7 +1333,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/driver/earnings_test.lua`; standalone: no
 
 #### 156. UI.Driver.Demand
-`Wuber/UI/Driver/Demand.lua`, 854 lines. what riders want (bounties) on the driver's console: the "3 riders want Gadgetzan" line (folded, above the riders), the "Wanted nearby" card (unfolded, on the left) and its sheet with "Serve it"; (2.6.0) the busy-zone hint, "5 riders looking for a ride" and under it "3 of them to Orgrimmar" (Net.BusyZones); (2.8) "Where to drive now" in the busy-zone hint's place for a Warlock who is not open: the place most riders want where Wuber hears nobody summoning, how many and how recent; (2.6.5) closed-crew wish toast (05a) and Riders are looking nudge (05b: minimap gold dot + places hover, Drive tab mark, capped quiet toast).
+`Wuber/UI/Driver/Demand.lua`, 896 lines. what riders want (bounties) on the driver's console: the "3 riders want Gadgetzan" line (folded, above the riders), the "Wanted nearby" card (unfolded, on the left) and its sheet with "Serve it"; (2.6.0) the busy-zone hint, "5 riders looking for a ride" and under it "3 of them to Orgrimmar" (Net.BusyZones); (2.8) "Where to drive now" in the busy-zone hint's place for a Warlock who is not open: the place most riders want where Wuber hears nobody summoning, how many and how recent; (2.6.5) closed-crew wish toast (05a) and Riders are looking nudge (05b: minimap gold dot + places hover, Drive tab mark, capped quiet toast).
 
 - API: D.screens.demand, D.DemandCard
 - Uses: UI.Driver.Screens; Later: UI.Driver.State (RidersHere, run time), Net.Slots (W.ChannelNote, run time), Net.BusyZones (W.BusyZones.Summary, run time), UI.Driver.Mini (W.UI.ShowDrive, run time), UI.Minimap (W.UI.RefreshMinimap, run time), UI.Window (syncDriveTabMark, run time)
@@ -1341,7 +1341,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/driver/demand_test.lua`; standalone: no
 
 #### 157. UI.Driver.Sheets
-`Wuber/UI/Driver/Sheets.lua`, 1371 lines. Price and place sheet (with what open drivers ask now, 2.6.0), raid "pick summoners", the row menu, the retire card, the end-of-shift card (its fair split and "Post to party").
+`Wuber/UI/Driver/Sheets.lua`, 1393 lines. Price and place sheet (with what open drivers ask now, 2.6.0), raid "pick summoners", the row menu, the retire card, the end-of-shift card (its fair split and "Post to party").
 
 - API: D.screens.sheet, D.screens.raidpick, D.screens.menu, D.screens.retire, D.screens.shift, D.screens.helpershift, D.SplitText, D.PaintSplit, D.MarketText
 - Uses: UI.Driver.Screens, UI.Driver.Wizard; Later: (none)
@@ -1349,7 +1349,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/driver/sheets_test.lua`; standalone: no
 
 #### 158. UI.Driver.Customers
-`Wuber/UI/Driver/Customers.lua`, 1438 lines. the customer book on the driver's console (round 9, Y1 and Y3): the row menu's "Get Wuber", "Note..." and "Gifted" items, the note and gift marks on queue rows and their tooltip lines, the Note sheet (the note, the Gifted stamp, the facts from the log) and the Customers screen (search, newest ride first; the footer's Customers link). Where "Get Wuber" isn't offered, the menu, the Note sheet and the Customers pane say why; the list says it scrolls; Save says only what it did, and an empty Save over a note asks once before it removes it.
+`Wuber/UI/Driver/Customers.lua`, 1515 lines. the customer book on the driver's console (round 9, Y1 and Y3): the row menu's "Get Wuber", "Note..." and "Gifted" items, the note and gift marks on queue rows and their tooltip lines, the Note sheet (the note, the Gifted stamp, the facts from the log) and the Customers screen (search, newest ride first; the footer's Customers link). Where "Get Wuber" isn't offered, the menu, the Note sheet and the Customers pane say why; the list says it scrolls; Save says only what it did, and an empty Save over a note asks once before it removes it.
 
 - API: D.CustomerMenu, D.CustomerPick, D.CustomerTip, D.PaintMarks, D.CustomerFacts, D.CrewOwnMark, D.screens.note, D.screens.customers, D.FOLD.customers (design 4, H) a rider who left owing gets one more pill on the Note sheet and the side pane (Advanced only): "Don't serve again until <date>" (Drive.Book's DR.ServeHold: the driver's own, never sent), a click sets or lifts it
 - Uses: UI.Driver.Screens; Later: UI.Driver.Console (D.SidePane, D.WideLayout's D.wide, run time); the "Mail seen" line on a row's tooltip and under a customer's name is Drive.Mail's (DR.MailNote, through the customer book)
@@ -1357,7 +1357,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/ui/driver/customers_test.lua`; standalone: no
 
 #### 159. UI.Driver.Mini
-`Wuber/UI/Driver/Mini.lua`, 1153 lines. Crew-offer card (UI.CrewOffer), the floating mini console, driver toasts and alerts, UI.ShowDrive / DriveSlot / DriveSummary / DriveWantsClick. the crew offer keeps off the chat frame and the action bars (UI.ClearOfHud, at run time). (round 31) the console shows the rows its place has room for (DR.Button.MiniRows, at run time).
+`Wuber/UI/Driver/Mini.lua`, 1205 lines. Crew-offer card (UI.CrewOffer), the floating mini console, driver toasts and alerts, UI.ShowDrive / DriveSlot / DriveSummary / DriveWantsClick. the crew offer keeps off the chat frame and the action bars (UI.ClearOfHud, at run time). (round 31) the console shows the rows its place has room for (DR.Button.MiniRows, at run time).
 
 - API: UI.CrewOffer, D.UpdateMini, UI.ShowDrive, UI.DriveSlot, UI.DriveSummary, UI.DriveWantsClick, D.SyncMini, D.MiniTicking, D.ReplyChip, D.ReplyChipState, D.ReplyChipBlocked, D.PlaceReplyChip
 - Uses: UI.Driver.Screens; Later: (none)
@@ -1373,7 +1373,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/youdecide/you_decide_test.lua,` (not written yet); standalone: no
 
 #### 161. UI.Clickers
-`Wuber/UI/Clickers.lua`, 893 lines. "Clickers wanted" (2.5.0) on screen: the Clickers tab (Warlocks asking for clickers, an "Offer to click" button each) and, on the Warlock's Crew page while the crew is short, the "Ask for clickers" switch and the offers heard. (2.5.3) On the tab: a Warlock's "Need clickers yourself?" card (one click opens, paused for the crew, and asks; then the same switch and offers), the "Clickers available" list for a Warlock whose crew is short ("Add to crew": the usual crew offer) and anyone's "I can click" card. Its own tab and rows only: nothing on Ride, Trips, the driver list or the map. (2.6.0) A board row says the Warlock's suggested split, and a trade with a crew member shows that member's suggested share so far (Drive.Cut, read only) under the trade window.
+`Wuber/UI/Clickers.lua`, 903 lines. "Clickers wanted" (2.5.0) on screen: the Clickers tab (Warlocks asking for clickers, an "Offer to click" button each) and, on the Warlock's Crew page while the crew is short, the "Ask for clickers" switch and the offers heard. (2.5.3) On the tab: a Warlock's "Need clickers yourself?" card (one click opens, paused for the crew, and asks; then the same switch and offers), the "Clickers available" list for a Warlock whose crew is short ("Add to crew": the usual crew offer) and anyone's "I can click" card. Its own tab and rows only: nothing on Ride, Trips, the driver list or the map. (2.6.0) A board row says the Warlock's suggested split, and a trade with a crew member shows that member's suggested share so far (Drive.Cut, read only) under the trade window.
 
 - API: UI.ClickersBoard (Build, Update, Board, WORDS, SplitText, ShareLine, ShowStayPrompt), D.ClickersCrew
 - Uses: UI.Kit, UI.Driver.Screens, UI.Driver.Wizard; Later: Net.Clickers (W.Clickers at run time), UI.Driver.Crew (calls D.ClickersCrew), UI.Driver.State (D.SetOnline, D.OPEN_WHY at run time), Drive.Service (DR.IsOpen, DR.Mode, DR.SetMode at run time)
@@ -1381,15 +1381,15 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/clickers/e_tabs_test.lua`; standalone: no
 
 #### 162. FX.Nameplates
-`Wuber/FX/Nameplates.lua`, 959 lines. crowns and badges over heads, and the mouse-over tooltip line (was Nameplates.lua).
+`Wuber/FX/Nameplates.lua`, 1419 lines. crowns and badges over heads, and the mouse-over tooltip line (was Nameplates.lua).
 
-- API: W.Plates (2.6.5: P.CastPortalOn, P.CastPortalOff, P.CastPortalUpdate, P.CastPortal: the warlock's portal; P.BeamOn, P.BeamOff, P.Beam: the rider beamed up)
+- API: W.Plates (2.6.5: P.CastPortalOn, P.CastPortalOff, P.CastPortalUpdate, P.CastPortal: the warlock's portal; P.BeamOn, P.BeamOff, P.Beam: the rider beamed up; 2.8.1/2.8.2 BALLER MODE: W.BallerMark, W.BallerMarked, W.BallerMarkLeft, P.BallerSweep, P.BallerEnsureSelf, P.BallerSelf, P.BallerSelfTicking, P.BallerRestore, P.MarkTop, P.StackBottom, P.SelfShadesUp: the Gold Aviator Shades and the one over-head stack)
 - Uses: Theme.Widgets; Later: (none)
 - Events: listens On NAME_PLATE_UNIT_ADDED, On NAME_PLATE_UNIT_REMOVED, On PLAYER_ENTERING_WORLD, Listen SETTINGS, Listen DRIVERS, Listen RITUAL, Listen RIDE, Listen DRIVE_RITUAL, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, login; fires (none)
 - Test: `tests/fx/nameplates_test.lua` (not written yet); standalone: no
 
 #### 163. FX.Emblem
-`Wuber/FX/Emblem.lua`, 593 lines. the Pioneers' floating emblem: Wuber's own small swirling portal over a listed Pioneer's nameplate, seen by other Wuber users in the open world; Pioneer Drivers in teal; the founders' crown wins; a local-only preview over your own head.
+`Wuber/FX/Emblem.lua`, 604 lines. the Pioneers' floating emblem: Wuber's own small swirling portal over a listed Pioneer's nameplate, seen by other Wuber users in the open world; Pioneer Drivers in teal; the founders' crown wins; a local-only preview over your own head.
 
 - API: W.Emblem, W.EmblemHeard, W.EmblemFlag
 - Uses: FX.Effects, FX.Nameplates, Theme.Widgets; Later: UI.UpdateSettings (the chat command moves an open Settings switch)
@@ -1397,15 +1397,15 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/fx/emblem_test.lua`; standalone: no
 
 #### 164. UI.Bug
-`Wuber/UI/Bug.lua`, 1271 lines. /wuber bug (and "Report a bug" in Settings and Help): a full-height sheet over the phone (T.Sheet; the window opens first when it is closed) with a ready-made bug report in a copy box (version, game build, UI scale, folded, role, class and level, open or closed, the last 10 errors and the last 20 events, the settings that differ from their defaults, and the other loaded addons) and a box for what happened. Other players' names become "player 1", "player 2"; nothing from chat; the report is cut to a cap (CAP) in a fixed order (CUT_ORDER) and ends with a line saying what was cut; nothing is ever sent: the player copies it to CurseForge.
+`Wuber/UI/Bug.lua`, 1298 lines. /wuber bug (and "Report a bug" in Settings and Help): a full-height sheet over the phone (T.Sheet; the window opens first when it is closed) with a ready-made bug report in a copy box (version, game build, UI scale, folded, role, class and level, open or closed, the last 10 errors and the last 20 events, the settings that differ from their defaults, and the other loaded addons) and a box for what happened. Other players' names become "player 1", "player 2"; nothing from chat; the report is cut to a cap (CAP) in a fixed order (CUT_ORDER) and ends with a line saying what was cut; nothing is ever sent: the player copies it to CurseForge.
 
 - API: UI.Bug, UI.Bug.Open, UI.Bug.Close, UI.Bug.Shown, UI.Bug.Report, UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames, UI.Bug.ImproveReport, UI.Bug.OpenImprove, UI.Bug.CloseImprove, UI.Bug.ImproveShown, UI.Bug.NetReport, UI.Bug.OpenNetReport, UI.Bug.CloseNetReport, UI.Bug.NetReportShown, UI.Bug.OpenFeedback, UI.Bug.CloseFeedback, UI.Bug.FeedbackShown
-- Uses: UI.Kit; Later: UI.Fold (IsUnfolded), UI.Window (UI.IsShown), Drive.Core (DR.Role), Drive.Button (DR.Button.Docked), Drive.Careful (DR.OopsLog, DR.UnsureLog), Net.Beacons (W.DriverBeacon)
+- Uses: UI.Kit; Later: UI.Fold (IsUnfolded), UI.Window (UI.IsShown), Drive.Core (DR.Role), Drive.Button (DR.Button.Docked), Drive.Careful (DR.OopsLog, DR.FalseLeadLog, DR.FalseLeadNames, DR.UnsureLog), Net.Beacons (W.DriverBeacon)
 - Events: listens (none); fires (none)
 - Test: `tests/ui/bug_test.lua`; standalone: no
 
 #### 165. UI.Commands
-`Wuber/UI/Commands.lua`, 853 lines. /wuber and /ride (was Commands.lua): open or close the app; older words still work; W.SelfTest for Settings' "Check my game".
+`Wuber/UI/Commands.lua`, 877 lines. /wuber and /ride (was Commands.lua): open or close the app; older words still work; W.SelfTest for Settings' "Check my game".
 
 - API: W.SelfTest, W.SlashCommand, W.MissingParts, SLASH_WUBER1, SLASH_WUBER2, BINDING_HEADER_WUBER, BINDING_NAME_WUBER_TOGGLE
 - Uses: (none); Later: Core.Perf (W.Perf.Command: /wuber perf), FX.Emblem (W.Emblem.Command: /wuber emblem), UI.Bug (UI.Bug.Open: /wuber bug; UI.Bug.OpenImprove: /wuber improve; UI.Bug.OpenNetReport: /wuber netreport), Drive.Careful (DR.ClearUnsure: /wuber improve clear), UI.Tips (IsOn, SetOn, ShowNow, ShowAgain: /wuber tips), /wuber why: UI.Tips (Why), UI.Bird (Why), UI.FlightPins (Why), UI.InFlight (Why), UI.Driver.Customers (WhyInvite), UI.Rider.Home (WhyUsual, WhyBounty), UI.Coach (Why), Net.Update (Why), UI.Moments (WhyMilestone), UI.WhatsNew (Why)
@@ -1445,7 +1445,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/eats/stock_test.lua`; standalone: no
 
 #### 170. Eats.Net
-`Wuber/Eats/Net.lua`, 293 lines. The whole Wuber Eats wire protocol, once (2.6.0): two message kinds through W.NetKind, the encoder and decoder of every Eats message, the handlers later Eats modules register per sub-letter (Eats.On), and every Eats limit in one table (EATS). All sending goes through Net.Transport's one throttled outbox (W.SendTo, W.SendChannel): no new path.
+`Wuber/Eats/Net.lua`, 305 lines. The whole Wuber Eats wire protocol, once (2.6.0): two message kinds through W.NetKind, the encoder and decoder of every Eats message, the handlers later Eats modules register per sub-letter (Eats.On), and every Eats limit in one table (EATS). All sending goes through Net.Transport's one throttled outbox (W.SendTo, W.SendChannel): no new path.
 
 - API: Eats.EATS, Eats.On, Eats.Send, Eats.SendBeacon, Eats.Encode, Eats.Decode, Eats.EncodeBeacon, Eats.DecodeBeacon, Eats.SUBS
 - Uses: Eats.Core, Eats.Switch, Eats.Items; Later: Eats.Mage (E), Eats.Order (o a d x), Eats.Handover (t g), Eats.Track (w m): each registers through Eats.On
@@ -1453,15 +1453,15 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/eats/net_test.lua`; standalone: no
 
 #### 171. Eats.Mage
-`Wuber/Eats/Mage.lua`, 263 lines. The Mage's side of Wuber Eats (2.6.0) and the beacon both ways: sign-up (Mages only, by UnitClass), Delivering on/off (off by default, never saved: off after every login; nothing is ever posted when it goes on), the courier beacon E while Delivering is on (stock, fee in copper, zone map id, title rank 0-6), the fee (one per order, 50s by default), and on the buyer's side the Mages heard (Eats.Couriers), dropped like drivers some time after their last beacon. A Mage is never a driver: nothing here touches W.drivers, the driver map or a driver count.
+`Wuber/Eats/Mage.lua`, 348 lines. The Mage's side of Wuber Eats (2.6.0) and the beacon both ways: sign-up (Mages only, by UnitClass), Delivering on/off (off by default, never saved: off after every login; nothing is ever posted when it goes on), the courier beacon E while Delivering is on (stock, fee in copper, zone map id, title rank 0-6), the fee (one per order, 50s by default), and on the buyer's side the Mages heard (Eats.Couriers), dropped like drivers some time after their last beacon. A Mage is never a driver: nothing here touches W.drivers, the driver map or a driver count.
 
-- API: Eats.DEFAULT_FEE, Eats.IsMage, Eats.SignedUp, Eats.SignUp, Eats.Delivering, Eats.SetDelivering, Eats.Fee, Eats.SetFee, Eats.BeaconFee, Eats.Couriers
+- API: Eats.DEFAULT_FEE, Eats.IsMage, Eats.SignedUp, Eats.SignUp, Eats.Delivering, Eats.SetDelivering, Eats.Fee, Eats.SetFee, Eats.BeaconFee, Eats.Couriers, Eats.OpenCourierCount, Eats.PauseReason, Eats.CanDeliver, Eats.ForgetCourier
 - Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net; Later: Eats.Titles (Eats.TitleRank, looked up guarded), UI.Eats.Console, UI.Eats.Shop (the list on screen)
 - Events: listens login, Listen EATS; fires EATS ("mage": sign-up or fee changed, "delivering", "couriers")
 - Test: `tests/eats/mage_test.lua`; standalone: no
 
 #### 172. Eats.Order
-`Wuber/Eats/Order.lua`, 629 lines. Wuber Eats (2.6.0): one order on both sides, as a state machine over the o a d x messages of Eats.Net. The buyer orders from a Mage it heard (Eats.PlaceOrder: the o message carries the zone's map id only, never a position), the Mage sees the offer (Eats.Offers) and accepts or declines; no answer in EATS.ANSWER_WAIT is "No answer from this Mage"; either side cancels (x); Eats switched off on either side cancels politely; the limits of EATS (one live order per buyer, CANCEL_WAIT after the buyer's own cancel, ORDERS_PER_10MIN, WAITING_PER_MAGE) and the "Orders aren't getting through" line after SILENT_MAGES silent Mages (design U2: nothing is ever resent). The stock of an accepted order is set aside (Eats.Reserved). The can't-reach choices are the Mage's only (Eats.CantReachChoices): Try again, Hand over to another Mage, Cancel. Nothing ever asks the buyer to move.
+`Wuber/Eats/Order.lua`, 676 lines. Wuber Eats (2.6.0): one order on both sides, as a state machine over the o a d x messages of Eats.Net. The buyer orders from a Mage it heard (Eats.PlaceOrder: the o message carries the zone's map id only, never a position), the Mage sees the offer (Eats.Offers) and accepts or declines; no answer in EATS.ANSWER_WAIT is "No answer from this Mage"; either side cancels (x); Eats switched off on either side cancels politely; the limits of EATS (one live order per buyer, CANCEL_WAIT after the buyer's own cancel, ORDERS_PER_10MIN, WAITING_PER_MAGE) and the "Orders aren't getting through" line after SILENT_MAGES silent Mages (design U2: nothing is ever resent). The stock of an accepted order is set aside (Eats.Reserved). The can't-reach choices are the Mage's only (Eats.CantReachChoices): Try again, Hand over to another Mage, Cancel. Nothing ever asks the buyer to move.
 
 - API: Eats.PlaceOrder, Eats.AcceptOrder, Eats.DeclineOrder, Eats.CancelOrder, Eats.Order, Eats.MyOrder, Eats.Offers, Eats.MarkDelivered, Eats.Silent, Eats.SilentText, Eats.StatusText, Eats.OfferText, Eats.RowsText, Eats.Reserved, Eats.CantReachChoices, Eats.BUYER_WORDS, Eats.ORDER_WORDS
 - Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage; Later: UI.Eats.Shop (the buyer's list, sheet and status; the Mage's offers), Eats.Handover (MarkDelivered), Eats.Track (positions after "accepted", stop on "ended"), Eats.Titles (listens for "delivered")
@@ -1477,7 +1477,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/eats/handover_test.lua`; standalone: no
 
 #### 174. Eats.Track
-`Wuber/Eats/Track.lua`, 348 lines. Wuber Eats (2.6.0): the positions of an accepted order, both ways. After EATS "accepted" (E3) each side sends its own W.MyPosition() (map id, x and y in thousandths) to the order's other party only: the buyer w, the Mage m (stage + position), at most every EATS.POSITION_EVERY while it changes (an unchanged one is said again at most every Eats.TUNE.trackRepeat, so the other side knows it is fresh), at most EATS.POSITIONS_PER_ORDER per order; the last one the limit allows carries cap = 1, and the other side then keeps it, faded with "Last seen %s ago", never the "stopped arriving" line (a long trip is not a lost Mage). It stops at once on "ended" (cancel, delivery, timeout) and EATS "off". A w or m counts only from the order's other party (the sender the game reported). Never saved: everything lives in memory for the order. A nil, failing or secret position sends nothing and shows "Position not shared by the game here" (design U3); the order still works. Read here for the screens: the Mage pin's view (Eats.PinView: fresh, faded after EATS.PIN_FADE, hidden after EATS.PIN_HIDE, another map, no position), the honest estimate line (no joke number) and the top jokes, each from a real fact only.
+`Wuber/Eats/Track.lua`, 371 lines. Wuber Eats (2.6.0): the positions of an accepted order, both ways. After EATS "accepted" (E3) each side sends its own W.MyPosition() (map id, x and y in thousandths) to the order's other party only: the buyer w, the Mage m (stage + position), at most every EATS.POSITION_EVERY while it changes (an unchanged one is said again at most every Eats.TUNE.trackRepeat, so the other side knows it is fresh), at most EATS.POSITIONS_PER_ORDER per order; the last one the limit allows carries cap = 1, and the other side then keeps it, faded with "Last seen %s ago", never the "stopped arriving" line (a long trip is not a lost Mage). It stops at once on "ended" (cancel, delivery, timeout) and EATS "off". A w or m counts only from the order's other party (the sender the game reported). Never saved: everything lives in memory for the order. A nil, failing or secret position sends nothing and shows "Position not shared by the game here" (design U3); the order still works. Read here for the screens: the Mage pin's view (Eats.PinView: fresh, faded after EATS.PIN_FADE, hidden after EATS.PIN_HIDE, another map, no position), the honest estimate line (no joke number) and the top jokes, each from a real fact only.
 
 - API: Eats.TrackOf, Eats.MyPos, Eats.TrackLine, Eats.Distance, Eats.EstimateText, Eats.PinView, Eats.PinTip, Eats.TrackJoke, Eats.CAPITALS, Eats.TRACK_WORDS
 - Uses: Eats.Core, Eats.Switch, Eats.Net, Eats.Order; Later: UI.Eats.Tracker (the buyer's map panel, console.track)
@@ -1501,7 +1501,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/eats/advert_test.lua`; standalone: no
 
 #### 177. UI.Eats.Card
-`Wuber/UI/Eats/Card.lua`, 675 lines. The Wuber Eats card on Ride home (the Eats design, "Answer 1" A and B; Q2 A: a card, no fourth tab): three states that do not take orders: unavailable (greyed: "Wuber Eats is unavailable on this client" or "... (it hit an error)", one plain reason, a Details line with the login probe's answers), off ("Wuber Eats is off (Settings)") and hidden (the card setting WuberDB.eatsCard = false: no card); and the working card (on). (2.8.0, the V4 design: one gold main action per screen, the gnome courier) The buyer's first look: the gnome picture with "Wuber Eats", "A Mage can bring you food and water." and how many Mages deliver, then "Order water" / "Order food" (the kinds a Mage brings), which open the order screen (UI.Eats.Shop) on the best Mage with one stack chosen; the order screen has "Wuber Eats" and a small Back at the top. A Mage: the gnome with "Deliver it with Wuber Eats: ..." and Start delivering, then the Mage console (UI.Eats.Console) straight away while delivering. With Eats on the card shows only when there is something to do: Mages delivering, an order, the "Orders aren't getting through" line (design U2, with Details), or the player is a Mage. Every line wraps (T.Para) and the card grows to hold it: no typed width on a translated label. Ride home places it through Eats.HomeSlot (one guarded line).
+`Wuber/UI/Eats/Card.lua`, 720 lines. The Wuber Eats card on Ride home (the Eats design, "Answer 1" A and B; Q2 A: a card, no fourth tab): three states that do not take orders: unavailable (greyed: "Wuber Eats is unavailable on this client" or "... (it hit an error)", one plain reason, a Details line with the login probe's answers), off ("Wuber Eats is off (Settings)") and hidden (the card setting WuberDB.eatsCard = false: no card); and the working card (on). (2.8.0, the V4 design: one gold main action per screen, the gnome courier) The buyer's first look: the gnome picture with "Wuber Eats", "A Mage can bring you food and water." and how many Mages deliver, then "Order water" / "Order food" (the kinds a Mage brings), which open the order screen (UI.Eats.Shop) on the best Mage with one stack chosen; the order screen has "Wuber Eats" and a small Back at the top. A Mage: the gnome with "Deliver it with Wuber Eats: ..." and Start delivering, then the Mage console (UI.Eats.Console) straight away while delivering. With Eats on the card shows only when there is something to do: Mages delivering, an order, the "Orders aren't getting through" line (design U2, with Details), or the player is a Mage. Every line wraps (T.Para) and the card grows to hold it: no typed width on a translated label. Ride home places it through Eats.HomeSlot (one guarded line).
 
 - API: Eats.HomeCard, Eats.HomeSlot, Eats.RefreshCard, Eats.OpenMage, Eats.CARD_WORDS, Eats.CourierOffers, Eats.OpenCouriers, Eats.OpenOrder, Eats.Mark, Eats.Brand, Eats.Picture, Eats.HomeReveal
 - Uses: Eats.Core, Eats.Switch, Eats.Probe; Later: UI.Rider.Home (Eats.HomeSlot through W.Eats, guarded), UI.Eats.Shop (Eats.ShopDraw), UI.Eats.Console (Eats.Console), Eats.Order (Eats.MyOrder, Eats.Silent), Eats.Mage (Eats.Couriers, Eats.IsMage): all looked up at draw time
@@ -1509,7 +1509,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/eats/card_states_test.lua`; standalone: no
 
 #### 178. UI.Eats.Console
-`Wuber/UI/Eats/Console.lua`, 421 lines. The Mage console of Wuber Eats (2.6.0): sign-up, Delivering on/off, the stock rows (counts from the bags, or the Water ready / Food ready toggles when no conjured id was found, design U1), the fee box, and five empty, named holder frames later screens fill (console.offer, console.handover, console.track, console.advert, console.title). Fit rule from the start: every label is a T.Para line (wraps, the console grows) or a full-width T.Pill (T.Box bound); no typed width on a translated label. Every button refuses in combat ("After combat").
+`Wuber/UI/Eats/Console.lua`, 435 lines. The Mage console of Wuber Eats (2.6.0): sign-up, Delivering on/off, the stock rows (counts from the bags, or the Water ready / Food ready toggles when no conjured id was found, design U1), the fee box, and five empty, named holder frames later screens fill (console.offer, console.handover, console.track, console.advert, console.title). Fit rule from the start: every label is a T.Para line (wraps, the console grows) or a full-width T.Pill (T.Box bound); no typed width on a translated label. Every button refuses in combat ("After combat").
 
 - API: Eats.Console, Eats.RefreshConsole, Eats.CONSOLE_WORDS, Eats.AdvertTarget
 - Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage; Later: UI.Eats.Card (the console inside the Ride home card for a Mage), UI.Eats.Shop (Eats.DrawOffers fills console.offer), Eats.Handover / Track / Advert / Titles (fill the other holders)
@@ -1541,7 +1541,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/eats/pin_test.lua`; standalone: no
 
 #### 182. UI.Eats.Offer
-`Wuber/UI/Eats/Offer.lua`, 663 lines. Wuber Eats offers (2.7.7), only in the player's own game: (1) the food and water card: while a Mage is open for Wuber Eats and can bring them something, a player who is not a Mage and has no conjured food (or, for water, no conjured water) in the bags gets "Hungry? A Mage can bring you food." / "Thirsty? ... water." / "A Mage can bring you food and water." with how many Mages deliver, Order (the Eats order sheet with the stack chosen), Not now and the x. Its moments: sitting down to eat or drink bought or looted food (the Food or Drink buff, not a conjured one) - the card comes EAT_DELAY seconds later and goes when they stand up (not a Not now) - and a fight that ends with health (food) or mana (water) under half and nothing to eat (drink) in the bags. Water only for the classes with mana. (2) "Wuber Eats is here": the first time on a character a Mage is open, then at most once a day when a Mage newly opens, HELLO_MAX times in all, never again once the player orders. (3) the Wuber Eats mark beside Wuber's minimap button while a Mage is open (the number of Mages; a click opens the order screen), never over the minimap or another addon's button. Shared limits: one Eats card an hour (saved), "Not now" or the x on any quiets them all for the session, an order on the go ends them. Never in a fight, an instance, a ride, a booking, a flight, with the window open or another Wuber card on screen (UI.OtherCardUp, UI.MayOpen "eatsOffer"). Nothing is sent: no whisper, chat line or sound.
+`Wuber/UI/Eats/Offer.lua`, 672 lines. Wuber Eats offers (2.7.7), only in the player's own game: (1) the food and water card: while a Mage is open for Wuber Eats and can bring them something, a player who is not a Mage and has no conjured food (or, for water, no conjured water) in the bags gets "Hungry? A Mage can bring you food." / "Thirsty? ... water." / "A Mage can bring you food and water." with how many Mages deliver, Order (the Eats order sheet with the stack chosen), Not now and the x. Its moments: sitting down to eat or drink bought or looted food (the Food or Drink buff, not a conjured one) - the card comes EAT_DELAY seconds later and goes when they stand up (not a Not now) - and a fight that ends with health (food) or mana (water) under half and nothing to eat (drink) in the bags. Water only for the classes with mana. (2) "Wuber Eats is here": the first time on a character a Mage is open, then at most once a day when a Mage newly opens, HELLO_MAX times in all, never again once the player orders. (3) the Wuber Eats mark beside Wuber's minimap button while a Mage is open (the number of Mages; a click opens the order screen), never over the minimap or another addon's button. Shared limits: one Eats card an hour (saved), "Not now" or the x on any quiets them all for the session, an order on the go ends them. Never in a fight, an instance, a ride, a booking, a flight, with the window open or another Wuber card on screen (UI.OtherCardUp, UI.MayOpen "eatsOffer"). Nothing is sent: no whisper, chat line or sound.
 
 - API: Mod.Card, Mod.Mark, Mod.Why, Mod.Kinds, Mod.Try, Mod.Hide, Mod.NotNow, Mod.Order, Mod.RefreshMark, Mod.MarkTip
 - Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Mage, Eats.Order, UI.Eats.Card; Later: UI.Kit (UI.MayOpen, UI.OtherCardUp), UI.Bird (UI.PlaceCardTop, UI.LiftCardOverToasts, UI.CardCoveredByBig), UI.Minimap (WuberMinimapButton): looked up when used
@@ -1597,7 +1597,7 @@ event, `login` = `W.OnLogin`, `fires X` = `W.Fire`, `sets A.b` = fills a hook sl
 - Test: `tests/stow/games_test.lua`; standalone: no
 
 #### 189. UI.Stow.Card
-`Wuber/UI/Stow/Card.lua`, 644 lines. Stowaways (2.7.0): the Stowaways shelf (today's spots, their signal bars and the open driver for each), the drawing of a creature that the three Stow screens share, the reason the Explore row may rise, and the one toast, once per account, when a Stowaway's zone is entered with Wuber shut. Stow.ExploreShelf has the shape of Eats.HomeSlot: the Explore page (UI.Rider.FlightMap) places it above the flight map; it also has a page of its own (Stow.OpenShelf: the Settings row, the toast and the way back from the stage).
+`Wuber/UI/Stow/Card.lua`, 658 lines. Stowaways (2.7.0): the Stowaways shelf (today's spots, their signal bars and the open driver for each), the drawing of a creature that the three Stow screens share, the reason the Explore row may rise, and the one toast, once per account, when a Stowaway's zone is entered with Wuber shut. Stow.ExploreShelf has the shape of Eats.HomeSlot: the Explore page (UI.Rider.FlightMap) places it above the flight map; it also has a page of its own (Stow.OpenShelf: the Settings row, the toast and the way back from the stage).
 
 - API: Stow.Creature, Stow.PageFrame, Stow.Clock, Stow.Today, Stow.ExploreShelf, Stow.Left, Stow.RefreshShelf, Stow.OpenShelf, Stow.RowReason, Stow.MaybeToast, Stow.Hint, Stow.Joke, Stow.Bio, Stow.PickedLine, Stow.MissLine, Stow.SettingsOpen
 - Uses: Stow.Core, Stow.Data, Stow.Timetable, Stow.Here, Stow.List, UI.Kit; Later: UI.Window (UI.AddPage, UI.Show), Net.DriverList (W.DriverList.OpenFor), UI.Toasts (UI.Toast), UI.Stow.Stage (Stow.OpenStage), UI.Stow.List (Stow.OpenList)
