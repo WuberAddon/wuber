@@ -108,12 +108,15 @@ end
 -- (2.8.2) The payments in [a, b) from the log's ride lines: { rides, gold, bestHour, riders }, remembered while the
 -- log is unchanged. The Trips page asks for six months on each refresh and the log keeps up to 10,000 lines (one read
 -- of them all for each month was about 50 ms a refresh). The log only grows at its end and is trimmed at its front
--- (merges sort it whole and change its length), so its table, its length and its first and last lines tell a change.
+-- (merges sort it whole and change its length), so its table, its length and its first and last lines tell a change;
+-- a guild ride's line rewritten in place when its tip comes is told by Drive.Log's count of such edits.
 local SCAN_MEMO_MAX = 32
 local scanMemo, scanMemoN = {}, 0
 local function scanRides(list, a, b)
 	local n = #list
-	local sig = n > 0 and (n .. "\n" .. tostring(list[1]) .. "\n" .. tostring(list[n])) or "0"
+	local D = W.Drive
+	local edits = type(D) == "table" and type(D.RidesEdits) == "function" and D.RidesEdits() or 0
+	local sig = (n > 0 and (n .. "\n" .. tostring(list[1]) .. "\n" .. tostring(list[n])) or "0") .. "\n" .. edits
 	local key = a .. "-" .. b
 	local m = scanMemo[key]
 	if m and m.list == list and m.sig == sig then return m end
