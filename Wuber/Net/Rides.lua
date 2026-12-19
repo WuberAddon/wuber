@@ -803,7 +803,7 @@ local function heardGift(key, id, note)
 			if W.InCombat() or not W.Try("trade-close", CloseTrade) then W.Fire("GIFT_NOPAY", r) end
 		end
 	end
-	if (RANK[r.state] or 0) >= RANK.arrived and not (r.state == "arrived" and guildWait(r)) then advance(r, "done") end
+	if (RANK[r.state] or 0) >= RANK.arrived and not (landed(r) and guildWait(r)) then advance(r, "done") end
 	W.Fire("GIFTED", r)
 	fireRide(r)
 end
