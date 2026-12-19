@@ -2,11 +2,14 @@
 -- Purpose: Tips (UI.TIP_STOPS, UI.SetTipPct, UI.TipFor, UI.PayTotal) and the how-to-pay strip under the
 --   trade window (UI.TradePartnerOK).
 -- API: UI.TIP_STOPS, UI.TIP_QUICK, UI.SetTipPct, UI.TipPct, UI.TipFor, UI.PayTotal, UI.TradePartnerOK,
---   UI.RaincheckCover, UI.RaincheckLine, UI.OpenForPay, UI.OVERPAY_TIMES, UI.OverpayLine
+--   UI.RaincheckCover, UI.RaincheckLine, UI.OpenForPay, UI.OVERPAY_TIMES, UI.OverpayLine,
+--   (2.9.0 GLOW UP) UI.GlowWould, UI.GlowSignState, UI.GlowName, UI.GlowLine, UI.GlowBadgeTier, UI.GlowBadgeLine,
+--   UI.GLOW_SIGN, UI.GlowSignFrame, UI.GlowBadgeFrame
 -- Internals: tradePayWanted, showTradePay, typedGold, drawOverpay (the red line under the strip), openForPay (the app
 --   opens on the ride's pay screen)
 -- Uses: UI.Kit
--- Later: (none)
+-- Later: Net.Rides (W.GlowForecastFor, W.GlowDriverRow), Net.Beacons (W.GlowOf), FX.Moments (FX.GlowSign, FX.GlowBadge,
+--   FX.GlowCoords) (at run time, nil-safe)
 -- Events: listens On TRADE_SHOW, Listen RIDE (shows the strip while a trade is open), On PLAYER_TRADE_MONEY (the red
 --   line follows the gold typed), On TRADE_CLOSED; fires (none)
 --   (UI.Moments calls UI.OpenForPay("arrived") from its RIDE toast)
@@ -123,6 +126,155 @@ function UI.PayTotal(rv)
 	if paid > 0 and paid < price then left = price - paid end
 	local baller = (raw and raw.baller == true) or (rv and rv.baller == true)
 	return left + UI.TipFor(price) + (baller and (W.BALLER_TIP or 50000) or 0)
+end
+
+---------------------------------------------------------------------------
+-- 2.9.0 GLOW UP on the rider's screens. Only for a driver whose glow riders see (W.GlowDriverRow: Wuber W.GLOW.VER or
+-- newer, not switched off, a row heard); for anyone else every piece here is nil and the screens are the 2.8.2 ones.
+-- Pictures come from FX (Moments.lua) and are looked up at run time; no words are drawn next to them but the tooltip's.
+---------------------------------------------------------------------------
+
+local function glowFX(name)
+	local FX = W.FX
+	local fn = type(FX) == "table" and FX[name] or nil
+	return type(fn) == "function" and fn or nil
+end
+
+local function glowKeyOf(rv)
+	local r = type(rv) == "table" and (type(rv.raw) == "table" and rv.raw or rv) or nil
+	if not r then return nil end
+	return S(r.driverKey) or S(rv.driverKey) or (S(r.driver) and W.Key(r.driver)) or nil
+end
+
+-- UI.GlowWould(rv) -> nil (the chosen tip does not count, or this driver shows no glow), or the tier the driver would be
+-- on after this tip, and wouldGoUp (true when that is a higher tier than the bars last heard). The tip is the card's: the
+-- chosen percentage of what is due, plus W.BALLER_TIP while BALLER MODE is on.
+function UI.GlowWould(rv)
+	if type(rv) ~= "table" or type(W.GlowForecastFor) ~= "function" then return nil end
+	local price = N(rv.price) or (type(rv.raw) == "table" and N(rv.raw.price)) or 0
+	if price <= 0 then return nil end
+	local tip = UI.TipFor(price) + (UI.BallerOn(rv) and (W.BALLER_TIP or 50000) or 0)
+	local tier, up = W.GlowForecastFor(glowKeyOf(rv), price, tip)
+	if not tier then return nil end
+	return tier, up == true
+end
+
+-- UI.GlowSignState(rv) -> nil (no sign: an older driver, "0", an unknown row, nothing due), or the sign's look: "off"
+-- (dark: the chosen tip is under the rule, 0 % included), "lit" (it counts), "baller" (white-gold: BALLER MODE is on),
+-- and up (true: show the small up arrow, this tip would take the driver up a tier)
+function UI.GlowSignState(rv)
+	if type(rv) ~= "table" or type(W.GlowDriverRow) ~= "function" or not W.GlowDriverRow(glowKeyOf(rv)) then return nil end
+	if (N(rv.price) or 0) <= 0 then return nil end
+	local tier, up = UI.GlowWould(rv)
+	if UI.BallerOn(rv) then return "baller", up == true end
+	if tier then return "lit", up == true end
+	return "off", false
+end
+
+-- "LIT" .. "SUPERNOVA" (kept in English in every language, as BALLER MODE), nil for 0 or an unknown tier
+function UI.GlowName(tier)
+	local names = W.GLOW and W.GLOW.NAMES
+	local n = type(names) == "table" and names[N(tier) or 0] or nil
+	return n and W.L[n] or nil
+end
+
+-- The rider's line for a counted ride (the moment's and the Done row's): "Your tip took Mia to BLAZING" when it went
+-- up, "Your tip keeps Mia GLOWING" when not. glow: the ride's r.glow; who: the driver's shown name. nil without one.
+function UI.GlowLine(glow, who)
+	if type(glow) ~= "table" then return nil end
+	local name = UI.GlowName(glow.tier)
+	if not name then return nil end
+	who = S(who) or "?"
+	if glow.up then return W.Lf("Your tip took %s to %s", who, name) end
+	return W.Lf("Your tip keeps %s %s", who, name)
+end
+
+-- The tier a driver's badge shows on the rider's rows and request card (1..4), or nil (no badge: tier 0, an older
+-- driver, switched off, hidden, a row never heard first-hand). Never read for the list's order.
+function UI.GlowBadgeTier(key)
+	if not key or type(W.GlowOf) ~= "function" then return nil end
+	local ok, tier = pcall(W.GlowOf, key)
+	tier = ok and N(tier) or 0
+	if not tier or tier < 1 then return nil end
+	return math.min(4, math.floor(tier))
+end
+
+-- the badge's one tooltip line: "GLOW UP: BLAZING. Riders have been tipping this driver."
+function UI.GlowBadgeLine(tier)
+	local name = UI.GlowName(tier)
+	return name and W.Lf("GLOW UP: %s. Riders have been tipping this driver.", name) or nil
+end
+
+-- A badge frame (size px, square): the tier badge picture and the one-line tooltip. f:SetTier(tier) shows it (true) or
+-- hides it (nil/0, or no picture yet). It takes the mouse for its tooltip only.
+function UI.GlowBadgeFrame(parent, size)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetSize(size, size)
+	f.tex = f:CreateTexture(nil, "OVERLAY")
+	f.tex:SetAllPoints(f)
+	f:EnableMouse(true)
+	T.Tip(f, function() return f.line end)
+	function f.SetTier(self, tier)
+		local badge = glowFX("GlowBadge")
+		tier = N(tier) or 0
+		local ok = tier >= 1 and badge ~= nil and badge(self.tex, tier) == true
+		self.tier = ok and tier or nil
+		self.line = ok and UI.GlowBadgeLine(tier) or nil
+		if ok then self:Show() else self:Hide() end
+		return ok
+	end
+	f:Hide()
+	return f
+end
+
+-- The pay card's roof-light sign: sign 2:1 (h high), then the small up arrow; the frame is as wide as both so the BALLER
+-- row's width never jumps when the arrow comes and goes.
+UI.GLOW_SIGN = { h = 26, arrowW = 16, arrowH = 8, gap = 2, rowGap = 6 }
+
+function UI.GlowSignFrame(parent)
+	local G = UI.GLOW_SIGN
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetSize(G.h * 2 + G.gap + G.arrowW, G.h)
+	f.sign = f:CreateTexture(nil, "ARTWORK")
+	f.sign:SetSize(G.h * 2, G.h)
+	f.sign:SetPoint("LEFT", f, "LEFT", 0, 0)
+	f.arrow = f:CreateTexture(nil, "ARTWORK")
+	f.arrow:SetSize(G.arrowW, G.arrowH)
+	f.arrow:SetPoint("LEFT", f.sign, "RIGHT", G.gap, 0)
+	f.arrow:Hide()
+	f:EnableMouse(true) -- (its tooltip; a click on it does nothing)
+	T.Tip(f, W.L["GLOW UP"], function()
+		return W.Lf("A tip of %d%% or more adds to your driver's GLOW UP.", (W.GLOW and W.GLOW.MIN_PCT) or 10)
+	end)
+	-- f:Paint(state, up): state "off" | "lit" | "baller" (nil hides the sign); up shows the arrow
+	function f.Paint(self, state, up)
+		local sign = glowFX("GlowSign")
+		if not state or not sign or sign(self.sign, state) ~= true then
+			self.state = nil
+			self.arrow:Hide()
+			self:Hide()
+			return false
+		end
+		self.state = state
+		local arrowOn = false
+		if up then
+			local coords = glowFX("GlowCoords")
+			local l, r, t, b
+			if coords then l, r, t, b = coords("chevron") end
+			if l then
+				pcall(self.arrow.SetTexture, self.arrow, W.GLOW.TEX)
+				pcall(self.arrow.SetTexCoord, self.arrow, l, r, t, b)
+				pcall(self.arrow.SetVertexColor, self.arrow, 1, 1, 1, 1)
+				arrowOn = true
+			end
+		end
+		self.up = arrowOn
+		if arrowOn then self.arrow:Show() else self.arrow:Hide() end
+		self:Show()
+		return true
+	end
+	f:Hide()
+	return f
 end
 
 ---------------------------------------------------------------------------

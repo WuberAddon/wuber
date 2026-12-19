@@ -7,18 +7,18 @@
 --   CX.autoEnd, CX.driverHeard, W.CheckRide, W.GroupKeys, W.AutoLeave, W.tradeOpen, W.FareSteps, W.PayFare,
 --   W.RideTrader, W.TradePartnerOK, W.SummonerMapOK, W.FareLeft, W.THANK_GAP, W.THANK_PER_HOUR,
 --   W.ValidateThankText, W.ThankDriver, W.Booking, W.Booking.ON, W.Booking.Plan, W.Booking.Start,
---   W.Booking.Cancel, W.Booking.State
+--   W.Booking.Cancel, W.Booking.State, W.GlowForecast, W.GlowDriverRow, W.GlowForecastFor (2.9.0 GLOW UP)
 -- Internals: heardAccept, heardDecline, heardQueue, heardStage, restoreRide, requestArgs,
---   noteTime, rideTimes (2.3.0: rideId -> { paidAt, endedAt })
+--   noteTime, rideTimes (2.3.0: rideId -> { paidAt, endedAt }), Mod.rideGlow (2.9.0: r.glow when the tip counts)
 -- Uses: Net.Base, Net.Community, Net.Transport
 -- Later: Net.Raincheck (W.Raincheck.ForDriver/Using/Used), Net.Bounty (W.Bounty.Mine/Cancel),
---   Drive.Queue (DR.Classify)
+--   Drive.Queue (DR.Classify), Net.Beacons (W.GlowTier), FX.Moments (FX.OnGlow, at run time)
 -- Events: listens On CHAT_MSG_SYSTEM, On PARTY_INVITE_REQUEST, On GROUP_ROSTER_UPDATE, On
 --   CONFIRM_SUMMON, On CANCEL_SUMMON, On ZONE_CHANGED_NEW_AREA, On PLAYER_REGEN_ENABLED,
 --   On PLAYER_ENTERING_WORLD, On ZONE_CHANGED, On ZONE_CHANGED_INDOORS, On TRADE_SHOW, On
 --   TRADE_CLOSED, On TRADE_REQUEST_CANCEL, On TRADE_SHOW, On TRADE_ACCEPT_UPDATE, On
 --   UI_INFO_MESSAGE, On UI_ERROR_MESSAGE, On TRADE_CLOSED, On PLAYER_MONEY; fires
---   DRIVERS, RAINCHECK, RIDE, TRADE_STRANGER
+--   DRIVERS, RAINCHECK, RIDE, RIDE_GLOW, TRADE_STRANGER
 -- Standalone: no
 -- Test: tests/net/rides_test.lua
 -- From: Net.lua 2132-2942 (Wuber 2.2.1)
@@ -72,7 +72,7 @@ local SAVED = { "id", "driver", "addr", "driverKey", "service", "dest", "price",
 	"origGroup", "wasGrouped", "waitingOut", "autoAccepted", "payClicked", "noAddon",
 	"startedAt", "arrivedAt", "arrivedZone", "unpaid", "removed", "endedBy", "flightCost", "flightExact", "paidSoFar",
 	"payee", "payto", "summoner", "summonedBy", "crew", "gifted", "finishing", "summonFailed", "crewRide",
-	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent", "moneyBefore", "tradeComplete", "tradeCompleteAt", "baller" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent; 2.8.1: baller)
+	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent", "moneyBefore", "tradeComplete", "tradeCompleteAt", "baller", "glow" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent; 2.8.1: baller; 2.9.0: glow)
 
 -- 2.3.0 (W.Raincheck.CanAsk): rideId -> { paidAt (in full, by trade), endedAt } (time(); session, <= 20); also r.paidAt/endedAt (saved)
 local rideTimes, rideTimesOrder = {}, {}
@@ -1383,6 +1383,62 @@ local function tradeCompleted(r)
 	return (r.tradeBothAt and t - r.tradeBothAt <= 2) or (r.tradeDoneAt and t - r.tradeDoneAt <= 2)
 end
 
+-- 2.9.0 GLOW UP, the rider's side. W.GlowForecast(bars, fare, tip) -> nil when the tip does not count (under W.GLOW.MIN_PCT
+-- of the fare, rounded up to a copper, and at least 1 copper), else the driver's tier after it, up (true: a higher tier
+-- than before) and baller (true: the tip is W.BALLER_TIP or more). The sums of Drive.Glow (brief section 2) on the bars
+-- last heard ("1".."9", "X" or 10 = SUPERNOVA, where a counted ride keeps the tier). A forecast: nothing is sent.
+function W.GlowForecast(bars, fare, tip)
+	local G = W.GLOW
+	fare, tip = tonumber(fare) or 0, tonumber(tip) or 0
+	if type(G) ~= "table" or fare <= 0 then return nil end
+	if tip < math.max(1, math.ceil(fare * G.MIN_PCT / 100 - 1e-9)) then return nil end
+	if bars == "X" then bars = G.MAX else bars = math.max(0, math.min(G.MAX, math.floor(tonumber(bars) or 0))) end
+	local was = W.GlowTier(bars)
+	local baller = tip >= (W.BALLER_TIP or 50000)
+	local after = bars
+	if bars < G.MAX then
+		after = bars + (baller and G.BALLER_BARS or 1)
+		-- a BALLER tip always lifts at least one whole tier
+		if baller and G.TIERS[was + 1] and after < G.TIERS[was + 1] then after = G.TIERS[was + 1] end
+		after = math.min(G.MAX, after)
+	end
+	local tier = W.GlowTier(after)
+	return tier, (tier > was) or nil, baller or nil
+end
+
+-- W.GlowDriverRow(key) -> the heard row of a driver whose GLOW UP riders see (Wuber W.GLOW.VER or newer, not switched
+-- off), else nil: an older driver, field 30 "0" or a row never heard, and every glow piece on the rider's screens is absent.
+function W.GlowDriverRow(key)
+	local d = key and type(W.drivers) == "table" and W.drivers[key] or nil
+	if type(d) ~= "table" or type(W.GLOW) ~= "table" or d.glow == "0" then return nil end
+	if not W.VerAtLeast(d.ver, W.GLOW.VER) then return nil end
+	return d
+end
+
+-- W.GlowForecastFor(key, fare, tip): W.GlowForecast on that driver's bars last heard (nil for a driver with no glow)
+function W.GlowForecastFor(key, fare, tip)
+	local d = W.GlowDriverRow(key)
+	if not d then return nil end
+	return W.GlowForecast(d.glow, fare, tip)
+end
+
+-- (2.9.0) the ride is paid in full: when its tip counts, r.glow = { tier, up, baller } (saved with the ride, so the Done
+-- row outlives a /reload), RIDE_GLOW once, and the moment (FX.OnGlow, Moments; looked up at run time). A ride whose tip
+-- does not count changes nothing and nothing is said.
+function Mod.rideGlow(r, fare)
+	if r.glow or r.crewRide then return end
+	local key = str(r.driverKey) or (str(r.driver) and W.Key(r.driver))
+	if not key or key == myKey() then return end
+	local tier, up, baller = W.GlowForecastFor(key, fare, (num(r.paidSoFar) or 0) - fare)
+	if not tier or tier < 1 then return end
+	r.glow = { tier = tier, up = up, baller = baller }
+	W.Fire("RIDE_GLOW", r)
+	local FX = W.FX
+	if type(FX) == "table" and type(FX.OnGlow) == "function" then
+		W.Safe("glow moment", FX.OnGlow, { side = "rider", tier = tier, up = up, baller = baller }, W.ShowName(str(r.driver) or "?", "driver"))
+	end
+end
+
 -- The purse against the one seen when the trade opened: what went counts toward the fare.
 -- Returns whether a payment was counted.
 local function countPaid(r)
@@ -1416,6 +1472,7 @@ local function countPaid(r)
 				clearBaller(r)
 			end
 		end
+		W.Safe("glow forecast", Mod.rideGlow, r, fare) -- (2.9.0) GLOW UP: before the ride is saved below
 		if (RANK[r.state] or 0) >= RANK.arrived then advance(r, "done") else fireRide(r) end
 	else
 		fireRide(r) -- part paid: the pay strip shows what is left

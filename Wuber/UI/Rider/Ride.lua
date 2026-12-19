@@ -795,6 +795,8 @@ local function buildFound(body)
 	T.Tip(bBtn, W.L["BALLER MODE"], W.L["Add a flat +5g tip to your trade and earn the Silver Badge and Gold Aviator Shades. Press again to undo before trading."])
 	bBtn:Hide()
 	s.ballerBtn = bBtn
+	-- (2.9.0) GLOW UP: the roof-light sign at the BALLER row's right end (the tip keys fill their own row), a tooltip only
+	s.glowSign = type(UI.GlowSignFrame) == "function" and UI.GlowSignFrame(pc) or nil
 	-- Short (<2s) Wuber-branded gold/swagger animation on the pay card (texture-only, no text, no Scale, mouse-off)
 	local bFx = CreateFrame("Frame", nil, pc)
 	bFx:SetAllPoints(pc)
@@ -919,11 +921,23 @@ local function buildFound(body)
 		if want then
 			local ballerOn = type(UI.BallerOn) == "function" and UI.BallerOn(rv) == true
 			bBtn:Paint(ballerOn)
+			-- (2.9.0) the sign takes the row's right end: the button gives up exactly its width (no word is shortened)
+			local gs, gUp = nil, false
+			if s.glowSign and not showPick and type(UI.GlowSignState) == "function" then gs, gUp = UI.GlowSignState(rv) end
+			local signOn = gs ~= nil and s.glowSign:Paint(gs, gUp) == true
+			if s.glowSign and not signOn then s.glowSign:Paint(nil) end
+			local signW = signOn and ((N(s.glowSign:GetWidth()) or 0) + UI.GLOW_SIGN.rowGap) or 0
 			bBtn:ClearAllPoints()
 			bBtn:SetPoint("TOPLEFT", s.endRide, "BOTTOMLEFT", 0, -s.payRows.ballerGap)
-			bBtn:SetPoint("TOPRIGHT", s.endRide, "BOTTOMRIGHT", 0, -s.payRows.ballerGap)
+			bBtn:SetPoint("TOPRIGHT", s.endRide, "BOTTOMRIGHT", -signW, -s.payRows.ballerGap)
 			bBtn:SetFrameLevel((N(pc:GetFrameLevel()) or 0) + 5)
+			if signOn then
+				s.glowSign:ClearAllPoints()
+				s.glowSign:SetPoint("LEFT", bBtn, "RIGHT", UI.GLOW_SIGN.rowGap, 0)
+				s.glowSign:SetFrameLevel((N(pc:GetFrameLevel()) or 0) + 5)
+			end
 		end
+		if s.glowSign and not (want and not showPick) then s.glowSign:Paint(nil) end
 		setShown(bBtn, want and not showPick)
 		setShown(s.pick, showPick)
 		return want

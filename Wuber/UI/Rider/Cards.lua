@@ -11,11 +11,11 @@
 --   c.rankChip stays); cardMarks counts its width on the name's line. buildCard(group) makes the row in that group (a plain frame: in a one-row card of its own, flat: T.FlatCard);
 --   fillCard(c, d, glow, hold) lays the group out again unless hold is true (the caller then calls group:Layout()).
 -- API: UI.IsFav, UI.ToggleFav, UI.HideDriver, UI.HeartButton, UI.DangerOf, UI.DangerLine
--- Internals: applySearch, buildCard, buildForYou, buildSearch, chipFor, fillCard, forYouTileTitle, forYouVisible, heartButton, isFav, layoutForYou, matches, medalLook,
+-- Internals: applySearch, buildCard, buildForYou, buildSearch, chipFor, fillCard, forYouTileTitle, forYouVisible, heartButton, isFav, layoutForYou, matches, medalLook, glowLook,
 --   updatedText, heardText (driver list: "heard 2 min ago" after 130 s), shieldChip, usualSummon (FEAT-01 b: "about 45 sec" for an open driver with nobody waiting who sends
 --   their average summon; the list card's right-hand line says "Usually about 45 sec", Confirm's grey line ends with it)
 -- Uses: UI.Kit
--- Later: (none)
+-- Later: UI.Rider.Pay (UI.GlowBadgeTier, UI.GlowBadgeFrame: the 2.9.0 GLOW UP badge, at run time)
 -- Events: listens Listen SETTINGS, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, On QUEST_LOG_UPDATE, On BAG_UPDATE_COOLDOWN, login; fires SETTINGS
 -- Standalone: no
 -- Test: tests/ui/rider/cards_test.lua
@@ -271,6 +271,24 @@ local function medalLook(c, d)
 	end
 end
 
+-- (2.9.0) GLOW UP: the driver's tier badge (c.glow, 18 px, UI.GlowBadgeFrame) right after the name's medal; one tooltip
+-- line, no word on the row. Made on first use per row; overCard: hover shows its tip, a click is the row's. Absent for an
+-- older driver, a driver who switched it off, a hidden one or a row not heard first-hand. The list's order, "For You"
+-- and every sort never read it.
+local function glowLook(c, d)
+	local tier = type(UI.GlowBadgeTier) == "function" and UI.GlowBadgeTier(d.key) or nil
+	if tier and not c.glow and type(UI.GlowBadgeFrame) == "function" then
+		c.glow = UI.GlowBadgeFrame(c, ROWK.medal)
+		overCard(c.glow, c)
+		-- (overCard's hover runs the row's own, which shows the row's tooltip: the badge's one line shows again after it)
+		pcall(c.glow.HookScript, c.glow, "OnEnter", function(self)
+			self.wuberTipShown = true
+			T.RefreshTip(self)
+		end)
+	end
+	if c.glow then c.glow:SetTier(tier) end
+end
+
 -- A driver in the list (design 2, item 10): one ROW of the drivers' card. parent: the T.RowGroup the row joins
 -- (Home's s.rows); a plain frame gets a one-row card of its own at its top left.
 local function buildCard(parent)
@@ -406,7 +424,8 @@ local function cardMarks(c, d)
 	local vchip = (d.vig and c.vig and c.vig.chip) or nil
 	local rchip = (c.rankChip and c.rankChip:IsShown()) and c.rankChip or nil
 	local medal = (c.medal and c.medal:IsShown()) and c.medal or nil
-	local mw = medal and ROWK.medal + ROWK.gap or 0
+	local glow = (c.glow and c.glow:IsShown()) and c.glow or nil -- (2.9.0) the GLOW UP badge, after the medal
+	local mw = (medal and ROWK.medal + ROWK.gap or 0) + (glow and ROWK.medal + ROWK.gap or 0)
 	local block = c.blockW or 0 -- [shield] price, heart
 	-- (the game's own width of the name, in the client's font: Inter's table is too narrow for Korean and Chinese fonts)
 	local tw = math.ceil((N(T.MeasureText(c.titleText, T.ROW.title, "bold")) or 0) * 1.04)
@@ -459,11 +478,19 @@ local function cardMarks(c, d)
 	local avail = roomFor(c.rightW) - (onLine and (ROWK.lead + block) or 0)
 	local used = tw
 	local chipBelow, vchipBelow, rchipBelow, medalBelow = false, false, false, false
-	if medal then
-		medal:ClearAllPoints()
+	-- (the medal and the GLOW UP badge go together: on the name's line, or both under the words)
+	if medal or glow then
+		if medal then medal:ClearAllPoints() end
+		if glow then glow:ClearAllPoints() end
 		if used + mw <= avail then
-			medal:SetPoint("LEFT", c.title, "LEFT", used + ROWK.gap, 0)
-			used = used + mw
+			if medal then
+				medal:SetPoint("LEFT", c.title, "LEFT", used + ROWK.gap, 0)
+				used = used + ROWK.medal + ROWK.gap
+			end
+			if glow then
+				glow:SetPoint("LEFT", c.title, "LEFT", used + ROWK.gap, 0)
+				used = used + ROWK.medal + ROWK.gap
+			end
 		else
 			medalBelow = true
 		end
@@ -505,7 +532,8 @@ local function cardMarks(c, d)
 		end
 	end
 	local items = {}
-	if medalBelow then items[#items + 1] = medal end
+	if medalBelow and medal then items[#items + 1] = medal end
+	if medalBelow and glow then items[#items + 1] = glow end
 	if chipBelow then items[#items + 1] = chip end
 	if vchipBelow then items[#items + 1] = vchip end
 	if rchipBelow then items[#items + 1] = rchip end
@@ -722,6 +750,7 @@ local function fillCard(c, d, glow, hold)
 	vigLook(c, d.vig)
 	rankLook(c, d.rank)
 	medalLook(c, d)
+	glowLook(c, d)
 	cardMarks(c, d)
 	c:SetAlpha(c.disabled and ROWK.paused or 1)
 	c.view = d
