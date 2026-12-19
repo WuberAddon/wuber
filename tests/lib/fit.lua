@@ -8,8 +8,24 @@ local S = H.state
 local cached = package.loaded["wuber_test_fit"]
 if cached then return cached end
 
-local E = assert(loadfile(H.root .. "/tests/layout/engine.lua"))(H)
-local Run = assert(loadfile(H.root .. "/tests/layout/run.lua"))(H, E, H.root)
+local E_mod, Run_mod
+local function getEngine()
+	if not E_mod then
+		E_mod = assert(loadfile(H.root .. "/tests/layout/engine.lua"))(H)
+	end
+	return E_mod
+end
+
+local function getRun()
+	if not Run_mod then
+		local E = getEngine()
+		-- Preserve global harness widget tagger so loading run.lua never leaks E.tag into unrelated tests.
+		local origNew, origTag = H.newWidget, H.tagActive
+		Run_mod = assert(loadfile(H.root .. "/tests/layout/run.lua"))(H, E, H.root)
+		H.newWidget, H.tagActive = origNew, origTag
+	end
+	return Run_mod
+end
 
 local Fit = {}
 
@@ -49,12 +65,12 @@ end
 
 Fit.MIN_PX = 9
 Fit.MIN_HIT = 18
-Fit.SLOP = E.K.SLOP
+Fit.SLOP = 1.5 -- matches tests/layout/engine.lua E.K.SLOP
 
 -- Apply window and/or driving-window size using tests/layout/run.lua Run.sizes (R2.2: reuse, do not copy).
 function Fit.applySize(c, cfg)
 	if type(cfg) == "number" then cfg = { scale = cfg } end
-	Run.sizes(c, cfg)
+	getRun().sizes(c, cfg)
 end
 
 -- World with the first-run size card already answered (W.db.sizeAsked = true); pass { firstRun = true } to see the card.
@@ -143,6 +159,7 @@ local function measureGrowthContent(content)
 end
 
 local function checkGrowth(out, spec, slop, prefix)
+	local E = getEngine()
 	local list = (spec.frame ~= nil) and { spec } or spec
 	for _, g in ipairs(list) do
 		local f = g.frame
@@ -191,23 +208,38 @@ local function hitInRoot(hit, root, allowedNames)
 end
 
 local function checkOnce(c, root, opts, want, isSweep, prefix)
+	local E = getEngine()
 	local out = {}
 	local slop = opts.slop or E.K.SLOP
 	local skip = opts.skip
 	local scrollMode = opts.scroll or "clip"
 
-	-- Temporarily tag a synthetic test root (not created inside Wuber/) so E.scan/E.check sees it.
-	local prevTag, taggedRoot = nil, false
-	if root and S[root] and E.tagOf(root) == nil then
-		prevTag = S[root].lcTag
-		S[root].lcTag = "Wuber"
-		taggedRoot = true
+	-- Temporarily tag untagged target frames so E.scan/E.check sees them without leaking a global E.tag hook.
+	local restored = {}
+	local function tempTag(f)
+		if f and S[f] and E.tagOf(f) == nil then
+			restored[#restored + 1] = { f = f, prev = S[f].lcTag }
+			S[f].lcTag = "Wuber"
+		end
+	end
+	if root then
+		tempTag(root)
+	else
+		local env = c and c.env
+		local ui = c and c.W and c.W.UI and c.W.UI.state
+		if ui and ui.phone then tempTag(ui.phone) end
+		if env then
+			tempTag(env.WuberFrame)
+			tempTag(env.WuberDriveButton)
+			tempTag(env.WuberDriveMini)
+			tempTag(env.WuberTip)
+		end
 	end
 
 	local hits, sc = E.check(c, opts.engineOpts)
 
-	if taggedRoot then
-		S[root].lcTag = prevTag
+	for i = #restored, 1, -1 do
+		S[restored[i].f].lcTag = restored[i].prev
 	end
 
 	-- Index visible objects inside root (excluding skipped ones).
@@ -374,7 +406,7 @@ function Fit.check(c, root, opts)
 		local savedMini = W and W.db and W.db.miniScale
 		for _, sz in ipairs(sizes) do
 			local cfg = type(sz) == "table" and sz or { scale = sz }
-			Run.sizes(c, cfg)
+			getRun().sizes(c, cfg)
 			if c.world and c.world.advance then c.world:advance(1) end
 			if type(opts.at) == "function" then opts.at(sz, cfg) end
 			local tag = cfg.drive
