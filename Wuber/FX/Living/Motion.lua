@@ -4,7 +4,7 @@
 --   rolling number counters, sliding tab underlines, Paid coin burst + flash, Ready double-flash + ring,
 --   Driver Accept spring-slam + shine, gold shimmer sweep) on ONE shared zero-GC OnUpdate driver.
 -- API: W.FX.Motion, M.AttachLiquid, M.AttachCTA, M.AttachPortalSwirl, M.AttachMaterial, M.AttachBorder,
---   M.AttachFrame, M.AttachFlipbook, M.AttachTabUnderline, M.SpringIn, M.CountUp, M.RollCounter, M.Burst,
+--   M.AttachFrame, M.AttachPhoneArt, M.AttachFlipbook, M.AttachTabUnderline, M.SpringIn, M.CountUp, M.RollCounter, M.Burst,
 --   M.PaidBurst, M.ReadyFlash, M.DriverAccept, M.AttachShimmer, M.Flash, M.StopAll, M.Refresh, M.Stats,
 --   M.CellCoords, M.MATERIAL_MODES
 -- Internals: (none)
@@ -2565,6 +2565,8 @@ end
 
 ---------------------------------------------------------------------------
 -- 12. 9-slice painted frame border (outer edge only, never over text)
+--   Not for the Wuber window: its square ornate corners would hide the phone's rounded outline. The real phone
+--   uses AttachPhoneArt (12b): only the frame's straight edge pieces, inside the bezel.
 ---------------------------------------------------------------------------
 
 local FrameProto = {}
@@ -2738,6 +2740,161 @@ function M.AttachFrame(frame, opts)
 	h:SetSkin(opts.skin)
 	return h
 end
+
+---------------------------------------------------------------------------
+-- 12b. The real phone's painted look (2.9.0, the maintainer: "it will still look like an iphone")
+--   A living skin keeps Wuber's handset exactly: the same rounded body, corners, bezel, status bar, home bar and
+--   layout. The skin may only paint (1) a soft glow BEHIND the handset, in the rounded shape of the phone (the
+--   "edge" nine-slice the default aura uses, never a square frame), and (2) a thin painted rim INSIDE the bezel,
+--   down the screen's empty left and right margins (the straight edge pieces of frame_<skin>: no corner gems).
+--   The bezel (frame level +85) is drawn over both, so the outline on screen is the default phone's.
+--   Nothing here is drawn over or under a text: the rim lies in the 18 px page margin, under every page.
+--   The default look (and any non-living theme) shows none of it.
+---------------------------------------------------------------------------
+
+local PHONE_RIM_W = 9
+local PHONE_GLOW_OUT = 20
+local PHONE_GLOW_PX = 48
+local PhoneArtProto = {}
+PhoneArtProto.__index = PhoneArtProto
+
+local function phoneArtAlpha(h, a)
+	local g = h.glowParts
+	for i = 1, #g do setA(g[i], a) end
+end
+
+stepDispatch.phoneart = function(h, elapsed, t)
+	if not h.on or not isVisible(h.holder) then return false end
+	local k = 0.5 + 0.5 * sin(t * h.speed + h.phase)
+	phoneArtAlpha(h, h.glowAlpha * (0.62 + 0.38 * k))
+	return true
+end
+
+local function phoneArtStill(h)
+	phoneArtAlpha(h, h.on and h.glowAlpha * 0.8 or 0)
+end
+
+function PhoneArtProto:Hide()
+	self.on = false
+	for i = 1, #self.glowParts do self.glowParts[i]:Hide() end
+	self.rimL:Hide()
+	self.rimR:Hide()
+	deactivate(self)
+end
+
+function PhoneArtProto:Refresh()
+	local id = activeSkinId()
+	if not id or not isLivingSkinId(id) then
+		self.skinId = nil
+		self:Hide()
+		return
+	end
+	self.skinId = id
+	self.on = true
+	local texPath = resolveFrameTex(id)
+	if texPath and self.boundTex ~= texPath then
+		safeSetTexture(self.rimL, texPath, "BLEND")
+		safeSetTexture(self.rimR, texPath, "BLEND")
+		local uv = FRAME_UV.left
+		self.rimL:SetTexCoord(uv[1], uv[2], uv[3], uv[4])
+		uv = FRAME_UV.right
+		self.rimR:SetTexCoord(uv[1], uv[2], uv[3], uv[4])
+		self.boundTex = texPath
+	end
+	setA(self.rimL, self.rimAlpha)
+	setA(self.rimR, self.rimAlpha)
+	self.rimL:SetShown(texPath ~= nil)
+	self.rimR:SetShown(texPath ~= nil)
+	local r, g, b = tokenRGB("glow", 0.72, 0.62, 1.0)
+	for i = 1, #self.glowParts do
+		local p = self.glowParts[i]
+		setVC(p, r, g, b, 1)
+		p:Show()
+	end
+	if blocked() or not isVisible(self.holder) then
+		deactivate(self)
+		phoneArtStill(self)
+	else
+		phoneArtStill(self)
+		activate(self)
+	end
+end
+
+function PhoneArtProto:Stop()
+	deactivate(self)
+	phoneArtStill(self)
+end
+
+function PhoneArtProto:onHostShow()
+	if self.on and not blocked() then activate(self) end
+end
+
+function PhoneArtProto:onHostHide() end
+
+-- win: the app's screen (WuberFrame); ph: the handset outline (UI.Phone's ph, screen + status bar + home strip +
+-- bezel). Returns the handle (win.wuberPhoneArt), or nil when the window is missing.
+function M.AttachPhoneArt(win, ph)
+	if not win or not ph then return nil end
+	if win.wuberPhoneArt then
+		win.wuberPhoneArt:Refresh()
+		return win.wuberPhoneArt
+	end
+	-- the glow behind the handset: on the window itself, under the screen (BACKGROUND -6; the screen is -4, the
+	-- default aura -7, the shadow -8), in the phone's own rounded shape
+	local glowParts = {}
+	if type(T.NineSlice) == "function" then
+		local ok, s = pcall(T.NineSlice, win, "edge", PHONE_GLOW_PX, 0.4, "BACKGROUND", -6, PHONE_GLOW_OUT, ph)
+		if ok and type(s) == "table" and type(s.parts) == "table" then
+			if s.parts.M then s.parts.M:Hide() end
+			for k, p in pairs(s.parts) do
+				if k ~= "M" then
+					if type(p.SetBlendMode) == "function" then pcall(p.SetBlendMode, p, "ADD") end
+					p:Hide()
+					glowParts[#glowParts + 1] = p
+				end
+			end
+		end
+	end
+	-- the painted rim: a frame just over the screen background, under every page (the pages sit higher)
+	local holder = CreateFrame("Frame", nil, win)
+	holder:SetAllPoints(win)
+	if type(holder.EnableMouse) == "function" then pcall(holder.EnableMouse, holder, false) end
+	local baseLvl = type(win.GetFrameLevel) == "function" and (win:GetFrameLevel() or 1) or 1
+	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl + 1) end
+	local rimL = holder:CreateTexture(nil, "BACKGROUND", nil, 0)
+	rimL:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
+	rimL:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 0)
+	rimL:SetWidth(PHONE_RIM_W)
+	rimL:Hide()
+	local rimR = holder:CreateTexture(nil, "BACKGROUND", nil, 0)
+	rimR:SetPoint("TOPRIGHT", holder, "TOPRIGHT", 0, 0)
+	rimR:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", 0, 0)
+	rimR:SetWidth(PHONE_RIM_W)
+	rimR:Hide()
+	local h = setmetatable({
+		kind = "phoneart",
+		host = win,
+		phone = ph,
+		holder = holder,
+		glowParts = glowParts,
+		rimL = rimL,
+		rimR = rimR,
+		rimAlpha = 0.9,
+		glowAlpha = 0.55,
+		speed = 1.4,
+		phase = 0,
+		on = false,
+		active = false,
+		activeIdx = 0,
+	}, PhoneArtProto)
+	hookHostVisibility(h, holder)
+	win.wuberPhoneArt = h
+	registry[h] = true
+	h:Refresh()
+	return h
+end
+M.PHONE_RIM_W = PHONE_RIM_W
+M.PHONE_GLOW_OUT = PHONE_GLOW_OUT
 
 ---------------------------------------------------------------------------
 -- 13. 4x4 Ambient skin flipbook FX (shared zero-GC OnUpdate driver)
@@ -2930,6 +3087,9 @@ function M.StopAll()
 		elseif h.kind == "shimmer" then
 			h.tex:Hide()
 			h.shown = false
+		elseif h.kind == "phoneart" then
+			-- (a theme change while still: the painted phone follows the theme, still)
+			pcall(h.Refresh, h)
 		end
 	end
 	syncDriver()

@@ -1671,7 +1671,52 @@ function T.PillFill(frame, colour, h, layer, sub)
 	return s
 end
 
-local function paintBackdrop(bd)
+local paintBackdrop
+-- one texture's vertical gradient, bottom colour c0 to top colour c1 (a plain colour where the client has none)
+local function gradientOn(t, c0, c1)
+	Try(t, "SetVertexColor", 1, 1, 1, 1)
+	local ok = false
+	if type(CreateColor) == "function" and t.SetGradient then
+		ok = pcall(t.SetGradient, t, "VERTICAL", CreateColor(c0[1], c0[2], c0[3], 1), CreateColor(c1[1], c1[2], c1[3], 1))
+	end
+	if not ok and t.SetGradientAlpha then
+		ok = pcall(t.SetGradientAlpha, t, "VERTICAL", c0[1], c0[2], c0[3], 1, c1[1], c1[2], c1[3], 1)
+	end
+	if not ok then Try(t, "SetVertexColor", (c0[1] + c1[1]) / 2, (c0[2] + c1[2]) / 2, (c0[3] + c1[3]) / 2, 1) end
+end
+
+local function mix(a, b, k) return { a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k } end
+
+-- (2.9.0, the phone keeps its shape) a backdrop that replaces rounded art (the handset's screen) is drawn rounded
+-- too: the "rounded" nine-slice at the art's corner size, each row given its own part of the gradient, so the
+-- corners never stick out of the handset as a square fill did.
+local function paintRound(bd, bottomC, topC)
+	local s = bd.roundFill
+	if not s then
+		local a = CreateFrame("Frame", nil, bd.frame)
+		a:SetPoint("TOPLEFT", bd.frame, "TOPLEFT", 0, bd.top or 0)
+		a:SetPoint("BOTTOMRIGHT", bd.frame, "BOTTOMRIGHT", 0, bd.bottom or 0)
+		Try(a, "EnableMouse", false)
+		s = origNineSlice(bd.frame, "rounded", bd.round[1], bd.round[2], bd.layer or "BACKGROUND", bd.sub or -4, 0, a)
+		bd.roundFill, bd.roundAnchor = s, a
+		a:HookScript("OnSizeChanged", function()
+			if bd.roundOn then paintBackdrop(bd) end
+		end)
+	end
+	local h = tonumber(bd.roundAnchor:GetHeight()) or 0
+	local px = bd.round[1]
+	local lo, hi = 0, 1
+	if h > px * 2 then lo, hi = px / h, 1 - px / h end
+	local cLo, cHi = mix(bottomC, topC, lo), mix(bottomC, topC, hi)
+	local p = s.parts
+	gradientOn(p.BL, bottomC, cLo) gradientOn(p.B, bottomC, cLo) gradientOn(p.BR, bottomC, cLo)
+	gradientOn(p.L, cLo, cHi) gradientOn(p.M, cLo, cHi) gradientOn(p.R, cLo, cHi)
+	gradientOn(p.TL, cHi, topC) gradientOn(p.T, cHi, topC) gradientOn(p.TR, cHi, topC)
+	s:SetShown(true)
+	bd.roundOn = true
+end
+
+function paintBackdrop(bd)
 	local classic = T.activeTheme == T.DEFAULT_THEME
 	if type(bd.showArt) == "function" then
 		pcall(bd.showArt, classic)
@@ -1682,6 +1727,13 @@ local function paintBackdrop(bd)
 	end
 	if classic then
 		if bd.fill then pcall(bd.fill.Hide, bd.fill) end
+		if bd.roundFill then bd.roundFill:SetShown(false) bd.roundOn = false end
+		return
+	end
+	if bd.round then
+		local br, bg, bb = T.RGB("black")
+		local tr, tg, tb = T.RGB("nightTop")
+		paintRound(bd, { br, bg, bb }, { tr, tg, tb })
 		return
 	end
 	local f = bd.fill
@@ -1722,7 +1774,7 @@ function T.RegisterBackdrop(frame, opts)
 	opts = opts or {}
 	local bd = {
 		frame = frame, art = opts.art, showArt = opts.showArt,
-		top = opts.top or 0, bottom = opts.bottom or 0,
+		top = opts.top or 0, bottom = opts.bottom or 0, round = opts.round,
 		layer = opts.layer or "BACKGROUND", sub = opts.sub or -4,
 	}
 	stamp(frame)

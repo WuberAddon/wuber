@@ -69,6 +69,12 @@ def render(scene):
             if it["path"] == "color" and it.get("color"):
                 c = it["color"]
                 layer = Image.new("RGBA", (bw, bh), (int(c[0] * 255), int(c[1] * 255), int(c[2] * 255), 255))
+                gr = it.get("grad")
+                if gr:
+                    rd = ImageDraw.Draw(layer)
+                    for yy in range(bh):
+                        k = 1 - yy / max(1, bh - 1)
+                        rd.line([(0, yy), (bw, yy)], fill=tuple(int(c[i] * (gr[0][i] + (gr[1][i] - gr[0][i]) * k) * 255) for i in range(3)) + (255,))
                 alpha = a
             else:
                 src = art(it["path"])
@@ -84,6 +90,15 @@ def render(scene):
                 layer = src.resize((bw, bh))
                 tint = Image.new("RGBA", layer.size, (int(vx[0] * 255), int(vx[1] * 255), int(vx[2] * 255), 255))
                 layer = ImageChops.multiply(layer, tint)
+                gr = it.get("grad")
+                if gr:
+                    # a vertical gradient (SetGradient): bottom colour gr[0] to top colour gr[1]
+                    ramp = Image.new("RGBA", layer.size)
+                    rd = ImageDraw.Draw(ramp)
+                    for yy in range(bh):
+                        k = 1 - yy / max(1, bh - 1)
+                        rd.line([(0, yy), (bw, yy)], fill=tuple(int((gr[0][i] + (gr[1][i] - gr[0][i]) * k) * 255) for i in range(3)) + (255,))
+                    layer = ImageChops.multiply(layer, ramp)
                 alpha = a
                 if it.get("rot"):
                     layer = layer.rotate(-it["rot"] * 57.29578, expand=False)

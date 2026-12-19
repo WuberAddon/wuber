@@ -570,7 +570,9 @@ local function threeSlice(tex, frame, path, layer, sub, u1, v0, v1, top, bottom,
 	mm:SetPoint("BOTTOMRIGHT", bm, "TOPRIGHT", 0, 0)
 	mm:SetTexCoord(ua, ub, va, vb)
 	if type(T.RegisterBackdrop) == "function" then
-		T.RegisterBackdrop(frame, { art = { tl, tm, tr, ml, mm, mr, bl, bm, br }, top = top, bottom = bottom, layer = layer, sub = sub })
+		-- (2.9.0) round = the handset's inner corners (as the home sheet's end in UI.Phone): a theme's own screen
+		-- colour keeps the phone's rounded corners
+		T.RegisterBackdrop(frame, { art = { tl, tm, tr, ml, mm, mr, bl, bm, br }, top = top, bottom = bottom, layer = layer, sub = sub, round = { 43, 0.25 } })
 	end
 	return { left = tl, mid = tm, right = tr, top = { tl, tm, tr }, middle = { ml, mm, mr }, bottom = { bl, bm, br } }
 end

@@ -399,6 +399,13 @@ local function buildPhone(win)
 	ph.ring = T.NineSlice(bezel, "phone", 56, 112 / 256, "ARTWORK", 0)
 	ph.ring.parts.M:Hide()
 	ph.ring:SetColor({ 1, 1, 1, 1 })
+	-- (2.9.0) a living skin's painted look: a glow behind the handset and a painted rim inside the bezel, never a
+	-- frame of its own (the handset stays the default phone: FX.Living.Motion AttachPhoneArt)
+	local FXM = W.FX and W.FX.Motion
+	if FXM and type(FXM.AttachPhoneArt) == "function" then
+		local okArt, art = pcall(FXM.AttachPhoneArt, win, ph)
+		if okArt then ph.art = art end
+	end
 	-- side keys: action button and volume on the left, power on the right
 	ph.keys = {
 		sideKey(ph, "LEFT", 112, 24), sideKey(ph, "LEFT", 158, 48), sideKey(ph, "LEFT", 214, 48),
