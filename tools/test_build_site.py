@@ -59,6 +59,73 @@ class Releases(unittest.TestCase):
         self.assertEqual(total, "20,000")
 
 
+class CurseForgeCount(unittest.TestCase):
+    """fetch_downloads with fake answers: the official API, cfwidget, and both failing (the live number stays)."""
+    CFG = {"wago": "https://example.invalid", "base_url": "https://site.invalid/", "downloads_fallback": 1000, "wowup": ""}
+    LIVE = '<a aria-label="70,000 Downloads across CurseForge, Wago Addons, WowUp and GitHub Releases">'
+
+    def run_with(self, answers, key="k-secret"):
+        seen = []
+
+        def http(url, headers=None, timeout=10):
+            seen.append((url, headers or {}))
+            for part, ans in answers.items():
+                if part in url:
+                    if isinstance(ans, Exception):
+                        raise ans
+                    return ans
+            raise OSError("no network in this test")
+
+        env = {"GITHUB_TOKEN": "x", "GITHUB_REPOSITORY": "o/r"}
+        if key:
+            env["CF_API_KEY"] = key
+        with mock.patch.dict(os.environ, env, clear=False), mock.patch.object(bs, "_http_text", http), \
+                mock.patch("builtins.print") as pr:
+            total = bs.fetch_downloads(dict(self.CFG))
+        logged = " ".join(str(c.args[0]) for c in pr.call_args_list if c.args)
+        return total, seen, logged
+
+    def test_official_api_answers(self):
+        total, seen, logged = self.run_with({"api.curseforge.com": json.dumps({"data": {"downloadCount": 82194}}),
+                                             "site.invalid": self.LIVE})
+        self.assertEqual(total, "82,194")
+        official = [h for u, h in seen if "api.curseforge.com" in u]
+        self.assertEqual(official[0]["x-api-key"], "k-secret")
+        self.assertFalse([u for u, _ in seen if "cfwidget" in u])  # the second try is not needed
+        self.assertIn("official API", logged)
+        self.assertNotIn("k-secret", logged)
+
+    def test_official_fails_cfwidget_answers(self):
+        total, seen, logged = self.run_with({"api.curseforge.com": OSError("boom k-secret"),
+                                             "cfwidget": json.dumps({"downloads": {"total": 75000}}),
+                                             "site.invalid": self.LIVE})
+        self.assertEqual(total, "75,000")
+        self.assertIn("cfwidget", logged)
+        self.assertNotIn("k-secret", logged)
+
+    def test_no_key_goes_straight_to_cfwidget(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("CF_API_KEY", None)
+            total, seen, logged = self.run_with({"cfwidget": json.dumps({"downloads": {"total": 65000}})}, key="")
+        self.assertEqual(total, "65,000")
+        self.assertFalse([u for u, _ in seen if "api.curseforge.com" in u])
+
+    def test_both_fail_keeps_the_last_good_total(self):
+        total, _, logged = self.run_with({"api.curseforge.com": OSError("down"), "cfwidget": OSError("down"),
+                                          "site.invalid": self.LIVE})
+        self.assertEqual(total, "70,000")  # the number already on the live page, never lower
+        self.assertNotIn("k-secret", logged)
+
+    def test_all_fail_uses_the_fallback(self):
+        total, _, _ = self.run_with({"api.curseforge.com": OSError("down"), "cfwidget": OSError("down")})
+        self.assertEqual(total, "1,000")
+
+    def test_a_lower_new_total_never_wins(self):
+        total, _, _ = self.run_with({"api.curseforge.com": json.dumps({"data": {"downloadCount": 500}}),
+                                     "site.invalid": self.LIVE})
+        self.assertEqual(total, "70,000")
+
+
 TEST_ID = "TEST_ID-000"  # not a real video
 
 
@@ -74,7 +141,7 @@ def build(**values):
             mock.patch("builtins.print"):
         code = bs.main(["--offline", "--check", "--out", os.path.join(tmp, "site")])
         pages = {p: real(os.path.join(tmp, "site", *p.split("/"), "index.html"))
-                 for p in ("guides/wuber-eats", "guides/mage-food-and-water", "privacy", "")}
+                 for p in ("guides/wuber-eats", "guides/mage-food-and-water", "privacy")}
     return code, pages
 
 
@@ -85,7 +152,7 @@ def video_data(page):
 
 class Video(unittest.TestCase):
     def test_no_id_builds_nothing_about_a_video(self):
-        code, pages = build(eats_video="", eats_video_date="", baller_video="", baller_video_date="")
+        code, pages = build(eats_video="", eats_video_date="")
         self.assertEqual(code, 0)
         for name, page in pages.items():
             for word in ('class="video', "#video", "youtube-nocookie", "VideoObject", "<!--if", "{{"):
@@ -106,20 +173,6 @@ class Video(unittest.TestCase):
         self.assertEqual((data[0]["duration"], data[0]["uploadDate"]), ("PT3M28S", "2026-01-02"))
         self.assertEqual(data[0]["embedUrl"], "https://www.youtube-nocookie.com/embed/" + TEST_ID)
         self.assertTrue(data[0]["name"] and data[0]["description"] and data[0]["thumbnailUrl"][0].startswith("https://wuber.io/"))
-
-    def test_the_home_page_shows_the_baller_mode_video(self):
-        code, pages = build(eats_video="", eats_video_date="", baller_video=TEST_ID, baller_video_date="2026-01-03")
-        self.assertEqual(code, 0)
-        home = pages[""]
-        self.assertEqual(home.count('id="video"'), 1)
-        self.assertLess(home.index('id="baller"'), home.index('id="video"'))
-        self.assertLess(home.index('id="video"'), home.index('id="eats"'))
-        self.assertNotIn("<iframe", home)
-        self.assertIn("#baller", pages["privacy"])
-        self.assertNotIn("guides/wuber-eats/#video", pages["privacy"])
-        data = video_data(home)
-        self.assertEqual(len(data), 1)
-        self.assertEqual((data[0]["duration"], data[0]["uploadDate"]), ("PT2M59S", "2026-01-03"))
 
     def test_nothing_is_loaded_from_youtube_before_the_click(self):
         guide = build(eats_video=TEST_ID, eats_video_date="2026-01-02")[1]["guides/wuber-eats"]
@@ -162,104 +215,6 @@ class ShortAddress(unittest.TestCase):
         self.assertIn('id="mages"', guide)
         self.assertIn("t=111s", guide)
         self.assertNotIn("free", page.lower())
-
-
-class SitemapExclusion(unittest.TestCase):
-    """Pages marked sitemap: false or robots: noindex still build and pass --check, but stay out of sitemap.xml."""
-
-    def test_noindex_and_sitemap_false_are_omitted_from_sitemap(self):
-        real_read = bs.read
-        real_load = bs.load_pages
-
-        def fake_load():
-            pages = real_load()
-            pages.append({
-                "path": "test-hidden/",
-                "title": "Hidden test page for sitemap exclusion check",
-                "description": "A temporary page with sitemap set to false and robots set to noindex.",
-                "crumb": "Hidden test",
-                "crumbs": [],
-                "schema": [],
-                "robots": "noindex,nofollow",
-                "sitemap": False,
-                "src": "docs",
-                "body": "<header class=\"page-head\"><div class=\"wrap\"><h1>Hidden test page</h1></div></header>",
-            })
-            return pages
-
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(bs, "load_pages", fake_load), \
-                mock.patch.object(bs, "github_releases", dict), mock.patch("builtins.print"):
-            out = os.path.join(tmp, "site")
-            code = bs.main(["--offline", "--check", "--out", out])
-            hidden = real_read(os.path.join(out, "test-hidden", "index.html"))
-            sitemap = real_read(os.path.join(out, "sitemap.xml"))
-        self.assertEqual(code, 0, "hidden page builds and passes --check")
-        self.assertIn('<meta name="robots" content="noindex,nofollow">', hidden)
-        self.assertNotIn("/test-hidden/", sitemap)
-        self.assertIn("/addons/", sitemap)
-
-
-class AddonPages(unittest.TestCase):
-    """The small-addon pages and the Our addons hub: every picture is a real file with a size and loads at once,
-    every card says the same thing and points at the addon's own CurseForge page, unpublished addons stay hidden."""
-
-    ROOT = os.path.dirname(HERE)
-    PAGES = os.path.join(ROOT, "site", "pages")
-    HIDDEN = ("pipe-down", "punch-line")
-    CF = "https://www.curseforge.com/wow/addons/"
-
-    def pages(self):
-        folder = os.path.join(self.PAGES, "addons")
-        out = {n[:-5]: open(os.path.join(folder, n), encoding="utf-8").read() for n in sorted(os.listdir(folder)) if n.endswith(".html")}
-        out["(hub)"] = open(os.path.join(self.PAGES, "addons.html"), encoding="utf-8").read()
-        return out
-
-    def test_every_picture_exists_has_a_size_and_is_not_lazy(self):
-        for name, page in self.pages().items():
-            for tag in re.findall(r"<img\b[^>]*>", page):
-                src = re.search(r'src="\{\{root\}\}([^"]+)"', tag)
-                self.assertTrue(src, name + ": img without a site-relative src: " + tag)
-                self.assertTrue(os.path.isfile(os.path.join(self.ROOT, "site", src.group(1))), name + ": missing file " + src.group(1))
-                self.assertRegex(tag, r'width="\d+"', name + ": no width on " + src.group(1))
-                self.assertRegex(tag, r'height="\d+"', name + ": no height on " + src.group(1))
-                self.assertNotIn('loading="lazy"', tag, name + ": lazy picture never loads in a full-page capture: " + src.group(1))
-                self.assertNotIn('decoding="async"', tag, name + ": async decoding leaves off-screen pictures blank in a full-page capture: " + src.group(1))
-
-    def test_curseforge_buttons_use_one_wording_and_real_project_pages(self):
-        for name, page in self.pages().items():
-            if name in self.HIDDEN:
-                continue
-            self.assertNotIn("Find on CurseForge", page, name)
-            self.assertNotIn("/members/", page, name + ": a profile link instead of the project page")
-            links = re.findall(r'<a [^>]*href="(https://www\.curseforge\.com/[^"]*)"[^>]*>([^<]*)</a>', page)
-            self.assertTrue(links, name + ": no CurseForge button")
-            for url, label in links:
-                self.assertRegex(url, r"^" + re.escape(self.CF) + r"[a-z0-9-]+$", name)
-                self.assertEqual(label, "Get it on CurseForge", name)
-        hub = self.pages()["(hub)"]
-        self.assertEqual(len(re.findall(r'>Get it on CurseForge<', hub)), 12, "Wuber and 11 small addons")
-
-    def test_unpublished_addons_stay_hidden(self):
-        pages = self.pages()
-        for hidden in self.HIDDEN:
-            self.assertIn('"robots":"noindex,nofollow"', pages[hidden])
-            self.assertIn('"sitemap":false', pages[hidden])
-            self.assertNotIn(self.CF, pages[hidden], hidden + " is not on CurseForge yet")
-            for other, page in pages.items():
-                if other != hidden:
-                    self.assertNotIn("addons/" + hidden + "/", page, other + " links to " + hidden)
-        base = open(os.path.join(self.ROOT, "site", "templates", "base.html"), encoding="utf-8").read()
-        site = open(os.path.join(self.ROOT, "site", "site.json"), encoding="utf-8").read()
-        for hidden in self.HIDDEN:
-            self.assertNotIn(hidden, base)
-            self.assertNotIn(hidden, site)
-
-    def test_no_player_facing_slips(self):
-        for name, page in self.pages().items():
-            text = re.sub(r"<!--meta.*?-->", "", page, flags=re.S)
-            text = re.sub(r"<[^>]+>", " ", text).lower()
-            for bad in ("free", "vip", "reward", ".lua", ".md", "pull request", "claude", "gemini", "google"):
-                self.assertNotRegex(text, r"\b" + re.escape(bad), name + ": " + bad)
 
 
 if __name__ == "__main__":

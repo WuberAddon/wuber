@@ -355,13 +355,52 @@ def _http_text(url, headers=None, timeout=10):
         return r.read().decode("utf-8", errors="replace")
 
 
+CF_PROJECT_ID = 1813140
+
+
+def curseforge_downloads():
+    """CurseForge's total for the Wuber project: the official API first (key from CF_API_KEY, never printed), then cfwidget.
+    Returns 0 when neither answers. Logs which source answered."""
+    key = (os.environ.get("CF_API_KEY") or "").strip()
+    if key:
+        try:
+            data = json.loads(_http_text("https://api.curseforge.com/v1/mods/%d" % CF_PROJECT_ID, {"x-api-key": key, "Accept": "application/json"}))
+            n = int((data.get("data") or {}).get("downloadCount") or 0)
+            if n > 0:
+                print("build-site: CurseForge count from the official API")
+                return n
+            print("build-site: CurseForge official API gave no count")
+        except Exception as e:
+            print("build-site: CurseForge official API skipped (%s)" % type(e).__name__)
+    else:
+        print("build-site: CurseForge official API skipped (no key)")
+    try:
+        n = int((json.loads(_http_text("https://api.cfwidget.com/%d" % CF_PROJECT_ID)).get("downloads") or {}).get("total") or 0)
+        if n > 0:
+            print("build-site: CurseForge count from cfwidget")
+            return n
+    except Exception as e:
+        print("build-site: CurseForge cfwidget skipped (%s)" % e)
+    return 0
+
+
+def live_downloads(cfg):
+    """The total the live site shows now (its Downloads link's label), the last good number; 0 if it cannot be read."""
+    try:
+        if not cfg.get("base_url"):
+            return 0
+        page = _http_text(cfg["base_url"])
+        m = re.search(r'aria-label="([\d,]+) Downloads across', page)
+        return int(m.group(1).replace(",", "")) if m else 0
+    except Exception as e:
+        print("build-site: live count not read (%s)" % e)
+        return 0
+
+
 def fetch_downloads(cfg):
     """Fetch live download counts (CurseForge + Wago + GitHub) and upgrade WowUp link if indexed."""
     cf_dl = wago_dl = gh_dl = 0
-    try:
-        cf_dl = int((json.loads(_http_text("https://api.cfwidget.com/1813140")).get("downloads") or {}).get("total") or 0)
-    except Exception as e:
-        print("build-site: CurseForge count skipped (%s)" % e)
+    cf_dl = curseforge_downloads()
     try:
         page = _http_text(cfg["wago"])
         m = re.search(r'<script[^>]*data-page="app"[^>]*>(.*?)</script>', page, re.S)
@@ -407,8 +446,11 @@ def fetch_downloads(cfg):
     except Exception as e:
         print("build-site: WowUp Hub lookup skipped (%s)" % e)
     fallback = int(cfg.get("downloads_fallback") or 0)
-    total = max(cf_dl + wago_dl + gh_dl, fallback)
-    print("build-site: downloads=%s (cf=%d wago=%d gh=%d)" % (f"{total:,}", cf_dl, wago_dl, gh_dl))
+    fresh = cf_dl + wago_dl + gh_dl
+    last_good = live_downloads(cfg)
+    # a source that fails must never make the counter go down: keep the best of the new total, the live page and the fallback
+    total = max(fresh, last_good, fallback)
+    print("build-site: downloads=%s (cf=%d wago=%d gh=%d live=%d)" % (f"{total:,}", cf_dl, wago_dl, gh_dl, last_good))
     return f"{total:,}"
 
 
@@ -637,8 +679,7 @@ def main(argv):
             write(os.path.join(out, meta["path"], "index.html"), redirect_page(meta, cfg))
             continue
         write(os.path.join(out, meta["path"], "index.html"), render(meta, cfg, tpl))
-        if meta.get("sitemap", True) and "noindex" not in meta.get("robots", ""):
-            sitemap.append((base + meta["path"], meta["modified"], meta.get("priority", "0.6")))
+        sitemap.append((base + meta["path"], meta["modified"], meta.get("priority", "0.6")))
     sitemap.sort(key=lambda x: (x[0] != base, x[0]))
     write(os.path.join(out, "sitemap.xml"), '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n%s\n</urlset>\n' % "\n".join(
         "  <url><loc>%s</loc><lastmod>%s</lastmod><priority>%s</priority></url>" % (html.escape(u), d, pr) for u, d, pr in sitemap))
