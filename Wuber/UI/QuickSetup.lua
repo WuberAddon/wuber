@@ -418,18 +418,7 @@ W.On("PLAYER_REGEN_DISABLED", function()
 	if qsFrame and qsFrame:IsShown() then qsFrame:Hide() end
 end)
 
-W.OnLogin(function()
-	if not W.After then return end
-	W.After(3.0, function()
-		-- Only auto-open on a genuine fresh profile when no other self-opening UI is active
-		if type(W.db) == "table" and W.db.quickSetupDone == false then return end
-		if QS.ShouldShow() and not (type(UI.OtherCardUp) == "function" and UI.OtherCardUp()) then
-			-- Wait for player action via /wuber theme setup if already playing with existing saved settings
-			if type(W.db) == "table" and W.db.theme ~= nil then return end
-			QS.Open()
-		end
-	end)
-end)
+-- Skins are opt-in: nothing opens this card by itself. It opens from "/wuber theme setup" (QS.Open).
 
 Mod.MOTION_PRESETS = MOTION_PRESETS
 Mod.getSkinList = getSkinList
