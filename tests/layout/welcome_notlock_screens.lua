@@ -48,6 +48,19 @@ function X.install(L, W)
 			local v = type(d.ui) == "table" and d.ui.welcome
 			if not (v and v.IsVisible and v:IsVisible()) then return "welcome card did not show" end
 			if not (v.sub and v.sub.IsVisible and v.sub:IsVisible()) then return "welcome line did not show" end
+			-- the words and the What you need card end at least 8 px above the main button (Set up driving), the room
+			-- the welcome's own layout keeps there, and the logo stays whole at 88 px (Russian's longer lines came close)
+			local function num(f, m) local ok, x = pcall(f[m], f) return ok and tonumber(x) or nil end
+			if v.need and v.go and v.need:IsVisible() and v.go:IsVisible() then
+				local nb, gt = num(v.need, "GetBottom"), num(v.go, "GetTop")
+				if nb and gt and nb < gt + 8 then
+					return ("welcome words end %d px above the main button (want 8 or more)"):format(math.floor(nb - gt))
+				end
+			end
+			if v.art and v.art:IsVisible() then
+				local ah = num(v.art, "GetHeight")
+				if ah and ah < 88 then return ("welcome logo drawn at %d px, not its whole 88"):format(math.floor(ah)) end
+			end
 			return true
 		end,
 	}
