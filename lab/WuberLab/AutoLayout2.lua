@@ -4281,7 +4281,7 @@ screen({ id = "sheet_falselead_menu", side = "driver",
 
 ---------------------------------------------------------------------------
 -- tests/layout/guild_house_screens.lua (2.8.2 "Guild rides on the house"): confirm_guild, tracker_guild, console_guild,
--- trips_guild, pay_guild, pay_guild_baller. The guild check, the demo ride's and rider's fields and the newest trip are
+-- trips_guild, settings_guild_seen, pay_guild, pay_guild_baller. The guild check, the demo ride's and rider's fields and the newest trip are
 -- shot stubs, put back at the next reset; nothing is sent. Each row checks its own words, as the layout scene does.
 ---------------------------------------------------------------------------
 
@@ -4376,6 +4376,47 @@ do
 			if not (row and row.price and row.price:GetText() == w.L["On the house"]) then
 				return "the newest trip's price reads: " .. tostring(row and row.price and row.price:GetText())
 			end
+			return true
+		end })
+
+	-- Settings, Driving: "What riders see about you" with guild rides on the house on; its guild line is drawn as the
+	-- block's last sentence (the row joins its sentences), so the check looks for it as part of a longer text
+	local function drawnPart(text)
+		local root = rawget(_G, "UIParent")
+		if type(root) ~= "table" or type(root.GetChildren) ~= "function" then return nil end
+		local seen = {}
+		local function walk(f, depth)
+			if depth > 30 or seen[f] then return false end
+			seen[f] = true
+			if type(f.GetRegions) == "function" then
+				for _, r in ipairs({ f:GetRegions() }) do
+					local t = type(r.GetText) == "function" and r:GetText()
+					if type(t) == "string" and t:find(text, 1, true) and (type(r.IsVisible) ~= "function" or r:IsVisible()) then return true end
+				end
+			end
+			if type(f.GetChildren) == "function" then
+				for _, ch in ipairs({ f:GetChildren() }) do if walk(ch, depth + 1) then return true end end
+			end
+			return false
+		end
+		return walk(root, 0)
+	end
+	screen({ id = "settings_guild_seen", side = "settings", unfold = true,
+		title = "Settings: Driving, what riders see about you with guild rides on the house on (2.8.2)",
+		need = gate("guild rides on the house (Drive.opts, the tour's settings)", function(W)
+			return type(W.Drive) == "table" and type(W.Drive.opts) == "function" and haveTour("settings")
+		end),
+		run = function(w)
+			local r = runOf("settings")(w)
+			if r ~= true then return r end
+			local o = w.Drive.opts()
+			if type(o) ~= "table" then return "no driving options" end
+			if shotStub(o, "guildHouse", true) == false then return "no shot stub (L.PhotoKit)" end
+			if type(L.PhotoOpenSetting) ~= "function" then return "no L.PhotoOpenSetting" end
+			r = L.PhotoOpenSetting(w.UI, mod(w, "UI.Settings.Panel"), w.L["What riders see about you"])
+			if r ~= true then return r end
+			local line = w.L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."]
+			if drawnPart(line) == false then return "the guild line is not in the privacy block" end
 			return true
 		end })
 
