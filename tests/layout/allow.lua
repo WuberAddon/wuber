@@ -102,6 +102,12 @@ local LIST = {
 	{ kind = "words", screen = "^confirm_guild/", known = "63 words today, budget 40: confirm/ with a guild driver (2.8.2), the same card; waits for confirm's rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^gold_", reason = "time is gold (2.7.0): the fly-then-ride figures, the saving, its worth, the gold per minute, the verdict and the player's rate are all asked for, as in the approved wireframe" },
 	{ kind = "words", screen = "^confirm_avg", known = "99 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
+	-- (2.9.0) GLOW UP, the rider's scenes (tests/layout/glow_up_rider_screens.lua)
+	{ kind = "words", screen = "^confirm_glow/", known = "as confirm/ (53-54 words today, budget 40): the request card waits for its rewrite (the word rule, plan 3); the GLOW UP badge itself adds no word" },
+	-- (2.9.0) GLOW UP, the driver's and settings scenes (tests/layout/glow_up_screens.lua)
+	{ kind = "words", screen = "^settings_glow/", reason = "(2.9.0) the Settings page with the two GLOW UP rows under the two BALLER shades rows (brief section 7): the rows' words are the brief's, and Settings pages are counted whole" },
+	{ kind = "words", screen = "^console_glow/", reason = "(2.9.0) the Drive console with the GLOW UP chip's tooltip open (the whole meter, brief section 7): the tooltip's lines are counted with the console's words" },
+	{ kind = "words", screen = "^done_glow/", reason = "(2.9.0) the GLOW UP row under the thank-you card is the brief's (section 5): its one line (\"Your tip took Mia to GLOWING\", 6 words) takes done_paid's 39 words to 45" },
 	{ kind = "words", screen = "^confirm_dial", known = "123 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^confirm_usual_", known = "140 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^console_open/", known = "125 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
@@ -205,7 +211,7 @@ local LIST = {
 	{ kind = "clipped", screen = "^home_eats_order/", key = "^Shop%.lua:%d+%(Tokens%.lua%) ", detail = "view Home%.lua:%d+ Frame", reason = "the Wuber Eats order screen in Ride home's scrolled list: the list brings Order into view, and a line above or under it can lie across the list's edge (the edge fades) as in any scrolled list; whole once scrolled" },
 	{ kind = "words", screen = "^settings_guild_seen/", reason = "(2.8.2) Settings > Driving opened at What riders see about you with Guild rides on the house on (tests/layout/guild_house_screens.lua): the privacy block says in full what others can see, about 220 words that are never shortened, so the shot is 273 folded and 292 unfolded against 70 and 120; the same page as settings_driving, which waits for the Settings rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^settings_helper_outdated/unfolded", reason = "Settings > Driving scrolled to List me with the outdated Wuber Helper line (2.6.4 step 07h, maintainer yes 11 Dec 2026): 125 words against 120; waits for the Settings rewrite (the word rule, plan 3)" },
-	{ kind = "words", screen = "^home_helper_elsewhere", reason = "(2.8.2) Rider home with the phone's signal tip up, the Wuber Helper's list for another realm type or side (tests/layout/helper_elsewhere_screens.lua): the folded home alone is 57 words, the tip adds about 47 (deDE 106 and 115 in all, budget 70). Hover text is read on demand, one tip at a time, as the tip_ scenes" },
+	{ kind = "words", screen = "^home_helper_[en]", reason = "(2.8.2; 2.9.0 home_helper_nolist) Rider home with the phone's signal tip up, the Wuber Helper's list for another realm type or side (tests/layout/helper_elsewhere_screens.lua): the folded home alone is 57 words, the tip adds about 47 (deDE 106 and 115 in all, budget 70). Hover text is read on demand, one tip at a time, as the tip_ scenes" },
 	{ kind = "words", screen = "^pioneer_credits", reason = "the Settings Pioneer credits page (pioneer_credits and pioneer_credits_one, 2.6.4 step 04c, maintainer's yes of 11 Dec): waits for its rewrite (the word rule, plan 3)" },
 }
 -- (language simulation) the known problems of the languages pass: tests/layout/allow_languages.lua, entries with locale = "xxYY"

@@ -243,6 +243,13 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | home_eats_order | AutoLayout2.lua | folded+unfolded |
 | baller_stack | AutoLayout2.lua | folded |
 | tip_baller_shades | AutoLayout2.lua | folded |
+| pay_glow | AutoLayout2.lua | folded |
+| pay_glow_baller | AutoLayout2.lua | folded |
+| done_glow | AutoLayout2.lua | folded |
+| home_glow_rows | AutoLayout2.lua | folded+unfolded |
+| confirm_glow | AutoLayout2.lua | folded+unfolded |
+| settings_glow | AutoLayout2.lua | folded+unfolded |
+| console_glow | AutoLayout2.lua | folded+unfolded |
 | console_yd_first | AutoLayout2.lua | folded |
 | settings_helper_outdated | AutoLayout2.lua | unfolded |
 | sheet_falselead_menu | AutoLayout2.lua | folded+unfolded |

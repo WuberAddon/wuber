@@ -49,6 +49,8 @@ local META = {
 		{ key = "nameplates", label = "Turn on friendly nameplates", sec = "sound", adv = false },
 		{ key = "ballerShades", label = "Show my BALLER shades", sec = "riding", adv = false }, -- (2.8.1) on by default; 2.8.2: Riding
 		{ key = "ballerOthers", label = "Show shades on other players", sec = "riding", adv = false }, -- (2.8.2) on by default
+		{ key = "glowMine", label = "Show my GLOW UP", sec = "riding", adv = false }, -- (2.9.0) on by default
+		{ key = "glowOthers", label = "Show GLOW UP on other players", sec = "riding", adv = false }, -- (2.9.0) on by default
 		{ key = "driverSounds", label = "Driver sounds", sec = "sound", adv = false },
 		{ key = "streamHide", label = "Streaming: hide names", sec = "window", adv = false }, -- (2.7.1) off by default
 		{ key = "streamMark", label = "Streaming: login cover marker", sec = "window", adv = false }, -- (2.7.2) off by default; clicked in google_b2_settings_probe_test.lua

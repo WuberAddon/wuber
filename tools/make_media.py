@@ -18,6 +18,8 @@ own colours. Everything is drawn 8x larger and scaled down, so the edges are smo
                                          # the gold rank's flat marks in gold: Media/portal_gold.tga (the map pin's mark),
                                          # Media/fx/milestone_gold.tga (the milestone pop) and Media/fx/marks_gold.tga
                                          # (the badges, the rank medals and the milestone tile)
+    python tools/make_media.py --glowup [--preview PNG]
+                                         # 2.9.0 GLOW UP: Media/fx/glow_ui.tga, the screens' 256 x 64 atlas (cells: GLOW_CELLS)
 """
 import math
 import os
@@ -3390,6 +3392,162 @@ def baller_main():
     return 0
 
 
+# ---------------------------------------------------------------------------
+# 2.9.0 GLOW UP: the screens' small atlas, Media/fx/glow_ui.tga (W.GLOW.TEX), 256 x 64
+#
+#     python tools/make_media.py --glowup
+#
+# The over-head art (five gold stars, beam, aura, sparks, the SUPERNOVA sheet, starburst, tier-up burst)
+# is the painted sheets in Media/fx/glow_up/ (W.GLOW.ART; FX.Nameplates GL.SHEETS). This atlas holds only the flat
+# pictures the screens draw; the gold taxi roof light is gone (the maintainer, 19 Dec 2026): every tier is five stars.
+# The cells (atlas pixels x, y, w, h; FX.GLOW_CELLS in Wuber/FX/Moments.lua holds the same numbers, and
+# FX.GlowBadge / FX.GlowSign are the only callers' way in):
+#   sign_off 0,0,64,32   sign_lit 64,0,64,32   sign_baller 128,0,64,32   the rider's sign: five stars in a gentle arc
+#                        (off: dark, only inside windows; lit: gold; baller: white-gold, SUPERNOVA too)
+#   badge1..4 0,32 / 32,32 / 64,32 / 96,32, 32 x 32 each: the five stars as a little crown, plus the beam from tier 2,
+#                        the amber arc from tier 3, white-gold stars and a violet spark from tier 4
+#   chevron 192,0,32,16  the pay card's small up arrow (white: tinted in code)
+# Flat look: solid fills, one dark outline, a light top edge; drawn SS x larger and scaled down.
+# ---------------------------------------------------------------------------
+
+GLOW_CELLS = {
+    "sign_off": (0, 0, 64, 32), "sign_lit": (64, 0, 64, 32), "sign_baller": (128, 0, 64, 32),
+    "badge1": (0, 32, 32, 32), "badge2": (32, 32, 32, 32), "badge3": (64, 32, 32, 32), "badge4": (96, 32, 32, 32),
+    "chevron": (192, 0, 32, 16),
+}
+GLOW_INK = (0x2A, 0x20, 0x12, 255)          # the outline (a dark brown-black)
+GLOW_BODY = {
+    "off": ((0x6A, 0x6A, 0x72), (0x3C, 0x3C, 0x44)),
+    "lit": ((0xFF, 0xE6, 0x8A), (0xE8, 0xA8, 0x24)),
+    "baller": ((0xFF, 0xFF, 0xFF), (0xFF, 0xE2, 0x98)),
+}  # top, bottom
+GLOW_GOLD = (0xF9, 0xC5, 0x3E)
+GLOW_AMBER = (0xFF, 0x9F, 0x2E)
+GLOW_VIOLET = (0xA9, 0x74, 0xF5)
+
+
+def _g_big(w, h):
+    return Image.new("RGBA", (w * SS, h * SS), (0, 0, 0, 0))
+
+
+def _g_pts(pts):
+    return [(S(x), S(y)) for x, y in pts]
+
+
+def _g_fill(img, mask, top, bottom, y0, y1):
+    """Paints mask (L, img's size) on img with a vertical gradient from top (at y0) to bottom (at y1), cell px."""
+    w, h = img.size
+    grad = Image.new("RGBA", (w, h))
+    gd = ImageDraw.Draw(grad)
+    for y in range(h):
+        t = min(1.0, max(0.0, (y / float(SS) - y0) / float(max(0.01, y1 - y0))))
+        gd.line([(0, y), (w, y)], fill=tuple(int(round(top[i] + (bottom[i] - top[i]) * t)) for i in range(3)) + (255,))
+    img.alpha_composite(Image.composite(grad, Image.new("RGBA", (w, h), (0, 0, 0, 0)), mask))
+
+
+def _g_shape(img, pts):
+    m = Image.new("L", img.size, 0)
+    ImageDraw.Draw(m).polygon(_g_pts(pts), fill=255)
+    return m
+
+
+def _g_down(big, w, h, colour=True):
+    small = big.resize((w, h), Image.LANCZOS)
+    if not colour:
+        out = Image.new("RGBA", (w, h), (255, 255, 255, 0))
+        out.putalpha(small.getchannel("A"))
+        return out
+    return small
+
+
+def _g_dot(d, cx, cy, r, fill, ink=GLOW_INK, ow=0.6):
+    disc(d, cx, cy, r + ow, ink)
+    disc(d, cx, cy, r, fill)
+
+
+def _g_star(img, cx, cy, r, state, ow=1.0):
+    """One five-pointed star on img (an SS canvas), centred on cx, cy (cell px), outer radius r: the dark outline, the
+    body in the state's gradient, a light top edge."""
+    top, bottom = GLOW_BODY[state]
+    om = _g_shape(img, star_points(cx, cy, r + ow, (r + ow) * 0.46))
+    img.alpha_composite(Image.composite(Image.new("RGBA", img.size, GLOW_INK), Image.new("RGBA", img.size, (0, 0, 0, 0)), om))
+    _g_fill(img, _g_shape(img, star_points(cx, cy, r, r * 0.46)), top, bottom, cy - r, cy + r * 0.8)
+    d = ImageDraw.Draw(img)
+    d.line([S(cx - r * 0.16), S(cy - r * 0.62), S(cx), S(cy - r * 0.9)], fill=(255, 255, 255, 170), width=max(1, int(S(r * 0.12))))
+
+
+def _g_five(img, cx, cy, span, r, lift, state, ow=1.0):
+    """Five stars across span (cell px) centred on cx; the middle one lift px higher (a gentle arc)."""
+    for i in range(5):
+        k = (i - 2) / 2.0
+        _g_star(img, cx + k * span / 2.0, cy - lift * (1 - k * k), r, state, ow)
+
+
+def glow_sign(state):
+    img = _g_big(64, 32)
+    _g_five(img, 32, 19, 50, 6.4, 5, state, ow=1.1)
+    return bleed(_g_down(img, 64, 32))
+
+
+def glow_badge(tier):
+    img = _g_big(32, 32)
+    d = ImageDraw.Draw(img)
+    if tier >= 2:  # the beam into the sky
+        d.rectangle([S(14.6), S(0.5), S(17.4), S(13)], fill=GLOW_GOLD + (200,))
+    if tier >= 3:  # the amber arc under the crown
+        d.arc([S(3.5), S(9), S(28.5), S(31)], 20, 160, fill=GLOW_INK, width=int(S(3.0)))
+        d.arc([S(4.1), S(9.6), S(27.9), S(30.4)], 22, 158, fill=GLOW_AMBER + (255,), width=int(S(1.8)))
+    _g_five(img, 16, 19, 21, 3.6, 6, "baller" if tier >= 4 else "lit", ow=0.8)
+    if tier >= 4:  # a violet spark on each side
+        for x in (3.2, 28.8):
+            d.polygon(_g_pts(star_points(x, 8, 2.8, 0.9, n=4, rot=-90)), fill=GLOW_VIOLET + (255,))
+    return bleed(_g_down(img, 32, 32))
+
+
+def glow_chevron():
+    img = _g_big(32, 16)
+    thick_line(ImageDraw.Draw(img), [(5, 12.5), (16, 3.5), (27, 12.5)], 3.6, (255, 255, 255, 255))
+    return _g_down(img, 32, 16, colour=False)
+
+
+def glow_ui_atlas():
+    """Media/fx/glow_ui.tga: the screens' GLOW UP pictures in one 256 x 64 atlas (cells: GLOW_CELLS)."""
+    art = {
+        "sign_off": glow_sign("off"), "sign_lit": glow_sign("lit"), "sign_baller": glow_sign("baller"),
+        "badge1": glow_badge(1), "badge2": glow_badge(2), "badge3": glow_badge(3), "badge4": glow_badge(4),
+        "chevron": glow_chevron(),
+    }
+    sheet = Image.new("RGBA", (256, 64), (255, 255, 255, 0))
+    for name, (x, y, w, h) in GLOW_CELLS.items():
+        cell = art[name]
+        assert cell.size == (w, h), (name, cell.size)
+        sheet.paste(cell, (x, y))
+    return sheet
+
+
+GLOW_TEXTURES = [("fx/glow_ui", glow_ui_atlas)]
+
+
+def glowup_main(argv):
+    """python tools/make_media.py --glowup [--preview PNG]: writes and checks Media/fx/glow_ui.tga (and a 4x PNG for
+    people, on a dark and a light half)."""
+    for name, fn in GLOW_TEXTURES:
+        img = fn().convert("RGBA")
+        path = os.path.join(OUT, name + ".tga")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        write_tga(img, path)
+        print(check(name, img))
+        if argv[:1] == ["--preview"] and len(argv) > 1:
+            big = img.resize((img.size[0] * 2, img.size[1] * 2), Image.NEAREST)
+            bg = Image.new("RGBA", (big.size[0], big.size[1] * 2), (0x1B, 0x1B, 0x1F, 255))
+            bg.paste((0xEE, 0xEE, 0xF2, 255), (0, big.size[1], big.size[0], big.size[1] * 2))
+            bg.alpha_composite(big, (0, 0))
+            bg.alpha_composite(big, (0, big.size[1]))
+            bg.save(argv[1])
+            print("preview:", argv[1])
+    return 0
+
+
 TEXTURES = [
     ("rounded", rounded),
     ("rounded_edge", rounded_edge),  # 2.6.0: the flat cards' 1 px edge
@@ -3453,7 +3611,7 @@ TEXTURES = [
     ("chevron", chevron_glyph),
     ("click", click_glyph),  # the Clickers tab
     ("soulshard", soulshard),  # 2.6.0: the soul shard picture, design C (still; the turning sheet is Media/fx/soulshard)
-] + PHONE_TEXTURES + FLATFX_TEXTURES + GOLD_TEXTURES + BALLER_TEXTURES  # 2.6.0: the flat phone emblems and the flat effects; the gold marks; 2.8.1: BALLER MODE
+] + PHONE_TEXTURES + FLATFX_TEXTURES + GOLD_TEXTURES + BALLER_TEXTURES + GLOW_TEXTURES  # 2.6.0: the flat phone emblems and the flat effects; the gold marks; 2.8.1: BALLER MODE
 
 
 def fonts():
@@ -3497,6 +3655,8 @@ def main():
         return gold_marks_main(sys.argv[2:])
     if sys.argv[1:2] == ["--baller"]:
         return baller_main()
+    if sys.argv[1:2] == ["--glowup"]:
+        return glowup_main(sys.argv[2:])
     only = set(sys.argv[1:])
     if not only:
         print("fonts:", ", ".join(fonts()) or "none")

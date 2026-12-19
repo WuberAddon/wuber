@@ -284,6 +284,10 @@ local PROBES = {
 		get = function(W) return W.db.ballerShades ~= false end },
 	{ key = "ballerOthers", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.ballerOthers ~= false end },
+	{ key = "glowMine", sec = "riding", adv = false, kind = "toggle", -- (2.9.0) GLOW UP
+		get = function(W) return W.db.glowMine ~= false end },
+	{ key = "glowOthers", sec = "riding", adv = false, kind = "toggle",
+		get = function(W) return W.db.glowOthers ~= false end },
 	{ key = "nameplates", sec = "sound", adv = false,
 		skip = "game CVar button: turns on WoW friendly nameplates CVar, not a Wuber saved setting" },
 

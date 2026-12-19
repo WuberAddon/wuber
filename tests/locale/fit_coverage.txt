@@ -2,7 +2,7 @@
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
 # WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 4290 keys in all.
-count	1830
+count	1832
 drawn	"Did someone order a spark?"
 drawn	"Going my way?"
 drawn	"Zap! Going up!"
@@ -396,6 +396,7 @@ drawn	Forget
 drawn	Founder (automatic)
 drawn	Founder (automatic): the crown shows on your card.
 drawn	Full
+drawn	GLOWING
 drawn	Gift ride
 drawn	Gifted
 drawn	Gifted %s
@@ -610,6 +611,7 @@ drawn	Open for a while to see what you make an hour.
 drawn	Open my shift
 drawn	Open needs 2 others in your group to click the portal: invite them from Crew.
 drawn	Open the Group Finder, go to List yourself, choose the Custom category, pick a Playstyle, click the Note box and type the note below by hand, then List me.
+drawn	Open the Helper from its icon by your clock, tick this character, then type /reload.
 drawn	Open up
 drawn	Open · waiting for riders
 drawn	Opening rift... %s/%s clickers tapped
@@ -763,11 +765,13 @@ drawn	Share
 drawn	Share customer notes with this window and see the chat requests it hears. Only mark your own characters.
 drawn	Shift complete
 drawn	Shift-right-click a rider to block them. Riders who leave without paying are not blocked by themselves: that switch is off in Settings.
+drawn	Show GLOW UP on other players
 drawn	Show Gold Aviator Shades above your head after going BALLER MODE.
 drawn	Show a tip
 drawn	Show drivers' notes
 drawn	Show me
 drawn	Show my BALLER shades
+drawn	Show my GLOW UP
 drawn	Show my claim
 drawn	Show my week
 drawn	Show ride passphrase
@@ -984,6 +988,7 @@ drawn	Wuber Eats and its gnome courier: Order water or Order food from a Mage.
 drawn	Wuber Eats has a gnome courier: press Order water or Order food, and a Mage brings it to you.
 drawn	Wuber Eats now works in Simple mode too, and Mages who are Away are paused.
 drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee.
+drawn	Wuber Helper is installed, but no character is ticked in it.
 drawn	Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet.
 drawn	Wuber Helper is running, but its list is for %s; this character is %s.
 drawn	Wuber can show the %d you lack and who summons there.
