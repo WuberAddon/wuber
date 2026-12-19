@@ -4816,8 +4816,8 @@ L["Wuber Helper is running, but its list is for %s; this character is %s."] = "O
 L["Change it in the Helper, then type /reload."] = "Mude isso no Helper e depois digite /reload."
 L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "O Wuber Helper está rodando, mas a lista dele é para %s, e o Wuber ainda não sabe o tipo de reino deste personagem."
 L["Pick your realm type in Settings, or change it in the Helper."] = "Escolha seu tipo de reino nas Configurações ou mude no Helper."
-L["Wuber Helper is installed, but has no driver list for this character yet."] = "O Wuber Helper está instalado, mas ainda não tem lista de motoristas para este personagem."
-L["Open it from its icon by your clock, tick this character, then type /reload."] = "Abra-o pelo ícone perto do relógio, marque este personagem e digite /reload."
+L["Wuber Helper is installed, but no character is ticked in it."] = "O Wuber Helper está instalado, mas nenhum personagem está marcado nele."
+L["Open the Helper from its icon by your clock, tick this character, then type /reload."] = "Abra o Helper pelo ícone perto do relógio, marque este personagem e digite /reload."
 L["Which server type are you on?"] = "Em que tipo de servidor você joga?"
 L["The game doesn't say on this server. Tap it once and Wuber remembers it here."] = "O jogo não informa neste servidor. Toque uma vez e o Wuber vai lembrar aqui."
 L["Alerts in battlegrounds"] = "Alertas em campos de batalha"
@@ -4845,6 +4845,8 @@ L["BALLER shades last 3 days, show over your own head, and every Wuber player ne
 L["Drivers get alerts in battlegrounds, guild rides on the house, whisper choices and a way to dismiss false leads."] = "Motoristas ganham alertas em campos de batalha, corridas da guilda por conta da casa, escolhas de sussurro e um jeito de descartar pistas falsas."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Wuber Helper is installed, but has no driver list for this character yet."] = "O Wuber Helper está instalado, mas ainda não tem lista de motoristas para este personagem."
+-- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Abra-o pelo ícone perto do relógio, marque este personagem e digite /reload."
 -- L["BALLER MODE shades over head"] = "Óculos do MODO BALLER sobre a cabeça"
 -- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Mostra os óculos aviador dourados acima da sua cabeça após ativar o MODO BALLER."
 -- L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Ativado: os óculos aviador dourados aparecem acima da sua cabeça durante uma corrida em MODO BALLER e por 10 minutos depois. Desativado: oculta os óculos sobre sua própria cabeça."

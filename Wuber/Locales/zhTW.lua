@@ -4808,8 +4808,8 @@ L["Wuber Helper is running, but its list is for %s; this character is %s."] = "W
 L["Change it in the Helper, then type /reload."] = "請在 Helper 中修改，然後輸入 /reload。"
 L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "Wuber Helper 正在執行，但它的清單是 %s 的，而 Wuber 還不知道此角色的伺服器類型。"
 L["Pick your realm type in Settings, or change it in the Helper."] = "請在設定中選擇伺服器類型，或在 Helper 中修改。"
-L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安裝，但還沒有此角色的司機清單。"
-L["Open it from its icon by your clock, tick this character, then type /reload."] = "請透過時鐘旁的圖示開啟它，勾選此角色，然後輸入 /reload。"
+L["Wuber Helper is installed, but no character is ticked in it."] = "Wuber Helper 已安裝，但其中沒有勾選任何角色。"
+L["Open the Helper from its icon by your clock, tick this character, then type /reload."] = "請透過時鐘旁的圖示開啟 Helper，勾選此角色，然後輸入 /reload。"
 L["Which server type are you on?"] = "你在哪種伺服器類型上？"
 L["The game doesn't say on this server. Tap it once and Wuber remembers it here."] = "遊戲在此伺服器上不顯示類型。點一次，Wuber 就會在這裡記住。"
 L["Alerts in battlegrounds"] = "戰場中的提醒"
@@ -4837,6 +4837,8 @@ L["BALLER shades last 3 days, show over your own head, and every Wuber player ne
 L["Drivers get alerts in battlegrounds, guild rides on the house, whisper choices and a way to dismiss false leads."] = "司機可在戰場中收到提醒，可請公會成員乘車，可選擇密語對象，還能清除誤判的線索。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安裝，但還沒有此角色的司機清單。"
+-- L["Open it from its icon by your clock, tick this character, then type /reload."] = "請透過時鐘旁的圖示開啟它，勾選此角色，然後輸入 /reload。"
 -- L["BALLER MODE shades over head"] = "頭頂 BALLER 模式墨鏡"
 -- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "開啟 BALLER 模式後在你頭頂顯示金色飛行員墨鏡。"
 -- L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "開啟：在 BALLER 模式搭乘期間以及之後 10 分鐘內，頭頂會顯示金色飛行員墨鏡。關閉：隱藏你自己頭頂的墨鏡。"

@@ -4808,8 +4808,8 @@ L["Wuber Helper is running, but its list is for %s; this character is %s."] = "W
 L["Change it in the Helper, then type /reload."] = "Helper에서 바꾼 다음 /reload를 입력하세요."
 L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "Wuber Helper가 실행 중이지만 목록은 %s용이며, Wuber는 아직 이 캐릭터의 서버 유형을 모릅니다."
 L["Pick your realm type in Settings, or change it in the Helper."] = "설정에서 서버 유형을 고르거나 Helper에서 바꾸세요."
-L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
-L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."
+L["Wuber Helper is installed, but no character is ticked in it."] = "Wuber Helper가 설치되어 있지만 체크된 캐릭터가 없습니다."
+L["Open the Helper from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 Helper를 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."
 L["Which server type are you on?"] = "어떤 서버 유형에서 플레이하나요?"
 L["The game doesn't say on this server. Tap it once and Wuber remembers it here."] = "이 서버에서는 게임이 알려주지 않습니다. 한 번만 누르면 Wuber가 여기서 기억합니다."
 L["Alerts in battlegrounds"] = "전장 알림"
@@ -4837,6 +4837,8 @@ L["BALLER shades last 3 days, show over your own head, and every Wuber player ne
 L["Drivers get alerts in battlegrounds, guild rides on the house, whisper choices and a way to dismiss false leads."] = "운전자는 전장 알림, 길드원 탑승 요금 면제, 귓속말 선택, 잘못된 단서를 지우는 기능을 쓸 수 있습니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
+-- L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."
 -- L["BALLER MODE shades over head"] = "머리 위 BALLER 모드 선글라스"
 -- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "BALLER 모드 사용 후 머리 위에 황금 조종사 선글라스를 표시합니다."
 -- L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "켜기: BALLER 모드 탑승 중과 이후 10분 동안 머리 위에 황금 조종사 선글라스가 나타납니다. 끄기: 내 머리 위의 선글라스를 숨깁니다."
