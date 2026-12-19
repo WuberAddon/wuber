@@ -48,7 +48,7 @@
 -- Drive tab's slot by absolute coordinates (UI.SyncSecure's way), floating elsewhere at its
 -- saved place. Docking and undocking happen only out of combat.
 
-local ADDON, W = ...
+local _, W = ...
 local Mod = W.Module("Drive.Cast", {})
 W.Drive = W.Drive or {}
 local DR = W.Drive

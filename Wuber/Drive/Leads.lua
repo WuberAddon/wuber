@@ -297,6 +297,7 @@ function DR.Heard(fromKey, name, kind, text)
 	if DR.NeverRider and DR.NeverRider(k) then return false end
 	if DR.ServeHold and DR.ServeHold(k) then return false end
 	if type(W.drivers) == "table" and W.drivers[k] then return false end
+	if DR.FalseLead and DR.FalseLead(name, text) then return false end -- (#1131) marked a false lead in this window
 
 	local c = type(DR.customers) == "table" and DR.customers[k] or nil
 	if c then

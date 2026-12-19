@@ -90,10 +90,15 @@ local PROBES = {
 		get = function(W) return W.db.advertOnline ~= false end },
 	{ key = "badges", sec = "driving", adv = false, kind = "badges",
 		get = function(W) local ch = W.Char(); return ch and ch.badge or "" end },
+	{ key = "drive.guildHouse", sec = "driving", adv = false, kind = "toggle", -- (2.8.2) off by default
+		get = function(W) return W.Drive.opts().guildHouse == true end },
 	{ key = "drive.key", sec = "driving", adv = false, kind = "key",
 		get = function(W) local b = W.db.drive and W.db.drive.button; return b and b.key or nil end },
 	{ key = "ridersWaiting", sec = "driving", adv = false, kind = "toggle",
 		get = function(W) return W.db.ridersWaiting ~= false end },
+	-- (2.8.2) Alerts in battlegrounds, off by default
+	{ key = "bgAlerts", sec = "driving", adv = false, kind = "toggle",
+		get = function(W) return W.db.bgAlerts == true end },
 
 	-- Driving (Advanced)
 	{ key = "drive.autoPublic", sec = "driving", adv = true, kind = "toggle", confirm = "Yes",
@@ -184,6 +189,10 @@ local PROBES = {
 			if o.autoBlock ~= true then return "off" end
 			return o.tellBlocked == true and "tell" or "quiet"
 		end },
+	{ key = "drive.busyWhisper", sec = "driving", adv = true, kind = "segmented", alt = "none",
+		get = function(W) return W.Drive.WhisperChoice("busyWhisper") end },
+	{ key = "drive.mailWhisper", sec = "driving", adv = true, kind = "segmented", alt = "wuber",
+		get = function(W) return W.Drive.WhisperChoice("mailWhisper") end },
 	{ key = "drive.lowShards", sec = "driving", adv = true, kind = "slider", alt = 6,
 		get = function(W) return W.Drive.opts().lowShards or 3 end,
 		shown = function(ctl) return ctl.value end,
@@ -266,8 +275,10 @@ local PROBES = {
 		get = function(W) return W.db.reduceMotion == true end },
 	{ key = "plates", sec = "sound", adv = false, kind = "toggle",
 		get = function(W) return W.db.plates ~= false and W.db.emblems ~= false end },
-	{ key = "ballerShades", sec = "sound", adv = false, kind = "toggle",
+	{ key = "ballerShades", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.ballerShades ~= false end },
+	{ key = "ballerOthers", sec = "riding", adv = false, kind = "toggle",
+		get = function(W) return W.db.ballerOthers ~= false end },
 	{ key = "nameplates", sec = "sound", adv = false,
 		skip = "game CVar button: turns on WoW friendly nameplates CVar, not a Wuber saved setting" },
 

@@ -2,7 +2,7 @@
 -- Purpose: the driver's customer book (round 9, Y1 and Y3): one note per rider, the Gifted stamp and the
 --   "Get Wuber" stamp, the facts the earnings log already has (rides, last ride, last place), and the
 --   book's sync between this driver's OWN crew windows (addon whispers to trusted crew members only).
--- API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CanGift, DR.GiftRide, DR.CustomerFacts, DR.Customers, DR.GetAppState,
+-- API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CanGift, DR.GiftRide, DR.GuildHouseRide, DR.GuildHouseLabel (2.8.2), DR.CustomerFacts, DR.Customers, DR.GetAppState,
 --   DR.ServeHold, DR.SetServeHold, DR.OopsHold, DR.OopsMigrate, DR.LiftOopsHold, DR.OwesFare, DR.HasWuber, DR.AskGetApp, DR.GetAppOwed, DR.GetAppSent, DR.BookShareOn, DR.BookOwn, DR.SetBookOwn, DR.BookPeers,
 --   DR.BookHeard, DR.BookTick, DR.BookBacklog, DR.Regulars, DR.SetRegulars, DR.SetRegularsPart, DR.RegularPrice
 -- Internals: book, ensure, touch, apply, newer, recordMessages, parts, pump (the sync's own paced queue),
@@ -620,6 +620,37 @@ function DR.GiftRide(c)
 	if W.InGroup() then call("SendState", c) end -- the crew windows bill this ride too
 	call("Changed")
 	return true
+end
+
+-- (2.8.2) "Guild rides on the house" (Settings, Driving; DR.Opt("guildHouse"), off by default): a Wuber request from
+-- a rider in this character's own guild becomes a gift ride the moment it is taken (Drive.Net), the row marked
+-- c.guildHouse. The check is the game's live guild roster (W.InMyGuild), here and now, never what the rider says.
+-- Once taken it stands: a guild change or the setting switched off later does not bring the fare back (the rider was
+-- told nothing is owed). Returns true when this ride became a guild ride.
+function DR.GuildHouseRide(c, buyer)
+	if type(c) ~= "table" or c.crewRide or c.prepaid or c.voucher or c.helperOf then return false end
+	if c.guildHouse then return true end
+	if DR.Opt("guildHouse") ~= true or c.gifted then return false end
+	if not (type(W.InMyGuild) == "function" and W.InMyGuild(buyer or c.name) == true) then return false end
+	c.guildHouse, c.gifted, c.price = true, true, 0
+	c.short, c.shortTold = nil, nil
+	if W.InGroup() then call("SendState", c) end -- the crew windows bill this ride as a gift too
+	call("Changed")
+	return true
+end
+
+-- (2.8.2) The words for a rider on the driver's own screens: "Guildie: on the house" when their ride is one (the row
+-- says so), or, before it is taken, when it will be (the setting is on and the roster lists them now); else nil.
+function DR.GuildHouseLabel(name)
+	local k = W.Key(name)
+	if not k then return nil end
+	local c = DR.customers and DR.customers[k]
+	if type(c) == "table" and c.guildHouse then return W.L["Guildie: on the house"] end
+	if type(c) == "table" and (c.gifted or c.crewRide) then return nil end
+	if DR.Opt("guildHouse") == true and type(W.InMyGuild) == "function" and W.InMyGuild(name) == true then
+		return W.L["Guildie: on the house"]
+	end
+	return nil
 end
 
 -- Whether this rider left owing (Drive.Mail's list: it goes when they pay, or after 30 days).

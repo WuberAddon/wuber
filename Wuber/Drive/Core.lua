@@ -93,9 +93,14 @@ DR.OPT_DEFAULTS = {
 -- (Drive.Chat's DR.WritesEnglish; off by default, never shared with the crew)
 -- (2.5.1) clickersOffline: "Keep driving with clickers offline" (Drive.Service's DR.CrewParked; off by default, power users)
 -- (2.6.2) crewOnCall: "Open with my crew on call" (Drive.Service's DR.CrewParked; off by default)
+-- (2.8.2) guildHouse: "Guild rides on the house" (Drive.Book's DR.GuildHouseRide; off by default, never shared with the crew)
 DR.OPT_LATE = { cutRule = "clicks", cutCaster = 40, watchBounty = true, showPass = false, shareNotes = true, writeEnglish = false,
 	clickersOffline = false, crewOnCall = false, scrollProtection = true, allowScrollHop = false, scrollHopFee = 5000,
-	takeNextRider = false }
+	takeNextRider = false, guildHouse = false,
+	-- (2.8.2) who gets the "Already in a group" whisper and the "You can still pay by mail" whisper:
+	-- "all" (every rider, as before), "wuber" (only a rider Wuber knows runs Wuber: DR.HasWuber) or "none".
+	-- Only the whisper is filtered (Drive.Chat's DR.WhisperAllowed); the ride, the payment and the mail list are not.
+	busyWhisper = "all", mailWhisper = "all" }
 
 function DR.Opt(key)
 	local v = DR.opts()[key]
@@ -148,6 +153,8 @@ function DR.CleanOpt(key, v)
 	elseif key == "whisperMode" then
 		if v == "direct" then return "auto" end
 		return MODES[v] and v or "auto"
+	elseif key == "busyWhisper" or key == "mailWhisper" then
+		return (v == "wuber" or v == "none") and v or "all"
 	elseif key == "maxGroup" then
 		v = tonumber(v)
 		if not v or v ~= v or v < 3 then return 0 end
@@ -624,11 +631,12 @@ function DR.Crew()
 	local isLock = DR.IsWarlock()
 	e1.name = W.myName or W.Me()
 	e1.key = mk
-	e1.role = isLock and "lock" or "helper"
+	local role = (isLock and not DR.CantSummon(mk)) and "lock" or "helper" -- as crewAdd: no Ritual of Summoning = clicks
+	e1.role = role
 	e1.app = true
 	e1.here = true
 	e1.heard = true
-	e1.shards = isLock and DR.Shards() or nil
+	e1.shards = role == "lock" and DR.Shards() or nil -- as crewAdd: a helper row carries no shard count
 	e1.silent = false
 	e1.me = true
 	e1.captain = capKey == mk
@@ -1400,6 +1408,7 @@ local SNAP = { "key", "name", "state", "source", "order", "paid", "price", "trie
 	"greeted", "thanked", "reminded", "walked", "wuberRide", "wuberBuyer", "wuberLabel", "wuberPrice", "dest", "station", "wuberVer", "prepaid",
 	"voucher", "cover", "fullFare", "paidAt", "gifted", -- (round 9) a redeemed raincheck: paid on arrival after a /reload
 	"crewRide", -- (2.7.0) one of the crew being summoned
+	"guildHouse", "guildLine", "guildCounted", -- (2.8.2) a guild ride on the house, its 0g log line, counted once
 	"coupon", "couponReqId", "couponNotified", "couponPaid", -- (#766) ride coupon state across /reload
 	-- (2.4 fix round, HUNT-120) an automatic invite stays one (Oops is still offered, an Oops clicked is still owed);
 	-- (HUNT-126) "gone": a paid rider who has left the group (his row stays for the thanks). Old saved data has none of them.

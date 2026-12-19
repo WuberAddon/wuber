@@ -5,9 +5,13 @@
 --   default), and on the buyer's side the Mages heard (Eats.Couriers), dropped like drivers some time after their last
 --   beacon. A Mage is never a driver: nothing here touches W.drivers, the driver map or a driver count.
 -- API: Eats.DEFAULT_FEE, Eats.IsMage, Eats.SignedUp, Eats.SignUp, Eats.Delivering, Eats.SetDelivering, Eats.Fee,
---   Eats.SetFee, Eats.BeaconFee, Eats.Couriers, Eats.OpenCourierCount
--- Internals: delivering, nextAt, lastBeaconFee, couriers, courierCount, char, myMap, rank, availStock, readyBits, beacon,
---   sendBeacon, tick, heardBeacon, prune, stop
+--   Eats.SetFee, Eats.BeaconFee, Eats.Couriers, Eats.OpenCourierCount, Eats.PauseReason, Eats.CanDeliver,
+--   Eats.ForgetCourier
+-- Internals: delivering, nextAt, lastBeaconFee, paused, couriers, courierCount, char, myMap, rank, availStock, readyBits,
+--   beacon, sendBeacon, tick, heardBeacon, prune, stop
+-- (2.8.2) Paused like a driver (Drive.Service's DR.AutoPauseReason): while the game marks the Mage Away, Delivering stays
+-- on but the beacon says "on 0" (buyers drop her row at once, old versions too) and an order is answered "busy"; the
+-- once-a-second tick sees Away start and end (no event of its own), and sends "on 1" at once when it ends.
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net
 -- Later: Eats.Titles (Eats.TitleRank, looked up guarded), UI.Eats.Console, UI.Eats.Shop (the list on screen)
 -- Events: listens login, Listen EATS; fires EATS ("mage": sign-up or fee changed, "delivering", "couriers")
@@ -28,6 +32,7 @@ Eats.DEFAULT_FEE = 5000 -- 50s (the maintainer's Q8: one fee per order)
 local delivering = false -- Delivering: on (session only)
 local nextAt = nil       -- GetTime() the next beacon is due
 local lastBeaconFee = nil -- the fee carried by the last sent beacon
+local paused = false     -- (2.8.2) the "on 0" beacon went out for Eats.PauseReason(); Delivering itself stays on (tick)
 local tick
 local couriers, courierCount = {}, 0 -- buyer: senderKey -> { key, name, addr, map, water, food, fee, rank, maxWater, maxFood, readyWater, readyFood, at }
 local courierCache, courierCacheMap = nil, nil
@@ -109,6 +114,26 @@ end
 
 function Eats.Delivering() return delivering end
 
+-- (2.8.2) Eats.PauseReason() -> "away" while the game marks this character Away (UnitIsAFK), else nil. As a driver's
+-- automatic pause: Delivering stays on, buyers do not see her and an order is answered "busy".
+function Eats.PauseReason()
+	local f = W.Plain(rawget(_G, "UnitIsAFK"))
+	if type(f) ~= "function" then return nil end
+	local ok, v = pcall(f, "player")
+	if ok and W.Plain(v) == true then return "away" end
+	return nil
+end
+
+-- (2.8.2) Eats.CanDeliver() -> true, or false and "spell": a Mage who knows no Conjure Water or Conjure Food spell and
+-- carries no conjured water or food cannot be offered to anyone (her beacon would say she makes nothing), so the screens'
+-- Start delivering is off with the reason. While the spellbook is still loading (Eats.CanMake says nil) it is a yes.
+function Eats.CanDeliver()
+	if type(Eats.CanMake) ~= "function" then return true end
+	local w, f = Eats.CanMake("water"), Eats.CanMake("food")
+	if w == 0 and f == 0 then return false, "spell" end
+	return true
+end
+
 -- the zone's map id (nil when the game does not say)
 local function myMap()
 	local ok, m = pcall(W.MyPosition)
@@ -166,9 +191,23 @@ end
 tick = function()
 	if not delivering then return end
 	if not (Eats.IsOn() and Eats.SignedUp()) then
-		delivering, nextAt, lastBeaconFee = false, nil, nil
+		delivering, nextAt, lastBeaconFee, paused = false, nil, nil, false
 		W.Fire("EATS", "delivering")
 		return
+	end
+	-- (2.8.2) Away: one "on 0" beacon (only when an "on 1" went out), then quiet until Away ends
+	if Eats.PauseReason() then
+		if not paused then
+			paused = true
+			if lastBeaconFee then sendBeacon(false) end
+			nextAt, lastBeaconFee = nil, nil
+			W.Fire("EATS", "delivering")
+		end
+		return
+	end
+	if paused then
+		paused, nextAt = false, nil
+		W.Fire("EATS", "delivering")
 	end
 	local t = clock()
 	if nextAt and t < nextAt then return end
@@ -184,7 +223,7 @@ Mod.tick = tick
 -- Delivering ends (a click, Eats switched off): no more beacons; the "on 0" beacon tells the buyers at once
 local function stop()
 	if not delivering then return end
-	delivering, nextAt, lastBeaconFee = false, nil, nil
+	delivering, nextAt, lastBeaconFee, paused = false, nil, nil, false
 	sendBeacon(false)
 	W.Fire("EATS", "delivering")
 end
@@ -248,6 +287,16 @@ local function heardBeacon(b, sender)
 end
 Eats.On("E", heardBeacon)
 
+-- (2.8.2) buyer: a Mage known to be gone (her name bounced: "No player named"): her row goes at once, not 150 s later
+function Eats.ForgetCourier(key)
+	if not (key and couriers[key]) then return false end
+	couriers[key] = nil
+	courierCount = courierCount - 1
+	courierCache = nil
+	W.Fire("EATS", "couriers")
+	return true
+end
+
 -- Eats.Couriers() -> the Mages heard, newest first: { { key, name, map, sameZone, water, food (count or "r"), fee, rank,
 -- maxWater, maxFood, readyWater, readyFood, age } }. Empty while Eats is not on. (Positions are never in a beacon: sameZone is the rough distance there is.)
 function Eats.Couriers()
@@ -289,7 +338,7 @@ W.Listen("EATS", function(what)
 	W.Safe("eats off", function()
 		couriers, courierCount, courierCache, courierCacheMap = {}, 0, nil, nil
 		if delivering then
-			delivering, nextAt, lastBeaconFee = false, nil, nil
+			delivering, nextAt, lastBeaconFee, paused = false, nil, nil, false
 			if not Eats.broken then sendBeacon(false) end
 			W.Fire("EATS", "delivering")
 		end

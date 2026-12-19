@@ -625,6 +625,10 @@ test("text fit coverage: keys neither drawn in the sweep, nor in a slot, nor sel
 			if t:find("\n\n", 1, true) then
 				for part in (t .. "\n\n"):gmatch("(.-)\n\n") do if part ~= "" then texts[#texts + 1] = part end end
 			end
+			-- (2.8.2) a tip card's text joins its keys line by line (the signal bars' tip): each line is drawn
+			if t:find("\n", 1, true) then
+				for part in (t .. "\n"):gmatch("(.-)\n") do if part ~= "" then texts[#texts + 1] = part end end
+			end
 		end
 		cov.drawn = {}
 		for k in pairs(keys) do

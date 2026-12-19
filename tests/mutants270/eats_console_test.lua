@@ -6,7 +6,7 @@ local E = dofile(T.dir .. "/eats/lib.lua")(T)
 
 test("m270 eats.console: combat refusal, signup click, advert visibility, signup pill placement, line stacking", function()
 	local w = T.newWorld()
-	local m = E.mage(w, T.ANA, { spot = "Orgrimmar" })
+	local m = E.mage(w, T.ANA, { spot = "Orgrimmar", spells = { 5504 } }) -- (2.8.2) knows Conjure Water: may start delivering
 	T.settle(w)
 
 	local holder = m.env.CreateFrame("Frame", nil, m.env.UIParent)

@@ -38,7 +38,11 @@ test("r47 g3: a month of free summons must not show 'free taken' on Behind the P
 	ok(five and five.lines[1]:find("50s taken"), "control: a paid month reads '50s taken', reads '" .. tostring(five and five.lines[1]) .. "'")
 	-- the bug: only free / rain-check summons (0 copper)
 	W.db.drive.log = { rides = { at(2026, 10, 5, 20) .. ",0,Dan,Undercity,m,0", at(2026, 10, 6, 20) .. ",0,Eve,Undercity,m,0" } }
-	toSlide(w, M, 5)
+	-- (2.8.2) a month of only driving has no rider slides: the driver's slide comes second, so find it by its kicker
+	local n = 0
+	for i, e in ipairs(M.Slides(W.Mod("Core.Wrapped").Month(2026, 10))) do if e.kicker == "Behind the portal" then n = i end end
+	ok(n > 0, "setup: the month has a Behind the Portal slide")
+	toSlide(w, M, n)
 	local f = r:findText("Behind the portal")
 	ok(#f > 0, "setup: the Behind the Portal slide is shown")
 	local bad = r:findText("free taken")

@@ -15,7 +15,7 @@
 --   DR.MAIL.KEEP go), dayText
 -- Uses: (none)
 -- Later: (none) (Drive.Core, Drive.Queue, Drive.Chat and Drive.Ready load earlier: reached through DR at run
---   time: DR.Due, DR.customers, DR.owing, DR.PayeeKey, DR.CrewEntry, DR.peers, DR.ChatMode, DR.Alert, DR.Changed)
+--   time: DR.Due, DR.customers, DR.owing, DR.PayeeKey, DR.CrewEntry, DR.peers, DR.ChatMode, DR.WhisperAllowed, DR.Alert, DR.Changed)
 -- Events: listens On MAIL_SHOW, On MAIL_INBOX_UPDATE (reads the headers, nothing else), Listen DRIVE_PAID (a
 --   rider who pays after all is off the list); Drive.Ready's DR.NonPayer calls DR.MailOwes; Drive.Chat's
 --   DR.Pending / DR.MarkSent call DR.MailOwed / DR.MailSent; fires DRIVE_ALERT (through DR.Alert: the note)
@@ -53,6 +53,7 @@ local MAIL = {
 }
 DR.MAIL = MAIL
 
+local WUBER_SIGNS = { "source", "wuberRide", "wuberVer", "wuberBuyer", "rideId", "msg" }
 local offers = {} -- [rider key] = { name, key, price (what is owed), paid = 0, payto, at }: whispers owed
 function Mod.Offers() return offers end
 
@@ -77,6 +78,15 @@ local function hidden(v)
 	return not ok or is == true
 end
 
+local function prune(list)
+	local t = stamp()
+	for k, rec in pairs(list) do
+		if type(rec) ~= "table" or t - (N(rec.at) or 0) > MAIL.KEEP then list[k] = nil end
+	end
+end
+
+-- (every read prunes: a record past DR.MAIL.KEEP is gone for the book and the mailbox scan too, not only once
+-- another rider leaves owing)
 local function owed(make)
 	local db = W.db
 	local d = type(db) == "table" and db.drive or nil
@@ -85,14 +95,8 @@ local function owed(make)
 		if not make then return nil end
 		d.mailOwed = {}
 	end
+	prune(d.mailOwed)
 	return d.mailOwed
-end
-
-local function prune(list)
-	local t = stamp()
-	for k, rec in pairs(list) do
-		if type(rec) ~= "table" or t - (N(rec.at) or 0) > MAIL.KEEP then list[k] = nil end
-	end
 end
 
 -- "21 Nov" (an epoch), or nil
@@ -155,11 +159,13 @@ function DR.MailOwes(c, due)
 	local key = S(c.key) or W.Key(c.name)
 	local list = owed(true)
 	if due < 1 or not key or not list then return nil end
-	prune(list)
 	local to = payeeName(c)
 	local was = type(list[key]) == "table" and list[key] or nil
 	list[key] = { name = c.name, due = due, at = stamp(), payto = to, seen = was and was.seen or nil }
-	offers[key] = { name = c.name, key = key, price = due, paid = 0, payto = to, at = now() }
+	local offer = { name = c.name, key = key, price = due, paid = 0, payto = to, at = now() }
+	-- (2.8.2 sweep) what tells Drive.Book's DR.HasWuber that this rider runs Wuber goes with the offer ("Wuber users only")
+	for _, f in ipairs(WUBER_SIGNS) do offer[f] = c[f] end
+	offers[key] = offer
 	call("Changed")
 	return list[key]
 end
@@ -311,7 +317,10 @@ function DR.MailOwed(out)
 		if a.at ~= b.at then return a.at < b.at end
 		return a.key < b.key
 	end)
-	for _, e in ipairs(list) do out[#out + 1] = { c = e, kind = "mailpay" } end
+	-- (2.8.2) "Mail whisper": only the whisper is held back; the offer, the list and the payment tracking stay as they are
+	for _, e in ipairs(list) do
+		if call("WhisperAllowed", "mailWhisper", e) ~= false then out[#out + 1] = { c = e, kind = "mailpay" } end
+	end
 end
 
 -- (Drive.Chat's DR.MarkSent) the whisper went out (or was skipped): not owed again.

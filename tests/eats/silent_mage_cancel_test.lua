@@ -7,6 +7,16 @@ local E = dofile(T.dir .. "/eats/lib.lua")(T)
 local MAGE1, MAGE2, BUYER = T.ANA, T.CAL, T.BEA
 local ROWS = { { item = "w", stacks = 1 } }
 
+-- (2.8.2) the buyer stops whispering the Mage (no position of its own: Eats.Track sends no w), so her logout is seen only by
+-- the silence these tests are about. A buyer who does whisper her hears the game's "No player named" at once and the
+-- order ends there ("gone"; tests/eats/fixes_282_test.lua).
+local function quietBuyer(b)
+	local real = b.W.MyPosition
+	-- stub: W.MyPosition returns the map id, x, y of the player; with no x, y Eats.Track sends the buyer's spot to nobody
+	b.W.MyPosition = function() return 1454, nil, nil end
+	return function() b.W.MyPosition = real end -- (puts the buyer's own position back, for a check that reads it)
+end
+
 local function setupTwoMages()
 	local w = T.newWorld()
 	local m1 = E.mage(w, MAGE1, { level = 60, spells = { 5504 } })
@@ -97,6 +107,7 @@ test("eats silent cancel: real logout for 200s waives 30s wait and opens folded 
 	w:advance(1)
 	card.open(false) -- fold card shut (2.8.0: no hidden tap)
 	w:advance(0.1)
+	quietBuyer(b)
 	w:logout(m1)
 	w:advance(200)
 	b:clickOn(card.shop.cancel)
@@ -154,6 +165,7 @@ test("eats silent cancel: Mage without position real logout for 200s waives 30s 
 	w:advance(1)
 	ok(m1.W.Eats.AcceptOrder(id), "MAGE1 accepted")
 	w:advance(2)
+	quietBuyer(b)
 	w:logout(m1)
 	w:advance(200)
 	ok(Eb.CancelOrder(id), "buyer cancelled order after 200s real logout")
@@ -213,6 +225,7 @@ test("eats silent cancel: only the order's own Mage counts, and the time goes wi
 	w:advance(1)
 	ok(m1.W.Eats.AcceptOrder(id), "MAGE1 accepted")
 	w:advance(1)
+	quietBuyer(b)
 	w:logout(m1)
 	w:advance(5)
 	-- the other Mage keeps sending beacons: that does not make the missing Mage look present
@@ -238,13 +251,15 @@ local function capThenLogout(gone, mageNoPos)
 	w:advance(900)
 	local tr = Eb.TrackOf and Eb.TrackOf(id)
 	ok(type(tr) == "table" and tr.peer and tr.peer.cap == true, "the Mage's last allowed position (cap) arrived")
+	local restore = quietBuyer(b)
 	w:logout(m1)
 	w:advance(gone)
-	return w, b, id, Eb
+	return w, b, id, Eb, restore
 end
 
 test("eats silent cancel: after the Mage's 40th position a real logout for 200s waives the wait", function()
-	local w, b, id, Eb = capThenLogout(200)
+	local w, b, id, Eb, restore = capThenLogout(200)
+	restore() -- (the pin's view is read against the buyer's own spot)
 	local pv = Eb.PinView(id)
 	eq(pv.state, "faded", "the pin stays faded after the cap (as before)")
 	ok(Eb.CancelOrder(id), "buyer cancelled")
@@ -275,6 +290,7 @@ for _, nopos in ipairs({ false, true }) do
 			w:advance(1)
 			ok(m1.W.Eats.AcceptOrder(id), "MAGE1 accepted")
 			w:advance(30)
+			quietBuyer(b)
 			w:logout(m1)
 			w:advance(case[1])
 			ok(Eb.CancelOrder(id), "buyer cancelled")

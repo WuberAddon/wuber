@@ -1,7 +1,9 @@
 -- Module: FX.Nameplates
 -- Purpose: crowns and badges over heads, and the mouse-over tooltip line (was Nameplates.lua).
 -- API: W.Plates (2.6.5: P.CastPortalOn, P.CastPortalOff, P.CastPortalUpdate, P.CastPortal: the warlock's portal;
---   P.BeamOn, P.BeamOff, P.Beam: the rider beamed up)
+--   P.BeamOn, P.BeamOff, P.Beam: the rider beamed up; 2.8.1/2.8.2 BALLER MODE: W.BallerMark, W.BallerMarked,
+--   W.BallerMarkLeft, P.BallerSweep, P.BallerEnsureSelf, P.BallerSelf, P.BallerSelfTicking, P.BallerRestore, P.MarkTop, P.StackBottom,
+--   P.SelfShadesUp: the Gold Aviator Shades and the one over-head stack)
 -- Internals: hook slot emblem (set by FX.Emblem: the Pioneers' emblems follow the same plates)
 -- Uses: Theme.Widgets
 --   (T.PioneerLook, T.PioneerBadge, T.PIONEER are read at run time)
@@ -901,27 +903,41 @@ function P.Beam()
 end
 
 ---------------------------------------------------------------------------
--- 2.8.1 BALLER MODE: over-head Gold Aviator Shades with calm sparkle
--- Attached to the rider's nameplate (same pattern as FX.Emblem), for the ride
--- and 10 minutes after, seen by Wuber users only, combat-safe (hidden in combat,
--- never over Blizzard's own frames), texture-only (no text, no Scale).
+-- BALLER MODE: the over-head Gold Aviator Shades with a calm sparkle (2.8.1; 2.8.2: one stack, 3 days, your own).
+-- Seen by Wuber users only; hidden in combat and inside instances; texture-only (no text, no Scale animation).
+--
+-- One stack over every head, bottom to top, so nothing covers anything else: the mark (founder's crown, VIG crown,
+-- Pioneer badge or driver badge, while "Badges over heads" is on), the Pioneer emblem (FX.Emblem), then the shades.
+-- P.MarkTop(key) and P.StackBottom(key, layer) give each layer's bottom on a nameplate (px above the plate's top,
+-- which the game already puts over the head of every race and size); FX.Emblem places its emblem with them, the
+-- shades go above both. Over your own head (mid-screen, as your crown: no nameplate needed) the same order: the
+-- crown, your emblem, the shades, each above the top of the one under it, at one scale (the camera's zoom).
+-- Others' shades need "Show shades on other players" (W.db.ballerOthers) and friendly nameplates; yours need "Show my
+-- BALLER shades" (W.db.ballerShades). The ends are time() values: a heard "2"/"4" is saved (W.db.ballerHeard) so a
+-- /reload keeps showing them.
 ---------------------------------------------------------------------------
 
 local BALLER_SIZE = 44
 local BALLER_MAX = 8
-local BALLER_RIDE_TTL = 1200 -- safety cap (20 min) while ride is active
+local BALLER_RIDE_TTL = 1200 -- s: a BALLER ride under way ("1") shows at most this long without news
+local BALLER_OLD_SECS = 600  -- s: a 2.8.1 sender's "2" carries no time left: its own 10 minutes
+local BALLER_HEARD_MAX = 200 -- heard shades kept over a /reload, at most
+local STACK_GAP = 2          -- px between two layers of the stack
+local SELF_BASE = 34         -- your crown's own lift over the middle of the screen (placeSelf)
 local BALLER_COLS = 8
 local BALLER_ROWS = 4
 local BALLER_FRAMES = 32
 local BALLER_DU = 1 / BALLER_COLS
 local BALLER_DV = 1 / BALLER_ROWS
 local BALLER_SPIN_SECS = 2.4 -- full 360-deg 3D yaw turn (calm, matches crown rhythm)
-local ballerActive = {}      -- [key] = { untilAt = number, ride = bool }
+local ballerActive = {}      -- [key] = { untilAt = time() value, ride = bool }
 local ballerByUnit = {}      -- [unit] = holder
 local ballerFree = {}
 local ballerCount = 0
 local ballerTicker
 local ballerAcc = 0
+local ballerSelf             -- the shades over your own head (mid-screen)
+local ballerSelfTicker
 
 local function ballerSetFrame(h, idx)
 	if not (h and h.art) then return end
@@ -935,29 +951,75 @@ local function ballerSetFrame(h, idx)
 	h.art:SetTexCoord(u0, u0 + BALLER_DU, v0, v0 + BALLER_DV)
 end
 
+-- the animation's clock (GetTime) and the ends' clock (time(): real time, the same after a /reload or a restart)
 local function ballerNow()
 	if type(W.Now) == "function" then return W.Now() end
 	return clock()
+end
+local function ballerWall()
+	local t = type(W.WallNow) == "function" and W.WallNow() or nil
+	return t or ballerNow()
+end
+
+local function myKeyNow() return W.myKey or (W.Me and W.Key(W.Me())) end
+local function ownWanted() return not (W.db and W.db.ballerShades == false) end
+local function othersWanted() return not (W.db and W.db.ballerOthers == false) end
+
+---------------------------------------------------------------------------
+-- The stack on a nameplate
+---------------------------------------------------------------------------
+
+-- The top of the mark on this key's plate (px above the plate's top), 0 when no mark is drawn there.
+local function markTop(key)
+	if not key or not wanted() then return 0 end
+	local kind = lookFor(key)
+	if kind == "crown" or kind == "vig" then return CROWN_GAP + (mooHere() and MOO_LIFT or 0) + CROWN_SIZE end
+	if kind == "pioneer" then return BADGE_GAP + PIONEER_SIZE end
+	if kind then return BADGE_GAP + BADGE_SIZE end
+	return 0
+end
+P.MarkTop = markTop
+
+-- Where a layer starts on this key's plate (px above the plate's top). layer "emblem": the base the emblem adds its
+-- look's own lift to; "shades": above the mark and the emblem, whichever is higher.
+function P.StackBottom(key, layer)
+	local top = markTop(key)
+	if layer == "emblem" then return top > 0 and (top + STACK_GAP) or 0 end
+	local E = W.Emblem
+	local eTop = type(E) == "table" and type(E.PlateTop) == "function" and W.Num(E.PlateTop(key)) or nil
+	if eTop and eTop > top then top = eTop end
+	return top + STACK_GAP
+end
+
+---------------------------------------------------------------------------
+-- The holders and their sparkle
+---------------------------------------------------------------------------
+
+local function ballerAny()
+	return ballerCount > 0 or (ballerSelf ~= nil and ballerSelf:IsShown())
 end
 
 local function ballerSparkleStop()
 	if ballerTicker then ballerTicker:SetScript("OnUpdate", nil) ballerTicker:Hide() end
 end
 
+local function ballerStep(h, pulse, frame)
+	if h and h:IsShown() then
+		if h.sparkle then h.sparkle:SetAlpha(pulse) end
+		ballerSetFrame(h, frame)
+	end
+end
+
 local function ballerTickerOnUpdate(_, dt)
 	ballerAcc = ballerAcc + (tonumber(dt) or 0)
 	if ballerAcc < 0.05 then return end
 	ballerAcc = 0
-	if ballerCount <= 0 or W.InCombat() then ballerSparkleStop() return end
+	if not ballerAny() or W.InCombat() then ballerSparkleStop() return end
 	local now = ballerNow()
 	local pulse = 0.25 + 0.25 * (0.5 + 0.5 * math.sin(now * 2.4))
 	local frame = math.floor((now / BALLER_SPIN_SECS) * BALLER_FRAMES) % BALLER_FRAMES
-	for _, h in pairs(ballerByUnit) do
-		if h:IsShown() then
-			if h.sparkle then h.sparkle:SetAlpha(pulse) end
-			ballerSetFrame(h, frame)
-		end
-	end
+	for _, h in pairs(ballerByUnit) do ballerStep(h, pulse, frame) end
+	ballerStep(ballerSelf, pulse, frame)
 end
 
 local function ballerSparkleStart()
@@ -968,6 +1030,10 @@ local function ballerSparkleStart()
 		for _, h in pairs(ballerByUnit) do
 			if h.sparkle then h.sparkle:SetAlpha(0.35) end
 			ballerSetFrame(h, 0)
+		end
+		if ballerSelf then
+			if ballerSelf.sparkle then ballerSelf.sparkle:SetAlpha(0.35) end
+			ballerSetFrame(ballerSelf, 0)
 		end
 		return
 	end
@@ -1003,7 +1069,7 @@ local function ballerRelease(h)
 	h:Hide()
 	h:ClearAllPoints()
 	if not W.InCombat() then pcall(h.SetParent, h, UIParent) end
-	h.unit, h.plate, h.key = nil, nil, nil
+	h.unit, h.plate, h.key, h.lift = nil, nil, nil, nil
 	ballerFree[#ballerFree + 1] = h
 end
 
@@ -1013,7 +1079,7 @@ local function ballerDrop(unit)
 		ballerByUnit[unit] = nil
 		ballerCount = ballerCount - 1
 		ballerRelease(h)
-		if ballerCount <= 0 then ballerSparkleStop() end
+		if not ballerAny() then ballerSparkleStop() end
 	end
 end
 
@@ -1022,20 +1088,41 @@ function W.BallerMarked(nameOrKey)
 	if not key then return false end
 	local e = ballerActive[key]
 	if not e then return false end
-	if ballerNow() >= (e.untilAt or 0) then
+	if ballerWall() >= (e.untilAt or 0) then
 		ballerActive[key] = nil
 		return false
 	end
 	return true
 end
 
+-- seconds left on a key's shades (any key), or nil
+function W.BallerMarkLeft(nameOrKey)
+	local key = W.Key(W.Str(nameOrKey))
+	local e = key and ballerActive[key]
+	if not e or not W.BallerMarked(key) then return nil end
+	return math.max(0, (e.untilAt or 0) - ballerWall())
+end
+
+-- (re)anchors a plate holder at its key's place in the stack; true when it moved
+local function ballerPlace(h, plate, key)
+	local lift = P.StackBottom(key, "shades")
+	if h.lift == lift and h.plate == plate then return false end
+	-- (its one anchor is BOTTOM: SetPoint moves it; ballerTryUnit clears a reused holder's points first)
+	h:SetSize(BALLER_SIZE, BALLER_SIZE)
+	h:SetPoint("BOTTOM", plate, "TOP", 0, lift)
+	h.lift = lift
+	return true
+end
+
 local function ballerTryUnit(unit)
 	if not unit or ballerByUnit[unit] or ballerCount >= BALLER_MAX then return false end
-	if not wanted() or W.InInstance() or W.InCombat() then return false end
+	if not othersWanted() or W.InInstance() or W.InCombat() then return false end
+	if next(ballerActive) == nil then return false end
+	if api(UnitIsUnit, unit, "player") == true then return false end -- yours is drawn mid-screen
 	local key = playerKey(unit)
 	if not key or not W.BallerMarked(key) then return false end
-	local myK = W.myKey or W.Me()
-	if myK and key == myK and W.db and W.db.ballerShades == false then return false end
+	local myK = myKeyNow()
+	if myK and key == myK and not ownWanted() then return false end
 	local plate = getPlate(unit)
 	if not plate then return false end
 	local h = table.remove(ballerFree) or ballerNewHolder()
@@ -1043,11 +1130,8 @@ local function ballerTryUnit(unit)
 	if not pcall(h.SetParent, h, plate) then pcall(h.SetParent, h, UIParent) end
 	call(h, "SetFrameStrata", "BACKGROUND")
 	call(h, "SetScale", 1)
-	local under = lookFor(key)
-	local lift = (under == "crown" and 50) or (under and 28) or 4
-	if under == "crown" and mooHere() then lift = lift + 40 end
-	h:SetSize(BALLER_SIZE, BALLER_SIZE)
-	h:SetPoint("BOTTOM", plate, "TOP", 0, lift)
+	h.lift, h.plate = nil, nil
+	ballerPlace(h, plate, key)
 	h.unit, h.plate, h.key = unit, plate, key
 	h:Show()
 	ballerByUnit[unit] = h
@@ -1056,21 +1140,119 @@ local function ballerTryUnit(unit)
 	return true
 end
 
+---------------------------------------------------------------------------
+-- Your own shades: over the middle of the screen, above your crown and your emblem
+---------------------------------------------------------------------------
+
+-- the top of one of your own over-head frames (its own scaled units), or nil when it isn't showing
+local function selfTop(h, size)
+	if not (h and h:IsShown()) or (tonumber(call(h, "GetAlpha")) or 1) <= 0 then return nil end
+	local up = W.Num(h.lastUp)
+	if not up and type(h.GetPoint) == "function" then
+		local okP, _, _, _, _, y = pcall(h.GetPoint, h, 1)
+		up = okP and W.Num(y) or nil
+	end
+	if not up then return nil end
+	return up + (size or 0)
+end
+
+-- Where your shades go (in their own scaled units): over the crown and the emblem, whichever is higher.
+function P.SelfShadesUp()
+	local up = SELF_BASE
+	if api(IsMounted) == true then up = up + 22 end
+	if mooHere() then up = up + MOO_LIFT * 0.5 end
+	local crownTop = selfTop(selfCrown, CROWN_SIZE)
+	if crownTop and crownTop + STACK_GAP > up then up = crownTop + STACK_GAP end
+	local E = W.Emblem
+	local eh = type(E) == "table" and type(E.SelfHolder) == "function" and E.SelfHolder() or nil
+	local eSize = eh and W.Num(eh.stackSize) or nil
+	local eTop = eh and selfTop(eh, eSize or 0) or nil
+	if eTop and eTop + STACK_GAP > up then up = eTop + STACK_GAP end
+	return up
+end
+
+local function placeSelfShades()
+	local h = ballerSelf
+	if not (h and h:IsShown()) then return end
+	local zoom = W.Num(api(GetCameraZoom))
+	if zoom and zoom < 0.8 then
+		h:SetAlpha(0) -- first person: nothing over the head
+		return
+	end
+	h:SetAlpha(1)
+	local k = zoom and zoom > 0 and math.max(0.35, math.min(2.5, SELF_REF_ZOOM / zoom)) or 1
+	local up = P.SelfShadesUp()
+	if h.lastK ~= k or h.lastUp ~= up then
+		h.lastK, h.lastUp = k, up
+		call(h, "SetScale", k)
+		h:SetPoint("BOTTOM", UIParent, "CENTER", 0, up) -- (its only anchor: SetPoint moves it)
+	end
+end
+
+local function hideSelfShades()
+	if ballerSelf then ballerSelf:Hide() end
+	if ballerSelfTicker then
+		ballerSelfTicker:Cancel()
+		ballerSelfTicker = nil
+	end
+	if not ballerAny() then ballerSparkleStop() end
+end
+
+function P.BallerEnsureSelf()
+	local myK = myKeyNow()
+	if not myK or not ownWanted() or W.InCombat() or W.InInstance() or not W.BallerMarked(myK) then
+		if (ballerSelf and ballerSelf:IsShown()) or ballerSelfTicker then hideSelfShades() end
+		return false
+	end
+	if not ballerSelf then
+		ballerSelf = ballerNewHolder()
+		ballerSelf.isSelf = true
+	end
+	if not ballerSelf:IsShown() then
+		ballerSelf.lastK, ballerSelf.lastUp = nil, nil
+		ballerSelf:Show()
+	end
+	placeSelfShades()
+	if not ballerSelfTicker then ballerSelfTicker = W.Every(0.2, placeSelfShades) end
+	ballerSparkleStart()
+	return true
+end
+P.BallerSelf = function() return (ballerSelf and ballerSelf:IsShown()) and ballerSelf or nil end
+P.BallerSelfTicking = function() return ballerSelfTicker ~= nil end -- (tests: the 0.2 s placer runs only while they show)
+
+---------------------------------------------------------------------------
+-- The sweep, the marks and the saved heard ones
+---------------------------------------------------------------------------
+
 function P.BallerSweep()
 	if W.InCombat() then return end
-	local t = ballerNow()
+	-- nobody BALLER and nothing held: nothing to look at (no plate, no unit read)
+	if ballerCount <= 0 and next(ballerActive) == nil then
+		if (ballerSelf and ballerSelf:IsShown()) or ballerSelfTicker then hideSelfShades() end
+		return
+	end
+	local t = ballerWall()
 	for k, e in pairs(ballerActive) do
 		if t >= (e.untilAt or 0) then ballerActive[k] = nil end
 	end
-	local myK = W.myKey or W.Me()
-	local hideOwn = W.db and W.db.ballerShades == false
+	P.BallerEnsureSelf()
+	local myK = myKeyNow()
+	local others = othersWanted() and not W.InInstance()
 	for unit, h in pairs(ballerByUnit) do
-		if not wanted() or W.InInstance() or not W.BallerMarked(h.key) or playerKey(unit) ~= h.key
-			or (hideOwn and myK and h.key == myK) then
+		if not others or not W.BallerMarked(h.key) or playerKey(unit) ~= h.key
+			or (not ownWanted() and myK and h.key == myK) or getPlate(unit) ~= h.plate then
 			ballerDrop(unit)
+		else
+			ballerPlace(h, h.plate, h.key) -- a crown, badge or emblem came or went under it
 		end
 	end
-	if not wanted() or W.InInstance() then return end
+	if not others then return end
+	-- only my own key is marked: no plate to look for (mine is mid-screen)
+	local any = false
+	for k in pairs(ballerActive) do
+		if k ~= myK then any = true break end
+	end
+	if not any then return end
 	for i = 1, 40 do
 		local unit = "nameplate" .. i
 		if not ballerByUnit[unit] then ballerTryUnit(unit) end
@@ -1091,25 +1273,72 @@ function P.BallerCount()
 	return ballerCount
 end
 
+-- the heard shades kept for a /reload: W.db.ballerHeard[key] = end (time()); never my own (Net.Rides keeps those)
+local function saveHeard(key, untilAt)
+	local db = W.db
+	if type(db) ~= "table" or not key or key == myKeyNow() then return end
+	if type(db.ballerHeard) ~= "table" then
+		if not untilAt then return end
+		db.ballerHeard = {}
+	end
+	local list = db.ballerHeard
+	if not untilAt then list[key] = nil return end
+	if list[key] == nil then
+		local n, t = 0, ballerWall()
+		for k, v in pairs(list) do
+			if (tonumber(v) or 0) <= t then list[k] = nil else n = n + 1 end
+		end
+		if n >= BALLER_HEARD_MAX then return end
+	end
+	list[key] = untilAt
+end
+
+-- Marks a key's shades. flag "1": a BALLER ride under way (at most BALLER_RIDE_TTL); "2" (paid) and "4" (still wearing
+-- them): until expiresAt (a time() value; "2" without one: W.BALLER_SHADES_SECS from now); "0" (undone) and "3"
+-- (hidden by their owner): gone.
 function W.BallerMark(nameOrKey, flag, expiresAt)
 	local key = W.Key(W.Str(nameOrKey))
 	if not key or key == "" then return false end
-	if flag == "0" or flag == false or flag == nil then
+	if flag == "0" or flag == "3" or flag == false or flag == nil then
 		ballerActive[key] = nil
+		saveHeard(key, nil)
 		for unit, h in pairs(ballerByUnit) do
 			if h.key == key then ballerDrop(unit) end
 		end
+		if key == myKeyNow() then P.BallerEnsureSelf() end
 		return true
 	end
-	local t = ballerNow()
-	if flag == "2" then
-		ballerActive[key] = { untilAt = expiresAt or (t + (W.BALLER_SHADES_SECS or 600)), ride = false }
+	local t = ballerWall()
+	expiresAt = W.Num(expiresAt)
+	if flag == "2" or flag == "4" then
+		local untilAt = expiresAt or (t + (W.BALLER_SHADES_SECS or 259200))
+		ballerActive[key] = { untilAt = untilAt, ride = false }
+		saveHeard(key, untilAt)
 	else
 		ballerActive[key] = { untilAt = expiresAt or (t + BALLER_RIDE_TTL), ride = true }
 	end
 	if not W.InCombat() then P.BallerSweep() end
 	return true
 end
+
+-- after a /reload or a login: the heard shades that have not ended yet
+function P.BallerRestore()
+	local db = W.db
+	local list = type(db) == "table" and type(db.ballerHeard) == "table" and db.ballerHeard or nil
+	if not list then return 0 end
+	local t, n = ballerWall(), 0
+	for k, v in pairs(list) do
+		local untilAt = tonumber(v)
+		if type(k) ~= "string" or not untilAt or untilAt <= t or k == myKeyNow() then
+			list[k] = nil
+		elseif not ballerActive[k] then
+			ballerActive[k] = { untilAt = untilAt, ride = false }
+			n = n + 1
+		end
+	end
+	return n
+end
+P.BALLER_OLD_SECS = BALLER_OLD_SECS
 
 W.Listen("DRIVE_RITUAL", function(name, phase, data)
 	if phase ~= "s" or type(data) ~= "table" then return end
@@ -1130,18 +1359,19 @@ W.On("PLAYER_REGEN_DISABLED", function()
 	if cast.holder and cast.holder:IsShown() then cast.holder:Hide() cast.unit = nil end -- our own frame only
 	if beamP.holder and beamP.holder:IsShown() then beamP.holder:Hide() beamP.run = nil end -- (released after combat)
 	for _, h in pairs(ballerByUnit) do if h:IsShown() then h:Hide() end end
+	hideSelfShades() -- (the ticker stops too; PLAYER_REGEN_ENABLED looks again: gone or switched off meanwhile = not back)
 	ballerSparkleStop()
 end)
 W.On("PLAYER_REGEN_ENABLED", function()
 	if cast.key then W.Safe("cast portal", P.CastPortalUpdate) end
 	if beamP.holder and not beamP.run and beamP.unit then beamRelease() end
-	local myK = W.myKey or W.Me()
-	local hideOwn = W.db and W.db.ballerShades == false
+	local myK = myKeyNow()
 	for _, h in pairs(ballerByUnit) do
-		if h.key and W.BallerMarked(h.key) and wanted() and not W.InInstance() and not (hideOwn and myK and h.key == myK) then h:Show() end
+		if h.key and W.BallerMarked(h.key) and othersWanted() and not W.InInstance() and not (not ownWanted() and myK and h.key == myK) then h:Show() end
 	end
 	W.Safe("baller sweep", P.BallerSweep)
-	if ballerCount > 0 then ballerSparkleStart() end
+	W.Safe("baller self", P.BallerEnsureSelf)
+	if ballerAny() then ballerSparkleStart() end
 end)
 
 W.On("NAME_PLATE_UNIT_ADDED", function(unit)
@@ -1159,6 +1389,7 @@ W.On("PLAYER_ENTERING_WORLD", function()
 	-- a new zone rebuilds the plates
 	P.ReleaseAll()
 	P.BallerReleaseAll()
+	if ballerSelf and ballerSelf:IsShown() then hideSelfShades() end -- (an instance hides them; the sweep below brings them back)
 	emblem("ReleaseAll")
 	W.After(1, function()
 		P.Sweep()
@@ -1168,10 +1399,10 @@ W.On("PLAYER_ENTERING_WORLD", function()
 end)
 
 W.Listen("SETTINGS", function(key)
-	if key == nil or key == "plates" then P.Refresh() P.BallerSweep()
-	elseif key == "ballerShades" then P.BallerSweep() end
+	if key == nil or key == "plates" or key == "emblems" then P.Refresh() P.BallerSweep()
+	elseif key == "ballerShades" or key == "ballerOthers" then P.BallerSweep() P.BallerEnsureSelf() end
 	if key == nil or key == "fx" or key == "reduceMotion" then
-		if ballerCount > 0 then ballerSparkleStart() end
+		if ballerAny() then ballerSparkleStart() end
 	end
 	if cast.key and (key == nil or key == "fx" or key == "reduceMotion") then W.Safe("cast portal", P.CastPortalUpdate) end
 end)
@@ -1182,6 +1413,7 @@ end)
 
 W.OnLogin(function()
 	hookTooltip()
+	W.Safe("baller restore", P.BallerRestore)
 	W.Every(2, function() P.Sweep() P.BallerSweep() end)
 	P.EnsureSelf()
 end)

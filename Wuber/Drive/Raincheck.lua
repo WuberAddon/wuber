@@ -460,7 +460,7 @@ function DR.RaincheckFact(from, mine, op, id, riderKey, cover, expires, rideId)
 	elseif v.state == "void" and v.why == "lapsed" and (state == "active" or state == "used") then
 		-- a local lapse (this window missed the acceptance) never beats the rider's real answer
 		v.state, v.why = state, nil
-		if v.state == "active" then takeAgain(v) end
+		takeAgain(v) -- active or used: taken, so it counts toward its day again (takeAgain checks the day)
 	elseif RAINCHECK.STATE_RANK[state] > RAINCHECK.STATE_RANK[v.state] then
 		if state == "void" and v.state == "offered" then giveBack(v) end
 		v.state = state
