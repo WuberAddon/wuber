@@ -162,6 +162,7 @@ end
 
 -- "rider", "driver" or nil: the emblem a player's key gets on this client.
 function E.Kind(key)
+	if type(W.XmasHatOn) == "function" and W.XmasHatOn() == true then return nil end
 	if not key or listsEmpty() then return nil end
 	if W.IsCreator(key) then return nil end -- the founders' crown wins
 	local kind = W.PioneerKind(key)
@@ -457,6 +458,7 @@ local function placeSelf()
 end
 
 local function selfKind()
+	if type(W.XmasHatOn) == "function" and W.XmasHatOn() == true then return nil end
 	if preview.on then return preview.kind end
 	if blocked() or (W.db and W.db.myEmblem == false) then return nil end
 	return iAmPioneer()

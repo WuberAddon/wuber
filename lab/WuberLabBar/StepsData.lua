@@ -1,19 +1,17 @@
--- 2.7.4 test build: the channel fix and the "unknown is not zero" riders. About 10 minutes; the Channels check button does the reading.
+-- 2.9.0 Christmas hat test steps. Each step starts with its show precondition read from code.
 WuberLabBarSteps = {
-	name = "STEPS-2.7.4",
-	wuber = "2.7.4",
+	name = "STEPS-2.9.0-XMAS",
+	wuber = "2.9.0",
 	rows = {
-		{ k = "t", t = "About 10 minutes. A = your driver, in Thunder Bluff. B = your second window as the rider. The Channels check button on the Lab bar only reads the channels and shows the answer in a small box." },
-		{ k = "h", t = "A: channels at login" },
-		{ k = "s", n = 1, t = "Log A in, in Thunder Bluff, and wait one minute. Click Channels check. Are General, Trade and Services still /1 to /3, with Wuber's channel after them?" },
-		{ k = "s", n = 2, t = "Click More, then Reload. Wait one minute, open Ride, then click Channels check. Does it name WuberRideH or WuberLiftH and say Wuber is not on WuberNet?" },
-		{ k = "h", t = "Needs your second window as the rider" },
-		{ k = "s", n = 3, t = "Log B in next to A. A opens as a driver with room in the group. On B open Ride. Is A listed under \"Open now\" with no \"Group full\"?" },
-		{ k = "h", t = "A: a left channel" },
-		{ k = "s", n = 4, t = "Leave Trade yourself (chat channel list, or type /leave Trade). Click More, then Reload, wait 75 seconds, click Channels check. Is Wuber's own channel joined?" },
-		{ k = "h", t = "The Lab's own guards" },
-		{ k = "s", n = 5, t = "Click Network test, then press any channel button in it. Does chat say channel tests are off and name /lab chantests on?" },
-		{ k = "s", n = 6, t = "Type /lab chantests off to be sure. With B in your group and targeted, click More, then Send matrix. Does chat show no Say, Yell or Emote line from you?" },
+		{ k = "t", t = "About 5 minutes. A = your character in the open world (not in combat, not in an instance). B = your second Wuber character standing next to A with friendly nameplates on." },
+		{ k = "h", t = "A: Lab switch and your own Santa hat" },
+		{ k = "s", n = 1, t = "Show precondition: out of combat, outside an instance, camera zoomed out (zoom >= 0.8), WuberDB.xmasHat ~= false, and either 24-25 Dec or /wuber lab xmas on. Type /wuber lab xmas on. Does a clean Santa hat appear over A's head, replacing any founder/VIG crown, Pioneer emblem, or GLOW UP?" },
+		{ k = "s", n = 2, t = "Show precondition: same as step 1, plus B is a Wuber player with a visible friendly nameplate. Look at B's nameplate. Does B wear the Santa hat over their head, replacing their badge, crown, Pioneer emblem, and GLOW UP?" },
+		{ k = "h", t = "A + B: BALLER shades combo" },
+		{ k = "s", n = 3, t = "Show precondition: /wuber lab xmas on, WuberDB.xmasHat ~= false, BALLER shades active on A or B (WuberDB.ballerShades / ballerOthers ~= false), out of combat, outside an instance. Check the character with BALLER shades. Do the Gold Aviator Shades stay visible with the Santa hat sitting cleanly right above them?" },
+		{ k = "h", t = "Settings toggle and turning off" },
+		{ k = "s", n = 4, t = "Show precondition: /wuber lab xmas on, Settings > Riding open. Toggle \"Christmas hat\" off. Do the Santa hats vanish at once and your usual crowns, badges, Pioneer emblems, and GLOW UP come back? Toggle it back on to confirm the hats return." },
+		{ k = "s", n = 5, t = "Show precondition: /wuber lab xmas on on a non-Christmas date. Type /wuber lab xmas off. Do the Santa hats vanish and normal over-head marks return?" },
 		{ k = "t", t = "Then say \"done\". Anything wrong: click Huh on the Lab bar and say which step." },
 	},
 }

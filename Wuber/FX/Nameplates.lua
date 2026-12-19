@@ -4,7 +4,8 @@
 --   P.BeamOn, P.BeamOff, P.Beam: the rider beamed up; 2.8.1/2.8.2 BALLER MODE: W.BallerMark, W.BallerMarked,
 --   W.BallerMarkLeft, P.BallerSweep, P.BallerEnsureSelf, P.BallerSelf, P.BallerSelfTicking, P.BallerRestore, P.MarkTop, P.StackBottom,
 --   P.SelfShadesUp: the Gold Aviator Shades and the one over-head stack; 2.9.0 GLOW UP: P.GlowSweep, P.GlowSelf,
---   P.GlowHolder, P.GlowCount, P.GlowReleaseAll, P.GLOW, and the stack's "glow" layer)
+--   P.GlowHolder, P.GlowCount, P.GlowReleaseAll, P.GLOW, and the stack's "glow" layer; 2.9.0 Christmas hat:
+--   P.XmasSweep, P.XmasEnsureSelf, P.XmasReleaseAll, P.XmasHolder, P.XmasSelf, P.XmasCount)
 -- Internals: hook slot emblem (set by FX.Emblem: the Pioneers' emblems follow the same plates)
 -- Uses: Theme.Widgets
 --   (T.PioneerLook, T.PioneerBadge, T.PIONEER are read at run time)
@@ -81,6 +82,10 @@ local function wanted()
 	return not (W.db and W.db.plates == false)
 end
 
+local function xmasOn()
+	return type(W.XmasHatOn) == "function" and W.XmasHatOn() == true
+end
+
 local mooLoaded
 local function mooHere()
 	if mooLoaded ~= nil then return mooLoaded end
@@ -121,7 +126,7 @@ end
 
 -- "crown", "pioneer" (with "rider" / "driver"), "vig", "badge" (with the badge id) or nil
 local function lookFor(key)
-	if not key then return nil end
+	if not key or xmasOn() then return nil end
 	if W.IsCreator(key) then return "crown" end
 	local pioneer = pioneerOf(key)
 	if pioneer then return "pioneer", pioneer end
@@ -327,7 +332,7 @@ local function placeSelf()
 end
 
 local function selfWanted()
-	if not wanted() then return false end
+	if not wanted() or xmasOn() then return false end
 	local me = W.myKey or W.Me()
 	return W.IsCreator(me) or (type(W.IsVig) == "function" and W.IsVig(me) == true)
 end
@@ -1496,7 +1501,7 @@ P.glowRestack = true -- (set by whatever changes the stack under the stars; the 
 P.GLOW = GL -- (the tests)
 
 function GL.max(what) return (W.GLOW and W.GLOW[what]) or (what == "MAX_PLATES" and 8 or 3) end
-function GL.othersOk() return wanted() and not (W.db and W.db.glowOthers == false) and not W.InInstance() and not W.InCombat() end
+function GL.othersOk() return wanted() and not xmasOn() and not (W.db and W.db.glowOthers == false) and not W.InInstance() and not W.InCombat() end
 function GL.calm()
 	local fx = W.FX
 	return not (fx and type(fx.Mode) == "function" and fx.Mode() == "full")
@@ -2253,7 +2258,7 @@ end
 ---------------------------------------------------------------------------
 
 function GL.selfTier()
-	if not wanted() or W.InCombat() or W.InInstance() then return 0 end
+	if not wanted() or xmasOn() or W.InCombat() or W.InInstance() then return 0 end
 	local DR = W.Drive
 	if type(DR) ~= "table" or type(DR.GlowTierNow) ~= "function" then return 0 end
 	if type(DR.Selling) == "function" and DR.Selling() ~= true then return 0 end
@@ -2433,6 +2438,197 @@ W.Listen("RIDE", function(r)
 		P.CastPortalOff()
 	end
 end)
+---------------------------------------------------------------------------
+-- 2.9.0 Christmas hat: Santa hat over every Wuber player's head on 24 & 25 Dec (or /wuber lab xmas),
+-- replacing all other over-head emblems/badges/crowns/GLOW UP except BALLER shades (shown together).
+---------------------------------------------------------------------------
+
+local XM = {
+	SIZE = 46,
+	SHADES_OFFSET = 24, -- sits directly above BALLER shades' aviator brow bar (~0.55 * BALLER_SIZE)
+	MAX = 10,
+	byUnit = {},
+	free = {},
+	count = 0,
+	self = nil,
+	selfTicker = nil,
+}
+
+function XM.isWuber(key)
+	if not key then return false end
+	if W.IsCreator(key) then return true end
+	if pioneerOf(key) then return true end
+	if type(W.IsVig) == "function" and W.IsVig(key) == true then return true end
+	if driverFor(key) ~= nil then return true end
+	if W.BallerMarked(key) == true then return true end
+	if W.modules and W.modules["Net.Base"] then
+		local nb = W.Mod("Net.Base")
+		if type(nb) == "table" and type(nb.fb) == "table" and type(nb.fb.chanHeard) == "table" and nb.fb.chanHeard[key] ~= nil then
+			return true
+		end
+	end
+	return false
+end
+
+function XM.new()
+	local h = CreateFrame("Frame", nil, UIParent)
+	call(h, "EnableMouse", false)
+	call(h, "SetFrameStrata", "BACKGROUND")
+	h.art = h:CreateTexture(nil, "ARTWORK")
+	h.art:SetTexture(W.XMAS_HAT_TEX or "Interface\\AddOns\\Wuber\\Media\\fx\\xmas_hat")
+	h.art:SetAllPoints(h)
+	h:SetSize(XM.SIZE, XM.SIZE)
+	h.plateKind = "xmas"
+	h:Hide()
+	return h
+end
+
+function XM.release(h)
+	if not h then return end
+	h:Hide()
+	h:ClearAllPoints()
+	if not W.InCombat() then pcall(h.SetParent, h, UIParent) end
+	h.unit, h.plate, h.key, h.lift = nil, nil, nil, nil
+	XM.free[#XM.free + 1] = h
+end
+
+function XM.drop(unit)
+	local h = unit and XM.byUnit[unit]
+	if h then
+		XM.byUnit[unit] = nil
+		XM.count = XM.count - 1
+		XM.release(h)
+	end
+end
+
+function XM.liftFor(key)
+	if othersWanted() and W.BallerMarked(key) == true then
+		return P.StackBottom(key, "shades") + XM.SHADES_OFFSET
+	end
+	return CROWN_GAP + (mooHere() and MOO_LIFT or 0)
+end
+
+function XM.place(h, plate, key)
+	local lift = XM.liftFor(key)
+	if h.lift == lift and h.plate == plate then return false end
+	h:SetSize(XM.SIZE, XM.SIZE)
+	h:SetPoint("BOTTOM", plate, "TOP", 0, lift)
+	h.lift = lift
+	return true
+end
+
+function XM.try(unit)
+	if not unit or XM.byUnit[unit] or XM.count >= XM.MAX then return false end
+	if not xmasOn() or W.InInstance() or W.InCombat() then return false end
+	if api(UnitIsUnit, unit, "player") == true then return false end
+	local key = playerKey(unit)
+	if not key or not XM.isWuber(key) then return false end
+	local plate = getPlate(unit)
+	if not plate then return false end
+	local h = table.remove(XM.free) or XM.new()
+	h:ClearAllPoints()
+	if not pcall(h.SetParent, h, plate) then pcall(h.SetParent, h, UIParent) end
+	call(h, "SetFrameStrata", "BACKGROUND")
+	call(h, "SetScale", 1)
+	h.lift, h.plate = nil, nil
+	XM.place(h, plate, key)
+	h.unit, h.plate, h.key = unit, plate, key
+	h:Show()
+	XM.byUnit[unit] = h
+	XM.count = XM.count + 1
+	return true
+end
+
+function XM.placeSelf()
+	local h = XM.self
+	if not (h and h:IsShown()) then return end
+	local zoom = W.Num(api(GetCameraZoom))
+	if zoom and zoom < 0.8 then
+		h:SetAlpha(0)
+		return
+	end
+	h:SetAlpha(1)
+	local k = zoom and zoom > 0 and math.max(0.35, math.min(2.5, SELF_REF_ZOOM / zoom)) or 1
+	local sh = P.BallerSelf()
+	local up
+	if sh then
+		up = (W.Num(sh.lastUp) or P.SelfShadesUp()) + XM.SHADES_OFFSET
+	else
+		up = SELF_BASE
+		if api(IsMounted) == true then up = up + 22 end
+		if mooHere() then up = up + MOO_LIFT * 0.5 end
+	end
+	if h.lastK ~= k or h.lastUp ~= up then
+		h.lastK, h.lastUp = k, up
+		call(h, "SetScale", k)
+		h:ClearAllPoints()
+		h:SetPoint("BOTTOM", UIParent, "CENTER", 0, up)
+	end
+end
+
+function XM.hideSelf()
+	if XM.self then XM.self:Hide() end
+	if XM.selfTicker then
+		XM.selfTicker:Cancel()
+		XM.selfTicker = nil
+	end
+end
+
+function P.XmasEnsureSelf()
+	if not xmasOn() or W.InCombat() or W.InInstance() then
+		if (XM.self and XM.self:IsShown()) or XM.selfTicker then XM.hideSelf() end
+		return false
+	end
+	if not XM.self then
+		XM.self = XM.new()
+		XM.self.isSelf = true
+	end
+	if not XM.self:IsShown() then
+		XM.self.lastK, XM.self.lastUp = nil, nil
+		XM.self:Show()
+	end
+	XM.placeSelf()
+	if not XM.selfTicker then XM.selfTicker = W.Every(0.2, XM.placeSelf) end
+	return true
+end
+
+function P.XmasReleaseAll()
+	for unit in pairs(XM.byUnit) do XM.drop(unit) end
+end
+
+function P.XmasSweep()
+	if W.InCombat() then return end
+	if not xmasOn() or W.InInstance() then
+		P.XmasReleaseAll()
+		XM.hideSelf()
+		return
+	end
+	P.XmasEnsureSelf()
+	for unit, h in pairs(XM.byUnit) do
+		local key = playerKey(unit)
+		if not key or key ~= h.key or not XM.isWuber(key) or getPlate(unit) ~= h.plate then
+			XM.drop(unit)
+		else
+			XM.place(h, h.plate, key)
+		end
+	end
+	for i = 1, 40 do
+		local unit = "nameplate" .. i
+		if not XM.byUnit[unit] and api(UnitExists, unit) == true then XM.try(unit) end
+	end
+end
+
+function P.XmasHolder(unit)
+	local h = unit and XM.byUnit[unit]
+	return (h and h:IsShown()) and h or nil
+end
+
+function P.XmasSelf()
+	return (XM.self and XM.self:IsShown()) and XM.self or nil
+end
+
+function P.XmasCount() return XM.count end
+
 W.On("PLAYER_REGEN_DISABLED", function()
 	if cast.holder and cast.holder:IsShown() then cast.holder:Hide() cast.unit = nil end -- our own frame only
 	if beamP.holder and beamP.holder:IsShown() then beamP.holder:Hide() beamP.run = nil end -- (released after combat)
@@ -2441,6 +2637,8 @@ W.On("PLAYER_REGEN_DISABLED", function()
 	ballerSparkleStop()
 	for _, h in pairs(GL.byUnit) do h:Hide() h.back:Hide() end -- (2.9.0) GLOW UP: hidden at once, nothing moved
 	if GL.self and GL.self:IsShown() then GL.self:Hide() GL.self.back:Hide() end
+	for _, h in pairs(XM.byUnit) do if h:IsShown() then h:Hide() end end
+	XM.hideSelf()
 end)
 W.On("PLAYER_REGEN_ENABLED", function()
 	if cast.key then W.Safe("cast portal", P.CastPortalUpdate) end
@@ -2455,18 +2653,24 @@ W.On("PLAYER_REGEN_ENABLED", function()
 	for _, h in pairs(GL.byUnit) do h:Show() h.back:Show() end
 	if GL.self then GL.self.tier = nil GL.hideSelf() end -- (the sweep shows it again, where it belongs now)
 	W.Safe("glow sweep", P.GlowSweep)
+	for _, h in pairs(XM.byUnit) do
+		if h.key and xmasOn() and not W.InInstance() and XM.isWuber(h.key) then h:Show() end
+	end
+	W.Safe("xmas sweep", P.XmasSweep)
 end)
 
 W.On("NAME_PLATE_UNIT_ADDED", function(unit)
 	P.OnPlateAdded(unit)
 	ballerTryUnit(unit)
 	if GL.anyLit() and GL.othersOk() then GL.try(W.Str(unit) or "") GL.budget() end
+	XM.try(W.Str(unit))
 	if cast.key then W.Safe("cast portal", P.CastPortalUpdate) end
 end)
 W.On("NAME_PLATE_UNIT_REMOVED", function(unit)
 	P.OnPlateRemoved(unit)
 	ballerDrop(unit)
 	GL.drop(W.Str(unit) or "")
+	XM.drop(W.Str(unit))
 	if cast.unit == unit then castRelease() end
 	if beamP.unit == unit then beamRelease() end
 end)
@@ -2475,6 +2679,8 @@ W.On("PLAYER_ENTERING_WORLD", function()
 	P.ReleaseAll()
 	P.BallerReleaseAll()
 	P.GlowReleaseAll()
+	P.XmasReleaseAll()
+	XM.hideSelf()
 	GL.hideSelf()
 	P.glowRestack = true
 	if ballerSelf and ballerSelf:IsShown() then hideSelfShades() end -- (an instance hides them; the sweep below brings them back)
@@ -2484,19 +2690,20 @@ W.On("PLAYER_ENTERING_WORLD", function()
 		P.BallerSweep()
 		P.EnsureSelf()
 		P.GlowSweep()
+		P.XmasSweep()
 	end)
 end)
 
 W.Listen("SETTINGS", function(key)
-	if key == nil or key == "plates" or key == "emblems" then P.Refresh() P.BallerSweep()
-	elseif key == "ballerShades" or key == "ballerOthers" then P.BallerSweep() P.BallerEnsureSelf() end
+	if key == nil or key == "plates" or key == "emblems" or key == "xmasHat" then P.Refresh() P.BallerSweep() P.BallerEnsureSelf() P.XmasSweep()
+	elseif key == "ballerShades" or key == "ballerOthers" then P.BallerSweep() P.BallerEnsureSelf() P.XmasSweep() end
 	if key == nil or key == "fx" or key == "reduceMotion" then
 		if ballerAny() then ballerSparkleStart() end
 	end
 	if cast.key and (key == nil or key == "fx" or key == "reduceMotion") then W.Safe("cast portal", P.CastPortalUpdate) end
 	-- (2.9.0) GLOW UP: its own two settings, the stack under it, and stills under Reduce motion / effects Light or Off
 	if key == nil or key == "plates" or key == "emblems" or key == "glowMine" or key == "glowOthers" or key == "ballerShades"
-		or key == "ballerOthers" or key == "fx" or key == "reduceMotion" then
+		or key == "ballerOthers" or key == "xmasHat" or key == "fx" or key == "reduceMotion" then
 		GL.dirty, P.glowRestack = true, true
 		if not GL.othersOk() then P.GlowReleaseAll() end
 		W.Safe("glow sweep", P.GlowSweep)
@@ -2505,11 +2712,13 @@ end)
 W.Listen("DRIVERS", function()
 	-- a beacon brought a badge or took one away: the sweep sorts it out (cheap)
 	if wanted() then P.Sweep() end
+	if xmasOn() then P.XmasSweep() end
 end)
 
 W.OnLogin(function()
 	hookTooltip()
 	W.Safe("baller restore", P.BallerRestore)
-	W.Every(2, function() P.Sweep() P.BallerSweep() P.GlowSweep() end)
+	W.Every(2, function() P.Sweep() P.BallerSweep() P.GlowSweep() P.XmasSweep() end)
 	P.EnsureSelf()
+	P.XmasEnsureSelf()
 end)

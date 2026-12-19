@@ -792,6 +792,22 @@ local function goTo(line)
 	end
 end
 
+local function labCommand(rest)
+	local sub, arg = (str(rest) or ""):lower():match("^(%S*)%s*(%S*)")
+	if sub == "xmas" then
+		local on
+		if arg == "on" then on = true
+		elseif arg == "off" then on = false
+		else on = not (type(W.XmasLab) == "function" and W.XmasLab() == true) end
+		if type(W.SetXmasLab) == "function" then W.SetXmasLab(on) end
+		local ui = W.UI
+		if type(ui) == "table" and type(ui.UpdateSettings) == "function" then W.Safe("lab settings", ui.UpdateSettings) end
+		say(on and "Lab: Christmas hat override on." or "Lab: Christmas hat override off.")
+		return
+	end
+	say("Use /wuber lab xmas [on|off|toggle].")
+end
+
 local function run(msg)
 	msg = (str(msg) or ""):gsub("^%s+", ""):gsub("%s+$", "")
 	local cmd, rest = msg:match("^(%S*)%s*(.-)$")
@@ -854,6 +870,8 @@ local function run(msg)
 		W.Safe("eats", W.Eats.Command, rest) -- (2.6.0) /wuber eats on | off: Wuber Eats' saved switch (Eats/Switch.lua)
 	elseif cmd == "vig" then
 		if type(W.UnlockVig) == "function" then W.Safe("vig", W.UnlockVig, rest) end
+	elseif cmd == "lab" then
+		labCommand(rest)
 	elseif cmd == "help" or cmd == "settings" or cmd == "options" or cmd == "perf" or cmd == "emblem"
 		or cmd == "language" or cmd == "eats" then
 		help() -- the Settings screen (also a command word whose part isn't loaded)

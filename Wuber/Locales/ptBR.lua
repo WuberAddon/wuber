@@ -4970,6 +4970,11 @@ L["Reach SUPERNOVA."] = "Alcance SUPERNOVA."
 L["Your bars never fade. SUPERNOVA burns for %d min on the road, then you're BLAZING again."] = "Suas barras nunca caem. SUPERNOVA queima por %d min em serviço, depois você volta a BLAZING."
 L["glow up tip light stars beam aura supernova head overhead plates"] = "glow up gorjeta luz estrelas feixe aura supernova cabeça placas"
 
+L["Christmas hat"] = "Gorro de Natal"
+L["On 24 and 25 Dec."] = "Em 24 e 25 de dez."
+L["On: a Santa hat appears over every Wuber player's head on Christmas Eve and Christmas Day. Off: your usual badges and emblems show instead."] = "Ligado: um gorro de Papai Noel aparece sobre a cabeça de cada jogador do Wuber na véspera e no dia de Natal. Desligado: seus distintivos e emblemas normais aparecem no lugar."
+L["christmas xmas santa hat holiday festive head overhead plates"] = "natal gorro papai noel festa festivo cabeça placas nomes"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "O Wuber Helper está instalado, mas ainda não tem lista de motoristas para este personagem."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Abra-o pelo ícone perto do relógio, marque este personagem e digite /reload."

@@ -122,6 +122,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Show shades on other players"]] = W.L["baller mode shades sunglasses aviator gold head overhead plates"],
 	[W.L["Show my GLOW UP"]] = W.L["glow up tip light stars beam aura supernova head overhead plates"], -- (2.9.0) -- the search words of a settings row
 	[W.L["Show GLOW UP on other players"]] = W.L["glow up tip light stars beam aura supernova head overhead plates"], -- the search words of a settings row
+	[W.L["Christmas hat"]] = W.L["christmas xmas santa hat holiday festive head overhead plates"], -- (2.9.0) the search words of a settings row
 	[W.L["Turn on friendly nameplates"]] = W.L["nameplates plates names"],
 	[W.L["Minimap button"]] = W.L["minimap icon button"],
 	[W.L["Effects"]] = W.L["animations portals sparkles motion calm graphics fx"],
@@ -1771,6 +1772,11 @@ local function buildOverHead(c, y)
 		W.L["Shows other drivers' GLOW UP over their heads. Needs friendly nameplates on. Hidden in combat and inside instances."], -- the row's tip
 		function() return db().glowOthers ~= false end,
 		function(on) set("glowOthers", on and true or false) end)
+	-- (2.9.0) Christmas hat: Santa hat over Wuber players' heads on 24 & 25 Dec (on by default)
+	y = toggleRow(c, y, "xmasHat", W.L["Christmas hat"], W.L["On 24 and 25 Dec."],
+		W.L["On: a Santa hat appears over every Wuber player's head on Christmas Eve and Christmas Day. Off: your usual badges and emblems show instead."], -- the row's tip
+		function() return db().xmasHat ~= false end,
+		function(on) set("xmasHat", on and true or false) end)
 	return y
 end
 

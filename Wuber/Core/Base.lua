@@ -6,7 +6,7 @@
 --   W.CheckVigCode, W.UnlockVig, W.VigFlag, W.VigHeard, W.VIG_CODES, W.VIG_REVOKED, W.MIN_PRICE,
 --   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.NamedRuleset, W.ServerId, W.SetRuleset, W.RulesetChosen, W.RulesetSource, W.RulesetKnown, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
 --   W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
---   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced
+--   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced, W.XMAS_HAT_TEX, W.IsXmasDay, W.XmasLab, W.SetXmasLab, W.XmasHatOn
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -823,6 +823,7 @@ W.DEFAULTS = {
 	ballerOthers = true,    -- (2.8.2) "Show shades on other players"
 	glowMine = true,        -- (2.9.0) "Show my GLOW UP": off = tier 0 everywhere for this account (Drive.Glow keeps counting)
 	glowOthers = true,      -- (2.9.0) "Show GLOW UP on other players": the lights over other drivers' heads
+	xmasHat = true,         -- (2.9.0) "Christmas hat": Santa hat over Wuber players' heads on 24 & 25 Dec
 	timeValue = 100000,     -- "My time is worth": copper per hour (10g/h; slider 1g..100g)
 	bookMaxGold = 10,       -- "Most I'll pay for a one-tap ride": gold (1g..20g, default 10g)
 	favs = {},              -- favourite drivers: favs[driverKey] = true (W.ToggleFav)
@@ -876,6 +877,55 @@ W.BALLER_SHADES_SECS = 3 * 86400
 W.BALLER_SHADES_EVERY = 1200 -- s: the shades still worn are told to the channel at most this often (Net.Rides, kind U "4")
 W.BALLER_BADGE_TEX = "Interface\\AddOns\\Wuber\\Media\\badge_baller_silver"
 W.BALLER_SHADES_TEX = "Interface\\AddOns\\Wuber\\Media\\fx\\baller_shades"
+W.XMAS_HAT_TEX = "Interface\\AddOns\\Wuber\\Media\\fx\\xmas_hat"
+
+-- 2.9.0 Christmas hat: realm/server date decides 24 & 25 Dec (falls back to local date if server time is missing),
+-- repeats every year, turns off on 26 Dec. Session-only Lab override via /wuber lab xmas.
+local xmasLab = false
+local function xmasDate()
+	local dtApi = type(_G) == "table" and _G.C_DateAndTime or nil
+	if type(dtApi) == "table" and type(dtApi.GetCurrentCalendarTime) == "function" then
+		local ok, cal = pcall(dtApi.GetCurrentCalendarTime)
+		if ok and type(cal) == "table" then
+			local m, d = W.Num(cal.month), W.Num(cal.monthDay)
+			if m and d then return m, d end
+		end
+	end
+	local srv
+	if type(GetServerTime) == "function" then
+		local ok, t = pcall(GetServerTime)
+		if ok then
+			t = W.Num(t)
+			if t and t > 0 and t == t then srv = t end
+		end
+	end
+	if type(date) == "function" then
+		local ok, dt
+		if srv then ok, dt = pcall(date, "*t", srv) end
+		if not (ok and type(dt) == "table") then ok, dt = pcall(date, "*t") end
+		if ok and type(dt) == "table" then
+			local m, d = W.Num(dt.month), W.Num(dt.day)
+			if m and d then return m, d end
+		end
+	end
+	return nil, nil
+end
+function W.IsXmasDay()
+	local m, d = xmasDate()
+	return m == 12 and (d == 24 or d == 25)
+end
+function W.XmasLab() return xmasLab == true end
+function W.SetXmasLab(on)
+	local nextOn = on and true or false
+	if xmasLab == nextOn then return xmasLab end
+	xmasLab = nextOn
+	if W.Fire then W.Fire("SETTINGS", "xmasHat") end
+	return xmasLab
+end
+function W.XmasHatOn()
+	if W.db and W.db.xmasHat == false then return false end
+	return xmasLab == true or W.IsXmasDay()
+end
 
 -- 2.9.0 GLOW UP: riders' tips light up their driver (Drive.Glow counts; Net.Beacons sends field 30; FX.Nameplates draws).
 -- One table (Base.lua is near the locals limit). Every number players read comes from here.
@@ -1003,6 +1053,7 @@ function W.InitDB()
 	if type(db.ballerOthers) ~= "boolean" then db.ballerOthers = true end
 	if type(db.glowMine) ~= "boolean" then db.glowMine = true end
 	if type(db.glowOthers) ~= "boolean" then db.glowOthers = true end
+	if type(db.xmasHat) ~= "boolean" then db.xmasHat = true end
 	if not had then
 		db.coach = true
 		W.freshInstall = true

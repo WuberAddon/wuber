@@ -4962,6 +4962,11 @@ L["Reach SUPERNOVA."] = "達到 SUPERNOVA。"
 L["Your bars never fade. SUPERNOVA burns for %d min on the road, then you're BLAZING again."] = "你的格子永不消退。SUPERNOVA 出車時燃燒 %d 分鐘，之後回到 BLAZING。"
 L["glow up tip light stars beam aura supernova head overhead plates"] = "glow up 小費 燈 星星 光束 光環 supernova 超新星 頭頂 名條"
 
+L["Christmas hat"] = "聖誕帽"
+L["On 24 and 25 Dec."] = "12月24日與25日。"
+L["On: a Santa hat appears over every Wuber player's head on Christmas Eve and Christmas Day. Off: your usual badges and emblems show instead."] = "開啟：平安夜與聖誕節當天，每位 Wuber 玩家頭頂都會顯示聖誕帽。關閉：改回顯示平常的徽章與紋章。"
+L["christmas xmas santa hat holiday festive head overhead plates"] = "聖誕 聖誕帽 節日 頭頂 姓名板"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安裝，但還沒有此角色的司機清單。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "請透過時鐘旁的圖示開啟它，勾選此角色，然後輸入 /reload。"

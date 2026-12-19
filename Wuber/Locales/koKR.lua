@@ -4962,6 +4962,11 @@ L["Reach SUPERNOVA."] = "SUPERNOVA 달성."
 L["Your bars never fade. SUPERNOVA burns for %d min on the road, then you're BLAZING again."] = "막대는 절대 줄지 않습니다. SUPERNOVA는 운행 중 %d분 동안 타오른 뒤 다시 BLAZING이 됩니다."
 L["glow up tip light stars beam aura supernova head overhead plates"] = "glow up 글로우업 팁 빛 별 광선 오라 supernova 슈퍼노바 머리 이름표"
 
+L["Christmas hat"] = "산타 모자"
+L["On 24 and 25 Dec."] = "12월 24~25일."
+L["On: a Santa hat appears over every Wuber player's head on Christmas Eve and Christmas Day. Off: your usual badges and emblems show instead."] = "켜기: 크리스마스 이브와 크리스마스에 모든 Wuber 플레이어의 머리 위에 산타 모자가 나타납니다. 끄기: 평소 배지와 문장이 대신 표시됩니다."
+L["christmas xmas santa hat holiday festive head overhead plates"] = "크리스마스 산타 모자 성탄절 연말 머리 위 이름표"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."
