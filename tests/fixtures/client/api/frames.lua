@@ -180,16 +180,6 @@ return {
 		offline = "Vector2DMixin scratch vector only (pcall-guarded; no server/world state)",
 	},
 	{
-		name = ":GetValue",
-		calls = 1,
-		first = "Wuber/Wuber.toc:1",
-		fake = "Returns the current numeric value of a Slider or StatusBar.",
-		evidence = "docs",
-		source = "Blizzard 1.60.1 UI Blizzard_APIDocumentationGenerated/SimpleSliderAPIDocumentation.lua:92, SimpleStatusBarAPIDocumentation.lua:162",
-		build = "71037",
-		offline = "addon's own frames/widgets state only",
-	},
-	{
 		name = ":SetFormattedText",
 		calls = 3,
 		first = "Wuber/Theme/Forms.lua:591",
