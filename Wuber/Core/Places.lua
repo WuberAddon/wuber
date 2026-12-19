@@ -160,6 +160,7 @@ W.PLACES_WIRE_MAX = 79
 
 -- side: "H" or "A" for a place only that faction's flight master serves (its capitals and towns), nil for both (neutral
 -- towns, dungeons, zones). Core.Flights reads it too (W.PlaceSide).
+-- A new town or city must be added here or to the neutral list in tests/core/place_words_test.lua.
 local SIDE_OF = {}
 for _, n in ipairs({ "Undercity", "Orgrimmar", "Thunder Bluff", "Crossroads", "Camp Mojache", "Brackenwall Village",
 	"Splintertree Post", "Sun Rock Retreat", "Shadowprey Village", "Freewind Post", "Valormok", "Grom'gol", "Tarren Mill",
@@ -454,20 +455,6 @@ function W.TyposAllowed(n)
 	if n < 8 then return 1 end
 	return 2
 end
-
--- Which side each town and city belongs to (the game's: "H" or "A"). Not listed: both sides. Dungeons and zones are
--- never listed. A new town or city must be added here or to the neutral list in tests/core/place_words_test.lua.
-local SIDE = {
-	["Undercity"] = "H", ["Orgrimmar"] = "H", ["Thunder Bluff"] = "H",
-	["Stormwind"] = "A", ["Ironforge"] = "A", ["Darnassus"] = "A",
-	["Crossroads"] = "H", ["Camp Mojache"] = "H", ["Brackenwall Village"] = "H", ["Splintertree Post"] = "H",
-	["Sun Rock Retreat"] = "H", ["Shadowprey Village"] = "H", ["Freewind Post"] = "H", ["Valormok"] = "H",
-	["Grom'gol"] = "H", ["Tarren Mill"] = "H", ["Kargath"] = "H", ["Stonard"] = "H", ["Hammerfall"] = "H",
-	["Revantusk Village"] = "H",
-	["Feathermoon Stronghold"] = "A", ["Theramore"] = "A", ["Auberdine"] = "A", ["Southshore"] = "A",
-	["Menethil Harbor"] = "A",
-}
-for _, p in ipairs(W.PLACES) do p.side = SIDE[p.name] or p.side end -- (never wipes a side the table already carries)
 
 -- Whether this character can use the place: its own side's or a neutral one (every place while the side is unknown).
 function W.PlaceForMe(p)

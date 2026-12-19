@@ -4166,6 +4166,26 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/falselead_screens.lua: the row menu of a lead heard in chat with "Oops, false lead"
+-- (sheet_falselead_menu). The lead and the raid switch are shot stubs; nothing is marked and nothing is sent.
+---------------------------------------------------------------------------
+
+screen({ id = "sheet_falselead_menu", side = "driver",
+	title = "Row Options menu of a lead heard in chat: Oops, false lead",
+	need = gate("Oops, false lead (Drive.CanFalseLead, console_closed)", function(W)
+		return type(W.Drive) == "table" and type(W.Drive.CanFalseLead) == "function" and haveTour("console_closed")
+	end),
+	run = function(w)
+		local r = runOf("console_closed")(w)
+		if r ~= true then return r end
+		local c = { name = "Dan Rider", key = "dan rider", state = "lead", source = "public", msg = "anyone summon uc", price = 0, paid = 0, at = 0 }
+		if shotStub(w.Drive, "RaidMode", function() return false end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(w.Drive, "customers", { ["dan rider"] = c })
+		if w.Driver and type(w.Driver.OpenMenu) == "function" then w.Driver.OpenMenu(c) end
+		return true
+	end })
+
+---------------------------------------------------------------------------
 -- tests/layout/stow_screens.lua: Stowaways (2.7.0: stow_shelf, stow_stage_lift, stow_stage_address, stow_payoff,
 -- stow_list). The day's spots, what is picked up and the drivers are shot stubs; the game pages show the demo creature,
 -- which is never saved.

@@ -730,9 +730,14 @@ local function publicLine(text, sender, inMarket)
 	local opts = o()
 	if not (open() and opts.watchPublic) then return end
 	-- (driver auto pause) away, in an instance or on a flight: no invite, no whisper, nothing passed to the leader,
-	-- and no lead kept (the same as a skipped low price)
-	if DR.AutoPauseReason and DR.AutoPauseReason() then return end
+	-- and no lead kept (the same as a skipped low price). (2.8.2) In a battleground with "Alerts in battlegrounds" on
+	-- (W.NewsHeldInside) the buyer is still kept as a lead, for its sound and the list: only that, nothing goes out,
+	-- whatever the pause's reason (the crew too). A battleground always pauses (DR.AutoPauseReason), so nothing is invited there.
+	local pausedWhy = DR.AutoPauseReason and DR.AutoPauseReason() or nil
+	local leadOnly = pausedWhy ~= nil and W.InBattleground and W.InBattleground() and W.NewsHeldInside and not W.NewsHeldInside()
+	if pausedWhy and not leadOnly then return end
 	if DR.HasGameLink and DR.HasGameLink(text) then return end -- (LRN-06) a linked item or spell is no request
+	if DR.FalseLead and DR.FalseLead(sender, text) then return end -- (#1131) the driver marked these words a false lead
 	local verdict, why, want = "ignore", nil, nil
 	if DR.Careful then verdict, why, want = DR.Careful(text, "public", sender) end
 	-- the demand log hears a buyer for a place we don't serve (never listed); a seller or bare place name is no demand
@@ -756,6 +761,13 @@ local function publicLine(text, sender, inMarket)
 			local how, named = askedFor(text)
 			dealNow = { key = key, price = offered, place = (how == "match" and named) or portalPlace or nil }
 		end
+	end
+	if leadOnly then -- (2.8.2) a battleground with "Alerts in battlegrounds" on: a lead and its sound, no invite, no whisper, nothing passed on
+		local had = DR.customers[key]
+		if had and had.state ~= "lead" and had.state ~= "done" then return end
+		local made = DR.Lead(sender, text, "public") or had
+		if made and portalPlace then made.portalAsk = portalPlace end
+		return
 	end
 	if portalPlace and verdict ~= "invite" and W.Mod("Drive.AutoReply").NeedsMageSupplies(text) then if helper and DR.Forward then DR.Forward(sender, text, "lead", nil) end; local c = DR.customers[key]; if not c or c.state == "lead" then c = DR.Lead(sender, text, "public"); if c then c.portalAsk = portalPlace end end; return end
 	if helper and DR.Forward then DR.Forward(sender, text, verdict, portalPlace) end

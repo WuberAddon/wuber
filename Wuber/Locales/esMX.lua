@@ -1871,9 +1871,6 @@ L["Login tip: waits for the card or guide on screen to close."] = "Consejo de in
 
 -- UI/WhatsNew.lua
 L["What's new in Wuber 2.4"] = "Novedades de Wuber 2.4"
-L["Auto mode is careful now: Wuber invites by itself when a whisper clearly asks for a ride (public chat buyers only if you switch that on). Anything a whisper leaves unclear waits in your list as a lead."] = "El modo Auto ahora es cuidadoso: Wuber invita por sí solo cuando un susurro pide claramente un viaje (compradores del chat público solo si lo activas). Todo lo que un susurro deja poco claro espera en tu lista como pista."
-L["Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, \"Whisper back to public requests\" turns it off."] = "Wuber puede responder por susurro una vez a una solicitud pública clara de invocación a tu lugar. Ajustes, Conducción, \"Responder por susurro a solicitudes públicas\" lo desactiva."
-L["The flight master's map shows price tags beside places an open driver summons to, and mid-flight Wuber may offer a faster summon."] = "El mapa del maestro de vuelo muestra etiquetas de precio junto a los lugares a los que invoca un conductor abierto, y en pleno vuelo Wuber puede ofrecer una invocación más rápida."
 L["Settings has a new Theme row: Classic, Daylight, Night or Fel. The window changes colour at once."] = "Los Ajustes tienen una fila Tema nueva: Clásico, Luz del día, Noche o Vil. La ventana cambia de color al instante."
 L["If a driver removes you from the group at the summon box, the ride now ends with \"Removed from the group\". Map pulses are calmer."] = "Si un conductor te saca del grupo en el cuadro de invocación, el viaje ahora termina con \"Sacado del grupo\". Los pulsos del mapa son más suaves."
 L["Drivers: Customers shows the last ride's tip, and you can type \"WTS\" in your own advert line."] = "Conductores: Clientes muestra la propina del último viaje, y puedes escribir \"WTS\" en tu propia línea de anuncio."
@@ -1887,11 +1884,6 @@ L["Reduce motion now stops the arcane effects at once."] = "\"Reducir movimiento
 L["What's new in Wuber 2.5"] = "Novedades de Wuber 2.5"
 L["Wuber now speaks your game's language: German, French, Spanish, Portuguese, Russian, Korean or Chinese. Prefer English? Settings has \"Show Wuber in English\"."] = "Wuber ahora habla el idioma de tu juego: alemán, francés, español, portugués, ruso, coreano o chino. ¿Prefieres inglés? En Ajustes está «Mostrar Wuber en inglés»."
 L["New Clickers tab: a Warlock whose crew is short can ask for clickers, and you can offer to click."] = "Nueva pestaña Clics: un brujo con el equipo incompleto puede pedir quien haga clic, y tú puedes ofrecerte a hacer clic."
-L["Drivers: while a clicker relogs, Wuber says whom you are waiting for, and driving goes on by itself once they are back online."] = "Conductores: mientras un clicker vuelve a conectarse, Wuber dice a quién esperas, y todo sigue solo cuando vuelve a estar en línea."
-L["Drivers: you can close the Wuber window while you host. The big button stays on screen."] = "Conductores: puedes cerrar la ventana de Wuber mientras das servicio. El botón grande sigue en pantalla."
-L["For power users, off by default: in Advanced mode, Settings, Driving has \"Keep driving with clickers offline\"."] = "Para usuarios avanzados, desactivado por defecto: en el modo avanzado, Ajustes, Conducción tiene \"Seguir conduciendo con los clickers desconectados\"."
-L["Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off."] = "Quienes hacen clic en un equipo: Ganancias ahora muestra tu parte de este turno, también sin el modo avanzado."
-L["Public chat: \"wtb tp\" now counts as a summon request, and \"wts tp\" as a summon seller."] = "Chat público: «wtb tp» ahora cuenta como una petición de invocación, y «wts tp» como alguien que vende invocaciones."
 L["Clickers tab: Warlocks can press \"I need clickers\", and anyone can press \"I can click\" so Warlocks who need clickers see them."] = "Pestaña Clics: los brujos pueden pulsar «Necesito quien haga clic», y cualquiera puede pulsar «Puedo hacer clic» para que lo vean los brujos que lo necesitan."
 L["Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, \"Share drivers with my guild and group\" turns it off."] = "Wuber ahora pregunta a tu hermandad y a tu grupo, con mensajes ocultos, qué conductores conocen. Ajustes, Viajar, «Compartir conductores con mi hermandad y grupo» lo desactiva."
 L["What's new in Wuber 2.6"] = "Novedades de Wuber 2.6"
@@ -4778,6 +4770,8 @@ L["Park your driver window anywhere. It stays put."] = "Pon tu ventana de conduc
 L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = "Wuber Eats y su repartidor gnomo: pide agua o comida a un mago."
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: configura la conducción a tu manera."
 L["Your driver window stays where you put it."] = "Tu ventana de conductor se queda donde la pones."
+L["Oops, false lead"] = "Ups, pista falsa"
+L["Not a ride request: their same words stay hidden until you reload"] = "No es una solicitud de viaje: sus mismas palabras se ocultan hasta que recargues"
 
 -- (2.8.2) Whisper to riders already in a group / about paying by mail: Everyone, Wuber users only, Nobody
 L["Whisper to riders already in a group"] = "Susurro a pasajeros que ya están en un grupo"
@@ -4809,6 +4803,9 @@ L["BALLER MODE shades over head"] = "Lentes del MODO BALLER sobre la cabeza"
 L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Muestra los lentes de aviador dorados sobre tu cabeza tras activar el MODO BALLER."
 L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Activado: los lentes de aviador dorados aparecen sobre tu cabeza durante un viaje en MODO BALLER y durante 10 minutos después. Desactivado: oculta los lentes sobre tu propia cabeza."
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller modo lentes gafas aviador dorados cabeza encima placas nombres"
+L["Alerts in battlegrounds"] = "Avisos en campos de batalla"
+L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "Desactivado: Wuber guarda silencio con sus novedades en cada calabozo, banda, campo de batalla y arena. Activado: solo dentro de un campo de batalla, sigues oyendo y viendo a los viajeros y posibles compradores, igual que en el mundo abierto. Las ventanas esperan a que termine tu combate. Las arenas, calabozos y bandas siguen en silencio, y Wuber nunca invita ni susurra a nadie por ti en un campo de batalla."
+L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "campo de batalla bg jcj pvp grito de guerra arathi alterac avisos sonidos ventanas novedades instancia"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Alguien pide en el chat de Comercio una invocación a tu lugar. ¿Wuber le susurra por ti?"

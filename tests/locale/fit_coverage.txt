@@ -197,6 +197,7 @@ drawn	Advertise deliveries
 drawn	Advertise in these
 drawn	Advertise!
 drawn	Alert character
+drawn	Alerts in battlegrounds
 drawn	All
 drawn	All %d checks passed. Your game runs Wuber fully.
 drawn	All time: %s · %s
@@ -547,6 +548,7 @@ drawn	Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me.
 drawn	Nobody to wait for
 drawn	None set
 drawn	Normal
+drawn	Not a ride request: their same words stay hidden until you reload
 drawn	Not a rider (a helper)
 drawn	Not known
 drawn	Not listed
@@ -579,6 +581,7 @@ drawn	One summon at no charge, up to %s.
 drawn	Only in Wuber
 drawn	Only the player you just whispered from "Heard in chat", once, for 5 minutes.
 drawn	Only you and your own windows see notes. Never the rider.
+drawn	Oops, false lead
 drawn	Open
 drawn	Open - waiting for riders
 drawn	Open a flight map here once and Wuber can compare flying with a summon.
@@ -1052,6 +1055,7 @@ drawn	about %d min
 drawn	about %s
 drawn	auto: 5, or 10 with a crew of 3+
 drawn	baller mode shades sunglasses aviator gold head overhead plates
+drawn	battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance
 drawn	casts %s
 drawn	click Open below
 drawn	click Trade in the trade window

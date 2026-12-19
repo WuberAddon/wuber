@@ -1871,9 +1871,6 @@ L["Login tip: waits for the card or guide on screen to close."] = "Подска�
 
 -- UI/WhatsNew.lua
 L["What's new in Wuber 2.4"] = "Что нового в Wuber 2.4"
-L["Auto mode is careful now: Wuber invites by itself when a whisper clearly asks for a ride (public chat buyers only if you switch that on). Anything a whisper leaves unclear waits in your list as a lead."] = "Авто-режим теперь осторожнее: Wuber приглашает сам, когда шепот явно просит поездку (покупателей из открытого чата только если вы это включили). Все, что в шепоте неясно, ждет в вашем списке как заявка."
-L["Wuber can whisper back once to a clear public request for a summon to your place. Settings, Driving, \"Whisper back to public requests\" turns it off."] = "Wuber может один раз шепнуть в ответ на понятный открытый запрос призыва в ваше место. Выключается в «Настройки, Вождение, Отвечать шепотом на открытые запросы»."
-L["The flight master's map shows price tags beside places an open driver summons to, and mid-flight Wuber may offer a faster summon."] = "Карта распорядителя полетов показывает ценники рядом с местами, куда призывает открытый водитель, а в полете Wuber может предложить более быстрый призыв."
 L["Settings has a new Theme row: Classic, Daylight, Night or Fel. The window changes colour at once."] = "В настройках новая строка «Тема»: Классика, День, Ночь или Скверна. Окно меняет цвет сразу."
 L["If a driver removes you from the group at the summon box, the ride now ends with \"Removed from the group\". Map pulses are calmer."] = "Если водитель убирает вас из группы в окне призыва, поездка теперь завершается сообщением «Удалены из группы». Пульсации на карте стали спокойнее."
 L["Drivers: Customers shows the last ride's tip, and you can type \"WTS\" in your own advert line."] = "Водителям: «Клиенты» показывает чаевые за последнюю поездку, а в своей строке объявления можно писать «WTS»."
@@ -1887,11 +1884,6 @@ L["Reduce motion now stops the arcane effects at once."] = "«Меньше дв�
 L["What's new in Wuber 2.5"] = "Что нового в Wuber 2.5"
 L["Wuber now speaks your game's language: German, French, Spanish, Portuguese, Russian, Korean or Chinese. Prefer English? Settings has \"Show Wuber in English\"."] = "Теперь Wuber говорит на языке вашей игры: немецком, французском, испанском, португальском, русском, корейском или китайском. Хотите английский? В настройках есть пункт «Показывать Wuber на английском»."
 L["New Clickers tab: a Warlock whose crew is short can ask for clickers, and you can offer to click."] = "Новая вкладка «Кликеры»: чернокнижник, которому не хватает команды, может позвать кликеров, а вы можете предложить свою помощь."
-L["Drivers: while a clicker relogs, Wuber says whom you are waiting for, and driving goes on by itself once they are back online."] = "Водителям: пока помощник перезаходит, Wuber показывает, кого вы ждёте, и всё продолжится само, когда он вернётся в сеть."
-L["Drivers: you can close the Wuber window while you host. The big button stays on screen."] = "Водителям: окно Wuber можно закрыть во время работы. Большая кнопка остаётся на экране."
-L["For power users, off by default: in Advanced mode, Settings, Driving has \"Keep driving with clickers offline\"."] = "Для опытных игроков, по умолчанию выкл.: в расширенном режиме в «Настройки, Вождение» есть «Продолжать работу, когда помощники не в сети»."
-L["Clickers in a crew: Earnings now shows your own share of this shift, also with Advanced mode off."] = "Кликерам в команде: «Заработок» теперь показывает вашу долю за эту смену и без расширенного режима."
-L["Public chat: \"wtb tp\" now counts as a summon request, and \"wts tp\" as a summon seller."] = "Общий чат: «wtb tp» теперь считается просьбой о призыве, а «wts tp» — продавцом призыва."
 L["Clickers tab: Warlocks can press \"I need clickers\", and anyone can press \"I can click\" so Warlocks who need clickers see them."] = "Вкладка «Кликеры»: чернокнижники могут нажать «Мне нужны помощники», а любой игрок — «Я могу кликать», чтобы его видели чернокнижники, которым нужны помощники."
 L["Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, \"Share drivers with my guild and group\" turns it off."] = "Теперь Wuber скрытыми сообщениями спрашивает вашу гильдию и группу, каких водителей они знают. Выключается в «Настройки, Поездки, Делиться водителями с гильдией и группой»."
 L["What's new in Wuber 2.6"] = "Что нового в Wuber 2.6"
@@ -4880,6 +4872,8 @@ L["Park your driver window anywhere. It stays put."] = "Поставьте ок�
 L["Wuber Eats and its gnome courier: Order water or Order food from a Mage."] = "Wuber Eats и его курьер-гном: закажите у мага воду или еду."
 L["You Drive, You Decide: set up driving your way."] = "You Drive, You Decide: настройте вождение под себя."
 L["Your driver window stays where you put it."] = "Окно водителя остаётся там, куда вы его ставите."
+L["Oops, false lead"] = "Ой, ложная заявка"
+L["Not a ride request: their same words stay hidden until you reload"] = "Это не заявка на поездку: те же слова скрыты до перезагрузки"
 
 -- (2.8.2) Whisper to riders already in a group / about paying by mail: Everyone, Wuber users only, Nobody
 L["Whisper to riders already in a group"] = "Шёпот пассажирам, которые уже в группе"
@@ -4911,6 +4905,9 @@ L["BALLER MODE shades over head"] = "Очки РЕЖИМА BALLER над гол�
 L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Показывать золотые очки-авиаторы над головой после включения РЕЖИМА BALLER."
 L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "Вкл.: золотые очки-авиаторы появляются над головой во время поездки в РЕЖИМЕ BALLER и на 10 минут после. Выкл.: скрывает очки над вашей головой."
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller режим очки авиаторы золотые голова сверху таблички имена"
+L["Alerts in battlegrounds"] = "Оповещения на полях боя"
+L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "Выкл.: Wuber молчит о новостях в каждом подземелье, рейде, на поле боя и арене. Вкл.: только на поле боя вы по-прежнему слышите и видите пассажиров и возможных покупателей, как в открытом мире. Окна ждут, пока закончится бой. Арены, подземелья и рейды остаются тихими, и Wuber никогда не приглашает и не шепчет никому за вас на поле боя."
+L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "поле боя бг pvp ущелье песни войны арати альтерак оповещения звуки окна новости подземелье"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Кто-то в канале Торговля просит призыв к вашему месту. Пусть Wuber шепнёт ему за вас?"

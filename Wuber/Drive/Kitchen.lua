@@ -112,7 +112,11 @@ function DR.KitchenSend(c, phase, data)
 		r = { n = 0, at = -1000 }
 		rides[c.wuberRide] = r
 	end
-	if r.sig == args.sig or r.n >= MAX then return nil end
+	if r.n >= MAX then return nil end
+	if r.sig == args.sig then
+		r.held = nil -- back to what the rider already has: a state held in the gap is stale now
+		return nil
+	end
 	local t = now()
 	if phase == "s" or phase == "f" or t - r.at >= GAP then
 		send(r, args)

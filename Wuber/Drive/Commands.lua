@@ -229,6 +229,7 @@ function C.ad(arg)
 		else
 			say(W.Lf("Adverts go to: %s, in turn.", tostring(opts().adChannels)))
 		end
+		return -- a setting only: no advert goes into the chat box (least of all after "ad none")
 	end
 	-- a typed command can't post: the line goes into the chat box for your Enter
 	-- open but paused because the crew is not complete: no advert, as the greyed Advertise pill (UI.Driver.State)

@@ -212,7 +212,7 @@ local function live(c)
 	return cs[c.key] == c
 end
 
--- what = "invite" | "next" | "paid" | "oops" | "drop" | "block" | "helper"
+-- what = "invite" | "next" | "paid" | "oops" | "falselead" | "drop" | "block" | "helper"
 function D.RowAction(c, what, reason)
 	if not live(c) then return false end
 	local name = S(c.name)
@@ -230,6 +230,8 @@ function D.RowAction(c, what, reason)
 		if type(DR.MarkPaid) == "function" then call(DR.MarkPaid, c) else call(DR.Do, "PAID", name, 0, "m") end
 	elseif what == "oops" then
 		if type(DR.Oops) ~= "function" or call(DR.Oops, c) ~= true then return false end
+	elseif what == "falselead" then -- (#1131) a lead that was no ride request: gone, and its words stay hidden this session
+		if type(DR.MarkFalseLead) ~= "function" or call(DR.MarkFalseLead, c) ~= true then return false end
 	elseif what == "drop" then
 		call(DR.Do, "DROP", name)
 	elseif what == "block" then
@@ -644,13 +646,13 @@ end
 -- second (r.grown; base height = what the list gave the row). Lists place the next row by r:GetHeight().
 local CHIP_LINE = 22 -- an 18-high chip and 4 clear
 local RowsTextW = textW
-local function layRow(r, wdt) -- wdt: the row's width when this paint has read it already
+local function layRow(r, wdt, hRead) -- wdt, hRead: the row's width and height when this paint has read them already
 	-- (#260, #272) the room a row gives its name and its right-hand words: textW (the font table's width) plus 7%, as the game
 	-- draws them (Build.lua and Mini.lua use textW as it is, with their own spare)
 	local function textW(fs) return math.ceil(RowsTextW(fs) * 1.07) end
 	wdt = wdt or N(r:GetWidth()) or 300
 	-- the height the list gave the row: ours less what we added, unless the list has set it again since
-	local hNow = N(r:GetHeight()) or ROW_H
+	local hNow = hRead or N(r:GetHeight()) or ROW_H
 	local base = (r.laidH and math.abs(hNow - r.laidH) < 0.5) and (hNow - (r.grown or 0)) or hNow
 	local x0 = 52
 	local rw = textW(r.right)
@@ -1346,7 +1348,7 @@ function D.PaintRow(r, c, t)
 		themeHooked = true
 		if type(T.OnTheme) == "function" then T.OnTheme(Mod, bumpPaintEpoch) end
 	end
-	r.c, r.raidRow = c, nil
+	r.c, r.raidRow, r.paintH = c, nil, nil
 	local what, right, rc = D.Describe(c, t)
 	local wdt = N(r:GetWidth()) or 300
 	local hNow = N(r:GetHeight()) or ROW_H
@@ -1359,6 +1361,7 @@ function D.PaintRow(r, c, t)
 			local rightStr = owes and "" or (right or "")
 			if r.rowRight == rightStr and r.rowRc == rc then
 				if not r:IsShown() then r:Show() end
+				r.paintH = hNow -- (2.8.2) the row was not touched: its height is what was read above (the list reads it from here)
 				return
 			end
 			if not owes and rightStr ~= "" and r.rowRight and r.rowRight ~= "" and #rightStr == #r.rowRight then
@@ -1368,6 +1371,7 @@ function D.PaintRow(r, c, t)
 				end
 				r.rowRight, r.rowRc = rightStr, rc
 				if not r:IsShown() then r:Show() end
+				r.paintH = hNow
 				return
 			end
 		end
@@ -1414,7 +1418,7 @@ function D.PaintRow(r, c, t)
 	paintReply(r, c)
 	paintReplyBtn(r, c)
 	if D.PaintMarks then D.PaintMarks(r, c) end -- round 9: note and gift marks
-	layRow(r, wdt)
+	layRow(r, wdt, hNow)
 	local picked = 1
 	for i = 2, #forms do
 		if fits(r.what) then break end

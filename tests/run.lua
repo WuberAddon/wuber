@@ -2351,6 +2351,8 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"scenes/scenes_test",
 	"upgrade/upgrade_saved_vars", -- F2: saved data of older versions upgrades cleanly
 	"upgrade/upgrade_truncated_totals", -- saved totals cut short (no drivers or places table) are counted again
+	-- missing-test notes for the 2.8.2 release: one small test file per helper (first-ever tests of each)
+	"drive/apply_binding_test", "core/lab_stranger_test", "ui/stow_settings_open_test", "drive/button_clicked_test", "drive/caster_busy_test", "ui/flight_quote_test", "ui/credits_info_test", "drive/pumplines_test", "ui/copy_name_test", "net/cold_ask_test", "ui/count_flight_saved_test", "core/place_wire_text_test", "net/group_keys_test", "theme/refresh_shown_test", "theme/pioneer_label_test", "drive/oops_migrate_test", "fx/play_thanks_test", "core/is_seed_test", "fx/rider_gold_test", "net/channel_test_d_test", "net/ring_rider_sync_field_test", "theme/outline_test", "net/ring_sync_note_test", "fx/set_still_test", "theme/roomy_test", "net/may_leave_again_test", "drive/settle_short_test",
 	"r24_d_hold", -- BRIEF24 F1 (group D): the alpha hold covers a texture's SetAlpha
 	"r24_e_proof", -- BRIEF24 F2 (group E): SetAlpha held during A.SlideIn / A.ZoomIn
 	"round8_d",

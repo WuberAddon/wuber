@@ -7,7 +7,7 @@
 -- API: UI.Bug, UI.Bug.Open, UI.Bug.Close, UI.Bug.Shown, UI.Bug.Report, UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames, UI.Bug.ImproveReport, UI.Bug.OpenImprove, UI.Bug.CloseImprove, UI.Bug.ImproveShown, UI.Bug.NetReport, UI.Bug.OpenNetReport, UI.Bug.CloseNetReport, UI.Bug.NetReportShown, UI.Bug.OpenFeedback, UI.Bug.CloseFeedback, UI.Bug.FeedbackShown
 -- Internals: names, anonymise, ago, line, shownName, charCount, assemble, build, frame
 -- Uses: UI.Kit
--- Later: UI.Fold (IsUnfolded), UI.Window (UI.IsShown), Drive.Core (DR.Role), Drive.Button (DR.Button.Docked), Drive.Careful (DR.OopsLog, DR.UnsureLog), Net.Beacons (W.DriverBeacon)
+-- Later: UI.Fold (IsUnfolded), UI.Window (UI.IsShown), Drive.Core (DR.Role), Drive.Button (DR.Button.Docked), Drive.Careful (DR.OopsLog, DR.FalseLeadLog, DR.FalseLeadNames, DR.UnsureLog), Net.Beacons (W.DriverBeacon)
 -- Events: listens (none); fires (none)
 -- Standalone: no
 -- Test: tests/ui/bug_test.lua
@@ -117,6 +117,11 @@ local function names()
 		walk(DR.peers, 0, true)
 		walk(DR.apps, 0, true)
 		walk(DR.attempts, 0, true)
+		-- (#1131) the players whose lines were marked false leads (gone from the list, still named in their words)
+		if type(DR.FalseLeadNames) == "function" then
+			local fl = call(DR.FalseLeadNames)
+			if type(fl) == "table" then for _, n in ipairs(fl) do add(n) end end
+		end
 	end
 	if type(UnitName) == "function" then
 		for i = 1, 4 do add(W.UnitName("party" .. i)) end
@@ -535,6 +540,14 @@ local function oopsLines()
 	return list
 end
 
+-- (#1131) the lines the driver marked "Oops, false lead" in this session (no names; anonymised like the wrong invites)
+local function falseLeadLines()
+	local DR = W.Drive
+	local list = type(DR) == "table" and type(DR.FalseLeadLog) == "function" and call(DR.FalseLeadLog, 10) or nil
+	if type(list) ~= "table" or #list == 0 then return nil end
+	return list
+end
+
 -- (Polestar 20) the settings that differ from their defaults, key = value, and the other loaded addons' folder names.
 -- Only booleans and numbers (and the effects level and "advanced") are listed: tables, names, places and every other
 -- text (service, destination, crew, captain, caster, badge) are left out, so nothing personal reaches the report.
@@ -735,6 +748,14 @@ local function build(note)
 		add("", "oops")
 		add("Wrong invites (last 10):", "oops")
 		for _, s in ipairs(oops) do
+			add("  " .. anonymiseRealms(anonymise(line(s), ctx), ctx), "oops", true)
+		end
+	end
+	local falseLeads = falseLeadLines()
+	if falseLeads then
+		add("", "oops")
+		add("False leads (last 10):", "oops")
+		for _, s in ipairs(falseLeads) do
 			add("  " .. anonymiseRealms(anonymise(line(s), ctx), ctx), "oops", true)
 		end
 	end

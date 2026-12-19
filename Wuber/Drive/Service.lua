@@ -331,10 +331,12 @@ end
 local autoSeen = nil
 
 -- "crew" (the crew is not complete: always, whatever the setting), "flight", "instance", "away" or nil (not paused,
--- or "Pause driving when I am away, in an instance or on a flight" is off)
+-- or "Pause driving when I am away, in an instance or on a flight" is off). (2.8.2) A battleground is "instance" whatever
+-- the setting: Wuber never invites or whispers anyone for the driver there ("Alerts in battlegrounds" tooltip).
 function DR.AutoPauseReason()
 	if not DR.on then return nil end
 	if DR.CrewStops() then return "crew" end
+	if W.InBattleground and W.InBattleground() then return "instance" end
 	if DR.opts().autoPause == false then return nil end
 	if type(UnitOnTaxi) == "function" then
 		local ok, v = pcall(UnitOnTaxi, "player")
@@ -750,6 +752,7 @@ function DR.RemoveSummoner(name)
 	ch.summoners = list
 	DR.SendService()
 	W.Fire("DRIVE_CREW")
+	W.Fire("SETTINGS", "summoners") -- as DR.SetSummoners: a removal is a change of the list too
 	DR.Changed()
 	return true
 end

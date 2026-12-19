@@ -93,10 +93,17 @@ local function age(e)
 	return W.Ago(math.max(0, at))
 end
 
-local function Here(place)
+-- (2.8.2) where the driver stands, asked once for a whole refresh (false: nowhere known)
+local function hereName()
 	local here = type(W.DestHere) == "function" and call(W.DestHere) or nil
 	if type(here) == "table" then here = here.name end
-	here = S(here)
+	return S(here) or false
+end
+
+-- at: the answer of hereName() when the caller already has it (every row of one refresh), else asked here
+local function Here(place, at)
+	local here = at
+	if here == nil then here = hereName() end
 	if not here or not place then return false end
 	if type(W.SamePlace) == "function" then return call(W.SamePlace, here, place) == true end
 	return here:lower() == place:lower()
@@ -151,14 +158,27 @@ local function placeRow(parent, w)
 	T.Tip(r, function() return r.e and W.PlaceLabel(r.e.place) or W.L["Wanted"] end, function()
 		return W.L["Riders pinned a bounty for this place: nobody summons there right now. A bounty is a wish, not a payment: they still pay your fare."]
 	end)
-	function r.Set(self, e)
+	-- (2.8.2) what each part holds is written when it differs from what it holds (the words, the font set, the
+	-- theme); a row whose place, line and "here" are the same as last time is left alone. at: hereName() of this refresh.
+	function r.Set(self, e, at)
 		self.e = e
-		self.place:SetText(W.PlaceLabel(e.place)) -- (display only: self.e.place keeps the English name)
-		self.sub:SetText(detail(e))
-		local here = Here(e.place)
-		self.serve:SetStyle(here and "primary" or "dark")
-		self.serve:SetActive(here)
-		self.coin:SetVertexColor(T.RGB(here and "glow" or "muted"))
+		local placeText = W.PlaceLabel(e.place) -- (display only: self.e.place keeps the English name)
+		local subText = detail(e)
+		local here = Here(e.place, at)
+		local theme, poppins, size = T.activeTheme or T.ThemeId(), T.poppins, T.DrawnSize("caption")
+		local was = self.drawn
+		if not was then was = {} self.drawn = was end
+		local font = was.theme ~= theme or was.poppins ~= poppins or was.size ~= size
+			or was.pb ~= self.place.wuberBase or was.sb ~= self.sub.wuberBase
+		if font or was.placeText ~= placeText or was.pt ~= self.place.wuberText then self.place:SetText(placeText) end
+		if font or was.subText ~= subText or was.st ~= self.sub.wuberText then self.sub:SetText(subText) end
+		if font or was.here ~= here then
+			self.serve:SetStyle(here and "primary" or "dark")
+			self.serve:SetActive(here)
+			self.coin:SetVertexColor(T.RGB(here and "glow" or "muted"))
+		end
+		was.theme, was.poppins, was.size, was.pb, was.sb = theme, poppins, size, self.place.wuberBase, self.sub.wuberBase
+		was.placeText, was.subText, was.here, was.pt, was.st = placeText, subText, here, self.place.wuberText, self.sub.wuberText
 	end
 	return r
 end
@@ -223,6 +243,7 @@ D.screens.demand = function(parent)
 	s.update = function()
 		local list = List(MAX_PLACES)
 		local y = 2
+		local at = hereName() -- (2.8.2) once for the rows
 		for i, e in ipairs(list) do
 			local r = s.rows[i]
 			if not r then
@@ -230,13 +251,19 @@ D.screens.demand = function(parent)
 				r.onServe = function() end
 				s.rows[i] = r
 			end
-			r:Set(e)
-			r:ClearAllPoints()
-			r:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -y)
-			r:Show()
+			r:Set(e, at)
+			-- (2.8.2) placed and shown when that changes (these two lines are the only ones that do either)
+			if r.atY ~= y then
+				r.atY = y
+				r:ClearAllPoints()
+				r:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -y)
+			end
+			if r.on ~= true then r.on = true r:Show() end
 			y = y + 64
 		end
-		for i = #list + 1, #s.rows do s.rows[i]:Hide() end
+		for i = #list + 1, #s.rows do
+			if s.rows[i].on ~= false then s.rows[i].on = false s.rows[i]:Hide() end
+		end
 		if #list == 0 then
 			if not s.empty then
 				s.empty = T.Text(b, "sub", "muted", "LEFT", "regular")
@@ -286,22 +313,32 @@ function D.DemandCard(parent, w)
 	function card.Update(self)
 		local list = List(MAX_PLACES)
 		local y = 22
+		local at = hereName() -- (2.8.2) once for the rows
 		for i, e in ipairs(list) do
 			local r = self.rows[i]
 			if not r then
 				r = placeRow(self, w)
 				self.rows[i] = r
 			end
-			r:Set(e)
-			r:ClearAllPoints()
-			r:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -y)
-			r:Show()
+			r:Set(e, at)
+			-- (2.8.2) placed and shown when that changes (these two lines are the only ones that do either)
+			if r.atY ~= y then
+				r.atY = y
+				r:ClearAllPoints()
+				r:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -y)
+			end
+			if r.on ~= true then r.on = true r:Show() end
 			y = y + 60
 		end
-		for i = #list + 1, #self.rows do self.rows[i]:Hide() end
-		setShown(self, #list > 0)
+		for i = #list + 1, #self.rows do
+			if self.rows[i].on ~= false then self.rows[i].on = false self.rows[i]:Hide() end
+		end
+		setShown(self, #list > 0) -- (the console shows and hides the card too: asked every time)
 		if #list == 0 then return 0 end
-		self:SetHeight(y)
+		if self.heightIs ~= y then
+			self.heightIs = y
+			self:SetHeight(y)
+		end
 		return y
 	end
 	card:Hide()
@@ -475,8 +512,8 @@ local function maybeCrewWishToast()
 	if dr("IsWarlock") ~= true or dr("IsCaptain") == false then return false end
 	if dr("Lock") or W.provider then return false end
 	if inCombat() then return false end
-	if type(W.InInstance) ~= "function" then error("W.InInstance missing") end
-	if W.InInstance() == true then return false end
+	if type(W.NewsHeldInside) ~= "function" then error("W.NewsHeldInside missing") end
+	if W.NewsHeldInside() == true then return false end -- (2.8.2) a battleground lets it through with "Alerts in battlegrounds" on
 	local UI = W.UI
 	if not (type(UI) == "table" and type(UI.Toast) == "function") then return false end
 	if type(UI.MayOpen) ~= "function" then error("UI.MayOpen missing") end
@@ -559,8 +596,8 @@ local function ridersLooking(list)
 	if dr("Lock") or W.provider or inCombat() then return nil end
 	local K = D.kit or {}
 	if (K.RaidMode and K.RaidMode()) or dr("Mode") == "raid" then return nil end
-	if type(W.InInstance) ~= "function" then error("W.InInstance missing") end
-	if W.InInstance() == true then return nil end
+	if type(W.NewsHeldInside) ~= "function" then error("W.NewsHeldInside missing") end
+	if W.NewsHeldInside() == true then return nil end -- (2.8.2) a battleground lets it through with "Alerts in battlegrounds" on
 	local src = list ~= nil and list or (type(W.drivers) == "table" and W.drivers or {})
 	local openDests, anyOpen, manned = {}, false, {} -- manned: where any driver heard is open or busy, hearsay too (whereToDrive)
 	for k, drv in pairs(type(src) == "table" and src or {}) do
