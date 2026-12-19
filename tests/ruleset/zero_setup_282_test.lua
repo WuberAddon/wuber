@@ -211,6 +211,21 @@ test("zero setup 282: one tap answers the card the first time the window opens, 
 	w:advance(1)
 	eq(u.W.Ruleset(), "US-RP")
 
+	-- a rider who lists drivers is not asked (it does not matter yet)
+	local d = drivers(w, 1, 7403, "EU-PvP", "Listed")[1]
+	local m = add(w, "Served Rider", 7403)
+	settle(w)
+	m.W.db.coach = true
+	w:advance(61)
+	m.W.Ping()
+	w:advance(10)
+	ok(#m.W.DriversSorted() > 0, "a driver is listed")
+	m.W.UI.Toggle(true)
+	w:advance(2)
+	local mc = m.W.Mod("UI.Bird").RealmAskCard()
+	ok(not (mc and mc:IsShown()), "not asked while drivers are listed")
+	ok(d ~= nil)
+
 	local k = add(w, "Known Rider", 6945)
 	settle(w)
 	w:advance(61)

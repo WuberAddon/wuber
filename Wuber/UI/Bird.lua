@@ -1711,10 +1711,11 @@ end
 -- The game names no realm on WoW Forever, and Wuber knows a server's realm type from the player's pick, its memory, the
 -- founders' servers, the Wuber Helper's servers table or 3 or more other Wuber players there (Core.Base W.Ruleset).
 -- Only when none of those knows it, the first time it matters (the player opens Wuber's window, REALM_ASK_DELAY s or
--- more after login, so other players had time to say it), this card asks once a session, until it is known: the region
+-- more after login, so other players had time to say it, and lists no driver, or the Helper's list cannot be picked
+-- without the type), this card asks once a session, until it is known: the region
 -- (EU picked first, or the region most players here claimed), then one tap on the type sets it for this server
--- (W.SetRuleset, as Settings' Realm type does). Not now or the x close it for the session. Drawn above the window
--- (UI.PlaceCardTop); a fight, a cinematic or an instance takes it away, unseen, and it asks again when that ends.
+-- (W.SetRuleset, as Settings' Realm type does). Not now or the x close it for the session. Beside the window, never
+-- over it; a fight, a cinematic or an instance takes it away, unseen, and it asks again when the window next opens.
 ---------------------------------------------------------------------------
 do
 	local REALM_ASK_DELAY = 60
@@ -1740,6 +1741,14 @@ do
 		return reg or "EU", typ
 	end
 
+	-- it matters now: nobody is listed (the right starter names and saved drivers need the type), or the Helper's list cannot
+	-- be picked without it (W.HelperStatus "elsewhere")
+	local function mattersNow()
+		if type(W.HelperStatus) == "function" and call(W.HelperStatus) == "elsewhere" then return true end
+		local list = type(W.DriversSorted) == "function" and call(W.DriversSorted) or nil
+		return type(list) ~= "table" or #list == 0
+	end
+
 	-- Mod.RealmAskWhy(force) -> nil when the question may show now, else the first rule that says no (force: no login wait,
 	-- no window needed)
 	function Mod.RealmAskWhy(force)
@@ -1748,6 +1757,7 @@ do
 		if ra.shownSession then return "this session" end
 		if not force and (not ra.loginAt or GetTime() - ra.loginAt < REALM_ASK_DELAY) then return "login" end
 		if not force and not ra.wanted then return "not needed yet" end
+		if not force and not mattersNow() then return "drivers listed" end
 		if W.InCombat() or InCombatLockdown() then return "combat" end
 		if inRaidOrInstance() then return "instance" end
 		local may, why = UI.MayOpen("realmAsk")
@@ -1755,19 +1765,22 @@ do
 		return nil
 	end
 
+	-- one point, the old ones cleared first
+	local function pin(f, ...)
+		f:ClearAllPoints()
+		f:SetPoint(...)
+	end
+
 	local function layoutRealmAsk(c)
 		local pad, gap, w = 14, 6, 312
 		local y = 12
 		local th = N(c.title:SetPara(c.words.title)) or 16
-		c.title:ClearAllPoints()
-		c.title:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+		pin(c.title, "TOPLEFT", c, "TOPLEFT", pad, -y)
 		y = y + th + 4
 		local lh = N(c.line:SetPara(c.words.line)) or 14
-		c.line:ClearAllPoints()
-		c.line:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+		pin(c.line, "TOPLEFT", c, "TOPLEFT", pad, -y)
 		y = y + lh + 10
-		c.region:ClearAllPoints()
-		c.region:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+		pin(c.region, "TOPLEFT", c, "TOPLEFT", pad, -y)
 		y = y + 28 + 8
 		local cols, btnH = 3, 26
 		local btnW = math.floor((w - pad * 2 - gap * (cols - 1)) / cols)
@@ -1775,17 +1788,36 @@ do
 			local b = c.types[t.id]
 			local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
 			b:SetWidth(btnW)
-			b:ClearAllPoints()
-			b:SetPoint("TOPLEFT", c, "TOPLEFT", pad + col * (btnW + gap), -(y + row * (btnH + gap)))
+			pin(b, "TOPLEFT", c, "TOPLEFT", pad + col * (btnW + gap), -(y + row * (btnH + gap)))
 		end
 		-- (Not now in the free sixth place of the grid)
 		c.notNow:SetWidth(btnW)
-		c.notNow:ClearAllPoints()
-		c.notNow:SetPoint("TOPLEFT", c, "TOPLEFT", pad + 2 * (btnW + gap), -(y + btnH + gap))
+		pin(c.notNow, "TOPLEFT", c, "TOPLEFT", pad + 2 * (btnW + gap), -(y + btnH + gap))
 		y = y + 2 * btnH + gap + 12
 		c:SetSize(w, y)
 		c.card:SetSize(w, y)
 		return w, y
+	end
+
+	-- beside the window (its left side, else its right), never over it: the question is about the list in it; with no room
+	-- on either side, at the top middle as the other cards (UI.PlaceCardTop: drawn above the window)
+	local function placeRealmAsk(c, cw, ch)
+		local win = UI.state and UI.state.win
+		if win and UI.IsShown and UI.IsShown() then
+			local l, r = N(call(win.GetLeft, win)), N(call(win.GetRight, win))
+			local sw = N(call(UIParent.GetWidth, UIParent)) or 0
+			if l and l - 12 - cw >= 0 then
+				pin(c, "TOPRIGHT", win, "TOPLEFT", -12, 0)
+			elseif r and sw > 0 and r + 12 + cw <= sw then
+				pin(c, "TOPLEFT", win, "TOPRIGHT", 12, 0)
+			else
+				return UI.PlaceCardTop(c, cw, ch)
+			end
+			c:SetFrameStrata(S(call(win.GetFrameStrata, win)) or "HIGH")
+			c:SetFrameLevel((N(call(win.GetFrameLevel, win)) or 1) + 20)
+			return
+		end
+		UI.PlaceCardTop(c, cw, ch)
 	end
 
 	local function markGuess(c, typ)
@@ -1853,7 +1885,7 @@ do
 		markGuess(c, typ)
 		c.words = { title = W.L["Which server type are you on?"], -- drawn by a T.Para line (wraps; the card grows)
 			line = W.L["The game doesn't say on this server. Tap it once and Wuber remembers it here."] } -- drawn by a T.Para line (wraps; the card grows)
-		UI.PlaceCardTop(c, layoutRealmAsk(c))
+		placeRealmAsk(c, layoutRealmAsk(c))
 		ra.shownSession = true
 		A.FadeIn(c, 0.2)
 		local token = {}
