@@ -201,6 +201,7 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | rank_own | AutoLayout2.lua | unfolded |
 | settings_merged | AutoLayout2.lua | folded+unfolded |
 | settings_merged_big | AutoLayout2.lua | folded+unfolded |
+| settings_whispers | AutoLayout2.lua | folded+unfolded |
 | tip_edge | AutoLayout2.lua | folded+unfolded |
 | tip_long | AutoLayout2.lua | folded+unfolded |
 | tip_whole | AutoLayout2.lua | folded+unfolded |
@@ -257,6 +258,8 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | home_channel_empty | AutoLayout2.lua | folded |
 | console_channel_full | AutoLayout2.lua | folded |
 | console_channel_kept | AutoLayout2.lua | folded |
+| home_helper_elsewhere | AutoLayout2.lua | folded |
+| home_helper_elsewhere_unknown | AutoLayout2.lua | folded |
 | pay_part | AutoLayout2.lua | folded+unfolded |
 | sorry_why_helper | AutoLayout2.lua | folded |
 | sorry_why_crew | AutoLayout2.lua | folded |

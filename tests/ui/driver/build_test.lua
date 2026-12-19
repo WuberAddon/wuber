@@ -159,3 +159,51 @@ test("ui.driver.build: E3b-03 Close tooltip does not promise riders their summon
 	eq(#w.errors, 0, "no Lua errors on hover")
 	T.clean(w)
 end)
+
+---------------------------------------------------------------------------
+-- (2.8.2) the one-time "hold a name" tip in German: longer than its slot even at its smallest size, so it wraps
+-- onto two lines and the first rider row starts under the second line
+---------------------------------------------------------------------------
+
+test("ui.driver.build 2.8.2: the German hold-a-name tip wraps whole onto two lines and the first rider row starts under it", function()
+	local H = T.H
+	local w = T.newWorld()
+	local c = w:addClient(T.ANITA, { spot = "Undercity", class = "WARLOCK", money = 100000, shards = 12,
+		saved = { Wuber = { coach = true } }, locale = "deDE", languageOn = true })
+	T.settle(w)
+	local W, DR = c.W, c.W.Drive
+	local dan = { name = "Dan Rider", key = "dan rider", state = "lead", source = "whisper", at = 0, price = 5000, paid = 0 }
+	DR.Shards = function() return 12 end
+	DR.Sorted = function() return { dan } end
+	DR.LeftEarlyList = function() return {} end
+	DR.customers = { [dan.key] = dan }
+	DR.IsOpen = function() return true end
+	W.db.holdTip = nil
+	W.UI.WindowWide(false)
+	T.openDrive(c)
+	W.UI.ShowDrive("console")
+	w:advance(1)
+	W.Driver.RefreshNow()
+	w:advance(1)
+	W.Driver.RefreshNow()
+	local v = W.Driver.ui.console
+	local tip = v.coach
+	local german = "Tipp: Halte einen Namen gedrückt (oder tippe auf seine Schaltfläche Optionen) für mehr."
+	eq(tip.wuberText, german, "the German tip")
+	ok(tip:IsVisible(), "the tip shows (db.holdTip unset)")
+	local need = W.Theme.MeasureText(german, tip.wuberPx, tip.wuberWeight)
+	ok(need > tip:GetWidth(), "the German tip is longer than one line of its slot: " .. need .. " vs " .. tip:GetWidth())
+	ok(tip.wuberWrapped, "the tip wraps rather than shrinking to the floor and being cut (px " .. tostring(tip.wuberPx) .. ")")
+	ok(not H.truncation(tip), "the whole tip fits its two lines")
+	ok(not tip:IsTruncated(), "the game does not cut the tip")
+	local row = v.rows[1]
+	ok(row and row:IsShown(), "the first rider row shows")
+	-- (the fake game draws a label one line tall: the second line ends one more line below it)
+	local tr, rr = H.rect(tip), H.rect(row)
+	local sc = H.effScale(tip)
+	local tipBottom = tr.b + tr.h - 2 * tip.wuberPx * 1.2 * sc
+	local rowTop = rr.b + rr.h
+	ok(rowTop <= tipBottom + 0.5, "the first row's top (" .. rowTop .. ") is below the tip's second line (" .. tipBottom .. ")")
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
