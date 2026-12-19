@@ -1107,7 +1107,7 @@ end
 -- GLOW UP) fades in and slides up 12 px with its line under it, both on one solid panel (no effect runs behind words),
 -- the new tier's badge over it; gone by 2.0 s; the tier's sound (LIT and GLOWING bronze, BLAZING silver, SUPERNOVA
 -- gold; W.db.sound, never in combat or an instance: W.QuietWhy). The driver also gets a gold toast (title and the
--- progress line). A rider's ride that keeps the tier: its line as a small toast only. No Scale on any frame with text;
+-- progress line), sent at once when the tier rises, outside the moment (GM.driverToast: never lost when the moment gives up). A rider's ride that keeps the tier: its line as a small toast only. No Scale on any frame with text;
 -- Reduce motion or effects Light/Off: one 0.6 s fade. Never in combat; it waits its turn behind the paid flash, the
 -- thanks and the BALLER card, and never opens over another Wuber card (UI.MayOpen); it gives up after GM.WAIT s.
 -- The driver's side listens to DRIVE_GLOW here (why "tip"/"baller" with tier > wasTier); the rider's comes from Net.Rides.
@@ -1249,17 +1249,22 @@ function GM.play(p)
 	card:Show()
 	if calm then card.calm:Play() else card.show:Play() end
 	GM.sound(tier)
-	if info.side == "driver" then
-		local DR = W.Drive
-		local okN, nextLine = false, nil
-		if type(DR) == "table" and type(DR.GlowNext) == "function" and type(DR.GlowInfo) == "function" then
-			okN, nextLine = pcall(function() return DR.GlowNext(DR.GlowInfo()) end)
-		end
-		if not okN or type(nextLine) ~= "string" then nextLine = nil end
-		local text = W.Lf("GLOW UP: you're %s", tierName) .. (nextLine and ("\n" .. nextLine) or "")
-		if W.UI and type(W.UI.Toast) == "function" then W.UI.Toast(text, "paid") end
-	end
 	return GM.run
+end
+
+-- the driver's gold toast (title and the progress line), sent at once from GM.queue, OUTSIDE the moment: a moment that
+-- waits behind a card that holds the screen (the realm-type question, UI.MayOpen) and gives up after GM.WAIT s never
+-- takes the toast with it; toasts never wait for those cards
+function GM.driverToast(info)
+	local DR = W.Drive
+	local okN, nextLine = false, nil
+	if type(DR) == "table" and type(DR.GlowNext) == "function" and type(DR.GlowInfo) == "function" then
+		okN, nextLine = pcall(function() return DR.GlowNext(DR.GlowInfo()) end)
+	end
+	if not okN or type(nextLine) ~= "string" then nextLine = nil end
+	local text = W.Lf("GLOW UP: you're %s", glowName(info.tier)) .. (nextLine and ("\n" .. nextLine) or "")
+	if W.UI and type(W.UI.Toast) == "function" then W.UI.Toast(text, "paid") return true end
+	return false
 end
 
 function GM.try()
@@ -1287,6 +1292,7 @@ function GM.queue(info, name)
 		if W.UI and type(W.UI.Toast) == "function" then W.UI.Toast(text, "paid") end
 		return "toast"
 	end
+	if info.side == "driver" then GM.driverToast(info) end -- (never lost with a moment that gives up)
 	GM.pending = { info = info, name = name, at = clock() }
 	if not GM.waiting then GM.try() end
 	return "queued"

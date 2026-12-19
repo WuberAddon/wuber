@@ -2330,7 +2330,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"net/flight_places_old_peer_test", -- 2.7.0: an older rider's filtered list question is answered; new-town flight prices stay with 2.7.0
 	"net/beacon_ruleset_test", -- 2.7.2: D field 29 ruleset + second-hand ruleset filtering
 	"net/glow_wire_test", "drive/glow_count_test", "drive/glow_clock_test", "core/stats_test", -- 2.9.0 GLOW UP (part A): the wire, the count, the clocks, the medals
-	"ui/driver/glow_driver_chip_test", "drive/glow_driver_bell_test", -- 2.9.0 GLOW UP (part D): the console chip and its tooltip, the settings rows, the bell lines
+	"ui/driver/glow_driver_chip_test", "drive/glow_driver_bell_test", "fx/glow_toast_realm_ask_test", -- 2.9.0 GLOW UP (part D): the console chip and its tooltip, the settings rows, the bell lines
 	"ui/rider/glow_rider_screens_test", "net/glow_rider_paid_test", "ui/rider/glow_no_pressure_test", -- 2.9.0 GLOW UP (part C): the rider's screens, RIDE_GLOW, the no-pressure guard
 	"net/unknown_not_zero_test", -- 2.7.3: a D or driver addon with no seats is not "Group full"
 	"net/channel_note_test", -- 2.8: the one line while Wuber cannot get on its own channel (full list, kept off); never at a normal login

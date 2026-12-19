@@ -40,6 +40,10 @@ local function sweep(n, step)
 				if r:IsShown() then lowest = math.max(lowest, tr.listTop + (i - 1) * 54 + 48 - y) end
 			end
 			if tr.hHead:IsShown() and tr.histTop + 26 - y <= clipH - 30 then lowest = math.max(lowest, tr.histTop + 26 - y) end
+			-- (2.9.0) the Show my week button under the medals (44 tall, Trips.lua weekTop) is a whole thing shown too: with
+			-- GLOW UP's two medals (First Light, Supernova: 34, a ninth row) it comes into view above the cue's band
+			-- while the last medal row is still out, and the cue sits right under it (not under the medals)
+			if tr.week and tr.weekTop and tr.week:IsShown() and tr.weekTop + 44 - y <= clipH - 30 then lowest = math.max(lowest, tr.weekTop + 44 - y) end
 			-- (merge 2.4.2) r50 H24-01 hides even the first medal row whole when the cue's band touches it: the
 			-- Medals heading above the grid is then the last thing shown
 			if tr.mHead:IsShown() and tr.gridTop - 6 - y >= 0 and tr.gridTop - 6 - y <= clipH - 30 then lowest = math.max(lowest, tr.gridTop - 6 - y) end

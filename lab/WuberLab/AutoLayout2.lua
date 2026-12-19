@@ -1,6 +1,6 @@
 -- Wuber Lab (developer only, never ship): AutoLayout2.lua, the second half of the Auto check's rows for the layout check's
 -- screens (see AutoLayout.lua for what they are and how they differ from the layout check's copies): the scenes of
--- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, weekly_screens.lua, eats_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, clickers_tab_screens.lua, dec_n_screens.lua, left_early_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua, gf_b2/gf_d_screens.lua, stow_screens.lua and hide_names_screens.lua,
+-- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, weekly_screens.lua, eats_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, clickers_tab_screens.lua, dec_n_screens.lua, left_early_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua, gf_b2/gf_d_screens.lua, stow_screens.lua, hide_names_screens.lua, baller_screens.lua and the GLOW UP ones (glow_up_rider_screens.lua, glow_up_screens.lua),
 -- then pay_part (extra_screens.lua's; LAST on purpose: it leaves a ride under way, and a row after it that needs none, the tip
 -- card, would be skipped). lab/AUTO-COVERAGE.md has the table of ids.
 --
@@ -3111,6 +3111,212 @@ do
 		hide = function()
 			tipHide(L.W())
 			local b = tourScreen("trips")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
+end
+
+
+---------------------------------------------------------------------------
+-- (2.9.0) GLOW UP: tests/layout/glow_up_rider_screens.lua (pay_glow, pay_glow_baller, done_glow, home_glow_rows, confirm_glow)
+-- and tests/layout/glow_up_screens.lua (settings_glow, then console_glow), in extra_screens.lua's order (right after the BALLER
+-- shades). Every demo value goes through the tour's shot stubs (a driver row's version and field 30, the two extra rows, the
+-- tip, the console's GLOW UP info), put back before the next screen.
+---------------------------------------------------------------------------
+do
+	local function glowGate(what, test) return gate(what, test) end
+	-- a 2.9.0 driver row: version and field 30 as heardBeacon keeps them (shot stubs, put back by L.PhotoReset)
+	local function lit(w, row, wire)
+		if type(row) ~= "table" then return end
+		shotStub(row, "ver", "2.9.0")
+		shotStub(row, "glow", wire)
+		shotStub(row, "glowTier", wire and w.GlowTier(wire) or nil)
+	end
+	local function screensOf(w) return w.UI and w.UI.state and w.UI.state.screens or {} end
+	local function riderNeed(base)
+		return glowGate("GLOW UP's rider screens (W.GlowForecast, UI.GlowSignFrame, the tour's " .. base .. ")", function(W)
+			return type(W.GlowForecast) == "function" and type(W.GlowTier) == "function" and type(W.UI) == "table"
+				and type(W.UI.GlowSignFrame) == "function" and haveTour(base)
+		end)
+	end
+	-- the tour screen base, then tweak(w) (a demo value), then a refresh; post: the tour's post, then this row's
+	local function derive(base, s, tweak, post)
+		s.need = riderNeed(base)
+		s.run = function(w, view)
+			local r = runOf(base)(w, view)
+			if r ~= true then return r end
+			if shotStub(w.db, "glowOthers", w.db.glowOthers) == false then return "no shot stub (L.PhotoKit)" end
+			local why = tweak(w)
+			if why ~= nil and why ~= true then return why end
+			if type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() else w.UI.Refresh(true) end
+			return true
+		end
+		s.post = function(w)
+			local r = hookOf(base, "post")(w)
+			if r ~= true and r ~= nil then return r end
+			return post(w)
+		end
+		s.hide = function()
+			local b = tourScreen(base)
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end
+		return screen(s)
+	end
+
+	derive("pay", { id = "pay_glow", side = "rider",
+		title = "Time to pay, 10 % chosen: the GLOW UP sign at the BALLER row's end is lit, with the up arrow" }, function(w)
+		shotStub(w.db, "tipPct", 10)
+		lit(w, w.drivers and w.drivers["mia runner"], "2")
+	end, function(w)
+		local s = screensOf(w).found
+		local sign = s and s.glowSign
+		if not (sign and sign:IsVisible()) then return "the GLOW UP sign does not show" end
+		if sign.state ~= "lit" then return "the sign is " .. tostring(sign.state) .. ", not lit" end
+		if not sign.arrow:IsShown() then return "no up arrow" end
+		return true
+	end)
+
+	derive("pay_baller", { id = "pay_glow_baller", side = "rider",
+		title = "Time to pay, BALLER MODE on: the GLOW UP sign white-gold, the tip a tier up" }, function(w)
+		lit(w, w.drivers and w.drivers["mia runner"], "3")
+	end, function(w)
+		local s = screensOf(w).found
+		local sign = s and s.glowSign
+		if not (sign and sign:IsVisible()) then return "the GLOW UP sign does not show" end
+		if sign.state ~= "baller" then return "the sign is " .. tostring(sign.state) .. ", not white-gold" end
+		if not sign.arrow:IsShown() then return "no up arrow" end
+		return true
+	end)
+
+	derive("done_paid", { id = "done_glow", side = "rider",
+		title = "Done: the GLOW UP row under the thank-you card (the badge and the line)" }, function(w)
+		if type(w.ride) == "table" then shotStub(w.ride, "glow", { tier = 2, up = true }) end
+	end, function(w)
+		local s = screensOf(w).done
+		local gp = s and s.glowPill
+		if not (gp and gp:IsVisible()) then return "the GLOW UP row does not show" end
+		if not (gp.badge and gp.badge:IsVisible()) then return "the badge does not show" end
+		return true
+	end)
+
+	derive("home", { id = "home_glow_rows", side = "rider", unfold = true,
+		title = "Rider home: a GLOW UP badge on one row of each tier, two rows without" }, function(w)
+		local ds = w.drivers
+		if type(ds) ~= "table" or type(ds["mia runner"]) ~= "table" then return "the tour's home has no demo drivers" end
+		local heard = ds["mia runner"].heard
+		shotStub(ds, "zoe quill", { name = "Zoe Quill", key = "zoe quill", dest = "Undercity", price = 5500, state = "open", team = 3,
+			service = "Zoe's Lights", heard = heard, badge = "star" })
+		shotStub(ds, "kip fern", { name = "Kip Fern", key = "kip fern", dest = "Ratchet", price = 4500, state = "open", team = 3,
+			service = "Kip's Rides", heard = heard, badge = "bolt" })
+		lit(w, ds["mia runner"], "1")
+		lit(w, ds["bob stone"], "4")
+		lit(w, ds["ivy moss"], "7")
+		lit(w, ds["zoe quill"], "X")
+	end, function(w)
+		local cards = w.UI.state and w.UI.state.cards or {}
+		local want = { ["mia runner"] = 1, ["bob stone"] = 2, ["ivy moss"] = 3, ["zoe quill"] = 4 }
+		for key, tier in pairs(want) do
+			local c = cards[key]
+			if c and c:IsVisible() then
+				if not (c.glow and c.glow:IsVisible() and c.glow.tier == tier) then return key .. ": no tier " .. tier .. " badge" end
+			end
+		end
+		local k = cards["kip fern"]
+		if k and k.glow and k.glow:IsShown() then return "kip fern has a badge" end
+		return true
+	end)
+
+	derive("confirm", { id = "confirm_glow", side = "rider", unfold = true,
+		title = "Confirm: the request card with the BLAZING GLOW UP badge after the name" }, function(w)
+		lit(w, w.drivers and w.drivers["mia runner"], "7")
+	end, function(w)
+		local s = screensOf(w).confirm
+		local g = s and s.card and s.card.glow
+		if not (g and g:IsVisible()) then return "the badge does not show on the request card" end
+		return true
+	end)
+
+	-- Settings, Riding: the two GLOW UP rows under the two BALLER shades rows, scrolled into view
+	screen({ id = "settings_glow", side = "settings", unfold = true,
+		title = "Settings, Riding: Show my GLOW UP and Show GLOW UP on other players, under the BALLER shades rows",
+		need = glowGate("GLOW UP's settings rows (the tour's settings)", function(W)
+			return type(W.GlowTier) == "function" and haveTour("settings")
+		end),
+		run = function(w, view)
+			local r = runOf("settings")(w, view)
+			if r ~= true then return r end
+			w.UI.OpenSettings("riding")
+			local st = w.UI.settings
+			local c = st and st.controls and st.controls.glowMine
+			local row = c and c.row
+			if not row then return "no Show my GLOW UP row" end
+			if not (st.controls.glowOthers and st.controls.glowOthers.row) then return "no Show GLOW UP on other players row" end
+			local top, rowTop = st.content and tonumber(st.content:GetTop()), tonumber(row:GetTop())
+			if top and rowTop then
+				local want = (st.scroll or 0) + (top - rowTop) - 120
+				local target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, want))
+				st.scrollTarget, st.scroll = target, target
+				if st.content and st.clip then
+					st.content:ClearAllPoints()
+					st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+				end
+			end
+			return true
+		end,
+		post = function(w)
+			local st = w.UI.settings
+			local mine, others = st.controls.glowMine, st.controls.glowOthers
+			if not (mine.row:IsVisible() and others.row:IsVisible()) then return "the GLOW UP rows are not in view" end
+			local b = st.controls.ballerOthers and st.controls.ballerOthers.row
+			if b and not ((tonumber(b:GetTop()) or 0) > (tonumber(mine.row:GetTop()) or 0)) then
+				return "Show my GLOW UP is not under Show shades on other players"
+			end
+			return true
+		end })
+
+	-- the Drive tab's console with the GLOW UP chip (GLOWING, 4 bars) and its tooltip open
+	local function tipHide(w)
+		local T = type(w) == "table" and w.Theme
+		if type(T) == "table" and type(T.TipHide) == "function" then pcall(T.TipHide) end
+	end
+	screen({ id = "console_glow", side = "driver", unfold = true,
+		title = "Driver console: the GLOW UP chip (GLOWING) with its tooltip open: the meter, the progress line, the never-fade line",
+		need = glowGate("GLOW UP's console chip (Driver.GlowChipInfo, the tour's console_open)", function(W)
+			return type(W.Driver) == "table" and type(W.Driver.GlowChipInfo) == "function" and type(W.Drive) == "table"
+				and type(W.Theme) == "table" and type(W.Theme.RefreshTip) == "function" and haveTour("console_open")
+		end),
+		run = function(w, view)
+			local r = runOf("console_open")(w, view)
+			if r ~= true then return r end
+			local dr, d = w.Drive, w.Driver
+			local info = { tier = 2, bars = 4, toNext = 2 }
+			if shotStub(dr, "GlowInfo", function() return info end) == false then return "no shot stub (L.PhotoKit)" end
+			local progress = dr.GlowProgress
+			shotStub(dr, "GlowProgress", function(i)
+				local line = type(progress) == "function" and progress(i) or nil
+				if type(line) == "string" and line ~= "" then return line end
+				return w.Lf("You're %s: %s", w.L["GLOWING"], w.Plural(2, "1 more tipped ride to %s", "%d more tipped rides to %s", w.L["BLAZING"]))
+			end)
+			shotStub(w.db, "glowMine", true)
+			undo(tipHide)
+			if type(d.RefreshNow) == "function" then d.RefreshNow() elseif type(d.Refresh) == "function" then d.Refresh(true) end
+			local chip = d.ui and d.ui.console and d.ui.console.glowChip
+			if not (chip and chip:IsShown()) then return "the GLOW UP chip does not show" end
+			return true
+		end,
+		post = function(w)
+			local d = w.Driver
+			local chip = d.ui and d.ui.console and d.ui.console.glowChip
+			if not (chip and chip:IsVisible()) then return "the GLOW UP chip is not in view" end
+			if chip.text:IsTruncated() then return "the chip's words are cut" end
+			chip.wuberTipShown = true
+			w.Theme.RefreshTip(chip)
+			if w.Theme.TipOwner() ~= chip then return "the chip's tooltip did not show" end
+			return true
+		end,
+		afterShot = function() tipHide(L.W()) end,
+		hide = function()
+			tipHide(L.W())
+			local b = tourScreen("console_open")
 			if b and type(b.hide) == "function" then pcall(b.hide) end
 		end })
 end

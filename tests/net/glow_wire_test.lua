@@ -85,6 +85,7 @@ test("glow wire: with the glow off the D is byte for byte the 2.8.2 D (and Drive
 	local e = table.concat(args(d), "~")
 	eq(e, b .. ("~"):rep(30 - select(2, b:gsub("~", "")) - 1) .. "5", "lit: the same D plus field 30 only")
 	eq(#d.W.GLOW.VER > 0, true, "W.GLOW.VER is set")
+	eq(d.W.GLOW.VER, "2.9.0", "W.GLOW.VER is the release GLOW UP ships in (riders on an older number see no glow)")
 	T.clean(w)
 end)
 
