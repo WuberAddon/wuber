@@ -1878,10 +1878,14 @@ end
 function GL.setTier(h, tier)
 	tier = math.max(1, math.min(4, tonumber(tier) or 1))
 	GL.build(h, tier)
-	-- the parts this tier brings that were not on before (a calm tier-up fades only these in: GL.calmIn)
-	local fresh = {}
+	-- the parts this tier brings that the holder's tier before did not show (a calm tier-up fades only these in:
+	-- GL.calmIn). From the tier, not from the textures' IsShown: a release hides the holder and its backdrop only, so a
+	-- pooled holder (or your own after GL.hideSelf) still has its last driver's parts marked shown; h.tier is nil then,
+	-- and every part of the new tier is fresh
+	local before, fresh = {}, {}
+	for _, name in ipairs(GL.TIER_PARTS[h.tier or 0] or {}) do before[name] = true end
 	for _, name in ipairs(GL.TIER_PARTS[tier]) do
-		if not (h[name] and h[name]:IsShown()) then fresh[#fresh + 1] = name end
+		if not before[name] then fresh[#fresh + 1] = name end
 	end
 	h.fresh, h.freshAt, h.freshStars = fresh, GetTime(), (h.tier or 0) < 1 or nil
 	h.tier = tier

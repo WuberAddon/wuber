@@ -1385,3 +1385,83 @@ test("glow up: a calm tier-up keeps the stars and what stays; only the new parts
 	noErrors(w)
 	T.clean(w)
 end)
+
+-- (5787) a pooled holder reused for a 0 -> tier rise: the parts its last driver showed must fade in too (calm), or come
+-- in with the burst (normal motion); none may snap in at full alpha while the stars fade. And your own head the same
+-- after it was hidden and shown again.
+test("glow up: a reused holder (plate pool or your own head) fades in every part of a 0 -> tier rise, calm and normal", function()
+	local w = T.newWorld()
+	local obs, W, P, GL = observer(w)
+	local names = bots(w, obs, 4)
+	for _, calm in ipairs({ true, false }) do
+		W.db.reduceMotion = calm
+		W.Fire("SETTINGS", "reduceMotion")
+		local mode = calm and "calm" or "normal"
+		local a, b = calm and names[1] or names[3], calm and names[2] or names[4]
+		-- the first driver at GLOWING (halo and beam shown), then the plate goes and the holder is pooled
+		local h = litHolder(obs, a, 3)
+		ok(h and shown(h.halo) and shown(h.beam), mode .. ": GLOWING shows the halo and the beam")
+		w:advance(1)
+		light(obs, a, 0)
+		P.GlowDrop("nameplate" .. obs:plateIndexOf(a))
+		P.GlowSweep()
+		eq(P.GlowCount(), 0, mode .. ": released")
+		-- another driver rises 0 -> GLOWING: the pool hands out the same holder
+		local key = light(obs, b, 3)
+		W.drivers[key].glowRoseAt = W.Now()
+		P.GlowSweep()
+		local h2 = GL.byUnit["nameplate" .. obs:plateIndexOf(b)]
+		eq(h2, h, mode .. ": the pooled holder is reused")
+		eq(h2.tier, 2, mode .. ": GLOWING")
+		if calm then
+			eq(h2.burstCalm, true, "calm: the calm tier-up")
+			ok(h2.calmStars:IsPlaying(), "calm: the new stars fade in")
+			for _, name in ipairs({ "halo", "beam" }) do
+				ok(h2.calmIn[name] and h2.calmIn[name]:IsPlaying(), "calm: the reused holder's " .. name .. " fades in with the stars (no snap)")
+			end
+		else
+			eq(h2.burstCalm, false, "normal: the burst")
+			local inn = {}
+			for _, e in ipairs(h2.ins) do inn[e.t] = true end
+			for _, name in ipairs({ "halo", "beam" }) do
+				ok(inn[h2[name]], "normal: the reused holder's " .. name .. " comes in after the burst")
+				ok(h2[name]:GetAlpha() < 0.001, "normal: the reused holder's " .. name .. " starts see-through (no snap)")
+			end
+		end
+		w:advance(GL.BURST_DONE + 0.5)
+		for _, name in ipairs({ "halo", "beam" }) do
+			ok(h2[name]:GetAlpha() >= h2[name].base * 0.7 - 1e-6, mode .. ": " .. name .. " at its alpha after the rise")
+		end
+		light(obs, b, 0)
+		P.GlowDrop("nameplate" .. obs:plateIndexOf(b))
+		P.GlowSweep()
+	end
+	-- your own head: shown at GLOWING, hidden (off the road), then 0 -> GLOWING again under calm
+	W.db.reduceMotion = true
+	W.Fire("SETTINGS", "reduceMotion")
+	local DR = W.Drive
+	local tier, selling = 2, true
+	local oldNow, oldSell = DR.GlowTierNow, DR.Selling
+	DR.GlowTierNow = function() return tier, 3 end
+	DR.Selling = function() return selling end
+	W.Fire("DRIVE_GLOW", 2, 1, "tip")
+	local s = P.GlowSelf()
+	ok(s and shown(s.halo) and shown(s.beam), "yours: GLOWING")
+	w:advance(1)
+	selling = false
+	P.GlowSweep()
+	eq(P.GlowSelf(), nil, "yours: hidden off the road")
+	selling = true
+	W.Fire("DRIVE_GLOW", 2, 1, "tip")
+	s = P.GlowSelf()
+	ok(s and s.burstCalm == true, "yours: the calm tier-up")
+	ok(s.calmStars:IsPlaying(), "yours: the stars fade in")
+	for _, name in ipairs({ "halo", "beam" }) do
+		ok(s.calmIn[name] and s.calmIn[name]:IsPlaying(), "yours: the " .. name .. " fades in with the stars (no snap)")
+	end
+	DR.GlowTierNow, DR.Selling = oldNow, oldSell
+	W.db.reduceMotion = false
+	W.Fire("SETTINGS", "reduceMotion")
+	noErrors(w)
+	T.clean(w)
+end)
