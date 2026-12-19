@@ -765,7 +765,7 @@ local function run(msg)
 		if type(ui) == "table" and type(ui.Tutorial) == "table" and type(ui.Tutorial.Command) == "function" then
 			W.Safe("tutorial", ui.Tutorial.Command, rest)
 		else
-			say(W.L["The tutorial isn't loaded. Restart the game to finish updating Wuber."])
+			W.Print(W.L["The tutorial isn't loaded. Restart the game to finish updating Wuber."])
 		end
 	elseif cmd == "vig" then
 		if type(W.UnlockVig) == "function" then W.Safe("vig", W.UnlockVig, rest) end
