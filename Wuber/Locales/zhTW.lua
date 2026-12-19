@@ -4811,6 +4811,10 @@ L["Pick your realm type in Settings, or change it in the Helper."] = "請在設�
 L["Alerts in battlegrounds"] = "戰場中的提醒"
 L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "關：Wuber 在所有地城、團隊副本、戰場和競技場中都不推送消息。開：僅在戰場中，你仍會像在野外一樣聽到和看到乘客與可能的買家。彈窗會等你的戰鬥結束後再出現。競技場、地城和團隊副本仍保持安靜，Wuber 也絕不會在戰場中替你邀請或密語任何人。"
 L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "戰場 bg pvp 戰歌峽谷 阿拉希 奧特蘭克 提醒 聲音 彈窗 消息 副本"
+L["Your Mage went offline. The order ended."] = "你的法師已離線。訂單已結束。"
+L["You missed %d orders in a row, so Delivering is off. Turn it on again when you're back."] = "你連續錯過了 %d 筆訂單，所以外送已關閉。回來後再開啟。"
+L["Delivering is paused while you are Away."] = "你處於暫離狀態時，外送已暫停。"
+L["Learn Conjure Water or Conjure Food to deliver."] = "學會造水術或造食術後才能外送。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["BALLER MODE shades over head"] = "頭頂 BALLER 模式墨鏡"

@@ -4811,6 +4811,10 @@ L["Pick your realm type in Settings, or change it in the Helper."] = "설정에�
 L["Alerts in battlegrounds"] = "전장 알림"
 L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "끔: Wuber는 모든 던전, 공격대, 전장, 투기장 안에서 알림을 조용히 둡니다. 켬: 전장 안에서만 탑승자와 구매 가능성이 있는 사람을 바깥 세상에서처럼 계속 듣고 봅니다. 창은 전투가 끝날 때까지 기다립니다. 투기장, 던전, 공격대는 조용하게 유지되며, Wuber는 전장에서 절대로 대신 초대하거나 귓속말하지 않습니다."
 L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "전장 bg pvp 전쟁노래 아라시 알터랙 알림 소리 창 소식 인스턴스"
+L["Your Mage went offline. The order ended."] = "마법사가 접속을 종료했습니다. 주문이 끝났습니다."
+L["You missed %d orders in a row, so Delivering is off. Turn it on again when you're back."] = "주문 %d개를 연속으로 놓쳐서 배달이 꺼졌습니다. 돌아오면 다시 켜세요."
+L["Delivering is paused while you are Away."] = "자리 비움 상태인 동안 배달이 일시 중지됩니다."
+L["Learn Conjure Water or Conjure Food to deliver."] = "배달하려면 물 창조 또는 음식 창조를 배우세요."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["BALLER MODE shades over head"] = "머리 위 BALLER 모드 선글라스"

@@ -28,13 +28,17 @@
 --     at, acceptedAt (GetTime() of the accept, nil before) }.
 --     state: "waiting" or "accepted" (live), else ended: "declined", "busy", "stock", "noanswer", "cancelled" (the
 --     buyer's own cancel), "mcancel" (the Mage cancelled), "bcancel" (the buyer cancelled, seen by the Mage), "off",
---     "reach", "handover", "timeout", "delivered".
+--     "reach", "handover", "timeout", "delivered", "gone" (2.8.2, the buyer's side: the game said the Mage is offline).
 --   W.Fire("EATS", "accepted", id) on both sides when the order is accepted.
 --   W.Fire("EATS", "ended", id, why) on both sides once, when a live order ends (why = its end state, "delivered" too).
 --   Eats.MarkDelivered(id, how) -> true once per accepted order id: state "delivered", W.Fire("EATS", "delivered", id,
 --     how), then "ended". false for an unknown id, an order not accepted, or a second call.
 -- Orders live in memory only: nothing about an order is saved. After a /reload an open order is not restored; the next
 -- message the other side sends about it is answered with a cancel (x c), so that side ends it with its usual line.
+-- (2.8.2) The Mage logged out: the game answers the buyer's next whisper to her (the order's positions go every
+-- Eats.TUNE.trackRepeat s at least) with "No player named"; the order ends there ("gone"), her row goes, and the buyer
+-- can order from another Mage at once. A Mage who lets Eats.TUNE.missedOff orders in a row run out (EATS.ANSWER_WAIT, no
+-- answer) has Delivering switched off, with a chat line and a toast saying so.
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
 local Mod = W.Module("Eats.Order", { "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Net", "Eats.Mage" })
@@ -45,6 +49,7 @@ Eats.TUNE.orderMax = 1800  -- an accepted order ends by itself after this many s
 Eats.TUNE.stackSize = 20   -- conjured food and water stack to 20 (design section 1)
 Eats.TUNE.answeredMax = 20 -- unknown order ids answered with a cancel, at most this many remembered
 Eats.TUNE.forget = 600     -- an ended order is forgotten this many seconds after it ended
+Eats.TUNE.missedOff = 2    -- (2.8.2) orders in a row a Mage lets run out before Delivering goes off
 
 -- every line the buyer can see about an order (the never-move rule: tests/eats/never_move_test.lua reads BUYER_KEYS)
 local WORDS = W.LWords(function() return {
@@ -57,6 +62,7 @@ local WORDS = W.LWords(function() return {
 	handover = W.L["Your Mage handed the order back. Choose another Mage."], -- drawn by the card's T.Para status line (wraps; the card grows)
 	timeout = W.L["The order ran out of time"], -- drawn by a T.Para status line (wraps; the card or console grows)
 	delivered = W.L["Delivered"], -- drawn by a T.Para status line (wraps; the card or console grows)
+	gone = W.L["Your Mage went offline. The order ended."], -- (2.8.2) drawn by the card's T.Para status line (wraps; the card grows)
 	bcancel = W.L["The buyer cancelled the order"], -- drawn by the console's T.Para offer line (wraps; the console grows)
 	mageAccepted = W.L["Accepted. The buyer is waiting for you."], -- drawn by the console's T.Para offer line (wraps)
 	tryAgain = W.L["Try again"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
@@ -79,7 +85,7 @@ local BUYER_KEYS = { "No answer from this Mage", "Orders aren't getting through 
 	"Deliver as a Mage", "Wuber Eats is on.", "Mages deliver conjured water and food to you.",
 	"Water", "Food", "%s \194\183 level %d+", "Best for your level", "Ready now", "Made to order",
 	"This Mage hasn't said what they can make.", "This Mage's best", "Stronger", "Weaker",
-	"Check the trade: %s needs level %d.", "You ordered %s." }
+	"Check the trade: %s needs level %d.", "You ordered %s.", "Your Mage went offline. The order ended." }
 Eats.BUYER_WORDS = BUYER_KEYS
 
 local LIVE = { waiting = true, accepted = true }
@@ -88,6 +94,7 @@ local sent = {}             -- GetTime() of each order this buyer sent (the 10-m
 local silent, silentN = {}, 0 -- Mage keys that never answered this session, and how many
 local lastCancelAt = nil    -- GetTime() of the buyer's own last cancel
 local answered, answeredN = {}, 0 -- unknown ids already answered with a cancel
+local missed = 0            -- (2.8.2) the Mage's offers in a row that ran out with no answer
 
 local function clock() return W.Num(GetTime and GetTime()) or 0 end
 local function isLive(o) return o ~= nil and LIVE[o.state] == true end
@@ -285,6 +292,19 @@ local function live()
 	return nil
 end
 
+-- (2.8.2) the Mage let an offer run out (her own timer, or the buyer's "timed out" first): after Eats.TUNE.missedOff
+-- in a row Delivering goes off, and she is told why (a chat line and a toast)
+local function mageMissed()
+	missed = missed + 1
+	if missed < Eats.TUNE.missedOff or not Eats.Delivering() then return end
+	local n = missed
+	missed = 0
+	Eats.SetDelivering(false)
+	local line = W.Lf("You missed %d orders in a row, so Delivering is off. Turn it on again when you're back.", n) -- (2.8.2) a chat line and a toast (T.Para: wraps)
+	W.Print(line)
+	toast(line, "warn", true)
+end
+
 local function timeoutAnswer(id)
 	local o = orders[id]
 	if not (o and o.state == "waiting") then return end
@@ -297,7 +317,8 @@ local function timeoutAnswer(id)
 		finish(o, "noanswer")
 		toast(Eats.StatusText(o), "warn")
 	else
-		finish(o, "noanswer") -- (the Mage's offer goes quietly: the buyer's own timer says so on the buyer's side)
+		finish(o, "noanswer") -- (the buyer's own timer says so on the buyer's side)
+		mageMissed()
 	end
 end
 
@@ -385,6 +406,7 @@ function Eats.AcceptOrder(id)
 		return false
 	end
 	if not Eats.Send(o.buyerName, "a", { id = id }) then return false end
+	missed = 0
 	o.state, o.acceptedAt = "accepted", clock()
 	W.After(Eats.TUNE.orderMax, function() Eats.Safe("order-max", timeoutOrder, id) end)
 	W.Fire("EATS", "accepted", id)
@@ -396,6 +418,7 @@ function Eats.DeclineOrder(id)
 	local o = orders[id]
 	if not (o and o.role == "mage" and o.state == "waiting") or W.InCombat() then return false end
 	Eats.Send(o.buyerName, "d", { id = id, why = "d" })
+	missed = 0
 	finish(o, "declined")
 	return true
 end
@@ -454,7 +477,8 @@ local function heardO(msg, sender)
 	if not (Eats.SignedUp() and sender.key) then return end -- (not a courier: silence, never an answer)
 	if orders[msg.id] then return end
 	prune()
-	if not Eats.Delivering() then Eats.Send(sender.name, "d", { id = msg.id, why = "b" }) return end
+	-- (2.8.2) Away (Eats.PauseReason) answers like Delivering off: busy, at once
+	if not Eats.Delivering() or Eats.PauseReason() then Eats.Send(sender.name, "d", { id = msg.id, why = "b" }) return end
 	local waiting = 0
 	for _, o in pairs(orders) do
 		if o.role == "mage" and isLive(o) then
@@ -513,7 +537,9 @@ local function heardX(msg, sender)
 	if o.role == "buyer" and o.mage == sender.key then
 		finish(o, BY_MAGE[msg.why] or "mcancel")
 	elseif o.role == "mage" and o.buyer == sender.key then
-		finish(o, msg.why == "t" and o.state == "waiting" and "noanswer" or "bcancel")
+		local ranOut = msg.why == "t" and o.state == "waiting"
+		finish(o, ranOut and "noanswer" or "bcancel")
+		if ranOut then mageMissed() end
 	end
 end
 
@@ -547,7 +573,28 @@ local function eatsOff()
 end
 W.Listen("EATS", function(what)
 	if what == "off" then W.Safe("eats-orders-off", eatsOff) end
+	if what == "delivering" and not Eats.Delivering() then missed = 0 end
 end)
+
+-- (2.8.2) the buyer: the game says the Mage of a live order is not playing ("No player named", after one of our
+-- whispers to her: an order or a position). The order ends at once ("Your Mage went offline. The order ended."),
+-- her row goes, and nothing holds the next order back. (The line itself is hidden by Net.Base's W.SystemFilter: we
+-- whispered her a moment ago.)
+local function bounced(text)
+	local key = type(W.NotFoundName) == "function" and W.Key(W.NotFoundName(text)) or nil
+	if not key then return end
+	local ended = false
+	for _, o in pairs(orders) do
+		if o.role == "buyer" and o.mage == key and isLive(o) then
+			finish(o, "gone")
+			toast(Eats.StatusText(o), "warn")
+			ended = true
+		end
+	end
+	if ended and type(Eats.ForgetCourier) == "function" then Eats.ForgetCourier(key) end
+end
+Mod.bounced = bounced
+W.On("CHAT_MSG_SYSTEM", function(text) Eats.Safe("order-bounce", bounced, text) end)
 
 ---------------------------------------------------------------------------
 -- Words

@@ -4814,6 +4814,10 @@ L["Pick your realm type in Settings, or change it in the Helper."] = "Elige tu t
 L["Alerts in battlegrounds"] = "Avisos en campos de batalla"
 L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "Desactivado: Wuber guarda silencio con sus novedades en cada calabozo, banda, campo de batalla y arena. Activado: solo dentro de un campo de batalla, sigues oyendo y viendo a los viajeros y posibles compradores, igual que en el mundo abierto. Las ventanas esperan a que termine tu combate. Las arenas, calabozos y bandas siguen en silencio, y Wuber nunca invita ni susurra a nadie por ti en un campo de batalla."
 L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "campo de batalla bg jcj pvp grito de guerra arathi alterac avisos sonidos ventanas novedades instancia"
+L["Your Mage went offline. The order ended."] = "Tu mago se desconectó. El pedido terminó."
+L["You missed %d orders in a row, so Delivering is off. Turn it on again when you're back."] = "Perdiste %d pedidos seguidos, así que la entrega está desactivada. Vuelve a activarla cuando regreses."
+L["Delivering is paused while you are Away."] = "La entrega está en pausa mientras estás ausente."
+L["Learn Conjure Water or Conjure Food to deliver."] = "Aprende Conjurar agua o Conjurar comida para entregar."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["BALLER MODE shades over head"] = "Lentes del MODO BALLER sobre la cabeza"

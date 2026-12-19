@@ -104,6 +104,7 @@ end)
 test("eats start delivering: in console, unsigned Mage sees Start delivering and one click signs up and delivers", function()
 	if not T.HAVE_UI then return end
 	local w, m, _, chat = newMage()
+	m:setBag(5350, 20) -- (2.8.2) something to deliver: a Mage with no Conjure spell and nothing conjured cannot start (fixes_282_test.lua)
 	local Em, L = m.W.Eats, m.W.L
 	local holder = m.env.CreateFrame("Frame", nil, m.env.UIParent)
 	holder:SetSize(360, 700)

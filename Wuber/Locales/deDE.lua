@@ -4812,6 +4812,10 @@ L["Pick your realm type in Settings, or change it in the Helper."] = "Wähle dei
 L["Alerts in battlegrounds"] = "Alarme in Schlachtfeldern"
 L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "Aus: Wuber hält seine Neuigkeiten in jedem Dungeon, Schlachtzug, Schlachtfeld und jeder Arena still. An: Nur in einem Schlachtfeld hörst und siehst du Reisende und mögliche Käufer weiter, genau wie in der offenen Welt. Fenster warten, bis dein Kampf vorbei ist. Arenen, Dungeons und Schlachtzüge bleiben still, und Wuber lädt in einem Schlachtfeld nie jemanden für dich ein und flüstert niemandem."
 L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "schlachtfeld bg pvp kriegshymnenschlucht arathibecken alteractal alarme töne fenster neuigkeiten instanz"
+L["Your Mage went offline. The order ended."] = "Dein Magier ist offline gegangen. Die Bestellung ist beendet."
+L["You missed %d orders in a row, so Delivering is off. Turn it on again when you're back."] = "Du hast %d Bestellungen in Folge verpasst, daher ist Liefern aus. Schalte es wieder ein, wenn du zurück bist."
+L["Delivering is paused while you are Away."] = "Liefern ist pausiert, solange du abwesend bist."
+L["Learn Conjure Water or Conjure Food to deliver."] = "Lerne Wasser herbeizaubern oder Essen herbeizaubern, um zu liefern."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["BALLER MODE shades over head"] = "BALLER-MODUS-Brille über dem Kopf"
