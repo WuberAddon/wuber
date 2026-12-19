@@ -1457,6 +1457,24 @@ function X.install(L, W)
 			end
 		end
 	end
+	-- (2.9.0) GLOW UP: the rider's screens (part C, tests/layout/glow_up_rider_screens.lua) and the driver's own screens and the
+	-- settings (tests/layout/glow_up_screens.lua; its console_glow comes last in that file). A file not there yet adds nothing.
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local function glowRiderScreens(name)
+			local ch = dir and loadfile(dir .. "/" .. name)
+			if not ch then return end
+			local okx, R = pcall(ch)
+			if not (okx and type(R) == "table") then return end
+			local fn = R.install or R.glowRiderScreens
+			if type(fn) ~= "function" then return end
+			local oki, ids = pcall(fn, L, W)
+			if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+		end
+		glowRiderScreens("glow_up_rider_screens.lua")
+		glowRiderScreens("glow_up_screens.lua")
+	end
 	-- (2.6.3 step 10a) Empty Ride screen "Seen earlier today" block (0, 1 and 3 rows): tests/layout/empty_ride_screens.lua
 	do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""

@@ -5,6 +5,7 @@
 -- Auto check has its own copy of each in AutoLayout2.lua (same ids and titles).
 --   home_helper_elsewhere           the list is for another realm type: "...; this character is ..." + "Change it in the Helper"
 --   home_helper_elsewhere_unknown   two lists and no realm type known: "... doesn't know ..." + "Pick your realm type in Settings"
+--   home_helper_nolist              (2.9.0) the Helper is installed, no character ticked in it (W.HelperStatus "nolist")
 local X = {}
 
 local SCENES = {
@@ -12,6 +13,10 @@ local SCENES = {
 		{ held = { { rs = "EU-PvP", fac = "A" } }, rs = "EU-PvE", fac = "A" } },
 	{ "home_helper_elsewhere_unknown", "Rider home, signal tip: two Wuber Helper lists, this character's realm type not known",
 		{ held = { { rs = "EU-PvE", fac = "A" }, { rs = "EU-PvP", fac = "A" } }, rs = nil, fac = "A" } },
+	-- (2.9.0) the Helper's file is there but no character is ticked in it (W.HelperStatus "nolist"): "...no character is
+	-- ticked in it." + "Open the Helper from its icon by your clock, tick this character, then type /reload."
+	{ "home_helper_nolist", "Rider home, signal tip: the Wuber Helper is installed, but no character is ticked in it",
+		nil, "nolist" },
 }
 
 function X.install(L, W)
@@ -28,7 +33,7 @@ function X.install(L, W)
 				if r ~= true then return r end
 				local t = K and type(K.tour) == "function" and K.tour()
 				if not (t and type(K.stub) == "function") then return "no shot stub (L.PhotoKit)" end
-				K.stub(w, "HelperStatus", function() return "elsewhere" end)
+				K.stub(w, "HelperStatus", function() return sc[4] or "elsewhere" end)
 				K.stub(w, "HelperElsewhere", function() return sc[3] end)
 				if type(w.UI.UpdateStatusBar) == "function" then w.UI.UpdateStatusBar() end
 				local ph = type(w.UI.state) == "table" and w.UI.state.phone

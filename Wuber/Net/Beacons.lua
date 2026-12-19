@@ -302,6 +302,14 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	-- 2.7.2: field 28 = riders ahead while open (1 or 2; absent or out of range: nil)
 	local ahead = (f[28] or ""):match("^%d+$") and W.Int(f[28]) or nil
 	d.ahead = (d.state == "open" and ahead and ahead >= 1 and ahead <= 2) and ahead or nil
+	-- 2.9.0: field 30 = GLOW UP, one character ("1".."9" bars, "X" SUPERNOVA, "0" switched off); absent (an older driver,
+	-- nothing lit) or anything else: nil. The tier is worked out once here, not per repaint.
+	local glow = f[30]
+	local heldTier = (old and old.ver) and (old.glowTier or 0) or nil -- the tier this client held (nil: the first beacon heard)
+	d.glow = type(glow) == "string" and glow:match("^[0-9X]$") or nil
+	d.glowTier = d.glow and (d.glow == "0" and 0 or W.GlowTier(d.glow)) or nil
+	-- when the tier rose against the held one (FX.Nameplates plays the burst on a holder made just after it, e.g. 0 to LIT)
+	if heldTier ~= nil and (d.glowTier or 0) > heldTier then d.glowRoseAt = W.Now() end
 	-- 2.8.2: field 31 "1" = this driver's guild rides on the house (absent, an older driver or off: nil)
 	d.guildHouse = f[31] == "1" or nil
 	d.ruleset = theirs or W.RulesetKnown() -- (2.8.2: a guess is never saved beside a driver: the Helper sends these on)
@@ -577,6 +585,9 @@ local function normaliseBeacon(b, out)
 	out.seats = localInt(pick(b, "seats", 9)) and clamp(localInt(pick(b, "seats", 9)), 0, 40) or nil -- (a driver addon that gives none: unknown, field 9 goes empty)
 	out.onCall = b.onCall == true or nil
 	out.ahead = localInt(plain(b.ahead)) or nil
+	-- 2.9.0: GLOW UP's one character (D field 30, Drive.Glow); a provider addon's beacon never carries one
+	local glow = plain(b.glow)
+	out.glow = (not W.provider) and type(glow) == "string" and glow:match("^[0-9X]$") or nil
 	out.guildHouse = plain(b.guildHouse) == true or nil -- (2.8.2) D field 31: "Guild rides on the house"
 	return out
 end
@@ -634,7 +645,12 @@ local function sigWith(b, price, state)
 	sigParts[13] = b.showPass and "s" or ""
 	sigParts[14] = b.onCall and "c" or ""
 	sigParts[15] = b.ahead or ""
-	sigParts[16] = b.guildHouse and "g" or ""
+	-- (2.9.0) GLOW UP's TIER, not its bars ("off" when switched off): a tier change is beaconed at once, a new bar inside a
+	-- tier rides on the next ordinary beacon
+	local glow = b.glow
+	sigParts[16] = glow == nil and "" or glow == "0" and "off" or W.GlowTier(glow)
+	-- (2.8.2) GUILD RIDES ON THE HOUSE: its own part, after the GLOW UP tier
+	sigParts[17] = b.guildHouse and "g" or ""
 	return table.concat(sigParts, "|")
 end
 local function signature(b) -- position alone is not a change (a queue change is, within the 5 s gap)
@@ -808,8 +824,11 @@ local function beaconArgs(b)
 	tail[16] = W.RealmClaimTag() -- (nil: no known type, nothing sent; never field 30, which 2.8.2 kept for GLOW UP)
 	local rsCode = rs and RULESET_TO_CODE[rs] or nil
 	if rsCode then tail[13] = rsCode end
-	-- (2.8.2) field 31 "1" = this driver's guild rides on the house (no guild name is sent; absent: off). Field 30
-	-- (tail[14]) is kept for GLOW UP (2.9.0, planned): empty here until that sets it
+	-- (2.9.0) field 30 (tail[14]) = GLOW UP, one character: "1".."9" bars, "X" SUPERNOVA, "0" switched off; not lit: absent,
+	-- so the D is byte for byte the 2.8.2 one (b.glow from Drive.Net netBeacon, DR.GlowWire)
+	local glow = b.glow
+	if type(glow) == "string" and glow:match("^[0-9X]$") then tail[14] = glow end
+	-- (2.8.2) field 31 "1" = this driver's guild rides on the house (no guild name is sent; absent: off). Field 30 (tail[14]) is GLOW UP's (above)
 	if b.guildHouse then tail[15] = "1" end
 	local last = 16
 	for i = 1, 16 do if tail[i] ~= nil then last = 16 + i end end
@@ -1396,4 +1415,34 @@ Mod.askerBooked = askerBooked
 Mod.beaconFor, Mod.chanFlag, Mod.driverTTL, Mod.heardBeacon, Mod.heardPing, Mod.heardWhisperPing, Mod.impl = beaconFor, chanFlag, driverTTL, heardBeacon, heardPing, heardWhisperPing, impl
 Mod.tickBeacon, Mod.whisperBeacon = tickBeacon, whisperBeacon
 Mod.signature = signature -- (2.6.5, Net.ChannelSlots' bridge: a change goes on WuberNet at once)
+-- 2.9.0 GLOW UP: the bars-to-tier sum for both sides (0..4); "X" or 10 = SUPERNOVA
+function W.GlowTier(bars)
+	if bars == "X" then return 4 end
+	bars = tonumber(bars) or 0
+	local tiers = W.GLOW and W.GLOW.TIERS or { 1, 3, 6, 10 }
+	for i = #tiers, 1, -1 do
+		if bars >= tiers[i] then return i end
+	end
+	return 0
+end
+
+-- W.GlowOf(key) -> tier 0..4, bars (nil when unknown): the own character from DR.GlowInfo, anyone else from
+-- W.drivers[key].glow (field 30; nil, "0", hidden or a stale row: 0)
+function W.GlowOf(key)
+	if key == nil then return 0, nil end
+	if key == W.myKey then
+		local DR = W.Drive
+		-- (DR.GlowTierNow makes no table: the over-head sweep asks this every 2 s; Drive.Glow missing: 0)
+		if type(DR) ~= "table" or type(DR.GlowTierNow) ~= "function" then return 0, nil end
+		local tier, bars = DR.GlowTierNow()
+		return tonumber(tier) or 0, bars
+	end
+	local d = W.drivers and W.drivers[key]
+	if type(d) ~= "table" or d.glow == nil or d.glow == "0" then return 0, nil end
+	if W.IsHidden(key) then return 0, nil end
+	if not W.VerAtLeast(d.ver, W.GLOW.VER) then return 0, nil end
+	local bars = d.glow == "X" and 10 or tonumber(d.glow)
+	return d.glowTier or W.GlowTier(bars), bars
+end
+
 Mod.beaconArgs = beaconArgs -- (2.6.5, Net.ChannelSlots: a public D when her cold answers are spent)

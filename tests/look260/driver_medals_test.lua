@@ -222,7 +222,7 @@ test("driver medals 8: first-load backfill awards existing log medals quietly af
 	for _, g in ipairs(d.W.UI.ShelfGroups()) do
 		if g.id == "driving" then
 			foundDriving = true
-			eq(#g.items, 10, "10 driving medals in Driving group")
+			eq(#g.items, 12, "12 driving medals in Driving group (2.9.0: + First Light, Supernova)")
 		end
 	end
 	ok(foundDriving, "ShelfGroups includes driving")

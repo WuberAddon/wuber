@@ -51,20 +51,8 @@ local PINS = {
 	},
 	{
 		rank = 3,
-		api = ":SetText",
-		ledgerCalls = 787,
-		wuberFirst = "Wuber/Theme/Widgets.lua", wuberText = "b.label:SetText(text or \"\")",
-		harness = "tests/harness.lua",
-		harnessToken = "function FontString:SetText(",
-		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleFontStringAPIDocumentation.lua:664",
-		blizzUI = "Blizzard_SharedXML/Shared/InputBox/InputBoxTemplates.lua:110",
-		fakeGap = "FAKE-GAPS C60r-3 & 2.4.8.1 hunt sweep: FontString:SetText('') leaves GetText() as '' (not nil) and requires SetFont first; EditBox:SetText clears HighlightText, fires OnTextChanged(self, false), and does not truncate to SetMaxLetters",
-		test = "fakepins2 b20 :SetText [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleFontStringAPIDocumentation.lua:664]: FontString font requirement and empty-string return, Button lazy FontString, and EditBox OnTextChanged and SetMaxLetters gap",
-	},
-	{
-		rank = 4,
 		api = ":ClearAllPoints",
-		ledgerCalls = 783,
+		ledgerCalls = 796,
 		wuberFirst = "Wuber/Theme/Anim.lua", wuberText = "frame:ClearAllPoints()",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:ClearAllPoints()",
@@ -72,6 +60,18 @@ local PINS = {
 		blizzUI = "Blizzard_SharedXML/RegionUtil.lua:101",
 		fakeGap = "FAKE-GAPS ING-01 / A1: ClearAllPoints immediately invalidates the rect so GetLeft/GetCenter/GetRect/GetPoint return zero values (MayReturnNothing) while explicit SetSize width/height stay stored; protected frame in combat is blocked",
 		test = "fakepins2 b20 :ClearAllPoints [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:22]: immediate rect invalidation, zero-return edge getters, dependency release, and combat lockdown",
+	},
+	{
+		rank = 4,
+		api = ":SetText",
+		ledgerCalls = 786,
+		wuberFirst = "Wuber/Theme/Widgets.lua", wuberText = "b.label:SetText(text or \"\")",
+		harness = "tests/harness.lua",
+		harnessToken = "function FontString:SetText(",
+		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleFontStringAPIDocumentation.lua:664",
+		blizzUI = "Blizzard_SharedXML/Shared/InputBox/InputBoxTemplates.lua:110",
+		fakeGap = "FAKE-GAPS C60r-3 & 2.4.8.1 hunt sweep: FontString:SetText('') leaves GetText() as '' (not nil) and requires SetFont first; EditBox:SetText clears HighlightText, fires OnTextChanged(self, false), and does not truncate to SetMaxLetters",
+		test = "fakepins2 b20 :SetText [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleFontStringAPIDocumentation.lua:664]: FontString font requirement and empty-string return, Button lazy FontString, and EditBox OnTextChanged and SetMaxLetters gap",
 	},
 	{
 		rank = 5,
@@ -135,15 +135,15 @@ local PINS = {
 	},
 	{
 		rank = 10,
-		api = ":SetScript",
-		ledgerCalls = 204,
-		wuberFirst = "Wuber/Core/Runtime.lua", wuberText = "frame:SetScript(\"OnEvent\", function(_, event, ...)",
+		api = ":SetAlpha",
+		ledgerCalls = 209,
+		wuberFirst = "Wuber/Theme/Widgets.lua", wuberText = "local function tipFade(card, k) card:SetAlpha(k) end",
 		harness = "tests/harness.lua",
-		harnessToken = "function Frame:SetScript(",
-		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1278",
-		blizzUI = "Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1278",
-		fakeGap = "FAKE-GAPS keys.onkeydown-enables: SetScript stores/clears script handlers, rejects non-function non-nil handlers, enables keyboard input when OnKeyDown/OnKeyUp is set on a non-EditBox Frame, and tracks OnUpdate handlers",
-		test = "fakepins2 b20 :SetScript [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1278]: store/clear, nilable clearing, arg validation, OnKeyDown keyboard auto-enable, and OnUpdate tracking",
+		harnessToken = "function Region:SetAlpha(a)",
+		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:123",
+		blizzUI = "Blizzard_SharedXML/BindingUtil.lua:226",
+		fakeGap = "FAKE-GAPS alpha hold (lab probe): a texture's SetAlpha under a playing Alpha animation on it or a frame above it keeps the alpha it had (the asked one is kept for H.alphaAsked); a frame's or a font string's SetAlpha is always taken; the value is clamped to 0..1 and a non-number is an error",
+		test = "fakepins2 b20 :SetAlpha [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:123]: zero returns, 0..1 clamp, number-only argument, frame alpha always taken, texture alpha held under a playing Alpha animation",
 	},
 }
 
@@ -642,6 +642,46 @@ test(PINS[10].test, function()
 	eq(f:GetScript("OnUpdate"), fn, "OnUpdate handler stored")
 	f:SetScript("OnUpdate", nil)
 	eq(f:GetScript("OnUpdate"), nil, "OnUpdate handler cleared")
+	T.clean(w)
+end)
+
+-- (2.9.0) rank #10 since Living Themes and GLOW UP met on main: :SetAlpha (tests/harness.lua;
+--    Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:123; Blizzard_SharedXML/BindingUtil.lua:226;
+--    Wuber/Theme/Widgets.lua). :SetScript, rank #10 before, keeps its test above.
+test("fakepins2 b20 :SetAlpha [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:123]: zero returns, 0..1 clamp, number-only argument, frame alpha always taken, texture alpha held under a playing Alpha animation", function()
+	local w, _, env = bare()
+	local f = env.CreateFrame("Frame", nil, env.UIParent)
+	eq(f:GetAlpha(), 1, "a new frame's alpha is 1")
+	eq(select("#", f:SetAlpha(0.5)), 0, "SetAlpha returns zero values")
+	eq(f:GetAlpha(), 0.5, "a frame's alpha is taken")
+	f:SetAlpha(2)
+	eq(f:GetAlpha(), 1, "above 1 is clamped to 1")
+	f:SetAlpha(-1)
+	eq(f:GetAlpha(), 0, "below 0 is clamped to 0")
+	eq(pcall(function() f:SetAlpha("1") end), false, "SetAlpha rejects a string")
+	eq(pcall(function() f:SetAlpha() end), false, "SetAlpha rejects a missing alpha")
+	f:SetAlpha(1)
+
+	local tex = f:CreateTexture(nil, "ARTWORK")
+	local fs = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	tex:SetAlpha(0.4)
+	fs:SetAlpha(0.4)
+	-- under a playing Alpha animation on the frame above it, a texture keeps the alpha it had; a font string takes it
+	local ag = f:CreateAnimationGroup()
+	local anim = ag:CreateAnimation("Alpha")
+	anim:SetFromAlpha(0.2)
+	anim:SetToAlpha(1)
+	anim:SetDuration(1)
+	ag:Play()
+	tex:SetAlpha(0.9)
+	fs:SetAlpha(0.9)
+	eq(tex:GetAlpha(), 0.4, "a texture's drawn alpha is held while the frame's Alpha animation plays")
+	eq(H.alphaAsked(tex), 0.9, "H.alphaAsked records the asked 0.9")
+	eq(fs:GetAlpha(), 0.9, "a font string's alpha is taken under the animation")
+	ag:Stop()
+	tex:SetAlpha(0.9)
+	eq(tex:GetAlpha(), 0.9, "the texture's alpha applies once the animation stops")
+	w.alphaKept = nil
 	T.clean(w)
 end)
 

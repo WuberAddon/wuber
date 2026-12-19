@@ -286,6 +286,14 @@ local function buildDone(body)
 	s.flight = fp.text
 	T.Tip(fp, W.L["Against flying"], W.L["The flight master's price for the same trip (as you, or one of your characters, saw it), against what you paid."])
 	fp:Hide()
+	-- (2.9.0) GLOW UP: one row under the thank-you card for a ride whose tip counted (r.glow, saved with the ride): the tier
+	-- badge (22 px) and the line, on the pills' solid card. No r.glow: no row, no gap.
+	local gp = statPill("star")
+	gp.icon:Hide()
+	gp.badge = type(UI.GlowBadgeFrame) == "function" and UI.GlowBadgeFrame(gp, 22) or nil
+	if gp.badge then gp.badge:SetPoint("LEFT", gp, "LEFT", 14, 0) end
+	gp:Hide()
+	s.glowPill = gp
 	s.done = T.MainButton(f, W.L["Done"]) -- (Design 2) the one main button's place
 	safeScript(s.done, "OnClick", function()
 		UI.Dismiss()
@@ -401,6 +409,7 @@ local function buildDone(body)
 		-- the screen can open a moment before the ride is marked unpaid: stop any celebration then
 		if unpaid and s.ring then s.token = nil s.ring:Stop() end
 		s.crew = r and r.crewRide and true or false -- (2.7.0) a crew ride: no rating, nothing saved
+		gp:Hide() -- (2.9.0) shown below only for a paid ride whose tip counted
 		for _, st in ipairs(s.stars) do setShown(st, not unpaid and not s.crew) end
 		setShown(av, not unpaid)
 		setShown(rate.q, not unpaid)
@@ -472,7 +481,17 @@ local function buildDone(body)
 		end
 		fitPill(sp)
 		sp:ClearAllPoints()
-		sp:SetPoint("TOP", rate, "BOTTOM", 0, -14)
+		local gl = r and type(r.glow) == "table" and type(UI.GlowLine) == "function" and UI.GlowLine(r.glow, rv.short) or nil
+		if gl and gp.badge and gp.badge:SetTier(r.glow.tier) then
+			gp.text:SetText(gl)
+			fitPill(gp)
+			gp:ClearAllPoints()
+			gp:SetPoint("TOP", rate, "BOTTOM", 0, -14)
+			gp:Show()
+			sp:SetPoint("TOP", gp, "BOTTOM", 0, -8)
+		else
+			sp:SetPoint("TOP", rate, "BOTTOM", 0, -14)
+		end
 		sp:Show()
 		-- the short form: "Flying: 23s · this summon really cost 37s" (round 9, S18: with coin icons, under a time);
 		-- UI.FlightLine's brief form, a whole key in every language

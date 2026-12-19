@@ -3,7 +3,7 @@
 --   options. (design 2) A page is groups of rows (T.RowGroup): row() adds a row to the group of the row before it,
 --   section() starts a new group under a quiet heading that does not say the page's name again.
 -- API: UI.settings
--- Internals: LISTWORDS, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8, buildRidingAdv, syncStarterNote,
+-- Internals: LISTWORDS, buildOverHead, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8, buildRidingAdv, syncStarterNote,
 --   buildWindow8, languageRow, streamRow, eatsRow, stowRows, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
 --   safeScript, section, headingText, groupAt, grow, set, st, toggleRow, friendlyPlatesOn, turnOnPlates, newerVersion, aboutText,
 --   syncUpdates (round 11); (decisions N) resetDone ("3 settings reset." with Undo for 10 s), SENDING and sendingRow (the
@@ -120,6 +120,8 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Badges over heads"]] = W.L["crowns badges pioneer emblems nameplates plates crown badge heads names"],
 	[W.L["Show my BALLER shades"]] = W.L["baller mode shades sunglasses aviator gold head overhead plates"], -- (2.8.2)
 	[W.L["Show shades on other players"]] = W.L["baller mode shades sunglasses aviator gold head overhead plates"],
+	[W.L["Show my GLOW UP"]] = W.L["glow up tip light stars beam aura supernova head overhead plates"], -- (2.9.0) -- the search words of a settings row
+	[W.L["Show GLOW UP on other players"]] = W.L["glow up tip light stars beam aura supernova head overhead plates"], -- the search words of a settings row
 	[W.L["Turn on friendly nameplates"]] = W.L["nameplates plates names"],
 	[W.L["Minimap button"]] = W.L["minimap icon button"],
 	[W.L["Effects"]] = W.L["animations portals sparkles motion calm graphics fx"],
@@ -1709,6 +1711,31 @@ local function setTips(on)
 	end
 end
 
+-- (2.8.2, 2.9.0) Riding's over-head rows, under the rows of buildRiding8: BALLER MODE's Gold Aviator Shades (yours, and whether
+-- others hear of them; other players') and GLOW UP (yours: off = tier 0 everywhere, field 30 says "0", the count keeps
+-- running; other drivers')
+local function buildOverHead(c, y)
+	-- (2.8.2) BALLER MODE's Gold Aviator Shades: yours (and whether others hear of them), and other players'
+	y = toggleRow(c, y, "ballerShades", W.L["Show my BALLER shades"], W.L["Over your head, for you and others."],
+		W.L["On: Gold Aviator Shades over your head for 3 days after a paid BALLER MODE ride. Off: no shades over your head, and nothing is sent about them."], -- the row's tip
+		function() return db().ballerShades ~= false end,
+		function(on) set("ballerShades", on and true or false) end)
+	y = toggleRow(c, y, "ballerOthers", W.L["Show shades on other players"], W.L["Gold Aviator Shades over other players' heads."],
+		W.L["Shows the Gold Aviator Shades over other players who went BALLER MODE. Needs friendly nameplates on. Hidden in combat and inside instances."], -- the row's tip
+		function() return db().ballerOthers ~= false end,
+		function(on) set("ballerOthers", on and true or false) end)
+	-- (2.9.0) GLOW UP: your own (off: tier 0 everywhere, field 30 says "0"; the count keeps running), and other drivers'
+	y = toggleRow(c, y, "glowMine", W.L["Show my GLOW UP"], W.L["Over your head and on your row, for you and others."],
+		W.L["On: riders' tips light a GLOW UP over your head and a small badge on your row. Off: no glow on you, for anyone."], -- the row's tip
+		function() return db().glowMine ~= false end,
+		function(on) set("glowMine", on and true or false) end)
+	y = toggleRow(c, y, "glowOthers", W.L["Show GLOW UP on other players"], W.L["The lights over other drivers' heads."],
+		W.L["Shows other drivers' GLOW UP over their heads. Needs friendly nameplates on. Hidden in combat and inside instances."], -- the row's tip
+		function() return db().glowOthers ~= false end,
+		function(on) set("glowOthers", on and true or false) end)
+	return y
+end
+
 local function buildRiding8(c, y)
 	local tipsRow
 	y, tipsRow = toggleRow(c, y, "tips", W.L["Login tips"], W.L["A short tip inside Wuber the next time you open it."],
@@ -2087,6 +2114,7 @@ Mod.optToggle = optToggle
 Mod.buildDriving2 = buildDriving2
 Mod.buildDriving3 = buildDriving3
 Mod.buildRiding8 = buildRiding8
+Mod.buildOverHead = buildOverHead
 Mod.buildRidingAdv = buildRidingAdv
 Mod.buildWindow8 = buildWindow8
 Mod.languageRow = languageRow

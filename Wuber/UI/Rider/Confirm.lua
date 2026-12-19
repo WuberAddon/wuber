@@ -1,7 +1,7 @@
 -- Module: UI.Rider.Confirm
 -- Purpose: Confirm screen (book a driver, request via the secure button) and the Finding screen.
 -- API: UI.TierChip, UI.RaincheckCover
--- Internals: buildConfirm, buildFinding, leaveGroup, tierChip, stackCard, raincheckFor, side, aboutLines,
+-- Internals: buildConfirm, Mod.glowOnCard (2.9.0 GLOW UP badge; UI.Rider.Pay's helpers at run time), buildFinding, leaveGroup, tierChip, stackCard, raincheckFor, side, aboutLines,
 --   widenDial, foldedAbout, foldBuild, foldLayout, sideUpdate, ridesWith, againLine, againChip, aboutBuild, wideBlocks, ROW_AGAIN
 -- Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Cards, UI.Rider.Booking
 -- Sets: HomeMap's m.avoid and m.visBottom on its strip
@@ -210,6 +210,27 @@ end
 -- (avatar, name, place · crew · state, the heart), "Pay 50s by trade when you land. Nothing up front."
 -- (or "Trade 50s after you arrive" in Advanced), and one big "Request summon · 50s" button (the
 -- secure WuberRequestButton lies over it as before). The whisper it sends is in the button's tooltip.
+
+-- (2.9.0) GLOW UP on the request card: the driver's tier badge (card.glow, 18 px, UI.GlowBadgeFrame) right after the
+-- name, one tooltip line, no word. The name's line gives up the badge's width while it shows (the words still fit or
+-- shrink as before). Absent for an older driver, one who switched it off, a hidden one, or a row not heard first-hand.
+Mod.GLOW_BADGE = 18
+function Mod.glowOnCard(card, d)
+	local tier = type(UI.GlowBadgeTier) == "function" and d and UI.GlowBadgeTier(d.key) or nil
+	if tier and not card.glow and type(UI.GlowBadgeFrame) == "function" then card.glow = UI.GlowBadgeFrame(card.row, Mod.GLOW_BADGE) end
+	local on = card.glow ~= nil and card.glow:SetTier(tier) == true
+	local full = INNER - 74 - (card.favRoom or 0) - 2
+	local want = on and (full - Mod.GLOW_BADGE - 6) or full
+	if N(card.service:GetWidth()) ~= want then
+		card.service:SetWidth(want)
+		card.service:SetText(d and d.service or "")
+	end
+	if not on then return end
+	local textW = N(Try(card.service, "GetStringWidth")) or N(T.MeasureText(S(card.service.wuberText) or "", "body", "bold")) or 0
+	card.glow:ClearAllPoints()
+	card.glow:SetPoint("LEFT", card.service, "LEFT", math.min(want, math.ceil(textW)) + 4, 0)
+	card.glow:SetFrameLevel((N(card.row:GetFrameLevel()) or 0) + 3)
+end
 
 local function buildConfirm(body)
 	local s = { frame = CreateFrame("Frame", nil, body) }
@@ -682,6 +703,7 @@ local function buildConfirm(body)
 		local atDest = requestBlock(d.key) == "here"
 		s.map.routeDest = (not atDest) and d.dest or nil
 		card.service:SetText(d.service)
+		Mod.glowOnCard(card, d) -- (2.9.0) GLOW UP: the tier badge after the name
 		local crew = nil
 		if not d.team then
 			crew = nil -- (crew unknown: say nothing)

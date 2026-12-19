@@ -2,7 +2,7 @@
 -- Generated from static scan of Wuber/Wuber.toc against tests/surface/apisurface.lua.
 -- Evidence words follow tests/fixtures/client/rules.lua (one-real-case, docs, borrowed, guess; never measured).
 return {
-	{ name = ":ClearAllPoints", calls = 783, first = "Wuber/Theme/Anim.lua:727", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (p)", build = nil, offline = "addon's own frames/widgets state only" },
+	{ name = ":ClearAllPoints", calls = 796, first = "Wuber/Theme/Anim.lua:727", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (p)", build = nil, offline = "addon's own frames/widgets state only" },
 	{ name = ":ClearFocus", calls = 23, first = "Wuber/Theme/Forms.lua:180", fake = "Exists on widget and updates widget state (returns nil).", evidence = "guess", source = "tests/harness.lua widget model (no doc flags in apisurface.lua)", build = nil, offline = "addon's own frames/widgets state only" },
 	{ name = ":Click", calls = 1, first = "Wuber/UI/Rider/Cards.lua:193", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (sa)", build = nil, game = "lab-secure-click" },
 	{ name = ":CreateActor", calls = 1, first = "Wuber/FX/Effects.lua:1104", fake = "Returns a new Actor table on ModelScene.", evidence = "docs", source = "tests/surface/apisurface.lua (aut)", build = nil, game = "lab-modelscene" },
@@ -70,7 +70,7 @@ return {
 	{ name = ":RegisterForClicks", calls = 59, first = "Wuber/Theme/Widgets.lua:875", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (p,sa)", build = nil, game = "lab-secure-click" },
 	{ name = ":RegisterForDrag", calls = 6, first = "Wuber/UI/Window.lua:822", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut)", build = nil, game = "lab-window-drag" },
 	{ name = ":SetAllPoints", calls = 95, first = "Wuber/Theme/Anim.lua:467", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut,p)", build = nil, offline = "addon's own frames/widgets state only" },
-	{ name = ":SetAlpha", calls = 126, first = "Wuber/Theme/Tokens.lua:686", fake = "Exists on widget and updates widget state (returns nil).", evidence = "one-real-case", source = "tests/fixtures/rec/lab-real-facts.lua:253-260 (SetAlpha on texture ignored while Alpha animation plays on frame)", build = "71037" },
+	{ name = ":SetAlpha", calls = 209, first = "Wuber/Theme/Tokens.lua:686", fake = "Exists on widget and updates widget state (returns nil).", evidence = "one-real-case", source = "tests/fixtures/rec/lab-real-facts.lua:253-260 (SetAlpha on texture ignored while Alpha animation plays on frame)", build = "71037" },
 	{ name = ":SetAttribute", calls = 22, first = "Wuber/UI/Secure.lua:255", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut,sas=Attributes,sr)", build = nil, game = "lab-secure-click" },
 	{ name = ":SetAutoFocus", calls = 4, first = "Wuber/Theme/Forms.lua:109", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut)", build = nil, offline = "addon's own frames/widgets state only" },
 	{ name = ":SetBlendMode", calls = 7, first = "Wuber/Theme/Widgets.lua:1151", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut)", build = nil, offline = "addon's own frames/widgets state only" },
@@ -119,7 +119,7 @@ return {
 	{ name = ":SetRotation", calls = 12, first = "Wuber/Theme/Anim.lua:493", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut)", build = nil, offline = "addon's own frames/widgets state only" },
 	{ name = ":SetScale", calls = 13, first = "Wuber/UI/Secure.lua:201", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut,p)", build = nil, game = "lab-secure-combat" },
 	{ name = ":SetScaleTo", calls = 2, first = "Wuber/Theme/Anim.lua:112", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut)", build = nil, game = "a_anim" },
-	{ name = ":SetScript", calls = 204, first = "Wuber/Core/Runtime.lua:140", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut)", build = nil, offline = "addon's own frames/widgets state only" },
+	{ name = ":SetScript", calls = 206, first = "Wuber/Core/Runtime.lua:140", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut)", build = nil, offline = "addon's own frames/widgets state only" },
 	{ name = ":SetShadowColor", calls = 4, first = "Wuber/Theme/Tokens.lua:381", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut)", build = nil, offline = "addon's own frames/widgets state only" },
 	{ name = ":SetShadowOffset", calls = 4, first = "Wuber/Theme/Tokens.lua:380", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut)", build = nil, offline = "addon's own frames/widgets state only" },
 	{ name = ":SetShown", calls = 74, first = "Wuber/Theme/Tokens.lua:770", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut,p)", build = nil, game = "lab-secure-combat" },
@@ -129,7 +129,7 @@ return {
 	{ name = ":SetStartDelay", calls = 6, first = "Wuber/Theme/Anim.lua:77", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut)", build = nil, offline = "addon's own frames/widgets state only" },
 	{ name = ":SetStartPoint", calls = 3, first = "Wuber/UI/Rider/SeaRoute.lua:77", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut)", build = nil, offline = "addon's own frames/widgets state only" },
 	{ name = ":SetTexCoord", calls = 41, first = "Wuber/Theme/Tokens.lua:701", fake = "Exists on widget and updates widget state (returns nil).", evidence = "guess", source = "tests/harness.lua widget model (no doc flags in apisurface.lua)", build = nil, offline = "addon's own frames/widgets state only" },
-	{ name = ":SetText", calls = 787, first = "Wuber/Theme/Widgets.lua:311", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut)", build = nil, offline = "addon's own frames/widgets state only" },
+	{ name = ":SetText", calls = 786, first = "Wuber/Theme/Widgets.lua:311", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut)", build = nil, offline = "addon's own frames/widgets state only" },
 	{ name = ":SetTextColor", calls = 96, first = "Wuber/Theme/Tokens.lua:600", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut)", build = nil, offline = "addon's own frames/widgets state only" },
 	{ name = ":SetTextInsets", calls = 1, first = "Wuber/UI/Rider/Cards.lua:628", fake = "Exists on widget and updates widget state (returns nil).", evidence = "docs", source = "tests/surface/apisurface.lua (aut)", build = nil, offline = "addon's own frames/widgets state only" },
 	{ name = ":SetTexture", calls = 72, first = "Wuber/Theme/Tokens.lua:645", fake = "Exists on widget and updates widget state (returns nil).", evidence = "guess", source = "tests/harness.lua widget model (no doc flags in apisurface.lua)", build = nil, offline = "addon's own frames/widgets state only" },
@@ -188,5 +188,15 @@ return {
 		source = "Blizzard 1.60.1 UI Blizzard_APIDocumentationGenerated/SimpleFontStringAPIDocumentation.lua:539, SimpleButtonAPIDocumentation.lua:359",
 		build = "71037",
 		offline = "addon's own frames/widgets state only",
+	},
+	{
+		name = ":SetScaleFrom",
+		calls = 8,
+		first = "Wuber/FX/Nameplates.lua:1706",
+		fake = "Exists on Scale animations (tests/harness.lua ScaleAnim:SetScaleFrom): needs two numbers, keeps them (returns nil).",
+		evidence = "docs",
+		source = "tests/surface/apisurface.lua (aut)",
+		build = nil,
+		game = "a_anim",
 	},
 }
