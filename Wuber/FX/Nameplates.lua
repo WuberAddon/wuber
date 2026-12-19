@@ -3,13 +3,14 @@
 -- API: W.Plates (2.6.5: P.CastPortalOn, P.CastPortalOff, P.CastPortalUpdate, P.CastPortal: the warlock's portal;
 --   P.BeamOn, P.BeamOff, P.Beam: the rider beamed up; 2.8.1/2.8.2 BALLER MODE: W.BallerMark, W.BallerMarked,
 --   W.BallerMarkLeft, P.BallerSweep, P.BallerEnsureSelf, P.BallerSelf, P.BallerRestore, P.MarkTop, P.StackBottom,
---   P.SelfShadesUp: the Gold Aviator Shades and the one over-head stack)
+--   P.SelfShadesUp: the Gold Aviator Shades and the one over-head stack; 2.9.0 GLOW UP: P.GlowSweep, P.GlowSelf,
+--   P.GlowHolder, P.GlowCount, P.GlowReleaseAll, P.GLOW, and the stack's "glow" layer)
 -- Internals: hook slot emblem (set by FX.Emblem: the Pioneers' emblems follow the same plates)
 -- Uses: Theme.Widgets
 --   (T.PioneerLook, T.PioneerBadge, T.PIONEER are read at run time)
 -- Later: (none)
 -- Events: listens On NAME_PLATE_UNIT_ADDED, On NAME_PLATE_UNIT_REMOVED, On PLAYER_ENTERING_WORLD, Listen
---   SETTINGS, Listen DRIVERS, Listen RITUAL, Listen RIDE, Listen DRIVE_RITUAL, On PLAYER_REGEN_DISABLED, On
+--   SETTINGS, Listen DRIVERS, Listen RITUAL, Listen RIDE, Listen DRIVE_RITUAL, Listen DRIVE_GLOW, Listen RIDE_GLOW, On PLAYER_REGEN_DISABLED, On
 --   PLAYER_REGEN_ENABLED, login;
 --   fires (none)
 -- Standalone: no
@@ -186,6 +187,7 @@ local function drop(unit)
 		byUnit[unit] = nil
 		count = count - 1
 		release(h)
+		P.glowRestack = true -- (2.9.0) the GLOW UP roof light above it moves down at the next glow sweep
 	end
 end
 
@@ -239,6 +241,7 @@ local function tryUnit(unit)
 	if h then
 		byUnit[unit] = h
 		count = count + 1
+		P.glowRestack = true
 	end
 end
 
@@ -981,13 +984,15 @@ end
 P.MarkTop = markTop
 
 -- Where a layer starts on this key's plate (px above the plate's top). layer "emblem": the base the emblem adds its
--- look's own lift to; "shades": above the mark and the emblem, whichever is higher.
+-- look's own lift to; "shades": above the mark and the emblem, whichever is higher; (2.9.0) "glow": the GLOW UP roof
+-- light, above the shades when they show on that plate.
 function P.StackBottom(key, layer)
 	local top = markTop(key)
 	if layer == "emblem" then return top > 0 and (top + STACK_GAP) or 0 end
 	local E = W.Emblem
 	local eTop = type(E) == "table" and type(E.PlateTop) == "function" and W.Num(E.PlateTop(key)) or nil
 	if eTop and eTop > top then top = eTop end
+	if layer == "glow" and othersWanted() and W.BallerMarked(key) == true then top = top + STACK_GAP + BALLER_SIZE end
 	return top + STACK_GAP
 end
 
@@ -1005,7 +1010,7 @@ end
 
 local function ballerStep(h, pulse, frame)
 	if h and h:IsShown() then
-		if h.sparkle then h.sparkle:SetAlpha(pulse) end
+		if h.sparkle then h.sparkle:SetAlpha(h.glowRest and 0.35 or pulse) end -- (2.9.0) resting under a GLOW UP tier 3-4
 		ballerSetFrame(h, frame)
 	end
 end
@@ -1069,7 +1074,7 @@ local function ballerRelease(h)
 	h:Hide()
 	h:ClearAllPoints()
 	if not W.InCombat() then pcall(h.SetParent, h, UIParent) end
-	h.unit, h.plate, h.key, h.lift = nil, nil, nil, nil
+	h.unit, h.plate, h.key, h.lift, h.glowRest = nil, nil, nil, nil, nil
 	ballerFree[#ballerFree + 1] = h
 end
 
@@ -1079,6 +1084,7 @@ local function ballerDrop(unit)
 		ballerByUnit[unit] = nil
 		ballerCount = ballerCount - 1
 		ballerRelease(h)
+		P.glowRestack = true
 		if not ballerAny() then ballerSparkleStop() end
 	end
 end
@@ -1136,6 +1142,7 @@ local function ballerTryUnit(unit)
 	h:Show()
 	ballerByUnit[unit] = h
 	ballerCount = ballerCount + 1
+	P.glowRestack = true
 	ballerSparkleStart()
 	return true
 end
@@ -1317,6 +1324,7 @@ function W.BallerMark(nameOrKey, flag, expiresAt)
 	else
 		ballerActive[key] = { untilAt = expiresAt or (t + BALLER_RIDE_TTL), ride = true }
 	end
+	P.glowRestack = true
 	if not W.InCombat() then P.BallerSweep() end
 	return true
 end
@@ -1340,6 +1348,600 @@ function P.BallerRestore()
 end
 P.BALLER_OLD_SECS = BALLER_OLD_SECS
 
+
+---------------------------------------------------------------------------
+-- (2.9.0) GLOW UP over heads: riders' tips light up their driver. The roof light is the top layer of the one stack
+-- (P.StackBottom "glow": above the mark, the emblem and the shades; 28 px instead of 40 with a mark AND shades under
+-- it); everything else (the still glow, beam, aura, sparks, searchlights, starburst, spark ring and the tier-up burst)
+-- is ONE backdrop frame per head, at the plate's top centre BEHIND the whole stack (a lower frame level than every
+-- mark). Its own pool (W.GLOW.MAX_PLATES), at most W.GLOW.MAX_MOVING of them animated (yours first, then the plates in
+-- the order the sweep meets them), the rest stills. Animation groups only, built once per holder the first time a
+-- tier needs them, played and stopped with the holder: no OnUpdate, no ticker for the motion, nothing made per sweep.
+-- Texture-only (no text anywhere in a holder), one anchor point and an explicit size per texture, parented under pcall.
+-- Shows while W.GlowOf(key) >= 1, "Badges over heads" on, out of combat, outside instances, never for a hidden driver
+-- (W.GlowOf), others' only with "Show GLOW UP on other players" (W.db.glowOthers), yours (mid-screen, as your shades,
+-- while you are on the road) only with "Show my GLOW UP" (DR.GlowTierNow reads 0 when it is off).
+-- The tier-up burst: on a rise against the tier this client held for that head (never on the first beacon heard: a
+-- new holder starts quiet; a stale row released the holder), your own from DRIVE_GLOW, the paying rider's at once from
+-- RIDE_GLOW (a forecast, held GL.FORECAST s at most, until the beacon says it); bystanders on the beacon. Reduce motion
+-- or effects Light/Off (FX.Mode): every part a still (the searchlights 27 degrees each side), a tier-up one 0.6 s fade.
+---------------------------------------------------------------------------
+
+local GL = {
+	byUnit = {}, free = {}, count = 0, self = nil, selfTicker = nil, forecast = {}, held = nil, dirty = true, lit = false,
+	ROOF_W = 40, ROOF_H = 20, SMALL_W = 28, SMALL_H = 14, GLOW = 64, BEAM_W = 24, BEAM_H = 150, NOVA_BEAM_W = 32,
+	NOVA_BEAM_H = 180, AURA_W = 96, AURA_H = 84, SPARK = 8, SPARK_RISE = 60, CONE_W = 56, CONE_H = 190, CONE_SWEEP = 30,
+	CONE_SECS = 5, CONE_STILL = 27, CONE_BASE = 12, RAYS = 150, RAYS_SECS = 14, RING_R = 44, RING_SECS = 6, BURST_DONE = 1.6,
+	CALM = 0.6, FORECAST = 20, RING_BURST = 40, SPARK_X = { -18, -6, 6, 18 }, SPARK_STILL = { 10, 25, 40, 55 },
+	GOLD = { 0.976, 0.773, 0.243 }, VIOLET = { 0.663, 0.455, 0.961 }, AMBER = { 1, 0.62, 0.18 }, WHITE = { 1, 1, 1 },
+	GLOW_TEX = "Interface\\AddOns\\Wuber\\Media\\glow", RAYS_TEX = "Interface\\AddOns\\Wuber\\Media\\fx\\rays",
+	UNITS = {},
+}
+for i = 1, 40 do GL.UNITS[i] = "nameplate" .. i end
+P.glowRestack = true -- (set by whatever changes the stack under a roof light; the glow sweep re-places then)
+P.GLOW = GL -- (the tests)
+
+function GL.max(what) return (W.GLOW and W.GLOW[what]) or (what == "MAX_PLATES" and 8 or 3) end
+function GL.othersOk() return wanted() and not (W.db and W.db.glowOthers == false) and not W.InInstance() and not W.InCombat() end
+function GL.calm()
+	local fx = W.FX
+	return not (fx and type(fx.Mode) == "function" and fx.Mode() == "full")
+end
+
+-- the tier over this key's head now: the beacon's (W.GlowOf), or the paying rider's forecast while it is newer
+function GL.tierOf(key)
+	if not key or type(W.GlowOf) ~= "function" then return 0 end
+	local tier = tonumber((W.GlowOf(key))) or 0
+	local f = GL.forecast[key]
+	if f then
+		if ballerWall() >= f.untilAt or tier >= f.tier then GL.forecast[key] = nil
+		elseif f.tier > tier then tier = f.tier end
+	end
+	return tier
+end
+
+-- is anybody lit (a heard row with field 30, or a forecast)? Worked out again only after DRIVERS.
+function GL.anyLit()
+	if next(GL.forecast) ~= nil then return true end
+	if not GL.dirty then return GL.lit end
+	GL.dirty, GL.lit = false, false
+	if type(W.drivers) == "table" then
+		for _, d in pairs(W.drivers) do
+			local g = type(d) == "table" and d.glow
+			if g ~= nil and g ~= "0" then GL.lit = true break end
+		end
+	end
+	return GL.lit
+end
+
+-- shades drawn on this key's plate (the layer under the roof light)
+function GL.shadesOn(key) return othersWanted() and W.BallerMarked(key) == true end
+
+-- a texture of the backdrop (or the roof): a cell of the atlas, or a whole file
+function GL.tex(parent, layer, sub, cell, w, h, col, a, blend)
+	local t = parent:CreateTexture(nil, layer, nil, sub)
+	if cell:find("\\", 1, true) then
+		t:SetTexture(cell)
+	else
+		t:SetTexture(W.GLOW.TEX)
+		t:SetTexCoord(W.FX.GlowCoords(cell))
+	end
+	call(t, "SetBlendMode", blend or "ADD")
+	t:SetVertexColor(col[1], col[2], col[3], 1)
+	t:SetAlpha(a or 1)
+	t:SetSize(w, h)
+	t:Hide()
+	return t
+end
+
+-- a looping group on a texture (kind "loop": played only while the holder moves; "hold": the still's fixed turn)
+function GL.group(h, t, kind, tier)
+	local g = t:CreateAnimationGroup()
+	g:SetLooping(kind == "once" and "NONE" or "REPEAT")
+	g.kind, g.tier = kind, tier
+	local list = h.groups
+	list[#list + 1] = g
+	return g
+end
+
+function GL.anim(g, kind, dur, order, delay, smooth)
+	local a = g:CreateAnimation(kind)
+	a:SetDuration(dur)
+	a:SetOrder(order or 1)
+	if delay and delay > 0 then a:SetStartDelay(delay) end
+	if smooth then a:SetSmoothing(smooth) end
+	return a
+end
+
+function GL.new()
+	local h = CreateFrame("Frame", nil, UIParent)
+	call(h, "EnableMouse", false)
+	call(h, "SetFrameStrata", "BACKGROUND")
+	h.roof = h:CreateTexture(nil, "ARTWORK")
+	h.roof:SetAllPoints(h)
+	local b = CreateFrame("Frame", nil, UIParent)
+	call(b, "EnableMouse", false)
+	call(b, "SetFrameStrata", "BACKGROUND")
+	b:SetSize(2, 2)
+	h.back, h.groups, h.built = b, {}, 0
+	h.glow = GL.tex(b, "BACKGROUND", -1, GL.GLOW_TEX, GL.GLOW, GL.GLOW, GL.GOLD, 0.55)
+	h:Hide()
+	b:Hide()
+	return h
+end
+
+-- the parts a tier needs, built once per holder (tier 1 is the roof and the still glow, there from the start)
+function GL.build(h, tier)
+	local b = h.back
+	if tier >= 2 and h.built < 2 then
+		h.beam = GL.tex(b, "BACKGROUND", 1, "beam", GL.BEAM_W, GL.BEAM_H, GL.GOLD, 0.8)
+		local g = GL.group(h, h.glow, "loop", 2) -- the glow swells slowly
+		local s = GL.anim(g, "Scale", 1.6, 1, 0, "IN_OUT")
+		s:SetScaleFrom(1, 1) s:SetScaleTo(1.18, 1.18)
+		s = GL.anim(g, "Scale", 1.6, 2, 0, "IN_OUT")
+		s:SetScaleFrom(1.18, 1.18) s:SetScaleTo(1, 1)
+		g = GL.group(h, h.beam, "once", 2) -- (the burst) the beam grows from the bottom
+		s = GL.anim(g, "Scale", 0.7, 1, 0, "OUT")
+		s:SetScaleFrom(1, 0.05) s:SetScaleTo(1, 1) s:SetOrigin("BOTTOM", 0, 0)
+		h.beamIn = g
+		h.built = 2
+	end
+	if tier >= 3 and h.built < 3 then
+		h.aura = GL.tex(b, "BACKGROUND", 0, "aura", GL.AURA_W, GL.AURA_H, GL.AMBER, 0.7)
+		local g = GL.group(h, h.aura, "once", 3) -- (the burst) the aura snaps in from 30 %
+		local s = GL.anim(g, "Scale", 0.6, 1, 0, "OUT")
+		s:SetScaleFrom(0.3, 0.3) s:SetScaleTo(1, 1)
+		h.auraIn = g
+		h.sparks = {}
+		for i = 1, 4 do
+			local sp = GL.tex(b, "BORDER", 0, "spark", GL.SPARK, GL.SPARK, GL.GOLD, 1)
+			h.sparks[i] = sp
+			g = GL.group(h, sp, "loop", 3)
+			local tr = GL.anim(g, "Translation", 2.4, 1, (i - 1) * 0.6)
+			tr:SetOffset(0, GL.SPARK_RISE)
+			local al = GL.anim(g, "Alpha", 2.4, 1, (i - 1) * 0.6)
+			al:SetFromAlpha(1) al:SetToAlpha(0)
+		end
+		h.built = 3
+	end
+	if tier >= 4 and h.built < 4 then
+		h.rays = GL.tex(b, "BACKGROUND", -2, GL.RAYS_TEX, GL.RAYS, GL.RAYS, GL.GOLD, 0.35)
+		local g = GL.group(h, h.rays, "loop", 4) -- a slow starburst
+		GL.anim(g, "Rotation", GL.RAYS_SECS, 1):SetDegrees(-360)
+		h.ring = GL.tex(b, "BORDER", 1, "sparkring", 2 * math.floor(GL.RING_R * 64 / 50 + 0.5), 2 * math.floor(GL.RING_R * 64 / 50 + 0.5), GL.WHITE, 0.9, "BLEND")
+		g = GL.group(h, h.ring, "loop", 4) -- a turning ring of sparks
+		GL.anim(g, "Rotation", GL.RING_SECS, 1):SetDegrees(-360)
+		h.cones, h.coneHold, h.coneFan = {}, {}, {}
+		for i = 1, 2 do
+			local side = i == 1 and 1 or -1 -- (degrees turn anticlockwise: the gold one leans left)
+			local c = GL.tex(b, "BACKGROUND", 0, "cone", GL.CONE_W, GL.CONE_H, i == 1 and GL.GOLD or GL.VIOLET, 0.45)
+			h.cones[i] = c
+			g = GL.group(h, c, "loop", 4) -- sweeping 30 degrees in 5 s, pivot at the bottom centre
+			local r = GL.anim(g, "Rotation", 0, 1)
+			r:SetDegrees(side * GL.CONE_BASE) r:SetOrigin("BOTTOM", 0, 0)
+			r = GL.anim(g, "Rotation", GL.CONE_SECS / 2, 2, 0, "IN_OUT")
+			r:SetDegrees(side * GL.CONE_SWEEP) r:SetOrigin("BOTTOM", 0, 0)
+			r = GL.anim(g, "Rotation", GL.CONE_SECS / 2, 3, 0, "IN_OUT")
+			r:SetDegrees(-side * GL.CONE_SWEEP) r:SetOrigin("BOTTOM", 0, 0)
+			g = GL.group(h, c, "hold", 4) -- the still: 27 degrees each side, held
+			r = GL.anim(g, "Rotation", 0, 1)
+			r:SetDegrees(side * GL.CONE_STILL) r:SetOrigin("BOTTOM", 0, 0)
+			r:SetEndDelay(3600)
+			h.coneHold[i] = g
+			g = GL.group(h, c, "once", 4) -- (the burst) fanning out from upright
+			r = GL.anim(g, "Rotation", 0.9, 1, 0, "OUT")
+			r:SetDegrees(side * GL.CONE_STILL) r:SetOrigin("BOTTOM", 0, 0)
+			h.coneFan[i] = g
+		end
+		h.built = 4
+	end
+end
+
+-- (the burst parts, built the first time a burst plays on this holder)
+function GL.buildBurst(h)
+	if h.rings then return end
+	local b = h.back
+	h.rings, h.chevs, h.burst = {}, {}, {}
+	for i = 1, 3 do
+		local t = GL.tex(b, "BORDER", 2, "ring", GL.RING_BURST, GL.RING_BURST, i == 3 and GL.WHITE or GL.GOLD, 0)
+		h.rings[i] = t
+		local g = GL.group(h, t, "once", 1)
+		local s = GL.anim(g, "Scale", 1.0, 1, (i - 1) * 0.2, "OUT")
+		s:SetScaleFrom(0.4, 0.4) s:SetScaleTo(2.2, 2.2)
+		local a = GL.anim(g, "Alpha", 1.0, 1, (i - 1) * 0.2)
+		a:SetFromAlpha(0.9) a:SetToAlpha(0)
+		g:SetToFinalAlpha(true)
+		h.burst[i] = g
+		t = GL.tex(b, "BORDER", 3, "chevron", 20, 10, GL.GOLD, 0)
+		h.chevs[i] = t
+		g = GL.group(h, t, "once", 1)
+		local tr = GL.anim(g, "Translation", 0.9, 1, 0.1 + (i - 1) * 0.15, "OUT")
+		tr:SetOffset(0, 26)
+		a = GL.anim(g, "Alpha", 0.9, 1, 0.1 + (i - 1) * 0.15)
+		a:SetFromAlpha(1) a:SetToAlpha(0)
+		g:SetToFinalAlpha(true)
+		h.burst[3 + i] = g
+	end
+	-- the stack dips 5 px and settles (the roof frame and the backdrop: frames with no text)
+	for i, f in ipairs({ h, b }) do
+		local g = f:CreateAnimationGroup()
+		g.kind, g.tier = "once", 1
+		local tr = GL.anim(g, "Translation", 0.15, 1, 0, "OUT")
+		tr:SetOffset(0, -5)
+		tr = GL.anim(g, "Translation", 0.25, 2, 0, "IN")
+		tr:SetOffset(0, 5)
+		h.burst[6 + i] = g
+		g = f:CreateAnimationGroup() -- the calm tier-up: one 0.6 s fade
+		g.kind, g.tier = "once", 1
+		local a = GL.anim(g, "Alpha", GL.CALM, 1)
+		a:SetFromAlpha(0) a:SetToAlpha(1)
+		h.burst[8 + i] = g
+	end
+end
+
+-- where the parts sit, from the roof light's height (rh): the backdrop's centre is the roof light's centre
+function GL.layout(h, rw, rh)
+	if h.rw == rw and h.rh == rh and h.laidTier == h.tier then return end
+	h.rw, h.rh, h.laidTier = rw, rh, h.tier
+	h:SetSize(rw, rh)
+	local b, top = h.back, rh / 2
+	h.glow:ClearAllPoints()
+	h.glow:SetPoint("CENTER", b, "CENTER", 0, 0)
+	if h.beam then
+		local nova = (h.tier or 0) >= 4
+		h.beam:SetSize(nova and GL.NOVA_BEAM_W or GL.BEAM_W, nova and GL.NOVA_BEAM_H or GL.BEAM_H)
+		h.beam:ClearAllPoints()
+		h.beam:SetPoint("BOTTOM", b, "CENTER", 0, top)
+	end
+	if h.aura then
+		h.aura:ClearAllPoints()
+		h.aura:SetPoint("CENTER", b, "CENTER", 0, 0)
+		for i, sp in ipairs(h.sparks) do
+			sp:ClearAllPoints()
+			sp:SetPoint("BOTTOM", b, "CENTER", GL.SPARK_X[i], top)
+		end
+	end
+	if h.rays then
+		h.rays:ClearAllPoints()
+		h.rays:SetPoint("CENTER", b, "CENTER", 0, 0)
+		h.ring:ClearAllPoints()
+		h.ring:SetPoint("CENTER", b, "CENTER", 0, 0)
+		for _, c in ipairs(h.cones) do
+			c:ClearAllPoints()
+			c:SetPoint("BOTTOM", b, "CENTER", 0, top)
+		end
+	end
+	if h.rings then
+		for i = 1, 3 do
+			h.rings[i]:ClearAllPoints()
+			h.rings[i]:SetPoint("CENTER", b, "CENTER", 0, 0)
+			h.chevs[i]:ClearAllPoints()
+			h.chevs[i]:SetPoint("BOTTOM", b, "CENTER", 0, top + 2 + (i - 1) * 8)
+		end
+	end
+end
+
+-- shows the parts of a tier (no burst)
+function GL.setTier(h, tier)
+	GL.build(h, tier)
+	h.tier = tier
+	W.FX.GlowSign(h.roof, tier >= 4 and "baller" or "lit")
+	h.glow:Show()
+	if h.beam then if tier >= 2 then h.beam:Show() else h.beam:Hide() end end
+	if h.aura then
+		if tier >= 3 then h.aura:Show() else h.aura:Hide() end
+		for _, sp in ipairs(h.sparks) do if tier >= 3 then sp:Show() else sp:Hide() end end
+	end
+	if h.rays then
+		local on = tier >= 4
+		for _, t in ipairs({ h.rays, h.ring, h.cones[1], h.cones[2] }) do if on then t:Show() else t:Hide() end end
+	end
+	h.laidTier = nil
+	GL.motion(h, h.moving == true)
+end
+
+-- moving or still: the looping groups of the parts shown play, or stop (the stills' sparks at fixed heights)
+function GL.motion(h, on)
+	h.moving = on
+	local tier = h.tier or 0
+	for _, g in ipairs(h.groups) do
+		if g.kind == "loop" then
+			if on and g.tier <= tier then g:Play() else g:Stop() end
+		elseif g.kind == "hold" then
+			if not on and g.tier <= tier then g:Play() else g:Stop() end
+		end
+	end
+	if h.sparks then
+		for i, sp in ipairs(h.sparks) do
+			sp:ClearAllPoints()
+			sp:SetPoint("BOTTOM", h.back, "CENTER", GL.SPARK_X[i], (h.rh or GL.ROOF_H) / 2 + (on and 0 or GL.SPARK_STILL[i]))
+			sp:SetAlpha(on and 1 or 0.8)
+		end
+	end
+end
+
+-- the tier-up burst (all done by GL.BURST_DONE s; calm: one GL.CALM s fade); baller: a third, white ring
+function GL.burst(h, baller)
+	if not (h and h:IsShown()) or W.InCombat() then return false end
+	GL.buildBurst(h)
+	GL.layout(h, h.rw or GL.ROOF_W, h.rh or GL.ROOF_H)
+	for _, g in ipairs(h.burst) do g:Stop() end
+	if GL.calm() then
+		h.burst[9]:Play()
+		h.burst[10]:Play()
+		h.burstAt, h.burstCalm = GetTime(), true
+		return true
+	end
+	for i = 1, 6 do
+		if i ~= 3 or baller then h.burst[i]:Play() end
+	end
+	h.burst[7]:Play()
+	h.burst[8]:Play()
+	local tier = h.tier or 0
+	if tier == 2 and h.beamIn then h.beamIn:Play()
+	elseif tier == 3 and h.auraIn then h.auraIn:Play()
+	elseif tier >= 4 and h.coneFan then
+		for i = 1, 2 do
+			h.coneHold[i]:Stop()
+			h.coneFan[i]:Play()
+		end
+	end
+	h.burstAt, h.burstCalm = GetTime(), false
+	return true
+end
+
+-- the shades' own sparkle rests while the head shows tier 3 or 4 (one sparkle per head)
+function GL.rest(shades, on)
+	if shades then shades.glowRest = on or nil end
+end
+
+function GL.release(h)
+	if not h then return end
+	h:Hide()
+	h.back:Hide()
+	for _, g in ipairs(h.groups) do g:Stop() end
+	if h.burst then for _, g in ipairs(h.burst) do g:Stop() end end
+	h:ClearAllPoints()
+	h.back:ClearAllPoints()
+	if not W.InCombat() then
+		pcall(h.SetParent, h, UIParent)
+		pcall(h.back.SetParent, h.back, UIParent)
+	end
+	h.unit, h.plate, h.key, h.tier, h.moving, h.lift, h.rw, h.rh = nil, nil, nil, nil, nil, nil, nil, nil
+end
+
+function GL.drop(unit)
+	local h = GL.byUnit[unit]
+	if not h then return end
+	GL.byUnit[unit] = nil
+	GL.count = GL.count - 1
+	GL.rest(ballerByUnit[unit], false)
+	GL.release(h)
+	GL.free[#GL.free + 1] = h
+end
+
+-- (re)anchors a plate holder at its key's place in the stack
+function GL.place(h, plate, key)
+	local lift = P.StackBottom(key, "glow")
+	local small = markTop(key) > 0 and GL.shadesOn(key)
+	local rw, rh = small and GL.SMALL_W or GL.ROOF_W, small and GL.SMALL_H or GL.ROOF_H
+	if h.lift ~= lift or h.plate ~= plate or h.rh ~= rh then
+		h:ClearAllPoints()
+		h:SetPoint("BOTTOM", plate, "TOP", 0, lift)
+		h.back:ClearAllPoints()
+		h.back:SetPoint("CENTER", plate, "TOP", 0, lift + rh / 2)
+		h.lift = lift
+	end
+	GL.layout(h, rw, rh)
+end
+
+function GL.try(unit)
+	if GL.byUnit[unit] or GL.count >= GL.max("MAX_PLATES") then return nil end
+	if api(UnitIsUnit, unit, "player") == true then return nil end -- yours is drawn mid-screen
+	local key = playerKey(unit)
+	local tier = GL.tierOf(key)
+	if tier < 1 then return nil end
+	local plate = getPlate(unit)
+	if not plate then return nil end
+	local h = table.remove(GL.free) or GL.new()
+	for _, f in ipairs({ h, h.back }) do
+		if not pcall(f.SetParent, f, plate) then pcall(f.SetParent, f, UIParent) end
+		call(f, "SetFrameStrata", "BACKGROUND")
+		call(f, "SetScale", 1)
+	end
+	-- the backdrop under every mark on this plate: one level below the plate's children
+	local lv = tonumber(call(h.back, "GetFrameLevel"))
+	if lv and lv > 0 then call(h.back, "SetFrameLevel", lv - 1) end
+	h.unit, h.plate, h.key, h.lift, h.moving = unit, plate, key, nil, false
+	GL.setTier(h, tier)
+	GL.place(h, plate, key)
+	h:Show()
+	h.back:Show()
+	GL.byUnit[unit] = h
+	GL.count = GL.count + 1
+	GL.rest(ballerByUnit[unit], tier >= 3)
+	return h
+end
+
+-- moving or still for every holder: yours first, then the plates in the order the sweep meets them
+function GL.budget()
+	local left = GL.calm() and 0 or GL.max("MAX_MOVING")
+	local s = GL.self
+	if s and s:IsShown() then
+		local on = left > 0
+		if on then left = left - 1 end
+		if s.moving ~= on then GL.motion(s, on) end
+	end
+	if GL.count <= 0 then return end
+	for i = 1, 40 do
+		local h = GL.byUnit[GL.UNITS[i]]
+		if h then
+			local on = left > 0
+			if on then left = left - 1 end
+			if h.moving ~= on then GL.motion(h, on) end
+		end
+	end
+end
+
+---------------------------------------------------------------------------
+-- Your own: mid-screen over your crown, emblem and shades (P.SelfShadesUp), while you are on the road
+---------------------------------------------------------------------------
+
+function GL.selfTier()
+	if not wanted() or W.InCombat() or W.InInstance() then return 0 end
+	local DR = W.Drive
+	if type(DR) ~= "table" or type(DR.GlowTierNow) ~= "function" then return 0 end
+	if type(DR.Selling) == "function" and DR.Selling() ~= true then return 0 end
+	return tonumber((DR.GlowTierNow())) or 0
+end
+
+function GL.placeSelf()
+	local h = GL.self
+	if not (h and h:IsShown()) then return end
+	local zoom = W.Num(api(GetCameraZoom))
+	local a = (zoom and zoom < 0.8) and 0 or 1 -- first person: nothing over the head
+	if h.lastA ~= a then h.lastA = a h:SetAlpha(a) h.back:SetAlpha(a) end
+	local k = zoom and zoom > 0 and math.max(0.35, math.min(2.5, SELF_REF_ZOOM / zoom)) or 1
+	local sh = P.BallerSelf()
+	local up = sh and ((W.Num(sh.lastUp) or P.SelfShadesUp()) + BALLER_SIZE + STACK_GAP) or P.SelfShadesUp()
+	local small = sh ~= nil and selfCrown ~= nil and selfCrown:IsShown()
+	local rw, rh = small and GL.SMALL_W or GL.ROOF_W, small and GL.SMALL_H or GL.ROOF_H
+	if h.lastK ~= k or h.lastUp ~= up or h.rh ~= rh then
+		h.lastK, h.lastUp = k, up
+		call(h, "SetScale", k)
+		call(h.back, "SetScale", k)
+		h:ClearAllPoints()
+		h:SetPoint("BOTTOM", UIParent, "CENTER", 0, up)
+		h.back:ClearAllPoints()
+		h.back:SetPoint("CENTER", UIParent, "CENTER", 0, up + rh / 2)
+	end
+	GL.layout(h, rw, rh)
+end
+
+function GL.hideSelf()
+	local h = GL.self
+	if h and h:IsShown() then
+		GL.release(h)
+		GL.rest(ballerSelf, false)
+	end
+	if GL.selfTicker then
+		GL.selfTicker:Cancel()
+		GL.selfTicker = nil
+	end
+end
+
+-- shows, updates or hides your own; burst: play the tier-up (baller: the third ring). Returns the holder or nil.
+function GL.ensureSelf(burst, baller)
+	local tier = GL.selfTier()
+	if tier < 1 then GL.hideSelf() return nil end
+	local h = GL.self
+	if not h then
+		h = GL.new()
+		h.isSelf = true
+		GL.self = h
+	end
+	if not h:IsShown() then
+		h.lastK, h.lastUp, h.lastA, h.rh, h.tier, h.moving = nil, nil, nil, nil, nil, false
+		h:Show()
+		h.back:Show()
+	end
+	if h.tier ~= tier then GL.setTier(h, tier) end
+	GL.placeSelf()
+	GL.rest(ballerSelf, tier >= 3)
+	if not GL.selfTicker then GL.selfTicker = W.Every(0.2, GL.placeSelf) end -- placement only (the camera's zoom), as your shades
+	GL.budget()
+	if burst then GL.burst(h, baller) end
+	return h
+end
+P.GlowSelf = function() return (GL.self and GL.self:IsShown()) and GL.self or nil end
+
+---------------------------------------------------------------------------
+-- The sweep (2 s, DRIVERS, DRIVE_GLOW, SETTINGS)
+---------------------------------------------------------------------------
+
+function P.GlowSweep()
+	if W.InCombat() then return end
+	GL.ensureSelf()
+	local others = GL.othersOk()
+	local restack = P.glowRestack
+	P.glowRestack = false
+	if GL.count > 0 then
+		for i = 1, 40 do
+			local unit = GL.UNITS[i]
+			local h = GL.byUnit[unit]
+			if h then
+				local key = others and playerKey(unit) or nil
+				local tier = (key and key == h.key) and GL.tierOf(key) or 0
+				if tier < 1 or getPlate(unit) ~= h.plate then
+					GL.drop(unit)
+				else
+					local was = h.tier or 0
+					if tier ~= was then GL.setTier(h, tier) end
+					-- the stack under it is worked out again only after something under it came or went (P.glowRestack:
+					-- a mark, shades, a setting, a beacon): reading it makes garbage, and a sweep with eight glows makes none
+					if restack then GL.place(h, h.plate, key)
+					elseif h.laidTier ~= h.tier then GL.layout(h, h.rw or GL.ROOF_W, h.rh or GL.ROOF_H) end
+					GL.rest(ballerByUnit[unit], tier >= 3)
+					if tier > was and was >= 1 then GL.burst(h, false) end
+				end
+			end
+		end
+	end
+	if others and GL.count < GL.max("MAX_PLATES") and GL.anyLit() then
+		for i = 1, 40 do
+			local unit = GL.UNITS[i]
+			if not GL.byUnit[unit] and api(UnitExists, unit) == true then GL.try(unit) end
+		end
+	end
+	GL.budget()
+end
+
+function P.GlowReleaseAll()
+	for unit in pairs(GL.byUnit) do GL.drop(unit) end
+end
+
+function P.GlowHolder(unit)
+	local h = unit and GL.byUnit[unit]
+	return (h and h:IsShown()) and h or nil
+end
+
+function P.GlowCount() return GL.count end
+
+-- the paying rider: the driver's head goes up at once (RIDE_GLOW), without waiting for the beacon
+function GL.onRideGlow(r)
+	local g = type(r) == "table" and r.glow
+	if type(g) ~= "table" or not g.up or not GL.othersOk() then return end
+	local key = W.Str(r.driverKey) or (W.Str(r.driver) and W.Key(W.Str(r.driver)))
+	local tier = tonumber(g.tier) or 0
+	if not key or tier < 1 then return end
+	GL.forecast[key] = { tier = tier, untilAt = ballerWall() + GL.FORECAST }
+	for i = 1, 40 do
+		local unit = GL.UNITS[i]
+		if playerKey(unit) == key then
+			local h = GL.byUnit[unit]
+			if h then
+				if (h.tier or 0) < tier then GL.setTier(h, tier) end
+				GL.place(h, h.plate, key)
+			else
+				h = GL.try(unit)
+			end
+			GL.budget()
+			if h then GL.burst(h, g.baller == true) end
+			return
+		end
+	end
+end
+
+W.Listen("RIDE_GLOW", function(r) W.Safe("glow ride", GL.onRideGlow, r) end)
+W.Listen("DRIVE_GLOW", function(tier, was, why)
+	tier, was = tonumber(tier) or 0, tonumber(was) or 0
+	W.Safe("glow self", GL.ensureSelf, tier > was and (why == "tip" or why == "baller"), why == "baller")
+end)
+W.Listen("DRIVERS", function()
+	GL.dirty, P.glowRestack = true, true
+	if GL.count > 0 or GL.anyLit() then W.Safe("glow sweep", P.GlowSweep) end
+end)
+
 W.Listen("DRIVE_RITUAL", function(name, phase, data)
 	if phase ~= "s" or type(data) ~= "table" then return end
 	local key = W.Str(data.key) or (W.Str(name) and W.Key(W.Str(name)))
@@ -1361,6 +1963,8 @@ W.On("PLAYER_REGEN_DISABLED", function()
 	for _, h in pairs(ballerByUnit) do if h:IsShown() then h:Hide() end end
 	if ballerSelf and ballerSelf:IsShown() then ballerSelf:Hide() end -- (shown again after the fight)
 	ballerSparkleStop()
+	for _, h in pairs(GL.byUnit) do h:Hide() h.back:Hide() end -- (2.9.0) GLOW UP: hidden at once, nothing moved
+	if GL.self and GL.self:IsShown() then GL.self:Hide() GL.self.back:Hide() end
 end)
 W.On("PLAYER_REGEN_ENABLED", function()
 	if cast.key then W.Safe("cast portal", P.CastPortalUpdate) end
@@ -1372,16 +1976,21 @@ W.On("PLAYER_REGEN_ENABLED", function()
 	W.Safe("baller sweep", P.BallerSweep)
 	W.Safe("baller self", P.BallerEnsureSelf)
 	if ballerAny() then ballerSparkleStart() end
+	for _, h in pairs(GL.byUnit) do h:Show() h.back:Show() end
+	if GL.self then GL.self.tier = nil GL.hideSelf() end -- (the sweep shows it again, where it belongs now)
+	W.Safe("glow sweep", P.GlowSweep)
 end)
 
 W.On("NAME_PLATE_UNIT_ADDED", function(unit)
 	P.OnPlateAdded(unit)
 	ballerTryUnit(unit)
+	if GL.anyLit() and GL.othersOk() then GL.try(W.Str(unit) or "") GL.budget() end
 	if cast.key then W.Safe("cast portal", P.CastPortalUpdate) end
 end)
 W.On("NAME_PLATE_UNIT_REMOVED", function(unit)
 	P.OnPlateRemoved(unit)
 	ballerDrop(unit)
+	GL.drop(W.Str(unit) or "")
 	if cast.unit == unit then castRelease() end
 	if beamP.unit == unit then beamRelease() end
 end)
@@ -1389,12 +1998,16 @@ W.On("PLAYER_ENTERING_WORLD", function()
 	-- a new zone rebuilds the plates
 	P.ReleaseAll()
 	P.BallerReleaseAll()
+	P.GlowReleaseAll()
+	GL.hideSelf()
+	P.glowRestack = true
 	if ballerSelf and ballerSelf:IsShown() then hideSelfShades() end -- (an instance hides them; the sweep below brings them back)
 	emblem("ReleaseAll")
 	W.After(1, function()
 		P.Sweep()
 		P.BallerSweep()
 		P.EnsureSelf()
+		P.GlowSweep()
 	end)
 end)
 
@@ -1405,6 +2018,13 @@ W.Listen("SETTINGS", function(key)
 		if ballerAny() then ballerSparkleStart() end
 	end
 	if cast.key and (key == nil or key == "fx" or key == "reduceMotion") then W.Safe("cast portal", P.CastPortalUpdate) end
+	-- (2.9.0) GLOW UP: its own two settings, the stack under it, and stills under Reduce motion / effects Light or Off
+	if key == nil or key == "plates" or key == "emblems" or key == "glowMine" or key == "glowOthers" or key == "ballerShades"
+		or key == "ballerOthers" or key == "fx" or key == "reduceMotion" then
+		GL.dirty, P.glowRestack = true, true
+		if not GL.othersOk() then P.GlowReleaseAll() end
+		W.Safe("glow sweep", P.GlowSweep)
+	end
 end)
 W.Listen("DRIVERS", function()
 	-- a beacon brought a badge or took one away: the sweep sorts it out (cheap)
@@ -1414,6 +2034,6 @@ end)
 W.OnLogin(function()
 	hookTooltip()
 	W.Safe("baller restore", P.BallerRestore)
-	W.Every(2, function() P.Sweep() P.BallerSweep() end)
+	W.Every(2, function() P.Sweep() P.BallerSweep() P.GlowSweep() end)
 	P.EnsureSelf()
 end)

@@ -18,6 +18,8 @@ own colours. Everything is drawn 8x larger and scaled down, so the edges are smo
                                          # the gold rank's flat marks in gold: Media/portal_gold.tga (the map pin's mark),
                                          # Media/fx/milestone_gold.tga (the milestone pop) and Media/fx/marks_gold.tga
                                          # (the badges, the rank medals and the milestone tile)
+    python tools/make_media.py --glowup [--preview PNG]
+                                         # 2.9.0 GLOW UP: Media/fx/glow_up.tga, the one 512 x 256 atlas (cells: GLOW_CELLS)
 """
 import math
 import os
@@ -3390,6 +3392,284 @@ def baller_main():
     return 0
 
 
+# ---------------------------------------------------------------------------
+# 2.9.0 GLOW UP: one 512 x 256 atlas, Media/fx/glow_up.tga (W.GLOW.TEX)
+#
+#     python tools/make_media.py --glowup
+#
+# The cells (atlas pixels x, y, w, h; FX.GLOW_CELLS in Wuber/FX/Moments.lua holds the same numbers, and
+# FX.GlowBadge / FX.GlowSign are the only callers' way in):
+#   sign_off 0,0,64,32   sign_lit 64,0,64,32   sign_baller 128,0,64,32   the roof light: a dark base bar, a body a
+#                        little narrower at the top, Wuber's W on it, no word (off: dark, only inside windows; lit:
+#                        gold, after the Gold Taxi Light of the cosmetics lab; baller: white-gold, SUPERNOVA too)
+#   badge1..4 192,0 / 224,0 / 256,0 / 288,0, 32 x 32 each: the little roof light with 1 to 4 dots under it, plus the
+#                        beam from tier 2, the aura arc from tier 3, the two searchlights from tier 4
+#   spark 320,0,16,16    chevron 336,0,32,16    ring 384,0,64,64                       (white: tinted in code)
+#   beam 0,64,32,192     cone 32,64,64,192 (one searchlight; its pivot is the bottom centre)
+#   aura 96,64,128,112   (white)    sparkring 224,64,128,128 (eight sparks on a gold and violet ring, after the
+#                        Portal Halo of the cosmetics lab; its sparks sit at radius 50 of 64)
+# Flat look: solid fills, one dark outline, a light top edge; drawn SS x larger and scaled down.
+# ---------------------------------------------------------------------------
+
+GLOW_CELLS = {
+    "sign_off": (0, 0, 64, 32), "sign_lit": (64, 0, 64, 32), "sign_baller": (128, 0, 64, 32),
+    "badge1": (192, 0, 32, 32), "badge2": (224, 0, 32, 32), "badge3": (256, 0, 32, 32), "badge4": (288, 0, 32, 32),
+    "spark": (320, 0, 16, 16), "chevron": (336, 0, 32, 16), "ring": (384, 0, 64, 64),
+    "beam": (0, 64, 32, 192), "cone": (32, 64, 64, 192), "aura": (96, 64, 128, 112), "sparkring": (224, 64, 128, 128),
+}
+GLOW_INK = (0x2A, 0x20, 0x12, 255)          # the outline and the W (the taxi light's dark brown-black)
+GLOW_BASE = (0x1E, 0x1E, 0x22, 255)         # the base bar
+GLOW_BODY = {
+    "off": ((0x5A, 0x5A, 0x62), (0x38, 0x38, 0x3E), (0x82, 0x82, 0x8C, 255), (0x44, 0x44, 0x4A)),
+    "lit": ((0xFF, 0xE0, 0x7A), (0xF0, 0xB0, 0x2A), GLOW_INK, (0xF9, 0xC5, 0x3E)),
+    "baller": ((0xFF, 0xFF, 0xFF), (0xFF, 0xE9, 0xA8), (0x8A, 0x5A, 0x08, 255), (0xFF, 0xF6, 0xDC)),
+}  # top, bottom, the W, the base bar's stripe
+GLOW_GOLD = (0xF9, 0xC5, 0x3E)
+GLOW_AMBER = (0xFF, 0x9F, 0x2E)
+GLOW_VIOLET = (0xA9, 0x74, 0xF5)
+
+
+def _g_big(w, h):
+    return Image.new("RGBA", (w * SS, h * SS), (0, 0, 0, 0))
+
+
+def _g_pts(pts):
+    return [(S(x), S(y)) for x, y in pts]
+
+
+def _g_fill(img, mask, top, bottom, y0, y1):
+    """Paints mask (L, img's size) on img with a vertical gradient from top (at y0) to bottom (at y1), cell px."""
+    w, h = img.size
+    grad = Image.new("RGBA", (w, h))
+    gd = ImageDraw.Draw(grad)
+    for y in range(h):
+        t = min(1.0, max(0.0, (y / float(SS) - y0) / float(max(0.01, y1 - y0))))
+        gd.line([(0, y), (w, y)], fill=tuple(int(round(top[i] + (bottom[i] - top[i]) * t)) for i in range(3)) + (255,))
+    img.alpha_composite(Image.composite(grad, Image.new("RGBA", (w, h), (0, 0, 0, 0)), mask))
+
+
+def _g_shape(img, pts):
+    m = Image.new("L", img.size, 0)
+    ImageDraw.Draw(m).polygon(_g_pts(pts), fill=255)
+    return m
+
+
+def _g_down(big, w, h, colour=True):
+    small = big.resize((w, h), Image.LANCZOS)
+    if not colour:
+        out = Image.new("RGBA", (w, h), (255, 255, 255, 0))
+        out.putalpha(small.getchannel("A"))
+        return out
+    return small
+
+
+def _g_roof(img, cx, by, bw, state, k=1.0, w_mark=True):
+    """The roof light on img (an SS canvas) with its base bar's bottom at by, bw wide, centred on cx; k scales the
+    outline. state: "off" | "lit" | "baller"."""
+    top, bottom, ink, stripe = GLOW_BODY[state]
+    d = ImageDraw.Draw(img)
+    bar_h = bw * 0.14
+    body_h = bw * 0.32
+    ow = max(0.8, 1.6 * k)
+    # the base bar
+    d.rounded_rectangle([S(cx - bw / 2.0), S(by - bar_h), S(cx + bw / 2.0), S(by)], radius=S(bar_h * 0.35), fill=GLOW_BASE)
+    d.line([S(cx - bw / 2.0 + bar_h * 0.6), S(by - bar_h * 0.45), S(cx + bw / 2.0 - bar_h * 0.6), S(by - bar_h * 0.45)],
+           fill=stripe + (255,), width=max(1, int(S(bar_h * 0.18))))
+    # the body: a little narrower at the top, rounded top corners (outline first, then the fill inside it)
+    b0, b1 = by - bar_h, by - bar_h - body_h
+    half_b, half_t = bw * 0.42, bw * 0.32
+    outer = [(cx - half_b - ow * 0.5, b0 + 0.3), (cx + half_b + ow * 0.5, b0 + 0.3), (cx + half_t + ow * 0.5, b1 - ow * 0.5),
+             (cx - half_t - ow * 0.5, b1 - ow * 0.5)]
+    inner = [(cx - half_b + ow * 0.5, b0), (cx + half_b - ow * 0.5, b0), (cx + half_t - ow * 0.2, b1 + ow * 0.7),
+             (cx - half_t + ow * 0.2, b1 + ow * 0.7)]
+    om = _g_shape(img, outer).filter(ImageFilter.MaxFilter(3))
+    img.alpha_composite(Image.composite(Image.new("RGBA", img.size, GLOW_INK), Image.new("RGBA", img.size, (0, 0, 0, 0)), om))
+    _g_fill(img, _g_shape(img, inner), top, bottom, b1, b0)
+    # the light top edge
+    d.line([S(cx - half_t + ow), S(b1 + ow * 1.3), S(cx + half_t - ow), S(b1 + ow * 1.3)], fill=(255, 255, 255, 150),
+           width=max(1, int(S(ow * 0.7))))
+    if w_mark:
+        # Wuber's W: one zigzag stroke, no word
+        wh = body_h * 0.48
+        ww = half_t * 1.05
+        my = (b0 + b1) / 2.0 + body_h * 0.04
+        pts = [(cx - ww / 2.0, my - wh / 2.0), (cx - ww / 4.0, my + wh / 2.0), (cx, my - wh / 5.0),
+               (cx + ww / 4.0, my + wh / 2.0), (cx + ww / 2.0, my - wh / 2.0)]
+        thick_line(d, pts, max(0.9, body_h * 0.13), ink)
+
+
+def _g_dot(d, cx, cy, r, fill, ink=GLOW_INK, ow=0.6):
+    disc(d, cx, cy, r + ow, ink)
+    disc(d, cx, cy, r, fill)
+
+
+def glow_sign(state):
+    img = _g_big(64, 32)
+    _g_roof(img, 32, 30, 58, state, k=1.3)
+    return bleed(_g_down(img, 64, 32))
+
+
+def _g_cone_poly(cx, by, length, deg, half_w):
+    a = math.radians(deg)
+    ux, uy = math.sin(a), -math.cos(a)        # up along the cone
+    px, py = math.cos(a), math.sin(a)          # across it
+    tx, ty = cx + ux * length, by + uy * length
+    return [(cx - px * 0.4, by - py * 0.4), (cx + px * 0.4, by + py * 0.4), (tx + px * half_w, ty + py * half_w), (tx - px * half_w, ty - py * half_w)]
+
+
+def glow_badge(tier):
+    """32 x 32: the little roof light, 1 to 4 dots under it, the beam from 2, the aura arc from 3, two searchlights at 4."""
+    img = _g_big(32, 32)
+    back = _g_big(32, 32)
+    bd = ImageDraw.Draw(back)
+    cx, by = 16.0, 24.0
+    if tier >= 4:
+        for deg, col in ((-34, GLOW_GOLD), (34, GLOW_VIOLET)):
+            bd.polygon(_g_pts(_g_cone_poly(cx, 15.0, 17.5, deg, 2.6)), fill=col + (235,))
+    if tier >= 2:
+        bd.rectangle([S(cx - 2.1), S(1.0), S(cx + 2.1), S(16)], fill=(0xFF, 0xE9, 0xA8, 235))
+        bd.rectangle([S(cx - 0.9), S(1.0), S(cx + 0.9), S(16)], fill=(255, 255, 255, 255))
+    if tier >= 3:
+        bd.arc([S(cx - 14.2), S(4.5), S(cx + 14.2), S(31.0)], 196, 344, fill=GLOW_INK, width=int(S(3.0)))
+        bd.arc([S(cx - 13.6), S(5.1), S(cx + 13.6), S(30.4)], 198, 342, fill=GLOW_AMBER + (255,), width=int(S(1.8)))
+    img.alpha_composite(back)
+    _g_roof(img, cx, by, 26, "baller" if tier >= 4 else "lit", k=0.6)
+    d = ImageDraw.Draw(img)
+    n = max(1, min(4, tier))
+    gap = 5.4
+    x0 = cx - gap * (n - 1) / 2.0
+    for i in range(n):
+        _g_dot(d, x0 + i * gap, 28.3, 1.7, GLOW_GOLD + (255,))
+    return bleed(_g_down(img, 32, 32))
+
+
+def glow_spark():
+    img = _g_big(16, 16)
+    d = ImageDraw.Draw(img)
+    d.polygon(_g_pts(star_points(8, 8, 7.6, 1.6, n=4, rot=-90)), fill=(255, 255, 255, 255))
+    disc(d, 8, 8, 2.6, (255, 255, 255, 255))
+    return _g_down(img, 16, 16, colour=False)
+
+
+def glow_chevron():
+    img = _g_big(32, 16)
+    thick_line(ImageDraw.Draw(img), [(5, 12.5), (16, 3.5), (27, 12.5)], 3.6, (255, 255, 255, 255))
+    return _g_down(img, 32, 16, colour=False)
+
+
+def glow_ring():
+    img = _g_big(64, 64)
+    d = ImageDraw.Draw(img)
+    disc(d, 32, 32, 30.5, (255, 255, 255, 255))
+    disc(d, 32, 32, 26.5, (0, 0, 0, 0))
+    out = _g_down(img, 64, 64, colour=False)
+    a = out.getchannel("A").filter(ImageFilter.GaussianBlur(0.6))
+    out.putalpha(a)
+    return out
+
+
+def glow_beam():
+    """32 x 192 white column, full at the bottom, fading to nothing at the top; soft sides, a brighter core."""
+    out = Image.new("RGBA", (32, 192), (255, 255, 255, 0))
+    a = out.load()
+    for y in range(192):
+        k = (y / 191.0) ** 1.6       # alpha along the column: 0 at the top row, 1 at the bottom row
+        for x in range(32):
+            dx = abs(x + 0.5 - 16) / 16.0
+            side = max(0.0, 1.0 - dx) ** 1.4
+            core = max(0.0, 1.0 - dx * 3.2)
+            al = min(1.0, k * (0.65 * side + 0.55 * core))
+            a[x, y] = (255, 255, 255, int(round(255 * al)))
+    return out
+
+
+def glow_cone():
+    """64 x 192 white searchlight cone: narrow at the bottom centre (its pivot), wide at the top, fading upward."""
+    out = Image.new("RGBA", (64, 192), (255, 255, 255, 0))
+    a = out.load()
+    for y in range(192):
+        t = 1.0 - y / 191.0          # 0 at the bottom, 1 at the top
+        half = 1.5 + 28.5 * t
+        k = (1.0 - t) ** 0.9 * 0.85 + 0.15 * (1.0 - t)
+        for x in range(64):
+            dx = abs(x + 0.5 - 32) / half
+            if dx >= 1.0:
+                continue
+            al = k * (1.0 - dx ** 2.2)
+            a[x, y] = (255, 255, 255, int(round(255 * max(0.0, min(1.0, al)))))
+    return out
+
+
+def glow_aura():
+    """128 x 112 white elliptical ring with a soft glow (the BLAZING aura)."""
+    img = _g_big(128, 112)
+    d = ImageDraw.Draw(img)
+    d.ellipse([S(8), S(8), S(120), S(104)], outline=(255, 255, 255, 255), width=int(S(5)))
+    sharp = _g_down(img, 128, 112, colour=False)
+    soft = sharp.getchannel("A").filter(ImageFilter.GaussianBlur(4))
+    a = ImageChops.lighter(sharp.getchannel("A"), soft.point(lambda v: min(255, int(v * 1.6))))
+    sharp.putalpha(a)
+    return sharp
+
+
+def glow_sparkring():
+    """128 x 128: a thin violet ring inside a gold one and eight four-point sparks on it (after the Portal Halo)."""
+    img = _g_big(128, 128)
+    d = ImageDraw.Draw(img)
+    c = 64.0
+    d.ellipse([S(c - 51), S(c - 51), S(c + 51), S(c + 51)], outline=GLOW_INK, width=int(S(3.4)))
+    d.ellipse([S(c - 50.4), S(c - 50.4), S(c + 50.4), S(c + 50.4)], outline=GLOW_GOLD + (255,), width=int(S(2.2)))
+    d.ellipse([S(c - 45), S(c - 45), S(c + 45), S(c + 45)], outline=GLOW_VIOLET + (150,), width=int(S(1.6)))
+    for i in range(8):
+        ang = math.radians(i * 45 - 90)
+        x, y = c + 50 * math.cos(ang), c + 50 * math.sin(ang)
+        big = i % 2 == 0
+        ro, ri = (8.5, 2.0) if big else (6.0, 1.5)
+        d.polygon(_g_pts(star_points(x, y, ro + 1.0, ri + 0.8, n=4, rot=-90)), fill=GLOW_INK)
+        d.polygon(_g_pts(star_points(x, y, ro, ri, n=4, rot=-90)), fill=(255, 255, 255, 255) if big else GLOW_GOLD + (255,))
+        disc(d, x, y, ri * 0.9, (0xFF, 0xF6, 0xDC, 255))
+    return bleed(_g_down(img, 128, 128))
+
+
+def glow_up_atlas():
+    """Media/fx/glow_up.tga: every GLOW UP picture in one 512 x 256 atlas (cells: GLOW_CELLS)."""
+    art = {
+        "sign_off": glow_sign("off"), "sign_lit": glow_sign("lit"), "sign_baller": glow_sign("baller"),
+        "badge1": glow_badge(1), "badge2": glow_badge(2), "badge3": glow_badge(3), "badge4": glow_badge(4),
+        "spark": glow_spark(), "chevron": glow_chevron(), "ring": glow_ring(),
+        "beam": glow_beam(), "cone": glow_cone(), "aura": glow_aura(), "sparkring": glow_sparkring(),
+    }
+    sheet = Image.new("RGBA", (512, 256), (255, 255, 255, 0))
+    for name, (x, y, w, h) in GLOW_CELLS.items():
+        cell = art[name]
+        assert cell.size == (w, h), (name, cell.size)
+        sheet.paste(cell, (x, y))
+    return sheet
+
+
+GLOW_TEXTURES = [("fx/glow_up", glow_up_atlas)]
+
+
+def glowup_main(argv):
+    """python tools/make_media.py --glowup [--preview PNG]: writes and checks Media/fx/glow_up.tga (and a 4x PNG for
+    people, on a dark and a light half)."""
+    for name, fn in GLOW_TEXTURES:
+        img = fn().convert("RGBA")
+        path = os.path.join(OUT, name + ".tga")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        write_tga(img, path)
+        print(check(name, img))
+        if argv[:1] == ["--preview"] and len(argv) > 1:
+            big = img.resize((img.size[0] * 2, img.size[1] * 2), Image.NEAREST)
+            bg = Image.new("RGBA", (big.size[0], big.size[1] * 2), (0x1B, 0x1B, 0x1F, 255))
+            bg.paste((0xEE, 0xEE, 0xF2, 255), (0, big.size[1], big.size[0], big.size[1] * 2))
+            bg.alpha_composite(big, (0, 0))
+            bg.alpha_composite(big, (0, big.size[1]))
+            bg.save(argv[1])
+            print("preview:", argv[1])
+    return 0
+
+
 TEXTURES = [
     ("rounded", rounded),
     ("rounded_edge", rounded_edge),  # 2.6.0: the flat cards' 1 px edge
@@ -3453,7 +3733,7 @@ TEXTURES = [
     ("chevron", chevron_glyph),
     ("click", click_glyph),  # the Clickers tab
     ("soulshard", soulshard),  # 2.6.0: the soul shard picture, design C (still; the turning sheet is Media/fx/soulshard)
-] + PHONE_TEXTURES + FLATFX_TEXTURES + GOLD_TEXTURES + BALLER_TEXTURES  # 2.6.0: the flat phone emblems and the flat effects; the gold marks; 2.8.1: BALLER MODE
+] + PHONE_TEXTURES + FLATFX_TEXTURES + GOLD_TEXTURES + BALLER_TEXTURES + GLOW_TEXTURES  # 2.6.0: the flat phone emblems and the flat effects; the gold marks; 2.8.1: BALLER MODE
 
 
 def fonts():
@@ -3497,6 +3777,8 @@ def main():
         return gold_marks_main(sys.argv[2:])
     if sys.argv[1:2] == ["--baller"]:
         return baller_main()
+    if sys.argv[1:2] == ["--glowup"]:
+        return glowup_main(sys.argv[2:])
     only = set(sys.argv[1:])
     if not only:
         print("fonts:", ", ".join(fonts()) or "none")
