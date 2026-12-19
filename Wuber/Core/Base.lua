@@ -4,7 +4,7 @@
 --   defaults and W.InitDB / W.Char.
 -- API: W.ADDON, Wuber, W.VERSION, W.PREFIX, W.CHANNEL, W.PROTO, W.CREATOR, W.IsCreator, W.IsVig, W.VigGold,
 --   W.CheckVigCode, W.UnlockVig, W.VigFlag, W.VigHeard, W.VIG_CODES, W.VIG_REVOKED, W.MIN_PRICE,
---   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.NamedRuleset, W.ServerId, W.SetRuleset, W.RulesetChosen, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
+--   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.NamedRuleset, W.ServerId, W.SetRuleset, W.RulesetChosen, W.RulesetSource, W.RulesetKnown, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
 --   W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
 --   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced
 -- Internals: (none)
@@ -383,10 +383,36 @@ local function keepServer(db, id, rs)
 	db.serverRuleset[id] = rs
 end
 
+-- 2.8.2: a GUESS for a server nothing else knows, never saved as this character's or this server's own type, never sent
+-- to other players and never enough to whisper the founders (W.RulesetKnown): the Wuber Helper's servers table (its list
+-- service publishes a server once 3 or more Helper installs agree on it: WuberHelperData.servers[id]), then what 3 or
+-- more other Wuber players on this server said (W.db.serverRulesetHeard[id], Net.Beacons W.HeardRealmClaim), then the
+-- one realm type the Helper's lists are for (the player's own pick in the Helper). Returns the ruleset and its source.
+local function guessRuleset(id)
+	local hd = rawget(_G, "WuberHelperData")
+	hd = type(hd) == "table" and hd.v == 1 and hd or nil
+	local hs = id and hd and type(hd.servers) == "table" and hd.servers[id] or nil
+	if type(hs) == "string" and RULESETS[hs] then return hs, "helper" end
+	local db = W.db
+	local heard = id and type(db) == "table" and type(db.serverRulesetHeard) == "table" and db.serverRulesetHeard[id] or nil
+	if type(heard) == "string" and RULESETS[heard] then return heard, "peers" end
+	if not hd then return nil end
+	local one
+	for k, v in pairs(hd) do
+		if type(k) == "string" and RULESETS[k] and type(v) == "table" then
+			if one and one ~= k then return nil end
+			one = k
+		end
+	end
+	if one then return one, "helperlist" end
+	return nil
+end
+
 -- With no realm named: the player's choice for this server, then the founders' server list (2.7.1 could save another
 -- character's type for a server), then what is known of this server, then this character's memory (never one made on
--- another server).
-function W.Ruleset()
+-- another server), then a guess (guessRuleset). Returns the ruleset and where it came from: "named", "chosen",
+-- "founders", "memory" (known: W.RulesetKnown), or a guess's source.
+local function resolveRuleset()
 	local rs, r, n = namedRuleset()
 	local db, me = W.db, W.myKey
 	local chars = type(db) == "table" and type(db.chars) == "table" and type(me) == "string" and me ~= "?" and me ~= ""
@@ -398,36 +424,60 @@ function W.Ruleset()
 			if serverMemory(db, id) ~= rs then keepServer(db, id, rs) end
 			if serverChosen(db, id) then db.serverRulesetChosen[id] = nil end
 		end
-		return rs
+		return rs, "named"
 	end
-	if not chars then return nil end
+	if not chars then return guessRuleset(id) end
 	local c = type(chars[me]) == "table" and chars[me] or nil
 	local sr = serverMemory(db, id)
 	if sr and serverChosen(db, id) then
 		setChar(charEntry(chars, me), sr, id, true)
-		return sr
+		return sr, "chosen"
 	end
 	local m = c and type(c.ruleset) == "string" and RULESETS[c.ruleset] and c.ruleset or nil
 	local from = c and (c.rulesetServer or c.server) -- (2.7.1 saved no .rulesetServer; .server is the last one logged)
 	if m and id and from and from ~= id then m = nil end
 	-- a choice: with a server number it is the one saved for that number (above)
-	if m and c.rulesetChosen == true and (not id or c.rulesetServer == id) then return m end
+	if m and c.rulesetChosen == true and (not id or c.rulesetServer == id) then return m, "chosen" end
 	if (r and r ~= "") or (n and n ~= "") then return nil end -- named: the name decides unless the player chose
 	if id and W.FOUNDER_SERVERS[id] then
 		setChar(charEntry(chars, me), W.FOUNDER_RULESET, id, nil)
 		keepServer(db, id, W.FOUNDER_RULESET)
-		return W.FOUNDER_RULESET
+		return W.FOUNDER_RULESET, "founders"
 	end
 	if sr then
 		setChar(charEntry(chars, me), sr, id, nil)
-		return sr
+		return sr, "memory"
 	end
 	if m then
 		if id then keepServer(db, id, m) end
-		return m
+		return m, "memory"
 	end
+	return guessRuleset(id)
+end
+
+local KNOWN_FROM = { named = true, chosen = true, founders = true, memory = true }
+
+function W.Ruleset()
+	return (resolveRuleset())
+end
+
+-- 2.8.2: where W.Ruleset() came from ("named", "chosen", "founders", "memory"; a guess: "helper", "peers",
+-- "helperlist"; nil: not known).
+function W.RulesetSource()
+	local _, from = resolveRuleset()
+	return from
+end
+
+-- 2.8.2: this client's ruleset only when the game named it, the player picked it, the founders' list holds this server or
+-- it was remembered from one of those (never a guess): what may go on the wire, be saved beside a driver or let the
+-- founders be whispered.
+function W.RulesetKnown()
+	local rs, from = resolveRuleset()
+	if rs and KNOWN_FROM[from] then return rs end
 	return nil
 end
+
+
 
 function W.SetRuleset(rs)
 	if type(rs) ~= "string" or RULESETS[rs] ~= true then return false end
@@ -482,7 +532,7 @@ end
 
 -- Whether this client may whisper the founders (it plays on their ruleset).
 function W.OnFounderRuleset()
-	return W.Ruleset() == W.FOUNDER_RULESET
+	return W.RulesetKnown() == W.FOUNDER_RULESET
 end
 
 -- Facts about this character for a tool that reads the saved file (the Wuber Helper), written at login and after
@@ -796,6 +846,8 @@ W.DEFAULTS = {
 	ruleset = nil,          -- the ruleset at the last login (tools/build-seeds.js reads it)
 	serverRuleset = {},     -- 2.6.4: [serverId] = ruleset (account-wide; only values in RULESETS)
 	serverRulesetChosen = {}, -- 2.6.4: [serverId] = true when set by the player via W.SetRuleset
+	serverRulesetHeard = {}, -- 2.8.2: [serverId] = ruleset 3 or more other Wuber players on that server said (a guess: Net.Beacons)
+	realmAsked = {},        -- 2.8.2: [serverId] = true once UI.Bird's realm type question was shown there (asked once per server)
 	openMapHint = false,    -- true once Home showed the "Get OpenMap" hint (shown once, never with OpenMap)
 	tipsOn = true,          -- login tips (UI.Tips): one tip card on the first open after a login
 	tipsSeen = {},          -- the login tips already shown: tipsSeen[id] = true
@@ -937,7 +989,7 @@ function W.InitDB()
 	local db = WuberDB
 	local had = next(db) ~= nil -- saved data from before this load
 	fill(db, W.DEFAULTS)
-	for _, k in ipairs({ "chars", "rides", "favs", "watch", "hidden", "milestones", "toastAt", "blockedBuild", "directory", "tipsSeen", "feedback", "serverRuleset", "serverRulesetChosen" }) do
+	for _, k in ipairs({ "chars", "rides", "favs", "watch", "hidden", "milestones", "toastAt", "blockedBuild", "directory", "tipsSeen", "feedback", "serverRuleset", "serverRulesetChosen", "serverRulesetHeard", "realmAsked" }) do
 		if type(db[k]) ~= "table" then db[k] = {} end
 	end
 	if type(db.advertOnline) ~= "boolean" then db.advertOnline = true end
