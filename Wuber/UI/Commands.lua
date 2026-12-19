@@ -22,6 +22,7 @@
 -- "/wuber advanced" switches Advanced mode on or off (W.SetAdvanced; also the switch at the top of Settings).
 -- "/wuber updates [on|off]" turns the newer-version note on or off (WuberDB.updateNotes); alone, says which it is.
 -- "/wuber fx [off|light|on]" sets the effects level (WuberDB.fx: "off", "light", or "full"); alone, says which it is.
+-- "/wuber theme [id|list|test|setup|cb on|off|particles off|low|medium|high]" switches Living Themes and effects.
 -- "/wuber eats off" / "/wuber eats on" switches Wuber Eats off or on at once (WuberDB.eatsOff; also Settings > Riding).
 -- "/wuber why" lists what is hidden right now (the tip card, Skip the bird, ...) and the first rule that hides each, one line each.
 --
@@ -292,6 +293,91 @@ local function fxCommand(rest)
 	else
 		W.Print(W.L["Effects: full."])
 	end
+end
+
+-- /wuber theme [id|list|test|setup|cb on|off|particles off|low|medium|high]
+local function themeCommand(rest)
+	local raw = (str(rest) or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	local sub, arg = raw:match("^(%S*)%s*(.-)$")
+	sub = (sub or ""):lower()
+	arg = (arg or ""):gsub("^%s+", ""):gsub("%s+$", ""):lower()
+	local Th = W.Theme
+	local S = type(Th) == "table" and Th.Skins or nil
+	local ui = W.UI
+	local db = W.db or W.InitDB()
+
+	if sub == "" or sub == "list" then
+		local active = type(Th) == "table" and type(Th.ThemeId) == "function" and Th.ThemeId() or "classic"
+		local names = {}
+		if type(S) == "table" then
+			if type(S.Flush) == "function" then S.Flush() end
+			if type(S.ORDER) == "table" then
+				for _, id in ipairs(S.ORDER) do names[#names + 1] = id end
+			end
+		end
+		say("Theme: " .. tostring(active) .. (#names > 0 and (" | Skins: " .. table.concat(names, ", ")) or ""))
+		return
+	elseif sub == "test" then
+		local tp = type(ui) == "table" and ui.ThemePicker or nil
+		if type(tp) == "table" and type(tp.RunTest) == "function" then
+			W.Safe("theme test", tp.RunTest)
+		else
+			say("Theme preview isn't loaded. Restart the game to finish updating Wuber.")
+		end
+		return
+	elseif sub == "setup" then
+		local qs = type(ui) == "table" and ui.QuickSetup or nil
+		if type(qs) == "table" and type(qs.Open) == "function" then
+			W.Safe("theme setup", qs.Open)
+		else
+			say("Quick setup isn't loaded. Restart the game to finish updating Wuber.")
+		end
+		return
+	elseif sub == "cb" or sub == "colorblind" or sub == "colourblind" then
+		local nextOn
+		if arg == "on" then nextOn = true
+		elseif arg == "off" then nextOn = false
+		else nextOn = not (db.colorblind == true) end
+		if type(S) == "table" and type(S.SetColorblind) == "function" then
+			W.Safe("theme cb", S.SetColorblind, nextOn)
+		else
+			db.colorblind = nextOn
+			if type(Th) == "table" and type(Th.ApplyTheme) == "function" then
+				Th.ApplyTheme(Th.activeTheme or Th.DEFAULT_THEME, true)
+			end
+			W.Fire("SETTINGS", "colorblind")
+		end
+		say(nextOn and "Colourblind-safe palette: on." or "Colourblind-safe palette: off.")
+		return
+	elseif sub == "particles" then
+		local P = type(W.FX) == "table" and W.FX.Particles or nil
+		if arg == "off" or arg == "low" or arg == "medium" or arg == "high" then
+			if type(P) == "table" and type(P.SetIntensity) == "function" then
+				W.Safe("theme particles", P.SetIntensity, arg)
+			else
+				db.particleIntensity = arg
+				W.Fire("SETTINGS", "particleIntensity")
+			end
+			say("Particles: " .. arg .. ".")
+		else
+			local cur = (type(P) == "table" and type(P.GetIntensity) == "function") and P.GetIntensity() or (db.particleIntensity or "medium")
+			say("Particles: " .. tostring(cur) .. " (use off, low, medium, or high).")
+		end
+		return
+	elseif type(Th) == "table" and type(Th.THEMES) == "table" then
+		if type(S) == "table" and type(S.Flush) == "function" then S.Flush() end
+		if Th.THEMES[sub] then
+			if type(Th.SetTheme) == "function" then
+				W.Safe("theme", Th.SetTheme, sub)
+			else
+				db.theme = sub
+			end
+			local info = Th.THEMES[sub]
+			say("Theme: " .. tostring(info and info.name or sub) .. ".")
+			return
+		end
+	end
+	say("Use /wuber theme <id|list|test|setup|cb on|off|particles off|low|medium|high>.")
 end
 
 -- /wuber why: each surface a rule can hide says (Mod.Why-style, no arguments) nil or one line naming
@@ -736,6 +822,8 @@ local function run(msg)
 		updates(rest)
 	elseif cmd == "fx" then
 		fxCommand(rest)
+	elseif cmd == "theme" then
+		themeCommand(rest)
 	elseif cmd == "bug" then
 		bug()
 	elseif cmd == "improve" then
@@ -809,6 +897,15 @@ function W.MissingParts()
 	if type(W.Theme) ~= "table" or type(W.Theme.FlowPlan) ~= "function" then out[#out + 1] = "Theme_Flow" end
 	-- Theme/Stack.lua (2.6.0): titles by their real heights; the screens fall back to their old offsets without it
 	if type(W.Theme) ~= "table" or type(W.Theme.Stack) ~= "function" then out[#out + 1] = "Theme_Stack" end
+	-- Living Themes (skins, motion, particles, picker, quick setup): nil-safe on /reload with old file list
+	if type(W.Theme) ~= "table" or type(W.Theme.Skins) ~= "table" then out[#out + 1] = "Theme_Skins_Registry" end
+	for _, n in ipairs({ "ArcanePlasma", "FelFire", "LiquidGold", "Molten", "Frost", "Shadow", "DaylightDeluxe", "MidnightNeon", "ColorblindSafe" }) do
+		if not W.modules["Theme.Skins." .. n] then out[#out + 1] = "Theme_Skins_" .. n end
+	end
+	if not (W.modules["FX.Living.Motion"] and type(W.FX) == "table" and type(W.FX.Motion) == "table") then out[#out + 1] = "FX_Living_Motion" end
+	if not (W.modules["FX.Living.Particles"] and type(W.FX) == "table" and type(W.FX.Particles) == "table") then out[#out + 1] = "FX_Living_Particles" end
+	if not (W.modules["UI.QuickSetup"] and type(W.UI) == "table" and type(W.UI.QuickSetup) == "table") then out[#out + 1] = "UI_QuickSetup" end
+	if not (W.modules["UI.Settings.ThemePicker"] and type(W.UI) == "table" and type(W.UI.ThemePicker) == "table") then out[#out + 1] = "UI_Settings_ThemePicker" end
 	-- Stowaways (2.7.0): a /reload after the update keeps the old file list, so the new files are not there yet
 	-- (2.7.7) the Wuber Eats offer cards and minimap mark: nothing calls into it; without it there are no offers
 	if type(W.Eats) == "table" and not W.modules["UI.Eats.Offer"] then out[#out + 1] = "UI_Eats_Offer" end
