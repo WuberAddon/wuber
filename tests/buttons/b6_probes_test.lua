@@ -1,5 +1,5 @@
--- Real-click probes (via Client:clickOn) for Settings theme choices,
--- Share card (New title rank card), Bug report window, and Coach marks.
+-- Real-click probes (via Client:clickOn) for Settings theme choices and Share card
+-- (Bug report window is probed in b17_screen_probes_test.lua; Coach marks in b16_screen_probes_test.lua).
 local T = ...
 local test, ok, eq = T.test, T.ok, T.eq
 local Lib = assert(loadfile(T.dir .. "/buttons/lib.lua"))(T)
@@ -80,79 +80,5 @@ test("probe b6: Share card Tell the guild pill state and clickOn", function()
 		ctx.c:clickOn(card.pill)
 		ctx.w:advance(0.3)
 	end
-	eq(#ctx.w.errors, ctx.errors0, "no Lua errors")
-end)
-
----------------------------------------------------------------------------
--- 3. Bug report window (Select all + Close)
----------------------------------------------------------------------------
-
-test("probe b6: Bug report window Select all and Close buttons respond to clickOn", function()
-	local ctx = Lib.newWorld()
-	local W = ctx.W
-	W.UI.Toggle(true)
-	W.UI.EndSplash()
-	ok(W.UI.Bug.Open(), "Bug report window opened")
-	ctx.w:advance(0.3)
-	local f = W.UI.Bug.frame
-	ok(f ~= nil and W.UI.Bug.Shown(), "Bug.Shown() is true")
-	ok(f.select ~= nil and isShown(f.select), "Select all button is shown")
-	-- Select all highlights the report text in f.copy.edit (no screen/frame change)
-	ctx.c:clickOn(f.select)
-	ctx.w:advance(0.2)
-	ok(W.UI.Bug.Shown(), "Bug window remains open after Select all")
-	ok(f.close ~= nil and isShown(f.close), "Close button is shown")
-	ctx.c:clickOn(f.close)
-	ctx.w:advance(0.5)
-	ok(not W.UI.Bug.Shown(), "Close button dismissed Bug report window")
-	eq(#ctx.w.errors, ctx.errors0, "no Lua errors")
-end)
-
----------------------------------------------------------------------------
--- 4. Coach marks (Next + Skip tips)
----------------------------------------------------------------------------
-
-test("probe b6: Coach marks Next button advances step and finishes on last step", function()
-	local ctx = Lib.newWorld()
-	local W = ctx.W
-	local ui = W.Mod("UI.Kit").ui
-	W.UI.Toggle(true)
-	W.UI.EndSplash()
-	W.db.coach = false
-	ui.coaching = false
-	ui.coachTried = false
-	ctx.w:advance(10)
-	W.UI.MaybeCoach()
-	ctx.w:advance(1)
-	ok(ui.coach ~= nil and isShown(ui.coach), "Coach mark card shown")
-	local step1 = ui.coachStep
-	ctx.c:clickOn(ui.coach.next)
-	ctx.w:advance(0.2)
-	ok(ui.coachStep > step1, "Next advanced coachStep from " .. tostring(step1) .. " to " .. tostring(ui.coachStep))
-	W.UI.CoachStep(#W.UI.COACH)
-	ctx.w:advance(0.2)
-	ctx.c:clickOn(ui.coach.next)
-	ctx.w:advance(0.5)
-	eq(W.db.coach, true, "Next on final step marked coach done")
-	eq(#ctx.w.errors, ctx.errors0, "no Lua errors")
-end)
-
-test("probe b6: Coach marks Skip tips button ends coach marks", function()
-	local ctx = Lib.newWorld()
-	local W = ctx.W
-	local ui = W.Mod("UI.Kit").ui
-	W.UI.Toggle(true)
-	W.UI.EndSplash()
-	W.db.coach = false
-	ui.coaching = false
-	ui.coachTried = false
-	ctx.w:advance(10)
-	W.UI.MaybeCoach()
-	ctx.w:advance(1)
-	ok(ui.coach ~= nil and isShown(ui.coach), "Coach mark card shown")
-	ctx.c:clickOn(ui.coach.skip)
-	ctx.w:advance(0.5)
-	eq(W.db.coach, true, "Skip tips marked coach done")
-	eq(ui.coaching, false, "Skip tips cleared ui.coaching")
 	eq(#ctx.w.errors, ctx.errors0, "no Lua errors")
 end)

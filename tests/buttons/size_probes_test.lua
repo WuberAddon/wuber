@@ -3,6 +3,7 @@
 local T = ...
 local test, ok, eq = T.test, T.ok, T.eq
 local Lib = assert(loadfile(T.dir .. "/buttons/lib.lua"))(T)
+local Eff = dofile(T.dir .. "/buttons/effects.lua")
 local PROBES = assert(loadfile(T.dir .. "/buttons/probes/size.lua"))()
 local GF = dofile(T.dir .. "/lib/gatefix.lua") -- (tools/update-gates.sh tour-probes rewrites the rows this gate reports)
 
@@ -83,17 +84,21 @@ test("size probe gate: every control of the size card has a row and no row is st
 		local shown, why = Lib.show(ctx, s)
 		ok(shown, "Lib.show(" .. sid .. ") failed: " .. tostring(why))
 		for _, ctl in ipairs(Lib.controls(ctx)) do
-			local foundRow = not tostring(ctl.id):find("@Coach%.lua$") -- (the card's own controls only: the window under it has its rows elsewhere)
-			foundRow = foundRow or nil
-			for _, row in ipairs(PROBES) do
-				if matchesRow(ctl, row) then
-					foundRow = row
-					matched[rowKey(row)] = true
+			local isCard = tostring(ctl.id):find("@Coach%.lua$") ~= nil
+			if isCard then
+				local rule = Eff.matchScreenRule(sid, ctl.id)
+				ok(rule and rule.probe == "size", "effects.lua screenRules covers " .. ctl.id .. " on " .. sid .. " with probe = 'size'")
+				local foundRow
+				for _, row in ipairs(PROBES) do
+					if row.on == sid and matchesRow(ctl, row) then
+						foundRow = row
+						matched[rowKey(row)] = true
+					end
 				end
-			end
-			if not foundRow then
-				missing[#missing + 1] = ctl.id .. " @ " .. tostring(ctl.src) .. " (on " .. sid .. ")"
-				GF.note("tour-probes", "skip-add", "size.lua", sid, ctl.id)
+				if not foundRow then
+					missing[#missing + 1] = ctl.id .. " @ " .. tostring(ctl.src) .. " (on " .. sid .. ")"
+					GF.note("tour-probes", "skip-add", "size.lua", sid, ctl.id)
+				end
 			end
 		end
 	end

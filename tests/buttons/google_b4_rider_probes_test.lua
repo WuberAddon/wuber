@@ -1,16 +1,9 @@
--- tests/buttons/google_b4_rider_probes_test.lua: real-click probes for every control
--- returned by Lib.controls via Lib.screens/Lib.show on home, home_search, home_empty,
--- home_bounty, confirm, worldmap, done_paid, done_unpaid, raincheck, plus a coverage gate.
+-- tests/buttons/google_b4_rider_probes_test.lua: real-click probes for controls in
+-- tests/buttons/probes/rider.lua (coverage and row-shape gate live in google_b4_button_gate_test.lua).
 local T = ...
 local test, ok, eq = T.test, T.ok, T.eq
 local Lib = assert(loadfile(T.dir .. "/buttons/lib.lua"))(T)
 local PROBES = assert(loadfile(T.dir .. "/buttons/probes/rider.lua"))()
-local GF = dofile(T.dir .. "/lib/gatefix.lua") -- (tools/update-gates.sh tour-probes rewrites the rows this gate reports)
-
-local TARGET_SCREENS = {
-	"home", "home_search", "home_empty", "home_bounty",
-	"confirm", "worldmap", "done_paid", "done_unpaid", "raincheck",
-}
 
 local function showScreen(sid)
 	local ctx = Lib.newWorld()
@@ -59,59 +52,3 @@ for _, row in ipairs(PROBES) do
 		end)
 	end
 end
-
-test("b4 probe gate: every control on the 9 rider screens has a row and no row is stale", function()
-	local byKey = {}
-	for _, row in ipairs(PROBES) do
-		ok(row.id and row.on, "every row has id and on")
-		local k = rowKey(row)
-		ok(byKey[k] == nil, "duplicate probe row for " .. k)
-		if row.skip then
-			ok(row.skip ~= "", "skip row needs a non-empty reason: " .. k)
-		else
-			ok(type(row.does) == "string" and row.does ~= "", "probe row needs does: " .. k)
-			ok(type(row.check) == "function", "probe row needs check: " .. k)
-		end
-		byKey[k] = row
-	end
-
-	local matched = {}
-	local missing = {}
-	local ctx = Lib.newWorld()
-	local byScreen = {}
-	for _, s in ipairs(Lib.screens(ctx)) do byScreen[s.id] = s end
-
-	for _, sid in ipairs(TARGET_SCREENS) do
-		local s = byScreen[sid]
-		ok(s ~= nil, "tour screen exists: " .. sid)
-		local shown, why = Lib.show(ctx, s)
-		ok(shown, "Lib.show(" .. sid .. ") failed: " .. tostring(why))
-		for _, ctl in ipairs(Lib.controls(ctx)) do
-			local foundRow
-			for _, row in ipairs(PROBES) do
-				if matchesRow(ctl, row) then
-					foundRow = row
-					matched[rowKey(row)] = true
-				end
-			end
-			if not foundRow then
-				missing[#missing + 1] = ctl.id .. " @ " .. tostring(ctl.src) .. " (on " .. sid .. ")"
-				GF.note("tour-probes", "skip-add", "rider.lua", sid, ctl.id)
-			end
-		end
-	end
-	eq(#ctx.w.errors, 0, "no Lua errors during Lib.show walk")
-
-	local stale = {}
-	for _, row in ipairs(PROBES) do
-		local k = rowKey(row)
-		if not matched[k] then
-			stale[#stale + 1] = k .. " (expected on " .. row.on .. ")"
-			GF.note("tour-probes", "row-gone", "rider.lua", row.on, row.id, row.srcMatch)
-		end
-	end
-	table.sort(missing)
-	table.sort(stale)
-	ok(#missing == 0, #missing .. " control(s) with no probe row:\n  " .. table.concat(missing, "\n  ") .. GF.hint("tour-probes"))
-	ok(#stale == 0, #stale .. " stale probe row(s):\n  " .. table.concat(stale, "\n  ") .. GF.hint("tour-probes"))
-end)
