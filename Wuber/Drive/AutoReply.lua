@@ -292,13 +292,20 @@ local function hasPhrase(norm, p)
 	return (" " .. norm .. " "):find(" " .. p .. " ", 1, true) ~= nil
 end
 
+-- (2.8.2 sweep) an arrow, or a dash between two place names ("OG-UC"), reads as "to": Drive.Places's own reading
+local function arrowText(text)
+	local places = W.Mod and W.Mod("Drive.Places") or nil
+	if places and places.Arrows then return places.Arrows(text) end
+	return (text:gsub(">+", " to "))
+end
+
 -- (#862) A Mage selling portals, in a line that asks for nothing: "tips", "portals up", or the advert shape plural
 -- "Ports"/"Portals" + "to <place>" + "from <place>" in either order (the maintainer, 14 Dec). "WTS", "selling",
 -- "port service" and a price are refused elsewhere in DR.PortalAsk. One "port from X to Y" is a buyer.
 function DR.PortalSeller(text)
 	text = W.Str(text)
 	if not text or text:find("?", 1, true) then return false end
-	local norm = DR.Norm and DR.Norm((text:gsub(">+", " to "))) or text:lower()
+	local norm = DR.Norm and DR.Norm(arrowText(text)) or text:lower()
 	local words = {}
 	for w in norm:gmatch("%S+") do
 		if PORTAL_WANT[w] or w == "lfm" then return false end
@@ -328,19 +335,20 @@ function DR.PortalAsk(text)
 	if not text or text == "" or #text > 160 then return nil, "no text" end
 	if DR.HasGameLink and DR.HasGameLink(text) then return nil, "game link" end
 	if text:lower():find("[wuber]", 1, true) then return nil, "wuber tag" end
-	local norm = DR.Norm and DR.Norm((text:gsub(">+", " to "))) or text:lower()
+	local norm = DR.Norm and DR.Norm(arrowText(text)) or text:lower()
 	local words = {}
 	for w in norm:gmatch("%S+") do words[#words + 1] = w end
 	local carefulMod = W.Mod and W.Mod("Drive.Careful") or nil
 	if carefulMod and carefulMod.PublicFalsePositive and carefulMod.PublicFalsePositive(words) then
 		return nil, "no asking shape"
 	end
-	if carefulMod and carefulMod.SellerPhrase and carefulMod.SellerPhrase(norm) then return nil, "seller word" end -- (#1131)
 	local buyer, want, sellish = false, text:find("?", 1, true) ~= nil, false
 	for _, w in ipairs(words) do
 		if w == "wtb" or w == "lf" or w == "lfs" or w == "lfg" then buyer = true end
 		if PORTAL_WANT[w] then want = true end
 	end
+	-- (#1131; 2.8.2 sweep: a buyer's "do you also carry water?" sells nothing)
+	if carefulMod and carefulMod.SellerPhrase and carefulMod.SellerPhrase(norm, buyer) then return nil, "seller word" end
 	local placesMod = W.Mod and W.Mod("Drive.Places") or {}
 	local sellTbl = type(placesMod.SELL) == "table" and placesMod.SELL or {}
 	local sellishTbl = type(placesMod.SELLISH) == "table" and placesMod.SELLISH or {}
@@ -990,7 +998,11 @@ end
 -- the water and food a line names ("magewater", "watter", "lvl 55 foodwater"), past the NOT_SUPPLY phrases
 local function supplyWords(text)
 	local lower = " " .. text:lower():gsub("[^%a%d]+", " ") .. " "
-	for _, p in ipairs(NOT_SUPPLY) do lower = lower:gsub(" " .. p .. " ", " ") end
+	-- (2.8.2 sweep) again until none is left: one match takes the space a phrase said twice in a row needs
+	for _, p in ipairs(NOT_SUPPLY) do
+		local n
+		repeat lower, n = lower:gsub(" " .. p .. " ", " ") until n == 0
+	end
 	local water, food = false, false
 	for word in lower:gmatch("%a+") do
 		local w, f = supplyWord(word)

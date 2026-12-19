@@ -189,6 +189,31 @@ test("eats fixes 282: the console's Start delivering is off too for a Mage with 
 	T.clean(w)
 end)
 
+test("eats fixes 282: the console's Delivering: off pill looks off for a Mage with no Conjure spell", function()
+	if not T.HAVE_UI then return end
+	local w = T.newWorld()
+	local m = E.mage(w, MAGE) -- (the fake Mage knows Fireball only; empty bags)
+	T.settle(w)
+	local Em = m.W.Eats
+	Em.SignUp()
+	eq(Em.Delivering(), false, "setup: signed up, not delivering")
+	eq((Em.CanDeliver()), false, "setup: Eats.CanDeliver says no")
+	local con = E.console(m, 320)
+	ok(con and con.deliver and H.visible(con.deliver), "Delivering: off shows in the console")
+	eq(con.deliver.style, "off", "it is drawn off, as Start delivering is (its click does nothing)")
+	eq(con.deliver.disabled, true, "the pill is off")
+	m:setBag(5350, 20) -- (conjured water in the bags: she can deliver it)
+	Em.RefreshConsole()
+	w:advance(0.5)
+	eq(con.deliver.style, "dark", "with water to deliver it is the usual pill again")
+	eq(con.deliver.disabled, nil, "and on")
+	con.deliver:GetScript("OnClick")(con.deliver) -- direct-click: the console is not placed in a window here; its click script runs as a press would
+	w:advance(0.5)
+	eq(Em.Delivering(), true, "a click starts delivering")
+	eq(con.deliver.style, "violet", "Delivering: on")
+	T.clean(w)
+end)
+
 test("eats fixes 282: a Mage who knows Conjure Water can start with empty bags", function()
 	local w = T.newWorld()
 	local m = E.mage(w, MAGE, { spells = { 5504 } })

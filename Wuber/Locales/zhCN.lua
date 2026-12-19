@@ -4826,6 +4826,12 @@ L["%s's guild ride: on the house"] = "%s 的公会乘车：本店请客"
 L["On the house (guild): nothing to pay, no trade."] = "本店请客（公会）：无需付款，无需交易。"
 L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."] = "当你开启\"公会成员乘车由我请客\"并在接单时，你所在服务器和阵营的每位 Wuber 用户也能看到你的公会成员乘车由你请客。"
 
+-- (2.8.2) What's new card
+L["What's new in Wuber 2.8.2"] = "Wuber 2.8.2 更新内容"
+L["Wuber Eats now works in Simple mode too, and Mages who are Away are paused."] = "Wuber Eats 现在在简易模式下也能使用，暂离的法师会被暂停。"
+L["BALLER shades last 3 days, show over your own head, and every Wuber player near you sees them."] = "BALLER 墨镜持续 3 天，会显示在你自己头上，附近所有 Wuber 玩家都能看到。"
+L["Drivers get alerts in battlegrounds, guild rides on the house, whisper choices and a way to dismiss false leads."] = "司机可在战场中收到提醒，可请公会成员乘车，可选择私聊对象，还能清除误判的线索。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["BALLER MODE shades over head"] = "头顶 BALLER 模式墨镜"
 -- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "开启 BALLER 模式后在你头顶显示金色飞行员墨镜。"

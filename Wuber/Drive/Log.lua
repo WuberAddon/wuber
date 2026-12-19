@@ -8,7 +8,8 @@
 --   median, so one slow ride does not move it),
 --   DR.CountAuto, DR.CountWrong, DR.AutoRecord, DR.AutoRecordText,
 --   DR.CountRide (a full fare from a rider who left the group a moment ago: Drive.Queue's applyPaid),
---   DR.LogRating, DR.RatingSummary, DR.MedalStats, DR.LogThankYou, DR.HearThank, DR.RecentThanks
+--   DR.LogRating, DR.RatingSummary, DR.MedalStats, DR.LogThankYou, DR.HearThank, DR.RecentThanks,
+--   DR.RidesEdits (2.8.2: how many rides lines were rewritten in place, for Core.Wrapped's memory)
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -214,6 +215,8 @@ end
 -- the rider lands; a trade on the ride (a tip, BALLER MODE's +5g) rewrites that line's gold instead of adding a
 -- second ride. The lifetime and session ride counts take the ride once. Returns whether it wrote.
 local GUILD_LOOK = 200 -- how far back the line is looked for when a tip comes (a busy shift writes far fewer)
+local ridesEdits = 0 -- (lines rewritten in place: the log's length and ends stay, Core.Wrapped's memory asks this)
+function DR.RidesEdits() return ridesEdits end
 local function logGuildRide(c, copper)
 	local l = log()
 	if not l or type(c) ~= "table" then return false end
@@ -230,6 +233,7 @@ local function logGuildRide(c, copper)
 	if at then
 		line = old:gsub("^(%d+),%d+,", "%1," .. (was + copper) .. ",", 1)
 		l.rides[at] = line
+		ridesEdits = ridesEdits + 1
 	else
 		line = table.concat({ now(), copper, field(c.name, 40), field(destNow(), 40), "g", 0 }, ",")
 		push(l.rides, line, MAX_LINES.rides)

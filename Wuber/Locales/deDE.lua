@@ -2843,7 +2843,7 @@ L["Three short steps: who summons with you, your crew, then a quick check. No co
 L["Three short steps: whose Warlock summons, your crew, then who casts. No commands to type."] = "Drei kurze Schritte: wessen Hexenmeister beschwört, deine Crew, dann wer zaubert. Keine Befehle zu tippen."
 L["Just open the console"] = "Einfach die Konsole öffnen"
 L["When a Warlock adds you to their crew, a card asks you to say yes"] = "Wenn ein Hexenmeister dich zu seiner Crew hinzufügt, fragt eine Karte dich um Zustimmung"
-L["Just help a friend's summons"] = "Einfach die Beschwörungen eines Freundes unterstützen"
+L["Just help a friend's summons"] = "Einfach einem Freund beim Beschwören helfen"
 L["Skip the setup. Open needs two others in your group: set up your crew any time from Crew."] = "Einrichtung überspringen. Offen braucht zwei weitere in deiner Gruppe: Richte deine Crew jederzeit unter Crew ein."
 L["Any class can click a Warlock's portal. When a friend adds you to their crew, a card asks you to say yes; then Wuber calls you when it's time to click."] = "Jede Klasse kann das Portal eines Hexenmeisters klicken. Wenn ein Freund dich zu seiner Crew hinzufügt, fragt eine Karte dich um Zustimmung; dann ruft Wuber dich, wenn es Zeit zum Klicken ist."
 L["Wuber requests"] = "Wuber-Anfragen"
@@ -4826,6 +4826,12 @@ L["On the house"] = "Aufs Haus"
 L["%s's guild ride: on the house"] = "Gildenfahrt mit %s: aufs Haus"
 L["On the house (guild): nothing to pay, no trade."] = "Aufs Haus (Gilde): nichts zu zahlen, kein Handel."
 L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."] = "Während du mit \"Gildenfahrten gehen aufs Haus\" offen bist, kann jeder Wuber-Nutzer auf deinem Realm und in deiner Fraktion auch sehen, dass Fahrten mit dir für deine Gilde aufs Haus gehen."
+
+-- (2.8.2) What's new card
+L["What's new in Wuber 2.8.2"] = "Neu in Wuber 2.8.2"
+L["Wuber Eats now works in Simple mode too, and Mages who are Away are paused."] = "Wuber Eats funktioniert jetzt auch im einfachen Modus, und abwesende Magier werden pausiert."
+L["BALLER shades last 3 days, show over your own head, and every Wuber player near you sees them."] = "Die BALLER-Brille hält 3 Tage, erscheint über deinem eigenen Kopf und jeder Wuber-Spieler in deiner Nähe sieht sie."
+L["Drivers get alerts in battlegrounds, guild rides on the house, whisper choices and a way to dismiss false leads."] = "Fahrer bekommen Hinweise in Schlachtfeldern, Gildenfahrten aufs Haus, Flüster-Auswahl und eine Möglichkeit, falsche Hinweise zu verwerfen."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["BALLER MODE shades over head"] = "BALLER-MODUS-Brille über dem Kopf"

@@ -72,7 +72,7 @@ local SAVED = { "id", "driver", "addr", "driverKey", "service", "dest", "price",
 	"origGroup", "wasGrouped", "waitingOut", "autoAccepted", "payClicked", "noAddon",
 	"startedAt", "arrivedAt", "arrivedZone", "unpaid", "removed", "endedBy", "flightCost", "flightExact", "paidSoFar",
 	"payee", "payto", "summoner", "summonedBy", "crew", "gifted", "finishing", "summonFailed", "crewRide",
-	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent", "moneyBefore", "tradeComplete", "tradeCompleteAt", "baller", "guildRide" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent; 2.8.1: baller)
+	"voucher", "voucherCover", "voucherTaken", "voucherRefused", "fare", "raincheck", "paidAt", "endedAt", "showPass", "arrivalSent", "thankSent", "moneyBefore", "tradeComplete", "tradeCompleteAt", "baller", "guildRide", "ballerPaid", "ballerTipUntil" } -- (2.3.0: raincheck; round 9: showPass; 2.4: arrivalSent; 2.6.2: thankSent; 2.8.1: baller; 2.8.2: the BALLER tip window)
 
 -- 2.3.0 (W.Raincheck.CanAsk): rideId -> { paidAt (in full, by trade), endedAt } (time(); session, <= 20); also r.paidAt/endedAt (saved)
 local rideTimes, rideTimesOrder = {}, {}
@@ -803,7 +803,7 @@ local function heardGift(key, id, note)
 			if W.InCombat() or not W.Try("trade-close", CloseTrade) then W.Fire("GIFT_NOPAY", r) end
 		end
 	end
-	if (RANK[r.state] or 0) >= RANK.arrived and not (r.state == "arrived" and guildWait(r)) then advance(r, "done") end
+	if (RANK[r.state] or 0) >= RANK.arrived and not (landed(r) and guildWait(r)) then advance(r, "done") end
 	W.Fire("GIFTED", r)
 	fireRide(r)
 end
@@ -1427,7 +1427,11 @@ end
 local function ballerAward(r)
 	r.ballerPaid, r.ballerTipUntil = true, nil
 	if tipRide == r then tipRide = nil end
-	if r.trip then r.trip.baller = true end -- (the tip came after the ride was kept as a trip)
+	local trip = r.trip
+	for i = not trip and W.db and W.db.rides and #W.db.rides or 0, 1, -1 do -- after a /reload: find it by id
+		if W.db.rides[i].id == r.id then trip = W.db.rides[i] break end
+	end
+	if trip then trip.baller = true end -- (the tip came after the ride was kept as a trip)
 	if type(W.AwardBallerBadge) == "function" then W.Safe("baller badge", W.AwardBallerBadge) end
 	-- the shades for 3 days of real time from now (a new BALLER ride starts the 3 days again), saved for the whole
 	-- account; "2" carries the seconds (a 2.8.1 copy reads its own 10 minutes)
@@ -1451,11 +1455,11 @@ local function tipOpen(r)
 	return type(r) == "table" and r.baller == true and not r.ballerPaid and r.ballerTipUntil ~= nil and now() <= r.ballerTipUntil
 end
 
-local function openTipWindow(r)
-	local secs = num(W.BALLER_TIP_WINDOW) or 180
-	local untilAt = now() + secs
+-- (also after a /reload: the saved window's end, never later than a whole window from now)
+local function armTipWindow(r, untilAt)
+	untilAt = math.min(untilAt, now() + (num(W.BALLER_TIP_WINDOW) or 180))
 	r.ballerTipUntil = untilAt
-	W.After(secs + 0.5, function()
+	W.After(math.max(0, untilAt - now()) + 0.5, function()
 		if r.ballerTipUntil ~= untilAt or r.ballerPaid or not r.baller then return end
 		r.ballerTipUntil = nil
 		if tipRide == r then tipRide = nil end
@@ -1466,6 +1470,10 @@ local function openTipWindow(r)
 		end
 		if r == W.ride then fireRide(r) end
 	end)
+end
+
+local function openTipWindow(r)
+	armTipWindow(r, now() + (num(W.BALLER_TIP_WINDOW) or 180))
 end
 
 -- The ride a trade may pay: the active ride, or (2.8.2) a finished one whose BALLER tip window is open, also when
@@ -1711,6 +1719,7 @@ local function restoreRide()
 	for _, f in ipairs({ "paidAt", "endedAt" }) do if num(r[f]) then noteTime(r, f, num(r[f])) end end -- (2.3.0)
 	W.ride = r
 	if r.guildRide and landed(r) then guildWait(r) end -- (2.8.2) the guild ride's wait on the pay card starts again
+	if r.baller and not r.ballerPaid and num(r.ballerTipUntil) then armTipWindow(r, num(r.ballerTipUntil)) end -- (2.8.2) and the BALLER tip's
 	if r.moneyBefore and r.tradeComplete and not r.paid then
 		local completeAge = clock() - (num(r.tradeCompleteAt) or 0)
 		if completeAge >= 0 and completeAge <= 120 then
