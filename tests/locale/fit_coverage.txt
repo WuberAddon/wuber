@@ -403,6 +403,8 @@ drawn	Greeting
 drawn	Grimble whispers you: 'Summon to Gadgetzan please!' Invite Grimble for you?
 drawn	Group Finder (preview)
 drawn	Group size
+drawn	Guild rides on the house
+drawn	Guildie: on the house
 drawn	Happy to click for Warlocks?
 drawn	Has had its thumb out since the very first summon. Not fussy where to.
 drawn	Heard by riders: %d asked in the last 10 minutes
@@ -564,6 +566,9 @@ drawn	Offer
 drawn	Offer a ride when your next quest step is near an open driver.
 drawn	Offers below my price: %s
 drawn	On %s
+drawn	On the house
+drawn	On the house (guild)
+drawn	On the house (guild): nothing to pay, no trade.
 drawn	On your own
 drawn	On your own: fly to %s, %s, then ride at least %s.
 drawn	On your own: fly to %s, about %s, then ride at least %s.
@@ -686,6 +691,7 @@ drawn	Riders can see you
 drawn	Riders can't see you
 drawn	Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail.
 drawn	Riders find you on the map and in chat. Wuber invites them, whispers and reads the trade: you press one big button.
+drawn	Riders from your own guild pay nothing. Everyone else pays your normal price.
 drawn	Riders see "Group full"
 drawn	Riders see you as busy
 drawn	Riders see you as paused

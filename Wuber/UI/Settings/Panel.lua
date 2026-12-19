@@ -244,9 +244,6 @@ local function build(win)
 	dy = toggleRow(drive, dy, "advertOnline", W.L["Post an advert when I go online"], W.L["One line in public chat, by the same click."],
 		W.L["Opening also posts one advert line in public chat. At most once every 15 minutes. Never in combat, never without your click. Change the words in Messages."],
 		function() return db().advertOnline ~= false end, function(on) set("advertOnline", on) end)
-	-- (2.8.2) Guild rides on the house: off by default; Drive.Net checks the guild roster as it takes each ride
-	dy = optToggle(drive, dy, "guildHouse", W.L["Guild rides on the house"], W.L["Riders from your own guild pay nothing. Everyone else pays your normal price."],
-		W.L["Riders from your own guild pay nothing. Everyone else pays your normal price. Your Wuber checks your guild list as it takes each ride, and guild riders see \"On the house (guild)\" on your card."])
 	local br
 	br, dy = row(drive, dy, W.L["Your badge"], W.L["On your card, pin and over your head."],
 		W.L["A badge riders see next to your name. Pick one, or none. A founder has the crown in place of none: it shows on the card when no other badge is picked, and it can't be given to anyone else."], 94)
@@ -338,6 +335,9 @@ local function build(win)
 		st.badges[#st.badges + 1] = bbtn
 	end
 	dy = keyRow(drive, dy)
+	-- (2.8.2) Guild rides on the house: off by default; Drive.Net checks the guild roster as it takes each ride
+	-- (its words are in the search too: "guild", "price")
+	dy = optToggle(drive, dy, "guildHouse", W.L["Guild rides on the house"], W.L["Riders from your own guild pay nothing. Everyone else pays your normal price."])
 	st.driveH = dy + 6
 	drive.baseH = st.driveH
 	pcall(drive.SetHeight, drive, st.driveH)

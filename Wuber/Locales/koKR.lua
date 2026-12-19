@@ -4797,8 +4797,6 @@ L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller �
 -- (2.8.2) Guild rides on the house (Settings, Driving; the rider's list, request, ride and pay cards; the driver's rows)
 L["Guild rides on the house"] = "길드원 탑승 요금 면제"
 L["Riders from your own guild pay nothing. Everyone else pays your normal price."] = "내 길드의 탑승객은 아무것도 내지 않습니다. 다른 사람은 평소 요금을 냅니다."
-L["Riders from your own guild pay nothing. Everyone else pays your normal price. Your Wuber checks your guild list as it takes each ride, and guild riders see \"On the house (guild)\" on your card."] = "내 길드의 탑승객은 아무것도 내지 않습니다. 다른 사람은 평소 요금을 냅니다. Wuber가 탑승을 받을 때마다 길드 목록을 확인하며, 길드 탑승객은 내 카드에서 \"요금 면제 (길드)\"를 봅니다."
-L["guild guildies guildmates no charge price fare on the house"] = "길드 길드원 요금 가격 면제 guild"
 L["Guildie: on the house"] = "길드원: 요금 면제"
 L["On the house (guild)"] = "요금 면제 (길드)"
 L["On the house"] = "요금 면제"

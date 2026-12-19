@@ -4797,8 +4797,6 @@ L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller m
 -- (2.8.2) Guild rides on the house (Settings, Driving; the rider's list, request, ride and pay cards; the driver's rows)
 L["Guild rides on the house"] = "Trajets de guilde offerts par la maison"
 L["Riders from your own guild pay nothing. Everyone else pays your normal price."] = "Les passagers de votre propre guilde ne paient rien. Les autres paient votre prix habituel."
-L["Riders from your own guild pay nothing. Everyone else pays your normal price. Your Wuber checks your guild list as it takes each ride, and guild riders see \"On the house (guild)\" on your card."] = "Les passagers de votre propre guilde ne paient rien. Les autres paient votre prix habituel. Votre Wuber vérifie la liste de votre guilde à chaque trajet accepté, et les passagers de votre guilde voient « Offert par la maison (guilde) » sur votre carte."
-L["guild guildies guildmates no charge price fare on the house"] = "guilde membres prix tarif offert maison guild"
 L["Guildie: on the house"] = "Membre de la guilde : offert"
 L["On the house (guild)"] = "Offert par la maison (guilde)"
 L["On the house"] = "Offert par la maison"

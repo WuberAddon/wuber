@@ -5,6 +5,8 @@
 --   pay_guild_baller  the same with BALLER MODE on: +5g is all there is to type
 --   home_guild        the driver list with guild drivers: "On the house (guild)" in each card's price place
 --   tracker_guild     the ride screen on a guild ride before landing: no fare in the driver row's slot
+--   console_guild     the driver console with a landed guild rider: "Guildie: on the house"
+--   trips_guild       Trips with the newest trip a guild ride: "On the house"
 -- Installed by tests/layout/extra_screens.lua, so each works alone (--screen pay_guild) and in a sweep; its words are
 -- then drawn in the sweep (tests/locale/fit_coverage.txt). Each builds on the lab's own scene (confirm, arrived) and
 -- checks its words itself: a shot without them would prove nothing.
@@ -79,6 +81,71 @@ function X.install(L, W)
 				return true
 			end })
 		added[#added + 1] = "tracker_guild"
+		for i, s in ipairs(L.PHOTO_SCREENS) do at[s.id] = i end
+	end
+
+	-- a text drawn anywhere under the screen (nil when no frame tree can be walked here)
+	local function drawn(text)
+		local root = rawget(_G, "UIParent")
+		if type(root) ~= "table" or type(root.GetChildren) ~= "function" then return nil end
+		local seen = {}
+		local function walk(f, depth)
+			if depth > 30 or seen[f] then return false end
+			seen[f] = true
+			if type(f.GetRegions) == "function" then
+				for _, r in ipairs({ f:GetRegions() }) do
+					if type(r.GetText) == "function" and r:GetText() == text and (type(r.IsVisible) ~= "function" or r:IsVisible()) then return true end
+				end
+			end
+			if type(f.GetChildren) == "function" then
+				for _, ch in ipairs({ f:GetChildren() }) do if walk(ch, depth + 1) then return true end end
+			end
+			return false
+		end
+		return walk(root, 0)
+	end
+
+	-- the driver console with a landed guild rider: the row says "Guildie: on the house", no fare to collect
+	if byId.console_open then
+		table.insert(L.PHOTO_SCREENS, at.console_open + 1, { id = "console_guild", side = "driver", unfold = true,
+			title = "Driver console: a guild rider landed on a ride on the house (2.8.2)",
+			run = function(w)
+				local r = byId.console_open.run(w)
+				if r ~= true then return r end
+				local cs = type(w.Drive) == "table" and w.Drive.customers
+				local c = type(cs) == "table" and cs["eve night"]
+				if type(c) ~= "table" then return "no landed demo rider" end
+				shotStub(c, "gifted", true)
+				shotStub(c, "guildHouse", true)
+				local D = w.Driver
+				if type(D) == "table" and type(D.RefreshNow) == "function" then D.RefreshNow() elseif type(D) == "table" and type(D.Refresh) == "function" then D.Refresh(true) end
+				if drawn(w.L["Guildie: on the house"]) == false then return "no \"Guildie: on the house\" on the console" end
+				return true
+			end })
+		added[#added + 1] = "console_guild"
+		for i, s in ipairs(L.PHOTO_SCREENS) do at[s.id] = i end
+	end
+	-- Trips with the newest trip a guild ride: its price place reads "On the house"
+	if byId.trips then
+		table.insert(L.PHOTO_SCREENS, at.trips + 1, { id = "trips_guild", side = "rider", unfold = true,
+			title = "Trips: the newest trip a guild ride on the house (2.8.2)",
+			run = function(w)
+				local r = byId.trips.run(w)
+				if r ~= true then return r end
+				local rides = type(w.db) == "table" and w.db.rides
+				local t = type(rides) == "table" and rides[#rides]
+				if type(t) ~= "table" then return "no demo trips" end
+				shotStub(t, "guild", true)
+				shotStub(t, "unpaid", nil)
+				if type(w.UI.UpdateTrips) == "function" then w.UI.UpdateTrips() end
+				local tr = w.UI.trips
+				local row = type(tr) == "table" and type(tr.rows) == "table" and tr.rows[1]
+				if not (row and row.price and row.price:GetText() == w.L["On the house"]) then
+					return "the newest trip's price reads: " .. tostring(row and row.price and row.price:GetText())
+				end
+				return true
+			end })
+		added[#added + 1] = "trips_guild"
 		for i, s in ipairs(L.PHOTO_SCREENS) do at[s.id] = i end
 	end
 
