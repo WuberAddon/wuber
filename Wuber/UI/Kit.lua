@@ -51,7 +51,11 @@ local WIN_W, WIN_H, TOP_H = 360, 600, 56
 local STATUS_H, HOME_H, BEZEL = 26, 15, 8
 local PHONE_W, PHONE_H = WIN_W + BEZEL * 2, WIN_H + STATUS_H + HOME_H + BEZEL * 2
 local ISLAND_W, ISLAND_H = 92, 20
-UI.DEFAULT_SCALE = 1.15 -- 15% bigger than round two's 1.0 (the author, 17 Nov)
+-- (2.9.0) the window's size when the player picked none (it was 1.15 from 17 Nov). The window is a child of UIParent, so
+-- its share of the screen's height is DEFAULT_SCALE x 657 (the phone) x the game's UI scale / 768: at 0.9 that is 55% of
+-- the screen at UI scale 0.71 (1080p's pixel-perfect size; 70% at 1.15) and 49% at 0.64, and the game's own UI scale
+-- shrinks or grows it again (UI.WantedScale, UI.Window). A size a player saved (W.db.scale) is never changed.
+UI.DEFAULT_SCALE = 0.9
 UI.PHONE = { w = PHONE_W, h = PHONE_H, status = STATUS_H, home = HOME_H, bezel = BEZEL }
 local BODY_H = WIN_H - TOP_H
 local PAD = 18
@@ -750,11 +754,17 @@ GATE.rank.eatsOffer = 12
 GATE.calm.eatsOffer = true
 GATE.up.eatsOffer = function() return namedUp("WuberEatsOfferCard") end
 
+-- (2.9.0) the size card (UI.Coach): it and the first-open guide and the login tip card wait for each other (rank 4);
+-- the What's new card and the rest wait for it
+GATE.order[#GATE.order + 1] = "size"
+GATE.rank.size = 4
+GATE.up.size = function() return namedUp("WuberSizeCard") end
+
 -- (2.7.7) the one list of Wuber's cards that come by themselves, by their frame names (asking a module for its card could
 -- build it). UI.OtherCardUp(except) -> the name of one that is on screen (never the except one), or nil: the "no other
 -- Wuber card on screen" rule of the self-appearing cards in one place.
 UI.SELF_CARDS = { "WuberNextStopCard", "WuberHelperNudgeCard", "WuberHelperCopyBox", "WuberNewsCard", "WuberWeeklyCard",
-	"WuberInFlight", "WuberCrewOffer", "WuberTipCard", "WuberMageTipCard", "WuberEatsOfferCard" }
+	"WuberInFlight", "WuberCrewOffer", "WuberTipCard", "WuberMageTipCard", "WuberEatsOfferCard", "WuberSizeCard" }
 function UI.OtherCardUp(except)
 	for _, name in ipairs(UI.SELF_CARDS) do
 		if name ~= except and namedUp(name) then return name end

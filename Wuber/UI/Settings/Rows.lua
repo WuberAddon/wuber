@@ -128,7 +128,9 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Advanced mode"]] = W.L["simple advanced extra tools all settings"],
 	[W.L["Realm type"]] = W.L["realm server region eu us pve pvp rp rppvp hardcore"], -- (a Row's search words: never drawn)
 	[W.L["Theme"]] = W.L["theme colour color dark light daylight night classic fel ember warm contrast parchment paper ocean teal blue rose pink plum look appearance skin"],
-	[W.L["Window size"]] = W.L["scale size bigger smaller zoom position move reset middle centre center"],
+	[W.L["Window size"]] = W.L["scale size bigger smaller zoom small medium large fit screen ui scale"], -- (2.9.0)
+	[W.L["Exact window size"]] = W.L["scale size bigger smaller zoom position move reset middle centre center"], -- (2.9.0)
+	[W.L["Driving window size"]] = W.L["driving window console mini size scale bigger smaller small medium large"], -- (2.9.0)
 	[W.L["Wide pages"]] = W.L["fold unfold wide narrow two pane reset per page"],
 	[W.L["What Wuber sends"]] = W.L["privacy limits limit hidden messages message whispers sending sent spam rate how many often chat addon thank thanks"], -- decisions N
 	[W.L["Whisper my driver a thank-you after I pay"]] = W.L["thank you thanks whisper goodbye driver paid free"],
@@ -1574,6 +1576,39 @@ local function buildDriving2(drive, dy)
 				btnChanged()
 				UI.UpdateSettings()
 			end })
+	-- (2.9.0) the driving window (the console under the floating button) has its own size on top of the button's:
+	-- Small, Medium (the button's own) or Large (UI.SetDriveSize, as the size card asks it); Reset: Medium
+	local msTip = W.L["Makes the driving window (the console under the big button) smaller or bigger. Medium is the big button's own size."]
+	local mr
+	mr, dy = row(drive, dy, W.L["Driving window size"], W.L["The console under the big button."], msTip, 84)
+	local mResetW = Mod.pillW(W.L["Reset"], 64, 26)
+	local mseg = Mod.segmented(mr, {
+		{ value = "small", label = W.L["Small"], tip = msTip },
+		{ value = "medium", label = W.L["Medium"], tip = W.L["The big button's own size."] },
+		{ value = "large", label = W.L["Large"], tip = msTip },
+	}, UI.DriveSizeChoice and UI.DriveSizeChoice() or "medium", function(v)
+		if UI.SetDriveSize then UI.SetDriveSize(v) end
+	end, INNER - 12 - mResetW - 8, 30, { byLabel = true, pad = 6 })
+	mseg:SetPoint("BOTTOMLEFT", mr, "BOTTOMLEFT", 6, 12)
+	st.controls["drive.miniSize"] = mseg
+	local mReset = T.Pill(mr, W.L["Reset"], "dark", mResetW, 26)
+	mReset:SetPoint("BOTTOMRIGHT", mr, "BOTTOMRIGHT", -6, 14)
+	mReset.fill:SetColor("raised")
+	mReset:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
+	safeScript(mReset, "OnClick", function()
+		local was = UI.DriveSizeChoice and UI.DriveSizeChoice() or "medium"
+		local saved = db().miniScale
+		if UI.SetDriveSize then UI.SetDriveSize("medium") end
+		mseg:SetValue("medium")
+		resetDone(saved ~= nil and 1 or 0, function()
+			db().miniScale = saved
+			W.Fire("SETTINGS", "miniScale")
+			mseg:SetValue(was)
+		end, W.L["The driving window is back to Medium"])
+	end)
+	T.Tip(mReset, W.L["Reset"], W.L["Puts the driving window back to Medium: the big button's own size."])
+	st.controls["drive.miniSizeReset"] = mReset
+
 	local lockRow
 	dy, lockRow = toggleRow(drive, dy, "drive.locked", W.L["Lock the big button"], W.L["No moving it by accident."],
 		W.L["Locked: shift-drag doesn't move the floating big button."],

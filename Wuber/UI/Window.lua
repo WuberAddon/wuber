@@ -3,7 +3,7 @@
 --   routing (wantedScreen, goTo), buildWindow, UI.Refresh/RefreshNow, UI.Toggle/Show/IsShown/SetSearch,
 --   start-up listeners and the login build. the default place keeps the handset off the chat frame
 --   and the action bars (UI.ClearOfHud, UI.Toasts, at run time); a saved place (W.db.pos) is never moved.
--- API: UI.WantedScale, UI.ApplyScale, UI.MigrateScale, UI.WantedHeight, UI.ApplyHeight, UI.Raise, UI.AddTab, UI.GetTab, UI.SelectTab,
+-- API: UI.WantedScale, UI.ApplyScale, UI.MigrateScale, UI.SIZES, UI.SizeChoice, UI.SetSize, UI.WantedHeight, UI.ApplyHeight, UI.Raise, UI.AddTab, UI.GetTab, UI.SelectTab,
 --   UI.HideOtherScreens, UI.Dismiss, UI.Refresh, UI.RefreshNow, UI.Toggle, UI.Show, UI.IsShown,
 --   UI.SetSearch, UI.PlaceWindow, UI.PaintGear, UI.AddPage, UI.SyncClose, UI.HEAD_H, UI.TABBAR_H, UI.HEAD_ROW, UI.HeadRoom, UI.HeadPush,
 --   UI.HeadControl, UI.HeadHit, UI.HeadLayout, UI.TabsHidden, UI.HeadAbove, UI.AddPage
@@ -117,10 +117,14 @@ local function fitScale()
 end
 
 -- (2.6.5) Small game windows: with no size chosen, the whole phone (at its Normal height) takes at most 36% of the
--- screen's width and 78% of its height on a short screen (1280x720 or 1366x768 at UI scale 1), a share that grows to
--- the whole screen on a tall one (T.ScreenShare), so big screens keep 1.15. Never under PHONE_MIN (its smallest
--- texts stay readable), unless the screen itself is smaller still (fitScale). The Window size slider wins over this.
-local PHONE_SHARE_SHORT, PHONE_SHARE_TALL, PHONE_MIN = { 0.36, 0.78 }, { 1, 1 }, 0.8
+-- screen's width on a short screen (1280x720 or 1366x768 at UI scale 1), a share that grows to the whole width on a
+-- tall one (T.ScreenShare). Never under PHONE_MIN (its smallest texts stay readable), unless the screen itself is
+-- smaller still (fitScale). A size the player picked wins over this.
+-- (2.9.0) and at most 66% of the screen's height on every screen (it was 78% on a short one, growing to the whole
+-- height on a tall one). The old growth undid the game's UI scale: at 1080p, UI scale 1 drew the phone at 78% of the
+-- screen, 0.9 at 82% and 0.8 at 79%, so a player who lowered the UI scale saw Wuber stay as big or grow. Now (with
+-- UI.DEFAULT_SCALE 0.9): 68% at UI scale 1 (PHONE_MIN holds it), 66% at 0.9, 62% at 0.8, 55% at 0.71, 49% at 0.64.
+local PHONE_SHARE_SHORT, PHONE_SHARE_TALL, PHONE_MIN = { 0.36, 0.66 }, { 1, 0.66 }, 0.8
 local function shareScale()
 	local T = W.Theme
 	local s = T and T.ScreenShare and T.ScreenShare(PHONE_W, KitMod.WIN_H + KitMod.PhoneH() - KitMod.WinH(), PHONE_SHARE_SHORT, PHONE_SHARE_TALL)
@@ -178,7 +182,7 @@ local function applyHeight(fromUser)
 end
 UI.ApplyHeight = applyHeight
 
--- The window's scale: the saved one (the Window size slider), else the default (1.15),
+-- The window's scale: the saved one (the size picked, UI.SetSize, or the slider), else the default (UI.DEFAULT_SCALE),
 -- either way no bigger than the screen holds.
 local function wantedScale()
 	local db = W.db or {}
@@ -199,14 +203,43 @@ local function applyScale()
 end
 UI.ApplyScale = applyScale
 
--- Round two saved 1.0 as "the usual size": that is now 1.15 (only once, only that value).
+-- Round two saved 1.0 as "the usual size": that is now 1.15 (only once, only that value). (2.9.0) 1.15 written out: the
+-- usual size of that time, not today's default.
 function UI.MigrateScale()
 	local db = W.db
 	if type(db) ~= "table" then return end
 	if (N(db.scaleV) or 1) >= 2 then return end
 	local s = N(db.scale)
-	if s and math.abs(s - 1) < 0.001 then db.scale = UI.DEFAULT_SCALE end
+	if s and math.abs(s - 1) < 0.001 then db.scale = 1.15 end
 	db.scaleV = 2
+end
+
+-- (2.9.0) The sizes a player picks by name (the size card, UI.Coach, and Settings, This window): fixed scales, so the
+-- game's own UI scale shrinks or grows them with the rest of the interface. "fit" saves nothing: the size made for the
+-- screen (the default above). A size the slider set that is none of them is "custom".
+UI.SIZES = { small = 0.75, medium = 0.9, large = 1.1 }
+-- UI.SizeChoice() -> "small" | "medium" | "large" | "fit" | "custom"
+function UI.SizeChoice()
+	local s = N((W.db or {}).scale)
+	if not s then return "fit" end
+	for _, k in ipairs({ "small", "medium", "large" }) do
+		if math.abs(UI.SIZES[k] - s) < 0.001 then return k end
+	end
+	return "custom"
+end
+-- UI.SetSize(key): saves that size (fit: none) and the window takes it at once (SETTINGS "scale"); false for a key it does not know
+function UI.SetSize(key)
+	local db = W.db
+	if type(db) ~= "table" then return false end
+	if key == "fit" then
+		db.scale = nil
+	elseif UI.SIZES[key] then
+		db.scale = UI.SIZES[key]
+	else
+		return false
+	end
+	W.Fire("SETTINGS", "scale")
+	return true
 end
 
 -- Above the world map while it is open (a map pin opens Confirm), or above the game's Options window while it

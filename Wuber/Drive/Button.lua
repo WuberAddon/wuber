@@ -23,7 +23,7 @@
 -- Uses: Drive.Cast, Drive.Plan
 -- Later: (none)
 -- Events: listens On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, login, Listen DRIVE, Listen
---   DRIVE_CREW, Listen PROVIDER, Listen FOLD, login, On DISPLAY_SIZE_CHANGED, On UI_SCALE_CHANGED; fires -
+--   DRIVE_CREW, Listen PROVIDER, Listen FOLD, login, On DISPLAY_SIZE_CHANGED, On UI_SCALE_CHANGED, Listen SETTINGS (miniScale); fires -
 -- Standalone: no
 -- Test: tests/drive/button_test.lua
 -- From: Drive_Button.lua 1019-1615 (Wuber 2.2.1)
@@ -528,23 +528,25 @@ local function keepClear(b, s, free, placed)
 	-- short screen (2.2 on 768 units: 880 with the whole console) went off the top; now its top stays on it
 	-- and when the whole console can't fit under it anyway, room for the console as it is now (so a short box
 	-- can still keep off the chat and the minimap)
-	local room = MINI_H * s
+	-- (2.9.0) the console has its own size on top of the button's (W.UI.DriveScale: Small, Medium = 1, Large)
+	local ms = s * (W.UI and type(W.UI.DriveScale) == "function" and N(W.UI.DriveScale()) or 1)
+	local room = MINI_H * ms
 	local mh = miniHeight()
 	local function asNow() state.miniKey = tostring(mh and math.floor(mh + 0.5) or "-") end -- the watch re-places when it changes
-	local function rowsRoom(n) return (MINI.base + MINI.row * n) * s + 8 end
+	local function rowsRoom(n) return (MINI.base + MINI.row * n) * ms + 8 end
 	state.miniKey, state.miniRows = nil, nil
 	-- (2.6.5) a console taller than MINI_H (four rows with the "+N more" line and its foot) gets room for its whole
 	-- height, so its foot keeps off the chat on a short screen (1024x768: 17 more reached into the chat); re-placed when it changes
-	if mh and mh * s + 8 > room then
-		room = mh * s + 8
+	if mh and mh * ms + 8 > room then
+		room = mh * ms + 8
 		asNow()
 	end
 	if bh + room > sh then
 		-- (round 31, HUNT-94) and the console has only the rows that room holds (B.MiniRows; "+N more in Wuber's
 		-- Drive tab" says where the rest are): a raid-sized list at 2.2 on 768 units hung 20 off the bottom
-		local n = math.max(0, math.min(MINI.rows, math.floor(((sh - bh - 8) / s - MINI.base) / MINI.row)))
+		local n = math.max(0, math.min(MINI.rows, math.floor(((sh - bh - 8) / ms - MINI.base) / MINI.row)))
 		if n < MINI.rows then state.miniRows = n end
-		room = math.min(mh and (mh * s + 8) or rowsRoom(n), rowsRoom(n))
+		room = math.min(mh and (mh * ms + 8) or rowsRoom(n), rowsRoom(n))
 		asNow()
 	end
 	local gh = bh + math.max(0, math.min(room, sh - bh))
@@ -886,6 +888,13 @@ function B.MiniRows()
 	if state.dockedNow or state.solo then return nil end
 	return state.miniRows
 end
+
+-- (2.9.0) the console's own size changed (UI.SetDriveSize): the room under the button is worked out again
+W.Listen("SETTINGS", function(key)
+	if key ~= "miniScale" then return end
+	state.sig = nil
+	W.AfterCombat(function() B.Place() end)
+end)
 
 function B.SetShown(on)
 	btnDB().shown = on and true or false
