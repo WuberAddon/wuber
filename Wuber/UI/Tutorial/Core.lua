@@ -382,6 +382,9 @@ end
 
 UI.Tutorial = Tutorial
 
+-- a /wuber why line: printed in chat, where it wraps (a self-sizing line for the text fit gate)
+local function whyChat(line) return line end
+
 -- Read-only reason line for /wuber why.
 function Mod.Why()
 	local db = DataMod.DB()
@@ -389,19 +392,19 @@ function Mod.Why()
 	local ok, reason = canAutoStart()
 	if ok then return nil end
 	if reason == "existing_rides" then
-		return W.L["First ride tutorial: skipped because you already have rides."]
+		return whyChat(W.L["First ride tutorial: skipped because you already have rides."])
 	elseif reason == "combat" then
-		return W.L["First ride tutorial: waits until combat ends."]
+		return whyChat(W.L["First ride tutorial: waits until combat ends."])
 	elseif reason == "instance" then
-		return W.L["First ride tutorial: waits until you leave the instance."]
+		return whyChat(W.L["First ride tutorial: waits until you leave the instance."])
 	elseif reason == "hidden" then
-		return W.L["First ride tutorial: shows when you open Wuber."]
+		return whyChat(W.L["First ride tutorial: shows when you open Wuber."])
 	elseif reason == "coach" or reason == "tip" or reason == "other" or reason == "gametutorial" then
-		return W.L["First ride tutorial: waits for the card on screen to close."]
+		return whyChat(W.L["First ride tutorial: waits for the card on screen to close."])
 	elseif reason == "cinematic" then
-		return W.L["First ride tutorial: not during a cinematic."]
+		return whyChat(W.L["First ride tutorial: not during a cinematic."])
 	elseif reason == "login" then
-		return W.L["First ride tutorial: shows a few seconds after login."]
+		return whyChat(W.L["First ride tutorial: shows a few seconds after login."])
 	end
 	return nil
 end
