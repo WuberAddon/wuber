@@ -51,7 +51,7 @@
 -- behind (or is dropped for) a sync. Nothing but bulk is ever dropped.
 
 local _, W = ...
-local Mod = W.Module("Drive.Team", {})
+W.Module("Drive.Team", {})
 W.Drive = W.Drive or {}
 local DR = W.Drive
 
@@ -897,10 +897,7 @@ function DR.AnswerOffer(fromName, yes)
 		ch.wizard = true
 		DR.KeepOwnConfig() -- (before any CFG, SVC or PAU of the new captain can overwrite my own)
 		forgetCrewState()
-		-- the captain's crew list replaces mine once its CRW comes
-		for i = #ch.crew, 1, -1 do
-			if W.Key(ch.crew[i].name) == k then table.remove(ch.crew, i) end
-		end
+		-- (the captain's crew list replaces mine once its CRW comes)
 		DR.on = DR.on or (DR.Lock and DR.Lock() ~= "rr")
 		if W.InGroup() then DR.Hello(true) end
 	end

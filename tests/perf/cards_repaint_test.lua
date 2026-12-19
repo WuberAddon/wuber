@@ -102,7 +102,102 @@ test("perf cards: a repaint of 20 cards that changes nothing makes far fewer gam
 	print(("perf cards: 20 cards, steady repaint: %d calls (Show %d, Hide %d, SetPoint %d, ClearAllPoints %d, SetVertexColor %d, SetTextColor %d)"):format(
 		n.all, n.Show or 0, n.Hide or 0, n.SetPoint or 0, n.ClearAllPoints or 0, n.SetVertexColor or 0, n.SetTextColor or 0))
 	-- before this change: 595 calls (Show 90, Hide 75, SetPoint 35, ClearAllPoints 45, SetVertexColor 10, SetTextColor 15); after: 440
-	ok(n.all <= 460, "calls: " .. n.all)
+	ok(n.all <= 300, "calls: " .. n.all) -- 2.8.1: 440; 2.8.2: 275
 	eq((n.SetVertexColor or 0) + (n.SetTextColor or 0), 0, "no colour is set again")
+	T.clean(w)
+end)
+
+-- (2.8.2) twenty cards the way a busy list has them: ranks with their medals, founders, VIGs, badges, hot summon spots,
+-- long names that put the marks under the words. A steady refresh, and a tick where only a timer text changes.
+local MIXED = { STEPS[5], STEPS[6], STEPS[7], STEPS[4], STEPS[3], STEPS[2], STEPS[8], STEPS[1] }
+local function mixedDriver(i, heard)
+	local step = MIXED[(i - 1) % #MIXED + 1]
+	local d = driver(i, { badge = step.badge, danger = step.danger, rank = step.rank, vig = step.vig, creator = step.creator, state = step.state, heard = heard })
+	if i % 5 == 0 then d.service = "A Very Long Service Name For Drivers " .. i end
+	return d, step
+end
+
+test("perf cards: a steady refresh of 20 busy cards (ranks, medals, founders, hot spots), and a tick that only moves a timer", function()
+	local w, r, CM, parent, favs = setup()
+	local allocKB = dofile(T.dir .. "/lib/alloc.lua")(T.H)
+	parent:SetSize(340, 1300)
+	local cards, ds, ds2 = {}, {}, {}
+	for i = 1, 20 do
+		cards[i] = card(CM, parent, 340, (i - 1) * 62)
+		local d, step = mixedDriver(i, 1000000)
+		favs[d.key] = step.fav == true
+		ds[i] = d
+		ds2[i] = mixedDriver(i, 1000001) -- one second later: only the age words differ
+		ds2[i].heard = 1000001
+		cards[i].view = d
+		CM.fillCard(cards[i], d)
+		CM.fillCard(cards[i], d)
+	end
+	local objs = {}
+	for _, c in ipairs(cards) do for _, x in ipairs(CC.collect(c)) do objs[#objs + 1] = x end end
+	local n = CC.count(objs)
+	local before = {}
+	for i, c in ipairs(cards) do before[i] = CC.look(CC.collect(c)) end
+	n.on = true
+	for i, c in ipairs(cards) do CM.fillCard(c, ds[i]) end
+	n.on = false
+	local steady = n.all
+	local parts = ("Show %d, Hide %d, SetPoint %d, ClearAllPoints %d, SetAlpha %d, SetWidth %d, IsShown %d, GetWidth %d"):format(n.Show or 0, n.Hide or 0,
+		n.SetPoint or 0, n.ClearAllPoints or 0, n.SetAlpha or 0, n.SetWidth or 0, n.IsShown or 0, n.GetWidth or 0)
+	for i, c in ipairs(cards) do eq(CC.look(CC.collect(c)), before[i], "card " .. i .. " is as it was") end
+	local kb = allocKB(function() for i, c in ipairs(cards) do CM.fillCard(c, ds[i]) end end)
+	n.all = 0
+	for k in pairs(n) do if k ~= "on" and k ~= "all" then n[k] = nil end end
+	n.on = true
+	for i, c in ipairs(cards) do CM.fillCard(c, ds2[i]) end
+	n.on = false
+	local tick = n.all
+	for i, c in ipairs(cards) do eq(CC.look(CC.collect(c)), before[i], "card " .. i .. " after the tick") end
+	print(("perf cards: 20 busy cards, steady refresh: %d calls (%s), %.1f KB garbage; a timer-only tick: %d calls"):format(steady, parts, kb, tick))
+	-- 2.8.1: 582 calls, 43.1 KB; 2.8.2: 309 (40 of them the card group's own divider Show and Hide, which Theme owns), 20.3 KB
+	ok(steady <= 330, "calls: " .. steady)
+	ok(tick <= 330, "tick calls: " .. tick)
+	ok(kb < 26, ("garbage per refresh: %.1f KB"):format(kb))
+	eq(n.SetAlpha or 0, 0, "no alpha is written again")
+	T.clean(w)
+end)
+
+-- (2.8.2) the marks that move: names long enough to put the medal, the badges and the price under the words, and short ones that
+-- leave them on the line, one card fed through all of them (and twice each) is the card a fresh one makes of the last.
+local NAMES = { "Ann", "Farra's Rides", "A Very Long Service Name For Drivers", "A Very Long Service Name For Drivers That Wraps Twice Over On A Narrow Card" }
+test("perf cards: marks that move between the line and the box under the words land as on a fresh card, at every width", function()
+	local w, r, CM, parent, favs = setup()
+	for _, wdt in ipairs({ 340, 260, 200 }) do
+		parent:SetSize(wdt, 1300)
+		for ni, name in ipairs(NAMES) do
+			-- (a card whose name goes from many lines to one keeps its old below-the-words offset in Theme/Forms rowLayout's
+			-- cached layout, with or without this change: each name gets its own card here)
+			local used = card(CM, parent, wdt, 0)
+			for round = 1, 2 do
+				for si, step in ipairs(MIXED) do
+					favs["farra1"] = step.fav == true
+					local d = driver(1, { badge = step.badge, danger = step.danger, rank = step.rank, vig = step.vig, creator = step.creator, state = step.state, service = name })
+					used.view = d
+					CM.fillCard(used, d)
+					CM.fillCard(used, d)
+					local twin = card(CM, parent, wdt, 80)
+					twin.view = d
+					CM.fillCard(twin, d)
+					local a, b = CC.look(CC.collect(used)), CC.look(CC.collect(twin))
+					if a ~= b then
+						local la, lb, shown = {}, {}, 0
+						for l in a:gmatch("[^\n]+") do la[#la + 1] = l end
+						for l in b:gmatch("[^\n]+") do lb[#lb + 1] = l end
+						for i = 1, math.max(#la, #lb) do
+							if la[i] ~= lb[i] and shown < 4 then shown = shown + 1 print("DIFF used: " .. tostring(la[i]) .. "\nDIFF twin: " .. tostring(lb[i])) end
+						end
+					end
+					ok(a == b, ("name %d, step %d, round %d, width %d"):format(ni, si, round, wdt))
+					twin:Hide()
+				end
+			end
+			used:Hide()
+		end
+	end
 	T.clean(w)
 end)
