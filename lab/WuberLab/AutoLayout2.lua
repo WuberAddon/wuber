@@ -3487,6 +3487,8 @@ screen({ id = "welcome_notlock", side = "driver",
 		if not (b and type(b.run) == "function") then return "no tour console_closed" end
 		local r = b.run(W)
 		if r ~= true then return r end
+		-- a page left pushed by the shot before slides back now: end the slide, so the refresh below shows the welcome
+		if W.Theme and W.Theme.Animate and type(W.Theme.Animate.StopPage) == "function" then pcall(W.Theme.Animate.StopPage) end
 		local dr, d = W.Drive, W.Driver
 		P.shotStub(W, "IsWarlock", function() return false end)
 		if type(dr.IsWarlock) == "function" then P.shotStub(dr, "IsWarlock", function() return false end) end

@@ -26,6 +26,10 @@ function X.install(L, W)
 		run = function(w)
 			local r = base.run(w)
 			if r ~= true then return r end
+			-- the shot before may have left a page pushed (the languages pass shoots messages_edit just before this):
+			-- console_closed's way back to the console then slides, and while a page slides the Drive tab's refresh
+			-- leaves the console / welcome as they were; the slide ends now, so the welcome shows whatever came before
+			if w.Theme and w.Theme.Animate and type(w.Theme.Animate.StopPage) == "function" then pcall(w.Theme.Animate.StopPage) end
 			local dr, d = w.Drive, w.Driver
 			if shotStub(w, "IsWarlock", function() return false end) == false then return "no shot stub (L.PhotoKit)" end
 			if type(dr.IsWarlock) == "function" then shotStub(dr, "IsWarlock", function() return false end) end
