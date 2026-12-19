@@ -88,7 +88,8 @@ local function notHereRow(parent, w)
 	r.name:SetWidth(150)
 	r.zone = T.Text(r, "caption", "muted", "RIGHT", "regular")
 	r.zone:SetPoint("RIGHT", r, "RIGHT", -44, 0)
-	r.zone:SetWidth(140)
+	-- (2.8.2) the zone keeps to what is left after the name (12 + 150 + 8 gap and the + at the right): a narrow pane no longer overlaps
+	r.zone:SetWidth(math.min(140, math.max(60, (w or SLOT_W) - 214)))
 	r.add = CreateFrame("Button", nil, r)
 	r.add:SetSize(26, 26)
 	r.add:SetPoint("RIGHT", r, "RIGHT", -6, 0)
@@ -154,6 +155,7 @@ local function raidPart(v)
 	R.empty.sub = T.Text(R.empty, "caption", "muted", "LEFT", "regular")
 	R.empty.sub:SetPoint("TOPLEFT", R.empty.text, "BOTTOMLEFT", 0, -3)
 	R.empty.sub:SetPoint("RIGHT", R.empty, "RIGHT", -12, 0)
+	T.Lines(R.empty.text, 2) -- (2.8.2) a longer language wraps the headline too; the card grows with it (see below)
 	T.Lines(R.empty.sub, 2)
 	-- "Not here (N)": tap to open the list
 	R.nhHead = CreateFrame("Button", nil, c)
@@ -433,6 +435,7 @@ local function drawRaid(v, y, t)
 			R.empty.sub:SetText(W.L["Raiders type 123 in raid chat, or tap Request a summon"])
 		end
 		local h = 56 + (R.empty.sub.wuberWrapped and (T.DrawnSize("caption") + T.Spacing("caption")) or 0)
+			+ (R.empty.text.wuberWrapped and (T.DrawnSize("body") + T.Spacing("body")) or 0)
 		R.empty:SetHeight(h)
 		R.empty:Show()
 		y = y + h + 10
@@ -530,9 +533,11 @@ local function buildRaidSide(holder)
 	p.qCount:SetWidth(200)
 	p.empty = T.Text(c, "sub", "muted", "LEFT", "regular")
 	p.empty:SetWidth(SIDE_W - 8)
+	T.Lines(p.empty, 2) -- (2.8.2) wraps onto a second line when the words need it; the page below follows
 	p.nhHead = T.Text(c, "body", "white", "LEFT", "bold")
 	p.nhNone = T.Text(c, "caption", "muted", "LEFT", "regular")
 	p.nhNone:SetWidth(SIDE_W - 8)
+	T.Lines(p.nhNone, 2)
 	p.nh = {}
 	p.sumHead = T.Text(c, "body", "white", "LEFT", "bold")
 	p.sumHead:SetText(W.L["Summoners"])
@@ -559,8 +564,21 @@ function D.DrawRaidSide(v, t)
 	p.qHead:ClearAllPoints()
 	p.qHead:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
 	p.qHead:SetText(W.Lf("Raiders (%d)", #q))
-	p.qCount:SetText(#q > 0 and W.L["click: summon next"] or "")
-	y = y + 26
+	-- (2.8.2) the hint stands beside the heading in what the heading leaves of the pane; words longer than that
+	-- (a longer language) take their own line under it, whole, and the rows move down by it
+	local hint = #q > 0 and W.L["click: summon next"] or ""
+	local room = SIDE_W - 4 - (N(Try(p.qHead, "GetStringWidth")) or 0) - 8
+	local own = hint ~= "" and (N((T.FitWidth(p.qCount, hint))) or 0) > room
+	p.qCount:ClearAllPoints()
+	if own then
+		p.qCount:SetPoint("TOPLEFT", p.qHead, "BOTTOMLEFT", 0, -2)
+		p.qCount:SetWidth(SIDE_W - 8)
+	else
+		p.qCount:SetPoint("LEFT", p.qHead, "RIGHT", 8, 0)
+		p.qCount:SetWidth(math.max(60, math.min(200, room)))
+	end
+	p.qCount:SetText(hint)
+	y = y + 26 + (own and (T.DrawnSize("caption") + T.Spacing("caption")) or 0)
 	for i = 1, math.max(#q, #p.rows) do
 		local r = p.rows[i]
 		if i <= #q then
@@ -583,7 +601,7 @@ function D.DrawRaidSide(v, t)
 		p.empty:ClearAllPoints()
 		p.empty:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
 		p.empty:SetText(IsOpen() and W.L["Nobody waiting: raiders type 123 in raid chat"] or W.L["Raid summons are stopped"])
-		y = y + 24
+		y = y + 24 + (p.empty.wuberWrapped and (T.DrawnSize("sub") + T.Spacing("sub")) or 0)
 	end
 	y = y + 8
 	-- "Not here (N)": the whole list, with + (the runner only)
@@ -599,7 +617,7 @@ function D.DrawRaidSide(v, t)
 			p.nhNone:ClearAllPoints()
 			p.nhNone:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -y)
 			p.nhNone:SetText(nobodyAway())
-			y = y + 22
+			y = y + 22 + (p.nhNone.wuberWrapped and (T.DrawnSize("caption") + T.Spacing("caption")) or 0)
 		end
 	end
 	for i = 1, math.max(#nh, #p.nh) do
