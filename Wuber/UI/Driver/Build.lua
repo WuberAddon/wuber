@@ -1217,7 +1217,10 @@ local function buildWelcome(root)
 	end)
 	v.skip = T.Pill(v, W.L["Just open the console"], "ghost", 240, 30)
 	v.skip:SetPoint("TOP", v.go, "BOTTOM", 0, -6)
-	-- (2.8.2) wide enough for either of its words (German "Just help a friend's summons" was cut at 240)
+	-- (2.8.2) wide enough for either of its words (German "Just help a friend's summons" was cut at 240), but never
+	-- wider than the page (360) less the main button's sides: the page has no width yet here, so without this cap
+	-- German's words made it 405 px and it stuck out past both edges
+	v.skip.label.wuberBox.max = 360 - 2 * T.MAIN.side
 	T.Reserve(v.skip, { W.L["Just open the console"], W.L["Just help a friend's summons"] })
 	v.skip.label:SetTextColor(T.RGB("muted"))
 	safeScript(v.skip, "OnClick", function()
