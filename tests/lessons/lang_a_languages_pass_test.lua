@@ -60,8 +60,16 @@ local function runCheck(locales, screens)
 	return out
 end
 
+local cachedKnownOut
+local function getKnownOut()
+	if not cachedKnownOut then
+		cachedKnownOut = runCheck("deDE,ruRU,zhCN", "console_open,messages,settings_driving,earnings_heatmap,home")
+	end
+	return cachedKnownOut
+end
+
 test("languages pass: the known findings are still reported as known (red once one is fixed), and the run passes", function()
-	local out = runCheck("deDE,ruRU,zhCN", "console_open,messages,settings_driving,earnings_heatmap,home")
+	local out = getKnownOut()
 	ok(out:find("GAUNTLET layout result=pass", 1, true), "the run is clean (every finding is known): " .. out:sub(-300))
 	local gone = {}
 	for _, k in ipairs(KNOWN) do
@@ -75,8 +83,8 @@ test("languages pass: the known findings are still reported as known (red once o
 end)
 
 test("languages pass: an unknown language problem fails the run (languages= counts it); a bad --locales is refused", function()
-	-- without the known list nothing is hidden: --all shows the allowed ones; the plain run of deDE console_open has none that fail
-	local out = runCheck("deDE", "console_open")
+	-- reuse the deDE,ruRU,zhCN run when already run in this process; otherwise run deDE console_open alone
+	local out = cachedKnownOut or runCheck("deDE", "console_open")
 	ok(out:find("languages=0", 1, true), "known problems do not count as languages=: " .. out:sub(-200))
 	local LUA = os.getenv("WUBER_LUA") or os.getenv("LUA") or "lua5.1"
 	local cmd = ('"%s" "%s/tools/layout-check.lua" --locales xx 2>&1'):format(LUA, root)

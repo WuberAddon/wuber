@@ -27,8 +27,13 @@ local function sh(cmd)
 end
 local ROOT = sh("pwd"):gsub("%s+$", "")
 local REAL_LUA = (os.getenv("WUBER_LUA") ~= "" and os.getenv("WUBER_LUA")) or (arg and arg[-1]) or "lua5.1"
+local madeDir = {}
 local function put(path, text)
-	sh('mkdir -p "$(dirname "' .. path .. '")"')
+	local dir = path:match("^(.*)/[^/]+$")
+	if dir and not madeDir[dir] then
+		sh('mkdir -p "' .. dir .. '"')
+		madeDir[dir] = true
+	end
 	local f = assert(io.open(path, "wb"))
 	f:write(text)
 	f:close()
@@ -96,27 +101,36 @@ T.test("cpu-friendly: friendly_jobs keeps 8 without the game; while it runs at m
 	eq(fj("WUBER_WOW_RUNNING=1 WUBER_CORES=2", "8"), "1")
 end)
 
--- pr-checks on a throwaway tree: a fake Lua that logs its arguments and passes, unless FAKE_LANG_FAIL is set for the languages pass
+-- pr-checks on a throwaway tree: a fake Lua that logs its arguments and passes, unless FAKE_LANG_FAIL is set for the languages pass.
+-- Shared across the pr-checks cases (reset to `base` before each case) so git init and tool copies run once.
+local sharedGateTree
 local function tree()
-	local d = newdir("gate")
-	sh('mkdir -p "' .. d .. '/tools" && cd "' .. ROOT .. '/tools" && cp pr-checks.sh pr-scope.lua cpu-friendly.sh below-normal.py text-scope.sh "' .. d .. '/tools/"')
-	put(d .. "/Wuber/Locales/deDE.lua", 'L["Waiting"] = "Warten"\n')
-	put(d .. "/Wuber/Core/Net.lua", "return 1\n")
-	put(d .. "/tests/mutation/old_test.lua", "-- old\n")
-	put(d .. "/tests/locale/old_test.lua", "-- old\n")
-	put(d .. "/tests/run.lua", "local NOT_AUTO = { lib = true, ui = true,\n\tfixtures = true }\n")
-	put(d .. "/tools/quick-check.sh", '#!/bin/bash\necho "quick-check: PASS (1 tests)"\nexit 0\n')
-	put(d .. "/fakelua.sh", '#!/bin/bash\nif [ "$1" = tools/pr-scope.lua ]; then exec "' .. REAL_LUA .. '" "$@"; fi\necho "$*" >> "' .. d .. '/calls.txt"\n'
-		.. 'if [ -n "$FAKE_LANG_FAIL" ] && [[ "$*" == *--languages-only* ]]; then\n'
-		.. '  echo \'deDE:console_closed | x1 | 1920x1080 | Build.lua:129(Kit.lua) text "Fenster offen lassen" | cut: 12 px over\'\n'
-		.. '  echo \'ruRU:whatsnew_list | x1 | 1920x1080 | ListBar.lua:150(Kit.lua) row | cut: 3 px   [known: inherited]\'\n'
-		.. '  echo \'zhCN:chat_float | x1 | 1920x1080 | Button.lua:922(Tokens.lua) title | under: runs under its card\'\n'
-		.. '  echo "GAUNTLET layout result=fail shots=9 problems=2 known=1 covered=0 daylight=0 routes=0 languages=2"\n  exit 1\nfi\n'
-		.. 'echo "5 passed, 0 failed, 0 pending, 0 skipped"\necho "GAUNTLET layout result=pass shots=9 problems=0 known=0 covered=0 daylight=0 routes=0 languages=0"\nexit 0\n')
-	put(d .. "/fakepy.sh", "#!/bin/bash\necho '0 hits'\nexit 0\n")
-	put(d .. "/.gitignore", "tests/out/\ncalls.txt\nfake*.sh\n")
-	sh('cd "' .. d .. '" && git init -q . && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git branch -q base')
-	return d
+	if not sharedGateTree then
+		local d = newdir("gate")
+		sh('mkdir -p "' .. d .. '/tools" && cd "' .. ROOT .. '/tools" && cp pr-checks.sh pr-scope.lua cpu-friendly.sh below-normal.py text-scope.sh "' .. d .. '/tools/"')
+		madeDir[d] = true
+		madeDir[d .. "/tools"] = true
+		put(d .. "/Wuber/Locales/deDE.lua", 'L["Waiting"] = "Warten"\n')
+		put(d .. "/Wuber/Core/Net.lua", "return 1\n")
+		put(d .. "/tests/mutation/old_test.lua", "-- old\n")
+		put(d .. "/tests/locale/old_test.lua", "-- old\n")
+		put(d .. "/tests/run.lua", "local NOT_AUTO = { lib = true, ui = true,\n\tfixtures = true }\n")
+		put(d .. "/tools/quick-check.sh", '#!/bin/bash\necho "quick-check: PASS (1 tests)"\nexit 0\n')
+		put(d .. "/fakelua.sh", '#!/bin/bash\nif [ "$1" = tools/pr-scope.lua ]; then exec "' .. REAL_LUA .. '" "$@"; fi\necho "$*" >> "' .. d .. '/calls.txt"\n'
+			.. 'if [ -n "$FAKE_LANG_FAIL" ] && [[ "$*" == *--languages-only* ]]; then\n'
+			.. '  echo \'deDE:console_closed | x1 | 1920x1080 | Build.lua:129(Kit.lua) text "Fenster offen lassen" | cut: 12 px over\'\n'
+			.. '  echo \'ruRU:whatsnew_list | x1 | 1920x1080 | ListBar.lua:150(Kit.lua) row | cut: 3 px   [known: inherited]\'\n'
+			.. '  echo \'zhCN:chat_float | x1 | 1920x1080 | Button.lua:922(Tokens.lua) title | under: runs under its card\'\n'
+			.. '  echo "GAUNTLET layout result=fail shots=9 problems=2 known=1 covered=0 daylight=0 routes=0 languages=2"\n  exit 1\nfi\n'
+			.. 'echo "5 passed, 0 failed, 0 pending, 0 skipped"\necho "GAUNTLET layout result=pass shots=9 problems=0 known=0 covered=0 daylight=0 routes=0 languages=0"\nexit 0\n')
+		put(d .. "/fakepy.sh", "#!/bin/bash\necho '0 hits'\nexit 0\n")
+		put(d .. "/.gitignore", "tests/out/\ncalls.txt\nfake*.sh\n")
+		sh('cd "' .. d .. '" && git init -q . && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git branch -q base')
+		sharedGateTree = d
+	else
+		sh('cd "' .. sharedGateTree .. '" && git reset -q --hard base && git clean -qfd && rm -f calls.txt')
+	end
+	return sharedGateTree
 end
 local function checks(d, env, args)
 	return sh('unset WUBER_SHARDS WUBER_SUITE_PARENT WUBER_SUITE_NESTED WUBER_CORES WUBER_SUITE_LOCK WUBER_SUITE_CACHE WUBER_SUITE_SLOTS WUBER_SUITE_FRESH WUBER_WOW_EXE FAKE_LANG_FAIL; cd "' .. d .. '" && export ' .. env .. ' && WUBER_LUA="' .. d .. '/fakelua.sh" PYTHON="' .. d .. '/fakepy.sh" bash tools/pr-checks.sh . --base base --mode fast ' .. (args or "") .. '; echo "exit=$?"')
@@ -191,14 +205,18 @@ T.test("pr-checks: a failing languages pass fails the gate and names each scene,
 end)
 
 -- quick-select: a made-up map of 100 tests of 10 s each, every one running Core/Base.lua (a version bump selects them all)
+local sharedSelectTree
 local function selectTree()
-	local d = newdir("select")
-	local m, t = {}, {}
-	for i = 1, 100 do m[#m + 1] = ("t%03d\tCore/Base.lua"):format(i) t[#t + 1] = ("10\tt%03d"):format(i) end
-	put(d .. "/map.txt", table.concat(m, "\n") .. "\n")
-	put(d .. "/times.txt", table.concat(t, "\n") .. "\n")
-	sh('mkdir -p "' .. d .. '/out"')
-	return d
+	if not sharedSelectTree then
+		local d = newdir("select")
+		local m, t = {}, {}
+		for i = 1, 100 do m[#m + 1] = ("t%03d\tCore/Base.lua"):format(i) t[#t + 1] = ("10\tt%03d"):format(i) end
+		put(d .. "/map.txt", table.concat(m, "\n") .. "\n")
+		put(d .. "/times.txt", table.concat(t, "\n") .. "\n")
+		sh('mkdir -p "' .. d .. '/out"')
+		sharedSelectTree = d
+	end
+	return sharedSelectTree
 end
 local function sel(d, args)
 	sh('rm -f "' .. d .. '"/out/names-*.txt')

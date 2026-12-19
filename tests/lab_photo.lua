@@ -95,6 +95,7 @@ local function cameraOn(c, blockFn, saveDelay)
 			bug = UI and UI.Bug and UI.Bug.Shown and UI.Bug.Shown() or false,
 			helpShown = UI and UI.HelpShown and UI.HelpShown() or false, helpScroll = hp and hp.scroll, helpMax = hp and hp.scrollMax,
 			labShown = c.env.WuberLabPanel and c.env.WuberLabPanel:IsShown() or false,
+			flightMap = c.env.FlightMapFrame and c.env.FlightMapFrame:IsShown() or false,
 			scroll = st and st.panel and st.panel:IsShown() and st.scroll or nil, width = win and win:GetWidth() or nil,
 			-- the game's file name for this shot (one per clock second) and the moment
 			file = "WoWScrnShot_" .. c.env.date("%m%d%y_%H%M%S"), at = c.env.GetTime() }
@@ -135,8 +136,8 @@ local function has(text, want) return text:lower():find(want:lower(), 1, true) ~
 
 -- A window with some history of its own (trips, a favourite, a driving log line), so a changed
 -- WuberDB would show.
-local function photoClient(w, name, class)
-	local c = w:addClient(name, { spot = "Undercity", class = class, money = 100000, addons = { "Wuber", "WuberLab" },
+local function photoClient(w, name, class, spot)
+	local c = w:addClient(name, { spot = spot or "Undercity", class = class, money = 100000, addons = { "Wuber", "WuberLab" },
 		allowMissing = not HAVE_UI, screenW = 1920, screenH = 1080 })
 	settle(w)
 	local W = c.W
@@ -219,7 +220,7 @@ test("lab photo: the tour shoots every screen, folded and unfolded (720 wide), n
 	local sendTo, flush = W.SendTo, W.FlushQueue
 	local sent = sentBy(w, "Anita Lift")
 	local labLines = #c.env.WuberLabDB.chars["Anita Lift"].lines
-	local result = runTour(c, w)
+	local result = runTour(c, w, { full = true })
 	-- no screen changes a texture's alpha where the game would not draw it (tests/ui/alpha_test.lua)
 	local heldAlpha = {}
 	for line in pairs(w.alphaKept or {}) do if line:find("^Wuber/") and not (H.alphaKnown or {})[line] then heldAlpha[#heldAlpha + 1] = line end end -- known: tests/fixtures/alpha-known.txt
@@ -259,6 +260,8 @@ test("lab photo: the tour shoots every screen, folded and unfolded (720 wide), n
 	-- the shot list: WuberLabDB.photoTour and one timeline line per shot
 	local pt = c.env.WuberLabDB.photoTour
 	ok(type(pt) == "table" and type(pt.shots) == "table", "WuberLabDB.photoTour written")
+	eq(pt.subset, nil, "not a partial tour")
+	ok(#shots >= 60, "the full tour: " .. #shots .. " shots")
 	eq(#pt.shots, #plan, "shots in WuberLabDB.photoTour")
 	ok(type(pt.started) == "number" and type(pt.ended) == "number" and pt.ended >= pt.started, "started and ended")
 	local lastAt = 0
@@ -298,7 +301,14 @@ test("lab photo: the tour shoots every screen, folded and unfolded (720 wide), n
 		if rest and rest:find("^photo tour done") then took = rest:match(" in (%d+) s") end
 	end
 	print("PHOTO tour: " .. #plan .. " shots in " .. tostring(took) .. " s (simulated); not settled in time: " .. #moving .. " " .. table.concat(moving, ", "))
-	ok(list(c.chatLines, " / "):find(#plan .. " screenshots taken", 1, true), "said in chat: " .. list(c.chatLines, " / "))
+	local leftOutBird = false
+	for i = labLines + 1, #lines do
+		if lines[i]:find("left out bird: the flight map isn't open", 1, true) then leftOutBird = true break end
+	end
+	ok(leftOutBird, "the bird's note is in the log")
+	local chatSaid = list(c.chatLines, " / ")
+	ok(chatSaid:find(#plan .. " screenshots taken", 1, true), "said in chat: " .. chatSaid)
+	ok(chatSaid:find("full tour; left out here", 1, true), "said full tour left out: " .. chatSaid)
 	-- everything put back
 	eq(placeOf(c), place, "the window's place put back")
 	ok(W.drivers == drivers and W.ride == ride and W.Drive.customers == customers, "Wuber's tables are its own again")
@@ -370,19 +380,39 @@ for part = 1, PHOTO_PARTS do
 	end)
 end
 
-test("lab photo: a rider's window (not a Warlock) tours every screen too", function()
+local UC_TAXI = {
+	{ name = "Undercity, Tirisfal Glades", type = "CURRENT", cost = 0, x = 0.6, y = 0.3 },
+	{ name = "Tarren Mill, Hillsbrad Foothills", type = "REACHABLE", cost = 300, x = 0.5, y = 0.5 },
+	{ name = "Booty Bay, Stranglethorn Vale", type = "REACHABLE", cost = 500, x = 0.4, y = 0.6 },
+}
+
+test("lab photo: a rider's window (not a Warlock) tours every screen too (including the gated bird shot when the flight map is open)", function()
 	local w = newWorld()
 	local c = photoClient(w, "Wuber Rocks", "MAGE")
-	local L = labOf(c)
+	local L, W = labOf(c), c.W
+	local origCost, origTime = W.FlightCost, W.FlightTime
+	W.FlightCost = function(a, to, ...) if to == "Booty Bay" then return 4700, 1 elseif to == "Tarren Mill" then return 300, 1 end return origCost(a, to, ...) end
+	W.FlightTime = function(a, to, ...) if to == "Booty Bay" then return 420, "est" elseif to == "Tarren Mill" then return 150, "est" end return origTime(a, to, ...) end
+	w:openTaxiMap(c, UC_TAXI, { frame = "FlightMapFrame" })
+	w:advance(1)
 	local shots = cameraOn(c)
 	local before = dbText(c)
 	local sent = sentBy(w, "Wuber Rocks")
-	local result = runTour(c, w)
+	local n0 = #c.env.WuberLabDB.chars["Wuber Rocks"].lines
+	local result = runTour(c, w, { full = true })
 	eq(#otherSkips(result.skipped), 0, "skipped besides the removed rows: " .. list(otherSkips(result.skipped)))
-	-- (job 2858) plus the stand-in card shot (bird_card_text): a gated shot taken when no real flight map is open
+	-- (job 2858/2880) with the flight map open, the bird shot runs first (no stand-in card)
 	local extra = 0
-	for _, k in ipairs(result.shot or {}) do if tostring(k):find("^bird_card_text") then extra = extra + 1 end end
+	for _, k in ipairs(result.shot or {}) do if k == "bird" or tostring(k):find("^bird_card_text") then extra = extra + 1 end end
 	eq(#shots, #planned(L) + extra, "Screenshot() calls")
+	ok(#shots >= 60, "the full tour: " .. #shots .. " shots")
+	eq(c.env.WuberLabDB.photoTour.subset, nil, "not a partial tour")
+	eq(result.shot[1], "bird", "the bird first")
+	eq(shots[1].flightMap, true, "the flight map open at the bird's shot")
+	local lines = c.env.WuberLabDB.chars["Wuber Rocks"].lines
+	local sawPartial = false
+	for i = n0 + 1, #lines do if lines[i]:find("partial tour", 1, true) then sawPartial = true break end end
+	ok(not sawPartial, "no partial tour in the log")
 	eq(sentBy(w, "Wuber Rocks") - sent, 0, "sent during the tour")
 	eq(dbText(c), before, "WuberDB after the tour")
 	clean(w)
