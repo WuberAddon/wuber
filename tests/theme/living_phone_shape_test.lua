@@ -358,6 +358,48 @@ local function enc(v)
 	return "null"
 end
 
+-- one picture of the whole phone as it is drawn now (a scene for tools/living-shots.py)
+local function phoneScene(W, client, ph, pr, id)
+	local order = {}
+	for i, o in ipairs(client.widgets) do order[o] = i end
+	local items = {}
+	local crop = { pr.l - 30, pr.b - 30, pr.l + pr.w + 30, pr.b + pr.h + 30 }
+	for _, obj in ipairs(client.widgets) do
+		local s = S[obj]
+		if shown(obj) and (s.otype == "Texture" or (s.otype == "FontString" and type(s.text) == "string" and s.text ~= "")) then
+			local r = H.rect(obj)
+			if r and r.w > 0 and r.h > 0 and r.l < crop[3] and r.l + r.w > crop[1] and r.b < crop[4] and r.b + r.h > crop[2] then
+				local f = owner(obj)
+				local z = { STRATA[f:GetFrameStrata()] or 3, f:GetFrameLevel(), order[f] or 0, LAYER[s.layer or "ARTWORK"] or 3, s.sublevel or 0, order[obj] or 0 }
+				local a = E.effAlpha(obj)
+				if s.otype == "Texture" then
+					if type(s.color) == "table" then a = a * (tonumber(s.color[4]) or 1) end
+					if type(s.vertex) == "table" then a = a * (tonumber(s.vertex[4]) or 1) end
+					items[#items + 1] = { k = "tex", z = z, box = { r.l, r.b, r.l + r.w, r.b + r.h }, a = a,
+						path = type(s.texture) == "string" and s.texture or "", color = s.color, vertex = s.vertex,
+						blend = s.blend, coord = s.texCoord, rot = tonumber(s.rotation) or 0,
+						-- (Google's polish) the gradient's direction and its alpha: the living edge's corner caps and the art's fade
+						-- scrims are alpha gradients, some of them horizontal
+						gradDir = type(s.gradient) == "table" and s.gradient[1] or nil,
+						grad = (type(s.gradient) == "table" and (s.gradient[1] == "VERTICAL" or s.gradient[1] == "HORIZONTAL")) and {
+							{ s.gradient[2].r, s.gradient[2].g, s.gradient[2].b, s.gradient[2].a or 1 },
+							{ s.gradient[3].r, s.gradient[3].g, s.gradient[3].b, s.gradient[3].a or 1 } } or nil }
+				else
+					local ink = E.inkOf(obj, r) or { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h }
+					-- rect, justify and wrap too: the fake game's ink is one line (no font metrics here), so the picture tool
+					-- wraps the words in the label's own box and places each line by its justify, as the game does
+					items[#items + 1] = { k = "text", z = z, box = { ink.l, ink.b, ink.r, ink.t }, a = obj:GetEffectiveAlpha(),
+						text = s.text, color = s.textColor, size = s.font and s.font.size, font = s.font and s.font.path,
+						rect = { r.l, r.b, r.l + r.w, r.b + r.h }, justify = s.justifyH or "CENTER", justifyV = s.justifyV or "MIDDLE",
+						wrap = s.wrap ~= false and (s.w ~= nil or #(s.points or {}) >= 2), scale = H.effScale(obj) }
+				end
+			end
+		end
+	end
+	local wr = H.rect(W.UI.state.win)
+	return { skin = id, crop = crop, items = items, win = wr and { wr.l, wr.b, wr.l + wr.w, wr.b + wr.h } or nil }
+end
+
 test("living phone: shots of the whole phone in every look are written for the picture tool", function()
 	local dir = os.getenv("WUBER_SHOTS_DIR")
 	local W, w, c = open()
@@ -375,50 +417,77 @@ test("living phone: shots of the whole phone in every look are written for the p
 		local pr = H.rect(ph)
 		ok(pr ~= nil, "the handset has a box")
 		if dir and pr then
-			local order = {}
-			for i, o in ipairs(client.widgets) do order[o] = i end
-			local items = {}
-			local crop = { pr.l - 30, pr.b - 30, pr.l + pr.w + 30, pr.b + pr.h + 30 }
-			for _, obj in ipairs(client.widgets) do
-				local s = S[obj]
-				if shown(obj) and (s.otype == "Texture" or (s.otype == "FontString" and type(s.text) == "string" and s.text ~= "")) then
-					local r = H.rect(obj)
-					if r and r.w > 0 and r.h > 0 and r.l < crop[3] and r.l + r.w > crop[1] and r.b < crop[4] and r.b + r.h > crop[2] then
-						local f = owner(obj)
-						local z = { STRATA[f:GetFrameStrata()] or 3, f:GetFrameLevel(), order[f] or 0, LAYER[s.layer or "ARTWORK"] or 3, s.sublevel or 0, order[obj] or 0 }
-						local a = E.effAlpha(obj)
-						if s.otype == "Texture" then
-							if type(s.color) == "table" then a = a * (tonumber(s.color[4]) or 1) end
-							if type(s.vertex) == "table" then a = a * (tonumber(s.vertex[4]) or 1) end
-							items[#items + 1] = { k = "tex", z = z, box = { r.l, r.b, r.l + r.w, r.b + r.h }, a = a,
-								path = type(s.texture) == "string" and s.texture or "", color = s.color, vertex = s.vertex,
-								blend = s.blend, coord = s.texCoord, rot = tonumber(s.rotation) or 0,
-								-- (Google's polish) the gradient's direction and its alpha: the living edge's corner caps and the art's fade
-								-- scrims are alpha gradients, some of them horizontal
-								gradDir = type(s.gradient) == "table" and s.gradient[1] or nil,
-								grad = (type(s.gradient) == "table" and (s.gradient[1] == "VERTICAL" or s.gradient[1] == "HORIZONTAL")) and {
-									{ s.gradient[2].r, s.gradient[2].g, s.gradient[2].b, s.gradient[2].a or 1 },
-									{ s.gradient[3].r, s.gradient[3].g, s.gradient[3].b, s.gradient[3].a or 1 } } or nil }
-						else
-							local ink = E.inkOf(obj, r) or { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h }
-							-- rect, justify and wrap too: the fake game's ink is one line (no font metrics here), so the picture tool
-							-- wraps the words in the label's own box and places each line by its justify, as the game does
-							items[#items + 1] = { k = "text", z = z, box = { ink.l, ink.b, ink.r, ink.t }, a = obj:GetEffectiveAlpha(),
-								text = s.text, color = s.textColor, size = s.font and s.font.size, font = s.font and s.font.path,
-								rect = { r.l, r.b, r.l + r.w, r.b + r.h }, justify = s.justifyH or "CENTER", justifyV = s.justifyV or "MIDDLE",
-								wrap = s.wrap ~= false and (s.w ~= nil or #(s.points or {}) >= 2), scale = H.effScale(obj) }
-						end
-					end
-				end
-			end
 			local fh = assert(io.open(dir .. "/phone" .. (tab == "Drive" and "_drive" or "") .. "__" .. id .. ".json", "w"))
-			local wr = H.rect(W.UI.state.win)
-			fh:write(enc({ skin = id, crop = crop, items = items, win = wr and { wr.l, wr.b, wr.l + wr.w, wr.b + wr.h } or nil }))
+			fh:write(enc(phoneScene(W, client, ph, pr, id)))
 			fh:close()
 			written = written + 1
 		end
 		end
 	end
 	ok(dir == nil or written == #looks * 2, "scenes written: " .. written)
+	T.clean(w)
+end)
+
+-- Moving pictures (the maintainer wants to see the looks' motion on his phone): with WUBER_ANIM_DIR set, each look's
+-- whole phone (Ride and Drive) is written frame by frame while the fake game's clock steps the real motion code
+-- (FX/Living/Motion.lua, Particles.lua) at 60 game frames a second, one scene every 1/20 s, Reduce motion off,
+-- Intensity medium (the default), for one turn of the living edge (4 s for the default look, which has no motion); then still.json
+-- with Reduce motion on. Without WUBER_ANIM_DIR it only checks the clock can be stepped that finely.
+test("living phone: animation frames of every look are written for the picture tool", function()
+	local dir = os.getenv("WUBER_ANIM_DIR")
+	local W, w, c = open()
+	local client = S[c.env.UIParent].client
+	local ph = W.Mod("UI.Kit").ui.phone
+	local FPS = 20
+	w.frameStep = 1 / 60
+	local only = os.getenv("WUBER_ANIM_ONLY")
+	local looks = { "classic" }
+	for _, id in ipairs(SKINS) do looks[#looks + 1] = id end
+	local written = 0
+	for _, id in ipairs(looks) do
+		if dir == nil and id ~= "classic" then break end
+		if not only or only == id then
+			look(W, w, id)
+			local skins = W.Theme and W.Theme.Skins
+			local def = skins and skins.Get and skins.Get(id)
+			local speed = type(def) == "table" and tonumber(def.borderSpeed) or nil
+			-- Two things move on the phone: the living edge (one turn = 4 segments at 0.45 * borderSpeed a second, Motion.lua
+			-- 12b) and the art's flipbook pockets (16 frames at the Intensity's 10 a second). The loop is one turn of the edge,
+			-- so its smooth colour flow joins; the pockets' flipbook changes its whole picture at every tick anyway, so where
+			-- it stands at the join only shows as one more tick.
+			local secs = (speed and speed > 0) and 4 / (0.45 * speed) or 4
+			local n = math.floor(secs * FPS + 0.5)
+			for _, tab in ipairs({ "Ride", "Drive" }) do
+				W.db.reduceMotion = false
+				pcall(W.UI.SelectTab, tab)
+				w:advance(2)
+				local name = "phone" .. (tab == "Drive" and "_drive" or "") .. "__" .. id
+				local pr = H.rect(ph)
+				ok(pr ~= nil, "the handset has a box")
+				if dir and pr then
+					os.execute('mkdir "' .. (dir .. "/" .. name):gsub("/", "\\") .. '" 2>nul')
+					for f = 0, n - 1 do
+						if f > 0 then w:advance(1 / FPS) end
+						local fh = assert(io.open(("%s/%s/f%04d.json"):format(dir, name, f), "w"))
+						local sc = phoneScene(W, client, ph, pr, id)
+						sc.t, sc.fps, sc.loop = w.time, FPS, secs
+						fh:write(enc(sc))
+						fh:close()
+					end
+					W.db.reduceMotion = true
+					if W.Fire then W.Fire("SETTINGS", "reduceMotion") end
+					w:advance(1)
+					local fh = assert(io.open(("%s/%s/still.json"):format(dir, name), "w"))
+					fh:write(enc(phoneScene(W, client, ph, pr, id)))
+					fh:close()
+					W.db.reduceMotion = false
+					if W.Fire then W.Fire("SETTINGS", "reduceMotion") end
+					written = written + 1
+				end
+			end
+		end
+	end
+	ok(dir == nil or written >= 2, "animations written: " .. written)
+	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)
 end)
