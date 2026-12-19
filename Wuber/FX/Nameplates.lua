@@ -1364,7 +1364,8 @@ P.BALLER_OLD_SECS = BALLER_OLD_SECS
 --   SUPERNOVA  the SUPERNOVA sheet at the CHEST, a vortex at the FEET and flares IN FRONT of the body, their colour
 --              turning gold, white-hot, violet-prism (GL.NOVA_CYCLE s); over the head: white-gold stars, the wave fast
 --   tier-up    its own three: a floor shockwave, the burst at the chest and a core flash (1x to 4.5x to 0.2x in 0.65 s);
---              the new tier's parts come in one by one after them (GL.IN_FIRST)
+--              the new tier's parts come in one by one UNDER the burst's last bright frames (GL.IN_FIRST, GL.IN_AFTER:
+--              never an empty moment between the burst and the new tier, never more than three layers)
 -- The front layers (embers, flares) are dimmed (alpha 0.4) so they never hide the armour close up.
 -- The art is the painted sheets in Media/fx/glow_up (W.GLOW.ART; GL.SHEETS: columns x rows of frames, fps, the still).
 -- Readable: the stars sit in the holder (a frame on the plate) and never leave it: each keeps its place in the row (the
@@ -1397,7 +1398,8 @@ P.BALLER_OLD_SECS = BALLER_OLD_SECS
 -- holder starts quiet; a stale row released the holder), your own from DRIVE_GLOW, the paying rider's at once from
 -- RIDE_GLOW (a forecast, held GL.FORECAST s at most, until the beacon says it); bystanders on the beacon. A SUPERNOVA
 -- that burns out: the stars dim and come back gold. Reduce motion or effects Light/Off (FX.Mode): five still stars in a
--- row and the tier's parts on the v4 pack's still frames (SUPERNOVA gold, not turning); a tier-up is one 0.6 s fade.
+-- row and the tier's parts on the v4 pack's still frames (SUPERNOVA gold, not turning); a tier-up is one 0.6 s fade of
+-- the NEW parts only: what stays (the stars, the parts the old tier had too) never blinks out.
 ---------------------------------------------------------------------------
 
 local GL = {
@@ -1422,21 +1424,27 @@ local GL = {
 	-- These are plate units: the backdrop is the plate's child, so it shrinks and grows with the plate. Yours: the
 	-- body's middle is SELF_BODY over the middle of the screen in your crown's units (22 higher mounted, as the crown).
 	PLATE_H = 45, BODY_DROP = 36, SELF_BODY = -8,
+	-- RING: a floor part whose painted ring (the ellipse on the ground) sits low in its cell: the ring's centre is RING x
+	-- the cell's height under the cell's middle (measured on the v4 sheets: the ellipse's widest row, every frame), so the
+	-- cell's middle goes RING x its height over the feet and the character stands IN the ring, not behind it
 	PLACE = {
-		beam = { up = 0.55, w = 0.7, h = 2.4, feet = true }, -- 1.4 x the character's width (half its height) x 2.4 its height
-		aura = { up = 0.35, s = 1.85, feet = true }, -- the feet
+		beam = { ring = 0.40, w = 0.7, h = 2.4, feet = true }, -- 1.4 x the character's width (half its height) x 2.4 its height; its foot ring on the feet
+		aura = { ring = 0.26, s = 1.85, feet = true }, -- its ring on the feet
 		embers = { up = 0.52, s = 1.65, tall = true }, -- in front of the body
 		snova = { up = 0.52, s = 2.0 },             -- the chest
-		vortex = { up = 0.25, s = 1.95, feet = true }, -- the feet
+		vortex = { ring = 0.22, s = 1.95, feet = true }, -- its ring on the feet
 		flares = { up = 0.50, s = 1.9, tall = true }, -- in front of the body
 		burst = { up = 0.52, s = 2.0 },             -- the tier-up at the chest
-		shock = { up = 0.06, s = 2.2, feet = true }, -- the tier-up on the floor
+		shock = { up = 0.06, s = 2.2, feet = true }, -- the tier-up on the floor (its ring is painted at the cell's middle: on the feet already)
 		flash = { up = 0.52, s = 0.25 * 4.5 },      -- the core flash at its biggest (it grows 1x to 4.5x, then 0.2x)
 	},
 	HALO = 1.35,                -- the halo behind the stars: this x the stars' width
 	FLASH_MAX = 4.5, FLASH_END = 0.2, FLASH_IN = 0.2, FLASH_OUT = 0.45, -- the core flash: 1x to 4.5x to 0.2x in 0.65 s
 	NOVA_CYCLE = 6, HALO_PULSE = 2.4,
-	IN_SECS = 0.25, IN_FIRST = 0.85, IN_STEP = 0.1, BURST_DONE = 1.3, CALM = 0.6, FORECAST = 20,
+	-- the tier-up's new parts: the first comes in once the core flash is over (0.65 s) while the burst and the shockwave
+	-- still burn (their 16 frames at 20 a second end at 0.8 s), the next ones as those end, IN_STEP apart: no empty moment
+	-- between the burst and the new tier, and never more than three layers (flash, burst, shock; burst, shock, first part)
+	IN_SECS = 0.25, IN_FIRST = 0.7, IN_AFTER = 0.8, IN_STEP = 0.1, BURST_DONE = 1.3, CALM = 0.6, FORECAST = 20,
 	GLINT_MIN = 6, GLINT_MAX = 10,
 	GOLD = { 0.976, 0.773, 0.243 }, WARM = { 1, 0.847, 0.4 }, AMBER = { 0.976, 0.635, 0.243 }, NOVA = { 1, 0.95, 0.82 },
 	HOT = { 1, 0.984, 0.902 }, VIOLET = { 0.784, 0.635, 1 }, WHITE = { 1, 1, 1 },
@@ -1708,16 +1716,41 @@ function GL.buildBurst(h)
 	s = GL.anim(g, "Scale", 0.2, 2, 0, "IN_OUT")
 	s:SetScaleFrom(1.2, 1.2) s:SetScaleTo(1, 1) s:SetOrigin("BOTTOM", 0, 0)
 	h.bloom = g
-	-- the calm tier-up: one 0.6 s fade of both frames
+	-- the calm tier-up: a 0.6 s fade of the NEW parts only (GL.calmGroup, one per part); the stars' frame fades only when
+	-- the stars themselves are new (a head that just lit)
 	h.calmIn = {}
-	for i, f in ipairs({ h, b }) do
-		g = GL.group(h, f, "once", 1)
-		a = GL.anim(g, "Alpha", GL.CALM, 1)
-		a:SetFromAlpha(0) a:SetToAlpha(1)
-		h.calmIn[i] = g
-	end
-	h.burstGroups = { h.pop, h.bloom, h.calmIn[1], h.calmIn[2] }
+	h.calmStars = GL.calmGroup(h, h, 1)
+	h.burstGroups = { h.pop, h.bloom, h.calmStars }
 	h.laidTier = nil -- (GL.layout places the new parts: without this its early return leaves them unplaced on the first burst)
+end
+
+-- a part's (or the stars' frame's) calm fade-in: GL.CALM s from see-through to its own alpha (made once, kept in
+-- h.burstGroups so a release stops it)
+function GL.calmGroup(h, r, to)
+	local g = GL.group(h, r, "once", 1)
+	local a = GL.anim(g, "Alpha", GL.CALM, 1)
+	a:SetFromAlpha(0) a:SetToAlpha(to)
+	if h.burstGroups then h.burstGroups[#h.burstGroups + 1] = g end
+	return g
+end
+
+-- the calm tier-up: the parts that just came (h.fresh, from GL.setTier) fade in; what stays is left as it is
+function GL.calmIn(h)
+	local now = GetTime()
+	local fresh = (h.freshAt and now - h.freshAt < 1) and h.fresh or {}
+	if h.freshStars then h.calmStars:Play() end
+	for _, name in ipairs(fresh) do
+		local t = h[name]
+		if t and t:IsShown() then
+			local g = h.calmIn[name]
+			if not g then
+				g = GL.calmGroup(h, t, t.base)
+				h.calmIn[name] = g
+			end
+			g:Play()
+		end
+	end
+	h.fresh, h.freshAt, h.freshStars = nil, nil, nil
 end
 
 -- places a backdrop texture centred cy px over the stars' centre, w x hh; on a plate, the part under the plate's top
@@ -1791,8 +1824,9 @@ function GL.bodyBox(pl, tier)
 	if pl.w then w, hh = pl.w * H, pl.h * H
 	elseif pl.tall then hh = pl.s * H w = hh / 2
 	else w = pl.s * H hh = w end
-	local up = pl.up * H * (pl.feet and k or 1)
-	return up - H / 2, math.floor(w * k + 0.5), math.floor(hh * k + 0.5)
+	w, hh = math.floor(w * k + 0.5), math.floor(hh * k + 0.5)
+	local up = pl.ring and pl.ring * hh or pl.up * H * (pl.feet and k or 1) -- (RING: the painted ring's centre on the feet)
+	return up - H / 2, w, hh
 end
 function GL.body(h, t, pl)
 	local cy, w, hh = GL.bodyBox(pl, h.tier)
@@ -1843,6 +1877,12 @@ end
 function GL.setTier(h, tier)
 	tier = math.max(1, math.min(4, tonumber(tier) or 1))
 	GL.build(h, tier)
+	-- the parts this tier brings that were not on before (a calm tier-up fades only these in: GL.calmIn)
+	local fresh = {}
+	for _, name in ipairs(GL.TIER_PARTS[tier]) do
+		if not (h[name] and h[name]:IsShown()) then fresh[#fresh + 1] = name end
+	end
+	h.fresh, h.freshAt, h.freshStars = fresh, GetTime(), (h.tier or 0) < 1 or nil
 	h.tier = tier
 	local sh = GL.starSheet(tier)
 	for i = 1, #h.stars do
@@ -2051,8 +2091,7 @@ function GL.burst(h, baller)
 	GL.layout(h, h.star or GL.starPx(false))
 	for _, g in ipairs(h.burstGroups) do g:Stop() end
 	if GL.calm() then
-		h.calmIn[1]:Play()
-		h.calmIn[2]:Play()
+		GL.calmIn(h)
 		h.burstAt, h.burstCalm = GetTime(), true
 		return true
 	end
@@ -2067,12 +2106,12 @@ function GL.burst(h, baller)
 	h.pop:Play()
 	h.bloom:Play()
 	for i = #h.ins, 1, -1 do h.ins[i] = nil end -- (an earlier tier-up's parts: they come in with this one's)
-	local d = GL.IN_FIRST
-	for _, p in ipairs(GL.tierParts(h, h.tier or 0)) do
+	for i, p in ipairs(GL.tierParts(h, h.tier or 0)) do
 		p:SetAlpha(0)
-		h.ins[#h.ins + 1] = { t = p, at = t0 + d }
-		d = d + GL.IN_STEP
+		h.ins[#h.ins + 1] = { t = p, at = t0 + (i == 1 and GL.IN_FIRST or GL.IN_AFTER + (i - 2) * GL.IN_STEP) }
 	end
+	h.fresh, h.freshAt, h.freshStars = nil, nil, nil
+	GL.runShots(h, t0) -- (the burst's first frames now: no step with neither the old tier's parts nor the burst)
 	GL.wake(h)
 	h.burstAt, h.burstCalm = GetTime(), false
 	return true
@@ -2115,6 +2154,7 @@ function GL.release(h)
 	end
 	h.unit, h.plate, h.key, h.tier, h.moving, h.lift, h.star, h.coreY = nil, nil, nil, nil, nil, nil, nil, nil
 	h.laidTier, h.laidCore, h.laidBody, h.bodyY, h.glintAt, h.posed = nil, nil, nil, nil, nil, nil
+	h.fresh, h.freshAt, h.freshStars = nil, nil, nil
 end
 
 function GL.drop(unit)

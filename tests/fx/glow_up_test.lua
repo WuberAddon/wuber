@@ -308,7 +308,7 @@ test("glow up: the burst plays on a rise, not on the first beacon or a fall, don
 	P.GlowSweep()
 	ok(h.burstAt and h.burstCalm == false, "a rise: the burst")
 	ok(h.pop:IsPlaying() and h.bloom:IsPlaying(), "the shine pop and the stars' bloom play")
-	ok(not h.calmIn[1]:IsPlaying() and not h.calmIn[2]:IsPlaying(), "not the calm fade")
+	ok(not h.calmStars:IsPlaying(), "not the calm fade")
 	local starShots, burstShot = 0, false
 	for _, s in ipairs(h.shot) do
 		if s.kind == "star" then starShots = starShots + 1 end
@@ -336,7 +336,7 @@ test("glow up: the burst plays on a rise, not on the first beacon or a fall, don
 	eq(W.GLOW.MAX_LAYERS, 3, "three at most (Google's v4 pack)")
 	ok(most >= 2, "control: the tier-up's layers were counted (" .. most .. ")")
 	for _, g2 in ipairs(h.burstGroups) do
-		if g2 ~= h.calmIn[1] and g2 ~= h.calmIn[2] then ok(not g2:IsPlaying(), "a burst group is done by BURST_DONE") end
+		ok(not g2:IsPlaying(), "a burst group is done by BURST_DONE")
 	end
 	eq(#h.shot, 0, "no one-shot left")
 	eq(#h.ins, 0, "no fade-in left")
@@ -366,9 +366,12 @@ test("glow up: the burst plays on a rise, not on the first beacon or a fall, don
 	light(obs, names[1], 10)
 	P.GlowSweep()
 	eq(h.burstCalm, true, "the calm one")
-	ok(h.calmIn[1]:IsPlaying() and h.calmIn[2]:IsPlaying(), "both frames fade in")
+	for _, name in ipairs({ "snova", "vortex", "flares" }) do
+		ok(h.calmIn[name] and h.calmIn[name]:IsPlaying(), "SUPERNOVA's new " .. name .. " fades in")
+		eq(h.calmIn[name]:GetDuration(), GL.CALM, name .. ": 0.6 s")
+	end
+	ok(not h.calmStars:IsPlaying(), "the stars stay: no fade of the stars' frame")
 	ok(not h.pop:IsPlaying() and not h.bloom:IsPlaying(), "no pop, no bloom")
-	eq(h.calmIn[1]:GetDuration(), GL.CALM, "0.6 s")
 	eq(#h.shot, 0, "no one-shot sheet in calm")
 	W.db.reduceMotion = false
 	W.Fire("SETTINGS", "reduceMotion")
@@ -811,19 +814,20 @@ test("glow up: readable: the stars never leave the holder, the halo never reache
 		ok(t and t:IsShown(), "tier " .. h.tier .. " shows " .. name)
 		local body = h.plate:GetTop() - h.plate:GetHeight() - GL.BODY_DROP
 		local y, x = mid(t)
-		local want = body - H / 2 + pl.up * H * (pl.feet and k or 1)
-		ok(math.abs(y - want) < 1e-6, name .. " sits " .. pl.up .. " of the height over the feet: middle " .. y .. ", want " .. want)
-		ok(math.abs(x - select(2, mid(h.plate))) < 1e-6, name .. " is centred under the plate")
 		local hh = pl.h and pl.h * H or pl.s * H
 		local wd = pl.w and pl.w * H or (pl.tall and hh / 2 or hh)
 		hh, wd = math.floor(hh * k + 0.5), math.floor(wd * k + 0.5)
+		-- (a RING part: its painted ring's centre, RING x its height under its middle, is on the feet)
+		local want = body - H / 2 + (pl.ring and pl.ring * hh or pl.up * H * (pl.feet and k or 1))
+		ok(math.abs(y - want) < 1e-6, name .. " sits where the pack says over the feet: middle " .. y .. ", want " .. want)
+		ok(math.abs(x - select(2, mid(h.plate))) < 1e-6, name .. " is centred under the plate")
 		ok(math.abs(t:GetHeight() - hh) < 1e-6 and math.abs(t:GetWidth() - wd) < 1e-6,
 			name .. " is " .. wd .. " x " .. hh .. " (" .. t:GetWidth() .. " x " .. t:GetHeight() .. ")")
 	end
 	local h = litHolder(obs, names[1], 10)
 	for _, name in ipairs({ "snova", "vortex", "flares" }) do check(h, name) end
 	local plateTop = h.plate:GetTop()
-	ok(mid(h.vortex) < mid(h.snova), "the vortex is at the feet, under the SUPERNOVA sheet at the chest")
+	ok(mid(h.vortex) - GL.PLACE.vortex.ring * h.vortex:GetHeight() < mid(h.snova), "the vortex's ring is at the feet, under the SUPERNOVA sheet at the chest")
 	ok(math.abs(select(1, mid(h)) - select(1, mid(h))) < 1e-6 and h:GetBottom() >= plateTop - 1e-6, "the five stars stay over the head")
 	h.burstAt = nil
 	GL.burst(h, false)
@@ -996,13 +1000,15 @@ test("glow up: calm: five stars in a row, no OnUpdate, a tier-up is the fade onl
 	P.GlowSweep()
 	eq(h.tier, 3, "BLAZING")
 	eq(h.burstCalm, true, "the calm tier-up")
-	ok(h.calmIn[1]:IsPlaying() and h.calmIn[2]:IsPlaying(), "the calm fade plays")
+	ok(h.calmIn.aura and h.calmIn.aura:IsPlaying() and h.calmIn.embers and h.calmIn.embers:IsPlaying(), "the calm fade plays on BLAZING's new aura and embers")
+	ok(not (h.calmIn.beam and h.calmIn.beam:IsPlaying()), "the beam stays from GLOWING: no fade")
+	ok(not h.calmStars:IsPlaying(), "the stars stay: no fade")
 	ok(not h.pop:IsPlaying() and not h.bloom:IsPlaying(), "no pop, no bloom")
 	eq(#h.shot, 0, "no star sheet shot, no burst sheet")
 	ok(not (GL.driver and GL.driver:GetScript("OnUpdate")), "still no OnUpdate")
 	eq(h.posed, "row", "still a row")
 	w:advance(GL.CALM + 0.05)
-	ok(not h.calmIn[1]:IsPlaying() and not h.calmIn[2]:IsPlaying(), "the fade is done")
+	for _, g in ipairs(h.burstGroups) do ok(not g:IsPlaying(), "the fade is done") end
 	-- effects off the "full" mode is calm too
 	W.db.reduceMotion = false
 	W.Fire("SETTINGS", "reduceMotion")
@@ -1164,6 +1170,218 @@ test("glow up: BLAZING and SUPERNOVA bigger round the body; the moving stars nev
 	end
 	ok(wide[3] >= wide[2] * 1.3, "BLAZING clearly bigger than GLOWING (" .. wide[3] .. " against " .. wide[2] .. ")")
 	ok(wide[4] > wide[3], "SUPERNOVA the biggest (" .. wide[4] .. " against " .. wide[3] .. ")")
+	noErrors(w)
+	T.clean(w)
+end)
+
+-- (5780) the tier-up's three faults the animated preview showed: a drop-out between the burst and the new tier, the floor
+-- parts' rings under the feet, and a calm tier-up that blinked everything out and back
+
+-- a 32-bit TGA (raw or RLE, either origin): width, height and get(x, y) (y from the top) -> r, g, b, a (0..255)
+local tgaCache = {}
+local function tgaPixels(path)
+	if tgaCache[path] then return unpack(tgaCache[path]) end
+	local f = io.open(path, "rb")
+	if not f then return nil end
+	local data = f:read("*a")
+	f:close()
+	local idLen, kind = data:byte(1), data:byte(3)
+	local wd, ht, bpp, desc = data:byte(13) + data:byte(14) * 256, data:byte(15) + data:byte(16) * 256, data:byte(17), data:byte(18)
+	if bpp ~= 32 or (kind ~= 2 and kind ~= 10) then return nil end
+	local px, n, pos, total = {}, 0, 19 + idLen, wd * ht
+	local byte = string.byte
+	while n < total do
+		if kind == 2 then
+			px[n] = pos pos, n = pos + 4, n + 1
+		else
+			local c = byte(data, pos)
+			pos = pos + 1
+			local count = c % 128 + 1
+			if c >= 128 then
+				for _ = 1, count do px[n] = pos n = n + 1 end
+				pos = pos + 4
+			else
+				for _ = 1, count do px[n] = pos pos, n = pos + 4, n + 1 end
+			end
+		end
+	end
+	local top = math.floor(desc / 32) % 2 == 1
+	local get = function(x, y)
+		local p = px[(top and y or (ht - 1 - y)) * wd + x]
+		local b, g, r, a = byte(data, p, p + 3)
+		return r, g, b, a
+	end
+	tgaCache[path] = { wd, ht, get }
+	return wd, ht, get
+end
+
+-- the painted ring's centre in a sheet's frame, as a share of the cell's height from its top: the ellipse's widest row
+local function ringRow(GL, name, frame)
+	local sh = GL.SHEETS[name]
+	local wd, ht, get = tgaPixels("Wuber/Media/fx/glow_up/" .. sh.file .. ".tga")
+	if not wd then return nil end
+	local cw, ch = wd / sh.cols, ht / sh.rows
+	local x0, y0 = (frame % sh.cols) * cw, math.floor(frame / sh.cols) * ch
+	local widths, most = {}, 0
+	for y = 0, ch - 1 do
+		local lo, hi
+		for x = 0, cw - 1 do
+			local r, g, b, a = get(x0 + x, y0 + y)
+			if (r + g + b) / 765 * a / 255 > 0.08 then lo = lo or x hi = x end
+		end
+		widths[y] = lo and (hi - lo) or 0
+		most = math.max(most, widths[y])
+	end
+	local sum, cnt = 0, 0
+	for y = 0, ch - 1 do if widths[y] >= most * 0.97 then sum, cnt = sum + y, cnt + 1 end end
+	return (sum / cnt) / ch
+end
+
+test("glow up: the floor parts' rings are ON the feet (the beam's foot ring, BLAZING's aura, SUPERNOVA's vortex)", function()
+	local w = T.newWorld()
+	local obs, W, P, GL = observer(w)
+	local names = bots(w, obs, 1)
+	-- the RING constants are the art's: the painted ellipse's widest row, on the frame a still shows and on another
+	for _, name in ipairs({ "beam", "aura", "vortex" }) do
+		local ring = GL.PLACE[name].ring
+		ok(ring, name .. " is placed by its ring")
+		for _, frame in ipairs({ GL.SHEETS[name].still, 9 }) do
+			local row = ringRow(GL, name, frame)
+			ok(row, name .. ": the sheet reads")
+			if row then ok(math.abs((0.5 + ring) - row) < 0.02, name .. " frame " .. frame .. ": the ring is painted " .. row .. " down the cell, RING says " .. (0.5 + ring)) end
+		end
+	end
+	-- the shockwave's ring is at its cell's middle: on the feet with its own UP
+	local srow = ringRow(GL, "shock", GL.SHEETS.shock.still)
+	ok(srow and math.abs(srow - 0.5) < 0.04, "the shockwave's ring is painted at its cell's middle (" .. tostring(srow) .. ")")
+	-- on a plate at every tier that has them: the ring's centre within a pixel of the feet, the part reaching over them
+	for _, bars in ipairs({ 3, 6, 10 }) do
+		local h = litHolder(obs, names[1], bars)
+		local feet = h.plate:GetTop() - h.plate:GetHeight() - GL.BODY_DROP - GL.CHAR_H / 2
+		for _, name in ipairs({ "beam", "aura", "vortex" }) do
+			local t = h[name]
+			if t and t:IsShown() then
+				local ringY = mid(t) - GL.PLACE[name].ring * t:GetHeight()
+				ok(math.abs(ringY - feet) < 1, "tier " .. h.tier .. ": the " .. name .. "'s ring centre " .. ringY .. " is on the feet " .. feet)
+				ok(t:GetBottom() < feet and t:GetTop() > feet + GL.CHAR_H / 2, "tier " .. h.tier .. ": the " .. name .. " is round the feet and up the body")
+			end
+		end
+		if h.tier >= 3 then
+			h.burstAt = nil
+			GL.burst(h, false)
+			w:advance(0.1)
+			local sy = mid(h.shockTex) - (srow - 0.5) * h.shockTex:GetHeight()
+			ok(math.abs(sy - feet) < 3, "tier " .. h.tier .. ": the shockwave's ring on the feet (" .. sy .. " / " .. feet .. ")")
+		end
+		w:advance(1.5)
+	end
+	noErrors(w)
+	T.clean(w)
+end)
+
+test("glow up: the tier-up never drops out: the new tier fades in while the burst still burns, three layers at most", function()
+	local w = T.newWorld()
+	w.frameStep = 1 / 60 -- (the game's frames: the shared driver steps at its own 30 a second, as in the game)
+	local obs, W, P, GL = observer(w)
+	local names = bots(w, obs, 3)
+	local sheetsEnd = GL.SHEETS.burst.n / GL.SHEETS.burst.fps
+	eq(GL.SHEETS.shock.n / GL.SHEETS.shock.fps, sheetsEnd, "the burst and the shockwave end together")
+	ok(GL.IN_FIRST >= GL.FLASH_IN + GL.FLASH_OUT, "the first new part only once the core flash is over (three layers)")
+	ok(GL.IN_FIRST < sheetsEnd, "the first new part starts while the burst still burns (" .. GL.IN_FIRST .. " < " .. sheetsEnd .. ")")
+	ok(GL.IN_AFTER >= sheetsEnd, "the others as the burst's sheets end (three layers)")
+	for k, from in ipairs({ { 3, 6 }, { 6, 10 }, { 1, 3 } }) do
+		local name = names[k] -- (each rise on its own driver: a row not heard for a while is let go)
+		local h = litHolder(obs, name, from[1])
+		w:advance(1.5)
+		h = litHolder(obs, name, from[1]) -- (heard again: the holder of now)
+		eq(h.tier, W.GlowTier(from[1] >= 10 and "X" or tostring(from[1])), "the tier before")
+		light(obs, name, from[2])
+		P.GlowSweep()
+		local label = "tier " .. (h.tier - 1) .. " to " .. h.tier
+		ok(h.burstAt and h.burstCalm == false, label .. ": the burst")
+		ok(h.burstTex:IsShown() and h.shockTex:IsShown(), label .. ": the burst and the shockwave show at once (no empty first step)")
+		local parts = GL.tierParts(h, h.tier)
+		local function body()
+			local n = 0
+			if h.burstTex:IsShown() then n = n + 1 end
+			if h.shockTex:IsShown() then n = n + 1 end
+			for _, p in ipairs(parts) do if p:IsShown() and p:GetAlpha() > 0.001 then n = n + 1 end end
+			return n
+		end
+		local overlap, lastBurst = false, nil
+		local steps = math.ceil((GL.BURST_DONE + 0.1) / 0.05)
+		for i = 0, steps do
+			ok(GL.layers(h) <= W.GLOW.MAX_LAYERS, label .. " t+" .. (i * 0.05) .. ": at most three layers (" .. GL.layers(h) .. ")")
+			ok(body() >= 1, label .. " t+" .. (i * 0.05) .. ": something round the body (never an empty moment)")
+			if h.burstTex:IsShown() then
+				lastBurst = i
+				if parts[1]:GetAlpha() > 0.001 then overlap = true end
+			end
+			w:advance(0.05)
+		end
+		ok(lastBurst and lastBurst * 0.05 >= GL.IN_FIRST, label .. ": the burst still shows after the first part began")
+		ok(overlap, label .. ": the new tier's first part fades in under the burst's last frames")
+		for _, p in ipairs(parts) do -- (the halo then pulses gently: 0.7 to 1 x its own alpha)
+			ok(p:GetAlpha() >= p.base * 0.7 - 1e-6 and p:GetAlpha() <= p.base + 1e-6, label .. ": every new part at its full alpha (" .. p:GetAlpha() .. " / " .. p.base .. ")")
+		end
+		w:advance(1.5)
+	end
+	noErrors(w)
+	T.clean(w)
+end)
+
+test("glow up: a calm tier-up keeps the stars and what stays; only the new parts fade in", function()
+	local w = T.newWorld()
+	local obs, W, P, GL = observer(w)
+	local names = bots(w, obs, 2)
+	W.db.reduceMotion = true
+	W.Fire("SETTINGS", "reduceMotion")
+	-- LIT -> GLOWING: the halo stays, only the beam fades in
+	local h = litHolder(obs, names[1], 1)
+	w:advance(1)
+	ok(h.halo:IsShown(), "LIT: the halo")
+	light(obs, names[1], 3)
+	P.GlowSweep()
+	eq(h.tier, 2, "GLOWING")
+	eq(h.burstCalm, true, "the calm tier-up")
+	ok(h.calmIn.beam and h.calmIn.beam:IsPlaying(), "the new beam fades in")
+	eq(h.calmIn.beam:GetDuration(), GL.CALM, "over 0.6 s")
+	ok(not (h.calmIn.halo and h.calmIn.halo:IsPlaying()), "the halo stays: no fade")
+	ok(not h.calmStars:IsPlaying(), "the stars stay: no fade")
+	local function noFrameFade(f, what)
+		for _, g in ipairs({ f:GetAnimationGroups() }) do
+			local alpha = false
+			for _, a in ipairs({ g:GetAnimations() }) do if a.SetFromAlpha then alpha = true end end
+			ok(not (alpha and g:IsPlaying()), what .. ": no fade plays on it")
+		end
+		eq(f:GetAlpha(), 1, what .. " at full alpha")
+	end
+	noFrameFade(h, "the stars' frame")
+	noFrameFade(h.back, "the backdrop")
+	eq(h.halo:GetAlpha(), h.halo.base, "the halo at its own alpha all along")
+	eq(shownStars(h), W.GLOW.STARS, "five stars all along")
+	eq(GL.layers(h), 2, "halo and beam")
+	ok(not (GL.driver and GL.driver:GetScript("OnUpdate")), "no OnUpdate")
+	w:advance(GL.CALM + 0.05)
+	for _, g in ipairs(h.burstGroups) do ok(not g:IsPlaying(), "the fade is done") end
+	eq(h.beam:GetAlpha(), h.beam.base, "the beam at its own alpha")
+	-- GLOWING -> BLAZING: the beam stays, the aura and the embers fade in
+	light(obs, names[1], 6)
+	P.GlowSweep()
+	ok(h.calmIn.aura:IsPlaying() and h.calmIn.embers:IsPlaying(), "BLAZING's aura and embers fade in")
+	ok(not h.calmIn.beam:IsPlaying(), "the beam stays")
+	ok(not h.calmStars:IsPlaying(), "the stars stay")
+	w:advance(GL.CALM + 0.05)
+	-- a head that just lit (0 to LIT): its stars are new, so they fade in with the halo
+	local key = light(obs, names[2], 1)
+	W.drivers[key].glowRoseAt = W.Now()
+	P.GlowSweep()
+	local h2 = GL.byUnit["nameplate" .. obs:plateIndexOf(names[2])]
+	ok(h2 and h2.burstCalm == true, "0 to LIT: the calm tier-up")
+	ok(h2.calmStars:IsPlaying(), "new stars: they fade in")
+	ok(h2.calmIn.halo and h2.calmIn.halo:IsPlaying(), "the new halo fades in")
+	W.db.reduceMotion = false
+	W.Fire("SETTINGS", "reduceMotion")
 	noErrors(w)
 	T.clean(w)
 end)
