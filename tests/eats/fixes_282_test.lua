@@ -207,7 +207,7 @@ test("eats fixes 282: the console's Delivering: off pill looks off for a Mage wi
 	w:advance(0.5)
 	eq(con.deliver.style, "dark", "with water to deliver it is the usual pill again")
 	eq(con.deliver.disabled, nil, "and on")
-	con.deliver:GetScript("OnClick")(con.deliver) -- direct-click, as the console test above
+	con.deliver:GetScript("OnClick")(con.deliver) -- direct-click: the console is not placed in a window here; its click script runs as a press would
 	w:advance(0.5)
 	eq(Em.Delivering(), true, "a click starts delivering")
 	eq(con.deliver.style, "violet", "Delivering: on")
