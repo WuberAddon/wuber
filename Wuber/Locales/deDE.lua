@@ -4798,6 +4798,9 @@ L["Wuber Helper is running, but its list is for %s; this character is %s."] = "W
 L["Change it in the Helper, then type /reload."] = "Ändere es im Helper und tippe dann /reload."
 L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "Wuber Helper läuft, aber seine Liste ist für %s, und Wuber kennt den Realmtyp dieses Charakters noch nicht."
 L["Pick your realm type in Settings, or change it in the Helper."] = "Wähle deinen Realmtyp in den Einstellungen oder ändere ihn im Helper."
+L["Alerts in battlegrounds"] = "Alarme in Schlachtfeldern"
+L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "Aus: Wuber hält seine Neuigkeiten in jedem Dungeon, Schlachtzug, Schlachtfeld und jeder Arena still. An: Nur in einem Schlachtfeld hörst und siehst du Reisende und mögliche Käufer weiter, genau wie in der offenen Welt. Fenster warten, bis dein Kampf vorbei ist. Arenen, Dungeons und Schlachtzüge bleiben still, und Wuber lädt in einem Schlachtfeld nie jemanden für dich ein und flüstert niemandem."
+L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "schlachtfeld bg pvp kriegshymnenschlucht arathibecken alteractal alarme töne fenster neuigkeiten instanz"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Jemand fragt im Handelschat nach einer Beschwörung zu deinem Ort. Soll Wuber ihm für dich flüstern?"

@@ -4797,6 +4797,9 @@ L["Wuber Helper is running, but its list is for %s; this character is %s."] = "W
 L["Change it in the Helper, then type /reload."] = "Helper에서 바꾼 다음 /reload를 입력하세요."
 L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "Wuber Helper가 실행 중이지만 목록은 %s용이며, Wuber는 아직 이 캐릭터의 서버 유형을 모릅니다."
 L["Pick your realm type in Settings, or change it in the Helper."] = "설정에서 서버 유형을 고르거나 Helper에서 바꾸세요."
+L["Alerts in battlegrounds"] = "전장 알림"
+L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "끔: Wuber는 모든 던전, 공격대, 전장, 투기장 안에서 알림을 조용히 둡니다. 켬: 전장 안에서만 탑승자와 구매 가능성이 있는 사람을 바깥 세상에서처럼 계속 듣고 봅니다. 창은 전투가 끝날 때까지 기다립니다. 투기장, 던전, 공격대는 조용하게 유지되며, Wuber는 전장에서 절대로 대신 초대하거나 귓속말하지 않습니다."
+L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "전장 bg pvp 전쟁노래 아라시 알터랙 알림 소리 창 소식 인스턴스"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "누군가 거래 채팅에서 당신의 장소로 소환을 요청합니다. Wuber가 대신 귓속말할까요?"

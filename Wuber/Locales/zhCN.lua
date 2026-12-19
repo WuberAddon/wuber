@@ -4797,6 +4797,9 @@ L["Wuber Helper is running, but its list is for %s; this character is %s."] = "W
 L["Change it in the Helper, then type /reload."] = "请在 Helper 中修改，然后输入 /reload。"
 L["Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet."] = "Wuber Helper 正在运行，但它的列表是 %s 的，而 Wuber 还不知道此角色的服务器类型。"
 L["Pick your realm type in Settings, or change it in the Helper."] = "请在设置中选择服务器类型，或在 Helper 中修改。"
+L["Alerts in battlegrounds"] = "战场中的提醒"
+L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "关：Wuber 在所有地下城、团队副本、战场和竞技场中都不推送消息。开：仅在战场中，你仍会像在野外一样听到和看到乘客与可能的买家。弹窗会等你的战斗结束后再出现。竞技场、地下城和团队副本仍保持安静，Wuber 也绝不会在战场中替你邀请或密语任何人。"
+L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "战场 bg pvp 战歌峡谷 阿拉希 奥特兰克 提醒 声音 弹窗 消息 副本"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "有人在交易频道请求召唤到你的地点。要让 Wuber 替你密语对方吗？"

@@ -164,5 +164,103 @@ class ShortAddress(unittest.TestCase):
         self.assertNotIn("free", page.lower())
 
 
+class SitemapExclusion(unittest.TestCase):
+    """Pages marked sitemap: false or robots: noindex still build and pass --check, but stay out of sitemap.xml."""
+
+    def test_noindex_and_sitemap_false_are_omitted_from_sitemap(self):
+        real_read = bs.read
+        real_load = bs.load_pages
+
+        def fake_load():
+            pages = real_load()
+            pages.append({
+                "path": "test-hidden/",
+                "title": "Hidden test page for sitemap exclusion check",
+                "description": "A temporary page with sitemap set to false and robots set to noindex.",
+                "crumb": "Hidden test",
+                "crumbs": [],
+                "schema": [],
+                "robots": "noindex,nofollow",
+                "sitemap": False,
+                "src": "docs",
+                "body": "<header class=\"page-head\"><div class=\"wrap\"><h1>Hidden test page</h1></div></header>",
+            })
+            return pages
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(bs, "load_pages", fake_load), \
+                mock.patch.object(bs, "github_releases", dict), mock.patch("builtins.print"):
+            out = os.path.join(tmp, "site")
+            code = bs.main(["--offline", "--check", "--out", out])
+            hidden = real_read(os.path.join(out, "test-hidden", "index.html"))
+            sitemap = real_read(os.path.join(out, "sitemap.xml"))
+        self.assertEqual(code, 0, "hidden page builds and passes --check")
+        self.assertIn('<meta name="robots" content="noindex,nofollow">', hidden)
+        self.assertNotIn("/test-hidden/", sitemap)
+        self.assertIn("/addons/", sitemap)
+
+
+class AddonPages(unittest.TestCase):
+    """The small-addon pages and the Our addons hub: every picture is a real file with a size and loads at once,
+    every card says the same thing and points at the addon's own CurseForge page, unpublished addons stay hidden."""
+
+    ROOT = os.path.dirname(HERE)
+    PAGES = os.path.join(ROOT, "site", "pages")
+    HIDDEN = ("pipe-down", "punch-line")
+    CF = "https://www.curseforge.com/wow/addons/"
+
+    def pages(self):
+        folder = os.path.join(self.PAGES, "addons")
+        out = {n[:-5]: open(os.path.join(folder, n), encoding="utf-8").read() for n in sorted(os.listdir(folder)) if n.endswith(".html")}
+        out["(hub)"] = open(os.path.join(self.PAGES, "addons.html"), encoding="utf-8").read()
+        return out
+
+    def test_every_picture_exists_has_a_size_and_is_not_lazy(self):
+        for name, page in self.pages().items():
+            for tag in re.findall(r"<img\b[^>]*>", page):
+                src = re.search(r'src="\{\{root\}\}([^"]+)"', tag)
+                self.assertTrue(src, name + ": img without a site-relative src: " + tag)
+                self.assertTrue(os.path.isfile(os.path.join(self.ROOT, "site", src.group(1))), name + ": missing file " + src.group(1))
+                self.assertRegex(tag, r'width="\d+"', name + ": no width on " + src.group(1))
+                self.assertRegex(tag, r'height="\d+"', name + ": no height on " + src.group(1))
+                self.assertNotIn('loading="lazy"', tag, name + ": lazy picture never loads in a full-page capture: " + src.group(1))
+                self.assertNotIn('decoding="async"', tag, name + ": async decoding leaves off-screen pictures blank in a full-page capture: " + src.group(1))
+
+    def test_curseforge_buttons_use_one_wording_and_real_project_pages(self):
+        for name, page in self.pages().items():
+            if name in self.HIDDEN:
+                continue
+            self.assertNotIn("Find on CurseForge", page, name)
+            self.assertNotIn("/members/", page, name + ": a profile link instead of the project page")
+            links = re.findall(r'<a [^>]*href="(https://www\.curseforge\.com/[^"]*)"[^>]*>([^<]*)</a>', page)
+            self.assertTrue(links, name + ": no CurseForge button")
+            for url, label in links:
+                self.assertRegex(url, r"^" + re.escape(self.CF) + r"[a-z0-9-]+$", name)
+                self.assertEqual(label, "Get it on CurseForge", name)
+        hub = self.pages()["(hub)"]
+        self.assertEqual(len(re.findall(r'>Get it on CurseForge<', hub)), 12, "Wuber and 11 small addons")
+
+    def test_unpublished_addons_stay_hidden(self):
+        pages = self.pages()
+        for hidden in self.HIDDEN:
+            self.assertIn('"robots":"noindex,nofollow"', pages[hidden])
+            self.assertIn('"sitemap":false', pages[hidden])
+            self.assertNotIn(self.CF, pages[hidden], hidden + " is not on CurseForge yet")
+            for other, page in pages.items():
+                if other != hidden:
+                    self.assertNotIn("addons/" + hidden + "/", page, other + " links to " + hidden)
+        base = open(os.path.join(self.ROOT, "site", "templates", "base.html"), encoding="utf-8").read()
+        site = open(os.path.join(self.ROOT, "site", "site.json"), encoding="utf-8").read()
+        for hidden in self.HIDDEN:
+            self.assertNotIn(hidden, base)
+            self.assertNotIn(hidden, site)
+
+    def test_no_player_facing_slips(self):
+        for name, page in self.pages().items():
+            text = re.sub(r"<!--meta.*?-->", "", page, flags=re.S)
+            text = re.sub(r"<[^>]+>", " ", text).lower()
+            for bad in ("free", "vip", "reward", ".lua", ".md", "pull request", "claude", "gemini", "google"):
+                self.assertNotRegex(text, r"\b" + re.escape(bad), name + ": " + bad)
+
+
 if __name__ == "__main__":
     unittest.main()
