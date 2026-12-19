@@ -4795,4 +4795,5 @@ return {
 	{ id = "(no label) Home.lua <Button> @Home.lua", screen = "home_search" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "sheet_done" }, -- added by tools/update-gates.sh: probe it, then remove this line
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", screen = "sheet_home_online" }, -- added by tools/update-gates.sh: probe it, then remove this line
+	{ id = "! <Button> @Toasts.lua", screen = "toast_long" }, -- added by tools/update-gates.sh: probe it, then remove this line
 }

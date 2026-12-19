@@ -5,7 +5,7 @@
 -- API: W.RideActive, W.AlreadyAt, W.RequestRide, W.CancelRide, W.EndRide, W.Rate, W.ClearRide,
 --   W.RequestWhisper, W.RequestMacro, W.CancelWhisper, W.CancelMacro, W.CheckArrival,
 --   CX.autoEnd, CX.driverHeard, W.CheckRide, W.GroupKeys, W.AutoLeave, W.tradeOpen, W.FareSteps, W.PayFare,
---   W.RideTrader, W.TradePartnerOK, W.SummonerMapOK, W.FareLeft, W.THANK_GAP, W.THANK_PER_HOUR,
+--   W.RideTrader, W.TradePartnerOK, W.SummonerMapOK, W.FareLeft, W.THANK_GAP, W.THANK_PER_HOUR, W.BALLER_TIP_WINDOW,
 --   W.ValidateThankText, W.ThankDriver, W.Booking, W.Booking.ON, W.Booking.Plan, W.Booking.Start,
 --   W.Booking.Cancel, W.Booking.State
 -- Internals: heardAccept, heardDecline, heardQueue, heardStage, restoreRide, requestArgs,
@@ -113,7 +113,7 @@ local function saveTrip(r)
 		savedValue = r.saved and W.TimeValue(r.saved) or nil, fromZone = r.fromZone,
 		flightCost = r.flightCost, flightExact = r.flightExact, unpaid = r.unpaid or nil, -- (ended by the rider or by itself, never paid through Wuber)
 		gift = r.gifted or nil, -- (2.7.0) the driver gifted it: no fare
-		baller = (r.baller and r.paid) and true or nil, -- (2.8.1) BALLER MODE ride
+		baller = r.ballerPaid and true or nil, -- (2.8.1) BALLER MODE ride (2.8.2: the tip paid, in the fare's trade or a second one)
 		savedHow = r.saved and (r.savedHow == "own" or r.savedHow == "shared") and r.savedHow or nil } -- (2.3.0: none = about)
 	W.AddTrip(r.trip)
 	W.Safe("milestones", W.CheckMilestones)
@@ -413,10 +413,12 @@ end
 
 -- Kind U (2.8.1 BALLER MODE): fields[1] = rideId, fields[2] = "1" (active), "0" (undone), "2" (paid, 10 min shades).
 -- Trusts ONLY the event's sender key. Old drivers who do not know kind U simply drop it.
+-- (2.8.2) a U with no well-formed ride id (six letters, W.NewRideId) is dropped: it marks nobody.
 function Mod.heardBaller(addr, name, key, fields)
 	key = W.Key(str(key))
 	if not key or key == "" then return false end
-	local id = type(fields) == "table" and str(fields[1]) or nil
+	local id = type(fields) == "table" and rideId(fields[1]) or nil
+	if not id then return false end
 	local flag = type(fields) == "table" and str(fields[2]) or nil
 	if flag ~= "0" and flag ~= "1" and flag ~= "2" then return false end
 	if type(W.BallerMark) == "function" then W.BallerMark(key, flag) end
@@ -452,12 +454,18 @@ function W.Rate(stars)
 	return true
 end
 
+-- (2.8.2) A finished BALLER ride whose tip window is still open when the rider forgets it (Done, or another screen):
+-- the +5g tip may still come in a second trade with the driver or the crew until the window ends (payRide below).
+local tipRide
+
 -- Forgets the ride (after "Done" or "Try another driver"), cancelling it first if it is
 -- still under way. Does not fire "RIDE".
 function W.ClearRide()
 	if W.RideActive() then W.CancelRide()
 	elseif booking.active then bookingStop("cancelled") end
 	booking.movedOn = {}
+	local r = W.ride
+	if type(r) == "table" and r.baller == true and not r.ballerPaid and r.ballerTipUntil then tipRide = r end
 	W.ride = nil
 	persist(nil)
 end
@@ -1268,6 +1276,57 @@ function W.TradePartnerOK()
 	return W.RideTrader(r, partner)
 end
 
+-- (2.8.2) BALLER MODE paid: the badge, the "2" mark (10 minutes of shades) and the U messages. The same whether the tip came
+-- in the fare's own trade or in a second trade inside the tip window.
+local function ballerAward(r)
+	r.ballerPaid, r.ballerTipUntil = true, nil
+	if tipRide == r then tipRide = nil end
+	if r.trip then r.trip.baller = true end -- (the tip came after the ride was kept as a trip)
+	if type(W.AwardBallerBadge) == "function" then W.Safe("baller badge", W.AwardBallerBadge) end
+	local shadesOn = not (W.db and W.db.ballerShades == false)
+	if shadesOn and type(W.BallerMark) == "function" then W.BallerMark(myKey(), "2") end
+	if str(r.addr) and r.addr ~= "" and str(r.id) and r.id ~= "" then
+		W.SendTo(r.addr, "U", r.id, "2")
+	end
+	if shadesOn and type(W.SendChannel) == "function" and str(r.id) and r.id ~= "" then
+		W.SendChannel("U", r.id, "2")
+	end
+end
+
+-- (2.8.2) the fare is paid, the BALLER tip not yet: it may still come in a second trade with the driver or the crew for
+-- W.BALLER_TIP_WINDOW seconds. BALLER is cleared only when that time ends without it.
+W.BALLER_TIP_WINDOW = 180
+local function tipOpen(r)
+	return type(r) == "table" and r.baller == true and not r.ballerPaid and r.ballerTipUntil ~= nil and now() <= r.ballerTipUntil
+end
+
+local function openTipWindow(r)
+	local secs = num(W.BALLER_TIP_WINDOW) or 180
+	local untilAt = now() + secs
+	r.ballerTipUntil = untilAt
+	W.After(secs + 0.5, function()
+		if r.ballerTipUntil ~= untilAt or r.ballerPaid or not r.baller then return end
+		r.ballerTipUntil = nil
+		if tipRide == r then tipRide = nil end
+		if W.ride == r or not (W.ride and W.ride.baller) then
+			clearBaller(r)
+		else
+			r.baller = nil -- (a new BALLER ride is on: its own mark stays)
+		end
+		if r == W.ride then fireRide(r) end
+	end)
+end
+
+-- The ride a trade may pay: the active ride, or (2.8.2) a finished one whose BALLER tip window is open, also when
+-- the rider has already pressed Done (tipRide: forgotten, never saved or shown again, only its tip still counts).
+local function payRide()
+	local r = W.ride
+	if W.RideActive() or tipOpen(r) then return r end
+	if tipOpen(tipRide) then return tipRide end
+	tipRide = nil
+	return nil
+end
+
 -- Paying (SPEC5 full + complete, review #3): only a trade with the driver or the driver's crew
 -- (W.RideTrader), and only one that completed (both accepted, "Trade complete."), counts.
 -- Part payments add up; the ride is paid at the whole (locked) fare. A trade that closed
@@ -1279,11 +1338,18 @@ end
 -- in that time counts it (now, or the purse change within 3 s); a failure line, a new trade
 -- or 5 s without the line forget it.
 W.On("TRADE_SHOW", function()
-	local r = W.ride
-	if not W.RideActive() then return end
+	local r = payRide()
+	if not r then return end
 	local rank = RANK[r.state] or 0
-	if rank < RANK.ingroup or rank >= RANK.done then return end
+	if W.RideActive() and (rank < RANK.ingroup or rank >= RANK.done) then return end
 	r.tradeBothAt, r.tradeDoneAt, r.moneyUntil, r.tradeClosedAt, r.tradeComplete, r.tradeCompleteAt = nil, nil, nil, nil, nil, nil
+	if not W.RideActive() then
+		-- (2.8.2) the BALLER tip's own trade, after the ride: only with the driver or the driver's crew, never anyone else
+		-- (nor a trade the game does not say who it is with)
+		r.moneyBefore = W.RideTrader(r, W.UnitName("npc")) and money() or nil
+		if r == W.ride then persist(r) end -- (a ride the rider already forgot is never saved again)
+		return
+	end
 	if W.TradePartnerOK() == false then
 		local who = W.UnitName("npc")
 		r.moneyBefore = nil
@@ -1302,13 +1368,13 @@ W.On("TRADE_SHOW", function()
 end)
 
 W.On("TRADE_ACCEPT_UPDATE", function(mine, theirs)
-	local r = W.ride
-	if not W.RideActive() then return end
+	local r = payRide()
+	if not r then return end
 	if num(mine) == 1 and num(theirs) == 1 then
 		r.tradeBothAt = now()
 		r.tradeComplete = true
 		r.tradeCompleteAt = clock()
-		persist(r)
+		if r == W.ride then persist(r) end
 	end
 end)
 
@@ -1328,24 +1394,19 @@ local function countPaid(r)
 	r.moneyBefore, r.moneyUntil, r.tradeClosedAt, r.tradeComplete, r.tradeCompleteAt = nil, nil, nil, nil, nil
 	r.paidSoFar = (r.paidSoFar or 0) + spent
 	if r.paidSoFar >= fare then
+		local tipTrade = ENDED[r.state] and true or false -- (2.8.2) a second trade after the fare: the tip's own
 		r.paid = r.paidSoFar -- (r.paid: paid in full)
-		noteTime(r, "paidAt") -- (2.3.0: by a completed trade; a raincheck needs it)
-		if r.baller then
+		if not tipTrade then noteTime(r, "paidAt") end -- (2.3.0: by a completed trade; a raincheck needs it)
+		if r.baller and not r.ballerPaid then
 			if r.paidSoFar >= fare + (W.BALLER_TIP or 50000) then
-				if type(W.AwardBallerBadge) == "function" then W.Safe("baller badge", W.AwardBallerBadge) end
-				local shadesOn = not (W.db and W.db.ballerShades == false)
-				if shadesOn and type(W.BallerMark) == "function" then W.BallerMark(myKey(), "2") end
-				if str(r.addr) and r.addr ~= "" and str(r.id) and r.id ~= "" then
-					W.SendTo(r.addr, "U", r.id, "2")
-				end
-				if shadesOn and type(W.SendChannel) == "function" and str(r.id) and r.id ~= "" then
-					W.SendChannel("U", r.id, "2")
-				end
-			else
-				clearBaller(r)
+				ballerAward(r)
+			elseif not tipTrade and not r.ballerTipUntil then
+				openTipWindow(r)
 			end
 		end
-		if (RANK[r.state] or 0) >= RANK.arrived then advance(r, "done") else fireRide(r) end
+		if tipTrade then
+			if r == W.ride then fireRide(r) end -- (a forgotten ride stays forgotten: no "RIDE" for it)
+		elseif (RANK[r.state] or 0) >= RANK.arrived then advance(r, "done") else fireRide(r) end
 	else
 		fireRide(r) -- part paid: the pay strip shows what is left
 	end
@@ -1359,8 +1420,8 @@ local TRADE_FAILS = { "ERR_TRADE_CANCELLED", "ERR_TRADE_BAG_FULL", "ERR_TRADE_TA
 
 -- (messageType, message); an older client sends the message alone
 local function riderTradeLine(a, b)
-	local r = W.ride
-	if not W.RideActive() then return end
+	local r = payRide()
+	if not r then return end
 	local message = str(b) or (type(a) == "string" and str(a)) or nil
 	if not message then return end
 	local done = rawget(_G, "ERR_TRADE_COMPLETE")
@@ -1368,7 +1429,7 @@ local function riderTradeLine(a, b)
 		r.tradeDoneAt = now()
 		r.tradeComplete = true
 		r.tradeCompleteAt = clock()
-		persist(r)
+		if r == W.ride then persist(r) end
 		if r.moneyBefore and r.tradeClosedAt and now() - r.tradeClosedAt <= 5 then
 			-- the window closed first: count it now, or when the purse changes (3 s)
 			if not countPaid(r) then r.moneyUntil = now() + 3 end
@@ -1389,8 +1450,8 @@ W.On("UI_INFO_MESSAGE", riderTradeLine)
 W.On("UI_ERROR_MESSAGE", riderTradeLine)
 
 W.On("TRADE_CLOSED", function()
-	local r = W.ride
-	if not W.RideActive() or not r.moneyBefore then return end
+	local r = payRide()
+	if not r or not r.moneyBefore then return end
 	if tradeCompleted(r) then
 		r.moneyUntil = now() + 3 -- the purse may change just after the window closes
 		countPaid(r)
@@ -1409,8 +1470,8 @@ W.On("TRADE_CLOSED", function()
 end)
 
 W.On("PLAYER_MONEY", function()
-	local r = W.ride
-	if not W.RideActive() or not r.moneyBefore then return end
+	local r = payRide()
+	if not r or not r.moneyBefore then return end
 	if not (tradeCompleted(r) or (r.moneyUntil and now() <= r.moneyUntil)) then return end
 	countPaid(r)
 end)
