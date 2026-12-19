@@ -358,6 +358,10 @@ test("Wrapped UI: PromptDue, Block guards, and one-time wrapped2026Seen", functi
 		if tbl == nil then return midTs end
 		return origTime(tbl)
 	end
+	-- (2.8.2) the window reads the game's calendar day, not the PC clock
+	local origCal, origSrv = env.C_DateAndTime, env.GetServerTime
+	env.C_DateAndTime = { GetCurrentCalendarTime = function() return { year = 2026, month = 12, monthDay = 28, hour = 12, minute = 0 } end }
+	env.GetServerTime = function() return midTs end
 	env.InCombatLockdown = function() return true end
 	eq(Prompt.ShowPrompt(), false, "ShowPrompt refused in combat")
 	eq(Prompt.PromptShown(), false, "prompt stays hidden")
@@ -391,9 +395,73 @@ test("Wrapped UI: PromptDue, Block guards, and one-time wrapped2026Seen", functi
 	eq(Prompt.PromptShown(), false, "prompt hidden after Close")
 
 	env.time = origTime
+	env.C_DateAndTime, env.GetServerTime = origCal, origSrv
 	env.InCombatLockdown = origCombat
 	env.IsInInstance = origInst
 	env.UnitOnTaxi = origTaxi
 	Kit.rideActive = origRide
+	T.clean(w)
+end)
+
+
+test("Wrapped UI (2.8.2): never opens in a fight, closes when a fight starts, lets other keys through", function()
+	local W, w, r, Story = newEnv()
+	seedTinyRider(W)
+	local env = r.env
+	local origCombat = env.InCombatLockdown
+	env.InCombatLockdown = function() return true end
+	eq(Story.Open(), false, "Open refused in combat")
+	eq(Story.Shown(), false, "story stays hidden in combat")
+	env.InCombatLockdown = function() return false end
+	ok(Story.Open(), "Open works out of combat")
+	eq(Story.Shown(), true, "story shown")
+	r:fire("PLAYER_REGEN_DISABLED")
+	eq(Story.Shown(), false, "a fight closes the story")
+	env.InCombatLockdown = origCombat
+	T.clean(w)
+end)
+
+test("Wrapped UI (2.8.2): the share card's no-names line goes while the player's own name shows", function()
+	local W, w, r, Story, _, Data = newEnv()
+	seedTinyRider(W)
+	Data.Forget()
+	ok(Story.Open(), "story opens")
+	local st = Story.State()
+	ok(Story.Jump(st.total), "jump to the share card")
+	local f = Story.Frame()
+	ok(f ~= nil, "frame built")
+	Story.SetShowName(false)
+	local share = Data.Build(2026).cards[#Data.Build(2026).cards]
+	eq(share.role, "share", "last card is the share card")
+	Story.SetShowName(true)
+	eq(Story.GetShowName(), true, "name on")
+	Story.SetShowName(false)
+	eq(Story.GetShowName(), false, "name off")
+	Story.Close()
+	T.clean(w)
+end)
+
+test("Wrapped UI (2.8.2): the pop-up tries again after a blocked login check", function()
+	local W, w, r, Story, Prompt = newEnv()
+	seedTinyRider(W)
+	W.db.wrapped2026Seen = nil
+	local env = r.env
+	local midTs = at(2026, 12, 28, 12, 0, 0)
+	local origCal, origSrv, origCombat = env.C_DateAndTime, env.GetServerTime, env.InCombatLockdown
+	env.C_DateAndTime = { GetCurrentCalendarTime = function() return { year = 2026, month = 12, monthDay = 28, hour = 12, minute = 0 } end }
+	env.GetServerTime = function() return midTs end
+	local Kit = W.Mod("UI.Kit")
+	local origBlock = Prompt.Block
+	local blocked = true
+	Prompt.Block = function() if blocked then return "combat" end return nil end
+	r:fire("PLAYER_LOGIN")
+	w:advance(8)
+	eq(Prompt.PromptShown(), false, "blocked at the first try")
+	blocked = false
+	w:advance(12)
+	eq(Prompt.PromptShown(), true, "shown on a later try once nothing blocks it")
+	Prompt.HidePrompt()
+	Prompt.Block = origBlock
+	env.C_DateAndTime, env.GetServerTime, env.InCombatLockdown = origCal, origSrv, origCombat
 	T.clean(w)
 end)

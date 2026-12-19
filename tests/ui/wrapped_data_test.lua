@@ -378,3 +378,69 @@ test("Wrapped Data: malformed data degrades gracefully without errors", function
 
 	T.clean(w)
 end)
+
+
+test("Wrapped Data (2.8.2): the year's own streak and BALLER trips, never the lifetime ones", function()
+	local W, w, r, Mod = newDataEnv()
+	W.db = {
+		rides = {
+			{ at = at(2026, 7, 1, 12), dest = "Undercity", driver = "D1", price = 5000, saved = 300 },
+			{ at = at(2026, 7, 9, 12), dest = "Ratchet", driver = "D1", price = 5000, saved = 300 },
+		},
+		totals = { rides = 40, streak = 9, bestStreak = 12 },
+		ballerRides = 7,
+	}
+	local data = Mod.Build(2026)
+	eq(data.rider.bestStreak, 1, "no two days in a row this year: streak 1, not the lifetime 12")
+	eq(data.rider.ballerRides, 0, "no BALLER trip this year: 0, not the lifetime 7")
+	eq(findCard(data.cards, "rider_baller"), nil, "no BALLER card")
+	eq(data.rider.ridesLifetime, 40, "lifetime rides still shown as lifetime")
+	T.clean(w)
+end)
+
+test("Wrapped Data (2.8.2): the driver title is the game's (DR.RankInfo), not one worked out from the year", function()
+	local W, w, r, Mod = newDataEnv()
+	W.db = { drive = { log = { rides = { at(2026, 10, 5, 20) .. ",10000,Dan,Undercity,t,5000" } } } }
+	W.Drive = W.Drive or {}
+	local orig = W.Drive.RankInfo
+	W.Drive.RankInfo = function() return { n = 300, rung = 4, title = "Chauffeur" } end
+	local d = Mod.Build(2026).driver
+	eq(d.rankRung, 4, "rung from RankInfo")
+	eq(d.rankLabel, W.RANKS[4].label, "label of that rung")
+	W.Drive.RankInfo = orig
+	T.clean(w)
+end)
+
+test("Wrapped Data (2.8.2): a big history is read once and kept until it changes", function()
+	local W, w, r, Mod = newDataEnv()
+	local lines = {}
+	for i = 1, 10000 do lines[i] = (at(2026, 3, 1, 18) + i * 60) .. ",5000,Rider" .. (i % 20) .. ",Gadgetzan,t,5000" end
+	W.db = { rides = { { at = at(2026, 6, 1, 12), dest = "Undercity", driver = "D1", price = 5000 } }, drive = { log = { rides = lines } } }
+	local a = Mod.Build(2026)
+	local b = Mod.Build(2026)
+	ok(rawequal(a, b), "second Build returns the kept result")
+	W.db.rides[#W.db.rides + 1] = { at = at(2026, 6, 2, 12), dest = "Ratchet", driver = "D2", price = 5000 }
+	local c = Mod.Build(2026)
+	ok(not rawequal(a, c), "a new trip builds again")
+	eq(c.rider.rides2026, 2, "the new trip counts")
+	lines[#lines + 1] = (at(2026, 9, 1, 18)) .. ",7000,Newbie,Ratchet,t,5000"
+	eq(Mod.Build(2026).driver.summons, 10001, "a new earnings line builds again")
+	T.clean(w)
+end)
+
+test("Wrapped Data (2.8.2): the window follows the game's calendar day", function()
+	local W, w, r, Mod = newDataEnv()
+	local env = r.env
+	local origCal = env.C_DateAndTime
+	local day = { year = 2026, month = 12, monthDay = 19 }
+	env.C_DateAndTime = { GetCurrentCalendarTime = function() return { year = day.year, month = day.month, monthDay = day.monthDay, hour = 23, minute = 59 } end }
+	eq(Mod.IsWindow(), false, "19 Dec on the realm: not yet")
+	day.monthDay = 20
+	eq(Mod.IsWindow(), true, "20 Dec on the realm: open")
+	day.year, day.month, day.monthDay = 2027, 1, 15
+	eq(Mod.IsWindow(), true, "15 Jan on the realm: still open")
+	day.monthDay = 16
+	eq(Mod.IsWindow(), false, "16 Jan on the realm: over")
+	env.C_DateAndTime = origCal
+	T.clean(w)
+end)

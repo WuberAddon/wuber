@@ -1,7 +1,7 @@
 -- Module: UI.Wrapped.Prompt
 -- Purpose: One-time "Your Wuber Wrapped is ready" pop-up card during 20 Dec - 15 Jan.
 -- API: Mod.PromptDue, Mod.ShowPrompt, Mod.HidePrompt, Mod.PromptShown, Mod.PromptCard, Mod.Block, W.UI.Wrapped.{PromptDue,ShowPrompt,HidePrompt,PromptShown}
--- Internals: markSeen, hideNow, dismiss, openStory, layout, place, buildCard, fitTitle, gameHid, loginCheck
+-- Internals: markSeen, hideNow, dismiss, openStory, layout, place, buildCard, fitTitle, gameHid, gameHidRetry, loginCheck, schedule
 -- Uses: UI.Kit, UI.Wrapped.Data, UI.Wrapped.Story
 -- Later: UI.WhatsNew (PlaceBeside if available)
 -- Events: listens On PLAYER_REGEN_DISABLED, Listen RIDE, Listen MAYOPEN_CLOSED, login; fires (none)
@@ -21,7 +21,10 @@ local safeScript = KitMod.safeScript
 local T = W.Theme
 local N = W.Num
 
-local K = { W = 300, PAD = 16, TOP = 56, FOOT = 100, MINH = 176, LOGIN_DELAY = 6 }
+local K = { W = 300, PAD = 16, TOP = 56, FOOT = 100, MINH = 176, LOGIN_DELAY = 6, RETRY = 10, SLOW = 30, TRIES = 60 }
+
+-- the login try: blocked (a fight, a dungeon, a ride, another card up) means try again later this session
+local st = { pending = false, tries = 0, waiting = false }
 
 local card
 
@@ -37,7 +40,7 @@ function Mod.Block()
 	if type(UnitOnTaxi) == "function" and UnitOnTaxi("player") then return "flight" end
 	local UI = W.UI
 	if type(UI) == "table" and type(UI.MayOpen) == "function" then
-		local okGate, gate = UI.MayOpen("wrapped")
+		local okGate, gate = UI.MayOpen("yearWrapped")
 		if not okGate then return gate or "other" end
 	end
 	return nil
@@ -60,6 +63,7 @@ end
 ---------------------------------------------------------------------------
 
 local function markSeen()
+	st.pending = false
 	if type(W.db) == "table" then
 		W.db.wrapped2026Seen = true
 	end
@@ -228,25 +232,50 @@ local function gameHid()
 	end
 end
 
+local schedule
 local function loginCheck()
-	if Mod.PromptDue() and not Mod.Block() then
-		Mod.ShowPrompt()
+	st.waiting = false
+	if not st.pending then return end
+	if card and card:IsShown() then return end
+	if not Mod.PromptDue() then
+		st.pending = false
+		return
+	end
+	if Mod.Block() or not Mod.ShowPrompt() then
+		st.tries = st.tries + 1
+		schedule(st.tries < K.TRIES and K.RETRY or K.SLOW)
 	end
 end
 
+schedule = function(secs)
+	if st.waiting or type(W.After) ~= "function" then return end
+	st.waiting = true
+	W.After(secs, loginCheck)
+end
+
 W.OnLogin(function()
-	if type(W.After) == "function" then
-		W.After(K.LOGIN_DELAY, loginCheck)
-	end
+	st.pending = true
+	st.tries = 0
+	schedule(K.LOGIN_DELAY)
 end)
 
-W.On("PLAYER_REGEN_DISABLED", gameHid)
+-- the game hid the pop-up before the player answered: not seen, it comes back when the rules allow
+local function gameHidRetry()
+	local was = card and card:IsShown()
+	gameHid()
+	if was and st.pending and not (type(W.db) == "table" and W.db.wrapped2026Seen == true) then
+		st.tries = 0
+		schedule(K.RETRY)
+	end
+end
+
+W.On("PLAYER_REGEN_DISABLED", gameHidRetry)
 W.Listen("MAYOPEN_CLOSED", function(reason)
-	if reason == "cinematic" then gameHid() end
+	if reason == "cinematic" then gameHidRetry() end
 end)
 W.Listen("RIDE", function()
 	if card and card:IsShown() and KitMod and type(KitMod.rideActive) == "function" and KitMod.rideActive() then
-		gameHid()
+		gameHidRetry()
 	end
 end)
 

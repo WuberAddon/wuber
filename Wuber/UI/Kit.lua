@@ -731,11 +731,18 @@ GATE.rank.eatsOffer = 12
 GATE.calm.eatsOffer = true
 GATE.up.eatsOffer = function() return namedUp("WuberEatsOfferCard") end
 
+-- (2.8.2) the Wuber Wrapped 2026 pop-up (UI.Wrapped.Prompt): once, beside the weekly recap card (they wait for each other),
+-- gentle (never on a loading screen, in a dungeon or away)
+GATE.order[#GATE.order + 1] = "yearWrapped"
+GATE.rank.yearWrapped = 9
+GATE.calm.yearWrapped = true
+GATE.up.yearWrapped = function() return namedUp("WuberWrappedPromptCard") end
+
 -- (2.7.7) the one list of Wuber's cards that come by themselves, by their frame names (asking a module for its card could
 -- build it). UI.OtherCardUp(except) -> the name of one that is on screen (never the except one), or nil: the "no other
 -- Wuber card on screen" rule of the self-appearing cards in one place.
 UI.SELF_CARDS = { "WuberNextStopCard", "WuberHelperNudgeCard", "WuberHelperCopyBox", "WuberNewsCard", "WuberWeeklyCard",
-	"WuberInFlight", "WuberCrewOffer", "WuberTipCard", "WuberMageTipCard", "WuberEatsOfferCard" }
+	"WuberInFlight", "WuberCrewOffer", "WuberTipCard", "WuberMageTipCard", "WuberEatsOfferCard", "WuberWrappedPromptCard" }
 function UI.OtherCardUp(except)
 	for _, name in ipairs(UI.SELF_CARDS) do
 		if name ~= except and namedUp(name) then return name end

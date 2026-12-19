@@ -1,6 +1,6 @@
 -- Module: UI.Wrapped.Data
 -- Purpose: Year-in-review ("Wuber Wrapped") numbers and card list (read-only on W.db, no player names exposed).
--- API: Mod.Build, Mod.IsWindow, Mod.FunTitle, Mod.FormatDuration, Mod.YEAR
+-- API: Mod.Build, Mod.BuildNow, Mod.Forget, Mod.GameToday, Mod.WINDOW, Mod.IsWindow, Mod.FunTitle, Mod.FormatDuration, Mod.YEAR
 -- Internals: yearRange, dayOf, formatDay, formatGold, bestStreakFromDays, calcRider, calcDriver, calcEats, buildCards
 -- Uses: (none: Core via W)
 -- Later: Core.Wrapped, Drive.Rank
@@ -45,19 +45,52 @@ local function yearRange(year)
 	return a, b
 end
 
--- Returns true from 2026-12-20 00:00:00 through 2027-01-15 23:59:59 local time.
-function Mod.IsWindow(nowTs)
-	if type(time) ~= "function" then return false end
-	local ts = num(nowTs)
-	if not ts then
-		local ok, v = pcall(time)
-		if not (ok and num(v)) then return false end
-		ts = v
+-- Today's date as the game shows it: the realm's calendar (C_DateAndTime.GetCurrentCalendarTime), else the server's
+-- clock (GetServerTime) read as a date, else the PC's clock. Returns year, month, day or nil.
+local function gameToday()
+	local cdt = rawget(_G, "C_DateAndTime")
+	if type(cdt) == "table" and type(cdt.GetCurrentCalendarTime) == "function" then
+		local ok, t = pcall(cdt.GetCurrentCalendarTime)
+		if ok and type(t) == "table" and num(t.year) and num(t.month) and num(t.monthDay) then
+			return int(t.year), int(t.month), int(t.monthDay)
+		end
 	end
-	local ok1, startTs = pcall(time, { year = 2026, month = 12, day = 20, hour = 0, min = 0, sec = 0 })
-	local ok2, endTs = pcall(time, { year = 2027, month = 1, day = 15, hour = 23, min = 59, sec = 59 })
-	if not (ok1 and ok2 and num(startTs) and num(endTs)) then return false end
-	return ts >= startTs and ts <= endTs
+	if type(date) ~= "function" then return nil end
+	local ts
+	local gst = rawget(_G, "GetServerTime")
+	if type(gst) == "function" then
+		local ok, v = pcall(gst)
+		if ok then ts = num(v) end
+	end
+	if not ts and type(time) == "function" then
+		local ok, v = pcall(time)
+		if ok then ts = num(v) end
+	end
+	if not ts then return nil end
+	local ok, t = pcall(date, "*t", ts)
+	if not (ok and type(t) == "table" and t.year) then return nil end
+	return int(t.year), int(t.month), int(t.day)
+end
+Mod.GameToday = gameToday
+
+-- The pop-up's dates, inclusive: 20 Dec 2026 to 15 Jan 2027 (the game's calendar day).
+Mod.WINDOW = { from = 20261220, to = 20270115 }
+
+-- True from 20 Dec 2026 through 15 Jan 2027. With nowTs: that moment's local date (tests); without: the game's date.
+function Mod.IsWindow(nowTs)
+	local y, m, d
+	local ts = num(nowTs)
+	if ts then
+		if type(date) ~= "function" then return false end
+		local ok, t = pcall(date, "*t", ts)
+		if not (ok and type(t) == "table" and t.year) then return false end
+		y, m, d = int(t.year), int(t.month), int(t.day)
+	else
+		y, m, d = gameToday()
+	end
+	if not (y and m and d) then return false end
+	local stamp = y * 10000 + m * 100 + d
+	return stamp >= Mod.WINDOW.from and stamp <= Mod.WINDOW.to
 end
 
 -- Local calendar day index for an epoch timestamp.
@@ -243,7 +276,7 @@ local function calcRider(db, a, b)
 				dayCount[d] = (dayCount[d] or 0) + 1
 				if not dayTs[d] or at < dayTs[d] then dayTs[d] = at end
 
-				if r.baller then ballerInYear = ballerInYear + 1 end
+				if r.baller == true then ballerInYear = ballerInYear + 1 end
 			end
 		end
 	end
@@ -269,14 +302,13 @@ local function calcRider(db, a, b)
 		out.busiestDayLabel = formatDay(dayTs[bd])
 	end
 
-	local yearStreak = bestStreakFromDays(daySet)
-	local lifeStreak = totals and math.max(int(totals.bestStreak), int(totals.streak)) or 0
-	out.bestStreak = math.max(yearStreak, lifeStreak)
+	-- the year's own best run of days (from the trips kept); the lifetime streak is not this year's
+	out.bestStreak = bestStreakFromDays(daySet)
 
 	out.ridesLifetime = math.max(out.rides2026, totals and int(totals.rides) or 0)
 
-	local dbBaller = math.max(0, int(db.ballerRides))
-	out.ballerRides = ballerInYear > 0 and ballerInYear or dbBaller
+	-- only the year's own BALLER trips (each saved trip carries baller = true since 2.8.1); W.db.ballerRides is lifetime
+	out.ballerRides = ballerInYear
 	local tipPer = num(W.BALLER_TIP) or 50000
 	out.ballerTipCopper = out.ballerRides * tipPer
 
@@ -435,26 +467,31 @@ local function calcDriver(db, a, b)
 		end
 	end
 
+	-- the driver's title as the game shows it (DR.RankInfo: lifetime verified summons), else from the year's count
 	local DR = W.Drive
-	if out.summons > 0 and type(W.RankOf) == "function" then
-		local ok, rung, title = pcall(W.RankOf, out.summons)
-		if ok and num(rung) then
-			out.rankRung = int(rung)
-			if type(W.RANKS) == "table" and W.RANKS[out.rankRung] and type(W.RANKS[out.rankRung].label) == "string" then
-				out.rankLabel = W.RANKS[out.rankRung].label
-			elseif type(title) == "string" and title ~= "" then
-				out.rankLabel = (type(W.L) == "table" and type(W.L[title]) == "string" and W.L[title]) or title
-			end
+	local function labelOf(rung, title)
+		if type(W.RANKS) == "table" and W.RANKS[rung] and type(W.RANKS[rung].label) == "string" then
+			return W.RANKS[rung].label
 		end
-	elseif type(DR) == "table" and type(DR.RankInfo) == "function" then
+		if type(title) == "string" and title ~= "" then
+			return (type(W.L) == "table" and type(W.L[title]) == "string" and W.L[title]) or title
+		end
+		return nil
+	end
+	local done = false
+	if out.summons > 0 and type(DR) == "table" and type(DR.RankInfo) == "function" then
 		local ok, info = pcall(DR.RankInfo)
 		if ok and type(info) == "table" and num(info.rung) then
 			out.rankRung = int(info.rung)
-			if type(W.RANKS) == "table" and W.RANKS[out.rankRung] and type(W.RANKS[out.rankRung].label) == "string" then
-				out.rankLabel = W.RANKS[out.rankRung].label
-			elseif type(info.title) == "string" and info.title ~= "" then
-				out.rankLabel = (type(W.L) == "table" and type(W.L[info.title]) == "string" and W.L[info.title]) or info.title
-			end
+			out.rankLabel = labelOf(out.rankRung, info.title) or out.rankLabel
+			done = true
+		end
+	end
+	if not done and out.summons > 0 and type(W.RankOf) == "function" then
+		local ok, rung, title = pcall(W.RankOf, out.summons)
+		if ok and num(rung) then
+			out.rankRung = int(rung)
+			out.rankLabel = labelOf(out.rankRung, title) or out.rankLabel
 		end
 	end
 
@@ -726,8 +763,62 @@ local function buildCards(year, rider, driver, eats, funTitle, hasRider, hasDriv
 	return cards
 end
 
--- Build the year-in-review dataset and structured cards (read-only on W.db).
+-- A cheap fingerprint of what Build reads: the trip list and the earnings log (their lengths and newest entries),
+-- the shift entries, the medals, the clicks, the Eats counts and the language. A big history is read once and kept
+-- until one of these moves.
+local cache = { key = nil, data = nil }
+local function signature(db, year)
+	local parts = { year, tostring(db) }
+	local rides = type(db.rides) == "table" and db.rides or nil
+	parts[#parts + 1] = rides and #rides or -1
+	local lastTrip = rides and rides[#rides]
+	parts[#parts + 1] = type(lastTrip) == "table" and tostring(lastTrip) or "-"
+	parts[#parts + 1] = type(lastTrip) == "table" and tostring(lastTrip.at) or "-"
+	local firstTrip = rides and rides[1]
+	parts[#parts + 1] = type(firstTrip) == "table" and tostring(firstTrip) or "-"
+	local d = type(db.drive) == "table" and db.drive or nil
+	local l = d and type(d.log) == "table" and d.log or nil
+	local lr = l and type(l.rides) == "table" and l.rides or nil
+	parts[#parts + 1] = lr and #lr or -1
+	parts[#parts + 1] = lr and tostring(lr[#lr]) or "-"
+	parts[#parts + 1] = lr and tostring(lr[1]) or "-"
+	parts[#parts + 1] = l and type(l.cut) == "table" and #l.cut or -1
+	local medals = 0
+	if type(db.milestones) == "table" then for _ in pairs(db.milestones) do medals = medals + 1 end end
+	parts[#parts + 1] = medals
+	local c = type(db.clicker) == "table" and db.clicker or nil
+	parts[#parts + 1] = c and (tostring(c.all) .. "/" .. tostring(c.n)) or "-"
+	local eats = 0
+	if type(db.chars) == "table" then
+		for _, ch in pairs(db.chars) do
+			if type(ch) == "table" and type(ch.eatsTitle) == "table" then eats = eats + (num(ch.eatsTitle.n) or 0) end
+		end
+	end
+	parts[#parts + 1] = eats
+	parts[#parts + 1] = tostring(rawget(_G, "GetLocale") and pcall(GetLocale) and GetLocale() or "")
+	parts[#parts + 1] = type(W.Drive) == "table" and type(W.Drive.RankCount) == "function" and tostring(select(2, pcall(W.Drive.RankCount))) or "-"
+	return table.concat(parts, "|")
+end
+
+-- Forget the kept result (tests; a reset of saved data).
+function Mod.Forget()
+	cache.key, cache.data = nil, nil
+end
+
+-- Build the year-in-review dataset and structured cards (read-only on W.db). Kept until the saved data it reads moves.
 function Mod.Build(year, nowTs)
+	year = int(year)
+	if year <= 0 then year = Mod.YEAR end
+	local dbNow = type(W.db) == "table" and W.db or {}
+	local okSig, key = pcall(signature, dbNow, year)
+	if okSig and cache.key == key and cache.data then return cache.data end
+	local data = Mod.BuildNow(year, nowTs)
+	if okSig then cache.key, cache.data = key, data end
+	return data
+end
+
+-- The same, worked out again every time (no cache).
+function Mod.BuildNow(year, nowTs)
 	year = int(year)
 	if year <= 0 then year = Mod.YEAR end
 	local a, b = yearRange(year)

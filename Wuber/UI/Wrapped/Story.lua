@@ -4,7 +4,7 @@
 -- Internals: reduceMotion, L, Lf, formatGold, formatCountValue, buildFilteredCards, clampCardSize, buildFrame, updateTabs, updatePips, updateShareCard, stopAnim, applyAnim, onUpdate, renderCard, buildData
 -- Uses: UI.Kit, UI.Wrapped.Data
 -- Later: (none)
--- Events: listens (none); fires (none)
+-- Events: listens On PLAYER_REGEN_DISABLED; fires (none)
 -- Standalone: yes
 -- Test: tests/ui/wrapped_ui_test.lua
 -- From: new in Wuber 2.8.2
@@ -281,6 +281,10 @@ local function updateShareCard(card)
 		else
 			ui.showNameMark:Hide()
 		end
+	end
+	-- the "no names" line is true only while the player's own name is off
+	if ui.detail then
+		ui.detail:SetText(st.showName and "" or (card.detail or ""))
 	end
 	if ui.shareName then
 		if st.showName then
@@ -573,7 +577,15 @@ local function buildFrame()
 		end
 	end
 
-	safeScript(f, "OnKeyDown", function(_, key)
+	-- Only Esc and the arrow keys (and Space) belong to the story; every other key goes on to the game, so the
+	-- player can still move, target and use bars. The story is never open in a fight (closed at PLAYER_REGEN_DISABLED),
+	-- so SetPropagateKeyboardInput is never called in combat.
+	safeScript(f, "OnKeyDown", function(self, key)
+		local mine = key == "ESCAPE" or key == "RIGHT" or key == "SPACE" or key == "LEFT"
+		local inFight = type(InCombatLockdown) == "function" and InCombatLockdown()
+		if not inFight and type(self.SetPropagateKeyboardInput) == "function" then
+			pcall(self.SetPropagateKeyboardInput, self, not mine)
+		end
 		if key == "ESCAPE" then
 			Mod.Close()
 		elseif key == "RIGHT" or key == "SPACE" then
@@ -816,7 +828,19 @@ local function buildData(year)
 	}
 end
 
+-- Never opened in a fight: the full-screen cover takes the mouse and keys (closed again when a fight starts).
+local function inFight()
+	return type(InCombatLockdown) == "function" and InCombatLockdown() and true or false
+end
+
 function Mod.Open(year, opts)
+	if inFight() then
+		local UI = W.UI
+		if type(UI) == "table" and type(UI.Toast) == "function" then
+			pcall(UI.Toast, W.L["After the fight"], "warn")
+		end
+		return false
+	end
 	local f = buildFrame()
 	local cw, ch = clampCardSize()
 	if ui.card then
@@ -916,6 +940,13 @@ function Mod.State()
 		shown = Mod.Shown(),
 		animActive = anim.active,
 	}
+end
+
+-- a fight starts: the cover goes at once (it must never hold the keys or the mouse in combat)
+if type(W.On) == "function" then
+	W.On("PLAYER_REGEN_DISABLED", function()
+		if Mod.Shown() then Mod.Close() end
+	end)
 end
 
 W.UI = W.UI or {}
