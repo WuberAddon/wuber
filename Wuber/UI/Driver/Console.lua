@@ -66,6 +66,7 @@ local now, safeScript, setShown = StateMod.now, StateMod.safeScript, StateMod.se
 local sideEpoch, sideHooked = 0, false
 local function bumpSideEpoch() sideEpoch = sideEpoch + 1 end
 W.Listen("FONT_READY", bumpSideEpoch)
+W.Listen("TEXT_SCALE", bumpSideEpoch) -- (2.9.0, any size) a window drawn at another size
 W.Listen("THEME", bumpSideEpoch)
 W.Listen("THEME_CHANGED", bumpSideEpoch)
 local function sidePlace(f, rel, x, y)
@@ -638,7 +639,10 @@ function D.DrawConsoleSide(v)
 		local total, cast, n = nil, nil, nil
 		if type(DR.SummonAvg) == "function" then total, cast, n = DR.SummonAvg() end
 		total, cast, n = N(total), N(cast), N(n)
-		local cardH = 64
+		-- (2.9.0, any size) the lines under the gold figure start under its real line: the card gives it 26, and the Korean and
+		-- Chinese fonts' line is taller than that (a caption stood across its foot at the larger window sizes)
+		local drop = math.max(0, math.ceil(N(Try(p.today.gold, "GetStringHeight")) or 0) - 26)
+		local cardH = 64 + drop
 		if total and cast and n then
 			local function words(sec)
 				return W.Lf("about %s", sec < 60 and W.Lf("%d sec", math.floor(sec + 0.5)) or W.UI.Duration(sec))
@@ -651,8 +655,9 @@ function D.DrawConsoleSide(v)
 				hit.wuberTipText, hit.wuberTipEpoch = tipText, sideEpoch
 				T.Tip(hit, W.L["Your summons"], tipText)
 			end
+			sidePlace(hit, p.today, 14, -(56 + drop))
 			sideShow(hit, true)
-			cardH = 80
+			cardH = 80 + drop
 		else
 			sideShow(p.today.avgHit, false)
 		end

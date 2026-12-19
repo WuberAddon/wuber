@@ -191,7 +191,11 @@ local function showCardMenu(card)
 	cardMenu.fav:SetLabel(isFav(card.key) and W.L["Remove favourite"] or W.L["Favourite"])
 	cardMenu:ClearAllPoints()
 	local we, ue = N(ui.win and ui.win:GetEffectiveScale()) or 1, N(UIParent:GetEffectiveScale()) or 1
-	cardMenu:SetScale(ue > 0 and we / ue or 1)
+	local ms = ue > 0 and we / ue or 1
+	if math.abs((N(cardMenu:GetScale()) or 1) - ms) > 0.0001 then
+		cardMenu:SetScale(ms)
+		if T.Resized then T.Resized(cardMenu) end -- (2.9.0, any size) its words are fitted again at the window's size
+	end
 	cardMenu:SetPoint("TOPRIGHT", card, "BOTTOMRIGHT", 0, -2)
 	A.Pop(cardMenu, 0.2)
 end

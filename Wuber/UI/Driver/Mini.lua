@@ -624,7 +624,13 @@ local function placeMini(f, b)
 	f.placed = true
 	-- (2.9.0) the button's scale times the driving window's own size (UI.DriveScale: Medium is the button's, 1)
 	local s = be / ue * UI.DriveScale()
+	local was = N(Try(f, "GetScale"))
 	f:SetScale(s)
+	-- (2.9.0, any size) another size: its labels are fitted again at it (T.Resized), and its rows laid out again
+	if was and math.abs(was - s) > 0.0001 and T.Resized then
+		T.Resized(f)
+		f.dirty = true
+	end
 	local oldAy = f.ay
 	f.baseW, f.ax, f.ay = math.max(240, bw), l * be / (ue * s), (bt - 4) * be / (ue * s)
 	local curH = N(f:GetHeight())

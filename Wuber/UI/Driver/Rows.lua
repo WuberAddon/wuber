@@ -519,7 +519,16 @@ end
 local function textW(fs)
 	local t = fs.wuberText or ""
 	if t == "" then return 0 end
-	if T.poppins ~= false and fs.wuberPx then return math.ceil(T.MeasureText(t, fs.wuberPx, fs.wuberWeight)) + 1 end
+	if T.poppins ~= false and fs.wuberPx then
+		local w = math.ceil(T.MeasureText(t, fs.wuberPx, fs.wuberWeight)) + 1
+		-- (2.9.0, any size) the callers add 6 or 7 per cent for the game's wider drawing. At a small window size the game draws
+		-- the words wider than that (each letter lands on whole screen pixels): then the width is the game's own at this size
+		-- (T.GameWidth) less that 6 per cent, so with the caller's spare the words are whole at every size and take no more
+		-- room than they need ("Last ride: 2 riders to go" was cut at 60%)
+		local game = type(T.GameWidth) == "function" and tonumber((T.GameWidth(fs, t))) or 0
+		if game > w * 1.06 then w = math.ceil(game / 1.06) end
+		return w
+	end
 	return math.ceil(T.TextWidth(fs, t)) + 1
 end
 
@@ -647,6 +656,14 @@ end
 -- second (r.grown; base height = what the list gave the row). Lists place the next row by r:GetHeight().
 local CHIP_LINE = 22 -- an 18-high chip and 4 clear
 local RowsTextW = textW
+-- (2.9.0, any size) the width a label's words take, as the game draws them: T.TextWidth, and in the client's own font (which the
+-- width table cannot measure) the kit's probe as well (T.GameWidth). A label made a moment ago answers with narrower widths
+-- until the game has its font: a row that chose its line by that answer kept the long words beside the button and cut them
+local function wordsW(fs)
+	local w = N(T.TextWidth(fs)) or 0
+	if T.poppins == false and type(T.GameWidth) == "function" then w = math.max(w, N((T.GameWidth(fs))) or 0) end
+	return w
+end
 local function layRow(r, wdt, hRead) -- wdt, hRead: the row's width and height when this paint has read them already
 	-- (#260, #272) the room a row gives its name and its right-hand words: textW (the font table's width) plus 7%, as the game
 	-- draws them (Build.lua and Mini.lua use textW as it is, with their own spare)
@@ -669,7 +686,7 @@ local function layRow(r, wdt, hRead) -- wdt, hRead: the row's width and height w
 	-- button, then failed the stricter check and stepped down to a shorter form)
 	local beside = wdt - x0 - (optW() + 12) - gapRaw
 	local nameBeside = math.min(RowsTextW(r.name), math.floor(beside * 0.6))
-	local need = N(T.TextWidth(r.what)) or textW(r.what)
+	local need = wordsW(r.what)
 	local stacked = need > math.max(20, beside - nameBeside) + 1
 	local reserve = stacked and 10 or (optW() + 12)
 	local room = wdt - x0 - reserve - gap
@@ -1117,7 +1134,7 @@ local function fits(fs)
 		local okc, cut = pcall(fs.IsTruncated, fs)
 		if okc and cut == true then return false end
 	end
-	return T.TextWidth(fs) <= room + 1
+	return wordsW(fs) <= room + 1
 end
 
 function D.PaintRaidRow(r, row, t)
@@ -1270,6 +1287,7 @@ D.RowArcane = rowArcane
 local paintEpoch, themeHooked = 0, false
 local function bumpPaintEpoch() paintEpoch = paintEpoch + 1 end
 W.Listen("FONT_READY", bumpPaintEpoch)
+W.Listen("TEXT_SCALE", bumpPaintEpoch) -- (2.9.0, any size) a window drawn at another size
 W.Listen("THEME", bumpPaintEpoch)
 W.Listen("THEME_CHANGED", bumpPaintEpoch)
 W.Listen("SETTINGS", bumpPaintEpoch)

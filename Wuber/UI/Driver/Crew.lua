@@ -112,8 +112,17 @@ local function fitSub(r)
 			local try = cur == "" and word or (cur .. " " .. word)
 			if cur ~= "" and T.MeasureText(try, "caption", "regular") > room * 0.9 then lines, cur = lines + 1, word else cur = try end
 		end
-		extra = EXTRA_H * (lines - 1)
-		r.sub:SetHeight(EXTRA_H * lines + 2)
+		-- (2.9.0, any size) as tall as its lines: from the third on a line steps by the label's own size and spacing (three lines of
+		-- 12 cut the third: the long "You need two others" sentence in French, Russian, Korean and Chinese, and in Portuguese at the
+		-- smallest window size); two lines keep the 12 a line they had. While the game still cuts it, a line more
+		local size, gap = T.DrawnSize("caption"), T.Spacing("caption")
+		local function tall(n) return n <= 2 and EXTRA_H * n or (n * size + (n - 1) * gap) end
+		r.sub:SetHeight(tall(lines) + 2)
+		while lines < 8 and r.sub:IsTruncated() == true do
+			lines = lines + 1
+			r.sub:SetHeight(tall(lines) + 2)
+		end
+		extra = tall(lines) - EXTRA_H
 	else
 		r.sub:SetHeight(12)
 	end

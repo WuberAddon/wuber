@@ -223,7 +223,10 @@ local function dotsProbe(loc, step, wide)
 		end
 		local tr = H.rect(wz.title)
 		if overlaps(dr, tr) and plain(wz.title:GetText()) ~= "" then
-			local need = W.Theme.MeasureText(wz.title:GetText(), wz.title.wuberPx or 17, wz.title.wuberWeight)
+			-- (2.9.0) H.rect is in screen pixels and the measure in the window's own units: the words' width is the measure
+			-- times the title's effective scale (unscaled it was too small at the old default 1.15, which hid the Spanish
+			-- title under dot 1, and too large under 1.0)
+			local need = W.Theme.MeasureText(wz.title:GetText(), wz.title.wuberPx or 17, wz.title.wuberWeight) * (wz.title:GetEffectiveScale() or 1)
 			if tr.l + need > dr.l then out.hits[#out.hits + 1] = ("dot %d over the title"):format(i) end
 		end
 		local fr = H.rect(wz.frame)

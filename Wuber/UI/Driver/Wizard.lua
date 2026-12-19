@@ -6,7 +6,7 @@
 --   saveOrder
 -- Uses: UI.Driver.Screens
 -- Later: (none)
--- Events: (none)
+-- Events: listens Listen FOLD; fires (none)
 -- Standalone: no
 -- Test: tests/ui/driver/wizard_test.lua
 -- From: UI_Drive.lua 164-878 (Wuber 2.2.1)
@@ -187,7 +187,11 @@ local function paintPerson(r, p, mode, picks)
 	while (N(r.sub.wuberLines) or 2) < 6 and Try(r.sub, "IsTruncated") == true do D.WrapLines(r.sub, (N(r.sub.wuberLines) or 2) + 1) end
 	-- a line that wraps to two (or more) is taller by the spacing: the row grows with it, never cuts it
 	local subLines = r.sub.wuberWrapped and math.max(2, N(r.sub.wuberLines) or 2) or 1
-	r:SetHeight(math.max(50, r.subTop + subLines * T.DrawnSize("caption") + (subLines - 1) * T.Spacing("caption") + 2) + (under and 36 or 0))
+	local subH = subLines * T.DrawnSize("caption") + (subLines - 1) * T.Spacing("caption")
+	-- (2.9.0, any size) and never less than the game draws them: a line the count took for one that the game wrapped to two (its
+	-- letters land on whole screen pixels, wider at some window sizes) stood on the button under it
+	subH = math.max(subH, math.ceil(N(Try(r.sub, "GetStringHeight")) or 0))
+	r:SetHeight(math.max(50, r.subTop + subH + 2) + (under and 36 or 0))
 	r.sub:SetTextColor(T.RGB(colour or "muted"))
 	r.tipText = role == "lock" and W.L["A Warlock: summons and clicks the portal."] or W.L["Any other class: clicks the portal."]
 	r.anyway = anyway
@@ -960,18 +964,37 @@ D.screens.wizard = function(parent)
 		end
 		return W.L["The next step."]
 	end)
-	function w.paint()
-		-- (language rounds) the step dots stand left of the header's round buttons: at 16 from the right they lay under
-		-- the window's x, which only a dot's edge peeked out of (folded the buttons are over this page; unfolded, 0)
+	-- (language rounds) the step dots stand left of the header's round buttons: at 16 from the right they lay under
+	-- the window's x, which only a dot's edge peeked out of (folded the buttons are over this page; unfolded, 0)
+	-- (2.9.0, any size) placed again whenever the header's buttons change, not only at a paint: the page is painted before
+	-- it shows, while the cog still stands there, and the cog steps aside as it shows (UI.HeadPush), so the dots stood
+	-- 40 too far left, over the end of a long title ("Configurar la conducción"). And the title has the room up to the
+	-- dots and no more: one line while a smaller size holds it, else two (T.FitOrWrap), so it never runs under them.
+	local TITLE_X, TITLE_W, TITLE_GAP = 14 + 32 + 12, 196, 8 -- the title's left edge (Screen: the chevron and 12), its usual width
+	local function placeHead()
 		local headRoom = type(W.UI.HeadRoom) == "function" and N(W.UI.HeadRoom()) or 0
 		local dotsX = headRoom > 0 and -(headRoom + 4) or -16
-		if w.dotsX ~= dotsX then
-			w.dotsX = dotsX
-			for i = 1, 3 do
-				w.dots[i]:ClearAllPoints()
-				w.dots[i]:SetPoint("RIGHT", w.frame, "TOPRIGHT", dotsX - (3 - i) * 14, -24)
-			end
+		local fw = N(w.frame:GetWidth()) or 0
+		local key = dotsX .. ":" .. fw
+		if w.headKey == key then return end
+		w.headKey, w.dotsX = key, dotsX
+		for i = 1, 3 do
+			w.dots[i]:ClearAllPoints()
+			w.dots[i]:SetPoint("RIGHT", w.frame, "TOPRIGHT", dotsX - (3 - i) * 14, -24)
 		end
+		if fw > 0 then
+			-- the first dot's left edge: three dots of 8, 14 apart, ending at dotsX from the page's right edge
+			local room = (fw + dotsX - 2 * 14 - 8) - TITLE_GAP - TITLE_X
+			w.title:SetWidth(math.max(60, math.min(TITLE_W, room)))
+		end
+	end
+	T.FitOrWrap(w.title)
+	w.frame:HookScript("OnShow", placeHead)
+	w.frame:HookScript("OnSizeChanged", placeHead)
+	-- the fold button comes and goes between two draws (UI.HeadLayout): looked at again on the next frame
+	W.Listen("FOLD", function() W.After(0, function() if w.frame:IsVisible() then placeHead() end end) end)
+	function w.paint()
+		placeHead()
 		for i = 1, 3 do
 			setShown(w.pages[i], i == w.step or (w.leaving ~= nil and w.pages[i] == w.leaving))
 			w.dots[i]:SetVertexColor(T.RGB(i == w.step and "glow" or (i < w.step and "muted" or "line")))

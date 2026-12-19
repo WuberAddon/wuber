@@ -1161,6 +1161,14 @@ local function buildFound(body)
 		local serviceW = math.min(160, math.ceil(N(card.service:GetStringWidth()) or 160))
 		card.dest:SetWidth(math.max(90, INNER - 16 - 70 - 8 - serviceW))
 		card.dest:SetText(W.Lf("to %s", W.PlaceLabel(rv.dest)))
+		-- (2.9.0, any size) the place stands under the fare's real line: 39 down as built, lower where the fare's line is taller
+		-- than the 26 that leaves it (the Korean and Chinese fonts: the place stood across the fare's foot at the larger window sizes)
+		local destY = math.max(39, 13 + math.ceil(N(Try(card.price, "GetStringHeight")) or 0))
+		if card.destY ~= destY then
+			card.destY = destY
+			card.dest:ClearAllPoints()
+			card.dest:SetPoint("TOPRIGHT", card, "TOPRIGHT", -16, -destY)
+		end
 		setShown(card, not paying)
 		-- progress
 		local reached = REACHED[rv.state] or 1

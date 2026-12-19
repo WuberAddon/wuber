@@ -193,9 +193,16 @@ local function applyScale()
 	if not win then return end
 	-- (round 12, item 8) only a real change: opening, Settings and the Fold never call SetScale
 	local s = wantedScale()
-	if math.abs((N(win:GetScale()) or 0) - s) > 0.0001 then win:SetScale(s) end
+	local resized = math.abs((N(win:GetScale()) or 0) - s) > 0.0001
+	if resized then win:SetScale(s) end
 	-- the Fold: does an unfolded window still fit at this size?
 	if UI.Fold and win:IsShown() then W.Safe("fold", UI.Fold.Apply) end
+	-- (2.9.0, any size) another size: the game draws the same words a little wider or narrower at it, so every label of the
+	-- window is fitted again and the pages lay their rows out again (T.Resized), at the size the player now sees
+	if resized then
+		if T and T.Resized then W.Safe("resized", T.Resized, win) end
+		UI.Refresh(true)
+	end
 end
 UI.ApplyScale = applyScale
 
@@ -959,6 +966,7 @@ local function buildWindow()
 	if ui.win then return ui.win end
 	local win = CreateFrame("Frame", "WuberFrame", UIParent)
 	ui.win = win
+	T.scaleHost = win -- (2.9.0, any size) words measured for no label yet are measured at the window's size (T.FitWidth)
 	-- labels built while hidden (before the addon font was loaded) are redrawn the first times the
 	-- window shows, then once more a moment later
 	local refreshes = 0

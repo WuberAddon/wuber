@@ -381,7 +381,10 @@ local function placeCard(f)
 	local key = sig and ("%s:%.0f:%.0f:%.0f:%.0f"):format(sig, cw, ch, sw, sh) or "none"
 	if f.wuberPlaced == key then return end
 	f.wuberPlaced = key
-	if math.abs((N(f:GetScale()) or 1) - s) > 0.001 then f:SetScale(s) end
+	if math.abs((N(f:GetScale()) or 1) - s) > 0.001 then
+		f:SetScale(s)
+		if T.Resized then T.Resized(f) end -- (2.9.0, any size) its labels are fitted again at this size
+	end
 	f:ClearAllPoints()
 	if x then
 		f:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x / s, y / s)

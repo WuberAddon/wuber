@@ -23,19 +23,15 @@ return {
 			["wizard_noanswer_long/folded | Wizard.lua:231(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Name oder Name-Realm')",
 		},
 		frFR = {
-			["crew_noanswer_long/folded | Wizard.lua:123(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Il vous faut deux autres per~')",
 			["messages_line_greet/unfolded | Messages.lua:210(Tokens.lua) FontString | clipped"] = "clipped: cut by its view Console.lua:393(Forms.lua) Frame (top by 2) ('Touchez pour ajouter')",
 		},
 		esES = {
-			["wizard_notlock/folded | Screens.lua:161(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Configurar la conducción')",
 		},
 		esMX = {
-			["wizard_notlock/folded | Screens.lua:161(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Configurar la conducción')",
 		},
 		ptBR = {
 		},
 		ruRU = {
-			["crew_noanswer_long/folded | Wizard.lua:123(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('Чтобы открытьс�~')",
 			["earnings/folded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
 			["earnings/unfolded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
 			["earnings_empty/folded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
