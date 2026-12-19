@@ -1322,7 +1322,9 @@ function Texture:SetGradient(orientation, minColor, maxColor)
 	if not isColor(minColor) or not isColor(maxColor) then
 		argerr(self, "SetGradient", "Usage: SetGradient(orientation, minColor, maxColor) - colours are ColorMixin tables (CreateColor)")
 	end
-	st(self).gradient = { orientation, minColor, maxColor }
+	st(self).gradient = { orientation,
+		{ r = minColor.r, g = minColor.g, b = minColor.b, a = minColor.a },
+		{ r = maxColor.r, g = maxColor.g, b = maxColor.b, a = maxColor.a } }
 end
 -- (conformance, PF-060: the census of build 71037) a texture has NO SetGradientAlpha; SetGradient is the only one
 function Texture:SetBlendMode(mode)

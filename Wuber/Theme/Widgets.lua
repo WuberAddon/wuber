@@ -254,7 +254,7 @@ local function pillPaint(b)
 	-- a colour the screen gave the label itself (b.ownColour) outlives hover and press; an inactive pill uses its own
 	if b.ownColour and not b.inactive then
 		b.painting = true
-		b.label:SetTextColor(unpack(b.ownColour))
+		if b.ownToken then b.label:SetTextColor(T.RGB(b.ownToken, b.ownTokenAlpha)) else b.label:SetTextColor(unpack(b.ownColour)) end
 		b.painting = nil
 	else
 		b.painting = true
@@ -311,7 +311,12 @@ function T.Pill(parent, text, style, w, h, name, template)
 	-- remember a label colour a screen sets directly, so the next hover or press repaints with it
 	local rawSetColour = b.label.SetTextColor
 	function b.label.SetTextColor(fs, r, g, bl, a)
-		if not b.painting then b.ownColour = { r, g, bl, a } end
+		if not b.painting then
+			b.ownColour = { r, g, bl, a }
+			-- (2.9.0) a colour given by name (T.RGB("muted")) is kept by name: a new look repaints it in its own colours
+			b.ownToken, b.ownTokenAlpha = nil, nil
+			if type(T.LastToken) == "function" then b.ownToken, b.ownTokenAlpha = T.LastToken(r, g, bl, a) end
+		end
 		return rawSetColour(fs, r, g, bl, a)
 	end
 

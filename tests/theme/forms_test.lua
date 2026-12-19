@@ -268,3 +268,37 @@ test("Theme.Forms: collectRows skips GetObjectType on textures and collects the 
 	eq(texCalls, 0, "GetObjectType not called on Texture regions")
 	T.clean(w)
 end)
+
+test("Theme.Forms: a row group built row by row with LayoutAppended is laid out as LayoutNow lays it out (2.9.0 speed)", function()
+	local W, w, Th, host = setup()
+	local g = Th.RowGroup(host, 280)
+	g:SetPoint("TOPLEFT", host, "TOPLEFT", 0, 0)
+	local specs = {
+		{ title = "One", sub = "A short line." },
+		{ title = "Two", sub = "A longer line under the name that wraps onto a second line in a narrow card like this one.", right = "switch", on = true },
+		{ title = "Three", right = "button", value = "Run test" },
+		{ title = "Four", sub = "Off for now.", off = true },
+		{ title = "Five", sub = "The last one.", right = "value", value = "Medium" },
+	}
+	for _, o in ipairs(specs) do
+		local r = g:Row(o)
+		if o.off then r.off = true end
+		g:LayoutAppended(r)
+	end
+	local appendedH = g.height
+	local appended = {}
+	for i, r in ipairs(g.rows) do
+		appended[i] = { y = select(5, r:GetPoint(1)), div = r.divider:IsShown(), h = r:GetHeight() }
+	end
+	g:LayoutNow()
+	eq(g.height, appendedH, "the card's height is the same")
+	for i, r in ipairs(g.rows) do
+		if not r.off then
+			eq(select(5, r:GetPoint(1)), appended[i].y, "row " .. i .. " sits where LayoutNow puts it")
+			eq(r.divider:IsShown(), appended[i].div, "row " .. i .. "'s divider is the same")
+			eq(r:GetHeight(), appended[i].h, "row " .. i .. "'s height is the same")
+		end
+	end
+	ok(not g.rows[5].divider:IsShown(), "the last row has no divider under it")
+	T.clean(w)
+end)

@@ -28,7 +28,7 @@ local PINS = {
 	{
 		rank = 1,
 		api = ":SetPoint",
-		ledgerCalls = 2335,
+		ledgerCalls = 2423,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "p.TL:SetPoint(\"TOPLEFT\", to, \"TOPLEFT\", -out, out)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetPoint(",
@@ -40,7 +40,7 @@ local PINS = {
 	{
 		rank = 2,
 		api = ":Hide",
-		ledgerCalls = 1172,
+		ledgerCalls = 1232,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "f:Hide()", wuberAfter = "local function probeWidth()",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:Hide()",
@@ -52,7 +52,7 @@ local PINS = {
 	{
 		rank = 3,
 		api = ":ClearAllPoints",
-		ledgerCalls = 770,
+		ledgerCalls = 796,
 		wuberFirst = "Wuber/Theme/Anim.lua", wuberText = "frame:ClearAllPoints()",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:ClearAllPoints()",
@@ -64,7 +64,7 @@ local PINS = {
 	{
 		rank = 4,
 		api = ":SetText",
-		ledgerCalls = 766,
+		ledgerCalls = 786,
 		wuberFirst = "Wuber/Theme/Widgets.lua", wuberText = "b.label:SetText(text or \"\")",
 		harness = "tests/harness.lua",
 		harnessToken = "function FontString:SetText(",
@@ -76,7 +76,7 @@ local PINS = {
 	{
 		rank = 5,
 		api = ":SetWidth",
-		ledgerCalls = 523,
+		ledgerCalls = 577,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "self.parts[1]:SetWidth(h / 2)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetWidth(",
@@ -87,20 +87,8 @@ local PINS = {
 	},
 	{
 		rank = 6,
-		api = ":SetSize",
-		ledgerCalls = 502,
-		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "t:SetSize(size or 16, size or 16)", wuberAfter = "-- A white glyph from Media (summon, ride, check, star, close, back, search, ...), tinted.",
-		harness = "tests/harness.lua",
-		harnessToken = "function Region:SetSize(",
-		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163",
-		blizzUI = "Blizzard_SharedXML/PixelUtil.lua:49",
-		fakeGap = "FAKE-GAPS job 102: SetSize updates GetWidth/GetHeight immediately, coalesces OnSizeChanged into one call only when dimensions change, yields to two-point opposite anchors until cleared, and blocks protected frames in combat",
-		test = "fakepins2 b20 :SetSize [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163]: single OnSizeChanged dispatch, idempotence, two-anchor span override, strict numeric args, and combat lockdown",
-	},
-	{
-		rank = 7,
 		api = ":Show",
-		ledgerCalls = 501,
+		ledgerCalls = 554,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "if shown then t:Show() else t:Hide() end",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:Show()",
@@ -110,9 +98,21 @@ local PINS = {
 		test = "fakepins2 b20 :Show [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1539]: default shown state, hidden-parent OnShow deferral, SetToplevel strata raise, tooltip-hook guard, and combat lockdown",
 	},
 	{
+		rank = 7,
+		api = ":SetSize",
+		ledgerCalls = 531,
+		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "t:SetSize(size or 16, size or 16)", wuberAfter = "-- A white glyph from Media (summon, ride, check, star, close, back, search, ...), tinted.",
+		harness = "tests/harness.lua",
+		harnessToken = "function Region:SetSize(",
+		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163",
+		blizzUI = "Blizzard_SharedXML/PixelUtil.lua:49",
+		fakeGap = "FAKE-GAPS job 102: SetSize updates GetWidth/GetHeight immediately, coalesces OnSizeChanged into one call only when dimensions change, yields to two-point opposite anchors until cleared, and blocks protected frames in combat",
+		test = "fakepins2 b20 :SetSize [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleScriptRegionResizingAPIDocumentation.lua:163]: single OnSizeChanged dispatch, idempotence, two-anchor span override, strict numeric args, and combat lockdown",
+	},
+	{
 		rank = 8,
 		api = ":IsShown",
-		ledgerCalls = 440,
+		ledgerCalls = 437,
 		wuberFirst = "Wuber/Core/Flights.lua", wuberText = "if type(f.IsShown) == \"function\" and W.Plain(call(f.IsShown, f)) == true then W.Safe(\"flight map shown\", mapShown) end",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:IsShown()",
@@ -124,7 +124,7 @@ local PINS = {
 	{
 		rank = 9,
 		api = ":SetHeight",
-		ledgerCalls = 240,
+		ledgerCalls = 286,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "s:SetHeight(h or 32)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetHeight(",
@@ -135,15 +135,15 @@ local PINS = {
 	},
 	{
 		rank = 10,
-		api = ":SetScript",
-		ledgerCalls = 194,
-		wuberFirst = "Wuber/Core/Runtime.lua", wuberText = "frame:SetScript(\"OnEvent\", function(_, event, ...)",
+		api = ":SetAlpha",
+		ledgerCalls = 209,
+		wuberFirst = "Wuber/Theme/Widgets.lua", wuberText = "local function tipFade(card, k) card:SetAlpha(k) end",
 		harness = "tests/harness.lua",
-		harnessToken = "function Frame:SetScript(",
-		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1278",
-		blizzUI = "Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1278",
-		fakeGap = "FAKE-GAPS keys.onkeydown-enables: SetScript stores/clears script handlers, rejects non-function non-nil handlers, enables keyboard input when OnKeyDown/OnKeyUp is set on a non-EditBox Frame, and tracks OnUpdate handlers",
-		test = "fakepins2 b20 :SetScript [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleFrameAPIDocumentation.lua:1278]: store/clear, nilable clearing, arg validation, OnKeyDown keyboard auto-enable, and OnUpdate tracking",
+		harnessToken = "function Region:SetAlpha(a)",
+		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:123",
+		blizzUI = "Blizzard_SharedXML/BindingUtil.lua:226",
+		fakeGap = "FAKE-GAPS alpha hold (lab probe): a texture's SetAlpha under a playing Alpha animation on it or a frame above it keeps the alpha it had (the asked one is kept for H.alphaAsked); a frame's or a font string's SetAlpha is always taken; the value is clamped to 0..1 and a non-number is an error",
+		test = "fakepins2 b20 :SetAlpha [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:123]: zero returns, 0..1 clamp, number-only argument, frame alpha always taken, texture alpha held under a playing Alpha animation",
 	},
 }
 
@@ -642,6 +642,46 @@ test(PINS[10].test, function()
 	eq(f:GetScript("OnUpdate"), fn, "OnUpdate handler stored")
 	f:SetScript("OnUpdate", nil)
 	eq(f:GetScript("OnUpdate"), nil, "OnUpdate handler cleared")
+	T.clean(w)
+end)
+
+-- (2.9.0) rank #10 since Living Themes and GLOW UP met on main: :SetAlpha (tests/harness.lua;
+--    Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:123; Blizzard_SharedXML/BindingUtil.lua:226;
+--    Wuber/Theme/Widgets.lua). :SetScript, rank #10 before, keeps its test above.
+test("fakepins2 b20 :SetAlpha [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:123]: zero returns, 0..1 clamp, number-only argument, frame alpha always taken, texture alpha held under a playing Alpha animation", function()
+	local w, _, env = bare()
+	local f = env.CreateFrame("Frame", nil, env.UIParent)
+	eq(f:GetAlpha(), 1, "a new frame's alpha is 1")
+	eq(select("#", f:SetAlpha(0.5)), 0, "SetAlpha returns zero values")
+	eq(f:GetAlpha(), 0.5, "a frame's alpha is taken")
+	f:SetAlpha(2)
+	eq(f:GetAlpha(), 1, "above 1 is clamped to 1")
+	f:SetAlpha(-1)
+	eq(f:GetAlpha(), 0, "below 0 is clamped to 0")
+	eq(pcall(function() f:SetAlpha("1") end), false, "SetAlpha rejects a string")
+	eq(pcall(function() f:SetAlpha() end), false, "SetAlpha rejects a missing alpha")
+	f:SetAlpha(1)
+
+	local tex = f:CreateTexture(nil, "ARTWORK")
+	local fs = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	tex:SetAlpha(0.4)
+	fs:SetAlpha(0.4)
+	-- under a playing Alpha animation on the frame above it, a texture keeps the alpha it had; a font string takes it
+	local ag = f:CreateAnimationGroup()
+	local anim = ag:CreateAnimation("Alpha")
+	anim:SetFromAlpha(0.2)
+	anim:SetToAlpha(1)
+	anim:SetDuration(1)
+	ag:Play()
+	tex:SetAlpha(0.9)
+	fs:SetAlpha(0.9)
+	eq(tex:GetAlpha(), 0.4, "a texture's drawn alpha is held while the frame's Alpha animation plays")
+	eq(H.alphaAsked(tex), 0.9, "H.alphaAsked records the asked 0.9")
+	eq(fs:GetAlpha(), 0.9, "a font string's alpha is taken under the animation")
+	ag:Stop()
+	tex:SetAlpha(0.9)
+	eq(tex:GetAlpha(), 0.9, "the texture's alpha applies once the animation stops")
+	w.alphaKept = nil
 	T.clean(w)
 end)
 

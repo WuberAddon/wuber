@@ -228,7 +228,7 @@ test("ui.fold 3: too small: never unfolds, the button is dimmed with its tip; a 
 	eq(select(2, UI.Fold.Fits()), "small", "why")
 	local b = UI.state.phone.fold
 	ok(b:IsVisible(), "the button stays visible")
-	eq(b:GetAlpha(), 0.4, "dimmed")
+	eq(b:GetAlpha(), 0.7, "dimmed") -- (2.9.0) 0.7, not 0.4: its word keeps 4.5:1 (tests/theme/living_contrast_test.lua)
 	local tip = tipOf(r, b)
 	ok(tip:find("Not enough room to unfold. Make the game window wider or Wuber smaller (Settings > Window size).", 1, true), "tip: " .. tip)
 	r:click(b) w:advance(1)
@@ -262,7 +262,7 @@ test("ui.fold 4: combat: no fold change; the wanted change is made after combat;
 	driverAt(W, r)
 	w:enterCombat(r)
 	w:advance(0.5)
-	eq(b:GetAlpha(), 0.4, "dimmed in combat")
+	eq(b:GetAlpha(), 0.7, "dimmed in combat")
 	eq(select(2, UI.Fold.Fits()), "combat", "Fits: combat")
 	local tip = tipOf(r, b)
 	ok(tip:find("After combat", 1, true), "tip: " .. tip)

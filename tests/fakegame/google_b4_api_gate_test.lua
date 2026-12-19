@@ -208,7 +208,12 @@ local function scanCalledApis(root, S)
 				if pv == "function" then
 					-- definition
 				elseif pv == ":" and ty[i - 1] == "o" then
-					if isCallOpen and isClientMethod(v) then found[":" .. v] = true end
+					-- (2.9.0) a method Wuber defines itself, "function Owner.sub:Name(", is a definition, not a call (Living Themes'
+					-- TabUnderlineProto:Select shares its name with a client mixin method and was counted as 42 client calls)
+					local j = i - 1
+					while j > 2 and (va[j] == ":" or va[j] == ".") and ty[j - 1] == "n" do j = j - 2 end
+					local isDef = va[j] == "function"
+					if not isDef and isCallOpen and isClientMethod(v) then found[":" .. v] = true end
 				elseif pv == "." and ty[i - 1] == "o" then
 					local owner = ty[i - 2] == "n" and va[i - 2] or nil
 					if owner and owner:find("^C_") then

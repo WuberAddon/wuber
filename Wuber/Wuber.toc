@@ -73,6 +73,16 @@ Net\ChannelScale.lua
 Net\Slots.lua
 Net\Explore.lua
 Theme\Tokens.lua
+Theme\Skins\Registry.lua
+Theme\Skins\ArcanePlasma.lua
+Theme\Skins\FelFire.lua
+Theme\Skins\LiquidGold.lua
+Theme\Skins\Molten.lua
+Theme\Skins\Frost.lua
+Theme\Skins\Shadow.lua
+Theme\Skins\DaylightDeluxe.lua
+Theme\Skins\MidnightNeon.lua
+Theme\Skins\ColorblindSafe.lua
 Theme\Anim.lua
 Theme\Widgets.lua
 Theme\Forms.lua
@@ -80,6 +90,8 @@ Theme\Flow.lua
 Theme\Stack.lua
 FX\Effects.lua
 FX\Moments.lua
+FX\Living\Motion.lua
+FX\Living\Particles.lua
 UI\Kit.lua
 UI\Toasts.lua
 UI\Secure.lua
@@ -100,6 +112,7 @@ UI\Rider\Ride.lua
 UI\Rider\Done.lua
 UI\Moments.lua
 UI\Coach.lua
+UI\QuickSetup.lua
 UI\TipTexts.lua
 UI\Phone.lua
 UI\Fold.lua
@@ -109,6 +122,7 @@ UI\Rider\Trips.lua
 UI\Rider\Wrapped.lua
 UI\Rider\Shelf.lua
 UI\Settings\Rows.lua
+UI\Settings\ThemePicker.lua
 UI\Settings\Find.lua
 UI\Settings\Pages.lua
 UI\Settings\Panel.lua

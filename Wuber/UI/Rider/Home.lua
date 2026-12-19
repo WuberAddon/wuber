@@ -1169,6 +1169,14 @@ local function buildHome(body)
 	local sheet = T.Card(home, nil, nil, { colour = "panel", radius = 18 })
 	sheet:SetFrameLevel(s.map:GetFrameLevel() + 10)
 	s.sheet = sheet
+	-- (2.9.0) a living skin paints the map above "Where to?" and the empty space under the sheet's last card
+	-- (FX.Living.Motion 12c: under the pills and the dot, under every card and word)
+	local FXM = W.FX and W.FX.Motion
+	if FXM and type(FXM.ArtSpot) == "function" then
+		local m = s.map
+		FXM.ArtSpot("home_map", m.dots, { height = function() return (N(m.visH) or SHEET_TOP) + 18 end, pockets = 2, pocketY = 26 })
+		FXM.ArtSpot("home_foot", sheet, { band = "bottom", gap = 12 })
+	end
 	buildGrab(s, home, sheet)
 	s.search = buildSearch(sheet)
 	-- the places drivers go, as chips under the search: All | Undercity | Ratchet (01 v2)

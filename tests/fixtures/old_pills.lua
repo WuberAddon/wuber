@@ -8,13 +8,20 @@ return {
 	{ commit = "0aa37c2", file = "UI/Window.lua", hunk = "@@ -183,9 +183,31 @@ (the paint functions)",
 		why = "BRIEF20 B1: the top nav before its fix (one fill per tab, its style and alpha changed on every tab change)",
 		fixed = [[
--- (design 2, C) the chosen tab has a violet glyph and a violet word, the others are grey; no pill. Only colours
--- change, never an alpha or a texture shown or hidden (in the game a texture keeps the alpha it had
--- when the tab changed while the window was shut), on every change and at open.
+-- (design 2, C; 2.9.0 polish, the clean bar) the chosen tab has a violet glyph and a violet bold word, the others are
+-- grey; no pill and no per-tab boxes. Only colours and the word's weight change, never an alpha or a texture shown
+-- or hidden (in the game a texture keeps the alpha it had when the tab changed while the window was shut), on
+-- every change, theme switch and at open.
 local function paintTab(b)
-	local c = b.tabName == ui.tab and "accent" or ((b.hover or b.wuberPressed) and "white" or "offText")
+	local active = b.tabName == ui.tab
+	local c = active and "accent" or ((b.hover or b.wuberPressed) and "white" or "offText")
 	b.glyph:SetVertexColor(T.RGB(c))
 	b.label:SetTextColor(T.RGB(c))
+	local weight = active and "bold" or "medium"
+	if b.wuberTabWeight ~= weight and type(T.SetFont) == "function" then
+		b.wuberTabWeight = weight
+		T.SetFont(b.label, "caption", weight)
+	end
 end
 
 local function paintTabs()
