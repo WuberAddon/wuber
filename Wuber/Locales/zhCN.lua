@@ -4785,6 +4785,9 @@ L["BALLER MODE shades over head"] = "头顶 BALLER 模式墨镜"
 L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "开启 BALLER 模式后在你头顶显示金色飞行员墨镜。"
 L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."] = "开启：在 BALLER 模式乘车期间以及之后 10 分钟内，头顶会显示金色飞行员墨镜。关闭：隐藏你自己头顶的墨镜。"
 L["baller mode shades sunglasses aviator gold head overhead plates"] = "baller 模式 墨镜 太阳镜 飞行员 金色 头顶 姓名板"
+L["Alerts in battlegrounds"] = "战场中的提醒"
+L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "关：Wuber 在所有地下城、团队副本、战场和竞技场中都不推送消息。开：仅在战场中，你仍会像在野外一样听到和看到乘客与可能的买家。弹窗会等你的战斗结束后再出现。竞技场、地下城和团队副本仍保持安静，Wuber 也绝不会在战场中替你邀请或密语任何人。"
+L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "战场 bg pvp 战歌峡谷 阿拉希 奥特兰克 提醒 声音 弹窗 消息 副本"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "有人在交易频道请求召唤到你的地点。要让 Wuber 替你密语对方吗？"
