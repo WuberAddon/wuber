@@ -4961,6 +4961,12 @@ L["Supernova"] = "Supernova"
 L["Reach SUPERNOVA."] = "Alcanza SUPERNOVA."
 L["Your bars never fade. SUPERNOVA burns for %d min on the road, then you're BLAZING again."] = "Tus barras nunca bajan. SUPERNOVA arde %d min en ruta y luego vuelves a BLAZING."
 L["glow up tip light stars beam aura supernova head overhead plates"] = "glow up propina luz estrellas haz aura supernova cabeza placas"
+L["Request button: ready."] = "Botón Pedir: listo."
+L["Request button: not set up yet."] = "Botón Pedir: aún sin preparar."
+L["Request button: not placed (%s)."] = "Botón Pedir: sin colocar (%s)."
+L["Request button: %s px off the button."] = "Botón Pedir: desplazado %s px del botón."
+L["Request button: covered by %s."] = "Botón Pedir: tapado por %s."
+L["Last missed click: %s."] = "Último clic fallido: %s."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."

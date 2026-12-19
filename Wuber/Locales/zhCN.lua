@@ -4961,6 +4961,12 @@ L["Supernova"] = "超新星"
 L["Reach SUPERNOVA."] = "达到 SUPERNOVA。"
 L["Your bars never fade. SUPERNOVA burns for %d min on the road, then you're BLAZING again."] = "你的格子永不消退。SUPERNOVA 出车时燃烧 %d 分钟，之后回到 BLAZING。"
 L["glow up tip light stars beam aura supernova head overhead plates"] = "glow up 小费 灯 星星 光束 光环 supernova 超新星 头顶 姓名板"
+L["Request button: ready."] = "请求按钮：就绪。"
+L["Request button: not set up yet."] = "请求按钮：尚未设置。"
+L["Request button: not placed (%s)."] = "请求按钮：未放置（%s）。"
+L["Request button: %s px off the button."] = "请求按钮：偏离 %s 像素。"
+L["Request button: covered by %s."] = "请求按钮：被 %s 遮挡。"
+L["Last missed click: %s."] = "上次点空：%s。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"

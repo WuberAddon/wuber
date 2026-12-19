@@ -615,6 +615,17 @@ function Mod.OverMap(strata, level)
 	if mr == sr and level <= ml then level = math.min(10000, ml + 100) end
 	return strata, level, ("M%s:%d"):format(tostring(ms), ml)
 end
+-- (2.9.1) Where UIParent's bottom-left corner is on the screen, in screen units (its GetLeft/GetBottom times its effective
+-- scale). The game puts it at 0,0, but a UI addon may move or shrink UIParent (the middle screen of three, a 16:9 frame on an
+-- ultrawide screen): a frame laid over another by that one's GetLeft/GetBottom from UIParent's BOTTOMLEFT then lands that far to
+-- the side. Callers take it off their offsets (UI.Secure's overlays, the Drive button's dock).
+function Mod.ScreenOrigin()
+	local up = UIParent
+	if not up then return 0, 0 end
+	local ue = N(up:GetEffectiveScale())
+	if not (ue and ue > 0) then return 0, 0 end
+	return (N(up:GetLeft()) or 0) * ue, (N(up:GetBottom()) or 0) * ue
+end
 Mod.PAD = PAD
 Mod.PHONE_H = PHONE_H
 Mod.PHONE_W = PHONE_W

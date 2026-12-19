@@ -5066,6 +5066,12 @@ L["Supernova"] = "Сверхновая"
 L["Reach SUPERNOVA."] = "Достигните SUPERNOVA."
 L["Your bars never fade. SUPERNOVA burns for %d min on the road, then you're BLAZING again."] = "Ваши деления никогда не гаснут. SUPERNOVA горит %d мин на линии, потом вы снова BLAZING."
 L["glow up tip light stars beam aura supernova head overhead plates"] = "glow up чаевые свет звёзды луч аура supernova сверхновая голова индикаторы"
+L["Request button: ready."] = "Кнопка «Запросить»: готова."
+L["Request button: not set up yet."] = "Кнопка «Запросить»: ещё не настроена."
+L["Request button: not placed (%s)."] = "Кнопка «Запросить»: не размещена (%s)."
+L["Request button: %s px off the button."] = "Кнопка «Запросить»: смещена на %s пикс."
+L["Request button: covered by %s."] = "Кнопка «Запросить»: закрыта %s."
+L["Last missed click: %s."] = "Последний промах: %s."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."

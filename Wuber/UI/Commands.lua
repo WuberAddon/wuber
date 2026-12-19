@@ -450,6 +450,12 @@ local function status()
 	end
 	local n = W.net
 	say(W.Lf("Messages: %s sent, %s heard, %s failed, %s waiting.", n.sent, n.heard, n.failed, W.QueueLength()))
+	-- (2.9.1) the Request button's secure overlay: ready, or what keeps it off the button (UI.Secure)
+	local U = W.UI
+	if type(U) == "table" and type(U.RequestButtonLine) == "function" then
+		local ok, line = pcall(U.RequestButtonLine)
+		if ok and type(line) == "string" then say(line) end
+	end
 end
 
 -- /wuber mem: Wuber's own memory usage from the game client.

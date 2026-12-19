@@ -202,6 +202,8 @@ local function applyScale()
 	if resized then
 		if T and T.Resized then W.Safe("resized", T.Resized, win) end
 		UI.Refresh(true)
+		-- (2.9.1) the overlays take the new size at once, not at the next thing that lays them
+		if win:IsShown() and not KitMod.inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
 	end
 end
 UI.ApplyScale = applyScale
@@ -256,6 +258,8 @@ local function raise()
 	if ui.strata ~= want then
 		win:SetFrameStrata(want)
 		ui.strata = want
+		-- (2.9.1) the window may now share the overlays' layer: they are laid again over it (UI.Secure takes its level)
+		if win:IsShown() and not KitMod.inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
 	end
 end
 UI.Raise = raise
@@ -1743,6 +1747,9 @@ W.Listen("DRIVE_BUTTON_STALE", function(on)
 	ui.overPaused = on == true or nil
 	raise()
 	if on and win and type(win.Raise) == "function" then win:Raise() end
+	-- (2.9.1) the lifted window went over the Request overlay (same layer, a higher level): every first click on Request fell on
+	-- its pill ("One moment - click Request again") until something laid the overlays again
+	if not W.InCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
 end)
 
 -- (2.5.0) the Clickers tab's tip is in TAB_TIPS above (it is rebuilt with the language)
