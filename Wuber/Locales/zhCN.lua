@@ -4967,6 +4967,11 @@ L["On 24 and 25 Dec."] = "12月24日和25日。"
 L["On: a Santa hat appears over every Wuber player's head on Christmas Eve and Christmas Day. Off: your usual badges and emblems show instead."] = "开启：平安夜和圣诞节当天，每位 Wuber 玩家头顶都会显示圣诞帽。关闭：改回显示平常的徽章和纹章。"
 L["christmas xmas santa hat holiday festive head overhead plates"] = "圣诞 圣诞帽 节日 头顶 姓名板"
 
+-- (2.9.0) What's new card
+L["What's new in Wuber 2.9"] = "Wuber 2.9 新内容"
+L["Living Themes and GLOW UP bring a fresh look and animated backdrops to Wuber."] = "动态主题与 GLOW UP 为 Wuber 带来焕然一新的外观与动态背景。"
+L["Pick your window size, open Wuber on the first click, choose your realm type, and enjoy Wuber Eats upgrades."] = "可自选窗口大小、首次点击即打开 Wuber、选择服务器类型，并体验 Wuber Eats 的多项升级。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "请通过时钟旁的图标打开它，勾选此角色，然后输入 /reload。"

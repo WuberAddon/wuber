@@ -4970,6 +4970,11 @@ L["On 24 and 25 Dec."] = "El 24 y 25 de dic."
 L["On: a Santa hat appears over every Wuber player's head on Christmas Eve and Christmas Day. Off: your usual badges and emblems show instead."] = "Sí: aparece un gorro de Santa sobre la cabeza de cada jugador de Wuber en Nochebuena y Navidad. No: se muestran tus insignias y emblemas habituales."
 L["christmas xmas santa hat holiday festive head overhead plates"] = "navidad nochebuena gorro santa claus fiesta festivo cabeza placas nombres"
 
+-- (2.9.0) What's new card
+L["What's new in Wuber 2.9"] = "Novedades de Wuber 2.9"
+L["Living Themes and GLOW UP bring a fresh look and animated backdrops to Wuber."] = "Los Temas vivos y GLOW UP traen un estilo renovado y fondos animados a Wuber."
+L["Pick your window size, open Wuber on the first click, choose your realm type, and enjoy Wuber Eats upgrades."] = "Elige el tamaño de tu ventana, abre Wuber al primer clic, elige tu tipo de reino y disfruta las mejoras de Wuber Eats."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Ábrelo desde su ícono junto al reloj, marca este personaje y escribe /reload."
