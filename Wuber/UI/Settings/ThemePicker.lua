@@ -520,7 +520,7 @@ local function buildMiniRide(parent, sid, info, w, h, x, y)
 	label:SetWidth(w - 6)
 	Try(label, "SetWordWrap", true)
 	Try(label, "SetMaxLines", 2)
-	label:SetText((info and (info.name or info.label)) or sid)
+	label:SetText(W.L[(info and (info.name or info.label)) or sid])
 
 	safeScript(btn, "OnEnter", function(self)
 		self.hover = true
@@ -535,7 +535,7 @@ local function buildMiniRide(parent, sid, info, w, h, x, y)
 		paintPicker()
 		if type(UI.UpdateSettings) == "function" then UI.UpdateSettings() end
 	end)
-	T.Tip(btn, (info and (info.name or info.label)) or sid, W.L["Live preview on a mini Ride screen. Click to apply."])
+	T.Tip(btn, W.L[(info and (info.name or info.label)) or sid], W.L["Live preview on a mini Ride screen. Click to apply."])
 
 	local mc = {
 		btn = btn,

@@ -275,7 +275,7 @@ local function buildFrame()
 		b.label:SetWidth(btnW - 8)
 		Try(b.label, "SetWordWrap", true)
 		Try(b.label, "SetMaxLines", 2)
-		b.label:SetText((info and (info.name or info.label)) or sid)
+		b.label:SetText(W.L[(info and (info.name or info.label)) or sid])
 
 		safeScript(b, "OnEnter", function(self)
 			self.hover = true
@@ -289,7 +289,7 @@ local function buildFrame()
 			if type(T.SetTheme) == "function" then pcall(T.SetTheme, self.skinId) end
 			paintSkins(f)
 		end)
-		T.Tip(b, (info and (info.name or info.label)) or sid, W.L["Click to preview this look right away."])
+		T.Tip(b, W.L[(info and (info.name or info.label)) or sid], W.L["Click to preview this look right away."])
 		f.skinButtons[#f.skinButtons + 1] = b
 	end
 

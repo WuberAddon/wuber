@@ -315,14 +315,18 @@ local function themeCommand(rest)
 				for _, id in ipairs(S.ORDER) do names[#names + 1] = id end
 			end
 		end
-		say("Theme: " .. tostring(active) .. (#names > 0 and (" | Skins: " .. table.concat(names, ", ")) or ""))
+		if #names > 0 then
+			say(W.Lf("Theme: %s | Skins: %s", tostring(active), table.concat(names, ", ")))
+		else
+			say(W.Lf("Theme: %s", tostring(active)))
+		end
 		return
 	elseif sub == "test" then
 		local tp = type(ui) == "table" and ui.ThemePicker or nil
 		if type(tp) == "table" and type(tp.RunTest) == "function" then
 			W.Safe("theme test", tp.RunTest)
 		else
-			say("Theme preview isn't loaded. Restart the game to finish updating Wuber.")
+			say(W.L["Theme preview isn't loaded. Restart the game to finish updating Wuber."])
 		end
 		return
 	elseif sub == "setup" then
@@ -330,7 +334,7 @@ local function themeCommand(rest)
 		if type(qs) == "table" and type(qs.Open) == "function" then
 			W.Safe("theme setup", qs.Open)
 		else
-			say("Quick setup isn't loaded. Restart the game to finish updating Wuber.")
+			say(W.L["Quick setup isn't loaded. Restart the game to finish updating Wuber."])
 		end
 		return
 	elseif sub == "cb" or sub == "colorblind" or sub == "colourblind" then
@@ -347,7 +351,7 @@ local function themeCommand(rest)
 			end
 			W.Fire("SETTINGS", "colorblind")
 		end
-		say(nextOn and "Colourblind-safe palette: on." or "Colourblind-safe palette: off.")
+		say(nextOn and W.L["Colourblind-safe palette: on."] or W.L["Colourblind-safe palette: off."])
 		return
 	elseif sub == "particles" then
 		local P = type(W.FX) == "table" and W.FX.Particles or nil
@@ -358,10 +362,10 @@ local function themeCommand(rest)
 				db.particleIntensity = arg
 				W.Fire("SETTINGS", "particleIntensity")
 			end
-			say("Particles: " .. arg .. ".")
+			say(W.Lf("Particles: %s.", arg))
 		else
 			local cur = (type(P) == "table" and type(P.GetIntensity) == "function") and P.GetIntensity() or (db.particleIntensity or "medium")
-			say("Particles: " .. tostring(cur) .. " (use off, low, medium, or high).")
+			say(W.Lf("Particles: %s (use off, low, medium, or high).", tostring(cur)))
 		end
 		return
 	elseif type(Th) == "table" and type(Th.THEMES) == "table" then
@@ -373,11 +377,11 @@ local function themeCommand(rest)
 				db.theme = sub
 			end
 			local info = Th.THEMES[sub]
-			say("Theme: " .. tostring(info and info.name or sub) .. ".")
+			say(W.Lf("Theme: %s.", W.L[tostring(info and info.name or sub)]))
 			return
 		end
 	end
-	say("Use /wuber theme <id|list|test|setup|cb on|off|particles off|low|medium|high>.")
+	say(W.L["Use /wuber theme <id|list|test|setup|cb on|off|particles off|low|medium|high>."])
 end
 
 -- /wuber why: each surface a rule can hide says (Mod.Why-style, no arguments) nil or one line naming
