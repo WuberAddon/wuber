@@ -53,6 +53,7 @@ local MAIL = {
 }
 DR.MAIL = MAIL
 
+local WUBER_SIGNS = { "source", "wuberRide", "wuberVer", "wuberBuyer", "rideId", "msg" }
 local offers = {} -- [rider key] = { name, key, price (what is owed), paid = 0, payto, at }: whispers owed
 function Mod.Offers() return offers end
 
@@ -161,7 +162,10 @@ function DR.MailOwes(c, due)
 	local to = payeeName(c)
 	local was = type(list[key]) == "table" and list[key] or nil
 	list[key] = { name = c.name, due = due, at = stamp(), payto = to, seen = was and was.seen or nil }
-	offers[key] = { name = c.name, key = key, price = due, paid = 0, payto = to, at = now() }
+	local offer = { name = c.name, key = key, price = due, paid = 0, payto = to, at = now() }
+	-- (2.8.2 sweep) what tells Drive.Book's DR.HasWuber that this rider runs Wuber goes with the offer ("Wuber users only")
+	for _, f in ipairs(WUBER_SIGNS) do offer[f] = c[f] end
+	offers[key] = offer
 	call("Changed")
 	return list[key]
 end
