@@ -85,13 +85,15 @@ local function measure(name, added)
 	local dir = copy()
 	for file, text in pairs(originals) do put(dir .. "/" .. file, text .. (added[file] or "")) end
 	-- Leylines off in the copy: its extra timers can push the idle planted ticker (no CPU time) out of the report's top 40
+	-- (2.8.2: and every timer site is listed, --timers 400: the top 40 by CPU time put the idle ticker at the edge, where any
+	-- change in another file's CPU time moved it in or out)
 	local bf = assert(io.open(dir .. "/Core/Base.lua", "rb"))
 	local baseText = bf:read("*a")
 	bf:close()
 	put(dir .. "/Core/Base.lua", (baseText:gsub("\n(W%.RINGS_[A-Z_]*ON) = true", "\n%1 = false")))
 	local out = base .. "/" .. name .. ".txt"
 	os.remove(out)
-	local p = io.popen('cd "' .. root .. '" && "' .. LUA .. '" tools/perf-audit.lua --role rider --minutes 1 --own --addon "' .. dir
+	local p = io.popen('cd "' .. root .. '" && "' .. LUA .. '" tools/perf-audit.lua --role rider --minutes 1 --own --timers 400 --addon "' .. dir
 		.. '" --out "' .. out .. '" 2>&1')
 	local said = p:read("*a")
 	p:close()

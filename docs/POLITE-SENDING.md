@@ -159,6 +159,9 @@ Channel slots (Wuber/Net/ChannelSlots.lua; these live in its constants table `K`
 | The Mage pin fades after this many seconds without a position ... | `EATS.PIN_FADE` | 45 | `Wuber/Eats/Net.lua` |
 | ... and is hidden after this many. | `EATS.PIN_HIDE` | 180 | `Wuber/Eats/Net.lua` |
 | After orders to this many different Mages with no answer, a buyer is told orders are not getting through (nothing is resent in a loop). | `EATS.SILENT_MAGES` | 3 | `Wuber/Eats/Net.lua` |
+| (2.8.3) A buyer who opens Wuber Eats sends one "any Mages?" ask on the channel at most once in this many seconds (never by whisper, never for a Mage, never in an instance or with an order on the go). | `EATS.ASK_EVERY` | 60 | `Wuber/Eats/Net.lua` |
+| (2.8.3) ... it is tried this long after Wuber Eats opened while the channel name is still being joined, then given up until the next opening. | `EATS.ASK_TRY` | 20 | `Wuber/Eats/Net.lua` |
+| (2.8.3) A Delivering Mage answers asks with her normal beacon (on the channel) at most once in this many seconds. | `EATS.ASK_ANSWER_GAP` | 15 | `Wuber/Eats/Net.lua` |
 
 Every Eats message is under 80 bytes and goes through the shared send budget below; order messages go by addon whisper only, to one player.
 

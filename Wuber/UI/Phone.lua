@@ -224,7 +224,7 @@ local SIGNAL_TIP = W.LWords(function() return {
 	[4] = W.L["On Wuber's network with drivers online. Full bars."],
 } end)
 
-local HELPER_COLOUR = { none = "helperRed", stale = "helperAmber", elsewhere = "helperAmber", ok = "helperGreen" }
+local HELPER_COLOUR = { none = "helperRed", stale = "helperAmber", elsewhere = "helperAmber", nolist = "helperAmber", ok = "helperGreen" }
 local function helperStatus()
 	return type(W.HelperStatus) == "function" and W.HelperStatus() or "mac"
 end
@@ -244,10 +244,10 @@ local function elsewhereTip()
 	local have = table.concat(lists, ", ")
 	if e.rs then
 		return W.Lf("Wuber Helper is running, but its list is for %s; this character is %s.", have, realmSide(e.rs, e.fac))
-			.. "\n" .. W.L["Change it in the Helper, then type /reload."]
+			.. "\n" .. W.L["Change it in the Helper, then type /reload."] -- (the signal bars' Tooltip)
 	end
 	return W.Lf("Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet.", have)
-		.. "\n" .. W.L["Pick your realm type in Settings, or change it in the Helper."]
+		.. "\n" .. W.L["Pick your realm type in Settings, or change it in the Helper."] -- (the signal bars' Tooltip)
 end
 
 local function signalTip()
@@ -261,6 +261,11 @@ local function signalTip()
 	elseif hs == "elsewhere" then
 		local why = elsewhereTip()
 		if why then return helperTip .. "\n" .. why end
+	elseif hs == "nolist" then
+		-- (2.9.0) the Helper's file is there but holds no list: never "not installed"
+		helperTip = helperTip .. "\n" .. W.L["Wuber Helper is installed, but has no driver list for this character yet."]
+		helperTip = helperTip .. "\n" .. W.L["Open it from its icon by your clock, tick this character, then type /reload."]
+		return helperTip
 	elseif hs == "stale" then
 		helperTip = helperTip .. "\n" .. W.L["Wuber Helper: installed, but not updating."]
 		helperTip = helperTip .. "\n" .. W.L["Make sure it is running (look for its icon by your clock), then type /reload."]

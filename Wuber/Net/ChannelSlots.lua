@@ -4,7 +4,9 @@
 --   B1: only those who use it now are in it. An open driver holds LIVE and NEXT from the start of her shift until
 --   K.AFTER s after she closes; a rider holds her name(s) while her Wuber window is open and K.AFTER s after it closes.
 --   A Wuber Eats Mage who is Delivering holds them as a rider does, window shut too (her courier beacon goes only there),
---   and K.AFTER s after Delivering stops.
+--   and K.AFTER s after Delivering stops. (2.8.3) A player Wuber Eats is quietly listening for (low on food or water:
+--   W.Eats.Listening, UI.Eats.Offer) holds them as a rider does too, window shut, and sends nothing; that ends when
+--   Eats.Listening does (its own short tail), with no K.AFTER s after it.
 --   Nobody else is in any Wuber name; nothing is joined at login. At most one join of ours every K.JOIN_GAP s; every
 --   name hidden, nothing printed. Leftovers (v3): for as long as Wuber is not in use, every look (K.TICK s) leaves any walk
 --   name found joined (the game brings a crashed session's channels back seconds after the first screen).
@@ -322,6 +324,14 @@ local function uiShown()
 	return ok and shown == true
 end
 
+-- (2.8.3) Whether Wuber Eats listens for Mages now: a player low on food or water (UI.Eats.Offer's Mod.Listening).
+local function eatsListening()
+	local E = W.Eats
+	if type(E) ~= "table" or type(E.Listening) ~= "function" then return false end
+	local ok, on = pcall(E.Listening)
+	return ok and on == true
+end
+
 -- Whether this Mage is Delivering for Wuber Eats now.
 local function delivering()
 	local E = W.Eats
@@ -335,7 +345,8 @@ local function recent(at, t)
 end
 
 -- B1: "driver" (an open driver, or one who closed less than K.AFTER s ago), "rider" (her window is open or she is a
--- Delivering courier, or either ended less than K.AFTER s ago), or nil (not in use: no Wuber name is held).
+-- Delivering courier, or either ended less than K.AFTER s ago; 2.8.3: or Wuber Eats listens for Mages now), or nil (not
+-- in use: no Wuber name is held).
 function Mod.role()
 	local t = now()
 	if driving() then S.driveAt = t end
@@ -343,6 +354,7 @@ function Mod.role()
 	if delivering() then S.eatsAt = t end
 	if recent(S.driveAt, t) then return "driver" end
 	if recent(S.uiAt, t) or recent(S.eatsAt, t) then return "rider" end
+	if eatsListening() then return "rider" end -- (2.8.3: listens only; every send of a rider waits for her window, S.uiAt)
 	return nil
 end
 
@@ -1356,7 +1368,7 @@ function Mod.lookTick()
 			local args = B.qArgs("")
 			for i = #args + 1, 7 do args[i] = "" end
 			args[8] = L.cold.id
-			if W.SendChannelOn(name, "Q", unpack(args, 1, 8)) then
+			if W.SendChannelOn(name, "Q", unpack(args, 1, math.max(8, #args))) then
 				-- (her open request's newest try: a tagged table is taken for K.COLD_KEEP s from now)
 				L.asked, L.cold.sentAt = t, t
 				S.stats.lookAsks = S.stats.lookAsks + 1
@@ -1434,7 +1446,7 @@ function Mod.coldAsk()
 	local id = c and c.id or coldId()
 	args[8] = id
 	S.coldSending = true
-	local ok, sent = pcall(W.SendChannel, "Q", unpack(args, 1, 8))
+	local ok, sent = pcall(W.SendChannel, "Q", unpack(args, 1, math.max(8, #args)))
 	S.coldSending = false
 	if not (ok and sent) then return false end -- (not sent: no wait starts)
 	c = c or { id = id, tries = 0, senders = {} }
@@ -1659,7 +1671,7 @@ function Mod.riderOldTick()
 	local args = B.qArgs("")
 	for i = #args + 1, 7 do args[i] = "" end
 	args[8] = S.cold and S.cold.id or coldId()
-	if not W.SendChannelOn(name, "Q", unpack(args, 1, 8)) then return end
+	if not W.SendChannelOn(name, "Q", unpack(args, 1, math.max(8, #args))) then return end
 	S.rOldQIn, S.rOldQAt = since, t
 	S.stats.riderOldQ = S.stats.riderOldQ + 1
 	say("rider_old_q", l)
