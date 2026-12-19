@@ -336,13 +336,18 @@ local function placeDocked(b, slot)
 	-- button was placed (the Drive tab up, then the map): the button goes above it, and back when the map shuts
 	local kit = W.Mod("UI.Kit")
 	if kit and kit.OverMap then strata, level = kit.OverMap(strata, level) end
-	local sig = ("D%.1f:%.1f:%.1f:%.1f:%.4f:%s:%d"):format(l, bt, w, h, s, tostring(strata), level)
+	local sx, sy = 0, 0
+	if kit and kit.ScreenOrigin then sx, sy = kit.ScreenOrigin() end
+	local sig = ("D%.1f:%.1f:%.1f:%.1f:%.4f:%s:%d:%.1f:%.1f"):format(l, bt, w, h, s, tostring(strata), level, sx, sy)
 	if state.sig ~= sig then
 		b:SetFrameStrata(strata)
 		b:SetFrameLevel(level)
 		b:SetScale(s)
 		b:ClearAllPoints()
-		b:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l, bt)
+		-- (2.9.1) from UIParent's corner, wherever a UI addon put it (UI.Kit ScreenOrigin), as UI.Secure's overlays
+		local ox, oy = 0, 0
+		if kit and kit.ScreenOrigin then ox, oy = kit.ScreenOrigin() end
+		b:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l - ox / se, bt - oy / se)
 		b:SetSize(w, h)
 		state.sig = sig
 		refit(b)

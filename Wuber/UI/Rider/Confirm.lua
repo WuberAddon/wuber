@@ -470,8 +470,7 @@ local function buildConfirm(body)
 				UI.Toast(BLOCK_TEXT[why] or W.L["Can't request right now"], "warn")
 				return
 			end
-			ui.animUntil = 0
-			UI.SyncSecure()
+			UI.RequestMissed() -- (2.9.1) UI.Secure: let go of what kept the overlay off, lay it again, keep why
 			UI.Toast(W.L["One moment - click Request again"], "info")
 			return
 		end
@@ -492,8 +491,7 @@ local function buildConfirm(body)
 			UI.Toast(BLOCK_TEXT[why] or W.L["Can't request right now"], "warn")
 			return
 		end
-		ui.animUntil = 0
-		UI.SyncSecure()
+		UI.RequestMissed() -- (2.9.1) UI.Secure: let go of what kept the overlay off, lay it again, keep why
 		UI.Toast(W.L["One moment - click Request again"], "info")
 	end)
 	T.Tip(s.request, W.L["Request summon"], function()
