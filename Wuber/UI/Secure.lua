@@ -3,12 +3,12 @@
 --   (WuberShareButton): macros, overlay placement, UI.SyncSecure, combat lock handling. (2.6.0) A third advert overlay,
 --   WuberEatsAdvertButton (which = "eats"), over the Mage's "Advertise deliveries" pill (W.Eats, guarded: made only when
 --   Wuber Eats is built in, never shown in combat; the line is set only in the click itself from Eats.AdvertPlan).
--- API: UI.SyncSecure, UI.ArmPlaceRequest
+-- API: UI.SyncSecure, UI.ArmPlaceRequest, UI.RequestButtonState, UI.RequestButtonLine, UI.RequestMissed
 -- Internals: BLOCK_TEXT, buildSecure, combatRequest, doCancel, hideOverlays, requestBlock, requestMacro, settleLater
 --   (an overlay whose pill moved looks again every 0.1 s for half a second, so it follows a rising sheet)
 -- Uses: UI.Kit
 -- Later: UI.Share (Target, Macro, Shared: the share pill under WuberShareButton), UI.Rider.HeardRows (UI.HeardBlock.Target, Key: the Whisper pill under WuberHeardButton), Net.Heard (W.Heard.Whisper, Whispered)
--- Events: listens (none); fires (none)
+-- Events: listens On UI_SCALE_CHANGED, On DISPLAY_SIZE_CHANGED; fires WINDOW_DRAG (UI.RequestMissed: a drag left hanging)
 -- Standalone: no
 -- Test: tests/ui/secure_test.lua
 -- From: UI.lua 613-907 (Wuber 2.2.1)
@@ -353,6 +353,11 @@ local function settleLater()
 	end)
 end
 
+-- where an overlay lies: the pill's rect, the scale between them and UIParent's corner on the screen
+local function overlaySig(l, bt, w, h, s, ox, oy)
+	return ("%.1f:%.1f:%.1f:%.1f:%.4f:%.1f:%.1f"):format(l, bt, w, h, s, N(ox) or 0, N(oy) or 0)
+end
+
 local function placeOverlay(b, pill)
 	if inCombat() then return end
 	if not (pill and pill:IsVisible()) or pill.dockHold then -- (#16) dockHold: the pill is under the window while its sheet rises
@@ -368,7 +373,10 @@ local function placeOverlay(b, pill)
 		return
 	end
 	local s = pe / ue
-	local sig = ("%.1f:%.1f:%.1f:%.1f:%.4f"):format(l, bt, w, h, s)
+	-- (2.9.1) from UIParent's corner, wherever a UI addon put it (KitMod.ScreenOrigin): from the screen's corner the overlay
+	-- lay beside the pill for those players and every click on Request fell on the pill ("One moment - click Request again")
+	local ox, oy = KitMod.ScreenOrigin()
+	local sig = overlaySig(l, bt, w, h, s, ox, oy)
 	local base = math.max(N(ui.win and ui.win:GetFrameLevel()) or 0, N(pill.GetFrameLevel and pill:GetFrameLevel()) or 0)
 	local level = math.min(10000, base + 100) -- (levels stop at 10000)
 	-- over the open world map too (the game raises a map that opens after the overlay was placed)
@@ -382,7 +390,7 @@ local function placeOverlay(b, pill)
 	if b.sig ~= sig then
 		b:SetScale(s)
 		b:ClearAllPoints()
-		b:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l, bt)
+		b:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l - ox / pe, bt - oy / pe)
 		b:SetSize(w, h)
 		b.sig = sig
 		b.movedAt = now()
@@ -402,7 +410,8 @@ local function overPill(b)
 	local w, h = N(pill:GetWidth()), N(pill:GetHeight())
 	local pe, ue = N(pill:GetEffectiveScale()), N(UIParent:GetEffectiveScale())
 	if not (l and bt and w and h and pe and ue) or ue <= 0 then return false end
-	return b.sig == ("%.1f:%.1f:%.1f:%.1f:%.4f"):format(l, bt, w, h, pe / ue)
+	local ox, oy = KitMod.ScreenOrigin()
+	return b.sig == overlaySig(l, bt, w, h, pe / ue, ox, oy)
 end
 
 -- A click on the Request overlay in a fight. The overlay is put away as a fight begins (UI.Window),
@@ -813,14 +822,107 @@ function UI.ArmPlaceRequest(button, place)
 					UI.Toast(BLOCK_TEXT[why] or W.L["Couldn't send the request"], "warn")
 					return
 				end
-				ui.animUntil = 0
-				if UI.SyncSecure then UI.SyncSecure() end
+				UI.RequestMissed() -- (2.9.1) let go of what kept the overlay off, lay it again, keep why
 				UI.Toast(W.L["One moment - click Request again"], "info")
 			end
 		end)
 	end
 	if not inCombat() and UI.SyncSecure then UI.SyncSecure() end
 end
+
+---------------------------------------------------------------------------
+-- (2.9.1) Is the Request overlay where it should be? (/wuber status, and a click that reached the pill itself)
+---------------------------------------------------------------------------
+
+-- the Request pill on the screen now (a driver's card, a place card, an armed Request elsewhere), if any
+local function requestPillShown()
+	local ap = ui.armedPlace
+	if ap and ap.button and ap.button:IsVisible() and not ap.button.inactive then return ap.button end
+	local scr = ui.screens and ui.screens.confirm
+	local p = scr and scr.request
+	if p and p:IsVisible() and not p.inactive then return p end
+	return nil
+end
+
+-- why the overlay is off the pill on purpose now (a word for /wuber status), or nil
+local function holdReason()
+	if modalSheetUp() then return "sheet" end
+	if ui.moving then return "moving" end
+	if ui.splashing then return "splash" end
+	if ui.settingsOpen then return "settings" end
+	if ui.closing then return "closing" end
+	if now() < (N(ui.animUntil) or 0) then return "animating" end
+	return nil
+end
+
+-- UI.RequestButtonState() -> "ready" | "notbuilt" | "combat" | "notplaced", reason | "off", px | "covered", frame name
+function UI.RequestButtonState()
+	local b = secure.request
+	if not b then return "notbuilt" end
+	if inCombat() then return "combat" end
+	local pill = requestPillShown()
+	if not pill then return "ready" end -- (nothing to lie over now: it is laid when a Request button shows)
+	local target = overlayTarget("request")
+	if target ~= pill then return "notplaced", holdReason() or (requestBlock(ui.confirmKey) or "page") end
+	if not b:IsShown() then return "notplaced", "hidden" end
+	local bl, bb, be = N(b:GetLeft()), N(b:GetBottom()), N(b:GetEffectiveScale())
+	local pl, pb, pe = N(pill:GetLeft()), N(pill:GetBottom()), N(pill:GetEffectiveScale())
+	if not (bl and bb and be and pl and pb and pe) then return "notplaced", "nopos" end
+	local off = math.max(math.abs(bl * be - pl * pe), math.abs(bb * be - pb * pe))
+	if off > 2 then return "off", math.floor(off + 0.5) end
+	-- the window raised into the overlay's layer, at or over it: its pill takes the click
+	local win = ui.win
+	if win and win:GetFrameStrata() == b:GetFrameStrata() then
+		local wl = math.max(N(win:GetFrameLevel()) or 0, N(pill:GetFrameLevel()) or 0)
+		if wl >= (N(b:GetFrameLevel()) or 0) then return "covered", (win.GetName and win:GetName()) or "WuberFrame" end
+	end
+	return "ready"
+end
+
+-- the /wuber status line
+function UI.RequestButtonLine()
+	local state, why = UI.RequestButtonState()
+	local line
+	if state == "notbuilt" then
+		line = W.L["Request button: not set up yet."]
+	elseif state == "notplaced" then
+		line = W.Lf("Request button: not placed (%s).", tostring(why))
+	elseif state == "off" then
+		line = W.Lf("Request button: %s px off the button.", tostring(why))
+	elseif state == "covered" then
+		line = W.Lf("Request button: covered by %s.", tostring(why))
+	else
+		line = W.L["Request button: ready."]
+	end
+	local miss = ui.requestMiss
+	if miss and now() - (N(miss.at) or 0) < 600 then
+		line = line .. " " .. W.Lf("Last missed click: %s.", tostring(miss.why))
+	end
+	return line
+end
+
+-- A click reached the Request pill itself, out of combat, for a request that may go: the overlay was not over it. What may be
+-- left over is let go (a drag the game never ended, the splash, an animation), the overlay is laid again (level and place) and
+-- why it was missing is kept for /wuber status. The caller asks for the second click.
+function UI.RequestMissed()
+	local state, why = UI.RequestButtonState()
+	ui.requestMiss = { at = now(), why = state == "ready" and "late" or (why and (state .. " " .. tostring(why)) or state) }
+	W.Crumb("request missed " .. tostring(ui.requestMiss.why))
+	local win = ui.win
+	if ui.moving and win then
+		ui.moving = false
+		pcall(win.StopMovingOrSizing, win)
+		W.Fire("WINDOW_DRAG", false)
+	end
+	if ui.splashing and UI.EndSplash then W.Safe("splash", UI.EndSplash) end
+	ui.animUntil = 0
+	if UI.SyncSecure then UI.SyncSecure() end
+end
+
+-- (2.9.1) the game's interface scale or window size changed: UIParent moved or grew, the overlays follow at once
+local function resync() if not inCombat() and UI.SyncSecure then UI.SyncSecure() end end
+W.On("UI_SCALE_CHANGED", resync)
+W.On("DISPLAY_SIZE_CHANGED", resync)
 
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.BLOCK_TEXT = BLOCK_TEXT

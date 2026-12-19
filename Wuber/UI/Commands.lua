@@ -449,7 +449,15 @@ local function status()
 		say(W.Lf("Your ride: %s, %s with %s.", tostring(r.state), W.PlaceLabel(tostring(r.dest)), W.ShowName(r.driver, "driver")))
 	end
 	local n = W.net
-	say(W.Lf("Messages: %s sent, %s heard, %s failed, %s waiting.", n.sent, n.heard, n.failed, W.QueueLength()))
+	local msgs = W.Lf("Messages: %s sent, %s heard, %s failed, %s waiting.", n.sent, n.heard, n.failed, W.QueueLength())
+	-- (2.9.0) the Request button's secure overlay: ready, or what keeps it off the button (UI.Secure). On the Messages line, so
+	-- /wuber status prints no more lines than 1.0 did (tests/round2.lua)
+	local U = W.UI
+	if type(U) == "table" and type(U.RequestButtonLine) == "function" then
+		local ok, line = pcall(U.RequestButtonLine)
+		if ok and type(line) == "string" and line ~= "" then msgs = msgs .. " " .. line end
+	end
+	say(msgs)
 end
 
 -- /wuber mem: Wuber's own memory usage from the game client.

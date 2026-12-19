@@ -128,7 +128,9 @@ local function tree()
 		sh('cd "' .. d .. '" && git init -q . && git add -A && git -c user.name=t -c user.email=t@t commit -qm base && git branch -q base')
 		sharedGateTree = d
 	else
-		sh('cd "' .. sharedGateTree .. '" && git reset -q --hard base && git clean -qfd && rm -f calls.txt')
+		-- tests/out is ignored, so git clean keeps it: the last test's pass file (pr-checks-pass*.txt) would make the gate look only
+		-- at what changed since that pass, and a commit made in the same second has the same id, so nothing changed (flaky)
+		sh('cd "' .. sharedGateTree .. '" && git reset -q --hard base && git clean -qfd && rm -f calls.txt tests/out/pr-checks-pass*.txt')
 	end
 	return sharedGateTree
 end

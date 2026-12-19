@@ -1047,7 +1047,7 @@ local function rect4(obj, depth)
 	if depth > 60 then return nil end
 	local s = S[obj]
 	local e = effScale(obj)
-	if s.isUIParent then return 0, 0, s.w * e, s.h * e end
+	if s.isUIParent then return s.ox or 0, s.oy or 0, s.w * e, s.h * e end -- (2.9.1) ox/oy: a UI addon moved UIParent off the screen's corner (T.offsetUIParent)
 	if #s.points == 0 then return nil end
 	local left, right, cx, top, bottom, cy
 	for _, p in ipairs(s.points) do
