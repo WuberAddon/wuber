@@ -3021,6 +3021,100 @@ do
 		end })
 end
 
+-- (2.8.2) tests/layout/baller_screens.lua: BALLER MODE's Gold Aviator Shades (baller_stack, tip_baller_shades)
+-- Nothing is sent: the shades are marked on your own key only (W.BallerMark keeps your own key out of WuberDB), and each
+-- row's undo puts back what it changed (your own shades as they were, the emblem preview, the Silver Badge's tip).
+do
+	local function myKey(w)
+		return w.myKey or (type(w.Me) == "function" and type(w.Key) == "function" and w.Key(w.Me())) or nil
+	end
+	local function top(h, size)
+		local up = h and h:IsShown() and tonumber(h.lastUp)
+		return up and (up + size) or nil, up
+	end
+	screen({ id = "baller_stack", side = "rider", noWin = true, wait = 0.6,
+		title = "Over your own head: the VIG gold crown, your Pioneer emblem and the BALLER Gold Aviator Shades, stacked, none covering another",
+		need = gate("BALLER shades over your head (W.Plates.BallerEnsureSelf, W.BallerMark)", function(W)
+			return type(W.Plates) == "table" and type(W.Plates.BallerEnsureSelf) == "function" and type(W.Plates.SelfCrown) == "function"
+				and type(W.Plates.BallerSelf) == "function" and type(W.BallerMark) == "function" and type(W.BallerShadesLine) == "function"
+		end),
+		run = function(w)
+			local me = myKey(w)
+			if not me then return "no key of my own" end
+			if shotStub(w, "IsVig", function(k) return k == me end) == false then return "no shot stub (L.PhotoKit)" end
+			if w.UI and w.UI.state and w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
+			local left = type(w.BallerMarkLeft) == "function" and w.BallerMarkLeft(me) or nil
+			local wall = type(w.WallNow) == "function" and w.WallNow() or nil
+			local E = type(w.Emblem) == "table" and w.Emblem or nil
+			local previewed = false
+			undo(function()
+				if previewed and E and type(E.Preview) == "function" then pcall(E.Preview, false) end
+				if left and wall then pcall(w.BallerMark, me, "2", wall + left) else pcall(w.BallerMark, me, "0") end
+				if type(w.Plates.EnsureSelf) == "function" then pcall(w.Plates.EnsureSelf) end
+				if type(w.Plates.BallerEnsureSelf) == "function" then pcall(w.Plates.BallerEnsureSelf) end
+			end)
+			if type(w.Plates.EnsureSelf) == "function" then w.Plates.EnsureSelf() end
+			if E and type(E.Preview) == "function" then
+				E.Preview(true)
+				previewed = true
+			end
+			w.BallerMark(me, "2")
+			w.Plates.BallerEnsureSelf()
+			return true
+		end,
+		post = function(w)
+			local crown = w.Plates.SelfCrown()
+			local e = type(w.Emblem) == "table" and type(w.Emblem.SelfHolder) == "function" and w.Emblem.SelfHolder() or nil
+			local shades = w.Plates.BallerSelf()
+			if not (crown and crown:IsShown()) then return "the crown does not show" end
+			if not (shades and shades:IsShown()) then return "the shades do not show" end
+			local crownTop = top(crown, 46)
+			local eTop, eUp = top(e, e and tonumber(e.stackSize) or 0)
+			local _, sUp = top(shades, 44)
+			if not (crownTop and sUp) then return "the crown or the shades have no place over your head" end
+			if eUp and eUp < crownTop then return ("the emblem (%s) overlaps the crown (top %s)"):format(eUp, crownTop) end
+			if sUp < crownTop then return ("the shades (%s) overlap the crown (top %s)"):format(sUp, crownTop) end
+			if eTop and sUp < eTop then return ("the shades (%s) overlap the emblem (top %s)"):format(sUp, eTop) end
+			return true
+		end })
+
+	local function tipHide(w)
+		local T = type(w) == "table" and w.Theme
+		if type(T) == "table" and type(T.TipHide) == "function" then pcall(T.TipHide) end
+	end
+	screen({ id = "tip_baller_shades", side = "rider",
+		title = "Trips: the Silver Badge's tooltip says how long the Gold Aviator Shades still last",
+		need = gate("the Silver Badge's tip (W.BallerShadesLine, the tour's trips)", function(W)
+			return type(W.BallerShadesLine) == "function" and type(W.Theme) == "table" and type(W.Theme.RefreshTip) == "function"
+				and type(W.Theme.TipOwner) == "function" and haveTour("trips")
+		end),
+		run = function(w, view)
+			local wall = type(w.WallNow) == "function" and w.WallNow() or 0
+			if shotStub(w.db, "ballerBadge", w.db.ballerBadge or 1) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(w.db, "ballerShadesUntil", wall + 2 * 86400 + 14 * 3600 + 30)
+			undo(tipHide)
+			local r = runOf("trips")(w, view)
+			if r ~= true then return r end
+			if type(w.UI.Refresh) == "function" then w.UI.Refresh(true) end
+			return true
+		end,
+		post = function(w)
+			local bb = w.UI.trips and w.UI.trips.level and w.UI.trips.level.ballerBadge
+			if not (bb and bb:IsVisible()) then return "the Silver Badge does not show" end
+			bb.wuberTipShown = true
+			w.Theme.RefreshTip(bb)
+			if w.Theme.TipOwner() ~= bb then return "the tip did not show" end
+			return true
+		end,
+		afterShot = function() tipHide(L.W()) end,
+		hide = function()
+			tipHide(L.W())
+			local b = tourScreen("trips")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
+end
+
+
 ---------------------------------------------------------------------------
 -- tests/layout/empty_ride_screens.lua: 2.6.3 step 10a (home_empty_seen0/1/3)
 ---------------------------------------------------------------------------

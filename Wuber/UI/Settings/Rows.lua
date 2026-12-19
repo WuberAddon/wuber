@@ -110,6 +110,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Big button size"]] = W.L["scale size bigger smaller fit window"],
 	[W.L["Lock the big button"]] = W.L["lock big button position move reset middle centre center place"],
 	[W.L["Big button on screen"]] = W.L["show big button keep closed always waiting only in wuber"],
+	[W.L["Alerts in battlegrounds"]] = W.L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"], -- (2.8.2)
 	[W.L["Alert character"]] = W.L["bell alert alt multibox account test forget crew"],
 	[W.L["This is my alert window"]] = W.L["bell alert alt multibox account window crew own driver"],
 	[W.L["Show ride passphrase"]] = W.L["password code word secret phrase"], -- round 9 (D)
@@ -954,6 +955,14 @@ local function ridersWaitingRow(parent, y)
 		function(on) set("ridersWaiting", on and true or false) end)
 end
 
+-- (2.8.2) news inside a battleground (W.NewsHeldInside); off by default
+local function bgAlertsRow(parent, y)
+	return toggleRow(parent, y, "bgAlerts", W.L["Alerts in battlegrounds"], "",
+		W.L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."], -- Tip
+		function() return db().bgAlerts == true end,
+		function(on) set("bgAlerts", on and true or nil) end)
+end
+
 local function keyRow(parent, y)
 	local r
 	local tip = W.L["Press this key to click the big button, also with Wuber closed. Click Set, then press the key. Clear removes it."]
@@ -1030,7 +1039,7 @@ local function keyRow(parent, y)
 	T.Tip(clear, W.L["Clear"], W.L["No key for the big button."])
 	st.keyRow = r
 	st.controls["drive.key"] = set
-	return ridersWaitingRow(parent, y)
+	return bgAlertsRow(parent, ridersWaitingRow(parent, y))
 end
 
 local function buildDriving(drive, dy)

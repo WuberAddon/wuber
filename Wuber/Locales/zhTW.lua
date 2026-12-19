@@ -4797,6 +4797,9 @@ L["Show shades on other players"] = "顯示其他玩家的墨鏡"
 L["Gold Aviator Shades over other players' heads."] = "其他玩家頭頂的金色飛行員墨鏡。"
 L["Shows the Gold Aviator Shades over other players who went BALLER MODE. Needs friendly nameplates on. Hidden in combat and inside instances."] = "在開啟過土豪模式的其他玩家頭頂顯示金色飛行員墨鏡。需要開啟友方名條。戰鬥中和副本內隱藏。"
 L["Gold Aviator Shades: %s left"] = "金色飛行員墨鏡：剩餘 %s"
+L["Alerts in battlegrounds"] = "戰場中的提醒"
+L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "關：Wuber 在所有地城、團隊副本、戰場和競技場中都不推送消息。開：僅在戰場中，你仍會像在野外一樣聽到和看到乘客與可能的買家。彈窗會等你的戰鬥結束後再出現。競技場、地城和團隊副本仍保持安靜，Wuber 也絕不會在戰場中替你邀請或密語任何人。"
+L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "戰場 bg pvp 戰歌峽谷 阿拉希 奧特蘭克 提醒 聲音 彈窗 消息 副本"
 
 -- (2.9.0) GLOW UP: riders' tips light up their driver (the six names stay English)
 L["GLOW UP"] = "GLOW UP"

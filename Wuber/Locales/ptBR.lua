@@ -4805,6 +4805,9 @@ L["Show shades on other players"] = "Mostrar óculos em outros jogadores"
 L["Gold Aviator Shades over other players' heads."] = "Óculos de Aviador Dourados sobre a cabeça de outros jogadores."
 L["Shows the Gold Aviator Shades over other players who went BALLER MODE. Needs friendly nameplates on. Hidden in combat and inside instances."] = "Mostra os Óculos de Aviador Dourados sobre outros jogadores que usaram o MODO BALLER. Precisa das placas de nome amigáveis ativadas. Ocultos em combate e dentro de instâncias."
 L["Gold Aviator Shades: %s left"] = "Óculos de Aviador Dourados: faltam %s"
+L["Alerts in battlegrounds"] = "Alertas em campos de batalha"
+L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."] = "Desligado: o Wuber guarda silêncio sobre as novidades em toda masmorra, raide, campo de batalha e arena. Ligado: só dentro de um campo de batalha, você continua ouvindo e vendo passageiros e possíveis compradores, como no mundo aberto. As janelas esperam o seu combate terminar. Arenas, masmorras e raides continuam em silêncio, e o Wuber nunca convida nem sussurra ninguém por você em um campo de batalha."
+L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"] = "campo de batalha bg jxj pvp ravina brado guerreiro arathi alterac alertas sons janelas novidades instância"
 
 -- (2.9.0) GLOW UP: riders' tips light up their driver (the six names stay English)
 L["GLOW UP"] = "GLOW UP"
