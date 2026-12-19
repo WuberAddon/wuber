@@ -189,10 +189,11 @@ local function ensure(id)
 end
 
 -- T.THEMES[id] builds a skin on its first lookup (and finds it again after a language change refills the table)
-if type(T.THEMES) == "table" and getmetatable(T.THEMES) == nil then
+-- (T.THEMES is W.LWords' plain table: no metatable of its own)
+if type(T.THEMES) == "table" then
 	setmetatable(T.THEMES, { __index = function(t, k)
 		local e = ensure(k)
-		if e then rawset(t, k, e) end
+		if e then t[k] = e end -- (no __newindex: a plain store)
 		return e
 	end })
 end
