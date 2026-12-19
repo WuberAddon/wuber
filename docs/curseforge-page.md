@@ -1,6 +1,6 @@
 # CurseForge page text
 
-The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.8.0.md`.
+The text of Wuber's CurseForge description, as a plain file so it can be reviewed in a pull request. The HTML to paste into the CurseForge editor (Source view) is `release/curseforge-page.html`; keep the two in step. The text for the changelog box is in `docs/release-notes-2.9.0.md`.
 
 Rules for this page: never describe Wuber's price and never call Wuber free (only the separate OpenMap addon is free); every claim must match the current release and the code; features listed under "Not yet tried in the real game" in the release notes are not promoted here; the pictures are uploaded on the project's Images tab and are retaken for each release.
 
@@ -17,9 +17,9 @@ Warlock summon service and summoning portals, plus Mage conjured food and water 
 ## Description (paste from here down)
 
 <!-- DESCRIPTION-START -->
-**Wuber 2.8.0 is here**
+**Wuber 2.9.0 is here**
 
-2.8.0 brings Wuber Eats with our gnome courier: food and water from a Mage in a few clicks. New drivers get You Drive, You Decide, a short illustrated setup that asks how Wuber should drive for you. After updating, close the game completely and start it again once. Typing `/reload` is not enough this time, because the update adds new files.
+2.9.0 brings Living Themes (nine optional painted looks), GLOW UP tip stars for drivers, window size choices that fit text at every size, a Christmas Santa hat on 24 and 25 Dec, automatic realm type detection, faster Mage finds in Wuber Eats, clearer Wuber Helper messages, and first-click Request summon on UI packs, ultrawide and multi-monitor setups. After updating, close the game completely and start it again once. Typing `/reload` is not enough this time, because the update adds new files.
 
 **Never type "WTB summon" again.**
 
@@ -82,6 +82,26 @@ Tip: put "[Wuber]" in your trade chat adverts so Wuber users can spot you.
 Wuber never casts, trades or touches your gold: every cast and trade is your own click, Wuber just lines it up. Auto mode only invites riders who book through Wuber or whose whisper clearly asks for a ride. By default the only chat line Wuber sends by itself is one whisper back to someone asking for a summon in public chat (switch it off in Settings, Driving); the greeting and reminder messages only send on their own if you turn them on.
 
 [Watch: does it spam chat? (short video)](https://youtu.be/U18VfGPC3Aw)
+
+## New in 2.9.0
+
+2.9.0 brings Living Themes with painted art, GLOW UP tip stars for drivers, window size choices that keep every word readable at any size, a Christmas Santa hat on 24 and 25 Dec, automatic realm type detection, faster Mage finds in Wuber Eats, clearer Wuber Helper messages, and a first-click Request summon fix.
+
+**Upgrading to 2.9.0:** After updating, close the game completely and start it again once. Typing `/reload` is not enough this time, because the update adds new addon files.
+
+**Look and feel**
+
+- **Living Themes:** Pick from nine optional looks in **Settings, This window** (Arcane Plasma, Fel Fire, Liquid Gold, Molten, Frost, Shadow, Daylight Deluxe, Midnight Neon, and Colourblind-Safe), each with a live animated mini preview. Every theme keeps the same rounded phone shape, buttons and clean tab bar, adding a soft glowing 2 px edge inside the screen and painted art in the empty spaces (the map above Where to?, the Drive header and the space under the last card), plus a particle level (Off, Low, Medium, High) and a colourblind-safe palette switch. Try `/wuber theme test` for a 20-second showcase or `/wuber theme setup` for the one-screen chooser. Nothing changes until you pick a theme, text always sits on readable panels (Daylight Deluxe included), and Reduce motion or particles Off keeps everything still.
+- **GLOW UP:** Riders' tips of 10% or more now light up their driver (a BALLER MODE tip adds three bars and at least one whole tier). Four tiers — **LIT** (1), **GLOWING** (3), **BLAZING** (6) and **SUPERNOVA** (10) — start with five gold stars over the driver's head and build up to SUPERNOVA, with tier-ups visible to everyone nearby with Wuber 2.9.0. Bars never fade below SUPERNOVA; SUPERNOVA lasts 60 minutes (each tipped ride adds 10 more, up to 2 hours) before cooling back to BLAZING. Drivers see their tier (and SUPERNOVA's minutes left) on a console chip with the ten bars in its tooltip; no-tip rides are never mentioned. Two switches in **Settings, Riding** (both on by default) control it: "Show my GLOW UP" and "Show GLOW UP on other players". Reduce motion holds the stars and effects still.
+- **Window size choice:** The first time you open Wuber (and once for existing players; never during a ride or a fight), a small card beside the window asks how big it should be: **Small**, **Medium**, **Large** or **Fit my screen**. New players start at 100% (Medium), and any size you already saved is kept. Change it any time from the new **Size** row in **Settings, This window** (above the Window size slider), and drivers can also pick **Small**, **Medium** or **Large** (with **Reset**) for the driving window in the same card or in **Settings, Driving**. Whatever size you pick, text now fits cleanly in all nine languages without being cut off or overlapping.
+- **Christmas Santa hat (24–25 Dec):** On Christmas Eve and Christmas Day (24 and 25 Dec), everyone with Wuber wears a Santa hat over their head. It stacks neatly above BALLER MODE shades and pauses other head badges during those two days. Turn it off in **Settings, Sound and effects** ("Christmas hat", on by default) or toggle it with `/wuber xmas`.
+
+**Booking, discovery and Wuber Eats**
+
+- **First-click Request summon:** Request summon works on the first click for players with a UI pack, ultrawide or multi-monitor setup, and `/wuber status` says whether the Request button is ready.
+- **Realm type learned by itself:** Wuber now works out your server's realm type automatically from the Wuber Helper's server list, from 3 or more other Wuber players on the same server, or from the realm type you picked in the Helper, so there is nothing to set up. If nothing knows it yet, one small card asks once with one tap. Your own pick in Settings always wins, and a learned type is never passed on to other players.
+- **Wuber Eats finds Mages faster:** When you are low on food or water (sitting down to eat or drink, or health or mana under half with nothing to eat or drink in your bags), Wuber now listens quietly for delivering Mages even while its window is shut (sending nothing while it listens, never in a fight, dungeon or raid). Opening Wuber Eats asks once (at most once a minute) so delivering Mages show within seconds instead of up to a minute.
+- **Clearer Wuber Helper messages:** When the Wuber Helper is installed but has no character ticked (or no list fetched yet), the signal bars now show amber instead of red, tell you how to fix it (open the Helper from its icon by the clock, tick this character, then type `/reload`), and open the help page instead of the download link when tapped.
 
 ## New in 2.8.0
 
@@ -316,7 +336,7 @@ Wuber is open source under the GNU GPL-3.0 licence (releases before 2.4.4 were M
 
 ## Good to know
 
-- **Upgrading to 2.8.0:** replace the folder, then exit the game completely and start it again (new addon files were added).
+- **Upgrading to 2.9.0:** replace the folder, then exit the game completely and start it again once. A `/reload` is not enough, because this update adds new addon files.
 - **Chat channels:** Wuber uses at most two free chat channel slots and never leaves a channel of yours. For the fastest updates, keep 3 free.
 - In a raid or boss fight the game can refuse Wuber's hidden messages, so Wuber holds them until after, and a driver can pop up a little late.
 - Found a bug? Settings, "Report a bug", or leave a comment. Whisper Anita Lift in game if you see me about.
