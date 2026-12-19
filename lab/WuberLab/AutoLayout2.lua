@@ -1,6 +1,6 @@
 -- Wuber Lab (developer only, never ship): AutoLayout2.lua, the second half of the Auto check's rows for the layout check's
 -- screens (see AutoLayout.lua for what they are and how they differ from the layout check's copies): the scenes of
--- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, weekly_screens.lua, eats_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, clickers_tab_screens.lua, dec_n_screens.lua, left_early_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua, gf_b2/gf_d_screens.lua, stow_screens.lua and hide_names_screens.lua,
+-- tests/layout/sheet_states.lua, gf_b1_screens.lua, f3_j_screens.lua, weekly_screens.lua, eats_screens.lua, clickers_offline_screens.lua, rider_wait_screens.lua, clickers_tab_screens.lua, dec_n_screens.lua, left_early_screens.lua, toast_fit_screens.lua, dec_r_screens.lua, rem_screens.lua, d4_d_screens.lua, gf_b2/gf_d_screens.lua, stow_screens.lua, hide_names_screens.lua and tutorial_screens.lua,
 -- then pay_part (extra_screens.lua's; LAST on purpose: it leaves a ride under way, and a row after it that needs none, the tip
 -- card, would be skipped). lab/AUTO-COVERAGE.md has the table of ids.
 --
@@ -4430,6 +4430,60 @@ for _, sc in ipairs({
 			local b = tourScreen("home")
 			if b and type(b.hide) == "function" then pcall(b.hide) end
 		end })
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/tutorial_screens.lua: 2.9.0, the First Ride Tutorial's cards (step cards, the practice card, the celebration)
+---------------------------------------------------------------------------
+
+do
+	-- the player's own tutorial progress (W.db.tutorial) is a shot stub, so a row never resets it; the cards are hidden by KIT.undo
+	local function fresh(path)
+		return { done = false, skipped = false, path = path, step = 1, practice = false, celebrated = false }
+	end
+	local function stopTutorial()
+		local W = L.W()
+		local tut = W and W.UI and W.UI.Tutorial
+		if type(tut) == "table" and type(tut.Stop) == "function" then pcall(tut.Stop) end
+	end
+	local function haveTutorial(W)
+		local tut = type(W.UI) == "table" and W.UI.Tutorial
+		return type(tut) == "table" and type(tut.Replay) == "function" and type(tut.Start) == "function"
+	end
+	for _, sc in ipairs({
+		{ "home_tutorial_rider_1", "rider", "home", "rider", 1, "First Ride Tutorial: Rider step 1 card, ring, and pointer on Home" },
+		{ "home_tutorial_practice", "rider", "home", "practice", nil, "First Ride Tutorial: Practice driver card on Home" },
+		{ "home_tutorial_eats_1", "rider", "home", "eats", 1, "First Ride Tutorial: Mage Eats step 1 card" },
+		{ "home_tutorial_celebrate", "rider", "home", "celebrate", nil, "First Ride Tutorial: First ride celebration card" },
+		{ "home_tutorial_rider_4", "rider", "home", "rider", 4, "First Ride Tutorial: Rider step 4 card (trade the driver)" },
+		{ "console_tutorial_driver_1", "driver", "console_closed", "driver", 1, "First Ride Tutorial: Warlock Driver step 1 card on Drive tab" },
+		{ "console_tutorial_driver_4", "driver", "console_closed", "driver", 4, "First Ride Tutorial: Warlock Driver step 4 card (cast the summon), no ring on the secure button" },
+	}) do
+		local id, side, base, what, step, title = sc[1], sc[2], sc[3], sc[4], sc[5], sc[6]
+		screen({ id = id, side = side, title = title,
+			need = gate("the First Ride Tutorial (UI.Tutorial, the tour's " .. base .. ")", function(W)
+				return haveTutorial(W) and haveTour(base)
+			end),
+			run = function(w)
+				local r = runOf(base)(w)
+				if r ~= true then return r end
+				local path = (what == "driver" or what == "eats") and what or "rider"
+				if shotStub(w.db, "tutorial", fresh(path)) == false then return "no shot stub (L.PhotoKit)" end
+				undo(stopTutorial)
+				local tut = w.UI.Tutorial
+				if what == "practice" then
+					tut.StartPractice()
+				elseif what == "celebrate" then
+					local ov = w.Mod("UI.Tutorial.Overlay")
+					if not (ov and ov.ShowCelebrate(function() ov.HideAll() end)) then return "the tutorial celebration card did not show" end
+				else
+					tut.Replay(path)
+					if step and step > 1 and not tut.Start(path, step) then return "the tutorial step card did not show" end
+				end
+				return true
+			end,
+			hide = stopTutorial })
+	end
 end
 
 ---------------------------------------------------------------------------

@@ -1,12 +1,12 @@
 -- Layout scenes for the First Ride Tutorial (UI.Tutorial.{Data,Practice,Overlay,Core}).
 -- Installed by tests/layout/extra_screens.lua at its end.
---   tutorial_rider_1        Home open with Rider step 1 card, ring, and pointer
---   tutorial_rider_practice Home open with Practice driver card visible
---   tutorial_driver_1       Drive tab open with Warlock Driver step 1 card
---   tutorial_eats_1         Eats step 1 card
---   tutorial_celebrate      First ride celebration card visible
---   tutorial_rider_4        Rider step 4 card (the longest rider text)
---   tutorial_driver_4       Driver step 4 card (secure summon button: words only, no ring)
+--   home_tutorial_rider_1        Home open with Rider step 1 card, ring, and pointer
+--   home_tutorial_practice Home open with Practice driver card visible
+--   console_tutorial_driver_1       Drive tab open with Warlock Driver step 1 card
+--   home_tutorial_eats_1         Eats step 1 card
+--   home_tutorial_celebrate      First ride celebration card visible
+--   home_tutorial_rider_4        Rider step 4 card (the longest rider text)
+--   console_tutorial_driver_4       Driver step 4 card (secure summon button: words only, no ring)
 local X = {}
 
 local function mod(W, name)
@@ -91,7 +91,7 @@ function X.install(L, W)
 	end
 
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
-		id = "tutorial_rider_1",
+		id = "home_tutorial_rider_1",
 		side = "rider",
 		title = "First Ride Tutorial: Rider step 1 card, ring, and pointer on Home",
 		run = function(w)
@@ -101,10 +101,10 @@ function X.install(L, W)
 		end,
 		hide = function(w) hideAll(w) end,
 	}
-	added[#added + 1] = "tutorial_rider_1"
+	added[#added + 1] = "home_tutorial_rider_1"
 
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
-		id = "tutorial_rider_practice",
+		id = "home_tutorial_practice",
 		side = "rider",
 		title = "First Ride Tutorial: Practice driver card on Home",
 		run = function(w)
@@ -115,26 +115,10 @@ function X.install(L, W)
 		end,
 		hide = function(w) hideAll(w) end,
 	}
-	added[#added + 1] = "tutorial_rider_practice"
+	added[#added + 1] = "home_tutorial_practice"
 
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
-		id = "tutorial_driver_1",
-		side = "driver",
-		title = "First Ride Tutorial: Warlock Driver step 1 card on Drive tab",
-		run = function(w)
-			local c = w.Char()
-			c.place = c.place or "Orgrimmar"
-			c.price = c.price or 5000
-			openDrive(w)
-			w.UI.Tutorial.Replay("driver")
-			return true
-		end,
-		hide = function(w) hideAll(w) end,
-	}
-	added[#added + 1] = "tutorial_driver_1"
-
-	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
-		id = "tutorial_eats_1",
+		id = "home_tutorial_eats_1",
 		side = "rider",
 		title = "First Ride Tutorial: Mage Eats step 1 card",
 		run = function(w)
@@ -144,10 +128,10 @@ function X.install(L, W)
 		end,
 		hide = function(w) hideAll(w) end,
 	}
-	added[#added + 1] = "tutorial_eats_1"
+	added[#added + 1] = "home_tutorial_eats_1"
 
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
-		id = "tutorial_celebrate",
+		id = "home_tutorial_celebrate",
 		side = "rider",
 		title = "First Ride Tutorial: First ride celebration card",
 		run = function(w)
@@ -161,12 +145,12 @@ function X.install(L, W)
 		end,
 		hide = function(w) hideAll(w) end,
 	}
-	added[#added + 1] = "tutorial_celebrate"
+	added[#added + 1] = "home_tutorial_celebrate"
 
 	-- (2.9.0 review) the longest step texts: rider step 4 (the trade line) and driver step 4 (the secure summon button:
 	-- the card points with words only, no ring)
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
-		id = "tutorial_rider_4",
+		id = "home_tutorial_rider_4",
 		side = "rider",
 		title = "First Ride Tutorial: Rider step 4 card (trade the driver)",
 		run = function(w)
@@ -177,10 +161,27 @@ function X.install(L, W)
 		end,
 		hide = function(w) hideAll(w) end,
 	}
-	added[#added + 1] = "tutorial_rider_4"
+	added[#added + 1] = "home_tutorial_rider_4"
+
+	-- the Drive tab scenes last (a console_ id puts them in the button gates' console group; the gate walk never calls hide)
+	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
+		id = "console_tutorial_driver_1",
+		side = "driver",
+		title = "First Ride Tutorial: Warlock Driver step 1 card on Drive tab",
+		run = function(w)
+			local c = w.Char()
+			c.place = c.place or "Orgrimmar"
+			c.price = c.price or 5000
+			openDrive(w)
+			w.UI.Tutorial.Replay("driver")
+			return true
+		end,
+		hide = function(w) hideAll(w) end,
+	}
+	added[#added + 1] = "console_tutorial_driver_1"
 
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
-		id = "tutorial_driver_4",
+		id = "console_tutorial_driver_4",
 		side = "driver",
 		title = "First Ride Tutorial: Warlock Driver step 4 card (cast the summon), no ring on the secure button",
 		run = function(w)
@@ -194,7 +195,7 @@ function X.install(L, W)
 		end,
 		hide = function(w) hideAll(w) end,
 	}
-	added[#added + 1] = "tutorial_driver_4"
+	added[#added + 1] = "console_tutorial_driver_4"
 
 	return added
 end
