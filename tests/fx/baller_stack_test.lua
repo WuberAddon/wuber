@@ -343,3 +343,168 @@ test("baller shades: the time left in a German client's own words", function()
 	w:setLocale(nil)
 	T.clean(w)
 end)
+
+-- the second PC's review of the shades (three findings), each proved here first
+test("baller shades: undoing BALLER on a new ride keeps the shades of an earlier paid ride", function()
+	local w = T.newWorld()
+	local driver = T.driver(w, BOB, { dest = "Undercity", price = 5000 })
+	local rider = T.rider(w, TESTCHAR)
+	local obs = T.rider(w, "Observer")
+	T.settle(w)
+	local RW, DW, OW = rider.W, driver.W, obs.W
+	local DR = DW.Drive
+
+	-- the shades of an earlier paid BALLER ride, 1000 s left, told to the channel
+	RW.db.ballerShadesUntil, RW.db.ballerShadesRide = RW.WallNow() + 1000, "old1"
+	ok(RW.BallerAnnounce(), "told to the channel")
+	w:advance(0.5)
+	ok(OW.BallerMarked(TESTCHAR), "the onlooker sees the earlier shades")
+	local c = { name = TESTCHAR, key = DW.Key(TESTCHAR), state = "arrived", price = 5000, paid = 0, at = DW.Now(), source = "wuber", wuberRide = "stk1" }
+	DR.customers[c.key] = c -- (after the wait: the driver drops a stand-in row it has no ride for)
+
+	-- a new ride: BALLER pressed, then undone before the trade
+	setupArrivedRide(rider, BOB, 5000)
+	RW.SetBaller(true)
+	w:advance(0.5)
+	eq(c.baller, true, "the driver's row says BALLER")
+	RW.SetBaller(false)
+	w:advance(0.5)
+	eq(c.baller, nil, "undone: the driver's row is cleared")
+	ok(RW.Plates.BallerSelf() ~= nil, "undone: your earlier shades stay over your head")
+	ok(RW.BallerMarked(TESTCHAR), "undone: your own mark stays")
+	local oLeft = OW.BallerMarkLeft(TESTCHAR)
+	ok(oLeft and oLeft > 900 and oLeft <= 1000, "undone: the onlooker still sees them with the time left: " .. tostring(oLeft))
+	ok(DW.BallerMarked(TESTCHAR), "undone: the driver still sees them")
+
+	-- the ride ends unpaid with BALLER on: the same
+	RW.SetBaller(true)
+	w:advance(0.5)
+	RW.EndRide("rider")
+	w:advance(0.5)
+	ok(RW.Plates.BallerSelf() ~= nil, "ended unpaid: your earlier shades stay")
+	ok(OW.BallerMarked(TESTCHAR), "ended unpaid: the onlooker still sees them")
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+end)
+
+test("baller shades: with Show my BALLER shades off nobody else sees or keeps them, the driver still gets the tip", function()
+	local w = T.newWorld()
+	local driver = T.driver(w, BOB, { dest = "Undercity", price = 5000 })
+	local rider = T.rider(w, TESTCHAR)
+	local obs = T.rider(w, "Observer")
+	T.settle(w)
+	local RW, DW, OW = rider.W, driver.W, obs.W
+	local DR = DW.Drive
+	local key = DW.Key(TESTCHAR)
+	local c = { name = TESTCHAR, key = key, state = "arrived", price = 5000, paid = 0, at = DW.Now(), source = "wuber", wuberRide = "stk1" }
+	DR.customers[c.key] = c
+	RW.db.ballerShades = false
+
+	setupArrivedRide(rider, BOB, 5000)
+	RW.SetBaller(true)
+	w:advance(0.5)
+	eq(c.baller, true, "the driver's row still says BALLER (+5g)")
+	eq(DW.BallerMarked(TESTCHAR), false, "off: the driver sees no shades during the ride")
+	eq(OW.BallerMarked(TESTCHAR), false, "off: the onlooker sees none")
+
+	payTrade(w, rider, 5000 + RW.BALLER_TIP)
+	eq(RW.HasBallerBadge(), true, "paid BALLER ride")
+	ok(RW.BallerShadesLeft() ~= nil, "the 3 days are still saved (on again: they show)")
+	eq(c.baller, true, "the driver's row keeps the tip")
+	eq(DW.BallerMarked(TESTCHAR), false, "off: the driver sees no shades after the trade")
+	eq(DW.db.ballerHeard and DW.db.ballerHeard[key] or nil, nil, "off: the driver keeps nothing for 3 days")
+	eq(OW.BallerMarked(TESTCHAR), false, "off: the onlooker sees none after the trade")
+	eq(RW.Plates.BallerSelf(), nil, "off: none over your own head")
+
+	-- a 2.8.2 driver who saw them before the owner hid them: the hidden "1" clears them
+	DW.BallerMark(TESTCHAR, "2")
+	local RM = DW.Mod("Net.Rides")
+	RM.heardBaller(nil, TESTCHAR, TESTCHAR, { "stk1", "1", "0" })
+	eq(DW.BallerMarked(TESTCHAR), false, "a hidden 1 clears the shades")
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+end)
+
+test("baller shades: combat stops your own shades' ticker; ended or switched off in combat, they do not come back", function()
+	local w = T.newWorld()
+	local rider = T.rider(w, TESTCHAR)
+	T.settle(w)
+	local W, P = rider.W, rider.W.Plates
+	local me = W.myKey or W.Key(TESTCHAR)
+
+	W.db.ballerShadesUntil = W.WallNow() + 1000
+	W.BallerMark(me, "4", W.WallNow() + 1000)
+	ok(P.BallerSelf() ~= nil, "your shades show")
+	eq(P.BallerSelfTicking(), true, "their ticker runs")
+
+	rider.combat = true
+	rider:fire("PLAYER_REGEN_DISABLED")
+	eq(P.BallerSelf(), nil, "hidden in combat")
+	eq(P.BallerSelfTicking(), false, "combat stops the ticker")
+	rider.combat = false
+	rider:fire("PLAYER_REGEN_ENABLED")
+	ok(P.BallerSelf() ~= nil, "back after combat")
+	eq(P.BallerSelfTicking(), true, "the ticker runs again")
+
+	-- they end during a fight: not back after it, no ticker
+	rider.combat = true
+	rider:fire("PLAYER_REGEN_DISABLED")
+	w.realShift = (w.realShift or 0) + 1100
+	P.BallerSweep()
+	P.BallerEnsureSelf()
+	rider.combat = false
+	rider:fire("PLAYER_REGEN_ENABLED")
+	eq(P.BallerSelf(), nil, "ended in combat: not back")
+	eq(P.BallerSelfTicking(), false, "ended in combat: no ticker")
+
+	-- switched off during a fight: not back after it
+	W.db.ballerShadesUntil = W.WallNow() + 1000
+	W.BallerMark(me, "4", W.WallNow() + 1000)
+	ok(P.BallerSelf() ~= nil, "new shades show")
+	rider.combat = true
+	rider:fire("PLAYER_REGEN_DISABLED")
+	W.db.ballerShades = false
+	W.Fire("SETTINGS", "ballerShades")
+	rider.combat = false
+	rider:fire("PLAYER_REGEN_ENABLED")
+	eq(P.BallerSelf(), nil, "off in combat: not back")
+	eq(P.BallerSelfTicking(), false, "off in combat: no ticker")
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+end)
+
+test("baller shades: the channel reminder is polite (not in combat, an instance or while this account cannot send)", function()
+	local w = T.newWorld()
+	local rider = T.rider(w, TESTCHAR)
+	local obs = T.rider(w, "Observer")
+	T.settle(w)
+	local RW, OW = rider.W, obs.W
+	RW.db.ballerShadesUntil, RW.db.ballerShadesRide = RW.WallNow() + 1000, "old1"
+
+	rider.combat = true
+	eq(RW.BallerAnnounce(), false, "in combat: not sent")
+	ok(RW.Plates.BallerSelf() == nil, "in combat: nothing drawn over your head either")
+	rider.combat = false
+
+	local oldInst = RW.InInstance
+	RW.InInstance = function() return true end -- stub: W.InInstance reads IsInInstance; the fake game has no instance to walk into
+	eq(RW.BallerAnnounce(), false, "in an instance: not sent")
+	RW.InInstance = oldInst
+
+	RW.net.cantSend = true
+	eq(RW.BallerAnnounce(), false, "while this account cannot send: not sent")
+	RW.net.cantSend = false
+	w:advance(0.5)
+	eq(OW.BallerMarked(TESTCHAR), false, "nothing reached the onlooker")
+
+	ok(RW.BallerAnnounce(), "out of combat, outside, able to send: sent")
+	w:advance(0.5)
+	ok(OW.BallerMarked(TESTCHAR), "the onlooker has them")
+	RW.db.ballerShades = false
+	eq(RW.BallerAnnounce(), false, "setting off: not sent")
+	RW.db.ballerShades = nil
+	RW.db.ballerShadesUntil = RW.WallNow() - 1
+	eq(RW.BallerAnnounce(), false, "shades over: not sent")
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+end)

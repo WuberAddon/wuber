@@ -2,7 +2,7 @@
 -- Purpose: crowns and badges over heads, and the mouse-over tooltip line (was Nameplates.lua).
 -- API: W.Plates (2.6.5: P.CastPortalOn, P.CastPortalOff, P.CastPortalUpdate, P.CastPortal: the warlock's portal;
 --   P.BeamOn, P.BeamOff, P.Beam: the rider beamed up; 2.8.1/2.8.2 BALLER MODE: W.BallerMark, W.BallerMarked,
---   W.BallerMarkLeft, P.BallerSweep, P.BallerEnsureSelf, P.BallerSelf, P.BallerRestore, P.MarkTop, P.StackBottom,
+--   W.BallerMarkLeft, P.BallerSweep, P.BallerEnsureSelf, P.BallerSelf, P.BallerSelfTicking, P.BallerRestore, P.MarkTop, P.StackBottom,
 --   P.SelfShadesUp: the Gold Aviator Shades and the one over-head stack)
 -- Internals: hook slot emblem (set by FX.Emblem: the Pioneers' emblems follow the same plates)
 -- Uses: Theme.Widgets
@@ -1202,7 +1202,7 @@ end
 function P.BallerEnsureSelf()
 	local myK = myKeyNow()
 	if not myK or not ownWanted() or W.InCombat() or W.InInstance() or not W.BallerMarked(myK) then
-		if ballerSelf and ballerSelf:IsShown() then hideSelfShades() end
+		if (ballerSelf and ballerSelf:IsShown()) or ballerSelfTicker then hideSelfShades() end
 		return false
 	end
 	if not ballerSelf then
@@ -1219,6 +1219,7 @@ function P.BallerEnsureSelf()
 	return true
 end
 P.BallerSelf = function() return (ballerSelf and ballerSelf:IsShown()) and ballerSelf or nil end
+P.BallerSelfTicking = function() return ballerSelfTicker ~= nil end -- (tests: the 0.2 s placer runs only while they show)
 
 ---------------------------------------------------------------------------
 -- The sweep, the marks and the saved heard ones
@@ -1228,7 +1229,7 @@ function P.BallerSweep()
 	if W.InCombat() then return end
 	-- nobody BALLER and nothing held: nothing to look at (no plate, no unit read)
 	if ballerCount <= 0 and next(ballerActive) == nil then
-		if ballerSelf and ballerSelf:IsShown() then hideSelfShades() end
+		if (ballerSelf and ballerSelf:IsShown()) or ballerSelfTicker then hideSelfShades() end
 		return
 	end
 	local t = ballerWall()
@@ -1359,7 +1360,7 @@ W.On("PLAYER_REGEN_DISABLED", function()
 	if cast.holder and cast.holder:IsShown() then cast.holder:Hide() cast.unit = nil end -- our own frame only
 	if beamP.holder and beamP.holder:IsShown() then beamP.holder:Hide() beamP.run = nil end -- (released after combat)
 	for _, h in pairs(ballerByUnit) do if h:IsShown() then h:Hide() end end
-	if ballerSelf and ballerSelf:IsShown() then ballerSelf:Hide() end -- (shown again after the fight)
+	hideSelfShades() -- (the ticker stops too; PLAYER_REGEN_ENABLED looks again: gone or switched off meanwhile = not back)
 	ballerSparkleStop()
 end)
 W.On("PLAYER_REGEN_ENABLED", function()
