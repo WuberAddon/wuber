@@ -14,7 +14,7 @@ local function counting(driver)
 	if NP and getPlate then NP.GetNamePlateForUnit = function(...) n.plate = n.plate + 1 return getPlate(...) end end
 	local W = driver.W
 	local un, isP = W.UnitName, env.UnitIsPlayer
-	W.UnitName = function(...) n.unit = n.unit + 1 return un(...) end
+	W.UnitName = function(...) n.unit = n.unit + 1 return un(...) end -- stub: counts the calls, then answers as the real one does
 	if isP then env.UnitIsPlayer = function(...) n.unit = n.unit + 1 return isP(...) end end
 	local function undo()
 		if NP and getPlate then NP.GetNamePlateForUnit = getPlate end

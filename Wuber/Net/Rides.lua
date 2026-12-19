@@ -5,7 +5,7 @@
 -- API: W.RideActive, W.AlreadyAt, W.RequestRide, W.CancelRide, W.EndRide, W.Rate, W.ClearRide,
 --   W.RequestWhisper, W.RequestMacro, W.CancelWhisper, W.CancelMacro, W.CheckArrival,
 --   CX.autoEnd, CX.driverHeard, W.CheckRide, W.GroupKeys, W.AutoLeave, W.tradeOpen, W.FareSteps, W.PayFare,
---   W.RideTrader, W.TradePartnerOK, W.SummonerMapOK, W.FareLeft, W.THANK_GAP, W.THANK_PER_HOUR,
+--   W.RideTrader, W.TradePartnerOK, W.SummonerMapOK, W.FareLeft, W.THANK_GAP, W.THANK_PER_HOUR, W.BALLER_TIP_WINDOW,
 --   W.ValidateThankText, W.ThankDriver, W.Booking, W.Booking.ON, W.Booking.Plan, W.Booking.Start,
 --   W.Booking.Cancel, W.Booking.State
 -- Internals: heardAccept, heardDecline, heardQueue, heardStage, restoreRide, requestArgs,
@@ -1288,6 +1288,7 @@ end
 
 -- (2.8.2) the fare is paid, the BALLER tip not yet: it may still come in a second trade with the driver or the crew for
 -- W.BALLER_TIP_WINDOW seconds. BALLER is cleared only when that time ends without it.
+W.BALLER_TIP_WINDOW = 180
 local function tipOpen(r)
 	return type(r) == "table" and r.baller == true and not r.ballerPaid and r.ballerTipUntil ~= nil and now() <= r.ballerTipUntil
 end
