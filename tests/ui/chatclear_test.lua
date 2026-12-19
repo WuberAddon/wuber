@@ -5,6 +5,7 @@
 -- place the player chose is never moved. Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 -- { name, UIParent width, height (UI units), the physical window }
 local SIZES = {
@@ -78,7 +79,7 @@ local function clear(what, a, chat, sw, sh, blocks, scale)
 end
 
 local function setup(size)
-	local w = T.newWorld()
+	local w = Fit.freshWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
 	T.settle(w)
 	local W = d.W
@@ -356,7 +357,7 @@ test("UI chat clear R6 review: 2662x2089, the unfolded Customers page (window ce
 	local w, d, W = setup(SQUARE)
 	placeChat(d, CHATS[1])
 	-- the window where the photo tour puts it: the wide phone centred (a place of its own)
-	W.db.pos = { "TOPLEFT", "TOPLEFT", math.floor((1331 / 1.15 - 720) / 2 + 0.5), -60 }
+	W.db.pos = { "TOPLEFT", "TOPLEFT", math.floor((1331 / Fit.defaultScale(d) - 720) / 2 + 0.5), -60 }
 	W.UI.Toggle(true)
 	w:advance(1)
 	W.UI.SelectTab("Drive")
@@ -534,7 +535,7 @@ test("UI HUD clear B4: shot 39, the unfolded Customers page at the tour's place:
 	local b = env.WuberDriveButton
 	W.Drive.Button.Place()
 	-- the tour's place: the wide phone centred
-	W.db.pos = { "TOPLEFT", "TOPLEFT", math.floor((1372 / 1.15 - 720) / 2 + 0.5), -130 }
+	W.db.pos = { "TOPLEFT", "TOPLEFT", math.floor((1372 / Fit.defaultScale(d) - 720) / 2 + 0.5), -130 }
 	W.UI.Toggle(true)
 	w:advance(1)
 	W.UI.SelectTab("Drive")
@@ -568,7 +569,7 @@ test("UI HUD clear B4: shot 39 with a button place the player chose: the unfoldi
 	W.Drive.Button.Place()
 	w:advance(1)
 	local before = H.rect(b)
-	W.db.pos = { "TOPLEFT", "TOPLEFT", math.floor((1372 / 1.15 - 720) / 2 + 0.5), -130 }
+	W.db.pos = { "TOPLEFT", "TOPLEFT", math.floor((1372 / Fit.defaultScale(d) - 720) / 2 + 0.5), -130 }
 	W.UI.Toggle(true)
 	w:advance(1)
 	W.UI.SelectTab("Drive")

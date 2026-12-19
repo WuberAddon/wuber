@@ -5,6 +5,9 @@
 -- the OpenMap line is the last row of the list.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
+local E = assert(loadfile(T.dir .. "/layout/engine.lua"))(H)
+local function toBox(r) return { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h } end
 
 local function drv(env, name, dest, price, extra)
 	local d = { name = name, key = name:lower(), short = name, dest = dest, price = price, state = "open", team = 3,
@@ -54,12 +57,16 @@ local function primaries(home)
 	return out
 end
 
-local function atFoot(home, b, what)
+local function atFoot(home, b, what, Th)
 	local page = home.sheet -- the page body's bottom is the sheet's (units of the window, as tests/d2/d2_f_main_test.lua)
 	eq(b.style, "primary", what .. ": the main kind")
-	ok(math.abs(b:GetHeight() - 46) < 0.01, what .. ": 46 high, is " .. tostring(b:GetHeight()))
-	ok(math.abs((b:GetBottom() - page:GetBottom()) - 12) < 0.01, what .. ": 12 above the page's bottom, is " .. tostring(b:GetBottom() - page:GetBottom()))
-	ok(math.abs((b:GetLeft() - page:GetLeft()) - 16) < 0.01 and math.abs((page:GetRight() - b:GetRight()) - 16) < 0.01, what .. ": 16 from each side")
+	if Th and Th.MAIN then
+		ok(math.abs(b:GetHeight() - Th.MAIN.h) <= Fit.SLOP, what .. ": T.MAIN.h high, is " .. tostring(b:GetHeight()))
+	else
+		ok(b:GetHeight() >= Fit.MIN_HIT, what .. ": readable main button height, is " .. tostring(b:GetHeight()))
+	end
+	ok(b:GetBottom() >= page:GetBottom() - Fit.SLOP and b:GetLeft() >= page:GetLeft() - Fit.SLOP and b:GetRight() <= page:GetRight() + Fit.SLOP, what .. ": inside the page at the foot")
+	ok(b.label and b.label:IsTruncated() ~= true, what .. ": label not truncated")
 end
 
 test("d2 g: drivers are rows of one card, one divider fewer than rows, and no row's words are cut", function()
@@ -82,7 +89,7 @@ test("d2 g: drivers are rows of one card, one divider fewer than rows, and no ro
 		ok(row and row.group == group, d.name .. ": a row of the one card")
 		if row and row.group == group then
 			local R = H.rect(row)
-			ok(R.l >= G.l - 0.01 and R.l + R.w <= G.l + G.w + 0.01 and R.b >= G.b - 0.01 and R.b + R.h <= G.b + G.h + 0.01, d.name .. ": inside the card")
+			ok(E.inside(toBox(R), toBox(G), E.K.SLOP), d.name .. ": inside the card")
 			eq(row.title:GetText(), d.service, d.name .. ": the whole name")
 			local sub = row.sub:GetText()
 			ok(not sub:find("...", 1, true) and not row.title:GetText():find("...", 1, true), d.name .. ": no dots")
@@ -99,7 +106,7 @@ test("d2 g: drivers are rows of one card, one divider fewer than rows, and no ro
 	-- the busy, full driver: the state words are plain words of the second line, and the row grew
 	local zed = cards.zed
 	ok(zed and zed.sub:GetText():find("Busy · 40 waiting · Group full", 1, true), "the state words are in the second line: " .. tostring(zed and zed.sub:GetText()))
-	ok(zed and zed:GetHeight() > 56, "a row with three lines of words is taller than 56")
+	ok(zed and cards.mia and zed:GetHeight() > cards.mia:GetHeight(), "a row with three lines of words is taller than a two-line row (" .. tostring(zed and zed:GetHeight()) .. " vs " .. tostring(cards.mia and cards.mia:GetHeight()) .. ")")
 	-- the founder: the Founder badge after the name, a thin gold outline; the crown's words are in the tooltip
 	local an = cards.anita
 	local chip = an and an.royal and an.royal.chip
@@ -282,7 +289,8 @@ test("d2 p1: every driver's row shows its price, in gold, right of the name, lef
 		ok(math.abs(r - gold[1]) < 0.01 and math.abs(g - gold[2]) < 0.01, d.name .. ": in gold")
 		local R, P, Ch, Tt = H.rect(row), H.rect(row.price), H.rect(row.chevron), H.rect(row.title)
 		ok(P.w > 4, d.name .. ": the price has room: " .. P.w)
-		ok(P.l >= R.l and P.l + P.w <= R.l + R.w + 0.01 and P.b >= R.b - 0.01 and P.b + P.h <= R.b + R.h + 0.01, d.name .. ": inside the row")
+		ok(E.inside(toBox(P), toBox(R), E.K.SLOP), d.name .. ": inside the row")
+		ok(row.price:IsTruncated() ~= true, d.name .. ": price not truncated")
 		ok(P.l + P.w <= Ch.l + 0.01, d.name .. ": left of the chevron")
 		ok(P.l >= Tt.l + 20, d.name .. ": right of the name's start")
 		local pw = math.ceil(Th.MeasureText(c.W.Money(d.price), 13, "bold"))
@@ -312,7 +320,7 @@ test("d2 p1: the empty Home has room: 12 under the heading, 12 above the main bu
 		local w, c, home = world(function() return {} end, usual or nil)
 		local e = home.empty
 		local ping = H.rect(e.ping)
-		local u = ping.h / 46 -- rects are in screen units: one window unit is this many
+		local u = ping.h / c.W.Theme.MAIN.h -- rects are in screen units: one window unit is this many
 		local what = usual and "with a usual place" or "plain"
 		local hd = H.rect(home.header)
 		local tt = H.rect(e.title)

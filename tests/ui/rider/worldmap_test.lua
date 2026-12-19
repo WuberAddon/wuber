@@ -3,6 +3,7 @@
 -- UI.Fold.IsUnfolded and make a 360 x 544 side-pane holder of their own.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 local ANITA = T.ANITA
 
 -- Media/dash.tga is agent G's (round 8); until it lands, its absence is the only missing file
@@ -523,11 +524,13 @@ test("ui.rider.worldmap: 2.3.2 - a price tag stays inside its continent; the rin
 	local right = wm.view:GetLeft() + bx + bw
 	ok(pin.tag:GetRight() <= right + 0.5, "the tag ends inside Kalimdor: " .. tostring(pin.tag:GetRight()) .. " vs " .. right)
 	ok(pin.tag:GetLeft() >= wm.view:GetLeft() + bx - 0.5, "and starts inside it")
+	Fit.expect(T, r, pin.tag, { kinds = { "truncated" } })
 	eq(wm.coinCount, 1, "the bounty coin")
 	local c, ring = wm.coins[1], wm.focusRing
 	ok(ring:IsShown(), "the ring")
-	ok(math.abs((ring:GetLeft() + ring:GetRight()) / 2 - (c:GetLeft() + c:GetRight()) / 2) < 0.6
-		and math.abs((ring:GetTop() + ring:GetBottom()) / 2 - (c:GetTop() + c:GetBottom()) / 2) < 0.6, "the ring is centred on the coin")
+	local rx, ry = Fit.centerOf(ring)
+	local cx, cy = Fit.centerOf(c)
+	ok(math.abs(rx - cx) < 0.6 and math.abs(ry - cy) < 0.6, "the ring is centred on the coin")
 	-- your own pin
 	local own = wm.ownPin
 	ok(own and own:IsShown(), "your own pin")

@@ -2,6 +2,9 @@
 -- with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local Fit = dofile(T.dir .. "/lib/fit.lua")
+local E = assert(loadfile(T.dir .. "/layout/engine.lua"))(T.H)
+local function toBox(r) return { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h } end
 
 local function setup()
 	local w = T.newWorld()
@@ -91,12 +94,12 @@ test("d2 d: the sheet's main button sits 46 high, 16 from the sides, 12 above th
 	local clicked
 	local b = sh:MainButton("Accept", function() clicked = true end)
 	sh:Open() w:advance(1)
-	eq(b:GetHeight(), 46)
+	eq(b:GetHeight(), TH.MAIN.h)
 	eq(b.style or "primary", "primary")
-	eq(b:GetBottom() - sh.card:GetBottom(), 12, "12 above the bottom")
-	eq(b:GetLeft() - sh.card:GetLeft(), 16, "16 from the left")
-	eq(sh.card:GetRight() - b:GetRight(), 16, "16 from the right")
-	ok(sh.body:GetBottom() >= b:GetTop(), "the body ends above the button")
+	eq(b:GetBottom() - sh.card:GetBottom(), TH.MAIN.foot, "T.MAIN.foot above the bottom")
+	eq(b:GetLeft() - sh.card:GetLeft(), TH.MAIN.side, "T.MAIN.side from the left")
+	eq(sh.card:GetRight() - b:GetRight(), TH.MAIN.side, "T.MAIN.side from the right")
+	ok(sh.body:GetBottom() >= b:GetTop() - Fit.SLOP, "the body ends above the button")
 	b:GetScript("OnClick")(b)
 	ok(clicked, "it clicks")
 	local l = sh:Link("No thanks", function() end)
@@ -149,8 +152,8 @@ test("d2 d: the raincheck offer is a sheet in the phone: Raincheck, Accept as th
 	eq(f.yes.label:GetText(), "Accept")
 	eq(f.no.label:GetText(), "No thanks")
 	ok(f.no.fill and f.no ~= f.yes, "No thanks is its own control (a link)")
-	local fr, wr = T.H.rect(f.card), T.H.rect(UI.state.win)
-	ok(math.abs(fr.w - wr.w) < 1 and math.abs(fr.b - (wr.b + UI.TABBAR_H * wr.h / 600)) < 1, "full width, resting on the tab bar")
+	local fr, wr, tb = T.H.rect(f.card), T.H.rect(UI.state.win), T.H.rect(UI.state.tabbar)
+	ok(math.abs(fr.w - wr.w) <= Fit.SLOP and math.abs(fr.b - (tb.b + tb.h)) <= Fit.SLOP, "full width, resting on the tab bar")
 	T.clean(w)
 end)
 
@@ -165,9 +168,10 @@ test("d2 d: Report a bug is a full-height sheet inside the phone with Select all
 	ok(UI.IsShown(), "opening the report opens the window first")
 	ok(UI.Bug.Shown(), "the report shows")
 	local f = UI.Bug.frame
-	local fr, wr = T.H.rect(f.card), T.H.rect(UI.state.win)
-	ok(fr.l >= wr.l - 1 and fr.l + fr.w <= wr.l + wr.w + 1 and fr.b >= wr.b - 1 and fr.b + fr.h <= wr.b + wr.h + 1, "inside the phone, not hanging over its edges")
-	ok(fr.h >= (wr.h - (UI.HEAD_H + UI.TABBAR_H) * wr.h / 600) - 2, "full height: from under the header zone to the tab bar")
+	local fr, wr, tb = T.H.rect(f.card), T.H.rect(UI.state.win), T.H.rect(UI.state.tabbar)
+	ok(E.inside(toBox(fr), toBox(wr), E.K.SLOP), "inside the phone, not hanging over its edges")
+	local scale = UI.state.win:GetEffectiveScale()
+	ok(fr.h >= (wr.h - UI.HEAD_H * scale - tb.h) - 2, "full height: from under the header zone to the tab bar")
 	eq(f.title:GetText(), "Report a bug")
 	eq(f.select.label:GetText(), "Select all", "the main button")
 	r:click(f.close)
@@ -226,8 +230,8 @@ test("d2 d TE: Report a bug starts under the header zone, rests on the tab bar, 
 	local win, tb = T.H.rect(UI.state.win), T.H.rect(UI.state.tabbar)
 	local cd = T.H.rect(f.card)
 	ok(math.abs(cd.b - top(tb)) < 1, "the card's foot is the tab bar's top edge: " .. cd.b .. " vs " .. top(tb))
-	local scale = win.h / 600
-	ok(top(cd) <= top(win) - UI.HEAD_H * scale + 1, "the top is under the header zone: " .. top(cd) .. " vs " .. top(win))
+	local scale = UI.state.win:GetEffectiveScale()
+	ok(top(cd) <= top(win) - UI.HEAD_H * scale + Fit.SLOP, "the top is under the header zone: " .. top(cd) .. " vs " .. top(win))
 	local x, wx = T.H.rect(f.close), T.H.rect(UI.state.close)
 	local apart = x.l + x.w <= wx.l or wx.l + wx.w <= x.l or top(x) <= wx.b or top(wx) <= x.b
 	ok(apart, "the sheet's x does not sit on the window's x")

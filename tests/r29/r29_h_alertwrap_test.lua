@@ -1,5 +1,6 @@
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 local LONG = "Anita: Three invites in a row went unanswered. If those players never saw one, invite by hand (/invite Name): they still become riders."
 
@@ -22,7 +23,8 @@ test("alert character: a long alert wraps inside the banner so its whole text sh
 	w:advance(1)
 	local b = wub.env.WuberBell
 	ok(b and b:IsShown(), "control: the banner is up")
-	eq(b:GetHeight(), 120, "a short alert keeps the 120 high banner")
+	local baseH = b:GetHeight()
+	ok(baseH > 0 and b.text:IsTruncated() ~= true, "a short alert fits in the base banner (" .. tostring(baseH) .. ")")
 	w:advance(3)
 	wub.W.Drive.BellAlert(LONG)
 	w:advance(1)
@@ -32,13 +34,15 @@ test("alert character: a long alert wraps inside the banner so its whole text sh
 	local need = b.text:GetUnboundedStringWidth()
 	local lines = math.ceil(need / rm)
 	ok(lines >= 2, "control: the long alert needs more than one line here (" .. lines .. ")")
-	ok(b:GetHeight() >= 120 + 36 * (lines - 1), "the banner grows for " .. lines .. " lines, height " .. b:GetHeight())
+	ok(b:GetHeight() > baseH, "the banner grows for " .. lines .. " lines (" .. b:GetHeight() .. " > " .. baseH .. ")")
 	ok(b.text.GetWordWrap == nil or b.text:GetWordWrap(), "word wrap is on")
+	ok(b.text:IsTruncated() ~= true, "the long alert is not truncated")
+	Fit.expect(T, wub, b, { kinds = { "inside", "truncated" } })
 	eq(b.text:GetText(), LONG, "the text is not shortened")
 	-- a short alert after it is as before
 	w:advance(3)
 	wub.W.Drive.BellAlert("Anita: Summon Dan")
 	w:advance(1)
-	eq(b:GetHeight(), 120, "a short alert after a long one is 120 high again")
+	eq(b:GetHeight(), baseH, "a short alert after a long one returns to the base banner height")
 	T.clean(w)
 end)

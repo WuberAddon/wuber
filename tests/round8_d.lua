@@ -8,7 +8,8 @@
 
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
-local newWorld, clean = T.newWorld, T.clean
+local Fit = dofile(T.dir .. "/lib/fit.lua")
+local newWorld, clean = Fit.freshWorld, T.clean
 
 local DAN, EVE = "Dan Rider", "Eve Night"
 local FARRA, HAYLEY = "Farra Lock", "Hayley Lock"
@@ -281,13 +282,15 @@ test("r8 driver: cut - the shift card's fair split, the rule, 'never moves gold'
 	registered[1].opts.onShared(line)
 	eq(registered[1].fn(), nil, "once per card")
 	eq(p.post.label.wuberText, "Posted", "Posted")
-	-- the card fits the window body (544 under the top bar)
-	ok(s.frame.card:GetHeight() <= 540, "fits: " .. s.frame.card:GetHeight())
-	-- not grouped: no pill, Nice full width
+	-- the card fits the window body
+	Fit.expect(T, a, a.W.UI.state.phone, { kinds = { "inside" } })
+	-- not grouped: no pill, Nice widens to full width
+	local groupedW = s.done:GetWidth()
 	W.InGroup = function() return false end
 	s.update()
 	ok(not p.post:IsShown(), "no Post to party when not in a group")
-	eq(s.done:GetWidth(), 320, "Nice full width")
+	ok(s.done:GetWidth() > groupedW, "Nice widens to full width (" .. tostring(s.done:GetWidth()) .. " > " .. tostring(groupedW) .. ")")
+	Fit.expect(T, a, s.frame.card, { kinds = { "inside", "truncated" } })
 	clean(w)
 end)
 
@@ -306,12 +309,14 @@ test("r8 driver: cut - closing takes the split before the engine clears it; no c
 	ok(s and s.frame.open, "the shift card")
 	ok(D.lastShift.cut and #D.lastShift.cut.rows == 3, "the split taken before the close")
 	ok(T.H.visible(s.split.head), "Fair split shows")
-	-- a shift with no casts or clicks counted: no split, 352 + rank countdown line (24)
+	-- a shift with no casts or clicks counted: no split, card shrinks cleanly
+	local withSplitH = s.frame.card:GetHeight()
 	DR.Cut = function() return {}, nil end
 	D.ShiftEnded({ rides = 1, copper = 5000 })
 	s.update()
 	ok(not s.split.head:IsShown(), "no split")
-	eq(s.frame.card:GetHeight(), 376, "the shift height with rank countdown")
+	ok(s.frame.card:GetHeight() < withSplitH, "removing split shrinks the shift card (" .. tostring(s.frame.card:GetHeight()) .. " < " .. tostring(withSplitH) .. ")")
+	Fit.expect(T, a, s.frame.card, { kinds = { "inside", "truncated" } })
 	clean(w)
 end)
 

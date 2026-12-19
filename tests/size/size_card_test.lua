@@ -2,16 +2,20 @@
 -- Settings rows, and the default size (UI.DEFAULT_SCALE 1.0, Medium is 100%).
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local E = assert(loadfile(T.dir .. "/layout/engine.lua"))(H)
 
 local function near(a, b, msg) ok(math.abs((a or -1) - b) < 0.002, (msg or "") .. ": " .. tostring(a) .. " ~ " .. tostring(b)) end
 
-local function rect(f) return { l = f:GetLeft(), r = f:GetRight(), t = f:GetTop(), b = f:GetBottom(), e = f:GetEffectiveScale() } end
--- two frames' boxes in screen units overlap
+local function box(f)
+	local r = H.rect(f)
+	return r and { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h } or nil
+end
+-- two frames' boxes in screen units overlap (using layout engine's E.inter and E.K.SLOP)
 local function overlap(a, b)
-	local A, B = rect(a), rect(b)
-	local al, ar, ab, at = A.l * A.e, A.r * A.e, A.b * A.e, A.t * A.e
-	local bl, br, bb, bt = B.l * B.e, B.r * B.e, B.b * B.e, B.t * B.e
-	return al < br - 0.5 and ar > bl + 0.5 and ab < bt - 0.5 and at > bb + 0.5
+	local A, B = box(a), box(b)
+	if not (A and B) then return false end
+	local iw, ih = E.inter(A, B)
+	return iw > E.K.SLOP and ih > E.K.SLOP
 end
 
 -- opens the window and waits for the card; the What's new card (an update) goes first and is put away as a player would,

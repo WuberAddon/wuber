@@ -4,7 +4,8 @@
 
 local T = ...
 local H, S, test, eq, ok, list = T.H, T.S, T.test, T.eq, T.ok, T.list
-local newWorld, driver, rider, settle, goOnline, clean = T.newWorld, T.driver, T.rider, T.settle, T.goOnline, T.clean
+local Fit = dofile(H.root .. "/tests/lib/fit.lua")
+local newWorld, driver, rider, settle, goOnline, clean = Fit.freshWorld, T.driver, T.rider, T.settle, T.goOnline, T.clean
 local needUI, openConfirm, secureShown = T.needUI, T.openConfirm, T.secureShown
 local TESTCHAR = T.TESTCHAR
 
@@ -69,9 +70,9 @@ test("phone: 100% by default (2.9.0), and the whole phone fits a 1080p screen at
 			ok(near(s, 1.0, 0.001), ("default scale 1.0 at %dx%d: %.3f"):format(size[1], size[2], s))
 		elseif size[2] >= 768 then
 			-- (2.6.5) a short screen (800 tall or less) gives the phone a smaller share: under the default, never under 0.8
-			ok(s <= 1.0 and s >= 0.8 - 1e-6, ("a short screen: smaller, not under 0.8, at %dx%d: %.3f"):format(size[1], size[2], s))
+			ok(s <= Fit.defaultScale(r) and s >= 0.8 - 1e-6, ("a short screen: smaller, not under 0.8, at %dx%d: %.3f"):format(size[1], size[2], s))
 		else
-			ok(s <= 1.0 and s >= 0.5, ("a small screen fits it smaller: %.3f"):format(s))
+			ok(s <= Fit.defaultScale(r) and s >= 0.5, ("a small screen fits it smaller: %.3f"):format(s))
 		end
 		ok(pr.h <= size[2] * ue and pr.w <= size[1] * ue, ("the phone fits %dx%d: %.0fx%.0f"):format(size[1], size[2], pr.w / ue, pr.h / ue))
 		eq(r.W.db.scale, nil, "nothing saved by opening")
@@ -191,7 +192,7 @@ test("phone: the secure Request button still matches the Request pill at the new
 	local pill = r.W.UI.state.screens.confirm.request
 	local b = r.env.WuberRequestButton
 	if size[2] >= 1080 then ok(near(winScale(r), 1.0, 0.001), "window at 1.0")
-	else ok(winScale(r) <= 1.0 and winScale(r) >= 0.8 - 1e-6, "window under the default, not under 0.8: " .. winScale(r)) end
+	else ok(winScale(r) <= Fit.defaultScale(r) and winScale(r) >= 0.8 - 1e-6, "window under the default, not under 0.8: " .. winScale(r)) end
 	ok(H.visible(b), "secure button shown (" .. list(r:visibleTexts()) .. ")")
 	local pr, br = H.rect(pill), H.rect(b)
 	ok(near(pr.l, br.l) and near(pr.b, br.b) and near(pr.w, br.w) and near(pr.h, br.h),

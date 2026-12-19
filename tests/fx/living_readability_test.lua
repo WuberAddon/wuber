@@ -156,7 +156,7 @@ local function judge(samples, label, bad, seen, extraMoving)
 						local hidden = false
 						for _, p in ipairs(sm.texs) do
 							if not moving[p.obj] and p.a >= 0.99 * ft.a and not isFxPath(p.path)
-								and E.above(p.z, ft.z) and E.inside(ft.ink, p.box, 1.5) then
+								and E.above(p.z, ft.z) and E.inside(ft.ink, p.box, E.K.SLOP) then
 								hidden = true
 								break
 							end
@@ -172,7 +172,7 @@ local function judge(samples, label, bad, seen, extraMoving)
 							local covered = false
 							for _, p in ipairs(sm.texs) do
 								if not moving[p.obj] and p.a >= 0.99 * ft.a and not isFxPath(p.path)
-									and E.above(p.z, tx.z) and E.above(ft.z, p.z) and E.inside(ov, p.box, 1.5) then
+									and E.above(p.z, tx.z) and E.above(ft.z, p.z) and E.inside(ov, p.box, E.K.SLOP) then
 									covered = true
 									break
 								end
@@ -372,8 +372,9 @@ test("LivingReadability.Liquid: button liquid never rises above a 4 px strip, an
 			end
 		end
 	end
+	local MAX_LIQUID_RISE_PX = 4
 	ok(strips > 0, "the liquid was drawn (" .. strips .. " samples)")
-	ok(worst <= 4.01, ("liquid rose %.2f px above the button's bottom edge"):format(worst))
+	ok(worst <= MAX_LIQUID_RISE_PX + 0.01, ("liquid rose %.2f px above the button's bottom edge"):format(worst))
 	T.clean(w)
 end)
 
@@ -470,7 +471,7 @@ local function showcaseContrast(client, root, label, bad, counted)
 		if inShowcase(ft.obj, root) and ft.a > 0.9 then
 			local under
 			for _, tx in ipairs(sm.texs) do
-				if not isFxPath(tx.path) and tx.a >= 0.99 * ft.a and E.above(ft.z, tx.z) and E.inside(ft.ink, tx.box, 1.5)
+				if not isFxPath(tx.path) and tx.a >= 0.99 * ft.a and E.above(ft.z, tx.z) and E.inside(ft.ink, tx.box, E.K.SLOP)
 					and (not under or E.above(tx.z, under.z)) then
 					under = tx
 				end

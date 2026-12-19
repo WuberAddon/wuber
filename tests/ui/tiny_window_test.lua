@@ -5,6 +5,7 @@
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 -- a game window of physW x physH pixels at UI scale ui: UIParent is 768 / ui units tall (the game's rule)
 local function units(physW, physH, ui)
@@ -16,7 +17,7 @@ end
 local function scene(physW, physH, ui, opts)
 	opts = opts or {}
 	local uw, uh = units(physW, physH, ui)
-	local w = T.newWorld()
+	local w = Fit.freshWorld()
 	local d = w:addClient(T.ANITA, { spot = "Orgrimmar", class = "WARLOCK", screenW = uw, screenH = uh, physW = physW, physH = physH })
 	d.W.Char().frontDoor = true
 	T.settle(w)
@@ -159,11 +160,11 @@ end)
 
 test("tiny window 2.6.5: big screens keep their sizes (phone at the default, the button's own size)", function()
 	local w, d, W = scene(1920, 1080, 0.711)
-	ok(math.abs(d.env.WuberFrame:GetScale() - W.UI.DEFAULT_SCALE) < 0.001, "phone at the default on 1920x1080 at UI scale 0.71: " .. d.env.WuberFrame:GetScale())
+	ok(math.abs(d.env.WuberFrame:GetScale() - Fit.defaultScale(d)) < 0.001, "phone at the default on 1920x1080 at UI scale 0.71: " .. d.env.WuberFrame:GetScale())
 	eq(W.Drive.Scale(), W.Drive.AutoScale(), "the button keeps its own size for the screen (1.7 at 1080 pixels)")
 	T.clean(w)
 	local w2, d2, W2 = scene(3840, 2160, 0.5)
-	ok(math.abs(d2.env.WuberFrame:GetScale() - W2.UI.DEFAULT_SCALE) < 0.001, "phone at the default on 4K")
+	ok(math.abs(d2.env.WuberFrame:GetScale() - Fit.defaultScale(d2)) < 0.001, "phone at the default on 4K")
 	eq(W2.Drive.Scale(), W2.Drive.AutoScale(), "the button keeps its size on 4K")
 	T.clean(w2)
 end)

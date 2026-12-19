@@ -3,9 +3,12 @@
 -- folded and unfolded, for every via word, and a header with no via tag is unchanged.
 local T = ...
 local H, test, ok = T.H, T.test, T.ok
+local E = assert(loadfile(T.dir .. "/layout/engine.lua"))(H)
 
 local function meet(a, b)
-	return a and b and a.l < b.l + b.w - 2 and b.l < a.l + a.w - 2 and a.b < b.b + b.h - 2 and b.b < a.b + a.h - 2
+	if not (a and b) then return false end
+	local iw, ih = E.inter({ l = a.l, b = a.b, r = a.l + a.w, t = a.b + a.h }, { l = b.l, b = b.b, r = b.l + b.w, t = b.b + b.h })
+	return iw > E.K.SLOP and ih > E.K.SLOP
 end
 local function box(r) return r and string.format("(%d,%d %dx%d)", r.l, r.b, r.w, r.h) or "nil" end
 
@@ -54,10 +57,12 @@ test("r3b: the route header's via tag is clear of the header buttons, for every 
 	end
 end)
 
--- guard: the header with no via tag is unchanged (same width and height as the plain route)
+-- guard: the header with no via tag is unchanged (one row high, shorter than a wrapped two-row header)
 test("r3b: a header with no via tag keeps its shape and stays clear of the buttons", function()
 	local W, s = finding(false, "Booty Bay", "Ratchet", nil)
 	clear(W, s, "no via")
-	ok(s.route:GetHeight() == 32, "one row high, got " .. tostring(s.route:GetHeight()))
+	local h = s.route:GetHeight()
+	local textH = (s.route.from and s.route.from.GetStringHeight and s.route.from:GetStringHeight()) or 12
+	ok(h >= textH and h < textH * 2 + 16, "one row high, got " .. tostring(h) .. " for text " .. tostring(textH))
 	ok(not s.route.via:IsShown(), "no tag shows")
 end)

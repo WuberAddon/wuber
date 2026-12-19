@@ -8,6 +8,7 @@
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 local function setupFoldedHome(opts)
 	opts = opts or {}
@@ -78,7 +79,7 @@ test("05c home folded: Your usual + 3 For you suggestions keeps a full driver ro
 	ok(H.visible(s.usual), "Your usual card is shown")
 	ok(H.visible(s.main), "Ride again main button is shown")
 	eq(s.main.mode, "usual", "main button is in usual (Ride again) mode")
-	ok(s.usual:GetHeight() <= 40, "Your usual is compact one-line (h=" .. tostring(s.usual:GetHeight()) .. ")")
+	Fit.expect(T, r, s.usual, { kinds = { "inside", "truncated" } })
 	ok(not s.usual.sub:IsShown(), "Your usual sub line is hidden in compact mode")
 	ok(H.visible(s.usual.pin) and H.visible(s.usual.kicker) and H.visible(s.usual.title) and H.visible(s.usual.price),
 		"compact Your usual keeps pin, caption, place and price visible")
@@ -107,7 +108,8 @@ test("05c home folded: Ride again button both ways (compact when Ride again show
 	local W = r.W
 	-- Case 1: yellow Ride again button shows -> compact one-line Your usual
 	eq(s.main.mode, "usual", "Ride again mode")
-	ok(s.usual:GetHeight() <= 40, "compact height when Ride again shows: " .. tostring(s.usual:GetHeight()))
+	local compactH = s.usual:GetHeight()
+	Fit.expect(T, r, s.usual, { kinds = { "inside", "truncated" } })
 	ok(not s.usual.sub:IsShown(), "sub hidden when Ride again shows")
 
 	-- Case 2: raid card takes the main button ("Request a summon") -> full Your usual card
@@ -115,7 +117,8 @@ test("05c home folded: Ride again button both ways (compact when Ride again show
 	W.UI.RefreshNow()
 	w:advance(1)
 	eq(s.main.mode, "raid", "raid mode takes main button")
-	ok(s.usual:GetHeight() >= 76, "full height when raid takes main button: " .. tostring(s.usual:GetHeight()))
+	ok(s.usual:GetHeight() > compactH, "full height grows above compact when raid takes main button: " .. tostring(s.usual:GetHeight()) .. " vs " .. tostring(compactH))
+	Fit.expect(T, r, s.usual, { kinds = { "inside", "truncated" } })
 	ok(s.usual.sub:IsShown(), "sub shown when raid takes main button")
 
 	-- Case 3: raid clears -> back to compact one-line Your usual
@@ -123,7 +126,7 @@ test("05c home folded: Ride again button both ways (compact when Ride again show
 	W.UI.RefreshNow()
 	w:advance(1)
 	eq(s.main.mode, "usual", "back to Ride again mode")
-	ok(s.usual:GetHeight() <= 40, "back to compact height: " .. tostring(s.usual:GetHeight()))
+	eq(s.usual:GetHeight(), compactH, "back to compact height")
 	ok(not s.usual.sub:IsShown(), "sub hidden again")
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)

@@ -6,6 +6,7 @@
 -- check turns them on (tests/layout/run.lua); every value they change is put back, also when a test fails.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 local TL = dofile("tools/preview/textlayout.lua")
 
@@ -67,7 +68,7 @@ local function seenRow(st, LW)
 end
 
 -- 1. the #387 row without its stopgap: a plain list row holding the disclosure text
-test("para fit: a plain list row holding the Settings disclosure text is never cut at 768 pixels and size 1.15", function()
+test("para fit: a plain list row holding the Settings disclosure text is never cut at 768 pixels and default size", function()
 	local widths, seen = {}, nil
 	for _, wide in ipairs({ false, true }) do
 		local w, c, st = settings(wide)
@@ -82,7 +83,7 @@ test("para fit: a plain list row holding the Settings disclosure text is never c
 	local w, c, Th = rider()
 	local cut = {}
 	withMetrics(768, function()
-		local f = host(c, 1.15)
+		local f = host(c, Fit.defaultScale(c))
 		local made = {}
 		for i, gw in ipairs(widths) do
 			local g = Th.RowGroup(f, gw)
@@ -100,8 +101,13 @@ test("para fit: a plain list row holding the Settings disclosure text is never c
 	eq(table.concat(cut, ", "), "", "group widths where the row is cut")
 end)
 
--- 2. property: the longest second lines of Settings plus the What's new text, at small drawn sizes
-local CONFIGS = { { 768, 1.15 }, { 768, 0.8 }, { 1080, 0.65 }, { 1080, 0.8 }, { 720, 1.0 } }
+-- 2. property: the longest second lines of Settings plus the What's new text, across Fit.SIZES
+local CONFIGS = {}
+for _, sh in ipairs({ 768, 1080 }) do
+	for _, sc in ipairs(Fit.SIZES) do
+		CONFIGS[#CONFIGS + 1] = { sh, sc }
+	end
+end
 test("para fit: the longest Settings lines and What's new are never cut at small drawn sizes", function()
 	local texts, have = {}, {}
 	for _, page in ipairs({ "driving", "riding" }) do

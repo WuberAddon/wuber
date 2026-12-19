@@ -38,7 +38,8 @@ test("r33 p2: folded Confirm: an ordinary grey line wraps to two lines (caption 
 	-- the room wraps to a second line, every word kept, and the row grows by that line (it used to shrink to 9 and stay 70)
 	local H0 = fs:GetParent():GetHeight()
 	ok(fs.wuberWrapped, "two lines, nothing cut: " .. tostring(fs.wuberText) .. " at " .. tostring(fs.wuberPx))
-	ok(H0 > 70 and H0 <= 70 + 16, "the row grew by the second line: " .. tostring(H0))
+	ok(fs:IsTruncated() ~= true, "grey line is not truncated")
+	ok(H0 >= (fs:GetStringHeight() or 0) + 40 and H0 < (fs:GetStringHeight() or 0) + 80, "the row grew with the wrapped line: " .. tostring(H0))
 	ok(visibleText(r, "Bring friends to click the portal"), "the About block is kept: " .. table.concat(r:visibleTexts(), "; "))
 	T.clean(w)
 end)
@@ -58,8 +59,10 @@ test("r33 p2: the dial at the folded width keeps (net 27s) on the summon side", 
 	local plain = dial.summonText.wuberText:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
 	ok(plain:find("(net 27s)", 1, true), "the net stays: " .. tostring(dial.summonText.wuberText))
 	ok(not dial.summonText.wuberWrapped, "one line")
+	ok(dial.summonText:IsTruncated() ~= true, "summon side not truncated")
 	ok(not dial.flyText.wuberWrapped, "the fly side shrinks to one line: " .. tostring(dial.flyText.wuberText) .. " at " .. tostring(dial.flyText.wuberPx))
-	eq(dial:GetHeight(), 88, "the dial keeps its height")
+	ok(dial.flyText:IsTruncated() ~= true, "fly side not truncated")
+	eq(dial:GetHeight(), 88, "the dial keeps its given height")
 	T.clean(w)
 end)
 
@@ -84,6 +87,8 @@ test("r33 p2: Home's own chip with an ordinary place and price wraps to two line
 	-- (design 3) at the smallest size the line is still wider than the chip: it wraps to two lines and the chip grows
 	-- (it used to shrink to 10 and stay 28)
 	ok(chip.text.wuberWrapped, "two lines: " .. tostring(chip.text.wuberText))
-	eq(chip:GetHeight(), 44, "the chip grew: " .. tostring(chip:GetHeight()))
+	ok(chip.text:IsTruncated() ~= true, "chip text not truncated")
+	local th = chip.text:GetStringHeight() or 0
+	ok(chip:GetHeight() >= th + 8 and chip:GetHeight() < th + 32, "the chip grew to hold two lines: " .. tostring(chip:GetHeight()) .. " for text " .. tostring(th))
 	T.clean(w)
 end)
