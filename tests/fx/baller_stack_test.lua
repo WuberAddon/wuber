@@ -111,7 +111,7 @@ test("baller stack: your own shades over your head, above your crown and your em
 	ok(rel == rider.env.UIParent and relPt == "CENTER", "over the middle of the screen")
 
 	-- a VIG's own gold crown over the head: the shades sit above it
-	W.IsVig = function(k) return k == me end
+	W.IsVig = function(k) return k == me end -- stub: W.IsVig reads the shipped VIG list; the test character is on no list
 	P.EnsureSelf()
 	local crown = P.SelfCrown()
 	ok(crown and crown:IsShown(), "your crown shows")
@@ -152,7 +152,7 @@ test("baller stack: your own shades over your head, above your crown and your em
 
 	-- an instance: hidden
 	local oldInst = W.InInstance
-	W.InInstance = function() return true end
+	W.InInstance = function() return true end -- stub: W.InInstance reads IsInInstance; the fake game has no instance to walk into
 	P.BallerSweep()
 	ok(not h:IsShown(), "hidden inside an instance")
 	W.InInstance = oldInst
