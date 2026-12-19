@@ -1,0 +1,54 @@
+-- Layout scene: Drive's first screen for a character who is not a Warlock and never set up driving
+-- ("Run a summoning service", its line under the title and the three points). Before this scene only the Warlock
+-- welcome (the 25-click nudge) was in the layout check; the non-Warlock welcome had no shot of its own.
+-- Installed by tests/layout/extra_screens.lua.
+local X = {}
+
+function X.install(L, W)
+	local added = {}
+	local DR, D = W.Drive, W.Driver
+	if not (type(DR) == "table" and type(D) == "table") then return added end
+	local K = L.PhotoKit
+	local function shotStub(tbl, key, value)
+		local t = K and type(K.tour) == "function" and K.tour()
+		if not (t and type(K.stub) == "function") then return false end
+		t.shotStubs = t.shotStubs or {}
+		t.shotStubs[#t.shotStubs + 1] = { tbl, key, tbl[key] }
+		return K.stub(tbl, key, value)
+	end
+	local base
+	for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "console_closed" then base = s break end end
+	if not (base and type(base.run) == "function") then return added end
+	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = {
+		id = "welcome_notlock",
+		side = "driver",
+		title = "Drive welcome, not a Warlock: Run a summoning service, its line and points",
+		run = function(w)
+			local r = base.run(w)
+			if r ~= true then return r end
+			local dr, d = w.Drive, w.Driver
+			if shotStub(w, "IsWarlock", function() return false end) == false then return "no shot stub (L.PhotoKit)" end
+			if type(dr.IsWarlock) == "function" then shotStub(dr, "IsWarlock", function() return false end) end
+			shotStub(w, "Advanced", function() return false end)
+			shotStub(dr, "IsOpen", function() return false end)
+			shotStub(dr, "Crew", function() return {} end)
+			if type(d.CrewCount) == "function" then shotStub(d, "CrewCount", function() return 0 end) end
+			local ch = type(w.Char) == "function" and w.Char()
+			if type(ch) == "table" then
+				shotStub(ch, "wizard", false)
+				shotStub(ch, "welcomed", false)
+				shotStub(ch, "drive", false)
+				shotStub(ch, "rank", nil)
+			end
+			if type(d.RefreshNow) == "function" then d.RefreshNow() elseif type(d.Refresh) == "function" then d.Refresh(true) end
+			local v = type(d.ui) == "table" and d.ui.welcome
+			if not (v and v.IsVisible and v:IsVisible()) then return "welcome card did not show" end
+			if not (v.sub and v.sub.IsVisible and v.sub:IsVisible()) then return "welcome line did not show" end
+			return true
+		end,
+	}
+	added[#added + 1] = "welcome_notlock"
+	return added
+end
+
+return X

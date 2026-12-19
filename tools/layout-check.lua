@@ -162,7 +162,7 @@ local function main()
 -- (language simulation) the languages pass of a full run
 local ALL_LOCALES = { "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }
 local FULL_LOCALES = { ruRU = true, deDE = true, zhCN = true } -- every shot; the others only the screens of the Lab's language round
-local LANG_SCREENS = "home_search,console_open,crew,wizard_notlock,messages,messages_edit"
+local LANG_SCREENS = "home_search,console_open,crew,wizard_notlock,welcome_notlock,messages,messages_edit"
 local LANG_CFG = "1920x1080@1"
 local WINDOWS = { { 2662, 2089, 0.7353 }, { 1920, 1080, 1.0 }, { 3840, 2160, 1.0 } }
 local SCALES = { 1, 1.5, 2.2 }

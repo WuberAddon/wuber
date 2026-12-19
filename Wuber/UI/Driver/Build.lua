@@ -1217,6 +1217,8 @@ local function buildWelcome(root)
 	end)
 	v.skip = T.Pill(v, W.L["Just open the console"], "ghost", 240, 30)
 	v.skip:SetPoint("TOP", v.go, "BOTTOM", 0, -6)
+	-- (2.8.2) wide enough for either of its words (German "Just help a friend's summons" was cut at 240)
+	T.Reserve(v.skip, { W.L["Just open the console"], W.L["Just help a friend's summons"] })
 	v.skip.label:SetTextColor(T.RGB("muted"))
 	safeScript(v.skip, "OnClick", function()
 		if not IsWarlock() then
@@ -1234,6 +1236,8 @@ local function buildWelcome(root)
 	v:Hide()
 	return v
 end
+
+local placeWelcome -- (below) lays out the welcome under a logo of a given size
 
 local function paintWelcome(v)
 	local lock = IsWarlock()
@@ -1253,17 +1257,38 @@ local function paintWelcome(v)
 		end
 	end
 	local w = lock and WELCOME.lock or WELCOME.other
-	if v.paintedFor == lock and v.paintedNudge == nudge then return end
-	v.paintedFor, v.paintedNudge = lock, nudge
+	local vh = math.floor(N(v:GetHeight()) or 0)
+	if v.paintedFor == lock and v.paintedNudge == nudge and v.paintedH == vh then return end
+	v.paintedFor, v.paintedNudge, v.paintedH = lock, nudge, vh
+	-- (2.8.2) the words, then the What you need card, stop above the main button and its link: where a language's
+	-- longer lines would reach them (German, French), the logo gets smaller, and goes only when even that is not enough
+	local floor = vh > 0 and (vh - (T.MAIN.foot + 30 + 6 + T.MAIN.h) - 8) or nil
+	local bottom = placeWelcome(v, w, nudge, 88)
+	if not nudge and floor and bottom > floor then
+		local art = 88 - math.ceil(bottom - floor) -- everything under the logo moves up by what the logo loses
+		placeWelcome(v, w, nudge, art >= 40 and art or 0)
+	end
+	v.skip:SetLabel(lock and W.L["Just open the console"] or W.L["Just help a friend's summons"])
+end
+
+-- placeWelcome(v, w, nudge, art) -> how far below the page's top the What you need card ends: lays out the welcome's
+-- title, line, points and card under a logo art px high (0: no logo, the title at the logo's top)
+function placeWelcome(v, w, nudge, art)
 	local titleTop = 28 + 88 + 12
 	v.title:ClearAllPoints()
 	if nudge then
 		v.art:Hide()
 		titleTop = 46 + math.ceil(N(v.nudge:GetHeight()) or 34)
 		v.title:SetPoint("TOP", v, "TOP", 0, -titleTop)
-	else
+	elseif art > 0 then
+		v.art:SetSize(art, art)
 		setShown(v.art, true)
+		titleTop = 28 + art + 12
 		v.title:SetPoint("TOP", v.art, "BOTTOM", 0, -12)
+	else
+		v.art:Hide()
+		titleTop = 28
+		v.title:SetPoint("TOP", v, "TOP", 0, -titleTop)
 	end
 	v.title:SetText(w.title)
 	local th = math.ceil(N(v.title:GetStringHeight()) or 26)
@@ -1287,10 +1312,12 @@ local function paintWelcome(v)
 	l3:ClearAllPoints()
 	l3:SetPoint("TOPLEFT", v.need, "TOPLEFT", 12, ny)
 	ny = ny - ((l3:SetPara(W.L["A price"]) or 12) + gap)
-	v.need:SetHeight(nudge and (-ny + 2) or (-ny + 6))
+	local needH = nudge and (-ny + 2) or (-ny + 6)
+	v.need:SetHeight(needH)
 	v.need:ClearAllPoints()
-	v.need:SetPoint("TOP", v, "TOP", 0, nudge and (y - 2) or (y - 4))
-	v.skip:SetLabel(lock and W.L["Just open the console"] or W.L["Just help a friend's summons"])
+	local top = nudge and (y - 2) or (y - 4)
+	v.need:SetPoint("TOP", v, "TOP", 0, top)
+	return -top + needH
 end
 
 -- Another addon drives (a third-party provider, or the old 1.x summoning addon): its requests,
