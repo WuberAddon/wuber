@@ -2,12 +2,14 @@
 -- Purpose: when effects play: the ride's screen moments, paid/rating bursts, combat and loading stops, the
 --   W.SendStage hook.
 -- API: FX.OnRide, FX.OnPaid, FX.OnDrivePaid, FX.FareRun, FX.OnRating, FX.OnDriveRitual (gold portal on a founder's or VIG's own cast), FX.OnVig,
---   FX.OnBaller, FX.StopBaller, FX.OnGoalCheck, FX.PlayThanks, FX.RiderGold (2.6.5: Tonight's goal, the thanks after a ride)
+--   FX.OnBaller, FX.StopBaller, FX.OnGoalCheck, FX.PlayThanks, FX.RiderGold (2.6.5: Tonight's goal, the thanks after a ride),
+--   FX.OnGlow, FX.GlowBadge, FX.GlowSign, FX.GlowCoords, FX.GLOW_CELLS (2.9.0 GLOW UP: the moment and the atlas's cells)
 -- Internals: Mod.markRestored (called by Net.Inbox before the ride is restored); Mod.bookingTaken, Mod.thanksWatch,
---   Mod.thanksTry, Mod.thanksStop, Mod.ThanksRun, Mod.THANKS_HOLD (2.6.5); Mod.StopVig, Mod.StopBaller, Mod.BallerRun, Mod.BallerCard
+--   Mod.thanksTry, Mod.thanksStop, Mod.ThanksRun, Mod.THANKS_HOLD (2.6.5); Mod.StopVig, Mod.StopBaller, Mod.BallerRun, Mod.BallerCard;
+--   Mod.GlowRun, Mod.GlowCard, Mod.GlowPending, Mod.StopGlow, Mod.GLOW_MOMENT (2.9.0)
 -- Uses: (none)
 -- Later: (none)
--- Events: listens Listen RIDE, Listen DRIVE_RITUAL, Listen RATING, Listen PAID, Listen DRIVE_PAID, Listen SETTINGS, On
+-- Events: listens Listen RIDE, Listen DRIVE_RITUAL, Listen DRIVE_GLOW, Listen RATING, Listen PAID, Listen DRIVE_PAID, Listen SETTINGS, On
 --   PLAYER_LEAVING_WORLD, On PLAYER_ENTERING_WORLD, On PLAYER_REGEN_DISABLED, On GROUP_ROSTER_UPDATE, On
 --   PLAYER_REGEN_ENABLED, login; fires (none); wraps
 --   W.SendStage at load (hookSendStage, allow-listed)
@@ -1056,6 +1058,265 @@ Mod.StopBaller = stopBallerCard
 Mod.BallerRun = function() return baller.run end
 Mod.BallerCard = function() return baller.card end
 
+---------------------------------------------------------------------------
+-- (2.9.0) GLOW UP: the screens' atlas (W.GLOW.TEX, 256 x 64, tools/make_media.py --glowup) and its cells, so no other
+-- file types a texcoord. FX.GlowBadge(texture, tier) puts a tier's badge (1..4: the five stars as a little crown, drawn at
+-- 32 px, shown at 18 to 26 px) on a texture; FX.GlowSign(texture, state) the five-star sign ("off" | "lit" | "baller":
+-- dark, gold, white-gold; 2:1). (The over-head stars are FX.Nameplates' own sheets, W.GLOW.ART.)
+-- Both set the texture, its texcoords and a plain vertex colour; they return true, or false for an unknown tier/state.
+---------------------------------------------------------------------------
+
+-- [name] = { x, y, w, h } in atlas pixels (the atlas is GLOW_W x GLOW_H)
+local GLOW_W, GLOW_H = 256, 64
+FX.GLOW_CELLS = {
+	sign_off = { 0, 0, 64, 32 }, sign_lit = { 64, 0, 64, 32 }, sign_baller = { 128, 0, 64, 32 },
+	badge1 = { 0, 32, 32, 32 }, badge2 = { 32, 32, 32, 32 }, badge3 = { 64, 32, 32, 32 }, badge4 = { 96, 32, 32, 32 },
+	chevron = { 192, 0, 32, 16 }, -- (the pay card's up arrow, white: tinted in code)
+}
+
+-- left, right, top, bottom of a named cell (nil for an unknown name)
+function FX.GlowCoords(name)
+	local c = FX.GLOW_CELLS[name]
+	if not c then return nil end
+	return c[1] / GLOW_W, (c[1] + c[3]) / GLOW_W, c[2] / GLOW_H, (c[2] + c[4]) / GLOW_H
+end
+
+local GLOW_SIGN_CELL = { off = "sign_off", lit = "sign_lit", baller = "sign_baller" }
+local GLOW_BADGE_CELL = { "badge1", "badge2", "badge3", "badge4" }
+
+local function glowCell(tex, name)
+	if type(tex) ~= "table" or not name then return false end
+	local tx = W.GLOW and W.GLOW.TEX or "Interface\\AddOns\\Wuber\\Media\\fx\\glow_ui"
+	pcall(tex.SetTexture, tex, tx)
+	pcall(tex.SetTexCoord, tex, FX.GlowCoords(name))
+	pcall(tex.SetVertexColor, tex, 1, 1, 1, 1)
+	return true
+end
+
+function FX.GlowBadge(tex, tier)
+	return glowCell(tex, GLOW_BADGE_CELL[tonumber(tier) or 0])
+end
+
+function FX.GlowSign(tex, state)
+	return glowCell(tex, GLOW_SIGN_CELL[state or ""])
+end
+
+---------------------------------------------------------------------------
+-- (2.9.0) The GLOW UP moment, modelled on FX.OnBaller: FX.OnGlow(info, driverShortName). info = { side = "rider" |
+-- "driver", tier = 1..4, wasTier = 0..4, up = true|nil, baller = true|nil }. A tier-up: the kicker (GLOW UP, or BALLER
+-- GLOW UP) fades in and slides up 12 px with its line under it, both on one solid panel (no effect runs behind words),
+-- the new tier's badge over it; gone by 2.0 s; the tier's sound (LIT and GLOWING bronze, BLAZING silver, SUPERNOVA
+-- gold; W.db.sound, never in combat or an instance: W.QuietWhy). The driver also gets a gold toast (title and the
+-- progress line), sent at once when the tier rises, outside the moment (GM.driverToast: never lost when the moment gives up). A rider's ride that keeps the tier: its line as a small toast only. No Scale on any frame with text;
+-- Reduce motion or effects Light/Off: one 0.6 s fade. Never in combat; it waits its turn behind the paid flash, the
+-- thanks and the BALLER card, and never opens over another Wuber card (UI.MayOpen); it gives up after GM.WAIT s.
+-- The driver's side listens to DRIVE_GLOW here (why "tip"/"baller" with tier > wasTier); the rider's comes from Net.Rides.
+---------------------------------------------------------------------------
+
+local GM = { card = nil, run = nil, pending = nil, waiting = false, WAIT = 30, RETRY = 0.5, PAID_HOLD = 1.6, SLIDE = 12,
+	DUR = 2.0, CALM = 0.6, BADGE = 56, SOUND = { "glow_up_bronze", "glow_up_bronze", "glow_up_silver", "glow_up_gold" } }
+
+local function glowName(tier)
+	local n = W.GLOW and W.GLOW.NAMES[tier]
+	return n and W.L[n] or ""
+end
+
+-- the tier's sound (a tier-up on the driver's own screen and the paying rider's only)
+function GM.sound(tier)
+	local db = W.db
+	local play = rawget(_G, "PlaySoundFile")
+	if not (type(db) == "table" and db.sound and type(play) == "function") then return false end
+	if W.QuietWhy() then return false end
+	local name = GM.SOUND[tier]
+	if not name then return false end
+	return pcall(play, "Interface\\AddOns\\Wuber\\Media\\sound\\" .. name .. ".ogg", db.soundMaster == true and "Master" or "SFX")
+end
+
+function GM.stop()
+	GM.run = nil
+	local card = GM.card
+	if card then
+		if card.show then card.show:Stop() end
+		if card.calm then card.calm:Stop() end
+		card:Hide()
+	end
+end
+
+function GM.build()
+	local T = W.Theme
+	local card = CreateFrame("Frame", nil, UIParent)
+	pcall(card.SetFrameStrata, card, "LOW")
+	pcall(card.SetFrameLevel, card, 5)
+	pcall(card.EnableMouse, card, false)
+	card:SetSize(420, 150)
+	card:Hide()
+	local glow = card:CreateTexture(nil, "BACKGROUND")
+	pcall(glow.SetTexture, glow, "Interface\\AddOns\\Wuber\\Media\\glow")
+	pcall(glow.SetBlendMode, glow, "ADD")
+	glow:SetVertexColor(0.976, 0.773, 0.243, 0.6)
+	glow:SetSize(GM.BADGE * 2, GM.BADGE * 2)
+	glow:SetPoint("CENTER", card, "TOP", 0, -GM.BADGE / 2)
+	card.glow = glow
+	local badge = card:CreateTexture(nil, "ARTWORK")
+	badge:SetSize(GM.BADGE, GM.BADGE)
+	badge:SetPoint("TOP", card, "TOP", 0, 0)
+	card.badge = badge
+	-- the words sit on a solid panel under the badge (the glow ends above it)
+	local panel = CreateFrame("Frame", nil, card)
+	pcall(panel.EnableMouse, panel, false)
+	panel:SetPoint("TOP", badge, "BOTTOM", 0, -6)
+	panel:SetSize(320, 70)
+	local bg = panel:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints(panel)
+	if not pcall(bg.SetColorTexture, bg, 0.07, 0.07, 0.09, 0.96) then
+		pcall(bg.SetTexture, bg, "Interface\\AddOns\\Wuber\\Media\\rounded")
+		bg:SetVertexColor(0.07, 0.07, 0.09, 0.96)
+	end
+	panel.bg = bg
+	local kicker, line
+	if T and type(T.Text) == "function" then
+		kicker = T.Text(panel, "title", "amber", "CENTER", "bold")
+		line = T.Text(panel, "heading", "white", "CENTER", "medium")
+	else
+		kicker = panel:CreateFontString(nil, "OVERLAY")
+		line = panel:CreateFontString(nil, "OVERLAY")
+	end
+	kicker:SetPoint("TOP", panel, "TOP", 0, -10)
+	line:SetPoint("TOP", kicker, "BOTTOM", 0, -6)
+	card.panel, card.kicker, card.line = panel, kicker, line
+	-- fade in and slide up GM.SLIDE px (Alpha and Translation only: this frame holds text), gone by GM.DUR
+	local g = card:CreateAnimationGroup()
+	local a = g:CreateAnimation("Alpha")
+	a:SetFromAlpha(0) a:SetToAlpha(1) a:SetDuration(0.25) a:SetOrder(1)
+	local tr = g:CreateAnimation("Translation")
+	tr:SetOffset(0, GM.SLIDE) tr:SetDuration(0.25) tr:SetOrder(1) tr:SetSmoothing("OUT")
+	a = g:CreateAnimation("Alpha")
+	a:SetFromAlpha(1) a:SetToAlpha(0) a:SetDuration(0.4) a:SetStartDelay(GM.DUR - 0.25 - 0.4) a:SetOrder(2)
+	g:SetToFinalAlpha(true)
+	g:SetScript("OnFinished", GM.stop)
+	card.show = g
+	-- the calm one: one GM.CALM s fade
+	g = card:CreateAnimationGroup()
+	a = g:CreateAnimation("Alpha")
+	a:SetFromAlpha(0) a:SetToAlpha(1) a:SetDuration(0.15) a:SetOrder(1)
+	a = g:CreateAnimation("Alpha")
+	a:SetFromAlpha(1) a:SetToAlpha(0) a:SetDuration(0.2) a:SetStartDelay(GM.CALM - 0.15 - 0.2) a:SetOrder(2)
+	g:SetToFinalAlpha(true)
+	g:SetScript("OnFinished", GM.stop)
+	card.calm = g
+	return card
+end
+
+-- what holds the moment back now (nil: it may play)
+function GM.blocked()
+	if W.InCombat() then return "combat" end
+	if loading then return "loading" end
+	if thanksRun or baller.run then return "card" end
+	if FX.paidAt and clock() - FX.paidAt < GM.PAID_HOLD then return "paid" end
+	local UI = W.UI
+	if UI and type(UI.MayOpen) == "function" and not UI.MayOpen("milestone") then return "other" end
+	return nil
+end
+
+function GM.play(p)
+	local info, name = p.info, p.name
+	local tier = info.tier
+	GM.stop()
+	GM.card = GM.card or GM.build()
+	local card = GM.card
+	local tierName = glowName(tier)
+	FX.GlowBadge(card.badge, tier)
+	card.kicker:SetText(info.baller and W.L["BALLER GLOW UP"] or W.L["GLOW UP"]) -- the card grows to the kicker (kw below), like a toast
+	local line
+	if info.side == "driver" then
+		line = W.Lf("You're %s", tierName)
+	else
+		line = W.Lf("Your tip took %s to %s", name or "", tierName)
+	end
+	card.line:SetText(line)
+	local kw = tonumber((pcall(card.kicker.GetStringWidth, card.kicker) and card.kicker:GetStringWidth())) or 0
+	local lw = tonumber((pcall(card.line.GetStringWidth, card.line) and card.line:GetStringWidth())) or 0
+	local kh = tonumber((pcall(card.kicker.GetStringHeight, card.kicker) and card.kicker:GetStringHeight())) or 22
+	local lh = tonumber((pcall(card.line.GetStringHeight, card.line) and card.line:GetStringHeight())) or 16
+	card.panel:SetSize(math.max(240, math.ceil(math.max(kw, lw)) + 40), math.ceil(kh + lh) + 26)
+	local h = W.Num(UIParent and UIParent.GetHeight and UIParent:GetHeight())
+	if not h or h <= 0 then h = 768 end
+	card:ClearAllPoints()
+	card:SetPoint("TOP", UIParent, "CENTER", 0, math.floor(h * 0.30) - GM.SLIDE)
+	local calm = FX.Mode() ~= "full"
+	GM.run = { start = clock(), info = info, calm = calm, line = line }
+	card:SetAlpha(0)
+	card:Show()
+	if calm then card.calm:Play() else card.show:Play() end
+	GM.sound(tier)
+	return GM.run
+end
+
+-- the driver's gold toast (title and the progress line), sent at once from GM.queue, OUTSIDE the moment: a moment that
+-- waits behind a card that holds the screen (the realm-type question, UI.MayOpen) and gives up after GM.WAIT s never
+-- takes the toast with it; toasts never wait for those cards
+function GM.driverToast(info)
+	local DR = W.Drive
+	local okN, nextLine = false, nil
+	if type(DR) == "table" and type(DR.GlowNext) == "function" and type(DR.GlowInfo) == "function" then
+		okN, nextLine = pcall(function() return DR.GlowNext(DR.GlowInfo()) end)
+	end
+	if not okN or type(nextLine) ~= "string" then nextLine = nil end
+	local text = W.Lf("GLOW UP: you're %s", glowName(info.tier)) .. (nextLine and ("\n" .. nextLine) or "")
+	if W.UI and type(W.UI.Toast) == "function" then W.UI.Toast(text, "paid") return true end
+	return false
+end
+
+function GM.try()
+	GM.waiting = false
+	local p = GM.pending
+	if not p then return end
+	if clock() - p.at > GM.WAIT then GM.pending = nil return end
+	if GM.blocked() then
+		GM.waiting = true
+		W.After(GM.RETRY, GM.try)
+		return
+	end
+	GM.pending = nil
+	local ok, err = pcall(GM.play, p)
+	if not ok then W.Error("fx glow", err) GM.stop() end
+end
+
+function GM.queue(info, name)
+	if type(info) ~= "table" then return nil end
+	local tier = tonumber(info.tier)
+	if not tier or tier < 1 or tier > 4 then return nil end
+	if info.side == "rider" and not info.up then
+		-- the same tier: the line as a small toast only (no kicker, no sound)
+		local text = W.Lf("Your tip keeps %s %s", name or "", glowName(tier))
+		if W.UI and type(W.UI.Toast) == "function" then W.UI.Toast(text, "paid") end
+		return "toast"
+	end
+	if info.side == "driver" then GM.driverToast(info) end -- (never lost with a moment that gives up)
+	GM.pending = { info = info, name = name, at = clock() }
+	if not GM.waiting then GM.try() end
+	return "queued"
+end
+
+function FX.OnGlow(info, driverShortName)
+	local ok, res = pcall(GM.queue, info, driverShortName)
+	if not ok then W.Error("fx glow", res) return nil end
+	return res
+end
+Mod.GlowRun = function() return GM.run end
+Mod.GlowCard = function() return GM.card end
+Mod.GlowPending = function() return GM.pending end
+Mod.StopGlow = GM.stop
+Mod.GLOW_MOMENT = GM
+
+-- the driver's own tier-up (Drive.Glow fires DRIVE_GLOW only while "Show my GLOW UP" is on)
+W.Listen("DRIVE_GLOW", function(tier, was, why)
+	tier, was = tonumber(tier) or 0, tonumber(was) or 0
+	if (why == "tip" or why == "baller") and tier > was then
+		FX.OnGlow({ side = "driver", tier = tier, wasTier = was, up = true, baller = why == "baller" or nil })
+	end
+end)
+
 W.Listen("RIDE", function(r) FX.OnRide(r) end)
 W.Listen("RATING", function(id, name, stars) FX.OnRating(id, name, stars) end)
 W.Listen("PAID", function(id) FX.OnPaid(id) end) -- if NET ever fires it
@@ -1091,6 +1352,7 @@ W.On("PLAYER_REGEN_DISABLED", function()
 	stopBallerCard()
 	thanksStop()
 	beamStop()
+	GM.stop() -- (2.9.0) the GLOW UP moment: never in combat (a waiting one tries again after it)
 end)
 
 -- The driver's "paid" stage goes out through W.SendStage (Driver.lua and WuberAPI.Status

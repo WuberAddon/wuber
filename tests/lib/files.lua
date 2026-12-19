@@ -90,6 +90,8 @@ F.ADDED = { "Core/Registry.lua",
 	"Drive/AutoLines.lua",
 	-- 2.4 (p4): driver ranks
 	"Drive/Rank.lua",
+	-- 2.9.0: GLOW UP, the count and the clocks
+	"Drive/Glow.lua",
 	-- 2.5: the Group Finder listing (decision draft)
 	"Net/GroupFinder.lua",
 	-- 2.5.0: Clickers wanted (the board and the Crew page's ask)

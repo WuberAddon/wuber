@@ -4,12 +4,13 @@
 --   chat frame and the action bars (UI.ClearOfHud, at run time). (round 31) the console shows the
 --   rows its place has room for (DR.Button.MiniRows, at run time).
 -- API: UI.CrewOffer, D.UpdateMini, UI.ShowDrive, UI.DriveSlot, UI.DriveSummary, UI.DriveWantsClick,
---   D.SyncMini, D.MiniTicking, D.ReplyChip, D.ReplyChipState, D.ReplyChipBlocked, D.PlaceReplyChip
+--   D.SyncMini, D.MiniTicking, D.ReplyChip, D.ReplyChipState, D.ReplyChipBlocked, D.PlaceReplyChip,
+--   (2.9.0 GLOW UP chip) D.GlowChip, D.PaintGlowChip, D.GlowChipInfo, D.GlowChipSig, D.GlowChipText, D.GlowMeter, D.GlowTipLines
 -- Internals: (none)
 -- Uses: UI.Driver.Screens
 -- Later: (none)
 -- Events: listens Listen DRIVE_ALERT, Listen DRIVE_BLOCKED, Listen DRIVE_OFFER, Listen DRIVE_REQUEST, Listen DRIVE, Listen
---   DRIVE_PAID, Listen DRIVE_LOG, login, Listen DRIVE, On PLAYER_REGEN_ENABLED; fires -
+--   DRIVE_PAID, Listen DRIVE_LOG, login, Listen DRIVE, On PLAYER_REGEN_ENABLED, Listen DRIVE_GLOW, Listen SETTINGS (glowMine); fires -
 -- Standalone: no
 -- Test: tests/ui/driver/mini_test.lua
 -- From: UI_Drive.lua 2669-3062 (Wuber 2.2.1)
@@ -422,6 +423,126 @@ local function buildMini()
 end
 
 ---------------------------------------------------------------------------
+-- (2.9.0) GLOW UP on the console: one chip (the tier's badge, its name, the minutes left on the road) and its tooltip,
+-- the whole meter (the tier, ten bars with the four tier marks, the progress line, the fade line). Nothing while the
+-- glow is off, the setting "Show my GLOW UP" is off, or the console is in raid mode. Painted by the floating console
+-- here (updateMini) and by the Drive tab's console (UI.Driver.Console D.DrawGlowChip).
+---------------------------------------------------------------------------
+do
+	local CHIP_H, BADGE = 22, 18
+	-- one bar of the meter: a flat inline texture, tall at a tier's mark ({ height, r, g, b } 0..255)
+	local BAR = "|TInterface\\Buttons\\WHITE8X8:%d:4:0:0:8:8:0:8:0:8:%d:%d:%d|t"
+	local function rgb255(token)
+		local r, g, b = T.RGB(token)
+		return math.floor((N(r) or 1) * 255 + 0.5), math.floor((N(g) or 1) * 255 + 0.5), math.floor((N(b) or 1) * 255 + 0.5)
+	end
+	-- the four tier names (English in every language, as BALLER MODE), by their English name
+	local TIER_WORDS = W.LWords(function() return { LIT = W.L["LIT"], GLOWING = W.L["GLOWING"], BLAZING = W.L["BLAZING"], SUPERNOVA = W.L["SUPERNOVA"] } end) -- the chip and its Tip title grow to these words
+	local function tierName(tier)
+		local name = type(DR.GlowName) == "function" and S((call(DR.GlowName, tier))) or nil
+		name = name or (W.GLOW and W.GLOW.NAMES and W.GLOW.NAMES[tier])
+		return name and (TIER_WORDS[name] or W.L[name]) or nil
+	end
+	-- D.GlowChipInfo() -> DR.GlowInfo() when the chip shows (tier 1 to 4), else nil
+	function D.GlowChipInfo()
+		if type(W.db) ~= "table" or W.db.glowMine == false or type(DR.GlowInfo) ~= "function" then return nil end
+		if K.RaidMode and K.RaidMode() == true then return nil end
+		local info = call(DR.GlowInfo)
+		if type(info) ~= "table" or (N(info.tier) or 0) < 1 or not tierName(N(info.tier)) then return nil end
+		return info
+	end
+	local function minutesLeft(info)
+		local s = N(info.left)
+		return s and math.max(0, math.ceil(s / 60)) or nil
+	end
+	-- a number that changes when the chip's words would: the console repaints the chip only then
+	function D.GlowChipSig(info)
+		info = info or D.GlowChipInfo()
+		if not info then return nil end
+		return (N(info.tier) or 0) * 100000 + (minutesLeft(info) or 99999)
+	end
+	-- "GLOWING · 41 min" (the tier's name alone when no clock runs)
+	function D.GlowChipText(info)
+		local name = tierName(N(info.tier) or 0) or ""
+		local m = minutesLeft(info)
+		if m then return W.Lf("%s · %d min", name, m) end
+		return name
+	end
+	-- the ten bars, filled to bars, each tier's mark taller, a gap after each mark
+	function D.GlowMeter(bars)
+		local G = W.GLOW
+		bars = math.max(0, math.min(G.MAX, N(bars) or 0))
+		local mark = {}
+		for _, b in ipairs(G.TIERS) do mark[b] = true end
+		local gr, gg, gb = rgb255("gold")
+		local dr_, dg, db_ = rgb255("line")
+		local out = {}
+		for i = 1, G.MAX do
+			if i <= bars then
+				out[#out + 1] = BAR:format(mark[i] and 14 or 9, gr, gg, gb)
+			else
+				out[#out + 1] = BAR:format(mark[i] and 14 or 9, dr_, dg, db_)
+			end
+			if mark[i] and i < G.MAX then out[#out + 1] = "  " end
+		end
+		return table.concat(out)
+	end
+	-- the tooltip's lines under the tier's name: the meter, the progress line, the keep line (not at SUPERNOVA: its own
+	-- line says the minutes left)
+	function D.GlowTipLines(info)
+		local lines = { { D.GlowMeter(info.bars), "white" } }
+		local p = type(DR.GlowProgress) == "function" and S((call(DR.GlowProgress, info))) or nil
+		if p and p ~= "" then lines[#lines + 1] = { p, "gold" } end
+		if not info.nova then
+			lines[#lines + 1] = W.Lf("Your bars never fade. SUPERNOVA burns for %d min on the road, then you're BLAZING again.",
+				math.floor((N(W.GLOW.NOVA_SECS) or 3600) / 60))
+		end
+		return lines
+	end
+	-- D.GlowChip(parent) -> the chip (hidden); D.PaintGlowChip(chip, info) -> width, height
+	function D.GlowChip(parent)
+		local b = CreateFrame("Frame", nil, parent)
+		b:SetSize(120, CHIP_H)
+		b.fill = T.PillFill(b, "raised", CHIP_H, "BACKGROUND", 0) -- a solid panel: the words never sit on a glow
+		b.badge = b:CreateTexture(nil, "ARTWORK")
+		b.badge:SetSize(BADGE, BADGE)
+		b.badge:SetPoint("LEFT", b, "LEFT", 4, 0)
+		b.text = T.Text(b, "caption", "gold", "LEFT", "bold")
+		b:EnableMouse(true)
+		T.Tip(b, function()
+			local info = D.GlowChipInfo()
+			return info and tierName(N(info.tier) or 0) or nil
+		end, function()
+			local info = D.GlowChipInfo()
+			return info and D.GlowTipLines(info) or nil
+		end)
+		b:Hide()
+		return b
+	end
+	function D.PaintGlowChip(b, info)
+		local fx = W.FX
+		local badge = false
+		if type(fx) == "table" and type(fx.GlowBadge) == "function" then
+			local okB, res = pcall(fx.GlowBadge, b.badge, N(info.tier) or 0)
+			badge = okB and res ~= false
+		end
+		setShown(b.badge, badge)
+		local words = D.GlowChipText(info)
+		local left = badge and (4 + BADGE + 4) or 10
+		local tw = math.ceil(N((T.FitWidth(b.text, words))) or N(T.MeasureText(words, "caption", "bold")) or 60) + 2
+		b.text:ClearAllPoints()
+		b.text:SetPoint("LEFT", b, "LEFT", left, 0)
+		b.text:SetWidth(tw)
+		b.text:SetText(words)
+		local w = left + tw + 10
+		b:SetSize(w, CHIP_H)
+		b.sig = D.GlowChipSig(info)
+		if b.wuberTipShown then T.RefreshTip(b) end
+		return w, CHIP_H
+	end
+end
+
+---------------------------------------------------------------------------
 -- Whisper back one-click chip (2.6.3, step 14d)
 ---------------------------------------------------------------------------
 
@@ -664,7 +785,8 @@ local function updateMini()
 	local kind = D.PillKind()
 	local crewOff = not open and not raid and dr("IsCaptain") ~= false and dr("CrewStops") == true
 	local listN = #list
-	if not wasDirty and f:IsShown() and f.fullAt and t0 - f.fullAt < 5
+	local glowSig = D.GlowChipSig() -- (2.9.0) a new minute or tier on the GLOW UP chip lays the console out again
+	if not wasDirty and f:IsShown() and f.fullAt and t0 - f.fullAt < 5 and f.lastGlow == glowSig
 		and f.lastOpen == open and f.lastPaused == paused and f.lastCanPause == canPause
 		and f.lastRaid == raid and f.lastListN == listN and f.lastKind == kind and f.lastCrewOff == crewOff then
 		if listN == 0 then return end
@@ -763,6 +885,19 @@ local function updateMini()
 			setShown(f.goalBar, false)
 		end
 	end
+	-- (2.9.0) GLOW UP: the chip, centred, above the rows (nothing while the glow is off)
+	local gi = D.GlowChipInfo()
+	if gi and (not room or y + 26 + foot <= room) then
+		f.glow = f.glow or D.GlowChip(f)
+		D.PaintGlowChip(f.glow, gi)
+		f.glow:ClearAllPoints()
+		f.glow:SetPoint("TOP", f, "TOP", 0, -y)
+		f.glow:Show()
+		y = y + 26
+	elseif f.glow then
+		f.glow:Hide()
+	end
+	f.lastGlow = gi and D.GlowChipSig(gi) or nil
 	-- (round 31) as many rows as the button's place has room for (B.MiniRows; nil: four)
 	local cap = type(DR.Button) == "table" and type(DR.Button.MiniRows) == "function" and N(call(DR.Button.MiniRows)) or nil
 	local n = math.min(cap or 4, 4, #list)
@@ -1203,3 +1338,13 @@ W.Listen("DRIVE_MODE", function()
 	end
 end)
 W.On("PLAYER_REGEN_ENABLED", function() W.Safe("drive mini", D.SyncMini) end)
+
+-- (2.9.0) GLOW UP: the chip follows the glow (a tier, a bar, a fade) and the setting "Show my GLOW UP" at once
+local function glowRepaint()
+	local m = st.mini
+	if m then m.dirty = true end
+	W.Safe("drive mini", D.UpdateMini)
+	if type(D.Refresh) == "function" then D.Refresh(true) end
+end
+W.Listen("DRIVE_GLOW", glowRepaint)
+W.Listen("SETTINGS", function(key) if key == "glowMine" then glowRepaint() end end)
