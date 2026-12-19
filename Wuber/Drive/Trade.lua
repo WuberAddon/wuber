@@ -188,7 +188,7 @@ function DR.Settle(c, byHand)
 		and W.VerAtLeast and W.VerAtLeast(c.wuberVer, "2.3.0") then
 		c.prepaid = true
 	else
-		DR.session.rides = DR.session.rides + 1
+		if not c.guildCounted then DR.session.rides = DR.session.rides + 1 end -- (2.8.2) a guild ride counted when it landed
 		DR.SetState(c, "paid")
 	end
 end

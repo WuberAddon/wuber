@@ -105,6 +105,9 @@ local function tableMap(W, db)
 	end
 	-- the shipped lists first (flight masters, places): their rows keep one name however a lookup table reaches them. Walked in
 	-- pairs() order alone, the same 68 flight masters had another path at hour 10 than at hour 2 and looked like growth.
+	-- a FIFO with its own tail count: the walk sets queue[head] = nil as it goes, and # of a table with nils at its front
+	-- may be any border (0 included), so queue[#queue + 1] could land behind head and the walk dropped whole subtrees,
+	-- a different set each hour (the settings search rows were counted at hour 10 and lost at hour 2 on a hosted run)
 	-- (the queue's end is counted, never #queue: the walk sets each slot it took to nil, and # of a table with holes may
 	-- give any border, so an entry could land in a slot already passed and its table go uncounted that hour: Theme.Tokens'
 	-- regSeq was left out at some hours and looked like 384 new entries at the last)

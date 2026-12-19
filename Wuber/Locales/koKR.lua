@@ -4816,6 +4816,16 @@ L["You missed %d orders in a row, so Delivering is off. Turn it on again when yo
 L["Delivering is paused while you are Away."] = "자리 비움 상태인 동안 배달이 일시 중지됩니다."
 L["Learn Conjure Water or Conjure Food to deliver."] = "배달하려면 물 창조 또는 음식 창조를 배우세요."
 
+-- (2.8.2) Guild rides on the house (Settings, Driving; the rider's list, request, ride and pay cards; the driver's rows)
+L["Guild rides on the house"] = "길드원 탑승 요금 면제"
+L["Riders from your own guild pay nothing. Everyone else pays your normal price."] = "내 길드의 탑승객은 아무것도 내지 않습니다. 다른 사람은 평소 요금을 냅니다."
+L["Guildie: on the house"] = "길드원: 요금 면제"
+L["On the house (guild)"] = "요금 면제 (길드)"
+L["On the house"] = "요금 면제"
+L["%s's guild ride: on the house"] = "%s님의 길드 탑승: 요금 면제"
+L["On the house (guild): nothing to pay, no trade."] = "요금 면제 (길드): 낼 것도, 거래도 없습니다."
+L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."] = "\"길드원 탑승 요금 면제\"를 켜고 운행 중인 동안에는 같은 서버와 진영의 모든 Wuber 사용자가 내 길드원은 탑승 요금이 면제된다는 것도 볼 수 있습니다."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["BALLER MODE shades over head"] = "머리 위 BALLER 모드 선글라스"
 -- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "BALLER 모드 사용 후 머리 위에 황금 조종사 선글라스를 표시합니다."

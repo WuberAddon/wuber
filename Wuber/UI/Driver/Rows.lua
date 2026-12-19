@@ -112,7 +112,8 @@ local function describe(c, t)
 	elseif s == "arrived" then
 		if c.walked then return W.L["is here (no ride)"], "", "muted" end
 		-- (#792) a ride given as a gift: nothing to collect, so no price words
-		if c.gifted then return W.L["Gifted"], "", "glow" end
+		-- (2.8.2) a guild ride says so; one whose rider went BALLER shows the +5g tip owed (the line below)
+		if c.gifted and not (c.guildHouse and c.baller) then return c.guildHouse and W.L["Guildie: on the house"] or W.L["Gifted"], "", "glow" end
 		-- they pay the summoner who cast them; one without Wuber can't see the trade
 		local payee = D.PayeeName(c)
 		if c.baller then return W.Lf("%s went BALLER: +5g", short(c.name)), W.Lf("owes %s", money(due(c) + (W.BALLER_TIP or 50000))), "gold" end

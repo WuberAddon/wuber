@@ -13,6 +13,7 @@ local LIST = {
 	-- (crew names in full, by request: crew characters have two-word names and alts often share the first one)
 	{ kind = "words", screen = "^pioneer_claim_card/folded", detail = "^73 words", reason = "the crew strip names each crew member in full (first and second name): 4 words over, and first names alone cannot tell alts apart" },
 	{ kind = "words", screen = "^wishes_closed_toast/unfolded", detail = "^121 words", reason = "the same crew strip, full names (the count of a whole sweep)" },
+	{ kind = "words", screen = "^console_guild/", reason = "console_open with the landed rider's row reading \"Guildie: on the house\" in place of its fare line (2.8.2): 73 and 128 words against 70 and 120, the same console" },
 	{ kind = "words", screen = "^console_left_early/unfolded", detail = "^123 words", reason = "the same crew strip, full names" },
 	{ kind = "words", screen = "^wishes_closed_toast/folded", detail = "^73 words", reason = "the same crew strip, full names" },
 	-- (2.8.0) the small update card (UI.WhatsNew) still up from login stands beside the phone in these scenes and its words (the time
@@ -94,6 +95,7 @@ local LIST = {
 	{ kind = "words", screen = "^pay_trade/", known = "43 words today, budget 40: the rider's pay page with the trade open (job 2858's new tour screen); waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^chat_home/", known = "74 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^confirm/", known = "53 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
+	{ kind = "words", screen = "^confirm_guild/", known = "63 words today, budget 40: confirm/ with a guild driver (2.8.2), the same card; waits for confirm's rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^gold_", reason = "time is gold (2.7.0): the fly-then-ride figures, the saving, its worth, the gold per minute, the verdict and the player's rate are all asked for, as in the approved wireframe" },
 	{ kind = "words", screen = "^confirm_avg", known = "99 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^confirm_dial", known = "123 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
@@ -148,6 +150,7 @@ local LIST = {
 	{ kind = "words", screen = "^sheet_places/", known = "88 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^tipcard/", known = "59 words today, budget 12: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^tracker/", known = "46 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
+	{ kind = "words", screen = "^tracker_guild/", known = "46 words today, budget 40: tracker/ on a guild ride (2.8.2), the same screen; waits for tracker's rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^whatsnew/", known = "101 words today, budget 12: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^whatsnew_list/unfolded", known = "177 words today, budget 150 (Reading): in a whole sweep the unfolded phone's own words stand behind the list card (the card itself is three lines); on its own (--screen whatsnew_list) the shot is clean. Test configuration, not the card's text" },
 	{ kind = "words", screen = "^wrapped/", known = "66 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
@@ -196,6 +199,7 @@ local LIST = {
 	-- normal size the screen is taller than the list, so a line of it can lie across an edge. Only the screen's text lines (Tokens),
 	-- never the Order button's own label
 	{ kind = "clipped", screen = "^home_eats_order/", key = "^Shop%.lua:%d+%(Tokens%.lua%) ", detail = "view Home%.lua:%d+ Frame", reason = "the Wuber Eats order screen in Ride home's scrolled list: the list brings Order into view, and a line above or under it can lie across the list's edge (the edge fades) as in any scrolled list; whole once scrolled" },
+	{ kind = "words", screen = "^settings_guild_seen/", reason = "(2.8.2) Settings > Driving opened at What riders see about you with Guild rides on the house on (tests/layout/guild_house_screens.lua): the privacy block says in full what others can see, about 220 words that are never shortened, so the shot is 273 folded and 292 unfolded against 70 and 120; the same page as settings_driving, which waits for the Settings rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^settings_helper_outdated/unfolded", reason = "Settings > Driving scrolled to List me with the outdated Wuber Helper line (2.6.4 step 07h, maintainer yes 11 Dec 2026): 125 words against 120; waits for the Settings rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^home_helper_elsewhere", reason = "(2.8.2) Rider home with the phone's signal tip up, the Wuber Helper's list for another realm type or side (tests/layout/helper_elsewhere_screens.lua): the folded home alone is 57 words, the tip adds about 47 (deDE 106 and 115 in all, budget 70). Hover text is read on demand, one tip at a time, as the tip_ scenes" },
 	{ kind = "words", screen = "^pioneer_credits", reason = "the Settings Pioneer credits page (pioneer_credits and pioneer_credits_one, 2.6.4 step 04c, maintainer's yes of 11 Dec): waits for its rewrite (the word rule, plan 3)" },

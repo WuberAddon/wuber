@@ -142,6 +142,7 @@ local function loadCoverage()
 		["Post an advert when I go online"] = { "advertOnline" },
 		["Your badge"] = { "badges" },
 		["Key for the big button"] = { "drive.key" },
+		["Guild rides on the house"] = { "drive.guildHouse" }, -- (2.8.2) off by default
 		["Tell me when riders are waiting"] = { "ridersWaiting" }, -- (2.6.5 05b) Riders are looking switch
 		["Alerts in battlegrounds"] = { "bgAlerts" }, -- (2.8.2) news inside a battleground
 		["Invite public chat riders"] = { "drive.autoPublic" },

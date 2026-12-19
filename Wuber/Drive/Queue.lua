@@ -376,7 +376,7 @@ end
 local RIDE_KEYS = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "
 	.. "busyTold busyWuber busyWuberAt farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt summonAccepted summonFailed rideId prepaid payeeBlind askWhere whereTold "
 	.. "elsewhere elsewhereTold dest forPlace askFor askedFor placeOffAt station priceTold doneAt helps called calledAt auto autoMsg portalAsk relayFrom "
-	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted crewRide | wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
+	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted crewRide guildHouse guildLine guildCounted | wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
 local function resetRide(c)
 	-- (accept lower price) a deal is for one ride: a finished ride, or one never taken up in time, takes no deal along
 	if c.agreed and (c.state == "paid" or c.state == "done" or GetTime() - (tonumber(c.agreedAt) or 0) > DR.DEAL_KEEP) then dropDeal(c) end
@@ -1585,7 +1585,7 @@ local function applyPaid(c, key, from, mine, a, b, c3, now)
 	if DR.customers[c.key] ~= c then
 		-- a rider who left a moment ago (DR.owing): the fare counts, they are not blocked
 		if c.paid >= price or byHand or o().acceptUnder then
-			DR.session.rides = DR.session.rides + 1
+			if not c.guildCounted then DR.session.rides = DR.session.rides + 1 end -- (2.8.2) a guild ride counted when it landed
 			c.cashier = from
 			if DR.CountRide then DR.CountRide(c) end -- the lifetime rides, as for a ride that reaches "paid"
 			DR.owing[c.key] = nil
@@ -2201,7 +2201,7 @@ function DR.QueueTick(now)
 				if c.prepaid and c.state == "arrived" then
 					-- 2.3.0: paid by trade before arriving: paid now
 					c.prepaid = nil
-					DR.session.rides = DR.session.rides + 1
+					if not c.guildCounted then DR.session.rides = DR.session.rides + 1 end -- (2.8.2) counted when it landed
 					DR.SetState(c, "paid")
 				end
 			elseif not dropped and state == "summoning" and (now - (c.castAt or c.at or now) > DR.CAST_TTL

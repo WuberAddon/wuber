@@ -4816,6 +4816,16 @@ L["You missed %d orders in a row, so Delivering is off. Turn it on again when yo
 L["Delivering is paused while you are Away."] = "你處於暫離狀態時，外送已暫停。"
 L["Learn Conjure Water or Conjure Food to deliver."] = "學會造水術或造食術後才能外送。"
 
+-- (2.8.2) Guild rides on the house (Settings, Driving; the rider's list, request, ride and pay cards; the driver's rows)
+L["Guild rides on the house"] = "公會成員乘車由我請客"
+L["Riders from your own guild pay nothing. Everyone else pays your normal price."] = "你自己公會的乘客無需付費。其他人按你的一般價格付費。"
+L["Guildie: on the house"] = "公會成員：本店請客"
+L["On the house (guild)"] = "本店請客（公會）"
+L["On the house"] = "本店請客"
+L["%s's guild ride: on the house"] = "%s 的公會乘車：本店請客"
+L["On the house (guild): nothing to pay, no trade."] = "本店請客（公會）：無需付款，無需交易。"
+L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."] = "當你開啟\"公會成員乘車由我請客\"並在接單時，你所在伺服器和陣營的每位 Wuber 使用者也能看到你的公會成員乘車由你請客。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["BALLER MODE shades over head"] = "頭頂 BALLER 模式墨鏡"
 -- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "開啟 BALLER 模式後在你頭頂顯示金色飛行員墨鏡。"

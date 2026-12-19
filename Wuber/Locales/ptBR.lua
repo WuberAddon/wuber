@@ -4824,6 +4824,16 @@ L["You missed %d orders in a row, so Delivering is off. Turn it on again when yo
 L["Delivering is paused while you are Away."] = "A entrega está pausada enquanto você está ausente."
 L["Learn Conjure Water or Conjure Food to deliver."] = "Aprenda Conjurar Água ou Conjurar Comida para entregar."
 
+-- (2.8.2) Guild rides on the house (Settings, Driving; the rider's list, request, ride and pay cards; the driver's rows)
+L["Guild rides on the house"] = "Viagens da guilda por conta da casa"
+L["Riders from your own guild pay nothing. Everyone else pays your normal price."] = "Passageiros da sua própria guilda não pagam nada. Os demais pagam seu preço normal."
+L["Guildie: on the house"] = "Da guilda: por conta da casa"
+L["On the house (guild)"] = "Por conta da casa (guilda)"
+L["On the house"] = "Por conta da casa"
+L["%s's guild ride: on the house"] = "Viagem da guilda com %s: por conta da casa"
+L["On the house (guild): nothing to pay, no trade."] = "Por conta da casa (guilda): nada a pagar, sem troca."
+L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."] = "Enquanto você está aberto com \"Viagens da guilda por conta da casa\" ligado, qualquer usuário do Wuber no seu reino e facção também vê que as viagens com você ficam por conta da casa para a sua guilda."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["BALLER MODE shades over head"] = "Óculos do MODO BALLER sobre a cabeça"
 -- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Mostra os óculos aviador dourados acima da sua cabeça após ativar o MODO BALLER."

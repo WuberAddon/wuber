@@ -109,6 +109,8 @@ local DOCUMENTED = {
 	ZONE_CHANGED = "MapDocumentation.lua:653",
 	ZONE_CHANGED_INDOORS = "MapDocumentation.lua:659",
 	ZONE_CHANGED_NEW_AREA = "MapDocumentation.lua:665",
+	GUILD_ROSTER_UPDATE = "GuildInfoDocumentation.lua:624",
+	PLAYER_GUILD_UPDATE = "GuildInfoDocumentation.lua:652",
 }
 
 local function wuberEventNames()

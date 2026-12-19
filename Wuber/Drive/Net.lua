@@ -280,6 +280,7 @@ local function netBeacon()
 	out.avgSummon = (call("SummonAvg")) -- FEAT-01: D field 21, the usual (2.6.0: median) summon of 3+ whole rides (nil: not sent)
 	out.rank = rank >= 1 and math.floor(rank) or nil -- 2.4: D field 22, verified summons (nil when 0)
 	out.onCall = call("CrewOnCall") == true or nil -- 2.6.2: D field 24, "Open with my crew on call"
+	out.guildHouse = call("Opt", "guildHouse") == true or nil -- 2.8.2: D field 31, "Guild rides on the house"
 	out.ahead = (takeNext and state == "open" and ahead >= 1 and ahead <= (DR.MAX_AHEAD or 2)) and ahead or nil -- 2.7.2: D field 28, riders ahead (1 or 2)
 	return out
 end
@@ -496,7 +497,7 @@ local function afterChange()
 		elseif c.gifted and r.giftSent ~= c.state then
 			-- (2.7.0) the rider is told, and told again at each later step (a lost whisper must not leave them paying)
 			r.giftSent = c.state
-			W.SendGift(r.id, r.buyer, c.crewRide and "crew")
+			W.SendGift(r.id, r.buyer, c.crewRide and "crew" or nil, c.guildHouse and "g" or nil) -- (2.8.2: "g", a guild ride)
 		elseif r.price and c.price ~= r.price and c.coupon ~= "available" and c.coupon ~= "redeemed"
 			and (c.state == "joined" or c.state == "queued" or c.state == "invited") then
 			c.price = r.price
@@ -697,6 +698,11 @@ local function onRequest(ride)
 	if deal and deal < kept then kept = deal NET.rides[ckey].price, c.wuberPrice = kept, kept end
 	local charged = tonumber(kept) or tonumber(c.price) or current
 	local covered = c.coupon == "available" or c.coupon == "redeemed"
+	-- (2.8.2) "Guild rides on the house": checked here, as the ride is taken, against the live guild roster
+	if not c.crewRide and call("GuildHouseRide", c, buyer) == true then
+		kept, charged = 0, 0
+		c.wuberPrice, NET.rides[ckey].price = 0, 0
+	end
 	if c.crewRide then
 		kept, charged, covered = 0, 0, false
 		c.price, c.wuberPrice, NET.rides[ckey].price = 0, 0, 0
@@ -710,7 +716,7 @@ local function onRequest(ride)
 	local before = ahead(c)
 	-- 2.3.0: a raincheck (R field 7) the book takes lowers the fare due; A's last
 	-- field tells the rider it was taken. The book decides; the sender is the event's sender.
-	local taken = ride.voucher ~= nil and not c.crewRide and call("RaincheckRedeem", ride.voucher, key, charged, c) == true
+	local taken = ride.voucher ~= nil and not c.crewRide and not c.guildHouse and call("RaincheckRedeem", ride.voucher, key, charged, c) == true
 	if taken then
 		-- the fare due is kept like a locked price; the crew windows hear it (ST flag v)
 		NET.rides[ckey].price, c.wuberPrice = c.price, c.price
@@ -723,11 +729,15 @@ local function onRequest(ride)
 		call("SendState", c)
 	end
 	-- a fare the driver covers (a coupon) is quoted as 0; a raincheck named in the request keeps its quote
-	local free = c.crewRide or (covered and ride.voucher == nil) -- (2.7.0) a crew ride: 0 is what an older rider app reads as free
+	local free = c.crewRide or c.guildHouse or (covered and ride.voucher == nil) -- (2.7.0) a crew ride: 0 is what an older rider app reads as free
 	W.AcceptRequest(id, (c.state ~= "queued" or before == 0) and 5 or 60 * before, buyer, free and 0 or charged, taken or nil, free or nil)
 	if c.crewRide then
 		NET.rides[ckey].giftSent = c.state
 		W.SendGift(id, buyer, "crew")
+	elseif c.guildHouse then
+		-- (2.8.2) told now as a gift (any rider from 2.7.0), the third field "g" for a guild ride; again at each step
+		NET.rides[ckey].giftSent = c.state
+		W.SendGift(id, buyer, nil, "g")
 	end
 	sendStage(c, NET.rides[ckey]) -- invited already (the invite goes out at once with room)
 	checkQueue()                  -- still waiting: their place in the queue

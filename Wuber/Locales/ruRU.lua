@@ -4921,6 +4921,16 @@ L["You missed %d orders in a row, so Delivering is off. Turn it on again when yo
 L["Delivering is paused while you are Away."] = "Доставка приостановлена, пока вы отошли."
 L["Learn Conjure Water or Conjure Food to deliver."] = "Изучите «Сотворение воды» или «Сотворение пищи», чтобы доставлять."
 
+-- (2.8.2) Guild rides on the house (Settings, Driving; the rider's list, request, ride and pay cards; the driver's rows)
+L["Guild rides on the house"] = "Поездки для гильдии за счёт заведения"
+L["Riders from your own guild pay nothing. Everyone else pays your normal price."] = "Пассажиры из вашей гильдии ничего не платят. Остальные платят вашу обычную цену."
+L["Guildie: on the house"] = "Согильдиец: за счёт заведения"
+L["On the house (guild)"] = "За счёт заведения (гильдия)"
+L["On the house"] = "За счёт заведения"
+L["%s's guild ride: on the house"] = "Поездка гильдии с %s: за счёт заведения"
+L["On the house (guild): nothing to pay, no trade."] = "За счёт заведения (гильдия): платить не нужно, обмена нет."
+L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."] = "Пока вы открыты с включённым \"Поездки для гильдии за счёт заведения\", каждый пользователь Wuber в вашем игровом мире и фракции также видит, что для вашей гильдии поездки с вами за счёт заведения."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["BALLER MODE shades over head"] = "Очки РЕЖИМА BALLER над головой"
 -- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Показывать золотые очки-авиаторы над головой после включения РЕЖИМА BALLER."

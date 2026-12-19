@@ -346,7 +346,10 @@ local function sink() return false end
 -- dropped while the tour runs
 local W_SINKS = { "SendChannel", "SendTo", "SendRoute", "SendBeacon", "Ping", "Invite", "AcceptInvite", "AcceptSummon", "LeaveGroup",
 	"PayFare", "CheckRide", "CheckArrival", "AutoLeave", "RequestRide", "CancelRide", "Rate", "EndRide", "AddTrip",
-	"CheckMilestones", "CommunityInvite", "CommunityAccept", "CommunityCheck", "CheckChannel", "SetDriving", "RiderBooked" }
+	"CheckMilestones", "CommunityInvite", "CommunityAccept", "CommunityCheck", "CheckChannel", "SetDriving", "RiderBooked",
+	-- (a whisper round picks the tour's demo drivers and sends its questions a step apart: one started near the end of the tour
+	-- sent its later ones after W.SendTo was put back, a real whisper to a made-up name; tests/lab/tour_round_test.lua)
+	"WhisperRound" }
 local DR_SINKS = { "Send", "Whisper", "Ring", "BellAlert", "Tick", "QueueTick", "RaidTick", "OwingTick", "OfferTick", "PumpInvites",
 	"PumpChat", "PumpTrade", "Invite", "HandLead", "LeadFix", "SyncNow", "SyncOut", "SyncStates", "Hello", "SendConfig",
 	"SendService", "SendBlocklist", "SendCrew", "OfferCrew", "AnswerOffer", "CheckAdvert", "MarkAdvert", "RaidAsk", "RaidCancel",

@@ -90,6 +90,8 @@ local PROBES = {
 		get = function(W) return W.db.advertOnline ~= false end },
 	{ key = "badges", sec = "driving", adv = false, kind = "badges",
 		get = function(W) local ch = W.Char(); return ch and ch.badge or "" end },
+	{ key = "drive.guildHouse", sec = "driving", adv = false, kind = "toggle", -- (2.8.2) off by default
+		get = function(W) return W.Drive.opts().guildHouse == true end },
 	{ key = "drive.key", sec = "driving", adv = false, kind = "key",
 		get = function(W) local b = W.db.drive and W.db.drive.button; return b and b.key or nil end },
 	{ key = "ridersWaiting", sec = "driving", adv = false, kind = "toggle",
