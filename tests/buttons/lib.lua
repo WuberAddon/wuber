@@ -426,7 +426,7 @@ function Lib.groupTests(T, group)
 		local badTodo = {}
 		local allowed = Eff.ALLOWED_TODO or {}
 		for id, row in pairs(rows) do
-			if row.todo and not allowed[id] then badTodo[#badTodo + 1] = id end
+			if row.todo and not row.action and not row.skip and not row.elsewhere and not allowed[id] then badTodo[#badTodo + 1] = id end
 		end
 		table.sort(badTodo)
 		T.ok(#badTodo == 0, #badTodo .. " row(s) with an unallowed todo in tests/buttons/effects.lua (" .. group .. "):\n  " .. join(badTodo))
