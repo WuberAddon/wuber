@@ -731,9 +731,10 @@ local function publicLine(text, sender, inMarket)
 	if not (open() and opts.watchPublic) then return end
 	-- (driver auto pause) away, in an instance or on a flight: no invite, no whisper, nothing passed to the leader,
 	-- and no lead kept (the same as a skipped low price). (2.8.2) In a battleground with "Alerts in battlegrounds" on
-	-- (W.NewsHeldInside) the buyer is still kept as a lead, for its sound and the list: only that, nothing goes out.
+	-- (W.NewsHeldInside) the buyer is still kept as a lead, for its sound and the list: only that, nothing goes out,
+	-- whatever the pause's reason (the crew too). A battleground always pauses (DR.AutoPauseReason), so nothing is invited there.
 	local pausedWhy = DR.AutoPauseReason and DR.AutoPauseReason() or nil
-	local leadOnly = pausedWhy == "instance" and W.NewsHeldInside and not W.NewsHeldInside()
+	local leadOnly = pausedWhy ~= nil and W.InBattleground and W.InBattleground() and W.NewsHeldInside and not W.NewsHeldInside()
 	if pausedWhy and not leadOnly then return end
 	if DR.HasGameLink and DR.HasGameLink(text) then return end -- (LRN-06) a linked item or spell is no request
 	local verdict, why, want = "ignore", nil, nil

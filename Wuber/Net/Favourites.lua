@@ -71,8 +71,11 @@ local function onRide()
 	return type(r) == "table" and not (W.RIDE_ENDED and W.RIDE_ENDED[r.state])
 end
 
+-- (2.8.2) every battleground is a raid group: with "Alerts in battlegrounds" on (the only instance W.NewsHeldInside lets
+-- through) the raid rule does not hold the alert back; a raid outside a battleground still does
 local function watchToastsOn()
-	return not W.NewsHeldInside() and not inRaid() and not onRide()
+	if W.NewsHeldInside() or onRide() then return false end
+	return W.InInstance() or not inRaid()
 end
 
 local function hasOpenAt(wk, skipKey)

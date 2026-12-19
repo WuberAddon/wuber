@@ -628,7 +628,8 @@ end
 
 -- (2.8.2) Does this instance hold news back (the quiet rules, favourites online, riders waiting)? Every instance does, except a
 -- battleground while "Alerts in battlegrounds" (W.db.bgAlerts, off by default) is on. Only news: automatic invites and whispers
--- stay paused in every instance (Drive.Service's DR.AutoPauseReason and Drive.AutoReply ask W.InInstance, not this).
+-- stay paused in every instance (Drive.Service's DR.AutoPauseReason and Drive.AutoReply ask W.InInstance, not this; a
+-- battleground pauses them even with the automatic pause off).
 function W.NewsHeldInside()
 	if not W.InInstance() then return false end
 	return not (W.db and W.db.bgAlerts == true and W.InBattleground())

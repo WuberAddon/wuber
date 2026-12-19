@@ -162,3 +162,75 @@ test("bg alerts: off, a buyer in Trade chat in a battleground is silent and not 
 		T.clean(w2)
 	end
 end)
+
+-- (review of 2.8.2) every battleground is a raid group in the real game (IsInRaid is true there)
+local function raidGroup(c)
+	c.player.group = { members = { c.player.name }, raid = true }
+end
+
+-- a rider watching Ratchet in a battleground (a raid group), and a driver to Ratchet coming online
+local function watchInBattleground(bg)
+	local w = T.newWorld()
+	local d1 = T.driver(w, T.ANITA, { spot = "Ratchet" })
+	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
+	T.settle(w)
+	r.W.db.bgAlerts = bg or nil
+	r.W.db.watch[r.W.WatchKey("Ratchet")] = true
+	local got = 0
+	r.W.Listen("WATCH_HIT", function() got = got + 1 end)
+	enter(w, r, "pvp")
+	raidGroup(r)
+	eq(r.W.InBattleground(), true, "setup: in a battleground")
+	eq(r.env.IsInRaid(), true, "setup: a raid group")
+	T.goOnline(d1)
+	local n = 0
+	while got < 1 and n < 40 do w:advance(0.5) n = n + 1 end
+	return w, got
+end
+
+test("bg alerts: on, a watched place's alert comes in a battleground although a battleground is a raid group", function()
+	local w, got = watchInBattleground(true)
+	eq(got, 1, "the watched place's alert")
+	T.clean(w)
+end)
+
+test("bg alerts: off, a watched place's alert waits in a battleground (a raid group)", function()
+	local w, got = watchInBattleground(false)
+	eq(got, 0, "no alert")
+	T.clean(w)
+end)
+
+test("bg alerts: on, the crew not complete in a battleground still keeps a Trade buyer as a lead, nothing goes out", function()
+	local w, c, DR = driver(true)
+	c.crewRule = true
+	enter(w, c, "pvp")
+	raidGroup(c)
+	eq(DR.AutoPauseReason(), "crew", "setup: the crew stops first")
+	local n = #c.sounds
+	trade(w, c, "Dan Miller")
+	eq(count(c.sounds, c.W.SOUND.lead, n), 1, "the buyer's sound")
+	local rec = DR.Find("Dan Miller")
+	eq(rec and rec.state, "lead", "kept as a lead")
+	w:advance(5)
+	eq(invitesTo(w, "Dan Miller"), 0, "not invited")
+	eq(#w:whispersTo("Dan Miller", "reply"), 0, "not whispered")
+	T.clean(w)
+end)
+
+for _, bg in ipairs({ true, false }) do
+	test("bg alerts: " .. (bg and "on" or "off") .. ", with the automatic pause off a battleground still never invites or whispers a Trade buyer", function()
+		local w, c, DR = driver(bg)
+		DR.opts().autoPause = false
+		enter(w, c, "pvp")
+		raidGroup(c)
+		local n = #c.sounds
+		trade(w, c, "Dan Miller")
+		w:advance(5)
+		eq(invitesTo(w, "Dan Miller"), 0, "not invited")
+		eq(#w:whispersTo("Dan Miller", "reply"), 0, "not whispered")
+		eq(count(c.sounds, c.W.SOUND.lead, n), bg and 1 or 0, bg and "the buyer's sound" or "no sound")
+		local rec = DR.Find("Dan Miller")
+		if bg then eq(rec and rec.state, "lead", "kept as a lead") else eq(rec, nil, "not kept") end
+		T.clean(w)
+	end)
+end
