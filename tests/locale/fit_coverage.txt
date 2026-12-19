@@ -2,7 +2,7 @@
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
 # WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 4290 keys in all.
-count	1838
+count	1806
 drawn	"Did someone order a spark?"
 drawn	"Going my way?"
 drawn	"Zap! Going up!"
@@ -211,6 +211,7 @@ drawn	Another ten
 drawn	Answered riders are asked your own price. To take less, set %s.
 drawn	Anything you want to remember (200 letters)
 drawn	Anywhere in %s
+drawn	Arcane Plasma
 drawn	Ask for clickers
 drawn	Ask or search settings
 drawn	Ask or search: how do I mute sounds?
@@ -271,6 +272,7 @@ drawn	Check again
 drawn	Check my game
 drawn	Checking if riders can see you…
 drawn	Choose
+drawn	Choose your look
 drawn	Classic
 drawn	Clean pickup
 drawn	Clear
@@ -284,6 +286,8 @@ drawn	Clicks the portal
 drawn	Close
 drawn	Closed
 drawn	Coin chime and rising notes on every fare.
+drawn	Colourblind-Safe
+drawn	Colourblind-safe palette
 drawn	Complete 5 paid summons in one shift.
 drawn	Complete a paid summon between midnight and 5 am server time.
 drawn	Complete your first paid summon.
@@ -305,6 +309,7 @@ drawn	Dan Rider
 drawn	Day %d of your streak.
 drawn	Day Saver
 drawn	Daylight
+drawn	Daylight Deluxe
 drawn	Decline
 drawn	Delivering: on
 drawn	Dismiss
@@ -360,6 +365,7 @@ drawn	Favourite drivers online
 drawn	Fee per order
 drawn	Fee: %s
 drawn	Fel
+drawn	Fel Fire
 drawn	Fell out of a summon in a thunderstorm and kept the spark.
 drawn	Find a summon
 drawn	Find and be found through the game's Group Finder
@@ -386,6 +392,7 @@ drawn	Food: up to %s
 drawn	Forget
 drawn	Founder (automatic)
 drawn	Founder (automatic): the crown shows on your card.
+drawn	Frost
 drawn	Full
 drawn	Gift ride
 drawn	Gifted
@@ -459,13 +466,18 @@ drawn	Left before the summon
 drawn	Left-click: open or close. Right-click: your driver console. Drag: move.
 drawn	Left-click: open or close. Right-click: your driver console. Shift-right-click: pause or resume driving. Drag: move.
 drawn	Light
+drawn	Liquid Gold
+drawn	Liquid button fill
 drawn	List me in the Group Finder
 drawn	Listed for riders
 drawn	Listing people who ask for a summon in public chat
+drawn	Live animated previews.
+drawn	Living skins
 drawn	Lock the big button
 drawn	Log in your clickers to take new riders.
 drawn	Login tips
 drawn	Look of the Wuber window.
+drawn	Looks good
 drawn	Lowest price I accept
 drawn	Loyal
 drawn	Main window
@@ -477,6 +489,8 @@ drawn	Marks this summon paid at no charge
 drawn	Me
 drawn	Memory usage isn't available right now.
 drawn	Messages
+drawn	Midnight Neon
+drawn	Molten
 drawn	Money and where you are
 drawn	More
 drawn	More users, more drivers. Your list grows with every ride and favourite.
@@ -616,6 +630,7 @@ drawn	Pay by trade after you arrive
 drawn	Pay your helpers by trade.
 drawn	People in your group now. Warlocks summon and click; anyone else clicks the portal.
 drawn	Pick a customer on the left: their note, rides and Gifted stamp show here.
+drawn	Pick a style and how much motion you like.
 drawn	Pick it up
 drawn	Picked up!
 drawn	Pictures
@@ -735,6 +750,7 @@ drawn	Serve it
 drawn	Set
 drawn	Set goal
 drawn	Set up driving
+drawn	Shadow
 drawn	Share
 drawn	Share customer notes with this window and see the chat requests it hears. Only mark your own characters.
 drawn	Shift complete
@@ -771,11 +787,13 @@ drawn	Start driving
 drawn	Stay
 drawn	Stay a minute for the next portal?
 drawn	Stay put
+drawn	Still
 drawn	Stowaways
 drawn	Stowaways: little portal creatures turn up around the world each day. Find one, win its game, add it to your Passenger list.
 drawn	Streaming: hide names
 drawn	Streaming: login cover marker
 drawn	Stronger
+drawn	Stronger contrast and clear colour pairs.
 drawn	Suggest places you might want to go on Ride home.
 drawn	Suggested share: %s
 drawn	Suggestions
