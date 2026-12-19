@@ -1814,23 +1814,25 @@ do
 		return w, y
 	end
 
-	-- beside the window (its left side, else its right), never over it: the question is about the list in it; with no room
-	-- on either side, at the top middle as the other cards (UI.PlaceCardTop: drawn above the window)
+	-- beside the window (its left side, else its right), never over it: the question is about the list in it; a side under
+	-- the big round button or its console (coveredByBig) is skipped; with no free side, at the top middle as the other cards
+	-- (UI.PlaceCardTop: clear of the big button, drawn above the window)
 	local function placeRealmAsk(c, cw, ch)
 		local win = UI.state and UI.state.win
 		if win and UI.IsShown and UI.IsShown() then
 			local l, r = N(call(win.GetLeft, win)), N(call(win.GetRight, win))
 			local sw = N(call(UIParent.GetWidth, UIParent)) or 0
-			if l and l - 12 - cw >= 0 then
-				pin(c, "TOPRIGHT", win, "TOPLEFT", -12, 0)
-			elseif r and sw > 0 and r + 12 + cw <= sw then
-				pin(c, "TOPLEFT", win, "TOPRIGHT", 12, 0)
-			else
-				return UI.PlaceCardTop(c, cw, ch)
+			local sides = {}
+			if l and l - 12 - cw >= 0 then sides[#sides + 1] = { "TOPRIGHT", "TOPLEFT", -12 } end
+			if r and sw > 0 and r + 12 + cw <= sw then sides[#sides + 1] = { "TOPLEFT", "TOPRIGHT", 12 } end
+			for _, sd in ipairs(sides) do
+				pin(c, sd[1], win, sd[2], sd[3], 0)
+				if not coveredByBig(c) then
+					c:SetFrameStrata(S(call(win.GetFrameStrata, win)) or "HIGH")
+					c:SetFrameLevel((N(call(win.GetFrameLevel, win)) or 1) + 20)
+					return
+				end
 			end
-			c:SetFrameStrata(S(call(win.GetFrameStrata, win)) or "HIGH")
-			c:SetFrameLevel((N(call(win.GetFrameLevel, win)) or 1) + 20)
-			return
 		end
 		UI.PlaceCardTop(c, cw, ch)
 	end
@@ -1900,8 +1902,7 @@ do
 		markGuess(c, typ)
 		c.words = { title = W.L["Which server type are you on?"], -- drawn by a T.Para line (wraps; the card grows)
 			line = W.L["The game doesn't say on this server. Tap it once and Wuber remembers it here."] } -- drawn by a T.Para line (wraps; the card grows)
-		placeRealmAsk(c, layoutRealmAsk(c))
-		ra.shownSession = true
+		placeRealmAsk(c, layoutRealmAsk(c))		ra.shownSession = true
 		markAsked(true)
 		A.FadeIn(c, 0.2)
 		-- (no timer watches it: a type picked in Settings or learned from other players fires SETTINGS "ruleset", a fight or a

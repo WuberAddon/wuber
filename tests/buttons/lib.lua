@@ -43,6 +43,11 @@ function Lib.newWorld()
 	W.db.scale = CFG.scale
 	if W.Char then W.Char().frontDoor = true end
 	W.db.helperNudgeAt = c.env.time() -- (no 60 s login helper nudge popping up mid-tour over unrelated shots)
+	-- (2.8.2) the realm type question (UI.Bird): this world names no realm type, so it would come once the window opens 60 s
+	-- after login and stay over every later screen: asked once and closed, as a player who said Not now (this world has
+	-- no server id, so only the session's "asked" holds it back)
+	local Bd = W.Mod("UI.Bird")
+	if type(Bd) == "table" and type(Bd.TryRealmAsk) == "function" and Bd.TryRealmAsk(true) then Bd.HideRealmAsk(true) end
 	pcall(W.UI.ApplyScale)
 	local X
 	local ch = loadfile(root .. "/tests/layout/extra_screens.lua")
@@ -118,8 +123,7 @@ function Lib.show(ctx, s, view)
 	end
 	if L.PhotoReset then pcall(L.PhotoReset, W) end
 	local ok, res = pcall(s.run, W, view or "folded")
-	w:advance(1.5)
-	if not ok or res ~= true then return false, tostring(res) end
+	w:advance(1.5)	if not ok or res ~= true then return false, tostring(res) end
 	if Lib.POST[s.id] and type(s.post) == "function" then
 		local okp, resp = pcall(s.post, W, view or "folded")
 		w:advance(0.5)

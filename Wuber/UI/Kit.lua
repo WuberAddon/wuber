@@ -640,6 +640,7 @@ local GATE = {
 	loginAt = nil,
 	-- what asks the quiet rules too (W.QuietWhy: a loading screen, a dungeon, away): news and celebrations
 	calm = { toast = true, milestone = true, rank = true, mageTip = true }, -- (2.7.7) the Mage tip (UI.Bird) is gentle: never on a loading screen, in a dungeon or away
+	lets = {}, -- lets[name][what] = true: what does not wait for name although name stands before it (it never covers what)
 	cinematicAt = nil, -- set by CINEMATIC_START, cleared by CINEMATIC_STOP (a stop that never came ends by itself; a movie is read from MovieFrame)
 	CINEMATIC_MAX = 600,
 }
@@ -721,7 +722,7 @@ function UI.MayOpen(what)
 	local mine = GATE.rank[what] or (#GATE.order + 1)
 	for _, name in ipairs(GATE.order) do
 		local up = GATE.up[name] -- (2.6.0) a name with no "is it up" answer (the toast: the weekly card asks UI.ToastShowing itself) is skipped
-		if name ~= what and GATE.rank[name] <= mine and up and up() then return false, "other", name end
+		if name ~= what and GATE.rank[name] <= mine and not (GATE.lets[name] and GATE.lets[name][what]) and up and up() then return false, "other", name end
 	end
 	return true
 end
@@ -755,6 +756,9 @@ GATE.up.eatsOffer = function() return namedUp("WuberEatsOfferCard") end
 GATE.order[#GATE.order + 1] = "realmAsk"
 GATE.rank.realmAsk = 3
 GATE.up.realmAsk = function() return namedUp("WuberRealmAskCard") end
+-- (a toast does not wait for it: the question stays until it is answered, and a toast at the top of the screen never covers
+-- it; holding them would keep "riders are looking" and the rest away for as long as the player leaves the question open)
+GATE.lets.realmAsk = { toast = true }
 
 -- (2.7.7) the one list of Wuber's cards that come by themselves, by their frame names (asking a module for its card could
 -- build it). UI.OtherCardUp(except) -> the name of one that is on screen (never the except one), or nil: the "no other
