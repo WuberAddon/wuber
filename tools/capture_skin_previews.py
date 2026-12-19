@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Capture crisp screenshots and short looping GIFs of all 9 Living Themes
-from F:/wuber-look/LIVING-THEMES-PREVIEW.html for the Draft PR body.
+from a local HTML mock-up page (path given as the first argument).
+The images are mock-ups, not shots of the addon in the fake or real game.
+
+Usage: python tools/capture_skin_previews.py <preview.html>
 
 Outputs under docs/living-themes-previews/:
   - <skin_id>.png           (9 individual crisp skin screenshots)
@@ -18,7 +21,7 @@ from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT_DIR = os.path.join(HERE, "..", "docs", "living-themes-previews")
-PREVIEW_HTML = "file:///F:/wuber-look/LIVING-THEMES-PREVIEW.html"
+PREVIEW_HTML = None  # set in main() from sys.argv[1]
 
 SKIN_IDS = [
     "arcane_plasma",
@@ -52,6 +55,11 @@ def _save_gif(frames_pil, out_path, duration_ms=110, max_w=None):
 
 
 def main():
+    global PREVIEW_HTML
+    if len(sys.argv) < 2 or not os.path.isfile(sys.argv[1]):
+        print("usage: python tools/capture_skin_previews.py <preview.html>")
+        return 2
+    PREVIEW_HTML = "file:///" + os.path.abspath(sys.argv[1]).replace(os.sep, "/")
     os.makedirs(OUT_DIR, exist_ok=True)
     frame_count = 14
     step_ms = 90
