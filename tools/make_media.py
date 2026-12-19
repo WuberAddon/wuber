@@ -3397,7 +3397,7 @@ def baller_main():
 #
 #     python tools/make_media.py --glowup
 #
-# The over-head art (five gold stars, beam, aura, sparks, searchlights, starburst, spark ring, shockwave, tier-up burst)
+# The over-head art (five gold stars, beam, aura, sparks, the SUPERNOVA sheet, starburst, tier-up burst)
 # is the painted sheets in Media/fx/glow_up/ (W.GLOW.ART; FX.Nameplates GL.SHEETS). This atlas holds only the flat
 # pictures the screens draw; the gold taxi roof light is gone (the maintainer, 19 Dec 2026): every tier is five stars.
 # The cells (atlas pixels x, y, w, h; FX.GLOW_CELLS in Wuber/FX/Moments.lua holds the same numbers, and

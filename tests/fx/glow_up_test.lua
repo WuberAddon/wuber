@@ -120,7 +120,7 @@ test("glow up: the screens' atlas (256 x 64) loads and FX.GlowBadge / FX.GlowSig
 			ok(c[1] >= 0 and c[2] <= 1 and c[3] >= 0 and c[4] <= 1 and c[1] < c[2] and c[3] < c[4], "sheet " .. name .. " frame " .. i .. " inside 0..1")
 		end
 	end
-	ok(n >= 12, "the sheets are listed")
+	ok(n >= 11, "the sheets are listed (11 since SUPERNOVA became one flipbook)")
 	eq(next(w.missingFiles), nil, "no missing file")
 	noErrors(w)
 	T.clean(w)
@@ -635,7 +635,7 @@ test("glow up: every tier shows exactly five stars, never fewer, also at 1 and 9
 	T.clean(w)
 end)
 
-test("glow up: the parts of each tier: beam from 2, aura and sparks from 3, rays, lights and both rings at 4, the nova sheet at 4", function()
+test("glow up: the parts of each tier: beam from 2, aura and sparks from 3, the SUPERNOVA sheet and rays at 4, the nova stars at 4, tinted per tier", function()
 	local w = T.newWorld()
 	local obs, W, P, GL = observer(w)
 	local S = T.S or T.H.S
@@ -650,10 +650,13 @@ test("glow up: the parts of each tier: beam from 2, aura and sparks from 3, rays
 		eq(shown(h.aura), tier >= 3, label .. ": aura")
 		eq(shown(h.sparks), tier >= 3, label .. ": sparks")
 		eq(shown(h.rays), tier >= 4, label .. ": rays")
-		eq(shown(h.lights), tier >= 4, label .. ": searchlights")
-		eq(shown(h.ring), tier >= 4, label .. ": ring")
-		eq(shown(h.ring2), tier >= 4, label .. ": ring2")
-		ok(not shown(h.wave), label .. ": the shockwave only while it plays")
+		eq(shown(h.snova), tier >= 4, label .. ": the SUPERNOVA sheet")
+		if h.beam then
+			local r, g, b = h.beam:GetVertexColor()
+			local col = tier >= 4 and GL.NOVA or GL.GOLD
+			ok(math.abs(r - col[1]) < 1e-6 and math.abs(g - col[2]) < 1e-6 and math.abs(b - col[3]) < 1e-6,
+				label .. ": the white beam is tinted " .. (tier >= 4 and "white-gold" or "gold") .. " (" .. r .. " " .. g .. " " .. b .. ")")
+		end
 		local sheet = tier >= 4 and GL.SHEETS.nova or GL.SHEETS.shimmer
 		for i = 1, W.GLOW.STARS do
 			eq(h.stars[i].sheet, sheet, label .. ": star " .. i .. " draws the " .. (tier >= 4 and "nova" or "gold") .. " sheet")
@@ -666,34 +669,44 @@ test("glow up: the parts of each tier: beam from 2, aura and sparks from 3, rays
 	litHolder(obs, names[1], 3) check(2, "GLOWING", 3)
 	litHolder(obs, names[1], 6) check(3, "BLAZING", 6)
 	local h = litHolder(obs, names[1], 10) check(4, "SUPERNOVA", 10)
-	ok(h.ring ~= h.ring2 and h.ring.sheet == h.ring2.sheet, "two rings, one sheet at two turning speeds")
-	eq(S[h.beam].texture, W.GLOW.ART .. "beam_gold", "the beam's painted sheet")
-	eq(S[h.lights].texture, W.GLOW.ART .. "searchlights", "the searchlights' painted sheet")
+	eq(S[h.beam].texture, W.GLOW.ART .. "beam_v3", "the beam's painted sheet")
+	eq(S[h.snova].texture, W.GLOW.ART .. "supernova_body_v3", "the SUPERNOVA sheet")
+	eq(S[h.aura].texture, W.GLOW.ART .. "aura_body_v3", "the aura's sheet")
+	eq(S[h.rays].texture, W.GLOW.ART .. "starburst", "the picked starburst under it")
+	eq(h.lights, nil, "no separate searchlights (one flipbook)")
+	eq(h.ring, nil, "no spark rings")
+	eq(h.wave, nil, "no shockwave texture")
+	local r, g, b = h.aura:GetVertexColor()
+	ok(math.abs(r - GL.AMBER[1]) < 1e-6 and math.abs(g - GL.AMBER[2]) < 1e-6 and math.abs(b - GL.AMBER[3]) < 1e-6, "the white aura is tinted amber")
+	r, g, b = h.snova:GetVertexColor()
+	ok(math.abs(r - GL.GOLD[1]) < 1e-6 and math.abs(g - GL.GOLD[2]) < 1e-6 and math.abs(b - GL.GOLD[3]) < 1e-6, "the SUPERNOVA sheet is tinted gold")
+	local loops = 0
+	for _, g in ipairs(h.groups) do if g.tier == 4 then loops = loops + 1 end end
+	eq(loops, 1, "SUPERNOVA turns one texture only (the starburst); the rest is the flipbook")
 	-- a fall takes the parts away again
 	litHolder(obs, names[1], 6) check(3, "back to BLAZING", 6)
 	litHolder(obs, names[1], 1) check(1, "back to LIT", 1)
-	-- SUPERNOVA plays a shockwave every WAVE_EVERY s while it moves
+	-- SUPERNOVA moves by its flipbook: its frames change with time, and no one-shot recurs (no gold glint on nova stars)
 	h = litHolder(obs, names[1], 10)
-	w:advance(1.2) -- (the tier-up's own burst, with its wave, is over)
+	w:advance(1.2) -- (the tier-up's own burst is over)
 	h = litHolder(obs, names[1], 10)
 	ok(h.moving, "it moves")
 	local t0 = obs.env.GetTime()
 	GL.step(t0 + 0.1)
-	local function waves()
-		local n = 0
-		for _, s in ipairs(h.shot) do if s.kind == "tex" and s.what == h.wave then n = n + 1 end end
-		return n
-	end
-	eq(waves(), 0, "no wave before WAVE_EVERY")
-	GL.step(t0 + GL.WAVE_EVERY + 0.5)
-	eq(waves(), 1, "a shockwave after WAVE_EVERY")
-	ok(math.abs(h.waveAt - (t0 + GL.WAVE_EVERY + 0.5 + GL.WAVE_EVERY)) < 1e-6, "the next one is WAVE_EVERY later")
-	GL.step(t0 + GL.WAVE_EVERY + 0.6)
-	ok(h.waveAt > t0 + GL.WAVE_EVERY + 0.6, "not a second one at once")
-	-- LIT and GLOWING never play one
+	local f1 = h.snova.fi
+	GL.step(t0 + 0.1 + 1 / GL.SHEETS.snova.fps)
+	ok(h.snova.fi ~= f1, "the SUPERNOVA sheet steps its frames (" .. tostring(f1) .. " -> " .. tostring(h.snova.fi) .. ")")
+	GL.step(t0 + GL.GLINT_MAX + 5)
+	eq(#h.shot, 0, "no recurring one-shot under SUPERNOVA")
+	-- GLOWING: the rare glint still comes
 	h = litHolder(obs, names[1], 3)
-	GL.step(t0 + 100)
-	for _, s in ipairs(h.shot) do ok(not (s.kind == "tex" and s.what == h.wave), "no shockwave under SUPERNOVA") end
+	w:advance(1.2)
+	h = litHolder(obs, names[1], 3)
+	t0 = obs.env.GetTime()
+	GL.step(t0 + GL.GLINT_MAX + 1)
+	local glints = 0
+	for _, s in ipairs(h.shot) do if s.kind == "star" then glints = glints + 1 end end
+	eq(glints, 1, "GLOWING: a rare glint")
 	noErrors(w)
 	T.clean(w)
 end)
@@ -704,7 +717,7 @@ local function over(t, plate) return (t:GetBottom() or -999) - plate:GetTop() en
 -- the middle of a texture or frame, up and across
 local function mid(t) return ((t:GetTop() or 0) + (t:GetBottom() or 0)) / 2, ((t:GetLeft() or 0) + (t:GetRight() or 0)) / 2 end
 -- the BLAZING and SUPERNOVA parts (around the body) and their first sizes (before the maintainer's 19 Dec "bigger")
-local BODY = { aura = 96, sparks = 72, rays = 110, lights = 150, ring = 110, ring2 = 64, wave = 120 }
+local BODY = { aura = 96, sparks = 72, rays = 110, snova = 150 }
 
 test("glow up: readable: the stars never leave the holder, the head parts never reach under the plate's top + GAP, at every step", function()
 	local w = T.newWorld()
@@ -713,7 +726,7 @@ test("glow up: readable: the stars never leave the holder, the head parts never 
 	for _, bars in ipairs({ 3, 6, 10 }) do
 		local h = litHolder(obs, names[1], bars)
 		ok(h.coreY, "tier " .. h.tier .. ": a plate holder knows its height over the plate")
-		-- a burst puts the burst sheet, the shine and (at 4) the wave on the stage too
+		-- a burst puts the burst sheet (at the chest) and the shine (over the head) on the stage too
 		h.burstAt = nil
 		GL.burst(h, false)
 		ok(h.burstTex:GetNumPoints() >= 1, "tier " .. h.tier .. ": the burst sheet has its place on the very first burst")
@@ -730,7 +743,7 @@ test("glow up: readable: the stars never leave the holder, the head parts never 
 				ok(s:GetTop() <= h:GetTop() + 1e-6, "tier " .. h.tier .. " t+" .. dt .. ": star " .. i .. " top inside the holder")
 				ok(s:GetLeft() >= h:GetLeft() - 1e-6 and s:GetRight() <= h:GetRight() + 1e-6, "tier " .. h.tier .. " t+" .. dt .. ": star " .. i .. " sideways inside the holder")
 			end
-			for _, name in ipairs({ "glow", "beam", "burstTex", "popF" }) do
+			for _, name in ipairs({ "glow", "beam", "popF" }) do
 				local t = h[name]
 				if t and (t:IsShown() or name == "popF") then
 					seen = seen + 1
@@ -740,13 +753,18 @@ test("glow up: readable: the stars never leave the holder, the head parts never 
 			for name in pairs(BODY) do
 				if h[name] and h[name]:IsShown() then seen = seen + 1 end
 			end
+			if h.burstTex:IsShown() then
+				seen = seen + 1
+				ok(h.burstTex.frac == nil or h.burstTex.frac == 1, "tier " .. h.tier .. " t+" .. dt .. ": the burst is whole (at the chest, never cut)")
+			end
 		end
 		ok(seen >= 10, "tier " .. h.tier .. ": the parts were looked at")
 		w:advance(1.2)
 	end
 	-- BLAZING and SUPERNOVA: around the body, not on the head (the maintainer, 19 Dec 2026: "bigger but positioned
-	-- lower"): every part 1.6x-2x its first size, whole, its middle the body's (the plate's height plus BODY_DROP under
-	-- the plate's top; the searchlights' pivot there), under the stars, and drawn behind the plate and its name
+	-- lower"): every part 1.6x-2x its first size, whole, on the body (the plate's height plus BODY_DROP under the
+	-- plate's top: the SUPERNOVA core there; the aura's ground ring FEET lower, at the feet), under the stars, and drawn
+	-- behind the plate and its name
 	local h = litHolder(obs, names[1], 10)
 	local plateTop, plateH = h.plate:GetTop(), h.plate:GetHeight()
 	ok(plateH and plateH > 0, "the plate has a height")
@@ -754,19 +772,31 @@ test("glow up: readable: the stars never leave the holder, the head parts never 
 	local starsY = mid(h)
 	for name, first in pairs(BODY) do
 		local t = h[name]
-		ok(t and (t:IsShown() or name == "wave"), "SUPERNOVA shows " .. name .. " (the wave only while it plays)")
+		ok(t and t:IsShown(), "SUPERNOVA shows " .. name)
 		local wd = t:GetWidth()
 		ok(wd >= 1.6 * first - 1e-6 and wd <= 2 * first + 1e-6, name .. " is 1.6x-2x its first size (" .. wd .. " vs " .. first .. ")")
 		ok(t.frac == nil or t.frac == 1, name .. " is whole (never cut at the plate)")
 		local y, x = mid(t)
-		local want = body + (name == "lights" and GL.LIGHTS * 0.31 or name == "sparks" and GL.SPARKS * 0.2 or 0)
+		local want = body + (name == "snova" and GL.NOVA_BODY * GL.NOVA_CORE or name == "sparks" and GL.SPARKS * 0.2
+			or name == "aura" and GL.AURA * GL.AURA_RING - GL.FEET or 0)
 		ok(math.abs(y - want) < 1e-6, name .. " sits on the body: middle " .. y .. ", want " .. want)
 		ok(math.abs(x - select(2, mid(h.plate))) < 1e-6, name .. " is centred under the plate")
-		if name ~= "lights" and name ~= "sparks" then
+		if name ~= "sparks" then
 			ok(y < plateTop and y < starsY, name .. "'s middle is under the plate's top and the stars")
 		end
 	end
 	ok(math.abs(select(1, mid(h)) - starsY) < 1e-6 and h:GetBottom() >= plateTop - 1e-6, "the five stars stay over the head")
+	-- the aura's ground ring at the feet (under the SUPERNOVA core), the tier-up burst at the chest
+	local ring = mid(h.aura) - GL.AURA * GL.AURA_RING
+	ok(math.abs(ring - (body - GL.FEET)) < 1e-6, "the aura's ground ring is at the feet (" .. ring .. ")")
+	ok(ring < mid(h.snova) - GL.NOVA_BODY * GL.NOVA_CORE, "the feet are under the SUPERNOVA core")
+	h.burstAt = nil
+	GL.burst(h, false)
+	ok(math.abs(mid(h.burstTex) - body) < 1e-6, "the tier-up burst is at the chest")
+	ok(h.burstTex:GetWidth() >= 1.6 * 120 - 1e-6 and h.burstTex:GetWidth() <= 2 * 120 + 1e-6, "the burst is 1.6x-2x its first size")
+	local br, bg, bb = h.burstTex:GetVertexColor()
+	ok(math.abs(br - GL.GOLD[1]) < 1e-6 and math.abs(bg - GL.GOLD[2]) < 1e-6 and math.abs(bb - GL.GOLD[3]) < 1e-6, "a bystander's burst is gold")
+	w:advance(1.2)
 	local lv, plv = h.back:GetFrameLevel(), h.plate:GetFrameLevel()
 	ok(lv and plv and lv <= plv, "the backdrop is drawn behind the plate's name (level " .. tostring(lv) .. " <= " .. tostring(plv) .. ")")
 	-- BLAZING (another driver): its aura and sparks on the body too
@@ -775,7 +805,7 @@ test("glow up: readable: the stars never leave the holder, the head parts never 
 	obs:showPlate(blazeName, { force = true })
 	h = litHolder(obs, blazeName, 6)
 	eq(h.tier, 3, "6 bars: BLAZING")
-	ok(math.abs(mid(h.aura) - (h.plate:GetTop() - h.plate:GetHeight() - GL.BODY_DROP)) < 1e-6, "BLAZING's aura sits on the body")
+	ok(math.abs(mid(h.aura) - (h.plate:GetTop() - h.plate:GetHeight() - GL.BODY_DROP + GL.AURA * GL.AURA_RING - GL.FEET)) < 1e-6, "BLAZING's aura sits on the feet")
 	ok(h.aura:GetWidth() >= 1.6 * BODY.aura - 1e-6, "BLAZING's aura is bigger")
 	-- your own head: no name under it, nothing cut
 	local DR = W.Drive
@@ -785,10 +815,10 @@ test("glow up: readable: the stars never leave the holder, the head parts never 
 	W.Fire("DRIVE_GLOW", 4, 3, "tip")
 	local me = P.GlowSelf()
 	ok(me and me.coreY == nil, "your own head: no plate, nothing cut")
-	for _, name in ipairs({ "glow", "beam", "aura", "lights", "ring" }) do
+	for _, name in ipairs({ "glow", "beam", "aura", "snova", "rays" }) do
 		ok(me[name].frac == nil or me[name].frac == 1, "your own " .. name .. " is whole")
 	end
-	ok(mid(me.aura) < mid(me) and mid(me.ring) < mid(me), "your own BLAZING and SUPERNOVA parts sit lower than your stars, on your body")
+	ok(mid(me.aura) < mid(me) and mid(me.snova) < mid(me), "your own BLAZING and SUPERNOVA parts sit lower than your stars, on your body")
 	DR.GlowTierNow, DR.Selling = oldNow, oldSell
 	noErrors(w)
 	T.clean(w)
@@ -871,20 +901,22 @@ test("glow up: a release in the middle of a burst, then the holder for another d
 	eq(#h.ins, 0, "no fade-in")
 	eq(next(h.busyStar), nil, "no star busy")
 	ok(not h.burstTex:IsShown(), "the burst sheet hidden")
-	ok(not h.wave:IsShown(), "the wave hidden")
 	eq(GL.active[h], nil, "not active")
+	local fi = h.snova.fi
+	GL.step(obs.env.GetTime() + 0.5)
+	eq(h.snova.fi, fi, "the released SUPERNOVA sheet no longer steps")
 	eq(h:GetNumPoints(), 0, "no points left on the holder")
-	for _, p in ipairs({ h.aura, h.sparks, h.rays, h.lights, h.ring, h.ring2 }) do eq(p:GetAlpha(), p.base, "a part left half-faded in is whole again") end
+	for _, p in ipairs({ h.aura, h.sparks, h.rays, h.snova }) do eq(p:GetAlpha(), p.base, "a part left half-faded in is whole again") end
 	-- the same holder for another driver (the pool hands it out)
 	local h2 = litHolder(obs, names[2], 3)
 	eq(h2, h, "the pooled holder is reused")
 	ok(not h2.pop:IsPlaying() and not h2.bloom:IsPlaying(), "no burst plays on the new driver")
 	eq(#h2.shot, 0, "no shot")
 	eq(#h2.ins, 0, "no fade-in")
-	ok(not h2.burstTex:IsShown() and not h2.wave:IsShown(), "no burst sheet, no wave")
+	ok(not h2.burstTex:IsShown(), "no burst sheet")
 	eq(h2.tier, 2, "its own tier")
 	eq(shownStars(h2), W.GLOW.STARS, "five stars")
-	ok(not shown(h2.aura) and not shown(h2.rays), "no part of the old tier")
+	ok(not shown(h2.aura) and not shown(h2.rays) and not shown(h2.snova), "no part of the old tier")
 	w:advance(1.5)
 	eq(#h2.shot, 0, "still no shot after a second")
 	for i = 1, W.GLOW.STARS do eq(h2.stars[i]:GetAlpha() > 0.7, true, "star " .. i .. " is back at its alpha") end
