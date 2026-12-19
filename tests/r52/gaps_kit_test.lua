@@ -22,7 +22,7 @@ test("ui.kit: contract (registered, deps, header, public names) and the window n
 		["UI.Prominence"] = "function", ["UI.Drivers"] = "function", ["UI.Driver"] = "function", ["UI.Ride"] = "function",
 		["UI.HabitLine"] = "function", ["UI.MayOpen"] = "function",
 	})
-	eq(W.UI.DEFAULT_SCALE, 1.15, "the default scale") -- Kit.lua:54
+	eq(W.UI.DEFAULT_SCALE, 1.0, "the default scale") -- Kit.lua:54
 	eq(W.UI.LIST_PAD, 14, "the list's inset")
 	eq(W.UI.PHONE.w, 360 + 8 * 2, "the phone's width: the window and two bezels")
 	eq(W.UI.PHONE.h, 600 + 26 + 15 + 8 * 2, "the phone's height: window, status bar, home bar, bezels")

@@ -37,7 +37,7 @@ test("mutation b16 window MigrateScale migrates 1.0 to default but keeps custom 
 	W.db.scale = 1.0
 	W.db.scaleV = 1
 	UI.MigrateScale()
-	eq(W.db.scale, UI.DEFAULT_SCALE, "scale 1.0 migrated to DEFAULT_SCALE")
+	eq(W.db.scale, 1.0, "scale 1.0 stays 1.0 (2.9.0: the player's Medium; no saved size is changed)")
 	eq(W.db.scaleV, 2, "scaleV bumped to 2")
 
 	W.db.scale = 1.5

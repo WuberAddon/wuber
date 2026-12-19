@@ -516,9 +516,12 @@ test("ui.tall.settings: default Normal, Tall capped by screen/scale, small-scree
 	eq(K.WinH(), 820, "clearing scale restores Tall 820")
 
 	-- Display size shrink re-checks height (clamps then falls back to 600 on small screen)
+	-- (2.9.0) at a saved 1.15 (the default is 1.0 now, and Tall fits 900 at that)
+	W.db.scale = 1.15
 	a.env.UIParent:SetSize(1600, 900)
 	a:fire("DISPLAY_SIZE_CHANGED")
 	eq(K.WinH(), math.floor((900 - 8) / 1.15 - 57), "DISPLAY_SIZE_CHANGED clamps Tall to 900 @ 1.15")
+	W.db.scale = nil
 
 	a.env.UIParent:SetSize(1280, 560) -- (#838) 700 high has room for Tall at the size such a screen draws; 560 has none
 	a:fire("UI_SCALE_CHANGED")

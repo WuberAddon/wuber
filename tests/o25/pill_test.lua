@@ -23,6 +23,9 @@ local function setup(sz)
 	T.goOnline(d, { price = 5000 })
 	w:advance(5)
 	local UI = c.W.UI
+	-- (2.9.0) a window at a saved 115% (the usual size until 2.9.0): on the two larger screens it lies over the pill's
+	-- home, which is the case these tests are for; at 100% it leaves the home clear and the pill stays where it is
+	c.W.db.scale, c.W.db.scaleV = 1.15, 2
 	UI.Toggle(true)
 	w:advance(3)
 	UI.OpenSettings()

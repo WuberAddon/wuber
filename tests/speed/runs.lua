@@ -64,6 +64,21 @@ function Runs.play(H, M)
 		out.errors = #w.errors
 	end
 
+	-- (2.9.0) the size card's one show ("How big should Wuber be?", once per account): built, laid out and placed in one go
+	do
+		local w, c = Scenes.world(H, {})
+		local W = c.W
+		W.UI.Toggle(true)
+		w:advance(3)
+		local sess = M.open(c)
+		W.db.sizeAsked = nil
+		sess:run("the size card (the call)", function() W.UI.MaybeSize() end)
+		w:advance(2)
+		add("size_card", "the size card's first show (once per account)", worst(sess))
+		sess:close()
+		out.errors = (out.errors or 0) + #w.errors
+	end
+
 	-- a driver: 20 whispers in one frame, 50 public lines in one frame, 5 toasts, a place clear of 29 action bars
 	do
 		local w, c = Scenes.world(H, {})
@@ -100,7 +115,10 @@ end
 -- fit and a path that doubles fails.
 Runs.BUDGET = {
 	login = { ops = 1750000, api = 61500, new = 3050 },
-	open1 = { ops = 2600000, api = 35500, new = 2650 },
+	-- (2.9.0) ops was 2600000. The first open stood at 2517100 before the size choice (97% of that); Settings gained the
+	-- rows "Size" and "Driving window size" (79 widgets, built with the window: about 82000), and text is measured at
+	-- the window's own size (about 10000 to 25000). Counted between 2603500 and 2626700 from run to run.
+	open1 = { ops = 2700000, api = 35500, new = 2650 },
 	close1 = { ops = 1250000, api = 3500, new = 20 },
 	open2 = { ops = 2050000, api = 10500, new = 50 },
 	home_refresh = { ops = 1250000, api = 3500, new = 20 },
@@ -147,6 +165,7 @@ Runs.BUDGET = {
 	chat_line = { ops = 400000, api = 500, new = 20 },
 	toasts = { ops = 100000, api = 1500, new = 150 },
 	hud_search = { ops = 100000, api = 500, new = 20 },
+	size_card = { ops = 150000, api = 2500, new = 130 }, -- (2.9.0) cost 103100, 1642, 86 when written
 }
 
 -- No single run of any path, old or new, may cost more than this (M.cost). The costliest today is the login (about 62,000:

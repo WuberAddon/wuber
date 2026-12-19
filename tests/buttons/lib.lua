@@ -43,6 +43,7 @@ function Lib.newWorld()
 	W.db.scale = CFG.scale
 	if W.Char then W.Char().frontDoor = true end
 	W.db.helperNudgeAt = c.env.time() -- (no 60 s login helper nudge popping up mid-tour over unrelated shots)
+	W.db.sizeAsked = true -- (2.9.0) nor the size card (its own scenes, size_*, show it)
 	-- (2.8.2) the realm type question (UI.Bird): this world names no realm type, so it would come once the window opens 60 s
 	-- after login and stay over every later screen: asked once and closed, as a player who said Not now (this world has
 	-- no server id, so only the session's "asked" holds it back)

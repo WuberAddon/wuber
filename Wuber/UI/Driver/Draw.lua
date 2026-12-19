@@ -136,6 +136,7 @@ end
 local drawEpoch, themeHooked = 0, false
 local function bumpDrawEpoch() drawEpoch = drawEpoch + 1 end
 W.Listen("FONT_READY", bumpDrawEpoch)
+W.Listen("TEXT_SCALE", bumpDrawEpoch) -- (2.9.0, any size) a window drawn at another size: its words measure differently
 W.Listen("THEME", bumpDrawEpoch)
 W.Listen("THEME_CHANGED", bumpDrawEpoch)
 local function ensureDrawHooks()

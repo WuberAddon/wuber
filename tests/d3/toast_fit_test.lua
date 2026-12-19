@@ -65,12 +65,13 @@ test("d3 toast fit: a short toast keeps its size; a word wider than the screen i
 end)
 
 -- the phone open at the left of a narrow screen, room above it: the toast is centred on the phone, and must stay on the screen
-local function phoneLeft(text)
+local function phoneLeft(text, scale)
 	local untag = E.tag({ Wuber = H.ADDONS.Wuber })
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, {})
 	T.settle(w)
 	r.W.db.coach = true
+	if scale then r.W.db.scale, r.W.db.scaleV = scale, 2 end -- (a saved window size)
 	H.state[r.env.UIParent].w = 1024
 	r.W.UI.Toggle(true)
 	w:advance(3)
@@ -95,7 +96,8 @@ test("d3 toast fit: a wide toast beside an off-centre open phone stays wholly on
 end)
 
 test("d3 toast fit: a normal toast with the phone open is placed exactly as before (beside it, as on the unchanged code)", function()
-	local w, r, t, wf = phoneLeft("No place called Orgrimmar")
+	-- (2.9.0) at the window size the place was measured at: 1.15, the usual size then (the usual size is 1.0 now)
+	local w, r, t, wf = phoneLeft("No place called Orgrimmar", 1.15)
 	eq(t:GetWidth(), 320, "usual width")
 	local box = H.rect(t)
 	-- 618.2 is where the unchanged code puts it (the same setup, run on origin/main)

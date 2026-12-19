@@ -3,14 +3,14 @@
 --   UI.ShowDrive / DriveSlot / DriveSummary / DriveWantsClick. the crew offer keeps off the
 --   chat frame and the action bars (UI.ClearOfHud, at run time). (round 31) the console shows the
 --   rows its place has room for (DR.Button.MiniRows, at run time).
--- API: UI.CrewOffer, D.UpdateMini, UI.ShowDrive, UI.DriveSlot, UI.DriveSummary, UI.DriveWantsClick,
+-- API: UI.CrewOffer, D.UpdateMini, UI.DRIVE_SIZES, UI.DriveScale, UI.DriveSizeChoice, UI.SetDriveSize, UI.ShowDrive, UI.DriveSlot, UI.DriveSummary, UI.DriveWantsClick,
 --   D.SyncMini, D.MiniTicking, D.ReplyChip, D.ReplyChipState, D.ReplyChipBlocked, D.PlaceReplyChip,
 --   (2.9.0 GLOW UP chip) D.GlowChip, D.PaintGlowChip, D.GlowChipInfo, D.GlowChipSig, D.GlowChipText, D.GlowMeter, D.GlowTipLines
 -- Internals: (none)
 -- Uses: UI.Driver.Screens
 -- Later: (none)
 -- Events: listens Listen DRIVE_ALERT, Listen DRIVE_BLOCKED, Listen DRIVE_OFFER, Listen DRIVE_REQUEST, Listen DRIVE, Listen
---   DRIVE_PAID, Listen DRIVE_LOG, login, Listen DRIVE, On PLAYER_REGEN_ENABLED, Listen DRIVE_GLOW, Listen SETTINGS (glowMine); fires -
+--   DRIVE_PAID, Listen DRIVE_LOG, login, Listen DRIVE, On PLAYER_REGEN_ENABLED, Listen DRIVE_GLOW, Listen SETTINGS (miniScale, glowMine); fires -
 -- Standalone: no
 -- Test: tests/ui/driver/mini_test.lua
 -- From: UI_Drive.lua 2669-3062 (Wuber 2.2.1)
@@ -697,9 +697,41 @@ local MINI_GAP = 10 -- clear space between a pill and the shard gauge
 -- fit that does it take more (f.grow, set by D.UpdateMini), and then evenly on both sides: centred on the button
 local function anchorMini(f)
 	local grow = N(f.grow) or 0
-	f:SetWidth((N(f.baseW) or 300) + grow)
+	local w = (N(f.baseW) or 300) + grow
+	f:SetWidth(w)
+	-- (2.9.0, any size) wider than its button (Large, or grown for its words) and beside the screen's edge, it steps
+	-- back onto the screen itself; the game's clamp would move it too, but then nothing laid out against it knows
+	local x = (N(f.ax) or 0) - grow / 2
+	local sw, s = N(Try(UIParent, "GetWidth")), N(Try(f, "GetScale"))
+	if sw and s and s > 0 then x = math.max(0, math.min(x, sw / s - w)) end
 	f:ClearAllPoints()
-	f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", (N(f.ax) or 0) - grow / 2, N(f.ay) or 0)
+	f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, N(f.ay) or 0)
+end
+
+-- (2.9.0) The driving window's own size: Small, Medium (the big button's size, as before) or Large, picked in the size
+-- card (UI.Coach) or Settings, Driving. Saved as a factor on the button's scale (W.db.miniScale; none: Medium).
+UI.DRIVE_SIZES = { small = 0.8, medium = 1, large = 1.25 }
+function UI.DriveScale()
+	local m = N((W.db or {}).miniScale)
+	if not m or m ~= m then return 1 end
+	return math.max(0.5, math.min(2, m))
+end
+-- UI.DriveSizeChoice() -> "small" | "medium" | "large" | "custom"
+function UI.DriveSizeChoice()
+	local m = N((W.db or {}).miniScale)
+	if not m then return "medium" end
+	for _, k in ipairs({ "small", "medium", "large" }) do
+		if math.abs(UI.DRIVE_SIZES[k] - m) < 0.001 then return k end
+	end
+	return "custom"
+end
+-- UI.SetDriveSize(key): saves it (Medium: none) and the driving window takes it at once; false for a key it does not know
+function UI.SetDriveSize(key)
+	local db = W.db
+	if type(db) ~= "table" or not UI.DRIVE_SIZES[key] then return false end
+	db.miniScale = key ~= "medium" and UI.DRIVE_SIZES[key] or nil
+	W.Fire("SETTINGS", "miniScale")
+	return true
 end
 
 local function placeMini(f, b)
@@ -707,8 +739,9 @@ local function placeMini(f, b)
 	local bw, be = N(Try(b, "GetWidth")), N(Try(b, "GetEffectiveScale"))
 	-- the button's layer too: above the window when it cannot clear it, never under
 	local strata = S(Try(b, "GetFrameStrata")) or "MEDIUM"
-	if f.placed and l == f.pl and bt == f.pb and bw == f.pw and be == f.pe and strata == f.ps then return true end
-	f.pl, f.pb, f.pw, f.pe, f.placed = l, bt, bw, be, nil
+	local m = UI.DriveScale()
+	if f.placed and l == f.pl and bt == f.pb and bw == f.pw and be == f.pe and strata == f.ps and m == f.pm then return true end
+	f.pl, f.pb, f.pw, f.pe, f.pm, f.placed = l, bt, bw, be, m, nil
 	if strata ~= f.ps then
 		f.ps = strata
 		f:SetFrameStrata(strata)
@@ -716,8 +749,15 @@ local function placeMini(f, b)
 	local ue = N(Try(UIParent, "GetEffectiveScale"))
 	if not (l and bt and be and ue and bw) or ue <= 0 then return false end
 	f.placed = true
-	local s = be / ue
+	-- (2.9.0) the button's scale times the driving window's own size (UI.DriveScale: Medium is the button's, 1)
+	local s = be / ue * UI.DriveScale()
+	local was = N(Try(f, "GetScale"))
 	f:SetScale(s)
+	-- (2.9.0, any size) another size: its labels are fitted again at it (T.Resized), and its rows laid out again
+	if was and math.abs(was - s) > 0.0001 and T.Resized then
+		T.Resized(f)
+		f.dirty = true
+	end
 	local oldAy = f.ay
 	f.baseW, f.ax, f.ay = math.max(240, bw), l * be / (ue * s), (bt - 4) * be / (ue * s)
 	local curH = N(f:GetHeight())
@@ -1167,6 +1207,13 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how)
 	end
 	local e = st.screens.earnings
 	if e and e.frame:IsShown() and e.update then call(e.update) end
+end)
+
+-- (2.9.0) the driving window's size changed: placed and painted again at the new size
+W.Listen("SETTINGS", function(key)
+	if key ~= "miniScale" then return end
+	if mini then mini.dirty = true end
+	W.Safe("drive mini", D.SyncMini)
 end)
 
 W.Listen("DRIVE_LOG", function()

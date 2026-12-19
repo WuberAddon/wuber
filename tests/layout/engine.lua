@@ -671,7 +671,16 @@ function E.check(c, opts)
 		-- cut by its scroll view (partly in, partly out)
 		if t.clip then
 			local s2, n2 = worst(spill(t.ink, t.clip))
-			if s2 then add(out, "clipped", textName(t), ("cut by its view %s (%s by %.0f)"):format(E.nameOf(t.clip.frame), SIDE[s2], n2), name .. " clipped") end
+			if s2 then
+				add(out, "clipped", textName(t), ("cut by its view %s (%s by %.0f)"):format(E.nameOf(t.clip.frame), SIDE[s2], n2), name .. " clipped")
+				-- (2.9.0, any size) scrolled = true: the view scrolls by the mouse wheel (it, or the frame it stands in, has the wheel on) and
+				-- the text lies across its top or bottom edge. The size sweep in the languages does not judge these (tests/layout/run.lua)
+				local cf = t.clip.frame
+				local par = cf and S[cf] and S[cf].parent
+				if (SIDE[s2] == "top" or SIDE[s2] == "bottom") and ((S[cf] and S[cf].wheel) or (par and S[par] and S[par].wheel)) then
+					out[#out].scrolled = true
+				end
+			end
 		end
 		-- (language simulation) runs out of its own button (kind "pill"): a label with no room of its own (one anchor, so it never wraps, shrinks or
 		-- cuts) wider than the button that holds it, even where the button's fill is see-through (the deDE Skip pill: "Überspringen" 82 px
