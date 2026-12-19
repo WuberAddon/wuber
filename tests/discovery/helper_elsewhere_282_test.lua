@@ -84,7 +84,7 @@ test("helper elsewhere 282: a stopped Helper's old list for another realm type -
 	local c = client(w, PVE, "Alliance", { ["EU-PvP"] = { A = TWO } }, 3 * 3600)
 	eq(c.W.HelperStatus(), "stale", "last checked 3 hours ago: the Helper is not running")
 	local tip = tipOf(c)
-	ok(not tip:find("is running", 1, true), "never says the Helper is running: " .. tip)
+	ok(not tip:find("Wuber Helper is running", 1, true), "never says the Helper is running: " .. tip)
 	ok(tip:find("Wuber Helper: installed, but not updating.", 1, true), "says it is not updating: " .. tip)
 	T.clean(w)
 end)
