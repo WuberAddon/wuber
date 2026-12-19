@@ -22,6 +22,7 @@ local here = (arg and arg[0] or "tools/perf-audit.lua"):gsub("\\", "/"):match("^
 local root = here .. "/.."
 local role, minutes, profile, outpath, byFunc, own, addonDir = "driver", 60, false, nil, false, false, nil
 local whereOf = nil -- --where name,name: with --own, which addon lines call these game functions
+local timersMax = 40 -- --timers N: how many timer sites the report lists (by CPU time, most first)
 do
 	local i = 1
 	while arg[i] do
@@ -36,7 +37,8 @@ do
 			for s in (arg[i + 1] or ""):gmatch("[^,%s]+") do whereOf[s] = {} end
 			i = i + 1
 		elseif arg[i] == "--out" then outpath = arg[i + 1] i = i + 1
-		elseif arg[i] == "--help" or arg[i] == "-h" then print("usage: lua5.1 tools/perf-audit.lua [--role driver|rider|control|actions] [--minutes N] [--profile|--funcs|--own] [--where name,name] [--addon dir] [--out path]") os.exit(0)
+		elseif arg[i] == "--timers" then timersMax = tonumber(arg[i + 1]) or timersMax i = i + 1
+		elseif arg[i] == "--help" or arg[i] == "-h" then print("usage: lua5.1 tools/perf-audit.lua [--role driver|rider|control|actions] [--minutes N] [--profile|--funcs|--own] [--where name,name] [--addon dir] [--out path] [--timers N]") os.exit(0)
 		end
 		i = i + 1
 	end
@@ -653,7 +655,7 @@ emit("cpu_seconds_total", string.format("%.1f", os.clock() - t0clock))
 local rows = {}
 for site, st in pairs(timerStat) do rows[#rows + 1] = { site = site, n = st.n, cpu = st.cpu, kind = st.kind } end
 table.sort(rows, function(a, b) return a.cpu > b.cpu end)
-for i = 1, math.min(#rows, 40) do
+for i = 1, math.min(#rows, timersMax) do
 	local r = rows[i]
 	emit(("timer_%02d"):format(i), string.format("%s | %s | calls/min=%.1f | ms/call=%.3f | cpu_ms/min=%.1f", r.site, r.kind, r.n / minutes, r.cpu / math.max(1, r.n) * 1000, r.cpu * 1000 / minutes))
 end

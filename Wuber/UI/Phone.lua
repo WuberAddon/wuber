@@ -244,10 +244,10 @@ local function elsewhereTip()
 	local have = table.concat(lists, ", ")
 	if e.rs then
 		return W.Lf("Wuber Helper is running, but its list is for %s; this character is %s.", have, realmSide(e.rs, e.fac))
-			.. "\n" .. W.L["Change it in the Helper, then type /reload."]
+			.. "\n" .. W.L["Change it in the Helper, then type /reload."] -- (the signal bars' Tooltip)
 	end
 	return W.Lf("Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet.", have)
-		.. "\n" .. W.L["Pick your realm type in Settings, or change it in the Helper."]
+		.. "\n" .. W.L["Pick your realm type in Settings, or change it in the Helper."] -- (the signal bars' Tooltip)
 end
 
 local function signalTip()
