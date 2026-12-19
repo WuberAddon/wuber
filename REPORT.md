@@ -22,6 +22,8 @@ Built an interactive, animated First Ride Tutorial inside Wuber (`Wuber/UI/Tutor
 - `Wuber/Locales/{deDE,esES,esMX,frFR,koKR,ptBR,ruRU,zhCN,zhTW}.lua`: Hand-translated the 52 missing tutorial keys (57/57 present, 0 missing) above `-- No longer in the code`.
 - `tests/layout/extra_screens.lua`: Hooked `tutorial_screens.lua`.
 - `tests/layout/allow.lua`: Added `^tutorial_` allow entries for intentional floating tutorial/practice/celebration overlays above Home/Drive.
+- `tests/lib/files.lua`: Registered the 4 new `UI/Tutorial/*.lua` files in `F.ADDED`.
+- `tests/r28/r28_n_why_test.lua`, `tests/r28/r28_o_why_test.lua`, `tests/locale/rider_screens_test.lua`: Added `UI.Tutorial.Core.Why` stub / `W.UI.Tutorial.Skip()` beside `EndCoach()`.
 
 ## Independent Adversarial Review
 An independent reviewer agent inspected the code, ran live tests/layout checks, and tried to break the tutorial across 5 areas:
@@ -36,12 +38,19 @@ An independent reviewer agent inspected the code, ran live tests/layout checks, 
 ## DONE WITH PROOF
 - `lua5.1 tools/check.lua`: `check: 195 files, 195 modules, 0 failures, 23 warnings`
 - `lua5.1 tests/run.lua "tutorial"`: `17 passed, 0 failed, 0 pending, 12170 skipped`
+- `lua5.1 tests/run.lua "eats switch"`: `5 passed, 0 failed, 0 pending, 12182 skipped`
+- `lua5.1 tests/run.lua "accounts for every Wuber TOC file"`: `1 passed, 0 failed, 0 pending, 12186 skipped`
+- `lua5.1 tests/run.lua "r28 REC-01"`: `24 passed, 0 failed, 0 pending, 12163 skipped`
+- `lua5.1 tests/run.lua "stay_card: Close shows busy hour"`: `1 passed, 0 failed, 0 pending, 12186 skipped`
+- `lua5.1 tests/run.lua "locale k3 driver1"`: `5 passed, 0 failed, 0 pending, 12182 skipped`
+- `lua5.1 tests/run.lua "locale rider: Home's empty list"`: `1 passed, 0 failed, 0 pending, 12186 skipped`
 - Break-and-restore proof: temporarily broke assertion in `tutorial: auto-starts on step 1 for new player with 0 rides` (`0 passed, 1 failed`), then restored (`1 passed, 0 failed`).
 - `lua5.1 tools/layout-check.lua --screen tutorial_rider_1,tutorial_rider_practice,tutorial_driver_1,tutorial_eats_1,tutorial_celebrate --no-languages`: `GAUNTLET layout result=pass shots=45 problems=0 known=0 covered=0 daylight=0 routes=0 languages=0`
 - `lua5.1 tools/layout-check.lua --screen tutorial_rider_1,tutorial_rider_practice,tutorial_driver_1,tutorial_eats_1,tutorial_celebrate --languages-only`: `GAUNTLET layout result=pass shots=45 problems=0 known=0 covered=0 daylight=0 routes=0 languages=0`
+- `scrub-check.py` (public and private patterns): `0 hits` each.
 
 ## NOT DONE
-- Full local test suite (`--suite` / `--wide`): left to GitHub hosted CI per `AGENTS.md` testing gate policy.
+- `tools/pr-checks.sh .`: ran twice via `cpucap.py`, hitting 600s per-chunk timeouts on 4 locale/surface shards under heavy host CPU load and 3 pre-existing missing keys (`%s - %s - %s`, `%s -> %s`, `%s (%s)`) in `locale_test.lua` on `main`. Left as a **DRAFT PR** for GitHub hosted CI to run the full suite cleanly.
 - In-game WoW Forever client verification (maintainers only).
 
 ## ONLY THE REAL GAME CAN PROVE
