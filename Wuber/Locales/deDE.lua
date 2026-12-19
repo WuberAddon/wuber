@@ -4800,6 +4800,7 @@ L["On the house (guild)"] = "Aufs Haus (Gilde)"
 L["On the house"] = "Aufs Haus"
 L["%s's guild ride: on the house"] = "Gildenfahrt mit %s: aufs Haus"
 L["On the house (guild): nothing to pay, no trade."] = "Aufs Haus (Gilde): nichts zu zahlen, kein Handel."
+L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that you give free rides to your guild."] = "Während du mit \"Gildenfahrten gehen aufs Haus\" offen bist, kann jeder Wuber-Nutzer auf deinem Realm und in deiner Fraktion auch sehen, dass du deine Gilde kostenlos fährst."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Jemand fragt im Handelschat nach einer Beschwörung zu deinem Ort. Soll Wuber ihm für dich flüstern?"

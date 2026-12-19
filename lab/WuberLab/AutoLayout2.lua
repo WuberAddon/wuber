@@ -4185,6 +4185,134 @@ screen({ id = "sheet_falselead_menu", side = "driver",
 	end })
 
 ---------------------------------------------------------------------------
+-- tests/layout/guild_house_screens.lua (2.8.2 "Guild rides on the house"): confirm_guild, tracker_guild, console_guild,
+-- trips_guild, pay_guild, pay_guild_baller. The guild check, the demo ride's and rider's fields and the newest trip are
+-- shot stubs, put back at the next reset; nothing is sent. Each row checks its own words, as the layout scene does.
+---------------------------------------------------------------------------
+
+do
+	local function haveGuild(W) return type(W.GuildRideWith) == "function" end
+	local function screenOf(w, id)
+		local s = type(w.UI.state) == "table" and type(w.UI.state.screens) == "table" and w.UI.state.screens[id]
+		if type(s) == "table" and type(s.update) == "function" then s.update() end
+		return s
+	end
+	-- the demo ride as a guild ride on the house (BALLER MODE on or off), every field a shot stub
+	local function guildRide(w, baller)
+		local ride = w.ride
+		if type(ride) ~= "table" then return "no demo ride" end
+		if shotStub(ride, "price", 0) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(ride, "gifted", true)
+		shotStub(ride, "guildRide", true)
+		if baller ~= nil then
+			shotStub(ride, "baller", baller or nil)
+			shotStub(ride, "payee", nil)
+			shotStub(ride, "payto", nil)
+		end
+		w.Fire("RIDE")
+		refreshUI(w)
+		return true
+	end
+
+	screen({ id = "confirm_guild", side = "rider", unfold = true,
+		title = "Confirm: a driver whose guild rides are on the house, and we are in that guild (2.8.2)",
+		need = gate("guild rides on the house (W.GuildRideWith, the tour's confirm)", function(W) return haveGuild(W) and haveTour("confirm") end),
+		run = function(w)
+			if shotStub(w, "GuildRideWith", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+			local r = runOf("confirm")(w)
+			if r ~= true then return r end
+			refreshUI(w)
+			local s = screenOf(w, "confirm")
+			local price = type(s) == "table" and s.card and s.card.price
+			if not price then return "no confirm card" end
+			if (price:GetText() or "") ~= "" then return "the card's price reads: " .. tostring(price:GetText()) end
+			if not (s.note and s.note:GetText() == w.L["On the house (guild): nothing to pay, no trade."]) then
+				return "the pay line reads: " .. tostring(s.note and s.note:GetText())
+			end
+			return true
+		end })
+
+	screen({ id = "tracker_guild", side = "rider",
+		title = "Driver found, on a guild ride on the house (2.8.2)",
+		need = gate("guild rides on the house (W.GuildRideWith, the tour's tracker)", function(W) return haveGuild(W) and haveTour("tracker") end),
+		run = function(w)
+			local r = runOf("tracker")(w)
+			if r ~= true then return r end
+			r = guildRide(w)
+			if r ~= true then return r end
+			local s = screenOf(w, "found")
+			local price = type(s) == "table" and s.card and s.card.price
+			if price and (price:GetText() or "") ~= "" then return "the driver row's fare reads: " .. tostring(price:GetText()) end
+			return true
+		end })
+
+	screen({ id = "console_guild", side = "driver", unfold = true,
+		title = "Driver console: a guild rider landed on a ride on the house (2.8.2)",
+		need = gate("guild rides on the house (Drive.GuildHouseLabel, the tour's console_open)", function(W)
+			return type(W.Drive) == "table" and type(W.Drive.GuildHouseLabel) == "function" and haveTour("console_open")
+		end),
+		run = function(w)
+			local r = runOf("console_open")(w)
+			if r ~= true then return r end
+			local cs = type(w.Drive) == "table" and w.Drive.customers
+			local c = type(cs) == "table" and cs["eve night"]
+			if type(c) ~= "table" then return "no landed demo rider" end
+			if shotStub(c, "gifted", true) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(c, "guildHouse", true)
+			local D = w.Driver
+			if type(D) == "table" and type(D.RefreshNow) == "function" then D.RefreshNow() elseif type(D) == "table" and type(D.Refresh) == "function" then D.Refresh(true) end
+			return true
+		end })
+
+	screen({ id = "trips_guild", side = "rider", unfold = true,
+		title = "Trips: the newest trip a guild ride on the house (2.8.2)",
+		need = gate("guild rides on the house (the tour's trips)", function(W) return haveGuild(W) and haveTour("trips") end),
+		run = function(w)
+			local r = runOf("trips")(w)
+			if r ~= true then return r end
+			local rides = type(w.db) == "table" and w.db.rides
+			local t = type(rides) == "table" and rides[#rides]
+			if type(t) ~= "table" then return "no demo trips" end
+			if shotStub(t, "guild", true) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(t, "unpaid", nil)
+			if type(w.UI.UpdateTrips) == "function" then w.UI.UpdateTrips() end
+			local tr = w.UI.trips
+			local row = type(tr) == "table" and type(tr.rows) == "table" and tr.rows[1]
+			if not (row and row.price and row.price:GetText() == w.L["On the house"]) then
+				return "the newest trip's price reads: " .. tostring(row and row.price and row.price:GetText())
+			end
+			return true
+		end })
+
+	for _, v in ipairs({
+		{ "pay_guild", "Landed on a guild ride: nothing to pay, BALLER MODE still offered (2.8.2)", false },
+		{ "pay_guild_baller", "A guild ride with BALLER MODE on: only the +5g tip (2.8.2)", true },
+	}) do
+		screen({ id = v[1], side = "rider", title = v[2],
+			need = gate("guild rides on the house (W.GuildRideWith, the tour's arrived)", function(W) return haveGuild(W) and haveTour("arrived") end),
+			run = function(w)
+				local r = runOf("arrived")(w)
+				if r ~= true then return r end
+				r = guildRide(w, v[3])
+				if r ~= true then return r end
+				local s = screenOf(w, "found")
+				if type(s) ~= "table" then return "no ride screen" end
+				if not (s.pay and s.pay:IsShown()) then return "the pay card is not up" end
+				if not (s.ballerBtn and s.ballerBtn:IsShown()) then return "BALLER MODE is not offered" end
+				for _, b in ipairs(s.tipKeys or {}) do
+					if b:IsShown() then return "a tip key shows on a ride with no fare" end
+				end
+				local sub = s.pay.sub and s.pay.sub:GetText() or ""
+				if not sub:find(w.L["On the house (guild)"], 1, true) then return "the pay card's line reads: " .. sub end
+				local big = s.pay.big and s.pay.big:GetText()
+				local wantBig = v[3] and w.Money(w.BALLER_TIP or 50000) or w.L["Nothing to pay"]
+				if big ~= wantBig then return "the pay card's amount reads: " .. tostring(big) end
+				return true
+			end })
+	end
+end
+
+---------------------------------------------------------------------------
 -- tests/layout/stow_screens.lua: Stowaways (2.7.0: stow_shelf, stow_stage_lift, stow_stage_address, stow_payoff,
 -- stow_list). The day's spots, what is picked up and the drivers are shot stubs; the game pages show the demo creature,
 -- which is never saved.

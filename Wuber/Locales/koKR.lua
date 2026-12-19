@@ -4799,6 +4799,7 @@ L["On the house (guild)"] = "요금 면제 (길드)"
 L["On the house"] = "요금 면제"
 L["%s's guild ride: on the house"] = "%s님의 길드 탑승: 요금 면제"
 L["On the house (guild): nothing to pay, no trade."] = "요금 면제 (길드): 낼 것도, 거래도 없습니다."
+L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that you give free rides to your guild."] = "\"길드원 탑승 요금 면제\"를 켜고 운행 중인 동안에는 같은 서버와 진영의 모든 Wuber 사용자가 내가 길드원을 무료로 태워 준다는 것도 볼 수 있습니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "누군가 거래 채팅에서 당신의 장소로 소환을 요청합니다. Wuber가 대신 귓속말할까요?"

@@ -4904,6 +4904,7 @@ L["On the house (guild)"] = "За счёт заведения (гильдия)"
 L["On the house"] = "За счёт заведения"
 L["%s's guild ride: on the house"] = "Поездка гильдии с %s: за счёт заведения"
 L["On the house (guild): nothing to pay, no trade."] = "За счёт заведения (гильдия): платить не нужно, обмена нет."
+L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that you give free rides to your guild."] = "Пока вы открыты с включённым \"Поездки для гильдии за счёт заведения\", каждый пользователь Wuber в вашем игровом мире и фракции также видит, что вы бесплатно возите свою гильдию."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?"] = "Кто-то в канале Торговля просит призыв к вашему месту. Пусть Wuber шепнёт ему за вас?"

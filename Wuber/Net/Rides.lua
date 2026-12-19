@@ -169,12 +169,14 @@ end
 -- With BALLER MODE on it waits for that trade (or End ride), and looks again each GUILD_TIP_WAIT. Returns true while
 -- the ride waits (the caller does not end it).
 local GUILD_TIP_WAIT = 90
+-- landed and not done: on the pay card ("arrived"), or a trade opened there ("paying": it stays so after a cancel)
+local function landed(r) return r.state == "arrived" or r.state == "paying" end
 local function guildWait(r)
 	if not (r and r.guildRide) or r.paid or r ~= W.ride or ENDED[r.state] then return false end
 	r.guildWaitGen = (r.guildWaitGen or 0) + 1
 	local gen = r.guildWaitGen
 	W.After(GUILD_TIP_WAIT, function()
-		if W.ride ~= r or r.guildWaitGen ~= gen or r.paid or ENDED[r.state] or r.state ~= "arrived" then return end
+		if W.ride ~= r or r.guildWaitGen ~= gen or r.paid or ENDED[r.state] or not landed(r) then return end
 		if r.baller then guildWait(r) return end
 		advance(r, "done")
 	end)
@@ -422,7 +424,7 @@ function W.SetBaller(on)
 	if (not want or shadesOn) and type(W.SendChannel) == "function" and str(r.id) and r.id ~= "" then
 		W.SendChannel("U", r.id, flag)
 	end
-	if not want and r.guildRide and r.state == "arrived" then guildWait(r) end -- (2.8.2) undone: the wait starts again
+	if not want and r.guildRide and landed(r) then guildWait(r) end -- (2.8.2) undone: the wait starts again
 	fireRide(r)
 	return true, want == true
 end
@@ -1525,6 +1527,7 @@ local function restoreRide()
 	if (RANK[r.state] or 0) >= RANK.accepted then r.acceptedAt = now() end -- (acceptedAt is not saved: the driver's live G is believed again after a reload)
 	for _, f in ipairs({ "paidAt", "endedAt" }) do if num(r[f]) then noteTime(r, f, num(r[f])) end end -- (2.3.0)
 	W.ride = r
+	if r.guildRide and landed(r) then guildWait(r) end -- (2.8.2) the guild ride's wait on the pay card starts again
 	if r.moneyBefore and r.tradeComplete and not r.paid then
 		local completeAge = clock() - (num(r.tradeCompleteAt) or 0)
 		if completeAge >= 0 and completeAge <= 120 then

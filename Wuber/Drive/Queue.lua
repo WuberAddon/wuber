@@ -1582,7 +1582,7 @@ local function applyPaid(c, key, from, mine, a, b, c3, now)
 	if DR.customers[c.key] ~= c then
 		-- a rider who left a moment ago (DR.owing): the fare counts, they are not blocked
 		if c.paid >= price or byHand or o().acceptUnder then
-			DR.session.rides = DR.session.rides + 1
+			if not c.guildCounted then DR.session.rides = DR.session.rides + 1 end -- (2.8.2) a guild ride counted when it landed
 			c.cashier = from
 			if DR.CountRide then DR.CountRide(c) end -- the lifetime rides, as for a ride that reaches "paid"
 			DR.owing[c.key] = nil

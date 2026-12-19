@@ -249,3 +249,131 @@ test("guild house: BALLER MODE on a guild ride is a +5g tip and counts only as a
 	eq(totals.tips, 50000, "the tip in the log")
 	T.clean(w)
 end)
+
+-- (review of PR 1155) the pay card's button on a guild ride with BALLER MODE on and the trade open asks for the +5g
+-- (before: it checked the fare alone, 0 on a guild ride, and kept saying it waited for the driver to trade)
+local function actionLabel(W)
+	W.UI.Show("found")
+	local s = type(W.UI.state) == "table" and type(W.UI.state.screens) == "table" and W.UI.state.screens.found
+	if type(s) ~= "table" then return nil end
+	if type(s.update) == "function" then s.update() end
+	local a = s.action
+	if type(a) ~= "table" then return nil end
+	local fs = a.label or a.text
+	if type(fs) == "table" and type(fs.GetText) == "function" then return fs:GetText() end
+	if type(a.GetText) == "function" then return a:GetText() end
+	return nil
+end
+
+test("guild house: BALLER MODE on and the trade open, the pay card's button says to type the +5g", function()
+	local s = scene({ on = true, driverGuild = "Night Shift", riderGuild = "Night Shift" })
+	local w, r, d = s.w, s.r, s.d
+	request(s)
+	w:advance(3)
+	summonAndLand(s)
+	ok(r.W.SetBaller(true), "BALLER MODE on")
+	w:advance(2)
+	ok(w:openTrade(d.player, r.player), "trade open")
+	w:advance(1)
+	local label = actionLabel(r.W)
+	eq(label, r.W.Lf("Type %s, click Trade", r.W.Money(50000)), "the button asks for the tip")
+	T.clean(w)
+end)
+
+-- (review of PR 1155) a guild ride counted when it landed is not counted again by a PAID heard after the rider left
+test("guild house: a tip PAID after the guild rider left the group does not count the ride twice", function()
+	local s = scene({ on = true, driverGuild = "Night Shift", riderGuild = "Night Shift" })
+	local w, DR = s.w, s.DR
+	local c = request(s)
+	w:advance(3)
+	summonAndLand(s)
+	ok(c.guildCounted, "counted when it landed")
+	eq(DR.session.rides, 1, "one ride this session")
+	w:leave(RIDER)
+	w:advance(2)
+	ok(DR.customers[c.key] ~= c, "the rider is off the list")
+	DR.Apply("PAID", DRIVER, RIDER, 50000)
+	w:advance(1)
+	eq(DR.session.rides, 1, "still one ride")
+	T.clean(w)
+end)
+
+-- (review of PR 1155) the 90 s wait goes on after a trade opened and closed (the ride is "paying") and after a reload
+test("guild house: an opened and cancelled trade does not stop the guild ride ending by itself", function()
+	local s = scene({ on = true, driverGuild = "Night Shift", riderGuild = "Night Shift" })
+	local w, r, d = s.w, s.r, s.d
+	request(s)
+	w:advance(3)
+	summonAndLand(s)
+	local ride = r.W.ride
+	eq(ride.state, "arrived", "on the pay card")
+	ok(w:openTrade(d.player, r.player), "trade open")
+	w:advance(1)
+	eq(ride.state, "paying", "the open trade moved it on")
+	w:tradeCancel(r.player)
+	w:advance(100)
+	eq(ride.state, "done", "done by itself all the same")
+	ok(not ride.unpaid, "never unpaid")
+	T.clean(w)
+end)
+
+test("guild house: a reload on the pay card keeps the guild ride's wait", function()
+	local s = scene({ on = true, driverGuild = "Night Shift", riderGuild = "Night Shift" })
+	local w = s.w
+	request(s)
+	w:advance(3)
+	summonAndLand(s)
+	eq(s.r.W.ride.state, "arrived", "on the pay card")
+	local r2 = w:reload(s.r)
+	w:advance(1)
+	local ride = r2.W.ride
+	ok(ride and ride.guildRide, "the guild ride came back")
+	eq(ride and ride.state, "arrived", "on the pay card again")
+	w:advance(100)
+	eq(ride and ride.state, "done", "done by itself after the reload too")
+	ok(not ride.unpaid, "never unpaid")
+	T.clean(w)
+end)
+
+-- (review of PR 1155) a guild ride never redeems a raincheck (the driver's book skips it), so the card offers none
+test("guild house: the request card hides Use raincheck on a guild ride", function()
+	local s = scene({ on = true, driverGuild = "Night Shift", riderGuild = "Night Shift" })
+	local r = s.r
+	local R = r.W.Raincheck
+	ok(type(R) == "table", "the rider's raincheck book")
+	-- stub: a held raincheck for this driver (the book's own path to one is a failed paid ride, far from this test)
+	R.ForDriver = function() return "rc-1", 5000 end
+	local function rcShown()
+		r.W.UI.Show("confirm", key(DRIVER))
+		local sc = r.W.UI.state.screens.confirm
+		if type(sc.update) == "function" then sc.update() end
+		if type(r.W.UI.RefreshNow) == "function" then r.W.UI.RefreshNow() end
+		return sc.rc and sc.rc:IsShown() and true or false
+	end
+	eq(rcShown(), false, "no raincheck toggle on a guild ride")
+	-- control: the same card for a driver whose rides are not on the house shows it
+	r.W.GuildRideWith = function() return false end -- stub: not a guild ride
+	eq(rcShown(), true, "the toggle shows on a paid ride")
+	T.clean(s.w)
+end)
+
+-- the game's guild events clear the rider's kept answer at once (fake: World:setGuild fires them)
+test("guild house: leaving the guild is heard at once, not after the 30 s the answer is kept", function()
+	local s = scene({ on = true, driverGuild = "Night Shift", riderGuild = "Night Shift" })
+	local w, r = s.w, s.r
+	local heard = r.W.drivers[key(DRIVER)]
+	eq(r.W.GuildRideWith(heard), true, "on the house")
+	-- control: a guild change no event tells of keeps the kept answer
+	w:player(RIDER).guild = nil
+	eq(r.W.GuildRideWith(heard), true, "kept for 30 s")
+	w:player(RIDER).guild = "Night Shift"
+	-- the rider leaves: PLAYER_GUILD_UPDATE
+	ok(w:setGuild(RIDER, nil), "the rider left the guild")
+	eq(r.W.GuildRideWith(heard), false, "heard at once")
+	ok(w:setGuild(RIDER, "Night Shift"), "and joined again")
+	eq(r.W.GuildRideWith(heard), true, "on the house again")
+	-- the driver leaves: the rider's roster changes (GUILD_ROSTER_UPDATE)
+	ok(w:setGuild(DRIVER, nil), "the driver left the guild")
+	eq(r.W.GuildRideWith(heard), false, "the rider hears it at once")
+	T.clean(w)
+end)

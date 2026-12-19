@@ -1081,7 +1081,7 @@ local function buildFound(body)
 		-- the pay look has no driver card: the line under the title says who summoned you
 		if paying and rv.summoner then sub = sub .. " " .. W.Lf("Summoned by %s.", rv.summoner) end
 		local trade = paying and tradeOpen()
-		local open = trade and (rv.price or 0) > 0
+		local open = trade and UI.PayTotal(rv) > 0 -- (2.8.2: a guild ride has no fare, but BALLER MODE's +5g is still typed)
 		s.title:SetText(title)
 		s.sub:SetText(sub)
 		setShown(s.sub, sub ~= "")

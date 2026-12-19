@@ -831,6 +831,8 @@ local function buildConfirm(body)
 		end
 		-- a held raincheck for this crew
 		local rcId, cover = raincheckFor(d)
+		-- (2.8.2) a guild ride on the house takes no raincheck (the driver's book skips it): none offered
+		if type(W.GuildRideWith) == "function" and W.GuildRideWith(d) == true then rcId, cover = nil, nil end
 		s.rcId, s.rcCover = rcId, cover
 		local useRc = rcId and raincheckWanted()
 		if rcId then
