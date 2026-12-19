@@ -247,7 +247,8 @@ local function row(parent, y, label, desc, tip, height, textW, more)
 		r.switch.row = r
 		T.Tip(r.switch, label, tip)
 	end
-	g:Layout()
+	-- (speed) the new row is the card's last: it alone is laid out (Group:LayoutAppended; the whole card when it is not)
+	if type(g.LayoutAppended) == "function" then g:LayoutAppended(r) else g:Layout() end
 	local h = N(r:GetHeight()) or 44
 	g.nextY = y + h
 	st.rows[#st.rows + 1] = r

@@ -1960,6 +1960,29 @@ function Group:Layout()
 	return self:LayoutNow()
 end
 
+-- (speed, 2.9.0) a row just added at the card's end: lay out that row alone under the others, the same as LayoutNow
+-- would place it (the rows above are where they were). Building a long Settings card row by row laid every row out
+-- again for each new one; the first open of the window builds Settings in one script run.
+function Group:LayoutAppended(row)
+	if T.HoldLayout and T.HoldLayout(self) then return self.height or 0 end
+	local rows = self.rows
+	if rows[#rows] ~= row or self.wuberLaidRows ~= #rows - 1 then return self:LayoutNow() end
+	if row.off then return self:LayoutNow() end
+	local prev
+	for i = #rows - 1, 1, -1 do if not rows[i].off then prev = rows[i] break end end
+	local y = prev and (self.height or 0) or 0
+	local h = rowLayout(row)
+	T.PlaceOnce(row, "TOPLEFT", self, "TOPLEFT", 0, -y)
+	if prev then prev.divider:Show() end
+	row.divider:Hide()
+	y = y + h
+	self.height = y
+	self.wuberLaidRows = #rows
+	self:SetHeight(math.max(1, y))
+	if type(self.onLayout) == "function" then pcall(self.onLayout, self, y) end
+	return y
+end
+
 -- (#317) the card laid out now, even inside a text refresh: for a page that needs the card's real height to place what is under it
 function Group:LayoutNow()
 	local y, last = 0, nil
@@ -1974,6 +1997,7 @@ function Group:LayoutNow()
 	end
 	if last then last.divider:Hide() end
 	self.height = y
+	self.wuberLaidRows = #self.rows
 	self:SetHeight(math.max(1, y))
 	if type(self.onLayout) == "function" then pcall(self.onLayout, self, y) end
 	return y
