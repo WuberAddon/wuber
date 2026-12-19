@@ -403,6 +403,11 @@ local function build(win)
 		or W.L["Shows driver badges (and the founders' crown) above players' heads. Needs friendly nameplates on."],
 		function() return db().plates ~= false and db().emblems ~= false end,
 		function(on) on = on and true or false; set("plates", on); set("emblems", on); if type(W.Emblem) == "table" and type(W.Emblem.Sweep) == "function" then W.Safe("emblem", W.Emblem.Sweep) end end)
+	-- (2.9.0) Christmas hat: Santa hat over Wuber players' heads on 24 & 25 Dec (on by default)
+	y = toggleRow(sound, y, "xmasHat", W.L["Christmas hat"], W.L["On 24 and 25 Dec."],
+		W.L["On: a Santa hat appears over every Wuber player's head on Christmas Eve and Christmas Day. Off: your usual badges and emblems show instead."],
+		function() return db().xmasHat ~= false end,
+		function(on) set("xmasHat", on and true or false) end)
 	st.sound = sound
 	st.soundBaseY = y
 	-- a full-width button: the game's friendly nameplates (needed for the badges over heads)
@@ -617,7 +622,7 @@ function UI.LayoutSettings()
 	return Mod.viewLayout()
 end
 
-local TOGGLE_KEYS = { "advanced", "mapPins", "plates", "ballerShades", "ballerOthers", "glowMine", "glowOthers", "myEmblem", "minimap", "sound", "soundMaster", "leadSound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "listButtons", "heardSellers", "thankSellers", "acceptSeller", "nextStop", "clickersBoard", "mageTip", "bgAlerts", "drive.autoInvite", "drive.guildHouse", "drive.autoReply", "drive.autoPublic", "drive.acceptUnder", "drive.kickAfter", "drive.locked" }
+local TOGGLE_KEYS = { "advanced", "mapPins", "plates", "ballerShades", "ballerOthers", "glowMine", "glowOthers", "xmasHat", "myEmblem", "minimap", "sound", "soundMaster", "leadSound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "listButtons", "heardSellers", "thankSellers", "acceptSeller", "nextStop", "clickersBoard", "mageTip", "bgAlerts", "drive.autoInvite", "drive.guildHouse", "drive.autoReply", "drive.autoPublic", "drive.acceptUnder", "drive.kickAfter", "drive.locked" }
 -- The controls show the saved values (something else may have changed them).
 function UI.UpdateSettings()
 	if not st.panel then return end

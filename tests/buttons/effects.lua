@@ -995,6 +995,7 @@ E.settings = {
 	{ key = "fx", label = "Effects", sec = "sound", adv = false, probe = "b2" },
 	{ key = "reduceMotion", label = "Reduce motion", sec = "sound", adv = false, probe = "b2" },
 	{ key = "plates", label = "Badges over heads", sec = "sound", adv = false, probe = "b2" },
+	{ key = "xmasHat", label = "Christmas hat", sec = "sound", adv = false, probe = "b2" },
 	{ key = "nameplates", label = "Turn on friendly nameplates", sec = "sound", adv = false, probe = "b20",
 		skip = "game CVar button: turns on WoW friendly nameplates CVar, not a Wuber saved setting" },
 

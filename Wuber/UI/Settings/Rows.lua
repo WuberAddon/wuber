@@ -122,6 +122,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Show shades on other players"]] = W.L["baller mode shades sunglasses aviator gold head overhead plates"],
 	[W.L["Show my GLOW UP"]] = W.L["glow up tip light stars beam aura supernova head overhead plates"], -- (2.9.0) -- the search words of a settings row
 	[W.L["Show GLOW UP on other players"]] = W.L["glow up tip light stars beam aura supernova head overhead plates"], -- the search words of a settings row
+	[W.L["Christmas hat"]] = W.L["christmas xmas santa hat holiday festive head overhead plates"], -- (2.9.0) the search words of a settings row
 	[W.L["Turn on friendly nameplates"]] = W.L["nameplates plates names"],
 	[W.L["Minimap button"]] = W.L["minimap icon button"],
 	[W.L["Effects"]] = W.L["animations portals sparkles motion calm graphics fx"],
