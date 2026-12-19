@@ -2,10 +2,11 @@
 -- with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 -- a Warlock driver with the window on the Drive tab (the button docked in the hero card)
 local function setup()
-	local w = T.newWorld()
+	local w = Fit.freshWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
 	T.settle(w)
 	local W = d.W
@@ -467,7 +468,7 @@ test("Drive.Button BRIEF20 B5: the button alone (no room for its console beside 
 	W.Driver.SetOnline(false)
 	-- (round 31) at size 1 a shorter console now fits under the phone (B.MiniRows); at 1.5 not even that
 	DR.SetScale(1.5)
-	W.db.pos = { "TOPLEFT", "TOPLEFT", math.floor((1331 / 1.15 - 720) / 2 + 0.5), -60 }
+	W.db.pos = { "TOPLEFT", "TOPLEFT", math.floor((1331 / Fit.defaultScale(d) - 720) / 2 + 0.5), -60 }
 	W.UI.Toggle(true)
 	w:advance(1)
 	W.UI.SelectTab("Drive")

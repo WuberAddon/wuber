@@ -87,6 +87,7 @@ local function sizes(c, cfg)
 	end
 	if W.UI and type(W.UI.ApplyScale) == "function" then pcall(W.UI.ApplyScale) end
 end
+Run.sizes = sizes
 
 -- does a selector list take this screen? (an id, an id prefix, side:<side>)
 local function wanted(sel, s)

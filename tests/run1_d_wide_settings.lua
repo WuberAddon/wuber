@@ -3,11 +3,7 @@
 -- page in draw order, in both routes (Wide on for Ride first, and Settings opened folded). Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
-
-local function inside(f, win)
-	return f:GetLeft() >= win:GetLeft() - 0.5 and f:GetRight() <= win:GetRight() + 0.5
-		and f:GetTop() <= win:GetTop() + 0.5 and f:GetBottom() >= win:GetBottom() - 0.5
-end
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 local function topLevel(f)
 	local m = f:GetFrameLevel() or 0
@@ -16,7 +12,7 @@ local function topLevel(f)
 end
 
 local function openWide()
-	local w = T.newWorld()
+	local w = Fit.freshWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", screenW = 1920, screenH = 1080, wide = true })
 	r.wide = true
@@ -33,12 +29,14 @@ local function check(w, r)
 	local UI = r.W.UI
 	local ui = UI.state
 	local st = r.W.Mod("UI.Settings.Rows").st
-	ok(UI.Fold.IsUnfolded() and ui.win:GetWidth() > 700, "the window is wide: " .. ui.win:GetWidth())
+	ok(UI.Fold.IsUnfolded(), "the window is unfolded")
 	ok(st.panel:IsVisible(), "the Settings page is visible")
-	ok(st.title:IsVisible() and inside(st.title, ui.win), "the title is visible and inside the window")
-	ok(st.back:IsVisible() and inside(st.back, ui.win), "the back chevron is visible and inside the window")
+	ok(st.title:IsVisible(), "the title is visible")
+	ok(st.back:IsVisible(), "the back chevron is visible")
 	ok(st.nav and st.nav:IsVisible(), "the section list is visible")
-	ok(st.clip:IsVisible() and inside(st.clip, ui.win), "the section's rows are inside the window")
+	ok(st.clip:IsVisible(), "the section's rows are visible")
+	Fit.expect(T, r, st.panel, { kinds = { "inside", "truncated" } })
+	Fit.expect(T, r, ui.phone, { kinds = { "inside" } })
 	ok(st.panel:GetFrameLevel() > topLevel(UI.GetTab("Ride")), "the Settings page is drawn above everything of the Ride tab")
 	ok(UI.Fold.Pane():IsShown(), "the side pane is up")
 	ok(st.title:GetLeft() < UI.Fold.Pane():GetLeft(), "the title is in the left pane")

@@ -3,9 +3,10 @@
 -- a pushed page that is not visible is not walked for its back arrow.
 local T = ...
 local test, ok, eq, H = T.test, T.ok, T.eq, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 local function openWindow()
-	local w = T.newWorld()
+	local w = Fit.freshWorld()
 	local r = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
 	r.wide = true
 	T.settle(w)
@@ -16,8 +17,8 @@ local function openWindow()
 end
 
 -- the room as the rules say it (the top of UI/Window.lua): 16 at the edge, the buttons that count, 8 between
-local function roomByRule(ui, where)
-	local wide = ui.win:GetWidth() > 440 + 1
+local function roomByRule(UI, ui, where)
+	local wide = UI.Fold.IsUnfolded()
 	if where == "side" and not wide then return 0 end
 	if (where == nil) and wide then return 0 end
 	local list = { ui.close, ui.gear, ui.phone and ui.phone.fold }
@@ -39,7 +40,7 @@ local WHERE = { false, "side", "most", "plain", "x" }
 local function sameRoom(UI, ui, what)
 	for _, v in ipairs(WHERE) do
 		local where = v or nil
-		eq(UI.HeadRoom(where), roomByRule(ui, where), what .. ": HeadRoom " .. tostring(where))
+		eq(UI.HeadRoom(where), roomByRule(UI, ui, where), what .. ": HeadRoom " .. tostring(where))
 	end
 end
 

@@ -9,7 +9,8 @@ local T = ...
 local SI = "s" -- (design 1 H: money is letters, "23s", no coin icons)
 local function G(s) return "|cfff9c53e" .. s .. "|r" end -- (design 1 P) an amount beside a time is gold letters
 local H, test, eq, ok, list = T.H, T.test, T.eq, T.ok, T.list
-local newWorld, clean = T.newWorld, T.clean
+local Fit = dofile(T.dir .. "/lib/fit.lua")
+local newWorld, clean = Fit.freshWorld, T.clean
 
 local MIA = "Mia Runner"
 local function texts(c) return list(c:visibleTexts(), " | ") end
@@ -120,11 +121,13 @@ test("r12 c: fold on a 4K-like screen - the window has its scale from login; ope
 	w:advance(1)
 	eq(UI.Fold.Page(), "settings", "the Settings page")
 	local fits, why = UI.Fold.Fits()
-	eq(win:GetWidth(), 720, "Settings unfolds: " .. tostring(fits) .. " " .. tostring(why) .. " " .. tostring(UI.Fold.IsUnfolded()))
+	eq(UI.Fold.IsUnfolded(), true, "Settings unfolds: " .. tostring(fits) .. " " .. tostring(why))
+	Fit.expect(T, r, UI.state.phone, { kinds = { "inside" } })
 	UI.Fold.Toggle() w:advance(1)
-	eq(win:GetWidth(), 360, "folded")
+	eq(UI.Fold.IsUnfolded(), false, "folded")
 	UI.Fold.Toggle() w:advance(1)
-	eq(win:GetWidth(), 720, "unfolded again")
+	eq(UI.Fold.IsUnfolded(), true, "unfolded again")
+	Fit.expect(T, r, UI.state.phone, { kinds = { "inside" } })
 	-- a setting changes while the window is open (SETTINGS re-applies the scale)
 	W.Fire("SETTINGS", "sound")
 	r:fire("UI_SCALE_CHANGED")
