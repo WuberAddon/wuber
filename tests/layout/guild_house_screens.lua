@@ -3,7 +3,6 @@
 --                     guild: no fare in the price's place; the pay line "On the house (guild): nothing to pay, no trade."
 --   pay_guild         landed on a guild ride: the pay card says nothing is owed, no tip keys, BALLER MODE still there
 --   pay_guild_baller  the same with BALLER MODE on: +5g is all there is to type
---   home_guild        the driver list with guild drivers: "On the house (guild)" in each card's price place
 --   tracker_guild     the ride screen on a guild ride before landing: no fare in the driver row's slot
 --   console_guild     the driver console with a landed guild rider: "Guildie: on the house"
 --   trips_guild       Trips with the newest trip a guild ride: "On the house"
@@ -50,17 +49,6 @@ function X.install(L, W)
 	added[#added + 1] = "confirm_guild"
 	for i, s in ipairs(L.PHOTO_SCREENS) do at[s.id] = i end
 
-	-- the driver list (Home) with every demo driver a guild driver: "On the house (guild)" in each card's price place
-	if byId.home then
-		table.insert(L.PHOTO_SCREENS, at.home + 1, { id = "home_guild", side = "rider",
-			title = "Home: drivers whose guild rides are on the house, we are in their guild (2.8.2)",
-			run = function(w)
-				shotStub(w, "GuildRideWith", function() return true end)
-				return byId.home.run(w)
-			end })
-		added[#added + 1] = "home_guild"
-		for i, s in ipairs(L.PHOTO_SCREENS) do at[s.id] = i end
-	end
 	-- the ride tracker on a guild ride before landing: no fare in the driver row's fare slot
 	if byId.tracker then
 		table.insert(L.PHOTO_SCREENS, at.tracker + 1, { id = "tracker_guild", side = "rider",
