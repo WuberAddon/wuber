@@ -304,6 +304,7 @@ local function crewCard(c, width, desc)
 	card.title = T.Text(card, "body", "white", "LEFT", "bold")
 	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
 	card.title:SetWidth(width - 28 - 56)
+	wrapText(card.title) -- (a longer title wraps; layoutAsk puts the line under its measured height)
 	card.title:SetText(WORDS.askTitle)
 	card.desc = T.Para(card, "caption", "muted", width - 28 - 56)
 	card.desc:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -32)
@@ -326,7 +327,11 @@ end
 local function layoutAsk(card, cl)
 	local asking = cl.Asking()
 	if card.toggle.on ~= asking then card.toggle:SetOn(asking) end
-	local h = 32 + math.max(14, tonumber(card.desc.paraH) or 28) + 12
+	-- the line sits under the title as measured (a two-line title in a longer language pushes it down)
+	local descY = math.max(32, 12 + math.ceil(tonumber(card.title:GetStringHeight()) or 16) + 4)
+	card.desc:ClearAllPoints()
+	card.desc:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -descY)
+	local h = descY + math.max(14, tonumber(card.desc.paraH) or 28) + 12
 	local offers = asking and cl.Offers() or {}
 	if #offers > 0 then
 		card.head:ClearAllPoints()
@@ -340,11 +345,16 @@ local function layoutAsk(card, cl)
 		local r = card.rows[i] or offerRow(card, card.width)
 		card.rows[i] = r
 		r.offer = o
+		-- the name takes what the pill (it grows with a longer label) leaves, and the row grows with the wrapped name
+		local bw = math.max(144, tonumber((r.btn:GetWidth())) or 144)
+		r.name:SetWidth(card.width - 28 - bw - 8)
 		r.name:SetText(W.ShowName(o.name, "clicker", "as") .. "  " .. WORDS.wantsTo)
+		local rowH = math.max(40, math.ceil(tonumber(r.name:GetStringHeight()) or 0) + 8)
+		r:SetHeight(rowH)
 		r:ClearAllPoints()
 		r:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -h)
 		r:Show()
-		h = h + 44
+		h = h + rowH + 4
 	end
 	for i = #offers + 1, #card.rows do card.rows[i]:Hide() end
 	card:SetHeight(h + 4)
