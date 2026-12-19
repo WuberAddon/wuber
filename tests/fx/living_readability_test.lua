@@ -87,7 +87,10 @@ local function scan(client)
 				if ink then
 					local cb = clipBox(obj, ink)
 					if cb.r > cb.l and cb.t > cb.b then
-						texts[#texts + 1] = { obj = obj, text = txt, ink = cb, z = zOf(obj, order), a = obj:GetEffectiveAlpha() }
+						texts[#texts + 1] = {
+						obj = obj, text = txt, ink = cb, z = zOf(obj, order), a = obj:GetEffectiveAlpha(),
+						rect = r, color = s.textColor, size = s.font and s.font.size, justify = s.justifyH,
+					}
 					end
 				end
 			end
@@ -111,6 +114,7 @@ local function scan(client)
 					if b.r > b.l and b.t > b.b then
 						texs[#texs + 1] = {
 							obj = obj, box = b, a = a, z = zOf(obj, order), path = pathOf(s),
+							color = s.color, vertex = s.vertex, blend = s.blend, coord = s.texCoord, rot = rot,
 							key = (function()
 								-- relative to the frame it lives in: a card that slides carries its own panel and text with it
 								local o = H.rect(ownerOf(obj)) or { l = 0, b = 0 }
@@ -419,5 +423,76 @@ test("LivingReadability.MiniRide: the mini Ride previews in Settings and Quick S
 	end
 	W.UI.QuickSetup.Close()
 	eq(#bad, 0, report(bad))
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- Pictures: with WUBER_SHOTS_DIR set, this writes the showcase's scenes during each Big Moment for every skin as
+-- plain data files that tools/living-shots.py turns into PNGs. Without it the test only checks the run goes through.
+---------------------------------------------------------------------------
+
+local function enc(v)
+	local t = type(v)
+	if t == "number" then return ("%.4f"):format(v) end
+	if t == "boolean" then return tostring(v) end
+	if t == "string" then
+		return '"' .. v:gsub('[%c"\\]', function(c) return ("\\u%04x"):format(c:byte()) end) .. '"'
+	end
+	if t == "table" then
+		local out = {}
+		if #v > 0 or next(v) == nil then
+			for i = 1, #v do out[i] = enc(v[i]) end
+			return "[" .. table.concat(out, ",") .. "]"
+		end
+		for k, x in pairs(v) do out[#out + 1] = enc(tostring(k)) .. ":" .. enc(x) end
+		return "{" .. table.concat(out, ",") .. "}"
+	end
+	return "null"
+end
+
+test("LivingReadability.Shots: the showcase scenes of every Big Moment are written out for the picture tool", function()
+	local dir = os.getenv("WUBER_SHOTS_DIR")
+	local W, w, env = loadWorld()
+	local TP = W.UI.ThemePicker
+	local client = clientOf(env)
+	local MOMENT_AT = { { "driver_accept", 8.2 }, { "ready_flash", 12.15 }, { "paid_burst", 12.35 } }
+	local written = 0
+	for _, id in ipairs(SKINS) do
+		if dir == nil and id ~= SKINS[1] then break end
+		setSkin(W, id, false)
+		TP.RunTest()
+		local clock = 0
+		for _, mo in ipairs(MOMENT_AT) do
+			w:advance(mo[2] - clock)
+			clock = mo[2]
+			local sm = scan(client)
+			local card = env.WuberThemeTestFrame
+			local cr = card and H.rect(card)
+			ok(cr ~= nil, "the showcase frame has a box")
+			if dir and cr then
+				local items = {}
+				for _, tx in ipairs(sm.texs) do
+					local b = tx.box
+					if b.r > cr.l - 40 and b.l < cr.l + cr.w + 40 and b.t > cr.b - 40 and b.b < cr.b + cr.h + 40 then
+						items[#items + 1] = { k = "tex", z = tx.z, box = { b.l, b.b, b.r, b.t }, a = tx.a, path = tx.path,
+							color = tx.color, vertex = tx.vertex, blend = tx.blend, coord = tx.coord, rot = tx.rot }
+					end
+				end
+				for _, ft in ipairs(sm.texts) do
+					local b = ft.ink
+					if b.r > cr.l - 40 and b.l < cr.l + cr.w + 40 and b.t > cr.b - 40 and b.b < cr.b + cr.h + 40 then
+						items[#items + 1] = { k = "text", z = ft.z, box = { b.l, b.b, b.r, b.t }, a = ft.a, text = ft.text,
+							color = ft.color, size = ft.size }
+					end
+				end
+				local fh = assert(io.open(dir .. "/" .. id .. "__" .. mo[1] .. ".json", "w"))
+				fh:write(enc({ skin = id, moment = mo[1], t = mo[2], crop = { cr.l - 24, cr.b - 24, cr.l + cr.w + 24, cr.b + cr.h + 24 }, items = items }))
+				fh:close()
+				written = written + 1
+			end
+		end
+		TP.StopTest()
+	end
+	ok(dir == nil or written == #SKINS * #MOMENT_AT, "scenes written: " .. written)
 	T.clean(w)
 end)
