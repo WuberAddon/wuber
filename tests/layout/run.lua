@@ -161,6 +161,11 @@ local function tour(cfg, res, sel)
 	W.db.favs["real driver"] = true
 	W.db.tipPct = 10
 	W.db.fx = W.db.fx or "full"
+	-- (2.8.2) the realm type question (UI.Bird): this world names no realm type, so it would come once the window opens 60 s
+	-- after login and stay over every later screen: asked once and closed, as a player who said Not now (this world has
+	-- no server id, so only the session's "asked" holds it back)
+	local Bd = W.Mod("UI.Bird")
+	if type(Bd) == "table" and type(Bd.TryRealmAsk) == "function" and Bd.TryRealmAsk(true) then Bd.HideRealmAsk(true) end
 	sizes(c, cfg)
 	local L = c.ns.WuberLab
 	if not (L and L.TourStart and L.PHOTO_SCREENS) then error("Wuber Lab has no photo tour (L.TourStart)") end
