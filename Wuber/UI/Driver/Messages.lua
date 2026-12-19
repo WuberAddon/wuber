@@ -419,11 +419,11 @@ D.screens.messages = function(parent)
 		if why then
 			e.why:SetText(W.Lf("The spam check would refuse this (%s). Change the words.", tostring(why)))
 			e.why:Show()
-			y = y + 36
+			y = y + math.max(36, (e.why.paraH or 0) + 6) -- (2.8.2) the lines it took, not a fixed step
 		elseif e.refused and e.refused.draft == draft then
 			e.why:SetText(e.refused.text)
 			e.why:Show()
-			y = y + 36
+			y = y + math.max(36, (e.why.paraH or 0) + 6)
 		else
 			e.refused = nil
 			e.why:Hide()
@@ -433,7 +433,7 @@ D.screens.messages = function(parent)
 			e.tip:SetPoint("TOPLEFT", e.body, "TOPLEFT", pad + 4, -y)
 			e.tip:SetText(UI.ADVERT_TIP) -- read again here: the language can change after the editor was built
 			e.tip:Show()
-			y = y + 44
+			y = y + math.max(44, (e.tip.paraH or 0) + 8) -- (2.8.2) the tip's own height when a longer language needs more lines
 		else
 			e.tip:Hide()
 		end
