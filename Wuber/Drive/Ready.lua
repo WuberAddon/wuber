@@ -44,7 +44,9 @@ function DR.BlockEntry(key)
 	if not v then return nil end
 	if type(v) == "table" then
 		if type(v.reason) ~= "string" then v.reason = "" end
-		if type(v.at) ~= "string" then v.at = "" end
+		-- a numeric date (an epoch, read by DR.BlockedList) stays as its digits; anything else that is no text is blank
+		if type(v.at) == "number" then v.at = tostring(math.floor(v.at))
+		elseif type(v.at) ~= "string" then v.at = "" end
 		return v
 	end
 	local e = { reason = type(v) == "string" and v or "", at = "" }
