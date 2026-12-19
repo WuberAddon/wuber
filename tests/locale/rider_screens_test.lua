@@ -59,6 +59,7 @@ test("locale rider: Home's empty list reads the client's language (title, Tell m
 	r.W.UI.Toggle(true)
 	w:advance(3)
 	if r.W.UI.EndCoach then r.W.UI.EndCoach(); w:advance(0.5) end
+	if r.W.UI.Tutorial and r.W.UI.Tutorial.Skip then r.W.UI.Tutorial.Skip() end
 	r.W.UI.Show("home")
 	w:advance(2)
 	ok(shows(r, "[de] No drivers online"), "the empty title is translated (" .. seen(r) .. ")")

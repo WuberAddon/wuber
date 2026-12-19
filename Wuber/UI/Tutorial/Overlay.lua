@@ -1,0 +1,495 @@
+-- Module: UI.Tutorial.Overlay
+-- Purpose: Highlight ring, bobbing pointer, dynamic step card, and celebration overlay for the First Ride Tutorial.
+-- API: Mod.ShowStep, Mod.ShowCelebrate, Mod.HideAll, Mod.ResolveTarget, Mod.Frames
+-- Internals: buildRing, buildPointer, buildCard, buildCelebrate, stopGroup, wrapH
+-- Uses: UI.Kit, UI.Window, UI.Tutorial.Data
+-- Later: UI.Driver.Console (ui.drive), UI.Eats.Card / UI.Eats.Console (holder frames when built)
+-- Events: (none)
+-- Standalone: no
+-- Test: tests/tutorial/tutorial_test.lua
+-- From: new in Wuber 2.8.2
+--
+local _, W = ...
+local Mod = W.Module("UI.Tutorial.Overlay", { "UI.Kit", "UI.Window", "UI.Tutorial.Data" })
+local KitMod = W.Mod("UI.Kit")
+local WindowMod = W.Mod("UI.Window")
+local DataMod = W.Mod("UI.Tutorial.Data")
+local ui = KitMod.ui
+local screens = WindowMod.screens
+local N = KitMod.N
+local WIN_W = KitMod.WIN_W
+local safeScript = KitMod.safeScript
+local T = W.Theme
+local Try = T.Try
+local UI = W.UI
+
+local CARD_W, CARD_BASE_H = WIN_W - 24, 128
+local TITLE_LINE = 18
+local SPARKLE_OFFSETS = {
+	{ x = -96, y = 42, dx = -16, dy = 14, color = "glow" },
+	{ x = -54, y = 52, dx = -8, dy = 18, color = "accent" },
+	{ x = 0, y = 58, dx = 0, dy = 20, color = "white" },
+	{ x = 54, y = 52, dx = 8, dy = 18, color = "accent" },
+	{ x = 96, y = 42, dx = 16, dy = 14, color = "glow" },
+	{ x = 112, y = 8, dx = 18, dy = 8, color = "white" },
+}
+
+local frames = {
+	ring = nil,
+	pointer = nil,
+	card = nil,
+	celebrate = nil,
+	sparkles = {},
+}
+
+local function wrapH(n, size)
+	return n * T.DrawnSize(size) + (n - 1) * T.Spacing(size)
+end
+
+local function stopGroup(ag)
+	if ag and type(ag.Stop) == "function" then
+		pcall(ag.Stop, ag)
+	end
+end
+
+local function playGroup(ag)
+	if ag and not T.ReduceMotion() and type(ag.Play) == "function" then
+		pcall(ag.Play, ag)
+	end
+end
+
+local function tabButton(name)
+	if type(ui.tabs) ~= "table" then return nil end
+	for _, tab in ipairs(ui.tabs) do
+		if tab and tab.name == name and tab.button then
+			return tab.button
+		end
+	end
+	return nil
+end
+
+local function isShownFrame(f)
+	if not f then return false end
+	if type(f.IsVisible) == "function" then
+		local ok, vis = pcall(f.IsVisible, f)
+		if ok then return vis == true end
+	end
+	if type(f.IsShown) == "function" then
+		local ok, sh = pcall(f.IsShown, f)
+		if ok then return sh == true end
+	end
+	return false
+end
+
+local function findEatsFrame(kind)
+	local holder = screens.home and screens.home.eatsSlot
+	if not holder and screens.home then holder = screens.home end
+	if holder and holder.wuberEatsConsole then
+		local con = holder.wuberEatsConsole
+		if kind == "eats_deliver" and con.deliver then return con.deliver end
+		if kind == "eats_menu" and (con.waterReady or con.foodReady or con.canMakeLabel) then
+			return con.waterReady or con.foodReady or con.canMakeLabel
+		end
+		if kind == "eats_card" then return con end
+	end
+	if holder and holder.wuberEatsCard then return holder.wuberEatsCard end
+	local con = ui.eatsConsole
+	if con then
+		if kind == "eats_deliver" and con.deliver then return con.deliver end
+		if kind == "eats_menu" and (con.waterReady or con.foodReady) then
+			return con.waterReady or con.foodReady
+		end
+		return con
+	end
+	return screens.home and screens.home.card or nil
+end
+
+-- Safely resolves a tutorial target key to a real Wuber frame, falling back to ui.win.
+function Mod.ResolveTarget(targetKey)
+	local win = ui.win
+	local candidate = nil
+	if targetKey == "home_search" then
+		candidate = screens.home and screens.home.search
+	elseif targetKey == "confirm_req" then
+		candidate = (screens.confirm and screens.confirm.req) or rawget(_G, "WuberRequestButton")
+	elseif targetKey == "ride_portal" then
+		candidate = (screens.found and screens.found.hero) or (screens.found and screens.found.action)
+	elseif targetKey == "ride_pay" then
+		candidate = (screens.found and (screens.found.payCard or screens.found.pay))
+			or (screens.found and screens.found.action)
+	elseif targetKey == "drive_open" then
+		local drv = ui.drive
+		candidate = (drv and drv.open) or tabButton("Drive")
+	elseif targetKey == "drive_price" then
+		local drv = ui.drive
+		candidate = drv and drv.fare
+	elseif targetKey == "drive_queue" then
+		local drv = ui.drive
+		candidate = drv and drv.qcards and drv.qcards[1]
+	elseif targetKey == "drive_cast" then
+		candidate = rawget(_G, "WuberDriveButton") or (ui.drive and ui.drive.open)
+	elseif targetKey == "eats_card" or targetKey == "eats_menu" or targetKey == "eats_deliver" then
+		candidate = findEatsFrame(targetKey)
+	end
+	if candidate and isShownFrame(candidate) then
+		return candidate
+	end
+	if candidate and not win then
+		return candidate
+	end
+	return win
+end
+
+local function buildRing()
+	local win = ui.win
+	if not win then return nil end
+	local r = CreateFrame("Frame", "WuberTutorialRing", win)
+	r:SetFrameStrata(ui.strata or "HIGH")
+	r:SetFrameLevel((N(win:GetFrameLevel()) or 0) + 90)
+	r:EnableMouse(false)
+	r.edge = T.Outline(r, "glow", 2)
+	r.ag = r:CreateAnimationGroup()
+	r.ag:SetLooping("BOUNCE")
+	local a = r.ag:CreateAnimation("Alpha")
+	a:SetFromAlpha(1)
+	a:SetToAlpha(0.35)
+	a:SetDuration(0.8)
+	r:Hide()
+	return r
+end
+
+local function buildPointer()
+	local win = ui.win
+	if not win then return nil end
+	local p = CreateFrame("Frame", "WuberTutorialPointer", win)
+	p:SetSize(24, 24)
+	p:SetFrameStrata(ui.strata or "HIGH")
+	p:SetFrameLevel((N(win:GetFrameLevel()) or 0) + 91)
+	p:EnableMouse(false)
+	local tex = p:CreateTexture(nil, "OVERLAY")
+	tex:SetAllPoints(p)
+	local r, g, b = T.RGB("glow")
+	tex:SetColorTexture(r, g, b, 0.9)
+	p.dot = tex
+	p.ag = p:CreateAnimationGroup()
+	p.ag:SetLooping("BOUNCE")
+	local move = p.ag:CreateAnimation("Translation")
+	move:SetOffset(0, 6)
+	move:SetDuration(0.6)
+	p:Hide()
+	return p
+end
+
+local function buildCard()
+	local win = ui.win
+	if not win then return nil end
+	local c = CreateFrame("Frame", "WuberTutorialCard", win)
+	c:SetSize(CARD_W, CARD_BASE_H)
+	c:SetFrameStrata(ui.strata or "HIGH")
+	c:SetFrameLevel((N(win:GetFrameLevel()) or 0) + 92)
+	c:SetClampedToScreen(true)
+	c:EnableMouse(true)
+
+	c.card = T.Card(c, CARD_W, CARD_BASE_H, { colour = { 0.09, 0.08, 0.17, 1 }, radius = 16, border = "accent" })
+	c.card:SetAllPoints(c)
+	local host = c.card
+
+	c.step = T.Text(host, "caption", "glow", "LEFT", "bold")
+	c.step:SetPoint("TOPLEFT", c, "TOPLEFT", 16, -12)
+
+	c.title = T.Text(host, "body", "white", "LEFT", "bold")
+	c.title:SetPoint("TOPLEFT", c, "TOPLEFT", 16, -28)
+	c.title:SetWidth(CARD_W - 32)
+	Try(c.title, "SetWordWrap", true)
+
+	c.text = T.Text(host, "sub", "muted", "LEFT", "regular")
+	c.text:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -5)
+	c.text:SetWidth(CARD_W - 32)
+	Try(c.text, "SetWordWrap", true)
+	Try(c.text, "SetMaxLines", 0)
+
+	-- Keep Skip, Secondary, and Next/Done on one row with guaranteed clearance inside CARD_W (336).
+	local nextW = 76
+	for _, word in ipairs({ W.L["Next"], W.L["Done"] }) do
+		nextW = math.max(nextW, math.min(96, math.ceil(N(T.FitWidth(nil, word, "sub", "medium")) or 0) + 22))
+	end
+	c.next = T.Pill(host, W.L["Next"], "primary", nextW, 28)
+	c.next:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -12, 10)
+	T.Box(c.next.label, c.next, { min = 76, max = 96, pad = 22, flow = true })
+	T.Reserve(c.next, { W.L["Next"], W.L["Done"] })
+
+	c.skip = T.Pill(host, W.L["Skip"], "ghost", 68, 28)
+	c.skip:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 12, 10)
+	c.skip.label:SetTextColor(T.RGB("muted"))
+	T.Box(c.skip.label, c.skip, { min = 64, max = 112, pad = 20 })
+
+	c.secondary = T.Pill(host, W.L["Practice"], "dark", 76, 28)
+	c.secondary:SetPoint("RIGHT", c.next, "LEFT", -6, 0)
+	T.Box(c.secondary.label, c.secondary, { min = 68, max = 88, pad = 18, flow = true })
+	T.Reserve(c.secondary, { W.L["Practice"], W.L["Drive"], W.L["Eats"] })
+	c.secondary:Hide()
+
+	-- Slide-in entrance using Translation + Alpha (never Scale on a frame holding text).
+	c.enterAg = c:CreateAnimationGroup()
+	local tr = c.enterAg:CreateAnimation("Translation")
+	tr:SetOffset(0, -10)
+	tr:SetDuration(0.22)
+	local al = c.enterAg:CreateAnimation("Alpha")
+	al:SetFromAlpha(0)
+	al:SetToAlpha(1)
+	al:SetDuration(0.22)
+
+	c:Hide()
+	return c
+end
+
+local function buildCelebrate()
+	local win = ui.win
+	if not win then return nil end
+	local f = CreateFrame("Frame", "WuberTutorialCelebrate", win)
+	f:SetSize(CARD_W, 132)
+	f:SetFrameStrata(ui.strata or "HIGH")
+	f:SetFrameLevel((N(win:GetFrameLevel()) or 0) + 93)
+	f:SetClampedToScreen(true)
+	f:EnableMouse(true)
+	f:SetPoint("CENTER", win, "CENTER", 0, 0)
+
+	f.card = T.Card(f, CARD_W, 132, { colour = { 0.10, 0.08, 0.20, 1 }, radius = 16, border = "glow" })
+	f.card:SetAllPoints(f)
+
+	local copy = DataMod.Celebrate()
+	f.title = T.Text(f.card, "body", "white", "CENTER", "bold")
+	f.title:SetPoint("TOP", f, "TOP", 0, -18)
+	f.title:SetWidth(CARD_W - 32)
+	Try(f.title, "SetWordWrap", true)
+	f.title:SetText(copy.title)
+
+	f.text = T.Text(f.card, "sub", "muted", "CENTER", "regular")
+	f.text:SetPoint("TOP", f.title, "BOTTOM", 0, -6)
+	f.text:SetWidth(CARD_W - 32)
+	Try(f.text, "SetWordWrap", true)
+	Try(f.text, "SetMaxLines", 0)
+	f.text:SetText(copy.text)
+
+	f.done = T.Pill(f.card, W.L["Done"], "primary", 92, 28)
+	f.done:SetPoint("BOTTOM", f, "BOTTOM", 0, 12)
+	T.Box(f.done.label, f.done, { min = 84, max = 128, pad = 28 })
+	T.Tip(f.done, W.L["Done"], W.L["Close the celebration card."])
+
+	-- 6 small non-text sparkle dots (pure Alpha + Translation, never Scale on text).
+	frames.sparkles = {}
+	for i, sp in ipairs(SPARKLE_OFFSETS) do
+		local dot = CreateFrame("Frame", nil, f)
+		dot:SetSize(8, 8)
+		dot:SetPoint("CENTER", f, "CENTER", sp.x, sp.y)
+		dot:EnableMouse(false)
+		local tex = dot:CreateTexture(nil, "OVERLAY")
+		tex:SetAllPoints(dot)
+		local r, g, b = T.RGB(sp.color)
+		tex:SetColorTexture(r, g, b, 0.95)
+		local ag = dot:CreateAnimationGroup()
+		ag:SetLooping("BOUNCE")
+		local mv = ag:CreateAnimation("Translation")
+		mv:SetOffset(sp.dx, sp.dy)
+		mv:SetDuration(0.75 + i * 0.08)
+		local al = ag:CreateAnimation("Alpha")
+		al:SetFromAlpha(0.25)
+		al:SetToAlpha(1)
+		al:SetDuration(0.75 + i * 0.08)
+		dot.ag = ag
+		frames.sparkles[i] = dot
+	end
+
+	f.enterAg = f:CreateAnimationGroup()
+	local tr = f.enterAg:CreateAnimation("Translation")
+	tr:SetOffset(0, -10)
+	tr:SetDuration(0.25)
+	local al = f.enterAg:CreateAnimation("Alpha")
+	al:SetFromAlpha(0)
+	al:SetToAlpha(1)
+	al:SetDuration(0.25)
+
+	f:Hide()
+	return f
+end
+
+local function ensureFrames()
+	if not ui.win then return false end
+	if not frames.ring then frames.ring = buildRing() end
+	if not frames.pointer then frames.pointer = buildPointer() end
+	if not frames.card then frames.card = buildCard() end
+	if not frames.celebrate then frames.celebrate = buildCelebrate() end
+	return frames.card ~= nil
+end
+
+-- Stops all animations and hides every tutorial overlay frame.
+function Mod.HideAll()
+	if frames.ring then
+		stopGroup(frames.ring.ag)
+		frames.ring:Hide()
+	end
+	if frames.pointer then
+		stopGroup(frames.pointer.ag)
+		frames.pointer:Hide()
+	end
+	if frames.card then
+		stopGroup(frames.card.enterAg)
+		frames.card:Hide()
+	end
+	if frames.celebrate then
+		stopGroup(frames.celebrate.enterAg)
+		frames.celebrate:Hide()
+	end
+	for _, dot in ipairs(frames.sparkles) do
+		stopGroup(dot.ag)
+		dot:Hide()
+	end
+end
+
+-- Shows one tutorial step card and anchors the highlight ring and pointer to its target.
+function Mod.ShowStep(opts)
+	if type(opts) ~= "table" or not ensureFrames() then return false end
+	local win = ui.win
+	local step = opts.step
+	if not step then return false end
+
+	if frames.celebrate then
+		stopGroup(frames.celebrate.enterAg)
+		frames.celebrate:Hide()
+	end
+	for _, dot in ipairs(frames.sparkles) do
+		stopGroup(dot.ag)
+		dot:Hide()
+	end
+
+	local c = frames.card
+	local index = tonumber(opts.index) or 1
+	local total = tonumber(opts.total) or 1
+	local isLast = index >= total
+	c.step:SetText(index .. " / " .. total)
+	c.title:SetText(step.title)
+	c.text:SetText(step.text)
+	c.next:SetLabel(isLast and W.L["Done"] or W.L["Next"])
+
+	local tl = T.ParaLines(step.title, "body", "bold", CARD_W - 32)
+	local xl = T.ParaLines(step.text, T.SIZE.sub, "regular", CARD_W - 32)
+	local texth = wrapH(xl, "sub")
+	local h = CARD_BASE_H + (tl - 1) * math.max(TITLE_LINE, wrapH(2, "body") - T.DrawnSize("body")) + math.max(0, texth - wrapH(2, "sub"))
+	c:SetHeight(h)
+
+	safeScript(c.next, "OnClick", function()
+		if type(opts.onNext) == "function" then opts.onNext() end
+	end)
+	safeScript(c.skip, "OnClick", function()
+		if type(opts.onSkip) == "function" then opts.onSkip() end
+	end)
+	T.Tip(c.next, isLast and W.L["Done"] or W.L["Next"], isLast and W.L["Finish the tutorial."] or W.L["Go to the next step."])
+	T.Tip(c.skip, W.L["Skip"], W.L["Hide this tutorial. Type /wuber tutorial to replay it."])
+
+	if opts.secondaryLabel and type(opts.onSecondary) == "function" then
+		c.secondary:SetLabel(opts.secondaryLabel)
+		safeScript(c.secondary, "OnClick", function() opts.onSecondary() end)
+		T.Tip(c.secondary, opts.secondaryLabel, opts.secondaryTip or opts.secondaryLabel)
+		c.secondary:Show()
+	else
+		c.secondary:Hide()
+	end
+
+	local target = Mod.ResolveTarget(step.target)
+	local wt = N(win:GetTop()) or KitMod.WinH()
+	local wb = N(win:GetBottom()) or 0
+	local ty = wt
+	if target and type(target.GetCenter) == "function" then
+		local ok, _, cy = pcall(target.GetCenter, target)
+		if ok then ty = N(cy) or wt end
+	end
+
+	c:ClearAllPoints()
+	c:SetFrameStrata(ui.strata or "HIGH")
+	c:SetFrameLevel((N(win:GetFrameLevel()) or 0) + 92)
+	if ty > (wt + wb) / 2 then
+		c:SetPoint("BOTTOM", win, "BOTTOMLEFT", WIN_W / 2, (type(UI.TabBottom) == "function" and UI.TabBottom() or 40) + 8)
+	else
+		c:SetPoint("TOP", win, "TOPLEFT", WIN_W / 2, -((N(W.UI.HEAD_ROW) or 44) + 8))
+	end
+
+	local ring = frames.ring
+	local pointer = frames.pointer
+	if target and target ~= win then
+		ring:SetFrameStrata(ui.strata or "HIGH")
+		ring:SetFrameLevel((N(win:GetFrameLevel()) or 0) + 90)
+		ring:ClearAllPoints()
+		ring:SetPoint("TOPLEFT", target, "TOPLEFT", -4, 4)
+		ring:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", 4, -4)
+		ring:Show()
+		stopGroup(ring.ag)
+		playGroup(ring.ag)
+
+		pointer:SetFrameStrata(ui.strata or "HIGH")
+		pointer:SetFrameLevel((N(win:GetFrameLevel()) or 0) + 91)
+		pointer:ClearAllPoints()
+		-- Anchor above target when target is in the lower half of the window so the pointer never clips offscreen.
+		if ty < (wt + wb) / 2 then
+			pointer:SetPoint("BOTTOM", target, "TOP", 0, 6)
+		else
+			pointer:SetPoint("TOP", target, "BOTTOM", 0, -6)
+		end
+		pointer:Show()
+		stopGroup(pointer.ag)
+		playGroup(pointer.ag)
+	else
+		stopGroup(ring.ag)
+		ring:Hide()
+		stopGroup(pointer.ag)
+		pointer:Hide()
+	end
+
+	local wasShown = c:IsShown()
+	c:Show()
+	stopGroup(c.enterAg)
+	if not wasShown then
+		playGroup(c.enterAg)
+	end
+	return true
+end
+
+-- Shows the celebration card with non-text sparkle animations.
+function Mod.ShowCelebrate(onDone)
+	if not ensureFrames() then return false end
+	if frames.ring then
+		stopGroup(frames.ring.ag)
+		frames.ring:Hide()
+	end
+	if frames.pointer then
+		stopGroup(frames.pointer.ag)
+		frames.pointer:Hide()
+	end
+	if frames.card then
+		stopGroup(frames.card.enterAg)
+		frames.card:Hide()
+	end
+
+	local f = frames.celebrate
+	local copy = DataMod.Celebrate()
+	f.title:SetText(copy.title)
+	f.text:SetText(copy.text)
+	f:SetFrameStrata(ui.strata or "HIGH")
+	f:SetFrameLevel((N(ui.win:GetFrameLevel()) or 0) + 93)
+	safeScript(f.done, "OnClick", function()
+		if type(onDone) == "function" then onDone() end
+	end)
+	f:Show()
+	stopGroup(f.enterAg)
+	playGroup(f.enterAg)
+	for _, dot in ipairs(frames.sparkles) do
+		dot:Show()
+		stopGroup(dot.ag)
+		playGroup(dot.ag)
+	end
+	return true
+end
+
+-- Returns the overlay frames table for inspection in tests.
+function Mod.Frames()
+	return frames
+end

@@ -164,6 +164,10 @@ FX\Nameplates.lua
 FX\Emblem.lua
 UI\Bug.lua
 UI\Commands.lua
+UI\Tutorial\Data.lua
+UI\Tutorial\Practice.lua
+UI\Tutorial\Overlay.lua
+UI\Tutorial\Core.lua
 Eats\Core.lua
 Eats\Switch.lua
 Eats\Probe.lua
