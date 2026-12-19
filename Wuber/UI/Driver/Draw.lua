@@ -1281,7 +1281,7 @@ local function drawQueue(v, y, t)
 	if db and not db.holdTip then
 		placeAt(v.coach, "TOPLEFT", c, PAD + 4, -y)
 		showAt(v.coach, true)
-		y = y + 18
+		y = y + 18 + (v.coach.wuberWrapped and (T.DrawnSize("caption") + T.Spacing("caption")) or 0)
 		v.coachShown = (v.coachShown or 0) + 1
 		if v.coachShown > 40 then db.holdTip = true end
 	else

@@ -883,6 +883,8 @@ local function buildMiddle(v)
 	v.coach = T.Text(c, "caption", "muted", "LEFT", "regular")
 	v.coach:SetText(W.L["Tip: hold a name (or tap its Options button) for more."])
 	v.coach:SetWidth(SLOT_W)
+	-- (2.8.2) the German tip is longer than the slot even at its smallest size: two lines, and Draw steps down by them
+	T.Lines(v.coach, 2)
 	v.coach:Hide()
 	-- (look 2.6) the one card the queue's rows sit in (UI.Driver.Draw sizes it to the rows each draw), made
 	-- before the rows so it lies under them; more cards are made on first use when a row jumps the list's bottom
