@@ -868,7 +868,9 @@ local function fill(db, defaults)
 end
 
 local FX_LEVELS = { full = true, light = true, off = true }
-local THEME_IDS = { classic = true, daylight = true, night = true, fel = true, ember = true, contrast = true, parchment = true, ocean = true, rose = true }
+local THEME_IDS = { classic = true, daylight = true, night = true, fel = true, ember = true, contrast = true, parchment = true, ocean = true, rose = true,
+	-- the living skins (Theme/Skins/*): a saved choice is kept even when this window loaded without the skin files (a /reload with the old file list); T.ThemeId shows classic until they load
+	arcane_plasma = true, fel_fire = true, liquid_gold = true, molten = true, frost = true, shadow = true, daylight_deluxe = true, midnight_neon = true, colorblind_safe = true }
 
 -- saved lifetime totals that W.Stats and W.AddTrip can use: the table with its drivers and places tables
 local function totalsUsable(t)

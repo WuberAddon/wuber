@@ -82,6 +82,16 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 Visual tokens, fonts, animation helpers, and reusable widgets (pills, toggles, sliders, sheets, and edit boxes). Read `Wuber/Theme/Tokens.lua`, `Wuber/Theme/Widgets.lua`, and `Wuber/Theme/Anim.lua` first. Covered by `tests/theme/` (including `tests/theme/tokens_test.lua` and `tests/theme/widgets_test.lua`). Easy to get wrong: never `Scale`-animate a frame that holds text (use alpha, translation, or non-text container sizing instead).
 
 - `Wuber/Theme/Tokens.lua` (`Theme.Tokens`): media paths, fonts, sizes, palette (`T.C`, `T.Hex`, `T.RGB`), text helpers (`T.SetFont`, `T.Fit`, `T.MeasureText`, `T.Text`), textures, and `T.Card`.
+- `Wuber/Theme/Skins/Registry.lua` (`Theme.Skins.Registry`): Living Skins registry (`T.Skins`), colourblind-safe overrides (`W.db.colorblind`), and motion/particle style hints integrated with `T.THEMES` without changing `T.THEME_ORDER`.
+- `Wuber/Theme/Skins/ArcanePlasma.lua` (`Theme.Skins.ArcanePlasma`): Arcane Plasma living skin (`arcane_plasma`, motes).
+- `Wuber/Theme/Skins/FelFire.lua` (`Theme.Skins.FelFire`): Fel Fire living skin (`fel_fire`, embers).
+- `Wuber/Theme/Skins/LiquidGold.lua` (`Theme.Skins.LiquidGold`): Liquid Gold living skin (`liquid_gold`, coins).
+- `Wuber/Theme/Skins/Molten.lua` (`Theme.Skins.Molten`): Molten living skin (`molten`, embers).
+- `Wuber/Theme/Skins/Frost.lua` (`Theme.Skins.Frost`): Frost living skin (`frost`, snow).
+- `Wuber/Theme/Skins/Shadow.lua` (`Theme.Skins.Shadow`): Shadow living skin (`shadow`, wisps).
+- `Wuber/Theme/Skins/DaylightDeluxe.lua` (`Theme.Skins.DaylightDeluxe`): Daylight Deluxe living skin (`daylight_deluxe`, light paper theme with dust).
+- `Wuber/Theme/Skins/MidnightNeon.lua` (`Theme.Skins.MidnightNeon`): Midnight Neon living skin (`midnight_neon`, neon sparks).
+- `Wuber/Theme/Skins/ColorblindSafe.lua` (`Theme.Skins.ColorblindSafe`): Colourblind-Safe living skin (`colorblind_safe`, high-contrast blue/gold shapes).
 - `Wuber/Theme/Anim.lua` (`Theme.Anim`): `T.Animate` (`A.*`) fades, moves, slides, pops, pulses, spinners, `T.Tween`, `T.Glide`, Reduce Motion, and page push/pop (`A.Push`, `A.PopPage`).
 - `Wuber/Theme/Widgets.lua` (`Theme.Widgets`): pills (`T.Pill`, `T.MainButton`), chips, badges, round buttons, tooltips (`T.Tip`), toggles, sliders, segmented controls, bars, glows, crowns, and tier colours.
 - `Wuber/Theme/Forms.lua` (`Theme.Forms`): driver-screen and list building blocks (`T.Line`, `T.Field`, `T.EdgeFade`, `T.Scroll`, `T.Sheet`, `T.SheetCard`, `T.Para`, `T.AlertCard`, `T.WholeOnHover`, `T.RowGroup`, `T.RowHeading`).
@@ -94,6 +104,8 @@ Visual effects, driver crowns and badges, the pioneer emblem, nameplate overlays
 
 - `Wuber/FX/Effects.lua` (`FX.Effects`): effects engine (`W.FX`): flipbooks, crowns/badges (`FX.Crown`, `FX.Badge`), screen effects (`FX.Play`, `FX.Fullscreen`), and `FX.Goldify`.
 - `Wuber/FX/Moments.lua` (`FX.Moments`): triggers screen moments and bursts on ride, payment, rating, and founder ritual events (`FX.OnRide`, `FX.OnPaid`, `FX.OnRating`).
+- `Wuber/FX/Living/Motion.lua` (`FX.Living.Motion`): living motion effects (`W.FX.Motion`): liquid bottom-up button fills, breathing/sweeping CTA glow, portal swirl, spring slides, count-ups, coin/spark bursts, gold shimmer, and ready-flash. Stops when hidden, in combat, or with Reduce Motion on.
+- `Wuber/FX/Living/Particles.lua` (`FX.Living.Particles`): pooled, zero-GC skin-matched particle layer (`W.FX.Particles`) with Off/Low/Medium/High intensity; stops when off, Reduce Motion, hidden, or in combat.
 - `Wuber/FX/Nameplates.lua` (`FX.Nameplates`): overhead crowns and badges on nameplates (`W.Plates`) and mouse-over tooltip lines.
 - `Wuber/FX/Emblem.lua` (`FX.Emblem`): floating Pioneer emblem over listed Pioneers' nameplates (`W.Emblem`, `W.EmblemHeard`, `W.EmblemFlag`).
 
@@ -142,6 +154,7 @@ Top-level app shell, handset frame, fold/unfold layout, toasts, secure rider but
 - `Wuber/UI/Window.lua` (`UI.Window`): app window, scale, tabs (`UI.AddTab`, `UI.SelectTab`), screen routing, header layout (`UI.HeadPush`, `UI.HeadControl`), and `UI.Toggle`/`Show`/`Refresh`.
 - `Wuber/UI/Moments.lua` (`UI.Moments`): ride toasts, minimap flash, milestone/level-up popups (`UI.Celebrate`, `UI.ShowNextPop`), and raincheck/rank cards.
 - `Wuber/UI/Coach.lua` (`UI.Coach`): first-open coach marks (`UI.COACH`, `UI.CoachStep`, `UI.ReplayCoach`, `UI.EndCoach`, `Mod.Why`).
+- `Wuber/UI/QuickSetup.lua` (`UI.QuickSetup`): first-login one-screen Quick Setup (`UI.QuickSetup`) to pick a living look and motion level.
 - `Wuber/UI/TipTexts.lua` (`UI.TipTexts`): the 14 login-tip texts and their "Show me" screen/target definitions (`TipTextsMod.list`, `Show`, `Target`).
 - `Wuber/UI/Phone.lua` (`UI.Phone`): splash screen, handset bezel, status bar (`UI.SignalBars`, `UI.UpdateStatusBar`), and the top live-ride pill.
 - `Wuber/UI/Fold.lua` (`UI.Fold`): two-pane 720-wide fold/unfold controller (`UI.Fold.Register`, `Page`, `Toggle`, `Apply`, `IsUnfolded`).
@@ -215,6 +228,7 @@ Rider-facing screens: Home, Confirm/Booking, Ride progress, Payment/Tips, Done/S
 Settings panel, search, page navigation, and option rows/toggles/sliders. Read `Wuber/UI/Settings/Panel.lua`, `Wuber/UI/Settings/Pages.lua`, and `Wuber/UI/Settings/Rows.lua` first. Covered by `tests/ui/settings/` (including `tests/ui/settings/pages_test.lua`, `tests/ui/settings/rows_test.lua`, and `tests/ui/settings/find_test.lua`). Easy to get wrong: rows must not clip or overlap their controls in either folded (narrow) or unfolded (wide) mode.
 
 - `Wuber/UI/Settings/Rows.lua` (`UI.Settings.Rows`): Settings row builders (`UI.settings`), toggles, buttons, driving/riding options, and "Check my game".
+- `Wuber/UI/Settings/ThemePicker.lua` (`UI.Settings.ThemePicker`): Settings Living Theme Picker (`UI.ThemePicker`) with live mini preview, particle intensity slider, Reduce Motion toggle, colourblind-safe toggle, and `/wuber theme test` showcase.
 - `Wuber/UI/Settings/Find.lua` (`UI.Settings.Find`): Settings "Ask or search" box, keyword matching (`Mod.match`), section summaries, and match highlight.
 - `Wuber/UI/Settings/Pages.lua` (`UI.Settings.Pages`): pushed Settings/Help/section page container, Help text (`UI.HELP_TITLE`, `UI.HELP`), and Blizzard AddOns options page builder.
 - `Wuber/UI/Settings/Panel.lua` (`UI.Settings.Panel`): Settings panel build/layout/update (`UI.BuildSettings`, `UI.OpenSettings`, `UI.CloseSettings`, `UI.LayoutSettings`) and `WuberOptionsPage`.
