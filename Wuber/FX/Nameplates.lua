@@ -1468,8 +1468,9 @@ local GL = {
 		flash = { file = "core_flash_v4", cols = 1, rows = 1, n = 1, fps = 1, still = 0 },
 	},
 	-- (v4) the effect layers each tier shows: never more than W.GLOW.MAX_LAYERS (3) at once, the stars not counted;
-	-- a tier-up shows its own three (shock, burst, flash) and the tier's parts come in after them
-	TIER_PARTS = { { "halo" }, { "halo", "beam" }, { "beam", "aura", "embers" }, { "snova", "vortex", "flares" } },
+	-- a tier-up shows its own three (shock, burst, flash) and the tier's parts come in after them, in this order: the floor
+	-- ring first (BLAZING's aura, SUPERNOVA's vortex), so it takes over from the shockwave's ring while the burst still burns
+	TIER_PARTS = { { "halo" }, { "halo", "beam" }, { "aura", "beam", "embers" }, { "vortex", "snova", "flares" } },
 	-- each part's draw layer and alpha: the back ones BACKGROUND, the front ones (Google's "front" sheets) BORDER, DIMMED
 	-- (alpha 0.4) so they never hide the armour close up (Google's own doubt, REPORT.md)
 	PART = {
