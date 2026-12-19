@@ -662,11 +662,13 @@ function LP.Attach(parent, opts)
 	local poolSize = floor(tonumber(opts.maxCount) or POOL_CAP)
 	if poolSize < 1 then poolSize = 1 elseif poolSize > POOL_CAP then poolSize = POOL_CAP end
 
-	-- Readability Hard Rule: particles live in BACKGROUND behind solid opaque cards/text.
+	-- Readability Hard Rule: particles live in BACKGROUND behind solid opaque cards/text. The layer sits one
+	-- frame level BELOW its host, so the host's own panel and every text on it are drawn over the particles
+	-- (a sibling at the host's level would be drawn after it, over its texts).
 	local drawLayer = "BACKGROUND"
 	local sub = opts.sublevel or 1
 	if type(parent.GetFrameLevel) == "function" then
-		safeCall(f, "SetFrameLevel", max(0, parent:GetFrameLevel() or 1))
+		safeCall(f, "SetFrameLevel", max(0, (parent:GetFrameLevel() or 1) - 1))
 	end
 	local pool = {}
 	for i = 1, poolSize do

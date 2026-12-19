@@ -771,8 +771,9 @@ local function onTestUpdate(_, elapsed)
 			elseif motion and type(motion.Flash) == "function" then
 				pcall(motion.Flash, testFrame.card)
 			end
-			if parts and type(parts.Burst) == "function" then
-				pcall(parts.Burst, testFrame.stageBox, (testFrame.boxW or 328) * 0.5, -((testFrame.boxH or 160) * 0.5))
+			if parts and testFrame.partsFX and type(parts.Burst) == "function" then
+				-- (handle, kind, count, x, y): x and y from the layer's bottom-left corner
+				pcall(parts.Burst, testFrame.partsFX, "coin", 14, (testFrame.boxW or 328) * 0.5, (testFrame.boxH or 160) * 0.5)
 			end
 		end
 	end
@@ -849,6 +850,31 @@ local function onTestUpdate(_, elapsed)
 	end
 end
 
+-- Repaints every colour the showcase set itself (stage, driver card, button, bar, flash, dots) from the active skin,
+-- so a text always sits on a panel of the skin it is drawn in (the skin's own text-on-card pairs pass 4.5:1).
+local function paintShowcase(f)
+	local C = T.C
+	if type(C) ~= "table" or not f.boxBg then return end
+	local function set(tex, c, mul, a)
+		if tex and c then tex:SetColorTexture(c[1] * mul, c[2] * mul, c[3] * mul, a or 1) end
+	end
+	set(f.boxBg, C.black, 1)
+	set(f.scBg, C.card, 1)
+	set(f.ctaBg, C.accent, 0.3)
+	set(f.ctaLiquid, C.accent, 1, 0.95)
+	set(f.flash, C.gold, 1)
+	set(f.progBg, C.line, 1)
+	set(f.progFill, C.accent, 1)
+	if f.swirl and f.swirl.SetVertexColor and C.accent then
+		f.swirl:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 0.85)
+	end
+	if f.dots then
+		for j = 1, #f.dots do
+			set(f.dots[j], (j % 3 == 0) and C.gold or C.accent, 1, 0.95)
+		end
+	end
+end
+
 local function buildTestFrame()
 	if testFrame then return testFrame end
 	local W0, H0 = 360, 290
@@ -872,11 +898,11 @@ local function buildTestFrame()
 	f.title = title
 
 	local timerText = T.Text(card, "sub", "gold", "RIGHT", "bold")
-	timerText:SetPoint("TOPRIGHT", card, "TOPRIGHT", -48, -17)
+	timerText:SetPoint("TOPRIGHT", card, "TOPRIGHT", -62, -17)
 	timerText:SetText("20s")
 	f.timerText = timerText
 
-	local stopBtn = T.Pill(card, "X", "ghost", 28, 28)
+	local stopBtn = T.Pill(card, "X", "dark", 28, 28)
 	stopBtn:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12, -10)
 	safeScript(stopBtn, "OnClick", stopTest)
 	T.Tip(stopBtn, W.L["Stop"], W.L["Stop the effects showcase."])
@@ -897,8 +923,20 @@ local function buildTestFrame()
 	boxBg:SetAllPoints(box)
 	local cBlack = T.C and T.C.black or { 0.05, 0.05, 0.11 }
 	boxBg:SetColorTexture(cBlack[1], cBlack[2], cBlack[3], 1)
+	f.boxBg = boxBg
 	f.stageBox = box
 	f.boxW, f.boxH = boxW, boxH
+
+	-- Particle stage: a plain frame over the stage's own fill and under the cards (which carry every text on opaque
+	-- panels). The layer sits one level below it, so it can never be drawn over a text.
+	local stageFx = CreateFrame("Frame", nil, box)
+	stageFx:SetAllPoints(box)
+	stageFx:SetFrameLevel((box:GetFrameLevel() or 1) + 1)
+	local partsApi = particlesAPI()
+	if partsApi and type(partsApi.Attach) == "function" then
+		local okP, hP = pcall(partsApi.Attach, stageFx, {})
+		if okP and hP then f.partsFX = hP end
+	end
 
 	local slideCard = CreateFrame("Frame", nil, box)
 	slideCard:SetWidth(boxW - 28)
@@ -911,6 +949,7 @@ local function buildTestFrame()
 	scBg:SetAllPoints(slideCard)
 	local cCard = T.C and T.C.card or { 0.13, 0.12, 0.23 }
 	scBg:SetColorTexture(cCard[1], cCard[2], cCard[3], 1)
+	f.scBg = scBg
 	f.slideCard = slideCard
 
 	local swirl = slideCard:CreateTexture(nil, "ARTWORK")
@@ -953,6 +992,7 @@ local function buildTestFrame()
 	local ctaBg = cta:CreateTexture(nil, "BACKGROUND")
 	ctaBg:SetAllPoints(cta)
 	ctaBg:SetColorTexture(cAcc[1] * 0.3, cAcc[2] * 0.3, cAcc[3] * 0.3, 1)
+	f.ctaBg = ctaBg
 
 	local ctaLiquid = cta:CreateTexture(nil, "ARTWORK")
 	ctaLiquid:SetPoint("BOTTOMLEFT", cta, "BOTTOMLEFT", 0, 0)
@@ -999,6 +1039,7 @@ local function buildTestFrame()
 	progBg:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 16, 44)
 	local cLine = T.C and T.C.line or { 0.2, 0.19, 0.33 }
 	progBg:SetColorTexture(cLine[1], cLine[2], cLine[3], 1)
+	f.progBg = progBg
 
 	local progFill = card:CreateTexture(nil, "ARTWORK")
 	progFill:SetWidth(2)
@@ -1067,6 +1108,10 @@ local function buildTestFrame()
 		if not found then UISpecialFrames[#UISpecialFrames + 1] = "WuberThemeTestFrame" end
 	end
 
+	-- the stage, cards, bar and particle dots take the active skin's colours: now, and on every theme change
+	T.OnTheme(f, function() if testFrame == f then paintShowcase(f) end end)
+	paintShowcase(f)
+
 	testFrame = f
 	return f
 end
@@ -1086,6 +1131,7 @@ function TP.RunTest()
 	if f.timerText then f.timerText:SetText("20s") end
 	if f.progFill then f.progFill:SetWidth(2) end
 	if f.flash then f.flash:SetAlpha(0) end
+	paintShowcase(f)
 	f:Show()
 	if not stillMode() then
 		local curSkin = type(T.ThemeId) == "function" and T.ThemeId() or nil

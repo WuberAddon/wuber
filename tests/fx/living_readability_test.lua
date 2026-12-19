@@ -427,6 +427,130 @@ test("LivingReadability.MiniRide: the mini Ride previews in Settings and Quick S
 end)
 
 ---------------------------------------------------------------------------
+-- The showcase's own colours: every text against the opaque panel really drawn under it (the colours set on the
+-- textures, not the palette), when the showcase starts and when the skin changes under it.
+---------------------------------------------------------------------------
+
+local function lum(c)
+	local function ch(v) return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4 end
+	return 0.2126 * ch(c[1]) + 0.7152 * ch(c[2]) + 0.0722 * ch(c[3])
+end
+local function contrast(a, b)
+	local x, y = lum(a), lum(b)
+	if x < y then x, y = y, x end
+	return (x + 0.05) / (y + 0.05)
+end
+
+local function inShowcase(obj, root)
+	local p = obj
+	while p do
+		if p == root then return true end
+		p = S[p].parent
+	end
+	return false
+end
+
+-- the colour a panel texture really draws: a colour fill's own, an art piece's tint
+local function panelColour(tx)
+	if tx.path == "color" and tx.color then return tx.color end
+	return tx.vertex or { 1, 1, 1, 1 }
+end
+
+local function showcaseContrast(client, root, label, bad, counted)
+	local sm = scan(client)
+	for _, ft in ipairs(sm.texts) do
+		if inShowcase(ft.obj, root) and ft.a > 0.9 then
+			local under
+			for _, tx in ipairs(sm.texs) do
+				if not isFxPath(tx.path) and tx.a >= 0.99 * ft.a and E.above(ft.z, tx.z) and E.inside(ft.ink, tx.box, 1.5)
+					and (not under or E.above(tx.z, under.z)) then
+					under = tx
+				end
+			end
+			if under then
+				counted.n = counted.n + 1
+				local tc = ft.color or { 1, 1, 1, 1 }
+				local r = contrast(tc, panelColour(under))
+				if r < 4.5 then
+					bad[#bad + 1] = ("%s: '%s' (%.2f %.2f %.2f) on its panel %s (%.2f %.2f %.2f) %.2f < 4.5"):format(label, tostring(ft.text):sub(1, 20), tc[1], tc[2], tc[3], under.path:gsub("^.*[/\\]", ""), panelColour(under)[1], panelColour(under)[2], panelColour(under)[3], r)
+				end
+			else
+				bad[#bad + 1] = label .. ": '" .. tostring(ft.text):sub(1, 20) .. "' has no opaque panel under it"
+			end
+		end
+	end
+end
+
+test("LivingReadability.ShowcaseContrast: every showcase text has 4.5:1 against the panel under it, all skins, at start and on a live switch", function()
+	local W, w, env = loadWorld()
+	local TP = W.UI.ThemePicker
+	local client = clientOf(env)
+	local bad, counted = {}, { n = 0 }
+	for _, cb in ipairs({ false, true }) do
+		-- 1. the showcase starts under the skin
+		for _, id in ipairs(SKINS) do
+			setSkin(W, id, cb)
+			TP.RunTest()
+			local root = env.WuberThemeTestFrame
+			local label = id .. (cb and " (cb)" or "")
+			w:advance(0.1)
+			showcaseContrast(client, root, label .. " start", bad, counted)
+			w:advance(8.6) -- Driver accept has settled: the rolling number shows
+			showcaseContrast(client, root, label .. " 8s", bad, counted)
+			TP.StopTest()
+		end
+		-- 2. the skin changes while it runs
+		setSkin(W, SKINS[1], cb)
+		TP.RunTest()
+		w:advance(8.8)
+		for _, id in ipairs(SKINS) do
+			setSkin(W, id, cb)
+			w:advance(0.1)
+			showcaseContrast(client, env.WuberThemeTestFrame, id .. (cb and " (cb)" or "") .. " live", bad, counted)
+		end
+		TP.StopTest()
+	end
+	ok(counted.n > 100, "showcase texts were measured (" .. counted.n .. ")")
+	eq(#bad, 0, report(bad))
+	T.clean(w)
+end)
+
+
+test("LivingReadability.ParticleLayer: an attached particle layer, ambient and burst, never draws over a text on its host", function()
+	local W, w, env = loadWorld({ particleIntensity = "high" })
+	local LP = W.LivingParticles
+	local TH = W.Theme
+	local client = clientOf(env)
+	local bad, seen, compared = {}, {}, 0
+	local card = TH.Card(env.UIParent, 260, 120, { colour = "panel", radius = 16, border = "accent", shadow = true })
+	card:SetPoint("CENTER", env.UIParent, "CENTER", 0, 0)
+	card:SetFrameStrata("DIALOG")
+	card:SetFrameLevel(60)
+	local layer = LP.Attach(card, {}) -- attached first, the texts come after, as screens are built
+	local title = TH.Text(card, "heading", "white", "CENTER", "bold")
+	title:SetPoint("CENTER", card, "CENTER", 0, 12)
+	title:SetText("Driver accepted")
+	local sub = TH.Text(card, "sub", "muted", "CENTER", "regular")
+	sub:SetPoint("TOP", title, "BOTTOM", 0, -6)
+	sub:SetText("On the way to you")
+	ok(layer ~= nil, "the layer attached")
+	for _, id in ipairs(SKINS) do
+		setSkin(W, id, false)
+		LP.SetSkin(layer, id)
+		local win = {}
+		for i = 1, 8 do
+			if i == 2 then LP.Burst(layer, "coin", 16, 130, 60) end
+			win[#win + 1] = scan(client)
+			w:advance(0.15)
+		end
+		compared = compared + judge(win, id, bad, seen)
+	end
+	ok(compared > 0, "particles passed the card's texts (" .. compared .. ")")
+	eq(#bad, 0, report(bad))
+	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
 -- Pictures: with WUBER_SHOTS_DIR set, this writes the showcase's scenes during each Big Moment for every skin as
 -- plain data files that tools/living-shots.py turns into PNGs. Without it the test only checks the run goes through.
 ---------------------------------------------------------------------------
