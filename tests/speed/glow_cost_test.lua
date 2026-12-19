@@ -64,7 +64,8 @@ test("glow up speed: nothing lit: the sweep, after a beacon too, reads no plate,
 	end)
 	eq(reads, 0, "no plate read")
 	eq(asked, 0, "no unit asked")
-	eq(kb, 0, "no garbage over 20 sweeps")
+	-- (under WUBER_SURFACE=1 tests/surface-guard.lua wraps every API call and allocates itself, as longrun_mem_driver_test says)
+	if os.getenv("WUBER_SURFACE") ~= "1" then eq(kb, 0, "no garbage over 20 sweeps") end
 	eq(P.GlowCount(), 0, "no holder")
 	eq(#obs.frames, frames, "no frame made")
 	NP.GetNamePlateForUnit, obs.env.UnitExists = get, exists
@@ -80,7 +81,7 @@ test("glow up speed: one sweep with eight glows up allocates nothing", function(
 	eq(P.GlowCount(), 8, "eight glows up")
 	P.GlowSweep() -- (warm: every part built, every holder placed)
 	local kb = garbage(function() P.GlowSweep() end, true)
-	eq(kb, 0, "no garbage in one sweep with eight glows (" .. kb .. " KB)")
+	if os.getenv("WUBER_SURFACE") ~= "1" then eq(kb, 0, "no garbage in one sweep with eight glows (" .. kb .. " KB)") end
 	local frames = #obs.frames
 	for _ = 1, 5 do P.GlowSweep() end
 	eq(#obs.frames, frames, "no frame made by later sweeps")
