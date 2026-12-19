@@ -601,7 +601,7 @@ local function rosterHas(k)
 	for i = 1, math.min(n, 1000) do
 		local r = { pcall(GetGuildRosterInfo, i) }
 		local name = r[1] and str(r[2])
-		if name and W.Key(name) == k then return plain(r[10]) == true end
+		if name and W.Key(name) == k then return plain(r[10]) ~= false end -- (online: true; nil, the game did not say)
 	end
 	return false
 end

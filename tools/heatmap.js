@@ -265,7 +265,7 @@ function merge(licences) {
 			// (Wuber 2.0 adds a 6th field: the price charged; a tip is copper - price)
 			const price = Number(p[5]) || 0;
 			const copper = Number(p[1]) || 0;
-			rides.push({ ...stamp(at), copper, name: p[2] || '', dest: p[3] || '', how: p[4] || 't', price, tip: price > 0 ? Math.max(0, copper - price) : 0, licence: L.licence });
+			rides.push({ ...stamp(at), copper, name: p[2] || '', dest: p[3] || '', how: p[4] || 't', price, tip: (p[4] === 'g') ? copper : (price > 0 ? Math.max(0, copper - price) : 0), licence: L.licence });
 		}
 		for (const line of L.asks) {
 			const p = line.split(',');
@@ -381,7 +381,7 @@ function csv(rides) {
 	const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 	for (const r of rides) {
 		const d = new Date(r.at * 1000);
-		lines.push([r.day, `${pad(d.getHours())}:${pad(d.getMinutes())}`, days[r.wd], (r.copper / 10000).toFixed(2), ((r.tip || 0) / 10000).toFixed(2), q(r.name), q(r.dest), r.how === 'm' ? 'marked' : 'traded', q(r.licence || '')].join(','));
+		lines.push([r.day, `${pad(d.getHours())}:${pad(d.getMinutes())}`, days[r.wd], (r.copper / 10000).toFixed(2), ((r.tip || 0) / 10000).toFixed(2), q(r.name), q(r.dest), r.how === 'm' ? 'marked' : r.how === 'g' ? 'guild' : 'traded', q(r.licence || '')].join(','));
 	}
 	return lines.join('\r\n') + '\r\n';
 }

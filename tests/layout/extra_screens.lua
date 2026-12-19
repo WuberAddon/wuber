@@ -1666,7 +1666,8 @@ function X.install(L, W)
 	end
 	-- (2.7.0) the flight map's page, row and card, then "time is gold": tests/layout/flightmap_screens.lua,
 	-- tests/layout/timegold_screens.lua
-	for _, name in ipairs({ "/flightmap_screens.lua", "/timegold_screens.lua" }) do
+	-- (2.8.2) Guild rides on the house: tests/layout/guild_house_screens.lua
+	for _, name in ipairs({ "/flightmap_screens.lua", "/timegold_screens.lua", "/guild_house_screens.lua" }) do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")
 		local ch = dir and loadfile(dir .. name)
