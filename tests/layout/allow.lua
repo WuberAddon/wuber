@@ -148,6 +148,7 @@ local LIST = {
 	{ kind = "words", screen = "^sheet_places/", known = "88 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^tipcard/", known = "59 words today, budget 12: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^tracker/", known = "46 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
+	{ kind = "words", screen = "^tracker_guild/", known = "46 words today, budget 40: tracker/ on a guild ride (2.8.2), the same screen; waits for tracker's rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^whatsnew/", known = "101 words today, budget 12: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^whatsnew_list/unfolded", known = "177 words today, budget 150 (Reading): in a whole sweep the unfolded phone's own words stand behind the list card (the card itself is three lines); on its own (--screen whatsnew_list) the shot is clean. Test configuration, not the card's text" },
 	{ kind = "words", screen = "^wrapped/", known = "66 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },

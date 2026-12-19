@@ -4,7 +4,7 @@
 --   pay_guild         landed on a guild ride: the pay card says nothing is owed, no tip keys, BALLER MODE still there
 --   pay_guild_baller  the same with BALLER MODE on: +5g is all there is to type
 --   home_guild        the driver list with guild drivers: "On the house (guild)" in each card's price place
---   tracker_guild     the ride screen on a guild ride before landing: the driver row's fare reads the same
+--   tracker_guild     the ride screen on a guild ride before landing: no fare in the driver row's slot
 -- Installed by tests/layout/extra_screens.lua, so each works alone (--screen pay_guild) and in a sweep; its words are
 -- then drawn in the sweep (tests/locale/fit_coverage.txt). Each builds on the lab's own scene (confirm, arrived) and
 -- checks its words itself: a shot without them would prove nothing.
@@ -59,7 +59,7 @@ function X.install(L, W)
 		added[#added + 1] = "home_guild"
 		for i, s in ipairs(L.PHOTO_SCREENS) do at[s.id] = i end
 	end
-	-- the ride tracker on a guild ride before landing: the driver row's fare reads "On the house (guild)"
+	-- the ride tracker on a guild ride before landing: no fare in the driver row's fare slot
 	if byId.tracker then
 		table.insert(L.PHOTO_SCREENS, at.tracker + 1, { id = "tracker_guild", side = "rider",
 			title = "Driver found, on a guild ride on the house (2.8.2)",
@@ -73,7 +73,7 @@ function X.install(L, W)
 				if type(w.UI.Refresh) == "function" then w.UI.Refresh(true) end
 				local s = screen(w, "found")
 				local price = type(s) == "table" and s.card and s.card.price
-				if price and price:IsVisible() and price:GetText() ~= w.L["On the house (guild)"] then
+				if price and (price:GetText() or "") ~= "" then
 					return "the driver row's fare reads: " .. tostring(price:GetText())
 				end
 				return true

@@ -1154,7 +1154,8 @@ local function buildFound(body)
 			if card.vigCrown then card.vigCrown:Hide() end
 		end
 		card.avatar:SetVertexColor(T.RGB(creator and "goldDeep" or "accent"))
-		card.price:SetText(crew and "" or (UI.GuildRide and UI.GuildRide(rv)) and W.L["On the house (guild)"]
+		-- (2.8.2) a guild ride: no fare in the row's small fare slot (the words do not fit it; the toast and the pay card say it)
+		card.price:SetText((crew or (UI.GuildRide and UI.GuildRide(rv))) and ""
 			or (type(rv.raw) == "table" and rv.raw.gifted) and W.L["Gift"] or money(rv.price)) -- (the fare of the card's driver row: it sizes itself)
 		-- (text fit) the place takes the room the driver's line leaves beside it (its typed 90 at the least), as the game draws both
 		local serviceW = math.min(160, math.ceil(N(card.service:GetStringWidth()) or 160))
