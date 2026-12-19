@@ -4827,6 +4827,12 @@ L["%s's guild ride: on the house"] = "Gildenfahrt mit %s: aufs Haus"
 L["On the house (guild): nothing to pay, no trade."] = "Aufs Haus (Gilde): nichts zu zahlen, kein Handel."
 L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."] = "Während du mit \"Gildenfahrten gehen aufs Haus\" offen bist, kann jeder Wuber-Nutzer auf deinem Realm und in deiner Fraktion auch sehen, dass Fahrten mit dir für deine Gilde aufs Haus gehen."
 
+-- (2.8.2) What's new card
+L["What's new in Wuber 2.8.2"] = "Neu in Wuber 2.8.2"
+L["Wuber Eats now works in Simple mode too, and Mages who are Away are paused."] = "Wuber Eats funktioniert jetzt auch im einfachen Modus, und abwesende Magier werden pausiert."
+L["BALLER shades last 3 days, show over your own head, and every Wuber player near you sees them."] = "Die BALLER-Brille hält 3 Tage, erscheint über deinem eigenen Kopf und jeder Wuber-Spieler in deiner Nähe sieht sie."
+L["Drivers get alerts in battlegrounds, guild rides on the house, whisper choices and a way to dismiss false leads."] = "Fahrer bekommen Hinweise in Schlachtfeldern, Gildenfahrten aufs Haus, Flüster-Auswahl und eine Möglichkeit, falsche Hinweise zu verwerfen."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["BALLER MODE shades over head"] = "BALLER-MODUS-Brille über dem Kopf"
 -- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Zeigt die goldene Fliegerbrille nach dem BALLER-MODUS über deinem Kopf."

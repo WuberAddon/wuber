@@ -4931,6 +4931,12 @@ L["%s's guild ride: on the house"] = "Поездка гильдии с %s: за 
 L["On the house (guild): nothing to pay, no trade."] = "За счёт заведения (гильдия): платить не нужно, обмена нет."
 L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."] = "Пока вы открыты с включённым \"Поездки для гильдии за счёт заведения\", каждый пользователь Wuber в вашем игровом мире и фракции также видит, что для вашей гильдии поездки с вами за счёт заведения."
 
+-- (2.8.2) What's new card
+L["What's new in Wuber 2.8.2"] = "Что нового в Wuber 2.8.2"
+L["Wuber Eats now works in Simple mode too, and Mages who are Away are paused."] = "Wuber Eats теперь работает и в простом режиме, а отошедшие маги ставятся на паузу."
+L["BALLER shades last 3 days, show over your own head, and every Wuber player near you sees them."] = "Очки BALLER держатся 3 дня, видны над вашей собственной головой, и их видят все игроки с Wuber рядом."
+L["Drivers get alerts in battlegrounds, guild rides on the house, whisper choices and a way to dismiss false leads."] = "Водители получают оповещения на полях боя, поездки для гильдии за счёт заведения, выбор шёпотов и способ убрать ложные зацепки."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["BALLER MODE shades over head"] = "Очки РЕЖИМА BALLER над головой"
 -- L["Show Gold Aviator Shades above your head after going BALLER MODE."] = "Показывать золотые очки-авиаторы над головой после включения РЕЖИМА BALLER."
