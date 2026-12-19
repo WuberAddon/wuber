@@ -732,6 +732,12 @@ end
 -- driver's average summon in whole seconds (only with 3 or more whole rides), 22 (2.4) the
 -- driver's verified summons (1..99999, omitted when 0), 23 (driver list) the driver's note (Net.DriverList; only while set, and
 -- left out of a beacon that would pass 250 bytes with it: nothing else is shortened for it).
+-- 2.9.0, the D past field 22 (tail[7] to tail[16]; each "" below the last one in use): 23 the note, 24 "1" on call, 25 "1"
+-- VIG, 26 the order number (Net.Transport writes it; empty here), 27 the place of LIVE in the walk (Net.ChannelScale), 28
+-- riders ahead (1 or 2), 29 the realm type's 1-letter code, 30 GLOW UP's one character ("1".."9", "X", "0"), 31 "1" guild
+-- rides on the house, 32 the realm claim (code and server id, as "B6939"). A reader takes each by its place and reads an
+-- absent or garbled one as nothing; 2.8.2 and older read nothing past 31 (tests/beacon290/fields_test.lua: a driver's D of
+-- each release against a rider of each).
 local function beaconArgs(b)
 	local x = b.x and math.floor(b.x * 1000 + 0.5) or nil
 	local y = b.y and math.floor(b.y * 1000 + 0.5) or nil
