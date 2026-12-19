@@ -170,7 +170,7 @@ notes["2.8.2"] = {
 notes["2.9.0"] = {
 	title = W.L["What's new in Wuber 2.9"],
 	W.L["Living Themes and GLOW UP bring a fresh look and animated backdrops to Wuber."],
-	W.L["Pick your window size, open Wuber on the first click, choose your realm type, and enjoy Wuber Eats upgrades."],
+	W.L["Pick your window size, request a summon on the first click, and enjoy Wuber Eats upgrades. Wuber learns your realm type."],
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
 end)

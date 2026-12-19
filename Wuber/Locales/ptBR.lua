@@ -4978,7 +4978,7 @@ L["christmas xmas santa hat holiday festive head overhead plates"] = "natal gorr
 -- (2.9.0) What's new card
 L["What's new in Wuber 2.9"] = "Novidades do Wuber 2.9"
 L["Living Themes and GLOW UP bring a fresh look and animated backdrops to Wuber."] = "Os Temas vivos e o GLOW UP trazem um visual renovado e fundos animados ao Wuber."
-L["Pick your window size, open Wuber on the first click, choose your realm type, and enjoy Wuber Eats upgrades."] = "Escolha o tamanho da janela, abra o Wuber no primeiro clique, defina seu tipo de reino e aproveite as melhorias do Wuber Eats."
+L["Pick your window size, request a summon on the first click, and enjoy Wuber Eats upgrades. Wuber learns your realm type."] = "Escolha o tamanho da janela, peça uma evocação no primeiro clique e aproveite as melhorias do Wuber Eats. O Wuber descobre seu tipo de reino sozinho."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "O Wuber Helper está instalado, mas ainda não tem lista de motoristas para este personagem."

@@ -8,7 +8,7 @@ Paste everything below the line into the CurseForge changelog box for version 2.
 
 **Important: after updating, close the game completely and start it again once.** Typing `/reload` is not enough this time, because this update adds new addon files and artwork.
 
-Wuber 2.9.0 brings **Living Themes** with painted art for your Wuber window, **GLOW UP** so riders' tips light up their driver, a **window size** chooser that keeps text fitting at every size, a **Christmas Santa hat** on 24–25 December, automatic **realm type** detection, faster **Wuber Eats** Mage discovery, clearer **Wuber Helper** messages, and a fix so **Request summon** works on the first click on any screen setup.
+Wuber 2.9.0 brings **Living Themes** with painted art for your Wuber window, **GLOW UP** so riders' tips light up their driver, a **window size** chooser that keeps text fitting at every size, a **Christmas Santa hat** on 24–25 December, automatic **realm type** detection, faster **Wuber Eats** Mage discovery, clearer **Wuber Helper** messages, and a fix so **Request summon** works on the first click on any screen setup. Guides and details are on [wuber.io](https://wuber.io/).
 
 ### Living Themes
 - **Nine painted themes:** Pick Arcane Plasma, Fel Fire, Liquid Gold, Molten, Frost, Shadow, Daylight Deluxe, Midnight Neon, or Colourblind-Safe in **Settings, This window** (**Living skins**), each with a live animated mini preview. Nothing changes until you pick a theme, and your choice stays across logins and `/reload`.
@@ -33,4 +33,4 @@ Wuber 2.9.0 brings **Living Themes** with painted art for your Wuber window, **G
 - **Clear Wuber Helper message:** When the Wuber Helper is installed but no character is ticked in it, the signal bars turn amber and tell you how to fix it (open the Helper from its icon by the clock, tick this character, then type `/reload`), and tapping them opens the help page instead of the download link.
 - Request summon works on the first click for players with a UI pack, ultrawide or multi-monitor setup, and /wuber status says whether the Request button is ready.
 
-[Get Wuber on CurseForge](https://www.curseforge.com/wow/addons/wuber)
+More guides and details are on [wuber.io](https://wuber.io/) · [Get Wuber on CurseForge](https://www.curseforge.com/wow/addons/wuber)

@@ -658,7 +658,7 @@ drawn	Pick a customer on the left: their note, rides and Gifted stamp show here.
 drawn	Pick a style and how much motion you like.
 drawn	Pick it up
 drawn	Pick your realm type in Settings, or change it in the Helper.
-drawn	Pick your window size, open Wuber on the first click, choose your realm type, and enjoy Wuber Eats upgrades.
+drawn	Pick your window size, request a summon on the first click, and enjoy Wuber Eats upgrades. Wuber learns your realm type.
 drawn	Picked up!
 drawn	Pictures
 drawn	Pin %s
