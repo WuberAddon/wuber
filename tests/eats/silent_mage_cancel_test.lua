@@ -12,6 +12,7 @@ local ROWS = { { item = "w", stacks = 1 } }
 -- order ends there ("gone"; tests/eats/fixes_282_test.lua).
 local function quietBuyer(b)
 	local real = b.W.MyPosition
+	-- stub: W.MyPosition returns the map id, x, y of the player; with no x, y Eats.Track sends the buyer's spot to nobody
 	b.W.MyPosition = function() return 1454, nil, nil end
 	return function() b.W.MyPosition = real end -- (puts the buyer's own position back, for a check that reads it)
 end

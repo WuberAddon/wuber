@@ -182,7 +182,7 @@ test("eats fixes 282: the console's Start delivering is off too for a Mage with 
 	ok(con and con.signup and H.visible(con.signup), "Start delivering shows in the console")
 	eq(con.signup.disabled, true, "the button is off")
 	eq(E.text(con.status), L["Learn Conjure Water or Conjure Food to deliver."], "the reason is on the console")
-	con.signup:GetScript("OnClick")(con.signup) -- (the console is not placed in a window here: its click script, as a press runs it)
+	con.signup:GetScript("OnClick")(con.signup) -- direct-click: the console is not placed in a window here; its click script runs as a press would
 	w:advance(0.5)
 	eq(Em.SignedUp(), false, "not signed up by the click")
 	eq(Em.Delivering(), false, "not delivering")
