@@ -94,8 +94,9 @@ function X.install(L, W)
 	end
 
 	-- the driver console with a landed guild rider: the row says "Guildie: on the house", no fare to collect
+	-- (last in the list: a click on its rows must not leave anything open for a later console scene's own clicks)
 	if byId.console_open then
-		table.insert(L.PHOTO_SCREENS, at.console_open + 1, { id = "console_guild", side = "driver", unfold = true,
+		table.insert(L.PHOTO_SCREENS, #L.PHOTO_SCREENS + 1, { id = "console_guild", side = "driver", unfold = true,
 			title = "Driver console: a guild rider landed on a ride on the house (2.8.2)",
 			run = function(w)
 				local r = byId.console_open.run(w)
