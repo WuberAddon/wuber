@@ -12,7 +12,7 @@ local function setupArrivedRide(rider, driverName, price)
 	W.db.tipPct = 0
 	local wall = (rider.env.time and rider.env.time()) or W.Now()
 	W.ride = {
-		id = "bal123",
+		id = "balAbc",
 		driver = driverName,
 		addr = driverName,
 		driverKey = W.Key(driverName),
@@ -185,7 +185,7 @@ test("baller mode: driver sees '<rider> went BALLER: +5g', undo clears it, old d
 		paid = 0,
 		at = DW.Now(),
 		source = "wuber",
-		wuberRide = "bal123",
+		wuberRide = "balAbc",
 	}
 	DR.customers[c.key] = c
 
@@ -214,10 +214,10 @@ test("baller mode: driver sees '<rider> went BALLER: +5g', undo clears it, old d
 	ok(not tostring(whatAfter):find("BALLER", 1, true), "driver row no longer shows BALLER after undo")
 
 	-- Old driver compatibility: an old client without kind U drops unknown kind cleanly
-	local wireU = DW.Encode("U", "bal123", "1")
+	local wireU = DW.Encode("U", "balAbc", "1")
 	local decodedU = DW.Decode(wireU)
 	ok(decodedU ~= nil, "2.8.1 client decodes kind U")
-	eq(DW.Decode("W1|?|bal123|1"), nil, "unknown kind returns nil without error on old clients")
+	eq(DW.Decode("W1|?|balAbc|1"), nil, "unknown kind returns nil without error on old clients")
 
 	T.clean(w)
 end)
@@ -388,7 +388,7 @@ test("baller mode: partial pay (< fare + 5g) awards no badge, shades, or trip.ba
 		paid = 0,
 		at = DW.Now(),
 		source = "wuber",
-		wuberRide = "bal123",
+		wuberRide = "balAbc",
 	}
 	DR.customers[c.key] = c
 
@@ -409,12 +409,16 @@ test("baller mode: partial pay (< fare + 5g) awards no badge, shades, or trip.ba
 	rider:fire("TRADE_CLOSED")
 	rider:fire("PLAYER_MONEY")
 	w:advance(0.5)
+	-- (2.8.2) the tip may still come in a second trade for W.BALLER_TIP_WINDOW seconds: BALLER is cleared when that ends
+	eq(RW.HasBallerBadge(), false, "no Silver Badge for the fare alone")
+	w:advance((RW.BALLER_TIP_WINDOW or 180) + 2)
 
 	eq(RW.HasBallerBadge(), false, "partial pay < fare+5g awards no Silver Badge")
 	eq(RW.BallerMarked(TESTCHAR), false, "partial pay clears rider local shades")
 	eq(DW.BallerMarked(TESTCHAR), false, "partial pay clears driver shades")
 	eq(OW.BallerMarked(TESTCHAR), false, "partial pay clears observer shades")
-	eq(c.baller, nil, "partial pay clears driver c.baller")
+	local cNow = DR.customers[c.key]
+	ok(cNow == nil or cNow.baller == nil, "partial pay clears driver c.baller (if the customer is still listed)")
 	local lastTrip = RW.db.trips and RW.db.trips[1]
 	eq(lastTrip and lastTrip.baller, nil, "partial pay does not save trip.baller")
 

@@ -490,6 +490,22 @@ local INTER_W = {
 -- one character that isn't plain ASCII: Inter's average small accented letter (U+00DF..00FF, mean of the three weights)
 local ACCENT_W = 561
 Mod.FONT_W, Mod.ACCENT_W = INTER_W, ACCENT_W
+-- (speed) each weight's width of every byte, worked out once: a plain ASCII letter its Inter width, the lead byte of a
+-- Chinese, Japanese or Korean character a full square, the lead byte of another non-ASCII character ACCENT_W, anything
+-- else (control bytes, a character's other bytes) nothing; the measure below adds one lookup per byte
+local BYTE_W = {}
+for _, tbl in pairs(INTER_W) do
+	local bw = {}
+	for b = 0, 255 do
+		local v = 0
+		if b >= 32 and b <= 126 then v = tbl[b - 31]
+		elseif b >= 0xE3 and b <= 0xED then v = 1000
+		elseif b >= 0xC0 then v = ACCENT_W end
+		bw[b] = v
+	end
+	BYTE_W[tbl] = bw
+end
+local byte = string.byte
 
 -- MeasureText(text, size, weight): how wide the text is in Inter (UI units), a little generous.
 -- (the sum of a text's letter widths never changes: kept per weight, so a label redrawn every second with the same
@@ -504,16 +520,8 @@ local function measureAt(text, px, weight)
 	local raw = text
 	text = text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW")
 	sum = 0
-	for i = 1, #text do
-		local b = text:byte(i)
-		if b >= 32 and b <= 126 then
-			sum = sum + tbl[b - 31]
-		elseif b >= 0xE3 and b <= 0xED then
-			sum = sum + 1000 -- (localisation) a Chinese, Japanese or Korean character: a full square
-		elseif b >= 0xC0 then
-			sum = sum + ACCENT_W -- one character that isn't plain ASCII (its other bytes add nothing)
-		end
-	end
+	local bw = BYTE_W[tbl] -- (localisation: a Chinese, Japanese or Korean character a full square, another non-ASCII one ACCENT_W)
+	for i = 1, #text do sum = sum + bw[byte(text, i)] end
 	if sumCount >= 600 then sums, sumCount, kept = {}, 0, nil end
 	if not kept then
 		kept = {}

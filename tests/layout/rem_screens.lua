@@ -11,6 +11,8 @@
 --   rank_own   the wide Drive page with the driver's own title line and bar (Advanced, unfolded only)
 --   settings_merged, settings_merged_big   Advanced, Settings > Driving scrolled to the merged rows (Group size and Chat
 --              channels; then Big button on screen and Alert character)
+--   settings_whispers   Advanced, Settings > Driving scrolled to the two whisper choices (already in a group; paying by
+--              mail), each Everyone / Wuber users only / Nobody (2.8.2)
 -- Every change a scene makes (the mode, the saved rank, the guild answer, the New title card) is put back by a wrapper of
 -- L.PhotoReset, which the tour calls before every screen and at its end (it never calls a scene's hide).
 -- Returns install(L, W): adds the screens, returns the ids it added.
@@ -304,6 +306,7 @@ function X.install(L, W)
 	end
 	merged("settings_merged", "Chat channels", "Settings > Driving (Advanced) scrolled to Group size and Chat channels")
 	merged("settings_merged_big", "Big button on screen", "Settings > Driving (Advanced) scrolled to Big button on screen and Alert character")
+	merged("settings_whispers", "Whisper to riders already in a group", "Settings > Driving (Advanced) scrolled to the two whisper choices: already in a group, paying by mail")
 	return added
 end
 

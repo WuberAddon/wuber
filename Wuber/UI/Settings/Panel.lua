@@ -336,10 +336,11 @@ local function build(win)
 		st.badges[#st.badges + 1] = bbtn
 	end
 	dy = keyRow(drive, dy)
+	-- (2.8.2) Guild rides on the house: off by default; Drive.Net checks the guild roster as each ride is taken
+	dy = optToggle(drive, dy, "guildHouse", W.L["Guild rides on the house"], W.L["Riders from your own guild pay nothing. Everyone else pays your normal price."])
 	st.driveH = dy + 6
 	drive.baseH = st.driveH
 	pcall(drive.SetHeight, drive, st.driveH)
-
 	-- Driving: Advanced
 	local driveAdv = makePage("driving", true)
 	st.driveAdv = driveAdv
@@ -349,7 +350,6 @@ local function build(win)
 	dy = buildDriving3(driveAdv, dy)
 	driveAdv.baseH = dy + 6
 	pcall(driveAdv.SetHeight, driveAdv, driveAdv.baseH)
-
 	-- Map: always shown
 	local map = makePage("map", false)
 	st.secY.map = { map, 0 }
@@ -617,7 +617,7 @@ function UI.LayoutSettings()
 	return Mod.viewLayout()
 end
 
-local TOGGLE_KEYS = { "advanced", "mapPins", "plates", "ballerShades", "ballerOthers", "glowMine", "glowOthers", "myEmblem", "minimap", "sound", "soundMaster", "leadSound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "listButtons", "heardSellers", "thankSellers", "acceptSeller", "nextStop", "clickersBoard", "mageTip", "bgAlerts", "drive.autoInvite", "drive.autoReply", "drive.autoPublic", "drive.acceptUnder", "drive.kickAfter", "drive.locked" }
+local TOGGLE_KEYS = { "advanced", "mapPins", "plates", "ballerShades", "ballerOthers", "glowMine", "glowOthers", "myEmblem", "minimap", "sound", "soundMaster", "leadSound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "listButtons", "heardSellers", "thankSellers", "acceptSeller", "nextStop", "clickersBoard", "mageTip", "bgAlerts", "drive.autoInvite", "drive.guildHouse", "drive.autoReply", "drive.autoPublic", "drive.acceptUnder", "drive.kickAfter", "drive.locked" }
 -- The controls show the saved values (something else may have changed them).
 function UI.UpdateSettings()
 	if not st.panel then return end

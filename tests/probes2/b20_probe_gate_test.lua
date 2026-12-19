@@ -142,6 +142,7 @@ local function loadCoverage()
 		["Post an advert when I go online"] = { "advertOnline" },
 		["Your badge"] = { "badges" },
 		["Key for the big button"] = { "drive.key" },
+		["Guild rides on the house"] = { "drive.guildHouse" }, -- (2.8.2) off by default
 		["Tell me when riders are waiting"] = { "ridersWaiting" }, -- (2.6.5 05b) Riders are looking switch
 		["Alerts in battlegrounds"] = { "bgAlerts" }, -- (2.8.2) news inside a battleground
 		["Invite public chat riders"] = { "drive.autoPublic" },
@@ -174,6 +175,8 @@ local function loadCoverage()
 		["Count a smaller payment as paid"] = { "drive.acceptUnder" },
 		["Remove riders after the thanks"] = { "drive.kickAfter" },
 		["Riders who leave without paying"] = { "drive.leavers" },
+		["Whisper to riders already in a group"] = { "drive.busyWhisper" }, -- (2.8.2)
+		["Whisper about paying by mail"] = { "drive.mailWhisper" }, -- (2.8.2)
 		["Warn me at this many shards"] = { "drive.lowShards" },
 		["Summoning spell name"] = { "drive.ritual" },
 		["Advert reminder"] = { "drive.adEvery" },
@@ -252,6 +255,10 @@ local function loadCoverage()
 		"Clear <Button> @Rows.lua",
 		"Reset place <Button> @Rows.lua",
 		"Always <Button> @Rows.lua",
+		"Everyone <Button> @Rows.lua", -- (2.8.2) Whisper to riders already in a group / Whisper about paying by mail (drive.busyWhisper, drive.mailWhisper: google_b2_settings_probe_test)
+		"Wuber users only <Button> @Rows.lua",
+		"Nobody <Button> @Rows.lua",
+		"Found by itself <Frame> @Rows.lua", -- (2.8.2) the Summoning spell name field (drive.ritual), in view on the whisper scene
 		"When riders wait <Button> @Rows.lua",
 		"Only in Wuber <Button> @Rows.lua",
 		"Name-Realm (empty: off) <Frame> @Rows.lua",

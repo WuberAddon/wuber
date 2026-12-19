@@ -1,7 +1,7 @@
 -- Module: UI.Rider.Pay
 -- Purpose: Tips (UI.TIP_STOPS, UI.SetTipPct, UI.TipFor, UI.PayTotal) and the how-to-pay strip under the
 --   trade window (UI.TradePartnerOK).
--- API: UI.TIP_STOPS, UI.TIP_QUICK, UI.SetTipPct, UI.TipPct, UI.TipFor, UI.PayTotal, UI.TradePartnerOK,
+-- API: UI.TIP_STOPS, UI.TIP_QUICK, UI.SetTipPct, UI.TipPct, UI.TipFor, UI.PayTotal, UI.TradePartnerOK, UI.GuildRide, UI.GuildTip,
 --   UI.RaincheckCover, UI.RaincheckLine, UI.OpenForPay, UI.OVERPAY_TIMES, UI.OverpayLine,
 --   (2.9.0 GLOW UP) UI.GlowWould, UI.GlowSignState, UI.GlowName, UI.GlowLine, UI.GlowBadgeTier, UI.GlowBadgeLine,
 --   UI.GLOW_SIGN, UI.GlowSignFrame, UI.GlowBadgeFrame
@@ -114,11 +114,25 @@ function UI.ToggleBaller()
 	return ok, on
 end
 
+-- (2.8.2) A guild ride on the house (the driver's gift said "g"): true when this ride view is one.
+function UI.GuildRide(rv)
+	local r = type(rv) == "table" and (type(rv.raw) == "table" and rv.raw or rv) or nil
+	return r ~= nil and r.guildRide == true
+end
+
+-- (2.8.2) What a guild ride's rider types: nothing, or BALLER MODE's +5g while it is on and not paid yet.
+function UI.GuildTip(rv)
+	if not UI.GuildRide(rv) or not UI.BallerOn(rv) then return 0 end
+	local r = type(rv.raw) == "table" and rv.raw or rv
+	if r.paid then return 0 end
+	return W.BALLER_TIP or 50000
+end
+
 -- what to type for a ride: what is due (the fare, less a raincheck the driver took: Net.Rides
 -- already put that in the ride's price) plus the chosen tip (and +5g when BALLER MODE is on)
 function UI.PayTotal(rv)
 	local price = rv and N(rv.price) or 0
-	if price <= 0 then return 0 end
+	if price <= 0 then return UI.GuildTip(rv) end
 	-- part already paid (a trade that took only some of it): only what is left, plus the tip as before
 	local raw = rv and type(rv.raw) == "table" and rv.raw or nil
 	local paid = raw and N(raw.paidSoFar) or 0
@@ -309,7 +323,7 @@ local function tradePayWanted()
 	local rv = rideView()
 	if not rv or not (rv.state == "arrived" or rv.state == "paying") then return nil end
 	local covered = UI.RaincheckCover(rv)
-	if not ((rv.price or 0) > 0 or covered) or rv.raw and rv.raw.paid then return nil end
+	if not ((rv.price or 0) > 0 or covered or UI.GuildTip(rv) > 0) or rv.raw and rv.raw.paid then return nil end
 	return rv
 end
 

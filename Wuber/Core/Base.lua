@@ -53,7 +53,7 @@ Wuber = W -- the one global (also read by tests and by /dump)
 -- Internal builds say "a.b.c-dev" (PLAN-2.3.2 release rule): the update notice's strict a.b.c
 -- parse ignores it, every version gate (W.VerAtLeast) reads it as a.b.c. Only the CurseForge build
 -- says the plain number.
-W.VERSION = "2.8.1"
+W.VERSION = "2.8.2"
 -- A TEST install (the build the maintainer looks at in the game before it is published) is marked by one toc line,
 -- "## X-Wuber-Test-Build: 1", that tools/test-build.py writes into the installed Wuber.toc only; the published zip
 -- never has it (tools/make_release_zip.py refuses one that does). W.VERSION stays the plain number, because Leylines

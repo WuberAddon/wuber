@@ -880,6 +880,9 @@ local function buildFound(body)
 	function s.tipTick(rv)
 		local want = rv and (rv.state == "arrived" or rv.state == "paying") and (rv.price or 0) > 0
 			and not (rv.raw and (rv.raw.paid or rv.raw.unpaid))
+		-- (2.8.2) a guild ride on the house: no tip keys (no fare to tip on), BALLER MODE alone
+		local guild = rv and (rv.state == "arrived" or rv.state == "paying") and UI.GuildRide and UI.GuildRide(rv)
+			and not (rv.raw and (rv.raw.paid or rv.raw.unpaid)) or false
 		local price = rv and N(rv.price) or 0
 		local pct = UI.TipPct()
 		local custom = pct ~= 0 and pct ~= 10 and pct ~= 20
@@ -918,7 +921,7 @@ local function buildFound(body)
 			s.pick:SetPoint("TOPLEFT", pc, "TOPLEFT", 10, -(s.payRows.tipY - s.payRows.pickUp))
 			s.pick:SetPoint("TOPRIGHT", pc, "TOPRIGHT", -10, -(s.payRows.tipY - s.payRows.pickUp))
 		end
-		if want then
+		if want or guild then
 			local ballerOn = type(UI.BallerOn) == "function" and UI.BallerOn(rv) == true
 			bBtn:Paint(ballerOn)
 			-- (2.9.0) the sign takes the row's right end: the button gives up exactly its width (no word is shortened)
@@ -937,8 +940,8 @@ local function buildFound(body)
 				s.glowSign:SetFrameLevel((N(pc:GetFrameLevel()) or 0) + 5)
 			end
 		end
-		if s.glowSign and not (want and not showPick) then s.glowSign:Paint(nil) end
-		setShown(bBtn, want and not showPick)
+		if s.glowSign and not ((want and not showPick) or guild) then s.glowSign:Paint(nil) end
+		setShown(bBtn, (want and not showPick) or guild)
 		setShown(s.pick, showPick)
 		return want
 	end
@@ -1092,7 +1095,7 @@ local function buildFound(body)
 		-- the pay look has no driver card: the line under the title says who summoned you
 		if paying and rv.summoner then sub = sub .. " " .. W.Lf("Summoned by %s.", rv.summoner) end
 		local trade = paying and tradeOpen()
-		local open = trade and (rv.price or 0) > 0
+		local open = trade and UI.PayTotal(rv) > 0 -- (2.8.2: a guild ride has no fare, but BALLER MODE's +5g is still typed)
 		s.title:SetText(title)
 		s.sub:SetText(sub)
 		setShown(s.sub, sub ~= "")
@@ -1165,7 +1168,9 @@ local function buildFound(body)
 			if card.vigCrown then card.vigCrown:Hide() end
 		end
 		card.avatar:SetVertexColor(T.RGB(creator and "goldDeep" or "accent"))
-		card.price:SetText(crew and "" or (type(rv.raw) == "table" and rv.raw.gifted) and W.L["Gift"] or money(rv.price)) -- (the fare of the card's driver row: it sizes itself)
+		-- (2.8.2) a guild ride: no fare in the row's small fare slot (the words do not fit it; the toast and the pay card say it)
+		card.price:SetText((crew or (UI.GuildRide and UI.GuildRide(rv))) and ""
+			or (type(rv.raw) == "table" and rv.raw.gifted) and W.L["Gift"] or money(rv.price)) -- (the fare of the card's driver row: it sizes itself)
 		-- (text fit) the place takes the room the driver's line leaves beside it (its typed 90 at the least), as the game draws both
 		local serviceW = math.min(160, math.ceil(N(card.service:GetStringWidth()) or 160))
 		card.dest:SetWidth(math.max(90, INNER - 16 - 70 - 8 - serviceW))
@@ -1202,7 +1207,12 @@ local function buildFound(body)
 			local tipC = (due > 0 and UI.TipFor(due) or 0) + (ballerOn and (W.BALLER_TIP or 50000) or 0)
 			local paidC = (type(rv.raw) == "table" and tonumber(rv.raw.paidSoFar)) or 0 -- part already paid: say what is left
 			pc.big:SetText(total > 0 and money(total) or W.L["Nothing to pay"])
-			pc.sub:SetText((rcLine and rcCover) and (rcLine .. " · " .. ((rv.payto and rv.payto ~= rv.short) and W.Lf("Pay %s", rv.payto) or rv.who))
+			-- (2.8.2) a guild ride on the house: no fare, BALLER MODE's tip only when it is on
+			local guildRide = UI.GuildRide and UI.GuildRide(rv)
+			-- (with nothing to trade the words stand alone: no one to pay; a tip names who takes it)
+			pc.sub:SetText(guildRide and (tipC <= 0 and W.L["On the house (guild)"] or (W.L["On the house (guild)"] .. " + " .. W.Lf("%s tip", money(tipC))
+				.. " · " .. ((rv.payto and rv.payto ~= rv.short) and W.Lf("Pay %s", rv.payto) or rv.who)))
+				or (rcLine and rcCover) and (rcLine .. " · " .. ((rv.payto and rv.payto ~= rv.short) and W.Lf("Pay %s", rv.payto) or rv.who))
 				or (((paidC > 0 and paidC < due) and W.Lf("%s left of %s", money(due - paidC), money(due)) or W.Lf("%s fare", money(rv.price or 0)))
 				.. (tipC > 0 and (" + " .. W.Lf("%s tip", money(tipC))) or "")
 				.. " · " .. ((rv.payto and rv.payto ~= rv.short) and W.Lf("Pay %s", rv.payto) or rv.who)))
@@ -1264,6 +1274,11 @@ local function buildFound(body)
 		elseif open and not stranger then
 			a:SetLabel(W.Lf("Type %s, click Trade", money(UI.PayTotal(rv))))
 			a:SetStyle("primary")
+			a:SetActive(false)
+		elseif paying and UI.GuildRide and UI.GuildRide(rv) and UI.PayTotal(rv) <= 0 then
+			-- (2.8.2) a guild ride on the house: nothing to wait for (BALLER MODE on: the trade wait below)
+			a:SetLabel(W.L["Nothing to pay"])
+			a:SetStyle("dark")
 			a:SetActive(false)
 		elseif rv.state == "invited" and (not rv.raw or W.Plain(rv.raw.autoAccepted) ~= false) then
 			a:SetLabel(W.Lf("Joining %s's group...", rv.short))

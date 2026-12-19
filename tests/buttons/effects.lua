@@ -152,6 +152,7 @@ G.rider3 = {
 	{ id = "See all drivers <Button> @Home.lua", action = "click", on = "where_to_empty", expect = "changed" },
 	{ id = "Booty Bay <Button> @Home.lua", action = "click", on = "where_to_one", expect = "same", why = "Booty Bay is already the selected tile on where_to_one, so clicking it keeps the same selection" },
 	{ id = "Summon me <Button> @Home.lua", skip = "covered by the named secure button WuberRequestButton (clicked in where_to_test.lua)" },
+	{ id = "! <Button> @Toasts.lua", action = "click", on = "toast_long", expect = "changed", why = "the long-text toast click (it was the (long text) row on where_to_one, seen there only while the toast of an earlier screen's Tell me when a driver opens click was still up; that click now happens on drivers_online_real, so the row went in 2.8.1). Now the toast_long scene's own long toast (put up by its post hook, tests/buttons/lib.lua Lib.POST); the walk names it by its first text, the ! of the warning toast. A click takes it away" },
 	{ id = "2 <Button> @Minimap.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "Ratchet <Button> @Home.lua", action = "click", on = "where_to_three", expect = "changed" },
 	{ id = "All <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
@@ -558,7 +559,7 @@ G.settings1 = {
 	{ id = "price <EditBox> @Find.lua", action = "click", on = "settings_search", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
 	{ id = "[circle] <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
 	{ id = "My time is worth <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
-	{ id = "What riders see about you <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" }, -- (driver list C) "price" is in its words
+	{ id = "Guild rides on the house <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" }, -- (2.8.2) "price" is in its words: opens Driving at the row
 	{ id = "Drivers on the world map <Button> @Find.lua", action = "click", on = "settings_search", expect = "changed" },
 	{ id = "smaller payment <Frame> @Find.lua", action = "click", on = "settings_search_pay", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
 	{ id = "smaller payment <EditBox> @Find.lua", action = "click", on = "settings_search_pay", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },

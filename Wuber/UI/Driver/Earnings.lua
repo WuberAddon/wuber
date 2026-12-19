@@ -477,7 +477,7 @@ local function chip(parent)
 	-- shot): the chip is sized to them with room to spare
 	function b.Set(self, text, colour)
 		self.text:SetText(text)
-		local wd = math.ceil(T.MeasureText(text, "caption", "regular") * 1.08) + 2
+		local wd = math.ceil(math.max(T.MeasureText(text, "caption", "regular") * 1.08, tonumber((T.FitWidth(self.text, text))) or 0)) + 2
 		self:SetWidth(wd + 6)
 	end
 	return b
@@ -513,6 +513,10 @@ function D.PaintCut(s, c, y, crewView, shares)
 	end
 	card.title:SetText(shares and W.L["Fair split, this shift"] or W.L["This shift"])
 	card.sub:SetText(shares and W.L["so far"] or W.L["casts and clicks"])
+	-- the title keeps clear of the words on its right: it takes what they leave, and shrinks to it in a longer language
+	local subW = math.min(w - 120, math.ceil(math.max(T.MeasureText(card.sub.wuberText or "", "caption", "regular") * 1.08, tonumber((T.FitWidth(card.sub, card.sub.wuberText or ""))) or 0)) + 2)
+	card.title:SetWidth(w - 28 - subW - 8)
+	T.Fit(card.title)
 	local ly = 36
 	for i, x in ipairs(rows) do
 		if i > 8 then break end
@@ -530,7 +534,26 @@ function D.PaintCut(s, c, y, crewView, shares)
 		l.name:SetWidth(nameW)
 		l.what:SetWidth(w - 28 - nameW - 6)
 		l.name:SetText(nm)
-		l.what:SetText(D.CutRowWords(x, shares and N(x.share) and x.share or nil, w - 28 - nameW - 6))
+		local share = shares and N(x.share) and x.share or nil
+		local roomW = w - 28 - nameW - 6
+		local words = D.CutRowWords(x, share, roomW)
+		-- (the game's own width of the words, not only the table's: too wide, the money alone)
+		if share and words ~= (earned(share)) and (tonumber((T.FitWidth(l.what, words))) or 0) > roomW then words = earned(share) end
+		l.what:SetText(words)
+		-- a name cut at its room, or words cut to the money, are read in full on hover
+		local cut = share and words == earned(share) or (tonumber((T.FitWidth(l.name, nm))) or 0) > nameW
+		if cut and not l.hit then
+			l.hit = CreateFrame("Frame", nil, card)
+			l.hit:EnableMouse(true)
+			T.Tip(l.hit, function() return l.full or "" end, function() return l.fullWords or "" end)
+		end
+		if l.hit then
+			l.full, l.fullWords = nm, D.CutRowWords(x, share, nil)
+			l.hit:ClearAllPoints()
+			l.hit:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
+			l.hit:SetSize(w - 28, 18)
+			setShown(l.hit, cut == true)
+		end
 		l.name:ClearAllPoints()
 		l.name:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
 		l.what:ClearAllPoints()
@@ -542,6 +565,7 @@ function D.PaintCut(s, c, y, crewView, shares)
 	for i = math.min(#rows, 8) + 1, #card.lines do
 		card.lines[i].name:Hide()
 		card.lines[i].what:Hide()
+		if card.lines[i].hit then card.lines[i].hit:Hide() end
 	end
 	card:SetHeight(ly + 8)
 	card:ClearAllPoints()
@@ -818,14 +842,17 @@ D.screens.earnings = function(parent)
 	s.rating = T.Text(dash, "caption", "gold", "LEFT", "medium")
 	s.rating:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -134)
 	s.rating:SetWidth(INNER - 30)
+	D.WrapLines(s.rating, 2) -- (nextY below is its measured height)
 	s.rating:Hide()
 	s.allTime = T.Text(dash, "caption", "muted", "LEFT", "regular")
 	s.allTime:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -134)
 	s.allTime:SetWidth(INNER - 30)
+	D.WrapLines(s.allTime, 2)
 	s.allTime:Hide()
 	s.bestShift = T.Text(dash, "caption", "muted", "LEFT", "regular")
 	s.bestShift:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -150)
 	s.bestShift:SetWidth(INNER - 30)
+	D.WrapLines(s.bestShift, 2)
 	s.bestShift:Hide()
 	s.bestHour = T.Text(dash, "caption", "gold", "LEFT", "medium")
 	s.bestHour:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -166)
@@ -890,7 +917,7 @@ D.screens.earnings = function(parent)
 	s.reset.line:SetHeight(1)
 	function s.reset.SetLabel(self, t)
 		self.label:SetText(t)
-		local wd = math.ceil(T.MeasureText(t, "sub", "regular")) + 2
+		local wd = math.ceil(math.max(T.MeasureText(t, "sub", "regular") * 1.08, tonumber((T.FitWidth(self.label, t))) or 0)) + 2
 		self.label:SetWidth(wd)
 		self:SetWidth(wd + 4)
 		self.line:ClearAllPoints()
@@ -1155,7 +1182,7 @@ D.screens.earnings = function(parent)
 			y = paintThanks(s, rc, y)
 			if wide then
 				y = paintGoalRow(s, rc, y, SIDE_W, 12)
-				s.side.scroll:SetContentHeight(y)
+				s.side.scroll:SetContentHeight(y + D.EarningsSideLift(s, y))
 			else
 				local sc = s.scroll
 				local wasBottom = (N(sc.max) or 0) > 0 and (N(sc.max) or 0) - (N(sc.offset) or 0) <= 1
@@ -1579,4 +1606,38 @@ paintGoalRow = function(s, parent, y, w, gap)
 	goalRow:SetPoint("TOPLEFT", parent, "TOPLEFT", PAD, -y)
 	setShown(goalRow, true)
 	return y + GOAL_ROW_H + gap
+end
+
+-- (kept at the end of the file, as D.OwnCutRows: the layout check's known list names Earnings.lua lines)
+-- (unfolded) the side pane's view never slices a text either (the "Heute: aus" of the goal row in German, where the two
+-- tips under the heatmap take two rows): taller than its view, its bottom edge rests in the gap above the first text it
+-- would cut, and the page gets the bottom pad that keeps the scrolled-to-the-end top edge in a gap. Returns that pad (px).
+function D.EarningsSideLift(s, contentH)
+	local p = s.side
+	local sc = p and p.scroll
+	if not sc then return 0 end
+	local full = (N(sc:GetHeight()) or 0) + (p.lift or 0)
+	local lift, pad = 0, 0
+	if full > 0 and contentH > full then
+		local cut, iou, thanks, heat = s.cutW, s.iou, s.thanks, s.heatW
+		local stamp = table.concat({ dataVer, full, contentH, s.range, s.scope, tostring(s.topText), tostring(s.tryText),
+			tostring(iou and iou:IsShown() and iou.text:GetText()), tostring(cut and cut:IsShown() and cut:GetHeight()),
+			tostring(thanks and thanks:IsShown() and thanks:GetHeight()), tostring(heat and N(heat:GetHeight())), tostring(heat and heat.picked),
+			tostring(s.goalRow and s.goalRow:IsShown() and s.goalRow.desc:GetText()) }, "|")
+		if p.liftStamp ~= stamp then
+			local look = {}
+			p.liftValue = sliceLift(p.content, full, look)
+			local view = full - (p.liftValue or 0)
+			p.bottomPad = sliceTopPad(p.content, contentH - view, look)
+			p.liftStamp = N(p.content:GetTop()) and stamp or nil
+		end
+		lift, pad = p.liftValue or 0, p.bottomPad or 0
+	end
+	if (p.lift or 0) ~= lift then
+		p.lift = lift
+		sc:ClearAllPoints()
+		sc:SetPoint("TOPLEFT", p.holder, "TOPLEFT", 8, -6)
+		sc:SetPoint("BOTTOMRIGHT", p.holder, "BOTTOMRIGHT", -8, 6 + lift)
+	end
+	return pad
 end

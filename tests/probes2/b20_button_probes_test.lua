@@ -29,6 +29,7 @@ local META = {
 		{ id = "smaller payment <EditBox> @Find.lua", file = "Find.lua", screen = "settings_search_pay" },
 		{ id = "What riders see about you <Button> @Find.lua", file = "Find.lua", screen = "settings_search" },
 		{ id = "Lowest price I accept <Button> @Find.lua", file = "Find.lua", screen = "settings_search" },
+		{ id = "Guild rides on the house <Button> @Find.lua", file = "Find.lua", screen = "settings_search" }, -- (2.8.2) "price" is in its help line
 		{ id = "Regulars: rides needed <Button> @Find.lua", file = "Find.lua", screen = "settings_search" },
 		{ id = "What Wuber sends <Button> @Find.lua", file = "Find.lua", screen = "settings_search" },
 		{ id = "(long text) <Button> @Find.lua", file = "Find.lua", screen = "settings_search" },
@@ -615,6 +616,7 @@ test("probes2 b20 Settings Find: search results for post-2.4.5 settings open tar
 		{ query = "smaller payment", label = "Count a smaller payment as paid", sec = "driving" },
 		{ query = "What riders see about you", label = "What riders see about you", sec = "driving" },
 		{ query = "Lowest price I accept", label = "Lowest price I accept", sec = "driving" },
+		{ query = "Guild rides on the house", label = "Guild rides on the house", sec = "driving" }, -- (2.8.2)
 		{ query = "Regulars: rides needed", label = "Regulars: rides needed", sec = "driving" },
 		{ query = "What would this line do", label = "What would this line do?", sec = "driving" },
 		{ query = "Show sellers heard", label = "Show sellers heard in chat", sec = "riding" },

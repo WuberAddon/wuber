@@ -63,9 +63,24 @@ test("mutation b5 drive commands: price below minimum prints lowest fare notice"
 	T.clean(w)
 end)
 
--- guards Wuber/Drive/Commands.lua:215 (drop statement: ad <channels> does not confirm advert channels)
--- guards Wuber/Drive/Commands.lua:221 (cmp ==->~=: ad command drops NextAd channel index)
-test("mutation b5 drive commands: ad command confirms channels and passes NextAd channel to AdvertPlan", function()
+-- guards Wuber/Drive/Commands.lua:228 (drop statement: ad <channels> does not confirm advert channels)
+-- "ad <channels>" is a setting only: it confirms the channels and never plans an advert (nothing for the chat box)
+test("mutation b5 drive commands: ad <channels> confirms channels and posts nothing", function()
+	local w, a, DR = setupDriver()
+	local origPlan = a.W.AdvertPlan
+	local planned = false
+	a.W.AdvertPlan = function() planned = true return nil, "other" end
+	DR.Command("ad trade")
+	a.W.AdvertPlan = origPlan
+	ok(a:said("Adverts go to: trade, in turn."), "adverts channels confirmed")
+	eq(planned, false, "ad <channels> does not call AdvertPlan")
+	eq(a:said("There's no advert to post."), false, "ad <channels> says nothing about posting")
+	T.clean(w)
+end)
+
+-- guards Wuber/Drive/Commands.lua:244 (cmp ==->~=: ad command drops NextAd channel index)
+-- guards Wuber/Drive/Commands.lua:255 (drop statement: ad says nothing when AdvertPlan fails)
+test("mutation b5 drive commands: plain ad passes NextAd channel to AdvertPlan and reports a failed plan", function()
 	local w, a, DR = setupDriver()
 	local origNextAd = DR.NextAd
 	local origPlan = a.W.AdvertPlan
@@ -75,10 +90,9 @@ test("mutation b5 drive commands: ad command confirms channels and passes NextAd
 		gotChannel = opts and opts.channel
 		return nil, "other"
 	end
-	DR.Command("ad trade")
+	DR.Command("ad")
 	DR.NextAd = origNextAd
 	a.W.AdvertPlan = origPlan
-	ok(a:said("Adverts go to: trade, in turn."), "adverts channels confirmed")
 	eq(gotChannel, 3, "NextAd channel index passed to AdvertPlan")
 	ok(a:said("There's no advert to post."), "prints fallback when AdvertPlan fails")
 	T.clean(w)

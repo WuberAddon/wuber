@@ -828,7 +828,7 @@ local function fillHistory(top)
 			local sub = W.Lf("with %s", S(t.driver) and W.ShowName(S(t.driver), "driver") or W.Short(W.L["a driver"])) .. (when and (" · " .. when) or "")
 			if saved and saved > 0 then sub = sub .. " · " .. W.Lf("saved %s", UI.Duration(saved)) end
 			r.sub:SetText(sub)
-			r.price:SetText(t.gift and W.L["Gift"] or money(N(t.price) or 0)) -- (a trip row's price)
+			r.price:SetText(t.guild and W.L["On the house"] or t.gift and W.L["Gift"] or money(N(t.price) or 0)) -- (a trip row's price; 2.8.2: a guild ride)
 			local stars = math.floor(N(t.stars) or 0)
 			for k, st in ipairs(r.stars) do
 				st:SetVertexColor(T.RGB(k <= stars and "glow" or "line"))

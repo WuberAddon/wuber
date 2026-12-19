@@ -198,3 +198,52 @@ test("ui.rider.booking: a long verdict (Flying is 49s 50c cheaper, about 3 min s
 	end
 	T.clean(w)
 end)
+
+test("ui.rider.booking 2.8.2: a long German dial head (Auf eigene Faust) on a narrow dial shrinks or wraps whole, never cut", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	local W = r.W
+	local Mod = W.Mod("UI.Rider.Booking")
+	local Th = W.Theme
+	W.TravelSaved = function() return 540 end
+	W.FlightCost = function() return 2300, 1 end
+	for _, size in ipairs({ { 324, 96 }, { 240, 96 }, { 240, 88 } }) do
+		local tag = size[1] .. "x" .. size[2]
+		local dial = Mod.Dial(r.env.UIParent, size[1], size[2])
+		dial:SetPoint("CENTER", r.env.UIParent, "CENTER")
+		local info = Mod.DialInfo({ dest = "Undercity", price = 5000, queue = 0 }, 5000)
+		info.flyHead = "Auf eigene Faust"
+		dial:Set(info)
+		dial.sumHead:SetText("Beschwören")
+		dial:SetSize(size[1], size[2])
+		for _, fs in ipairs({ dial.flyHead, dial.sumHead }) do
+			local need = Th.MeasureText(fs.wuberText, fs.wuberPx, fs.wuberWeight)
+			ok(fs.wuberWrapped or need <= fs:GetWidth() + 0.5, tag .. ": '" .. fs.wuberText .. "' fits its " .. fs:GetWidth() .. " (needs " .. need .. ") or wraps")
+		end
+		local dr = H.rect(dial)
+		for _, fs in ipairs({ dial.flyHead, dial.flyText, dial.sumHead, dial.summonText, dial.verdict }) do
+			local fr = H.rect(fs)
+			ok(fr.b >= dr.b - 0.5 and fr.b + fr.h <= dr.b + dr.h + 0.5, tag .. ": inside the dial: " .. tostring(fs.wuberText))
+		end
+	end
+	T.clean(w)
+end)
+
+test("ui.rider.booking 2.8.2: a destination that wraps onto two lines makes the route pill as tall as its lines", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
+	T.settle(w)
+	local B = r.W.Mod("UI.Rider.Booking")
+	local Th = r.W.Theme
+	local h = B.RouteHeader(r.env.UIParent, 324)
+	h:SetPoint("CENTER", r.env.UIParent, "CENTER", 0, 0)
+	h:SetMaxWidth(204)
+	h:Set("Orgrimmar", "Bloodhoof Village")
+	w:advance(0.1)
+	ok(h.to.wuberWrapped, "the narrow pill wraps 'Feathermoon Stronghold' (px " .. tostring(h.to.wuberPx) .. ", width " .. tostring(h.to:GetWidth()) .. ")")
+	local toH = Th.TextHeight(h.to)
+	local rr, tr = H.rect(h), H.rect(h.to)
+	local mid = tr.b + tr.h / 2
+	ok(mid - toH / 2 >= rr.b + 2 - 0.01 and mid + toH / 2 <= rr.b + rr.h - 2 + 0.01, string.format("both lines (%.1f tall) inside the pill (%.1f tall) with 2 px to spare", toH, rr.h))
+	T.clean(w)
+end)

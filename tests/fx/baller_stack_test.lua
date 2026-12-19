@@ -12,7 +12,7 @@ local function setupArrivedRide(rider, driverName, price)
 	local W = rider.W
 	W.db.tipPct = 0
 	local wall = (rider.env.time and rider.env.time()) or W.Now()
-	W.ride = { id = "stk1", driver = driverName, addr = driverName, driverKey = W.Key(driverName), service = driverName,
+	W.ride = { id = "Stkone", driver = driverName, addr = driverName, driverKey = W.Key(driverName), service = driverName,
 		dest = "Undercity", price = price or 5000, state = "arrived", at = wall, acceptedAt = wall - 60, arrivedAt = wall - 5 }
 	W.Fire("RIDE", W.ride)
 	return W.ride
@@ -186,7 +186,7 @@ test("baller shades: 3 days after a paid BALLER ride, for everyone around, then 
 	eq(RW.HasBallerBadge(), true, "paid BALLER ride")
 	local left = RW.BallerShadesLeft()
 	ok(left and left > DAYS3 - 10 and left <= DAYS3, "3 days saved for the account: " .. tostring(left))
-	eq(RW.db.ballerShadesRide, "stk1", "the ride's id kept")
+	eq(RW.db.ballerShadesRide, "Stkone", "the ride's id kept")
 	ok(RW.Plates.BallerSelf() ~= nil, "your own shades over your head")
 	local oLeft = OW.BallerMarkLeft(TESTCHAR)
 	ok(oLeft and oLeft > DAYS3 - 10, "an onlooker sees them for 3 days: " .. tostring(oLeft))
@@ -223,7 +223,7 @@ test("baller shades: told again after login (4), hidden by their owner (3), old 
 	DR.customers[c.key] = c
 
 	-- an earlier ride's shades, 1000 s left (a login on another character of the account reads the same)
-	RW.db.ballerShadesUntil, RW.db.ballerShadesRide = RW.WallNow() + 1000, "old1"
+	RW.db.ballerShadesUntil, RW.db.ballerShadesRide = RW.WallNow() + 1000, "Oldone"
 	ok(RW.BallerAnnounce(), "told to the channel")
 	w:advance(0.5)
 	local oLeft = OW.BallerMarkLeft(TESTCHAR)
@@ -243,13 +243,13 @@ test("baller shades: told again after login (4), hidden by their owner (3), old 
 
 	-- a 2.8.1 copy's "2" (no seconds): its own 10 minutes
 	local RM = OW.Mod("Net.Rides")
-	RM.heardBaller(nil, "Zedd", "Zedd", { "r9", "2" })
+	RM.heardBaller(nil, "Zedd", "Zedd", { "Rnines", "2" })
 	local zl = OW.BallerMarkLeft("Zedd")
 	ok(zl and zl > 590 and zl <= 600, "old sender: 10 minutes (" .. tostring(zl) .. ")")
 	-- a silly number is held to 3 days
-	RM.heardBaller(nil, "Yan", "Yan", { "r8", "4", "999999999" })
+	RM.heardBaller(nil, "Yan", "Yan", { "Reight", "4", "999999999" })
 	ok(OW.BallerMarkLeft("Yan") <= DAYS3, "never more than 3 days")
-	eq(RM.heardBaller(nil, "Xi", "Xi", { "r7", "4" }), false, "a 4 without seconds is dropped")
+	eq(RM.heardBaller(nil, "Xi", "Xi", { "Rseven", "4" }), false, "a 4 without seconds is dropped")
 
 	-- after a /reload: the saved heard ones come back
 	OW.db.ballerHeard = OW.db.ballerHeard or {}
@@ -355,13 +355,13 @@ test("baller shades: undoing BALLER on a new ride keeps the shades of an earlier
 	local DR = DW.Drive
 
 	-- the shades of an earlier paid BALLER ride, 1000 s left, told to the channel
-	RW.db.ballerShadesUntil, RW.db.ballerShadesRide = RW.WallNow() + 1000, "old1"
+	RW.db.ballerShadesUntil, RW.db.ballerShadesRide = RW.WallNow() + 1000, "Oldone"
 	ok(RW.BallerAnnounce(), "told to the channel")
 	w:advance(0.5)
 	ok(OW.BallerMarked(TESTCHAR), "the onlooker sees the earlier shades")
 	-- the driver's row for this ride ("invited": the fake game has no group, and the roster sync drops a row past
 	-- "joined" whose rider is not in it)
-	local c = { name = TESTCHAR, key = DW.Key(TESTCHAR), state = "invited", price = 5000, paid = 0, at = DW.Now(), source = "wuber", wuberRide = "stk1" }
+	local c = { name = TESTCHAR, key = DW.Key(TESTCHAR), state = "invited", price = 5000, paid = 0, at = DW.Now(), source = "wuber", wuberRide = "Stkone" }
 	DR.customers[c.key] = c
 
 	-- a new ride: BALLER pressed, then undone before the trade
@@ -398,7 +398,7 @@ test("baller shades: with Show my BALLER shades off nobody else sees or keeps th
 	local RW, DW, OW = rider.W, driver.W, obs.W
 	local DR = DW.Drive
 	local key = DW.Key(TESTCHAR)
-	local c = { name = TESTCHAR, key = key, state = "invited", price = 5000, paid = 0, at = DW.Now(), source = "wuber", wuberRide = "stk1" } -- ("invited": see above)
+	local c = { name = TESTCHAR, key = key, state = "invited", price = 5000, paid = 0, at = DW.Now(), source = "wuber", wuberRide = "Stkone" } -- ("invited": see above)
 	DR.customers[c.key] = c
 	RW.db.ballerShades = false
 
@@ -421,7 +421,7 @@ test("baller shades: with Show my BALLER shades off nobody else sees or keeps th
 	-- a 2.8.2 driver who saw them before the owner hid them: the hidden "1" clears them
 	DW.BallerMark(TESTCHAR, "2")
 	local RM = DW.Mod("Net.Rides")
-	RM.heardBaller(nil, TESTCHAR, TESTCHAR, { "stk1", "1", "0" })
+	RM.heardBaller(nil, TESTCHAR, TESTCHAR, { "Stkone", "1", "0" })
 	eq(DW.BallerMarked(TESTCHAR), false, "a hidden 1 clears the shades")
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
@@ -481,7 +481,7 @@ test("baller shades: the channel reminder is polite (not in combat, an instance 
 	local obs = T.rider(w, "Observer")
 	T.settle(w)
 	local RW, OW = rider.W, obs.W
-	RW.db.ballerShadesUntil, RW.db.ballerShadesRide = RW.WallNow() + 1000, "old1"
+	RW.db.ballerShadesUntil, RW.db.ballerShadesRide = RW.WallNow() + 1000, "Oldone"
 
 	rider.player.combat = true
 	eq(RW.BallerAnnounce(), false, "in combat: not sent")

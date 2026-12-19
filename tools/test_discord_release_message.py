@@ -145,6 +145,12 @@ class Headings(unittest.TestCase):
         self.assertEqual(D.lead_in("**Time is gold:** fly-or-summon now counts ..."), "Time is gold")
         self.assertEqual(D.lead_in("**A fix (riders):** detail."), "A fix")
 
+    def test_only_the_audience_word_bold_keeps_the_words_after_it(self):
+        self.assertEqual(D.lead_in("**Drivers:** add a friend. More."), "Drivers: add a friend")
+        self.assertEqual(D.lead_in("**Drivers**: add a friend. More."), "Drivers: add a friend")
+        self.assertEqual(D.lead_in("**Riders and drivers:** fewer pop-ups. More."), "Riders and drivers: fewer pop-ups")
+        self.assertEqual(D.lead_in("**Drivers:** add a friend"), "Drivers: add a friend")
+
     def test_bold_words_inside_a_sentence_are_not_a_heading(self):
         self.assertEqual(D.lead_in("**Settings**, **Stowaways** turns them off. **Easy pickups** makes the games easier."),
                          "Settings, Stowaways turns them off")

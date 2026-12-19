@@ -4,7 +4,7 @@
 --   DR.PlaceIn, DR.Mentions, DR.HasGameLink, DR.PublicWant, DR.AskedPlaces, DR.MapOf, DR.PlaceOf, DR.Stations, DR.WorkStations,
 --   DR.MultiStation, DR.StationList, DR.SetStation, DR.StationOf, DR.MyStation, DR.ForMyStation,
 --   DR.DestIn, DR.Route, DR.ArrivedAt
--- Internals: SELL, SELLISH, ADVERT_PHRASES, NearWord
+-- Internals: SELL, SELLISH, ADVERT_PHRASES, NearWord, Arrows
 -- Uses: (none)
 -- Later: Drive.Careful (IsWhisperIf at run time)
 -- Events: listens Listen DRIVE_STATIONS; fires DRIVE_STATIONS
@@ -756,6 +756,7 @@ local function arrows(text)
 	end)
 	return (text:gsub(">+", " to "))
 end
+Mod.Arrows = arrows -- (2.8.2 sweep) Drive.AutoReply's DR.PortalAsk and DR.PortalSeller read a line the same way
 
 local function isRide(w)
 	if w == nil or LOCKS[w] then return false end

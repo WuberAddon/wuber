@@ -752,6 +752,7 @@ function DR.RemoveSummoner(name)
 	ch.summoners = list
 	DR.SendService()
 	W.Fire("DRIVE_CREW")
+	W.Fire("SETTINGS", "summoners") -- as DR.SetSummoners: a removal is a change of the list too
 	DR.Changed()
 	return true
 end
@@ -1000,6 +1001,7 @@ function DR.ShardsChanged()
 	if lastShards ~= nil and n ~= lastShards and W.InGroup() then DR.Hello() end
 	local was = lastShards
 	lastShards = n
+	if was ~= nil and n ~= was then DR.Changed() end -- (2.8.2) the console shows the new count at once, also while idle
 	-- back above the low line: the next fall warns again, even if the rise was one shard
 	if n > (tonumber(o().lowShards) or 0) then warnedAt = nil end
 	if not (DR.IsOpen() and was and n < was) then return end

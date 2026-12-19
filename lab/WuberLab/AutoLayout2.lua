@@ -1935,6 +1935,7 @@ do
 	end
 	merged("settings_merged", "Chat channels", "Settings > Driving (Advanced) scrolled to Group size and Chat channels")
 	merged("settings_merged_big", "Big button on screen", "Settings > Driving (Advanced) scrolled to Big button on screen and Alert character")
+	merged("settings_whispers", "Whisper to riders already in a group", "Settings > Driving (Advanced) scrolled to the two whisper choices: already in a group, paying by mail")
 end
 
 ---------------------------------------------------------------------------
@@ -3569,6 +3570,41 @@ screen({ id = "welcome_own_service_nudge", side = "driver",
 		if b and type(b.hide) == "function" then pcall(b.hide) end
 	end })
 
+-- tests/layout/welcome_notlock_screens.lua: Drive welcome for a character who is not a Warlock
+screen({ id = "welcome_notlock", side = "driver",
+	title = "Drive welcome, not a Warlock: Run a summoning service, its line and points",
+	need = gate("Drive welcome for a non-Warlock (W.Driver, the tour's console_closed)", function(W)
+		return type(W.Drive) == "table" and type(W.Driver) == "table" and haveTour("console_closed")
+	end),
+	run = function(W)
+		local b = tourScreen("console_closed")
+		if not (b and type(b.run) == "function") then return "no tour console_closed" end
+		local r = b.run(W)
+		if r ~= true then return r end
+		-- a page left pushed by the shot before slides back now: end the slide, so the refresh below shows the welcome
+		if W.Theme and W.Theme.Animate and type(W.Theme.Animate.StopPage) == "function" then pcall(W.Theme.Animate.StopPage) end
+		local dr, d = W.Drive, W.Driver
+		P.shotStub(W, "IsWarlock", function() return false end)
+		if type(dr.IsWarlock) == "function" then P.shotStub(dr, "IsWarlock", function() return false end) end
+		P.shotStub(W, "Advanced", function() return false end)
+		P.shotStub(dr, "IsOpen", function() return false end)
+		P.shotStub(dr, "Crew", function() return {} end)
+		if type(d.CrewCount) == "function" then P.shotStub(d, "CrewCount", function() return 0 end) end
+		local ch = type(W.Char) == "function" and W.Char()
+		if type(ch) == "table" then
+			P.shotStub(ch, "wizard", false)
+			P.shotStub(ch, "welcomed", false)
+			P.shotStub(ch, "drive", false)
+			P.shotStub(ch, "rank", nil)
+		end
+		P.driveRefresh(W)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_closed")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
 ---------------------------------------------------------------------------
 -- tests/layout/pioneer_claim_screens.lua: Pioneer Driver claim card at 420
 ---------------------------------------------------------------------------
@@ -4259,6 +4295,195 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/falselead_screens.lua: the row menu of a lead heard in chat with "Oops, false lead"
+-- (sheet_falselead_menu). The lead and the raid switch are shot stubs; nothing is marked and nothing is sent.
+---------------------------------------------------------------------------
+
+screen({ id = "sheet_falselead_menu", side = "driver",
+	title = "Row Options menu of a lead heard in chat: Oops, false lead",
+	need = gate("Oops, false lead (Drive.CanFalseLead, console_closed)", function(W)
+		return type(W.Drive) == "table" and type(W.Drive.CanFalseLead) == "function" and haveTour("console_closed")
+	end),
+	run = function(w)
+		local r = runOf("console_closed")(w)
+		if r ~= true then return r end
+		local c = { name = "Dan Rider", key = "dan rider", state = "lead", source = "public", msg = "anyone summon uc", price = 0, paid = 0, at = 0 }
+		if shotStub(w.Drive, "RaidMode", function() return false end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(w.Drive, "customers", { ["dan rider"] = c })
+		if w.Driver and type(w.Driver.OpenMenu) == "function" then w.Driver.OpenMenu(c) end
+		return true
+	end })
+
+---------------------------------------------------------------------------
+-- tests/layout/guild_house_screens.lua (2.8.2 "Guild rides on the house"): confirm_guild, tracker_guild, console_guild,
+-- trips_guild, settings_guild_seen, pay_guild, pay_guild_baller. The guild check, the demo ride's and rider's fields and the newest trip are
+-- shot stubs, put back at the next reset; nothing is sent. Each row checks its own words, as the layout scene does.
+---------------------------------------------------------------------------
+
+do
+	local function haveGuild(W) return type(W.GuildRideWith) == "function" end
+	local function screenOf(w, id)
+		local s = type(w.UI.state) == "table" and type(w.UI.state.screens) == "table" and w.UI.state.screens[id]
+		if type(s) == "table" and type(s.update) == "function" then s.update() end
+		return s
+	end
+	-- the demo ride as a guild ride on the house (BALLER MODE on or off), every field a shot stub
+	local function guildRide(w, baller)
+		local ride = w.ride
+		if type(ride) ~= "table" then return "no demo ride" end
+		if shotStub(ride, "price", 0) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(ride, "gifted", true)
+		shotStub(ride, "guildRide", true)
+		if baller ~= nil then
+			shotStub(ride, "baller", baller or nil)
+			shotStub(ride, "payee", nil)
+			shotStub(ride, "payto", nil)
+		end
+		w.Fire("RIDE")
+		refreshUI(w)
+		return true
+	end
+
+	screen({ id = "confirm_guild", side = "rider", unfold = true,
+		title = "Confirm: a driver whose guild rides are on the house, and we are in that guild (2.8.2)",
+		need = gate("guild rides on the house (W.GuildRideWith, the tour's confirm)", function(W) return haveGuild(W) and haveTour("confirm") end),
+		run = function(w)
+			if shotStub(w, "GuildRideWith", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
+			local r = runOf("confirm")(w)
+			if r ~= true then return r end
+			refreshUI(w)
+			local s = screenOf(w, "confirm")
+			local price = type(s) == "table" and s.card and s.card.price
+			if not price then return "no confirm card" end
+			if (price:GetText() or "") ~= "" then return "the card's price reads: " .. tostring(price:GetText()) end
+			if not (s.note and s.note:GetText() == w.L["On the house (guild): nothing to pay, no trade."]) then
+				return "the pay line reads: " .. tostring(s.note and s.note:GetText())
+			end
+			return true
+		end })
+
+	screen({ id = "tracker_guild", side = "rider",
+		title = "Driver found, on a guild ride on the house (2.8.2)",
+		need = gate("guild rides on the house (W.GuildRideWith, the tour's tracker)", function(W) return haveGuild(W) and haveTour("tracker") end),
+		run = function(w)
+			local r = runOf("tracker")(w)
+			if r ~= true then return r end
+			r = guildRide(w)
+			if r ~= true then return r end
+			local s = screenOf(w, "found")
+			local price = type(s) == "table" and s.card and s.card.price
+			if price and (price:GetText() or "") ~= "" then return "the driver row's fare reads: " .. tostring(price:GetText()) end
+			return true
+		end })
+
+	screen({ id = "console_guild", side = "driver", unfold = true,
+		title = "Driver console: a guild rider landed on a ride on the house (2.8.2)",
+		need = gate("guild rides on the house (Drive.GuildHouseLabel, the tour's console_open)", function(W)
+			return type(W.Drive) == "table" and type(W.Drive.GuildHouseLabel) == "function" and haveTour("console_open")
+		end),
+		run = function(w)
+			local r = runOf("console_open")(w)
+			if r ~= true then return r end
+			local cs = type(w.Drive) == "table" and w.Drive.customers
+			local c = type(cs) == "table" and cs["eve night"]
+			if type(c) ~= "table" then return "no landed demo rider" end
+			if shotStub(c, "gifted", true) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(c, "guildHouse", true)
+			local D = w.Driver
+			if type(D) == "table" and type(D.RefreshNow) == "function" then D.RefreshNow() elseif type(D) == "table" and type(D.Refresh) == "function" then D.Refresh(true) end
+			return true
+		end })
+
+	screen({ id = "trips_guild", side = "rider", unfold = true,
+		title = "Trips: the newest trip a guild ride on the house (2.8.2)",
+		need = gate("guild rides on the house (the tour's trips)", function(W) return haveGuild(W) and haveTour("trips") end),
+		run = function(w)
+			local r = runOf("trips")(w)
+			if r ~= true then return r end
+			local rides = type(w.db) == "table" and w.db.rides
+			local t = type(rides) == "table" and rides[#rides]
+			if type(t) ~= "table" then return "no demo trips" end
+			if shotStub(t, "guild", true) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(t, "unpaid", nil)
+			if type(w.UI.UpdateTrips) == "function" then w.UI.UpdateTrips() end
+			local tr = w.UI.trips
+			local row = type(tr) == "table" and type(tr.rows) == "table" and tr.rows[1]
+			if not (row and row.price and row.price:GetText() == w.L["On the house"]) then
+				return "the newest trip's price reads: " .. tostring(row and row.price and row.price:GetText())
+			end
+			return true
+		end })
+
+	-- Settings, Driving: "What riders see about you" with guild rides on the house on; its guild line is drawn as the
+	-- block's last sentence (the row joins its sentences), so the check looks for it as part of a longer text
+	local function drawnPart(text)
+		local root = rawget(_G, "UIParent")
+		if type(root) ~= "table" or type(root.GetChildren) ~= "function" then return nil end
+		local seen = {}
+		local function walk(f, depth)
+			if depth > 30 or seen[f] then return false end
+			seen[f] = true
+			if type(f.GetRegions) == "function" then
+				for _, r in ipairs({ f:GetRegions() }) do
+					local t = type(r.GetText) == "function" and r:GetText()
+					if type(t) == "string" and t:find(text, 1, true) and (type(r.IsVisible) ~= "function" or r:IsVisible()) then return true end
+				end
+			end
+			if type(f.GetChildren) == "function" then
+				for _, ch in ipairs({ f:GetChildren() }) do if walk(ch, depth + 1) then return true end end
+			end
+			return false
+		end
+		return walk(root, 0)
+	end
+	screen({ id = "settings_guild_seen", side = "settings", unfold = true,
+		title = "Settings: Driving, what riders see about you with guild rides on the house on (2.8.2)",
+		need = gate("guild rides on the house (Drive.opts, the tour's settings)", function(W)
+			return type(W.Drive) == "table" and type(W.Drive.opts) == "function" and haveTour("settings")
+		end),
+		run = function(w)
+			local r = runOf("settings")(w)
+			if r ~= true then return r end
+			local o = w.Drive.opts()
+			if type(o) ~= "table" then return "no driving options" end
+			if shotStub(o, "guildHouse", true) == false then return "no shot stub (L.PhotoKit)" end
+			if type(L.PhotoOpenSetting) ~= "function" then return "no L.PhotoOpenSetting" end
+			r = L.PhotoOpenSetting(w.UI, mod(w, "UI.Settings.Panel"), w.L["What riders see about you"])
+			if r ~= true then return r end
+			local line = w.L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."]
+			if drawnPart(line) == false then return "the guild line is not in the privacy block" end
+			return true
+		end })
+
+	for _, v in ipairs({
+		{ "pay_guild", "Landed on a guild ride: nothing to pay, BALLER MODE still offered (2.8.2)", false },
+		{ "pay_guild_baller", "A guild ride with BALLER MODE on: only the +5g tip (2.8.2)", true },
+	}) do
+		screen({ id = v[1], side = "rider", title = v[2],
+			need = gate("guild rides on the house (W.GuildRideWith, the tour's arrived)", function(W) return haveGuild(W) and haveTour("arrived") end),
+			run = function(w)
+				local r = runOf("arrived")(w)
+				if r ~= true then return r end
+				r = guildRide(w, v[3])
+				if r ~= true then return r end
+				local s = screenOf(w, "found")
+				if type(s) ~= "table" then return "no ride screen" end
+				if not (s.pay and s.pay:IsShown()) then return "the pay card is not up" end
+				if not (s.ballerBtn and s.ballerBtn:IsShown()) then return "BALLER MODE is not offered" end
+				for _, b in ipairs(s.tipKeys or {}) do
+					if b:IsShown() then return "a tip key shows on a ride with no fare" end
+				end
+				local sub = s.pay.sub and s.pay.sub:GetText() or ""
+				if not sub:find(w.L["On the house (guild)"], 1, true) then return "the pay card's line reads: " .. sub end
+				local big = s.pay.big and s.pay.big:GetText()
+				local wantBig = v[3] and w.Money(w.BALLER_TIP or 50000) or w.L["Nothing to pay"]
+				if big ~= wantBig then return "the pay card's amount reads: " .. tostring(big) end
+				return true
+			end })
+	end
+end
+
+---------------------------------------------------------------------------
 -- tests/layout/stow_screens.lua: Stowaways (2.7.0: stow_shelf, stow_stage_lift, stow_stage_address, stow_payoff,
 -- stow_list). The day's spots, what is picked up and the drivers are shot stubs; the game pages show the demo creature,
 -- which is never saved.
@@ -4518,6 +4743,44 @@ for _, sc in ipairs({
 			if r ~= true then return r end
 			if shotStub(w.db, "homeMapHidden", sc[2] or nil) == false then return "no shot stub (L.PhotoKit)" end
 			refreshUI(w)
+			return true
+		end,
+		hide = function()
+			local b = tourScreen("home")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/helper_elsewhere_screens.lua: 2.8.2, the phone's signal tip while the Wuber Helper's list is for another
+-- realm type or side (W.HelperStatus "elsewhere", W.HelperElsewhere)
+---------------------------------------------------------------------------
+
+for _, sc in ipairs({
+	{ "home_helper_elsewhere", "Rider home, signal tip: the Wuber Helper's list is for another realm type",
+		{ held = { { rs = "EU-PvP", fac = "A" } }, rs = "EU-PvE", fac = "A" } },
+	{ "home_helper_elsewhere_unknown", "Rider home, signal tip: two Wuber Helper lists, this character's realm type not known",
+		{ held = { { rs = "EU-PvE", fac = "A" }, { rs = "EU-PvP", fac = "A" } }, rs = nil, fac = "A" } },
+}) do
+	screen({ id = sc[1], side = "rider", unfold = false, title = sc[2],
+		need = gate("the signal tip for a Helper list kept for another realm type (W.HelperElsewhere, the tour's home)", function(W)
+			return type(W.HelperStatus) == "function" and type(W.HelperElsewhere) == "function" and haveTour("home")
+		end),
+		run = function(w)
+			local r = runOf("home")(w)
+			if r ~= true then return r end
+			if shotStub(w, "HelperStatus", function() return "elsewhere" end) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(w, "HelperElsewhere", function() return sc[3] end)
+			if type(w.UI.UpdateStatusBar) == "function" then pcall(w.UI.UpdateStatusBar) end
+			local ph = type(w.UI.state) == "table" and w.UI.state.phone
+			local sig = type(ph) == "table" and ph.signal
+			if not (type(sig) == "table" and type(sig.wuberTip) == "table") then return "the phone's signal bars have no tip" end
+			if not (type(w.Theme) == "table" and type(w.Theme.RefreshTip) == "function") then return "no W.Theme.RefreshTip" end
+			sig.wuberTipShown = true
+			w.Theme.RefreshTip(sig)
+			if type(w.Theme.TipOwner) == "function" and w.Theme.TipOwner() ~= sig then return "the signal tip did not show" end
+			local t = K.tour()
+			if t then t.tip = sig end
 			return true
 		end,
 		hide = function()

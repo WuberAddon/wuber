@@ -31,7 +31,7 @@ return {
 	{ file = "Drive/Service.lua", has = "local real = DR.WhoIs(key)", why = "DR.WhoShown's own switch-off answer" },
 	{ file = "Drive/Service.lua", has = "parts[#parts + 1] = DR.WhoIs(myKey())", why = "my own name" },
 	{ file = "UI/Kit.lua", has = "or W.Short(v.driver)", why = "a placeholder word (a driver) when the ride has no driver name; no name" },
-	{ file = "Core/Runtime.lua", has = "return swapWord(swapWord(service", why = "W.ShowService swaps the name inside a service text for the alias; it only runs while names are hidden" },
+	{ file = "Core/Runtime.lua", has = "local full, short = W.Full(name), W.Short(name)", why = "W.ShowService swaps the name inside a service text for the alias; it only runs while names are hidden" },
 	{ file = "Net/Rides.lua", has = "r.payee, r.payto = payee, W.Short(payee)", why = "the name saved with the ride" },
 	{ file = "UI/Rider/Ride.lua", has = "or W.Short(W.L[\"Someone\"])", why = "a placeholder word, not a name" },
 	{ file = "UI/Rider/Trips.lua", has = "or W.Short(W.L[\"a driver\"])", why = "a placeholder word, not a name" },

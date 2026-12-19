@@ -1114,7 +1114,7 @@ end
 local function ballerPlace(h, plate, key)
 	local lift = P.StackBottom(key, "shades")
 	if h.lift == lift and h.plate == plate then return false end
-	h:ClearAllPoints()
+	-- (its one anchor is BOTTOM: SetPoint moves it; ballerTryUnit clears a reused holder's points first)
 	h:SetSize(BALLER_SIZE, BALLER_SIZE)
 	h:SetPoint("BOTTOM", plate, "TOP", 0, lift)
 	h.lift = lift
@@ -1193,8 +1193,7 @@ local function placeSelfShades()
 	if h.lastK ~= k or h.lastUp ~= up then
 		h.lastK, h.lastUp = k, up
 		call(h, "SetScale", k)
-		h:ClearAllPoints()
-		h:SetPoint("BOTTOM", UIParent, "CENTER", 0, up)
+		h:SetPoint("BOTTOM", UIParent, "CENTER", 0, up) -- (its only anchor: SetPoint moves it)
 	end
 end
 

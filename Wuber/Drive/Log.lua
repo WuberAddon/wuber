@@ -8,7 +8,8 @@
 --   median, so one slow ride does not move it),
 --   DR.CountAuto, DR.CountWrong, DR.AutoRecord, DR.AutoRecordText,
 --   DR.CountRide (a full fare from a rider who left the group a moment ago: Drive.Queue's applyPaid),
---   DR.LogRating, DR.RatingSummary, DR.MedalStats, DR.LogThankYou, DR.HearThank, DR.RecentThanks
+--   DR.LogRating, DR.RatingSummary, DR.MedalStats, DR.LogThankYou, DR.HearThank, DR.RecentThanks,
+--   DR.RidesEdits (2.8.2: how many rides lines were rewritten in place, for Core.Wrapped's memory)
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -46,7 +47,7 @@
 -- the whole crew), kept from DRIVE_PAID and DRIVE_STATE (A's Apply never touches them).
 
 local ADDON, W = ...
-local Mod = W.Module("Drive.Log", {})
+W.Module("Drive.Log", {})
 W.Drive = W.Drive or {}
 local DR = W.Drive
 
@@ -208,6 +209,48 @@ function DR.LogRide(copper, name, how, price)
 	changed()
 	if copper > 0 and W.CheckMilestones then W.Safe("milestones", W.CheckMilestones) end
 end
+
+-- (2.8.2) A guild ride on the house (c.guildHouse, "Guild rides on the house"): ONE rides line for the whole ride,
+-- "time,copper,name,dest,g,0" (how g: a guild ride, the fare 0, so all gold on it is a tip). Written with 0g when
+-- the rider lands; a trade on the ride (a tip, BALLER MODE's +5g) rewrites that line's gold instead of adding a
+-- second ride. The lifetime and session ride counts take the ride once. Returns whether it wrote.
+local GUILD_LOOK = 200 -- how far back the line is looked for when a tip comes (a busy shift writes far fewer)
+local ridesEdits = 0 -- (lines rewritten in place: the log's length and ends stay, Core.Wrapped's memory asks this)
+function DR.RidesEdits() return ridesEdits end
+local function logGuildRide(c, copper)
+	local l = log()
+	if not l or type(c) ~= "table" then return false end
+	copper = copperOf(copper)
+	local old = type(c.guildLine) == "string" and c.guildLine or nil
+	local at, was = nil, 0
+	if old then
+		for i = #l.rides, math.max(1, #l.rides - GUILD_LOOK), -1 do
+			if l.rides[i] == old then at = i break end
+		end
+		was = at and (tonumber(old:match("^%d+,(%d+),")) or 0) or 0
+	end
+	local line
+	if at then
+		line = old:gsub("^(%d+),%d+,", "%1," .. (was + copper) .. ",", 1)
+		l.rides[at] = line
+		ridesEdits = ridesEdits + 1
+	else
+		line = table.concat({ now(), copper, field(c.name, 40), field(destNow(), 40), "g", 0 }, ",")
+		push(l.rides, line, MAX_LINES.rides)
+	end
+	c.guildLine = line
+	if not c.guildCounted then
+		c.guildCounted = true
+		local cashier = c.cashier and W.Key(c.cashier)
+		local me = W.Key(W.Me())
+		local st = stats()
+		if st and (cashier == nil or cashier == me) then st.rides = st.rides + 1 end
+		if DR.session then DR.session.rides = (tonumber(DR.session.rides) or 0) + 1 end
+	end
+	changed()
+	return true
+end
+DR.LogGuildRide = logGuildRide
 
 function DR.LogTeamRide(copper, name, cashierKey, payeeKey)
 	local l = log()
@@ -582,6 +625,8 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how, price)
 	end
 	if theirs then
 		DR.LogTeamRide(copper > 0 and copper or copperOf(price), (c and c.name) or name, payee, payee)
+	elseif mine and c and c.guildHouse and not byHand then
+		logGuildRide(c, copper) -- (2.8.2) a tip on a guild ride: the ride's one line, its gold raised
 	elseif mine then
 		DR.LogRide(copper, (c and c.name) or name, byHand and "m" or "t", price)
 	else
@@ -594,7 +639,7 @@ end)
 -- "paid"), when Drive.Queue counts it in the session (DR.CountRide)
 local counted = setmetatable({}, { __mode = "k" })
 local function countRide(c)
-	if type(c) ~= "table" or counted[c] or c.crewRide or locked() then return end
+	if type(c) ~= "table" or counted[c] or c.crewRide or c.guildCounted or locked() then return end -- (2.8.2: counted when it landed)
 	counted[c] = true
 	local me = W.Key(W.Me())
 	local cashier = c.cashier and W.Key(c.cashier)
@@ -605,6 +650,13 @@ local function countRide(c)
 	changed()
 end
 function DR.CountRide(c) countRide(c) end
+-- (2.8.2) a guild ride on the house is finished when its rider lands (summoned here, not walked): its 0g line
+W.Listen("DRIVE_STATE", function(c)
+	if type(c) ~= "table" or not c.guildHouse or c.guildLine or c.crewRide or locked() then return end
+	if c.state ~= "arrived" or c.walked or (tonumber(c.tries) or 0) <= 0 then return end
+	logGuildRide(c, 0)
+end)
+
 W.Listen("DRIVE_STATE", function(c, was)
 	if type(c) ~= "table" then return end
 	-- the same row back below paid is a new ride (a repeat rider): it counts again
@@ -821,6 +873,7 @@ local function eachRide(list, since, fn)
 end
 
 local function tipOf(copper, parts)
+	if parts[3] == "g" then return copper end -- (2.8.2) a guild ride on the house: any gold on it is a tip
 	local price = tonumber(parts[4] or "")
 	if not price or price <= 0 then return 0 end
 	return math.max(0, copper - price)
@@ -1370,6 +1423,7 @@ function DR.RecentRides(name, limit)
 		ride.last = x.at
 		if ride.dest == "" then ride.dest = x.dest end
 		if x.price and x.price > 0 then ride.price = math.max(ride.price or 0, x.price) end
+		if x.how == "g" then ride.price = ride.price or 0 end -- (2.8.2) a guild ride: the fare is 0, all gold a tip
 		-- gold marked paid by hand, then traded, is the same gold (as the lifetime stats count it)
 		if x.how == "m" then
 			ride.hand, ride.paid = ride.hand + x.copper, ride.paid + x.copper

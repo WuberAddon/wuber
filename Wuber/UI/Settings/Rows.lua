@@ -106,6 +106,8 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Request words"]] = W.L["keywords whisper words"],
 	[W.L["How whispers leave"]] = W.L["whisper send button chat"],
 	[W.L["Riders who leave without paying"]] = W.L["block blocked tell why unpaid leavers leave paying"],
+	[W.L["Whisper to riders already in a group"]] = W.L["busy group leave whisper again wuber users only nobody everyone"], -- (2.8.2)
+	[W.L["Whisper about paying by mail"]] = W.L["mail pay owe whisper wuber users only nobody everyone"], -- (2.8.2)
 	[W.L["Key for the big button"]] = W.L["keybind hotkey binding key"],
 	[W.L["Big button size"]] = W.L["scale size bigger smaller fit window"],
 	[W.L["Lock the big button"]] = W.L["lock big button position move reset middle centre center place"],
@@ -218,12 +220,33 @@ local function row(parent, y, label, desc, tip, height, textW, more)
 	elseif tonumber(height) and height > 50 then
 		room = height - 54
 	end
+	-- (2.8.2 review) a switch row whose name has a word wider than the room beside the switch (a long German compound:
+	-- the game breaks Latin words only at spaces) gets its switch under the words instead, so the name has the whole width
+	-- and is never cut. English and every row whose words fit are laid out as before.
+	local under
+	if o.right == "switch" and not room then
+		local roomW = INNER - (T.ROW.pad + 4) - (44 + T.ROW.gap) - T.ROW.pad
+		for word in tostring(label or ""):gmatch("%S+") do
+			if (N(T.MeasureText(word, T.ROW.title, "bold")) or 0) * 1.08 > roomW then
+				under = { on = o.on, onChange = o.onChange }
+				o.right, o.on, o.onChange, room = nil, nil, nil, 26
+				break
+			end
+		end
+	end
 	if room then
 		o.below = CreateFrame("Frame", nil, parent)
 		o.below:SetSize(INNER - 28, room)
 	end
 	local r = g:Row(o)
 	r.label, r.desc = r.title, r.value or r.sub
+	if under then
+		-- the switch under the words, at their left (the row's tooltip on it too)
+		r.switch = T.Toggle(o.below, under.on, function(on, t) if under.onChange then under.onChange(on, t) end end)
+		r.switch:SetPoint("LEFT", o.below, "LEFT", 0, 0)
+		r.switch.row = r
+		T.Tip(r.switch, label, tip)
+	end
 	g:Layout()
 	local h = N(r:GetHeight()) or 44
 	g.nextY = y + h
@@ -240,6 +263,9 @@ local function grow(r, extra)
 	r.group.nextY = r.group.nextY + extra
 	return extra
 end
+
+-- the height of a segmented control (30 unless its pills stacked)
+local function segHeight(seg) return N(seg:GetHeight()) or 30 end
 
 -- (quick wins) a quiet line of plain text under a switch's own words, inside the switch's row (the same card, no divider
 -- between, no control). It wraps and the row grows; ctl is the switch (st.controls[...]), y the y under its row.
@@ -814,6 +840,15 @@ local function sliderRow(parent, y, key, label, desc, tip, sopts, action)
 	local bw = action and (action.width or 60) or 0
 	local slW = action and (INNER - 28 - bw - 10) or (INNER - 28)
 	if action then y = y + grow(r, 4) end
+	-- (2.8.2 review) the value at the right is as wide as the widest value it can show ("3 Seelensplitter"), at least 60
+	if type(sopts.format) == "function" and not sopts.labelW then
+		local lw, lo, hi = 60, N(sopts.min) or 0, N(sopts.max) or 1
+		for _, v in ipairs({ lo, lo + (N(sopts.step) or 1), hi }) do
+			local okF, s = pcall(sopts.format, math.min(v, hi))
+			lw = math.max(lw, math.ceil((N(T.MeasureText(tostring(okF and s or ""), "sub", "bold")) or 0) * 1.1) + 4)
+		end
+		sopts.labelW = math.min(lw, math.floor(slW / 2))
+	end
 	local sl = T.Slider(r, slW, sopts)
 	sl.holder:SetPoint("LEFT", r.below, "LEFT", 0, 0)
 	T.Tip(sl, label, tip)
@@ -868,7 +903,9 @@ local LISTWORDS = W.LWords(function() return {
 		other = W.L["the spam filter refused it"],
 	},
 	seenName = W.L["What riders see about you"],
-	seenText = W.L["While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, which Wuber version you use, and, with List me on, your name in the next release's starter list. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off \"List me in Wuber's starter list\", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of \"Seen in the last 48 hours\" on their screen."],
+	seenText = W.L["While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, which Wuber version you use, and, with List me on, your name in the next release's starter list. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off \"List me in Wuber's starter list\", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of \"Seen in the last 48 hours\" on their screen."]
+		-- (2.8.2) the beacon's guild flag (D field 31): its own line, so the long text above keeps its translations
+		.. " " .. W.L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."],
 	showName = W.L["Show drivers' notes"],
 	showDesc = W.L["The short line a driver adds under their place."],
 	showTip = W.L["On: a driver's note shows on their row, in its tooltip and on the Confirm card. Off: no notes are shown. Hiding a driver hides their note too. Drivers set their own notes; Wuber can't check them."],
@@ -1396,6 +1433,29 @@ local function buildDriving(drive, dy)
 	dy = Mod.markYouDecide(lr, dy) -- (2.8.0)
 	st.controls["drive.leavers"] = lseg
 
+	-- (2.8.2) who gets the "already in a group" whisper and the "you can still pay by mail" whisper: Everyone (as
+	-- before), Wuber users only (Drive.Book's DR.HasWuber), Nobody. Only the whisper changes, never the ride or the payment.
+	local function whisperChoice(key, ctlKey, label, desc, tip)
+		local wr
+		wr, dy = row(drive, dy, label, desc, tip, 84)
+		local wseg = Mod.segmented(wr, {
+			{ value = "all", label = W.L["Everyone"], tip = tip },
+			{ value = "wuber", label = W.L["Wuber users only"], tip = tip },
+			{ value = "none", label = W.L["Nobody"], tip = tip },
+		}, DR().WhisperChoice and DR().WhisperChoice(key) or "all", function(v) setOpt(key, v) end, INNER - 12, 30, { byLabel = true, pad = 6, stackIfTight = true })
+		-- (a language whose three words do not fit side by side stacks them: the words stay whole)
+		local wh = segHeight(wseg)
+		if wh > 30 then dy = dy + grow(wr, wh - 30) end
+		wseg:SetPoint("BOTTOMLEFT", wr, "BOTTOMLEFT", 6, 12)
+		st.controls[ctlKey] = wseg
+	end
+	local busyTip = W.L["Everyone: any rider who asks while you cannot invite them. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."]
+	local mailTip = W.L["Everyone: any rider who left owing. Wuber users only: only riders Wuber knows run Wuber. Nobody: that whisper is never offered."]
+	whisperChoice("busyWhisper", "drive.busyWhisper", W.L["Whisper to riders already in a group"],
+		W.L["Who is told to leave their group and whisper you again."], busyTip)
+	whisperChoice("mailWhisper", "drive.mailWhisper", W.L["Whisper about paying by mail"],
+		W.L["Who is told they can still pay by mail. What riders owe and the mail list stay as they are."], mailTip)
+
 	if W.SCROLL_HOP_ON == true then
 		dy = toggleRow(drive, dy, "drive.allowScrollHop", W.L["Allow Scroll of Liminal Passage hops"],
 			W.L["Let Mages with Wuber book a resting scroll hop to you."], -- row desc (T.Para)
@@ -1556,7 +1616,7 @@ local function buildDriving2(drive, dy)
 		end
 		btnChanged()
 	end, INNER - 16, 30, { byLabel = true, pad = 3, stackIfTight = true })
-	local oh = N(oseg:GetHeight()) or 30
+	local oh = segHeight(oseg)
 	if oh > 30 then dy = dy + grow(orow, oh - 30) end
 	oseg:SetPoint("BOTTOMLEFT", orow, "BOTTOMLEFT", 8, 12)
 	st.controls["drive.onScreen"] = oseg
@@ -1935,6 +1995,9 @@ local function syncUpdates()
 	if st.about then st.about:SetText(aboutText()) end
 end
 
+-- (2.8.2) the saved keys of the two whisper choices (sync8; one table, not one per sync)
+local WHISPER_KEYS = { "busyWhisper", "mailWhisper" }
+
 local function sync8()
 	local c = st.controls or {}
 	for _, key in ipairs({ "flightOffers", "tips", "ridersWaiting", "drive.showPass",
@@ -1962,6 +2025,14 @@ local function sync8()
 		local ko = dopts()
 		local kv = ko.kickAfter == false and "off" or (ko.kickNow == true and "now" or "full")
 		if kseg.value ~= kv then kseg:SetValue(kv) end
+	end
+	-- (2.8.2) the two whisper choices (Everyone / Wuber users only / Nobody)
+	for _, key in ipairs(WHISPER_KEYS) do
+		local ws = c["drive." .. key]
+		if ws and ws.SetValue and DR().WhisperChoice then
+			local v = DR().WhisperChoice(key)
+			if ws.value ~= v then ws:SetValue(v) end
+		end
 	end
 	local fw = c.foldWide
 	if fw then

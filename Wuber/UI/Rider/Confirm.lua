@@ -782,6 +782,13 @@ local function buildConfirm(body)
 			pb:ClearAllPoints()
 			pb:SetPoint("CENTER", card.avatar, "BOTTOMRIGHT", -2, 2)
 		end
+		-- (2.8.2) a driver whose guild rides are on the house, and we are in that guild: no fare in the price's place (the
+		-- big gold slot is a fare's size); the pay line under the driver says "On the house (guild)" and wraps. The price
+		-- first, so the headline leaves it room
+		local guildRide = type(W.GuildRideWith) == "function" and W.GuildRideWith(d) == true
+		card.price:SetText(guildRide and "" or money(d.price))
+		local pw = N(card.price:GetStringWidth()) or 0
+		card.headline:SetWidth(math.max(120, INNER - math.max(92, math.ceil(pw) + 12)))
 		card.headline:SetText(W.Lf("Summon to %s", W.PlaceLabel(d.dest)))
 		-- (language rounds) by the second line's real height (its size plus the gap between lines): a fixed 14 left the
 		-- second line of "Nach Undercity beschwören" under the card below
@@ -793,8 +800,8 @@ local function buildConfirm(body)
 			local px = card.headline.wuberPx or "title"
 			s.headExtra = card.headline.wuberWrapped and math.ceil(T.DrawnSize(px) + T.Spacing(px)) or 0
 		end
-		card.price:SetText(money(d.price))
-		local total = (N(d.price) or 0) + UI.TipFor(N(d.price) or 0, UI.TipPct())
+		-- (2.8.2) a driver whose guild rides are on the house, and we are in that guild: no fare shown, none to tip on
+		local total = guildRide and 0 or ((N(d.price) or 0) + UI.TipFor(N(d.price) or 0, UI.TipPct()))
 		local line, tip
 		if adv then line, tip = s.savings(d, total) end
 		s.savedTip = tip
@@ -846,6 +853,8 @@ local function buildConfirm(body)
 		end
 		-- a held raincheck for this crew
 		local rcId, cover = raincheckFor(d)
+		-- (2.8.2) a guild ride on the house takes no raincheck (the driver's book skips it): none offered
+		if type(W.GuildRideWith) == "function" and W.GuildRideWith(d) == true then rcId, cover = nil, nil end
 		s.rcId, s.rcCover = rcId, cover
 		local useRc = rcId and raincheckWanted()
 		if rcId then
@@ -884,7 +893,9 @@ local function buildConfirm(body)
 		if useRc then due = math.max(0, due - cover) end
 		local payText = adv and W.Lf("Trade %s after you arrive", money(d.price))
 			or W.Lf("Pay %s by trade when you land. Nothing up front.", money(d.price))
-		if useRc then
+		if guildRide then
+			payText = W.L["On the house (guild): nothing to pay, no trade."]
+		elseif useRc then
 			if due > 0 then
 				payText = W.Lf("Raincheck covers %s · trade %s after", money(math.min(cover, N(d.price) or 0)), money(due))
 			else
@@ -911,11 +922,12 @@ local function buildConfirm(body)
 			s.request:SetLabel(BLOCK_TEXT[why] or W.L["Can't request"])
 			s.request:SetActive(false)
 		else
-			local label = W.Lf("Request summon · %s", money(d.price))
+			local fareWords = guildRide and W.L["On the house"] or money(d.price) -- (2.8.2: a guild ride)
+			local label = W.Lf("Request summon · %s", fareWords)
 			if inCombat() then
-				label = W.Lf("Request summon · %s (in combat: no whisper)", money(d.price))
+				label = W.Lf("Request summon · %s (in combat: no whisper)", fareWords)
 			elseif d.state == "busy" then
-				label = W.Lf("Request summon · %s (busy)", money(d.price))
+				label = W.Lf("Request summon · %s (busy)", fareWords)
 			end
 			local small = inCombat()
 			if s.request.small ~= small then

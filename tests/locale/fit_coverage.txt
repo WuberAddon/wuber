@@ -2,7 +2,7 @@
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
 # WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 4290 keys in all.
-count	1838
+count	1830
 drawn	"Did someone order a spark?"
 drawn	"Going my way?"
 drawn	"Zap! Going up!"
@@ -224,6 +224,7 @@ drawn	Auto-accept my driver's invite
 drawn	BALLER MODE
 drawn	BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades.
 drawn	BALLER MODE shades over head
+drawn	BALLER shades last 3 days, show over your own head, and every Wuber player near you sees them.
 drawn	Back
 drawn	Badge: %s · advert %s
 drawn	Best for your level
@@ -260,6 +261,7 @@ drawn	Casters %d%%, clickers %d%%.
 drawn	Casters' part
 drawn	Change
 drawn	Change Mage
+drawn	Change it in the Helper, then type /reload.
 drawn	Change price limit
 drawn	Change this any time in Settings (Advanced): %s
 drawn	Change this any time in Settings: %s
@@ -326,6 +328,7 @@ drawn	Driver open now
 drawn	Driver sounds
 drawn	Drivers can block riders who don't pay.
 drawn	Drivers can show a two-word passphrase, so you know you've got the right Warlock.
+drawn	Drivers get alerts in battlegrounds, guild rides on the house, whisper choices and a way to dismiss false leads.
 drawn	Drivers on the world map
 drawn	Drivers online
 drawn	Drivers set their own price and note. Wuber can't check them.
@@ -349,6 +352,7 @@ drawn	End ride
 drawn	Equal
 drawn	Every Wuber user on your realm and faction sees this while you are open.
 drawn	Every setting, and Wuber's extra tools.
+drawn	Everyone
 drawn	Exit the game completely and start it again once: this update adds new files.
 drawn	Explore
 drawn	Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time.
@@ -407,6 +411,8 @@ drawn	Greeting
 drawn	Grimble whispers you: 'Summon to Gadgetzan please!' Invite Grimble for you?
 drawn	Group Finder (preview)
 drawn	Group size
+drawn	Guild rides on the house
+drawn	Guildie: on the house
 drawn	Happy to click for Warlocks?
 drawn	Has had its thumb out since the very first summon. Not fussy where to.
 drawn	Heard by riders: %d asked in the last 10 minutes
@@ -541,6 +547,7 @@ drawn	No, I'll invite myself
 drawn	No, I'll invite them myself
 drawn	No, answer anyway at my price
 drawn	No, only summon requests
+drawn	Nobody
 drawn	Nobody by that name.
 drawn	Nobody could take it right now
 drawn	Nobody in your group can invite. Make yourself group leader.
@@ -549,6 +556,7 @@ drawn	Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me.
 drawn	Nobody to wait for
 drawn	None set
 drawn	Normal
+drawn	Not a ride request: their same words stay hidden until you reload
 drawn	Not a rider (a helper)
 drawn	Not known
 drawn	Not listed
@@ -568,6 +576,9 @@ drawn	Offer
 drawn	Offer a ride when your next quest step is near an open driver.
 drawn	Offers below my price: %s
 drawn	On %s
+drawn	On the house
+drawn	On the house (guild)
+drawn	On the house (guild): nothing to pay, no trade.
 drawn	On your own
 drawn	On your own: fly to %s, %s, then ride at least %s.
 drawn	On your own: fly to %s, about %s, then ride at least %s.
@@ -581,6 +592,7 @@ drawn	One summon at no charge, up to %s.
 drawn	Only in Wuber
 drawn	Only the player you just whispered from "Heard in chat", once, for 5 minutes.
 drawn	Only you and your own windows see notes. Never the rider.
+drawn	Oops, false lead
 drawn	Open
 drawn	Open - waiting for riders
 drawn	Open a flight map here once and Wuber can compare flying with a summon.
@@ -621,6 +633,7 @@ drawn	Pay your helpers by trade.
 drawn	People in your group now. Warlocks summon and click; anyone else clicks the portal.
 drawn	Pick a customer on the left: their note, rides and Gifted stamp show here.
 drawn	Pick it up
+drawn	Pick your realm type in Settings, or change it in the Helper.
 drawn	Picked up!
 drawn	Pictures
 drawn	Pin %s
@@ -690,6 +703,7 @@ drawn	Riders can see you
 drawn	Riders can't see you
 drawn	Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail.
 drawn	Riders find you on the map and in chat. Wuber invites them, whispers and reads the trade: you press one big button.
+drawn	Riders from your own guild pay nothing. Everyone else pays your normal price.
 drawn	Riders see "Group full"
 drawn	Riders see you as busy
 drawn	Riders see you as paused
@@ -929,12 +943,14 @@ drawn	What's new in Wuber 2.6
 drawn	What's new in Wuber 2.7
 drawn	What's new in Wuber 2.8
 drawn	What's new in Wuber 2.8.1
+drawn	What's new in Wuber 2.8.2
 drawn	When riders wait
 drawn	When the summon window shows, accept it.
 drawn	Where I stand
 drawn	Where to get Wuber
 drawn	Where to?
 drawn	While you are open as a driver, every Wuber user on your realm and faction can see: your character's name and service name, that you are online, the place you stand in and where on its map, your price, whether you are free, busy or paused, how many are waiting and whether your group is full, who summons for you when that is another character, your PvP danger warning while there is one, your badge, your average summon time and summon count, your note, which Wuber version you use, and, with List me on, your name in the next release's starter list. While you are closed, your Wuber sends nothing about you. Riders who heard you in the last 14 days remember your name and the place you were at, so they can ask you again. Their Wuber also passes your name to other Wuber users so those can ask whether you are open (they see you only if you answer): for 30 minutes after it last heard you and, unless you turn off "List me in Wuber's starter list", for 24 hours (a Wuber founder's for 30 days). That switch also keeps the place (never your name) out of "Seen in the last 48 hours" on their screen.
+drawn	While you are open with "Guild rides on the house" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild.
 drawn	While you quest, Wuber offers a ride when a driver is open near your next step.
 drawn	Whisper %s
 drawn	Whisper back to public requests
@@ -942,6 +958,8 @@ drawn	Whisper back: %s
 drawn	Whisper my driver a thank-you after I pay
 drawn	Whispers and Wuber app requests.
 drawn	Whispers are the backup, so a driver may show a few seconds late. A driver's price comes only from that driver's own character.
+drawn	Who is told they can still pay by mail. What riders owe and the mail list stay as they are.
+drawn	Who is told to leave their group and whisper you again.
 drawn	Whoever clicks first
 drawn	Why can't I see anyone?
 drawn	Wick takes your summon and runs off without paying. What now?
@@ -956,7 +974,10 @@ drawn	Worth it at your rate
 drawn	Wuber %s · summons on demand · no website, no server. /wuber opens this app.
 drawn	Wuber Eats and its gnome courier: Order water or Order food from a Mage.
 drawn	Wuber Eats has a gnome courier: press Order water or Order food, and a Mage brings it to you.
+drawn	Wuber Eats now works in Simple mode too, and Mages who are Away are paused.
 drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee.
+drawn	Wuber Helper is running, but its list is for %s, and Wuber doesn't know this character's realm type yet.
+drawn	Wuber Helper is running, but its list is for %s; this character is %s.
 drawn	Wuber can show the %d you lack and who summons there.
 drawn	Wuber channel (optional)
 drawn	Wuber driver
@@ -973,6 +994,7 @@ drawn	Wuber now asks your guild and group, in hidden messages, which drivers the
 drawn	Wuber only says yes when it has heard proof.
 drawn	Wuber picks the best open driver.
 drawn	Wuber summons to %s
+drawn	Wuber users only
 drawn	Wuber whispers it to your rider without your click, 25 seconds after they land, once per ride.
 drawn	Wuber whispers it to your rider without your click, when you start their summon.
 drawn	Wuber whispers it without your click to a rider without the app who is first in your line and has waited 10 seconds, once per ride.

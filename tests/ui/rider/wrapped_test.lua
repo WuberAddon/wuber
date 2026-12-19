@@ -255,3 +255,22 @@ test("ui.rider.wrapped: R5/R6 Russian plural for new places and translated Share
 	ok(not line:find(" summons", 1, true), "R6: ShareText is translated (no ' summons'): " .. tostring(line))
 	T.clean(w)
 end)
+
+-- (2.8.2 check) a month of only driving: the rider slides said "A few minutes" saved and "Lots of drivers" for a month
+-- with no ride at all. Only the slides that are true for it show: the month, the driver's slide and the summary.
+test("ui.rider.wrapped: a month of only driving shows no rider slides with words that are not true", function()
+	local w, r, W = setup(3, 0)
+	local Mod = W.Mod("UI.Rider.Wrapped")
+	local slides = Mod.Slides({ year = 2026, month = 10, name = "October", rides = 0, places = 0, saved = 0, flightSaved = 0,
+		newPlaces = {}, streak = 0, tier = 0, driver = { rides = 4, gold = 20000, bestHour = 20, helpers = 0, riders = 3 } })
+	local kickers = {}
+	for _, s in ipairs(slides) do
+		kickers[#kickers + 1] = tostring(s.kicker)
+		eq(s.big == "A few minutes", false, "no time saved claimed: " .. tostring(s.kicker))
+		eq(s.big == "Lots of drivers", false, "no favourite driver claimed: " .. tostring(s.kicker))
+	end
+	eq(table.concat(kickers, " / "), "Your October in Azeroth / Behind the portal / October in short", "the slides")
+	-- a month with rides keeps all of them
+	eq(#Mod.Slides({ name = "October", rides = 3, places = 2, saved = 600, newPlaces = {}, streak = 0, tier = 0 }), 5, "a month of rides: five slides")
+	T.clean(w)
+end)

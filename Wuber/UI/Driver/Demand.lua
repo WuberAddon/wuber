@@ -93,10 +93,17 @@ local function age(e)
 	return W.Ago(math.max(0, at))
 end
 
-local function Here(place)
+-- (2.8.2) where the driver stands, asked once for a whole refresh (false: nowhere known)
+local function hereName()
 	local here = type(W.DestHere) == "function" and call(W.DestHere) or nil
 	if type(here) == "table" then here = here.name end
-	here = S(here)
+	return S(here) or false
+end
+
+-- at: the answer of hereName() when the caller already has it (every row of one refresh), else asked here
+local function Here(place, at)
+	local here = at
+	if here == nil then here = hereName() end
 	if not here or not place then return false end
 	if type(W.SamePlace) == "function" then return call(W.SamePlace, here, place) == true end
 	return here:lower() == place:lower()
@@ -149,16 +156,31 @@ local function placeRow(parent, w)
 	end)
 	r:EnableMouse(true)
 	T.Tip(r, function() return r.e and W.PlaceLabel(r.e.place) or W.L["Wanted"] end, function()
-		return W.L["Riders pinned a bounty for this place: nobody summons there right now. A bounty is a wish, not a payment: they still pay your fare."]
+		-- (the full line under the place is read here too, for a place or a range the row has to shrink)
+		local line = r.e and (detail(r.e) .. "\n") or ""
+		return line .. W.L["Riders pinned a bounty for this place: nobody summons there right now. A bounty is a wish, not a payment: they still pay your fare."]
 	end)
-	function r.Set(self, e)
+	-- (2.8.2) what each part holds is written when it differs from what it holds (the words, the font set, the
+	-- theme); a row whose place, line and "here" are the same as last time is left alone. at: hereName() of this refresh.
+	function r.Set(self, e, at)
 		self.e = e
-		self.place:SetText(W.PlaceLabel(e.place)) -- (display only: self.e.place keeps the English name)
-		self.sub:SetText(detail(e))
-		local here = Here(e.place)
-		self.serve:SetStyle(here and "primary" or "dark")
-		self.serve:SetActive(here)
-		self.coin:SetVertexColor(T.RGB(here and "glow" or "muted"))
+		local placeText = W.PlaceLabel(e.place) -- (display only: self.e.place keeps the English name)
+		local subText = detail(e)
+		local here = Here(e.place, at)
+		local theme, poppins, size = T.activeTheme or T.ThemeId(), T.poppins, T.DrawnSize("caption")
+		local was = self.drawn
+		if not was then was = {} self.drawn = was end
+		local font = was.theme ~= theme or was.poppins ~= poppins or was.size ~= size
+			or was.pb ~= self.place.wuberBase or was.sb ~= self.sub.wuberBase
+		if font or was.placeText ~= placeText or was.pt ~= self.place.wuberText then self.place:SetText(placeText) end
+		if font or was.subText ~= subText or was.st ~= self.sub.wuberText then self.sub:SetText(subText) end
+		if font or was.here ~= here then
+			self.serve:SetStyle(here and "primary" or "dark")
+			self.serve:SetActive(here)
+			self.coin:SetVertexColor(T.RGB(here and "glow" or "muted"))
+		end
+		was.theme, was.poppins, was.size, was.pb, was.sb = theme, poppins, size, self.place.wuberBase, self.sub.wuberBase
+		was.placeText, was.subText, was.here, was.pt, was.st = placeText, subText, here, self.place.wuberText, self.sub.wuberText
 	end
 	return r
 end
@@ -184,6 +206,7 @@ local function drawLine(v, y)
 		b.text = T.Text(b, "sub", "white", "LEFT", "medium")
 		b.text:SetPoint("LEFT", b, "LEFT", 32, 0)
 		b.text:SetPoint("RIGHT", b, "RIGHT", -26, 0)
+		T.FitOrWrap(b.text) -- (one line while a smaller size holds the place and the count, else two)
 		b.chev = T.Icon(b, "back", 9, "muted", "OVERLAY")
 		b.chev:SetPoint("RIGHT", b, "RIGHT", -10, 0)
 		T.Try(b.chev, "SetRotation", math.pi)
@@ -218,11 +241,12 @@ D.screens.demand = function(parent)
 	local b = sh.body
 	s.note = T.Text(b, "caption", "muted", "LEFT", "regular")
 	s.note:SetWidth(320)
-	T.Lines(s.note, 2)
+	T.Lines(s.note, 3) -- (a longer language takes a third line; the sheet is as tall as the lines drawn)
 	s.note:SetText(W.L["A bounty is a wish, not a payment: riders still pay your fare. Wuber never moves gold."])
 	s.update = function()
 		local list = List(MAX_PLACES)
 		local y = 2
+		local at = hereName() -- (2.8.2) once for the rows
 		for i, e in ipairs(list) do
 			local r = s.rows[i]
 			if not r then
@@ -230,13 +254,19 @@ D.screens.demand = function(parent)
 				r.onServe = function() end
 				s.rows[i] = r
 			end
-			r:Set(e)
-			r:ClearAllPoints()
-			r:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -y)
-			r:Show()
+			r:Set(e, at)
+			-- (2.8.2) placed and shown when that changes (these two lines are the only ones that do either)
+			if r.atY ~= y then
+				r.atY = y
+				r:ClearAllPoints()
+				r:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -y)
+			end
+			if r.on ~= true then r.on = true r:Show() end
 			y = y + 64
 		end
-		for i = #list + 1, #s.rows do s.rows[i]:Hide() end
+		for i = #list + 1, #s.rows do
+			if s.rows[i].on ~= false then s.rows[i].on = false s.rows[i]:Hide() end
+		end
 		if #list == 0 then
 			if not s.empty then
 				s.empty = T.Text(b, "sub", "muted", "LEFT", "regular")
@@ -251,7 +281,8 @@ D.screens.demand = function(parent)
 		end
 		s.note:ClearAllPoints()
 		s.note:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -(y + 4))
-		sh:SetSheetHeight(66 + y + 40)
+		local noteH = math.max(28, math.ceil(tonumber(s.note:GetStringHeight()) or 28))
+		sh:SetSheetHeight(66 + y + 12 + noteH)
 	end
 	s.enter = function()
 		sh:SetTitle(W.L["What riders want"], W.L["Places nobody summons to right now"])
@@ -286,22 +317,32 @@ function D.DemandCard(parent, w)
 	function card.Update(self)
 		local list = List(MAX_PLACES)
 		local y = 22
+		local at = hereName() -- (2.8.2) once for the rows
 		for i, e in ipairs(list) do
 			local r = self.rows[i]
 			if not r then
 				r = placeRow(self, w)
 				self.rows[i] = r
 			end
-			r:Set(e)
-			r:ClearAllPoints()
-			r:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -y)
-			r:Show()
+			r:Set(e, at)
+			-- (2.8.2) placed and shown when that changes (these two lines are the only ones that do either)
+			if r.atY ~= y then
+				r.atY = y
+				r:ClearAllPoints()
+				r:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -y)
+			end
+			if r.on ~= true then r.on = true r:Show() end
 			y = y + 60
 		end
-		for i = #list + 1, #self.rows do self.rows[i]:Hide() end
-		setShown(self, #list > 0)
+		for i = #list + 1, #self.rows do
+			if self.rows[i].on ~= false then self.rows[i].on = false self.rows[i]:Hide() end
+		end
+		setShown(self, #list > 0) -- (the console shows and hides the card too: asked every time)
 		if #list == 0 then return 0 end
-		self:SetHeight(y)
+		if self.heightIs ~= y then
+			self.heightIs = y
+			self:SetHeight(y)
+		end
 		return y
 	end
 	card:Hide()

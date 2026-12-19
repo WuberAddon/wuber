@@ -83,10 +83,12 @@ local function buildOffer()
 	f.icon:SetPoint("CENTER", f.disc, "CENTER")
 	f.kicker = T.Text(host, "caption", "glow", "LEFT", "bold")
 	f.kicker:SetPoint("TOPLEFT", f, "TOPLEFT", 74, -20)
+	f.kicker:SetWidth(OFFER_W - 90) -- (2.8.2) the card's room right of the disc: a longer line shrinks to it (T.Fit), never past the card
 	f.kicker:SetText(W.L["Wuber · crew offer"])
 	f.title = T.Text(host, "body", "white", "LEFT", "bold")
 	f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 74, -36)
 	f.title:SetWidth(240)
+	T.FitOrWrap(f.title) -- (2.8.2) a long name in a longer language shrinks a notch first, then takes a second line; the words below follow (UI.CrewOffer)
 	f.text = para(host, "caption", "muted", 296, 3)
 	f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -72)
 	f.yes = T.Pill(host, W.L["Yes"], "primary", 124, 36)
@@ -202,7 +204,11 @@ function UI.CrewOffer(fromName, service, resume)
 		end
 	end
 	offerRow(f)
-	local h = OFFER_H + ((f.text.paraH or 0) > 49 and (f.text.paraH - OFFER_TEXT_ROOM) or 0)
+	-- (2.8.2) a title on two lines moves the words under it down by its line, and the card grows by the same
+	local titleMore = f.title.wuberWrapped and (T.DrawnSize("body") + T.Spacing("body")) or 0
+	f.text:ClearAllPoints()
+	f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -72 - titleMore)
+	local h = OFFER_H + titleMore + ((f.text.paraH or 0) > 49 and (f.text.paraH - OFFER_TEXT_ROOM) or 0)
 	f:SetHeight(h)
 	f.card:SetHeight(h)
 	placeOffer(f)
@@ -814,6 +820,7 @@ local function updateMini()
 	-- the console (and its rows) take the wider measure, centred on the button (anchorMini)
 	local pauseW = math.floor((wdt - 16 - 2 * gap - gw) / 2)
 	local closeW = pauseW
+	local needP, needC = 0, 0 -- (2.8.2) what each foot label needs, kept for when the reply chip widens the console
 	local grow = 0
 	if open then
 		local words1 = f.pause.label
@@ -825,6 +832,7 @@ local function updateMini()
 			return math.ceil(n or N(T.MeasureText(word, size, weight)) or 0) + PILL_H + 2
 		end
 		local pw, cw = need(pauseWord), need(closeWord)
+		needP, needC = pw, cw
 		if math.max(pw, cw) > pauseW then
 			local need = 16 + 2 * gap + gw + pw + cw
 			if need > wdt then
@@ -921,6 +929,7 @@ local function updateMini()
 	local run = type(W.FX) == "table" and type(W.FX.FareRun) == "function" and N(W.FX.FareRun()) or 0
 	local runExtra = run >= 2 and 16 or 0
 	if #list > n and (not room or y + 16 + runExtra + foot <= room) then
+		f.more:SetWidth(wdt - 16) -- (2.8.2) the console's own width, as the rows and the run line
 		f.more:ClearAllPoints()
 		f.more:SetPoint("TOP", f, "TOP", 0, -y)
 		f.more:SetText(W.Lf("+%d more in Wuber's Drive tab", #list - n))
@@ -951,6 +960,11 @@ local function updateMini()
 				wdt = (N(f.baseW) or 300) + grow
 				pauseW = math.floor((wdt - 16 - 2 * gap - gw) / 2)
 				closeW = pauseW
+				if math.max(needP, needC) > pauseW then
+					-- (2.8.2) the longer word keeps the room it needs; the spare is shared
+					local spare = math.floor((wdt - (16 + 2 * gap + gw + needP + needC)) / 2)
+					pauseW, closeW = needP + spare, needC + spare
+				end
 				f.grow = grow
 				anchorMini(f)
 				for i = 1, 4 do f.rows[i]:SetWidth(wdt - 16) end
