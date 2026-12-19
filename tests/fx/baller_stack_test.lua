@@ -359,8 +359,10 @@ test("baller shades: undoing BALLER on a new ride keeps the shades of an earlier
 	ok(RW.BallerAnnounce(), "told to the channel")
 	w:advance(0.5)
 	ok(OW.BallerMarked(TESTCHAR), "the onlooker sees the earlier shades")
-	local c = { name = TESTCHAR, key = DW.Key(TESTCHAR), state = "arrived", price = 5000, paid = 0, at = DW.Now(), source = "wuber", wuberRide = "stk1" }
-	DR.customers[c.key] = c -- (after the wait: the driver drops a stand-in row it has no ride for)
+	-- the driver's row for this ride ("invited": the fake game has no group, and the roster sync drops a row past
+	-- "joined" whose rider is not in it)
+	local c = { name = TESTCHAR, key = DW.Key(TESTCHAR), state = "invited", price = 5000, paid = 0, at = DW.Now(), source = "wuber", wuberRide = "stk1" }
+	DR.customers[c.key] = c
 
 	-- a new ride: BALLER pressed, then undone before the trade
 	setupArrivedRide(rider, BOB, 5000)
@@ -396,7 +398,7 @@ test("baller shades: with Show my BALLER shades off nobody else sees or keeps th
 	local RW, DW, OW = rider.W, driver.W, obs.W
 	local DR = DW.Drive
 	local key = DW.Key(TESTCHAR)
-	local c = { name = TESTCHAR, key = key, state = "arrived", price = 5000, paid = 0, at = DW.Now(), source = "wuber", wuberRide = "stk1" }
+	local c = { name = TESTCHAR, key = key, state = "invited", price = 5000, paid = 0, at = DW.Now(), source = "wuber", wuberRide = "stk1" } -- ("invited": see above)
 	DR.customers[c.key] = c
 	RW.db.ballerShades = false
 
@@ -437,22 +439,22 @@ test("baller shades: combat stops your own shades' ticker; ended or switched off
 	ok(P.BallerSelf() ~= nil, "your shades show")
 	eq(P.BallerSelfTicking(), true, "their ticker runs")
 
-	rider.combat = true
+	rider.player.combat = true
 	rider:fire("PLAYER_REGEN_DISABLED")
 	eq(P.BallerSelf(), nil, "hidden in combat")
 	eq(P.BallerSelfTicking(), false, "combat stops the ticker")
-	rider.combat = false
+	rider.player.combat = false
 	rider:fire("PLAYER_REGEN_ENABLED")
 	ok(P.BallerSelf() ~= nil, "back after combat")
 	eq(P.BallerSelfTicking(), true, "the ticker runs again")
 
 	-- they end during a fight: not back after it, no ticker
-	rider.combat = true
+	rider.player.combat = true
 	rider:fire("PLAYER_REGEN_DISABLED")
 	w.realShift = (w.realShift or 0) + 1100
 	P.BallerSweep()
 	P.BallerEnsureSelf()
-	rider.combat = false
+	rider.player.combat = false
 	rider:fire("PLAYER_REGEN_ENABLED")
 	eq(P.BallerSelf(), nil, "ended in combat: not back")
 	eq(P.BallerSelfTicking(), false, "ended in combat: no ticker")
@@ -461,11 +463,11 @@ test("baller shades: combat stops your own shades' ticker; ended or switched off
 	W.db.ballerShadesUntil = W.WallNow() + 1000
 	W.BallerMark(me, "4", W.WallNow() + 1000)
 	ok(P.BallerSelf() ~= nil, "new shades show")
-	rider.combat = true
+	rider.player.combat = true
 	rider:fire("PLAYER_REGEN_DISABLED")
 	W.db.ballerShades = false
 	W.Fire("SETTINGS", "ballerShades")
-	rider.combat = false
+	rider.player.combat = false
 	rider:fire("PLAYER_REGEN_ENABLED")
 	eq(P.BallerSelf(), nil, "off in combat: not back")
 	eq(P.BallerSelfTicking(), false, "off in combat: no ticker")
@@ -481,10 +483,10 @@ test("baller shades: the channel reminder is polite (not in combat, an instance 
 	local RW, OW = rider.W, obs.W
 	RW.db.ballerShadesUntil, RW.db.ballerShadesRide = RW.WallNow() + 1000, "old1"
 
-	rider.combat = true
+	rider.player.combat = true
 	eq(RW.BallerAnnounce(), false, "in combat: not sent")
 	ok(RW.Plates.BallerSelf() == nil, "in combat: nothing drawn over your head either")
-	rider.combat = false
+	rider.player.combat = false
 
 	local oldInst = RW.InInstance
 	RW.InInstance = function() return true end -- stub: W.InInstance reads IsInInstance; the fake game has no instance to walk into
