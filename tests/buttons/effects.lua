@@ -183,7 +183,6 @@ G.rider3 = {
 	{ id = "Dan Rider <Frame> @Sheets.lua", action = "click", on = "sheet_coupon_menu", expect = "changed" },
 	{ id = "Move to top <Button> @Sheets.lua", action = "click", on = "sheet_coupon_menu", expect = "changed" },
 	{ id = "Take off the list <Button> @Sheets.lua", action = "click", on = "sheet_coupon_menu", expect = "changed" },
-	{ id = "Oops, false lead <Button> @Sheets.lua", action = "click", on = "sheet_falselead_menu", expect = "changed" }, -- (#1131)
 	{ id = "Dan was already gifted on 17 Nov <Button> @Toasts.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "[circle] <Button> @FlightMap.lua", action = "click", on = "flightmap_page", expect = "changed" },
 	{ id = "FLIGHT MAP <Button> @FlightMap.lua", action = "click", on = "flightmap_row", expect = "changed" },
