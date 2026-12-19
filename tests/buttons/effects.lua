@@ -637,6 +637,8 @@ G.settings3 = {
 	{ id = "Sound and effects <Button> @Find.lua", action = "click", on = "settings_check_long", expect = "changed" },
 	{ id = "[circle] <Slider> @Panel.lua", action = "click", on = "settings_undo", expect = "same", why = "fake game clickOn only fires OnMouseDown/OnMouseUp (enabling wheelOn) and does not move a Slider's value (wheel + db checked in google_b2_probes_test.lua)" },
 	{ id = "Reset <Button> @Panel.lua", action = "click", on = "settings_undo", expect = "changed" },
+	{ id = "Open <Button> @Card.lua", action = "click", on = "settings_glow", expect = "changed", why = "the Stowaways row's Open (UI.Stow.Card, Stow.SettingsOpen): opens the Stowaways page; settings_glow scrolls the Riding page down to the GLOW UP rows, so it shows there" },
+	{ id = "[circle] <Slider> @Rows.lua", action = "click", on = "settings_glow", expect = "same", why = "the Most I'll pay for a one-tap ride slider (Riding, shown when settings_glow scrolls down): the fake game's clickOn only fires OnMouseDown/OnMouseUp and does not move a Slider's value" },
 	{ id = "Normal <Button> @Pages.lua", action = "click", on = "settings_realm_type_unknown", expect = "same", why = "Normal is already the active window height, so clicking it keeps Normal (probed in google_b2_settings_probe_test.lua)" },
 	{ id = "Tall <Button> @Pages.lua", action = "click", on = "settings_realm_type_unknown", expect = "changed", why = "switches window height to Tall, bringing more rows into view (probed in google_b2_settings_probe_test.lua and window_test.lua)" },
 	{ id = "Classic <Button> @Rows.lua", action = "click", on = "settings_undo", expect = "same", why = "Classic is already the active theme on settings_undo, so clicking it keeps Classic" },

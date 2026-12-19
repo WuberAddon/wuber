@@ -821,6 +821,8 @@ W.DEFAULTS = {
 	plates = true,          -- crowns and badges over heads (nameplates)
 	ballerShades = true,    -- "Show my BALLER shades": the Gold Aviator Shades over your own head (and sent to others)
 	ballerOthers = true,    -- (2.8.2) "Show shades on other players"
+	glowMine = true,        -- (2.9.0) "Show my GLOW UP": off = tier 0 everywhere for this account (Drive.Glow keeps counting)
+	glowOthers = true,      -- (2.9.0) "Show GLOW UP on other players": the lights over other drivers' heads
 	timeValue = 100000,     -- "My time is worth": copper per hour (10g/h; slider 1g..100g)
 	bookMaxGold = 10,       -- "Most I'll pay for a one-tap ride": gold (1g..20g, default 10g)
 	favs = {},              -- favourite drivers: favs[driverKey] = true (W.ToggleFav)
@@ -874,6 +876,31 @@ W.BALLER_SHADES_SECS = 3 * 86400
 W.BALLER_SHADES_EVERY = 1200 -- s: the shades still worn are told to the channel at most this often (Net.Rides, kind U "4")
 W.BALLER_BADGE_TEX = "Interface\\AddOns\\Wuber\\Media\\badge_baller_silver"
 W.BALLER_SHADES_TEX = "Interface\\AddOns\\Wuber\\Media\\fx\\baller_shades"
+
+-- 2.9.0 GLOW UP: riders' tips light up their driver (Drive.Glow counts; Net.Beacons sends field 30; FX.Nameplates draws).
+-- One table (Base.lua is near the locals limit). Every number players read comes from here.
+W.GLOW = {
+	MIN_PCT = 10,          -- a ride counts when its tip is at least this share of the fare (rounded up to a copper), and >= 1 copper
+	TIERS = { 1, 3, 6, 10 }, -- bars for LIT, GLOWING, BLAZING, SUPERNOVA
+	NAMES = { "LIT", "GLOWING", "BLAZING", "SUPERNOVA" }, -- kept in English in every language, as BALLER MODE
+	MAX = 10,              -- bars never go over this
+	BALLER_BARS = 3,       -- bars for one ride whose tip is W.BALLER_TIP or more (and at least one whole tier)
+	-- (bars never fade below SUPERNOVA: LIT, GLOWING and BLAZING are kept, on the road or parked, until SUPERNOVA)
+	NOVA_SECS = 3600,      -- seconds on the road SUPERNOVA lasts from the ride that reached it
+	NOVA_ADD = 600,        -- each counted ride during SUPERNOVA adds this
+	NOVA_ADD_BALLER = 1800, -- a BALLER one adds this
+	NOVA_MAX = 7200,       -- SUPERNOVA time left never goes over this
+	NOVA_BACK = 6,         -- bars after SUPERNOVA burns out (BLAZING), and it builds again
+	TICK_CAP = 120,        -- most seconds one tick may add to the road clock
+	VER = "2.9.0",         -- the first Wuber that knows GLOW UP
+	TEX = "Interface\\AddOns\\Wuber\\Media\\fx\\glow_ui", -- the screens' atlas (rider sign, tier badges)
+	ART = "Interface\\AddOns\\Wuber\\Media\\fx\\glow_up\\", -- the over-head sheets (FX.Nameplates GL.SHEETS)
+	STARS = 5,             -- gold stars over every lit driver, at every tier (never fewer)
+	STAR_BOOST = 1.25,     -- the stars drawn this much bigger and brighter than the art's own size and light
+	MAX_PLATES = 8,        -- at most this many glows over heads at once (pooled)
+	MAX_MOVING = 3,        -- at most this many of them animated; the rest are stills
+	MAX_LAYERS = 3,        -- at most this many effect layers at once over one head (the five stars not counted)
+}
 
 -- Driver mode settings belong to one character (logging in on another Warlock must not
 -- put it online by itself).
@@ -972,6 +999,8 @@ function W.InitDB()
 	if type(db.plates) ~= "boolean" then db.plates = true end
 	if type(db.ballerShades) ~= "boolean" then db.ballerShades = true end
 	if type(db.ballerOthers) ~= "boolean" then db.ballerOthers = true end
+	if type(db.glowMine) ~= "boolean" then db.glowMine = true end
+	if type(db.glowOthers) ~= "boolean" then db.glowOthers = true end
 	if not had then
 		db.coach = true
 		W.freshInstall = true

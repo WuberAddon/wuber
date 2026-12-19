@@ -1597,7 +1597,7 @@ local function openCount(open)
 end
 
 -- (2.6.4, step 06a) Driver medal stats read from the account's own log (nothing sent).
-function DR.MedalStats()
+local function medalStats()
 	local l = log()
 	if not l then
 		return { paidRides = 0, hasShift = false, maxShift = 0, hasTip = false, fiveStars = false,
@@ -1681,6 +1681,16 @@ function DR.MedalStats()
 		sh = sh, shStart = shStart, shStop = shStop, offset = offset,
 		openN = out.hasShift and -1 or openCount(l.open), out = out,
 	}
+	return out
+end
+
+-- (2.9.0) the medal facts, with GLOW UP's highest tier ever (glowTop, 0..4: W.Char().glow.top, kept by Drive.Glow)
+-- read fresh on every call (the facts above are cached; the tier is not in the log)
+function DR.MedalStats()
+	local out = medalStats()
+	local okC, c = pcall(W.Char)
+	local g = okC and type(c) == "table" and c.glow or nil
+	out.glowTop = type(g) == "table" and math.max(0, math.floor(tonumber(g.top) or 0)) or 0
 	return out
 end
 

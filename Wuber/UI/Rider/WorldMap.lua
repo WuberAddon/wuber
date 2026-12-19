@@ -929,6 +929,62 @@ local function baseKeep(wm, skipOwn)
 	return keep
 end
 
+-- (2.9.0) the sea arrow's words never sit on a driver pin or its count (a "2" on a place with two drivers): they go under
+-- the arrow, over it, or just past the pin in the way (at most 40 px from the arrow), whichever is nearest and meets no
+-- pin, coin, continent's name, your own spot or your tag; nowhere clear: left as they were
+local function seaOffPins(wm, groups, order)
+	local sp, fs = wm.seaSpec, wm.seaArrow and wm.seaArrow.label
+	if not (sp and fs and fs.IsShown and fs:IsShown()) then return end
+	local half, boxes = WM.PIN / 2, {}
+	for k, gk in ipairs(order) do
+		if k > WM.PINS then break end
+		local g = groups[gk]
+		boxes[#boxes + 1] = { g.x - half + 2, g.y - WM.PIN + 2, WM.PIN - 4, WM.PIN } -- (as drawDrivers' pinBox)
+	end
+	if #boxes == 0 then return end
+	local lw = wordsWidth(fs, sp.label)
+	local lh = math.max(N(fs.GetStringHeight and fs:GetStringHeight()) or 0, T.DrawnSize("caption") + 2)
+	local lx = sp.dir > 0 and sp.x2 - lw or sp.x2
+	local function meets(r, y0, m) return lx < r[1] + r[3] + m and r[1] < lx + lw + m and y0 < r[2] + r[4] + m and r[2] < y0 + lh + m end
+	-- what else the words must keep off: the bounty coins and your own spot (as baseKeep has them), the continents' names, your tag
+	local others = {}
+	for _, e in ipairs(Mod.extraPoints()) do
+		local x, y = Mod.Project(e.cont, e.wx, e.wy)
+		if x and e.kind == "coin" then others[#others + 1] = { x, y - 18, WM.COIN, WM.COIN }
+		elseif x and e.kind == "me" then others[#others + 1] = { x - WM.ME / 2 - 1, y - WM.ME / 2 - 1, WM.ME + 2, WM.ME + 2 } end
+	end
+	for _, lr in pairs(wm.labelRects or {}) do others[#others + 1] = lr end
+	if wm.ownTagRect then others[#others + 1] = wm.ownTagRect end
+	local function hits(y0, all, m)
+		m = m or 2
+		for _, b in ipairs(boxes) do if meets(b, y0, m) then return true end end
+		if all then for _, r in ipairs(others) do if meets(r, y0, m) then return true end end end
+		return false
+	end
+	-- (only words that really lie on a pin move: a near miss stays where it was)
+	local now = sp.labelY or (sp.below and (sp.y2 + 5) or (sp.y2 - 3 - lh))
+	if not hits(now, false, 0) then return end
+	-- the places to try: under the arrow, over it, then just over or under each pin in the way; the nearest clear one
+	-- to the arrow wins (never more than 40 px from it, never off the top of the view)
+	local above, below = sp.y2 - 3 - lh, sp.y2 + 5
+	local tries = { below, above }
+	for _, b in ipairs(boxes) do
+		tries[#tries + 1] = b[2] - lh - 3
+		tries[#tries + 1] = b[2] + b[4] + 3
+	end
+	local best, bestD
+	for _, y0 in ipairs(tries) do
+		local d = math.min(math.abs(y0 - above), math.abs(y0 - below))
+		if y0 >= 0 and d <= 40 and not hits(y0, true) and (not bestD or d < bestD) then best, bestD = y0, d end
+	end
+	if not best then return end
+	if best == below then sp.below, sp.labelY = true, nil
+	elseif best == above then sp.below, sp.labelY = nil, nil
+	else sp.below, sp.labelY = nil, best end
+	local SeaMod = W.Mod("UI.Rider.SeaRoute")
+	if SeaMod then wm.seaArrow = SeaMod.Draw(wm.view, sp, WM.ROUTE, wm.seaArrow) end
+end
+
 local function drawDrivers(wm)
 	local list = type(UI.Drivers) == "function" and call(UI.Drivers) or {}
 	local groups, order = {}, {}
@@ -973,6 +1029,7 @@ local function drawDrivers(wm)
 	local focus = S(wm.focus) or (type(fr) == "table" and S(fr.to)) or nil
 	local fpl = focus and select(4, placeWorld(focus))
 	spread(groups, order, fpl and W.NormPlace(fpl.name) or nil)
+	seaOffPins(wm, groups, order) -- (before the tags' keep list, which holds the words' place)
 	-- what a price tag must not cover: the continents' names and every pin
 	local half, keep, pinBox = WM.PIN / 2, baseKeep(wm, false), {}
 	for k, gk in ipairs(order) do

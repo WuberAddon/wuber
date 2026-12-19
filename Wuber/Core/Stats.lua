@@ -428,6 +428,9 @@ W.MILESTONES = W.LWords(function() return {
 	M("farpost", W.L["Far Post"], W.L["Complete a paid summon outside the capital cities."], "ms_pin", function(s) return s.drive and s.drive.farPost end, "driving"),
 	M("pathfinder", W.L["Pathfinder"], W.L["Complete paid summons at 5 different places."], "ride", function(s) return s.drive and s.drive.places >= 5 end, "driving"),
 	M("rushhour", W.L["Rush Hour"], W.L["Complete 3 paid summons within 20 minutes."], "ms_clock", function(s) return s.drive and s.drive.rushHour end, "driving"),
+	-- (2.9.0) GLOW UP (Drive.Glow): the first time a rider's tip lit this character, and the first SUPERNOVA
+	M("firstlight", W.L["First Light"], W.L["Have a rider's tip light you up."], "ms_flame", function(s) return s.drive and (s.drive.glowTop or 0) >= 1 end, "driving"), -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	M("supernova", W.L["Supernova"], W.L["Reach SUPERNOVA."], "trophy", function(s) return s.drive and (s.drive.glowTop or 0) >= #W.GLOW.TIERS end, "driving"), -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
 } end)
 
 -- Name, how to earn and icon for any milestone id, including level-ups "tier1".."tier3".
@@ -452,6 +455,15 @@ function W.CheckMilestones(silent)
 	if not silent and W.loggedIn and db.driveMedalsFor ~= "2.6.4" and type(W.Drive) == "table" and type(W.Drive.MedalStats) == "function" then
 		db.driveMedalsFor = "2.6.4"
 		W.CheckMilestones(true)
+	end
+	-- (2.9.0) the GLOW UP medals the same way: what this character had reached before is marked without a pop-up (only
+	-- these two rows: every other medal keeps its moment)
+	if not silent and W.loggedIn and db.glowMedalsFor ~= W.GLOW.VER and type(W.Drive) == "table" and type(W.Drive.MedalStats) == "function" then
+		db.glowMedalsFor = W.GLOW.VER
+		local okM, dm = pcall(W.Drive.MedalStats)
+		local top = okM and type(dm) == "table" and tonumber(dm.glowTop) or 0
+		if top >= 1 and not db.milestones.firstlight then db.milestones.firstlight = 0 end
+		if top >= #W.GLOW.TIERS and not db.milestones.supernova then db.milestones.supernova = 0 end
 	end
 	local s = W.Stats()
 	local stamp = 0
