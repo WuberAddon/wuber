@@ -175,6 +175,7 @@ test("eats mage: the console: sign-up, Delivering on/off, holders for later; eve
 	local w, m, b, chat = two()
 	local Em = m.W.Eats
 	if not (type(Em) == "table" and type(Em.Console) == "function") then ok(false, "Eats.Console is there") return end
+	m:setBag(5350, 20) -- (2.8.2) something to deliver: a Mage with no Conjure spell and nothing conjured cannot start (fixes_282_test.lua)
 	local L = m.W.L
 	local holder = m.env.CreateFrame("Frame", nil, m.env.UIParent)
 	holder:SetSize(360, 700)

@@ -1443,6 +1443,20 @@ function X.install(L, W)
 			end
 		end
 	end
+	-- (2.8.2) BALLER MODE shades: crown, emblem and shades stacked over your head; the Silver Badge's time-left tip:
+	-- tests/layout/baller_screens.lua
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/baller_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
 	-- (2.6.3 step 10a) Empty Ride screen "Seen earlier today" block (0, 1 and 3 rows): tests/layout/empty_ride_screens.lua
 	do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
@@ -1586,6 +1600,19 @@ function X.install(L, W)
 			end
 		end
 	end
+	-- (2.8.2) Drive welcome for a character who is not a Warlock: tests/layout/welcome_notlock_screens.lua
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/welcome_notlock_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
 	-- (2.6.4 step 04b) Pioneer Driver claim card at 420 confirmed summons: tests/layout/pioneer_claim_screens.lua
 	do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
@@ -1665,8 +1692,9 @@ function X.install(L, W)
 		end
 	end
 	-- (2.7.0) the flight map's page, row and card, then "time is gold": tests/layout/flightmap_screens.lua,
-	-- tests/layout/timegold_screens.lua
-	for _, name in ipairs({ "/flightmap_screens.lua", "/timegold_screens.lua" }) do
+	-- tests/layout/timegold_screens.lua; (#1131) a lead's row menu: tests/layout/falselead_screens.lua
+	-- (2.8.2) Guild rides on the house: tests/layout/guild_house_screens.lua
+	for _, name in ipairs({ "/flightmap_screens.lua", "/timegold_screens.lua", "/falselead_screens.lua", "/guild_house_screens.lua" }) do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")
 		local ch = dir and loadfile(dir .. name)
@@ -1735,6 +1763,20 @@ function X.install(L, W)
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")
 		local ch = dir and loadfile(dir .. "/ride_home_room_screens.lua")
+		if ch then
+			local okx, R = pcall(ch)
+			if okx and type(R) == "table" and R.install then
+				local oki, ids = pcall(R.install, L, W)
+				if oki and type(ids) == "table" then for _, id in ipairs(ids) do added[#added + 1] = id end end
+			end
+		end
+	end
+	-- (2.8.2) the phone's signal tip while the Wuber Helper's list is for another realm type or side:
+	-- tests/layout/helper_elsewhere_screens.lua
+	do
+		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
+		local dir = src:match("^@(.*)[/\\]")
+		local ch = dir and loadfile(dir .. "/helper_elsewhere_screens.lua")
 		if ch then
 			local okx, R = pcall(ch)
 			if okx and type(R) == "table" and R.install then

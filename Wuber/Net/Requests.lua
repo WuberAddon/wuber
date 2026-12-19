@@ -369,11 +369,14 @@ end
 
 -- (2.7.0) Tells the rider this ride is a gift: S with the stage "gift". A rider's Wuber before 2.7.0 knows no such
 -- stage and drops it. Returns whether it was sent. stage "crew": the gift is a ride for one of the driver's crew.
-function W.SendGift(id, buyer, stage)
+-- note (2.8.2, optional): S's third field; "g" = a guild ride on the house (the driver's "Guild rides on the house").
+-- A rider's Wuber from 2.7.0 to 2.8.1 reads only the first two fields of a gift, so to it this is a plain gift.
+function W.SendGift(id, buyer, stage, note)
 	id = rideId(id)
 	if not id then return false end
 	local to = target(findIncoming(id, W.Key(buyer)), buyer)
 	if not to then return false end
+	if note == "g" then return W.SendTo(to, "S", id, stage or "gift", "g") end
 	return W.SendTo(to, "S", id, stage or "gift")
 end
 

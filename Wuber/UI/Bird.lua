@@ -1400,9 +1400,6 @@ do
 	local MAGE_TIP_MAX = 3
 	local MAGE_TIP_LOOK = 5 -- seconds between looks while something else is going on
 	local MAGE_TIP_WINDOW = 1800 -- the looks stop this long after the first one (the next session tries again)
-	-- the other Wuber cards that appear by themselves (by name: asking a module for its card could build it)
-	local OTHER_CARDS = { "WuberNextStopCard", "WuberHelperNudgeCard", "WuberHelperCopyBox", "WuberNewsCard", "WuberWeeklyCard",
-		"WuberInFlight", "WuberCrewOffer" }
 	-- a "no" that lasts the session: no more looks
 	local FOR_GOOD = { ["not a Mage"] = true, ["set up"] = true, ["shown enough"] = true, ["shown this week"] = true, ["this session"] = true }
 
@@ -1415,10 +1412,9 @@ do
 		return okC and type(c) == "table" and c or nil
 	end
 
+	-- the other Wuber cards that appear by themselves: UI.SELF_CARDS is the one list (Eats offer, Tip card and the rest too)
 	local function otherCardUp()
-		for _, name in ipairs(OTHER_CARDS) do
-			if up(rawget(_G, name)) then return name end
-		end
+		if type(UI.OtherCardUp) == "function" then return UI.OtherCardUp("WuberMageTipCard") end
 		if up(card) then return "bird" end -- the flight map and dock card
 		return nil
 	end

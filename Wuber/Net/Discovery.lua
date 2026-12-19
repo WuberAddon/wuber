@@ -395,7 +395,7 @@ local function loadHelperList()
 	local list = use and type(raw[use]) == "table" and raw[use][fac] or nil
 	if type(list) ~= "table" then
 		-- Loaded, just not for this character: the signal bars say why, never "not installed".
-		if #held > 0 then helperState.elsewhere = { held = held, rs = rs, fac = fac } end
+		if #held > 0 then helperState.elsewhere, helperState.checked = { held = held, rs = rs, fac = fac }, checked end
 		return
 	end
 	local count, drivers, seenIdx = 0, {}, {}
@@ -450,11 +450,13 @@ end
 function W.HelperStatus()
 	local isMac = rawget(_G, "IsMacClient")
 	if type(isMac) == "function" and W.Plain(isMac()) == true then return "mac" end
-	if not helperState.valid then return helperState.elsewhere and "elsewhere" or "none" end
+	if not helperState.valid and not helperState.elsewhere then return "none" end
+	-- (2.8.2) stale first: a stopped Helper whose last list was for another realm type or side never says it is running
 	if type(helperState.checked) == "number" then
 		local ref = helperState.loginAt or time()
 		if ref - helperState.checked > 7200 then return "stale" end
 	end
+	if not helperState.valid then return "elsewhere" end
 	return "ok"
 end
 

@@ -122,6 +122,8 @@ function C.help()
 	for k in pairs(TOGGLES) do names[#names + 1] = k end
 	table.sort(names)
 	say(W.Lf("Switches, each with %s or %s: %s.", "on", "off", table.concat(names, ", ")))
+	-- (command words only; 2.8.2)
+	say(kl({ "busywhisper everyone/wuber/nobody", "mailwhisper everyone/wuber/nobody" }))
 end
 
 local function open(on)
@@ -227,6 +229,7 @@ function C.ad(arg)
 		else
 			say(W.Lf("Adverts go to: %s, in turn.", tostring(opts().adChannels)))
 		end
+		return -- a setting only: no advert goes into the chat box (least of all after "ad none")
 	end
 	-- a typed command can't post: the line goes into the chat box for your Enter
 	-- open but paused because the crew is not complete: no advert, as the greyed Advertise pill (UI.Driver.State)
@@ -401,6 +404,22 @@ function C.mode(arg)
 	if DR.SendConfig then call("SendConfig") end
 	say(W.Lf("Whispers: %s.", arg))
 end
+
+-- (2.8.2) who gets the "already in a group" whisper / the "you can still pay by mail" whisper: everyone, wuber, nobody
+local WHISPER_WORDS = { everyone = "all", all = "all", wuber = "wuber", nobody = "none", none = "none" }
+local function whisperWho(key, text, arg)
+	local v = WHISPER_WORDS[arg:lower()]
+	if v then
+		setOpt(key, v)
+	elseif arg ~= "" then
+		say(W.Lf("Choose %s, %s or %s.", K("everyone"), K("wuber"), K("nobody")))
+		return
+	end
+	local cur = call("WhisperChoice", key) or "all"
+	say(W.Lf("%s: %s.", text, cur == "wuber" and W.L["Wuber users only"] or cur == "none" and W.L["Nobody"] or W.L["Everyone"]))
+end
+function C.busywhisper(arg) whisperWho("busyWhisper", W.L["Whisper to riders already in a group"], arg) end
+function C.mailwhisper(arg) whisperWho("mailWhisper", W.L["Whisper about paying by mail"], arg) end
 
 function C.max(arg)
 	local n = tonumber(arg)

@@ -43,7 +43,11 @@ local UI = W.UI
 
 -- (2.7.0) a gifted ride (Net.Rides): the paid flash (FX.Moments) and one line saying who gave it
 local function giver(r) return W.ShowName(r.driver or "", "driver") end
-W.Listen("GIFTED", function(r) UI.Toast(W.Lf("%s gifted you this ride!", giver(r)), "paid") end)
+W.Listen("GIFTED", function(r)
+	-- (2.8.2) a guild ride on the house: said as that, not as a gift
+	if type(r) == "table" and r.guildRide then UI.Toast(W.Lf("%s's guild ride: on the house", giver(r)), "paid") return end
+	UI.Toast(W.Lf("%s gifted you this ride!", giver(r)), "paid")
+end)
 W.Listen("GIFT_NOPAY", function(r) UI.Toast(W.Lf("No need to pay: %s gifted this ride", giver(r)), "warn") end)
 
 local function onRide()

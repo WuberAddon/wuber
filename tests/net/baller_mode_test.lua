@@ -1,6 +1,6 @@
 -- Tests for 2.8.1 BALLER MODE: rider +5g flat tip toggle, undo, trade amount display,
 -- <2s calm gold animation, driver line ("<rider> went BALLER: +5g"), old driver compatibility,
--- Silver Badge perk, over-head Gold Aviator Shades (ride + 10 min, combat-safe), and real-parent
+-- Silver Badge perk, over-head Gold Aviator Shades (ride + 3 days since 2.8.2, combat-safe), and real-parent
 -- button visibility/topmost check.
 local T = ...
 local test, eq, ok, S = T.test, T.eq, T.ok, T.S
@@ -12,7 +12,7 @@ local function setupArrivedRide(rider, driverName, price)
 	W.db.tipPct = 0
 	local wall = (rider.env.time and rider.env.time()) or W.Now()
 	W.ride = {
-		id = "bal123",
+		id = "balAbc",
 		driver = driverName,
 		addr = driverName,
 		driverKey = W.Key(driverName),
@@ -185,7 +185,7 @@ test("baller mode: driver sees '<rider> went BALLER: +5g', undo clears it, old d
 		paid = 0,
 		at = DW.Now(),
 		source = "wuber",
-		wuberRide = "bal123",
+		wuberRide = "balAbc",
 	}
 	DR.customers[c.key] = c
 
@@ -214,10 +214,10 @@ test("baller mode: driver sees '<rider> went BALLER: +5g', undo clears it, old d
 	ok(not tostring(whatAfter):find("BALLER", 1, true), "driver row no longer shows BALLER after undo")
 
 	-- Old driver compatibility: an old client without kind U drops unknown kind cleanly
-	local wireU = DW.Encode("U", "bal123", "1")
+	local wireU = DW.Encode("U", "balAbc", "1")
 	local decodedU = DW.Decode(wireU)
 	ok(decodedU ~= nil, "2.8.1 client decodes kind U")
-	eq(DW.Decode("W1|?|bal123|1"), nil, "unknown kind returns nil without error on old clients")
+	eq(DW.Decode("W1|?|balAbc|1"), nil, "unknown kind returns nil without error on old clients")
 
 	T.clean(w)
 end)
@@ -267,7 +267,7 @@ test("baller mode: Silver Badge earned on first completed BALLER ride and shown 
 	T.clean(w)
 end)
 
-test("baller mode: over-head Gold Aviator Shades on nameplate for ride + 10 min, combat-safe", function()
+test("baller mode: over-head Gold Aviator Shades on nameplate for ride + 3 days, combat-safe", function()
 	local w = T.newWorld()
 	local driver = T.driver(w, BOB, { dest = "Undercity", price = 5000 })
 	local rider = T.rider(w, TESTCHAR)
@@ -348,18 +348,21 @@ test("baller mode: over-head Gold Aviator Shades on nameplate for ride + 10 min,
 	ok((S[hAfter.art].texCoordSets or 0) > setsPostCombat, "shades ticker resumes SetTexCoord after PLAYER_REGEN_ENABLED")
 	ok(distinctPost >= 3, "shades UV frames advance after leaving combat")
 
-	-- Ride finishes (flag "2"): shades stay for 10 minutes (600s), then expire
+	-- Ride finishes (flag "2"): shades stay for 3 days of real time (2.8.2), then expire
 	RW.ride = nil
 	DW.BallerMark(TESTCHAR, "2")
-	w:advance(590)
+	w:advance(620)
 	DP.BallerSweep()
-	ok(DW.BallerMarked(TESTCHAR), "shades still active 9m50s after ride")
-	ok(DP.BallerHolder(unit) and DP.BallerHolder(unit):IsShown(), "shades still visible on plate at 9m50s")
+	ok(DW.BallerMarked(TESTCHAR), "shades still active past the old 10 minutes")
+	w.realShift = (w.realShift or 0) + 3 * 86400 - 700
+	DP.BallerSweep()
+	ok(DW.BallerMarked(TESTCHAR), "shades still active just under 3 days after the ride")
+	ok(DP.BallerHolder(unit) and DP.BallerHolder(unit):IsShown(), "shades still visible on plate just under 3 days")
 
-	w:advance(20)
+	w.realShift = w.realShift + 120
 	DP.BallerSweep()
-	eq(DW.BallerMarked(TESTCHAR), false, "shades expire after 10 minutes")
-	eq(DP.BallerHolder(unit), nil, "shades holder dropped after 10 minutes")
+	eq(DW.BallerMarked(TESTCHAR), false, "shades expire after 3 days")
+	eq(DP.BallerHolder(unit), nil, "shades holder dropped after 3 days")
 
 	-- Allow @baller-art's TGA before agy/281-baller-art is merged into this branch
 	if w.missingFiles then w.missingFiles[DW.BALLER_SHADES_TEX] = nil end
@@ -385,7 +388,7 @@ test("baller mode: partial pay (< fare + 5g) awards no badge, shades, or trip.ba
 		paid = 0,
 		at = DW.Now(),
 		source = "wuber",
-		wuberRide = "bal123",
+		wuberRide = "balAbc",
 	}
 	DR.customers[c.key] = c
 
@@ -406,12 +409,16 @@ test("baller mode: partial pay (< fare + 5g) awards no badge, shades, or trip.ba
 	rider:fire("TRADE_CLOSED")
 	rider:fire("PLAYER_MONEY")
 	w:advance(0.5)
+	-- (2.8.2) the tip may still come in a second trade for W.BALLER_TIP_WINDOW seconds: BALLER is cleared when that ends
+	eq(RW.HasBallerBadge(), false, "no Silver Badge for the fare alone")
+	w:advance((RW.BALLER_TIP_WINDOW or 180) + 2)
 
 	eq(RW.HasBallerBadge(), false, "partial pay < fare+5g awards no Silver Badge")
 	eq(RW.BallerMarked(TESTCHAR), false, "partial pay clears rider local shades")
 	eq(DW.BallerMarked(TESTCHAR), false, "partial pay clears driver shades")
 	eq(OW.BallerMarked(TESTCHAR), false, "partial pay clears observer shades")
-	eq(c.baller, nil, "partial pay clears driver c.baller")
+	local cNow = DR.customers[c.key]
+	ok(cNow == nil or cNow.baller == nil, "partial pay clears driver c.baller (if the customer is still listed)")
 	local lastTrip = RW.db.trips and RW.db.trips[1]
 	eq(lastTrip and lastTrip.baller, nil, "partial pay does not save trip.baller")
 
@@ -623,5 +630,67 @@ test("baller mode: VIG-style FX.OnBaller celebration, undo stop, combat/world st
 	W.Fire("SETTINGS", "reduceMotion")
 
 	FX.OnBaller = origOnBaller
+	T.clean(w)
+end)
+
+-- (2.8.2) The shades are "shades everyone sees": with ChannelSlots on (the game's default) a rider who is not driving
+-- held every U off the channel (Net.ChannelSlots.maySend), so only the ride's driver (by whisper) ever saw them. Two
+-- riders and a third Wuber player (an open driver who is not on this ride) share a name of ours: both others see the
+-- rider's shades after the BALLER press and see them go on undo, and the rider's U sends stay inside the side window
+-- (K.SIDE_MAX in K.SIDE_WINDOW s, shared with H, W and E: no new budget).
+local function slotWorld(seed)
+	local w = T.newWorld({ seed = seed })
+	w.channelCycle, w.channelSlots, w.channelLimit = true, true, 20
+	return w
+end
+
+local function until_(w, limit, fn)
+	local start = w.time
+	while w.time - start <= limit do
+		if fn() then return w.time - start end
+		w:advance(0.5)
+	end
+	return nil
+end
+
+test("baller mode: with ChannelSlots on, other Wuber players see a rider's shades and see them go on undo", function()
+	local w = slotWorld(2)
+	local driver = T.driver(w, BOB, { dest = "Undercity", price = 5000 })
+	local rider = T.rider(w, TESTCHAR)
+	local other = T.rider(w, T.ANA)
+	local third = T.driver(w, T.ANITA)
+	T.settle(w, 30)
+	rider.W.UI.Show("home")
+	other.W.UI.Show("home")
+	T.goOnline(third)
+	ok(until_(w, 60, function()
+		return rider.W.OnNetwork() and other.W.OnNetwork() and third.W.OnNetwork()
+			and rider.W.CHANNEL == other.W.CHANNEL and rider.W.CHANNEL == third.W.CHANNEL
+	end) ~= nil, "setup: the three share a name of ours (" .. tostring(rider.W.CHANNEL) .. " / " .. tostring(other.W.CHANNEL)
+		.. " / " .. tostring(third.W.CHANNEL) .. ")")
+	local K = rider.W.Mod("Net.ChannelSlots").K
+	local before = #T.msgs(w, "U", TESTCHAR, "CHANNEL")
+
+	setupArrivedRide(rider, BOB, 5000)
+	eq((rider.W.SetBaller(true)), true, "the rider goes BALLER")
+	ok(until_(w, 30, function() return other.W.BallerMarked(TESTCHAR) and third.W.BallerMarked(TESTCHAR) end) ~= nil,
+		"the other rider and the third player see the shades (" .. (#T.msgs(w, "U", TESTCHAR, "CHANNEL") - before)
+		.. " U sent on the channel)")
+
+	rider.W.SetBaller(false)
+	ok(until_(w, 30, function() return not other.W.BallerMarked(TESTCHAR) and not third.W.BallerMarked(TESTCHAR) end) ~= nil,
+		"and see them go on undo")
+
+	-- pressed again and again: the channel takes at most K.SIDE_MAX of them in K.SIDE_WINDOW s
+	local start = #T.msgs(w, "U", TESTCHAR, "CHANNEL")
+	for i = 1, 12 do
+		rider.W.SetBaller(i % 2 == 1)
+		w:advance(2)
+	end
+	w:advance(10)
+	local sent = #T.msgs(w, "U", TESTCHAR, "CHANNEL") - before
+	ok(sent <= K.SIDE_MAX, "the rider's U on the channel stay inside the side window (" .. sent .. " sent, at most "
+		.. tostring(K.SIDE_MAX) .. " in " .. tostring(K.SIDE_WINDOW) .. " s)")
+	ok(#T.msgs(w, "U", TESTCHAR, "CHANNEL") >= start, "(count is monotonic)")
 	T.clean(w)
 end)

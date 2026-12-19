@@ -53,7 +53,7 @@ Wuber = W -- the one global (also read by tests and by /dump)
 -- Internal builds say "a.b.c-dev" (PLAN-2.3.2 release rule): the update notice's strict a.b.c
 -- parse ignores it, every version gate (W.VerAtLeast) reads it as a.b.c. Only the CurseForge build
 -- says the plain number.
-W.VERSION = "2.8.1"
+W.VERSION = "2.8.2"
 -- A TEST install (the build the maintainer looks at in the game before it is published) is marked by one toc line,
 -- "## X-Wuber-Test-Build: 1", that tools/test-build.py writes into the installed Wuber.toc only; the published zip
 -- never has it (tools/make_release_zip.py refuses one that does). W.VERSION stays the plain number, because Leylines
@@ -819,7 +819,8 @@ W.DEFAULTS = {
 	-- round two (every change fires "SETTINGS" with the key)
 	fx = "full",            -- effects: "full", "light" or "off"
 	plates = true,          -- crowns and badges over heads (nameplates)
-	ballerShades = true,    -- BALLER MODE Gold Aviator Shades over your own head
+	ballerShades = true,    -- "Show my BALLER shades": the Gold Aviator Shades over your own head (and sent to others)
+	ballerOthers = true,    -- (2.8.2) "Show shades on other players"
 	timeValue = 100000,     -- "My time is worth": copper per hour (10g/h; slider 1g..100g)
 	bookMaxGold = 10,       -- "Most I'll pay for a one-tap ride": gold (1g..20g, default 10g)
 	favs = {},              -- favourite drivers: favs[driverKey] = true (W.ToggleFav)
@@ -866,9 +867,11 @@ W.DEFAULTS = {
 	theme = "classic",      -- window theme: "classic", "daylight", "night", "fel", "ember", "contrast", "parchment", "ocean" or "rose" (Theme.Tokens)
 }
 
--- 2.8.1 BALLER MODE: flat +5g tip (copper), 10-minute post-ride Gold Aviator Shades, and asset paths.
+-- 2.8.1 BALLER MODE: flat +5g tip (copper), the Gold Aviator Shades after a paid BALLER ride (2.8.2: 3 days of real
+-- time, for every character on the account: W.db.ballerShadesUntil), and asset paths.
 W.BALLER_TIP = 50000
-W.BALLER_SHADES_SECS = 600
+W.BALLER_SHADES_SECS = 3 * 86400
+W.BALLER_SHADES_EVERY = 1200 -- s: the shades still worn are told to the channel at most this often (Net.Rides, kind U "4")
 W.BALLER_BADGE_TEX = "Interface\\AddOns\\Wuber\\Media\\badge_baller_silver"
 W.BALLER_SHADES_TEX = "Interface\\AddOns\\Wuber\\Media\\fx\\baller_shades"
 
@@ -968,6 +971,7 @@ function W.InitDB()
 	if not THEME_IDS[db.theme] then db.theme = "classic" end
 	if type(db.plates) ~= "boolean" then db.plates = true end
 	if type(db.ballerShades) ~= "boolean" then db.ballerShades = true end
+	if type(db.ballerOthers) ~= "boolean" then db.ballerOthers = true end
 	if not had then
 		db.coach = true
 		W.freshInstall = true

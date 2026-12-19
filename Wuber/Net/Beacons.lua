@@ -7,7 +7,8 @@
 --   W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere,
 --   W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked,
 --   W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there),
---   W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.8.2: realm type learned from other players), NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
+--   W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.8.2: realm type learned from other players),
+--   W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
 -- Internals: askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
@@ -18,7 +19,8 @@
 -- Uses: Net.Base, Net.Community, Net.Transport
 -- Later: FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room,
 --   dirtySent: a dropped D goes once when one would pass)
--- Events: listens (none); fires ADVERT, DRIVERS, ENGINE, SETTINGS; sets Net.Base.onJoined
+-- Events: listens On PLAYER_GUILD_UPDATE, On GUILD_ROSTER_UPDATE (W.GuildRideWith's kept answers); fires ADVERT,
+--   DRIVERS, ENGINE, SETTINGS; sets Net.Base.onJoined
 -- Standalone: no
 -- Test: tests/net/beacons_test.lua
 -- From: Net.lua 1174-1829 (Wuber 2.2.1)
@@ -300,6 +302,8 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	-- 2.7.2: field 28 = riders ahead while open (1 or 2; absent or out of range: nil)
 	local ahead = (f[28] or ""):match("^%d+$") and W.Int(f[28]) or nil
 	d.ahead = (d.state == "open" and ahead and ahead >= 1 and ahead <= 2) and ahead or nil
+	-- 2.8.2: field 31 "1" = this driver's guild rides on the house (absent, an older driver or off: nil)
+	d.guildHouse = f[31] == "1" or nil
 	d.ruleset = theirs or W.RulesetKnown() -- (2.8.2: a guess is never saved beside a driver: the Helper sends these on)
 	if d.ver then
 		fb.direct[key] = { name = name, at = d.heard, ruleset = d.ruleset }
@@ -573,6 +577,7 @@ local function normaliseBeacon(b, out)
 	out.seats = localInt(pick(b, "seats", 9)) and clamp(localInt(pick(b, "seats", 9)), 0, 40) or nil -- (a driver addon that gives none: unknown, field 9 goes empty)
 	out.onCall = b.onCall == true or nil
 	out.ahead = localInt(plain(b.ahead)) or nil
+	out.guildHouse = plain(b.guildHouse) == true or nil -- (2.8.2) D field 31: "Guild rides on the house"
 	return out
 end
 
@@ -629,6 +634,7 @@ local function sigWith(b, price, state)
 	sigParts[13] = b.showPass and "s" or ""
 	sigParts[14] = b.onCall and "c" or ""
 	sigParts[15] = b.ahead or ""
+	sigParts[16] = b.guildHouse and "g" or ""
 	return table.concat(sigParts, "|")
 end
 local function signature(b) -- position alone is not a change (a queue change is, within the 5 s gap)
@@ -636,6 +642,76 @@ local function signature(b) -- position alone is not a change (a queue change is
 	-- (2.4) the verified count (b.rank) is not part of it, like the average summon time: a new count rides the next
 	-- regular beacon, it never sends one of its own
 end
+
+---------------------------------------------------------------------------
+-- (2.8.2) Guild rides on the house
+---------------------------------------------------------------------------
+
+-- Whether key k is an online member of this character's own guild by the game's live guild roster: true, false,
+-- or nil when the game lists nobody (not in a guild, or the roster not loaded yet). A roster entry that is offline
+-- never matches: whoever asks under that name now is not that guild member.
+local function rosterHas(k)
+	if type(GetNumGuildMembers) ~= "function" or type(GetGuildRosterInfo) ~= "function" then return nil end
+	local okN, n = pcall(GetNumGuildMembers)
+	n = okN and tonumber(plain(n)) or 0
+	if n <= 0 then return nil end
+	for i = 1, math.min(n, 1000) do
+		local r = { pcall(GetGuildRosterInfo, i) }
+		local name = r[1] and str(r[2])
+		if name and W.Key(name) == k then return plain(r[10]) ~= false end -- (online: true; nil, the game did not say)
+	end
+	return false
+end
+
+-- The group unit of key k ("party2", "raid7"), or nil.
+local function groupUnit(k)
+	if type(UnitName) ~= "function" then return nil end
+	local raid = type(IsInRaid) == "function" and plain(call(IsInRaid)) == true
+	for i = 1, raid and 40 or 4 do
+		local u = (raid and "raid" or "party") .. i
+		local ok, n, realm = pcall(UnitName, u)
+		n = ok and str(n)
+		if n and W.Key(n) == k then return u end
+		if n and str(realm) and W.Key(n .. "-" .. str(realm)) == k then return u end
+	end
+	return nil
+end
+
+-- Whether `name` belongs to this character's own guild, read live from the game every time: the guild roster
+-- first; when the roster does not settle it, a group member's GetGuildInfo against our own (guild name and realm
+-- both). No guild of our own, or a rider the game cannot place: false. The driver's check when it takes a ride.
+function W.InMyGuild(name)
+	local k = W.Key(str(name))
+	if not k or k == W.myKey then return false end
+	if type(IsInGuild) ~= "function" or plain(call(IsInGuild)) ~= true then return false end
+	local listed = rosterHas(k)
+	if listed then return true end
+	if type(GetGuildInfo) ~= "function" then return false end
+	local u = groupUnit(k)
+	if not u then return false end
+	local okM, myGuild, _, _, myRealm = pcall(GetGuildInfo, "player")
+	local okT, theirGuild, _, _, theirRealm = pcall(GetGuildInfo, u)
+	myGuild, theirGuild = okM and str(myGuild), okT and str(theirGuild)
+	if not (myGuild and theirGuild and myGuild == theirGuild) then return false end
+	return (str(myRealm) or "") == (str(theirRealm) or "")
+end
+
+-- (rider) Whether driver d's rides are on the house for us: the driver says so (D field 31) and is in our own
+-- guild. Only words on the rider's screens: the driver's own check when it takes the ride decides. The guild
+-- answer is kept 30 s per driver (screens ask on every paint).
+local guildSeen = {}
+function W.GuildRideWith(d)
+	if type(d) == "table" and type(d.raw) == "table" then d = d.raw end -- a screen's driver view (UI.Driver): its heard row
+	if type(d) ~= "table" or not d.guildHouse or not d.key then return false end
+	local t = now()
+	local kept = guildSeen[d.key]
+	if kept and t - kept.at < 30 then return kept.yes end
+	local yes = W.InMyGuild(d.name or d.key) == true
+	guildSeen[d.key] = { at = t, yes = yes }
+	return yes
+end
+W.On("PLAYER_GUILD_UPDATE", function() guildSeen = {} end)
+W.On("GUILD_ROSTER_UPDATE", function() guildSeen = {} end)
 
 -- Whether a request at `price` is fair: at least our price now, or a price we beaconed in
 -- the last 150 s on the channel (NETK.PRICE_GRACE_WHISPER, 360 s, by whisper).
@@ -726,8 +802,11 @@ local function beaconArgs(b)
 	local rsCode = rs and RULESET_TO_CODE[rs] or nil
 	if rsCode then tail[13] = rsCode end
 	tail[14] = W.RealmClaimTag()
+	-- (2.8.2) field 31 "1" = this driver's guild rides on the house (no guild name is sent; absent: off). Field 30 (tail[14])
+	-- is the realm claim above, so GLOW UP (2.9.0, planned) needs another field
+	if b.guildHouse then tail[15] = "1" end
 	local last = 16
-	for i = 1, 14 do if tail[i] ~= nil then last = 16 + i end end
+	for i = 1, 15 do if tail[i] ~= nil then last = 16 + i end end
 	Mod.noteFull = nil
 	if tail[7] ~= nil then
 		-- the D with the note must fit in 250 bytes (AGENTS.md): else the note stays out of this beacon, every other field whole
@@ -737,7 +816,7 @@ local function beaconArgs(b)
 		if size > 250 then
 			tail[7], Mod.noteFull = nil, true
 			last = 16
-			for i = 1, 14 do if tail[i] ~= nil then last = 16 + i end end
+			for i = 1, 15 do if tail[i] ~= nil then last = 16 + i end end
 		end
 	end
 	for i = 17, last do

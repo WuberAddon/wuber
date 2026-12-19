@@ -706,6 +706,9 @@ function UI.InCinematic() return inCinematic() end
 -- Read only: it asks, it never shows or hides anything, so it is safe in a fight and around secure frames.
 function UI.MayOpen(what)
 	local skip = GATE.skip[what] or {}
+	-- (2.8.2) the first-session cards (the first-open guide, the front-door card) lie over the window's lower half: they
+	-- wait while a Wuber Eats offer or order is live (its Order, Accept and status are there; 45 s to answer)
+	if (what == "coach" or what == "frontDoor") and UI.EatsLive() then return false, "other", "eats" end
 	if not skip.combat and inCombat() then return false, "combat" end
 	if inCinematic() then return false, "cinematic" end
 	local quiet = GATE.calm[what] and W.QuietWhy()
@@ -723,6 +726,22 @@ function UI.MayOpen(what)
 	return true
 end
 W.OnLogin(function() GATE.loginAt = now() end)
+
+-- (2.8.2) UI.EatsLive() -> true while this client has a Wuber Eats order waiting or accepted: the Mage's offers
+-- (Eats.Offers lists only live ones) or the buyer's own order. Read only; false when Eats is not built.
+function UI.EatsLive()
+	local E = W.Eats
+	if type(E) ~= "table" then return false end
+	if type(E.Offers) == "function" then
+		local okO, list = pcall(E.Offers)
+		if okO and type(list) == "table" and #list > 0 then return true end
+	end
+	if type(E.MyOrder) == "function" then
+		local okM, o = pcall(E.MyOrder)
+		if okM and type(o) == "table" and (o.state == "waiting" or o.state == "accepted") then return true end
+	end
+	return false
+end
 
 -- (2.7.7) the Wuber Eats offer cards (UI.Eats.Offer): last in line and gentle (the quiet rules: never on a loading screen,
 -- in a dungeon or away)

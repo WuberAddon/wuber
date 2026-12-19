@@ -3,7 +3,7 @@
 -- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.REPLY_AGAIN, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText,
 --   DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard,
 --   DR.ReplyAsked, DR.CanManualReply, DR.ManualReply
--- Internals: NeedsMageSupplies
+-- Internals: NeedsMageSupplies, supplyWords, NOT_SUPPLY
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
 --   DR.MultiStation and DR.Careful are called at run time; the list keeps this file after them in the TOC)
 -- Later: Drive.Core and Drive.Team (DR.char, DR.units, DR.KeyHasApp, DR.UnitClassKey, DR.Send at run time), Drive.Queue (DR.Busy, DR.NeverRider, DR.ServedPlaces, DR.AskedFor, DR.CanInvite, DR.Travelling, DR.Classify,
@@ -292,14 +292,21 @@ local function hasPhrase(norm, p)
 	return (" " .. norm .. " "):find(" " .. p .. " ", 1, true) ~= nil
 end
 
+-- (2.8.2 sweep) an arrow, or a dash between two place names ("OG-UC"), reads as "to": Drive.Places's own reading
+local function arrowText(text)
+	local places = W.Mod and W.Mod("Drive.Places") or nil
+	if places and places.Arrows then return places.Arrows(text) end
+	return (text:gsub(">+", " to "))
+end
+
 -- (#862) A Mage selling portals, in a line that asks for nothing: "tips", "portals up", or the advert shape plural
 -- "Ports"/"Portals" + "to <place>" + "from <place>" in either order (the maintainer, 14 Dec). "WTS", "selling",
 -- "port service" and a price are refused elsewhere in DR.PortalAsk. One "port from X to Y" is a buyer.
 function DR.PortalSeller(text)
 	text = W.Str(text)
 	if not text or text:find("?", 1, true) then return false end
-	local norm = DR.Norm and DR.Norm((text:gsub(">+", " to "))) or text:lower()
-	local words, me = {}, false
+	local norm = DR.Norm and DR.Norm(arrowText(text)) or text:lower()
+	local words = {}
 	for w in norm:gmatch("%S+") do
 		if PORTAL_WANT[w] or w == "lfm" then return false end
 		words[#words + 1] = w
@@ -328,7 +335,7 @@ function DR.PortalAsk(text)
 	if not text or text == "" or #text > 160 then return nil, "no text" end
 	if DR.HasGameLink and DR.HasGameLink(text) then return nil, "game link" end
 	if text:lower():find("[wuber]", 1, true) then return nil, "wuber tag" end
-	local norm = DR.Norm and DR.Norm((text:gsub(">+", " to "))) or text:lower()
+	local norm = DR.Norm and DR.Norm(arrowText(text)) or text:lower()
 	local words = {}
 	for w in norm:gmatch("%S+") do words[#words + 1] = w end
 	local carefulMod = W.Mod and W.Mod("Drive.Careful") or nil
@@ -340,6 +347,8 @@ function DR.PortalAsk(text)
 		if w == "wtb" or w == "lf" or w == "lfs" or w == "lfg" then buyer = true end
 		if PORTAL_WANT[w] then want = true end
 	end
+	-- (#1131; 2.8.2 sweep: a buyer's "do you also carry water?" sells nothing)
+	if carefulMod and carefulMod.SellerPhrase and carefulMod.SellerPhrase(norm, buyer) then return nil, "seller word" end
 	local placesMod = W.Mod and W.Mod("Drive.Places") or {}
 	local sellTbl = type(placesMod.SELL) == "table" and placesMod.SELL or {}
 	local sellishTbl = type(placesMod.SELLISH) == "table" and placesMod.SELLISH or {}
@@ -787,7 +796,7 @@ local function deliverReply(key, clean, target, place, line, isPortal)
 end
 
 -- dealPrice (accept lower price): the asker's own price the driver accepts; the whisper names it (DR.DealText).
-local function tryReply(sender, text, verdict, invited, justRequested, relayPlace, dealPrice)
+local function tryReply(sender, text, verdict, justRequested, relayPlace, dealPrice)
 	local isPortal = (verdict == "portal")
 	if verdict ~= "invite" and not isPortal then
 		return false, "not a clear request"
@@ -943,7 +952,7 @@ end
 
 function DR.TryReply(sender, text, verdict, invited, justRequested, relayPlace, dealPrice)
 	recordAsked(sender)
-	local ok, why = tryReply(sender, text, verdict, invited, justRequested, relayPlace, dealPrice)
+	local ok, why = tryReply(sender, text, verdict, justRequested, relayPlace, dealPrice)
 	if DR.ReplyNote then DR.ReplyNote(sender, ok, why, "auto") end
 	return ok, why
 end
@@ -952,9 +961,14 @@ end
 -- "foodandwater", "waterpls"), so "fodder" and "pewter" ask for nothing. A longer piece comes before its start.
 local SUPPLY_PIECES = {
 	water = { "watter", "waetr", "watre", "water", "watr", "wter" },
-	food = { "foood", "food", "fodo", "fod" },
+	food = { "foood", "food", "fodo", "fod", "bread" },
 	other = { "conjured", "conj", "mage", "and", "n", "stacks", "stack", "please", "pls", "plz" },
 }
+
+-- (2.8.2, Pi's idea 8) words that name water or food but ask for no Mage's: "water breathing", "water walking",
+-- "water elemental" (one word or two); "underwater" and "waterfall" never match (no piece is "under" or "fall")
+local NOT_SUPPLY = { "water breathing", "waterbreathing", "water walking", "waterwalking", "water elemental", "water elementals",
+	"water totem", "water shield" }
 
 -- what one word asks for: water, food (nothing when any part of it is something else)
 local function supplyWord(word)
@@ -981,13 +995,25 @@ local function supplyWord(word)
 	return water, food
 end
 
-function Mod.NeedsMageSupplies(text)
-	if type(text) ~= "string" then return false end
+-- the water and food a line names ("magewater", "watter", "lvl 55 foodwater"), past the NOT_SUPPLY phrases
+local function supplyWords(text)
+	local lower = " " .. text:lower():gsub("[^%a%d]+", " ") .. " "
+	-- (2.8.2 sweep) again until none is left: one match takes the space a phrase said twice in a row needs
+	for _, p in ipairs(NOT_SUPPLY) do
+		local n
+		repeat lower, n = lower:gsub(" " .. p .. " ", " ") until n == 0
+	end
 	local water, food = false, false
-	for word in text:lower():gmatch("%a+") do
+	for word in lower:gmatch("%a+") do
 		local w, f = supplyWord(word)
 		water, food = water or w, food or f
 	end
+	return water, food
+end
+
+function Mod.NeedsMageSupplies(text)
+	if type(text) ~= "string" then return false end
+	local water, food = supplyWords(text)
 	if not water and not food then return false end
 	local E = type(W.Eats) == "table" and W.Eats or nil
 	if not E then return true end

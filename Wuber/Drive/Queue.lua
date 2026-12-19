@@ -374,9 +374,9 @@ end
 
 -- a ride's own fields (also 2.1-2.3's); after "|" its Wuber ride, kept on a lead put back (Drive.Net ends it)
 local RIDE_KEYS = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "
-	.. "busyTold farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt summonAccepted summonFailed rideId prepaid payeeBlind askWhere whereTold "
+	.. "busyTold busyWuber busyWuberAt farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt summonAccepted summonFailed rideId prepaid payeeBlind askWhere whereTold "
 	.. "elsewhere elsewhereTold dest forPlace askFor askedFor placeOffAt station priceTold doneAt helps called calledAt auto autoMsg portalAsk relayFrom "
-	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted crewRide | wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
+	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted crewRide guildHouse guildLine guildCounted | wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
 local function resetRide(c)
 	-- (accept lower price) a deal is for one ride: a finished ride, or one never taken up in time, takes no deal along
 	if c.agreed and (c.state == "paid" or c.state == "done" or GetTime() - (tonumber(c.agreedAt) or 0) > DR.DEAL_KEEP) then dropDeal(c) end
@@ -730,9 +730,14 @@ local function publicLine(text, sender, inMarket)
 	local opts = o()
 	if not (open() and opts.watchPublic) then return end
 	-- (driver auto pause) away, in an instance or on a flight: no invite, no whisper, nothing passed to the leader,
-	-- and no lead kept (the same as a skipped low price)
-	if DR.AutoPauseReason and DR.AutoPauseReason() then return end
+	-- and no lead kept (the same as a skipped low price). (2.8.2) In a battleground with "Alerts in battlegrounds" on
+	-- (W.NewsHeldInside) the buyer is still kept as a lead, for its sound and the list: only that, nothing goes out,
+	-- whatever the pause's reason (the crew too). A battleground always pauses (DR.AutoPauseReason), so nothing is invited there.
+	local pausedWhy = DR.AutoPauseReason and DR.AutoPauseReason() or nil
+	local leadOnly = pausedWhy ~= nil and W.InBattleground and W.InBattleground() and W.NewsHeldInside and not W.NewsHeldInside()
+	if pausedWhy and not leadOnly then return end
 	if DR.HasGameLink and DR.HasGameLink(text) then return end -- (LRN-06) a linked item or spell is no request
+	if DR.FalseLead and DR.FalseLead(sender, text) then return end -- (#1131) the driver marked these words a false lead
 	local verdict, why, want = "ignore", nil, nil
 	if DR.Careful then verdict, why, want = DR.Careful(text, "public", sender) end
 	-- the demand log hears a buyer for a place we don't serve (never listed); a seller or bare place name is no demand
@@ -756,6 +761,13 @@ local function publicLine(text, sender, inMarket)
 			local how, named = askedFor(text)
 			dealNow = { key = key, price = offered, place = (how == "match" and named) or portalPlace or nil }
 		end
+	end
+	if leadOnly then -- (2.8.2) a battleground with "Alerts in battlegrounds" on: a lead and its sound, no invite, no whisper, nothing passed on
+		local had = DR.customers[key]
+		if had and had.state ~= "lead" and had.state ~= "done" then return end
+		local made = DR.Lead(sender, text, "public") or had
+		if made and portalPlace then made.portalAsk = portalPlace end
+		return
 	end
 	if portalPlace and verdict ~= "invite" and W.Mod("Drive.AutoReply").NeedsMageSupplies(text) then if helper and DR.Forward then DR.Forward(sender, text, "lead", nil) end; local c = DR.customers[key]; if not c or c.state == "lead" then c = DR.Lead(sender, text, "public"); if c then c.portalAsk = portalPlace end end; return end
 	if helper and DR.Forward then DR.Forward(sender, text, verdict, portalPlace) end
@@ -1234,7 +1246,10 @@ function Mod.heardBaller(_, _, key, id, flag)
 	if not key or key == "" or key == myKey() then return false end
 	local c = DR.customers[key]
 	if not c then return false end
-	if c.wuberRide and id and id ~= "" and c.wuberRide ~= id then return false end
+	-- (2.8.2) only the customer's own ride: both ids present and equal (c.rideId: the ride id learned for a customer who
+	-- did not come by a Wuber request, as kind Y matches it)
+	local mine = c.wuberRide or c.rideId
+	if not mine or not id or id == "" or mine ~= id then return false end
 	if flag == "1" or flag == "2" then
 		local was = c.baller == true
 		c.baller = true
@@ -1570,7 +1585,7 @@ local function applyPaid(c, key, from, mine, a, b, c3, now)
 	if DR.customers[c.key] ~= c then
 		-- a rider who left a moment ago (DR.owing): the fare counts, they are not blocked
 		if c.paid >= price or byHand or o().acceptUnder then
-			DR.session.rides = DR.session.rides + 1
+			if not c.guildCounted then DR.session.rides = DR.session.rides + 1 end -- (2.8.2) a guild ride counted when it landed
 			c.cashier = from
 			if DR.CountRide then DR.CountRide(c) end -- the lifetime rides, as for a ride that reaches "paid"
 			DR.owing[c.key] = nil
@@ -2186,7 +2201,7 @@ function DR.QueueTick(now)
 				if c.prepaid and c.state == "arrived" then
 					-- 2.3.0: paid by trade before arriving: paid now
 					c.prepaid = nil
-					DR.session.rides = DR.session.rides + 1
+					if not c.guildCounted then DR.session.rides = DR.session.rides + 1 end -- (2.8.2) counted when it landed
 					DR.SetState(c, "paid")
 				end
 			elseif not dropped and state == "summoning" and (now - (c.castAt or c.at or now) > DR.CAST_TTL

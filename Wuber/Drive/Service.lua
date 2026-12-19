@@ -331,10 +331,12 @@ end
 local autoSeen = nil
 
 -- "crew" (the crew is not complete: always, whatever the setting), "flight", "instance", "away" or nil (not paused,
--- or "Pause driving when I am away, in an instance or on a flight" is off)
+-- or "Pause driving when I am away, in an instance or on a flight" is off). (2.8.2) A battleground is "instance" whatever
+-- the setting: Wuber never invites or whispers anyone for the driver there ("Alerts in battlegrounds" tooltip).
 function DR.AutoPauseReason()
 	if not DR.on then return nil end
 	if DR.CrewStops() then return "crew" end
+	if W.InBattleground and W.InBattleground() then return "instance" end
 	if DR.opts().autoPause == false then return nil end
 	if type(UnitOnTaxi) == "function" then
 		local ok, v = pcall(UnitOnTaxi, "player")
@@ -750,6 +752,7 @@ function DR.RemoveSummoner(name)
 	ch.summoners = list
 	DR.SendService()
 	W.Fire("DRIVE_CREW")
+	W.Fire("SETTINGS", "summoners") -- as DR.SetSummoners: a removal is a change of the list too
 	DR.Changed()
 	return true
 end
@@ -998,6 +1001,7 @@ function DR.ShardsChanged()
 	if lastShards ~= nil and n ~= lastShards and W.InGroup() then DR.Hello() end
 	local was = lastShards
 	lastShards = n
+	if was ~= nil and n ~= was then DR.Changed() end -- (2.8.2) the console shows the new count at once, also while idle
 	-- back above the low line: the next fall warns again, even if the rise was one shard
 	if n > (tonumber(o().lowShards) or 0) then warnedAt = nil end
 	if not (DR.IsOpen() and was and n < was) then return end

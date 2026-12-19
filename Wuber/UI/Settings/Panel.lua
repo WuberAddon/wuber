@@ -193,6 +193,15 @@ local function build(win)
 	st.secY = { riding = { riding, 0 } }
 	local y = section(riding, 6, W.L["Riding"])
 	y = buildRiding8(riding, y)
+	-- (2.8.2) BALLER MODE's Gold Aviator Shades: yours (and whether others hear of them), and other players'
+	y = toggleRow(riding, y, "ballerShades", W.L["Show my BALLER shades"], W.L["Over your head, for you and others."],
+		W.L["On: Gold Aviator Shades over your head for 3 days after a paid BALLER MODE ride. Off: no shades over your head, and nothing is sent about them."], -- the row's tip
+		function() return db().ballerShades ~= false end,
+		function(on) set("ballerShades", on and true or false) end)
+	y = toggleRow(riding, y, "ballerOthers", W.L["Show shades on other players"], W.L["Gold Aviator Shades over other players' heads."],
+		W.L["Shows the Gold Aviator Shades over other players who went BALLER MODE. Needs friendly nameplates on. Hidden in combat and inside instances."], -- the row's tip
+		function() return db().ballerOthers ~= false end,
+		function(on) set("ballerOthers", on and true or false) end)
 	local hiddenBtn, hiddenRowFrame
 	y, hiddenBtn, hiddenRowFrame = buttonRow(riding, y, "hidden", W.L["Hidden drivers"], W.L["Drivers you chose to hide."],
 		W.L["In Advanced mode, right-click a driver's card to hide them. This shows every hidden driver again."], W.L["Show all"], function()
@@ -335,10 +344,11 @@ local function build(win)
 		st.badges[#st.badges + 1] = bbtn
 	end
 	dy = keyRow(drive, dy)
+	-- (2.8.2) Guild rides on the house: off by default; Drive.Net checks the guild roster as each ride is taken
+	dy = optToggle(drive, dy, "guildHouse", W.L["Guild rides on the house"], W.L["Riders from your own guild pay nothing. Everyone else pays your normal price."])
 	st.driveH = dy + 6
 	drive.baseH = st.driveH
 	pcall(drive.SetHeight, drive, st.driveH)
-
 	-- Driving: Advanced
 	local driveAdv = makePage("driving", true)
 	st.driveAdv = driveAdv
@@ -348,7 +358,6 @@ local function build(win)
 	dy = buildDriving3(driveAdv, dy)
 	driveAdv.baseH = dy + 6
 	pcall(driveAdv.SetHeight, driveAdv, driveAdv.baseH)
-
 	-- Map: always shown
 	local map = makePage("map", false)
 	st.secY.map = { map, 0 }
@@ -402,11 +411,6 @@ local function build(win)
 		or W.L["Shows driver badges (and the founders' crown) above players' heads. Needs friendly nameplates on."],
 		function() return db().plates ~= false and db().emblems ~= false end,
 		function(on) on = on and true or false; set("plates", on); set("emblems", on); if type(W.Emblem) == "table" and type(W.Emblem.Sweep) == "function" then W.Safe("emblem", W.Emblem.Sweep) end end)
-	y = toggleRow(sound, y, "ballerShades", W.L["BALLER MODE shades over head"],
-		W.L["Show Gold Aviator Shades above your head after going BALLER MODE."],
-		W.L["On: Gold Aviator Shades appear over your head during a BALLER MODE ride and for 10 minutes after. Off: hides the shades over your own head."],
-		function() return db().ballerShades ~= false end,
-		function(on) set("ballerShades", on and true or false) end)
 	st.sound = sound
 	st.soundBaseY = y
 	-- a full-width button: the game's friendly nameplates (needed for the badges over heads)
@@ -621,7 +625,7 @@ function UI.LayoutSettings()
 	return Mod.viewLayout()
 end
 
-local TOGGLE_KEYS = { "advanced", "mapPins", "plates", "ballerShades", "myEmblem", "minimap", "sound", "soundMaster", "leadSound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "listButtons", "heardSellers", "thankSellers", "acceptSeller", "nextStop", "clickersBoard", "mageTip", "drive.autoInvite", "drive.autoReply", "drive.autoPublic", "drive.acceptUnder", "drive.kickAfter", "drive.locked" }
+local TOGGLE_KEYS = { "advanced", "mapPins", "plates", "ballerShades", "ballerOthers", "myEmblem", "minimap", "sound", "soundMaster", "leadSound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "listButtons", "heardSellers", "thankSellers", "acceptSeller", "nextStop", "clickersBoard", "mageTip", "bgAlerts", "drive.autoInvite", "drive.guildHouse", "drive.autoReply", "drive.autoPublic", "drive.acceptUnder", "drive.kickAfter", "drive.locked" }
 -- The controls show the saved values (something else may have changed them).
 function UI.UpdateSettings()
 	if not st.panel then return end

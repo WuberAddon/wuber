@@ -440,9 +440,12 @@ local function layoutDial(dial)
 	-- (r46, HUNT-39) a new width shrinks the words again but drops a wrap: wrap the side lines again
 	T.FitOrWrap(dial.flyText)
 	T.FitOrWrap(dial.summonText)
+	-- (2.8.2) the heads ("Auf eigene Faust", "Flug + Zeppelin") shrink first and wrap whole when the smallest size is still too wide
+	T.FitOrWrap(dial.flyHead)
+	T.FitOrWrap(dial.sumHead)
 	-- (r33, HUNT-98) a side line too long for its side wraps onto a second line (never cut with "..."); the
 	-- unfolded dial's heads then start a line higher so the second line stays clear of the verdict
-	local lift = (wide and (dial.flyText.wuberWrapped or dial.summonText.wuberWrapped)) and 12 or 0
+	local lift = (wide and (dial.flyText.wuberWrapped or dial.summonText.wuberWrapped or dial.flyHead.wuberWrapped or dial.sumHead.wuberWrapped)) and 12 or 0
 	dial.flyHead:ClearAllPoints()
 	dial.flyHead:SetPoint("TOPLEFT", dial, "TOPLEFT", 0, wide and -(dial.top + dial.r - 24 - lift) or -4)
 	dial.flyText:ClearAllPoints()
@@ -461,7 +464,7 @@ local function layoutDial(dial)
 	end
 	local arcY = dial.top + dial.r + 9
 	-- (the side lines sit beside the arc, not under the verdict: only a wrapped line, or the client's taller font, comes down to it)
-	if not (T.poppins == false or dial.flyText.wuberWrapped or dial.summonText.wuberWrapped) then sides = 0 end
+	if not (T.poppins == false or dial.flyText.wuberWrapped or dial.summonText.wuberWrapped or dial.flyHead.wuberWrapped or dial.sumHead.wuberWrapped) then sides = 0 end
 	dial.drop = math.max(0, math.ceil(sides + 2 - arcY))
 	dial.verdict:ClearAllPoints()
 	dial.verdict:SetPoint("TOP", dial, "TOP", 0, -(arcY + dial.drop)) -- (r30) 9 = the knob's radius at the arc's lowest point, so it never covers the verdict
@@ -730,7 +733,12 @@ function Mod.RouteHeader(parent, w)
 			self.from:SetWidth(math.max(30, math.min(room, wide(shown, "sub", "medium") + 2)))
 			self.from:SetHeight(PILL_H)
 		end
-		local rowH = math.max(PILL_H, math.max(lines * ORIGIN_LINE, wrapH(lines, "sub")) + 4)
+		-- (2.8.2) the destination is set and fitted first: when it wraps onto a second line the pill is as tall as those lines
+		self.to:SetWidth(toW + 2)
+		self.to:SetText(to)
+		T.FitOrWrap(self.to) -- shrink first; a name still too long for what the tag leaves wraps
+		local toH = self.to.wuberWrapped and math.max(N(T.TextHeight(self.to)) or 0, N(Try(self.to, "GetStringHeight")) or 0) or 0
+		local rowH = math.max(PILL_H, math.max(lines * ORIGIN_LINE, wrapH(lines, "sub")) + 4, math.ceil(toH) + 4)
 		local pillH = rowH + (drop and VIA_ROW or 0)
 		self.from:ClearAllPoints()
 		self.from:SetPoint("LEFT", self, "TOPLEFT", 14, -rowH / 2) -- (the route's row is the pill's top part when the tag has its own row)
@@ -743,11 +751,8 @@ function Mod.RouteHeader(parent, w)
 		self.viaBelow = drop
 		self.arrow:ClearAllPoints()
 		self.arrow:SetPoint("LEFT", self.from, "RIGHT", 6, 0)
-		self.to:SetWidth(toW + 2)
 		self.to:ClearAllPoints()
 		self.to:SetPoint("LEFT", self.arrow, "RIGHT", 6, 0)
-		self.to:SetText(to)
-		T.FitOrWrap(self.to) -- shrink first; a name still too long for what the tag leaves wraps
 		local used = 14 + (N(self.from:GetWidth()) or 0) + 6 + 12 + 6 + toW + 2 + 14
 		if drop then
 			self.via:ClearAllPoints()

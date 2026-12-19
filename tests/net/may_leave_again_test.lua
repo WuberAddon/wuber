@@ -1,0 +1,37 @@
+local T = ...
+local test, eq = T.test, T.eq
+local TESTCHAR = T.TESTCHAR
+
+test("mayLeaveAgain: allows two tries spaced apart, blocks immediate retry and third try, resets after window", function()
+	local w = T.newWorld()
+	local c = w:addClient(TESTCHAR, { spot = "Orgrimmar", class = "WARLOCK" })
+	local Ch = c.W.Mod("Net.Channels")
+	eq(Ch.mayLeaveAgain("TestChan"), true, "first leave allowed")
+	eq(Ch.mayLeaveAgain("TestChan"), false, "immediate retry blocked")
+	w:advance(300)
+	eq(Ch.mayLeaveAgain("TestChan"), true, "second leave allowed after retry delay")
+	w:advance(300)
+	eq(Ch.mayLeaveAgain("TestChan"), false, "third leave blocked within window")
+	w:advance(1800)
+	eq(Ch.mayLeaveAgain("TestChan"), true, "leave allowed again after window expires")
+	T.clean(w)
+end)
+
+test("mayLeaveAgain: case-insensitive per name and independent across names", function()
+	local w = T.newWorld()
+	local c = w:addClient(TESTCHAR, { spot = "Orgrimmar", class = "WARLOCK" })
+	local Ch = c.W.Mod("Net.Channels")
+	eq(Ch.mayLeaveAgain("AlphaChan"), true, "first name allowed")
+	eq(Ch.mayLeaveAgain("alphachan"), false, "same name in different case shares cooldown")
+	eq(Ch.mayLeaveAgain("BetaChan"), true, "different name is independent")
+	T.clean(w)
+end)
+
+test("mayLeaveAgain: nil input is always allowed", function()
+	local w = T.newWorld()
+	local c = w:addClient(TESTCHAR, { spot = "Orgrimmar", class = "WARLOCK" })
+	local Ch = c.W.Mod("Net.Channels")
+	eq(Ch.mayLeaveAgain(nil), true, "nil name allowed first time")
+	eq(Ch.mayLeaveAgain(nil), true, "nil name still allowed immediately")
+	T.clean(w)
+end)

@@ -44,7 +44,9 @@ function DR.BlockEntry(key)
 	if not v then return nil end
 	if type(v) == "table" then
 		if type(v.reason) ~= "string" then v.reason = "" end
-		if type(v.at) ~= "string" then v.at = "" end
+		-- a numeric date (an epoch, read by DR.BlockedList) stays as its digits; anything else that is no text is blank
+		if type(v.at) == "number" then v.at = tostring(math.floor(v.at))
+		elseif type(v.at) ~= "string" then v.at = "" end
 		return v
 	end
 	local e = { reason = type(v) == "string" and v or "", at = "" }
@@ -494,6 +496,27 @@ local function call(name, ...)
 	if type(f) == "function" then W.Safe("drive " .. name, f, ...) end
 end
 
+-- (2.8.2) whether a crew window went silent or was heard again (45 s, as Drive.Core's DR.Crew marks it) or told a new
+-- Soul Shard count since the last tick: the idle console is redrawn for that at once, not at its slow 30 s redraw.
+-- Makes no table (two kept maps by key).
+local crewSilent, crewShards = {}, {}
+local function crewMoved(now)
+	local moved = false
+	local peers = type(DR.peers) == "table" and DR.peers or nil
+	if peers then
+		for k, p in pairs(peers) do
+			local silent = now - (tonumber(p.at) or 0) > 45
+			if crewSilent[k] ~= silent then crewSilent[k], moved = silent, true end
+			local sh = tonumber(p.shards) or -1
+			if crewShards[k] ~= sh then crewShards[k], moved = sh, true end
+		end
+	end
+	for k in pairs(crewSilent) do
+		if not (peers and peers[k]) then crewSilent[k], crewShards[k], moved = nil, nil, true end
+	end
+	return moved
+end
+
 function DR.Tick()
 	if not DR.on or not DR.db then return end
 	local now = GetTime()
@@ -535,9 +558,10 @@ function DR.Tick()
 	local stateChanged = openNow ~= DR.lastTickOpen or pausedNow ~= DR.lastTickPaused or modeNow ~= DR.lastTickMode
 	DR.lastTickOpen, DR.lastTickPaused, DR.lastTickMode = openNow, pausedNow, modeNow
 	local pulsing = type(DR.button) == "table" and DR.button.pulse and DR.button.pulse:IsPlaying() == true
+	local crewNews = crewMoved(now)
 	if not DR.Selling() then
-		-- closed: the console only needs the odd redraw (crew going silent, shards)
-		if stateChanged or pulsing or now - (DR.lastIdleDraw or -100) >= 30 then
+		-- closed: the console only needs the odd redraw, and one at once when the crew goes silent or its shards change
+		if stateChanged or pulsing or crewNews or now - (DR.lastIdleDraw or -100) >= 30 then
 			DR.lastIdleDraw = now
 			DR.Changed()
 		end
@@ -548,7 +572,7 @@ function DR.Tick()
 	DR.PumpInvites()
 	call("PumpChat")
 	call("PumpTrade")
-	local hasActive = stateChanged or pulsing
+	local hasActive = stateChanged or pulsing or crewNews
 		or (type(DR.moved) == "table" and next(DR.moved) ~= nil)
 		or (type(DR.refusals) == "table" and next(DR.refusals) ~= nil)
 	if not hasActive and type(DR.customers) == "table" then

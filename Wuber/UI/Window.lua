@@ -349,24 +349,37 @@ end
 -- game's own dialogs that lie over Wuber.
 -- the round "back" chevrons of the pushed pages (UI.HeadPush's frames): Button children flagged wuberBackArrow (T.RoundButton with the "back" glyph), looked
 -- for down to four levels (each page makes its own; none has a name to look up)
-local function backButtons(list, seenOnly)
-	local function walk(f, depth)
-		if type(f) ~= "table" or type(f.GetChildren) ~= "function" then return end
-		for _, c in ipairs({ f:GetChildren() }) do
-			if type(c) == "table" and rawget(c, "wuberBackArrow") and type(c.SetFrameStrata) == "function" then
-				list[#list + 1] = c
-			elseif depth < 4 then
-				walk(c, depth + 1)
-			end
+-- (2.8.2) the children are read off the call's own values, one after the other: no table is made for each frame of a page.
+-- (seen) the answers of one look at the pages, from the same pass (a visibility asked a moment ago is not asked again)
+local walkChildren
+local function walk(list, f, depth)
+	if type(f) ~= "table" or type(f.GetChildren) ~= "function" then return end
+	walkChildren(list, depth, f:GetChildren())
+end
+function walkChildren(list, depth, ...)
+	for i = 1, select("#", ...) do
+		local c = select(i, ...)
+		if type(c) == "table" and rawget(c, "wuberBackArrow") and type(c.SetFrameStrata) == "function" then
+			list[#list + 1] = c
+		elseif depth < 4 then
+			walk(list, c, depth + 1)
 		end
 	end
+end
+local function backButtons(list, seenOnly, seen)
 	-- (seenOnly) a page that is not visible has no visible arrow: it is not walked
 	for i = 1, #pushed do
-		if not seenOnly or pushed[i]:IsVisible() then walk(pushed[i], 1) end
+		local up = true
+		if seenOnly then
+			up = seen and seen[i]
+			if up == nil then up = pushed[i]:IsVisible() end
+		end
+		if up then walk(list, pushed[i], 1) end
 	end
 	return list
 end
 
+local headSeen = {} -- UI.HeadPush's answers, handed to headHit
 local headHolders = {} -- sheets that hold the lift now (UI.HeadAbove with a second argument)
 function UI.HeadAbove(on, who)
 	if who ~= nil then
@@ -443,12 +456,13 @@ function UI.HeadControl(frame, side)
 	for i = 1, #headControls do if headControls[i] == frame then return end end
 	headControls[#headControls + 1] = frame
 end
-function UI.HeadHit()
+-- (seen) which pushed pages are up, when the caller has just asked (UI.HeadPush): by the page's number
+local function headHit(seen)
 	local top, win = ui.top, ui.win
 	if not (top and win and top.SetHitRectInsets) then return 0 end
 	local list = {}
 	for i = 1, #headControls do list[#list + 1] = headControls[i] end
-	backButtons(list, true)
+	backButtons(list, true, seen)
 	-- the window's rect is read once, and only when a control is visible
 	local wl, wt, wr, wb, read
 	local inset, rinset = 0, 0
@@ -474,12 +488,13 @@ function UI.HeadHit()
 	end
 	-- the strip keeps at least HEAD.dragMin to the left of the round buttons: it can always start a drag
 	-- (nothing cut off the strip: the buttons' room and the strip's width are not needed)
+	local stripW = (inset > 0 or rinset > 0) and (N(top:GetWidth()) or (wr - wl)) or nil -- (2.8.2) asked once
 	if inset > 0 then
 		local room = math.max(UI.HeadRoom(), UI.HeadRoom("side"))
-		inset = math.max(0, math.min(inset, (N(top:GetWidth()) or (wr - wl)) - room - HEAD.dragMin))
+		inset = math.max(0, math.min(inset, stripW - room - HEAD.dragMin))
 	end
 	if rinset > 0 then
-		rinset = math.max(0, math.min(rinset, (N(top:GetWidth()) or (wr - wl)) - inset - HEAD.dragMin))
+		rinset = math.max(0, math.min(rinset, stripW - inset - HEAD.dragMin))
 	end
 	if top.wuberHitLeft ~= inset or top.wuberHitRight ~= rinset then
 		top.wuberHitLeft, top.wuberHitRight = inset, rinset
@@ -487,6 +502,7 @@ function UI.HeadHit()
 	end
 	return inset
 end
+function UI.HeadHit() return headHit() end
 
 -- HeadPush(frame): frame is a pushed page (a back chevron and a title in the header zone): the cog hides while
 -- it is visible (Settings and Help count by themselves: ui.settingsOpen). No argument: looks again (a pushed
@@ -494,12 +510,18 @@ end
 function UI.HeadPush(frame)
 	if type(frame) == "table" and type(frame.IsVisible) == "function" then pushed[#pushed + 1] = frame end
 	local any = ui.settingsOpen == true
+	local seen = nil
 	if not any then
+		-- (2.8.2) every page is asked once, and HeadHit is handed the answers (it asked each page again)
+		seen = headSeen
 		for i = 1, #pushed do
-			if pushed[i]:IsVisible() then any = true break end
+			local up = pushed[i]:IsVisible()
+			seen[i] = up
+			if up then any = true end
 		end
+		for i = #pushed + 1, #seen do seen[i] = nil end
 	end
-	UI.HeadHit()
+	headHit(seen)
 	local g = ui.gear
 	if g and g:IsShown() == any then
 		g:SetShown(not any)
