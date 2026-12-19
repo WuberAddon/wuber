@@ -28,6 +28,8 @@ local EXTRA_SELL = { sellin = true, offers = true }
 -- (#1131) "pay what you feel" and "also carry" are a seller's words (a Mage's portal and water advert): never a lead,
 -- and never a portal ask (Drive.AutoReply's DR.PortalAsk reads Mod.SellerPhrase)
 local OFFER_PHRASES = { "pay what you feel", "pwyw", "also carry" }
+-- (2.8.2 sweep) a buyer (lf/wtb) may say this one: "LF port to UC, do you also carry water?" asks, it sells nothing
+local BUYER_MAY_SAY = { ["also carry"] = true }
 local EXTRA_ADVERT_PHRASES = { "whisper me", "dm me", "dm for", "pm for", "msg for", "w for", "hmu", "pay what you feel", "pwyw",
 	"also carry" }
 local PRICE_UNITS = { g = true, s = true, c = true, gold = true, silver = true, copper = true }
@@ -114,7 +116,7 @@ local function findSeller(norm, words, soft)
 		end
 	end
 	for _, p in ipairs(EXTRA_ADVERT_PHRASES) do
-		if not (soft and SOFT_PHRASES[p]) and not (buyer and p == "whisper me") and hasPhrase(norm, p) then return "advert phrase: " .. p end
+		if not (soft and SOFT_PHRASES[p]) and not (buyer and (p == "whisper me" or BUYER_MAY_SAY[p])) and hasPhrase(norm, p) then return "advert phrase: " .. p end
 	end
 	return nil
 end
@@ -654,8 +656,12 @@ end
 Mod.PublicFalsePositive = publicFalsePositive
 
 -- (#1131) a seller's own words in a DR.Norm'd line
-function Mod.SellerPhrase(norm)
-	return type(norm) == "string" and hasAnyPhrase(norm, OFFER_PHRASES)
+function Mod.SellerPhrase(norm, buyer)
+	if type(norm) ~= "string" then return false end
+	for _, p in ipairs(OFFER_PHRASES) do
+		if not (buyer and BUYER_MAY_SAY[p]) and hasPhrase(norm, p) then return true end
+	end
+	return false
 end
 
 -- Decides whether a chat line clearly asks for a summon for the sender.
