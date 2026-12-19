@@ -1886,9 +1886,6 @@ function T.RegisterBackdrop(frame, opts)
 end
 
 function T.ThemeId(id)
-	if type(T.Skins) == "table" and type(T.Skins.Flush) == "function" then
-		T.Skins.Flush()
-	end
 	if id == nil then
 		local db = W.db
 		id = type(db) == "table" and db.theme or nil
