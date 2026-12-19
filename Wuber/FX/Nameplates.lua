@@ -1369,7 +1369,7 @@ P.BALLER_OLD_SECS = BALLER_OLD_SECS
 -- that would is cut at GL.GAP above it (GL.put), a turning one is lifted (GL.spin). Your own head (mid-screen, no name
 -- there) is neither cut nor lifted.
 -- Its own pool (W.GLOW.MAX_PLATES), at most W.GLOW.MAX_MOVING of them moving (yours first, then the plates in the order
--- the sweep meets them), the rest stills. How it moves (REPORT-5726's top 10, only what is proven in this client):
+-- the sweep meets them), the rest stills. How it moves (the effects study's top 10, only what is proven in this client):
 --   * ONE shared driver (GL.driver) whose OnUpdate exists only while a holder moves or a one-shot plays, at most GL.FPS
 --     steps a second, that touches a texture only when its frame changed (the sheets' frames by SetTexCoord; the
 --     engine FlipBook on a head waits for the Lab's a_glow_fx check B);

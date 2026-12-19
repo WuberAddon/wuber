@@ -1,6 +1,6 @@
 -- Wuber Lab (developer only, never ship): AutoSteps8.lua, the Auto check screen "a_glow_fx" (2.9.0 GLOW UP five stars).
 --
--- What it settles in the REAL game for the GLOW UP stars (REPORT-5726's "unproven" techniques; until these read yes,
+-- What it settles in the REAL game for the GLOW UP stars (the effects study's "unproven" techniques; until these read yes,
 -- FX/Nameplates.lua keeps the proven way: frames stepped by SetTexCoord from one shared OnUpdate):
 --   A  animation groups made ON A TEXTURE (not a frame): Alpha, Scale with SetOrigin("BOTTOM") and Rotation with
 --      SetOrigin("BOTTOM") on a texture of a UIParent holder anchored over a friendly nameplate when one is up (else mid

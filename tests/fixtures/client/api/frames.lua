@@ -180,16 +180,6 @@ return {
 		offline = "Vector2DMixin scratch vector only (pcall-guarded; no server/world state)",
 	},
 	{
-		name = ":SetEndDelay",
-		calls = 1,
-		first = "Wuber/FX/Nameplates.lua:1529",
-		fake = "Exists on Animation (tests/harness.lua Anim:SetEndDelay): checks a number and keeps it as the end delay (returns nil).",
-		evidence = "docs",
-		source = "tests/surface/apisurface.lua (sa)",
-		build = nil,
-		game = "a_anim",
-	},
-	{
 		name = ":SetDegrees",
 		calls = 8,
 		first = "Wuber/FX/Nameplates.lua:1510",
