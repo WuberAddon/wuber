@@ -299,7 +299,7 @@ function DR.PortalSeller(text)
 	text = W.Str(text)
 	if not text or text:find("?", 1, true) then return false end
 	local norm = DR.Norm and DR.Norm((text:gsub(">+", " to "))) or text:lower()
-	local words, me = {}, false
+	local words = {}
 	for w in norm:gmatch("%S+") do
 		if PORTAL_WANT[w] or w == "lfm" then return false end
 		words[#words + 1] = w
@@ -335,6 +335,7 @@ function DR.PortalAsk(text)
 	if carefulMod and carefulMod.PublicFalsePositive and carefulMod.PublicFalsePositive(words) then
 		return nil, "no asking shape"
 	end
+	if carefulMod and carefulMod.SellerPhrase and carefulMod.SellerPhrase(norm) then return nil, "seller word" end -- (#1131)
 	local buyer, want, sellish = false, text:find("?", 1, true) ~= nil, false
 	for _, w in ipairs(words) do
 		if w == "wtb" or w == "lf" or w == "lfs" or w == "lfg" then buyer = true end
@@ -787,7 +788,7 @@ local function deliverReply(key, clean, target, place, line, isPortal)
 end
 
 -- dealPrice (accept lower price): the asker's own price the driver accepts; the whisper names it (DR.DealText).
-local function tryReply(sender, text, verdict, invited, justRequested, relayPlace, dealPrice)
+local function tryReply(sender, text, verdict, justRequested, relayPlace, dealPrice)
 	local isPortal = (verdict == "portal")
 	if verdict ~= "invite" and not isPortal then
 		return false, "not a clear request"
@@ -943,7 +944,7 @@ end
 
 function DR.TryReply(sender, text, verdict, invited, justRequested, relayPlace, dealPrice)
 	recordAsked(sender)
-	local ok, why = tryReply(sender, text, verdict, invited, justRequested, relayPlace, dealPrice)
+	local ok, why = tryReply(sender, text, verdict, justRequested, relayPlace, dealPrice)
 	if DR.ReplyNote then DR.ReplyNote(sender, ok, why, "auto") end
 	return ok, why
 end

@@ -83,7 +83,8 @@ test("perf chips: filling the chips again for the same drivers makes far fewer g
 	for _ = 1, 10 do fill(r, s, step) end
 	n.on = false
 	print(("perf chips: 10 fills of the same 20 drivers (%d chips): %d calls (%d per fill)"):format(#s.chips.list, n.all, n.all / 10))
-	-- before this change: 2000 calls for 10 fills (200 each); after: 730 (the rest is T.PlaceOnce asking each shown chip where it is)
-	ok(n.all <= 760, "calls: " .. n.all)
+	-- 2.8.0: 2000 calls for 10 fills (200 each); 2.8.1: 730 (73 each: the tight look measured every chip again, the roomy look
+	-- having overwritten its kept width); 2.8.2: 90 (a width is kept for each padding)
+	ok(n.all <= 120, "calls: " .. n.all)
 	T.clean(w)
 end)

@@ -105,22 +105,24 @@ local gapRefused = false -- the last CanLine refusal was only the 2-second gap a
 local gapTimer = false   -- a second look is booked for when that gap is over
 
 local function paced(key, kind, now)
-	local L, minute = DR.LINES, 0
+	local L, minute, gap, other = DR.LINES, 0, false, nil
 	for i = #sent, 1, -1 do
 		local s = sent[i]
 		local age = math.max(0, now - s.at)
 		if age < 60 then minute = minute + 1 end
-		if age < L.gap then
-			gapRefused = true
-			return string.format("another line went by itself under %s seconds ago", L.gap)
-		end
-		if s.key == key then
-			if age < L.person then return string.format("another line went to them under %s seconds ago", L.person) end
-			if s.kind == kind and age < L.same then return "the same line went to them under 10 minutes ago" end
+		if age < L.gap then gap = true end
+		if s.key == key and not other then
+			if age < L.person then other = string.format("another line went to them under %s seconds ago", L.person)
+			elseif s.kind == kind and age < L.same then other = "the same line went to them under 10 minutes ago" end
 		end
 	end
-	if minute >= L.minute then return string.format("%s lines went by themselves in the last minute", L.minute) end
-	return nil
+	if not other and minute >= L.minute then other = string.format("%s lines went by themselves in the last minute", L.minute) end
+	if gap then
+		-- looked at again after the gap (gapRefused) only when the gap is the one limit in the way
+		gapRefused = other == nil
+		return string.format("another line went by itself under %s seconds ago", L.gap)
+	end
+	return other
 end
 
 -- Why row c is no rider who asked this window (the app's request, or a whisper taken as a clear request), or nil.

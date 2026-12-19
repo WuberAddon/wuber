@@ -68,9 +68,14 @@ AuraMT.__index = AuraMT
 
 function AuraMT:Show()
 	self.frame:Show()
+	self.up = true
 end
 
 function AuraMT:Hide()
+	-- (2.8.2) already put down by Hide and not brought up since (only Show and Start do): a busy or paused driver's ring is
+	-- not stopped and hidden again on every repaint
+	if self.up == false then return end
+	self.up = false
 	self:Stop()
 	self.frame:Hide()
 end
@@ -119,6 +124,7 @@ function AuraMT:Start()
 	if self.wantTurn and self.turning == full then return end
 	self.wantTurn = true
 	self.frame:Show()
+	self.up = true
 	if full then
 		self.turning = true
 		self.driver:Show()
@@ -658,7 +664,10 @@ end
 
 -- the spinning crown over the creator's or VIG's pin (W.FX.Crown, else a plain gold star)
 local function ShowCrown(pin, d, look)
-	local seed = Seed(d.key or d.name)
+	local who = d.key or d.name
+	-- (2.8.2) the same driver's crown is already up and in place (HideCrown clears pin.crown): no seed, no key, no table lookup
+	if pin.crown and pin.crownWho == who and pin.crownLook == look then return end
+	local seed = Seed(who)
 	local ckey = (look or "") .. ":" .. tostring(seed)
 	pin.crowns = pin.crowns or {}
 	local c = pin.crowns[ckey]
@@ -679,6 +688,7 @@ local function ShowCrown(pin, d, look)
 	pcall(c.SetPoint, c, "BOTTOM", pin, "TOP", 0, -4)
 	pcall(c.Show, c)
 	pin.crown = c
+	pin.crownWho, pin.crownLook = who, look
 end
 
 local function HideCrown(pin)
@@ -689,10 +699,9 @@ local function HideCrown(pin)
 end
 
 -- the driver's badge at the pin's lower right (W.FX.Badge, else W.BADGES' plain icon)
-local function ShowBadge(pin, d)
+local function ShowBadge(pin, d, gold)
 	local info = BadgeInfo(d.badge)
 	local want = info and info.id
-	local gold = not pin.creator and type(W.VigGold) == "function" and W.VigGold(d.key) == true
 	local bkey = want and (want .. (gold and "_gold" or "")) or nil
 	if pin.badgeUp == bkey then return end -- the same badge, already up and in place (or none, none up)
 	pin.badgeUp = bkey
@@ -771,7 +780,9 @@ local function Paint(pin, d, chosen, glow, creator)
 		end
 	end
 	-- the VIG look: the same mark on a gold disc (Media/portal_gold: same size, same place, same turn)
-	local gold = pin.portal and not creator and type(W.VigGold) == "function" and W.VigGold(d.key) == true
+	-- (2.8.2) asked once per repaint (it looks the key up): the portal mark, the crown and the badge all use the answer
+	local vigGold = not creator and type(W.VigGold) == "function" and W.VigGold(d.key) == true
+	local gold = pin.portal and vigGold
 	if gold ~= (pin.goldMark == true) then
 		local ok, loaded = pcall(pin.glyph.SetTexture, pin.glyph, MEDIA .. (gold and "portal_gold" or "portal"))
 		if gold and not (ok and loaded ~= false) then
@@ -804,14 +815,14 @@ local function Paint(pin, d, chosen, glow, creator)
 	if creator then
 		StartCreator(pin)
 		ShowCrown(pin, d)
-	elseif type(W.VigGold) == "function" and W.VigGold(d.key) == true then
+	elseif vigGold then
 		StopCreator(pin)
 		ShowCrown(pin, d, "gold")
 	else
 		StopCreator(pin)
 		HideCrown(pin)
 	end
-	ShowBadge(pin, d)
+	ShowBadge(pin, d, vigGold)
 	StartPortalSpin(pin)
 	local fav = IsFav(d.key) and true or false
 	if pin.heartSet ~= fav then

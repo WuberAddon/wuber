@@ -46,7 +46,7 @@
 -- the whole crew), kept from DRIVE_PAID and DRIVE_STATE (A's Apply never touches them).
 
 local ADDON, W = ...
-local Mod = W.Module("Drive.Log", {})
+W.Module("Drive.Log", {})
 W.Drive = W.Drive or {}
 local DR = W.Drive
 

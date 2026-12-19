@@ -1,6 +1,6 @@
 -- Module: Drive.Careful
 -- Purpose: Strict auto-invite gate DR.Careful(text, channel, sender) and oops learning for whispers and public chat.
--- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.OopsPortal, DR.OopsForget, DR.OopsLog, DR.RecordUnsure, DR.UnsureLog, DR.ClearUnsure,
+-- API: W.Drive, DR.Careful, DR.CanOops, DR.Oops, DR.CanFalseLead, DR.MarkFalseLead, DR.FalseLead, DR.FalseLeadLog, DR.FalseLeadNames, DR.OopsPortal, DR.OopsForget, DR.OopsLog, DR.RecordUnsure, DR.UnsureLog, DR.ClearUnsure,
 --   DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice, DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine
 -- Internals: IsWhisperIf
 -- Uses: Drive.Places
@@ -25,7 +25,11 @@ local DR = W.Drive
 local DEFAULT_KEYWORDS = { "summon", "summ", "sum", "inv", "invite", "ride", "taxi" }
 local PRICE_WORDS = { "how much", "price", "cost", "fee", "charge" }
 local EXTRA_SELL = { sellin = true, offers = true }
-local EXTRA_ADVERT_PHRASES = { "whisper me", "dm me", "dm for", "pm for", "msg for", "w for", "hmu" }
+-- (#1131) "pay what you feel" and "also carry" are a seller's words (a Mage's portal and water advert): never a lead,
+-- and never a portal ask (Drive.AutoReply's DR.PortalAsk reads Mod.SellerPhrase)
+local OFFER_PHRASES = { "pay what you feel", "pwyw", "also carry" }
+local EXTRA_ADVERT_PHRASES = { "whisper me", "dm me", "dm for", "pm for", "msg for", "w for", "hmu", "pay what you feel", "pwyw",
+	"also carry" }
 local PRICE_UNITS = { g = true, s = true, c = true, gold = true, silver = true, copper = true }
 local FROM_WORDS = { from = true, frm = true, fron = true, ["in"] = true, at = true, leaving = true, outside = true, near = true }
 local THANKS = { ty = true, thx = true, thanks = true }
@@ -395,6 +399,70 @@ function DR.OopsPortal(text, sender, verdict, why, portalPlace)
 	return verdict, why, portalPlace
 end
 
+-- (#1131) "Oops, false lead": the driver says a lead's line was no ride request (a seller's advert). DR.CanOops and
+-- DR.Oops stay for wrong automatic invites only (a lead never offers them). Session only, never
+-- saved: that player's same words (DR.Norm) are no lead again until a reload; their other words still are. No hold, no
+-- sorry whisper, nobody taken out of a group and no wrong-invite count: a lead was never invited.
+local FALSE_MAX = 200
+local falseLeads, falseOrder, falseLog, falseNames = {}, {}, {}, {}
+
+local function falseKey(name, text)
+	local key = type(name) == "string" and name ~= "" and W.Key(name) or nil
+	local norm = (type(text) == "string" and DR.Norm) and DR.Norm(text) or nil
+	if type(key) ~= "string" or key == "" or type(norm) ~= "string" or not norm:match("%S") then return nil end
+	return key .. "|" .. norm
+end
+
+-- Did the driver mark these words from this player as a false lead in this session?
+function DR.FalseLead(name, text)
+	-- every public chat line comes here: nothing marked this session, no string work at all (no garbage per chat event)
+	if next(falseLeads) == nil then return false end
+	local k = falseKey(name, text)
+	return k ~= nil and falseLeads[k] == true
+end
+
+-- The words marked as false leads in this session, newest first (at most n, default 10); no names.
+function DR.FalseLeadLog(n)
+	local limit = tonumber(n) or 10
+	local out = {}
+	for i = #falseLog, 1, -1 do
+		if #out >= limit then break end
+		out[#out + 1] = falseLog[i]
+	end
+	return out
+end
+
+-- The players whose lines were marked false leads in this session (UI.Bug takes their names out of the report).
+function DR.FalseLeadNames()
+	local out = {}
+	for i, n in ipairs(falseNames) do out[i] = n end
+	return out
+end
+
+-- Can the driver mark this row "Oops, false lead"? Only a lead (never invited) heard with words.
+function DR.CanFalseLead(c)
+	return type(c) == "table" and c.state == "lead" and not c.oops and not c.cameWith and type(c.msg) == "string" and c.msg:match("%S") ~= nil
+		and falseKey(c.name or c.key, c.msg) ~= nil
+end
+
+-- "Oops, false lead": the lead goes and these words from this player are no lead again in this session.
+function DR.MarkFalseLead(c)
+	if not DR.CanFalseLead(c) then return false end
+	local k = falseKey(c.name or c.key, c.msg)
+	if not falseLeads[k] then
+		falseLeads[k] = true
+		falseOrder[#falseOrder + 1] = k
+		while #falseOrder > FALSE_MAX do falseLeads[table.remove(falseOrder, 1)] = nil end
+		falseLog[#falseLog + 1] = c.msg
+		while #falseLog > FALSE_MAX do table.remove(falseLog, 1) end
+		falseNames[#falseNames + 1] = c.name or c.key
+		while #falseNames > FALSE_MAX do table.remove(falseNames, 1) end
+	end
+	c.oops = true
+	if type(DR.Remove) == "function" then DR.Remove(c, "falselead") end
+	return true
+end
+
 function DR.CanOops(c)
 	if type(c) ~= "table" then return false end
 	if not c.auto or c.auto == "" then return false end
@@ -584,6 +652,11 @@ local function publicFalsePositive(words)
 	return nil
 end
 Mod.PublicFalsePositive = publicFalsePositive
+
+-- (#1131) a seller's own words in a DR.Norm'd line
+function Mod.SellerPhrase(norm)
+	return type(norm) == "string" and hasAnyPhrase(norm, OFFER_PHRASES)
+end
 
 -- Decides whether a chat line clearly asks for a summon for the sender.
 -- channel: "whisper" or "public". sender: optional player name. Returns verdict ("invite", "lead", "ignore") and a plain reason.
