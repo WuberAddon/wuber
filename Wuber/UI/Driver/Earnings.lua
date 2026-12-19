@@ -472,12 +472,15 @@ local function chip(parent)
 	-- (design round 4, F) the two tips under the heatmap are caption text (muted), not pills that look like buttons
 	b.text = T.Text(b, "caption", "muted", "LEFT", "regular")
 	b.text:SetPoint("LEFT", b, "LEFT", 2, 0)
+	D.WrapLines(b.text, 2) -- (a line longer than the pane takes a second line, never past the pane's edge)
 	b:EnableMouse(true)
 	-- (round 13, I18) the words are never held to a width ('Top window: 17:00-20:...' in a reviewer's
 	-- shot): the chip is sized to them with room to spare
 	function b.Set(self, text, colour)
 		self.text:SetText(text)
-		local wd = math.ceil(T.MeasureText(text, "caption", "regular") * 1.08) + 2
+		local wd = math.ceil(math.max(T.MeasureText(text, "caption", "regular") * 1.08, tonumber((T.FitWidth(self.text, text))) or 0)) + 2
+		wd = math.min(wd, SIDE_W - 14) -- (the side pane is the narrower room)
+		self.text:SetWidth(wd)
 		self:SetWidth(wd + 6)
 	end
 	return b
@@ -513,6 +516,10 @@ function D.PaintCut(s, c, y, crewView, shares)
 	end
 	card.title:SetText(shares and W.L["Fair split, this shift"] or W.L["This shift"])
 	card.sub:SetText(shares and W.L["so far"] or W.L["casts and clicks"])
+	-- the title keeps clear of the words on its right: it takes what they leave, and shrinks to it in a longer language
+	local subW = math.min(w - 120, math.ceil(math.max(T.MeasureText(card.sub.wuberText or "", "caption", "regular") * 1.08, tonumber((T.FitWidth(card.sub, card.sub.wuberText or ""))) or 0)) + 2)
+	card.title:SetWidth(w - 28 - subW - 8)
+	T.Fit(card.title)
 	local ly = 36
 	for i, x in ipairs(rows) do
 		if i > 8 then break end
@@ -530,7 +537,26 @@ function D.PaintCut(s, c, y, crewView, shares)
 		l.name:SetWidth(nameW)
 		l.what:SetWidth(w - 28 - nameW - 6)
 		l.name:SetText(nm)
-		l.what:SetText(D.CutRowWords(x, shares and N(x.share) and x.share or nil, w - 28 - nameW - 6))
+		local share = shares and N(x.share) and x.share or nil
+		local roomW = w - 28 - nameW - 6
+		local words = D.CutRowWords(x, share, roomW)
+		-- (the game's own width of the words, not only the table's: too wide, the money alone)
+		if share and words ~= (earned(share)) and (tonumber((T.FitWidth(l.what, words))) or 0) > roomW then words = earned(share) end
+		l.what:SetText(words)
+		-- a name cut at its room, or words cut to the money, are read in full on hover
+		local cut = share and words == earned(share) or (tonumber((T.FitWidth(l.name, nm))) or 0) > nameW
+		if cut and not l.hit then
+			l.hit = CreateFrame("Frame", nil, card)
+			l.hit:EnableMouse(true)
+			T.Tip(l.hit, function() return l.full or "" end, function() return l.fullWords or "" end)
+		end
+		if l.hit then
+			l.full, l.fullWords = nm, D.CutRowWords(x, share, nil)
+			l.hit:ClearAllPoints()
+			l.hit:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
+			l.hit:SetSize(w - 28, 18)
+			setShown(l.hit, cut == true)
+		end
 		l.name:ClearAllPoints()
 		l.name:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
 		l.what:ClearAllPoints()
@@ -542,6 +568,7 @@ function D.PaintCut(s, c, y, crewView, shares)
 	for i = math.min(#rows, 8) + 1, #card.lines do
 		card.lines[i].name:Hide()
 		card.lines[i].what:Hide()
+		if card.lines[i].hit then card.lines[i].hit:Hide() end
 	end
 	card:SetHeight(ly + 8)
 	card:ClearAllPoints()
@@ -818,14 +845,17 @@ D.screens.earnings = function(parent)
 	s.rating = T.Text(dash, "caption", "gold", "LEFT", "medium")
 	s.rating:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -134)
 	s.rating:SetWidth(INNER - 30)
+	D.WrapLines(s.rating, 2) -- (nextY below is its measured height)
 	s.rating:Hide()
 	s.allTime = T.Text(dash, "caption", "muted", "LEFT", "regular")
 	s.allTime:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -134)
 	s.allTime:SetWidth(INNER - 30)
+	D.WrapLines(s.allTime, 2)
 	s.allTime:Hide()
 	s.bestShift = T.Text(dash, "caption", "muted", "LEFT", "regular")
 	s.bestShift:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -150)
 	s.bestShift:SetWidth(INNER - 30)
+	D.WrapLines(s.bestShift, 2)
 	s.bestShift:Hide()
 	s.bestHour = T.Text(dash, "caption", "gold", "LEFT", "medium")
 	s.bestHour:SetPoint("TOPLEFT", dash, "TOPLEFT", 15, -166)
@@ -890,7 +920,7 @@ D.screens.earnings = function(parent)
 	s.reset.line:SetHeight(1)
 	function s.reset.SetLabel(self, t)
 		self.label:SetText(t)
-		local wd = math.ceil(T.MeasureText(t, "sub", "regular")) + 2
+		local wd = math.ceil(math.max(T.MeasureText(t, "sub", "regular") * 1.08, tonumber((T.FitWidth(self.label, t))) or 0)) + 2
 		self.label:SetWidth(wd)
 		self:SetWidth(wd + 4)
 		self.line:ClearAllPoints()
