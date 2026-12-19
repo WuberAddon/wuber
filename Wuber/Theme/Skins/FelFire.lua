@@ -19,6 +19,8 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	desc = "Dark obsidian with rising fel-green embers.",
 	particleKind = "embers",
 	materialTex = "mat_fel_fire",
+	frameTex = "frame_fel_fire",
+	fxSheet = "fx_fel_fire_sheet",
 	materialAnim = "flame_lick",
 	materialAlpha = 0.72,
 	glowAlpha = 0.86,

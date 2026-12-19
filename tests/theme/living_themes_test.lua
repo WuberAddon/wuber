@@ -60,17 +60,39 @@ test("LivingThemes.Registry: all 9 skins registered, T.THEME_ORDER intact, live 
 		ok(ps.mediumCount >= 24 and ps.highCount >= 46, id .. " bold particle counts")
 	end
 
-	-- Verify the 8 core skins have distinct materialTex and materialAnim values
+	-- Verify all 9 skins have distinct materialTex, frameTex, fxSheet
+	local seenTex, seenFrame, seenSheet = {}, {}, {}
+	for _, id in ipairs(EXPECTED_SKINS) do
+		local skin = S.Get(id)
+		local mts = S.MaterialStyle(id)
+		local ms = S.MotionStyle(id)
+		local ps = S.ParticleStyle(id)
+		ok(type(skin.materialTex) == "string" and #skin.materialTex > 0, id .. " has materialTex")
+		ok(not seenTex[skin.materialTex], "unique materialTex: " .. tostring(skin.materialTex))
+		seenTex[skin.materialTex] = true
+		eq(skin.frameTex, "frame_" .. id, id .. " frameTex contract")
+		eq(skin.fxSheet, "fx_" .. id .. "_sheet", id .. " fxSheet contract")
+		ok(not seenFrame[skin.frameTex], "unique frameTex: " .. tostring(skin.frameTex))
+		ok(not seenSheet[skin.fxSheet], "unique fxSheet: " .. tostring(skin.fxSheet))
+		seenFrame[skin.frameTex] = true
+		seenSheet[skin.fxSheet] = true
+		eq(ms.frameTex, skin.frameTex, id .. " MotionStyle.frameTex")
+		eq(ms.fxSheet, skin.fxSheet, id .. " MotionStyle.fxSheet")
+		eq(mts.frameTex, skin.frameTex, id .. " MaterialStyle.frameTex")
+		eq(mts.fxSheet, skin.fxSheet, id .. " MaterialStyle.fxSheet")
+		eq(ps.fxSheet, skin.fxSheet, id .. " ParticleStyle.fxSheet")
+	end
+	eq(S.Get("colorblind_safe").materialTex, "mat_colorblind_safe", "colorblind_safe has mat_colorblind_safe")
+
+	-- Verify the 8 core skins have distinct materialAnim values
 	local core8 = {
 		"arcane_plasma", "fel_fire", "liquid_gold", "molten",
 		"frost", "shadow", "midnight_neon", "daylight_deluxe",
 	}
-	local seenTex, seenAnim = {}, {}
+	local seenAnim = {}
 	for _, id in ipairs(core8) do
 		local mts = S.MaterialStyle(id)
-		ok(not seenTex[mts.tex], "unique materialTex: " .. tostring(mts.tex))
 		ok(not seenAnim[mts.anim], "unique materialAnim: " .. tostring(mts.anim))
-		seenTex[mts.tex] = true
 		seenAnim[mts.anim] = true
 	end
 
@@ -247,5 +269,88 @@ test("LivingThemes.Readability: every text role on every surface, all 9 skins, c
 	local S = W.Theme.Skins
 	local bad = readabilityFailures(S, EXPECTED_SKINS)
 	eq(#bad, 0, "contrast failures: " .. table.concat(bad, "; "))
+	T.clean(w)
+end)
+
+local function isPow2(n)
+	if type(n) ~= "number" or n < 1 or math.floor(n) ~= n then return false end
+	while n > 1 do
+		if n % 2 ~= 0 then return false end
+		n = n / 2
+	end
+	return true
+end
+
+local function readTgaInfo(path)
+	local f = io.open(path, "rb")
+	if not f then return nil, "missing" end
+	local hdr = f:read(18)
+	local sz = f:seek("end") or 0
+	f:close()
+	if not hdr or #hdr < 18 then return nil, "short header" end
+	local w = hdr:byte(13) + hdr:byte(14) * 256
+	local h = hdr:byte(15) + hdr:byte(16) * 256
+	local bpp = hdr:byte(17)
+	return { w = w, h = h, bpp = bpp, size = sz }
+end
+
+test("LivingThemes.Assets: default look untouched; all painted TGAs exist, power-of-two, and < 12 MB total", function()
+	local W, w = loadWorld()
+	local S = W.Theme.Skins
+	-- Default Wuber look must remain opt-in (not a living skin at fresh login)
+	eq(S.Active(), nil, "default Wuber theme is not a living skin on fresh login")
+
+	local mediaDir = T.dir .. "/../Wuber/Media/skins/"
+	local required = {
+		"coin_burst_sheet",
+		"ready_flash_sheet",
+		"driver_accept_sheet",
+	}
+	for _, id in ipairs(EXPECTED_SKINS) do
+		local skin = S.Get(id)
+		required[#required + 1] = skin.materialTex
+		required[#required + 1] = skin.frameTex
+		required[#required + 1] = skin.fxSheet
+	end
+
+	local missing, badDim = {}, {}
+	local totalBytes = 0
+	local counted = {}
+	for _, name in ipairs(required) do
+		if type(name) == "string" and not counted[name] then
+			counted[name] = true
+			local info, err = readTgaInfo(mediaDir .. name .. ".tga")
+			if not info then
+				missing[#missing + 1] = name .. ".tga (" .. tostring(err) .. ")"
+			else
+				totalBytes = totalBytes + info.size
+				if not isPow2(info.w) or not isPow2(info.h) or info.w < 16 or info.h < 16 then
+					badDim[#badDim + 1] = ("%s.tga (%dx%d)"):format(name, info.w, info.h)
+				end
+			end
+		end
+	end
+	-- Also include any other .tga files in Wuber/Media/skins/ in the 12 MB budget
+	local extraFiles = {
+		"border_runner", "cta_border_sweep", "expanding_ring", "glow_halo",
+		"liquid_fill_body", "liquid_wave_mask", "mat_fel_flames", "mat_frost_corners",
+		"mat_molten_cracks", "particles_sheet", "portal_core_glow",
+		"portal_swirl_inner", "portal_swirl_outer", "ready_ring",
+		"shimmer_sweep", "skin_border_glow", "skin_card_sheen", "skin_grain",
+	}
+	for _, name in ipairs(extraFiles) do
+		if not counted[name] then
+			counted[name] = true
+			local info = readTgaInfo(mediaDir .. name .. ".tga")
+			if info then
+				totalBytes = totalBytes + info.size
+			end
+		end
+	end
+
+	eq(#missing, 0, "missing painted TGAs: " .. table.concat(missing, ", "))
+	eq(#badDim, 0, "non-power-of-two TGAs: " .. table.concat(badDim, ", "))
+	local maxBytes = 12 * 1024 * 1024
+	ok(totalBytes < maxBytes, ("Wuber/Media/skins total %.2f MB >= 12 MB limit"):format(totalBytes / (1024 * 1024)))
 	T.clean(w)
 end)

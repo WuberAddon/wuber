@@ -129,6 +129,8 @@ function S.Register(def)
 		badge = def.badge,
 		particleKind = def.particleKind or "motes",
 		materialTex = def.materialTex or "mat_arcane_plasma",
+		frameTex = def.frameTex or ("frame_" .. def.id),
+		fxSheet = def.fxSheet or ("fx_" .. def.id .. "_sheet"),
 		materialAnim = def.materialAnim or "swirl",
 		materialAlpha = def.materialAlpha or (isLight and 0.58 or 0.70),
 		glowAlpha = def.glowAlpha or (isLight and 0.68 or 0.84),
@@ -255,8 +257,11 @@ function S.ParticleStyle(id)
 	local skin = S.MAP[id or T.activeTheme] or S.MAP.arcane_plasma
 	local c = S.ResolveColors(skin and skin.id or T.activeTheme) or T.C
 	local p = skin and skin.particles or nil
+	local fxSheet = skin and skin.fxSheet or "fx_arcane_plasma_sheet"
 	return {
 		kind = (p and p.kind) or (skin and skin.particleKind) or "motes",
+		fxSheet = fxSheet,
+		fxSheetPath = S.MEDIA .. fxSheet,
 		color = c.particle or c.glow or c.accent,
 		accent = c.accent,
 		glow = c.glow,
@@ -285,6 +290,8 @@ function S.MotionStyle(id)
 	local ctaPulse = (cb and liq and liq.cbCtaPulse) or (liq and liq.ctaPulse) or c.glow or c.accent
 	local ctaSweep = (cb and liq and liq.cbCtaSweep) or (liq and liq.ctaSweep) or c.gold or c.glow
 	local matTex = skin and skin.materialTex or "mat_arcane_plasma"
+	local frameTex = skin and skin.frameTex or "frame_arcane_plasma"
+	local fxSheet = skin and skin.fxSheet or "fx_arcane_plasma_sheet"
 	return {
 		border = c.border or c.line,
 		borderMode = skin and skin.borderMode or "runner",
@@ -305,6 +312,10 @@ function S.MotionStyle(id)
 		portal = c.glow or c.accent,
 		materialTex = matTex,
 		materialPath = S.MEDIA .. matTex,
+		frameTex = frameTex,
+		framePath = S.MEDIA .. frameTex,
+		fxSheet = fxSheet,
+		fxSheetPath = S.MEDIA .. fxSheet,
 		materialAnim = skin and skin.materialAnim or "swirl",
 		materialAlpha = skin and skin.materialAlpha or 0.70,
 		isLight = skin and skin.isLight or false,
@@ -315,9 +326,15 @@ function S.MaterialStyle(id)
 	S.Flush()
 	local skin = S.MAP[id or T.activeTheme] or S.MAP.arcane_plasma
 	local matTex = skin and skin.materialTex or "mat_arcane_plasma"
+	local frameTex = skin and skin.frameTex or "frame_arcane_plasma"
+	local fxSheet = skin and skin.fxSheet or "fx_arcane_plasma_sheet"
 	return {
 		tex = matTex,
 		path = S.MEDIA .. matTex,
+		frameTex = frameTex,
+		framePath = S.MEDIA .. frameTex,
+		fxSheet = fxSheet,
+		fxSheetPath = S.MEDIA .. fxSheet,
 		anim = skin and skin.materialAnim or "swirl",
 		alpha = skin and skin.materialAlpha or 0.70,
 		borderMode = skin and skin.borderMode or "runner",
