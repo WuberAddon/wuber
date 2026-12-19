@@ -95,6 +95,8 @@ test("guild house: on, a rider of the driver's own guild rides on the house and 
 	local heard = r.W.drivers[key(DRIVER)]
 	eq(heard and heard.guildHouse, true, "D field 31 heard")
 	eq(r.W.GuildRideWith(heard), true, "the rider's screens say on the house")
+	-- (review of PR 1155) the screens ask with their driver view (UI.Driver), which keeps the heard row in raw
+	eq(r.W.GuildRideWith(r.W.UI.Driver(key(DRIVER))), true, "the list and request card's driver view too")
 	eq(DR.GuildHouseLabel(RIDER), "Guildie: on the house", "the driver's request card words before it is taken")
 	local c = request(s)
 	eq(c.guildHouse, true, "a guild ride")
@@ -351,6 +353,8 @@ test("guild house: the request card hides Use raincheck on a guild ride", functi
 		return sc.rc and sc.rc:IsShown() and true or false
 	end
 	eq(rcShown(), false, "no raincheck toggle on a guild ride")
+	local sc = r.W.UI.state.screens.confirm
+	eq(sc.card and sc.card.price and sc.card.price:GetText(), "", "the card shows no fare (no stub: the real guild check)")
 	-- control: the same card for a driver whose rides are not on the house shows it
 	r.W.GuildRideWith = function() return false end -- stub: not a guild ride
 	eq(rcShown(), true, "the toggle shows on a paid ride")

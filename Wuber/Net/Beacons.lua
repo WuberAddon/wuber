@@ -644,6 +644,7 @@ end
 -- answer is kept 30 s per driver (screens ask on every paint).
 local guildSeen = {}
 function W.GuildRideWith(d)
+	if type(d) == "table" and type(d.raw) == "table" then d = d.raw end -- a screen's driver view (UI.Driver): its heard row
 	if type(d) ~= "table" or not d.guildHouse or not d.key then return false end
 	local t = now()
 	local kept = guildSeen[d.key]
