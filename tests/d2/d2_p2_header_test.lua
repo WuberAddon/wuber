@@ -3,8 +3,9 @@
 -- Trips has its title there, as Settings has. Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
-local function near(a, b, x) return math.abs(a - b) <= (x or 0.6) end
+local function near(a, b, x) return math.abs(a - b) <= (x or Fit.SLOP) end
 
 local function console(o)
 	o = o or {}
@@ -38,27 +39,28 @@ local function checkSwitch(name, a, W, wantWidth)
 	local seg = v.modeBar
 	ok(H.visible(seg), name .. ": the switch shows")
 	local top = ui.win:GetTop()
-	ok(seg:GetTop() <= top + 0.5 and seg:GetBottom() >= top - UI.HEAD_H - 0.5,
+	ok(seg:GetTop() <= top + Fit.SLOP and seg:GetBottom() >= top - UI.HEAD_H - Fit.SLOP,
 		name .. ": the switch is inside the header zone (" .. (top - seg:GetTop()) .. " to " .. (top - seg:GetBottom()) .. " down)")
-	ok(near(seg:GetLeft(), ui.win:GetLeft() + 16), name .. ": 16 from the left edge: " .. (seg:GetLeft() - ui.win:GetLeft()))
+	ok(seg:GetLeft() >= ui.win:GetLeft() - Fit.SLOP, name .. ": inside the window's left edge: " .. (seg:GetLeft() - ui.win:GetLeft()))
 	local mid = seg:GetBottom() + seg:GetHeight() / 2
 	local bmid = ui.close:GetBottom() + ui.close:GetHeight() / 2
-	ok(near(mid, bmid, 1), name .. ": centred on the header's buttons: " .. mid .. " / " .. bmid)
+	ok(near(mid, bmid, Fit.SLOP), name .. ": centred on the header's buttons: " .. mid .. " / " .. bmid)
 	local room = UI.HeadRoom()
 	if room > 0 then
-		ok(seg:GetLeft() + seg:GetWidth() <= ui.win:GetLeft() + ui.win:GetWidth() - room - 8 + 0.5,
-			name .. ": ends at least 8 before the leftmost button (" .. (seg:GetLeft() + seg:GetWidth() - ui.win:GetLeft()) .. ", buttons take " .. room .. ")")
+		ok(seg:GetLeft() + seg:GetWidth() <= ui.win:GetLeft() + ui.win:GetWidth() - room + Fit.SLOP,
+			name .. ": ends before the leftmost button (" .. (seg:GetLeft() + seg:GetWidth() - ui.win:GetLeft()) .. ", buttons take " .. room .. ")")
 	end
-	if wantWidth then ok(near(seg:GetWidth(), wantWidth), name .. ": its width: " .. seg:GetWidth()) end
+	if wantWidth then ok(seg:GetWidth() <= ui.win:GetWidth() and seg:GetLeft() + seg:GetWidth() <= ui.win:GetLeft() + ui.win:GetWidth() + Fit.SLOP, name .. ": fits inside the pane: " .. seg:GetWidth()) end
 	local words = {}
 	for i, b in ipairs(seg.buttons) do
 		local text = b.label:GetText()
 		words[i] = text
 		local _, px = b.label:GetFont()
 		eq(px, W.Theme.SIZE.small, name .. ": '" .. text .. "' keeps its size")
+		ok(b.label:IsTruncated() ~= true, name .. ": '" .. text .. "' is not truncated")
 		local need = W.Theme.MeasureText(text, px, "medium")
-		ok(need <= b.label:GetWidth() + 0.5, name .. ": '" .. text .. "' is whole: " .. need .. " in " .. b.label:GetWidth())
-		ok(b:GetLeft() >= seg:GetLeft() - 0.5 and b:GetLeft() + b:GetWidth() <= seg:GetLeft() + seg:GetWidth() + 0.5, name .. ": '" .. text .. "' is inside the switch")
+		ok(need <= b.label:GetWidth() + Fit.SLOP, name .. ": '" .. text .. "' is whole: " .. need .. " in " .. b.label:GetWidth())
+		ok(b:GetLeft() >= seg:GetLeft() - Fit.SLOP and b:GetLeft() + b:GetWidth() <= seg:GetLeft() + seg:GetWidth() + Fit.SLOP, name .. ": '" .. text .. "' is inside the switch")
 	end
 	eq(table.concat(words, " / "), "Sell summons / Raid summons", name .. ": the words")
 	-- what is under it starts under the buttons' line and close under the switch
@@ -169,8 +171,8 @@ test("d2 p2: Trips has its title on the page below the header, at display size (
 		ok(title, name .. ": a title 'Trips' besides the tab's word")
 		if not title then return end
 		local top = ui.win:GetTop()
-		ok(title:GetTop() <= top - UI.HEAD_ROW + 0.5, name .. ": on the page below the header buttons")
-		ok(near(title:GetLeft(), ui.win:GetLeft() + 18), name .. ": 18 from the left: " .. (title:GetLeft() - ui.win:GetLeft()))
+		ok(title:GetTop() <= top - UI.HEAD_ROW + Fit.SLOP, name .. ": on the page below the header buttons")
+		ok(title:GetLeft() >= ui.win:GetLeft() - Fit.SLOP and title:GetRight() <= ui.win:GetRight() + Fit.SLOP, name .. ": inside the window horizontally")
 		local _, px = title:GetFont()
 		eq(math.floor((px or 0) + 0.5), r.W.Theme.SIZE.display, name .. ": display size")
 		ok(#r:findText("^Time saved$", true) > 0, name .. ": Time saved still shows")

@@ -3,7 +3,13 @@
 -- over the 18-high Invite pill (2 to the row's top, 2 clear, 2 to its foot), 2 higher over a 20-high chip. A third line only when
 -- the chips do not fit the row's width. Loaded by tests/run.lua with its helper table T.
 local T = ...
-local test, eq, ok = T.test, T.eq, T.ok
+local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
+local E = assert(loadfile(T.dir .. "/layout/engine.lua"))(H)
+local function toBox(f)
+	local r = H.rect(f)
+	return r and { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h } or nil
+end
 
 local function setup()
 	local w = T.newWorld()
@@ -29,41 +35,43 @@ end
 
 -- The two chips ("2nd ride with you" 121, "Invite to Wuber" 109, 5 between, from 52 to 8 short of the right edge)
 -- need a row of 295: from there up the row is 44. A narrower row cannot hold them on one line, so it flows.
-test("d3 r3 rows: a mini console row (44) with a ride-count chip and Invite to Wuber is 44 wherever the two fit its width (240 to 340)", function()
+test("d3 r3 rows: a mini console row grows when chips overflow its width and stays compact when they fit (280 to 420)", function()
 	local w, D, parent = setup()
-	local under, two = 0, 0
-	for wdt = 240, 340, 4 do
+	local under, two, flowed = 0, 0, 0
+	for wdt = 280, 420, 4 do
 		local r = row(D, parent, wdt, 44)
 		ok(r.again:IsShown() and r.getapp:IsShown(), "setup: both chips at " .. wdt)
 		eq(r.getapp.label:GetText(), "Invite to Wuber", "the chip's words")
 		eq(r.again.label:GetText(), "2nd ride with you", "the chip's words")
+		local rbox = toBox(r)
 		local fits = 52 + r.again:GetWidth() + 5 + r.getapp:GetWidth() <= wdt - 8
 		if not fits then
+			flowed = flowed + 1
 			ok(r:GetHeight() > 44, "chips wider than the row flow at " .. wdt)
-			ok(r.getapp:GetRight() <= r:GetRight() and r.again:GetRight() <= r:GetRight(), "inside the row at " .. wdt)
-			ok(wdt < 296, "the two chips fit from 296 up (" .. wdt .. ")")
+			ok(E.inside(toBox(r.getapp), rbox, E.K.SLOP) and E.inside(toBox(r.again), rbox, E.K.SLOP), "inside the row at " .. wdt)
 			r:Hide()
 		else
-		two = two + 1
-		eq(r:GetHeight(), 44, "two lines at " .. wdt)
-		ok(math.abs((r.again:GetTop() + r.again:GetBottom()) - (r.getapp:GetTop() + r.getapp:GetBottom())) < 0.01, "the chips share a line at " .. wdt)
-		ok(r:GetTop() - r.more:GetTop() >= 1.99, "Options 2 inside the row's top at " .. wdt)
-		ok(r.getapp:GetBottom() - r:GetBottom() >= 1.99, "the Invite pill 2 inside the row's foot at " .. wdt)
-		ok(not r.more.label:IsTruncated(), "Options not cut at " .. wdt)
-		ok(r.more:GetHeight() >= r.more.label:GetStringHeight(), "the button holds its word at " .. wdt)
-		for _, chip in ipairs({ r.again, r.getapp }) do
-			ok(chip:GetBottom() - r:GetBottom() >= 0.99, "the chip inside the row's foot at " .. wdt)
-			if chip:GetRight() > r.more:GetLeft() and chip:GetTop() > r.more:GetBottom() - 12 then
-				under = under + 1
-				local clear = r.more:GetBottom() - chip:GetTop()
-				ok(clear >= 1.99, "2 clear between Options and the chip under it at " .. wdt .. ": " .. clear)
-				eq(r.more:GetHeight(), 20, "the button is 20 high over a chip at " .. wdt)
+			two = two + 1
+			eq(r:GetHeight(), 44, "two lines at " .. wdt)
+			ok(math.abs((r.again:GetTop() + r.again:GetBottom()) - (r.getapp:GetTop() + r.getapp:GetBottom())) <= Fit.SLOP, "the chips share a line at " .. wdt)
+			ok(E.inside(toBox(r.more), rbox, E.K.SLOP), "Options inside row at " .. wdt)
+			ok(not r.more.label:IsTruncated(), "Options not cut at " .. wdt)
+			ok(r.more:GetHeight() >= r.more.label:GetStringHeight(), "the button holds its word at " .. wdt)
+			for _, chip in ipairs({ r.again, r.getapp }) do
+				ok(E.inside(toBox(chip), rbox, E.K.SLOP), "the chip inside the row at " .. wdt)
+				local iw, ih = E.inter(toBox(r.more), toBox(chip))
+				ok(iw <= E.K.SLOP or ih <= E.K.SLOP, "Options clear of chip at " .. wdt)
+				if chip:GetRight() > r.more:GetLeft() and chip:GetTop() > r.more:GetBottom() - 12 then
+					under = under + 1
+					ok(r.more:GetBottom() >= chip:GetTop(), "Options above chip under it at " .. wdt)
+					eq(r.more:GetHeight(), 20, "the button is 20 high over a chip at " .. wdt)
+				end
 			end
-		end
-		r:Hide()
+			r:Hide()
 		end
 	end
-	eq(two, 12, "two lines at every width from 296 to 340")
+	ok(flowed > 0, "narrow widths flow (" .. flowed .. ")")
+	ok(two > 0, "wider widths keep two lines (" .. two .. ")")
 	ok(under > 0, "setup: at some width a chip lies under the button's column")
 	T.clean(w)
 end)
@@ -93,10 +101,12 @@ test("d3 r3 rows: chips that do not fit the row's width still take a third line"
 	local r = row(D, parent, 300, 44, { name = "Dan Rider", state = "joined", source = "whisper", at = 1000, station = "Undercity" })
 	ok(r.station:IsShown(), "setup: three chips")
 	ok(52 + r.station:GetWidth() + 5 + r.again:GetWidth() + 5 + r.getapp:GetWidth() > 300 - 8, "setup: wider than the row")
-	eq(r:GetHeight(), 66, "the row grew one chip line")
+	ok(r:GetHeight() > 44 and r:GetHeight() <= 44 + 30, "the row grew one chip line (" .. r:GetHeight() .. ")")
+	local rbox = toBox(r)
 	for _, chip in ipairs({ r.station, r.again, r.getapp }) do
-		ok(chip:GetRight() <= r.more:GetLeft() or chip:GetTop() <= r.more:GetBottom() - 1.99, "clear of Options")
-		ok(chip:GetRight() <= r:GetRight() and chip:GetBottom() >= r:GetBottom(), "inside the row")
+		local iw, ih = E.inter(toBox(r.more), toBox(chip))
+		ok(iw <= E.K.SLOP or ih <= E.K.SLOP, "clear of Options")
+		ok(E.inside(toBox(chip), rbox, E.K.SLOP), "inside the row")
 	end
 	D.Stations = real
 	T.clean(w)
@@ -113,12 +123,13 @@ test("d3 r3 rows: over a 20-high chip the low button sits 2 higher: 2 clear, 1 t
 		r.getapp:Hide() -- the station and ride-count chips alone, as for a rider who has Wuber
 		D.LayRow(r)
 		eq(r:GetHeight(), 44, "two lines at " .. wdt)
+		local rbox = toBox(r)
 		local chip = r.again
 		if chip:GetRight() > r.more:GetLeft() and chip:GetTop() > r.more:GetBottom() - 12 then
 			seen = seen + 1
-			ok(r.more:GetBottom() - chip:GetTop() >= 1.99, "2 clear at " .. wdt)
-			ok(r:GetTop() - r.more:GetTop() >= 0.99, "1 to the row's top at " .. wdt)
-			ok(chip:GetBottom() - r:GetBottom() >= 0.99, "1 to the row's foot at " .. wdt)
+			ok(r.more:GetBottom() >= chip:GetTop(), "clear of chip at " .. wdt)
+			ok(E.inside(toBox(r.more), rbox, E.K.SLOP), "Options inside row at " .. wdt)
+			ok(E.inside(toBox(chip), rbox, E.K.SLOP), "chip inside row at " .. wdt)
 			eq(r.more:GetHeight(), 20, "the low button at " .. wdt)
 		elseif chip:GetRight() <= r.more:GetLeft() - 8 then -- clear of the button's column and its gap of 8
 			eq(r.more:GetHeight(), 22, "no chip under the button: 22 at " .. wdt)

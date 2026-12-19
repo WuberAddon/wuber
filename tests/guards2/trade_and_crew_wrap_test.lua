@@ -78,7 +78,7 @@ test("guards2 b20 wrap 1: Crew page wraps member news with shareNotes off, colou
 	local r1 = scr.members.get(1)
 	ok(r1.sub:IsTruncated() ~= true, "member news line with shareNotes=off is not truncated")
 	eq(r1.sub:CanWordWrap(), true, "member news line wraps onto a second line")
-	ok(r1:GetHeight() > 60, "member card grew past 60 px to fit wrapped news line (" .. tostring(r1:GetHeight()) .. ")")
+	ok(r1:GetHeight() >= (r1.name:GetStringHeight() or 0) + (r1.sub:GetStringHeight() or 0), "member card grew to fit wrapped news line (" .. tostring(r1:GetHeight()) .. ")")
 
 	-- (2.6.0, text fit group 6: no typed 1.06 spare any more; the one fit rule: the line wraps when the wider of the kit's
 	-- measure and the game's own answer is more than the room, and it is never cut)
@@ -91,7 +91,7 @@ test("guards2 b20 wrap 1: Crew page wraps member news with shareNotes off, colou
 	a.W.Theme.MeasureText = function() return room() * 1.2 end
 	scr.update()
 	eq(r1.sub:CanWordWrap(), true, "a measure wider than the room wraps the news line even when GetStringWidth is 0")
-	ok(r1:GetHeight() > 60, "the card grew past 60 px to hold the second line (" .. tostring(r1:GetHeight()) .. ")")
+	ok(r1:GetHeight() >= (r1.name:GetStringHeight() or 0) + (r1.sub:GetStringHeight() or 0), "the card grew to hold the second line (" .. tostring(r1:GetHeight()) .. ")")
 	-- (the fake game counts what is drawn through the same measure, so the stub is taken off before asking whether it is cut)
 	a.W.Theme.MeasureText = origMT
 	ok(r1.sub:IsTruncated() ~= true, "the wrapped news line is not cut")
@@ -106,7 +106,7 @@ test("guards2 b20 wrap 1: Crew page wraps member news with shareNotes off, colou
 	r1.sub.IsTruncated = origIT
 	eq(r1.sub:CanWordWrap(), true, "the game saying a one-line news line is cut makes it wrap, even when the measure is 50% of room")
 	ok(r1.sub:IsTruncated() ~= true, "the news line is not cut once it wraps")
-	ok(r1:GetHeight() >= 60, "the card holds the line (" .. tostring(r1:GetHeight()) .. ")")
+	ok(r1:GetHeight() >= (r1.name:GetStringHeight() or 0) + (r1.sub:GetStringHeight() or 0), "the card holds the line (" .. tostring(r1:GetHeight()) .. ")")
 	r1.sub.GetStringWidth = origSW
 	a.W.Theme.MeasureText = origMT
 	T.clean(w)
@@ -162,7 +162,8 @@ test("guards2 b20 wrap 1: Crew page wraps member news with shareNotes off, colou
 	local justYou = scr3.members.get(1)
 	eq(justYou.sub:GetText(), "You need two others in your group to click the portal before you can open.", "Warlock Just you text")
 	ok(justYou.sub:IsTruncated() ~= true, "Just you sub is not truncated")
-	ok(justYou:GetHeight() > 60, "Just you card grew to hold wrapped text")
+	local tallH = justYou:GetHeight()
+	ok(tallH >= (justYou.name:GetStringHeight() or 0) + (justYou.sub:GetStringHeight() or 0), "Just you card grew to hold wrapped text")
 	ok(scr3.head2:IsShown(), "In your group heading shown below Just you")
 	ok(scr3.head2:GetTop() <= justYou:GetBottom() - 6, "head2 placed below the grown Just you card with full gap")
 
@@ -170,6 +171,7 @@ test("guards2 b20 wrap 1: Crew page wraps member news with shareNotes off, colou
 	a3.W.Drive.IsWarlock = function() return false end
 	scr3.update()
 	eq(justYou.sub:GetText(), "Clicks the portal", "non-Warlock Just you sub shows helper role")
+	ok(tallH > justYou:GetHeight(), "wrapped Just you card (" .. tallH .. ") was taller than one-line helper card (" .. justYou:GetHeight() .. ")")
 	T.clean(w3)
 end)
 

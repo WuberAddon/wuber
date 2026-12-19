@@ -3,6 +3,7 @@
 -- once; in combat nothing moves and nothing secure is touched; the overlays come when the move ends.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+local Fit = dofile(T.dir .. "/lib/fit.lua")
 
 local function open(wide, noDriver)
 	local w = T.newWorld()
@@ -21,7 +22,7 @@ end
 
 -- how far right of the Ride tab's body (or of 'of') a frame is now
 local function dx(f, of) return f:GetLeft() - (of or f:GetParent()):GetLeft() end
-local function near(a, b, x) return math.abs(a - b) <= (x or 0.6) end
+local function near(a, b, x) return math.abs(a - b) <= (x or Fit.SLOP) end
 
 -- counts the calls that move, show or hide a frame from now on
 local function watch(f)
@@ -42,13 +43,14 @@ test("d2 n: Home to Confirm pushes Confirm in from a full width right, alone on 
 	local body = UI.GetTab("Ride")
 	eq(ui.screen, "home", "on Home")
 	ok(body:DoesClipChildren(), "the Ride tab's body cuts its pages off")
+	local bw = body:GetWidth()
 	UI.Show("confirm", key)
 	eq(ui.screen, "confirm", "Confirm is the screen")
 	ok(confirm:IsShown() and not home:IsShown(), "only the new page is on screen while it travels (TF: one page at a time)")
-	ok(near(dx(confirm), 360), "Confirm starts a full width to the right: " .. dx(confirm))
+	ok(near(dx(confirm), bw), "Confirm starts a full width to the right: " .. dx(confirm))
 	w:advance(0.1)
 	local mid = dx(confirm)
-	ok(mid > 20 and mid < 340, "half-way Confirm is between: " .. mid)
+	ok(mid > 20 and mid < bw - 20, "half-way Confirm is between: " .. mid)
 	local cover = body.wuberPageCover
 	ok(not (cover and cover:IsShown()), "no cover: nothing lies under the page but the flat fill")
 	ok(body.wuberPageBacking and body.wuberPageBacking:IsShown(), "the flat fill is behind it")
@@ -65,9 +67,9 @@ test("d2 n: Home to Confirm pushes Confirm in from a full width right, alone on 
 	UI.Show("home")
 	eq(ui.screen, "home", "Home again")
 	ok(home:IsShown() and not confirm:IsShown(), "only Home is on screen on the way back")
-	ok(near(dx(home), -108), "Home comes back from 30% left: " .. dx(home))
+	ok(near(dx(home), -bw * 0.3), "Home comes back from 30% left: " .. dx(home))
 	w:advance(0.1)
-	ok(dx(home) < -2 and dx(home) > -106, "Home is on its way back from the left: " .. dx(home))
+	ok(dx(home) < -2 and dx(home) > -bw * 0.3 + 2, "Home is on its way back from the left: " .. dx(home))
 	w:advance(0.5)
 	ok(home:IsShown() and not confirm:IsShown(), "Confirm is hidden at the end")
 	ok(near(dx(home), 0), "Home is in its place")
@@ -148,24 +150,25 @@ test("d2 n: Settings from the cog is a push inside a frame that clips, and its c
 	ok(ui.settingsOpen and p:IsShown(), "Settings is open")
 	local clip = p:GetParent()
 	ok(clip ~= ui.win and clip:DoesClipChildren(), "the panel lives in a frame that clips")
-	ok(near(clip:GetLeft(), ui.win:GetLeft()) and near(clip:GetWidth(), ui.win:GetWidth()), "the size of the window")
-	ok(near(dx(p, ui.win), 360), "it starts a full width to the right: " .. dx(p, ui.win))
+	local ww = ui.win:GetWidth()
+	ok(near(clip:GetLeft(), ui.win:GetLeft()) and near(clip:GetWidth(), ww), "the size of the window")
+	ok(near(dx(p, ui.win), ww), "it starts a full width to the right: " .. dx(p, ui.win))
 	ok(UI.GetTab("Ride"):IsShown(), "the tab under it stays")
 	w:advance(0.1)
-	ok(dx(p, ui.win) > 20 and dx(p, ui.win) < 340, "on its way")
+	ok(dx(p, ui.win) > 20 and dx(p, ui.win) < ww - 20, "on its way")
 	local cover = clip.wuberPageCover
 	ok(cover and cover:IsShown() and cover:GetAlpha() > 0, "the page under it dims")
 	UI.RefreshNow()
 	ok(dx(p, ui.win) > 20, "a refresh leaves it travelling")
 	w:advance(0.5)
 	ok(near(dx(p, ui.win), 0) and p:IsShown(), "in its place")
-	ok(near(p:GetWidth(), 360), "as wide as the phone")
+	ok(near(p:GetWidth(), ww), "as wide as the phone")
 	-- the chevron
 	r:click(st.back)
 	ok(not ui.settingsOpen, "closed")
 	ok(p:IsShown() and near(dx(p, ui.win), 0), "it starts in place")
 	w:advance(0.1)
-	ok(dx(p, ui.win) > 20 and dx(p, ui.win) < 340, "and leaves to the right: " .. dx(p, ui.win))
+	ok(dx(p, ui.win) > 20 and dx(p, ui.win) < ww - 20, "and leaves to the right: " .. dx(p, ui.win))
 	w:advance(0.5)
 	ok(not p:IsShown(), "hidden at the end")
 	ok(UI.GetTab("Ride"):IsShown() and ui.screens.home.frame:IsShown(), "Home is there")
@@ -175,7 +178,7 @@ test("d2 n: Settings from the cog is a push inside a frame that clips, and its c
 	for _, c in ipairs({ clip:GetChildren() }) do
 		if c ~= p and c ~= st.under and c ~= cover and c:IsShown() then hp = c end
 	end
-	ok(hp and near(dx(hp, ui.win), 360), "Help starts a full width to the right")
+	ok(hp and near(dx(hp, ui.win), ww), "Help starts a full width to the right")
 	w:advance(0.6)
 	ok(near(dx(hp, ui.win), 0), "and ends in place")
 	UI.CloseHelp()
@@ -195,23 +198,24 @@ test("d2 n: a Settings section is pushed in place of the Settings home and poppe
 	w:advance(1)
 	local home, sec = st.find.home, st.clip
 	ok(home:IsShown() and not sec:IsShown(), "the Settings home")
+	local ww = ui.win:GetWidth()
 	local x0 = dx(sec, ui.win)
 	Panel.openSection("sound")
 	eq(st.view, "section", "the section's view")
 	ok(sec:IsShown() and not home:IsShown(), "only the section is on screen while it travels")
-	ok(near(dx(sec, ui.win) - x0, 360), "the section starts a full width to the right")
+	ok(near(dx(sec, ui.win) - x0, ww), "the section starts a full width to the right")
 	w:advance(0.1)
 	UI.RefreshNow()
 	UI.LayoutSettings()
 	ok(not home:IsShown() and sec:IsShown(), "a refresh does not bring back the home that left")
 	local mid = dx(sec, ui.win) - x0
-	ok(mid > 20 and mid < 340, "nor re-anchor the section: " .. mid)
+	ok(mid > 20 and mid < ww - 20, "nor re-anchor the section: " .. mid)
 	w:advance(0.5)
 	ok(near(dx(sec, ui.win), x0) and sec:IsShown() and not home:IsShown(), "the section is in place, the home hidden")
 	r:click(st.back)
 	eq(st.view, "home", "back on the home's view")
 	ok(home:IsShown() and not sec:IsShown(), "only the home is on screen on the way back")
-	ok(dx(home, ui.win) < -100, "the home comes back from 30% left: " .. dx(home, ui.win))
+	ok(dx(home, ui.win) < -ww * 0.25, "the home comes back from 30% left: " .. dx(home, ui.win))
 	w:advance(0.1)
 	UI.RefreshNow()
 	ok(home:IsShown() and not sec:IsShown() and dx(home, ui.win) < -2, "the home is on its way back from the left: " .. dx(home, ui.win))
@@ -296,13 +300,14 @@ test("d2 n: the unfolded window: a page travels inside the 360-wide tab body, ne
 	local w, r, ui, UI, key = open(true)
 	local body = UI.GetTab("Ride")
 	ok(ui.win:GetWidth() > 700 and UI.Fold.IsUnfolded(), "the window is unfolded: " .. ui.win:GetWidth())
+	local bw = body:GetWidth()
 	local confirm = ui.screens.confirm.frame
 	UI.Show("confirm", key)
-	ok(near(dx(confirm), 360), "Confirm starts one pane to the right, not two: " .. dx(confirm))
+	ok(near(dx(confirm), bw), "Confirm starts one pane to the right, not two: " .. dx(confirm))
 	w:advance(0.1)
-	ok(dx(confirm) > 20 and dx(confirm) < 340, "it travels in the unfolded window too: " .. dx(confirm))
+	ok(dx(confirm) > 20 and dx(confirm) < bw - 20, "it travels in the unfolded window too: " .. dx(confirm))
 	ok(confirm:GetParent() == body and body:DoesClipChildren(), "the travelling page is cut off by the tab body")
-	ok(near(body:GetWidth(), 360), "which is the primary pane, not the window: " .. body:GetWidth())
+	ok(bw < ui.win:GetWidth() * 0.6, "which is the primary pane, not the window: " .. bw)
 	ok(confirm:GetRight() > body:GetRight() + 20, "so the part of it over the side pane is not drawn")
 	w:advance(2)
 	ok(near(dx(confirm), 0), "Confirm ends in place (a fold or unfold on the way ends the move)")
@@ -327,12 +332,13 @@ test("d2 n: a driver's page is pushed over the console, back pops it, and the bi
 	local D = d.W.Driver
 	local ui = D.ui
 	local base = ui.console:IsShown() and ui.console or (ui.welcome:IsShown() and ui.welcome or ui.provider)
+	local rw = ui.root:GetWidth()
 	D.ShowScreen("crew")
 	local f = ui.subs.crew.frame
 	ok(f:IsShown() and not base:IsShown(), "only the page is on screen while it travels")
-	ok(near(dx(f, ui.root), 360), "the page starts a full width to the right: " .. dx(f, ui.root))
+	ok(near(dx(f, ui.root), rw), "the page starts a full width to the right: " .. dx(f, ui.root))
 	w:advance(0.1)
-	ok(dx(f, ui.root) > 20 and dx(f, ui.root) < 340, "on its way")
+	ok(dx(f, ui.root) > 20 and dx(f, ui.root) < rw - 20, "on its way")
 	w:advance(0.5)
 	ok(near(dx(f, ui.root), 0), "in place")
 	eq(D.pageMoving, nil, "the move is over")

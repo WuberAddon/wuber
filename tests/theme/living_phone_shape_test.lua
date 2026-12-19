@@ -46,6 +46,7 @@ local function owner(obj)
 end
 
 local function r4(r) return ("%.1f,%.1f,%.1f,%.1f"):format(r.l, r.b, r.w, r.h) end
+local function toBox(r) return { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h } end
 
 -- The handset's geometry: every box a player sees as "the phone".
 local function geometry(W)
@@ -129,13 +130,14 @@ test("living phone: no skin draws anything outside the handset's outline (no glo
 						ok(base[obj] == desc and not aura[obj], id .. (reduce and " (reduce motion)" or "") .. " " .. tab .. ": drawn outside the phone: " .. desc)
 					end
 					-- the skin's own art: inside the screen and under the bezel
+					local wbox = toBox(wr)
 					for _, obj in ipairs(S[c.env.UIParent].client.widgets) do
 						local s = S[obj]
 						if s.otype == "Texture" and shown(obj) and skinArt(obj) then
 							local o = owner(obj)
 							local r = H.rect(obj)
 							if r and r.w > 0 and r.h > 0 then
-								ok(r.l >= wr.l - 0.5 and r.l + r.w <= wr.l + wr.w + 0.5 and r.b >= wr.b - 0.5 and r.b + r.h <= wr.b + wr.h + 0.5,
+								ok(E.inside(toBox(r), wbox, E.K.SLOP),
 									id .. ": skin art " .. tostring(s.texture) .. " stays inside the screen (" .. r4(r) .. ")")
 								ok(o:GetFrameLevel() < bezelLvl, id .. ": skin art lies under the bezel")
 							end
@@ -150,11 +152,12 @@ test("living phone: no skin draws anything outside the handset's outline (no glo
 		local art = win.wuberPhoneArt
 		ok(type(art.edgeL) == "table" and #art.edgeL >= 3 and type(art.edgeR) == "table" and #art.edgeR >= 3,
 			id .. ": multi-segment living inner edge on both sides")
+		local wbox = toBox(wr)
 		for s = 1, #art.edgeL do
 			ok(shown(art.edgeL[s]) and shown(art.edgeR[s]), id .. ": living edge segment " .. s .. " shown")
 			local rl, rr = H.rect(art.edgeL[s]), H.rect(art.edgeR[s])
-			ok(rl.l >= wr.l - 0.1 and rl.l + rl.w <= wr.l + 2.5, id .. ": left edge inside the screen")
-			ok(rr.l >= wr.l + wr.w - 2.5 and rr.l + rr.w <= wr.l + wr.w + 0.1, id .. ": right edge inside the screen")
+			ok(E.inside(toBox(rl), wbox, E.K.SLOP) and rl.l <= wr.l + E.K.SLOP, id .. ": left edge inside the screen")
+			ok(E.inside(toBox(rr), wbox, E.K.SLOP) and rr.l + rr.w >= wr.l + wr.w - E.K.SLOP, id .. ": right edge inside the screen")
 			ok(S[art.edgeL[s]].layer == "BACKGROUND", id .. ": left edge in the BACKGROUND layer")
 		end
 		ok(art.holder:GetFrameLevel() < bezelLvl, id .. ": the living edge holder is under the bezel")
@@ -293,7 +296,7 @@ test("living phone: bottom tab bar is one solid strip with equal-width tabs, no 
 		end
 		ok(#widths >= 2, id .. ": multiple tabs shown")
 		for i = 2, #widths do
-			ok(math.abs(widths[i] - widths[1]) < 0.5, id .. ": equal tab widths (" .. widths[i] .. " vs " .. widths[1] .. ")")
+			ok(math.abs(widths[i] - widths[1]) <= E.K.SLOP, id .. ": equal tab widths (" .. widths[i] .. " vs " .. widths[1] .. ")")
 		end
 	end
 	ok(bar.wuberTabUnderline == nil, "the clean bar has no underline or other switchable extra")
@@ -320,7 +323,8 @@ test("living phone: top header art has top/bottom fade scrims and Drive welcome 
 	w:advance(0.5)
 	local driveBody = W.UI.GetTab("Drive")
 	ok(driveBody ~= nil and shown(driveBody), "Drive tab shown")
-	-- Verify all visible FontStrings on Drive stay strictly inside win horizontal bounds
+	-- Verify all visible FontStrings on Drive stay strictly inside win bounds and are not truncated
+	local wbox = toBox(wr)
 	local client = S[W.UI.state.win:GetParent()].client
 	for _, obj in ipairs(client.widgets) do
 		local st = S[obj]
@@ -329,8 +333,10 @@ test("living phone: top header art has top/bottom fade scrims and Drive welcome 
 			while p do if p == driveBody then inDrive = true break end p = S[p].parent end
 			if inDrive then
 				local r = H.rect(obj)
-				ok(r.l >= wr.l - 0.5 and r.l + r.w <= wr.l + wr.w + 0.5,
-					"Drive text stays inside screen width: " .. st.text .. " (" .. r4(r) .. " vs " .. r4(wr) .. ")")
+				ok(E.inside(toBox(r), wbox, E.K.SLOP),
+					"Drive text stays inside screen: " .. st.text .. " (" .. r4(r) .. " vs " .. r4(wr) .. ")")
+				ok(obj.IsTruncated == nil or obj:IsTruncated() ~= true,
+					"Drive text is not truncated: " .. st.text)
 			end
 		end
 	end

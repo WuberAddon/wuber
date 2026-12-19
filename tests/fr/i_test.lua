@@ -2,11 +2,13 @@
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local Fit = dofile(T.dir .. "/lib/fit.lua")
+local E = assert(loadfile(T.dir .. "/layout/engine.lua"))(H)
 
 local function fits(W, fs)
 	local room = fs:GetRight() - fs:GetLeft()
 	local need = W.Theme.MeasureText(fs.wuberText or "", fs.wuberPx, fs.wuberWeight)
-	return need <= room + 1, ("%q needs %.1f, has %.1f"):format(fs.wuberText or "", need, room)
+	return need <= room + Fit.SLOP, ("%q needs %.1f, has %.1f"):format(fs.wuberText or "", need, room)
 end
 
 local function strip(spot, today, wide, combat)
@@ -94,15 +96,21 @@ local function rowSetup()
 	return w, W.Driver, parent
 end
 
-local function overlap(a, b)
-	local x = math.min(a:GetRight(), b:GetRight()) - math.max(a:GetLeft(), b:GetLeft())
-	local y = math.min(a:GetTop(), b:GetTop()) - math.max(a:GetBottom(), b:GetBottom())
-	return x > 0.01 and y > 0.01, x, y
+local function box(f)
+	local r = H.rect(f)
+	return r and { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h } or nil
 end
 
-test("fr i ING-10: the Invite to Wuber pill never lies on the row's Options button (rows 44 and 52 high, widths 220 to 420, scale 1 and 1.15)", function()
+local function overlap(a, b)
+	local A, B = box(a), box(b)
+	if not (A and B) then return false, 0, 0 end
+	local x, y = E.inter(A, B)
+	return x > E.K.SLOP and y > E.K.SLOP, x, y
+end
+
+test("fr i ING-10: the Invite to Wuber pill never lies on the row's Options button (rows 44 and 52 high, widths 220 to 420, across Fit.SIZES)", function()
 	local w, D, parent = rowSetup()
-	for _, scale in ipairs({ 1, 1.15 }) do
+	for _, scale in ipairs(Fit.SIZES) do
 		for _, base in ipairs({ 44, 52 }) do
 			for wdt = 220, 420, 4 do
 				for _, again in ipairs({ true, false }) do
