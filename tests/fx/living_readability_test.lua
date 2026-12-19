@@ -610,12 +610,16 @@ test("LivingReadability.Shots: the showcase scenes of every Big Moment are writt
 				for _, ft in ipairs(sm.texts) do
 					local b = ft.ink
 					if b.r > cr.l - 40 and b.l < cr.l + cr.w + 40 and b.t > cr.b - 40 and b.b < cr.b + cr.h + 40 then
+						local fs, rr = S[ft.obj], ft.rect
 						items[#items + 1] = { k = "text", z = ft.z, box = { b.l, b.b, b.r, b.t }, a = ft.a, text = ft.text,
-							color = ft.color, size = ft.size }
+							color = ft.color, size = ft.size, font = fs.font and fs.font.path, justify = ft.justify or "CENTER",
+							justifyV = fs.justifyV or "MIDDLE", wrap = fs.wrap ~= false and (fs.w ~= nil or #(fs.points or {}) >= 2), scale = H.effScale(ft.obj),
+							rect = rr and { rr.l, rr.b, rr.l + rr.w, rr.b + rr.h } or nil }
 					end
 				end
 				local fh = assert(io.open(dir .. "/" .. id .. "__" .. mo[1] .. ".json", "w"))
-				fh:write(enc({ skin = id, moment = mo[1], t = mo[2], crop = { cr.l - 24, cr.b - 24, cr.l + cr.w + 24, cr.b + cr.h + 24 }, items = items }))
+				fh:write(enc({ skin = id, moment = mo[1], t = mo[2], crop = { cr.l - 24, cr.b - 24, cr.l + cr.w + 24, cr.b + cr.h + 24 }, items = items,
+					win = { cr.l, cr.b, cr.l + cr.w, cr.b + cr.h } }))
 				fh:close()
 				written = written + 1
 			end

@@ -245,14 +245,19 @@ test("living phone: shots of the whole phone in every look are written for the p
 									{ s.gradient[2].r, s.gradient[2].g, s.gradient[2].b }, { s.gradient[3].r, s.gradient[3].g, s.gradient[3].b } } or nil }
 						else
 							local ink = E.inkOf(obj, r) or { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h }
+							-- rect, justify and wrap too: the fake game's ink is one line (no font metrics here), so the picture tool
+							-- wraps the words in the label's own box and places each line by its justify, as the game does
 							items[#items + 1] = { k = "text", z = z, box = { ink.l, ink.b, ink.r, ink.t }, a = obj:GetEffectiveAlpha(),
-								text = s.text, color = s.textColor, size = s.font and s.font.size }
+								text = s.text, color = s.textColor, size = s.font and s.font.size, font = s.font and s.font.path,
+								rect = { r.l, r.b, r.l + r.w, r.b + r.h }, justify = s.justifyH or "CENTER", justifyV = s.justifyV or "MIDDLE",
+								wrap = s.wrap ~= false and (s.w ~= nil or #(s.points or {}) >= 2), scale = H.effScale(obj) }
 						end
 					end
 				end
 			end
 			local fh = assert(io.open(dir .. "/phone" .. (tab == "Drive" and "_drive" or "") .. "__" .. id .. ".json", "w"))
-			fh:write(enc({ skin = id, crop = crop, items = items }))
+			local wr = H.rect(W.UI.state.win)
+			fh:write(enc({ skin = id, crop = crop, items = items, win = wr and { wr.l, wr.b, wr.l + wr.w, wr.b + wr.h } or nil }))
 			fh:close()
 			written = written + 1
 		end
