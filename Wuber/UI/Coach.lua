@@ -517,9 +517,10 @@ end
 local function placeSize(f)
 	local win = ui.win
 	local ue, we = N(Try(UIParent, "GetEffectiveScale")), win and N(Try(win, "GetEffectiveScale"))
-	local sw, sh = N(Try(UIParent, "GetWidth")) or 0, N(Try(UIParent, "GetHeight")) or 0
+	local sw, sh = T.ScreenSize()
+	sw, sh = sw or 0, sh or 0
 	local l, r, t, b = win and N(Try(win, "GetLeft")), win and N(Try(win, "GetRight")), win and N(Try(win, "GetTop")), win and N(Try(win, "GetBottom"))
-	local h = N(f:GetHeight()) or 200
+	local h = N(f.cardH) or 200
 	local spots, winBox = {}, nil
 	if l and r and t and b and ue and we and ue > 0 then
 		local k = we / ue
@@ -555,6 +556,12 @@ local function placeSize(f)
 	f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pick[1], pick[2])
 end
 
+-- a row of sizes is 30 high, more where it stacks its choices (a narrow card in a long language)
+local function segH(s)
+	local ok, _, h = pcall(s.GetSize, s)
+	return (ok and N(h)) or 30
+end
+
 local function layoutSize(f)
 	local w, pad = SIZE.w, SIZE.pad
 	local y = 14
@@ -568,7 +575,7 @@ local function layoutSize(f)
 	y = y + lh + 10
 	f.seg:ClearAllPoints()
 	f.seg:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -y)
-	y = y + (N(f.seg:GetHeight()) or 30) + 12
+	y = y + segH(f.seg) + 12
 	f.driveOn = drivesToo()
 	f.driveLine:SetShown(f.driveOn)
 	f.driveSeg:SetShown(f.driveOn)
@@ -579,7 +586,7 @@ local function layoutSize(f)
 		y = y + dh + 6
 		f.driveSeg:ClearAllPoints()
 		f.driveSeg:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -y)
-		y = y + (N(f.driveSeg:GetHeight()) or 30) + 12
+		y = y + segH(f.driveSeg) + 12
 	end
 	T.GrowPill(f.done)
 	f.done:ClearAllPoints()
@@ -587,6 +594,7 @@ local function layoutSize(f)
 	y = y + 28 + 14
 	f:SetSize(w, y)
 	f.card:SetSize(w, y)
+	f.cardH = y
 	return y
 end
 
@@ -713,7 +721,7 @@ W.OnLogin(function()
 end)
 
 -- internals other modules use (bound at load by later modules, or called late)
--- (2.9.0) the size card's own show and hide: the layout scenes call them (the Lab's tour sinks UI.MaybeSize, the way in)
+-- (2.9.0) the size card's own show and hide: the layout scenes call them (UI.MaybeSize is the way in for everything else)
 Mod.maybeSize, Mod.hideSize = maybeSize, hideSize
 Mod.maybeCoach = maybeCoach
 Mod.stopCoachForNow = stopCoachForNow
