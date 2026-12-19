@@ -23,8 +23,6 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	fxSheet = "fx_colorblind_safe_sheet",
 	materialAnim = "swirl",
 	materialAlpha = 0.48,
-	glowAlpha = 0.78,
-	glowRadius = 18,
 	borderMode = "runner",
 	borderSpeed = 1.00,
 	isLight = false,

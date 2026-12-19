@@ -23,8 +23,6 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	fxSheet = "fx_midnight_neon_sheet",
 	materialAnim = "neon_flicker",
 	materialAlpha = 0.74,
-	glowAlpha = 0.92,
-	glowRadius = 24,
 	borderMode = "flicker",
 	borderSpeed = 1.65,
 	isLight = false,

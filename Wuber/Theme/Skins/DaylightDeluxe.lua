@@ -23,8 +23,6 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	fxSheet = "fx_daylight_deluxe_sheet",
 	materialAnim = "sun_sweep",
 	materialAlpha = 0.58,
-	glowAlpha = 0.68,
-	glowRadius = 18,
 	borderMode = "shine",
 	borderSpeed = 0.95,
 	isLight = true,

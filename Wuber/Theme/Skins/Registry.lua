@@ -133,8 +133,6 @@ function S.Register(def)
 		fxSheet = def.fxSheet or ("fx_" .. def.id .. "_sheet"),
 		materialAnim = def.materialAnim or "swirl",
 		materialAlpha = def.materialAlpha or (isLight and 0.58 or 0.70),
-		glowAlpha = def.glowAlpha or (isLight and 0.68 or 0.84),
-		glowRadius = def.glowRadius or 20,
 		borderMode = def.borderMode or "runner",
 		borderSpeed = def.borderSpeed or 1.0,
 		particles = def.particles,
@@ -297,8 +295,6 @@ function S.MotionStyle(id)
 		borderMode = skin and skin.borderMode or "runner",
 		borderSpeed = skin and skin.borderSpeed or 1.0,
 		glow = c.glow or c.accent,
-		glowAlpha = skin and skin.glowAlpha or 0.84,
-		glowRadius = skin and skin.glowRadius or 20,
 		accent = c.accent,
 		gold = c.gold,
 		amber = c.amber,
@@ -339,8 +335,6 @@ function S.MaterialStyle(id)
 		alpha = skin and skin.materialAlpha or 0.70,
 		borderMode = skin and skin.borderMode or "runner",
 		borderSpeed = skin and skin.borderSpeed or 1.0,
-		glowAlpha = skin and skin.glowAlpha or 0.84,
-		glowRadius = skin and skin.glowRadius or 20,
 		isLight = skin and skin.isLight or false,
 	}
 end

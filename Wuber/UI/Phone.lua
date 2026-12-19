@@ -424,13 +424,17 @@ local function buildPhone(win)
 	ph.ring = T.NineSlice(bezel, "phone", 56, 112 / 256, "ARTWORK", 0)
 	ph.ring.parts.M:Hide()
 	ph.ring:SetColor({ 1, 1, 1, 1 })
-	-- (2.9.0) a living skin's painted look: a glow behind the handset and a painted rim inside the bezel, never a
-	-- frame of its own (the handset stays the default phone: FX.Living.Motion AttachPhoneArt)
-	-- (made on the first living skin only: the default look builds and binds nothing for it)
+	-- (2.9.0) a living skin paints only inside the screen (FX.Living.Motion AttachPhoneArt and ArtSpot); the handset
+	-- stays the default phone. (19 Dec, the maintainer: "The edge of the phone needs to be crisp.") Nothing coloured
+	-- round the handset under a skin: the aura above takes the skin's accent, so it is hidden while a skin is on and
+	-- only the black shadow is left outside the outline.
+	-- (the painted look is made on the first living skin only: the default look builds and binds nothing for it)
 	function ph.paintArt()
 		local FXM = W.FX and W.FX.Motion
-		if ph.art or not FXM or type(FXM.AttachPhoneArt) ~= "function" or type(FXM.PhoneSkin) ~= "function" then return end
-		if not FXM.PhoneSkin(T.activeTheme) then return end
+		local skinned = FXM and type(FXM.PhoneSkin) == "function" and FXM.PhoneSkin(T.activeTheme) ~= nil
+		win.aura:SetShown(not skinned)
+		if ph.art or not FXM or type(FXM.AttachPhoneArt) ~= "function" then return end
+		if not skinned then return end
 		local okArt, art = pcall(FXM.AttachPhoneArt, win, ph)
 		if okArt then ph.art = art end
 	end

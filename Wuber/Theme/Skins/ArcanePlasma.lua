@@ -23,8 +23,6 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	fxSheet = "fx_arcane_plasma_sheet",
 	materialAnim = "swirl",
 	materialAlpha = 0.66,
-	glowAlpha = 0.84,
-	glowRadius = 20,
 	borderMode = "runner",
 	borderSpeed = 1.15,
 	isLight = false,

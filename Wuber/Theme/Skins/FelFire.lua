@@ -23,8 +23,6 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	fxSheet = "fx_fel_fire_sheet",
 	materialAnim = "flame_lick",
 	materialAlpha = 0.72,
-	glowAlpha = 0.86,
-	glowRadius = 22,
 	borderMode = "flicker",
 	borderSpeed = 1.45,
 	isLight = false,

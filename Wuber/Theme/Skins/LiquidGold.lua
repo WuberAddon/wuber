@@ -24,8 +24,6 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	fxSheet = "fx_liquid_gold_sheet",
 	materialAnim = "slosh",
 	materialAlpha = 0.70,
-	glowAlpha = 0.90,
-	glowRadius = 24,
 	borderMode = "shine",
 	borderSpeed = 1.05,
 	isLight = false,

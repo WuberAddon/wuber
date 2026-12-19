@@ -23,8 +23,6 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	fxSheet = "fx_shadow_sheet",
 	materialAnim = "smoke_drift",
 	materialAlpha = 0.70,
-	glowAlpha = 0.80,
-	glowRadius = 22,
 	borderMode = "breathe",
 	borderSpeed = 0.80,
 	isLight = false,

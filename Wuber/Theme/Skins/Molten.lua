@@ -23,8 +23,6 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	fxSheet = "fx_molten_sheet",
 	materialAnim = "lava_pulse",
 	materialAlpha = 0.74,
-	glowAlpha = 0.88,
-	glowRadius = 22,
 	borderMode = "breathe",
 	borderSpeed = 1.15,
 	isLight = false,

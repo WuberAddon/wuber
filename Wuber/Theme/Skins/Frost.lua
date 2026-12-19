@@ -23,8 +23,6 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	fxSheet = "fx_frost_sheet",
 	materialAnim = "frost_creep",
 	materialAlpha = 0.68,
-	glowAlpha = 0.82,
-	glowRadius = 20,
 	borderMode = "breathe",
 	borderSpeed = 0.85,
 	isLight = false,

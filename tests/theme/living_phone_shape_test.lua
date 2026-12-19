@@ -1,8 +1,8 @@
 -- Living themes keep Wuber's phone (2.9.0, the maintainer: "please tell me it will still look like an iphone").
 -- Every look draws the same handset as the default: the same rounded body and corners, bezel, status bar, island,
--- home bar and window boxes. A living skin may only add (1) a glow behind the handset in the phone's own rounded
--- shape and (2) a painted rim inside the bezel, in the screen's empty side margins; the bezel is drawn over both,
--- no skin art reaches past the handset's outline except that rounded glow, and no text sits on or under the rim.
+-- home bar and window boxes. A living skin draws nothing outside the handset's outline (19 Dec, the maintainer:
+-- "The edge of the phone needs to be crisp. It needs to look like the edge of a phone."): no glow, halo or box round
+-- the phone, no painted rim against the bezel; its art lies inside the screen, under the bezel.
 -- The painted look shows on the real screens (Home, Drive, Settings), not only in the Settings previews.
 -- With WUBER_SHOTS_DIR set it also writes each look's whole phone as a scene for tools/living-shots.py.
 -- Loaded by tests/run.lua with its helper table T.
@@ -79,58 +79,77 @@ test("living phone: every look keeps the default handset's exact shape (body, co
 	T.clean(w)
 end)
 
-test("living phone: the painted art is a rounded glow behind and a rim inside the bezel, under the bezel, never past the outline", function()
+-- every shown texture of the window (the handset and everything on it) that reaches past the handset's outline
+local function outside(W, c, pr)
+	local win = W.UI.state.win
+	local list = {}
+	for _, obj in ipairs(S[c.env.UIParent].client.widgets) do
+		local s = S[obj]
+		if s.otype == "Texture" and shown(obj) then
+			local p, mine = owner(obj), false
+			while p do if p == win then mine = true break end p = S[p].parent end
+			local r = mine and H.rect(obj)
+			if r and r.w > 0 and r.h > 0 and (r.l < pr.l - 0.5 or r.l + r.w > pr.l + pr.w + 0.5 or r.b < pr.b - 0.5 or r.b + r.h > pr.b + pr.h + 0.5) then
+				list[obj] = r4(r) .. "|" .. tostring(s.texture)
+			end
+		end
+	end
+	return list
+end
+
+test("living phone: no skin draws anything outside the handset's outline (no glow, no halo, no rim), any time, Reduce motion or not", function()
 	local W, w, c = open()
 	local ui = W.Mod("UI.Kit").ui
 	local ph, win = ui.phone, W.UI.state.win
-	local M = W.FX.Motion
 	ok(win.wuberPhoneArt == nil and ph.art == nil, "the default look makes no painted look at all")
-	look(W, w, SKINS[1])
-	local art = win.wuberPhoneArt
-	ok(art ~= nil and ph.art == art, "the first living skin attaches the painted look to the real phone")
-	local bezelLvl = ph.bezel:GetFrameLevel()
-	local pr, wr = H.rect(ph), H.rect(win)
-	-- (rects are in screen units: the window's scale applies to the glow's reach too)
-	local out = M.PHONE_GLOW_OUT * pr.w / W.UI.PHONE.w
 	look(W, w, "classic")
-	ok(not shown(art.rimL) and not shown(art.rimR), "default: no rim")
-	for i = 1, #art.glowParts do ok(not shown(art.glowParts[i]), "default: no glow") end
+	local pr = H.rect(ph)
+	-- the default phone: only its own drop shadow, faint aura and side keys reach past the outline
+	local base = outside(W, c, pr)
+	local aura = {}
+	for _, p in pairs(win.aura.parts) do aura[p] = true end
+	local nBase = 0
+	for _ in pairs(base) do nBase = nBase + 1 end
+	ok(nBase > 0, "the default phone's shadow is seen past the outline (the check sees outside textures)")
+	local bezelLvl = ph.bezel:GetFrameLevel()
+	local wr = H.rect(win)
+	local checked = 0
 	for _, id in ipairs(SKINS) do
 		look(W, w, id)
-		ok(shown(art.rimL) and shown(art.rimR), id .. ": the rim shows on the real phone")
-		ok(skinArt(art.rimL) and S[art.rimL].texture:find("frame_", 1, true) ~= nil, id .. ": the rim is the skin's painted frame edge")
-		local nGlow = 0
-		for i = 1, #art.glowParts do
-			local p = art.glowParts[i]
-			if shown(p) then nGlow = nGlow + 1 end
-			ok(tostring(S[p].texture):find("edge", 1, true) ~= nil, id .. ": the glow is the phone-shaped edge art, not a square frame")
-			local r = H.rect(p)
-			ok(r.l >= pr.l - out - 0.5 and r.l + r.w <= pr.l + pr.w + out + 0.5 and r.b >= pr.b - out - 0.5 and r.b + r.h <= pr.b + pr.h + out + 0.5,
-				id .. ": the glow stays within " .. out .. " px of the handset (" .. r4(r) .. " vs " .. r4(pr) .. ")")
-		end
-		eq(nGlow, 8, id .. ": the glow's eight edge pieces show (its middle stays empty)")
-		-- every skin texture drawn for the window: inside the screen (so inside the bezel) and under the bezel
-		for _, obj in ipairs(c.env and S[c.env.UIParent].client.widgets or {}) do
-			local s = S[obj]
-			if s.otype == "Texture" and shown(obj) and skinArt(obj) then
-				local o = owner(obj)
-				local mine, p = false, o
-				while p do if p == win then mine = true break end p = S[p].parent end
-				if mine then
-					local r = H.rect(obj)
-					ok(r.l >= wr.l - 0.5 and r.l + r.w <= wr.l + wr.w + 0.5 and r.b >= wr.b - 0.5 and r.b + r.h <= wr.b + wr.h + 0.5,
-						id .. ": skin art " .. tostring(s.texture) .. " stays inside the screen")
-					ok(o:GetFrameLevel() < bezelLvl, id .. ": skin art lies under the bezel")
+		ok(win.wuberPhoneArt ~= nil and ph.art == win.wuberPhoneArt, id .. ": the painted look is attached to the real phone")
+		for _, reduce in ipairs({ false, true }) do
+			W.db.reduceMotion = reduce
+			W.FX.Motion.Refresh()
+			for _, tab in ipairs({ "Ride", "Drive" }) do
+				pcall(W.UI.SelectTab, tab)
+				for _, dt in ipairs({ 0.05, 0.37, 1.1, 2.6 }) do
+					w:advance(dt)
+					checked = checked + 1
+					for obj, desc in pairs(outside(W, c, pr)) do
+						ok(base[obj] == desc and not aura[obj], id .. (reduce and " (reduce motion)" or "") .. " " .. tab .. ": drawn outside the phone: " .. desc)
+					end
+					-- the skin's own art: inside the screen and under the bezel
+					for _, obj in ipairs(S[c.env.UIParent].client.widgets) do
+						local s = S[obj]
+						if s.otype == "Texture" and shown(obj) and skinArt(obj) then
+							local o = owner(obj)
+							local r = H.rect(obj)
+							if r and r.w > 0 and r.h > 0 then
+								ok(r.l >= wr.l - 0.5 and r.l + r.w <= wr.l + wr.w + 0.5 and r.b >= wr.b - 0.5 and r.b + r.h <= wr.b + wr.h + 0.5,
+									id .. ": skin art " .. tostring(s.texture) .. " stays inside the screen (" .. r4(r) .. ")")
+								ok(o:GetFrameLevel() < bezelLvl, id .. ": skin art lies under the bezel")
+							end
+						end
+					end
 				end
 			end
 		end
-		ok(S[art.rimL].layer == "BACKGROUND" and art.holder:GetFrameLevel() < bezelLvl, id .. ": the rim is under the bezel")
-		local rl = H.rect(art.rimL)
-		eq(rl.l, wr.l, id .. ": the rim starts at the bezel's inner edge")
-		ok(rl.w <= W.Mod("UI.Kit").PAD / 2 * wr.w / W.Mod("UI.Kit").WIN_W + 0.01, id .. ": the rim is narrower than half the page margin")
+		W.db.reduceMotion = false
+		for p in pairs(aura) do ok(not shown(p), id .. ": the coloured aura round the phone is off") end
 	end
+	ok(checked == #SKINS * 16, "every skin checked at every step (" .. checked .. ")")
 	look(W, w, "classic")
-	ok(not shown(art.rimL) and not shown(art.rimR), "back to the default: the rim is gone")
+	for p in pairs(aura) do ok(shown(p), "back to the default: its own faint aura is back") end
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)
 end)
@@ -162,77 +181,6 @@ test("living phone: a skin's screen colour is rounded like the default screen ar
 			end
 		end
 		eq(#bad, 0, id .. ": square fills in the handset's corners: " .. table.concat(bad, "; "))
-	end
-	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
-	T.clean(w)
-end)
-
--- Texts on Home, Drive and Settings never touch the rim (it lies in the page margin).
-test("living phone: no text on Home, Drive or Settings sits on or under the painted rim, every skin", function()
-	local W, w, c = open()
-	local win = W.UI.state.win
-	look(W, w, SKINS[1])
-	local art = win.wuberPhoneArt
-	local client = S[c.env.UIParent].client
-	local bad = {}
-	local pages = {
-		{ "Home", function() W.UI.SelectTab("Ride") end },
-		{ "Drive", function() W.UI.SelectTab("Drive") end },
-		{ "Settings", function() W.UI.OpenSettings() end },
-	}
-	for _, id in ipairs(SKINS) do
-		look(W, w, id)
-		for _, pg in ipairs(pages) do
-			pcall(pg[2])
-			w:advance(1)
-			local rims = { H.rect(art.rimL), H.rect(art.rimR) }
-			for _, obj in ipairs(client.widgets) do
-				local s = S[obj]
-				if s.otype == "FontString" and type(s.text) == "string" and s.text ~= "" and shown(obj) and obj:GetEffectiveAlpha() > 0.05 then
-					local r = H.rect(obj)
-					local ink = r and E.inkOf(obj, r)
-					if ink then
-						for _, rr in ipairs(rims) do
-							if ink.l < rr.l + rr.w and ink.r > rr.l and ink.b < rr.b + rr.h and ink.t > rr.b then
-								bad[#bad + 1] = id .. "/" .. pg[1] .. ": " .. s.text
-							end
-						end
-					end
-				end
-			end
-			if pg[1] == "Settings" and W.UI.CloseSettings then pcall(W.UI.CloseSettings) w:advance(0.5) end
-		end
-	end
-	eq(#bad, 0, #bad .. " texts on the rim: " .. table.concat(bad, "; ", 1, math.min(#bad, 8)))
-	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
-	T.clean(w)
-end)
-
-test("living phone: the glow breathes on the real phone, and Intensity Off or Reduce motion keep it still", function()
-	local W, w = open()
-	look(W, w, "frost")
-	local art = W.UI.state.win.wuberPhoneArt
-	local seen = {}
-	for _ = 1, 20 do
-		w:advance(0.1)
-		seen[("%.3f"):format(art.glowParts[1]:GetAlpha())] = true
-	end
-	local n = 0
-	for _ in pairs(seen) do n = n + 1 end
-	ok(n > 3, "Medium: the glow's alpha moves (" .. n .. " values)")
-	for _, how in ipairs({ "off", "reduce" }) do
-		if how == "off" then W.db.particleIntensity = "off" else W.db.particleIntensity = "medium" W.db.reduceMotion = true end
-		W.FX.Motion.Refresh()
-		w:advance(0.2)
-		local a0 = art.glowParts[1]:GetAlpha()
-		local moved = false
-		for _ = 1, 30 do
-			w:advance(0.1)
-			if math.abs(art.glowParts[1]:GetAlpha() - a0) > 1e-6 then moved = true end
-		end
-		ok(not moved, how .. ": the glow is still")
-		ok(a0 > 0, how .. ": still drawn, just not moving")
-		W.db.reduceMotion = false
 	end
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)
