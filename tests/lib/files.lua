@@ -100,6 +100,8 @@ F.ADDED = { "Core/Registry.lua",
 	"Theme/Stack.lua",
 	-- 2.6.0: the weekly recap card
 	"UI/Weekly.lua",
+	-- 2.8.2: Wuber Wrapped year-in-review story and prompt
+	"UI/Wrapped/Data.lua", "UI/Wrapped/Story.lua", "UI/Wrapped/Prompt.lua",
 	-- 2.6.0: the busy-zone hint for drivers (riders heard asking, per zone)
 	"Net/BusyZones.lua",
 	-- 2.6.3: local-only "For you" suggestions (Hearthstone cooldown and quest-zone counts)

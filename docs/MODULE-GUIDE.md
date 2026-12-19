@@ -153,6 +153,9 @@ Top-level app shell, handset frame, fold/unfold layout, toasts, secure rider but
 - `Wuber/UI/Tips.lua` (`UI.Tips`): login tip sheet `WuberTipCard` (`Mod.ShowNow`, `Next`, `IsOn`, `SetOn`, `Why`).
 - `Wuber/UI/WhatsNew.lua` (`UI.WhatsNew`): per-version "What's new" card (`Mod.NOTES`, `Show`, `Expand`, `PlaceBeside`, `Why`).
 - `Wuber/UI/Weekly.lua` (`UI.Weekly`): the weekly recap card on the first login of a week and the Trips tab's Show my week button (`Show`, `Due`, `Lines`, `Note`, `Button`).
+- `Wuber/UI/Wrapped/Data.lua` (`UI.Wrapped.Data`): year-in-review ("Wuber Wrapped") read-only stats and card list with no player names (`Mod.Build`, `Mod.IsWindow`, `Mod.FunTitle`, `Mod.FormatDuration`, `Mod.YEAR`).
+- `Wuber/UI/Wrapped/Story.lua` (`UI.Wrapped.Story`): full-screen Wuber Wrapped 2026 swipe-through story overlay with count-ups and Share Card (`Mod.Open`, `Mod.Close`, `Mod.Next`, `Mod.Prev`, `W.UI.Wrapped.*`).
+- `Wuber/UI/Wrapped/Prompt.lua` (`UI.Wrapped.Prompt`): one-time "Your Wuber Wrapped is ready" pop-up card during 20 Dec – 15 Jan (`Mod.PromptDue`, `Mod.ShowPrompt`, `Mod.HidePrompt`, `Mod.Block`).
 - `Wuber/UI/Bug.lua` (`UI.Bug`): `/wuber bug` anonymised bug-report sheet (`UI.Bug.Open`, `Close`, `Report`).
 - `Wuber/UI/Commands.lua` (`UI.Commands`): `/wuber` and `/ride` slash commands (`W.SlashCommand`), keybinding labels, `/wuber why`, and `W.SelfTest`.
 

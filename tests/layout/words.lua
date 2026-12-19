@@ -39,6 +39,7 @@ Words.TABLE = {
 	{ "Action",  "^stranger",     40, 40 },
 	{ "Action",  "^done",         40, 40 },
 	{ "Action",  "^raincheck",    40, 40 },
+	{ "Reading", "^wrapped_share", 150, 150 }, -- (2.8.2) Wuber Wrapped 2026 share summary card (player-opened)
 	{ "Action",  "^wrapped",      40, 40 },
 	{ "Action",  "^simple_confirm", 40, 40 },
 	{ "Action",  "^simple_ride",  40, 40 },
