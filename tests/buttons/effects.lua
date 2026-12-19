@@ -390,6 +390,10 @@ G.driver1 = {
 	{ id = "[icons] <Button> @Decide.lua", action = "click", on = "console_yd_first", expect = "changed" },
 	{ id = "Start <Button> @Decide.lua", action = "click", on = "console_yd_first", expect = "changed" },
 	{ id = "Skip: I'm happy with the defaults <Button> @Decide.lua", action = "click", on = "console_yd_first", expect = "changed" },
+	-- (2.9.0) the First Ride Tutorial's step card over the Drive tab (local only: nothing is sent)
+	{ id = "Next <Button> @Overlay.lua", action = "click", on = "console_tutorial_driver_1", expect = "changed" },
+	{ id = "Skip <Button> @Overlay.lua", action = "click", on = "console_tutorial_driver_1", expect = "changed" },
+	{ id = "Done <Button> @Overlay.lua", action = "click", on = "console_tutorial_driver_4", expect = "changed" },
 }
 G.driver2 = {
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
