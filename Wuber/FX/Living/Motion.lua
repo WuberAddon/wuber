@@ -1101,14 +1101,46 @@ local burstHost = nil
 local burstPool = {}
 local burstUsed = 0
 
+-- True when the frame carries a text of its own (a FontString region that is shown and has words).
+local function carriesText(frame)
+	if not frame or type(frame.GetRegions) ~= "function" then return false end
+	local n = select("#", frame:GetRegions())
+	for i = 1, n do
+		local r = select(i, frame:GetRegions())
+		if r and type(r.GetText) == "function" and type(r.IsShown) == "function" and r:IsShown() then
+			local txt = r:GetText()
+			if type(txt) == "string" and txt ~= "" then return true end
+		end
+	end
+	return false
+end
+
+-- Readability hard rule: a burst never draws over a text.
+--   * A stage with no text of its own: the host sits on the stage's level (over its panel, under its children,
+--     which carry the texts on their own opaque panels) and clips to the stage, so no coin leaves it.
+--   * A frame that carries a text itself: the host sits one level BELOW it, so its panel and text are drawn over
+--     the coins and they show around the frame only.
+local function placeBurstHost(host, parent)
+	local target = parent or UIParent
+	if host.lastParent ~= target then
+		host.lastParent = target
+		if type(host.SetParent) == "function" then host:SetParent(target) end
+		host:ClearAllPoints()
+		host:SetAllPoints(target)
+	end
+	local pLvl = type(target.GetFrameLevel) == "function" and (target:GetFrameLevel() or 1) or 1
+	local own = carriesText(target)
+	if type(host.SetFrameLevel) == "function" then
+		pcall(host.SetFrameLevel, host, own and max(0, pLvl - 1) or max(0, pLvl))
+	end
+	if type(host.SetClipsChildren) == "function" then
+		pcall(host.SetClipsChildren, host, not own)
+	end
+end
+
 local function ensureBurstPool(parent)
 	if not burstHost then
 		burstHost = CreateFrame("Frame", nil, parent or UIParent)
-		burstHost:SetAllPoints(parent or UIParent)
-		local pLvl = parent and type(parent.GetFrameLevel) == "function" and (parent:GetFrameLevel() or 1) or 1
-		if type(burstHost.SetFrameLevel) == "function" then
-			pcall(burstHost.SetFrameLevel, burstHost, max(0, pLvl))
-		end
 		burstHost:Hide()
 		for i = 1, MAX_BURST do
 			local tex = burstHost:CreateTexture(nil, "BACKGROUND", nil, 2)
@@ -1134,11 +1166,8 @@ local function ensureBurstPool(parent)
 				lastCell = -1,
 			}
 		end
-	elseif parent and parent ~= burstHost.lastParent then
-		burstHost.lastParent = parent
-		burstHost:ClearAllPoints()
-		burstHost:SetAllPoints(parent)
 	end
+	placeBurstHost(burstHost, parent)
 	return burstHost
 end
 
@@ -1490,7 +1519,9 @@ function M.Flash(frame, opts)
 	opts = opts or {}
 	local tex = frame.wuberFlashTex
 	if not tex then
-		tex = frame:CreateTexture(nil, "BACKGROUND", nil, -1)
+		-- lowest sub-level: the host's own opaque panel (any sub-level above -8) is drawn over it, so the
+		-- flash shows around the panel and never behind a text that sits on it (readability hard rule)
+		tex = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
 		safeSetTexture(tex, TEX.glowHalo, "ADD")
 		tex:SetPoint("TOPLEFT", frame, "TOPLEFT", -8, 8)
 		tex:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", 8, -8)
@@ -1572,7 +1603,8 @@ function M.ReadyFlash(frame, opts)
 	})
 	local tex = frame.wuberReadyRingTex
 	if not tex then
-		tex = frame:CreateTexture(nil, "BACKGROUND", nil, 0)
+		-- lowest sub-level, under the host's own panel: the ring shows past the panel's edge only
+		tex = frame:CreateTexture(nil, "BACKGROUND", nil, -8)
 		safeSetTexture(tex, TEX.expandingRing, "ADD")
 		tex:SetPoint("CENTER", frame, "CENTER", 0, 0)
 		tex:Hide()
@@ -2190,8 +2222,10 @@ function M.AttachBorder(frame, opts)
 
 	local holder = CreateFrame("Frame", nil, frame)
 	holder:SetAllPoints(frame)
+	-- one level BELOW the host: its panel and the texts on it are drawn over the glow and the runner, which
+	-- then show around the panel's edge and never behind or over a text (readability hard rule)
 	local baseLvl = type(frame.GetFrameLevel) == "function" and (frame:GetFrameLevel() or 2) or 2
-	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl) end
+	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(max(0, baseLvl - 1)) end
 
 	local pad = opts.pad or 6
 	local glow = holder:CreateTexture(nil, "BACKGROUND", nil, -1)

@@ -1,0 +1,423 @@
+-- Readability hard rules for the living themes, proved with the fake game's draw order:
+--   * every text sits on a solid opaque panel; no animation, particle or Big Moment draws over a text, and anything
+--     moving that lies under a text is separated from it by an opaque panel drawn between them;
+--   * button liquid is a strip of at most 4 px; every Big Moment is over within 1.5 s.
+-- Covers the three Big Moments (PaidBurst, ReadyFlash, DriverAccept) for all 9 skins (colourblind off and on),
+-- the 20 s showcase frame, the mini Ride previews, Quick Setup, and the button attachments.
+-- Loaded by tests/run.lua with its helper table T.
+local T = ...
+local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local S = H.state
+local E = assert(loadfile(T.dir .. "/layout/engine.lua"))(H)
+
+local SKINS = {
+	"arcane_plasma", "fel_fire", "liquid_gold", "molten", "frost", "shadow", "daylight_deluxe", "midnight_neon", "colorblind_safe",
+}
+local STRATA = { WORLD = 0, BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8, BLIZZARD = 9 }
+local LAYER = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4, HIGHLIGHT = 5 }
+local MOMENT_MAX = 1.5
+
+local function loadWorld(opts)
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR)
+	local W = r.W
+	T.settle(w)
+	W.db = W.db or {}
+	W.db.reduceMotion = false
+	W.db.particleIntensity = "medium"
+	for k, v in pairs(opts or {}) do W.db[k] = v end
+	return W, w, r.env, r
+end
+
+local function clientOf(env) return S[env.UIParent].client end
+
+local function ownerOf(obj)
+	local s = S[obj]
+	if s.kind == "frame" then return obj end
+	return s.parent
+end
+
+local function zOf(obj, order)
+	local s = S[obj]
+	local f = ownerOf(obj)
+	return { STRATA[f:GetFrameStrata()] or 3, f:GetFrameLevel(), order[f] or 0, LAYER[s.layer or "ARTWORK"] or 3, s.sublevel or 0, order[obj] or 0 }
+end
+
+local function shown(obj)
+	local okv, v = pcall(obj.IsVisible, obj)
+	return okv and v == true
+end
+
+local function clipBox(obj, b)
+	local p = S[obj].parent
+	while p do
+		local ps = S[p]
+		if ps.clips or ps.otype == "ScrollFrame" then
+			local r = H.rect(p)
+			if r then
+				b = { l = math.max(b.l, r.l), b = math.max(b.b, r.b), r = math.min(b.r, r.l + r.w), t = math.min(b.t, r.b + r.h) }
+			end
+		end
+		p = ps.parent
+	end
+	return b
+end
+
+local function pathOf(s)
+	local p = s.texture
+	if type(p) ~= "string" then return "" end
+	return p
+end
+local function isFxPath(p)
+	return p:lower():find("[/\\]skins[/\\]") ~= nil
+end
+
+-- Everything drawn right now: texts with their ink, textures with their box, draw order and alpha.
+local function scan(client)
+	local order = {}
+	for i, o in ipairs(client.widgets) do order[o] = i end
+	local texts, texs = {}, {}
+	for _, obj in ipairs(client.widgets) do
+		local s = S[obj]
+		if s.otype == "FontString" then
+			local txt = s.text
+			if type(txt) == "string" and txt ~= "" and shown(obj) and obj:GetEffectiveAlpha() > 0.05 then
+				local r = H.rect(obj)
+				local ink = r and E.inkOf(obj, r)
+				if ink then
+					local cb = clipBox(obj, ink)
+					if cb.r > cb.l and cb.t > cb.b then
+						texts[#texts + 1] = { obj = obj, text = txt, ink = cb, z = zOf(obj, order), a = obj:GetEffectiveAlpha() }
+					end
+				end
+			end
+		elseif s.otype == "Texture" and shown(obj) then
+			local own = (s.alpha or 1)
+			if type(s.color) == "table" then own = own * (tonumber(s.color[4]) or 1) end
+			if type(s.vertex) == "table" then own = own * (tonumber(s.vertex[4]) or 1) end
+			local a = E.effAlpha(obj)
+			if type(s.color) == "table" then a = a * (tonumber(s.color[4]) or 1) end
+			if type(s.vertex) == "table" then a = a * (tonumber(s.vertex[4]) or 1) end
+			if own > 0.001 then
+				local r = H.rect(obj)
+				if r and r.w > 0 and r.h > 0 then
+					local b = E.box(r)
+					local rot = tonumber(s.rotation) or 0
+					if math.abs(rot) > 1e-3 then -- a turned texture: its square of reach
+						local cx, cy, d = (b.l + b.r) / 2, (b.b + b.t) / 2, math.max(r.w, r.h) * 0.7071
+						b = { l = cx - d, r = cx + d, b = cy - d, t = cy + d }
+					end
+					b = clipBox(obj, b)
+					if b.r > b.l and b.t > b.b then
+						texs[#texs + 1] = {
+							obj = obj, box = b, a = a, z = zOf(obj, order), path = pathOf(s),
+							key = (function()
+								-- relative to the frame it lives in: a card that slides carries its own panel and text with it
+								local o = H.rect(ownerOf(obj)) or { l = 0, b = 0 }
+								return ("%.1f|%.1f|%.1f|%.1f|%.2f|%.3f"):format(b.l - o.l, b.b - o.b, b.r - o.l, b.t - o.b, own, rot)
+							end)(),
+						}
+					end
+				end
+			end
+		end
+	end
+	return { texts = texts, texs = texs }
+end
+
+local function describe(tx)
+	local s = S[tx.obj]
+	local what = tx.path ~= "" and tx.path:gsub("^.*[/\\]", "") or "colour"
+	return ("%s [%d..%d x %d..%d] on %s"):format(what, tx.box.l, tx.box.r, tx.box.b, tx.box.t, s.parent and tostring(S[s.parent].name or S[s.parent].otype) or "?")
+end
+
+-- The rule. A texture is moving when it is skin art, or its box (in its own frame), its own alpha or its turn differs between samples.
+local function judge(samples, label, bad, seen, extraMoving)
+	local moving, firstKey, vis = {}, {}, {}
+	for _, sm in ipairs(samples) do
+		for _, tx in ipairs(sm.texs) do
+			vis[tx.obj] = (vis[tx.obj] or 0) + 1
+			if isFxPath(tx.path) or (extraMoving and extraMoving[tx.obj]) then moving[tx.obj] = true end
+			if firstKey[tx.obj] == nil then firstKey[tx.obj] = tx.key elseif firstKey[tx.obj] ~= tx.key then moving[tx.obj] = "key " .. firstKey[tx.obj] .. " -> " .. tx.key end
+		end
+	end
+	local checked = 0
+	for si, sm in ipairs(samples) do
+		for _, tx in ipairs(sm.texs) do
+			if moving[tx.obj] and tx.a > 0.02 then
+				for _, ft in ipairs(sm.texts) do
+					local w, h = E.inter(tx.box, ft.ink)
+					if w > 1 and h > 1 then
+						-- a text hidden under an opaque panel drawn above it (another window) is not on screen
+						local hidden = false
+						for _, p in ipairs(sm.texs) do
+							if not moving[p.obj] and p.a >= 0.99 * ft.a and not isFxPath(p.path)
+								and E.above(p.z, ft.z) and E.inside(ft.ink, p.box, 1.5) then
+								hidden = true
+								break
+							end
+						end
+						if not hidden then checked = checked + 1 end
+						local ov = { l = math.max(tx.box.l, ft.ink.l), r = math.min(tx.box.r, ft.ink.r), b = math.max(tx.box.b, ft.ink.b), t = math.min(tx.box.t, ft.ink.t) }
+						local verdict
+						if hidden then
+							verdict = nil
+						elseif E.above(tx.z, ft.z) then
+							verdict = "draws over"
+						else
+							local covered = false
+							for _, p in ipairs(sm.texs) do
+								if not moving[p.obj] and p.a >= 0.99 * ft.a and not isFxPath(p.path)
+									and E.above(p.z, tx.z) and E.above(ft.z, p.z) and E.inside(ov, p.box, 1.5) then
+									covered = true
+									break
+								end
+							end
+							if not covered then verdict = "lies under, with no opaque panel between," end
+						end
+						if verdict then
+							local k = label .. "|" .. tostring(tx.obj) .. "|" .. tostring(ft.obj) .. "|" .. verdict
+							if not seen[k] then
+								seen[k] = true
+								bad[#bad + 1] = ("%s sample %d: %s %s the text '%s' (moving: %s)"):format(label, si, describe(tx), verdict, tostring(ft.text):sub(1, 24), tostring(moving[tx.obj]))
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	return checked
+end
+
+local function sampleWindow(w, client, from, secs, step, into, extra)
+	local t = 0
+	while t <= secs + 1e-6 do
+		into[#into + 1] = scan(client)
+		w:advance(step)
+		t = t + step
+	end
+end
+
+local function setSkin(W, id, cb)
+	local Sk = W.Theme.Skins
+	Sk.SetColorblind(cb and true or false)
+	Sk.Apply(id, true)
+end
+
+local function report(bad, n)
+	local head = {}
+	for i = 1, math.min(#bad, 12) do head[i] = bad[i] end
+	return ("%d readability breaks: %s%s"):format(#bad, table.concat(head, "; "), #bad > 12 and "; ..." or "")
+end
+
+---------------------------------------------------------------------------
+
+test("LivingReadability.Showcase: the 20 s showcase keeps every text clear of motion, all skins, colourblind off and on", function()
+	local W, w, env = loadWorld()
+	local TP = W.UI.ThemePicker
+	local client = clientOf(env)
+	local bad, seen, compared, coins = {}, {}, 0, 0
+	for _, cb in ipairs({ false, true }) do
+		for _, id in ipairs(SKINS) do
+			setSkin(W, id, cb)
+			local label = id .. (cb and " (cb)" or "")
+			TP.RunTest()
+			ok(TP.IsTesting(), label .. ": showcase runs")
+			w:advance(7.95) -- up to the Driver accept stage (8 s)
+			local win1 = {}
+			sampleWindow(w, client, 8, 1.6, 0.1, win1)
+			w:advance(2.4)
+			w:advance(0.1)
+			local win2 = {}
+			sampleWindow(w, client, 12, 1.6, 0.1, win2) -- Paid burst & ready flash stage (12 s)
+			local win3 = {}
+			sampleWindow(w, client, 14, 2.0, 0.25, win3)
+			for _, win in ipairs({ win1, win2, win3 }) do
+				compared = compared + judge(win, label, bad, seen)
+			end
+			for _, sm in ipairs(win2) do
+				for _, tx in ipairs(sm.texs) do
+					if tx.path:find("coin_burst_sheet", 1, true) then coins = coins + 1 end
+				end
+			end
+			TP.StopTest()
+		end
+	end
+	ok(coins > 0, "the Paid burst was really drawn in the showcase (" .. coins .. " coin samples)")
+	ok(compared > 0, "moving art was compared against the showcase texts (" .. compared .. ")")
+	eq(#bad, 0, report(bad))
+	T.clean(w)
+end)
+
+
+---------------------------------------------------------------------------
+-- The three Big Moments and the button attachments, run straight on a card that holds texts and a button.
+---------------------------------------------------------------------------
+
+local function buildFixture(W, env)
+	local TH = W.Theme
+	local up = env.UIParent
+	local card = TH.Card(up, 240, 110, { colour = "panel", radius = 16, border = "accent", shadow = true })
+	card:SetPoint("CENTER", up, "CENTER", 0, 0)
+	card:SetFrameStrata("DIALOG")
+	card:SetFrameLevel(50)
+	local title = TH.Text(card, "heading", "white", "CENTER", "bold")
+	title:SetPoint("TOP", card, "TOP", 0, -14)
+	title:SetText("Driver accepted")
+	local sub = TH.Text(card, "sub", "muted", "CENTER", "regular")
+	sub:SetPoint("TOP", title, "BOTTOM", 0, -6)
+	sub:SetText("On the way to you")
+	local btn = TH.Pill(card, "Request a ride", "gold", 150, 30)
+	btn:SetPoint("BOTTOM", card, "BOTTOM", 0, 12)
+	local M = W.FX.Motion
+	local liquid = M.AttachLiquid(btn, {})
+	local cta = M.AttachCTA(btn, {})
+	local shimmer = M.AttachShimmer(btn, {})
+	return card, btn, liquid, cta, shimmer
+end
+
+local MOMENTS = {
+	{ name = "DriverAccept", run = function(M, card) M.DriverAccept(card, { fromY = -18, duration = 0.38 }) end },
+	{ name = "ReadyFlash", run = function(M, card) M.ReadyFlash(card) end },
+	{ name = "PaidBurst", run = function(M, card) M.PaidBurst(card, 0, 0) end },
+}
+
+test("LivingReadability.Moments: PaidBurst, ReadyFlash and DriverAccept never draw over a text or under it without an opaque panel", function()
+	local W, w, env = loadWorld()
+	local M = W.FX.Motion
+	local client = clientOf(env)
+	local card, btn, liquid = buildFixture(W, env)
+	local bad, seen, compared = {}, {}, 0
+	for _, cb in ipairs({ false, true }) do
+		for _, id in ipairs(SKINS) do
+			setSkin(W, id, cb)
+			local label = id .. (cb and " (cb)" or "")
+			for _, mo in ipairs(MOMENTS) do
+				w:advance(1.7) -- the last moment is over
+				liquid:ShowHover()
+				mo.run(M, card)
+				local win = {}
+				sampleWindow(w, client, 0, 1.6, 0.1, win)
+				compared = compared + judge(win, label .. " " .. mo.name, bad, seen)
+			end
+		end
+	end
+	ok(compared > 0, "the moments were compared against the texts they pass (" .. compared .. ")")
+	eq(#bad, 0, report(bad))
+	T.clean(w)
+end)
+
+test("LivingReadability.Moments: every Big Moment is over within 1.5 s (fake clock), all skins", function()
+	local W, w, env = loadWorld()
+	local M = W.FX.Motion
+	local card = buildFixture(W, env)
+	local slow = {}
+	for _, id in ipairs(SKINS) do
+		setSkin(W, id, false)
+		for _, mo in ipairs(MOMENTS) do
+			w:advance(1.7)
+			mo.run(M, card)
+			local t, endedAt = 0, nil
+			local function alive()
+				if M.Stats().burstUsed > 0 or card.wuberSpring then return true end
+				for _, key in ipairs({ "wuberFlashTex", "wuberReadyRingTex", "wuberAcceptShineTex" }) do
+					local tex = card[key]
+					if tex and shown(tex) and (S[tex].alpha or 1) > 0.02 then return true end
+				end
+				return false
+			end
+			ok(alive(), id .. " " .. mo.name .. " starts")
+			while t < 3 do
+				w:advance(0.05)
+				t = t + 0.05
+				if not alive() then endedAt = t break end
+			end
+			if not endedAt or endedAt > MOMENT_MAX + 0.06 then slow[#slow + 1] = ("%s %s ends at %s s"):format(id, mo.name, tostring(endedAt)) end
+		end
+	end
+	eq(#slow, 0, "moments longer than 1.5 s: " .. table.concat(slow, "; "))
+	T.clean(w)
+end)
+
+test("LivingReadability.Liquid: button liquid never rises above a 4 px strip, and no strip covers a button label", function()
+	local W, w, env = loadWorld()
+	local card, btn, liquid = buildFixture(W, env)
+	local client = clientOf(env)
+	local worst, strips = 0, 0
+	for _, id in ipairs(SKINS) do
+		setSkin(W, id, false)
+		for _, act in ipairs({ "ShowHover", "ShowPress", "HideFill" }) do
+			liquid[act](liquid)
+			for _ = 1, 20 do
+				w:advance(0.05)
+				local br = H.rect(btn)
+				for _, part in ipairs({ liquid.body, liquid.wave }) do
+					if shown(part) and (S[part].alpha or 1) > 0.01 then
+						local r = H.rect(part)
+						local rise = (r.b + r.h) - br.b
+						if rise > worst then worst = rise end
+						strips = strips + 1
+					end
+				end
+			end
+		end
+	end
+	ok(strips > 0, "the liquid was drawn (" .. strips .. " samples)")
+	ok(worst <= 4.01, ("liquid rose %.2f px above the button's bottom edge"):format(worst))
+	T.clean(w)
+end)
+
+test("LivingReadability.MiniRide: the mini Ride previews in Settings and Quick Setup keep texts clear of motion", function()
+	local W, w, env, r = loadWorld()
+	local client = clientOf(env)
+	local bad, seen = {}, {}
+	r:slash("/wuber settings")
+	T.settle(w)
+	local minis = 0
+	for _, obj in ipairs(client.widgets) do
+		local s = S[obj]
+		if s.otype == "Texture" and pathOf(s):find("skin_border_glow", 1, true) then minis = minis + 1 end
+	end
+	ok(minis >= 9, "a mini Ride preview per skin was built (" .. minis .. ")")
+	-- by layout: no text of a preview card reaches into its animated canvas
+	local labelled = 0
+	for _, obj in ipairs(client.widgets) do
+		local s = S[obj]
+		if s.otype == "Texture" and pathOf(s):find("skin_border_glow", 1, true) and s.parent and S[s.parent].parent then
+			local mini, card = s.parent, S[s.parent].parent
+			local mr = H.rect(mini)
+			for _, kid in ipairs(S[card].children or {}) do
+				local ks = S[kid]
+				if ks.otype == "FontString" and type(ks.text) == "string" and ks.text ~= "" then
+					local lr = H.rect(kid)
+					local ink = lr and E.inkOf(kid, lr)
+					if ink and mr then
+						labelled = labelled + 1
+						local iw, ih = E.inter(ink, { l = mr.l - 2, b = mr.b - 2, r = mr.l + mr.w + 2, t = mr.b + mr.h + 2 })
+						ok(iw <= 0 or ih <= 0, "the label '" .. ks.text .. "' stays out of its animated preview canvas")
+					end
+				end
+			end
+		end
+	end
+	ok(labelled >= 9, "every preview card has a label to check (" .. labelled .. ")")
+	for _, id in ipairs(SKINS) do
+		setSkin(W, id, false)
+		local win = {}
+		sampleWindow(w, client, 0, 1.2, 0.2, win)
+		judge(win, "settings " .. id, bad, seen)
+	end
+	W.UI.QuickSetup.Open()
+	T.settle(w)
+	ok(W.UI.QuickSetup.IsShown(), "Quick Setup is open")
+	for _, id in ipairs(SKINS) do
+		setSkin(W, id, false)
+		local win = {}
+		sampleWindow(w, client, 0, 1.2, 0.2, win)
+		judge(win, "quick setup " .. id, bad, seen)
+	end
+	W.UI.QuickSetup.Close()
+	eq(#bad, 0, report(bad))
+	T.clean(w)
+end)

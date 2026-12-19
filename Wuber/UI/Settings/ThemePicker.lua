@@ -754,9 +754,9 @@ local function onTestUpdate(_, elapsed)
 			end
 		elseif stageIdx == 4 then
 			if motion and type(motion.PaidBurst) == "function" then
-				pcall(motion.PaidBurst, testFrame.stageBox, (testFrame.boxW or 328) * 0.5, -((testFrame.boxH or 160) * 0.5))
+				pcall(motion.PaidBurst, testFrame.stageBox, 0, 0) -- offsets from the stage's centre
 			elseif motion and type(motion.Burst) == "function" then
-				pcall(motion.Burst, testFrame.stageBox, (testFrame.boxW or 328) * 0.5, -((testFrame.boxH or 160) * 0.5))
+				pcall(motion.Burst, testFrame.stageBox, 0, 0)
 			end
 			if motion and type(motion.ReadyFlash) == "function" then
 				pcall(motion.ReadyFlash, testFrame.card)
