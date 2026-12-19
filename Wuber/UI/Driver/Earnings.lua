@@ -472,15 +472,12 @@ local function chip(parent)
 	-- (design round 4, F) the two tips under the heatmap are caption text (muted), not pills that look like buttons
 	b.text = T.Text(b, "caption", "muted", "LEFT", "regular")
 	b.text:SetPoint("LEFT", b, "LEFT", 2, 0)
-	D.WrapLines(b.text, 2) -- (a line longer than the pane takes a second line, never past the pane's edge)
 	b:EnableMouse(true)
 	-- (round 13, I18) the words are never held to a width ('Top window: 17:00-20:...' in a reviewer's
 	-- shot): the chip is sized to them with room to spare
 	function b.Set(self, text, colour)
 		self.text:SetText(text)
 		local wd = math.ceil(math.max(T.MeasureText(text, "caption", "regular") * 1.08, tonumber((T.FitWidth(self.text, text))) or 0)) + 2
-		wd = math.min(wd, SIDE_W - 14) -- (the side pane is the narrower room)
-		self.text:SetWidth(wd)
 		self:SetWidth(wd + 6)
 	end
 	return b
@@ -1185,7 +1182,7 @@ D.screens.earnings = function(parent)
 			y = paintThanks(s, rc, y)
 			if wide then
 				y = paintGoalRow(s, rc, y, SIDE_W, 12)
-				s.side.scroll:SetContentHeight(y)
+				s.side.scroll:SetContentHeight(y + D.EarningsSideLift(s, y))
 			else
 				local sc = s.scroll
 				local wasBottom = (N(sc.max) or 0) > 0 and (N(sc.max) or 0) - (N(sc.offset) or 0) <= 1
@@ -1609,4 +1606,38 @@ paintGoalRow = function(s, parent, y, w, gap)
 	goalRow:SetPoint("TOPLEFT", parent, "TOPLEFT", PAD, -y)
 	setShown(goalRow, true)
 	return y + GOAL_ROW_H + gap
+end
+
+-- (kept at the end of the file, as D.OwnCutRows: the layout check's known list names Earnings.lua lines)
+-- (unfolded) the side pane's view never slices a text either (the "Heute: aus" of the goal row in German, where the two
+-- tips under the heatmap take two rows): taller than its view, its bottom edge rests in the gap above the first text it
+-- would cut, and the page gets the bottom pad that keeps the scrolled-to-the-end top edge in a gap. Returns that pad (px).
+function D.EarningsSideLift(s, contentH)
+	local p = s.side
+	local sc = p and p.scroll
+	if not sc then return 0 end
+	local full = (N(sc:GetHeight()) or 0) + (p.lift or 0)
+	local lift, pad = 0, 0
+	if full > 0 and contentH > full then
+		local cut, iou, thanks, heat = s.cutW, s.iou, s.thanks, s.heatW
+		local stamp = table.concat({ dataVer, full, contentH, s.range, s.scope, tostring(s.topText), tostring(s.tryText),
+			tostring(iou and iou:IsShown() and iou.text:GetText()), tostring(cut and cut:IsShown() and cut:GetHeight()),
+			tostring(thanks and thanks:IsShown() and thanks:GetHeight()), tostring(heat and N(heat:GetHeight())), tostring(heat and heat.picked),
+			tostring(s.goalRow and s.goalRow:IsShown() and s.goalRow.desc:GetText()) }, "|")
+		if p.liftStamp ~= stamp then
+			local look = {}
+			p.liftValue = sliceLift(p.content, full, look)
+			local view = full - (p.liftValue or 0)
+			p.bottomPad = sliceTopPad(p.content, contentH - view, look)
+			p.liftStamp = N(p.content:GetTop()) and stamp or nil
+		end
+		lift, pad = p.liftValue or 0, p.bottomPad or 0
+	end
+	if (p.lift or 0) ~= lift then
+		p.lift = lift
+		sc:ClearAllPoints()
+		sc:SetPoint("TOPLEFT", p.holder, "TOPLEFT", 8, -6)
+		sc:SetPoint("BOTTOMRIGHT", p.holder, "BOTTOMRIGHT", -8, 6 + lift)
+	end
+	return pad
 end
