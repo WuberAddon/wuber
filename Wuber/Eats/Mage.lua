@@ -11,7 +11,7 @@
 --   beacon, sendBeacon, tick, heardBeacon, prune, stop
 -- (2.8.2) Paused like a driver (Drive.Service's DR.AutoPauseReason): while the game marks the Mage Away, Delivering stays
 -- on but the beacon says "on 0" (buyers drop her row at once, old versions too) and an order is answered "busy"; the
--- first tick after Away ends sends "on 1" at once.
+-- once-a-second tick sees Away start and end (no event of its own), and sends "on 1" at once when it ends.
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net
 -- Later: Eats.Titles (Eats.TitleRank, looked up guarded), UI.Eats.Console, UI.Eats.Shop (the list on screen)
 -- Events: listens login, Listen EATS; fires EATS ("mage": sign-up or fee changed, "delivering", "couriers")
@@ -32,7 +32,7 @@ Eats.DEFAULT_FEE = 5000 -- 50s (the maintainer's Q8: one fee per order)
 local delivering = false -- Delivering: on (session only)
 local nextAt = nil       -- GetTime() the next beacon is due
 local lastBeaconFee = nil -- the fee carried by the last sent beacon
-local paused = false     -- (2.8.2) the "on 0" beacon went out for Eats.PauseReason(); Delivering itself stays on
+local paused = false     -- (2.8.2) the "on 0" beacon went out for Eats.PauseReason(); Delivering itself stays on (tick)
 local tick
 local couriers, courierCount = {}, 0 -- buyer: senderKey -> { key, name, addr, map, water, food, fee, rank, maxWater, maxFood, readyWater, readyFood, at }
 local courierCache, courierCacheMap = nil, nil
@@ -346,5 +346,3 @@ W.Listen("EATS", function(what)
 end)
 
 W.OnLogin(function() W.Every(1, function() Eats.Safe("beacon", tick) end) end)
--- (2.8.2) Away on or off: looked at at once (the one-second tick would see it too)
-W.On("PLAYER_FLAGS_CHANGED", function() if delivering then Eats.Safe("beacon-flags", tick) end end)
