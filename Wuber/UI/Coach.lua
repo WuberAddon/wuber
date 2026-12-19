@@ -647,7 +647,20 @@ W.Listen("MAYOPEN_CLOSED", function()
 	hideSize(false)
 	sizeLater()
 end)
-W.OnLogin(function() W.After(3, function() W.Safe("size card", maybeSize) end) end)
+-- the window opening (the PAGE event fires only when the page changes): a look a moment later
+local function hookWindow()
+	local win = ui.win
+	if ui.sizeHooked or not (win and type(win.HookScript) == "function") then return end
+	ui.sizeHooked = true
+	pcall(win.HookScript, win, "OnShow", function() W.After(0.5, function() W.Safe("size card", maybeSize) end) end)
+end
+W.OnLogin(function()
+	W.After(0, hookWindow)
+	W.After(3, function()
+		hookWindow()
+		W.Safe("size card", maybeSize)
+	end)
+end)
 
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.maybeCoach = maybeCoach

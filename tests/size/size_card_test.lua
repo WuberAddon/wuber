@@ -1,0 +1,210 @@
+-- (2.9.0) Size on first run: the size card (UI.Coach, WuberSizeCard), the sizes by name (UI.SetSize, UI.SetDriveSize), the
+-- Settings rows, and the default size that follows the game's UI scale (UI.DEFAULT_SCALE 0.9, a 66% height share).
+local T = ...
+local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+
+local function near(a, b, msg) ok(math.abs((a or -1) - b) < 0.002, (msg or "") .. ": " .. tostring(a) .. " ~ " .. tostring(b)) end
+
+local function rect(f) return { l = f:GetLeft(), r = f:GetRight(), t = f:GetTop(), b = f:GetBottom(), e = f:GetEffectiveScale() } end
+-- two frames' boxes in screen units overlap
+local function overlap(a, b)
+	local A, B = rect(a), rect(b)
+	local al, ar, ab, at = A.l * A.e, A.r * A.e, A.b * A.e, A.t * A.e
+	local bl, br, bb, bt = B.l * B.e, B.r * B.e, B.b * B.e, B.t * B.e
+	return al < br - 0.5 and ar > bl + 0.5 and ab < bt - 0.5 and at > bb + 0.5
+end
+
+local function open(w, r)
+	r.W.UI.Toggle(true)
+	for _ = 1, 80 do
+		w:advance(0.25)
+		local c = r.W.UI.SizeCard()
+		if c and c:IsShown() then return c end
+	end
+	return r.W.UI.SizeCard()
+end
+
+local function rider(saved, o)
+	local w = T.newWorld()
+	o = o or {}
+	saved = saved or { coach = true }
+	if saved.tipsOn == nil then saved.tipsOn = false end -- (the login tip card would go first: it and the size card wait for each other)
+	o.saved = { Wuber = saved }
+	local r = T.rider(w, T.TESTCHAR, o)
+	T.settle(w)
+	return w, r
+end
+
+test("size 2.9.0: the default size is 0.9 on a 1080-unit screen; a saved size is never changed", function()
+	local w, r = rider()
+	near(r.W.UI.WantedScale(), 0.9, "default at UI scale 0.71 (1080 units)")
+	eq(r.W.UI.SizeChoice(), "fit", "no size saved: Fit my screen")
+	T.clean(w)
+	local w2, r2 = rider({ coach = true, scale = 1.15, scaleV = 2 })
+	near(r2.W.UI.WantedScale(), 1.15, "a saved 1.15 stays")
+	eq(r2.W.UI.SizeChoice(), "custom", "1.15 is none of the named sizes")
+	T.clean(w2)
+end)
+
+test("size 2.9.0: the default's share of the screen shrinks as the game's UI scale goes down (it grew from 0.9 to 0.8 before)", function()
+	local last
+	for _, sh in ipairs({ 768, 853, 960, 1080, 1200 }) do
+		local w, r = rider(nil, { screenW = math.floor(sh * 16 / 9), screenH = sh })
+		local share = r.W.UI.WantedScale() * r.W.UI.PHONE.h / sh
+		ok(share <= 0.69, "at most 68% of the screen's height at " .. sh .. ": " .. share)
+		if last then ok(share < last, sh .. " units: a smaller share than the screen before (" .. share .. " < " .. last .. ")") end
+		last = share
+		T.clean(w)
+	end
+end)
+
+test("size 2.9.0: round two's saved 1.0 still becomes 1.15, not today's default", function()
+	local w, r = rider({ coach = true, scale = 1 })
+	r.W.db.scale, r.W.db.scaleV = 1, nil
+	r.W.UI.MigrateScale()
+	near(r.W.db.scale, 1.15, "migrated")
+	T.clean(w)
+end)
+
+test("size 2.9.0: the size card shows once beside the window; a size applies at once; Done ends it for good", function()
+	local w, r = rider()
+	local UI = r.W.UI
+	local c = open(w, r)
+	ok(c and c:IsShown(), "the card shows on the first open")
+	ok(not overlap(c, r.env.WuberFrame), "it stands beside the window, not over it")
+	ok(not c.driveSeg:IsShown(), "a rider is not asked about the driving window")
+	for _, b in ipairs(c.seg.buttons) do
+		if b.value == "large" then r:clickOn(b) end
+	end
+	w:advance(0.5)
+	near(r.W.db.scale, 1.1, "Large saved")
+	near(r.env.WuberFrame:GetScale(), 1.1, "the window took it at once")
+	ok(not overlap(c, r.env.WuberFrame), "still beside the bigger window")
+	r:clickOn(c.done)
+	w:advance(0.5)
+	ok(not c:IsShown(), "Done puts it away")
+	eq(r.W.db.sizeAsked, true, "asked for good")
+	UI.Toggle(false)
+	w:advance(1)
+	UI.Toggle(true)
+	w:advance(5)
+	ok(not c:IsShown(), "not again on the next open")
+	T.clean(w)
+end)
+
+test("size 2.9.0: the card and the first-open guide never show together; closing the window with no pick brings the card back next time", function()
+	local w, r = rider({ coach = false })
+	local UI = r.W.UI
+	local function both()
+		local c = UI.SizeCard()
+		local coach = UI.state.coach
+		return c and c:IsShown() and coach and coach:IsShown()
+	end
+	UI.Toggle(true)
+	local seen = false
+	for _ = 1, 120 do
+		w:advance(0.25)
+		ok(not both(), "never both at once")
+		local c = UI.SizeCard()
+		if c and c:IsShown() then seen = true break end
+	end
+	ok(seen, "the size card comes on the first open")
+	UI.Toggle(false)
+	w:advance(2)
+	ok(not UI.SizeCard():IsShown(), "the window closed: away for now")
+	ok(r.W.db.sizeAsked ~= true, "not asked yet")
+	local c = open(w, r)
+	ok(c and c:IsShown(), "back on the next open")
+	r:clickOn(c.done)
+	local coached = false
+	for _ = 1, 120 do
+		w:advance(0.25)
+		ok(not both(), "never both at once")
+		if UI.state.coaching then coached = true break end
+	end
+	ok(coached, "the first-open guide runs after it")
+	T.clean(w)
+end)
+
+test("size 2.9.0: players set up before (an old saved size) see it once too, with their size kept until they pick", function()
+	local w, r = rider({ coach = true, scale = 1.2, scaleV = 2 })
+	local c = open(w, r)
+	ok(c and c:IsShown(), "shown once")
+	near(r.W.db.scale, 1.2, "their size kept")
+	r:clickOn(c.x)
+	w:advance(0.5)
+	eq(r.W.db.sizeAsked, true, "the x ends it too")
+	near(r.W.db.scale, 1.2, "and keeps their size")
+	T.clean(w)
+end)
+
+test("size 2.9.0: the driving window has its own size (Medium is the big button's), in the card and in Settings, Driving", function()
+	local w, r = rider({ coach = true })
+	local UI = r.W.UI
+	eq(UI.DriveSizeChoice(), "medium", "Medium by default")
+	eq(UI.DriveScale(), 1, "the button's own size")
+	ok(UI.SetDriveSize("small"), "Small")
+	near(r.W.db.miniScale, 0.8, "saved")
+	eq(UI.DriveSizeChoice(), "small", "read back")
+	ok(UI.SetDriveSize("medium"), "Medium")
+	eq(r.W.db.miniScale, nil, "Medium saves nothing")
+	eq(UI.SetDriveSize("huge"), false, "an unknown size is refused")
+	UI.Toggle(true)
+	w:advance(1)
+	UI.OpenSettings("drive")
+	w:advance(1)
+	local st = UI.settings
+	local seg = st.controls["drive.miniSize"]
+	ok(seg and seg.buttons, "the Driving window size row is there")
+	for _, b in ipairs(seg.buttons) do
+		if b.value == "large" then r:scrollIntoView(b) r:clickOn(b) end
+	end
+	w:advance(0.5)
+	near(r.W.db.miniScale, 1.25, "Large from Settings")
+	r:scrollIntoView(st.controls["drive.miniSizeReset"])
+	r:clickOn(st.controls["drive.miniSizeReset"])
+	w:advance(0.5)
+	eq(r.W.db.miniScale, nil, "Reset: Medium")
+	eq(seg.value, "medium", "the row shows it")
+	T.clean(w)
+end)
+
+test("size 2.9.0: Settings, This window: the size by name sets the window and follows the slider", function()
+	local w, r = rider({ coach = true, sizeAsked = true })
+	local UI = r.W.UI
+	UI.Toggle(true)
+	w:advance(1)
+	UI.OpenSettings("window")
+	w:advance(1)
+	local st = UI.settings
+	local seg = st.controls.sizeChoice
+	ok(seg and seg.buttons, "the Window size row is there")
+	eq(seg.value, "fit", "Fit my screen while no size is saved")
+	for _, b in ipairs(seg.buttons) do
+		if b.value == "small" then r:scrollIntoView(b) r:clickOn(b) end
+	end
+	w:advance(0.5)
+	near(r.W.db.scale, 0.75, "Small saved")
+	near(r.env.WuberFrame:GetScale(), 0.75, "the window took it")
+	UI.SetSize("fit")
+	w:advance(0.5)
+	eq(seg.value, "fit", "the row follows a size set elsewhere")
+	eq(r.W.db.scale, nil, "Fit my screen saves nothing")
+	T.clean(w)
+end)
+
+test("size 2.9.0: a Warlock's card asks about the driving window too, and it applies at once", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.ANITA, { saved = { Wuber = { coach = true, tipsOn = false } } })
+	T.settle(w)
+	local c = open(w, d)
+	ok(c and c:IsShown(), "shown")
+	ok(c.driveSeg:IsShown(), "the driving window's sizes are there")
+	ok(not overlap(c, d.env.WuberFrame), "beside the window")
+	for _, b in ipairs(c.driveSeg.buttons) do
+		if b.value == "small" then d:clickOn(b) end
+	end
+	w:advance(0.5)
+	eq(d.W.UI.DriveSizeChoice(), "small", "Small picked")
+	T.clean(w)
+end)
