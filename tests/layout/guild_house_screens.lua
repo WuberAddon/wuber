@@ -6,6 +6,7 @@
 --   tracker_guild     the ride screen on a guild ride before landing: no fare in the driver row's slot
 --   console_guild     the driver console with a landed guild rider: "Guildie: on the house"
 --   trips_guild       Trips with the newest trip a guild ride: "On the house"
+--   settings_guild_seen  Settings, Driving: "What riders see about you" with its guild line, the setting on
 -- Installed by tests/layout/extra_screens.lua, so each works alone (--screen pay_guild) and in a sweep; its words are
 -- then drawn in the sweep (tests/locale/fit_coverage.txt). Each builds on the lab's own scene (confirm, arrived) and
 -- checks its words itself: a shot without them would prove nothing.
@@ -135,6 +136,57 @@ function X.install(L, W)
 				return true
 			end })
 		added[#added + 1] = "trips_guild"
+		for i, s in ipairs(L.PHOTO_SCREENS) do at[s.id] = i end
+	end
+
+	-- a text drawn anywhere under the screen as part of a longer one (a row's description joins its sentences)
+	local function drawnPart(text)
+		local root = rawget(_G, "UIParent")
+		if type(root) ~= "table" or type(root.GetChildren) ~= "function" then return nil end
+		local seen = {}
+		local function walk(f, depth)
+			if depth > 30 or seen[f] then return false end
+			seen[f] = true
+			if type(f.GetRegions) == "function" then
+				for _, r in ipairs({ f:GetRegions() }) do
+					local t = type(r.GetText) == "function" and r:GetText()
+					if type(t) == "string" and t:find(text, 1, true) and (type(r.IsVisible) ~= "function" or r:IsVisible()) then return true end
+				end
+			end
+			if type(f.GetChildren) == "function" then
+				for _, ch in ipairs({ f:GetChildren() }) do if walk(ch, depth + 1) then return true end end
+			end
+			return false
+		end
+		return walk(root, 0)
+	end
+	-- Settings, Driving: the privacy block "What riders see about you" with the setting on; its guild line (the beacon's
+	-- guild flag, D field 31) is drawn as the block's last sentence, so the text fit pass measures it in every language
+	local settingsBase = nil
+	for _, s in ipairs(L.PHOTO_SCREENS) do if s.id == "settings" then settingsBase = s end end
+	if settingsBase and type(settingsBase.run) == "function" and type(L.PhotoOpenSetting) == "function" then
+		local entry = { id = "settings_guild_seen", side = "settings", unfold = true,
+			title = "Settings: Driving, what riders see about you with guild rides on the house on (2.8.2)",
+			run = function(w)
+				local r = settingsBase.run(w)
+				if r ~= true then return r end
+				local DR = w.Drive
+				local o = type(DR) == "table" and type(DR.opts) == "function" and DR.opts()
+				if type(o) == "table" then shotStub(o, "guildHouse", true) end
+				local okp, P = pcall(w.Mod, "UI.Settings.Panel")
+				if not okp then P = nil end
+				r = L.PhotoOpenSetting(w.UI, P, w.L["What riders see about you"])
+				if r ~= true then return r end
+				local line = w.L["While you are open with \"Guild rides on the house\" on, every Wuber user on your realm and faction can also see that rides with you are on the house for your guild."]
+				if drawnPart(line) == false then return "the guild line is not in the privacy block" end
+				return true
+			end }
+		if at.settings_invite then
+			table.insert(L.PHOTO_SCREENS, at.settings_invite + 1, entry)
+		else
+			L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = entry
+		end
+		added[#added + 1] = "settings_guild_seen"
 		for i, s in ipairs(L.PHOTO_SCREENS) do at[s.id] = i end
 	end
 
