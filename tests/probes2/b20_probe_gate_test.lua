@@ -206,6 +206,7 @@ local function loadCoverage()
 		["Effects"] = { "fx" },
 		["Reduce motion"] = { "reduceMotion" },
 		["Badges over heads"] = { "plates" },
+		["Christmas hat"] = { "xmasHat" },
 		["Show my BALLER shades"] = { "ballerShades" },
 		["Show shades on other players"] = { "ballerOthers" },
 		["Show my GLOW UP"] = { "glowMine" },

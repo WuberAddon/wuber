@@ -882,6 +882,7 @@ W.XMAS_HAT_TEX = "Interface\\AddOns\\Wuber\\Media\\fx\\xmas_hat"
 -- 2.9.0 Christmas hat: server time decides 24 & 25 Dec (falls back to local date if server time is missing),
 -- repeats every year, turns off on 26 Dec. Session-only preview override via /wuber xmas.
 local xmasPreview = false
+local xmasCache = {}
 local function xmasDate()
 	local srv
 	if type(GetServerTime) == "function" then
@@ -892,9 +893,21 @@ local function xmasDate()
 		end
 	end
 	if type(date) == "function" then
-		local ok, dt
-		if srv then ok, dt = pcall(date, "*t", srv) end
-		if not (ok and type(dt) == "table") then ok, dt = pcall(date, "*t") end
+		if srv then
+			local bucket = math.floor(srv / 60)
+			if xmasCache.b == bucket and xmasCache.fn == date then
+				return xmasCache.m, xmasCache.d
+			end
+			local ok, dt = pcall(date, "*t", srv)
+			if ok and type(dt) == "table" then
+				local m, d = W.Num(dt.month), W.Num(dt.day)
+				if m and d then
+					xmasCache.b, xmasCache.fn, xmasCache.m, xmasCache.d = bucket, date, m, d
+					return m, d
+				end
+			end
+		end
+		local ok, dt = pcall(date, "*t")
 		if ok and type(dt) == "table" then
 			local m, d = W.Num(dt.month), W.Num(dt.day)
 			if m and d then return m, d end

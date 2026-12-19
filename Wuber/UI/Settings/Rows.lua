@@ -1772,11 +1772,6 @@ local function buildOverHead(c, y)
 		W.L["Shows other drivers' GLOW UP over their heads. Needs friendly nameplates on. Hidden in combat and inside instances."], -- the row's tip
 		function() return db().glowOthers ~= false end,
 		function(on) set("glowOthers", on and true or false) end)
-	-- (2.9.0) Christmas hat: Santa hat over Wuber players' heads on 24 & 25 Dec (on by default)
-	y = toggleRow(c, y, "xmasHat", W.L["Christmas hat"], W.L["On 24 and 25 Dec."],
-		W.L["On: a Santa hat appears over every Wuber player's head on Christmas Eve and Christmas Day. Off: your usual badges and emblems show instead."], -- the row's tip
-		function() return db().xmasHat ~= false end,
-		function(on) set("xmasHat", on and true or false) end)
 	return y
 end
 

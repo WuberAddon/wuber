@@ -229,7 +229,7 @@ test("xmas hat: /wuber xmas (on/off/toggle), Settings toggle, and combat safety"
 	ok(P.XmasSelf() ~= nil, "self Santa hat returns after combat")
 
 	-- Settings toggle "Christmas hat" exists, starts on, turns hat off even with preview override on
-	W.UI.OpenSettings("riding")
+	W.UI.OpenSettings("sound")
 	local ctl = W.UI.settings.controls.xmasHat
 	ok(ctl ~= nil, "Settings has xmasHat toggle")
 	eq(ctl.on, true, "xmasHat toggle starts on")

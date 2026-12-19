@@ -2599,8 +2599,8 @@ end
 function P.XmasSweep()
 	if W.InCombat() then return end
 	if not xmasOn() or W.InInstance() then
-		P.XmasReleaseAll()
-		XM.hideSelf()
+		if XM.count > 0 then P.XmasReleaseAll() end
+		if XM.self or XM.selfTicker then XM.hideSelf() end
 		return
 	end
 	P.XmasEnsureSelf()

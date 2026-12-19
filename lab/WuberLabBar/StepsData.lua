@@ -10,7 +10,7 @@ WuberLabBarSteps = {
 		{ k = "h", t = "A + B: BALLER shades combo" },
 		{ k = "s", n = 3, t = "Show precondition: /wuber xmas on, WuberDB.xmasHat ~= false, BALLER shades active on A or B (WuberDB.ballerShades / ballerOthers ~= false), out of combat, outside an instance. Check the character with BALLER shades. Do the Gold Aviator Shades stay visible with the Santa hat sitting cleanly right above them?" },
 		{ k = "h", t = "Settings toggle and turning off" },
-		{ k = "s", n = 4, t = "Show precondition: /wuber xmas on, Settings > Riding open. Toggle \"Christmas hat\" off. Do the Santa hats vanish at once and your usual crowns, badges, Pioneer emblems, and GLOW UP come back? Toggle it back on to confirm the hats return." },
+		{ k = "s", n = 4, t = "Show precondition: /wuber xmas on, Settings > Sound & effects open. Toggle \"Christmas hat\" off. Do the Santa hats vanish at once and your usual crowns, badges, Pioneer emblems, and GLOW UP come back? Toggle it back on to confirm the hats return." },
 		{ k = "s", n = 5, t = "Show precondition: /wuber xmas on on a non-Christmas date. Type /wuber xmas off. Do the Santa hats vanish and normal over-head marks return?" },
 		{ k = "t", t = "Then say \"done\". Anything wrong: click Huh on the Lab bar and say which step." },
 	},
