@@ -10,16 +10,16 @@ local PVP = "CAMWOW EU5 Realm 5 PvP"
 local PVE = "CAMWOW EU1 Realm 1 PvE"
 
 -- Shaped as the Helper 1.1.4 writes it (names made up).
-local function helperFile(now, lists)
-	local d = { v = 1, made = now - 60, checked = now - 60, helper = "1.1.4" }
+local function helperFile(now, lists, age)
+	local d = { v = 1, made = now - (age or 60), checked = now - (age or 60), helper = "1.1.4" }
 	for rs, byFac in pairs(lists) do d[rs] = byFac end
 	return d
 end
 local TWO = { "Moxie Gearspark|d|0|0", "Bramble Tinkerwick|r|0|0" }
 
-local function client(w, realm, faction, lists)
+local function client(w, realm, faction, lists, age)
 	local c = w:addClient("Rider Elsewhere", { spot = "Orgrimmar", class = "MAGE", faction = faction, realm = realm, allowMissing = true })
-	c.env.WuberHelperData = helperFile(c.env.time(), lists)
+	c.env.WuberHelperData = helperFile(c.env.time(), lists, age)
 	c.W.Mod("Net.Discovery").loadHelperList()
 	return c
 end
@@ -76,6 +76,16 @@ test("helper elsewhere 282: no realm type in game, two Helper lists -> asks to p
 	ok(c.W.SetRuleset("EU-PvP"), "the player picks EU-PvP in Settings")
 	eq(c.W.HelperStatus(), "ok", "the list is used at once, no /reload")
 	eq(c.W.HelperListInfo().count, 2, "the EU-PvP list")
+	T.clean(w)
+end)
+
+test("helper elsewhere 282: a stopped Helper's old list for another realm type -> 'stale', never 'is running'", function()
+	local w = T.newWorld({ realm = PVE })
+	local c = client(w, PVE, "Alliance", { ["EU-PvP"] = { A = TWO } }, 3 * 3600)
+	eq(c.W.HelperStatus(), "stale", "last checked 3 hours ago: the Helper is not running")
+	local tip = tipOf(c)
+	ok(not tip:find("is running", 1, true), "never says the Helper is running: " .. tip)
+	ok(tip:find("Wuber Helper: installed, but not updating.", 1, true), "says it is not updating: " .. tip)
 	T.clean(w)
 end)
 
