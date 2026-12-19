@@ -349,6 +349,28 @@ function Mod.HideAll()
 	end
 end
 
+-- the docked summon button pieces drawn above every window (read only: their place is asked, never changed)
+local DOCKED = { "WuberDriveButton", "WuberDriveMini" }
+local function rect(f)
+	local l, r, t, b = Try(f, "GetLeft"), Try(f, "GetRight"), Try(f, "GetTop"), Try(f, "GetBottom")
+	l, r, t, b = N(l), N(r), N(t), N(b)
+	if not (l and r and t and b) then return nil end
+	local s = N(Try(f, "GetEffectiveScale")) or 1
+	return l * s, r * s, t * s, b * s
+end
+local function underDocked(c)
+	local cl, cr, ct, cb = rect(c)
+	if not cl then return false end
+	for _, name in ipairs(DOCKED) do
+		local d = rawget(_G, name)
+		if d and isShownFrame(d) then
+			local dl, dr, dt, db = rect(d)
+			if dl and dl < cr and dr > cl and db < ct and dt > cb then return true end
+		end
+	end
+	return false
+end
+
 -- Shows one tutorial step card and anchors the highlight ring and pointer to its target.
 function Mod.ShowStep(opts)
 	if type(opts) ~= "table" or not ensureFrames() then return false end
@@ -407,17 +429,25 @@ function Mod.ShowStep(opts)
 		if ok then ty = N(cy) or wt end
 	end
 
-	c:ClearAllPoints()
 	c:SetFrameStrata(ui.strata or "HIGH")
 	c:SetFrameLevel((N(win:GetFrameLevel()) or 0) + 92)
-	-- a step with no plain target (the secure summon button, a frame not on screen) shows its card at the top: the docked
-	-- summon button and the tab bar sit at the bottom, and the card's buttons must never lie under them
-	if target ~= win and ty > (wt + wb) / 2 then
-		c:SetPoint("BOTTOM", win, "BOTTOMLEFT", WIN_W / 2, (type(UI.TabBottom) == "function" and UI.TabBottom() or 40) + 8)
-	else
-		c:SetPoint("TOP", win, "TOPLEFT", WIN_W / 2, -((N(W.UI.HEAD_ROW) or 44) + 8))
+	-- inside the window: at the bottom when the target is in the top half, else at the top; a step with no plain target (the
+	-- secure summon button, a frame not on screen) at the top. The docked summon button (WuberDriveButton, WuberDriveMini) sits
+	-- above every window (FULLSCREEN_DIALOG): the card takes the other place when its first place would lie under one of them.
+	local function placeAt(bottom)
+		c:ClearAllPoints()
+		if bottom then
+			c:SetPoint("BOTTOM", win, "BOTTOMLEFT", WIN_W / 2, (type(UI.TabBottom) == "function" and UI.TabBottom() or 40) + 8)
+		else
+			c:SetPoint("TOP", win, "TOPLEFT", WIN_W / 2, -((N(W.UI.HEAD_ROW) or 44) + 8))
+		end
 	end
-
+	local bottom = target ~= win and ty > (wt + wb) / 2
+	placeAt(bottom)
+	if underDocked(c) then
+		placeAt(not bottom)
+		if underDocked(c) then placeAt(bottom) end
+	end
 	local ring = frames.ring
 	local pointer = frames.pointer
 	if target and target ~= win then
