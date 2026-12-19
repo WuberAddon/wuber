@@ -43,6 +43,13 @@ G.rider1 = {
 	{ id = "Custom <Button> @Home.lua", action = "click", on = "home_bounty", expect = "changed" },
 	{ id = "Pin 50s <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Gadgetzan <Button> @Home.lua", action = "click", on = "home_bounty", expect = "changed" },
+	-- (2.9.0) the First Ride Tutorial's own cards on Home (local only: nothing is sent)
+	{ id = "Next <Button> @Overlay.lua", action = "click", on = "home_tutorial_rider_1", expect = "changed" },
+	{ id = "Skip <Button> @Overlay.lua", action = "click", on = "home_tutorial_rider_1", expect = "changed" },
+	{ id = "Drive <Button> @Overlay.lua", action = "click", on = "home_tutorial_rider_1", expect = "changed" },
+	{ id = "Close <Button> @Practice.lua", action = "click", on = "home_tutorial_practice", expect = "changed" },
+	{ id = "Summon me (practice) <Button> @Practice.lua", action = "click", on = "home_tutorial_practice", expect = "changed" },
+	{ id = "Done <Button> @Overlay.lua", action = "click", on = "home_tutorial_celebrate", expect = "changed" },
 }
 G.rider2 = {
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
