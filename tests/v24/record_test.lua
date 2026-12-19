@@ -129,3 +129,32 @@ test("v24 record: unfolded driver side pane hides the line at 0, shows it with t
 	ok(avgH >= 16 and math.abs((gap2 - gap1) - avgH) < 1, "shifts down again when summons average also shows: " .. tostring(gap2 - gap1) .. " vs " .. tostring(avgH))
 	T.clean(w)
 end)
+
+test("v24 record 2.8.2: a record line longer than the side pane wraps whole into the lines its card grew by, and goes back to one", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.ANITA)
+	T.settle(w)
+	T.goOnline(d, { price = 5000 })
+	local DR = d.W.Drive
+	local long = "128 Auto-Einladungen heute, davon 37 als falsch markiert, 12 davon aus der Flüsterwarteschlange · 3 neu"
+	DR.AutoRecordText = function() return long end
+	openUnfoldedConsole(w, d)
+	local fs = d:findText("128 Auto-Einladungen", false, true)[1]
+	ok(fs and H.visible(fs), "the long record line shows")
+	local Th = d.W.Theme
+	local lineW = fs:GetParent():GetWidth()
+	local need = Th.MeasureText(long, "caption", "medium")
+	ok(need > lineW, "the line is wider than the pane (" .. need .. " vs " .. lineW .. ")")
+	local lines = Th.ParaLines(long, "caption", "medium", lineW)
+	ok(fs.wuberWrapped, "it wraps whole, not one cut line")
+	local hitH = fs:GetParent():GetHeight()
+	ok(hitH >= lines * 14 + 2 - 0.5, "the card gives it " .. lines .. " lines: " .. hitH)
+	DR.AutoRecordText = function() return "2 Auto-Einladungen · 1 falsch" end
+	d.W.Driver.RefreshNow()
+	w:advance(1)
+	fs = d:findText("2 Auto-Einladungen · 1 falsch", false, true)[1]
+	ok(fs and H.visible(fs), "the short line shows")
+	ok(not fs.wuberWrapped, "a short line is one line again")
+	eq(fs:GetParent():GetHeight(), 16, "and the card is back to one line's 16")
+	T.clean(w)
+end)

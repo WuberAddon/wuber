@@ -1935,6 +1935,7 @@ do
 	end
 	merged("settings_merged", "Chat channels", "Settings > Driving (Advanced) scrolled to Group size and Chat channels")
 	merged("settings_merged_big", "Big button on screen", "Settings > Driving (Advanced) scrolled to Big button on screen and Alert character")
+	merged("settings_whispers", "Whisper to riders already in a group", "Settings > Driving (Advanced) scrolled to the two whisper choices: already in a group, paying by mail")
 end
 
 ---------------------------------------------------------------------------
@@ -4538,6 +4539,44 @@ for _, sc in ipairs({
 			if r ~= true then return r end
 			if shotStub(w.db, "homeMapHidden", sc[2] or nil) == false then return "no shot stub (L.PhotoKit)" end
 			refreshUI(w)
+			return true
+		end,
+		hide = function()
+			local b = tourScreen("home")
+			if b and type(b.hide) == "function" then pcall(b.hide) end
+		end })
+end
+
+---------------------------------------------------------------------------
+-- tests/layout/helper_elsewhere_screens.lua: 2.8.2, the phone's signal tip while the Wuber Helper's list is for another
+-- realm type or side (W.HelperStatus "elsewhere", W.HelperElsewhere)
+---------------------------------------------------------------------------
+
+for _, sc in ipairs({
+	{ "home_helper_elsewhere", "Rider home, signal tip: the Wuber Helper's list is for another realm type",
+		{ held = { { rs = "EU-PvP", fac = "A" } }, rs = "EU-PvE", fac = "A" } },
+	{ "home_helper_elsewhere_unknown", "Rider home, signal tip: two Wuber Helper lists, this character's realm type not known",
+		{ held = { { rs = "EU-PvE", fac = "A" }, { rs = "EU-PvP", fac = "A" } }, rs = nil, fac = "A" } },
+}) do
+	screen({ id = sc[1], side = "rider", unfold = false, title = sc[2],
+		need = gate("the signal tip for a Helper list kept for another realm type (W.HelperElsewhere, the tour's home)", function(W)
+			return type(W.HelperStatus) == "function" and type(W.HelperElsewhere) == "function" and haveTour("home")
+		end),
+		run = function(w)
+			local r = runOf("home")(w)
+			if r ~= true then return r end
+			if shotStub(w, "HelperStatus", function() return "elsewhere" end) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(w, "HelperElsewhere", function() return sc[3] end)
+			if type(w.UI.UpdateStatusBar) == "function" then pcall(w.UI.UpdateStatusBar) end
+			local ph = type(w.UI.state) == "table" and w.UI.state.phone
+			local sig = type(ph) == "table" and ph.signal
+			if not (type(sig) == "table" and type(sig.wuberTip) == "table") then return "the phone's signal bars have no tip" end
+			if not (type(w.Theme) == "table" and type(w.Theme.RefreshTip) == "function") then return "no W.Theme.RefreshTip" end
+			sig.wuberTipShown = true
+			w.Theme.RefreshTip(sig)
+			if type(w.Theme.TipOwner) == "function" and w.Theme.TipOwner() ~= sig then return "the signal tip did not show" end
+			local t = K.tour()
+			if t then t.tip = sig end
 			return true
 		end,
 		hide = function()

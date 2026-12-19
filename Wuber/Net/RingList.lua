@@ -6,7 +6,7 @@
 --   W.RINGS_LISTS_ON (the list message and the new Q fields; needs W.RINGS_ON). It does nothing at load but define
 --   functions and its constants table. With either switch off an M is an unknown kind, as today.
 -- API: Mod.on, Mod.ensure, Mod.code, Mod.codesOf, Mod.letter, Mod.encodeRow, Mod.decodeRow, Mod.buildM, Mod.parseM,
---   Mod.qFields, Mod.parseQ, Mod.K; Mod.subscribers, Mod.subscribed, Mod.provisional, Mod.stats; for the hooks: Mod.tick,
+--   Mod.qFields, Mod.parseQ, Mod.K; Mod.subscribers, Mod.subscribed, Mod.provisional, Mod.stats, Mod.HeldPoolSize; for the hooks: Mod.tick,
 --   Mod.asked, Mod.heard, Mod.checkFields, Mod.checkQ, Mod.provSlot; for the trust part: Mod.dropFrom; the packed list
 --   (2.6.5): Mod.packRow, Mod.unpackRow, Mod.buildZ, Mod.parseZ, Mod.verFor, Mod.heardZ; the code list (2.6.5): Mod.packCode,
 --   Mod.unpackCode, Mod.buildI, Mod.parseI, Mod.peekI, Mod.seqChar, Mod.codesOn, Mod.heardI
@@ -1906,8 +1906,18 @@ local function step(b)
 		for key in pairs(curBuf) do S.closed[key] = nil end
 		if not S.held1 then S.held1 = {} else for k in pairs(S.held1) do S.held1[k] = nil end end
 		for k, v in pairs(curBuf) do S.held1[k] = v end
+		-- (2.8.2) the pool keeps only the drivers held this step (S.closed keeps its own copies of who went)
+		for k in pairs(heldPool) do
+			if not curBuf[k] then heldPool[k] = nil end
+		end
 	else
 		S.held1 = nil
+		if next(heldPool) ~= nil then
+			for k in pairs(heldPool) do heldPool[k] = nil end
+		end
+		if next(curBuf) ~= nil then
+			for k in pairs(curBuf) do curBuf[k] = nil end
+		end
 	end
 	if not driving then
 		if S.nSubs > 0 then S.subs, S.nSubs, S.last = {}, 0, nil end
@@ -1976,6 +1986,13 @@ function Mod.dropFrom(key)
 			end
 		end
 	end
+end
+
+-- (2.8.2) How many held-driver entries step keeps (read only; tests/review281/ringlist_held_pool_test.lua).
+function Mod.HeldPoolSize()
+	local n = 0
+	for _ in pairs(heldPool) do n = n + 1 end
+	return n
 end
 
 -- How many riders I serve.

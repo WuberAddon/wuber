@@ -374,7 +374,7 @@ end
 
 -- a ride's own fields (also 2.1-2.3's); after "|" its Wuber ride, kept on a lead put back (Drive.Net ends it)
 local RIDE_KEYS = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "
-	.. "busyTold farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt summonAccepted summonFailed rideId prepaid payeeBlind askWhere whereTold "
+	.. "busyTold busyWuber busyWuberAt farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt summonAccepted summonFailed rideId prepaid payeeBlind askWhere whereTold "
 	.. "elsewhere elsewhereTold dest forPlace askFor askedFor placeOffAt station priceTold doneAt helps called calledAt auto autoMsg portalAsk relayFrom "
 	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted crewRide | wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
 local function resetRide(c)
@@ -1246,7 +1246,10 @@ function Mod.heardBaller(_, _, key, id, flag)
 	if not key or key == "" or key == myKey() then return false end
 	local c = DR.customers[key]
 	if not c then return false end
-	if c.wuberRide and id and id ~= "" and c.wuberRide ~= id then return false end
+	-- (2.8.2) only the customer's own ride: both ids present and equal (c.rideId: the ride id learned for a customer who
+	-- did not come by a Wuber request, as kind Y matches it)
+	local mine = c.wuberRide or c.rideId
+	if not mine or not id or id == "" or mine ~= id then return false end
 	if flag == "1" or flag == "2" then
 		local was = c.baller == true
 		c.baller = true

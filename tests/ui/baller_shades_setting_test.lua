@@ -10,7 +10,7 @@ local function setupArrivedRide(rider, driverName, price)
 	W.db.tipPct = 0
 	local wall = (rider.env.time and rider.env.time()) or W.Now()
 	W.ride = {
-		id = "balset1",
+		id = "balSet",
 		driver = driverName,
 		addr = driverName,
 		driverKey = W.Key(driverName),

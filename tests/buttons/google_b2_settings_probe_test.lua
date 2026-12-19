@@ -187,6 +187,10 @@ local PROBES = {
 			if o.autoBlock ~= true then return "off" end
 			return o.tellBlocked == true and "tell" or "quiet"
 		end },
+	{ key = "drive.busyWhisper", sec = "driving", adv = true, kind = "segmented", alt = "none",
+		get = function(W) return W.Drive.WhisperChoice("busyWhisper") end },
+	{ key = "drive.mailWhisper", sec = "driving", adv = true, kind = "segmented", alt = "wuber",
+		get = function(W) return W.Drive.WhisperChoice("mailWhisper") end },
 	{ key = "drive.lowShards", sec = "driving", adv = true, kind = "slider", alt = 6,
 		get = function(W) return W.Drive.opts().lowShards or 3 end,
 		shown = function(ctl) return ctl.value end,

@@ -144,6 +144,7 @@ local LIST = {
 	{ kind = "words", screen = "^settings_sending/", known = "133 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^settings_undo/", known = "82 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^settings_undo_news/", known = "112 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
+	{ kind = "words", screen = "^settings_whispers/", known = "97 words today, budget 70: Settings > Driving scrolled to the two whisper choices shows five rows of words the driver chose to open; waits for the Settings rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^sheet_places/", known = "88 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^tipcard/", known = "59 words today, budget 12: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^tracker/", known = "46 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
@@ -196,6 +197,7 @@ local LIST = {
 	-- never the Order button's own label
 	{ kind = "clipped", screen = "^home_eats_order/", key = "^Shop%.lua:%d+%(Tokens%.lua%) ", detail = "view Home%.lua:%d+ Frame", reason = "the Wuber Eats order screen in Ride home's scrolled list: the list brings Order into view, and a line above or under it can lie across the list's edge (the edge fades) as in any scrolled list; whole once scrolled" },
 	{ kind = "words", screen = "^settings_helper_outdated/unfolded", reason = "Settings > Driving scrolled to List me with the outdated Wuber Helper line (2.6.4 step 07h, maintainer yes 11 Dec 2026): 125 words against 120; waits for the Settings rewrite (the word rule, plan 3)" },
+	{ kind = "words", screen = "^home_helper_elsewhere", reason = "(2.8.2) Rider home with the phone's signal tip up, the Wuber Helper's list for another realm type or side (tests/layout/helper_elsewhere_screens.lua): the folded home alone is 57 words, the tip adds about 47 (deDE 106 and 115 in all, budget 70). Hover text is read on demand, one tip at a time, as the tip_ scenes" },
 	{ kind = "words", screen = "^pioneer_credits", reason = "the Settings Pioneer credits page (pioneer_credits and pioneer_credits_one, 2.6.4 step 04c, maintainer's yes of 11 Dec): waits for its rewrite (the word rule, plan 3)" },
 }
 -- (language simulation) the known problems of the languages pass: tests/layout/allow_languages.lua, entries with locale = "xxYY"

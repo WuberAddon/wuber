@@ -576,9 +576,11 @@ local function drawReady(v, y)
 			line.text:SetPoint("LEFT", line, "LEFT", 18, 0)
 			line.text:SetPoint("RIGHT", line, "RIGHT", fix and -(fixW + 8) or -4, 0)
 			T.Fit(line.text)
-			line:SetHeight(30)
+			-- (2.8.2) the row is as tall as the lines the text took (two, in a longer language), never under 30
+			local oneH = math.max(30, math.ceil(N(T.Try(line.text, "GetStringHeight")) or 0) + 8)
+			line:SetHeight(oneH)
 			line:Show()
-			ly = ly + 32
+			ly = ly + oneH + 2
 		else
 			line.icon:ClearAllPoints()
 			line.icon:SetPoint("TOPLEFT", line, "TOPLEFT", 0, -4)
@@ -653,6 +655,7 @@ local function drawOwing(v, y)
 			row.sub = T.Text(row, "caption", "gold", "LEFT", "medium")
 			row.sub:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -20)
 			row.sub:SetWidth(SLOT_W - 28)
+			T.Lines(row.sub, 2) -- (2.8.2) a longer language wraps; the row grows by the line (below)
 			row.block = T.Pill(row, W.L["Block"], "danger", 76, 26)
 			row.block:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 2)
 			-- (text fit group 6) a longer word grows the pill (what stands beside it follows its edge)
@@ -676,10 +679,12 @@ local function drawOwing(v, y)
 		row.key = e.key
 		row.title:SetText(short(e.name) .. " · " .. money(e.due or 0))
 		row.sub:SetText(W.Lf("left after the summon, unpaid · owes %s", money(e.due or 0)))
+		local rowH = OWING_ROW_H + (row.sub.wuberWrapped and (T.DrawnSize("caption") + T.Spacing("caption")) or 0)
+		row:SetHeight(rowH)
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
 		row:Show()
-		ly = ly + OWING_ROW_H + 6
+		ly = ly + rowH + 6
 	end
 	for i = #list + 1, #card.rows do card.rows[i]:Hide() end
 	card:SetHeight(ly + 6)
@@ -1254,10 +1259,10 @@ local function drawQueue(v, y, t)
 			return y + 64 + 14
 		end
 		if not v.closeTip then
-			-- made on first use (two lines; D.WrapLines: also in the game's own font), so a console that never shows it builds nothing more
+			-- made on first use (up to three lines; D.WrapLines: also in the game's own font), so a console that never shows it builds nothing more
 			v.closeTip = T.Text(c, "caption", "muted", "LEFT", "regular")
-			D.WrapLines(v.closeTip, 2)
-			v.closeTip:SetWidth(SLOT_W)
+			D.WrapLines(v.closeTip, 3) -- (2.8.2) a third line for a longer language; the height below is measured
+			v.closeTip:SetWidth(SLOT_W - 8)
 		end
 		v.closeTip:SetText(tip)
 		v.closeTip:ClearAllPoints()
@@ -1276,7 +1281,7 @@ local function drawQueue(v, y, t)
 	if db and not db.holdTip then
 		placeAt(v.coach, "TOPLEFT", c, PAD + 4, -y)
 		showAt(v.coach, true)
-		y = y + 18
+		y = y + 18 + (v.coach.wuberWrapped and (T.DrawnSize("caption") + T.Spacing("caption")) or 0)
 		v.coachShown = (v.coachShown or 0) + 1
 		if v.coachShown > 40 then db.holdTip = true end
 	else
@@ -1716,6 +1721,7 @@ local function drawLeftEarly(v, y)
 			row.sub = T.Text(row, "caption", "gold", "LEFT", "medium")
 			row.sub:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -20)
 			row.sub:SetWidth(SLOT_W - 28)
+			T.Lines(row.sub, 2) -- (2.8.2) as the unpaid card above: a longer language wraps, the row grows by the line
 			-- (the two pills lean on each other, so the kit never grows them: each is as wide as its words need)
 			row.block = T.Pill(row, W.L["Block"], "danger", pillW(W.L["Block"], 76), 26)
 			row.block:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 2)
@@ -1741,10 +1747,12 @@ local function drawLeftEarly(v, y)
 		row.key, row.name = e.key, e.name
 		row.title:SetText(W.ShowName(dr("CleanName", e.name) or S(e.name) or "?", "rider", "as"))
 		row.sub:SetText(e.why == "declined" and W.L["declined the invite before the summon"] or W.L["left the group before the summon"])
+		local rowH = OWING_ROW_H + (row.sub.wuberWrapped and (T.DrawnSize("caption") + T.Spacing("caption")) or 0)
+		row:SetHeight(rowH)
 		row:ClearAllPoints()
 		row:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
 		row:Show()
-		ly = ly + OWING_ROW_H + 6
+		ly = ly + rowH + 6
 	end
 	for i = #list + 1, #card.rows do card.rows[i]:Hide() end
 	card:SetHeight(ly + 6)

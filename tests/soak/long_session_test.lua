@@ -72,6 +72,23 @@ local function addonFn(f)
 	local info = debug.getinfo(f, "S")
 	return (info and info.source or ""):find("[/\\@]Wuber[/\\]%u%w*[/\\]") ~= nil
 end
+-- a table's keys in a fixed order: strings, then numbers, each sorted, then the rest. Walked in pairs() order, a table
+-- reached by two paths took whichever the walk met first, and that order changes with the table addresses: after the
+-- rider's /reload the same 315 Settings search rows were named W.UI.settings.index at hour 10 and another path at hour 2,
+-- and looked like growth on a hosted run (the total stayed level).
+local KEY_RANK = { string = 1, number = 2, boolean = 3 }
+local function keyBefore(a, b)
+	local ta, tb = type(a), type(b)
+	if ta ~= tb then return (KEY_RANK[ta] or 9) < (KEY_RANK[tb] or 9) end
+	if ta == "string" or ta == "number" then return a < b end
+	return false
+end
+local function sortedKeys(t)
+	local keys = {}
+	for k in pairs(t) do keys[#keys + 1] = k end
+	if #keys > 1 then table.sort(keys, keyBefore) end
+	return keys
+end
 local function tableMap(W, db)
 	local seen, out, total = {}, {}, 0
 	-- saved data first: every table in it is left out, however the walk reaches it (W.db, W.Drive.db ...)
@@ -112,9 +129,12 @@ local function tableMap(W, db)
 					end
 				end
 			elseif not S[t] then
-				local n = 0
-				for k, v in pairs(t) do
-					n = n + 1
+				-- keys in a fixed order (sortedKeys): a table reached by two paths is named by the same one every hour
+				local keys = sortedKeys(t)
+				local n = #keys
+				for i = 1, n do
+					local k = keys[i]
+					local v = t[k]
 					local kp = type(k) == "string" and k or (type(k) == "number" and "#" or "<key>")
 					if (type(v) == "table" or type(v) == "function") and not seen[v] then push(v, path .. "." .. kp) end
 					if (type(k) == "table" or type(k) == "function") and not seen[k] then push(k, path .. ".<key>") end

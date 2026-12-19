@@ -313,14 +313,16 @@ local function stepOne(w, c)
 		w.q1:SetText(lock and W.L["Who summons with you?"] or W.L["Who casts?"])
 		w.q1sub:SetText(lock and W.L["You and two who click the portal. You can change this later."]
 			or W.L["One Warlock casts. Two more click the portal."])
-		local y = 74
+		-- (2.8.2) a question line that wraps to three lines (German) moves the cards down with it; two lines keep 74
+		local y = math.max(74, 34 + (N(w.q1sub.paraH) or 30) + 8)
 		for i, b in ipairs(w.choices) do
 			local ch = lock and CHOICES[i] or CHOICES_OTHER[i]
 			b.label:SetText(ch.title)
 			local sub = ch.text or ""
 			b.sub2:SetText(sub)
 			setShown(b.sub2, sub ~= "")
-			local bh = sub == "" and 54 or 78
+			-- (2.8.2) a card's line that wraps past two lines (a longer language) makes the card taller, never runs out of it
+			local bh = sub == "" and 54 or math.max(78, 38 + (N(b.sub2.paraH) or 32) + 6)
 			b:SetHeight(bh)
 			b:ClearAllPoints()
 			b:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
@@ -507,7 +509,8 @@ local function paintTwo(w, c)
 	local multi = w.choice == "multi"
 	w.q2sub:SetText(multi and W.L["Your other characters in this group. Each window shows a card: tap Yes there once."]
 		or W.L["People in your group now. Warlocks summon and click; anyone else clicks the portal."])
-	local y = w.top2
+	-- (2.8.2) the line above wraps to three in German: the list starts under it (two lines keep w.top2)
+	local y = math.max(w.top2, 34 + (N(w.q2sub.paraH) or 30) + 8)
 	local list = wizardPeople(w)
 	for i, p in ipairs(list) do
 		local r = w.people.get(i)
@@ -541,7 +544,8 @@ local function paintTwo(w, c)
 		w.none:SetText(multi and W.L["Nobody in your group yet. Invite your other characters, then they show here."]
 			or W.L["Nobody in your group yet. Invite your friends, then they show here. Or add a name below."])
 		w.none:Show()
-		y = y + 50
+		-- (2.8.2) its height follows its lines (three in German), so Add by name sits under it
+		y = y + math.max(50, (N(w.none.paraH) or 30) + 12)
 	else
 		w.none:Hide()
 	end

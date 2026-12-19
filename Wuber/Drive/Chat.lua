@@ -4,7 +4,7 @@
 --   DR.TEMPLATE_ORDER, DR.PLACEHOLDERS, DR.RAID_TEMPLATES, DR.chat, DR.attempts, DR.Keyword,
 --   DR.ServiceName, DR.Guild, DR.Template, DR.PayeeKey, DR.KeyHasApp, DR.IsPlainSummoner,
 --   DR.PayeeBlind, DR.PayeeHasApp, DR.ShortOf, DR.PlacesText, DR.Text, DR.TemplateSpam, DR.SetTemplate,
---   DR.ChatMode, DR.Speaks, DR.RunnerWindow, DR.ModeNow, DR.Pending, DR.MarkSent, DR.PriceAsked,
+--   DR.ChatMode, DR.Speaks, DR.RunnerWindow, DR.ModeNow, DR.WhisperChoice, DR.WhisperAllowed, DR.Pending, DR.MarkSent, DR.PriceAsked,
 --   DR.PumpChat, DR.WatchEcho, DR.ResetChat, DR.ChatBox, DR.OpenBox, DR.WritesEnglish, DR.SaidLf
 --   (localisation: the language other players are written to, and a sentence in it)
 -- Internals: (none)
@@ -561,6 +561,40 @@ function DR.BusyTells(c)
 	return false
 end
 
+-- (2.8.2) Who gets an optional whisper: the saved choice for key ("busyWhisper": the "already in a group"
+-- whisper; "mailWhisper": "you can still pay by mail"), "all" (everyone: the default), "wuber" or "none".
+function DR.WhisperChoice(key)
+	local v = call("Opt", key)
+	return (v == "wuber" or v == "none") and v or "all"
+end
+
+-- May rider c (a queue customer or a mail offer) get that whisper? "wuber": only when Wuber knows they run
+-- Wuber (Drive.Book's DR.HasWuber). Only the whisper is asked: the ride and the payment never are.
+function DR.WhisperAllowed(key, c)
+	local v = DR.WhisperChoice(key)
+	if v == "all" then return true end
+	if v == "none" then return false end
+	return call("HasWuber", c) ~= nil
+end
+
+-- (2.8.2 review) DR.Pending runs on every button refresh: under "wuber" a busy lead's answer is kept on its row
+-- (c.busyWuber: a yes, for the ride; c.busyWuberAt: when a no was found, asked again after BUSY_RECHECK seconds,
+-- so a rider Wuber learns about later is still told). "all" and "none" ask nothing.
+local BUSY_RECHECK = 5
+local function busyAllowed(c)
+	local v = DR.WhisperChoice("busyWhisper")
+	if v ~= "wuber" then return v == "all" end
+	if c.busyWuber then return true end
+	local t = now()
+	if c.busyWuberAt and t - c.busyWuberAt < BUSY_RECHECK and t >= c.busyWuberAt then return false end
+	if DR.WhisperAllowed("busyWhisper", c) then
+		c.busyWuber, c.busyWuberAt = true, nil
+		return true
+	end
+	c.busyWuberAt = t
+	return false
+end
+
 -- The whispers this window owes right now, most pressing first: { {c, kind} }.
 function DR.Pending()
 	local out, t, o = {}, now(), opts()
@@ -598,7 +632,7 @@ function DR.Pending()
 		elseif c.state == "lead" and c.heardBy == W.myKey then
 			if c.wantsPrice and not c.priceTold then
 				kind = "price"
-			elseif c.busy and not c.busyTold and DR.BusyTells(c) then
+			elseif c.busy and not c.busyTold and DR.BusyTells(c) and busyAllowed(c) then
 				kind = "busy"
 			end
 		end

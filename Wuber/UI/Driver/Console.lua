@@ -664,11 +664,20 @@ function D.DrawConsoleSide(v)
 				local lines = 1
 				if type(T.MeasureText) == "function" then
 					local tw = N(T.MeasureText(rec, "caption", "medium")) or 0
-					if tw > lineW then lines = math.ceil(tw / lineW) end
+					-- (2.8.2) counted by whole words (T.ParaLines), so a wrap never needs a line the card has no room for
+					if tw > lineW then lines = math.max(math.ceil(tw / lineW), N(T.ParaLines and T.ParaLines(rec, "caption", "medium", lineW)) or 0) end
 				end
-				rec1.wuberMeasured, rec1.wuberMeasuredEpoch, rec1.wuberLines = rec, sideEpoch, lines
+				rec1.wuberMeasured, rec1.wuberMeasuredEpoch, rec1.wuberRecLines = rec, sideEpoch, lines
+				-- (2.8.2) the card grows by these lines, so the words take them (wrap whole), never one cut line in a tall card
+				if lines > 1 then
+					D.WrapLines(rec1, lines)
+				elseif rec1.wuberLines then -- (the line is short again: one line as built)
+					rec1.wuberLines = nil
+					Try(rec1, "SetWordWrap", false)
+					T.Fit(rec1)
+				end
 			end
-			local rh = math.max(16, rec1.wuberLines * 14 + 2)
+			local rh = math.max(16, rec1.wuberRecLines * 14 + 2)
 			sideSize(p.today.recordHit, rh)
 			sidePlace(p.today.recordHit, p.today, 14, -(cardH - 8))
 			sideWords(rec1, rec)

@@ -2,14 +2,14 @@
 -- Purpose: Whisper rounds, the gossip mesh (K), known drivers and contacts, community seeds,
 --   the founders' directory and driver announces (sets Net.Beacons.noteDirectory).
 -- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound,
---   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus, W.HelperOutdated, W.HELPER_LATEST,
+--   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus, W.HelperElsewhere, W.HelperOutdated, W.HELPER_LATEST,
 --   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,OWN_WAIT,SEED_SILENT,SEEDS_OWN,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX,HELPER_SAME_AGE}
 -- Internals: capLeft, directoryGone, goodName, gossipNames, heardGossip, keepAlive, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper,
 --   held / newsFor (the names a peer holds already, from our Ks to her and hers to us: a K with nothing else is not sent; sets
 --   Net.Transport.namesLeft)
 -- Uses: Net.Base, Net.Community, Net.Transport, Net.Beacons, Net.Favourites
 -- Later: FX.Emblem (W.EmblemFlag: the whispered Q's field 2)
--- Events: listens On PLAYER_LOGIN; fires (none); sets Net.Beacons.noteDirectory
+-- Events: listens On PLAYER_LOGIN, SETTINGS (ruleset); fires (none); sets Net.Beacons.noteDirectory
 -- Standalone: no
 -- Test: tests/net/discovery_test.lua
 -- From: Net.lua 3142-3851 (Wuber 2.2.1)
@@ -368,14 +368,36 @@ local function loadHelperList()
 	if not made or made < 0 or math.floor(made) ~= made then return end
 	local checked = num(raw.checked)
 	if not checked or checked < 0 or math.floor(checked) ~= checked then checked = nil end
+	if type(W.SEEDS) ~= "table" then return end
 	local rs = W.Ruleset()
-	if not rs or type(W.SEEDS) ~= "table" or type(W.SEEDS[rs]) ~= "table" then return end
+	if rs and type(W.SEEDS[rs]) ~= "table" then rs = nil end
 	local fac = type(W.Faction) == "function" and W.Faction() or ""
 	if fac ~= "H" and fac ~= "A" then return end
-	local byRealm = raw[rs]
-	if type(byRealm) ~= "table" then return end
-	local list = byRealm[fac]
-	if type(list) ~= "table" then return end
+	-- 2.8.2: the lists the file holds. The game names no realm on Forever, so a character on a server Wuber has no
+	-- memory of has no realm type here, while the player picked one in the Helper: its one list for this side is used.
+	local held, forSide = {}, {}
+	for k, byFac in pairs(raw) do
+		if type(k) == "string" and type(W.SEEDS[k]) == "table" and type(byFac) == "table" then
+			for _, f in ipairs({ "A", "H" }) do
+				if type(byFac[f]) == "table" then
+					held[#held + 1] = { rs = k, fac = f }
+					if f == fac then forSide[#forSide + 1] = k end
+				end
+			end
+		end
+	end
+	table.sort(held, function(a, b)
+		if a.rs ~= b.rs then return a.rs < b.rs end
+		return a.fac < b.fac
+	end)
+	local use = rs
+	if not use and #forSide == 1 then use = forSide[1] end
+	local list = use and type(raw[use]) == "table" and raw[use][fac] or nil
+	if type(list) ~= "table" then
+		-- Loaded, just not for this character: the signal bars say why, never "not installed".
+		if #held > 0 then helperState.elsewhere, helperState.checked = { held = held, rs = rs, fac = fac }, checked end
+		return
+	end
 	local count, drivers, seenIdx = 0, {}, {}
 	local cap = math.min(#list, 2000)
 	for i = 1, cap do
@@ -415,6 +437,10 @@ local function loadHelperList()
 end
 
 W.OnLogin(loadHelperList)
+-- A realm type picked in Settings loads the Helper's list for it at once.
+W.Listen("SETTINGS", function(key)
+	if key == "ruleset" and W.loggedIn then loadHelperList() end
+end)
 
 function W.HelperListInfo()
 	if not helperState.valid then return nil end
@@ -424,12 +450,21 @@ end
 function W.HelperStatus()
 	local isMac = rawget(_G, "IsMacClient")
 	if type(isMac) == "function" and W.Plain(isMac()) == true then return "mac" end
-	if not helperState.valid then return "none" end
+	if not helperState.valid and not helperState.elsewhere then return "none" end
+	-- (2.8.2) stale first: a stopped Helper whose last list was for another realm type or side never says it is running
 	if type(helperState.checked) == "number" then
 		local ref = helperState.loginAt or time()
 		if ref - helperState.checked > 7200 then return "stale" end
 	end
+	if not helperState.valid then return "elsewhere" end
 	return "ok"
+end
+
+-- Why the loaded Helper list is not used (status "elsewhere"): { held = { { rs =, fac = }, ... }, rs = this character's
+-- realm type (nil: not known), fac = "H" or "A" }; nil otherwise.
+function W.HelperElsewhere()
+	if helperState.valid then return nil end
+	return helperState.elsewhere
 end
 
 function W.HelperOutdated()

@@ -752,7 +752,8 @@ local function buildControls(v)
 	local words = {
 		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"] } },
 		{ v.pause, { W.L["Pause"], W.L["Resume"] } },
-		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"] } },
+		-- (2.8.2) Warlocks (raid summons) takes Advertise's place and width, so its word is counted here too ("Hexenmeister")
+		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"], W.L["Warlocks"] } },
 	}
 	if type(T.FitWidth) == "function" and type(T.FlowShare) == "function" then
 		local need, total = {}, 3 * w
@@ -882,6 +883,8 @@ local function buildMiddle(v)
 	v.coach = T.Text(c, "caption", "muted", "LEFT", "regular")
 	v.coach:SetText(W.L["Tip: hold a name (or tap its Options button) for more."])
 	v.coach:SetWidth(SLOT_W)
+	-- (2.8.2) the German tip is longer than the slot even at its smallest size: two lines, and Draw steps down by them
+	T.Lines(v.coach, 2)
 	v.coach:Hide()
 	-- (look 2.6) the one card the queue's rows sit in (UI.Driver.Draw sizes it to the rows each draw), made
 	-- before the rows so it lies under them; more cards are made on first use when a row jumps the list's bottom
