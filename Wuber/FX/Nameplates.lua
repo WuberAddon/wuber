@@ -1359,15 +1359,18 @@ P.BALLER_OLD_SECS = BALLER_OLD_SECS
 --   LIT        the stars (25 % bigger and brighter than the art: W.GLOW.STAR_BOOST) and a soft glow behind them; a
 --              rare glint (one star lights up again every GL.GLINT_MIN..GLINT_MAX s) instead of a constant pulse
 --   GLOWING    + a gold beam into the sky; the stars pulse, one after another
---   BLAZING    + an amber aura ring and rising sparks; the stars orbit slowly around the head
---   SUPERNOVA  + gold and violet searchlights sweeping, a turning starburst, two spark rings at two speeds, white-gold
---              stars orbiting fast, a shockwave every GL.WAVE_EVERY s
+--   BLAZING    + an amber aura ring and rising sparks AROUND THE BODY (bigger, centred low: GL.low); the stars orbit
+--              slowly over the head
+--   SUPERNOVA  + AROUND THE BODY (bigger, centred low): gold and violet searchlights sweeping from it, a turning
+--              starburst, two spark rings at two speeds, a shockwave every GL.WAVE_EVERY s; over the head: white-gold
+--              stars orbiting fast
 -- The art is the painted sheets in Media/fx/glow_up (W.GLOW.ART; GL.SHEETS: columns x rows of frames, fps).
 -- Readable: the stars sit in the holder (a frame on the plate) and never leave it: the orbit is a flat ellipse and the
 -- pulse fits inside it, so nothing covers the name under the stack. Everything else is ONE backdrop frame per head,
--- BEHIND the whole stack (a lower frame level than every mark); no part of it reaches below the plate's top: a part
--- that would is cut at GL.GAP above it (GL.put), a turning one is lifted (GL.spin). Your own head (mid-screen, no name
--- there) is neither cut nor lifted.
+-- BEHIND the whole stack and the plate's name (a lower frame level than every mark). The head parts (glow, beam, burst)
+-- never reach below the plate's top: a part that would is cut at GL.GAP above it (GL.put), a turning one is lifted
+-- (GL.spin). The BLAZING and SUPERNOVA parts are centred on the body under the plate (GL.low), whole, behind the name.
+-- Your own head (mid-screen, no name there) is neither cut nor lifted.
 -- Its own pool (W.GLOW.MAX_PLATES), at most W.GLOW.MAX_MOVING of them moving (yours first, then the plates in the order
 -- the sweep meets them), the rest stills. How it moves (the effects study's top 10, only what is proven in this client):
 --   * ONE shared driver (GL.driver) whose OnUpdate exists only while a holder moves or a one-shot plays, at most GL.FPS
@@ -1398,8 +1401,17 @@ local GL = {
 	active = {}, driver = nil, acc = 0, FPS = 30,
 	STAR = 14, SMALL_STAR = 10, STAR_GAP = 2, BRIGHT = 0.25, PULSE = 0.15, PULSE_SECS = 1.6, ORBIT_K = 0.22,
 	ORBIT_SLOW = 9, ORBIT_FAST = 3.2, DEPTH = 0.1, STAR_STEP = 0.06, GAP = 2,
-	BEAM_W = 28, BEAM_H = 112, NOVA_BEAM_W = 36, NOVA_BEAM_H = 144, AURA = 96, SPARKS = 72, LIGHTS = 150,
-	RAYS = 110, RAYS_SECS = 14, RING = 110, RING2 = 64, RING2_SECS = 9.5, WAVE = 120, WAVE_EVERY = 2.8, BURST = 120,
+	BEAM_W = 28, BEAM_H = 112, NOVA_BEAM_W = 36, NOVA_BEAM_H = 144,
+	-- BLAZING and SUPERNOVA sit AROUND the driver, not on the head (the maintainer, 19 Dec 2026: "bigger but positioned
+	-- lower"): 1.75x their first sizes (96, 72, 150, 110, 110, 64, 120), centred on the body (GL.low, h.bodyY)
+	AURA = 168, SPARKS = 126, LIGHTS = 262, RAYS = 192, RING = 192, RING2 = 112, WAVE = 210,
+	-- where the body is. On a plate: the game draws a plate with its bottom on the unit's over-head point and sizes it
+	-- 110 x 45 (Blizzard_NamePlates: baseNamePlateWidth 110, baseNamePlateHeight 45, times the plate scale); the plate's
+	-- own height is read (GetHeight; PLATE_H when it has none), and the body's middle is BODY_DROP more under the head.
+	-- These are plate units: the backdrop is the plate's child, so it shrinks and grows with the plate. Yours: the
+	-- body's middle is SELF_BODY over the middle of the screen in your crown's units (22 higher mounted, as the crown).
+	PLATE_H = 45, BODY_DROP = 36, SELF_BODY = -8,
+	RAYS_SECS = 14, RING2_SECS = 9.5, WAVE_EVERY = 2.8, BURST = 120,
 	SHINE = 64, IN_SECS = 0.25, IN_FIRST = 0.3, IN_STEP = 0.15, BURST_DONE = 1.0, CALM = 0.6, FORECAST = 20,
 	GLINT_MIN = 6, GLINT_MAX = 10,
 	GOLD = { 0.976, 0.773, 0.243 }, NOVA = { 1, 0.95, 0.82 }, WHITE = { 1, 1, 1 },
@@ -1677,6 +1689,20 @@ function GL.put(h, t, cy, w, hh)
 	end
 end
 
+-- a BLAZING or SUPERNOVA part: centred cy px over the BODY's middle (h.bodyY under the stars' centre), whole: it reaches
+-- down past the plate's top on purpose, drawn behind the plate and its name (the backdrop is a level under them)
+function GL.low(h, t, cy, w, hh)
+	t:ClearAllPoints()
+	t:SetPoint("CENTER", h.back, "CENTER", 0, (h.bodyY or 0) + cy)
+	t:SetSize(w, hh or w)
+	if t.frac and t.frac ~= 1 then
+		t.frac = 1
+		local fi = t.fi
+		t.fi = nil
+		if t.sheet then GL.frame(t, fi or t.sheet.still) end
+	end
+end
+
 -- a turning (or growing) round part: whole, lifted until its bottom clears the plate's top
 function GL.spin(h, t, size)
 	local core = h.coreY
@@ -1704,8 +1730,8 @@ end
 
 -- where the parts sit, for star size S (the backdrop's centre is the stars' centre, h.coreY px over the plate's top)
 function GL.layout(h, S)
-	if h.star == S and h.laidTier == h.tier and h.laidCore == h.coreY then return end
-	h.star, h.laidTier, h.laidCore = S, h.tier, h.coreY
+	if h.star == S and h.laidTier == h.tier and h.laidCore == h.coreY and h.laidBody == h.bodyY then return end
+	h.star, h.laidTier, h.laidCore, h.laidBody = S, h.tier, h.coreY, h.bodyY
 	local rx, ry, rw, rh = GL.dims(S)
 	h.rx, h.ry, h.rw, h.rh = rx, ry, rw, rh
 	h:SetSize(rw, rh)
@@ -1717,15 +1743,15 @@ function GL.layout(h, S)
 		GL.put(h, h.beam, bh / 2, bw, bh)
 	end
 	if h.aura then
-		GL.put(h, h.aura, 0, GL.AURA, GL.AURA)
-		GL.put(h, h.sparks, GL.SPARKS * 0.3, GL.SPARKS, GL.SPARKS)
+		GL.low(h, h.aura, 0, GL.AURA)
+		GL.low(h, h.sparks, GL.SPARKS * 0.2, GL.SPARKS) -- (they rise from the body up past the head)
 	end
 	if h.lights then
-		GL.put(h, h.lights, GL.LIGHTS * 0.31, GL.LIGHTS, GL.LIGHTS) -- (the lights' pivot is 81 % down their frame)
-		GL.put(h, h.ring, 0, GL.RING, GL.RING)
-		GL.put(h, h.wave, 0, GL.WAVE, GL.WAVE)
-		GL.spin(h, h.rays, GL.RAYS)
-		GL.spin(h, h.ring2, GL.RING2)
+		GL.low(h, h.lights, GL.LIGHTS * 0.31, GL.LIGHTS) -- (the lights' pivot, 81 % down their frame, on the body)
+		GL.low(h, h.ring, 0, GL.RING)
+		GL.low(h, h.wave, 0, GL.WAVE)
+		GL.low(h, h.rays, 0, GL.RAYS)
+		GL.low(h, h.ring2, 0, GL.RING2)
 	end
 	if h.burstTex then
 		GL.put(h, h.burstTex, 0, GL.BURST, GL.BURST)
@@ -2009,7 +2035,7 @@ function GL.release(h)
 		pcall(h.back.SetParent, h.back, UIParent)
 	end
 	h.unit, h.plate, h.key, h.tier, h.moving, h.lift, h.star, h.coreY = nil, nil, nil, nil, nil, nil, nil, nil
-	h.laidTier, h.laidCore, h.glintAt, h.waveAt, h.posed = nil, nil, nil, nil, nil
+	h.laidTier, h.laidCore, h.laidBody, h.bodyY, h.glintAt, h.waveAt, h.posed = nil, nil, nil, nil, nil, nil, nil
 end
 
 function GL.drop(unit)
@@ -2030,6 +2056,9 @@ function GL.place(h, plate, key)
 	local S = GL.starPx(small)
 	local _, _, _, rh = GL.dims(S)
 	local core = lift + rh / 2
+	local plateH = W.Num(call(plate, "GetHeight"))
+	if not plateH or plateH <= 0 then plateH = GL.PLATE_H end
+	h.bodyY = -(core + plateH + GL.BODY_DROP) -- (the body's middle, under the stars' centre)
 	if h.lift ~= lift or h.plate ~= plate or h.star ~= S then
 		h:ClearAllPoints()
 		h:SetPoint("BOTTOM", plate, "TOP", 0, lift)
@@ -2129,6 +2158,7 @@ function GL.placeSelf()
 		h.back:SetPoint("CENTER", UIParent, "CENTER", 0, up + rh / 2)
 	end
 	h.coreY = nil -- (no name under your own: nothing is cut or lifted)
+	h.bodyY = GL.SELF_BODY + (api(IsMounted) == true and 22 or 0) - (up + rh / 2)
 	GL.layout(h, S)
 end
 

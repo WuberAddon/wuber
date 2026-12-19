@@ -3,7 +3,8 @@
 -- the painted sheets in W.GLOW.ART and the screens' 256 x 64 atlas W.GLOW.TEX. Here: the atlas and its cells, the pooled
 -- holders (one per lit plate, eight at most, three moving at most), where they never show, the stack (glow above shades
 -- above mark, small stars with both, the backdrop under every mark, the shades' sparkle resting at tier 3-4), the parts
--- of each tier, the readable rule (stars never leave the holder, nothing of the backdrop under the plate's top + GL.GAP),
+-- of each tier, the readable rule (stars never leave the holder, nothing of the head parts under the plate's top + GL.GAP,
+-- the BLAZING and SUPERNOVA parts bigger and centred on the body under the plate, whole, behind the name),
 -- the one shared driver (OnUpdate only while something moves), the tier-up burst (on a rise only, done by GL.BURST_DONE,
 -- calm: the fade only, never in combat), a release in the middle of a burst, no Scale on a frame with text, your own
 -- head, old clients and the two switches, and FX.OnGlow (kicker, line, toast, sound, the queue).
@@ -700,7 +701,12 @@ end)
 -- the lowest edge (bottom) of a texture or frame, in the plate's units, over the plate's top
 local function over(t, plate) return (t:GetBottom() or -999) - plate:GetTop() end
 
-test("glow up: readable: the stars never leave the holder, nothing of the backdrop reaches under the plate's top + GAP, at every step", function()
+-- the middle of a texture or frame, up and across
+local function mid(t) return ((t:GetTop() or 0) + (t:GetBottom() or 0)) / 2, ((t:GetLeft() or 0) + (t:GetRight() or 0)) / 2 end
+-- the BLAZING and SUPERNOVA parts (around the body) and their first sizes (before the maintainer's 19 Dec "bigger")
+local BODY = { aura = 96, sparks = 72, rays = 110, lights = 150, ring = 110, ring2 = 64, wave = 120 }
+
+test("glow up: readable: the stars never leave the holder, the head parts never reach under the plate's top + GAP, at every step", function()
 	local w = T.newWorld()
 	local obs, W, P, GL = observer(w)
 	local names = bots(w, obs, 1)
@@ -724,26 +730,53 @@ test("glow up: readable: the stars never leave the holder, nothing of the backdr
 				ok(s:GetTop() <= h:GetTop() + 1e-6, "tier " .. h.tier .. " t+" .. dt .. ": star " .. i .. " top inside the holder")
 				ok(s:GetLeft() >= h:GetLeft() - 1e-6 and s:GetRight() <= h:GetRight() + 1e-6, "tier " .. h.tier .. " t+" .. dt .. ": star " .. i .. " sideways inside the holder")
 			end
-			for _, name in ipairs({ "glow", "beam", "aura", "sparks", "rays", "lights", "ring", "ring2", "wave", "burstTex", "popF" }) do
+			for _, name in ipairs({ "glow", "beam", "burstTex", "popF" }) do
 				local t = h[name]
 				if t and (t:IsShown() or name == "popF") then
 					seen = seen + 1
 					ok(over(t, h.plate) >= GL.GAP - 1e-6, "tier " .. h.tier .. " t+" .. dt .. ": " .. name .. " bottom " .. over(t, h.plate) .. " over the plate's top >= " .. GL.GAP)
 				end
 			end
+			for name in pairs(BODY) do
+				if h[name] and h[name]:IsShown() then seen = seen + 1 end
+			end
 		end
 		ok(seen >= 10, "tier " .. h.tier .. ": the parts were looked at")
 		w:advance(1.2)
 	end
-	-- the parts that had to be cut say so (t.frac < 1) and the turning ones are lifted: a SUPERNOVA head has both
+	-- BLAZING and SUPERNOVA: around the body, not on the head (the maintainer, 19 Dec 2026: "bigger but positioned
+	-- lower"): every part 1.6x-2x its first size, whole, its middle the body's (the plate's height plus BODY_DROP under
+	-- the plate's top; the searchlights' pivot there), under the stars, and drawn behind the plate and its name
 	local h = litHolder(obs, names[1], 10)
-	local cut = 0
-	for _, name in ipairs({ "glow", "beam", "aura", "sparks", "lights", "ring", "wave" }) do
+	local plateTop, plateH = h.plate:GetTop(), h.plate:GetHeight()
+	ok(plateH and plateH > 0, "the plate has a height")
+	local body = plateTop - plateH - GL.BODY_DROP
+	local starsY = mid(h)
+	for name, first in pairs(BODY) do
 		local t = h[name]
-		if t and t.frac and t.frac < 1 then cut = cut + 1 end
+		ok(t and (t:IsShown() or name == "wave"), "SUPERNOVA shows " .. name .. " (the wave only while it plays)")
+		local wd = t:GetWidth()
+		ok(wd >= 1.6 * first - 1e-6 and wd <= 2 * first + 1e-6, name .. " is 1.6x-2x its first size (" .. wd .. " vs " .. first .. ")")
+		ok(t.frac == nil or t.frac == 1, name .. " is whole (never cut at the plate)")
+		local y, x = mid(t)
+		local want = body + (name == "lights" and GL.LIGHTS * 0.31 or name == "sparks" and GL.SPARKS * 0.2 or 0)
+		ok(math.abs(y - want) < 1e-6, name .. " sits on the body: middle " .. y .. ", want " .. want)
+		ok(math.abs(x - select(2, mid(h.plate))) < 1e-6, name .. " is centred under the plate")
+		if name ~= "lights" and name ~= "sparks" then
+			ok(y < plateTop and y < starsY, name .. "'s middle is under the plate's top and the stars")
+		end
 	end
-	ok(cut >= 1, "at least one big part is cut at the plate's top (" .. cut .. ")")
-	ok(over(h.rays, h.plate) >= GL.GAP - 1e-6 and over(h.ring2, h.plate) >= GL.GAP - 1e-6, "the turning parts are lifted, whole")
+	ok(math.abs(select(1, mid(h)) - starsY) < 1e-6 and h:GetBottom() >= plateTop - 1e-6, "the five stars stay over the head")
+	local lv, plv = h.back:GetFrameLevel(), h.plate:GetFrameLevel()
+	ok(lv and plv and lv <= plv, "the backdrop is drawn behind the plate's name (level " .. tostring(lv) .. " <= " .. tostring(plv) .. ")")
+	-- BLAZING (another driver): its aura and sparks on the body too
+	local blazeName = "Glowblaze"
+	w:addBot(blazeName)
+	obs:showPlate(blazeName, { force = true })
+	h = litHolder(obs, blazeName, 6)
+	eq(h.tier, 3, "6 bars: BLAZING")
+	ok(math.abs(mid(h.aura) - (h.plate:GetTop() - h.plate:GetHeight() - GL.BODY_DROP)) < 1e-6, "BLAZING's aura sits on the body")
+	ok(h.aura:GetWidth() >= 1.6 * BODY.aura - 1e-6, "BLAZING's aura is bigger")
 	-- your own head: no name under it, nothing cut
 	local DR = W.Drive
 	local oldNow, oldSell = DR.GlowTierNow, DR.Selling
@@ -755,6 +788,7 @@ test("glow up: readable: the stars never leave the holder, nothing of the backdr
 	for _, name in ipairs({ "glow", "beam", "aura", "lights", "ring" }) do
 		ok(me[name].frac == nil or me[name].frac == 1, "your own " .. name .. " is whole")
 	end
+	ok(mid(me.aura) < mid(me) and mid(me.ring) < mid(me), "your own BLAZING and SUPERNOVA parts sit lower than your stars, on your body")
 	DR.GlowTierNow, DR.Selling = oldNow, oldSell
 	noErrors(w)
 	T.clean(w)
