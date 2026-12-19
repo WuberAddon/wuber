@@ -2,17 +2,17 @@
 -- Purpose: media paths, fonts, sizes, palette (T.C, T.Hex, T.RGB), T.Try, text and fonts (T.SetFont, T.Text,
 --   T.Fit, T.MeasureText), textures, nine-slices, pill fills, T.Card.
 -- API: W.Theme, T.MEDIA, T.FONTS, T.FONT, T.SIZE, T.WEIGHT, T.SCALE, T.Snap, T.READABLE, T.DrawnSize, T.Hex, T.C, T.C.open, T.C.green, T.RGB, T.RAMP, T.RampRGB, T.Code, T.THEMES, T.THEME_ORDER, T.DEFAULT_THEME, T.ThemeId, T.ThemeInfo, T.ApplyTheme, T.SetTheme, T.OnTheme, T.RegisterBackdrop,
---   T.Try, T.allText, T.RefreshTextUnder, T.RefreshOne, T.RefreshText, T.RefreshTextSoon, T.RefreshPending, T.RefreshWaiting,
+--   T.Try, T.allText, T.RefreshTextUnder, T.RefreshOne, T.RefreshText, T.RefreshTextSoon, T.RefreshPending, T.RefreshWaiting, T.Resized, T.scaleHost,
 --   T.REFRESH_CHUNK (script time: a refresh sets the hidden strings again a few each frame), T.RefreshShown, T.layoutHold, T.HoldLayout,
 --   T.LayoutsHeld (speed: the refreshes lay each list card out once), T.textEpoch, T.FONT_WAIT, T.WatchFont,
 --   T.SetFont, T.LEADING, T.Spacing, T.WorldText, T.OwnFont, T.MeasureText, T.TextWidth,
---   T.FIT, T.fitFails, T.FitWidth, T.Box, T.Reserve, T.ReservePending, T.FitReport, T.Fit, T.Lines, T.Text, T.ATLAS, T.SetIcon, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha,
+--   T.FIT, T.fitFails, T.GameWidth, T.FitWidth, T.Box, T.Reserve, T.ReservePending, T.FitReport, T.Fit, T.Lines, T.Text, T.ATLAS, T.SetIcon, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha,
 --   T.NineSlice, T.Rounded, Pill3:SetColor, Pill3:SetHeight, Pill3:SetShown, T.PillFill, T.Card, T.CORNER,
 --   T.SHARE_SHORT, T.SHARE_TALL, T.ScreenSize, T.Roomy, T.ScreenShare ((2.6.5) the share of a small game window a big piece may take)
 -- Internals: hex, MISSING, method, drawn, Mod.FONT_W (the width table), Mod.ACCENT_W
 -- Uses: (none)
 -- Later: (none)
--- Events: listens login, On PLAYER_REGEN_ENABLED; fires FONT_READY
+-- Events: listens login, On PLAYER_REGEN_ENABLED, On UI_SCALE_CHANGED, On DISPLAY_SIZE_CHANGED; fires FONT_READY, TEXT_SCALE
 -- Standalone: no
 -- Test: tests/theme/tokens_test.lua
 -- From: Theme.lua 1-504 (Wuber 2.2.1)
@@ -337,6 +337,16 @@ local function refreshAll()
 	for fs in pairs(T.allText) do T.RefreshOne(fs) end
 end
 function T.RefreshText() layoutsHeld(refreshAll) end
+-- (2.9.0, any size) T.Resized(frame): a Wuber window was given another scale (a size picked in the size card or in Settings,
+-- the driving window's size, a button fitted beside the phone). A label is fitted to its room by the game's own answer at
+-- the size it is drawn at (T.Fit), and that answer is another at another size: every label under the frame is fitted
+-- again (the ones on screen at once, the hidden ones a few each frame), and TEXT_SCALE tells the pages whose rows are laid
+-- out from measured widths to measure again (as FONT_READY does when the font arrives). No frame: the game's own UI scale
+-- or window changed, so every Wuber label.
+function T.Resized(frame)
+	if frame then T.RefreshTextUnder(frame) else T.RefreshTextSoon() end
+	if W.Fire then W.Fire("TEXT_SCALE", frame) end
+end
 -- RefreshTextSoon(): RefreshText with the hidden strings left for the next frames (the window's first opens).
 local function refreshAllSoon()
 	for fs in pairs(T.allText) do refreshSoon(fs) end
@@ -608,8 +618,23 @@ end
 T.FIT = { margin = 1.08, side = 16, steps = 4, step = 0.06, keep = 200, asks = 3 }
 T.fitFails = {}
 local Box = {}
+-- (2.9.0, any size) the effective scale a frame or a label is drawn at (a label that cannot say: its parent's), or nil
+local function scaleOf(o)
+	if type(o) ~= "table" then return nil end
+	local e = tonumber((Try(o, "GetEffectiveScale")))
+	if not e then
+		local p = Try(o, "GetParent")
+		e = type(p) == "table" and tonumber((Try(p, "GetEffectiveScale"))) or nil
+	end
+	return e and e > 0 and e or nil
+end
 -- the game's width for text in fs's font (or in the font of size/weight), unwrapped, from one hidden label
-function Box.probe(fs, text, px, weight)
+-- (2.9.0, any size) asked at the size the words are drawn at. The game lands every letter on whole screen pixels, so the
+-- same words are a little wider or narrower (in the label's own units) at another size of its window: a width asked at
+-- the screen's scale was the width of another size, and at Small or 60% words sized by it were cut. The hidden label's
+-- frame takes the effective scale of fs, else of `at` (a frame or label of the window the words will stand in), else of
+-- the phone's window (T.scaleHost, set by UI.Window), before it is asked.
+function Box.probe(fs, text, px, weight, at)
 	local p = Box.fs
 	if not p then
 		local ok, f = pcall(CreateFrame, "Frame", nil, UIParent)
@@ -617,7 +642,13 @@ function Box.probe(fs, text, px, weight)
 		f:Hide()
 		p = f:CreateFontString(nil, "OVERLAY")
 		Try(p, "SetWordWrap", false)
-		Box.fs = p
+		Box.fs, Box.host, Box.hostScale = p, f, 1
+	end
+	local want, ue = scaleOf(fs) or scaleOf(at) or scaleOf(T.scaleHost), scaleOf(UIParent)
+	local s = want and ue and want / ue or 1
+	if math.abs(s - (Box.hostScale or 1)) > 0.0001 and Box.host then
+		Box.hostScale = s
+		pcall(method, Box.host, "SetScale", s)
 	end
 	local path, size, flags
 	if fs then path, size, flags = Try(fs, "GetFont") end
@@ -631,13 +662,23 @@ function Box.probe(fs, text, px, weight)
 	pcall(method, p, "SetText", "")
 	return got
 end
--- T.FitWidth(fs, text[, size, weight]): the width the rule gives words (fs's own font and base size, or the size and weight given)
-function T.FitWidth(fs, text, size, weight)
+-- (2.9.0, any size) T.GameWidth(fs[, text]): the game's own unwrapped width of the label's words in its font as it stands, at the
+-- size the label is drawn at (0 when it cannot say). For a row that sizes a label from the width table (T.MeasureText) plus a
+-- spare: at a small window size the game can draw the words wider than the spare covers.
+function T.GameWidth(fs, text)
+	if type(fs) ~= "table" then return 0 end
+	text = tostring(text or fs.wuberText or Try(fs, "GetText") or "")
+	if text == "" then return 0 end
+	return Box.probe(fs, text, tonumber(fs.wuberPx) or T.SIZE.body, fs.wuberWeight)
+end
+-- T.FitWidth(fs, text[, size, weight, at]): the width the rule gives words (fs's own font and base size, or the size and weight given),
+-- as the game draws them at the size of fs's window (no fs: of `at`'s, a frame or label there; neither: the phone's window)
+function T.FitWidth(fs, text, size, weight, at)
 	text = tostring(text or "")
 	if text == "" then return 0 end
 	local px = fs and tonumber(fs.wuberPx) or fontSize(size)
 	weight = fs and fs.wuberWeight or weight or (type(size) == "string" and T.WEIGHT[size]) or "medium"
-	local game = Box.probe(fs, text, px, weight)
+	local game = Box.probe(fs, text, px, weight, at)
 	local base = fs and tonumber(fs.wuberBase) or px
 	return math.max(game * base / px, T.MeasureText(text, base, weight)) * T.FIT.margin
 end
@@ -874,6 +915,21 @@ function T.ReservePending()
 	end
 end
 if type(W.On) == "function" then W.On("PLAYER_REGEN_ENABLED", function() T.ReservePending() end) end
+-- (2.9.0, any size) the game's own UI scale or window changed: every Wuber window is drawn at another size, so every label
+-- is fitted again (T.Resized), once for a run of such events (a game window dragged by its edge sends many)
+if type(W.On) == "function" then
+	local pending = false
+	local function gameResized()
+		if pending then return end
+		pending = true
+		W.After(0.2, function()
+			pending = false
+			T.Resized()
+		end)
+	end
+	W.On("UI_SCALE_CHANGED", gameResized)
+	W.On("DISPLAY_SIZE_CHANGED", gameResized)
+end
 function T.Reserve(b, texts)
 	local fs = type(b) == "table" and b.label
 	if type(fs) ~= "table" then return b end
@@ -1074,6 +1130,14 @@ function T.Fit(fs)
 			end
 		end
 	end
+	-- (2.9.0, any size) a label allowed two lines whose words the width table says fit one, though not by much: the game's own
+	-- width at the size this label is drawn at on screen (the probe: letters land on whole screen pixels, wider at some window
+	-- sizes) says whether they take the second line. Word wrap is on either way (below); this makes fs.wuberWrapped, which
+	-- callers size their rows by, say what the game draws, from the first paint on
+	if not wrap and px == base and lines >= 2 and not shrinkFirst and room and text ~= "" then
+		local est = T.MeasureText(text, base, weight)
+		if est <= room and est > room * 0.85 and Box.probe(nil, text, base, weight, fs) > room then wrap = true end
+	end
 	local wasFlat = fs.wuberFlat
 	fs.wuberFlat = nil
 	fs.wuberFitting = true
@@ -1084,6 +1148,12 @@ function T.Fit(fs)
 	fs.wuberFitting = false
 	fs.wuberWrapped = wrap
 	realFit(fs, live and box or nil)
+	-- (2.9.0, any size) the estimate said one line and word wrap stayed on (above): the game's own count says whether the label
+	-- took a second line after all (its letters land on whole screen pixels, wider at some window sizes), so a caller that sizes
+	-- a row by fs.wuberWrapped sizes it for what is drawn
+	if not fs.wuberWrapped and (fs.wuberLines or lines >= 2) and not shrinkFirst and (tonumber(Try(fs, "GetNumLines")) or 1) >= 2 then
+		fs.wuberWrapped = true
+	end
 	if live then pcall(Box.check, fs) end
 	-- (design round 4) still one line and cut: hovering it will show the whole text (T.WholeOnHover, Theme.Forms)
 	-- (the game's answer can come before the label is laid out, and a hook set now would not survive the widget's own

@@ -50,7 +50,12 @@ Words.TABLE = {
 	{ "Reading", "^bug_window",   150, 150 },
 	{ "Reading", "^sheet_",       150, 150 }, -- (job 2525, E) the bug sheet over a page: the sheet is what is read
 	{ "Reading", "^clickers_",    150, 150 }, -- (2.6.0) the Clickers tab: a list of asks you chose to open and read (each row: place, need, age, suggested split)
-	{ "Reading", "^welcome_",     150, 150 }, -- (2.6.4 05e) Drive welcome card (96 words of onboarding prose + 10-word nudge)
+	{ "Reading", "^welcome_",     150, 150 },
+	-- (2.9.0) the size card: a first-run step beside the window, read once (the window's page under it is counted with it)
+	{ "Reading", "^size_card",    150, 150 },
+	-- (2.9.0) Settings opened at the size rows: a page you chose to open, the rows around them counted with them
+	{ "Reading", "^settings_size", 150, 150 },
+	{ "Reading", "^settings_drive_size", 150, 150 }, -- (2.6.4 05e) Drive welcome card (96 words of onboarding prose + 10-word nudge)
 	{ "Reading", "^wuber_test",   150, 150 },
 	-- (2.7.0) the flight map page: a list of missing flight paths you chose to open and read, as the Clickers tab's asks
 	{ "Reading", "^flightmap_page", 150, 150 },

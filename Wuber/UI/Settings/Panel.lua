@@ -432,7 +432,7 @@ local function build(win)
 			if type(W.SetAdvanced) == "function" then W.SetAdvanced(on) end
 			UI.UpdateSettings()
 		end)
-	local wr
+	local wr if PagesMod.sizeRow then y = PagesMod.sizeRow(winSec, y) end -- (2.9.0) Size: Small / Medium / Large / Fit my screen
 	wr, y = row(winSec, y, W.L["Window size"], W.L["let go to apply"],
 		W.L["Makes the Wuber window bigger or smaller."], "slider")
 	y = y + RowsMod.grow(wr, 4)
@@ -639,7 +639,7 @@ function UI.UpdateSettings()
 	if c.scale and not c.scale.pending then
 		local v = scaleNow()
 		if math.abs((c.scale.value or 0) - v) > 0.001 then c.scale:Set(v) end
-	end if c.theme and type(c.theme.Paint) == "function" then c.theme.Paint() end if PagesMod.syncRealmType then PagesMod.syncRealmType() end if PagesMod.syncWinHeight then PagesMod.syncWinHeight() end
+	end if PagesMod.syncSizes then PagesMod.syncSizes() end if c.theme and type(c.theme.Paint) == "function" then c.theme.Paint() end if PagesMod.syncRealmType then PagesMod.syncRealmType() end if PagesMod.syncWinHeight then PagesMod.syncWinHeight() end
 	local n = hiddenCount()
 	if st.hiddenRow and st.lastHidden ~= n then
 		st.lastHidden = n

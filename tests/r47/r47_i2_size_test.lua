@@ -3,7 +3,7 @@ local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 test("r47 i2: Settings home card says the real window size", function()
 	local w = T.newWorld()
-	local c = T.rider(w, T.TESTCHAR, { saved = { Wuber = { coach = false } } })
+	local c = T.rider(w, T.TESTCHAR, { saved = { Wuber = { coach = false } }, screenW = 1365, screenH = 768 }) -- (2.9.0) a short screen: the default is under 100% there
 	w:advance(2)
 	local W = c.W
 	local UI = W.UI

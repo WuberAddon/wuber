@@ -1,13 +1,14 @@
 -- Module: UI.Coach
 -- Purpose: First-open coach marks (UI.COACH, UI.CoachStep, UI.ReplayCoach, UI.EndCoach).
--- API: UI.COACH, UI.EndCoach, UI.ReplayCoach, UI.CoachStep, UI.MaybeCoach, Mod.Why
+-- API: UI.COACH, UI.EndCoach, UI.ReplayCoach, UI.CoachStep, UI.MaybeCoach, Mod.Why, UI.MaybeSize, UI.SizeCard, UI.EndSize
+--   (2.9.0) the size card (WuberSizeCard): "How big should Wuber be?" once per account, beside the window
 --   Why(): nil, or the line /wuber why prints while the guide is held back ("First-open guide: ..."); read-only.
 -- Internals: maybeCoach, stopCoachForNow
 -- Uses: UI.Kit, UI.Window
 -- Later: UI.Fold (Apply, when the tips start or stop); the guide waits while UI.Tips' card shows (the frame WuberTipCard, read by its name).
 --   The common rules for opening by itself (combat, a cinematic, the first seconds after login, another self-opening
 --   thing up) are UI.MayOpen("coach") (UI.Kit); its own rules are Home in the Ride tab and no ride.
--- Events: listens (none); fires SETTINGS
+-- Events: listens (none); fires SETTINGS; (2.9.0, the size card) listens Listen PAGE, Listen MAYOPEN_CLOSED, Listen WINDOW_DRAG, login
 -- Standalone: no
 -- Test: tests/v24/f3_l_coach_test.lua
 -- From: UI.lua 4354-4522 (Wuber 2.2.1)
@@ -56,6 +57,9 @@ local COACH_W, COACH_H = WIN_W - 24, 126
 -- each line more (a longer title wrapping, a third line of text) makes the card taller, never cuts or shrinks
 local COACH_TITLE_LINE = 18 -- a 14 px title line (COACH_H holds two lines of the text: wrapH(2, "sub"); a third adds one more line)
 
+-- a card of the coach takes the mouse: a click between its buttons never falls through to the world behind it
+local function takesMouse(fr) fr:EnableMouse(true) end
+
 local function buildCoach()
 	-- inside the window (never off the screen's edge), over everything in it
 	local b = CreateFrame("Frame", nil, ui.win)
@@ -63,7 +67,7 @@ local function buildCoach()
 	b:SetFrameStrata(ui.strata or "HIGH") -- (run 1, item 2) the window's strata, never over another page
 	b:SetFrameLevel(ui.win:GetFrameLevel() + 90)
 	b:SetClampedToScreen(true)
-	b:EnableMouse(true)
+	takesMouse(b)
 	b.card = T.Card(b, COACH_W, COACH_H, { colour = { 0.09, 0.08, 0.17, 1 }, radius = 16, border = "accent" })
 	b.card:SetAllPoints(b)
 	local host = b.card
@@ -448,7 +452,292 @@ W.Listen("EATS", function(what)
 	end
 end)
 
+---------------------------------------------------------------------------
+-- (2.9.0) The size card: "How big should Wuber be?", once per account (W.db.sizeAsked), on the first open and, once,
+-- for players set up before 2.9.0. It stands beside the window, never over it: the window itself is the preview.
+-- Small / Medium / Large / Fit my screen apply at once (UI.SetSize); a Warlock (or a crew member) picks the driving
+-- window's size too (UI.SetDriveSize). Done or the x end it for good, and so does closing the window after a pick; a
+-- fight, a cinematic, a ride or closing the window put it away for now (the next open brings it back). It never holds
+-- a ride up and is last in line (UI.MayOpen("size"), rank 13): it waits for every other card and for the first-open
+-- guide, and steps aside (comes back later) when one of them comes while it shows. It keeps off the big button.
+---------------------------------------------------------------------------
+
+local SIZE = { w = 320, pad = 14, gap = 16, look = 1 }
+
+local function sizeChoices()
+	local fitTip = W.L["A size made for your screen by itself."]
+	return {
+	{ value = "small", label = W.L["Small"] },
+	{ value = "medium", label = W.L["Medium"] },
+	{ value = "large", label = W.L["Large"] },
+	{ value = "fit", label = W.L["Fit my screen"], tip = fitTip },
+} end
+local function driveChoices()
+	local medTip = W.L["The big button's own size."]
+	return {
+	{ value = "small", label = W.L["Small"] },
+	{ value = "medium", label = W.L["Medium"], tip = medTip },
+	{ value = "large", label = W.L["Large"] },
+} end
+
+-- the Settings rows' segmented control (labels sized by their words), else the plain one
+local function sizeSeg(parent, choices, value, onChange, width)
+	local R = W.Mod("UI.Settings.Rows")
+	if type(R) == "table" and type(R.segmented) == "function" then
+		return R.segmented(parent, choices, value, onChange, width, 30, { byLabel = true, pad = 6, stackIfTight = true })
+	end
+	return T.Segmented(parent, choices, value, onChange, width, 30, { byLabel = true, pad = 6, stackIfTight = true })
+end
+
+local function drivesToo()
+	if type(W.IsWarlock) == "function" and call(W.IsWarlock) == true then return true end
+	local DRv = W.Drive
+	local role = type(DRv) == "table" and type(DRv.Role) == "function" and call(DRv.Role) or nil
+	return role == "driver" or role == "helper"
+end
+
+-- the big button, its console, the minimap, the action bars and party frames where they show: { left, right, bottom, top }
+-- in UIParent units
+local function buttonBoxes(ue)
+	local out = {}
+	for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini", "Minimap" }) do
+		local g = rawget(_G, name)
+		if type(g) == "table" and W.Plain(Try(g, "IsVisible")) == true then
+			local l, r, b, t, e = N(Try(g, "GetLeft")), N(Try(g, "GetRight")), N(Try(g, "GetBottom")), N(Try(g, "GetTop")), N(Try(g, "GetEffectiveScale"))
+			if l and r and b and t and e then out[#out + 1] = { l * e / ue, r * e / ue, b * e / ue, t * e / ue } end
+		end
+	end
+	-- and the game's bars and party frames, Daylight UI's too (UI.HudBoxes, the toasts' list)
+	if type(UI.HudBoxes) == "function" then
+		local okh, hud = pcall(UI.HudBoxes)
+		if okh and type(hud) == "table" then for _, bx in ipairs(hud) do out[#out + 1] = bx end end
+	end
+	return out
+end
+
+-- beside the window: right of the handset, else left of it (at its top, else at its bottom), else at the top or the
+-- bottom of the screen: the spot that covers least, the window first of all, then all of buttonBoxes; in UIParent units
+local function placeSize(f)
+	local win = ui.win
+	local ue, we = N(Try(UIParent, "GetEffectiveScale")), win and N(Try(win, "GetEffectiveScale"))
+	local sw, sh = T.ScreenSize()
+	sw, sh = sw or 0, sh or 0
+	local l, r, t, b = win and N(Try(win, "GetLeft")), win and N(Try(win, "GetRight")), win and N(Try(win, "GetTop")), win and N(Try(win, "GetBottom"))
+	local h = N(f.cardH) or 200
+	local spots, winBox = {}, nil
+	if l and r and t and b and ue and we and ue > 0 then
+		local k = we / ue
+		local edge = ((N((UI.PHONE or {}).bezel) or 0) * k) + SIZE.gap
+		local top = math.min(sh - 8, (t + (N((UI.PHONE or {}).status) or 0)) * k)
+		local low = math.max(h + 8, b * k + h)
+		winBox = { l * k - edge + SIZE.gap, r * k + edge - SIZE.gap, b * k, top }
+		for _, x in ipairs({ r * k + edge, l * k - edge - SIZE.w }) do
+			if x >= 8 and x + SIZE.w <= sw - 8 then
+				spots[#spots + 1] = { x, top }
+				spots[#spots + 1] = { x, low }
+			end
+		end
+	end
+	spots[#spots + 1] = { (sw - SIZE.w) / 2, sh - 80 }
+	spots[#spots + 1] = { (sw - SIZE.w) / 2, h + 120 }
+	spots[#spots + 1] = { 8, sh - 80 }
+	spots[#spots + 1] = { sw - SIZE.w - 8, sh - 80 }
+	local boxes = (ue and ue > 0) and buttonBoxes(ue) or {}
+	local function over(s, bx)
+		local w = math.min(s[1] + SIZE.w, bx[2]) - math.max(s[1], bx[1])
+		local hh = math.min(s[2], bx[4]) - math.max(s[2] - h, bx[3])
+		return (w > 0 and hh > 0) and w * hh or 0
+	end
+	local pick, best = spots[1], math.huge
+	for _, s in ipairs(spots) do
+		local cost = winBox and over(s, winBox) * 100 or 0
+		for _, bx in ipairs(boxes) do cost = cost + over(s, bx) end
+		if cost < best then pick, best = s, cost end
+		if cost == 0 then break end
+	end
+	f:ClearAllPoints()
+	f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", pick[1], pick[2])
+end
+
+-- a row of sizes is 30 high, more where it stacks its choices (a narrow card in a long language)
+local function segH(s)
+	local ok, _, h = pcall(s.GetSize, s)
+	return (ok and N(h)) or 30
+end
+
+local function layoutSize(f)
+	local w, pad = SIZE.w, SIZE.pad
+	local y = 14
+	local th = N(f.title:SetPara(W.L["How big should Wuber be?"])) or 18
+	f.title:ClearAllPoints()
+	f.title:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -y)
+	y = y + th + 4
+	local lh = N(f.line:SetPara(W.L["Click a size: the window changes at once. You can change it any time in Settings, This window."])) or 28
+	f.line:ClearAllPoints()
+	f.line:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -y)
+	y = y + lh + 10
+	f.seg:ClearAllPoints()
+	f.seg:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -y)
+	y = y + segH(f.seg) + 12
+	f.driveOn = drivesToo()
+	f.driveLine:SetShown(f.driveOn)
+	f.driveSeg:SetShown(f.driveOn)
+	if f.driveOn then
+		local dh = N(f.driveLine:SetPara(W.L["Driving window: the console under your big button."])) or 18
+		f.driveLine:ClearAllPoints()
+		f.driveLine:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -y)
+		y = y + dh + 6
+		f.driveSeg:ClearAllPoints()
+		f.driveSeg:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -y)
+		y = y + segH(f.driveSeg) + 12
+	end
+	T.GrowPill(f.done)
+	f.done:ClearAllPoints()
+	f.done:SetPoint("TOPRIGHT", f, "TOPRIGHT", -pad, -y)
+	y = y + 28 + 14
+	f:SetSize(w, y)
+	f.card:SetSize(w, y)
+	f.cardH = y
+	return y
+end
+
+local function hideSize(done)
+	local f = ui.sizeCard
+	if done and type(W.db) == "table" then W.db.sizeAsked = true end
+	if not f then return end
+	f.token = nil
+	if f:IsShown() then f:Hide() end
+	ui.sizeUp = false
+end
+
+local function buildSize()
+	local w, pad = SIZE.w, SIZE.pad
+	local f = CreateFrame("Frame", "WuberSizeCard", UIParent)
+	f:SetSize(w, 200)
+	f:SetFrameStrata("DIALOG")
+	f:SetClampedToScreen(true)
+	takesMouse(f)
+	f.card = T.Card(f, w, 200, { colour = "card", radius = 14, border = "accent" })
+	f.card:SetAllPoints(f)
+	f.title = T.Para(f.card, "body", "white", w - pad * 2 - 34, "bold") -- drawn by a T.Para line (wraps; the card grows)
+	f.line = T.Para(f.card, "sub", "muted", w - pad * 2) -- drawn by a T.Para line (wraps; the card grows)
+	f.driveLine = T.Para(f.card, "sub", "white", w - pad * 2, "medium") -- drawn by a T.Para line (wraps; the card grows)
+	for _, fs in ipairs({ f.title, f.line, f.driveLine }) do Try(fs, "SetJustifyH", "LEFT") end -- (one edge for all the words)
+	f.x = T.RoundButton(f.card, "close", 24, "card")
+	f.x:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -8)
+	safeScript(f.x, "OnClick", function() hideSize(true) end)
+	T.Tip(f.x, W.L["Close"], W.L["Keeps the size you have now. You can change it any time in Settings, This window."])
+	f.seg = sizeSeg(f.card, sizeChoices(), UI.SizeChoice and UI.SizeChoice() or "fit", function(v)
+		f.picked = true
+		if UI.SetSize then UI.SetSize(v) end
+		placeSize(f)
+	end, w - pad * 2)
+	f.driveSeg = sizeSeg(f.card, driveChoices(), UI.DriveSizeChoice and UI.DriveSizeChoice() or "medium", function(v)
+		f.picked = true
+		if UI.SetDriveSize then UI.SetDriveSize(v) end
+	end, w - pad * 2)
+	f.done = T.Pill(f.card, W.L["Done"], "primary", 96, 28)
+	safeScript(f.done, "OnClick", function() hideSize(true) end)
+	T.Tip(f.done, W.L["Done"], W.L["Keeps this size. You can change it any time in Settings, This window."])
+	f:Hide()
+	return f
+end
+
+local maybeSizeAgain
+local function sizeLater()
+	if ui.sizeRetry then return end
+	ui.sizeRetry = true
+	W.After(SIZE.look, function()
+		ui.sizeRetry = false
+		maybeSizeAgain()
+	end)
+end
+
+-- the card when it is due and the window is open; held back (a look again each second while the window is open) by the
+-- first-open guide, the splash, a ride and the common rules
+local function maybeSize()
+	if ui.sizeUp or type(W.db) ~= "table" or W.db.sizeAsked == true then return end
+	local win = ui.win
+	if not (win and win:IsShown()) then return end
+	-- (and never beside another card that came by itself: the What's new card, a tip, an offer; one card at a time)
+	local other = type(UI.OtherCardUp) == "function" and UI.OtherCardUp("WuberSizeCard") or nil
+	if ui.splashing or ui.coaching or other or rideActive() or not UI.MayOpen("size") then return sizeLater() end
+	local f = ui.sizeCard or buildSize()
+	ui.sizeCard = f
+	f.picked = false
+	if f.seg.SetValue and UI.SizeChoice then f.seg:SetValue(UI.SizeChoice()) end
+	if f.driveSeg.SetValue and UI.DriveSizeChoice then f.driveSeg:SetValue(UI.DriveSizeChoice()) end
+	layoutSize(f)
+	placeSize(f)
+	f:Show()
+	ui.sizeUp = true
+	local token = {}
+	f.token = token
+	-- once a second: the window closed (a pick made: done for good), a ride started or a fight: away for now; else kept beside
+	-- the window (it moves, unfolds, changes size)
+	local function watch()
+		if f.token ~= token or not f:IsShown() then return end
+		if not (ui.win and ui.win:IsShown()) then
+			hideSize(f.picked)
+			return
+		end
+		-- (a ride, a fight, the first-open guide or another card that came by itself: it steps aside and comes back later)
+		local other = type(UI.OtherCardUp) == "function" and UI.OtherCardUp("WuberSizeCard") or nil
+		if rideActive() or KitMod.inCombat() or ui.coaching or other then
+			hideSize(false)
+			return sizeLater()
+		end
+		if not W.Plain(Try(f, "IsMouseOver")) then placeSize(f) end
+		W.After(SIZE.look, watch)
+	end
+	W.After(SIZE.look, watch)
+	return true
+end
+UI.MaybeSize = maybeSize
+maybeSizeAgain = function() UI.MaybeSize() end
+
+-- UI.SizeCard() -> the card (nil until it was first shown); UI.EndSize() ends it for good, as Done does
+function UI.SizeCard() return ui.sizeCard end
+function UI.EndSize() hideSize(true) end
+
+W.Listen("PAGE", function()
+	if ui.win and ui.win:IsShown() then UI.MaybeSize() end
+end)
+W.Listen("MAYOPEN_CLOSED", function()
+	if not ui.sizeUp then return end
+	hideSize(false)
+	sizeLater()
+end)
+-- the card beside the window again, now (not while the mouse is on it: a click must land)
+local function sizeBeside()
+	local f = ui.sizeCard
+	if ui.sizeUp and f and not W.Plain(Try(f, "IsMouseOver")) then W.Safe("size card", function() placeSize(f) end) end
+end
+-- the window opening (the PAGE event fires only when the page changes): a look a moment later
+local function hookWindow()
+	local win = ui.win
+	if ui.sizeHooked or not (win and type(win.HookScript) == "function") then return end
+	ui.sizeHooked = true
+	pcall(win.HookScript, win, "OnShow", function() W.After(0.5, function() W.Safe("size card", UI.MaybeSize) end) end)
+	-- the window widening or folding (a wide page slides in beside the handset): the card steps beside it at once, not at
+	-- the next look a second later (until then it lay over the new pane's header, which took no click or drag under it)
+	pcall(win.HookScript, win, "OnSizeChanged", sizeBeside)
+end
+-- and the window dropped after a drag: beside its new place at once (dragged towards the card, it lay under it)
+W.Listen("WINDOW_DRAG", function(on)
+	if not on then sizeBeside() end
+end)
+W.OnLogin(function()
+	W.After(0, hookWindow)
+	W.After(3, function()
+		hookWindow()
+		W.Safe("size card", UI.MaybeSize)
+	end)
+end)
+
 -- internals other modules use (bound at load by later modules, or called late)
+-- (2.9.0) the size card's own show and hide: the layout scenes call them (UI.MaybeSize is the way in for everything else)
+Mod.maybeSize, Mod.hideSize = maybeSize, hideSize
 Mod.maybeCoach = maybeCoach
 Mod.stopCoachForNow = stopCoachForNow
 Mod.maybeFrontDoor = maybeFrontDoor

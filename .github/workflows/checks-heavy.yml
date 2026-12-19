@@ -100,7 +100,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.part == 'home' && '[{"window":"2662x2089","size":"1.5"},{"window":"1920x1080","size":"1"},{"window":"1920x1080","size":"2.2"},{"window":"3840x2160","size":"1.5"}]' || inputs.part == 'overflow' && '[{"window":"2662x2089","size":"1"},{"window":"2662x2089","size":"2.2"},{"window":"1920x1080","size":"1.5"},{"window":"3840x2160","size":"1"},{"window":"3840x2160","size":"2.2"}]' || '[{"window":"2662x2089","size":"1"},{"window":"2662x2089","size":"1.5"},{"window":"2662x2089","size":"2.2"},{"window":"1920x1080","size":"1"},{"window":"1920x1080","size":"1.5"},{"window":"1920x1080","size":"2.2"},{"window":"3840x2160","size":"1"},{"window":"3840x2160","size":"1.5"},{"window":"3840x2160","size":"2.2"}]') }}
+        include: ${{ fromJSON(inputs.part == 'home' && '[{"window":"2662x2089","size":"1.5","sweep":"0.75"},{"window":"1920x1080","size":"1","sweep":"drive"},{"window":"1920x1080","size":"2.2","sweep":"1"},{"window":"3840x2160","size":"1.5","sweep":"1.3"}]' || inputs.part == 'overflow' && '[{"window":"2662x2089","size":"1","sweep":"0.6"},{"window":"2662x2089","size":"2.2","sweep":"named"},{"window":"1920x1080","size":"1.5","sweep":"0.85"},{"window":"3840x2160","size":"1","sweep":"1.15"},{"window":"3840x2160","size":"2.2","sweep":"1.6"}]' || '[{"window":"2662x2089","size":"1","sweep":"0.6"},{"window":"2662x2089","size":"1.5","sweep":"0.75"},{"window":"2662x2089","size":"2.2","sweep":"named"},{"window":"1920x1080","size":"1","sweep":"drive"},{"window":"1920x1080","size":"1.5","sweep":"0.85"},{"window":"1920x1080","size":"2.2","sweep":"1"},{"window":"3840x2160","size":"1","sweep":"1.15"},{"window":"3840x2160","size":"1.5","sweep":"1.3"},{"window":"3840x2160","size":"2.2","sweep":"1.6"}]') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -122,33 +122,36 @@ jobs:
       - name: Install Lua 5.1
         if: steps.scope.outputs.layout == 'yes'
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
-      - name: Layout check, window ${{ matrix.window }} at size ${{ matrix.size }}
+      # The size sweep (every size a player can pick: tools/layout-check.lua --sizes) is dealt over these nine jobs, one part
+      # each (matrix.sweep: a window size, "named" or "drive"); it runs beside the job's own window, at the same time.
+      - name: Layout check, window ${{ matrix.window }} at size ${{ matrix.size }}, and the size sweep's part ${{ matrix.sweep }}
         if: steps.scope.outputs.layout == 'yes'
         env:
           EVENT: ${{ inputs.event }}
           BRANCH_HEAD: ${{ inputs.head_ref }}
           WINDOW: ${{ matrix.window }}
           SIZE: ${{ matrix.size }}
+          SWEEP: ${{ matrix.sweep }}
         run: |
           set -o pipefail
+          own=(--config "${WINDOW}@${SIZE}")
           if [ "$EVENT" = "pull_request" ] && [[ "$BRANCH_HEAD" != release/* ]]; then
             if [ "${WINDOW}@${SIZE}" != "1920x1080@1" ] && [ "${WINDOW}@${SIZE}" != "2662x2089@1.5" ]; then
-              echo "PR layout diet: skipping ${WINDOW}@${SIZE} (only 1920x1080@1 and 2662x2089@1.5 run on non-release PRs)"
-              exit 0
+              echo "PR layout diet: skipping ${WINDOW}@${SIZE} (only 1920x1080@1 and 2662x2089@1.5 run on non-release PRs); the size sweep's part ${SWEEP} still runs"
+              own=()
             fi
           fi
           mkdir -p tests/out
           c=${{ matrix.window }}-${{ matrix.size }}
-          at='@'
-          lua5.1 tools/layout-check.lua --no-daylight --no-routes --config "${{ matrix.window }}${at}${{ matrix.size }}" 2>&1 | tee tests/out/layout-$c.log
+          lua5.1 tools/layout-check.lua --no-daylight --no-routes "${own[@]}" --sizes "$SWEEP" 2>&1 | tee tests/out/layout-$c.log
       - name: Failing layout lines
-        if: always() && steps.scope.outputs.layout == 'yes' && (inputs.event != 'pull_request' || startsWith(inputs.head_ref, 'release/') || (matrix.window == '1920x1080' && matrix.size == '1') || (matrix.window == '2662x2089' && matrix.size == '1.5'))
+        if: always() && steps.scope.outputs.layout == 'yes'
         run: |
           c=${{ matrix.window }}-${{ matrix.size }}
           { grep -E ' \| ' tests/out/layout-$c.log || true; grep -E '^GAUNTLET|result [0-9]' tests/out/layout-$c.log | tail -n 2; } > tests/out/failed-layout-$c.txt
           cat tests/out/failed-layout-$c.txt
       - uses: actions/upload-artifact@v7
-        if: always() && steps.scope.outputs.layout == 'yes' && (inputs.event != 'pull_request' || startsWith(inputs.head_ref, 'release/') || (matrix.window == '1920x1080' && matrix.size == '1') || (matrix.window == '2662x2089' && matrix.size == '1.5'))
+        if: always() && steps.scope.outputs.layout == 'yes'
         with:
           name: failed-layout-${{ matrix.window }}-${{ matrix.size }}
           path: tests/out/failed-layout-${{ matrix.window }}-${{ matrix.size }}.txt
@@ -233,10 +236,28 @@ jobs:
           set -o pipefail
           mkdir -p tests/out
           lua5.1 tools/layout-check.lua --languages-only --locales "${{ matrix.batch.locales }}" --jobs 4 2>&1 | tee "tests/out/layout-languages-${{ matrix.batch.name }}.log"
+      # The size sweep in these languages: the usual screens at the seven window sizes (short); and, where the language walks
+      # every screen (deDE, ruRU, zhCN) and this is not an ordinary pull request, every screen at the slider's two ends.
+      - name: Layout check, languages batch ${{ matrix.batch.name }} at every window size
+        if: steps.scope.outputs.run == 'yes'
+        env:
+          EVENT: ${{ inputs.event }}
+          BRANCH_HEAD: ${{ inputs.head_ref }}
+          LOCALES: ${{ matrix.batch.locales }}
+        run: |
+          set -o pipefail
+          log="tests/out/layout-languages-${{ matrix.batch.name }}.log"
+          lua5.1 tools/layout-check.lua --sizes 0.6,0.75,0.85,1,1.15,1.3,1.6 --languages-only --locales "$LOCALES" --few-screens --jobs 4 2>&1 | tee -a "$log"
+          case "$LOCALES" in
+            deDE|ruRU|zhCN)
+              if [ "$EVENT" != "pull_request" ] || [[ "$BRANCH_HEAD" == release/* ]]; then
+                lua5.1 tools/layout-check.lua --sizes 0.6,1.6 --languages-only --locales "$LOCALES" --jobs 2 2>&1 | tee -a "$log"
+              fi ;;
+          esac
       - name: Failing language lines
         if: always() && steps.scope.outputs.run == 'yes'
         run: |
-          { grep -E ' \| ' "tests/out/layout-languages-${{ matrix.batch.name }}.log" | grep -v '\[known: ' || true; grep -E '^GAUNTLET|result [0-9]' "tests/out/layout-languages-${{ matrix.batch.name }}.log" | tail -n 2; } > "tests/out/failed-layout-languages-${{ matrix.batch.name }}.txt"
+          { grep -E ' \| ' "tests/out/layout-languages-${{ matrix.batch.name }}.log" | grep -v '\[known: ' || true; grep -E '^GAUNTLET|result [0-9]' "tests/out/layout-languages-${{ matrix.batch.name }}.log" | tail -n 6; } > "tests/out/failed-layout-languages-${{ matrix.batch.name }}.txt"
           cat "tests/out/failed-layout-languages-${{ matrix.batch.name }}.txt"
       - uses: actions/upload-artifact@v7
         if: always() && steps.scope.outputs.run == 'yes'

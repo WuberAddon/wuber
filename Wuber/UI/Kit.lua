@@ -51,7 +51,10 @@ local WIN_W, WIN_H, TOP_H = 360, 600, 56
 local STATUS_H, HOME_H, BEZEL = 26, 15, 8
 local PHONE_W, PHONE_H = WIN_W + BEZEL * 2, WIN_H + STATUS_H + HOME_H + BEZEL * 2
 local ISLAND_W, ISLAND_H = 92, 20
-UI.DEFAULT_SCALE = 1.15 -- 15% bigger than round two's 1.0 (the author, 17 Nov)
+-- (2.9.0) the window's size when the player picked none: 100% (it was 1.15 from 17 Nov; the maintainer, 19 Dec: 90 is probably
+-- too small for most people). A smaller screen still draws it smaller (UI.WantedScale). A size a player saved (W.db.scale)
+-- is never changed.
+UI.DEFAULT_SCALE = 1.0
 UI.PHONE = { w = PHONE_W, h = PHONE_H, status = STATUS_H, home = HOME_H, bezel = BEZEL }
 local BODY_H = WIN_H - TOP_H
 local PAD = 18
@@ -760,11 +763,17 @@ GATE.up.realmAsk = function() return namedUp("WuberRealmAskCard") end
 -- it; holding them would keep "riders are looking" and the rest away for as long as the player leaves the question open)
 GATE.lets.realmAsk = { toast = true }
 
+-- (2.9.0) the size card (UI.Coach): last in line, after everything else (nothing waits for it; it steps aside when another
+-- card or the first-open guide comes)
+GATE.order[#GATE.order + 1] = "size"
+GATE.rank.size = 13
+GATE.up.size = function() return namedUp("WuberSizeCard") end
+
 -- (2.7.7) the one list of Wuber's cards that come by themselves, by their frame names (asking a module for its card could
 -- build it). UI.OtherCardUp(except) -> the name of one that is on screen (never the except one), or nil: the "no other
 -- Wuber card on screen" rule of the self-appearing cards in one place.
 UI.SELF_CARDS = { "WuberNextStopCard", "WuberHelperNudgeCard", "WuberHelperCopyBox", "WuberNewsCard", "WuberWeeklyCard",
-	"WuberInFlight", "WuberCrewOffer", "WuberTipCard", "WuberMageTipCard", "WuberEatsOfferCard", "WuberRealmAskCard" }
+	"WuberInFlight", "WuberCrewOffer", "WuberTipCard", "WuberMageTipCard", "WuberEatsOfferCard", "WuberRealmAskCard", "WuberSizeCard" }
 function UI.OtherCardUp(except)
 	for _, name in ipairs(UI.SELF_CARDS) do
 		if name ~= except and namedUp(name) then return name end
