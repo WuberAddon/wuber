@@ -34,9 +34,9 @@
 --   left.
 --   B3: only open drivers send on a channel, and only D and X (W.SendChannel asks Mod.maySend); an X whose echo does not
 --   come back within K.X_ECHO s goes once more K.X_AGAIN s after the first. Riders never send there, except (ChatGPT's
---   review, item 8) "Clickers wanted" (H), a bounty (W) and the Wuber Eats courier beacon (E), which have no other way
---   to players nobody whispered: anybody holding a name of ours may send them, K.SIDE_MAX in K.SIDE_WINDOW s at most
---   between them.
+--   review, item 8) "Clickers wanted" (H), a bounty (W), the Wuber Eats courier beacon (E) and (2.8.2) the BALLER
+--   shades (U), which have no other way to players nobody whispered: anybody holding a name of ours may send them,
+--   K.SIDE_MAX in K.SIDE_WINDOW s at most between them.
 --   B8 (with Net.Channels, which owns the test, the control and the look down): a driver's join that did not take, with room
 --   in her counted list and no limit line, is a dead sign at once (Net.Channels.sign "nojoin").
 --   B9 v3: there is no saved place. A driver's LIVE is Net.Channels' lowest usable name; the last name on which her OWN
@@ -266,7 +266,7 @@ local S = {
 	otherDAt = {},     -- [lower name] = now(): the last D heard there
 	skip = {},         -- [lower name] = until: a rider with no voice set that name aside (dead, refused, no echo)
 	uiWas = false,     -- her window was open at the last quick look
-	sideAt = {},       -- now() of each H, W or E let on the channel in the last K.SIDE_WINDOW s (Mod.maySend)
+	sideAt = {},       -- now() of each H, W, E or U let on the channel in the last K.SIDE_WINDOW s (Mod.maySend)
 	-- the 2.6.4 bridge (faction first)
 	oldAt = nil,       -- now() a 2.6.4 client was last heard (Mod.noteVersion)
 	oldD = -1e9,       -- now() her last D went on WuberNet
@@ -1775,15 +1775,25 @@ local function xSent()
 end
 
 -- Net.Transport W.SendChannel: whether this kind may go on the channel (B3). Only an open driver sends there, and only D
--- and X (her X also in the K.AFTER s after she closed); anything else stays off the channel.
-function Mod.maySend(kind)
+-- and X (her X also in the K.AFTER s after she closed); anything else stays off the channel. The message's fields
+-- follow the kind (2.8.2: a U is judged by its flag).
+function Mod.maySend(kind, ...)
 	if not Mod.on() then return true end
 	if kind == "D" and driving() then return true end
 	-- (ChatGPT's review, item 8) "Clickers wanted" (H) and a bounty (W) have only the channel to reach players they never
 	-- whispered: while she holds a name of ours they go there, K.SIDE_MAX in K.SIDE_WINDOW s at most (each module
 	-- already sends at most one a minute). The Wuber Eats courier beacon (E) is the same: a delivering Mage is never a
 	-- driver, and the channel is how buyers who never whispered her see her (one a minute while Delivering is on)
-	if (kind == "H" or kind == "W" or kind == "E") and Mod.inUse() then
+	-- (2.8.2) BALLER shades (U) are shades everyone sees: a rider is never a driver, so they go through the same side
+	-- window, no budget of their own: the shades going on ("1", "2", "4" with their seconds; the "4" reminder comes at most
+	-- every W.BALLER_SHADES_EVERY and never in combat, an instance or while this account cannot send) and coming off
+	-- ("0" undo, "3" hidden). Any other flag stays off the channel.
+	local side = kind == "H" or kind == "W" or kind == "E"
+	if kind == "U" then
+		local flag = select(2, ...)
+		side = flag == "0" or flag == "1" or flag == "2" or flag == "3" or flag == "4"
+	end
+	if side and Mod.inUse() then
 		local t, keep = now(), {}
 		for _, at in ipairs(S.sideAt) do if t - at < K.SIDE_WINDOW then keep[#keep + 1] = at end end
 		S.sideAt = keep

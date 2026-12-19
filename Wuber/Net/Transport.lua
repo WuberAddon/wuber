@@ -728,7 +728,7 @@ end
 
 -- What a queued channel message of a kind is replaced by: a newer one of the same group
 -- (a beacon by a beacon, a Q is not doubled, a bounty by the rider's newer bounty).
-local COALESCE = { Q = "ping", W = "bounty", H = "clickers", E = "eats" } -- (2.5.0) H: Clickers wanted, never the beacon's key; (2.6.0) E: Wuber Eats courier beacon, never a driver's D
+local COALESCE = { Q = "ping", W = "bounty", H = "clickers", E = "eats", U = "baller" } -- (2.5.0) H: Clickers wanted, never the beacon's key; (2.6.0) E: Wuber Eats courier beacon, never a driver's D; (2.8.2) U: BALLER shades, the newest state wins
 local lastBeaconState -- the state of the last channel beacon handed to the queue (#19)
 
 -- Sends a message to everyone on the channel: W.SendChannel("D", dest, mapID, ...).
@@ -737,7 +737,7 @@ local lastBeaconState -- the state of the last channel beacon handed to the queu
 function W.SendChannel(kind, ...)
 	if not CHANNEL_KINDS[kind] or not W.OnNetwork() then return false end
 	local slots = W.Mod("Net.ChannelSlots") -- (2.6.5: only drivers send on the channel)
-	if slots.maySend and not slots.maySend(kind) then return false end
+	if slots.maySend and not slots.maySend(kind, ...) then return false end
 	local coalesce = COALESCE[kind] or "beacon"
 	local urgent = false
 	if kind == "D" then
