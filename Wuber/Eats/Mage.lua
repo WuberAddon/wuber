@@ -6,9 +6,12 @@
 --   beacon. A Mage is never a driver: nothing here touches W.drivers, the driver map or a driver count.
 -- API: Eats.DEFAULT_FEE, Eats.IsMage, Eats.SignedUp, Eats.SignUp, Eats.Delivering, Eats.SetDelivering, Eats.Fee,
 --   Eats.SetFee, Eats.BeaconFee, Eats.Couriers, Eats.OpenCourierCount, Eats.PauseReason, Eats.CanDeliver,
---   Eats.ForgetCourier
+--   Eats.ForgetCourier, Eats.AskMages
 -- Internals: delivering, nextAt, lastBeaconFee, paused, couriers, courierCount, char, myMap, rank, availStock, readyBits,
---   beacon, sendBeacon, tick, heardBeacon, prune, stop
+--   beacon, sendBeacon, tick, heardBeacon, prune, stop, askAt, askToken, answeredAt, askWhy, heardAsk
+-- (2.8.3) The ask: a buyer who opens Wuber Eats sends one "any Mages?" (Eats.AskMages, at most once in EATS.ASK_EVERY s)
+-- over the channel, and a Delivering Mage answers it with her normal beacon at once (heardAsk, at most once in
+-- EATS.ASK_ANSWER_GAP s; her once-a-minute rhythm starts again from it). No whisper, nothing to any one player.
 -- (2.8.2) Paused like a driver (Drive.Service's DR.AutoPauseReason): while the game marks the Mage Away, Delivering stays
 -- on but the beacon says "on 0" (buyers drop her row at once, old versions too) and an order is answered "busy"; the
 -- once-a-second tick sees Away start and end (no event of its own), and sends "on 1" at once when it ends.
@@ -331,6 +334,81 @@ function Eats.OpenCourierCount()
 	end
 	return n
 end
+
+---------------------------------------------------------------------------
+-- (2.8.3) The ask
+---------------------------------------------------------------------------
+
+local askAt = nil      -- buyer: clock() her last ask went
+local askToken = nil   -- buyer: the try that waits for her channel name (Wuber Eats opened before it was joined)
+local answeredAt = nil -- Mage: clock() her beacon last answered an ask
+
+-- nil when this player may ask now, else the first rule that says no
+local function askWhy()
+	if not Eats.IsOn() then return "off" end
+	if delivering or Eats.IsMage() then return "mage" end -- (a Mage conjures her own)
+	if W.db and W.db.eatsCard == false then return "card" end -- (no Eats card: Wuber Eats is hidden for this player)
+	if W.InInstance() then return "instance" end
+	local o = type(Eats.MyOrder) == "function" and Eats.MyOrder() or nil
+	if type(o) == "table" and (o.state == "waiting" or o.state == "accepted") then return "order" end -- (her Mage is known)
+	if askAt and clock() - askAt < EATS.ASK_EVERY then return "minute" end
+	local fac = W.Faction()
+	if fac ~= "H" and fac ~= "A" then return "faction" end
+	return nil
+end
+Mod.askWhy = askWhy
+
+local function windowOpen()
+	local UI = W.UI
+	if type(UI) ~= "table" or type(UI.IsShown) ~= "function" then return false end
+	local ok, shown = pcall(UI.IsShown)
+	return ok and shown == true
+end
+
+-- Eats.AskMages() -> true when the ask went now. Called when a buyer opens Wuber Eats (UI.Eats.Card: the order screen, or
+-- Ride home placing the Eats card with the window open). At most once in EATS.ASK_EVERY s; never for a Mage, in an
+-- instance, with an order on the go or with the Eats card hidden. While her channel name is still being joined (the
+-- window just opened) it is tried every 2 s for EATS.ASK_TRY s, as long as the window stays open.
+function Eats.AskMages()
+	if askWhy() then return false end
+	if Eats.SendAsk(W.Faction()) then
+		askAt, askToken = clock(), nil
+		return true
+	end
+	if askToken then return false end
+	local token, deadline = {}, clock() + EATS.ASK_TRY
+	askToken = token
+	local again
+	again = function()
+		if askToken ~= token then return end
+		if not windowOpen() or clock() >= deadline or askWhy() then
+			askToken = nil
+			return
+		end
+		if Eats.SendAsk(W.Faction()) then
+			askAt, askToken = clock(), nil
+			return
+		end
+		W.After(2, function() Eats.Safe("ask", again) end)
+	end
+	W.After(2, function() Eats.Safe("ask", again) end)
+	return false
+end
+
+-- Mage: an ask heard on the channel. Her normal beacon goes at once (over the channel, as every minute), at most once in
+-- EATS.ASK_ANSWER_GAP s; never while she is not Delivering or is paused (Away), never for the other faction.
+local function heardAsk(a, sender)
+	if not delivering or paused or Eats.PauseReason() or not (Eats.IsOn() and Eats.SignedUp()) then return end
+	if not (sender and sender.key) or sender.key == W.Key(W.Me()) then return end
+	if a.faction ~= W.Faction() then return end
+	local t = clock()
+	if answeredAt and t - answeredAt < EATS.ASK_ANSWER_GAP then return end
+	answeredAt = t
+	nextAt = nil
+	tick()
+end
+Mod.heardAsk = heardAsk
+Eats.On("ask", heardAsk)
 
 W.Listen("EATS", function(what)
 	if what ~= "off" then return end

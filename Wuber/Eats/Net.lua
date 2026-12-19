@@ -3,7 +3,7 @@
 --   of every Eats message, the handlers later Eats modules register per sub-letter (Eats.On), and every Eats limit in one
 --   table (EATS). All sending goes through Net.Transport's one throttled outbox (W.SendTo, W.SendChannel): no new path.
 -- API: Eats.EATS, Eats.On, Eats.Send, Eats.SendBeacon, Eats.Encode, Eats.Decode, Eats.EncodeBeacon, Eats.DecodeBeacon,
---   Eats.SUBS
+--   Eats.SUBS, Eats.EncodeAsk, Eats.DecodeAsk, Eats.SendAsk
 -- Internals: EATS, SUBS, READ, WRITE, WHY, STAGES, handlers, int, idOk, rowsIn, rowsOut, fieldsOf, beaconFields,
 --   dispatch, heardO, heardE
 -- Uses: Eats.Core, Eats.Switch, Eats.Items
@@ -17,6 +17,11 @@
 --   E~<proto>~e1~<on 1|0>~<faction H|A>~<water>~<food>~<fee copper>~<zone map id>~<title rank 0-6>     (< 40 bytes)
 --   water / food: a count from the bags (0-999), or "r" (ready, set by hand: no conjured id found, design U1).
 --   on 0: the Mage stopped Delivering (the buyer drops the row at once).
+-- (2.8.3) Kind E, the buyer's ask ("any Mages?"), over the channel only:
+--   E~<proto>~e1~a~<faction H|A>                                                                          (< 20 bytes)
+--   sent when a buyer opens Wuber Eats, at most once in EATS.ASK_EVERY s; a Delivering Mage of that faction answers it
+--   with her normal beacon over the channel (at most once in EATS.ASK_ANSWER_GAP s). 2.8.2 and older read field 2 as the
+--   beacon's "on" (only 1 or 0), so their decoder drops it silently.
 -- Kind O, order traffic (whisper only; refused over the channel by Net.Inbox):
 --   O~<proto>~<sub>~e1~<fields>                                                                          (< 80 bytes)
 --   o order    id, zone map id, rows ("5350x2,1113x1": item id or w/f when no id is known, x stacks; 6 stacks at most)
@@ -56,6 +61,9 @@ local EATS = {
 	MAX_STACKS = 6,             -- an order holds at most this many stacks (a trade's six slots)
 	MAX_COUNT = 999,            -- a stock count on the beacon is at most this
 	MAX_FEE = 99999999,         -- a fee is at most this many copper (as NETK.MAX_PRICE)
+	ASK_EVERY = 60,             -- (2.8.3) a buyer's "any Mages?" ask goes on the channel at most once in this many seconds
+	ASK_TRY = 20,               -- (2.8.3) ... tried this long after Wuber Eats opened while the channel name is still being joined
+	ASK_ANSWER_GAP = 15,        -- (2.8.3) a Mage answers asks with her beacon at most once in this many seconds
 }
 Eats.EATS, Mod.EATS = EATS, EATS
 
@@ -268,10 +276,40 @@ function Eats.SendBeacon(t, target)
 	return W.SendChannel("E", unpack(out)) == true
 end
 
--- handlers per sub-letter ("E" for the beacon); a later module adds its own, none replaces another
+-- (2.8.3) the buyer's ask: the E message's fields, or nil
+local function askFields(fac)
+	if fac ~= "H" and fac ~= "A" then return nil end
+	return { Eats.PROTO, "a", fac }
+end
+
+-- Eats.EncodeAsk(faction) -> the ask as it goes on the wire, or nil
+function Eats.EncodeAsk(fac)
+	local out = askFields(fac)
+	if not out then return nil end
+	return W.Encode("E", unpack(out))
+end
+
+-- Eats.DecodeAsk(fields) -> { faction } or nil (extra fields at the end are ignored, as everywhere in Eats)
+function Eats.DecodeAsk(f)
+	if type(f) ~= "table" or W.Plain(f[1]) ~= Eats.PROTO or W.Plain(f[2]) ~= "a" then return nil end
+	local fac = W.Plain(f[3])
+	if fac ~= "H" and fac ~= "A" then return nil end
+	return { faction = fac }
+end
+
+-- Eats.SendAsk(faction) -> true when the ask went to the outbox, over the channel (never by whisper). Only while Eats is on.
+-- The limits (once a minute, only when Wuber Eats opens) are Eats.AskMages'; the channel's own side budget still applies.
+function Eats.SendAsk(fac)
+	if not Eats.IsOn() then return false end
+	local out = askFields(fac)
+	if not out then return false end
+	return W.SendChannel("E", unpack(out)) == true
+end
+
+-- handlers per sub-letter ("E" for the beacon, "ask" for the buyer's ask); a later module adds its own, none replaces another
 local handlers = {}
 function Eats.On(sub, fn)
-	if not (SUBS[sub] or sub == "E") or type(fn) ~= "function" then return false end
+	if not (SUBS[sub] or sub == "E" or sub == "ask") or type(fn) ~= "function" then return false end
 	handlers[sub] = handlers[sub] or {}
 	handlers[sub][#handlers[sub] + 1] = fn
 	return true
@@ -291,6 +329,12 @@ end
 
 local function heardE(addr, name, key, f, chan)
 	if not Eats.IsOn() then return end
+	-- (2.8.3) the buyer's ask counts only over the channel (a whispered one is dropped: Mages answer in public, never one buyer)
+	local ask = Eats.DecodeAsk(f)
+	if ask then
+		if chan ~= "WHISPER" then dispatch("ask", ask, { key = key, name = name, addr = addr }) end
+		return
+	end
 	local b = Eats.DecodeBeacon(f)
 	if not b then return end
 	b.chan = chan

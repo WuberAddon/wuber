@@ -17,8 +17,8 @@
 --   drawOn, redraw, relayout, slot, reveal, FADE, cardPage
 -- Uses: Eats.Core, Eats.Switch, Eats.Probe
 -- Later: UI.Rider.Home (Eats.HomeSlot through W.Eats, guarded), UI.Eats.Shop (Eats.ShopDraw), UI.Eats.Console
---   (Eats.Console), Eats.Order (Eats.MyOrder, Eats.Silent), Eats.Mage (Eats.Couriers, Eats.IsMage): all looked up at
---   draw time
+--   (Eats.Console), Eats.Order (Eats.MyOrder, Eats.Silent), Eats.Mage (Eats.Couriers, Eats.IsMage; 2.8.3 Eats.AskMages, the
+--   "any Mages?" ask when Wuber Eats opens): all looked up at draw time
 -- Events: listens Listen EATS, Listen SETTINGS; fires (none)
 -- Standalone: no
 -- Test: tests/eats/card_states_test.lua
@@ -596,6 +596,8 @@ function Eats.OpenOrder(kinds)
 	local ui = W.UI
 	if type(ui) ~= "table" then return false end
 	wantOrder = { kinds = type(kinds) == "table" and kinds or false }
+	-- (2.8.3) one "any Mages?" on the channel (once a minute at most): Mages answer with their beacon at once
+	if type(Eats.AskMages) == "function" then Eats.Safe("eats-ask", Eats.AskMages) end
 	local turned = cardPage()
 	if type(ui.CloseSettings) == "function" then ui.CloseSettings(true) end
 	if type(ui.Show) == "function" then ui.Show("home") end
@@ -622,6 +624,11 @@ local function slot(content, width, x, y)
 	-- and redraw then asks Ride home to place it. Before, onHome was set only once the card showed, so that card was shown
 	-- without a place on the page (not drawn at all) until something else drew Ride home again.
 	if card then card.onHome = true end
+	-- (2.8.3) Ride home placing the Eats card's slot with the window open is the buyer opening Wuber Eats: one "any Mages?"
+	-- on the channel (Eats.AskMages: once a minute at most, never for a Mage), so a Mage shows in seconds, not up to a minute
+	if card and type(Eats.AskMages) == "function" and W.UI and type(W.UI.IsShown) == "function" and W.UI.IsShown() then
+		Eats.Safe("eats-ask", Eats.AskMages)
+	end
 	if not (card and card:IsShown()) then return 0, nil end
 	card.homeY = y
 	anchor(card, "TOPLEFT", content, "TOPLEFT", x, -y)
