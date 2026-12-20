@@ -748,8 +748,8 @@ local function onRequest(ride)
 		c.agreedPrice = nil
 	end
 	-- a fare the driver covers (a coupon) is quoted as 0; a raincheck named in the request keeps its quote
-	local free = c.crewRide or c.guildHouse or (covered and ride.voucher == nil) -- (2.7.0) a crew ride: 0 is what an older rider app reads as free
-	W.AcceptRequest(id, (c.state ~= "queued" or before == 0) and 5 or 60 * before, buyer, free and 0 or charged, taken or nil, free or nil, c.wuberHour or nil)
+	local noCharge = c.crewRide or c.guildHouse or (covered and ride.voucher == nil) -- (2.7.0) a crew ride: 0 is what an older rider app reads as free
+	W.AcceptRequest(id, (c.state ~= "queued" or before == 0) and 5 or 60 * before, buyer, noCharge and 0 or charged, taken or nil, noCharge or nil, c.wuberHour or nil)
 	if c.crewRide then
 		NET.rides[ckey].giftSent = c.state
 		W.SendGift(id, buyer, "crew")
