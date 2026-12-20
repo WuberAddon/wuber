@@ -1268,7 +1268,9 @@ buildWindow = function()
 	top:SetPoint("TOPLEFT", win, "TOPLEFT", 0, 0)
 	top:SetPoint("TOPRIGHT", win, "TOPRIGHT", 0, 0)
 	top:SetHeight(HEAD.h)
-	top:SetFrameLevel(win:GetFrameLevel() + 1)
+	-- (2.9.1) same rank as tab.body and st.pages (win + 3, above glassFrame win + 1 and living edge win + 2) so the
+	-- unclipped drag strip wins over clipped pages in its active hit rect while HeadHit leaves header controls free
+	top:SetFrameLevel((tonumber(win:GetFrameLevel()) or 1) + 3)
 	top:EnableMouse(true)
 	top:RegisterForDrag("LeftButton")
 	ui.top = top
