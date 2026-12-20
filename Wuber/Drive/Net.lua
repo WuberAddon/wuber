@@ -739,8 +739,8 @@ local function onRequest(ride)
 		c.stTold = id
 		call("SendState", c)
 	end
-	-- (2.9.1) WUBER HOUR ride lock at accept time: sell mode only, never crew rides; locked price & flag outlive 17:20
-	if not c.crewRide and call("WuberHourActive") == true then
+	-- (2.9.1) WUBER HOUR ride lock at accept time: sell mode only, never crew or guild-house rides; locked price & flag outlive 17:20
+	if not c.crewRide and not c.guildHouse and call("WuberHourActive") == true then
 		c.wuberHour = true
 		c.agreedPrice = myPrice()
 	else

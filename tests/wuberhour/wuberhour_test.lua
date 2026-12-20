@@ -609,3 +609,33 @@ test("wuberhour: 4:20 Advertise gold flash, Reduce motion static highlight, stop
 
 	T.clean(w)
 end)
+
+test("wuberhour: guild rides on the house are unchanged by WUBER HOUR", function()
+	local w = T.newWorld()
+	local d = makeDriver(w, "Guild Lock", { price = 10000, dest = "Undercity" })
+	local r = makeRider(w, "Guild Rider")
+	local W, DR = d.W, d.W.Drive
+	local srv = 1797783600 -- 16:20 UTC
+	setRealmClock(d, 16, 25, srv + 300, srv + 300)
+	setRealmClock(r, 16, 25, srv + 300, srv + 300)
+
+	DR.WuberHourSetAuto(true)
+	DR.SetOpt("guildHouse", true)
+	-- Put Guild Rider in driver's guild
+	W.InMyGuild = function(who) return type(who) == "string" and who:lower():find("guild rider", 1, true) ~= nil end
+	DR.NetCheck()
+	w:advance(6)
+
+	local okReq = r.W.RequestRide(W.Key("Guild Lock"))
+	ok(okReq, "guild rider requested ride during WUBER HOUR")
+	w:advance(2)
+
+	local c = DR.customers[W.Key("Guild Rider")]
+	ok(c ~= nil, "driver has guild rider row")
+	eq(c.guildHouse, true, "guild ride marked guildHouse")
+	eq(c.wuberHour, nil, "guild ride does NOT get c.wuberHour")
+	eq(r.W.ride.wuberHour, nil, "rider does NOT get r.wuberHour on guild-house ride")
+	eq(r.W.BallerTipFor(r.W.ride), 50000, "guild-house ride keeps normal 5g BALLER tip")
+
+	T.clean(w)
+end)
