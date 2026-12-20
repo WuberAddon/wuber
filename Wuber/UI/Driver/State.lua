@@ -8,8 +8,8 @@
 --   D.CanPause, D.SetPaused, D.AdvertPlan, D.AdvertWhy, D.AdvertTarget, D.AdvertClicked, D.PaintAdvert,
 --   D.CrewShards, D.ShiftMinutes, D.SetShiftMinutes, D.CycleShiftMinutes, D.ShiftTimerText, D.CheckShiftTimer,
 --   D.RidersHelpedText
--- Internals: Char, Crew, Dest, FOOT_H, HERO_H, IsOpen, IsPaused, IsWarlock, List, MAX_ROWS, N, PAD,
---   PILL_H, Price, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_H, RaidMode, RidersHere, S, SLOT_H, SLOT_W,
+-- Internals: CARD_GAP, Char, Crew, Dest, FOOT_H, HERO_H, IsOpen, IsPaused, IsWarlock, List, MAX_ROWS, N, PAD,
+--   PILL_H, Price, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_GAP_V, ROW_H, RaidMode, RidersHere, S, SLOT_H, SLOT_W,
 --   STRIP_H, TOP_FIXED, advertOn, call, dr, inCombat, money, now, safeScript, setShown, short,
 --   toast
 -- Uses: (none)
@@ -68,13 +68,19 @@ local PAD = 10
 -- big button docks over the slot under it), three quiet pills, calm one-line queue rows
 local SLOT_W = 340
 local STRIP_H = 34
-local HERO_H, BAND_H = 146, 34
+-- (2.9.1, compact) the maintainer: "the big button area and the buttons underneath it take up far too much vertical
+-- space". The card is its words plus normal padding: the slot is the floating big button's own height (100, the
+-- room its words are laid for, three lines of sub included), the band above it just holds its 26 px pills, and the
+-- gaps round the card and the row are 6 / 8 / 8 (were 10 / 12 / 12). The big button and the secure Go / Advert
+-- overlays take the size of the frame they lie over when they are placed (out of a fight), as before.
+local HERO_H, BAND_H = 132, 32
 local SLOT_H = HERO_H - BAND_H
-local PILL_H = 40
+local PILL_H = 36
+local CARD_GAP, ROW_GAP_V = 6, 8 -- strip to card; card to the row and the row to the page under it
 local ROW_H, ROW_GAP = 44, 6 -- the mini console's rows
 local QROW_H, QROW_GAP = 52, 8 -- the console's
 local MAX_ROWS = 8
-local TOP_FIXED = STRIP_H + 10 + HERO_H + 12 + PILL_H + 12 -- the strip, the hero card and the pills
+local TOP_FIXED = STRIP_H + CARD_GAP + HERO_H + ROW_GAP_V + PILL_H + ROW_GAP_V -- the strip, the hero card and the pills
 local FOOT_H = 42 -- the console has no footer bar any more (its list is at the page's end); the name stays exported
 
 
@@ -1028,6 +1034,7 @@ W.Listen("DRIVE_LOG", function()
 end)
 
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
+Mod.CARD_GAP = CARD_GAP
 Mod.Char = Char
 Mod.Crew = Crew
 Mod.Dest = Dest
@@ -1047,6 +1054,7 @@ Mod.QROW_GAP = QROW_GAP
 Mod.QROW_H = QROW_H
 Mod.Queue = Queue
 Mod.ROW_GAP = ROW_GAP
+Mod.ROW_GAP_V = ROW_GAP_V
 Mod.ROW_H = ROW_H
 Mod.RaidMode = RaidMode
 Mod.RidersHere = RidersHere

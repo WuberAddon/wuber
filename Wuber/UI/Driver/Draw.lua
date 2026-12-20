@@ -405,7 +405,7 @@ local function drawControls(v)
 		v.up:SetPoint("TOPRIGHT", v, "TOPRIGHT", 0, -(hdr + head + extra))
 	end
 	-- (text fit) v.rowExtra: the Drive row laid on two lines when its words do not fit one (Build.lua buildControls); nil else
-	local top = (helper and (TOP_FIXED - PILL_H - 12) or (TOP_FIXED + (v.rowExtra or 0))) + hdr + head + extra
+	local top = (helper and (TOP_FIXED - PILL_H - (StateMod.ROW_GAP_V or 12)) or (TOP_FIXED + (v.rowExtra or 0))) + hdr + head + extra
 	if v.scrollTop ~= top then
 		v.scrollTop = top
 		v.scroll:ClearAllPoints()
@@ -429,7 +429,7 @@ local function drawControls(v)
 	end
 	local shiftMins = D.ShiftMinutes()
 	wordsAt(v.clock.label, shiftMins == 0 and "--" or W.Lf("%dm", shiftMins))
-	paintAt(v.clock.fill, shiftMins > 0 and "accent" or "white", shiftMins > 0 and 0.35 or 0.12)
+	paintAt(v.clock.fill, shiftMins > 0 and "accent" or D.BAND_INK.colour, shiftMins > 0 and 0.35 or D.BAND_INK.rest)
 	v.open:SetLabel(open and W.L["Close"] or W.LC("button", "Open"))
 	-- (2.4.8) closed and the crew not in the group: Open shows disabled (its tip and a click say why)
 	v.open:SetActive(open or not (dr("IsCaptain") ~= false and dr("CrewStops") == true))

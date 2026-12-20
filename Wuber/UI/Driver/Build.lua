@@ -18,6 +18,7 @@ local Mod = W.Module("UI.Driver.Build", { "UI.Driver.State", "UI.Driver.Rows" })
 local StateMod = W.Mod("UI.Driver.State")
 local RowsMod = W.Mod("UI.Driver.Rows")
 local Char, HERO_H, IsOpen = StateMod.Char, StateMod.HERO_H, StateMod.IsOpen
+local CARD_GAP, ROW_GAP_V = StateMod.CARD_GAP, StateMod.ROW_GAP_V
 local IsPaused, IsWarlock, MAX_ROWS, N = StateMod.IsPaused, StateMod.IsWarlock, StateMod.MAX_ROWS, StateMod.N
 local PAD, PILL_H, QROW_H, RaidMode = StateMod.PAD, StateMod.PILL_H, StateMod.QROW_H, StateMod.RaidMode
 local S, SLOT_H, SLOT_W, STRIP_H = StateMod.S, StateMod.SLOT_H, StateMod.SLOT_W, StateMod.STRIP_H
@@ -498,12 +499,18 @@ function D.PillClick()
 	D.Refresh()
 end
 
+-- (2.9.1) the band's pills (Part-time clock, Skip): a fill in the look's "ink" under words in its "white", the two
+-- colours every look keeps opposite (dark on light, light on dark). The clock was drawn as words in "white" on a
+-- see-through "white" fill: in the maintainer's game it showed as an empty white pill (white words on a white fill).
+-- Now the fill and the words can never be the same colour, whatever alpha the fill is drawn at.
+D.BAND_INK = { colour = "ink", rest = 0.5, over = 0.65 }
+
 -- The hero card: the big button's slot (the lower part; the secure WuberDriveButton is laid
 -- over it) under a band that holds the Skip pill. The card's violet fill, rim and glow are
 -- drawn here; docked, the button shows only its words and its accent line on top.
 local function buildSlot(v)
 	local hero = CreateFrame("Frame", nil, v)
-	hero:SetPoint("TOPLEFT", v.up, "TOPLEFT", PAD, -(STRIP_H + 10))
+	hero:SetPoint("TOPLEFT", v.up, "TOPLEFT", PAD, -(STRIP_H + CARD_GAP))
 	hero:SetSize(SLOT_W, HERO_H)
 	hero.glow = T.StateGlow(hero, "accent", 1, 14) -- (design 1) the big button keeps its state glow until its own redesign
 	hero.glow:SetAlpha(0.5) -- strength by region alpha (D.HERO_LOOK)
@@ -553,9 +560,9 @@ local function buildSlot(v)
 	local skip = CreateFrame("Button", nil, hero)
 	skip:SetSize(58, 26)
 	skip:RegisterForClicks("LeftButtonUp")
-	skip:SetPoint("TOPRIGHT", hero, "TOPRIGHT", -12, -6)
-	skip.fill = T.PillFill(skip, "white", 26, "BACKGROUND", 0)
-	skip.fill:SetColor("white", 0.12)
+	skip:SetPoint("TOPRIGHT", hero, "TOPRIGHT", -12, -4)
+	skip.fill = T.PillFill(skip, D.BAND_INK.colour, 26, "BACKGROUND", 0)
+	skip.fill:SetColor(D.BAND_INK.colour, D.BAND_INK.rest)
 	skip.label = T.Text(skip, "sub", "white", "CENTER", "medium")
 	skip.label:SetPoint("CENTER", skip, "CENTER", 0, 0)
 	-- (text fit) the pill follows its word ("Überspringen" ran past the 58 px pill to the card's edge): its box grows it to
@@ -566,8 +573,8 @@ local function buildSlot(v)
 	skip.label:SetPoint("RIGHT", skip, "RIGHT", -10, 0)
 	T.Box(skip.label, skip, { min = 58, pad = 20 })
 	skip.label:SetText(W.L["Skip"])
-	safeScript(skip, "OnEnter", function(self) self.fill:SetColor("white", 0.2) end)
-	safeScript(skip, "OnLeave", function(self) self.fill:SetColor("white", 0.12) end)
+	safeScript(skip, "OnEnter", function(self) self.fill:SetColor(D.BAND_INK.colour, D.BAND_INK.over) end)
+	safeScript(skip, "OnLeave", function(self) self.fill:SetColor(D.BAND_INK.colour, D.BAND_INK.rest) end)
 	T.Press(skip, { fill = skip.fill })
 	safeScript(skip, "OnClick", function() D.PillClick() end)
 	T.Tip(skip, function() return D.PillTipTitle() end, function() return D.PillTip() end)
@@ -578,18 +585,18 @@ local function buildSlot(v)
 	local clock = CreateFrame("Button", nil, hero)
 	clock:SetSize(48, 26)
 	clock:RegisterForClicks("LeftButtonUp")
-	clock:SetPoint("TOPLEFT", hero, "TOPLEFT", 12, -6)
-	clock.fill = T.PillFill(clock, "white", 26, "BACKGROUND", 0)
-	clock.fill:SetColor("white", 0.12)
+	clock:SetPoint("TOPLEFT", hero, "TOPLEFT", 12, -4)
+	clock.fill = T.PillFill(clock, D.BAND_INK.colour, 26, "BACKGROUND", 0)
+	clock.fill:SetColor(D.BAND_INK.colour, D.BAND_INK.rest)
 	clock.label = T.Text(clock, "sub", "white", "CENTER", "medium")
 	clock.label:SetPoint("LEFT", clock, "LEFT", 8, 0)
 	clock.label:SetPoint("RIGHT", clock, "RIGHT", -8, 0)
 	T.Box(clock.label, clock, { min = 48, pad = 16 })
 	clock.label:SetText("--")
-	safeScript(clock, "OnEnter", function(self) self.fill:SetColor("white", 0.2) end)
+	safeScript(clock, "OnEnter", function(self) self.fill:SetColor(D.BAND_INK.colour, D.BAND_INK.over) end)
 	safeScript(clock, "OnLeave", function(self)
 		local m = D.ShiftMinutes()
-		self.fill:SetColor(m > 0 and "accent" or "white", m > 0 and 0.35 or 0.12)
+		self.fill:SetColor(m > 0 and "accent" or D.BAND_INK.colour, m > 0 and 0.35 or D.BAND_INK.rest)
 	end)
 	T.Press(clock, { fill = clock.fill })
 	safeScript(clock, "OnClick", function() D.CycleShiftMinutes() end)
@@ -667,7 +674,7 @@ end
 -- Open / Close, Pause / Resume, Advertise
 local function buildControls(v)
 	local w = math.floor((SLOT_W - 16) / 3)
-	local y = -(STRIP_H + 10 + HERO_H + 12)
+	local y = -(STRIP_H + CARD_GAP + HERO_H + ROW_GAP_V)
 	v.open = T.Pill(v, W.LC("button", "Open"), "primary", w, PILL_H)
 	v.open:SetPoint("TOPLEFT", v.up, "TOPLEFT", PAD, y)
 	safeScript(v.open, "OnClick", function()
