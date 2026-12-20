@@ -3295,6 +3295,7 @@ paintSpots = function(h)
 			local fx = type(def.fxSheet) == "string" and def.fxSheet ~= "" and (SKIN_DIR .. def.fxSheet) or nil
 			sp.pocketA = light and 0.60 or 0.80
 			sp.pocketAdd = not light
+			sp.flipKey = nil -- (the next paint sets the pockets' texture windows again)
 			for i, p in ipairs(sp.pockets) do
 				local q = sp.pocketTwins[i]
 				if fx and (p.boundTex ~= fx or p.light ~= light) then
@@ -3352,22 +3353,28 @@ paintPockets = function(h, t)
 		f = f % 16
 	end
 	local uv = SHEET_UV[f]
+	-- (the texture windows change only when the frame does: key = f, or -1 when still)
+	local key = t and f or -1
 	for i = 1, #spotList do
 		local sp = spotList[i]
 		if sp.pockets then
 			local twins = sp.pocketTwins
+			local newFrame = sp.flipKey ~= key
+			sp.flipKey = key
 			local a1, a2 = crossfadeAlphas(sp.pocketA or 0.80, x, sp.pocketAdd ~= false)
 			for j, p in ipairs(sp.pockets) do
 				local fj = t and ((f + j * 5) % 16) or f
-				local u = SHEET_UV[fj] or uv
-				p:SetTexCoord(u[1], u[2], u[3], u[4])
-				setA(p, a1)
 				local q = twins and twins[j]
-				if q then
-					local un = SHEET_UV[(fj + 1) % 16] or u
-					q:SetTexCoord(un[1], un[2], un[3], un[4])
-					setA(q, a2)
+				if newFrame then
+					local u = SHEET_UV[fj] or uv
+					p:SetTexCoord(u[1], u[2], u[3], u[4])
+					if q then
+						local un = SHEET_UV[(fj + 1) % 16] or u
+						q:SetTexCoord(un[1], un[2], un[3], un[4])
+					end
 				end
+				setA(p, a1)
+				if q then setA(q, a2) end
 			end
 		end
 	end
