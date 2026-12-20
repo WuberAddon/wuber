@@ -1044,7 +1044,7 @@ W.CHAR_DEFAULTS = {
 	wuberHourAuto = false,    -- 2.9.1 WUBER HOUR: auto-join every day (Settings > Driving)
 	wuberHourJoinDay = 0,     -- 2.9.1 WUBER HOUR: realmDay joined for today
 	wuberHourSkipDay = 0,     -- 2.9.1 WUBER HOUR: realmDay skipped for today
-	wuberHourAdvertDay = 0,   -- 2.9.1 WUBER HOUR: realmDay the 1-per-day 16:20 advert waiver was used
+	wuberHourAdvertDay = 0,   -- 2.9.1 WUBER HOUR: realmDay an advert was posted during WUBER HOUR
 }
 
 local function fill(db, defaults)

@@ -338,28 +338,23 @@ test("wuberhour: strikethrough 5g -> 2g 50s and Reduce motion stops flash while 
 	T.clean(w)
 end)
 
-test("wuberhour: advert 1-per-realmDay waiver, combat-deferred 4:20 nudge, and 9-locale advert length", function()
+test("wuberhour: advert gap respected at 16:20 (no waiver), combat-deferred 4:20 nudge, and 9-locale advert length", function()
 	local w = T.newWorld()
 	local d = makeDriver(w, "Ad Lock", { price = 10000, dest = "Undercity" })
 	local W, DR = d.W, d.W.Drive
-	local srv1615 = 1797783300 -- 16:15:00 UTC
+	local srv1619 = 1797783540 -- 16:19:00 UTC
 	local srv1620 = 1797783600 -- 16:20:00 UTC
 	DR.WuberHourSetAuto(true)
 
-	-- Post an advert at 16:15 (300s before 16:20)
-	setRealmClock(d, 16, 15, srv1615, srv1615)
+	-- Post an advert at 16:19 (60s before 16:20)
+	setRealmClock(d, 16, 19, srv1619, srv1619)
 	W.AdvertPosted({ channel = "Trade - City", text = "[Wuber] test" })
-	ok(W.AdvertWait() > 0, "advert gap active right after posting at 16:15")
+	ok(W.AdvertWait() > 0, "advert gap active right after posting at 16:19")
 
-	-- Advance to 16:20:05: normal 900s gap still has ~595s left, but 1-per-realmDay waiver grants 0 wait!
-	w:advance(305)
-	setRealmClock(d, 16, 20, srv1620 + 5, srv1615 + 305)
-	eq(W.AdvertWait(), 0, "1-per-realmDay waiver waives wait at 16:20")
-
-	-- Use the waiver -> stamps wuberHourAdvertDay; next check has normal 900s wait
-	W.AdvertPosted({ channel = "Trade - City", text = DR.AdvertText() })
-	eq(W.Char().wuberHourAdvertDay, W.RealmDay(), "wuberHourAdvertDay stamped")
-	ok(W.AdvertWait() >= 890, "waiver cannot be used twice on the same realmDay")
+	-- Advance to 16:20:05: normal 900s W.ADVERT_GAP MUST still be respected (~835s left, NO waiver)
+	w:advance(65)
+	setRealmClock(d, 16, 20, srv1620 + 5, srv1619 + 65)
+	ok(W.AdvertWait() > 800, "driver who advertised at 16:19 still has W.AdvertWait() > 0 at 16:20 (got " .. tostring(W.AdvertWait()) .. ")")
 
 	-- Combat-deferred 4:20 nudge (never calls SendChatMessage)
 	local sentChat = 0
@@ -461,12 +456,11 @@ test("wuberhour: CFG field 2/17, skewed-PC advertSrvAt waiver, BallerTipFor raw 
 	eq(sentCfg[17], "1", "CFG field 17 = '1' when active")
 	DR.Send = origSend
 
-	-- Skewed PC clock advertSrvAt: post after 16:20 gets NO waiver
+	-- Post after 16:20 respects normal 900s gap even with skewed PC clock
 	W.db.advertAt = (srv1620 + 60) + skew
-	W.db.advertSrvAt = srv1620 + 60
 	W.net.advertNow = nil
 	W.Char().wuberHourAdvertDay = 0
-	ok(W.AdvertWait() > 600, "post after 16:20 gets NO waiver")
+	ok(W.AdvertWait() > 600, "post after 16:20 respects normal 900s gap")
 
 	-- BallerTipFor unwraps rv.raw
 	eq(r.W.BallerTipFor({ raw = { wuberHour = true } }), 25000, "BallerTipFor unwraps rv.raw")

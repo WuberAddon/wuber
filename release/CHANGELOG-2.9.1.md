@@ -7,7 +7,7 @@
 - **Top of the rider list:** Active WUBER HOUR drivers are sorted to the top of the rider list with a gold **WUBER HOUR** badge, and riders see a **WUBER HOUR** banner on the confirm card locking in the 67s cap and half-price BALLER MODE when the ride is accepted.
 - **Half-price BALLER MODE (2g 50s):** During WUBER HOUR, BALLER MODE adds a flat **+2g 50s** tip instead of 5g while still granting the Silver Badge, Gold Aviator Shades, and **3 GLOW UP bars** (always at least one whole tier).
 - **Driver and rider badges:** Two new badges appear on the Trophy shelf: **WUBER HOUR Rider** (take a ride during WUBER HOUR) and **WUBER HOUR Driver** (complete a summon during WUBER HOUR while opted in).
-- **Shared 4:20pm advert:** At 4:20pm, opted-in drivers get a quiet alert to tap **Advertise** with the WUBER HOUR advert line, plus a once-a-day advert cooldown waiver if their last advert went out before 4:20pm.
+- **Shared 4:20pm advert:** At 4:20pm, opted-in drivers get a quiet alert and a gold Advertise highlight to post the WUBER HOUR advert line (the normal 15-minute advert gap still applies).
 
 ## Living Themes and Glass
 - **Smoother animated themes:** Living Themes now crossfade smoothly between frames instead of stepping, paired with three calm drifting material layers behind the cards.

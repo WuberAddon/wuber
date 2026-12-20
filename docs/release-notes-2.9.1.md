@@ -14,7 +14,7 @@ Wuber 2.9.1 brings **WUBER HOUR** every day from 4:20pm to 5:20pm realm time, sm
 - **4:20pm–5:20pm realm time, 67s cap:** Opted-in drivers cap their fare at **67s** (lower fares stay as set) and automatically return to their normal price at 5:20pm. Join for today or turn on automatic daily opt-in under **Settings, Driving** (**WUBER HOUR**).
 - **Top of the rider list:** Active WUBER HOUR drivers appear at the top of the rider list with a gold **WUBER HOUR** badge, and the confirm card locks in the 67s cap and half-price BALLER MODE when accepted.
 - **Half-price BALLER tip (2g 50s):** During WUBER HOUR, BALLER MODE costs a flat **+2g 50s** tip and still awards the Silver Badge, Gold Aviator Shades, and **3 GLOW UP bars**.
-- **Badges and 4:20pm advert:** Earn the new **WUBER HOUR Rider** and **WUBER HOUR Driver** badges on the Trophy shelf, and get a quiet 4:20pm advert nudge with a once-a-day cooldown waiver for the shared WUBER HOUR advert line.
+- **Badges and 4:20pm advert:** Earn the new **WUBER HOUR Rider** and **WUBER HOUR Driver** badges on the Trophy shelf, and get a quiet 4:20pm advert nudge with a gold Advertise highlight for the shared WUBER HOUR advert line.
 
 ### Living Themes and Glass
 - **Crossfading flipbooks and drifting layers:** Living Themes now crossfade smoothly between frames with three calm drifting material layers behind the cards.
