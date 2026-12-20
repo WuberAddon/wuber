@@ -374,9 +374,13 @@ class GrowingCounts(unittest.TestCase):
             self.assertIn('data-growing-count="clickers"', page, name)
             self.assertIn('data-growing-count="riders"', page, name)
             self.assertIn("data-growing-status", page, name)
+            self.assertIn("data-growing-fallback", page, name)
+            self.assertIn("<noscript>", page, name)
+            self.assertNotIn("{{", page, name)
 
         self.assertIn('href="./helper/#growing"', pages["home"])
         self.assertIn('id="helper-counts"', pages["helper"])
+        self.assertIn('href="#sends"', pages["helper"])
         self.assertIn('href="../privacy/helper/#public"', pages["helper"])
 
     def test_honest_wording_and_privacy_promises_intact(self):
@@ -397,15 +401,24 @@ class GrowingCounts(unittest.TestCase):
             self.assertIsNotNone(m, name + ": missing #growing section")
             plain = re.sub(r"<[^>]+>", " ", m.group(0))
             plain_lo = plain.lower()
+            self.assertIn('before wuber', plain_lo, name + ": explicit no-baseline disclaimer required")
             self.assertNotIn("!", plain, name + ": no exclamation marks in body text")
-            for bad in ("free", "summons per hour", "summons/hour", "summons an hour", "vip", "reward", ".lua", "claude", "gemini"):
+            for bad in ("free", "summons per hour", "summons/hour", "summons an hour", "vip", "reward", ".lua", ".py", "pull request", "claude", "gemini"):
                 self.assertNotRegex(plain_lo, r"\b" + re.escape(bad), name + ": forbidden wording: " + bad)
 
     def test_css_supports_hidden_tiles_and_reduced_motion(self):
         css = bs.read(os.path.join(bs.SITE, "assets", "site.css"))
+        marker = "/* Wuber is growing:"
+        self.assertIn(marker, css)
         self.assertIn(".growing-card", css)
         self.assertIn("[data-growing-live][hidden]", css)
+        self.assertIn(".growing-fallback[hidden]", css)
         self.assertIn("prefers-reduced-motion:reduce", css)
+        grow_css = css[css.index(marker):]
+        self.assertNotIn("animation:", grow_css)
+        self.assertNotIn("@keyframes", grow_css)
+        self.assertNotIn("transition:", grow_css)
+        self.assertNotRegex(grow_css, r"(?<!-)transform:")
 
     def test_counts_js_runtime_via_node(self):
         node = shutil.which("node")

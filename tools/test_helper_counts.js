@@ -45,6 +45,7 @@ function makeElement(tag, attrs) {
         if (sel === "[data-growing]") return node.getAttribute("data-growing") !== null;
         if (sel === "[data-growing-live]") return node.getAttribute("data-growing-live") !== null;
         if (sel === "[data-growing-status]") return node.getAttribute("data-growing-status") !== null;
+        if (sel === "[data-growing-fallback]") return node.getAttribute("data-growing-fallback") !== null;
         const m = sel.match(/^\[data-growing-count="([^"]+)"\]$/);
         if (m) return node.getAttribute("data-growing-count") === m[1];
         return false;
@@ -81,10 +82,12 @@ function makeFakeDoc(includeBreakdown) {
   liveR.appendChild(numR);
 
   const status = makeElement("p", { "data-growing-status": "", hidden: true });
+  const fallback = makeElement("p", { "data-growing-fallback": "", hidden: true });
   card.appendChild(liveD);
   card.appendChild(liveC);
   card.appendChild(liveR);
   card.appendChild(status);
+  card.appendChild(fallback);
   root.appendChild(card);
 
   let box = null;
@@ -99,6 +102,7 @@ function makeFakeDoc(includeBreakdown) {
     liveBlocks: [liveD, liveC, liveR],
     nums: { drivers: numD, clickers: numC, riders: numR },
     status,
+    fallback,
     box,
     doc: {
       createElement: (tag) => makeElement(tag),
@@ -106,6 +110,13 @@ function makeFakeDoc(includeBreakdown) {
       getElementById: (id) => (box && id === "helper-counts" ? box : null),
     },
   };
+}
+
+function collectTags(el, tag, out) {
+  out = out || [];
+  if (el.tagName === tag.toUpperCase()) out.push(el);
+  for (const ch of el.children) collectTags(ch, tag, out);
+  return out;
 }
 
 async function runTests() {
@@ -125,10 +136,27 @@ async function runTests() {
       ["SecretClicker", "c", 101],
       ["SecretRider", "r", 102],
       ["UnknownRole", "x", 103],
+      "dr",
+      { 1: "d" },
       null,
     ]),
     { d: 1, r: 1, c: 1 }
   );
+
+  // settleAll fallback works even without Promise.allSettled
+  {
+    const savedAllSettled = Promise.allSettled;
+    try {
+      Promise.allSettled = undefined;
+      const settled = await counts.settleAll([Promise.resolve("ok"), Promise.reject(new Error("fail"))]);
+      assert.strictEqual(settled.length, 2);
+      assert.strictEqual(settled[0].status, "fulfilled");
+      assert.strictEqual(settled[0].value, "ok");
+      assert.strictEqual(settled[1].status, "rejected");
+    } finally {
+      Promise.allSettled = savedAllSettled;
+    }
+  }
 
   // 2. Endpoint allowlist: strictly the 16 existing public Helper list files
   const targets = counts.listTargets();
@@ -138,19 +166,35 @@ async function runTests() {
     assert.match(t.url, allowedUrl, "unexpected URL: " + t.url);
   }
 
-  // 3. Static source guard: zero cookies, storage, analytics, or other origins
+  // 3. Static source guard: zero cookies, storage, analytics, innerHTML, player name indexing, or other origins
   const src = fs.readFileSync(countsPath, "utf8");
-  for (const forbidden of ["document.cookie", "localStorage", "sessionStorage", "sendBeacon", "google", "analytics"]) {
+  assert.strictEqual(src.includes('credentials: "omit"'), true, "counts.js must omit credentials");
+  for (const forbidden of [
+    "document.cookie",
+    "localStorage",
+    "sessionStorage",
+    "innerHTML",
+    "outerHTML",
+    "sendBeacon",
+    "XMLHttpRequest",
+    "eval(",
+    "google",
+    "analytics",
+    "entry[0]",
+    "names[i][0]",
+  ]) {
     assert.strictEqual(src.toLowerCase().includes(forbidden.toLowerCase()), false, "forbidden token in counts.js: " + forbidden);
   }
   const urlsInSrc = src.match(/https?:\/\/[^\s"'`]+/g) || [];
   assert.deepStrictEqual(urlsInSrc, ["https://helper.wuber.io/v1/list/"]);
 
-  // 4. All 16 lists succeed: totals, sorting, formatting, zero player names leaked
+  // 4. All 16 lists succeed: totals, sorting, formatting, credentials omitted, accessible table, zero player names leaked
   {
     const seenUrls = [];
-    const mockFetch = async (url) => {
+    const seenOpts = [];
+    const mockFetch = async (url, opts) => {
       seenUrls.push(url);
+      seenOpts.push(opts);
       if (url.endsWith("/EU-PvE/H.json")) {
         return {
           ok: true,
@@ -186,6 +230,10 @@ async function runTests() {
     const summary = await counts.run(page.doc, mockFetch);
     assert.strictEqual(seenUrls.length, 16);
     for (const u of seenUrls) assert.match(u, allowedUrl);
+    for (const o of seenOpts) {
+      assert.strictEqual(o && o.credentials, "omit", "must omit credentials");
+      assert.strictEqual(o && o.mode, "cors", "must use cors mode");
+    }
 
     assert.strictEqual(summary.okCount, 16);
     assert.strictEqual(summary.drivers, 3);
@@ -199,10 +247,17 @@ async function runTests() {
     assert.strictEqual(page.nums.riders.textContent, "2");
     for (const b of page.liveBlocks) assert.strictEqual(b.hidden, false);
     assert.strictEqual(page.status.hidden, false);
+    assert.strictEqual(page.fallback.hidden, true);
     assert.match(page.status.textContent, /all 16 public Helper lists/);
+    assert.match(page.status.textContent, /6 listed characters/);
     assert.match(page.status.textContent, /2 active realm lists/);
 
     assert.strictEqual(page.box.hidden, false);
+    const captions = collectTags(page.box, "caption");
+    assert.strictEqual(captions.length, 1, "breakdown table needs an accessible caption");
+    const rowHeaders = collectTags(collectTags(page.box, "tbody")[0], "th");
+    assert.strictEqual(rowHeaders.length, 2, "each breakdown row needs a scope=row header");
+    for (const rh of rowHeaders) assert.strictEqual(rh.getAttribute("scope"), "row");
     const boxText = page.box.textContent;
     assert.match(boxText, /On the list now: 3 drivers, 1 clicker, 2 riders/);
     assert.match(boxText, /EU PvE/);
@@ -240,10 +295,12 @@ async function runTests() {
     assert.strictEqual(summary.riders, 0);
     assert.strictEqual(page.nums.drivers.textContent, "1");
     assert.strictEqual(page.status.hidden, false);
+    assert.strictEqual(page.fallback.hidden, true);
     assert.match(page.status.textContent, /13 of 16 public Helper lists/);
+    assert.match(page.status.textContent, /3 could not be reached/);
   }
 
-  // 6. Total offline / all fetches fail: live elements stay hidden, static placeholders untouched
+  // 6. Total offline / all fetches fail: live elements stay hidden, offline fallback reveals cleanly
   {
     const mockFetch = async () => {
       throw new Error("network down");
@@ -253,6 +310,7 @@ async function runTests() {
     assert.strictEqual(summary.okCount, 0);
     for (const b of page.liveBlocks) assert.strictEqual(b.hidden, true);
     assert.strictEqual(page.status.hidden, true);
+    assert.strictEqual(page.fallback.hidden, false);
     assert.strictEqual(page.box.hidden, true);
     assert.strictEqual(page.nums.drivers.textContent, "—");
   }
@@ -265,12 +323,76 @@ async function runTests() {
     assert.strictEqual(summary.okCount, 16);
     assert.strictEqual(summary.total, 0);
     assert.strictEqual(page.nums.drivers.textContent, "0");
+    assert.strictEqual(page.fallback.hidden, true);
     assert.strictEqual(page.box.hidden, false);
     assert.strictEqual(page.box.children.length, 2, "summary paragraph and empty-realm note, no empty table");
+    assert.strictEqual(collectTags(page.box, "table").length, 0);
     assert.match(page.box.textContent, /No characters are listed on the responding realms yet\./);
   }
 
-  console.log("test_helper_counts.js: all 7 test groups passed");
+  // 8. Missing fetch: reveals offline fallback without throwing
+  {
+    const page = makeFakeDoc(true);
+    const summary = await counts.run(page.doc, null);
+    assert.strictEqual(summary, null);
+    for (const b of page.liveBlocks) assert.strictEqual(b.hidden, true);
+    assert.strictEqual(page.fallback.hidden, false);
+    assert.strictEqual(page.box.hidden, true);
+  }
+
+  // 9. Legacy #helper-counts container without [data-growing] card still works
+  {
+    const box = makeElement("div", { id: "helper-counts", hidden: true });
+    const legacyDoc = {
+      createElement: (tag) => makeElement(tag),
+      querySelectorAll: () => [],
+      getElementById: (id) => (id === "helper-counts" ? box : null),
+    };
+    const mockFetch = async (url) => {
+      if (url.endsWith("/EU-PvE/H.json")) {
+        return { ok: true, status: 200, json: async () => ({ v: 1, names: [["A", "d"], ["B", "c"]] }) };
+      }
+      return { ok: true, status: 200, json: async () => ({ v: 1, names: [] }) };
+    };
+    const summary = await counts.run(legacyDoc, mockFetch);
+    assert.strictEqual(summary.okCount, 16);
+    assert.strictEqual(box.hidden, false);
+    assert.match(box.textContent, /On the list now: 1 driver, 1 clicker, 0 riders/);
+  }
+
+  // 10. Zero leaked fetch timers across success, HTTP error, bad schema, async reject, and sync throw
+  {
+    const origSetTimeout = global.setTimeout;
+    const origClearTimeout = global.clearTimeout;
+    let activeTimers = 0;
+    let nextId = 1;
+    try {
+      global.setTimeout = () => {
+        activeTimers++;
+        return nextId++;
+      };
+      global.clearTimeout = () => {
+        activeTimers = Math.max(0, activeTimers - 1);
+      };
+      let idx = 0;
+      const mixedFetch = (url) => {
+        idx++;
+        if (idx === 1) throw new Error("sync failure");
+        if (idx === 2) return Promise.reject(new Error("async failure"));
+        if (idx === 3) return Promise.resolve({ ok: false, status: 503, json: async () => ({}) });
+        if (idx === 4) return Promise.resolve({ ok: true, status: 200, json: async () => ({ v: 2, names: [] }) });
+        return Promise.resolve({ ok: true, status: 200, json: async () => ({ v: 1, names: [] }) });
+      };
+      const summary = await counts.fetchAll(mixedFetch);
+      assert.strictEqual(summary.okCount, 12);
+      assert.strictEqual(activeTimers, 0, "all abort timers must be cleared");
+    } finally {
+      global.setTimeout = origSetTimeout;
+      global.clearTimeout = origClearTimeout;
+    }
+  }
+
+  console.log("test_helper_counts.js: all 10 test groups passed");
 }
 
 runTests().catch((err) => {
