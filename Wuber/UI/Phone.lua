@@ -418,9 +418,7 @@ local function buildPhone(win)
 	sheetEnd:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 0, -HOME_H)
 	ph.sheetEnd = T.NineSlice(win, "rounded", 43, 0.25, "BACKGROUND", -3, 0, sheetEnd)
 	ph.sheetEnd:SetColor("panel")
-	-- (2.9.1) Glass: the sheet's end under the home indicator lets the living skin's screen through as the Home sheet
-	-- over it does (T.Glass; none in the default look), so the two meet without a step
-	if type(T.Glass) == "function" then T.Glass(ph.sheetEnd) end
+	-- (2.9.1 RC) solid, as the Home sheet over it now is (Glass lays the skin's layers on the sheet, not through it)
 	ph.sheetEnd:SetShown(false)
 
 	-- the bezel: over the screen's corners (it rounds whatever is drawn under them)

@@ -342,6 +342,11 @@ local function buildCard(parent)
 	av.disc:SetPoint("CENTER", av, "CENTER")
 	av.initial = T.Text(av, ROWK.initial, "accent", "CENTER", "bold")
 	av.initial:SetPoint("CENTER", av, "CENTER", 0, 0)
+	-- (2.9.1 RC) a living skin's accent on its own 18% disc stays under 4.5:1 (and the row's Glass shows the sheet's
+	-- drifting layers through it): there the letter takes the words' own colour; the other looks keep the accent letter
+	local function initialColour() av.initial:SetTextColor(T.RGB((type(T.IsLiving) == "function" and T.IsLiving()) and "white" or "accent")) end
+	initialColour()
+	if type(T.OnTheme) == "function" then T.OnTheme(av.initial, initialColour) end
 	local c = group:Row({ avatar = av, right = "price", value = "", onClick = function() end, tip = false })
 	-- the right end: [shield] price, heart, chevron (the row's own holder, widened by fillCard)
 	local holder = c.rightFrame
