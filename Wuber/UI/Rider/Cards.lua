@@ -710,7 +710,9 @@ local function cardMarks(c, d)
 	local fitPx = c.title and c.title.wuberPx or T.ROW.title
 	if c.titleFitText ~= c.titleText or c.titleFitPx ~= fitPx or c.titleFitScale ~= T.SCALE or c.titleFitPoppins ~= T.poppins then
 		c.titleFitText, c.titleFitPx, c.titleFitScale, c.titleFitPoppins = c.titleText, fitPx, T.SCALE, T.poppins
-		c.titleFitW = math.ceil((N(T.FitWidth(c.title, c.titleText, T.ROW.title, "bold")) or 0) / T.FIT.margin * 1.04)
+		-- (2.9.1) T.FitWidth already reflects the game's actual rendered width; only non-Inter fonts add an extra 4% pad
+		local fitScale = T.poppins == false and 1.04 or 1
+		c.titleFitW = math.ceil((N(T.FitWidth(c.title, c.titleText, T.ROW.title, "bold")) or 0) / T.FIT.margin * fitScale)
 	end
 	tw = math.max(tw, c.titleFitW or 0)
 	local cw = chip and (N(chip:GetWidth()) or 60) + ROWK.gap or 0
