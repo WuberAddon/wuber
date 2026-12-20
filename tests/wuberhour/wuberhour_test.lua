@@ -553,3 +553,61 @@ test("wuberhour: 4:15 Drive-tab card (Join today / Not today)", function()
 
 	T.clean(w)
 end)
+
+test("wuberhour: 4:20 Advertise gold flash, Reduce motion static highlight, stops after advert or at 17:20", function()
+	local w = T.newWorld()
+	local d = makeDriver(w, "Flash Lock", { price = 10000, dest = "Undercity" })
+	local W, DR, D = d.W, d.W.Drive, d.W.Driver
+	W.db.coach = true
+	W.Char().frontDoor = true
+	W.Char().wizard = true
+	W.Char().wuberHourAdvertDay = 0
+	DR.WuberHourSetAuto(true)
+	local srv = 1797783600 -- 16:20 UTC
+
+	W.UI.Toggle(true)
+	w:advance(1)
+	W.UI.SelectTab("Drive")
+	w:advance(0.5)
+	local v = D.ui and D.ui.console
+	ok(v ~= nil and v.advert ~= nil, "driver console advert pill exists")
+
+	-- 16:19: not active -> no gold flash
+	setRealmClock(d, 16, 19, srv - 60, srv - 60)
+	D.RefreshNow()
+	eq(v.advert.whFlash and v.advert.whFlash:IsShown() or false, false, "no flash at 16:19")
+
+	-- 16:20: active, no advert sent yet -> gold flash playing
+	setRealmClock(d, 16, 20, srv, srv)
+	D.RefreshNow()
+	ok(v.advert.whFlash ~= nil and v.advert.whFlash:IsShown(), "gold flash shown at 16:20")
+	ok(v.advert.whFlashAg ~= nil and v.advert.whFlashAg:IsPlaying() == true, "gold flash animation playing")
+
+	-- Reduce motion ON -> static gold highlight, animation stopped
+	W.db.reduceMotion = true
+	D.RefreshNow()
+	ok(v.advert.whFlash:IsShown(), "static gold highlight shown under Reduce motion")
+	eq(v.advert.whFlashAg:IsPlaying() == true, false, "flash animation stopped under Reduce motion")
+	ok((v.advert.whFlash:GetAlpha() or 0) > 0, "static gold highlight has non-zero alpha")
+
+	-- Reduce motion OFF -> flashing again
+	W.db.reduceMotion = false
+	D.RefreshNow()
+	ok(v.advert.whFlash:IsShown() and v.advert.whFlashAg:IsPlaying() == true, "flash resumes when Reduce motion off")
+
+	-- Advert posted during the hour -> flash stops
+	W.AdvertPosted({ channel = "Trade - City", text = DR.AdvertText() })
+	D.RefreshNow()
+	eq(v.advert.whFlash:IsShown(), false, "flash stops after advert posted during WUBER HOUR")
+	eq(v.advert.whFlashAg:IsPlaying() == true, false, "flash animation stopped after advert")
+
+	-- Reset advert day and cross 17:20 -> flash stops when hour ends
+	W.Char().wuberHourAdvertDay = 0
+	D.RefreshNow()
+	ok(v.advert.whFlash:IsShown(), "flash back on when advert day cleared during hour")
+	setRealmClock(d, 17, 20, srv + 3600, srv + 3600)
+	D.RefreshNow()
+	eq(v.advert.whFlash:IsShown(), false, "flash stops at 17:20 when hour ends")
+
+	T.clean(w)
+end)

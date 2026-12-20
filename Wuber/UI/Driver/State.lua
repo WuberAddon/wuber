@@ -776,6 +776,40 @@ function D.AdvertClicked(which, plan)
 	D.Refresh()
 end
 
+local function paintWuberHourAdvertFlash(b, show)
+	if not b then return end
+	if show then
+		if not b.whFlash then
+			local fl = CreateFrame("Frame", nil, b)
+			fl:SetAllPoints(b)
+			fl:EnableMouse(false)
+			fl.bg = T.Rounded(fl, "gold", math.floor(PILL_H / 2), "OVERLAY", 0)
+			fl:SetAlpha(0)
+			fl:Hide()
+			b.whFlash = fl
+			local ag = fl:CreateAnimationGroup()
+			local a = ag:CreateAnimation("Alpha")
+			a:SetFromAlpha(0.06)
+			a:SetToAlpha(0.32)
+			a:SetDuration(0.75)
+			Try(ag, "SetLooping", "BOUNCE")
+			b.whFlashAg = ag
+		end
+		local reduced = T.ReduceMotion and T.ReduceMotion() == true
+		if reduced then
+			if b.whFlashAg then Try(b.whFlashAg, "Stop") end
+			b.whFlash:SetAlpha(0.28)
+			b.whFlash:Show()
+		else
+			b.whFlash:Show()
+			if not (b.whFlashAg and Try(b.whFlashAg, "IsPlaying")) then Try(b.whFlashAg, "Play") end
+		end
+	else
+		if b.whFlashAg then Try(b.whFlashAg, "Stop") end
+		if b.whFlash then b.whFlash:Hide() end
+	end
+end
+
 -- The Advertise pill: quiet when it may go (violet when a reminder says it's due), else muted
 -- with a countdown ("Advert 12m") or why not.
 function D.PaintAdvert(v, online)
@@ -786,6 +820,7 @@ function D.PaintAdvert(v, online)
 		b:SetLabel(W.L["Advertise"])
 		b:SetStyle("dark")
 		b:SetActive(false)
+		paintWuberHourAdvertFlash(b, false)
 		return
 	end
 	local plan, why, wait = D.AdvertPlan()
@@ -812,6 +847,7 @@ function D.PaintAdvert(v, online)
 		b:SetActive(why ~= "crew")
 		if why ~= "crew" then b.label:SetTextColor(T.RGB("muted")) end
 	end
+	paintWuberHourAdvertFlash(b, dr("WuberHourAdvertDue") == true)
 	if b.wuberAdvertReady ~= ready then
 		b.wuberAdvertReady = ready
 		if not inCombat() and W.UI and type(W.UI.SyncSecure) == "function" then call(W.UI.SyncSecure) end
