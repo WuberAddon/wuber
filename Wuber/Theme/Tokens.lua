@@ -1695,6 +1695,7 @@ end
 
 local allIcons = setmetatable({}, { __mode = "k" })
 local allSlices = setmetatable({}, { __mode = "k" })
+local glassSlices = setmetatable({}, { __mode = "k" })
 local allPills = setmetatable({}, { __mode = "k" })
 local allRepaint = setmetatable({}, { __mode = "k" })
 local allBackdrops = setmetatable({}, { __mode = "k" })
@@ -2003,8 +2004,10 @@ function T.Glass(slice, on)
 	if type(slice) ~= "table" then return slice end
 	if on == false then
 		slice.glass = nil
+		glassSlices[slice] = nil
 	else
 		slice.glass = true
+		glassSlices[slice] = true
 	end
 	if slice.colour ~= nil and type(slice.SetColor) == "function" then pcall(slice.SetColor, slice, slice.colour, slice.alpha) end
 	return slice
@@ -2014,7 +2017,7 @@ function T.RefreshGlass()
 	local k = 1 - T.GlassPercent() / 100
 	if k == T.glassK then return k end
 	T.glassK = k
-	for s in pairs(allSlices) do
+	for s in pairs(glassSlices) do
 		if s.glass and s.colour ~= nil then pcall(s.SetColor, s, s.colour, s.alpha) end
 	end
 	return k

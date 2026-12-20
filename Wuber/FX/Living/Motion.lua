@@ -3184,7 +3184,7 @@ local function layoutLivingEdge(h)
 end
 
 local paintSpots, paintSpotLayers, paintPockets -- (12c, below)
-local paintGlass, paintGlassLayers -- (12d, below)
+local paintGlass, paintGlassLayers, placeGlass -- (12d, below)
 
 local function phoneArtStill(h)
 	if h.on then
@@ -3348,7 +3348,13 @@ function M.AttachPhoneArt(win, ph)
 	}, PhoneArtProto)
 	if type(win.HookScript) == "function" then
 		pcall(win.HookScript, win, "OnSizeChanged", function()
-			if h.on then layoutLivingEdge(h) end
+			if h.on then
+				layoutLivingEdge(h)
+				if h.glassOn and h.glassFrame then
+					h.glassPlaced = nil
+					placeGlass(h)
+				end
+			end
 		end)
 	end
 	hookHostVisibility(h, holder)
@@ -3842,7 +3848,7 @@ end
 
 -- the backdrop runs from the window's top down to the tab bar's top (the bar is a solid strip of its own, and the
 -- window's furniture keeps its place clear: tests/layout/engine.lua "chrome"); the whole window before the bar is made
-local function placeGlass(h)
+placeGlass = function(h)
 	local f, win = h.glassFrame, h.host
 	local ui = type(W.UI) == "table" and W.UI.state or nil
 	local bar = type(ui) == "table" and ui.tabbar or nil

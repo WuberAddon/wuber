@@ -66,14 +66,15 @@ end
 -- r, g, b, a (0..1) of a texture file at u, v (0..1, v down); nil for a file that is not Wuber's own media.
 -- wrap: the texture repeats (a "REPEAT" layer whose window runs past 1 or below 0 wraps round, as the game draws it);
 -- else a point outside 0..1 takes the edge texel (clamped)
-local function texel(path, u, v, wrap)
+local function texel(path, u, v, wrapH, wrapV)
 	local p = path:gsub("\\", "/")
 	local i = p:lower():find("addons/wuber/", 1, true)
 	if not i then return nil end
 	local rel = "Wuber/" .. p:sub(i + 13)
 	local img = readTga(rel) or readTga(rel .. ".tga")
 	if not img then return nil end
-	if wrap then u, v = u % 1, v % 1 end
+	if wrapH == true or wrapH == "REPEAT" then u = u % 1 end
+	if wrapV == true or wrapV == "REPEAT" then v = v % 1 end
 	local x = math.max(0, math.min(img.w - 1, math.floor(u * img.w)))
 	local y = math.max(0, math.min(img.h - 1, math.floor(v * img.h)))
 	if not img.top then y = img.h - 1 - y end
@@ -197,7 +198,7 @@ local function sample(tx, x, y)
 		if tx.obj.wuberGlass then
 			tr, tg, tb, ta = worstTexel(s.texture, s.blend)
 		else
-			tr, tg, tb, ta = texel(s.texture, u, v, tx.obj.wuberWrap == "REPEAT")
+			tr, tg, tb, ta = texel(s.texture, u, v, s.wrapH or tx.obj.wuberWrap, s.wrapV or tx.obj.wuberWrap)
 		end
 		if not tr then return nil end
 		cr, cg, cb, ca = tr, tg, tb, ta
@@ -444,6 +445,100 @@ test("living contrast: Glass 0 and 40 percent keep every text on Ride, Drive and
 	eq(W.Theme.glassK, 1, "classic: card fills stay solid")
 	local art = win.wuberPhoneArt
 	ok(not (art and art.glassFrame and art.glassFrame:IsShown()), "classic: no drifting backdrop")
+	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+	T.clean(w)
+end)
+
+test("living glass: slider rules (named Glass, 0-40%, default 20, no tooltip/sub, living-only), slice-only alpha, light/dark backdrop, and live Settings reveal", function()
+	local W, w, c = open()
+	local TH = W.Theme
+	eq(W.db.glass, 20, "default glass is 20%")
+	eq(TH.GlassPercent(), 0, "classic theme: 0% glass effect")
+	eq(TH.glassK, 1, "classic theme: glassK is 1")
+
+	-- Open Settings > This window on classic: Glass row hidden
+	W.UI.OpenSettings("window")
+	w:advance(0.3)
+	local st = W.UI.settings
+	local gs = st and st.controls and st.controls.glass
+	ok(gs ~= nil, "Glass slider control exists")
+	local gr = W.UI.ThemePicker.GlassRow()
+	ok(gr ~= nil, "Glass slider row exists")
+	eq(gr.titleText, "Glass", "slider row named exactly 'Glass'")
+	eq(gr.subText, "", "no explaining text on Glass row")
+	ok(gr.wuberTip == nil, "no tooltip on Glass row")
+	ok(gs.wuberTip == nil, "no tooltip on Glass slider")
+	eq(gr:IsShown(), false, "Glass row hidden on classic")
+
+	-- Static theme (daylight): still 0% effect and hidden
+	TH.SetTheme("daylight")
+	w:advance(0.2)
+	eq(TH.GlassPercent(), 0, "static theme daylight: 0% glass effect")
+	eq(gr:IsShown(), false, "Glass row hidden on static theme daylight")
+
+	-- Card / RowGroup / FlatCard slice-only alpha vs opts.solid
+	local host = c.env.UIParent
+	local glassCard = TH.Card(host, 100, 40, { colour = "card" })
+	local solidCard = TH.Card(host, 100, 40, { colour = "card", solid = true })
+	local group = TH.RowGroup(host, 100)
+	local flat = TH.FlatCard(TH.Card(host, 100, 40, { colour = "panel" }), nil, { surface = "panel" })
+	local flatSolid = TH.FlatCard(TH.Card(host, 100, 40, { colour = "panel" }), nil, { surface = "panel", solid = true })
+	local txt = TH.Text(glassCard, "body", "white")
+	txt:SetText("Hi")
+
+	local function midAlpha(slice)
+		local m = slice and slice.parts and slice.parts.M
+		local v = m and S[m] and S[m].vertex
+		return v and v[4] or 1
+	end
+
+	-- On living skin daylight_deluxe (light base)
+	TH.SetGlass(20)
+	TH.SetTheme("daylight_deluxe")
+	w:advance(0.3)
+	eq(TH.GlassPercent(), 20, "living skin: GlassPercent is 20")
+	eq(gr:IsShown(), true, "Glass row shown on living skin")
+	ok(math.abs(midAlpha(glassCard.bg) - 0.8) < 0.01, "T.Card bg alpha multiplied to 0.80")
+	ok(math.abs(midAlpha(group.bg) - 0.8) < 0.01, "T.RowGroup bg alpha multiplied to 0.80")
+	ok(math.abs(midAlpha(flat.bg) - 0.8) < 0.01, "T.FlatCard fill alpha multiplied to 0.80")
+	ok(math.abs(midAlpha(solidCard.bg) - 1.0) < 0.01, "opts.solid T.Card stays opaque")
+	ok(math.abs(midAlpha(flatSolid.bg) - 1.0) < 0.01, "opts.solid T.FlatCard stays opaque")
+	eq(glassCard:GetAlpha(), 1, "card frame alpha is never lowered")
+	eq(txt:GetEffectiveAlpha(), 1, "child text alpha stays 1.0")
+	local art = W.UI.state.win.wuberPhoneArt
+	local dlGrad = art and art.glassBase and S[art.glassBase] and S[art.glassBase].gradient
+	ok(dlGrad ~= nil, "daylight_deluxe glassBase has gradient")
+	if dlGrad then
+		local lBot = lum({ dlGrad[2].r, dlGrad[2].g, dlGrad[2].b })
+		ok(lBot > 0.7, "daylight_deluxe backdrop uses light base (lum=" .. ("%.2f"):format(lBot) .. ")")
+	end
+
+	-- Dark living skin arcane_plasma (dark base) and Glass = 40%
+	TH.SetGlass(40)
+	TH.SetTheme("arcane_plasma")
+	w:advance(0.3)
+	eq(TH.GlassPercent(), 40, "GlassPercent is 40")
+	ok(math.abs(midAlpha(glassCard.bg) - 0.6) < 0.01, "T.Card bg alpha multiplied to 0.60 at 40%")
+	local apGrad = art and art.glassBase and S[art.glassBase] and S[art.glassBase].gradient
+	ok(apGrad ~= nil, "arcane_plasma glassBase has gradient")
+	if apGrad then
+		local lBot = lum({ apGrad[2].r, apGrad[2].g, apGrad[2].b })
+		ok(lBot < 0.2, "arcane_plasma backdrop uses dark base (lum=" .. ("%.2f"):format(lBot) .. ")")
+	end
+
+	-- Clamping via T.SetGlass
+	TH.SetGlass(99)
+	eq(W.db.glass, 40, "T.SetGlass clamps above 40")
+	TH.SetGlass(-5)
+	eq(W.db.glass, 0, "T.SetGlass clamps below 0")
+	TH.SetGlass(20)
+
+	-- Back to classic: Glass returns to 0% effect and row hides
+	TH.SetTheme("classic")
+	w:advance(0.2)
+	eq(TH.GlassPercent(), 0, "back to classic: 0% glass effect")
+	ok(math.abs(midAlpha(glassCard.bg) - 1.0) < 0.01, "back to classic: card bg restored to 1.0")
+	eq(gr:IsShown(), false, "back to classic: Glass row hidden")
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)
 end)
