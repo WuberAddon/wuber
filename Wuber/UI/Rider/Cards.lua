@@ -449,13 +449,17 @@ local function applyVigSurface(frame, on, opts)
 	end
 end
 
-local function vigLook(c, on)
+local function vigLook(c, on, vigGold)
 	on = on and true or false
+	local chipTok = (vigGold and type(T.IsLight) == "function" and T.IsLight() == true) and "goldPress" or "amber"
 	if on and not c.vig then
-		local chip = T.Badge(c, W.L["VIG"], "amber")
+		local chip = T.Badge(c, W.L["VIG"], chipTok)
 		overCard(chip, c)
 		T.Tip(chip, W.L["VIG"], W.L["Very Important Geezer"])
-		c.vig = { chip = chip, chipTok = "amber" }
+		c.vig = { chip = chip, chipTok = chipTok }
+	elseif on and c.vig and c.vig.chipTok ~= chipTok then
+		c.vig.chip:SetBadge(W.L["VIG"], chipTok)
+		c.vig.chipTok = chipTok
 	end
 	if c.vig then flip(c.vig.chip, on) end
 end
@@ -762,6 +766,7 @@ local function cardMarks(c, d)
 		T.PlaceOnce(c.heart, "RIGHT", c.rightFrame, "RIGHT", -(ROWK.chev + ROWK.gap), 0)
 	end
 	if not stack and c.priceBox then flip(c.priceBox, false) end
+	local prevBelow = c.below
 	c.below = nil
 	local avail = roomFor(c.rightW) - (onLine and (ROWK.lead + block) or 0)
 	local used = tw
@@ -875,9 +880,17 @@ local function cardMarks(c, d)
 	elseif #items == 1 then
 		-- alone under the words: the card's layout anchors it, so what put wrote is forgotten (and cleared once)
 		local it = items[1]
-		if c.anch and c.anch[it] then c.anch[it] = nil it:ClearAllPoints() end
+		if c.anch and c.anch[it] then
+			c.anch[it] = nil
+			it:ClearAllPoints()
+		elseif prevBelow ~= it then
+			it:ClearAllPoints()
+		end
 		c.below = it
 	end
+	-- (2.9.1) a recycled card switching c.below between two equal-height frames (e.g. rankChip -> belowBox)
+	-- must drop any stale anchor on the incoming frame so rowLayout always places it at the current row height
+	if boxOn and prevBelow ~= c.below then c.below:ClearAllPoints() end
 	if c.belowBox then flip(c.belowBox, boxOn) end
 end
 
@@ -1055,13 +1068,13 @@ local function fillCard(c, d, glow, hold)
 	c.dangerLevel, c.dangerSecs = UI.DangerOf(d)
 	shieldChip(c, c.dangerLevel)
 	c.blockW = pw + ROWK.price + ROWK.heart + (c.dangerLevel >= 1 and c.shieldW + ROWK.shield or 0)
+	local vigGold = d.vig == true and not d.creator
 	creatorLook(c, d.creator)
-	vigLook(c, d.vig)
+	vigLook(c, d.vig, vigGold)
 	rankLook(c, d.rank)
 	medalLook(c, d)
 	glowLook(c, d)
 	cardMarks(c, d)
-	local vigGold = d.vig == true and not d.creator
 	if not c.vigOpts then
 		c.vigOpts = {
 			base = "panel", fillSub = 0,
