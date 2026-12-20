@@ -59,6 +59,209 @@ class Releases(unittest.TestCase):
         self.assertEqual(total, "20,000")
 
 
+TEST_ID = "TEST_ID-000"  # not a real video
+
+
+def build(**values):
+    """The whole site built offline with these site.json values changed -> {page: html}; the builder's own link check must pass."""
+    real = bs.read
+
+    def read(path):
+        text = real(path)
+        return json.dumps(dict(json.loads(text), **values)) if os.path.basename(path) == "site.json" else text
+
+    with tempfile.TemporaryDirectory() as tmp, mock.patch.object(bs, "read", read), mock.patch.object(bs, "github_releases", dict), \
+            mock.patch("builtins.print"):
+        code = bs.main(["--offline", "--check", "--out", os.path.join(tmp, "site")])
+        pages = {p: real(os.path.join(tmp, "site", *p.split("/"), "index.html"))
+                 for p in ("guides/wuber-eats", "guides/mage-food-and-water", "privacy", "")}
+    return code, pages
+
+
+def video_data(page):
+    blocks = [json.loads(b) for b in re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)]
+    return [b for b in blocks if b["@type"] == "VideoObject"]
+
+
+class Video(unittest.TestCase):
+    def test_no_id_builds_nothing_about_a_video(self):
+        code, pages = build(eats_video="", eats_video_date="", baller_video="", baller_video_date="")
+        self.assertEqual(code, 0)
+        for name, page in pages.items():
+            for word in ('class="video', "#video", "youtube-nocookie", "VideoObject", "<!--if", "{{"):
+                self.assertNotIn(word, page, name)
+
+    def test_an_id_builds_the_card_the_link_and_the_data(self):
+        code, pages = build(eats_video=TEST_ID, eats_video_date="2026-01-02")
+        self.assertEqual(code, 0)  # every picture and the #video link exist
+        guide = pages["guides/wuber-eats"]
+        self.assertEqual(guide.count('id="video"'), 1)
+        self.assertLess(guide.index('id="video"'), guide.index('<h2 id="where">'))
+        self.assertIn('<a class="video-card" href="https://www.youtube.com/watch?v=%s"' % TEST_ID, guide)  # works without JavaScript
+        self.assertIn("&amp;t=32s", guide)
+        self.assertIn("guides/wuber-eats/#video", pages["guides/mage-food-and-water"])
+        self.assertIn("youtube-nocookie.com", pages["privacy"])
+        data = video_data(guide)
+        self.assertEqual(len(data), 1)
+        self.assertEqual((data[0]["duration"], data[0]["uploadDate"]), ("PT3M28S", "2026-01-02"))
+        self.assertEqual(data[0]["embedUrl"], "https://www.youtube-nocookie.com/embed/" + TEST_ID)
+        self.assertTrue(data[0]["name"] and data[0]["description"] and data[0]["thumbnailUrl"][0].startswith("https://wuber.io/"))
+
+    def test_the_home_page_shows_the_baller_mode_video(self):
+        code, pages = build(eats_video="", eats_video_date="", baller_video=TEST_ID, baller_video_date="2026-01-03")
+        self.assertEqual(code, 0)
+        home = pages[""]
+        self.assertEqual(home.count('id="video"'), 1)
+        self.assertLess(home.index('id="baller"'), home.index('id="video"'))
+        self.assertLess(home.index('id="video"'), home.index('id="eats"'))
+        self.assertNotIn("<iframe", home)
+        self.assertIn("#baller", pages["privacy"])
+        self.assertNotIn("guides/wuber-eats/#video", pages["privacy"])
+        data = video_data(home)
+        self.assertEqual(len(data), 1)
+        self.assertEqual((data[0]["duration"], data[0]["uploadDate"]), ("PT2M59S", "2026-01-03"))
+
+    def test_nothing_is_loaded_from_youtube_before_the_click(self):
+        guide = build(eats_video=TEST_ID, eats_video_date="2026-01-02")[1]["guides/wuber-eats"]
+        self.assertNotIn("<iframe", guide)
+        loads = re.findall(r'<(?:link|script|img|source|iframe|video)\b[^>]*?\s(?:href|src|srcset)="([^"]+)"', guide)
+        self.assertTrue(loads)
+        self.assertEqual([u for u in loads if re.search(r"youtube|ytimg|google", u)], [])
+        js = bs.read(os.path.join(bs.SITE, "assets", "site.js"))  # the one place that names the player is the click's function
+        self.assertEqual(js.count("youtube-nocookie.com"), 1)
+        self.assertLess(js.index("function playVideo("), js.index("youtube-nocookie.com"))
+
+    def test_no_upload_date_no_search_data(self):
+        code, pages = build(eats_video=TEST_ID, eats_video_date="")
+        self.assertEqual(code, 0)
+        self.assertIn('id="video"', pages["guides/wuber-eats"])
+        self.assertEqual(video_data(pages["guides/wuber-eats"]), [])
+
+    def test_a_wrong_id_or_date_stops_the_build(self):
+        for values in ({"eats_video": "https://youtu.be/x"}, {"eats_video": TEST_ID, "eats_video_date": "17 Dec"}):
+            with self.assertRaises(SystemExit):
+                build(**values)
+
+
+class ShortAddress(unittest.TestCase):
+    """wuber.io/mage (the addon's Mage tip shows it): a page that sends the reader on to the Mage part of the Wuber Eats guide."""
+
+    def test_mage_goes_to_the_mage_part_of_the_guide(self):
+        real = bs.read
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(bs, "github_releases", dict), mock.patch("builtins.print"):
+            out = os.path.join(tmp, "site")
+            code = bs.main(["--offline", "--check", "--out", out])
+            page = real(os.path.join(out, "mage", "index.html"))
+            sitemap = real(os.path.join(out, "sitemap.xml"))
+            guide = real(os.path.join(out, "guides", "wuber-eats", "index.html"))
+        self.assertEqual(code, 0, "the link check passes")
+        self.assertIn('http-equiv="refresh" content="0; url=../guides/wuber-eats/#mages"', page)
+        self.assertIn('href="../guides/wuber-eats/#mages"', page)
+        self.assertIn('name="robots" content="noindex"', page)
+        self.assertNotIn("/mage/", sitemap)
+        self.assertIn('id="mages"', guide)
+        self.assertIn("t=111s", guide)
+        self.assertNotIn("free", page.lower())
+
+
+class SitemapExclusion(unittest.TestCase):
+    """Pages marked sitemap: false or robots: noindex still build and pass --check, but stay out of sitemap.xml."""
+
+    def test_noindex_and_sitemap_false_are_omitted_from_sitemap(self):
+        real_read = bs.read
+        real_load = bs.load_pages
+
+        def fake_load():
+            pages = real_load()
+            pages.append({
+                "path": "test-hidden/",
+                "title": "Hidden test page for sitemap exclusion check",
+                "description": "A temporary page with sitemap set to false and robots set to noindex.",
+                "crumb": "Hidden test",
+                "crumbs": [],
+                "schema": [],
+                "robots": "noindex,nofollow",
+                "sitemap": False,
+                "src": "docs",
+                "body": "<header class=\"page-head\"><div class=\"wrap\"><h1>Hidden test page</h1></div></header>",
+            })
+            return pages
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(bs, "load_pages", fake_load), \
+                mock.patch.object(bs, "github_releases", dict), mock.patch("builtins.print"):
+            out = os.path.join(tmp, "site")
+            code = bs.main(["--offline", "--check", "--out", out])
+            hidden = real_read(os.path.join(out, "test-hidden", "index.html"))
+            sitemap = real_read(os.path.join(out, "sitemap.xml"))
+        self.assertEqual(code, 0, "hidden page builds and passes --check")
+        self.assertIn('<meta name="robots" content="noindex,nofollow">', hidden)
+        self.assertNotIn("/test-hidden/", sitemap)
+        self.assertIn("/addons/", sitemap)
+
+
+class AddonPages(unittest.TestCase):
+    """The small-addon pages and the Our addons hub: every picture is a real file with a size and loads at once,
+    every card says the same thing and points at the addon's own CurseForge page, unpublished addons stay hidden."""
+
+    ROOT = os.path.dirname(HERE)
+    PAGES = os.path.join(ROOT, "site", "pages")
+    HIDDEN = ("pipe-down", "punch-line")
+    CF = "https://www.curseforge.com/wow/addons/"
+
+    def pages(self):
+        folder = os.path.join(self.PAGES, "addons")
+        out = {n[:-5]: open(os.path.join(folder, n), encoding="utf-8").read() for n in sorted(os.listdir(folder)) if n.endswith(".html")}
+        out["(hub)"] = open(os.path.join(self.PAGES, "addons.html"), encoding="utf-8").read()
+        return out
+
+    def test_every_picture_exists_has_a_size_and_is_not_lazy(self):
+        for name, page in self.pages().items():
+            for tag in re.findall(r"<img\b[^>]*>", page):
+                src = re.search(r'src="\{\{root\}\}([^"]+)"', tag)
+                self.assertTrue(src, name + ": img without a site-relative src: " + tag)
+                self.assertTrue(os.path.isfile(os.path.join(self.ROOT, "site", src.group(1))), name + ": missing file " + src.group(1))
+                self.assertRegex(tag, r'width="\d+"', name + ": no width on " + src.group(1))
+                self.assertRegex(tag, r'height="\d+"', name + ": no height on " + src.group(1))
+                self.assertNotIn('loading="lazy"', tag, name + ": lazy picture never loads in a full-page capture: " + src.group(1))
+                self.assertNotIn('decoding="async"', tag, name + ": async decoding leaves off-screen pictures blank in a full-page capture: " + src.group(1))
+
+    def test_curseforge_buttons_use_one_wording_and_real_project_pages(self):
+        for name, page in self.pages().items():
+            if name in self.HIDDEN:
+                continue
+            self.assertNotIn("Find on CurseForge", page, name)
+            self.assertNotIn("/members/", page, name + ": a profile link instead of the project page")
+            links = re.findall(r'<a [^>]*href="(https://www\.curseforge\.com/[^"]*)"[^>]*>([^<]*)</a>', page)
+            self.assertTrue(links, name + ": no CurseForge button")
+            for url, label in links:
+                self.assertRegex(url, r"^" + re.escape(self.CF) + r"[a-z0-9-]+$", name)
+                self.assertEqual(label, "Get it on CurseForge", name)
+        hub = self.pages()["(hub)"]
+        self.assertEqual(len(re.findall(r'>Get it on CurseForge<', hub)), 12, "Wuber and 11 small addons")
+
+    def test_unpublished_addons_stay_hidden(self):
+        pages = self.pages()
+        for hidden in self.HIDDEN:
+            self.assertIn('"robots":"noindex,nofollow"', pages[hidden])
+            self.assertIn('"sitemap":false', pages[hidden])
+            self.assertNotIn(self.CF, pages[hidden], hidden + " is not on CurseForge yet")
+            for other, page in pages.items():
+                if other != hidden:
+                    self.assertNotIn("addons/" + hidden + "/", page, other + " links to " + hidden)
+        base = open(os.path.join(self.ROOT, "site", "templates", "base.html"), encoding="utf-8").read()
+        site = open(os.path.join(self.ROOT, "site", "site.json"), encoding="utf-8").read()
+        for hidden in self.HIDDEN:
+            self.assertNotIn(hidden, base)
+            self.assertNotIn(hidden, site)
+
+    def test_no_player_facing_slips(self):
+        for name, page in self.pages().items():
+            text = re.sub(r"<!--meta.*?-->", "", page, flags=re.S)
+            text = re.sub(r"<[^>]+>", " ", text).lower()
+            for bad in ("free", "vip", "reward", ".lua", ".md", "pull request", "claude", "gemini", "google"):
+                self.assertNotRegex(text, r"\b" + re.escape(bad), name + ": " + bad)
+
+
 class CurseForgeCount(unittest.TestCase):
     """fetch_downloads with fake answers: the official API, cfwidget, and both failing (the live number stays)."""
     CFG = {"wago": "https://example.invalid", "base_url": "https://site.invalid/", "downloads_fallback": 1000, "wowup": ""}
@@ -127,94 +330,6 @@ class CurseForgeCount(unittest.TestCase):
 
 
 TEST_ID = "TEST_ID-000"  # not a real video
-
-
-def build(**values):
-    """The whole site built offline with these site.json values changed -> {page: html}; the builder's own link check must pass."""
-    real = bs.read
-
-    def read(path):
-        text = real(path)
-        return json.dumps(dict(json.loads(text), **values)) if os.path.basename(path) == "site.json" else text
-
-    with tempfile.TemporaryDirectory() as tmp, mock.patch.object(bs, "read", read), mock.patch.object(bs, "github_releases", dict), \
-            mock.patch("builtins.print"):
-        code = bs.main(["--offline", "--check", "--out", os.path.join(tmp, "site")])
-        pages = {p: real(os.path.join(tmp, "site", *p.split("/"), "index.html"))
-                 for p in ("guides/wuber-eats", "guides/mage-food-and-water", "privacy")}
-    return code, pages
-
-
-def video_data(page):
-    blocks = [json.loads(b) for b in re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)]
-    return [b for b in blocks if b["@type"] == "VideoObject"]
-
-
-class Video(unittest.TestCase):
-    def test_no_id_builds_nothing_about_a_video(self):
-        code, pages = build(eats_video="", eats_video_date="")
-        self.assertEqual(code, 0)
-        for name, page in pages.items():
-            for word in ('class="video', "#video", "youtube-nocookie", "VideoObject", "<!--if", "{{"):
-                self.assertNotIn(word, page, name)
-
-    def test_an_id_builds_the_card_the_link_and_the_data(self):
-        code, pages = build(eats_video=TEST_ID, eats_video_date="2026-01-02")
-        self.assertEqual(code, 0)  # every picture and the #video link exist
-        guide = pages["guides/wuber-eats"]
-        self.assertEqual(guide.count('id="video"'), 1)
-        self.assertLess(guide.index('id="video"'), guide.index('<h2 id="where">'))
-        self.assertIn('<a class="video-card" href="https://www.youtube.com/watch?v=%s"' % TEST_ID, guide)  # works without JavaScript
-        self.assertIn("&amp;t=32s", guide)
-        self.assertIn("guides/wuber-eats/#video", pages["guides/mage-food-and-water"])
-        self.assertIn("youtube-nocookie.com", pages["privacy"])
-        data = video_data(guide)
-        self.assertEqual(len(data), 1)
-        self.assertEqual((data[0]["duration"], data[0]["uploadDate"]), ("PT3M28S", "2026-01-02"))
-        self.assertEqual(data[0]["embedUrl"], "https://www.youtube-nocookie.com/embed/" + TEST_ID)
-        self.assertTrue(data[0]["name"] and data[0]["description"] and data[0]["thumbnailUrl"][0].startswith("https://wuber.io/"))
-
-    def test_nothing_is_loaded_from_youtube_before_the_click(self):
-        guide = build(eats_video=TEST_ID, eats_video_date="2026-01-02")[1]["guides/wuber-eats"]
-        self.assertNotIn("<iframe", guide)
-        loads = re.findall(r'<(?:link|script|img|source|iframe|video)\b[^>]*?\s(?:href|src|srcset)="([^"]+)"', guide)
-        self.assertTrue(loads)
-        self.assertEqual([u for u in loads if re.search(r"youtube|ytimg|google", u)], [])
-        js = bs.read(os.path.join(bs.SITE, "assets", "site.js"))  # the one place that names the player is the click's function
-        self.assertEqual(js.count("youtube-nocookie.com"), 1)
-        self.assertLess(js.index("function playVideo("), js.index("youtube-nocookie.com"))
-
-    def test_no_upload_date_no_search_data(self):
-        code, pages = build(eats_video=TEST_ID, eats_video_date="")
-        self.assertEqual(code, 0)
-        self.assertIn('id="video"', pages["guides/wuber-eats"])
-        self.assertEqual(video_data(pages["guides/wuber-eats"]), [])
-
-    def test_a_wrong_id_or_date_stops_the_build(self):
-        for values in ({"eats_video": "https://youtu.be/x"}, {"eats_video": TEST_ID, "eats_video_date": "17 Dec"}):
-            with self.assertRaises(SystemExit):
-                build(**values)
-
-
-class ShortAddress(unittest.TestCase):
-    """wuber.io/mage (the addon's Mage tip shows it): a page that sends the reader on to the Mage part of the Wuber Eats guide."""
-
-    def test_mage_goes_to_the_mage_part_of_the_guide(self):
-        real = bs.read
-        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(bs, "github_releases", dict), mock.patch("builtins.print"):
-            out = os.path.join(tmp, "site")
-            code = bs.main(["--offline", "--check", "--out", out])
-            page = real(os.path.join(out, "mage", "index.html"))
-            sitemap = real(os.path.join(out, "sitemap.xml"))
-            guide = real(os.path.join(out, "guides", "wuber-eats", "index.html"))
-        self.assertEqual(code, 0, "the link check passes")
-        self.assertIn('http-equiv="refresh" content="0; url=../guides/wuber-eats/#mages"', page)
-        self.assertIn('href="../guides/wuber-eats/#mages"', page)
-        self.assertIn('name="robots" content="noindex"', page)
-        self.assertNotIn("/mage/", sitemap)
-        self.assertIn('id="mages"', guide)
-        self.assertIn("t=111s", guide)
-        self.assertNotIn("free", page.lower())
 
 
 if __name__ == "__main__":
