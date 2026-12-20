@@ -12,7 +12,7 @@
 -- Later: (none)
 -- Events: listens On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, SETTINGS; fires (none)
 -- Standalone: no
--- Test: tests/fx/living_fx_test.lua
+-- Test: tests/fx/living_fx_test.lua, tests/fx/living_crossfade_test.lua
 -- From: new (living-themes)
 --
 -- Performance & safety contract:
@@ -177,6 +177,21 @@ end
 local function setVC(obj, r, g, b, a)
 	if obj and obj.SetVertexColor then obj:SetVertexColor(r, g, b, a) end
 end
+
+-- (2.9.1, the maintainer: "the animated bits at top seem low fps") a 4x4 flipbook draws frame f on one texture and
+-- frame f + 1 on a twin over it, crossfaded by x (0..1, the time between the two frames), so the picture flows at the
+-- game's frame rate while the motion keeps the flipbook's speed. The two alphas for a base alpha: ADD sums the two
+-- (base * (1 - x) and base * x); BLEND keeps what shows through constant (1 - (1 - a1)(1 - a2) = base), which with
+-- the twin on top weights the frames base * (1 - x) and base * x too. No tables: two numbers back.
+local function crossfadeAlphas(base, x, additive)
+	local a2 = base * x
+	if additive then return base - a2, a2 end
+	if a2 >= 1 then return 0, a2 end
+	local a1 = 1 - (1 - base) / (1 - a2)
+	if a1 < 0 then a1 = 0 end
+	return a1, a2
+end
+M.CrossfadeAlphas = crossfadeAlphas
 
 local function safeSetClips(frame)
 	if frame and type(frame.SetClipsChildren) == "function" then
@@ -1303,42 +1318,100 @@ end
 local FlipbookProto = {}
 FlipbookProto.__index = FlipbookProto
 
+-- the twin texture over a flipbook's texture (frame f + 1 of the crossfade): same layer, box, blend and tint
+local function flipTwin(h, layer, sub)
+	local tex = h.tex
+	local parent = h.holder or h.host
+	local tw = parent:CreateTexture(nil, layer, nil, sub)
+	tw:SetAllPoints(tex)
+	tw:Hide()
+	h.tex2 = tw
+	return tw
+end
+
+local function flipHide(h)
+	h.tex:Hide()
+	if h.tex2 then h.tex2:Hide() end
+end
+
+-- shown at the frame it stands on (the next step sets the crossfade)
+local function flipShow(h)
+	setA(h.tex, h.alpha)
+	h.tex:Show()
+	if h.tex2 then
+		setA(h.tex2, 0)
+		h.tex2:Show()
+	end
+end
+
+-- back to frame 0 (and frame 1 on the twin, unseen)
+local function flipRewind(h)
+	local uv0 = SHEET_UV[0]
+	h.tex:SetTexCoord(uv0[1], uv0[2], uv0[3], uv0[4])
+	if h.tex2 then
+		local uv1 = SHEET_UV[1]
+		h.tex2:SetTexCoord(uv1[1], uv1[2], uv1[3], uv1[4])
+	end
+	h.lastFrame = 0
+end
+
 stepDispatch.flipbook = function(h, elapsed)
 	if not h.activeOn or not h.boundTex or not isVisible(h.holder or h.host) then
-		h.tex:Hide()
+		flipHide(h)
 		return false
 	end
 	if h.respectIntensity and isFlipbookBlocked() then
-		h.tex:Hide()
+		flipHide(h)
 		return false
 	end
 	h.elapsed = h.elapsed + elapsed
-	local frameIdx
+	local frames = h.frames
+	local pos, base, frameIdx, nextIdx
 	if h.loop then
-		frameIdx = floor(h.elapsed * h.fps) % h.frames
+		pos = h.elapsed * h.fps
+		base = h.alpha
+		frameIdx = floor(pos)
+		pos = pos - frameIdx
+		frameIdx = frameIdx % frames
+		nextIdx = (frameIdx + 1) % frames
 	else
 		if h.elapsed >= h.duration then
-			h.tex:Hide()
+			flipHide(h)
 			if h.onDone then pcall(h.onDone, h.host) end
 			return false
 		end
-		frameIdx = floor((h.elapsed / h.duration) * h.frames)
-		if frameIdx >= h.frames then frameIdx = h.frames - 1 end
+		-- a moment plays its frames once: the first at the start, the last at the end, crossfaded between
 		local u = h.elapsed / h.duration
-		local fade = u > 0.78 and ((1 - u) / 0.22) or 1
-		setA(h.tex, h.alpha * fade)
+		pos = u * (frames - 1)
+		frameIdx = floor(pos)
+		if frameIdx >= frames - 1 then frameIdx = frames - 1 pos = frameIdx end
+		pos = pos - frameIdx
+		nextIdx = frameIdx + 1
+		if nextIdx >= frames then nextIdx = frames - 1 end
+		base = h.alpha * (u > 0.78 and ((1 - u) / 0.22) or 1)
 	end
 	if frameIdx ~= h.lastFrame then
 		h.lastFrame = frameIdx
 		local uv = SHEET_UV[frameIdx] or SHEET_UV[0]
 		h.tex:SetTexCoord(uv[1], uv[2], uv[3], uv[4])
+		if h.tex2 then
+			local un = SHEET_UV[nextIdx] or uv
+			h.tex2:SetTexCoord(un[1], un[2], un[3], un[4])
+		end
+	end
+	if h.tex2 then
+		local a1, a2 = crossfadeAlphas(base, pos, h.additive)
+		setA(h.tex, a1)
+		setA(h.tex2, a2)
+	elseif not h.loop then
+		setA(h.tex, base)
 	end
 	return true
 end
 
 function FlipbookProto:Stop()
 	self.activeOn = false
-	self.tex:Hide()
+	flipHide(self)
 	deactivate(self)
 end
 
@@ -1369,10 +1442,14 @@ local function playMomentFlipbook(frame, slotKey, texPath, opts)
 			active = false,
 			activeIdx = 0,
 		}, FlipbookProto)
+		flipTwin(h, "BACKGROUND", opts.sublevel or 0)
 		frame[slotKey] = h
 	end
 	if h.boundTex ~= texPath then
-		safeSetTexture(h.tex, texPath, opts.blend or "ADD")
+		local blend = opts.blend or "ADD"
+		safeSetTexture(h.tex, texPath, blend)
+		safeSetTexture(h.tex2, texPath, blend)
+		h.additive = (blend == "ADD")
 		h.boundTex = texPath
 	end
 	local baseW = frameWidth(frame, 140)
@@ -1382,8 +1459,10 @@ local function playMomentFlipbook(frame, slotKey, texPath, opts)
 	if opts.color then
 		local r, g, b = tokenRGB(opts.color, 1, 1, 1)
 		setVC(h.tex, r, g, b, 1)
+		setVC(h.tex2, r, g, b, 1)
 	else
 		setVC(h.tex, 1, 1, 1, 1)
+		setVC(h.tex2, 1, 1, 1, 1)
 	end
 	local dur = tonumber(opts.duration) or 0.72
 	if dur <= 0.05 then dur = 0.05 end
@@ -1392,13 +1471,10 @@ local function playMomentFlipbook(frame, slotKey, texPath, opts)
 	h.frames = opts.frames or 16
 	h.alpha = opts.alpha or 0.92
 	h.elapsed = 0
-	h.lastFrame = 0
 	h.onDone = opts.onDone
 	h.activeOn = true
-	local uv0 = SHEET_UV[0]
-	h.tex:SetTexCoord(uv0[1], uv0[2], uv0[3], uv0[4])
-	setA(h.tex, h.alpha)
-	h.tex:Show()
+	flipRewind(h)
+	flipShow(h)
 	activate(h)
 	return h
 end
@@ -3093,12 +3169,18 @@ local function makeSpot(sp)
 	sp.tex:Hide()
 	sp.skip = { [sp.tex] = true }
 	sp.pockets = {}
+	sp.pocketTwins = {} -- (2.9.1) frame f + 1 over each pocket, crossfaded (see crossfadeAlphas)
 	for i = 1, (o.pockets or 0) do
 		local p = host:CreateTexture(nil, layer, nil, math.min(7, sub))
 		p:SetSize(POCKET, POCKET)
 		p:Hide()
 		sp.pockets[i] = p
 		sp.skip[p] = true
+		local q = host:CreateTexture(nil, layer, nil, math.min(7, sub))
+		q:SetAllPoints(p)
+		q:Hide()
+		sp.pocketTwins[i] = q
+		sp.skip[q] = true
 	end
 	-- (2.9.0 polish) Smooth top & bottom fade scrims so painted header art integrates cleanly with
 	-- the solid status bar strip and blends softly into the page below (no hard square seams).
@@ -3211,16 +3293,24 @@ paintSpots = function(h)
 			setVC(tex, 1, 1, 1, 1)
 			setA(tex, light and (o.lightAlpha or 0.72) or (o.alpha or 0.92))
 			local fx = type(def.fxSheet) == "string" and def.fxSheet ~= "" and (SKIN_DIR .. def.fxSheet) or nil
-			for _, p in ipairs(sp.pockets) do
-				if fx and p.boundTex ~= fx then
+			sp.pocketA = light and 0.60 or 0.80
+			sp.pocketAdd = not light
+			for i, p in ipairs(sp.pockets) do
+				local q = sp.pocketTwins[i]
+				if fx and (p.boundTex ~= fx or p.light ~= light) then
 					safeSetTexture(p, fx, light and "BLEND" or "ADD")
-					p.boundTex = fx
+					safeSetTexture(q, fx, light and "BLEND" or "ADD")
+					p.boundTex, p.light = fx, light
 				end
-				setA(p, light and 0.60 or 0.80)
+				setA(p, sp.pocketA)
+				setA(q, 0)
 			end
 			layoutSpot(sp)
 			tex:SetShown(sp.bandOk == true)
-			for _, p in ipairs(sp.pockets) do p:SetShown(fx ~= nil and sp.bandOk == true) end
+			for i, p in ipairs(sp.pockets) do
+				p:SetShown(fx ~= nil and sp.bandOk == true)
+				sp.pocketTwins[i]:SetShown(fx ~= nil and sp.bandOk == true)
+			end
 			if sp.fadeTop then
 				local topRole = (o.band == "bottom") and "panel" or "nightTop"
 				local tr, tg, tb = tokenRGB(topRole, 0.08, 0.07, 0.16)
@@ -3235,7 +3325,10 @@ paintSpots = function(h)
 			end
 		elseif sp.tex then
 			sp.tex:Hide()
-			for _, p in ipairs(sp.pockets) do p:Hide() end
+			for i, p in ipairs(sp.pockets) do
+				p:Hide()
+				sp.pocketTwins[i]:Hide()
+			end
 			if sp.fadeTop then sp.fadeTop:Hide() end
 			if sp.fadeBot then sp.fadeBot:Hide() end
 		end
@@ -3244,20 +3337,37 @@ paintSpots = function(h)
 end
 
 -- the pockets' frame: animated at the Intensity's speed, a still frame when nothing may move (t = nil); every half
--- second the band spots are laid out again (a list that grows or shrinks moves the empty space)
+-- second the band spots are laid out again (a list that grows or shrinks moves the empty space).
+-- (2.9.1) Each pocket crossfades frame f into f + 1 on its twin at every game frame, so the 16 painted frames flow
+-- instead of swapping 7 to 13 times a second; the speed of the motion is the same. Still: frame 5, twin unseen.
 paintPockets = function(h, t)
 	if not h.on then return end
 	local db = W.db
 	local fps = FLIP_FPS[type(db) == "table" and db.particleIntensity or "medium"] or 10
-	local f = t and (floor(t * fps) % 16) or 5
+	local f, x = 5, 0
+	if t then
+		local pos = t * fps
+		f = floor(pos)
+		x = pos - f
+		f = f % 16
+	end
 	local uv = SHEET_UV[f]
 	for i = 1, #spotList do
 		local sp = spotList[i]
 		if sp.pockets then
+			local twins = sp.pocketTwins
+			local a1, a2 = crossfadeAlphas(sp.pocketA or 0.80, x, sp.pocketAdd ~= false)
 			for j, p in ipairs(sp.pockets) do
 				local fj = t and ((f + j * 5) % 16) or f
 				local u = SHEET_UV[fj] or uv
 				p:SetTexCoord(u[1], u[2], u[3], u[4])
+				setA(p, a1)
+				local q = twins and twins[j]
+				if q then
+					local un = SHEET_UV[(fj + 1) % 16] or u
+					q:SetTexCoord(un[1], un[2], un[3], un[4])
+					setA(q, a2)
+				end
 			end
 		end
 	end
@@ -3269,7 +3379,10 @@ paintPockets = function(h, t)
 			if sp.tex and sp.opts.band and isVisible(sp.host) then
 				layoutSpot(sp)
 				sp.tex:SetShown(sp.bandOk == true)
-				for _, p in ipairs(sp.pockets) do p:SetShown(p.boundTex ~= nil and sp.bandOk == true) end
+				for j, p in ipairs(sp.pockets) do
+					p:SetShown(p.boundTex ~= nil and sp.bandOk == true)
+					sp.pocketTwins[j]:SetShown(p.boundTex ~= nil and sp.bandOk == true)
+				end
 				if sp.fadeTop then sp.fadeTop:SetShown(sp.bandOk == true) end
 				if sp.fadeBot then sp.fadeBot:SetShown(sp.bandOk == true) end
 			end
@@ -3326,24 +3439,23 @@ function FlipbookProto:SetSkin(skinId, opts)
 	local texPath = opts.tex or resolveFlipbookTex(skinId)
 	if not texPath then
 		self.boundTex = nil
-		self.tex:Hide()
+		flipHide(self)
 		deactivate(self)
 		return
 	end
 	if self.boundTex ~= texPath then
-		safeSetTexture(self.tex, texPath, opts.blend or self.blend or "ADD")
+		local blend = opts.blend or self.blend or "ADD"
+		safeSetTexture(self.tex, texPath, blend)
+		if self.tex2 then safeSetTexture(self.tex2, texPath, blend) end
+		self.additive = (blend == "ADD")
 		self.boundTex = texPath
-		self.lastFrame = -1
-		local uv0 = SHEET_UV[0]
-		self.tex:SetTexCoord(uv0[1], uv0[2], uv0[3], uv0[4])
-		self.lastFrame = 0
+		flipRewind(self)
 	end
 	if self.activeOn and not (self.respectIntensity and isFlipbookBlocked()) and not blocked() and isVisible(self.holder or self.host) then
-		setA(self.tex, self.alpha)
-		self.tex:Show()
+		flipShow(self)
 		activate(self)
 	else
-		self.tex:Hide()
+		flipHide(self)
 		deactivate(self)
 	end
 end
@@ -3351,13 +3463,12 @@ end
 function FlipbookProto:Start()
 	self.activeOn = true
 	if not self.boundTex or blocked() or (self.respectIntensity and isFlipbookBlocked()) then
-		self.tex:Hide()
+		flipHide(self)
 		deactivate(self)
 		return
 	end
 	if isVisible(self.holder or self.host) then
-		setA(self.tex, self.alpha)
-		self.tex:Show()
+		flipShow(self)
 		activate(self)
 	end
 end
@@ -3369,27 +3480,25 @@ function FlipbookProto:Refresh()
 		return
 	end
 	if not self.activeOn or not self.boundTex or blocked() or (self.respectIntensity and isFlipbookBlocked()) then
-		self.tex:Hide()
+		flipHide(self)
 		deactivate(self)
 	elseif isVisible(self.holder or self.host) then
-		setA(self.tex, self.alpha)
-		self.tex:Show()
+		flipShow(self)
 		activate(self)
 	end
 end
 
 function FlipbookProto:onHostShow()
 	if self.activeOn and self.boundTex and not blocked() and not (self.respectIntensity and isFlipbookBlocked()) then
-		setA(self.tex, self.alpha)
-		self.tex:Show()
+		flipShow(self)
 		activate(self)
 	else
-		self.tex:Hide()
+		flipHide(self)
 	end
 end
 
 function FlipbookProto:onHostHide()
-	self.tex:Hide()
+	flipHide(self)
 end
 
 function M.AttachFlipbook(frame, opts)
@@ -3435,6 +3544,7 @@ function M.AttachFlipbook(frame, opts)
 		active = false,
 		activeIdx = 0,
 	}, FlipbookProto)
+	flipTwin(h, "BACKGROUND", opts.sublevel or -3)
 	hookHostVisibility(h, holder)
 
 	frame.wuberFlipbook = h
@@ -3453,6 +3563,7 @@ function M.StopAll()
 		if h then
 			if (h.kind == "flash" or h.kind == "ring" or h.kind == "shine" or h.kind == "flipbook") and h.tex then
 				h.tex:Hide()
+				if h.tex2 then h.tex2:Hide() end
 			end
 			h.active = false
 			h.activeIdx = 0
@@ -3482,7 +3593,7 @@ function M.StopAll()
 		elseif h.kind == "border" then
 			borderStill(h)
 		elseif h.kind == "flipbook" then
-			h.tex:Hide()
+			flipHide(h)
 		elseif h.kind == "tabUnderline" then
 			h.curX = h.targetX
 			h.curW = h.targetW
