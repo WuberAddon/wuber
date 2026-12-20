@@ -1558,7 +1558,14 @@ function UI.Show(screen, arg, passive)
 	end
 	-- a tab's name ("drive", "Drive") opens the window on that tab
 	if low ~= "book" and low ~= "place" and not isKnownScreen(screen) and screen ~= "confirm" then
-		if not ui.winBuilt then buildWindow() end
+		if not ui.winBuilt then
+			local foundPending
+			for _, pt in ipairs(ui.pendingTabs) do
+				if pt.name:lower() == low then foundPending = pt.name break end
+			end
+			if foundPending and not tabShown(foundPending) then return false end
+			buildWindow()
+		end
 		local target, hidden
 		for _, tab in ipairs(ui.tabs) do
 			if tab.name:lower() == screen:lower() then

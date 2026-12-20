@@ -596,6 +596,7 @@ function LP.SetSkin(handle, skinId)
 		return key
 	end
 	local key = LP.ResolveProfile(skinId or getActiveSkinId())
+	if layerCount == 0 then return key end
 	local prof = PROFILES[key] or PROFILES.arcane
 	local cb = isColorblind()
 	for i = 1, layerCount do
@@ -779,6 +780,7 @@ function LP.Detach(handle)
 end
 
 function LP.Refresh()
+	if layerCount == 0 then return end
 	local key = LP.ResolveProfile(getActiveSkinId())
 	local prof = PROFILES[key] or PROFILES.arcane
 	local cb = isColorblind()
@@ -799,6 +801,7 @@ function LP.Refresh()
 end
 
 function LP.StopAll()
+	if layerCount == 0 and not driverShown then return end
 	for i = 1, layerCount do
 		hideLayerParticles(layers[i])
 		layers[i].burstCount = 0

@@ -656,8 +656,13 @@ test("ui.window: login keeps secure frames and minimap active while deferring wi
 	local S = W.Theme and W.Theme.Skins
 	eq(next(S.MAP), nil, "no living skin palette built on classic login")
 	eq(#S.PENDING, 9, "9 lazy skin entries pending")
-	eq(W.FX.Motion.Stats().registered, 0, "FX.Motion has 0 registered handles at login")
-	eq(W.LivingParticles.Stats().layers, 0, "FX.Particles has 0 layers at login")
+	local mStats = W.FX.Motion.Stats()
+	eq(mStats.registered, 0, "FX.Motion has 0 registered handles at login")
+	eq(mStats.driverShown, false, "FX.Motion driver hidden at login")
+	local lpStats = W.LivingParticles.Stats()
+	eq(lpStats.layers, 0, "FX.Particles has 0 layers at login")
+	eq(lpStats.pooled, 0, "FX.Particles has 0 pooled textures at login")
+	eq(lpStats.driverRunning, false, "FX.Particles driver stopped at login")
 	-- 3. UI.* and WuberAPI.* calls before first open are nil-safe and do not build the window
 	eq(UI.IsShown(), false, "UI.IsShown false before open")
 	UI.Toggle(false)
@@ -673,7 +678,10 @@ test("ui.window: login keeps secure frames and minimap active while deferring wi
 	eq(UI.GetTab("Ride"), nil, "UI.GetTab nil before open")
 	eq(UI.TabsHidden(), false, "UI.TabsHidden nil-safe before open")
 	ok(type(r.env.WuberAPI.Drivers()) == "table", "WuberAPI.Drivers works before open")
+	ok(type(r.env.WuberAPI.IsOnNetwork()) == "boolean", "WuberAPI.IsOnNetwork works before open")
 	eq(r.env.WuberAPI.Driving(), nil, "WuberAPI.Driving works before open")
+	W.db.advanced = false
+	eq(UI.Show("drive"), false, "Show('drive') returns false in Simple mode without building interior")
 	ok(not ui.winBuilt, "nil-safe calls before first open did not build window interior")
 	-- 4. First UI.Toggle(true) builds the window cleanly and opens on Home
 	UI.Toggle(true)
