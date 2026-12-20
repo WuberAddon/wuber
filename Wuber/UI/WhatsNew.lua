@@ -350,7 +350,7 @@ local function frameRect(f)
 end
 
 -- Wuber's own top-level windows that can be up with the card; it keeps K.GAP clear of every one that shows
-local WINDOWS = { "WuberFrame", "WuberDriveButton", "WuberDriveMini", "WuberInFlight", "WuberWeeklyCard", -- (2.6.0) and the weekly recap card (UI.Weekly)
+local WINDOWS = { "WuberFrame", "WuberDriveButton", "WuberDriveMini", "WuberInFlight", "WuberWeeklyCard", "WuberHourCard", -- (2.6.0) weekly recap; (2.9.1) WUBER HOUR pop-up
 	"DaylightUIPartyHeader" } -- (break test) and Daylight UI's party frames (the maintainer always plays with Daylight UI)
 
 local function shownRects(skip)
