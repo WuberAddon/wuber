@@ -552,7 +552,17 @@ function Mod.heardBaller(addr, name, key, fields)
 	if not id then return false end
 	local flag = type(fields) == "table" and str(fields[2]) or nil
 	if flag ~= "0" and flag ~= "1" and flag ~= "2" and flag ~= "3" and flag ~= "4" then return false end
-	local secs = tonumber(type(fields) == "table" and str(fields[3]) or "")
+	local raw3 = type(fields) == "table" and str(fields[3]) or nil
+	local raw4 = type(fields) == "table" and str(fields[4]) or nil
+	local whTipStr = tostring(W.BALLER_HOUR_TIP or 25000)
+	local tipArg = nil
+	if flag == "1" and raw3 == whTipStr then
+		tipArg = raw3
+		raw3 = nil
+	elseif (flag == "1" or flag == "2") and raw4 == whTipStr then
+		tipArg = raw4
+	end
+	local secs = tonumber(raw3 or "")
 	if secs and secs ~= secs then secs = nil end -- (not a number)
 	if secs then secs = math.max(0, math.min(W.BALLER_SHADES_SECS or 259200, math.floor(secs))) end
 	local mark, untilAt = flag, nil
@@ -576,9 +586,7 @@ function Mod.heardBaller(addr, name, key, fields)
 	if flag == "3" or flag == "4" then return true end -- shades only: the driver's row is not touched
 	local qMod = type(W.Mod) == "function" and W.Mod("Drive.Queue") or nil
 	if type(qMod) == "table" and type(qMod.heardBaller) == "function" then
-		local whTipStr = tostring(W.BALLER_HOUR_TIP or 25000)
-		local arg4 = type(fields) == "table" and (str(fields[4]) or (flag == "1" and str(fields[3]) == whTipStr and whTipStr or nil)) or nil
-		qMod.heardBaller(addr, name, key, id, flag, arg4)
+		qMod.heardBaller(addr, name, key, id, flag, tipArg)
 	end
 	return true
 end

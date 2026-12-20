@@ -672,7 +672,14 @@ end
 
 function DR.WuberHourSetAuto(on)
 	local ch = DR.char()
-	if type(ch) == "table" then ch.wuberHourAuto = on and true or false end
+	local want = on and true or false
+	if type(ch) == "table" then
+		ch.wuberHourAuto = want
+		if want then
+			local day = type(W.RealmDay) == "function" and W.RealmDay() or nil
+			if day ~= nil and ch.wuberHourSkipDay == day then ch.wuberHourSkipDay = 0 end
+		end
+	end
 	W.Fire("SETTINGS", "wuberHourAuto")
 	notifyWuberHourChange()
 	return ch and ch.wuberHourAuto == true or false
