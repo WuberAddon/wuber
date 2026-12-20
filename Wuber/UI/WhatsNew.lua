@@ -173,6 +173,12 @@ notes["2.9.0"] = {
 	W.L["Pick your window size, request a summon on the first click, and enjoy Wuber Eats upgrades. Wuber learns your realm type."],
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
+notes["2.9.1"] = {
+	title = W.L["What's new in Wuber 2.9.1"],
+	W.L["WUBER HOUR (4:20pm-5:20pm realm time): 67s fare cap, half-price 2g 50s BALLER tip, top-of-list placement, and new badges."],
+	W.L["Smoother Living Themes with Glass transparency, Take turns for multi-Warlock crews, first-click Request polish, and faster login."],
+	W.L["Exit the game completely and start it again once: this update adds new files."],
+}
 end)
 
 local K = { MAXSAVED = 10 * 365 * 86400, W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }

@@ -5004,6 +5004,10 @@ L["Take a ride during WUBER HOUR."] = "Prends un trajet pendant WUBER HOUR."
 L["WUBER HOUR Driver"] = "Chauffeur WUBER HOUR"
 L["Complete a summon during WUBER HOUR while opted in."] = "Effectue une invocation inscrit pendant WUBER HOUR."
 
+L["What's new in Wuber 2.9.1"] = "Nouveautés de Wuber 2.9.1"
+L["WUBER HOUR (4:20pm-5:20pm realm time): 67s fare cap, half-price 2g 50s BALLER tip, top-of-list placement, and new badges."] = "WUBER HOUR (16h20-17h20 heure du royaume) : plafond à 67pa, pourboire BALLER à moitié prix (2po 50pa), en haut de la liste et nouveaux badges."
+L["Smoother Living Themes with Glass transparency, Take turns for multi-Warlock crews, first-click Request polish, and faster login."] = "Thèmes vivants plus fluides avec transparence Verre, À tour de rôle pour les équipes de démonistes, clic de demande peaufiné et connexion plus rapide."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper est installé, mais n'a pas encore de liste de chauffeurs pour ce personnage."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Ouvrez-le depuis son icône près de l'horloge, cochez ce personnage, puis tapez /reload."
