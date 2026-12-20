@@ -35,6 +35,7 @@ end]],
 local function tabButton(name)
 	local b = CreateFrame("Button", nil, ui.tabbar)
 	b:SetSize(WIN_W / 3, HEAD.bar)
+	b:SetPoint("BOTTOMLEFT", ui.tabbar, "BOTTOMLEFT", 0, 0)
 	b:RegisterForClicks("LeftButtonUp")
 	b.tabName = name
 	b.glyph = T.Icon(b, TAB_GLYPH[name] or "circle", HEAD.glyph, "offText", "ARTWORK")
@@ -109,15 +110,18 @@ end]] },
 		why = "BRIEF20 B1: the top nav before its fix (one fill per tab, its style and alpha changed on every tab change)",
 		fixed = [[
 	safeScript(win, "OnShow", function()
+		if not ui.winBuilt then buildWindow() end
 		-- (2.3.2 C1) the first-show text refresh used to be a HookScript, which this SetScript dropped
 		pcall(onShowRefresh)
 		pcall(syncTabs)
 		pcall(paintTabs) -- the lit tab at open, whatever changed while shut
+		if syncDriveTabMark then pcall(syncDriveTabMark) end
 		ui.dirty = true
 		UI.FlashMinimap(false)
 		-- the Fold: this page's width at once (no tween while the window zooms in)]],
 		old = [[
 	safeScript(win, "OnShow", function()
+		if not ui.winBuilt then buildWindow() end
 		-- (2.3.2 C1) the first-show text refresh used to be a HookScript, which this SetScript dropped
 		pcall(onShowRefresh)
 		pcall(syncTabs)

@@ -124,6 +124,16 @@ local function ensureScreen(name)
 	local built = fn(ride)
 	if built then
 		screens[name] = built
+		if name == "home" and ui.pendingSearch then
+			local ps = ui.pendingSearch
+			ui.pendingSearch = nil
+			local e = built.search and built.search.edit
+			if e then
+				e:SetText(ps.text)
+				e:ClearFocus()
+				if built.search.Hint then built.search.Hint() end
+			end
+		end
 		if built.frame and ui.screen ~= name then built.frame:Hide() end
 	end
 	return rawget(screens, name)
@@ -646,6 +656,7 @@ end
 local function tabButton(name)
 	local b = CreateFrame("Button", nil, ui.tabbar)
 	b:SetSize(WIN_W / 3, HEAD.bar)
+	b:SetPoint("BOTTOMLEFT", ui.tabbar, "BOTTOMLEFT", 0, 0)
 	b:RegisterForClicks("LeftButtonUp")
 	b.tabName = name
 	b.glyph = T.Icon(b, TAB_GLYPH[name] or "circle", HEAD.glyph, "offText", "ARTWORK")
@@ -829,12 +840,25 @@ function UI.GetTab(name)
 	return nil
 end
 
+local buildWindow
+
+function UI.EnsureTab(name)
+	name = S(name)
+	if not name then return nil end
+	if not ui.winBuilt then buildWindow() end
+	for _, tab in ipairs(ui.tabs) do
+		if tab.name == name then
+			ensureTabBuilt(tab)
+			return tab.body
+		end
+	end
+	return nil
+end
+
 -- The rider asked for another page: the card is put away (it must never stand in the way of one).
 local function dropThanks()
 	if type(W.Heard) == "table" and W.Heard.DropCard then call(W.Heard.DropCard) end
 end
-
-local buildWindow
 
 function UI.SelectTab(name)
 	if not ui.winBuilt then buildWindow() end
@@ -1350,9 +1374,6 @@ buildWindow = function()
 	ui.splash = PhoneMod.buildSplash(win)
 	ui.splash:SetFrameLevel(win:GetFrameLevel() + HEAD.splash) -- over the header's buttons too
 	-- Settings is built the first time the window opens (onShowRefresh above), not at login; BuildSettings does nothing once the panel exists
-	-- the one hook Settings makes (its search lets go of the keyboard when a tab is chosen) is made when tabs exist
-	local findMod = W.Mod and W.Mod("UI.Settings.Find")
-	if findMod and findMod.hookTabs then W.Safe("settings hook", findMod.hookTabs) end
 
 	goTo(wantedScreen(), nil, true)
 	return win
@@ -1661,12 +1682,16 @@ function UI.IsShown() return ui.win ~= nil and ui.win:IsShown() end
 -- place into the text.
 function UI.SetSearch(text, plain)
 	text = S(text) or ""
-	local home = rawget(screens, "home")
+	local home = ui.winBuilt and screens.home or rawget(screens, "home")
+	if home and home.empty then home.empty.moreOpen = false end
 	local e = home and home.search and home.search.edit
 	if e then
+		ui.pendingSearch = nil
 		e:SetText(text)
 		e:ClearFocus()
 		home.search.Hint()
+	else
+		ui.pendingSearch = { text = text, plain = plain }
 	end
 	CardsMod.applySearch(text, true, plain)
 	return ui.filter
@@ -1796,6 +1821,9 @@ W.OnLogin(function()
 	W.Safe("scale", UI.MigrateScale)
 	buildSecure()
 	createWindowShell()
+	-- the one hook Settings makes (its search lets go of the keyboard when a tab is chosen) hooks W.UI.SelectTab once at login
+	local findMod = W.Mod and W.Mod("UI.Settings.Find")
+	if findMod and findMod.hookTabs then W.Safe("settings hook", findMod.hookTabs) end
 	-- (round 12, item 8) the window has its size from login, not from its first open (the author's 4K
 	-- test read 1.00 before the first open, then saw 1.15)
 	if not KitMod.inCombat() then

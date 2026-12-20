@@ -4,7 +4,8 @@
 --   WuberEatsAdvertButton (which = "eats"), over the Mage's "Advertise deliveries" pill (W.Eats, guarded: made only when
 --   Wuber Eats is built in, never shown in combat; the line is set only in the click itself from Eats.AdvertPlan).
 -- API: UI.SyncSecure, UI.ArmPlaceRequest, UI.RequestButtonState, UI.RequestButtonLine, UI.RequestMissed
--- Internals: BLOCK_TEXT, buildSecure, combatRequest, doCancel, hideOverlays, requestBlock, requestMacro, settleLater
+-- Internals: BLOCK_TEXT, buildSecure, combatRequest, doCancel, hideOverlays, requestBlock, requestMacro, settleLater,
+--   animHolds, mouseFoci, frameLabel, clickBlocker
 --   (an overlay whose pill moved looks again every 0.1 s for half a second, so it follows a rising sheet)
 -- Uses: UI.Kit
 -- Later: UI.Share (Target, Macro, Shared: the share pill under WuberShareButton), UI.Rider.HeardRows (UI.HeardBlock.Target, Key: the Whisper pill under WuberHeardButton), Net.Heard (W.Heard.Whisper, Whispered)
@@ -222,12 +223,39 @@ local function isDescendant(frame, ancestor)
 	return false
 end
 
+-- (prep-242 r3 H) a pill that moves on its own (the shift card's sheet rises for 0.32 s, UI.Driver.Sheets) leaves no
+-- call behind it: the overlay docked at the first place it saw (off the screen's foot) and stayed there until the
+-- next 1 s refresh. So for half a second after its place last changed the overlay looks again every 0.1 s
+-- (a sheet may start to move a frame after it opens), until the pill holds still.
+local SETTLE = 0.5
+local settling = false
+local function settleLater()
+	if settling or type(W.After) ~= "function" then return end
+	settling = true
+	W.After(0.1, function()
+		settling = false
+		if UI.SyncSecure then UI.SyncSecure() end
+	end)
+end
+
+-- Whether the window's animation (ui.animUntil) keeps an overlay off its pill now. (2.9.1) Not the Request overlay out of
+-- combat: Confirm's card slides up for 0.3 s as it opens (A.SlideUp), and a click in that time fell on the pill ("One
+-- moment - click Request again"). It docks on the moving pill and looks again every 0.1 s (settleLater) until it holds still.
+local function animHolds(which)
+	if now() >= (N(ui.animUntil) or 0) then return false end
+	if which == "request" and not inCombat() then
+		settleLater()
+		return false
+	end
+	return true
+end
+
 local function armedPlaceTarget()
 	local ap = ui.armedPlace
 	if not (ap and ap.button and ap.place and ap.button:IsVisible() and not ap.button.inactive) then return nil end
 	local win = ui.win
 	if isDescendant(ap.button, win) then
-		if not (win and win:IsShown()) or ui.moving or ui.splashing or ui.settingsOpen or ui.closing or now() < ui.animUntil then
+		if not (win and win:IsShown()) or ui.moving or ui.splashing or ui.settingsOpen or ui.closing or animHolds("request") then
 			return nil
 		end
 	end
@@ -238,7 +266,7 @@ end
 local function confirmActive()
 	local win = ui.win
 	return win and win:IsShown() and ui.tab == "Ride" and ui.screen == "confirm"
-		and not (ui.moving or ui.splashing or ui.settingsOpen or ui.closing or now() < ui.animUntil)
+		and not (ui.moving or ui.splashing or ui.settingsOpen or ui.closing or animHolds("request"))
 end
 
 local function activePlaceTarget()
@@ -292,7 +320,7 @@ local function overlayTarget(which)
 		return call(Ea.AdvertTarget)
 	end
 	if not (win and win:IsShown()) or ui.moving or ui.splashing or ui.settingsOpen or ui.closing then return nil end
-	if now() < ui.animUntil then return nil end
+	if animHolds(which) then return nil end
 	if which == "heard" then
 		-- the Whisper pill of a heard seller on Home (UI.HeardBlock): the one under the pointer, else the first
 		if ui.tab ~= "Ride" or ui.screen ~= "home" then return nil end
@@ -338,20 +366,7 @@ local function overlayTarget(which)
 	end
 end
 
--- (prep-242 r3 H) a pill that moves on its own (the shift card's sheet rises for 0.32 s, UI.Driver.Sheets) leaves no
--- call behind it: the overlay docked at the first place it saw (off the screen's foot) and stayed there until the
--- next 1 s refresh. So for half a second after its place last changed the overlay looks again every 0.1 s
--- (a sheet may start to move a frame after it opens), until the pill holds still.
-local SETTLE = 0.5
-local settling = false
-local function settleLater()
-	if settling or type(W.After) ~= "function" then return end
-	settling = true
-	W.After(0.1, function()
-		settling = false
-		if UI.SyncSecure then UI.SyncSecure() end
-	end)
-end
+-- (settleLater: above, before overlayTarget, which uses it)
 
 -- where an overlay lies: the pill's rect, the scale between them and UIParent's corner on the screen
 local function overlaySig(l, bt, w, h, s, ox, oy)
@@ -395,7 +410,7 @@ local function placeOverlay(b, pill)
 		b.sig = sig
 		b.movedAt = now()
 	end
-	if b.movedAt and now() - b.movedAt < SETTLE then settleLater() end
+	if (b.movedAt and now() - b.movedAt < SETTLE) or (b == secure.request and now() < (N(ui.animUntil) or 0)) then settleLater() end
 	b.pill = pill
 	if not b:IsShown() then b:Show() end
 end
@@ -856,6 +871,64 @@ local function holdReason()
 end
 
 -- UI.RequestButtonState() -> "ready" | "notbuilt" | "combat" | "notplaced", reason | "off", px | "covered", frame name
+-- (2.9.1) the frames the game says are under the pointer, top first (GetMouseFoci; the older GetMouseFocus: one), or nil
+local function mouseFoci()
+	if type(GetMouseFoci) == "function" then
+		local ok, list = pcall(GetMouseFoci)
+		if ok and type(list) == "table" then return list end
+	elseif type(GetMouseFocus) == "function" then
+		local ok, one = pcall(GetMouseFocus)
+		if ok and one ~= nil then return { one } end
+	end
+	return nil
+end
+
+-- a frame's name for /wuber status: its own, else its nearest named parent's and its kind ("WuberFrame > Button")
+local function frameLabel(f)
+	if type(f) ~= "table" then return "?" end
+	local okn, name = pcall(function() return f:GetName() end)
+	if okn and type(name) == "string" and name ~= "" then return name end
+	local okk, kind = pcall(function() return f:GetObjectType() end)
+	kind = (okk and type(kind) == "string") and kind or "Frame"
+	local at = type(f.GetParent) == "function" and f:GetParent() or nil
+	for _ = 1, 20 do
+		if not at then break end
+		local okp, pn = pcall(function() return at:GetName() end)
+		if okp and type(pn) == "string" and pn ~= "" then return pn .. " > " .. kind end
+		at = type(at.GetParent) == "function" and at:GetParent() or nil
+	end
+	return "unnamed " .. kind
+end
+
+-- (2.9.1) the frame that takes a click on the Request button instead of its overlay, or nil: the pointer is over the pill
+-- (or the overlay) and the top frame there is neither the overlay nor a part of it (another addon's frame, the pill itself)
+local function isMouseOverFrame(f)
+	if not f or type(f.IsMouseOver) ~= "function" then return false end
+	local ok, over = pcall(f.IsMouseOver, f)
+	return ok and W.Plain(over) == true
+end
+
+local function clickBlocker(b, pill, duringClick)
+	local foci = mouseFoci()
+	if not foci or foci[1] == nil then return nil end
+	if not duringClick then
+		local over = false
+		for _, f in ipairs(foci) do
+			if f == b or f == pill or isDescendant(f, pill) or isDescendant(f, b) then
+				over = true
+				break
+			end
+		end
+		if not over and (isMouseOverFrame(b) or isMouseOverFrame(pill)) then
+			over = true
+		end
+		if not over then return nil end
+	end
+	local top = foci[1]
+	if top == b or isDescendant(top, b) or top == UIParent or top == WorldFrame then return nil end
+	return top
+end
+
 function UI.RequestButtonState()
 	local b = secure.request
 	if not b then return "notbuilt" end
@@ -876,6 +949,9 @@ function UI.RequestButtonState()
 		local wl = math.max(N(win:GetFrameLevel()) or 0, N(pill:GetFrameLevel()) or 0)
 		if wl >= (N(b:GetFrameLevel()) or 0) then return "covered", (win.GetName and win:GetName()) or "WuberFrame" end
 	end
+	-- (2.9.1) the pointer is on the button and the game says another frame is on top there: name it
+	local blocker = clickBlocker(b, pill)
+	if blocker then return "covered", frameLabel(blocker) end
 	return "ready"
 end
 
@@ -906,7 +982,20 @@ end
 -- why it was missing is kept for /wuber status. The caller asks for the second click.
 function UI.RequestMissed()
 	local state, why = UI.RequestButtonState()
-	ui.requestMiss = { at = now(), why = state == "ready" and "late" or (why and (state .. " " .. tostring(why)) or state) }
+	local said = state == "ready" and "late" or (why and (state .. " " .. tostring(why)) or state)
+	-- (2.9.1) the frame the game had on top where the click fell (GetMouseFoci), when it was not the overlay: /wuber status
+	-- names the exact frame that took the click ("covered" names it already)
+	local b, pill = secure.request, requestPillShown()
+	local top = b and pill and state ~= "covered" and clickBlocker(b, pill, true) or nil
+	local topName = top and frameLabel(top) or nil
+	if topName then
+		if state == "ready" then
+			said = "covered " .. topName
+		else
+			said = said .. ", top: " .. topName
+		end
+	end
+	ui.requestMiss = { at = now(), why = said, top = topName or (state == "covered" and why or nil) }
 	W.Crumb("request missed " .. tostring(ui.requestMiss.why))
 	local win = ui.win
 	if ui.moving and win then

@@ -4983,6 +4983,11 @@ L["Pick your window size, request a summon on the first click, and enjoy Wuber E
 -- (2.9.1) Living Themes Glass slider
 L["Glass"] = "Glas"
 
+-- (2.9.1) Take turns
+L["Take turns"] = "Abwechseln"
+L["take turns soul shards summoner crew rotate most"] = "abwechseln seelensplitter beschwörer crew rotieren meisten"
+L["Off: the main Warlock summons until out of Soul Shards. On: the Warlock with the most Soul Shards summons next."] = "Aus: Der Haupt-Hexenmeister beschwört, bis keine Seelensplitter mehr da sind. An: Der Hexenmeister mit den meisten Seelensplittern beschwört als Nächstes."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper ist installiert, hat aber noch keine Fahrerliste für diesen Charakter."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Öffne ihn über sein Symbol neben der Uhr, hake diesen Charakter an und gib dann /reload ein."

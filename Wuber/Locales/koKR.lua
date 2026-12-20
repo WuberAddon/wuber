@@ -4982,6 +4982,11 @@ L["Pick your window size, request a summon on the first click, and enjoy Wuber E
 -- (2.9.1) Living Themes Glass slider
 L["Glass"] = "유리"
 
+-- (2.9.1) Take turns
+L["Take turns"] = "번갈아 소환"
+L["take turns soul shards summoner crew rotate most"] = "번갈아 영혼의 조각 소환사 크루 교대 가장 많은"
+L["Off: the main Warlock summons until out of Soul Shards. On: the Warlock with the most Soul Shards summons next."] = "끔: 주 흑마법사가 영혼의 조각이 떨어질 때까지 소환합니다. 켬: 영혼의 조각이 가장 많은 흑마법사가 다음에 소환합니다."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."

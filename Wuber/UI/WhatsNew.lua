@@ -438,7 +438,10 @@ local function hookFollow()
 		followHooked[win] = true
 		local function again() if card and card:IsShown() then W.Safe("whatsnew", place, card) end end
 		call(win.HookScript, win, "OnSizeChanged", again)
-		call(win.HookScript, win, "OnShow", again)
+		call(win.HookScript, win, "OnShow", function()
+			hookFollow()
+			again()
+		end)
 	end
 end
 

@@ -10,12 +10,15 @@
 --   DR.ClickersOfflineWire, DR.ClickersOfflineHeard (2.5.1: a crew window follows its captain's setting),
 --   DR.TakesNext, DR.TakeNextWire, DR.TakeNextHeard, DR.ClearTakeNext, DR.TakeNextKnown ("Take the next rider while one is on the way",
 --   for the summons of two Warlocks: a crew window follows its captain's setting),
+--   DR.TakesTurns, DR.TakeTurnsWire, DR.TakeTurnsHeard, DR.ClearTakeTurns, DR.TurnsByShards (2.9.1 "Take turns": the cast
+--   order by Soul Shards, CFG field 16),
 --   DR.SetOpen, DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
 --   DR.TeamShards, DR.ShardsChanged, DR.AdTargets, DR.NextAd, DR.MarkAdvert, DR.AdvertDue,
 --   DR.AdvertText, DR.CheckAdvert
--- Internals: myKey, o, AUTO_LINES, autoSeen, parkFrom, clickersOffline, onCallFrom, hasTwoCrew, crewOnCall, missingCrew
+-- Internals: myKey, o, AUTO_LINES, autoSeen, parkFrom, clickersOffline, onCallFrom, hasTwoCrew, crewOnCall, missingCrew,
+--   crewTurns, knownShards, turnsShared, byShards
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens On BAG_UPDATE_DELAYED, On PLAYER_FLAGS_CHANGED, On PLAYER_ENTERING_WORLD, Listen ADVERT; fires DRIVE_CREW, SETTINGS
@@ -560,6 +563,35 @@ function DR.ClearTakeNext()
 	for k in pairs(crewTold) do crewTold[k] = nil end
 end
 
+-- (2.9.1) "Take turns" (DR.Opt("takeTurns"), off by default): the crew's Warlocks summon by who has the most Soul Shards
+-- (DR.CastOrder), so the shards run down evenly. As "Take the next rider": in someone's crew the captain's word (CFG field
+-- 16, kept in memory; not heard, or an older Wuber: off), else my own setting. Every window of the crew sorts alike.
+local crewTurns = {} -- [captain key] = true: that captain's CFG said on
+
+function DR.TakesTurns()
+	if DR.IsCaptain() then return DR.Opt("takeTurns") == true end
+	local cap = DR.CaptainKey()
+	return cap ~= nil and crewTurns[cap] == true
+end
+
+function DR.TakeTurnsWire()
+	return DR.TakesTurns() and "1" or ""
+end
+
+-- A CFG's field 16 from a crew window (Drive.Team): counts only from my captain. "1" = on; "0", "" or absent = off.
+function DR.TakeTurnsHeard(key, v)
+	local cap = DR.CaptainKey()
+	if not key or key ~= cap or key == W.myKey then return end
+	local on = v == "1"
+	if (crewTurns[key] == true) == on then return end
+	crewTurns[key] = on or nil
+	DR.Changed()
+end
+
+function DR.ClearTakeTurns()
+	for k in pairs(crewTurns) do crewTurns[k] = nil end
+end
+
 -- Whether this window knows the crew's word on it: my own crew, or my captain's CFG was heard (DR.PortalWhy).
 function DR.TakeNextKnown()
 	return DR.IsCaptain() or crewTold[DR.CaptainKey() or ""] == true
@@ -758,7 +790,7 @@ function DR.RemoveSummoner(name)
 end
 
 local SHARED_CFG = { kickAfter = true, kickNow = true, whisperMode = true, maxGroup = true, raidsum = true, raidclick = true, showPass = true,
-	clickersOffline = true, crewOnCall = true, takeNextRider = true }
+	clickersOffline = true, crewOnCall = true, takeNextRider = true, takeTurns = true }
 
 -- One habit (W.db.drive.opts[key]), cleaned; the shared ones go to the crew.
 function DR.SetOpt(key, value)
@@ -796,8 +828,67 @@ local function atPlace(key, place)
 	return p == nil or W.SamePlace(p, place)
 end
 
+-- (2.9.1) Take turns: the Soul Shards a summoner is known to have: mine from the bags, a Wuber window's from its HI
+-- (DR.peers[k].shards), -1 when not known (a Warlock without Wuber, a window that never said).
+local function knownShards(k)
+	if k == myKey() then return tonumber(DR.Shards()) or -1 end
+	if not DR.SummonerHasApp(k) then return -1 end
+	local peer = DR.peers[k]
+	local s = peer and tonumber(peer.shards)
+	if s and s >= 0 then return s end
+	return -1
+end
+
+-- The first Wuber that sorts by shards (CFG field 16). An older crew Warlock would still put the main caster first,
+-- so then every window keeps that order: never two windows that each think it is the other's turn.
+-- (A window on the same version as this one runs this very code, also before the version number is raised.)
+local TURNS_VERSION = "2.9.1"
+local function turnsShared()
+	for key, peer in pairs(DR.peers) do
+		if key ~= myKey() and DR.units[key] and DR.TrustKey(key) and peerIsLock(key) and DR.SummonerHasApp(key) then
+			local v = str(peer.version or peer.ver)
+			if not (v and v:find("^%d") and (v == W.VERSION or (W.VerAtLeast and W.VerAtLeast(v, TURNS_VERSION)))) then return false end
+		end
+	end
+	return true
+end
+
+-- Whether this window sorts its cast order by shards now (DR.CastOrder).
+function DR.TurnsByShards()
+	return DR.TakesTurns() == true and turnsShared()
+end
+
+-- Sorts summoner keys by known shards, most first; not known (-1) after those with some and before those with none.
+-- Ties go the same way in every window: the chosen order, then the captain, then by key (never "me first").
+local function byShards(keys, chosen)
+	local idx, n = {}, {}
+	for i, k in ipairs(chosen or {}) do idx[k] = i end
+	for _, k in ipairs(keys) do n[k] = knownShards(k) end
+	local cap = DR.CaptainKey()
+	local function band(s)
+		if s > 0 then return 2 end
+		if s < 0 then return 1 end
+		return 0
+	end
+	table.sort(keys, function(a, b)
+		if a == b then return false end
+		local sa, sb = n[a], n[b]
+		local ba, bb = band(sa), band(sb)
+		if ba ~= bb then return ba > bb end
+		if sa ~= sb then return sa > sb end
+		local ia, ib = idx[a] or 99, idx[b] or 99
+		if ia ~= ib then return ia < ib end
+		if a == cap then return true end
+		if b == cap then return false end
+		return a < b
+	end)
+	return keys
+end
+
 -- The crew Warlocks in casting order: the chosen summoners in their order; else the
 -- main caster first, then the others by name. `place`: only those standing there (stations).
+-- (2.9.1) Take turns on (DR.TurnsByShards): either list sorted by known shards instead (byShards). Off (the default):
+-- the main caster keeps the first place, and the next one casts only when it cannot (no shard: DR.CanCast).
 function DR.CastOrder(place)
 	local keys = {}
 	local chosen = DR.Summoners()
@@ -807,12 +898,14 @@ function DR.CastOrder(place)
 				keys[#keys + 1] = k
 			end
 		end
+		if DR.TurnsByShards() then return byShards(keys, chosen) end
 		return keys
 	end
 	if DR.IsWarlock() and not DR.CantSummon(myKey()) and atPlace(myKey(), place) then keys[1] = myKey() end
 	for key in pairs(DR.peers) do
 		if DR.TrustKey(key) and DR.units[key] and peerIsLock(key) and not DR.CantSummon(key) and atPlace(key, place) then keys[#keys + 1] = key end
 	end
+	if DR.TurnsByShards() then return byShards(keys) end
 	local main = DR.MainCaster()
 	table.sort(keys, function(a, b)
 		if main then
@@ -905,7 +998,7 @@ function DR.MayCast()
 		return false, turnNow(order) or order[1]
 	end
 	local order = DR.CastOrder(place)
-	if not DR.MainCaster() then
+	if not DR.MainCaster() and not DR.TurnsByShards() then -- (2.9.1: taking turns, the turn goes by shards, not by who clicks)
 		-- whoever clicks first: only among the ticked summoners, when some are ticked and here
 		if #DR.Summoners() == 0 or #order == 0 then return true, myKey() end
 		for _, key in ipairs(order) do

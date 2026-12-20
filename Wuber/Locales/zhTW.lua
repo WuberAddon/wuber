@@ -4982,6 +4982,11 @@ L["Pick your window size, request a summon on the first click, and enjoy Wuber E
 -- (2.9.1) Living Themes Glass slider
 L["Glass"] = "玻璃"
 
+-- (2.9.1) Take turns
+L["Take turns"] = "輪流召喚"
+L["take turns soul shards summoner crew rotate most"] = "輪流 靈魂碎片 召喚者 團隊 輪換 最多"
+L["Off: the main Warlock summons until out of Soul Shards. On: the Warlock with the most Soul Shards summons next."] = "關：主術士持續召喚，直到靈魂碎片耗盡。開：由靈魂碎片最多的術士進行下一次召喚。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安裝，但還沒有此角色的司機清單。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "請透過時鐘旁的圖示開啟它，勾選此角色，然後輸入 /reload。"

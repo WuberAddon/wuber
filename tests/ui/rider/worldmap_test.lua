@@ -405,6 +405,8 @@ test("ui.rider.worldmap: inside the real Fold: ride and confirm unfold with the 
 	for k in pairs(Mod.cache.maps) do Mod.cache.maps[k] = nil end
 	Mod.cache.last = nil
 	W.db.coach = true
+	W.Mod("UI.Window").buildWindow()
+	local _ = UI.state.screens.confirm
 	local seen, homeMap = registerPages(r)
 	W.drivers["anita lift"] = { name = ANITA, key = "anita lift", dest = "Undercity", price = 5000, state = "open",
 		team = 3, service = "Anita's Portals", heard = r.env.GetTime(), mapID = 1454, x = 0.5, y = 0.5 }

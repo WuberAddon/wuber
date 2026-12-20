@@ -643,7 +643,10 @@ hookWin = function()
 	local win = ui.win
 	if type(win) == "table" and not winHooked[win] and type(win.HookScript) == "function" then
 		winHooked[win] = true
-		call(win.HookScript, win, "OnShow", onWinChange)
+		call(win.HookScript, win, "OnShow", function()
+			hookWin()
+			onWinChange()
+		end)
 		call(win.HookScript, win, "OnHide", onWinChange)
 		call(win.HookScript, win, "OnSizeChanged", onWinResize)
 	end

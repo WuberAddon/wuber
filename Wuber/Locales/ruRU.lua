@@ -5087,6 +5087,11 @@ L["Pick your window size, request a summon on the first click, and enjoy Wuber E
 -- (2.9.1) Living Themes Glass slider
 L["Glass"] = "Стекло"
 
+-- (2.9.1) Take turns
+L["Take turns"] = "По очереди"
+L["take turns soul shards summoner crew rotate most"] = "по очереди осколки души призыватель команда чередовать больше"
+L["Off: the main Warlock summons until out of Soul Shards. On: the Warlock with the most Soul Shards summons next."] = "Выкл.: главный чернокнижник призывает, пока не кончатся осколки души. Вкл.: следующим призывает чернокнижник с наибольшим числом осколков души."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Откройте его через значок у часов, отметьте этого персонажа, затем введите /reload."

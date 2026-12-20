@@ -661,7 +661,7 @@ local function maybeSize()
 	if not (win and win:IsShown()) then return end
 	-- (and never beside another card that came by itself: the What's new card, a tip, an offer; one card at a time)
 	local other = type(UI.OtherCardUp) == "function" and UI.OtherCardUp("WuberSizeCard") or nil
-	if ui.splashing or ui.coaching or other or rideActive() or not UI.MayOpen("size") then return sizeLater() end
+	if ui.splashing or ui.coaching or other or rideActive() or ui.screen == "thanks" or not UI.MayOpen("size") then return sizeLater() end
 	local f = ui.sizeCard or buildSize()
 	ui.sizeCard = f
 	f.picked = false
@@ -683,7 +683,7 @@ local function maybeSize()
 		end
 		-- (a ride, a fight, the first-open guide or another card that came by itself: it steps aside and comes back later)
 		local other = type(UI.OtherCardUp) == "function" and UI.OtherCardUp("WuberSizeCard") or nil
-		if rideActive() or KitMod.inCombat() or ui.coaching or other then
+		if rideActive() or ui.screen == "thanks" or KitMod.inCombat() or ui.coaching or other then
 			hideSize(false)
 			return sizeLater()
 		end

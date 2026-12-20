@@ -52,12 +52,10 @@ end)
 
 test("login lazy: seenBlock, custom tip picker, and driver queue rows stay unbuilt at login and build on demand", function()
 	local w, r, UI = login()
-	local homeEmpty = UI.state.screens.home.empty
-	local found = UI.state.screens.found
 	local D = r.W.Driver
-	ok(homeEmpty.seenBlock.built == nil and #homeEmpty.seenBlock.rows == 0, "seenBlock children are not built at login")
-	ok(found.pick.built == nil and #found.pick.keys == 0, "custom tip picker buttons are not built at login")
-	eq(#D.ui.console.rows, 0, "driver queue rows are not pre-built at login")
+	ok(rawget(UI.state.screens, "home") == nil, "home screen is not built at login")
+	ok(rawget(UI.state.screens, "found") == nil, "found screen is not built at login")
+	ok(D.ui == nil, "driver tab is not built at login")
 
 	-- Seen-today block builds on demand when empty Home has seen-today drivers
 	local nowT = r.env.time()
@@ -68,18 +66,20 @@ test("login lazy: seenBlock, custom tip picker, and driver queue rows stay unbui
 	UI.EndCoach()
 	w:advance(1)
 	UI.RefreshNow()
+	local homeEmpty = UI.state.screens.home.empty
 	ok(homeEmpty.seenBlock.built == true and #homeEmpty.seenBlock.rows == 3 and H.visible(homeEmpty.seenBlock), "seenBlock builds on demand when shown")
 	local rows = homeEmpty.seenBlock.rows
 	UI.RefreshNow()
 	ok(homeEmpty.seenBlock.rows == rows, "seenBlock is built only once")
 
 	-- Custom tip picker builds on demand when an arrived ride shows on Found
-	ok(found.pick.built == nil and #found.pick.keys == 0, "custom tip picker stays unbuilt while browsing Home")
+	ok(rawget(UI.state.screens, "found") == nil, "found screen stays unbuilt while browsing Home")
 	r.W.SetAdvanced(true)
 	r.W.ride = { id = 1, state = "arrived", driver = "Anita Lift", driverKey = "anita lift", dest = "Orgrimmar", price = 5000 }
 	r.W.db.tipPct = 0
 	UI.Show("found")
 	w:advance(2)
+	local found = UI.state.screens.found
 	ok(found.pick.built == true and #found.pick.keys == #UI.TIP_STOPS, "custom tip picker builds on demand for an arrived ride")
 	r:clickOn(found.tipKeys[4])
 	w:advance(1)
@@ -89,7 +89,7 @@ test("login lazy: seenBlock, custom tip picker, and driver queue rows stay unbui
 	local w2 = T.newWorld()
 	local d = T.driver(w2, T.ANITA)
 	T.settle(w2)
-	eq(#d.W.Driver.ui.console.rows, 0, "driver login also starts with 0 pre-built queue rows")
+	ok(d.W.Driver.ui == nil, "driver login also starts with Drive tab unbuilt")
 	local bob = { name = "Bob Stone", key = "bob stone", state = "lead", source = "whisper", at = 0, price = 5000, paid = 0 }
 	d.W.Drive.Sorted = function() return { bob } end
 	d.W.Drive.customers = { [bob.key] = bob }
@@ -103,10 +103,8 @@ end)
 
 test("login lazy: first build of seenBlock, custom tip picker, and driver queue rows succeeds in combat", function()
 	local w, r, UI = login()
-	local homeEmpty = UI.state.screens.home.empty
-	local found = UI.state.screens.found
-	ok(homeEmpty.seenBlock.built == nil and #homeEmpty.seenBlock.rows == 0, "seenBlock unbuilt before combat")
-	ok(found.pick.built == nil and #found.pick.keys == 0, "custom tip picker unbuilt before combat")
+	ok(rawget(UI.state.screens, "home") == nil, "home unbuilt before combat")
+	ok(rawget(UI.state.screens, "found") == nil, "found unbuilt before combat")
 
 	w:enterCombat(r)
 	eq(r.env.InCombatLockdown(), true, "rider is in combat")
@@ -120,15 +118,17 @@ test("login lazy: first build of seenBlock, custom tip picker, and driver queue 
 	UI.EndCoach()
 	w:advance(1)
 	UI.RefreshNow()
+	local homeEmpty = UI.state.screens.home.empty
 	ok(homeEmpty.seenBlock.built == true and #homeEmpty.seenBlock.rows == 3 and H.visible(homeEmpty.seenBlock), "seenBlock builds and shows cleanly in combat")
 
 	-- 2. First build of Custom tip picker during combat
-	ok(found.pick.built == nil and #found.pick.keys == 0, "custom tip picker still unbuilt before arrived ride in combat")
+	ok(rawget(UI.state.screens, "found") == nil, "found still unbuilt before arrived ride in combat")
 	r.W.SetAdvanced(true)
 	r.W.ride = { id = 1, state = "arrived", driver = "Anita Lift", driverKey = "anita lift", dest = "Orgrimmar", price = 5000 }
 	r.W.db.tipPct = 0
 	UI.Show("found")
 	w:advance(2)
+	local found = UI.state.screens.found
 	ok(found.pick.built == true and #found.pick.keys == #UI.TIP_STOPS, "custom tip picker builds cleanly in combat")
 	r:clickOn(found.tipKeys[4])
 	w:advance(1)
@@ -142,7 +142,7 @@ test("login lazy: first build of seenBlock, custom tip picker, and driver queue 
 	local w2 = T.newWorld()
 	local d = T.driver(w2, T.ANITA)
 	T.settle(w2)
-	eq(#d.W.Driver.ui.console.rows, 0, "driver queue rows unbuilt before combat")
+	ok(d.W.Driver.ui == nil, "driver tab unbuilt before combat")
 
 	w2:enterCombat(d)
 	eq(d.env.InCombatLockdown(), true, "driver is in combat")

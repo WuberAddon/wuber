@@ -4985,6 +4985,11 @@ L["Pick your window size, request a summon on the first click, and enjoy Wuber E
 -- (2.9.1) Living Themes Glass slider
 L["Glass"] = "Cristal"
 
+-- (2.9.1) Take turns
+L["Take turns"] = "Turnarse"
+L["take turns soul shards summoner crew rotate most"] = "turnarse fragmentos alma invocador equipo rotar mas"
+L["Off: the main Warlock summons until out of Soul Shards. On: the Warlock with the most Soul Shards summons next."] = "Desactivado: el brujo principal invoca hasta quedarse sin fragmentos de alma. Activado: el brujo con más fragmentos de alma invoca a continuación."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Ábrelo desde su ícono junto al reloj, marca este personaje y escribe /reload."
