@@ -6,7 +6,7 @@
 -- API: W.FX.Motion, M.AttachLiquid, M.AttachCTA, M.AttachPortalSwirl, M.AttachMaterial, M.AttachBorder,
 --   M.AttachFrame, M.AttachPhoneArt, M.AttachFlipbook, M.AttachTabUnderline, M.SpringIn, M.CountUp, M.RollCounter, M.Burst,
 --   M.PaidBurst, M.ReadyFlash, M.DriverAccept, M.AttachShimmer, M.Flash, M.StopAll, M.Refresh, M.Stats,
---   M.CellCoords, M.MATERIAL_MODES, M.GLASS_LAYER
+--   M.CellCoords, M.MATERIAL_MODES, M.GLASS_LAYER, M.GlassSurface
 -- Internals: (none)
 -- Uses: Theme.Tokens
 -- Later: (none)
@@ -2446,7 +2446,7 @@ function M.AttachMaterial(frame, opts)
 	local holder = CreateFrame("Frame", nil, frame)
 	holder:SetAllPoints(frame)
 	local baseLvl = type(frame.GetFrameLevel) == "function" and (frame:GetFrameLevel() or 1) or 1
-	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl) end
+	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl + 1) end
 	safeSetClips(holder)
 
 	local layers = {}
@@ -3205,6 +3205,7 @@ stepDispatch.phoneart = function(h, elapsed, t)
 	paintLivingEdge(h, phase)
 	paintSpotLayers(h, t)
 	paintPockets(h, t)
+	if h.glassOn and h.glassFrame then placeGlass(h) end
 	paintGlassLayers(h, t)
 	return true
 end
@@ -3272,6 +3273,7 @@ function PhoneArtProto:Stop()
 end
 
 function PhoneArtProto:onHostShow()
+	if self.glassOn and self.glassFrame then placeGlass(self) end
 	if self.on and not isLayersBlocked() then activate(self) else phoneArtStill(self) end
 end
 
@@ -3290,7 +3292,8 @@ function M.AttachPhoneArt(win, ph)
 	holder:SetAllPoints(win)
 	if type(holder.EnableMouse) == "function" then pcall(holder.EnableMouse, holder, false) end
 	local baseLvl = type(win.GetFrameLevel) == "function" and (win:GetFrameLevel() or 1) or 1
-	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl + 1) end
+	-- (2.9.1) strictly above glassFrame (base + 1) and below tab bodies (base + 3)
+	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl + 2) end
 
 	local function makeEdgeTex()
 		local t = holder:CreateTexture(nil, "BACKGROUND", nil, 0)
@@ -3799,15 +3802,18 @@ M.artSpots = spotList
 --   screen's inside (the window, between the status bar and the home strip) gets the skin's drifting material: a base
 --   of the look's own screen colours (light on Daylight Deluxe, dark on the dark skins) and its three material layers
 --   (MOD on the light skin, ADD on the dark ones) at a quiet strength, moving as the ArtSpot layers do (still under
---   Reduce Motion, Intensity Off, Effects Light and in combat). Its own frame sits at the window's level: over the
---   screen's fill, under every page (a level up), so it never covers a word. Nothing is made before Glass is first
---   shown; at 0 percent (or the default look) it is hidden.
+--   Reduce Motion, Intensity Off, Effects Light and in combat). Its own frame sits strictly above the window's opaque
+--   screen fill (winLvl + 1), strictly below the 2 px living inner edge (winLvl + 2) and every tab page (winLvl + 3),
+--   so it is never buried behind the screen fill and never covers a word. Nothing is made before Glass is first shown;
+--   at 0 percent (or the default look) it is hidden.
 ---------------------------------------------------------------------------
 
--- the layers' strength on the backdrop (times each layer's own alpha): quiet, so every word on a see-through card
--- keeps 4.5:1 (tests/theme/living_contrast_test.lua, Glass 0 and 40 percent)
+-- the layers' strength on the backdrop (times each layer's own alpha): clearly visible through Glass cards while
+-- every word keeps 4.5:1 (tests/theme/living_contrast_test.lua, Glass 0 and 40 percent)
 local GLASS_LAYER = { dark = 0.30, light = 0.55 }
 M.GLASS_LAYER = GLASS_LAYER
+
+local glassSurfaces = {}
 
 local function glassPercent()
 	if type(T.GlassPercent) == "function" then
@@ -3817,22 +3823,123 @@ local function glassPercent()
 	return 0
 end
 
+local function ensureSurfaceLayers(surf)
+	if surf.layers then return end
+	local host = surf.host
+	local sub0 = surf.sub
+	local topOff, botOff = surf.top, surf.bottom
+	if surf.wantBase then
+		local base = host:CreateTexture(nil, "BACKGROUND", nil, sub0)
+		if not pcall(base.SetColorTexture, base, 1, 1, 1, 1) then
+			base:SetTexture(T.MEDIA and (T.MEDIA .. "circle") or TEX.liquidBody)
+		end
+		base:SetPoint("TOPLEFT", host, "TOPLEFT", 0, topOff)
+		base:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, botOff)
+		base:Hide()
+		surf.base = base
+		if type(CreateColor) == "function" then
+			surf.c0, surf.c1 = CreateColor(0, 0, 0, 1), CreateColor(0, 0, 0, 1)
+		end
+		sub0 = sub0 + 1
+	end
+	local layers = {}
+	for k = 1, LAYER_COUNT do
+		local lt = host:CreateTexture(nil, "BACKGROUND", nil, sub0 + k - 1)
+		lt:SetPoint("TOPLEFT", host, "TOPLEFT", 0, topOff)
+		lt:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, botOff)
+		lt:Hide()
+		lt.wuberGlass = true -- (a drifting Glass layer: tests/theme/living_contrast_test.lua judges its worst moment)
+		layers[k] = lt
+	end
+	surf.layers = layers
+	surf.bound, surf.blend = {}, {}
+	host.wuberGlassSurface = surf
+end
+
+local function paintGlassSurfaces(def, g, light, layerDefs, mult, br, bg, bb, tr, tg, tb)
+	local show = def ~= nil and g > 0 and layerDefs ~= nil
+	for i = 1, #glassSurfaces do
+		local surf = glassSurfaces[i]
+		if show and surf.host then
+			ensureSurfaceLayers(surf)
+			surf.stillKey = nil
+			local smult = (light and surf.lightMult) or (not light and surf.darkMult) or mult
+			if surf.base then
+				applyGradV(surf.base, surf.c0, surf.c1, br, bg, bb, 1, tr, tg, tb, 1)
+				surf.base:Show()
+			end
+			for k = 1, LAYER_COUNT do
+				local lt, L = surf.layers[k], layerDefs[k]
+				if L and type(L.tex) == "string" and L.tex ~= "" then
+					local lpath = L.tex:find("\\") and L.tex or (SKIN_DIR .. L.tex)
+					local lblend = L.blend or (light and "MOD" or "ADD")
+					if surf.bound[k] ~= lpath or surf.blend[k] ~= lblend then
+						safeSetTexture(lt, lpath, lblend, "REPEAT", "REPEAT")
+						surf.bound[k], surf.blend[k] = lpath, lblend
+					end
+					lt:SetTexCoord(0, L.scaleU or 1, 0, L.scaleV or 1)
+					setVC(lt, 1, 1, 1, 1)
+					setA(lt, min(1, (L.alpha or 0.35) * smult))
+					lt:Show()
+				else
+					lt:Hide()
+				end
+			end
+			surf.on = true
+		elseif surf.layers then
+			surf.on = false
+			if surf.base then surf.base:Hide() end
+			for k = 1, LAYER_COUNT do
+				if surf.layers[k] then surf.layers[k]:Hide() end
+			end
+		end
+	end
+end
+
+-- Register a host frame whose own solid backing fill sits above win (e.g. Ride Home's sheet, Driver sub-screens)
+-- so the 3 drifting skin layers draw directly above that backing fill and directly below the host's cards.
+function M.GlassSurface(host, opts)
+	if not host then return nil end
+	if host.wuberGlassSurface then return host.wuberGlassSurface end
+	opts = opts or {}
+	local surf = {
+		host = host,
+		sub = tonumber(opts.sub) or 1,
+		top = tonumber(opts.top) or 0,
+		bottom = tonumber(opts.bottom) or 0,
+		wantBase = opts.base == true,
+		darkMult = tonumber(opts.darkMult),
+		lightMult = tonumber(opts.lightMult),
+		on = false,
+	}
+	glassSurfaces[#glassSurfaces + 1] = surf
+	host.wuberGlassSurface = surf
+	local hd = M.phoneArt
+	if hd and hd.on then
+		paintGlass(hd)
+		paintGlassLayers(hd, nil)
+	end
+	return surf
+end
+
 local function ensureGlass(h)
 	if h.glassFrame then return end
 	local win = h.host
 	local f = CreateFrame("Frame", nil, win)
 	f:SetAllPoints(win) -- (placeGlass: from the window's top down to its tab bar, once the bar is made)
 	if type(f.EnableMouse) == "function" then pcall(f.EnableMouse, f, false) end
+	-- (2.9.1) strictly above win (and its BACKGROUND -4 screen fill) and strictly below every tab body (win + 3)
 	local lvl = type(win.GetFrameLevel) == "function" and (win:GetFrameLevel() or 1) or 1
-	if type(f.SetFrameLevel) == "function" then f:SetFrameLevel(lvl) end
-	local base = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+	if type(f.SetFrameLevel) == "function" then f:SetFrameLevel(lvl + 1) end
+	safeSetClips(f)
+	local base = f:CreateTexture(nil, "BACKGROUND", nil, 0)
 	if not pcall(base.SetColorTexture, base, 1, 1, 1, 1) then
 		base:SetTexture(T.MEDIA and (T.MEDIA .. "circle") or TEX.liquidBody)
 	end
 	base:SetAllPoints(f)
 	local layers = {}
 	for k = 1, LAYER_COUNT do
-		local lt = f:CreateTexture(nil, "BACKGROUND", nil, -8 + k)
+		local lt = f:CreateTexture(nil, "BACKGROUND", nil, k)
 		lt:SetAllPoints(f)
 		lt:Hide()
 		lt.wuberGlass = true -- (a drifting Glass layer: tests/theme/living_contrast_test.lua judges its worst moment)
@@ -3844,18 +3951,32 @@ local function ensureGlass(h)
 	if type(CreateColor) == "function" then
 		h.glassC0, h.glassC1 = CreateColor(0, 0, 0, 1), CreateColor(0, 0, 0, 1)
 	end
+	local uiApi = W.UI
+	if type(uiApi) == "table" and type(uiApi.OnBarSync) == "function" and not h.glassBarHooked then
+		h.glassBarHooked = true
+		uiApi.OnBarSync(function()
+			if h.glassOn and h.glassFrame then
+				h.glassPlaced = nil
+				placeGlass(h)
+			end
+		end)
+	end
 end
 
 -- the backdrop runs from the window's top down to the tab bar's top (the bar is a solid strip of its own, and the
--- window's furniture keeps its place clear: tests/layout/engine.lua "chrome"); the whole window before the bar is made
+-- window's furniture keeps its place clear: tests/layout/engine.lua "chrome"); the whole window when the bar is away
 placeGlass = function(h)
 	local f, win = h.glassFrame, h.host
-	local ui = type(W.UI) == "table" and W.UI.state or nil
-	local bar = type(ui) == "table" and ui.tabbar or nil
-	if h.glassBar == bar and h.glassPlaced then return end
-	h.glassBar, h.glassPlaced = bar, true
+	local uiApi = type(W.UI) == "table" and W.UI or nil
+	local ui = uiApi and uiApi.state or nil
+	local bar = type(ui) == "table" and (ui.barClip or ui.tabbar) or nil
+	local barHidden = uiApi and type(uiApi.TabsHidden) == "function" and uiApi.TabsHidden() == true
+	local keyBar = bar
+	if barHidden then keyBar = false end
+	if h.glassBar == keyBar and h.glassPlaced then return end
+	h.glassBar, h.glassPlaced = keyBar, keyBar ~= nil
 	f:ClearAllPoints()
-	if bar then
+	if bar and not barHidden then
 		f:SetPoint("TOPLEFT", win, "TOPLEFT", 0, 0)
 		f:SetPoint("TOPRIGHT", win, "TOPRIGHT", 0, 0)
 		f:SetPoint("BOTTOM", bar, "TOP", 0, 0)
@@ -3871,9 +3992,13 @@ paintGlass = function(h)
 	if not def or g <= 0 then
 		h.glassOn = false
 		if h.glassFrame then h.glassFrame:Hide() end
+		paintGlassSurfaces(nil, 0, false, nil, 0)
 		return
 	end
 	ensureGlass(h)
+	local win = h.host
+	local lvl = type(win.GetFrameLevel) == "function" and (win:GetFrameLevel() or 1) or 1
+	if type(h.glassFrame.SetFrameLevel) == "function" then h.glassFrame:SetFrameLevel(lvl + 1) end
 	placeGlass(h)
 	local light = def.isLight == true
 	local br, bg, bb = tokenRGB("black", light and 0.93 or 0.04, light and 0.94 or 0.04, light and 0.96 or 0.09)
@@ -3903,18 +4028,31 @@ paintGlass = function(h)
 	end
 	h.glassFrame:Show()
 	h.glassOn = true
+	paintGlassSurfaces(def, g, light, layerDefs, mult, br, bg, bb, tr, tg, tb)
 end
 
 -- the layers' drift (zero-GC; t == nil: the still frame, set once)
 paintGlassLayers = function(h, t)
 	if not (h.on and h.glassOn and h.glassDefs) then return end
+	if not h.glassPlaced and h.glassFrame then placeGlass(h) end
 	local defs = h.glassDefs
 	if t == nil or isLayersBlocked() then
-		if h.glassStillKey == 1 then return end
-		h.glassStillKey = 1
-		for k = 1, LAYER_COUNT do
-			local L = defs[k]
-			if L then h.glassLayers[k]:SetTexCoord(0, L.scaleU or 1, 0, L.scaleV or 1) end
+		if h.glassStillKey ~= 1 then
+			h.glassStillKey = 1
+			for k = 1, LAYER_COUNT do
+				local L = defs[k]
+				if L then h.glassLayers[k]:SetTexCoord(0, L.scaleU or 1, 0, L.scaleV or 1) end
+			end
+		end
+		for i = 1, #glassSurfaces do
+			local surf = glassSurfaces[i]
+			if surf.on and surf.layers and surf.stillKey ~= 1 then
+				surf.stillKey = 1
+				for k = 1, LAYER_COUNT do
+					local L = defs[k]
+					if L then surf.layers[k]:SetTexCoord(0, L.scaleU or 1, 0, L.scaleV or 1) end
+				end
+			end
 		end
 		return
 	end
@@ -3924,7 +4062,15 @@ paintGlassLayers = function(h, t)
 		if L then
 			local u = (t * (L.dirU or 0)) % 1
 			local v = (t * (L.dirV or 0)) % 1
-			h.glassLayers[k]:SetTexCoord(u, u + (L.scaleU or 1), v, v + (L.scaleV or 1))
+			local su, sv = L.scaleU or 1, L.scaleV or 1
+			h.glassLayers[k]:SetTexCoord(u, u + su, v, v + sv)
+			for i = 1, #glassSurfaces do
+				local surf = glassSurfaces[i]
+				if surf.on and surf.layers and isVisible(surf.host) then
+					surf.stillKey = nil
+					surf.layers[k]:SetTexCoord(u, u + su, v, v + sv)
+				end
+			end
 		end
 	end
 end

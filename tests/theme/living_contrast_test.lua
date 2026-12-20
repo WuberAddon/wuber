@@ -378,7 +378,8 @@ local function glassAlpha(client, W)
 		local s = S[obj]
 		if s.otype == "Texture" and shown(obj) and type(s.vertex) == "table" and type(s.texture) == "string" and s.texture:find("rounded$") then
 			local owner = s.parent
-			if owner and owner.bg and owner.bg.glass and owner.bg.parts and owner.bg.parts.M == obj then return tonumber(s.vertex[4]) or 1, owner end
+			if owner and owner.bg and owner.bg.glass and owner.bg.parts and owner.bg.parts.M == obj then return tonumber(s.vertex[4]) or 1, owner, owner.bg end
+			if owner and owner.fill and owner.fill.glass and owner.fill.rect and owner.fill.rect.parts and owner.fill.rect.parts.M == obj then return tonumber(s.vertex[4]) or 1, owner, owner.fill end
 		end
 	end
 	return nil
@@ -402,7 +403,9 @@ test("living contrast: Glass 0 and 40 percent keep every text on Ride, Drive and
 			if glass > 0 then
 				ok(gf ~= nil and gf:IsShown(), id .. ": the drifting backdrop is painted behind the pages at Glass " .. glass)
 				if gf then
-					ok(gf:GetFrameLevel() < W.UI.state.win:GetFrameLevel() + 1, id .. ": the backdrop is under every page")
+					local rideBody = W.UI.GetTab("Ride")
+					ok(gf:GetFrameLevel() > W.UI.state.win:GetFrameLevel(), id .. ": the backdrop is above the screen fill")
+					ok(rideBody and gf:GetFrameLevel() < rideBody:GetFrameLevel(), id .. ": the backdrop is under every page")
 					local layers = 0
 					for _, lt in ipairs(art.glassLayers) do if lt:IsShown() and lt.wuberWrap == "REPEAT" then layers = layers + 1 end end
 					eq(layers, 3, id .. ": the skin's three repeating material layers drift on the backdrop")
@@ -415,10 +418,10 @@ test("living contrast: Glass 0 and 40 percent keep every text on Ride, Drive and
 				w:advance(1)
 				measure(client, win, id .. "@" .. glass .. "/" .. sc[1], bad, counted)
 				if sc[1] == "Ride" then
-					local a, owner = glassAlpha(client, W)
+					local a, owner, slice = glassAlpha(client, W)
 					ok(a ~= nil, id .. "@" .. glass .. ": a glass card on Ride")
 					if a then
-						local _, _, _, base = W.Theme.RGB(owner.bg.colour, owner.bg.alpha)
+						local _, _, _, base = W.Theme.RGB(slice.colour, slice.alpha)
 						local want = (tonumber(base) or 1) * (1 - glass / 100)
 						ok(math.abs(a - want) < 0.01, id .. "@" .. glass .. ": the card's fill alpha carries the Glass (" .. a .. ", want " .. want .. ")")
 						eq(owner:GetAlpha(), 1, id .. "@" .. glass .. ": the card itself is never faded (its words stay whole)")

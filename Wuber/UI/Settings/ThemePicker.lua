@@ -1063,7 +1063,7 @@ local function buildTestFrame()
 	box:SetWidth(boxW)
 	box:SetHeight(boxH)
 	box:SetPoint("TOP", card, "TOP", 0, -64)
-	local boxBg = box:CreateTexture(nil, "BACKGROUND")
+	local boxBg = box:CreateTexture(nil, "BACKGROUND", nil, -8)
 	boxBg:SetAllPoints(box)
 	local cBlack = T.C and T.C.black or { 0.05, 0.05, 0.11 }
 	boxBg:SetColorTexture(cBlack[1], cBlack[2], cBlack[3], 1)
@@ -1075,7 +1075,7 @@ local function buildTestFrame()
 	-- panels). The layer sits one level below it, so it can never be drawn over a text.
 	local stageFx = CreateFrame("Frame", nil, box)
 	stageFx:SetAllPoints(box)
-	stageFx:SetFrameLevel((box:GetFrameLevel() or 1) + 1)
+	stageFx:SetFrameLevel((box:GetFrameLevel() or 1) + 3)
 	local partsApi = particlesAPI()
 	if partsApi and type(partsApi.Attach) == "function" then
 		local okP, hP = pcall(partsApi.Attach, stageFx, {})
@@ -1087,7 +1087,7 @@ local function buildTestFrame()
 	slideCard:SetHeight(52)
 	slideCard:SetPoint("TOPLEFT", box, "TOPLEFT", 14, -14)
 	if type(slideCard.SetFrameLevel) == "function" then
-		slideCard:SetFrameLevel((box:GetFrameLevel() or 1) + 2)
+		slideCard:SetFrameLevel((box:GetFrameLevel() or 1) + 4)
 	end
 	local scBg = slideCard:CreateTexture(nil, "BACKGROUND")
 	scBg:SetAllPoints(slideCard)
@@ -1131,7 +1131,7 @@ local function buildTestFrame()
 	cta:SetHeight(32)
 	cta:SetPoint("BOTTOM", box, "BOTTOM", 0, 18)
 	if type(cta.SetFrameLevel) == "function" then
-		cta:SetFrameLevel((box:GetFrameLevel() or 1) + 2)
+		cta:SetFrameLevel((box:GetFrameLevel() or 1) + 4)
 	end
 	local ctaBg = cta:CreateTexture(nil, "BACKGROUND")
 	ctaBg:SetAllPoints(cta)

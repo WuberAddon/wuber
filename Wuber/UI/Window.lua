@@ -799,6 +799,10 @@ local function addTabNow(name, buildFn, lazy)
 	end
 	-- the primary pane: WIN_W wide even when the window unfolds
 	local body = CreateFrame("Frame", nil, ui.win)
+	-- (2.9.1) strictly above glassFrame (win + 1) and the living inner edge (win + 2) so living art shows behind cards
+	if type(body.SetFrameLevel) == "function" then
+		body:SetFrameLevel((tonumber(ui.win:GetFrameLevel()) or 1) + 3)
+	end
 	-- (design 2, C) from the top of the screen down to the tab bar: as high as it always was
 	body:SetPoint("TOPLEFT", ui.win, "TOPLEFT", 0, 0)
 	body:SetSize(WIN_W, KitMod.WinH() - HEAD.bar)

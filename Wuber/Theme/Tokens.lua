@@ -1491,6 +1491,8 @@ local function pillShow(self)
 end
 function Pill3:SetColor(c, alpha)
 	local r, g, b, a = T.RGB(c, alpha)
+	-- (2.9.1) a pill fill marked glass (T.Glass) lets a living skin's backdrop through; its words never fade
+	if self.glass then a = (tonumber(a) or 1) * (T.glassK or 1) end
 	for _, t in ipairs(self.parts) do t:SetVertexColor(r, g, b, a) end
 	if self.rect then self.rect:SetColor(c, alpha) end
 	self.colour, self.alpha = c, alpha
@@ -1502,6 +1504,7 @@ function Pill3:SetHeight(h)
 	local capsule = h <= T.CORNER.round
 	if not capsule and not self.rect then
 		self.rect = T.NineSlice(self.frame, "rounded", T.CORNER.radius, 0.25, self.layer, self.sub)
+		if self.glass and type(T.Glass) == "function" then T.Glass(self.rect) end
 		self.rect:SetColor(self.colour or "card", self.alpha)
 	end
 	if capsule ~= self.capsule then
@@ -1992,7 +1995,8 @@ function T.ApplyTheme(id, force)
 		elseif s.glass and s.colour ~= nil then pcall(s.SetColor, s, s.colour, s.alpha) end
 	end
 	for p in pairs(allPills) do
-		if type(p.colour) == "string" and T.C[p.colour] then pcall(p.SetColor, p, p.colour, p.alpha) end
+		if type(p.colour) == "string" and T.C[p.colour] then pcall(p.SetColor, p, p.colour, p.alpha)
+		elseif p.glass and p.colour ~= nil then pcall(p.SetColor, p, p.colour, p.alpha) end
 	end
 	for t in pairs(allIcons) do
 		if type(t.wuberColor) == "string" and T.C[t.wuberColor] then
@@ -2045,9 +2049,17 @@ function T.Glass(slice, on)
 	if on == false then
 		slice.glass = nil
 		glassSlices[slice] = nil
+		if type(slice.rect) == "table" then
+			slice.rect.glass = nil
+			glassSlices[slice.rect] = nil
+		end
 	else
 		slice.glass = true
 		glassSlices[slice] = true
+		if type(slice.rect) == "table" then
+			slice.rect.glass = true
+			glassSlices[slice.rect] = true
+		end
 	end
 	if slice.colour ~= nil and type(slice.SetColor) == "function" then pcall(slice.SetColor, slice, slice.colour, slice.alpha) end
 	return slice

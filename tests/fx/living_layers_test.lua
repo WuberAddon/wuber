@@ -341,3 +341,331 @@ test("LivingLayers: nil-safe fallback to single mat_<skin> when materialLayers i
 	def.materialLayers = saved
 	T.clean(w)
 end)
+
+-- Part B (2.9.1): Living art stacking behind Glass.
+-- Proves:
+--   1. With a living skin + Glass 20, glassFrame sits strictly ABOVE win (and its screen fill) and
+--      strictly BELOW every tab page and card fill, covering the full screen including the scroll area
+--      and clipped to the phone screen.
+--   2. On Ride Home (with drivers + Where to?), 3 drifting layers sit strictly ABOVE sheet.bg and
+--      strictly BELOW card fills ("Where to?", driver rows s.rows), covering the scroll area with
+--      single-layer Glass translucency (no double-attenuation and no map overhang hiding them).
+--   3. Every living skin (all 9) + Wide window (720 wide) work; Daylight Deluxe uses MOD.
+--   4. Glass 0 hides the moving glass layers and keeps cards solid; Reduce Motion and Effects: Light
+--      keep the layers VISIBLE and STILL (not hidden).
+test("LivingLayers.GlassStack: moving layers sit above screen fill and below cards, cover scroll area and Wide window", function()
+	local W, w, r = openWorld({ glass = 20, advanced = true })
+	local M = W.FX.Motion
+	local client = S[r.env.UIParent].client
+
+	-- Add an open driver so Ride Home shows Where to?, driver rows (s.rows), and the scroll area (s.clip)
+	T.driver(w, "Locko", { dest = "Orgrimmar", price = 5000, state = "open", team = 3 })
+	T.settle(w)
+
+	W.Theme.SetTheme("arcane_plasma")
+	W.UI.Toggle(true)
+	w:advance(1.5)
+	pcall(W.UI.SelectTab, "Ride")
+	w:advance(0.5)
+
+	local win = W.UI.state.win
+	local ride = W.UI.GetTab("Ride")
+	local home = W.UI.state.screens and W.UI.state.screens.home
+	local art = win and win.wuberPhoneArt
+	ok(art ~= nil and art.glassFrame ~= nil, "arcane_plasma + Glass 20: glassFrame created")
+	local gf = art and art.glassFrame
+	ok(gf ~= nil and shown(gf), "glassFrame is visible")
+
+	-- 1. Strict frame-level and sublevel ordering: win (screen fill) < glassFrame < art.holder (2px edge) < tab.body < cards
+	local winLvl = win:GetFrameLevel()
+	local gfLvl = gf:GetFrameLevel()
+	local edgeLvl = art.holder:GetFrameLevel()
+	local rideLvl = ride:GetFrameLevel()
+	ok(gfLvl > winLvl, ("glassFrame level (%d) strictly above win/screen-fill level (%d)"):format(gfLvl, winLvl))
+	ok(gfLvl < edgeLvl, ("glassFrame level (%d) strictly below living edge level (%d)"):format(gfLvl, edgeLvl))
+	ok(edgeLvl < rideLvl, ("living edge level (%d) strictly below Ride tab body level (%d)"):format(edgeLvl, rideLvl))
+	eq(S[gf].clips, true, "glassFrame clips its children to the phone screen")
+
+	-- Find win's opaque rounded screen fill (BACKGROUND sublevel -4)
+	local screenFillSub = nil
+	for _, obj in ipairs(client.widgets) do
+		local st = S[obj]
+		if st.otype == "Texture" and st.parent == win and shown(obj) and type(st.texture) == "string" and st.texture:find("rounded") and st.sublevel == -4 then
+			screenFillSub = st.sublevel
+			break
+		end
+	end
+	ok(screenFillSub ~= nil, "found win rounded screen fill")
+
+	-- All 3 glassFrame layers are shown, REPEAT, above screenFill sublevel, and drift over 2s
+	local gfBefore = {}
+	for k = 1, 3 do
+		local lt = art.glassLayers[k]
+		ok(lt ~= nil and shown(lt), "glassFrame layer " .. k .. " shown")
+		ok(sublevelOf(lt) > (screenFillSub or -4), "glassFrame layer " .. k .. " sublevel above screen fill")
+		eq(lt.wuberWrap, "REPEAT", "glassFrame layer " .. k .. " REPEAT wrap")
+		gfBefore[k] = coordStr(lt)
+	end
+
+	-- glassFrame covers the scroll area (home.clip), stops at tabbar top, and stays inside win
+	local gfr = H.rect(gf)
+	local wr = H.rect(win)
+	local br = W.UI.state.tabbar and H.rect(W.UI.state.tabbar)
+	local clipr = home and home.clip and H.rect(home.clip)
+	ok(gfr ~= nil and wr ~= nil and br ~= nil and clipr ~= nil, "rects exist for glassFrame, win, tabbar, home.clip")
+	if gfr and wr and br and clipr then
+		ok(gfr.l >= wr.l - 1 and gfr.l + gfr.w <= wr.l + wr.w + 1 and gfr.b >= wr.b - 1 and gfr.b + gfr.h <= wr.b + wr.h + 1,
+			"glassFrame stays clipped within win")
+		ok(math.abs(gfr.b - (br.b + br.h)) <= 1,
+			("glassFrame bottom (%.1f) stops at tabbar top (%.1f)"):format(gfr.b, br.b + br.h))
+		ok(gfr.l <= clipr.l + 1 and gfr.l + gfr.w >= clipr.l + clipr.w - 1 and gfr.b <= clipr.b + 1 and gfr.b + gfr.h >= clipr.b + clipr.h - 1,
+			"glassFrame covers the whole Ride Home scroll area")
+	end
+
+	-- 2. Ride Home sheet: 3 drifting layers sit directly above sheet.bg and directly below Where to? and driver rows
+	ok(home and home.sheet and home.search and home.rows, "Ride Home sheet, Where to? search, and driver rows exist")
+	local sheet = home.sheet
+	local sheetBgM = sheet.bg and sheet.bg.parts and sheet.bg.parts.M
+	local sheetBgSub = sheetBgM and sublevelOf(sheetBgM) or -4
+	local sheetGlass = sheet.wuberGlassSurface
+	ok(sheetGlass ~= nil and type(sheetGlass.layers) == "table" and #sheetGlass.layers == 3, "Ride Home sheet has 3 drifting glass layers")
+	local shBefore = {}
+	if sheetGlass and sheetGlass.layers then
+		for k = 1, 3 do
+			local lt = sheetGlass.layers[k]
+			ok(shown(lt), "sheet glass layer " .. k .. " is visible")
+			ok(sublevelOf(lt) > sheetBgSub, ("sheet glass layer %d sublevel (%d) > sheet.bg (%d)"):format(k, sublevelOf(lt), sheetBgSub))
+			eq(lt.wuberWrap, "REPEAT", "sheet glass layer " .. k .. " REPEAT wrap")
+			local lr = H.rect(lt)
+			if lr and clipr then
+				ok(lr.l <= clipr.l + 1 and lr.l + lr.w >= clipr.l + clipr.w - 1 and lr.b <= clipr.b + 1 and lr.b + lr.h >= clipr.b + clipr.h - 1,
+					"sheet glass layer " .. k .. " covers the whole scroll area")
+			end
+			shBefore[k] = coordStr(lt)
+		end
+	end
+	ok(home.search:GetFrameLevel() > sheet:GetFrameLevel(), "Where to? sits above sheet glass layers")
+	ok(home.rows:GetFrameLevel() > sheet:GetFrameLevel(), "driver rows sit above sheet glass layers")
+
+	-- Where to? fill and driver rows fill both carry Glass 20% (~0.80 alpha), while frame alpha stays 1
+	local searchTex = home.search.fill and (home.search.fill.rect and home.search.fill.rect.parts.M or home.search.fill.parts[2])
+	local searchA = searchTex and S[searchTex] and S[searchTex].vertex and S[searchTex].vertex[4] or 1
+	ok(math.abs(searchA - 0.80) < 0.02, "Where to? fill carries Glass 20% (got " .. tostring(searchA) .. ")")
+	local rowsM = home.rows.bg and home.rows.bg.parts and home.rows.bg.parts.M
+	local rowsA = rowsM and S[rowsM] and S[rowsM].vertex and S[rowsM].vertex[4] or 1
+	ok(math.abs(rowsA - 0.80) < 0.02, "driver rows fill carries Glass 20% (got " .. tostring(rowsA) .. ")")
+	eq(home.rows:GetAlpha(), 1, "driver rows frame alpha stays 1 (text never fades)")
+
+	-- Drift over 2s
+	w:advance(2.0)
+	for k = 1, 3 do
+		ok(coordStr(art.glassLayers[k]) ~= gfBefore[k], "glassFrame layer " .. k .. " drifted over 2s")
+		if sheetGlass and sheetGlass.layers then
+			ok(coordStr(sheetGlass.layers[k]) ~= shBefore[k], "sheet glass layer " .. k .. " drifted over 2s")
+		end
+	end
+
+	-- 2b. Settings pages container sits strictly above glassFrame and living edge
+	W.UI.OpenSettings("window")
+	w:advance(0.4)
+	local pages = W.UI.settings and W.UI.settings.panel and W.UI.settings.panel:GetParent()
+	ok(pages ~= nil and gfLvl < pages:GetFrameLevel(),
+		"glassFrame level strictly below Settings pages container level")
+	if W.UI.CloseSettings then W.UI.CloseSettings(true) end
+	w:advance(0.3)
+
+	-- 3. Wide window (720 wide): glassFrame stretches across the full wide screen & right pane
+	if W.UI.Fold and W.UI.Fold.Apply then
+		W.UI.Fold.Apply(true)
+		w:advance(0.3)
+	end
+	if W.UI.Fold and W.UI.Fold.IsUnfolded() then
+		local wrWide = H.rect(win)
+		local gfrWide = H.rect(gf)
+		ok(wrWide.w >= 700, "window is unfolded Wide (" .. tostring(wrWide.w) .. ")")
+		ok(gfrWide.w >= wrWide.w - 2, ("glassFrame spans full Wide window (%.0f vs %.0f)"):format(gfrWide.w, wrWide.w))
+		local paneR = W.UI.Fold.Pane and H.rect(W.UI.Fold.Pane())
+		if paneR then
+			ok(paneR.l >= gfrWide.l - 1 and paneR.l + paneR.w <= gfrWide.l + gfrWide.w + 1, "Wide: glassFrame covers right pane")
+		end
+	end
+
+	-- 4. Every living skin works; Daylight Deluxe uses MOD on all 3 glass layers
+	for _, id in ipairs(SKINS) do
+		W.Theme.SetTheme(id)
+		w:advance(0.2)
+		ok(shown(gf), id .. ": glassFrame shown at Glass 20")
+		local sdef = W.Theme.Skins.Get(id)
+		for k = 1, 3 do
+			local wantBlend = (id == "daylight_deluxe") and "MOD" or (sdef and sdef.materialLayers and sdef.materialLayers[k] and sdef.materialLayers[k].blend) or "ADD"
+			eq(S[art.glassLayers[k]].blend, wantBlend, id .. ": glassFrame layer " .. k .. " uses " .. wantBlend)
+			if sheetGlass and sheetGlass.layers then
+				eq(S[sheetGlass.layers[k]].blend, wantBlend, id .. ": sheet glass layer " .. k .. " uses " .. wantBlend)
+			end
+		end
+	end
+
+	-- 5. Reduce Motion and Effects: Light keep the glass layers VISIBLE and STILL (not hidden)
+	W.Theme.SetTheme("arcane_plasma")
+	w:advance(0.2)
+	for _, mode in ipairs({ "reduceMotion", "fx_light" }) do
+		if mode == "reduceMotion" then
+			W.db.reduceMotion = true
+			W.Fire("SETTINGS", "reduceMotion")
+		else
+			W.db.fx = "light"
+			W.Fire("SETTINGS", "fx")
+		end
+		w:advance(0.2)
+		ok(shown(gf), mode .. ": glassFrame stays visible (still, not hidden)")
+		local gStill, sStill = {}, {}
+		for k = 1, 3 do
+			ok(shown(art.glassLayers[k]), mode .. ": glassFrame layer " .. k .. " stays visible")
+			gStill[k] = coordStr(art.glassLayers[k])
+			if sheetGlass and sheetGlass.layers then
+				ok(shown(sheetGlass.layers[k]), mode .. ": sheet glass layer " .. k .. " stays visible")
+				sStill[k] = coordStr(sheetGlass.layers[k])
+			end
+		end
+		w:advance(1.5)
+		for k = 1, 3 do
+			eq(coordStr(art.glassLayers[k]), gStill[k], mode .. ": glassFrame layer " .. k .. " stays still")
+			if sheetGlass and sheetGlass.layers then
+				eq(coordStr(sheetGlass.layers[k]), sStill[k], mode .. ": sheet glass layer " .. k .. " stays still")
+			end
+		end
+		if mode == "reduceMotion" then
+			W.db.reduceMotion = false
+			W.Fire("SETTINGS", "reduceMotion")
+		else
+			W.db.fx = "full"
+			W.Fire("SETTINGS", "fx")
+		end
+	end
+
+	-- 6. Glass 0 hides moving glass layers and restores solid card fills (alpha 1.0)
+	W.Theme.SetGlass(0)
+	w:advance(0.2)
+	ok(not shown(gf), "Glass 0: glassFrame hidden")
+	if sheetGlass and sheetGlass.layers then
+		for k = 1, 3 do ok(not shown(sheetGlass.layers[k]), "Glass 0: sheet glass layer " .. k .. " hidden") end
+	end
+	local searchA0 = searchTex and S[searchTex] and S[searchTex].vertex and S[searchTex].vertex[4] or 1
+	local rowsA0 = rowsM and S[rowsM] and S[rowsM].vertex and S[rowsM].vertex[4] or 1
+	ok(math.abs(searchA0 - 1.0) < 0.01, "Glass 0: Where to? fill is solid (1.0)")
+	ok(math.abs(rowsA0 - 1.0) < 0.01, "Glass 0: driver rows fill is solid (1.0)")
+
+	-- 7. PanelMaterial holder sits strictly above host frame's own BACKGROUND fill
+	local matHost = r.env.CreateFrame("Frame", nil, r.env.UIParent)
+	matHost:SetSize(240, 120)
+	matHost:SetPoint("CENTER")
+	matHost:Show()
+	local mat = M.AttachMaterial(matHost, { skin = "arcane_plasma" })
+	ok(mat ~= nil and mat.holder:GetFrameLevel() > matHost:GetFrameLevel(),
+		"PanelMaterial holder level strictly above host frame level")
+
+	eq(#w.errors, 0, "zero Lua errors")
+	T.clean(w)
+end)
+
+-- Optional Glass 0/20/40 shot writer (when WUBER_GLASS_SHOTS_DIR is set) for tools/living-shots.py.
+test("LivingLayers.GlassShots: write 2 skins (arcane_plasma, daylight_deluxe) at Glass 0/20/40", function()
+	local dir = os.getenv("WUBER_GLASS_SHOTS_DIR")
+	if not dir or dir == "" then return end
+	local E = assert(loadfile(T.dir .. "/layout/engine.lua"))(H)
+	local STRATA = { WORLD = 0, BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8, BLIZZARD = 9 }
+	local LAYER = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4, HIGHLIGHT = 5 }
+	local function ownerOf(obj)
+		local s = S[obj]
+		return s.kind == "frame" and obj or s.parent
+	end
+	local function enc(v)
+		local t = type(v)
+		if t == "number" then return ("%.4f"):format(v) end
+		if t == "boolean" then return tostring(v) end
+		if t == "string" then
+			return '"' .. v:gsub('[%c"\\]', function(ch) return ("\\u%04x"):format(ch:byte()) end) .. '"'
+		end
+		if t == "table" then
+			local o = {}
+			if #v > 0 or next(v) == nil then
+				for i = 1, #v do o[i] = enc(v[i]) end
+				return "[" .. table.concat(o, ",") .. "]"
+			end
+			for k, x in pairs(v) do o[#o + 1] = enc(tostring(k)) .. ":" .. enc(x) end
+			return "{" .. table.concat(o, ",") .. "}"
+		end
+		return "null"
+	end
+	local function snap(W, client, ph, pr, id)
+		local order = {}
+		for i, o in ipairs(client.widgets) do order[o] = i end
+		local items = {}
+		local crop = { pr.l - 20, pr.b - 20, pr.l + pr.w + 20, pr.b + pr.h + 20 }
+		for _, obj in ipairs(client.widgets) do
+			local s = S[obj]
+			if shown(obj) and (s.otype == "Texture" or (s.otype == "FontString" and type(s.text) == "string" and s.text ~= "")) then
+				local r = H.rect(obj)
+				if r and r.w > 0 and r.h > 0 and r.l < crop[3] and r.l + r.w > crop[1] and r.b < crop[4] and r.b + r.h > crop[2] then
+					local f = ownerOf(obj)
+					local z = { STRATA[f:GetFrameStrata()] or 3, f:GetFrameLevel(), order[f] or 0, LAYER[s.layer or "ARTWORK"] or 3, s.sublevel or 0, order[obj] or 0 }
+					local a = E.effAlpha(obj)
+					if s.otype == "Texture" then
+						if type(s.color) == "table" then a = a * (tonumber(s.color[4]) or 1) end
+						if type(s.vertex) == "table" then a = a * (tonumber(s.vertex[4]) or 1) end
+						items[#items + 1] = { k = "tex", z = z, box = { r.l, r.b, r.l + r.w, r.b + r.h }, a = a,
+							path = type(s.texture) == "string" and s.texture or "", color = s.color, vertex = s.vertex,
+							blend = s.blend, coord = s.texCoord, rot = tonumber(s.rotation) or 0,
+							gradDir = type(s.gradient) == "table" and s.gradient[1] or nil,
+							grad = (type(s.gradient) == "table" and (s.gradient[1] == "VERTICAL" or s.gradient[1] == "HORIZONTAL")) and {
+								{ s.gradient[2].r, s.gradient[2].g, s.gradient[2].b, s.gradient[2].a or 1 },
+								{ s.gradient[3].r, s.gradient[3].g, s.gradient[3].b, s.gradient[3].a or 1 } } or nil }
+					else
+						local ink = E.inkOf(obj, r) or { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h }
+						items[#items + 1] = { k = "text", z = z, box = { ink.l, ink.b, ink.r, ink.t }, a = obj:GetEffectiveAlpha(),
+							text = s.text, color = s.textColor, size = s.font and s.font.size, font = s.font and s.font.path,
+							rect = { r.l, r.b, r.l + r.w, r.b + r.h }, justify = s.justifyH or "CENTER", justifyV = s.justifyV or "MIDDLE",
+							wrap = s.wrap ~= false and (s.w ~= nil or #(s.points or {}) >= 2), scale = H.effScale(obj) }
+					end
+				end
+			end
+		end
+		local wr = H.rect(W.UI.state.win)
+		return { skin = id, crop = crop, items = items, win = wr and { wr.l, wr.b, wr.l + wr.w, wr.b + wr.h } or nil }
+	end
+
+	local W, w, r = openWorld({ advanced = true })
+	T.driver(w, "Locko", { dest = "Orgrimmar", price = 5000, state = "open", team = 3 })
+	T.driver(w, "Vexia", { dest = "Booty Bay", price = 7500, state = "open", team = 3 })
+	T.settle(w)
+	W.UI.Toggle(true)
+	w:advance(2)
+	local client = S[r.env.UIParent].client
+	local ph = W.Mod("UI.Kit").ui.phone
+	local written = 0
+	for _, id in ipairs({ "arcane_plasma", "daylight_deluxe" }) do
+		for _, g in ipairs({ 0, 20, 40 }) do
+			W.Theme.SetTheme(id)
+			W.Theme.SetGlass(g)
+			pcall(W.UI.SelectTab, "Ride")
+			w:advance(1.0)
+			local pr = H.rect(ph)
+			local fh = assert(io.open(("%s/home__%s__g%02d.json"):format(dir, id, g), "w"))
+			fh:write(enc(snap(W, client, ph, pr, id)))
+			fh:close()
+			written = written + 1
+
+			W.UI.OpenSettings("window")
+			w:advance(0.6)
+			pr = H.rect(ph)
+			fh = assert(io.open(("%s/settings__%s__g%02d.json"):format(dir, id, g), "w"))
+			fh:write(enc(snap(W, client, ph, pr, id)))
+			fh:close()
+			written = written + 1
+			if W.UI.CloseSettings then W.UI.CloseSettings(true) end
+			w:advance(0.3)
+		end
+	end
+	eq(written, 12, "wrote 12 glass scenes")
+	T.clean(w)
+end)

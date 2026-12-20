@@ -886,6 +886,7 @@ local function buildSearch(sheet)
 	box:SetSize(INNER, SEARCH_H)
 	box:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -20)
 	box.fill = T.PillFill(box, "card", SEARCH_H, "BACKGROUND", 1)
+	if type(T.Glass) == "function" then T.Glass(box.fill) end
 	box.icon = T.Icon(box, "search", 18, "white", "ARTWORK")
 	box.icon:SetPoint("LEFT", box, "LEFT", 18, 0)
 	local e = CreateFrame("EditBox", nil, box)

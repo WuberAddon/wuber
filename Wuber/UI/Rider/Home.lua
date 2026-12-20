@@ -1004,6 +1004,7 @@ local function buildWhere(s, sheet)
 		local t = CreateFrame("Button", nil, grid)
 		t:SetSize(tileW, 54); t:RegisterForClicks("LeftButtonUp")
 		t.bg, t.edge = T.Rounded(t, "card", 14, "BACKGROUND", 0), T.Rounded(t, "line", 15, "BACKGROUND", -1, 1)
+		if type(T.Glass) == "function" then T.Glass(t.bg) end
 		t.title = whereText(t, "body", "white", "LEFT", "bold", tileW - 24); t.title:SetPoint("TOPLEFT", t, "TOPLEFT", 12, -10)
 		t.sub = whereText(t, "sub", "muted", "LEFT", "regular", tileW - 24); t.sub:SetPoint("TOPLEFT", t.title, "BOTTOMLEFT", 0, -3)
 		T.Press(t, { fill = t.bg })
@@ -1166,12 +1167,17 @@ local function buildHome(body)
 		ui.bountyRequested = nil
 	end)
 	s.map = buildMapPanel(home)
-	local sheet = T.Card(home, nil, nil, { colour = "panel", radius = 18 })
+	local sheet = T.Card(home, nil, nil, { colour = "panel", radius = 18, solid = true })
 	sheet:SetFrameLevel(s.map:GetFrameLevel() + 10)
 	s.sheet = sheet
 	-- (2.9.0) a living skin paints the map above "Where to?" and the empty space under the sheet's last card
 	-- (FX.Living.Motion 12c: under the pills and the dot, under every card and word)
+	-- (2.9.1) Glass: the 3 drifting layers sit directly above sheet.bg (BACKGROUND -3..-1) and directly under every card
+	-- (Where to?, Wuber Eats, driver rows) so there is no double-attenuation and no map overhang hiding them
 	local FXM = W.FX and W.FX.Motion
+	if FXM and type(FXM.GlassSurface) == "function" then
+		FXM.GlassSurface(sheet, { sub = -3, top = -14, base = true, lightMult = 0.32 })
+	end
 	if FXM and type(FXM.ArtSpot) == "function" then
 		local m = s.map
 		FXM.ArtSpot("home_map", m.dots, { height = function() return (N(m.visH) or SHEET_TOP) + 18 end, pockets = 2, pocketY = 26 })
