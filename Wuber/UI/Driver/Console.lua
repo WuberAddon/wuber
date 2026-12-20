@@ -1016,6 +1016,7 @@ end
 W.Listen("WUBER_HOUR_CHANGED", function()
 	D.Refresh(true)
 	if ui and ui.root and ui.root:IsVisible() then D.RefreshNow() end
+	if D.CheckWuberHourPop then W.Safe("wuberHourPop", D.CheckWuberHourPop) end
 end)
 W.Listen("RESIZE", function()
 	if D.window then D.window:SetHeight(KitMod.WinH()) end
