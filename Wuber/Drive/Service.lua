@@ -721,6 +721,17 @@ W.On("PLAYER_REGEN_ENABLED", function()
 	if whNudgePending then DR.CheckWuberHourNudge() end
 end)
 
+-- The realm clock crossed 16:15, 16:20 or 17:20 (W.CheckWuberHour): the Drive tab redraws, and when the fare itself
+-- changed (into or out of "active") the crew hears one CFG and riders one beacon (DR.NetCheck sends only on a new
+-- signature, and the 5 s tick then finds nothing new).
+W.Listen("WUBER_HOUR_CHANGED", function(old, new)
+	DR.Changed()
+	if old ~= "active" and new ~= "active" then return end
+	if DR.SendConfig and DR.IsCaptain and DR.IsCaptain() then W.Safe("wuberHour cfg", DR.SendConfig) end
+	if DR.NetCheck then W.Safe("wuberHour beacon", DR.NetCheck) end
+	if new == "active" and DR.CheckWuberHourNudge then W.Safe("wuberHour", DR.CheckWuberHourNudge) end
+end)
+
 local function markWuberHourAdvert()
 	if not DR.WuberHourActive() then return end
 	local day = type(W.RealmDay) == "function" and W.RealmDay() or nil
