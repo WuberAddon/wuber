@@ -148,6 +148,9 @@ MANUAL.wuberhour_pay = "The layout check injects a synthetic arrived WUBER HOUR 
 MANUAL.drive_wuberhour_card = "The layout check sets realm time to 16:15 to check the Drive tab's 4:15 WUBER HOUR Join today / Not today card at any hour of the day. "
 	.. "The real game only shows this card between 16:15 and 17:19 realm time when the driver has not enabled every-day WUBER HOUR. "
 	.. "Stays a hand step: open Wuber on the Drive tab at 16:15 realm time without every-day opt-in and verify the card."
+MANUAL.wuberhour_popup = "The layout check sets realm time to 16:15 to check the standalone 4:15 WUBER HOUR pop-up card at any hour of the day. "
+	.. "The real game only shows this pop-up between 16:15 and 17:19 realm time for a ready Warlock who has not enabled every-day WUBER HOUR. "
+	.. "Stays a hand step: log in on a ready Warlock at 16:15 realm time with the Wuber window closed and verify the pop-up card."
 L.AutoLayoutKit = { NO_UNFOLD = NO_UNFOLD, screen = screen, tourScreen = tourScreen, runOf = runOf, hookOf = hookOf, hookIf = hookIf, timing = timing,
 	haveMods = haveMods, haveTour = haveTour, gate = gate, undo = undo, realOf = realOf }
 
