@@ -976,10 +976,15 @@ local function atPlace(key, place)
 	return p == nil or W.SamePlace(p, place)
 end
 
--- (2.9.1) Take turns: the Soul Shards a summoner is known to have: mine from the bags, a Wuber window's from its HI
+-- (2.9.1) Take turns: the Soul Shards a summoner is known to have: mine from the last HI sent
+-- (DR.lastHiShards, defaulting to DR.Shards() before the first HI), a Wuber window's from its HI
 -- (DR.peers[k].shards), -1 when not known (a Warlock without Wuber, a window that never said).
 local function knownShards(k)
-	if k == myKey() then return tonumber(DR.Shards()) or -1 end
+	if k == myKey() then
+		local s = tonumber(DR.lastHiShards)
+		if s == nil then s = tonumber(DR.Shards()) end
+		return s or -1
+	end
 	if not DR.SummonerHasApp(k) then return -1 end
 	local peer = DR.peers[k]
 	local s = peer and tonumber(peer.shards)

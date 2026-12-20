@@ -262,3 +262,23 @@ test("2.9.1 take turns: 3-Warlock crew with one 2.9.0 peer falls back to captain
 	eq(next_(bea), key(CAL), "upgraded 3-lock: Bea yields to Cal (20 shards)")
 	T.clean(w)
 end)
+
+test("2.9.1 take turns: knownShards(myKey) uses last HI shard count so windows never briefly disagree after a cast", function()
+	local w, ana, bea = setup({ turns = true, anaShards = 7, beaShards = 7 })
+	-- Both sent HI with 7 shards; captain tie-break puts Ana first on both windows
+	eq(next_(ana), key(ANA), "equal 7 shards: captain window picks Ana")
+	eq(next_(bea), key(ANA), "equal 7 shards: Bea window picks Ana")
+
+	-- Ana casts: her bag count drops to 6 BEFORE her next HI is sent/received
+	w:player(ANA).shards = 6
+	eq(ana.W.Drive.Shards(), 6, "Ana live bag shards is now 6")
+	eq(next_(ana), key(ANA), "before HI, Ana still agrees with Bea (uses last HI count 7)")
+	eq(next_(bea), key(ANA), "Bea still sees Ana at 7 until HI arrives")
+
+	-- Once BAG_UPDATE_DELAYED sends Ana's new HI (6 shards), both windows flip to Bea together
+	ana:fire("BAG_UPDATE_DELAYED")
+	w:advance(2)
+	eq(next_(ana), key(BEA), "after HI, Ana flips to Bea (7 > 6)")
+	eq(next_(bea), key(BEA), "after HI, Bea flips to Bea (7 > 6)")
+	T.clean(w)
+end)
