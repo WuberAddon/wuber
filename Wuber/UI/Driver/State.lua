@@ -8,8 +8,8 @@
 --   D.CanPause, D.SetPaused, D.AdvertPlan, D.AdvertWhy, D.AdvertTarget, D.AdvertClicked, D.PaintAdvert,
 --   D.CrewShards, D.ShiftMinutes, D.SetShiftMinutes, D.CycleShiftMinutes, D.ShiftTimerText, D.CheckShiftTimer,
 --   D.RidersHelpedText, D.ShowWuberHourCard
--- Internals: Char, Crew, Dest, FOOT_H, HERO_H, IsOpen, IsPaused, IsWarlock, List, MAX_ROWS, N, PAD,
---   PILL_H, Price, LivePrice, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_H, RaidMode, RidersHere, S, SLOT_H, SLOT_W,
+-- Internals: CARD_GAP, Char, Crew, Dest, FOOT_H, HERO_H, IsOpen, IsPaused, IsWarlock, List, MAX_ROWS, N, PAD,
+--   PILL_H, Price, LivePrice, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_GAP_V, ROW_H, ROW_IN, RaidMode, RidersHere, S, SLOT_H, SLOT_W,
 --   STRIP_H, TOP_FIXED, advertOn, call, dr, inCombat, money, now, safeScript, setShown, short,
 --   toast
 -- Uses: (none)
@@ -64,17 +64,26 @@ D.FOLD = D.FOLD or {}
 D.wide = D.wide or {} -- page -> true while its layout is the unfolded one
 
 local PAD = 10
--- (round 7, the author's pick "06 v2") one status strip, the hero card (its top band holds Skip, the
--- big button docks over the slot under it), three quiet pills, calm one-line queue rows
+-- (round 7, the author's pick "06 v2") one status strip, the hero card (the big button docks over its slot), three
+-- quiet pills, calm one-line queue rows
 local SLOT_W = 340
 local STRIP_H = 34
-local HERO_H, BAND_H = 146, 34
-local SLOT_H = HERO_H - BAND_H
-local PILL_H = 40
+-- (2.9.1, compact) the maintainer: "the big button area and the buttons underneath it take up far too much vertical
+-- space". One card holds both: the big button's slot at its top (84: the docked button's title and two lines of
+-- words, three lifted ones still clear of the row), then Open / Pause / Advertise as the card's bottom row (34 tall,
+-- 8 apart, ROW_IN inside the card's sides). The card's old top band is gone: the Part-time clock and Skip are on the
+-- status line above it (Build.lua). Was a 146 card (a 34 band, a 112 slot) and a 40 row 12 under it: 198, now 130.
+-- The big button and the secure Go / Advert overlays take the size and place of the frame they lie over when they are
+-- placed (out of a fight), as before.
+local SLOT_H = 84
+local PILL_H = 34 -- (34: a pill's word may still take two lines, Build.lua rowFits)
+local ROW_IN = 8 -- the row's inset from the card's sides and bottom; 4 between the slot and the row
+local HERO_H = SLOT_H + 4 + PILL_H + ROW_IN
+local CARD_GAP, ROW_GAP_V = 6, 8 -- strip to card; the card to the page under it
 local ROW_H, ROW_GAP = 44, 6 -- the mini console's rows
 local QROW_H, QROW_GAP = 52, 8 -- the console's
 local MAX_ROWS = 8
-local TOP_FIXED = STRIP_H + 10 + HERO_H + 12 + PILL_H + 12 -- the strip, the hero card and the pills
+local TOP_FIXED = STRIP_H + CARD_GAP + HERO_H + ROW_GAP_V -- the strip and the hero card (its row inside it)
 local FOOT_H = 42 -- the console has no footer bar any more (its list is at the page's end); the name stays exported
 
 
@@ -1087,6 +1096,7 @@ W.Listen("DRIVE_LOG", function()
 end)
 
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
+Mod.CARD_GAP = CARD_GAP
 Mod.Char = Char
 Mod.Crew = Crew
 Mod.Dest = Dest
@@ -1107,7 +1117,9 @@ Mod.QROW_GAP = QROW_GAP
 Mod.QROW_H = QROW_H
 Mod.Queue = Queue
 Mod.ROW_GAP = ROW_GAP
+Mod.ROW_GAP_V = ROW_GAP_V
 Mod.ROW_H = ROW_H
+Mod.ROW_IN = ROW_IN
 Mod.RaidMode = RaidMode
 Mod.RidersHere = RidersHere
 Mod.S = S
