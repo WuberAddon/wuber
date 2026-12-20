@@ -582,7 +582,7 @@ local function topTitleIcon(id)
 	local w = (sh and sh.w) or 1024
 	local h = (sh and sh.h) or 512
 	local cell = (sh and sh.cell) or 64
-	local cols = (sh and sh.cols) or 16
+	local cols = (sh and sh.cols) or math.floor(w / cell)
 	local col, row = first % cols, math.floor(first / cols)
 	return ("|TInterface\\AddOns\\Wuber\\Media\\fx\\title_emblems_top:14:14:0:0:%d:%d:%d:%d:%d:%d|t "):format(
 		w, h, col * cell + 2, col * cell + cell - 2, row * cell + 2, row * cell + cell - 2)
