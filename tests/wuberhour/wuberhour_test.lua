@@ -639,3 +639,50 @@ test("wuberhour: guild rides on the house are unchanged by WUBER HOUR", function
 
 	T.clean(w)
 end)
+
+test("wuberhour: Drive tab shows effective 67s price with WUBER HOUR tag while editor keeps base price", function()
+	local w = T.newWorld()
+	local d = makeDriver(w, "Fare Lock", { price = 10000, dest = "Undercity" })
+	local W, DR, D = d.W, d.W.Drive, d.W.Driver
+	W.db.coach = true
+	W.Char().frontDoor = true
+	W.Char().wizard = true
+	DR.WuberHourSetAuto(true)
+	local srv = 1797783600 -- 16:20 UTC
+
+	W.UI.Toggle(true)
+	w:advance(1)
+	W.UI.SelectTab("Drive")
+	w:advance(0.5)
+	local v = D.ui and D.ui.console
+	ok(v ~= nil and v.fare ~= nil and v.fare.text ~= nil, "driver console fare pill exists")
+
+	-- 16:19: shows normal 1g price, no WUBER HOUR tag
+	setRealmClock(d, 16, 19, srv - 60, srv - 60)
+	D.RefreshNow()
+	local txtBefore = v.fare.text:GetText() or ""
+	ok(txtBefore:find("1g", 1, true) ~= nil, "16:19 fare shows 1g: " .. txtBefore)
+	eq(txtBefore:find("WUBER HOUR", 1, true) ~= nil, false, "16:19 fare has no WUBER HOUR tag")
+
+	-- 16:20: shows 67s + WUBER HOUR tag; saved price and D.kit.Price() stay 10000 (1g)
+	setRealmClock(d, 16, 20, srv, srv)
+	D.RefreshNow()
+	local txtActive = v.fare.text:GetText() or ""
+	ok(txtActive:find("67s", 1, true) ~= nil, "16:20 fare shows 67s: " .. txtActive)
+	ok(txtActive:find("WUBER HOUR", 1, true) ~= nil, "16:20 fare shows WUBER HOUR tag: " .. txtActive)
+	eq(W.Char().price, 10000, "saved DR.char().price stays 10000")
+	eq(D.kit.Price(), 10000, "price editor D.kit.Price() stays 10000")
+
+	-- Open header also shows 67s while active
+	local hdr = D.OpenHeaderState()
+	ok(hdr ~= nil and hdr.title:find("67s", 1, true) ~= nil, "OpenHeaderState shows 67s during WUBER HOUR")
+
+	-- 17:20: returns to 1g, tag gone
+	setRealmClock(d, 17, 20, srv + 3600, srv + 3600)
+	D.RefreshNow()
+	local txtAfter = v.fare.text:GetText() or ""
+	ok(txtAfter:find("1g", 1, true) ~= nil, "17:20 fare returns to 1g: " .. txtAfter)
+	eq(txtAfter:find("WUBER HOUR", 1, true) ~= nil, false, "17:20 fare has no WUBER HOUR tag")
+
+	T.clean(w)
+end)

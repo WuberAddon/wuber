@@ -9,7 +9,7 @@
 --   D.CrewShards, D.ShiftMinutes, D.SetShiftMinutes, D.CycleShiftMinutes, D.ShiftTimerText, D.CheckShiftTimer,
 --   D.RidersHelpedText, D.ShowWuberHourCard
 -- Internals: Char, Crew, Dest, FOOT_H, HERO_H, IsOpen, IsPaused, IsWarlock, List, MAX_ROWS, N, PAD,
---   PILL_H, Price, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_H, RaidMode, RidersHere, S, SLOT_H, SLOT_W,
+--   PILL_H, Price, LivePrice, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_H, RaidMode, RidersHere, S, SLOT_H, SLOT_W,
 --   STRIP_H, TOP_FIXED, advertOn, call, dr, inCombat, money, now, safeScript, setShown, short,
 --   toast
 -- Uses: (none)
@@ -144,6 +144,15 @@ local function Price()
 	local floor = W.MIN_PRICE or 5000
 	if not p or p < floor then return floor end
 	return math.floor(p + 0.5)
+end
+
+-- Live fare shown on the Drive tab: caps at WUBER HOUR price while active, while Price() keeps the saved price for the editor.
+local function LivePrice()
+	if dr("WuberHourActive") == true then
+		local eff = N(dr("EffectivePrice"))
+		if eff and eff > 0 then return math.floor(eff + 0.5) end
+	end
+	return Price()
 end
 
 local function Dest()
@@ -698,7 +707,7 @@ function D.AdvertPlan()
 	if (own and own ~= "") or type(nextAd) == "table" then
 		opts = { text = own ~= "" and own or nil, channel = type(nextAd) == "table" and nextAd.index or nil }
 	end
-	local ok, plan, why, wait = pcall(W.AdvertPlan, Dest(), Price(), opts)
+	local ok, plan, why, wait = pcall(W.AdvertPlan, Dest(), LivePrice(), opts)
 	if not ok then return nil, "text" end
 	return plan, why, wait
 end
@@ -1089,6 +1098,7 @@ Mod.N = N
 Mod.PAD = PAD
 Mod.PILL_H = PILL_H
 Mod.Price = Price
+Mod.LivePrice = LivePrice
 Mod.Provider = Provider
 Mod.QROW_GAP = QROW_GAP
 Mod.QROW_H = QROW_H

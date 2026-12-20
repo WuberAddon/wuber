@@ -22,7 +22,7 @@ local DemandMod = W.Mod("UI.Driver.Demand")
 local Char, Crew, Dest = StateMod.Char, StateMod.Crew, StateMod.Dest
 local IsOpen, IsPaused, IsWarlock, List = StateMod.IsOpen, StateMod.IsPaused, StateMod.IsWarlock, StateMod.List
 local MAX_ROWS, N, PAD, PILL_H = StateMod.MAX_ROWS, StateMod.N, StateMod.PAD, StateMod.PILL_H
-local Price, Provider, QROW_GAP, QROW_H = StateMod.Price, StateMod.Provider, StateMod.QROW_GAP, StateMod.QROW_H
+local Price, LivePrice, Provider, QROW_GAP, QROW_H = StateMod.Price, StateMod.LivePrice, StateMod.Provider, StateMod.QROW_GAP, StateMod.QROW_H
 local Queue, ROW_GAP, ROW_H, RaidMode = StateMod.Queue, StateMod.ROW_GAP, StateMod.ROW_H, StateMod.RaidMode
 local S, SLOT_W, TOP_FIXED, call = StateMod.S, StateMod.SLOT_W, StateMod.TOP_FIXED, StateMod.call
 local dr, inCombat, money, now = StateMod.dr, StateMod.inCombat, StateMod.money, StateMod.now
@@ -286,7 +286,11 @@ local function drawStatus(v)
 	end
 	-- 2+ stations: one price, each Warlock summons where they stand
 	local nst = #D.Stations()
-	wordsAt(v.fare.text, nst >= 2 and W.Plural(nst, "%2$s to %1$d place", "%2$s to %1$d places", T.Code("gold") .. money(Price()) .. "|r") or W.Lf("%s to %s", T.Code("gold") .. money(Price()) .. "|r", W.PlaceLabel(Dest())))
+	local whOn = dr("WuberHourActive") == true
+	local liveP = LivePrice()
+	local fareTxt = nst >= 2 and W.Plural(nst, "%2$s to %1$d place", "%2$s to %1$d places", T.Code("gold") .. money(liveP) .. "|r") or W.Lf("%s to %s", T.Code("gold") .. money(liveP) .. "|r", W.PlaceLabel(Dest()))
+	if whOn then fareTxt = fareTxt .. " · " .. T.Code("gold") .. W.L["WUBER HOUR"] .. "|r" end
+	wordsAt(v.fare.text, fareTxt)
 	showAt(v.fare, not helper)
 	local rides, copper = D.Today()
 	wordsAt(s.gold, copper > 0 and money(copper) or "0g")
@@ -1804,7 +1808,7 @@ function D.OpenHeaderState()
 		kind = "open",
 		colour = OPEN_GREEN,
 		border = OPEN_GREEN,
-		title = W.Lf("YOU ARE OPEN in %s for %s", W.PlaceLabel(Dest()), money(Price())), -- (status truth) not "riders see you": unknown here
+		title = W.Lf("YOU ARE OPEN in %s for %s", W.PlaceLabel(Dest()), money(LivePrice())), -- (status truth) not "riders see you": unknown here
 		sub = sub,
 		invite = false,
 		find = false,
