@@ -1,7 +1,7 @@
 -- Module: FX.Effects
 -- Purpose: the effects engine: art tables, the shared driver frame, flipbooks, crowns and badges, layered
 --   screen effects, optional models (FX.Play, FX.Fullscreen, FX.Crown, FX.Badge...).
--- API: W.FX, FX.BADGE_IDS, FX.BadgeFirst, FX.TITLE_IDS, FX.TitleFirst, FX.TitleForRung,
+-- API: W.FX, FX.BADGE_IDS, FX.BadgeFirst, FX.TITLE_IDS, FX.TitleFirst, FX.TitleSheet, FX.TitleForRung,
 --   FX.TitleEmblem, FX.MyTitle, FX.Clip, FX.SheetInfo, FX.BookInfo, FX.Hash, FX.Mode, FX.FrameCoords, FX.TryNative, FX.Crown, FX.Badge,
 --   FX.Flipbook, FX.Has, Handle:Stop, Handle:IsPlaying, FX.Play, FX.Fullscreen, FX.StopAll, FX.Refresh,
 --   FX.Stats, FX.Model, FX.Goldify (the *_gold effects: portal_open_gold, portal_loop_gold, arrival_gold),
@@ -221,16 +221,19 @@ FX.TITLE_IDS = {
 	"founder",
 }
 function FX.TitleFirst(id) return TITLE_FIRST[id] end
+function FX.TitleSheet(id) return id and TITLE_FIRST[id] and (TOP_TITLES[id] and "title_emblems_top" or "title_emblems") or nil end
 -- the emblem for a rank rung; founder = true (the caller checked W.IsCreator) gives the founder's crest
 function FX.TitleForRung(rung, founder)
 	if founder then return "founder" end
 	rung = W.Num(rung)
-	local cap = type(W.RANKS) == "table" and #W.RANKS or 11
-	return rung and FX.TITLE_IDS[math.max(1, math.min(cap, math.floor(rung)))] or nil
+	if not rung then return nil end
+	local cap = #FX.TITLE_IDS - 1 -- founder sits last and is never reached by numeric rung
+	if type(W.RANKS) == "table" and #W.RANKS > 0 and #W.RANKS < cap then cap = #W.RANKS end
+	return FX.TITLE_IDS[math.max(1, math.min(cap, math.floor(rung)))]
 end
 for id, first in pairs(TITLE_FIRST) do
 	local sheet = TOP_TITLES[id] and "title_emblems_top" or "title_emblems"
-	BOOKS["title_" .. id] = { sheet = sheet, first = first, count = 10, fps = 12, loop = true, badge = id }
+	BOOKS["title_" .. id] = { sheet = sheet, first = first, count = 10, fps = 12, loop = true, badge = id, still = 0 }
 end
 for n = 1, 5 do -- rungs 1..5 have VIG gold twins in marks_gold; the founder's crest and top tiers keep their own art
 	BOOKS["title_" .. FX.TITLE_IDS[n] .. "_gold"] = { sheet = "marks_gold", first = 7 + n, count = 1, fps = 1, loop = true, badge = FX.TITLE_IDS[n] }

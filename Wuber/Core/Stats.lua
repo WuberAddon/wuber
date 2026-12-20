@@ -382,8 +382,8 @@ W.RANKS = W.LWords(function() return {
 	{ at = 2500, title = "Shard Baron", label = W.L["Shard Baron"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
 	{ at = 5000, title = "Rift Captain", label = W.L["Rift Captain"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
 	{ at = 10000, title = "Soul Conductor", label = W.L["Soul Conductor"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
-	{ at = 20000, title = "Portal Tycoon", label = W.L["Portal Tycoon"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
-	{ at = 40000, title = "Grand Summoner", label = W.L["Grand Summoner"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 25000, title = "Portal Tycoon", label = W.L["Portal Tycoon"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 50000, title = "Grand Summoner", label = W.L["Grand Summoner"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
 	{ at = 75000, title = "Lord of the Rift", label = W.L["Lord of the Rift"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
 } end)
 
