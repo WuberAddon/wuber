@@ -20,6 +20,11 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	badge = "BALLER",
 	particleKind = "coins",
 	materialTex = "mat_liquid_gold",
+	materialLayers = {
+		{ tex = "layer_liquid_gold_1", dirU = 0.057,  dirV = 0.021,  scaleU = 1.00, scaleV = 1.00, alpha = 0.44, blend = "ADD" },
+		{ tex = "layer_liquid_gold_2", dirU = -0.039, dirV = 0.051,  scaleU = 1.15, scaleV = 0.95, alpha = 0.34, blend = "ADD" },
+		{ tex = "layer_liquid_gold_3", dirU = 0.087,  dirV = -0.033, scaleU = 0.90, scaleV = 1.10, alpha = 0.28, blend = "ADD" },
+	},
 	frameTex = "frame_liquid_gold",
 	fxSheet = "fx_liquid_gold_sheet",
 	materialAnim = "slosh",

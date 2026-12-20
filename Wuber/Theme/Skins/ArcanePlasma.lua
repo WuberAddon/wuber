@@ -19,6 +19,11 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	desc = "Deep night violet with drifting arcane motes.",
 	particleKind = "motes",
 	materialTex = "mat_arcane_plasma",
+	materialLayers = {
+		{ tex = "layer_arcane_plasma_1", dirU = 0.051,  dirV = -0.033, scaleU = 1.00, scaleV = 1.00, alpha = 0.42, blend = "ADD" },
+		{ tex = "layer_arcane_plasma_2", dirU = -0.069, dirV = 0.039,  scaleU = 1.15, scaleV = 0.90, alpha = 0.34, blend = "ADD" },
+		{ tex = "layer_arcane_plasma_3", dirU = 0.033,  dirV = 0.087,  scaleU = 0.85, scaleV = 1.10, alpha = 0.28, blend = "ADD" },
+	},
 	frameTex = "frame_arcane_plasma",
 	fxSheet = "fx_arcane_plasma_sheet",
 	materialAnim = "swirl",
