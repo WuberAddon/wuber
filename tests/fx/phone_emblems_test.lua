@@ -151,7 +151,7 @@ test("phone emblems: every emblem and medal file the code names exists, 32-bit, 
 	for _, m in ipairs(W.MILESTONES) do
 		local glyph = UI.MilestoneIcon(m.id, m)
 		eq(glyph, m.icon, m.id .. ": the glyph W.MILESTONES names")
-		local g = atlasIcon(Th.ATLAS, glyph, m.id .. " glyph")
+		local g = Th.ATLAS[glyph] and atlasIcon(Th.ATLAS, glyph, m.id .. " glyph") or file(glyph, 64, 64, m.id .. " glyph")
 		if g then
 			local opaque, coloured = look(g)
 			ok(opaque > 100, glyph .. " has a shape")

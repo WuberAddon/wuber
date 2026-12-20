@@ -106,6 +106,8 @@ local MS_FAMILY = {
 	-- (2.6.0) streaks and the Clicker medals are extras; the first city, town and dungeon are places
 	streak3 = "extra", streak7 = "extra", click1 = "extra", click10 = "extra", click50 = "extra",
 	city = "place", town = "place", dungeon = "place",
+	-- (2.9.1) WUBER HOUR badges
+	wuberhour_driver = "time", wuberhour_rider = "extra",
 }
 local TIER_MEDAL = { "tier_bronze", "tier_silver", "tier_gold" }
 local MEDIA_OK = {
@@ -114,6 +116,7 @@ local MEDIA_OK = {
 	ms_car = true, ms_pin = true, ms_heart = true, ms_moon = true, ms_hourglass = true, ms_clock = true,
 	ms_calendar = true, ms_5 = true, ms_10 = true, ms_25 = true, ms_50 = true, ms_100 = true,
 	ms_flame = true, ms_portal = true, -- (2.6.0) the streaks, the Clicker medals
+	ms_wuberhour_drive = true, ms_wuberhour_ride = true, -- (2.9.1) WUBER HOUR badges
 }
 
 -- The Media glyph for a milestone id (a level: its whole medal).
