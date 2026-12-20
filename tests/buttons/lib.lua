@@ -380,7 +380,7 @@ function Lib.pass(group, skipIds)
 						if okc then res.screen = s.id R.clicks[id] = res dirty = res.changed else dirty = true R.errors[#R.errors + 1] = s.id .. ": " .. id .. ": " .. tostring(res) R.clicks[id] = { screen = s.id, error = true } end
 					end
 				end
-				if dirty and s.id:find("^home") then ctx.w:advance(6) end
+				if dirty and (s.id:find("^home") or s.id:find("^simple_home")) then ctx.w:advance(6) end
 			end
 		end
 	end
