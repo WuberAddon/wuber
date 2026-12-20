@@ -999,6 +999,7 @@ end
 function hooks.wantShot(e)
 	if not run then return true end
 	if run.allShots then return true end
+	if e.s and e.s.alwaysShot then return true end -- (2.9.1, Auto291.lua) a row whose picture is part of its proof: shot every run
 	-- (job 4575) the Auto round takes the photo tour's pictures in this walk: every tour screen (each view once), and an extra
 	-- screen only when it is a language screen (or needs a look, or is new, as below)
 	if run.round and e.s and (not e.s.auto or e.s.lang) then return true end

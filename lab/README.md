@@ -71,6 +71,20 @@ sent). A flight map you open is judged by itself and said in chat.
 Lines go to `WuberLabDB.look270[character]`; the report prints **== 2.7.0 look**. A run cut off by a /reload goes on by
 itself 10 s after login (`/lab auto stop` drops it). A part this Wuber lacks is "not run".
 
+**The 2.9.1 test (Auto291.lua):** rows `a291_*` in the same Auto check, made so ONE click on the Lab bar's **Auto test** runs the
+whole 2.9.1 test on one account, hands off (the Steps note names the rows; a Steps note with no rows keeps the old two-account
+2.6.5 test on that button). The realm clock is faked per row by wrapping `W.RealmClock` (Wuber's one reader of `GetGameTime` for WUBER HOUR;
+the game's own global is never replaced: that would taint): 16:16 the WUBER HOUR pop-up and the Drive tab's card (never both), Join today, 4:20 while selling as the Lab's
+Selling stub did (the Drive status turning to 67s and WUBER HOUR by itself, the Advertise flash and its still highlight under
+Reduce motion, the toast), the advert line built by the function Advertise posts (never sent; Advertise is a secure button and is
+never pressed) and the second press held by the 15-minute gap, one beacon and one CFG at the change (counted by stubs that send
+nothing), a sample WUBER HOUR driver on the Ride list, the Confirm card and the Pay card's BALLER button, 18:00 with all of it
+gone; Glass on every living skin at 0, 20 and 40 percent; your own GLOW UP after 1, 3 and SUPERNOVA (the `DRIVE_PAID` events,
+not your own trade, from sample names); the What's new 2.9.1 card's labels; and a last row that proves the clock, selling, theme,
+Glass, Reduce motion, the advert clock, GLOW UP and the WUBER HOUR answers are your own again. Every row takes its own
+screenshot (`s.alwaysShot`). Not while open as a driver (the Auto check refuses then). Table: **AUTO-COVERAGE.md**, "2.9.1 rows".
+Offline: `lua5.1 tests/run.lua auto291`. New file: restart the game once.
+
 ## The language run (job 4579): the Auto round in a few minutes per language
 The maintainer runs the Auto round once per language, nine times. On a client whose language Wuber shows, the Lab bar's
 Auto round button (`/lab round`, or `/lab round lang` anywhere) is the LANGUAGE RUN: it walks only `L.LANG_RUN`
