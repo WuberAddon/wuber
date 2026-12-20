@@ -2762,7 +2762,7 @@ W.On("PLAYER_REGEN_DISABLED", function()
 end)
 W.On("PLAYER_REGEN_ENABLED", function()
 	for _, h in pairs(byUnit) do
-		if h.plateKind == "toprank" and wanted() and not W.InInstance() then h:Show() end
+		if h.plateKind == "toprank" then h:SetShown(wanted() and not W.InInstance()) end
 	end
 	W.Safe("plates sweep", P.Sweep)
 	if cast.key then W.Safe("cast portal", P.CastPortalUpdate) end

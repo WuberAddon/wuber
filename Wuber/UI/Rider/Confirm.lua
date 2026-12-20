@@ -240,7 +240,6 @@ function Mod.rankOnCard(card, d)
 				card.medalId, card.medalGold = medalId, gold
 				card.medal:SetTitle(medalId, gold)
 			end
-			card.medal:Show()
 		else
 			card.medalId, card.medalGold = nil, nil
 			card.medal:Hide()
@@ -260,9 +259,9 @@ function Mod.rankOnCard(card, d)
 		end
 		card.rankText, card.rankChipTone, card.rankTitle = text, chipTone, label
 		card.rankTipBody = W.Plural(n, "%d verified summon. A summon is verified when a rider who asked through Wuber arrives by it.", "%d verified summons. A summon is verified when a rider who asked through Wuber arrives by it.")
-		card.rankChip:Show()
+		card.rankChip:SetShown(true)
 	elseif card.rankChip then
-		card.rankChip:Hide()
+		card.rankChip:SetShown(false)
 	end
 	return topRank
 end

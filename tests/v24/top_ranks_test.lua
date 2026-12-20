@@ -292,7 +292,7 @@ test("v292 top ranks: over-head nameplate while selling, gold name, Reduce motio
 	-- Cal (VIG) selling with 75,000: VIG gold crown wins
 	W.drivers[cal] = { name = T.CAL, key = cal, dest = "Undercity", price = 5000, state = "open", team = 3, badge = "star", rank = 75000 }
 	local origVig = W.IsVig
-	W.IsVig = function(k) return k == cal or (origVig and origVig(k)) end
+	W.IsVig = function(k) return k == cal or (origVig and origVig(k)) end -- stub: mark Cal as VIG to prove VIG crown precedence over top rank
 
 	local kindB, whatB = P.LookFor(bob)
 	eq(kindB, "toprank", "selling top-rank driver gets toprank plate look")
@@ -335,7 +335,7 @@ test("v292 top ranks: over-head nameplate while selling, gold name, Reduce motio
 
 	-- Inside an instance: toprank nameplate holder is suppressed
 	local origInst = W.InInstance
-	W.InInstance = function() return true end
+	W.InInstance = function() return true end -- stub: simulate instance entry to prove nameplate suppression
 	P.Sweep()
 	eq(P.TopRankHolder(unit), nil, "instance hides toprank nameplate holder")
 	W.InInstance = origInst
