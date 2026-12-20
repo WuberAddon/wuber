@@ -170,11 +170,9 @@ local function buildProfiles()
 end
 PROFILES = setmetatable({}, {
 	__index = function(t, k)
-		if not profilesBuilt then
-			buildProfiles()
-			return rawget(t, k)
-		end
-		return nil
+		setmetatable(t, nil)
+		buildProfiles()
+		return t[k]
 	end,
 })
 

@@ -158,8 +158,10 @@ end
 local function resolvePending(item)
 	if type(item) ~= "table" then return nil end
 	if type(item.build) == "function" then
-		local def = item.build()
-		return type(def) == "table" and def or nil
+		local ok, def = pcall(item.build)
+		item.build = nil
+		item.built = true
+		return ok and type(def) == "table" and def or nil
 	end
 	return item
 end
@@ -173,7 +175,7 @@ function S.Flush()
 	for i = 1, #pending do
 		local item = pending[i]
 		if type(item) == "table" and type(item.id) == "string" then
-			if S.MAP[item.id] and (type(item.build) == "function" or S.MAP[item.id].hex == item.hex) then -- built early by ensure: now in its place in the list
+			if S.MAP[item.id] and (type(item.build) == "function" or item.built or S.MAP[item.id].hex == item.hex) then -- built early by ensure: now in its place in the list
 				if not listed[item.id] then
 					S.ORDER[#S.ORDER + 1] = item.id
 					listed[item.id] = true

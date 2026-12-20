@@ -708,3 +708,26 @@ test("ui.window: direct UI.OpenSettings and UI.OpenHelp before first open build 
 	eq(#w2.errors, 0, "zero Lua errors")
 	T.clean(w2)
 end)
+
+test("ui.window: first open via minimap click, /wuber slash, or OpenSettings builds the window interior cleanly", function()
+	for _, way in ipairs({ "minimap", "slash", "settings" }) do
+		local w = T.newWorld({ screenW = 1920, screenH = 1080 })
+		local r = T.rider(w, T.TESTCHAR)
+		w:advance(15)
+		local UI = r.W.UI
+		local ui = UI.state
+		ok(not ui.winBuilt, way .. ": window interior deferred at login")
+		eq(UI.GetTab("Ride"), nil, way .. ": no Ride tab at login")
+		eq(UI.IsShown(), false, way .. ": not shown at login")
+		eq(#w.errors, 0, way .. ": no Lua error at login")
+		if way == "minimap" then r:clickOn(ui.minimap)
+		elseif way == "slash" then r:slash("/wuber")
+		else ok(UI.OpenSettings("window"), "settings: OpenSettings opens before first open") end
+		w:advance(2)
+		ok(ui.winBuilt and ui.win ~= nil and r.env.WuberFrame == ui.win, way .. ": first open builds window interior")
+		ok(UI.IsShown(), way .. ": window is shown")
+		ok(UI.GetTab("Ride") ~= nil, way .. ": Ride tab exists")
+		eq(#w.errors, 0, way .. ": no Lua error on first open (" .. tostring(w.errors[1]) .. ")")
+		T.clean(w)
+	end
+end)

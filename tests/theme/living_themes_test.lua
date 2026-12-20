@@ -362,6 +362,13 @@ test("LivingThemes.Registry: a login on classic builds no skin; each is built on
 	local S = Th.Skins
 	eq(next(S.MAP), nil, "no skin built at login on classic")
 	eq(#S.PENDING, 9, "the nine skins wait in the list")
+	for i = 1, #S.PENDING do
+		local d = S.PENDING[i]
+		ok(type(d.id) == "string" and d.hex == nil and type(d.build) == "function", "skin " .. tostring(d.id) .. ": definition deferred at login")
+	end
+	local LPmod = W.Mod("FX.Living.Particles")
+	eq(next(LPmod.PROFILES), nil, "no particle profile built at login on classic")
+	ok(type(LPmod.PROFILES.frost) == "table" and type(LPmod.PROFILES.arcane) == "table", "first lookup materializes particle profiles")
 	ok(type(Th.THEMES.molten) == "table", "a T.THEMES lookup builds the skin it names")
 	eq(Th.ThemeId("frost"), "frost", "T.ThemeId knows a skin not built yet")
 	ok(type(S.MAP.frost) == "table" and S.MAP.shadow == nil, "only the skins asked for are built")
