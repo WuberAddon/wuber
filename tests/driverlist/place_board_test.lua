@@ -166,15 +166,19 @@ test("place board: excludes Mage/Eats beacons completely and memoizes with 0 idl
 	local w, d, W = driverWorld()
 	local DL = W.DriverList
 	beacon(w, "Lock One", { dest = "Kargath", price = 20000 })
-	-- Inject synthetic Mage / Eats entries directly into W.drivers to prove strict exclusion
+	-- Inject synthetic Mage / Eats / raid entries directly into W.drivers to prove strict exclusion
 	W.drivers["mage eater"] = { key = "mage eater", name = "Mage Eater", dest = "Orgrimmar", state = "open", price = 10000, class = "MAGE", queue = 4 }
 	W.drivers["eats chef"] = { key = "eats chef", name = "Eats Chef", dest = "Stormwind City", state = "open", price = 5000, eats = true, queue = 3 }
+	W.drivers["eats svc"] = { key = "eats svc", name = "Eats Svc", dest = "Darnassus", state = "open", price = 5000, service = "eats", queue = 5 }
+	W.drivers["raid lead"] = { key = "raid lead", name = "Raid Lead", dest = "Ironforge", state = "open", price = 5000, mode = "raid", queue = 6 }
 	W.Fire("DRIVERS")
 
 	local list = DL.PlaceSummary()
 	eq(#list, 1, "only Warlock summon driver place included")
-	eq(list[1].place, "Kargath", "Mage/Eats places excluded")
+	eq(list[1].place, "Kargath", "Mage/Eats/raid places excluded")
 	eq(DL.PriceRange("Orgrimmar"), nil, "Mage excluded from PriceRange")
+	eq(DL.PriceRange("Darnassus"), nil, "service=eats excluded from PriceRange")
+	eq(DL.PriceRange("Ironforge"), nil, "mode=raid excluded from PriceRange")
 
 	-- Memoization: repeat call within TTL returns exact same cached table with 0 allocations
 	local first = DL.PlaceSummary()
@@ -193,5 +197,32 @@ test("place board: excludes Mage/Eats beacons completely and memoizes with 0 idl
 	ok(after ~= first, "DRIVERS event invalidates memoized summary")
 	eq(#after, 2, "new place appears immediately")
 
+	-- TTL expiry invalidates cache even without events
+	w:advance(5)
+	local afterTtl = DL.PlaceSummary()
+	ok(afterTtl ~= after, "TTL expiry refreshes cached summary")
+
+	T.clean(w)
+end)
+
+test("place board: VIG drivers tie-break internally on equal-pressure places with zero public VIG exposure", function()
+	local w, d, W = driverWorld()
+	local DL = W.DriverList
+	beacon(w, "Norm Lock", { dest = "Ratchet", price = 20000, queue = 1 })
+	beacon(w, "Vig Lock", { dest = "Everlook", price = 20000, queue = 1 })
+	local origVig = W.IsVig
+	W.IsVig = function(k) return k == "vig lock" end
+	W.Fire("DRIVERS")
+	local list = DL.PlaceSummary()
+	eq(list[1].place, "Everlook", "VIG-hosted equal-pressure place tie-breaks first internally")
+	for _, row in ipairs(list) do
+		for k, v in pairs(row) do
+			ok(not tostring(k):lower():find("vig", 1, true), "zero VIG key exposed: " .. tostring(k))
+			if type(v) == "string" then
+				ok(not v:lower():find("vig", 1, true), "zero VIG value exposed: " .. v)
+			end
+		end
+	end
+	W.IsVig = origVig
 	T.clean(w)
 end)

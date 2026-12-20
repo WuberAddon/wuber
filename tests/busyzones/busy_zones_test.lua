@@ -415,6 +415,29 @@ test("busyzones 2.9.2: rolling 60-min counts-only buckets survive /reload, expir
 		ok(distinct <= 80, "capped at 80 canonical places (got " .. distinct .. ")")
 	end
 
+	-- Corrupted SavedVariables entries (non-canonical names, out-of-range counts) are sanitized on read
+	local bId = next(W.db.bzBuckets)
+	if bId then
+		W.db.bzBuckets[bId]["EvilPlayerName"] = 5
+		W.db.bzBuckets[bId]["Thunder Bluff"] = 5000
+		local sanitized = BZ.HourByPlace()
+		eq(sanitized["EvilPlayerName"], nil, "non-canonical SavedVariables key stripped")
+		ok((sanitized["Thunder Bluff"] or 0) <= 999, "corrupted count clamped <= 999")
+	end
+
+	-- Serialized W.db.bzBuckets stays < 4096 bytes
+	local function serLen(v)
+		local ty = type(v)
+		if ty == "string" then return #string.format("%q", v) end
+		if ty == "number" or ty == "boolean" then return #tostring(v) end
+		if ty ~= "table" then return 0 end
+		local len = 2
+		for k, x in pairs(v) do len = len + serLen(k) + serLen(x) + 3 end
+		return len
+	end
+	local bytes = serLen(W.db.bzBuckets)
+	ok(bytes < 4096, "serialized W.db.bzBuckets < 4096 bytes (got " .. bytes .. ")")
+
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
 end)

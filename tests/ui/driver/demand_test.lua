@@ -213,6 +213,8 @@ test("ui.driver.demand 2.9.2: open Kargath driver in Simple mode with active rid
 	local lastRider = v.rows and v.rows[2]
 	ok(lastRider and T.H.visible(lastRider), "two active riders shown")
 	ok(v.placesPill:GetTop() <= lastRider:GetBottom() + 1, "Places pill sits below active riders")
+	-- D.Slot() top never shifts when pill appears or hides
+	local slotTop = v.slot and v.slot:GetTop()
 	-- Permanent "Places" row under Your business in Simple mode
 	ok(v.links and v.links.places and v.links.places:IsShown(), "Places row shows in Your business in Simple mode")
 	ok(tostring(v.links.places.valueText or ""):find("busy", 1, true), "Places row has quiet busy subtitle: " .. tostring(v.links.places.valueText))
@@ -227,6 +229,10 @@ test("ui.driver.demand 2.9.2: open Kargath driver in Simple mode with active rid
 	ok(ps and ps.frame:IsShown(), "Places screen is visible")
 	ok(#ps.rows >= 2, "rows built for heard places")
 	ok(ps.rows[1].place.wuberText:find("Thunder Bluff", 1, true), "Thunder Bluff ranked first: " .. tostring(ps.rows[1].place.wuberText))
+	-- Zero mentions of VIG or "free" anywhere in visible Places text
+	local allVis = table.concat(a:visibleTexts(), " | "):lower()
+	ok(not allVis:find("vig", 1, true), "never mentions VIG on Places screen")
+	ok(not allVis:find("free", 1, true), "never says free on Places screen")
 	-- Test sort chips: "Most waiting" and "No driver yet"
 	a:clickOn(ps.chips[2])
 	w:advance(0.2)
@@ -235,6 +241,32 @@ test("ui.driver.demand 2.9.2: open Kargath driver in Simple mode with active rid
 	w:advance(0.2)
 	eq(ps.sort, "nodriver", "switched to No driver yet filter")
 	ok(ps.empty and ps.empty:IsShown(), "no unserved places shows calm empty message")
+	-- Back to default sort: clicking Serve it on Kargath (standing there) opens Price & place sheet without overwriting saved price
+	a:clickOn(ps.chips[1])
+	w:advance(0.2)
+	local savedPrice = 35000
+	DR.char().price = savedPrice
+	local karRow
+	for _, r in ipairs(ps.rows) do
+		if r:IsShown() and r.e and r.e.place == "Kargath" then karRow = r break end
+	end
+	ok(karRow and karRow.btn and T.H.visible(karRow.btn), "Kargath row has Serve it button")
+	eq(karRow.btn.label:GetText(), "Serve it", "Serve it label when standing there")
+	a:clickOn(karRow.btn)
+	w:advance(0.5)
+	local sheet = W.UI.drive.screens.sheet
+	ok(sheet and sheet.frame and sheet.frame.open == true, "Serve it opens Price and place sheet")
+	eq(sheet.search:Text(), "Kargath", "Serve it pre-selects place")
+	eq(DR.char().price, savedPrice, "Serve it never overwrites driver price")
+	if sheet.frame.Close then sheet.frame:Close() end
+	w:advance(1)
+	-- Return to console, clear drivers so pill hides, verify D.Slot() did not shift
+	D.ShowScreen("console")
+	W.drivers = {}
+	W.Fire("DRIVERS")
+	D.RefreshNow()
+	ok(not v.placesPill:IsShown(), "pill hides when no places")
+	if slotTop then eq(v.slot:GetTop(), slotTop, "D.Slot() top never shifts when pill toggles") end
 	T.clean(w)
 end)
 
@@ -330,6 +362,15 @@ test("ui.driver.demand 2.9.2: D.MarketText(dest) shows per-place prices first, f
 	local sh = W.UI.drive.screens.sheet
 	ok(sh.market:GetText():find("Open drivers in Kargath now (2):", 1, true), "sheet shows Kargath market line")
 	eq(DR.char().price, priceBefore, "saved price untouched")
+	-- Picking a different place from search hits refreshes s.market dynamically without touching price
+	local origSearch = W.SearchPlaces
+	W.SearchPlaces = function() return { "Undercity" } end
+	sh.results("und")
+	a:clickOn(sh.hits[1])
+	w:advance(0.3)
+	ok(sh.market:GetText():find("No other open drivers in Undercity", 1, true), "search hit refreshes market line to Undercity fallback")
+	eq(DR.char().price, priceBefore, "saved price still untouched after picking new place")
+	W.SearchPlaces = origSearch
 	T.clean(w)
 end)
 
@@ -364,8 +405,21 @@ test("ui.driver.demand 2.9.2: Mages, helpers, and raid mode never see Places pil
 	ok(not v.placesPill:IsShown(), "raid mode: no pill")
 	ok(not v.links.places:IsShown(), "raid mode: no Places row")
 
-	-- Mage
+	-- Mage (via DR.Class / DR.IsWarlock, W.Eats.IsMage, and W.IsWarlock)
 	DR.Mode = function() return "sell" end
+	local origEatsMage = W.Eats and W.Eats.IsMage
+	W.Eats = W.Eats or {}
+	W.Eats.IsMage = function() return true end
+	D.RefreshNow()
+	ok(not v.placesPill:IsShown(), "W.Eats.IsMage: no pill")
+	ok(not v.links.places:IsShown(), "W.Eats.IsMage: no Places row")
+	W.Eats.IsMage = origEatsMage
+	local origLock = W.IsWarlock
+	W.IsWarlock = function() return false end
+	D.RefreshNow()
+	ok(not v.placesPill:IsShown(), "W.IsWarlock=false: no pill")
+	ok(not v.links.places:IsShown(), "W.IsWarlock=false: no Places row")
+	W.IsWarlock = origLock
 	DR.Class = function() return "MAGE" end
 	DR.IsWarlock = function() return false end
 	D.RefreshNow()
