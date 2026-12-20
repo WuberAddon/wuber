@@ -1361,8 +1361,14 @@ PG = {
     "founder": "M4 18h16v2.2H4z M4.2 16.2L3 7.5l5.2 3.7L12 5l3.8 6.2L21 7.5l-1.2 8.7z",
     # (2.9.2) the 11 v2 top-ladder driver ranks (rungs 6..16, title_emblems_top.tga)
     "night_shift": "M18.6 15.2A7.8 7.8 0 1 1 8.8 4.2a6.4 6.4 0 0 0 9.8 11z M17.2 4.6L18.1 7.1L20.6 8L18.1 8.9L17.2 11.4L16.3 8.9L13.8 8L16.3 7.1z",
-    "surge_pricing": "M11.6 2.8L4.2 13h4.5L7.2 21.2L14.4 10.6H9.9z M17.5 4L21.4 8.4H19V19.6H16V8.4H13.6z",
-    "five_stars": "M12 6.8L13.9 11L18.4 11.4L15 14.3L16 18.8L12 16.4L8 18.8L9 14.3L5.6 11.4L10.1 11z M4.6 6.2L5.3 7.6L6.7 8.3L5.3 9L4.6 10.4L3.9 9L2.5 8.3L3.9 7.6z M8.2 3.2L8.9 4.6L10.3 5.3L8.9 6L8.2 7.4L7.5 6L6.1 5.3L7.5 4.6z M15.8 3.2L16.5 4.6L17.9 5.3L16.5 6L15.8 7.4L15.1 6L13.7 5.3L15.1 4.6z M19.4 6.2L20.1 7.6L21.5 8.3L20.1 9L19.4 10.4L18.7 9L17.3 8.3L18.7 7.6z",
+    "surge_pricing": "M12.2 2.2L4.0 13.6H10.2L9.2 21.8L17.8 10.2H11.6z M19.0 3.6L22.2 7.8H20.1V13.0H17.9V7.8H15.8z",
+    "five_stars": (
+        "M12.0 2.0L13.3 5.8L17.3 5.8L14.1 8.1L15.3 11.9L12.0 9.6L8.7 11.9L9.9 8.1L6.7 5.8L10.7 5.8z "
+        "M4.6 7.4L5.5 9.8L8.0 9.8L6.0 11.3L6.8 13.7L4.6 12.2L2.4 13.7L3.2 11.3L1.2 9.8L3.7 9.8z "
+        "M19.4 7.4L20.3 9.8L22.8 9.8L20.8 11.3L21.6 13.7L19.4 12.2L17.2 13.7L18.0 11.3L16.0 9.8L18.5 9.8z "
+        "M7.4 14.0L8.3 16.4L10.8 16.4L8.8 17.9L9.6 20.3L7.4 18.8L5.2 20.3L6.0 17.9L4.0 16.4L6.5 16.4z "
+        "M16.6 14.0L17.5 16.4L20.0 16.4L18.0 17.9L18.8 20.3L16.6 18.8L14.4 20.3L15.2 17.9L13.2 16.4L15.7 16.4z"
+    ),
     "rift_captain": "M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2z M12 8.6A3.4 3.4 0 1 0 12 15.4A3.4 3.4 0 1 0 12 8.6z",
     "shard_baron": "M12 2.2L18.8 9.2L15.4 21.2L12 22L8.6 21.2L5.2 9.2z M12 6.6L8.8 10.2L12 17.6L15.2 10.2z",
     "portal_tycoon": "M12 4.2L15.6 12L12 19.8L8.4 12z M12 8.4L10.3 12L12 15.6L13.7 12z M2 8.5L7.6 10.4L6.8 13.6L3.4 14.8L5.1 11.7L2 10.6z M22 8.5L16.4 10.4L17.2 13.6L20.6 14.8L18.9 11.7L22 10.6z",
@@ -1438,7 +1444,7 @@ PHONE_TOP_TITLES = {
         "glyph": "five_stars",
         "collar": ("#e8d1ff", "#7a3de0"),
         "trim": "#dab8ff",
-        "studs": 0,
+        "studs": 4,
         "shine_col": "#f7ecff",
         "shine_alpha": 0.34,
         "facets": 4,
@@ -1541,19 +1547,19 @@ PHONE_TOP_TITLES = {
     },
     "astral_cablord": {
         "ring": ("#ffffff", "#fde65a", "#9a5a00"),
-        "face": ("#e69b18", "#6e2e06"),
+        "face": ("#242070", "#0a082b"),
         "glyph": "astral_cablord",
         "collar": ("#fff9d1", "#8c4a00"),
         "trim": "#fff7c4",
         "double_trim": True,
         "studs": 12,
+        "stars": True,
         "shine_col": "#ffffff",
         "shine_alpha": 0.62,
         "facets": 12,
         "scallop": 12,
         "glints": ((0.29, -0.27, 2, 4), (-0.27, 0.27, 5, 7), (0.0, -0.36, 7, 9)),
-        "face_vignette": 0.28,
-        "face_glow": ("#fff7c8", 0.28),
+        "face_glow": ("#fde047", 0.22),
         "label": "Astral Cablord (75,000)",
     },
     "owns_fleet": {
@@ -1563,6 +1569,9 @@ PHONE_TOP_TITLES = {
         "collar": ("#fffce0", "#8a4800"),
         "trim": "#fffad6",
         "double_trim": True,
+        "diamond_studs": True,
+        "halo": True,
+        "rays": True,
         "studs": 16,
         "shine_col": "#ffffff",
         "shine_alpha": 0.68,
@@ -1740,7 +1749,7 @@ def phone_top_title(tid, frame=0, px=64):
     spec = PHONE_TOP_TITLES[tid]
     P = Paint(px)
     size = P.size
-    side = MEDAL_SIDE * px / 64.0
+    side = (MEDAL_SIDE - (2 if spec.get("halo") else 0)) * px / 64.0
     sd = side * SS
     u = sd / 104.0
     cx = cy = size / 2.0
@@ -1753,6 +1762,10 @@ def phone_top_title(tid, frame=0, px=64):
     dist = np.hypot(dx, dy)
     ang = np.arctan2(dy, dx)
     outer_r = sd / 2.0
+    if spec.get("halo"):
+        halo_r = outer_r * 1.09
+        halo_cov = np.clip(1.0 - np.maximum(0.0, dist - outer_r * 0.90) / max(1.0, halo_r - outer_r * 0.90), 0.0, 1.0) ** 1.6
+        P.over(halo_cov, _rgb("#ffe885"), 0.34)
     if spec["scallop"] > 0:
         n_sc = spec["scallop"]
         amp = 0.048 if n_sc >= 12 else 0.045
@@ -1784,7 +1797,10 @@ def phone_top_title(tid, frame=0, px=64):
             a_st = i * 2.0 * math.pi / n_studs - math.pi / 2.0
             sx = cx + math.cos(a_st) * sr
             sy = cy + math.sin(a_st) * sr
-            sd_draw.ellipse([sx - dot_r, sy - dot_r, sx + dot_r, sy + dot_r], fill=255)
+            if spec.get("diamond_studs"):
+                sd_draw.polygon([(sx, sy - dot_r * 1.15), (sx + dot_r * 0.9, sy), (sx, sy + dot_r * 1.15), (sx - dot_r * 0.9, sy)], fill=255)
+            else:
+                sd_draw.ellipse([sx - dot_r, sy - dot_r, sx + dot_r, sy + dot_r], fill=255)
         P.over(_cov(st_m), _rgb("#fffbe0"), 0.88)
 
     # Optional inner collar ring
@@ -1804,7 +1820,11 @@ def phone_top_title(tid, frame=0, px=64):
     face_cov = _cov(mf)
     face = spec["face"]
     P.over(face_cov, css_gradient(size, (f0, f0, fd, fd), 160, [(0, face[0]), (1, face[1])]))
-    # Optional warm center contrast + upper-center luminosity on gold tiers so white glyphs pop at 14 px
+    # Optional sunburst rays, warm center contrast, luminosity & astral starfield so white glyphs pop at 14 px
+    if spec.get("rays"):
+        ray_wave = np.maximum(0.0, np.cos(12.0 * ang)) ** 5
+        r_fade = np.clip(1.0 - dist / max(1.0, fd * 0.54), 0.0, 1.0)
+        P.over(face_cov * ray_wave * (0.25 + 0.75 * r_fade), _rgb("#fff7cc"), 0.22)
     vig_a = spec.get("face_vignette", 0.0)
     if vig_a > 0.0:
         r_norm = np.clip(dist / max(1.0, fd * 0.5), 0.0, 1.0)
@@ -1815,6 +1835,14 @@ def phone_top_title(tid, frame=0, px=64):
         glow_d = np.hypot(xs + 0.5 - cx, ys + 0.5 - (cy - fd * 0.16)) / max(1.0, fd * 0.58)
         glow_cov = np.clip(1.0 - glow_d, 0.0, 1.0) ** 1.8 * face_cov
         P.over(glow_cov, _rgb(fg[0]), fg[1])
+    if spec.get("stars"):
+        st_dots = Image.new("L", (size, size), 0)
+        st_dr = ImageDraw.Draw(st_dots)
+        for sx_f, sy_f, sr_f in ((-0.32, -0.24, 1.7), (0.31, -0.20, 1.5), (-0.28, 0.26, 1.4), (0.30, 0.24, 1.8), (0.04, -0.34, 1.4), (-0.06, 0.34, 1.3)):
+            stx, sty = cx + sx_f * fd, cy + sy_f * fd
+            rr = max(1.2, sr_f * u)
+            st_dr.ellipse([stx - rr, sty - rr, stx + rr, sty + rr], fill=255)
+        P.over(face_cov * _cov(st_dots), _rgb("#fff8cc"), 0.85)
     P.over(face_cov * (1 - _shift(face_cov, max(1, int(round(2 * u))))), WHITE_F, 0.38)
     shade = Image.fromarray(((1 - _shift(face_cov, -int(round(3 * u)))) * 255).astype("uint8"), "L")
     shade = _cov(shade.filter(ImageFilter.GaussianBlur(3 * u)))
