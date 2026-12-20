@@ -625,7 +625,11 @@ local function rankBragLine(f)
 	if title == "Has The Knowledge" then
 		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and Has The Knowledge."
 	end
-	return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is now a " .. title .. "."
+	if title == "Lord of the Rift" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is now " .. title .. "."
+	end
+	local art = title:match("^[AEIOUaeiou]") and "an " or "a "
+	return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is now " .. art .. title .. "."
 end
 
 local function wireRank(f)

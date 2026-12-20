@@ -125,10 +125,10 @@ local function pioneerOf(key)
 	return T.PioneerLook(key)
 end
 
--- (2.9.2) top-rank driver while actively selling (beacon rank >= rung 6, not paused, not hidden)
+-- (2.9.2) top-rank driver while actively selling (beacon rank >= rung 6, open/busy only, not hidden)
 local function topRankFor(key)
 	local d = driverFor(key)
-	if not d or d.state == "paused" then return nil end
+	if not d or (d.state ~= "open" and d.state ~= "busy") then return nil end
 	local rank = W.Num(d.rank)
 	if not rank or type(W.RankOf) ~= "function" then return nil end
 	local rung, title = W.RankOf(rank)
@@ -247,7 +247,9 @@ local function release(h)
 	if not h then return end
 	h:Hide()
 	h:ClearAllPoints()
-	pcall(h.SetParent, h, UIParent)
+	if h.plateKind ~= "toprank" or not W.InCombat() then
+		pcall(h.SetParent, h, UIParent)
+	end
 	h.unit, h.plate, h.key = nil, nil, nil
 	local list = free[h.plateKind or "badge"]
 	list[#list + 1] = h
@@ -1085,6 +1087,7 @@ local function markTop(key)
 	local kind = lookFor(key)
 	if kind == "crown" or kind == "vig" then return CROWN_GAP + (mooHere() and MOO_LIFT or 0) + CROWN_SIZE end
 	if kind == "pioneer" then return BADGE_GAP + PIONEER_SIZE end
+	if kind == "toprank" then return BADGE_GAP + BADGE_SIZE end
 	if kind then return BADGE_GAP + BADGE_SIZE end
 	return 0
 end

@@ -767,6 +767,7 @@ function D.DrawConsoleSide(v)
 			if p.rank.text.wuberRankTone ~= rankTone or p.rank.text.wuberRankToneEpoch ~= sideEpoch then
 				p.rank.text.wuberRankTone, p.rank.text.wuberRankToneEpoch = rankTone, sideEpoch
 				p.rank.text:SetTextColor(T.RGB(rankTone))
+				if p.rank.bar and p.rank.bar.SetColor then p.rank.bar:SetColor(topRank and "gold" or "accent") end
 			end
 			sideWords(p.rank.text, line)
 			-- (w4) a line the smaller size still cuts wraps (the card is already as tall as the lines)
