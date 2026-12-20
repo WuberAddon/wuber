@@ -109,6 +109,7 @@ local function countTrip(t, trip)
 		-- (2.6.0) the longest run so far, for the streak milestones (the current one may have ended)
 		if (t.streak or 0) > (t.bestStreak or 0) then t.bestStreak = t.streak end
 	end
+	if trip.wuberHour then t.wuberHour = true end
 end
 
 -- (2.6.0) A place's family: "city", "town" or "dungeon" (W.PLACES kind), or nil (a whole zone, or a place
@@ -223,6 +224,7 @@ function W.Stats()
 		-- the Clickers board
 		bestStreak = best, city = fams.city == true, town = fams.town == true, dungeon = fams.dungeon == true,
 		clicks = type(clicker) == "table" and math.max(0, math.floor(tonumber(clicker.n) or 0)) or 0,
+		wuberHour = t.wuberHour == true,
 		drive = dm,
 	}
 end
@@ -431,6 +433,9 @@ W.MILESTONES = W.LWords(function() return {
 	-- (2.9.0) GLOW UP (Drive.Glow): the first time a rider's tip lit this character, and the first SUPERNOVA
 	M("firstlight", W.L["First Light"], W.L["Have a rider's tip light you up."], "ms_flame", function(s) return s.drive and (s.drive.glowTop or 0) >= 1 end, "driving"), -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
 	M("supernova", W.L["Supernova"], W.L["Reach SUPERNOVA."], "trophy", function(s) return s.drive and (s.drive.glowTop or 0) >= #W.GLOW.TIERS end, "driving"), -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	-- (2.9.1) WUBER HOUR: driving & riding medals
+	M("wuberhour_rider", W.L["WUBER HOUR Rider"], W.L["Take a ride during WUBER HOUR."], "ms_wuberhour_ride", function(s) return s.wuberHour == true end, "extras"),
+	M("wuberhour_driver", W.L["WUBER HOUR Driver"], W.L["Complete a summon during WUBER HOUR while opted in."], "ms_wuberhour_drive", function(s) return s.drive and s.drive.wuberHour == true end, "driving"),
 } end)
 
 -- Name, how to earn and icon for any milestone id, including level-ups "tier1".."tier3".

@@ -120,16 +120,16 @@ function UI.GuildRide(rv)
 	return r ~= nil and r.guildRide == true
 end
 
--- (2.8.2) What a guild ride's rider types: nothing, or BALLER MODE's +5g while it is on and not paid yet.
+-- (2.8.2) What a guild ride's rider types: nothing, or BALLER MODE's tip (+5g, or +2g 50s in WUBER HOUR) while on and not paid yet.
 function UI.GuildTip(rv)
 	if not UI.GuildRide(rv) or not UI.BallerOn(rv) then return 0 end
 	local r = type(rv.raw) == "table" and rv.raw or rv
 	if r.paid then return 0 end
-	return W.BALLER_TIP or 50000
+	return W.BallerTipFor(r)
 end
 
 -- what to type for a ride: what is due (the fare, less a raincheck the driver took: Net.Rides
--- already put that in the ride's price) plus the chosen tip (and +5g when BALLER MODE is on)
+-- already put that in the ride's price) plus the chosen tip (and BALLER tip when BALLER MODE is on)
 function UI.PayTotal(rv)
 	local price = rv and N(rv.price) or 0
 	if price <= 0 then return UI.GuildTip(rv) end
@@ -139,7 +139,7 @@ function UI.PayTotal(rv)
 	local left = price
 	if paid > 0 and paid < price then left = price - paid end
 	local baller = (raw and raw.baller == true) or (rv and rv.baller == true)
-	return left + UI.TipFor(price) + (baller and (W.BALLER_TIP or 50000) or 0)
+	return left + UI.TipFor(price) + (baller and W.BallerTipFor(raw or rv) or 0)
 end
 
 ---------------------------------------------------------------------------
@@ -167,8 +167,10 @@ function UI.GlowWould(rv)
 	if type(rv) ~= "table" or type(W.GlowForecastFor) ~= "function" then return nil end
 	local price = N(rv.price) or (type(rv.raw) == "table" and N(rv.raw.price)) or 0
 	if price <= 0 then return nil end
-	local tip = UI.TipFor(price) + (UI.BallerOn(rv) and (W.BALLER_TIP or 50000) or 0)
-	local tier, up = W.GlowForecastFor(glowKeyOf(rv), price, tip)
+	local r = type(rv.raw) == "table" and rv.raw or rv
+	local btip = W.BallerTipFor(r)
+	local tip = UI.TipFor(price) + (UI.BallerOn(rv) and btip or 0)
+	local tier, up = W.GlowForecastFor(glowKeyOf(rv), price, tip, btip)
 	if not tier then return nil end
 	return tier, up == true
 end

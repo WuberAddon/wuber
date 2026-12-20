@@ -133,6 +133,8 @@ local function bestBefore(a, b)
 	if ga ~= gb then return ga end
 	local ra, rb = readyRank(a), readyRank(b)
 	if ra ~= rb then return ra < rb end
+	local wa, wb = a.wuberHour == true, b.wuberHour == true
+	if wa ~= wb then return wa end
 	local aa, ab = a.ahead or 0, b.ahead or 0
 	if ra == 0 and aa ~= ab then return aa < ab end
 	local fa, fb = crewFull(a), crewFull(b)
@@ -187,6 +189,8 @@ function DL.Sorted(order, filter)
 			if ga ~= gb then return ga end
 			local ra, rb = readyRank(a), readyRank(b)
 			if ra ~= rb then return ra < rb end
+			local wa, wb = a.wuberHour == true, b.wuberHour == true
+			if wa ~= wb then return wa end
 			if ra == 0 and (a.ahead or 0) ~= (b.ahead or 0) then return (a.ahead or 0) < (b.ahead or 0) end
 			if ra == 1 and (a.queue or 0) ~= (b.queue or 0) then return (a.queue or 0) < (b.queue or 0) end
 			local pa, pb = a.price or 0, b.price or 0

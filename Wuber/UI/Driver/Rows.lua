@@ -116,7 +116,10 @@ local function describe(c, t)
 		if c.gifted and not (c.guildHouse and c.baller) then return c.guildHouse and W.L["Guildie: on the house"] or W.L["Gifted"], "", "glow" end
 		-- they pay the summoner who cast them; one without Wuber can't see the trade
 		local payee = D.PayeeName(c)
-		if c.baller then return W.Lf("%s went BALLER: +5g", short(c.name)), W.Lf("owes %s", money(due(c) + (W.BALLER_TIP or 50000))), "gold" end
+		if c.baller then
+			local btip = W.BallerTipFor(c)
+			return D.BallerLine(c), W.Lf("owes %s", money(due(c) + btip)), "gold"
+		end
 		if c.payeeBlind and payee then return W.Lf("paid? ask %s", payee), W.Lf("owes %s", money(due(c))), "gold" end
 		if (N(c.paid) or 0) > 0 then return W.Lf("paid %s", money(c.paid)), W.Lf("owes %s", money(due(c))), "gold" end
 		return payee and W.Lf("landed · pays %s", payee) or W.L["landed"], W.Lf("owes %s", money(due(c))), "gold"
@@ -128,6 +131,10 @@ end
 
 function D.BallerLine(c)
 	if type(c) ~= "table" or not c.baller then return nil end
+	local btip = W.BallerTipFor(c)
+	if btip ~= (W.BALLER_TIP or 50000) then
+		return W.Lf("%s went BALLER: +%s", short(c.name), money(btip))
+	end
 	return W.Lf("%s went BALLER: +5g", short(c.name))
 end
 

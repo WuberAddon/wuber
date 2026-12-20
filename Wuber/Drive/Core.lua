@@ -1419,7 +1419,9 @@ local SNAP = { "key", "name", "state", "source", "order", "paid", "price", "trie
 	-- after the login (the continent, "Kalimdor") and was dropped as "moved" once the real place came back
 	"forPlace",
 	-- (accept lower price) the price agreed in public chat and its place; old saved data has neither (the normal price)
-	"agreed", "agreedFor" }
+	"agreed", "agreedFor",
+	-- (2.9.1) WUBER HOUR ride lock across /reload
+	"wuberHour", "agreedPrice", "baller", "ballerTip" }
 
 local function snapshot()
 	if not DR.on then return end

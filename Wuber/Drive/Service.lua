@@ -12,6 +12,8 @@
 --   for the summons of two Warlocks: a crew window follows its captain's setting),
 --   DR.TakesTurns, DR.TakeTurnsWire, DR.TakeTurnsHeard, DR.ClearTakeTurns, DR.TurnsByShards (2.9.1 "Take turns": the cast
 --   order by Soul Shards, CFG field 16),
+--   DR.WuberHourWindow, DR.WuberHourOptedIn, DR.WuberHourActive, DR.WuberHourJoinToday, DR.WuberHourSkipToday,
+--   DR.WuberHourSetAuto, DR.EffectivePrice, DR.WuberHourWire, DR.WuberHourHeard, DR.ClearWuberHour, DR.CheckWuberHourNudge (2.9.1 WUBER HOUR, CFG field 17),
 --   DR.SetOpen, DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
@@ -591,6 +593,126 @@ end
 function DR.ClearTakeTurns()
 	for k in pairs(crewTurns) do crewTurns[k] = nil end
 end
+
+-- (2.9.1) WUBER HOUR (16:20-17:19 realm time, 67s cap, half-price BALLER):
+-- Opted in today iff (ch.wuberHourAuto or ch.wuberHourJoinDay == realmDay) and ch.wuberHourSkipDay ~= realmDay.
+-- Raid mode never discounts or awards WUBER HOUR. Crew windows follow their captain's CFG field 17.
+local crewWuberHour = {} -- [captain key] = true: that captain's CFG said active
+local whNudgeDay, whNudgePending = nil, false
+
+function DR.WuberHourWindow()
+	return type(W.WuberHourWindow) == "function" and W.WuberHourWindow() or nil
+end
+
+function DR.WuberHourOptedIn()
+	local ch = DR.char()
+	if type(ch) ~= "table" then return false end
+	local day = type(W.RealmDay) == "function" and W.RealmDay() or nil
+	if day ~= nil then
+		if ch.wuberHourSkipDay == day then return false end
+		return ch.wuberHourAuto == true or ch.wuberHourJoinDay == day
+	end
+	return ch.wuberHourAuto == true
+end
+
+function DR.WuberHourActive()
+	if DR.Mode and DR.Mode() == "raid" then return false end
+	if DR.IsCaptain and not DR.IsCaptain() then
+		local cap = DR.CaptainKey and DR.CaptainKey() or nil
+		return cap ~= nil and crewWuberHour[cap] == true
+	end
+	return DR.WuberHourWindow() == "active" and DR.WuberHourOptedIn() == true
+end
+
+function DR.WuberHourWire()
+	return DR.WuberHourActive() and "1" or ""
+end
+
+-- A CFG's field 17 from a crew window (Drive.Team): counts only from my captain. "1" = active; "" or absent = off.
+function DR.WuberHourHeard(key, v)
+	local cap = DR.CaptainKey and DR.CaptainKey() or nil
+	if not key or key ~= cap or key == W.myKey then return end
+	local on = v == "1"
+	if (crewWuberHour[key] == true) == on then return end
+	crewWuberHour[key] = on or nil
+	DR.Changed()
+end
+
+function DR.ClearWuberHour()
+	for k in pairs(crewWuberHour) do crewWuberHour[k] = nil end
+end
+
+local function notifyWuberHourChange()
+	DR.Changed()
+	if DR.SendConfig and DR.IsCaptain and DR.IsCaptain() then DR.SendConfig() end
+	if DR.NetCheck then DR.NetCheck() end
+end
+
+function DR.WuberHourJoinToday()
+	local ch = DR.char()
+	local day = type(W.RealmDay) == "function" and W.RealmDay() or nil
+	if type(ch) == "table" and day ~= nil then
+		ch.wuberHourJoinDay = day
+		if ch.wuberHourSkipDay == day then ch.wuberHourSkipDay = 0 end
+	end
+	notifyWuberHourChange()
+	return true
+end
+
+function DR.WuberHourSkipToday()
+	local ch = DR.char()
+	local day = type(W.RealmDay) == "function" and W.RealmDay() or nil
+	if type(ch) == "table" and day ~= nil then
+		ch.wuberHourSkipDay = day
+		if ch.wuberHourJoinDay == day then ch.wuberHourJoinDay = 0 end
+	end
+	notifyWuberHourChange()
+	return true
+end
+
+function DR.WuberHourSetAuto(on)
+	local ch = DR.char()
+	if type(ch) == "table" then ch.wuberHourAuto = on and true or false end
+	W.Fire("SETTINGS", "wuberHourAuto")
+	notifyWuberHourChange()
+	return ch and ch.wuberHourAuto == true or false
+end
+
+-- The live fare to quote/beacon/accept: caps at 67s (W.WUBER_HOUR_PRICE) while WUBER HOUR is active,
+-- never mutating DR.char().price and keeping any lower base price untouched.
+function DR.EffectivePrice(base)
+	local p = tonumber(base) or tonumber(DR.char().price) or W.MIN_PRICE or 5000
+	if p < (W.MIN_PRICE or 5000) then p = W.MIN_PRICE or 5000 end
+	p = math.floor(p)
+	if DR.WuberHourActive() then
+		local cap = W.WUBER_HOUR_PRICE or 6700
+		if p > cap then p = cap end
+	end
+	return p
+end
+
+-- 4:20pm toast/sound nudge helper (never auto-sends chat; combat-deferred).
+function DR.CheckWuberHourNudge()
+	if not DR.WuberHourActive() then
+		whNudgePending = false
+		return false
+	end
+	if not DR.Selling() or DR.IsPaused() or not DR.IsLeader() or DR.Role() ~= "driver" then return false end
+	local day = type(W.RealmDay) == "function" and W.RealmDay() or 0
+	if whNudgeDay == day then return false end
+	if W.InCombat and W.InCombat() then
+		whNudgePending = true
+		return false
+	end
+	whNudgeDay, whNudgePending = day, false
+	local priceStr = W.Money and W.Money(DR.EffectivePrice()) or "67s"
+	DR.Alert(W.Lf("It's gone 4:20pm, it's WUBER HOUR! Tap Advertise to share your %s summons.", priceStr), "advert")
+	return true
+end
+
+W.On("PLAYER_REGEN_ENABLED", function()
+	if whNudgePending then DR.CheckWuberHourNudge() end
+end)
 
 -- Whether this window knows the crew's word on it: my own crew, or my captain's CFG was heard (DR.PortalWhy).
 function DR.TakeNextKnown()
@@ -1220,10 +1342,12 @@ end
 -- #13). "" when neither can be made.
 function DR.AdvertText()
 	local own = DR.db and type(DR.db.templates) == "table" and DR.db.templates.advert
-	if (type(own) ~= "string" or own == "") and W.AdvertText then
+	local wh = DR.WuberHourActive() == true
+	local price = DR.EffectivePrice()
+	if (type(own) ~= "string" or own == "" or wh) and W.AdvertText then
 		local dest = DR.Dest and DR.Dest() or ""
 		if dest == "" and W.DestHere then dest = W.DestHere() end
-		local ok, text = pcall(W.AdvertText, dest, DR.char().price)
+		local ok, text = pcall(W.AdvertText, dest, price, wh)
 		if ok and type(text) == "string" and text ~= "" then return text end
 	end
 	if DR.Text then
@@ -1239,7 +1363,8 @@ function DR.DefaultAdvertLine()
 	if not W.AdvertText then return "" end
 	local dest = DR.Dest and DR.Dest() or ""
 	if dest == "" and W.DestHere then dest = W.DestHere() end
-	local ok, text = pcall(W.AdvertText, dest, DR.char().price)
+	local wh = DR.WuberHourActive() == true
+	local ok, text = pcall(W.AdvertText, dest, DR.EffectivePrice(), wh)
 	if not ok or type(text) ~= "string" then return "" end
 	local tag = W.ADVERT_TAG or "[Wuber]"
 	if text:sub(1, #tag) == tag then text = text:sub(#tag + 1):gsub("^%s+", "") end

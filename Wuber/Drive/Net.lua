@@ -85,6 +85,7 @@ end
 local function charDB() return W.Char() end
 
 local function myPrice()
+	if type(DR.EffectivePrice) == "function" then return DR.EffectivePrice() end
 	local p = tonumber(charDB().price) or W.MIN_PRICE
 	if p < W.MIN_PRICE then p = W.MIN_PRICE end
 	return math.floor(p)
@@ -283,6 +284,7 @@ local function netBeacon()
 	out.guildHouse = call("Opt", "guildHouse") == true or nil -- 2.8.2: D field 31, "Guild rides on the house"
 	out.ahead = (takeNext and state == "open" and ahead >= 1 and ahead <= (DR.MAX_AHEAD or 2)) and ahead or nil -- 2.7.2: D field 28, riders ahead (1 or 2)
 	out.glow = (type(DR.GlowWire) == "function" and DR.GlowWire()) or nil -- 2.9.0: D field 30, GLOW UP (nil: not sent; Drive.Glow missing after a /reload: nil)
+	out.wuberHour = call("WuberHourActive") == true or nil -- 2.9.1: D field 33, WUBER HOUR active
 	return out
 end
 -- (building it only reads the driver's settings, through a dozen questions: they are looked up once for it, DR.CharOnce)
@@ -320,7 +322,7 @@ local function signature()
 	local peers = 0
 	for _ in pairs(type(b.only) == "table" and b.only or {}) do peers = peers + 1 end
 	return table.concat({ tostring(b.dest), tostring(b.price), tostring(b.service), b.state, b.team, b.seats, b.queue,
-		tostring(b.summoner), b.only and ("p" .. peers) or "", b.danger or "", b.showPass and "s" or "", b.onCall and "c" or "", glowSig(b.glow) }, "~") -- (2.4) not b.rank: a new count waits for the next regular beacon
+		tostring(b.summoner), b.only and ("p" .. peers) or "", b.danger or "", b.showPass and "s" or "", b.onCall and "c" or "", glowSig(b.glow), b.wuberHour and "wh" or "" }, "~") -- (2.4) not b.rank: a new count waits for the next regular beacon
 end
 
 -- A change riders should hear about now (Net keeps beacons 5 s apart by itself).
@@ -737,9 +739,17 @@ local function onRequest(ride)
 		c.stTold = id
 		call("SendState", c)
 	end
+	-- (2.9.1) WUBER HOUR ride lock at accept time: sell mode only, never crew rides; locked price & flag outlive 17:20
+	if not c.crewRide and call("WuberHourActive") == true then
+		c.wuberHour = true
+		c.agreedPrice = myPrice()
+	else
+		c.wuberHour = nil
+		c.agreedPrice = nil
+	end
 	-- a fare the driver covers (a coupon) is quoted as 0; a raincheck named in the request keeps its quote
 	local free = c.crewRide or c.guildHouse or (covered and ride.voucher == nil) -- (2.7.0) a crew ride: 0 is what an older rider app reads as free
-	W.AcceptRequest(id, (c.state ~= "queued" or before == 0) and 5 or 60 * before, buyer, free and 0 or charged, taken or nil, free or nil)
+	W.AcceptRequest(id, (c.state ~= "queued" or before == 0) and 5 or 60 * before, buyer, free and 0 or charged, taken or nil, free or nil, c.wuberHour or nil)
 	if c.crewRide then
 		NET.rides[ckey].giftSent = c.state
 		W.SendGift(id, buyer, "crew")
@@ -847,6 +857,8 @@ W.OnLogin(function()
 	W.Every(5, function()
 		checkQueue()
 		if DR.GlowTick then W.Safe("glow", DR.GlowTick) end
+		if DR.CheckWuberHourNudge then W.Safe("wuberHour", DR.CheckWuberHourNudge) end
+		checkBeacon()
 	end)
 end)
 

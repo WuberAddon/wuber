@@ -86,16 +86,21 @@ local dealNow = nil
 -- The price agreed with this rider (copper) while it is lower than the driver's own price now, else nil.
 -- c.agreed is what they offered in public chat and the driver's lowest price allowed; c.agreedFor its place.
 function DR.AgreedPrice(c)
-	local a = type(c) == "table" and tonumber(c.agreed) or nil
+	if type(c) ~= "table" then return nil end
+	local ap = tonumber(c.agreedPrice)
+	if ap and ap == ap and ap > 0 then
+		return math.max(W.MIN_PRICE or 5000, math.floor(ap))
+	end
+	local a = tonumber(c.agreed)
 	if not a or a ~= a then return nil end
-	local mine = DR.PriceFor and DR.PriceFor(c.agreedFor) or tonumber(DR.char().price) or 0
+	local mine = DR.PriceFor and DR.PriceFor(c.agreedFor) or (DR.EffectivePrice and DR.EffectivePrice()) or tonumber(DR.char().price) or 0
 	a = math.max(W.MIN_PRICE or 5000, math.floor(a))
 	if a >= mine then return nil end
 	return a
 end
 
 -- The fare of a new ride for c: the deal heard just now (the first accepted price wins), else a deal kept on the
--- record, else the driver's price.
+-- record, else the driver's effective price.
 local function rideFare(c)
 	if c.crewRide then return 0 end
 	if dealNow and c and dealNow.key == c.key and not c.agreed then
@@ -106,7 +111,7 @@ local function rideFare(c)
 		local reg = DR.RegularPrice(c.name, c.forPlace or c.askedFor)
 		if reg then c.agreed, c.agreedFor, c.agreedAt = reg, c.forPlace or c.askedFor, GetTime() end
 	end
-	return DR.AgreedPrice(c) or DR.char().price
+	return DR.AgreedPrice(c) or (DR.EffectivePrice and DR.EffectivePrice()) or DR.char().price
 end
 
 local function dropDeal(c)
@@ -376,7 +381,7 @@ end
 local RIDE_KEYS = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "
 	.. "busyTold busyWuber busyWuberAt farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt summonAccepted summonFailed rideId prepaid payeeBlind askWhere whereTold "
 	.. "elsewhere elsewhereTold dest forPlace askFor askedFor placeOffAt station priceTold doneAt helps called calledAt auto autoMsg portalAsk relayFrom "
-	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted crewRide guildHouse guildLine guildCounted | wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
+	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted crewRide guildHouse guildLine guildCounted wuberHour agreedPrice baller ballerTip | wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
 local function resetRide(c)
 	-- (accept lower price) a deal is for one ride: a finished ride, or one never taken up in time, takes no deal along
 	if c.agreed and (c.state == "paid" or c.state == "done" or GetTime() - (tonumber(c.agreedAt) or 0) > DR.DEAL_KEEP) then dropDeal(c) end
@@ -1233,15 +1238,19 @@ function Mod.unheard(_, _, key, fields)
 	return true
 end
 
--- 2.8.1 BALLER MODE: driver-side text "<rider> went BALLER: +5g" and kind U receiver.
+-- 2.8.1 BALLER MODE: driver-side text "<rider> went BALLER: +5g" (or "+2g 50s" during WUBER HOUR) and kind U receiver.
 function DR.BallerLine(c)
 	local who = type(c) == "table" and str(c.name) or str(c)
 	if not who or who == "" then return nil end
 	local shown = type(W.ShowName) == "function" and W.ShowName(who, "rider") or who
+	local tip = type(W.BallerTipFor) == "function" and W.BallerTipFor(type(c) == "table" and c or nil) or (W.BALLER_TIP or 50000)
+	if tip ~= (W.BALLER_TIP or 50000) then
+		return W.Lf("%s went BALLER: +%s", shown, W.Money(tip))
+	end
 	return W.Lf("%s went BALLER: +5g", shown)
 end
 
-function Mod.heardBaller(_, _, key, id, flag)
+function Mod.heardBaller(_, _, key, id, flag, arg4)
 	key = W.Key(str(key))
 	if not key or key == "" or key == myKey() then return false end
 	local c = DR.customers[key]
@@ -1253,7 +1262,12 @@ function Mod.heardBaller(_, _, key, id, flag)
 	if flag == "1" or flag == "2" then
 		local was = c.baller == true
 		c.baller = true
-		c.ballerTip = W.BALLER_TIP or 50000
+		local whTip = W.BALLER_HOUR_TIP or 25000
+		if c.wuberHour and tonumber(arg4) == whTip then
+			c.ballerTip = whTip
+		elseif not was or not c.ballerTip then
+			c.ballerTip = W.BALLER_TIP or 50000
+		end
 		if not was then
 			local line = DR.BallerLine(c)
 			W.Fire("DRIVE_BALLER", c.name, c.ballerTip, c, line)

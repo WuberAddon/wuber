@@ -628,6 +628,10 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, cashierKey, mine, how, price)
 	elseif mine and c and c.guildHouse and not byHand then
 		logGuildRide(c, copper) -- (2.8.2) a tip on a guild ride: the ride's one line, its gold raised
 	elseif mine then
+		if c and not c.crewRide and (c.wuberHour == true or (DR.WuberHourActive and DR.WuberHourActive())) then
+			local l = log()
+			if l then l.wuberHour = true end
+		end
 		DR.LogRide(copper, (c and c.name) or name, byHand and "m" or "t", price)
 	else
 		DR.LogTeamRide(copper, (c and c.name) or name, cashierKey, payee)
@@ -1691,6 +1695,8 @@ function DR.MedalStats()
 	local okC, c = pcall(W.Char)
 	local g = okC and type(c) == "table" and c.glow or nil
 	out.glowTop = type(g) == "table" and math.max(0, math.floor(tonumber(g.top) or 0)) or 0
+	local l = log()
+	out.wuberHour = type(l) == "table" and l.wuberHour == true or false
 	return out
 end
 

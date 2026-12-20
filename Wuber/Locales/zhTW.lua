@@ -4984,6 +4984,23 @@ L["Take turns"] = "輪流召喚"
 L["take turns soul shards summoner crew rotate most"] = "輪流 靈魂碎片 召喚者 團隊 輪換 最多"
 L["Off: the main Warlock summons until out of Soul Shards. On: the Warlock with the most Soul Shards summons next."] = "關：主術士持續召喚，直到靈魂碎片耗盡。開：由靈魂碎片最多的術士進行下一次召喚。"
 
+-- (2.9.1) WUBER HOUR
+L["WUBER HOUR"] = "WUBER HOUR"
+L["wuber hour 4:20 16:20 happy hour 67s baller discount"] = "wuber hour 4:20 16:20 歡樂時光 67s baller 折扣"
+L["Join WUBER HOUR automatically (16:20-17:19 realm time, 67s cap)."] = "自動加入 WUBER HOUR（伺服器 16:20-17:19，上限 67s）。"
+L["On: join WUBER HOUR every day from 16:20 to 17:19 realm time. Your fare caps at 67s during the hour and returns to your normal price at 17:20. Off: stay at your normal price unless you join for today."] = "開啟：每天伺服器 16:20 至 17:19 自動參加 WUBER HOUR，車資上限 67s，17:20 恢復原價。關閉：維持原價，除非今日手動加入。"
+L["It's gone 4:20pm, it's WUBER HOUR! Tap Advertise to share your %s summons."] = "已過 16:20，WUBER HOUR 開始！點擊宣傳發布 %s 召喚。"
+L["It's gone 4:20pm, it's WUBER HOUR! Summons to %s, %s. Pay after you land. /w me or get Wuber."] = "已過 16:20，WUBER HOUR！拉人去 %s，%s。落地付款，密我或裝 Wuber。"
+L["It's gone 4:20pm, it's WUBER HOUR! Summons, %s. Pay after you land. /w me or get Wuber."] = "已過 16:20，WUBER HOUR！拉人 %s。落地付款，密我或裝 Wuber。"
+L["%s went BALLER: +%s"] = "%s 開啟 BALLER：+%s"
+L["WUBER HOUR half-price BALLER MODE: add a flat +2g 50s tip to your trade and earn the Silver Badge, Gold Aviator Shades, and 3 GLOW UP bars. Press again to undo before trading."] = "WUBER HOUR 半價 BALLER MODE：交易額外給 +2g 50s 小費，獲得銀徽章、金墨鏡與 3 格 GLOW UP。交易前再點可取消。"
+L["67s cap · 2g 50s BALLER"] = "上限 67s · 2g 50s BALLER"
+L["67s cap and half-price BALLER MODE (2g 50s) locked in when your ride is accepted."] = "接單時鎖定 67s 上限與半價 BALLER MODE（2g 50s）。"
+L["WUBER HOUR Rider"] = "WUBER HOUR 乘客"
+L["Take a ride during WUBER HOUR."] = "在 WUBER HOUR 期間搭乘一次召喚。"
+L["WUBER HOUR Driver"] = "WUBER HOUR 司機"
+L["Complete a summon during WUBER HOUR while opted in."] = "加入 WUBER HOUR 期間完成一次召喚。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安裝，但還沒有此角色的司機清單。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "請透過時鐘旁的圖示開啟它，勾選此角色，然後輸入 /reload。"

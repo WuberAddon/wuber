@@ -461,6 +461,16 @@ local function cardMarks(c, d)
 	local chip = (d.creator and c.royal and c.royal.chip) or nil
 	local vchip = (d.vig and c.vig and c.vig.chip) or nil
 	local rchip = (c.rankChip and c.rankUp == true) and c.rankChip or nil
+	-- (2.9.1) WUBER HOUR badge on Rider list rows
+	local whchip
+	if d.wuberHour == true then
+		if not c.whChip then c.whChip = T.Badge(c, W.L["WUBER HOUR"], "gold") end
+		c.whChip:SetBadge(W.L["WUBER HOUR"], "gold")
+		flip(c.whChip, true)
+		whchip = c.whChip
+	elseif c.whChip then
+		flip(c.whChip, false)
+	end
 	local medal = (c.medal and c.medalUp == true) and c.medal or nil
 	local glow = (c.glow and c.glow:IsShown()) and c.glow or nil -- (2.9.0) the GLOW UP badge, after the medal
 	local mw = (medal and ROWK.medal + ROWK.gap or 0) + (glow and ROWK.medal + ROWK.gap or 0)
@@ -471,6 +481,7 @@ local function cardMarks(c, d)
 	local cw = chip and (N(chip:GetWidth()) or 60) + ROWK.gap or 0
 	local vw = vchip and (N(vchip:GetWidth()) or 40) + ROWK.gap or 0
 	local rw = rchip and (N(rchip:GetWidth()) or 60) + ROWK.gap or 0
+	local whw = whchip and (N(whchip:GetWidth()) or 76) + ROWK.gap or 0
 	local function roomFor(rightW) return math.max(40, c.group.width - c.textX - (rightW + T.ROW.gap) - T.ROW.pad) end
 	local roomA = roomFor(ROWK.chev)
 	local onLine = tw + mw + ROWK.lead + block <= roomA -- (the medal stays with the name)
@@ -517,7 +528,7 @@ local function cardMarks(c, d)
 	c.below = nil
 	local avail = roomFor(c.rightW) - (onLine and (ROWK.lead + block) or 0)
 	local used = tw
-	local chipBelow, vchipBelow, rchipBelow, medalBelow = false, false, false, false
+	local chipBelow, vchipBelow, rchipBelow, whBelow, medalBelow = false, false, false, false, false
 	-- (2.8.2) a mark that stands on the name's line is anchored by put (written once); one that goes under the words is
 	-- anchored in the box below (put again) or, when it is alone down there, by the card's layout
 	-- (2.9.0) the medal and the GLOW UP badge go together: on the name's line, or both under the words
@@ -564,8 +575,24 @@ local function cardMarks(c, d)
 			else
 				put(c, rchip, "LEFT", c.title, "LEFT", used + ROWK.gap, 0)
 			end
+			used = used + rw
 		else
 			rchipBelow = true
+		end
+	end
+	if whchip then
+		if not chipBelow and not vchipBelow and not rchipBelow and not medalBelow and used + whw <= avail then
+			if rchip then
+				put(c, whchip, "LEFT", rchip, "RIGHT", ROWK.gap, 0)
+			elseif vchip then
+				put(c, whchip, "LEFT", vchip, "RIGHT", ROWK.gap, 0)
+			elseif chip then
+				put(c, whchip, "LEFT", chip, "RIGHT", ROWK.gap, 0)
+			else
+				put(c, whchip, "LEFT", c.title, "LEFT", used + ROWK.gap, 0)
+			end
+		else
+			whBelow = true
 		end
 	end
 	local items, boxOn = {}, false
@@ -574,6 +601,7 @@ local function cardMarks(c, d)
 	if chipBelow then items[#items + 1] = chip end
 	if vchipBelow then items[#items + 1] = vchip end
 	if rchipBelow then items[#items + 1] = rchip end
+	if whBelow then items[#items + 1] = whchip end
 	if pbox then items[#items + 1] = pbox end
 	if #items >= 2 then
 		local box = c.belowBox

@@ -4992,6 +4992,23 @@ L["Take turns"] = "Revezar"
 L["take turns soul shards summoner crew rotate most"] = "revezar fragmentos alma invocador equipe alternar mais"
 L["Off: the main Warlock summons until out of Soul Shards. On: the Warlock with the most Soul Shards summons next."] = "Desligado: o Bruxo principal invoca até ficar sem Fragmentos de Alma. Ligado: o Bruxo com mais Fragmentos de Alma invoca em seguida."
 
+-- (2.9.1) WUBER HOUR
+L["WUBER HOUR"] = "WUBER HOUR"
+L["wuber hour 4:20 16:20 happy hour 67s baller discount"] = "wuber hour 4:20 16:20 happy hour 67s baller desconto"
+L["Join WUBER HOUR automatically (16:20-17:19 realm time, 67s cap)."] = "Entrar no WUBER HOUR automaticamente (16:20-17:19 hora do reino, teto 67s)."
+L["On: join WUBER HOUR every day from 16:20 to 17:19 realm time. Your fare caps at 67s during the hour and returns to your normal price at 17:20. Off: stay at your normal price unless you join for today."] = "Ligado: entra no WUBER HOUR todo dia das 16:20 às 17:19 (hora do reino). Preço limitado a 67s e volta ao normal às 17:20. Desligado: preço normal salvo se entrar hoje."
+L["It's gone 4:20pm, it's WUBER HOUR! Tap Advertise to share your %s summons."] = "Passou das 16:20, é WUBER HOUR! Clique Anunciar para divulgar sumons a %s."
+L["It's gone 4:20pm, it's WUBER HOUR! Summons to %s, %s. Pay after you land. /w me or get Wuber."] = "Passou das 16:20, é WUBER HOUR! Sumon p/ %s, %s. Pague ao chegar. /w ou com Wuber."
+L["It's gone 4:20pm, it's WUBER HOUR! Summons, %s. Pay after you land. /w me or get Wuber."] = "Passou das 16:20, é WUBER HOUR! Sumons, %s. Pague ao chegar. /w ou com Wuber."
+L["%s went BALLER: +%s"] = "%s ativou BALLER: +%s"
+L["WUBER HOUR half-price BALLER MODE: add a flat +2g 50s tip to your trade and earn the Silver Badge, Gold Aviator Shades, and 3 GLOW UP bars. Press again to undo before trading."] = "WUBER HOUR BALLER MODE pela metade: +2g 50s de gorjeta para o Distintivo de Prata, Óculos Dourados e 3 barras de GLOW UP. Clique de novo antes da troca para desfazer."
+L["67s cap · 2g 50s BALLER"] = "Teto 67s · 2g 50s BALLER"
+L["67s cap and half-price BALLER MODE (2g 50s) locked in when your ride is accepted."] = "Teto de 67s e BALLER MODE pela metade (2g 50s) garantidos ao aceitar a corrida."
+L["WUBER HOUR Rider"] = "Passageiro WUBER HOUR"
+L["Take a ride during WUBER HOUR."] = "Faça uma corrida durante o WUBER HOUR."
+L["WUBER HOUR Driver"] = "Motorista WUBER HOUR"
+L["Complete a summon during WUBER HOUR while opted in."] = "Complete um sumon inscrito durante o WUBER HOUR."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "O Wuber Helper está instalado, mas ainda não tem lista de motoristas para este personagem."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Abra-o pelo ícone perto do relógio, marque este personagem e digite /reload."

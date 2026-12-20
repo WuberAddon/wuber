@@ -141,6 +141,8 @@ A rider who lists no driver asks on her channel name (ChannelSlots `K.COLD_TRIES
 | A rider's Q copy to the community goes at most this often (seconds). | `CX.Q_GAP` | 60 | `Wuber/Net/Community.lua` |
 | (2.8.2) A player still wearing BALLER MODE's Gold Aviator Shades (3 days after a paid BALLER ride) tells the channel at most once per this many seconds, with the time left (kind U "4"), plus once about 30 s after logging in; never with "Show my BALLER shades" off (turning it off sends one "3"), never in combat, in an instance or while this account cannot send (that one is skipped, the next comes at its time). A player who is not driving sends every U on the channel inside the side window that H, W and E share (Net.ChannelSlots `K.SIDE_MAX` = 4 in `K.SIDE_WINDOW` = 60 s), only while Wuber is in use. | `W.BALLER_SHADES_EVERY` | 1200 | `Wuber/Core/Base.lua` |
 
+When WUBER HOUR begins at 16:20 realm time, an opted-in driver whose last advert was posted before today's 16:20 start gets one per-realm-day waiver of `W.ADVERT_GAP` (tracked in `wuberHourAdvertDay`).
+
 Channel slots (Wuber/Net/ChannelSlots.lua; these live in its constants table `K`, so they are written as sentences):
 
 - (2.6.6) A 2.6.5 driver whose saved world heard a 2.6.4 client in the last 7 days looks at WuberNet once a session, at the start of her first shift, for 60 s (`K.OLD_LOOK`), in NEXT's slot. She sends nothing there in it; a 2.6.4 client heard there starts the bridge, whose sends are counted as before. A driver whose world never heard a 2.6.4 client takes no look.

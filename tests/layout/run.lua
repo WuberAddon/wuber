@@ -376,6 +376,85 @@ SCENES[#SCENES + 1] = { id = "login_drive", side = "driver", run = function(cfg,
 	w:advance(math.max(0, w.fontReadyAt - w.time) + 3)
 	return E.check(c, { TL = TL, collect = Run.collectFn }), w
 end }
+-- (2.9.1) WUBER HOUR: Rider list row with WUBER HOUR badge
+SCENES[#SCENES + 1] = { id = "wuberhour_list", side = "rider", run = function(cfg, res)
+	local w, c = newClient(cfg, "Pip Rider", { alone = true, addons = { "Wuber" }, spot = "Orgrimmar" })
+	w:advance(15)
+	sizes(c, cfg)
+	local W = c.W
+	W.db.coach = true
+	if W.Char then W.Char().frontDoor = true end
+	local now = W.Now and W.Now() or 100
+	W.drivers = W.drivers or {}
+	W.drivers["wuberhourlock"] = {
+		key = "wuberhourlock", name = "Wuberhourlock", service = "Wuberhourlock",
+		dest = "Undercity", mapID = 1458, x = 0.5, y = 0.5, price = 6700, state = "open",
+		team = 3, seats = 4, queue = 0, heard = now, ver = W.VERSION, glow = "3", glowTier = 2,
+		wuberHour = true,
+	}
+	W.drivers["normallock"] = {
+		key = "normallock", name = "Normallock", service = "Normallock",
+		dest = "Undercity", mapID = 1458, x = 0.5, y = 0.5, price = 10000, state = "open",
+		team = 3, seats = 4, queue = 0, heard = now, ver = W.VERSION,
+	}
+	W.UI.Toggle(true)
+	w:advance(3)
+	W.UI.Show("home")
+	W.UI.Refresh(true)
+	w:advance(1)
+	return E.check(c, { TL = TL, collect = Run.collectFn }), w
+end }
+-- (2.9.1) WUBER HOUR: Rider Confirm card with WUBER HOUR banner
+SCENES[#SCENES + 1] = { id = "wuberhour_confirm", side = "rider", run = function(cfg, res)
+	local w, c = newClient(cfg, "Pip Rider", { alone = true, addons = { "Wuber" }, spot = "Orgrimmar" })
+	w:advance(15)
+	sizes(c, cfg)
+	local W = c.W
+	W.db.coach = true
+	if W.Char then W.Char().frontDoor = true end
+	local now = W.Now and W.Now() or 100
+	W.drivers = W.drivers or {}
+	W.drivers["wuberhourlock"] = {
+		key = "wuberhourlock", name = "Wuberhourlock", service = "Wuberhourlock",
+		dest = "Undercity", mapID = 1458, x = 0.5, y = 0.5, price = 6700, state = "open",
+		team = 3, seats = 4, queue = 0, heard = now, ver = W.VERSION, glow = "3", glowTier = 2,
+		wuberHour = true,
+	}
+	W.UI.Toggle(true)
+	w:advance(3)
+	W.UI.Show("confirm", "wuberhourlock")
+	W.UI.Refresh(true)
+	w:advance(1)
+	return E.check(c, { TL = TL, collect = Run.collectFn }), w
+end }
+-- (2.9.1) WUBER HOUR: Rider Pay card with crossed-out 5g -> 2g 50s BALLER button + GLOW UP sign
+SCENES[#SCENES + 1] = { id = "wuberhour_pay", side = "rider", run = function(cfg, res)
+	local w, c = newClient(cfg, "Pip Rider", { alone = true, addons = { "Wuber" }, spot = "Undercity" })
+	w:advance(15)
+	sizes(c, cfg)
+	local W = c.W
+	W.db.coach = true
+	if W.Char then W.Char().frontDoor = true end
+	local now = W.Now and W.Now() or 100
+	W.drivers = W.drivers or {}
+	W.drivers["wuberhourlock"] = {
+		key = "wuberhourlock", name = "Wuberhourlock", service = "Wuberhourlock",
+		dest = "Undercity", mapID = 1458, x = 0.5, y = 0.5, price = 6700, state = "open",
+		team = 3, seats = 4, queue = 0, heard = now, ver = W.VERSION, glow = "3", glowTier = 2,
+		wuberHour = true,
+	}
+	W.ride = {
+		id = "whpay1", driver = "Wuberhourlock", addr = "Wuberhourlock", driverKey = "wuberhourlock",
+		service = "Wuberhourlock", dest = "Undercity", price = 6700, state = "arrived",
+		wuberHour = true, startedAt = now - 30, arrivedAt = now - 5,
+	}
+	W.UI.Toggle(true)
+	w:advance(3)
+	W.UI.Show("found")
+	W.UI.Refresh(true)
+	w:advance(1)
+	return E.check(c, { TL = TL, collect = Run.collectFn }), w
+end }
 
 function Run.config(cfg, opts)
 	opts = opts or {}

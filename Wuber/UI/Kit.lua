@@ -229,6 +229,7 @@ local function driverView(d)
 		badge = S(d.badge), queue = queue, creator = creator, vig = vig, raw = d, avgSummon = avg and math.floor(avg) or nil,
 		rank = rank and math.floor(rank) or nil,
 		onCall = W.Plain(d.onCall) == true or nil,
+		wuberHour = W.Plain(d.wuberHour) == true or nil,
 		-- the Warlock who casts, when the one riders talk to isn't one
 		summoner = (S(d.summoner) and W.Key(S(d.summoner)) ~= key) and W.ShowName(S(d.summoner), "driver") or nil,
 	}
@@ -265,6 +266,7 @@ local function sortDrivers(list)
 		if (a.vig == true) ~= (b.vig == true) then return a.vig == true end
 		local oa, ob = STATE_ORDER[a.state] or 3, STATE_ORDER[b.state] or 3
 		if oa ~= ob then return oa < ob end
+		if (a.wuberHour == true) ~= (b.wuberHour == true) then return a.wuberHour == true end
 		if a.price ~= b.price then return a.price < b.price end
 		-- the creator first among drivers of the same price
 		if a.creator ~= b.creator then return a.creator == true end
@@ -318,6 +320,7 @@ local function rideView()
 	local v = {
 		id = S(r.id) or tostring(r), driver = S(r.driver) or W.L["your driver"], driverKey = S(r.driverKey),
 		dest = S(r.dest) or W.L["your destination"], price = N(r.price), state = S(r.state) or "requesting",
+		wuberHour = W.Plain(r.wuberHour) == true or nil,
 		at = N(r.at), eta = N(r.eta), etaAt = N(r.etaAt), stage = S(r.stage), reason = S(r.reason),
 		service = S(r.service) and W.ShowService(S(r.service), S(r.driver)) or nil, summonUp = W.Plain(r.summonUp) == true,
 		finishing = W.Plain(r.finishing) == true,
