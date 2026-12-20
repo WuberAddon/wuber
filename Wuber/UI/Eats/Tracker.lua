@@ -6,7 +6,8 @@
 --   the pin's state (Eats.PinView: "Last seen %s ago", "Your Mage's position stopped arriving.", "Your Mage is in %s",
 --   the boat line, "Position not shared by the game here"), the honest estimate line (no joke number) and the joke a
 --   real fact allows (Eats.TrackJoke). The Mage's console (Eats.DrawTrack fills console.track): the buyer's pin, the
---   same estimate line. Alpha and translation only: no frame that holds text is ever scaled. Under Reduce motion the
+--   same estimate line; (2.9.2) when the pin cannot be placed on the strip, the buyer line ("<buyer> is in <zone>", or near
+--   a place) and the compass line with the yards instead (Eats.FindLines / PinView). Alpha and translation only: no frame that holds text is ever scaled. Under Reduce motion the
 --   route dots stand still (UI.Map.Route); under Effects Off no route is drawn. No trail footprints.
 -- API: Eats.TrackerDraw, Eats.DrawTrack
 -- Internals: PANEL_H, GAP, build, newPin, line, route, courierText, draw
@@ -151,9 +152,16 @@ local function draw(tr, o)
 		end)
 	end
 	local noBuyerPos = awaitingPos and posAge >= 4.5
-	local status = Eats.TrackLine(o.id) or (buyer and v.line) or (noBuyerPos and W.L["Position not shared by the game here"]) or nil -- drawn by a T.Para line (wraps; the console grows)
+	-- (2.9.2) the Mage, the pin not on the strip: where the buyer is (zone, place) and the compass line with yards
+	local where, heading = nil, nil
+	if not buyer and not placed then
+		if type(Eats.FindLines) == "function" then where, heading = Eats.FindLines(o.id) end
+		where = where or v.line
+		heading = heading or v.heading
+	end
+	local status = Eats.TrackLine(o.id) or (buyer and v.line) or where or (noBuyerPos and W.L["Position not shared by the game here"]) or nil -- drawn by a T.Para line (wraps; the console grows)
 	y = line(tr, tr.status, status, y)
-	y = line(tr, tr.estimate, Eats.EstimateText(o.id), y)
+	y = line(tr, tr.estimate, heading or Eats.EstimateText(o.id), y)
 	local _, joke = nil, nil
 	if buyer then _, joke = Eats.TrackJoke(o.id) end
 	y = line(tr, tr.joke, joke, y)

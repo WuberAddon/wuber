@@ -652,7 +652,10 @@ do
 	local function putAway(w)
 		local card, con = shown, shownCon
 		shown, shownCon = nil, nil
-		if type(con) == "table" then pcall(con.Hide, con) end
+		if type(con) == "table" then
+			con.moreOpen = nil -- (2.9.2: eats_more opens More)
+			pcall(con.Hide, con)
+		end
 		if type(card) == "table" then
 			card.isOpen, card.mageOpen, card.note = false, false, nil
 			local sh = card.shop
@@ -691,6 +694,10 @@ do
 			{ mages = 0, console = true } },
 		{ "eats_offer", "Wuber Eats Mage offer: buyer level, conjure hints, Accept and Decline",
 			{ mages = 0, console = true, offer = true } },
+		{ "eats_find", "Wuber Eats Mage console, accepted order: where the buyer is, Invite and Target",
+			{ mages = 0, console = true, find = true } },
+		{ "eats_more", "Wuber Eats Mage console with More open: You can make, the cap line, the invite setting",
+			{ mages = 0, console = true, more = true } },
 	}) do
 		local o = v[3]
 		screen({ id = v[1], side = "rider", title = v[2],
@@ -722,7 +729,23 @@ do
 					shotStub(Eats, "Delivering", function() return true end)
 					shotStub(Eats, "Fee", function() return 5000 end)
 					shotStub(Eats, "CanMake", function(kind) return kind == "water" and 7 or 6 end)
-					if o.offer then
+					if o.find then
+						-- (2.9.2) an accepted order, the buyer in another zone (as tests/layout/eats_screens.lua's eats_find)
+						local order = { id = "demo3", role = "mage", buyer = "bea-demo", buyerName = "Bea", map = 1411, level = 37,
+							fee = 5000, state = "accepted", at = 1, acceptedAt = 0, rows = { { item = 8077, stacks = 2 }, { item = 8075, stacks = 1 } } }
+						shotStub(Eats, "Stock", function()
+							return { water = 20, food = 20, byHand = false, rows = {
+								{ id = 8077, kind = "water", count = 20 }, { id = 8075, kind = "food", count = 20 },
+							} }
+						end)
+						shotStub(Eats, "Offers", function() return { order } end)
+						shotStub(Eats, "ActiveOrder", function() return order end)
+						shotStub(Eats, "InviteBlock", function() return nil end)
+						shotStub(Eats, "FindLines", function()
+							return w.Lf("%s is near %s in %s", "Bea", "Razor Hill", "Durotar"),
+								w.Lf("About %d yards southeast. About %d min (a guess).", 777, 2)
+						end)
+					elseif o.offer then
 						shotStub(Eats, "Stock", function()
 							return { water = 20, food = 0, byHand = false, rows = {
 								{ id = 8077, kind = "water", count = 20 },
@@ -747,6 +770,8 @@ do
 					local con = Eats.Console(holder, inner)
 					if not (con and con:IsShown()) then return "the Wuber Eats console did not show" end
 					shownCon = con
+					con.moreOpen = o.more and true or nil -- (2.9.2: eats_more opens More)
+					if o.more then Eats.RefreshConsole() end
 					con:ClearAllPoints()
 					con:SetPoint("TOP", holder, "TOP", 0, 0)
 					return true

@@ -10,7 +10,8 @@
 -- (2.6.0, E5) console.advert holds the "Advertise deliveries" pill (the secure overlay WuberEatsAdvertButton lies over it
 -- and posts only on the Mage's own click; the pill says why it is muted: "Advert %dm", "In combat", "No channel");
 -- console.title holds the Mage's title (a label: wraps) with its tip "Counted by the Mage's own Wuber."; console.track
--- is filled by Eats.DrawTrack, which lives in UI/Eats/Tracker.lua.
+-- is filled by Eats.DrawTrack, which lives in UI/Eats/Tracker.lua. (2.9.2) Behind More: "Invite my buyers so we can find
+-- each other" (Eats.InviteOn / SetInviteOn, Eats.Track; violet while on).
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage
 -- Later: UI.Eats.Card (the console inside the Ride home card for a Mage), UI.Eats.Shop (Eats.DrawOffers fills
 --   console.offer), Eats.Handover / Track / Advert / Titles (fill the other holders)
@@ -50,6 +51,7 @@ local WORDS = W.LWords(function() return {
 	more = W.L["More"], -- (2.8.0) drawn on a small T.Pill (T.GrowPill: grows)
 	paused = W.L["Delivering is paused while you are Away."], -- (2.8.2) drawn by the status T.Para line (wraps; the console grows)
 	noSpell = W.L["Learn Conjure Water or Conjure Food to deliver."], -- (2.8.2) drawn by the status T.Para line (wraps; the console grows)
+	invite = W.L["Invite my buyers so we can find each other"], -- (2.9.2) drawn on a full-width T.Pill behind More (T.Box: grows, then wraps)
 } end)
 Eats.CONSOLE_WORDS = WORDS
 
@@ -76,6 +78,8 @@ local function click(con, what)
 		Eats.SetDelivering(not Eats.Delivering())
 	elseif what == "water" or what == "food" then
 		Eats.SetReady(what, not Eats.Ready(what))
+	elseif what == "invite" and type(Eats.SetInviteOn) == "function" then
+		Eats.SetInviteOn(not Eats.InviteOn())
 	end
 	Eats.RefreshConsole()
 end
@@ -124,6 +128,8 @@ local function build(holder, width)
 	con.foodReady = pill(con, inner, WORDS.food, "food")
 	con.feeLabel = T.Para(con, "sub", "muted", inner - 170, "medium") -- (2.8.0) at the left of the fee box
 	con.feeCap = T.Para(con, "caption", "muted", inner)
+	con.invite = pill(con, inner, WORDS.invite, "invite") -- (2.9.2) behind More: violet while on
+	T.Tip(con.invite, WORDS.invite)
 	con.fee = T.Field(con, 160, 32, { max = 16, get = function() return W.Money(Eats.Fee()) end,
 		onCommit = function(text) Eats.Safe("fee", commitFee, con, text) end })
 	con.fee:Hide()
@@ -381,6 +387,10 @@ local function draw(con)
 	y = line(con, con.canWater, wMake, y)
 	y = line(con, con.canFood, fMake, y)
 	y = line(con, con.feeCap, more and WORDS.feeCap or nil, y)
+	-- (2.9.2) Invite my buyers so we can find each other (violet: on)
+	local inviteOn = type(Eats.InviteOn) ~= "function" or Eats.InviteOn()
+	if more then con.invite:SetStyle(inviteOn and "violet" or "dark") end
+	y = place(con, con.invite, more and type(Eats.InviteOn) == "function", y)
 	-- the title's place first, then its words: the game wraps a line only once it knows the line's width
 	anchor(con.title, "TOPLEFT", con, "TOPLEFT", PAD, -y)
 	drawTitle(con, signed, more and true or false)
