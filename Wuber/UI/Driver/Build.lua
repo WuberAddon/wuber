@@ -241,13 +241,13 @@ local function statusMeasures(v)
 		m.skip = math.max(58, N(v.skip:GetWidth()) or 58, math.ceil(N(T.FitWidth(nil, word, "sub", "medium")) or 0) + 20)
 	end
 	m.fuel = s.fuel and N(s.fuel.w) or 34 -- (design 1 J) the shard words' width
-	-- (2.9.1) a long Skip word ("Überspringen", "Пропустить") and the clock do not both fit the line: the clock steps aside
+	-- (2.9.1) a long Skip word (German, Russian) and the clock do not both fit the line: the clock steps aside
 	-- while Skip shows (Skip is the ride's own button; the clock comes back when it goes)
 	if m.skip and m.clock > 0 and m.room - (m.fuel + 8) - (m.skip + 4) < 2 then
 		m.room = m.room + m.clock
 		m.clock, m.clockOff = 0, true
 	end
-	-- (2.9.1) still no room (Russian "Пропустить" after a long word): the shard gauge steps aside as well, and a shown fare
+	-- (2.9.1) still no room (the Russian word after a long status word): the shard gauge steps aside as well, and a shown fare
 	-- takes its own row; both come back when Skip goes
 	if m.skip and m.room - (m.fuel + 8) - (m.skip + 4) < 2 and s.fuel and (s.fuel:IsShown() or s.fuelHid) then
 		m.fuel, m.fuelOff = -8, true

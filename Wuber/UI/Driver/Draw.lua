@@ -527,7 +527,7 @@ local function drawReady(v, y)
 	-- don't (a long word in another language) do the pills go under the words, as before.
 	local FIX_H, LINE_MIN, MAX_W = 22, 24, SLOT_W - 28
 	local function makeReadyFixPill(line)
-		local pill = T.Pill(line, W.L["Fix"], "primary", 96, FIX_H) -- (96: "Исправить" holds its pill at the largest size)
+		local pill = T.Pill(line, W.L["Fix"], "primary", 96, FIX_H) -- (96: the Russian word holds its pill at the largest size)
 		safeScript(pill, "OnClick", function(self)
 			local fix = self.fixData
 			if type(fix) == "table" and type(fix.run) == "function" then

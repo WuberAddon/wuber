@@ -19,7 +19,6 @@ return {
 			["crew/folded | Wizard.lua:231(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Name oder Name-Realm')",
 			["demand/unfolded | Demand.lua:262(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('ein Wunsch, keine Zahlung')",
 			["raid/unfolded | Raid.lua:520(Tokens.lua) FontString | clipped"] = "clipped: cut by its view Console.lua:393(Forms.lua) Frame (right by 7) ('Klick: als Nächsten beschw�~')",
-			["raid/unfolded | Rows.lua:406(Tokens.lua) what | cut"] = "cut: cut short ('...') (' · erneut beschwören (Vers~')",
 			["wizard_noanswer_long/folded | Wizard.lua:231(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Name oder Name-Realm')",
 		},
 		frFR = {
