@@ -527,7 +527,7 @@ local function drawReady(v, y)
 	-- don't (a long word in another language) do the pills go under the words, as before.
 	local FIX_H, LINE_MIN, MAX_W = 22, 24, SLOT_W - 28
 	local function makeReadyFixPill(line)
-		local pill = T.Pill(line, W.L["Fix"], "primary", 72, FIX_H)
+		local pill = T.Pill(line, W.L["Fix"], "primary", 96, FIX_H) -- (96: "Исправить" holds its pill at the largest size)
 		safeScript(pill, "OnClick", function(self)
 			local fix = self.fixData
 			if type(fix) == "table" and type(fix.run) == "function" then
@@ -549,7 +549,7 @@ local function drawReady(v, y)
 			line.icon:SetPoint("LEFT", line, "LEFT", 0, 0)
 			line.text = T.Text(line, "caption", "white", "LEFT", "medium")
 			line.text:SetPoint("LEFT", line, "LEFT", 18, 0)
-			line.text:SetPoint("RIGHT", line, "RIGHT", -80, 0)
+			line.text:SetPoint("RIGHT", line, "RIGHT", -104, 0)
 			T.Lines(line.text, 2)
 			line.fix = makeReadyFixPill(line)
 			line.fix:SetPoint("RIGHT", line, "RIGHT", 0, 0)
@@ -587,7 +587,7 @@ local function drawReady(v, y)
 			pill.fixData = fix
 			pill:SetLabel(fix.label)
 			pills[j] = pill
-			pillsW = pillsW + (N(pill:GetWidth()) or 72) + (j > 1 and 6 or 0)
+			pillsW = pillsW + (N(pill:GetWidth()) or 96) + (j > 1 and 6 or 0)
 		end
 		if #fixes == 0 then line.fix.fixData = nil line.fix:Hide() end
 		local room = MAX_W - 18 - (pillsW > 0 and (pillsW + 8) or 4)
@@ -616,7 +616,7 @@ local function drawReady(v, y)
 				pill:ClearAllPoints()
 				pill:SetPoint("RIGHT", line, "RIGHT", -px, 0)
 				pill:Show()
-				px = px + (N(pill:GetWidth()) or 72) + 6
+				px = px + (N(pill:GetWidth()) or 96) + 6
 			end
 			line:Show()
 			ly = ly + oneH + 2
@@ -628,7 +628,7 @@ local function drawReady(v, y)
 			local textH = math.max(16, N(T.Try(line.text, "GetStringHeight")) or 16)
 			local bx, by = 18, textH + 4
 			for _, pill in ipairs(pills) do
-				local pw = N(pill:GetWidth()) or 72
+				local pw = N(pill:GetWidth()) or 96
 				if bx > 18 and bx + pw > MAX_W then
 					bx = 18
 					by = by + FIX_H + 4
@@ -1580,16 +1580,18 @@ local function drawCommunity(v, y)
 		card = T.Card(v.scroll.content, SLOT_W, 70, { colour = "card", radius = 14, shadow = false, border = "goldDeep" })
 		local crown = T.Icon(card, "crown", 20, "gold", "OVERLAY")
 		crown:SetPoint("LEFT", card, "LEFT", 14, 0)
+		-- (2.9.1) the Join pill first, wide enough for its word in every language: the title and the line end 8 before it
+		card.join = T.Pill(card, W.L["Join"], "primary", 96, 30) -- (96: "Rejoindre", "Beitreten" with the fit margin)
+		card.join:SetPoint("RIGHT", card, "RIGHT", -12, 0)
 		card.title = T.Text(card, "body", "white", "LEFT", "bold")
 		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 44, -10)
-		card.title:SetPoint("RIGHT", card, "RIGHT", -90, 0)
+		card.title:SetPoint("RIGHT", card.join, "LEFT", -8, 0)
 		card.title:SetText(W.L["Join the Wuber community"])
+		T.Lines(card.title, 2) -- (2.9.1) a long title (Russian) wraps beside the Join pill; the card grows to hold it
 		card.text = T.Text(card, "caption", "muted", "LEFT", "regular")
 		card.text:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -3)
-		card.text:SetPoint("RIGHT", card, "RIGHT", -90, 0)
-		T.Lines(card.text, 2) -- (r47 AUD-163) wraps to a second line before it is cut
-		card.join = T.Pill(card, W.L["Join"], "primary", 70, 30)
-		card.join:SetPoint("RIGHT", card, "RIGHT", -12, 0)
+		card.text:SetPoint("RIGHT", card.join, "LEFT", -8, 0)
+		T.Lines(card.text, 3) -- (r47 AUD-163) wraps before it is cut (2.9.1: three lines beside the Join pill's words)
 		safeScript(card.join, "OnClick", function()
 			-- a hardware click on Join: the only place AcceptInvitation is called
 			local fine = type(W.CommunityAccept) == "function" and call(W.CommunityAccept, card.clubId) == true
@@ -1605,10 +1607,15 @@ local function drawCommunity(v, y)
 	card.clubId = clubId
 	setShown(card.join, not card.failed)
 	card.text:SetText(card.failed and W.L["Open Guild & Communities (J) to accept"] or W.L["Its member list helps riders find you across realms."])
+	-- (2.9.1) as tall as its lines: 70 for one title line and one or two text lines, more when the title wraps
+	T.Fit(card.title) -- (fitted again at the width the Join pill's words left them)
+	T.Fit(card.text)
+	local cardH = math.max(70, math.ceil(10 + T.TextHeight(card.title) + 3 + T.TextHeight(card.text) + 10))
+	card:SetHeight(cardH)
 	card:ClearAllPoints()
 	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
 	card:Show()
-	return y + 70 + 10
+	return y + cardH + 10
 end
 
 -- (Group Finder, B1) with the setting on: one card, the driver's status in the Group Finder, "List me" (a sheet with the steps and

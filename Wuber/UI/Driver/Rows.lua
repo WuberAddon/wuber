@@ -1171,7 +1171,9 @@ function D.PaintRaidRow(r, row, t)
 	if D.PaintMarks then D.PaintMarks(r, nil) end -- round 9 (UI.Driver.Customers)
 	layRow(r, wdt)
 	-- (2.4) the game's word on the summon gives way to a shorter form where the row is too narrow (never cut)
+	-- (2.9.1) "summon again (try 2)" has a short form too: the bare "summon again" (the red colour still says it failed)
 	local forms = SUMMON.forms[what]
+	if not forms and what ~= W.L["summon again"] and what:find(W.L["summon again"], 1, true) == 1 then forms = { what, W.L["summon again"] } end
 	for i = 2, forms and #forms or 0 do
 		if fits(r.what) then break end
 		r.what:SetText(" · " .. forms[i])

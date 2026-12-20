@@ -69,15 +69,15 @@ local PAD = 10
 local SLOT_W = 340
 local STRIP_H = 34
 -- (2.9.1, compact) the maintainer: "the big button area and the buttons underneath it take up far too much vertical
--- space". One card holds both: the big button's slot at its top (84: the docked button's title and two lines of
--- words, three lifted ones still clear of the row), then Open / Pause / Advertise as the card's bottom row (34 tall,
--- 8 apart, ROW_IN inside the card's sides). The card's old top band is gone: the Part-time clock and Skip are on the
--- status line above it (Build.lua). Was a 146 card (a 34 band, a 112 slot) and a 40 row 12 under it: 198, now 130.
+-- space". One card holds both: the big button's slot at its top (104: the docked button's two-line title and three
+-- lines of words in the long languages and Chinese, clear of the row), then Open / Pause / Advertise as the card's bottom
+-- row (34 tall, 6 apart, ROW_IN inside the card's sides). The card's old top band is gone: the Part-time clock and Skip are on the
+-- status line above it (Build.lua). Was a 146 card (a 34 band, a 112 slot) and a 40 row 12 under it: 198, now 148.
 -- The big button and the secure Go / Advert overlays take the size and place of the frame they lie over when they are
 -- placed (out of a fight), as before.
-local SLOT_H = 84
+local SLOT_H = 104
 local PILL_H = 34 -- (34: a pill's word may still take two lines, Build.lua rowFits)
-local ROW_IN = 8 -- the row's inset from the card's sides and bottom; 4 between the slot and the row
+local ROW_IN = 6 -- the row's inset from the card's sides and bottom; 4 between the slot and the row
 local HERO_H = SLOT_H + 4 + PILL_H + ROW_IN
 local CARD_GAP, ROW_GAP_V = 6, 8 -- strip to card; the card to the page under it
 local ROW_H, ROW_GAP = 44, 6 -- the mini console's rows

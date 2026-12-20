@@ -241,6 +241,17 @@ local function statusMeasures(v)
 		m.skip = math.max(58, N(v.skip:GetWidth()) or 58, math.ceil(N(T.FitWidth(nil, word, "sub", "medium")) or 0) + 20)
 	end
 	m.fuel = s.fuel and N(s.fuel.w) or 34 -- (design 1 J) the shard words' width
+	-- (2.9.1) a long Skip word ("Überspringen", "Пропустить") and the clock do not both fit the line: the clock steps aside
+	-- while Skip shows (Skip is the ride's own button; the clock comes back when it goes)
+	if m.skip and m.clock > 0 and m.room - (m.fuel + 8) - (m.skip + 4) < 2 then
+		m.room = m.room + m.clock
+		m.clock, m.clockOff = 0, true
+	end
+	-- (2.9.1) still no room (Russian "Пропустить" after a long word): the shard gauge steps aside as well, and a shown fare
+	-- takes its own row; both come back when Skip goes
+	if m.skip and m.room - (m.fuel + 8) - (m.skip + 4) < 2 and s.fuel and (s.fuel:IsShown() or s.fuelHid) then
+		m.fuel, m.fuelOff = -8, true
+	end
 	-- (round 13, I18) "today (16)" may say only "(16)"; both forms come from the day's count (s.todayRides, Draw.lua), so the
 	-- form shown last paint decides nothing
 	local n = s.todayRides
@@ -259,6 +270,7 @@ local function statusMeasures(v)
 		local function need(t, size) return T.FitWidth(nil, t, size, fs.wuberWeight) end
 		local w = math.ceil(need(text, "body")) + 24
 		m.fare = { w = w, own = math.ceil(w * 1.06), min = math.ceil(need(text, "caption")) + 24, two = splitNeed(text, need) }
+		if m.fuelOff then m.fare.cut = true end -- (2.9.1) with the gauge aside the fare takes its own row (it is anchored to the gauge)
 	end
 	return m
 end
@@ -325,6 +337,14 @@ local function placeStatus(v, m, plan)
 	end
 	s.word:SetWidth(m.wordW)
 	-- (2.9.1) the shard gauge follows the Part-time clock when it shows, else the word; Skip hides today's take
+	if m.clockOff and v.clock:IsShown() then v.clock:Hide() end
+	if m.fuelOff and s.fuel:IsShown() then
+		s.fuel:Hide()
+		s.fuelHid = true
+	elseif not m.fuelOff and s.fuelHid then
+		s.fuelHid = nil
+		s.fuel:Show()
+	end
 	local after = m.clock > 0 and "clock" or "word"
 	if s.fuelAfter ~= after then
 		s.fuelAfter = after
@@ -672,9 +692,16 @@ local function rowFits(v, words)
 		pcall(T.SetFont, raw, fs.wuberBase, fs.wuberWeight or "medium")
 		local room = (tonumber((pill:GetWidth())) or 0) - (tonumber((pill:GetHeight())) or 0)
 		local lines = (tonumber((pill:GetHeight())) or 0) >= 34 and 2 or 1
+		-- (2.9.1) the wider of the game's width and Inter's own measure (T.TextWidth), as the secure overlays' check reads them:
+		-- the compact row is narrower, and a word the game drew 2 px narrower than Inter's measure passed here and not there
 		local function wid(s)
-			raw:SetText((s:gsub("%s+$", "")))
-			return (tonumber((raw:GetStringWidth())) or 0) * 1.08
+			s = s:gsub("%s+$", "")
+			raw:SetText(s)
+			local got = tonumber((raw:GetStringWidth())) or 0
+			if type(T.MeasureText) == "function" and fs.wuberBase then
+				got = math.max(got, tonumber((T.MeasureText(s, fs.wuberBase, fs.wuberWeight or "medium"))) or 0)
+			end
+			return got * 1.08
 		end
 		for _, t in ipairs(row[2]) do
 			t = tostring(t or "")
@@ -696,7 +723,7 @@ end
 -- The pills are above the card (frame level), so the card's own tooltip never takes their clicks.
 local function buildControls(v)
 	local inner = SLOT_W - 2 * ROW_IN
-	local w = math.floor((inner - 16) / 3)
+	local w = math.floor((inner - 12) / 3)
 	local lift = v.hero:GetFrameLevel() + 2
 	v.open = T.Pill(v, W.LC("button", "Open"), "primary", w, PILL_H)
 	v.open:SetPoint("TOPLEFT", v.slot, "BOTTOMLEFT", ROW_IN, -4)
@@ -731,7 +758,7 @@ local function buildControls(v)
 		return t
 	end)
 	v.pause = T.Pill(v, W.L["Pause"], "dark", w, PILL_H)
-	v.pause:SetPoint("LEFT", v.open, "RIGHT", 8, 0)
+	v.pause:SetPoint("LEFT", v.open, "RIGHT", 6, 0) -- (2.9.1) 6 apart: the compact row's room is its words'
 	for _, p in ipairs({ v.open, v.pause }) do if p:GetFrameLevel() < lift then p:SetFrameLevel(lift) end end
 	safeScript(v.pause, "OnClick", function()
 		if not IsOpen() then return end -- dimmed while closed: a click changes nothing (AUD-195)
@@ -748,7 +775,7 @@ local function buildControls(v)
 	-- raid summons: who summons (in place of Advertise)
 	-- (round 13, I17) "Warlocks": "Summoners" didn't fit its pill ("Summone...")
 	v.pick = T.Pill(v, W.L["Warlocks"], "dark", w, PILL_H)
-	v.pick:SetPoint("LEFT", v.pause, "RIGHT", 8, 0)
+	v.pick:SetPoint("LEFT", v.pause, "RIGHT", 6, 0)
 	safeScript(v.pick, "OnClick", function() D.ShowSheet("raidpick") end)
 	T.Tip(v.pick, W.L["Warlocks"], W.L["Pick which Warlocks in your raid summon, and in what order. Each one with Wuber gets a card to say yes."])
 	-- (round 13, I18) its one word has the pill's width, less a small inset (not half its height)
@@ -756,7 +783,7 @@ local function buildControls(v)
 	v.pick.label:SetPoint("RIGHT", v.pick, "RIGHT", -10, 0)
 	v.pick:Hide()
 	v.advert = T.Pill(v, W.L["Advertise"], "dark", w, PILL_H)
-	v.advert:SetPoint("LEFT", v.pause, "RIGHT", 8, 0)
+	v.advert:SetPoint("LEFT", v.pause, "RIGHT", 6, 0)
 	for _, p in ipairs({ v.pick, v.advert }) do if p:GetFrameLevel() < lift then p:SetFrameLevel(lift) end end
 	safeScript(v.advert, "OnClick", function()
 		-- only reached when the secure button isn't over it: say why not
@@ -782,17 +809,17 @@ local function buildControls(v)
 	-- lines, decided here once: Open the whole width, then Pause and Advertise (or Warlocks) half each; the card grows and
 	-- the content below moves down by one row (v.rowExtra, read by Draw). English too (2.6.0): "Advertise!" did not fit a third of the row.
 	local words = {
-		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"] } },
+		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"], W.L["Stop"] } }, -- (2.9.1) Stop too: raid summons' running word
 		{ v.pause, { W.L["Pause"], W.L["Resume"] } },
 		-- (2.8.2) Warlocks (raid summons) takes Advertise's place and width, so its word is counted here too ("Hexenmeister")
 		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"], W.L["Warlocks"] } },
 	}
 	if type(T.FitWidth) == "function" and type(T.FlowShare) == "function" then
-		local need, total = {}, inner - 16
+		local need, total = {}, inner - 12
 		for i, row in ipairs(words) do
 			local most = 0
 			for _, t in ipairs(row[2]) do most = math.max(most, tonumber((T.FitWidth(row[1].label, t))) or 0) end
-			need[i] = math.ceil(most) + PILL_H
+			need[i] = math.ceil(most * 1.08) + PILL_H -- (2.9.1) with the fit margin rowFits and the overlays' check read words at
 		end
 		-- (rows that flow) T.FlowShare: each its need and the rest evenly; too narrow, the small needs first
 		local widths = T.FlowShare(need, total)

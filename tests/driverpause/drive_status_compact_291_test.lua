@@ -43,7 +43,7 @@ local function over(b, host)
 	return br ~= nil and hr ~= nil and near(br.l, hr.l) and near(br.b, hr.b) and near(br.w, hr.w) and near(br.h, hr.h)
 end
 
-test("drive status compact: one card holds the big button and the Drive row, about two thirds of its old height", function()
+test("drive status compact: one card holds the big button and the Drive row, under three quarters of its old height", function()
 	local St
 	for _, size in ipairs({ "medium", "small" }) do
 		for _, open in ipairs({ false, true }) do
@@ -54,8 +54,9 @@ test("drive status compact: one card holds the big button and the Drive row, abo
 			if v then
 				local extra = v.rowExtra or 0
 				-- in the game's own units (the window's size is a scale over them)
-				eq(v.hero:GetHeight(), 130 + extra, how .. "the card with its row (was 146 and a 40 row 12 under it: 198)")
-				eq(v.slot:GetHeight(), 84, how .. "the big button's slot (was 112)")
+				-- (the slot 104: the docked button's two-line title and three-line sub in the long languages, secure_fit_test, and Chinese)
+				eq(v.hero:GetHeight(), 148 + extra, how .. "the card with its row (was 146 and a 40 row 12 under it: 198)")
+				eq(v.slot:GetHeight(), 104, how .. "the big button's slot (was 112)")
 				for _, p in ipairs({ v.open, v.pause, v.advert }) do
 					ok(p:GetHeight() >= 32, how .. "a Drive pill is at least 32 tall: " .. tostring(p:GetHeight()))
 				end
@@ -64,17 +65,17 @@ test("drive status compact: one card holds the big button and the Drive row, abo
 				local orr, pr, ar = H.rect(v.open), H.rect(v.pause), H.rect(v.advert)
 				-- the row is inside the card, under the slot, never over it (the big button lies over the slot)
 				for name, r in pairs({ open = orr, pause = pr, advert = ar }) do
-					ok(r.l >= hr.l + 8 * e - 0.5 and r.l + r.w <= hr.l + hr.w - 8 * e + 0.5, how .. name .. " inside the card's sides")
-					ok(r.b >= hr.b + 8 * e - 0.5, how .. name .. " 8 above the card's bottom")
+					ok(r.l >= hr.l + 6 * e - 0.5 and r.l + r.w <= hr.l + hr.w - 6 * e + 0.5, how .. name .. " inside the card's sides")
+					ok(r.b >= hr.b + 6 * e - 0.5, how .. name .. " 6 above the card's bottom")
 					ok(r.b + r.h <= sr.b + 0.5, how .. name .. " under the slot")
 				end
-				-- 8 apart (one line, or Open over Pause and Advertise when the words need two lines)
+				-- 6 apart (one line), or Open over Pause and Advertise 8 apart when the words need two lines
 				if extra == 0 then
-					ok(pr.l - (orr.l + orr.w) >= 8 * e - 0.5, how .. "Open and Pause 8 apart")
+					ok(pr.l - (orr.l + orr.w) >= 6 * e - 0.5, how .. "Open and Pause 6 apart")
 				else
 					ok(orr.b - (pr.b + pr.h) >= 8 * e - 0.5, how .. "Open and Pause 8 apart (two lines)")
 				end
-				ok(ar.l - (pr.l + pr.w) >= 8 * e - 0.5, how .. "Pause and Advertise 8 apart")
+				ok(ar.l - (pr.l + pr.w) >= 6 * e - 0.5, how .. "Pause and Advertise 6 apart")
 				-- the page under the card starts 8 below it
 				local gap = (hr.b - H.rect(v.scroll).b - H.rect(v.scroll).h) / e
 				ok(near(gap, 8), how .. "card to page 8: " .. tostring(gap))
@@ -93,7 +94,7 @@ test("drive status compact: one card holds the big button and the Drive row, abo
 		end
 	end
 	-- the fixed top: was 34 + 10 + 146 + 12 + 40 + 12 = 254
-	eq(St.TOP_FIXED, 34 + 6 + 130 + 8, "the fixed top (was 254)")
+	eq(St.TOP_FIXED, 34 + 6 + 148 + 8, "the fixed top (was 254)")
 end)
 
 test("drive status compact: the Part-time clock is on the status line, one click away, with its tooltip and main's fill", function()
