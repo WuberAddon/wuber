@@ -902,6 +902,12 @@ end
 
 -- (2.9.1) the frame that takes a click on the Request button instead of its overlay, or nil: the pointer is over the pill
 -- (or the overlay) and the top frame there is neither the overlay nor a part of it (another addon's frame, the pill itself)
+local function isMouseOverFrame(f)
+	if not f or type(f.IsMouseOver) ~= "function" then return false end
+	local ok, over = pcall(f.IsMouseOver, f)
+	return ok and W.Plain(over) == true
+end
+
 local function clickBlocker(b, pill)
 	local foci = mouseFoci()
 	if not foci or foci[1] == nil then return nil end
@@ -911,6 +917,9 @@ local function clickBlocker(b, pill)
 			over = true
 			break
 		end
+	end
+	if not over and (isMouseOverFrame(b) or isMouseOverFrame(pill)) then
+		over = true
 	end
 	if not over then return nil end
 	local top = foci[1]

@@ -175,3 +175,79 @@ test("2.9.1 take turns: what was heard goes when she leaves the crew", function(
 	eq(DR.TakesTurns(), false, "nothing is remembered from before")
 	T.clean(w)
 end)
+
+-- (c2 lift) non-Wuber Warlock (-1 shards), chosen-list tie-break, and 3-Warlock mixed 2.9.0/2.9.1 fallback
+test("2.9.1 take turns: chosen list + non-Wuber Warlock (-1 sorts after >0 and before 0; tie-break by chosen order)", function()
+	local CAL = "Cal Brown"
+	local w = H.NewWorld({})
+	w.helperEvents = false
+	local function saved(me, summoners)
+		local crew = {}
+		if me ~= ANA then crew[#crew + 1] = { name = ANA, role = "lock", app = true } end
+		if me ~= BEA then crew[#crew + 1] = { name = BEA, role = "lock", app = true } end
+		crew[#crew + 1] = { name = CAL, role = "lock", app = false }
+		for _, n in ipairs({ BOB, CAM }) do crew[#crew + 1] = { name = n, role = "helper", app = false } end
+		local mine = me == ANA
+		return { Wuber = { chars = { [key(me)] = { crew = crew, captain = mine and "" or ANA, wizard = true, summoners = mine and summoners or nil } } } }
+	end
+	local ana = w:addClient(ANA, { spot = SPOT, class = "WARLOCK", shards = 5, saved = saved(ANA, { CAL, BEA, ANA }) })
+	local bea = w:addClient(BEA, { spot = SPOT, class = "WARLOCK", shards = 12, saved = saved(BEA) })
+	w:addBot(CAL, { spot = SPOT, class = "WARLOCK" })
+	for _, n in ipairs({ BOB, CAM }) do w:addBot(n, { spot = SPOT, class = "MAGE" }) end
+	w:addBot(DAN, { spot = FAR, class = "ROGUE" })
+	w:group({ ANA, BEA, CAL, BOB, CAM, DAN })
+	w:advance(1)
+	ana.W.Drive.SetOpen(true)
+	w:advance(3)
+	ana.W.Drive.Do("ADD", DAN)
+	w:advance(1.5)
+	-- Off: non-Wuber chosen[1] (-1) stays first
+	eq(ana.W.Drive.CastOrder()[1], key(CAL), "off: non-Wuber chosen[1] (-1) stays first")
+	eq(bea.W.Drive.CastOrder()[1], key(CAL), "same on crew client")
+	-- On: >0 (Ana 5), then -1 (Cal), then 0 (Bea 0)
+	ana.W.Drive.SetOpt("takeTurns", true)
+	w:advance(2)
+	setShards(w, bea, BEA, 0)
+	eq(table.concat(ana.W.Drive.CastOrder(), ","), key(ANA) .. "," .. key(CAL) .. "," .. key(BEA), "on: >0 before -1 before 0")
+	eq(table.concat(bea.W.Drive.CastOrder(), ","), key(ANA) .. "," .. key(CAL) .. "," .. key(BEA), "same on crew client")
+	-- Equal shards (both 8): chosen index puts BEA before ANA on both clients
+	setShards(w, ana, ANA, 8)
+	setShards(w, bea, BEA, 8)
+	eq(ana.W.Drive.CastOrder()[1], key(BEA), "chosen tie-break: Bea before Ana on captain")
+	eq(bea.W.Drive.CastOrder()[1], key(BEA), "chosen tie-break: Bea before Ana on crew")
+	T.clean(w)
+end)
+
+test("2.9.1 take turns: 3-Warlock crew with one 2.9.0 peer falls back to captain-first on all 3 clients", function()
+	local CAL = "Cal Brown"
+	local w = H.NewWorld({})
+	w.helperEvents = false
+	local function saved(me)
+		local crew = {}
+		for _, n in ipairs({ ANA, BEA, CAL }) do
+			if n ~= me then crew[#crew + 1] = { name = n, role = "lock", app = true } end
+		end
+		for _, n in ipairs({ BOB, CAM }) do crew[#crew + 1] = { name = n, role = "helper", app = false } end
+		local mine = me == ANA
+		return { Wuber = { chars = { [key(me)] = { crew = crew, captain = mine and "" or ANA, wizard = true } } } }
+	end
+	local ana = w:addClient(ANA, { spot = SPOT, class = "WARLOCK", shards = 5, saved = saved(ANA) })
+	local bea = w:addClient(BEA, { spot = SPOT, class = "WARLOCK", shards = 12, saved = saved(BEA) })
+	local cal = w:addClient(CAL, { spot = SPOT, class = "WARLOCK", shards = 20, saved = saved(CAL) })
+	ana.W.VERSION, bea.W.VERSION, cal.W.VERSION = "2.9.1", "2.9.1", "2.9.0"
+	cal.W.Drive.TakeTurnsHeard = nil
+	cal.W.Drive.TakesTurns = function() return false end
+	for _, n in ipairs({ BOB, CAM }) do w:addBot(n, { spot = SPOT, class = "MAGE" }) end
+	w:addBot(DAN, { spot = FAR, class = "ROGUE" })
+	w:group({ ANA, BEA, CAL, BOB, CAM, DAN })
+	w:advance(1)
+	ana.W.Drive.SetOpen(true)
+	ana.W.Drive.SetOpt("takeTurns", true)
+	w:advance(3)
+	ana.W.Drive.Do("ADD", DAN)
+	w:advance(1.5)
+	eq(next_(ana), key(ANA), "3-lock: captain falls back to captain-first")
+	eq(next_(bea), key(ANA), "3-lock: 2.9.1 peer also falls back to captain-first")
+	eq(next_(cal), key(ANA), "3-lock: 2.9.0 peer agrees captain casts")
+	T.clean(w)
+end)

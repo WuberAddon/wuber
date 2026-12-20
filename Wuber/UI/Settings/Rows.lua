@@ -115,6 +115,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Alerts in battlegrounds"]] = W.L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"], -- (2.8.2)
 	[W.L["Alert character"]] = W.L["bell alert alt multibox account test forget crew"],
 	[W.L["This is my alert window"]] = W.L["bell alert alt multibox account window crew own driver"],
+	[W.L["Take turns"]] = W.L["take turns soul shards summoner crew rotate most"], -- (2.9.1)
 	[W.L["Show ride passphrase"]] = W.L["password code word secret phrase"], -- round 9 (D)
 	[W.L["Drivers on the world map"]] = W.L["pins map world openmap addon"],
 	[W.L["Badges over heads"]] = W.L["crowns badges pioneer emblems nameplates plates crown badge heads names"],

@@ -561,7 +561,6 @@ end
 function DR.ClearTakeNext()
 	for k in pairs(crewTakeNext) do crewTakeNext[k] = nil end
 	for k in pairs(crewTold) do crewTold[k] = nil end
-	if DR.ClearTakeTurns then DR.ClearTakeTurns() end -- (2.9.1) what was heard of "Take turns" goes with it
 end
 
 -- (2.9.1) "Take turns" (DR.Opt("takeTurns"), off by default): the crew's Warlocks summon by who has the most Soul Shards
@@ -833,19 +832,20 @@ end
 -- (DR.peers[k].shards), -1 when not known (a Warlock without Wuber, a window that never said).
 local function knownShards(k)
 	if k == myKey() then return tonumber(DR.Shards()) or -1 end
+	if not DR.SummonerHasApp(k) then return -1 end
 	local peer = DR.peers[k]
 	local s = peer and tonumber(peer.shards)
 	if s and s >= 0 then return s end
 	return -1
 end
 
--- The first Wuber that sorts by shards (CFG field 16). An older window in the group (crew Warlock or not) would still put
--- the main caster first, so then every window keeps that order: never two windows that each think it is the other's turn.
+-- The first Wuber that sorts by shards (CFG field 16). An older crew Warlock would still put the main caster first,
+-- so then every window keeps that order: never two windows that each think it is the other's turn.
 -- (A window on the same version as this one runs this very code, also before the version number is raised.)
 local TURNS_VERSION = "2.9.1"
 local function turnsShared()
 	for key, peer in pairs(DR.peers) do
-		if key ~= myKey() and DR.units[key] and DR.TrustKey(key) then
+		if key ~= myKey() and DR.units[key] and DR.TrustKey(key) and peerIsLock(key) and DR.SummonerHasApp(key) then
 			local v = str(peer.version)
 			if not (v and v:find("^%d") and (v == W.VERSION or (W.VerAtLeast and W.VerAtLeast(v, TURNS_VERSION)))) then return false end
 		end

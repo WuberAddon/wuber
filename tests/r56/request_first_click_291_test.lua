@@ -142,3 +142,19 @@ test("2.9.1 request first click: no GetMouseFoci or GetMouseFocus: the status wo
 	env.GetMouseFoci, env.GetMouseFocus = foci, focus
 	T.clean(w)
 end)
+
+-- (c2 lift) legacy GetMouseFocus() fallback detects covering frame when GetMouseFoci is absent
+test("2.9.1 request first click: legacy GetMouseFocus fallback names covering frame when pointer is over Request", function()
+	local w, r = setup()
+	local env = r.env
+	local pill = r.W.UI.state.screens.confirm.request
+	local foci, focus = env.GetMouseFoci, env.GetMouseFocus
+	env.GetMouseFoci = false
+	env.GetMouseFocus = function() return { GetName = function() return "LegacyFocusBlocker" end } end
+	r:hoverOn(pill)
+	local st, why = r.W.UI.RequestButtonState()
+	eq(st, "covered", "legacy GetMouseFocus detects covering frame")
+	eq(why, "LegacyFocusBlocker", "legacy GetMouseFocus names exact blocker")
+	env.GetMouseFoci, env.GetMouseFocus = foci, focus
+	T.clean(w)
+end)

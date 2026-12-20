@@ -26,7 +26,7 @@
 --   HI  version, shards (-1), leader 0/1, needSync 0/1, ritual cooldown s, role L/H, class
 --   CFG open, price, maxGroup, kick, whisperMode, dest    PAU 0/1
 --       also: stations, mode, raid running, raidsum, raidclick, passphrase, clickers offline / crew on call, last ride,
---       take the next rider "1" (2.7.5, field 15); a window that does not know a field ignores it, a missing one is off
+--       take the next rider "1" (2.7.5, field 15), take turns "1" (2.9.1, field 16); a window that does not know a field ignores it, a missing one is off
 --   SVC service, keywords, caster|-     TPL kind, text
 --   ASK ADD DROP GR THX HELP CAST name   END name, ok   PAID name, copper, m
 --   ST name, state, caster, paid, cashier, flags, station, price, rideId (2.3.0)
@@ -817,6 +817,7 @@ local function forgetCrewState()
 	if DR.ClearStay then DR.ClearStay() end
 	if DR.ClearLastRideFrom then DR.ClearLastRideFrom() end
 	if DR.ClearTakeNext then DR.ClearTakeNext() end
+	if DR.ClearTakeTurns then DR.ClearTakeTurns() end
 end
 
 -- A crew member's own settings, which the captain's CFG overwrites (Drive.Queue applyConfig): kept aside, in the
