@@ -216,6 +216,10 @@ test("2.9.1 take turns: chosen list + non-Wuber Warlock (-1 sorts after >0 and b
 	setShards(w, bea, BEA, 8)
 	eq(ana.W.Drive.CastOrder()[1], key(BEA), "chosen tie-break: Bea before Ana on captain")
 	eq(bea.W.Drive.CastOrder()[1], key(BEA), "chosen tie-break: Bea before Ana on crew")
+	-- (c4 lift) When both Wuber locks hit 0, non-Wuber (-1) sorts first, then chosen order (BEA before ANA)
+	setShards(w, ana, ANA, 0)
+	setShards(w, bea, BEA, 0)
+	eq(table.concat(ana.W.Drive.CastOrder(), ","), key(CAL) .. "," .. key(BEA) .. "," .. key(ANA), "on: -1 before 0, chosen tie-break")
 	T.clean(w)
 end)
 
@@ -250,5 +254,11 @@ test("2.9.1 take turns: 3-Warlock crew with one 2.9.0 peer falls back to captain
 	eq(next_(ana), key(ANA), "3-lock: captain falls back to captain-first")
 	eq(next_(bea), key(ANA), "3-lock: 2.9.1 peer also falls back to captain-first")
 	eq(next_(cal), key(ANA), "3-lock: 2.9.0 peer agrees captain casts")
+	-- (c4 lift) Upgrading Cal to 2.9.1 + Hello() dynamically activates Take turns on all 3 clients
+	cal.W.VERSION = "2.9.1"
+	cal.W.Drive.Hello()
+	w:advance(2)
+	eq(next_(ana), key(CAL), "upgraded 3-lock: captain yields to Cal (20 shards)")
+	eq(next_(bea), key(CAL), "upgraded 3-lock: Bea yields to Cal (20 shards)")
 	T.clean(w)
 end)

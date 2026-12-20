@@ -908,20 +908,22 @@ local function isMouseOverFrame(f)
 	return ok and W.Plain(over) == true
 end
 
-local function clickBlocker(b, pill)
+local function clickBlocker(b, pill, duringClick)
 	local foci = mouseFoci()
 	if not foci or foci[1] == nil then return nil end
-	local over = false
-	for _, f in ipairs(foci) do
-		if f == b or f == pill or isDescendant(f, pill) or isDescendant(f, b) then
-			over = true
-			break
+	if not duringClick then
+		local over = false
+		for _, f in ipairs(foci) do
+			if f == b or f == pill or isDescendant(f, pill) or isDescendant(f, b) then
+				over = true
+				break
+			end
 		end
+		if not over and (isMouseOverFrame(b) or isMouseOverFrame(pill)) then
+			over = true
+		end
+		if not over then return nil end
 	end
-	if not over and (isMouseOverFrame(b) or isMouseOverFrame(pill)) then
-		over = true
-	end
-	if not over then return nil end
 	local top = foci[1]
 	if top == b or isDescendant(top, b) or top == UIParent or top == WorldFrame then return nil end
 	return top
@@ -984,9 +986,15 @@ function UI.RequestMissed()
 	-- (2.9.1) the frame the game had on top where the click fell (GetMouseFoci), when it was not the overlay: /wuber status
 	-- names the exact frame that took the click ("covered" names it already)
 	local b, pill = secure.request, requestPillShown()
-	local top = b and pill and state ~= "covered" and clickBlocker(b, pill) or nil
+	local top = b and pill and state ~= "covered" and clickBlocker(b, pill, true) or nil
 	local topName = top and frameLabel(top) or nil
-	if topName then said = said .. ", top: " .. topName end
+	if topName then
+		if state == "ready" then
+			said = "covered " .. topName
+		else
+			said = said .. ", top: " .. topName
+		end
+	end
 	ui.requestMiss = { at = now(), why = said, top = topName or (state == "covered" and why or nil) }
 	W.Crumb("request missed " .. tostring(ui.requestMiss.why))
 	local win = ui.win

@@ -158,3 +158,25 @@ test("2.9.1 request first click: legacy GetMouseFocus fallback names covering fr
 	env.GetMouseFoci, env.GetMouseFocus = foci, focus
 	T.clean(w)
 end)
+
+-- (c4 lift) synthetic missed click records blocker even if IsMouseOver is false, and ignores WorldFrame
+test("2.9.1 request first click: synthetic RequestMissed records covering frame and ignores WorldFrame", function()
+	local w, r = setup()
+	local ui = r.W.UI.state
+	local pill = ui.screens.confirm.request
+	local b = r.env.WuberRequestButton
+	local other = r.env.CreateFrame("Frame", "OtherAddonBlocker", r.env.UIParent)
+	local origFoci = r.env.GetMouseFoci
+	r:moveMouse(5, 5)
+	r.env.GetMouseFoci = function() return { other } end
+	r.W.UI.RequestMissed()
+	eq(ui.requestMiss and ui.requestMiss.why, "covered OtherAddonBlocker", "synthetic missed click records blocker")
+	ok(r.W.UI.RequestButtonLine():find("Last missed click: covered OtherAddonBlocker.", 1, true),
+		"status line shows synthetic missed blocker: " .. r.W.UI.RequestButtonLine())
+	r.env.GetMouseFoci = function() return { r.env.WorldFrame } end
+	r.W.UI.RequestMissed()
+	eq(ui.requestMiss and ui.requestMiss.why, "late", "WorldFrame is never reported as a blocker")
+	ok(b and b:IsShown(), "overlay stays shown")
+	r.env.GetMouseFoci = origFoci
+	T.clean(w)
+end)
