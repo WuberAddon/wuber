@@ -1,19 +1,24 @@
--- 2.9.1: the Drive tab's status card and its button row are compact, and the band's pills always show their words.
+-- 2.9.1: the Drive tab's status card holds the Drive row, and the card's top band is gone.
 -- The maintainer, testing the 2.9.0 RC: "the big button area and the buttons underneath it take up far too much
--- vertical space in the main window"; in the same shot the Part-time clock showed as an EMPTY white pill (white words on
--- a white fill). Wuber/UI/Driver/State.lua (HERO_H, SLOT_H, PILL_H, the gaps), Build.lua (D.BAND_INK, the band pills).
+-- vertical space in the main window". Now one card: the big button's slot at its top, Open / Pause / Advertise as its
+-- bottom row (34 tall, 8 apart); the Part-time clock and Skip are on the status line above it. Also the
+-- "Checking if riders can see you..." row drew its title and the line under it on top of each other.
+-- Wuber/UI/Driver/State.lua (HERO_H, SLOT_H, PILL_H, ROW_IN, the gaps), Build.lua (buildSlot, buildControls, the status
+-- line), Draw.lua (drawStatus, drawControls), Reach.lua (paintRow).
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local E = assert(loadfile(T.dir .. "/layout/engine.lua"))(H)
 
 -- a Warlock driver with the Drive tab's console up (the welcome skipped, as "Just open the console" does)
-local function console(size, theme, open)
+local function console(size, open, opts)
 	local w = T.newWorld()
-	local d = T.driver(w, T.ANITA, { spot = "Undercity" })
+	local o = { spot = "Undercity" }
+	for k, x in pairs(opts or {}) do o[k] = x end
+	local d = T.driver(w, T.ANITA, o)
 	T.settle(w)
 	local W = d.W
 	if size then W.UI.SetSize(size) end
-	if theme then W.Theme.SetTheme(theme) end
 	W.UI.Toggle(true)
 	w:advance(2)
 	pcall(W.UI.SelectTab, "Drive")
@@ -24,86 +29,141 @@ local function console(size, theme, open)
 	pcall(W.Driver.Refresh)
 	w:advance(1)
 	if open then pcall(W.Driver.SetOnline, true) w:advance(2) end
+	pcall(W.Driver.RefreshNow)
+	w:advance(1)
 	return w, d, W.Driver.ui and W.Driver.ui.console
 end
 
--- WCAG contrast of two colours (r, g, b in 0..1)
-local function lum(r, g, b)
-	local function ch(c) return c <= 0.03928 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4 end
-	return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b)
-end
-local function contrast(a, b)
-	local la, lb = lum(a[1], a[2], a[3]), lum(b[1], b[2], b[3])
-	if la < lb then la, lb = lb, la end
-	return (la + 0.05) / (lb + 0.05)
+local function N(x) return tonumber(x) end
+local function near(a, b, slop) return a ~= nil and b ~= nil and math.abs(a - b) < (slop or 0.5) end
+
+-- the overlay lies exactly over its host (both in screen units)
+local function over(b, host)
+	local br, hr = b and H.rect(b), host and H.rect(host)
+	return br ~= nil and hr ~= nil and near(br.l, hr.l) and near(br.b, hr.b) and near(br.w, hr.w) and near(br.h, hr.h)
 end
 
-test("drive status compact: the card is its words plus padding and the row is shorter (Medium and Small, closed and open)", function()
+test("drive status compact: one card holds the big button and the Drive row, about two thirds of its old height", function()
+	local St
 	for _, size in ipairs({ "medium", "small" }) do
 		for _, open in ipairs({ false, true }) do
-			local w, d, v = console(size, nil, open)
+			local w, d, v = console(size, open)
+			St = d.W.Mod("UI.Driver.State")
 			local how = size .. (open and " open" or " closed") .. ": "
 			ok(v ~= nil, how .. "the console is up")
 			if v then
+				local extra = v.rowExtra or 0
 				-- in the game's own units (the window's size is a scale over them)
-				eq(v.hero:GetHeight(), 132, how .. "the card (was 146)")
-				eq(v.slot:GetHeight(), 100, how .. "the big button's slot: the floating button's own height (was 112)")
-				eq(v.open:GetHeight(), 36, how .. "Open / Pause / Advertise (was 40)")
-				eq(v.pause:GetHeight(), 36, how .. "Pause")
-				eq(v.advert:GetHeight(), 36, how .. "Advertise")
-				-- from the card's top to the row's bottom: 132 + 8 + 36 (was 146 + 12 + 40)
-				local span = (v.hero:GetTop() or 0) - (v.open:GetBottom() or 0)
-				ok(math.abs(span - 176) < 0.01, how .. "card and row together 176 (was 198): " .. tostring(span))
-				-- the page under them starts 8 below the row (was 12), so more of it shows
-				local gap = (v.open:GetBottom() or 0) - (v.scroll:GetTop() or 0)
-				ok(math.abs(gap - (v.rowExtra and -(v.rowExtra) + 8 or 8)) < 0.01 or math.abs(gap - 8) < 0.01, how .. "row to page 8: " .. tostring(gap))
-				-- the band's pills sit in the card's top band, clear of the slot (the big button lies over the slot)
-				for _, p in ipairs({ v.clock, v.skip }) do
-					ok((v.hero:GetTop() or 0) - (p:GetTop() or 0) >= 4 - 0.01, how .. "a band pill is 4 under the card's top")
-					ok((p:GetBottom() or 0) - (v.slot:GetTop() or 0) >= 0, how .. "a band pill ends above the slot")
+				eq(v.hero:GetHeight(), 130 + extra, how .. "the card with its row (was 146 and a 40 row 12 under it: 198)")
+				eq(v.slot:GetHeight(), 84, how .. "the big button's slot (was 112)")
+				for _, p in ipairs({ v.open, v.pause, v.advert }) do
+					ok(p:GetHeight() >= 32, how .. "a Drive pill is at least 32 tall: " .. tostring(p:GetHeight()))
 				end
-				-- docked, the big button is exactly over the slot (it takes the slot's size; its code is not changed)
+				local e = H.effScale(v.hero)
+				local hr, sr = H.rect(v.hero), H.rect(v.slot)
+				local orr, pr, ar = H.rect(v.open), H.rect(v.pause), H.rect(v.advert)
+				-- the row is inside the card, under the slot, never over it (the big button lies over the slot)
+				for name, r in pairs({ open = orr, pause = pr, advert = ar }) do
+					ok(r.l >= hr.l + 8 * e - 0.5 and r.l + r.w <= hr.l + hr.w - 8 * e + 0.5, how .. name .. " inside the card's sides")
+					ok(r.b >= hr.b + 8 * e - 0.5, how .. name .. " 8 above the card's bottom")
+					ok(r.b + r.h <= sr.b + 0.5, how .. name .. " under the slot")
+				end
+				-- 8 apart (one line, or Open over Pause and Advertise when the words need two lines)
+				if extra == 0 then
+					ok(pr.l - (orr.l + orr.w) >= 8 * e - 0.5, how .. "Open and Pause 8 apart")
+				else
+					ok(orr.b - (pr.b + pr.h) >= 8 * e - 0.5, how .. "Open and Pause 8 apart (two lines)")
+				end
+				ok(ar.l - (pr.l + pr.w) >= 8 * e - 0.5, how .. "Pause and Advertise 8 apart")
+				-- the page under the card starts 8 below it
+				local gap = (hr.b - H.rect(v.scroll).b - H.rect(v.scroll).h) / e
+				ok(near(gap, 8), how .. "card to page 8: " .. tostring(gap))
+				-- nothing of the card's old top band is left above the slot
+				ok(near(hr.b + hr.h, sr.b + sr.h), how .. "the slot is the card's top")
+				-- docked, the big button is exactly over the slot; the secure Go and Advert overlays over their pills
+				-- (their code is not changed: they take their host's size and place when placed, out of a fight)
 				local b = d.W.Drive and d.W.Drive.button
-				if open and b and b:IsShown() then
-					local sr, br = H.rect(v.slot), H.rect(b)
-					ok(sr and br and math.abs(sr.w - br.w) < 0.5 and math.abs(sr.h - br.h) < 0.5
-						and math.abs(sr.l - br.l) < 0.5 and math.abs(sr.b - br.b) < 0.5, how .. "the big button is docked over the slot")
+				if open and b and b:IsShown() then ok(over(b, v.slot), how .. "the big button is docked over the slot") end
+				local go, adv = d.env.WuberGoButton, d.env.WuberAdvertButton
+				if go and go:IsShown() then ok(over(go, v.open), how .. "the Go overlay over Open") end
+				if adv and adv:IsShown() then ok(over(adv, v.advert), how .. "the Advert overlay over Advertise") end
+			end
+			eq(#w.errors, 0, how .. "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+			T.clean(w)
+		end
+	end
+	-- the fixed top: was 34 + 10 + 146 + 12 + 40 + 12 = 254
+	eq(St.TOP_FIXED, 34 + 6 + 130 + 8, "the fixed top (was 254)")
+end)
+
+test("drive status compact: the Part-time clock is on the status line, one click away, with its tooltip and main's fill", function()
+	for _, size in ipairs({ "medium", "small" }) do
+		local w, d, v = console(size, false)
+		local how = size .. ": "
+		ok(v ~= nil and v.clock:IsVisible(), how .. "the clock shows")
+		local cr, sr, wr = H.rect(v.clock), H.rect(v.status), H.rect(v.status.word)
+		ok(cr.b >= sr.b - 0.5 and cr.b + cr.h <= sr.b + sr.h + 0.5, how .. "the clock is inside the status line")
+		ok(cr.l >= wr.l + wr.w, how .. "the clock is right after Closed / Open")
+		local fr = H.rect(v.status.fuel)
+		ok(fr.l >= cr.l + cr.w, how .. "the shard gauge follows the clock")
+		local hr = H.rect(v.hero)
+		ok(cr.b >= hr.b + hr.h, how .. "the clock is above the card")
+		eq(d:topAt(v.clock), v.clock, how .. "the clock takes the click at its centre")
+		d:clickOn(v.clock)
+		w:advance(0.5)
+		eq((v.clock.label.wuberText or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""), "15m", how .. "one click: 15 minutes")
+		ok(v.clock.wuberTip ~= nil or v.clock:GetScript("OnEnter") ~= nil, how .. "the clock keeps its tooltip")
+		-- the fill as on main: the look's "white" at 0.12 (15 minutes: the accent)
+		d:clickOn(v.clock) d:clickOn(v.clock) d:clickOn(v.clock)
+		w:advance(0.5)
+		eq(v.clock.fill.colour, "white", how .. "the clock's fill colour, as on main")
+		eq(#w.errors, 0, how .. "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+		T.clean(w)
+	end
+end)
+
+test("drive status compact: Skip takes the take's place at the status line's end, above the card", function()
+	local w, d, v = console("medium", true)
+	ok(v ~= nil, "the console is up")
+	v.skip:Show()
+	v.skip.label:SetText("Skip")
+	local Build = d.W.Mod("UI.Driver.Build")
+	pcall(Build.layStatus, v)
+	local kr, sr, hr = H.rect(v.skip), H.rect(v.status), H.rect(v.hero)
+	ok(near(kr.l + kr.w, sr.l + sr.w, 1), "Skip ends at the status line's end")
+	ok(kr.b >= hr.b + hr.h, "Skip is above the card (never over the big button)")
+	ok(not v.today:IsShown() and not v.status.gold:IsShown(), "today's take gives Skip its place")
+	local fr = H.rect(v.fare)
+	ok(fr.l + fr.w <= kr.l + 0.5 or fr.b + fr.h <= sr.b + 0.5, "the fare is clear of Skip")
+	eq(d:topAt(v.skip), v.skip, "Skip takes the click at its centre")
+	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+	T.clean(w)
+end)
+
+test("drive status compact: the Checking row's title and the line under it never overlap, every size and language", function()
+	local seen = 0
+	for _, loc in ipairs({ "enUS", "deDE", "frFR", "ruRU", "zhCN", "koKR" }) do
+		for _, size in ipairs({ "small", "medium", "large" }) do
+			local w, d, v = console(size, true, loc ~= "enUS" and { locale = loc, languageOn = true } or nil)
+			local how = loc .. " " .. size .. ": "
+			local r = v and v.reach
+			if r and r:IsShown() and r.key == "joining" or (r and r:IsShown() and r.level == "check") then
+				seen = seen + 1
+				local tr, cr, rr = H.rect(r.title), H.rect(r.cap), H.rect(r)
+				local ti, ci = E.inkOf(r.title, tr), E.inkOf(r.cap, cr)
+				ok(ti and ci, how .. "both lines are drawn")
+				if ti and ci then
+					ok(ti.b >= ci.t - 0.5, ("%sthe title (bottom %.1f) is above the line under it (top %.1f)"):format(how, ti.b, ci.t))
+					ok(ci.b >= rr.b - 0.5 and cr.b >= rr.b - 0.5, how .. "the line under it is inside the row")
+					local e = H.effScale(r)
+					local need = math.ceil(N(d.W.Theme.FitWidth(r.cap, r.cap.wuberText or "")) or 0) > (r.cap:GetWidth() or 0) and 2 or 1
+					ok(cr.h / e >= need * 11 - 0.5, how .. "the line under the title is as tall as the lines its words take (" .. need .. ")")
+					ok(ti.t <= rr.b + rr.h + 0.5, how .. "the title is inside the row")
 				end
 			end
 			eq(#w.errors, 0, how .. "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 			T.clean(w)
 		end
 	end
-end)
-
-test("drive status compact: the Part-time clock and Skip show their words in every look, even drawn without see-through", function()
-	local w, d, v = console()
-	local Th = d.W.Theme
-	ok(v ~= nil, "the console is up")
-	local looks = {}
-	for _, id in ipairs(Th.THEME_ORDER or {}) do looks[#looks + 1] = id end
-	for _, id in ipairs({ "arcane_plasma", "fel_fire", "liquid_gold", "molten", "frost", "shadow", "daylight_deluxe", "midnight_neon", "colorblind_safe" }) do
-		looks[#looks + 1] = id
-	end
-	local seen = 0
-	for _, id in ipairs(looks) do
-		if pcall(Th.SetTheme, id) and Th.activeTheme == id then
-			seen = seen + 1
-			w:advance(0.5)
-			pcall(d.W.Driver.Refresh)
-			w:advance(0.5)
-			for name, p in pairs({ clock = v.clock, skip = v.skip }) do
-				local fillTok = p.fill.colour
-				eq(fillTok, "ink", id .. ": the " .. name .. " pill's fill is the look's ink")
-				local r, g, b = Th.RGB(fillTok)
-				local tr, tg, tb = p.label:GetTextColor()
-				-- the fill at FULL strength (the maintainer's game drew the old one opaque) still leaves the words readable
-				local c = contrast({ r, g, b }, { tr, tg, tb })
-				ok(c >= 4.5, ("%s: the %s pill's words on its fill, opaque: contrast %.2f"):format(id, name, c))
-			end
-		end
-	end
-	ok(seen >= 9, "looks checked: " .. seen)
-	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
-	T.clean(w)
+	ok(seen >= 12, "Checking rows looked at: " .. seen)
 end)

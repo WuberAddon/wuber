@@ -347,6 +347,11 @@ local function ensureRow(v)
 	r.title = T.Text(r, "body", "white", "LEFT", "bold")
 	r.title:SetPoint("TOPLEFT", r, "TOPLEFT", 46, -8)
 	r.cap = T.Text(r, "caption", "muted", "LEFT", "regular")
+	-- (2.9.1) both from their top: a label allowed more lines than it draws (the title 2, the line under it 4) put its
+	-- words in the middle of that room, so a one-line title sat low and the two-line line under it ran up over it
+	-- ("Checking if riders can see you…"). paintRow also gives each the height it drew.
+	pcall(r.title.SetJustifyV, r.title, "TOP")
+	pcall(r.cap.SetJustifyV, r.cap, "TOP")
 	r.chev = T.Icon(r, "chevron", 12, "off", "OVERLAY") -- (an icon: the Korean and Chinese fonts have no "›")
 	r.chev:SetPoint("RIGHT", r, "RIGHT", -10, 0)
 	r.more = CreateFrame("Frame", nil, r)
@@ -363,6 +368,39 @@ end
 
 -- the text part of a row's width, and its height from what it drew
 local TEXT_W = SLOT_W - 46 - 34
+
+-- (2.9.1) the lines a label's words take at a width, by the kit's own measure (with its margin): words with their
+-- space, each Chinese, Japanese or Korean character on its own. The row is made at least that tall, so a line the game
+-- wraps where the label's own answer counted one never runs out of the row ("...about 30 / s.").
+local function linesAt(fs, text, room, most)
+	if type(T.FitWidth) ~= "function" or not text or text == "" then return 1 end
+	local pieces, cur, i = {}, "", 1
+	while i <= #text do
+		local c = text:byte(i)
+		local n = c >= 240 and 4 or (c >= 224 and 3 or (c >= 192 and 2 or 1))
+		local ch = text:sub(i, i + n - 1)
+		if n >= 3 then
+			if cur ~= "" then pieces[#pieces + 1] = cur end
+			pieces[#pieces + 1], cur = ch, ""
+		else
+			cur = cur .. ch
+			if ch == " " then pieces[#pieces + 1], cur = cur, "" end
+		end
+		i = i + n
+	end
+	if cur ~= "" then pieces[#pieces + 1] = cur end
+	local function wid(s) return N(T.FitWidth(fs, (s:gsub("%s+$", "")))) or 0 end
+	local lines, line = 1, ""
+	for _, p in ipairs(pieces) do
+		if line ~= "" and wid(line .. p) > room then lines, line = lines + 1, p else line = line .. p end
+	end
+	return math.min(lines, most or lines)
+end
+local function linesHigh(fs, n)
+	local px = fs.wuberPx or fs.wuberBase
+	if not (px and T.DrawnSize and T.Spacing) then return 0 end
+	return math.ceil(n * T.DrawnSize(px) + (n - 1) * T.Spacing(px))
+end
 
 local function paintRow(v, s)
 	local r = ensureRow(v)
@@ -397,9 +435,14 @@ local function paintRow(v, s)
 	r.cap:SetWidth(TEXT_W)
 	D.WrapLines(r.cap, 4)
 	r.cap:SetText(s.todo or "")
-	local th = math.max(16, math.ceil(N(r.title:GetStringHeight()) or 16))
+	local th = math.max(16, math.ceil(N(r.title:GetStringHeight()) or 16),
+		linesHigh(r.title, linesAt(r.title, s.line, N(r.title:GetWidth()) or TEXT_W, 2)))
 	local top = th + (below and 20 or 0) -- (what the title and a chip under it take)
-	local ch = (s.todo and s.todo ~= "") and math.max(14, math.ceil(N(r.cap:GetStringHeight()) or 14)) or 0
+	local ch = (s.todo and s.todo ~= "") and math.max(14, math.ceil(N(r.cap:GetStringHeight()) or 14),
+		linesHigh(r.cap, linesAt(r.cap, s.todo, TEXT_W, 4))) or 0
+	-- (2.9.1) each label exactly as tall as what it drew, so the line under the title starts under the title's last line
+	if math.abs((N(r.title:GetHeight()) or 0) - th) > 0.5 then r.title:SetHeight(th) end
+	if ch > 0 and math.abs((N(r.cap:GetHeight()) or 0) - ch) > 0.5 then r.cap:SetHeight(ch) end
 	r.cap:ClearAllPoints()
 	r.cap:SetPoint("TOPLEFT", r, "TOPLEFT", 46, -(8 + top + 2))
 	setShown(r.cap, ch > 0)

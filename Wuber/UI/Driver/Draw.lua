@@ -222,6 +222,10 @@ local function drawStatus(v)
 	if helper and key == "closed" then key = "open" end
 	local raid = RaidMode()
 	if raid and key ~= "combat" then key = "r" .. key end
+	-- (2.9.1) the Part-time clock and Skip are on this line now: shown (and Skip's word set) before it is laid out
+	shownAt(v, "clock", not helper and not raid)
+	shownAt(v, "skip", D.PillKind() ~= nil)
+	if v.skip:IsShown() then wordsAt(v.skip.label, D.PillWord()) end
 	local st = STATUS[key]
 	local pb = T.ShowPioneer(s, "pioneer", T.PioneerLook(W.myKey), 16, nil, true, W.myKey) -- mine, left of the dot
 	if pb then pb:ClearAllPoints() pb:SetPoint("LEFT", s, "LEFT", 0, 0) end
@@ -360,7 +364,7 @@ local function drawSlot(v)
 	hero.fill:Paint(look[5])
 	local B = DR.Button
 	slotWords(v, type(B) == "table" and call(B.Docked) == true and DR.button ~= nil and DR.button:IsShown(), colour == "off") -- S3: no line while idle or closed
-	-- Skip in the card's top band (not secure: it may come and go in a fight)
+	-- Skip on the status line (not secure: it may come and go in a fight; drawStatus showed it first, for the line's layout)
 	-- (2.7.0) "Gift ride" once the ride is under way (Build.lua D.PillKind)
 	shownAt(v, "skip", D.PillKind() ~= nil)
 	if v.skip:IsShown() then wordsAt(v.skip.label, D.PillWord()) end
@@ -405,7 +409,13 @@ local function drawControls(v)
 		v.up:SetPoint("TOPRIGHT", v, "TOPRIGHT", 0, -(hdr + head + extra))
 	end
 	-- (text fit) v.rowExtra: the Drive row laid on two lines when its words do not fit one (Build.lua buildControls); nil else
-	local top = (helper and (TOP_FIXED - PILL_H - (StateMod.ROW_GAP_V or 12)) or (TOP_FIXED + (v.rowExtra or 0))) + hdr + head + extra
+	-- (2.9.1) the Drive row is the card's bottom row: a crew helper has none, so the card is just the slot there
+	local heroH = helper and StateMod.SLOT_H or (StateMod.HERO_H + (v.rowExtra or 0))
+	if v.heroH ~= heroH then
+		v.heroH = heroH
+		v.hero:SetHeight(heroH)
+	end
+	local top = (helper and (TOP_FIXED - (StateMod.HERO_H - StateMod.SLOT_H)) or (TOP_FIXED + (v.rowExtra or 0))) + hdr + head + extra
 	if v.scrollTop ~= top then
 		v.scrollTop = top
 		v.scroll:ClearAllPoints()
@@ -429,7 +439,7 @@ local function drawControls(v)
 	end
 	local shiftMins = D.ShiftMinutes()
 	wordsAt(v.clock.label, shiftMins == 0 and "--" or W.Lf("%dm", shiftMins))
-	paintAt(v.clock.fill, shiftMins > 0 and "accent" or D.BAND_INK.colour, shiftMins > 0 and 0.35 or D.BAND_INK.rest)
+	paintAt(v.clock.fill, shiftMins > 0 and "accent" or "white", shiftMins > 0 and 0.35 or 0.12)
 	v.open:SetLabel(open and W.L["Close"] or W.LC("button", "Open"))
 	-- (2.4.8) closed and the crew not in the group: Open shows disabled (its tip and a click say why)
 	v.open:SetActive(open or not (dr("IsCaptain") ~= false and dr("CrewStops") == true))
