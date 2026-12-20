@@ -338,12 +338,10 @@ local function placeStatus(v, m, plan)
 	s.word:SetWidth(m.wordW)
 	-- (2.9.1) the shard gauge follows the Part-time clock when it shows, else the word; Skip hides today's take
 	if m.clockOff and v.clock:IsShown() then v.clock:Hide() end
-	if m.fuelOff and s.fuel:IsShown() then
-		s.fuel:Hide()
-		s.fuelHid = true
-	elseif not m.fuelOff and s.fuelHid then
-		s.fuelHid = nil
-		s.fuel:Show()
+	local fuelOff = m.fuelOff == true
+	if fuelOff ~= (s.fuelHid == true) then
+		s.fuelHid = fuelOff or nil
+		s.fuel:SetShown(not fuelOff)
 	end
 	local after = m.clock > 0 and "clock" or "word"
 	if s.fuelAfter ~= after then
