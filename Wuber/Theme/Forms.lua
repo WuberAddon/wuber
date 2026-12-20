@@ -2218,8 +2218,10 @@ local function wholeOwner(fs, parent)
 		owner:SetAllPoints(fs)
 		Try(owner, "EnableMouse", true)
 		Try(owner, "SetMouseClickEnabled", false)
-		-- restricted in a fight (1.60.1): clicks are already off above, so they pass through without it
-		if not W.InCombat() then Try(owner, "SetPropagateMouseClicks", true) end
+		-- (only a client with no SetMouseClickEnabled: clicks are already off above, so they pass through without it)
+		-- restricted (1.60.1) in a fight AND in a battleground or arena match out of combat: the game blocked it there with
+		-- "Interface action failed because of an AddOn" (a player's report, 20 Dec 2026), so never under W.Restricted
+		if type(owner.SetMouseClickEnabled) ~= "function" and not W.Restricted() then Try(owner, "SetPropagateMouseClicks", true) end
 		owner.wuberWholeMouse = true
 		return owner
 	end
