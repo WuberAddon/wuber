@@ -1394,11 +1394,13 @@ PHONE_TITLES = {  # FX.TITLE_IDS -> ring (3 stops), face (2 stops), glyph
 PHONE_TOP_ORDER = ("shard_baron", "rift_captain", "soul_conductor", "portal_tycoon", "grand_summoner", "rift_lord")
 PHONE_TOP_TITLES = {
     "shard_baron": {
-        "ring": ("#ebe4ff", "#8f6dff", "#411f99"),
-        "face": ("#5c35e6", "#231069"),
+        "ring": ("#f0dcff", "#a96af8", "#4d1f9c"),
+        "face": ("#6b31cc", "#2b0f5e"),
         "glyph": "shard_baron",
         "collar": None,
-        "shine_col": "#f3eeff",
+        "trim": None,
+        "studs": 0,
+        "shine_col": "#f6ebff",
         "shine_alpha": 0.28,
         "facets": 0,
         "scallop": 0,
@@ -1406,11 +1408,13 @@ PHONE_TOP_TITLES = {
         "label": "Shard Baron (2,500)",
     },
     "rift_captain": {
-        "ring": ("#f7f4ff", "#b59eff", "#5035a6"),
-        "face": ("#3359e6", "#161a6b"),
+        "ring": ("#dcfff9", "#34d6c4", "#0e756c"),
+        "face": ("#157068", "#073532"),
         "glyph": "rift_captain",
-        "collar": ("#ede6ff", "#8d72e0"),
-        "shine_col": "#ffffff",
+        "collar": ("#c5fff6", "#1fa89b"),
+        "trim": "#9df7eb",
+        "studs": 0,
+        "shine_col": "#eafffb",
         "shine_alpha": 0.34,
         "facets": 0,
         "scallop": 0,
@@ -1418,11 +1422,13 @@ PHONE_TOP_TITLES = {
         "label": "Rift Captain (5,000)",
     },
     "soul_conductor": {
-        "ring": ("#fff4c4", "#f4be37", "#996208"),
-        "face": ("#7538e6", "#2c106e"),
+        "ring": ("#ffebb8", "#f4a124", "#8f420a"),
+        "face": ("#8c2452", "#330b24"),
         "glyph": "soul_conductor",
-        "collar": ("#c99eff", "#5a27b8"),
-        "shine_col": "#fff3c2",
+        "collar": ("#ffd479", "#8c4a0d"),
+        "trim": "#f9cb6b",
+        "studs": 4,
+        "shine_col": "#fff5d6",
         "shine_alpha": 0.40,
         "facets": 4,
         "scallop": 0,
@@ -1430,39 +1436,45 @@ PHONE_TOP_TITLES = {
         "label": "Soul Conductor (10,000)",
     },
     "portal_tycoon": {
-        "ring": ("#fff9dc", "#f9c53e", "#995e00"),
-        "face": ("#ebb02a", "#874b00"),
+        "ring": ("#fff7d1", "#fabf28", "#995e00"),
+        "face": ("#4c28ad", "#1c0b4f"),
         "glyph": "portal_tycoon",
-        "collar": ("#7d4800", "#4d2a00"),
+        "collar": ("#ffe28a", "#9c5e00"),
+        "trim": "#ffe28a",
+        "studs": 8,
         "shine_col": "#fffbe0",
-        "shine_alpha": 0.50,
-        "facets": 6,
-        "scallop": 0,
-        "glints": ((0.27, -0.27, 4, 6),),
-        "label": "Portal Tycoon (20,000)",
-    },
-    "grand_summoner": {
-        "ring": ("#ffffff", "#ffd966", "#ad6b00"),
-        "face": ("#f7c53b", "#8f4e00"),
-        "glyph": "grand_summoner",
-        "collar": ("#fff2b2", "#9e5c00"),
-        "shine_col": "#ffffff",
-        "shine_alpha": 0.58,
+        "shine_alpha": 0.48,
         "facets": 8,
         "scallop": 0,
-        "glints": ((0.29, -0.28, 4, 6),),
-        "label": "Grand Summoner (40,000)",
+        "glints": ((0.27, -0.27, 4, 6),),
+        "label": "Portal Tycoon (25,000)",
+    },
+    "grand_summoner": {
+        "ring": ("#fffbe0", "#fcd34d", "#925200"),
+        "face": ("#d48a14", "#6b3800"),
+        "glyph": "grand_summoner",
+        "collar": ("#fff2b2", "#9e5c00"),
+        "trim": "#fff0a8",
+        "studs": 8,
+        "shine_col": "#ffffff",
+        "shine_alpha": 0.56,
+        "facets": 8,
+        "scallop": 8,
+        "glints": ((0.28, -0.27, 3, 5), (-0.26, 0.26, 6, 8)),
+        "label": "Grand Summoner (50,000)",
     },
     "rift_lord": {
-        "ring": ("#ffffff", "#ffe57a", "#b86d00"),
-        "face": ("#ffd859", "#7a3b00"),
+        "ring": ("#ffffff", "#fde047", "#9a5d00"),
+        "face": ("#f0a418", "#7a3f00"),
         "glyph": "rift_lord",
         "collar": ("#fff8cc", "#8c4a00"),
+        "trim": "#fff6bf",
+        "studs": 12,
         "shine_col": "#ffffff",
-        "shine_alpha": 0.66,
+        "shine_alpha": 0.64,
         "facets": 12,
         "scallop": 12,
-        "glints": ((0.30, -0.28, 3, 5), (-0.28, 0.28, 6, 8)),
+        "glints": ((0.29, -0.27, 3, 5), (-0.27, 0.27, 5, 7), (0.0, -0.36, 7, 9)),
         "label": "Lord of the Rift (75,000)",
     },
 }
@@ -1658,18 +1670,30 @@ def phone_top_title(tid, frame=0, px=64):
     # Crisp top rim highlight on the outer bezel
     P.over(outer_cov * (1 - _shift(outer_cov, max(1, int(round(1.8 * u))))), WHITE_F, 0.42)
 
-    # Optional bezel facet ticks (progressive richness for tiers 8..11)
+    # Optional bezel facet ticks & sculpted rim studs (progressive richness for tiers 8..11)
+    face_r = (MEDAL_FACE * sd) / 2.0
     if spec["facets"] > 0:
         nf = spec["facets"]
-        face_r = (MEDAL_FACE * sd) / 2.0
         in_ring = np.clip((dist - face_r) / max(1.0, u), 0.0, 1.0) * outer_cov
         wave = np.maximum(0.0, np.cos(nf * ang - 0.35)) ** 6
         P.over(in_ring * wave, WHITE_F, 0.24)
+    n_studs = spec.get("studs", 0)
+    if n_studs > 0:
+        sr = (outer_r * (0.93 if spec["scallop"] > 0 else 0.96) + face_r) * 0.5
+        dot_r = max(1.4, (2.1 if n_studs <= 8 else 1.7) * u)
+        st_m = Image.new("L", (size, size), 0)
+        sd_draw = ImageDraw.Draw(st_m)
+        for i in range(n_studs):
+            a_st = i * 2.0 * math.pi / n_studs - math.pi / 2.0
+            sx = cx + math.cos(a_st) * sr
+            sy = cy + math.sin(a_st) * sr
+            sd_draw.ellipse([sx - dot_r, sy - dot_r, sx + dot_r, sy + dot_r], fill=255)
+        P.over(_cov(st_m), _rgb("#fff9dc"), 0.85)
 
     # Optional inner collar ring (tiers 7..11)
     collar = spec["collar"]
     if collar:
-        cd = (MEDAL_FACE + 0.055) * sd
+        cd = (MEDAL_FACE + 0.045) * sd
         c0 = (size - cd) / 2.0
         mc = Image.new("L", (size, size), 0)
         ImageDraw.Draw(mc).ellipse([c0, c0, c0 + cd, c0 + cd], fill=255)
@@ -1683,15 +1707,26 @@ def phone_top_title(tid, frame=0, px=64):
     face_cov = _cov(mf)
     face = spec["face"]
     P.over(face_cov, css_gradient(size, (f0, f0, fd, fd), 160, [(0, face[0]), (1, face[1])]))
-    # Subtle warm centre contrast vignette on the gold tiers so the white glyph pops at 14 px
+    # Soft upper-center luminosity + subtle warm contrast on the gold tiers so white glyphs pop at 14 px
     if tid in ("portal_tycoon", "grand_summoner", "rift_lord"):
         r_norm = np.clip(dist / max(1.0, fd * 0.5), 0.0, 1.0)
-        vig = np.clip(1.0 - r_norm * 1.15, 0.0, 1.0) ** 1.5
-        P.over(face_cov * vig, (0.36, 0.14, 0.0), 0.24 if tid != "rift_lord" else 0.34)
+        if tid != "portal_tycoon":
+            vig = np.clip(1.0 - r_norm * 1.15, 0.0, 1.0) ** 1.5
+            P.over(face_cov * vig, (0.36, 0.14, 0.0), 0.24 if tid != "rift_lord" else 0.30)
+        glow_d = np.hypot(xs + 0.5 - cx, ys + 0.5 - (cy - fd * 0.16)) / max(1.0, fd * 0.58)
+        glow_cov = np.clip(1.0 - glow_d, 0.0, 1.0) ** 1.8 * face_cov
+        glow_col = _rgb("#a78bfa" if tid == "portal_tycoon" else "#fff0a8")
+        P.over(glow_cov, glow_col, 0.22 if tid != "rift_lord" else 0.28)
     P.over(face_cov * (1 - _shift(face_cov, max(1, int(round(2 * u))))), WHITE_F, 0.38)
     shade = Image.fromarray(((1 - _shift(face_cov, -int(round(3 * u)))) * 255).astype("uint8"), "L")
     shade = _cov(shade.filter(ImageFilter.GaussianBlur(3 * u)))
     P.over(face_cov * shade, BLACK_F, 0.26)
+    if spec.get("trim"):
+        tr_m = Image.new("L", (size, size), 0)
+        td = fd * 0.90
+        t0 = (size - td) / 2.0
+        ImageDraw.Draw(tr_m).ellipse([t0, t0, t0 + td, t0 + td], outline=255, width=max(1, int(round(1.5 * u))))
+        P.over(_cov(tr_m), _rgb(spec["trim"]), 0.68)
 
     # Crisp white glyph with subtle drop shadow for 14 px readability
     gs = (52 / 104.0) * side * SS
@@ -1735,50 +1770,61 @@ def title_top_sheet():
 
 def top_titles_preview(path):
     """(2.9.2) Preview PNG of all 6 new top-tier driver badges at in-game sizes (64, 26, 20, 14 px)
-    on dark card (#17142B) and mid world ground (#6B745A), showing both still (frame 0) and shine (frame 5)."""
+    plus the full 10-frame (0..9) flipbook shine strip on dark card (#17142B) and mid world ground (#6B745A)."""
     inter = os.path.join(OUT, "fonts", "Inter-Regular.ttf")
     font = ImageFont.truetype(inter, 14)
     small = ImageFont.truetype(inter, 12)
     head = ImageFont.truetype(INTER_BOLD, 19)
     sizes = [64, 26, 20, 14]
-    still_imgs = [phone_top_title(t, 0, 64) for t in PHONE_TOP_ORDER]
-    shine_imgs = [phone_top_title(t, 5, 64) for t in PHONE_TOP_ORDER]
-    rows = [
-        ("Top Ranks (rungs 6-11) — still frame 0 (Reduce motion)", still_imgs),
-        ("Top Ranks (rungs 6-11) — shine peak frame 5 (Full FX)", shine_imgs),
-    ]
     grounds = [
-        ("Dark card", (0x17, 0x14, 0x2B)),
-        ("Mid world", (0x6B, 0x74, 0x5A)),
+        ("Dark card (#17142B)", (0x17, 0x14, 0x2B)),
+        ("Mid world ground (#6B745A)", (0x6B, 0x74, 0x5A)),
     ]
-    pad, gap = 24, 12
-    col_w = [len(PHONE_TOP_ORDER) * (s + gap) + 28 for s in sizes]
-    W_ = pad * 2 + sum(col_w)
-    row_h = 64 + 50
-    H_ = pad * 2 + 64 + len(rows) * row_h * len(grounds)
+    all_frames = {t: [phone_top_title(t, f, 64) for f in range(10)] for t in PHONE_TOP_ORDER}
+    pad = 24
+    label_w = 245
+    size_cols = [88, 72, 66, 62]
+    strip_px = 34
+    strip_gap = 4
+    strip_w = 10 * (strip_px + strip_gap) + 12
+    W_ = pad * 2 + label_w + sum(size_cols) + strip_w
+    row_h = 72
+    sec_h = 34 + len(PHONE_TOP_ORDER) * row_h + 10
+    H_ = pad * 2 + 56 + len(grounds) * sec_h
     out = Image.new("RGBA", (W_, H_), (0x0E, 0x0C, 0x1D, 255))
     d = ImageDraw.Draw(out)
-    d.text((pad, pad), "Wuber 2.9.2 — New Top Driver Rank Badges (neon-high)", font=head, fill=(249, 197, 62))
-    legend = "   |   ".join(PHONE_TOP_TITLES[t]["label"] for t in PHONE_TOP_ORDER)
-    d.text((pad, pad + 26), legend, font=small, fill=(195, 188, 224))
-    x = pad
-    for s, cw in zip(sizes, col_w):
-        d.text((x, pad + 48), "large (64)" if s == 64 else "%d px" % s, font=font, fill=(242, 238, 255))
-        x += cw
-    y = pad + 72
+    d.text((pad, pad), "Wuber 2.9.2 Top Driver Rank Badges — Frame 0 (Reduce motion) + 10-Frame Shine Strip", font=head, fill=(249, 197, 62))
+    d.text((pad, pad + 26), "Sheet: Wuber/Media/fx/title_emblems_top.tga (512x512, 8x8 cells of 64px, 60 frames)", font=small, fill=(195, 188, 224))
+    y = pad + 56
     for gname, ground in grounds:
-        for title, items in rows:
-            d.rectangle([0, y, W_, y + row_h - 4], fill=ground + (255,))
-            d.text((pad, y + 6), "%s  [%s]" % (title, gname), font=font, fill=(235, 230, 252))
-            x = pad
-            for s, cw in zip(sizes, col_w):
-                xx = x
-                for im in items:
-                    g = _game_size(im, s)
-                    out.alpha_composite(g, (xx, y + 32 + (64 - s) // 2))
-                    xx += s + gap
-                x += cw
-            y += row_h
+        d.rectangle([0, y, W_, y + sec_h - 4], fill=ground + (255,))
+        d.text((pad, y + 8), gname, font=font, fill=(242, 238, 255))
+        cx = pad + label_w
+        for s, cw in zip(sizes, size_cols):
+            d.text((cx, y + 8), "%d px" % s, font=font, fill=(242, 238, 255))
+            cx += cw
+        d.text((cx, y + 8), "Frames 0..9 (shine sweep)", font=font, fill=(242, 238, 255))
+        ry = y + 34
+        for idx, tid in enumerate(PHONE_TOP_ORDER):
+            rung = 6 + idx
+            txt_col = (249, 197, 62) if rung >= 9 else (235, 230, 252)
+            d.text((pad, ry + 26), "%d. %s" % (rung, PHONE_TOP_TITLES[tid]["label"]), font=font, fill=txt_col)
+            frames = all_frames[tid]
+            cx = pad + label_w
+            for s, cw in zip(sizes, size_cols):
+                im = _game_size(frames[0], s)
+                out.alpha_composite(im, (cx, ry + (64 - s) // 2 + 4))
+                cx += cw
+            sx = cx
+            for fi, fim in enumerate(frames):
+                sm = _game_size(fim, strip_px)
+                sy = ry + (64 - strip_px) // 2 + 4
+                if fi == 0:
+                    d.rectangle([sx - 2, sy - 2, sx + strip_px + 1, sy + strip_px + 1], outline=(249, 197, 62, 220), width=1)
+                out.alpha_composite(sm, (sx, sy))
+                sx += strip_px + strip_gap
+            ry += row_h
+        y += sec_h
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     out.save(path)
     return path
