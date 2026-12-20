@@ -79,15 +79,16 @@ test("d2 n: Home to Confirm pushes Confirm in from a full width right, alone on 
 	T.clean(w)
 end)
 
-test("d2 n: the Request overlay is away while Confirm travels and lies over its pill when the move ends", function()
+test("d2 n: the Request overlay tracks Confirm while it travels and lies over its pill when the move ends", function()
 	local w, r, ui, UI, key = open()
 	local b = r.env.WuberRequestButton
 	UI.Show("confirm", key)
 	local pill = ui.screens.confirm.request
+	-- (2.9.1) out of combat, the Request overlay docks on the moving pill during Confirm's travel so a quick first click books
 	for _ = 1, 2 do
-		ok(not b:IsShown(), "no overlay while the page travels")
 		UI.RefreshNow()
-		ok(not b:IsShown(), "a refresh does not bring it early")
+		ok(b:IsShown(), "the Request overlay is active while Confirm travels")
+		ok(near(b:GetLeft() * b:GetEffectiveScale(), pill:GetLeft() * pill:GetEffectiveScale(), 1), "tracks its pill while moving")
 		w:advance(0.1)
 	end
 	w:advance(0.2)

@@ -4979,6 +4979,11 @@ L["Living Themes and GLOW UP bring a fresh look and animated backdrops to Wuber.
 L["GLOW UP: when riders tip, their driver lights up with gold stars over their head."] = "GLOW UP：乘客給小費時，司機頭頂會亮起金色星星。"
 L["Pick your window size, request a summon on the first click, and enjoy Wuber Eats upgrades. Wuber learns your realm type."] = "可自選視窗大小、首次點擊即可請求召喚，並體驗 Wuber Eats 的多項升級。Wuber 會自動辨識你的伺服器類型。"
 
+-- (2.9.1) Take turns
+L["Take turns"] = "輪流召喚"
+L["take turns soul shards summoner crew rotate most"] = "輪流 靈魂碎片 召喚者 團隊 輪換 最多"
+L["Off: the main Warlock summons until out of Soul Shards. On: the Warlock with the most Soul Shards summons next."] = "關：主術士持續召喚，直到靈魂碎片耗盡。開：由靈魂碎片最多的術士進行下一次召喚。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安裝，但還沒有此角色的司機清單。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "請透過時鐘旁的圖示開啟它，勾選此角色，然後輸入 /reload。"
