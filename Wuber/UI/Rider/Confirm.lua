@@ -293,6 +293,9 @@ local function buildConfirm(body)
 	card:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -168)
 	card:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
 	s.card = card
+	-- (2.9.1 RC) with Glass, the living skin's drifting layers lie on the sheet, under its cards (FX.Living.Motion GlassBed)
+	local FXM = W.FX and W.FX.Motion
+	if FXM and type(FXM.GlassBed) == "function" then FXM.GlassBed("confirm_sheet", card) end
 	local grab = CreateFrame("Frame", nil, card)
 	grab:SetSize(36, 5)
 	grab:SetPoint("TOP", card, "TOP", 0, -9)
