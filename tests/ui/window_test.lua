@@ -643,7 +643,9 @@ test("ui.window: login keeps secure frames and minimap active while deferring wi
 	local W = r.W
 	local UI, ui = W.UI, W.UI.state
 	-- 1. Secure frames and minimap exist at login; window interior is deferred
-	ok(r.env.WuberRequestButton ~= nil, "secure request button built at PLAYER_LOGIN")
+	for _, name in ipairs({ "WuberRequestButton", "WuberCancelButton", "WuberGoButton", "WuberAdvertButton", "WuberEatsAdvertButton", "WuberShareButton", "WuberHeardButton" }) do
+		ok(type(r.env[name]) == "table", "secure frame built at PLAYER_LOGIN: " .. name)
+	end
 	ok(ui.minimap ~= nil, "minimap icon built at PLAYER_LOGIN")
 	ok(ui.win ~= nil and r.env.WuberFrame == ui.win, "WuberFrame shell exists at PLAYER_LOGIN")
 	eq(ui.win:IsShown(), false, "window starts hidden")
@@ -662,10 +664,13 @@ test("ui.window: login keeps secure frames and minimap active while deferring wi
 	UI.Refresh(true)
 	UI.RefreshNow()
 	UI.SetSearch("Orgrimmar")
+	UI.ApplyScale()
+	eq(UI.HeadRoom(), 0, "UI.HeadRoom is 0 before open")
 	UI.HeadLayout()
 	UI.HeadPush()
 	UI.PaintGear(false)
 	UI.SyncClose()
+	eq(UI.GetTab("Ride"), nil, "UI.GetTab nil before open")
 	eq(UI.TabsHidden(), false, "UI.TabsHidden nil-safe before open")
 	ok(type(r.env.WuberAPI.Drivers()) == "table", "WuberAPI.Drivers works before open")
 	eq(r.env.WuberAPI.Driving(), nil, "WuberAPI.Driving works before open")
