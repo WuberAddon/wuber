@@ -7,7 +7,7 @@
 --   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.NamedRuleset, W.ServerId, W.SetRuleset, W.RulesetChosen, W.RulesetSource, W.RulesetKnown, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
 --   W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
 --   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced, W.XMAS_HAT_TEX, W.IsXmasDay, W.XmasPreview, W.SetXmasPreview, W.XmasHatOn,
---   W.BALLER_HOUR_TIP, W.WUBER_HOUR_PRICE, W.BallerTipFor, W.RealmClock, W.RealmDay, W.WuberHourWindow
+--   W.BALLER_HOUR_TIP, W.WUBER_HOUR_PRICE, W.BallerTipFor, W.RealmClock, W.RealmDay, W.WuberHourWindow, W.CheckWuberHour
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -928,6 +928,24 @@ function W.WuberHourWindow()
 	if mins >= 975 and mins < 980 then return "pre" end
 	if mins >= 980 and mins < 1040 then return "active" end
 	return nil
+end
+
+-- 2.9.1: the window as last seen. W.CheckWuberHour() (Net.Inbox's once-a-second tick) fires
+-- "WUBER_HOUR_CHANGED" (old, new) only when W.WuberHourWindow() moves (nil -> "pre" -> "active" -> nil), so the
+-- Drive tab, the rider window and the driver's beacon follow the clock with no other action. The first look after a
+-- login or /reload only records it: everything is drawn fresh then anyway.
+local whSeen, whLooked = nil, false
+function W.CheckWuberHour()
+	local now = W.WuberHourWindow()
+	if not whLooked then
+		whSeen, whLooked = now, true
+		return false
+	end
+	if now == whSeen then return false end
+	local old = whSeen
+	whSeen = now
+	if W.Fire then W.Fire("WUBER_HOUR_CHANGED", old, now) end
+	return true
 end
 W.BALLER_SHADES_SECS = 3 * 86400
 W.BALLER_SHADES_EVERY = 1200 -- s: the shades still worn are told to the channel at most this often (Net.Rides, kind U "4")
