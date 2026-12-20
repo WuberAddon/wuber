@@ -19,6 +19,11 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	desc = "Bright paper cards with soft sunlit dust.",
 	particleKind = "dust",
 	materialTex = "mat_daylight_sun",
+	materialLayers = {
+		{ tex = "layer_daylight_deluxe_1", dirU = 0.013,  dirV = -0.007, scaleU = 1.00, scaleV = 1.00, alpha = 0.32, blend = "BLEND" },
+		{ tex = "layer_daylight_deluxe_2", dirU = -0.017, dirV = 0.011,  scaleU = 1.15, scaleV = 0.95, alpha = 0.26, blend = "BLEND" },
+		{ tex = "layer_daylight_deluxe_3", dirU = 0.019,  dirV = -0.013, scaleU = 0.90, scaleV = 1.10, alpha = 0.22, blend = "ADD" },
+	},
 	frameTex = "frame_daylight_deluxe",
 	fxSheet = "fx_daylight_deluxe_sheet",
 	materialAnim = "sun_sweep",

@@ -19,6 +19,11 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	desc = "Deep winter blue with falling snow.",
 	particleKind = "snow",
 	materialTex = "mat_frost_ice",
+	materialLayers = {
+		{ tex = "layer_frost_1", dirU = 0.011,  dirV = -0.013, scaleU = 1.00, scaleV = 1.00, alpha = 0.42, blend = "ADD" },
+		{ tex = "layer_frost_2", dirU = -0.017, dirV = -0.019, scaleU = 1.15, scaleV = 0.90, alpha = 0.34, blend = "ADD" },
+		{ tex = "layer_frost_3", dirU = 0.007,  dirV = -0.029, scaleU = 0.85, scaleV = 1.10, alpha = 0.26, blend = "ADD" },
+	},
 	frameTex = "frame_frost",
 	fxSheet = "fx_frost_sheet",
 	materialAnim = "frost_creep",

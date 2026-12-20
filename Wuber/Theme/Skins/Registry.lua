@@ -131,6 +131,7 @@ function S.Register(def, lazy)
 		badge = def.badge,
 		particleKind = def.particleKind or "motes",
 		materialTex = def.materialTex or "mat_arcane_plasma",
+		materialLayers = def.materialLayers,
 		frameTex = def.frameTex or ("frame_" .. def.id),
 		fxSheet = def.fxSheet or ("fx_" .. def.id .. "_sheet"),
 		materialAnim = def.materialAnim or "swirl",
@@ -337,6 +338,7 @@ function S.MotionStyle(id)
 		portal = c.glow or c.accent,
 		materialTex = matTex,
 		materialPath = S.MEDIA .. matTex,
+		materialLayers = skin and skin.materialLayers or nil,
 		frameTex = frameTex,
 		framePath = S.MEDIA .. frameTex,
 		fxSheet = fxSheet,
@@ -355,6 +357,7 @@ function S.MaterialStyle(id)
 	return {
 		tex = matTex,
 		path = S.MEDIA .. matTex,
+		layers = skin and skin.materialLayers or nil,
 		frameTex = frameTex,
 		framePath = S.MEDIA .. frameTex,
 		fxSheet = fxSheet,
