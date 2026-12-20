@@ -106,7 +106,7 @@ D.screens.sheet = function(parent)
 	s.toLabel = rowLabel(W.L["Summon to"], y + 7)
 	s.where = T.Segmented(b, {
 		{ value = "here", label = W.L["Where I stand"], tip = W.L["Riders are summoned to the place you're standing in (it follows you)."] },
-		{ value = "choose", label = W.L["Choose"], tip = W.L["Pick a place by name: it stays the same wherever you stand."] },
+		{ value = "choose", label = W.L["Choose"], tip = W.L["Pick a place by name: only listed while you stand there."] },
 	}, "here", function(v)
 		s.mode = v
 		s.layout()

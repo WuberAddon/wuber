@@ -1117,11 +1117,58 @@ function DR.Stations()
 	return out
 end
 
+local HEARD_TTL = 45 -- same 45 s silent rule as DR.CanCast (Drive/Service.lua)
+local OFFLINE_GRACE = 25 -- loading-screen grace so a brief blip does not close a station
+local summonerSeen = {} -- [key] = { place = ..., map = ..., downAt = ..., placeLost = ... } (reused per key, no per-tick alloc)
+
+local function pruneLiveness()
+	for k in pairs(summonerSeen) do
+		if k == W.myKey or not DR.units[k] then summonerSeen[k] = nil end
+	end
+end
+
+local function summonerActive(k, now, rec)
+	if k == W.myKey then return true end
+	local unit = DR.units[k]
+	if not unit then
+		summonerSeen[k] = nil
+		return false
+	end
+	local online = not DR.Online or DR.Online(unit) ~= false
+	local dead = DR.Dead and DR.Dead(unit) == true or false
+	local m = DR.CrewEntry and DR.CrewEntry(k) or nil
+	local noApp = m and m.app == false
+	local peer = DR.peers and DR.peers[k] or nil
+	local silent = not noApp and peer ~= nil and (now - (peer.at or 0)) > HEARD_TTL
+	local neverHeard = not noApp and peer == nil
+	local placeLost = rec and rec.placeLost
+	if placeLost and placeLost > now then
+		rec.placeLost = now
+		placeLost = now
+	end
+	local placeOk = not placeLost or (now - placeLost) <= OFFLINE_GRACE
+	if online and not dead and not silent and not neverHeard and placeOk then
+		if rec then rec.downAt = nil end
+		return true
+	end
+	if silent or not placeOk then
+		if rec and (not rec.downAt or rec.downAt > now) then rec.downAt = now end
+		return false
+	end
+	local since = rec and rec.downAt
+	if not since or since > now then
+		if rec then rec.downAt = now end
+		return true
+	end
+	return (now - since) <= OFFLINE_GRACE
+end
+
 local function stationAt(out, byPlace, place, map)
 	local n = W.NormPlace(place)
 	local st = byPlace[n]
 	if not st then
-		st = { place = place, map = map, summoners = {}, helpers = {}, open = not stationOff(place) }
+		local off = stationOff(place)
+		st = { place = place, map = map, summoners = {}, helpers = {}, open = not off, off = off or nil }
 		byPlace[n] = st
 		out[#out + 1] = st
 	end
@@ -1130,6 +1177,8 @@ local function stationAt(out, byPlace, place, map)
 end
 
 function DR.WorkStations()
+	local now = GetTime()
+	pruneLiveness()
 	local out, byPlace = {}, {}
 	local keys = {}
 	local chosen = DR.Summoners and DR.Summoners() or nil
@@ -1155,15 +1204,30 @@ function DR.WorkStations()
 			for i = 1, #lst do keys[#keys + 1] = lst[i] end
 		end
 	end
-	local isSummoner = {}
+	local isSummoner, activeKeys = {}, {}
 	for i = 1, #keys do
 		local k = keys[i]
 		if k == W.myKey or DR.units[k] then
 			local place, map = DR.PlaceOf(k)
+			local rec
+			if k ~= W.myKey then
+				rec = summonerSeen[k]
+				if not rec then
+					rec = {}
+					summonerSeen[k] = rec
+				end
+				if place then
+					rec.place, rec.map, rec.placeLost = place, map, nil
+				elseif rec.place then
+					if not rec.placeLost or rec.placeLost > now then rec.placeLost = now end
+					place, map = rec.place, rec.map
+				end
+			end
 			if place then
 				local st = stationAt(out, byPlace, place, map)
 				st.summoners[#st.summoners + 1] = k
 				isSummoner[k] = true
+				if summonerActive(k, now, rec) then activeKeys[k] = true end
 			end
 		end
 	end
@@ -1189,7 +1253,17 @@ function DR.WorkStations()
 		if k and k == runner then runnerPlace = place or DR.PlaceOf(k) end
 	end
 	for _, st in ipairs(out) do
-		st.ready = #st.summoners >= 1 and #st.summoners + #st.helpers >= 3
+		local activeN = 0
+		for _, k in ipairs(st.summoners) do
+			if activeKeys[k] then activeN = activeN + 1 end
+		end
+		if activeN >= 1 then
+			st.ready = activeN + #st.helpers >= 3
+		else
+			st.open = false
+			st.away = true
+			st.ready = false
+		end
 	end
 	if runnerPlace then
 		for i, st in ipairs(out) do

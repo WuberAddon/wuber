@@ -1,7 +1,7 @@
 -- Module: Drive.Net
 -- Purpose: Engine to network bridge (was Drive_Net.lua).
 -- API: W.Drive, DR.net, DR.NetDriver, DR.NetBeacon, DR.NetCheck, DR.NetAfterChange, DR.NetHeldBack,
---   DR.ENGINE, DR.NetAttach, W.PassphraseOn, DR.PassWire, DR.PassHeard
+--   DR.ENGINE, DR.NetAttach, DR.ChosenMismatch, W.PassphraseOn, DR.PassWire, DR.PassHeard
 -- Internals: (none) (2.3.0: a 2.3.0 rider's request with a new ride id takes their old row off first,
 --   unless a raincheck pays for that row or its summon is under way and the rider didn't cancel it:
 --   then the request is answered N busy)
@@ -98,16 +98,112 @@ local function wuberDest(text)
 	return (d:sub(1, 32):gsub(" $", ""))
 end
 
+local function validSpot(name)
+	name = str(name)
+	if not name or name == "" or name == "Unknown" or name == "our spot" then return nil end
+	return name
+end
+
+-- Where the driver's own summoner actually stands (name, mapID), or nil when at no summoning spot
+-- (Unknown, wide map, instance, or a non-Warlock runner with no summoner at a valid place).
+local function standingHere()
+	if type(DR.PlaceOf) == "function" then
+		if W.IsWarlock() and (type(DR.units) ~= "table" or next(DR.units) == nil) then
+			local p, map = call("PlaceOf", "player")
+			return validSpot(p), map
+		end
+		local chosen = call("Summoners")
+		if type(chosen) == "table" and #chosen > 0 then
+			for _, k in ipairs(chosen) do
+				if k == W.myKey then
+					local p, map = call("PlaceOf", "player")
+					p = validSpot(p)
+					if p then return p, map end
+				elseif DR.units and DR.units[k] then
+					local p, map = call("PlaceOf", k)
+					p = validSpot(p)
+					if p then return p, map end
+				end
+			end
+			if not W.IsWarlock() then return nil end
+		end
+		if not W.IsWarlock() then
+			for _, st in ipairs(call("Stations") or {}) do
+				if st.open then
+					local p = validSpot(st.place)
+					if p then return p, st.map end
+				end
+			end
+			return nil
+		end
+		local p, map = call("PlaceOf", "player")
+		p = validSpot(p)
+		if p then return p, map end
+		return nil, map
+	end
+	local p = validSpot(W.DestHere and W.DestHere())
+	if p then return p end
+	return nil
+end
+
+-- Whether `here` (with optional `map`) counts as standing in the chosen place `chosen`:
+-- reuses Drive/Queue.lua's same-zone-or-town rule (DR.SamePlace) and Core/Places.lua's map-name match.
+local function sameStanding(chosen, here, map)
+	if type(chosen) ~= "string" or chosen == "" or type(here) ~= "string" or here == "" or here == "Unknown" then
+		return false
+	end
+	if type(DR.SamePlace) == "function" then
+		if call("SamePlace", chosen, here) == true then return true end
+	elseif W.SamePlace and W.SamePlace(chosen, here) then
+		return true
+	end
+	map = tonumber(plain(map))
+	if map and map > 0 and type(C_Map) == "table" and type(C_Map.GetMapInfo) == "function" and W.NormPlace then
+		local ok, info = pcall(C_Map.GetMapInfo, map)
+		info = ok and plain(info)
+		local name = type(info) == "table" and str(info.name) or nil
+		if name then
+			local n, nd = W.NormPlace(name), W.NormPlace(chosen)
+			if n ~= "" and (n == nd or n == "the " .. nd or nd == "the " .. n) then return true end
+		end
+	end
+	return false
+end
+
+-- Chosen place if set while the driver's own summoner does not stand in it (outside raid mode and multi-station), else nil.
+function DR.ChosenMismatch()
+	if call("Mode") == "raid" then return nil end
+	local ch = call("char")
+	local typed = type(ch) == "table" and validSpot(ch.dest) or nil
+	if not typed then return nil end
+	if call("MultiStation") == true then return nil end
+	local here, map = standingHere()
+	if here and sameStanding(typed, here, map) then return nil end
+	local p = W.ExactPlace and W.ExactPlace(typed) or nil
+	return (type(p) == "table" and str(p.name)) or typed, here
+end
+
 local function destHere()
 	local ch = call("char")
 	local typed = type(ch) == "table" and ch.dest
-	if type(typed) == "string" and typed ~= "" then return typed end
+	if call("MultiStation") == true then
+		local served = call("ServedPlaces")
+		if type(served) == "table" and type(served[1]) == "string" and served[1] ~= "" then return served[1] end
+	end
+	local here, map = standingHere()
+	if type(typed) == "string" and typed ~= "" then
+		if here and sameStanding(typed, here, map) then return typed end
+		if here then return here end
+		return ""
+	end
 	-- no place typed: where the crew summons to (the Warlock's city), else where we stand
-	local served = call("ServedPlaces")
-	if type(served) == "table" and type(served[1]) == "string" and served[1] ~= "" then return served[1] end
-	local d = call("Dest")
-	if type(d) ~= "string" or d == "" then d = (W.DestHere and W.DestHere()) or "" end
-	return d
+	if here then
+		if W.IsWarlock() and (type(DR.units) ~= "table" or next(DR.units) == nil) then return here end
+		local served = call("ServedPlaces")
+		if type(served) == "table" and type(served[1]) == "string" and served[1] ~= "" then return served[1] end
+		return here
+	end
+	return ""
 end
 
 local function sameDest(a, b)
@@ -213,6 +309,18 @@ local function rideGoing()
 	return false
 end
 
+local function bookedDest()
+	for key, c in pairs(type(DR.customers) == "table" and DR.customers or {}) do
+		if type(c) == "table" and c.state ~= "lead" and c.state ~= "done" then
+			if c.state ~= "queued" or NET.rides[key] ~= nil then
+				local d = validSpot(c.station) or validSpot(c.forPlace) or validSpot(c.dest)
+				if d then return d end
+			end
+		end
+	end
+	return nil
+end
+
 -- What this window tells riders, or nil (closed, locked, or not the window on the network).
 local beaconReuse
 local function netBeacon()
@@ -232,6 +340,10 @@ local function netBeacon()
 	-- a runner who is no Warlock and has nobody to summon is not open to riders
 	local chosen = call("Summoners")
 	if not W.IsWarlock() and (type(chosen) ~= "table" or #chosen == 0) then return nil end
+	-- (2.9.2 A1) no valid summoning spot (Unknown / wide map): off the list unless a ride is already going on
+	local dest = destHere()
+	local noSpot = dest == ""
+	if noSpot and not rideGoing() then return nil end
 	local state = "open"
 	local takeNext = DR.Opt and DR.Opt("takeNextRider") == true
 	local ahead = takeNext and (tonumber(call("AheadCount")) or 0) or 0
@@ -244,7 +356,7 @@ local function netBeacon()
 	end
 	-- nobody in the group can invite (a helper or a stranger leads): not open to riders; nor while Wuber has paused
 	-- the driver by itself (away, on a flight, in an instance): nobody is invited then, so riders see paused
-	if call("IsPaused") or call("CanInvite") == false or crewShort or call("AutoPauseReason") ~= nil then
+	if call("IsPaused") or call("CanInvite") == false or crewShort or noSpot or call("AutoPauseReason") ~= nil then
 		state = "paused"
 	elseif isBusy or parked or call("LastRide") == true then
 		state = "busy"
@@ -266,7 +378,7 @@ local function netBeacon()
 	level = tonumber(level) or 0
 	local rank = tonumber(call("RankCount")) or 0
 	local out = beaconReuse or {}
-	out.dest = wuberDest(destHere())
+	out.dest = noSpot and wuberDest(bookedDest() or "Unknown") or wuberDest(dest)
 	out.price = myPrice()
 	out.service = c.service
 	out.state = state

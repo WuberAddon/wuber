@@ -160,8 +160,9 @@ test("breakit Drive.Places: buyer asking for the driver's own place is invited",
  local w = T.newWorld()
  local function key(n) return (n:lower():gsub('[%s%-]+', ' ')) end
  local ch = { crew = { { name = T.BEA, role = 'lock', app = true } }, captain = '', wizard = true, dest = 'Darkshore', destWords = 'darkshxxe' }
- local d = T.driver(w, T.ANA, { spot = 'Orgrimmar', saved = { Wuber = { chars = { [key(T.ANA)] = ch } } } })
- local d2 = T.driver(w, T.BEA, { spot = 'Orgrimmar' })
+ local darkshore = { mapID = 1439, x = 0.5, y = 0.5, zone = 'Darkshore', sub = '' }
+ local d = T.driver(w, T.ANA, { spot = darkshore, saved = { Wuber = { chars = { [key(T.ANA)] = ch } } } })
+ local d2 = T.driver(w, T.BEA, { spot = darkshore })
  w:group({ T.ANA, T.BEA })
  T.settle(w)
  local DR = d.W.Drive
@@ -307,7 +308,7 @@ test("breakit Drive.Places: public request naming the driver's destination is in
 			if m ~= n then crew[#crew + 1] = { name = m, role = "lock", app = true } end
 		end
 		local ch = { crew = crew, captain = (i == 1) and "" or T.ANA, wizard = true, dest = "X" }
-		cs[i] = w:addClient(n, { spot = "Undercity", class = "WARLOCK", saved = { Wuber = { chars = { [key(n)] = ch } } } })
+		cs[i] = w:addClient(n, { spot = { mapID = 1420, x = 0.5, y = 0.5, zone = "X", sub = "" }, class = "WARLOCK", saved = { Wuber = { chars = { [key(n)] = ch } } } })
 	end
 	w:group(names)
 	w:advance(5)
@@ -531,7 +532,7 @@ end)
 -- gap not:308:7:1, written by an automated writer
 test('breakit Drive.Places: a driver set to org still invites a buyer asking for Orgrimmar', function()
 	local w = T.newWorld()
-	local d = T.driver(w, T.ANA, { spot = 'Ratchet' })
+	local d = T.driver(w, T.ANA, { spot = 'Orgrimmar' })
 	T.settle(w)
 	local DR = d.W.Drive
 	T.goOnline(d, { price = 5000 })

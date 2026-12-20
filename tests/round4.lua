@@ -1229,6 +1229,8 @@ test("drive: Trade and LookingForGroup: a buyer for your place is invited and of
 	local w, ana, bea, cal = team()
 	-- (2.3.2: off by default, on after a warning; switched on here as a player would)
 	for _, c in ipairs({ ana, bea, cal }) do DRof(c).opts().autoPublic = true end
+	for _, n in ipairs({ ANA, BEA, CAL }) do w:move(n, "Ratchet") end
+	w:advance(1)
 	DRof(ana).SetDest("Ratchet")
 	w:advance(2)
 	w:addBot("Dan Miller", { acceptsInvites = false })
@@ -1495,6 +1497,8 @@ end)
 test("drive: Services and World: buyers there are invited", function()
 	local w, ana = team()
 	DRof(ana).opts().autoPublic = true -- (2.3.2: off by default)
+	for _, n in ipairs({ ANA, BEA, CAL }) do w:move(n, "Ratchet") end
+	w:advance(1)
 	DRof(ana).SetDest("Ratchet")
 	w:advance(1)
 	w:addBot("Dan Miller", { acceptsInvites = false })
@@ -1765,6 +1769,8 @@ test("drive: Wuber: the engine is the driver; only the leader's window beacons, 
 	slash(ana, "price 3g")
 	w:advance(6)
 	eq(r.W.drivers["ana smith"].price, 30000)
+	for _, n in ipairs({ ANA, BEA, CAL }) do w:move(n, "Orgrimmar") end
+	w:advance(1)
 	slash(ana, "dest Orgrimmar")
 	w:advance(6)
 	eq(r.W.drivers["ana smith"].dest, "Orgrimmar")

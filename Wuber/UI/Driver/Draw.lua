@@ -1507,6 +1507,7 @@ local function hideSell(v)
 	for _, b in ipairs(v.fchips or {}) do b:Hide() end
 	if v.comm then v.comm:Hide() end
 	if v.commHint then v.commHint:Hide() end
+	if v.chosenNote then v.chosenNote:Hide() end
 	if v.pvp then v.pvp:Hide() end
 	if v.streakLine then v.streakLine:Hide() end if v.goalBar then v.goalBar:SetShown(false) end
 	if v.praiseLine then v.praiseLine:Hide() end
@@ -2001,6 +2002,8 @@ local function drawConsole(v)
 	local pioNo = T.PioneerLook(W.myKey) == "driver" and type(W.PioneerNo) == "function" and W.PioneerNo(W.myKey) or nil
 	y = drawConsoleNote(v, "pioneerLine", y, pioNo and W.Lf("Pioneer Driver No. %d", pioNo) or nil, "teal")
 	y = drawOpenHeader(v, y)
+	local chosen = (dr("IsOpen") == true and not RaidMode() and D.Role() ~= "helper") and dr("ChosenMismatch") or nil
+	y = drawConsoleNote(v, "chosenNote", y, chosen and W.Lf("You're listed where you stand: go to %s to be listed there", W.PlaceLabel(chosen)) or nil, "amber", 3)
 	y = BuildMod.drawTenMore(v, y, t)
 	y = drawGroupFinder(v, y) -- (Group Finder, B1) nothing at all with the setting off
 	y = drawReady(v, y)

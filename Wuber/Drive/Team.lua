@@ -331,7 +331,8 @@ function DR.StationsWire()
 	for _, st in ipairs(DR.Stations and DR.Stations() or {}) do
 		local name = st.place:gsub("[,:~]", "")
 		seen[W.NormPlace(name)] = true
-		parts[#parts + 1] = name .. ":" .. (st.open and "1" or "0")
+		local closed = st.off or (not st.open and not st.away)
+		parts[#parts + 1] = name .. ":" .. (closed and "0" or "1")
 	end
 	local ch = DR.char()
 	for place, on in pairs(ch.captain == "" and ch.stations or DR.crewStations or {}) do

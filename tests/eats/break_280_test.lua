@@ -21,7 +21,7 @@ end
 local function eatsWorld()
 	local w = T.newWorld({ tradeOrder = "real" })
 	local m = w:addClient("Ana", { spot = "Orgrimmar", class = "MAGE", money = 100000, level = 60, spells = { 5504, 587 } })
-	local d = w:addClient("Zed", { spot = "Orgrimmar", class = "WARLOCK", money = 100000, level = 60 })
+	local d = w:addClient("Zed", { spot = { mapID = 1452, x = 0.61, y = 0.38, zone = "Winterspring", sub = "Everlook" }, class = "WARLOCK", money = 100000, level = 60 })
 	local b = w:addClient("Bea", { spot = "Orgrimmar", class = "PRIEST", money = 100000, level = 60,
 		saved = { Wuber = { coach = true, helperNudgeOff = true, newsSeen = "2.8.0" } } })
 	w:advance(0.1)
