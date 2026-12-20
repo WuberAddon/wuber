@@ -13,7 +13,7 @@ W.Module("Theme.Skins.ColorblindSafe", { "Theme.Tokens", "Theme.Skins.Registry" 
 
 local S = W.Theme and W.Theme.Skins
 if type(S) == "table" and type(S.PENDING) == "table" then
-	S.PENDING[#S.PENDING + 1] = {
+	S.PENDING[#S.PENDING + 1] = { id = "colorblind_safe", build = function() return {
 	id = "colorblind_safe",
 	name = "Colourblind-Safe",
 	desc = "High-contrast blue and gold palette with clear shapes.",
@@ -79,5 +79,5 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 		glow = "80C8F0",
 		particle = "F0E442",
 	},
-}
+} end }
 end

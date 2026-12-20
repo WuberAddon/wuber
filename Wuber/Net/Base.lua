@@ -963,6 +963,7 @@ W.HourLog = {
 }
 
 W.OnLogin(function()
+	seenList()
 	if W.db and type(W.db.hourLog) == "table" then pruneHourLog() end
 end)
 

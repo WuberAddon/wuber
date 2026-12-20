@@ -635,3 +635,71 @@ test("ui.window: the minimap button and /wuber while the window is closing open 
 	end
 	T.clean(w)
 end)
+
+test("ui.window: login keeps secure frames and minimap active while deferring window interior and living FX", function()
+	local w = T.newWorld({ screenW = 1920, screenH = 1080 })
+	local r = T.rider(w, T.TESTCHAR)
+	w:advance(15)
+	local W = r.W
+	local UI, ui = W.UI, W.UI.state
+	-- 1. Secure frames and minimap exist at login; window interior is deferred
+	ok(r.env.WuberRequestButton ~= nil, "secure request button built at PLAYER_LOGIN")
+	ok(ui.minimap ~= nil, "minimap icon built at PLAYER_LOGIN")
+	ok(ui.win ~= nil and r.env.WuberFrame == ui.win, "WuberFrame shell exists at PLAYER_LOGIN")
+	eq(ui.win:IsShown(), false, "window starts hidden")
+	ok(not ui.winBuilt, "window interior deferred at PLAYER_LOGIN")
+	eq(#ui.tabs, 0, "no tabs constructed at PLAYER_LOGIN")
+	eq(rawget(ui.screens, "home"), nil, "Home screen deferred at PLAYER_LOGIN")
+	-- 2. Living skins and FX stay lazy on default classic theme
+	local S = W.Theme and W.Theme.Skins
+	eq(next(S.MAP), nil, "no living skin palette built on classic login")
+	eq(#S.PENDING, 9, "9 lazy skin entries pending")
+	eq(W.FX.Motion.Stats().registered, 0, "FX.Motion has 0 registered handles at login")
+	eq(W.LivingParticles.Stats().layers, 0, "FX.Particles has 0 layers at login")
+	-- 3. UI.* and WuberAPI.* calls before first open are nil-safe and do not build the window
+	eq(UI.IsShown(), false, "UI.IsShown false before open")
+	UI.Toggle(false)
+	UI.Refresh(true)
+	UI.RefreshNow()
+	UI.SetSearch("Orgrimmar")
+	UI.HeadLayout()
+	UI.HeadPush()
+	UI.PaintGear(false)
+	UI.SyncClose()
+	eq(UI.TabsHidden(), false, "UI.TabsHidden nil-safe before open")
+	ok(type(r.env.WuberAPI.Drivers()) == "table", "WuberAPI.Drivers works before open")
+	eq(r.env.WuberAPI.Driving(), nil, "WuberAPI.Driving works before open")
+	ok(not ui.winBuilt, "nil-safe calls before first open did not build window interior")
+	-- 4. First UI.Toggle(true) builds the window cleanly and opens on Home
+	UI.Toggle(true)
+	w:advance(1)
+	ok(ui.winBuilt, "first open builds window interior")
+	eq(UI.IsShown(), true, "window is shown")
+	ok(rawget(ui.screens, "home") ~= nil, "Home screen built on open")
+	eq(#w.errors, 0, "zero Lua errors on deferred login + first open")
+	T.clean(w)
+end)
+
+test("ui.window: direct UI.OpenSettings and UI.OpenHelp before first open build the window on demand", function()
+	local w = T.newWorld({ screenW = 1920, screenH = 1080 })
+	local r = T.rider(w, T.TESTCHAR)
+	w:advance(15)
+	local UI = r.W.UI
+	ok(not UI.state.winBuilt, "deferred at login")
+	ok(UI.OpenSettings() ~= false, "UI.OpenSettings succeeds before first open")
+	ok(UI.state.winBuilt and UI.SettingsShown(), "Settings built and shown")
+	UI.CloseSettings(true)
+	UI.Toggle(false)
+	w:advance(1)
+	T.clean(w)
+
+	local w2 = T.newWorld({ screenW = 1920, screenH = 1080 })
+	local r2 = T.rider(w2, T.TESTCHAR)
+	w2:advance(15)
+	local UI2 = r2.W.UI
+	ok(not UI2.state.winBuilt, "deferred at login (help)")
+	ok(UI2.OpenHelp() ~= false, "UI.OpenHelp succeeds before first open")
+	ok(UI2.state.winBuilt and UI2.HelpShown(), "Help built and shown")
+	eq(#w2.errors, 0, "zero Lua errors")
+	T.clean(w2)
+end)

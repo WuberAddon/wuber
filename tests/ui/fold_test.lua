@@ -44,9 +44,15 @@ local function open(w, c, opts)
 	local W = c.W
 	W.db.coach = true -- no first-open tips (their page is nil: always folded)
 	if opts.scale then W.db.scale = opts.scale end
-	-- Settings and Trips are built when the window first opens (not at login): build them now, so the spy below replaces their real fold registrations as it did at login
+	-- The window interior, Settings and unshown tabs are built lazily when the window first opens (not at login):
+	-- build them now, so the spy below replaces their real fold registrations as it did at login
+	local winMod = W.Mod and W.Mod("UI.Window")
+	if winMod and type(winMod.buildWindow) == "function" then winMod.buildWindow() end
 	if W.UI.state and W.UI.state.win then W.UI.BuildSettings(W.UI.state.win) end
-	if W.UI.state and W.UI.state.buildTrips then local fn = W.UI.state.buildTrips; W.UI.state.buildTrips = nil; fn() end
+	for _, tab in ipairs(W.UI.state and W.UI.state.tabs or {}) do
+		if tab.build then local fn = tab.build; tab.build = nil; W.Safe("tab " .. tab.name, fn, tab.body) end
+	end
+	if W.UI.state and W.UI.state.screens then local _ = W.UI.state.screens.confirm end
 	local log = opts.noPages and { built = {}, calls = {} } or spyPages(c, opts.pages)
 	local fl = folds(c)
 	W.UI.Toggle(true)

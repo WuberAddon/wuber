@@ -13,7 +13,7 @@ W.Module("Theme.Skins.Shadow", { "Theme.Tokens", "Theme.Skins.Registry" })
 
 local S = W.Theme and W.Theme.Skins
 if type(S) == "table" and type(S.PENDING) == "table" then
-	S.PENDING[#S.PENDING + 1] = {
+	S.PENDING[#S.PENDING + 1] = { id = "shadow", build = function() return {
 	id = "shadow",
 	name = "Shadow",
 	desc = "Deep void violet with drifting wisps.",
@@ -79,5 +79,5 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 		glow = "DE9EC2",
 		particle = "E6B5D1",
 	},
-}
+} end }
 end

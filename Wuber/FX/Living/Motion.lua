@@ -85,24 +85,22 @@ local CELL = {
 }
 M.CELL = CELL
 
--- Precomputed UV rects for 4x4 particle sheet (small 2px inset avoids neighbor bleed at scale 0.64/1.15)
-local SHEET_UV = {}
+-- Lazy UV rects for 4x4 particle sheet (small 2px inset avoids neighbor bleed at scale 0.64/1.15; built on first use)
 local floor, sin, cos, exp, abs, min, max, pi = math.floor, math.sin, math.cos, math.exp, math.abs, math.min, math.max, math.pi
 local format, tostring, pcall, type = string.format, tostring, pcall, type
 local twoPi = pi * 2
 
-do
-	local pad = 2 / 256
-	for idx = 0, 15 do
+local SHEET_UV = setmetatable({}, {
+	__index = function(t, idx)
+		if type(idx) ~= "number" or idx < 0 or idx > 15 then return nil end
+		local pad = 2 / 256
 		local col = idx % 4
 		local row = floor(idx / 4)
-		local l = col * 0.25 + pad
-		local r = (col + 1) * 0.25 - pad
-		local t = row * 0.25 + pad
-		local b = (row + 1) * 0.25 - pad
-		SHEET_UV[idx] = { l, r, t, b }
-	end
-end
+		local uv = { col * 0.25 + pad, (col + 1) * 0.25 - pad, row * 0.25 + pad, (row + 1) * 0.25 - pad }
+		t[idx] = uv
+		return uv
+	end,
+})
 
 function M.CellCoords(idx)
 	local uv = SHEET_UV[idx] or SHEET_UV[0]

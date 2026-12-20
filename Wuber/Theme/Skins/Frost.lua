@@ -13,7 +13,7 @@ W.Module("Theme.Skins.Frost", { "Theme.Tokens", "Theme.Skins.Registry" })
 
 local S = W.Theme and W.Theme.Skins
 if type(S) == "table" and type(S.PENDING) == "table" then
-	S.PENDING[#S.PENDING + 1] = {
+	S.PENDING[#S.PENDING + 1] = { id = "frost", build = function() return {
 	id = "frost",
 	name = "Frost",
 	desc = "Deep winter blue with falling snow.",
@@ -79,5 +79,5 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 		glow = "89CCF0",
 		particle = "E3F4FC",
 	},
-}
+} end }
 end

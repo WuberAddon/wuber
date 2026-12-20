@@ -13,7 +13,7 @@ W.Module("Theme.Skins.ArcanePlasma", { "Theme.Tokens", "Theme.Skins.Registry" })
 
 local S = W.Theme and W.Theme.Skins
 if type(S) == "table" and type(S.PENDING) == "table" then
-	S.PENDING[#S.PENDING + 1] = {
+	S.PENDING[#S.PENDING + 1] = { id = "arcane_plasma", build = function() return {
 	id = "arcane_plasma",
 	name = "Arcane Plasma",
 	desc = "Deep night violet with drifting arcane motes.",
@@ -79,5 +79,5 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 		glow = "7CC9F2",
 		particle = "8DD3F7",
 	},
-}
+} end }
 end

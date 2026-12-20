@@ -13,7 +13,7 @@ W.Module("Theme.Skins.LiquidGold", { "Theme.Tokens", "Theme.Skins.Registry" })
 
 local S = W.Theme and W.Theme.Skins
 if type(S) == "table" and type(S.PENDING) == "table" then
-	S.PENDING[#S.PENDING + 1] = {
+	S.PENDING[#S.PENDING + 1] = { id = "liquid_gold", build = function() return {
 	id = "liquid_gold",
 	name = "Liquid Gold",
 	desc = "Rich bronze-black with shimmering coins.",
@@ -80,5 +80,5 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 		glow = "F2C14E",
 		particle = "F7DC6F",
 	},
-}
+} end }
 end
