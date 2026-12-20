@@ -121,6 +121,8 @@ local PROBES = {
 		get = function(W) return W.Drive.Opt("takeNextRider") == true end },
 	{ key = "drive.takeTurns", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.Opt("takeTurns") == true end },
+	{ key = "drive.wuberHourAuto", sec = "driving", adv = true, kind = "toggle",
+		get = function(W) local ch = W.Char(); return ch and ch.wuberHourAuto == true or false end },
 	{ key = "drive.autoReply", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.opts().autoReply == true end },
 	{ key = "drive.answerPortals", sec = "driving", adv = true, kind = "toggle",
