@@ -5,12 +5,12 @@
 --   the last 48 hours (from this PC's own seenDrivers; nothing is sent or asked for).
 -- API: W.DriverList, W.DriverList.NOTE_MAX, W.DriverList.CleanNote, W.DriverList.Note, W.DriverList.NoteWire,
 --   W.DriverList.Full, W.DriverList.Heard, W.DriverList.Sorted, W.DriverList.FreeOnly, W.DriverList.OpenFor,
---   W.DriverList.RecentPlaces, W.DriverList.SeenToday, W.DriverList.PriceRange, W.DriverList.AtFlightMaster (2.7.0)
--- Internals: readyRank, crewFull, bestBefore, noteOf, mine; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
+--   W.DriverList.RecentPlaces, W.DriverList.SeenToday, W.DriverList.PriceRange, W.DriverList.PlaceSummary, W.DriverList.AtFlightMaster (2.7.0)
+-- Internals: readyRank, crewFull, bestBefore, noteOf, mine, isSummonDriver, canonPlace; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
 --   (field 23 of a heard D)
 -- Uses: Net.Base, Net.Beacons
--- Later: UI.Rider.ListBar (Build B), Settings (Build C)
--- Events: listens (none); fires (none)
+-- Later: UI.Rider.ListBar (Build B), Settings (Build C), Net.BusyZones (HourByPlace), Net.Bounty (Demand)
+-- Events: listens DRIVERS, BUSYZONES, BOUNTY, DRIVE, SETTINGS; fires (none)
 -- Standalone: no
 -- Test: tests/driverlist/a_roster_test.lua
 -- From: new in Wuber 2.4.4
@@ -42,6 +42,7 @@ local DL = {
 	SEEN_TODAY_PLACES = 3,   -- at most this many places listed
 	AT_YARDS = 150,      -- (2.7.0) AtFlightMaster: a driver this near the flight master is "at" it
 	NEAR_YARDS = 1500,   -- (2.7.0) AtFlightMaster: "near" (about 2 minutes on a fast mount, in a straight line)
+	SUMMARY_TTL = 3,     -- (2.9.2) PlaceSummary memoization TTL in seconds (0 idle allocations)
 }
 W.DriverList = DL
 
@@ -307,15 +308,46 @@ local function mine(key)
 	return false
 end
 
--- (2.6.0) What open drivers ask now, for the driver's price sheet: lowest, middle (the median; with an even count
--- the mean of the two middle prices, to whole silver), highest and how many, or nil when no other open driver is
--- heard. From W.drivers as heard (open drivers only, hidden drivers are not in it; this character and its crew left
--- out). Nothing is sent or asked for: a hint only, the driver's price stays the driver's own.
-function DL.PriceRange()
+-- Warlock summon drivers only (excludes any Mage / Wuber Eats beacon if ever present).
+local function isSummonDriver(d)
+	if type(d) ~= "table" then return false end
+	if d.eats == true or d.isEats == true or d.kind == "eats" then return false end
+	if type(d.class) == "string" and d.class:upper() == "MAGE" then return false end
+	return true
+end
+
+-- Canonical place name (uses W.CleanDest + W.ValidDest, falls back to cleaned string; nil for empty/"Unknown").
+local function canonPlace(raw)
+	local s = W.Str(raw)
+	if not s or s == "" or s == "Unknown" then return nil end
+	local cleaned = type(W.CleanDest) == "function" and W.CleanDest(s) or s
+	if cleaned == "" or cleaned == "Unknown" then return nil end
+	if type(W.ValidDest) == "function" then
+		local name, valid = W.ValidDest(cleaned)
+		if valid and W.Str(name) and name ~= "" then return name end
+	end
+	local out = W.Clean(cleaned, 32)
+	if out == "" or out == "Unknown" then return nil end
+	return out
+end
+
+-- (2.6.0, 2.9.2) What open drivers ask now, optionally filtered to one place (canonicalized via W.SamePlace):
+-- lowest, middle (the median; with an even count the mean of the two middle prices, to whole silver), highest
+-- and how many, or nil when no other open driver is heard. From W.drivers as heard (open Warlock summon drivers
+-- only, hidden drivers left out; this character and its crew left out). Nothing is sent or asked for.
+function DL.PriceRange(place)
+	local want = W.Str(place)
+	if want == "" then want = nil end
 	local prices = {}
 	for key, d in pairs(W.drivers or {}) do
-		local p = type(d) == "table" and d.state == "open" and tonumber(d.price) or nil
-		if p and p > 0 and not mine(key) then prices[#prices + 1] = p end
+		if isSummonDriver(d) and d.state == "open" and not mine(key) and not (W.IsHidden and W.IsHidden(key)) then
+			local p = tonumber(d.price)
+			if p and p > 0 then
+				if not want or (d.dest and type(W.SamePlace) == "function" and W.SamePlace(d.dest, want) == true) then
+					prices[#prices + 1] = p
+				end
+			end
+		end
 	end
 	local n = #prices
 	if n == 0 then return nil end
@@ -323,6 +355,237 @@ function DL.PriceRange()
 	local mid = (n % 2 == 1) and prices[(n + 1) / 2] or (prices[n / 2] + prices[n / 2 + 1]) / 2
 	mid = math.floor(mid / 100 + 0.5) * 100
 	return prices[1], mid, prices[n], n
+end
+
+-- (2.9.2) Unified calm per-place board combining live Warlock summon drivers (W.drivers), rolling 60-min asks
+-- (W.BusyZones.HourByPlace), and unserved bounties (W.Bounty.Demand). Memoized with dirty flag + SUMMARY_TTL (0
+-- idle allocations). No player names or keys anywhere in the output.
+local summaryDirty = true
+local summaryCache = nil
+local summaryAt = -100
+local summaryDrvN, summaryDrvSum, summaryBzRev, summaryBtyN, summaryBtySum, summaryBtyFn, summaryWatchBty = -1, -1, -1, -1, -1, nil, nil
+local origBountyDemand = nil
+
+local function markSummaryDirty()
+	summaryDirty = true
+end
+for _, ev in ipairs({ "DRIVERS", "BUSYZONES", "BOUNTY", "DRIVE", "SETTINGS" }) do
+	W.Listen(ev, markSummaryDirty)
+end
+
+local function watchBountyOn()
+	local DR = W.Drive
+	if type(DR) == "table" and type(DR.opts) == "function" then
+		local okO, o = pcall(DR.opts)
+		if okO and type(o) == "table" and o.watchBounty == false then return false end
+	end
+	return true
+end
+
+local function quickSignature(watchBty)
+	local drvN, drvSum = 0, 0
+	for key, d in pairs(W.drivers or {}) do
+		if isSummonDriver(d) and (d.state == "open" or d.state == "busy") then
+			drvN = drvN + 1
+			local sc = d.state == "open" and 1 or 2
+			local pr = tonumber(d.price) or 0
+			local q = tonumber(d.queue) or 0
+			local a = tonumber(d.ahead) or 0
+			drvSum = drvSum + sc + pr * 0.01 + q * 31 + a * 17 + (type(d.dest) == "string" and #d.dest or 0)
+		end
+	end
+	local BZ = W.BusyZones
+	local bzRev = (type(BZ) == "table" and type(BZ.BucketRev) == "function") and BZ.BucketRev() or 0
+	local B = W.Bounty
+	local btyFn = (watchBty and type(B) == "table" and type(B.Demand) == "function") and B.Demand or nil
+	if btyFn and not origBountyDemand then origBountyDemand = btyFn end
+	local btyN, btySum, rawB = 0, 0, nil
+	-- Real W.Bounty.Demand fires BOUNTY on every change (don't call it on cache hit: 0 allocations).
+	-- If a test stubbed W.Bounty.Demand, read its lightweight table directly to catch in-place stub edits.
+	if btyFn and btyFn ~= origBountyDemand then
+		local okB, res = pcall(btyFn)
+		if okB and type(res) == "table" then
+			rawB = res
+			for i = 1, #res do
+				local e = res[i]
+				if type(e) == "table" then
+					btyN = btyN + 1
+					btySum = btySum + (tonumber(e.riders) or 0) * 13 + (tonumber(e.low) or 0) * 0.01
+						+ (tonumber(e.high) or 0) * 0.01 + (tonumber(e.newest) or 0) * 7
+						+ (type(e.place) == "string" and #e.place or 0)
+				end
+			end
+		end
+	end
+	return drvN, drvSum, bzRev, btyN, btySum, btyFn, rawB
+end
+
+function DL.PlaceSummary()
+	local t = BaseMod.now and BaseMod.now() or 0
+	local watchBty = watchBountyOn()
+	local drvN, drvSum, bzRev, btyN, btySum, btyFn, rawB = quickSignature(watchBty)
+	if not summaryDirty and summaryCache and (t - summaryAt) < DL.SUMMARY_TTL
+		and drvN == summaryDrvN and drvSum == summaryDrvSum and bzRev == summaryBzRev
+		and btyN == summaryBtyN and btySum == summaryBtySum and btyFn == summaryBtyFn
+		and watchBty == summaryWatchBty then
+		return summaryCache
+	end
+	if btyFn and rawB == nil then
+		local okB, res = pcall(btyFn)
+		if okB and type(res) == "table" then rawB = res end
+	end
+
+	local byKey, list = {}, {}
+	local function getEntry(rawName)
+		local place = canonPlace(rawName)
+		if not place then return nil end
+		local lk = place:lower()
+		local e = byKey[lk]
+		if not e and type(W.SamePlace) == "function" then
+			for _, existing in ipairs(list) do
+				if W.SamePlace(existing.place, place) == true then
+					e = existing
+					byKey[lk] = e
+					break
+				end
+			end
+		end
+		if not e then
+			e = {
+				place = place,
+				open = 0,
+				busy = 0,
+				drivers = 0,
+				waiting = 0,
+				askedHour = 0,
+				bountyRiders = 0,
+				bountyLow = nil,
+				bountyHigh = nil,
+				bountyNewest = nil,
+				lo = nil,
+				mid = nil,
+				hi = nil,
+				priceCount = 0,
+				status = "open",
+				pressure = 0,
+				_prices = {},
+				_vig = false,
+			}
+			byKey[lk] = e
+			list[#list + 1] = e
+		end
+		return e
+	end
+
+	-- 1. Live Warlock summon drivers (W.drivers)
+	for key, d in pairs(W.drivers or {}) do
+		if isSummonDriver(d) and (d.state == "open" or d.state == "busy") and not (W.IsHidden and W.IsHidden(key)) then
+			local e = getEntry(d.dest)
+			if e then
+				if d.state == "open" then
+					e.open = e.open + 1
+					local p = tonumber(d.price)
+					if p and p > 0 and not mine(key) then
+						e._prices[#e._prices + 1] = p
+					end
+				else
+					e.busy = e.busy + 1
+				end
+				e.drivers = e.open + e.busy
+				local q = math.max(0, math.floor(tonumber(d.queue) or 0))
+				local a = math.max(0, math.floor(tonumber(d.ahead) or 0))
+				e.waiting = e.waiting + q + a
+				if isVigKey(key) then e._vig = true end
+			end
+		end
+	end
+
+	-- 2. Rolling 60-minute asks (W.BusyZones.HourByPlace)
+	local BZ = W.BusyZones
+	if type(BZ) == "table" and type(BZ.HourByPlace) == "function" then
+		local okH, hourMap = pcall(BZ.HourByPlace)
+		if okH and type(hourMap) == "table" then
+			for place, cnt in pairs(hourMap) do
+				local n = tonumber(cnt)
+				if n and n >= 1 then
+					local e = getEntry(place)
+					if e then e.askedHour = e.askedHour + math.floor(n) end
+				end
+			end
+		end
+	end
+
+	-- 3. Unserved bounties (W.Bounty.Demand)
+	if type(rawB) == "table" then
+		for _, b in ipairs(rawB) do
+			if type(b) == "table" then
+				local riders = tonumber(b.riders)
+				if riders and riders >= 1 then
+					local e = getEntry(b.place)
+					if e then
+						e.bountyRiders = e.bountyRiders + math.floor(riders)
+						local blo, bhi = tonumber(b.low), tonumber(b.high)
+						if blo and (not e.bountyLow or blo < e.bountyLow) then e.bountyLow = blo end
+						if bhi and (not e.bountyHigh or bhi > e.bountyHigh) then e.bountyHigh = bhi end
+						local bn = tonumber(b.newest)
+						if bn and (not e.bountyNewest or bn < e.bountyNewest) then e.bountyNewest = bn end
+					end
+				end
+			end
+		end
+	end
+
+	-- Compute per-place price ranges, status tags, and calm demand-to-supply pressure
+	for _, e in ipairs(list) do
+		local ps = e._prices
+		local pn = #ps
+		if pn > 0 then
+			table.sort(ps)
+			local mid = (pn % 2 == 1) and ps[(pn + 1) / 2] or (ps[pn / 2] + ps[pn / 2 + 1]) / 2
+			mid = math.floor(mid / 100 + 0.5) * 100
+			e.lo, e.mid, e.hi, e.priceCount = ps[1], mid, ps[pn], pn
+		end
+		if e.drivers == 0 then
+			e.status = "nodriver"
+		elseif e.waiting >= 3 or (e.busy >= e.open and e.waiting >= 2) or e.askedHour >= 5 then
+			e.status = "busy"
+		elseif e.drivers >= 4 and e.waiting == 0 and e.askedHour < 5 then
+			e.status = "crowded"
+		else
+			e.status = "open"
+		end
+		local demand = e.waiting * 2 + e.bountyRiders * 2 + e.askedHour * 0.9
+		if demand > 0 then
+			e.pressure = demand / math.max(1.5, e.drivers)
+		else
+			e.pressure = -e.drivers * 0.01
+		end
+	end
+
+	local huge = math.huge
+	table.sort(list, function(a, b)
+		if math.abs(a.pressure - b.pressure) > 1e-6 then return a.pressure > b.pressure end
+		local da, db = a.waiting + a.bountyRiders, b.waiting + b.bountyRiders
+		if da ~= db then return da > db end
+		local na, nb = a.bountyNewest or huge, b.bountyNewest or huge
+		if na ~= nb then return na < nb end
+		if a._vig ~= b._vig then return a._vig end
+		if a.drivers ~= b.drivers then return a.drivers < b.drivers end
+		return a.place < b.place
+	end)
+
+	-- Strip internal scratch fields before exposing
+	for _, e in ipairs(list) do
+		e._prices = nil
+		e._vig = nil
+	end
+
+	summaryCache = list
+	summaryAt = t
+	summaryDirty = false
+	summaryDrvN, summaryDrvSum, summaryBzRev = drvN, drvSum, bzRev
+	summaryBtyN, summaryBtySum, summaryBtyFn, summaryWatchBty = btyN, btySum, btyFn, watchBty
+	return list
 end
 
 -- Up to 3 { place, count }: places where 2 or more different drivers were heard in the last 48 hours,

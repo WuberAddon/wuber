@@ -938,9 +938,10 @@ local function crewChip(parent)
 	return b
 end
 
--- Crew · Messages · Blocked (N) · Earnings · Customers (round 13, I20: Settings is the top bar's
--- gear only)
+-- Places · Crew · Messages · Blocked (N) · Earnings · Customers (round 13, I20: Settings is the top bar's
+-- gear only; 2.9.2: Places row for Warlock drivers in Simple + Advanced)
 local LINKS = W.LWords(function() return {
+	{ "places", W.L["Places"], W.L["Where riders are waiting or asking right now, how many drivers are open, and going prices."], "ms_pin" },
 	{ "crew", W.L["Crew"], W.L["Who summons and clicks with you. Add friends or your own other characters."], "summon" },
 	{ "messages", W.L["Messages"], W.L["What Wuber whispers to riders (greeting, price, thanks...). Change any of them."], "chat" },
 	-- (playtest) Simple mode: ONE row for the advert line (the rest of Messages stays Advanced); it opens Messages on the advert
@@ -964,10 +965,12 @@ local function buildBusiness(v)
 	v.businessHead = T.RowHeading(c, W.L["Your business"], g)
 	v.links = {}
 	for i, l in ipairs(LINKS) do
-		local b = g:Row({ title = l[2], icon = l[4], right = "chevron", tip = { body = l[3] },
+		local rowOpts = { title = l[2], icon = l[4], right = l[1] == "places" and "value" or "chevron",
+			chevron = l[1] == "places" or nil, value = l[1] == "places" and "" or nil, tip = { body = l[3] },
 			onClick = function(row)
 				if row.what == "advert" then D.ShowScreen("messages", "advert") else D.ShowScreen(row.what) end
-			end })
+			end }
+		local b = g:Row(rowOpts)
 		b.what = l[1]
 		b.label = b.title
 		b.badge = T.Text(b.lead, "caption", "ink", "CENTER", "bold")

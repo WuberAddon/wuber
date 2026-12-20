@@ -615,11 +615,11 @@ function D.DrawConsoleSide(v)
 	local c = p.content
 	local y = 4
 	local helper = D.Role() == "helper"
-	-- (round 13, I9; r18) what riders want: a card at the top of the side pane, once there is demand
+	-- (round 13, I9; r18; 2.9.2) "Places right now": unified card at the top of the side pane whenever PlaceSummary has >= 1 entry
 	-- (D.DemandCard, UI.Driver.Demand's, made on first use)
 	local DemandMod = W.Mod("UI.Driver.Demand")
-	local want = type(DemandMod) == "table" and type(DemandMod.List) == "function" and DemandMod.List() or {}
-	if #want > 0 and type(D.DemandCard) == "function" then
+	local places = type(DemandMod) == "table" and type(DemandMod.PlaceList) == "function" and DemandMod.PlaceList() or {}
+	if #places > 0 and type(D.DemandCard) == "function" then
 		if not p.wanted then
 			p.wanted = D.DemandCard(c, SIDE_W)
 			v.wanted = p.wanted

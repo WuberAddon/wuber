@@ -89,8 +89,8 @@ test("taxi C price: the Price and place sheet shows the line under My price, and
 	ok(d.W.Driver.ShowSheet("sheet"), "the sheet opens")
 	w:advance(1)
 	local s = d.W.UI.drive and d.W.UI.drive.screens and d.W.UI.drive.screens.sheet
-	eq(s and s.market and s.market:GetText(), "Open drivers now: lowest 50s, middle 70s, highest 1g 50s", "the market line's words")
-	ok(#d:findText("Open drivers now: lowest 50s, middle 70s, highest 1g 50s", nil, true) > 0, "the line shows: " .. T.list(d:visibleTexts()):sub(1, 500))
+	eq(s and s.market and s.market:GetText(), "No other open drivers in Undercity. Across all places: lowest 50s, middle 70s, highest 1g 50s", "the market line's words")
+	ok(#d:findText("No other open drivers in Undercity. Across all places: lowest 50s, middle 70s, highest 1g 50s", nil, true) > 0, "the line shows: " .. T.list(d:visibleTexts()):sub(1, 500))
 	eq(d.W.Drive.char().price, priceBefore, "the driver's own price is untouched")
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)

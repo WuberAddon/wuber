@@ -171,28 +171,28 @@ test("v24 simple driver: 5 Your business lists Earnings, Blocked only with someo
 			end
 		end
 	end
-	eq(shown(), "advert earnings", "Simple, alone, nobody blocked: My advert line and Earnings")
+	eq(shown(), "places advert earnings", "Simple, alone, nobody blocked: Places, My advert line and Earnings")
 	noGaps("Simple")
 	eq(count(a, "Messages"), 0, "Simple: no Messages word")
 	eq(count(a, "Customers"), 0, "Simple: no Customers word")
 	-- someone blocked: Blocked joins
 	DR.Blacklist(DAN, "owes gold")
 	again(w, W)
-	eq(shown(), "advert blocked earnings", "Simple, one player blocked: My advert line, Blocked and Earnings")
+	eq(shown(), "places advert blocked earnings", "Simple, one player blocked: Places, My advert line, Blocked and Earnings")
 	noGaps("Simple blocked")
 	-- in a crew: Crew joins
 	local crewCount = D.CrewCount
 	D.CrewCount = function() return 2 end
 	again(w, W)
-	eq(shown(), "crew advert blocked earnings", "Simple, in a crew: Crew, My advert line, Blocked, Earnings")
+	eq(shown(), "places crew advert blocked earnings", "Simple, in a crew: Places, Crew, My advert line, Blocked, Earnings")
 	noGaps("Simple crew")
 	-- Advanced: all five
 	switch(w, a, true)
-	eq(shown(), "crew messages blocked earnings customers", "Advanced: all five")
+	eq(shown(), "places crew messages blocked earnings customers", "Advanced: all six")
 	noGaps("Advanced")
 	D.CrewCount = crewCount
 	switch(w, a, false)
-	eq(shown(), "advert blocked earnings", "Simple again: the crew is gone, Blocked stays")
+	eq(shown(), "places advert blocked earnings", "Simple again: the crew is gone, Places and Blocked stay")
 	T.clean(w)
 end)
 

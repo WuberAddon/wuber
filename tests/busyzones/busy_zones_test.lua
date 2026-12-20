@@ -347,3 +347,74 @@ test("busyzones B8: accepted rider is not counted; served 9 min ago is not count
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
 end)
+
+test("busyzones 2.9.2: rolling 60-min counts-only buckets survive /reload, expire >60m, cap at 80 places, store zero player names", function()
+	local w, d, W = driverHearing()
+	local BZ = W.BusyZones
+	BZ.Clear()
+	eq(BZ.WINDOW, 600, "existing 10-min WINDOW unchanged")
+	eq(BZ.WINDOW_LONG, 3600, "60-min long window constant")
+	ok(type(BZ.HourByPlace) == "function", "BZ.HourByPlace exists")
+
+	-- Hear R asks across the current 10-min bucket
+	w:inject(ANA, "R~1~anarid~Thunder Bluff~20000", "WHISPER", d)
+	w:inject(BEA, "R~1~bearid~tb~20000", "WHISPER", d)
+	-- Same rider repeating in same 10-min bucket counts once
+	w:inject(ANA, "R~1~anarid~Thunder Bluff~20000", "WHISPER", d)
+	-- Q with no place is not placed in HourByPlace
+	w:inject(BOB, "Q~1", "CHANNEL")
+	-- Unknown place text is not placed in HourByPlace
+	BZ.Heard("cal brown", "Free gold spam")
+
+	local h1 = BZ.HourByPlace()
+	eq(h1["Thunder Bluff"], 2, "two distinct riders asked for Thunder Bluff")
+	eq(h1["Free gold spam"], nil, "unknown place ignored")
+
+	-- Verify W.db.bzBuckets stores ZERO player names or keys
+	ok(type(W.db.bzBuckets) == "table", "W.db.bzBuckets persisted")
+	for bId, tbl in pairs(W.db.bzBuckets) do
+		ok(type(bId) == "number", "numeric bucket id")
+		ok(type(tbl) == "table", "bucket table")
+		for k, v in pairs(tbl) do
+			ok(type(k) == "string" and type(v) == "number", "counts-only canonical place -> number")
+			ok(not k:lower():find("ana", 1, true) and not k:lower():find("bea", 1, true) and not k:lower():find("smith", 1, true), "zero player names in bzBuckets: " .. k)
+		end
+	end
+
+	-- Advance 25 minutes: 10-min BZ.Summary() is nil, but 60-min BZ.HourByPlace() still has Thunder Bluff = 2
+	w:advance(1500)
+	eq(BZ.Summary(), nil, "10-min summary expired as before")
+	eq(BZ.HourByPlace()["Thunder Bluff"], 2, "60-min bucket still retains counts")
+
+	-- Simulate real /reload on the same world: 60-min buckets persist in W.db.bzBuckets
+	d = w:reload(d)
+	W = d.W
+	BZ = W.BusyZones
+	local hReload = BZ.HourByPlace()
+	eq(hReload["Thunder Bluff"], 2, "60-min counts survive /reload")
+
+	-- Advance past 60 minutes from original ask: bucket pruned
+	w:advance(2500)
+	eq(BZ.HourByPlace()["Thunder Bluff"], nil, "buckets older than 60 min are dropped")
+
+	-- Cap at 80 canonical places across the ring
+	BZ.Clear()
+	local places = W.PLACES or {}
+	local added = 0
+	for _, p in ipairs(places) do
+		if type(p) == "table" and type(p.name) == "string" and p.name ~= "" then
+			BZ.Heard("cap" .. added .. " test", p.name)
+			added = added + 1
+			if added >= 95 then break end
+		end
+	end
+	if added > 80 then
+		local hCap = BZ.HourByPlace()
+		local distinct = 0
+		for _ in pairs(hCap) do distinct = distinct + 1 end
+		ok(distinct <= 80, "capped at 80 canonical places (got " .. distinct .. ")")
+	end
+
+	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
+	T.clean(w)
+end)

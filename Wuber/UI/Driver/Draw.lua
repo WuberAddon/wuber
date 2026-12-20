@@ -1514,6 +1514,7 @@ local function hideSell(v)
 	if v.pioneerRace then v.pioneerRace:Hide() end
 	if DemandMod.hideLine then DemandMod.hideLine(v) end
 	if DemandMod.hideBusy then DemandMod.hideBusy(v) end
+	if D.HidePlacesPill then D.HidePlacesPill(v) end
 	if v.wanted then v.wanted:Hide() end
 	D.multiStation = false
 end
@@ -1651,20 +1652,26 @@ local function drawBusiness(v, y)
 	local isAdv = adv()
 	local helper = D.Role() == "helper"
 	local inCrew = helper or (type(D.CrewCount) == "function" and (N(D.CrewCount()) or 0) >= 1)
+	local showPlaces = type(DemandMod) == "table" and type(DemandMod.IsEligible) == "function" and DemandMod.IsEligible() == true
 	local showCrew = isAdv or inCrew
 	local showMessages = isAdv and not helper
 	local showBlocked = not helper and (isAdv or n > 0)
 	local showCustomers = isAdv
 	local showAdvert = not isAdv and not helper -- (playtest) Simple: one "My advert line" row instead of Messages
-	local key = (showCrew and "1" or "0") .. (showMessages and "1" or "0") .. (showBlocked and "1" or "0") .. (showCustomers and "1" or "0") .. (showAdvert and "1" or "0")
+	local key = (showPlaces and "1" or "0") .. (showCrew and "1" or "0") .. (showMessages and "1" or "0") .. (showBlocked and "1" or "0") .. (showCustomers and "1" or "0") .. (showAdvert and "1" or "0")
 	if v.linksFor ~= key then
 		v.linksFor = key
+		if links.places then links.places:SetShown(showPlaces) end
 		links.crew:SetShown(showCrew)
 		links.messages:SetShown(showMessages)
 		links.advert:SetShown(showAdvert)
 		links.blocked:SetShown(showBlocked)
 		links.earnings:SetShown(true)
 		links.customers:SetShown(showCustomers)
+	end
+	if showPlaces and links.places and type(links.places.SetValue) == "function" then
+		local psub = type(D.PlacesBusinessSub) == "function" and S(D.PlacesBusinessSub()) or ""
+		if links.places.valueText ~= psub then links.places:SetValue(psub) end
 	end
 	-- the page scrolls: what comes next simply follows, and the view's bottom edge may cut a row (the fade says more)
 	local lead = BUSINESS.head + (N(v.businessHead.gap) or 8)
@@ -2038,6 +2045,12 @@ local function drawConsole(v)
 		-- (2.6.0) the busy-zone hint: riders heard asking in the last 10 minutes, folded or unfolded
 		if DemandMod.drawBusy then y = DemandMod.drawBusy(v, y) end
 		y = drawQueue(v, y, t)
+		-- (2.9.2) compact "Places right now" pill strictly below active riders (Simple or Advanced, open or closed)
+		if wide then
+			if D.HidePlacesPill then D.HidePlacesPill(v) end
+		elseif D.DrawPlacesPill then
+			y = D.DrawPlacesPill(v, y)
+		end
 		if wide then
 			v.crewHead:Hide()
 			v.shards:Hide()
