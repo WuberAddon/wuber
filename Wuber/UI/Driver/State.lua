@@ -10,7 +10,7 @@
 --   D.RidersHelpedText, D.ShowWuberHourCard, D.CanShowWuberHourPop, D.WuberHourPopBlock, D.WuberHourPopCard, D.WuberHourPopShown, D.ShowWuberHourPop, D.HideWuberHourPop, D.CheckWuberHourPop
 -- Internals: CARD_GAP, Char, Crew, Dest, FOOT_H, HERO_H, IsOpen, IsPaused, IsWarlock, List, MAX_ROWS, N, PAD,
 --   PILL_H, Price, LivePrice, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_GAP_V, ROW_H, ROW_IN, RaidMode, RidersHere, S, SLOT_H, SLOT_W,
---   STRIP_H, TOP_FIXED, advertOn, call, dr, inCombat, money, now, safeScript, setShown, short,
+--   STRIP_H, TOP_FIXED, advertOn, call, dr, drawEpoch, inCombat, money, now, safeScript, setShown, short,
 --   toast
 -- Uses: (none)
 -- Later: UI.Kit (UI.MayOpen, UI.OtherCardUp, UI.ToastShowing, UI.InCinematic, rideActive), UI.WhatsNew (PlaceBeside)
@@ -829,6 +829,22 @@ local function paintWuberHourAdvertFlash(b, show)
 	end
 end
 
+local function paintAdvertPill(b, label, style, active, mutedText)
+	local ep = Mod.drawEpoch or 0
+	if b.wuberAdvertLabelEpoch ~= ep or not b.label or b.label.wuberText ~= label then
+		b.wuberAdvertLabelEpoch = ep
+		b:SetLabel(label)
+	end
+	local own = mutedText and "muted" or nil
+	if b.wuberAdvertLookEpoch ~= ep or b.style ~= style or (b.inactive == true) ~= (not active) or b.wuberAdvertOwn ~= own then
+		b.wuberAdvertLookEpoch = ep
+		b.wuberAdvertOwn = own
+		b:SetStyle(style)
+		b:SetActive(active)
+		if mutedText and b.label then b.label:SetTextColor(T.RGB("muted")) end
+	end
+end
+
 -- The Advertise pill: quiet when it may go (violet when a reminder says it's due), else muted
 -- with a countdown ("Advert 12m") or why not.
 function D.PaintAdvert(v, online)
@@ -836,9 +852,7 @@ function D.PaintAdvert(v, online)
 	if not b then return end
 	if not online then
 		b.wuberAdvertReady = false
-		b:SetLabel(W.L["Advertise"])
-		b:SetStyle("dark")
-		b:SetActive(false)
+		paintAdvertPill(b, W.L["Advertise"], "dark", false, false)
 		paintWuberHourAdvertFlash(b, false)
 		return
 	end
@@ -847,24 +861,21 @@ function D.PaintAdvert(v, online)
 	if ready then
 		-- quiet like its neighbours (round 7: gold is the big button's); a due reminder glows violet
 		local due = dr("AdvertDue") == true
-		b:SetLabel(due and W.L["Advertise!"] or W.L["Advertise"])
-		b:SetStyle(due and "violet" or "dark")
-		b:SetActive(true)
+		paintAdvertPill(b, due and W.L["Advertise!"] or W.L["Advertise"], due and "violet" or "dark", true, false)
 	else
+		local label
 		if why == "wait" then
 			local m = math.max(1, math.ceil((tonumber(wait) or 60) / 60))
-			b:SetLabel(W.Lf("Advert %dm", m))
+			label = W.Lf("Advert %dm", m)
 		elseif why == "combat" then
-			b:SetLabel(W.L["In combat"])
+			label = W.L["In combat"]
 		elseif why == "channel" then
-			b:SetLabel(W.L["No channel"])
+			label = W.L["No channel"]
 		else
-			b:SetLabel(W.L["Advertise"])
+			label = W.L["Advertise"]
 		end
-		b:SetStyle("dark")
 		-- paused for the crew: greyed (disabled), as Open is while closed with the crew short; its tip and a click say why
-		b:SetActive(why ~= "crew")
-		if why ~= "crew" then b.label:SetTextColor(T.RGB("muted")) end
+		paintAdvertPill(b, label, "dark", why ~= "crew", why ~= "crew")
 	end
 	paintWuberHourAdvertFlash(b, dr("WuberHourAdvertDue") == true)
 	if b.wuberAdvertReady ~= ready then
@@ -1587,6 +1598,7 @@ Mod.TOP_FIXED = TOP_FIXED
 Mod.advertOn = advertOn
 Mod.call = call
 Mod.dr = dr
+Mod.drawEpoch = 0
 Mod.inCombat = inCombat
 Mod.money = money
 Mod.now = now

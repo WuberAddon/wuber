@@ -81,7 +81,7 @@ function D.FuelGauge(parent, w, h, px)
 		self.w = tw
 		self.picShown = picture
 		if self.crystal then self.crystal:SetShown(picture) end
-		self.num:SetWidth(text == "" and 1 or math.ceil(textW(self.num) * 1.06) + 2)
+		self.num:SetWidth(self.textW)
 		self:SetWidth(tw)
 	end
 	-- g:SetCrystal(on): the soul shard picture as the gauge's label, a plain texture made on first use. It does not need
@@ -414,18 +414,47 @@ end
 
 -- The strip's widths follow its words: the word, the take on the right, the fare between.
 local function layStatus(v)
-	local m, combat = statusMeasures(v), inCombat()
+	local s, fs = v.status, v.fare.text
+	local ep, combat = StateMod.drawEpoch or 0, inCombat()
+	local wordText = s.word.wuberText or S(s.word:GetText()) or ""
+	local pio = s.pioneerShift or 0
+	local clockOn = v.clock ~= nil and (v.clock:IsShown() or (s.clockHid == true and (not v.wuberDrawn or v.wuberDrawn.clock ~= false)))
+	local clockW = clockOn and (N(v.clock:GetWidth()) or 40) or 0
+	local skipOn = v.skip ~= nil and v.skip:IsShown()
+	local skipText = skipOn and (v.skip.label.wuberText or S(v.skip.label:GetText()) or "") or ""
+	local fuelW = s.fuel and N(s.fuel.w) or 34
+	local ridesN = s.todayRides
+	local ridesText = s.rides.wuberText or S(s.rides:GetText()) or ""
+	local goldText = s.gold.wuberText or S(s.gold:GetText()) or ""
+	local fareOn = v.fare:IsShown()
+	local fareText = fareOn and (fs.wuberText or "") or ""
+	local k = v.statusCache
+	if v.statusPlan ~= nil and k and k.ep == ep and k.combat == combat and k.poppins == T.poppins
+		and k.wordText == wordText and k.pio == pio and k.clockOn == clockOn and k.clockW == clockW
+		and k.skipOn == skipOn and k.skipText == skipText and k.fuelW == fuelW
+		and k.ridesN == ridesN and k.ridesText == ridesText and k.goldText == goldText
+		and k.fareOn == fareOn and k.fareText == fareText then
+		return
+	end
+	local m = statusMeasures(v)
 	local plan = planStatus(m, v.statusPlan, combat)
 	placeStatus(v, m, plan)
 	-- the game's own answer: placed in row one and still cut at its smallest size (a client font drawn larger than measured, a
 	-- word that will not break): planned once more with that known, which gives it its own row out of a fight
-	local fs = v.fare.text
 	if m.fare and not plan.fareRow and not combat and T.poppins == false and (fs.wuberText or ""):find("[\128-\255]") and Try(fs, "IsTruncated") == true then
 		m.fare.cut = true
 		plan = planStatus(m, v.statusPlan, combat)
 		placeStatus(v, m, plan)
 	end
 	v.statusPlan = plan
+	if not k then
+		k = {}
+		v.statusCache = k
+	end
+	k.ep, k.combat, k.poppins, k.wordText, k.pio = ep, combat, T.poppins, wordText, pio
+	k.clockOn, k.clockW, k.skipOn, k.skipText, k.fuelW = clockOn, clockW, skipOn, skipText, fuelW
+	k.ridesN, k.ridesText, k.goldText = ridesN, s.rides.wuberText or S(s.rides:GetText()) or "", goldText
+	k.fareOn, k.fareText = fareOn, fareText
 end
 
 -- The hero card's fill (the author's pick "06 v2"): a filled portal-violet card, bright at the top
@@ -1718,10 +1747,15 @@ local function drawFirstShiftCard(v, y, ticks)
 		card.title:SetText(W.L["Your first shift"])
 		v.firstShift = card
 	end
-	card.title:SetText(W.L["Your first shift"])
-	T.Fit(card.title)
-	local titleH = math.max(16, math.ceil(N(T.Try(card.title, "GetStringHeight")) or 16))
-	local ly = 12 + titleH + 8
+	local title = W.L["Your first shift"]
+	local ep = StateMod.drawEpoch or 0
+	if card.wuberTitleEpoch ~= ep or card.title.wuberText ~= title then
+		card.wuberTitleEpoch = ep
+		card.title:SetText(title)
+		T.Fit(card.title)
+		card.wuberTitleH = math.max(16, math.ceil(N(T.Try(card.title, "GetStringHeight")) or 16))
+	end
+	local ly = 12 + (card.wuberTitleH or 16) + 8
 	ly = drawFirstShift(card, ticks, false, ly)
 	if card.wuberShiftH ~= ly + 8 then
 		card.wuberShiftH = ly + 8
