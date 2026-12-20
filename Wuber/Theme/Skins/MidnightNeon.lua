@@ -20,9 +20,9 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	particleKind = "sparks",
 	materialTex = "mat_midnight_neon",
 	materialLayers = {
-		{ tex = "layer_midnight_neon_1", dirU = 0.023,  dirV = 0.007,  scaleU = 1.00, scaleV = 1.00, alpha = 0.42, blend = "ADD" },
-		{ tex = "layer_midnight_neon_2", dirU = -0.029, dirV = -0.011, scaleU = 1.10, scaleV = 0.90, alpha = 0.34, blend = "ADD" },
-		{ tex = "layer_midnight_neon_3", dirU = 0.017,  dirV = 0.019,  scaleU = 0.85, scaleV = 1.15, alpha = 0.28, blend = "ADD" },
+		{ tex = "layer_midnight_neon_1", dirU = 0.069,  dirV = 0.021,  scaleU = 1.00, scaleV = 1.00, alpha = 0.42, blend = "ADD" },
+		{ tex = "layer_midnight_neon_2", dirU = -0.087, dirV = -0.033, scaleU = 1.10, scaleV = 0.90, alpha = 0.34, blend = "ADD" },
+		{ tex = "layer_midnight_neon_3", dirU = 0.051,  dirV = 0.057,  scaleU = 0.85, scaleV = 1.15, alpha = 0.28, blend = "ADD" },
 	},
 	frameTex = "frame_midnight_neon",
 	fxSheet = "fx_midnight_neon_sheet",

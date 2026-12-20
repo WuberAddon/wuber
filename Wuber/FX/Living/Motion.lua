@@ -2027,6 +2027,21 @@ local function materialAlphaScale(h)
 	return h.baseAlpha / ref
 end
 
+local function isLightSkinId(skinId)
+	local id = type(skinId) == "string" and skinId or activeSkinId()
+	if type(id) ~= "string" then return false end
+	local skins = T and T.Skins
+	if type(skins) == "table" and type(skins.Get) == "function" then
+		local ok, def = pcall(skins.Get, id)
+		if ok and type(def) == "table" then return def.isLight == true end
+	end
+	return id == "daylight_deluxe" or id == "daylight"
+end
+
+local function materialFrameAlpha(h)
+	return min(1, (h.isLight and 0.58 or 0.85) * materialAlphaScale(h))
+end
+
 local function materialStill(h)
 	local layers = h.layers
 	if not h.boundTex then
@@ -2039,7 +2054,14 @@ local function materialStill(h)
 		return
 	end
 	if h.hasLayers and layers and h.layerDefs then
-		h.tex:Hide()
+		if h.activeOn then
+			h.tex:SetTexCoord(0, 1, 0, 1)
+			safeSetRotation(h.tex, 0)
+			setA(h.tex, materialFrameAlpha(h))
+			h.tex:Show()
+		else
+			h.tex:Hide()
+		end
 		local defs = h.layerDefs
 		local aScale = materialAlphaScale(h)
 		for i = 1, LAYER_COUNT do
@@ -2069,7 +2091,10 @@ end
 
 local function showMaterialLayers(h)
 	if h.hasLayers and h.layers and h.layerDefs then
-		h.tex:Hide()
+		h.tex:SetTexCoord(0, 1, 0, 1)
+		safeSetRotation(h.tex, 0)
+		setA(h.tex, materialFrameAlpha(h))
+		h.tex:Show()
 		for i = 1, LAYER_COUNT do
 			local lt = h.layers[i]
 			if lt then lt:SetShown(h.layerDefs[i] ~= nil) end
@@ -2262,7 +2287,18 @@ local function bindMaterialLayers(h, layerDefs, texPath, opts, defBlend)
 	if layerDefs and h.layers then
 		h.layerDefs = layerDefs
 		h.hasLayers = true
-		h.tex:Hide()
+		-- (v3) The 2.9.0 framed mat_*.tga stays STILL on TOP (clamped, 0..1); ADD opens the dark middle, MOD keeps light bright.
+		local frameBlend = (opts and opts.blend) or (h.isLight and "MOD" or "ADD")
+		if h.boundTex ~= texPath or h.boundBlend ~= frameBlend or h.boundWrap ~= false then
+			safeSetTexture(h.tex, texPath, frameBlend)
+			h.boundTex = texPath
+			h.boundBlend = frameBlend
+			h.boundWrap = false
+		end
+		h.tex:SetTexCoord(0, 1, 0, 1)
+		safeSetRotation(h.tex, 0)
+		setVC(h.tex, 1, 1, 1, 1)
+		setA(h.tex, materialFrameAlpha(h))
 		for i = 1, LAYER_COUNT do
 			local lt, L = h.layers[i], layerDefs[i]
 			if lt and L and type(L.tex) == "string" and L.tex ~= "" then
@@ -2279,7 +2315,6 @@ local function bindMaterialLayers(h, layerDefs, texPath, opts, defBlend)
 				lt:Hide()
 			end
 		end
-		h.boundTex = texPath
 		return
 	end
 	h.layerDefs = nil
@@ -2289,9 +2324,12 @@ local function bindMaterialLayers(h, layerDefs, texPath, opts, defBlend)
 			if h.layers[i] then h.layers[i]:Hide() end
 		end
 	end
-	if h.boundTex ~= texPath then
-		safeSetTexture(h.tex, texPath, (opts and opts.blend) or defBlend, "REPEAT", "REPEAT")
+	local fbBlend = (opts and opts.blend) or defBlend
+	if h.boundTex ~= texPath or h.boundBlend ~= fbBlend or h.boundWrap ~= true then
+		safeSetTexture(h.tex, texPath, fbBlend, "REPEAT", "REPEAT")
 		h.boundTex = texPath
+		h.boundBlend = fbBlend
+		h.boundWrap = true
 	end
 end
 
@@ -2301,6 +2339,7 @@ function MaterialProto:SetSkin(skinId, opts)
 	local texPath, mode, defAlpha, defSpd, defBlend = resolveMaterialPreset(skinId)
 	local layerDefs = resolveMaterialLayers(skinId)
 	self.skinId = skinId or activeSkinId()
+	self.isLight = isLightSkinId(skinId)
 	self.mode = opts.mode or mode
 	self.defAlpha = defAlpha
 	self.baseAlpha = opts.alpha or self.alphaOverride or defAlpha
@@ -2308,6 +2347,8 @@ function MaterialProto:SetSkin(skinId, opts)
 	self.age = 0
 	if not texPath then
 		self.boundTex = nil
+		self.boundBlend = nil
+		self.boundWrap = nil
 		self.layerDefs = nil
 		self.hasLayers = false
 		self.tex:Hide()
@@ -2389,17 +2430,17 @@ function M.AttachMaterial(frame, opts)
 	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl) end
 	safeSetClips(holder)
 
-	local tex = holder:CreateTexture(nil, "BACKGROUND", nil, -4)
-	tex:SetAllPoints(holder)
-	tex:Hide()
-
 	local layers = {}
 	for i = 1, LAYER_COUNT do
-		local lt = holder:CreateTexture(nil, "BACKGROUND", nil, -7 + i)
+		local lt = holder:CreateTexture(nil, "BACKGROUND", nil, -8 + i) -- -7, -6, -5 strictly behind still frame
 		lt:SetAllPoints(holder)
 		lt:Hide()
 		layers[i] = lt
 	end
+
+	local tex = holder:CreateTexture(nil, "BACKGROUND", nil, -4)
+	tex:SetAllPoints(holder)
+	tex:Hide()
 
 	local texPath, mode, defAlpha, defSpd, defBlend = resolveMaterialPreset(opts.skin)
 	local layerDefs = resolveMaterialLayers(opts.skin)
@@ -2421,6 +2462,9 @@ function M.AttachMaterial(frame, opts)
 		layerBound = { nil, nil, nil },
 		layerBlend = { nil, nil, nil },
 		boundTex = nil,
+		boundBlend = nil,
+		boundWrap = nil,
+		isLight = isLightSkinId(opts.skin),
 		skinId = opts.skin or activeSkinId(),
 		skinLocked = (opts.skin ~= nil),
 		mode = opts.mode or mode,
@@ -3356,18 +3400,22 @@ local function makeSpot(sp)
 	local host = sp.host
 	local o = sp.opts
 	local layer, sub = "BACKGROUND", o.sub or 6
-	sp.tex = host:CreateTexture(nil, layer, nil, sub)
-	sp.tex:Hide()
-	sp.skip = { [sp.tex] = true }
+	local layerSub = max(-8, sub - 1) -- (v3) drifting layers strictly behind the still 2.9.0 frame
 	sp.layers = {}
 	sp.layerBound = { nil, nil, nil }
 	sp.layerBlend = { nil, nil, nil }
+	sp.skip = {}
 	for i = 1, LAYER_COUNT do
-		local lt = host:CreateTexture(nil, layer, nil, sub)
-		lt:SetAllPoints(sp.tex)
+		local lt = host:CreateTexture(nil, layer, nil, layerSub)
 		lt:Hide()
 		sp.layers[i] = lt
 		sp.skip[lt] = true
+	end
+	sp.tex = host:CreateTexture(nil, layer, nil, sub)
+	sp.tex:Hide()
+	sp.skip[sp.tex] = true
+	for i = 1, LAYER_COUNT do
+		sp.layers[i]:SetAllPoints(sp.tex)
 	end
 	sp.pockets = {}
 	sp.pocketTwins = {} -- (2.9.1) frame f + 1 over each pocket, crossfaded (see crossfadeAlphas)
@@ -3486,6 +3534,15 @@ paintSpots = function(h)
 			local tex, o = sp.tex, sp.opts
 			local layerDefs = type(def.materialLayers) == "table" and #def.materialLayers > 0 and def.materialLayers or nil
 			local st = o.strip
+			-- (v3) Always keep the 2.9.0 framed mat_*.tga STILL on TOP (clamped, 0..1); ADD on dark, MOD on light.
+			local path = SKIN_DIR .. (def.materialTex or "mat_arcane_plasma")
+			if sp.boundTex ~= path or sp.light ~= light then
+				safeSetTexture(tex, path, light and "MOD" or "ADD")
+				sp.boundTex, sp.light = path, light
+			end
+			if st then tex:SetTexCoord(0, 1, st, 1) else tex:SetTexCoord(0, 1, 0, 1) end
+			setVC(tex, 1, 1, 1, 1)
+			setA(tex, light and (o.lightAlpha or 0.58) or (o.alpha or 0.85))
 			if layerDefs and sp.layers then
 				sp.hasLayers = true
 				sp.layerDefs = layerDefs
@@ -3495,7 +3552,7 @@ paintSpots = function(h)
 					local lt, L = sp.layers[k], layerDefs[k]
 					if lt and L and type(L.tex) == "string" and L.tex ~= "" then
 						local lpath = L.tex:find("\\") and L.tex or (SKIN_DIR .. L.tex)
-						local lblend = L.blend or (light and "BLEND" or "ADD")
+						local lblend = L.blend or (light and "MOD" or "ADD")
 						if sp.layerBound[k] ~= lpath or sp.layerBlend[k] ~= lblend then
 							safeSetTexture(lt, lpath, lblend, "REPEAT", "REPEAT")
 							sp.layerBound[k], sp.layerBlend[k] = lpath, lblend
@@ -3516,14 +3573,6 @@ paintSpots = function(h)
 						if sp.layers[k] then sp.layers[k]:Hide() end
 					end
 				end
-				local path = SKIN_DIR .. (def.materialTex or "mat_arcane_plasma")
-				if sp.boundTex ~= path or sp.light ~= light then
-					safeSetTexture(tex, path, light and "MOD" or "ADD")
-					sp.boundTex, sp.light = path, light
-				end
-				if st then tex:SetTexCoord(0, 1, st, 1) else tex:SetTexCoord(0, 1, 0, 1) end
-				setVC(tex, 1, 1, 1, 1)
-				setA(tex, light and (o.lightAlpha or 0.72) or (o.alpha or 0.92))
 			end
 			local fx = type(def.fxSheet) == "string" and def.fxSheet ~= "" and (SKIN_DIR .. def.fxSheet) or nil
 			sp.pocketA = light and 0.60 or 0.80
@@ -3540,13 +3589,11 @@ paintSpots = function(h)
 				setA(q, 0)
 			end
 			layoutSpot(sp)
+			tex:SetShown(sp.bandOk == true)
 			if sp.hasLayers and sp.layers then
-				tex:Hide()
 				for k = 1, LAYER_COUNT do
 					if sp.layers[k] then sp.layers[k]:SetShown(sp.bandOk == true and sp.layerDefs[k] ~= nil) end
 				end
-			else
-				tex:SetShown(sp.bandOk == true)
 			end
 			for i, p in ipairs(sp.pockets) do
 				p:SetShown(fx ~= nil and sp.bandOk == true)
@@ -3668,13 +3715,11 @@ paintPockets = function(h, t)
 			local sp = spotList[i]
 			if sp.tex and sp.opts.band and isVisible(sp.host) then
 				layoutSpot(sp)
+				sp.tex:SetShown(sp.bandOk == true)
 				if sp.hasLayers and sp.layers then
-					sp.tex:Hide()
 					for k = 1, LAYER_COUNT do
 						if sp.layers[k] then sp.layers[k]:SetShown(sp.bandOk == true and sp.layerDefs and sp.layerDefs[k] ~= nil) end
 					end
-				else
-					sp.tex:SetShown(sp.bandOk == true)
 				end
 				for j, p in ipairs(sp.pockets) do
 					p:SetShown(p.boundTex ~= nil and sp.bandOk == true)
