@@ -519,7 +519,8 @@ local function placesCardRow(parent, w)
 	r:EnableMouse(true)
 	T.Tip(r, function() return r.e and W.PlaceLabel(r.e.place) or W.L["Places right now"] end, function()
 		local line = r.e and (P.subText(r.e, false) .. "\n") or ""
-		return line .. W.L["Open and busy summon drivers Wuber hears right now, plus riders waiting in their lines and asks heard in the last hour. Prices are what other open drivers list — your price is always yours."]
+		local Tip = line .. W.L["Open and busy summon drivers Wuber hears right now, plus riders waiting in their lines and asks heard in the last hour. Prices are what other open drivers list — your price is always yours."]
+		return Tip
 	end)
 	function r.Set(self, e, at)
 		self.e = e
@@ -694,7 +695,8 @@ local function placesScreenRow(parent, w, onGoThere)
 	r:EnableMouse(true)
 	T.Tip(r, function() return r.e and W.PlaceLabel(r.e.place) or W.L["Places right now"] end, function()
 		local line = r.e and (P.subText(r.e, false) .. "\n") or ""
-		return line .. W.L["Open and busy summon drivers Wuber hears right now, plus riders waiting in their lines and asks heard in the last hour. Prices are what other open drivers list — your price is always yours."]
+		local Tip = line .. W.L["Open and busy summon drivers Wuber hears right now, plus riders waiting in their lines and asks heard in the last hour. Prices are what other open drivers list — your price is always yours."]
+		return Tip
 	end)
 	function r.Set(self, e, at)
 		self.e = e
@@ -816,7 +818,7 @@ D.screens.places = function(parent)
 
 		if #list == 0 then
 			local msg = (s.sort == "nodriver" and #all > 0)
-				and W.L["Every active place has a driver right now."]
+				and W.L["Every active place has a driver right now."] -- Para
 				or W.L["No busy places heard in the last hour. Leave Wuber open while you play and active spots will show here."]
 			s.empty:SetText(msg)
 			s.empty:ClearAllPoints()

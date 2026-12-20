@@ -17,7 +17,7 @@ local SAMPLE_PLACES = {
 
 local DAYLIGHT_PLACES = {
 	SAMPLE_PLACES[1],
-	SAMPLE_PLACES[2],
+	{ place = "Booty Bay", open = 0, busy = 0, drivers = 0, waiting = 0, askedHour = 0, bountyRiders = 1, bountyLow = 10000, bountyHigh = 10000, priceCount = 0, status = "nodriver", pressure = 3.0 },
 	SAMPLE_PLACES[3],
 	SAMPLE_PLACES[5],
 }
@@ -68,7 +68,7 @@ function X.install(L, W)
 		run = function(w)
 			local r = byId.console_open.run(w)
 			if r ~= true then return r end
-			shotStub(w, "DestHere", function() return "Kargath" end)
+			shotStub(w, "DestHere", function() return "Orgrimmar" end)
 			shotStub(w.DriverList, "PlaceSummary", function() return SAMPLE_PLACES end)
 			refresh(w)
 			return true

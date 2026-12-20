@@ -3319,7 +3319,6 @@ L["Nobody is asking for a place right now."] = "现在没有人在询问地点�
 L["Places nobody summons to right now"] = "现在没人召唤到的地点"
 L["Wanted nearby"] = "附近的悬赏"
 L["a wish, not a payment"] = "是心愿，不是付款"
-L["Riders pinned bounties for these places: nobody summons there right now. They still pay your fare; Wuber never moves gold."] = "乘客为这些地点发布了悬赏：现在没有人召唤到那里。他们仍会支付你的车费；Wuber从不转移金币。"
 L["%d rider looking for a ride"] = "%d位乘客在找行程"
 L["%d riders looking for a ride"] = "%d位乘客在找行程"
 L["%d of them to %s"] = "其中%d位去%s"

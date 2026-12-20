@@ -3333,7 +3333,6 @@ L["Nobody is asking for a place right now."] = "Сейчас никто не п�
 L["Places nobody summons to right now"] = "Места, куда сейчас никто не призывает"
 L["Wanted nearby"] = "Разыскивается рядом"
 L["a wish, not a payment"] = "пожелание, а не оплата"
-L["Riders pinned bounties for these places: nobody summons there right now. They still pay your fare; Wuber never moves gold."] = "Пассажиры отметили награды за эти места: туда сейчас никто не призывает. Они всё равно платят ваш тариф; Wuber никогда не передаёт золото."
 L["%d rider looking for a ride"] = "%d пассажир ищет поездку"
 L["%d riders looking for a ride"] = "%d пассажиров ищут поездку"
 L["%d of them to %s"] = "%d из них в %s"

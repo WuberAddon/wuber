@@ -941,7 +941,7 @@ end
 -- Places · Crew · Messages · Blocked (N) · Earnings · Customers (round 13, I20: Settings is the top bar's
 -- gear only; 2.9.2: Places row for Warlock drivers in Simple + Advanced)
 local LINKS = W.LWords(function() return {
-	{ "places", W.L["Places"], W.L["Where riders are waiting or asking right now, how many drivers are open, and going prices."], "ms_pin" },
+	{ "places", W.L["Places"], W.L["Where riders are waiting or asking right now, how many drivers are open, and going prices."], "ms_pin" }, -- row
 	{ "crew", W.L["Crew"], W.L["Who summons and clicks with you. Add friends or your own other characters."], "summon" },
 	{ "messages", W.L["Messages"], W.L["What Wuber whispers to riders (greeting, price, thanks...). Change any of them."], "chat" },
 	-- (playtest) Simple mode: ONE row for the advert line (the rest of Messages stays Advanced); it opens Messages on the advert

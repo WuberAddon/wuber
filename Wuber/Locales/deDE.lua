@@ -3320,7 +3320,6 @@ L["Nobody is asking for a place right now."] = "Gerade fragt niemand nach einem 
 L["Places nobody summons to right now"] = "Orte, zu denen gerade niemand beschwört"
 L["Wanted nearby"] = "Gesucht in der Nähe"
 L["a wish, not a payment"] = "ein Wunsch, keine Zahlung"
-L["Riders pinned bounties for these places: nobody summons there right now. They still pay your fare; Wuber never moves gold."] = "Fahrgäste haben Kopfgelder für diese Orte angeheftet: Dorthin beschwört gerade niemand. Sie zahlen weiterhin deinen Fahrpreis; Wuber bewegt nie Gold."
 L["%d rider looking for a ride"] = "%d Fahrgast sucht eine Fahrt"
 L["%d riders looking for a ride"] = "%d Fahrgäste suchen eine Fahrt"
 L["%d of them to %s"] = "%d davon nach %s"
