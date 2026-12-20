@@ -8,7 +8,7 @@
 --   field 2), Net.BusyZones (W.BusyZones.Heard: a Q from a rider), Net.Channels (heard: a message on one of our names;
 --   notice: a kick or a ban of this character, or a password set on a name she is in, is a lock)
 -- Events: listens On CHAT_MSG_ADDON, On CHAT_MSG_WHISPER, On CHAT_MSG_CHANNEL_NOTICE, On
---   CHAT_MSG_CHANNEL_NOTICE_USER (a password on the channel), On CHANNEL_UI_UPDATE, On ZONE_CHANGED_NEW_AREA, On (loop over several events), login; fires COMMUNITY, DRIVERS
+--   CHAT_MSG_CHANNEL_NOTICE_USER (a password on the channel), On CHANNEL_UI_UPDATE, On ZONE_CHANGED_NEW_AREA, On (loop over several events), login; fires COMMUNITY, DRIVERS, WUBER_HOUR_CHANGED
 -- Standalone: no
 -- Test: tests/net/inbox_test.lua
 -- From: Net.lua 4479-4664 (Wuber 2.2.1)
@@ -344,9 +344,26 @@ end
 -- Start-up and the clock
 ---------------------------------------------------------------------------
 
+-- (2.9.1) WUBER HOUR window watcher (nil -> "pre" -> "active" -> nil) on the existing 1 s net tick.
+-- Fires WUBER_HOUR_CHANGED only on transitions so every surface and driver beacon/CFG refreshes within one tick.
+local whWinSeen, whWinLast = false, nil
+local function watchWuberHour()
+	if type(W.WuberHourWindow) ~= "function" then return end
+	local cur = W.WuberHourWindow()
+	if not whWinSeen then
+		whWinSeen, whWinLast = true, cur
+		return
+	end
+	if cur == whWinLast then return end
+	local old = whWinLast
+	whWinLast = cur
+	W.Fire("WUBER_HOUR_CHANGED", old, cur)
+end
+
 local ticks = 0
 local function tick()
 	ticks = ticks + 1
+	W.Safe("wuber hour", watchWuberHour)
 	W.Safe("beacon", tickBeacon)
 	W.Safe("report", W.NetSample)
 	W.Safe("ride", W.CheckRide)
@@ -400,5 +417,6 @@ W.OnLogin(function()
 	end
 	W.Every(10, function() W.CheckChannel(true) end) -- joins are still at most one per 10 s
 	comm.startAt = now() + CX.START -- the community after WuberNet (see "The Wuber community")
+	if type(W.WuberHourWindow) == "function" then whWinSeen, whWinLast = true, W.WuberHourWindow() end
 	W.Every(1, tick)
 end)

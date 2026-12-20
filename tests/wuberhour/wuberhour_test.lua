@@ -1131,6 +1131,314 @@ test("wuberhour popup: every label has text, font, and >= 4.5:1 contrast across 
 	T.clean(w)
 end)
 
+-- (2.9.1 Part D) Auto-refresh across 16:15 / 16:20 / 17:20 window transitions (no manual refresh)
+test("wuberhour: auto-refresh across 16:15, 16:20, 17:20 updates Drive console, Mini console, advert flash, nudge, beacon, grouped CFG, and rider Home list within 1 tick", function()
+	local w = T.newWorld()
+	local srv1614 = 1797783240 -- 16:14 UTC
+	local srv1615 = 1797783300 -- 16:15 UTC
+	local srv1620 = 1797783600 -- 16:20 UTC
+	local srv1621 = 1797783660 -- 16:21 UTC
+	local srv1720 = 1797787200 -- 17:20 UTC
+
+	local d = makeDriver(w, "Auto Lock", { price = 10000, dest = "Undercity" })
+	local cheap = makeDriver(w, "Cheap Lock", { price = 5000, dest = "Undercity" })
+	local r = makeRider(w, "Watch Rider")
+	local W, DR, D = d.W, d.W.Drive, d.W.Driver
+
+	-- Separate grouped captain for grouped CFG resend proof (keeps Auto Lock solo/open for rider list re-sort)
+	local wCfg = T.newWorld()
+	local cap = makeDriver(wCfg, "Cfg Cap", { price = 10000, dest = "Undercity" })
+	local hlp = T.rider(wCfg, "Cfg Helper")
+	cap.W.Drive.WuberHourSetAuto(true)
+	wCfg:group({ "Cfg Cap", "Cfg Helper" })
+	T.settle(wCfg)
+
+	local function setAllClocks(h, m, srv)
+		setRealmClock(d, h, m, srv, srv)
+		setRealmClock(cheap, h, m, srv, srv)
+		setRealmClock(r, h, m, srv, srv)
+		setRealmClock(cap, h, m, srv, srv)
+		setRealmClock(hlp, h, m, srv, srv)
+	end
+	setAllClocks(16, 14, srv1614)
+
+	W.db.coach = true
+	W.Char().frontDoor = true
+	W.Char().wizard = true
+	W.Char().wuberHourAdvertDay = 0
+	r.W.db.coach = true
+	r.W.Char().frontDoor = true
+	DR.WuberHourSetAuto(true)
+
+	-- Show Drive console, floating Mini console, and rider Home screen
+	W.UI.Toggle(true)
+	w:advance(0.5)
+	W.UI.SelectTab("Drive")
+	DR.Button = DR.Button or {}
+	DR.Button.Floating = function() return true end
+	DR.button = DR.button or d.env.WuberDriveButton
+	if DR.button then T.H.state[DR.button].shown = true end
+	D.UpdateMini()
+	r.W.UI.Toggle(true)
+	r.W.UI.Show("home")
+
+	-- Settle past initial 5s BEACON_GAP
+	w:advance(7)
+	wCfg:advance(7)
+
+	local v = D.ui and D.ui.console
+	local mini = W.UI.drive and W.UI.drive.mini
+	ok(v ~= nil and v.fare ~= nil and v.advert ~= nil, "driver console built")
+	ok(mini ~= nil and mini:IsShown() and mini.openHeader ~= nil, "floating mini console shown with openHeader")
+	ok((v.fare.text:GetText() or ""):find("1g", 1, true) ~= nil, "16:14 Drive fare starts at 1g")
+	eq((v.fare.text:GetText() or ""):find("WUBER HOUR", 1, true) ~= nil, false, "16:14 no WUBER HOUR tag")
+	eq(v.advert.whFlash and v.advert.whFlash:IsShown() or false, false, "16:14 no gold Advertise flash")
+	ok((mini.openHeader.title:GetText() or ""):find("1g", 1, true) ~= nil, "16:14 mini openHeader starts at 1g")
+	eq(r.W.UI.Drivers()[1].name, "Cheap Lock", "16:14 cheaper normal driver ranks first")
+
+	-- Spy on WUBER_HOUR_CHANGED, 4:20 DRIVE_ALERT nudges, D beacons, and grouped CFG sends
+	local events, nudges, beacons, cfgs = {}, {}, {}, {}
+	W.Listen("WUBER_HOUR_CHANGED", function(old, new) events[#events + 1] = { old = old, new = new } end)
+	W.Listen("DRIVE_ALERT", function(text, kind)
+		if kind == "advert" and type(text) == "string" and text:find("WUBER HOUR", 1, true) then
+			nudges[#nudges + 1] = text
+		end
+	end)
+	local origSendChannel = W.SendChannel
+	W.SendChannel = function(kind, ...)
+		if kind == "D" then beacons[#beacons + 1] = { ... } end
+		return origSendChannel(kind, ...)
+	end
+	local origCapSend = cap.W.Drive.Send
+	cap.W.Drive.Send = function(kind, ...)
+		if kind == "CFG" then cfgs[#cfgs + 1] = { ... } end
+		return origCapSend(kind, ...)
+	end
+
+	-- 1) Cross 16:15 (nil -> "pre"): 1 tick, no manual refresh
+	setAllClocks(16, 15, srv1615)
+	w:advance(1)
+	wCfg:advance(1)
+	eq(#events, 1, "16:15 fires WUBER_HOUR_CHANGED once")
+	eq(events[1].old, nil, "16:15 old is nil")
+	eq(events[1].new, "pre", "16:15 new is 'pre'")
+	eq(#beacons, 0, "16:15 sends 0 beacons")
+	eq(#cfgs, 0, "16:15 sends 0 CFGs")
+	w:advance(5)
+	wCfg:advance(5)
+	eq(#events, 1, "no duplicate WUBER_HOUR_CHANGED during pre")
+	eq(#beacons, 0, "still 0 beacons during pre")
+
+	-- 2) Cross 16:20 ("pre" -> "active"): 1 tick, no manual refresh
+	setAllClocks(16, 20, srv1620)
+	w:advance(1)
+	wCfg:advance(1)
+	eq(#events, 2, "16:20 fires WUBER_HOUR_CHANGED once")
+	eq(events[2].old, "pre", "16:20 old is 'pre'")
+	eq(events[2].new, "active", "16:20 new is 'active'")
+	local txtOn = v.fare.text:GetText() or ""
+	ok(txtOn:find("67s", 1, true) ~= nil, "16:20 Drive fare auto-updates to 67s within 1 tick: " .. txtOn)
+	ok(txtOn:find("WUBER HOUR", 1, true) ~= nil, "16:20 Drive fare auto-shows WUBER HOUR tag: " .. txtOn)
+	ok(v.openHeader and v.openHeader.title and (v.openHeader.title:GetText() or ""):find("67s", 1, true) ~= nil, "16:20 Drive openHeader auto-updates to 67s within 1 tick")
+	ok((mini.openHeader.title:GetText() or ""):find("67s", 1, true) ~= nil, "16:20 Mini console openHeader auto-updates to 67s within 1 tick")
+	ok(v.advert.whFlash ~= nil and v.advert.whFlash:IsShown(), "16:20 Advertise gold flash auto-starts within 1 tick")
+	ok(v.advert.whFlashAg ~= nil and v.advert.whFlashAg:IsPlaying() == true, "16:20 Advertise gold flash animating")
+	eq(#nudges, 1, "16:20 fires 4:20 toast nudge once within 1 tick")
+	eq(#beacons, 1, "16:20 resends beacon exactly once")
+	eq(tostring(beacons[1][5]), "6700", "16:20 beacon price is 6700")
+	eq(beacons[1][33], "1", "16:20 beacon field 33 is '1'")
+	eq(#cfgs, 1, "16:20 grouped captain resends CFG exactly once")
+	eq(cfgs[1][2], 10000, "16:20 CFG field 2 keeps base 10000")
+	eq(cfgs[1][17], "1", "16:20 CFG field 17 is '1'")
+
+	-- Steady state (+10s at 16:21): 0 extra events/beacons/CFGs, and rider Home list + row auto-updated
+	setAllClocks(16, 21, srv1621)
+	w:advance(10)
+	wCfg:advance(10)
+	eq(#events, 2, "16:21 steady ticks fire 0 extra WUBER_HOUR_CHANGED")
+	eq(#beacons, 1, "16:21 steady ticks send 0 extra beacons (channel budget respected)")
+	eq(#cfgs, 1, "16:21 steady ticks send 0 extra CFGs")
+	local listOn = r.W.UI.Drivers()
+	eq(listOn[1].name, "Auto Lock", "16:20 rider list auto-sorts Auto Lock #1 above Cheap Lock")
+	eq(listOn[1].price, 6700, "16:20 rider sees 6700 price")
+	eq(listOn[1].wuberHour, true, "16:20 rider sees wuberHour=true")
+	local rCards = r.W.Mod("UI.Kit").ui and r.W.Mod("UI.Kit").ui.cards
+	local autoCard = rCards and rCards[d.W.myKey]
+	ok(autoCard ~= nil and autoCard.whChip ~= nil and autoCard.whChip:IsShown(), "16:20 rider Home row shows WUBER HOUR chip automatically")
+	ok(autoCard.price and (autoCard.price:GetText() or ""):find("67s", 1, true) ~= nil, "16:20 rider Home row shows 67s automatically")
+
+	-- 3) Cross 17:20 ("active" -> nil): 1 tick, no manual refresh
+	setAllClocks(17, 20, srv1720)
+	w:advance(1)
+	wCfg:advance(1)
+	eq(#events, 3, "17:20 fires WUBER_HOUR_CHANGED once")
+	eq(events[3].old, "active", "17:20 old is 'active'")
+	eq(events[3].new, nil, "17:20 new is nil")
+	local txtOff = v.fare.text:GetText() or ""
+	ok(txtOff:find("1g", 1, true) ~= nil, "17:20 Drive fare auto-reverts to 1g within 1 tick: " .. txtOff)
+	eq(txtOff:find("WUBER HOUR", 1, true) ~= nil, false, "17:20 Drive fare removes WUBER HOUR tag within 1 tick")
+	ok((v.openHeader.title:GetText() or ""):find("1g", 1, true) ~= nil, "17:20 Drive openHeader auto-reverts to 1g")
+	ok((mini.openHeader.title:GetText() or ""):find("1g", 1, true) ~= nil, "17:20 Mini console openHeader auto-reverts to 1g within 1 tick")
+	eq(v.advert.whFlash:IsShown(), false, "17:20 Advertise gold flash auto-stops within 1 tick")
+	eq(#beacons, 2, "17:20 resends beacon exactly once")
+	eq(tostring(beacons[2][5]), "10000", "17:20 beacon price restored to 10000")
+	eq(beacons[2][33], nil, "17:20 beacon field 33 omitted")
+	eq(#cfgs, 2, "17:20 grouped captain resends CFG exactly once")
+	eq(cfgs[2][17], nil, "17:20 CFG field 17 omitted")
+
+	-- Steady state (+6s): no duplicates and rider Home list + row auto-reverted
+	w:advance(6)
+	wCfg:advance(6)
+	eq(#beacons, 2, "17:20 no duplicate beacon over next 6s")
+	eq(#cfgs, 2, "17:20 no duplicate CFG over next 6s")
+	eq(r.W.UI.Drivers()[1].name, "Cheap Lock", "17:20 rider list auto-reverts Cheap Lock to #1")
+	local autoCardOff = rCards and rCards[d.W.myKey]
+	ok(autoCardOff ~= nil and (not autoCardOff.whChip or not autoCardOff.whChip:IsShown()), "17:20 rider Home row hides WUBER HOUR chip automatically")
+	ok(autoCardOff.price and (autoCardOff.price:GetText() or ""):find("1g", 1, true) ~= nil, "17:20 rider Home row restores 1g automatically")
+
+	W.SendChannel = origSendChannel
+	cap.W.Drive.Send = origCapSend
+	T.clean(wCfg)
+	T.clean(w)
+end)
+
+test("wuberhour: undecided driver shows 4:15 card at 16:15 and hides at 17:20; undecided and raid-mode drivers send 0 beacons and 0 CFGs", function()
+	local w = T.newWorld()
+	local srv1614 = 1797783240
+	local srv1615 = 1797783300
+	local srv1620 = 1797783600
+	local srv1720 = 1797787200
+
+	local dc = makeDriver(w, "Card Driver", { price = 10000, dest = "Undercity" })
+	dc.W.db.coach = true
+	dc.W.Char().frontDoor = true
+	dc.W.Char().wizard = true
+	dc.W.Char().wuberHourAuto = false
+	dc.W.Char().wuberHourJoinDay = 0
+	dc.W.Char().wuberHourSkipDay = 0
+	setRealmClock(dc, 16, 14, srv1614, srv1614)
+	dc.W.UI.Toggle(true)
+	w:advance(0.5)
+	dc.W.UI.SelectTab("Drive")
+	w:advance(6)
+
+	-- Raid-mode driver in a separate world (even with auto-join enabled) must never sync CFG/beacon
+	local wRaid = T.newWorld()
+	local dr = makeDriver(wRaid, "Raid Driver", { price = 10000, dest = "Undercity" })
+	local rh = T.rider(wRaid, "Raid Helper")
+	dr.W.Drive.WuberHourSetAuto(true)
+	dr.W.Drive.SetMode("raid")
+	wRaid:group({ "Raid Driver", "Raid Helper" })
+	T.settle(wRaid)
+	setRealmClock(dr, 16, 14, srv1614, srv1614)
+	setRealmClock(rh, 16, 14, srv1614, srv1614)
+	wRaid:advance(6)
+
+	local vc = dc.W.Driver.ui and dc.W.Driver.ui.console
+	ok(vc ~= nil, "undecided driver console built")
+	eq(vc.wuberHourCard and vc.wuberHourCard:IsShown() or false, false, "16:14 card hidden")
+
+	local cardBeacons, cardCfgs, raidBeacons, raidCfgs = 0, 0, 0, 0
+	local origCardChan, origCardSend = dc.W.SendChannel, dc.W.Drive.Send
+	dc.W.SendChannel = function(kind, ...) if kind == "D" then cardBeacons = cardBeacons + 1 end return origCardChan(kind, ...) end
+	dc.W.Drive.Send = function(kind, ...) if kind == "CFG" then cardCfgs = cardCfgs + 1 end return origCardSend(kind, ...) end
+	local origRaidChan, origRaidSend = dr.W.SendChannel, dr.W.Drive.Send
+	dr.W.SendChannel = function(kind, ...) if kind == "D" then raidBeacons = raidBeacons + 1 end return origRaidChan(kind, ...) end
+	dr.W.Drive.Send = function(kind, ...) if kind == "CFG" then raidCfgs = raidCfgs + 1 end return origRaidSend(kind, ...) end
+
+	-- 16:15: card auto-shows within 1 tick; 0 beacons/CFGs on both
+	setRealmClock(dc, 16, 15, srv1615, srv1615)
+	setRealmClock(dr, 16, 15, srv1615, srv1615)
+	setRealmClock(rh, 16, 15, srv1615, srv1615)
+	w:advance(1)
+	wRaid:advance(1)
+	ok(vc.wuberHourCard ~= nil and vc.wuberHourCard:IsShown(), "16:15 card auto-shows within 1 tick")
+	eq(cardBeacons, 0, "16:15 undecided sends 0 beacons")
+	eq(cardCfgs, 0, "16:15 undecided sends 0 CFGs")
+	eq(raidBeacons, 0, "16:15 raid driver sends 0 beacons")
+	eq(raidCfgs, 0, "16:15 raid driver sends 0 CFGs")
+
+	-- 16:20: card stays shown; 0 beacons/CFGs on both
+	setRealmClock(dc, 16, 20, srv1620, srv1620)
+	setRealmClock(dr, 16, 20, srv1620, srv1620)
+	setRealmClock(rh, 16, 20, srv1620, srv1620)
+	w:advance(1)
+	wRaid:advance(1)
+	ok(vc.wuberHourCard:IsShown(), "16:20 card stays shown for undecided driver")
+	eq(cardBeacons, 0, "16:20 undecided sends 0 beacons")
+	eq(cardCfgs, 0, "16:20 undecided sends 0 CFGs")
+	eq(raidBeacons, 0, "16:20 raid driver sends 0 beacons")
+	eq(raidCfgs, 0, "16:20 raid driver sends 0 CFGs")
+
+	-- 17:20: card auto-hides within 1 tick; 0 beacons/CFGs on both
+	setRealmClock(dc, 17, 20, srv1720, srv1720)
+	setRealmClock(dr, 17, 20, srv1720, srv1720)
+	setRealmClock(rh, 17, 20, srv1720, srv1720)
+	w:advance(1)
+	wRaid:advance(1)
+	eq(vc.wuberHourCard:IsShown(), false, "17:20 card auto-hides within 1 tick")
+	eq(cardBeacons, 0, "17:20 undecided sends 0 beacons")
+	eq(cardCfgs, 0, "17:20 undecided sends 0 CFGs")
+	eq(raidBeacons, 0, "17:20 raid driver sends 0 beacons")
+	eq(raidCfgs, 0, "17:20 raid driver sends 0 CFGs")
+
+	dc.W.SendChannel, dc.W.Drive.Send = origCardChan, origCardSend
+	dr.W.SendChannel, dr.W.Drive.Send = origRaidChan, origRaidSend
+	T.clean(wRaid)
+	T.clean(w)
+end)
+
+test("wuberhour: rider BALLER button flash auto-updates across 16:20 and 17:20 within 1 tick without manual refresh", function()
+	local w = T.newWorld()
+	local r = makeRider(w, "Baller Auto")
+	local W = r.W
+	local srv1619 = 1797783540 -- 16:19 UTC
+	setRealmClock(r, 16, 19, srv1619, srv1619)
+	w:advance(2)
+
+	W.db.coach = true
+	W.Char().frontDoor = true
+	W.db.reduceMotion = false
+	W.ride = {
+		id = "whAutoB1", driver = "Lock", addr = "Lock", driverKey = "lock",
+		service = "Lock", dest = "Undercity", price = 6700, state = "arrived",
+		wuberHour = true, at = W.Now() - 20, acceptedAt = W.Now() - 15, arrivedAt = srv1619,
+	}
+	W.Fire("RIDE", W.ride)
+	W.UI.Toggle(true)
+	W.UI.Show("found")
+	W.UI.Refresh(true)
+	w:advance(0.5)
+
+	local s = W.Mod("UI.Kit").ui and W.Mod("UI.Kit").ui.screens and W.Mod("UI.Kit").ui.screens.found
+	local bBtn = s and s.ballerBtn
+	ok(bBtn ~= nil and bBtn:IsShown(), "ballerBtn shown")
+	eq(bBtn.whFlash and bBtn.whFlash:IsShown() or false, false, "16:19 BALLER flash off")
+
+	local whEvents = {}
+	W.Listen("WUBER_HOUR_CHANGED", function(o, n) whEvents[#whEvents + 1] = { old = o, new = n } end)
+
+	-- Cross 16:20: 1 tick, no manual refresh
+	setRealmClock(r, 16, 20, srv1619 + 60, srv1619 + 60)
+	w:advance(1)
+	eq(#whEvents, 1, "16:20 fired WUBER_HOUR_CHANGED on rider")
+	ok(bBtn.whFlash ~= nil and bBtn.whFlash:IsShown(), "16:20 BALLER flash auto-shown within 1 tick")
+	ok(bBtn.whFlashAg ~= nil and bBtn.whFlashAg:IsPlaying() == true, "16:20 BALLER flash animating")
+	eq(bBtn.whOld:GetText(), "5g", "old price 5g")
+	eq(bBtn.whNew:GetText(), "2g 50s", "new price 2g 50s")
+
+	-- Cross 17:20: 1 tick, no manual refresh; locked half-price strikethrough remains
+	W.ride.arrivedAt = srv1619 + 3600
+	setRealmClock(r, 17, 20, srv1619 + 3660, srv1619 + 3660)
+	w:advance(1)
+	eq(#whEvents, 2, "17:20 fired WUBER_HOUR_CHANGED on rider")
+	eq(bBtn.whFlash:IsShown(), false, "17:20 BALLER flash auto-stopped within 1 tick")
+	eq(bBtn.whFlashAg:IsPlaying() == true, false, "17:20 BALLER flash animation stopped")
+	ok(bBtn.whOld:IsShown() and bBtn.whStrike:IsShown() and bBtn.whNew:IsShown(), "locked ride keeps half-price strikethrough after 17:20")
+
+	T.clean(w)
+end)
+
 test("wuberhour popup: all 9 locales define and translate all popup strings", function()
 	local locales = { "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }
 	local keys = {
@@ -1151,4 +1459,86 @@ test("wuberhour popup: all 9 locales define and translate all popup strings", fu
 		end
 		T.clean(w)
 	end
+end)
+
+test("wuberhour: /reload during active WUBER HOUR starts active with 0 spurious transitions and reverts cleanly at 17:20", function()
+	local w = T.newWorld()
+	-- Set harness clock so native GetGameTime() returns 16:25 before login and across /reload
+	w.time = 76080
+	w.lastFrame = 76080
+	local d = makeDriver(w, "Reload Lock", { price = 10000, dest = "Undercity" })
+	local r = makeRider(w, "Reload Rider")
+
+	d.W.db.coach = true
+	d.W.Char().frontDoor = true
+	d.W.Char().wizard = true
+	d.W.Char().wuberHourAdvertDay = 0
+	d.W.Drive.WuberHourSetAuto(true)
+	w:advance(6)
+
+	-- Rider locks a real WUBER HOUR ride in "arrived" state before /reload
+	r.W.db.coach = true
+	r.W.Char().frontDoor = true
+	ok(r.W.RequestRide(d.W.myKey), "rider requested WUBER HOUR ride before /reload")
+	w:advance(2)
+	ok(r.W.ride ~= nil and r.W.ride.wuberHour == true, "ride locked to WUBER HOUR before /reload")
+	w:inject("Reload Lock", "S~1~" .. r.W.ride.id .. "~arrived", "WHISPER", r)
+	w:advance(0.5)
+	eq(r.W.ride.state, "arrived", "ride persisted in arrived state before /reload")
+
+	-- /reload both clients while native realm clock is 16:25 ("active")
+	local d2 = w:reload(d)
+	local r2 = w:reload(r)
+	local whEventsD, whEventsR = {}, {}
+	d2.W.Listen("WUBER_HOUR_CHANGED", function(o, n) whEventsD[#whEventsD + 1] = { old = o, new = n } end)
+	r2.W.Listen("WUBER_HOUR_CHANGED", function(o, n) whEventsR[#whEventsR + 1] = { old = o, new = n } end)
+
+	d2.W.UI.Toggle(true)
+	d2.W.UI.SelectTab("Drive")
+	r2.W.UI.Show("found")
+	w:advance(6)
+
+	eq(d2.W.WuberHourWindow(), "active", "d2 starts in active window after /reload")
+	eq(d2.W.Drive.WuberHourActive(), true, "d2 WuberHourActive true immediately after /reload")
+	eq(d2.W.Drive.EffectivePrice(), 6700, "d2 EffectivePrice 6700 after /reload")
+	eq(#whEventsD, 0, "d2 fires 0 spurious WUBER_HOUR_CHANGED on /reload")
+	eq(#whEventsR, 0, "r2 fires 0 spurious WUBER_HOUR_CHANGED on /reload")
+
+	local v2 = d2.W.Driver.ui and d2.W.Driver.ui.console
+	ok(v2 ~= nil and v2.fare ~= nil, "d2 console built after /reload")
+	local fareReload = v2.fare.text:GetText() or ""
+	ok(fareReload:find("67s", 1, true) ~= nil and fareReload:find("WUBER HOUR", 1, true) ~= nil, "d2 Drive tab starts at 67s + WUBER HOUR after /reload: " .. fareReload)
+	ok(v2.advert.whFlash ~= nil and v2.advert.whFlash:IsShown(), "d2 gold Advertise flash active after /reload")
+	local bRel = d2.W.DriverBeacon()
+	eq(bRel.price, 6700, "d2 beacon price 6700 after /reload")
+	eq(bRel.wuberHour, true, "d2 beacon wuberHour true after /reload")
+
+	local s2 = r2.W.Mod("UI.Kit").ui and r2.W.Mod("UI.Kit").ui.screens and r2.W.Mod("UI.Kit").ui.screens.found
+	local bBtn2 = s2 and s2.ballerBtn
+	ok(bBtn2 ~= nil and bBtn2:IsShown(), "r2 BALLER button shown after /reload")
+	ok(bBtn2.whFlash ~= nil and bBtn2.whFlash:IsShown(), "r2 BALLER flash active after /reload")
+
+	-- Crossing 17:20 after /reload still auto-refreshes cleanly within 1 tick
+	local beaconAfter = {}
+	local origSC2 = d2.W.SendChannel
+	d2.W.SendChannel = function(kind, ...)
+		if kind == "D" then beaconAfter[#beaconAfter + 1] = { ... } end
+		return origSC2(kind, ...)
+	end
+	local srv1720 = 1797787200
+	setRealmClock(d2, 17, 20, srv1720, srv1720)
+	setRealmClock(r2, 17, 20, srv1720, srv1720)
+	w:advance(1)
+	eq(#whEventsD, 1, "d2 fires WUBER_HOUR_CHANGED at 17:20 after /reload")
+	eq(whEventsD[1].old, "active", "d2 old is 'active'")
+	eq(whEventsD[1].new, nil, "d2 new is nil")
+	local fareEnd = v2.fare.text:GetText() or ""
+	ok(fareEnd:find("1g", 1, true) ~= nil and not fareEnd:find("WUBER HOUR", 1, true), "d2 Drive tab auto-reverts to 1g at 17:20 after /reload: " .. fareEnd)
+	eq(v2.advert.whFlash:IsShown(), false, "d2 gold flash auto-stops at 17:20 after /reload")
+	eq(bBtn2.whFlash:IsShown(), false, "r2 BALLER flash auto-stops at 17:20 after /reload")
+	eq(#beaconAfter, 1, "d2 resends beacon once at 17:20 after /reload")
+	eq(tostring(beaconAfter[1][5]), "10000", "d2 beacon restored to 10000")
+	d2.W.SendChannel = origSC2
+
+	T.clean(w)
 end)

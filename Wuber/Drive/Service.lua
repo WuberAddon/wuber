@@ -23,7 +23,7 @@
 --   crewTurns, knownShards, turnsShared, byShards
 -- Uses: (none)
 -- Later: (none)
--- Events: listens On BAG_UPDATE_DELAYED, On PLAYER_FLAGS_CHANGED, On PLAYER_ENTERING_WORLD, Listen ADVERT; fires DRIVE_CREW, SETTINGS
+-- Events: listens On BAG_UPDATE_DELAYED, On PLAYER_FLAGS_CHANGED, On PLAYER_ENTERING_WORLD, Listen ADVERT, Listen WUBER_HOUR_CHANGED, login; fires DRIVE_CREW, SETTINGS
 -- Standalone: no
 -- Test: tests/drive/service_test.lua
 -- From: Drive_Service.lua 1-602 (Wuber 2.2.1)
@@ -598,7 +598,7 @@ end
 -- Opted in today iff (ch.wuberHourAuto or ch.wuberHourJoinDay == realmDay) and ch.wuberHourSkipDay ~= realmDay.
 -- Raid mode never discounts or awards WUBER HOUR. Crew windows follow their captain's CFG field 17.
 local crewWuberHour = {} -- [captain key] = true: that captain's CFG said active
-local whNudgeDay, whNudgePending, whAdvertSentDay = nil, false, nil
+local whNudgeDay, whNudgePending, whAdvertSentDay, whLastActive = nil, false, nil, nil
 
 function DR.WuberHourWindow()
 	return type(W.WuberHourWindow) == "function" and W.WuberHourWindow() or nil
@@ -643,10 +643,40 @@ function DR.ClearWuberHour()
 end
 
 local function notifyWuberHourChange()
+	whLastActive = DR.WuberHourActive() == true
 	DR.Changed()
 	if DR.SendConfig and DR.IsCaptain and DR.IsCaptain() then DR.SendConfig() end
 	if DR.NetCheck then DR.NetCheck() end
 end
+
+local function shouldSyncWuberHour(old, activeNow)
+	if DR.Mode and DR.Mode() == "raid" then return false end
+	if activeNow then return true end
+	if whLastActive == true then return true end
+	if old == "active" and DR.WuberHourOptedIn() == true then return true end
+	return false
+end
+
+W.OnLogin(function()
+	if DR.on and DR.db then whLastActive = DR.WuberHourActive() == true end
+end)
+
+-- (2.9.1) React to 16:15 / 16:20 / 17:20 window transitions immediately: refresh Drive UI,
+-- resend crew CFG once and beacon once when active status can change, and trigger/clear the 4:20 nudge.
+W.Listen("WUBER_HOUR_CHANGED", function(old, new)
+	if not (DR.on and DR.db) then return end
+	DR.Changed()
+	if old == "active" or new == "active" then
+		local activeNow = DR.WuberHourActive() == true
+		local sync = shouldSyncWuberHour(old, activeNow)
+		whLastActive = activeNow
+		if sync then
+			if DR.SendConfig and DR.IsCaptain and DR.IsCaptain() and DR.Active and DR.Active() then DR.SendConfig() end
+			if DR.NetCheck then DR.NetCheck() end
+		end
+		if DR.CheckWuberHourNudge then DR.CheckWuberHourNudge() end
+	end
+end)
 
 function DR.WuberHourJoinToday()
 	local ch = DR.char()

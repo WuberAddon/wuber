@@ -46,7 +46,7 @@
 --   (A.StopPage) when a fight starts, the window hides or folds, a tab is chosen or UI.HideOtherScreens runs; the
 --   secure overlays are laid when the move ends. UI.Show on a shut window opens it on the settled page.
 -- Events: listens Listen DRIVERS, Listen FLIGHTS, Listen RIDE, Listen SETTINGS, Listen FOLD, Listen DRIVE_OFFER,
---   Listen DRIVE_CREW, Listen DRIVE_MODE, On PLAYER_REGEN_DISABLED,
+--   Listen DRIVE_CREW, Listen DRIVE_MODE, Listen WUBER_HOUR_CHANGED, On PLAYER_REGEN_DISABLED,
 --   On PLAYER_REGEN_ENABLED, Listen NETWORK, Listen PROVIDER, On GLOBAL_MOUSE_DOWN, On GROUP_ROSTER_UPDATE,
 --   On ZONE_CHANGED_NEW_AREA, login; fires PAGE (the page key changed); reads UI.Moments'
 --   pops through MomentsMod.popCount()
@@ -1809,6 +1809,10 @@ W.Listen("RESIZE", function()
 end)
 W.Listen("NETWORK", function() UI.Refresh() end)
 W.Listen("PROVIDER", function() UI.Refresh() end)
+W.Listen("WUBER_HOUR_CHANGED", function()
+	UI.Refresh(true)
+	if ui.win and ui.win:IsShown() then W.Safe("wuber hour", UI.RefreshNow) end
+end)
 -- the splash ends at any click
 W.On("GLOBAL_MOUSE_DOWN", function()
 	if ui.splashing then UI.EndSplash() end
