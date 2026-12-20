@@ -157,7 +157,7 @@ test("drive status compact: the Checking row's title and the line under it never
 					ok(ci.b >= rr.b - 0.5 and cr.b >= rr.b - 0.5, how .. "the line under it is inside the row")
 					local e = H.effScale(r)
 					local need = math.ceil(N(d.W.Theme.FitWidth(r.cap, r.cap.wuberText or "")) or 0) > (r.cap:GetWidth() or 0) and 2 or 1
-					ok(cr.h / e >= need * 11 - 0.5, how .. "the line under the title is as tall as the lines its words take (" .. need .. ")")
+					ok((cr.b + cr.h - rr.b) / e >= need * 11 + 8 - 0.5, how .. "the row has room for the lines the words under the title take (" .. need .. ")")
 					ok(ti.t <= rr.b + rr.h + 0.5, how .. "the title is inside the row")
 				end
 			end

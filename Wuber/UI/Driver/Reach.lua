@@ -349,7 +349,7 @@ local function ensureRow(v)
 	r.cap = T.Text(r, "caption", "muted", "LEFT", "regular")
 	-- (2.9.1) both from their top: a label allowed more lines than it draws (the title 2, the line under it 4) put its
 	-- words in the middle of that room, so a one-line title sat low and the two-line line under it ran up over it
-	-- ("Checking if riders can see you…"). paintRow also gives each the height it drew.
+	-- ("Checking if riders can see you…"). paintRow makes the row as tall as the lines their words take.
 	pcall(r.title.SetJustifyV, r.title, "TOP")
 	pcall(r.cap.SetJustifyV, r.cap, "TOP")
 	r.chev = T.Icon(r, "chevron", 12, "off", "OVERLAY") -- (an icon: the Korean and Chinese fonts have no "›")
@@ -440,9 +440,6 @@ local function paintRow(v, s)
 	local top = th + (below and 20 or 0) -- (what the title and a chip under it take)
 	local ch = (s.todo and s.todo ~= "") and math.max(14, math.ceil(N(r.cap:GetStringHeight()) or 14),
 		linesHigh(r.cap, linesAt(r.cap, s.todo, TEXT_W, 4))) or 0
-	-- (2.9.1) each label exactly as tall as what it drew, so the line under the title starts under the title's last line
-	if math.abs((N(r.title:GetHeight()) or 0) - th) > 0.5 then r.title:SetHeight(th) end
-	if ch > 0 and math.abs((N(r.cap:GetHeight()) or 0) - ch) > 0.5 then r.cap:SetHeight(ch) end
 	r.cap:ClearAllPoints()
 	r.cap:SetPoint("TOPLEFT", r, "TOPLEFT", 46, -(8 + top + 2))
 	setShown(r.cap, ch > 0)

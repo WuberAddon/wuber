@@ -233,7 +233,7 @@ local function statusMeasures(v)
 	-- (round 13, I18) the word with a little spare: the game draws it a touch wider than measured
 	local m = { strip = SLOT_W, wordW = math.ceil(textW(s.word) * 1.06) + 1 }
 	-- (2.9.1) the Part-time clock after the word, while it shows (not a raid, not a crew helper)
-	m.clock = (v.clock and v.clock:IsShown()) and ((N(v.clock:GetWidth()) or 48) + 6) or 0
+	m.clock = (v.clock and v.clock:IsShown()) and ((N(v.clock:GetWidth()) or 40) + 4) or 0
 	m.room = SLOT_W - 22 - m.wordW - (s.pioneerShift or 0) - m.clock -- (a Pioneer's badge before the dot takes room too)
 	-- (2.9.1) Skip (or Gift ride) at the line's end, in the take's place while it shows: its width, its word measured
 	if v.skip and v.skip:IsShown() then
@@ -603,16 +603,16 @@ local function buildSlot(v)
 	-- Part-time clock: a small pill on the status line, right after "Open" / "Closed" (the driving state it times); the
 	-- shard gauge and the fare follow it (placeStatus)
 	local clock = CreateFrame("Button", nil, st)
-	clock:SetSize(48, 26)
+	clock:SetSize(40, 26)
 	clock:RegisterForClicks("LeftButtonUp")
-	clock:SetPoint("LEFT", st.word, "RIGHT", 6, 0)
+	clock:SetPoint("LEFT", st.word, "RIGHT", 4, 0)
 	clock:SetFrameLevel(v.today:GetFrameLevel() + 3)
 	clock.fill = T.PillFill(clock, "white", 26, "BACKGROUND", 0)
 	clock.fill:SetColor("white", 0.12)
 	clock.label = T.Text(clock, "sub", "white", "CENTER", "medium")
 	clock.label:SetPoint("LEFT", clock, "LEFT", 8, 0)
 	clock.label:SetPoint("RIGHT", clock, "RIGHT", -8, 0)
-	T.Box(clock.label, clock, { min = 48, pad = 16 })
+	T.Box(clock.label, clock, { min = 40, pad = 16 }) -- (2.9.1) 40, was 48: the status line's room is the fare's too
 	clock.label:SetText("--")
 	safeScript(clock, "OnEnter", function(self) self.fill:SetColor("white", 0.2) end)
 	safeScript(clock, "OnLeave", function(self)
