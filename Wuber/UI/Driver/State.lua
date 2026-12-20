@@ -1050,6 +1050,9 @@ end
 
 function D.ShowWuberHourCard()
 	if RaidMode() or D.Role() == "helper" then return false end
+	-- (2.9.1) never both: while the WUBER HOUR pop-up (UI.WhatsNew) shows, this card waits
+	local okN, News = pcall(W.Mod, "UI.WhatsNew")
+	if okN and type(News) == "table" and type(News.HourShown) == "function" and News.HourShown() == true then return false end
 	local win = type(W.WuberHourWindow) == "function" and W.WuberHourWindow() or nil
 	if win ~= "pre" and win ~= "active" then return false end
 	local ch = Char()

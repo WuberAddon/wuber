@@ -5010,6 +5010,8 @@ L["Smoother Living Themes with Glass transparency, Take turns for multi-Warlock 
 L["WUBER HOUR at 4:20"] = "WUBER HOUR um 16:20"
 L["Join today"] = "Heute dabei"
 L["Not today"] = "Heute nicht"
+L["67s summons for an hour, and riders see you first."] = "67s-Beschwörungen eine Stunde lang, und Fahrgäste sehen dich zuerst."
+L["Every day"] = "Jeden Tag"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper ist installiert, hat aber noch keine Fahrerliste für diesen Charakter."
