@@ -558,7 +558,8 @@ test("r9 c review: a click by the fare's arrow opens the price sheet (the fare i
 	local v = W.Driver.ui.console
 	local fl, fr = v.fare:GetLeft(), v.fare:GetRight()
 	local fb, ft = v.fare:GetBottom(), v.fare:GetTop()
-	ok(fr > v.today:GetLeft(), "the fare's room reaches under the take's frame (that is the case here)")
+	ok(v.fare:GetFrameLevel() > v.today:GetFrameLevel(), "the fare sits above the take's frame")
+	ok(fr <= v.today:GetLeft() + 0.5, "the fare clears the take's frame (no overlap)")
 	local sc = v.fare:GetEffectiveScale() -- (GetLeft and the rest are in the fare's own scale; the mouse is in screen pixels)
 	local f = a:frameAt((fr - 2) * sc, (fb + ft) / 2 * sc)
 	ok(f == v.fare, "by the arrow: the fare takes the click, not the take (" .. tostring(f and f:GetName()) .. ")")
