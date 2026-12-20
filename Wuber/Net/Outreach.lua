@@ -164,7 +164,7 @@ function W.AdvertChannel()
 end
 
 -- (2.9.1) 1-per-realmDay advert waiver when WUBER HOUR begins at 16:20 and the last advert was before today's 16:20 start.
-local function wuberHourAdvertWaiver(t, at)
+local function wuberHourAdvertWaiver(t, at, s)
 	local DRv = W.Drive
 	if type(DRv) ~= "table" or type(DRv.WuberHourActive) ~= "function" or DRv.WuberHourActive() ~= true then return false end
 	if type(W.RealmClock) ~= "function" then return false end
@@ -173,11 +173,21 @@ local function wuberHourAdvertWaiver(t, at)
 	local ch = type(W.Char) == "function" and W.Char() or nil
 	if type(ch) ~= "table" or ch.wuberHourAdvertDay == realmDay then return false end
 	local elapsedSince1620 = (mins - 980) * 60 + (secInMin or 0)
+	local srv
+	if type(GetServerTime) == "function" then
+		local okS, st = pcall(GetServerTime)
+		st = okS and num(st) or nil
+		if st and st > 0 and st == st then srv = math.floor(st) end
+	end
 	local before = true
-	if at and t then before = (t - at) > elapsedSince1620 end
-	local s = W.net.advertNow
+	local srvAt = num(db().advertSrvAt)
+	if srv and srvAt and srvAt > 0 and srvAt <= srv + 60 then
+		before = srvAt < (srv - elapsedSince1620)
+	elseif at and t then
+		before = (t - at) > elapsedSince1620
+	end
 	if before and s then before = (now() - s) > elapsedSince1620 end
-	return before
+	return before, realmDay
 end
 
 -- Seconds until the next advert may go (0: now).
@@ -192,7 +202,7 @@ function W.AdvertWait()
 	local s = W.net.advertNow
 	if s then left = math.max(left, W.ADVERT_GAP - (now() - s)) end
 	local wait = math.max(0, math.floor(left + 0.5))
-	if wait > 0 and wuberHourAdvertWaiver(t, at) then return 0 end
+	if wait > 0 and wuberHourAdvertWaiver(t, at, s) then return 0 end
 	return wait
 end
 
@@ -315,12 +325,23 @@ function W.AdvertPosted(plan)
 	if type(plan) ~= "table" then return false end
 	local t = num(call(time))
 	local at = num(db().advertAt)
-	if wuberHourAdvertWaiver(t, at) then
-		local ch = type(W.Char) == "function" and W.Char() or nil
-		local day = type(W.RealmDay) == "function" and W.RealmDay() or nil
-		if type(ch) == "table" and day ~= nil then ch.wuberHourAdvertDay = day end
+	local s = W.net.advertNow
+	local rawLeft = 0
+	if at and t then rawLeft = W.ADVERT_GAP - (t - at) end
+	if s then rawLeft = math.max(rawLeft, W.ADVERT_GAP - (now() - s)) end
+	if rawLeft > 0 then
+		local waived, day = wuberHourAdvertWaiver(t, at, s)
+		if waived and day ~= nil then
+			local ch = type(W.Char) == "function" and W.Char() or nil
+			if type(ch) == "table" then ch.wuberHourAdvertDay = day end
+		end
 	end
 	db().advertAt = t
+	if type(GetServerTime) == "function" then
+		local okS, srv = pcall(GetServerTime)
+		srv = okS and num(srv) or nil
+		if srv and srv > 0 and srv == srv then db().advertSrvAt = math.floor(srv) end
+	end
 	W.net.advertNow = now()
 	W.net.advertsPosted = W.net.advertsPosted + 1
 	W.Debug("advert", "posted in " .. tostring(plan.channel) .. ": " .. tostring(plan.text))
