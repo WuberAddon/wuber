@@ -12,8 +12,9 @@
 --   Lazy Settings memory 13350 -> 9220 KB: the Settings panel is built the first time the window opens, not at login; a login holds 8946 KB (local PC) instead of 13620 KB, and 9220 + 3 % is above the measured figure + 3 %.
 --   Regulars step 1 memory 13200 -> 13350 KB: the two Settings, Driving Regulars rows (rides needed, percent off) are built with the rest of Settings at login; the hosted runner measures 13710 KB with them (the local PC 13620 KB), which is over 13230 + 3 %; 13350 + 3 % = 13750 KB covers it.
 --   Driver list merged with Regulars step 1 memory 13350 -> 13800 KB: the note box, the privacy block and the list bar add to the Regulars rows; the local PC measures 13914 to 14075 KB with both over three runs (13620 KB on main), which is over 13500 + 3 % = 13905; 13800 + 3 % = 14214 KB leaves the hosted runner (about 90 KB above local) room.
+--   2.9.0: +330 KB for Living Themes (Particles, Motion, skin definitions ~64 KB), the Request button fix (#1182) and the Santa hat (#1179); lazy-loading is a 2.9.1 follow-up.
 return {
-	memory = { login_kb = 9220, frozen_at = "Lazy Settings (built on the window's first open)" }, -- KB one login holds after a full collect; measured 8946 locally
+	memory = { login_kb = 9550, frozen_at = "2.9.0 (Living Themes, the Request fix, the Santa hat)" }, -- KB one login holds after a full collect; measured 9477-9516 locally, 9640 hosted
 	scenes = {
 	login                 = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },
 	login_everything_off  = { chat = 0, sound = 0, alert = 0, raid = 0, auto = 1, ms = 1000 },
