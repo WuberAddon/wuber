@@ -1,7 +1,7 @@
 -- Module: Theme.Tokens
 -- Purpose: media paths, fonts, sizes, palette (T.C, T.Hex, T.RGB), T.Try, text and fonts (T.SetFont, T.Text,
 --   T.Fit, T.MeasureText), textures, nine-slices, pill fills, T.Card.
--- API: W.Theme, T.MEDIA, T.FONTS, T.FONT, T.SIZE, T.WEIGHT, T.SCALE, T.Snap, T.READABLE, T.DrawnSize, T.Hex, T.C, T.C.open, T.C.green, T.RGB, T.RAMP, T.RampRGB, T.Code, T.THEMES, T.THEME_ORDER, T.DEFAULT_THEME, T.ThemeId, T.ThemeInfo, T.ApplyTheme, T.SetTheme, T.OnTheme, T.RegisterBackdrop,
+-- API: W.Theme, T.MEDIA, T.FONTS, T.FONT, T.SIZE, T.WEIGHT, T.SCALE, T.Snap, T.READABLE, T.DrawnSize, T.Hex, T.C, T.C.open, T.C.green, T.RGB, T.RAMP, T.RampRGB, T.Code, T.THEMES, T.THEME_ORDER, T.DEFAULT_THEME, T.ThemeId, T.ThemeInfo, T.ApplyTheme, T.SetTheme, T.OnTheme, T.RegisterBackdrop, T.SetBackdropHidden,
 --   T.Try, T.allText, T.RefreshTextUnder, T.RefreshOne, T.RefreshText, T.RefreshTextSoon, T.RefreshPending, T.RefreshWaiting, T.Resized, T.scaleHost,
 --   T.REFRESH_CHUNK (script time: a refresh sets the hidden strings again a few each frame), T.RefreshShown, T.layoutHold, T.HoldLayout,
 --   T.LayoutsHeld (speed: the refreshes lay each list card out once), T.textEpoch, T.FONT_WAIT, T.WatchFont,
@@ -1833,7 +1833,7 @@ function paintBackdrop(bd)
 			if t and t.SetShown then pcall(t.SetShown, t, classic) end
 		end
 	end
-	if classic then
+	if classic or bd.hidden then
 		if bd.fill then pcall(bd.fill.Hide, bd.fill) end
 		if bd.roundFill then bd.roundFill:SetShown(false) bd.roundOn = false end
 		return
@@ -1868,6 +1868,16 @@ function paintBackdrop(bd)
 		end
 	end
 	f:Show()
+end
+
+function T.SetBackdropHidden(frame, hidden)
+	local bd = frame and allBackdrops[frame]
+	if not bd then return false end
+	local want = hidden and true or false
+	if bd.hidden == want then return true end
+	bd.hidden = want
+	paintBackdrop(bd)
+	return true
 end
 
 function T.OnTheme(obj, fn)

@@ -316,6 +316,7 @@ end
 -- UI.CoverTab): its frames could draw over the page (screenshot 164940: Trips over the Settings rows)
 function Mod.coverTab(on)
 	if type(UI.CoverTab) == "function" then W.Safe("cover tab", UI.CoverTab, on) end
+	if type(Mod.syncGlassBackdrop) == "function" then Mod.syncGlassBackdrop() end
 end
 function Mod.pushedShown()
 	return (st.panel ~= nil and st.panel:IsShown()) or UI.HelpShown()

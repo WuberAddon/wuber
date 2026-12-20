@@ -1084,6 +1084,9 @@ function W.InitDB()
 	local bg = tonumber(db.bookMaxGold)
 	if not bg or bg ~= bg then bg = 10 end
 	db.bookMaxGold = math.max(1, math.min(20, math.floor(bg + 0.5)))
+	local gl = tonumber(db.glass)
+	if not gl or gl ~= gl then gl = 20 end
+	db.glass = math.max(0, math.min(40, math.floor(gl + 0.5)))
 	W.db = db
 	-- first load with this version: lifetime totals from the saved trips, and the
 	-- milestones those trips already earned, marked without any celebration

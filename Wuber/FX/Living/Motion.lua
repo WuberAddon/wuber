@@ -1488,8 +1488,17 @@ local function playMomentFlipbook(frame, slotKey, texPath, opts)
 	return h
 end
 
+local function keepCardSolid(frame)
+	local bg = type(frame) == "table" and frame.bg
+	if type(bg) == "table" and bg.glass then
+		bg.glass = nil
+		if bg.colour ~= nil and type(bg.SetColor) == "function" then bg:SetColor(bg.colour, bg.alpha) end
+	end
+end
+
 function M.PaidBurst(frame, x, y, opts)
 	if blocked() then return 0 end
+	keepCardSolid(frame)
 	opts = opts or {}
 	local host = ensureBurstPool(frame)
 	host:Show()
@@ -1811,6 +1820,7 @@ end
 
 function M.ReadyFlash(frame, opts)
 	if not frame or blocked() then return nil end
+	keepCardSolid(frame)
 	opts = opts or {}
 	M.Flash(frame, {
 		color = opts.color or "glow",
@@ -1858,6 +1868,7 @@ end
 
 function M.DriverAccept(frame, opts)
 	if not frame then return nil end
+	keepCardSolid(frame)
 	opts = opts or {}
 	local spring = M.SpringIn(frame, {
 		fromX = opts.fromX or 0,
