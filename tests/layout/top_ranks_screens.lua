@@ -99,7 +99,7 @@ function X.install(L, W)
 		local ds = w.drivers
 		if type(ds) ~= "table" or type(ds["mia runner"]) ~= "table" then return end
 		ds["mia runner"].rank = 99999
-		if type(ds["bob stone"]) == "table" then ds["bob stone"].rank = 20000 end
+		if type(ds["bob stone"]) == "table" then ds["bob stone"].rank = 5000 end
 		if type(ds["ivy moss"]) == "table" then ds["ivy moss"].rank = 4000 end
 	end
 	local function postHome(w)
