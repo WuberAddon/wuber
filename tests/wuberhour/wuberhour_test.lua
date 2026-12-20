@@ -390,3 +390,102 @@ test("wuberhour: advert 1-per-realmDay waiver, combat-deferred 4:20 nudge, and 9
 
 	T.clean(w)
 end)
+
+test("wuberhour: channel echo safety, shades-hidden U <id> 1 0 25000, and forged 25000 rejection", function()
+	local w = T.newWorld()
+	local d = makeDriver(w, "Echo Driver", { price = 10000, dest = "Undercity" })
+	local r = makeRider(w, "Echo Rider")
+	local srv = 1797783600
+	setRealmClock(d, 16, 30, srv, srv)
+	setRealmClock(r, 16, 30, srv, srv)
+	d.W.Drive.WuberHourJoinToday()
+
+	local rMod = d.W.Mod("Net.Rides")
+	local c1 = { key = "echo1", name = "Echo1", state = "arrived", order = 1, wuberRide = "abcdef", wuberHour = true }
+	d.W.Drive.customers["echo1"] = c1
+	-- Whisper U <id> 1 25000 sets 25000
+	rMod.heardBaller("Echo1", "Echo1", "echo1", { "abcdef", "1", "25000" })
+	eq(c1.ballerTip, 25000, "whisper U <id> 1 25000 sets 25000")
+	-- Subsequent channel echo U <id> 1 without 25000 must NOT clobber 25000 back to 50000
+	rMod.heardBaller("Echo1", "Echo1", "echo1", { "abcdef", "1" })
+	eq(c1.ballerTip, 25000, "channel echo U <id> 1 preserves 25000")
+
+	-- Shades hidden: rider sends U <id> 1 0 25000, driver reads 25000
+	local sentU = {}
+	local origSendTo = r.W.SendTo
+	r.W.SendTo = function(to, kind, ...)
+		if kind == "U" then sentU[#sentU + 1] = { ... } end
+		return origSendTo(to, kind, ...)
+	end
+	r.W.db.ballerShades = false
+	r.W.ride = { id = "ghijkl", driver = "Echo Driver", addr = "Echo Driver", driverKey = d.W.myKey, dest = "Undercity", price = 6700, state = "arrived", wuberHour = true }
+	r.W.SetBaller(true)
+	eq(sentU[1][1], "ghijkl", "shades-hidden U id")
+	eq(sentU[1][2], "1", "shades-hidden U flag 1")
+	eq(sentU[1][3], "0", "shades-hidden U field 3 = 0")
+	eq(sentU[1][4], "25000", "shades-hidden U field 4 = 25000")
+
+	local c2 = { key = "echo2", name = "Echo2", state = "arrived", order = 2, wuberRide = "ghijkl", wuberHour = true }
+	d.W.Drive.customers["echo2"] = c2
+	rMod.heardBaller("Echo2", "Echo2", "echo2", { "ghijkl", "1", "0", "25000" })
+	eq(c2.ballerTip, 25000, "shades-hidden U <id> 1 0 25000 parsed as 25000")
+
+	-- Forged U <id> 1 25000 on non-WUBER-HOUR ride stays 50000
+	local c3 = { key = "echo3", name = "Echo3", state = "arrived", order = 3, wuberRide = "mnopqr", wuberHour = nil }
+	d.W.Drive.customers["echo3"] = c3
+	rMod.heardBaller("Echo3", "Echo3", "echo3", { "mnopqr", "1", "25000" })
+	eq(c3.ballerTip, 50000, "forged 25000 on non-WUBER-HOUR ride stays 50000")
+
+	T.clean(w)
+end)
+
+test("wuberhour: CFG field 2/17, skewed-PC advertSrvAt waiver, BallerTipFor raw unwrap, and badge guards", function()
+	local w = T.newWorld()
+	local d = makeDriver(w, "Cfg Driver", { price = 10000, dest = "Undercity" })
+	local r = makeRider(w, "Cfg Rider")
+	local W, DR = d.W, d.W.Drive
+	local srv1620 = 1797783600 -- 16:20:00 UTC
+	local skew = 21600 -- +6h PC clock skew
+	setRealmClock(d, 16, 25, srv1620 + 300, srv1620 + 300 + skew)
+
+	-- CFG field 2 keeps 10000 while field 17 is "1"
+	local sentCfg
+	local origSend = DR.Send
+	DR.Send = function(kind, ...)
+		if kind == "CFG" then sentCfg = { ... } end
+		return origSend(kind, ...)
+	end
+	DR.WuberHourJoinToday()
+	ok(sentCfg ~= nil, "CFG sent on join")
+	eq(sentCfg[2], 10000, "CFG field 2 never mutated to 6700")
+	eq(sentCfg[17], "1", "CFG field 17 = '1' when active")
+	DR.Send = origSend
+
+	-- Skewed PC clock advertSrvAt: post after 16:20 gets NO waiver
+	W.db.advertAt = (srv1620 + 60) + skew
+	W.db.advertSrvAt = srv1620 + 60
+	W.net.advertNow = nil
+	W.Char().wuberHourAdvertDay = 0
+	ok(W.AdvertWait() > 600, "post after 16:20 gets NO waiver")
+
+	-- BallerTipFor unwraps rv.raw
+	eq(r.W.BallerTipFor({ raw = { wuberHour = true } }), 25000, "BallerTipFor unwraps rv.raw")
+	eq(r.W.BallerTipFor({ raw = { wuberHour = false } }), 50000, "BallerTipFor normal rv.raw = 50000")
+
+	-- MilestoneIcon resolves both new badges; unpaid trip earns no rider badge
+	eq(r.W.UI.MilestoneIcon("wuberhour_rider"), "ms_wuberhour_ride", "rider milestone icon resolves")
+	eq(d.W.UI.MilestoneIcon("wuberhour_driver"), "ms_wuberhour_drive", "driver milestone icon resolves")
+	r.W.db.milestones = {}
+	r.W.AddTrip({ id = "uwh001", at = srv1620 + 300, driver = "Cfg Driver", driverKey = d.W.myKey, dest = "Undercity", price = 6700, unpaid = true, wuberHour = true })
+	r.W.CheckMilestones()
+	eq(r.W.db.milestones["wuberhour_rider"], nil, "unpaid trip does not earn wuberhour_rider")
+
+	-- Non-app whisper DR.Request locks c.wuberHour and c.agreedPrice across 17:20
+	local cReq = DR.Request("Whisper Rider", "whisper", "WTB summon")
+	eq(cReq.wuberHour, true, "DR.Request locks wuberHour")
+	eq(cReq.agreedPrice, 6700, "DR.Request locks agreedPrice 6700")
+	setRealmClock(d, 17, 25, srv1620 + 3900, srv1620 + 3900 + skew)
+	eq(DR.AgreedPrice(cReq), 6700, "non-app ride stays locked at 6700 past 17:20")
+
+	T.clean(w)
+end)
