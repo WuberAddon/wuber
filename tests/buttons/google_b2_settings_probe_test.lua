@@ -321,6 +321,12 @@ local PROBES = {
 	-- (made the first time its row shows, so it is there once the page has been seen)
 	{ key = "particleIntensity", sec = "window", adv = false, kind = "segmented", alt = "low", optional = true,
 		get = function(W) return W.db.particleIntensity or "medium" end },
+	-- (2.9.1) Glass slider: shown only under a living skin, 0 to 40 percent
+	{ key = "glass", sec = "window", adv = false, kind = "slider", alt = 30, tol = 0.01,
+		prep = function(W) if W.Theme and W.Theme.SetTheme then W.Theme.SetTheme("arcane_plasma") end end,
+		get = function(W) return W.Theme and W.Theme.GlassSetting and W.Theme.GlassSetting() or 20 end,
+		shown = function(ctl) return ctl.value end,
+		label = function(ctl) return ctl.label:GetText() end },
 	{ key = "themeTestBtn", sec = "window", adv = false,
 		skip = "action button: plays the 20 second effects showcase, no saved setting (clicked in tests/probes2/b20_settings_probes_test.lua)" },
 	{ key = "realmTypeBtn", sec = "window", adv = false,
