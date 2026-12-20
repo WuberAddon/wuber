@@ -477,6 +477,7 @@ function Mod.Summary() return summary end
 
 -- Opens the story for a month over the Trips tab.
 function Mod.Open(year, month)
+	if not (UI.trips and UI.trips.body) and type(UI.EnsureTab) == "function" then UI.EnsureTab("Trips") end
 	local tr = UI.trips
 	local host = tr and tr.body
 	if not host then return false end

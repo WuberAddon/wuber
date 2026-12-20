@@ -129,6 +129,7 @@ test("ui.rider.trips: B2 unfolded rows show and the cue never covers one, even b
 			W.db.fold = (not wide) and { v = 1, pages = {}, narrow = true } or nil
 			W.UI.SelectTab("Ride")
 			w:advance(0.5)
+			W.UI.EnsureTab("Trips")
 			local tr = M.view()
 			-- the switch happens while the game has not laid the clip out yet
 			tr.clip.GetHeight = function() return 0 end

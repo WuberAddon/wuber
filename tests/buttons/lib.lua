@@ -36,6 +36,8 @@ function Lib.newWorld()
 	if chat then chat:ClearAllPoints() chat:SetPoint("BOTTOMLEFT", c.env.UIParent, "BOTTOMLEFT", 32, 95) chat:SetSize(430, 120) end
 	w:advance(15)
 	local W, L = c.W, c.ns.WuberLab
+	W.Mod("UI.Window").buildWindow()
+	local _ = W.UI.state.screens.confirm, W.UI.state.screens.finding, W.UI.state.screens.found, W.UI.state.screens.done, W.UI.state.screens.sorry
 	W.db.rides[#W.db.rides + 1] = { dest = "Ratchet", driver = "Real Driver", price = 5000, at = 1700000000, stars = 4 }
 	W.db.favs["real driver"] = true
 	W.db.tipPct = 10
@@ -378,6 +380,7 @@ function Lib.pass(group, skipIds)
 						if okc then res.screen = s.id R.clicks[id] = res dirty = res.changed else dirty = true R.errors[#R.errors + 1] = s.id .. ": " .. id .. ": " .. tostring(res) R.clicks[id] = { screen = s.id, error = true } end
 					end
 				end
+				if dirty and s.id:find("^home") then ctx.w:advance(6) end
 			end
 		end
 	end

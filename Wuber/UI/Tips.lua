@@ -592,8 +592,8 @@ local function hookTabButtons()
 	-- a tab button click cancels the first-open move to Home: the player just chose a tab
 	for _, tab in ipairs(type(ui.tabs) == "table" and ui.tabs or {}) do
 		local b = tab.button
-		if b and not b.wuberTipHooked and type(b.HookScript) == "function" then
-			b.wuberTipHooked = true
+		if b and not b.wuberLoginTipHooked and type(b.HookScript) == "function" then
+			b.wuberLoginTipHooked = true
 			b:HookScript("OnClick", function() st.fresh = false end)
 		end
 	end

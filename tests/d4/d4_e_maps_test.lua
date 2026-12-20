@@ -144,6 +144,7 @@ test("d4 e: the you-are-here dot is a flat dot with flat rings (no glow or blurr
 	w:advance(1)
 	ok(wm.me:IsShown(), "control: the dot shows")
 	noGlow(wm.me, "the World view's dot")
+	W.Mod("UI.Window").buildWindow()
 	local c = r.env.WuberFrame
 	local found
 	local function walk(f)

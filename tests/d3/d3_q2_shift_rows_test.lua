@@ -19,6 +19,7 @@ test("d3 q2: the Shift complete sheet with three helpers shows three rows, no '+
 	D.lastShift = { rides = 9, copper = 48000, tips = 3000, open = 7200, crewRides = 2, crewCopper = 10000, at = 1,
 		cut = { rows = rows, rule = "clicks", pct = 40 } }
 	-- the folded phone: the card may reach 444 units up from the root's bottom edge (the status strip's bottom less 10)
+	W.UI.EnsureTab("Drive")
 	local sb, root = D.ui.console.statusBox, D.ui.root
 	sb.GetBottom = function() return ROOM + 10 end
 	root.GetBottom = function() return 0 end

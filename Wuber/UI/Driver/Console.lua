@@ -168,6 +168,7 @@ end
 
 -- Shows a screen over the console ("console" goes back to it). Returns true when it shows.
 function D.ShowScreen(name, arg)
+	if not ui and W.UI and type(W.UI.EnsureTab) == "function" then W.UI.EnsureTab("Drive") end
 	if not ui then return false end
 	name = S(name) or "console"
 	if name == "messages" and type(W.db) == "table" then W.db.msgSeen = true end -- the footer glow stops
@@ -220,6 +221,7 @@ function D.CurrentScreen() return D.sub or "console" end
 
 -- the bottom sheets (the price/place sheet "sheet", the row menu "menu"), UI_Drive.lua's
 function D.ShowSheet(name, arg)
+	if not ui and W.UI and type(W.UI.EnsureTab) == "function" then W.UI.EnsureTab("Drive") end
 	if not ui then return false end
 	local maker = D.screens[name]
 	if type(maker) ~= "function" then return false end

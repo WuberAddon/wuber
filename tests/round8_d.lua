@@ -254,9 +254,9 @@ test("r8 driver: cut - the shift card's fair split, the rule, 'never moves gold'
 		DR2.Cut = function() return CUT, { rule = "clicks", pct = 40 } end
 		DR2.CutText = function() return CUT_TEXT end
 		W2.InGroup = function() return true end
-		W2.UI.Share.Register = function(pill, fn, opts) registered[#registered + 1] = { pill = pill, fn = fn, opts = opts } end
 		W2.UI.Share.State = function() return nil end
 	end })
+	W.UI.Share.Register = function(pill, fn, opts) registered[#registered + 1] = { pill = pill, fn = fn, opts = opts } end
 	local D = W.Driver
 	D.ShiftEnded({ rides = 3, copper = 48000, crewRides = 2, crewCopper = 20000 })
 	w:advance(1)

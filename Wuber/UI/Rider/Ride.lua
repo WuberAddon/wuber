@@ -1104,7 +1104,21 @@ local function buildFound(body)
 		-- (text fit) and short of the share pill at the right (sized for its longest words: "Share after combat" in Spanish
 		-- reaches past the middle)
 		local shareX = WIN_W - PAD - (N(s.share:GetWidth()) or 92) - 8 - PAD
-		s.sub:SetWidth(s.mode == "pay" and math.min(INNER, (INNER + 2 * PAD) / 2 - 32 - PAD, shareX) or INNER)
+		local payMid = (INNER + 2 * PAD) / 2 - 32 - PAD
+		local subY = 54
+		if s.mode == "pay" and shareX < 126 then
+			-- (text fit) wide Share pill (deDE/ptBR): sit below the pill (-48..-78) so long words never clip beside it
+			subY = 82
+			s.sub:ClearAllPoints()
+			s.sub:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -subY)
+			s.sub:SetWidth(math.min(INNER, payMid))
+		else
+			if s.mode == "pay" then
+				s.sub:ClearAllPoints()
+				s.sub:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -54)
+			end
+			s.sub:SetWidth(s.mode == "pay" and math.min(INNER, payMid, shareX) or INNER)
+		end
 		-- (2.5.2) the crew wait line wraps: what is under it moves down by what passes one line (21: the room above the step
 		-- nodes' rings) and the portal takes the rest of the room (stackBottom); every other line keeps its place
 		local wraps = s.mode == "live" and s.sub:IsShown() and Mod.crewWait(rv)
@@ -1121,7 +1135,7 @@ local function buildFound(body)
 		if paying then
 			-- (#30) the narrow line can wrap to three: the step bar moves down with it, the words stay whole
 			local subH = s.sub:IsShown() and (N(s.sub:GetStringHeight()) or 0) or 0
-			local progY = math.max(102, 54 + subH + 6)
+			local progY = math.max(102, subY + subH + 6)
 			prog:ClearAllPoints()
 			prog:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -progY)
 			-- (text fit) the pay card starts under the step bar's real bottom (a line that wrapped to three, Russian), never over it
