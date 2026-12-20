@@ -434,8 +434,8 @@ W.MILESTONES = W.LWords(function() return {
 	M("firstlight", W.L["First Light"], W.L["Have a rider's tip light you up."], "ms_flame", function(s) return s.drive and (s.drive.glowTop or 0) >= 1 end, "driving"), -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
 	M("supernova", W.L["Supernova"], W.L["Reach SUPERNOVA."], "trophy", function(s) return s.drive and (s.drive.glowTop or 0) >= #W.GLOW.TIERS end, "driving"), -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
 	-- (2.9.1) WUBER HOUR: driving & riding medals
-	M("wuberhour_rider", W.L["WUBER HOUR Rider"], W.L["Take a ride during WUBER HOUR."], "ms_wuberhour_ride", function(s) return s.wuberHour == true end, "extras"),
-	M("wuberhour_driver", W.L["WUBER HOUR Driver"], W.L["Complete a summon during WUBER HOUR while opted in."], "ms_wuberhour_drive", function(s) return s.drive and s.drive.wuberHour == true end, "driving"),
+	M("wuberhour_rider", W.L["WUBER HOUR Rider"], W.L["Take a ride during WUBER HOUR."], "ms_wuberhour_ride", function(s) return s.wuberHour == true end, "extras"), -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	M("wuberhour_driver", W.L["WUBER HOUR Driver"], W.L["Complete a summon during WUBER HOUR while opted in."], "ms_wuberhour_drive", function(s) return s.drive and s.drive.wuberHour == true end, "driving"), -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
 } end)
 
 -- Name, how to earn and icon for any milestone id, including level-ups "tier1".."tier3".

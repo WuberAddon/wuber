@@ -865,7 +865,7 @@ local function buildFound(body)
 	end
 	T.Tip(bBtn, W.L["BALLER MODE"], function()
 		if bBtn.wuberHour then
-			return W.L["WUBER HOUR half-price BALLER MODE: add a flat +2g 50s tip to your trade and earn the Silver Badge, Gold Aviator Shades, and 3 GLOW UP bars. Press again to undo before trading."]
+			return W.L["WUBER HOUR half-price BALLER MODE: add a flat +2g 50s tip to your trade and earn the Silver Badge, Gold Aviator Shades, and 3 GLOW UP bars. Press again to undo before trading."] -- Tooltip
 		end
 		return W.L["Add a flat +5g tip to your trade and earn the Silver Badge and Gold Aviator Shades. Press again to undo before trading."]
 	end)

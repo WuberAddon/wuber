@@ -98,7 +98,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Note for riders"]] = W.L["note message line text say public riders list row"],
 	[W.L["What riders see about you"]] = W.L["privacy private public see visible shown reveals who sees data information"],
 	[W.L["Show drivers' notes"]] = W.L["note notes privacy hide drivers list rider"],
-	[W.L["WUBER HOUR"]] = W.L["wuber hour 4:20 16:20 happy hour 67s baller discount"],
+	[W.L["WUBER HOUR"]] = W.L["wuber hour 4:20 16:20 happy hour 67s baller discount"], -- (a Row's search words: never drawn)
 	[W.L["Invite riders who whisper me"]] = W.L["auto invite group party whisper app requests"],
 	[W.L["Invite public chat riders"]] = W.L["auto invite trade lfg lookingforgroup public chat riders buyers"],
 	[W.L["Also answer portal requests"]] = W.L["portal port teleport mage whisper public"],
@@ -1177,8 +1177,8 @@ local function buildDriving(drive, dy)
 		W.L["Off: the main Warlock summons until out of Soul Shards. On: the Warlock with the most Soul Shards summons next."], "")
 	-- (2.9.1) WUBER HOUR: auto-join every day 16:20-17:19 realm time (off by default; W.Char().wuberHourAuto)
 	dy = toggleRow(drive, dy, "drive.wuberHourAuto", W.L["WUBER HOUR"],
-		W.L["Join WUBER HOUR automatically (16:20-17:19 realm time, 67s cap)."],
-		W.L["On: join WUBER HOUR every day from 16:20 to 17:19 realm time. Your fare caps at 67s during the hour and returns to your normal price at 17:20. Off: stay at your normal price unless you join for today."],
+		W.L["Join WUBER HOUR automatically (16:20-17:19 realm time, 67s cap)."], -- the row's subtitle
+		W.L["On: join WUBER HOUR every day from 16:20 to 17:19 realm time. Your fare caps at 67s during the hour and returns to your normal price at 17:20. Off: stay at your normal price unless you join for today."], -- the row's tip
 		function()
 			local ch = type(W.Char) == "function" and call(W.Char)
 			return type(ch) == "table" and ch.wuberHourAuto == true

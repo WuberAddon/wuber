@@ -413,7 +413,7 @@ test("wuberhour: channel echo safety, shades-hidden U <id> 1 0 25000, and forged
 	-- Shades hidden: rider sends U <id> 1 0 25000, driver reads 25000
 	local sentU = {}
 	local origSendTo = r.W.SendTo
-	r.W.SendTo = function(to, kind, ...)
+	r.W.SendTo = function(to, kind, ...) -- stub: capture outbound U wire fields
 		if kind == "U" then sentU[#sentU + 1] = { ... } end
 		return origSendTo(to, kind, ...)
 	end

@@ -257,8 +257,8 @@ function W.AdvertOwnText(text)
 		return W.Clean(W.ADVERT_TAG .. " " .. t, NETK.ADVERT_MAX + #W.ADVERT_TAG + 1)
 	end
 	-- (2.9.1) WUBER HOUR default line (any locale): validate W.SentenceSpam on dest only (so ptBR "com" passes)
-	local whTmplDest = W.L["It's gone 4:20pm, it's WUBER HOUR! Summons to %s, %s. Pay after you land. /w me or get Wuber."]
-	local whTmplNoDest = W.L["It's gone 4:20pm, it's WUBER HOUR! Summons, %s. Pay after you land. /w me or get Wuber."]
+	local whTmplDest = W.L["It's gone 4:20pm, it's WUBER HOUR! Summons to %s, %s. Pay after you land. /w me or get Wuber."] -- Chat advert template
+	local whTmplNoDest = W.L["It's gone 4:20pm, it's WUBER HOUR! Summons, %s. Pay after you land. /w me or get Wuber."] -- Chat advert template
 	local whPatDest = "^" .. escapePattern(whTmplDest):gsub("%%%%s", "(.-)", 1):gsub("%%%%s", "([%%w ]+)", 1) .. "$"
 	local whPatNoDest = "^" .. escapePattern(whTmplNoDest):gsub("%%%%s", "([%%w ]+)", 1) .. "$"
 	local whDest, whFare = t:match(whPatDest)
