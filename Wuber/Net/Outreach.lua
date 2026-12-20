@@ -70,9 +70,9 @@ function W.AdvertText(dest, price, wuberHour)
 	if wuberHour then
 		local body
 		if d ~= "" and d ~= "Unknown" then
-			body = W.Lf("It's gone 4:20pm, it's WUBER HOUR! Summons to %s, %s. Pay after you land. /w me or get Wuber.", d, W.Money(price))
+			body = "It's gone 4:20pm, it's WUBER HOUR! Summons to " .. d .. " " .. W.Money(price)
 		else
-			body = W.Lf("It's gone 4:20pm, it's WUBER HOUR! Summons, %s. Pay after you land. /w me or get Wuber.", W.Money(price))
+			body = "It's gone 4:20pm, it's WUBER HOUR! Summons " .. W.Money(price)
 		end
 		return W.Clean(W.ADVERT_TAG .. " " .. body, NETK.ADVERT_MAX)
 	end
@@ -227,15 +227,11 @@ function W.AdvertOwnText(text)
 	if fare and not (W.SentenceSpam and W.SentenceSpam((dest or "") .. " " .. fare)) then
 		return W.Clean(W.ADVERT_TAG .. " " .. t, NETK.ADVERT_MAX + #W.ADVERT_TAG + 1)
 	end
-	-- (2.9.1) WUBER HOUR default line (any locale): validate W.SentenceSpam on dest only (so ptBR "com" passes)
-	local whTmplDest = W.L["It's gone 4:20pm, it's WUBER HOUR! Summons to %s, %s. Pay after you land. /w me or get Wuber."] -- Chat advert template
-	local whTmplNoDest = W.L["It's gone 4:20pm, it's WUBER HOUR! Summons, %s. Pay after you land. /w me or get Wuber."] -- Chat advert template
-	local whPatDest = "^" .. escapePattern(whTmplDest):gsub("%%%%s", "(.-)", 1):gsub("%%%%s", "([%%w ]+)", 1) .. "$"
-	local whPatNoDest = "^" .. escapePattern(whTmplNoDest):gsub("%%%%s", "([%%w ]+)", 1) .. "$"
-	local whDest, whFare = t:match(whPatDest)
+	-- (2.9.1) WUBER HOUR default line (always English): validate W.SentenceSpam on dest only
+	local whDest, whFare = t:match("^It's gone 4:20pm, it's WUBER HOUR! Summons to (.-) ([%w ]+)$")
 	if not whFare then
 		whDest = nil
-		whFare = t:match(whPatNoDest)
+		whFare = t:match("^It's gone 4:20pm, it's WUBER HOUR! Summons ([%w ]+)$")
 	end
 	if whFare then
 		if whDest and W.SentenceSpam and W.SentenceSpam(whDest) then return nil, "spam", W.SentenceSpam(whDest) end

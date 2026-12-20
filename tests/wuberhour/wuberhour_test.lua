@@ -366,20 +366,24 @@ test("wuberhour: advert gap respected at 16:20 (no waiver), combat-deferred 4:20
 	w:advance(0.1)
 	eq(sentChat, 0, "nudge never calls SendChatMessage")
 
-	-- All 9 locales + English: advert <= 200 bytes with 32-byte dest, keeps WUBER HOUR English,
-	-- no BALLER/GLOW UP/VIP, and passes W.AdvertOwnText (including ptBR 'com')
+	-- All 9 locales + English: advert is exact English line with no comma/tail, <= 200 bytes,
+	-- keeps [Wuber] tag and WUBER HOUR, no BALLER/GLOW UP/VIP, and passes W.AdvertOwnText
 	local locales = { "enUS", "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }
 	local longDest = "Eastern Plaguelands Chapel North" -- 32 bytes
+	local wantLong = "[Wuber] It's gone 4:20pm, it's WUBER HOUR! Summons to " .. longDest .. " 67s"
 	for _, loc in ipairs(locales) do
 		local wL = T.newWorld()
 		local cL = T.driver(wL, "Loc Lock", { locale = loc, price = 10000, dest = longDest })
 		local WL = cL.W
 		local line = WL.AdvertText(longDest, 6700, true)
+		eq(line, wantLong, loc .. " exact English WUBER HOUR advert line (67s)")
 		ok(#line <= 200, loc .. " advert <= 200 bytes (got " .. #line .. ")")
-		ok(line:find("WUBER HOUR", 1, true) ~= nil, loc .. " keeps WUBER HOUR in English")
 		ok(not line:find("BALLER", 1, true) and not line:find("GLOW UP", 1, true) and not line:find("VIP", 1, true), loc .. " has no BALLER/GLOW UP/VIP")
 		local own, why = WL.AdvertOwnText(line)
 		ok(own ~= nil, loc .. " passes AdvertOwnText (why=" .. tostring(why) .. "): " .. line)
+		-- Lower driver price (50s) keeps 50s in exact English format
+		local lowLine = WL.AdvertText("Undercity", 5000, true)
+		eq(lowLine, "[Wuber] It's gone 4:20pm, it's WUBER HOUR! Summons to Undercity 50s", loc .. " lower price 50s exact English line")
 		T.clean(wL)
 	end
 
