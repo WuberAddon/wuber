@@ -842,6 +842,8 @@ local function hourTick()
 	end
 end
 Mod.HourTick = hourTick
+-- (2.9.1) the realm clock crossed 16:15, 16:20 or 17:20 (W.CheckWuberHour): looked at at once, not at the next poll
+W.Listen("WUBER_HOUR_CHANGED", function() W.Safe("wuberHour", hourTick) end)
 
 W.OnLogin(function()
 	if hst.ticker then return end

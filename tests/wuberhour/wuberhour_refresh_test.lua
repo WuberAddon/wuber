@@ -133,6 +133,23 @@ test("wuberhour refresh: the rider window redraws by itself when the hour starts
 	T.clean(w)
 end)
 
+test("wuberhour refresh: the 4:15 pop-up comes at once when the clock crosses 16:15", function()
+	local w = T.newWorld()
+	local ver = dofile(T.dir .. "/lib/srctext.lua").release()
+	local d = T.driver(w, "Pop Lock", { saved = { Wuber = { coach = true, newsSeen = ver, sizeAsked = true } } })
+	T.settle(w)
+	local ch = d.W.Char()
+	ch.wuberHourAuto, ch.wuberHourJoinDay, ch.wuberHourSkipDay, ch.wuberHourPopDay = false, 0, 0, 0
+	local Mod = d.W.Mod("UI.WhatsNew")
+	setClock(d, 16, 10)
+	w:advance(12)
+	ok(not Mod.HourShown(), "no pop-up before 4:15pm")
+	setClock(d, 16, 15)
+	w:advance(1.5)
+	ok(Mod.HourShown(), "the pop-up shows within one tick of 4:15pm, not at the next 5 s poll")
+	T.clean(w)
+end)
+
 test("wuberhour refresh: a /reload during the hour starts in the right state", function()
 	local w = T.newWorld()
 	local d = makeDriver(w, "Reload Lock")
