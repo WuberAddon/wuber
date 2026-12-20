@@ -1717,6 +1717,7 @@ W.Listen("DRIVERS", function()
 	ui.listedNone = not any
 end)
 W.Listen("HEARD_THANKS", function() UI.Refresh(true) end) -- (say thanks) the card came, or went
+W.Listen("WUBER_HOUR_CHANGED", function() UI.Refresh(true) end) -- (2.9.1) the price, tags, BALLER button and list order follow the clock
 W.Listen("FLIGHTS", function() UI.Refresh() end) -- a flight price came (own, shared or measured)
 W.Listen("RIDE", function()
 	W.Safe("ride toast", MomentsMod.onRide)
