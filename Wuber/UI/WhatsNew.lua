@@ -689,11 +689,16 @@ function Mod.HourWanted()
 	return true
 end
 
--- the Drive console's own WUBER HOUR card is on screen (the player already sees the question there)
+-- the Drive console is on screen (it draws its own WUBER HOUR card: the player already sees the question there)
+local function visibleFrame(f)
+	return type(f) == "table" and type(f.IsVisible) == "function" and call(f.IsVisible, f) == true
+end
 local function consoleCardUp()
 	local D = W.Driver
-	local f = type(D) == "table" and D.wuberHourCardFrame or nil
-	return type(f) == "table" and type(f.IsVisible) == "function" and call(f.IsVisible, f) == true
+	if type(D) ~= "table" then return false end
+	if visibleFrame(D.wuberHourCardFrame) then return true end
+	local v = type(D.ui) == "table" and D.ui.console or nil
+	return type(v) == "table" and visibleFrame(v.scroll) or false
 end
 
 -- the first rule that holds the WUBER HOUR card back, or nil
