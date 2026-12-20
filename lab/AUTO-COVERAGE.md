@@ -273,6 +273,11 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | size_card_drive | AutoLayout2.lua | folded |
 | settings_size | AutoLayout2.lua | folded+unfolded |
 | settings_drive_size | AutoLayout2.lua | folded+unfolded |
+| places_folded_open_busy | AutoLayout2.lua | folded |
+| places_unfolded_side | AutoLayout2.lua | unfolded |
+| places_screen_daylight | AutoLayout2.lua | folded |
+| places_screen_empty | AutoLayout2.lua | folded |
+| places_sheet_price | AutoLayout2.lua | folded |
 | pay_part | AutoLayout2.lua | folded+unfolded |
 | sorry_why_helper | AutoLayout2.lua | folded |
 | sorry_why_crew | AutoLayout2.lua | folded |

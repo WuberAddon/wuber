@@ -137,6 +137,7 @@ G.rider3 = {
 	{ id = "Advertise <Button> @Build.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Closed <Button> @Button.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
 	{ id = "List me in the Group Finder <Button> @Draw.lua", action = "click", on = "gf_console_none", expect = "changed" },
+	{ id = "Places <Button> @Build.lua", action = "click", on = "console_open", expect = "changed" },
 	{ id = "Crew <Button> @Build.lua", action = "click", on = "gf_console_none", expect = "changed" },
 	{ id = "Messages <Button> @Build.lua", action = "click", on = "gf_console_none", expect = "changed" },
 	{ id = "Blocked <Button> @Build.lua", action = "click", on = "gf_console_none", expect = "changed" },
