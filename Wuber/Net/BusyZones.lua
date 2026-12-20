@@ -294,8 +294,8 @@ local function pruneBuckets(epoch)
 		else
 			local kept = false
 			for p, c in pairs(tbl) do
-				local n = type(c) == "number" and math.floor(c) or 0
-				if type(p) ~= "string" or p == "" or #p > 40 or n < 1 then
+				local n = type(c) == "number" and math.min(999, math.floor(c)) or 0
+				if type(p) ~= "string" or p == "" or #p > 40 or destOf(p) ~= p or n < 1 then
 					tbl[p] = nil
 					changed = true
 				else
@@ -330,7 +330,8 @@ local function recordBucket(key, dest, epoch)
 	local b = type(buckets[cur]) == "table" and buckets[cur] or nil
 	if not b then b = {}; buckets[cur] = b end
 	local wasNil = b[dest] == nil
-	b[dest] = (type(b[dest]) == "number" and b[dest] or 0) + 1
+	local nextCount = (type(b[dest]) == "number" and b[dest] or 0) + 1
+	b[dest] = nextCount > 999 and 999 or nextCount
 	if wasNil then capBucketPlaces(buckets) end
 	bucketRev = bucketRev + 1
 end

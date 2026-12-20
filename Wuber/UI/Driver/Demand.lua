@@ -49,6 +49,9 @@ function P.isEligible()
 	if (K.RaidMode and K.RaidMode()) or dr("Mode") == "raid" then return false end
 	if D.Role and D.Role() ~= "driver" then return false end
 	if type(W.IsMage) == "function" and call(W.IsMage) == true then return false end
+	local Eats = W.Eats
+	if type(Eats) == "table" and type(Eats.IsMage) == "function" and call(Eats.IsMage) == true then return false end
+	if type(W.IsWarlock) == "function" and call(W.IsWarlock) ~= true then return false end
 	local cls = S(dr("Class"))
 	if cls and cls:upper() == "MAGE" then return false end
 	if dr("IsWarlock") == false then return false end

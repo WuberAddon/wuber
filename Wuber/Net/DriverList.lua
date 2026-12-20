@@ -308,10 +308,10 @@ local function mine(key)
 	return false
 end
 
--- Warlock summon drivers only (excludes any Mage / Wuber Eats beacon if ever present).
+-- Warlock summon drivers only (excludes any Mage / Wuber Eats / raid beacon if ever present).
 local function isSummonDriver(d)
 	if type(d) ~= "table" then return false end
-	if d.eats == true or d.isEats == true or d.kind == "eats" then return false end
+	if d.eats == true or d.isEats == true or d.kind == "eats" or d.service == "eats" or d.mode == "raid" then return false end
 	if type(d.class) == "string" and d.class:upper() == "MAGE" then return false end
 	return true
 end
@@ -337,7 +337,7 @@ end
 -- only, hidden drivers left out; this character and its crew left out). Nothing is sent or asked for.
 function DL.PriceRange(place)
 	local want = W.Str(place)
-	if want == "" then want = nil end
+	if want == "" or want == "Unknown" then want = nil end
 	local prices = {}
 	for key, d in pairs(W.drivers or {}) do
 		if isSummonDriver(d) and d.state == "open" and not mine(key) and not (W.IsHidden and W.IsHidden(key)) then

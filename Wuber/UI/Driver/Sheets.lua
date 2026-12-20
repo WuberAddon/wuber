@@ -54,7 +54,7 @@ function D.MarketText(dest)
 	local DL = W.DriverList
 	if type(DL) ~= "table" or type(DL.PriceRange) ~= "function" then return nil end
 	local place = S(dest)
-	if place and place ~= "" then
+	if place and place ~= "" and place ~= "Unknown" then
 		local label = W.PlaceLabel(place)
 		local lo, mid, hi, n = DL.PriceRange(place)
 		if lo then
@@ -114,14 +114,16 @@ D.screens.sheet = function(parent)
 	s.market:SetPoint("TOPRIGHT", b, "TOPRIGHT", -22, -(y + 54))
 	s.market:SetWidth(328)
 	T.Try(s.market, "SetWordWrap", true)
-	T.Try(s.market, "SetMaxLines", 3)
+	T.Try(s.market, "SetMaxLines", 4)
 	function s.currentDest()
 		if s.mode == "choose" then
 			local txt = S(s.search and s.search:Text()) or S(s.dest)
-			if txt and txt ~= "" then return txt end
+			if txt and txt ~= "" and txt ~= "Unknown" then return txt end
 		end
 		local here = type(W.DestHere) == "function" and call(W.DestHere) or nil
-		return placeName(here)
+		local p = placeName(here)
+		if p == "Unknown" then return nil end
+		return p
 	end
 	function s.refreshMarket()
 		s.market:SetText(D.MarketText(s.currentDest()) or "")
