@@ -115,6 +115,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Alerts in battlegrounds"]] = W.L["battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance"], -- (2.8.2)
 	[W.L["Alert character"]] = W.L["bell alert alt multibox account test forget crew"],
 	[W.L["This is my alert window"]] = W.L["bell alert alt multibox account window crew own driver"],
+	[W.L["Take turns"]] = W.L["take turns soul shards summoner crew rotate most"], -- (2.9.1)
 	[W.L["Show ride passphrase"]] = W.L["password code word secret phrase"], -- round 9 (D)
 	[W.L["Drivers on the world map"]] = W.L["pins map world openmap addon"],
 	[W.L["Badges over heads"]] = W.L["crowns badges pioneer emblems nameplates plates crown badge heads names"],
@@ -1170,6 +1171,9 @@ local function buildDriving(drive, dy)
 			end })
 	dy = optToggle(drive, dy, "takeNextRider", W.L["Take the next rider while one is on the way"],
 		W.L["Off: one rider at a time. On: up to 2 more riders can book while one is on the way."], "")
+	-- (2.9.1) Take turns: the crew's Warlocks summon by Soul Shards (Drive.Service's DR.TakesTurns; shared with the crew)
+	dy = optToggle(drive, dy, "takeTurns", W.L["Take turns"],
+		W.L["Off: the main Warlock summons until out of Soul Shards. On: the Warlock with the most Soul Shards summons next."], "")
 	dy = optToggle(drive, dy, "autoReply", W.L["Whisper back to public requests"], W.L["Advanced: one whisper, then they whisper you."],
 		W.L["Whispers once to a clear public request for your place. Once an hour per person; never in combat, a raid, an instance or a ride."])
 	st.notes = st.notes or {}

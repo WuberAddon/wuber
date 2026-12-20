@@ -4982,6 +4982,11 @@ L["Living Themes and GLOW UP bring a fresh look and animated backdrops to Wuber.
 L["GLOW UP: when riders tip, their driver lights up with gold stars over their head."] = "GLOW UP: cuando los pasajeros dan propina, su conductor se ilumina con estrellas doradas sobre la cabeza."
 L["Pick your window size, request a summon on the first click, and enjoy Wuber Eats upgrades. Wuber learns your realm type."] = "Elige el tamaño de tu ventana, solicita una invocación al primer clic y disfruta las mejoras de Wuber Eats. Wuber detecta tu tipo de reino solo."
 
+-- (2.9.1) Take turns
+L["Take turns"] = "Turnarse"
+L["take turns soul shards summoner crew rotate most"] = "turnarse fragmentos alma invocador equipo rotar mas"
+L["Off: the main Warlock summons until out of Soul Shards. On: the Warlock with the most Soul Shards summons next."] = "Desactivado: el brujo principal invoca hasta quedarse sin fragmentos de alma. Activado: el brujo con más fragmentos de alma invoca a continuación."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Ábrelo desde su ícono junto al reloj, marca este personaje y escribe /reload."
