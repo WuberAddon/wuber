@@ -858,6 +858,7 @@ W.OnLogin(function()
 		checkQueue()
 		if DR.GlowTick then W.Safe("glow", DR.GlowTick) end
 		if DR.CheckWuberHourNudge then W.Safe("wuberHour", DR.CheckWuberHourNudge) end
+		if W.Driver and W.Driver.CheckWuberHourPop then W.Safe("wuberHourPop", W.Driver.CheckWuberHourPop) end
 		checkBeacon()
 	end)
 end)

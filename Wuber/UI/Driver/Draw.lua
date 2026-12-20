@@ -1997,7 +1997,7 @@ local function drawRaidCard(v, y)
 end
 
 local function drawWuberHourCard(v, y)
-	if not D.ShowWuberHourCard() then
+	if not D.ShowWuberHourCard() or (D.WuberHourPopShown and D.WuberHourPopShown()) then
 		if v.wuberHourCard then setShown(v.wuberHourCard, false) end
 		return y
 	end
@@ -2014,12 +2014,14 @@ local function drawWuberHourCard(v, y)
 		T.Box(card.joinBtn.label, card.joinBtn, { min = 96, max = maxBtnW, pad = 26, flow = true })
 		safeScript(card.joinBtn, "OnClick", function()
 			dr("WuberHourJoinToday")
+			if D.HideWuberHourPop then D.HideWuberHourPop() end
 			D.Refresh(true)
 		end)
 		card.skipBtn = T.Pill(card, W.L["Not today"], "ghost", 104, 26)
 		T.Box(card.skipBtn.label, card.skipBtn, { min = 84, max = maxBtnW, pad = 26, flow = true })
 		safeScript(card.skipBtn, "OnClick", function()
 			dr("WuberHourSkipToday")
+			if D.HideWuberHourPop then D.HideWuberHourPop() end
 			D.Refresh(true)
 		end)
 		card.joinBtn:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 14, 12)
