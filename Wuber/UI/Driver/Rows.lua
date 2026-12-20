@@ -702,6 +702,20 @@ local function layRow(r, wdt, hRead) -- wdt, hRead: the row's width and height w
 	local nw = math.min(nameW, math.floor(room * 0.6))
 	r.name:SetWidth(math.max(20, nw))
 	r.what:SetWidth(math.max(20, room - nw))
+	-- (2.9.1) if the game still cuts r.what beside Options (e.g. deDE/esES/esMX at small or large scales where
+	-- gap/nameW or pixel-snapped drawing leaves room - nw narrower than beside - nameBeside), drop Options to
+	-- line 2 so r.what gets the full width without shortening player text or colliding with chips
+	if not stacked and type(r.what.IsTruncated) == "function" then
+		local okc, cut = pcall(r.what.IsTruncated, r.what)
+		if okc and cut == true then
+			stacked = true
+			reserve = 10
+			room = wdt - x0 - reserve - gap
+			nw = math.min(nameW, math.floor(room * 0.6))
+			r.name:SetWidth(math.max(20, nw))
+			r.what:SetWidth(math.max(20, room - nw))
+		end
+	end
 	-- (look 2.6) the "owes" tag (paintOwes): right after the state words on the name's line when it fits there whole,
 	-- clear of the Options button; else first in the chip flow under them. Never cut.
 	local owes = r.owes ~= nil and r.owes:IsShown()
