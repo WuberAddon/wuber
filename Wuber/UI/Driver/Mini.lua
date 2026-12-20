@@ -10,7 +10,7 @@
 -- Uses: UI.Driver.Screens
 -- Later: (none)
 -- Events: listens Listen DRIVE_ALERT, Listen DRIVE_BLOCKED, Listen DRIVE_OFFER, Listen DRIVE_REQUEST, Listen DRIVE, Listen
---   DRIVE_PAID, Listen DRIVE_LOG, login, Listen DRIVE, On PLAYER_REGEN_ENABLED, Listen DRIVE_GLOW, Listen SETTINGS (miniScale, glowMine); fires -
+--   DRIVE_PAID, Listen DRIVE_LOG, login, Listen DRIVE, On PLAYER_REGEN_ENABLED, Listen DRIVE_GLOW, Listen WUBER_HOUR_CHANGED, Listen SETTINGS (miniScale, glowMine); fires -
 -- Standalone: no
 -- Test: tests/ui/driver/mini_test.lua
 -- From: UI_Drive.lua 2669-3062 (Wuber 2.2.1)
@@ -1395,3 +1395,10 @@ local function glowRepaint()
 end
 W.Listen("DRIVE_GLOW", glowRepaint)
 W.Listen("SETTINGS", function(key) if key == "glowMine" then glowRepaint() end end)
+W.Listen("WUBER_HOUR_CHANGED", function()
+	local m = st.mini
+	if m then
+		m.dirty = true
+		if m:IsShown() then W.Safe("drive mini", D.UpdateMini) end
+	end
+end)
