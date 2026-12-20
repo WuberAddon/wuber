@@ -535,7 +535,8 @@ test("wuberhour: 4:15 Drive-tab card (Join today / Not today)", function()
 	ok(v.wuberHourCard.skipBtn and v.wuberHourCard.skipBtn:IsShown(), "Not today button shown")
 
 	-- Click "Join today" -> opts in for today, card hides
-	v.wuberHourCard.joinBtn:Click()
+	d:scrollIntoView(v.wuberHourCard.joinBtn)
+	d:clickOn(v.wuberHourCard.joinBtn)
 	w:advance(0.2)
 	eq(W.Char().wuberHourJoinDay, W.RealmDay(), "Join today stamps wuberHourJoinDay")
 	eq(v.wuberHourCard:IsShown(), false, "card hides after Join today")
@@ -545,7 +546,8 @@ test("wuberhour: 4:15 Drive-tab card (Join today / Not today)", function()
 	setRealmClock(d, 16, 30, srv + 900, srv + 900)
 	D.RefreshNow()
 	ok(v.wuberHourCard:IsShown(), "card shown at 16:30 when not yet decided")
-	v.wuberHourCard.skipBtn:Click()
+	d:scrollIntoView(v.wuberHourCard.skipBtn)
+	d:clickOn(v.wuberHourCard.skipBtn)
 	w:advance(0.2)
 	eq(W.Char().wuberHourSkipDay, W.RealmDay(), "Not today stamps wuberHourSkipDay")
 	eq(v.wuberHourCard:IsShown(), false, "card hides after Not today")
@@ -634,7 +636,7 @@ test("wuberhour: guild rides on the house are unchanged by WUBER HOUR", function
 
 	DR.WuberHourSetAuto(true)
 	DR.SetOpt("guildHouse", true)
-	-- Put Guild Rider in driver's guild
+	-- stub: real W.InMyGuild(who) returns true when who is in the driver's guild roster; this test world has no guild roster loaded
 	W.InMyGuild = function(who) return type(who) == "string" and who:lower():find("guild rider", 1, true) ~= nil end
 	DR.NetCheck()
 	w:advance(6)
