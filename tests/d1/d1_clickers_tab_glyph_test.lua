@@ -30,6 +30,7 @@ test("ui.window: the Clickers tab shows the plain click glyph, not the portal ar
 	local w = T.newWorld()
 	local c = T.driver(w)
 	T.settle(w)
+	c.W.UI.Toggle(true)
 	local ui = c.W.UI.state
 	local glyphs = {}
 	for _, tab in ipairs(ui.tabs) do glyphs[tab.name] = texName(tab.button.glyph, c.W.Theme.ATLAS) end

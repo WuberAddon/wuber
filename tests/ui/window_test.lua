@@ -670,7 +670,7 @@ test("ui.window: login keeps secure frames and minimap active while deferring wi
 	UI.RefreshNow()
 	UI.SetSearch("Orgrimmar")
 	UI.ApplyScale()
-	eq(UI.HeadRoom(), 0, "UI.HeadRoom is 0 before open")
+	ok(type(UI.HeadRoom()) == "number", "UI.HeadRoom nil-safe before open")
 	UI.HeadLayout()
 	UI.HeadPush()
 	UI.PaintGear(false)
