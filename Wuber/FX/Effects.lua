@@ -71,6 +71,7 @@ local SHEETS = {
 	wisp_swarm = { file = "wisp_swarm", w = 512, h = 256, cell = 84, cols = 6, blend = "ADD" },
 	hourglass = { file = "hourglass", w = 512, h = 256, cell = 64, cols = 8, blend = "BLEND" },
 	title_emblems = { file = "title_emblems", w = 512, h = 512, cell = 64, cols = 8, blend = "BLEND" },
+	title_emblems_top = { file = "title_emblems_top", w = 512, h = 512, cell = 64, cols = 8, blend = "BLEND" },
 	portal_key = { file = "portal_key", w = 512, h = 256, cell = 64, cols = 8, blend = "BLEND" },
 	soulshard = { file = "soulshard", w = 512, h = 256, cell = 64, cols = 8, blend = "BLEND" },
 }
@@ -205,20 +206,33 @@ BOOKS.hourglass = { sheet = "hourglass", first = 0, count = 24, fps = 12, loop =
 BOOKS.portal_key = { sheet = "portal_key", first = 0, count = 24, fps = 16, loop = true, fullOnly = true }
 BOOKS.soulshard = { sheet = "soulshard", first = 0, count = 32, fps = 16, loop = true, fullOnly = true }
 
--- Driver titles (W.RANKS rung 1..5, then the founder's own) -> their run of ten frames in title_emblems.tga
-local TITLE_FIRST = { learner = 0, cabbie = 10, black_cab = 20, chauffeur = 30, knowledge = 40, founder = 50 }
-FX.TITLE_IDS = { "learner", "cabbie", "black_cab", "chauffeur", "knowledge", "founder" }
+-- Driver titles (W.RANKS rung 1..5 + founder in title_emblems.tga; rungs 6..11 in title_emblems_top.tga)
+local TITLE_FIRST = {
+	learner = 0, cabbie = 10, black_cab = 20, chauffeur = 30, knowledge = 40, founder = 50,
+	shard_baron = 0, rift_captain = 10, soul_conductor = 20, portal_tycoon = 30, grand_summoner = 40, rift_lord = 50,
+}
+local TOP_TITLES = {
+	shard_baron = true, rift_captain = true, soul_conductor = true,
+	portal_tycoon = true, grand_summoner = true, rift_lord = true,
+}
+FX.TITLE_IDS = {
+	"learner", "cabbie", "black_cab", "chauffeur", "knowledge",
+	"shard_baron", "rift_captain", "soul_conductor", "portal_tycoon", "grand_summoner", "rift_lord",
+	"founder",
+}
 function FX.TitleFirst(id) return TITLE_FIRST[id] end
 -- the emblem for a rank rung; founder = true (the caller checked W.IsCreator) gives the founder's crest
 function FX.TitleForRung(rung, founder)
 	if founder then return "founder" end
 	rung = W.Num(rung)
-	return rung and FX.TITLE_IDS[math.max(1, math.min(5, math.floor(rung)))] or nil
+	local cap = type(W.RANKS) == "table" and #W.RANKS or 11
+	return rung and FX.TITLE_IDS[math.max(1, math.min(cap, math.floor(rung)))] or nil
 end
 for id, first in pairs(TITLE_FIRST) do
-	BOOKS["title_" .. id] = { sheet = "title_emblems", first = first, count = 10, fps = 12, loop = true, badge = id }
+	local sheet = TOP_TITLES[id] and "title_emblems_top" or "title_emblems"
+	BOOKS["title_" .. id] = { sheet = sheet, first = first, count = 10, fps = 12, loop = true, badge = id }
 end
-for n = 1, 5 do -- the five rungs; the founder's crest has no gold twin
+for n = 1, 5 do -- rungs 1..5 have VIG gold twins in marks_gold; the founder's crest and top tiers keep their own art
 	BOOKS["title_" .. FX.TITLE_IDS[n] .. "_gold"] = { sheet = "marks_gold", first = 7 + n, count = 1, fps = 1, loop = true, badge = FX.TITLE_IDS[n] }
 end
 -- (for the tests) a sheet's grid and a book's frame run, copied

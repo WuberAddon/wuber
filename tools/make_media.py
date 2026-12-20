@@ -1359,6 +1359,13 @@ PG = {
     "cabbie": "M7.5 4.5h9a1 1 0 0 1 1 .8l1.6 8.2H4.9l1.6-8.2a1 1 0 0 1 1-.8z M9.6 7.2v4h1.6v-4z M12.8 7.2v4h1.6v-4z M4 15h4v2.2H4z M12 15h4v2.2h-4z M8 17.2h4v2.3H8z M16 17.2h4v2.3h-4z",
     "chauffeur": "M3.5 9.2C3.5 6.6 8 4.8 13 4.8s8.5 1.6 8.5 3.6L19.2 12H5.8z M5.8 12.8h13.4v3H5.8z M11.2 13.1a1.2 1.2 0 1 0 2.4 0v2.4a1.2 1.2 0 1 0-2.4 0z M5.8 16.4h7.6l-3.2 3c-2.6.4-5.6-.6-6.6-2.2z",
     "founder": "M4 18h16v2.2H4z M4.2 16.2L3 7.5l5.2 3.7L12 5l3.8 6.2L21 7.5l-1.2 8.7z",
+    # (2.9.2) the 6 new top driver ranks (rungs 6..11, title_emblems_top.tga)
+    "shard_baron": "M12 2.2L18.8 9.2L15.4 21.2L12 22L8.6 21.2L5.2 9.2z M12 6.6L8.8 10.2L12 17.6L15.2 10.2z",
+    "rift_captain": "M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2z M12 8.6A3.4 3.4 0 1 0 12 15.4A3.4 3.4 0 1 0 12 8.6z",
+    "soul_conductor": "M4.5 20V11A7.5 7.5 0 0 1 19.5 11V20H16.2V11.2A4.2 4.2 0 0 0 7.8 11.2V20z M12 10.8L14.8 14.6L12 18.8L9.2 14.6z",
+    "portal_tycoon": "M12 4.2L15.6 12L12 19.8L8.4 12z M12 8.4L10.3 12L12 15.6L13.7 12z M2 8.5L7.6 10.4L6.8 13.6L3.4 14.8L5.1 11.7L2 10.6z M22 8.5L16.4 10.4L17.2 13.6L20.6 14.8L18.9 11.7L22 10.6z",
+    "grand_summoner": "M12 1.8L14.4 7.8L20.4 5.4L18 11.4L22.2 12L18 12.6L20.4 18.6L14.4 16.2L12 22.2L9.6 16.2L3.6 18.6L6 12.6L1.8 12L6 11.4L3.6 5.4L9.6 7.8z M12 7.5L9.2 12L12 16.5L14.8 12z",
+    "rift_lord": "M12 2.4L14.4 8.2L20.5 7L16.2 11.6L20.2 17L14.2 15.6L12 21.6L9.8 15.6L3.8 17L7.8 11.6L3.5 7L9.6 8.2z M12 8.6A3.4 3.4 0 1 0 12 15.4A3.4 3.4 0 1 0 12 8.6z M12 10.1L13.5 12L12 13.9L10.5 12z",
 }
 PS = {
     "hourglass": "M7 3h10 M7 21h10 M8 3c0 5 8 5 8 9s-8 4-8 9 M16 3c0 5-8 5-8 9s8 4 8 9",
@@ -1382,6 +1389,82 @@ PHONE_TITLES = {  # FX.TITLE_IDS -> ring (3 stops), face (2 stops), glyph
     "chauffeur": (("#ecdcff", "#b48cff", "#6c3cc9"), ("#8a55e6", "#4a1fa3"), "chauffeur", ""),
     "knowledge": (("#fff6d6", "#f9c53e", "#a86d00"), ("#e9b73a", "#9a6200"), "", "knowledge"),
     "founder": (("#ffe9a8", "#cd7df5", "#5b2bb5"), ("#7b3fe0", "#2b1470"), "founder", ""),
+}
+# (2.9.2) 6 progressively richer top driver titles (rungs 6..11, packed into fx/title_emblems_top.tga)
+PHONE_TOP_ORDER = ("shard_baron", "rift_captain", "soul_conductor", "portal_tycoon", "grand_summoner", "rift_lord")
+PHONE_TOP_TITLES = {
+    "shard_baron": {
+        "ring": ("#ebe4ff", "#8f6dff", "#411f99"),
+        "face": ("#5c35e6", "#231069"),
+        "glyph": "shard_baron",
+        "collar": None,
+        "shine_col": "#f3eeff",
+        "shine_alpha": 0.28,
+        "facets": 0,
+        "scallop": 0,
+        "glints": (),
+        "label": "Shard Baron (2,500)",
+    },
+    "rift_captain": {
+        "ring": ("#f7f4ff", "#b59eff", "#5035a6"),
+        "face": ("#3359e6", "#161a6b"),
+        "glyph": "rift_captain",
+        "collar": ("#ede6ff", "#8d72e0"),
+        "shine_col": "#ffffff",
+        "shine_alpha": 0.34,
+        "facets": 0,
+        "scallop": 0,
+        "glints": (),
+        "label": "Rift Captain (5,000)",
+    },
+    "soul_conductor": {
+        "ring": ("#fff4c4", "#f4be37", "#996208"),
+        "face": ("#7538e6", "#2c106e"),
+        "glyph": "soul_conductor",
+        "collar": ("#c99eff", "#5a27b8"),
+        "shine_col": "#fff3c2",
+        "shine_alpha": 0.40,
+        "facets": 4,
+        "scallop": 0,
+        "glints": (),
+        "label": "Soul Conductor (10,000)",
+    },
+    "portal_tycoon": {
+        "ring": ("#fff9dc", "#f9c53e", "#995e00"),
+        "face": ("#ebb02a", "#874b00"),
+        "glyph": "portal_tycoon",
+        "collar": ("#7d4800", "#4d2a00"),
+        "shine_col": "#fffbe0",
+        "shine_alpha": 0.50,
+        "facets": 6,
+        "scallop": 0,
+        "glints": ((0.27, -0.27, 4, 6),),
+        "label": "Portal Tycoon (20,000)",
+    },
+    "grand_summoner": {
+        "ring": ("#ffffff", "#ffd966", "#ad6b00"),
+        "face": ("#f7c53b", "#8f4e00"),
+        "glyph": "grand_summoner",
+        "collar": ("#fff2b2", "#9e5c00"),
+        "shine_col": "#ffffff",
+        "shine_alpha": 0.58,
+        "facets": 8,
+        "scallop": 0,
+        "glints": ((0.29, -0.28, 4, 6),),
+        "label": "Grand Summoner (40,000)",
+    },
+    "rift_lord": {
+        "ring": ("#ffffff", "#ffe57a", "#b86d00"),
+        "face": ("#ffd859", "#7a3b00"),
+        "glyph": "rift_lord",
+        "collar": ("#fff8cc", "#8c4a00"),
+        "shine_col": "#ffffff",
+        "shine_alpha": 0.66,
+        "facets": 12,
+        "scallop": 12,
+        "glints": ((0.30, -0.28, 3, 5), (-0.28, 0.28, 6, 8)),
+        "label": "Lord of the Rift (75,000)",
+    },
 }
 PHONE_TIERS = {  # rider levels: ring, face, chevrons
     "bronze": (("#ffd9b8", "#d08a52", "#7e4a22"), ("#c47a42", "#7a4219"), "chevron1"),
@@ -1528,6 +1611,179 @@ def title_sheet():
     return _sheet(cells, 8, 8, 64)
 
 
+def _star_glint(size, cx, cy, arm):
+    """A crisp four-point star glint mask on a size x size canvas."""
+    import numpy as np
+    ys, xs = np.mgrid[0:size, 0:size].astype(np.float64)
+    dx = np.abs(xs + 0.5 - cx)
+    dy = np.abs(ys + 0.5 - cy)
+    r = np.hypot(dx, dy)
+    core = np.clip(1.0 - r / max(1.0, arm * 0.42), 0.0, 1.0) ** 1.6
+    h_arm = np.clip(1.0 - dx / max(1.0, arm), 0.0, 1.0) * np.clip(1.0 - dy / max(1.0, arm * 0.16), 0.0, 1.0)
+    v_arm = np.clip(1.0 - dy / max(1.0, arm), 0.0, 1.0) * np.clip(1.0 - dx / max(1.0, arm * 0.16), 0.0, 1.0)
+    return np.clip(core + 0.85 * np.maximum(h_arm, v_arm), 0.0, 1.0)
+
+
+def phone_top_title(tid, frame=0, px=64):
+    """(2.9.2) One frame (0..9) of a top-tier driver badge (rungs 6..11). Frame 0 is the clean still
+    frame shown under Reduce motion; frames 1..9 sweep a subtle diagonal sheen (and bezel glints on
+    the top gold tiers) clipped cleanly inside the medal."""
+    import numpy as np
+    spec = PHONE_TOP_TITLES[tid]
+    P = Paint(px)
+    size = P.size
+    side = MEDAL_SIDE * px / 64.0
+    sd = side * SS
+    u = sd / 104.0
+    cx = cy = size / 2.0
+    x0 = (size - sd) / 2.0
+
+    # Outer bezel (plain circle, or scalloped sunburst medallion on the top tier)
+    ys, xs = np.mgrid[0:size, 0:size].astype(np.float64)
+    dx = xs + 0.5 - cx
+    dy = ys + 0.5 - cy
+    dist = np.hypot(dx, dy)
+    ang = np.arctan2(dy, dx)
+    outer_r = sd / 2.0
+    if spec["scallop"] > 0:
+        n_sc = spec["scallop"]
+        r_edge = outer_r * (0.955 + 0.045 * np.cos(n_sc * ang))
+        outer_cov = np.clip((r_edge - dist) / max(1.0, 1.1 * u) + 0.5, 0.0, 1.0)
+    else:
+        m = Image.new("L", (size, size), 0)
+        ImageDraw.Draw(m).ellipse([x0, x0, x0 + sd, x0 + sd], fill=255)
+        outer_cov = _cov(m)
+    ring = spec["ring"]
+    P.over(outer_cov, css_gradient(size, (x0, x0, sd, sd), 145, [(0, ring[0]), (0.5, ring[1]), (1, ring[2])]))
+    # Crisp top rim highlight on the outer bezel
+    P.over(outer_cov * (1 - _shift(outer_cov, max(1, int(round(1.8 * u))))), WHITE_F, 0.42)
+
+    # Optional bezel facet ticks (progressive richness for tiers 8..11)
+    if spec["facets"] > 0:
+        nf = spec["facets"]
+        face_r = (MEDAL_FACE * sd) / 2.0
+        in_ring = np.clip((dist - face_r) / max(1.0, u), 0.0, 1.0) * outer_cov
+        wave = np.maximum(0.0, np.cos(nf * ang - 0.35)) ** 6
+        P.over(in_ring * wave, WHITE_F, 0.24)
+
+    # Optional inner collar ring (tiers 7..11)
+    collar = spec["collar"]
+    if collar:
+        cd = (MEDAL_FACE + 0.055) * sd
+        c0 = (size - cd) / 2.0
+        mc = Image.new("L", (size, size), 0)
+        ImageDraw.Draw(mc).ellipse([c0, c0, c0 + cd, c0 + cd], fill=255)
+        P.over(_cov(mc), css_gradient(size, (c0, c0, cd, cd), 155, [(0, collar[0]), (1, collar[1])]))
+
+    # Inner flat face with top edge highlight and soft bottom shade
+    fd = MEDAL_FACE * sd
+    f0 = (size - fd) / 2.0
+    mf = Image.new("L", (size, size), 0)
+    ImageDraw.Draw(mf).ellipse([f0, f0, f0 + fd, f0 + fd], fill=255)
+    face_cov = _cov(mf)
+    face = spec["face"]
+    P.over(face_cov, css_gradient(size, (f0, f0, fd, fd), 160, [(0, face[0]), (1, face[1])]))
+    # Subtle warm centre contrast vignette on the gold tiers so the white glyph pops at 14 px
+    if tid in ("portal_tycoon", "grand_summoner", "rift_lord"):
+        r_norm = np.clip(dist / max(1.0, fd * 0.5), 0.0, 1.0)
+        vig = np.clip(1.0 - r_norm * 1.15, 0.0, 1.0) ** 1.5
+        P.over(face_cov * vig, (0.36, 0.14, 0.0), 0.24 if tid != "rift_lord" else 0.34)
+    P.over(face_cov * (1 - _shift(face_cov, max(1, int(round(2 * u))))), WHITE_F, 0.38)
+    shade = Image.fromarray(((1 - _shift(face_cov, -int(round(3 * u)))) * 255).astype("uint8"), "L")
+    shade = _cov(shade.filter(ImageFilter.GaussianBlur(3 * u)))
+    P.over(face_cov * shade, BLACK_F, 0.26)
+
+    # Crisp white glyph with subtle drop shadow for 14 px readability
+    gs = (52 / 104.0) * side * SS
+    g0 = (size - gs) / 2.0
+    gmask = _cov(glyph_mask(size, PG[spec["glyph"]], "", (g0, g0, gs), 2.2, 0.0))
+    P.over(face_cov * _shift(gmask, max(1, int(round(1.6 * u)))), BLACK_F, 0.28)
+    P.over(gmask, WHITE_F, 1.0)
+
+    # Animated subtle shine sweep on frames 1..9 (frame 0 stays clean and crisp for Reduce motion)
+    if frame > 0:
+        # Smooth sweep from top-left (-1.25) to bottom-right (+1.25) across frames 1..8 (frame 9 eases back to rest)
+        if 1 <= frame <= 8:
+            t = (frame - 1) / 7.0
+            pos = -1.15 + 2.30 * t
+            diag = (dx * 0.72 + dy * 0.69) / max(1.0, outer_r)
+            band = np.exp(-((diag - pos) / 0.26) ** 2)
+            # Softer fade at sweep start and end so the loop feels gentle
+            env = math.sin(math.pi * t) ** 0.55
+            P.over(outer_cov * band, _rgb(spec["shine_col"]), spec["shine_alpha"] * (0.35 + 0.65 * env))
+        # Subtle bezel star glints on the gold tiers
+        for gx, gy, f0_g, f1_g in spec["glints"]:
+            if f0_g <= frame <= f1_g:
+                gt = (frame - f0_g) / max(1.0, float(f1_g - f0_g))
+                ga = math.sin(math.pi * gt) if f1_g > f0_g else 1.0
+                ga = 0.45 + 0.55 * ga
+                gl = _star_glint(size, cx + gx * sd, cy + gy * sd, 16 * u)
+                P.over(outer_cov * gl, WHITE_F, 0.85 * ga)
+
+    return P.image()
+
+
+def title_top_sheet():
+    """Media/fx/title_emblems_top.tga: 512x512, 8x8 cells of 64 (2 px+ clear gutter), ten frames per
+    top driver title (rungs 6..11, PHONE_TOP_ORDER): frame 0 still, frames 1..9 subtle shine."""
+    cells = []
+    for tid in PHONE_TOP_ORDER:
+        for f in range(10):
+            cells.append(phone_top_title(tid, f, 64))
+    return _sheet(cells, 8, 8, 64)
+
+
+def top_titles_preview(path):
+    """(2.9.2) Preview PNG of all 6 new top-tier driver badges at in-game sizes (64, 26, 20, 14 px)
+    on dark card (#17142B) and mid world ground (#6B745A), showing both still (frame 0) and shine (frame 5)."""
+    inter = os.path.join(OUT, "fonts", "Inter-Regular.ttf")
+    font = ImageFont.truetype(inter, 14)
+    small = ImageFont.truetype(inter, 12)
+    head = ImageFont.truetype(INTER_BOLD, 19)
+    sizes = [64, 26, 20, 14]
+    still_imgs = [phone_top_title(t, 0, 64) for t in PHONE_TOP_ORDER]
+    shine_imgs = [phone_top_title(t, 5, 64) for t in PHONE_TOP_ORDER]
+    rows = [
+        ("Top Ranks (rungs 6-11) — still frame 0 (Reduce motion)", still_imgs),
+        ("Top Ranks (rungs 6-11) — shine peak frame 5 (Full FX)", shine_imgs),
+    ]
+    grounds = [
+        ("Dark card", (0x17, 0x14, 0x2B)),
+        ("Mid world", (0x6B, 0x74, 0x5A)),
+    ]
+    pad, gap = 24, 12
+    col_w = [len(PHONE_TOP_ORDER) * (s + gap) + 28 for s in sizes]
+    W_ = pad * 2 + sum(col_w)
+    row_h = 64 + 50
+    H_ = pad * 2 + 64 + len(rows) * row_h * len(grounds)
+    out = Image.new("RGBA", (W_, H_), (0x0E, 0x0C, 0x1D, 255))
+    d = ImageDraw.Draw(out)
+    d.text((pad, pad), "Wuber 2.9.2 — New Top Driver Rank Badges (neon-high)", font=head, fill=(249, 197, 62))
+    legend = "   |   ".join(PHONE_TOP_TITLES[t]["label"] for t in PHONE_TOP_ORDER)
+    d.text((pad, pad + 26), legend, font=small, fill=(195, 188, 224))
+    x = pad
+    for s, cw in zip(sizes, col_w):
+        d.text((x, pad + 48), "large (64)" if s == 64 else "%d px" % s, font=font, fill=(242, 238, 255))
+        x += cw
+    y = pad + 72
+    for gname, ground in grounds:
+        for title, items in rows:
+            d.rectangle([0, y, W_, y + row_h - 4], fill=ground + (255,))
+            d.text((pad, y + 6), "%s  [%s]" % (title, gname), font=font, fill=(235, 230, 252))
+            x = pad
+            for s, cw in zip(sizes, col_w):
+                xx = x
+                for im in items:
+                    g = _game_size(im, s)
+                    out.alpha_composite(g, (xx, y + 32 + (64 - s) // 2))
+                    xx += s + gap
+                x += cw
+            y += row_h
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    out.save(path)
+    return path
+
+
 def phone_orb(kind, rot=0.0, px=128):
     """The over-head emblem (the Orb): a clean disc (96) with a white ring edge (3 outside) and the
     portal swirl stroke (ORB_GLYPH, ORB_STROKE wide), turned rot degrees."""
@@ -1559,7 +1815,7 @@ def orb_atlas(kind):
 
 PHONE_TEXTURES = (
     [("badge_" + b, (lambda b=b: phone_badge(b))) for b in PHONE_BADGES]
-    + [("fx/badges", badge_sheet), ("fx/title_emblems", title_sheet),
+    + [("fx/badges", badge_sheet), ("fx/title_emblems", title_sheet), ("fx/title_emblems_top", title_top_sheet),
        ("fx/emblem", lambda: orb_atlas("rider")), ("fx/emblem_teal", lambda: orb_atlas("driver"))]
     + [("tier_" + t, (lambda t=t: phone_tier(t))) for t in PHONE_TIERS]
     + [("ms_tile_" + f, (lambda f=f: ms_tile(f))) for f in MS_TILES]
@@ -3645,6 +3901,9 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     if sys.argv[1:2] == ["--emblem-preview"]:
         print(emblem_preview(sys.argv[2]))
+        return 0
+    if sys.argv[1:2] == ["--top-titles-preview"]:
+        print(top_titles_preview(sys.argv[2]))
         return 0
     if sys.argv[1:2] == ["--flatfx-preview"]:
         print(flatfx_preview(sys.argv[2]))

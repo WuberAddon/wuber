@@ -707,6 +707,7 @@ local function watchRank(token)
 	local f = (rankCard and rankCard:IsShown() and rankCard) or (claimCard and claimCard:IsShown() and claimCard) or nil
 	if token ~= ui.rankWatch or not f then return end
 	placeRank(f, f:GetHeight())
+	if f == rankCard and type(UI.SyncSecure) == "function" then call(UI.SyncSecure) end
 	W.After(1, function() watchRank(token) end)
 end
 
@@ -762,6 +763,24 @@ function UI.RankCard()
 	f.rankTitle = title
 	f:SetTitle(W.L["New title"])
 	-- (the rank title is an English id from W.RANKS, compared and posted in English: translated only where drawn)
+	local topRank = rung >= (W.TOP_RANK_RUNG or 6)
+	f.head:SetTextColor(T.RGB(topRank and "gold" or "white"))
+	local FXm = W.FX
+	local founder = type(W.IsCreator) == "function" and type(W.Me) == "function" and call(W.IsCreator, W.Me()) == true
+	local emblemId = topRank and type(FXm) == "table" and type(FXm.TitleForRung) == "function" and FXm.TitleForRung(rung, founder) or nil
+	if emblemId and not f.emblem and type(FXm.TitleEmblem) == "function" then
+		f.emblem = FXm.TitleEmblem(f.body, 34, 34)
+		if f.emblem then f.emblem:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", -16, -4) end
+	end
+	if f.emblem then
+		if emblemId then
+			f.emblem:SetTitle(emblemId, false)
+			f.head:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", -58, -4)
+		else
+			f.emblem:Hide()
+			f.head:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", -16, -4)
+		end
+	end
 	f.head:SetText(W.L[title])
 	f.sub:SetText(W.Lf("%s verified summons", n))
 	T.Tip(f.pill, W.L["Tell the guild"], W.L["Posts one line in guild chat, on this click: your new title and your verified summons. Party or raid chat when you have no guild. Once for each title."])
@@ -816,6 +835,11 @@ function UI.FirstFareCard()
 	f.rankN = nil
 	f.rankTitle = nil
 	f:SetTitle(W.L["First fare!"])
+	f.head:SetTextColor(T.RGB("white"))
+	if f.emblem then
+		f.emblem:Hide()
+		f.head:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", -16, -4)
+	end
 	f.head:SetText(W.Lf("%s from %s", money(copper), who))
 	f.sub:SetText(W.Lf("%s \194\183 %s of %s to %s", W.L[title], n, math.floor(nextAt), W.L[nextTitle]))
 	T.Tip(f.pill, W.L["Tell the guild"], W.L["Posts one line in guild chat, on this click: your first Wuber fare. Party or raid chat when you have no guild. Once per character."])

@@ -248,7 +248,7 @@ local function vigLook(c, on)
 	if c.vig then flip(c.vig.chip, on) end
 end
 
--- (2.4) the driver's verified summon rank chip: plain grey T.Badge after the name (after Founder when there is one)
+-- (2.4 / 2.9.2) the driver's verified summon rank chip: plain grey T.Badge for rungs 1..5, gold chip + gold name for top ranks (rung >= 6)
 local function rankLook(c, rank)
 	local n = N(rank)
 	n = (n and n >= 1) and math.floor(n) or nil
@@ -257,6 +257,12 @@ local function rankLook(c, rank)
 	if n and type(W.RankOf) == "function" then
 		local r, t = W.RankOf(n)
 		rung, title = r, t
+	end
+	local topRank = rung ~= nil and rung >= (W.TOP_RANK_RUNG or 6)
+	local titleTone = topRank and "gold" or "white"
+	if c.title and c.titleTone ~= titleTone then
+		c.titleTone = titleTone
+		c.title:SetTextColor(T.RGB(titleTone))
 	end
 	if not (n and title) then
 		if c.rankChip and c.rankUp ~= false then c.rankUp = false c.rankChip:Hide() end
@@ -267,15 +273,17 @@ local function rankLook(c, rank)
 	-- (the rank title is an English id from W.RANKS: translated only where drawn)
 	title = W.L[title]
 	local text = title .. " · " .. n
+	local tone = topRank and "gold" or "muted"
 	if not c.rankChip then
-		local chip = T.Badge(c, text, "muted")
+		local chip = T.Badge(c, text, tone)
 		overCard(chip, c)
 		T.Tip(chip, function() return c.rankTitle end, function() return c.rankTipBody end)
 		c.rankChip = chip
-	elseif c.rankText ~= text then
-		c.rankChip:SetBadge(text, "muted")
+	elseif c.rankText ~= text or c.rankTone ~= tone then
+		c.rankChip:SetBadge(text, tone)
 	end
 	c.rankText = text
+	c.rankTone = tone
 	c.rankTitle = title
 	c.rankTipBody = W.Plural(n, "%d verified summon. A summon is verified when a rider who asked through Wuber arrives by it.", "%d verified summons. A summon is verified when a rider who asked through Wuber arrives by it.")
 	if c.rankUp ~= true then c.rankUp = true c.rankChip:Show() end -- (2.8.2) cardMarks reads c.rankUp, not IsShown

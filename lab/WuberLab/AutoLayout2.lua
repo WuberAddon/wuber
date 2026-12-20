@@ -5245,6 +5245,78 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- (2.9.2) New top driver ranks: tests/layout/top_ranks_screens.lua
+---------------------------------------------------------------------------
+do
+	local function topGate(what, fn)
+		return gate(what, function(W)
+			return type(W.UI) == "table" and type(W.IsTopRank) == "function" and fn(W)
+		end)
+	end
+	local function addTopHome(id, title, skinId)
+		screen({ id = id, side = "rider", unfold = true, title = title,
+			need = topGate(id .. " (W.IsTopRank, the tour's home)", function() return haveTour("home") end),
+			run = function(w, view)
+				local prev = skinId and type(w.Theme) == "table" and type(w.Theme.ThemeId) == "function" and w.Theme.ThemeId() or nil
+				if skinId and type(w.Theme) == "table" and type(w.Theme.SetTheme) == "function" then w.Theme.SetTheme(skinId) end
+				local r = runOf("home")(w, view)
+				if r ~= true then
+					if prev and type(w.Theme.SetTheme) == "function" then pcall(w.Theme.SetTheme, prev) end
+					return r
+				end
+				local ds = w.drivers
+				if type(ds) == "table" then
+					if type(ds["mia runner"]) == "table" then shotStub(ds["mia runner"], "rank", 75000) end
+					if type(ds["bob stone"]) == "table" then shotStub(ds["bob stone"], "rank", 20000) end
+					if type(ds["ivy moss"]) == "table" then shotStub(ds["ivy moss"], "rank", 2500) end
+				end
+				if type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() else w.UI.Refresh(true) end
+				if prev and type(w.Theme.SetTheme) == "function" then
+					L.AfterShotRestore = function() pcall(w.Theme.SetTheme, prev) end
+				end
+				return true
+			end })
+	end
+	local function addTopConfirm(id, title, skinId)
+		screen({ id = id, side = "rider", unfold = true, title = title,
+			need = topGate(id .. " (W.IsTopRank, the tour's confirm)", function() return haveTour("confirm") end),
+			run = function(w, view)
+				local prev = skinId and type(w.Theme) == "table" and type(w.Theme.ThemeId) == "function" and w.Theme.ThemeId() or nil
+				if skinId and type(w.Theme) == "table" and type(w.Theme.SetTheme) == "function" then w.Theme.SetTheme(skinId) end
+				local r = runOf("confirm")(w, view)
+				if r ~= true then
+					if prev and type(w.Theme.SetTheme) == "function" then pcall(w.Theme.SetTheme, prev) end
+					return r
+				end
+				if type(w.drivers) == "table" and type(w.drivers["mia runner"]) == "table" then
+					shotStub(w.drivers["mia runner"], "rank", 75000)
+				end
+				if type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() else w.UI.Refresh(true) end
+				if prev and type(w.Theme.SetTheme) == "function" then
+					L.AfterShotRestore = function() pcall(w.Theme.SetTheme, prev) end
+				end
+				return true
+			end })
+	end
+	addTopHome("home_top_ranks", "Rider home: top-rank driver rows with gold names, top-tier badges and gold rank chips", nil)
+	addTopHome("home_top_ranks_arcane", "Rider home: top-rank driver rows under Arcane Plasma living skin", "arcane_plasma")
+	addTopHome("home_top_ranks_gold", "Rider home: top-rank driver rows under Liquid Gold living skin", "liquid_gold")
+	addTopHome("home_top_ranks_daylight", "Rider home: top-rank driver rows under Daylight Deluxe skin", "daylight_deluxe")
+	addTopConfirm("confirm_top_ranks", "Confirm: top-rank driver card with gold name, Lord of the Rift badge and gold rank chip", nil)
+	addTopConfirm("confirm_top_ranks_arcane", "Confirm: top-rank driver card under Arcane Plasma living skin", "arcane_plasma")
+	addTopConfirm("confirm_top_ranks_daylight", "Confirm: top-rank driver card under Daylight Deluxe skin", "daylight_deluxe")
+	screen({ id = "plate_top_ranks", side = "rider", noWin = true,
+		title = "Over-head nameplate while selling: top-tier badge and gold driver name over friendly nameplate",
+		need = topGate("plate_top_ranks (W.Plates.TopRankHolder)", function(W)
+			return type(W.Plates) == "table" and type(W.Plates.TopRankHolder) == "function"
+		end),
+		run = function(w)
+			if w.UI and w.UI.state and w.UI.state.win and w.UI.state.win.Hide then w.UI.state.win:Hide() end
+			return true
+		end })
+end
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

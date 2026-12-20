@@ -1,7 +1,7 @@
 -- Module: Core.Stats
 -- Purpose: trips, lifetime totals, W.Stats, rider tiers and milestones (data only).
 -- API: W.DayInfo, W.PlaceKey, W.RebuildTotals, W.AddTrip, W.Stats, W.TIERS, W.Tier, W.TierName,
---   W.TierProgress, W.RiderLabel, W.RANKS, W.RankOf, W.MILESTONES, W.MilestoneInfo, W.CheckMilestones,
+--   W.TierProgress, W.RiderLabel, W.RANKS, W.RankOf, W.TOP_RANK_RUNG, W.IsTopRank, W.MILESTONES, W.MilestoneInfo, W.CheckMilestones,
 --   W.PlaceFamily, W.AddClick, W.ClickTotal, W.CLICK_VIA_DAYS, W.RodeWith
 -- Internals: (none)
 -- Uses: (none)
@@ -370,13 +370,21 @@ function W.BallerShadesLine()
 	return W.Lf("Gold Aviator Shades: %s left", W.ShadesLeftWords(left))
 end
 
--- Driver ranks (from verified summons): rung 1..5, title, nextAt (nil on the top rung).
+-- Driver ranks (from verified summons): rung 1..11, title, nextAt (nil on the top rung).
+-- (2.9.2) Six top ranks (rungs 6..11, 2,500..75,000) above Has The Knowledge; stays within beacon field 22's 1..99999 cap.
+W.TOP_RANK_RUNG = 6
 W.RANKS = W.LWords(function() return {
 	{ at = 0, title = "Learner", label = W.L["Learner"] },
 	{ at = 10, title = "Cabbie", label = W.L["Cabbie"] },
 	{ at = 50, title = "Black Cab", label = W.L["Black Cab"] },
 	{ at = 250, title = "Chauffeur", label = W.L["Chauffeur"] },
 	{ at = 1000, title = "Has The Knowledge", label = W.L["Has The Knowledge"] },
+	{ at = 2500, title = "Shard Baron", label = W.L["Shard Baron"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 5000, title = "Rift Captain", label = W.L["Rift Captain"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 10000, title = "Soul Conductor", label = W.L["Soul Conductor"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 20000, title = "Portal Tycoon", label = W.L["Portal Tycoon"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 40000, title = "Grand Summoner", label = W.L["Grand Summoner"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 75000, title = "Lord of the Rift", label = W.L["Lord of the Rift"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
 } end)
 
 function W.RankOf(count)
@@ -387,6 +395,11 @@ function W.RankOf(count)
 	end
 	local nxt = W.RANKS[rung + 1]
 	return rung, W.RANKS[rung].title, nxt and nxt.at or nil
+end
+
+function W.IsTopRank(count)
+	local rung = W.RankOf(count)
+	return rung ~= nil and rung >= W.TOP_RANK_RUNG
 end
 
 -- Milestones: id, name, desc (how to earn it), icon (a Media file name: its white glyph, drawn on the round

@@ -224,11 +224,12 @@ local function ownLine(a, W, text)
 	return t
 end
 
-test("v24 ranks ui: the driver's own line on the wide Drive page, with its words at 73, 1 and 1000", function()
+test("v24 ranks ui: the driver's own line on the wide Drive page, with its words at 73, 1, 1000 and 75000", function()
 	for _, case in ipairs({
 		{ 73, "Black Cab · 73 summons · 177 to Chauffeur" },
 		{ 1, "Learner · 1 summon · 9 to Cabbie" },
-		{ 1000, "Has The Knowledge · 1000 summons" },
+		{ 1000, "Has The Knowledge · 1000 summons · 1500 to Shard Baron" },
+		{ 75000, "Lord of the Rift · 75000 summons" },
 	}) do
 		local w, a, W = console(case[1])
 		local t = ownLine(a, W, case[2])
@@ -245,7 +246,7 @@ test("v24 ranks ui: the driver's own line on the wide Drive page, with its words
 			ok(Tr.l >= C.l - 0.5 and Tr.l + Tr.w <= C.l + C.w + 0.5 and Tr.b >= C.b - 0.5 and Tr.b + Tr.h <= C.b + C.h + 0.5, case[1] .. ": the line is inside its card")
 			local body = resolve(card.wuberTip.text, card)
 			ok(body:find("Verified summons count once a rider who asked through Wuber arrives by your summon", 1, true), case[1] .. ": the tip's words")
-			if case[1] == 1000 then
+			if case[1] == 75000 then
 				ok(not body:find("next title", 1, true), "no next title on the top rung")
 			else
 				ok(body:find("The next title comes at", 1, true), case[1] .. ": the next title")

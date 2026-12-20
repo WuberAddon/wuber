@@ -99,7 +99,8 @@ function UI.ShelfGroups()
 		local need = math.max(1, at)
 		byId.titles.items[#byId.titles.items + 1] = { id = "title" .. i, kind = "title", name = S(r.label) or S(r.title) or "",
 			how = need <= 1 and W.L["Get your first verified summon as a driver."] or W.Lf("Reach %s verified summons as a driver.", need),
-			earned = n >= need, titleId = type(FX) == "table" and type(FX.TITLE_IDS) == "table" and FX.TITLE_IDS[i] or nil }
+			earned = n >= need, topRank = i >= (W.TOP_RANK_RUNG or 6),
+			titleId = type(FX) == "table" and type(FX.TITLE_IDS) == "table" and FX.TITLE_IDS[i] or nil }
 	end
 	-- rider levels: Bronze, Silver, Gold (W.TIERS), from the lifetime rides
 	local tier = N(call(W.Tier)) or 0
@@ -115,15 +116,17 @@ end
 -- n wrapped lines of a size: the text's own height and the spacing between them
 local function heightOf(n, size) return n * T.DrawnSize(size) + (n - 1) * T.Spacing(size) end
 
--- a title's medal: the first (still) frame of its run in the title sheet, as texture coordinates
+-- a title's medal: the first (still) frame of its run in its title sheet (title_emblems or title_emblems_top)
 local function medal(tex, id)
 	local FX = W.FX
-	local info = type(FX) == "table" and type(FX.SheetInfo) == "function" and call(FX.SheetInfo, "title_emblems") or nil
-	local first = type(FX) == "table" and type(FX.TitleFirst) == "function" and call(FX.TitleFirst, id) or nil
+	local book = type(FX) == "table" and type(FX.BookInfo) == "function" and id and call(FX.BookInfo, "title_" .. id) or nil
+	local sheetName = (type(book) == "table" and S(book.sheet)) or "title_emblems"
+	local info = type(FX) == "table" and type(FX.SheetInfo) == "function" and call(FX.SheetInfo, sheetName) or nil
+	local first = (type(book) == "table" and N(book.first)) or (type(FX) == "table" and type(FX.TitleFirst) == "function" and call(FX.TitleFirst, id)) or nil
 	if type(info) ~= "table" or not first or not (N(info.cell) and N(info.w) and N(info.h)) then return false end
 	local cols = N(info.cols) or math.floor(info.w / info.cell)
 	local col, row = first % cols, math.floor(first / cols)
-	tex:SetTexture(info.file)
+	tex:SetTexture(T.MEDIA .. "fx\\" .. info.file)
 	tex:SetTexCoord(col * info.cell / info.w, (col + 1) * info.cell / info.w, row * info.cell / info.h, (row + 1) * info.cell / info.h)
 	return true
 end
@@ -167,7 +170,7 @@ local function fillRow(r, it, width)
 	local hl = math.max(1, N(T.ParaLines(it.how or "", "caption", "regular", room)) or 1)
 	nl = T.ParaFit(r.name, nl, function(k) return heightOf(k, "sub") end)
 	hl = T.ParaFit(r.how, hl, function(k) return heightOf(k, "caption") end)
-	r.name:SetTextColor(T.RGB(it.earned and "white" or "muted"))
+	r.name:SetTextColor(T.RGB(it.earned and (it.topRank and "gold" or "white") or "muted"))
 	-- the picture: a milestone's tile and glyph; a title's or a level's medal, grey until it is earned
 	Try(r.tile, "SetTexCoord", 0, 1, 0, 1)
 	Try(r.tile, "SetDesaturated", false)

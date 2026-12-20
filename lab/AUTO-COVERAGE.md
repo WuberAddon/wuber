@@ -273,6 +273,14 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | size_card_drive | AutoLayout2.lua | folded |
 | settings_size | AutoLayout2.lua | folded+unfolded |
 | settings_drive_size | AutoLayout2.lua | folded+unfolded |
+| home_top_ranks | AutoLayout2.lua | folded+unfolded |
+| home_top_ranks_arcane | AutoLayout2.lua | folded+unfolded |
+| home_top_ranks_gold | AutoLayout2.lua | folded+unfolded |
+| home_top_ranks_daylight | AutoLayout2.lua | folded+unfolded |
+| confirm_top_ranks | AutoLayout2.lua | folded+unfolded |
+| confirm_top_ranks_arcane | AutoLayout2.lua | folded+unfolded |
+| confirm_top_ranks_daylight | AutoLayout2.lua | folded+unfolded |
+| plate_top_ranks | AutoLayout2.lua | folded |
 | pay_part | AutoLayout2.lua | folded+unfolded |
 | sorry_why_helper | AutoLayout2.lua | folded |
 | sorry_why_crew | AutoLayout2.lua | folded |
