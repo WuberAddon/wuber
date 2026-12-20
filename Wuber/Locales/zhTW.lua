@@ -5017,7 +5017,7 @@ L["About %d yards west. About %d min (a guess)."] = "向西約 %d 碼。約 %d �
 L["About %d yards southwest. About %d min (a guess)."] = "向西南約 %d 碼。約 %d 分鐘（估計）。"
 L["About %d yards south. About %d min (a guess)."] = "向南約 %d 碼。約 %d 分鐘（估計）。"
 L["About %d yards southeast. About %d min (a guess)."] = "向東南約 %d 碼。約 %d 分鐘（估計）。"
-L["Invite my buyers so we can find each other"] = "自動邀請買家以便互相找到"
+L["Invite my buyers so we can find each other"] = "邀請我的買家，方便互相找到"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安裝，但還沒有此角色的司機清單。"

@@ -5006,7 +5006,7 @@ L["Complete a summon during WUBER HOUR while opted in."] = "WUBER HOUR에 참여
 
 -- Eats/Track.lua, UI/Eats/Handover.lua, UI/Eats/Console.lua (2.9.2: finding the buyer)
 L["Invite %s"] = "%s 초대"
-L["Target %s"] = "%s 대상 선택"
+L["Target %s"] = "%s 대상 지정"
 L["%s is in %s"] = "%s 위치: %s"
 L["%s is near %s in %s"] = "%s 위치: %s 근처 (%s)"
 L["About %d yards east. About %d min (a guess)."] = "동쪽 약 %d미터. 약 %d분 (추정)."
@@ -5017,7 +5017,7 @@ L["About %d yards west. About %d min (a guess)."] = "서쪽 약 %d미터. 약 %d
 L["About %d yards southwest. About %d min (a guess)."] = "남서쪽 약 %d미터. 약 %d분 (추정)."
 L["About %d yards south. About %d min (a guess)."] = "남쪽 약 %d미터. 약 %d분 (추정)."
 L["About %d yards southeast. About %d min (a guess)."] = "남동쪽 약 %d미터. 약 %d분 (추정)."
-L["Invite my buyers so we can find each other"] = "서로 찾을 수 있게 구매자 자동 초대"
+L["Invite my buyers so we can find each other"] = "서로 찾을 수 있게 구매자 초대"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
