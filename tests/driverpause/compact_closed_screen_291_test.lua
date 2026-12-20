@@ -169,49 +169,6 @@ local function phoneScene(W, client, ph, pr, id)
 					items[#items + 1] = { k = "tex", z = z, box = { r.l, r.b, r.l + r.w, r.b + r.h }, a = a,
 						path = type(s.texture) == "string" and s.texture or "", color = s.color, vertex = s.vertex,
 						blend = s.blend, coord = s.texCoord, rot = tonumber(s.rotation) or 0,
-						-- (Google's polish) the gradient's direction and its alpha: the living edge's corner caps and the art's fade
-						-- scrims are alpha gradients, some of them horizontal
-						gradDir = type(s.gradient) == "table" and s.gradient[1] or nil,
-						grad = (type(s.gradient) == "table" and (s.gradient[1] == "VERTICAL" or s.gradient[1] == "HORIZONTAL")) and {
-							{ s.gradient[2].r, s.gradient[2].g, s.gradient[2].b, s.gradient[2].a or 1 },
-							{ s.gradient[3].r, s.gradient[3].g, s.gradient[3].b, s.gradient[3].a or 1 } } or nil }
-				else
-					local ink = E.inkOf(obj, r) or { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h }
-					-- rect, justify and wrap too: the fake game's ink is one line (no font metrics here), so the picture tool
-					-- wraps the words in the label's own box and places each line by its justify, as the game does
-					items[#items + 1] = { k = "text", z = z, box = { ink.l, ink.b, ink.r, ink.t }, a = obj:GetEffectiveAlpha(),
-						text = s.text, color = s.textColor, size = s.font and s.font.size, font = s.font and s.font.path,
-						rect = { r.l, r.b, r.l + r.w, r.b + r.h }, justify = s.justifyH or "CENTER", justifyV = s.justifyV or "MIDDLE",
-						wrap = s.wrap ~= false and (s.w ~= nil or #(s.points or {}) >= 2), scale = H.effScale(obj) }
-				end
-			end
-		end
-	end
-	local wr = H.rect(W.UI.state.win)
-	return { skin = id, crop = crop, items = items, win = wr and { wr.l, wr.b, wr.l + wr.w, wr.b + wr.h } or nil }
-end
-
-
--- one picture of the whole phone as it is drawn now (a scene for tools/living-shots.py)
-local function phoneScene(W, client, ph, pr, id)
-	local order = {}
-	for i, o in ipairs(client.widgets) do order[o] = i end
-	local items = {}
-	local crop = { pr.l - 30, pr.b - 30, pr.l + pr.w + 30, pr.b + pr.h + 30 }
-	for _, obj in ipairs(client.widgets) do
-		local s = S[obj]
-		if shown(obj) and (s.otype == "Texture" or (s.otype == "FontString" and type(s.text) == "string" and s.text ~= "")) then
-			local r = H.rect(obj)
-			if r and r.w > 0 and r.h > 0 and r.l < crop[3] and r.l + r.w > crop[1] and r.b < crop[4] and r.b + r.h > crop[2] then
-				local f = owner(obj)
-				local z = { STRATA[f:GetFrameStrata()] or 3, f:GetFrameLevel(), order[f] or 0, LAYER[s.layer or "ARTWORK"] or 3, s.sublevel or 0, order[obj] or 0 }
-				local a = E.effAlpha(obj)
-				if s.otype == "Texture" then
-					if type(s.color) == "table" then a = a * (tonumber(s.color[4]) or 1) end
-					if type(s.vertex) == "table" then a = a * (tonumber(s.vertex[4]) or 1) end
-					items[#items + 1] = { k = "tex", z = z, box = { r.l, r.b, r.l + r.w, r.b + r.h }, a = a,
-						path = type(s.texture) == "string" and s.texture or "", color = s.color, vertex = s.vertex,
-						blend = s.blend, coord = s.texCoord, rot = tonumber(s.rotation) or 0,
 						gradDir = type(s.gradient) == "table" and s.gradient[1] or nil,
 						grad = (type(s.gradient) == "table" and (s.gradient[1] == "VERTICAL" or s.gradient[1] == "HORIZONTAL")) and {
 							{ s.gradient[2].r, s.gradient[2].g, s.gradient[2].b, s.gradient[2].a or 1 },

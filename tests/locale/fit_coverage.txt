@@ -156,6 +156,7 @@ drawn	30 days
 drawn	5 Rides
 drawn	50 Rides
 drawn	67s cap · 2g 50s BALLER
+drawn	67s summons for an hour, and riders see you first.
 drawn	7 days
 drawn	A Stowaway is here!
 drawn	A Warlock friend
@@ -360,6 +361,7 @@ drawn	Ember
 drawn	End ride
 drawn	Equal
 drawn	Every Wuber user on your realm and faction sees this while you are open.
+drawn	Every day
 drawn	Every setting, and Wuber's extra tools.
 drawn	Everyone
 drawn	Exit the game completely and start it again once: this update adds new files.

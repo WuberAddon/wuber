@@ -11,7 +11,7 @@
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
--- Events: listens (none); fires SETTINGS (advanced, from W.SetAdvanced)
+-- Events: listens (none); fires SETTINGS (advanced, from W.SetAdvanced), WUBER_HOUR_CHANGED
 -- Standalone: no
 -- Test: tests/core/base_test.lua
 -- From: Core.lua 1-274 (Wuber 2.2.1)
@@ -932,8 +932,8 @@ end
 
 -- 2.9.1: the window as last seen. W.CheckWuberHour() (Net.Inbox's once-a-second tick) fires
 -- "WUBER_HOUR_CHANGED" (old, new) only when W.WuberHourWindow() moves (nil -> "pre" -> "active" -> nil), so the
--- Drive tab, the rider window and the driver's beacon follow the clock with no other action. The first look after a
--- login or /reload only records it: everything is drawn fresh then anyway.
+-- Drive tab, Mini console, 4:15 pop-up, rider window and driver beacon/CFG follow the clock with no other action.
+-- The first look at login or /reload only records the current window: everything is drawn fresh then anyway.
 local whSeen, whLooked, whMins = nil, false, nil
 function W.CheckWuberHour()
 	-- (once a second: the same realm minute as last time costs one GetGameTime and nothing more)
@@ -941,7 +941,8 @@ function W.CheckWuberHour()
 	if type(gt) ~= "function" then return false end
 	local okT, h, m = pcall(gt)
 	if not okT then return false end
-	local mins = (tonumber(h) or -1) * 60 + (tonumber(m) or 0)
+	h, m = W.Num(h), W.Num(m)
+	local mins = (h and m) and (math.floor(h) * 60 + math.floor(m)) or -1
 	if mins == whMins then return false end
 	whMins = mins
 	local now = W.WuberHourWindow()
@@ -1070,6 +1071,7 @@ W.CHAR_DEFAULTS = {
 	wuberHourAuto = false,    -- 2.9.1 WUBER HOUR: auto-join every day (Settings > Driving)
 	wuberHourJoinDay = 0,     -- 2.9.1 WUBER HOUR: realmDay joined for today
 	wuberHourSkipDay = 0,     -- 2.9.1 WUBER HOUR: realmDay skipped for today
+	wuberHourPopDay = 0,      -- 2.9.1 WUBER HOUR: realmDay standalone pop-up last shown
 	wuberHourAdvertDay = 0,   -- 2.9.1 WUBER HOUR: realmDay an advert was posted during WUBER HOUR
 }
 

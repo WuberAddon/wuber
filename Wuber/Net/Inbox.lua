@@ -403,5 +403,6 @@ W.OnLogin(function()
 	end
 	W.Every(10, function() W.CheckChannel(true) end) -- joins are still at most one per 10 s
 	comm.startAt = now() + CX.START -- the community after WuberNet (see "The Wuber community")
+	if W.CheckWuberHour then W.Safe("wuber hour", W.CheckWuberHour) end
 	W.Every(1, tick)
 end)

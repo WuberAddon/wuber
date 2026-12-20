@@ -372,25 +372,34 @@ function T.RefreshShown() layoutsHeld(refreshShown) end
 -- shown strings are set again once. FONT_WAIT.near: how close to Inter's own widths counts.
 -- The probe's words: in Inter Regular they are 0.501 of the size a letter (143.3 wide at 22), in Arial Narrow
 -- 0.382 (109.3 at 22: 24% narrower, six times FONT_WAIT.near), so the two are never mistaken; size is one of the seven.
--- (2.9.1) Each weight is its own file, and the game loads each one by itself: Bold can come seconds after Regular.
+-- (2.9.1) Each weight is its own file, and the game loads each by itself: Bold can come seconds after Regular.
 -- The 2.9.1 login (the window built on first open) left the What's new card's "Read more" as the first Bold words,
 -- set while Bold was loading and never set again: a gold button with no words. So every weight has its own probe
--- (FONT_WAIT.weights), and the strings are set again when any late one arrives. A weight is late when its probe
--- measures more than FONT_WAIT.narrower below its own Inter width: Arial Narrow, the stand-in while a file loads, is 24%
--- (Regular) to 27% (Bold) narrower, while the three Inter weights are within 5% of each other.
+-- (FONT_WAIT.weights, sharing one hidden frame), and the strings are set again when any late one arrives. A weight is
+-- late when its probe returns 0/nil or measures more than FONT_WAIT.narrower below its own Inter width: Arial Narrow,
+-- the stand-in while a file loads, is 24% (Regular) to 27% (Bold) narrower, while the three Inter weights are within 5%.
 T.FONT_WAIT = { every = 0.5, upto = 30, again = 1, near = 0.04, narrower = 0.15, probe = "uruuru uruuru", size = 22,
 	weights = { "regular", "medium", "bold" } }
+local fontProbeFrame
 local fontProbes = {}
 local function probeWidth(weight)
 	local wt = T.FONT_WAIT
+	weight = weight or "regular"
 	local fs = fontProbes[weight]
 	if not fs then
-		local ok, f = pcall(CreateFrame, "Frame", nil, UIParent)
-		if not ok or type(f) ~= "table" then return nil end
-		f:Hide()
-		fs = f:CreateFontString(nil, "OVERLAY")
+		if not fontProbeFrame then
+			local ok, f = pcall(CreateFrame, "Frame", nil, UIParent)
+			if not ok or type(f) ~= "table" then return nil end
+			f:Hide()
+			fontProbeFrame = f
+		end
+		fs = fontProbeFrame:CreateFontString(nil, "OVERLAY")
+		if type(fs) ~= "table" then return nil end
 		fontProbes[weight] = fs
 	end
+	-- Set Arial Narrow as baseline before Inter so a cold client whose Inter font is not ready yet
+	-- measures Arial Narrow instead of 0 (returning nil and falsely looking ready).
+	setFile(fs, T.FONT, math.floor(wt.size * 1.12 + 0.5))
 	pcall(method, fs, "SetFont", T.FONTS[weight], wt.size, "")
 	pcall(method, fs, "SetText", "")
 	pcall(method, fs, "SetText", wt.probe)
@@ -399,7 +408,7 @@ local function probeWidth(weight)
 	return got
 end
 local function near(a, b) return a and b and math.abs(a - b) <= b * T.FONT_WAIT.near end
--- WatchFont(): from login (W.OnLogin); true when the font was there at once.
+-- WatchFont(): from login (W.OnLogin); true when every Inter weight was there at once.
 function T.WatchFont()
 	local wt = T.FONT_WAIT
 	local late = {}
@@ -407,7 +416,9 @@ function T.WatchFont()
 		if T.FONTS[weight] then
 			local want = T.MeasureText(wt.probe, wt.size, weight) / 1.03
 			local first = probeWidth(weight)
-			if first and first < want * (1 - wt.narrower) then late[#late + 1] = { weight = weight, want = want, first = first } end
+			if fontProbes[weight] and (not first or first < want * (1 - wt.narrower)) then
+				late[#late + 1] = { weight = weight, want = want, first = first }
+			end
 		end
 	end
 	if #late == 0 then return true end
@@ -418,9 +429,11 @@ function T.WatchFont()
 		for i = #late, 1, -1 do
 			local l = late[i]
 			local got = probeWidth(l.weight)
-			if near(got, l.want) or (got and not near(got, l.first)) then
+			if near(got, l.want) or (got and l.first and not near(got, l.first)) or (got and not l.first and got >= l.want * (1 - wt.narrower)) then
 				table.remove(late, i)
 				arrived = true
+			elseif got and not l.first then
+				l.first = got
 			end
 		end
 		if arrived then
@@ -487,7 +500,20 @@ function T.SetFont(fs, size, weight)
 	local base = setFile(fs, T.FONT, math.floor(draw * 1.12 + 0.5))
 	if not base then
 		local font = GameFontNormal or GameFontHighlight
-		if font then Try(fs, "SetFontObject", font) end
+		if font then
+			-- GameFontNormal carries yellow text colour in the real client: preserve the string's own
+			-- colour around SetFontObject (via the raw setter when wrapped, so pill ownColour stays clean).
+			local cr, cg, cb, ca = Try(fs, "GetTextColor")
+			Try(fs, "SetFontObject", font)
+			if type(cr) == "number" and type(cg) == "number" and type(cb) == "number" then
+				local rawSet = type(fs) == "table" and fs.wuberRawSetTextColor
+				if type(rawSet) == "function" then
+					pcall(rawSet, fs, cr, cg, cb, ca)
+				else
+					Try(fs, "SetTextColor", cr, cg, cb, ca)
+				end
+			end
+		end
 	end
 	if T.poppins ~= false then
 		pcall(method, fs, "SetFont", T.FONTS[weight or "medium"] or T.FONTS.medium, draw, "")
@@ -792,8 +818,14 @@ function Box.fit(fs, box)
 	Box.pad(fs, box)
 	local text = fs.wuberText or ""
 	local need = T.FitWidth(fs, text)
-	-- not placed yet (a call site sets its points after it is made): sized once it is, a moment later
-	if not box.free and (tonumber(Try(f, "GetNumPoints")) or 0) == 0 then
+	-- not placed yet (a call site sets its points after it is made): sized once it is, a moment later.
+	-- (2.9.1) Also wait when a frame is pinned on both sides inside an unplaced ancestor (GetLeft() is nil
+	-- and real WoW measures width 0): fitting into a 1-unit room shrank the label to floor size with wrap on,
+	-- and a later font restore without rewriting text left an empty layout on login cards.
+	local unplaced = not box.free and (tonumber(Try(f, "GetNumPoints")) or 0) == 0
+	local unmeasured = not unplaced and Box.pinned(f, "LEFT", "RIGHT") and Try(f, "GetLeft") == nil
+	fs.wuberBoxWait = (unplaced or unmeasured) or nil
+	if unplaced or unmeasured then
 		-- (a few asks only: a frame never placed must not ask every frame; it is fitted when shown, or at its next SetText)
 		fs.wuberBoxAsks = (fs.wuberBoxAsks or 0) + 1
 		if fs.wuberBoxAsks > T.FIT.asks and not fs.wuberBoxShow then
@@ -810,12 +842,14 @@ function Box.fit(fs, box)
 				T.Fit(fs)
 			end)
 		end
-		fs.wuberBoxRoom = math.max(1, (tonumber((Try(f, "GetWidth"))) or box.min) - box.pad)
+		local gw = tonumber((Try(f, "GetWidth")))
+		fs.wuberBoxRoom = math.max(1, ((gw and gw > 0) and gw or box.min) - box.pad)
 		return
 	end
 	fs.wuberBoxAsks = nil
 	local frozen = Box.frozen(box)
-	local width = tonumber((Try(f, "GetWidth"))) or box.min
+	local fw = tonumber((Try(f, "GetWidth")))
+	local width = (fw and fw > 0) and fw or box.min
 	local raw = need / T.FIT.margin
 	if not frozen and not Box.pinned(f, "LEFT", "RIGHT") then
 		-- step 1: words that fit the width they were given (by the game's measure and Inter's) keep it; else the margin
@@ -885,7 +919,9 @@ function T.Box(fs, frame, opts)
 	opts = opts or {}
 	local box = fs.wuberBox or {}
 	box.frame = frame
-	box.min = tonumber(opts.min) or box.min or tonumber((Try(frame, "GetWidth"))) or 0
+	local optMin = tonumber(opts.min)
+	local gw = tonumber((Try(frame, "GetWidth")))
+	box.min = (optMin and optMin > 0 and optMin) or (box.min and box.min > 0 and box.min) or (gw and gw > 0 and gw) or 0
 	box.minH = box.minH or tonumber((Try(frame, "GetHeight"))) or 0
 	box.max = tonumber(opts.max)
 	box.pad = tonumber(opts.pad) or box.pad or box.minH
@@ -902,14 +938,14 @@ function T.Box(fs, frame, opts)
 			local raw = frame[how]
 			if type(raw) == "function" then
 				frame[how] = function(self, a, b, ...)
-					local r = raw(self, a, b, ...)
 					local bx = type(self.label) == "table" and self.label.wuberBox or box
 					if not bx.sizing then
-						if how ~= "SetHeight" and tonumber(a) then bx.min, bx.keep = tonumber(a), true end
-						if how == "SetHeight" and tonumber(a) then bx.minH = tonumber(a) end
-						if how == "SetSize" and tonumber(b) then bx.minH = tonumber(b) end
+						local na, nb = tonumber(a), tonumber(b)
+						if how ~= "SetHeight" and na and na > 0 then bx.min, bx.keep = na, true end
+						if how == "SetHeight" and na and na > 0 then bx.minH = na end
+						if how == "SetSize" and nb and nb > 0 then bx.minH = nb end
 					end
-					return r
+					return raw(self, a, b, ...)
 				end
 			end
 		end
@@ -1112,6 +1148,8 @@ function T.Fit(fs)
 	local text = fs.wuberText or ""
 	local base, weight = fs.wuberBase, fs.wuberWeight
 	local room = roomOf(fs)
+	-- (2.9.1) its box cannot be measured yet (Box.fit): no room to fit into until it can, so nothing is shrunk or wrapped
+	if fs.wuberBoxWait then room = nil end
 	fitRoom[fs] = room
 	local px, wrap = base, false
 	-- (2.4 fix round 3, stage A) a label allowed more lines (T.Lines, or SetMaxLines of 2 or more) wraps first,
@@ -1173,14 +1211,14 @@ function T.Fit(fs)
 	if fs.wuberLines or lines >= 2 then Try(fs, "SetWordWrap", wrap or (lines >= 2 and not shrinkFirst)) end
 	fs.wuberFitting = false
 	fs.wuberWrapped = wrap
-	realFit(fs, live and box or nil)
+	if not fs.wuberBoxWait then realFit(fs, live and box or nil) end
 	-- (2.9.0, any size) the estimate said one line and word wrap stayed on (above): the game's own count says whether the label
 	-- took a second line after all (its letters land on whole screen pixels, wider at some window sizes), so a caller that sizes
 	-- a row by fs.wuberWrapped sizes it for what is drawn
 	if not fs.wuberWrapped and (fs.wuberLines or lines >= 2) and not shrinkFirst and (tonumber(Try(fs, "GetNumLines")) or 1) >= 2 then
 		fs.wuberWrapped = true
 	end
-	if live then pcall(Box.check, fs) end
+	if live and not fs.wuberBoxWait then pcall(Box.check, fs) end
 	-- (design round 4) still one line and cut: hovering it will show the whole text (T.WholeOnHover, Theme.Forms)
 	-- (the game's answer can come before the label is laid out, and a hook set now would not survive the widget's own
 	-- SetScript): so a label our measure finds too wide is looked at again a moment later, once it is laid out
@@ -1476,6 +1514,8 @@ local function pillShow(self)
 end
 function Pill3:SetColor(c, alpha)
 	local r, g, b, a = T.RGB(c, alpha)
+	-- (2.9.1) a pill fill marked glass (T.Glass) lets a living skin's backdrop through; its words never fade
+	if self.glass then a = (tonumber(a) or 1) * (T.glassK or 1) end
 	for _, t in ipairs(self.parts) do t:SetVertexColor(r, g, b, a) end
 	if self.rect then self.rect:SetColor(c, alpha) end
 	self.colour, self.alpha = c, alpha
@@ -1487,6 +1527,7 @@ function Pill3:SetHeight(h)
 	local capsule = h <= T.CORNER.round
 	if not capsule and not self.rect then
 		self.rect = T.NineSlice(self.frame, "rounded", T.CORNER.radius, 0.25, self.layer, self.sub)
+		if self.glass and type(T.Glass) == "function" then T.Glass(self.rect) end
 		self.rect:SetColor(self.colour or "card", self.alpha)
 	end
 	if capsule ~= self.capsule then
@@ -1977,7 +2018,8 @@ function T.ApplyTheme(id, force)
 		elseif s.glass and s.colour ~= nil then pcall(s.SetColor, s, s.colour, s.alpha) end
 	end
 	for p in pairs(allPills) do
-		if type(p.colour) == "string" and T.C[p.colour] then pcall(p.SetColor, p, p.colour, p.alpha) end
+		if type(p.colour) == "string" and T.C[p.colour] then pcall(p.SetColor, p, p.colour, p.alpha)
+		elseif p.glass and p.colour ~= nil then pcall(p.SetColor, p, p.colour, p.alpha) end
 	end
 	for t in pairs(allIcons) do
 		if type(t.wuberColor) == "string" and T.C[t.wuberColor] then
@@ -2030,9 +2072,17 @@ function T.Glass(slice, on)
 	if on == false then
 		slice.glass = nil
 		glassSlices[slice] = nil
+		if type(slice.rect) == "table" then
+			slice.rect.glass = nil
+			glassSlices[slice.rect] = nil
+		end
 	else
 		slice.glass = true
 		glassSlices[slice] = true
+		if type(slice.rect) == "table" then
+			slice.rect.glass = true
+			glassSlices[slice.rect] = true
+		end
 	end
 	if slice.colour ~= nil and type(slice.SetColor) == "function" then pcall(slice.SetColor, slice, slice.colour, slice.alpha) end
 	return slice

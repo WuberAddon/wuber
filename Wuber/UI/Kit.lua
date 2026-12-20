@@ -644,10 +644,10 @@ Mod.REQUEST_TIMEOUT = REQUEST_TIMEOUT
 -- the What's new card last. A name not listed waits for all of them.
 local GATE = {
 	LOGIN = 2, -- seconds after login before anything opens by itself (a thing with a longer delay keeps its own)
-	order = { "bird", "inflight", "splash", "bug", "wrapped", "tip", "coach", "frontDoor", "crew", "raincheck", "milestone", "rank", "news", "toast", "weekly", "helperNudge", "mageTip" },
+	order = { "bird", "inflight", "splash", "bug", "wrapped", "tip", "coach", "frontDoor", "crew", "raincheck", "milestone", "rank", "news", "toast", "weekly", "wuberHour", "helperNudge", "mageTip" },
 	-- (bug and wrapped never open by themselves; they only must not be covered, so every self-opening thing but the two journeys waits for them)
 	rank = { bird = 1, inflight = 2, splash = 3, bug = 3, wrapped = 3, pay = 3, tip = 4, coach = 4, frontDoor = 5, crew = 5, raincheck = 5,
-		milestone = 6, rank = 4, news = 7, toast = 8, weekly = 9, helperNudge = 10, mageTip = 11 },
+		milestone = 6, rank = 4, news = 7, toast = 8, weekly = 9, wuberHour = 9, helperNudge = 10, mageTip = 11 },
 	-- the rules a thing does not ask: Skip the bird lives on the flight map and the mid-flight offer sends the player to the world map; the
 	-- pay window asks only for combat, a cinematic and the map (money is owed); a toast has no login wait; a raincheck offer (the answer to the rider's own ask) asks for combat, a cinematic and the map only; a ride toast ("toastnow", the
 	-- player must act at once) waits for a cinematic only
@@ -658,7 +658,7 @@ local GATE = {
 	},
 	loginAt = nil,
 	-- what asks the quiet rules too (W.QuietWhy: a loading screen, a dungeon, away): news and celebrations
-	calm = { toast = true, milestone = true, rank = true, mageTip = true }, -- (2.7.7) the Mage tip (UI.Bird) is gentle: never on a loading screen, in a dungeon or away
+	calm = { toast = true, milestone = true, rank = true, mageTip = true, wuberHour = true }, -- (2.7.7) the Mage tip (UI.Bird) is gentle: never on a loading screen, in a dungeon or away
 	lets = {}, -- lets[name][what] = true: what does not wait for name although name stands before it (it never covers what)
 	cinematicAt = nil, -- set by CINEMATIC_START, cleared by CINEMATIC_STOP (a stop that never came ends by itself; a movie is read from MovieFrame)
 	CINEMATIC_MAX = 600,
@@ -688,6 +688,7 @@ GATE.up = {
 	milestone = function() return frameUp(ui.pop) end,
 	news = function() return namedUp("WuberNewsCard") end,
 	weekly = function() return namedUp("WuberWeeklyCard") end, -- (2.6.0) the weekly recap card (UI.Weekly): waits for everything above it
+	wuberHour = function() return namedUp("WuberHourCard") end, -- (2.9.1) the 4:15 WUBER HOUR pop-up card (UI.Driver.State)
 	helperNudge = function() return namedUp("WuberHelperNudgeCard") end,
 	mageTip = function() return namedUp("WuberMageTipCard") end, -- (2.7.7) the Mage tip (UI.Bird): last in line, it waits for everything
 	-- (frames asked by name or by what a module says it shows: asking a module for its card could build it; IsVisible, because the
@@ -778,6 +779,8 @@ GATE.up.realmAsk = function() return namedUp("WuberRealmAskCard") end
 -- (a toast does not wait for it: the question stays until it is answered, and a toast at the top of the screen never covers
 -- it; holding them would keep "riders are looking" and the rest away for as long as the player leaves the question open)
 GATE.lets.realmAsk = { toast = true }
+-- (2.9.1) a toast (including the 4:20 WUBER HOUR nudge) never waits for the WUBER HOUR pop-up card
+GATE.lets.wuberHour = { toast = true }
 
 -- (2.9.0) the size card (UI.Coach): last in line, after everything else (nothing waits for it; it steps aside when another
 -- card or the first-open guide comes)
@@ -785,18 +788,10 @@ GATE.order[#GATE.order + 1] = "size"
 GATE.rank.size = 13
 GATE.up.size = function() return namedUp("WuberSizeCard") end
 
--- (2.9.1) the WUBER HOUR pop-up (UI.WhatsNew): beside the update card (each waits for the other), gentle (the quiet rules: never on a
--- loading screen, in a dungeon or away); a toast does not wait for it (it can stay up a while, and the 4:20 nudge is a toast)
-GATE.order[#GATE.order + 1] = "wuberHour"
-GATE.rank.wuberHour = 7
-GATE.calm.wuberHour = true
-GATE.up.wuberHour = function() return namedUp("WuberHourCard") end
-GATE.lets.wuberHour = { toast = true }
-
 -- (2.7.7) the one list of Wuber's cards that come by themselves, by their frame names (asking a module for its card could
 -- build it). UI.OtherCardUp(except) -> the name of one that is on screen (never the except one), or nil: the "no other
 -- Wuber card on screen" rule of the self-appearing cards in one place.
-UI.SELF_CARDS = { "WuberNextStopCard", "WuberHelperNudgeCard", "WuberHelperCopyBox", "WuberNewsCard", "WuberWeeklyCard",
+UI.SELF_CARDS = { "WuberNextStopCard", "WuberHelperNudgeCard", "WuberHelperCopyBox", "WuberNewsCard", "WuberWeeklyCard", "WuberHourCard",
 	"WuberInFlight", "WuberCrewOffer", "WuberTipCard", "WuberMageTipCard", "WuberEatsOfferCard", "WuberRealmAskCard", "WuberSizeCard" }
 function UI.OtherCardUp(except)
 	for _, name in ipairs(UI.SELF_CARDS) do

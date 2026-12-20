@@ -381,7 +381,7 @@ local LIVING = {}
 for _, id in ipairs(LOOKS) do if id ~= "classic" then LIVING[#LIVING + 1] = id end end
 
 -- the vertex alpha of a glass card fill now shown in the window (the first one found), and its card, or nil. (2.9.1 RC)
--- Any slice marked glass that a frame holds (a card's .bg, a list's row group): Home's sheet is solid now, its cards are glass.
+-- Any slice marked glass that a frame holds (a card's .bg, a list's row group, a Pill3's .rect): Home's sheet is solid now, its cards are glass.
 local function glassAlpha(client, W)
 	for _, obj in ipairs(client.widgets) do
 		local s = S[obj]
@@ -389,8 +389,15 @@ local function glassAlpha(client, W)
 			local owner = s.parent
 			if owner then
 				for _, v in pairs(owner) do
-					if type(v) == "table" and rawget(v, "glass") and type(rawget(v, "parts")) == "table" and v.parts.M == obj then
-						return tonumber(s.vertex[4]) or 1, owner, v
+					if type(v) == "table" and rawget(v, "glass") then
+						local parts = rawget(v, "parts")
+						if type(parts) == "table" and parts.M == obj then
+							return tonumber(s.vertex[4]) or 1, owner, v
+						end
+						local rect = rawget(v, "rect")
+						if type(rect) == "table" and type(rawget(rect, "parts")) == "table" and rect.parts.M == obj then
+							return tonumber(s.vertex[4]) or 1, owner, v
+						end
 					end
 				end
 			end
@@ -417,7 +424,9 @@ test("living contrast: Glass 0 and 40 percent keep every text on Ride, Drive and
 			if glass > 0 then
 				ok(gf ~= nil and gf:IsShown(), id .. ": the drifting backdrop is painted behind the pages at Glass " .. glass)
 				if gf then
-					ok(gf:GetFrameLevel() < W.UI.state.win:GetFrameLevel() + 1, id .. ": the backdrop is under every page")
+					local rideBody = W.UI.GetTab("Ride")
+					ok(gf:GetFrameLevel() > W.UI.state.win:GetFrameLevel(), id .. ": the backdrop is above the screen fill")
+					ok(rideBody and gf:GetFrameLevel() < rideBody:GetFrameLevel(), id .. ": the backdrop is under every page")
 					local layers = 0
 					for _, lt in ipairs(art.glassLayers) do if lt:IsShown() and lt.wuberWrap == "REPEAT" then layers = layers + 1 end end
 					eq(layers, 3, id .. ": the skin's three repeating material layers drift on the backdrop")
@@ -430,10 +439,10 @@ test("living contrast: Glass 0 and 40 percent keep every text on Ride, Drive and
 				w:advance(1)
 				measure(client, win, id .. "@" .. glass .. "/" .. sc[1], bad, counted)
 				if sc[1] == "Ride" then
-					local a, owner, fill = glassAlpha(client, W)
+					local a, owner, slice = glassAlpha(client, W)
 					ok(a ~= nil, id .. "@" .. glass .. ": a glass card on Ride")
 					if a then
-						local _, _, _, base = W.Theme.RGB(fill.colour, fill.alpha)
+						local _, _, _, base = W.Theme.RGB(slice.colour, slice.alpha)
 						local want = (tonumber(base) or 1) * (1 - glass / 100)
 						ok(math.abs(a - want) < 0.01, id .. "@" .. glass .. ": the card's fill alpha carries the Glass (" .. a .. ", want " .. want .. ")")
 						eq(owner:GetAlpha(), 1, id .. "@" .. glass .. ": the card itself is never faded (its words stay whole)")
@@ -559,46 +568,25 @@ test("living glass: slider rules (named Glass, 0-40%, default 20, no tooltip/sub
 end)
 
 -- (2.9.1) Glass: a living skin's drifting layers lie DIRECTLY under the cards, over the page's own fill (the Home
--- sheet's "panel", the map), across the whole screen and its scroll area. In the maintainer's game (20 Dec, Arcane
--- Plasma, Glass 20, Daylight UI) the layers sat on the window under the Home sheet and the map, so a see-through card
--- showed the sheet's flat fill and never the moving art.
+-- sheet's "panel", the booking sheet, the map), across the whole screen and its scroll area.
 -- Judged like the game draws it (strata, frame level, frame order, draw layer, sublevel): under the middle of every
 -- see-through card, and down the middle of Home's list, the first thing that is a drifting Glass layer must come
 -- before any solid fill (a normal-blend texture at half alpha or more that is not itself glass).
 do
-local STRATA = { WORLD = 0, BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8, BLIZZARD = 9 }
-local LAYER = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4, HIGHLIGHT = 5 }
-
-local function shown(obj)
-	local okv, v = pcall(obj.IsVisible, obj)
-	return okv and v == true
-end
-local function zOf(obj, order)
-	local s = S[obj]
-	local f = s.kind == "frame" and obj or s.parent
-	return { STRATA[f:GetFrameStrata()] or 3, f:GetFrameLevel(), order[f] or 0, LAYER[s.layer or "ARTWORK"] or 3, s.sublevel or 0, order[obj] or 0 }
-end
-local function clipBox(obj, b)
-	local p = S[obj].parent
-	while p do
-		local ps = S[p]
-		if ps.clips or ps.otype == "ScrollFrame" then
-			local r = H.rect(p)
-			if r then b = { l = math.max(b.l, r.l), b = math.max(b.b, r.b), r = math.min(b.r, r.l + r.w), t = math.min(b.t, r.b + r.h) } end
-		end
-		p = ps.parent
-	end
-	return b
-end
-
--- the parts of every slice marked T.Glass (a card's .bg, a FlatCard's fill, a NineSlice): any table a frame holds
 local function glassParts(client)
 	local set = {}
 	for _, obj in ipairs(client.widgets) do
 		if S[obj].kind == "frame" then
 			for _, v in pairs(obj) do
-				if type(v) == "table" and rawget(v, "glass") and type(rawget(v, "parts")) == "table" then
-					for _, p in pairs(v.parts) do set[p] = true end
+				if type(v) == "table" and rawget(v, "glass") then
+					local parts = rawget(v, "parts")
+					if type(parts) == "table" then
+						for _, p in pairs(parts) do set[p] = true end
+					end
+					local rect = rawget(v, "rect")
+					if type(rect) == "table" and type(rawget(rect, "parts")) == "table" then
+						for _, p in pairs(rect.parts) do set[p] = true end
+					end
 				end
 			end
 		end
@@ -606,7 +594,6 @@ local function glassParts(client)
 	return set
 end
 
--- every drawn texture in the window, back to front
 local function drawn(client)
 	local order = {}
 	for i, o in ipairs(client.widgets) do order[o] = i end
@@ -631,28 +618,25 @@ local function drawn(client)
 	return list
 end
 
-local function name(tx)
+local function texName(tx)
 	local o = tx.obj
 	return tostring(tx.s.texture):gsub("^.*[/\\]", "") .. "/" .. tostring(o.wuberColor or (o:GetParent() and o:GetParent().bg and o:GetParent().bg.colour) or "fixed")
 		.. "@L" .. tostring(tx.z[2]) .. "/" .. tostring(tx.s.layer) .. tostring(tx.s.sublevel or 0)
 end
 
--- under point x, y and below z: "layer" when a drifting Glass layer comes before any fill (a normal-blend texture at
--- half alpha or more, see-through or not: a card on a see-through sheet shows a fifth of a fifth of the art), else
--- that fill (or "nothing"). The handset's bezel (far above the screen, over its corners only) is not on the screen.
 local function under(list, z, x, y, top)
 	for i = #list, 1, -1 do
 		local tx = list[i]
 		if E.above(z, tx.z) and tx.z[2] < top and x >= tx.box.l and x <= tx.box.r and y >= tx.box.b and y <= tx.box.t then
 			if tx.obj.wuberGlass then return "layer" end
 			local blend = tx.s.blend
-			if blend ~= "ADD" and blend ~= "MOD" and tx.a >= 0.5 then return name(tx) end
+			if blend ~= "ADD" and blend ~= "MOD" and tx.a >= 0.5 then return texName(tx) end
 		end
 	end
 	return "nothing"
 end
 
-local function open(skin, glass)
+local function openStack(skin, glass)
 	local w = T.newWorld()
 	local d1 = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
 	local d2 = T.driver(w, T.BOB, { spot = "Undercity" })
@@ -671,8 +655,7 @@ local function open(skin, glass)
 	return W, w, c
 end
 
--- every see-through card fill on the screen now: its middle; plus points down Home's list (the scroll area)
-local function check(W, c, label, bad, seen)
+local function checkStack(W, c, label, bad, seen)
 	local client = S[c.env.UIParent].client
 	local win = W.UI.state.win
 	local wr = H.rect(win)
@@ -684,14 +667,13 @@ local function check(W, c, label, bad, seen)
 			local x, y = (tx.box.l + tx.box.r) / 2, (tx.box.b + tx.box.t) / 2
 			local u = under(list, tx.z, x, y, top)
 			n = n + 1
-			if u ~= "layer" then bad[#bad + 1] = label .. ": card " .. name(tx) .. " over " .. u end
+			if u ~= "layer" then bad[#bad + 1] = label .. ": card " .. texName(tx) .. " over " .. u end
 		end
 	end
 	local home = W.UI.state.screens and rawget(W.UI.state.screens, "home")
 	local clip = home and home.clip
 	if clip and shown(clip) then
 		local r = H.rect(clip)
-		-- the list's left margin (between the screen's edge and the cards), from the top of the screen down
 		local z = { 99, 0, 0, 0, 0, 0 }
 		for k = 1, 5 do
 			local x, y = r.l + 8, r.b + r.h * k / 6
@@ -709,14 +691,14 @@ test("living glass stack: the drifting layers lie right under the see-through ca
 	local bad, seen = {}, {}
 	for _, skin in ipairs(SKINS) do
 		for _, glass in ipairs({ 20, 40 }) do
-			local W, w, c = open(skin, glass)
+			local W, w, c = openStack(skin, glass)
 			for _, wide in ipairs({ false, true }) do
 				W.UI.WindowWide(wide) w:advance(1)
 				local tag = skin .. "@" .. glass .. (wide and "/wide" or "")
 				W.UI.SelectTab("Ride") w:advance(1)
-				check(W, c, tag .. "/Ride", bad, seen)
+				checkStack(W, c, tag .. "/Ride", bad, seen)
 				W.UI.SelectTab("Drive") w:advance(1)
-				check(W, c, tag .. "/Drive", bad, seen)
+				checkStack(W, c, tag .. "/Drive", bad, seen)
 				W.UI.SelectTab("Ride") w:advance(0.5)
 			end
 			ok((seen[skin .. "@" .. glass .. "/Ride"] or 0) >= 3, skin .. "@" .. glass .. ": see-through cards found on Ride (" .. tostring(seen[skin .. "@" .. glass .. "/Ride"]) .. ")")
@@ -728,8 +710,7 @@ test("living glass stack: the drifting layers lie right under the see-through ca
 end)
 
 test("living glass stack: Glass 0 draws no layers and keeps every card solid; Reduce motion keeps the layers shown and still", function()
-	local W, w, c = open("arcane_plasma", 0)
-	local art = W.UI.state.win.wuberPhoneArt
+	local W, w, c = openStack("arcane_plasma", 0)
 	local client = S[c.env.UIParent].client
 	local layers = 0
 	for _, obj in ipairs(client.widgets) do
@@ -738,7 +719,7 @@ test("living glass stack: Glass 0 draws no layers and keeps every card solid; Re
 	eq(layers, 0, "Glass 0: no drifting layer is shown")
 	eq(W.Theme.glassK, 1, "Glass 0: card fills solid")
 	T.clean(w)
-	W, w, c = open("arcane_plasma", 20)
+	W, w, c = openStack("arcane_plasma", 20)
 	W.db.reduceMotion = true
 	if W.Fire then W.Fire("SETTINGS", "reduceMotion") end
 	w:advance(1)
@@ -755,8 +736,7 @@ test("living glass stack: Glass 0 draws no layers and keeps every card solid; Re
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)
 end)
--- Pictures: with WUBER_SHOTS_DIR set, the whole phone on Home (two open drivers) in two skins at Glass 0, 20 and 40,
--- as scenes for tools/living-shots.py (the same scene format as tests/theme/living_phone_shape_test.lua)
+
 local function enc(v)
 	local t = type(v)
 	if t == "number" then return ("%.4f"):format(v) end
@@ -818,7 +798,7 @@ test("living glass stack: shots of Home at Glass 0, 20 and 40 in two skins are w
 	for _, skin in ipairs({ "arcane_plasma", "daylight_deluxe" }) do
 		for _, glass in ipairs({ 0, 20, 40 }) do
 			if dir == nil and written > 0 then break end
-			local W, w, c = open(skin, glass)
+			local W, w, c = openStack(skin, glass)
 			W.UI.WindowWide(false)
 			W.UI.SelectTab("Ride")
 			w:advance(1)

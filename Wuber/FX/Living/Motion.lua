@@ -6,7 +6,7 @@
 -- API: W.FX.Motion, M.AttachLiquid, M.AttachCTA, M.AttachPortalSwirl, M.AttachMaterial, M.AttachBorder,
 --   M.AttachFrame, M.AttachPhoneArt, M.AttachFlipbook, M.AttachTabUnderline, M.SpringIn, M.CountUp, M.RollCounter, M.Burst,
 --   M.PaidBurst, M.ReadyFlash, M.DriverAccept, M.AttachShimmer, M.Flash, M.StopAll, M.Refresh, M.Stats,
---   M.CellCoords, M.MATERIAL_MODES, M.GLASS_LAYER
+--   M.CellCoords, M.MATERIAL_MODES, M.GLASS_LAYER, M.GlassBed
 -- Internals: (none)
 -- Uses: Theme.Tokens
 -- Later: (none)
@@ -2446,7 +2446,7 @@ function M.AttachMaterial(frame, opts)
 	local holder = CreateFrame("Frame", nil, frame)
 	holder:SetAllPoints(frame)
 	local baseLvl = type(frame.GetFrameLevel) == "function" and (frame:GetFrameLevel() or 1) or 1
-	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl) end
+	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl + 1) end
 	safeSetClips(holder)
 
 	local layers = {}
@@ -3205,6 +3205,7 @@ stepDispatch.phoneart = function(h, elapsed, t)
 	paintLivingEdge(h, phase)
 	paintSpotLayers(h, t)
 	paintPockets(h, t)
+	if h.glassOn and h.glassFrame and not h.glassPlaced then placeGlass(h) end
 	paintGlassLayers(h, t)
 	return true
 end
@@ -3272,6 +3273,7 @@ function PhoneArtProto:Stop()
 end
 
 function PhoneArtProto:onHostShow()
+	if self.glassOn and self.glassFrame then placeGlass(self) end
 	if self.on and not isLayersBlocked() then activate(self) else phoneArtStill(self) end
 end
 
@@ -3290,7 +3292,8 @@ function M.AttachPhoneArt(win, ph)
 	holder:SetAllPoints(win)
 	if type(holder.EnableMouse) == "function" then pcall(holder.EnableMouse, holder, false) end
 	local baseLvl = type(win.GetFrameLevel) == "function" and (win:GetFrameLevel() or 1) or 1
-	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl + 1) end
+	-- (2.9.1) strictly above glassFrame (base + 1) and below tab bodies (base + 3)
+	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl + 2) end
 
 	local function makeEdgeTex()
 		local t = holder:CreateTexture(nil, "BACKGROUND", nil, 0)
@@ -3353,6 +3356,7 @@ function M.AttachPhoneArt(win, ph)
 				if h.glassOn and h.glassFrame then
 					h.glassPlaced = nil
 					placeGlass(h)
+					paintGlassLayers(h, nil)
 				end
 			end
 		end)
@@ -3799,26 +3803,28 @@ M.artSpots = spotList
 --   screen's inside (the window, between the status bar and the home strip) gets the skin's drifting material: a base
 --   of the look's own screen colours (light on Daylight Deluxe, dark on the dark skins) and its three material layers
 --   (MOD on the light skin, ADD on the dark ones) at a quiet strength, moving as the ArtSpot layers do (still under
---   Reduce Motion, Intensity Off, Effects Light and in combat). Its own frame sits at the window's level: over the
---   screen's fill, under every page (a level up), so it never covers a word. Nothing is made before Glass is first
---   shown; at 0 percent (or the default look) it is hidden.
+--   Reduce Motion, Intensity Off, Effects Light and in combat). Its own frame sits strictly above the window's opaque
+--   screen fill (winLvl + 1), strictly below the 2 px living inner edge (winLvl + 2) and every tab page (winLvl + 3),
+--   so it is never buried behind the screen fill and never covers a word. Nothing is made before Glass is first shown;
+--   at 0 percent (or the default look) it is hidden.
 ---------------------------------------------------------------------------
 
--- (2.9.1 RC) Glass beds: a page's own sheet (Home's drivers sheet, the booking sheet) is a solid fill over the map, so the
--- window's backdrop under it never showed through a see-through card (the maintainer's game, 20 Dec: the cards showed
--- the sheet's flat fill and never the moving art). A UI module names such a sheet with M.GlassBed(name, host): while
--- Glass shows, the same three drifting layers are laid on the sheet itself, in its BACKGROUND just over its fill
--- (sublevel -3; T.Card's fill is -4), so they lie directly under the sheet's cards and words, and over the sheet and
--- the map. Each layer's texture window is the part of the backdrop's window that the sheet covers, so the art runs on
--- from the backdrop without a seam and stays put when the sheet moves. Nothing is made before Glass first shows.
+-- (2.9.1 RC) Glass beds: a page's own sheet (Home's drivers sheet, the booking sheet, Driver sub-screens) is a solid
+-- fill over the map or console, so the window's backdrop under it never showed through a see-through card. A UI module
+-- names such a sheet with M.GlassBed(name, host, opts): while Glass shows, the same three drifting layers are laid on
+-- the sheet itself, in its BACKGROUND just over its fill (default sublevel -3; T.Card's fill is -4), so they lie
+-- directly under the sheet's cards and words, and over the sheet and the map. Each layer's texture window is the part
+-- of the backdrop's window that the sheet covers, so the art runs on from the backdrop without a seam and stays put
+-- when the sheet moves. Nothing is made before Glass first shows.
 local bedList = {}
 
 local function ensureBed(bd)
 	if bd.layers then return end
 	local host = bd.host
+	local sub = bd.opts.sub or -3
 	bd.layers, bd.bound, bd.blend = {}, {}, {}
 	for k = 1, LAYER_COUNT do
-		local lt = host:CreateTexture(nil, "BACKGROUND", nil, bd.opts.sub or -3)
+		local lt = host:CreateTexture(nil, "BACKGROUND", nil, sub)
 		lt:SetAllPoints(host)
 		lt:Hide()
 		lt.wuberGlass = true -- (a drifting Glass layer: tests/theme/living_contrast_test.lua judges its worst moment)
@@ -3829,6 +3835,7 @@ end
 -- the part of the backdrop's window (0..1 each way, v down) that a bed's host covers; 0, 1, 0, 1 before either is placed
 local function bedWindow(h, bd)
 	local gf, host = h.glassFrame, bd.host
+	if not (gf and host) then return 0, 1, 0, 1 end
 	local gl, gt, gw, gh = gf:GetLeft(), gf:GetTop(), gf:GetWidth(), gf:GetHeight()
 	local l, t, r, b = host:GetLeft(), host:GetTop(), host:GetRight(), host:GetBottom()
 	if type(gl) ~= "number" or type(gt) ~= "number" or type(gw) ~= "number" or type(gh) ~= "number" or gw <= 0 or gh <= 0
@@ -3902,6 +3909,7 @@ function M.GlassBed(name, host, opts)
 	end
 	local bd = { name = name, host = host, opts = opts or {} }
 	bedList[#bedList + 1] = bd
+	host.wuberGlassBed = bd
 	if type(host.HookScript) == "function" then
 		pcall(host.HookScript, host, "OnShow", function()
 			local hd = M.phoneArt
@@ -3922,8 +3930,8 @@ function M.GlassBed(name, host, opts)
 end
 M.glassBeds = bedList
 
--- the layers' strength on the backdrop (times each layer's own alpha): quiet, so every word on a see-through card
--- keeps 4.5:1 (tests/theme/living_contrast_test.lua, Glass 0 and 40 percent)
+-- the layers' strength on the backdrop (times each layer's own alpha): clearly visible through Glass cards while
+-- every word keeps 4.5:1 (tests/theme/living_contrast_test.lua, Glass 0 and 40 percent)
 local GLASS_LAYER = { dark = 0.30, light = 0.55 }
 M.GLASS_LAYER = GLASS_LAYER
 
@@ -3941,16 +3949,18 @@ local function ensureGlass(h)
 	local f = CreateFrame("Frame", nil, win)
 	f:SetAllPoints(win) -- (placeGlass: from the window's top down to its tab bar, once the bar is made)
 	if type(f.EnableMouse) == "function" then pcall(f.EnableMouse, f, false) end
+	-- (2.9.1) strictly above win (and its BACKGROUND -4 screen fill) and strictly below every tab body (win + 3)
 	local lvl = type(win.GetFrameLevel) == "function" and (win:GetFrameLevel() or 1) or 1
-	if type(f.SetFrameLevel) == "function" then f:SetFrameLevel(lvl) end
-	local base = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+	if type(f.SetFrameLevel) == "function" then f:SetFrameLevel(lvl + 1) end
+	safeSetClips(f)
+	local base = f:CreateTexture(nil, "BACKGROUND", nil, 0)
 	if not pcall(base.SetColorTexture, base, 1, 1, 1, 1) then
 		base:SetTexture(T.MEDIA and (T.MEDIA .. "circle") or TEX.liquidBody)
 	end
 	base:SetAllPoints(f)
 	local layers = {}
 	for k = 1, LAYER_COUNT do
-		local lt = f:CreateTexture(nil, "BACKGROUND", nil, -8 + k)
+		local lt = f:CreateTexture(nil, "BACKGROUND", nil, k)
 		lt:SetAllPoints(f)
 		lt:Hide()
 		lt.wuberGlass = true -- (a drifting Glass layer: tests/theme/living_contrast_test.lua judges its worst moment)
@@ -3962,18 +3972,32 @@ local function ensureGlass(h)
 	if type(CreateColor) == "function" then
 		h.glassC0, h.glassC1 = CreateColor(0, 0, 0, 1), CreateColor(0, 0, 0, 1)
 	end
+	local uiApi = W.UI
+	if type(uiApi) == "table" and type(uiApi.OnBarSync) == "function" and not h.glassBarHooked then
+		h.glassBarHooked = true
+		uiApi.OnBarSync(function()
+			if h.glassOn and h.glassFrame then
+				h.glassPlaced = nil
+				placeGlass(h)
+			end
+		end)
+	end
 end
 
 -- the backdrop runs from the window's top down to the tab bar's top (the bar is a solid strip of its own, and the
--- window's furniture keeps its place clear: tests/layout/engine.lua "chrome"); the whole window before the bar is made
+-- window's furniture keeps its place clear: tests/layout/engine.lua "chrome"); the whole window when the bar is away
 placeGlass = function(h)
 	local f, win = h.glassFrame, h.host
-	local ui = type(W.UI) == "table" and W.UI.state or nil
-	local bar = type(ui) == "table" and ui.tabbar or nil
-	if h.glassBar == bar and h.glassPlaced then return end
-	h.glassBar, h.glassPlaced = bar, true
+	local uiApi = type(W.UI) == "table" and W.UI or nil
+	local ui = uiApi and uiApi.state or nil
+	local bar = type(ui) == "table" and (ui.barClip or ui.tabbar) or nil
+	local barHidden = uiApi and type(uiApi.TabsHidden) == "function" and uiApi.TabsHidden() == true
+	local keyBar = bar
+	if barHidden then keyBar = false end
+	if h.glassBar == keyBar and h.glassPlaced then return end
+	h.glassBar, h.glassPlaced = keyBar, keyBar ~= nil
 	f:ClearAllPoints()
-	if bar then
+	if bar and not barHidden then
 		f:SetPoint("TOPLEFT", win, "TOPLEFT", 0, 0)
 		f:SetPoint("TOPRIGHT", win, "TOPRIGHT", 0, 0)
 		f:SetPoint("BOTTOM", bar, "TOP", 0, 0)
@@ -3993,6 +4017,9 @@ paintGlass = function(h)
 		return
 	end
 	ensureGlass(h)
+	local win = h.host
+	local lvl = type(win.GetFrameLevel) == "function" and (win:GetFrameLevel() or 1) or 1
+	if type(h.glassFrame.SetFrameLevel) == "function" then h.glassFrame:SetFrameLevel(lvl + 1) end
 	placeGlass(h)
 	local light = def.isLight == true
 	local br, bg, bb = tokenRGB("black", light and 0.93 or 0.04, light and 0.94 or 0.04, light and 0.96 or 0.09)
@@ -4029,6 +4056,7 @@ end
 -- the layers' drift (zero-GC; t == nil: the still frame, set once)
 paintGlassLayers = function(h, t)
 	if not (h.on and h.glassOn and h.glassDefs) then return end
+	if not h.glassPlaced and h.glassFrame then placeGlass(h) end
 	local defs = h.glassDefs
 	if t == nil or isLayersBlocked() then
 		paintBeds(h, nil)

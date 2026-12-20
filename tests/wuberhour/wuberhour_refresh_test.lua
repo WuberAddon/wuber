@@ -140,13 +140,13 @@ test("wuberhour refresh: the 4:15 pop-up comes at once when the clock crosses 16
 	T.settle(w)
 	local ch = d.W.Char()
 	ch.wuberHourAuto, ch.wuberHourJoinDay, ch.wuberHourSkipDay, ch.wuberHourPopDay = false, 0, 0, 0
-	local Mod = d.W.Mod("UI.WhatsNew")
+	local D = d.W.Driver
 	setClock(d, 16, 10)
 	w:advance(12)
-	ok(not Mod.HourShown(), "no pop-up before 4:15pm")
+	ok(not D.WuberHourPopShown(), "no pop-up before 4:15pm")
 	setClock(d, 16, 15)
 	w:advance(1.5)
-	ok(Mod.HourShown(), "the pop-up shows within one tick of 4:15pm, not at the next 5 s poll")
+	ok(D.WuberHourPopShown(), "the pop-up shows within one tick of 4:15pm, not at the next 5 s poll")
 	T.clean(w)
 end)
 

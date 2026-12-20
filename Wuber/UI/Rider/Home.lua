@@ -1009,6 +1009,7 @@ local function buildWhere(s, sheet)
 		local t = CreateFrame("Button", nil, grid)
 		t:SetSize(tileW, 54); t:RegisterForClicks("LeftButtonUp")
 		t.bg, t.edge = T.Rounded(t, "card", 14, "BACKGROUND", 0), T.Rounded(t, "line", 15, "BACKGROUND", -1, 1)
+		if type(T.Glass) == "function" then T.Glass(t.bg) end
 		t.title = whereText(t, "body", "white", "LEFT", "bold", tileW - 24); t.title:SetPoint("TOPLEFT", t, "TOPLEFT", 12, -10)
 		t.sub = whereText(t, "sub", "muted", "LEFT", "regular", tileW - 24); t.sub:SetPoint("TOPLEFT", t.title, "BOTTOMLEFT", 0, -3)
 		T.Press(t, { fill = t.bg })
@@ -1171,8 +1172,6 @@ local function buildHome(body)
 		ui.bountyRequested = nil
 	end)
 	s.map = buildMapPanel(home)
-	-- (2.9.1 RC) the sheet is solid (it lies over the map): with Glass the skin's drifting layers lie on it, under its cards
-	-- (FX.Living.Motion GlassBed), so a see-through card shows the moving art and not the sheet's flat fill
 	local sheet = T.Card(home, nil, nil, { colour = "panel", radius = 18, solid = true })
 	sheet:SetFrameLevel(s.map:GetFrameLevel() + 10)
 	s.sheet = sheet
@@ -1184,6 +1183,8 @@ local function buildHome(body)
 		FXM.ArtSpot("home_map", m.dots, { height = function() return (N(m.visH) or SHEET_TOP) + 18 end, pockets = 2, pocketY = 26 })
 		FXM.ArtSpot("home_foot", sheet, { band = "bottom", gap = 12 })
 	end
+	-- (2.9.1 RC) the sheet is solid over the map: with Glass, the skin's drifting layers lie on it, under its cards
+	-- (FX.Living.Motion GlassBed, seamless UV window from the backdrop), so see-through cards show the moving art
 	if FXM and type(FXM.GlassBed) == "function" then FXM.GlassBed("home_sheet", sheet) end
 	buildGrab(s, home, sheet)
 	s.search = buildSearch(sheet)
