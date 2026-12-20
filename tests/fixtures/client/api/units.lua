@@ -471,4 +471,14 @@ return {
 		build = nil,
 		offline = "tests/eats/eats_offer_test.lua: after a fight with health under half and no food in the bags the food card comes; above half it does not",
 	},
+	{
+		name = "UnitRace",
+		calls = 1,
+		first = "Wuber/FX/Nameplates.lua:2270",
+		fake = "not modelled: returns nil in the base fake game (tests/lib/locales.lua adds it for the language tests; glow tests stub it); Wuber reads nil as a medium height",
+		evidence = "docs",
+		source = "tests/surface/apisurface.lua S.globals.UnitRace flags aut=true, sr=true, sw=UnitIdentityRestricted",
+		build = nil,
+		offline = "tests/fx/glow_up_test.lua: your own glow's feet follow your race's height: a Gnome's ring sits higher, an unknown race or no UnitRace is medium",
+	},
 }
