@@ -934,8 +934,16 @@ end
 -- "WUBER_HOUR_CHANGED" (old, new) only when W.WuberHourWindow() moves (nil -> "pre" -> "active" -> nil), so the
 -- Drive tab, the rider window and the driver's beacon follow the clock with no other action. The first look after a
 -- login or /reload only records it: everything is drawn fresh then anyway.
-local whSeen, whLooked = nil, false
+local whSeen, whLooked, whMins = nil, false, nil
 function W.CheckWuberHour()
+	-- (once a second: the same realm minute as last time costs one GetGameTime and nothing more)
+	local gt = GetGameTime
+	if type(gt) ~= "function" then return false end
+	local okT, h, m = pcall(gt)
+	if not okT then return false end
+	local mins = (tonumber(h) or -1) * 60 + (tonumber(m) or 0)
+	if mins == whMins then return false end
+	whMins = mins
 	local now = W.WuberHourWindow()
 	if not whLooked then
 		whSeen, whLooked = now, true

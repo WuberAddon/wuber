@@ -785,6 +785,14 @@ GATE.order[#GATE.order + 1] = "size"
 GATE.rank.size = 13
 GATE.up.size = function() return namedUp("WuberSizeCard") end
 
+-- (2.9.1) the WUBER HOUR pop-up (UI.WhatsNew): beside the update card (each waits for the other), gentle (the quiet rules: never on a
+-- loading screen, in a dungeon or away); a toast does not wait for it (it can stay up a while, and the 4:20 nudge is a toast)
+GATE.order[#GATE.order + 1] = "wuberHour"
+GATE.rank.wuberHour = 7
+GATE.calm.wuberHour = true
+GATE.up.wuberHour = function() return namedUp("WuberHourCard") end
+GATE.lets.wuberHour = { toast = true }
+
 -- (2.7.7) the one list of Wuber's cards that come by themselves, by their frame names (asking a module for its card could
 -- build it). UI.OtherCardUp(except) -> the name of one that is on screen (never the except one), or nil: the "no other
 -- Wuber card on screen" rule of the self-appearing cards in one place.

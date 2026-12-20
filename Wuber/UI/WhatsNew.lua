@@ -7,6 +7,8 @@
 --   Mod.SavedLine, Mod.NoRoom
 --   Show(v[, expanded]): (2.8.0) the small update card (the title, the time saved, one news line, [Read more], the x); Expand():
 --   [Read more] opens the same card with the lines and one button, [Got it]. [Got it] and the cross count as seen.
+--   (2.9.1) HourCard, HourShow, HourHide, HourShown, HourWanted, HourBlock, HourTick, HourJoin, HourSkip, HourEveryDay: the
+--   WUBER HOUR pop-up at 4:15pm realm time (its own section at the end of this file).
 --   SavedLine([sec]): the small card's first line ("Wuber has saved you about 3 hours of travel": minutes, hours up to two
 --   days, then days), nil under a minute (the card then says "Your rides will count the time you save.").
 --   A NOTES entry may carry short = W.L[...]: the small card's news line (else its first line).
@@ -636,3 +638,224 @@ W.On("PLAYER_REGEN_DISABLED", gameHid)
 W.Listen("MAYOPEN_CLOSED", function(reason) if reason == "cinematic" then gameHid() end end)
 W.On("PLAYER_CONTROL_LOST", function() if type(W.OnTaxi) == "function" and W.OnTaxi() == true then gameHid() end end)
 W.Listen("RIDE", function() if card and card:IsShown() and rideActive() then gameHid() end end)
+
+---------------------------------------------------------------------------
+-- (2.9.1) The WUBER HOUR card: a pop-up for a player who can drive, at 4:15pm realm time
+---------------------------------------------------------------------------
+-- The same pop-up as the update card (a T.SheetCard on UIParent, placed by placeBeside, waiting by UI.MayOpen), so it
+-- shows with the Wuber window closed. Title "WUBER HOUR at 4:20", one line, [Join today] (DR.WuberHourJoinToday),
+-- [Not today] (DR.WuberHourSkipToday) and the small link [Every day] (DR.WuberHourSetAuto(true)); the x counts as
+-- Not today. Who: a Warlock (W.IsWarlock: never a Mage), not a helper, not in raid mode, "every day" off, not answered
+-- today (Char wuberHourJoinDay / wuberHourSkipDay = W.RealmDay()). When: W.WuberHourWindow() "pre" (16:15) or, first seen
+-- late, "active" (up to 17:19). It waits for combat, a cinematic, a loading screen, an instance or battleground, the map,
+-- a ride, a flight, summoning, another Wuber card and the Drive console's own WUBER HOUR card (never both at once: while
+-- this one shows, D.ShowWuberHourCard says no). Shown once a realm day (Char wuberHourPopDay); a card the game hid
+-- (combat, a ride, a flight) comes back. Joining never opens the window or goes Open: at 4:20 the nudge does the rest.
+-- Reduce motion: T.SheetCard opens it still (a fade, no rise).
+local HK = { W = 300, PAD = 16, MINH = 150, POLL = 5, LINK_H = 24 }
+local hst = { live = false, ticker = nil }
+local hcard
+
+local function hourChar()
+	local ch = type(W.Char) == "function" and call(W.Char) or nil
+	return type(ch) == "table" and ch or nil
+end
+
+local function hourDay()
+	return type(W.RealmDay) == "function" and call(W.RealmDay) or nil
+end
+
+-- HourShown(): the WUBER HOUR pop-up is on screen
+function Mod.HourShown()
+	return hcard ~= nil and hcard:IsShown() == true
+end
+
+-- HourWanted() -> true, or false and why: "time", "class", "helper", "raid", "auto", "answered", "shown"
+function Mod.HourWanted()
+	local win = type(W.WuberHourWindow) == "function" and call(W.WuberHourWindow) or nil
+	if win ~= "pre" and win ~= "active" then return false, "time" end
+	if not (type(W.IsWarlock) == "function" and call(W.IsWarlock) == true) then return false, "class" end
+	local DR = W.Drive
+	if type(DR) == "table" then
+		if type(DR.Role) == "function" and call(DR.Role) == "helper" then return false, "helper" end
+		if type(DR.Mode) == "function" and call(DR.Mode) == "raid" then return false, "raid" end
+	end
+	local ch = hourChar()
+	if not ch then return false, "char" end
+	if ch.wuberHourAuto == true then return false, "auto" end
+	local day = hourDay()
+	if day ~= nil and (ch.wuberHourJoinDay == day or ch.wuberHourSkipDay == day) then return false, "answered" end
+	if day ~= nil and ch.wuberHourPopDay == day and not hst.live then return false, "shown" end
+	return true
+end
+
+-- the Drive console is on screen (it draws its own WUBER HOUR card: the player already sees the question there)
+local function visibleFrame(f)
+	return type(f) == "table" and type(f.IsVisible) == "function" and call(f.IsVisible, f) == true
+end
+local function consoleCardUp()
+	local D = W.Driver
+	if type(D) ~= "table" then return false end
+	if visibleFrame(D.wuberHourCardFrame) then return true end
+	local v = type(D.ui) == "table" and D.ui.console or nil
+	return type(v) == "table" and visibleFrame(v.scroll) or false
+end
+
+-- the first rule that holds the WUBER HOUR card back, or nil
+local function hourBlocked()
+	local UI = W.UI
+	if type(UI) == "table" and type(UI.MayOpen) == "function" then
+		local _, gate = UI.MayOpen("wuberHour")
+		if gate then return gate end
+	end
+	if type(W.InInstance) == "function" and W.InInstance() == true then return "instance" end
+	if rideActive() then return "ride" end
+	if type(W.OnTaxi) == "function" and W.OnTaxi() == true then return "flight" end
+	local DR = W.Drive
+	if type(DR) == "table" and type(DR.Busy) == "function" and DR.Busy() == true then return "summoning" end
+	if type(W.incoming) == "table" and #W.incoming > 0 then return "summoning" end
+	if consoleCardUp() then return "console" end
+	return nil
+end
+function Mod.HourBlock() return hourBlocked() end
+
+-- sizes the card: the title (wraps in a long language), the line, the Every day link, the foot (Join today, Not today)
+local function hourLayout(c)
+	local top = K.TOP
+	local n = tonumber((call(c.title.GetNumLines, c.title))) or 1
+	if n > 1 then top = top + (tonumber((call(c.title.GetStringHeight, c.title))) or 0) * (n - 1) / n end
+	c.sheet.card.topPad = top
+	if c.sheet.card.layFoot then c.sheet.card.layFoot() end
+	local lineH = tonumber(c.line.paraH) or c.line:GetHeight() or 0
+	local h = math.max(HK.MINH, top + lineH + 8 + HK.LINK_H + 12 + K.FOOT + K.LINK)
+	c:SetSize(HK.W, h)
+	c.sheet:SetSize(HK.W, h)
+	c.sheet:ClearAllPoints()
+	c.sheet:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+	c.line:ClearAllPoints()
+	c.line:SetPoint("TOPLEFT", c.sheet.body, "TOPLEFT", HK.PAD, 0)
+	c.every:ClearAllPoints()
+	c.every:SetPoint("TOPLEFT", c.line, "BOTTOMLEFT", -4, -8)
+	return HK.W, h
+end
+
+local function hourHideNow()
+	if not hcard then return end
+	hcard.sheet:Close(true)
+	hcard:Hide()
+end
+
+-- the Drive console shows (or drops) its own card at once
+local function consoleRefresh()
+	local D = W.Driver
+	if type(D) == "table" and type(D.Refresh) == "function" then W.Safe("wuberHour", D.Refresh, true) end
+end
+
+-- the player answered (Join today, Not today, Every day, the x): the card goes and never comes back today
+local function hourAnswer(fnName, arg)
+	local DR = W.Drive
+	if type(DR) == "table" and type(DR[fnName]) == "function" then W.Safe("wuberHour", DR[fnName], arg) end
+	hst.live = false
+	if hcard and hcard:IsShown() then hcard.sheet:Close() end
+	consoleRefresh()
+end
+function Mod.HourJoin() hourAnswer("WuberHourJoinToday") end
+function Mod.HourSkip() hourAnswer("WuberHourSkipToday") end
+function Mod.HourEveryDay() hourAnswer("WuberHourSetAuto", true) end
+
+local function buildHour()
+	if hcard then return hcard end
+	local c = CreateFrame("Frame", "WuberHourCard", UIParent)
+	c:SetFrameStrata("FULLSCREEN_DIALOG")
+	c:SetSize(HK.W, HK.MINH)
+	c:SetClampedToScreen(true)
+	local sc = T.SheetCard(c, HK.W, HK.MINH, "")
+	sc:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+	c.sheet = sc
+	c.title, c.close = sc.title, sc.close
+	c.title:SetWordWrap(true)
+	c.line = T.Para(sc.body, "sub", "white", HK.W - 2 * HK.PAD)
+	c.join = sc:MainButton(W.L["Join today"], function() Mod.HourJoin() end)
+	c.skip = sc:Link(W.L["Not today"], function() Mod.HourSkip() end)
+	c.every = T.Pill(sc.body, W.L["Every day"], "ghost", 110, HK.LINK_H)
+	safeScript(c.every, "OnClick", function() Mod.HourEveryDay() end)
+	T.Tip(c.every, W.L["Every day"], W.L["Every day"])
+	T.Press(c.close)
+	safeScript(c.close, "OnClick", function() Mod.HourSkip() end)
+	T.Tip(c.close, W.L["Close"], W.L["Not today"])
+	sc:HookScript("OnHide", function() c:Hide() end)
+	c:Hide()
+	hcard = c
+	return c
+end
+function Mod.HourCard() return hcard or buildHour() end
+
+-- shows the WUBER HOUR card (no rules checked: the layout scene and tests use it); true when it shows
+function Mod.HourShow()
+	local c = buildHour()
+	c.sheet:SetTitle(W.L["WUBER HOUR at 4:20"])
+	-- (the blank-label lesson) every word is set again on each showing, so a label is never left empty
+	c.title:SetTextColor(T.RGB("gold"))
+	c.line:SetPara(W.L["67s summons for an hour, and riders see you first."])
+	c.join:SetLabel(W.L["Join today"])
+	c.skip:SetLabel(W.L["Not today"])
+	c.every:SetLabel(W.L["Every day"])
+	local w, h = hourLayout(c)
+	if not placeBeside(c, w, h) then
+		hourHideNow()
+		return false
+	end
+	if not c:IsShown() then
+		c.sheet:Open()
+		c:SetShown(true)
+	end
+	W.After(0, function() if hcard and hcard:IsShown() then W.Safe("wuberHour", function() placeBeside(hcard, hourLayout(hcard)) end) end end)
+	return true
+end
+
+function Mod.HourHide() hourHideNow() end
+
+-- every HK.POLL s: show it when it is wanted and nothing holds it back; while it shows, drop it when it is no longer wanted
+local function hourTick()
+	local want = Mod.HourWanted()
+	if hcard and hcard:IsShown() then
+		if not want then
+			hst.live = false
+			hourHideNow()
+			consoleRefresh()
+			return
+		end
+		local w, h = hourLayout(hcard)
+		if not placeBeside(hcard, w, h) then hourHideNow() end -- no room now: still live, back when there is
+		return
+	end
+	if not want then
+		hst.live = false
+		return
+	end
+	if hourBlocked() then return end
+	if Mod.HourShow() then
+		hst.live = true
+		local ch, day = hourChar(), hourDay()
+		if ch and day ~= nil then ch.wuberHourPopDay = day end
+		consoleRefresh()
+	end
+end
+Mod.HourTick = hourTick
+-- (2.9.1) the realm clock crossed 16:15, 16:20 or 17:20 (W.CheckWuberHour): looked at at once, not at the next poll
+W.Listen("WUBER_HOUR_CHANGED", function() W.Safe("wuberHour", hourTick) end)
+
+W.OnLogin(function()
+	if hst.ticker then return end
+	hst.ticker = W.Every(HK.POLL, hourTick)
+end)
+
+-- the game hides it (combat, a cinematic, a flight, a ride): not answered, it comes back when the rules allow
+local function hourGameHid()
+	if hcard and hcard:IsShown() then hourHideNow() end
+end
+W.On("PLAYER_REGEN_DISABLED", hourGameHid)
+W.On("PLAYER_REGEN_ENABLED", function() if hst.live then W.After(1, hourTick) end end)
+W.Listen("MAYOPEN_CLOSED", function(reason) if reason == "cinematic" then hourGameHid() end end)
+W.On("PLAYER_CONTROL_LOST", function() if type(W.OnTaxi) == "function" and W.OnTaxi() == true then hourGameHid() end end)
+W.Listen("RIDE", function() if hcard and hcard:IsShown() and rideActive() then hourGameHid() end end)
