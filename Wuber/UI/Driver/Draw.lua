@@ -2048,6 +2048,7 @@ local function drawWuberHourCard(v, y)
 		card.joinBtn:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 14, 12)
 		card.skipBtn:SetPoint("LEFT", card.joinBtn, "RIGHT", 8, 0)
 		v.wuberHourCard = card
+		D.wuberHourCardFrame = card -- (2.9.1) the WUBER HOUR pop-up (UI.WhatsNew) waits while this one is on screen
 	end
 	card.text:SetText(W.L["WUBER HOUR at 4:20"])
 	local th = math.max(18, math.ceil(N(card.text:GetStringHeight()) or 18))

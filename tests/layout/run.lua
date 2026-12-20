@@ -478,6 +478,30 @@ SCENES[#SCENES + 1] = { id = "drive_wuberhour_card", side = "driver", run = func
 	return E.check(c, { TL = TL, collect = Run.collectFn }), w
 end }
 
+-- (2.9.1) WUBER HOUR: the 4:15 pop-up on the screen with the Wuber window closed (Join today, Not today, Every day, the x)
+SCENES[#SCENES + 1] = { id = "wuberhour_popup", side = "driver", run = function(cfg, res)
+	local w, c = newClient(cfg, "Anita Lift", { alone = true, addons = { "Wuber" }, spot = "Undercity" })
+	w:advance(15)
+	sizes(c, cfg)
+	local W = c.W
+	W.db.coach = true
+	if W.Char then W.Char().frontDoor = true end
+	W.Char().wizard = true
+	W.Char().wuberHourAuto = false
+	W.Char().wuberHourJoinDay = 0
+	W.Char().wuberHourSkipDay = 0
+	W.Char().wuberHourPopDay = 0
+	local News = W.Mod("UI.WhatsNew")
+	if not (News and News.HourShow) then return "no UI.WhatsNew HourShow" end
+	if News.Hide then News.Hide() end
+	c.env.GetGameTime = function() return 16, 15 end
+	c.env.GetServerTime = function() return 1797783300 end
+	if W.UI.IsShown and W.UI.IsShown() then W.UI.Toggle(false) end
+	if not News.HourShow() then return "the WUBER HOUR pop-up did not show" end
+	w:advance(1)
+	return E.check(c, { TL = TL, collect = Run.collectFn }), w
+end }
+
 function Run.config(cfg, opts)
 	opts = opts or {}
 	local t0 = os.clock()
