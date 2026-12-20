@@ -1265,7 +1265,17 @@ local function buildFound(body)
 			if card.crown then card.crown:Hide() end
 			if card.vigCrown then card.vigCrown:Hide() end
 		end
-		card.avatar:SetVertexColor(T.RGB(creator and "goldDeep" or "accent"))
+		local CM = W.Mod("UI.Rider.Cards")
+		if CM and type(CM.paintVigSurface) == "function" then
+			card.vigOpts = card.vigOpts or {
+				base = "card", fillSub = -2,
+				title = card.name,
+				subs = { card.service, card.dest },
+				price = card.price,
+			}
+			CM.paintVigSurface(card, vig == true, card.vigOpts)
+		end
+		card.avatar:SetVertexColor(T.RGB((creator or vig) and "goldDeep" or "accent"))
 		-- (2.8.2) a guild ride: no fare in the row's small fare slot (the words do not fit it; the toast and the pay card say it)
 		card.price:SetText((crew or (UI.GuildRide and UI.GuildRide(rv))) and ""
 			or (type(rv.raw) == "table" and rv.raw.gifted) and W.L["Gift"] or money(rv.price)) -- (the fare of the card's driver row: it sizes itself)

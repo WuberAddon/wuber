@@ -57,6 +57,7 @@ local chipFor = CardsMod.chipFor
 local usualSummon = CardsMod.usualSummon
 local heartButton = CardsMod.heartButton
 local isFav = CardsMod.isFav
+local paintVigSurface = CardsMod.paintVigSurface
 local T = W.Theme
 local A = T.Animate
 local Try = T.Try
@@ -599,8 +600,13 @@ local function buildConfirm(body)
 		card.note:Hide()
 		if card.again then card.again:Hide() end
 		if card.crown then card.crown:Hide() end
+		if card.vigCrown then card.vigCrown:Hide() end
 		T.ShowPioneer(card, "pioneer", nil, 16, card.row, true)
 		card.avatar:SetVertexColor(T.RGB("accent"))
+		if type(paintVigSurface) == "function" then
+			row.vigOpts = row.vigOpts or { base = "card", fillSub = -2, title = card.service, subs = { card.driver, card.note } }
+			paintVigSurface(row, false, row.vigOpts)
+		end
 		row:SetHeight(70)
 		setShown(row, true)
 		for _, h in ipairs({ s.dial, s.dialSimple, s.saved, s.pvp, s.rc, s.gold }) do h:Hide() end
@@ -758,7 +764,12 @@ local function buildConfirm(body)
 			card.again:SetPoint("TOPLEFT", card.row, "TOPLEFT", 74, -58 - extra - noteH - drop)
 		end
 		row:SetHeight(rowH)
-		card.avatar:SetVertexColor(T.RGB(d.creator and "goldDeep" or "accent"))
+		local vigGold = d.vig == true and not d.creator
+		card.avatar:SetVertexColor(T.RGB((d.creator or vigGold) and "goldDeep" or "accent"))
+		if type(paintVigSurface) == "function" then
+			row.vigOpts = row.vigOpts or { base = "card", fillSub = -2, title = card.service, subs = { card.driver, card.note } }
+			paintVigSurface(row, vigGold, row.vigOpts)
+		end
 		if d.creator then
 			if not card.crown then card.crown = T.Crown(card.row, 22, d.key) end
 			card.crown:ClearAllPoints()

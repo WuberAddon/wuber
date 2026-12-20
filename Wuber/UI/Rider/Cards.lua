@@ -11,7 +11,7 @@
 --   c.rankChip stays); cardMarks counts its width on the name's line. buildCard(group) makes the row in that group (a plain frame: in a one-row card of its own, flat: T.FlatCard);
 --   fillCard(c, d, glow, hold) lays the group out again unless hold is true (the caller then calls group:Layout()).
 -- API: UI.IsFav, UI.ToggleFav, UI.HideDriver, UI.HeartButton, UI.DangerOf, UI.DangerLine
--- Internals: applySearch, buildCard, buildForYou, buildSearch, chipFor, fillCard, flip, forYouTileTitle, forYouVisible, heartButton, isFav, layoutForYou, matches, medalLook, glowLook, put,
+-- Internals: applySearch, buildCard, buildForYou, buildSearch, chipFor, fillCard, flip, forYouTileTitle, forYouVisible, heartButton, isFav, layoutForYou, matches, medalLook, glowLook, paintVigSurface, put,
 --   updatedText, heardText (driver list: "heard 2 min ago" after 130 s), shieldChip, usualSummon (FEAT-01 b: "about 45 sec" for an open driver with nobody waiting who sends
 --   their average summon; the list card's right-hand line says "Usually about 45 sec", Confirm's grey line ends with it)
 -- Uses: UI.Kit
@@ -238,12 +238,215 @@ local function creatorLook(c, on)
 	if c.royal then flip(c.royal.chip, on) end
 end
 
+-- (2.9.1 Part G) VIG gold row/header styling: derived from the active theme's gold family with a WCAG luminance
+-- safety floor so every skin (Classic, all 9 living skins with Glass 0/20/40, Daylight Deluxe, Colorblind safe, and
+-- static themes) keeps >= 4.5:1 contrast. Fully static (no flashing, no sparkles, still in Reduce motion).
+local function vigIsColorblind()
+	return type(T.Skins) == "table" and type(T.Skins.IsColorblind) == "function" and T.Skins.IsColorblind() == true
+end
+
+local function vigChan(v)
+	if v <= 0.03928 then return v / 12.92 end
+	return ((v + 0.055) / 1.055) ^ 2.4
+end
+local function vigLum(rgb)
+	return 0.2126 * vigChan(rgb[1]) + 0.7152 * vigChan(rgb[2]) + 0.0722 * vigChan(rgb[3])
+end
+local function vigContrast(a, b)
+	local l1, l2 = vigLum(a), vigLum(b)
+	if l1 < l2 then l1, l2 = l2, l1 end
+	return (l1 + 0.05) / (l2 + 0.05)
+end
+local function vigMix(bg, fg, a)
+	return { bg[1] + (fg[1] - bg[1]) * a, bg[2] + (fg[2] - bg[2]) * a, bg[3] + (fg[3] - bg[3]) * a }
+end
+local function vigEnsure(fg, bg, minRatio)
+	if vigContrast(fg, bg) >= minRatio then return fg end
+	local target = vigLum(bg) > 0.5 and { 0, 0, 0 } or { 1, 1, 1 }
+	local lo, hi = 0, 1
+	for _ = 1, 12 do
+		local mid = (lo + hi) * 0.5
+		if vigContrast(vigMix(fg, target, mid), bg) >= minRatio then
+			hi = mid
+		else
+			lo = mid
+		end
+	end
+	local out = vigMix(fg, target, hi)
+	return { out[1], out[2], out[3], fg[4] or 1 }
+end
+
+local function setVigTextColor(fs, r, g, b, a, fallbackToken)
+	if not fs then return end
+	if fs.wuberVigOrigColor == nil then
+		fs.wuberVigOrigColor = fs.wuberColor or fallbackToken
+	end
+	fs:SetTextColor(r, g, b, a or 1)
+	fs.wuberColor = nil
+end
+
+local function restoreVigTextColor(fs, fallbackToken)
+	if not fs then return end
+	local tok = fs.wuberVigOrigColor or fallbackToken
+	fs.wuberVigOrigColor = nil
+	if tok then
+		fs:SetTextColor(T.RGB(tok))
+		fs.wuberColor = tok
+	end
+end
+
+local function vigPalette(baseTok)
+	local light = type(T.IsLight) == "function" and T.IsLight() == true
+	local gr, gg, gb = T.RGB("gold")
+	local lr, lg, lb = T.RGB("goldLight")
+	if light then
+		-- Light skins (Daylight Deluxe, Daylight, Parchment, Rose): warm sunlit cream-gold paper fill
+		-- (brighter than panel so gold/amber/muted chips and text keep >= 4.5:1 even at Glass 40%).
+		local cr, cg, cb = T.RGB("card")
+		local pr, pg, pb = T.RGB("goldPress")
+		local mr, mg, mb = T.RGB("muted")
+		local fill = { cr + (1.0 - cr) * 0.25, cg + (0.94 - cg) * 0.25, cb + (0.68 - cb) * 0.25, 0.96 }
+		local title = vigEnsure({ pr, pg, pb, 1 }, fill, 5.0)
+		local sub = vigEnsure({ pr + (mr - pr) * 0.28, pg + (mg - pg) * 0.28, pb + (mb - pb) * 0.28, 1 }, fill, 5.0)
+		local price = vigEnsure({ pr, pg, pb, 1 }, fill, 5.0)
+		return {
+			light = true,
+			fill = fill,
+			frame = { gr, gg, gb, 0.90 },
+			frameIn = { gr, gg, gb, 0.35 },
+			title = title,
+			sub = sub,
+			price = price,
+			disc = { gr, gg, gb, 0.20 },
+			chipTok = "goldPress",
+			whTok = "goldPress",
+		}
+	end
+	-- Dark skins (Classic, all dark living skins, Colorblind safe, dark static themes):
+	-- Warm dark gold-tinted fill over the dark surface, crisp Wuber gold rounded frame, and gold-on-dark text.
+	local br, bg, bb = T.RGB(baseTok or "panel")
+	local wr, wg, wb = T.RGB("white")
+	local bLum = 0.2126 * br + 0.7152 * bg + 0.0722 * bb
+	local sr, sg, sb = br * 0.55 + bLum * 0.45, bg * 0.55 + bLum * 0.45, bb * 0.55 + bLum * 0.45
+	local k = 0.14
+	local fill = { sr + (gr - sr) * k, sg + (gg - sg) * k, sb + (gb - sb) * k, 0.90 }
+	local title = vigEnsure({ lr, lg, lb, 1 }, fill, 5.0)
+	local sub = vigEnsure({ lr + (wr - lr) * 0.30, lg + (wg - lg) * 0.30, lb + (wb - lb) * 0.30, 1 }, fill, 5.0)
+	local price = vigEnsure({ gr, gg, gb, 1 }, fill, 5.0)
+	return {
+		light = false,
+		fill = fill,
+		frame = { gr, gg, gb, 0.95 },
+		frameIn = { gr, gg, gb, 0.42 },
+		title = title,
+		sub = sub,
+		price = price,
+		disc = { gr, gg, gb, 0.22 },
+		chipTok = "amber",
+		whTok = "gold",
+	}
+end
+
+local function makeRoundedEdge(frame, col, layer, sub, out)
+	local e = T.Rounded(frame, col, T.CORNER.radius, layer, sub, out)
+	for _, t in pairs(e.parts) do t:SetTexture(T.MEDIA .. "rounded_edge") end
+	return e
+end
+
+local function applyVigSurface(frame, on, opts)
+	if not frame then return end
+	on = on and true or false
+	opts = opts or frame.vigOpts or {}
+	frame.vigOpts = opts
+	local theme = T.activeTheme or "classic"
+	local cb = vigIsColorblind()
+	if frame.vigStateOn == on and (not on or (frame.vigTheme == theme and frame.vigCB == cb)) then return end
+	if not on and not frame.vigEverOn then
+		frame.vigStateOn = false
+		return
+	end
+	frame.vigStateOn, frame.vigTheme, frame.vigCB = on, theme, cb
+	frame.vigOn = on
+	if on then
+		frame.vigEverOn = true
+		local pal = vigPalette(opts.base)
+		if not frame.vigFill then
+			frame.vigFill = T.Rounded(frame, pal.fill, T.CORNER.radius, "BACKGROUND", opts.fillSub or 0)
+			if type(T.Glass) == "function" then T.Glass(frame.vigFill) end
+			frame.vigEdgeIn = makeRoundedEdge(frame, pal.frameIn, "ARTWORK", 1, -1)
+			frame.vigEdge = makeRoundedEdge(frame, pal.frame, "ARTWORK", 2, 0)
+			if type(T.OnTheme) == "function" then
+				frame.vigThemeKey = {}
+				T.OnTheme(frame.vigThemeKey, function()
+					if frame.vigOn then
+						frame.vigStateOn = nil
+						applyVigSurface(frame, true, frame.vigOpts)
+					end
+				end)
+			end
+		end
+		frame.vigFill:SetColor(pal.fill, pal.fill[4])
+		frame.vigFill:SetShown(true)
+		frame.vigEdgeIn:SetColor(pal.frameIn, pal.frameIn[4])
+		frame.vigEdgeIn:SetShown(true)
+		frame.vigEdge:SetColor(pal.frame, pal.frame[4])
+		frame.vigEdge:SetShown(true)
+		setVigTextColor(opts.title, pal.title[1], pal.title[2], pal.title[3], pal.title[4], "white")
+		if opts.subs then
+			for i = 1, #opts.subs do
+				setVigTextColor(opts.subs[i], pal.sub[1], pal.sub[2], pal.sub[3], pal.sub[4], "muted")
+			end
+		end
+		if opts.sub then setVigTextColor(opts.sub, pal.sub[1], pal.sub[2], pal.sub[3], pal.sub[4], "muted") end
+		if opts.note then setVigTextColor(opts.note, pal.sub[1], pal.sub[2], pal.sub[3], pal.sub[4], "muted") end
+		if opts.disc then opts.disc:SetVertexColor(pal.disc[1], pal.disc[2], pal.disc[3], pal.disc[4]) end
+		if opts.avatarInitial then setVigTextColor(opts.avatarInitial, pal.title[1], pal.title[2], pal.title[3], pal.title[4], "accent") end
+		if opts.price then setVigTextColor(opts.price, pal.price[1], pal.price[2], pal.price[3], pal.price[4], "gold") end
+		if frame.vig and frame.vig.chip and frame.vig.chipTok ~= pal.chipTok then
+			frame.vig.chip:SetBadge(W.L["VIG"], pal.chipTok)
+			frame.vig.chipTok = pal.chipTok
+		end
+		if frame.whChip and frame.whChip.cardUp then
+			local whText = W.L["WUBER HOUR"]
+			if frame.whChipTok ~= pal.whTok or frame.whChipText ~= whText then
+				frame.whChip:SetBadge(whText, pal.whTok)
+				frame.whChipTok, frame.whChipText = pal.whTok, whText
+			end
+		end
+	else
+		if frame.vigFill then frame.vigFill:SetShown(false) end
+		if frame.vigEdgeIn then frame.vigEdgeIn:SetShown(false) end
+		if frame.vigEdge then frame.vigEdge:SetShown(false) end
+		restoreVigTextColor(opts.title, "white")
+		if opts.subs then
+			for i = 1, #opts.subs do
+				restoreVigTextColor(opts.subs[i], "muted")
+			end
+		end
+		if opts.sub then restoreVigTextColor(opts.sub, "muted") end
+		if opts.note then restoreVigTextColor(opts.note, "muted") end
+		if opts.disc then opts.disc:SetVertexColor(T.C.accent[1], T.C.accent[2], T.C.accent[3], 0.18) end
+		if opts.avatarInitial then restoreVigTextColor(opts.avatarInitial, "accent") end
+		if opts.price then restoreVigTextColor(opts.price, "gold") end
+		if frame.vig and frame.vig.chip and frame.vig.chipTok ~= "amber" then
+			frame.vig.chip:SetBadge(W.L["VIG"], "amber")
+			frame.vig.chipTok = "amber"
+		end
+		if frame.whChip and frame.whChip.cardUp and frame.whChipTok ~= "gold" then
+			local whText = W.L["WUBER HOUR"]
+			frame.whChip:SetBadge(whText, "gold")
+			frame.whChipTok, frame.whChipText = "gold", whText
+		end
+	end
+end
+
 local function vigLook(c, on)
+	on = on and true or false
 	if on and not c.vig then
 		local chip = T.Badge(c, W.L["VIG"], "amber")
 		overCard(chip, c)
 		T.Tip(chip, W.L["VIG"], W.L["Very Important Geezer"])
-		c.vig = { chip = chip }
+		c.vig = { chip = chip, chipTok = "amber" }
 	end
 	if c.vig then flip(c.vig.chip, on) end
 end
@@ -464,8 +667,16 @@ local function cardMarks(c, d)
 	-- (2.9.1) WUBER HOUR badge on Rider list rows
 	local whchip
 	if d.wuberHour == true then
-		if not c.whChip then c.whChip = T.Badge(c, W.L["WUBER HOUR"], "gold") end
-		c.whChip:SetBadge(W.L["WUBER HOUR"], "gold")
+		local whText = W.L["WUBER HOUR"]
+		local vigGold = d.vig == true and not d.creator
+		local whTok = (vigGold and type(T.IsLight) == "function" and T.IsLight() == true) and "goldPress" or "gold"
+		if not c.whChip then
+			c.whChip = T.Badge(c, whText, whTok)
+			c.whChipTok, c.whChipText = whTok, whText
+		elseif c.whChipTok ~= whTok or c.whChipText ~= whText then
+			c.whChip:SetBadge(whText, whTok)
+			c.whChipTok, c.whChipText = whTok, whText
+		end
 		flip(c.whChip, true)
 		whchip = c.whChip
 	elseif c.whChip then
@@ -475,9 +686,14 @@ local function cardMarks(c, d)
 	local glow = (c.glow and c.glow:IsShown()) and c.glow or nil -- (2.9.0) the GLOW UP badge, after the medal
 	local mw = (medal and ROWK.medal + ROWK.gap or 0) + (glow and ROWK.medal + ROWK.gap or 0)
 	local block = c.blockW or 0 -- [shield] price, heart
-	-- (the game's own width of the name, in the client's font: Inter's table is too narrow for Korean and Chinese fonts)
+	-- (the game's own width of the name, in the client's font: Inter's table is too narrow for non-English and stretched widths)
 	local tw = math.ceil((N(T.MeasureText(c.titleText, T.ROW.title, "bold")) or 0) * 1.04)
-	if T.poppins == false then tw = math.max(tw, math.ceil((N(T.FitWidth(c.title, c.titleText, T.ROW.title, "bold")) or 0) / T.FIT.margin * 1.04)) end
+	local fitPx = c.title and c.title.wuberPx or T.ROW.title
+	if c.titleFitText ~= c.titleText or c.titleFitPx ~= fitPx or c.titleFitScale ~= T.SCALE or c.titleFitPoppins ~= T.poppins then
+		c.titleFitText, c.titleFitPx, c.titleFitScale, c.titleFitPoppins = c.titleText, fitPx, T.SCALE, T.poppins
+		c.titleFitW = math.ceil((N(T.FitWidth(c.title, c.titleText, T.ROW.title, "bold")) or 0) / T.FIT.margin * 1.04)
+	end
+	tw = math.max(tw, c.titleFitW or 0)
 	local cw = chip and (N(chip:GetWidth()) or 60) + ROWK.gap or 0
 	local vw = vchip and (N(vchip:GetWidth()) or 40) + ROWK.gap or 0
 	local rw = rchip and (N(rchip:GetWidth()) or 60) + ROWK.gap or 0
@@ -824,6 +1040,16 @@ local function fillCard(c, d, glow, hold)
 	medalLook(c, d)
 	glowLook(c, d)
 	cardMarks(c, d)
+	local vigGold = d.vig == true and not d.creator
+	if not c.vigOpts then
+		c.vigOpts = {
+			base = "panel", fillSub = 0,
+			title = c.title, subs = { c.sub }, price = c.price,
+			disc = c.avatar and c.avatar.disc,
+			avatarInitial = c.avatar and c.avatar.initial,
+		}
+	end
+	applyVigSurface(c, vigGold, c.vigOpts)
 	local alpha = c.disabled and ROWK.paused or 1
 	if c.alphaSet ~= alpha then -- (2.8.2) written when it changes; Home's fade-ins say so when they move it (c.alphaSet)
 		c.alphaSet = alpha
@@ -1163,6 +1389,7 @@ Mod.heartButton = heartButton
 Mod.isFav = isFav
 Mod.layoutForYou = layoutForYou
 Mod.matches = matches
+Mod.paintVigSurface = applyVigSurface
 Mod.updatedText = updatedText
 Mod.heardText = heardText
 Mod.usualSummon = usualSummon
