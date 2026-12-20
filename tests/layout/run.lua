@@ -467,6 +467,7 @@ SCENES[#SCENES + 1] = { id = "drive_wuberhour_card", side = "driver", run = func
 	W.Char().wuberHourAuto = false
 	W.Char().wuberHourJoinDay = 0
 	W.Char().wuberHourSkipDay = 0
+	W.Char().wuberHourPopDay = 0
 	c.env.GetGameTime = function() return 16, 15 end
 	c.env.GetServerTime = function() return 1797783300 end
 	W.UI.Toggle(true)
@@ -489,6 +490,7 @@ SCENES[#SCENES + 1] = { id = "wuberhour_popup", side = "driver", run = function(
 	W.Char().wuberHourAuto = false
 	W.Char().wuberHourJoinDay = 0
 	W.Char().wuberHourSkipDay = 0
+	W.Char().wuberHourPopDay = 0
 	c.env.GetGameTime = function() return 16, 15 end
 	c.env.GetServerTime = function() return 1797783300 end
 	if W.UI.Toggle then pcall(W.UI.Toggle, false) end

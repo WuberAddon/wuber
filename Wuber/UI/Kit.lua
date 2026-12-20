@@ -779,6 +779,8 @@ GATE.up.realmAsk = function() return namedUp("WuberRealmAskCard") end
 -- (a toast does not wait for it: the question stays until it is answered, and a toast at the top of the screen never covers
 -- it; holding them would keep "riders are looking" and the rest away for as long as the player leaves the question open)
 GATE.lets.realmAsk = { toast = true }
+-- (2.9.1) a toast (including the 4:20 WUBER HOUR nudge) never waits for the WUBER HOUR pop-up card
+GATE.lets.wuberHour = { toast = true }
 
 -- (2.9.0) the size card (UI.Coach): last in line, after everything else (nothing waits for it; it steps aside when another
 -- card or the first-open guide comes)

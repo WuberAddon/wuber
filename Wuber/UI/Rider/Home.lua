@@ -656,6 +656,11 @@ local function buildEmpty(parent)
 	f.more.label = T.Text(f.more, "sub", "glow", "CENTER", "medium")
 	f.more.label:SetPoint("LEFT", f.more, "LEFT", 10, 0); f.more.label:SetPoint("RIGHT", f.more, "RIGHT", -10, 0)
 	T.Box(f.more.label, f.more, { min = 80, pad = 20 }); f.more.label:SetText(W.L["More"])
+	-- (2.9.1 RC) under a living skin the link lies on the sheet's drifting Glass layers (FX.Living.Motion GlassBed): it takes
+	-- the words' own colour there, which keeps 4.5:1 at the layers' brightest moment; the other looks keep the glow link
+	local function moreColour() f.more.label:SetTextColor(T.RGB((type(T.IsLiving) == "function" and T.IsLiving()) and "white" or "glow")) end
+	moreColour()
+	if type(T.OnTheme) == "function" then T.OnTheme(f.more.label, moreColour) end
 	f.more:SetPoint("TOP", f.watch, "BOTTOM", 0, -6); T.Press(f.more)
 	safeScript(f.more, "OnClick", function() f.moreOpen = not f.moreOpen; UI.Refresh(true) end)
 	T.Tip(f.more, W.L["More options"], W.L["Pin a bounty, ping drivers, or see how Wuber finds drivers."]); f.more:Hide()
@@ -1172,17 +1177,15 @@ local function buildHome(body)
 	s.sheet = sheet
 	-- (2.9.0) a living skin paints the map above "Where to?" and the empty space under the sheet's last card
 	-- (FX.Living.Motion 12c: under the pills and the dot, under every card and word)
-	-- (2.9.1) Glass: the 3 drifting layers sit directly above sheet.bg (BACKGROUND -3..-1) and directly under every card
-	-- (Where to?, Wuber Eats, driver rows) so there is no double-attenuation and no map overhang hiding them
 	local FXM = W.FX and W.FX.Motion
-	if FXM and type(FXM.GlassSurface) == "function" then
-		FXM.GlassSurface(sheet, { sub = -3, top = -14, base = true, lightMult = 0.32 })
-	end
 	if FXM and type(FXM.ArtSpot) == "function" then
 		local m = s.map
 		FXM.ArtSpot("home_map", m.dots, { height = function() return (N(m.visH) or SHEET_TOP) + 18 end, pockets = 2, pocketY = 26 })
 		FXM.ArtSpot("home_foot", sheet, { band = "bottom", gap = 12 })
 	end
+	-- (2.9.1 RC) the sheet is solid over the map: with Glass, the skin's drifting layers lie on it, under its cards
+	-- (FX.Living.Motion GlassBed, seamless UV window from the backdrop), so see-through cards show the moving art
+	if FXM and type(FXM.GlassBed) == "function" then FXM.GlassBed("home_sheet", sheet) end
 	buildGrab(s, home, sheet)
 	s.search = buildSearch(sheet)
 	-- the places drivers go, as chips under the search: All | Undercity | Ratchet (01 v2)

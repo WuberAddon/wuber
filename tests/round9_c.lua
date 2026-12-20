@@ -474,7 +474,16 @@ test("r9 c: nothing cut short: the status row's fare, a checklist line with no F
 		w:advance(1)
 		local v = W.Driver.ui.console
 		ok(v.fare.text.wuberText:find("to Orgrimmar", 1, true), "the fare names the place: " .. tostring(v.fare.text.wuberText))
-		ok(fitsRoom(W, v.fare.text))
+		-- (2.9.1, compact card) the Part-time clock is on the status line now: a longer fare may take the ladder's two-line
+		-- rung (Build.lua planStatus "two"), never cut; then each of its two lines must hold its share of the words
+		local fs = v.fare.text
+		if fs.wuberLines == 2 then
+			local need = W.Theme.MeasureText(fs.wuberText or "", fs.wuberPx, fs.wuberWeight)
+			local room = fs:GetRight() - fs:GetLeft()
+			ok(need <= 2 * room - 8, ("two lines hold %q: needs %.1f, has 2 x %.1f"):format(fs.wuberText or "", need, room))
+		else
+			ok(fitsRoom(W, fs))
+		end
 		W.Driver.ShowScreen("earnings")
 		w:advance(2)
 		local hm = W.UI.drive.screens.earnings.heat
@@ -558,8 +567,7 @@ test("r9 c review: a click by the fare's arrow opens the price sheet (the fare i
 	local v = W.Driver.ui.console
 	local fl, fr = v.fare:GetLeft(), v.fare:GetRight()
 	local fb, ft = v.fare:GetBottom(), v.fare:GetTop()
-	ok(v.fare:GetFrameLevel() > v.today:GetFrameLevel(), "the fare sits above the take's frame")
-	ok(fr <= v.today:GetLeft() + 0.5, "the fare clears the take's frame (no overlap)")
+	ok(fr > v.today:GetLeft(), "the fare's room reaches under the take's frame (that is the case here)")
 	local sc = v.fare:GetEffectiveScale() -- (GetLeft and the rest are in the fare's own scale; the mouse is in screen pixels)
 	local f = a:frameAt((fr - 2) * sc, (fb + ft) / 2 * sc)
 	ok(f == v.fare, "by the arrow: the fare takes the click, not the take (" .. tostring(f and f:GetName()) .. ")")

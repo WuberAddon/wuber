@@ -276,6 +276,10 @@ local function vigEnsure(fg, bg, minRatio)
 	return { out[1], out[2], out[3], fg[4] or 1 }
 end
 
+local function initialToken()
+	return (type(T.IsLiving) == "function" and T.IsLiving()) and "white" or "accent"
+end
+
 local function setVigTextColor(fs, r, g, b, a, fallbackToken)
 	if not fs then return end
 	if fs.wuberVigOrigColor == nil then
@@ -426,7 +430,12 @@ local function applyVigSurface(frame, on, opts)
 		if opts.sub then restoreVigTextColor(opts.sub, "muted") end
 		if opts.note then restoreVigTextColor(opts.note, "muted") end
 		if opts.disc then opts.disc:SetVertexColor(T.C.accent[1], T.C.accent[2], T.C.accent[3], 0.18) end
-		if opts.avatarInitial then restoreVigTextColor(opts.avatarInitial, "accent") end
+		if opts.avatarInitial then
+			opts.avatarInitial.wuberVigOrigColor = nil
+			local tok = initialToken()
+			opts.avatarInitial.wuberColor = tok
+			opts.avatarInitial:SetTextColor(T.RGB(tok))
+		end
 		if opts.price then restoreVigTextColor(opts.price, "gold") end
 		if frame.vig and frame.vig.chip and frame.vig.chipTok ~= "amber" then
 			frame.vig.chip:SetBadge(W.L["VIG"], "amber")
@@ -545,6 +554,16 @@ local function buildCard(parent)
 	av.disc:SetPoint("CENTER", av, "CENTER")
 	av.initial = T.Text(av, ROWK.initial, "accent", "CENTER", "bold")
 	av.initial:SetPoint("CENTER", av, "CENTER", 0, 0)
+	-- (2.9.1 RC) a living skin's accent on its own 18% disc stays under 4.5:1 (and the row's Glass shows the sheet's
+	-- drifting layers through it): there the letter takes the words' own colour; the other looks keep the accent letter
+	local function initialColour()
+		if av.initial.wuberVigOrigColor ~= nil then return end
+		local tok = initialToken()
+		av.initial.wuberColor = tok
+		av.initial:SetTextColor(T.RGB(tok))
+	end
+	initialColour()
+	if type(T.OnTheme) == "function" then T.OnTheme(av.initial, initialColour) end
 	local c = group:Row({ avatar = av, right = "price", value = "", onClick = function() end, tip = false })
 	-- the right end: [shield] price, heart, chevron (the row's own holder, widened by fillCard)
 	local holder = c.rightFrame

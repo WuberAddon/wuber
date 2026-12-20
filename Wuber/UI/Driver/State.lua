@@ -70,15 +70,15 @@ local PAD = 10
 local SLOT_W = 340
 local STRIP_H = 34
 -- (2.9.1, compact) the maintainer: "the big button area and the buttons underneath it take up far too much vertical
--- space". One card holds both: the big button's slot at its top (84: the docked button's title and two lines of
--- words, three lifted ones still clear of the row), then Open / Pause / Advertise as the card's bottom row (34 tall,
--- 8 apart, ROW_IN inside the card's sides). The card's old top band is gone: the Part-time clock and Skip are on the
--- status line above it (Build.lua). Was a 146 card (a 34 band, a 112 slot) and a 40 row 12 under it: 198, now 130.
+-- space". One card holds both: the big button's slot at its top (104: the docked button's two-line title and three
+-- lines of words in the long languages and Chinese, clear of the row), then Open / Pause / Advertise as the card's bottom
+-- row (34 tall, 6 apart, ROW_IN inside the card's sides). The card's old top band is gone: the Part-time clock and Skip are on the
+-- status line above it (Build.lua). Was a 146 card (a 34 band, a 112 slot) and a 40 row 12 under it: 198, now 148.
 -- The big button and the secure Go / Advert overlays take the size and place of the frame they lie over when they are
 -- placed (out of a fight), as before.
-local SLOT_H = 90
+local SLOT_H = 104
 local PILL_H = 34 -- (34: a pill's word may still take two lines, Build.lua rowFits)
-local ROW_IN = 8 -- the row's inset from the card's sides and bottom; 4 between the slot and the row
+local ROW_IN = 6 -- the row's inset from the card's sides and bottom; 4 between the slot and the row
 local HERO_H = SLOT_H + 4 + PILL_H + ROW_IN
 local CARD_GAP, ROW_GAP_V = 6, 8 -- strip to card; the card to the page under it
 local ROW_H, ROW_GAP = 44, 6 -- the mini console's rows
@@ -1065,7 +1065,7 @@ end
 do
 	local WH_K = { W = 300, PAD = 16, GAP = 8, TOP = 56, BTN_H = 34, LINK_H = 26, MINH = 156, TOP_Y = -120 }
 	local whPop
-	local whPopPending = false
+	local whPopLive = false
 	local whPopForced = false
 	local whFollowHooked = {}
 
@@ -1073,12 +1073,22 @@ do
 		return whPop ~= nil and frameShown(whPop)
 	end
 
+	local function frameVisible(f)
+		if type(f) ~= "table" then return false end
+		if type(f.IsVisible) == "function" then return W.Plain(call(f.IsVisible, f)) == true end
+		return frameShown(f)
+	end
+
 	local function whConsoleCardVisible()
 		local con = type(D.ui) == "table" and D.ui.console or nil
-		local cc = type(con) == "table" and con.wuberHourCard or nil
-		if not cc then return false end
-		if type(cc.IsVisible) == "function" then return W.Plain(call(cc.IsVisible, cc)) == true end
-		return frameShown(cc)
+		return type(con) == "table" and frameVisible(con.wuberHourCard) or false
+	end
+
+	-- (2.9.1) the Drive console is on screen (it draws its own 4:15 card there, so the standalone pop-up waits)
+	local function whConsoleOpen()
+		local con = type(D.ui) == "table" and D.ui.console or nil
+		if type(con) ~= "table" then return false end
+		return frameVisible(con.wuberHourCard) or frameVisible(con.scroll)
 	end
 
 	local function whOnTaxi()
@@ -1144,13 +1154,17 @@ do
 	end
 
 	function D.HideWuberHourPop()
-		whPopPending = false
+		whPopLive = false
 		hideWhPop()
 	end
 
 	function D.CanShowWuberHourPop()
 		if not IsWarlock() then return false end
-		return whEligible()
+		if not whEligible() then return false end
+		local ch = Char()
+		local day = type(W.RealmDay) == "function" and W.RealmDay() or nil
+		if type(ch) == "table" and day ~= nil and ch.wuberHourPopDay == day and not whPopLive then return false end
+		return true
 	end
 
 	local function whInterrupt()
@@ -1167,7 +1181,7 @@ do
 	end
 
 	function D.WuberHourPopBlock()
-		if whConsoleCardVisible() then return "console" end
+		if whConsoleOpen() then return "console" end
 		local UI = W.UI
 		if type(UI) == "table" and type(UI.MayOpen) == "function" then
 			local okGate, gate = UI.MayOpen("wuberHour")
@@ -1287,21 +1301,25 @@ do
 		local okK, Kit = pcall(W.Mod, "UI.Kit")
 		local ui = okK and type(Kit) == "table" and Kit.ui or nil
 		if type(ui) ~= "table" then return end
+		local function again()
+			if whPopVisible() then
+				W.Safe("wuberHourPop", function()
+					if not placeWhPop(whPop) and not whPopForced then hideWhPop() end
+				end)
+			end
+		end
 		local ph = type(ui.phone) == "table" and ui.phone or {}
 		local list = { ui.top, ui.phone, ph.status, ph.island }
 		for i = 1, 4 do
 			local f = list[i]
 			if type(f) == "table" and not whFollowHooked[f] and type(f.HookScript) == "function" then
 				whFollowHooked[f] = true
-				call(f.HookScript, f, "OnDragStop", function()
-					if whPopVisible() then W.Safe("wuberHourPop", placeWhPop, whPop) end
-				end)
+				call(f.HookScript, f, "OnDragStop", again)
 			end
 		end
 		local win = ui.win
 		if type(win) == "table" and not whFollowHooked[win] and type(win.HookScript) == "function" then
 			whFollowHooked[win] = true
-			local function again() if whPopVisible() then W.Safe("wuberHourPop", placeWhPop, whPop) end end
 			call(win.HookScript, win, "OnSizeChanged", again)
 			call(win.HookScript, win, "OnShow", function()
 				hookWhFollow()
@@ -1312,7 +1330,7 @@ do
 
 	local function finishWhPop(fn)
 		if not whPopVisible() then return end
-		whPopPending = false
+		whPopLive = false
 		hideWhPop()
 		if type(fn) == "function" then call(fn) end
 		if D.ui and type(D.Refresh) == "function" then D.Refresh(true) end
@@ -1387,14 +1405,18 @@ do
 		if not placeWhPop(c) then
 			if not force then
 				hideWhPop()
-				whPopPending = true
 				return false
 			end
 			c:ClearAllPoints()
 			c:SetPoint("TOP", UIParent, "TOP", 0, WH_K.TOP_Y)
 		end
-		whPopPending = false
 		whPopForced = force == true
+		if not force then
+			whPopLive = true
+			local ch = Char()
+			local day = type(W.RealmDay) == "function" and W.RealmDay() or nil
+			if type(ch) == "table" and day ~= nil then ch.wuberHourPopDay = day end
+		end
 		hookWhFollow()
 		if not c:IsShown() then
 			c.sheet:Open()
@@ -1411,20 +1433,21 @@ do
 
 	function D.CheckWuberHourPop()
 		if not D.CanShowWuberHourPop() then
-			whPopPending = false
-			if whPopVisible() and not whPopForced then hideWhPop() end
+			whPopLive = false
+			if whPopVisible() and not whPopForced then
+				hideWhPop()
+				if D.ui and type(D.Refresh) == "function" then D.Refresh(true) end
+			end
 			return false
 		end
 		if whPopVisible() then
-			if not whPopForced and whInterrupt() then
+			if not whPopForced and (whInterrupt() or not placeWhPop(whPop)) then
 				hideWhPop()
-				whPopPending = true
 				return false
 			end
 			return true
 		end
 		if D.WuberHourPopBlock() then
-			whPopPending = true
 			return false
 		end
 		return D.ShowWuberHourPop(false)
@@ -1433,7 +1456,6 @@ do
 	local function whGameHid()
 		if whPopVisible() and not whPopForced then
 			hideWhPop()
-			whPopPending = true
 		end
 	end
 
@@ -1477,7 +1499,7 @@ do
 	W.Listen("DRIVE", function()
 		if whPopVisible() and not whPopForced then
 			if not D.CanShowWuberHourPop() then
-				whPopPending = false
+				whPopLive = false
 				hideWhPop()
 			elseif whSummoning() then
 				whGameHid()
@@ -1488,7 +1510,7 @@ do
 	end)
 	W.Listen("DRIVE_MODE", function()
 		if whPopVisible() and not whPopForced and not D.CanShowWuberHourPop() then
-			whPopPending = false
+			whPopLive = false
 			hideWhPop()
 		else
 			whWakeIfDue()
@@ -1497,7 +1519,7 @@ do
 	W.Listen("SETTINGS", function(key)
 		if key == "wuberHourAuto" or key == "drive" then
 			if whPopVisible() and not whPopForced and not D.CanShowWuberHourPop() then
-				whPopPending = false
+				whPopLive = false
 				hideWhPop()
 			else
 				whWakeIfDue()

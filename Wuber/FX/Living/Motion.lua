@@ -6,7 +6,7 @@
 -- API: W.FX.Motion, M.AttachLiquid, M.AttachCTA, M.AttachPortalSwirl, M.AttachMaterial, M.AttachBorder,
 --   M.AttachFrame, M.AttachPhoneArt, M.AttachFlipbook, M.AttachTabUnderline, M.SpringIn, M.CountUp, M.RollCounter, M.Burst,
 --   M.PaidBurst, M.ReadyFlash, M.DriverAccept, M.AttachShimmer, M.Flash, M.StopAll, M.Refresh, M.Stats,
---   M.CellCoords, M.MATERIAL_MODES, M.GLASS_LAYER, M.GlassSurface
+--   M.CellCoords, M.MATERIAL_MODES, M.GLASS_LAYER, M.GlassBed
 -- Internals: (none)
 -- Uses: Theme.Tokens
 -- Later: (none)
@@ -3205,7 +3205,7 @@ stepDispatch.phoneart = function(h, elapsed, t)
 	paintLivingEdge(h, phase)
 	paintSpotLayers(h, t)
 	paintPockets(h, t)
-	if h.glassOn and h.glassFrame then placeGlass(h) end
+	if h.glassOn and h.glassFrame and not h.glassPlaced then placeGlass(h) end
 	paintGlassLayers(h, t)
 	return true
 end
@@ -3356,6 +3356,7 @@ function M.AttachPhoneArt(win, ph)
 				if h.glassOn and h.glassFrame then
 					h.glassPlaced = nil
 					placeGlass(h)
+					paintGlassLayers(h, nil)
 				end
 			end
 		end)
@@ -3808,12 +3809,131 @@ M.artSpots = spotList
 --   at 0 percent (or the default look) it is hidden.
 ---------------------------------------------------------------------------
 
+-- (2.9.1 RC) Glass beds: a page's own sheet (Home's drivers sheet, the booking sheet, Driver sub-screens) is a solid
+-- fill over the map or console, so the window's backdrop under it never showed through a see-through card. A UI module
+-- names such a sheet with M.GlassBed(name, host, opts): while Glass shows, the same three drifting layers are laid on
+-- the sheet itself, in its BACKGROUND just over its fill (default sublevel -3; T.Card's fill is -4), so they lie
+-- directly under the sheet's cards and words, and over the sheet and the map. Each layer's texture window is the part
+-- of the backdrop's window that the sheet covers, so the art runs on from the backdrop without a seam and stays put
+-- when the sheet moves. Nothing is made before Glass first shows.
+local bedList = {}
+
+local function ensureBed(bd)
+	if bd.layers then return end
+	local host = bd.host
+	local sub = bd.opts.sub or -3
+	bd.layers, bd.bound, bd.blend = {}, {}, {}
+	for k = 1, LAYER_COUNT do
+		local lt = host:CreateTexture(nil, "BACKGROUND", nil, sub)
+		lt:SetAllPoints(host)
+		lt:Hide()
+		lt.wuberGlass = true -- (a drifting Glass layer: tests/theme/living_contrast_test.lua judges its worst moment)
+		bd.layers[k] = lt
+	end
+end
+
+-- the part of the backdrop's window (0..1 each way, v down) that a bed's host covers; 0, 1, 0, 1 before either is placed
+local function bedWindow(h, bd)
+	local gf, host = h.glassFrame, bd.host
+	if not (gf and host) then return 0, 1, 0, 1 end
+	local gl, gt, gw, gh = gf:GetLeft(), gf:GetTop(), gf:GetWidth(), gf:GetHeight()
+	local l, t, r, b = host:GetLeft(), host:GetTop(), host:GetRight(), host:GetBottom()
+	if type(gl) ~= "number" or type(gt) ~= "number" or type(gw) ~= "number" or type(gh) ~= "number" or gw <= 0 or gh <= 0
+		or type(l) ~= "number" or type(t) ~= "number" or type(r) ~= "number" or type(b) ~= "number" then
+		return 0, 1, 0, 1
+	end
+	return (l - gl) / gw, (r - gl) / gw, (gt - t) / gh, (gt - b) / gh
+end
+
+-- lays every bed's layers at drift t (nil: the still frame); zero-GC. A still bed is set again only when its host moved.
+local function paintBeds(h, t)
+	local defs = h.glassDefs
+	for i = 1, #bedList do
+		local bd = bedList[i]
+		if bd.on and isVisible(bd.host) then
+			local u0, u1, v0, v1 = bedWindow(h, bd)
+			if t ~= nil or bd.k0 ~= u0 or bd.k1 ~= u1 or bd.k2 ~= v0 or bd.k3 ~= v1 then
+				bd.k0, bd.k1, bd.k2, bd.k3 = u0, u1, v0, v1
+				if t ~= nil then bd.k0 = nil end -- (moving: the next still frame is set again)
+				for k = 1, LAYER_COUNT do
+					local L = defs and defs[k]
+					if L then
+						local su, sv = L.scaleU or 1, L.scaleV or 1
+						local u = t and (t * (L.dirU or 0)) % 1 or 0
+						local v = t and (t * (L.dirV or 0)) % 1 or 0
+						bd.layers[k]:SetTexCoord(u + su * u0, u + su * u1, v + sv * v0, v + sv * v1)
+					end
+				end
+			end
+		end
+	end
+end
+
+-- binds the backdrop's layers (h.glassDefs, already bound on the backdrop) to every bed, or hides them (off)
+local function bindBeds(h, on, light, mult)
+	local defs = h.glassDefs
+	for i = 1, #bedList do
+		local bd = bedList[i]
+		if on and defs then
+			ensureBed(bd)
+			for k = 1, LAYER_COUNT do
+				local lt, L = bd.layers[k], defs[k]
+				if L and type(L.tex) == "string" and L.tex ~= "" then
+					local lpath = L.tex:find("\\") and L.tex or (SKIN_DIR .. L.tex)
+					local lblend = L.blend or (light and "MOD" or "ADD")
+					if bd.bound[k] ~= lpath or bd.blend[k] ~= lblend then
+						safeSetTexture(lt, lpath, lblend, "REPEAT", "REPEAT")
+						bd.bound[k], bd.blend[k] = lpath, lblend
+					end
+					setVC(lt, 1, 1, 1, 1)
+					setA(lt, min(1, (L.alpha or 0.35) * mult))
+					lt:SetShown(true)
+				else
+					lt:Hide()
+				end
+			end
+			bd.on, bd.k0 = true, nil
+		elseif bd.layers then
+			for k = 1, LAYER_COUNT do bd.layers[k]:Hide() end
+			bd.on = false
+		end
+	end
+end
+
+-- UI modules name a page's sheet (a solid fill with cards on it) for the Glass layers; opts.sub: the BACKGROUND
+-- sublevel (default -3, one over T.Card's fill). Returns the bed.
+function M.GlassBed(name, host, opts)
+	if not host or type(name) ~= "string" then return nil end
+	for i = 1, #bedList do
+		if bedList[i].name == name and bedList[i].host == host then return bedList[i] end
+	end
+	local bd = { name = name, host = host, opts = opts or {} }
+	bedList[#bedList + 1] = bd
+	host.wuberGlassBed = bd
+	if type(host.HookScript) == "function" then
+		pcall(host.HookScript, host, "OnShow", function()
+			local hd = M.phoneArt
+			if hd and hd.on and hd.glassOn then
+				bd.k0 = nil
+				paintBeds(hd, nil)
+			end
+		end)
+	end
+	local hd = M.phoneArt
+	if hd and hd.on and hd.glassOn then
+		local def = skinDef(hd.skinId)
+		local light = def and def.isLight == true
+		bindBeds(hd, true, light, light and M.GLASS_LAYER.light or M.GLASS_LAYER.dark)
+		paintBeds(hd, nil)
+	end
+	return bd
+end
+M.glassBeds = bedList
+
 -- the layers' strength on the backdrop (times each layer's own alpha): clearly visible through Glass cards while
 -- every word keeps 4.5:1 (tests/theme/living_contrast_test.lua, Glass 0 and 40 percent)
 local GLASS_LAYER = { dark = 0.30, light = 0.55 }
 M.GLASS_LAYER = GLASS_LAYER
-
-local glassSurfaces = {}
 
 local function glassPercent()
 	if type(T.GlassPercent) == "function" then
@@ -3821,105 +3941,6 @@ local function glassPercent()
 		if ok and type(g) == "number" then return g end
 	end
 	return 0
-end
-
-local function ensureSurfaceLayers(surf)
-	if surf.layers then return end
-	local host = surf.host
-	local sub0 = surf.sub
-	local topOff, botOff = surf.top, surf.bottom
-	if surf.wantBase then
-		local base = host:CreateTexture(nil, "BACKGROUND", nil, sub0)
-		if not pcall(base.SetColorTexture, base, 1, 1, 1, 1) then
-			base:SetTexture(T.MEDIA and (T.MEDIA .. "circle") or TEX.liquidBody)
-		end
-		base:SetPoint("TOPLEFT", host, "TOPLEFT", 0, topOff)
-		base:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, botOff)
-		base:Hide()
-		surf.base = base
-		if type(CreateColor) == "function" then
-			surf.c0, surf.c1 = CreateColor(0, 0, 0, 1), CreateColor(0, 0, 0, 1)
-		end
-		sub0 = sub0 + 1
-	end
-	local layers = {}
-	for k = 1, LAYER_COUNT do
-		local lt = host:CreateTexture(nil, "BACKGROUND", nil, sub0 + k - 1)
-		lt:SetPoint("TOPLEFT", host, "TOPLEFT", 0, topOff)
-		lt:SetPoint("BOTTOMRIGHT", host, "BOTTOMRIGHT", 0, botOff)
-		lt:Hide()
-		lt.wuberGlass = true -- (a drifting Glass layer: tests/theme/living_contrast_test.lua judges its worst moment)
-		layers[k] = lt
-	end
-	surf.layers = layers
-	surf.bound, surf.blend = {}, {}
-	host.wuberGlassSurface = surf
-end
-
-local function paintGlassSurfaces(def, g, light, layerDefs, mult, br, bg, bb, tr, tg, tb)
-	local show = def ~= nil and g > 0 and layerDefs ~= nil
-	for i = 1, #glassSurfaces do
-		local surf = glassSurfaces[i]
-		if show and surf.host then
-			ensureSurfaceLayers(surf)
-			surf.stillKey = nil
-			local smult = (light and surf.lightMult) or (not light and surf.darkMult) or mult
-			if surf.base then
-				applyGradV(surf.base, surf.c0, surf.c1, br, bg, bb, 1, tr, tg, tb, 1)
-				surf.base:Show()
-			end
-			for k = 1, LAYER_COUNT do
-				local lt, L = surf.layers[k], layerDefs[k]
-				if L and type(L.tex) == "string" and L.tex ~= "" then
-					local lpath = L.tex:find("\\") and L.tex or (SKIN_DIR .. L.tex)
-					local lblend = L.blend or (light and "MOD" or "ADD")
-					if surf.bound[k] ~= lpath or surf.blend[k] ~= lblend then
-						safeSetTexture(lt, lpath, lblend, "REPEAT", "REPEAT")
-						surf.bound[k], surf.blend[k] = lpath, lblend
-					end
-					lt:SetTexCoord(0, L.scaleU or 1, 0, L.scaleV or 1)
-					setVC(lt, 1, 1, 1, 1)
-					setA(lt, min(1, (L.alpha or 0.35) * smult))
-					lt:Show()
-				else
-					lt:Hide()
-				end
-			end
-			surf.on = true
-		elseif surf.layers then
-			surf.on = false
-			if surf.base then surf.base:Hide() end
-			for k = 1, LAYER_COUNT do
-				if surf.layers[k] then surf.layers[k]:Hide() end
-			end
-		end
-	end
-end
-
--- Register a host frame whose own solid backing fill sits above win (e.g. Ride Home's sheet, Driver sub-screens)
--- so the 3 drifting skin layers draw directly above that backing fill and directly below the host's cards.
-function M.GlassSurface(host, opts)
-	if not host then return nil end
-	if host.wuberGlassSurface then return host.wuberGlassSurface end
-	opts = opts or {}
-	local surf = {
-		host = host,
-		sub = tonumber(opts.sub) or 1,
-		top = tonumber(opts.top) or 0,
-		bottom = tonumber(opts.bottom) or 0,
-		wantBase = opts.base == true,
-		darkMult = tonumber(opts.darkMult),
-		lightMult = tonumber(opts.lightMult),
-		on = false,
-	}
-	glassSurfaces[#glassSurfaces + 1] = surf
-	host.wuberGlassSurface = surf
-	local hd = M.phoneArt
-	if hd and hd.on then
-		paintGlass(hd)
-		paintGlassLayers(hd, nil)
-	end
-	return surf
 end
 
 local function ensureGlass(h)
@@ -3992,7 +4013,7 @@ paintGlass = function(h)
 	if not def or g <= 0 then
 		h.glassOn = false
 		if h.glassFrame then h.glassFrame:Hide() end
-		paintGlassSurfaces(nil, 0, false, nil, 0)
+		bindBeds(h, false)
 		return
 	end
 	ensureGlass(h)
@@ -4028,7 +4049,8 @@ paintGlass = function(h)
 	end
 	h.glassFrame:Show()
 	h.glassOn = true
-	paintGlassSurfaces(def, g, light, layerDefs, mult, br, bg, bb, tr, tg, tb)
+	bindBeds(h, true, light, mult)
+	paintBeds(h, nil)
 end
 
 -- the layers' drift (zero-GC; t == nil: the still frame, set once)
@@ -4037,22 +4059,12 @@ paintGlassLayers = function(h, t)
 	if not h.glassPlaced and h.glassFrame then placeGlass(h) end
 	local defs = h.glassDefs
 	if t == nil or isLayersBlocked() then
-		if h.glassStillKey ~= 1 then
-			h.glassStillKey = 1
-			for k = 1, LAYER_COUNT do
-				local L = defs[k]
-				if L then h.glassLayers[k]:SetTexCoord(0, L.scaleU or 1, 0, L.scaleV or 1) end
-			end
-		end
-		for i = 1, #glassSurfaces do
-			local surf = glassSurfaces[i]
-			if surf.on and surf.layers and surf.stillKey ~= 1 then
-				surf.stillKey = 1
-				for k = 1, LAYER_COUNT do
-					local L = defs[k]
-					if L then surf.layers[k]:SetTexCoord(0, L.scaleU or 1, 0, L.scaleV or 1) end
-				end
-			end
+		paintBeds(h, nil)
+		if h.glassStillKey == 1 then return end
+		h.glassStillKey = 1
+		for k = 1, LAYER_COUNT do
+			local L = defs[k]
+			if L then h.glassLayers[k]:SetTexCoord(0, L.scaleU or 1, 0, L.scaleV or 1) end
 		end
 		return
 	end
@@ -4062,17 +4074,10 @@ paintGlassLayers = function(h, t)
 		if L then
 			local u = (t * (L.dirU or 0)) % 1
 			local v = (t * (L.dirV or 0)) % 1
-			local su, sv = L.scaleU or 1, L.scaleV or 1
-			h.glassLayers[k]:SetTexCoord(u, u + su, v, v + sv)
-			for i = 1, #glassSurfaces do
-				local surf = glassSurfaces[i]
-				if surf.on and surf.layers and isVisible(surf.host) then
-					surf.stillKey = nil
-					surf.layers[k]:SetTexCoord(u, u + su, v, v + sv)
-				end
-			end
+			h.glassLayers[k]:SetTexCoord(u, u + (L.scaleU or 1), v, v + (L.scaleV or 1))
 		end
 	end
+	paintBeds(h, t)
 end
 
 -- the Glass setting changed: the backdrop shows, hides or keeps its look

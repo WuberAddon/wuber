@@ -427,7 +427,7 @@ test("LivingLayers.GlassStack: moving layers sit above screen fill and below car
 	local sheet = home.sheet
 	local sheetBgM = sheet.bg and sheet.bg.parts and sheet.bg.parts.M
 	local sheetBgSub = sheetBgM and sublevelOf(sheetBgM) or -4
-	local sheetGlass = sheet.wuberGlassSurface
+	local sheetGlass = sheet.wuberGlassBed
 	ok(sheetGlass ~= nil and type(sheetGlass.layers) == "table" and #sheetGlass.layers == 3, "Ride Home sheet has 3 drifting glass layers")
 	local shBefore = {}
 	if sheetGlass and sheetGlass.layers then
@@ -441,6 +441,9 @@ test("LivingLayers.GlassStack: moving layers sit above screen fill and below car
 				ok(lr.l <= clipr.l + 1 and lr.l + lr.w >= clipr.l + clipr.w - 1 and lr.b <= clipr.b + 1 and lr.b + lr.h >= clipr.b + clipr.h - 1,
 					"sheet glass layer " .. k .. " covers the whole scroll area")
 			end
+			-- Seamless UV alignment: sheet's UV window is cut from glassFrame (not stretched 0..1)
+			local co = S[lt] and S[lt].texCoord
+			ok(co and (co[4] - co[3]) < 0.99, "sheet glass layer " .. k .. " crops vertical UV to its share of glassFrame")
 			shBefore[k] = coordStr(lt)
 		end
 	end

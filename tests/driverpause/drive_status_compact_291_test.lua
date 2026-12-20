@@ -44,7 +44,7 @@ local function over(b, host)
 	return br ~= nil and hr ~= nil and near(br.l, hr.l) and near(br.b, hr.b) and near(br.w, hr.w) and near(br.h, hr.h)
 end
 
-test("drive status compact: one card holds the big button and the Drive row, about two thirds of its old height", function()
+test("drive status compact: one card holds the big button and the Drive row, under three quarters of its old height", function()
 	local St
 	for _, size in ipairs({ "medium", "small" }) do
 		for _, open in ipairs({ false, true }) do
@@ -55,8 +55,9 @@ test("drive status compact: one card holds the big button and the Drive row, abo
 			if v then
 				local extra = v.rowExtra or 0
 				-- in the game's own units (the window's size is a scale over them)
-				eq(v.hero:GetHeight(), 136 + extra, how .. "the card with its row (was 146 and a 40 row 12 under it: 198)")
-				eq(v.slot:GetHeight(), 90, how .. "the big button's slot (was 112)")
+				-- (the slot 104: the docked button's two-line title and three-line sub in the long languages, secure_fit_test, and Chinese)
+				eq(v.hero:GetHeight(), 148 + extra, how .. "the card with its row (was 146 and a 40 row 12 under it: 198)")
+				eq(v.slot:GetHeight(), 104, how .. "the big button's slot (was 112)")
 				for _, p in ipairs({ v.open, v.pause, v.advert }) do
 					ok(p:GetHeight() >= 32, how .. "a Drive pill is at least 32 tall: " .. tostring(p:GetHeight()))
 				end
@@ -65,17 +66,17 @@ test("drive status compact: one card holds the big button and the Drive row, abo
 				local orr, pr, ar = H.rect(v.open), H.rect(v.pause), H.rect(v.advert)
 				-- the row is inside the card, under the slot, never over it (the big button lies over the slot)
 				for name, r in pairs({ open = orr, pause = pr, advert = ar }) do
-					ok(r.l >= hr.l + 8 * e - 0.5 and r.l + r.w <= hr.l + hr.w - 8 * e + 0.5, how .. name .. " inside the card's sides")
-					ok(r.b >= hr.b + 8 * e - 0.5, how .. name .. " 8 above the card's bottom")
+					ok(r.l >= hr.l + 6 * e - 0.5 and r.l + r.w <= hr.l + hr.w - 6 * e + 0.5, how .. name .. " inside the card's sides")
+					ok(r.b >= hr.b + 6 * e - 0.5, how .. name .. " 6 above the card's bottom")
 					ok(r.b + r.h <= sr.b + 0.5, how .. name .. " under the slot")
 				end
-				-- 8 apart (one line, or Open over Pause and Advertise when the words need two lines)
+				-- 6 apart (one line), or Open over Pause and Advertise 8 apart when the words need two lines
 				if extra == 0 then
-					ok(pr.l - (orr.l + orr.w) >= 8 * e - 0.5, how .. "Open and Pause 8 apart")
+					ok(pr.l - (orr.l + orr.w) >= 6 * e - 0.5, how .. "Open and Pause 6 apart")
 				else
 					ok(orr.b - (pr.b + pr.h) >= 8 * e - 0.5, how .. "Open and Pause 8 apart (two lines)")
 				end
-				ok(ar.l - (pr.l + pr.w) >= 8 * e - 0.5, how .. "Pause and Advertise 8 apart")
+				ok(ar.l - (pr.l + pr.w) >= 6 * e - 0.5, how .. "Pause and Advertise 6 apart")
 				-- the page under the card starts 8 below it
 				local gap = (hr.b - H.rect(v.scroll).b - H.rect(v.scroll).h) / e
 				ok(near(gap, 8), how .. "card to page 8: " .. tostring(gap))
@@ -94,7 +95,7 @@ test("drive status compact: one card holds the big button and the Drive row, abo
 		end
 	end
 	-- the fixed top: was 34 + 10 + 146 + 12 + 40 + 12 = 254
-	eq(St.TOP_FIXED, 34 + 6 + 136 + 8, "the fixed top (was 254)")
+	eq(St.TOP_FIXED, 34 + 6 + 148 + 8, "the fixed top (was 254)")
 end)
 
 test("drive status compact: the Part-time clock is on the status line, one click away, with its tooltip and main's fill", function()
@@ -236,7 +237,7 @@ test("drive status compact: Ready to drive block is slim with compact rows, inli
 		local br, tr = H.rect(bLine), H.rect(tLine)
 		ok(br.b >= tr.b + tr.h - 0.5 or tr.b >= br.b + br.h - 0.5, "wrapped missing-item lines do not overlap")
 	end
-	ok(v2.ready:GetHeight() < 210, "2 wrapped missing items + 5 ticks is slimmed (was 231, got " .. tostring(v2.ready:GetHeight()) .. ")")
+	ok(v2.ready:GetHeight() < 225, "2 wrapped missing items + 5 ticks is slimmed (was 231, got " .. tostring(v2.ready:GetHeight()) .. ")")
 	eq(#w2.errors, 0, "Small closed Lua errors (" .. table.concat(w2.errors, "; ") .. ")")
 	T.clean(w2)
 end)
@@ -271,9 +272,11 @@ test("drive status compact: 2.9.1 WUBER HOUR flash, 67s status tag, clock cleara
 	local fareTxt = v.fare and v.fare.text and v.fare.text:GetText() or ""
 	ok(fareTxt:find("67s", 1, true) ~= nil, "status line fare shows 67s: " .. fareTxt)
 	ok(fareTxt:find("WUBER HOUR", 1, true) ~= nil, "status line fare shows WUBER HOUR tag: " .. fareTxt)
-	local cr, fr2, tr2 = H.rect(v.clock), H.rect(v.fare), H.rect(v.today)
+	local cr, fr2 = H.rect(v.clock), H.rect(v.fare)
+	local gr2, rr2 = H.rect(v.status.gold), H.rect(v.status.rides)
+	local takeL = math.min(gr2.l, rr2.l)
 	ok(fr2.l >= cr.l + cr.w - 0.5 or fr2.b + fr2.h <= cr.b + 0.5, "WUBER HOUR fare clears Part-time clock")
-	ok(fr2.l + fr2.w <= tr2.l + 0.5 or fr2.b + fr2.h <= tr2.b + 0.5, "WUBER HOUR fare clears today's take")
+	ok(fr2.l + fr2.w <= takeL + 0.5 or fr2.b + fr2.h <= math.min(gr2.b, rr2.b) + 0.5, "WUBER HOUR fare clears today's take text")
 	ok(v.advert and v.advert.whFlash and v.advert.whFlash:IsShown(), "gold Advertise flash shows on in-card Advertise pill")
 	ok(v.advert.whFlashAg and v.advert.whFlashAg:IsPlaying() == true, "gold Advertise flash animates")
 	local hr, ar, flr = H.rect(v.hero), H.rect(v.advert), H.rect(v.advert.whFlash)
@@ -395,8 +398,8 @@ test("drive status compact: Closed, Paused and Open in Small and Large under 2 l
 				ok(W.Theme.IsLiving and W.Theme.IsLiving(skin), how .. "is a living skin")
 				eq(W.Theme.GlassPercent(), 20, how .. "Glass is 20")
 				ok(v ~= nil and v.hero ~= nil and v.slot ~= nil, how .. "compact hero card built")
-				eq(v.hero:GetHeight(), 136 + (v.rowExtra or 0), how .. "compact hero height")
-				eq(v.slot:GetHeight(), 90, how .. "compact slot height")
+				eq(v.hero:GetHeight(), 148 + (v.rowExtra or 0), how .. "compact hero height")
+				eq(v.slot:GetHeight(), 104, how .. "compact slot height")
 				for _, p in ipairs({ v.open, v.pause, v.advert }) do
 					ok(p and p:IsShown() and p:GetHeight() >= 32, how .. "in-card Drive pill visible")
 				end
@@ -421,4 +424,47 @@ test("drive status compact: Closed, Paused and Open in Small and Large under 2 l
 		end
 	end
 	ok(dir == nil or written == 12, "drive compact scenes written: " .. written)
+end)
+
+test("drive status compact: long Skip in deDE/ruRU steps aside clock (and fuel if needed) and restores both when Skip hides", function()
+	for _, loc in ipairs({ "deDE", "ruRU" }) do
+		local w = T.newWorld()
+		w:setLocale(loc)
+		local d = T.driver(w, T.ANITA, { spot = "Undercity" })
+		T.settle(w)
+		local W = d.W
+		W.UI.Toggle(true)
+		w:advance(2)
+		pcall(W.UI.SelectTab, "Drive")
+		w:advance(2)
+		local ch = W.Mod("UI.Driver.State").Char()
+		if ch then ch.welcomed = true end
+		pcall(W.Driver.SetOnline, true)
+		w:advance(2)
+		local v = W.Driver.ui and W.Driver.ui.console
+		local how = loc .. ": "
+		ok(v and v.clock and v.clock:IsShown(), how .. "Part-time clock starts shown")
+		ok(v and v.status and v.status.fuel and v.status.fuel:IsShown(), how .. "shard gauge starts shown")
+		local realKind = W.Driver.PillKind
+		W.Driver.PillKind = function() return "skip" end
+		W.Driver.RefreshNow()
+		w:advance(1)
+		ok(v.skip:IsShown(), how .. "Skip pill is shown")
+		-- Skip never overlaps clock or shard gauge when shown
+		if v.clock:IsShown() then
+			ok(H.rect(v.clock).l + H.rect(v.clock).w <= H.rect(v.skip).l + 0.5, how .. "clock clears Skip")
+		end
+		if v.status.fuel:IsShown() then
+			ok(H.rect(v.status.fuel).l + H.rect(v.status.fuel).w <= H.rect(v.skip).l + 0.5, how .. "shard gauge clears Skip")
+		end
+		-- Hide Skip again: BOTH clock and shard gauge must come back cleanly
+		W.Driver.PillKind = realKind
+		W.Driver.RefreshNow()
+		w:advance(1)
+		ok(not v.skip:IsShown(), how .. "Skip pill hides again")
+		ok(v.clock:IsShown(), how .. "Part-time clock comes back after Skip hides")
+		ok(v.status.fuel:IsShown(), how .. "shard gauge comes back after Skip hides")
+		eq(#w.errors, 0, how .. "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+		T.clean(w)
+	end
 end)

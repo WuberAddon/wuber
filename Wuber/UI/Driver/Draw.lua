@@ -475,35 +475,6 @@ function D.ChipCount(m)
 	return "", "white"
 end
 
-local function readyTextH(fs, text, room, most)
-	local drawn = math.ceil(N(T.Try(fs, "GetStringHeight")) or 0)
-	if not text or text == "" or type(T.FitWidth) ~= "function" then return drawn end
-	local pieces, cur, i = {}, "", 1
-	while i <= #text do
-		local c = text:byte(i)
-		local n = c >= 240 and 4 or (c >= 224 and 3 or (c >= 192 and 2 or 1))
-		local ch = text:sub(i, i + n - 1)
-		if n >= 3 then
-			if cur ~= "" then pieces[#pieces + 1] = cur end
-			pieces[#pieces + 1], cur = ch, ""
-		else
-			cur = cur .. ch
-			if ch == " " then pieces[#pieces + 1], cur = cur, "" end
-		end
-		i = i + n
-	end
-	if cur ~= "" then pieces[#pieces + 1] = cur end
-	local function wid(s) return N(T.FitWidth(fs, (s:gsub("%s+$", "")))) or 0 end
-	local lines, line = 1, ""
-	for _, p in ipairs(pieces) do
-		if line ~= "" and wid(line .. p) > room then lines, line = lines + 1, p else line = line .. p end
-	end
-	lines = math.min(lines, most or lines)
-	local px = fs.wuberPx or fs.wuberBase
-	local est = (px and T.DrawnSize and T.Spacing) and math.ceil(lines * T.DrawnSize(px) + (lines - 1) * T.Spacing(px)) or 0
-	return math.max(drawn, est)
-end
-
 -- the Ready card: DR.Readiness() lines that are not ok, each with its fix pill. (Round 9, S7) In
 -- raid mode it is "Ready to summon?"; while raid summons run it shows only "You need lead or
 -- assist" (DR.CanRunRaid false), else it hides.
@@ -550,11 +521,14 @@ local function drawReady(v, y)
 		return y
 	end
 	local ly = BuildMod.readyTitle(card, #bad > 0, raid)
-	local READY_PILL_H, READY_PILL_MIN = 22, 56
-	local maxW = SLOT_W - 24
+	-- (2.9.1, compact) the maintainer: "it's still taking up half the screen". One short line per missing item, its
+	-- button(s) on the same line, right: 22-high pills (min 56, growing via T.Box for longer words in every language), a
+	-- line as tall as its words (never under 24), 2 apart. A line with two or more fixes keeps them on its line too while
+	-- its words still fit two lines beside them; only when they don't do the pills go under the words, as before.
+	local FIX_H, FIX_MIN, LINE_MIN, MAX_W = 22, 56, 24, SLOT_W - 28
 	local function makeReadyFixPill(line)
-		local pill = T.Pill(line, W.L["Fix"], "primary", READY_PILL_MIN, READY_PILL_H)
-		T.Box(pill.label, pill, { min = READY_PILL_MIN, pad = READY_PILL_H, flow = true })
+		local pill = T.Pill(line, W.L["Fix"], "primary", FIX_MIN, FIX_H)
+		T.Box(pill.label, pill, { min = FIX_MIN, pad = FIX_H, flow = true })
 		safeScript(pill, "OnClick", function(self)
 			local fix = self.fixData
 			if type(fix) == "table" and type(fix.run) == "function" then
@@ -571,12 +545,12 @@ local function drawReady(v, y)
 		local line = card.lines[i]
 		if not line then
 			line = CreateFrame("Frame", nil, card)
-			line:SetSize(maxW, 24)
+			line:SetSize(MAX_W, LINE_MIN)
 			line.icon = T.Icon(line, "close", 11, "red", "OVERLAY")
 			line.icon:SetPoint("LEFT", line, "LEFT", 0, 0)
 			line.text = T.Text(line, "caption", "white", "LEFT", "medium")
 			line.text:SetPoint("LEFT", line, "LEFT", 18, 0)
-			line.text:SetPoint("RIGHT", line, "RIGHT", -(READY_PILL_MIN + 8), 0)
+			line.text:SetPoint("RIGHT", line, "RIGHT", -(FIX_MIN + 8), 0)
 			T.Lines(line.text, 2)
 			line.fix = makeReadyFixPill(line)
 			line.fix:SetPoint("RIGHT", line, "RIGHT", 0, 0)
@@ -585,11 +559,10 @@ local function drawReady(v, y)
 			T.Tip(line, function() return RaidMode() and W.L["Ready to summon"] or W.L["Ready to drive"] end, function(self) return self.tipText end)
 			card.lines[i] = line
 		end
-		line:SetWidth(maxW)
 		line.tipText = S(l.text) or ""
 		line.text:SetText(S(l.text) or "")
 		line:ClearAllPoints()
-		line:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -ly)
+		line:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -ly)
 		local fixes = {}
 		if type(l.fixes) == "table" then
 			for _, f in ipairs(l.fixes) do
@@ -602,94 +575,75 @@ local function drawReady(v, y)
 			if df then fixes[1] = df end
 		end
 		for _, p in ipairs(line.extraFixes or {}) do p:Hide() end
-		if #fixes <= 1 then
-			local fix = fixes[1]
-			-- (round 9) a line with no Fix button gets its room for the words
-			-- (2.4 fix round, HUNT-134; 2.9.1 compact) the Fix pill sizes to its label (min 56, grows for "Set up my crew")
-			local fixW = READY_PILL_MIN
-			line.fix.fixData = fix
-			line.fix:ClearAllPoints()
-			line.fix:SetPoint("RIGHT", line, "RIGHT", 0, 0)
-			if fix then
-				line.fix:SetLabel(fix.label)
-				fixW = N(line.fix:GetWidth()) or READY_PILL_MIN
-				line.fix:Show()
-			else
-				line.fix:Hide()
+		-- the pills first (each as wide as its label needs, HUNT-134), then the room left for the words
+		local pills, pillsW = {}, 0
+		for j, fix in ipairs(fixes) do
+			local pill = j == 1 and line.fix or line.extraFixes[j - 1]
+			if not pill then
+				pill = makeReadyFixPill(line)
+				line.extraFixes[j - 1] = pill
 			end
-			line.icon:ClearAllPoints()
+			-- (placed before its label is set: the kit grows a pill to its words only once it has a place)
+			if (N(pill:GetNumPoints()) or 0) == 0 then pill:SetPoint("RIGHT", line, "RIGHT", 0, 0) end
+			pill.fixData = fix
+			pill:SetLabel(fix.label)
+			pills[j] = pill
+			pillsW = pillsW + (N(pill:GetWidth()) or FIX_MIN) + (j > 1 and 6 or 0)
+		end
+		if #fixes == 0 then line.fix.fixData = nil line.fix:Hide() end
+		local room = MAX_W - 18 - (pillsW > 0 and (pillsW + 8) or 4)
+		local words = S(l.text) or ""
+		local need = T.MeasureText(words, "caption", "medium")
+		-- every word must fit the room on its own (a line breaks only between words; words with no spaces, as in Chinese,
+		-- break anywhere)
+		local widest = 0
+		if words:find(" ", 1, true) then
+			for word in words:gmatch("%S+") do widest = math.max(widest, T.MeasureText(word, "caption", "medium")) end
+		end
+		local inline = #pills <= 1 or (room >= 48 and widest <= room - 2 and need <= room * 2 * 0.9)
+		line.icon:ClearAllPoints()
+		line.text:ClearAllPoints()
+		if inline then
 			line.icon:SetPoint("LEFT", line, "LEFT", 0, 0)
-			line.text:ClearAllPoints()
 			line.text:SetPoint("LEFT", line, "LEFT", 18, 0)
-			line.text:SetPoint("RIGHT", line, "RIGHT", fix and -(fixW + 8) or -4, 0)
+			line.text:SetPoint("RIGHT", line, "RIGHT", -(MAX_W - 18 - room), 0)
 			T.Fit(line.text)
-			-- (2.9.1) compact line per missing item: measure wrapped lines (as Reach.lua does) so 2-line captions never overlap
-			local textRoom = math.max(40, maxW - 18 - (fix and (fixW + 8) or 4))
-			local textH = readyTextH(line.text, S(l.text) or "", textRoom, 2)
-			local oneH = math.max(fix and 24 or 18, textH + 4)
+			-- (2.8.2) the line is as tall as the lines the text took (two, in a longer language)
+			local oneH = math.max(LINE_MIN, math.ceil(N(T.Try(line.text, "GetStringHeight")) or 0) + 6)
 			line:SetHeight(oneH)
+			local px = 0
+			for j = #pills, 1, -1 do
+				local pill = pills[j]
+				pill:ClearAllPoints()
+				pill:SetPoint("RIGHT", line, "RIGHT", -px, 0)
+				pill:Show()
+				px = px + (N(pill:GetWidth()) or FIX_MIN) + 6
+			end
+			line:Show()
 			ly = ly + oneH + 2
 		else
-			line.extraFixes = line.extraFixes or {}
-			local pills, pws, btnsW = {}, {}, 0
-			for j, fix in ipairs(fixes) do
-				local pill = j == 1 and line.fix or line.extraFixes[j - 1]
-				if not pill then
-					pill = makeReadyFixPill(line)
-					line.extraFixes[j - 1] = pill
+			line.icon:SetPoint("TOPLEFT", line, "TOPLEFT", 0, -4)
+			line.text:SetPoint("TOPLEFT", line, "TOPLEFT", 18, -2)
+			line.text:SetPoint("TOPRIGHT", line, "TOPRIGHT", -4, -2)
+			T.Fit(line.text)
+			local textH = math.max(16, N(T.Try(line.text, "GetStringHeight")) or 16)
+			local bx, by = 18, textH + 4
+			for _, pill in ipairs(pills) do
+				local pw = N(pill:GetWidth()) or FIX_MIN
+				if bx > 18 and bx + pw > MAX_W then
+					bx = 18
+					by = by + FIX_H + 4
 				end
-				pill.fixData = fix
-				pill:SetLabel(fix.label)
+				pill:ClearAllPoints()
+				pill:SetPoint("TOPLEFT", line, "TOPLEFT", bx, -by)
 				pill:Show()
-				local pw = N(pill:GetWidth()) or READY_PILL_MIN
-				pills[j], pws[j] = pill, pw
-				btnsW = btnsW + pw + (j > 1 and 6 or 0)
+				bx = bx + pw + 6
 			end
-			local textNeed = type(T.FitWidth) == "function" and math.ceil(N(T.FitWidth(line.text, S(l.text) or "")) or 0)
-				or math.ceil(N(T.Try(line.text, "GetStringWidth")) or 0)
-			if 18 + textNeed + 8 + btnsW <= maxW then
-				-- (2.9.1) fits on one compact line: text left, buttons right on the same row
-				line.icon:ClearAllPoints()
-				line.icon:SetPoint("LEFT", line, "LEFT", 0, 0)
-				line.text:ClearAllPoints()
-				line.text:SetPoint("LEFT", line, "LEFT", 18, 0)
-				line.text:SetPoint("RIGHT", line, "RIGHT", -(btnsW + 6), 0)
-				T.Fit(line.text)
-				local bx = maxW - btnsW
-				for j, pill in ipairs(pills) do
-					pill:ClearAllPoints()
-					pill:SetPoint("LEFT", line, "LEFT", bx, 0)
-					bx = bx + pws[j] + 6
-				end
-				local textH = readyTextH(line.text, S(l.text) or "", math.max(40, maxW - 18 - btnsW - 6), 2)
-				local rowH = math.max(24, textH + 4)
-				line:SetHeight(rowH)
-				ly = ly + rowH + 2
-			else
-				line.icon:ClearAllPoints()
-				line.icon:SetPoint("TOPLEFT", line, "TOPLEFT", 0, -3)
-				line.text:ClearAllPoints()
-				line.text:SetPoint("TOPLEFT", line, "TOPLEFT", 18, -1)
-				line.text:SetPoint("TOPRIGHT", line, "TOPRIGHT", -4, -1)
-				T.Fit(line.text)
-				local textH = math.max(14, readyTextH(line.text, S(l.text) or "", maxW - 22, 2))
-				local bx, by = 18, textH + 4
-				for j, pill in ipairs(pills) do
-					local pw = pws[j]
-					if bx > 18 and bx + pw > maxW then
-						bx = 18
-						by = by + READY_PILL_H + 4
-					end
-					pill:ClearAllPoints()
-					pill:SetPoint("TOPLEFT", line, "TOPLEFT", bx, -by)
-					bx = bx + pw + 6
-				end
-				local rowH = by + READY_PILL_H + 2
-				line:SetHeight(rowH)
-				ly = ly + rowH + 3
-			end
+			local rowH = by + FIX_H
+			line:SetHeight(rowH)
+			line:Show()
+			ly = ly + rowH + 4
 		end
-		line:Show()
 	end
 	for i = #bad + 1, #card.lines do card.lines[i]:Hide() end
 	ly = BuildMod.drawFirstShift(card, ticks, #bad > 0, ly)
@@ -1627,16 +1581,18 @@ local function drawCommunity(v, y)
 		card = T.Card(v.scroll.content, SLOT_W, 70, { colour = "card", radius = 14, shadow = false, border = "goldDeep" })
 		local crown = T.Icon(card, "crown", 20, "gold", "OVERLAY")
 		crown:SetPoint("LEFT", card, "LEFT", 14, 0)
+		-- (2.9.1) the Join pill first, wide enough for its word in every language: the title and the line end 8 before it
+		card.join = T.Pill(card, W.L["Join"], "primary", 96, 30) -- (96: "Rejoindre", "Beitreten" with the fit margin)
+		card.join:SetPoint("RIGHT", card, "RIGHT", -12, 0)
 		card.title = T.Text(card, "body", "white", "LEFT", "bold")
 		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 44, -10)
-		card.title:SetPoint("RIGHT", card, "RIGHT", -90, 0)
+		card.title:SetPoint("RIGHT", card.join, "LEFT", -8, 0)
 		card.title:SetText(W.L["Join the Wuber community"])
+		T.Lines(card.title, 2) -- (2.9.1) a long title (Russian) wraps beside the Join pill; the card grows to hold it
 		card.text = T.Text(card, "caption", "muted", "LEFT", "regular")
 		card.text:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -3)
-		card.text:SetPoint("RIGHT", card, "RIGHT", -90, 0)
-		T.Lines(card.text, 2) -- (r47 AUD-163) wraps to a second line before it is cut
-		card.join = T.Pill(card, W.L["Join"], "primary", 70, 30)
-		card.join:SetPoint("RIGHT", card, "RIGHT", -12, 0)
+		card.text:SetPoint("RIGHT", card.join, "LEFT", -8, 0)
+		T.Lines(card.text, 3) -- (r47 AUD-163) wraps before it is cut (2.9.1: three lines beside the Join pill's words)
 		safeScript(card.join, "OnClick", function()
 			-- a hardware click on Join: the only place AcceptInvitation is called
 			local fine = type(W.CommunityAccept) == "function" and call(W.CommunityAccept, card.clubId) == true
@@ -1652,10 +1608,15 @@ local function drawCommunity(v, y)
 	card.clubId = clubId
 	setShown(card.join, not card.failed)
 	card.text:SetText(card.failed and W.L["Open Guild & Communities (J) to accept"] or W.L["Its member list helps riders find you across realms."])
+	-- (2.9.1) as tall as its lines: 70 for one title line and one or two text lines, more when the title wraps
+	T.Fit(card.title) -- (fitted again at the width the Join pill's words left them)
+	T.Fit(card.text)
+	local cardH = math.max(70, math.ceil(10 + T.TextHeight(card.title) + 3 + T.TextHeight(card.text) + 10))
+	card:SetHeight(cardH)
 	card:ClearAllPoints()
 	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
 	card:Show()
-	return y + 70 + 10
+	return y + cardH + 10
 end
 
 -- (Group Finder, B1) with the setting on: one card, the driver's status in the Group Finder, "List me" (a sheet with the steps and

@@ -5009,7 +5009,7 @@ L["Smoother Living Themes with Glass transparency, Take turns for multi-Warlock 
 L["WUBER HOUR at 4:20"] = "16:20 WUBER HOUR"
 L["Join today"] = "今日參與"
 L["Not today"] = "今天不參加"
-L["67s summons for an hour, and riders see you first."] = "一小時內 67s 召喚，乘客優先看到你。"
+L["67s summons for an hour, and riders see you first."] = "一小時內 67s 召喚，乘客會最先看到你。"
 L["Every day"] = "每天"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

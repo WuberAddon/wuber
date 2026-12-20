@@ -233,7 +233,8 @@ local function statusMeasures(v)
 	-- (round 13, I18) the word with a little spare: the game draws it a touch wider than measured
 	local m = { strip = SLOT_W, wordW = math.ceil(textW(s.word) * 1.06) + 1 }
 	-- (2.9.1) the Part-time clock after the word, while it shows (not a raid, not a crew helper)
-	m.clock = (v.clock and v.clock:IsShown()) and ((N(v.clock:GetWidth()) or 40) + 4) or 0
+	local wantClock = v.clock ~= nil and (v.clock:IsShown() or (s.clockHid == true and (not v.wuberDrawn or v.wuberDrawn.clock ~= false)))
+	m.clock = wantClock and ((N(v.clock:GetWidth()) or 40) + 4) or 0
 	m.room = SLOT_W - 22 - m.wordW - (s.pioneerShift or 0) - m.clock -- (a Pioneer's badge before the dot takes room too)
 	-- (2.9.1) Skip (or Gift ride) at the line's end, in the take's place while it shows: its width, its word measured
 	if v.skip and v.skip:IsShown() then
@@ -241,6 +242,17 @@ local function statusMeasures(v)
 		m.skip = math.max(58, N(v.skip:GetWidth()) or 58, math.ceil(N(T.FitWidth(nil, word, "sub", "medium")) or 0) + 20)
 	end
 	m.fuel = s.fuel and N(s.fuel.w) or 34 -- (design 1 J) the shard words' width
+	-- (2.9.1) a long Skip word (German, Russian) and the clock do not both fit the line: the clock steps aside
+	-- while Skip shows (Skip is the ride's own button; the clock comes back when it goes)
+	if m.skip and m.clock > 0 and m.room - (m.fuel + 8) - (m.skip + 4) < 2 then
+		m.room = m.room + m.clock
+		m.clock, m.clockOff = 0, true
+	end
+	-- (2.9.1) still no room (the Russian word after a long status word): the shard gauge steps aside as well, and a shown fare
+	-- takes its own row; both come back when Skip goes
+	if m.skip and m.room - (m.fuel + 8) - (m.skip + 4) < 2 and s.fuel and (s.fuel:IsShown() or s.fuelHid) then
+		m.fuel, m.fuelOff = -8, true
+	end
 	-- (round 13, I18) "today (16)" may say only "(16)"; both forms come from the day's count (s.todayRides, Draw.lua), so the
 	-- form shown last paint decides nothing
 	local n = s.todayRides
@@ -259,6 +271,7 @@ local function statusMeasures(v)
 		local function need(t, size) return T.FitWidth(nil, t, size, fs.wuberWeight) end
 		local w = math.ceil(need(text, "body")) + 24
 		m.fare = { w = w, own = math.ceil(w * 1.06), min = math.ceil(need(text, "caption")) + 24, two = splitNeed(text, need) }
+		if m.fuelOff then m.fare.cut = true end -- (2.9.1) with the gauge aside the fare takes its own row (it is anchored to the gauge)
 	end
 	return m
 end
@@ -273,9 +286,8 @@ local function planStatus(m, was, combat)
 	local function rung(ridesForm, step, need, stacked)
 		local take = stacked and (math.max(rides.small, gold[step]) + 3) or (rides[ridesForm] + gold[step] + 6)
 		if m.skip then take = m.skip + 4 end -- (2.9.1) Skip stands in the take's place
-		local fuelGap = (m.clock and m.clock > 0) and (6 + (stacked and 1 or 4)) or 8
 		rungs[#rungs + 1] = { rides = ridesForm, gold = step, need = need, stacked = stacked == true, take = take,
-			room = m.room - (m.fuel + fuelGap) - take }
+			room = m.room - (m.fuel + 8) - take }
 	end
 	rung("full", 1, "own")
 	for step = 1, #gold do rung("full", step, "min") end
@@ -326,11 +338,23 @@ local function placeStatus(v, m, plan)
 	end
 	s.word:SetWidth(m.wordW)
 	-- (2.9.1) the shard gauge follows the Part-time clock when it shows, else the word; Skip hides today's take
+	local clockOff = m.clockOff == true
+	if clockOff ~= (s.clockHid == true) then
+		s.clockHid = clockOff or nil
+		if v.clock then
+			v.clock:SetShown(not clockOff and (not v.wuberDrawn or v.wuberDrawn.clock ~= false))
+		end
+	end
+	local fuelOff = m.fuelOff == true
+	if fuelOff ~= (s.fuelHid == true) then
+		s.fuelHid = fuelOff or nil
+		s.fuel:SetShown(not fuelOff)
+	end
 	local after = m.clock > 0 and "clock" or "word"
 	if s.fuelAfter ~= after then
 		s.fuelAfter = after
 		s.fuel:ClearAllPoints()
-		s.fuel:SetPoint("LEFT", after == "clock" and v.clock or s.word, "RIGHT", 4, 0)
+		s.fuel:SetPoint("LEFT", after == "clock" and v.clock or s.word, "RIGHT", 6, 0)
 	end
 	local skipOn = m.skip ~= nil
 	if s.skipOn ~= skipOn then
@@ -604,16 +628,16 @@ local function buildSlot(v)
 	-- Part-time clock: a small pill on the status line, right after "Open" / "Closed" (the driving state it times); the
 	-- shard gauge and the fare follow it (placeStatus)
 	local clock = CreateFrame("Button", nil, st)
-	clock:SetSize(34, 26)
+	clock:SetSize(40, 26)
 	clock:RegisterForClicks("LeftButtonUp")
 	clock:SetPoint("LEFT", st.word, "RIGHT", 4, 0)
 	clock:SetFrameLevel(v.today:GetFrameLevel() + 3)
 	clock.fill = T.PillFill(clock, "white", 26, "BACKGROUND", 0)
 	clock.fill:SetColor("white", 0.12)
 	clock.label = T.Text(clock, "sub", "white", "CENTER", "medium")
-	clock.label:SetPoint("LEFT", clock, "LEFT", 5, 0)
-	clock.label:SetPoint("RIGHT", clock, "RIGHT", -5, 0)
-	T.Box(clock.label, clock, { min = 34, pad = 10 }) -- (2.9.1) compact on the status line so the fare keeps its room
+	clock.label:SetPoint("LEFT", clock, "LEFT", 8, 0)
+	clock.label:SetPoint("RIGHT", clock, "RIGHT", -8, 0)
+	T.Box(clock.label, clock, { min = 40, pad = 16 }) -- (2.9.1) 40, was 48: the status line's room is the fare's too
 	clock.label:SetText("--")
 	safeScript(clock, "OnEnter", function(self) self.fill:SetColor("white", 0.2) end)
 	safeScript(clock, "OnLeave", function(self)
@@ -673,9 +697,16 @@ local function rowFits(v, words)
 		pcall(T.SetFont, raw, fs.wuberBase, fs.wuberWeight or "medium")
 		local room = (tonumber((pill:GetWidth())) or 0) - (tonumber((pill:GetHeight())) or 0)
 		local lines = (tonumber((pill:GetHeight())) or 0) >= 34 and 2 or 1
+		-- (2.9.1) the wider of the game's width and Inter's own measure (T.TextWidth), as the secure overlays' check reads them:
+		-- the compact row is narrower, and a word the game drew 2 px narrower than Inter's measure passed here and not there
 		local function wid(s)
-			raw:SetText((s:gsub("%s+$", "")))
-			return (tonumber((raw:GetStringWidth())) or 0) * 1.08
+			s = s:gsub("%s+$", "")
+			raw:SetText(s)
+			local got = tonumber((raw:GetStringWidth())) or 0
+			if type(T.MeasureText) == "function" and fs.wuberBase then
+				got = math.max(got, tonumber((T.MeasureText(s, fs.wuberBase, fs.wuberWeight or "medium"))) or 0)
+			end
+			return got * 1.08
 		end
 		for _, t in ipairs(row[2]) do
 			t = tostring(t or "")
@@ -697,7 +728,7 @@ end
 -- The pills are above the card (frame level), so the card's own tooltip never takes their clicks.
 local function buildControls(v)
 	local inner = SLOT_W - 2 * ROW_IN
-	local w = math.floor((inner - 16) / 3)
+	local w = math.floor((inner - 12) / 3)
 	local lift = v.hero:GetFrameLevel() + 2
 	v.open = T.Pill(v, W.LC("button", "Open"), "primary", w, PILL_H)
 	v.open:SetPoint("TOPLEFT", v.slot, "BOTTOMLEFT", ROW_IN, -4)
@@ -732,7 +763,7 @@ local function buildControls(v)
 		return t
 	end)
 	v.pause = T.Pill(v, W.L["Pause"], "dark", w, PILL_H)
-	v.pause:SetPoint("LEFT", v.open, "RIGHT", 8, 0)
+	v.pause:SetPoint("LEFT", v.open, "RIGHT", 6, 0) -- (2.9.1) 6 apart: the compact row's room is its words'
 	for _, p in ipairs({ v.open, v.pause }) do if p:GetFrameLevel() < lift then p:SetFrameLevel(lift) end end
 	safeScript(v.pause, "OnClick", function()
 		if not IsOpen() then return end -- dimmed while closed: a click changes nothing (AUD-195)
@@ -749,7 +780,7 @@ local function buildControls(v)
 	-- raid summons: who summons (in place of Advertise)
 	-- (round 13, I17) "Warlocks": "Summoners" didn't fit its pill ("Summone...")
 	v.pick = T.Pill(v, W.L["Warlocks"], "dark", w, PILL_H)
-	v.pick:SetPoint("LEFT", v.pause, "RIGHT", 8, 0)
+	v.pick:SetPoint("LEFT", v.pause, "RIGHT", 6, 0)
 	safeScript(v.pick, "OnClick", function() D.ShowSheet("raidpick") end)
 	T.Tip(v.pick, W.L["Warlocks"], W.L["Pick which Warlocks in your raid summon, and in what order. Each one with Wuber gets a card to say yes."])
 	-- (round 13, I18) its one word has the pill's width, less a small inset (not half its height)
@@ -757,7 +788,7 @@ local function buildControls(v)
 	v.pick.label:SetPoint("RIGHT", v.pick, "RIGHT", -10, 0)
 	v.pick:Hide()
 	v.advert = T.Pill(v, W.L["Advertise"], "dark", w, PILL_H)
-	v.advert:SetPoint("LEFT", v.pause, "RIGHT", 8, 0)
+	v.advert:SetPoint("LEFT", v.pause, "RIGHT", 6, 0)
 	for _, p in ipairs({ v.pick, v.advert }) do if p:GetFrameLevel() < lift then p:SetFrameLevel(lift) end end
 	safeScript(v.advert, "OnClick", function()
 		-- only reached when the secure button isn't over it: say why not
@@ -783,17 +814,17 @@ local function buildControls(v)
 	-- lines, decided here once: Open the whole width, then Pause and Advertise (or Warlocks) half each; the card grows and
 	-- the content below moves down by one row (v.rowExtra, read by Draw). English too (2.6.0): "Advertise!" did not fit a third of the row.
 	local words = {
-		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"] } },
+		{ v.open, { W.LC("button", "Open"), W.L["Close"], W.L["Start"], W.L["Stop"] } }, -- (2.9.1) Stop too: raid summons' running word
 		{ v.pause, { W.L["Pause"], W.L["Resume"] } },
 		-- (2.8.2) Warlocks (raid summons) takes Advertise's place and width, so its word is counted here too ("Hexenmeister")
 		{ v.advert, { W.L["Advertise"], W.L["Advertise!"], W.Lf("Advert %dm", 15), W.L["In combat"], W.L["No channel"], W.L["Warlocks"] } },
 	}
 	if type(T.FitWidth) == "function" and type(T.FlowShare) == "function" then
-		local need, total = {}, inner - 16
+		local need, total = {}, inner - 12
 		for i, row in ipairs(words) do
 			local most = 0
 			for _, t in ipairs(row[2]) do most = math.max(most, tonumber((T.FitWidth(row[1].label, t))) or 0) end
-			need[i] = math.ceil(most) + math.max(PILL_H, 42)
+			need[i] = math.ceil(most * 1.08) + PILL_H -- (2.9.1) with the fit margin rowFits and the overlays' check read words at
 		end
 		-- (rows that flow) T.FlowShare: each its need and the rest evenly; too narrow, the small needs first
 		local widths = T.FlowShare(need, total)
@@ -879,12 +910,12 @@ local function buildMiddle(v)
 	v.openHeader = D.BuildOpenHeader(c, SLOT_W)
 	v.goalBar = D.BuildGoalBar(c, SLOT_W)
 
-	-- Ready to drive (2.9.1: compact inset/title so closed screens stay slim)
-	local ready = T.Card(c, SLOT_W, 50, { colour = "card", radius = 14, shadow = false, border = "red" })
+	-- Ready to drive
+	local ready = T.Card(c, SLOT_W, 60, { colour = "card", radius = 14, shadow = false, border = "red" })
 	ready:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -2)
 	ready.title = T.Text(ready, "body", "red", "LEFT", "bold")
-	ready.title:SetPoint("TOPLEFT", ready, "TOPLEFT", 12, -8)
-	ready.title:SetPoint("RIGHT", ready, "RIGHT", -12, 0)
+	ready.title:SetPoint("TOPLEFT", ready, "TOPLEFT", 14, -8) -- (2.9.1, compact) Draw.lua drawReady, BuildMod.readyTitle
+	ready.title:SetPoint("RIGHT", ready, "RIGHT", -14, 0)
 	T.Lines(ready.title, 2)
 	ready.title:SetText(W.L["Ready to drive?"])
 	ready.lines = {}
@@ -1576,7 +1607,7 @@ local function shiftAt(row, card, y)
 	if row.wuberShiftY ~= y then
 		row.wuberShiftY = y
 		row:ClearAllPoints()
-		row:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -y)
+		row:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -y)
 	end
 end
 
@@ -1599,13 +1630,13 @@ local function drawFirstShift(card, ticks, hasBad, ly)
 		if card.shiftHead.wuberShiftY ~= ly then
 			card.shiftHead.wuberShiftY = ly
 			card.shiftHead:ClearAllPoints()
-			card.shiftHead:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -(ly + 2))
-			card.shiftHead:SetPoint("RIGHT", card, "RIGHT", -12, 0)
+			card.shiftHead:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -(ly + 4))
+			card.shiftHead:SetPoint("RIGHT", card, "RIGHT", -14, 0)
 		end
 		T.Fit(card.shiftHead)
 		shiftShown(card.shiftHead, true)
 		local headH = math.max(14, math.ceil(N(T.Try(card.shiftHead, "GetStringHeight")) or 14))
-		ly = ly + 2 + headH + 2
+		ly = ly + 4 + headH + 4
 	elseif card.shiftHead then
 		shiftShown(card.shiftHead, false)
 	end
@@ -1614,7 +1645,7 @@ local function drawFirstShift(card, ticks, hasBad, ly)
 		local row = card.shiftRows[i]
 		if not row then
 			row = CreateFrame("Frame", nil, card)
-			row:SetSize(SLOT_W - 24, 20)
+			row:SetSize(SLOT_W - 28, 20)
 			row.icon = T.Icon(row, "ring", 11, "muted", "OVERLAY")
 			row.icon:SetPoint("LEFT", row, "LEFT", 0, 0)
 			row.text = T.Text(row, "caption", "white", "LEFT", "medium")
@@ -1640,14 +1671,14 @@ local function drawFirstShift(card, ticks, hasBad, ly)
 			row.text:SetTextColor(T.RGB(done and "white" or "muted"))
 		end
 		T.Fit(row.text)
-		local rowH = math.max(15, math.ceil(N(T.Try(row.text, "GetStringHeight")) or 13) + 2)
+		local rowH = math.max(18, math.ceil(N(T.Try(row.text, "GetStringHeight")) or 14) + 4)
 		if row.wuberShiftH ~= rowH then
 			row.wuberShiftH = rowH
 			row:SetHeight(rowH)
 		end
 		shiftAt(row, card, ly)
 		shiftShown(row, true)
-		ly = ly + rowH + 1
+		ly = ly + rowH + 2
 	end
 	for i = #ticks + 1, #card.shiftRows do shiftShown(card.shiftRows[i], false) end
 	return ly
@@ -1710,7 +1741,8 @@ local function readyTitle(card, hasBad, raid)
 	card.title:SetTextColor(T.RGB(hasBad and "red" or "white"))
 	T.Fit(card.title)
 	if card.border then card.border:SetColor(hasBad and "red" or "line") end
-	return 12 + math.max(15, math.ceil(N(T.Try(card.title, "GetStringHeight")) or 15))
+	-- (2.9.1, compact) 8 above the title (Build.lua buildMiddle), 4 under it: was 12 and 8
+	return 12 + math.max(16, math.ceil(N(T.Try(card.title, "GetStringHeight")) or 16))
 end
 
 local PIONEER_TARGET = 420

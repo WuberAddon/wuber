@@ -671,10 +671,10 @@ W.Listen("WUBER_HOUR_CHANGED", function(old, new)
 		local sync = shouldSyncWuberHour(old, activeNow)
 		whLastActive = activeNow
 		if sync then
-			if DR.SendConfig and DR.IsCaptain and DR.IsCaptain() and DR.Active and DR.Active() then DR.SendConfig() end
-			if DR.NetCheck then DR.NetCheck() end
+			if DR.SendConfig and DR.IsCaptain and DR.IsCaptain() and DR.Active and DR.Active() then W.Safe("wuberHour cfg", DR.SendConfig) end
+			if DR.NetCheck then W.Safe("wuberHour beacon", DR.NetCheck) end
 		end
-		if DR.CheckWuberHourNudge then DR.CheckWuberHourNudge() end
+		if DR.CheckWuberHourNudge then W.Safe("wuberHour", DR.CheckWuberHourNudge) end
 	end
 end)
 

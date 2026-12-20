@@ -1401,6 +1401,15 @@ function FontString:SetFont(path, size, flags)
 	if ok and H.textMetrics and not st(self).fontAt then -- (preview mode) when this string first got a font
 		st(self).fontAt = st(self).client.world.time
 	end
+	-- (world.fontLoadOnUse) the first string to ask for an addon font file starts loading it
+	local w = st(self).client and st(self).client.world
+	local lou = w and w.fontLoadOnUse
+	if ok and lou and type(path) == "string" and path:gsub("/", "\\"):match("^[Ii]nterface\\") then
+		w.fontFileReady = w.fontFileReady or {}
+		local key = H.fontFileKey(path)
+		local wait = type(lou) == "table" and (lou[key:match("[^\\]+$")] or lou.default) or lou
+		if not w.fontFileReady[key] and tonumber(wait) then w.fontFileReady[key] = (w.time or 0) + tonumber(wait) end
+	end
 	-- set while the addon font was loading; the same font and size again changes nothing
 	if ok and H.markStale and not (was and was.path == path and was.size == size) then H.markStale(self) end
 	return ok
@@ -1575,11 +1584,22 @@ H.TEXT_PIXELS = nil
 -- the addon font's) and keeps that layout until it is set again: the game's answers (GetStringWidth,
 -- IsTruncated) are the narrow ones, and what it draws is wrong (H.truncation reports it: stale).
 H.STALE_WIDTH = 0.75
+-- (2.9.1) world.fontLoadOnUse = seconds (opt-in): each addon font file loads that long after a string first asks for it
+-- (world.fontFileReady[file] = when), so one weight can still be loading when another is long there. A table gives
+-- each file its own wait by file name ({ ["inter-bold.ttf"] = 8, default = 2 }).
+local function fontFileKey(path)
+	return type(path) == "string" and path:gsub("/", "\\"):lower() or nil
+end
 local function fontPending(self)
 	local s = S[self]
 	local w = s and s.client and s.client.world
-	return w ~= nil and w.fontReadyAt ~= nil and (w.time or 0) < w.fontReadyAt
+	if w == nil then return false end
+	if w.fontReadyAt ~= nil and (w.time or 0) < w.fontReadyAt then return true end
+	local ready = w.fontFileReady
+	local key = ready and s.font and fontFileKey(s.font.path)
+	return key ~= nil and ready[key] ~= nil and (w.time or 0) < ready[key]
 end
+H.fontFileKey = fontFileKey
 local function addonFont(f)
 	return f ~= nil and type(f.path) == "string" and f.path:gsub("/", "\\"):match("^[Ii]nterface\\") ~= nil
 end

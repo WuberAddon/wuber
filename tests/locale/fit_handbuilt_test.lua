@@ -79,27 +79,29 @@ end
 
 local PROBES = {}
 
--- the console's hero card: Skip
+-- the console's Skip: (2.9.1, the compact card) at the status line's right end, in the place of today's take while it
+-- shows (UI/Driver/Build.lua buildSlot, placeStatus); it was in the hero card's top band, 12 inside its right edge
 PROBES[#PROBES + 1] = { name = "console Skip", english = { 58 }, run = function(loc)
 	local w = T.newWorld()
 	local d = client(w, "Lockale", "WARLOCK", loc, nil, true)
 	T.openDrive(d)
 	w:advance(1)
 	local v = d.W.Driver.ui.console
-	local o = read("Skip", v.skip, v.skip.label, v.hero)
-	local sr, hr = H.rect(v.skip), H.rect(v.hero)
-	if sr and hr then
+	local st = v.status
+	local o = read("Skip", v.skip, v.skip.label, st)
+	local sr, tr = H.rect(v.skip), H.rect(st)
+	if sr and tr then
 		-- in the game's units, as tests/locale/rounds_m_test.lua reads them (H.rect is in screen pixels)
-		local right = (tonumber(v.hero:GetRight()) or 0) - (tonumber(v.skip:GetRight()) or 0) + 1e-6
-		local left = (tonumber(v.skip:GetLeft()) or 0) - (tonumber(v.hero:GetLeft()) or 0) + 1e-6
+		local right = (tonumber(st:GetRight()) or 0) - (tonumber(v.skip:GetRight()) or 0) + 1e-6
+		local left = (tonumber(v.skip:GetLeft()) or 0) - (tonumber(st:GetLeft()) or 0) + 1e-6
 		local pts = {}
 		for i = 1, v.skip:GetNumPoints() do
 			local p, rel, rp, x, y = v.skip:GetPoint(i)
-			pts[#pts + 1] = ("%s>%s %s %s,%s"):format(tostring(p), rel == v.hero and "hero" or tostring(rel and (rel.GetName and rel:GetName()) or rel), tostring(rp), tostring(x), tostring(y))
+			pts[#pts + 1] = ("%s>%s %s %s,%s"):format(tostring(p), rel == st and "status" or tostring(rel and (rel.GetName and rel:GetName()) or rel), tostring(rp), tostring(x), tostring(y))
 		end
-		o.info = (o.info or "") .. (" [12 in? right %.1f, left %.1f, hero %.0f wide, drawn %.1f wide, scale %s, points %s]"):format(right, left, hr.w, sr.w,
+		o.info = (o.info or "") .. (" [in the line? right %.1f, left %.1f, line %.0f wide, drawn %.1f wide, scale %s, points %s]"):format(right, left, tr.w, sr.w,
 			tostring(v.skip:GetScale()), table.concat(pts, "; "))
-		if right < -1e-6 or left < 12 then o.under = "the status line's edge " .. o.info end
+		if right < 0 or left < 0 then o.under = "the status line's edge (Skip ends at it) " .. o.info end
 	end
 	local out = { o }
 	T.clean(w)

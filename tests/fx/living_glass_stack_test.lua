@@ -142,6 +142,12 @@ test("LivingGlassStack: backdrop level is strictly above win screen fill and bel
 	if W.UI.CloseSettings then W.UI.CloseSettings(true) end
 	w:advance(0.2)
 
+	-- Phone bottom sheetEnd stays solid (matches Home's solid sheet with no alpha step)
+	local ph = W.Mod("UI.Kit").ui.phone
+	if ph and ph.sheetEnd then
+		ok(not ph.sheetEnd.glass, "Phone sheetEnd stays solid (matches Home's solid sheet)")
+	end
+
 	-- Glass 0: glassFrame hidden and Where to? / sheet fills are solid 1.00
 	W.Theme.SetGlass(0)
 	w:advance(0.3)

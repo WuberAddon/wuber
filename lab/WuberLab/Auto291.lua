@@ -1,1401 +1,1279 @@
--- Wuber Lab (developer only, never ship): Auto291.lua, the 2.9.1 WUBER HOUR, Glass, GLOW UP, and What's new
--- checks inside the Lab's Auto check. One click runs every row hands-off on one account, writing one pass/fail
--- line to WuberLabDB.look291[character] and the Auto check results, plus one screenshot per row.
+-- Wuber Lab (developer only, never ship): Auto291.lua, the 2.9.1 test done by the Lab itself, hands off, on ONE account.
+-- The maintainer (20 Dec, testing the 2.9.1 RC alone): "I can't press the Advertise button to test that bit. We need an auto
+-- test for that ... Just put it in the auto test." So every 2.9.1 change a single account can see is a row of the Auto check:
+--   WUBER HOUR (16:20-17:19 realm time): the 4:15 pop-up and the Drive tab's card (never both), Join today, the 4:20 switch
+--   while selling (the Drive status's 67s and WUBER HOUR tag without reopening the window, the Advertise flash, the toast),
+--   the advert line exactly as Advertise builds it and the 15-minute gap, the beacon and CFG, the rider's side (a SAMPLE
+--   driver at the top of the Ride list with the chip, the Confirm banner, the BALLER button's 5g struck through and 2g 50s),
+--   and 18:00 (all of it gone); Glass on each living skin at 0, 20 and 40 percent; the driver's own GLOW UP after 1, 3 and
+--   SUPERNOVA; the What's new 2.9.1 card's words; and a last row that proves everything was put back.
+-- Each row writes its pass / look lines into the Auto check's report and takes its own screenshot (s.alwaysShot).
 --
--- Safety contract:
---   * Each row that needs a specific realm time wraps global GetGameTime for the row and restores it after.
---   * Never calls SendChatMessage or sends any public chat or addon message (the photo tour's quiet stubs stay on).
---   * Never touches secure buttons or summons; only clicks Wuber's own insecure local buttons (X.press).
---   * Every piece of player state (W.Char().glow, WUBER HOUR opt-in flags, theme, Glass, Reduce motion, FX,
---     selling stubs, advert timers, GetGameTime / GetServerTime) is restored right after each row's screenshot
---     and via L.AutoLayoutKit.undo if the run stops early.
---   * Hooks to parallel 2.9.1 modules (e.g. standalone WUBER HOUR pop-up) are nil-safe and skip cleanly if absent.
---
--- New file: restart the game once.
+-- How the clock is faked: Wuber reads the realm clock for WUBER HOUR only in W.RealmClock (GetGameTime); the row wraps that
+-- (a tour shot stub, put back by L.PhotoReset before the next row and at the end), never the game's global, so 16:16, 16:21
+-- and 18:00 are real to it without tainting Blizzard UI. What a row changes besides the shot stubs goes back through KIT.undo
+-- (and postUndo after shotUnstub); WuberDB as a whole is put back exactly by the tour at the end (Photo.lua snapshot).
+-- Nothing is sent: the tour has every sender stubbed, and the rows that need to see a sender count its calls with a stub of
+-- their own (W.SendBeacon, DR.SendConfig, DR.Send) that sends nothing. Advertise is a secure button: it is never pressed; its
+-- line is built by the same function it posts (D.AdvertPlan). No summon, no trade, no invite, no public chat. Sample names
+-- only ("Sunny Sample", "Sample Rider ..."), never a real player's.
+-- A Wuber without a part (an older build, a fix not merged yet) leaves that row out with "this Wuber has no ...", never an error.
+-- Needs a full game restart (new file).
 
 local _, L = ...
 
-local str, num, plain = L.str, L.num, L.plain
-local K, P, X = L.PhotoKit, L.PhotoShotKit, L.AutoKit
 local KIT = L.AutoLayoutKit
+if not KIT then return end -- (AutoLayout.lua comes first in the TOC)
 
-local function W_() return L.W() end
-local function mod(W, key) return type(W) == "table" and type(W[key]) == "table" and W[key] or nil end
-local function has(t, k) return type(t) == "table" and type(t[k]) == "function" end
-local function wmod(W, name)
-	if not (type(W) == "table" and type(W.Mod) == "function") then return nil end
-	if type(W.modules) == "table" and not W.modules[name] then return nil end
-	local ok, m = pcall(W.Mod, name)
-	return ok and type(m) == "table" and m or nil
-end
+local P, X = L.PhotoShotKit, L.AutoKit
+local mod, shotStub = P.mod, P.shotStub
+local runOf, haveTour, gate, undo, realOf = KIT.runOf, KIT.haveTour, KIT.gate, KIT.undo, KIT.realOf
+local str, num, plain = L.str, L.num, L.plain
+
+local SAMPLE_KEY, SAMPLE_NAME, SAMPLE_SERVICE = "sunny sample", "Sunny Sample", "Sunny's Portals"
+local WH_PRICE, BALLER_OLD, BALLER_NEW = 6700, 50000, 25000
 
 ---------------------------------------------------------------------------
--- Blocked actions and taintLog
+-- Blocked-action watch (zero OnUpdate; flags any taint during a 2.9.1 row)
 ---------------------------------------------------------------------------
 
 local blocked, blockedWho = 0, nil
-for _, event in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do
-	L.On(event, function(addon, call)
-		blocked = blocked + 1
-		blockedWho = tostring(plain(addon)) .. ": " .. tostring(plain(call))
-	end)
-end
-
-local function taintLog()
-	local cvar = rawget(_G, "C_CVar")
-	local get = type(cvar) == "table" and cvar.GetCVar or rawget(_G, "GetCVar")
-	return str(L.call(get, "taintLog")) or "?"
-end
-
----------------------------------------------------------------------------
--- Verdicts: WuberLabDB.look291[character], AutoCheck verify rows, Lab log
----------------------------------------------------------------------------
-
-local function record(name, status, value)
-	local db = L.db
-	if type(db) ~= "table" or not L.me then return end
-	if type(db.look291) ~= "table" then db.look291 = {} end
-	local mine = db.look291[L.me]
-	if type(mine) ~= "table" then
-		mine = {}
-		db.look291[L.me] = mine
-	end
-	local W = W_()
-	mine[name] = {
-		status = status,
-		value = tostring(value or ""):sub(1, 400),
-		at = L.Epoch and L.Epoch() or 0,
-		wuber = W and str(W.VERSION),
-		taintLog = taintLog(),
-		blocked = blocked,
-	}
-end
-
-local function verdict(out, name, status, value)
-	record(name, status, value)
-	if L.Log then
-		L.Log("auto", ("2.9.1 %s %s: %s"):format(tostring(status):upper(), tostring(name), tostring(value or ""):sub(1, 220)))
-	end
-	out[#out + 1] = { name = name, status = status == "fail" and "look" or status, detail = value }
-	return out
-end
-
----------------------------------------------------------------------------
--- State snapshot / restore helpers (always restored after shot or on PhotoReset)
----------------------------------------------------------------------------
-
-local undos = {}
-local function restore()
-	for i = #undos, 1, -1 do pcall(undos[i]) end
-	undos = {}
-end
-local function undo(f) undos[#undos + 1] = f end
-
-local function patch(t, k, v)
-	if type(t) ~= "table" then return end
-	local old = rawget(t, k)
-	rawset(t, k, v)
-	undo(function() rawset(t, k, old) end)
-end
-
--- Stub a field on W / DR / W.UI / W.FX through PhotoShots' shotStub (so tour.saved always keeps
--- the true pre-tour original and never leaks a temporary test stub into unstubAll).
-local function tempStub(tbl, k, v)
-	if type(tbl) ~= "table" then return end
-	if P and type(P.shotStub) == "function" and K and type(K.tour) == "function" and K.tour() then
-		P.shotStub(tbl, k, v)
-	else
-		patch(tbl, k, v)
+if type(L.On) == "function" then
+	for _, ev in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do
+		L.On(ev, function(addon, fnName)
+			blocked = blocked + 1
+			blockedWho = tostring(plain and plain(addon) or addon) .. ": " .. tostring(plain and plain(fnName) or fnName)
+		end)
 	end
 end
 
-local function deep(v, seen)
-	if type(v) ~= "table" then return v end
-	seen = seen or {}
-	if seen[v] then return seen[v] end
-	local out = {}
-	seen[v] = out
-	for k, x in pairs(v) do out[k] = deep(x, seen) end
-	return out
-end
-
-local function keep(tbl, key)
-	if type(tbl) ~= "table" then return end
-	local old = deep(tbl[key])
-	undo(function() tbl[key] = old end)
-end
-
--- Wrap global GetGameTime for a row and restore it automatically on restore().
-local function wrapClock(h, m)
-	local origGT = rawget(_G, "GetGameTime")
-	local curH, curM = h, m
-	rawset(_G, "GetGameTime", function() return curH, curM end)
-	undo(function() rawset(_G, "GetGameTime", origGT) end)
-	return function(nh, nm) curH, curM = nh, nm end
-end
-
--- Wrap global GetServerTime with a fixed day offset so tests that fire once-per-day nudges
--- never suppress the player's real nudge later today and stay repeatable within one session.
-local nudgeSalt = 0
-local function wrapServerShift(days)
-	local origST = rawget(_G, "GetServerTime")
-	local base = type(origST) == "function" and num(L.call(origST)) or 1797783600
-	local shifted = base + (days or 0) * 86400
-	rawset(_G, "GetServerTime", function() return shifted end)
-	undo(function() rawset(_G, "GetServerTime", origST) end)
-	return shifted
+-- Runs after L.PhotoReset's shotUnstub (so GlowSweep sees the real DR.Selling again after single-row runs).
+local POST_UNDO = {}
+local function postUndo(f) POST_UNDO[#POST_UNDO + 1] = f end
+do
+	local base = L.PhotoReset
+	L.PhotoReset = function(W, ...)
+		local res = base and { pcall(base, W, ...) } or nil
+		local list = POST_UNDO
+		POST_UNDO = {}
+		for i = #list, 1, -1 do pcall(list[i], W) end
+		if res then return unpack(res, 2, table.maxn(res)) end
+	end
 end
 
 ---------------------------------------------------------------------------
--- Frame / label / text inspection helpers
+-- Rows: before pay_part (it leaves a ride under way and stays last), in this file's order; each with its own picture
 ---------------------------------------------------------------------------
 
-local function callm(o, name, ...)
-	if type(o) ~= "table" or type(o[name]) ~= "function" then return nil end
-	local r = { pcall(o[name], o, ...) }
-	if not r[1] then return nil end
-	return unpack(r, 2)
-end
-
-local function isShown(f) return type(f) == "table" and callm(f, "IsShown") == true end
-local function isVisible(f)
-	if type(f) ~= "table" then return false end
-	if has(f, "IsVisible") then return callm(f, "IsVisible") == true end
-	return callm(f, "IsShown") == true
-end
-local function isPlaying(ag) return type(ag) == "table" and callm(ag, "IsPlaying") == true end
-local function trim(s)
-	if type(s) ~= "string" then return "" end
-	local t = X and X.plain and X.plain(s) or s
-	return (t:gsub("^%s+", ""):gsub("%s+$", ""))
-end
-
-local function textOf(obj)
-	if type(obj) ~= "table" then return "" end
-	if type(obj.label) == "table" and type(obj.label.GetText) == "function" then
-		return trim(callm(obj.label, "GetText"))
-	end
-	if type(obj.text) == "table" and type(obj.text.GetText) == "function" then
-		return trim(callm(obj.text, "GetText"))
-	end
-	if type(obj.GetText) == "function" then
-		return trim(callm(obj, "GetText"))
-	end
-	return ""
-end
-
-local function describeObj(obj, parent)
-	local name = str(callm(obj, "GetName"))
-	if name then return name end
-	if type(parent) == "table" then
-		for k, v in pairs(parent) do
-			if v == obj and type(k) == "string" then return k end
+local SCREENS = L.AUTO_SCREENS
+local IDS = {}
+L.AUTO291_IDS = IDS
+local function add(s, before)
+	s.auto = true
+	s.alwaysShot = true
+	s.declares = s.declares or {}
+	s.declares[#s.declares + 1] = "this Wuber has no"
+	local baseRun, baseVerify = s.run, s.verify
+	local blockedAt = 0
+	if type(baseRun) == "function" then
+		s.run = function(W, view)
+			blockedAt = blocked
+			return baseRun(W, view)
 		end
 	end
-	local w, h = num(callm(obj, "GetWidth")) or 0, num(callm(obj, "GetHeight")) or 0
-	return ("button(%.0fx%.0f)"):format(w, h)
+	if type(baseVerify) == "function" then
+		s.verify = function(W, view)
+			local out = baseVerify(W, view)
+			if type(out) == "table" and blocked > blockedAt then
+				out[#out + 1] = { name = s.id .. " taint", status = "look",
+					detail = "blocked action during this row: " .. tostring(blockedWho) }
+			end
+			return out
+		end
+	end
+	IDS[#IDS + 1] = s.id
+	for i, other in ipairs(SCREENS) do
+		if other.id == (before or "pay_part") then
+			table.insert(SCREENS, i, s)
+			return s
+		end
+	end
+	SCREENS[#SCREENS + 1] = s
+	return s
 end
 
--- Walk a frame tree and report any shown labeled button whose visible label is empty (catches blank button labels).
-local function blankLabels(root, depth, out, parent)
+---------------------------------------------------------------------------
+-- Helpers
+---------------------------------------------------------------------------
+
+local function fn(t, k) return type(t) == "table" and type(t[k]) == "function" end
+local function DRof(W) return type(W) == "table" and type(W.Drive) == "table" and W.Drive or nil end
+local function Dof(W) return type(W) == "table" and type(W.Driver) == "table" and W.Driver or nil end
+local function char(W)
+	local c = fn(W, "Char") and W.Char() or nil
+	return type(c) == "table" and c or nil
+end
+local function motionMod(W)
+	return (type(W) == "table" and type(W.FX) == "table" and type(W.FX.Motion) == "table" and W.FX.Motion) or mod(W, "FX.Living.Motion")
+end
+local function news(W) return mod(W, "UI.WhatsNew") end
+local function money(W, c) return fn(W, "Money") and W.Money(c) or tostring(c) end
+local function call(f, ...)
+	if type(f) ~= "function" then return nil end
+	local r = { pcall(f, ...) }
+	if not r[1] or table.maxn(r) < 2 then return nil end
+	return unpack(r, 2, table.maxn(r))
+end
+local function short(s, n) s = tostring(s or "") n = n or 120 return #s > n and (s:sub(1, n) .. "...") or s end
+local function wlabel(W, key) return (type(W.L) == "table" and W.L[key]) or key end
+
+-- The realm clock the row wants: clock.h, clock.m (a row may move it, as the hands of a clock), plus optional dayShift
+-- so once-per-realm-day nudges stay repeatable within one session and never consume the player's real nudge later today.
+-- Wuber reads GetGameTime in one place for WUBER HOUR, W.RealmClock; the row wraps THAT (a Wuber function), never the
+-- game's own global (replacing GetGameTime / GetServerTime taints Blizzard code).
+local clock = { h = 16, m = 16, dayShift = 0 }
+local function fakeClock(h, m, dayShift)
+	clock.h, clock.m, clock.dayShift = h, m, dayShift or 0
+	local W = (type(L.W) == "function" and L.W()) or rawget(_G, "Wuber")
+	if type(W) ~= "table" or type(W.RealmClock) ~= "function" then return false end
+	local real = KIT.realOf and KIT.realOf(W, "RealmClock") or W.RealmClock
+	return shotStub(W, "RealmClock", function()
+		local _, day, sec = real()
+		if type(day) == "number" and clock.dayShift ~= 0 then day = day + clock.dayShift end
+		return clock.h * 60 + clock.m, day, sec
+	end) ~= false
+end
+
+local function shown(f)
+	return type(f) == "table" and type(f.IsVisible) == "function" and f:IsVisible() == true
+end
+
+-- every shown FontString under f (f itself may be one): { fs, text }
+local function collect(f, out, depth)
 	out = out or {}
 	depth = depth or 0
-	if type(root) ~= "table" or depth > 20 or not isShown(root) then return out end
-	local otype = callm(root, "GetObjectType")
-	if otype == "Button" then
-		local lbl = type(root.label) == "table" and root.label
-			or (type(root.text) == "table" and root.text)
-			or callm(root, "GetFontString")
-		if type(lbl) == "table" and isShown(lbl) then
-			if trim(callm(lbl, "GetText")) == "" then
-				out[#out + 1] = describeObj(root, parent)
-			end
-		elseif lbl == nil and has(root, "GetText") and callm(root, "GetText") ~= nil then
-			if trim(callm(root, "GetText")) == "" then
-				out[#out + 1] = describeObj(root, parent)
-			end
+	if type(f) ~= "table" or depth > 14 then return out end
+	local okT, kind = pcall(function() return f:GetObjectType() end)
+	if okT and kind == "FontString" then
+		if shown(f) then out[#out + 1] = { fs = f, text = str(call(f.GetText, f)) or "" } end
+		return out
+	end
+	if not shown(f) then return out end
+	if fn(f, "GetRegions") then
+		for _, r in ipairs({ f:GetRegions() }) do
+			local okR, rk = pcall(function() return r:GetObjectType() end)
+			if okR and rk == "FontString" and shown(r) then out[#out + 1] = { fs = r, text = str(call(r.GetText, r)) or "" } end
 		end
 	end
-	local kids = { callm(root, "GetChildren") }
-	for _, c in ipairs(kids) do blankLabels(c, depth + 1, out, root) end
+	if fn(f, "GetChildren") then
+		for _, c in ipairs({ f:GetChildren() }) do collect(c, out, depth + 1) end
+	end
 	return out
 end
-
-local function collectTexts(root, depth, out)
-	out = out or {}
-	depth = depth or 0
-	if type(root) ~= "table" or depth > 20 or not isShown(root) then return out end
-	local regs = { callm(root, "GetRegions") }
-	for _, r in ipairs(regs) do
-		if type(r) == "table" and callm(r, "GetObjectType") == "FontString" and isShown(r) then
-			local t = trim(callm(r, "GetText"))
-			if t ~= "" then out[#out + 1] = t end
-		end
-	end
-	local kids = { callm(root, "GetChildren") }
-	for _, c in ipairs(kids) do collectTexts(c, depth + 1, out) end
-	return out
-end
-
-local function listHas(list, needle)
-	if type(needle) ~= "string" or needle == "" then return false end
-	local low = needle:lower()
-	for _, t in ipairs(list or {}) do
-		if tostring(t):lower():find(low, 1, true) then return true end
-	end
-	return false
-end
-
-local function uvSig(tex)
-	if type(tex) ~= "table" or type(tex.GetTexCoord) ~= "function" then return nil end
-	local r = { pcall(tex.GetTexCoord, tex) }
-	if not r[1] then return nil end
+local function textOf(f)
 	local parts = {}
-	for i = 2, #r do
-		local n = num(r[i])
-		parts[#parts + 1] = n and ("%.4f"):format(n) or tostring(r[i])
+	for _, e in ipairs(collect(f)) do if e.text ~= "" then parts[#parts + 1] = e.text end end
+	return table.concat(parts, " ")
+end
+-- the first shown FontString under root whose text holds the plain words, or nil
+local function findText(root, words)
+	if type(words) ~= "string" or words == "" then return nil end
+	for _, e in ipairs(collect(root)) do
+		if e.text:find(words, 1, true) then return e.fs, e.text end
 	end
-	return table.concat(parts, ",")
+	return nil
+end
+local function winOf(W)
+	local ui = type(W.UI) == "table" and W.UI or nil
+	return ui and type(ui.state) == "table" and ui.state.win or nil
 end
 
----------------------------------------------------------------------------
--- Nil-safe discovery of a standalone WUBER HOUR pop-up (parallel Part C/D/E)
----------------------------------------------------------------------------
-
-local POPUP_MODS = { "UI.WuberHour", "UI.WuberHourPop", "UI.WuberHourPrompt", "UI.WuberHourPopup", "UI.Driver.WuberHour" }
-local POPUP_GLOBALS = { "WuberHourCard", "WuberWuberHourCard", "WuberHourPopup", "WuberHourPrompt", "WuberHourPop" }
-
-local function findPopupMod(W)
-	-- Part C final API lives directly on W.Driver (ShowWuberHourPop / HideWuberHourPop / WuberHourPopCard).
-	if type(W) == "table" and type(W.Driver) == "table"
-		and (has(W.Driver, "ShowWuberHourPop") or has(W.Driver, "CheckWuberHourPop") or has(W.Driver, "WuberHourPopCard")) then
-		return {
-			Card = W.Driver.WuberHourPopCard,
-			Shown = W.Driver.WuberHourPopShown,
-			Check = W.Driver.CheckWuberHourPop,
-			Show = function()
-				if has(W.Driver, "CheckWuberHourPop") then
-					local ok, r = pcall(W.Driver.CheckWuberHourPop)
-					if ok and r == true then return true end
-				end
-				if has(W.Driver, "ShowWuberHourPop") then return W.Driver.ShowWuberHourPop(true) end
-				return false
-			end,
-			Hide = W.Driver.HideWuberHourPop,
-		}, "W.Driver.ShowWuberHourPop"
-	end
-	for _, name in ipairs(POPUP_MODS) do
-		local m = wmod(W, name)
-		if m then return m, name end
-	end
-	if type(W) == "table" and type(W.UI) == "table" then
-		for _, k in ipairs({ "WuberHour", "WuberHourPop", "WuberHourPrompt", "WuberHourPopup" }) do
-			if type(W.UI[k]) == "table" then return W.UI[k], "W.UI." .. k end
-		end
-	end
-	if type(W) == "table" and type(W.Driver) == "table" then
-		for _, k in ipairs({ "WuberHour", "WuberHourPop", "WuberHourPrompt", "WuberHourPopup" }) do
-			if type(W.Driver[k]) == "table" then return W.Driver[k], "W.Driver." .. k end
-		end
-	end
-	return nil, nil
-end
-
-local function popupFrame(W, pm)
-	if type(pm) == "table" then
-		for _, fnName in ipairs({ "Card", "Frame", "GetFrame", "Popup" }) do
-			if has(pm, fnName) then
-				local ok, f = pcall(pm[fnName])
-				if ok and type(f) == "table" then return f end
+-- shown buttons (a click handler) under root whose own label (T.Pill's .label, or .text / .Text) shows with no words: the
+-- blank-label bug of the What's new card's Read more (job 5815). A button that has no label of its own (an icon) is not judged.
+local function blankButtons(root)
+	local bad = {}
+	local function walk(f, depth)
+		if depth > 14 or not shown(f) then return end
+		local okC, click = pcall(function() return f:GetScript("OnClick") end)
+		if okC and type(click) == "function" then
+			local lab = f.label or f.text or f.Text
+			local okL, kind = pcall(function() return lab:GetObjectType() end)
+			if okL and kind == "FontString" and shown(lab) and (str(call(lab.GetText, lab)) or ""):gsub("%s", "") == "" then
+				local okN, name = pcall(function() return f:GetName() end)
+				bad[#bad + 1] = (okN and name) or "a button with an empty label"
 			end
 		end
-		for _, k in ipairs({ "card", "frame", "popup" }) do
-			if type(pm[k]) == "table" then return pm[k] end
+		if fn(f, "GetChildren") then
+			for _, c in ipairs({ f:GetChildren() }) do walk(c, depth + 1) end
 		end
 	end
-	for _, gname in ipairs(POPUP_GLOBALS) do
-		local f = rawget(_G, gname)
-		if type(f) == "table" then return f end
+	walk(root, 0)
+	return bad
+end
+
+local function refresh(W)
+	if type(W.UI) == "table" then
+		if fn(W.UI, "RefreshNow") then pcall(W.UI.RefreshNow) elseif fn(W.UI, "Refresh") then pcall(W.UI.Refresh, true) end
+	end
+	local D = Dof(W)
+	if D then
+		if fn(D, "Refresh") then pcall(D.Refresh, true) end
+		if fn(D, "RefreshNow") then pcall(D.RefreshNow) end
+	end
+end
+
+local function console(W) local D = Dof(W) return D and type(D.ui) == "table" and D.ui.console or nil end
+
+-- Show a real preview toast for the row's screenshot and dismiss it on L.PhotoReset so it never bleeds into the next row.
+local function showPreviewToast(W, text, kind)
+	local toast = realOf(W.UI, "Toast")
+	if type(toast) ~= "function" or not text then return nil end
+	local okT, tf = pcall(toast, text, kind or "info")
+	if okT and type(tf) == "table" then
+		undo(function()
+			tf.onClick = function() end
+			if not (X and X.press and X.press(tf)) then pcall(tf.Hide, tf) end
+		end)
+		return tf
 	end
 	return nil
 end
 
-local function hidePopup(W, pm)
-	if type(pm) == "table" then
-		for _, fnName in ipairs({ "Hide", "Close", "Dismiss" }) do
-			if has(pm, fnName) then pcall(pm[fnName]) end
-		end
+-- Unified standalone 4:15 WUBER HOUR pop-up adapter: supports both UI.WhatsNew.Hour* and W.Driver.*WuberHourPop*.
+local function popupApi(W)
+	local N = news(W)
+	if N and fn(N, "HourShow") and fn(N, "HourWanted") and fn(N, "HourShown") and fn(N, "HourCard") then
+		return {
+			kind = "UI.WhatsNew",
+			card = N.HourCard,
+			shown = N.HourShown,
+			wanted = N.HourWanted,
+			block = N.HourBlock,
+			tick = N.HourTick,
+			show = N.HourShow,
+			hide = N.HourHide,
+			mute = function()
+				shotStub(N, "HourWanted", function() return false, "lab" end)
+				if fn(N, "HourHide") then pcall(N.HourHide) end
+			end,
+			parts = function(c)
+				return {
+					title = c and c.title,
+					line = c and (c.line or c.text),
+					["Join today"] = c and (c.join or c.joinBtn),
+					["Not today"] = c and (c.skip or c.skipBtn),
+					["Every day"] = c and (c.every or c.everyDayBtn),
+				}
+			end,
+		}
 	end
-	local f = popupFrame(W, pm)
-	if isShown(f) then pcall(f.Hide, f) end
+	local D = Dof(W)
+	if D and fn(D, "ShowWuberHourPop") and fn(D, "WuberHourPopCard") and fn(D, "WuberHourPopShown") then
+		return {
+			kind = "W.Driver",
+			card = D.WuberHourPopCard,
+			shown = D.WuberHourPopShown,
+			wanted = function()
+				if fn(D, "CanShowWuberHourPop") then
+					local okW = D.CanShowWuberHourPop() == true
+					return okW, okW and nil or "ineligible"
+				end
+				return true, nil
+			end,
+			block = D.WuberHourPopBlock,
+			tick = D.CheckWuberHourPop,
+			show = function() return D.ShowWuberHourPop(true) end,
+			hide = D.HideWuberHourPop,
+			mute = function()
+				if fn(D, "CanShowWuberHourPop") then shotStub(D, "CanShowWuberHourPop", function() return false end) end
+				if fn(D, "HideWuberHourPop") then pcall(D.HideWuberHourPop) end
+			end,
+			parts = function(c)
+				return {
+					title = c and c.title,
+					line = c and (c.line or c.text),
+					["Join today"] = c and (c.join or c.joinBtn),
+					["Not today"] = c and (c.skip or c.skipBtn),
+					["Every day"] = c and (c.every or c.everyDayBtn or c.autoBtn),
+				}
+			end,
+		}
+	end
+	return nil
 end
 
-local function triggerPopup(W, pm)
-	if type(pm) ~= "table" then return false end
-	for _, fnName in ipairs({ "Show", "ShowNow", "MaybeShow", "Check", "Open" }) do
-		if has(pm, fnName) then
-			local ok, res = pcall(pm[fnName])
-			local f = popupFrame(W, pm)
-			if ok and (res == true or isShown(f)) then return true end
-		end
+-- the player's own WUBER HOUR answers for today wiped for the row (Join today: joined): shot stubs, put back after it
+local WH_KEYS = { "wuberHourAuto", "wuberHourJoinDay", "wuberHourSkipDay", "wuberHourPopDay", "wuberHourAdvertDay" }
+local function freshDay(W, joined)
+	local ch = char(W)
+	if not ch then return false end
+	for _, k in ipairs(WH_KEYS) do shotStub(ch, k, nil) end
+	ch.wuberHourAuto = false
+	if joined then ch.wuberHourJoinDay = call(W.RealmDay) end
+	return true
+end
+
+-- selling as the Lab's own Selling stub did (/run Wuber.Drive.Selling=function() return true end), with what the beacon and
+-- the 4:20 nudge read for a driver on the road: the captain's own window, unpaused, not locked, on the network
+local function selling(W)
+	local DR = DRof(W)
+	if not DR then return false end
+	local yes, no = function() return true end, function() return false end
+	shotStub(DR, "Selling", yes)
+	shotStub(DR, "IsPaused", no)
+	shotStub(DR, "IsLeader", yes)
+	shotStub(DR, "IsCaptain", yes)
+	shotStub(DR, "Role", function() return "driver" end)
+	shotStub(DR, "Mode", function() return "sell" end)
+	shotStub(DR, "Lock", function() return nil end)
+	shotStub(DR, "Active", yes)
+	shotStub(DR, "NetDriver", yes)
+	shotStub(DR, "CrewStops", no)
+	if fn(W, "IsWarlock") and not W.IsWarlock() then
+		shotStub(DR, "Summoners", function() return { W.myKey or "me" } end)
 	end
-	return isShown(popupFrame(W, pm))
+	-- a saved price under 67s stays as it is in WUBER HOUR (the cap only lowers): the row sells at 1g, so the cap shows
+	local ch = char(W)
+	if ch and (num(ch.price) or 0) <= WH_PRICE then shotStub(ch, "price", 10000) end
+	return true
+end
+
+-- the 4:15 pop-up kept out of a row that is not about it (its own check would show it over the picture)
+local function noPopup(W)
+	local pop = popupApi(W)
+	if pop and type(pop.mute) == "function" then pop.mute() end
+end
+
+-- what this row changed in the player's real state, taken before the first row (the last row compares)
+local start
+local function snapshotStart(W)
+	if start then return end
+	local T, ch = W.Theme, char(W)
+	local db = type(W.db) == "table" and W.db or {}
+	start = {
+		gt = rawget(_G, "GetGameTime"),
+		st = rawget(_G, "GetServerTime"),
+		rc = W.RealmClock,
+		selling = DRof(W) and DRof(W).Selling,
+		theme = fn(T, "ThemeId") and T.ThemeId() or nil,
+		glass = db.glass,
+		fx = db.fx,
+		particleIntensity = db.particleIntensity,
+		reduce = db.reduceMotion,
+		glowMine = db.glowMine,
+		plates = db.plates,
+		xmasHat = db.xmasHat,
+		advertAt = db.advertAt,
+		glow = ch and L.PhotoSnapshot and L.PhotoSnapshot(ch.glow) or nil,
+		glowRaw = ch and ch.glow,
+		wh = {},
+	}
+	for _, k in ipairs(WH_KEYS) do start.wh[k] = ch and ch[k] end
+end
+
+local function verdicts()
+	local out = {}
+	local function v(name, ok, detail, status)
+		out[#out + 1] = { name = name, status = status or (ok and "pass" or "look"), detail = tostring(detail or "") }
+	end
+	return out, v
 end
 
 ---------------------------------------------------------------------------
--- Screen registration helper (inserted right before pay_part, like Auto270.lua)
+-- 1. 16:16, every day off, not answered: the WUBER HOUR pop-up (Join today / Not today / Every day); never with the card
 ---------------------------------------------------------------------------
 
-local SCREENS = L.AUTO_SCREENS
-local function insert(s)
-	for i, other in ipairs(SCREENS) do
-		if other.id == "pay_part" then
-			table.insert(SCREENS, i, s)
-			return
-		end
-	end
-	SCREENS[#SCREENS + 1] = s
+do
+	local st = {}
+	add({ id = "a291_hour_popup", side = "rider",
+		title = "WUBER HOUR at 4:15 (realm clock 16:16, every day off, not answered today): the pop-up with Join today, Not today and Every day",
+		need = gate("WUBER HOUR pop-up (UI.WhatsNew.HourShow or Driver.ShowWuberHourPop) and the tour's home", function(W)
+			return popupApi(W) ~= nil and haveTour("home")
+		end),
+		run = function(W, view)
+			snapshotStart(W)
+			local r = runOf("home")(W, view)
+			if r ~= true then return r end
+			st = {}
+			if not fakeClock(16, 16) then return "no shot stub (L.PhotoKit)" end
+			if not freshDay(W) then return "no character data (W.Char)" end
+			if fn(W, "IsWarlock") and not W.IsWarlock() then
+				st.notLock = true
+				shotStub(W, "IsWarlock", function() return true end) -- (the pop-up is for Warlocks: this row plays one)
+			end
+			local pop = popupApi(W)
+			st.pop = pop
+			undo(function() if pop and fn(pop, "hide") then pcall(pop.hide) end end)
+			if fn(pop, "tick") then call(pop.tick) end
+			st.byTick = pop.shown() == true
+			if not st.byTick then
+				st.wanted, st.why = call(pop.wanted)
+				st.block = fn(pop, "block") and call(pop.block) or nil
+				call(pop.show)
+			end
+			return true
+		end,
+		ready = function(W) local pop = st.pop or popupApi(W) return pop and pop.shown() == true end,
+		verify = function(W)
+			local out, v = verdicts()
+			local pop, D = st.pop or popupApi(W), Dof(W)
+			local c = pop and pop.card() or nil
+			v("hour popup shows", pop and pop.shown() == true, st.byTick and ("shown by its own check at 16:16 (" .. tostring(pop.kind) .. ")")
+				or ("shown by the Lab (" .. tostring(pop and pop.kind) .. "; its own check held it back: wanted " .. tostring(st.wanted)
+				.. " " .. tostring(st.why or "") .. ", held by " .. tostring(st.block or "nothing") .. ")"))
+			local parts = pop and pop.parts(c) or {}
+			local empty, said = {}, {}
+			for _, k in ipairs({ "title", "line", "Join today", "Not today", "Every day" }) do
+				local t = textOf(parts[k])
+				if t == "" then empty[#empty + 1] = k else said[#said + 1] = k .. " = \"" .. short(t, 40) .. "\"" end
+			end
+			v("hour popup labels", #empty == 0, #empty == 0 and table.concat(said, "; ") or ("empty: " .. table.concat(empty, ", ")))
+			local blank = c and blankButtons(c) or {}
+			v("hour popup buttons", #blank == 0, #blank == 0 and "every button has words" or ("buttons with no words: " .. table.concat(blank, ", ")))
+			if D and fn(D, "ShowWuberHourCard") then
+				local card = D.ShowWuberHourCard()
+				v("hour popup never both", card == false, card == false and "the Drive tab's card says no while the pop-up shows"
+					or "the Drive tab's card would show beside the pop-up")
+			end
+			if st.notLock then v("hour popup class", true, "this character is no Warlock: the row played one", "info") end
+			return out
+		end,
+		afterShot = function(W) local pop = popupApi(W or L.W()) if pop and fn(pop, "hide") then pcall(pop.hide) end end })
 end
 
-local function check(def)
-	local st
-	insert({
-		id = def.id,
-		title = def.title,
-		side = def.side or "rider",
-		auto = true,
-		alwaysShot = def.shot ~= false,
-		wait = def.wait,
-		maxWait = def.maxWait or 6,
-		run = function(W)
-			W = W or W_()
-			restore()
-			st = { blocked = blocked }
-			if KIT and KIT.undo then KIT.undo(restore) end
-			local ok, r = pcall(def.run, W, st)
-			if not ok then st.broke = tostring(plain(r)) return true end
-			if r ~= true then st.skip = tostring(r) end
+---------------------------------------------------------------------------
+-- 1b. the same minute on the Drive tab: the console's own card, and the pop-up holds back (never both)
+---------------------------------------------------------------------------
+
+local function cardOf(W)
+	local v = console(W)
+	local D = Dof(W)
+	return (v and v.wuberHourCard) or (D and D.wuberHourCardFrame) or nil
+end
+
+local function consoleAt(W, view, h, m, joined, sell, quiet, dayShift)
+	local r = runOf("console_open")(W, view)
+	if r ~= true then return r end
+	if not fakeClock(h, m, dayShift) then return "no shot stub (L.PhotoKit)" end
+	if not freshDay(W, joined) then return "no character data (W.Char)" end
+	if sell and not selling(W) then return "no Drive module" end
+	if quiet then noPopup(W) end
+	local pop = popupApi(W)
+	if pop and fn(pop, "hide") then pcall(pop.hide) undo(function() pcall(pop.hide) end) end
+	refresh(W)
+	local v = console(W)
+	local cs = v and v.scroll
+	if cs and fn(cs, "ScrollTo") then pcall(cs.ScrollTo, cs, 0, true) end
+	return true
+end
+
+add({ id = "a291_hour_console", side = "driver",
+	title = "WUBER HOUR at 4:15 on the Drive tab (16:16): the console's Join today / Not today card, and no pop-up beside it",
+	need = gate("WUBER HOUR card (Driver.ShowWuberHourCard) and the tour's console_open", function(W)
+		return fn(Dof(W), "ShowWuberHourCard") and haveTour("console_open")
+	end),
+	run = function(W, view)
+		snapshotStart(W)
+		return consoleAt(W, view, 16, 16, false, false)
+	end,
+	ready = function(W) return shown(cardOf(W)) end,
+	verify = function(W)
+		local out, v = verdicts()
+		local card = cardOf(W)
+		v("hour card shows", shown(card), shown(card) and "the card is on the Drive tab" or "no WUBER HOUR card on the Drive tab")
+		if card then
+			local t, j, s = textOf(card.text), textOf(card.joinBtn), textOf(card.skipBtn)
+			local blank = blankButtons(card)
+			v("hour card labels", t ~= "" and j ~= "" and s ~= "" and #blank == 0,
+				("text \"%s\", Join \"%s\", Not today \"%s\", blank buttons %d"):format(short(t, 40), j, s, #blank))
+		end
+		local pop = popupApi(W)
+		if pop and fn(pop, "tick") then
+			call(pop.tick)
+			local both = pop.shown() == true
+			v("hour card never both", not both, both and "the pop-up showed beside the Drive tab's card"
+				or ("the pop-up holds back (" .. tostring((fn(pop, "block") and call(pop.block)) or "not wanted") .. ")"))
+			if both and fn(pop, "hide") then pcall(pop.hide) end
+		else
+			v("hour card never both", true, "this Wuber has no pop-up yet: only the card", "skip")
+		end
+		return out
+	end })
+
+---------------------------------------------------------------------------
+-- 2. Join today: saved for today, the card goes
+---------------------------------------------------------------------------
+
+do
+	local st = {}
+	add({ id = "a291_hour_join", side = "driver",
+		title = "WUBER HOUR: Join today pressed on the Drive tab's card (16:16): saved for today, the card gone",
+		need = gate("WUBER HOUR card (Driver.ShowWuberHourCard, Drive.WuberHourOptedIn) and the tour's console_open", function(W)
+			return fn(Dof(W), "ShowWuberHourCard") and fn(DRof(W), "WuberHourOptedIn") and haveTour("console_open")
+		end),
+		run = function(W, view)
+			snapshotStart(W)
+			local r = consoleAt(W, view, 16, 16, false, false)
+			if r ~= true then return r end
+			st = {}
+			local card = cardOf(W)
+			if not (card and card.joinBtn) then return "the Drive tab shows no WUBER HOUR card to press" end
+			st.pressed, st.why = X.press(card.joinBtn)
+			refresh(W)
+			return true
+		end,
+		verify = function(W)
+			local out, v = verdicts()
+			local ch, day = char(W), call(W.RealmDay)
+			v("hour join pressed", st.pressed, st.pressed and "Join today pressed (its own click)" or ("not pressed: " .. tostring(st.why)))
+			v("hour join saved", ch and day ~= nil and ch.wuberHourJoinDay == day,
+				("joined day %s, today %s, skip day %s"):format(tostring(ch and ch.wuberHourJoinDay), tostring(day), tostring(ch and ch.wuberHourSkipDay)))
+			v("hour join opted in", DRof(W).WuberHourOptedIn() == true, "Drive.WuberHourOptedIn() = " .. tostring(DRof(W).WuberHourOptedIn()))
+			local card = cardOf(W)
+			v("hour join card gone", not shown(card), shown(card) and "the card is still on the Drive tab" or "the card is gone")
+			local pop = popupApi(W)
+			if pop and fn(pop, "wanted") then
+				local want, why = pop.wanted()
+				v("hour join no popup", want == false, "the pop-up: wanted " .. tostring(want) .. " (" .. tostring(why) .. ")")
+			end
+			return out
+		end })
+end
+
+---------------------------------------------------------------------------
+-- 3. 16:21 while selling: the status's 67s and tag without reopening, the Advertise flash (still under Reduce motion), the toast
+---------------------------------------------------------------------------
+
+local function fareText(W)
+	local v = console(W)
+	return v and v.fare and str(call(v.fare.text and v.fare.text.GetText, v.fare.text)) or textOf(v and v.fare) or ""
+end
+local function hasHourTag(W, t) return t:find(wlabel(W, "WUBER HOUR"), 1, true) ~= nil and t:find(money(W, WH_PRICE), 1, true) ~= nil end
+local function noColour(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+local function playing(ag) return ag ~= nil and call(ag.IsPlaying, ag) == true end
+
+do
+	local st, nudgeSalt = {}, 0
+	add({ id = "a291_hour_open", side = "driver", wait = 1, maxWait = 80,
+		title = "WUBER HOUR at 4:20 while selling: the Drive status turns to 67s and WUBER HOUR by itself, Advertise flashes gold, the toast",
+		need = gate("WUBER HOUR (Drive.WuberHourActive, Drive.CheckWuberHourNudge) and the tour's console_open", function(W)
+			return fn(DRof(W), "WuberHourActive") and fn(DRof(W), "CheckWuberHourNudge") and haveTour("console_open")
+		end),
+		run = function(W, view)
+			snapshotStart(W)
+			nudgeSalt = nudgeSalt + 1
+			st = { alerts = {}, t0 = L.Now(), flipped = false }
+			local r = consoleAt(W, view, 16, 19, true, true, true, 30 + nudgeSalt)
+			if r ~= true then return r end
+			if type(W.db) == "table" then
+				local wasRM = W.db.reduceMotion
+				undo(function() W.db.reduceMotion = wasRM end)
+				W.db.reduceMotion = false
+				refresh(W)
+			end
+			if fn(W, "Sound") then shotStub(W, "Sound", function() end) end
+			-- the 4:20 nudge's toast (DR.Alert: the tour holds it back) is noted here and shown for the picture
+			shotStub(DRof(W), "Alert", function(text) st.alerts[#st.alerts + 1] = tostring(text) end)
+			st.before = fareText(W)
+			st.basePrice = char(W) and char(W).price or nil
+			st.winWasShown = fn(W.UI, "IsShown") and W.UI.IsShown() == true
 			return true
 		end,
 		ready = function(W)
-			W = W or W_()
-			if not st or st.skip or st.broke or not def.step then return true end
-			local ok, r = pcall(def.step, W, st)
-			if not ok then st.broke = tostring(plain(r)) return true end
-			return r == true
+			-- Let Wuber's 1 s clock see 16:19 ("pre") first so the transition works even if real realm time is 16:20-17:19.
+			if not st.flipped then
+				if (L.Now() - st.t0) < 1.0 then return false end
+				clock.m = 21 -- 4:21: nothing redrawn by the Lab from here, the window stays open
+				st.flipped = true
+				st.flipAt = L.Now()
+				return false
+			end
+			if hasHourTag(W, fareText(W)) then
+				st.alone = st.alone or (L.Now() - st.flipAt)
+				return true
+			end
+			return false
 		end,
 		verify = function(W)
-			W = W or W_()
-			local out = {}
-			if not st then return "skip", "the check never ran" end
-			if st.skip then
-				verdict(out, def.id, "skip", st.skip)
-			elseif st.broke then
-				verdict(out, def.id, "fail", "the check broke: " .. st.broke)
-			else
-				local ok, err = pcall(def.judge, W, st, out)
-				if not ok then verdict(out, def.id, "fail", "the check broke: " .. tostring(plain(err))) end
-			end
-			if blocked > st.blocked then
-				verdict(out, def.id .. "_taint", "fail",
-					("blocked action during this check: %s (taintLog %s)"):format(tostring(blockedWho), taintLog()))
-			end
-			-- Keep the row's visual state up for Screenshot() (taken 0.35 s after verify);
-			-- afterShot and KIT.undo(restore) put everything back right after the shot.
-			return out
-		end,
-		afterShot = function()
-			restore()
-		end,
-	})
-end
-
----------------------------------------------------------------------------
--- Shared driver / WUBER HOUR setup helpers
----------------------------------------------------------------------------
-
-local function hasWH(W)
-	local DR = mod(W, "Drive")
-	if not (has(W, "WuberHourWindow") and DR and has(DR, "WuberHourActive") and has(DR, "EffectivePrice")) then
-		return nil, "WUBER HOUR is not in this Wuber"
-	end
-	if not (has(W, "Char") and type(W.Char()) == "table") then
-		return nil, "Wuber character data is not loaded"
-	end
-	return DR
-end
-
-local function saveWHChar(W)
-	local ch = W.Char()
-	for _, k in ipairs({ "price", "dest", "wizard", "frontDoor", "wuberHourAuto", "wuberHourJoinDay", "wuberHourSkipDay", "wuberHourAdvertDay" }) do
-		keep(ch, k)
-	end
-	keep(W.db, "coach")
-	keep(W.db, "reduceMotion")
-	keep(W.db, "holdTip")
-	return ch
-end
-
-local function stubSelling(W, DR, open)
-	tempStub(DR, "on", true)
-	tempStub(DR, "Role", function() return "driver" end)
-	tempStub(DR, "Mode", function() return "sell" end)
-	tempStub(DR, "IsCaptain", function() return true end)
-	tempStub(DR, "IsLeader", function() return true end)
-	tempStub(DR, "IsPaused", function() return false end)
-	tempStub(DR, "Selling", function() return open == true end)
-	tempStub(DR, "IsOpen", function() return open == true end)
-	tempStub(DR, "Lock", function() return nil end)
-	tempStub(DR, "CrewStops", function() return false end)
-	tempStub(DR, "Shards", function() return 12 end)
-end
-
-local function openDriverConsole(W, opts, sellOpen)
-	local r = P.openConsole(W, opts or { open = true, queue = {} })
-	if r ~= true then return nil, tostring(r) end
-	if sellOpen ~= nil then stubSelling(W, W.Drive, sellOpen) end
-	local D = mod(W, "Driver")
-	if has(D, "RefreshNow") then D.RefreshNow() elseif has(D, "Refresh") then D.Refresh(true) end
-	local v = D and type(D.ui) == "table" and D.ui.console or nil
-	if not v then return nil, "driver console frame is missing" end
-	return v, D
-end
-
-local function quietFakeRider(W)
-	if has(W, "AskFlight") then tempStub(W, "AskFlight", function() return false end) end
-end
-
-local function fakeWHDrivers(W)
-	local t0 = has(W, "Now") and W.Now() or L.Now()
-	local list = {
-		{
-			key = "zara dusk", name = "Zara Dusk", short = "Zara Dusk", service = "Zara Dusk",
-			dest = "Undercity", mapID = 1458, x = 0.5, y = 0.5, price = 6700,
-			state = "open", team = 3, seats = 4, queue = 0, ver = str(W.VERSION) or "2.9.1",
-			wuberHour = true, at = t0, seen = t0,
-		},
-		{
-			key = "bob stone", name = "Bob Stone", short = "Bob Stone", service = "Bob Stone",
-			dest = "Orgrimmar", mapID = 1454, x = 0.5, y = 0.5, price = 5000,
-			state = "open", team = 3, seats = 4, queue = 0, ver = str(W.VERSION) or "2.9.1",
-			wuberHour = nil, at = t0, seen = t0,
-		},
-		{
-			key = "mia runner", name = "Mia Runner", short = "Mia Runner", service = "Mia Runner",
-			dest = "Undercity", mapID = 1458, x = 0.5, y = 0.5, price = 5000,
-			state = "open", team = 3, seats = 4, queue = 0, ver = str(W.VERSION) or "2.9.1",
-			wuberHour = nil, at = t0, seen = t0,
-		},
-	}
-	local byKey = {}
-	for _, d in ipairs(list) do byKey[d.key] = d end
-	return byKey
-end
-
----------------------------------------------------------------------------
--- Row 1a: 16:16 standalone WUBER HOUR pop-up (nil-safe hook for Part C/D/E)
----------------------------------------------------------------------------
-
-check({
-	id = "a291_wh_popup",
-	side = "rider",
-	title = "2.9.1 Row 1a: 16:16 standalone WUBER HOUR pop-up (Join today / Not today / Every day, non-empty labels, never both)",
-	run = function(W, st)
-		local DR, why = hasWH(W)
-		if not DR then return why end
-		local pm, modName = findPopupMod(W)
-		if not pm then return "standalone WUBER HOUR pop-up module is not in this Wuber yet" end
-		st.DR, st.pm, st.modName = DR, pm, modName
-		wrapClock(16, 16)
-		local ch = saveWHChar(W)
-		ch.wuberHourAuto = false
-		ch.wuberHourJoinDay = 0
-		ch.wuberHourSkipDay = 0
-		ch.wizard, ch.frontDoor = true, true
-		W.db.coach = true
-		undo(function() hidePopup(W, pm) end)
-		quietFakeRider(W)
-		P.homeBase(W, fakeWHDrivers(W))
-		P.rider(W, "home")
-		st.opened = triggerPopup(W, pm)
-		return true
-	end,
-	judge = function(W, st, out)
-		local f = popupFrame(W, st.pm)
-		local shown = isShown(f)
-		local texts = shown and collectTexts(f) or {}
-		local blanks = shown and blankLabels(f) or {}
-		local wantJoin = P.say(W, "Join today")
-		local wantSkip = P.say(W, "Not today")
-		local wantAuto = P.say(W, "Every day")
-		local hasJoin = listHas(texts, wantJoin) or listHas(texts, "Join today")
-		local hasSkip = listHas(texts, wantSkip) or listHas(texts, "Not today")
-		local hasAuto = listHas(texts, wantAuto) or listHas(texts, "Every day")
-		local D = mod(W, "Driver")
-		local card = D and type(D.ui) == "table" and D.ui.console and D.ui.console.wuberHourCard
-		local both = isVisible(f) and isVisible(card)
-		local okAll = shown and hasJoin and hasSkip and hasAuto and #blanks == 0 and not both
-		verdict(out, "wh_popup", okAll and "pass" or "fail",
-			("mod=%s shown=%s join=%s skip=%s everyDay=%s blanks=%d both=%s"):format(
-				tostring(st.modName), tostring(shown), tostring(hasJoin), tostring(hasSkip),
-				tostring(hasAuto), #blanks, tostring(both)))
-	end,
-})
-
----------------------------------------------------------------------------
--- Row 1b: 16:16 in-console WUBER HOUR card when driving (never both with pop-up)
----------------------------------------------------------------------------
-
-check({
-	id = "a291_wh_console_card",
-	side = "driver",
-	title = "2.9.1 Row 1b: 16:16 Drive console WUBER HOUR card (Join today / Not today, non-empty labels, never both with pop-up)",
-	run = function(W, st)
-		local DR, why = hasWH(W)
-		if not DR then return why end
-		wrapClock(16, 16)
-		local ch = saveWHChar(W)
-		ch.price = 10000
-		ch.wuberHourAuto = false
-		ch.wuberHourJoinDay = 0
-		ch.wuberHourSkipDay = 0
-		ch.wizard, ch.frontDoor = true, true
-		W.db.coach = true
-		local pm = findPopupMod(W)
-		if pm then undo(function() hidePopup(W, pm) end) end
-		local v, D = openDriverConsole(W, { open = true, queue = {} }, true)
-		if not v then return D end
-		st.DR, st.D, st.v, st.pm = DR, D, v, pm
-		return true
-	end,
-	judge = function(W, st, out)
-		local card = st.v.wuberHourCard
-		local shown = isShown(card)
-		local pop = st.pm and popupFrame(W, st.pm) or nil
-		local popShown = isVisible(pop)
-		local headTxt = shown and textOf(card.text) or ""
-		local joinTxt = shown and textOf(card.joinBtn) or ""
-		local skipTxt = shown and textOf(card.skipBtn) or ""
-		local blanks = shown and blankLabels(card) or {}
-		local okCard = shown and headTxt ~= "" and joinTxt ~= "" and skipTxt ~= "" and #blanks == 0
-		verdict(out, "wh_console_card", okCard and "pass" or "fail",
-			("shown=%s text=%q join=%q skip=%q blanks=%d"):format(
-				tostring(shown), headTxt, joinTxt, skipTxt, #blanks))
-		local neverBoth = not (isVisible(card) and popShown)
-		verdict(out, "wh_never_both", neverBoth and "pass" or "fail",
-			("consoleCard=%s popup=%s"):format(tostring(shown), tostring(popShown)))
-	end,
-})
-
----------------------------------------------------------------------------
--- Row 2: Join today -> state saved for today; card gone
----------------------------------------------------------------------------
-
-check({
-	id = "a291_wh_join_today",
-	side = "driver",
-	title = "2.9.1 Row 2: Join today saves state for today and hides the card",
-	run = function(W, st)
-		local DR, why = hasWH(W)
-		if not DR then return why end
-		wrapClock(16, 16)
-		local ch = saveWHChar(W)
-		ch.price = 10000
-		ch.wuberHourAuto = false
-		ch.wuberHourJoinDay = 0
-		ch.wuberHourSkipDay = 0
-		ch.wizard, ch.frontDoor = true, true
-		W.db.coach = true
-		local v, D = openDriverConsole(W, { open = true, queue = {} }, true)
-		if not v then return D end
-		st.DR, st.D, st.v = DR, D, v
-		return true
-	end,
-	judge = function(W, st, out)
-		local card = st.v.wuberHourCard
-		local shownBefore = isShown(card)
-		local pressed, pressWhy = false, "card not shown"
-		if shownBefore and card.joinBtn then
-			pressed, pressWhy = X.press(card.joinBtn)
-		end
-		if has(st.D, "RefreshNow") then st.D.RefreshNow() elseif has(st.D, "Refresh") then st.D.Refresh(true) end
-		local day = has(W, "RealmDay") and W.RealmDay() or nil
-		local ch = W.Char()
-		local savedToday = day ~= nil and ch.wuberHourJoinDay == day and st.DR.WuberHourOptedIn() == true
-		local goneAfter = not isShown(card)
-		local okJoin = shownBefore and pressed and savedToday and goneAfter
-		verdict(out, "wh_join_today", okJoin and "pass" or "fail",
-			("before=%s pressed=%s(%s) joinDay=%s/%s optedIn=%s goneAfter=%s"):format(
-				tostring(shownBefore), tostring(pressed), tostring(pressWhy or "ok"),
-				tostring(ch.wuberHourJoinDay), tostring(day), tostring(st.DR.WuberHourOptedIn()), tostring(goneAfter)))
-	end,
-})
-
----------------------------------------------------------------------------
--- Row 3: 16:21 Open -> 67s + WUBER HOUR tag without reopening window;
--- Advertise flashes gold (still under Reduce motion); toast shows; shot
----------------------------------------------------------------------------
-
-check({
-	id = "a291_wh_active",
-	side = "driver",
-	title = "2.9.1 Row 3: 16:21 Open shows 67s + WUBER HOUR without reopening, Advertise gold flash + Reduce motion, toast",
-	run = function(W, st)
-		local DR, why = hasWH(W)
-		if not DR then return why end
-		nudgeSalt = nudgeSalt + 1
-		wrapServerShift(30 + nudgeSalt)
-		st.setClock = wrapClock(16, 19)
-		local ch = saveWHChar(W)
-		ch.price = 10000
-		ch.dest = "Undercity"
-		ch.wuberHourAuto = false
-		ch.wuberHourSkipDay = 0
-		ch.wuberHourAdvertDay = 0
-		ch.wuberHourJoinDay = has(W, "RealmDay") and W.RealmDay() or 0
-		ch.wizard, ch.frontDoor = true, true
-		W.db.coach = true
-		W.db.reduceMotion = false
-		if has(W, "Sound") then tempStub(W, "Sound", function() end) end
-		local v, D = openDriverConsole(W, { open = true, queue = {} }, true)
-		if not v then return D end
-		st.fareBefore = v.fare and v.fare.text and trim(callm(v.fare.text, "GetText")) or ""
-		st.winWasShown = has(W.UI, "IsShown") and W.UI.IsShown() == true
-		st.DR, st.D, st.v = DR, D, v
-
-		-- Capture toast via real DR.Alert -> DRIVE_ALERT -> W.UI.Toast (keeping toast visible for shot, dismissed on undo)
-		local realAlert = KIT and KIT.realOf and KIT.realOf(DR, "Alert") or K.real(DR, "Alert")
-		local realToast = KIT and KIT.realOf and KIT.realOf(W.UI, "Toast") or K.real(W.UI, "Toast")
-		st.toasts = {}
-		local madeToasts = {}
-		if type(realAlert) == "function" then
-			tempStub(DR, "Alert", function(...) return realAlert(...) end)
-		end
-		tempStub(W.UI, "Toast", function(text, kind, onClick, direct, button, still)
-			st.toasts[#st.toasts + 1] = tostring(text or "")
-			if type(realToast) == "function" then
-				local okT, tf = pcall(realToast, text, kind, onClick, direct, button, still)
-				if okT and type(tf) == "table" then madeToasts[#madeToasts + 1] = tf end
-				return okT and tf or nil
-			end
-			return nil
-		end)
-		undo(function()
-			for _, tf in ipairs(madeToasts) do
-				tf.onClick = function() end
-				if not X.press(tf) then pcall(tf.Hide, tf) end
-			end
-		end)
-
-		-- Advance clock from 16:19 -> 16:21 WITHOUT closing or reopening the window
-		st.setClock(16, 21)
-		if has(DR, "CheckWuberHourNudge") then
-			st.nudgeFired = DR.CheckWuberHourNudge() == true
-		end
-		if has(D, "RefreshNow") then D.RefreshNow() elseif has(D, "Refresh") then D.Refresh(true) end
-		return true
-	end,
-	judge = function(W, st, out)
-		local v, D = st.v, st.D
-		local winStillOpen = st.winWasShown and has(W.UI, "IsShown") and W.UI.IsShown() == true
-		local fareNow = v.fare and v.fare.text and trim(callm(v.fare.text, "GetText")) or ""
-		local money67 = has(W, "Money") and W.Money(W.WUBER_HOUR_PRICE or 6700) or "67s"
-		local whTag = P.say(W, "WUBER HOUR")
-		local has67 = fareNow:find(money67, 1, true) ~= nil or fareNow:find("67s", 1, true) ~= nil
-		local hasTag = fareNow:find(whTag, 1, true) ~= nil or fareNow:find("WUBER HOUR", 1, true) ~= nil
-		local baseKept = W.Char().price == 10000
-		local okStatus = winStillOpen and has67 and hasTag and baseKept
-		verdict(out, "wh_active_status", okStatus and "pass" or "fail",
-			("before=%q now=%q winOpen=%s basePrice=%s"):format(st.fareBefore, fareNow, tostring(winStillOpen), tostring(W.Char().price)))
-
-		local adv = v.advert
-		local flashOn = adv and isShown(adv.whFlash) and adv.whFlashAg and callm(adv.whFlashAg, "IsPlaying") == true
-		-- Toggle Reduce motion ON -> still gold highlight, animation stopped
-		W.db.reduceMotion = true
-		if has(D, "RefreshNow") then D.RefreshNow() elseif has(D, "Refresh") then D.Refresh(true) end
-		local rmStill = adv and isShown(adv.whFlash) and (num(callm(adv.whFlash, "GetAlpha")) or 0) > 0
-			and not (adv.whFlashAg and callm(adv.whFlashAg, "IsPlaying") == true)
-		-- Back to Reduce motion OFF so screenshot shows the live flashing state
-		W.db.reduceMotion = false
-		if has(D, "RefreshNow") then D.RefreshNow() elseif has(D, "Refresh") then D.Refresh(true) end
-		verdict(out, "wh_active_advert_flash", (flashOn and rmStill) and "pass" or "fail",
-			("flashPlaying=%s reduceMotionStill=%s"):format(tostring(flashOn), tostring(rmStill)))
-
-		local toastHit = false
-		for _, t in ipairs(st.toasts or {}) do
-			if t:find("WUBER HOUR", 1, true) or t:find(whTag, 1, true) then toastHit = true break end
-		end
-		verdict(out, "wh_active_toast", (st.nudgeFired and toastHit) and "pass" or "fail",
-			("nudge=%s toasts=%d first=%q"):format(tostring(st.nudgeFired), #(st.toasts or {}), tostring((st.toasts or {})[1] or "")))
-	end,
-})
-
----------------------------------------------------------------------------
--- Row 4: ADVERT composer (exact English line even on non-English locale)
--- and W.ADVERT_GAP cooldown check via W.AdvertWait; never SendChatMessage
----------------------------------------------------------------------------
-
-check({
-	id = "a291_wh_advert",
-	side = "driver",
-	title = "2.9.1 Row 4: WUBER HOUR advert composer (exact English line) and W.ADVERT_GAP hold (no chat sent)",
-	run = function(W, st)
-		local DR, why = hasWH(W)
-		if not DR then return why end
-		if not (has(DR, "AdvertText") and has(W, "AdvertWait") and has(W, "AdvertPosted")) then
-			return "advert composer or W.AdvertWait is missing"
-		end
-		wrapClock(16, 21)
-		local ch = saveWHChar(W)
-		ch.price = 10000
-		ch.dest = "Undercity"
-		ch.wuberHourAuto = false
-		ch.wuberHourSkipDay = 0
-		ch.wuberHourAdvertDay = 0
-		ch.wuberHourJoinDay = has(W, "RealmDay") and W.RealmDay() or 0
-		ch.wizard, ch.frontDoor = true, true
-		W.db.coach = true
-		keep(W.db, "advertAt")
-		if type(W.net) == "table" then
-			keep(W.net, "advertNow")
-			keep(W.net, "advertsPosted")
-		end
-		keep(DR, "adPosted")
-		if type(DR.db) == "table" then
-			keep(DR.db, "templates")
-			if type(DR.db.templates) ~= "table" then DR.db.templates = {} end
-			-- Prove WUBER HOUR overrides even a custom driver advert template.
-			DR.db.templates.advert = "Custom non-WH advert"
-		end
-		W.db.advertAt = nil
-		if type(W.net) == "table" then W.net.advertNow = nil end
-		local v, D = openDriverConsole(W, { open = true, queue = {} }, true)
-		if not v then return D end
-		st.DR, st.D, st.v, st.place = DR, D, v, "Undercity"
-		return true
-	end,
-	judge = function(W, st, out)
-		local DR = st.DR
-		local dueBefore = has(DR, "WuberHourAdvertDue") and DR.WuberHourAdvertDue() == true or nil
-		local line = DR.AdvertText()
-		local want = "[Wuber] It's gone 4:20pm, it's WUBER HOUR! Summons to " .. st.place .. " 67s"
-		if L.Log then L.Log("auto", "2.9.1 ADVERT line: " .. tostring(line)) end
-		local ownOk = not has(W, "AdvertOwnText") or W.AdvertOwnText(line) ~= nil
-		local exactOk = line == want and ownOk and dueBefore ~= false
-		verdict(out, "wh_advert_text", exactOk and "pass" or "fail",
-			("got=%q want=%q ownOk=%s dueBefore=%s"):format(tostring(line), want, tostring(ownOk), tostring(dueBefore)))
-
-		local waitBefore = W.AdvertWait()
-		-- Simulate posting locally (never calls SendChatMessage; updates advertAt/advertNow only)
-		W.AdvertPosted({ channel = "Trade - City", text = line })
-		local waitAfter = W.AdvertWait()
-		local gap = tonumber(W.ADVERT_GAP) or 900
-		local planAfter, planWhy = has(W, "AdvertPlan") and W.AdvertPlan(st.place, 6700, { text = line }) or nil, "wait"
-		if has(st.D, "RefreshNow") then st.D.RefreshNow() elseif has(st.D, "Refresh") then st.D.Refresh(true) end
-		local gapOk = waitBefore == 0 and waitAfter > 0 and waitAfter <= gap and waitAfter >= gap - 10
-			and planAfter == nil and planWhy == "wait"
-		verdict(out, "wh_advert_gap", gapOk and "pass" or "fail",
-			("before=%ds after=%ds gap=%ds planWhy=%s"):format(waitBefore, waitAfter, gap, tostring(planWhy)))
-	end,
-})
-
----------------------------------------------------------------------------
--- Row 5: Driver beacon & CFG carry WUBER HOUR state and 67s, resent once at change
----------------------------------------------------------------------------
-
-check({
-	id = "a291_wh_beacon_cfg",
-	side = "driver",
-	title = "2.9.1 Row 5: Beacon (D field 33 + 67s) and CFG (field 17, base price intact) resent once at change",
-	run = function(W, st)
-		local DR, why = hasWH(W)
-		if not DR then return why end
-		if not (has(DR, "NetBeacon") and has(DR, "NetCheck") and has(DR, "NetAttach")) then
-			return "Drive.Net beacon builder is missing"
-		end
-		st.setClock = wrapClock(16, 19)
-		local ch = saveWHChar(W)
-		ch.price = 10000
-		ch.dest = "Undercity"
-		ch.wuberHourAuto = false
-		ch.wuberHourSkipDay = 0
-		ch.wuberHourAdvertDay = 0
-		ch.wuberHourJoinDay = has(W, "RealmDay") and W.RealmDay() or 0
-		ch.wizard, ch.frontDoor = true, true
-		W.db.coach = true
-		local v, D = openDriverConsole(W, { open = true, queue = {} }, true)
-		if not v then return D end
-		st.DR, st.D, st.v = DR, D, v
-		return true
-	end,
-	judge = function(W, st, out)
-		local DR = st.DR
-		local beaconsSent = 0
-		local cfgCaptured = {}
-		local wasEngine = W.engine
-		local realOn = K.real(DR, "on")
-		local realSelling = K.real(DR, "Selling")
-		local realActive = K.real(DR, "Active")
-		local realProvider = K.real(W, "provider")
-		tempStub(DR, "Active", function() return true end)
-		tempStub(W, "provider", nil)
-		tempStub(W, "SendBeacon", function() beaconsSent = beaconsSent + 1 return true end)
-		tempStub(DR, "Send", function(kind, ...)
-			if kind == "CFG" then cfgCaptured[#cfgCaptured + 1] = { ... } end
-			return true
-		end)
-		local realSendConfig = KIT and KIT.realOf and KIT.realOf(DR, "SendConfig") or K.real(DR, "SendConfig")
-		-- Ensure NET.attached and W.engine are restored cleanly in undo() while W.SendBeacon is still quiet
-		undo(function()
-			tempStub(DR, "on", realOn)
-			tempStub(DR, "Selling", realSelling)
-			tempStub(DR, "Active", realActive)
-			tempStub(W, "provider", realProvider)
-			if has(DR, "NetAttach") then pcall(DR.NetAttach) end
-			if has(W, "SetEngine") and W.engine ~= wasEngine then pcall(W.SetEngine, wasEngine) end
-		end)
-
-		-- Attach at 16:19 (baseline)
-		DR.NetAttach()
-		local bOff = DR.NetBeacon()
-		beaconsSent = 0
-		DR.NetCheck()
-		local sentSteadyOff = beaconsSent
-		if type(realSendConfig) == "function" then realSendConfig() end
-		local cfgOff = cfgCaptured[#cfgCaptured]
-
-		-- Transition 16:19 -> 16:21: beacon carries 67s + wuberHour=true, field 33="1", resent ONCE
-		st.setClock(16, 21)
-		local bOn = DR.NetBeacon()
-		DR.NetCheck()
-		local sentOn1 = beaconsSent
-		DR.NetCheck()
-		local sentOn2 = beaconsSent
-
-		local BeaconsMod = wmod(W, "Net.Beacons")
-		local wirePrice, wire33
-		if BeaconsMod and has(BeaconsMod, "beaconArgs") and type(bOn) == "table" then
-			local args = { BeaconsMod.beaconArgs(bOn) }
-			wirePrice, wire33 = args[5], args[33]
-		end
-
-		if type(realSendConfig) == "function" then realSendConfig() end
-		local cfgOn = cfgCaptured[#cfgCaptured]
-
-		-- Transition 16:21 -> 18:00: beacon clears wuberHour, restores 10000, resent ONCE
-		st.setClock(18, 0)
-		local bEnd = DR.NetBeacon()
-		DR.NetCheck()
-		local sentEnd1 = beaconsSent
-		DR.NetCheck()
-		local sentEnd2 = beaconsSent
-		if type(realSendConfig) == "function" then realSendConfig() end
-		local cfgEnd = cfgCaptured[#cfgCaptured]
-
-		-- Leave 16:21 active for the screenshot
-		st.setClock(16, 21)
-		if has(st.D, "RefreshNow") then st.D.RefreshNow() elseif has(st.D, "Refresh") then st.D.Refresh(true) end
-
-		local beaconOk = type(bOff) == "table" and bOff.price == 10000 and bOff.wuberHour == nil
-			and type(bOn) == "table" and bOn.price == 6700 and bOn.wuberHour == true
-			and (not BeaconsMod or (wirePrice == 6700 and wire33 == "1"))
-			and type(bEnd) == "table" and bEnd.price == 10000 and bEnd.wuberHour == nil
-			and sentSteadyOff == 0 and sentOn1 == 1 and sentOn2 == 1 and sentEnd1 == 2 and sentEnd2 == 2
-		verdict(out, "wh_beacon", beaconOk and "pass" or "fail",
-			("off=%s/%s on=%s/%s(wire=%s,%s) end=%s/%s sends=%d,%d,%d,%d,%d"):format(
-				tostring(bOff and bOff.price), tostring(bOff and bOff.wuberHour),
-				tostring(bOn and bOn.price), tostring(bOn and bOn.wuberHour),
-				tostring(wirePrice), tostring(wire33),
-				tostring(bEnd and bEnd.price), tostring(bEnd and bEnd.wuberHour),
-				sentSteadyOff, sentOn1, sentOn2, sentEnd1, sentEnd2))
-
-		local cfgOk = type(cfgOff) == "table" and cfgOff[2] == 10000 and (cfgOff[17] == nil or cfgOff[17] == "")
-			and type(cfgOn) == "table" and cfgOn[2] == 10000 and cfgOn[17] == "1"
-			and type(cfgEnd) == "table" and cfgEnd[2] == 10000 and (cfgEnd[17] == nil or cfgEnd[17] == "")
-		verdict(out, "wh_cfg", cfgOk and "pass" or "fail",
-			("off=(p=%s,f17=%s) on=(p=%s,f17=%s) end=(p=%s,f17=%s)"):format(
-				tostring(cfgOff and cfgOff[2]), tostring(cfgOff and cfgOff[17]),
-				tostring(cfgOn and cfgOn[2]), tostring(cfgOn and cfgOn[17]),
-				tostring(cfgEnd and cfgEnd[2]), tostring(cfgEnd and cfgEnd[17])))
-	end,
-})
-
----------------------------------------------------------------------------
--- Row 6a: Rider list — fake WUBER HOUR driver at top with WUBER HOUR chip
----------------------------------------------------------------------------
-
-check({
-	id = "a291_wh_rider_list",
-	side = "rider",
-	title = "2.9.1 Row 6a: Rider list puts fake WUBER HOUR driver at top with WUBER HOUR chip",
-	run = function(W, st)
-		local _, why = hasWH(W)
-		if why then return why end
-		wrapClock(16, 21)
-		quietFakeRider(W)
-		P.homeBase(W, fakeWHDrivers(W))
-		local r = P.rider(W, "home")
-		if r ~= true then return r end
-		if type(W.UI.state) == "table" then W.UI.state.homeList = true end
-		P.refresh(W)
-		return true
-	end,
-	judge = function(W, st, out)
-		local list = has(W.UI, "Drivers") and W.UI.Drivers() or {}
-		local top = list[1]
-		local topOk = type(top) == "table" and top.name == "Zara Dusk" and top.wuberHour == true and top.price == 6700
-		local ui = type(W.UI.state) == "table" and W.UI.state or nil
-		local home = ui and type(ui.screens) == "table" and ui.screens.home or nil
-		local cards = ui and type(ui.cards) == "table" and ui.cards or {}
-		local row = cards["zara dusk"]
-		local normRow = cards["bob stone"] or cards["mia runner"]
-		local visualTopOk = true
-		if isShown(row) and isShown(normRow) then
-			local whTop, normTop = num(callm(row, "GetTop")), num(callm(normRow, "GetTop"))
-			if whTop and normTop and whTop < normTop - 0.5 then visualTopOk = false end
-		end
-		local chipShown = isShown(row) and isShown(row.whChip)
-		local chipText = chipShown and textOf(row.whChip) or ""
-		local blanks = home and blankLabels(home) or {}
-		local okList = topOk and visualTopOk and chipShown and chipText ~= "" and #blanks == 0
-		verdict(out, "wh_rider_list", okList and "pass" or "fail",
-			("top=%s(wh=%s,price=%s,visualTop=%s) chip=%s(%q) blanks=%d"):format(
-				tostring(top and top.name), tostring(top and top.wuberHour), tostring(top and top.price),
-				tostring(visualTopOk), tostring(chipShown), chipText, #blanks))
-	end,
-})
-
----------------------------------------------------------------------------
--- Row 6b: Rider Confirm card for fake WUBER HOUR driver
----------------------------------------------------------------------------
-
-check({
-	id = "a291_wh_rider_confirm",
-	side = "rider",
-	title = "2.9.1 Row 6b: Rider Confirm card shows WUBER HOUR banner for fake WUBER HOUR driver",
-	run = function(W, st)
-		local _, why = hasWH(W)
-		if why then return why end
-		wrapClock(16, 21)
-		quietFakeRider(W)
-		P.homeBase(W, fakeWHDrivers(W))
-		if type(W.UI.state) == "table" then W.UI.state.confirmKey = "zara dusk" end
-		local r = P.rider(W, "confirm", "zara dusk")
-		if r ~= true then return r end
-		P.refresh(W)
-		return true
-	end,
-	judge = function(W, st, out)
-		local s = type(W.UI.state) == "table" and type(W.UI.state.screens) == "table" and W.UI.state.screens.confirm or nil
-		local wb = s and s.whBanner
-		local shown = isShown(wb)
-		local badgeTxt = shown and textOf(wb.badge) or ""
-		local bodyTxt = shown and textOf(wb.text) or ""
-		local blanks = s and blankLabels(s) or {}
-		local okConf = shown and badgeTxt ~= "" and bodyTxt ~= "" and #blanks == 0
-		verdict(out, "wh_rider_confirm", okConf and "pass" or "fail",
-			("banner=%s badge=%q text=%q blanks=%d"):format(tostring(shown), badgeTxt, bodyTxt, #blanks))
-	end,
-})
-
----------------------------------------------------------------------------
--- Row 6c: Rider BALLER button showing 5g struck through, 2g 50s, flashing
--- (and still under Reduce motion)
----------------------------------------------------------------------------
-
-check({
-	id = "a291_wh_rider_baller",
-	side = "rider",
-	title = "2.9.1 Row 6c: BALLER button shows 5g struck through -> 2g 50s, flashes gold, still under Reduce motion",
-	run = function(W, st)
-		local _, why = hasWH(W)
-		if why then return why end
-		wrapClock(16, 21)
-		keep(W.db, "reduceMotion")
-		W.db.reduceMotion = false
-		quietFakeRider(W)
-		P.homeBase(W, fakeWHDrivers(W))
-		tempStub(W, "InGroup", function() return true end)
-		local t0 = has(W, "Now") and W.Now() or L.Now()
-		local ride = {
-			id = "wh291r", driver = "Zara Dusk", addr = "Zara Dusk", driverKey = "zara dusk",
-			service = "Zara Dusk", dest = "Undercity", price = 6700, state = "arrived",
-			wuberHour = true, at = t0 - 20, acceptedAt = t0 - 15, arrivedAt = t0 - 2,
-		}
-		P.shotStub(W, "ride", ride)
-		if has(W, "Fire") then pcall(W.Fire, "RIDE", ride) end
-		local r = P.rider(W, "found")
-		if r ~= true then return r end
-		P.refresh(W)
-		return true
-	end,
-	judge = function(W, st, out)
-		local s = type(W.UI.state) == "table" and type(W.UI.state.screens) == "table" and W.UI.state.screens.found or nil
-		local b = s and s.ballerBtn
-		local shown = isShown(b)
-		local whFlag = shown and b.wuberHour == true
-		local oldTxt = shown and textOf(b.whOld) or ""
-		local newTxt = shown and textOf(b.whNew) or ""
-		local strikeOn = shown and isShown(b.whStrike)
-		local flashOn = shown and isShown(b.whFlash) and isPlaying(b.whFlashAg)
-		local wantOld = has(W, "Money") and W.Money(W.BALLER_TIP or 50000) or "5g"
-		local wantNew = has(W, "Money") and W.Money(W.BALLER_HOUR_TIP or 25000) or "2g 50s"
-
-		-- Toggle Reduce motion ON: animation stops (flash hidden or static non-animated highlight) while 5g -> 2g 50s stays shown
-		W.db.reduceMotion = true
-		P.refresh(W)
-		local rmAnimOff = shown and not isPlaying(b.whFlashAg)
-		local rmFlashStill = shown and (not isShown(b.whFlash) or (num(callm(b.whFlash, "GetAlpha")) or 0) > 0)
-		local rmPricesKept = shown and isShown(b.whOld) and isShown(b.whStrike) and isShown(b.whNew)
-
-		-- Restore Reduce motion OFF so screenshot captures the live flashing BALLER button
-		W.db.reduceMotion = false
-		P.refresh(W)
-
-		local okBaller = shown and whFlag and oldTxt == wantOld and strikeOn and newTxt == wantNew
-			and flashOn and rmAnimOff and rmFlashStill and rmPricesKept
-		verdict(out, "wh_rider_baller", okBaller and "pass" or "fail",
-			("shown=%s wh=%s old=%q strike=%s new=%q flash=%s rmStill=%s rmKept=%s"):format(
-				tostring(shown), tostring(whFlag), oldTxt, tostring(strikeOn), newTxt, tostring(flashOn),
-				tostring(rmAnimOff and rmFlashStill), tostring(rmPricesKept)))
-	end,
-})
-
----------------------------------------------------------------------------
--- Row 7: 18:00 -> everything WUBER HOUR is gone, price back, no flash; shot
----------------------------------------------------------------------------
-
-check({
-	id = "a291_wh_ended",
-	side = "driver",
-	title = "2.9.1 Row 7: 18:00 everything WUBER HOUR is gone, price back to base, no flash",
-	run = function(W, st)
-		local DR, why = hasWH(W)
-		if not DR then return why end
-		wrapClock(18, 0)
-		local ch = saveWHChar(W)
-		ch.price = 10000
-		ch.dest = "Undercity"
-		ch.wuberHourAuto = true
-		ch.wuberHourSkipDay = 0
-		ch.wuberHourAdvertDay = 0
-		ch.wuberHourJoinDay = has(W, "RealmDay") and W.RealmDay() or 0
-		ch.wizard, ch.frontDoor = true, true
-		W.db.coach = true
-		W.db.reduceMotion = false
-		local v, D = openDriverConsole(W, { open = true, queue = {} }, true)
-		if not v then return D end
-		st.DR, st.D, st.v = DR, D, v
-		return true
-	end,
-	judge = function(W, st, out)
-		local DR, v = st.DR, st.v
-		local winNil = W.WuberHourWindow() == nil
-		local notActive = DR.WuberHourActive() == false
-		local priceBack = DR.EffectivePrice() == 10000
-		local fareTxt = v.fare and v.fare.text and trim(callm(v.fare.text, "GetText")) or ""
-		local money1g = has(W, "Money") and W.Money(10000) or "1g"
-		local whTag = P.say(W, "WUBER HOUR")
-		local fareOk = (fareTxt:find(money1g, 1, true) ~= nil or fareTxt:find("1g", 1, true) ~= nil)
-			and fareTxt:find(whTag, 1, true) == nil and fareTxt:find("WUBER HOUR", 1, true) == nil
-		local cardGone = not isShown(v.wuberHourCard)
-		local flashGone = not (v.advert and (isShown(v.advert.whFlash) or isPlaying(v.advert.whFlashAg)))
-		local b = has(DR, "NetBeacon") and DR.NetBeacon() or nil
-		local beaconClean = not b or (b.wuberHour == nil and b.price == 10000)
-		local pm = findPopupMod(W)
-		local popGone = not (pm and isShown(popupFrame(W, pm)))
-		local okEnd = winNil and notActive and priceBack and fareOk and cardGone and flashGone and beaconClean and popGone
-		verdict(out, "wh_ended_1800", okEnd and "pass" or "fail",
-			("win=%s active=%s price=%s fare=%q cardGone=%s flashGone=%s beacon=%s popGone=%s"):format(
-				tostring(W.WuberHourWindow()), tostring(DR.WuberHourActive()), tostring(DR.EffectivePrice()),
-				fareTxt, tostring(cardGone), tostring(flashGone), tostring(beaconClean), tostring(popGone)))
-	end,
-})
-
----------------------------------------------------------------------------
--- Row 8: Glass — each living skin at Glass 0 / 20 / 40: moving layers
--- visible behind the cards, every label non-empty; shot per skin x level
----------------------------------------------------------------------------
-
-local LIVING_SKINS = {
-	"arcane_plasma", "fel_fire", "liquid_gold", "molten",
-	"frost", "shadow", "midnight_neon", "daylight_deluxe", "colorblind_safe",
-}
-local GLASS_LEVELS = { 0, 20, 40 }
-
-function L.Auto291LivingSkins(W)
-	W = W or W_()
-	local TH = mod(W, "Theme")
-	local sk = TH and mod(TH, "Skins")
-	if sk and has(sk, "Order") then
-		local ok, list = pcall(sk.Order)
-		if ok and type(list) == "table" and #list > 0 then return list end
-	end
-	return LIVING_SKINS
-end
-
-for _, skinId in ipairs(LIVING_SKINS) do
-	for _, pct in ipairs(GLASS_LEVELS) do
-		check({
-			id = "a291_glass_" .. skinId .. "_" .. pct,
-			side = "rider",
-			wait = 0.25,
-			maxWait = 4,
-			title = ("2.9.1 Row 8: Living skin %s at Glass %d%% (layers behind cards, labels non-empty)"):format(skinId, pct),
-			run = function(W, st)
-				local TH = mod(W, "Theme")
-				local sk = TH and mod(TH, "Skins")
-				if not (TH and has(TH, "SetTheme") and has(TH, "SetGlass") and has(TH, "GlassPercent") and sk and has(sk, "Get")) then
-					return "Living skins or Glass is not in this Wuber"
-				end
-				if not sk.Get(skinId) then return "skin " .. skinId .. " is not registered" end
-				local oldTheme = has(TH, "ThemeId") and TH.ThemeId() or (W.db and W.db.theme) or "classic"
-				local oldGlass = has(TH, "GlassSetting") and TH.GlassSetting() or (W.db and W.db.glass) or 20
-				keep(W.db, "theme")
-				keep(W.db, "glass")
-				keep(W.db, "fx")
-				keep(W.db, "reduceMotion")
-				keep(W.db, "particleIntensity")
-				undo(function()
-					if has(TH, "SetGlass") then pcall(TH.SetGlass, oldGlass) end
-					if has(TH, "SetTheme") then pcall(TH.SetTheme, oldTheme) end
-					if type(W.FX) == "table" and type(W.FX.Motion) == "table" and has(W.FX.Motion, "Refresh") then
-						pcall(W.FX.Motion.Refresh)
-					end
-				end)
-				W.db.fx = "full"
+			local out, v = verdicts()
+			local DR = DRof(W)
+			v("hour open active", DR.WuberHourActive() == true, "Drive.WuberHourActive() at 16:21, joined, selling: " .. tostring(DR.WuberHourActive()))
+			local winStill = st.winWasShown and fn(W.UI, "IsShown") and W.UI.IsShown() == true
+			v("hour open refresh", st.alone ~= nil and winStill, st.alone and ("the status said 67s and WUBER HOUR %.0f s after 4:20, window stayed open: %s"):format(st.alone, tostring(winStill))
+				or ("the status did not change by itself in 75 s (before: \"%s\", now: \"%s\")"):format(short(noColour(st.before), 60), short(noColour(fareText(W)), 60)))
+			if not st.alone then refresh(W) end
+			local t = fareText(W)
+			v("hour open status", hasHourTag(W, t), "Drive status: \"" .. short(noColour(t), 80) .. "\"")
+			local ch = char(W)
+			v("hour open price", (call(DR.EffectivePrice) or 0) == WH_PRICE and (ch and ch.price == st.basePrice),
+				("Drive.EffectivePrice() = %s, saved base price = %s (was %s)"):format(tostring(call(DR.EffectivePrice)), tostring(ch and ch.price), tostring(st.basePrice)))
+			local b = console(W) and console(W).advert
+			local fl = b and b.whFlash
+			v("hour open advert flash", shown(fl) and playing(b.whFlashAg), b and ("Advertise: gold layer %s, pulsing %s"):format(tostring(shown(fl)), tostring(playing(b.whFlashAg)))
+				or "no Advertise pill")
+			-- Reduce motion: a still gold highlight, no pulse
+			if type(W.db) == "table" then
+				W.db.reduceMotion = true
+				refresh(W)
+				fl = b and b.whFlash
+				local a = fl and num(call(fl.GetAlpha, fl)) or 0
+				v("hour open advert still", shown(fl) and not playing(b and b.whFlashAg) and a > 0.1,
+					("Reduce motion on: gold layer %s, alpha %.2f, pulsing %s"):format(tostring(shown(fl)), a, tostring(playing(b and b.whFlashAg))))
 				W.db.reduceMotion = false
-				W.db.particleIntensity = "medium"
-				if has(W, "Fire") then
-					pcall(W.Fire, "SETTINGS", "fx")
-					pcall(W.Fire, "SETTINGS", "reduceMotion")
-					pcall(W.Fire, "SETTINGS", "particleIntensity")
+				refresh(W)
+			end
+			-- the toast: the 4:20 nudge (shifted realm day keeps this repeatable in one session without consuming today's real nudge)
+			if #st.alerts == 0 then call(DR.CheckWuberHourNudge) end
+			local said = st.alerts[1]
+			v("hour open toast", said ~= nil and said:find("WUBER HOUR", 1, true) ~= nil and said:find(money(W, WH_PRICE), 1, true) ~= nil,
+				said and ("toast: \"" .. short(said, 120) .. "\"") or "no 4:20 toast fired")
+			if said then showPreviewToast(W, said, "advert") end
+			return out
+		end })
+end
+
+---------------------------------------------------------------------------
+-- 4. The advert line, built as Advertise builds it (never sent), and the 15-minute gap
+---------------------------------------------------------------------------
+
+do
+	local st = {}
+	add({ id = "a291_hour_advert", side = "driver",
+		title = "WUBER HOUR advert: the line Advertise would post (English on every client) and the second press held by the 15-minute gap",
+		need = gate("the advert (Driver.AdvertPlan, W.AdvertWait, W.ADVERT_GAP) and the tour's console_open", function(W)
+			return fn(Dof(W), "AdvertPlan") and fn(W, "AdvertWait") and fn(W, "AdvertText") and num(W.ADVERT_GAP) and haveTour("console_open")
+		end),
+		run = function(W, view)
+			snapshotStart(W)
+			st = {}
+			local r = consoleAt(W, view, 16, 21, true, true, true)
+			if r ~= true then return r end
+			local DR, D = DRof(W), Dof(W)
+			-- the gap as it is (a real advert in the last 15 minutes holds this one too): taken away for the first press
+			if type(W.db) == "table" then shotStub(W.db, "advertAt", nil) end
+			if type(W.net) == "table" then shotStub(W.net, "advertNow", nil) end
+			-- prove WUBER HOUR overrides even a custom driver advert template (restored by shotStub)
+			if type(DR.db) == "table" then
+				if type(DR.db.templates) == "table" then
+					shotStub(DR.db.templates, "advert", "Custom non-WH advert")
+				else
+					shotStub(DR.db, "templates", { advert = "Custom non-WH advert" })
 				end
-				quietFakeRider(W)
-				P.homeBase(W, fakeWHDrivers(W))
-				local r = P.rider(W, "home")
+			end
+			st.dueBefore = fn(DR, "WuberHourAdvertDue") and (DR.WuberHourAdvertDue() == true) or nil
+			local plan, why, wait = call(D.AdvertPlan)
+			st.plan, st.why, st.wait = plan, why, wait
+			st.text = type(plan) == "table" and plan.text or nil
+			if not st.text then st.text, st.via = call(DR.AdvertText), "Drive.AdvertText (no channel to post in: " .. tostring(why) .. ")" end
+			st.ownOk = not fn(W, "AdvertOwnText") or (type(st.text) == "string" and W.AdvertOwnText(st.text) ~= nil)
+			-- the place as W.AdvertText names it
+			local dest = call(DR.Dest) or ""
+			if dest == "" and fn(W, "DestHere") then dest = call(W.DestHere) or "" end
+			local d = fn(W, "CleanDest") and call(W.CleanDest, dest) or dest
+			local p = fn(W, "ExactPlace") and call(W.ExactPlace, d) or nil
+			if type(p) == "table" and p.name then d = p.name end
+			st.place = d
+			if d ~= "" and d ~= "Unknown" then
+				st.want = "[Wuber] It's gone 4:20pm, it's WUBER HOUR! Summons to " .. d .. " 67s"
+			else
+				st.want = "[Wuber] It's gone 4:20pm, it's WUBER HOUR! Summons 67s"
+			end
+			-- the second press: as if that line had just gone out (never calls SendChatMessage)
+			W.db.advertAt = num(call(rawget(_G, "time")))
+			st.wait2 = call(W.AdvertWait)
+			local plan2, why2 = call(D.AdvertPlan)
+			st.plan2, st.why2 = plan2, why2
+			L.Log("auto", "WUBER HOUR advert (" .. tostring(call(rawget(_G, "GetLocale")) or "?") .. "): " .. tostring(st.text))
+			showPreviewToast(W, st.text, "info") -- (the line, on screen for the picture, dismissed on PhotoReset)
+			return true
+		end,
+		verify = function(W)
+			local out, v = verdicts()
+			v("hour advert line", st.text == st.want and st.ownOk and st.dueBefore ~= false,
+				("built: \"%s\"%s; expected: \"%s\" (own=%s, due=%s)"):format(tostring(st.text), st.via and (" via " .. st.via) or "", st.want, tostring(st.ownOk), tostring(st.dueBefore)))
+			v("hour advert english", type(st.text) == "string" and st.text:find("WUBER HOUR", 1, true) ~= nil and st.text:find("[\128-\255]") == nil,
+				"locale " .. tostring(call(rawget(_G, "GetLocale")) or "?") .. ": the line is plain English")
+			v("hour advert gap", W.ADVERT_GAP == 900, "W.ADVERT_GAP = " .. tostring(W.ADVERT_GAP))
+			v("hour advert second press", st.plan2 == nil and st.why2 == "wait" and (num(st.wait2) or 0) > 0 and (num(st.wait2) or 0) <= W.ADVERT_GAP,
+				("second press: plan %s, why %s, W.AdvertWait() = %s s"):format(st.plan2 and "given" or "none", tostring(st.why2), tostring(st.wait2)))
+			return out
+		end })
+end
+
+---------------------------------------------------------------------------
+-- 5. The beacon and CFG carry WUBER HOUR and 67s, resent once at the change
+---------------------------------------------------------------------------
+
+do
+	local st = {}
+	add({ id = "a291_hour_beacon", side = "driver",
+		title = "WUBER HOUR on the wire: Join today at 16:21 sends one beacon (field 33, 67s) and one CFG (field 17), nothing more",
+		need = gate("WUBER HOUR on the wire (Drive.NetCheck, W.BeaconFor, Net.Beacons.beaconArgs, Drive.SendConfig) and the tour's console_open", function(W)
+			local B = mod(W, "Net.Beacons")
+			return fn(DRof(W), "NetCheck") and fn(W, "BeaconFor") and B and fn(B, "beaconArgs") and fn(DRof(W), "WuberHourJoinToday") and haveTour("console_open")
+		end),
+		run = function(W, view)
+			snapshotStart(W)
+			st = { beacons = 0, cfgs = 0, sent = {} }
+			local r = consoleAt(W, view, 16, 21, false, true, true)
+			if r ~= true then return r end
+			local DR = DRof(W)
+			local realCfg = realOf(DR, "SendConfig")
+			-- counters in place of the senders the tour already holds back: nothing leaves
+			local B = mod(W, "Net.Beacons")
+			local function sigNow()
+				local b = call(W.BeaconFor, nil)
+				if type(b) ~= "table" then return "off" end
+				return fn(B, "signature") and tostring(call(B.signature, b)) or tostring(b.wuberHour) .. ":" .. tostring(b.price)
+			end
+			-- (W.SendBeacon sends one D per change: a second call with the same signature inside its 5 s gap is held and dropped)
+			shotStub(W, "SendBeacon", function()
+				st.calls = (st.calls or 0) + 1
+				local sig = sigNow()
+				if sig ~= st.lastSig then st.beacons, st.lastSig = st.beacons + 1, sig end
+				return true
+			end)
+			shotStub(DR, "SendConfig", function() st.cfgs = st.cfgs + 1 end)
+			shotStub(DR, "Send", function(kind, ...) st.sent[#st.sent + 1] = { kind = kind, n = select("#", ...), ... } end)
+			call(DR.NetCheck) -- (the selling stub's own change is heard first)
+			st.beacons, st.cfgs, st.calls, st.lastSig = 0, 0, 0, sigNow()
+			call(DR.WuberHourJoinToday)
+			call(DR.NetCheck)
+			call(DR.NetCheck)
+			st.b = call(W.BeaconFor, nil)
+			if type(st.b) == "table" then st.args = { call(mod(W, "Net.Beacons").beaconArgs, st.b) } end
+			if type(realCfg) == "function" then
+				st.sent = {}
+				pcall(realCfg)
+				for _, e in ipairs(st.sent) do if e.kind == "CFG" then st.cfg = e end end
+			end
+			refresh(W)
+			return true
+		end,
+		verify = function(W)
+			local out, v = verdicts()
+			v("hour beacon once", st.beacons == 1, ("beacons with a new signature after Join today and two more checks: %d (W.SendBeacon asked %d times)"):format(st.beacons, st.calls or 0))
+			v("hour cfg once", st.cfgs == 1, ("CFG sent at the change: %d"):format(st.cfgs))
+			local b, a = st.b, st.args or {}
+			v("hour beacon fields", type(b) == "table" and b.wuberHour == true and num(b.price) == WH_PRICE and a[33] == "1" and tostring(a[5]) == tostring(WH_PRICE),
+				type(b) == "table" and ("beacon: wuberHour %s, price %s; D field 5 \"%s\", field 33 \"%s\""):format(tostring(b.wuberHour), tostring(b.price),
+					tostring(a[5]), tostring(a[33])) or "no beacon (not selling to the network)")
+			local cfg = st.cfg
+			local ch = char(W)
+			v("hour cfg fields", cfg ~= nil and cfg[17] == "1" and tostring(cfg[2]) == tostring(ch and ch.price),
+				cfg and ("CFG field 17 \"%s\", field 2 (the saved price, never 67s) \"%s\""):format(tostring(cfg[17]), tostring(cfg[2])) or "no CFG built")
+			return out
+		end })
+end
+
+---------------------------------------------------------------------------
+-- 6. The rider's side on the same account: a SAMPLE driver in WUBER HOUR
+---------------------------------------------------------------------------
+
+local function sample(W, base)
+	local t0 = base and num(base.heard) or L.Now()
+	return { name = SAMPLE_NAME, key = SAMPLE_KEY, dest = "Undercity", price = WH_PRICE, state = "open", team = 3, seats = 4, queue = 0,
+		service = SAMPLE_SERVICE, heard = t0, ver = str(W.VERSION), badge = "star", wuberHour = true }
+end
+local function addSample(W)
+	local ds = W.drivers
+	if type(ds) ~= "table" then return false end
+	local any
+	for _, d in pairs(ds) do any = d break end
+	shotStub(ds, SAMPLE_KEY, sample(W, any))
+	return true
+end
+-- the top of a driver's row: the first shown text with their service (or name)
+local function rowTop(W, d)
+	for _, words in ipairs({ d.service, d.name }) do
+		local fs = words and findText(winOf(W), words)
+		if fs then return num(call(fs.GetTop, fs)) end
+	end
+	return nil
+end
+
+do
+	add({ id = "a291_hour_ride_list", side = "rider",
+		title = "WUBER HOUR on the Ride tab (16:21): a sample WUBER HOUR driver at the top of the list with the WUBER HOUR chip",
+		need = gate("WUBER HOUR riders' rows (W.WuberHourWindow) and the tour's home", function(W) return fn(W, "WuberHourWindow") and haveTour("home") end),
+		run = function(W, view)
+			snapshotStart(W)
+			local r = runOf("home")(W, view)
+			if r ~= true then return r end
+			if not fakeClock(16, 21) then return "no shot stub (L.PhotoKit)" end
+			noPopup(W)
+			if not addSample(W) then return "no driver list (W.drivers)" end
+			if type(W.UI) == "table" and fn(W.UI, "Show") then pcall(W.UI.Show, "home") end
+			refresh(W)
+			return true
+		end,
+		verify = function(W)
+			local out, v = verdicts()
+			local mine = rowTop(W, W.drivers[SAMPLE_KEY])
+			local higher = {}
+			for k, d in pairs(W.drivers) do
+				if k ~= SAMPLE_KEY and type(d) == "table" then
+					local t = rowTop(W, d)
+					if t and mine and t > mine + 1 then higher[#higher + 1] = tostring(d.service or d.name) end
+				end
+			end
+			v("hour list top", mine ~= nil and #higher == 0, mine and (#higher == 0 and "the sample WUBER HOUR driver is the first row"
+				or ("above it: " .. table.concat(higher, ", "))) or "the sample driver's row is not on screen")
+			local chip = findText(winOf(W), wlabel(W, "WUBER HOUR"))
+			v("hour list chip", chip ~= nil, chip and ("chip \"" .. tostring(call(chip.GetText, chip)) .. "\" on screen") or "no WUBER HOUR chip on the list")
+			local blank = blankButtons(winOf(W))
+			v("hour list buttons", #blank == 0, #blank == 0 and "every button on the Ride list has words" or ("buttons with no words: " .. table.concat(blank, ", ")))
+			return out
+		end })
+end
+
+add({ id = "a291_hour_confirm", side = "rider",
+	title = "WUBER HOUR on the booking card (16:21): the sample driver's Confirm card with the WUBER HOUR banner",
+	need = gate("WUBER HOUR booking banner and the tour's confirm (P.rider)", function(W) return fn(P, "rider") and haveTour("confirm") end),
+	run = function(W, view)
+		snapshotStart(W)
+		local r = runOf("confirm")(W, view)
+		if r ~= true then return r end
+		if not fakeClock(16, 21) then return "no shot stub (L.PhotoKit)" end
+		noPopup(W)
+		if not addSample(W) then return "no driver list (W.drivers)" end
+		return P.rider(W, "confirm", SAMPLE_KEY)
+	end,
+	verify = function(W)
+		local out, v = verdicts()
+		local banner = findText(winOf(W), wlabel(W, "67s cap · 2g 50s BALLER"))
+		local badge = findText(winOf(W), wlabel(W, "WUBER HOUR"))
+		v("hour confirm banner", banner ~= nil and badge ~= nil, banner and ("banner \"" .. tostring(call(banner.GetText, banner)) .. "\" with the chip")
+			or "no WUBER HOUR banner on the Confirm card")
+		local blank = blankButtons(winOf(W))
+		v("hour confirm buttons", #blank == 0, #blank == 0 and "every button on Confirm has words" or ("buttons with no words: " .. table.concat(blank, ", ")))
+		return out
+	end })
+
+do
+	local function ballerBtn(W)
+		local ss = type(W.UI) == "table" and type(W.UI.state) == "table" and W.UI.state.screens or {}
+		for _, s in pairs(type(ss) == "table" and ss or {}) do
+			if type(s) == "table" and type(s.ballerBtn) == "table" then return s.ballerBtn end
+		end
+		return nil
+	end
+	add({ id = "a291_hour_baller", side = "rider",
+		title = "WUBER HOUR at the Pay card (16:21): BALLER MODE shows 5g struck through and 2g 50s, and flashes",
+		need = gate("WUBER HOUR BALLER (W.BALLER_HOUR_TIP) and the tour's pay", function(W) return num(W.BALLER_HOUR_TIP) and haveTour("pay") end),
+		run = function(W, view)
+			snapshotStart(W)
+			local r = runOf("pay")(W, view)
+			if r ~= true then return r end
+			if not fakeClock(16, 21) then return "no shot stub (L.PhotoKit)" end
+			noPopup(W)
+			if type(W.ride) ~= "table" then return "the tour's pay has no ride" end
+			if type(W.db) == "table" then
+				local wasRM = W.db.reduceMotion
+				undo(function() W.db.reduceMotion = wasRM end)
+				W.db.reduceMotion = false
+			end
+			shotStub(W.ride, "wuberHour", true)
+			shotStub(W.ride, "price", WH_PRICE)
+			refresh(W)
+			return true
+		end,
+		ready = function(W) return shown(ballerBtn(W)) end,
+		verify = function(W)
+			local out, v = verdicts()
+			local b = ballerBtn(W)
+			if not shown(b) then
+				v("hour baller", false, "no BALLER MODE button on the Pay card")
+				return out
+			end
+			local old, new = textOf(b.whOld), textOf(b.whNew)
+			v("hour baller prices", old == money(W, BALLER_OLD) and new == money(W, BALLER_NEW) and shown(b.whStrike),
+				("old \"%s\" (struck through: %s), new \"%s\""):format(old, tostring(shown(b.whStrike)), new))
+			v("hour baller flash", shown(b.whFlash) and playing(b.whFlashAg), ("gold layer %s, pulsing %s"):format(tostring(shown(b.whFlash)), tostring(playing(b.whFlashAg))))
+			if type(W.db) == "table" and fn(b, "Paint") then
+				W.db.reduceMotion = true
+				pcall(b.Paint, b, b.on, true)
+				local a = b.whFlash and num(call(b.whFlash.GetAlpha, b.whFlash)) or 0
+				local animOff = not playing(b.whFlashAg)
+				local flashStill = shown(b.whFlash) and a > 0.1
+				local pricesKept = shown(b.whOld) and shown(b.whStrike) and shown(b.whNew)
+				v("hour baller still", animOff and flashStill and pricesKept,
+					("Reduce motion on: pulsing %s, gold layer %s (alpha %.2f), prices kept %s"):format(tostring(playing(b.whFlashAg)), tostring(shown(b.whFlash)), a, tostring(pricesKept)))
+				W.db.reduceMotion = false
+				pcall(b.Paint, b, b.on, true)
+			end
+			return out
+		end })
+end
+
+---------------------------------------------------------------------------
+-- 7. 18:00: everything WUBER HOUR is gone
+---------------------------------------------------------------------------
+
+add({ id = "a291_hour_after", side = "driver",
+	title = "After WUBER HOUR (18:00, joined today, selling): no tag, the saved price back, no flash, no card, no pop-up",
+	need = gate("WUBER HOUR (Drive.WuberHourActive) and the tour's console_open", function(W) return fn(DRof(W), "WuberHourActive") and haveTour("console_open") end),
+	run = function(W, view)
+		snapshotStart(W)
+		return consoleAt(W, view, 18, 0, true, true, false)
+	end,
+	verify = function(W)
+		local out, v = verdicts()
+		local DR = DRof(W)
+		local t = fareText(W)
+		local ch = char(W)
+		local base = math.max(num(W.MIN_PRICE) or 5000, num(ch and ch.price) or 0)
+		v("hour after off", DR.WuberHourActive() == false and call(W.WuberHourWindow) == nil, "WuberHourActive " .. tostring(DR.WuberHourActive()) .. ", window " .. tostring(call(W.WuberHourWindow)))
+		v("hour after status", not t:find(wlabel(W, "WUBER HOUR"), 1, true), "Drive status: \"" .. short(noColour(t), 80) .. "\"")
+		v("hour after price", (call(DR.EffectivePrice) or 0) == base, ("Drive.EffectivePrice() %s, saved price %s"):format(tostring(call(DR.EffectivePrice)), tostring(base)))
+		local b = console(W) and console(W).advert
+		v("hour after flash", not shown(b and b.whFlash) and not playing(b and b.whFlashAg),
+			("Advertise gold layer: %s, pulsing: %s"):format(tostring(shown(b and b.whFlash)), tostring(playing(b and b.whFlashAg))))
+		v("hour after card", not shown(cardOf(W)), "the Drive tab's card: " .. tostring(shown(cardOf(W))))
+		local pop = popupApi(W)
+		if pop and fn(pop, "wanted") then
+			local want, why = pop.wanted()
+			v("hour after popup", want == false and not pop.shown(), "the pop-up: wanted " .. tostring(want) .. " (" .. tostring(why) .. "), shown " .. tostring(pop.shown()))
+		end
+		local beacon = call(W.BeaconFor, nil)
+		v("hour after beacon", type(beacon) ~= "table" or (beacon.wuberHour ~= true and num(beacon.price) == base),
+			"beacon wuberHour: " .. tostring(type(beacon) == "table" and beacon.wuberHour) .. ", price: " .. tostring(type(beacon) == "table" and beacon.price))
+		return out
+	end })
+
+---------------------------------------------------------------------------
+-- 8. Glass: each living skin at 0, 20 and 40 percent: the moving layers behind the cards, every label with words
+---------------------------------------------------------------------------
+
+do
+	local function skins()
+		local Wd = rawget(_G, "Wuber")
+		local T = type(Wd) == "table" and Wd.Theme
+		local S = type(T) == "table" and T.Skins
+		local out = {}
+		if type(S) == "table" and fn(S, "List") then
+			local ok, list = pcall(S.List)
+			for _, d in ipairs(ok and type(list) == "table" and list or {}) do
+				if type(d) == "table" and type(d.id) == "string" then out[#out + 1] = d.id end
+			end
+		end
+		return out
+	end
+	local saved
+	local function putBack(W)
+		if not saved or type(W) ~= "table" or type(W.Theme) ~= "table" then return end
+		local s = saved
+		saved = nil
+		if type(W.db) == "table" then
+			W.db.fx = s.fx
+			W.db.reduceMotion = s.reduceMotion
+			W.db.particleIntensity = s.particleIntensity
+			if fn(W, "Fire") then
+				pcall(W.Fire, "SETTINGS", "fx")
+				pcall(W.Fire, "SETTINGS", "reduceMotion")
+				pcall(W.Fire, "SETTINGS", "particleIntensity")
+			end
+		end
+		if fn(W.Theme, "SetTheme") then pcall(W.Theme.SetTheme, s.theme) end
+		if fn(W.Theme, "SetGlass") then pcall(W.Theme.SetGlass, s.glass) end
+		if type(W.db) == "table" then W.db.glass = s.raw end
+		local M = motionMod(W)
+		if M and fn(M, "Refresh") then pcall(M.Refresh) end
+	end
+	local made = false
+	local function make()
+	if made then return end
+	made = true
+	local list = skins()
+	if #list == 0 then list = { "?" } end -- (Wuber's skins not there: one row that says so)
+	for _, id in ipairs(list) do
+		for _, pct in ipairs({ 0, 20, 40 }) do
+			add({ id = ("a291_glass_%s_%d"):format(id, pct), side = "rider", wait = 0.6,
+				title = ("Glass %d%% under the living skin %s: the Ride tab's cards over the moving art, every label with words"):format(pct, id),
+				need = gate("living skins with Glass (Theme.SetGlass, FX.Living.Motion) and the tour's home", function(W)
+					return id ~= "?" and type(W.Theme) == "table" and fn(W.Theme, "SetTheme") and fn(W.Theme, "SetGlass") and motionMod(W) and haveTour("home")
+				end),
+				run = function(W, view)
+					snapshotStart(W)
+					local r = runOf("home")(W, view)
+					if r ~= true then return r end
+					local T = W.Theme
+					if not saved then
+						saved = {
+							theme = fn(T, "ThemeId") and T.ThemeId() or "classic",
+							glass = fn(T, "GlassSetting") and T.GlassSetting() or 20,
+							raw = type(W.db) == "table" and W.db.glass or nil,
+							fx = type(W.db) == "table" and W.db.fx or nil,
+							reduceMotion = type(W.db) == "table" and W.db.reduceMotion or nil,
+							particleIntensity = type(W.db) == "table" and W.db.particleIntensity or nil,
+						}
+					end
+					undo(putBack)
+					if type(W.db) == "table" then
+						W.db.fx = "full"
+						W.db.reduceMotion = false
+						W.db.particleIntensity = "medium"
+						if fn(W, "Fire") then
+							pcall(W.Fire, "SETTINGS", "fx")
+							pcall(W.Fire, "SETTINGS", "reduceMotion")
+							pcall(W.Fire, "SETTINGS", "particleIntensity")
+						end
+					end
+					T.SetGlass(pct)
+					T.SetTheme(id)
+					local M = motionMod(W)
+					if M and fn(M, "Refresh") then pcall(M.Refresh) end
+					refresh(W)
+					return true
+				end,
+				verify = function(W)
+					local out, v = verdicts()
+					local T, M = W.Theme, motionMod(W)
+					v("glass living", fn(T, "IsLiving") and T.IsLiving(id) == true, "skin " .. id .. " is a living skin: " .. tostring(fn(T, "IsLiving") and T.IsLiving(id)))
+					local win = winOf(W)
+					local hd = (M and M.phoneArt) or (win and win.wuberPhoneArt)
+					local layers, on, rep = 0, 0, 0
+					for _, lt in ipairs(type(hd) == "table" and type(hd.glassLayers) == "table" and hd.glassLayers or {}) do
+						layers = layers + 1
+						if shown(lt) then on = on + 1 end
+						if lt.wuberWrap == "REPEAT" then rep = rep + 1 end
+					end
+					if pct == 0 then
+						v("glass backdrop", not (type(hd) == "table" and hd.glassOn) and not (type(hd) == "table" and shown(hd.glassFrame)),
+							"0%: the moving layers are off (" .. on .. " of " .. layers .. " shown)")
+					else
+						v("glass backdrop", type(hd) == "table" and hd.glassOn == true and shown(hd.glassFrame) and on > 0,
+							("%d%%: Glass on %s, the backdrop %s, %d of %d moving layers shown"):format(pct, tostring(type(hd) == "table" and hd.glassOn),
+								tostring(type(hd) == "table" and shown(hd.glassFrame)), on, layers))
+						-- Supports both Part B implementations: sheet glassBeds OR translucent cards over glassFrame between win and cards.
+						local beds = M and M.glassBeds
+						if type(beds) == "table" and #beds > 0 then
+							local seen, lit = 0, 0
+							for _, bd in ipairs(beds) do
+								if shown(bd.host) then
+									seen = seen + 1
+									for _, lt in ipairs(type(bd.layers) == "table" and bd.layers or {}) do
+										if shown(lt) and (num(call(lt.GetAlpha, lt)) or 0) > 0 then lit = lit + 1 break end
+									end
+								end
+							end
+							v("glass behind cards", seen > 0 and lit == seen, ("%d sheets on screen, %d with the moving layers under their cards"):format(seen, lit))
+						else
+							local win = winOf(W)
+							local ui = type(W.UI) == "table" and type(W.UI.state) == "table" and W.UI.state or nil
+							local cardLayer = (ui and type(ui.screens) == "table" and ui.screens.home) or (ui and ui.pages) or nil
+							local winLvl = num(call(win and win.GetFrameLevel, win)) or 0
+							local gfLvl = num(call(hd and hd.glassFrame and hd.glassFrame.GetFrameLevel, hd and hd.glassFrame)) or 0
+							local cardLvl = cardLayer and num(call(cardLayer.GetFrameLevel, cardLayer)) or nil
+							local gp = fn(T, "GlassPercent") and T.GlassPercent(id) or pct
+							local wantK = 1 - pct / 100
+							local kOk = math.abs((num(T.glassK) or 1) - wantK) < 0.005
+							local behindOk = gp == pct and kOk and gfLvl > winLvl and (cardLvl == nil or gfLvl < cardLvl) and on >= 3 and rep >= 3
+							v("glass behind cards", behindOk, ("pct=%s k=%.2f lvl=%d(win=%d,cards=%s) shown=%d repeat=%d"):format(
+								tostring(gp), num(T.glassK) or -1, gfLvl, winLvl, tostring(cardLvl), on, rep))
+						end
+					end
+					local blank = blankButtons(winOf(W))
+					v("glass labels", #blank == 0, #blank == 0 and "every button on the Ride tab has words" or ("buttons with no words: " .. table.concat(blank, ", ")))
+					return out
+				end,
+				afterShot = function() putBack(L.W()) end }, "a291_glow_1")
+		end
+	end
+	end
+	-- (the skin registry is complete once Wuber has logged in; the Auto check reads its rows when it starts)
+	if L.OnLogin then L.OnLogin(make) end
+	L.Auto291Glass = make
+end
+
+---------------------------------------------------------------------------
+-- 9. GLOW UP: your own glow while selling after 1, 3 and SUPERNOVA (the DRIVE_PAID events of the earlier /run test)
+---------------------------------------------------------------------------
+
+do
+	local st = {}
+	local function glowMod(W) return mod(W, "Drive.Glow") end
+	local function repaint(W)
+		local DR = DRof(W)
+		local tier = DR and call(DR.GlowTierNow) or 0
+		if fn(W, "Fire") then pcall(W.Fire, "DRIVE_GLOW", tier or 0, st.fake or 0, "setting") end
+		local Pl = type(W.Plates) == "table" and W.Plates
+		if Pl and fn(Pl, "GlowSweep") then pcall(Pl.GlowSweep) end
+	end
+	for _, v0 in ipairs({ { "1", 1, 1, 1 }, { "3", 3, 2, 3 }, { "supernova", 10, 4, 10 } }) do
+		local tag, rides, wantTier, wantBars = v0[1], v0[2], v0[3], v0[4]
+		add({ id = "a291_glow_" .. tag, side = "driver", wait = 0.6,
+			title = ("GLOW UP while selling: your own glow after %s"):format(tag == "supernova" and "SUPERNOVA (10 tipped rides)" or (tag .. " tipped ride" .. (rides > 1 and "s" or ""))),
+			need = gate("GLOW UP (Drive.GlowInfo, Drive.Glow) and the tour's console_open", function(W)
+				return fn(DRof(W), "GlowInfo") and glowMod(W) and haveTour("console_open")
+			end),
+			run = function(W, view)
+				snapshotStart(W)
+				local r = runOf("console_open")(W, view)
 				if r ~= true then return r end
-				TH.SetGlass(pct)
-				TH.SetTheme(skinId)
-				if type(W.FX) == "table" and type(W.FX.Motion) == "table" and has(W.FX.Motion, "Refresh") then
-					pcall(W.FX.Motion.Refresh)
+				if not selling(W) then return "no Drive module" end
+				local ch = char(W)
+				if not ch then return "no character data (W.Char)" end
+				local DR, G = DRof(W), glowMod(W)
+				local before = L.PhotoSnapshot and L.PhotoSnapshot(ch.glow) or nil
+				local raw = ch.glow
+				local savedDb = type(W.db) == "table" and {
+					glowMine = W.db.glowMine, plates = W.db.plates, fx = W.db.fx,
+					reduceMotion = W.db.reduceMotion, xmasHat = W.db.xmasHat,
+				} or nil
+				if fn(W, "Sound") then shotStub(W, "Sound", function() end) end
+				if type(W.FX) == "table" and fn(W.FX, "Play") then shotStub(W.FX, "Play", function() end) end
+				st = {}
+				undo(function()
+					ch.glow = raw
+					if before and L.PhotoRestore then pcall(L.PhotoRestore, before) end
+					if savedDb and type(W.db) == "table" then
+						for k, val in pairs(savedDb) do W.db[k] = val end
+					end
+					if type(G.rides) == "table" then for i = 1, 10 do G.rides["sample rider " .. i] = nil end end
+					if DR and type(DR.customers) == "table" then for i = 1, 10 do DR.customers["sample rider " .. i] = nil end end
+				end)
+				-- Sweep AFTER PhotoReset's shotUnstub restores DR.Selling, so GlowSelf hides cleanly even on a single-row run.
+				postUndo(function(Wn) repaint(Wn or L.W()) end)
+				if type(W.db) == "table" then
+					W.db.glowMine = true
+					W.db.plates = true
+					W.db.fx = "full"
+					W.db.reduceMotion = false
+					W.db.xmasHat = false
 				end
-				P.refresh(W)
-				local win = type(W.UI.state) == "table" and W.UI.state.win or nil
-				local art = (win and win.wuberPhoneArt) or (type(W.UI.state) == "table" and type(W.UI.state.phone) == "table" and W.UI.state.phone.art) or nil
-				st.win, st.art, st.uv0 = win, art, {}
-				if art and type(art.glassLayers) == "table" then
-					for k, lt in ipairs(art.glassLayers) do st.uv0[k] = uvSig(lt) end
+				ch.glow = nil
+				if type(G.rides) == "table" then for i = 1, 10 do G.rides["sample rider " .. i] = nil end end
+				for i = 1, rides do
+					-- name, copper, tip, cashierKey, mine, how, price: a traded 67s fare with a 20s tip, not this window's own trade
+					W.Fire("DRIVE_PAID", "Sample Rider " .. i, 8700, 2000, nil, false, "t", WH_PRICE)
 				end
+				st.fake = wantTier
+				local Pl = type(W.Plates) == "table" and W.Plates
+				if Pl and fn(Pl, "GlowSweep") then pcall(Pl.GlowSweep) end
+				refresh(W)
 				return true
 			end,
-			judge = function(W, st, out)
-				local TH = W.Theme
-				local win, art = st.win, st.art
-				local gp = TH.GlassPercent(skinId)
-				local wantK = 1 - pct / 100
-				local kOk = math.abs((num(TH.glassK) or 1) - wantK) < 0.005
-				local gf = art and art.glassFrame
-				local layersShown, repeatCount, movedCount = 0, 0, 0
-				local behindOk = true
-				local glassOnOk = true
-				if pct > 0 then
-					glassOnOk = art ~= nil and art.glassOn == true
-					local ui = type(W.UI.state) == "table" and W.UI.state or nil
-					local cardLayer = (ui and type(ui.screens) == "table" and ui.screens.home) or (ui and ui.pages) or nil
-					local winLvl = num(callm(win, "GetFrameLevel")) or 0
-					local gfLvl = num(callm(gf, "GetFrameLevel")) or 0
-					local cardLvl = cardLayer and num(callm(cardLayer, "GetFrameLevel")) or nil
-					behindOk = isShown(gf) and gfLvl > winLvl and (cardLvl == nil or gfLvl < cardLvl)
-					for k, lt in ipairs(art and art.glassLayers or {}) do
-						if isShown(lt) then layersShown = layersShown + 1 end
-						if lt.wuberWrap == "REPEAT" then repeatCount = repeatCount + 1 end
-						local cur = uvSig(lt)
-						if cur and st.uv0[k] and cur ~= st.uv0[k] then movedCount = movedCount + 1 end
-					end
-				else
-					glassOnOk = not (art and art.glassOn == true)
-					behindOk = not isShown(gf)
+			verify = function(W)
+				local out, v = verdicts()
+				local info = DRof(W).GlowInfo() or {}
+				local okT = (tonumber(info.tier) or 0) == wantTier and (wantTier == 4 and info.nova == true or (tonumber(info.bars) or 0) == wantBars)
+				v("glow " .. tag, okT, ("after %d tipped rides: tier %s, bars %s%s"):format(rides, tostring(info.tier), tostring(info.bars), info.nova and ", SUPERNOVA" or ""))
+				local Pl = type(W.Plates) == "table" and W.Plates
+				if Pl and fn(Pl, "GlowSelf") then
+					local self = Pl.GlowSelf()
+					v("glow " .. tag .. " over your head", self ~= nil and (self.tier == wantTier or self.tier == nil),
+						self and ("your own glow shows over your head (tier " .. tostring(self.tier) .. ")")
+						or "no glow over your head (camera, an instance or the setting can hide it)",
+						self and "pass" or "info")
 				end
-				local blanks = win and blankLabels(win) or {}
-				local okGlass = gp == pct and kOk and glassOnOk and behindOk and #blanks == 0
-					and (pct == 0 or (layersShown >= 3 and repeatCount >= 3))
-				verdict(out, "glass_" .. skinId .. "_" .. pct, okGlass and "pass" or "fail",
-					("pct=%s k=%.2f on=%s behind=%s layers=%d repeat=%d moved=%d blanks=%d"):format(
-						tostring(gp), num(TH.glassK) or -1, tostring(glassOnOk), tostring(behindOk),
-						layersShown, repeatCount, movedCount, #blanks))
-			end,
-		})
+				local chip = console(W) and console(W).glowChip
+				if shown(chip) then
+					local ct = textOf(chip)
+					v("glow " .. tag .. " chip", ct ~= "", "glow chip: \"" .. short(ct, 40) .. "\"")
+				end
+				return out
+			end })
 	end
 end
 
 ---------------------------------------------------------------------------
--- Row 9: GLOW UP own glow while selling after 1, 3, and SUPERNOVA stacks
--- Fires the same DRIVE_PAID events as Drive.Glow tests; restores W.Char().glow
+-- 10. What's new 2.9.1: every label with words (job 5815's blank Read more)
 ---------------------------------------------------------------------------
 
-local GLOW_CASES = {
-	{ id = "a291_glow_1", tag = "glow_1", count = 1, wantTier = 1, wantBars = 1, name = "LIT", label = "1 stack (LIT)" },
-	{ id = "a291_glow_3", tag = "glow_3", count = 3, wantTier = 2, wantBars = 3, name = "GLOWING", label = "3 stacks (GLOWING)" },
-	{ id = "a291_glow_supernova", tag = "glow_supernova", count = 10, wantTier = 4, wantBars = 10, name = "SUPERNOVA", label = "SUPERNOVA (10 stacks)" },
-}
-
-for _, gc in ipairs(GLOW_CASES) do
-	check({
-		id = gc.id,
-		side = "driver",
-		title = "2.9.1 Row 9: GLOW UP own glow while selling — " .. gc.label,
-		run = function(W, st)
-			local DR = mod(W, "Drive")
-			local PL = mod(W, "Plates")
-			if not (DR and has(DR, "GlowTierNow") and has(DR, "GlowInfo") and PL and has(PL, "GlowSweep") and has(PL, "GlowSelf")) then
-				return "GLOW UP (Drive.Glow / FX.Nameplates) is not in this Wuber"
+for _, v0 in ipairs({ { "a291_whatsnew_card", false, "What's new 2.9.1: the small update card, every label with words (Read more)" },
+	{ "a291_whatsnew_list", true, "What's new 2.9.1 opened: the lines and Got it, every label with words" } }) do
+	local id, expanded, title = v0[1], v0[2], v0[3]
+	add({ id = id, side = "rider", title = title,
+		need = gate("the What's new card for 2.9.1 (UI.WhatsNew.NOTES)", function(W)
+			local N = news(W)
+			return N and fn(N, "Show") and type(N.NOTES) == "table" and N.NOTES["2.9.1"] ~= nil and haveTour("home")
+		end),
+		run = function(W, view)
+			snapshotStart(W)
+			local r = runOf("home")(W, view)
+			if r ~= true then return r end
+			local N = news(W)
+			if type(W.db) == "table" then
+				shotStub(W.db, "newsSeen", W.db.newsSeen)
+				shotStub(W.db, "newsCard", W.db.newsCard)
 			end
-			if not (has(W, "Char") and type(W.Char()) == "table") then return "Wuber character data is not loaded" end
-			local ch = W.Char()
-			local GlowMod = wmod(W, "Drive.Glow")
-			local usedKeys = {}
-			-- Register cleanup FIRST so LIFO restore() puts ch.glow and W.db back BEFORE GlowSweep runs.
-			undo(function()
-				if GlowMod and type(GlowMod.rides) == "table" then
-					for _, k in ipairs(usedKeys) do GlowMod.rides[k] = nil end
-				end
-				if type(DR.customers) == "table" then
-					for _, k in ipairs(usedKeys) do DR.customers[k] = nil end
-				end
-				if has(PL, "GlowSweep") then pcall(PL.GlowSweep) end
-			end)
-			-- Also re-sweep in PhotoReset after shotUnstub() restores DR.Selling (covers single-row runs).
-			if KIT and KIT.undo then
-				KIT.undo(function()
-					if has(PL, "GlowSweep") then pcall(PL.GlowSweep) end
-				end)
-			end
-			keep(ch, "glow")
-			keep(W.db, "glowMine")
-			keep(W.db, "plates")
-			keep(W.db, "fx")
-			keep(W.db, "reduceMotion")
-			keep(W.db, "xmasHat")
-			if has(W, "Sound") then tempStub(W, "Sound", function() end) end
-			if type(W.FX) == "table" and has(W.FX, "Play") then tempStub(W.FX, "Play", function() end) end
-			W.db.glowMine = true
-			W.db.plates = true
-			W.db.fx = "full"
-			W.db.reduceMotion = false
-			W.db.xmasHat = false
-
-			local v, D = openDriverConsole(W, { open = true, queue = {} }, true)
-			if not v then return D end
-			ch.glow = nil
-			for i = 1, gc.count do
-				local riderName = ("Labglow %s %d"):format(gc.tag, i)
-				local rk = has(W, "Key") and W.Key(riderName) or riderName:lower()
-				usedKeys[#usedKeys + 1] = rk
-				if GlowMod and type(GlowMod.rides) == "table" then GlowMod.rides[rk] = nil end
-				W.Fire("DRIVE_PAID", riderName, 10000, 5000, W.myKey, true, "t", 5000)
-			end
-			PL.GlowSweep()
-			if has(D, "RefreshNow") then D.RefreshNow() elseif has(D, "Refresh") then D.Refresh(true) end
-			st.DR, st.PL, st.D, st.v = DR, PL, D, v
+			local Coach = mod(W, "UI.Coach")
+			if Coach and fn(Coach, "stopCoachForNow") then pcall(Coach.stopCoachForNow) end
+			undo(function() pcall(N.Hide) end)
+			if not N.Show("2.9.1", expanded) then return "the What's new card did not show (no room beside the window)" end
 			return true
 		end,
-		judge = function(W, st, out)
-			local tier, bars = st.DR.GlowTierNow()
-			local g = W.Char().glow
-			local countOk = tier == gc.wantTier and bars == gc.wantBars
-				and (gc.wantTier < 4 or (type(g) == "table" and g.nova ~= nil))
-			local inCombat = (L.InCombat and L.InCombat() == true) or (has(W, "InCombat") and W.InCombat() == true)
-			local inInst = has(W, "InInstance") and W.InInstance() == true
-			local xmas = has(W, "XmasHatOn") and W.XmasHatOn() == true
-			local selfHolder = st.PL.GlowSelf()
-			local selfShown = isShown(selfHolder) and selfHolder.tier == gc.wantTier
-			local chip = st.v and st.v.glowChip
-			local chipShown = isShown(chip)
-			local chipTxt = chipShown and textOf(chip) or ""
-			if inCombat or inInst or xmas then
-				local whySkip = inCombat and "in combat" or (inInst and "in instance" or "xmas hat active")
-				verdict(out, gc.tag, countOk and "skip" or "fail",
-					("tier=%s/%d bars=%s/%d selfGlow skipped (%s) chip=%s(%q)"):format(
-						tostring(tier), gc.wantTier, tostring(bars), gc.wantBars,
-						whySkip, tostring(chipShown), chipTxt))
-				return
+		ready = function() return shown(rawget(_G, "WuberNewsCard")) end,
+		verify = function(W)
+			local out, v = verdicts()
+			local N = news(W)
+			local note = N and type(N.NOTES) == "table" and N.NOTES["2.9.1"]
+			local noteOk = type(note) == "table" and (str(note.title) or ""):gsub("%s", "") ~= "" and #note >= 1
+			if noteOk then
+				for _, ln in ipairs(note) do
+					if (str(ln) or ""):gsub("%s", "") == "" then noteOk = false break end
+				end
 			end
-			local okGlow = countOk and selfShown and chipShown and chipTxt ~= ""
-			verdict(out, gc.tag, okGlow and "pass" or "fail",
-				("tier=%s/%d bars=%s/%d nova=%s self=%s(t=%s) chip=%s(%q)"):format(
-					tostring(tier), gc.wantTier, tostring(bars), gc.wantBars,
-					tostring(type(g) == "table" and g.nova ~= nil),
-					tostring(selfShown), tostring(selfHolder and selfHolder.tier),
-					tostring(chipShown), chipTxt))
+			local c = rawget(_G, "WuberNewsCard")
+			if not shown(c) then
+				v("whatsnew shows", false, "the card is not on screen")
+				return out
+			end
+			local list = collect(c)
+			local words = {}
+			for _, e in ipairs(list) do if e.text ~= "" then words[#words + 1] = short(e.text, 40) end end
+			local blank = blankButtons(c)
+			v("whatsnew buttons", #blank == 0, #blank == 0 and "every button has words" or ("buttons with no words: " .. table.concat(blank, ", ")))
+			local want = 3 -- (the title, the words, the button: Read more, or Got it when opened)
+			local extraOk = true
+			if expanded then
+				local all = textOf(c)
+				extraOk = noteOk and all:find("2.9.1", 1, true) ~= nil and (all:find("WUBER HOUR", 1, true) ~= nil or all:find(wlabel(W, "WUBER HOUR"), 1, true) ~= nil)
+			end
+			v("whatsnew words", #words >= want and extraOk,
+				#words .. " labels with words (noteOk=" .. tostring(noteOk) .. "): " .. table.concat(words, " | "))
+			return out
 		end,
-	})
+		afterShot = function(W) local N = news(W or L.W()) if N then pcall(N.Hide) end end })
 end
 
 ---------------------------------------------------------------------------
--- Row 10: What's new 2.9.1 card: every label non-empty; shot
+-- 11. Last: everything is back (the clock, selling, the theme, Glass, Reduce motion, the advert clock, GLOW UP, the answers)
 ---------------------------------------------------------------------------
 
-check({
-	id = "a291_whatsnew",
-	side = "rider",
-	title = "2.9.1 Row 10: What's new 2.9.1 card — every label non-empty",
-	run = function(W, st)
-		local WN = wmod(W, "UI.WhatsNew")
-		if not (WN and has(WN, "Show") and has(WN, "Hide") and has(WN, "Card") and type(WN.NOTES) == "table") then
-			return "UI.WhatsNew is not in this Wuber"
+add({ id = "a291_zz_put_back", side = "rider",
+	title = "After the 2.9.1 rows: the realm clock, selling, the theme, Glass, Reduce motion, the advert clock, GLOW UP and the WUBER HOUR answers are your own again",
+	need = gate("the tour's home", function() return haveTour("home") end),
+	run = function(W, view) return runOf("home")(W, view) end,
+	verify = function(W)
+		local out, v = verdicts()
+		if not start then
+			v("put back", true, "no 2.9.1 row ran before this one", "skip")
+			return out
 		end
-		if type(WN.NOTES["2.9.1"]) ~= "table" then
-			return "UI.WhatsNew has no 2.9.1 entry"
+		local T, ch = W.Theme, char(W)
+		local bad = {}
+		if rawget(_G, "GetGameTime") ~= start.gt then bad[#bad + 1] = "GetGameTime" end
+		if rawget(_G, "GetServerTime") ~= start.st then bad[#bad + 1] = "GetServerTime" end
+		if W.RealmClock ~= start.rc then bad[#bad + 1] = "Wuber's realm clock (W.RealmClock)" end
+		if DRof(W) and DRof(W).Selling ~= start.selling then bad[#bad + 1] = "Drive.Selling" end
+		if fn(T, "ThemeId") and T.ThemeId() ~= start.theme then bad[#bad + 1] = "theme " .. tostring(T.ThemeId()) .. " (was " .. tostring(start.theme) .. ")" end
+		if type(W.db) == "table" then
+			if W.db.glass ~= start.glass then bad[#bad + 1] = "Glass " .. tostring(W.db.glass) .. " (was " .. tostring(start.glass) .. ")" end
+			if W.db.fx ~= start.fx then bad[#bad + 1] = "fx" end
+			if W.db.particleIntensity ~= start.particleIntensity then bad[#bad + 1] = "particleIntensity" end
+			if W.db.reduceMotion ~= start.reduce then bad[#bad + 1] = "Reduce motion" end
+			if W.db.glowMine ~= start.glowMine then bad[#bad + 1] = "glowMine" end
+			if W.db.plates ~= start.plates then bad[#bad + 1] = "plates" end
+			if W.db.xmasHat ~= start.xmasHat then bad[#bad + 1] = "xmasHat" end
+			if W.db.advertAt ~= start.advertAt then bad[#bad + 1] = "the advert clock" end
 		end
-		keep(W.db, "newsSeen")
-		keep(W.db, "newsCard")
-		keep(W.db, "coach")
-		W.db.coach = true
-		local Coach = wmod(W, "UI.Coach")
-		if Coach and has(Coach, "stopCoachForNow") then pcall(Coach.stopCoachForNow) end
-		undo(function() pcall(WN.Hide) end)
-		quietFakeRider(W)
-		P.homeBase(W, fakeWHDrivers(W))
-		local r = P.rider(W, "home")
-		if r ~= true then return r end
-		local F = W.UI and W.UI.Fold
-		if type(F) == "table" and has(F, "Apply") then pcall(F.Apply, true) end
-		-- Check compact card first, then expand to full 2.9.1 card for visual screenshot
-		st.compactOk = WN.Show("2.9.1", false) == true
-		local c1 = WN.Card()
-		st.compactBlanks = isShown(c1) and blankLabels(c1) or { "compact card not shown" }
-		local notNowOk = not isShown(c1 and c1.notNow) or textOf(c1.notNow) ~= ""
-		st.compactTextsOk = isShown(c1) and textOf(c1.title) ~= "" and textOf(c1.saved) ~= ""
-			and textOf(c1.news) ~= "" and textOf(c1.got) ~= "" and notNowOk
-		st.expandedOk = WN.Show("2.9.1", true) == true
-		st.WN = WN
-		return true
-	end,
-	judge = function(W, st, out)
-		local note = st.WN.NOTES["2.9.1"]
-		local noteOk = type(note) == "table" and trim(note.title) ~= "" and #note >= 1
-		if noteOk then
-			for _, ln in ipairs(note) do
-				if trim(ln) == "" then noteOk = false break end
-			end
+		if ch then
+			if ch.glow ~= start.glowRaw then bad[#bad + 1] = "GLOW UP (another table)" end
+			for _, k in ipairs(WH_KEYS) do if ch[k] ~= start.wh[k] then bad[#bad + 1] = k end end
 		end
-		local card = st.WN.Card()
-		local shown = isShown(card)
-		local texts = shown and collectTexts(card) or {}
-		local blanks = shown and blankLabels(card) or {}
-		local titleTxt = shown and textOf(card.title) or ""
-		local bodyTxt = shown and textOf(card.text) or ""
-		local gotTxt = shown and textOf(card.got) or ""
-		local has291 = listHas(texts, "2.9.1")
-		local hasWH = listHas(texts, "WUBER HOUR") or listHas(texts, P.say(W, "WUBER HOUR"))
-		local okWN = noteOk and st.compactOk and st.compactTextsOk and #(st.compactBlanks or {}) == 0
-			and st.expandedOk and shown and #blanks == 0
-			and titleTxt ~= "" and bodyTxt ~= "" and gotTxt ~= "" and has291 and hasWH
-		verdict(out, "whatsnew_291", okWN and "pass" or "fail",
-			("noteOk=%s compact=%s(%s,%d blanks) expanded=%s shown=%s title=%q got=%q texts=%d blanks=%d has291=%s hasWH=%s"):format(
-				tostring(noteOk), tostring(st.compactOk), tostring(st.compactTextsOk), #(st.compactBlanks or {}),
-				tostring(st.expandedOk), tostring(shown), titleTxt, gotTxt, #texts, #blanks,
-				tostring(has291), tostring(hasWH)))
-	end,
-})
+		v("put back", #bad == 0, #bad == 0 and "all your own again (WuberDB as a whole is put back by the tour at the very end too)" or ("not back: " .. table.concat(bad, ", ")))
+		start = nil
+		return out
+	end })

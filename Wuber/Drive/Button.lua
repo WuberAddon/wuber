@@ -95,12 +95,10 @@ layoutWords = function(b)
 		-- (a title allowed two lines keeps word wrap on: the game may wrap it where the estimate saw one line)
 		local tl = (t.wuberWrapped or (t.wuberLines or 1) >= 2) and 2 or 1
 		local th = tl * T.DrawnSize(tpx) + (tl - 1) * T.Spacing(tpx)
-		local compact = h < 100
-		local gap = compact and 2 or 8
-		local total = th + gap + sl * T.DrawnSize(spx) + (sl - 1) * T.Spacing(spx)
-		local top = math.min(h / 2 - (compact and 0 or 4), total / 2 + 1.5) -- (1.5 up: the accent takes the bottom 3)
+		local total = th + 8 + sl * T.DrawnSize(spx) + (sl - 1) * T.Spacing(spx)
+		local top = math.min(h / 2 - 4, total / 2 + 1.5) -- (1.5 up: the accent takes the bottom 3)
 		ty = math.floor(top - th + 0.5)
-		sy = ty - gap
+		sy = ty - 8
 	end
 	if b.wordsAt == ty then return end
 	b.wordsAt = ty
