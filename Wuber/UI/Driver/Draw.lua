@@ -1670,8 +1670,16 @@ local function drawBusiness(v, y)
 		links.customers:SetShown(showCustomers)
 	end
 	if showPlaces and links.places and type(links.places.SetValue) == "function" then
-		local psub = type(D.PlacesBusinessSub) == "function" and S(D.PlacesBusinessSub()) or ""
+		local psub, ptone = "", "muted"
+		if type(D.PlacesBusinessSub) == "function" then
+			local txt, tone = D.PlacesBusinessSub()
+			psub, ptone = S(txt) or "", S(tone) or "muted"
+		end
 		if links.places.valueText ~= psub then links.places:SetValue(psub) end
+		if links.places.value and links.places.valueTone ~= ptone then
+			links.places.valueTone = ptone
+			links.places.value:SetTextColor(T.RGB(ptone))
+		end
 	end
 	-- the page scrolls: what comes next simply follows, and the view's bottom edge may cut a row (the fade says more)
 	local lead = BUSINESS.head + (N(v.businessHead.gap) or 8)

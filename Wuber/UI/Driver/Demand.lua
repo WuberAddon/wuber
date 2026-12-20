@@ -98,6 +98,14 @@ local function List(max)
 	return out
 end
 
+-- Korean/Chinese game fonts lack U+2013 (en-dash); use ASCII hyphen for CJK or when addon font is off.
+function P.priceDash()
+	if T.poppins == false then return "-" end
+	local loc = W.Locale and type(W.Locale.Code) == "function" and W.Locale.Code() or nil
+	if loc == "zhCN" or loc == "zhTW" or loc == "koKR" then return "-" end
+	return "–"
+end
+
 -- "50s–1g" (one price when low = high), or nil when no pledge is known
 local function Range(e)
 	local lo, hi = N(e.low), N(e.high)
@@ -105,7 +113,7 @@ local function Range(e)
 	lo, hi = lo or hi, hi or lo
 	if lo > hi then lo, hi = hi, lo end
 	if lo == hi then return money(lo) end
-	return money(lo) .. "–" .. money(hi)
+	return money(lo) .. P.priceDash() .. money(hi)
 end
 
 -- how long ago the newest rider pinned it ("newest": W.Bounty.Demand's age in seconds; a time()
@@ -336,8 +344,7 @@ end
 
 function P.priceText(e)
 	if type(e) ~= "table" then return nil end
-	-- Korean/Chinese game fonts lack U+2013 (en-dash); use ASCII hyphen when addon font is off.
-	local sep = T.poppins == false and "-" or "–"
+	local sep = P.priceDash()
 	if N(e.lo) and N(e.hi) then
 		if e.lo == e.hi then return money(e.lo) end
 		return money(e.lo) .. sep .. money(e.hi)
@@ -398,7 +405,7 @@ function P.pillText(top)
 	return W.Lf("Places · %s: %s", label, W.Plural(drv, "%d driver", "%d drivers"))
 end
 
--- Quiet subtitle for the "Places" row in "Your business" (e.g. "2 busy" or "1 wanted" or "")
+-- Quiet subtitle (and calm tone) for the "Places" row in "Your business" (e.g. "2 busy" or "1 wanted" or "")
 function D.PlacesBusinessSub()
 	local list = P.summary()
 	local busy, wanted = 0, 0
@@ -406,9 +413,9 @@ function D.PlacesBusinessSub()
 		if e.status == "busy" then busy = busy + 1
 		elseif e.status == "nodriver" then wanted = wanted + 1 end
 	end
-	if busy > 0 then return W.Lf("%d busy", busy) end
-	if wanted > 0 then return W.Lf("%d wanted", wanted) end
-	return ""
+	if busy > 0 then return W.Lf("%d busy", busy), "amber" end
+	if wanted > 0 then return W.Lf("%d wanted", wanted), "glow" end
+	return "", "muted"
 end
 
 function P.attachPlacesTip(frame)
@@ -450,7 +457,10 @@ function D.DrawPlacesPill(v, y)
 	end
 	local top = list[1]
 	local _, tone = P.statusInfo(top)
-	b.dot:SetVertexColor(T.RGB(tone))
+	if b.drawnTone ~= tone then
+		b.drawnTone = tone
+		b.dot:SetVertexColor(T.RGB(tone))
+	end
 	local text = P.pillText(top)
 	if b.text.wuberText ~= text then b.text:SetText(text) end
 	local th = math.max(16, math.ceil(N(T.Try(b.text, "GetStringHeight")) or 16))
@@ -459,8 +469,11 @@ function D.DrawPlacesPill(v, y)
 		b.hIs = h
 		b:SetHeight(h)
 	end
-	b:ClearAllPoints()
-	b:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	if b.atY ~= y then
+		b.atY = y
+		b:ClearAllPoints()
+		b:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	end
 	b:Show()
 	return y + h + 10
 end
@@ -586,8 +599,12 @@ function D.DemandCard(parent, w)
 		for i = count + 1, #self.rows do
 			if self.rows[i].on ~= false then self.rows[i].on = false self.rows[i]:Hide() end
 		end
-		setShown(self, count > 0)
-		if count == 0 then return 0 end
+		local show = count > 0
+		if self.shownState ~= show then
+			self.shownState = show
+			setShown(self, show)
+		end
+		if not show then return 0 end
 		if self.heightIs ~= y then
 			self.heightIs = y
 			self:SetHeight(y)

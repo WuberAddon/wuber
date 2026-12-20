@@ -630,6 +630,8 @@ function D.DrawConsoleSide(v)
 			p.wanted:SetPoint("TOPLEFT", c, "TOPLEFT", SIDE_PAD, -y)
 			p.wanted:Show()
 			y = y + h + 10
+		else
+			p.wanted:Hide()
 		end
 	elseif p.wanted then
 		p.wanted:Hide()
