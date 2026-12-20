@@ -221,7 +221,7 @@ function Mod.rankOnCard(card, d)
 	n = (n and n >= 1) and math.floor(n) or nil
 	local rung, title
 	if n and type(W.RankOf) == "function" then rung, title = W.RankOf(n) end
-	local topRank = rung ~= nil and rung >= (W.TOP_RANK_RUNG or 6)
+	local topRank = rung ~= nil and rung >= (W.TOP_RANK_RUNG or 9)
 	local tone = topRank and "gold" or "white"
 	if card.serviceTone ~= tone then
 		card.serviceTone = tone

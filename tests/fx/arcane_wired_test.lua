@@ -63,10 +63,10 @@ test("fx.arcane wired: every picked sheet is registered with its generator's gri
 			ok(d.first + d.count <= s.cols * rows, name .. "'s frames are inside the sheet")
 		end
 	end
-	eq(#FX.TITLE_IDS, 12, "twelve title emblems (11 driver rungs + founder)")
+	eq(#FX.TITLE_IDS, 17, "seventeen title emblems (16 driver rungs + founder)")
 	eq(FX.TitleForRung(1), "learner") eq(FX.TitleForRung(5), "knowledge")
-	eq(FX.TitleForRung(6), "shard_baron") eq(FX.TitleForRung(11), "rift_lord")
-	eq(FX.TitleForRung(3, true), "founder") eq(FX.TitleForRung(11, true), "founder")
+	eq(FX.TitleForRung(6), "night_shift") eq(FX.TitleForRung(9), "rift_captain") eq(FX.TitleForRung(16), "owns_fleet")
+	eq(FX.TitleForRung(3, true), "founder") eq(FX.TitleForRung(16, true), "founder")
 	ok(FX.Has("dimensional_rift"), "the rift plays as an effect")
 	T.clean(w)
 end)

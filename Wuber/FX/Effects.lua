@@ -71,7 +71,7 @@ local SHEETS = {
 	wisp_swarm = { file = "wisp_swarm", w = 512, h = 256, cell = 84, cols = 6, blend = "ADD" },
 	hourglass = { file = "hourglass", w = 512, h = 256, cell = 64, cols = 8, blend = "BLEND" },
 	title_emblems = { file = "title_emblems", w = 512, h = 512, cell = 64, cols = 8, blend = "BLEND" },
-	title_emblems_top = { file = "title_emblems_top", w = 512, h = 512, cell = 64, cols = 8, blend = "BLEND" },
+	title_emblems_top = { file = "title_emblems_top", w = 1024, h = 512, cell = 64, cols = 16, blend = "BLEND" },
 	portal_key = { file = "portal_key", w = 512, h = 256, cell = 64, cols = 8, blend = "BLEND" },
 	soulshard = { file = "soulshard", w = 512, h = 256, cell = 64, cols = 8, blend = "BLEND" },
 }
@@ -206,18 +206,23 @@ BOOKS.hourglass = { sheet = "hourglass", first = 0, count = 24, fps = 12, loop =
 BOOKS.portal_key = { sheet = "portal_key", first = 0, count = 24, fps = 16, loop = true, fullOnly = true }
 BOOKS.soulshard = { sheet = "soulshard", first = 0, count = 32, fps = 16, loop = true, fullOnly = true }
 
--- Driver titles (W.RANKS rung 1..5 + founder in title_emblems.tga; rungs 6..11 in title_emblems_top.tga)
+-- Driver titles (W.RANKS rung 1..5 + founder in title_emblems.tga; rungs 6..16 in title_emblems_top.tga)
 local TITLE_FIRST = {
 	learner = 0, cabbie = 10, black_cab = 20, chauffeur = 30, knowledge = 40, founder = 50,
-	shard_baron = 0, rift_captain = 10, soul_conductor = 20, portal_tycoon = 30, grand_summoner = 40, rift_lord = 50,
+	night_shift = 0, surge_pricing = 10, five_stars = 20, rift_captain = 30,
+	shard_baron = 40, portal_tycoon = 50, closet_captain = 60, grand_summoner = 70,
+	rift_lord = 80, astral_cablord = 90, owns_fleet = 100,
 }
 local TOP_TITLES = {
-	shard_baron = true, rift_captain = true, soul_conductor = true,
-	portal_tycoon = true, grand_summoner = true, rift_lord = true,
+	night_shift = true, surge_pricing = true, five_stars = true, rift_captain = true,
+	shard_baron = true, portal_tycoon = true, closet_captain = true, grand_summoner = true,
+	rift_lord = true, astral_cablord = true, owns_fleet = true,
 }
 FX.TITLE_IDS = {
 	"learner", "cabbie", "black_cab", "chauffeur", "knowledge",
-	"shard_baron", "rift_captain", "soul_conductor", "portal_tycoon", "grand_summoner", "rift_lord",
+	"night_shift", "surge_pricing", "five_stars", "rift_captain",
+	"shard_baron", "portal_tycoon", "closet_captain", "grand_summoner",
+	"rift_lord", "astral_cablord", "owns_fleet",
 	"founder",
 }
 function FX.TitleFirst(id) return TITLE_FIRST[id] end

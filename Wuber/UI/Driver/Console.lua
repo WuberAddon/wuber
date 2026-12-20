@@ -762,7 +762,7 @@ function D.DrawConsoleSide(v)
 			end
 			local textH = math.max(16, lines * 15)
 			local rankH = 12 + textH + 8 + 6 + 12
-			local topRank = info.rung ~= nil and info.rung >= (W.TOP_RANK_RUNG or 6)
+			local topRank = info.rung ~= nil and info.rung >= (W.TOP_RANK_RUNG or 9)
 			local rankTone = topRank and "gold" or "white"
 			if p.rank.text.wuberRankTone ~= rankTone or p.rank.text.wuberRankToneEpoch ~= sideEpoch then
 				p.rank.text.wuberRankTone, p.rank.text.wuberRankToneEpoch = rankTone, sideEpoch

@@ -259,7 +259,7 @@ local function Tooltip(pin)
 		local rung, title = W.RankOf(rank)
 		-- (the rank title is an English id from W.RANKS: translated only where drawn)
 		if title then
-			local top = rung and rung >= (W.TOP_RANK_RUNG or 6)
+			local top = rung and rung >= (W.TOP_RANK_RUNG or 9)
 			add(W.L[title] .. " · " .. rank, top and "gold" or "white")
 		end
 	end
@@ -800,7 +800,7 @@ local function Paint(pin, d, chosen, glow, creator)
 	pin.rank = (rank and rank >= 1) and math.floor(rank) or nil
 	-- the rim says the state: open bright violet, busy amber, paused grey-violet (the creator or top-rank driver: gold)
 	local topRung = (pin.rank and type(W.RankOf) == "function") and (W.RankOf(pin.rank)) or nil
-	local topRank = topRung ~= nil and topRung >= (W.TOP_RANK_RUNG or 6)
+	local topRank = topRung ~= nil and topRung >= (W.TOP_RANK_RUNG or 9)
 	local rim = state == "open" and BRIGHT or (state == "busy" and AMBER or PAUSED)
 	if (creator or topRank) and state ~= "paused" then rim = GOLD end
 	-- (only Paint colours the rim, the mark and the body: the same state and rim are not written again)

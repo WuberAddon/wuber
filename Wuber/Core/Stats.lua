@@ -370,21 +370,27 @@ function W.BallerShadesLine()
 	return W.Lf("Gold Aviator Shades: %s left", W.ShadesLeftWords(left))
 end
 
--- Driver ranks (from verified summons): rung 1..11, title, nextAt (nil on the top rung).
--- (2.9.2) Six top ranks (rungs 6..11, 2,500..75,000) above Has The Knowledge; stays within beacon field 22's 1..99999 cap.
-W.TOP_RANK_RUNG = 6
+-- Driver ranks (from verified summons): rung 1..16, title, nextAt (nil on the top rung).
+-- (2.9.2) Eleven new tiers (rungs 6..16, 2,000..99,999) above Has The Knowledge; gold starts at rung 9 (5,000, Rift Captain).
+-- Stays within beacon field 22's 1..99999 cap; >= 99999 stays on rung 16 (Owns the Fleet) with nextAt = nil.
+W.TOP_RANK_RUNG = 9
 W.RANKS = W.LWords(function() return {
 	{ at = 0, title = "Learner", label = W.L["Learner"] },
 	{ at = 10, title = "Cabbie", label = W.L["Cabbie"] },
 	{ at = 50, title = "Black Cab", label = W.L["Black Cab"] },
 	{ at = 250, title = "Chauffeur", label = W.L["Chauffeur"] },
 	{ at = 1000, title = "Has The Knowledge", label = W.L["Has The Knowledge"] },
-	{ at = 2500, title = "Shard Baron", label = W.L["Shard Baron"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 2000, title = "Night Shift", label = W.L["Night Shift"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 3000, title = "Surge Pricing", label = W.L["Surge Pricing"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 4000, title = "Five Stars", label = W.L["Five Stars"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
 	{ at = 5000, title = "Rift Captain", label = W.L["Rift Captain"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
-	{ at = 10000, title = "Soul Conductor", label = W.L["Soul Conductor"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
-	{ at = 25000, title = "Portal Tycoon", label = W.L["Portal Tycoon"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
-	{ at = 50000, title = "Grand Summoner", label = W.L["Grand Summoner"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
-	{ at = 75000, title = "Lord of the Rift", label = W.L["Lord of the Rift"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 10000, title = "Shard Baron", label = W.L["Shard Baron"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 20000, title = "Portal Tycoon", label = W.L["Portal Tycoon"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 30000, title = "Closet Captain", label = W.L["Closet Captain"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 40000, title = "Grand Summoner", label = W.L["Grand Summoner"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 50000, title = "Lord of the Rift", label = W.L["Lord of the Rift"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 75000, title = "Astral Cablord", label = W.L["Astral Cablord"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 99999, title = "Owns the Fleet", label = W.L["Owns the Fleet"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
 } end)
 
 function W.RankOf(count)

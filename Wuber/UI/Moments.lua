@@ -625,8 +625,17 @@ local function rankBragLine(f)
 	if title == "Has The Knowledge" then
 		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and Has The Knowledge."
 	end
+	if title == "Night Shift" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is now on the Night Shift."
+	end
+	if title == "Surge Pricing" or title == "Five Stars" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and reached " .. title .. "."
+	end
 	if title == "Lord of the Rift" then
 		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is now " .. title .. "."
+	end
+	if title == "Owns the Fleet" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and Owns the Fleet."
 	end
 	local art = title:match("^[AEIOUaeiou]") and "an " or "a "
 	return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is now " .. art .. title .. "."
@@ -767,11 +776,11 @@ function UI.RankCard()
 	f.rankTitle = title
 	f:SetTitle(W.L["New title"])
 	-- (the rank title is an English id from W.RANKS, compared and posted in English: translated only where drawn)
-	local topRank = rung >= (W.TOP_RANK_RUNG or 6)
+	local topRank = rung >= (W.TOP_RANK_RUNG or 9)
 	f.head:SetTextColor(T.RGB(topRank and "gold" or "white"))
 	local FXm = W.FX
 	local founder = type(W.IsCreator) == "function" and type(W.Me) == "function" and call(W.IsCreator, W.Me()) == true
-	local emblemId = topRank and type(FXm) == "table" and type(FXm.TitleForRung) == "function" and FXm.TitleForRung(rung, founder) or nil
+	local emblemId = rung >= 6 and type(FXm) == "table" and type(FXm.TitleForRung) == "function" and FXm.TitleForRung(rung, founder) or nil
 	if emblemId and not f.emblem and type(FXm.TitleEmblem) == "function" then
 		f.emblem = FXm.TitleEmblem(f.body, 34, 34)
 		if f.emblem then f.emblem:SetPoint("TOPRIGHT", f.body, "TOPRIGHT", -16, -4) end

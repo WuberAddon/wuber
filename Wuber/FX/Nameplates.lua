@@ -125,14 +125,14 @@ local function pioneerOf(key)
 	return T.PioneerLook(key)
 end
 
--- (2.9.2) top-rank driver while actively selling (beacon rank >= rung 6, open/busy only, not hidden)
+-- (2.9.2) top-rank driver while actively selling (beacon rank >= rung 9 / 5,000+, open/busy only, not hidden)
 local function topRankFor(key)
 	local d = driverFor(key)
 	if not d or (d.state ~= "open" and d.state ~= "busy") then return nil end
 	local rank = W.Num(d.rank)
 	if not rank or type(W.RankOf) ~= "function" then return nil end
 	local rung, title = W.RankOf(rank)
-	if not rung or rung < (W.TOP_RANK_RUNG or 6) then return nil end
+	if not rung or rung < (W.TOP_RANK_RUNG or 9) then return nil end
 	local id = W.FX and type(W.FX.TitleForRung) == "function" and W.FX.TitleForRung(rung, false) or nil
 	if not id or not (W.FX and W.FX.Has("title_" .. id)) then return nil end
 	return id, rung, title, rank, d
@@ -578,9 +578,14 @@ end
 local function topTitleIcon(id)
 	local first = id and W.FX and W.FX.TitleFirst and W.FX.TitleFirst(id)
 	if not first then return "" end
-	local col, row = first % 8, math.floor(first / 8)
-	return ("|TInterface\\AddOns\\Wuber\\Media\\fx\\title_emblems_top:14:14:0:0:512:512:%d:%d:%d:%d|t "):format(
-		col * 64 + 2, col * 64 + 62, row * 64 + 2, row * 64 + 62)
+	local sh = W.FX and W.FX.SheetInfo and W.FX.SheetInfo("title_emblems_top")
+	local w = (sh and sh.w) or 1024
+	local h = (sh and sh.h) or 512
+	local cell = (sh and sh.cell) or 64
+	local cols = (sh and sh.cols) or 16
+	local col, row = first % cols, math.floor(first / cols)
+	return ("|TInterface\\AddOns\\Wuber\\Media\\fx\\title_emblems_top:14:14:0:0:%d:%d:%d:%d:%d:%d|t "):format(
+		w, h, col * cell + 2, col * cell + cell - 2, row * cell + 2, row * cell + cell - 2)
 end
 
 local PIN_ICON = "|TInterface\\AddOns\\Wuber\\Media\\pin:14:14|t"

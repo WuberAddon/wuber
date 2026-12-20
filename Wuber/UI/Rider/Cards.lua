@@ -248,7 +248,7 @@ local function vigLook(c, on)
 	if c.vig then flip(c.vig.chip, on) end
 end
 
--- (2.4 / 2.9.2) the driver's verified summon rank chip: plain grey T.Badge for rungs 1..5, gold chip + gold name for top ranks (rung >= 6)
+-- (2.4 / 2.9.2) the driver's verified summon rank chip: plain grey T.Badge for rungs 1..8, gold chip + gold name for top ranks (rung >= 9, 5,000+)
 local function rankLook(c, rank)
 	local n = N(rank)
 	n = (n and n >= 1) and math.floor(n) or nil
@@ -258,7 +258,7 @@ local function rankLook(c, rank)
 		local r, t = W.RankOf(n)
 		rung, title = r, t
 	end
-	local topRank = rung ~= nil and rung >= (W.TOP_RANK_RUNG or 6)
+	local topRank = rung ~= nil and rung >= (W.TOP_RANK_RUNG or 9)
 	local titleTone = topRank and "gold" or "white"
 	if c.title and c.titleTone ~= titleTone then
 		c.titleTone = titleTone

@@ -1359,13 +1359,18 @@ PG = {
     "cabbie": "M7.5 4.5h9a1 1 0 0 1 1 .8l1.6 8.2H4.9l1.6-8.2a1 1 0 0 1 1-.8z M9.6 7.2v4h1.6v-4z M12.8 7.2v4h1.6v-4z M4 15h4v2.2H4z M12 15h4v2.2h-4z M8 17.2h4v2.3H8z M16 17.2h4v2.3h-4z",
     "chauffeur": "M3.5 9.2C3.5 6.6 8 4.8 13 4.8s8.5 1.6 8.5 3.6L19.2 12H5.8z M5.8 12.8h13.4v3H5.8z M11.2 13.1a1.2 1.2 0 1 0 2.4 0v2.4a1.2 1.2 0 1 0-2.4 0z M5.8 16.4h7.6l-3.2 3c-2.6.4-5.6-.6-6.6-2.2z",
     "founder": "M4 18h16v2.2H4z M4.2 16.2L3 7.5l5.2 3.7L12 5l3.8 6.2L21 7.5l-1.2 8.7z",
-    # (2.9.2) the 6 new top driver ranks (rungs 6..11, title_emblems_top.tga)
-    "shard_baron": "M12 2.2L18.8 9.2L15.4 21.2L12 22L8.6 21.2L5.2 9.2z M12 6.6L8.8 10.2L12 17.6L15.2 10.2z",
+    # (2.9.2) the 11 v2 top-ladder driver ranks (rungs 6..16, title_emblems_top.tga)
+    "night_shift": "M18.6 15.2A7.8 7.8 0 1 1 8.8 4.2a6.4 6.4 0 0 0 9.8 11z M17.2 4.6L18.1 7.1L20.6 8L18.1 8.9L17.2 11.4L16.3 8.9L13.8 8L16.3 7.1z",
+    "surge_pricing": "M11.6 2.8L4.2 13h4.5L7.2 21.2L14.4 10.6H9.9z M17.5 4L21.4 8.4H19V19.6H16V8.4H13.6z",
+    "five_stars": "M12 6.8L13.9 11L18.4 11.4L15 14.3L16 18.8L12 16.4L8 18.8L9 14.3L5.6 11.4L10.1 11z M4.6 6.2L5.3 7.6L6.7 8.3L5.3 9L4.6 10.4L3.9 9L2.5 8.3L3.9 7.6z M8.2 3.2L8.9 4.6L10.3 5.3L8.9 6L8.2 7.4L7.5 6L6.1 5.3L7.5 4.6z M15.8 3.2L16.5 4.6L17.9 5.3L16.5 6L15.8 7.4L15.1 6L13.7 5.3L15.1 4.6z M19.4 6.2L20.1 7.6L21.5 8.3L20.1 9L19.4 10.4L18.7 9L17.3 8.3L18.7 7.6z",
     "rift_captain": "M12 2L14.8 9.2L22 12L14.8 14.8L12 22L9.2 14.8L2 12L9.2 9.2z M12 8.6A3.4 3.4 0 1 0 12 15.4A3.4 3.4 0 1 0 12 8.6z",
-    "soul_conductor": "M4.5 20V11A7.5 7.5 0 0 1 19.5 11V20H16.2V11.2A4.2 4.2 0 0 0 7.8 11.2V20z M12 10.8L14.8 14.6L12 18.8L9.2 14.6z",
+    "shard_baron": "M12 2.2L18.8 9.2L15.4 21.2L12 22L8.6 21.2L5.2 9.2z M12 6.6L8.8 10.2L12 17.6L15.2 10.2z",
     "portal_tycoon": "M12 4.2L15.6 12L12 19.8L8.4 12z M12 8.4L10.3 12L12 15.6L13.7 12z M2 8.5L7.6 10.4L6.8 13.6L3.4 14.8L5.1 11.7L2 10.6z M22 8.5L16.4 10.4L17.2 13.6L20.6 14.8L18.9 11.7L22 10.6z",
+    "closet_captain": "M4.5 19.4V10.6A7.5 7.5 0 0 1 19.5 10.6V19.4H16.2V10.8A4.2 4.2 0 0 0 7.8 10.8V19.4z M3.6 19.2H20.4V21.3H3.6z M12 9.6L14.7 13.6L12 17.6L9.3 13.6z",
     "grand_summoner": "M12 1.8L14.4 7.8L20.4 5.4L18 11.4L22.2 12L18 12.6L20.4 18.6L14.4 16.2L12 22.2L9.6 16.2L3.6 18.6L6 12.6L1.8 12L6 11.4L3.6 5.4L9.6 7.8z M12 7.5L9.2 12L12 16.5L14.8 12z",
     "rift_lord": "M12 2.4L14.4 8.2L20.5 7L16.2 11.6L20.2 17L14.2 15.6L12 21.6L9.8 15.6L3.8 17L7.8 11.6L3.5 7L9.6 8.2z M12 8.6A3.4 3.4 0 1 0 12 15.4A3.4 3.4 0 1 0 12 8.6z M12 10.1L13.5 12L12 13.9L10.5 12z",
+    "astral_cablord": "M6.2 8.8L5 3.6L9.2 6.4L12 2.4L14.8 6.4L19 3.6L17.8 8.8z M4.8 13.2L6.6 10h10.8L19.2 13.2A1.8 1.8 0 0 1 20.4 15V18.4A1 1 0 0 1 19.4 19.4H18V20.8A1.1 1.1 0 0 1 15.8 20.8V19.4H8.2V20.8A1.1 1.1 0 0 1 6 20.8V19.4H4.6A1 1 0 0 1 3.6 18.4V15A1.8 1.8 0 0 1 4.8 13.2z M7.6 13.4H16.4L15.4 11.3H8.6z M7.4 15.1A1.2 1.2 0 1 0 7.4 17.5A1.2 1.2 0 1 0 7.4 15.1z M16.6 15.1A1.2 1.2 0 1 0 16.6 17.5A1.2 1.2 0 1 0 16.6 15.1z",
+    "owns_fleet": "M3.8 12.6L2.4 5.2L7.4 8.6L12 2.8L16.6 8.6L21.6 5.2L20.2 12.6z M4.2 13.6H19.8V15.8H4.2z M12 16.4L14.6 19.2L12 22L9.4 19.2z M6.2 17L8.2 19.1L6.2 21.2L4.2 19.1z M17.8 17L19.8 19.1L17.8 21.2L15.8 19.1z",
 }
 PS = {
     "hourglass": "M7 3h10 M7 21h10 M8 3c0 5 8 5 8 9s-8 4-8 9 M16 3c0 5-8 5-8 9s8 4 8 9",
@@ -1390,92 +1395,183 @@ PHONE_TITLES = {  # FX.TITLE_IDS -> ring (3 stops), face (2 stops), glyph
     "knowledge": (("#fff6d6", "#f9c53e", "#a86d00"), ("#e9b73a", "#9a6200"), "", "knowledge"),
     "founder": (("#ffe9a8", "#cd7df5", "#5b2bb5"), ("#7b3fe0", "#2b1470"), "founder", ""),
 }
-# (2.9.2) 6 progressively richer top driver titles (rungs 6..11, packed into fx/title_emblems_top.tga)
-PHONE_TOP_ORDER = ("shard_baron", "rift_captain", "soul_conductor", "portal_tycoon", "grand_summoner", "rift_lord")
+# (2.9.2) 11 progressively richer v2 driver titles (rungs 6..16, packed into 1024x512 fx/title_emblems_top.tga).
+# Rungs 6..8 are distinctly non-gold; gold begins at rung 9 (Rift Captain, 5,000+) and climbs in richness to 99,999.
+PHONE_TOP_ORDER = (
+    "night_shift", "surge_pricing", "five_stars",
+    "rift_captain", "shard_baron", "portal_tycoon", "closet_captain",
+    "grand_summoner", "rift_lord", "astral_cablord", "owns_fleet",
+)
 PHONE_TOP_TITLES = {
-    "shard_baron": {
-        "ring": ("#f0dcff", "#a96af8", "#4d1f9c"),
-        "face": ("#6b31cc", "#2b0f5e"),
-        "glyph": "shard_baron",
+    # --- Non-gold tiers (rungs 6..8: 2,000 .. 4,000) ---
+    "night_shift": {
+        "ring": ("#dce6ff", "#7b90f2", "#323d8c"),
+        "face": ("#2b3688", "#10143c"),
+        "glyph": "night_shift",
         "collar": None,
         "trim": None,
         "studs": 0,
-        "shine_col": "#f6ebff",
-        "shine_alpha": 0.28,
+        "shine_col": "#eef2ff",
+        "shine_alpha": 0.26,
         "facets": 0,
         "scallop": 0,
         "glints": (),
-        "label": "Shard Baron (2,500)",
+        "label": "Night Shift (2,000)",
     },
-    "rift_captain": {
-        "ring": ("#dcfff9", "#34d6c4", "#0e756c"),
-        "face": ("#157068", "#073532"),
-        "glyph": "rift_captain",
-        "collar": ("#c5fff6", "#1fa89b"),
-        "trim": "#9df7eb",
+    "surge_pricing": {
+        "ring": ("#d6fcff", "#2ad2e8", "#0c677a"),
+        "face": ("#116c82", "#072d3d"),
+        "glyph": "surge_pricing",
+        "collar": ("#b2f7ff", "#178da3"),
+        "trim": None,
         "studs": 0,
-        "shine_col": "#eafffb",
-        "shine_alpha": 0.34,
+        "shine_col": "#e8feff",
+        "shine_alpha": 0.30,
         "facets": 0,
         "scallop": 0,
         "glints": (),
-        "label": "Rift Captain (5,000)",
+        "label": "Surge Pricing (3,000)",
     },
-    "soul_conductor": {
-        "ring": ("#ffebb8", "#f4a124", "#8f420a"),
-        "face": ("#8c2452", "#330b24"),
-        "glyph": "soul_conductor",
-        "collar": ("#ffd479", "#8c4a0d"),
-        "trim": "#f9cb6b",
-        "studs": 4,
-        "shine_col": "#fff5d6",
-        "shine_alpha": 0.40,
+    "five_stars": {
+        "ring": ("#f2deff", "#aa66f8", "#4f1fa0"),
+        "face": ("#662cc4", "#270d5a"),
+        "glyph": "five_stars",
+        "collar": ("#e8d1ff", "#7a3de0"),
+        "trim": "#dab8ff",
+        "studs": 0,
+        "shine_col": "#f7ecff",
+        "shine_alpha": 0.34,
         "facets": 4,
         "scallop": 0,
         "glints": (),
-        "label": "Soul Conductor (10,000)",
+        "label": "Five Stars (4,000)",
     },
-    "portal_tycoon": {
-        "ring": ("#fff7d1", "#fabf28", "#995e00"),
-        "face": ("#4c28ad", "#1c0b4f"),
-        "glyph": "portal_tycoon",
-        "collar": ("#ffe28a", "#9c5e00"),
-        "trim": "#ffe28a",
-        "studs": 8,
-        "shine_col": "#fffbe0",
-        "shine_alpha": 0.48,
-        "facets": 8,
+    # --- Gold tiers begin at rung 9 (5,000 .. 99,999) ---
+    "rift_captain": {
+        "ring": ("#fff5cc", "#f5ba2c", "#995f06"),
+        "face": ("#136c68", "#063030"),
+        "glyph": "rift_captain",
+        "collar": ("#ffe694", "#9c6008"),
+        "trim": "#ffd970",
+        "studs": 0,
+        "shine_col": "#fff8dc",
+        "shine_alpha": 0.38,
+        "facets": 4,
+        "scallop": 0,
+        "glints": (),
+        "face_glow": ("#5ef2e2", 0.16),
+        "label": "Rift Captain (5,000)",
+    },
+    "shard_baron": {
+        "ring": ("#fff6d1", "#f8be28", "#995c00"),
+        "face": ("#5c24b8", "#230b52"),
+        "glyph": "shard_baron",
+        "collar": ("#ffe899", "#965800"),
+        "trim": "#ffe080",
+        "studs": 4,
+        "shine_col": "#fff9de",
+        "shine_alpha": 0.42,
+        "facets": 4,
         "scallop": 0,
         "glints": ((0.27, -0.27, 4, 6),),
-        "label": "Portal Tycoon (25,000)",
+        "face_glow": ("#b892ff", 0.18),
+        "label": "Shard Baron (10,000)",
+    },
+    "portal_tycoon": {
+        "ring": ("#fff8d6", "#fbc530", "#995a00"),
+        "face": ("#2b38b8", "#0e1556"),
+        "glyph": "portal_tycoon",
+        "collar": ("#ffea9e", "#9a5b00"),
+        "trim": "#ffe48c",
+        "studs": 6,
+        "shine_col": "#fffbe3",
+        "shine_alpha": 0.46,
+        "facets": 6,
+        "scallop": 0,
+        "glints": ((0.27, -0.27, 4, 6),),
+        "face_glow": ("#7eb8ff", 0.20),
+        "label": "Portal Tycoon (20,000)",
+    },
+    "closet_captain": {
+        "ring": ("#fff9db", "#fcc935", "#945400"),
+        "face": ("#8f1f4d", "#38081f"),
+        "glyph": "closet_captain",
+        "collar": ("#ffeda6", "#965500"),
+        "trim": "#ffe894",
+        "studs": 8,
+        "shine_col": "#fffce8",
+        "shine_alpha": 0.50,
+        "facets": 8,
+        "scallop": 0,
+        "glints": ((0.28, -0.27, 3, 5), (-0.26, 0.25, 6, 8)),
+        "face_glow": ("#ff82b8", 0.20),
+        "label": "Closet Captain (30,000)",
     },
     "grand_summoner": {
         "ring": ("#fffbe0", "#fcd34d", "#925200"),
-        "face": ("#d48a14", "#6b3800"),
+        "face": ("#b86e0c", "#522700"),
         "glyph": "grand_summoner",
         "collar": ("#fff2b2", "#9e5c00"),
         "trim": "#fff0a8",
         "studs": 8,
         "shine_col": "#ffffff",
-        "shine_alpha": 0.56,
+        "shine_alpha": 0.54,
         "facets": 8,
         "scallop": 8,
         "glints": ((0.28, -0.27, 3, 5), (-0.26, 0.26, 6, 8)),
-        "label": "Grand Summoner (50,000)",
+        "face_vignette": 0.22,
+        "face_glow": ("#fff0a8", 0.22),
+        "label": "Grand Summoner (40,000)",
     },
     "rift_lord": {
-        "ring": ("#ffffff", "#fde047", "#9a5d00"),
-        "face": ("#f0a418", "#7a3f00"),
+        "ring": ("#fffde6", "#fde047", "#965400"),
+        "face": ("#db8c10", "#693100"),
         "glyph": "rift_lord",
-        "collar": ("#fff8cc", "#8c4a00"),
-        "trim": "#fff6bf",
+        "collar": ("#fff6c2", "#945000"),
+        "trim": "#fff4b8",
+        "studs": 10,
+        "shine_col": "#ffffff",
+        "shine_alpha": 0.58,
+        "facets": 10,
+        "scallop": 10,
+        "glints": ((0.29, -0.27, 3, 5), (-0.27, 0.27, 6, 8)),
+        "face_vignette": 0.26,
+        "face_glow": ("#fff2b0", 0.26),
+        "label": "Lord of the Rift (50,000)",
+    },
+    "astral_cablord": {
+        "ring": ("#ffffff", "#fde65a", "#9a5a00"),
+        "face": ("#e69b18", "#6e2e06"),
+        "glyph": "astral_cablord",
+        "collar": ("#fff9d1", "#8c4a00"),
+        "trim": "#fff7c4",
+        "double_trim": True,
         "studs": 12,
         "shine_col": "#ffffff",
-        "shine_alpha": 0.64,
+        "shine_alpha": 0.62,
         "facets": 12,
         "scallop": 12,
-        "glints": ((0.29, -0.27, 3, 5), (-0.27, 0.27, 5, 7), (0.0, -0.36, 7, 9)),
-        "label": "Lord of the Rift (75,000)",
+        "glints": ((0.29, -0.27, 2, 4), (-0.27, 0.27, 5, 7), (0.0, -0.36, 7, 9)),
+        "face_vignette": 0.28,
+        "face_glow": ("#fff7c8", 0.28),
+        "label": "Astral Cablord (75,000)",
+    },
+    "owns_fleet": {
+        "ring": ("#ffffff", "#ffeb66", "#a35f00"),
+        "face": ("#f7b320", "#7a3900"),
+        "glyph": "owns_fleet",
+        "collar": ("#fffce0", "#8a4800"),
+        "trim": "#fffad6",
+        "double_trim": True,
+        "studs": 16,
+        "shine_col": "#ffffff",
+        "shine_alpha": 0.68,
+        "facets": 16,
+        "scallop": 16,
+        "glints": ((0.29, -0.27, 2, 4), (-0.28, 0.26, 4, 6), (0.0, -0.37, 6, 8), (0.28, 0.27, 7, 9)),
+        "face_vignette": 0.30,
+        "face_glow": ("#ffffff", 0.30),
+        "label": "Owns the Fleet (99,999)",
     },
 }
 PHONE_TIERS = {  # rider levels: ring, face, chevrons
@@ -1637,9 +1733,9 @@ def _star_glint(size, cx, cy, arm):
 
 
 def phone_top_title(tid, frame=0, px=64):
-    """(2.9.2) One frame (0..9) of a top-tier driver badge (rungs 6..11). Frame 0 is the clean still
+    """(2.9.2) One frame (0..9) of a v2 top-ladder driver badge (rungs 6..16). Frame 0 is the clean still
     frame shown under Reduce motion; frames 1..9 sweep a subtle diagonal sheen (and bezel glints on
-    the top gold tiers) clipped cleanly inside the medal."""
+    the gold tiers) clipped cleanly inside the medal."""
     import numpy as np
     spec = PHONE_TOP_TITLES[tid]
     P = Paint(px)
@@ -1650,7 +1746,7 @@ def phone_top_title(tid, frame=0, px=64):
     cx = cy = size / 2.0
     x0 = (size - sd) / 2.0
 
-    # Outer bezel (plain circle, or scalloped sunburst medallion on the top tier)
+    # Outer bezel (plain circle, or scalloped sunburst medallion on the high gold tiers)
     ys, xs = np.mgrid[0:size, 0:size].astype(np.float64)
     dx = xs + 0.5 - cx
     dy = ys + 0.5 - cy
@@ -1659,7 +1755,8 @@ def phone_top_title(tid, frame=0, px=64):
     outer_r = sd / 2.0
     if spec["scallop"] > 0:
         n_sc = spec["scallop"]
-        r_edge = outer_r * (0.955 + 0.045 * np.cos(n_sc * ang))
+        amp = 0.048 if n_sc >= 12 else 0.045
+        r_edge = outer_r * ((1.0 - amp) + amp * np.cos(n_sc * ang))
         outer_cov = np.clip((r_edge - dist) / max(1.0, 1.1 * u) + 0.5, 0.0, 1.0)
     else:
         m = Image.new("L", (size, size), 0)
@@ -1670,7 +1767,7 @@ def phone_top_title(tid, frame=0, px=64):
     # Crisp top rim highlight on the outer bezel
     P.over(outer_cov * (1 - _shift(outer_cov, max(1, int(round(1.8 * u))))), WHITE_F, 0.42)
 
-    # Optional bezel facet ticks & sculpted rim studs (progressive richness for tiers 8..11)
+    # Optional bezel facet ticks & sculpted rim studs (progressive richness across gold tiers)
     face_r = (MEDAL_FACE * sd) / 2.0
     if spec["facets"] > 0:
         nf = spec["facets"]
@@ -1680,7 +1777,7 @@ def phone_top_title(tid, frame=0, px=64):
     n_studs = spec.get("studs", 0)
     if n_studs > 0:
         sr = (outer_r * (0.93 if spec["scallop"] > 0 else 0.96) + face_r) * 0.5
-        dot_r = max(1.4, (2.1 if n_studs <= 8 else 1.7) * u)
+        dot_r = max(1.3, (2.1 if n_studs <= 8 else (1.7 if n_studs <= 12 else 1.45)) * u)
         st_m = Image.new("L", (size, size), 0)
         sd_draw = ImageDraw.Draw(st_m)
         for i in range(n_studs):
@@ -1688,9 +1785,9 @@ def phone_top_title(tid, frame=0, px=64):
             sx = cx + math.cos(a_st) * sr
             sy = cy + math.sin(a_st) * sr
             sd_draw.ellipse([sx - dot_r, sy - dot_r, sx + dot_r, sy + dot_r], fill=255)
-        P.over(_cov(st_m), _rgb("#fff9dc"), 0.85)
+        P.over(_cov(st_m), _rgb("#fffbe0"), 0.88)
 
-    # Optional inner collar ring (tiers 7..11)
+    # Optional inner collar ring
     collar = spec["collar"]
     if collar:
         cd = (MEDAL_FACE + 0.045) * sd
@@ -1707,16 +1804,17 @@ def phone_top_title(tid, frame=0, px=64):
     face_cov = _cov(mf)
     face = spec["face"]
     P.over(face_cov, css_gradient(size, (f0, f0, fd, fd), 160, [(0, face[0]), (1, face[1])]))
-    # Soft upper-center luminosity + subtle warm contrast on the gold tiers so white glyphs pop at 14 px
-    if tid in ("portal_tycoon", "grand_summoner", "rift_lord"):
+    # Optional warm center contrast + upper-center luminosity on gold tiers so white glyphs pop at 14 px
+    vig_a = spec.get("face_vignette", 0.0)
+    if vig_a > 0.0:
         r_norm = np.clip(dist / max(1.0, fd * 0.5), 0.0, 1.0)
-        if tid != "portal_tycoon":
-            vig = np.clip(1.0 - r_norm * 1.15, 0.0, 1.0) ** 1.5
-            P.over(face_cov * vig, (0.36, 0.14, 0.0), 0.24 if tid != "rift_lord" else 0.30)
+        vig = np.clip(1.0 - r_norm * 1.15, 0.0, 1.0) ** 1.5
+        P.over(face_cov * vig, (0.36, 0.14, 0.0), vig_a)
+    fg = spec.get("face_glow")
+    if fg:
         glow_d = np.hypot(xs + 0.5 - cx, ys + 0.5 - (cy - fd * 0.16)) / max(1.0, fd * 0.58)
         glow_cov = np.clip(1.0 - glow_d, 0.0, 1.0) ** 1.8 * face_cov
-        glow_col = _rgb("#a78bfa" if tid == "portal_tycoon" else "#fff0a8")
-        P.over(glow_cov, glow_col, 0.22 if tid != "rift_lord" else 0.28)
+        P.over(glow_cov, _rgb(fg[0]), fg[1])
     P.over(face_cov * (1 - _shift(face_cov, max(1, int(round(2 * u))))), WHITE_F, 0.38)
     shade = Image.fromarray(((1 - _shift(face_cov, -int(round(3 * u)))) * 255).astype("uint8"), "L")
     shade = _cov(shade.filter(ImageFilter.GaussianBlur(3 * u)))
@@ -1726,27 +1824,30 @@ def phone_top_title(tid, frame=0, px=64):
         td = fd * 0.90
         t0 = (size - td) / 2.0
         ImageDraw.Draw(tr_m).ellipse([t0, t0, t0 + td, t0 + td], outline=255, width=max(1, int(round(1.5 * u))))
-        P.over(_cov(tr_m), _rgb(spec["trim"]), 0.68)
+        P.over(_cov(tr_m), _rgb(spec["trim"]), 0.70)
+        if spec.get("double_trim"):
+            tr2 = Image.new("L", (size, size), 0)
+            td2 = fd * 0.80
+            t02 = (size - td2) / 2.0
+            ImageDraw.Draw(tr2).ellipse([t02, t02, t02 + td2, t02 + td2], outline=255, width=max(1, int(round(1.1 * u))))
+            P.over(_cov(tr2), _rgb(spec["trim"]), 0.45)
 
     # Crisp white glyph with subtle drop shadow for 14 px readability
     gs = (52 / 104.0) * side * SS
     g0 = (size - gs) / 2.0
     gmask = _cov(glyph_mask(size, PG[spec["glyph"]], "", (g0, g0, gs), 2.2, 0.0))
-    P.over(face_cov * _shift(gmask, max(1, int(round(1.6 * u)))), BLACK_F, 0.28)
+    P.over(face_cov * _shift(gmask, max(1, int(round(1.6 * u)))), BLACK_F, 0.30)
     P.over(gmask, WHITE_F, 1.0)
 
     # Animated subtle shine sweep on frames 1..9 (frame 0 stays clean and crisp for Reduce motion)
     if frame > 0:
-        # Smooth sweep from top-left (-1.25) to bottom-right (+1.25) across frames 1..8 (frame 9 eases back to rest)
         if 1 <= frame <= 8:
             t = (frame - 1) / 7.0
             pos = -1.15 + 2.30 * t
             diag = (dx * 0.72 + dy * 0.69) / max(1.0, outer_r)
             band = np.exp(-((diag - pos) / 0.26) ** 2)
-            # Softer fade at sweep start and end so the loop feels gentle
             env = math.sin(math.pi * t) ** 0.55
             P.over(outer_cov * band, _rgb(spec["shine_col"]), spec["shine_alpha"] * (0.35 + 0.65 * env))
-        # Subtle bezel star glints on the gold tiers
         for gx, gy, f0_g, f1_g in spec["glints"]:
             if f0_g <= frame <= f1_g:
                 gt = (frame - f0_g) / max(1.0, float(f1_g - f0_g))
@@ -1759,17 +1860,17 @@ def phone_top_title(tid, frame=0, px=64):
 
 
 def title_top_sheet():
-    """Media/fx/title_emblems_top.tga: 512x512, 8x8 cells of 64 (2 px+ clear gutter), ten frames per
-    top driver title (rungs 6..11, PHONE_TOP_ORDER): frame 0 still, frames 1..9 subtle shine."""
+    """Media/fx/title_emblems_top.tga: 1024x512, 16x8 cells of 64 (2 px+ clear gutter, 110 of 128 slots),
+    ten frames per top-ladder driver title (rungs 6..16, PHONE_TOP_ORDER): frame 0 still, frames 1..9 shine."""
     cells = []
     for tid in PHONE_TOP_ORDER:
         for f in range(10):
             cells.append(phone_top_title(tid, f, 64))
-    return _sheet(cells, 8, 8, 64)
+    return _sheet(cells, 16, 8, 64)
 
 
 def top_titles_preview(path):
-    """(2.9.2) Preview PNG of all 6 new top-tier driver badges at in-game sizes (64, 26, 20, 14 px)
+    """(2.9.2) Preview PNG of all 11 v2 top-ladder driver badges at in-game sizes (64, 26, 20, 14 px)
     plus the full 10-frame (0..9) flipbook shine strip on dark card (#17142B) and mid world ground (#6B745A)."""
     inter = os.path.join(OUT, "fonts", "Inter-Regular.ttf")
     font = ImageFont.truetype(inter, 14)
@@ -1782,22 +1883,23 @@ def top_titles_preview(path):
     ]
     all_frames = {t: [phone_top_title(t, f, 64) for f in range(10)] for t in PHONE_TOP_ORDER}
     pad = 24
-    label_w = 245
+    label_w = 265
     size_cols = [88, 72, 66, 62]
     strip_px = 34
     strip_gap = 4
     strip_w = 10 * (strip_px + strip_gap) + 12
     W_ = pad * 2 + label_w + sum(size_cols) + strip_w
-    row_h = 72
-    sec_h = 34 + len(PHONE_TOP_ORDER) * row_h + 10
-    H_ = pad * 2 + 56 + len(grounds) * sec_h
+    row_h = 70
+    div_h = 24
+    sec_h = 34 + len(PHONE_TOP_ORDER) * row_h + div_h + 12
+    H_ = pad * 2 + 58 + len(grounds) * sec_h
     out = Image.new("RGBA", (W_, H_), (0x0E, 0x0C, 0x1D, 255))
     d = ImageDraw.Draw(out)
-    d.text((pad, pad), "Wuber 2.9.2 Top Driver Rank Badges — Frame 0 (Reduce motion) + 10-Frame Shine Strip", font=head, fill=(249, 197, 62))
-    d.text((pad, pad + 26), "Sheet: Wuber/Media/fx/title_emblems_top.tga (512x512, 8x8 cells of 64px, 60 frames)", font=small, fill=(195, 188, 224))
-    y = pad + 56
+    d.text((pad, pad), "Wuber 2.9.2 Top Ranks V2 (11 Tiers) — Frame 0 (Reduce motion) + 10-Frame Shine Strip", font=head, fill=(249, 197, 62))
+    d.text((pad, pad + 26), "Sheet: Wuber/Media/fx/title_emblems_top.tga (1024x512, 16x8 cells of 64px, 110 frames; Gold begins at Rung 9 / 5,000+)", font=small, fill=(195, 188, 224))
+    y = pad + 58
     for gname, ground in grounds:
-        d.rectangle([0, y, W_, y + sec_h - 4], fill=ground + (255,))
+        d.rectangle([0, y, W_, y + sec_h - 6], fill=ground + (255,))
         d.text((pad, y + 8), gname, font=font, fill=(242, 238, 255))
         cx = pad + label_w
         for s, cw in zip(sizes, size_cols):
@@ -1807,18 +1909,23 @@ def top_titles_preview(path):
         ry = y + 34
         for idx, tid in enumerate(PHONE_TOP_ORDER):
             rung = 6 + idx
+            if rung == 9:
+                d.line([(pad, ry + 10), (W_ - pad, ry + 10)], fill=(249, 197, 62, 190), width=1)
+                d.rectangle([pad + 4, ry + 2, pad + 290, ry + 20], fill=ground + (255,))
+                d.text((pad + 8, ry + 4), "GOLD TIERS BEGIN HERE (Rung 9 — 5,000+)", font=small, fill=(249, 197, 62))
+                ry += div_h
             txt_col = (249, 197, 62) if rung >= 9 else (235, 230, 252)
-            d.text((pad, ry + 26), "%d. %s" % (rung, PHONE_TOP_TITLES[tid]["label"]), font=font, fill=txt_col)
+            d.text((pad, ry + 25), "%d. %s" % (rung, PHONE_TOP_TITLES[tid]["label"]), font=font, fill=txt_col)
             frames = all_frames[tid]
             cx = pad + label_w
             for s, cw in zip(sizes, size_cols):
                 im = _game_size(frames[0], s)
-                out.alpha_composite(im, (cx, ry + (64 - s) // 2 + 4))
+                out.alpha_composite(im, (cx, ry + (64 - s) // 2 + 3))
                 cx += cw
             sx = cx
             for fi, fim in enumerate(frames):
                 sm = _game_size(fim, strip_px)
-                sy = ry + (64 - strip_px) // 2 + 4
+                sy = ry + (64 - strip_px) // 2 + 3
                 if fi == 0:
                     d.rectangle([sx - 2, sy - 2, sx + strip_px + 1, sy + strip_px + 1], outline=(249, 197, 62, 220), width=1)
                 out.alpha_composite(sm, (sx, sy))

@@ -99,7 +99,7 @@ function UI.ShelfGroups()
 		local need = math.max(1, at)
 		byId.titles.items[#byId.titles.items + 1] = { id = "title" .. i, kind = "title", name = S(r.label) or S(r.title) or "",
 			how = need <= 1 and W.L["Get your first verified summon as a driver."] or W.Lf("Reach %s verified summons as a driver.", need),
-			earned = n >= need, topRank = i >= (W.TOP_RANK_RUNG or 6),
+			earned = n >= need, topRank = i >= (W.TOP_RANK_RUNG or 9),
 			titleId = type(FX) == "table" and type(FX.TITLE_IDS) == "table" and FX.TITLE_IDS[i] or nil }
 	end
 	-- rider levels: Bronze, Silver, Gold (W.TIERS), from the lifetime rides

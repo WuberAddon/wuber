@@ -1,4 +1,4 @@
--- Layout scenes for 2.9.2 New Top Driver Ranks (rungs 6..11, 2,500..75,000 verified summons):
+-- Layout scenes for 2.9.2 New Top Driver Ranks V2 (rungs 6..16, 2,000..99,999 verified summons; gold at 5,000+):
 --   home_top_ranks           Rider home: top-rank driver rows (gold name, top-tier badge, gold rank chip)
 --   home_top_ranks_arcane    Same under Arcane Plasma living skin
 --   home_top_ranks_gold      Same under Liquid Gold living skin
@@ -98,30 +98,35 @@ function X.install(L, W)
 	local function tweakHome(w)
 		local ds = w.drivers
 		if type(ds) ~= "table" or type(ds["mia runner"]) ~= "table" then return end
-		ds["mia runner"].rank = 75000
-		if type(ds["bob stone"]) == "table" then ds["bob stone"].rank = 25000 end
-		if type(ds["ivy moss"]) == "table" then ds["ivy moss"].rank = 2500 end
+		ds["mia runner"].rank = 99999
+		if type(ds["bob stone"]) == "table" then ds["bob stone"].rank = 20000 end
+		if type(ds["ivy moss"]) == "table" then ds["ivy moss"].rank = 4000 end
 	end
 	local function postHome(w)
 		local cards = w.UI.state and w.UI.state.cards or {}
 		local c = cards["mia runner"]
 		if not (c and c:IsVisible()) then return "mia runner row does not show" end
 		if c.title.wuberColor ~= "gold" then return "top-rank driver name is not gold" end
-		if not (c.medal and c.medal:IsVisible() and c.medal.titleId == "rift_lord") then return "rift_lord badge does not show on row" end
+		if not (c.medal and c.medal:IsVisible() and c.medal.titleId == "owns_fleet") then return "owns_fleet badge does not show on row" end
 		if not (c.rankChip and c.rankChip:IsVisible() and c.rankTone == "gold") then return "gold rank chip does not show on row" end
+		local ivy = cards["ivy moss"]
+		if ivy and ivy:IsVisible() then
+			if ivy.title.wuberColor ~= "white" then return "rung 8 (4,000) driver name should stay white, not gold" end
+			if ivy.rankTone ~= "muted" then return "rung 8 (4,000) rank chip should stay muted, not gold" end
+		end
 		return true
 	end
 
 	local function tweakConfirm(w)
 		if type(w.drivers) == "table" and type(w.drivers["mia runner"]) == "table" then
-			w.drivers["mia runner"].rank = 75000
+			w.drivers["mia runner"].rank = 99999
 		end
 	end
 	local function postConfirm(w)
 		local s = screens(w).confirm
 		local card = s and s.card
 		if not (card and card.service and card.service.wuberColor == "gold") then return "Confirm driver name is not gold" end
-		if not (card.medal and card.medal:IsVisible() and card.medal.titleId == "rift_lord") then return "Confirm top-tier badge does not show" end
+		if not (card.medal and card.medal:IsVisible() and card.medal.titleId == "owns_fleet") then return "Confirm top-tier badge does not show" end
 		if not (card.rankChip and card.rankChip:IsVisible() and card.rankChipTone == "gold") then return "Confirm gold rank chip does not show" end
 		return true
 	end
@@ -131,7 +136,7 @@ function X.install(L, W)
 	derive("home", "home_top_ranks_gold", "Rider home: top-rank driver rows under Liquid Gold living skin", "liquid_gold", tweakHome, postHome)
 	derive("home", "home_top_ranks_daylight", "Rider home: top-rank driver rows under Daylight Deluxe skin", "daylight_deluxe", tweakHome, postHome)
 
-	derive("confirm", "confirm_top_ranks", "Confirm: top-rank driver card with gold name, Lord of the Rift badge and gold rank chip", nil, tweakConfirm, postConfirm)
+	derive("confirm", "confirm_top_ranks", "Confirm: top-rank driver card with gold name, Owns the Fleet badge and gold rank chip", nil, tweakConfirm, postConfirm)
 	derive("confirm", "confirm_top_ranks_arcane", "Confirm: top-rank driver card under Arcane Plasma living skin", "arcane_plasma", tweakConfirm, postConfirm)
 	derive("confirm", "confirm_top_ranks_daylight", "Confirm: top-rank driver card under Daylight Deluxe skin", "daylight_deluxe", tweakConfirm, postConfirm)
 
@@ -164,7 +169,7 @@ function X.install(L, W)
 				env.UnitExists = function(u) return u == "nameplate1" or (savedPlate.exists and savedPlate.exists(u)) end
 				env.UnitName = function(u) if u == "nameplate1" then return "Bob Stone" end return savedPlate.unitName and savedPlate.unitName(u) end
 				w.drivers = w.drivers or {}
-				w.drivers["bob stone"] = { name = "Bob Stone", key = "bob stone", dest = "Undercity", price = 5000, state = "open", team = 3, badge = "star", rank = 75000, heard = w.Now and w.Now() or 0 }
+				w.drivers["bob stone"] = { name = "Bob Stone", key = "bob stone", dest = "Undercity", price = 5000, state = "open", team = 3, badge = "star", rank = 99999, heard = w.Now and w.Now() or 0 }
 				w.Plates.OnPlateAdded("nameplate1")
 				return true
 			end,

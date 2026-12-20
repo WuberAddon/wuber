@@ -494,9 +494,11 @@ return function(Hunt)
 		check = function(ctx)
 			local W = ctx.W
 			local want = { [0] = "Learner", [9] = "Learner", [10] = "Cabbie", [49] = "Cabbie", [50] = "Black Cab", [249] = "Black Cab",
-				[250] = "Chauffeur", [999] = "Chauffeur", [1000] = "Has The Knowledge", [2499] = "Has The Knowledge",
-				[2500] = "Shard Baron", [5000] = "Rift Captain", [10000] = "Soul Conductor", [25000] = "Portal Tycoon",
-				[50000] = "Grand Summoner", [75000] = "Lord of the Rift", [99999] = "Lord of the Rift" }
+				[250] = "Chauffeur", [999] = "Chauffeur", [1000] = "Has The Knowledge", [1999] = "Has The Knowledge",
+				[2000] = "Night Shift", [3000] = "Surge Pricing", [4000] = "Five Stars", [4999] = "Five Stars",
+				[5000] = "Rift Captain", [10000] = "Shard Baron", [20000] = "Portal Tycoon", [30000] = "Closet Captain",
+				[40000] = "Grand Summoner", [50000] = "Lord of the Rift", [75000] = "Astral Cablord",
+				[99999] = "Owns the Fleet", [100000] = "Owns the Fleet" }
 			for n, t in pairs(want) do
 				local _, title = W.RankOf(n)
 				if title ~= t then ctx:fail("A driver with " .. n .. " verified summons is called " .. tostring(title) .. " instead of " .. t .. ".") end
@@ -505,7 +507,7 @@ return function(Hunt)
 			ch.rank = { n = 9, seen = {} }
 			local info = W.Drive.RankInfo()
 			if info.title ~= "Learner" or info.toNext ~= 1 then ctx:fail("At 9 summons the driver is not told he is 1 away from Cabbie.", tostring(info.title) .. " / " .. tostring(info.toNext)) end
-			ch.rank = { n = 75000, seen = {} }
+			ch.rank = { n = 99999, seen = {} }
 			info = W.Drive.RankInfo()
 			if info.nextAt ~= nil or info.toNext ~= nil then ctx:fail("The top title still shows a next title to reach.") end
 		end,
