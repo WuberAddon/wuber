@@ -286,8 +286,14 @@ test("weekly recap 8: drivers: summons done, riders served and title progress; t
 	ok(has(lines, "Verified summons: 5"), "verified last week (23 now, 18 at its start)")
 	ok(has(lines, "Title: Cabbie (23 of 50 verified summons for Black Cab)"), "title progress")
 	M.Hide()
+	ch.rank.n = 1200
+	ok(M.Show("this"), "this week at rung 5")
+	lines = lineTexts(r)
+	ok(has(lines, "Title: Has The Knowledge (1200 of 2500 verified summons for Shard Baron)"), "rung 5 progress: " .. T.list(lines, " | "))
+	ok(has(lines, "Verified summons: 1177"), "this week so far, from the bucket")
+	M.Hide()
 	ch.rank.n = 75200
-	ok(M.Show("this"), "this week")
+	ok(M.Show("this"), "this week at top")
 	lines = lineTexts(r)
 	ok(has(lines, "Title: Lord of the Rift (the top title)"), "the top title: " .. T.list(lines, " | "))
 	ok(has(lines, "Verified summons: 75177"), "this week so far, from the bucket")

@@ -66,7 +66,7 @@ test("guards2 b20 motion 2: TitleFirst, TitleForRung clamping and founder overri
 	eq(FX.TitleForRung(2, true), "founder", "founder=true overrides numeric rung")
 	eq(FX.TitleForRung(nil, false), nil, "nil rung without founder returns nil")
 	eq(FX.TitleForRung(0, false), "learner", "rung < 1 clamps to learner")
-	eq(FX.TitleForRung(99, false), "knowledge", "rung > 5 clamps to knowledge")
+	eq(FX.TitleForRung(99, false), "rift_lord", "rung > 11 clamps to top driver rank, never founder")
 	eq(FX.TitleForRung(3.9, false), "black_cab", "fractional rung floors to 3")
 
 	eq(FX.SheetInfo("no_such_sheet"), nil, "unknown sheet returns nil")

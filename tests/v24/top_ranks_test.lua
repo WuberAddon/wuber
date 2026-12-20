@@ -12,9 +12,9 @@ local FX_DIR = ROOT .. "Wuber/Media/fx/"
 local TOP_STEPS = {
 	{ rung = 6,  at = 2500,  prev = 2499,  title = "Shard Baron",      id = "shard_baron",    first = 0,  nextAt = 5000  },
 	{ rung = 7,  at = 5000,  prev = 4999,  title = "Rift Captain",     id = "rift_captain",   first = 10, nextAt = 10000 },
-	{ rung = 8,  at = 10000, prev = 9999,  title = "Soul Conductor",   id = "soul_conductor", first = 20, nextAt = 20000 },
-	{ rung = 9,  at = 20000, prev = 19999, title = "Portal Tycoon",    id = "portal_tycoon",  first = 30, nextAt = 40000 },
-	{ rung = 10, at = 40000, prev = 39999, title = "Grand Summoner",   id = "grand_summoner", first = 40, nextAt = 75000 },
+	{ rung = 8,  at = 10000, prev = 9999,  title = "Soul Conductor",   id = "soul_conductor", first = 20, nextAt = 25000 },
+	{ rung = 9,  at = 25000, prev = 24999, title = "Portal Tycoon",    id = "portal_tycoon",  first = 30, nextAt = 50000 },
+	{ rung = 10, at = 50000, prev = 49999, title = "Grand Summoner",   id = "grand_summoner", first = 40, nextAt = 75000 },
 	{ rung = 11, at = 75000, prev = 74999, title = "Lord of the Rift", id = "rift_lord",      first = 50, nextAt = nil   },
 }
 
@@ -133,16 +133,21 @@ test("v292 top ranks: title_emblems_top.tga on disk, FX.TitleForRung, FX.TitleEm
 	for _, step in ipairs(TOP_STEPS) do
 		eq(FX.TitleForRung(step.rung, false), step.id, "TitleForRung(" .. step.rung .. ")")
 		eq(FX.TitleForRung(step.rung, true), "founder", "Founder wins at rung " .. step.rung)
+		eq(FX.TitleSheet(step.id), "title_emblems_top", step.id .. " TitleSheet is title_emblems_top")
 		local b = FX.BookInfo("title_" .. step.id)
 		ok(b, "book title_" .. step.id .. " exists")
 		eq(b.sheet, "title_emblems_top", step.id .. " uses title_emblems_top")
 		eq(b.first, step.first, step.id .. " first frame")
 		eq(b.count, 10, step.id .. " 10 frames")
+		eq(b.still, 0, step.id .. " still frame 0")
 		eq(b.fps, 12, step.id .. " 12 fps")
 		eq(b.loop, true, step.id .. " loops")
 		-- VIG marks_gold stays strictly separate (rungs 1..5 only; top tiers have no marks_gold twin)
 		eq(FX.BookInfo("title_" .. step.id .. "_gold"), nil, step.id .. " has no marks_gold override")
 	end
+	eq(FX.TitleSheet("learner"), "title_emblems", "base rung TitleSheet is title_emblems")
+	eq(FX.TitleSheet("founder"), "title_emblems", "founder TitleSheet is title_emblems")
+	eq(FX.TitleSheet("no_such"), nil, "unknown TitleSheet returns nil")
 	eq(FX.TitleForRung(99, false), "rift_lord", "clamps high rung to #W.RANKS, never founder")
 
 	local host = r.env.CreateFrame("Frame", nil, r.env.UIParent)
@@ -197,7 +202,7 @@ test("v292 top ranks: rider row and Confirm card show gold name, top-tier badge,
 
 	W.drivers["bob stone"] = {
 		name = "Bob Stone", key = "bob stone", dest = "Undercity", price = 5000, state = "open", team = 3,
-		service = "Bob's Portals", heard = t0, whisperAt = t0, via = "WHISPER", ver = "2.9.2", badge = "star", rank = 20000,
+		service = "Bob's Portals", heard = t0, whisperAt = t0, via = "WHISPER", ver = "2.9.2", badge = "star", rank = 25000,
 	}
 	W.drivers["cal reed"] = {
 		name = "Cal Reed", key = "cal reed", dest = "Ratchet", price = 5000, state = "open", team = 3,
@@ -219,10 +224,10 @@ test("v292 top ranks: rider row and Confirm card show gold name, top-tier badge,
 	local founderRow = cards[W.Key(T.ANITA)]
 	ok(bobRow and calRow and founderRow, "all three driver rows built")
 
-	-- Bob (20,000 -> Portal Tycoon): gold name, top-tier medal, gold rank chip
+	-- Bob (25,000 -> Portal Tycoon): gold name, top-tier medal, gold rank chip
 	eq(bobRow.title.wuberColor, "gold", "top-rank driver row name is gold")
 	eq(bobRow.rankTone, "gold", "top-rank driver row chip is gold")
-	eq(bobRow.rankText, "Portal Tycoon · 20000", "top-rank driver row chip text")
+	eq(bobRow.rankText, "Portal Tycoon · 25000", "top-rank driver row chip text")
 	ok(bobRow.medal and bobRow.medal:IsShown(), "top-rank medal shows on row")
 	eq(bobRow.medal.titleId, "portal_tycoon", "row medal matches Portal Tycoon")
 	ok(texName(bobRow.medal.emblem.tex):lower():find("title_emblems_top", 1, true), "row medal draws from title_emblems_top")
@@ -247,7 +252,7 @@ test("v292 top ranks: rider row and Confirm card show gold name, top-tier badge,
 	eq(card.medal.titleId, "portal_tycoon", "Confirm medal is portal_tycoon")
 	ok(card.rankChip and card.rankChip:IsShown(), "Confirm shows rank chip")
 	eq(card.rankChipTone, "gold", "Confirm rank chip is gold")
-	eq(card.rankText, "Portal Tycoon · 20000", "Confirm rank chip text")
+	eq(card.rankText, "Portal Tycoon · 25000", "Confirm rank chip text")
 
 	-- Switch Confirm to Cal (50 -> Black Cab): resets name to white, chip to muted
 	W.UI.Show("confirm", "cal reed")
@@ -280,8 +285,8 @@ test("v292 top ranks: over-head nameplate while selling, gold name, Reduce motio
 	local bob, anita, cal = W.Key(T.BOB), W.Key(T.ANITA), W.Key(T.CAL)
 	local sentBefore = #(w.addonLog or {})
 
-	-- Bob selling with 40,000 verified summons (Grand Summoner)
-	W.drivers[bob] = { name = T.BOB, key = bob, dest = "Undercity", price = 5000, state = "open", team = 3, badge = "bolt", rank = 40000 }
+	-- Bob selling with 50,000 verified summons (Grand Summoner)
+	W.drivers[bob] = { name = T.BOB, key = bob, dest = "Undercity", price = 5000, state = "open", team = 3, badge = "bolt", rank = 50000 }
 	-- Anita (Founder) selling with 75,000: Founder crown wins
 	W.drivers[anita] = { name = T.ANITA, key = anita, dest = "Undercity", price = 5000, state = "open", team = 3, badge = "skull", rank = 75000 }
 	-- Cal (VIG) selling with 75,000: VIG gold crown wins
@@ -337,10 +342,17 @@ test("v292 top ranks: over-head nameplate while selling, gold name, Reduce motio
 	P.Sweep()
 	ok(P.TopRankHolder(unit) ~= nil, "outside instance toprank nameplate holder shows again")
 
-	-- Paused / stopped selling: drops toprank look
+	-- Busy (still selling): keeps toprank look and MarkTop height; paused / unknown drops it
+	W.drivers[bob].state = "busy"
+	W.Fire("DRIVERS")
+	ok(P.TopRankHolder(unit) ~= nil, "busy selling driver keeps toprank nameplate holder")
+	ok(P.MarkTop(bob) >= 28, "MarkTop reserves height for toprank holder")
 	W.drivers[bob].state = "paused"
 	W.Fire("DRIVERS")
 	eq(P.TopRankHolder(unit), nil, "paused driver loses toprank nameplate holder")
+	W.drivers[bob].state = "closed"
+	W.Fire("DRIVERS")
+	eq(P.TopRankHolder(unit), nil, "closed/non-selling driver gets no toprank nameplate holder")
 	W.drivers[bob].state = "open"
 	W.Fire("DRIVERS")
 	ok(P.TopRankHolder(unit) ~= nil, "re-opened driver regains toprank nameplate holder")
@@ -376,7 +388,7 @@ test("v292 top ranks: Map pin, Driver Console, Trophy Shelf, and DRIVE_RANK mile
 	Pins.Paint(pin, row, false, 1, true)
 	eq(pin.topMedalId, nil, "founder map pin hides top medal so founder crown wins")
 
-	-- 5b. Driver Console (wide): gold rank text + top-tier emblem
+	-- 5b. Driver Console (wide): gold rank text + gold progress bar + top-tier emblem
 	d.W.Char().rank = { n = 10000, seen = {} }
 	d.wide = true
 	d.W.db.coach = true
@@ -385,7 +397,9 @@ test("v292 top ranks: Map pin, Driver Console, Trophy Shelf, and DRIVE_RANK mile
 	d.W.UI.ShowDrive("console")
 	w:advance(1)
 	d.W.Driver.RefreshNow()
-	ok(textRegion(d, "Soul Conductor · 10000 summons · 10000 to Portal Tycoon"), "Console displays Soul Conductor progress")
+	local rankFs = textRegion(d, "Soul Conductor · 10000 summons · 15000 to Portal Tycoon")
+	ok(rankFs, "Console displays Soul Conductor progress")
+	if rankFs then eq(rankFs.wuberColor, "gold", "Console top-rank text is gold") end
 
 	-- 5c. Trophy Shelf: all 11 driver titles listed, top 6 point to title_emblems_top, earned top title in gold
 	r.W.Char().rank = { n = 5000, seen = {} }

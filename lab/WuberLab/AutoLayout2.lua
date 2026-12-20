@@ -5267,7 +5267,7 @@ do
 				local ds = w.drivers
 				if type(ds) == "table" then
 					if type(ds["mia runner"]) == "table" then shotStub(ds["mia runner"], "rank", 75000) end
-					if type(ds["bob stone"]) == "table" then shotStub(ds["bob stone"], "rank", 20000) end
+					if type(ds["bob stone"]) == "table" then shotStub(ds["bob stone"], "rank", 25000) end
 					if type(ds["ivy moss"]) == "table" then shotStub(ds["ivy moss"], "rank", 2500) end
 				end
 				if type(w.UI.RefreshNow) == "function" then w.UI.RefreshNow() else w.UI.Refresh(true) end
