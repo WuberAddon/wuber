@@ -1018,8 +1018,13 @@ local function buildFound(body)
 				s.glowSign:SetFrameLevel((N(pc:GetFrameLevel()) or 0) + 5)
 			end
 		end
-		if s.glowSign and not ((want and not showPick) or guild) then s.glowSign:Paint(nil) end
-		setShown(bBtn, (want and not showPick) or guild)
+		local showBtn = (want and not showPick) or guild
+		if s.glowSign and not showBtn then s.glowSign:Paint(nil) end
+		if not showBtn then
+			if bBtn.whFlashAg then Try(bBtn.whFlashAg, "Stop") end
+			if bBtn.whFlash then bBtn.whFlash:Hide() end
+		end
+		setShown(bBtn, showBtn)
 		setShown(s.pick, showPick)
 		return want
 	end
@@ -1291,7 +1296,7 @@ local function buildFound(body)
 			if UI.RaincheckCover then rcCover, rcTaken = UI.RaincheckCover(rv) end
 			local due = rv.price or 0
 			local ballerOn = type(UI.BallerOn) == "function" and UI.BallerOn(rv) == true
-			local tipC = (due > 0 and UI.TipFor(due) or 0) + (ballerOn and (W.BALLER_TIP or 50000) or 0)
+			local tipC = (due > 0 and UI.TipFor(due) or 0) + (ballerOn and W.BallerTipFor(rv) or 0)
 			local paidC = (type(rv.raw) == "table" and tonumber(rv.raw.paidSoFar)) or 0 -- part already paid: say what is left
 			pc.big:SetText(total > 0 and money(total) or W.L["Nothing to pay"])
 			-- (2.8.2) a guild ride on the house: no fare, BALLER MODE's tip only when it is on

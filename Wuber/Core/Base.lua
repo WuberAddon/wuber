@@ -878,6 +878,7 @@ W.BALLER_HOUR_TIP = 25000 -- 2.9.1 WUBER HOUR: half-price BALLER tip (2g 50s)
 W.WUBER_HOUR_PRICE = 6700 -- 2.9.1 WUBER HOUR: fare cap (67s)
 -- 2.9.1: BALLER tip due for a ride or customer record (2.5g when locked to WUBER HOUR unless an older rider sent 5g; 5g otherwise).
 function W.BallerTipFor(r)
+	if type(r) == "table" and type(r.raw) == "table" then r = r.raw end
 	if type(r) == "table" and r.wuberHour == true then
 		return tonumber(r.ballerTip) or W.BALLER_HOUR_TIP or 25000
 	end
