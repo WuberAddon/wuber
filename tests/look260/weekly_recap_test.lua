@@ -292,11 +292,11 @@ test("weekly recap 8: drivers: summons done, riders served and title progress; t
 	ok(has(lines, "Title: Has The Knowledge (1200 of 2000 verified summons for Night Shift)"), "rung 5 progress: " .. T.list(lines, " | "))
 	ok(has(lines, "Verified summons: 1177"), "this week so far, from the bucket")
 	M.Hide()
-	ch.rank.n = 99999
+	ch.rank.n = 100200
 	ok(M.Show("this"), "this week at top")
 	lines = lineTexts(r)
 	ok(has(lines, "Title: Owns the Fleet (the top title)"), "the top title: " .. T.list(lines, " | "))
-	ok(has(lines, "Verified summons: 99976"), "this week so far, from the bucket")
+	ok(has(lines, "Verified summons: 100177"), "this week so far, from the bucket")
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
 end)

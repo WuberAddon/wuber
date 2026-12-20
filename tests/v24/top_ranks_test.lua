@@ -86,6 +86,7 @@ test("v292 top ranks: all 11 new thresholds (below/at/above), gold boundary 4999
 		local pr, _, pn = W.RankOf(step.prev)
 		eq(pr, step.rung - 1, step.prev .. ": previous rung")
 		eq(pn, step.at, step.prev .. ": nextAt points to " .. step.at)
+		eq(W.IsTopRank(step.prev), step.rung - 1 >= 9, step.prev .. ": IsTopRank")
 
 		-- Exact threshold
 		local r, title, nxt = W.RankOf(step.at)
@@ -170,8 +171,9 @@ test("v292 top ranks: 1024x512 title_emblems_top.tga on disk, FX.TitleForRung, F
 		-- VIG marks_gold stays strictly separate (rungs 1..5 only; top-ladder tiers have no marks_gold twin)
 		eq(FX.BookInfo("title_" .. step.id .. "_gold"), nil, step.id .. " has no marks_gold override")
 	end
-	eq(FX.TitleSheet("learner"), "title_emblems", "base rung TitleSheet is title_emblems")
-	eq(FX.TitleSheet("founder"), "title_emblems", "founder TitleSheet is title_emblems")
+	for _, baseId in ipairs({ "learner", "cabbie", "black_cab", "chauffeur", "knowledge", "founder" }) do
+		eq(FX.TitleSheet(baseId), "title_emblems", baseId .. " TitleSheet is title_emblems")
+	end
 	eq(FX.TitleSheet("no_such"), nil, "unknown TitleSheet returns nil")
 	eq(FX.TitleForRung(99, false), "owns_fleet", "clamps high rung to #W.RANKS (owns_fleet), never founder")
 
@@ -530,8 +532,12 @@ test("v292 top ranks: Map pin, Driver Console, Trophy Shelf, all 11 DRIVE_RANK p
 		ok(not raw:find('L%["Soul Conductor"%]'), loc .. ": unused v1 key 'Soul Conductor' removed")
 		for _, step in ipairs(TOP_STEPS) do
 			local pat = 'L%["' .. step.title .. '"%]%s*=%s*"([^"]+)"'
-			local tr = active:match(pat)
-			ok(tr and tr ~= "", loc .. ": translates '" .. step.title .. "' above marker")
+			local count = 0
+			for tr in active:gmatch(pat) do
+				count = count + 1
+				ok(tr ~= "", loc .. ": non-empty translation for '" .. step.title .. "'")
+			end
+			eq(count, 1, loc .. ": exactly one active entry for '" .. step.title .. "' above marker")
 		end
 	end
 	T.clean(w)
