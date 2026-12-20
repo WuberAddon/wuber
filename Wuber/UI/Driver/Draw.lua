@@ -121,20 +121,11 @@ function D.FuelInfo()
 	return n, colour, tip, math.min(1, n / 20)
 end
 
-function D.PaintFuel(g)
-	if type(g) ~= "table" or not g.num then return end
-	local n, colour = D.FuelInfo()
-	-- (2.6.0) the soul shard picture is the count's label, in every state (open, paused, fighting, any role) and at every
-	-- effects setting: the number and the picture, no word "shards" in the strip. The words ("12 shards") are the gauge's
-	-- tooltip, and the strip's text when the picture cannot be made. An unknown count shows nothing.
-	if type(g.SetCrystal) == "function" then g:SetCrystal(n ~= nil) end
-	-- the count white; red only when it warns
-	g:SetShards(n and W.Plural(n, "%d shard", "%d shards") or "", colour == "red" and "red" or "white", n and tostring(n) or nil)
-	g.colour = n and colour or "off"
-end
-
 local drawEpoch, themeHooked = 0, false
-local function bumpDrawEpoch() drawEpoch = drawEpoch + 1 end
+local function bumpDrawEpoch()
+	drawEpoch = drawEpoch + 1
+	StateMod.drawEpoch = drawEpoch
+end
 W.Listen("FONT_READY", bumpDrawEpoch)
 W.Listen("TEXT_SCALE", bumpDrawEpoch) -- (2.9.0, any size) a window drawn at another size: its words measure differently
 W.Listen("THEME", bumpDrawEpoch)
@@ -150,6 +141,33 @@ local function ensureDrawHooks()
 			return orig(...)
 		end
 	end
+end
+
+function D.PaintFuel(g)
+	if type(g) ~= "table" or not g.num then return end
+	ensureDrawHooks()
+	local n, colour = D.FuelInfo()
+	local crystal = n ~= nil
+	local words = n and W.Plural(n, "%d shard", "%d shards") or ""
+	local numColour = colour == "red" and "red" or "white"
+	local count = n and tostring(n) or nil
+	local gColour = n and colour or "off"
+	if g.wuberFuelEpoch == drawEpoch and g.wuberFuelCrystal == crystal
+		and g.wuberFuelCrystalOn == g.crystalOn
+		and g.shardText == words and g.shardColour == numColour and g.shardCount == count
+		and g.colour == gColour then
+		return
+	end
+	-- (2.6.0) the soul shard picture is the count's label, in every state (open, paused, fighting, any role) and at every
+	-- effects setting: the number and the picture, no word "shards" in the strip. The words ("12 shards") are the gauge's
+	-- tooltip, and the strip's text when the picture cannot be made. An unknown count shows nothing.
+	if type(g.SetCrystal) == "function" then g:SetCrystal(crystal) end
+	-- the count white; red only when it warns
+	g:SetShards(words, numColour, count)
+	g.colour = gColour
+	g.wuberFuelEpoch = drawEpoch
+	g.wuberFuelCrystal = crystal
+	g.wuberFuelCrystalOn = g.crystalOn
 end
 
 -- (speed, 2.7.2, safe subset of #915) What this file alone shows, paints and writes is remembered on the widget
@@ -223,9 +241,10 @@ local function drawStatus(v)
 	local raid = RaidMode()
 	if raid and key ~= "combat" then key = "r" .. key end
 	-- (2.9.1) the Part-time clock and Skip are on this line now: shown (and Skip's word set) before it is laid out
+	local skipOn = D.PillKind() ~= nil
 	shownAt(v, "clock", not helper and not raid)
-	shownAt(v, "skip", D.PillKind() ~= nil)
-	if v.skip:IsShown() then wordsAt(v.skip.label, D.PillWord()) end
+	shownAt(v, "skip", skipOn)
+	if skipOn then wordsAt(v.skip.label, D.PillWord()) end
 	local st = STATUS[key]
 	local pb = T.ShowPioneer(s, "pioneer", T.PioneerLook(W.myKey), 16, nil, true, W.myKey) -- mine, left of the dot
 	if pb then pb:ClearAllPoints() pb:SetPoint("LEFT", s, "LEFT", 0, 0) end
@@ -261,7 +280,7 @@ local function drawStatus(v)
 		s.wispBox:SetPoint("TOPLEFT", s, "TOPLEFT", s.pioneerShift or 0, 0)
 		s.wispBox:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", s.pioneerShift or 0, 0)
 	end
-	if s.wisps then setShown(s.wisps, wantWisps) end
+	if s.wisps then showAt(s.wisps, wantWisps) end
 	local c = Char()
 	local cap = c and S(c.captain) or nil
 	local lastRide = not helper and not raid and key ~= "combat" and dr("LastRide") == true
@@ -345,15 +364,21 @@ local function drawSlot(v)
 	local plan = dr("Plan")
 	plan = type(plan) == "table" and plan or {}
 	local slot, hero = v.slot, v.hero
-	wordsAt(slot.title, S(plan.title) or (IsOpen() and W.L["Open · waiting for riders"] or W.L["Closed"]))
+	local titleText = S(plan.title) or (IsOpen() and W.L["Open · waiting for riders"] or W.L["Closed"])
+	local titleChanged = slot.title.wuberWordsEpoch ~= drawEpoch or slot.title.wuberText ~= titleText
+	if titleChanged then
+		slot.title.wuberWordsEpoch = drawEpoch
+		slot.title:SetText(titleText)
+	end
 	local T = W.Theme
 	if T and T.SIZE and T.SetFont then
 		local sizeName = (plan.titleSize and T.SIZE[plan.titleSize]) and plan.titleSize or "display"
 		local px = T.SIZE[sizeName]
 		if slot.title.wuberBase ~= px then
 			pcall(T.SetFont, slot.title, sizeName, "bold")
+			titleChanged = true
 		end
-		if T.Fit then pcall(T.Fit, slot.title) end
+		if titleChanged and T.Fit then pcall(T.Fit, slot.title) end
 	end
 	wordsAt(slot.sub, S(plan.here) or S(plan.sub) or "") -- (the slot is in the Drive tab)
 	local pc = S(plan.color) or "off"
@@ -370,12 +395,35 @@ local function drawSlot(v)
 	slotWords(v, type(B) == "table" and call(B.Docked) == true and DR.button ~= nil and DR.button:IsShown(), colour == "off") -- S3: no line while idle or closed
 	-- Skip on the status line (not secure: it may come and go in a fight; drawStatus showed it first, for the line's layout)
 	-- (2.7.0) "Gift ride" once the ride is under way (Build.lua D.PillKind)
-	shownAt(v, "skip", D.PillKind() ~= nil)
-	if v.skip:IsShown() then wordsAt(v.skip.label, D.PillWord()) end
+	local skipOn = D.PillKind() ~= nil
+	shownAt(v, "skip", skipOn)
+	if skipOn then wordsAt(v.skip.label, D.PillWord()) end
 	-- a new click is due: one sweep of light
 	local due = plan.type ~= nil
 	if due and not hero.wasDue and hero:IsVisible() then sweep(hero) end
 	hero.wasDue = due
+end
+
+-- (2.9.1) Control-row pills (Open / Pause / Warlocks): skip redundant SetLabel / SetStyle / SetActive / SetAlpha
+-- on steady refreshes when neither the pill's state nor the theme/font epoch changed.
+local function paintPill(p, label, style, active, ownColour, alpha)
+	active = active and true or false
+	if p.wuberPillLabelEpoch ~= drawEpoch or not p.label or p.label.wuberText ~= label then
+		p.wuberPillLabelEpoch = drawEpoch
+		p:SetLabel(label)
+	end
+	if p.wuberPillLookEpoch ~= drawEpoch or p.style ~= style or (p.inactive == true) ~= (not active) or p.wuberPillOwn ~= ownColour then
+		p.wuberPillLookEpoch = drawEpoch
+		p.wuberPillOwn = ownColour
+		p:SetStyle(style)
+		p:SetActive(active)
+		if ownColour and p.label then p.label:SetTextColor(T.RGB(ownColour)) end
+	end
+	if alpha ~= nil and (p.wuberPillAlphaEpoch ~= drawEpoch or p.wuberPillAlpha ~= alpha) then
+		p.wuberPillAlphaEpoch = drawEpoch
+		p.wuberPillAlpha = alpha
+		p:SetAlpha(alpha)
+	end
 end
 
 local function drawControls(v)
@@ -428,34 +476,26 @@ local function drawControls(v)
 	end
 	if helper then return end
 	if raid then
-		v.open:SetActive(true)
-		v.open:SetLabel(open and W.L["Close"] or W.L["Start"])
-		v.open:SetStyle(open and "dark" or "primary")
-		if open then v.open.label:SetTextColor(T.RGB("white")) end
-		v.pause:SetLabel(paused and W.L["Resume"] or W.L["Pause"])
-		v.pause:SetStyle(paused and "violet" or "dark")
-		v.pause:SetActive(open)
-		v.pause:SetAlpha(open and 1 or 0.5) -- (round 13, I24) dimmed while stopped
+		paintPill(v.open, open and W.L["Close"] or W.L["Start"], open and "dark" or "primary", true, open and "white" or nil)
+		paintPill(v.pause, paused and W.L["Resume"] or W.L["Pause"], paused and "violet" or "dark", open, nil, open and 1 or 0.5)
 		local n = #List("Summoners")
-		v.pick:SetLabel(W.L["Warlocks"]) -- (round 13, I17: whole in its pill; the chips below list them)
-		v.pick:SetStyle(n > 0 and "dark" or "violet")
+		paintPill(v.pick, W.L["Warlocks"], n > 0 and "dark" or "violet", true)
 		return
 	end
 	local shiftMins = D.ShiftMinutes()
 	wordsAt(v.clock.label, shiftMins == 0 and "--" or W.Lf("%dm", shiftMins))
 	paintAt(v.clock.fill, shiftMins > 0 and "accent" or "white", shiftMins > 0 and 0.35 or 0.12)
-	v.open:SetLabel(open and W.L["Close"] or W.LC("button", "Open"))
-	-- (2.4.8) closed and the crew not in the group: Open shows disabled (its tip and a click say why)
-	v.open:SetActive(open or not (dr("IsCaptain") ~= false and dr("CrewStops") == true))
-	v.open:SetStyle(open and "dark" or "primary")
-	if open then v.open.label:SetTextColor(T.RGB("white")) end
-	v.pause:SetLabel(paused and W.L["Resume"] or W.L["Pause"])
-	v.pause:SetStyle(paused and "violet" or "dark")
-	v.pause:SetActive(open)
+	paintPill(v.open, open and W.L["Close"] or W.LC("button", "Open"), open and "dark" or "primary",
+		open or not (dr("IsCaptain") ~= false and dr("CrewStops") == true), open and "white" or nil)
+	paintPill(v.pause, paused and W.L["Resume"] or W.L["Pause"], paused and "violet" or "dark", open, nil, open and 1 or 0.5)
 	D.PaintAdvert(v, open)
 	-- (round 13, I24) closed: Pause and Advertise do nothing, so they look dimmed (alpha only)
-	v.pause:SetAlpha(open and 1 or 0.5)
-	v.advert:SetAlpha(open and 1 or 0.5)
+	local advertAlpha = open and 1 or 0.5
+	if v.advert.wuberPillAlphaEpoch ~= drawEpoch or v.advert.wuberPillAlpha ~= advertAlpha then
+		v.advert.wuberPillAlphaEpoch = drawEpoch
+		v.advert.wuberPillAlpha = advertAlpha
+		v.advert:SetAlpha(advertAlpha)
+	end
 end
 
 -- (round 9) the first whisper word riders can use ("summon" when none is set)
