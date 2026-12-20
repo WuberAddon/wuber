@@ -266,7 +266,8 @@ async function runTests() {
     assert.strictEqual(summary.total, 0);
     assert.strictEqual(page.nums.drivers.textContent, "0");
     assert.strictEqual(page.box.hidden, false);
-    assert.strictEqual(page.box.children.length, 1, "only summary paragraph, no empty table");
+    assert.strictEqual(page.box.children.length, 2, "summary paragraph and empty-realm note, no empty table");
+    assert.match(page.box.textContent, /No characters are listed on the responding realms yet\./);
   }
 
   console.log("test_helper_counts.js: all 7 test groups passed");

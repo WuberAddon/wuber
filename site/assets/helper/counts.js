@@ -29,12 +29,14 @@
     return formatInt(n) + " " + (n === 1 ? word : word + "s");
   }
 
+  // Counts roles only; character names are never read, stored or shown.
   function countRoles(names) {
     var d = 0, r = 0, c = 0;
     if (!Array.isArray(names)) return { d: 0, r: 0, c: 0 };
     for (var i = 0; i < names.length; i++) {
       var entry = names[i];
-      var role = entry && entry[1];
+      if (!Array.isArray(entry)) continue;
+      var role = entry[1];
       if (role === "d") d++;
       else if (role === "c") c++;
       else if (role === "r") r++;
@@ -98,13 +100,25 @@
     return "Live from all " + formatInt(summary.expectedCount) + " public Helper lists (updated every 15 minutes).";
   }
 
+  function settleAll(list) {
+    if (typeof Promise.allSettled === "function") return Promise.allSettled(list);
+    return Promise.all(list.map(function (p) {
+      return p.then(
+        function (value) { return { status: "fulfilled", value: value }; },
+        function (reason) { return { status: "rejected", reason: reason }; }
+      );
+    }));
+  }
+
   function fetchOne(target, fetchFn) {
     var ctrl = typeof AbortController === "function" ? new AbortController() : null;
     var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, FETCH_TIMEOUT_MS) : null;
     var clear = function () { if (timer) { clearTimeout(timer); timer = null; } };
+    var opts = { credentials: "omit", mode: "cors" };
+    if (ctrl) opts.signal = ctrl.signal;
     var req;
     try {
-      req = ctrl ? fetchFn(target.url, { signal: ctrl.signal }) : fetchFn(target.url);
+      req = fetchFn(target.url, opts);
     } catch (err) {
       clear();
       return Promise.reject(err);
@@ -137,10 +151,10 @@
   function fetchAll(fetchFn) {
     var targets = listTargets();
     var tasks = targets.map(function (t) { return fetchOne(t, fetchFn); });
-    return Promise.allSettled(tasks).then(function (results) {
+    return settleAll(tasks).then(function (results) {
       var ok = [];
       for (var i = 0; i < results.length; i++) {
-        if (results[i].status === "fulfilled") ok.push(results[i].value);
+        if (results[i] && results[i].status === "fulfilled") ok.push(results[i].value);
       }
       return aggregateLists(ok, targets.length);
     });
@@ -187,6 +201,11 @@
       var table = doc.createElement("table");
       table.className = "growing-table";
 
+      var caption = doc.createElement("caption");
+      caption.className = "growing-sr";
+      caption.textContent = "Listed characters by realm type and faction";
+      table.appendChild(caption);
+
       var thead = doc.createElement("thead");
       var hr = doc.createElement("tr");
       var headers = [
@@ -210,8 +229,11 @@
       for (var i = 0; i < summary.nonEmpty.length; i++) {
         var item = summary.nonEmpty[i];
         var tr = doc.createElement("tr");
+        var rth = doc.createElement("th");
+        rth.setAttribute("scope", "row");
+        rth.textContent = item.realmLabel || item.realm;
+        tr.appendChild(rth);
         var cells = [
-          { text: item.realmLabel || item.realm, num: false },
           { text: item.faction, num: false },
           { text: formatInt(item.counts.d), num: true },
           { text: formatInt(item.counts.c), num: true },
@@ -228,14 +250,19 @@
       table.appendChild(tbody);
       wrap.appendChild(table);
       box.appendChild(wrap);
+    } else {
+      var empty = doc.createElement("p");
+      empty.className = "growing-empty";
+      empty.textContent = "No characters are listed on the responding realms yet.";
+      box.appendChild(empty);
     }
 
     box.hidden = false;
   }
 
   function run(doc, fetchFn) {
-    if (!doc || typeof fetchFn !== "function" || typeof Promise !== "function" || typeof Promise.allSettled !== "function") {
-      return Promise.resolve(null);
+    if (!doc || typeof fetchFn !== "function" || typeof Promise !== "function") {
+      return typeof Promise === "function" ? Promise.resolve(null) : null;
     }
     var cards = doc.querySelectorAll("[data-growing]");
     var box = doc.getElementById("helper-counts");
@@ -265,6 +292,7 @@
       listTargets: listTargets,
       aggregateLists: aggregateLists,
       statusLine: statusLine,
+      settleAll: settleAll,
       fetchAll: fetchAll,
       renderGrowingCard: renderGrowingCard,
       renderHelperBreakdown: renderHelperBreakdown,

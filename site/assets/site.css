@@ -436,8 +436,10 @@ a.btn[href*="curseforge"]:hover,a.btn[href*="curseforge"]:focus-visible,a.btn[hr
 .growing-breakdown{margin-top:18px;padding-top:16px;border-top:1px solid var(--iron)}
 .growing-summary{margin:0 0 10px}
 .growing-table{margin:8px 0 4px}
+.growing-table tbody th{color:var(--text);font-weight:400;text-align:left}
 .growing-table th.num,.growing-table td.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.growing-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.growing-empty{margin:0;font-size:.9rem;color:var(--muted)}
 .growing-note{margin:16px 0 0;padding-top:14px;border-top:1px solid var(--iron);font-size:.88rem;line-height:1.55;color:var(--dim)}
 .growing-note:last-child{margin-bottom:0}
 @media (max-width:640px){.growing-band{padding:44px 0}.growing-card,.growing-card-compact{padding:18px 16px}.growing-grid,.growing-grid-helper{grid-template-columns:1fr}.growing-actions{width:100%}.growing-actions .btn{flex:1 1 100%}}
-@media (prefers-reduced-motion:reduce){.growing-card,.growing-stat,.growing-status::before{animation:none!important;transition:none!important}}
