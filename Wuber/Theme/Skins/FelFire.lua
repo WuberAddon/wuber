@@ -19,6 +19,11 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	desc = "Dark obsidian with rising fel-green embers.",
 	particleKind = "embers",
 	materialTex = "mat_fel_fire",
+	materialLayers = {
+		{ tex = "layer_fel_fire_1", dirU = 0.039,  dirV = 0.111, scaleU = 1.00, scaleV = 1.00, alpha = 0.44, blend = "ADD" },
+		{ tex = "layer_fel_fire_2", dirU = -0.057, dirV = 0.159, scaleU = 1.10, scaleV = 0.90, alpha = 0.36, blend = "ADD" },
+		{ tex = "layer_fel_fire_3", dirU = 0.051,  dirV = 0.213, scaleU = 0.85, scaleV = 1.15, alpha = 0.30, blend = "ADD" },
+	},
 	frameTex = "frame_fel_fire",
 	fxSheet = "fx_fel_fire_sheet",
 	materialAnim = "flame_lick",

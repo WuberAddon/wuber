@@ -444,7 +444,7 @@ test("living phone: animation frames of every look are written for the picture t
 	local W, w, c = open()
 	local client = S[c.env.UIParent].client
 	local ph = W.Mod("UI.Kit").ui.phone
-	local FPS = 20
+	local FPS = tonumber(os.getenv("WUBER_ANIM_FPS")) or 20 -- (WUBER_ANIM_FPS: scenes a second, e.g. 30 for a smooth side-by-side)
 	w.frameStep = 1 / 60
 	local only = os.getenv("WUBER_ANIM_ONLY")
 	local looks = { "classic" }
@@ -458,9 +458,9 @@ test("living phone: animation frames of every look are written for the picture t
 			local def = skins and skins.Get and skins.Get(id)
 			local speed = type(def) == "table" and tonumber(def.borderSpeed) or nil
 			-- Two things move on the phone: the living edge (one turn = 4 segments at 0.45 * borderSpeed a second, Motion.lua
-			-- 12b) and the art's flipbook pockets (16 frames at the Intensity's 10 a second). The loop is one turn of the edge,
-			-- so its smooth colour flow joins; the pockets' flipbook changes its whole picture at every tick anyway, so where
-			-- it stands at the join only shows as one more tick.
+			-- 12b) and the art's flipbook pockets (16 frames at the Intensity's 10 a second, crossfaded since 2.9.1). The loop
+			-- is one turn of the edge, so its smooth colour flow joins; where the pockets' flipbook stands at the join shows
+			-- as one small jump.
 			local secs = (speed and speed > 0) and 4 / (0.45 * speed) or 4
 			local n = math.floor(secs * FPS + 0.5)
 			for _, tab in ipairs({ "Ride", "Drive" }) do

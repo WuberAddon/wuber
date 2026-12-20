@@ -12,7 +12,7 @@
 -- Later: (none)
 -- Events: listens On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, SETTINGS; fires (none)
 -- Standalone: no
--- Test: tests/fx/living_fx_test.lua
+-- Test: tests/fx/living_fx_test.lua, tests/fx/living_crossfade_test.lua, tests/fx/living_layers_test.lua
 -- From: new (living-themes)
 --
 -- Performance & safety contract:
@@ -151,6 +151,14 @@ local function isFlipbookBlocked()
 	return blocked() or isIntensityOff()
 end
 
+-- (2.9.2) Moving material layers also stay on a still frame under Effects: Light (db.fx == "light")
+local function isLayersBlocked()
+	if blocked() then return true end
+	local db = W.db
+	if type(db) == "table" and db.fx == "light" then return true end
+	return false
+end
+
 local function isVisible(frame)
 	if not frame then return false end
 	if type(frame.IsVisible) == "function" then
@@ -177,6 +185,21 @@ end
 local function setVC(obj, r, g, b, a)
 	if obj and obj.SetVertexColor then obj:SetVertexColor(r, g, b, a) end
 end
+
+-- (2.9.1, the maintainer: "the animated bits at top seem low fps") a 4x4 flipbook draws frame f on one texture and
+-- frame f + 1 on a twin over it, crossfaded by x (0..1, the time between the two frames), so the picture flows at the
+-- game's frame rate while the motion keeps the flipbook's speed. The two alphas for a base alpha: ADD sums the two
+-- (base * (1 - x) and base * x); BLEND keeps what shows through constant (1 - (1 - a1)(1 - a2) = base), which with
+-- the twin on top weights the frames base * (1 - x) and base * x too. No tables: two numbers back.
+local function crossfadeAlphas(base, x, additive)
+	local a2 = base * x
+	if additive then return base - a2, a2 end
+	if a2 >= 1 then return 0, a2 end
+	local a1 = 1 - (1 - base) / (1 - a2)
+	if a1 < 0 then a1 = 0 end
+	return a1, a2
+end
+M.CrossfadeAlphas = crossfadeAlphas
 
 local function safeSetClips(frame)
 	if frame and type(frame.SetClipsChildren) == "function" then
@@ -1303,42 +1326,100 @@ end
 local FlipbookProto = {}
 FlipbookProto.__index = FlipbookProto
 
+-- the twin texture over a flipbook's texture (frame f + 1 of the crossfade): same layer, box, blend and tint
+local function flipTwin(h, layer, sub)
+	local tex = h.tex
+	local parent = h.holder or h.host
+	local tw = parent:CreateTexture(nil, layer, nil, sub)
+	tw:SetAllPoints(tex)
+	tw:Hide()
+	h.tex2 = tw
+	return tw
+end
+
+local function flipHide(h)
+	h.tex:Hide()
+	if h.tex2 then h.tex2:Hide() end
+end
+
+-- shown at the frame it stands on (the next step sets the crossfade)
+local function flipShow(h)
+	setA(h.tex, h.alpha)
+	h.tex:Show()
+	if h.tex2 then
+		setA(h.tex2, 0)
+		h.tex2:Show()
+	end
+end
+
+-- back to frame 0 (and frame 1 on the twin, unseen)
+local function flipRewind(h)
+	local uv0 = SHEET_UV[0]
+	h.tex:SetTexCoord(uv0[1], uv0[2], uv0[3], uv0[4])
+	if h.tex2 then
+		local uv1 = SHEET_UV[1]
+		h.tex2:SetTexCoord(uv1[1], uv1[2], uv1[3], uv1[4])
+	end
+	h.lastFrame = 0
+end
+
 stepDispatch.flipbook = function(h, elapsed)
 	if not h.activeOn or not h.boundTex or not isVisible(h.holder or h.host) then
-		h.tex:Hide()
+		flipHide(h)
 		return false
 	end
 	if h.respectIntensity and isFlipbookBlocked() then
-		h.tex:Hide()
+		flipHide(h)
 		return false
 	end
 	h.elapsed = h.elapsed + elapsed
-	local frameIdx
+	local frames = h.frames
+	local pos, base, frameIdx, nextIdx
 	if h.loop then
-		frameIdx = floor(h.elapsed * h.fps) % h.frames
+		pos = h.elapsed * h.fps
+		base = h.alpha
+		frameIdx = floor(pos)
+		pos = pos - frameIdx
+		frameIdx = frameIdx % frames
+		nextIdx = (frameIdx + 1) % frames
 	else
 		if h.elapsed >= h.duration then
-			h.tex:Hide()
+			flipHide(h)
 			if h.onDone then pcall(h.onDone, h.host) end
 			return false
 		end
-		frameIdx = floor((h.elapsed / h.duration) * h.frames)
-		if frameIdx >= h.frames then frameIdx = h.frames - 1 end
+		-- a moment plays its frames once: the first at the start, the last at the end, crossfaded between
 		local u = h.elapsed / h.duration
-		local fade = u > 0.78 and ((1 - u) / 0.22) or 1
-		setA(h.tex, h.alpha * fade)
+		pos = u * (frames - 1)
+		frameIdx = floor(pos)
+		if frameIdx >= frames - 1 then frameIdx = frames - 1 pos = frameIdx end
+		pos = pos - frameIdx
+		nextIdx = frameIdx + 1
+		if nextIdx >= frames then nextIdx = frames - 1 end
+		base = h.alpha * (u > 0.78 and ((1 - u) / 0.22) or 1)
 	end
 	if frameIdx ~= h.lastFrame then
 		h.lastFrame = frameIdx
 		local uv = SHEET_UV[frameIdx] or SHEET_UV[0]
 		h.tex:SetTexCoord(uv[1], uv[2], uv[3], uv[4])
+		if h.tex2 then
+			local un = SHEET_UV[nextIdx] or uv
+			h.tex2:SetTexCoord(un[1], un[2], un[3], un[4])
+		end
+	end
+	if h.tex2 then
+		local a1, a2 = crossfadeAlphas(base, pos, h.additive)
+		setA(h.tex, a1)
+		setA(h.tex2, a2)
+	elseif not h.loop then
+		setA(h.tex, base)
 	end
 	return true
 end
 
 function FlipbookProto:Stop()
 	self.activeOn = false
-	self.tex:Hide()
+	flipHide(self)
 	deactivate(self)
 end
 
@@ -1369,10 +1450,14 @@ local function playMomentFlipbook(frame, slotKey, texPath, opts)
 			active = false,
 			activeIdx = 0,
 		}, FlipbookProto)
+		flipTwin(h, "BACKGROUND", opts.sublevel or 0)
 		frame[slotKey] = h
 	end
 	if h.boundTex ~= texPath then
-		safeSetTexture(h.tex, texPath, opts.blend or "ADD")
+		local blend = opts.blend or "ADD"
+		safeSetTexture(h.tex, texPath, blend)
+		safeSetTexture(h.tex2, texPath, blend)
+		h.additive = (blend == "ADD")
 		h.boundTex = texPath
 	end
 	local baseW = frameWidth(frame, 140)
@@ -1382,8 +1467,10 @@ local function playMomentFlipbook(frame, slotKey, texPath, opts)
 	if opts.color then
 		local r, g, b = tokenRGB(opts.color, 1, 1, 1)
 		setVC(h.tex, r, g, b, 1)
+		setVC(h.tex2, r, g, b, 1)
 	else
 		setVC(h.tex, 1, 1, 1, 1)
+		setVC(h.tex2, 1, 1, 1, 1)
 	end
 	local dur = tonumber(opts.duration) or 0.72
 	if dur <= 0.05 then dur = 0.05 end
@@ -1392,13 +1479,10 @@ local function playMomentFlipbook(frame, slotKey, texPath, opts)
 	h.frames = opts.frames or 16
 	h.alpha = opts.alpha or 0.92
 	h.elapsed = 0
-	h.lastFrame = 0
 	h.onDone = opts.onDone
 	h.activeOn = true
-	local uv0 = SHEET_UV[0]
-	h.tex:SetTexCoord(uv0[1], uv0[2], uv0[3], uv0[4])
-	setA(h.tex, h.alpha)
-	h.tex:Show()
+	flipRewind(h)
+	flipShow(h)
 	activate(h)
 	return h
 end
@@ -1918,13 +2002,86 @@ local function resolveMaterialPreset(skinId)
 	return texPath, mode, preset.alpha, preset.speed, preset.blend
 end
 
+local LAYER_COUNT = 3
+
+local function resolveMaterialLayers(skinId)
+	local id = type(skinId) == "string" and skinId or activeSkinId()
+	if not id or not isLivingSkinId(id) then return nil end
+	local skins = T and T.Skins
+	if type(skins) == "table" and type(skins.Get) == "function" then
+		local ok, def = pcall(skins.Get, id)
+		if ok and type(def) == "table" and type(def.materialLayers) == "table" and #def.materialLayers > 0 then
+			return def.materialLayers
+		end
+	end
+	return nil
+end
+
 local MaterialProto = {}
 MaterialProto.__index = MaterialProto
 
+local function materialAlphaScale(h)
+	if not h.alphaOverride then return 1 end
+	local ref = h.defAlpha or 0.72
+	if ref <= 0 then return 1 end
+	return h.baseAlpha / ref
+end
+
+local function isLightSkinId(skinId)
+	local id = type(skinId) == "string" and skinId or activeSkinId()
+	if type(id) ~= "string" then return false end
+	local skins = T and T.Skins
+	if type(skins) == "table" and type(skins.Get) == "function" then
+		local ok, def = pcall(skins.Get, id)
+		if ok and type(def) == "table" then return def.isLight == true end
+	end
+	return id == "daylight_deluxe" or id == "daylight"
+end
+
+local function materialFrameAlpha(h)
+	return min(1, (h.isLight and 0.58 or 0.85) * materialAlphaScale(h))
+end
+
 local function materialStill(h)
+	local layers = h.layers
 	if not h.boundTex then
 		h.tex:Hide()
+		if layers then
+			for i = 1, LAYER_COUNT do
+				if layers[i] then layers[i]:Hide() end
+			end
+		end
 		return
+	end
+	if h.hasLayers and layers and h.layerDefs then
+		if h.activeOn then
+			h.tex:SetTexCoord(0, 1, 0, 1)
+			safeSetRotation(h.tex, 0)
+			setA(h.tex, materialFrameAlpha(h))
+			h.tex:Show()
+		else
+			h.tex:Hide()
+		end
+		local defs = h.layerDefs
+		local aScale = materialAlphaScale(h)
+		for i = 1, LAYER_COUNT do
+			local lt, L = layers[i], defs[i]
+			if lt then
+				if L and h.activeOn then
+					lt:SetTexCoord(0, L.scaleU or 1, 0, L.scaleV or 1)
+					setA(lt, min(1, (L.alpha or 0.35) * aScale))
+					lt:Show()
+				else
+					lt:Hide()
+				end
+			end
+		end
+		return
+	end
+	if layers then
+		for i = 1, LAYER_COUNT do
+			if layers[i] then layers[i]:Hide() end
+		end
 	end
 	h.tex:SetTexCoord(0, 1, 0, 1)
 	safeSetRotation(h.tex, 0)
@@ -1932,15 +2089,86 @@ local function materialStill(h)
 	if h.activeOn then h.tex:Show() else h.tex:Hide() end
 end
 
+local function showMaterialLayers(h)
+	if h.hasLayers and h.layers and h.layerDefs then
+		h.tex:SetTexCoord(0, 1, 0, 1)
+		safeSetRotation(h.tex, 0)
+		setA(h.tex, materialFrameAlpha(h))
+		h.tex:Show()
+		for i = 1, LAYER_COUNT do
+			local lt = h.layers[i]
+			if lt then lt:SetShown(h.layerDefs[i] ~= nil) end
+		end
+	else
+		if h.layers then
+			for i = 1, LAYER_COUNT do
+				if h.layers[i] then h.layers[i]:Hide() end
+			end
+		end
+		h.tex:Show()
+	end
+end
+
 stepDispatch.material = function(h, elapsed, t)
 	if not h.activeOn or not isVisible(h.holder) then
 		return false
 	end
+	if isLayersBlocked() then
+		materialStill(h)
+		return false
+	end
 	local mode = h.mode
 	local spd = h.speed
-	local tex = h.tex
 	local baseA = h.baseAlpha
 	h.age = h.age + elapsed
+
+	if h.hasLayers and h.layers and h.layerDefs then
+		local layers = h.layers
+		local defs = h.layerDefs
+		local lu, lv = h.layerU, h.layerV
+		local aScale = materialAlphaScale(h)
+		local slosh = (mode == "slosh")
+		if slosh then
+			if h.hasPos then
+				local lx = h.host:GetLeft()
+				local ty = h.host:GetTop()
+				if type(lx) == "number" and type(ty) == "number" then
+					if h.lastLeft ~= nil then
+						local dx = lx - h.lastLeft
+						local dy = ty - h.lastTop
+						if abs(dx) > 0.01 or abs(dy) > 0.01 then
+							h.sloshVx = h.sloshVx - dx * 0.012
+							h.sloshVy = h.sloshVy - dy * 0.012
+						end
+					end
+					h.lastLeft = lx
+					h.lastTop = ty
+				end
+			end
+			h.sloshVx = h.sloshVx + (-h.sloshX * 22 - h.sloshVx * 4.5) * elapsed
+			h.sloshVy = h.sloshVy + (-h.sloshY * 22 - h.sloshVy * 4.5) * elapsed
+			h.sloshX = max(-0.18, min(0.18, h.sloshX + h.sloshVx * elapsed))
+			h.sloshY = max(-0.18, min(0.18, h.sloshY + h.sloshVy * elapsed))
+		end
+		for i = 1, LAYER_COUNT do
+			local lt, L = layers[i], defs[i]
+			if lt and L then
+				local u = (lu[i] + elapsed * (L.dirU or 0) * spd) % 1
+				local v = (lv[i] + elapsed * (L.dirV or 0) * spd) % 1
+				lu[i], lv[i] = u, v
+				if slosh then
+					local k = 0.5 + 0.25 * i
+					u = u + h.sloshX * k
+					v = v + h.sloshY * k
+				end
+				lt:SetTexCoord(u, u + (L.scaleU or 1), v, v + (L.scaleV or 1))
+				setA(lt, min(1, (L.alpha or 0.35) * aScale))
+			end
+		end
+		return true
+	end
+
+	local tex = h.tex
 
 	if mode == "slosh" then
 		-- Liquid Gold slosh on window drag/move + gentle liquid undulation
@@ -2055,30 +2283,89 @@ function MaterialProto:SetMode(mode)
 	end
 end
 
+local function bindMaterialLayers(h, layerDefs, texPath, opts, defBlend)
+	if layerDefs and h.layers then
+		h.layerDefs = layerDefs
+		h.hasLayers = true
+		-- (v3) The 2.9.0 framed mat_*.tga stays STILL on TOP (clamped, 0..1); ADD opens the dark middle, MOD keeps light bright.
+		local frameBlend = (opts and opts.blend) or (h.isLight and "MOD" or "ADD")
+		if h.boundTex ~= texPath or h.boundBlend ~= frameBlend or h.boundWrap ~= false then
+			safeSetTexture(h.tex, texPath, frameBlend)
+			h.boundTex = texPath
+			h.boundBlend = frameBlend
+			h.boundWrap = false
+		end
+		h.tex:SetTexCoord(0, 1, 0, 1)
+		safeSetRotation(h.tex, 0)
+		setVC(h.tex, 1, 1, 1, 1)
+		setA(h.tex, materialFrameAlpha(h))
+		for i = 1, LAYER_COUNT do
+			local lt, L = h.layers[i], layerDefs[i]
+			if lt and L and type(L.tex) == "string" and L.tex ~= "" then
+				local lpath = L.tex:find("\\") and L.tex or (SKIN_DIR .. L.tex)
+				local lblend = L.blend or defBlend or "ADD"
+				if h.layerBound[i] ~= lpath or h.layerBlend[i] ~= lblend then
+					safeSetTexture(lt, lpath, lblend, "REPEAT", "REPEAT")
+					h.layerBound[i] = lpath
+					h.layerBlend[i] = lblend
+				end
+				setVC(lt, 1, 1, 1, 1)
+				lt:SetTexCoord(0, L.scaleU or 1, 0, L.scaleV or 1)
+			elseif lt then
+				lt:Hide()
+			end
+		end
+		return
+	end
+	h.layerDefs = nil
+	h.hasLayers = false
+	if h.layers then
+		for i = 1, LAYER_COUNT do
+			if h.layers[i] then h.layers[i]:Hide() end
+		end
+	end
+	local fbBlend = (opts and opts.blend) or defBlend
+	if h.boundTex ~= texPath or h.boundBlend ~= fbBlend or h.boundWrap ~= true then
+		safeSetTexture(h.tex, texPath, fbBlend, "REPEAT", "REPEAT")
+		h.boundTex = texPath
+		h.boundBlend = fbBlend
+		h.boundWrap = true
+	end
+end
+
 function MaterialProto:SetSkin(skinId, opts)
 	opts = opts or {}
 	self.skinLocked = (skinId ~= nil)
 	local texPath, mode, defAlpha, defSpd, defBlend = resolveMaterialPreset(skinId)
+	local layerDefs = resolveMaterialLayers(skinId)
 	self.skinId = skinId or activeSkinId()
+	self.isLight = isLightSkinId(skinId)
 	self.mode = opts.mode or mode
+	self.defAlpha = defAlpha
 	self.baseAlpha = opts.alpha or self.alphaOverride or defAlpha
 	self.speed = opts.speed or self.speedOverride or defSpd
 	self.age = 0
 	if not texPath then
 		self.boundTex = nil
+		self.boundBlend = nil
+		self.boundWrap = nil
+		self.layerDefs = nil
+		self.hasLayers = false
 		self.tex:Hide()
+		if self.layers then
+			for i = 1, LAYER_COUNT do
+				if self.layers[i] then self.layers[i]:Hide() end
+			end
+		end
 		deactivate(self)
 		return
 	end
-	if self.boundTex ~= texPath then
-		safeSetTexture(self.tex, texPath, opts.blend or defBlend, "REPEAT", "REPEAT")
-		self.boundTex = texPath
-	end
-	if blocked() or not self.activeOn then
+	bindMaterialLayers(self, layerDefs, texPath, opts, defBlend)
+	if isLayersBlocked() or not self.activeOn then
 		materialStill(self)
 		deactivate(self)
 	elseif isVisible(self.holder) then
-		self.tex:Show()
+		showMaterialLayers(self)
 		activate(self)
 	end
 end
@@ -2087,16 +2374,16 @@ function MaterialProto:Start()
 	self.activeOn = true
 	self.age = 0
 	if not self.boundTex then
-		self.tex:Hide()
-		deactivate(self)
-		return
-	end
-	if blocked() then
 		materialStill(self)
 		deactivate(self)
 		return
 	end
-	self.tex:Show()
+	if isLayersBlocked() then
+		materialStill(self)
+		deactivate(self)
+		return
+	end
+	showMaterialLayers(self)
 	if isVisible(self.holder) then activate(self) end
 end
 
@@ -2110,19 +2397,19 @@ function MaterialProto:Refresh()
 	if not self.skinLocked then
 		self:SetSkin(nil)
 		self.skinLocked = false
-	elseif not self.boundTex or not self.activeOn or blocked() then
+	elseif not self.boundTex or not self.activeOn or isLayersBlocked() then
 		materialStill(self)
 		deactivate(self)
 	elseif isVisible(self.holder) then
-		self.tex:Show()
+		showMaterialLayers(self)
 		activate(self)
 	end
 end
 
 function MaterialProto:onHostShow()
 	self.age = 0
-	if self.boundTex and self.activeOn and not blocked() then
-		self.tex:Show()
+	if self.boundTex and self.activeOn and not isLayersBlocked() then
+		showMaterialLayers(self)
 		activate(self)
 	else
 		materialStill(self)
@@ -2143,16 +2430,20 @@ function M.AttachMaterial(frame, opts)
 	if type(holder.SetFrameLevel) == "function" then holder:SetFrameLevel(baseLvl) end
 	safeSetClips(holder)
 
+	local layers = {}
+	for i = 1, LAYER_COUNT do
+		local lt = holder:CreateTexture(nil, "BACKGROUND", nil, -8 + i) -- -7, -6, -5 strictly behind still frame
+		lt:SetAllPoints(holder)
+		lt:Hide()
+		layers[i] = lt
+	end
+
 	local tex = holder:CreateTexture(nil, "BACKGROUND", nil, -4)
 	tex:SetAllPoints(holder)
 	tex:Hide()
 
 	local texPath, mode, defAlpha, defSpd, defBlend = resolveMaterialPreset(opts.skin)
-	local boundTex = nil
-	if texPath then
-		safeSetTexture(tex, texPath, opts.blend or defBlend, "REPEAT", "REPEAT")
-		boundTex = texPath
-	end
+	local layerDefs = resolveMaterialLayers(opts.skin)
 
 	local hasPos = type(frame.GetLeft) == "function" and type(frame.GetTop) == "function"
 	local initLeft = hasPos and frame:GetLeft() or nil
@@ -2163,10 +2454,21 @@ function M.AttachMaterial(frame, opts)
 		host = frame,
 		holder = holder,
 		tex = tex,
-		boundTex = boundTex,
+		layers = layers,
+		layerDefs = nil,
+		hasLayers = false,
+		layerU = { 0, 0, 0 },
+		layerV = { 0, 0, 0 },
+		layerBound = { nil, nil, nil },
+		layerBlend = { nil, nil, nil },
+		boundTex = nil,
+		boundBlend = nil,
+		boundWrap = nil,
+		isLight = isLightSkinId(opts.skin),
 		skinId = opts.skin or activeSkinId(),
 		skinLocked = (opts.skin ~= nil),
 		mode = opts.mode or mode,
+		defAlpha = defAlpha,
 		baseAlpha = opts.alpha or defAlpha,
 		alphaOverride = opts.alpha,
 		speed = opts.speed or defSpd,
@@ -2185,6 +2487,9 @@ function M.AttachMaterial(frame, opts)
 		active = false,
 		activeIdx = 0,
 	}, MaterialProto)
+	if texPath then
+		bindMaterialLayers(h, layerDefs, texPath, opts, defBlend)
+	end
 	hookHostVisibility(h, holder)
 	if type(frame.HookScript) == "function" then
 		pcall(frame.HookScript, frame, "OnDragStart", function()
@@ -2754,8 +3059,8 @@ end
 --   The default look (and any non-living theme) shows none of it.
 ---------------------------------------------------------------------------
 
-local PHONE_RIM_W = 2
-local PHONE_EDGE = { segs = 4, cornerW = 14, speedScale = 0.45, alphaDark = 0.90, alphaLight = 0.68 }
+local PHONE_RIM_W = 3 -- (2.9.0 RC look, the maintainer: slightly thicker; was 2)
+local PHONE_EDGE = { segs = 4, cornerW = 14, insetTop = 22, insetBottom = 33, speedScale = 0.45, alphaDark = 0.90, alphaLight = 0.68 }
 local PhoneArtProto = {}
 PhoneArtProto.__index = PhoneArtProto
 
@@ -2840,11 +3145,15 @@ local function paintLivingEdge(h, phase)
 end
 
 local function layoutLivingEdge(h)
+	-- (2.9.0 RC look) the side lines run only along the bezel's straight part: they start and stop where the
+	-- handset's round corners begin (corner 56 px from the outline: 22 px into the screen at the top, past the
+	-- 26 px status bar and 8 px bezel; 33 px at the bottom, past the 15 px home strip and the bezel)
 	local hostH = frameHeight(h.holder, 600)
+	local runH = math.max(hostH - PHONE_EDGE.insetTop - PHONE_EDGE.insetBottom, 0)
 	local n = PHONE_EDGE.segs
-	local segH = hostH / n
+	local segH = runH / n
 	for s = 1, n do
-		local yBot = (s - 1) * segH
+		local yBot = PHONE_EDGE.insetBottom + (s - 1) * segH
 		local tL, tR = h.edgeL[s], h.edgeR[s]
 		tL:ClearAllPoints()
 		tL:SetPoint("BOTTOMLEFT", h.holder, "BOTTOMLEFT", 0, yBot)
@@ -2855,21 +3164,27 @@ local function layoutLivingEdge(h)
 	end
 end
 
-local paintSpots, paintPockets -- (12c, below)
-
-stepDispatch.phoneart = function(h, elapsed, t)
-	if not h.on or not isVisible(h.holder) then return false end
-	local phase = (t * h.speed * PHONE_EDGE.speedScale) % PHONE_EDGE.segs
-	paintLivingEdge(h, phase)
-	paintPockets(h, t)
-	return true
-end
+local paintSpots, paintSpotLayers, paintPockets -- (12c, below)
 
 local function phoneArtStill(h)
 	if h.on then
 		paintLivingEdge(h, 0)
 	end
+	paintSpotLayers(h, nil)
 	paintPockets(h, nil)
+end
+
+stepDispatch.phoneart = function(h, elapsed, t)
+	if not h.on or not isVisible(h.holder) then return false end
+	if isLayersBlocked() then
+		phoneArtStill(h)
+		return false
+	end
+	local phase = (t * h.speed * PHONE_EDGE.speedScale) % PHONE_EDGE.segs
+	paintLivingEdge(h, phase)
+	paintSpotLayers(h, t)
+	paintPockets(h, t)
+	return true
 end
 
 function PhoneArtProto:Hide()
@@ -2916,13 +3231,15 @@ function PhoneArtProto:Refresh()
 	layoutLivingEdge(self)
 	for i = 1, #self.edgeL do self.edgeL[i]:Show() end
 	for i = 1, #self.edgeR do self.edgeR[i]:Show() end
-	if self.cornerTL then self.cornerTL:Show() end
-	if self.cornerTR then self.cornerTR:Show() end
-	if self.cornerBL then self.cornerBL:Show() end
-	if self.cornerBR then self.cornerBR:Show() end
+	-- (2.9.0 RC look, the maintainer) no flat corner pieces: square, they poked into the phone's round corners;
+	-- the edge is the two side lines only, ending where the screen ends.
+	if self.cornerTL then self.cornerTL:Hide() end
+	if self.cornerTR then self.cornerTR:Hide() end
+	if self.cornerBL then self.cornerBL:Hide() end
+	if self.cornerBR then self.cornerBR:Hide() end
 	paintSpots(self)
 	phoneArtStill(self)
-	if not blocked() and isVisible(self.holder) then activate(self) else deactivate(self) end
+	if not isLayersBlocked() and isVisible(self.holder) then activate(self) else deactivate(self) end
 end
 
 function PhoneArtProto:Stop()
@@ -2931,7 +3248,7 @@ function PhoneArtProto:Stop()
 end
 
 function PhoneArtProto:onHostShow()
-	if self.on and not blocked() then activate(self) end
+	if self.on and not isLayersBlocked() then activate(self) else phoneArtStill(self) end
 end
 
 function PhoneArtProto:onHostHide() end
@@ -3089,16 +3406,36 @@ local function makeSpot(sp)
 	local host = sp.host
 	local o = sp.opts
 	local layer, sub = "BACKGROUND", o.sub or 6
+	local layerSub = max(-8, sub - 1) -- (v3) drifting layers strictly behind the still 2.9.0 frame
+	sp.layers = {}
+	sp.layerBound = { nil, nil, nil }
+	sp.layerBlend = { nil, nil, nil }
+	sp.skip = {}
+	for i = 1, LAYER_COUNT do
+		local lt = host:CreateTexture(nil, layer, nil, layerSub)
+		lt:Hide()
+		sp.layers[i] = lt
+		sp.skip[lt] = true
+	end
 	sp.tex = host:CreateTexture(nil, layer, nil, sub)
 	sp.tex:Hide()
-	sp.skip = { [sp.tex] = true }
+	sp.skip[sp.tex] = true
+	for i = 1, LAYER_COUNT do
+		sp.layers[i]:SetAllPoints(sp.tex)
+	end
 	sp.pockets = {}
+	sp.pocketTwins = {} -- (2.9.1) frame f + 1 over each pocket, crossfaded (see crossfadeAlphas)
 	for i = 1, (o.pockets or 0) do
 		local p = host:CreateTexture(nil, layer, nil, math.min(7, sub))
 		p:SetSize(POCKET, POCKET)
 		p:Hide()
 		sp.pockets[i] = p
 		sp.skip[p] = true
+		local q = host:CreateTexture(nil, layer, nil, math.min(7, sub))
+		q:SetAllPoints(p)
+		q:Hide()
+		sp.pocketTwins[i] = q
+		sp.skip[q] = true
 	end
 	-- (2.9.0 polish) Smooth top & bottom fade scrims so painted header art integrates cleanly with
 	-- the solid status bar strip and blends softly into the page below (no hard square seams).
@@ -3201,26 +3538,73 @@ paintSpots = function(h)
 		if def and sp.host then
 			makeSpot(sp)
 			local tex, o = sp.tex, sp.opts
+			local layerDefs = type(def.materialLayers) == "table" and #def.materialLayers > 0 and def.materialLayers or nil
+			local st = o.strip
+			-- (v3) Always keep the 2.9.0 framed mat_*.tga STILL on TOP (clamped, 0..1); ADD on dark, MOD on light.
 			local path = SKIN_DIR .. (def.materialTex or "mat_arcane_plasma")
 			if sp.boundTex ~= path or sp.light ~= light then
 				safeSetTexture(tex, path, light and "MOD" or "ADD")
 				sp.boundTex, sp.light = path, light
 			end
-			local st = o.strip
 			if st then tex:SetTexCoord(0, 1, st, 1) else tex:SetTexCoord(0, 1, 0, 1) end
 			setVC(tex, 1, 1, 1, 1)
-			setA(tex, light and (o.lightAlpha or 0.72) or (o.alpha or 0.92))
-			local fx = type(def.fxSheet) == "string" and def.fxSheet ~= "" and (SKIN_DIR .. def.fxSheet) or nil
-			for _, p in ipairs(sp.pockets) do
-				if fx and p.boundTex ~= fx then
-					safeSetTexture(p, fx, light and "BLEND" or "ADD")
-					p.boundTex = fx
+			setA(tex, light and (o.lightAlpha or 0.58) or (o.alpha or 0.85))
+			if layerDefs and sp.layers then
+				sp.hasLayers = true
+				sp.layerDefs = layerDefs
+				sp.layerStillKey = nil
+				local spotMult = light and (o.lightAlpha or 0.90) or (o.alpha or 1.0)
+				for k = 1, LAYER_COUNT do
+					local lt, L = sp.layers[k], layerDefs[k]
+					if lt and L and type(L.tex) == "string" and L.tex ~= "" then
+						local lpath = L.tex:find("\\") and L.tex or (SKIN_DIR .. L.tex)
+						local lblend = L.blend or (light and "MOD" or "ADD")
+						if sp.layerBound[k] ~= lpath or sp.layerBlend[k] ~= lblend then
+							safeSetTexture(lt, lpath, lblend, "REPEAT", "REPEAT")
+							sp.layerBound[k], sp.layerBlend[k] = lpath, lblend
+						end
+						local su, sv = L.scaleU or 1, L.scaleV or 1
+						if st then lt:SetTexCoord(0, su, st, st + sv * (1 - st)) else lt:SetTexCoord(0, su, 0, sv) end
+						setVC(lt, 1, 1, 1, 1)
+						setA(lt, min(1, (L.alpha or 0.35) * spotMult))
+					elseif lt then
+						lt:Hide()
+					end
 				end
-				setA(p, light and 0.60 or 0.80)
+			else
+				sp.hasLayers = false
+				sp.layerDefs = nil
+				if sp.layers then
+					for k = 1, LAYER_COUNT do
+						if sp.layers[k] then sp.layers[k]:Hide() end
+					end
+				end
+			end
+			local fx = type(def.fxSheet) == "string" and def.fxSheet ~= "" and (SKIN_DIR .. def.fxSheet) or nil
+			sp.pocketA = light and 0.60 or 0.80
+			sp.pocketAdd = not light
+			sp.flipKey = nil -- (the next paint sets the pockets' texture windows again)
+			for i, p in ipairs(sp.pockets) do
+				local q = sp.pocketTwins[i]
+				if fx and (p.boundTex ~= fx or p.light ~= light) then
+					safeSetTexture(p, fx, light and "BLEND" or "ADD")
+					safeSetTexture(q, fx, light and "BLEND" or "ADD")
+					p.boundTex, p.light = fx, light
+				end
+				setA(p, sp.pocketA)
+				setA(q, 0)
 			end
 			layoutSpot(sp)
 			tex:SetShown(sp.bandOk == true)
-			for _, p in ipairs(sp.pockets) do p:SetShown(fx ~= nil and sp.bandOk == true) end
+			if sp.hasLayers and sp.layers then
+				for k = 1, LAYER_COUNT do
+					if sp.layers[k] then sp.layers[k]:SetShown(sp.bandOk == true and sp.layerDefs[k] ~= nil) end
+				end
+			end
+			for i, p in ipairs(sp.pockets) do
+				p:SetShown(fx ~= nil and sp.bandOk == true)
+				sp.pocketTwins[i]:SetShown(fx ~= nil and sp.bandOk == true)
+			end
 			if sp.fadeTop then
 				local topRole = (o.band == "bottom") and "panel" or "nightTop"
 				local tr, tg, tb = tokenRGB(topRole, 0.08, 0.07, 0.16)
@@ -3235,7 +3619,15 @@ paintSpots = function(h)
 			end
 		elseif sp.tex then
 			sp.tex:Hide()
-			for _, p in ipairs(sp.pockets) do p:Hide() end
+			if sp.layers then
+				for k = 1, LAYER_COUNT do
+					if sp.layers[k] then sp.layers[k]:Hide() end
+				end
+			end
+			for i, p in ipairs(sp.pockets) do
+				p:Hide()
+				sp.pocketTwins[i]:Hide()
+			end
 			if sp.fadeTop then sp.fadeTop:Hide() end
 			if sp.fadeBot then sp.fadeBot:Hide() end
 		end
@@ -3243,21 +3635,82 @@ paintSpots = function(h)
 	h.layoutAt = now()
 end
 
+-- (2.9.2) Soft drifting 3-layer material UVs on every visible ArtSpot (zero-GC; still frame when t == nil or blocked)
+paintSpotLayers = function(h, t)
+	if not h.on then return end
+	local still = (t == nil) or isLayersBlocked()
+	for i = 1, #spotList do
+		local sp = spotList[i]
+		if sp.hasLayers and sp.layers and sp.layerDefs and sp.bandOk then
+			if still then
+				if sp.layerStillKey ~= 1 then
+					sp.layerStillKey = 1
+					local st = sp.opts.strip
+					local defs = sp.layerDefs
+					for k = 1, LAYER_COUNT do
+						local lt, L = sp.layers[k], defs[k]
+						if lt and L then
+							local su, sv = L.scaleU or 1, L.scaleV or 1
+							if st then lt:SetTexCoord(0, su, st, st + sv * (1 - st)) else lt:SetTexCoord(0, su, 0, sv) end
+						end
+					end
+				end
+			elseif isVisible(sp.host) then
+				sp.layerStillKey = nil
+				local st = sp.opts.strip
+				local defs = sp.layerDefs
+				for k = 1, LAYER_COUNT do
+					local lt, L = sp.layers[k], defs[k]
+					if lt and L then
+						local u = (t * (L.dirU or 0)) % 1
+						local v = (t * (L.dirV or 0)) % 1
+						local su, sv = L.scaleU or 1, L.scaleV or 1
+						if st then lt:SetTexCoord(u, u + su, st + v, st + v + sv * (1 - st)) else lt:SetTexCoord(u, u + su, v, v + sv) end
+					end
+				end
+			end
+		end
+	end
+end
+
 -- the pockets' frame: animated at the Intensity's speed, a still frame when nothing may move (t = nil); every half
--- second the band spots are laid out again (a list that grows or shrinks moves the empty space)
+-- second the band spots are laid out again (a list that grows or shrinks moves the empty space).
+-- (2.9.1) Each pocket crossfades frame f into f + 1 on its twin at every game frame, so the 16 painted frames flow
+-- instead of swapping 7 to 13 times a second; the speed of the motion is the same. Still: frame 5, twin unseen.
 paintPockets = function(h, t)
 	if not h.on then return end
 	local db = W.db
 	local fps = FLIP_FPS[type(db) == "table" and db.particleIntensity or "medium"] or 10
-	local f = t and (floor(t * fps) % 16) or 5
+	local f, x = 5, 0
+	if t then
+		local pos = t * fps
+		f = floor(pos)
+		x = pos - f
+		f = f % 16
+	end
 	local uv = SHEET_UV[f]
+	-- (the texture windows change only when the frame does: key = f, or -1 when still)
+	local key = t and f or -1
 	for i = 1, #spotList do
 		local sp = spotList[i]
 		if sp.pockets then
+			local twins = sp.pocketTwins
+			local newFrame = sp.flipKey ~= key
+			sp.flipKey = key
+			local a1, a2 = crossfadeAlphas(sp.pocketA or 0.80, x, sp.pocketAdd ~= false)
 			for j, p in ipairs(sp.pockets) do
 				local fj = t and ((f + j * 5) % 16) or f
-				local u = SHEET_UV[fj] or uv
-				p:SetTexCoord(u[1], u[2], u[3], u[4])
+				local q = twins and twins[j]
+				if newFrame then
+					local u = SHEET_UV[fj] or uv
+					p:SetTexCoord(u[1], u[2], u[3], u[4])
+					if q then
+						local un = SHEET_UV[(fj + 1) % 16] or u
+						q:SetTexCoord(un[1], un[2], un[3], un[4])
+					end
+				end
+				setA(p, a1)
+				if q then setA(q, a2) end
 			end
 		end
 	end
@@ -3269,7 +3722,15 @@ paintPockets = function(h, t)
 			if sp.tex and sp.opts.band and isVisible(sp.host) then
 				layoutSpot(sp)
 				sp.tex:SetShown(sp.bandOk == true)
-				for _, p in ipairs(sp.pockets) do p:SetShown(p.boundTex ~= nil and sp.bandOk == true) end
+				if sp.hasLayers and sp.layers then
+					for k = 1, LAYER_COUNT do
+						if sp.layers[k] then sp.layers[k]:SetShown(sp.bandOk == true and sp.layerDefs and sp.layerDefs[k] ~= nil) end
+					end
+				end
+				for j, p in ipairs(sp.pockets) do
+					p:SetShown(p.boundTex ~= nil and sp.bandOk == true)
+					sp.pocketTwins[j]:SetShown(p.boundTex ~= nil and sp.bandOk == true)
+				end
 				if sp.fadeTop then sp.fadeTop:SetShown(sp.bandOk == true) end
 				if sp.fadeBot then sp.fadeBot:SetShown(sp.bandOk == true) end
 			end
@@ -3326,24 +3787,23 @@ function FlipbookProto:SetSkin(skinId, opts)
 	local texPath = opts.tex or resolveFlipbookTex(skinId)
 	if not texPath then
 		self.boundTex = nil
-		self.tex:Hide()
+		flipHide(self)
 		deactivate(self)
 		return
 	end
 	if self.boundTex ~= texPath then
-		safeSetTexture(self.tex, texPath, opts.blend or self.blend or "ADD")
+		local blend = opts.blend or self.blend or "ADD"
+		safeSetTexture(self.tex, texPath, blend)
+		if self.tex2 then safeSetTexture(self.tex2, texPath, blend) end
+		self.additive = (blend == "ADD")
 		self.boundTex = texPath
-		self.lastFrame = -1
-		local uv0 = SHEET_UV[0]
-		self.tex:SetTexCoord(uv0[1], uv0[2], uv0[3], uv0[4])
-		self.lastFrame = 0
+		flipRewind(self)
 	end
 	if self.activeOn and not (self.respectIntensity and isFlipbookBlocked()) and not blocked() and isVisible(self.holder or self.host) then
-		setA(self.tex, self.alpha)
-		self.tex:Show()
+		flipShow(self)
 		activate(self)
 	else
-		self.tex:Hide()
+		flipHide(self)
 		deactivate(self)
 	end
 end
@@ -3351,13 +3811,12 @@ end
 function FlipbookProto:Start()
 	self.activeOn = true
 	if not self.boundTex or blocked() or (self.respectIntensity and isFlipbookBlocked()) then
-		self.tex:Hide()
+		flipHide(self)
 		deactivate(self)
 		return
 	end
 	if isVisible(self.holder or self.host) then
-		setA(self.tex, self.alpha)
-		self.tex:Show()
+		flipShow(self)
 		activate(self)
 	end
 end
@@ -3369,27 +3828,25 @@ function FlipbookProto:Refresh()
 		return
 	end
 	if not self.activeOn or not self.boundTex or blocked() or (self.respectIntensity and isFlipbookBlocked()) then
-		self.tex:Hide()
+		flipHide(self)
 		deactivate(self)
 	elseif isVisible(self.holder or self.host) then
-		setA(self.tex, self.alpha)
-		self.tex:Show()
+		flipShow(self)
 		activate(self)
 	end
 end
 
 function FlipbookProto:onHostShow()
 	if self.activeOn and self.boundTex and not blocked() and not (self.respectIntensity and isFlipbookBlocked()) then
-		setA(self.tex, self.alpha)
-		self.tex:Show()
+		flipShow(self)
 		activate(self)
 	else
-		self.tex:Hide()
+		flipHide(self)
 	end
 end
 
 function FlipbookProto:onHostHide()
-	self.tex:Hide()
+	flipHide(self)
 end
 
 function M.AttachFlipbook(frame, opts)
@@ -3435,6 +3892,7 @@ function M.AttachFlipbook(frame, opts)
 		active = false,
 		activeIdx = 0,
 	}, FlipbookProto)
+	flipTwin(h, "BACKGROUND", opts.sublevel or -3)
 	hookHostVisibility(h, holder)
 
 	frame.wuberFlipbook = h
@@ -3453,6 +3911,7 @@ function M.StopAll()
 		if h then
 			if (h.kind == "flash" or h.kind == "ring" or h.kind == "shine" or h.kind == "flipbook") and h.tex then
 				h.tex:Hide()
+				if h.tex2 then h.tex2:Hide() end
 			end
 			h.active = false
 			h.activeIdx = 0
@@ -3482,7 +3941,7 @@ function M.StopAll()
 		elseif h.kind == "border" then
 			borderStill(h)
 		elseif h.kind == "flipbook" then
-			h.tex:Hide()
+			flipHide(h)
 		elseif h.kind == "tabUnderline" then
 			h.curX = h.targetX
 			h.curW = h.targetW

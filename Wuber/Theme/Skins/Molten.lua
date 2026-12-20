@@ -19,6 +19,11 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	desc = "Forged charcoal with glowing orange embers.",
 	particleKind = "embers",
 	materialTex = "mat_molten_rock",
+	materialLayers = {
+		{ tex = "layer_molten_1", dirU = 0.033,  dirV = 0.069, scaleU = 1.00, scaleV = 1.00, alpha = 0.46, blend = "ADD" },
+		{ tex = "layer_molten_2", dirU = -0.051, dirV = 0.111, scaleU = 1.10, scaleV = 0.90, alpha = 0.36, blend = "ADD" },
+		{ tex = "layer_molten_3", dirU = 0.039,  dirV = 0.177, scaleU = 0.85, scaleV = 1.15, alpha = 0.30, blend = "ADD" },
+	},
 	frameTex = "frame_molten",
 	fxSheet = "fx_molten_sheet",
 	materialAnim = "lava_pulse",

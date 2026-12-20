@@ -19,6 +19,11 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	desc = "High-contrast blue and gold palette with clear shapes.",
 	particleKind = "shapes",
 	materialTex = "mat_colorblind_safe",
+	materialLayers = {
+		{ tex = "layer_colorblind_safe_1", dirU = 0.039,  dirV = 0.021,  scaleU = 1.00, scaleV = 1.00, alpha = 0.34, blend = "ADD" },
+		{ tex = "layer_colorblind_safe_2", dirU = -0.051, dirV = 0.033,  scaleU = 1.15, scaleV = 0.90, alpha = 0.26, blend = "ADD" },
+		{ tex = "layer_colorblind_safe_3", dirU = 0.033,  dirV = -0.057, scaleU = 0.85, scaleV = 1.10, alpha = 0.24, blend = "BLEND" },
+	},
 	frameTex = "frame_colorblind_safe",
 	fxSheet = "fx_colorblind_safe_sheet",
 	materialAnim = "swirl",

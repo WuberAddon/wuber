@@ -1428,7 +1428,12 @@ local GL = {
 	-- own height is read (GetHeight; PLATE_H when it has none), and the body's middle is BODY_DROP more under the head.
 	-- These are plate units: the backdrop is the plate's child, so it shrinks and grows with the plate. Yours: the
 	-- body's middle is SELF_BODY over the middle of the screen in your crown's units (22 higher mounted, as the crown).
-	PLATE_H = 45, BODY_DROP = 36, SELF_BODY = -8,
+	PLATE_H = 45, BODY_DROP = 36, SELF_BODY = -115, -- (2.9.0 RC look, the maintainer: "expecting it from the floor"; was -8, the ring sat at the hips)
+	-- RACE_H: a race's height against a medium one (Human, Orc: 1), from UnitRace's file name; the game gives an addon no
+	-- height. The feet go RACE_H x as far under the head (plates) or the middle of the screen (yours); the art keeps its
+	-- size. An unknown race (or no UnitRace) is 1. (2.9.0, the maintainer: "different races will be different heights")
+	RACE_H = { Gnome = 0.55, Goblin = 0.6, Dwarf = 0.75, Vulpera = 0.65, Mechagnome = 0.55, Scourge = 0.95, Undead = 0.95,
+		Troll = 1.1, NightElf = 1.1, Draenei = 1.1, Worgen = 1.15, Tauren = 1.25, HighmountainTauren = 1.25 },
 	-- RING: a floor part whose painted ring (the ellipse on the ground) sits low in its cell: the ring's centre is RING x
 	-- the cell's height under the cell's middle (measured on the v4 sheets: the ellipse's widest row, every frame), so the
 	-- cell's middle goes RING x its height over the feet and the character stands IN the ring, not behind it
@@ -2187,7 +2192,9 @@ function GL.place(h, plate, key)
 	local core = lift + rh / 2
 	local plateH = W.Num(call(plate, "GetHeight"))
 	if not plateH or plateH <= 0 then plateH = GL.PLATE_H end
-	h.bodyY = -(core + plateH + GL.BODY_DROP) -- (the body's middle, under the stars' centre)
+	-- (the body's middle, under the stars' centre: head to feet scaled by the race's height, GL.raceK)
+	local half = GL.CHAR_H / 2
+	h.bodyY = -(core + plateH + (GL.BODY_DROP + half) * GL.raceK(h.unit) - half)
 	if h.lift ~= lift or h.plate ~= plate or h.star ~= S then
 		h:ClearAllPoints()
 		h:SetPoint("BOTTOM", plate, "TOP", 0, lift)
@@ -2257,6 +2264,13 @@ end
 -- Your own: mid-screen over your crown, emblem and shades (P.SelfShadesUp), while you are on the road
 ---------------------------------------------------------------------------
 
+-- GL.raceK(unit) -> the unit's race height against a medium race (GL.RACE_H; 1 when unknown)
+function GL.raceK(unit)
+	if not unit then return 1 end
+	local _, file = api(UnitRace, unit)
+	return tonumber(file and GL.RACE_H[file]) or 1
+end
+
 function GL.selfTier()
 	if not wanted() or xmasOn() or W.InCombat() or W.InInstance() then return 0 end
 	local DR = W.Drive
@@ -2287,7 +2301,8 @@ function GL.placeSelf()
 		h.back:SetPoint("CENTER", UIParent, "CENTER", 0, up + rh / 2)
 	end
 	h.coreY = nil -- (no name under your own: nothing is cut or lifted)
-	h.bodyY = GL.SELF_BODY + (api(IsMounted) == true and 22 or 0) - (up + rh / 2)
+	local half = GL.CHAR_H / 2
+	h.bodyY = (GL.SELF_BODY - half) * GL.raceK("player") + half + (api(IsMounted) == true and 22 or 0) - (up + rh / 2)
 	GL.layout(h, S)
 end
 

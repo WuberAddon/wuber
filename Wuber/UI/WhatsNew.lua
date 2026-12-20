@@ -167,6 +167,12 @@ notes["2.8.2"] = {
 	W.L["BALLER shades last 3 days, show over your own head, and every Wuber player near you sees them."],
 	W.L["Drivers get alerts in battlegrounds, guild rides on the house, whisper choices and a way to dismiss false leads."],
 }
+notes["2.9.0"] = {
+	title = W.L["What's new in Wuber 2.9.0"],
+	W.L["GLOW UP: when riders tip, their driver lights up with gold stars over their head."],
+	W.L["Pick your window size, request a summon on the first click, and enjoy Wuber Eats upgrades. Wuber learns your realm type."],
+	W.L["Exit the game completely and start it again once: this update adds new files."],
+}
 end)
 
 local K = { MAXSAVED = 10 * 365 * 86400, W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }

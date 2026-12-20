@@ -354,3 +354,18 @@ test("LivingThemes.Assets: default look untouched; all painted TGAs exist, power
 	ok(totalBytes < maxBytes, ("Wuber/Media/skins total %.2f MB >= 12 MB limit"):format(totalBytes / (1024 * 1024)))
 	T.clean(w)
 end)
+
+-- guard: the login memory budget (a login on a look that is not a skin builds none of the nine palettes, about 80 KB)
+test("LivingThemes.Registry: a login on classic builds no skin; each is built on first use, the list keeps its order", function()
+	local W = loadWorld()
+	local Th = W.Theme
+	local S = Th.Skins
+	eq(next(S.MAP), nil, "no skin built at login on classic")
+	eq(#S.PENDING, 9, "the nine skins wait in the list")
+	ok(type(Th.THEMES.molten) == "table", "a T.THEMES lookup builds the skin it names")
+	eq(Th.ThemeId("frost"), "frost", "T.ThemeId knows a skin not built yet")
+	ok(type(S.MAP.frost) == "table" and S.MAP.shadow == nil, "only the skins asked for are built")
+	local order = S.Order()
+	eq(table.concat(order, ","), table.concat(EXPECTED_SKINS, ","), "the list is in its declared order after early builds")
+	ok(S.Get("molten") == Th.THEMES.molten, "an early build is the same entry the list keeps")
+end)
