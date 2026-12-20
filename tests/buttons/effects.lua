@@ -910,6 +910,8 @@ E.settings = {
 	{ key = "advertOnline", label = "Post an advert when I go online", sec = "driving", adv = false, probe = "b2" },
 	{ key = "badges", label = "Your badge", sec = "driving", adv = false, probe = "b2" },
 	{ key = "drive.guildHouse", label = "Guild rides on the house", sec = "driving", adv = false, probe = "b2" },
+	{ key = "drive.resetEarnings", label = "Reset my earnings", sec = "driving", adv = false, probe = "b20",
+		skip = "action button: opens confirm step and zeroes earnings totals on Reset (clicked in b20_settings_probes_test.lua and tests/drive/reset_earnings_test.lua)" },
 	{ key = "drive.key", label = "Key for the big button", sec = "driving", adv = false, probe = "b2" },
 	{ key = "ridersWaiting", label = "Tell me when riders are waiting", sec = "driving", adv = false, probe = "b2" },
 	{ key = "bgAlerts", label = "Alerts in battlegrounds", sec = "driving", adv = false, probe = "b2" },

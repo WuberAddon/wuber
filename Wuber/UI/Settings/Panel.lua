@@ -338,6 +338,7 @@ local function build(win)
 	dy = keyRow(drive, dy)
 	-- (2.8.2) Guild rides on the house: off by default; Drive.Net checks the guild roster as each ride is taken
 	dy = optToggle(drive, dy, "guildHouse", W.L["Guild rides on the house"], W.L["Riders from your own guild pay nothing. Everyone else pays your normal price."])
+	dy = RowsMod.resetEarningsRow(drive, dy)
 	st.driveH = dy + 6
 	drive.baseH = st.driveH
 	pcall(drive.SetHeight, drive, st.driveH)
@@ -593,7 +594,7 @@ function UI.LayoutSettings()
 		for _, g in ipairs(st.groups or {}) do
 			if g.topY and g:GetParent() == pg then need = math.max(need, g.topY + (N(g:GetHeight()) or 0)) end
 		end
-		if need + 6 > (N(pg.baseH) or 0) or pg == st.winSec then
+		if need + 6 > (N(pg.baseH) or 0) or pg == st.winSec or pg == st.drive then
 			if need > 0 then pg.baseH = need + 6 end
 		end
 	end

@@ -740,7 +740,7 @@ end
 -- Facts from the earnings log (nothing new is recorded for them)
 ---------------------------------------------------------------------------
 
-local index, indexNR, indexNT, indexLR, indexLT = nil, nil, nil, nil, nil
+local index, indexNR, indexNT, indexLR, indexLT, indexRS = nil, nil, nil, nil, nil, nil
 local EMPTY_LIST = {}
 
 -- [key] = { name, times = { sorted }, last, place }, from the log's rides and the crew's rides
@@ -751,10 +751,14 @@ local function logIndex()
 	local team = type(l.team) == "table" and l.team or EMPTY_LIST
 	local nr, nt = #rides, #team
 	local lr, lt = rides[nr], team[nt]
-	if index and nr == indexNR and nt == indexNT and lr == indexLR and lt == indexLT then return index end
+	local reset = type(l.earningsReset) == "table" and l.earningsReset or nil
+	local rs = reset and (tostring(reset.at or "") .. ":" .. tostring(reset.ridesN or "") .. ":" .. tostring(reset.teamN or "")) or ""
+	if index and nr == indexNR and nt == indexNT and lr == indexLR and lt == indexLT and rs == indexRS then return index end
+	local rn = reset and tonumber(reset.ridesN) or nil
+	local rat = reset and tonumber(reset.at) or nil
 	local idx = {}
 	for _, list in ipairs({ rides, team }) do
-		for _, line in ipairs(list) do
+		for lineIdx, line in ipairs(list) do
 			local at, copper, name, dest, _, price = tostring(line):match("^([^,]*),([^,]*),([^,]*),([^,]*),?([^,]*),?([^,]*)")
 			local k = name and name ~= "" and W.Key(name)
 			at = tonumber(at)
@@ -768,6 +772,11 @@ local function logIndex()
 				-- (playtest) tips come from the logged payments: gold paid minus the price (own payments only: a
 				-- crew line has no price), nothing new is saved
 				price, copper = tonumber(price), tonumber(copper)
+				local preReset = false
+				if list == rides and reset then
+					if rn ~= nil then preReset = lineIdx <= rn elseif rat ~= nil then preReset = at <= rat end
+				end
+				if preReset then price, copper = nil, 0 end
 				local tip = nil
 				if list == rides and price and price > 0 and copper then
 					-- payments this close together are one ride (a tip may come in a second trade, a fare in two): its tip is
@@ -788,7 +797,7 @@ local function logIndex()
 		end
 	end
 	for _, e in pairs(idx) do table.sort(e.times) end
-	index, indexNR, indexNT, indexLR, indexLT = idx, nr, nt, lr, lt
+	index, indexNR, indexNT, indexLR, indexLT, indexRS = idx, nr, nt, lr, lt, rs
 	return idx
 end
 

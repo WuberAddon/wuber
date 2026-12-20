@@ -5004,6 +5004,14 @@ L["Take a ride during WUBER HOUR."] = "Toma un viaje durante WUBER HOUR."
 L["WUBER HOUR Driver"] = "Conductor WUBER HOUR"
 L["Complete a summon during WUBER HOUR while opted in."] = "Completa una invocación durante WUBER HOUR estando inscrito."
 
+-- (2.9.2) Reset my earnings
+L["Reset my earnings"] = "Restablecer ganancias"
+L["reset earnings gold money copper tips zero clear stats log"] = "restablecer reiniciar ganancias oro dinero cobre propinas cero borrar estadísticas registro"
+L["Set your Wuber earnings back to 0? Your settings, badges, titles and trip count stay."] = "¿Poner tus ganancias de Wuber a 0? Tus ajustes, insignias, títulos y viajes se conservan."
+L["Sets your Wuber earnings totals back to 0. Your settings, badges, titles and trip count stay."] = "Pone tus totales de ganancias de Wuber a 0. Tus ajustes, insignias, títulos y viajes se conservan."
+L["Closes without changing anything."] = "Cierra sin cambiar nada."
+L["Earnings reset to 0."] = "Ganancias puestas a 0."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Ábrelo desde su icono junto al reloj, marca este personaje y escribe /reload."

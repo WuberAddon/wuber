@@ -14,7 +14,7 @@
 --   toast
 -- Uses: (none)
 -- Later: (none)
--- Events: listens Listen DRIVE_MODE (2.3: fires PAGE); fires SETTINGS, PAGE; the built tab `ui` (old line 52) is owned by UI.Driver.Console;
+-- Events: listens Listen DRIVE_MODE (2.3: fires PAGE), Listen DRIVE_EARNINGS_RESET; fires SETTINGS, PAGE; the built tab `ui` (old line 52) is owned by UI.Driver.Console;
 --   read here as D.ui
 -- Standalone: no
 -- Test: tests/ui/driver/state_test.lua
@@ -1025,6 +1025,31 @@ W.Listen("SETTINGS", function(key)
 end)
 W.Listen("DRIVE_LOG", function()
 	D.CheckPraise()
+end)
+W.Listen("DRIVE_EARNINGS_RESET", function()
+	if type(D.lastShift) == "table" then
+		D.lastShift.copper = 0
+		D.lastShift.tips = 0
+		D.lastShift.crewCopper = 0
+		D.lastShift.bestCopper = 0
+		D.lastShift.bestHour = nil
+		D.lastShift.bestNight = false
+		if type(D.lastShift.cut) == "table" then
+			D.lastShift.cut.text = nil
+			if type(D.lastShift.cut.rows) == "table" then
+				for _, r in ipairs(D.lastShift.cut.rows) do
+					if type(r) == "table" then r.share = 0 end
+				end
+			end
+		end
+	end
+	if type(D.lastHelperShift) == "table" then
+		D.lastHelperShift.share = 0
+	end
+	if type(stayState.tenDone) == "table" then
+		stayState.tenDone.copper = 0
+	end
+	if type(D.RefreshNow) == "function" then D.RefreshNow() elseif type(D.Refresh) == "function" then D.Refresh(true) end
 end)
 
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
