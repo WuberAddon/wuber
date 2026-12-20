@@ -63,14 +63,17 @@ local function readTga(rel)
 	return img
 end
 
--- r, g, b, a (0..1) of a texture file at u, v (0..1, v down); nil for a file that is not Wuber's own media
-local function texel(path, u, v)
+-- r, g, b, a (0..1) of a texture file at u, v (0..1, v down); nil for a file that is not Wuber's own media.
+-- wrap: the texture repeats (a "REPEAT" layer whose window runs past 1 or below 0 wraps round, as the game draws it);
+-- else a point outside 0..1 takes the edge texel (clamped)
+local function texel(path, u, v, wrap)
 	local p = path:gsub("\\", "/")
 	local i = p:lower():find("addons/wuber/", 1, true)
 	if not i then return nil end
 	local rel = "Wuber/" .. p:sub(i + 13)
 	local img = readTga(rel) or readTga(rel .. ".tga")
 	if not img then return nil end
+	if wrap then u, v = u % 1, v % 1 end
 	local x = math.max(0, math.min(img.w - 1, math.floor(u * img.w)))
 	local y = math.max(0, math.min(img.h - 1, math.floor(v * img.h)))
 	if not img.top then y = img.h - 1 - y end
@@ -78,6 +81,33 @@ local function texel(path, u, v)
 	local b, g, r, a = img.px:byte(o, o + 3)
 	if img.bytes == 3 then a = 255 end
 	return r / 255, g / 255, b / 255, (a or 255) / 255
+end
+
+-- (2.9.1) a drifting Glass layer (FX.Living.Motion 12d, tex.wuberGlass) moves under the words all the time, so its
+-- worst moment counts, not the one the test happens to see: the brightest texel of the file for a layer that adds
+-- or lays light over the screen (ADD, BLEND), the darkest for one that darkens it (MOD). Every third texel each way.
+local worstCache = {}
+local function worstTexel(path, blend)
+	local key = path .. "|" .. tostring(blend)
+	if worstCache[key] ~= nil then return unpack(worstCache[key]) end
+	local p = path:gsub("\\", "/")
+	local i = p:lower():find("addons/wuber/", 1, true)
+	local img = i and (readTga("Wuber/" .. p:sub(i + 13)) or readTga("Wuber/" .. p:sub(i + 13) .. ".tga"))
+	if not img then worstCache[key] = { nil } return nil end
+	local dark = blend == "MOD"
+	local best, br, bg, bb, ba
+	for y = 0, img.h - 1, 3 do
+		for x = 0, img.w - 1, 3 do
+			local o = (y * img.w + x) * img.bytes + 1
+			local b, g, r, a = img.px:byte(o, o + 3)
+			if img.bytes == 3 then a = 255 end
+			local lc, af = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255, (a or 255) / 255
+			local k = dark and af * (1 - lc) or af * lc
+			if not best or k > best then best, br, bg, bb, ba = k, r, g, b, a or 255 end
+		end
+	end
+	worstCache[key] = { br / 255, bg / 255, bb / 255, ba / 255 }
+	return br / 255, bg / 255, bb / 255, ba / 255
 end
 
 ---------------------------------------------------------------------------
@@ -163,7 +193,12 @@ local function sample(tx, x, y)
 		else
 			u, v = co[1] + (co[2] - co[1]) * fu, co[3] + (co[4] - co[3]) * fv
 		end
-		local tr, tg, tb, ta = texel(s.texture, u, v)
+		local tr, tg, tb, ta
+		if tx.obj.wuberGlass then
+			tr, tg, tb, ta = worstTexel(s.texture, s.blend)
+		else
+			tr, tg, tb, ta = texel(s.texture, u, v, tx.obj.wuberWrap == "REPEAT")
+		end
 		if not tr then return nil end
 		cr, cg, cb, ca = tr, tg, tb, ta
 	end
@@ -325,6 +360,90 @@ test("living contrast: every text on Ride (tip card, zone pill), Drive and Setti
 		end
 	end
 	eq(#bad, 0, #bad .. " texts under " .. MIN .. ":1 -- " .. table.concat(bad, "; ", 1, math.min(#bad, 40)))
+	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+	T.clean(w)
+end)
+
+-- (2.9.1) Glass: at 0 and at 40 percent (the slider's two ends) every text on Ride, Drive and Settings keeps 4.5:1 in
+-- every living skin, its card's fill now see-through over the skin's drifting backdrop (composited above: each
+-- texture's colour alpha mixes it into what is under it, a REPEAT layer's window wrapping round). The default look
+-- keeps its cards solid whatever the setting.
+local LIVING = {}
+for _, id in ipairs(LOOKS) do if id ~= "classic" then LIVING[#LIVING + 1] = id end end
+
+-- the vertex alpha of a glass card fill now shown in the window (the first one found), or nil
+local function glassAlpha(client, W)
+	for _, obj in ipairs(client.widgets) do
+		local s = S[obj]
+		if s.otype == "Texture" and shown(obj) and type(s.vertex) == "table" and type(s.texture) == "string" and s.texture:find("rounded$") then
+			local owner = s.parent
+			if owner and owner.bg and owner.bg.glass and owner.bg.parts and owner.bg.parts.M == obj then return tonumber(s.vertex[4]) or 1, owner end
+		end
+	end
+	return nil
+end
+
+test("living contrast: Glass 0 and 40 percent keep every text on Ride, Drive and Settings at 4.5:1, every living skin", function()
+	local W, w, c = open()
+	local client = S[c.env.UIParent].client
+	local win = W.UI.state.win
+	local bad, counted = {}, { n = 0, seen = {} }
+	eq(#LIVING, 9, "nine living skins")
+	for _, glass in ipairs({ 0, 40 }) do
+		W.db.glass = glass
+		for _, id in ipairs(LIVING) do
+			W.Theme.SetTheme(id)
+			w:advance(0.5)
+			eq(W.Theme.GlassPercent(), glass, id .. ": Glass " .. glass)
+			local art = win.wuberPhoneArt
+			ok(art ~= nil, id .. ": the phone art is made")
+			local gf = art and art.glassFrame
+			if glass > 0 then
+				ok(gf ~= nil and gf:IsShown(), id .. ": the drifting backdrop is painted behind the pages at Glass " .. glass)
+				if gf then
+					ok(gf:GetFrameLevel() < W.UI.state.win:GetFrameLevel() + 1, id .. ": the backdrop is under every page")
+					local layers = 0
+					for _, lt in ipairs(art.glassLayers) do if lt:IsShown() and lt.wuberWrap == "REPEAT" then layers = layers + 1 end end
+					eq(layers, 3, id .. ": the skin's three repeating material layers drift on the backdrop")
+				end
+			else
+				ok(not (gf and gf:IsShown()), id .. ": no backdrop at Glass 0")
+			end
+			for _, sc in ipairs(SCREENS) do
+				pcall(sc[2], W)
+				w:advance(1)
+				measure(client, win, id .. "@" .. glass .. "/" .. sc[1], bad, counted)
+				if sc[1] == "Ride" then
+					local a, owner = glassAlpha(client, W)
+					ok(a ~= nil, id .. "@" .. glass .. ": a glass card on Ride")
+					if a then
+						local _, _, _, base = W.Theme.RGB(owner.bg.colour, owner.bg.alpha)
+						local want = (tonumber(base) or 1) * (1 - glass / 100)
+						ok(math.abs(a - want) < 0.01, id .. "@" .. glass .. ": the card's fill alpha carries the Glass (" .. a .. ", want " .. want .. ")")
+						eq(owner:GetAlpha(), 1, id .. "@" .. glass .. ": the card itself is never faded (its words stay whole)")
+					end
+				end
+				if sc[3] then pcall(sc[3], W) w:advance(0.5) end
+			end
+		end
+	end
+	for _, glass in ipairs({ 0, 40 }) do
+		for _, id in ipairs(LIVING) do
+			for _, sc in ipairs(SCREENS) do
+				local key = id .. "@" .. glass .. "/" .. sc[1]
+				ok((counted.seen[key] or 0) >= 5, key .. ": texts measured (" .. tostring(counted.seen[key]) .. ")")
+			end
+		end
+	end
+	eq(#bad, 0, #bad .. " texts under " .. MIN .. ":1 -- " .. table.concat(bad, "; ", 1, math.min(#bad, 40)))
+	-- the default look: the setting is kept, but nothing is see-through and no backdrop is drawn
+	W.db.glass = 40
+	W.Theme.SetTheme("classic")
+	w:advance(0.5)
+	eq(W.Theme.GlassPercent(), 0, "classic: Glass has no effect")
+	eq(W.Theme.glassK, 1, "classic: card fills stay solid")
+	local art = win.wuberPhoneArt
+	ok(not (art and art.glassFrame and art.glassFrame:IsShown()), "classic: no drifting backdrop")
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)
 end)

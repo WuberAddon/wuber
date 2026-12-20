@@ -8,7 +8,8 @@
 --   T.SetFont, T.LEADING, T.Spacing, T.WorldText, T.OwnFont, T.MeasureText, T.TextWidth,
 --   T.FIT, T.fitFails, T.GameWidth, T.FitWidth, T.Box, T.Reserve, T.ReservePending, T.FitReport, T.Fit, T.Lines, T.Text, T.ATLAS, T.SetIcon, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha,
 --   T.NineSlice, T.Rounded, Pill3:SetColor, Pill3:SetHeight, Pill3:SetShown, T.PillFill, T.Card, T.CORNER,
---   T.SHARE_SHORT, T.SHARE_TALL, T.ScreenSize, T.Roomy, T.ScreenShare ((2.6.5) the share of a small game window a big piece may take)
+--   T.SHARE_SHORT, T.SHARE_TALL, T.ScreenSize, T.Roomy, T.ScreenShare ((2.6.5) the share of a small game window a big piece may take),
+--   T.GLASS_MAX, T.GLASS_DEFAULT, T.glassK, T.IsLiving, T.GlassSetting, T.GlassPercent, T.Glass, T.RefreshGlass ((2.9.1) Glass: see-through card fills under a living skin)
 -- Internals: hex, MISSING, method, drawn, Mod.FONT_W (the width table), Mod.ACCENT_W
 -- Uses: (none)
 -- Later: (none)
@@ -1351,6 +1352,8 @@ local Slice = {}
 Slice.__index = Slice
 function Slice:SetColor(c, alpha)
 	local r, g, b, a = T.RGB(c, alpha)
+	-- (2.9.1) a card's fill marked glass (T.Glass) lets this much of a living skin's backdrop through; its words never fade
+	if self.glass then a = (tonumber(a) or 1) * (T.glassK or 1) end
 	for _, t in pairs(self.parts) do t:SetVertexColor(r, g, b, a) end
 	self.colour, self.alpha = c, alpha
 end
@@ -1507,6 +1510,9 @@ function T.Card(parent, w, h, opts)
 	if opts.shadow ~= false then f.shadow = setmetatable({ parts = {} }, Slice) end
 	if opts.border then f.border = setmetatable({ parts = {} }, Slice) end
 	f.bg = T.Rounded(f, opts.colour or "card", T.CORNER.radius, "BACKGROUND", -4)
+	-- (2.9.1) Glass: the fill only (never the card's alpha, so its words stay whole); opts.solid = true for a toast, a
+	-- tip or a modal sheet, which always stay solid
+	if not opts.solid and type(T.Glass) == "function" then T.Glass(f.bg) end
 	-- (2.9.0) a card given a fixed night colour (the tip card, toasts, the Drive page's "What you need") keeps it in a
 	-- dark look; in a light look it takes the look's card colour, since its words follow the look (dark ink on a night
 	-- fill was unreadable in Daylight)
@@ -1929,8 +1935,10 @@ function T.ApplyTheme(id, force)
 	T.C.helperRed = T.C.red
 	T.C.helperAmber = T.C.amber
 	T.C.helperGreen = T.C.helperGreen or hex("33E07A")
+	T.glassK = 1 - T.GlassPercent(id) / 100
 	for s in pairs(allSlices) do
-		if type(s.colour) == "string" and T.C[s.colour] then pcall(s.SetColor, s, s.colour, s.alpha) end
+		if type(s.colour) == "string" and T.C[s.colour] then pcall(s.SetColor, s, s.colour, s.alpha)
+		elseif s.glass and s.colour ~= nil then pcall(s.SetColor, s, s.colour, s.alpha) end
 	end
 	for p in pairs(allPills) do
 		if type(p.colour) == "string" and T.C[p.colour] then pcall(p.SetColor, p, p.colour, p.alpha) end
@@ -1950,6 +1958,52 @@ function T.ApplyTheme(id, force)
 	for _, e in ipairs(inOrder(allBackdrops)) do paintBackdrop(e[2]) end
 	for _, e in ipairs(inOrder(allRepaint)) do pcall(e[2], e[1]) end
 	return id
+end
+
+-- (2.9.1) Glass (Settings > This window, only while a living skin is on): 0 to 40 percent of a living skin's drifting
+-- backdrop shows through the cards' and rows' fills (T.Card, T.RowGroup, T.FlatCard; never a toast, tip or modal sheet:
+-- opts.solid). Only the fill's colour alpha is multiplied (T.glassK), never a frame's alpha, so no word fades. The
+-- default look and the older themes always draw their cards solid (0 percent).
+T.GLASS_MAX, T.GLASS_DEFAULT = 40, 20
+T.glassK = 1
+-- a living skin of the registry (T.Skins) is id, or the look now
+function T.IsLiving(id)
+	id = id or T.activeTheme
+	local sk = T.Skins
+	if type(id) ~= "string" or type(sk) ~= "table" or type(sk.Get) ~= "function" then return false end
+	local ok, def = pcall(sk.Get, id)
+	return ok and type(def) == "table"
+end
+-- the saved Glass setting (0..40, whole), whatever the look
+function T.GlassSetting()
+	local db = W.db
+	local g = tonumber(type(db) == "table" and db.glass or nil) or T.GLASS_DEFAULT
+	if g ~= g then g = T.GLASS_DEFAULT end
+	g = math.floor(g + 0.5)
+	if g < 0 then g = 0 elseif g > T.GLASS_MAX then g = T.GLASS_MAX end
+	return g
+end
+-- the Glass that shows in look id (the look now): the setting under a living skin, else 0
+function T.GlassPercent(id)
+	if not T.IsLiving(id) then return 0 end
+	return T.GlassSetting()
+end
+-- mark a fill slice as glass (it is painted again at once); returns it
+function T.Glass(slice)
+	if type(slice) ~= "table" then return slice end
+	slice.glass = true
+	if slice.colour ~= nil and type(slice.SetColor) == "function" then pcall(slice.SetColor, slice, slice.colour, slice.alpha) end
+	return slice
+end
+-- after the Glass setting changed: every glass fill painted again (nothing else); returns the new multiplier
+function T.RefreshGlass()
+	local k = 1 - T.GlassPercent() / 100
+	if k == T.glassK then return k end
+	T.glassK = k
+	for s in pairs(allSlices) do
+		if s.glass and s.colour ~= nil then pcall(s.SetColor, s, s.colour, s.alpha) end
+	end
+	return k
 end
 
 local LIGHT_THEMES = { daylight = true, parchment = true, rose = true, daylight_deluxe = true }

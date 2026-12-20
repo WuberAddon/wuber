@@ -262,7 +262,9 @@ end)
 local function buildFixture(W, env)
 	local TH = W.Theme
 	local up = env.UIParent
-	local card = TH.Card(up, 240, 110, { colour = "panel", radius = 16, border = "accent", shadow = true })
+	-- (2.9.1) solid: the Big Moments play only on the showcase's own cards, which stay solid whatever the Glass
+	-- (UI.ThemePicker's test frame: T.Card { solid = true }); a see-through page card never hosts one
+	local card = TH.Card(up, 240, 110, { colour = "panel", radius = 16, border = "accent", shadow = true, solid = true })
 	card:SetPoint("CENTER", up, "CENTER", 0, 0)
 	card:SetFrameStrata("DIALOG")
 	card:SetFrameLevel(50)
@@ -531,7 +533,8 @@ test("LivingReadability.ParticleLayer: an attached particle layer, ambient and b
 	local TH = W.Theme
 	local client = clientOf(env)
 	local bad, seen, compared = {}, {}, 0
-	local card = TH.Card(env.UIParent, 260, 120, { colour = "panel", radius = 16, border = "accent", shadow = true })
+	-- (2.9.1) solid: a particle layer is attached only on the showcase's stage, on its solid card (see buildFixture)
+	local card = TH.Card(env.UIParent, 260, 120, { colour = "panel", radius = 16, border = "accent", shadow = true, solid = true })
 	card:SetPoint("CENTER", env.UIParent, "CENTER", 0, 0)
 	card:SetFrameStrata("DIALOG")
 	card:SetFrameLevel(60)

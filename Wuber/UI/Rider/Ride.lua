@@ -690,7 +690,7 @@ local function buildFound(body)
 		.. W.L["The game only lets you put gold in a trade."])
 	-- (round 20, B7) a stranger's trade: the card is dimmed under the warning. A separate shaded card
 	-- that is Shown/Hidden on every tick (a texture's alpha set at build did not take in the client)
-	pc.dim = T.Card(pc, INNER, 216, { colour = { 0.06, 0.05, 0.14, 0.7 }, radius = 20, shadow = false })
+	pc.dim = T.Card(pc, INNER, 216, { colour = { 0.06, 0.05, 0.14, 0.7 }, radius = 20, shadow = false, solid = true })
 	pc.dim:SetAllPoints(pc)
 	pc.dim:SetFrameLevel(pc:GetFrameLevel() + 30)
 	pc.dim:Hide()
