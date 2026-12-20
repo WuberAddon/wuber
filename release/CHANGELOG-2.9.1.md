@@ -18,6 +18,7 @@
 
 ## Performance and fixes
 - **Faster login:** Wuber now defers building the window interior, unshown tabs, theme definitions, and Living FX tables until you open Wuber or enable a Living Theme, cutting login memory use by about 70%.
+- **Cleaner window edges:** The thin strips that stuck out of the sides of the Wuber window are gone.
 - **Request first-click polish:** Improved overlay alignment during window animations and screen or UI scale changes so **Request summon** works cleanly on the first click.
 
 More guides and details are on [wuber.io](https://wuber.io/) · [Get Wuber on CurseForge](https://www.curseforge.com/wow/addons/wuber)

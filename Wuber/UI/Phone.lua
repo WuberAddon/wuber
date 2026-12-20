@@ -313,6 +313,7 @@ local function sideKey(ph, side, y, len)
 		k:SetPoint("TOPLEFT", ph, "TOPRIGHT", -1.5, -y)
 		k:SetTexCoord(1, 0, 0, 1)
 	end
+	k:Hide() -- (2.9.1) the side keys stay built but never show: they read as stray strips beside the window
 	return k
 end
 
