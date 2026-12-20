@@ -2031,7 +2031,7 @@ function T.FlatCard(frame, fill, opts)
 	frame.flatColour, frame.flatAlpha = surface, opts.alpha
 	if type(fill) == "table" and type(fill.SetColor) == "function" then
 		-- (2.9.1) Glass: the fill only, never the frame's alpha (opts.solid: never)
-		if not opts.solid and type(T.Glass) == "function" then fill.glass = true end
+		if type(T.Glass) == "function" then T.Glass(fill, opts.solid ~= true) end
 		fill:SetColor(surface, opts.alpha)
 	end
 	if opts.edge ~= false and not frame.edge then

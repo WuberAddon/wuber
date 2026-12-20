@@ -9,7 +9,7 @@
 --   T.FIT, T.fitFails, T.GameWidth, T.FitWidth, T.Box, T.Reserve, T.ReservePending, T.FitReport, T.Fit, T.Lines, T.Text, T.ATLAS, T.SetIcon, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha,
 --   T.NineSlice, T.Rounded, Pill3:SetColor, Pill3:SetHeight, Pill3:SetShown, T.PillFill, T.Card, T.CORNER,
 --   T.SHARE_SHORT, T.SHARE_TALL, T.ScreenSize, T.Roomy, T.ScreenShare ((2.6.5) the share of a small game window a big piece may take),
---   T.GLASS_MAX, T.GLASS_DEFAULT, T.glassK, T.IsLiving, T.GlassSetting, T.GlassPercent, T.Glass, T.RefreshGlass ((2.9.1) Glass: see-through card fills under a living skin)
+--   T.GLASS_MAX, T.GLASS_DEFAULT, T.glassK, T.IsLiving, T.GlassSetting, T.GlassPercent, T.Glass, T.RefreshGlass, T.SetGlass ((2.9.1) Glass: see-through card fills under a living skin)
 -- Internals: hex, MISSING, method, drawn, Mod.FONT_W (the width table), Mod.ACCENT_W
 -- Uses: (none)
 -- Later: (none)
@@ -1998,10 +1998,14 @@ function T.GlassPercent(id)
 	if not T.IsLiving(id) then return 0 end
 	return T.GlassSetting()
 end
--- mark a fill slice as glass (it is painted again at once); returns it
-function T.Glass(slice)
+-- mark a fill slice as glass (or solid when on == false); it is painted again at once; returns it
+function T.Glass(slice, on)
 	if type(slice) ~= "table" then return slice end
-	slice.glass = true
+	if on == false then
+		slice.glass = nil
+	else
+		slice.glass = true
+	end
 	if slice.colour ~= nil and type(slice.SetColor) == "function" then pcall(slice.SetColor, slice, slice.colour, slice.alpha) end
 	return slice
 end
@@ -2014,6 +2018,18 @@ function T.RefreshGlass()
 		if s.glass and s.colour ~= nil then pcall(s.SetColor, s, s.colour, s.alpha) end
 	end
 	return k
+end
+-- set the saved Glass percent (0..40, default 20), repaint glass slices, and notify listeners
+function T.SetGlass(pct)
+	pct = tonumber(pct)
+	if pct == nil or pct ~= pct then pct = T.GLASS_DEFAULT end
+	pct = math.floor(pct + 0.5)
+	if pct < 0 then pct = 0 elseif pct > T.GLASS_MAX then pct = T.GLASS_MAX end
+	local db = W.db
+	if type(db) == "table" then db.glass = pct end
+	T.RefreshGlass()
+	if W.Fire then W.Fire("SETTINGS", "glass") end
+	return pct
 end
 
 local LIGHT_THEMES = { daylight = true, parchment = true, rose = true, daylight_deluxe = true }

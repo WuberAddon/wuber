@@ -86,11 +86,12 @@ function X.install(L, W)
 	-- sweep is drawn in the skin.
 	if setBase and type(setBase.run) == "function" and type(TP) == "table" and type(W.Theme) == "table" and type(W.Theme.SetTheme) == "function" then
 		local reset2 = L.PhotoReset
-		local skinned = false
+		local savedTheme, savedGlass
 		L.PhotoReset = function(w, ...)
-			if skinned then
-				skinned = false
-				pcall(w.Theme.SetTheme, "classic")
+			if savedTheme ~= nil and type(w) == "table" and type(w.Theme) == "table" then
+				if type(w.Theme.SetTheme) == "function" then pcall(w.Theme.SetTheme, savedTheme) end
+				if savedGlass ~= nil and type(w.Theme.SetGlass) == "function" then pcall(w.Theme.SetGlass, savedGlass) end
+				savedTheme, savedGlass = nil, nil
 			end
 			if type(reset2) == "function" then return reset2(w, ...) end
 		end
@@ -101,8 +102,12 @@ function X.install(L, W)
 				if r ~= true then return r end
 				local okN, News = pcall(w.Mod, "UI.WhatsNew")
 				if okN and type(News) == "table" and type(News.Hide) == "function" then pcall(News.Hide) end
-				skinned = true
+				if savedTheme == nil then
+					savedTheme = type(w.Theme.ThemeId) == "function" and w.Theme.ThemeId() or "classic"
+					savedGlass = type(w.Theme.GlassSetting) == "function" and w.Theme.GlassSetting() or 20
+				end
 				w.Theme.SetTheme("arcane_plasma")
+				if type(w.Theme.SetGlass) == "function" then w.Theme.SetGlass(20) end
 				w.UI.OpenSettings("window")
 				local st = w.UI.settings
 				local sl = st and st.controls and st.controls.glass

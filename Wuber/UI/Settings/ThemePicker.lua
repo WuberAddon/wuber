@@ -1,7 +1,7 @@
 -- Module: UI.Settings.ThemePicker
 -- Purpose: Live animated Theme Picker (mini Ride-screen previews for every skin, particle intensity, Glass (2.9.1,
 --   living skins only), Reduce Motion, Colourblind-safe toggle) and the 20-second /wuber theme test showcase.
--- API: UI.ThemePicker (Build, BuildRow, RunTest, StopTest, IsTesting, Sync, SyncGlass)
+-- API: UI.ThemePicker (Build, BuildRow, RunTest, StopTest, IsTesting, Sync, SyncGlass, PreviewHost, GlassRow, GlassSlider)
 -- Internals: getSkinList, getSkinInfo, skinColors, startDriver, stopDriver, onDriverUpdate,
 --   buildMiniRide, paintPicker, startTest, stopTest, onTestUpdate
 -- Uses: UI.Settings.Rows, UI.Kit
@@ -391,6 +391,9 @@ local function paintPicker()
 		local on = reduceMotion()
 		if rm.on ~= on then rm:SetOn(on, true) end
 	end
+	if type(TP.SyncGlass) == "function" and TP.SyncGlass() and type(UI.LayoutSettings) == "function" then
+		pcall(UI.LayoutSettings)
+	end
 	if stillMode() then
 		stopDriver()
 	else
@@ -651,13 +654,17 @@ local function buildGlass(parent, y)
 	local r
 	r, y = rowFn(parent, y, label, nil, nil, "slider", nil, { tip = false })
 	local sl = T.Slider(r, INNER - 28, {
-		min = 0, max = 40, step = 5, value = glassValue(),
+		min = 0, max = 40, step = 1, value = glassValue(),
 		format = function(v) return ("%d%%"):format(tonumber(v) or 0) end,
 		onChange = function(v)
-			v = max(0, min(40, floor((tonumber(v) or 20) + 0.5)))
-			db().glass = v
-			if type(T.RefreshGlass) == "function" then T.RefreshGlass() end
-			if W.Fire then W.Fire("SETTINGS", "glass") end
+			if type(T.SetGlass) == "function" then
+				T.SetGlass(v)
+			else
+				v = max(0, min(40, floor((tonumber(v) or 20) + 0.5)))
+				db().glass = v
+				if type(T.RefreshGlass) == "function" then T.RefreshGlass() end
+				if W.Fire then W.Fire("SETTINGS", "glass") end
+			end
 		end,
 	})
 	sl.holder:SetPoint("LEFT", r.below, "LEFT", 0, 0)
@@ -1285,6 +1292,8 @@ TP.StopTest = stopTest
 function TP.IsTesting() return testRunning end
 -- the Living skins row's preview area (Settings > This window), or nil before Settings is built: the layout scene scrolls to it
 function TP.PreviewHost() return pickerHost end
+function TP.GlassRow() return pickerControls.glassRow end
+function TP.GlassSlider() return pickerControls.glass end
 
 -- Clean shutdown in combat
 W.On("PLAYER_REGEN_DISABLED", function()

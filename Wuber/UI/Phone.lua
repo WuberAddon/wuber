@@ -441,7 +441,11 @@ local function buildPhone(win)
 		local FXM = W.FX and W.FX.Motion
 		local skinned = FXM and type(FXM.PhoneSkin) == "function" and FXM.PhoneSkin(T.activeTheme) ~= nil
 		win.aura:SetShown(not skinned)
-		if ph.art or not FXM or type(FXM.AttachPhoneArt) ~= "function" then return end
+		if ph.art then
+			if type(ph.art.Refresh) == "function" then pcall(ph.art.Refresh, ph.art) end
+			return
+		end
+		if not FXM or type(FXM.AttachPhoneArt) ~= "function" then return end
 		if not skinned then return end
 		local okArt, art = pcall(FXM.AttachPhoneArt, win, ph)
 		if okArt then ph.art = art end
