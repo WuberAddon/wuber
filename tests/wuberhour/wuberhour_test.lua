@@ -1508,7 +1508,8 @@ test("wuberhour: /reload during active WUBER HOUR starts active with 0 spurious 
 	d2.W.UI.Toggle(true)
 	d2.W.UI.SelectTab("Drive")
 	r2.W.UI.Show("found")
-	w:advance(6)
+	-- Settle past r2's reload Q -> d2's random 1.5..7.0 s heardPing reply + 5 s BEACON_GAP (<= 12 s total)
+	T.settle(w)
 
 	eq(d2.W.WuberHourWindow(), "active", "d2 starts in active window after /reload")
 	eq(d2.W.Drive.WuberHourActive(), true, "d2 WuberHourActive true immediately after /reload")
