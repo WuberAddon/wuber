@@ -13,7 +13,7 @@ W.Module("Theme.Skins.MidnightNeon", { "Theme.Tokens", "Theme.Skins.Registry" })
 
 local S = W.Theme and W.Theme.Skins
 if type(S) == "table" and type(S.PENDING) == "table" then
-	S.PENDING[#S.PENDING + 1] = {
+	S.PENDING[#S.PENDING + 1] = { id = "midnight_neon", build = function() return {
 	id = "midnight_neon",
 	name = "Midnight Neon",
 	desc = "Midnight navy with electric cyan sparks.",
@@ -79,5 +79,5 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 		glow = "F0E442",
 		particle = "56B4E9",
 	},
-}
+} end }
 end

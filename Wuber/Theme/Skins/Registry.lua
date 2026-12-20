@@ -155,6 +155,17 @@ function S.Register(def, lazy)
 	return entry
 end
 
+local function resolvePending(item)
+	if type(item) ~= "table" then return nil end
+	if type(item.build) == "function" then
+		local ok, def = pcall(item.build)
+		item.build = nil
+		item.built = true
+		return ok and type(def) == "table" and def or nil
+	end
+	return item
+end
+
 -- (2.9.0) Every skin at once: only for the lists (the theme picker, /wuber theme). A login on any look builds no
 -- skin it does not show: the nine palettes cost about 80 KB, so each is built on its first use (ensure, below).
 function S.Flush()
@@ -162,15 +173,18 @@ function S.Flush()
 	if not pending or #pending == 0 then return end
 	S.PENDING = {}
 	for i = 1, #pending do
-		local def = pending[i]
-		if type(def) == "table" and type(def.id) == "string" and type(def.hex) == "table" then
-			if S.MAP[def.id] and S.MAP[def.id].hex == def.hex then -- built early by ensure: now in its place in the list
-				if not listed[def.id] then
-					S.ORDER[#S.ORDER + 1] = def.id
-					listed[def.id] = true
+		local item = pending[i]
+		if type(item) == "table" and type(item.id) == "string" then
+			if S.MAP[item.id] and (type(item.build) == "function" or item.built or S.MAP[item.id].hex == item.hex) then -- built early by ensure: now in its place in the list
+				if not listed[item.id] then
+					S.ORDER[#S.ORDER + 1] = item.id
+					listed[item.id] = true
 				end
 			else
-				S.Register(def)
+				local def = resolvePending(item)
+				if def and type(def.id) == "string" and type(def.hex) == "table" then
+					S.Register(def)
+				end
 			end
 		end
 	end
@@ -183,8 +197,11 @@ local function ensure(id)
 	if e then return e end
 	local pending = S.PENDING
 	for i = 1, #pending do
-		local def = pending[i]
-		if type(def) == "table" and def.id == id and type(def.hex) == "table" then return S.Register(def, true) end
+		local item = pending[i]
+		if type(item) == "table" and item.id == id then
+			local def = resolvePending(item)
+			if def and type(def.hex) == "table" then return S.Register(def, true) end
+		end
 	end
 	return nil
 end

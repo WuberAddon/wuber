@@ -85,24 +85,22 @@ local CELL = {
 }
 M.CELL = CELL
 
--- Precomputed UV rects for 4x4 particle sheet (small 2px inset avoids neighbor bleed at scale 0.64/1.15)
-local SHEET_UV = {}
+-- Lazy UV rects for 4x4 particle sheet (small 2px inset avoids neighbor bleed at scale 0.64/1.15; built on first use)
 local floor, sin, cos, exp, abs, min, max, pi = math.floor, math.sin, math.cos, math.exp, math.abs, math.min, math.max, math.pi
 local format, tostring, pcall, type = string.format, tostring, pcall, type
 local twoPi = pi * 2
 
-do
-	local pad = 2 / 256
-	for idx = 0, 15 do
+local SHEET_UV = setmetatable({}, {
+	__index = function(t, idx)
+		if type(idx) ~= "number" or idx < 0 or idx > 15 then return nil end
+		local pad = 2 / 256
 		local col = idx % 4
 		local row = floor(idx / 4)
-		local l = col * 0.25 + pad
-		local r = (col + 1) * 0.25 - pad
-		local t = row * 0.25 + pad
-		local b = (row + 1) * 0.25 - pad
-		SHEET_UV[idx] = { l, r, t, b }
-	end
-end
+		local uv = { col * 0.25 + pad, (col + 1) * 0.25 - pad, row * 0.25 + pad, (row + 1) * 0.25 - pad }
+		t[idx] = uv
+		return uv
+	end,
+})
 
 function M.CellCoords(idx)
 	local uv = SHEET_UV[idx] or SHEET_UV[0]
@@ -1933,23 +1931,28 @@ end
 -- 9. Panel material renderer (all 8 living skins, zero-GC per-frame)
 ---------------------------------------------------------------------------
 
-local MATERIAL_PRESETS = {
-	arcane_plasma   = { tex = TEX.matArcane,   mode = "swirl",        alpha = 0.72, speed = 1.0, blend = "BLEND" },
-	arcane          = { tex = TEX.matArcane,   mode = "swirl",        alpha = 0.72, speed = 1.0, blend = "BLEND" },
-	fel_fire        = { tex = TEX.matFel,      mode = "flame_lick",   alpha = 0.78, speed = 1.0, blend = "BLEND" },
-	fel             = { tex = TEX.matFel,      mode = "flame_lick",   alpha = 0.78, speed = 1.0, blend = "BLEND" },
-	liquid_gold     = { tex = TEX.matGold,     mode = "slosh",        alpha = 0.80, speed = 1.0, blend = "BLEND" },
-	gold            = { tex = TEX.matGold,     mode = "slosh",        alpha = 0.80, speed = 1.0, blend = "BLEND" },
-	molten          = { tex = TEX.matMolten,   mode = "lava_pulse",   alpha = 0.82, speed = 1.0, blend = "BLEND" },
-	frost           = { tex = TEX.matFrost,    mode = "frost_creep",  alpha = 0.76, speed = 1.0, blend = "BLEND" },
-	shadow          = { tex = TEX.matShadow,   mode = "smoke_drift",  alpha = 0.78, speed = 1.0, blend = "BLEND" },
-	midnight_neon   = { tex = TEX.matNeon,     mode = "neon_flicker", alpha = 0.82, speed = 1.0, blend = "BLEND" },
-	neon            = { tex = TEX.matNeon,     mode = "neon_flicker", alpha = 0.82, speed = 1.0, blend = "BLEND" },
-	daylight_deluxe = { tex = TEX.matDaylight, mode = "sun_sweep",    alpha = 0.72, speed = 1.0, blend = "BLEND" },
-	daylight        = { tex = TEX.matDaylight, mode = "sun_sweep",    alpha = 0.72, speed = 1.0, blend = "BLEND" },
-	colorblind_safe = { tex = TEX.matColorblind, mode = "swirl",      alpha = 0.52, speed = 0.7, blend = "BLEND" },
-	shapes          = { tex = TEX.matColorblind, mode = "swirl",      alpha = 0.52, speed = 0.7, blend = "BLEND" },
-}
+local MATERIAL_PRESETS = nil
+local function ensureMaterialPresets()
+	if MATERIAL_PRESETS then return MATERIAL_PRESETS end
+	MATERIAL_PRESETS = {
+		arcane_plasma   = { tex = TEX.matArcane,   mode = "swirl",        alpha = 0.72, speed = 1.0, blend = "BLEND" },
+		arcane          = { tex = TEX.matArcane,   mode = "swirl",        alpha = 0.72, speed = 1.0, blend = "BLEND" },
+		fel_fire        = { tex = TEX.matFel,      mode = "flame_lick",   alpha = 0.78, speed = 1.0, blend = "BLEND" },
+		fel             = { tex = TEX.matFel,      mode = "flame_lick",   alpha = 0.78, speed = 1.0, blend = "BLEND" },
+		liquid_gold     = { tex = TEX.matGold,     mode = "slosh",        alpha = 0.80, speed = 1.0, blend = "BLEND" },
+		gold            = { tex = TEX.matGold,     mode = "slosh",        alpha = 0.80, speed = 1.0, blend = "BLEND" },
+		molten          = { tex = TEX.matMolten,   mode = "lava_pulse",   alpha = 0.82, speed = 1.0, blend = "BLEND" },
+		frost           = { tex = TEX.matFrost,    mode = "frost_creep",  alpha = 0.76, speed = 1.0, blend = "BLEND" },
+		shadow          = { tex = TEX.matShadow,   mode = "smoke_drift",  alpha = 0.78, speed = 1.0, blend = "BLEND" },
+		midnight_neon   = { tex = TEX.matNeon,     mode = "neon_flicker", alpha = 0.82, speed = 1.0, blend = "BLEND" },
+		neon            = { tex = TEX.matNeon,     mode = "neon_flicker", alpha = 0.82, speed = 1.0, blend = "BLEND" },
+		daylight_deluxe = { tex = TEX.matDaylight, mode = "sun_sweep",    alpha = 0.72, speed = 1.0, blend = "BLEND" },
+		daylight        = { tex = TEX.matDaylight, mode = "sun_sweep",    alpha = 0.72, speed = 1.0, blend = "BLEND" },
+		colorblind_safe = { tex = TEX.matColorblind, mode = "swirl",      alpha = 0.52, speed = 0.7, blend = "BLEND" },
+		shapes          = { tex = TEX.matColorblind, mode = "swirl",      alpha = 0.52, speed = 0.7, blend = "BLEND" },
+	}
+	return MATERIAL_PRESETS
+end
 M.MATERIAL_MODES = {
 	"swirl", "flame_lick", "slosh", "lava_pulse", "frost_creep", "smoke_drift", "neon_flicker", "sun_sweep",
 }
@@ -1972,7 +1975,8 @@ local function isLivingSkinId(id)
 		if ok and type(def) == "table" then return true end
 	end
 	local low = id:lower():gsub("%-", "_"):gsub("_cb$", "")
-	return MATERIAL_PRESETS[id] ~= nil or MATERIAL_PRESETS[low] ~= nil
+	local presets = ensureMaterialPresets()
+	return presets[id] ~= nil or presets[low] ~= nil
 end
 
 local function resolveMaterialPreset(skinId)
@@ -1980,10 +1984,11 @@ local function resolveMaterialPreset(skinId)
 	if not id or not isLivingSkinId(id) then
 		return nil, "swirl", 0.72, 1.0, "BLEND"
 	end
-	local preset = MATERIAL_PRESETS[id]
+	local presets = ensureMaterialPresets()
+	local preset = presets[id]
 	if not preset then
 		local low = id:lower():gsub("%-", "_"):gsub("_cb$", "")
-		preset = MATERIAL_PRESETS[low] or MATERIAL_PRESETS.arcane_plasma
+		preset = presets[low] or presets.arcane_plasma
 	end
 	local texPath = preset.tex
 	local mode = preset.mode
@@ -3906,6 +3911,7 @@ end
 ---------------------------------------------------------------------------
 
 function M.StopAll()
+	if activeCount == 0 and burstUsed == 0 and next(registry) == nil and not driverShown then return end
 	for i = 1, activeCount do
 		local h = activeList[i]
 		if h then
@@ -3963,6 +3969,7 @@ end
 local STILL_REBIND = { material = true, frame9 = true, flipbook = true, phoneart = true }
 
 function M.Refresh()
+	if activeCount == 0 and burstUsed == 0 and next(registry) == nil then return end
 	if blocked() then
 		M.StopAll()
 		-- (a skin picked while Reduce motion or particles Off is on: its art is bound and shown still, not left on

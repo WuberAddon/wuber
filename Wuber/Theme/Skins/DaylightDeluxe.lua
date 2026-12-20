@@ -13,7 +13,7 @@ W.Module("Theme.Skins.DaylightDeluxe", { "Theme.Tokens", "Theme.Skins.Registry" 
 
 local S = W.Theme and W.Theme.Skins
 if type(S) == "table" and type(S.PENDING) == "table" then
-	S.PENDING[#S.PENDING + 1] = {
+	S.PENDING[#S.PENDING + 1] = { id = "daylight_deluxe", build = function() return {
 	id = "daylight_deluxe",
 	name = "Daylight Deluxe",
 	desc = "Bright paper cards with soft sunlit dust.",
@@ -79,5 +79,5 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 		glow = "006BA8",
 		particle = "56B4E9",
 	},
-}
+} end }
 end

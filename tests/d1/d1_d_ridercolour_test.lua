@@ -32,6 +32,7 @@ local function world()
 	T.settle(w)
 	c.W.UI.Toggle(true)
 	w:advance(2)
+	local _ = c.W.UI.state.screens.done, c.W.UI.state.screens.found
 	return w, c
 end
 local function colourIs(c, fs, name)

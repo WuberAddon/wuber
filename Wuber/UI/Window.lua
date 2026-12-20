@@ -99,6 +99,52 @@ ui.screens = screens
 local SCREEN_RANK = { home = 1, confirm = 2, finding = 3, found = 4, done = 5, sorry = 5, thanks = 5 }
 local pages = {} -- (2.7.0) Ride pages a module made itself (UI.AddPage)
 
+local screenBuilders = {
+	home = function(ride) return HomeMod.buildHome(ride) end,
+	confirm = function(ride) return ConfirmMod.buildConfirm(ride) end,
+	finding = function(ride) return ConfirmMod.buildFinding(ride) end,
+	found = function(ride) return RideMod.buildFound(ride) end,
+	done = function(ride) return DoneMod.buildDone(ride) end,
+	sorry = function(ride) return DoneMod.buildSorry(ride) end,
+	thanks = function(ride) return DoneMod.buildThanks and DoneMod.buildThanks(ride) or nil end,
+	flightmap = function(ride)
+		if UI.FlightMap and UI.FlightMap.Build then UI.FlightMap.Build(ride) end
+		return rawget(screens, "flightmap")
+	end,
+}
+
+local function ensureScreen(name)
+	local s = rawget(screens, name)
+	if s then return s end
+	if not ui.winBuilt then return nil end
+	local fn = screenBuilders[name]
+	if not fn then return nil end
+	local ride = UI.GetTab("Ride")
+	if not ride then return nil end
+	local built = fn(ride)
+	if built then
+		screens[name] = built
+		if name == "home" and ui.pendingSearch then
+			local ps = ui.pendingSearch
+			ui.pendingSearch = nil
+			local e = built.search and built.search.edit
+			if e then
+				e:SetText(ps.text)
+				e:ClearFocus()
+				if built.search.Hint then built.search.Hint() end
+			end
+		end
+		if built.frame and ui.screen ~= name then built.frame:Hide() end
+	end
+	return rawget(screens, name)
+end
+
+local function isKnownScreen(name)
+	return rawget(screens, name) ~= nil or screenBuilders[name] ~= nil or pages[name] == true
+end
+
+setmetatable(screens, { __index = function(_, k) return ensureScreen(k) end })
+
 -- (2.6.5) height, width: read once for all the big pieces (T.ScreenSize)
 local function screenSize()
 	local T = W.Theme
@@ -610,6 +656,7 @@ end
 local function tabButton(name)
 	local b = CreateFrame("Button", nil, ui.tabbar)
 	b:SetSize(WIN_W / 3, HEAD.bar)
+	b:SetPoint("BOTTOMLEFT", ui.tabbar, "BOTTOMLEFT", 0, 0)
 	b:RegisterForClicks("LeftButtonUp")
 	b.tabName = name
 	b.glyph = T.Icon(b, TAB_GLYPH[name] or "circle", HEAD.glyph, "offText", "ARTWORK")
@@ -652,7 +699,7 @@ local function layoutTabs()
 end
 
 local function syncTabs()
-	if not ui.win then return end
+	if not (ui.win and ui.winBuilt) then return end
 	if ui.tab and not tabShown(ui.tab) then
 		UI.SelectTab("Ride")
 		return
@@ -739,7 +786,14 @@ function UI.CoverTab(on)
 end
 --[[run1a-cut]]function UI.TabsHidden() return ui.barHidden == true end
 
-local function addTabNow(name, buildFn)
+local function ensureTabBuilt(tab)
+	if not (tab and tab.build) then return end
+	local fn = tab.build
+	tab.build = nil
+	W.Safe("tab " .. tab.name, fn, tab.body)
+end
+
+local function addTabNow(name, buildFn, lazy)
 	for _, tab in ipairs(ui.tabs) do
 		if tab.name == name then return tab.body end
 	end
@@ -750,9 +804,9 @@ local function addTabNow(name, buildFn)
 	body:SetSize(WIN_W, KitMod.WinH() - HEAD.bar)
 	Try(body, "SetClipsChildren", true)
 	body:Hide()
-	local tab = { name = name, body = body, button = tabButton(name) }
+	local tab = { name = name, body = body, button = tabButton(name), build = lazy and buildFn or nil }
 	ui.tabs[#ui.tabs + 1] = tab
-	if buildFn then W.Safe("tab " .. name, buildFn, body) end
+	if buildFn and not lazy then W.Safe("tab " .. name, buildFn, body) end
 	layoutTabs()
 	return body
 end
@@ -761,19 +815,20 @@ end
 -- enter, update, leaveScreen }. UI.Show(name, arg) opens it and it stays until another page, a ride or a booking takes over.
 function UI.AddPage(name, page, rank)
 	name = S(name)
-	if not (name and type(page) == "table" and page.frame) or (screens[name] and not pages[name]) then return false end
-	screens[name], pages[name], SCREEN_RANK[name] = page, true, rank or 2
+	if not (name and type(page) == "table" and page.frame) or (rawget(screens, name) and not pages[name]) then return false end
+	screens[name] = page
+	pages[name], SCREEN_RANK[name] = true, rank or 2
 	return true
 end
 
--- AddTab(name, buildFn): a tab in the window's tab bar (at the bottom). buildFn(body) runs once, when the
--- window is built (at login), under W.Safe; body is 360 x 544 from the top of the screen (the primary
+-- AddTab(name, buildFn): a tab in the window's tab bar (at the bottom). buildFn(body) runs once, the first time
+-- the tab is shown, under W.Safe; body is 360 x 544 from the top of the screen (the primary
 -- pane: it stays 360 wide when the window unfolds) and is shown while its tab is selected.
--- Returns the body (nil until the window exists).
+-- Returns the body (nil until the window interior exists).
 function UI.AddTab(name, buildFn)
 	name = S(name)
 	if not name then return nil end
-	if ui.win then return addTabNow(name, buildFn) end
+	if ui.winBuilt then return addTabNow(name, buildFn, true) end
 	ui.pendingTabs[#ui.pendingTabs + 1] = { name = name, build = buildFn }
 	return nil
 end
@@ -785,12 +840,28 @@ function UI.GetTab(name)
 	return nil
 end
 
+local buildWindow
+
+function UI.EnsureTab(name)
+	name = S(name)
+	if not name then return nil end
+	if not ui.winBuilt then buildWindow() end
+	for _, tab in ipairs(ui.tabs) do
+		if tab.name == name then
+			ensureTabBuilt(tab)
+			return tab.body
+		end
+	end
+	return nil
+end
+
 -- The rider asked for another page: the card is put away (it must never stand in the way of one).
 local function dropThanks()
 	if type(W.Heard) == "table" and W.Heard.DropCard then call(W.Heard.DropCard) end
 end
 
 function UI.SelectTab(name)
+	if not ui.winBuilt then buildWindow() end
 	if not ui.win then return false end
 	local found = false
 	for _, tab in ipairs(ui.tabs) do
@@ -812,6 +883,7 @@ function UI.SelectTab(name)
 	syncBar()
 	for _, tab in ipairs(ui.tabs) do
 		if tab.name == name then
+			ensureTabBuilt(tab)
 			-- (design 2, N) a tab change swaps at once: nothing slides, nothing fades
 			if old ~= name then
 				A.Stop(tab.body)
@@ -856,7 +928,7 @@ local function wantedScreen()
 	if ui.manual == "confirm" and (ui.confirmKey or ui.placeName) then return "confirm" end
 	if pages[ui.manual] then return ui.manual end
 	-- (say thanks) a seller heard in chat summoned the rider: in Home's place only, so every ride, booking and page the rider opens comes first
-	if screens.thanks and type(W.Heard) == "table" and W.Heard.Card and call(W.Heard.Card) then return "thanks" end
+	if (rawget(screens, "thanks") or DoneMod.buildThanks) and type(W.Heard) == "table" and W.Heard.Card and call(W.Heard.Card) then return "thanks" end
 	return "home"
 end
 
@@ -864,7 +936,7 @@ local function goTo(name, arg, instant)
 	local new = screens[name]
 	if not new then return end
 	local oldName = ui.screen
-	local old = oldName and screens[oldName]
+	local old = oldName and rawget(screens, oldName)
 	if oldName == name then
 		if new.enter and arg ~= nil then W.Safe("screen", new.enter, arg) end
 		return
@@ -916,7 +988,7 @@ end
 -- Hides every screen but the current one (and puts the current one fully in place).
 function UI.HideOtherScreens()
 	-- (design 2, N) a page still travelling is put in its place first
-	local cur = ui.screen and screens[ui.screen]
+	local cur = ui.screen and rawget(screens, ui.screen)
 	if cur and cur.frame then A.StopPage(Try(cur.frame, "GetParent")) end
 	for n, sc in pairs(screens) do
 		if sc and sc.frame then
@@ -973,7 +1045,33 @@ local function maybeSimpleNote()
 	end
 end
 
-local function buildWindow()
+-- (design 1, K) the cog is never gold: white, and while Settings is open it wears the chosen look
+-- (the raised fill the open tab has), kept when the pointer leaves
+function UI.PaintGear(on)
+	local g = ui.gear
+	if not g then return end
+	g.glyph:SetVertexColor(T.RGB("white"))
+	g.chosen = on and true or false
+	g.bg:SetVertexColor(T.RGB(g.chosen and "raised" or "card"))
+	UI.HeadPush() -- (design 2, C) Settings is a pushed page: the cog steps aside while it shows
+	syncBar() -- (design 4, C) Settings over the ride page: the tab bar is back under it
+end
+
+-- (design 1, K) Wrapped has its own x: the window's x steps aside while it shows
+function UI.SyncClose()
+	local c = ui.close
+	if not c then return end
+	local WrappedMod = W.Mod("UI.Rider.Wrapped")
+	local up = type(WrappedMod) == "table" and type(WrappedMod.Shown) == "function" and WrappedMod.Shown() == true
+	if c:IsShown() == up then
+		c:SetShown(not up)
+		UI.HeadLayout()
+	end
+end
+
+local syncDriveTabMark
+
+local function createWindowShell()
 	if ui.win then return ui.win end
 	local win = CreateFrame("Frame", "WuberFrame", UIParent)
 	ui.win = win
@@ -1009,6 +1107,22 @@ local function buildWindow()
 			end
 			W.After(0, build)
 		end
+		if not ui.tabsWarmAsked then
+			ui.tabsWarmAsked = true
+			local tries = 0
+			local function warmDrive()
+				tries = tries + 1
+				if tries <= 20 and animating(win) then return W.After(0.1, warmDrive) end
+				for _, tab in ipairs(ui.tabs) do
+					if tab.name == "Drive" and tab.build then
+						ensureTabBuilt(tab)
+						break
+					end
+				end
+				W.After(0.05, function() ensureScreen("confirm") end)
+			end
+			W.After(0.05, warmDrive)
+		end
 		if ui.buildTrips then local fn = ui.buildTrips; ui.buildTrips = nil; fn() end
 		-- opening the app during a ride shows the ride, not a peek at Home
 		local rv = rideView and rideView()
@@ -1029,17 +1143,119 @@ local function buildWindow()
 	win:EnableMouse(true)
 	win.wuberNoTip = true -- the app's own background: its parts have tips
 	win:Hide()
+	if type(UISpecialFrames) == "table" and not W.GamepadUI() then -- (PST-01 B) the controller's menus would close it inside our code
+		local there = false
+		for _, n in ipairs(UISpecialFrames) do if n == "WuberFrame" then there = true end end
+		if not there then table.insert(UISpecialFrames, "WuberFrame") end
+	end
+	safeScript(win, "OnShow", function()
+		if not ui.winBuilt then buildWindow() end
+		-- (2.3.2 C1) the first-show text refresh used to be a HookScript, which this SetScript dropped
+		pcall(onShowRefresh)
+		pcall(syncTabs)
+		pcall(paintTabs) -- the lit tab at open, whatever changed while shut
+		if syncDriveTabMark then pcall(syncDriveTabMark) end
+		ui.dirty = true
+		UI.FlashMinimap(false)
+		-- the Fold: this page's width at once (no tween while the window zooms in)
+		if UI.Fold then W.Safe("fold", UI.Fold.Apply, true) end
+		pcall(syncBar, true) -- (design 4, C) the tab bar in its settled place at open: nothing travels
+		notePage()
+		W.Safe("simpleNote", maybeSimpleNote)
+	end)
+	safeScript(win, "OnHide", function()
+		if not ui.winBuilt then return end
+		A.StopPage() -- (design 2, N) no page is left half-way when the window goes
+		if ui.splashing then UI.EndSplash() end
+		if ui.coaching then CoachMod.stopCoachForNow() end
+		CoachMod.stopFrontDoorForNow()
+		if ui.settingsOpen and UI.CloseSettings then W.Safe("settings", UI.CloseSettings, true) end
+		ui.overOptions = nil -- (run 1, a) the next open is on the usual layer
+		local home = rawget(screens, "home")
+		local e = home and home.search and home.search.edit
+		if e then e:ClearFocus() end
+		hideOverlays()
+		if ui.moving then
+			win:StopMovingOrSizing()
+			ui.moving = false
+			W.Fire("WINDOW_DRAG", false)
+		end
+		if UI.Fold then W.Safe("fold", UI.Fold.Apply, true) end
+		if UI.RefreshMinimap then UI.RefreshMinimap() end -- (HUNT-46) the summon pulse comes back
+	end)
+	local tickAt, noteAt, lastNote, wasSplashing, wasGfPend = 0, 0, nil, false, false
+	safeScript(win, "OnUpdate", function(_, elapsed)
+		if not ui.winBuilt then return end
+		local t = now()
+		if ui.tab == "Ride" then
+			local scr = rawget(screens, ui.screen)
+			if ui.screen == "home" and scr then HomeMod.homeFrame(scr, elapsed) end
+			if scr and scr.frameTick then scr.frameTick(elapsed) end
+		end
+		-- place the secure overlay the moment an animation ends (not at the next 1 s refresh),
+		-- so a quick click on Request never meets "One moment"
+		if ui.animUntil > 0 and t >= ui.animUntil and ui.syncedFor ~= ui.animUntil then
+			ui.syncedFor = ui.animUntil
+			UI.SyncSecure()
+		end
+		-- poll cheap state once per second and only redraw when something actually changes
+		if t - noteAt >= 1 then
+			noteAt = t
+			if ui.splashing then
+				wasSplashing = true
+			elseif wasSplashing then
+				wasSplashing = false
+				ui.dirty = true
+			end
+			local prevStrata = ui.strata
+			raise()
+			if ui.strata ~= prevStrata then ui.dirty = true end
+			local note = W.ChannelNote and W.ChannelNote() or nil
+			if note ~= lastNote then
+				lastNote = note
+				ui.dirty = true
+			end
+			if ui.pingAt then
+				if t - ui.pingAt >= 20 then ui.pingAt = nil end
+				ui.dirty = true
+			end
+			local gf = W.GroupFinder
+			local gfPend = type(gf) == "table" and type(gf.Pending) == "function" and gf.Pending() == true or false
+			if gfPend ~= wasGfPend then
+				wasGfPend = gfPend
+				ui.dirty = true
+			end
+			local home = rawget(screens, "home")
+			if ui.tab == "Ride" and ui.screen == "home" and home and home.map and home.map.artFor == nil then
+				if type(C_Map) == "table" and type(C_Map.GetBestMapForUnit) == "function" and W.Num(call(C_Map.GetBestMapForUnit, "player")) then
+					ui.dirty = true
+				end
+			end
+		end
+		if ui.dirty and t - ui.lastRefresh >= REFRESH_GAP then
+			UI.RefreshNow()
+		elseif t - ui.lastRefresh >= (rideActive() and 1 or 30) then
+			UI.RefreshNow() -- countdowns, combat and group changes (30 s when idle)
+		end
+		if t - tickAt >= 10 then
+			tickAt = t
+			local home = rawget(screens, "home")
+			if home and ui.screen == "home" then home.tick() end
+		end
+	end)
+	return win
+end
+
+buildWindow = function()
+	local win = createWindowShell()
+	if ui.winBuilt then return win end
+	ui.winBuilt = true
 	-- the night-sky background (gradient, rounded, edged) is one texture, plus a shadow
 	win.bg = T.Tex(win, "winbg", "BACKGROUND", -4)
 	win.bg:SetAllPoints(win)
 	win.bg:SetTexCoord(0, 504 / 512, 0, 840 / 1024)
 	-- the handset round it (shadow, bezel, status bar, home indicator)
 	PhoneMod.buildPhone(win)
-	if type(UISpecialFrames) == "table" and not W.GamepadUI() then -- (PST-01 B) the controller's menus would close it inside our code
-		local there = false
-		for _, n in ipairs(UISpecialFrames) do if n == "WuberFrame" then there = true end end
-		if not there then table.insert(UISpecialFrames, "WuberFrame") end
-	end
 
 	-- (design 2, C) the top: no bar, no fill, no logo. An invisible strip is the handle the window is dragged by; it
 	-- lies UNDER the pages (a page's own controls in the header zone take the mouse first), and the round buttons
@@ -1120,31 +1336,9 @@ local function buildWindow()
 		return W.L["Sounds, effects, the map, your time's worth, and a check of your game."]
 	end, "ANCHOR_BOTTOM")
 	ui.gear = gear
-	-- (design 1, K) the cog is never gold: white, and while Settings is open it wears the chosen look
-	-- (the raised fill the open tab has), kept when the pointer leaves
-	function UI.PaintGear(on)
-		local g = ui.gear
-		if not g then return end
-		g.glyph:SetVertexColor(T.RGB("white"))
-		g.chosen = on and true or false
-		g.bg:SetVertexColor(T.RGB(g.chosen and "raised" or "card"))
-		UI.HeadPush() -- (design 2, C) Settings is a pushed page: the cog steps aside while it shows
-		syncBar() -- (design 4, C) Settings over the ride page: the tab bar is back under it
-	end
 	gear:HookScript("OnLeave", function(self)
 		if self.chosen then self.bg:SetVertexColor(T.RGB("raised")) end
 	end)
-	-- (design 1, K) Wrapped has its own x: the window's x steps aside while it shows
-	function UI.SyncClose()
-		local c = ui.close
-		if not c then return end
-		local WrappedMod = W.Mod("UI.Rider.Wrapped")
-		local up = type(WrappedMod) == "table" and type(WrappedMod.Shown) == "function" and WrappedMod.Shown() == true
-		if c:IsShown() == up then
-			c:SetShown(not up)
-			UI.HeadLayout()
-		end
-	end
 	-- (round 9, S16) the fold button sits in this header, left of Settings (UI.Phone builds it)
 	local fb = ui.phone and ui.phone.fold
 	if fb and fb.Dock then fb:Dock(top, gear) end
@@ -1165,123 +1359,21 @@ local function buildWindow()
 		UI.SyncSecure()
 	end)
 
-	-- the tabs: Ride, Trips (UI_Trips.lua), then the ones other files add (Drive)
+	-- the tabs: Ride, Trips (UI_Trips.lua), then the ones other files add (Drive, Clickers).
+	-- Unshown Ride screens and unshown tabs build lazily on first visit.
 	local ride = addTabNow("Ride")
-	screens.home = HomeMod.buildHome(ride)
-	screens.confirm = ConfirmMod.buildConfirm(ride)
-	screens.finding = ConfirmMod.buildFinding(ride)
-	screens.found = RideMod.buildFound(ride)
-	screens.done = DoneMod.buildDone(ride)
-	screens.sorry = DoneMod.buildSorry(ride)
-	if DoneMod.buildThanks then screens.thanks = DoneMod.buildThanks(ride) end
-	if UI.FlightMap then UI.FlightMap.Build(ride) end -- (a Ride page: UI.AddPage)
 	ui.tab = "Ride"
 	ride:Show()
 	if type(UI.BuildTrips) == "function" then
-		local tripsBody = addTabNow("Trips")
-		ui.buildTrips = function() W.Safe("tab Trips", UI.BuildTrips, tripsBody) end
+		addTabNow("Trips", UI.BuildTrips, true)
 	end
-	for _, t in ipairs(ui.pendingTabs) do addTabNow(t.name, t.build) end
+	for _, t in ipairs(ui.pendingTabs) do addTabNow(t.name, t.build, true) end
 	ui.pendingTabs = {}
 	layoutTabs()
 
 	ui.splash = PhoneMod.buildSplash(win)
 	ui.splash:SetFrameLevel(win:GetFrameLevel() + HEAD.splash) -- over the header's buttons too
 	-- Settings is built the first time the window opens (onShowRefresh above), not at login; BuildSettings does nothing once the panel exists
-	-- the one hook Settings makes (its search lets go of the keyboard when a tab is chosen) is made here at login, as before Settings was built lazily
-	local findMod = W.Mod and W.Mod("UI.Settings.Find")
-	if findMod and findMod.hookTabs then W.Safe("settings hook", findMod.hookTabs) end
-
-	safeScript(win, "OnShow", function()
-		-- (2.3.2 C1) the first-show text refresh used to be a HookScript, which this SetScript dropped
-		pcall(onShowRefresh)
-		pcall(syncTabs)
-		pcall(paintTabs) -- the lit tab at open, whatever changed while shut
-		ui.dirty = true
-		UI.FlashMinimap(false)
-		-- the Fold: this page's width at once (no tween while the window zooms in)
-		if UI.Fold then W.Safe("fold", UI.Fold.Apply, true) end
-		pcall(syncBar, true) -- (design 4, C) the tab bar in its settled place at open: nothing travels
-		notePage()
-		W.Safe("simpleNote", maybeSimpleNote)
-	end)
-	safeScript(win, "OnHide", function()
-		A.StopPage() -- (design 2, N) no page is left half-way when the window goes
-		if ui.splashing then UI.EndSplash() end
-		if ui.coaching then CoachMod.stopCoachForNow() end
-		CoachMod.stopFrontDoorForNow()
-		if ui.settingsOpen and UI.CloseSettings then W.Safe("settings", UI.CloseSettings, true) end
-		ui.overOptions = nil -- (run 1, a) the next open is on the usual layer
-		local e = screens.home and screens.home.search and screens.home.search.edit
-		if e then e:ClearFocus() end
-		hideOverlays()
-		if ui.moving then
-			win:StopMovingOrSizing()
-			ui.moving = false
-			W.Fire("WINDOW_DRAG", false)
-		end
-		if UI.Fold then W.Safe("fold", UI.Fold.Apply, true) end
-		if UI.RefreshMinimap then UI.RefreshMinimap() end -- (HUNT-46) the summon pulse comes back
-	end)
-	local tickAt, noteAt, lastNote, wasSplashing, wasGfPend = 0, 0, nil, false, false
-	safeScript(win, "OnUpdate", function(_, elapsed)
-		local t = now()
-		if ui.tab == "Ride" then
-			local scr = screens[ui.screen]
-			if ui.screen == "home" then HomeMod.homeFrame(screens.home, elapsed) end
-			if scr and scr.frameTick then scr.frameTick(elapsed) end
-		end
-		-- place the secure overlay the moment an animation ends (not at the next 1 s refresh),
-		-- so a quick click on Request never meets "One moment"
-		if ui.animUntil > 0 and t >= ui.animUntil and ui.syncedFor ~= ui.animUntil then
-			ui.syncedFor = ui.animUntil
-			UI.SyncSecure()
-		end
-		-- poll cheap state once per second and only redraw when something actually changes
-		if t - noteAt >= 1 then
-			noteAt = t
-			if ui.splashing then
-				wasSplashing = true
-			elseif wasSplashing then
-				wasSplashing = false
-				ui.dirty = true
-			end
-			local prevStrata = ui.strata
-			raise()
-			if ui.strata ~= prevStrata then ui.dirty = true end
-			local note = W.ChannelNote and W.ChannelNote() or nil
-			if note ~= lastNote then
-				lastNote = note
-				ui.dirty = true
-			end
-			if ui.pingAt then
-				if t - ui.pingAt >= 20 then ui.pingAt = nil end
-				ui.dirty = true
-			end
-			local gf = W.GroupFinder
-			local gfPend = type(gf) == "table" and type(gf.Pending) == "function" and gf.Pending() == true or false
-			if gfPend ~= wasGfPend then
-				wasGfPend = gfPend
-				ui.dirty = true
-			end
-			local home = screens.home
-			if ui.tab == "Ride" and ui.screen == "home" and home and home.map and home.map.artFor == nil then
-				if type(C_Map) == "table" and type(C_Map.GetBestMapForUnit) == "function" and W.Num(call(C_Map.GetBestMapForUnit, "player")) then
-					ui.dirty = true
-				end
-			end
-		end
-		if ui.dirty and t - ui.lastRefresh >= REFRESH_GAP then
-			UI.RefreshNow()
-		elseif t - ui.lastRefresh >= (rideActive() and 1 or 30) then
-			UI.RefreshNow() -- countdowns, combat and group changes (30 s when idle)
-		end
-		if t - tickAt >= 10 then
-			tickAt = t
-			local home = screens.home
-			if home and ui.screen == "home" then home.tick() end
-		end
-	end)
 
 	goTo(wantedScreen(), nil, true)
 	return win
@@ -1292,7 +1384,7 @@ end
 ---------------------------------------------------------------------------
 
 -- known: the answer to "are riders looking" when the minimap has just worked it out in this same redraw (else asked here)
-local function syncDriveTabMark(known)
+syncDriveTabMark = function(known)
 	if not ui.tabs then return end
 	local dm = W.Mod("UI.Driver.Demand")
 	local show = known
@@ -1412,6 +1504,10 @@ function UI.Closing() return ui.closing == true end
 -- Toggle(show, from): true opens, false closes, nil flips. from: the frame the app zooms
 -- out of (the minimap button when it was clicked); else it grows from its own centre.
 function UI.Toggle(show, from)
+	if show == false and not ui.winBuilt then
+		if ui.win and ui.win:IsShown() then ui.win:Hide() end
+		return
+	end
 	local win = buildWindow()
 	-- (a window on its way out counts as closed: the click brings it back)
 	if show == nil then show = not win:IsShown() or ui.closing == true end
@@ -1482,8 +1578,15 @@ function UI.Show(screen, arg, passive)
 		return ui.settingsOpen == true
 	end
 	-- a tab's name ("drive", "Drive") opens the window on that tab
-	if low ~= "book" and low ~= "place" and not screens[screen] and screen ~= "confirm" then
-		if not ui.win then buildWindow() end
+	if low ~= "book" and low ~= "place" and not isKnownScreen(screen) and screen ~= "confirm" then
+		if not ui.winBuilt then
+			local foundPending
+			for _, pt in ipairs(ui.pendingTabs) do
+				if pt.name:lower() == low then foundPending = pt.name break end
+			end
+			if foundPending and not tabShown(foundPending) then return false end
+			buildWindow()
+		end
 		local target, hidden
 		for _, tab in ipairs(ui.tabs) do
 			if tab.name:lower() == screen:lower() then
@@ -1579,12 +1682,16 @@ function UI.IsShown() return ui.win ~= nil and ui.win:IsShown() end
 -- place into the text.
 function UI.SetSearch(text, plain)
 	text = S(text) or ""
-	local home = screens.home
+	local home = ui.winBuilt and screens.home or rawget(screens, "home")
+	if home and home.empty then home.empty.moreOpen = false end
 	local e = home and home.search and home.search.edit
 	if e then
+		ui.pendingSearch = nil
 		e:SetText(text)
 		e:ClearFocus()
 		home.search.Hint()
+	else
+		ui.pendingSearch = { text = text, plain = plain }
 	end
 	CardsMod.applySearch(text, true, plain)
 	return ui.filter
@@ -1705,7 +1812,7 @@ end)
 
 W.On("GROUP_ROSTER_UPDATE", function() UI.Refresh() end)
 W.On("ZONE_CHANGED_NEW_AREA", function()
-	local home = screens.home
+	local home = rawget(screens, "home")
 	if home and home.map then home.map.artFor = nil end
 	UI.Refresh()
 end)
@@ -1713,9 +1820,10 @@ end)
 W.OnLogin(function()
 	W.Safe("scale", UI.MigrateScale)
 	buildSecure()
-	buildWindow()
-	pcall(syncDriveTabMark)
-	if ui.win then ui.win:HookScript("OnShow", function() pcall(syncDriveTabMark) end) end
+	createWindowShell()
+	-- the one hook Settings makes (its search lets go of the keyboard when a tab is chosen) hooks W.UI.SelectTab once at login
+	local findMod = W.Mod and W.Mod("UI.Settings.Find")
+	if findMod and findMod.hookTabs then W.Safe("settings hook", findMod.hookTabs) end
 	-- (round 12, item 8) the window has its size from login, not from its first open (the author's 4K
 	-- test read 1.00 before the first open, then saw 1.15)
 	if not KitMod.inCombat() then
@@ -1729,6 +1837,7 @@ W.OnLogin(function()
 end)
 
 -- internals other modules use (bound at load by later modules, or called late)
+Mod.buildWindow = buildWindow
 Mod.savePosition = savePosition
 Mod.screens = screens
 Mod.tabShown = tabShown

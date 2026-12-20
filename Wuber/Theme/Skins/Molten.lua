@@ -13,7 +13,7 @@ W.Module("Theme.Skins.Molten", { "Theme.Tokens", "Theme.Skins.Registry" })
 
 local S = W.Theme and W.Theme.Skins
 if type(S) == "table" and type(S.PENDING) == "table" then
-	S.PENDING[#S.PENDING + 1] = {
+	S.PENDING[#S.PENDING + 1] = { id = "molten", build = function() return {
 	id = "molten",
 	name = "Molten",
 	desc = "Forged charcoal with glowing orange embers.",
@@ -79,5 +79,5 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 		glow = "F5B841",
 		particle = "F7C866",
 	},
-}
+} end }
 end

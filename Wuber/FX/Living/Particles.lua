@@ -48,21 +48,25 @@ local INTENSITY_VALID = { off = true, low = true, medium = true, high = true }
 LP.INTENSITIES = INTENSITIES
 LP.COUNTS = INTENSITY_COUNTS
 
--- Precomputed UV coordinates for the 4x4 particles_sheet.tga (indices 0..15).
+-- Lazy UV coordinates for the 4x4 particles_sheet.tga (indices 0..15; built on first use).
 -- r0: 0=ember, 1=mote, 2=spark_4pt, 3=spark_streak
 -- r1: 4=snow, 5=snow_dot, 6=wisp, 7=dust_mote
 -- r2: 8=coin, 9=coin_tilt, 10=star_5pt, 11=diamond
 -- r3: 12=sunbeam, 13=bubble, 14=ring_pulse, 15=dot_soft
-local CELL_UV = {}
-for idx = 0, 15 do
-	local col = idx % GRID_COLS
-	local row = floor(idx / GRID_COLS)
-	local l = (col * CELL_PX) / SHEET_SIZE + UV_PAD
-	local r = ((col + 1) * CELL_PX) / SHEET_SIZE - UV_PAD
-	local t = (row * CELL_PX) / SHEET_SIZE + UV_PAD
-	local b = ((row + 1) * CELL_PX) / SHEET_SIZE - UV_PAD
-	CELL_UV[idx] = { l, r, t, b }
-end
+local CELL_UV = setmetatable({}, {
+	__index = function(t, idx)
+		if type(idx) ~= "number" or idx < 0 or idx > 15 then return nil end
+		local col = idx % GRID_COLS
+		local row = floor(idx / GRID_COLS)
+		local l = (col * CELL_PX) / SHEET_SIZE + UV_PAD
+		local r = ((col + 1) * CELL_PX) / SHEET_SIZE - UV_PAD
+		local top = (row * CELL_PX) / SHEET_SIZE + UV_PAD
+		local b = ((row + 1) * CELL_PX) / SHEET_SIZE - UV_PAD
+		local uv = { l, r, top, b }
+		t[idx] = uv
+		return uv
+	end,
+})
 
 local function rgb(h)
 	return {
@@ -72,9 +76,14 @@ local function rgb(h)
 	}
 end
 
--- Particle style profiles matched to the Living Themes palette contract.
+-- Particle style profiles matched to the Living Themes palette contract (built lazily on first use).
 -- All numbers are plain scalars so spawning never allocates tables.
-local PROFILES = {
+local profilesBuilt = false
+local PROFILES
+local function buildProfiles()
+	if profilesBuilt then return end
+	profilesBuilt = true
+	local defs = {
 	arcane = {
 		cellA = 1, cellB = 2, blend = "ADD",
 		vxMin = -12, vxMax = 12, vyMin = 10, vyMax = 28,
@@ -156,7 +165,16 @@ local PROFILES = {
 		c1 = rgb("F0E442"), c2 = rgb("80C8F0"), c3 = rgb("56B4E9"),
 		cb1 = rgb("F0E442"), cb2 = rgb("80C8F0"), cb3 = rgb("56B4E9"),
 	},
-}
+	}
+	for k, v in pairs(defs) do PROFILES[k] = v end
+end
+PROFILES = setmetatable({}, {
+	__index = function(t, k)
+		setmetatable(t, nil)
+		buildProfiles()
+		return t[k]
+	end,
+})
 
 -- Map every known living skin ID and legacy Theme.Tokens ID to a profile key.
 local SKIN_TO_PROFILE = {
@@ -578,6 +596,7 @@ function LP.SetSkin(handle, skinId)
 		return key
 	end
 	local key = LP.ResolveProfile(skinId or getActiveSkinId())
+	if layerCount == 0 then return key end
 	local prof = PROFILES[key] or PROFILES.arcane
 	local cb = isColorblind()
 	for i = 1, layerCount do
@@ -761,6 +780,7 @@ function LP.Detach(handle)
 end
 
 function LP.Refresh()
+	if layerCount == 0 then return end
 	local key = LP.ResolveProfile(getActiveSkinId())
 	local prof = PROFILES[key] or PROFILES.arcane
 	local cb = isColorblind()
@@ -781,6 +801,7 @@ function LP.Refresh()
 end
 
 function LP.StopAll()
+	if layerCount == 0 and not driverShown then return end
 	for i = 1, layerCount do
 		hideLayerParticles(layers[i])
 		layers[i].burstCount = 0

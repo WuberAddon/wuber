@@ -63,6 +63,7 @@ test("themeswitcher: live switching recolours existing widgets and backdrops wit
 	c.W.Listen("THEME", function(id) events[#events + 1] = id end)
 
 	-- Switch to daylight
+	c.W.Mod("UI.Window").buildWindow()
 	Th.SetTheme("daylight")
 	eq(c.W.db.theme, "daylight", "saved to W.db.theme")
 	eq(events[#events], "daylight", "THEME event fired")

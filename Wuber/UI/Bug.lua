@@ -1050,7 +1050,7 @@ end
 function Bug.Open()
 	if Bug.FeedbackShown() then Bug.CloseFeedback(true) end
 	local ui = KitMod.ui
-	if ui.win and not ui.win:IsShown() and UI.Toggle then call(UI.Toggle, true) end
+	if not (ui.win and ui.win:IsShown()) and UI.Toggle then call(UI.Toggle, true) end
 	local f = frame()
 	if not f then return false end
 	f.mode = "bug"
@@ -1071,7 +1071,7 @@ end
 function Bug.OpenImprove()
 	if Bug.FeedbackShown() then Bug.CloseFeedback(true) end
 	local ui = KitMod.ui
-	if ui.win and not ui.win:IsShown() and UI.Toggle then call(UI.Toggle, true) end
+	if not (ui.win and ui.win:IsShown()) and UI.Toggle then call(UI.Toggle, true) end
 	local f = frame()
 	if not f then return false end
 	pcall(f.note.edit.ClearFocus, f.note.edit)
@@ -1091,7 +1091,7 @@ end
 function Bug.OpenNetReport()
 	if Bug.FeedbackShown() then Bug.CloseFeedback(true) end
 	local ui = KitMod.ui
-	if ui.win and not ui.win:IsShown() and UI.Toggle then call(UI.Toggle, true) end
+	if not (ui.win and ui.win:IsShown()) and UI.Toggle then call(UI.Toggle, true) end
 	local f = frame()
 	if not f then return false end
 	pcall(f.note.edit.ClearFocus, f.note.edit)
@@ -1273,7 +1273,7 @@ end
 function Bug.OpenFeedback()
 	if Bug.Shown() or Bug.ImproveShown() or Bug.NetReportShown() then Bug.Close(true) end
 	local ui = KitMod.ui
-	if ui.win and not ui.win:IsShown() and UI.Toggle then call(UI.Toggle, true) end
+	if not (ui.win and ui.win:IsShown()) and UI.Toggle then call(UI.Toggle, true) end
 	local f = makeFeedbackFrame()
 	if not f then return false end
 	f.note:SetText("")

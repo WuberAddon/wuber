@@ -588,11 +588,23 @@ function Mod.Why()
 	return nil
 end
 
+local function hookTabButtons()
+	-- a tab button click cancels the first-open move to Home: the player just chose a tab
+	for _, tab in ipairs(type(ui.tabs) == "table" and ui.tabs or {}) do
+		local b = tab.button
+		if b and not b.wuberLoginTipHooked and type(b.HookScript) == "function" then
+			b.wuberLoginTipHooked = true
+			b:HookScript("OnClick", function() st.fresh = false end)
+		end
+	end
+end
+
 local function hookWindow()
 	local win = ui.win
 	if st.hooked or not win or type(win.HookScript) ~= "function" then return end
 	st.hooked = true
 	win:HookScript("OnShow", function()
+		hookTabButtons()
 		st.fresh, st.hold = true, false
 		W.After(0.8, maybeShow)
 	end)
@@ -601,13 +613,7 @@ local function hookWindow()
 		unspot()
 		if card and card:IsShown() then hideCard(false) end
 	end)
-	-- a tab button click cancels the first-open move to Home: the player just chose a tab
-	for _, tab in ipairs(type(ui.tabs) == "table" and ui.tabs or {}) do
-		local b = tab.button
-		if b and type(b.HookScript) == "function" then
-			b:HookScript("OnClick", function() st.fresh = false end)
-		end
-	end
+	hookTabButtons()
 end
 
 W.OnLogin(function()

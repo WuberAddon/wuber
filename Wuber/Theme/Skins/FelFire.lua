@@ -13,7 +13,7 @@ W.Module("Theme.Skins.FelFire", { "Theme.Tokens", "Theme.Skins.Registry" })
 
 local S = W.Theme and W.Theme.Skins
 if type(S) == "table" and type(S.PENDING) == "table" then
-	S.PENDING[#S.PENDING + 1] = {
+	S.PENDING[#S.PENDING + 1] = { id = "fel_fire", build = function() return {
 	id = "fel_fire",
 	name = "Fel Fire",
 	desc = "Dark obsidian with rising fel-green embers.",
@@ -79,5 +79,5 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 		glow = "33C69E",
 		particle = "7CE0C3",
 	},
-}
+} end }
 end

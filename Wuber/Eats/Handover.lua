@@ -558,7 +558,10 @@ on("TRADE_PLAYER_ITEM_CHANGED", function()
 end)
 on("TRADE_TARGET_ITEM_CHANGED", function()
 	onGoods()
-	if watch and watch.role == "buyer" then W.Fire("EATS", "trade") end
+	if watch and watch.role == "buyer" then
+		Eats.TradeWarning(watch.id)
+		W.Fire("EATS", "trade")
+	end
 end)
 on("TRADE_ACCEPT_UPDATE", onAccept)
 on("UI_INFO_MESSAGE", onInfo)
