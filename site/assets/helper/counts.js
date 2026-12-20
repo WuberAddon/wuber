@@ -89,13 +89,16 @@
   }
 
   function statusLine(summary) {
-    if (summary.okCount < summary.expectedCount) {
+    var missing = summary.expectedCount - summary.okCount;
+    var chars = plural(summary.total, "listed character");
+    if (missing > 0) {
       return "Live from " + formatInt(summary.okCount) + " of " + formatInt(summary.expectedCount) +
-        " public Helper lists right now (updated every 15 minutes).";
+        " public Helper lists (" + formatInt(missing) + " could not be reached): " + chars +
+        " (updated every 15 minutes).";
     }
     if (summary.activeLists > 0) {
-      return "Live from all " + formatInt(summary.expectedCount) + " public Helper lists (" +
-        plural(summary.activeLists, "active realm list") + ", updated every 15 minutes).";
+      return "Live from all " + formatInt(summary.expectedCount) + " public Helper lists: " +
+        chars + " across " + plural(summary.activeLists, "active realm list") + " (updated every 15 minutes).";
     }
     return "Live from all " + formatInt(summary.expectedCount) + " public Helper lists (updated every 15 minutes).";
   }
@@ -260,17 +263,33 @@
     box.hidden = false;
   }
 
+  function setFallbacksHidden(doc, hidden) {
+    if (!doc || typeof doc.querySelectorAll !== "function") return;
+    var fallbacks = doc.querySelectorAll("[data-growing-fallback]");
+    for (var i = 0; i < fallbacks.length; i++) {
+      fallbacks[i].hidden = hidden;
+    }
+  }
+
   function run(doc, fetchFn) {
-    if (!doc || typeof fetchFn !== "function" || typeof Promise !== "function") {
+    if (!doc) {
       return typeof Promise === "function" ? Promise.resolve(null) : null;
     }
-    var cards = doc.querySelectorAll("[data-growing]");
-    var box = doc.getElementById("helper-counts");
+    var cards = typeof doc.querySelectorAll === "function" ? doc.querySelectorAll("[data-growing]") : [];
+    var box = typeof doc.getElementById === "function" ? doc.getElementById("helper-counts") : null;
     if ((!cards || cards.length === 0) && !box) {
-      return Promise.resolve(null);
+      return typeof Promise === "function" ? Promise.resolve(null) : null;
+    }
+    if (typeof fetchFn !== "function" || typeof Promise !== "function") {
+      setFallbacksHidden(doc, false);
+      return typeof Promise === "function" ? Promise.resolve(null) : null;
     }
     return fetchAll(fetchFn).then(function (summary) {
-      if (!summary || summary.okCount === 0) return summary;
+      if (!summary || summary.okCount === 0) {
+        setFallbacksHidden(doc, false);
+        return summary;
+      }
+      setFallbacksHidden(doc, true);
       for (var i = 0; i < cards.length; i++) {
         renderGrowingCard(cards[i], summary);
       }
@@ -298,7 +317,7 @@
       renderHelperBreakdown: renderHelperBreakdown,
       run: run
     };
-  } else if (typeof document !== "undefined" && typeof fetch === "function") {
-    run(document, fetch);
+  } else if (typeof document !== "undefined") {
+    run(document, typeof fetch === "function" ? fetch : null);
   }
 })(typeof globalThis !== "undefined" ? globalThis : this);
