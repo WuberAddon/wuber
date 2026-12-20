@@ -4976,6 +4976,7 @@ L["christmas xmas santa hat holiday festive head overhead plates"] = "크리스�
 -- (2.9.0) What's new card
 L["What's new in Wuber 2.9.0"] = "Wuber 2.9.0의 새로운 점"
 L["Living Themes and GLOW UP bring a fresh look and animated backdrops to Wuber."] = "살아 있는 테마와 GLOW UP이 Wuber에 새로운 모습과 움직이는 배경을 더합니다."
+L["GLOW UP: when riders tip, their driver lights up with gold stars over their head."] = "GLOW UP: 승객이 팁을 주면 기사의 머리 위에 금빛 별이 빛납니다."
 L["Pick your window size, request a summon on the first click, and enjoy Wuber Eats upgrades. Wuber learns your realm type."] = "창 크기를 고르고, 첫 클릭으로 소환을 요청하며, 한층 좋아진 Wuber Eats를 이용해 보세요. Wuber가 서버 유형을 자동으로 인식합니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

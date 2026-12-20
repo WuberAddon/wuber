@@ -5081,6 +5081,7 @@ L["christmas xmas santa hat holiday festive head overhead plates"] = "рожде
 -- (2.9.0) What's new card
 L["What's new in Wuber 2.9.0"] = "Что нового в Wuber 2.9.0"
 L["Living Themes and GLOW UP bring a fresh look and animated backdrops to Wuber."] = "Живые темы и GLOW UP дарят Wuber свежий вид и анимированные фоны."
+L["GLOW UP: when riders tip, their driver lights up with gold stars over their head."] = "GLOW UP: когда пассажиры оставляют чаевые, над головой водителя загораются золотые звёзды."
 L["Pick your window size, request a summon on the first click, and enjoy Wuber Eats upgrades. Wuber learns your realm type."] = "Выбирайте размер окна, запрашивайте призыв с первого клика и оцените обновления Wuber Eats. Wuber сам определяет тип игрового мира."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

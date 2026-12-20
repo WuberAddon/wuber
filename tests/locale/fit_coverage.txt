@@ -488,7 +488,7 @@ drawn	List me in the Group Finder
 drawn	Listed for riders
 drawn	Listing people who ask for a summon in public chat
 drawn	Live animated previews.
-drawn	Living Themes and GLOW UP bring a fresh look and animated backdrops to Wuber.
+drawn	GLOW UP: when riders tip, their driver lights up with gold stars over their head.
 drawn	Living skins
 drawn	Lock the big button
 drawn	Log in your clickers to take new riders.

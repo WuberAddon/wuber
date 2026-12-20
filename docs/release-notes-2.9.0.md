@@ -8,12 +8,7 @@ Paste everything below the line into the CurseForge changelog box for version 2.
 
 **Important: after updating, close the game completely and start it again once.** Typing `/reload` is not enough this time, because this update adds new addon files and artwork.
 
-Wuber 2.9.0 brings **Living Themes** with painted art for your Wuber window, **GLOW UP** so riders' tips light up their driver, a **window size** chooser that keeps text fitting at every size, a **Christmas Santa hat** on 24–25 December, automatic **realm type** detection, faster **Wuber Eats** Mage discovery, clearer **Wuber Helper** messages, and a fix so **Request summon** works on the first click on any screen setup. Guides and details are on [wuber.io](https://wuber.io/).
-
-### Living Themes
-- **Nine painted themes:** Pick Arcane Plasma, Fel Fire, Liquid Gold, Molten, Frost, Shadow, Daylight Deluxe, Midnight Neon, or Colourblind-Safe in **Settings, This window** (**Living skins**), each with a live animated mini preview. Nothing changes until you pick a theme, and your choice stays across logins and `/reload`.
-- **Phone shape kept, text stays readable:** Every theme keeps the same rounded phone shape, buttons, and layout with a crisp outer edge, a thin 2 px rising glow inside the screen, painted art in the empty spaces, and a clean solid tab bar. Text always sits on solid panels so every word stays easy to read in every theme, including Daylight Deluxe, and effects never draw over text.
-- **Particles and previews:** Choose your particle level (**Off**, **Low**, **Medium**, or **High**), toggle the colourblind-safe palette, run `/wuber theme test` for a 20-second effects showcase, or open the chooser with `/wuber theme setup`. With **Reduce motion** on or particles **Off**, everything stays still.
+Wuber 2.9.0 brings **GLOW UP** so riders' tips light up their driver, a **window size** chooser that keeps text fitting at every size, a **Christmas Santa hat** on 24–25 December, automatic **realm type** detection, faster **Wuber Eats** Mage discovery, clearer **Wuber Helper** messages, and a fix so **Request summon** works on the first click on any screen setup. Guides and details are on [wuber.io](https://wuber.io/).
 
 ### GLOW UP
 - **Riders' tips light up their driver:** A tip of 10% or more adds 1 bar to the driver's GLOW UP (a BALLER MODE tip adds 3 bars and always at least one whole tier), building through **LIT** (1), **GLOWING** (3), **BLAZING** (6), and **SUPERNOVA** (10).

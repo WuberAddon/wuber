@@ -19,7 +19,7 @@ Warlock summon service and summoning portals, plus Mage conjured food and water 
 <!-- DESCRIPTION-START -->
 **Wuber 2.9.0 is here**
 
-2.9.0 brings Living Themes (nine optional painted looks), GLOW UP tip stars for drivers, window size choices that fit text at every size, a Christmas Santa hat on 24 and 25 Dec, automatic realm type detection, faster Mage finds in Wuber Eats, clearer Wuber Helper messages, and first-click Request summon on UI packs, ultrawide and multi-monitor setups. After updating, close the game completely and start it again once. Typing `/reload` is not enough this time, because the update adds new files.
+2.9.0 brings GLOW UP tip stars for drivers, window size choices that fit text at every size, a Christmas Santa hat on 24 and 25 Dec, automatic realm type detection, faster Mage finds in Wuber Eats, clearer Wuber Helper messages, and first-click Request summon on UI packs, ultrawide and multi-monitor setups. After updating, close the game completely and start it again once. Typing `/reload` is not enough this time, because the update adds new files.
 
 **Never type "WTB summon" again.**
 
@@ -85,13 +85,12 @@ Wuber never casts, trades or touches your gold: every cast and trade is your own
 
 ## New in 2.9.0
 
-2.9.0 brings Living Themes with painted art, GLOW UP tip stars for drivers, window size choices that keep every word readable at any size, a Christmas Santa hat on 24 and 25 Dec, automatic realm type detection, faster Mage finds in Wuber Eats, clearer Wuber Helper messages, and a first-click Request summon fix.
+2.9.0 brings GLOW UP tip stars for drivers, window size choices that keep every word readable at any size, a Christmas Santa hat on 24 and 25 Dec, automatic realm type detection, faster Mage finds in Wuber Eats, clearer Wuber Helper messages, and a first-click Request summon fix.
 
 **Upgrading to 2.9.0:** After updating, close the game completely and start it again once. Typing `/reload` is not enough this time, because the update adds new addon files.
 
 **Look and feel**
 
-- **Living Themes:** Pick from nine optional looks in **Settings, This window** (Arcane Plasma, Fel Fire, Liquid Gold, Molten, Frost, Shadow, Daylight Deluxe, Midnight Neon, and Colourblind-Safe), each with a live animated mini preview. Every theme keeps the same rounded phone shape, buttons and clean tab bar, adding a soft glowing 2 px edge inside the screen and painted art in the empty spaces (the map above Where to?, the Drive header and the space under the last card), plus a particle level (Off, Low, Medium, High) and a colourblind-safe palette switch. Try `/wuber theme test` for a 20-second showcase or `/wuber theme setup` for the one-screen chooser. Nothing changes until you pick a theme, text always sits on readable panels (Daylight Deluxe included), and Reduce motion or particles Off keeps everything still.
 - **GLOW UP:** Riders' tips of 10% or more now light up their driver (a BALLER MODE tip adds three bars and at least one whole tier). Four tiers — **LIT** (1), **GLOWING** (3), **BLAZING** (6) and **SUPERNOVA** (10) — start with five gold stars over the driver's head and build up to SUPERNOVA, with tier-ups visible to everyone nearby with Wuber 2.9.0. Bars never fade below SUPERNOVA; SUPERNOVA lasts 60 minutes (each tipped ride adds 10 more, up to 2 hours) before cooling back to BLAZING. Drivers see their tier (and SUPERNOVA's minutes left) on a console chip with the ten bars in its tooltip; no-tip rides are never mentioned. Two switches in **Settings, Riding** (both on by default) control it: "Show my GLOW UP" and "Show GLOW UP on other players". Reduce motion holds the stars and effects still.
 - **Window size choice:** The first time you open Wuber (and once for existing players; never during a ride or a fight), a small card beside the window asks how big it should be: **Small**, **Medium**, **Large** or **Fit my screen**. New players start at 100% (Medium), and any size you already saved is kept. Change it any time from the new **Size** row in **Settings, This window** (above the Window size slider), and drivers can also pick **Small**, **Medium** or **Large** (with **Reset**) for the driving window in the same card or in **Settings, Driving**. Whatever size you pick, text now fits cleanly in all nine languages without being cut off or overlapping.
 - **Christmas Santa hat (24–25 Dec):** On Christmas Eve and Christmas Day (24 and 25 Dec), everyone with Wuber wears a Santa hat over their head. It stacks neatly above BALLER MODE shades and pauses other head badges during those two days. Turn it off in **Settings, Sound and effects** ("Christmas hat", on by default) or toggle it with `/wuber xmas`.
