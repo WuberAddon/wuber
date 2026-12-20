@@ -1,0 +1,278 @@
+#!/usr/bin/env node
+// SPDX-License-Identifier: GPL-3.0-only
+// Unit tests for site/assets/helper/counts.js (no external packages).
+"use strict";
+
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+
+const countsPath = path.resolve(__dirname, "..", "site", "assets", "helper", "counts.js");
+const counts = require(countsPath);
+
+function makeElement(tag, attrs) {
+  const el = {
+    tagName: tag.toUpperCase(),
+    attrs: Object.assign({}, attrs || {}),
+    children: [],
+    className: (attrs && attrs.class) || "",
+    hidden: Boolean(attrs && attrs.hidden),
+    _text: "",
+    get textContent() {
+      if (this.children.length === 0) return this._text;
+      return this.children.map((c) => c.textContent).join("");
+    },
+    set textContent(v) {
+      this.children = [];
+      this._text = String(v);
+    },
+    setAttribute(k, v) {
+      this.attrs[k] = String(v);
+    },
+    getAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null;
+    },
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    querySelector(sel) {
+      return this.querySelectorAll(sel)[0] || null;
+    },
+    querySelectorAll(sel) {
+      const out = [];
+      const match = (node) => {
+        if (sel === "[data-growing]") return node.getAttribute("data-growing") !== null;
+        if (sel === "[data-growing-live]") return node.getAttribute("data-growing-live") !== null;
+        if (sel === "[data-growing-status]") return node.getAttribute("data-growing-status") !== null;
+        const m = sel.match(/^\[data-growing-count="([^"]+)"\]$/);
+        if (m) return node.getAttribute("data-growing-count") === m[1];
+        return false;
+      };
+      const walk = (node) => {
+        for (const c of node.children) {
+          if (match(c)) out.push(c);
+          walk(c);
+        }
+      };
+      walk(this);
+      return out;
+    },
+  };
+  return el;
+}
+
+function makeFakeDoc(includeBreakdown) {
+  const root = makeElement("body");
+  const card = makeElement("section", { "data-growing": includeBreakdown ? "helper" : "home" });
+  const liveD = makeElement("div", { "data-growing-live": "", hidden: true });
+  const numD = makeElement("dd", { "data-growing-count": "drivers" });
+  numD.textContent = "—";
+  liveD.appendChild(numD);
+
+  const liveC = makeElement("div", { "data-growing-live": "", hidden: true });
+  const numC = makeElement("dd", { "data-growing-count": "clickers" });
+  numC.textContent = "—";
+  liveC.appendChild(numC);
+
+  const liveR = makeElement("div", { "data-growing-live": "", hidden: true });
+  const numR = makeElement("dd", { "data-growing-count": "riders" });
+  numR.textContent = "—";
+  liveR.appendChild(numR);
+
+  const status = makeElement("p", { "data-growing-status": "", hidden: true });
+  card.appendChild(liveD);
+  card.appendChild(liveC);
+  card.appendChild(liveR);
+  card.appendChild(status);
+  root.appendChild(card);
+
+  let box = null;
+  if (includeBreakdown) {
+    box = makeElement("div", { id: "helper-counts", hidden: true });
+    card.appendChild(box);
+  }
+
+  return {
+    root,
+    card,
+    liveBlocks: [liveD, liveC, liveR],
+    nums: { drivers: numD, clickers: numC, riders: numR },
+    status,
+    box,
+    doc: {
+      createElement: (tag) => makeElement(tag),
+      querySelectorAll: (sel) => root.querySelectorAll(sel),
+      getElementById: (id) => (box && id === "helper-counts" ? box : null),
+    },
+  };
+}
+
+async function runTests() {
+  // 1. Pure helpers
+  assert.strictEqual(counts.formatInt(0), "0");
+  assert.strictEqual(counts.formatInt(-5), "0");
+  assert.strictEqual(counts.formatInt(42), "42");
+  assert.strictEqual(counts.formatInt(1234), "1,234");
+  assert.strictEqual(counts.formatInt(62194), "62,194");
+  assert.strictEqual(counts.plural(1, "driver"), "1 driver");
+  assert.strictEqual(counts.plural(0, "driver"), "0 drivers");
+  assert.strictEqual(counts.plural(1200, "rider"), "1,200 riders");
+
+  assert.deepStrictEqual(
+    counts.countRoles([
+      ["SecretWarlock", "d", 100],
+      ["SecretClicker", "c", 101],
+      ["SecretRider", "r", 102],
+      ["UnknownRole", "x", 103],
+      null,
+    ]),
+    { d: 1, r: 1, c: 1 }
+  );
+
+  // 2. Endpoint allowlist: strictly the 16 existing public Helper list files
+  const targets = counts.listTargets();
+  assert.strictEqual(targets.length, 16);
+  const allowedUrl = /^https:\/\/helper\.wuber\.io\/v1\/list\/(EU|US)-(PvE|PvP|RP|HC)\/(H|A)\.json$/;
+  for (const t of targets) {
+    assert.match(t.url, allowedUrl, "unexpected URL: " + t.url);
+  }
+
+  // 3. Static source guard: zero cookies, storage, analytics, or other origins
+  const src = fs.readFileSync(countsPath, "utf8");
+  for (const forbidden of ["document.cookie", "localStorage", "sessionStorage", "sendBeacon", "google", "analytics"]) {
+    assert.strictEqual(src.toLowerCase().includes(forbidden.toLowerCase()), false, "forbidden token in counts.js: " + forbidden);
+  }
+  const urlsInSrc = src.match(/https?:\/\/[^\s"'`]+/g) || [];
+  assert.deepStrictEqual(urlsInSrc, ["https://helper.wuber.io/v1/list/"]);
+
+  // 4. All 16 lists succeed: totals, sorting, formatting, zero player names leaked
+  {
+    const seenUrls = [];
+    const mockFetch = async (url) => {
+      seenUrls.push(url);
+      if (url.endsWith("/EU-PvE/H.json")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            v: 1,
+            names: [
+              ["PrivateDriverOne", "d", 10],
+              ["PrivateDriverTwo", "d", 11],
+              ["PrivateClickerOne", "c", 12],
+              ["PrivateRiderOne", "r", 13],
+            ],
+          }),
+        };
+      }
+      if (url.endsWith("/US-PvP/A.json")) {
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            v: 1,
+            names: [
+              ["HiddenLockAlpha", "d", 20],
+              ["HiddenRiderBeta", "r", 21],
+            ],
+          }),
+        };
+      }
+      return { ok: true, status: 200, json: async () => ({ v: 1, names: [] }) };
+    };
+
+    const page = makeFakeDoc(true);
+    const summary = await counts.run(page.doc, mockFetch);
+    assert.strictEqual(seenUrls.length, 16);
+    for (const u of seenUrls) assert.match(u, allowedUrl);
+
+    assert.strictEqual(summary.okCount, 16);
+    assert.strictEqual(summary.drivers, 3);
+    assert.strictEqual(summary.clickers, 1);
+    assert.strictEqual(summary.riders, 2);
+    assert.strictEqual(summary.total, 6);
+    assert.strictEqual(summary.activeLists, 2);
+
+    assert.strictEqual(page.nums.drivers.textContent, "3");
+    assert.strictEqual(page.nums.clickers.textContent, "1");
+    assert.strictEqual(page.nums.riders.textContent, "2");
+    for (const b of page.liveBlocks) assert.strictEqual(b.hidden, false);
+    assert.strictEqual(page.status.hidden, false);
+    assert.match(page.status.textContent, /all 16 public Helper lists/);
+    assert.match(page.status.textContent, /2 active realm lists/);
+
+    assert.strictEqual(page.box.hidden, false);
+    const boxText = page.box.textContent;
+    assert.match(boxText, /On the list now: 3 drivers, 1 clicker, 2 riders/);
+    assert.match(boxText, /EU PvE/);
+    assert.match(boxText, /US PvP/);
+    assert.ok(boxText.indexOf("EU PvE") < boxText.indexOf("US PvP"), "higher-total realm should sort first");
+    for (const secret of ["PrivateDriverOne", "PrivateDriverTwo", "PrivateClickerOne", "PrivateRiderOne", "HiddenLockAlpha", "HiddenRiderBeta"]) {
+      assert.strictEqual(boxText.includes(secret), false, "player name leaked into DOM: " + secret);
+      assert.strictEqual(page.card.textContent.includes(secret), false, "player name leaked into card: " + secret);
+    }
+  }
+
+  // 5. Partial failure (some HTTP 500, some bad v, some network reject): renders reachable lists honestly
+  {
+    const mockFetch = async (url) => {
+      if (url.endsWith("/EU-PvE/H.json")) {
+        return { ok: true, status: 200, json: async () => ({ v: 1, names: [["A", "d"], ["B", "c"]] }) };
+      }
+      if (url.endsWith("/EU-PvE/A.json")) {
+        return { ok: false, status: 503, json: async () => ({}) };
+      }
+      if (url.endsWith("/US-HC/H.json")) {
+        return { ok: true, status: 200, json: async () => ({ v: 2, names: [["Bad", "d"]] }) };
+      }
+      if (url.endsWith("/US-HC/A.json")) {
+        throw new Error("offline");
+      }
+      return { ok: true, status: 200, json: async () => ({ v: 1, names: [] }) };
+    };
+
+    const page = makeFakeDoc(false);
+    const summary = await counts.run(page.doc, mockFetch);
+    assert.strictEqual(summary.okCount, 13);
+    assert.strictEqual(summary.drivers, 1);
+    assert.strictEqual(summary.clickers, 1);
+    assert.strictEqual(summary.riders, 0);
+    assert.strictEqual(page.nums.drivers.textContent, "1");
+    assert.strictEqual(page.status.hidden, false);
+    assert.match(page.status.textContent, /13 of 16 public Helper lists/);
+  }
+
+  // 6. Total offline / all fetches fail: live elements stay hidden, static placeholders untouched
+  {
+    const mockFetch = async () => {
+      throw new Error("network down");
+    };
+    const page = makeFakeDoc(true);
+    const summary = await counts.run(page.doc, mockFetch);
+    assert.strictEqual(summary.okCount, 0);
+    for (const b of page.liveBlocks) assert.strictEqual(b.hidden, true);
+    assert.strictEqual(page.status.hidden, true);
+    assert.strictEqual(page.box.hidden, true);
+    assert.strictEqual(page.nums.drivers.textContent, "—");
+  }
+
+  // 7. All 16 lists respond with empty arrays: renders 0 cleanly, omits table
+  {
+    const mockFetch = async () => ({ ok: true, status: 200, json: async () => ({ v: 1, names: [] }) });
+    const page = makeFakeDoc(true);
+    const summary = await counts.run(page.doc, mockFetch);
+    assert.strictEqual(summary.okCount, 16);
+    assert.strictEqual(summary.total, 0);
+    assert.strictEqual(page.nums.drivers.textContent, "0");
+    assert.strictEqual(page.box.hidden, false);
+    assert.strictEqual(page.box.children.length, 1, "only summary paragraph, no empty table");
+  }
+
+  console.log("test_helper_counts.js: all 7 test groups passed");
+}
+
+runTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

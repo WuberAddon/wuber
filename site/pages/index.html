@@ -37,6 +37,47 @@
   </figure>
 </section>
 
+<section class="band growing-band" id="growing" aria-labelledby="growing-h">
+  <div class="wrap">
+    <div class="growing-card reveal" data-growing="home">
+      <div class="growing-head">
+        <div>
+          <p class="eyebrow">Public counts · no tracking</p>
+          <h2 id="growing-h">Wuber is growing</h2>
+          <p class="growing-lede">Public numbers only, from places Wuber already publishes: addon downloads and characters opted in to the shared Wuber Helper lists.</p>
+        </div>
+        <div class="growing-actions">
+          <a class="btn btn-ghost btn-sm" href="{{root}}helper/#growing">See list by realm</a>
+        </div>
+      </div>
+      <dl class="growing-grid">
+        <div class="growing-stat growing-stat-primary">
+          <dt>Addon downloads</dt>
+          <dd class="growing-num">{{downloads_count}}</dd>
+          <dd class="growing-sub">CurseForge, Wago Addons, WowUp and GitHub Releases</dd>
+        </div>
+        <div class="growing-stat" data-growing-live hidden>
+          <dt>Warlock drivers listed</dt>
+          <dd class="growing-num" data-growing-count="drivers">&mdash;</dd>
+          <dd class="growing-sub">On the shared Helper list now</dd>
+        </div>
+        <div class="growing-stat" data-growing-live hidden>
+          <dt>Clickers listed</dt>
+          <dd class="growing-num" data-growing-count="clickers">&mdash;</dd>
+          <dd class="growing-sub">Ready to help click portals</dd>
+        </div>
+        <div class="growing-stat" data-growing-live hidden>
+          <dt>Riders listed</dt>
+          <dd class="growing-num" data-growing-count="riders">&mdash;</dd>
+          <dd class="growing-sub">Using the shared Helper list</dd>
+        </div>
+      </dl>
+      <p class="growing-status" data-growing-status aria-live="polite" hidden></p>
+      <p class="growing-note">Rides stay on your PC and are never sent anywhere, so Wuber does not publish a summon total or guess a "before Wuber" baseline. These counts come only from public download totals and opt-in Helper lists, with no player names and no cookies. <a href="{{root}}privacy/">Privacy</a></p>
+    </div>
+  </div>
+</section>
+
 <section class="band band-alt" id="baller">
   <div class="wrap grid-2">
     <div class="reveal">
@@ -271,3 +312,4 @@
   </div>
 </section>
 <div style="height:40px"></div>
+<script src="{{root}}assets/helper/counts.js" defer></script>

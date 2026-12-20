@@ -3,7 +3,40 @@
 <div class="wrap narrow prose">
 <figure><img src="{{root}}assets/img/helper-window.webp" width="960" height="956" alt="The Wuber Helper window showing character checkboxes, list counts and status" style="width:100%;max-width:720px;height:auto;border-radius:8px;border:1px solid #3b3b4f"><figcaption>The Wuber Helper sits in your system tray and updates the shared list every 15 minutes.</figcaption></figure>
 
-<div id="helper-counts" class="callout" hidden></div>
+<section class="growing-card growing-card-compact" id="growing" data-growing="helper" aria-labelledby="growing-h">
+  <div class="growing-head">
+    <div>
+      <p class="eyebrow">Public counts · no tracking</p>
+      <h2 id="growing-h">Wuber is growing</h2>
+      <p class="growing-lede">Addon downloads and characters currently opted in across the 16 public Helper lists.</p>
+    </div>
+  </div>
+  <dl class="growing-grid growing-grid-helper">
+    <div class="growing-stat growing-stat-primary">
+      <dt>Addon downloads</dt>
+      <dd class="growing-num">{{downloads_count}}</dd>
+      <dd class="growing-sub">CurseForge, Wago Addons, WowUp and GitHub Releases</dd>
+    </div>
+    <div class="growing-stat" data-growing-live hidden>
+      <dt>Warlock drivers</dt>
+      <dd class="growing-num" data-growing-count="drivers">&mdash;</dd>
+      <dd class="growing-sub">Listed now</dd>
+    </div>
+    <div class="growing-stat" data-growing-live hidden>
+      <dt>Clickers</dt>
+      <dd class="growing-num" data-growing-count="clickers">&mdash;</dd>
+      <dd class="growing-sub">Listed now</dd>
+    </div>
+    <div class="growing-stat" data-growing-live hidden>
+      <dt>Riders</dt>
+      <dd class="growing-num" data-growing-count="riders">&mdash;</dd>
+      <dd class="growing-sub">Listed now</dd>
+    </div>
+  </dl>
+  <p class="growing-status" data-growing-status aria-live="polite" hidden></p>
+  <div id="helper-counts" class="growing-breakdown" hidden></div>
+  <p class="growing-note">Rides stay on your PC and are never sent anywhere, so Wuber does not publish a summon total or guess a "before Wuber" baseline. Counts above show totals only, with no character names and no cookies. <a href="{{root}}privacy/helper/#public">What is public</a></p>
+</section>
 
 <h2 id="how">How it works</h2>
 <p>When you log in, Wuber only knows the drivers it has heard before. A driver on another layer, or one you have never met, can take minutes to show up. The Helper fixes that by sharing one list of Wuber drivers for your realm.</p>

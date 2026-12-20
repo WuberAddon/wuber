@@ -412,3 +412,32 @@ a.btn[href*="curseforge"]:hover,a.btn[href*="curseforge"]:focus-visible,a.btn[hr
 @media (prefers-reduced-motion:reduce){.eats-strip:hover,.eats-banner:hover img{transform:none}}
 @media (max-width:860px){.eats-feature{grid-template-columns:1fr;gap:18px}.eats-copy{padding:0 6px 8px}}
 @media (max-width:640px){.eats-mark{width:96px;height:96px;border-radius:14px}.eats-head{gap:14px;align-items:flex-start}.eats-head h1{font-size:1.4rem}.eats-strip{padding:12px;gap:14px}.eats-strip img{width:64px;height:64px}.eats-strip i{display:none}.eats-feature{padding:12px}}
+
+/* Wuber is growing: public download and Helper list counts (no tracking, no cookies) */
+.growing-band{padding:56px 0}
+.growing-card{background:var(--panel);border:1px solid var(--iron-hi);border-top:2px solid var(--gold);border-radius:var(--r);padding:26px 28px}
+.growing-card-compact{margin:24px 0 30px;padding:22px 24px}
+.growing-card h2{margin:0 0 8px;padding:0}
+.growing-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:16px 24px;margin-bottom:20px}
+.growing-head>div:first-child{flex:1 1 360px}
+.growing-lede{margin:0;color:var(--muted);max-width:44em}
+.growing-actions{flex:none;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.growing-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:0}
+.growing-grid-helper{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.growing-stat{display:flex;flex-direction:column;gap:4px;background:#0e0e18;border:1px solid var(--iron);border-radius:var(--r);padding:16px 18px}
+.growing-stat-primary{border-color:var(--brass)}
+.growing-stat[hidden],[data-growing-live][hidden],.growing-status[hidden],.growing-breakdown[hidden]{display:none}
+.growing-stat dt{font:700 .74rem/1.3 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+.growing-stat dd{margin:0}
+.growing-num{font:700 clamp(1.55rem,2.6vw,2.05rem)/1.1 var(--mono);color:var(--gold);font-variant-numeric:tabular-nums;margin-top:4px}
+.growing-sub{font-size:.86rem;line-height:1.4;color:var(--muted);margin-top:4px}
+.growing-status{margin:16px 0 0;font-size:.9rem;color:var(--muted);display:flex;align-items:center;gap:8px}
+.growing-status::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 3px rgba(249,197,62,.18)}
+.growing-breakdown{margin-top:18px;padding-top:16px;border-top:1px solid var(--iron)}
+.growing-summary{margin:0 0 10px}
+.growing-table{margin:8px 0 4px}
+.growing-table th.num,.growing-table td.num{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.growing-note{margin:16px 0 0;padding-top:14px;border-top:1px solid var(--iron);font-size:.88rem;line-height:1.55;color:var(--dim)}
+.growing-note:last-child{margin-bottom:0}
+@media (max-width:640px){.growing-band{padding:44px 0}.growing-card,.growing-card-compact{padding:18px 16px}.growing-grid,.growing-grid-helper{grid-template-columns:1fr}.growing-actions{width:100%}.growing-actions .btn{flex:1 1 100%}}
+@media (prefers-reduced-motion:reduce){.growing-card,.growing-stat,.growing-status::before{animation:none!important;transition:none!important}}
