@@ -260,6 +260,9 @@ local MAIN_H = 24 -- the "Main window" pill under them (its own line)
 local MAIN_LINE = PILL_H + 4 + MAIN_H -- the foot's two lines: Pause / Close, then Main window
 local FOOT = 8 + MAIN_LINE -- from the foot's top to the console's bottom edge
 local GRIP_W = 22 -- (2.8.0) the drag grip left of Main window: the button and its console move by it, no key held
+local ICON_W = MAIN_H -- (2.9.2) Skip and Gift icon buttons on the right of Main window
+local ICON_GAP = 4
+local ICON_ROOM = ICON_GAP + ICON_W + ICON_GAP + ICON_W -- kept even when the queue is empty so the bar never shifts
 
 -- (2.8.0) the grip shows while the button can be moved by the player (not locked; the console only shows floating)
 local function gripWanted()
@@ -343,12 +346,45 @@ local function placeGripTip(f, on, y, wdt, room, foot)
 	return true
 end
 
+-- (2.9.2) icon button on the driving bar (Skip / Gift): rounded raised fill matching buildGrip,
+-- token-coloured so every skin, Daylight and Colorblind recolour it; non-secure (works in combat, matching console)
+local function buildMiniIcon(parent, atlasName, iconSize, iconColour, onClick, tipKind)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(ICON_W, ICON_W)
+	b:RegisterForClicks("LeftButtonUp")
+	b.fill = T.Rounded(b, "raised", 8, "BACKGROUND", 0)
+	b.icon = T.Icon(b, atlasName, iconSize, iconColour or "white", "OVERLAY")
+	b.icon:SetPoint("CENTER", b, "CENTER", 0, 0)
+	safeScript(b, "OnEnter", function(self) self.fill:SetColor("line") end)
+	safeScript(b, "OnLeave", function(self) self.fill:SetColor("raised") end)
+	T.Press(b, { fill = b.fill, rest = "raised", hover = "line", pressed = "card" })
+	safeScript(b, "OnClick", onClick)
+	T.Tip(b, function() return D.ActionTipTitle(tipKind) end, function() return D.ActionTip(tipKind) end)
+	b:Hide()
+	return b
+end
+
+local function paintMiniBg(f)
+	if not (f and f.bg) then return end
+	if type(T.IsLight) == "function" and T.IsLight() then
+		local r, g, b = T.RGB("panel")
+		f.bg:SetColor({ r, g, b, 0.96 }, 0.96)
+	elseif T.activeTheme and T.activeTheme ~= T.DEFAULT_THEME then
+		local r, g, b = T.RGB("black")
+		f.bg:SetColor({ r, g, b, 0.94 }, 0.94)
+	else
+		f.bg:SetColor({ 0.07, 0.07, 0.13, 0.92 }, 0.92)
+	end
+end
+
 local function buildMini()
 	local f = CreateFrame("Frame", "WuberDriveMini", UIParent)
 	f:SetSize(300, 60)
 	f:SetFrameStrata("MEDIUM")
 	f:SetClampedToScreen(true)
 	f.bg = T.Rounded(f, { 0.07, 0.07, 0.13, 0.92 }, 14, "BACKGROUND", 0)
+	paintMiniBg(f)
+	if type(T.OnTheme) == "function" then T.OnTheme(f, paintMiniBg) end
 	f.rows = {}
 	for i = 1, 4 do
 		local r = D.Row(f, 284)
@@ -406,16 +442,23 @@ local function buildMini()
 	if type(D.BuildGoalBar) == "function" then f.goalBar = D.BuildGoalBar(f, 284) end
 	f.reply = D.ReplyChip(f)
 	f.reply:Hide()
-	-- (2.7.0) the window's Skip / Gift ride, here too: beside Main window, never over the big button
-	f.skip = T.Pill(f, W.L["Gift ride"], "dark", 148, MAIN_H)
-	f.skip.fill:SetColor("raised")
-	safeScript(f.skip, "OnClick", function()
-		D.PillClick()
+	-- (2.9.2) Skip and Gift icon buttons for the rider at the front of the queue (DR.SkipTarget),
+	-- calling the same Build.lua actions as the Drive console; hidden in Simple mode and when empty
+	-- (keeping their room in Advanced mode so Main window never shifts when riders arrive or leave)
+	f.skip = buildMiniIcon(f, "close", 12, "white", function()
+		if type(W.Advanced) ~= "function" or not W.Advanced() then return end
+		if type(dr("SkipTarget")) ~= "table" then return end
+		D.SkipClick()
 		f.dirty = true
 		D.UpdateMini()
-	end)
-	T.Tip(f.skip, function() return D.PillTipTitle() end, function() return D.PillTip() end)
-	f.skip:Hide()
+	end, "skip")
+	f.gift = buildMiniIcon(f, "gift", 14, "gold", function()
+		if type(W.Advanced) ~= "function" or not W.Advanced() then return end
+		if type(dr("SkipTarget")) ~= "table" then return end
+		D.GiftClick(true)
+		f.dirty = true
+		D.UpdateMini()
+	end, "gift")
 	f.grip = buildGrip(f)
 	f:Hide()
 	st.mini = f
@@ -822,13 +865,18 @@ local function updateMini()
 	local open = dr("IsOpen") == true
 	local paused = dr("IsPaused") == true
 	local canPause = not D.CanPause or D.CanPause()
-	local kind = D.PillKind()
+	local isAdv = type(W.Advanced) == "function" and W.Advanced() == true
+	local target = isAdv and dr("SkipTarget") or nil
+	local skipOn = type(target) == "table"
+	local giftOn = skipOn and type(D.CanGiftTarget) == "function" and D.CanGiftTarget(target) == true
+	local targetKey = skipOn and (S(target.key) or S(target.name) or "?") or ""
 	local crewOff = not open and not raid and dr("IsCaptain") ~= false and dr("CrewStops") == true
 	local listN = #list
 	local glowSig = D.GlowChipSig() -- (2.9.0) a new minute or tier on the GLOW UP chip lays the console out again
 	if not wasDirty and f:IsShown() and f.fullAt and t0 - f.fullAt < 5 and f.lastGlow == glowSig
 		and f.lastOpen == open and f.lastPaused == paused and f.lastCanPause == canPause
-		and f.lastRaid == raid and f.lastListN == listN and f.lastKind == kind and f.lastCrewOff == crewOff then
+		and f.lastRaid == raid and f.lastListN == listN and f.lastAdv == isAdv and f.lastSkipOn == skipOn
+		and f.lastGiftOn == giftOn and f.lastTarget == targetKey and f.lastCrewOff == crewOff then
 		if listN == 0 then return end
 		-- only refresh row timers; fall through to full relayout if any row changed height
 		local n = f.lastN or 0
@@ -843,8 +891,8 @@ local function updateMini()
 		if not heightChanged then return end
 	end
 	f.fullAt = t0
-	f.lastOpen, f.lastPaused, f.lastCanPause, f.lastRaid, f.lastListN, f.lastKind, f.lastCrewOff =
-		open, paused, canPause, raid, listN, kind, crewOff
+	f.lastOpen, f.lastPaused, f.lastCanPause, f.lastRaid, f.lastListN, f.lastAdv, f.lastSkipOn, f.lastGiftOn, f.lastTarget, f.lastCrewOff =
+		open, paused, canPause, raid, listN, isAdv, skipOn, giftOn, targetKey, crewOff
 	local wdt = N(f.baseW) or N(f:GetWidth()) or 300
 	local pauseWord = canPause and (paused and W.L["Resume"] or W.L["Pause"]) or W.L["Warlocks pause"]
 	local closeWord = raid and (open and W.L["Close"] or W.L["Start"]) or (open and W.L["Close"] or W.LC("button", "Open"))
@@ -883,22 +931,31 @@ local function updateMini()
 			pauseW, closeW = pw + spare, cw + spare
 		end
 	end
+	-- (2.8.0) the drag grip takes the left end of the Main window line
+	local gripOn = gripWanted()
+	local gripRoom = gripOn and (GRIP_W + 4) or 0
+	-- (2.9.2) Skip and Gift icon buttons always keep their room in Advanced mode (even when hidden),
+	-- so the bar keeps its width and height when the queue goes empty or a rider arrives
+	local iconRoom = isAdv and ICON_ROOM or 0
+	local needMain = math.ceil(N((T.FitWidth(f.main.label, W.L["Main window"]))) or 0) + MAIN_H
+	local needLine = 16 + gripRoom + needMain + iconRoom
+	if needLine > wdt then
+		grow = needLine - (N(f.baseW) or 300)
+		wdt = needLine
+		if open then
+			pauseW = math.floor((wdt - 16 - 2 * gap - gw) / 2)
+			closeW = pauseW
+			if math.max(needP, needC) > pauseW then
+				local spare = math.floor((wdt - (16 + 2 * gap + gw + needP + needC)) / 2)
+				pauseW, closeW = needP + spare, needC + spare
+			end
+		end
+	end
 	if grow ~= (N(f.grow) or 0) then
 		f.grow = grow
 		anchorMini(f)
 	end
-	-- (2.8.0) the drag grip takes the left end of the Main window line
-	local gripOn = gripWanted()
-	local gripRoom = gripOn and (GRIP_W + 4) or 0
-	-- (2.7.0) Skip / Gift ride beside Main window; on a line of its own where the two words do not fit one
-	local word, skipW, ownLine
-	if kind then
-		local function need(fs, text) return math.ceil(N((T.FitWidth(fs, text))) or 0) + MAIN_H end
-		word = D.PillWord()
-		skipW = math.max(64, need(f.skip.label, word))
-		ownLine = skipW + 4 + need(f.main.label, W.L["Main window"]) > wdt - 16 - gripRoom
-	end
-	local foot = FOOT + (ownLine and MAIN_H + 4 or 0)
+	local foot = FOOT
 	local y = 8
 	local room = N(f.ay)
 	if f.openHeader and type(D.PaintOpenHeader) == "function" then
@@ -1050,20 +1107,21 @@ local function updateMini()
 		-- (20 Nov hotfix) the gauge draws above the pills, so a pill can never cover the shard count
 		pcall(f.fuel.SetFrameLevel, f.fuel, (tonumber(f.pause:GetFrameLevel()) or 0) + 3)
 	end
-	local mainW = wdt - 16 - gripRoom
+	local mainY = -(y + PILL_H + 4)
+	local mainW = math.max(40, wdt - 16 - gripRoom - iconRoom)
 	placeGrip(f, gripOn, y)
-	if kind then
-		if not ownLine then mainW = mainW - 4 - skipW end
-		f.skip:SetWidth(ownLine and wdt - 16 or skipW)
-		f.skip:SetLabel(word)
-		f.skip:ClearAllPoints()
-		f.skip:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -(y + PILL_H + 4 + (ownLine and MAIN_H + 4 or 0)))
-	end
-	f.skip:SetShown(kind ~= nil)
 	f.main:SetWidth(mainW)
 	f.main:SetLabel(W.L["Main window"])
 	f.main:ClearAllPoints()
-	f.main:SetPoint("TOPLEFT", f, "TOPLEFT", 8 + gripRoom, -(y + PILL_H + 4))
+	f.main:SetPoint("TOPLEFT", f, "TOPLEFT", 8 + gripRoom, mainY)
+	f.skip:ClearAllPoints()
+	f.skip:SetPoint("TOPRIGHT", f, "TOPRIGHT", -(8 + ICON_W + ICON_GAP), mainY)
+	f.skip:SetShown(skipOn)
+	if skipOn and f.skip.wuberTipShown and type(T.RefreshTip) == "function" then T.RefreshTip(f.skip) end
+	f.gift:ClearAllPoints()
+	f.gift:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, mainY)
+	f.gift:SetShown(giftOn)
+	if giftOn and f.gift.wuberTipShown and type(T.RefreshTip) == "function" then T.RefreshTip(f.gift) end
 	f:SetHeight(y + foot)
 	if not f:IsShown() then f:Show() end
 end

@@ -3,7 +3,7 @@
 --   (2.6.0 look) its cards flat (FLAT, T.FlatCard: see-through on the window's art, a 1 px "line" edge; Mod.FLAT for UI.Driver.Draw),
 --   the "Your business" list (v.business, v.links: the five pages as rows at the end of the page), mode bar,
 --   welcome and provider views.
--- API: D.SetMode, D.CalmSegmented, D.FuelGauge, D.PlaceModeBar, D.BuildOpenHeader
+-- API: D.SetMode, D.CalmSegmented, D.FuelGauge, D.PlaceModeBar, D.BuildOpenHeader, D.ActionTipTitle, D.ActionTip, D.SkipTip, D.GiftTip, D.CanGiftTarget, D.SkipClick, D.GiftClick
 -- Internals: buildConsole, buildProvider, buildWelcome, crewChip, layStatus, planStatus, paintWelcome, FLAT
 -- Uses: UI.Driver.State, UI.Driver.Rows
 -- Later: UI.Driver.Console (D.Refresh, when the header's buttons change beside the switch)
@@ -435,14 +435,20 @@ do
 	end
 end
 
--- (2.7.0) The pill beside the big button, the window's and the small console's: "gift" once the ride it is about
+-- (2.7.0) The pill beside the big button, the window's: "gift" once the ride it is about
 -- is under way, else "skip"; nil: no pill (Simple mode, nobody, or that ride is a gift already).
+-- (2.9.2) Shared helpers (D.ActionTipTitle, D.ActionTip, D.SkipTip, D.GiftTip, D.CanGiftTarget, D.SkipClick, D.GiftClick)
+-- are called by both the Drive console's pill here and the floating driving bar's Skip/Gift icon buttons (Mini.lua).
 local UNDER_WAY = { summoning = true, waiting = true, arrived = true }
+local function isRaid()
+	return dr("Mode") == "raid" or (type(D.kit) == "table" and type(D.kit.RaidMode) == "function" and D.kit.RaidMode() == true)
+end
+
 function D.PillKind()
 	if type(W.Advanced) ~= "function" or not W.Advanced() then return nil end
 	local c = dr("SkipTarget")
 	if type(c) ~= "table" then return nil end
-	local under = dr("Mode") ~= "raid" and c.state ~= "paid" and c.state ~= "done" and c.state ~= "lead"
+	local under = not isRaid() and c.state ~= "paid" and c.state ~= "done" and c.state ~= "lead"
 		and (UNDER_WAY[c.state] or (tonumber(c.tries) or 0) > 0)
 	if not under or c.crewRide then return "skip" end
 	if c.gifted then return nil end
@@ -453,15 +459,19 @@ function D.PillWord()
 	return D.PillKind() == "gift" and W.L["Gift ride"] or W.L["Skip"]
 end
 
+function D.ActionTipTitle(kind)
+	return kind == "gift" and W.L["Gift this ride"] or W.L["Skip this rider"]
+end
+
 function D.PillTipTitle()
-	return D.PillKind() == "gift" and W.L["Gift this ride"] or W.L["Skip this rider"]
+	return D.ActionTipTitle(D.PillKind())
 end
 
 -- The tip's lines, { words, colour }. A raid has no blocklist: no Shift-click line there.
-function D.PillTip()
+function D.ActionTip(kind)
 	local c = dr("SkipTarget")
 	local who = type(c) == "table" and short(c.name) or W.L["this rider"]
-	if D.PillKind() == "gift" then
+	if kind == "gift" then
 		return {
 			{ W.Lf("%s pays no fare for this ride.", who), "white" },
 			{ W.L["No pay reminder, nobody is blocked. If they use Wuber, they're told you gifted it."], "white" },
@@ -472,23 +482,37 @@ function D.PillTip()
 		{ W.Lf("Takes %s off your list.", who), "white" },
 		{ W.L["No whisper, no charge. If they use Wuber, they see you can't take the ride. They can ask again."], "white" },
 	}
-	if dr("Mode") ~= "raid" then lines[3] = { W.L["Shift-click: skip and block them."], "muted" } end
+	if not isRaid() then lines[3] = { W.L["Shift-click: skip and block them."], "muted" } end
 	return lines
 end
 
-function D.PillClick()
-	if D.PillKind() == "gift" then
-		local c = dr("SkipTarget")
-		if call(DR.GiftRide, c) == true then toast(W.Lf("%s's ride is a gift", short(c.name)), "info") end
-		D.Refresh()
-		return
-	end
+function D.SkipTip()
+	return D.ActionTip("skip")
+end
+
+function D.GiftTip()
+	return D.ActionTip("gift")
+end
+
+function D.PillTip()
+	return D.ActionTip(D.PillKind())
+end
+
+function D.CanGiftTarget(c)
+	if type(c) ~= "table" then c = dr("SkipTarget") end
+	if type(c) ~= "table" then return false end
+	if isRaid() or c.crewRide then return false end
+	return dr("CanGift", c) == true
+end
+
+function D.SkipClick()
+	local target = dr("SkipTarget")
+	if type(target) ~= "table" then return nil end
 	local block = call(IsShiftKeyDown) == true
 	-- (AUD-196) "and blocked" only when Skip really put them on the blocklist: a rider only owed a
 	-- sorry (or a raider) is just skipped, so Shift-click gets the plain Skip's toast
 	local list = type(DR.db) == "table" and DR.db.blocklist
-	local target = block and dr("SkipTarget")
-	local key = type(target) == "table" and W.Key and call(W.Key, target.name)
+	local key = block and W.Key and call(W.Key, target.name)
 	local was = key and type(list) == "table" and list[key] ~= nil
 	local c = call(DR.Skip, block)
 	if type(c) == "table" then
@@ -496,6 +520,28 @@ function D.PillClick()
 		toast((block and now and not was) and W.Lf("%s is skipped and blocked", short(c.name)) or W.Lf("%s is skipped", short(c.name)), "info")
 	end
 	D.Refresh()
+	return c
+end
+
+function D.GiftClick(checkCan)
+	local c = dr("SkipTarget")
+	if type(c) ~= "table" or isRaid() or c.crewRide then return false end
+	if checkCan and not D.CanGiftTarget(c) then return false end
+	if call(DR.GiftRide, c) == true then
+		toast(W.Lf("%s's ride is a gift", short(c.name)), "info")
+		D.Refresh()
+		return true
+	end
+	D.Refresh()
+	return false
+end
+
+function D.PillClick()
+	if D.PillKind() == "gift" then
+		D.GiftClick(false)
+		return
+	end
+	D.SkipClick()
 end
 
 -- The hero card: the big button's slot (the lower part; the secure WuberDriveButton is laid
