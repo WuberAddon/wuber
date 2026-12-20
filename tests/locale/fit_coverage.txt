@@ -464,6 +464,7 @@ drawn	Is your driver window in the way? Grab the grip and drag it anywhere. Wube
 drawn	Issue coupon
 drawn	It can take a while. That is normal.
 drawn	It reaches every Wuber on your realm.
+drawn	Join today
 drawn	Just 10 more minutes
 drawn	Just me
 drawn	Just you
@@ -584,6 +585,7 @@ drawn	Not a rider (a helper)
 drawn	Not known
 drawn	Not listed
 drawn	Not now
+drawn	Not today
 drawn	Not paid, so no level progress.
 drawn	Not picked up yet
 drawn	Note for riders
@@ -946,6 +948,7 @@ drawn	VIG
 drawn	Very Important Geezer
 drawn	WUBER HOUR
 drawn	WUBER HOUR (4:20pm-5:20pm realm time): 67s fare cap, half-price 2g 50s BALLER tip, top-of-list placement, and new badges.
+drawn	WUBER HOUR at 4:20
 drawn	Waiting for %s to accept
 drawn	Waiting for %s to accept...
 drawn	Waiting for %s to come back online: driving goes on by itself.

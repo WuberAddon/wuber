@@ -5008,6 +5008,10 @@ L["What's new in Wuber 2.9.1"] = "Wuber 2.9.1의 새로운 점"
 L["WUBER HOUR (4:20pm-5:20pm realm time): 67s fare cap, half-price 2g 50s BALLER tip, top-of-list placement, and new badges."] = "WUBER HOUR(서버 시간 16:20-17:20): 요금 상한 67은, 반값 2골드 50은 BALLER 팁, 목록 최상단 배치 및 새 배지."
 L["Smoother Living Themes with Glass transparency, Take turns for multi-Warlock crews, first-click Request polish, and faster login."] = "유리 투명도를 갖춘 부드러운 라이브 테마, 다중 흑마법사 팀의 번갈아 소환, 첫 클릭 요청 개선 및 더 빠른 로그인."
 
+L["WUBER HOUR at 4:20"] = "16:20 WUBER HOUR"
+L["Join today"] = "오늘 참여"
+L["Not today"] = "오늘은 안 함"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."

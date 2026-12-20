@@ -5008,6 +5008,10 @@ L["What's new in Wuber 2.9.1"] = "Wuber 2.9.1 新功能"
 L["WUBER HOUR (4:20pm-5:20pm realm time): 67s fare cap, half-price 2g 50s BALLER tip, top-of-list placement, and new badges."] = "WUBER HOUR（伺服器時間16:20-17:20）：車資上限67銀、半價2金50銀BALLER小費、清單置頂與新徽章。"
 L["Smoother Living Themes with Glass transparency, Take turns for multi-Warlock crews, first-click Request polish, and faster login."] = "更流暢的動態主題與玻璃透明、多術士團隊輪流召喚、首次點擊請求優化以及更快的登入速度。"
 
+L["WUBER HOUR at 4:20"] = "16:20 WUBER HOUR"
+L["Join today"] = "今日參與"
+L["Not today"] = "今天不參加"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安裝，但還沒有此角色的司機清單。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "請透過時鐘旁的圖示開啟它，勾選此角色，然後輸入 /reload。"

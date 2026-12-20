@@ -489,3 +489,67 @@ test("wuberhour: CFG field 2/17, skewed-PC advertSrvAt waiver, BallerTipFor raw 
 
 	T.clean(w)
 end)
+
+test("wuberhour: 4:15 Drive-tab card (Join today / Not today)", function()
+	local w = T.newWorld()
+	local d = makeDriver(w, "Card Lock", { price = 10000, dest = "Undercity" })
+	local W, DR, D = d.W, d.W.Drive, d.W.Driver
+	W.db.coach = true
+	W.Char().frontDoor = true
+	W.Char().wizard = true
+	W.Char().wuberHourAuto = false
+	W.Char().wuberHourJoinDay = 0
+	W.Char().wuberHourSkipDay = 0
+	local srv = 1797783300 -- 16:15 UTC
+
+	-- Open Drive tab
+	W.UI.Toggle(true)
+	w:advance(1)
+	W.UI.SelectTab("Drive")
+	w:advance(0.5)
+
+	-- 16:14: card hidden
+	setRealmClock(d, 16, 14, srv - 60, srv - 60)
+	D.RefreshNow()
+	local v = D.ui and D.ui.console
+	ok(v ~= nil, "driver console built")
+	eq(v.wuberHourCard and v.wuberHourCard:IsShown() or false, false, "card hidden at 16:14")
+
+	-- 16:15 (pre): card shown with exact text and buttons
+	setRealmClock(d, 16, 15, srv, srv)
+	D.RefreshNow()
+	ok(v.wuberHourCard ~= nil and v.wuberHourCard:IsShown(), "card shown at 16:15")
+	eq(v.wuberHourCard.text:GetText(), "WUBER HOUR at 4:20", "card text")
+	ok(v.wuberHourCard.joinBtn and v.wuberHourCard.joinBtn:IsShown(), "Join today button shown")
+	ok(v.wuberHourCard.skipBtn and v.wuberHourCard.skipBtn:IsShown(), "Not today button shown")
+
+	-- Click "Join today" -> opts in for today, card hides
+	v.wuberHourCard.joinBtn:Click()
+	w:advance(0.2)
+	eq(W.Char().wuberHourJoinDay, W.RealmDay(), "Join today stamps wuberHourJoinDay")
+	eq(v.wuberHourCard:IsShown(), false, "card hides after Join today")
+
+	-- Reset and test 16:30 (active) + "Not today"
+	W.Char().wuberHourJoinDay = 0
+	setRealmClock(d, 16, 30, srv + 900, srv + 900)
+	D.RefreshNow()
+	ok(v.wuberHourCard:IsShown(), "card shown at 16:30 when not yet decided")
+	v.wuberHourCard.skipBtn:Click()
+	w:advance(0.2)
+	eq(W.Char().wuberHourSkipDay, W.RealmDay(), "Not today stamps wuberHourSkipDay")
+	eq(v.wuberHourCard:IsShown(), false, "card hides after Not today")
+
+	-- Reset and test wuberHourAuto = true -> card hidden
+	W.Char().wuberHourSkipDay = 0
+	W.Char().wuberHourAuto = true
+	D.RefreshNow()
+	eq(v.wuberHourCard:IsShown(), false, "card hidden when wuberHourAuto is true")
+
+	-- Reset auto, test 17:20 -> card hidden
+	W.Char().wuberHourAuto = false
+	setRealmClock(d, 17, 20, srv + 3900, srv + 3900)
+	D.RefreshNow()
+	eq(v.wuberHourCard:IsShown(), false, "card hidden at 17:20")
+
+	T.clean(w)
+end)

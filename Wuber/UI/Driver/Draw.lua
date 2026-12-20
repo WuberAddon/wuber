@@ -1512,6 +1512,7 @@ local function hideSell(v)
 	if v.praiseLine then v.praiseLine:Hide() end
 	if v.shiftLine then v.shiftLine:Hide() end
 	if v.pioneerRace then v.pioneerRace:Hide() end
+	if v.wuberHourCard then v.wuberHourCard:Hide() end
 	if DemandMod.hideLine then DemandMod.hideLine(v) end
 	if DemandMod.hideBusy then DemandMod.hideBusy(v) end
 	if v.wanted then v.wanted:Hide() end
@@ -1991,6 +1992,46 @@ local function drawRaidCard(v, y)
 	return y + h + 12
 end
 
+local function drawWuberHourCard(v, y)
+	if not D.ShowWuberHourCard() then
+		if v.wuberHourCard then setShown(v.wuberHourCard, false) end
+		return y
+	end
+	local card = v.wuberHourCard
+	if not card then
+		card = T.Card(v.scroll.content, SLOT_W, 82, { colour = "card", radius = 14, border = "gold" })
+		card.text = T.Text(card, "body", "gold", "LEFT", "bold")
+		card.text:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
+		card.text:SetWidth(SLOT_W - 28)
+		T.Lines(card.text, 2)
+		card.text:SetText(W.L["WUBER HOUR at 4:20"])
+		local maxBtnW = math.floor((SLOT_W - 28 - 8) / 2)
+		card.joinBtn = T.Pill(card, W.L["Join today"], "primary", 120, 26)
+		T.Box(card.joinBtn.label, card.joinBtn, { min = 96, max = maxBtnW, pad = 26, flow = true })
+		safeScript(card.joinBtn, "OnClick", function()
+			dr("WuberHourJoinToday")
+			D.Refresh(true)
+		end)
+		card.skipBtn = T.Pill(card, W.L["Not today"], "ghost", 104, 26)
+		T.Box(card.skipBtn.label, card.skipBtn, { min = 84, max = maxBtnW, pad = 26, flow = true })
+		safeScript(card.skipBtn, "OnClick", function()
+			dr("WuberHourSkipToday")
+			D.Refresh(true)
+		end)
+		card.joinBtn:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 14, 12)
+		card.skipBtn:SetPoint("LEFT", card.joinBtn, "RIGHT", 8, 0)
+		v.wuberHourCard = card
+	end
+	card.text:SetText(W.L["WUBER HOUR at 4:20"])
+	local th = math.max(18, math.ceil(N(card.text:GetStringHeight()) or 18))
+	local h = 12 + th + 10 + 26 + 12
+	card:SetHeight(h)
+	card:ClearAllPoints()
+	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	setShown(card, true)
+	return y + h + 12
+end
+
 local function drawConsole(v)
 	local t = now()
 	drawStatus(v)
@@ -2019,6 +2060,7 @@ local function drawConsole(v)
 		y = BuildMod.drawGoalBar(v, y)
 		y = drawShiftTimer(v, y)
 		y = drawRaidCard(v, y)
+		y = drawWuberHourCard(v, y)
 		local pText = (not D.ConsoleHasCard(v, t)) and D.PraiseLine(t) or nil
 		y = drawConsoleNote(v, "praiseLine", y, pText, "gold")
 		-- (2.3; r18) unfolded: the riders stay on the left under the buttons; the crew, today's takings

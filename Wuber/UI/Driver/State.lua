@@ -7,7 +7,7 @@
 --   (D.SetOnline(false) asks "N riders are still with you. Close anyway?" when riders are listed),
 --   D.CanPause, D.SetPaused, D.AdvertPlan, D.AdvertWhy, D.AdvertTarget, D.AdvertClicked, D.PaintAdvert,
 --   D.CrewShards, D.ShiftMinutes, D.SetShiftMinutes, D.CycleShiftMinutes, D.ShiftTimerText, D.CheckShiftTimer,
---   D.RidersHelpedText
+--   D.RidersHelpedText, D.ShowWuberHourCard
 -- Internals: Char, Crew, Dest, FOOT_H, HERO_H, IsOpen, IsPaused, IsWarlock, List, MAX_ROWS, N, PAD,
 --   PILL_H, Price, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_H, RaidMode, RidersHere, S, SLOT_H, SLOT_W,
 --   STRIP_H, TOP_FIXED, advertOn, call, dr, inCombat, money, now, safeScript, setShown, short,
@@ -1003,8 +1003,19 @@ local function frameShown(f)
 	return f ~= nil and type(f.IsShown) == "function" and call(f.IsShown, f) == true
 end
 
+function D.ShowWuberHourCard()
+	if RaidMode() or D.Role() == "helper" then return false end
+	local win = type(W.WuberHourWindow) == "function" and W.WuberHourWindow() or nil
+	if win ~= "pre" and win ~= "active" then return false end
+	local ch = Char()
+	if type(ch) ~= "table" or ch.wuberHourAuto == true then return false end
+	local day = type(W.RealmDay) == "function" and W.RealmDay() or nil
+	if day ~= nil and (ch.wuberHourJoinDay == day or ch.wuberHourSkipDay == day) then return false end
+	return true
+end
+
 function D.ConsoleHasCard(v, t)
-	if frameShown(v.raidCard) or frameShown(v.tenMore) or frameShown(v.ready)
+	if frameShown(v.raidCard) or frameShown(v.wuberHourCard) or frameShown(v.tenMore) or frameShown(v.ready)
 		or frameShown(v.owing) or frameShown(v.leftEarly) then
 		return true
 	end
