@@ -80,7 +80,7 @@ end
 test("eats find buyer: contract (public names)", function()
 	local w, m = two()
 	if not has(m, "InviteBuyer") then ok(false, "Eats.InviteBuyer is there") T.clean(w) return end
-	for _, name in ipairs({ "InviteOn", "SetInviteOn", "InviteBlock", "InviteBuyer", "Invited", "Joined", "FindLines", "TargetMacro", "TargetPill", "TargetClicked" }) do
+	for _, name in ipairs({ "InviteOn", "SetInviteOn", "InviteBlock", "InviteBuyer", "Invited", "InvitedForOrder", "Joined", "FindLines", "TargetMacro", "TargetPill", "TargetClicked" }) do
 		eq(type(m.W.Eats[name]), "function", "Eats." .. name)
 	end
 	eq(m.W.Eats.TUNE.leaveAfter, 3, "leaveAfter tunable is 3 s")
@@ -125,6 +125,12 @@ end)
 test("eats find buyer: no auto-invite in raid, full party, non-leader, already grouped, instance, BG, combat, setting off, blocked, or Decline", function()
 	local cases = {
 		{ "raid", function(w) local g = w:group({ MAGE, THIRD }) g.raid = true end, "group" },
+		{ "secret IsInRaid", function(w, m)
+			w:group({ MAGE, THIRD })
+			local orig = m.env.IsInRaid
+			m.env.IsInRaid = function() return H.SECRET end
+			return function() m.env.IsInRaid = orig end
+		end, "group" },
 		{ "full party", function(w) local g = w:group({ MAGE, THIRD }) for i = 1, 3 do g.members[#g.members + 1] = "Nobody" .. i end end, "group" },
 		{ "not leader", function(w) w:group({ THIRD, MAGE }) end, "group" },
 		{ "buyer already in group", function(w) w:group({ MAGE, BUYER }) end, "grouped" },
@@ -136,21 +142,30 @@ test("eats find buyer: no auto-invite in raid, full party, non-leader, already g
 			db.blockedBuild = db.blockedBuild or {}
 			db.blockedBuild[m.W.Build()] = { invite = true }
 		end, "blocked" },
+		{ "W.Invite returns false", function(_, m)
+			local orig = m.W.Invite
+			m.W.Invite = function() return false end
+			return function() m.W.Invite = orig end
+		end, nil },
 		{ "decline", nil, nil },
 	}
 	for _, case in ipairs(cases) do
 		local w, m, b = two({ third = true })
 		if not has(m, "InviteBuyer") then ok(false, "Eats.InviteBuyer is there") T.clean(w) return end
-		if case[2] then case[2](w, m) end
+		local undo = case[2] and case[2](w, m) or nil
 		local id = order(w, m, b)
 		local before = invitesFrom(w, MAGE)
 		if case[1] == "decline" then m.W.Eats.DeclineOrder(id) else m.W.Eats.AcceptOrder(id) end
 		w:advance(3)
 		eq(invitesFrom(w, MAGE) - before, 0, case[1] .. ": no invite")
+		if case[1] == "W.Invite returns false" then
+			ok(not m.W.Eats.Invited(id), "W.Invite returning false is NOT marked Invited")
+		end
 		if case[1] ~= "decline" then
 			eq((b.W.Eats.Order(id) or {}).state, "accepted", case[1] .. ": order continues")
 			if case[3] then eq(m.W.Eats.InviteBlock(id), case[3], case[1] .. ": InviteBlock reason") end
 		end
+		if undo then undo() end
 		T.clean(w)
 	end
 
@@ -313,18 +328,24 @@ test("eats find buyer: buyer leaves ~3 s after delivered/cancel/timeout, defers 
 	eq(w:player(BUYER).group, nil, "leaves once combat ends")
 	T.clean(w)
 
-	-- autoLeave == false -> stays
-	w, m, b = two()
-	b.W.db.autoLeave = false
-	id = order(w, m, b)
-	m.W.Eats.AcceptOrder(id)
-	w:advance(2)
-	ok(together(w), "grouped with autoLeave off")
-	m.W.Eats.MarkDelivered(id, "trade")
-	b.W.Eats.MarkDelivered(id, "trade")
-	w:advance(10)
-	ok(together(w), "stays in group when autoLeave is false")
-	T.clean(w)
+	-- autoLeave == false (at end, and toggled off mid-delay during the 3 s wait) -> stays
+	for _, late in ipairs({ false, true }) do
+		w, m, b = two()
+		if not late then b.W.db.autoLeave = false end
+		id = order(w, m, b)
+		m.W.Eats.AcceptOrder(id)
+		w:advance(2)
+		ok(together(w), (late and "late " or "") .. "grouped before autoLeave check")
+		m.W.Eats.MarkDelivered(id, "trade")
+		b.W.Eats.MarkDelivered(id, "trade")
+		if late then
+			w:advance(1)
+			b.W.db.autoLeave = false
+		end
+		w:advance(10)
+		ok(together(w), (late and "late " or "") .. "stays in group when autoLeave is false")
+		T.clean(w)
+	end
 
 	-- grouped before order -> stays
 	local c
@@ -399,6 +420,11 @@ test("eats find buyer: /reload persists Mage eatsInvite setting and drops buyer 
 	m.env.C_PartyInfo.InviteUnit(BUYER)
 	w:advance(2)
 	eq(w:player(BUYER).group, nil, "after /reload buyer has no live order and does not auto-accept")
+	eq(m.W.Eats.Invited(id), false, "invited state not persisted across /reload")
+	eq(b.W.Eats.Joined(id), false, "joined state not persisted across /reload")
+	if T.HAVE_UI then
+		ok(m.env.WuberEatsTargetButton ~= nil, "WuberEatsTargetButton recreated after /reload")
+	end
 	T.clean(w)
 end)
 
@@ -427,6 +453,14 @@ test("eats find buyer: Mage PinView line is non-nil (zone + place + compass + ya
 		eq(tr and E.text(tr.status), where, "buyer line shown on Mage console")
 		eq(tr and E.text(tr.estimate), heading, "compass and yards shown on Mage console")
 	end
+	-- stale hidden ungrouped position (age > PIN_HIDE) returns nil, nil from FindLines
+	b.W.Eats.TUNE.trackRepeat = 100000
+	m.W.Eats.TUNE.trackRepeat = 100000
+	w:advance(Em.EATS.PIN_HIDE + 20)
+	eq(Em.PinView(id).state, "hidden", "stale ungrouped buyer becomes hidden")
+	local sw, sh = Em.FindLines(id)
+	eq(sw, nil, "FindLines returns nil where when stale hidden")
+	eq(sh, nil, "FindLines returns nil heading when stale hidden")
 	T.clean(w)
 
 	-- W.PlaceAt case: buyer near Crossroads in The Barrens (1413, 0.517, 0.300) -> "<buyer> is near Crossroads in The Barrens"
@@ -590,6 +624,23 @@ test("eats find buyer: Target <buyer> clicks real WuberEatsTargetButton, refuses
 	eq(m.player.target and m.player.target.name, BUYER, "direct click targeted buyer")
 	eq(S[btn].attrs.macrotext, "", "macrotext emptied after direct click")
 
+	-- Combat lockdown while overlay is left visible: clicking REAL WuberEatsTargetButton directly shows After combat
+	m.player.target = nil
+	m:fire("PLAYER_TARGET_CHANGED")
+	w:advance(1)
+	m.W.UI.SyncSecure()
+	ok(H.visible(btn), "WuberEatsTargetButton visible before lockdown check")
+	m.player.combat = true -- (simulates combat lockdown starting while overlay is still shown)
+	eq(Em.TargetMacro(), nil, "no macro during lockdown")
+	local lockHit = m:clickOn(btn)
+	w:advance(1)
+	eq(lockHit, btn, "lockdown click hit real WuberEatsTargetButton")
+	eq(m.player.target, nil, "lockdown click did not target buyer")
+	ok(E.says(con.handover, m.W.L["After combat"]), "lockdown click on WuberEatsTargetButton shows After combat")
+	m.player.combat = false
+	m:fire("PLAYER_REGEN_ENABLED")
+	w:advance(1)
+
 	-- Macro injection guard rejects control chars and macro separators
 	local realActive = Em.ActiveOrder
 	for _, bad in ipairs({ "Bea\n/dance", "Bea\r/say hi", "Bea|cffffffff", "Bea; /camp", "Bea/test", "Bea\\test", "Bea[help]", " Bea", "" }) do
@@ -618,14 +669,21 @@ test("eats find buyer: auto-invited delivery still earns Mage title credit; pre-
 	eq(m.W.Eats.TitleCount(), 1, "auto-invited buyer delivery still counts for Mage title")
 	T.clean(w)
 
-	-- pre-existing groupmate still does NOT count
+	-- pre-existing groupmate still does NOT count (even if they drop group and Mage clicks Invite <buyer>)
 	w, m, b = two()
 	w:group({ MAGE, BUYER })
 	w:advance(1)
 	id = order(w, m, b)
 	m.W.Eats.AcceptOrder(id)
 	w:advance(2)
-	ok(not m.W.Eats.Invited(id), "pre-existing groupmate was not invited by Wuber")
+	ok(not m.W.Eats.Invited(id), "pre-existing groupmate was not auto-invited")
+	ok(not m.W.Eats.InvitedForOrder(id), "InvitedForOrder false for pre-existing groupmate")
+	w:leave(BUYER)
+	w:advance(1)
+	ok(m.W.Eats.InviteBuyer(id), "manual re-invite goes out")
+	w:advance(2)
+	ok(together(w), "pre-existing groupmate rejoined")
+	ok(not m.W.Eats.InvitedForOrder(id), "InvitedForOrder stays false even after manual re-invite")
 	m.W.Eats.MarkDelivered(id, "trade")
 	b.W.Eats.MarkDelivered(id, "trade")
 	w:advance(1)

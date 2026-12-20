@@ -16,11 +16,11 @@
 --   yards) in PinView and FindLines when the pin cannot be placed (see the section at the end).
 -- API: Eats.TrackOf, Eats.MyPos, Eats.TrackLine, Eats.Distance, Eats.EstimateText, Eats.PinView, Eats.PinTip,
 --   Eats.TrackJoke, Eats.CAPITALS, Eats.TRACK_WORDS, Eats.InviteOn, Eats.SetInviteOn, Eats.InviteBlock, Eats.InviteBuyer,
---   Eats.Invited, Eats.Joined, Eats.FindLines
--- Internals: WORDS, GROUP_UNITS, tracks, early, clock, myPos, partyPos, peerCoords, thousandths, worldOf, yardsBetween,
---   onMapRaw, onMyMap, zoneName, stageFor, start, sendNow, tick, heard, heardW, heardM, viewSig, invited, joined,
---   origGroups, dirText, plainCall, groupRoom, inviteOnAccept, liveOrderOf, noteOrigGroup, inviteHeard, leave,
---   leaveLater, headingFor, findLinesFor, rosterChanged
+--   Eats.Invited, Eats.InvitedForOrder, Eats.Joined, Eats.FindLines
+-- Internals: WORDS, PARTY_UNITS, tracks, early, clock, isRaidNow, myPos, partyPos, peerCoords, thousandths, worldOf,
+--   yardsBetween, onMapRaw, onMyMap, zoneName, stageFor, start, sendNow, tick, heard, heardW, heardM, viewSig, invited,
+--   preGrouped, joined, origGroups, dirText, plainCall, inInstanceOrBG, groupRoom, inviteOnAccept, liveOrderOf,
+--   noteOrigGroup, inviteHeard, leave, leaveLater, headingFor, findLinesFor, rosterChanged
 -- Uses: Eats.Core, Eats.Switch, Eats.Net, Eats.Order
 -- Later: UI.Eats.Tracker (the buyer's map panel, console.track)
 -- Events: listens Listen EATS, login, On PARTY_INVITE_REQUEST, On GROUP_ROSTER_UPDATE; fires EATS ("track", id: a position arrived, the pin's view
@@ -59,19 +59,27 @@ Eats.TRACK_WORDS = WORDS
 
 local tracks = {} -- order id -> { id, role, other (name), otherKey, sent, lastAt, lastKey, peer, ... } (memory only)
 local early = {}  -- order id -> an m heard just before this client saw the accept (one, memory only)
-local GROUP_UNITS = {}
-for i = 1, 4 do GROUP_UNITS[#GROUP_UNITS + 1] = "party" .. i end
-for i = 1, 40 do GROUP_UNITS[#GROUP_UNITS + 1] = "raid" .. i end
+local PARTY_UNITS = { "party1", "party2", "party3", "party4" }
 
 local function clock() return W.Num(GetTime and GetTime()) or 0 end
 
--- live map position of a grouped player by key (nil when not grouped or unreadable/secret); allocates nothing
+-- fail-safe raid check: returns true on pcall error or WoW 1.60.1 secret value
+local function isRaidNow()
+	local fn = rawget(_G, "IsInRaid")
+	if type(fn) ~= "function" then return false end
+	local ok, v = pcall(fn)
+	if not ok then return true end
+	if v ~= nil and W.Plain(v) == nil then return true end
+	return W.Plain(v) == true
+end
+
+-- live map position of a party member (party1..party4) by key (nil when not grouped, in a raid, or unreadable/secret); allocates nothing
 local function partyPos(key)
-	if not (key and W.InGroup()) then return nil end
+	if not (key and W.InGroup()) or isRaidNow() then return nil end
 	local cm = rawget(_G, "C_Map")
 	if type(cm) ~= "table" or type(cm.GetBestMapForUnit) ~= "function" or type(cm.GetPlayerMapPosition) ~= "function" then return nil end
-	for i = 1, #GROUP_UNITS do
-		local u = GROUP_UNITS[i]
+	for i = 1, #PARTY_UNITS do
+		local u = PARTY_UNITS[i]
 		local name = W.UnitName(u)
 		if name and W.Key(name) == key then
 			local okM, map = pcall(cm.GetBestMapForUnit, u)
@@ -80,7 +88,7 @@ local function partyPos(key)
 			map = math.floor(map)
 			local okP, pos = pcall(cm.GetPlayerMapPosition, map, u)
 			pos = okP and W.Plain(pos) or nil
-			if type(pos) ~= "table" or type(pos.GetXY) ~= "function" then return nil end
+			if (type(pos) ~= "table" and type(pos) ~= "userdata") or type(pos.GetXY) ~= "function" then return nil end
 			local okXY, x, y = pcall(pos.GetXY, pos)
 			x, y = okXY and W.Plain(x) or nil, okXY and W.Plain(y) or nil
 			if type(x) ~= "number" or type(y) ~= "number" or x < 0 or x > 1 or y < 0 or y > 1 or (x == 0 and y == 0) then return nil end
@@ -90,7 +98,7 @@ local function partyPos(key)
 	return nil
 end
 
--- the peer's best known coordinates as scalars (map, x, y, at, cap, stage): for the Mage, live party unit position when
+-- the peer's best known coordinates as scalars (map, x, y, at, cap, stage, live): for the Mage, live party unit position when
 -- grouped and fresher than w (after a real w proved the game shares the buyer's position; zero wire change), else the last w;
 -- for the buyer, always the Mage's m
 local function peerCoords(t)
@@ -99,11 +107,11 @@ local function peerCoords(t)
 	if t.role == "mage" and p and p.map then
 		local pm, px, py = partyPos(t.otherKey)
 		if pm then
-			return pm, px, py, clock(), p.cap == true, p.stage
+			return pm, px, py, clock(), p.cap == true, p.stage, true
 		end
 	end
 	if not p then return nil end
-	return p.map, p.x, p.y, p.at, p.cap == true, p.stage
+	return p.map, p.x, p.y, p.at, p.cap == true, p.stage, false
 end
 
 -- this client's own map id, x, y (0..1), or nil: a nil, failing or secret answer is no position (design U3, U12)
@@ -465,6 +473,7 @@ Eats.TUNE.leaveAfter = 3   -- the buyer leaves the Mage's group this many second
 Eats.TUNE.partyMax = 5     -- a party with this many members has no room (the Mage never makes a raid for an order)
 
 local invited = {}    -- order id -> true/false: this order's buyer was auto-invited (tried once per order)
+local preGrouped = {} -- order id -> true: buyer was already in the Mage's group when the order was accepted
 local joined = {}     -- order id -> { mage = key, origGroup = set, leaving = bool }: buyer accepted this Mage's invite
 local origGroups = {} -- order id -> { members = set }: buyer's group members when the order was placed
 
@@ -488,6 +497,10 @@ local function plainCall(name, ...)
 	return W.Plain(v)
 end
 
+local function inInstanceOrBG()
+	return W.InInstance() or (type(W.InBattleground) == "function" and W.InBattleground())
+end
+
 -- Eats.InviteOn() -> the Mage's setting "Invite my buyers so we can find each other" (on unless W.db.eatsInvite is false)
 function Eats.InviteOn() return not (type(W.db) == "table" and W.db.eatsInvite == false) end
 
@@ -501,7 +514,7 @@ end
 -- the Mage's group has room for one more: solo, or the leader of a party (not a raid) under Eats.TUNE.partyMax
 local function groupRoom()
 	if not W.InGroup() then return true end
-	if plainCall("IsInRaid") == true then return false end
+	if isRaidNow() then return false end
 	if plainCall("UnitIsGroupLeader", "player") ~= true then return false end
 	local n = W.Num(plainCall("GetNumGroupMembers")) or Eats.TUNE.partyMax
 	return n < Eats.TUNE.partyMax
@@ -511,10 +524,10 @@ end
 -- "instance" (dungeon, raid, arena or BG), "blocked" (the game refused invites on this build), "group" (raid/full/not leader)
 function Eats.InviteBlock(id)
 	local o = Eats.Order(id)
-	if not (o and o.role == "mage" and o.state == "accepted" and o.buyerName) then return "order" end
+	if not (o and o.role == "mage" and o.state == "accepted" and type(o.buyerName) == "string" and o.buyerName ~= "") then return "order" end
 	if W.InGroupWith(o.buyer) then return "grouped" end
 	if W.InCombat() then return "combat" end
-	if W.InInstance() then return "instance" end
+	if inInstanceOrBG() then return "instance" end
 	if W.IsBlocked("invite") then return "blocked" end
 	if not groupRoom() then return "group" end
 	return nil
@@ -525,7 +538,8 @@ function Eats.InviteBuyer(id)
 	id = W.Plain(id) or ""
 	if Eats.InviteBlock(id) then return false end
 	local o = Eats.Order(id)
-	if not W.Try("invite", W.Invite, o.buyerName) then return false end
+	local ok, sent = W.Try("invite", W.Invite, o.buyerName)
+	if not (ok and sent) then return false end
 	invited[id] = true
 	W.Fire("EATS", "track", id)
 	return true
@@ -534,13 +548,21 @@ end
 -- Eats.Invited(id) -> whether this client invited the order's buyer
 function Eats.Invited(id) return invited[W.Plain(id) or ""] == true end
 
+-- Eats.InvitedForOrder(id) -> true when this order's buyer was NOT in the Mage's group before Accept and was invited for it
+function Eats.InvitedForOrder(id)
+	local k = W.Plain(id) or ""
+	return invited[k] == true and not preGrouped[k]
+end
+
 -- Eats.Joined(id) -> whether this buyer's Wuber accepted the order's Mage's invite
 function Eats.Joined(id) return joined[W.Plain(id) or ""] ~= nil end
 
 -- the Mage accepted: one automatic invite per order, when the setting is on
 local function inviteOnAccept(id)
 	local o = Eats.Order(id)
-	if not (o and o.role == "mage") or invited[id] ~= nil or not Eats.InviteOn() then return end
+	if not (o and o.role == "mage") then return end
+	if preGrouped[id] == nil and W.InGroupWith(o.buyer) then preGrouped[id] = true end
+	if invited[id] ~= nil or not Eats.InviteOn() then return end
 	if not Eats.InviteBuyer(id) then invited[id] = false end
 end
 
@@ -561,13 +583,13 @@ end
 
 -- the buyer: an invite (only its own order's Mage's is accepted, by Wuber)
 local function inviteHeard(inviter)
-	if not (W.db and W.db.autoAccept ~= false) then return end
+	if not (type(W.db) == "table" and W.db.autoAccept ~= false) then return end
 	local key = W.Key(W.CleanName(inviter))
 	local o = key and liveOrderOf(key)
 	if not o or joined[o.id] then return end
-	if W.InGroup() or W.InCombat() or W.InInstance() or W.RideActive() then return end
+	if W.InGroup() or W.InCombat() or inInstanceOrBG() or W.RideActive() then return end
 	local Rides = W.Mod("Net.Rides")
-	if type(Rides) ~= "table" or type(Rides.acceptInvite) ~= "function" then return end
+	if type(Rides) ~= "table" or type(Rides.acceptInvite) ~= "function" then error("Eats.Track requires Net.Rides.acceptInvite") end
 	if Rides.acceptInvite() then
 		local og = origGroups[o.id]
 		joined[o.id] = { mage = key, origGroup = og and og.members or nil }
@@ -581,8 +603,13 @@ end)
 -- the buyer leaves the Mage's group after the order (only one it joined for the order; never in combat; never if a
 -- pre-existing groupmate is present)
 local function leave(id, j)
+	if W.InCombat() then
+		W.AfterCombat(function() W.Safe("eats-invite-leave", leave, id, j) end)
+		return
+	end
 	joined[id] = nil
 	origGroups[id] = nil
+	if not (type(W.db) == "table" and W.db.autoLeave ~= false) then return end
 	if not (W.InGroup() and W.InGroupWith(j.mage)) or W.RideActive() then return end
 	if liveOrderOf(j.mage) then return end -- (a new order of the same Mage: the group stays for it)
 	if type(j.origGroup) == "table" and type(W.GroupKeys) == "function" then
@@ -602,7 +629,7 @@ local function leaveLater(id)
 		if not j then origGroups[id] = nil end
 		return
 	end
-	if not (W.db and W.db.autoLeave ~= false) then
+	if not (type(W.db) == "table" and W.db.autoLeave ~= false) then
 		joined[id] = nil
 		origGroups[id] = nil
 		return
@@ -647,12 +674,14 @@ findLinesFor = function(t, pm, px, py)
 end
 
 -- Eats.FindLines(id) -> for the Mage, where the buyer is: "<buyer> is in <zone>" or "<buyer> is near <place> in <zone>"
--- (W.PlaceAt at the buyer's position), and the compass line with yards (or nil, nil: no position or not the Mage's order).
+-- (W.PlaceAt at the buyer's position), and the compass line with yards (or nil, nil: no position, stale hidden position,
+-- or not the Mage's order).
 function Eats.FindLines(id)
 	local t = tracks[W.Plain(id) or ""]
 	if not (t and t.role == "mage") then return nil, nil end
-	local pm, px, py = peerCoords(t)
+	local pm, px, py, pat, pcap, _, live = peerCoords(t)
 	if not pm then return nil, nil end
+	if not live and (clock() - pat) > EATS.PIN_HIDE and not pcap then return nil, nil end
 	local where, heading = findLinesFor(t, pm, px, py)
 	return where, heading
 end
@@ -677,6 +706,7 @@ W.Listen("EATS", function(what, id)
 		if id then W.Safe("eats-invite-leave", leaveLater, id) end
 	elseif what == "off" then
 		invited = {}
+		preGrouped = {}
 		origGroups = {}
 	end
 end)

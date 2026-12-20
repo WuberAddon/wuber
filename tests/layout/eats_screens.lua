@@ -168,6 +168,9 @@ function X.install(L, W)
 						shotStub(Eats, "Offers", function() return { order } end)
 						shotStub(Eats, "ActiveOrder", function() return order end)
 						shotStub(Eats, "InviteBlock", function() return nil end)
+						shotStub(Eats, "PinView", function()
+							return { state = "zone", zone = "Durotar", line = w.Lf("%s is near %s in %s", "Bea", "Razor Hill", "Durotar") }
+						end)
 						shotStub(Eats, "FindLines", function()
 							return w.Lf("%s is near %s in %s", "Bea", "Razor Hill", "Durotar"),
 								w.Lf("About %d yards southeast. About %d min (a guess).", 777, 2)

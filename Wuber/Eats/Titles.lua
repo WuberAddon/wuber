@@ -143,7 +143,8 @@ end
 local function notCounted(o)
 	local key = o.buyer
 	if type(key) ~= "string" or key == "" or key == W.Key(W.Me()) then return "self" end
-	if type(W.InGroupWith) == "function" and not (type(Eats.Invited) == "function" and Eats.Invited(o.id)) then
+	local eatsInvited = type(Eats.InvitedForOrder) == "function" and Eats.InvitedForOrder(o.id)
+	if type(W.InGroupWith) == "function" and not eatsInvited then
 		local ok, yes = pcall(W.InGroupWith, key)
 		if ok and yes then return "group" end
 	end

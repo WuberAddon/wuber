@@ -197,7 +197,7 @@ function Eats.DrawHandover(holder, inner)
 	end
 	y = put(holder, h.invite, showInvite, y)
 	-- (2.9.2) Target <buyer> while the target is not the buyer (WuberEatsTargetButton lies over it out of combat)
-	local showTarget = not targetIsBuyer(o)
+	local showTarget = not targetIsBuyer(o) and type(o.buyerName) == "string" and o.buyerName ~= ""
 	if showTarget then
 		local label = W.Lf("Target %s", who) -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
 		h.target:SetLabel(label)

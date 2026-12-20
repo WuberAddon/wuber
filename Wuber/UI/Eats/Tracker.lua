@@ -154,7 +154,7 @@ local function draw(tr, o)
 	local noBuyerPos = awaitingPos and posAge >= 4.5
 	-- (2.9.2) the Mage, the pin not on the strip: where the buyer is (zone, place) and the compass line with yards
 	local where, heading = nil, nil
-	if not buyer and not placed then
+	if not buyer and not placed and v.state ~= "hidden" then
 		if type(Eats.FindLines) == "function" then where, heading = Eats.FindLines(o.id) end
 		where = where or v.line
 		heading = heading or v.heading
