@@ -351,6 +351,7 @@ end)
 -- 2.5.1: field 13 "1" = "Keep driving with clickers offline" (DR.ClickersOfflineWire; "" when off, as before)
 -- 2.7.5: field 15 "1" = "Take the next rider while one is on the way" (DR.TakeNextWire; "" when off, as before)
 -- 2.9.1: field 16 "1" = "Take turns" (DR.TakeTurnsWire; "" when off, as before; an older Wuber reads no further than 15)
+-- 2.9.1: field 17 "1" = WUBER HOUR active (DR.WuberHourWire; "" when off; never writes 6700 into field 2)
 function DR.SendConfig()
 	local ch, o = DR.char(), DR.opts()
 	-- a helper who leads after the captain left answers with the crew's copy (DR.Selling/Mode/RaidOn follow the CFG)
@@ -358,15 +359,17 @@ function DR.SendConfig()
 	local raid = DR.Mode() == "raid"
 	local takeNext = DR.TakeNextWire and DR.TakeNextWire() or ""
 	local turns = DR.TakeTurnsWire and DR.TakeTurnsWire() or ""
+	local wh = DR.WuberHourWire and DR.WuberHourWire() or ""
 	local f = { selling and 1 or 0, ch.price, DR.MaxGroup(), o.kickAfter and (o.kickNow and 2 or 1) or 0, o.whisperMode, ch.dest or "",
 		DR.StationsWire(), raid and "raid" or "sell", DR.RaidOn() and 1 or 0,
 		o.raidsum == false and 0 or 1, o.raidclick == false and 0 or 1, DR.PassWire and DR.PassWire() or "",
-		DR.ClickersOfflineWire and DR.ClickersOfflineWire() or "", DR.LastRideWire and DR.LastRideWire() or "", takeNext, turns }
-	if takeNext ~= "" or turns ~= "" then
+		DR.ClickersOfflineWire and DR.ClickersOfflineWire() or "", DR.LastRideWire and DR.LastRideWire() or "", takeNext, turns, wh }
+	local nFields = wh ~= "" and 17 or 16
+	if takeNext ~= "" or turns ~= "" or wh ~= "" then
 		-- too long for one message (many stations): the open ones stay out (a window reads only the closed ones), so the
 		-- last fields are not cut off. Still too long: they are cut, and what is not heard is off.
 		local len = 5 -- "CFG~1"
-		for i = 1, 16 do len = len + 1 + #tostring(f[i] == nil and "" or f[i]) end
+		for i = 1, nFields do len = len + 1 + #tostring(f[i] == nil and "" or f[i]) end
 		if len > MAX_BYTES then
 			local closed = {}
 			for pair in f[7]:gmatch("[^,]+") do
@@ -375,7 +378,7 @@ function DR.SendConfig()
 			f[7] = table.concat(closed, ",")
 		end
 	end
-	DR.Send("CFG", unpack(f, 1, 16))
+	DR.Send("CFG", unpack(f, 1, nFields))
 end
 
 -- SVC: service, keywords, caster or -; 2.1: the summoners in cast order (full names)
@@ -818,6 +821,7 @@ local function forgetCrewState()
 	if DR.ClearLastRideFrom then DR.ClearLastRideFrom() end
 	if DR.ClearTakeNext then DR.ClearTakeNext() end
 	if DR.ClearTakeTurns then DR.ClearTakeTurns() end
+	if DR.ClearWuberHour then DR.ClearWuberHour() end
 end
 
 -- A crew member's own settings, which the captain's CFG overwrites (Drive.Queue applyConfig): kept aside, in the
@@ -1168,6 +1172,8 @@ local function onAddon(prefix, text, ch, sender)
 	if kind == "CFG" and DR.TakeNextHeard then DR.TakeNextHeard(key, p[17]) end
 	-- 2.9.1: the captain's "Take turns" (CFG field 16), so every window sorts the summoners by shards alike
 	if kind == "CFG" and DR.TakeTurnsHeard then DR.TakeTurnsHeard(key, p[18]) end
+	-- 2.9.1: the captain's WUBER HOUR active state (CFG field 17)
+	if kind == "CFG" and DR.WuberHourHeard then DR.WuberHourHeard(key, p[19]) end
 	if DR.Apply then DR.Apply(kind, key, p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13]) end
 end
 

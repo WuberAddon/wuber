@@ -785,14 +785,90 @@ local function buildFound(body)
 	bBtn.edge = T.Rounded(bBtn, "gold", 12, "BACKGROUND", -2, 1)
 	bBtn:EnableMouse(true)
 	bBtn:RegisterForClicks("LeftButtonUp")
-	function bBtn.Paint(self, on)
+	function bBtn.Paint(self, on, wuberHour)
 		self.on = on and true or false
+		self.wuberHour = wuberHour and true or false
 		self:SetLabel(W.L["BALLER MODE"])
 		self:SetStyle(self.on and "primary" or "dark")
 		if self.edge then self.edge:SetColor("gold") end
 		if self.label then self.label:SetTextColor(T.RGB(self.on and "ink" or "gold")) end
+		if self.wuberHour then
+			if not self.whOld then
+				self.whOld = T.Text(self, "caption", "muted", "LEFT")
+				self.whStrike = self:CreateTexture(nil, "OVERLAY")
+				self.whStrike:SetHeight(1.5)
+				self.whNew = T.Text(self, "caption", "gold", "LEFT", "bold")
+				local fl = CreateFrame("Frame", nil, self)
+				fl:SetAllPoints(self)
+				fl:EnableMouse(false)
+				fl.bg = T.Rounded(fl, "gold", 12, "OVERLAY", 0)
+				fl:SetAlpha(0)
+				fl:Hide()
+				self.whFlash = fl
+				local ag = fl:CreateAnimationGroup()
+				local a = ag:CreateAnimation("Alpha")
+				a:SetFromAlpha(0)
+				a:SetToAlpha(0.24)
+				a:SetDuration(0.75)
+				Try(ag, "SetLooping", "BOUNCE")
+				self.whFlashAg = ag
+			end
+			local oldTxt = money(W.BALLER_TIP or 50000)
+			local newTxt = money(W.BALLER_HOUR_TIP or 25000)
+			self.whOld:SetText(oldTxt)
+			self.whNew:SetText(newTxt)
+			local cOld = self.on and "ink" or "muted"
+			local cNew = self.on and "ink" or "gold"
+			self.whOld:SetTextColor(T.RGB(cOld))
+			self.whOld:SetAlpha(self.on and 0.7 or 0.9)
+			self.whNew:SetTextColor(T.RGB(cNew))
+			local sr, sg, sb = T.RGB(cNew)
+			if self.whStrike.SetColorTexture then self.whStrike:SetColorTexture(sr, sg, sb, 0.95)
+			elseif self.whStrike.SetTexture then self.whStrike:SetTexture(sr, sg, sb, 0.95) end
+			local lw = N(Try(self.label, "GetStringWidth")) or N(T.MeasureText(W.L["BALLER MODE"], "body", "bold")) or 90
+			local ow = N(Try(self.whOld, "GetStringWidth")) or N(T.MeasureText(oldTxt, "caption")) or 18
+			local nw = N(Try(self.whNew, "GetStringWidth")) or N(T.MeasureText(newTxt, "caption", "bold")) or 40
+			local tot = lw + 8 + ow + 6 + nw
+			if self.label then
+				self.label:ClearAllPoints()
+				self.label:SetPoint("CENTER", self, "CENTER", -(tot - lw) / 2, 0)
+			end
+			self.whOld:ClearAllPoints()
+			self.whOld:SetPoint("LEFT", self.label, "RIGHT", 8, 0)
+			self.whStrike:ClearAllPoints()
+			self.whStrike:SetPoint("LEFT", self.whOld, "LEFT", -1, 0)
+			self.whStrike:SetPoint("RIGHT", self.whOld, "RIGHT", 1, 0)
+			self.whNew:ClearAllPoints()
+			self.whNew:SetPoint("LEFT", self.whOld, "RIGHT", 6, 0)
+			self.whOld:Show()
+			self.whStrike:Show()
+			self.whNew:Show()
+			local reduced = T.ReduceMotion and T.ReduceMotion() == true
+			if not reduced and not self.on then
+				self.whFlash:Show()
+				if not (self.whFlashAg and Try(self.whFlashAg, "IsPlaying")) then Try(self.whFlashAg, "Play") end
+			else
+				if self.whFlashAg then Try(self.whFlashAg, "Stop") end
+				self.whFlash:Hide()
+			end
+		else
+			if self.label then
+				self.label:ClearAllPoints()
+				self.label:SetPoint("CENTER", self, "CENTER", 0, 0)
+			end
+			if self.whOld then self.whOld:Hide() end
+			if self.whStrike then self.whStrike:Hide() end
+			if self.whNew then self.whNew:Hide() end
+			if self.whFlashAg then Try(self.whFlashAg, "Stop") end
+			if self.whFlash then self.whFlash:Hide() end
+		end
 	end
-	T.Tip(bBtn, W.L["BALLER MODE"], W.L["Add a flat +5g tip to your trade and earn the Silver Badge and Gold Aviator Shades. Press again to undo before trading."])
+	T.Tip(bBtn, W.L["BALLER MODE"], function()
+		if bBtn.wuberHour then
+			return W.L["WUBER HOUR half-price BALLER MODE: add a flat +2g 50s tip to your trade and earn the Silver Badge, Gold Aviator Shades, and 3 GLOW UP bars. Press again to undo before trading."] -- Tooltip
+		end
+		return W.L["Add a flat +5g tip to your trade and earn the Silver Badge and Gold Aviator Shades. Press again to undo before trading."]
+	end)
 	bBtn:Hide()
 	s.ballerBtn = bBtn
 	-- (2.9.0) GLOW UP: the five-star sign at the BALLER row's right end (the tip keys fill their own row), a tooltip only
@@ -923,7 +999,9 @@ local function buildFound(body)
 		end
 		if want or guild then
 			local ballerOn = type(UI.BallerOn) == "function" and UI.BallerOn(rv) == true
-			bBtn:Paint(ballerOn)
+			local raw = rv and type(rv.raw) == "table" and rv.raw or nil
+			local isWH = (raw and raw.wuberHour == true) or (rv and rv.wuberHour == true)
+			bBtn:Paint(ballerOn, isWH)
 			-- (2.9.0) the sign takes the row's right end: the button gives up exactly its width (no word is shortened)
 			local gs, gUp = nil, false
 			if s.glowSign and not showPick and type(UI.GlowSignState) == "function" then gs, gUp = UI.GlowSignState(rv) end
@@ -940,8 +1018,13 @@ local function buildFound(body)
 				s.glowSign:SetFrameLevel((N(pc:GetFrameLevel()) or 0) + 5)
 			end
 		end
-		if s.glowSign and not ((want and not showPick) or guild) then s.glowSign:Paint(nil) end
-		setShown(bBtn, (want and not showPick) or guild)
+		local showBtn = (want and not showPick) or guild
+		if s.glowSign and not showBtn then s.glowSign:Paint(nil) end
+		if not showBtn then
+			if bBtn.whFlashAg then Try(bBtn.whFlashAg, "Stop") end
+			if bBtn.whFlash then bBtn.whFlash:Hide() end
+		end
+		setShown(bBtn, showBtn)
 		setShown(s.pick, showPick)
 		return want
 	end
@@ -1227,7 +1310,7 @@ local function buildFound(body)
 			if UI.RaincheckCover then rcCover, rcTaken = UI.RaincheckCover(rv) end
 			local due = rv.price or 0
 			local ballerOn = type(UI.BallerOn) == "function" and UI.BallerOn(rv) == true
-			local tipC = (due > 0 and UI.TipFor(due) or 0) + (ballerOn and (W.BALLER_TIP or 50000) or 0)
+			local tipC = (due > 0 and UI.TipFor(due) or 0) + (ballerOn and W.BallerTipFor(rv) or 0)
 			local paidC = (type(rv.raw) == "table" and tonumber(rv.raw.paidSoFar)) or 0 -- part already paid: say what is left
 			pc.big:SetText(total > 0 and money(total) or W.L["Nothing to pay"])
 			-- (2.8.2) a guild ride on the house: no fare, BALLER MODE's tip only when it is on

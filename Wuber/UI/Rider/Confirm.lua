@@ -692,6 +692,7 @@ local function buildConfirm(body)
 			-- (AUD-134) the earlier driver's price, route, dial and rows go
 			card.price:SetText("")
 			for _, f in ipairs({ s.route, s.dial, s.dialSimple, s.saved, s.pvp, s.rc, s.gold, pay, s.warn, s.leave, row }) do f:Hide() end
+			if s.whBanner then s.whBanner:Hide() end
 			if Mod.side and Mod.side.about then Mod.side.about:Hide() end
 			if s.map then s.map.routeDest = nil end
 			return
@@ -830,6 +831,26 @@ local function buildConfirm(body)
 			blocks[#blocks + 1] = { frame = s.saved, h = 28, dy = 4 }
 		else
 			s.saved:Hide()
+		end
+		-- (2.9.1) WUBER HOUR banner on Confirm card
+		if d.wuberHour == true then
+			if not s.whBanner then
+				local wb = T.Card(card, INNER, 28, { colour = "card", radius = 10, border = "gold" })
+				wb.badge = T.Badge(wb, W.L["WUBER HOUR"], "gold")
+				wb.badge:SetPoint("LEFT", wb, "LEFT", 8, 0)
+				wb.text = T.Text(wb, "caption", "gold", "LEFT")
+				wb.text:SetPoint("LEFT", wb.badge, "RIGHT", 8, 0)
+				wb.text:SetPoint("RIGHT", wb, "RIGHT", -8, 0)
+				wb.text:SetWordWrap(false)
+				T.Tip(wb, W.L["WUBER HOUR"], W.L["67s cap and half-price BALLER MODE (2g 50s) locked in when your ride is accepted."])
+				s.whBanner = wb
+			end
+			s.whBanner.badge:SetBadge(W.L["WUBER HOUR"], "gold")
+			s.whBanner.text:SetText(W.L["67s cap · 2g 50s BALLER"])
+			s.whBanner:Show()
+			blocks[#blocks + 1] = { frame = s.whBanner, h = 28 }
+		elseif s.whBanner then
+			s.whBanner:Hide()
 		end
 		blocks[#blocks + 1] = { frame = row, h = rowH }
 		-- PvP near the summon spot

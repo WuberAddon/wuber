@@ -136,6 +136,15 @@ MANUAL.login_paused = "The layout check starts a new game window whose font arri
 MANUAL.login_drive = "The layout check opens the window on the Drive tab while the font is still loading and looks again when it arrives (25 s after login). "
 	.. "The Auto check runs in a game that has been up for a while, so the loading moment cannot be made again; a_font and a_ruler (see login_paused) only see the finished font. "
 	.. "Stays a hand step: log in fresh, open Wuber on the Drive tab at once, and watch the page until the font arrives."
+MANUAL.wuberhour_list = "The layout check injects a synthetic WUBER HOUR driver into the rider Home list to check the WUBER HOUR badge at any hour of the day. "
+	.. "The real game only shows live WUBER HOUR drivers during the daily 16:20 to 17:19 realm-time window, so the Auto check cannot stage a live driver outside that hour. "
+	.. "Stays a hand step: open Wuber on the Ride tab during WUBER HOUR with an opted-in driver online and verify the badge row."
+MANUAL.wuberhour_confirm = "The layout check injects a synthetic WUBER HOUR driver to open the rider Confirm card with the WUBER HOUR banner at any hour of the day. "
+	.. "The real game only shows the WUBER HOUR Confirm banner for a live opted-in driver during the 16:20 to 17:19 realm-time window. "
+	.. "Stays a hand step: click a live WUBER HOUR driver during the hour and verify the Confirm banner."
+MANUAL.wuberhour_pay = "The layout check injects a synthetic arrived WUBER HOUR ride to check the Pay card's crossed-out 5g to 2g 50s BALLER button and GLOW UP sign at any hour. "
+	.. "The real game only reaches the WUBER HOUR Pay card after an actual summon during the 16:20 to 17:19 realm-time window. "
+	.. "Stays a hand step: complete a WUBER HOUR ride during the hour and verify the Pay card."
 L.AutoLayoutKit = { NO_UNFOLD = NO_UNFOLD, screen = screen, tourScreen = tourScreen, runOf = runOf, hookOf = hookOf, hookIf = hookIf, timing = timing,
 	haveMods = haveMods, haveTour = haveTour, gate = gate, undo = undo, realOf = realOf }
 

@@ -170,7 +170,9 @@ W.Listen("DRIVE_PAID", function(name, copper, tip, _, _, how, price)
 		remember(key, r)
 	end
 	r.tip = r.tip + math.max(0, math.floor(tonumber(tip) or 0))
-	local baller = r.tip >= (tonumber(W.BALLER_TIP) or math.huge)
+	local ballerNeed = (type(c) == "table" and c.wuberHour and (tonumber(c.ballerTip) or W.BALLER_HOUR_TIP or 25000))
+		or (tonumber(W.BALLER_TIP) or math.huge)
+	local baller = r.tip >= ballerNeed
 	if not r.bars then
 		if r.tip < math.max(1, math.ceil(price * G.MIN_PCT / 100)) then return end
 		r.from = tierNow(saved())

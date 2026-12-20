@@ -921,6 +921,7 @@ E.settings = {
 	{ key = "drive.maxGroup", label = "Group size", sec = "driving", adv = true, probe = "b2" },
 	{ key = "drive.takeNextRider", label = "Take the next rider while one is on the way", sec = "driving", adv = true, probe = "b2" },
 	{ key = "drive.takeTurns", label = "Take turns", sec = "driving", adv = true, probe = "b2" },
+	{ key = "drive.wuberHourAuto", label = "WUBER HOUR", sec = "driving", adv = true, probe = "b2" },
 	{ key = "drive.autoReply", label = "Whisper back to public requests", sec = "driving", adv = true, probe = "b2" },
 	{ key = "drive.answerPortals", label = "Also answer portal requests", sec = "driving", adv = true, probe = "b2" },
 	{ key = "drive.skipLowOffers", label = "Skip requests that offer less than my price", sec = "driving", adv = true, probe = "b2" },

@@ -155,6 +155,7 @@ drawn	25 Rides
 drawn	30 days
 drawn	5 Rides
 drawn	50 Rides
+drawn	67s cap · 2g 50s BALLER
 drawn	7 days
 drawn	A Stowaway is here!
 drawn	A Warlock friend
@@ -942,6 +943,7 @@ drawn	Usually %s
 drawn	Usually here %s
 drawn	VIG
 drawn	Very Important Geezer
+drawn	WUBER HOUR
 drawn	Waiting for %s to accept
 drawn	Waiting for %s to accept...
 drawn	Waiting for %s to come back online: driving goes on by itself.

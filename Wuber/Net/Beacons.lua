@@ -312,6 +312,8 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	if heldTier ~= nil and (d.glowTier or 0) > heldTier then d.glowRoseAt = W.Now() end
 	-- 2.8.2: field 31 "1" = this driver's guild rides on the house (absent, an older driver or off: nil)
 	d.guildHouse = f[31] == "1" or nil
+	-- 2.9.1: field 33 "1" = WUBER HOUR active (absent, an older driver or off: nil; never gated on W.VERSION)
+	d.wuberHour = f[33] == "1" or nil
 	d.ruleset = theirs or W.RulesetKnown() -- (2.8.2: a guess is never saved beside a driver: the Helper sends these on)
 	if d.ver then
 		fb.direct[key] = { name = name, at = d.heard, ruleset = d.ruleset }
@@ -391,8 +393,12 @@ function W.DriversSorted()
 	table.sort(list, function(a, b)
 		local va, vb = isVigKey(a.key), isVigKey(b.key)
 		if va ~= vb then return va end
+		local woa, wob = (a.wuberHour == true and a.state == "open"), (b.wuberHour == true and b.state == "open")
+		if woa ~= wob then return woa end
 		local pa, pb = a.price or 0, b.price or 0
 		if pa ~= pb then return pa < pb end
+		local wa, wb = a.wuberHour == true, b.wuberHour == true
+		if wa ~= wb then return wa end
 		local ca, cb = a.creator == true, b.creator == true
 		if ca ~= cb then return ca end
 		local na, nb = tostring(a.name):lower(), tostring(b.name):lower()
@@ -589,6 +595,7 @@ local function normaliseBeacon(b, out)
 	local glow = plain(b.glow)
 	out.glow = (not W.provider) and type(glow) == "string" and glow:match("^[0-9X]$") or nil
 	out.guildHouse = plain(b.guildHouse) == true or nil -- (2.8.2) D field 31: "Guild rides on the house"
+	out.wuberHour = plain(b.wuberHour) == true or nil -- (2.9.1) D field 33: WUBER HOUR active
 	return out
 end
 
@@ -651,6 +658,8 @@ local function sigWith(b, price, state)
 	sigParts[16] = glow == nil and "" or glow == "0" and "off" or W.GlowTier(glow)
 	-- (2.8.2) GUILD RIDES ON THE HOUSE: its own part, after the GLOW UP tier
 	sigParts[17] = b.guildHouse and "g" or ""
+	-- (2.9.1) WUBER HOUR: its own part, so toggling/crossing 16:20 or 17:20 beacons at once
+	sigParts[18] = b.wuberHour and "wh" or ""
 	return table.concat(sigParts, "|")
 end
 local function signature(b) -- position alone is not a change (a queue change is, within the 5 s gap)
@@ -830,8 +839,10 @@ local function beaconArgs(b)
 	if type(glow) == "string" and glow:match("^[0-9X]$") then tail[14] = glow end
 	-- (2.8.2) field 31 "1" = this driver's guild rides on the house (no guild name is sent; absent: off). Field 30 (tail[14]) is GLOW UP's (above)
 	if b.guildHouse then tail[15] = "1" end
+	-- (2.9.1) field 33 (tail[17]) "1" = WUBER HOUR active (nil when off so non-WUBER-HOUR beacons stay 32 fields)
+	if b.wuberHour == true then tail[17] = "1" end
 	local last = 16
-	for i = 1, 16 do if tail[i] ~= nil then last = 16 + i end end
+	for i = 1, 17 do if tail[i] ~= nil then last = 16 + i end end
 	Mod.noteFull = nil
 	if tail[7] ~= nil then
 		-- the D with the note must fit in 250 bytes (AGENTS.md): else the note stays out of this beacon, every other field whole
@@ -841,7 +852,7 @@ local function beaconArgs(b)
 		if size > 250 then
 			tail[7], Mod.noteFull = nil, true
 			last = 16
-			for i = 1, 16 do if tail[i] ~= nil then last = 16 + i end end
+			for i = 1, 17 do if tail[i] ~= nil then last = 16 + i end end
 		end
 	end
 	for i = 17, last do

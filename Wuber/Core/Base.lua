@@ -6,7 +6,8 @@
 --   W.CheckVigCode, W.UnlockVig, W.VigFlag, W.VigHeard, W.VIG_CODES, W.VIG_REVOKED, W.MIN_PRICE,
 --   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.NamedRuleset, W.ServerId, W.SetRuleset, W.RulesetChosen, W.RulesetSource, W.RulesetKnown, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
 --   W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
---   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced, W.XMAS_HAT_TEX, W.IsXmasDay, W.XmasPreview, W.SetXmasPreview, W.XmasHatOn
+--   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced, W.XMAS_HAT_TEX, W.IsXmasDay, W.XmasPreview, W.SetXmasPreview, W.XmasHatOn,
+--   W.BALLER_HOUR_TIP, W.WUBER_HOUR_PRICE, W.BallerTipFor, W.RealmClock, W.RealmDay, W.WuberHourWindow
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -873,6 +874,60 @@ W.DEFAULTS = {
 -- 2.8.1 BALLER MODE: flat +5g tip (copper), the Gold Aviator Shades after a paid BALLER ride (2.8.2: 3 days of real
 -- time, for every character on the account: W.db.ballerShadesUntil), and asset paths.
 W.BALLER_TIP = 50000
+W.BALLER_HOUR_TIP = 25000 -- 2.9.1 WUBER HOUR: half-price BALLER tip (2g 50s)
+W.WUBER_HOUR_PRICE = 6700 -- 2.9.1 WUBER HOUR: fare cap (67s)
+-- 2.9.1: BALLER tip due for a ride or customer record (2.5g when locked to WUBER HOUR unless an older rider sent 5g; 5g otherwise).
+function W.BallerTipFor(r)
+	if type(r) == "table" and type(r.raw) == "table" then r = r.raw end
+	if type(r) == "table" and r.wuberHour == true then
+		return tonumber(r.ballerTip) or W.BALLER_HOUR_TIP or 25000
+	end
+	return W.BALLER_TIP or 50000
+end
+
+-- 2.9.1 WUBER HOUR realm clock: reads realm time strictly from GetGameTime() (mins = h*60 + m),
+-- and computes realmDay from GetServerTime() + 15-min-rounded UTC offset (never trusting PC time()).
+-- Returns mins (0..1439), realmDay (integer or nil), secInMin (0..59 or nil).
+function W.RealmClock()
+	if type(GetGameTime) ~= "function" then return nil, nil, nil end
+	local ok, h, m = pcall(GetGameTime)
+	if not ok then return nil, nil, nil end
+	h, m = W.Num(h), W.Num(m)
+	if not h or not m or h ~= h or m ~= m then return nil, nil, nil end
+	h, m = math.floor(h), math.floor(m)
+	if h < 0 or h > 23 or m < 0 or m > 59 then return nil, nil, nil end
+	local mins = h * 60 + m
+	local realmDay, secInMin
+	if type(GetServerTime) == "function" then
+		local okS, srv = pcall(GetServerTime)
+		if okS then
+			srv = W.Num(srv)
+			if srv and srv > 0 and srv == srv then
+				local rawOffset = (h * 3600 + m * 60) - (srv % 86400)
+				while rawOffset > 50400 do rawOffset = rawOffset - 86400 end
+				while rawOffset < -43200 do rawOffset = rawOffset + 86400 end
+				local offset = math.floor(rawOffset / 900 + 0.5) * 900
+				realmDay = math.floor((srv + offset) / 86400)
+				secInMin = math.floor(srv % 60)
+			end
+		end
+	end
+	return mins, realmDay, secInMin
+end
+
+function W.RealmDay()
+	local _, day = W.RealmClock()
+	return day
+end
+
+-- "pre" (16:15-16:19: 975 <= mins < 980), "active" (16:20-17:19: 980 <= mins < 1040), or nil.
+function W.WuberHourWindow()
+	local mins = W.RealmClock()
+	if not mins then return nil end
+	if mins >= 975 and mins < 980 then return "pre" end
+	if mins >= 980 and mins < 1040 then return "active" end
+	return nil
+end
 W.BALLER_SHADES_SECS = 3 * 86400
 W.BALLER_SHADES_EVERY = 1200 -- s: the shades still worn are told to the channel at most this often (Net.Rides, kind U "4")
 W.BALLER_BADGE_TEX = "Interface\\AddOns\\Wuber\\Media\\badge_baller_silver"
@@ -985,6 +1040,10 @@ W.CHAR_DEFAULTS = {
 	forYouDismissed = {},   -- 2.6.3 05a: { ["kind:place"] = "YYYYMMDD" } hidden until next server day
 	pioneerRaceHidden = false, -- 2.6.4 04a: true once the driver clicks close on the Pioneer race line
 	ownServiceNudged = false, -- 2.6.4 05e: true once the 25-click Warlock nudge was shown and closed/accepted
+	wuberHourAuto = false,    -- 2.9.1 WUBER HOUR: auto-join every day (Settings > Driving)
+	wuberHourJoinDay = 0,     -- 2.9.1 WUBER HOUR: realmDay joined for today
+	wuberHourSkipDay = 0,     -- 2.9.1 WUBER HOUR: realmDay skipped for today
+	wuberHourAdvertDay = 0,   -- 2.9.1 WUBER HOUR: realmDay the 1-per-day 16:20 advert waiver was used
 }
 
 local function fill(db, defaults)
