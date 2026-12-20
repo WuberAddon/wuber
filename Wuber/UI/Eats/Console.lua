@@ -403,6 +403,12 @@ local function redraw(con)
 	if Eats.broken then W.Safe("eats console", draw, con) else Eats.Safe("console", draw, con) end
 end
 
+-- the secure overlays follow the pills (UI.SyncSecure does nothing in combat)
+local function syncSecure()
+	local UI = W.UI
+	if type(UI) == "table" and type(UI.SyncSecure) == "function" then pcall(UI.SyncSecure) end
+end
+
 -- Eats.Console(holder, width) -> the console for that holder (made once), drawn for the state now; the caller places it
 function Eats.Console(holder, width)
 	if type(holder) ~= "table" then return nil end
@@ -413,13 +419,8 @@ function Eats.Console(holder, width)
 		consoles[#consoles + 1] = con
 	end
 	redraw(con)
+	syncSecure()
 	return con
-end
-
--- the secure overlays follow the pills (UI.SyncSecure does nothing in combat)
-local function syncSecure()
-	local UI = W.UI
-	if type(UI) == "table" and type(UI.SyncSecure) == "function" then pcall(UI.SyncSecure) end
 end
 
 function Eats.RefreshConsole()

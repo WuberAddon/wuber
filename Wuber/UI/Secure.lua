@@ -763,7 +763,7 @@ local function buildSecure()
 			local Ea = W.Eats
 			if type(Ea) ~= "table" or type(Ea.TargetMacro) ~= "function" or overlayTarget("eatsTarget") == nil then return end
 			local macro = S(call(Ea.TargetMacro))
-			if not macro or macro:find("[\r\n|;]") or #macro > 255 or not macro:match("^/target %S") then return end
+			if not macro or #macro > 255 or not macro:match("^/target %S") or macro:sub(9):find("[%c|;/\\%[%]]") then return end
 			self:SetAttribute("type", "macro")
 			self:SetAttribute("macrotext", macro)
 			self.armed = true

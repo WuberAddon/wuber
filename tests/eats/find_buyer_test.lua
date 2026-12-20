@@ -328,6 +328,19 @@ test("eats find buyer: buyer leaves ~3 s after delivered/cancel/timeout, defers 
 	eq(w:player(BUYER).group, nil, "leaves once combat ends")
 	T.clean(w)
 
+	-- autoLeave == nil (default on: ~= false) still leaves
+	w, m, b = two()
+	b.W.db.autoLeave = nil
+	id = order(w, m, b)
+	m.W.Eats.AcceptOrder(id)
+	w:advance(2)
+	ok(together(w), "grouped with autoLeave=nil")
+	m.W.Eats.MarkDelivered(id, "trade")
+	b.W.Eats.MarkDelivered(id, "trade")
+	w:advance(4)
+	eq(w:player(BUYER).group, nil, "autoLeave=nil (~= false) leaves after delivery")
+	T.clean(w)
+
 	-- autoLeave == false (at end, and toggled off mid-delay during the 3 s wait) -> stays
 	for _, late in ipairs({ false, true }) do
 		w, m, b = two()
@@ -641,13 +654,31 @@ test("eats find buyer: Target <buyer> clicks real WuberEatsTargetButton, refuses
 	m:fire("PLAYER_REGEN_ENABLED")
 	w:advance(1)
 
-	-- Macro injection guard rejects control chars and macro separators
+	-- Macro injection guard rejects control chars and macro separators in BOTH TargetMacro and WuberEatsTargetButton
+	m.player.target = nil
+	m:fire("PLAYER_TARGET_CHANGED")
+	Em.RefreshConsole()
+	m.W.UI.SyncSecure()
+	ok(H.visible(btn), "WuberEatsTargetButton visible for injection tests")
 	local realActive = Em.ActiveOrder
+	local realMacro = Em.TargetMacro
+	local realClicked = Em.TargetClicked
 	for _, bad in ipairs({ "Bea\n/dance", "Bea\r/say hi", "Bea|cffffffff", "Bea; /camp", "Bea/test", "Bea\\test", "Bea[help]", " Bea", "" }) do
 		Em.ActiveOrder = function() return { id = id, role = "mage", state = "accepted", buyer = "bad", buyerName = bad } end
-		eq(Em.TargetMacro(), nil, "rejected injection name: " .. string.format("%q", bad))
+		eq(Em.TargetMacro(), nil, "TargetMacro rejected injection name: " .. string.format("%q", bad))
+		Em.ActiveOrder = realActive
+		local sawArmed = nil
+		Em.TargetMacro = function() return "/target " .. bad end
+		Em.TargetClicked = function(a) sawArmed = a end
+		m:clickOn(btn)
+		eq(sawArmed, false, "WuberEatsTargetButton refused injected macro: " .. string.format("%q", bad))
+		eq(S[btn].attrs.macrotext, "", "WuberEatsTargetButton left macrotext empty: " .. string.format("%q", bad))
+		Em.TargetMacro = realMacro
+		Em.TargetClicked = realClicked
 	end
 	Em.ActiveOrder = realActive
+	Em.TargetMacro = realMacro
+	Em.TargetClicked = realClicked
 	eq(#w.violations, 0, "no violation")
 	eq(#w.errors, 0, "no error")
 	T.clean(w)
