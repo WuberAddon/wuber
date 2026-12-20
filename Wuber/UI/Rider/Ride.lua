@@ -844,7 +844,8 @@ local function buildFound(body)
 			self.whStrike:Show()
 			self.whNew:Show()
 			local reduced = T.ReduceMotion and T.ReduceMotion() == true
-			if not reduced and not self.on then
+			local whActive = type(W.WuberHourWindow) == "function" and W.WuberHourWindow() == "active"
+			if not reduced and not self.on and whActive then
 				self.whFlash:Show()
 				if not (self.whFlashAg and Try(self.whFlashAg, "IsPlaying")) then Try(self.whFlashAg, "Play") end
 			else

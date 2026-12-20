@@ -302,10 +302,12 @@ test("wuberhour: all 4 mixed-version pairings", function()
 	T.clean(w)
 end)
 
-test("wuberhour: strikethrough 5g -> 2g 50s and Reduce motion stops flash while keeping half price", function()
+test("wuberhour: strikethrough 5g -> 2g 50s, Reduce motion stops flash, and flash stops at 17:20 while keeping half price", function()
 	local w = T.newWorld()
 	local r = makeRider(w, "Motion Rider")
 	local W = r.W
+	local srv = 1797784200 -- 16:30 UTC
+	setRealmClock(r, 16, 30, srv, srv)
 	W.db.coach = true
 	W.Char().frontDoor = true
 	W.ride = {
@@ -326,7 +328,7 @@ test("wuberhour: strikethrough 5g -> 2g 50s and Reduce motion stops flash while 
 	ok(bBtn.whStrike and bBtn.whStrike:IsShown(), "1-2px Texture strikethrough shown")
 	ok(bBtn.whNew and bBtn.whNew:IsShown(), "2g 50s new price shown")
 	eq(bBtn.whNew:GetText(), "2g 50s", "new price is '2g 50s'")
-	ok(bBtn.whFlash and bBtn.whFlash:IsShown(), "flash shown when Reduce motion is off")
+	ok(bBtn.whFlash and bBtn.whFlash:IsShown(), "flash shown during active hour when Reduce motion is off")
 
 	-- Turn Reduce motion ON: flash stops, half price still shows
 	W.db.reduceMotion = true
@@ -334,6 +336,17 @@ test("wuberhour: strikethrough 5g -> 2g 50s and Reduce motion stops flash while 
 	w:advance(0.2)
 	eq(bBtn.whFlash:IsShown(), false, "flash hidden when Reduce motion is on")
 	ok(bBtn.whOld:IsShown() and bBtn.whStrike:IsShown() and bBtn.whNew:IsShown(), "half price + strikethrough still shown with Reduce motion")
+
+	-- Turn Reduce motion back OFF, then advance clock past 17:20: flash stops, half price stays on locked ride
+	W.db.reduceMotion = false
+	W.UI.Refresh(true)
+	w:advance(0.2)
+	ok(bBtn.whFlash:IsShown(), "flash back on at 16:30 with Reduce motion off")
+	setRealmClock(r, 17, 20, srv + 3000, srv + 3000)
+	W.UI.Refresh(true)
+	w:advance(0.2)
+	eq(bBtn.whFlash:IsShown(), false, "flash stops at 17:20 when WUBER HOUR ends")
+	ok(bBtn.whOld:IsShown() and bBtn.whStrike:IsShown() and bBtn.whNew:IsShown(), "locked ride keeps 5g -> 2g 50s strikethrough after 17:20")
 
 	T.clean(w)
 end)
