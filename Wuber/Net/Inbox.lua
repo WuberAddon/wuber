@@ -347,6 +347,9 @@ end
 local ticks = 0
 local function tick()
 	ticks = ticks + 1
+	-- (2.9.1) WUBER_HOUR_CHANGED when the window moves; before the beacon, so the driver's listener sends the one D
+	-- for it and the beacon tick below finds nothing new (after it, a second D would follow 5 s later)
+	if W.CheckWuberHour then W.Safe("wuber hour", W.CheckWuberHour) end
 	W.Safe("beacon", tickBeacon)
 	W.Safe("report", W.NetSample)
 	W.Safe("ride", W.CheckRide)
