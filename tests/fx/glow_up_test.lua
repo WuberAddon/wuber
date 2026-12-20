@@ -431,6 +431,38 @@ test("glow up: your own head, mid-screen over your shades, and its tier-up from 
 	T.clean(w)
 end)
 
+test("glow up: your own glow's feet follow your race's height (GL.raceK): a Gnome's ring sits higher, an unknown race is medium", function()
+	local w = T.newWorld()
+	local obs, W, P, GL = observer(w)
+	local DR = W.Drive
+	local oldNow, oldSell, oldRace = DR.GlowTierNow, DR.Selling, obs.env.UnitRace
+	DR.GlowTierNow = function() return 2, 3 end -- stub: Drive.Glow's count is part A's (tests/drive); this test owns the picture
+	DR.Selling = function() return true end -- stub: on the road without a whole driver session
+	local race = "Orc"
+	obs.env.UnitRace = function() return race, race, 2 end -- stub: the race the game reports for "player"
+	eq(GL.raceK("player"), 1, "Orc: medium height")
+	eq(GL.raceK(nil), 1, "no unit: medium height")
+	W.Fire("DRIVE_GLOW", 2, 1, "tip")
+	local h = P.GlowSelf()
+	ok(h and h:IsShown(), "your own glow shows")
+	GL.placeSelf()
+	local orcY = h.bodyY
+	race = "Gnome"
+	eq(GL.raceK("player"), GL.RACE_H.Gnome, "Gnome: the table's height")
+	GL.placeSelf()
+	local gnomeY = h.bodyY
+	local want = (GL.SELF_BODY - GL.CHAR_H / 2) * (GL.RACE_H.Gnome - 1)
+	ok(math.abs((gnomeY - orcY) - want) < 0.01, "a Gnome's body sits " .. tostring(want) .. " higher (got " .. tostring(gnomeY - orcY) .. ")")
+	ok(gnomeY > orcY, "a Gnome's feet are higher on the screen than an Orc's")
+	race = "Martian"
+	eq(GL.raceK("player"), 1, "an unknown race: medium height")
+	obs.env.UnitRace = nil
+	eq(GL.raceK("player"), 1, "no UnitRace at all: medium height")
+	DR.GlowTierNow, DR.Selling, obs.env.UnitRace = oldNow, oldSell, oldRace
+	noErrors(w)
+	T.clean(w)
+end)
+
 test("glow up: the paying rider sees the driver's head go up at once from RIDE_GLOW", function()
 	local w = T.newWorld()
 	local obs, W, P, GL = observer(w)

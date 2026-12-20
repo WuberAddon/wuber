@@ -2830,8 +2830,8 @@ end
 --   The default look (and any non-living theme) shows none of it.
 ---------------------------------------------------------------------------
 
-local PHONE_RIM_W = 2
-local PHONE_EDGE = { segs = 4, cornerW = 14, speedScale = 0.45, alphaDark = 0.90, alphaLight = 0.68 }
+local PHONE_RIM_W = 3 -- (2.9.0 RC look, the maintainer: slightly thicker; was 2)
+local PHONE_EDGE = { segs = 4, cornerW = 14, insetTop = 22, insetBottom = 33, speedScale = 0.45, alphaDark = 0.90, alphaLight = 0.68 }
 local PhoneArtProto = {}
 PhoneArtProto.__index = PhoneArtProto
 
@@ -2916,11 +2916,15 @@ local function paintLivingEdge(h, phase)
 end
 
 local function layoutLivingEdge(h)
+	-- (2.9.0 RC look) the side lines run only along the bezel's straight part: they start and stop where the
+	-- handset's round corners begin (corner 56 px from the outline: 22 px into the screen at the top, past the
+	-- 26 px status bar and 8 px bezel; 33 px at the bottom, past the 15 px home strip and the bezel)
 	local hostH = frameHeight(h.holder, 600)
+	local runH = math.max(hostH - PHONE_EDGE.insetTop - PHONE_EDGE.insetBottom, 0)
 	local n = PHONE_EDGE.segs
-	local segH = hostH / n
+	local segH = runH / n
 	for s = 1, n do
-		local yBot = (s - 1) * segH
+		local yBot = PHONE_EDGE.insetBottom + (s - 1) * segH
 		local tL, tR = h.edgeL[s], h.edgeR[s]
 		tL:ClearAllPoints()
 		tL:SetPoint("BOTTOMLEFT", h.holder, "BOTTOMLEFT", 0, yBot)
@@ -2992,10 +2996,12 @@ function PhoneArtProto:Refresh()
 	layoutLivingEdge(self)
 	for i = 1, #self.edgeL do self.edgeL[i]:Show() end
 	for i = 1, #self.edgeR do self.edgeR[i]:Show() end
-	if self.cornerTL then self.cornerTL:Show() end
-	if self.cornerTR then self.cornerTR:Show() end
-	if self.cornerBL then self.cornerBL:Show() end
-	if self.cornerBR then self.cornerBR:Show() end
+	-- (2.9.0 RC look, the maintainer) no flat corner pieces: square, they poked into the phone's round corners;
+	-- the edge is the two side lines only, ending where the screen ends.
+	if self.cornerTL then self.cornerTL:Hide() end
+	if self.cornerTR then self.cornerTR:Hide() end
+	if self.cornerBL then self.cornerBL:Hide() end
+	if self.cornerBR then self.cornerBR:Hide() end
 	paintSpots(self)
 	phoneArtStill(self)
 	if not blocked() and isVisible(self.holder) then activate(self) else deactivate(self) end

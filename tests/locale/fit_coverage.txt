@@ -488,6 +488,7 @@ drawn	List me in the Group Finder
 drawn	Listed for riders
 drawn	Listing people who ask for a summon in public chat
 drawn	Live animated previews.
+drawn	GLOW UP: when riders tip, their driver lights up with gold stars over their head.
 drawn	Living skins
 drawn	Lock the big button
 drawn	Log in your clickers to take new riders.
@@ -657,6 +658,7 @@ drawn	Pick a customer on the left: their note, rides and Gifted stamp show here.
 drawn	Pick a style and how much motion you like.
 drawn	Pick it up
 drawn	Pick your realm type in Settings, or change it in the Helper.
+drawn	Pick your window size, request a summon on the first click, and enjoy Wuber Eats upgrades. Wuber learns your realm type.
 drawn	Picked up!
 drawn	Pictures
 drawn	Pin %s
@@ -974,6 +976,7 @@ drawn	What's new in Wuber 2.7
 drawn	What's new in Wuber 2.8
 drawn	What's new in Wuber 2.8.1
 drawn	What's new in Wuber 2.8.2
+drawn	What's new in Wuber 2.9.0
 drawn	When riders wait
 drawn	When the summon window shows, accept it.
 drawn	Where I stand
