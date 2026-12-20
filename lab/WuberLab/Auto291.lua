@@ -1203,9 +1203,10 @@ for _, skinId in ipairs(LIVING_SKINS) do
 					glassOnOk = art ~= nil and art.glassOn == true
 					local ui = type(W.UI.state) == "table" and W.UI.state or nil
 					local cardLayer = (ui and type(ui.screens) == "table" and ui.screens.home) or (ui and ui.pages) or nil
+					local winLvl = num(callm(win, "GetFrameLevel")) or 0
 					local gfLvl = num(callm(gf, "GetFrameLevel")) or 0
 					local cardLvl = cardLayer and num(callm(cardLayer, "GetFrameLevel")) or nil
-					behindOk = isShown(gf) and (cardLvl == nil or gfLvl <= cardLvl)
+					behindOk = isShown(gf) and gfLvl > winLvl and (cardLvl == nil or gfLvl < cardLvl)
 					for k, lt in ipairs(art and art.glassLayers or {}) do
 						if isShown(lt) then layersShown = layersShown + 1 end
 						if lt.wuberWrap == "REPEAT" then repeatCount = repeatCount + 1 end

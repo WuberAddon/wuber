@@ -1542,3 +1542,50 @@ test("wuberhour: /reload during active WUBER HOUR starts active with 0 spurious 
 
 	T.clean(w)
 end)
+
+test("wuberhour (C+D): WUBER_HOUR_CHANGED opens standalone popup within 1 tick when closed, keeps mutual exclusion on Drive tab, and hides at 17:20 within 1 tick", function()
+	local w = T.newWorld()
+	local srv1614 = 1797783240 -- 16:14 UTC
+	local srv1615 = 1797783300 -- 16:15 UTC
+	local srv1720 = 1797787200 -- 17:20 UTC
+
+	local d = makeDriver(w, "Pop Sync Lock", { price = 10000, dest = "Undercity" })
+	local W, D = d.W, d.W.Driver
+	W.db.coach = true
+	W.Char().frontDoor = true
+	W.Char().wizard = true
+	W.Char().wuberHourAuto = false
+	W.Char().wuberHourJoinDay = 0
+	W.Char().wuberHourSkipDay = 0
+	setRealmClock(d, 16, 14, srv1614, srv1614)
+	W.UI.Toggle(false)
+	w:advance(16)
+
+	eq(D.WuberHourPopShown(), false, "16:14 standalone popup hidden before pre window")
+
+	-- Cross 16:15 (nil -> "pre"): 1 tick triggers WUBER_HOUR_CHANGED -> popup opens without waiting 5s
+	local whFired = 0
+	W.Listen("WUBER_HOUR_CHANGED", function() whFired = whFired + 1 end)
+	setRealmClock(d, 16, 15, srv1615, srv1615)
+	w:advance(1)
+	eq(whFired, 1, "16:15 fires WUBER_HOUR_CHANGED once")
+	eq(D.WuberHourPopShown(), true, "16:15 standalone popup auto-opens within 1 tick (blk=" .. tostring(D.WuberHourPopBlock()) .. ")")
+
+	-- Opening the Drive tab while standalone popup is up must NOT also show the in-console card
+	W.UI.Toggle(true)
+	w:advance(0.2)
+	W.UI.SelectTab("Drive")
+	w:advance(0.2)
+	local vc = D.ui and D.ui.console
+	ok(vc ~= nil, "driver console built")
+	eq(D.WuberHourPopShown(), true, "standalone popup stays shown when switching to Drive tab")
+	eq(vc.wuberHourCard and vc.wuberHourCard:IsShown() or false, false, "in-console card stays hidden while standalone popup is shown (mutual exclusion)")
+
+	-- Cross 17:20 ("pre" -> nil): 1 tick hides standalone popup immediately
+	setRealmClock(d, 17, 20, srv1720, srv1720)
+	w:advance(1)
+	eq(D.WuberHourPopShown(), false, "17:20 standalone popup auto-hides within 1 tick")
+	eq(vc.wuberHourCard and vc.wuberHourCard:IsShown() or false, false, "17:20 in-console card stays hidden")
+
+	T.clean(w)
+end)

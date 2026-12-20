@@ -152,9 +152,9 @@ test("lab auto291: full 2.9.1 pass runs hands-off, passes all rows, logs advert,
 	table.sort(failed)
 	eq(table.concat(failed, "\n"), "", "zero failing 2.9.1 checks")
 
-	-- Verify every core verdict passed (popup cleanly skips if standalone popup isn't merged yet)
+	-- Verify every core verdict passed (including real merged Part C standalone pop-up)
 	local mustPass = {
-		"wh_console_card", "wh_never_both", "wh_join_today",
+		"wh_popup", "wh_console_card", "wh_never_both", "wh_join_today",
 		"wh_active_status", "wh_active_advert_flash", "wh_active_toast",
 		"wh_advert_text", "wh_advert_gap", "wh_beacon", "wh_cfg",
 		"wh_rider_list", "wh_rider_confirm", "wh_rider_baller",
@@ -169,8 +169,6 @@ test("lab auto291: full 2.9.1 pass runs hands-off, passes all rows, logs advert,
 			eq(r[k] and r[k].status, "pass", k .. " => " .. tostring(r[k] and r[k].value))
 		end
 	end
-	ok(r.a291_wh_popup and (r.a291_wh_popup.status == "skip" or r.a291_wh_popup.status == "pass")
-		or (r.wh_popup and r.wh_popup.status == "pass"), "standalone popup handled cleanly")
 
 	-- Verify every row took a screenshot (41 rows total: 14 core + 27 glass)
 	local expectedScreens = #CORE_IDS + #LIVING_SKINS * 3
@@ -298,7 +296,14 @@ test("lab auto291: nil-safe standalone WUBER HOUR pop-up hook validates Join tod
 	eq(r.wh_never_both and r.wh_never_both.status, "pass", "never both passes: " .. tostring(r.wh_never_both and r.wh_never_both.value))
 	eq(f:IsShown(), false, "popup hidden after restore")
 	-- Also verify W.UI.WuberHourPop subtable fallback when W.Driver methods are absent.
-	W.Driver.WuberHourPopCard, W.Driver.WuberHourPopShown, W.Driver.ShowWuberHourPop, W.Driver.HideWuberHourPop = nil, nil, nil, nil
+	local origPopFns = {
+		WuberHourPopCard = W.Driver.WuberHourPopCard,
+		WuberHourPopShown = W.Driver.WuberHourPopShown,
+		ShowWuberHourPop = W.Driver.ShowWuberHourPop,
+		HideWuberHourPop = W.Driver.HideWuberHourPop,
+		CheckWuberHourPop = W.Driver.CheckWuberHourPop,
+	}
+	W.Driver.WuberHourPopCard, W.Driver.WuberHourPopShown, W.Driver.ShowWuberHourPop, W.Driver.HideWuberHourPop, W.Driver.CheckWuberHourPop = nil, nil, nil, nil, nil
 	W.UI.WuberHourPop = {
 		Card = function() return f end,
 		Show = function() f:Show() return true end,
@@ -309,6 +314,7 @@ test("lab auto291: nil-safe standalone WUBER HOUR pop-up hook validates Join tod
 	r = look291(c)
 	eq(r.wh_popup and r.wh_popup.status, "pass", "fallback W.UI popup passes: " .. tostring(r.wh_popup and r.wh_popup.value))
 	eq(f:IsShown(), false, "fallback popup hidden after restore")
+	for k, fn in pairs(origPopFns) do W.Driver[k] = fn end
 	eq(#w.errors, 0, "zero Lua errors with standalone popup")
 	clean(w)
 end)

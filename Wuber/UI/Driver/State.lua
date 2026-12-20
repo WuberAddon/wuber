@@ -1438,7 +1438,10 @@ do
 	end
 
 	local function whWakeIfDue()
-		if not whPopVisible() and D.CanShowWuberHourPop() then D.CheckWuberHourPop() end
+		if not whPopVisible() and type(D.CanShowWuberHourPop) == "function" and D.CanShowWuberHourPop()
+			and type(D.CheckWuberHourPop) == "function" then
+			D.CheckWuberHourPop()
+		end
 	end
 
 	W.On("PLAYER_REGEN_DISABLED", whGameHid)
