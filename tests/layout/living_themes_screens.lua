@@ -80,6 +80,50 @@ function X.install(L, W)
 			end }
 		added[#added + 1] = "settings_living_skins"
 	end
+	-- (2.9.1) Settings > This window under a living skin (Arcane Plasma), scrolled to the Glass slider: its name and the
+	-- slider only (no line of explaining text), between Particle intensity and the colourblind-safe switch. The look is
+	-- put back to the default at the scene's end (a wrapper of L.PhotoReset, as above), or every later screen of a
+	-- sweep is drawn in the skin.
+	if setBase and type(setBase.run) == "function" and type(TP) == "table" and type(W.Theme) == "table" and type(W.Theme.SetTheme) == "function" then
+		local reset2 = L.PhotoReset
+		local savedTheme, savedGlass
+		L.PhotoReset = function(w, ...)
+			if savedTheme ~= nil and type(w) == "table" and type(w.Theme) == "table" then
+				if type(w.Theme.SetTheme) == "function" then pcall(w.Theme.SetTheme, savedTheme) end
+				if savedGlass ~= nil and type(w.Theme.SetGlass) == "function" then pcall(w.Theme.SetGlass, savedGlass) end
+				savedTheme, savedGlass = nil, nil
+			end
+			if type(reset2) == "function" then return reset2(w, ...) end
+		end
+		L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "settings_living_glass", side = "settings",
+			title = "Settings: This window under a living skin, at the Glass slider (0 to 40 percent)",
+			run = function(w)
+				local r = setBase.run(w)
+				if r ~= true then return r end
+				local okN, News = pcall(w.Mod, "UI.WhatsNew")
+				if okN and type(News) == "table" and type(News.Hide) == "function" then pcall(News.Hide) end
+				if savedTheme == nil then
+					savedTheme = type(w.Theme.ThemeId) == "function" and w.Theme.ThemeId() or "classic"
+					savedGlass = type(w.Theme.GlassSetting) == "function" and w.Theme.GlassSetting() or 20
+				end
+				w.Theme.SetTheme("arcane_plasma")
+				if type(w.Theme.SetGlass) == "function" then w.Theme.SetGlass(20) end
+				w.UI.OpenSettings("window")
+				local st = w.UI.settings
+				local sl = st and st.controls and st.controls.glass
+				local row = sl and sl.row
+				if not (st and st.content and st.clip and row) then return "no Glass row in Settings" end
+				if not row:IsShown() then return "the Glass row is hidden under a living skin" end
+				local cTop, rTop = tonumber(st.content:GetTop()), tonumber(row:GetTop())
+				if not (cTop and rTop) then return "the Glass row has no place yet" end
+				st.scrollTarget = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, cTop - rTop - 120))
+				st.scroll = st.scrollTarget
+				st.content:ClearAllPoints()
+				st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+				return true
+			end }
+		added[#added + 1] = "settings_living_glass"
+	end
 	return added
 end
 

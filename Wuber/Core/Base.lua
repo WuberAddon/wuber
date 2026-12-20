@@ -869,6 +869,7 @@ W.DEFAULTS = {
 	streamMark = false,     -- (2.7.2) "Streaming: login cover marker": a tiny block drawn while in the world, for the Streamer Kit's login cover (UI.StreamMark); off by default
 	streamHide = false,     -- (2.7.1) "Streaming: hide names": Wuber's own windows show other players as "Rider 1" / "Driver 2" (W.ShowName); display only, off by default
 	theme = "classic",      -- window theme: "classic", "daylight", "night", "fel", "ember", "contrast", "parchment", "ocean" or "rose" (Theme.Tokens)
+	glass = 20,             -- (2.9.1) "Glass": 0..40 percent of a living skin's backdrop through the cards' fills (T.GlassPercent); none in other looks
 }
 
 -- 2.8.1 BALLER MODE: flat +5g tip (copper), the Gold Aviator Shades after a paid BALLER ride (2.8.2: 3 days of real
@@ -1142,6 +1143,9 @@ function W.InitDB()
 	local bg = tonumber(db.bookMaxGold)
 	if not bg or bg ~= bg then bg = 10 end
 	db.bookMaxGold = math.max(1, math.min(20, math.floor(bg + 0.5)))
+	local gl = tonumber(db.glass)
+	if not gl or gl ~= gl then gl = 20 end
+	db.glass = math.max(0, math.min(40, math.floor(gl + 0.5)))
 	W.db = db
 	-- first load with this version: lifetime totals from the saved trips, and the
 	-- milestones those trips already earned, marked without any celebration

@@ -1,7 +1,7 @@
 -- Module: UI.Settings.ThemePicker
--- Purpose: Live animated Theme Picker (mini Ride-screen previews for every skin, particle intensity,
---   Reduce Motion, Colourblind-safe toggle) and the 20-second /wuber theme test showcase.
--- API: UI.ThemePicker (Build, BuildRow, RunTest, StopTest, IsTesting, Sync)
+-- Purpose: Live animated Theme Picker (mini Ride-screen previews for every skin, particle intensity, Glass (2.9.1,
+--   living skins only), Reduce Motion, Colourblind-safe toggle) and the 20-second /wuber theme test showcase.
+-- API: UI.ThemePicker (Build, BuildRow, RunTest, StopTest, IsTesting, Sync, SyncGlass, PreviewHost, GlassRow, GlassSlider)
 -- Internals: getSkinList, getSkinInfo, skinColors, startDriver, stopDriver, onDriverUpdate,
 --   buildMiniRide, paintPicker, startTest, stopTest, onTestUpdate
 -- Uses: UI.Settings.Rows, UI.Kit
@@ -391,6 +391,9 @@ local function paintPicker()
 		local on = reduceMotion()
 		if rm.on ~= on then rm:SetOn(on, true) end
 	end
+	if type(TP.SyncGlass) == "function" and TP.SyncGlass() and type(UI.LayoutSettings) == "function" then
+		pcall(UI.LayoutSettings)
+	end
 	if stillMode() then
 		stopDriver()
 	else
@@ -617,6 +620,70 @@ local function buildMiniRide(parent, sid, info, w, h, x, y)
 	return mc
 end
 
+-- (2.9.1) Glass: how much of a living skin's drifting backdrop shows through the cards and rows (0 to 40 percent, 20
+-- by default; T.GlassPercent). Its name and the slider only: no tooltip, no line of explaining text. The row is in the
+-- card with the rows round it and shows only while a living skin is on (Row:SetShown lays the card out again).
+local function glassValue()
+	if type(T.GlassSetting) == "function" then return T.GlassSetting() end
+	local g = tonumber(db().glass) or 20
+	return max(0, min(40, floor(g + 0.5)))
+end
+
+local function livingOn()
+	if type(T.IsLiving) == "function" then return T.IsLiving() == true end
+	return false
+end
+
+-- the Glass row shows only under a living skin; true when that changed (the page is laid out again)
+local function syncGlassRow()
+	local r = pickerControls.glassRow
+	if not (r and type(r.SetShown) == "function") then return false end
+	local want = livingOn()
+	local sl = pickerControls.glass
+	if sl and sl.Set and not sl.pending and sl.value ~= glassValue() then sl:Set(glassValue()) end
+	if (r.off ~= true) == want then return false end
+	r:SetShown(want)
+	return true
+end
+TP.SyncGlass = syncGlassRow
+
+local function buildGlass(parent, y)
+	local rowFn = RowsMod.row
+	if type(rowFn) ~= "function" or type(T.Slider) ~= "function" then return y end
+	local label = W.L["Glass"]
+	local r
+	r, y = rowFn(parent, y, label, nil, nil, "slider", nil, { tip = false })
+	local sl = T.Slider(r, INNER - 28, {
+		min = 0, max = 40, step = 1, value = glassValue(),
+		format = function(v) return ("%d%%"):format(tonumber(v) or 0) end,
+		onChange = function(v)
+			if type(T.SetGlass) == "function" then
+				T.SetGlass(v)
+			else
+				v = max(0, min(40, floor((tonumber(v) or 20) + 0.5)))
+				db().glass = v
+				if type(T.RefreshGlass) == "function" then T.RefreshGlass() end
+				if W.Fire then W.Fire("SETTINGS", "glass") end
+			end
+		end,
+	})
+	sl.holder:SetPoint("LEFT", r.below, "LEFT", 0, 0)
+	sl.get = glassValue
+	sl.row = r
+	pickerControls.glass, pickerControls.glassRow = sl, r
+	local st = RowsMod.st
+	if st and st.controls then st.controls.glass = sl end
+	if st and st.sliders then st.sliders[#st.sliders + 1] = sl end
+	if not livingOn() then r:SetShown(false) end
+	return y
+end
+
+if type(W.Listen) == "function" then
+	W.Listen("THEME", function()
+		if syncGlassRow() and type(UI.LayoutSettings) == "function" then pcall(UI.LayoutSettings) end
+	end)
+end
+
 -- Build the Settings Theme Picker section inside a Settings page.
 -- Returns the new y coordinate.
 function TP.Build(parent, y)
@@ -701,6 +768,9 @@ function TP.Build(parent, y)
 	end
 	ir:HookScript("OnShow", makeIntensity)
 	makeIntensity()
+
+	-- (2.9.1) Glass: shown only while a living skin is on
+	y = buildGlass(parent, y)
 
 	-- Colourblind-safe toggle
 	if type(toggleFn) == "function" then
@@ -959,7 +1029,7 @@ local function buildTestFrame()
 	f:EnableMouse(true)
 	f:Hide()
 
-	local card = T.Card and T.Card(f, W0, H0, { colour = "panel", radius = 16, border = "accent", shadow = true }) or f
+	local card = T.Card and T.Card(f, W0, H0, { colour = "panel", radius = 16, border = "accent", shadow = true, solid = true }) or f
 	if card ~= f then card:SetAllPoints(f) end
 	f.card = card
 
@@ -1222,6 +1292,8 @@ TP.StopTest = stopTest
 function TP.IsTesting() return testRunning end
 -- the Living skins row's preview area (Settings > This window), or nil before Settings is built: the layout scene scrolls to it
 function TP.PreviewHost() return pickerHost end
+function TP.GlassRow() return pickerControls.glassRow end
+function TP.GlassSlider() return pickerControls.glass end
 
 -- Clean shutdown in combat
 W.On("PLAYER_REGEN_DISABLED", function()

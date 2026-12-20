@@ -4979,6 +4979,9 @@ L["Living Themes and GLOW UP bring a fresh look and animated backdrops to Wuber.
 L["GLOW UP: when riders tip, their driver lights up with gold stars over their head."] = "GLOW UP：乘客給小費時，司機頭頂會亮起金色星星。"
 L["Pick your window size, request a summon on the first click, and enjoy Wuber Eats upgrades. Wuber learns your realm type."] = "可自選視窗大小、首次點擊即可請求召喚，並體驗 Wuber Eats 的多項升級。Wuber 會自動辨識你的伺服器類型。"
 
+-- (2.9.1) Living Themes Glass slider
+L["Glass"] = "玻璃"
+
 -- (2.9.1) Take turns
 L["Take turns"] = "輪流召喚"
 L["take turns soul shards summoner crew rotate most"] = "輪流 靈魂碎片 召喚者 團隊 輪換 最多"

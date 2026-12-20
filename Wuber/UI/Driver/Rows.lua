@@ -286,7 +286,7 @@ local function buildCopyName()
 	f:SetFrameStrata("DIALOG")
 	f:SetClampedToScreen(true)
 	f:EnableMouse(true)
-	f.card = T.Card(f, boxW, boxH, { colour = { 0.09, 0.08, 0.17, 0.98 }, radius = 12, border = "accent" })
+	f.card = T.Card(f, boxW, boxH, { colour = { 0.09, 0.08, 0.17, 0.98 }, radius = 12, border = "accent", solid = true })
 	f.card:SetAllPoints(f)
 	local box = T.Field(f.card, boxW - 38, 26, {
 		max = 128,

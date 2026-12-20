@@ -314,8 +314,23 @@ end
 -- secure overlay, so in combat the swap is at once; the overlays are laid again when the move ends.
 -- (run 1, a) the open tab's own page is hidden while a pushed page (Settings, Help) is in place (Window.lua
 -- UI.CoverTab): its frames could draw over the page (screenshot 164940: Trips over the Settings rows)
+function Mod.syncGlassBackdrop()
+	if not (st.panel and type(T.SetBackdropHidden) == "function") then return end
+	local pct = type(T.GlassPercent) == "function" and T.GlassPercent() or 0
+	local uiState = KitMod.ui
+	local hide = pct > 0 and uiState and uiState.tabCovered == true
+	T.SetBackdropHidden(st.panel, hide)
+end
+if type(W.Listen) == "function" then
+	W.Listen("SETTINGS", function(key)
+		if key == "glass" or key == "theme" or key == nil then Mod.syncGlassBackdrop() end
+	end)
+	W.Listen("THEME", function() Mod.syncGlassBackdrop() end)
+end
+
 function Mod.coverTab(on)
 	if type(UI.CoverTab) == "function" then W.Safe("cover tab", UI.CoverTab, on) end
+	Mod.syncGlassBackdrop()
 end
 function Mod.pushedShown()
 	return (st.panel ~= nil and st.panel:IsShown()) or UI.HelpShown()

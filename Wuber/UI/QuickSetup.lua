@@ -196,7 +196,7 @@ local function buildFrame()
 	f:EnableMouse(true)
 	f:Hide()
 
-	local card = T.Card and T.Card(f, FRAME_W, FRAME_H, { colour = "panel", radius = 16, border = "line", shadow = true }) or f
+	local card = T.Card and T.Card(f, FRAME_W, FRAME_H, { colour = "panel", radius = 16, border = "line", shadow = true, solid = true }) or f
 	if card ~= f then card:SetAllPoints(f) end
 	f.card = card
 

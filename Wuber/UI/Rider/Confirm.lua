@@ -289,7 +289,7 @@ local function buildConfirm(body)
 	safeScript(s.back, "OnClick", function() UI.Show("home") end)
 
 	-- the one sheet
-	local card = T.Card(top, nil, nil, { colour = "panel", radius = 18 })
+	local card = T.Card(top, nil, nil, { colour = "panel", radius = 18, solid = true })
 	card:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -168)
 	card:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
 	s.card = card

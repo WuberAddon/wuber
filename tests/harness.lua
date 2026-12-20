@@ -1254,6 +1254,7 @@ function Texture:SetTexture(path, wrapH, wrapV, filter)
 	local s = st(self)
 	if path ~= nil and type(path) ~= "string" and type(path) ~= "number" then argerr(self, "SetTexture", "Usage: SetTexture(file or fileID [, wrapH, wrapV, filter])") end
 	s.texture = path
+	s.wrapH, s.wrapV = wrapH, wrapV
 	s.color = nil
 	if type(path) == "string" and path ~= "" then
 		local c = s.client

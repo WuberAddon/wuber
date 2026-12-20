@@ -1549,8 +1549,9 @@ do
 end
 
 ---------------------------------------------------------------------------
--- tests/layout/living_themes_screens.lua: 2.9.0 Living Themes, the Quick Setup card, the effects showcase and
--- Settings > This window at Living skins (living_quick_setup, living_showcase, settings_living_skins)
+-- tests/layout/living_themes_screens.lua: 2.9.0/2.9.1 Living Themes, the Quick Setup card, the effects showcase,
+-- Settings > This window at Living skins and the Glass slider (living_quick_setup, living_showcase,
+-- settings_living_skins, settings_living_glass)
 ---------------------------------------------------------------------------
 
 do
@@ -1624,6 +1625,46 @@ do
 			st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
 			return true
 		end })
+	local savedTheme, savedGlass
+	local function restoreGlass(w)
+		if savedTheme ~= nil and type(w) == "table" and type(w.Theme) == "table" then
+			if type(w.Theme.SetTheme) == "function" then pcall(w.Theme.SetTheme, savedTheme) end
+			if savedGlass ~= nil and type(w.Theme.SetGlass) == "function" then pcall(w.Theme.SetGlass, savedGlass) end
+			savedTheme, savedGlass = nil, nil
+		end
+	end
+	screen({ id = "settings_living_glass", side = "settings",
+		title = "Settings: This window under a living skin, at the Glass slider (0 to 40 percent)",
+		need = gate("UI.ThemePicker, Theme.SetTheme and the tour's settings", function(W)
+			return type(W.UI) == "table" and type(W.UI.ThemePicker) == "table" and type(W.Theme) == "table" and type(W.Theme.SetTheme) == "function" and haveTour("settings")
+		end),
+		run = function(w)
+			local r = runOf("settings")(w)
+			if r ~= true then return r end
+			local News = mod(w, "UI.WhatsNew")
+			if News and type(News.Hide) == "function" then pcall(News.Hide) end
+			if savedTheme == nil then
+				savedTheme = type(w.Theme.ThemeId) == "function" and w.Theme.ThemeId() or "classic"
+				savedGlass = type(w.Theme.GlassSetting) == "function" and w.Theme.GlassSetting() or 20
+			end
+			undo(restoreGlass)
+			w.Theme.SetTheme("arcane_plasma")
+			if type(w.Theme.SetGlass) == "function" then w.Theme.SetGlass(20) end
+			w.UI.OpenSettings("window")
+			local st = w.UI.settings
+			local sl = st and st.controls and st.controls.glass
+			local row = sl and sl.row
+			if not (st and st.content and st.clip and row) then return "no Glass row in Settings" end
+			if not row:IsShown() then return "the Glass row is hidden under a living skin" end
+			local cTop, rTop = tonumber(st.content:GetTop()), tonumber(row:GetTop())
+			if not (cTop and rTop) then return "the Glass row has no place yet" end
+			st.scrollTarget = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, cTop - rTop - 120))
+			st.scroll = st.scrollTarget
+			st.content:ClearAllPoints()
+			st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+			return true
+		end,
+		afterShot = function() restoreGlass(L.W()) end })
 end
 
 ---------------------------------------------------------------------------

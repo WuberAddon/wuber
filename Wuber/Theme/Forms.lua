@@ -2011,6 +2011,8 @@ function T.RowGroup(parent, width, opts)
 	group.width, group.rows, group.height = width, {}, 0
 	group.snapRows = true -- (whole rows) a scroll list takes this card's rows as its rows, not the card
 	group.bg = T.Rounded(group, opts.colour or "card", T.CORNER.radius, "BACKGROUND", 0)
+	-- (2.9.1) Glass: only the card's fill lets a living skin's backdrop through (opts.solid: never)
+	if not opts.solid and type(T.Glass) == "function" then T.Glass(group.bg) end
 	return group
 end
 
@@ -2027,7 +2029,11 @@ function T.FlatCard(frame, fill, opts)
 	fill = fill or frame.bg
 	local surface = opts.surface or "panel"
 	frame.flatColour, frame.flatAlpha = surface, opts.alpha
-	if type(fill) == "table" and type(fill.SetColor) == "function" then fill:SetColor(surface, opts.alpha) end
+	if type(fill) == "table" and type(fill.SetColor) == "function" then
+		-- (2.9.1) Glass: the fill only, never the frame's alpha (opts.solid: never)
+		if type(T.Glass) == "function" then T.Glass(fill, opts.solid ~= true) end
+		fill:SetColor(surface, opts.alpha)
+	end
 	if opts.edge ~= false and not frame.edge then
 		local function makeEdge()
 			if frame.edge then return end

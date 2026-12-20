@@ -74,7 +74,7 @@ local function buildOffer()
 	f.under = CreateFrame("Frame", nil, f)
 	f.under:SetAllPoints(f)
 	f.glow = T.OuterGlow(f.under, "accent", 0.5, 18)
-	f.card = T.Card(f, OFFER_W, OFFER_H, { colour = { 0.09, 0.08, 0.17, 0.98 }, radius = 20, border = "accent" })
+	f.card = T.Card(f, OFFER_W, OFFER_H, { colour = { 0.09, 0.08, 0.17, 0.98 }, radius = 20, border = "accent", solid = true })
 	f.card:SetAllPoints(f)
 	local host = f.card
 	f.disc = T.Circle(host, 44, "accent", "ARTWORK")

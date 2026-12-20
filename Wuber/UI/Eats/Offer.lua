@@ -341,7 +341,7 @@ local function buildCard()
 	f:SetFrameStrata("HIGH")
 	f:SetClampedToScreen(true)
 	f:EnableMouse(true)
-	f.card = T.Card(f, 300, 130, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent" })
+	f.card = T.Card(f, 300, 130, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent", solid = true })
 	f.card:SetAllPoints(f)
 	f.brandRow = Eats.Brand(f.card, 18)
 	-- (2.8.0) the gnome courier on the "Wuber Eats is here" card

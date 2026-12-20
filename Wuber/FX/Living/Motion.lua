@@ -6,7 +6,7 @@
 -- API: W.FX.Motion, M.AttachLiquid, M.AttachCTA, M.AttachPortalSwirl, M.AttachMaterial, M.AttachBorder,
 --   M.AttachFrame, M.AttachPhoneArt, M.AttachFlipbook, M.AttachTabUnderline, M.SpringIn, M.CountUp, M.RollCounter, M.Burst,
 --   M.PaidBurst, M.ReadyFlash, M.DriverAccept, M.AttachShimmer, M.Flash, M.StopAll, M.Refresh, M.Stats,
---   M.CellCoords, M.MATERIAL_MODES
+--   M.CellCoords, M.MATERIAL_MODES, M.GLASS_LAYER
 -- Internals: (none)
 -- Uses: Theme.Tokens
 -- Later: (none)
@@ -210,8 +210,11 @@ local function safeSetTexture(tex, path, blend, wrapH, wrapV)
 	if wrapH then
 		local ok = pcall(tex.SetTexture, tex, path, wrapH, wrapV or "CLAMPTOBLACKADDITIVE")
 		if not ok then pcall(tex.SetTexture, tex, path) end
+		-- (the wrap the texture was given: a REPEAT layer's window may run past 1, tests/theme/living_contrast_test.lua)
+		tex.wuberWrap = ok and wrapH or nil
 	else
 		pcall(tex.SetTexture, tex, path)
+		tex.wuberWrap = nil
 	end
 	if blend and type(tex.SetBlendMode) == "function" then
 		pcall(tex.SetBlendMode, tex, blend)
@@ -1485,8 +1488,17 @@ local function playMomentFlipbook(frame, slotKey, texPath, opts)
 	return h
 end
 
+local function keepCardSolid(frame)
+	local bg = type(frame) == "table" and frame.bg
+	if type(bg) == "table" and bg.glass then
+		bg.glass = nil
+		if bg.colour ~= nil and type(bg.SetColor) == "function" then bg:SetColor(bg.colour, bg.alpha) end
+	end
+end
+
 function M.PaidBurst(frame, x, y, opts)
 	if blocked() then return 0 end
+	keepCardSolid(frame)
 	opts = opts or {}
 	local host = ensureBurstPool(frame)
 	host:Show()
@@ -1808,6 +1820,7 @@ end
 
 function M.ReadyFlash(frame, opts)
 	if not frame or blocked() then return nil end
+	keepCardSolid(frame)
 	opts = opts or {}
 	M.Flash(frame, {
 		color = opts.color or "glow",
@@ -1855,6 +1868,7 @@ end
 
 function M.DriverAccept(frame, opts)
 	if not frame then return nil end
+	keepCardSolid(frame)
 	opts = opts or {}
 	local spring = M.SpringIn(frame, {
 		fromX = opts.fromX or 0,
@@ -3170,6 +3184,7 @@ local function layoutLivingEdge(h)
 end
 
 local paintSpots, paintSpotLayers, paintPockets -- (12c, below)
+local paintGlass, paintGlassLayers, placeGlass -- (12d, below)
 
 local function phoneArtStill(h)
 	if h.on then
@@ -3177,6 +3192,7 @@ local function phoneArtStill(h)
 	end
 	paintSpotLayers(h, nil)
 	paintPockets(h, nil)
+	paintGlassLayers(h, nil)
 end
 
 stepDispatch.phoneart = function(h, elapsed, t)
@@ -3189,6 +3205,7 @@ stepDispatch.phoneart = function(h, elapsed, t)
 	paintLivingEdge(h, phase)
 	paintSpotLayers(h, t)
 	paintPockets(h, t)
+	paintGlassLayers(h, t)
 	return true
 end
 
@@ -3201,6 +3218,7 @@ function PhoneArtProto:Hide()
 	if self.cornerBL then self.cornerBL:Hide() end
 	if self.cornerBR then self.cornerBR:Hide() end
 	paintSpots(self)
+	paintGlass(self)
 	deactivate(self)
 end
 
@@ -3243,6 +3261,7 @@ function PhoneArtProto:Refresh()
 	if self.cornerBL then self.cornerBL:Hide() end
 	if self.cornerBR then self.cornerBR:Hide() end
 	paintSpots(self)
+	paintGlass(self)
 	phoneArtStill(self)
 	if not isLayersBlocked() and isVisible(self.holder) then activate(self) else deactivate(self) end
 end
@@ -3329,7 +3348,13 @@ function M.AttachPhoneArt(win, ph)
 	}, PhoneArtProto)
 	if type(win.HookScript) == "function" then
 		pcall(win.HookScript, win, "OnSizeChanged", function()
-			if h.on then layoutLivingEdge(h) end
+			if h.on then
+				layoutLivingEdge(h)
+				if h.glassOn and h.glassFrame then
+					h.glassPlaced = nil
+					placeGlass(h)
+				end
+			end
 		end)
 	end
 	hookHostVisibility(h, holder)
@@ -3766,6 +3791,155 @@ function M.ArtSpot(name, host, opts)
 	return sp
 end
 M.artSpots = spotList
+
+---------------------------------------------------------------------------
+-- 12d. Glass (2.9.1): the skin's soft drifting backdrop across the whole screen, behind every tab page
+--   With Glass over 0 percent (Settings > This window; T.GlassPercent, a living skin only) the cards' and rows' fills
+--   let some of the screen through (Theme.Tokens T.Glass). So that they show the skin and not a plain fill, the
+--   screen's inside (the window, between the status bar and the home strip) gets the skin's drifting material: a base
+--   of the look's own screen colours (light on Daylight Deluxe, dark on the dark skins) and its three material layers
+--   (MOD on the light skin, ADD on the dark ones) at a quiet strength, moving as the ArtSpot layers do (still under
+--   Reduce Motion, Intensity Off, Effects Light and in combat). Its own frame sits at the window's level: over the
+--   screen's fill, under every page (a level up), so it never covers a word. Nothing is made before Glass is first
+--   shown; at 0 percent (or the default look) it is hidden.
+---------------------------------------------------------------------------
+
+-- the layers' strength on the backdrop (times each layer's own alpha): quiet, so every word on a see-through card
+-- keeps 4.5:1 (tests/theme/living_contrast_test.lua, Glass 0 and 40 percent)
+local GLASS_LAYER = { dark = 0.30, light = 0.55 }
+M.GLASS_LAYER = GLASS_LAYER
+
+local function glassPercent()
+	if type(T.GlassPercent) == "function" then
+		local ok, g = pcall(T.GlassPercent)
+		if ok and type(g) == "number" then return g end
+	end
+	return 0
+end
+
+local function ensureGlass(h)
+	if h.glassFrame then return end
+	local win = h.host
+	local f = CreateFrame("Frame", nil, win)
+	f:SetAllPoints(win) -- (placeGlass: from the window's top down to its tab bar, once the bar is made)
+	if type(f.EnableMouse) == "function" then pcall(f.EnableMouse, f, false) end
+	local lvl = type(win.GetFrameLevel) == "function" and (win:GetFrameLevel() or 1) or 1
+	if type(f.SetFrameLevel) == "function" then f:SetFrameLevel(lvl) end
+	local base = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+	if not pcall(base.SetColorTexture, base, 1, 1, 1, 1) then
+		base:SetTexture(T.MEDIA and (T.MEDIA .. "circle") or TEX.liquidBody)
+	end
+	base:SetAllPoints(f)
+	local layers = {}
+	for k = 1, LAYER_COUNT do
+		local lt = f:CreateTexture(nil, "BACKGROUND", nil, -8 + k)
+		lt:SetAllPoints(f)
+		lt:Hide()
+		lt.wuberGlass = true -- (a drifting Glass layer: tests/theme/living_contrast_test.lua judges its worst moment)
+		layers[k] = lt
+	end
+	f:Hide()
+	h.glassFrame, h.glassBase, h.glassLayers = f, base, layers
+	h.glassBound, h.glassBlend = {}, {}
+	if type(CreateColor) == "function" then
+		h.glassC0, h.glassC1 = CreateColor(0, 0, 0, 1), CreateColor(0, 0, 0, 1)
+	end
+end
+
+-- the backdrop runs from the window's top down to the tab bar's top (the bar is a solid strip of its own, and the
+-- window's furniture keeps its place clear: tests/layout/engine.lua "chrome"); the whole window before the bar is made
+placeGlass = function(h)
+	local f, win = h.glassFrame, h.host
+	local ui = type(W.UI) == "table" and W.UI.state or nil
+	local bar = type(ui) == "table" and ui.tabbar or nil
+	if h.glassBar == bar and h.glassPlaced then return end
+	h.glassBar, h.glassPlaced = bar, true
+	f:ClearAllPoints()
+	if bar then
+		f:SetPoint("TOPLEFT", win, "TOPLEFT", 0, 0)
+		f:SetPoint("TOPRIGHT", win, "TOPRIGHT", 0, 0)
+		f:SetPoint("BOTTOM", bar, "TOP", 0, 0)
+	else
+		f:SetAllPoints(win)
+	end
+end
+
+-- binds the active skin's material to the backdrop and shows it, or hides it (Glass 0, no living skin)
+paintGlass = function(h)
+	local def = h.on and skinDef(h.skinId) or nil
+	local g = def and glassPercent() or 0
+	if not def or g <= 0 then
+		h.glassOn = false
+		if h.glassFrame then h.glassFrame:Hide() end
+		return
+	end
+	ensureGlass(h)
+	placeGlass(h)
+	local light = def.isLight == true
+	local br, bg, bb = tokenRGB("black", light and 0.93 or 0.04, light and 0.94 or 0.04, light and 0.96 or 0.09)
+	local tr, tg, tb = tokenRGB("nightTop", light and 0.97 or 0.08, light and 0.97 or 0.07, light and 0.99 or 0.16)
+	applyGradV(h.glassBase, h.glassC0, h.glassC1, br, bg, bb, 1, tr, tg, tb, 1)
+	h.glassBase:Show()
+	local layerDefs = type(def.materialLayers) == "table" and #def.materialLayers > 0 and def.materialLayers or nil
+	local mult = light and GLASS_LAYER.light or GLASS_LAYER.dark
+	h.glassDefs = layerDefs
+	h.glassStillKey = nil
+	for k = 1, LAYER_COUNT do
+		local lt, L = h.glassLayers[k], layerDefs and layerDefs[k]
+		if L and type(L.tex) == "string" and L.tex ~= "" then
+			local lpath = L.tex:find("\\") and L.tex or (SKIN_DIR .. L.tex)
+			local lblend = L.blend or (light and "MOD" or "ADD")
+			if h.glassBound[k] ~= lpath or h.glassBlend[k] ~= lblend then
+				safeSetTexture(lt, lpath, lblend, "REPEAT", "REPEAT")
+				h.glassBound[k], h.glassBlend[k] = lpath, lblend
+			end
+			lt:SetTexCoord(0, L.scaleU or 1, 0, L.scaleV or 1)
+			setVC(lt, 1, 1, 1, 1)
+			setA(lt, min(1, (L.alpha or 0.35) * mult))
+			lt:Show()
+		else
+			lt:Hide()
+		end
+	end
+	h.glassFrame:Show()
+	h.glassOn = true
+end
+
+-- the layers' drift (zero-GC; t == nil: the still frame, set once)
+paintGlassLayers = function(h, t)
+	if not (h.on and h.glassOn and h.glassDefs) then return end
+	local defs = h.glassDefs
+	if t == nil or isLayersBlocked() then
+		if h.glassStillKey == 1 then return end
+		h.glassStillKey = 1
+		for k = 1, LAYER_COUNT do
+			local L = defs[k]
+			if L then h.glassLayers[k]:SetTexCoord(0, L.scaleU or 1, 0, L.scaleV or 1) end
+		end
+		return
+	end
+	h.glassStillKey = nil
+	for k = 1, LAYER_COUNT do
+		local L = defs[k]
+		if L then
+			local u = (t * (L.dirU or 0)) % 1
+			local v = (t * (L.dirV or 0)) % 1
+			h.glassLayers[k]:SetTexCoord(u, u + (L.scaleU or 1), v, v + (L.scaleV or 1))
+		end
+	end
+end
+
+-- the Glass setting changed: the backdrop shows, hides or keeps its look
+if type(W.Listen) == "function" then
+	W.Listen("SETTINGS", function(key)
+		if key ~= "glass" then return end
+		local hd = M.phoneArt
+		if hd and hd.on then
+			paintGlass(hd)
+			paintGlassLayers(hd, nil)
+		end
+	end)
+end
 
 ---------------------------------------------------------------------------
 -- 13. 4x4 Ambient skin flipbook FX (shared zero-GC OnUpdate driver)

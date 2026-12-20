@@ -694,6 +694,11 @@ function LP.Attach(parent, opts)
 	-- Readability Hard Rule: particles live in BACKGROUND behind solid opaque cards/text. The layer sits one
 	-- frame level BELOW its host, so the host's own panel and every text on it are drawn over the particles
 	-- (a sibling at the host's level would be drawn after it, over its texts).
+	local bg = type(parent) == "table" and parent.bg
+	if type(bg) == "table" and bg.glass then
+		bg.glass = nil
+		if bg.colour ~= nil and type(bg.SetColor) == "function" then bg:SetColor(bg.colour, bg.alpha) end
+	end
 	local drawLayer = "BACKGROUND"
 	local sub = opts.sublevel or 1
 	if type(parent.GetFrameLevel) == "function" then

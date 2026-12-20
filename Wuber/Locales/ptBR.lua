@@ -4987,6 +4987,9 @@ L["Living Themes and GLOW UP bring a fresh look and animated backdrops to Wuber.
 L["GLOW UP: when riders tip, their driver lights up with gold stars over their head."] = "GLOW UP: quando os passageiros dão gorjeta, o motorista brilha com estrelas douradas sobre a cabeça."
 L["Pick your window size, request a summon on the first click, and enjoy Wuber Eats upgrades. Wuber learns your realm type."] = "Escolha o tamanho da janela, peça uma evocação no primeiro clique e aproveite as melhorias do Wuber Eats. O Wuber descobre seu tipo de reino sozinho."
 
+-- (2.9.1) Living Themes Glass slider
+L["Glass"] = "Vidro"
+
 -- (2.9.1) Take turns
 L["Take turns"] = "Revezar"
 L["take turns soul shards summoner crew rotate most"] = "revezar fragmentos alma invocador equipe alternar mais"

@@ -418,6 +418,9 @@ local function buildPhone(win)
 	sheetEnd:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 0, -HOME_H)
 	ph.sheetEnd = T.NineSlice(win, "rounded", 43, 0.25, "BACKGROUND", -3, 0, sheetEnd)
 	ph.sheetEnd:SetColor("panel")
+	-- (2.9.1) Glass: the sheet's end under the home indicator lets the living skin's screen through as the Home sheet
+	-- over it does (T.Glass; none in the default look), so the two meet without a step
+	if type(T.Glass) == "function" then T.Glass(ph.sheetEnd) end
 	ph.sheetEnd:SetShown(false)
 
 	-- the bezel: over the screen's corners (it rounds whatever is drawn under them)
@@ -438,7 +441,11 @@ local function buildPhone(win)
 		local FXM = W.FX and W.FX.Motion
 		local skinned = FXM and type(FXM.PhoneSkin) == "function" and FXM.PhoneSkin(T.activeTheme) ~= nil
 		win.aura:SetShown(not skinned)
-		if ph.art or not FXM or type(FXM.AttachPhoneArt) ~= "function" then return end
+		if ph.art then
+			if type(ph.art.Refresh) == "function" then pcall(ph.art.Refresh, ph.art) end
+			return
+		end
+		if not FXM or type(FXM.AttachPhoneArt) ~= "function" then return end
 		if not skinned then return end
 		local okArt, art = pcall(FXM.AttachPhoneArt, win, ph)
 		if okArt then ph.art = art end

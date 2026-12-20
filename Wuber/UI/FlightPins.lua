@@ -236,7 +236,7 @@ local function buildTag(parent)
 	tag:SetSize(CFG.tagMinW, CFG.tagH)
 	tag:EnableMouse(true)
 	tag:RegisterForClicks("LeftButtonUp")
-	tag.bg = T.Card(tag, CFG.tagMinW, CFG.tagH, { colour = { 0.09, 0.08, 0.17, 0.94 }, radius = 8, border = "accent" })
+	tag.bg = T.Card(tag, CFG.tagMinW, CFG.tagH, { colour = { 0.09, 0.08, 0.17, 0.94 }, radius = 8, border = "accent", solid = true })
 	tag.bg:SetAllPoints(tag)
 	if type(tag.bg.EnableMouse) == "function" then tag.bg:EnableMouse(false) end
 	tag.text = T.Text(tag.bg, "caption", "white", "CENTER", "medium")
