@@ -262,5 +262,75 @@ class AddonPages(unittest.TestCase):
                 self.assertNotRegex(text, r"\b" + re.escape(bad), name + ": " + bad)
 
 
+class CurseForgeCount(unittest.TestCase):
+    """fetch_downloads with fake answers: the official API, cfwidget, and both failing (the live number stays)."""
+    CFG = {"wago": "https://example.invalid", "base_url": "https://site.invalid/", "downloads_fallback": 1000, "wowup": ""}
+    LIVE = '<a aria-label="70,000 Downloads across CurseForge, Wago Addons, WowUp and GitHub Releases">'
+
+    def run_with(self, answers, key="k-secret"):
+        seen = []
+
+        def http(url, headers=None, timeout=10):
+            seen.append((url, headers or {}))
+            for part, ans in answers.items():
+                if part in url:
+                    if isinstance(ans, Exception):
+                        raise ans
+                    return ans
+            raise OSError("no network in this test")
+
+        env = {"GITHUB_TOKEN": "x", "GITHUB_REPOSITORY": "o/r"}
+        if key:
+            env["CF_API_KEY"] = key
+        with mock.patch.dict(os.environ, env, clear=False), mock.patch.object(bs, "_http_text", http), \
+                mock.patch("builtins.print") as pr:
+            total = bs.fetch_downloads(dict(self.CFG))
+        logged = " ".join(str(c.args[0]) for c in pr.call_args_list if c.args)
+        return total, seen, logged
+
+    def test_official_api_answers(self):
+        total, seen, logged = self.run_with({"api.curseforge.com": json.dumps({"data": {"downloadCount": 82194}}),
+                                             "site.invalid": self.LIVE})
+        self.assertEqual(total, "82,194")
+        official = [h for u, h in seen if "api.curseforge.com" in u]
+        self.assertEqual(official[0]["x-api-key"], "k-secret")
+        self.assertFalse([u for u, _ in seen if "cfwidget" in u])  # the second try is not needed
+        self.assertIn("official API", logged)
+        self.assertNotIn("k-secret", logged)
+
+    def test_official_fails_cfwidget_answers(self):
+        total, seen, logged = self.run_with({"api.curseforge.com": OSError("boom k-secret"),
+                                             "cfwidget": json.dumps({"downloads": {"total": 75000}}),
+                                             "site.invalid": self.LIVE})
+        self.assertEqual(total, "75,000")
+        self.assertIn("cfwidget", logged)
+        self.assertNotIn("k-secret", logged)
+
+    def test_no_key_goes_straight_to_cfwidget(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("CF_API_KEY", None)
+            total, seen, logged = self.run_with({"cfwidget": json.dumps({"downloads": {"total": 65000}})}, key="")
+        self.assertEqual(total, "65,000")
+        self.assertFalse([u for u, _ in seen if "api.curseforge.com" in u])
+
+    def test_both_fail_keeps_the_last_good_total(self):
+        total, _, logged = self.run_with({"api.curseforge.com": OSError("down"), "cfwidget": OSError("down"),
+                                          "site.invalid": self.LIVE})
+        self.assertEqual(total, "70,000")  # the number already on the live page, never lower
+        self.assertNotIn("k-secret", logged)
+
+    def test_all_fail_uses_the_fallback(self):
+        total, _, _ = self.run_with({"api.curseforge.com": OSError("down"), "cfwidget": OSError("down")})
+        self.assertEqual(total, "1,000")
+
+    def test_a_lower_new_total_never_wins(self):
+        total, _, _ = self.run_with({"api.curseforge.com": json.dumps({"data": {"downloadCount": 500}}),
+                                     "site.invalid": self.LIVE})
+        self.assertEqual(total, "70,000")
+
+
+TEST_ID = "TEST_ID-000"  # not a real video
+
+
 if __name__ == "__main__":
     unittest.main()

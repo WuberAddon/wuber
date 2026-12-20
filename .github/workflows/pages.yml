@@ -4,7 +4,8 @@
 # the build on a broken internal link, a missing anchor, a page without one <h1>, a repeated title or an image without alt text and size.
 # Pull requests that touch the site only build and check it; pushes to main and manual runs build and deploy.
 # A published release dispatches this workflow on main so github-pages stays restricted to main.
-# Needs no secrets beyond the workflow's own token, starts no AI tool and never touches the addon zip.
+# Needs no secrets beyond the workflow's own token and CF_API_KEY (the CurseForge download count; without it the count
+# falls back to cfwidget and the number already live), starts no AI tool and never touches the addon zip.
 name: pages
 on:
   push:
@@ -58,6 +59,7 @@ jobs:
         run: python3 tools/build-site.py --out _site --check
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}   # CurseForge's own API for the download count; never printed
       - name: Upload the site
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v4
