@@ -51,7 +51,7 @@ test("ui.driver.build: I20 the console footer has no Settings (the top bar's gea
 		eq(count(a, "Settings"), 0, what .. ": no 'Settings' label on the page")
 		local names = {}
 		for _, l in ipairs(v.links) do names[#names + 1] = l.what end
-		eq(table.concat(names, " "), "crew messages advert blocked earnings customers", what .. ": the six links (My advert line shows in Simple only)")
+		eq(table.concat(names, " "), "places crew messages advert blocked earnings customers", what .. ": the seven links (My advert line shows in Simple only)")
 		for _, l in ipairs(v.links) do
 			ok(l:GetWidth() >= 68, what .. ": " .. l.what .. " is " .. l:GetWidth() .. " wide")
 			if l.what ~= "advert" then ok(l:IsVisible(), what .. ": " .. l.what .. " shows") end

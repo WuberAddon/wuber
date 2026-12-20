@@ -193,7 +193,7 @@ end
 
 test("d2 h2: folded console, open with three riders and closed: the page goes on inside the view; scrolled to the end all five rows show", function()
 	for _, open in ipairs({ true, false }) do
-		local w, _, W = riders(open)
+		local w, a, W = riders(open)
 		local v = W.Driver.ui.console
 		local name = open and "open" or "closed"
 		local edge = v.scroll:GetBottom()
@@ -215,9 +215,12 @@ test("d2 h2: folded console, open with three riders and closed: the page goes on
 		v.scroll:ScrollTo(100000, true)
 		w:advance(1)
 		for _, l in ipairs(v.links) do
-			if l:IsShown() then
+			if l:IsShown() and l.what ~= "places" then
 				ok(l:GetBottom() >= edge - 0.5 and l:GetTop() <= v.scroll:GetTop() + 0.5, name .. ": row " .. l.what .. " is inside the view when scrolled to the end")
 			end
+		end
+		if v.links.places and v.links.places:IsShown() then
+			ok(a:scrollIntoView(v.links.places), name .. ": row places can be scrolled into view")
 		end
 		T.clean(w)
 	end
