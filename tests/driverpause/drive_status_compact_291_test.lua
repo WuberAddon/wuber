@@ -55,8 +55,8 @@ test("drive status compact: one card holds the big button and the Drive row, abo
 			if v then
 				local extra = v.rowExtra or 0
 				-- in the game's own units (the window's size is a scale over them)
-				eq(v.hero:GetHeight(), 130 + extra, how .. "the card with its row (was 146 and a 40 row 12 under it: 198)")
-				eq(v.slot:GetHeight(), 84, how .. "the big button's slot (was 112)")
+				eq(v.hero:GetHeight(), 136 + extra, how .. "the card with its row (was 146 and a 40 row 12 under it: 198)")
+				eq(v.slot:GetHeight(), 90, how .. "the big button's slot (was 112)")
 				for _, p in ipairs({ v.open, v.pause, v.advert }) do
 					ok(p:GetHeight() >= 32, how .. "a Drive pill is at least 32 tall: " .. tostring(p:GetHeight()))
 				end
@@ -94,7 +94,7 @@ test("drive status compact: one card holds the big button and the Drive row, abo
 		end
 	end
 	-- the fixed top: was 34 + 10 + 146 + 12 + 40 + 12 = 254
-	eq(St.TOP_FIXED, 34 + 6 + 130 + 8, "the fixed top (was 254)")
+	eq(St.TOP_FIXED, 34 + 6 + 136 + 8, "the fixed top (was 254)")
 end)
 
 test("drive status compact: the Part-time clock is on the status line, one click away, with its tooltip and main's fill", function()
@@ -395,8 +395,8 @@ test("drive status compact: Closed, Paused and Open in Small and Large under 2 l
 				ok(W.Theme.IsLiving and W.Theme.IsLiving(skin), how .. "is a living skin")
 				eq(W.Theme.GlassPercent(), 20, how .. "Glass is 20")
 				ok(v ~= nil and v.hero ~= nil and v.slot ~= nil, how .. "compact hero card built")
-				eq(v.hero:GetHeight(), 130 + (v.rowExtra or 0), how .. "compact hero height")
-				eq(v.slot:GetHeight(), 84, how .. "compact slot height")
+				eq(v.hero:GetHeight(), 136 + (v.rowExtra or 0), how .. "compact hero height")
+				eq(v.slot:GetHeight(), 90, how .. "compact slot height")
 				for _, p in ipairs({ v.open, v.pause, v.advert }) do
 					ok(p and p:IsShown() and p:GetHeight() >= 32, how .. "in-card Drive pill visible")
 				end

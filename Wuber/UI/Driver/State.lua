@@ -76,7 +76,7 @@ local STRIP_H = 34
 -- status line above it (Build.lua). Was a 146 card (a 34 band, a 112 slot) and a 40 row 12 under it: 198, now 130.
 -- The big button and the secure Go / Advert overlays take the size and place of the frame they lie over when they are
 -- placed (out of a fight), as before.
-local SLOT_H = 84
+local SLOT_H = 90
 local PILL_H = 34 -- (34: a pill's word may still take two lines, Build.lua rowFits)
 local ROW_IN = 8 -- the row's inset from the card's sides and bottom; 4 between the slot and the row
 local HERO_H = SLOT_H + 4 + PILL_H + ROW_IN

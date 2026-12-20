@@ -793,7 +793,7 @@ local function buildControls(v)
 		for i, row in ipairs(words) do
 			local most = 0
 			for _, t in ipairs(row[2]) do most = math.max(most, tonumber((T.FitWidth(row[1].label, t))) or 0) end
-			need[i] = math.ceil(most) + PILL_H
+			need[i] = math.ceil(most) + math.max(PILL_H, 42)
 		end
 		-- (rows that flow) T.FlowShare: each its need and the rest evenly; too narrow, the small needs first
 		local widths = T.FlowShare(need, total)
