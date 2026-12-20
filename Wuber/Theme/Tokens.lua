@@ -372,20 +372,29 @@ function T.RefreshShown() layoutsHeld(refreshShown) end
 -- shown strings are set again once. FONT_WAIT.near: how close to Inter's own widths counts.
 -- The probe's words: in Inter Regular they are 0.501 of the size a letter (143.3 wide at 22), in Arial Narrow
 -- 0.382 (109.3 at 22: 24% narrower, six times FONT_WAIT.near), so the two are never mistaken; size is one of the seven.
-T.FONT_WAIT = { every = 0.5, upto = 30, again = 1, near = 0.04, probe = "uruuru uruuru", size = 22 }
-local fontProbe
-local function probeWidth()
+-- (2.9.1) Each weight is its own file, and the game loads each one by itself: Bold can come seconds after Regular.
+-- The 2.9.1 login (the window built on first open) left the What's new card's "Read more" as the first Bold words,
+-- set while Bold was loading and never set again: a gold button with no words. So every weight has its own probe
+-- (FONT_WAIT.weights), and the strings are set again when any late one arrives. A weight is late when its probe
+-- measures more than FONT_WAIT.narrower below its own Inter width: Arial Narrow, the stand-in while a file loads, is 24%
+-- (Regular) to 27% (Bold) narrower, while the three Inter weights are within 5% of each other.
+T.FONT_WAIT = { every = 0.5, upto = 30, again = 1, near = 0.04, narrower = 0.15, probe = "uruuru uruuru", size = 22,
+	weights = { "regular", "medium", "bold" } }
+local fontProbes = {}
+local function probeWidth(weight)
 	local wt = T.FONT_WAIT
-	if not fontProbe then
+	local fs = fontProbes[weight]
+	if not fs then
 		local ok, f = pcall(CreateFrame, "Frame", nil, UIParent)
 		if not ok or type(f) ~= "table" then return nil end
 		f:Hide()
-		fontProbe = f:CreateFontString(nil, "OVERLAY")
+		fs = f:CreateFontString(nil, "OVERLAY")
+		fontProbes[weight] = fs
 	end
-	pcall(method, fontProbe, "SetFont", T.FONTS.regular, wt.size, "")
-	pcall(method, fontProbe, "SetText", "")
-	pcall(method, fontProbe, "SetText", wt.probe)
-	local got = tonumber(Try(fontProbe, "GetStringWidth"))
+	pcall(method, fs, "SetFont", T.FONTS[weight], wt.size, "")
+	pcall(method, fs, "SetText", "")
+	pcall(method, fs, "SetText", wt.probe)
+	local got = tonumber(Try(fs, "GetStringWidth"))
 	if not got or got <= 0 then return nil end
 	return got
 end
@@ -393,18 +402,34 @@ local function near(a, b) return a and b and math.abs(a - b) <= b * T.FONT_WAIT.
 -- WatchFont(): from login (W.OnLogin); true when the font was there at once.
 function T.WatchFont()
 	local wt = T.FONT_WAIT
-	local want = T.MeasureText(wt.probe, wt.size, "regular") / 1.03
-	local first = probeWidth()
-	if not first or near(first, want) then return true end
+	local late = {}
+	for _, weight in ipairs(wt.weights or { "regular" }) do
+		if T.FONTS[weight] then
+			local want = T.MeasureText(wt.probe, wt.size, weight) / 1.03
+			local first = probeWidth(weight)
+			if first and first < want * (1 - wt.narrower) then late[#late + 1] = { weight = weight, want = want, first = first } end
+		end
+	end
+	if #late == 0 then return true end
 	local waited = 0
 	local function tick()
 		waited = waited + wt.every
-		local got = probeWidth()
-		if near(got, want) or (got and not near(got, first)) then
+		local arrived = false
+		for i = #late, 1, -1 do
+			local l = late[i]
+			local got = probeWidth(l.weight)
+			if near(got, l.want) or (got and not near(got, l.first)) then
+				table.remove(late, i)
+				arrived = true
+			end
+		end
+		if arrived then
 			T.RefreshText()
 			W.After(wt.again, T.RefreshShown)
 			if W.Fire then W.Fire("FONT_READY") end
-		elseif waited >= wt.upto then
+		end
+		if #late == 0 then return end
+		if waited >= wt.upto then
 			T.RefreshShown()
 		else
 			W.After(wt.every, tick)

@@ -16,6 +16,13 @@ local LIST = {
 	{ kind = "words", screen = "^console_guild/", reason = "console_open with the landed rider's row reading \"Guildie: on the house\" in place of its fare line (2.8.2): 73 and 128 words against 70 and 120, the same console" },
 	{ kind = "words", screen = "^console_left_early/unfolded", detail = "^123 words", reason = "the same crew strip, full names" },
 	{ kind = "words", screen = "^wishes_closed_toast/folded", detail = "^73 words", reason = "the same crew strip, full names" },
+	-- (2.9.1, the compact Drive card) the Drive row now sits in the card under the big button, so a folded window shows it with
+	-- the screen's own card (no word added): these screens were already near the Working budget and stay under 90
+	{ kind = "words", screen = "^pioneer_claim_card/folded", detail = "^[78]%d words", reason = "the compact Drive card shows its row in the folded window: the crew strip's full names (above) and the row's three words" },
+	{ kind = "words", screen = "^wishes_closed_toast/folded", detail = "^[78]%d words", reason = "the compact Drive card shows its row in the folded window, with the crew strip's full names (above)" },
+	{ kind = "words", screen = "^first_fare_card/folded", detail = "^[78]%d words", reason = "the compact Drive card shows its row in the folded window beside the first fare card: no word added" },
+	{ kind = "words", screen = "^coupon_console/folded", detail = "^[78]%d words", reason = "the compact Drive card shows its row in the folded window beside the coupon: no word added" },
+	{ kind = "words", screen = "^gf_console_none/folded", detail = "^[78]%d words", reason = "the compact Drive card shows its row in the folded window above the Group Finder card: no word added" },
 	-- (2.8.0) the small update card (UI.WhatsNew) still up from login stands beside the phone in these scenes and its words (the time
 	-- saved and one news line) are counted with the screen's; the old pop-up had a title and two buttons. Test configuration, not the screen's text
 	{ kind = "words", screen = "^toast_long/folded", reason = "the small update card from login is counted with the toast scene (2.8.0)" },
@@ -33,6 +40,8 @@ local LIST = {
 	{ kind = "words", screen = "^home_gf/folded", reason = "(2.8.1) Ride home's roomier list shows one more driver row: 72 words against 70, every extra one a driver row's" },
 	{ kind = "words", screen = "^home_gf_busy/folded", reason = "(2.8.1) Ride home's roomier list shows one more driver row: 72 words against 70, every extra one a driver row's" },
 	{ kind = "words", screen = "^whatsnew_list_280a/unfolded", reason = "(2.8.1) as whatsnew_list/unfolded: in a whole sweep the unfolded phone's own words stand behind the list card (enUS/deDE 152 against 150). Test configuration, not the card's text" },
+	{ kind = "words", screen = "^console_[%w_]*/folded", detail = "^[78]%d words", reason = "(2.9.1) the status card holds the Drive row and has no top band (the maintainer: the big button area and the buttons under it took far too much height): 76 units more of the page show under it (fixed top 254 -> 178), so a folded console shows 71-82 words against 70, every extra word the page's own (Ready to drive?, Your first shift, the goal and streak cards); up to 89 allowed for the other languages" },
+	{ kind = "words", screen = "^console_[%w_]*/unfolded", detail = "^12%d words", reason = "(2.9.1) the same shorter status card: more of the unfolded console's page shows (console_left_early 126 against 120, its crew strip's full names too)" },
 	{ locale = "deDE", kind = "words", screen = "^where_channel_kept/folded", reason = "(2.8.1) Simple Home Where to? with drivers open and kept off Wuber's channel: deDE 72 words against 70" },
 	{ kind = "overlap", screen = "^raincheck/folded", key = "^Cards%.lua:%d+%(Tokens%.lua%) title", detail = "Moments%.lua:%d+%(Tokens%.lua%) label", reason = "(2.8.1) the raincheck offer is a modal sheet above Ride home's driver list: the row title lies under the opaque sheet card behind the Accept button" },
 	{ kind = "boxes", detail = "half over HomeMap%.lua:%d+", reason = "rider home and Confirm: the sheet, the filter tags and the cards sit on the map strip on purpose" },
