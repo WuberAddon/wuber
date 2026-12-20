@@ -4980,6 +4980,9 @@ L["Living Themes and GLOW UP bring a fresh look and animated backdrops to Wuber.
 L["GLOW UP: when riders tip, their driver lights up with gold stars over their head."] = "GLOW UP: Wenn Fahrgäste Trinkgeld geben, leuchten über dem Kopf ihres Fahrers goldene Sterne."
 L["Pick your window size, request a summon on the first click, and enjoy Wuber Eats upgrades. Wuber learns your realm type."] = "Wähle deine Fenstergröße, frag eine Beschwörung beim ersten Klick an und genieß Verbesserungen für Wuber Eats. Wuber erkennt deinen Realmtyp selbst."
 
+-- (2.9.1) Living Themes Glass slider
+L["Glass"] = "Glas"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper ist installiert, hat aber noch keine Fahrerliste für diesen Charakter."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Öffne ihn über sein Symbol neben der Uhr, hake diesen Charakter an und gib dann /reload ein."

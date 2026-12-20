@@ -108,20 +108,6 @@ local function build(win)
 	p.bg:SetTexCoord(0, 504 / 512, 0, (1 - TOP_H / KitMod.WIN_H) * (840 / 1024))
 	-- 3x3 slice: unfolded the panel is 720 wide, tall it grows vertically; at 360x600 it draws as before
 	p.slices = KitMod.threeSlice(p.bg, p, T.MEDIA .. "winbg", "BACKGROUND", 0, 504 / 512, 0, (1 - TOP_H / KitMod.WIN_H) * (840 / 1024), 0, 0, KitMod.BODY_H)
-	local function syncGlassBackdrop()
-		if not (st.panel and type(T.SetBackdropHidden) == "function") then return end
-		local pct = type(T.GlassPercent) == "function" and T.GlassPercent() or 0
-		local uiState = KitMod.ui
-		local hide = pct > 0 and uiState and uiState.tabCovered == true
-		T.SetBackdropHidden(st.panel, hide)
-	end
-	PagesMod.syncGlassBackdrop = syncGlassBackdrop
-	if type(T.OnTheme) == "function" then T.OnTheme(p, syncGlassBackdrop) end
-	if type(W.Listen) == "function" then
-		W.Listen("SETTINGS", function(key)
-			if key == "glass" or key == "theme" or key == nil then syncGlassBackdrop() end
-		end)
-	end
 	p:Hide()
 	st.panel = p
 	st.builtKey = W.myKey -- the name the name-based rows (founder crown, Pioneer switch) were built for
