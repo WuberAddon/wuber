@@ -19,6 +19,7 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	desc = "Bright paper cards with soft sunlit dust.",
 	particleKind = "dust",
 	materialTex = "mat_daylight_sun",
+	materialLoopTex = "matloop_daylight_sun",
 	frameTex = "frame_daylight_deluxe",
 	fxSheet = "fx_daylight_deluxe_sheet",
 	materialAnim = "sun_sweep",

@@ -452,7 +452,7 @@ local function collectBoundSkinTextures(frame, out)
 		for _, reg in ipairs({ frame:GetRegions() }) do
 			if type(reg.GetTexture) == "function" then
 				local p = reg:GetTexture()
-				if type(p) == "string" and (p:find("mat_") or p:find("frame_") or p:find("fx_")) then
+				if type(p) == "string" and (p:find("mat_") or p:find("matloop_") or p:find("frame_") or p:find("fx_")) then
 					out[p] = true
 				end
 			end
@@ -494,7 +494,7 @@ test("LivingFX.LazyLoad: zero skin textures bound at login; activating one skin 
 	-- Now activate frost skin: ONLY frost textures should be bound
 	W.Theme.Skins.Set("frost")
 	M.Refresh()
-	ok(type(mat.boundTex) == "string" and mat.boundTex:find("mat_frost_ice"), "frost bound mat_frost_ice")
+	ok(type(mat.boundTex) == "string" and mat.boundTex:find("matloop_frost_ice"), "frost bound matloop_frost_ice")
 	ok(type(frm.boundTex) == "string" and frm.boundTex:find("frame_frost"), "frost bound frame_frost")
 	ok(type(flp.boundTex) == "string" and flp.boundTex:find("fx_frost_sheet"), "frost bound fx_frost_sheet")
 
@@ -636,6 +636,236 @@ test("LivingFX.BigMoments: coin_burst, ready_flash, driver_accept sheets wired, 
 	eq(host.wuberPaidFlip.active, false, "PaidBurst flipbook finished < 1.5s")
 	eq(rf.active, false, "ReadyFlash flipbook finished < 1.5s")
 	eq(card.wuberAcceptFlip.active, false, "DriverAccept flipbook finished < 1.5s")
+
+	M.StopAll()
+	T.clean(w)
+end)
+
+local SEAMLESS_SKINS = {
+	"arcane_plasma", "fel_fire", "liquid_gold", "molten",
+	"frost", "shadow", "midnight_neon", "daylight_deluxe", "colorblind_safe",
+}
+
+local function nearUV(a, b, eps)
+	return math.abs((a or 0) - (b or 0)) <= (eps or 1e-4)
+end
+
+local function spySetTexture(tex)
+	local calls = {}
+	local orig = tex.SetTexture
+	tex.SetTexture = function(self, path, wrapH, wrapV, filter)
+		calls[#calls + 1] = { path = path, wrapH = wrapH, wrapV = wrapV, filter = filter }
+		return orig(self, path, wrapH, wrapV, filter)
+	end
+	return calls
+end
+
+test("LivingSeamless.PanelMaterial: all 9 skins bind matloop_* with REPEAT/REPEAT and drift via SetTexCoord", function()
+	local W, w, env, _, _, M = loadFXWorld({ reduceMotion = false, fx = "on", particleIntensity = "medium" })
+	ok(type(M.MATERIAL_FLOW) == "table", "M.MATERIAL_FLOW table exported")
+
+	local host = env.CreateFrame("Frame", nil, env.UIParent)
+	host:SetSize(360, 460)
+	host:Show()
+
+	local scaleCalled = false
+	local mat = M.AttachMaterial(host, { skin = "arcane_plasma" })
+	ok(mat ~= nil, "AttachMaterial returned handle")
+	local origScale = mat.tex.SetScale
+	mat.tex.SetScale = function(...)
+		scaleCalled = true
+		if origScale then return origScale(...) end
+	end
+	local texCalls = spySetTexture(mat.tex)
+
+	local vDeltaBySkin = {}
+	for _, sid in ipairs(SEAMLESS_SKINS) do
+		local skin = W.Theme.Skins.Get(sid)
+		local flow = M.MATERIAL_FLOW[sid]
+		ok(type(flow) == "table", sid .. " has MATERIAL_FLOW entry")
+		ok(type(flow.tileU) == "number" and flow.tileU > 0, sid .. " has positive tileU")
+		ok(type(flow.tileV) == "number" and flow.tileV > 0, sid .. " has positive tileV")
+
+		mat:SetSkin(sid)
+		mat:Start()
+		ok(type(mat.boundTex) == "string" and mat.boundTex:find(skin.materialLoopTex, 1, true) ~= nil,
+			sid .. " bound " .. tostring(skin.materialLoopTex) .. " (got " .. tostring(mat.boundTex) .. ")")
+		if sid ~= "arcane_plasma" then
+			local last = texCalls[#texCalls]
+			ok(last ~= nil, sid .. " called SetTexture")
+			eq(last.wrapH, "REPEAT", sid .. " wrapH is REPEAT")
+			eq(last.wrapV, "REPEAT", sid .. " wrapV is REPEAT")
+		end
+
+		tickDrivers(w, 1, 0.02)
+		local u1a, u2a, v1a, v2a = mat.tex:GetTexCoord()
+		ok(nearUV(u2a - u1a, flow.tileU, 1e-3), sid .. " initial UV span U matches tileU")
+		ok(nearUV(v2a - v1a, flow.tileV, 1e-3), sid .. " initial UV span V matches tileV")
+
+		tickDrivers(w, 25, 0.02) -- 0.50s
+		local u1b, u2b, v1b, v2b = mat.tex:GetTexCoord()
+		ok(nearUV(u2b - u1b, flow.tileU, 1e-3), sid .. " drifted UV span U matches tileU")
+		ok(nearUV(v2b - v1b, flow.tileV, 1e-3), sid .. " drifted UV span V matches tileV")
+		local moved = (math.abs(u1b - u1a) > 1e-4) or (math.abs(v1b - v1a) > 1e-4)
+		ok(moved, sid .. " UV drifted continuously over 0.5s")
+		vDeltaBySkin[sid] = v1b - v1a
+	end
+
+	-- Per-material feel: fel_fire rises (positive V delta) and moves faster than frost
+	ok((vDeltaBySkin.fel_fire or 0) > 0.03, "fel_fire rises upward (vDelta=" .. tostring(vDeltaBySkin.fel_fire) .. ")")
+	ok(math.abs(vDeltaBySkin.frost or 0) < math.abs(vDeltaBySkin.fel_fire or 0) * 0.25,
+		"frost barely moves compared to fel_fire")
+	eq(scaleCalled, false, "PanelMaterial never uses SetScale")
+
+	M.StopAll()
+	T.clean(w)
+end)
+
+test("LivingSeamless.ArtSpot: all 9 skins bind matloop_* with REPEAT/REPEAT and drift on shared driver", function()
+	local W, w, env, r, _, M = loadFXWorld({ reduceMotion = false, fx = "on", particleIntensity = "medium" })
+	local win = env.CreateFrame("Frame", nil, env.UIParent)
+	win:SetSize(360, 520)
+	win:Show()
+	local ph = env.CreateFrame("Frame", nil, env.UIParent)
+	ph:SetSize(380, 540)
+	ph:Show()
+
+	local spotHost = env.CreateFrame("Frame", nil, win)
+	spotHost:SetSize(340, 140)
+	spotHost:Show()
+
+	local pa = M.AttachPhoneArt(win, ph)
+	ok(pa ~= nil, "AttachPhoneArt returned handle")
+	local sp = M.ArtSpot("seamless_test_spot", spotHost, { height = 120 })
+	ok(sp ~= nil, "ArtSpot registered")
+
+	local texCalls = nil
+	for _, sid in ipairs(SEAMLESS_SKINS) do
+		local skin = W.Theme.Skins.Get(sid)
+		local flow = M.MATERIAL_FLOW[sid]
+		W.Theme.Skins.Set(sid)
+		M.Refresh()
+		ok(sp.tex ~= nil, sid .. " ArtSpot created texture")
+		if not texCalls then
+			texCalls = spySetTexture(sp.tex)
+		end
+		ok(type(sp.boundTex) == "string" and sp.boundTex:find(skin.materialLoopTex, 1, true) ~= nil,
+			sid .. " ArtSpot bound " .. tostring(skin.materialLoopTex) .. " (got " .. tostring(sp.boundTex) .. ")")
+		if #texCalls > 0 then
+			local last = texCalls[#texCalls]
+			eq(last.wrapH, "REPEAT", sid .. " ArtSpot wrapH is REPEAT")
+			eq(last.wrapV, "REPEAT", sid .. " ArtSpot wrapV is REPEAT")
+		end
+		eq(M.Stats().driverShown, true, sid .. " ArtSpot activates shared driver")
+
+		tickDrivers(w, 1, 0.02)
+		local u1a, u2a, v1a, v2a = sp.tex:GetTexCoord()
+		ok(nearUV(u2a - u1a, flow.tileU, 1e-3), sid .. " ArtSpot UV span U matches tileU")
+		ok(nearUV(v2a - v1a, flow.tileV, 1e-3), sid .. " ArtSpot UV span V matches tileV")
+
+		tickDrivers(w, 25, 0.02)
+		local u1b, u2b, v1b, v2b = sp.tex:GetTexCoord()
+		ok(nearUV(u2b - u1b, flow.tileU, 1e-3), sid .. " ArtSpot drifted UV span U matches tileU")
+		ok(nearUV(v2b - v1b, flow.tileV, 1e-3), sid .. " ArtSpot drifted UV span V matches tileV")
+		local moved = (math.abs(u1b - u1a) > 1e-4) or (math.abs(v1b - v1a) > 1e-4)
+		ok(moved, sid .. " ArtSpot UV drifted continuously over 0.5s")
+	end
+
+	-- Still frame under Reduce Motion
+	W.db.reduceMotion = true
+	M.Refresh()
+	eq(M.Stats().driverShown, false, "Reduce Motion stops shared driver for ArtSpot")
+	local ru1, ru2, rv1, rv2 = sp.tex:GetTexCoord()
+	tickDrivers(w, 20, 0.02)
+	local ru1b, ru2b, rv1b, rv2b = sp.tex:GetTexCoord()
+	eq(ru1b, ru1, "Reduce Motion keeps ArtSpot u1 still")
+	eq(ru2b, ru2, "Reduce Motion keeps ArtSpot u2 still")
+	eq(rv1b, rv1, "Reduce Motion keeps ArtSpot v1 still")
+	eq(rv2b, rv2, "Reduce Motion keeps ArtSpot v2 still")
+
+	-- Still frame under Combat Lockdown
+	W.db.reduceMotion = false
+	M.Refresh()
+	eq(M.Stats().driverShown, true, "driver resumes after Reduce Motion off")
+	r:fire("PLAYER_REGEN_DISABLED")
+	eq(M.Stats().driverShown, false, "combat stops shared driver for ArtSpot")
+	local cu1, _, cv1 = sp.tex:GetTexCoord()
+	tickDrivers(w, 20, 0.02)
+	local cu1b, _, cv1b = sp.tex:GetTexCoord()
+	eq(cu1b, cu1, "combat keeps ArtSpot u1 still")
+	eq(cv1b, cv1, "combat keeps ArtSpot v1 still")
+	r:fire("PLAYER_REGEN_ENABLED")
+
+	-- Hidden window stops driver
+	win:Hide()
+	tickDrivers(w, 2, 0.02)
+	eq(M.Stats().driverShown, false, "hiding window stops shared driver for ArtSpot")
+
+	-- Classic theme hides ArtSpot
+	win:Show()
+	W.Theme.SetTheme("classic")
+	M.Refresh()
+	eq(sp.tex:IsShown(), false, "classic theme hides ArtSpot texture")
+	eq(M.Stats().driverShown, false, "classic theme stops shared driver")
+
+	M.StopAll()
+	T.clean(w)
+end)
+
+test("LivingSeamless.ZeroGC: PanelMaterial + ArtSpot allocate zero per-frame garbage", function()
+	local W, w, env, _, _, M = loadFXWorld({ reduceMotion = false, fx = "on", particleIntensity = "medium" })
+	local win = env.CreateFrame("Frame", nil, env.UIParent)
+	win:SetSize(360, 520)
+	win:Show()
+	local ph = env.CreateFrame("Frame", nil, env.UIParent)
+	ph:SetSize(380, 540)
+	ph:Show()
+	local spotHost = env.CreateFrame("Frame", nil, win)
+	spotHost:SetSize(340, 140)
+	spotHost:Show()
+
+	W.Theme.Skins.Set("fel_fire")
+	local mat = M.AttachMaterial(win, { skin = "fel_fire" })
+	mat:Start()
+	M.AttachPhoneArt(win, ph)
+	M.ArtSpot("seamless_gc_spot", spotHost, { height = 120 })
+	M.Refresh()
+
+	-- Find the shared Motion OnUpdate driver and tick it directly (avoids world timer log growth)
+	local drivers = {}
+	local function findDrivers(parent)
+		if not parent then return end
+		if type(parent.GetChildren) == "function" then
+			for _, ch in ipairs({ parent:GetChildren() }) do
+				local fn = type(ch.GetScript) == "function" and ch:GetScript("OnUpdate") or nil
+				if type(fn) == "function" and ch:IsVisible() then
+					drivers[#drivers + 1] = { f = ch, fn = fn }
+				end
+				findDrivers(ch)
+			end
+		end
+	end
+	findDrivers(env.UIParent)
+	ok(#drivers > 0, "shared Motion driver found for GC test")
+
+	-- Warm up
+	for _ = 1, 60 do
+		for _, d in ipairs(drivers) do d.fn(d.f, 0.016) end
+	end
+	collectgarbage("collect")
+	local kb0 = collectgarbage("count")
+	for _ = 1, 600 do
+		for _, d in ipairs(drivers) do d.fn(d.f, 0.016) end
+	end
+	collectgarbage("collect")
+	local kb600 = collectgarbage("count") - kb0
+	for _ = 1, 5400 do
+		for _, d in ipairs(drivers) do d.fn(d.f, 0.016) end
+	end
+	collectgarbage("collect")
+	local kb6000 = collectgarbage("count") - kb0
+	local drift = kb6000 - kb600
+	ok(drift < 4.0, ("zero per-frame GC leak (kb600=%.2f KB, kb6000=%.2f KB, drift=%.2f KB)"):format(kb600, kb6000, drift))
 
 	M.StopAll()
 	T.clean(w)

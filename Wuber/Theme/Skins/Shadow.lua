@@ -19,6 +19,7 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	desc = "Deep void violet with drifting wisps.",
 	particleKind = "wisps",
 	materialTex = "mat_shadow_smoke",
+	materialLoopTex = "matloop_shadow_smoke",
 	frameTex = "frame_shadow",
 	fxSheet = "fx_shadow_sheet",
 	materialAnim = "smoke_drift",

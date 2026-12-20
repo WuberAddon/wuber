@@ -19,6 +19,7 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	desc = "Forged charcoal with glowing orange embers.",
 	particleKind = "embers",
 	materialTex = "mat_molten_rock",
+	materialLoopTex = "matloop_molten_rock",
 	frameTex = "frame_molten",
 	fxSheet = "fx_molten_sheet",
 	materialAnim = "lava_pulse",

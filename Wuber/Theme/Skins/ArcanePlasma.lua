@@ -19,6 +19,7 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	desc = "Deep night violet with drifting arcane motes.",
 	particleKind = "motes",
 	materialTex = "mat_arcane_plasma",
+	materialLoopTex = "matloop_arcane_plasma",
 	frameTex = "frame_arcane_plasma",
 	fxSheet = "fx_arcane_plasma_sheet",
 	materialAnim = "swirl",

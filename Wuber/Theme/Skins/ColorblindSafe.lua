@@ -19,6 +19,7 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	desc = "High-contrast blue and gold palette with clear shapes.",
 	particleKind = "shapes",
 	materialTex = "mat_colorblind_safe",
+	materialLoopTex = "matloop_colorblind_safe",
 	frameTex = "frame_colorblind_safe",
 	fxSheet = "fx_colorblind_safe_sheet",
 	materialAnim = "swirl",

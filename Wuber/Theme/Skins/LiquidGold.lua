@@ -20,6 +20,7 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	badge = "BALLER",
 	particleKind = "coins",
 	materialTex = "mat_liquid_gold",
+	materialLoopTex = "matloop_liquid_gold",
 	frameTex = "frame_liquid_gold",
 	fxSheet = "fx_liquid_gold_sheet",
 	materialAnim = "slosh",

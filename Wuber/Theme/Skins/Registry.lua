@@ -131,6 +131,7 @@ function S.Register(def, lazy)
 		badge = def.badge,
 		particleKind = def.particleKind or "motes",
 		materialTex = def.materialTex or "mat_arcane_plasma",
+		materialLoopTex = def.materialLoopTex or "matloop_arcane_plasma",
 		frameTex = def.frameTex or ("frame_" .. def.id),
 		fxSheet = def.fxSheet or ("fx_" .. def.id .. "_sheet"),
 		materialAnim = def.materialAnim or "swirl",
@@ -317,6 +318,7 @@ function S.MotionStyle(id)
 	local ctaPulse = (cb and liq and liq.cbCtaPulse) or (liq and liq.ctaPulse) or c.glow or c.accent
 	local ctaSweep = (cb and liq and liq.cbCtaSweep) or (liq and liq.ctaSweep) or c.gold or c.glow
 	local matTex = skin and skin.materialTex or "mat_arcane_plasma"
+	local matLoopTex = skin and skin.materialLoopTex or "matloop_arcane_plasma"
 	local frameTex = skin and skin.frameTex or "frame_arcane_plasma"
 	local fxSheet = skin and skin.fxSheet or "fx_arcane_plasma_sheet"
 	return {
@@ -337,6 +339,8 @@ function S.MotionStyle(id)
 		portal = c.glow or c.accent,
 		materialTex = matTex,
 		materialPath = S.MEDIA .. matTex,
+		materialLoopTex = matLoopTex,
+		materialLoopPath = S.MEDIA .. matLoopTex,
 		frameTex = frameTex,
 		framePath = S.MEDIA .. frameTex,
 		fxSheet = fxSheet,
@@ -350,11 +354,14 @@ end
 function S.MaterialStyle(id)
 	local skin = ensure(id or T.activeTheme) or ensure("arcane_plasma")
 	local matTex = skin and skin.materialTex or "mat_arcane_plasma"
+	local matLoopTex = skin and skin.materialLoopTex or "matloop_arcane_plasma"
 	local frameTex = skin and skin.frameTex or "frame_arcane_plasma"
 	local fxSheet = skin and skin.fxSheet or "fx_arcane_plasma_sheet"
 	return {
 		tex = matTex,
 		path = S.MEDIA .. matTex,
+		loopTex = matLoopTex,
+		loopPath = S.MEDIA .. matLoopTex,
 		frameTex = frameTex,
 		framePath = S.MEDIA .. frameTex,
 		fxSheet = fxSheet,

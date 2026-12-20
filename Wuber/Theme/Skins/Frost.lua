@@ -19,6 +19,7 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 	desc = "Deep winter blue with falling snow.",
 	particleKind = "snow",
 	materialTex = "mat_frost_ice",
+	materialLoopTex = "matloop_frost_ice",
 	frameTex = "frame_frost",
 	fxSheet = "fx_frost_sheet",
 	materialAnim = "frost_creep",

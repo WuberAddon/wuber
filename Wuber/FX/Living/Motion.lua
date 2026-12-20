@@ -6,7 +6,7 @@
 -- API: W.FX.Motion, M.AttachLiquid, M.AttachCTA, M.AttachPortalSwirl, M.AttachMaterial, M.AttachBorder,
 --   M.AttachFrame, M.AttachPhoneArt, M.AttachFlipbook, M.AttachTabUnderline, M.SpringIn, M.CountUp, M.RollCounter, M.Burst,
 --   M.PaidBurst, M.ReadyFlash, M.DriverAccept, M.AttachShimmer, M.Flash, M.StopAll, M.Refresh, M.Stats,
---   M.CellCoords, M.MATERIAL_MODES
+--   M.CellCoords, M.MATERIAL_MODES, M.MATERIAL_FLOW
 -- Internals: (none)
 -- Uses: Theme.Tokens
 -- Later: (none)
@@ -62,6 +62,15 @@ local TEX = {
 	matNeon = SKIN_DIR .. "mat_midnight_neon",
 	matDaylight = SKIN_DIR .. "mat_daylight_sun",
 	matColorblind = SKIN_DIR .. "mat_colorblind_safe",
+	matLoopArcane = SKIN_DIR .. "matloop_arcane_plasma",
+	matLoopFel = SKIN_DIR .. "matloop_fel_fire",
+	matLoopGold = SKIN_DIR .. "matloop_liquid_gold",
+	matLoopMolten = SKIN_DIR .. "matloop_molten_rock",
+	matLoopFrost = SKIN_DIR .. "matloop_frost_ice",
+	matLoopShadow = SKIN_DIR .. "matloop_shadow_smoke",
+	matLoopNeon = SKIN_DIR .. "matloop_midnight_neon",
+	matLoopDaylight = SKIN_DIR .. "matloop_daylight_sun",
+	matLoopColorblind = SKIN_DIR .. "matloop_colorblind_safe",
 }
 
 -- Particle sheet cells (256x256, 4x4 grid of 64x64 cells, matching art-pipeline contract)
@@ -1846,25 +1855,60 @@ function M.DriverAccept(frame, opts)
 end
 
 ---------------------------------------------------------------------------
--- 9. Panel material renderer (all 8 living skins, zero-GC per-frame)
+-- 9. Panel material renderer (all 9 living skins, seamless REPEAT drift, zero-GC per-frame)
 ---------------------------------------------------------------------------
 
+-- Canonical seamless UV flow parameters per skin (shared by PanelMaterial and ArtSpot).
+-- Positive dirV scrolls texture upward (rising fire); positive dirU scrolls texture leftward.
+local MATERIAL_FLOW = {
+	arcane_plasma   = { dirU = 0.036, dirV =  0.024, swayU = 0.022, swayV = 0.018, swayFreqU = 0.75, swayFreqV = 0.62, tileU = 1.0, tileV = 1.0, pulseAmp = 0.12, pulseFreq = 1.30 },
+	fel_fire        = { dirU = 0.000, dirV =  0.140, swayU = 0.028, swayV = 0.000, swayFreqU = 2.40, swayFreqV = 0.00, tileU = 1.0, tileV = 1.0, pulseAmp = 0.14, pulseFreq = 5.20 },
+	liquid_gold     = { dirU = 0.030, dirV =  0.010, swayU = 0.025, swayV = 0.016, swayFreqU = 0.80, swayFreqV = 0.60, tileU = 1.0, tileV = 1.0, pulseAmp = 0.10, pulseFreq = 1.20 },
+	molten          = { dirU = 0.012, dirV =  0.016, swayU = 0.010, swayV = 0.010, swayFreqU = 0.35, swayFreqV = 0.28, tileU = 1.0, tileV = 1.0, pulseAmp = 0.22, pulseFreq = 1.40 },
+	frost           = { dirU = 0.006, dirV = -0.008, swayU = 0.006, swayV = 0.004, swayFreqU = 0.45, swayFreqV = 0.35, tileU = 1.0, tileV = 1.0, pulseAmp = 0.10, pulseFreq = 0.80 },
+	shadow          = { dirU = 0.024, dirV =  0.018, swayU = 0.018, swayV = 0.010, swayFreqU = 0.50, swayFreqV = 0.40, tileU = 1.0, tileV = 1.0, pulseAmp = 0.14, pulseFreq = 0.85 },
+	midnight_neon   = { dirU = 0.028, dirV = -0.014, swayU = 0.008, swayV = 0.006, swayFreqU = 1.20, swayFreqV = 0.90, tileU = 1.0, tileV = 1.0, pulseAmp = 0.12, pulseFreq = 3.20 },
+	daylight_deluxe = { dirU = 0.022, dirV =  0.008, swayU = 0.010, swayV = 0.012, swayFreqU = 0.45, swayFreqV = 0.50, tileU = 1.0, tileV = 1.0, pulseAmp = 0.10, pulseFreq = 0.90 },
+	colorblind_safe = { dirU = 0.016, dirV =  0.012, swayU = 0.008, swayV = 0.006, swayFreqU = 0.40, swayFreqV = 0.35, tileU = 1.0, tileV = 1.0, pulseAmp = 0.06, pulseFreq = 0.70 },
+}
+M.MATERIAL_FLOW = MATERIAL_FLOW
+
+local MATERIAL_FLOW_ALIASES = {
+	arcane = MATERIAL_FLOW.arcane_plasma,
+	fel = MATERIAL_FLOW.fel_fire,
+	gold = MATERIAL_FLOW.liquid_gold,
+	neon = MATERIAL_FLOW.midnight_neon,
+	daylight = MATERIAL_FLOW.daylight_deluxe,
+	shapes = MATERIAL_FLOW.colorblind_safe,
+}
+
+local function resolveMaterialFlow(skinId)
+	if type(skinId) == "string" then
+		local fl = MATERIAL_FLOW[skinId] or MATERIAL_FLOW_ALIASES[skinId]
+		if fl then return fl end
+		local low = skinId:lower():gsub("%-", "_"):gsub("_cb$", "")
+		fl = MATERIAL_FLOW[low] or MATERIAL_FLOW_ALIASES[low]
+		if fl then return fl end
+	end
+	return MATERIAL_FLOW.arcane_plasma
+end
+
 local MATERIAL_PRESETS = {
-	arcane_plasma   = { tex = TEX.matArcane,   mode = "swirl",        alpha = 0.72, speed = 1.0, blend = "BLEND" },
-	arcane          = { tex = TEX.matArcane,   mode = "swirl",        alpha = 0.72, speed = 1.0, blend = "BLEND" },
-	fel_fire        = { tex = TEX.matFel,      mode = "flame_lick",   alpha = 0.78, speed = 1.0, blend = "BLEND" },
-	fel             = { tex = TEX.matFel,      mode = "flame_lick",   alpha = 0.78, speed = 1.0, blend = "BLEND" },
-	liquid_gold     = { tex = TEX.matGold,     mode = "slosh",        alpha = 0.80, speed = 1.0, blend = "BLEND" },
-	gold            = { tex = TEX.matGold,     mode = "slosh",        alpha = 0.80, speed = 1.0, blend = "BLEND" },
-	molten          = { tex = TEX.matMolten,   mode = "lava_pulse",   alpha = 0.82, speed = 1.0, blend = "BLEND" },
-	frost           = { tex = TEX.matFrost,    mode = "frost_creep",  alpha = 0.76, speed = 1.0, blend = "BLEND" },
-	shadow          = { tex = TEX.matShadow,   mode = "smoke_drift",  alpha = 0.78, speed = 1.0, blend = "BLEND" },
-	midnight_neon   = { tex = TEX.matNeon,     mode = "neon_flicker", alpha = 0.82, speed = 1.0, blend = "BLEND" },
-	neon            = { tex = TEX.matNeon,     mode = "neon_flicker", alpha = 0.82, speed = 1.0, blend = "BLEND" },
-	daylight_deluxe = { tex = TEX.matDaylight, mode = "sun_sweep",    alpha = 0.72, speed = 1.0, blend = "BLEND" },
-	daylight        = { tex = TEX.matDaylight, mode = "sun_sweep",    alpha = 0.72, speed = 1.0, blend = "BLEND" },
-	colorblind_safe = { tex = TEX.matColorblind, mode = "swirl",      alpha = 0.52, speed = 0.7, blend = "BLEND" },
-	shapes          = { tex = TEX.matColorblind, mode = "swirl",      alpha = 0.52, speed = 0.7, blend = "BLEND" },
+	arcane_plasma   = { tex = TEX.matLoopArcane,     mode = "swirl",        alpha = 0.72, speed = 1.0, blend = "BLEND", flow = MATERIAL_FLOW.arcane_plasma },
+	arcane          = { tex = TEX.matLoopArcane,     mode = "swirl",        alpha = 0.72, speed = 1.0, blend = "BLEND", flow = MATERIAL_FLOW.arcane_plasma },
+	fel_fire        = { tex = TEX.matLoopFel,        mode = "flame_lick",   alpha = 0.78, speed = 1.0, blend = "BLEND", flow = MATERIAL_FLOW.fel_fire },
+	fel             = { tex = TEX.matLoopFel,        mode = "flame_lick",   alpha = 0.78, speed = 1.0, blend = "BLEND", flow = MATERIAL_FLOW.fel_fire },
+	liquid_gold     = { tex = TEX.matLoopGold,       mode = "slosh",        alpha = 0.80, speed = 1.0, blend = "BLEND", flow = MATERIAL_FLOW.liquid_gold },
+	gold            = { tex = TEX.matLoopGold,       mode = "slosh",        alpha = 0.80, speed = 1.0, blend = "BLEND", flow = MATERIAL_FLOW.liquid_gold },
+	molten          = { tex = TEX.matLoopMolten,     mode = "lava_pulse",   alpha = 0.82, speed = 1.0, blend = "BLEND", flow = MATERIAL_FLOW.molten },
+	frost           = { tex = TEX.matLoopFrost,      mode = "frost_creep",  alpha = 0.76, speed = 1.0, blend = "BLEND", flow = MATERIAL_FLOW.frost },
+	shadow          = { tex = TEX.matLoopShadow,     mode = "smoke_drift",  alpha = 0.78, speed = 1.0, blend = "BLEND", flow = MATERIAL_FLOW.shadow },
+	midnight_neon   = { tex = TEX.matLoopNeon,       mode = "neon_flicker", alpha = 0.82, speed = 1.0, blend = "BLEND", flow = MATERIAL_FLOW.midnight_neon },
+	neon            = { tex = TEX.matLoopNeon,       mode = "neon_flicker", alpha = 0.82, speed = 1.0, blend = "BLEND", flow = MATERIAL_FLOW.midnight_neon },
+	daylight_deluxe = { tex = TEX.matLoopDaylight,   mode = "sun_sweep",    alpha = 0.72, speed = 1.0, blend = "BLEND", flow = MATERIAL_FLOW.daylight_deluxe },
+	daylight        = { tex = TEX.matLoopDaylight,   mode = "sun_sweep",    alpha = 0.72, speed = 1.0, blend = "BLEND", flow = MATERIAL_FLOW.daylight_deluxe },
+	colorblind_safe = { tex = TEX.matLoopColorblind, mode = "swirl",        alpha = 0.52, speed = 0.7, blend = "BLEND", flow = MATERIAL_FLOW.colorblind_safe },
+	shapes          = { tex = TEX.matLoopColorblind, mode = "swirl",        alpha = 0.52, speed = 0.7, blend = "BLEND", flow = MATERIAL_FLOW.colorblind_safe },
 }
 M.MATERIAL_MODES = {
 	"swirl", "flame_lick", "slosh", "lava_pulse", "frost_creep", "smoke_drift", "neon_flicker", "sun_sweep",
@@ -1894,7 +1938,7 @@ end
 local function resolveMaterialPreset(skinId)
 	local id = type(skinId) == "string" and skinId or activeSkinId()
 	if not id or not isLivingSkinId(id) then
-		return nil, "swirl", 0.72, 1.0, "BLEND"
+		return nil, "swirl", 0.72, 1.0, "BLEND", MATERIAL_FLOW.arcane_plasma
 	end
 	local preset = MATERIAL_PRESETS[id]
 	if not preset then
@@ -1903,11 +1947,15 @@ local function resolveMaterialPreset(skinId)
 	end
 	local texPath = preset.tex
 	local mode = preset.mode
+	local flow = preset.flow or resolveMaterialFlow(id)
 	local skins = T and T.Skins
 	if type(skins) == "table" and type(skins.Get) == "function" then
 		local ok, def = pcall(skins.Get, id)
 		if ok and type(def) == "table" then
-			if type(def.materialTex) == "string" and def.materialTex ~= "" then
+			local lt = def.materialLoopTex
+			if type(lt) == "string" and lt ~= "" then
+				texPath = lt:find("\\") and lt or (SKIN_DIR .. lt)
+			elseif type(def.materialTex) == "string" and def.materialTex ~= "" then
 				texPath = def.materialTex:find("\\") and def.materialTex or (SKIN_DIR .. def.materialTex)
 			end
 			if type(def.materialAnim) == "string" and def.materialAnim ~= "" then
@@ -1915,7 +1963,7 @@ local function resolveMaterialPreset(skinId)
 			end
 		end
 	end
-	return texPath, mode, preset.alpha, preset.speed, preset.blend
+	return texPath, mode, preset.alpha, preset.speed, preset.blend, flow
 end
 
 local MaterialProto = {}
@@ -1926,7 +1974,10 @@ local function materialStill(h)
 		h.tex:Hide()
 		return
 	end
-	h.tex:SetTexCoord(0, 1, 0, 1)
+	local fl = h.flow
+	local tu = fl and fl.tileU or 1
+	local tv = fl and fl.tileV or 1
+	h.tex:SetTexCoord(0, tu, 0, tv)
 	safeSetRotation(h.tex, 0)
 	setA(h.tex, h.activeOn and (h.baseAlpha * 0.78) or 0)
 	if h.activeOn then h.tex:Show() else h.tex:Hide() end
@@ -1940,10 +1991,19 @@ stepDispatch.material = function(h, elapsed, t)
 	local spd = h.speed
 	local tex = h.tex
 	local baseA = h.baseAlpha
+	local fl = h.flow or MATERIAL_FLOW.arcane_plasma
+	local tu = fl.tileU
+	local tv = fl.tileV
 	h.age = h.age + elapsed
+	h.scrollU = (h.scrollU + elapsed * fl.dirU * spd) % 1
+	h.scrollV = (h.scrollV + elapsed * fl.dirV * spd) % 1
+	local u = h.scrollU
+	local v = h.scrollV
+	if fl.swayU ~= 0 then u = u + sin(t * fl.swayFreqU * spd) * fl.swayU end
+	if fl.swayV ~= 0 then v = v + cos(t * fl.swayFreqV * spd) * fl.swayV end
 
 	if mode == "slosh" then
-		-- Liquid Gold slosh on window drag/move + gentle liquid undulation
+		-- Liquid Gold slosh on window drag/move + smooth golden glide
 		if h.hasPos then
 			local lx = h.host:GetLeft()
 			local ty = h.host:GetTop()
@@ -1965,48 +2025,34 @@ stepDispatch.material = function(h, elapsed, t)
 		h.sloshVy = h.sloshVy + (-h.sloshY * 22 - h.sloshVy * 4.5) * elapsed
 		h.sloshX = max(-0.18, min(0.18, h.sloshX + h.sloshVx * elapsed))
 		h.sloshY = max(-0.18, min(0.18, h.sloshY + h.sloshVy * elapsed))
-		local idleU = sin(t * 0.85 * spd) * 0.035
-		local idleV = cos(t * 0.65 * spd) * 0.025
-		local u = h.sloshX + idleU
-		local v = h.sloshY + idleV
-		tex:SetTexCoord(u, u + 1, v, v + 1)
+		u = u + h.sloshX
+		v = v + h.sloshY
+		tex:SetTexCoord(u, u + tu, v, v + tv)
 		local energy = min(1, (abs(h.sloshX) + abs(h.sloshY)) * 6)
-		setA(tex, min(1, baseA * (0.82 + 0.14 * sin(t * 1.4) + energy * 0.22)))
+		setA(tex, min(1, baseA * (0.82 + 0.14 * sin(t * fl.pulseFreq) + energy * 0.22)))
 	elseif mode == "flame_lick" then
 		-- Fel flame lick: rising vertical scroll + horizontal wave lick + ember flicker
-		h.scrollV = h.scrollV + elapsed * 0.22 * spd
-		if h.scrollV >= 1 then h.scrollV = h.scrollV - 1 end
-		local u = sin(t * 2.8 * spd) * 0.045 + sin(t * 5.1 * spd) * 0.018
-		local v = h.scrollV
-		tex:SetTexCoord(u, u + 1, v, v + 1)
+		u = u + sin(t * 5.1 * spd) * 0.014
+		tex:SetTexCoord(u, u + tu, v, v + tv)
 		local flick = 0.78 + 0.14 * sin(t * 6.5) + 0.08 * sin(t * 11.3)
 		setA(tex, min(1, baseA * flick))
 	elseif mode == "lava_pulse" then
-		-- Molten lava crack pulse: deep magma glow throb + slow convection drift
-		local pulse = 0.5 + 0.5 * sin(t * 1.65 * spd)
+		-- Molten lava pulse: deep magma glow throb + slow convection drift
+		local pulse = 0.5 + 0.5 * sin(t * fl.pulseFreq * spd)
 		local glow = 0.52 + 0.48 * pulse * pulse
-		local u = sin(t * 0.35 * spd) * 0.02
-		local v = cos(t * 0.28 * spd) * 0.02
-		tex:SetTexCoord(u, u + 1, v, v + 1)
+		tex:SetTexCoord(u, u + tu, v, v + tv)
 		setA(tex, min(1, baseA * glow))
 	elseif mode == "frost_creep" then
-		-- Frost corner creep: crystalline breathing inward/outward around center
-		local creep = 0.5 + 0.5 * sin(t * 0.9 * spd)
-		local pad = 0.045 * (1 - creep)
-		tex:SetTexCoord(pad, 1 - pad, pad, 1 - pad)
-		setA(tex, min(1, baseA * (0.70 + 0.30 * creep)))
+		-- Frost crystalline drift: barely moving + gentle crystalline shimmer
+		local creep = 0.5 + 0.5 * sin(t * fl.pulseFreq * spd)
+		tex:SetTexCoord(u, u + tu, v, v + tv)
+		setA(tex, min(1, baseA * (0.74 + 0.26 * creep)))
 	elseif mode == "smoke_drift" then
 		-- Shadow smoke drift: slow dual-axis eerie drift + soft void breathing
-		h.scrollU = h.scrollU + elapsed * 0.032 * spd
-		h.scrollV = h.scrollV + elapsed * 0.024 * spd
-		if h.scrollU >= 1 then h.scrollU = h.scrollU - 1 end
-		if h.scrollV >= 1 then h.scrollV = h.scrollV - 1 end
-		local u = h.scrollU + sin(t * 0.55) * 0.025
-		local v = h.scrollV
-		tex:SetTexCoord(u, u + 1, v, v + 1)
-		setA(tex, min(1, baseA * (0.68 + 0.28 * (0.5 + 0.5 * sin(t * 0.85)))))
+		tex:SetTexCoord(u, u + tu, v, v + tv)
+		setA(tex, min(1, baseA * (0.68 + 0.28 * (0.5 + 0.5 * sin(t * fl.pulseFreq)))))
 	elseif mode == "neon_flicker" then
-		-- Midnight Neon tube flicker-on startup then steady buzz with micro-flicker
+		-- Midnight Neon tube flicker-on startup then steady drift + pulse buzz
 		local age = h.age
 		local a
 		if age < 0.72 then
@@ -2018,26 +2064,16 @@ stepDispatch.material = function(h, elapsed, t)
 			local dip = (cycle > 4.25 and cycle < 4.34) or (cycle > 4.39 and cycle < 4.44)
 			a = dip and (baseA * 0.38) or (baseA * (0.90 + 0.10 * sin(t * 9.0)))
 		end
-		tex:SetTexCoord(0, 1, 0, 1)
+		tex:SetTexCoord(u, u + tu, v, v + tv)
 		setA(tex, min(1, a))
 	elseif mode == "sun_sweep" then
 		-- Daylight Deluxe sunlit diagonal sweep + warm breathing
-		h.scrollU = h.scrollU + elapsed * 0.045 * spd
-		if h.scrollU >= 1 then h.scrollU = h.scrollU - 1 end
-		local u = h.scrollU
-		local v = sin(t * 0.5) * 0.02
-		tex:SetTexCoord(u, u + 1, v, v + 1)
-		setA(tex, min(1, baseA * (0.74 + 0.26 * (0.5 + 0.5 * sin(t * 1.1)))))
+		tex:SetTexCoord(u, u + tu, v, v + tv)
+		setA(tex, min(1, baseA * (0.74 + 0.26 * (0.5 + 0.5 * sin(t * fl.pulseFreq)))))
 	else
-		-- Arcane Plasma swirl: smooth UV drift + gentle cosmic pulse
-		h.scrollU = h.scrollU + elapsed * 0.055 * spd
-		h.scrollV = h.scrollV + elapsed * 0.038 * spd
-		if h.scrollU >= 1 then h.scrollU = h.scrollU - 1 end
-		if h.scrollV >= 1 then h.scrollV = h.scrollV - 1 end
-		local u = h.scrollU + sin(t * 0.9 * spd) * 0.03
-		local v = h.scrollV + cos(t * 0.75 * spd) * 0.03
-		tex:SetTexCoord(u, u + 1, v, v + 1)
-		setA(tex, min(1, baseA * (0.74 + 0.24 * (0.5 + 0.5 * sin(t * 1.5)))))
+		-- Arcane Plasma / Colourblind-Safe swirl: smooth UV drift + gentle pulse
+		tex:SetTexCoord(u, u + tu, v, v + tv)
+		setA(tex, min(1, baseA * (0.76 + fl.pulseAmp * 2 * (0.5 + 0.5 * sin(t * fl.pulseFreq)))))
 	end
 	return true
 end
@@ -2058,9 +2094,10 @@ end
 function MaterialProto:SetSkin(skinId, opts)
 	opts = opts or {}
 	self.skinLocked = (skinId ~= nil)
-	local texPath, mode, defAlpha, defSpd, defBlend = resolveMaterialPreset(skinId)
+	local texPath, mode, defAlpha, defSpd, defBlend, flow = resolveMaterialPreset(skinId)
 	self.skinId = skinId or activeSkinId()
 	self.mode = opts.mode or mode
+	self.flow = flow
 	self.baseAlpha = opts.alpha or self.alphaOverride or defAlpha
 	self.speed = opts.speed or self.speedOverride or defSpd
 	self.age = 0
@@ -2147,7 +2184,7 @@ function M.AttachMaterial(frame, opts)
 	tex:SetAllPoints(holder)
 	tex:Hide()
 
-	local texPath, mode, defAlpha, defSpd, defBlend = resolveMaterialPreset(opts.skin)
+	local texPath, mode, defAlpha, defSpd, defBlend, flow = resolveMaterialPreset(opts.skin)
 	local boundTex = nil
 	if texPath then
 		safeSetTexture(tex, texPath, opts.blend or defBlend, "REPEAT", "REPEAT")
@@ -2167,6 +2204,7 @@ function M.AttachMaterial(frame, opts)
 		skinId = opts.skin or activeSkinId(),
 		skinLocked = (opts.skin ~= nil),
 		mode = opts.mode or mode,
+		flow = flow,
 		baseAlpha = opts.alpha or defAlpha,
 		alphaOverride = opts.alpha,
 		speed = opts.speed or defSpd,
@@ -3196,20 +3234,25 @@ end
 paintSpots = function(h)
 	local def = h.on and skinDef(h.skinId) or nil
 	local light = def and def.isLight == true
+	local flow = def and resolveMaterialFlow(h.skinId) or nil
 	for i = 1, #spotList do
 		local sp = spotList[i]
 		if def and sp.host then
 			makeSpot(sp)
 			local tex, o = sp.tex, sp.opts
-			local path = SKIN_DIR .. (def.materialTex or "mat_arcane_plasma")
+			local path = SKIN_DIR .. (def.materialLoopTex or def.materialTex or "matloop_arcane_plasma")
 			if sp.boundTex ~= path or sp.light ~= light then
-				safeSetTexture(tex, path, light and "MOD" or "ADD")
+				safeSetTexture(tex, path, light and "MOD" or "ADD", "REPEAT", "REPEAT")
 				sp.boundTex, sp.light = path, light
 			end
+			sp.flow = flow
+			sp.baseAlpha = light and (o.lightAlpha or 0.72) or (o.alpha or 0.92)
+			local tu = flow and flow.tileU or 1
+			local tv = flow and flow.tileV or 1
 			local st = o.strip
-			if st then tex:SetTexCoord(0, 1, st, 1) else tex:SetTexCoord(0, 1, 0, 1) end
+			if st then tex:SetTexCoord(0, tu, st, st + tv * (1 - st)) else tex:SetTexCoord(0, tu, 0, tv) end
 			setVC(tex, 1, 1, 1, 1)
-			setA(tex, light and (o.lightAlpha or 0.72) or (o.alpha or 0.92))
+			setA(tex, sp.baseAlpha)
 			local fx = type(def.fxSheet) == "string" and def.fxSheet ~= "" and (SKIN_DIR .. def.fxSheet) or nil
 			for _, p in ipairs(sp.pockets) do
 				if fx and p.boundTex ~= fx then
@@ -3243,8 +3286,8 @@ paintSpots = function(h)
 	h.layoutAt = now()
 end
 
--- the pockets' frame: animated at the Intensity's speed, a still frame when nothing may move (t = nil); every half
--- second the band spots are laid out again (a list that grows or shrinks moves the empty space)
+-- the spots' seamless UV drift and pockets' frame: animated on the shared driver, a still frame when nothing may
+-- move (t = nil); every half second the band spots are laid out again (a list that grows or shrinks moves the empty space)
 paintPockets = function(h, t)
 	if not h.on then return end
 	local db = W.db
@@ -3253,6 +3296,24 @@ paintPockets = function(h, t)
 	local uv = SHEET_UV[f]
 	for i = 1, #spotList do
 		local sp = spotList[i]
+		local tex = sp.tex
+		local fl = sp.flow
+		if tex and fl and sp.bandOk then
+			local tu = fl.tileU
+			local st = sp.opts.strip
+			local tv = st and (fl.tileV * (1 - st)) or fl.tileV
+			if t then
+				local u = (t * fl.dirU) % 1
+				local v = (t * fl.dirV) % 1
+				if fl.swayU ~= 0 then u = u + sin(t * fl.swayFreqU) * fl.swayU end
+				if fl.swayV ~= 0 then v = v + cos(t * fl.swayFreqV) * fl.swayV end
+				tex:SetTexCoord(u, u + tu, v, v + tv)
+			elseif st then
+				tex:SetTexCoord(0, tu, st, st + tv)
+			else
+				tex:SetTexCoord(0, tu, 0, tv)
+			end
+		end
 		if sp.pockets then
 			for j, p in ipairs(sp.pockets) do
 				local fj = t and ((f + j * 5) % 16) or f

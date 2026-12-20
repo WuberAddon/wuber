@@ -369,3 +369,24 @@ test("LivingThemes.Registry: a login on classic builds no skin; each is built on
 	eq(table.concat(order, ","), table.concat(EXPECTED_SKINS, ","), "the list is in its declared order after early builds")
 	ok(S.Get("molten") == Th.THEMES.molten, "an early build is the same entry the list keeps")
 end)
+
+test("LivingThemes.MaterialLoop: all 9 skins expose distinct materialLoopTex while keeping materialTex intact", function()
+	local W, w = loadWorld()
+	local S = W.Theme.Skins
+	local seenLoop = {}
+	for _, id in ipairs(EXPECTED_SKINS) do
+		local skin = S.Get(id)
+		local ms = S.MotionStyle(id)
+		local mts = S.MaterialStyle(id)
+		ok(type(skin.materialTex) == "string" and skin.materialTex:find("^mat_") ~= nil, id .. " keeps mat_* materialTex")
+		ok(type(skin.materialLoopTex) == "string" and skin.materialLoopTex:find("^matloop_") ~= nil, id .. " has matloop_* materialLoopTex")
+		eq(skin.materialLoopTex, skin.materialTex:gsub("^mat_", "matloop_"), id .. " materialLoopTex matches matloop_<skin>")
+		ok(not seenLoop[skin.materialLoopTex], "unique materialLoopTex: " .. tostring(skin.materialLoopTex))
+		seenLoop[skin.materialLoopTex] = true
+		eq(ms.materialLoopTex, skin.materialLoopTex, id .. " MotionStyle.materialLoopTex")
+		eq(ms.materialLoopPath, S.MEDIA .. skin.materialLoopTex, id .. " MotionStyle.materialLoopPath")
+		eq(mts.loopTex, skin.materialLoopTex, id .. " MaterialStyle.loopTex")
+		eq(mts.loopPath, S.MEDIA .. skin.materialLoopTex, id .. " MaterialStyle.loopPath")
+	end
+	T.clean(w)
+end)
