@@ -976,7 +976,7 @@ drawn	What's new in Wuber 2.7
 drawn	What's new in Wuber 2.8
 drawn	What's new in Wuber 2.8.1
 drawn	What's new in Wuber 2.8.2
-drawn	What's new in Wuber 2.9
+drawn	What's new in Wuber 2.9.0
 drawn	When riders wait
 drawn	When the summon window shows, accept it.
 drawn	Where I stand

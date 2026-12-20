@@ -4974,7 +4974,7 @@ L["On: a Santa hat appears over every Wuber player's head on Christmas Eve and C
 L["christmas xmas santa hat holiday festive head overhead plates"] = "圣诞 圣诞帽 节日 头顶 姓名板"
 
 -- (2.9.0) What's new card
-L["What's new in Wuber 2.9"] = "Wuber 2.9 新内容"
+L["What's new in Wuber 2.9.0"] = "Wuber 2.9.0 新内容"
 L["Living Themes and GLOW UP bring a fresh look and animated backdrops to Wuber."] = "动态主题与 GLOW UP 为 Wuber 带来焕然一新的外观与动态背景。"
 L["Pick your window size, request a summon on the first click, and enjoy Wuber Eats upgrades. Wuber learns your realm type."] = "可自选窗口大小、首次点击即可请求召唤，并体验 Wuber Eats 的多项升级。Wuber 会自动识别你的服务器类型。"
 
