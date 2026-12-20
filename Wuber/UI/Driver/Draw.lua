@@ -582,6 +582,8 @@ local function drawReady(v, y)
 				pill = makeReadyFixPill(line)
 				line.extraFixes[j - 1] = pill
 			end
+			-- (placed before its label is set: the kit grows a pill to its words only once it has a place)
+			if (N(pill:GetNumPoints()) or 0) == 0 then pill:SetPoint("RIGHT", line, "RIGHT", 0, 0) end
 			pill.fixData = fix
 			pill:SetLabel(fix.label)
 			pills[j] = pill
@@ -589,8 +591,15 @@ local function drawReady(v, y)
 		end
 		if #fixes == 0 then line.fix.fixData = nil line.fix:Hide() end
 		local room = MAX_W - 18 - (pillsW > 0 and (pillsW + 8) or 4)
-		local need = T.MeasureText(S(l.text) or "", "caption", "medium")
-		local inline = #pills <= 1 or (room >= 64 and need <= room * 2 * 0.92)
+		local words = S(l.text) or ""
+		local need = T.MeasureText(words, "caption", "medium")
+		-- every word must fit the room on its own (a line breaks only between words; words with no spaces, as in Chinese,
+		-- break anywhere)
+		local widest = 0
+		if words:find(" ", 1, true) then
+			for word in words:gmatch("%S+") do widest = math.max(widest, T.MeasureText(word, "caption", "medium")) end
+		end
+		local inline = #pills <= 1 or (room >= 48 and widest <= room - 2 and need <= room * 2 * 0.9)
 		line.icon:ClearAllPoints()
 		line.text:ClearAllPoints()
 		if inline then
