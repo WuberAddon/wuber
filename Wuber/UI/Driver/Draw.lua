@@ -628,7 +628,6 @@ local function drawReady(v, y)
 			local textH = readyTextH(line.text, S(l.text) or "", textRoom, 2)
 			local oneH = math.max(fix and 24 or 18, textH + 4)
 			line:SetHeight(oneH)
-			line:Show()
 			ly = ly + oneH + 2
 		else
 			line.extraFixes = line.extraFixes or {}
@@ -641,6 +640,7 @@ local function drawReady(v, y)
 				end
 				pill.fixData = fix
 				pill:SetLabel(fix.label)
+				pill:Show()
 				local pw = N(pill:GetWidth()) or READY_PILL_MIN
 				pills[j], pws[j] = pill, pw
 				btnsW = btnsW + pw + (j > 1 and 6 or 0)
@@ -659,13 +659,11 @@ local function drawReady(v, y)
 				for j, pill in ipairs(pills) do
 					pill:ClearAllPoints()
 					pill:SetPoint("LEFT", line, "LEFT", bx, 0)
-					pill:Show()
 					bx = bx + pws[j] + 6
 				end
 				local textH = readyTextH(line.text, S(l.text) or "", math.max(40, maxW - 18 - btnsW - 6), 2)
 				local rowH = math.max(24, textH + 4)
 				line:SetHeight(rowH)
-				line:Show()
 				ly = ly + rowH + 2
 			else
 				line.icon:ClearAllPoints()
@@ -684,15 +682,14 @@ local function drawReady(v, y)
 					end
 					pill:ClearAllPoints()
 					pill:SetPoint("TOPLEFT", line, "TOPLEFT", bx, -by)
-					pill:Show()
 					bx = bx + pw + 6
 				end
 				local rowH = by + READY_PILL_H + 2
 				line:SetHeight(rowH)
-				line:Show()
 				ly = ly + rowH + 3
 			end
 		end
+		line:Show()
 	end
 	for i = #bad + 1, #card.lines do card.lines[i]:Hide() end
 	ly = BuildMod.drawFirstShift(card, ticks, #bad > 0, ly)

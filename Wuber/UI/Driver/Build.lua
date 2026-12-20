@@ -273,8 +273,9 @@ local function planStatus(m, was, combat)
 	local function rung(ridesForm, step, need, stacked)
 		local take = stacked and (math.max(rides.small, gold[step]) + 3) or (rides[ridesForm] + gold[step] + 6)
 		if m.skip then take = m.skip + 4 end -- (2.9.1) Skip stands in the take's place
+		local fuelGap = (m.clock and m.clock > 0) and (6 + (stacked and 1 or 4)) or 8
 		rungs[#rungs + 1] = { rides = ridesForm, gold = step, need = need, stacked = stacked == true, take = take,
-			room = m.room - (m.fuel + 6 + (stacked and 1 or 4)) - take }
+			room = m.room - (m.fuel + fuelGap) - take }
 	end
 	rung("full", 1, "own")
 	for step = 1, #gold do rung("full", step, "min") end

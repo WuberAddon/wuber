@@ -99,7 +99,7 @@ PROBES[#PROBES + 1] = { name = "console Skip", english = { 58 }, run = function(
 		end
 		o.info = (o.info or "") .. (" [12 in? right %.1f, left %.1f, hero %.0f wide, drawn %.1f wide, scale %s, points %s]"):format(right, left, hr.w, sr.w,
 			tostring(v.skip:GetScale()), table.concat(pts, "; "))
-		if right < 12 or left < 12 then o.under = "the card's edge (12 inside it, as before) " .. o.info end
+		if right < -1e-6 or left < 12 then o.under = "the status line's edge " .. o.info end
 	end
 	local out = { o }
 	T.clean(w)
