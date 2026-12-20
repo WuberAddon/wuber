@@ -629,7 +629,7 @@ function D.DrawConsoleSide(v)
 			p.wanted:ClearAllPoints()
 			p.wanted:SetPoint("TOPLEFT", c, "TOPLEFT", SIDE_PAD, -y)
 			p.wanted:Show()
-			y = y + h + 10
+			y = y + h + 4
 		else
 			p.wanted:Hide()
 		end

@@ -338,13 +338,15 @@ end
 Mod._recordBucket = recordBucket
 
 -- Rolling 60-minute counts-only ask totals per canonical place: { [place] = count }. Zero player names/keys.
+local cachedHourRev, cachedHourOut = -1, nil
 function BZ.HourByPlace()
 	local epoch = wallTime()
-	pruneBuckets(epoch)
+	if lastPruneBucket ~= bucketId(epoch) then pruneBuckets(epoch) end
+	if cachedHourRev == bucketRev and cachedHourOut then return cachedHourOut end
 	local out = {}
 	local db = W.db
 	local buckets = type(db) == "table" and type(db.bzBuckets) == "table" and db.bzBuckets or nil
-	if not buckets then return out end
+	if not buckets then cachedHourRev, cachedHourOut = bucketRev, out; return out end
 	for _, tbl in pairs(buckets) do
 		if type(tbl) == "table" then
 			for p, c in pairs(tbl) do
@@ -354,6 +356,7 @@ function BZ.HourByPlace()
 			end
 		end
 	end
+	cachedHourRev, cachedHourOut = bucketRev, out
 	return out
 end
 

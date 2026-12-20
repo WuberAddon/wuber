@@ -42,7 +42,7 @@ local DL = {
 	SEEN_TODAY_PLACES = 3,   -- at most this many places listed
 	AT_YARDS = 150,      -- (2.7.0) AtFlightMaster: a driver this near the flight master is "at" it
 	NEAR_YARDS = 1500,   -- (2.7.0) AtFlightMaster: "near" (about 2 minutes on a fast mount, in a straight line)
-	SUMMARY_TTL = 3,     -- (2.9.2) PlaceSummary memoization TTL in seconds (0 idle allocations)
+	SUMMARY_TTL = 4,     -- (2.9.2) PlaceSummary memoization TTL in seconds (0 idle allocations)
 }
 W.DriverList = DL
 
@@ -317,17 +317,31 @@ local function isSummonDriver(d)
 end
 
 -- Canonical place name (uses W.CleanDest + W.ValidDest, falls back to cleaned string; nil for empty/"Unknown").
+local canonCache, canonN = {}, 0
 local function canonPlace(raw)
+	if type(raw) ~= "string" or raw == "" or raw == "Unknown" then return nil end
+	local hit = canonCache[raw]
+	if hit ~= nil then return hit or nil end
 	local s = W.Str(raw)
-	if not s or s == "" or s == "Unknown" then return nil end
+	if not s or s == "" or s == "Unknown" then
+		if canonN < 120 then canonCache[raw] = false; canonN = canonN + 1 end
+		return nil
+	end
 	local cleaned = type(W.CleanDest) == "function" and W.CleanDest(s) or s
-	if cleaned == "" or cleaned == "Unknown" then return nil end
+	if cleaned == "" or cleaned == "Unknown" then
+		if canonN < 120 then canonCache[raw] = false; canonN = canonN + 1 end
+		return nil
+	end
+	local out
 	if type(W.ValidDest) == "function" then
 		local name, valid = W.ValidDest(cleaned)
-		if valid and W.Str(name) and name ~= "" then return name end
+		if valid and W.Str(name) and name ~= "" then out = name end
 	end
-	local out = W.Clean(cleaned, 32)
-	if out == "" or out == "Unknown" then return nil end
+	if not out then
+		out = W.Clean(cleaned, 32)
+		if out == "" or out == "Unknown" then out = nil end
+	end
+	if canonN < 120 then canonCache[raw] = out or false; canonN = canonN + 1 end
 	return out
 end
 
@@ -369,9 +383,19 @@ local origBountyDemand = nil
 local function markSummaryDirty()
 	summaryDirty = true
 end
-for _, ev in ipairs({ "DRIVERS", "BUSYZONES", "BOUNTY", "DRIVE", "SETTINGS" }) do
+local function markBzDirty()
+	if summaryCache then
+		local BZ = W.BusyZones
+		if type(BZ) == "table" and type(BZ.BucketRev) == "function" and BZ.BucketRev() == summaryBzRev then
+			return
+		end
+	end
+	summaryDirty = true
+end
+for _, ev in ipairs({ "DRIVERS", "BOUNTY", "SETTINGS" }) do
 	W.Listen(ev, markSummaryDirty)
 end
+W.Listen("BUSYZONES", markBzDirty)
 
 local function watchBountyOn()
 	local DR = W.Drive
@@ -422,17 +446,34 @@ end
 
 function DL.PlaceSummary()
 	local t = BaseMod.now and BaseMod.now() or 0
-	local watchBty = watchBountyOn()
-	local drvN, drvSum, bzRev, btyN, btySum, btyFn, rawB = quickSignature(watchBty)
+	local B = W.Bounty
 	if not summaryDirty and summaryCache and (t - summaryAt) < DL.SUMMARY_TTL
-		and drvN == summaryDrvN and drvSum == summaryDrvSum and bzRev == summaryBzRev
-		and btyN == summaryBtyN and btySum == summaryBtySum and btyFn == summaryBtyFn
-		and watchBty == summaryWatchBty then
+		and (not origBountyDemand or (type(B) == "table" and B.Demand == origBountyDemand)) then
 		return summaryCache
 	end
+	local watchBty = watchBountyOn()
+	local curBtyFn = (watchBty and type(B) == "table" and type(B.Demand) == "function") and B.Demand or nil
+	if curBtyFn and not origBountyDemand then origBountyDemand = curBtyFn end
+	local fresh = not summaryDirty and summaryCache and (t - summaryAt) < DL.SUMMARY_TTL
+		and watchBty == summaryWatchBty and curBtyFn == summaryBtyFn
+	if fresh and (not curBtyFn or curBtyFn == origBountyDemand) then
+		return summaryCache
+	end
+	local drvN, drvSum, bzRev, btyN, btySum, btyFn, rawB
+	if fresh then
+		drvN, drvSum, bzRev, btyN, btySum, btyFn, rawB = quickSignature(watchBty)
+		if drvN == summaryDrvN and drvSum == summaryDrvSum and bzRev == summaryBzRev
+			and btyN == summaryBtyN and btySum == summaryBtySum and btyFn == summaryBtyFn then
+			return summaryCache
+		end
+	else
+		btyFn = curBtyFn
+		local BZ = W.BusyZones
+		bzRev = (type(BZ) == "table" and type(BZ.BucketRev) == "function") and BZ.BucketRev() or 0
+		drvN, drvSum, btyN, btySum = 0, 0, 0, 0
+	end
 	if btyFn and rawB == nil then
-		local okB, res = pcall(btyFn)
-		if okB and type(res) == "table" then rawB = res end
+		rawB = btyFn()
 	end
 
 	local byKey, list = {}, {}
@@ -478,8 +519,9 @@ function DL.PlaceSummary()
 	end
 
 	-- 1. Live Warlock summon drivers (W.drivers)
+	local isHidden = W.IsHidden
 	for key, d in pairs(W.drivers or {}) do
-		if isSummonDriver(d) and (d.state == "open" or d.state == "busy") and not (W.IsHidden and W.IsHidden(key)) then
+		if isSummonDriver(d) and (d.state == "open" or d.state == "busy") and not (isHidden and isHidden(key)) then
 			local e = getEntry(d.dest)
 			if e then
 				if d.state == "open" then
@@ -503,8 +545,8 @@ function DL.PlaceSummary()
 	-- 2. Rolling 60-minute asks (W.BusyZones.HourByPlace)
 	local BZ = W.BusyZones
 	if type(BZ) == "table" and type(BZ.HourByPlace) == "function" then
-		local okH, hourMap = pcall(BZ.HourByPlace)
-		if okH and type(hourMap) == "table" then
+		local hourMap = BZ.HourByPlace()
+		if type(hourMap) == "table" then
 			for place, cnt in pairs(hourMap) do
 				local n = tonumber(cnt)
 				if n and n >= 1 then

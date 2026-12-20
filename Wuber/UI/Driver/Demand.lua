@@ -5,7 +5,7 @@
 --   (2.8) "Where to drive now" in the busy-zone hint's place for a Warlock who is not open: the place most riders want
 --   where Wuber hears nobody summoning, how many and how recent;
 --   (2.6.5) closed-crew wish toast (05a) and Riders are looking nudge (05b: minimap gold dot + places hover, Drive tab mark, capped quiet toast).
--- API: D.screens.demand, D.screens.places, D.DemandCard, D.DrawPlacesPill, D.HidePlacesPill, D.PlacesBusinessSub
+-- API: D.screens.demand, D.screens.places, D.DemandCard, D.EnsurePlacesPill, D.DrawPlacesPill, D.HidePlacesPill, D.PlacesBusinessSub
 -- Internals: List, Range, Here, IsEligible, PlaceList, drawLine, hideLine, serve, Busy, busyText, drawBusy, hideBusy, maybeCrewWishToast, ridersLooking, ridersLookingTipLine, ridersLookingToastText, maybeRidersLookingToast, whereToDrive, drawWhere
 -- Uses: UI.Driver.Screens
 -- Later: UI.Driver.State (RidersHere, run time), Net.Slots (W.ChannelNote, run time), Net.BusyZones (W.BusyZones.Summary, run time), Net.DriverList (W.DriverList.PlaceSummary, run time), UI.Driver.Mini (W.UI.ShowDrive, run time), UI.Minimap (W.UI.RefreshMinimap, run time), UI.Window (syncDriveTabMark, run time)
@@ -48,22 +48,25 @@ function P.isEligible()
 	local K = D.kit or {}
 	if (K.RaidMode and K.RaidMode()) or dr("Mode") == "raid" then return false end
 	if D.Role and D.Role() ~= "driver" then return false end
-	if type(W.IsMage) == "function" and call(W.IsMage) == true then return false end
 	local Eats = W.Eats
-	if type(Eats) == "table" and type(Eats.IsMage) == "function" and call(Eats.IsMage) == true then return false end
-	if type(W.IsWarlock) == "function" and call(W.IsWarlock) ~= true then return false end
+	if type(Eats) == "table" and type(Eats.IsMage) == "function" and Eats.IsMage() == true then return false end
+	if type(W.IsWarlock) == "function" and W.IsWarlock() ~= true then return false end
 	local cls = S(dr("Class"))
 	if cls and cls:upper() == "MAGE" then return false end
 	if dr("IsWarlock") == false then return false end
 	return true
 end
 
-function P.summary()
-	if not P.isEligible() then return {} end
+local function rawSummary()
 	local DL = W.DriverList
 	if type(DL) ~= "table" or type(DL.PlaceSummary) ~= "function" then return {} end
-	local list = call(DL.PlaceSummary)
+	local list = DL.PlaceSummary()
 	return type(list) == "table" and list or {}
+end
+
+function P.summary()
+	if not P.isEligible() then return {} end
+	return rawSummary()
 end
 
 ---------------------------------------------------------------------------
@@ -406,75 +409,87 @@ function P.pillText(top)
 end
 
 -- Quiet subtitle (and calm tone) for the "Places" row in "Your business" (e.g. "2 busy" or "1 wanted" or "")
-function D.PlacesBusinessSub()
-	local list = P.summary()
+local subListRef, subTxt, subTone
+function D.PlacesBusinessSub(elig)
+	if elig == false or (elig == nil and not P.isEligible()) then return "", "muted" end
+	local list = rawSummary()
+	if list == subListRef then return subTxt, subTone end
 	local busy, wanted = 0, 0
 	for _, e in ipairs(list) do
 		if e.status == "busy" then busy = busy + 1
 		elseif e.status == "nodriver" then wanted = wanted + 1 end
 	end
-	if busy > 0 then return W.Lf("%d busy", busy), "amber" end
-	if wanted > 0 then return W.Lf("%d wanted", wanted), "glow" end
-	return "", "muted"
+	subListRef = list
+	if busy > 0 then subTxt, subTone = W.Lf("%d busy", busy), "amber"
+	elseif wanted > 0 then subTxt, subTone = W.Lf("%d wanted", wanted), "glow"
+	else subTxt, subTone = "", "muted" end
+	return subTxt, subTone
 end
 
 function P.attachPlacesTip(frame)
 	T.Tip(frame, W.L["Places right now"], W.L["Open and busy summon drivers Wuber hears right now, plus riders waiting in their lines and asks heard in the last hour. Prices are what other open drivers list — your price is always yours."])
 end
 
+function D.EnsurePlacesPill(v)
+	local b = v and v.placesPill
+	if b then return b end
+	if not (v and v.scroll and v.scroll.content) then return nil end
+	b = CreateFrame("Button", nil, v.scroll.content)
+	b:SetSize(INNER, 30)
+	b:RegisterForClicks("LeftButtonUp")
+	b.fill = T.PillFill(b, "card", 30, "BACKGROUND", 0)
+	b.dot = T.Circle(b, 7, "accent", "ARTWORK")
+	b.dot:SetPoint("LEFT", b, "LEFT", 12, 0)
+	b.text = T.Text(b, "sub", "white", "LEFT", "medium")
+	b.text:SetPoint("LEFT", b.dot, "RIGHT", 7, 0)
+	b.text:SetPoint("RIGHT", b, "RIGHT", -24, 0)
+	T.Lines(b.text, 1)
+	b.chev = T.Icon(b, "back", 9, "muted", "OVERLAY")
+	b.chev:SetPoint("RIGHT", b, "RIGHT", -10, 0)
+	T.Try(b.chev, "SetRotation", math.pi)
+	safeScript(b, "OnEnter", function(self)
+		self.fill:SetColor("hover")
+		if not self.tipAttached then self.tipAttached = true; P.attachPlacesTip(self) end
+	end)
+	safeScript(b, "OnLeave", function(self) self.fill:SetColor("card") end)
+	T.Press(b, { fill = b.fill })
+	safeScript(b, "OnClick", function() D.ShowScreen("places") end)
+	b:Hide()
+	v.placesPill = b
+	return b
+end
+
 -- Compact 1-line summary pill for the folded console (drawn BELOW active riders, Simple or Advanced, open or closed)
-function D.DrawPlacesPill(v, y)
-	if not P.isEligible() then
+function D.DrawPlacesPill(v, y, elig)
+	if elig == false or (elig == nil and not P.isEligible()) then
 		if v and v.placesPill then v.placesPill:Hide() end
 		return y
 	end
-	local list = P.summary()
+	local list = rawSummary()
 	if #list == 0 then
 		if v and v.placesPill then v.placesPill:Hide() end
 		return y
 	end
-	local b = v.placesPill
-	if not b then
-		b = CreateFrame("Button", nil, v.scroll.content)
-		b:SetSize(INNER, 30)
-		b:RegisterForClicks("LeftButtonUp")
-		b.fill = T.PillFill(b, "card", 30, "BACKGROUND", 0)
-		b.dot = T.Circle(b, 7, "accent", "ARTWORK")
-		b.dot:SetPoint("LEFT", b, "LEFT", 12, 0)
-		b.text = T.Text(b, "sub", "white", "LEFT", "medium")
-		b.text:SetPoint("LEFT", b, "LEFT", 26, 0)
-		b.text:SetPoint("RIGHT", b, "RIGHT", -24, 0)
-		T.FitOrWrap(b.text)
-		b.chev = T.Icon(b, "back", 9, "muted", "OVERLAY")
-		b.chev:SetPoint("RIGHT", b, "RIGHT", -10, 0)
-		T.Try(b.chev, "SetRotation", math.pi)
-		safeScript(b, "OnEnter", function(self) self.fill:SetColor("hover") end)
-		safeScript(b, "OnLeave", function(self) self.fill:SetColor("card") end)
-		T.Press(b, { fill = b.fill })
-		safeScript(b, "OnClick", function() D.ShowScreen("places") end)
-		P.attachPlacesTip(b)
-		v.placesPill = b
+	local b = D.EnsurePlacesPill(v)
+	if not b then return y end
+	if b.lastListRef ~= list then
+		b.lastListRef = list
+		local top = list[1]
+		local _, tone = P.statusInfo(top)
+		if b.drawnTone ~= tone then
+			b.drawnTone = tone
+			b.dot:SetVertexColor(T.RGB(tone))
+		end
+		local text = P.pillText(top)
+		if b.text.wuberText ~= text then b.text:SetText(text) end
 	end
-	local top = list[1]
-	local _, tone = P.statusInfo(top)
-	if b.drawnTone ~= tone then
-		b.drawnTone = tone
-		b.dot:SetVertexColor(T.RGB(tone))
-	end
-	local text = P.pillText(top)
-	if b.text.wuberText ~= text then b.text:SetText(text) end
-	local th = math.max(16, math.ceil(N(T.Try(b.text, "GetStringHeight")) or 16))
-	local h = math.max(30, th + 12)
-	if b.hIs ~= h then
-		b.hIs = h
-		b:SetHeight(h)
-	end
+	local h = 30
 	if b.atY ~= y then
 		b.atY = y
 		b:ClearAllPoints()
 		b:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
 	end
-	b:Show()
+	if not b:IsShown() then b:Show() end
 	return y + h + 10
 end
 

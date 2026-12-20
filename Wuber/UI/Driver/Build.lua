@@ -1002,6 +1002,7 @@ local function buildBusiness(v)
 		v.links[i] = b
 	end
 	g:Layout()
+	if type(D.EnsurePlacesPill) == "function" then D.EnsurePlacesPill(v) end
 end
 
 -- Sell summons / Raid summons: only for characters that set up driving
