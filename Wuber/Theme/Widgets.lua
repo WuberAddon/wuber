@@ -294,9 +294,24 @@ function T.Pill(parent, text, style, w, h, name, template)
 	b.style = STYLES[style] and style or "dark"
 	b.fill = T.PillFill(b, STYLES[b.style].bg, h, "BACKGROUND", 0) -- its first alpha is its style's
 	b.glow = noGlow() -- (Design 1) no glow on hover; the name stays for callers
-	-- the fill follows the pill's height (capsule up to 32 high, a rounded rectangle above)
-	Try(b, "HookScript", "OnSizeChanged", function(self, _, hh)
+	-- the fill follows the pill's height (capsule up to 32 high, a rounded rectangle above);
+	-- re-fit the label once a pill receives its laid-out width (e.g. a 2-point button on a sheet card)
+	Try(b, "HookScript", "OnSizeChanged", function(self, ww, hh)
 		if type(self.fill) == "table" and type(self.fill.SetHeight) == "function" and tonumber(hh) then self.fill:SetHeight(hh) end
+		local nw = tonumber(ww)
+		if nw and nw > 0 and type(self.label) == "table" and not self.label.wuberFitting then
+			local box = self.label.wuberBox
+			if not (box and box.sizing) then
+				local nh = tonumber(hh)
+				local curH = (nh and nh > 0) and nh or (tonumber((self:GetHeight())) or h)
+				if curH <= 0 then curH = h end
+				local room = math.max(1, nw - curH)
+				if not self.label.wuberRoom or math.abs(room - self.label.wuberRoom) >= 1 or self.label.wuberBoxWait then
+					self.label.wuberRoom = room
+					T.Fit(self.label)
+				end
+			end
+		end
 	end)
 	local labelSize, labelWeight = pillText(h)
 	b.label = T.Text(b, labelSize, "white", "CENTER", labelWeight)
@@ -310,6 +325,7 @@ function T.Pill(parent, text, style, w, h, name, template)
 	b.label:SetText(text or "")
 	-- remember a label colour a screen sets directly, so the next hover or press repaints with it
 	local rawSetColour = b.label.SetTextColor
+	b.label.wuberRawSetTextColor = rawSetColour
 	function b.label.SetTextColor(fs, r, g, bl, a)
 		if not b.painting then
 			b.ownColour = { r, g, bl, a }
@@ -321,7 +337,12 @@ function T.Pill(parent, text, style, w, h, name, template)
 	end
 
 	function b.SetLabel(self, t)
-		self.label.wuberRoom = (tonumber((self:GetWidth())) or w) - (tonumber((self:GetHeight())) or h)
+		local curW = tonumber((self:GetWidth()))
+		local curH = tonumber((self:GetHeight()))
+		local box = self.label.wuberBox
+		if not curW or curW <= 0 then curW = (box and box.min and box.min > 0) and box.min or w end
+		if not curH or curH <= 0 then curH = h end
+		self.label.wuberRoom = math.max(1, curW - curH)
 		self.label:SetText(t or "")
 		T.Fit(self.label)
 	end
@@ -372,13 +393,15 @@ function T.MainButton(parent, label, opts)
 	opts = opts or {}
 	local M = T.MAIN
 	local pw = tonumber((parent and parent.GetWidth and parent:GetWidth())) or 0
-	local b = T.Pill(parent, label, "primary", pw > 2 * M.side + 40 and (pw - 2 * M.side) or 300, M.h, opts.name, opts.template)
+	local initW = pw > 2 * M.side + 40 and (pw - 2 * M.side) or 300
+	local b = T.Pill(parent, label, "primary", initW, M.h, opts.name, opts.template)
 	b:ClearAllPoints()
 	b:SetPoint("BOTTOMLEFT", parent, "BOTTOMLEFT", M.side, opts.foot or M.foot)
 	b:SetPoint("BOTTOMRIGHT", parent, "BOTTOMRIGHT", -M.side, opts.foot or M.foot)
 	b:SetHeight(M.h)
-	-- (text fit) bound with its own width as the minimum; anchored at both sides, so it wraps rather than grows
-	T.Box(b.label, b, { min = tonumber((b:GetWidth())) or 0, pad = M.h, lines = 2 })
+	-- (text fit) bound with its own width as the minimum (falling back to initW while unlaid-out); anchored at both sides, so it wraps rather than grows
+	local bw = tonumber((b:GetWidth()))
+	T.Box(b.label, b, { min = (bw and bw > 0) and bw or initW, pad = M.h, lines = 2 })
 	-- the words of the main button are bold on every screen, and stay bold through SetLabel and SetStyle
 	local function bold()
 		if b.label.wuberWeight ~= "bold" then T.SetFont(b.label, "body", "bold") end

@@ -351,8 +351,20 @@ button("Auto round", 112, "Auto round: the game looks over the Wuber screens by 
 	lab("round")
 end, true)
 
--- the whole two-account test (NetFull.lua): pressed once on each account
-button("Auto test", 100, "Auto test: the whole 2.6.5 test by itself. Press it on your Warlock and on your second account, standing together and not grouped (Shift-click on the second one if it is a Warlock too). Then leave both alone (about 25 minutes) and type /reload each time the screen says TYPE /reload NOW. Every check says PASS or FAIL in chat.", function()
+-- (2.9.1) Auto test: when the Steps note names Auto check rows (WuberLabBarSteps.auto, e.g. the 2.9.1 rows of Auto291.lua),
+-- ONE click runs exactly those rows by themselves on this one account (/lab auto: each row a pass or look line and its
+-- screenshot). A Steps note with no rows of its own: the whole two-account 2.6.5 test (NetFull.lua), as before.
+local function stepsRows()
+	local s = rawget(_G, "WuberLabBarSteps")
+	return type(s) == "table" and type(s.auto) == "table" and #s.auto > 0
+end
+button("Auto test", 100, "Auto test: when the Steps note lists Auto check rows (2.9.1: WUBER HOUR, Glass, GLOW UP, What's new), runs them all by themselves on this one account: hands off, a few minutes, each row a PASS or LOOK line and a screenshot; close the Drive tab first (not open as a driver). Otherwise the whole 2.6.5 two-account test: press it on your Warlock and on your second account, standing together and not grouped (Shift-click on the second one if it is a Warlock too), leave both alone (about 25 minutes) and type /reload each time the screen says TYPE /reload NOW.", function()
+	if stepsRows() then
+		if not autoAllowed() then return end
+		taintForRun()
+		lab("auto")
+		return
+	end
 	local T = rawget(_G, "WuberLabNetTest")
 	if not (T and T.actions["Auto test"]) then say("NetFull.lua isn't loaded: close the game fully and start it again") return end
 	taintForRun()

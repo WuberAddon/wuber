@@ -199,4 +199,14 @@ return {
 		build = nil,
 		game = "a_anim",
 	},
+	{
+		name = ":GetTextColor",
+		calls = 1,
+		first = "Wuber/Theme/Tokens.lua:506",
+		fake = "Returns (r, g, b, a) numbers from FontString textColor (default 1, 1, 1, 1; tests/harness.lua).",
+		evidence = "docs",
+		source = "tests/surface/apisurface.lua (aut,csa,sr,sas=VertexColor|Alpha)",
+		build = nil,
+		offline = "addon's own frames/widgets state only",
+	},
 }

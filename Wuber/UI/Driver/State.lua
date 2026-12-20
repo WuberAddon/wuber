@@ -7,14 +7,15 @@
 --   (D.SetOnline(false) asks "N riders are still with you. Close anyway?" when riders are listed),
 --   D.CanPause, D.SetPaused, D.AdvertPlan, D.AdvertWhy, D.AdvertTarget, D.AdvertClicked, D.PaintAdvert,
 --   D.CrewShards, D.ShiftMinutes, D.SetShiftMinutes, D.CycleShiftMinutes, D.ShiftTimerText, D.CheckShiftTimer,
---   D.RidersHelpedText
--- Internals: Char, Crew, Dest, FOOT_H, HERO_H, IsOpen, IsPaused, IsWarlock, List, MAX_ROWS, N, PAD,
---   PILL_H, Price, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_H, RaidMode, RidersHere, S, SLOT_H, SLOT_W,
---   STRIP_H, TOP_FIXED, advertOn, call, dr, inCombat, money, now, safeScript, setShown, short,
+--   D.RidersHelpedText, D.ShowWuberHourCard, D.CanShowWuberHourPop, D.WuberHourPopBlock, D.WuberHourPopCard, D.WuberHourPopShown, D.ShowWuberHourPop, D.HideWuberHourPop, D.CheckWuberHourPop
+-- Internals: CARD_GAP, Char, Crew, Dest, FOOT_H, HERO_H, IsOpen, IsPaused, IsWarlock, List, MAX_ROWS, N, PAD,
+--   PILL_H, Price, LivePrice, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_GAP_V, ROW_H, ROW_IN, RaidMode, RidersHere, S, SLOT_H, SLOT_W,
+--   STRIP_H, TOP_FIXED, advertOn, call, dr, drawEpoch, inCombat, money, now, safeScript, setShown, short,
 --   toast
 -- Uses: (none)
--- Later: (none)
--- Events: listens Listen DRIVE_MODE (2.3: fires PAGE); fires SETTINGS, PAGE; the built tab `ui` (old line 52) is owned by UI.Driver.Console;
+-- Later: UI.Kit (UI.MayOpen, UI.OtherCardUp, UI.ToastShowing, UI.InCinematic, rideActive), UI.WhatsNew (PlaceBeside)
+-- Events: listens On PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED, PLAYER_CONTROL_LOST, ZONE_CHANGED_NEW_AREA, PLAYER_ENTERING_WORLD,
+--   Listen DRIVE_MODE (2.3: fires PAGE), SETTINGS, DRIVE_LOG, DRIVE, RIDE, MAYOPEN_CLOSED; fires SETTINGS, PAGE; the built tab `ui` (old line 52) is owned by UI.Driver.Console;
 --   read here as D.ui
 -- Standalone: no
 -- Test: tests/ui/driver/state_test.lua
@@ -64,17 +65,26 @@ D.FOLD = D.FOLD or {}
 D.wide = D.wide or {} -- page -> true while its layout is the unfolded one
 
 local PAD = 10
--- (round 7, the author's pick "06 v2") one status strip, the hero card (its top band holds Skip, the
--- big button docks over the slot under it), three quiet pills, calm one-line queue rows
+-- (round 7, the author's pick "06 v2") one status strip, the hero card (the big button docks over its slot), three
+-- quiet pills, calm one-line queue rows
 local SLOT_W = 340
 local STRIP_H = 34
-local HERO_H, BAND_H = 146, 34
-local SLOT_H = HERO_H - BAND_H
-local PILL_H = 40
+-- (2.9.1, compact) the maintainer: "the big button area and the buttons underneath it take up far too much vertical
+-- space". One card holds both: the big button's slot at its top (104: the docked button's two-line title and three
+-- lines of words in the long languages and Chinese, clear of the row), then Open / Pause / Advertise as the card's bottom
+-- row (34 tall, 6 apart, ROW_IN inside the card's sides). The card's old top band is gone: the Part-time clock and Skip are on the
+-- status line above it (Build.lua). Was a 146 card (a 34 band, a 112 slot) and a 40 row 12 under it: 198, now 148.
+-- The big button and the secure Go / Advert overlays take the size and place of the frame they lie over when they are
+-- placed (out of a fight), as before.
+local SLOT_H = 104
+local PILL_H = 34 -- (34: a pill's word may still take two lines, Build.lua rowFits)
+local ROW_IN = 6 -- the row's inset from the card's sides and bottom; 4 between the slot and the row
+local HERO_H = SLOT_H + 4 + PILL_H + ROW_IN
+local CARD_GAP, ROW_GAP_V = 6, 8 -- strip to card; the card to the page under it
 local ROW_H, ROW_GAP = 44, 6 -- the mini console's rows
 local QROW_H, QROW_GAP = 52, 8 -- the console's
 local MAX_ROWS = 8
-local TOP_FIXED = STRIP_H + 10 + HERO_H + 12 + PILL_H + 12 -- the strip, the hero card and the pills
+local TOP_FIXED = STRIP_H + CARD_GAP + HERO_H + ROW_GAP_V -- the strip and the hero card (its row inside it)
 local FOOT_H = 42 -- the console has no footer bar any more (its list is at the page's end); the name stays exported
 
 
@@ -144,6 +154,15 @@ local function Price()
 	local floor = W.MIN_PRICE or 5000
 	if not p or p < floor then return floor end
 	return math.floor(p + 0.5)
+end
+
+-- Live fare shown on the Drive tab: caps at WUBER HOUR price while active, while Price() keeps the saved price for the editor.
+local function LivePrice()
+	if dr("WuberHourActive") == true then
+		local eff = N(dr("EffectivePrice"))
+		if eff and eff > 0 then return math.floor(eff + 0.5) end
+	end
+	return Price()
 end
 
 local function Dest()
@@ -698,7 +717,7 @@ function D.AdvertPlan()
 	if (own and own ~= "") or type(nextAd) == "table" then
 		opts = { text = own ~= "" and own or nil, channel = type(nextAd) == "table" and nextAd.index or nil }
 	end
-	local ok, plan, why, wait = pcall(W.AdvertPlan, Dest(), Price(), opts)
+	local ok, plan, why, wait = pcall(W.AdvertPlan, Dest(), LivePrice(), opts)
 	if not ok then return nil, "text" end
 	return plan, why, wait
 end
@@ -776,6 +795,56 @@ function D.AdvertClicked(which, plan)
 	D.Refresh()
 end
 
+local function paintWuberHourAdvertFlash(b, show)
+	if not b then return end
+	if show then
+		if not b.whFlash then
+			local fl = CreateFrame("Frame", nil, b)
+			fl:SetAllPoints(b)
+			fl:EnableMouse(false)
+			fl.bg = T.Rounded(fl, "gold", math.floor(PILL_H / 2), "OVERLAY", 0)
+			fl:SetAlpha(0)
+			fl:Hide()
+			b.whFlash = fl
+			local ag = fl:CreateAnimationGroup()
+			local a = ag:CreateAnimation("Alpha")
+			a:SetFromAlpha(0.06)
+			a:SetToAlpha(0.32)
+			a:SetDuration(0.75)
+			Try(ag, "SetLooping", "BOUNCE")
+			b.whFlashAg = ag
+		end
+		local reduced = T.ReduceMotion and T.ReduceMotion() == true
+		if reduced then
+			if b.whFlashAg then Try(b.whFlashAg, "Stop") end
+			b.whFlash:SetAlpha(0.28)
+			b.whFlash:Show()
+		else
+			b.whFlash:Show()
+			if not (b.whFlashAg and Try(b.whFlashAg, "IsPlaying")) then Try(b.whFlashAg, "Play") end
+		end
+	else
+		if b.whFlashAg then Try(b.whFlashAg, "Stop") end
+		if b.whFlash then b.whFlash:Hide() end
+	end
+end
+
+local function paintAdvertPill(b, label, style, active, mutedText)
+	local ep = Mod.drawEpoch or 0
+	if b.wuberAdvertLabelEpoch ~= ep or not b.label or b.label.wuberText ~= label then
+		b.wuberAdvertLabelEpoch = ep
+		b:SetLabel(label)
+	end
+	local own = mutedText and "muted" or nil
+	if b.wuberAdvertLookEpoch ~= ep or b.style ~= style or (b.inactive == true) ~= (not active) or b.wuberAdvertOwn ~= own then
+		b.wuberAdvertLookEpoch = ep
+		b.wuberAdvertOwn = own
+		b:SetStyle(style)
+		b:SetActive(active)
+		if mutedText and b.label then b.label:SetTextColor(T.RGB("muted")) end
+	end
+end
+
 -- The Advertise pill: quiet when it may go (violet when a reminder says it's due), else muted
 -- with a countdown ("Advert 12m") or why not.
 function D.PaintAdvert(v, online)
@@ -783,9 +852,8 @@ function D.PaintAdvert(v, online)
 	if not b then return end
 	if not online then
 		b.wuberAdvertReady = false
-		b:SetLabel(W.L["Advertise"])
-		b:SetStyle("dark")
-		b:SetActive(false)
+		paintAdvertPill(b, W.L["Advertise"], "dark", false, false)
+		paintWuberHourAdvertFlash(b, false)
 		return
 	end
 	local plan, why, wait = D.AdvertPlan()
@@ -793,25 +861,23 @@ function D.PaintAdvert(v, online)
 	if ready then
 		-- quiet like its neighbours (round 7: gold is the big button's); a due reminder glows violet
 		local due = dr("AdvertDue") == true
-		b:SetLabel(due and W.L["Advertise!"] or W.L["Advertise"])
-		b:SetStyle(due and "violet" or "dark")
-		b:SetActive(true)
+		paintAdvertPill(b, due and W.L["Advertise!"] or W.L["Advertise"], due and "violet" or "dark", true, false)
 	else
+		local label
 		if why == "wait" then
 			local m = math.max(1, math.ceil((tonumber(wait) or 60) / 60))
-			b:SetLabel(W.Lf("Advert %dm", m))
+			label = W.Lf("Advert %dm", m)
 		elseif why == "combat" then
-			b:SetLabel(W.L["In combat"])
+			label = W.L["In combat"]
 		elseif why == "channel" then
-			b:SetLabel(W.L["No channel"])
+			label = W.L["No channel"]
 		else
-			b:SetLabel(W.L["Advertise"])
+			label = W.L["Advertise"]
 		end
-		b:SetStyle("dark")
 		-- paused for the crew: greyed (disabled), as Open is while closed with the crew short; its tip and a click say why
-		b:SetActive(why ~= "crew")
-		if why ~= "crew" then b.label:SetTextColor(T.RGB("muted")) end
+		paintAdvertPill(b, label, "dark", why ~= "crew", why ~= "crew")
 	end
+	paintWuberHourAdvertFlash(b, dr("WuberHourAdvertDue") == true)
 	if b.wuberAdvertReady ~= ready then
 		b.wuberAdvertReady = ready
 		if not inCombat() and W.UI and type(W.UI.SyncSecure) == "function" then call(W.UI.SyncSecure) end
@@ -1003,8 +1069,478 @@ local function frameShown(f)
 	return f ~= nil and type(f.IsShown) == "function" and call(f.IsShown, f) == true
 end
 
+---------------------------------------------------------------------------
+-- WUBER HOUR 4:15 pop-up card & in-console eligibility (2.9.1)
+---------------------------------------------------------------------------
+
+do
+	local WH_K = { W = 300, PAD = 16, GAP = 8, TOP = 56, BTN_H = 34, LINK_H = 26, MINH = 156, TOP_Y = -120 }
+	local whPop
+	local whPopLive = false
+	local whPopForced = false
+	local whFollowHooked = {}
+
+	local function whPopVisible()
+		return whPop ~= nil and frameShown(whPop)
+	end
+
+	local function frameVisible(f)
+		if type(f) ~= "table" then return false end
+		if type(f.IsVisible) == "function" then return W.Plain(call(f.IsVisible, f)) == true end
+		return frameShown(f)
+	end
+
+	local function whConsoleCardVisible()
+		local con = type(D.ui) == "table" and D.ui.console or nil
+		return type(con) == "table" and frameVisible(con.wuberHourCard) or false
+	end
+
+	-- (2.9.1) the Drive console is on screen (it draws its own 4:15 card there, so the standalone pop-up waits)
+	local function whConsoleOpen()
+		local con = type(D.ui) == "table" and D.ui.console or nil
+		if type(con) ~= "table" then return false end
+		return frameVisible(con.wuberHourCard) or frameVisible(con.scroll)
+	end
+
+	local function whOnTaxi()
+		if type(W.OnTaxi) == "function" and call(W.OnTaxi) == true then return true end
+		local fn = rawget(_G, "UnitOnTaxi")
+		return type(fn) == "function" and W.Plain(call(fn, "player")) == true
+	end
+
+	local function whRideActive()
+		local okK, Kit = pcall(W.Mod, "UI.Kit")
+		if okK and type(Kit) == "table" and type(Kit.rideActive) == "function" and call(Kit.rideActive) == true then
+			return true
+		end
+		local B = W.Booking
+		if type(B) == "table" and type(B.State) == "function" then
+			local bs = call(B.State)
+			if type(bs) == "table" and bs.active then return true end
+		end
+		return false
+	end
+
+	local function whSummonWaiting()
+		local SI = rawget(_G, "C_SummonInfo")
+		if type(SI) == "table" and (N(call(SI.GetSummonConfirmTimeLeft)) or 0) > 0 then return true end
+		local fn = rawget(_G, "GetSummonConfirmTimeLeft")
+		return (N(call(fn)) or 0) > 0
+	end
+
+	local function whSummoning()
+		if type(DR.Busy) == "function" and call(DR.Busy) == true then return true end
+		if type(W.incoming) == "table" and #W.incoming > 0 then return true end
+		return whSummonWaiting()
+	end
+
+	local function whEligible()
+		if RaidMode() or D.Role() == "helper" then return false end
+		if type(DR.Lock) == "function" and call(DR.Lock) then return false end
+		if type(DR.IsCaptain) == "function" and call(DR.IsCaptain) == false then return false end
+		local win = type(W.WuberHourWindow) == "function" and W.WuberHourWindow() or nil
+		if win ~= "pre" and win ~= "active" then return false end
+		local ch = Char()
+		if type(ch) ~= "table" or ch.wuberHourAuto == true then return false end
+		local day = type(W.RealmDay) == "function" and W.RealmDay() or nil
+		if day == nil then return false end
+		if ch.wuberHourJoinDay == day or ch.wuberHourSkipDay == day then return false end
+		return true
+	end
+
+	function D.ShowWuberHourCard()
+		if whPopVisible() then return false end
+		return whEligible()
+	end
+
+	local function hideWhPop()
+		whPopForced = false
+		if not whPop then return end
+		if whPop.sheet and type(whPop.sheet.Close) == "function" then whPop.sheet:Close(true) end
+		whPop:Hide()
+	end
+
+	function D.WuberHourPopShown()
+		return whPopVisible()
+	end
+
+	function D.HideWuberHourPop()
+		whPopLive = false
+		hideWhPop()
+	end
+
+	function D.CanShowWuberHourPop()
+		if not IsWarlock() then return false end
+		if not whEligible() then return false end
+		local ch = Char()
+		local day = type(W.RealmDay) == "function" and W.RealmDay() or nil
+		if type(ch) == "table" and day ~= nil and ch.wuberHourPopDay == day and not whPopLive then return false end
+		return true
+	end
+
+	local function whInterrupt()
+		if inCombat() or (type(W.InCombat) == "function" and call(W.InCombat) == true) then return "combat" end
+		local UI = W.UI
+		if type(UI) == "table" and type(UI.InCinematic) == "function" and call(UI.InCinematic) == true then return "cinematic" end
+		if type(W.InBattleground) == "function" and call(W.InBattleground) == true then return "battleground" end
+		if type(W.InInstance) == "function" and call(W.InInstance) == true then return "instance" end
+		if whOnTaxi() then return "flight" end
+		if whRideActive() then return "ride" end
+		if whSummoning() then return "summoning" end
+		if whConsoleCardVisible() then return "console" end
+		return nil
+	end
+
+	function D.WuberHourPopBlock()
+		if whConsoleOpen() then return "console" end
+		local UI = W.UI
+		if type(UI) == "table" and type(UI.MayOpen) == "function" then
+			local okGate, gate = UI.MayOpen("wuberHour")
+			if gate == "combat" or gate == "cinematic" then return gate end
+			if not okGate then
+				if type(W.InBattleground) == "function" and call(W.InBattleground) == true then return "battleground" end
+				if type(W.InInstance) == "function" and call(W.InInstance) == true then return "instance" end
+				return gate or "other"
+			end
+		elseif inCombat() or (type(W.InCombat) == "function" and call(W.InCombat) == true) then
+			return "combat"
+		end
+		if type(W.InBattleground) == "function" and call(W.InBattleground) == true then return "battleground" end
+		if type(W.InInstance) == "function" and call(W.InInstance) == true then return "instance" end
+		if whOnTaxi() then return "flight" end
+		if whRideActive() then return "ride" end
+		if whSummoning() then return "summoning" end
+		if type(UI) == "table" and type(UI.ToastShowing) == "function" and call(UI.ToastShowing) == true then
+			return "toast"
+		end
+		if type(UI) == "table" and type(UI.OtherCardUp) == "function" and UI.OtherCardUp("WuberHourCard") then
+			return "other"
+		end
+		return nil
+	end
+
+	local function layoutWhPop(c)
+		if not c then return nil end
+		local innerW = WH_K.W - 2 * WH_K.PAD
+		local titleText = W.L["WUBER HOUR at 4:20"]
+		local bodyText = W.L["67s summons for an hour, and riders see you first."]
+		local joinText = W.L["Join today"]
+		local skipText = W.L["Not today"]
+		local everyText = W.L["Every day"]
+
+		c.sheet:SetTitle(titleText)
+		local titleRoom = WH_K.W - 48 - 56
+		local nLines = math.max(1, tonumber((call(c.title.GetNumLines, c.title))) or 1)
+		if type(T.ParaLines) == "function" then
+			nLines = math.max(nLines, tonumber((call(T.ParaLines, titleText, "heading", "bold", titleRoom))) or 1)
+		end
+		local titleH = math.max(18, math.ceil(tonumber((call(c.title.GetStringHeight, c.title))) or 18))
+		local top = math.max(WH_K.TOP, 17 + math.max(titleH, nLines * 22) + 12)
+
+		c.text:SetPara(bodyText)
+		local texth = tonumber(c.text.paraH) or tonumber((call(c.text.GetHeight, c.text))) or 18
+
+		local jNeed = math.ceil((tonumber((call(T.TextWidth, c.joinBtn.label, joinText))) or 70) + WH_K.BTN_H + 8)
+		local sNeed = math.ceil((tonumber((call(T.TextWidth, c.skipBtn.label, skipText))) or 70) + WH_K.BTN_H + 8)
+		local sideBySide = (jNeed + WH_K.GAP + sNeed) <= innerW
+		local btnBlockH
+		if sideBySide then
+			local halfW = math.floor((innerW - WH_K.GAP) / 2)
+			local jw = math.max(halfW, jNeed)
+			local sw = math.max(halfW, sNeed)
+			if jw + WH_K.GAP + sw > innerW then
+				jw = jNeed
+				sw = innerW - WH_K.GAP - jw
+			end
+			c.joinBtn:SetSize(jw, WH_K.BTN_H)
+			c.skipBtn:SetSize(sw, WH_K.BTN_H)
+			btnBlockH = WH_K.BTN_H
+		else
+			c.joinBtn:SetSize(innerW, WH_K.BTN_H)
+			c.skipBtn:SetSize(innerW, WH_K.BTN_H)
+			btnBlockH = WH_K.BTN_H * 2 + WH_K.GAP
+		end
+		c.joinBtn:SetLabel(joinText)
+		c.skipBtn:SetLabel(skipText)
+
+		local eNeed = math.ceil((tonumber((call(T.TextWidth, c.everyDayBtn.label, everyText))) or 60) + WH_K.LINK_H + 16)
+		local ew = math.max(110, math.min(innerW, eNeed))
+		c.everyDayBtn:SetSize(ew, WH_K.LINK_H)
+		c.everyDayBtn:SetLabel(everyText)
+
+		local foot = 14 + btnBlockH + 8 + WH_K.LINK_H + 10
+		local h = math.max(WH_K.MINH, top + texth + foot)
+		c:SetSize(WH_K.W, h)
+		c.sheet:SetSize(WH_K.W, h)
+		c.sheet.card:SetSize(WH_K.W, h)
+		c.sheet:ClearAllPoints()
+		c.sheet:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+		c.sheet.card.topPad = top
+		c.sheet.body:ClearAllPoints()
+		c.sheet.body:SetPoint("TOPLEFT", c.sheet.card, "TOPLEFT", 0, -top)
+		c.sheet.body:SetPoint("BOTTOMRIGHT", c.sheet.card, "BOTTOMRIGHT", 0, foot)
+		c.text:ClearAllPoints()
+		c.text:SetPoint("TOPLEFT", c.sheet.body, "TOPLEFT", WH_K.PAD, 0)
+		c.everyDayBtn:ClearAllPoints()
+		c.everyDayBtn:SetPoint("BOTTOM", c.sheet.card, "BOTTOM", 0, 10)
+		if sideBySide then
+			c.joinBtn:ClearAllPoints()
+			c.joinBtn:SetPoint("BOTTOMLEFT", c.sheet.card, "BOTTOMLEFT", WH_K.PAD, 10 + WH_K.LINK_H + 8)
+			c.skipBtn:ClearAllPoints()
+			c.skipBtn:SetPoint("BOTTOMRIGHT", c.sheet.card, "BOTTOMRIGHT", -WH_K.PAD, 10 + WH_K.LINK_H + 8)
+		else
+			c.skipBtn:ClearAllPoints()
+			c.skipBtn:SetPoint("BOTTOMLEFT", c.sheet.card, "BOTTOMLEFT", WH_K.PAD, 10 + WH_K.LINK_H + 8)
+			c.joinBtn:ClearAllPoints()
+			c.joinBtn:SetPoint("BOTTOMLEFT", c.skipBtn, "TOPLEFT", 0, WH_K.GAP)
+		end
+		return WH_K.W, h
+	end
+
+	local function placeWhPop(c)
+		local w, h = layoutWhPop(c)
+		local okWN, WN = pcall(W.Mod, "UI.WhatsNew")
+		if okWN and type(WN) == "table" and type(WN.PlaceBeside) == "function" then
+			return WN.PlaceBeside(c, w, h, WH_K.TOP_Y)
+		end
+		c:ClearAllPoints()
+		c:SetPoint("TOP", UIParent, "TOP", 0, WH_K.TOP_Y)
+		return true
+	end
+
+	local function hookWhFollow()
+		local okK, Kit = pcall(W.Mod, "UI.Kit")
+		local ui = okK and type(Kit) == "table" and Kit.ui or nil
+		if type(ui) ~= "table" then return end
+		local function again()
+			if whPopVisible() then
+				W.Safe("wuberHourPop", function()
+					if not placeWhPop(whPop) and not whPopForced then hideWhPop() end
+				end)
+			end
+		end
+		local ph = type(ui.phone) == "table" and ui.phone or {}
+		local list = { ui.top, ui.phone, ph.status, ph.island }
+		for i = 1, 4 do
+			local f = list[i]
+			if type(f) == "table" and not whFollowHooked[f] and type(f.HookScript) == "function" then
+				whFollowHooked[f] = true
+				call(f.HookScript, f, "OnDragStop", again)
+			end
+		end
+		local win = ui.win
+		if type(win) == "table" and not whFollowHooked[win] and type(win.HookScript) == "function" then
+			whFollowHooked[win] = true
+			call(win.HookScript, win, "OnSizeChanged", again)
+			call(win.HookScript, win, "OnShow", function()
+				hookWhFollow()
+				again()
+			end)
+		end
+	end
+
+	local function finishWhPop(fn)
+		if not whPopVisible() then return end
+		whPopLive = false
+		hideWhPop()
+		if type(fn) == "function" then call(fn) end
+		if D.ui and type(D.Refresh) == "function" then D.Refresh(true) end
+	end
+
+	local function onWhJoin()
+		finishWhPop(function() dr("WuberHourJoinToday") end)
+	end
+
+	local function onWhSkip()
+		finishWhPop(function() dr("WuberHourSkipToday") end)
+	end
+
+	local function onWhEveryDay()
+		finishWhPop(function() dr("WuberHourSetAuto", true) end)
+	end
+
+	local function buildWhPop()
+		if whPop then return whPop end
+		local c = CreateFrame("Frame", "WuberHourCard", UIParent)
+		c:SetFrameStrata("FULLSCREEN_DIALOG")
+		c:SetSize(WH_K.W, WH_K.MINH)
+		c:SetClampedToScreen(true)
+		local sc = T.SheetCard(c, WH_K.W, WH_K.MINH, "")
+		sc:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+		c.sheet = sc
+		-- Wuber-branded rounded gold edge (matches T.SheetCard radius 14) and untouched Wuber crest logo
+		local edge = T.Rounded(sc.card, "gold", 14, "BACKGROUND", 1)
+		for _, t in pairs(edge.parts) do t:SetTexture(T.MEDIA .. "rounded_edge") end
+		sc.card.edge = edge
+		c.edge = edge
+		local topLayer = sc.card.top or sc.card
+		local logo = type(T.Tex) == "function" and T.Tex(topLayer, "crest", "ARTWORK", 1) or topLayer:CreateTexture(nil, "ARTWORK", nil, 1)
+		if logo then
+			if type(T.Tex) ~= "function" and logo.SetTexture then
+				pcall(logo.SetTexture, logo, (T.MEDIA or "Interface\\AddOns\\Wuber\\Media\\") .. "crest")
+			end
+			logo:SetSize(24, 24)
+			logo:SetPoint("TOPLEFT", sc.card, "TOPLEFT", WH_K.PAD, -14)
+		end
+		c.logo = logo
+		sc.title:ClearAllPoints()
+		sc.title:SetPoint("TOPLEFT", sc.card, "TOPLEFT", 48, -17)
+		sc.title:SetPoint("RIGHT", sc.card, "RIGHT", -56, 0)
+		sc.title:SetWordWrap(true)
+		c.title, c.close = sc.title, sc.close
+		c.text = T.Para(sc.body, "sub", "white", WH_K.W - 2 * WH_K.PAD)
+		c.joinBtn = T.Pill(topLayer, W.L["Join today"], "primary", 130, WH_K.BTN_H)
+		c.skipBtn = T.Pill(topLayer, W.L["Not today"], "dark", 130, WH_K.BTN_H)
+		c.everyDayBtn = T.Pill(topLayer, W.L["Every day"], "ghost", 140, WH_K.LINK_H)
+		T.Tip(c.joinBtn, W.L["Join today"], W.L["67s summons for an hour, and riders see you first."])
+		T.Tip(c.skipBtn, W.L["Not today"], W.L["Not today"])
+		T.Tip(c.everyDayBtn, W.L["Every day"], W.L["Every day"])
+		safeScript(c.joinBtn, "OnClick", onWhJoin)
+		safeScript(c.skipBtn, "OnClick", onWhSkip)
+		safeScript(c.everyDayBtn, "OnClick", onWhEveryDay)
+		T.Press(c.close)
+		safeScript(c.close, "OnClick", onWhSkip)
+		T.Tip(c.close, W.L["Close"], W.L["Not today"])
+		sc:HookScript("OnHide", function() c:Hide() end)
+		c:Hide()
+		whPop = c
+		return c
+	end
+
+	function D.WuberHourPopCard()
+		return whPop or buildWhPop()
+	end
+
+	function D.ShowWuberHourPop(force)
+		local c = buildWhPop()
+		if not placeWhPop(c) then
+			if not force then
+				hideWhPop()
+				return false
+			end
+			c:ClearAllPoints()
+			c:SetPoint("TOP", UIParent, "TOP", 0, WH_K.TOP_Y)
+		end
+		whPopForced = force == true
+		if not force then
+			whPopLive = true
+			local ch = Char()
+			local day = type(W.RealmDay) == "function" and W.RealmDay() or nil
+			if type(ch) == "table" and day ~= nil then ch.wuberHourPopDay = day end
+		end
+		hookWhFollow()
+		if not c:IsShown() then
+			c.sheet:Open()
+			c:Show()
+		end
+		if whConsoleCardVisible() and D.ui and type(D.Refresh) == "function" then D.Refresh(true) end
+		if type(W.After) == "function" then
+			W.After(0, function()
+				if whPopVisible() then W.Safe("wuberHourPop", placeWhPop, whPop) end
+			end)
+		end
+		return true
+	end
+
+	function D.CheckWuberHourPop()
+		if not D.CanShowWuberHourPop() then
+			whPopLive = false
+			if whPopVisible() and not whPopForced then
+				hideWhPop()
+				if D.ui and type(D.Refresh) == "function" then D.Refresh(true) end
+			end
+			return false
+		end
+		if whPopVisible() then
+			if not whPopForced and (whInterrupt() or not placeWhPop(whPop)) then
+				hideWhPop()
+				return false
+			end
+			return true
+		end
+		if D.WuberHourPopBlock() then
+			return false
+		end
+		return D.ShowWuberHourPop(false)
+	end
+
+	local function whGameHid()
+		if whPopVisible() and not whPopForced then
+			hideWhPop()
+		end
+	end
+
+	local function whWakeIfDue()
+		if not whPopVisible() and type(D.CanShowWuberHourPop) == "function" and D.CanShowWuberHourPop()
+			and type(D.CheckWuberHourPop) == "function" then
+			D.CheckWuberHourPop()
+		end
+	end
+
+	W.On("PLAYER_REGEN_DISABLED", whGameHid)
+	W.On("PLAYER_REGEN_ENABLED", whWakeIfDue)
+	W.Listen("MAYOPEN_CLOSED", function(reason)
+		if reason == "cinematic" or reason == "combat" then whGameHid() end
+	end)
+	W.On("PLAYER_CONTROL_LOST", function()
+		if whOnTaxi() then whGameHid() end
+	end)
+	W.On("ZONE_CHANGED_NEW_AREA", function()
+		if (type(W.InInstance) == "function" and call(W.InInstance) == true)
+			or (type(W.InBattleground) == "function" and call(W.InBattleground) == true) then
+			whGameHid()
+		else
+			whWakeIfDue()
+		end
+	end)
+	W.On("PLAYER_ENTERING_WORLD", function()
+		if whPopVisible() and not whPopForced and (not D.CanShowWuberHourPop() or whInterrupt()) then
+			whGameHid()
+		else
+			whWakeIfDue()
+		end
+	end)
+	W.Listen("RIDE", function()
+		if whPopVisible() and whRideActive() then
+			whGameHid()
+		elseif not whRideActive() then
+			whWakeIfDue()
+		end
+	end)
+	W.Listen("DRIVE", function()
+		if whPopVisible() and not whPopForced then
+			if not D.CanShowWuberHourPop() then
+				whPopLive = false
+				hideWhPop()
+			elseif whSummoning() then
+				whGameHid()
+			end
+		else
+			whWakeIfDue()
+		end
+	end)
+	W.Listen("DRIVE_MODE", function()
+		if whPopVisible() and not whPopForced and not D.CanShowWuberHourPop() then
+			whPopLive = false
+			hideWhPop()
+		else
+			whWakeIfDue()
+		end
+	end)
+	W.Listen("SETTINGS", function(key)
+		if key == "wuberHourAuto" or key == "drive" then
+			if whPopVisible() and not whPopForced and not D.CanShowWuberHourPop() then
+				whPopLive = false
+				hideWhPop()
+			else
+				whWakeIfDue()
+			end
+		end
+	end)
+end
+
 function D.ConsoleHasCard(v, t)
-	if frameShown(v.raidCard) or frameShown(v.tenMore) or frameShown(v.ready)
+	if frameShown(v.raidCard) or frameShown(v.wuberHourCard) or frameShown(v.tenMore) or frameShown(v.ready)
 		or frameShown(v.owing) or frameShown(v.leftEarly) then
 		return true
 	end
@@ -1028,6 +1564,7 @@ W.Listen("DRIVE_LOG", function()
 end)
 
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
+Mod.CARD_GAP = CARD_GAP
 Mod.Char = Char
 Mod.Crew = Crew
 Mod.Dest = Dest
@@ -1042,12 +1579,15 @@ Mod.N = N
 Mod.PAD = PAD
 Mod.PILL_H = PILL_H
 Mod.Price = Price
+Mod.LivePrice = LivePrice
 Mod.Provider = Provider
 Mod.QROW_GAP = QROW_GAP
 Mod.QROW_H = QROW_H
 Mod.Queue = Queue
 Mod.ROW_GAP = ROW_GAP
+Mod.ROW_GAP_V = ROW_GAP_V
 Mod.ROW_H = ROW_H
+Mod.ROW_IN = ROW_IN
 Mod.RaidMode = RaidMode
 Mod.RidersHere = RidersHere
 Mod.S = S
@@ -1058,6 +1598,7 @@ Mod.TOP_FIXED = TOP_FIXED
 Mod.advertOn = advertOn
 Mod.call = call
 Mod.dr = dr
+Mod.drawEpoch = 0
 Mod.inCombat = inCombat
 Mod.money = money
 Mod.now = now

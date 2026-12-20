@@ -633,6 +633,7 @@ function DR.GuildHouseRide(c, buyer)
 	if DR.Opt("guildHouse") ~= true or c.gifted then return false end
 	if not (type(W.InMyGuild) == "function" and W.InMyGuild(buyer or c.name) == true) then return false end
 	c.guildHouse, c.gifted, c.price = true, true, 0
+	c.wuberHour, c.agreedPrice = nil, nil
 	c.short, c.shortTold = nil, nil
 	if W.InGroup() then call("SendState", c) end -- the crew windows bill this ride as a gift too
 	call("Changed")
