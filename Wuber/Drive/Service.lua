@@ -846,7 +846,7 @@ local TURNS_VERSION = "2.9.1"
 local function turnsShared()
 	for key, peer in pairs(DR.peers) do
 		if key ~= myKey() and DR.units[key] and DR.TrustKey(key) and peerIsLock(key) and DR.SummonerHasApp(key) then
-			local v = str(peer.version)
+			local v = str(peer.version or peer.ver)
 			if not (v and v:find("^%d") and (v == W.VERSION or (W.VerAtLeast and W.VerAtLeast(v, TURNS_VERSION)))) then return false end
 		end
 	end

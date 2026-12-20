@@ -410,7 +410,7 @@ local function placeOverlay(b, pill)
 		b.sig = sig
 		b.movedAt = now()
 	end
-	if b.movedAt and now() - b.movedAt < SETTLE then settleLater() end
+	if (b.movedAt and now() - b.movedAt < SETTLE) or (b == secure.request and now() < (N(ui.animUntil) or 0)) then settleLater() end
 	b.pill = pill
 	if not b:IsShown() then b:Show() end
 end
@@ -923,7 +923,7 @@ local function clickBlocker(b, pill)
 	end
 	if not over then return nil end
 	local top = foci[1]
-	if top == b or isDescendant(top, b) then return nil end
+	if top == b or isDescendant(top, b) or top == UIParent or top == WorldFrame then return nil end
 	return top
 end
 

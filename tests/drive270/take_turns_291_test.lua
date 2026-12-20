@@ -144,6 +144,7 @@ test("2.9.1 take turns: a crew Warlock on 2.9.0 keeps the captain first on every
 	eq(ana.W.Drive.TurnsByShards(), false, "but an older crew window: no sort by shards")
 	eq(next_(ana), key(ANA), "captain's window: Ana first")
 	eq(next_(bea), key(ANA), "Bea's 2.9.0 window: Ana first too")
+	eq((ana.W.Drive.MayCast()), true, "captain MayCast() is true (no deadlock)")
 	-- the same crew on 2.9.1 sorts by shards
 	ana.W.Drive.peers[key(BEA)].version = "2.9.1"
 	eq(ana.W.Drive.TurnsByShards(), true)
