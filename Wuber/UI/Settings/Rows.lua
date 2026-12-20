@@ -1170,6 +1170,9 @@ local function buildDriving(drive, dy)
 			end })
 	dy = optToggle(drive, dy, "takeNextRider", W.L["Take the next rider while one is on the way"],
 		W.L["Off: one rider at a time. On: up to 2 more riders can book while one is on the way."], "")
+	-- (2.9.1) Take turns: the crew's Warlocks summon by Soul Shards (Drive.Service's DR.TakesTurns; shared with the crew)
+	dy = optToggle(drive, dy, "takeTurns", W.L["Take turns"],
+		W.L["Off: the main Warlock summons until out of Soul Shards. On: the Warlock with the most Soul Shards summons next."], "")
 	dy = optToggle(drive, dy, "autoReply", W.L["Whisper back to public requests"], W.L["Advanced: one whisper, then they whisper you."],
 		W.L["Whispers once to a clear public request for your place. Once an hour per person; never in combat, a raid, an instance or a ride."])
 	st.notes = st.notes or {}
