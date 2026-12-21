@@ -5087,6 +5087,9 @@ L["Wuber Eats invites your buyer on Accept, and 11 new top driver ranks climb fr
 L["GLOW UP now shows only while open as a driver, with a crisp star crown on other players, plus cleaner battleground alerts."] = "GLOW UP ne s'affiche plus qu'en service, avec une couronne d'étoiles nette sur les autres joueurs, et des alertes propres en champ de bataille."
 L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar icons, and Reset my earnings."] = "Les conducteurs profitent de Lieux en ce moment, d'annonces exactes sur place, d'icônes Passer et Offrir, et de Réinitialiser mes gains."
 
+L["What's new in Wuber 2.9.3"] = "Nouveautés de Wuber 2.9.3"
+L["A behind-the-scenes update so new versions of Wuber can reach you faster."] = "Une mise à jour en coulisses pour que les nouvelles versions de Wuber vous arrivent plus vite."
+L["Nothing changes in how you ride or drive, and the next update is already on its way."] = "Rien ne change dans votre façon de voyager ou de conduire, et la prochaine mise à jour arrive déjà."
 L["Find drivers even when channels are busy"] = "Trouvez des chauffeurs même quand les canaux sont chargés"
 L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] = "Wuber Helper est une application Windows gratuite qui garde la liste des chauffeurs à jour sur chaque couche."
 
