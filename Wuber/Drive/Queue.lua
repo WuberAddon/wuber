@@ -693,6 +693,11 @@ local function onWhisper(text, sender)
 			end
 			return
 		end
+		if c and c.state == "done" and (why == "thanks about the past" or (c.paidAt and W.Now() - c.paidAt < 300)) then
+			c.msg = text
+			DR.Changed()
+			return
+		end
 		local l = DR.Lead(sender, text, "whisper")
 		if l and dealNow and not l.agreed and l.state == "lead" then
 			l.price = rideFare(l)
