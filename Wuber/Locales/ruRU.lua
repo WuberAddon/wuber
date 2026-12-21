@@ -4178,6 +4178,7 @@ L["no driver yet"] = "водителя пока нет"
 L["Somewhere else"] = "Другое место"
 L["search"] = "поиск"
 L["Summon me"] = "Призвать меня"
+L["Summon me to %s"] = "Призвать меня в %s"
 L["to %s · %s"] = "в %s · %s"
 L["up to %s"] = "до %s"
 L["Wuber picks the best open driver."] = "Wuber выберет лучшего свободного водителя."
@@ -4270,6 +4271,7 @@ L["Best shift: %s on %s"] = "Лучшая смена: %s (%s)"
 L["Gold earned: %s"] = "Заработано золота: %s"
 
 L["Next stop %s? %s summons there · %s."] = "Дальше %s? %s призовёт туда · %s."
+L["Next stop %s? %s · %s · %s"] = "Дальше %s? %s · %s · %s"
 
 -- [17f] TODO: translate
 L["Shift-click: copy the name."] = "Shift+клик: скопировать имя."

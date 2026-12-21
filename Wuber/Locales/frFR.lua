@@ -4089,6 +4089,7 @@ L["no driver yet"] = "aucun chauffeur encore"
 L["Somewhere else"] = "Ailleurs"
 L["search"] = "chercher"
 L["Summon me"] = "Invoquez-moi"
+L["Summon me to %s"] = "Invoquez-moi à %s"
 L["to %s · %s"] = "vers %s · %s"
 L["up to %s"] = "jusqu'à %s"
 L["Wuber picks the best open driver."] = "Wuber choisit le meilleur chauffeur ouvert."
@@ -4179,6 +4180,7 @@ L["Best shift: %s on %s"] = "Meilleur service : %s le %s"
 L["Gold earned: %s"] = "Or gagné : %s"
 
 L["Next stop %s? %s summons there · %s."] = "Prochaine étape %s ? %s y invoque · %s."
+L["Next stop %s? %s · %s · %s"] = "Prochaine étape %s ? %s · %s · %s"
 
 -- [17f] TODO: translate
 L["Shift-click: copy the name."] = "Maj+clic : copier le nom."

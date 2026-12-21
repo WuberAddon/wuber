@@ -4089,6 +4089,7 @@ L["no driver yet"] = "暂无司机"
 L["Somewhere else"] = "其他地方"
 L["search"] = "搜索"
 L["Summon me"] = "召唤我"
+L["Summon me to %s"] = "召唤我去%s"
 L["to %s · %s"] = "至 %s · %s"
 L["up to %s"] = "最高 %s"
 L["Wuber picks the best open driver."] = "Wuber 会为你挑选最佳开放司机。"
@@ -4179,6 +4180,7 @@ L["Best shift: %s on %s"] = "最佳班次：%s（%s）"
 L["Gold earned: %s"] = "已赚金币：%s"
 
 L["Next stop %s? %s summons there · %s."] = "下一站去%s？%s可召唤过去 · %s。"
+L["Next stop %s? %s · %s · %s"] = "下一站%s？%s · %s · %s"
 
 -- [17f] TODO: translate
 L["Shift-click: copy the name."] = "Shift+点击：复制名字。"

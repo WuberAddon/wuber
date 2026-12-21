@@ -55,7 +55,23 @@ local function makePolestarPrepare(cfg)
 	return prepare, calls
 end
 
-local function addOpenDriver(r, key, name, dest, price)
+-- every driver here is heard again and the rider is told, as a beacon does
+local function hear(r)
+	for _, d in pairs(r.W.drivers) do d.heard = r.env.GetTime() end
+	r.W.Fire("DRIVERS")
+end
+
+-- seconds pass; each driver is heard every half minute so none expires
+local function pass(w, r, secs)
+	while secs > 0 do
+		local s = math.min(30, secs)
+		w:advance(s)
+		hear(r)
+		secs = secs - s
+	end
+end
+
+local function addOpenDriver(r, key, name, dest, price, avgSummon)
 	local W = r.W
 	W.drivers = W.drivers or {}
 	W.drivers[key] = {
@@ -64,6 +80,7 @@ local function addOpenDriver(r, key, name, dest, price)
 		key = key,
 		dest = dest,
 		price = price or 5000,
+		avgSummon = avgSummon,
 		state = "open",
 		team = 3,
 		service = name .. "'s Rides",
@@ -112,7 +129,7 @@ test("ui.bird.next_stop: Polestar STEP_CHANGED shows card once for far target, w
 	local c = Bd.NextStopCard()
 	ok(c and H.visible(c), "Next stop card shows after Polestar STEP_CHANGED")
 	eq(W.UI.IsShown(), false, "Wuber window stays closed")
-	eq(c.text.wuberText, "Next stop Gadgetzan? Mia summons there · 50s.", "card text matches spec")
+	eq(c.text.wuberText, "Next stop Gadgetzan? Mia · 50s · ~30s", "card text includes place, price and wait")
 	eq(c.summon.label:GetText(), "Summon me", "Summon me button text")
 	eq(c.notNow.label:GetText(), "Not now", "Not now button text")
 	eq((c.text.wuberText or ""):find("Polestar", 1, true), nil, "card never names Polestar")
@@ -139,8 +156,9 @@ test("ui.bird.next_stop: Polestar STEP_CHANGED shows card once for far target, w
 	T.clean(w)
 end)
 
-test("ui.bird.next_stop: Not now hides card and suppresses same place for session", function()
+test("ui.bird.next_stop: Not now hides card, suppresses same place for session, and starts 15-min global quiet cooldown", function()
 	local w, r, W, Bd, state, calls = setupPolestar()
+	addOpenDriver(r, "bob runner", "Bob Runner", "Booty Bay", 5000)
 	state.target = { map = 1446, x = 0.515, y = 0.285, next = {} }
 	calls.onFns[1]()
 	w:advance(0.1)
@@ -151,7 +169,24 @@ test("ui.bird.next_stop: Not now hides card and suppresses same place for sessio
 	w:advance(0.5)
 	ok(not H.visible(c), "Not now hides card")
 
-	w:advance(310)
+	-- After 5 min (normal cooldown) a DIFFERENT destination is still blocked by the 15-min Not now quiet cooldown
+	pass(w, r, 310)
+	state.target = { map = 1434, x = 0.270, y = 0.770, next = {} }
+	calls.onFns[1]()
+	w:advance(0.1)
+	ok(not H.visible(c), "different destination blocked during 15-min Not now quiet cooldown")
+
+	-- After 15 min total, the different destination may show
+	pass(w, r, 600)
+	state.target = { map = 1434, x = 0.270, y = 0.770, next = {} }
+	calls.onFns[1]()
+	w:advance(0.1)
+	ok(H.visible(c), "different destination shows after 15-min quiet cooldown ends")
+	Bd.HideNextStop(true)
+
+	-- Same dismissed place never comes back even after 20+ minutes
+	pass(w, r, 1200)
+	state.target = { map = 1446, x = 0.515, y = 0.285, next = {} }
 	calls.onFns[1]()
 	w:advance(0.1)
 	ok(not H.visible(c), "same place after Not now gives no card this session")
@@ -378,22 +413,21 @@ test("ui.bird.next_stop: source with no signal shows card after next ForYou rebu
 	T.clean(w)
 end)
 
-test("ui.bird.next_stop: clicking real WuberRequestButton with window closed starts booking once, hides card, opens Finding; fight hides card cleanly", function()
+test("ui.bird.next_stop: clicking Summon me opens normal booking screen without booking or sending anything; fight hides card cleanly", function()
 	local w, r, W, Bd, state, calls = setupPolestar({ driver = false })
+	W.freshInstall = false
+	W.db.coach = true
 	local drv1 = T.driver(w, "Mia Runner", { spot = "Gadgetzan", netOnly = true })
 	T.goOnline(drv1, { price = 5000 })
 	T.settle(w)
 
-	local origStart = W.Booking.Start
 	local startCalls = 0
-	local startPlace = nil
-	local startRet, startWhy
-	W.Booking.Start = function(place, maxC)
+	local origStart = W.Booking.Start
+	W.Booking.Start = function(...)
 		startCalls = startCalls + 1
-		startPlace = place
-		startRet, startWhy = origStart(place, maxC)
-		return startRet, startWhy
+		return origStart(...)
 	end
+	local sentBefore = #w.addonLog
 
 	state.target = { map = 1446, x = 0.515, y = 0.285, next = {} }
 	calls.onFns[1]()
@@ -402,16 +436,24 @@ test("ui.bird.next_stop: clicking real WuberRequestButton with window closed sta
 	local c = Bd.NextStopCard()
 	ok(c and H.visible(c), "card visible before click")
 	eq(W.UI.IsShown(), false, "Wuber window closed before click")
+	ok(not (W.UI.state.armedPlace and W.UI.state.armedPlace.button == c.summon), "UI.ArmPlaceRequest is NOT armed on pop-up button")
 
-	-- Click the REAL named secure button WuberRequestButton
-	clickGlobal(r, "WuberRequestButton")
-	eq(startCalls, 1, "W.Booking.Start called once")
-	eq(startPlace, "Gadgetzan", "booking started for Gadgetzan")
-	ok(startRet ~= nil, "W.Booking.Start succeeded (why=" .. tostring(startWhy) .. ")")
-	eq(W.Booking.State().active, true, "booking is active")
+	r:clickOn(c.summon)
+	w:advance(0.2)
+	if W.UI.state.splashing and W.UI.EndSplash then W.UI.EndSplash() end
+	W.UI.RefreshNow()
+	eq(startCalls, 0, "W.Booking.Start NOT called automatically")
+	eq(W.Booking.State().active, false, "booking is NOT active after clicking Summon me on pop-up")
+	eq(#w.addonLog, sentBefore, "zero addon messages sent automatically")
 	ok(not H.visible(c), "Next stop card hides after click")
 	eq(W.UI.IsShown(), true, "Wuber window opens after click")
-	eq(W.UI.state.screen, "finding", "Wuber window opens on Finding screen")
+	eq(W.UI.state.screen, "confirm", "Wuber window opens on booking/confirm screen")
+	eq(W.UI.state.placeName, "Gadgetzan", "booking screen targets Gadgetzan")
+
+	-- Confirming via the real secure WuberRequestButton starts the booking
+	clickGlobal(r, "WuberRequestButton")
+	eq(startCalls, 1, "W.Booking.Start called once after clicking real WuberRequestButton")
+	eq(W.Booking.State().active, true, "booking is active after confirming")
 
 	-- Reset and test combat starting while the card is up
 	W.Booking.Cancel()
@@ -458,21 +500,7 @@ local function cardUp(Bd)
 	return (c and H.visible(c)) and true or false
 end
 
--- every driver here is heard again and the rider is told, as a beacon does
-local function hear(r)
-	for _, d in pairs(r.W.drivers) do d.heard = r.env.GetTime() end
-	r.W.Fire("DRIVERS")
-end
-
--- seconds pass; each driver is heard every half minute so none expires
-local function pass(w, r, secs)
-	while secs > 0 do
-		local s = math.min(30, secs)
-		w:advance(s)
-		hear(r)
-		secs = secs - s
-	end
-end
+-- (pass and hear helpers defined above)
 
 local function stepTo(w, state, calls, target)
 	w:advance(2.1) -- past the heading layer's 2 s read gap
@@ -552,7 +580,7 @@ test("ui.bird.next_stop: a fight, a cinematic and the 5 minutes' gap only put th
 	T.clean(w2)
 end)
 
-test("ui.bird.next_stop: the same place again only for a new step there and 20 minutes after it last showed", function()
+test("ui.bird.next_stop: each destination shows at most once per session even after 20 minutes and a new step", function()
 	local w, r, W, Bd, state, calls = setupPolestar()
 	stepTo(w, state, calls, GADG)
 	eq(cardUp(Bd), true, "first step in Gadgetzan")
@@ -561,14 +589,12 @@ test("ui.bird.next_stop: the same place again only for a new step there and 20 m
 	stepTo(w, state, calls, EVERLOOK)
 	pass(w, r, 60)
 	stepTo(w, state, calls, GADG)
-	pass(w, r, 600)
-	eq(cardUp(Bd), false, "a new step there, but not yet 20 minutes")
-	pass(w, r, 240)
-	eq(cardUp(Bd), true, "20 minutes are over and the new step is still on")
+	pass(w, r, 1300)
+	eq(cardUp(Bd), false, "same destination never shows twice in the same session")
 	T.clean(w)
 end)
 
-test("ui.bird.next_stop: Not now keeps a place quiet for the session; a card that ran out twice does too", function()
+test("ui.bird.next_stop: Not now keeps a place quiet for the session; a card that ran out also keeps that place quiet for the session", function()
 	local w, r, W, Bd, state, calls = setupPolestar()
 	stepTo(w, state, calls, GADG)
 	r:clickOn(Bd.NextStopCard().notNow)
@@ -580,14 +606,15 @@ test("ui.bird.next_stop: Not now keeps a place quiet for the session; a card tha
 	T.clean(w)
 
 	local w2, r2, W2, Bd2, state2, calls2 = setupPolestar()
-	for i = 1, 3 do
-		stepTo(w2, state2, calls2, GADG)
-		eq(cardUp(Bd2), i < 3, "visit " .. i)
-		pass(w2, r2, 70)
-		eq(cardUp(Bd2), false, "visit " .. i .. " ran out")
-		stepTo(w2, state2, calls2, EVERLOOK)
-		pass(w2, r2, 1300)
-	end
+	stepTo(w2, state2, calls2, GADG)
+	eq(cardUp(Bd2), true, "visit 1 shows")
+	pass(w2, r2, 70)
+	eq(cardUp(Bd2), false, "visit 1 ran out")
+	stepTo(w2, state2, calls2, EVERLOOK)
+	pass(w2, r2, 1300)
+	stepTo(w2, state2, calls2, GADG)
+	pass(w2, r2, 60)
+	eq(cardUp(Bd2), false, "visit 2 never repeats the same destination in the same session")
 	T.clean(w2)
 end)
 
@@ -690,22 +717,25 @@ test("ui.bird.next_stop setting: switching it off takes a card on screen away; s
 	T.clean(w2)
 end)
 
-test("ui.bird.next_stop setting: the \"Next stop\" row on Ride home follows Suggestions, not this switch", function()
+test("ui.bird.next_stop setting: the single Ride home Summon me row obeys both Suggestions and Next stop rides", function()
 	local w, r, W, Bd, state = setupPolestar()
 	state.target = GADG
 	local function rowShown()
 		W.ForYouInvalidate()
 		W.UI.Refresh(true)
 		w:advance(0.5)
-		return #r:findText("^Next stop · ") > 0
+		return #r:findText("^Summon me to ") > 0
 	end
 	W.db.nextStop = false
 	W.UI.Toggle(true)
 	w:advance(11)
-	eq(rowShown(), true, "Suggestions on, the card's switch off: the row is there")
+	eq(rowShown(), false, "nextStop off: Ride home Summon me row is hidden")
 	W.db.nextStop, W.db.suggestions = true, false
 	W.Fire("SETTINGS", "suggestions")
-	eq(rowShown(), false, "Suggestions off, the card's switch on: no row")
+	eq(rowShown(), false, "Suggestions off: Ride home Summon me row is hidden")
+	W.db.nextStop, W.db.suggestions = true, true
+	W.Fire("SETTINGS", "suggestions")
+	eq(rowShown(), true, "both on with open driver: single Summon me to Gadgetzan row shows")
 	T.clean(w)
 end)
 
@@ -821,7 +851,7 @@ test("ui.bird.next_stop hour: a normal levelling hour shows the card a few times
 	local line = table.concat(said, ", ")
 	for _, s in ipairs(said) do
 		local n = tonumber(s:match("=(%d+)"))
-		eq(n, 4, "4 cards in the hour: " .. line)
+		eq(n, 2, "2 cards in the hour (once per destination): " .. line)
 	end
 end)
 
@@ -894,4 +924,249 @@ test("ui.bird.next_stop: opening the window on the page it was on takes the card
 	ok(not W.UI.IsShown(), "the window is closed")
 	ok(not cardUp(Bd), "closing it at once brings no second card inside the gap")
 	T.clean(w)
+end)
+
+---------------------------------------------------------------------------
+-- Additional never-annoying rules, Daylight UI repaint, wait estimate, guides, and clean Ride home
+---------------------------------------------------------------------------
+
+test("ui.bird.next_stop: driver wait estimate from UI.SummonWait(d) shows on the pop-up", function()
+	local w, r, W, Bd, state, calls = setupPolestar({ driver = false })
+	addOpenDriver(r, "mia runner", "Mia Runner", "Gadgetzan", 7500, 45)
+	stepTo(w, state, calls, GADG)
+	local c = Bd.NextStopCard()
+	ok(c and H.visible(c), "card shown")
+	eq(c.text.wuberText, "Next stop Gadgetzan? Mia · 75s · ~45s", "shows driver avgSummon wait")
+	T.clean(w)
+
+	local w2, r2, W2, Bd2, state2, calls2 = setupPolestar({ driver = false })
+	addOpenDriver(r2, "mia runner", "Mia Runner", "Gadgetzan", 10000, 120)
+	stepTo(w2, state2, calls2, GADG)
+	local c2 = Bd2.NextStopCard()
+	ok(c2 and H.visible(c2), "card shown for 2-min wait")
+	eq(c2.text.wuberText, "Next stop Gadgetzan? Mia · 1g · ~2m", "formats >= 60s wait in minutes")
+	T.clean(w2)
+end)
+
+test("ui.bird.next_stop: never in battleground/arena/scenario, never while riding, never while driving, never during summon/raid summon", function()
+	-- Battleground, arena, scenario via IsInInstance
+	for _, kind in ipairs({ "party", "raid", "pvp", "arena", "scenario" }) do
+		local w, r, W, Bd, state, calls = setupPolestar()
+		r.env.IsInInstance = function() return true, kind end
+		stepTo(w, state, calls, GADG)
+		eq(cardUp(Bd), false, kind .. ": no card")
+		T.clean(w)
+	end
+
+	-- Group already being summoned (C_SummonInfo.GetSummonConfirmTimeLeft > 0) and CONFIRM_SUMMON hides card
+	local wS, rS, WS, BdS, stateS, callsS = setupPolestar()
+	local left = 60
+	rS.env.C_SummonInfo = { GetSummonConfirmTimeLeft = function() return left end }
+	stepTo(wS, stateS, callsS, GADG)
+	eq(cardUp(BdS), false, "summon confirm active: no card")
+	left = 0
+	stepTo(wS, stateS, callsS, GADG)
+	eq(cardUp(BdS), true, "no summon confirm: card shows")
+	rS:fire("CONFIRM_SUMMON")
+	eq(cardUp(BdS), false, "CONFIRM_SUMMON hides card immediately")
+	T.clean(wS)
+
+	-- Raid summon active/queued (UI.RaidHere / W.Drive.RaidHere)
+	local wR, rR, WR, BdR, stateR, callsR = setupPolestar()
+	WR.UI.RaidHere = function() return { runner = "Lead", queued = false, summoners = { "Lock" } } end
+	stepTo(wR, stateR, callsR, GADG)
+	eq(cardUp(BdR), false, "UI.RaidHere active: no card")
+	WR.UI.RaidHere = function() return nil end
+	WR.Drive = WR.Drive or {}
+	WR.Drive.RaidHere = function() return { runner = "Lead", queued = true, summoners = { "Lock" } } end
+	stepTo(wR, stateR, callsR, GADG)
+	eq(cardUp(BdR), false, "W.Drive.RaidHere active: no card")
+	T.clean(wR)
+
+	-- Already riding (W.ride active / booking active)
+	local wRide, rRide, WRide, BdRide, stateRide, callsRide = setupPolestar()
+	WRide.ride = { id = "r1", driver = "Mia", dest = "Orgrimmar", state = "summoning" }
+	stepTo(wRide, stateRide, callsRide, GADG)
+	eq(cardUp(BdRide), false, "already riding: no card")
+	T.clean(wRide)
+
+	-- Already driving (W.Drive.IsOpen / Selling / RaidOn)
+	local wD, rD, WD, BdD, stateD, callsD = setupPolestar()
+	local origIsOpen, origSelling, origRaidOn = WD.Drive.IsOpen, WD.Drive.Selling, WD.Drive.RaidOn
+	WD.Drive.IsOpen = function() return true end
+	stepTo(wD, stateD, callsD, GADG)
+	eq(cardUp(BdD), false, "already driving (IsOpen): no card")
+	WD.Drive.IsOpen, WD.Drive.Selling, WD.Drive.RaidOn = origIsOpen, function() return true end, origRaidOn
+	stepTo(wD, stateD, callsD, GADG)
+	eq(cardUp(BdD), false, "already driving (Selling): no card")
+	WD.Drive.Selling, WD.Drive.RaidOn = origSelling, function() return true end
+	stepTo(wD, stateD, callsD, GADG)
+	eq(cardUp(BdD), false, "already driving (RaidOn): no card")
+	WD.Drive.RaidOn = origRaidOn
+	stepTo(wD, stateD, callsD, GADG)
+	eq(cardUp(BdD), true, "not driving: card shows")
+	WD.Drive.IsOpen = function() return true end
+	WD.Fire("DRIVE_MODE")
+	eq(cardUp(BdD), false, "going open as driver hides visible card")
+	T.clean(wD)
+end)
+
+test("ui.bird.next_stop: post-summon 10-minute quiet cooldown blocks offers after arriving/paying/done", function()
+	local w, r, W, Bd, state, calls = setupPolestar()
+	W.Fire("RIDE", { id = "ride-done-1", state = "arrived" })
+	stepTo(w, state, calls, GADG)
+	eq(cardUp(Bd), false, "blocked immediately after summon arrives")
+	pass(w, r, 300)
+	stepTo(w, state, calls, GADG)
+	eq(cardUp(Bd), false, "still blocked 5 min after summon arrived")
+	pass(w, r, 310)
+	stepTo(w, state, calls, GADG)
+	eq(cardUp(Bd), true, "allowed after 10-min post-summon cooldown")
+	T.clean(w)
+end)
+
+test("ui.bird.next_stop: theme-aware Daylight UI surface repaints cleanly on THEME switch", function()
+	local w, r, W, Bd, state, calls = setupPolestar()
+	W.Theme.SetTheme("classic")
+	stepTo(w, state, calls, GADG)
+	local c = Bd.NextStopCard()
+	ok(c and H.visible(c), "card visible")
+
+	local function bgRGB(card)
+		local p = card.card and card.card.bg and card.card.bg.parts and card.card.bg.parts.M
+		if not p then return nil end
+		if type(p.GetVertexColor) == "function" then return p:GetVertexColor() end
+		local st = H.state[p]
+		local vc = st and st.vertexColor
+		return vc and vc[1], vc and vc[2], vc and vc[3]
+	end
+	local cr, cg, cb = bgRGB(c)
+	ok(cr and cr < 0.3, "classic card fill is dark (r=" .. tostring(cr) .. ")")
+
+	W.Theme.SetTheme("daylight")
+	local dr, dg, db = bgRGB(c)
+	ok(dr and dr > 0.9 and dg > 0.9 and db > 0.9, "daylight card fill repainted bright white")
+	local tr, tg, tb = c.text:GetTextColor()
+	ok(tr and tr < 0.25 and tg < 0.25 and tb < 0.25, "daylight card text repainted dark ink")
+	ok(c.edge and c.edge.parts and c.edge.parts.M, "theme-aware accent edge exists")
+	T.clean(w)
+end)
+
+test("ui.bird.next_stop: Ride home with guide step shows zero quest/guide clutter (no drivers = nothing; open driver = one button)", function()
+	-- Login with guide step + quest log + Hearthstone on cooldown + NO drivers
+	local w, r, W, Bd, state = setupPolestar({
+		driver = false,
+		initialTarget = GADG,
+	})
+	r:setBindLocation("Orgrimmar")
+	r:setItemCooldown(6948, r.env.GetTime(), 1800, 1)
+	r:setQuestLog({
+		{ title = "Tanaris", isHeader = true },
+		{ title = "Wastewander Justice", isHeader = false },
+		{ title = "Water Pouch Bounty", isHeader = false },
+	})
+	W.db.coach = true
+	W.db.advanced = true
+	W.UI.Show("home")
+	if W.UI.state.splashing then W.UI.EndSplash() end
+	W.ForYouInvalidate()
+	W.UI.RefreshNow()
+	local home = W.UI.state.screens.home
+	ok(not (home.forYou and home.forYou:IsShown()), "no drivers: Ride home forYou row is hidden")
+	eq(#r:findText("quest"), 0, "no drivers: zero quest text on Ride home")
+	eq(#r:findText("nobody yet"), 0, "no drivers: zero nobody yet text on Ride home")
+	eq(#r:findText("Next stop"), 0, "no drivers: zero Next stop text on Ride home")
+	eq(#r:findText("Home ·"), 0, "no drivers: zero Hearthstone clutter on Ride home")
+
+	-- Now add an open driver for Gadgetzan: Ride home shows at most ONE clean "Summon me to Gadgetzan" button
+	addOpenDriver(r, "mia runner", "Mia Runner", "Gadgetzan", 5000)
+	W.Fire("DRIVERS")
+	W.ForYouInvalidate()
+	W.UI.RefreshNow()
+	ok(home.forYou and home.forYou:IsShown(), "open driver: single row shown")
+	eq(#r:findText("^Summon me to Gadgetzan$"), 1, "open driver: exactly one Summon me to Gadgetzan button")
+	eq(#r:findText("quest"), 0, "open driver: still zero quest text")
+	eq(#r:findText("nobody yet"), 0, "open driver: still zero nobody yet text")
+	eq(#r:findText("Home ·"), 0, "open driver: still zero Home · text")
+	T.clean(w)
+end)
+
+test("ui.bird.next_stop: Polestar public final stop and unresolved boat/zeppelin legs obey final-destination rule", function()
+	local w, r, W, Bd, state, calls = setupPolestar({ driver = false })
+	r.player.faction = "Horde"
+	setPlayerPos(r, 1413, 0.5, 0.5) -- away from the zeppelin dock so the dock card does not take the slot
+	addOpenDriver(r, "uc lock", "Uc Lock", "Undercity", 5000)
+	addOpenDriver(r, "rh lock", "Rh Lock", "Razor Hill", 5000)
+
+	-- Public Target().final resolves Undercity instead of Durotar departure tower
+	stepTo(w, state, calls, {
+		map = 1411, x = 0.508, y = 0.138,
+		kind = "zeppelin",
+		next = { map = 1420, x = 0.61, y = 0.59 },
+		final = { map = 1458, x = 0.5, y = 0.5 },
+	})
+	local tgts = W.Heading.Targets()
+	local tgtPlace = tgts[1] and tgts[1].place
+	eq(tgtPlace, "Undercity", "Heading.Targets resolves public final stop to Undercity")
+	local c = Bd.NextStopCard()
+	ok(c and H.visible(c), "card shows for zeppelin final stop (place=" .. tostring(tgtPlace) .. ")")
+	ok((c.text.wuberText or ""):find("Undercity", 1, true) ~= nil, "offers Undercity, not departure dock")
+	ok((c.text.wuberText or ""):find("Razor Hill", 1, true) == nil, "does not offer departure zone")
+	Bd.HideNextStop(true)
+	T.clean(w)
+
+	-- Unresolved zeppelin / boat with next == nil and no route returns nothing (never departure dock)
+	local w2, r2, W2, Bd2, state2, calls2 = setupPolestar({ driver = false })
+	r2.player.faction = "Horde"
+	setPlayerPos(r2, 1413, 0.5, 0.5)
+	addOpenDriver(r2, "gz lock", "Gz Lock", "Gadgetzan", 5000)
+	for _, kind in ipairs({ "fly", "boat", "zeppelin" }) do
+		stepTo(w2, state2, calls2, { map = 1446, x = 0.515, y = 0.285, kind = kind, next = nil })
+		eq(cardUp(Bd2), false, kind .. " with next=nil and no route offers nothing")
+	end
+	T.clean(w2)
+end)
+
+test("ui.bird.next_stop: SPF Journey and map pin also trigger the Next Stop pop-up", function()
+	-- SPF Journey
+	local spfCb
+	local spfJourney = nil
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, {
+		screenW = 1365, screenH = 768,
+		prepare = function(env)
+			local orig = env.C_AddOns.IsAddOnLoaded
+			local wrapped = function(n) if n == "ShortestPathForever" then return true, true end return orig(n) end
+			env.C_AddOns.IsAddOnLoaded, env.IsAddOnLoaded = wrapped, wrapped
+			env.ShortestPathForever = {
+				API = {
+					version = 1,
+					Journey = function() return spfJourney end,
+					Subscribe = function(fn) spfCb = fn return function() end end,
+				},
+			}
+		end,
+	})
+	w:advance(15)
+	setPlayerPos(r, 1413, 0.5, 0.5)
+	addOpenDriver(r, "mia runner", "Mia Runner", "Gadgetzan", 5000)
+	if r.W.UI.IsShown() then r.W.UI.Toggle(false) end
+	spfJourney = { guided = true, goal = { map = 1446, x = 0.515, y = 0.285 }, secondsLeft = 600 }
+	ok(type(spfCb) == "function", "SPF Subscribe armed")
+	spfCb({ started = true })
+	w:advance(3)
+	eq(cardUp(r.W.Mod("UI.Bird")), true, "SPF far journey shows Next Stop card")
+	T.clean(w)
+
+	-- Map pin
+	local w2 = T.newWorld()
+	local r2 = T.rider(w2, T.TESTCHAR, { screenW = 1365, screenH = 768 })
+	w2:advance(15)
+	setPlayerPos(r2, 1413, 0.5, 0.5)
+	addOpenDriver(r2, "bob runner", "Bob Runner", "Booty Bay", 5000)
+	if r2.W.UI.IsShown() then r2.W.UI.Toggle(false) end
+	r2:setUserWaypoint(1434, 0.270, 0.770)
+	w2:advance(3)
+	eq(cardUp(r2.W.Mod("UI.Bird")), true, "fresh map pin shows Next Stop card")
+	T.clean(w2)
 end)
