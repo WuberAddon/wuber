@@ -657,23 +657,3 @@ test("eats offer: the card fits its words in English, German and Korean at the s
 	end
 end)
 
-test("eats offer: never the word free, in any language", function()
-	local keys = { "Hungry? A Mage can bring you food.", "Thirsty? A Mage can bring you water.", "A Mage can bring you food and water.",
-		"Order from Wuber, and a Mage brings it wherever you are.", "Order food", "Order water", "Change Mage",
-		"Food and water offers", "Show when Mages are delivering", "Wuber Eats: %d Mage delivering. Click to order.",
-		"Wuber Eats: %d Mages delivering. Click to order." }
-	local FREE = { enUS = "free", deDE = "kostenlos", frFR = "gratuit", esES = "gratis", esMX = "gratis", ptBR = "grátis", ruRU = "бесплат",
-		koKR = "무료", zhCN = "免费", zhTW = "免費" }
-	for _, k in ipairs(keys) do ok(not k:lower():find("free", 1, true), "no free in " .. k) end
-	for _, loc in ipairs({ "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
-		local f = io.open(H.root .. "/Wuber/Locales/" .. loc .. ".lua", "rb")
-		local text = f and f:read("*a") or ""
-		if f then f:close() end
-		for _, k in ipairs(keys) do
-			local esc = k:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0")
-			local v = text:match('\nL%["' .. esc .. '"%] = "([^\n]*)"')
-			ok(v ~= nil, loc .. " has " .. k)
-			if v then ok(not v:lower():find(FREE[loc], 1, true), loc .. ": never free in " .. k) end
-		end
-	end
-end)

@@ -157,6 +157,7 @@ drawn	30 days
 drawn	5 Rides
 drawn	50 Rides
 drawn	67s cap · 2g 50s BALLER
+drawn	67s summons for an hour, and riders see you first.
 drawn	7 days
 drawn	A Stowaway is here!
 drawn	A Warlock friend
@@ -362,6 +363,7 @@ drawn	Ember
 drawn	End ride
 drawn	Equal
 drawn	Every Wuber user on your realm and faction sees this while you are open.
+drawn	Every day
 drawn	Every setting, and Wuber's extra tools.
 drawn	Everyone
 drawn	Exit the game completely and start it again once: this update adds new files.
@@ -406,6 +408,7 @@ drawn	Founder (automatic)
 drawn	Founder (automatic): the crown shows on your card.
 drawn	Frost
 drawn	Full
+drawn	GLOW UP: when riders tip, their driver lights up with gold stars over their head.
 drawn	GLOWING
 drawn	Gift ride
 drawn	Gifted
@@ -468,6 +471,7 @@ drawn	Is your driver window in the way? Grab the grip and drag it anywhere. Wube
 drawn	Issue coupon
 drawn	It can take a while. That is normal.
 drawn	It reaches every Wuber on your realm.
+drawn	Join today
 drawn	Just 10 more minutes
 drawn	Just me
 drawn	Just you
@@ -493,7 +497,6 @@ drawn	List me in the Group Finder
 drawn	Listed for riders
 drawn	Listing people who ask for a summon in public chat
 drawn	Live animated previews.
-drawn	GLOW UP: when riders tip, their driver lights up with gold stars over their head.
 drawn	Living skins
 drawn	Lock the big button
 drawn	Log in your clickers to take new riders.
@@ -590,6 +593,7 @@ drawn	Not listed
 drawn	Not now
 drawn	Not paid, so no level progress.
 drawn	Not picked up yet
+drawn	Not today
 drawn	Note for riders
 drawn	Nothing goes in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off)
 drawn	Nothing here is shared outside the game, and Wuber never sends anything in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off).
@@ -811,6 +815,7 @@ drawn	Skip the zeppelin? %s summons to %s · %s.
 drawn	Skip: I'm happy with the defaults
 drawn	Small
 drawn	Small, Medium, Large, or a size made for your screen.
+drawn	Smoother Living Themes with Glass transparency, Take turns for multi-Warlock crews, first-click Request polish, and faster login.
 drawn	Smoother refreshes, lower memory use, and /wuber mem to check Wuber's memory.
 drawn	Someone asks for a Mage portal to a place you summon to. A summon gets them there too. Answer them as well?
 drawn	Someone in Trade chat asks for a summon to your place. Should Wuber whisper them for you?
@@ -949,6 +954,8 @@ drawn	Usually here %s
 drawn	VIG
 drawn	Very Important Geezer
 drawn	WUBER HOUR
+drawn	WUBER HOUR (4:20pm-5:20pm realm time): 67s fare cap, half-price 2g 50s BALLER tip, top-of-list placement, and new badges.
+drawn	WUBER HOUR at 4:20
 drawn	Waiting for %s to accept
 drawn	Waiting for %s to accept...
 drawn	Waiting for %s to come back online: driving goes on by itself.
@@ -984,6 +991,7 @@ drawn	What's new in Wuber 2.8
 drawn	What's new in Wuber 2.8.1
 drawn	What's new in Wuber 2.8.2
 drawn	What's new in Wuber 2.9.0
+drawn	What's new in Wuber 2.9.1
 drawn	When riders wait
 drawn	When the summon window shows, accept it.
 drawn	Where I stand

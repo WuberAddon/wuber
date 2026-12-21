@@ -3169,6 +3169,105 @@ do
 			refreshUI(w)
 			return true
 		end })
+
+	-- (2.9.1 Part G) VIG gold driver rows + WUBER HOUR + normal row across living skins, Daylight Deluxe, Colorblind, and Confirm
+	local vigSavedTheme, vigSavedGlass, vigSavedCB
+	local function restoreVigLook(w)
+		if vigSavedTheme == nil or type(w) ~= "table" or type(w.Theme) ~= "table" then return end
+		if type(w.Theme.Skins) == "table" and type(w.Theme.Skins.SetColorblind) == "function" and vigSavedCB ~= nil then
+			pcall(w.Theme.Skins.SetColorblind, vigSavedCB)
+		end
+		if type(w.Theme.SetTheme) == "function" then pcall(w.Theme.SetTheme, vigSavedTheme) end
+		if type(w.Theme.SetGlass) == "function" and vigSavedGlass ~= nil then pcall(w.Theme.SetGlass, vigSavedGlass) end
+		vigSavedTheme, vigSavedGlass, vigSavedCB = nil, nil, nil
+	end
+	local function runVigSkin(w, themeId, cb, openConfirm)
+		local okBd, Bd = pcall(w.Mod, "UI.Bird")
+		if okBd and type(Bd) == "table" and type(Bd.Hide) == "function" then pcall(Bd.Hide) end
+		if w.db then
+			shotStub(w.db, "coach", true)
+			shotStub(w.db, "openMapHint", true)
+			shotStub(w.db, "advanced", not openConfirm)
+			shotStub(w.db, "groupFinder", false)
+			shotStub(w.db, "favs", { ["vig rush"] = true })
+		end
+		local okC, Coach = pcall(w.Mod, "UI.Coach")
+		if okC and type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then pcall(Coach.stopCoachForNow) end
+		local now = type(GetTime) == "function" and GetTime() or 0
+		local list = {
+			{
+				key = "vig gold", name = "Vig Gold", short = "Vig Gold",
+				service = "Gold Express", dest = "Undercity", price = 5000,
+				state = "open", team = 3, queue = 0, avgSummon = 45, heard = now,
+				badge = "star", rank = 35, vig = true,
+			},
+			{
+				key = "vig rush", name = "Vig Rush", short = "Vig Rush",
+				service = "Golden Hour", dest = "Booty Bay", price = 6700,
+				state = "open", team = 3, queue = 0, avgSummon = 40, heard = now,
+				badge = "flame", vig = true, wuberHour = true,
+			},
+			{
+				key = "mia runner", name = "Mia Runner", short = "Mia Runner",
+				service = "Mia's Rides", dest = "Orgrimmar", price = 5000,
+				state = "open", team = 3, queue = 0, avgSummon = 50, heard = now,
+				badge = "bolt",
+			},
+		}
+		if shotStub(w.UI, "Drivers", function() return list end) == false then
+			return "no shot stub (L.PhotoKit)"
+		end
+		shotStub(w.UI, "Driver", function(k) for _, d in ipairs(list) do if d.key == k then return d end end end)
+		shotStub(w, "IsVig", function(k) return k == "vig gold" or k == "vig rush" end)
+		shotStub(w, "Usual", function() return nil end)
+		if vigSavedTheme == nil and type(w.Theme) == "table" then
+			vigSavedTheme = type(w.Theme.ThemeId) == "function" and w.Theme.ThemeId() or "classic"
+			vigSavedGlass = type(w.Theme.GlassSetting) == "function" and w.Theme.GlassSetting() or 20
+			vigSavedCB = type(w.Theme.Skins) == "table" and type(w.Theme.Skins.IsColorblind) == "function" and w.Theme.Skins.IsColorblind() or false
+		end
+		if type(w.Theme) == "table" then
+			if type(w.Theme.Skins) == "table" and type(w.Theme.Skins.SetColorblind) == "function" then
+				w.Theme.Skins.SetColorblind(cb and true or false)
+			end
+			if type(w.Theme.SetTheme) == "function" then w.Theme.SetTheme(themeId) end
+			if type(w.Theme.SetGlass) == "function" then w.Theme.SetGlass(20) end
+		end
+		if w.UI and w.UI.state then
+			shotStub(w.UI.state, "frontDoorTried", true)
+			w.UI.state.homeList = false; w.UI.state.wherePlace = nil; w.UI.state.filter = nil
+		end
+		if openConfirm then
+			local confDrv = {
+				key = "vig rush", name = "Goldrun", short = "Goldrun",
+				service = "Goldrun", dest = "Orgrimmar", price = 6700,
+				state = "open", queue = 0, avgSummon = 40, heard = now,
+				badge = "flame", vig = true, wuberHour = true,
+			}
+			shotStub(w.UI, "Driver", function(k) if k == "vig rush" then return confDrv end end)
+			w.UI.Show("confirm", "vig rush")
+		else
+			w.UI.Show("home")
+		end
+		if w.UI.state and w.UI.state.splashing and w.UI.EndSplash then w.UI.EndSplash() end
+		refreshUI(w)
+		return true
+	end
+	for _, sc in ipairs({
+		{ id = "home_vig_arcane", theme = "arcane_plasma", cb = false, title = "Rider home (Arcane Plasma): VIG gold row, VIG + WUBER HOUR row, and normal row" },
+		{ id = "home_vig_liquidgold", theme = "liquid_gold", cb = false, title = "Rider home (Liquid Gold): VIG gold row, VIG + WUBER HOUR row, and normal row" },
+		{ id = "home_vig_daylight", theme = "daylight_deluxe", cb = false, title = "Rider home (Daylight Deluxe): VIG gold row, VIG + WUBER HOUR row, and normal row" },
+		{ id = "home_vig_colorblind", theme = "colorblind_safe", cb = true, title = "Rider home (Colourblind-Safe): VIG gold row, VIG + WUBER HOUR row, and normal row" },
+		{ id = "confirm_vig_wh", theme = "arcane_plasma", cb = false, confirm = true, title = "Confirm card (Arcane Plasma): VIG gold driver header with WUBER HOUR banner and Favourite heart" },
+	}) do
+		screen({ id = sc.id, side = "rider",
+			title = sc.title,
+			need = gate("VIG driver card (W.FX.OnVig, the tour's home)", function(W)
+				return type(W.FX) == "table" and type(W.FX.OnVig) == "function" and haveTour("home")
+			end),
+			run = function(w) return runVigSkin(w, sc.theme, sc.cb, sc.confirm) end,
+			afterShot = function() restoreVigLook(L.W()) end,
+			hide = function() restoreVigLook(L.W()) end })
+	end
 end
 
 -- (2.8.2) tests/layout/baller_screens.lua: BALLER MODE's Gold Aviator Shades (baller_stack, tip_baller_shades)

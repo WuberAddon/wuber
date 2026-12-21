@@ -739,8 +739,8 @@ local function onRequest(ride)
 		c.stTold = id
 		call("SendState", c)
 	end
-	-- (2.9.1) WUBER HOUR ride lock at accept time: sell mode only, never crew rides; locked price & flag outlive 17:20
-	if not c.crewRide and call("WuberHourActive") == true then
+	-- (2.9.1) WUBER HOUR ride lock at accept time: sell mode only, never crew or guild-house rides; locked price & flag outlive 17:20
+	if not c.crewRide and not c.guildHouse and call("WuberHourActive") == true then
 		c.wuberHour = true
 		c.agreedPrice = myPrice()
 	else
@@ -748,8 +748,8 @@ local function onRequest(ride)
 		c.agreedPrice = nil
 	end
 	-- a fare the driver covers (a coupon) is quoted as 0; a raincheck named in the request keeps its quote
-	local free = c.crewRide or c.guildHouse or (covered and ride.voucher == nil) -- (2.7.0) a crew ride: 0 is what an older rider app reads as free
-	W.AcceptRequest(id, (c.state ~= "queued" or before == 0) and 5 or 60 * before, buyer, free and 0 or charged, taken or nil, free or nil, c.wuberHour or nil)
+	local noCharge = c.crewRide or c.guildHouse or (covered and ride.voucher == nil) -- (2.7.0) a crew ride: 0 is what an older rider app reads as free
+	W.AcceptRequest(id, (c.state ~= "queued" or before == 0) and 5 or 60 * before, buyer, noCharge and 0 or charged, taken or nil, noCharge or nil, c.wuberHour or nil)
 	if c.crewRide then
 		NET.rides[ckey].giftSent = c.state
 		W.SendGift(id, buyer, "crew")
@@ -858,6 +858,7 @@ W.OnLogin(function()
 		checkQueue()
 		if DR.GlowTick then W.Safe("glow", DR.GlowTick) end
 		if DR.CheckWuberHourNudge then W.Safe("wuberHour", DR.CheckWuberHourNudge) end
+		if W.Driver and W.Driver.CheckWuberHourPop then W.Safe("wuberHourPop", W.Driver.CheckWuberHourPop) end
 		checkBeacon()
 	end)
 end)

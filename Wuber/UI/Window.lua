@@ -46,7 +46,7 @@
 --   (A.StopPage) when a fight starts, the window hides or folds, a tab is chosen or UI.HideOtherScreens runs; the
 --   secure overlays are laid when the move ends. UI.Show on a shut window opens it on the settled page.
 -- Events: listens Listen DRIVERS, Listen FLIGHTS, Listen RIDE, Listen SETTINGS, Listen FOLD, Listen DRIVE_OFFER,
---   Listen DRIVE_CREW, Listen DRIVE_MODE, On PLAYER_REGEN_DISABLED,
+--   Listen DRIVE_CREW, Listen DRIVE_MODE, Listen WUBER_HOUR_CHANGED, On PLAYER_REGEN_DISABLED,
 --   On PLAYER_REGEN_ENABLED, Listen NETWORK, Listen PROVIDER, On GLOBAL_MOUSE_DOWN, On GROUP_ROSTER_UPDATE,
 --   On ZONE_CHANGED_NEW_AREA, login; fires PAGE (the page key changed); reads UI.Moments'
 --   pops through MomentsMod.popCount()
@@ -799,6 +799,10 @@ local function addTabNow(name, buildFn, lazy)
 	end
 	-- the primary pane: WIN_W wide even when the window unfolds
 	local body = CreateFrame("Frame", nil, ui.win)
+	-- (2.9.1) strictly above glassFrame (win + 1) and the living inner edge (win + 2) so living art shows behind cards
+	if type(body.SetFrameLevel) == "function" then
+		body:SetFrameLevel((tonumber(ui.win:GetFrameLevel()) or 1) + 3)
+	end
 	-- (design 2, C) from the top of the screen down to the tab bar: as high as it always was
 	body:SetPoint("TOPLEFT", ui.win, "TOPLEFT", 0, 0)
 	body:SetSize(WIN_W, KitMod.WinH() - HEAD.bar)
@@ -1264,7 +1268,9 @@ buildWindow = function()
 	top:SetPoint("TOPLEFT", win, "TOPLEFT", 0, 0)
 	top:SetPoint("TOPRIGHT", win, "TOPRIGHT", 0, 0)
 	top:SetHeight(HEAD.h)
-	top:SetFrameLevel(win:GetFrameLevel() + 1)
+	-- (2.9.1) same rank as tab.body and st.pages (win + 3, above glassFrame win + 1 and living edge win + 2) so the
+	-- unclipped drag strip wins over clipped pages in its active hit rect while HeadHit leaves header controls free
+	top:SetFrameLevel((tonumber(win:GetFrameLevel()) or 1) + 3)
 	top:EnableMouse(true)
 	top:RegisterForDrag("LeftButton")
 	ui.top = top
@@ -1805,6 +1811,10 @@ W.Listen("RESIZE", function()
 end)
 W.Listen("NETWORK", function() UI.Refresh() end)
 W.Listen("PROVIDER", function() UI.Refresh() end)
+W.Listen("WUBER_HOUR_CHANGED", function()
+	UI.Refresh(true)
+	if ui.win and ui.win:IsShown() then W.Safe("wuber hour", UI.RefreshNow) end
+end)
 -- the splash ends at any click
 W.On("GLOBAL_MOUSE_DOWN", function()
 	if ui.splashing then UI.EndSplash() end
