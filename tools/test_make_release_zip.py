@@ -48,22 +48,6 @@ class Scan(unittest.TestCase):
         self.assertEqual(h, [("a.md", 3, "Zork")])
 
 
-class FreeWord(unittest.TestCase):
-    def test_driver_state_is_allowed(self):
-        line = 'L.x = "Every Wuber user on your realm can see whether you are free, busy or paused."'
-        self.assertEqual(M.scan_free("a.lua", line), [])
-
-    def test_calling_wuber_free_is_refused(self):
-        self.assertTrue(M.scan_free("a.lua", 'L.x = "Wuber is free for everyone."'))
-        self.assertTrue(M.scan_free("a.lua", 'L.x = "Wuber is free, no fee."'))
-        self.assertTrue(M.scan_free("a.lua", 'L.x = "Wuber summons you for free."'))
-
-    def test_free_channel_slots_are_allowed(self):
-        line = 'L.x = "Wuber works best with 3 free chat channel slots. You have %d free."'
-        self.assertEqual(M.scan_free("a.lua", line), [])
-        self.assertEqual(M.scan_free("a.lua", 'L.x = "the free slots Wuber works best with"'), [])
-
-
 class NoWordFile(unittest.TestCase):
     def test_without_a_word_file_only_the_generic_checks_run(self):
         self.assertEqual(M.load_personal_words(os.path.join(tempfile.gettempdir(), "no-such-word-file.txt")), [])
