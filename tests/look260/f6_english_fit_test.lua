@@ -169,6 +169,9 @@ for _, locale in ipairs({ false, "deDE" }) do
 		ok(v and v.status and v.status.fuel and v.fare and v.fare.text, "the strip, its shard count and its fare are built")
 		if type(layStatus) ~= "function" or not (v and v.status and v.status.fuel and v.fare) then T.clean(w) return end
 		local fuel, fare = v.status.fuel, v.fare
+		-- (2.9.1) the Part-time clock is on this line now; this test is about the fare's row alone, at the room it was sized
+		-- for, so the clock is put away (drive_status_compact_291_test has the clock's own place on the line)
+		if v.clock then v.clock:Hide() end
 		-- no refresh between looks: the fare's words are the long ones set here, the room is the shard count's width (1 px a step)
 		local place = "Feathermoon Stronghold"
 		fare.text:SetText(W.Lf("%s to %s", "50s", place))

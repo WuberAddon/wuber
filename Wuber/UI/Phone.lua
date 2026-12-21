@@ -313,6 +313,7 @@ local function sideKey(ph, side, y, len)
 		k:SetPoint("TOPLEFT", ph, "TOPRIGHT", -1.5, -y)
 		k:SetTexCoord(1, 0, 0, 1)
 	end
+	k:Hide() -- (2.9.1) the side keys stay built but never show: they read as stray strips beside the window
 	return k
 end
 
@@ -418,9 +419,7 @@ local function buildPhone(win)
 	sheetEnd:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 0, -HOME_H)
 	ph.sheetEnd = T.NineSlice(win, "rounded", 43, 0.25, "BACKGROUND", -3, 0, sheetEnd)
 	ph.sheetEnd:SetColor("panel")
-	-- (2.9.1) Glass: the sheet's end under the home indicator lets the living skin's screen through as the Home sheet
-	-- over it does (T.Glass; none in the default look), so the two meet without a step
-	if type(T.Glass) == "function" then T.Glass(ph.sheetEnd) end
+	-- (2.9.1 RC) solid, as the Home sheet over it now is (Glass lays the skin's layers on the sheet, not through it)
 	ph.sheetEnd:SetShown(false)
 
 	-- the bezel: over the screen's corners (it rounds whatever is drawn under them)

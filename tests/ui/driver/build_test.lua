@@ -125,7 +125,10 @@ test("ui.driver.build: E1-12 status strip gold and fare pill stay clear in folde
 		ok(s.gold:GetBottom() >= s.rides:GetTop(), ("stacked gold bottom (%.1f) >= rides top (%.1f)"):format(s.gold:GetBottom(), s.rides:GetTop()))
 	end
 	-- switching to a short take unstacks back to side-by-side
+	-- (2.9.1) the Part-time clock is on this line now and takes its room: beside the long Thunder Bluff fare the short take
+	-- may stay stacked, so the fare is a shorter one here
 	copper = 5000
+	W.Drive.Dest = function() return "Orgrimmar" end
 	W.Driver.RefreshNow()
 	w:advance(1)
 	ok(not s.stacked, "short take unstacks")

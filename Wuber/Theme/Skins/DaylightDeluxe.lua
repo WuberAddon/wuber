@@ -42,7 +42,7 @@ if type(S) == "table" and type(S.PENDING) == "table" then
 		ink = "FFFFFF",
 		muted = "45495D",
 		accent = "6D3FD6",
-		gold = "905C00",
+		gold = "7A4C00", -- (2.9.1 RC) darker: the prices keep 4.5:1 on a Glass card over the sheet's layers (was 905C00)
 		amber = "A14E00",
 		red = "C41E3A",
 		border = "B8922E",

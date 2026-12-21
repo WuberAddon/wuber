@@ -347,6 +347,9 @@ end
 local ticks = 0
 local function tick()
 	ticks = ticks + 1
+	-- (2.9.1) WUBER_HOUR_CHANGED when the window moves; before the beacon, so the driver's listener sends the one D
+	-- for it and the beacon tick below finds nothing new (after it, a second D would follow 5 s later)
+	if W.CheckWuberHour then W.Safe("wuber hour", W.CheckWuberHour) end
 	W.Safe("beacon", tickBeacon)
 	W.Safe("report", W.NetSample)
 	W.Safe("ride", W.CheckRide)
@@ -400,5 +403,6 @@ W.OnLogin(function()
 	end
 	W.Every(10, function() W.CheckChannel(true) end) -- joins are still at most one per 10 s
 	comm.startAt = now() + CX.START -- the community after WuberNet (see "The Wuber community")
+	if W.CheckWuberHour then W.Safe("wuber hour", W.CheckWuberHour) end
 	W.Every(1, tick)
 end)

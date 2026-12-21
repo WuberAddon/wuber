@@ -4993,8 +4993,6 @@ L["wuber hour 4:20 16:20 happy hour 67s baller discount"] = "wuber hour 4:20 16:
 L["Join WUBER HOUR automatically (16:20-17:19 realm time, 67s cap)."] = "WUBER HOUR 자동 참여 (서버 시간 16:20-17:19, 최대 67s)."
 L["On: join WUBER HOUR every day from 16:20 to 17:19 realm time. Your fare caps at 67s during the hour and returns to your normal price at 17:20. Off: stay at your normal price unless you join for today."] = "켜짐: 매일 서버 시간 16:20~17:19 WUBER HOUR에 자동 참여합니다. 요금은 최대 67s로 제한되며 17:20에 원래 가격으로 돌아옵니다. 꺼짐: 오늘 직접 참여하지 않으면 원래 가격 유지."
 L["It's gone 4:20pm, it's WUBER HOUR! Tap Advertise to share your %s summons."] = "오후 4시 20분, WUBER HOUR 시작! 광고를 눌러 %s 소환을 알리세요."
-L["It's gone 4:20pm, it's WUBER HOUR! Summons to %s, %s. Pay after you land. /w me or get Wuber."] = "오후 4시 20분, WUBER HOUR! %s 소환 %s. 도착 후 지불. 귓속말 또는 Wuber."
-L["It's gone 4:20pm, it's WUBER HOUR! Summons, %s. Pay after you land. /w me or get Wuber."] = "오후 4시 20분, WUBER HOUR! 소환 %s. 도착 후 지불. 귓속말 또는 Wuber."
 L["%s went BALLER: +%s"] = "%s BALLER: +%s"
 L["WUBER HOUR half-price BALLER MODE: add a flat +2g 50s tip to your trade and earn the Silver Badge, Gold Aviator Shades, and 3 GLOW UP bars. Press again to undo before trading."] = "WUBER HOUR 반값 BALLER MODE: 거래에 +2g 50s 팁을 더해 실버 배지, 황금 선글라스, GLOW UP 3칸을 얻으세요. 거래 전 다시 누르면 취소됩니다."
 L["67s cap · 2g 50s BALLER"] = "최대 67s · 2g 50s BALLER"
@@ -5003,6 +5001,16 @@ L["WUBER HOUR Rider"] = "WUBER HOUR 탑승객"
 L["Take a ride during WUBER HOUR."] = "WUBER HOUR 동안 소환을 이용하세요."
 L["WUBER HOUR Driver"] = "WUBER HOUR 기사"
 L["Complete a summon during WUBER HOUR while opted in."] = "WUBER HOUR에 참여해 소환을 완료하세요."
+
+L["What's new in Wuber 2.9.1"] = "Wuber 2.9.1의 새로운 점"
+L["WUBER HOUR (4:20pm-5:20pm realm time): 67s fare cap, half-price 2g 50s BALLER tip, top-of-list placement, and new badges."] = "WUBER HOUR(서버 시간 16:20-17:20): 요금 상한 67은, 반값 2골드 50은 BALLER 팁, 목록 최상단 배치 및 새 배지."
+L["Smoother Living Themes with Glass transparency, Take turns for multi-Warlock crews, first-click Request polish, and faster login."] = "유리 투명도를 갖춘 부드러운 라이브 테마, 다중 흑마법사 팀의 번갈아 소환, 첫 클릭 요청 개선 및 더 빠른 로그인."
+
+L["WUBER HOUR at 4:20"] = "16:20 WUBER HOUR"
+L["Join today"] = "오늘 참여"
+L["Not today"] = "오늘은 안 함"
+L["67s summons for an hour, and riders see you first."] = "한 시간 동안 67s 소환, 그리고 승객이 당신을 먼저 봅니다."
+L["Every day"] = "매일"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."

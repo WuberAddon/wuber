@@ -999,6 +999,7 @@ end
 function hooks.wantShot(e)
 	if not run then return true end
 	if run.allShots then return true end
+	if e.s and (e.s.alwaysShot or e.s.shot) then return true end
 	-- (job 4575) the Auto round takes the photo tour's pictures in this walk: every tour screen (each view once), and an extra
 	-- screen only when it is a language screen (or needs a look, or is new, as below)
 	if run.round and e.s and (not e.s.auto or e.s.lang) then return true end

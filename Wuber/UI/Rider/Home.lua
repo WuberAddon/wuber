@@ -656,6 +656,11 @@ local function buildEmpty(parent)
 	f.more.label = T.Text(f.more, "sub", "glow", "CENTER", "medium")
 	f.more.label:SetPoint("LEFT", f.more, "LEFT", 10, 0); f.more.label:SetPoint("RIGHT", f.more, "RIGHT", -10, 0)
 	T.Box(f.more.label, f.more, { min = 80, pad = 20 }); f.more.label:SetText(W.L["More"])
+	-- (2.9.1 RC) under a living skin the link lies on the sheet's drifting Glass layers (FX.Living.Motion GlassBed): it takes
+	-- the words' own colour there, which keeps 4.5:1 at the layers' brightest moment; the other looks keep the glow link
+	local function moreColour() f.more.label:SetTextColor(T.RGB((type(T.IsLiving) == "function" and T.IsLiving()) and "white" or "glow")) end
+	moreColour()
+	if type(T.OnTheme) == "function" then T.OnTheme(f.more.label, moreColour) end
 	f.more:SetPoint("TOP", f.watch, "BOTTOM", 0, -6); T.Press(f.more)
 	safeScript(f.more, "OnClick", function() f.moreOpen = not f.moreOpen; UI.Refresh(true) end)
 	T.Tip(f.more, W.L["More options"], W.L["Pin a bounty, ping drivers, or see how Wuber finds drivers."]); f.more:Hide()
@@ -1004,6 +1009,7 @@ local function buildWhere(s, sheet)
 		local t = CreateFrame("Button", nil, grid)
 		t:SetSize(tileW, 54); t:RegisterForClicks("LeftButtonUp")
 		t.bg, t.edge = T.Rounded(t, "card", 14, "BACKGROUND", 0), T.Rounded(t, "line", 15, "BACKGROUND", -1, 1)
+		if type(T.Glass) == "function" then T.Glass(t.bg) end
 		t.title = whereText(t, "body", "white", "LEFT", "bold", tileW - 24); t.title:SetPoint("TOPLEFT", t, "TOPLEFT", 12, -10)
 		t.sub = whereText(t, "sub", "muted", "LEFT", "regular", tileW - 24); t.sub:SetPoint("TOPLEFT", t.title, "BOTTOMLEFT", 0, -3)
 		T.Press(t, { fill = t.bg })
@@ -1166,7 +1172,7 @@ local function buildHome(body)
 		ui.bountyRequested = nil
 	end)
 	s.map = buildMapPanel(home)
-	local sheet = T.Card(home, nil, nil, { colour = "panel", radius = 18 })
+	local sheet = T.Card(home, nil, nil, { colour = "panel", radius = 18, solid = true })
 	sheet:SetFrameLevel(s.map:GetFrameLevel() + 10)
 	s.sheet = sheet
 	-- (2.9.0) a living skin paints the map above "Where to?" and the empty space under the sheet's last card
@@ -1177,6 +1183,9 @@ local function buildHome(body)
 		FXM.ArtSpot("home_map", m.dots, { height = function() return (N(m.visH) or SHEET_TOP) + 18 end, pockets = 2, pocketY = 26 })
 		FXM.ArtSpot("home_foot", sheet, { band = "bottom", gap = 12 })
 	end
+	-- (2.9.1 RC) the sheet is solid over the map: with Glass, the skin's drifting layers lie on it, under its cards
+	-- (FX.Living.Motion GlassBed, seamless UV window from the backdrop), so see-through cards show the moving art
+	if FXM and type(FXM.GlassBed) == "function" then FXM.GlassBed("home_sheet", sheet) end
 	buildGrab(s, home, sheet)
 	s.search = buildSearch(sheet)
 	-- the places drivers go, as chips under the search: All | Undercity | Ratchet (01 v2)
