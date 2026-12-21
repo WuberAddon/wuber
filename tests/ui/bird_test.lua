@@ -123,3 +123,228 @@ test("ui.bird: not with the setting off, in combat, during a ride, with no match
 	ok(not overlaps(cr, mr) and cr.l + cr.w <= mr.l + 0.5, "left of the map")
 	T.clean(w)
 end)
+
+local function dockDriver(r, key, name, dest, price)
+	local W = r.W
+	W.drivers = W.drivers or {}
+	W.drivers[key] = {
+		name = name,
+		key = key,
+		dest = dest,
+		price = price or 10000,
+		state = "open",
+		team = 3,
+		heard = r.env.GetTime(),
+	}
+end
+
+local function setPos(r, mapID, x, y, subzone, zone)
+	r.player.mapID = mapID
+	r.player.x = x
+	r.player.y = y
+	if subzone ~= nil then r.player.subzone = subzone end
+	if zone ~= nil then r.player.zone = zone end
+end
+
+test("ui.bird dock case 5: walking from Grom'gol tower to Undercity tower shows Undercity card", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", faction = "Horde", screenW = 1365, screenH = 768 })
+	T.settle(w)
+	local W = r.W
+	local Mod = W.Mod("UI.Bird")
+
+	local origBest, origTargets = W.Heading.Best, W.Heading.Targets
+	local guidePlace = nil
+	W.Heading.Best = function() return guidePlace and { place = guidePlace } or nil end
+	W.Heading.Targets = function() return guidePlace and { { place = guidePlace } } or {} end
+
+	-- Start at Grom'gol tower with only Kargath open -> Kargath card shows
+	dockDriver(r, "kargath drv", "Kar Gath", "Kargath", 5000)
+	setPos(r, 1411, 0.5069, 0.1289, "Zeppelin Tower", "Durotar")
+	r:fire("ZONE_CHANGED")
+	w:advance(0.5)
+	local c = Mod.Card()
+	ok(c and H.visible(c), "Kargath card shows at Grom'gol tower")
+	eq(c.text.wuberText, "Skip the zeppelin? Kar summons to Kargath · 50s.", "initial Kargath card text")
+
+	-- Open Undercity driver, set Silverpine guide step, walk to Undercity tower (same subzone, no ZONE_CHANGED)
+	dockDriver(r, "uc drv", "Mia Runner", "Undercity", 10000)
+	guidePlace = "Silverpine Forest"
+	setPos(r, 1411, 0.5082, 0.1354, "Zeppelin Tower", "Durotar")
+	w:advance(5.5)
+
+	ok(H.visible(c), "Undercity card replaces Kargath card")
+	eq(c.text.wuberText, "Skip the zeppelin? Mia summons to Undercity · 1g.", "prefers Undercity card matching guide")
+
+	W.Heading.Best, W.Heading.Targets = origBest, origTargets
+	T.clean(w)
+end)
+
+test("ui.bird dock case 5: guide change re-evaluates dock card and prefers guide match", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", faction = "Horde", screenW = 1365, screenH = 768 })
+	T.settle(w)
+	local W = r.W
+	local Mod = W.Mod("UI.Bird")
+
+	local origBest, origTargets = W.Heading.Best, W.Heading.Targets
+	local guidePlace = "Kargath"
+	W.Heading.Best = function() return guidePlace and { place = guidePlace } or nil end
+	W.Heading.Targets = function() return guidePlace and { { place = guidePlace } } or {} end
+
+	dockDriver(r, "kargath drv", "Kar Gath", "Kargath", 5000)
+	dockDriver(r, "uc drv", "Mia Runner", "Undercity", 20000)
+	setPos(r, 1411, 0.5069, 0.1289, "Zeppelin Tower", "Durotar")
+	r:fire("ZONE_CHANGED")
+	w:advance(0.5)
+
+	local c = Mod.Card()
+	ok(c and H.visible(c), "card shows")
+	eq(c.text.wuberText, "Skip the zeppelin? Kar summons to Kargath · 50s.", "guide-matched Kargath beats Undercity")
+
+	-- Switch guide destination to Silverpine Forest and fire real Heading.OnChange via USER_WAYPOINT_UPDATED
+	guidePlace = "Silverpine Forest"
+	r:setUserWaypoint(1421, 0.5, 0.5)
+	w:advance(1.0)
+	eq(c.text.wuberText, "Skip the zeppelin? Mia summons to Undercity · 2g.", "Heading.OnChange switches to Undercity card")
+
+	W.Heading.Best, W.Heading.Targets = origBest, origTargets
+	T.clean(w)
+end)
+
+test("ui.bird dock case 5: dismissing a card with X keeps that crossing+place dismissed", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", faction = "Horde", screenW = 1365, screenH = 768 })
+	T.settle(w)
+	local W = r.W
+	local Mod = W.Mod("UI.Bird")
+
+	dockDriver(r, "kargath drv", "Kar Gath", "Kargath", 5000)
+	setPos(r, 1411, 0.5069, 0.1289, "Zeppelin Tower", "Durotar")
+	r:fire("ZONE_CHANGED")
+	w:advance(0.5)
+
+	local c = Mod.Card()
+	ok(c and H.visible(c), "Kargath card shows")
+	r:clickOn(c.x)
+	w:advance(0.5)
+	ok(not H.visible(c), "X hides the Kargath card")
+
+	-- Stays dismissed on next poll and even after leaving to another subzone and returning
+	w:advance(5.5)
+	ok(not H.visible(c), "dismissed Kargath stays dismissed on poll")
+	setPos(r, 1411, 0.50, 0.50, "Valley of Strength", "Orgrimmar")
+	r:fire("ZONE_CHANGED")
+	w:advance(0.5)
+	setPos(r, 1411, 0.5069, 0.1289, "Zeppelin Tower", "Durotar")
+	r:fire("ZONE_CHANGED")
+	w:advance(5.5)
+	ok(not H.visible(c), "dismissed Kargath stays dismissed on new visit")
+
+	-- Different crossing+place (Undercity tower) still shows
+	dockDriver(r, "uc drv", "Mia Runner", "Undercity", 10000)
+	setPos(r, 1411, 0.5082, 0.1354, "Zeppelin Tower", "Durotar")
+	w:advance(5.5)
+	ok(H.visible(c), "Undercity card is not blocked by Kargath dismissal")
+	eq(c.text.wuberText, "Skip the zeppelin? Mia summons to Undercity · 1g.", "shows Undercity card")
+	T.clean(w)
+end)
+
+test("ui.bird dock case 5b: arrival at Tirisfal tower from Orgrimmar suppresses Orgrimmar card for 60s", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", faction = "Horde", screenW = 1365, screenH = 768 })
+	T.settle(w)
+	local W = r.W
+	local Mod = W.Mod("UI.Bird")
+
+	dockDriver(r, "org drv", "Mia Runner", "Orgrimmar", 10000)
+	-- Stand on Orgrimmar tower first so lastDockState records Kalimdor / crossing 1 side 1
+	setPos(r, 1411, 0.5082, 0.1354, "Zeppelin Tower", "Durotar")
+	r:fire("ZONE_CHANGED")
+	w:advance(0.5)
+
+	-- Arrive at Tirisfal tower from Orgrimmar
+	setPos(r, 1420, 0.6074, 0.5887, "Brill", "Tirisfal Glades")
+	r:fire("PLAYER_ENTERING_WORLD")
+	w:advance(0.5)
+	ok(not (Mod.Card() and H.visible(Mod.Card())), "no Orgrimmar card right on arrival at Tirisfal tower")
+
+	-- Follow-up ZONE_CHANGED_NEW_AREA and waiting < 60s stay silent
+	r:fire("ZONE_CHANGED_NEW_AREA")
+	w:advance(30)
+	ok(not (Mod.Card() and H.visible(Mod.Card())), "still suppressed within 60s arrival window")
+
+	-- Once > 60s elapse, the card may show normally
+	w:advance(35)
+	local c = Mod.Card()
+	ok(c and H.visible(c), "Orgrimmar card shows after >60s cooldown")
+	eq(c.text.wuberText, "Skip the zeppelin? Mia summons to Orgrimmar · 1g.", "Orgrimmar card text after cooldown")
+	T.clean(w)
+end)
+
+test("ui.bird dock case 5b: walking out of arrival spot and back in clears suppression", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", faction = "Horde", screenW = 1365, screenH = 768 })
+	T.settle(w)
+	local W = r.W
+	local Mod = W.Mod("UI.Bird")
+
+	dockDriver(r, "org drv", "Mia Runner", "Orgrimmar", 10000)
+	setPos(r, 1411, 0.5082, 0.1354, "Zeppelin Tower", "Durotar")
+	r:fire("ZONE_CHANGED")
+	w:advance(0.5)
+
+	-- Land at Tirisfal tower -> suppressed
+	setPos(r, 1420, 0.6074, 0.5887, "Brill", "Tirisfal Glades")
+	r:fire("ZONE_CHANGED_NEW_AREA")
+	w:advance(0.5)
+	ok(not (Mod.Card() and H.visible(Mod.Card())), "suppressed on arrival")
+
+	-- Walk out of spot, then walk back in without riding (well under 60s)
+	setPos(r, 1420, 0.50, 0.50, "Tirisfal Glades", "Tirisfal Glades")
+	r:fire("ZONE_CHANGED")
+	w:advance(0.5)
+	setPos(r, 1420, 0.6074, 0.5887, "Brill", "Tirisfal Glades")
+	r:fire("ZONE_CHANGED")
+	w:advance(0.5)
+
+	local c = Mod.Card()
+	ok(c and H.visible(c), "card shows after leaving and returning to tower without riding")
+	eq(c.text.wuberText, "Skip the zeppelin? Mia summons to Orgrimmar · 1g.", "Orgrimmar card text after walk-back")
+	T.clean(w)
+end)
+
+test("ui.bird dock case 5b: arrival from Orgrimmar never offers Orgrimmar even via overlapping Tirisfal tower", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", faction = "Horde", screenW = 1365, screenH = 768 })
+	T.settle(w)
+	local W = r.W
+	local Mod = W.Mod("UI.Bird")
+
+	dockDriver(r, "org drv", "Mia Runner", "Orgrimmar", 10000)
+	setPos(r, 1411, 0.5082, 0.1354, "Zeppelin Tower", "Durotar")
+	r:fire("ZONE_CHANGED")
+	w:advance(0.5)
+
+	-- Land at Tirisfal tower (overlapping Undercity->Grom'gol spot at 0.6178, 0.5918)
+	setPos(r, 1420, 0.6178, 0.5918, "Brill", "Tirisfal Glades")
+	r:fire("PLAYER_ENTERING_WORLD")
+	w:advance(0.5)
+	ok(not (Mod.Card() and H.visible(Mod.Card())), "Orgrimmar is never offered on arrival from Orgrimmar")
+
+	-- Same-continent opposite-end crossing arrival (Undercity->Grom'gol) also suppresses Undercity
+	local w2 = T.newWorld()
+	local r2 = T.rider(w2, T.TESTCHAR, { spot = "Undercity", faction = "Horde", screenW = 1365, screenH = 768 })
+	T.settle(w2)
+	local Mod2 = r2.W.Mod("UI.Bird")
+	dockDriver(r2, "uc drv", "Bob Stone", "Undercity", 10000)
+	setPos(r2, 1420, 0.6178, 0.5918, "Brill", "Tirisfal Glades")
+	r2:fire("ZONE_CHANGED")
+	w2:advance(0.5)
+	setPos(r2, 1434, 0.3154, 0.2936, "Grom'gol Base Camp", "Stranglethorn Vale")
+	r2:fire("PLAYER_ENTERING_WORLD")
+	w2:advance(0.5)
+	ok(not (Mod2.Card() and H.visible(Mod2.Card())), "opposite-end arrival on same continent suppresses Undercity card")
+	T.clean(w2)
+	T.clean(w)
+end)

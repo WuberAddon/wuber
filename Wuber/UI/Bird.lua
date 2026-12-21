@@ -44,13 +44,14 @@ local A = T.Animate
 local UI = W.UI
 
 local W_, H_, GAP, CHECK = 220, 74, 8, 1
-local DOCK_POLL, DOCK_TTL, DOCK_TOP_Y = 5, 60, -140
+local DOCK_POLL, DOCK_TTL, DOCK_TOP_Y, ARRIVAL_COOLDOWN, GUIDE_NEAR_YARDS = 5, 60, -140, 60, 2500
 local MIN_BACK = 60 -- the card is only worth showing when the summon gives at least a minute back
 -- the wait a summon takes off the flight is UI.SummonWait(d): the driver's own average when they send one, else W.SUMMON_SECS; the same number the Fly or summon card uses for that driver
 local STRATA = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
 
 local card, shownThisOpen, placeTried
-local dockShownThisVisit, dockZoneKey, dockPollToken, startDockPoll
+local dockShownKeys, dockDismissedKeys, dockZoneKey, dockPollToken, startDockPoll = {}, {}
+local lastDockState, recentArrival
 
 -- the game's flight map that is showing (TaxiFrame, else the newer FlightMapFrame)
 local function mapFrame()
@@ -136,7 +137,10 @@ local function buildCard()
 	c.x.glyph = T.Icon(c.x, "close", 9, "muted", "ARTWORK")
 	c.x.glyph:SetPoint("CENTER", c.x, "CENTER")
 	T.Press(c.x)
-	safeScript(c.x, "OnClick", function() Mod.Hide() end)
+	safeScript(c.x, "OnClick", function()
+		if c.dockMode and c.dockKey then dockDismissedKeys[c.dockKey] = true end
+		Mod.Hide()
+	end)
 	-- the x closes this one card; the offers are switched off in Settings, Riding, only (there is no link on the card)
 	T.Tip(c.x, W.L["Close"], W.L["Closes this card. You can turn these off in Settings, Riding."])
 	c:RegisterForClicks("LeftButtonUp")
@@ -359,6 +363,7 @@ function Mod.Hide()
 	if card and card:IsShown() then
 		card.token = nil
 		card.dockMode = nil
+		card.dockKey = nil
 		A.FadeOut(card, 0.2)
 	end
 end
@@ -401,6 +406,7 @@ function Mod.Show()
 	card = card or buildCard()
 	placeTried = true
 	card.dockMode = nil
+	card.dockKey = nil
 	if info.cantFly then
 		card.text:SetText(W.Lf("Can't fly to %s? %s summons there · %s.", W.PlaceLabel(S(d.dest)) or "", S(d.short) or "", money(d.price)))
 		card.sub:SetText("")
@@ -550,11 +556,23 @@ local function inSpot(spot)
 	return math.sqrt(dx * dx + dy * dy) <= (N(spot.r) or 60)
 end
 
-local function pickBestDriver(matchFn)
+local function makeDockKey(crossingIdx, side, dest)
+	return tostring(crossingIdx) .. ":" .. tostring(side) .. ":" .. string.lower(S(dest) or "")
+end
+
+local function placeContinent(name)
+	local p = W.ExactPlace(name)
+	if not p then return nil end
+	return (W.PlaceWorld(p))
+end
+
+local function pickBestDriver(matchFn, excludedPlace)
 	local best, bestGlow
 	local me = myKey()
 	for _, d in ipairs(UI.Drivers() or {}) do
-		if d.state == "open" and d.key ~= me and d.dest and matchFn(d) then
+		if d.state == "open" and d.key ~= me and d.dest
+			and not (excludedPlace and W.SamePlace(d.dest, excludedPlace))
+			and matchFn(d) then
 			local glow = UI.Prominence and N((select(1, UI.Prominence(d)))) or 0
 			if not best or glow > bestGlow or (glow == bestGlow and d.price < best.price) then
 				best, bestGlow = d, glow
@@ -564,23 +582,69 @@ local function pickBestDriver(matchFn)
 	return best
 end
 
-local function bestDriverFor(dest)
+local function bestDriverFor(dest, excludedPlace)
 	return pickBestDriver(function(d)
 		return W.SamePlace(d.dest, dest)
-	end)
+	end, excludedPlace)
 end
 
-local function placeContinent(name)
-	local p = W.ExactPlace(name)
-	if not p then return nil end
-	return (W.PlaceWorld(p))
-end
-
-local function bestFarDriver(farCont)
+local function bestFarDriver(farCont, excludedPlace, extraFn)
 	if not farCont then return nil end
 	return pickBestDriver(function(d)
-		return placeContinent(d.dest) == farCont
-	end)
+		return placeContinent(d.dest) == farCont and (not extraFn or extraFn(d))
+	end, excludedPlace)
+end
+
+local function activeArrival()
+	if not recentArrival then return nil end
+	if GetTime() - recentArrival.at >= ARRIVAL_COOLDOWN then
+		recentArrival = nil
+		return nil
+	end
+	local stillIn = recentArrival.spot and inSpot(recentArrival.spot) or false
+	if not stillIn then
+		recentArrival.leftSpot = true
+	elseif recentArrival.leftSpot then
+		recentArrival = nil
+		return nil
+	end
+	return recentArrival
+end
+
+local function headingPlaces()
+	local out, seen = {}, {}
+	local function add(entry)
+		if type(entry) ~= "table" then return end
+		local p = S(entry.place)
+		if not p or p == "" then return end
+		local k = string.lower(p)
+		if not seen[k] then
+			seen[k] = true
+			out[#out + 1] = p
+		end
+	end
+	if type(W.Heading) == "table" then
+		if type(W.Heading.Best) == "function" then
+			add(call(W.Heading.Best))
+		end
+		if type(W.Heading.Targets) == "function" then
+			local list = call(W.Heading.Targets)
+			if type(list) == "table" then
+				for i = 1, #list do add(list[i]) end
+			end
+		end
+	end
+	return out
+end
+
+local function placeDist(nameA, nameB)
+	local pa, pb = W.ExactPlace(nameA), W.ExactPlace(nameB)
+	if not (pa and pb) then return nil end
+	local ac, ax, ay = W.PlaceWorld(pa)
+	local bc, bx, by = W.PlaceWorld(pb)
+	if not (ac and bc and ac == bc) then return nil end
+	local dx, dy = ax - bx, ay - by
+	return math.sqrt(dx * dx + dy * dy)
 end
 
 local function dockMatch()
@@ -589,9 +653,10 @@ local function dockMatch()
 	if not (mapID and x and y) then return nil end
 	local rc, rx, ry = W.WorldPos(mapID, x, y)
 	if not (rc and rx and ry) then return nil end
+	local arr = activeArrival()
+	local excluded = arr and arr.fromPlace or nil
 	local faction = W.Faction and W.Faction() or ""
-	local bestD, bestDest, bestKind, bestSpot, bestDist
-	local farD, farDest, farKind, farSpot, farDist
+	local spots = {}
 	if W.CROSSINGS then
 		for i = 1, #W.CROSSINGS do
 			local c = W.CROSSINGS[i]
@@ -601,29 +666,17 @@ local function dockMatch()
 					if side == 1 then spot, dest, otherSpot = c.a, c[2], c.b
 					else spot, dest, otherSpot = c.b, c[1], c.a end
 					if spot and spot.mapID == mapID then
-					local sc, sx, sy = W.WorldPos(spot.mapID, spot.x, spot.y)
-					if sc == rc then
-						local dx, dy = rx - sx, ry - sy
-						local dist = math.sqrt(dx * dx + dy * dy)
-						if dist <= (N(spot.r) or 60) then
-							if not bestDist or dist < bestDist then
-								local d = bestDriverFor(dest)
-								if d then
-									bestD, bestDest, bestKind, bestSpot, bestDist = d, dest, c[3], spot, dist
-								end
-							end
-							if not bestD and (not farDist or dist < farDist) then
+						local sc, sx, sy = W.WorldPos(spot.mapID, spot.x, spot.y)
+						if sc == rc then
+							local dx, dy = rx - sx, ry - sy
+							local dist = math.sqrt(dx * dx + dy * dy)
+							if dist <= (N(spot.r) or 60)
+								and not (arr and arr.crossingIdx == i and arr.side == side) then
 								local farCont = placeContinent(dest)
 								if not farCont and otherSpot then
 									farCont = (W.WorldPos(otherSpot.mapID, otherSpot.x, otherSpot.y))
 								end
-								if farCont and farCont ~= rc then
-									local fd = bestFarDriver(farCont)
-									if fd then
-										local fp = W.ExactPlace(fd.dest)
-										farD, farDest, farKind, farSpot, farDist = fd, (fp and fp.name or fd.dest), c[3], spot, dist
-									end
-								end
+								spots[#spots + 1] = { idx = i, side = side, spot = spot, dest = dest, kind = c[3], dist = dist, farCont = farCont }
 							end
 						end
 					end
@@ -631,9 +684,105 @@ local function dockMatch()
 			end
 		end
 	end
+	if #spots == 0 then return nil end
+	table.sort(spots, function(a, b)
+		if a.dist ~= b.dist then return a.dist < b.dist end
+		if a.idx ~= b.idx then return a.idx < b.idx end
+		return a.side < b.side
+	end)
+	local guides = headingPlaces()
+	if #guides > 0 then
+		-- Tier 1: exact guide match (direct crossing dest preferred over far-side driver)
+		for g = 1, #guides do
+			local gp = guides[g]
+			for s = 1, #spots do
+				local sp = spots[s]
+				if W.SamePlace(sp.dest, gp) then
+					local d = bestDriverFor(sp.dest, excluded)
+					if d then
+						return d, sp.dest, sp.kind, sp.spot, makeDockKey(sp.idx, sp.side, sp.dest), sp.idx, sp.side
+					end
+				end
+			end
+			for s = 1, #spots do
+				local sp = spots[s]
+				if sp.farCont and sp.farCont ~= rc then
+					local d = bestFarDriver(sp.farCont, excluded, function(drv)
+						return W.SamePlace(drv.dest, gp)
+					end)
+					if d then
+						local fp = W.ExactPlace(d.dest)
+						local dn = fp and fp.name or d.dest
+						return d, dn, sp.kind, sp.spot, makeDockKey(sp.idx, sp.side, dn), sp.idx, sp.side
+					end
+				end
+			end
+		end
+		-- Tier 2: nearby same-continent far-side driver matching the guide zone (e.g. Undercity for Silverpine Forest)
+		local nearD, nearDest, nearSp, nearDist
+		for g = 1, #guides do
+			local gp = guides[g]
+			local gc = placeContinent(gp)
+			if gc and gc ~= rc then
+				for s = 1, #spots do
+					local sp = spots[s]
+					if sp.farCont and sp.farCont == gc then
+						local d = bestDriverFor(sp.dest, excluded)
+						if d then
+							local pd = placeDist(d.dest, gp)
+							if pd and pd <= GUIDE_NEAR_YARDS and (not nearDist or pd < nearDist) then
+								nearD, nearDest, nearSp, nearDist = d, sp.dest, sp, pd
+							end
+						end
+						local me = myKey()
+						for _, drv in ipairs(UI.Drivers() or {}) do
+							if drv.state == "open" and drv.key ~= me and drv.dest
+								and not (excluded and W.SamePlace(drv.dest, excluded))
+								and placeContinent(drv.dest) == sp.farCont then
+								local pd = placeDist(drv.dest, gp)
+								if pd and pd <= GUIDE_NEAR_YARDS then
+									local better = not nearDist or pd < nearDist
+									if pd == nearDist and nearD then
+										local ng = UI.Prominence and N((select(1, UI.Prominence(nearD)))) or 0
+										local dg = UI.Prominence and N((select(1, UI.Prominence(drv)))) or 0
+										better = dg > ng or (dg == ng and drv.price < nearD.price)
+									end
+									if better then
+										local fp = W.ExactPlace(drv.dest)
+										nearD, nearDest, nearSp, nearDist = drv, (fp and fp.name or drv.dest), sp, pd
+									end
+								end
+							end
+						end
+					end
+				end
+				if nearD then
+					return nearD, nearDest, nearSp.kind, nearSp.spot, makeDockKey(nearSp.idx, nearSp.side, nearDest), nearSp.idx, nearSp.side
+				end
+			end
+		end
 	end
-	if bestD then return bestD, bestDest, bestKind, bestSpot end
-	return farD, farDest, farKind, farSpot
+	-- Tier 3: direct crossing destination (nearest tower first)
+	for s = 1, #spots do
+		local sp = spots[s]
+		local d = bestDriverFor(sp.dest, excluded)
+		if d then
+			return d, sp.dest, sp.kind, sp.spot, makeDockKey(sp.idx, sp.side, sp.dest), sp.idx, sp.side
+		end
+	end
+	-- Tier 4: any open far-side driver (nearest tower first)
+	for s = 1, #spots do
+		local sp = spots[s]
+		if sp.farCont and sp.farCont ~= rc then
+			local fd = bestFarDriver(sp.farCont, excluded)
+			if fd then
+				local fp = W.ExactPlace(fd.dest)
+				local dn = fp and fp.name or fd.dest
+				return fd, dn, sp.kind, sp.spot, makeDockKey(sp.idx, sp.side, dn), sp.idx, sp.side
+			end
+		end
+	end
+	return nil
 end
 
 -- where the dock card goes: top middle, else the nearest place on the screen clear of the big button and its console
@@ -709,22 +858,24 @@ function UI.LiftCardOverToasts(c) liftOverToasts(c) end
 function UI.CardCoveredByBig(c) return coveredByBig(c) end
 
 function Mod.ShowDock(force)
-	if (not force and dockShownThisVisit) or not W.db or W.db.birdTip == false then return false end
+	if not W.db or W.db.birdTip == false then return false end
 	if mapFrame() then return false end
 	if not UI.MayOpen("bird") then return false, "wait" end
 	local rv = KitMod.rideView()
 	if rideActive(rv) and (rv.rank or 0) < KitMod.RIDE_RANK.arrived then return false end
-	local d, dest, kind, spot = dockMatch()
-	if not d then return false end
+	local d, dest, kind, spot, dockKey = dockMatch()
+	if not d or not dockKey then return false end
+	if not force and (dockDismissedKeys[dockKey] or dockShownKeys[dockKey]) then return false end
 	card = card or buildCard()
 	local fmt = (kind == "by zeppelin") and "Skip the zeppelin? %s summons to %s · %s." or "Skip the boat? %s summons to %s · %s."
 	card.text:SetText(W.Lf(fmt, S(d.short) or "", W.PlaceLabel(S(dest)) or "", money(d.price)))
 	card.sub:SetText("")
 	card.tipBody = W.Lf("You can book a summon to %s instead of waiting.", W.PlaceLabel(S(dest)) or "")
 	placeDock(card)
-	dockShownThisVisit = true
+	dockShownKeys[dockKey] = true
 	card.key = d.key
 	card.dockMode = true
+	card.dockKey = dockKey
 	A.FadeIn(card, 0.2)
 	local token = {}
 	card.token = token
@@ -747,31 +898,101 @@ local function currentZoneKey()
 	return (z or "") .. "\0" .. (sz or "")
 end
 
+local function updateArrival(resetVisit)
+	local mapID, x, y = W.MyPosition()
+	if not (mapID and x and y) then return end
+	local rc, rx, ry = W.WorldPos(mapID, x, y)
+	if not (rc and rx and ry) then return end
+	activeArrival()
+	local faction = W.Faction and W.Faction() or ""
+	local now = GetTime()
+	local hitIdx, hitSide, hitDest, hitSpot, hitRank, hitDist
+	if not (W.InInstance and W.InInstance()) and W.CROSSINGS then
+		for i = 1, #W.CROSSINGS do
+			local c = W.CROSSINGS[i]
+			if faction == "" or c[faction] then
+				for side = 1, 2 do
+					local spot = side == 1 and c.a or c.b
+					local dest = side == 1 and c[2] or c[1]
+					local otherSpot = side == 1 and c.b or c.a
+					if spot and spot.mapID == mapID then
+						local sc, sx, sy = W.WorldPos(spot.mapID, spot.x, spot.y)
+						if sc == rc then
+							local dx, dy = rx - sx, ry - sy
+							local dist = math.sqrt(dx * dx + dy * dy)
+							if dist <= (N(spot.r) or 60) then
+								-- prefer the opposite end of the last crossing, then a crossing linking back to the previous continent
+								local rank = 0
+								if resetVisit and lastDockState then
+									if lastDockState.crossingIdx == i and lastDockState.side and lastDockState.side ~= side then
+										rank = 2
+									elseif lastDockState.cont and rc ~= lastDockState.cont then
+										local dc = placeContinent(dest)
+										if not dc and otherSpot then dc = (W.WorldPos(otherSpot.mapID, otherSpot.x, otherSpot.y)) end
+										if dc == lastDockState.cont then rank = 1 end
+									end
+								end
+								if not hitRank or rank > hitRank or (rank == hitRank and dist < hitDist) then
+									hitIdx, hitSide, hitDest, hitSpot, hitRank, hitDist = i, side, dest, spot, rank, dist
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	if resetVisit and lastDockState then
+		local diffCont = lastDockState.cont and rc ~= lastDockState.cont
+		local oppEnd = hitIdx and lastDockState.crossingIdx == hitIdx and lastDockState.side and lastDockState.side ~= hitSide
+		if hitIdx and (diffCont or oppEnd) then
+			recentArrival = {
+				crossingIdx = hitIdx,
+				side = hitSide,
+				fromPlace = hitDest,
+				spot = hitSpot,
+				at = now,
+				leftSpot = false,
+			}
+		elseif diffCont and not hitIdx then
+			recentArrival = nil
+		end
+	end
+	lastDockState = {
+		cont = rc,
+		crossingIdx = hitIdx,
+		side = hitSide,
+		dest = hitDest,
+		at = now,
+	}
+end
+
 local function pollDock(token)
-	if token ~= dockPollToken or dockShownThisVisit or not W.db or W.db.birdTip == false then return end
+	if token ~= dockPollToken or not W.db or W.db.birdTip == false then return end
 	local mapID = W.MyPosition()
 	local faction = W.Faction and W.Faction() or ""
 	if not (mapID and crossingHasMap(mapID, faction)) then return end
 	W.Safe("bird_dock", function()
 		Mod.ShowDock()
 	end)
-	if not dockShownThisVisit and token == dockPollToken then
+	if token == dockPollToken then
 		W.After(DOCK_POLL, function() pollDock(token) end)
 	end
 end
 
 startDockPoll = function()
 	dockPollToken = (dockPollToken or 0) + 1
-	if dockShownThisVisit or not W.db or W.db.birdTip == false then return end
+	if not W.db or W.db.birdTip == false then return end
 	local token = dockPollToken
 	pollDock(token)
 end
 
 local function onZoneEvent(resetVisit)
+	updateArrival(resetVisit)
 	local zk = currentZoneKey()
 	if resetVisit or zk ~= dockZoneKey then
 		dockZoneKey = zk
-		dockShownThisVisit = false
+		dockShownKeys = {}
 	end
 	startDockPoll()
 end
@@ -782,6 +1003,15 @@ W.On("PLAYER_ENTERING_WORLD", function() onZoneEvent(true) end)
 W.Listen("SETTINGS", function(key)
 	if key == "birdTip" then startDockPoll() end
 end)
+
+local function onHeadingDockChange()
+	if not W.db or W.db.birdTip == false then return end
+	local mapID = W.MyPosition()
+	local faction = W.Faction and W.Faction() or ""
+	if mapID and crossingHasMap(mapID, faction) then
+		W.Safe("bird_dock", function() Mod.ShowDock() end)
+	end
+end
 
 ---------------------------------------------------------------------------
 -- Helper copy box & login nudge card (2.6.3 step 16)
@@ -1315,6 +1545,7 @@ do
 		ns.loginAt = GetTime()
 		if type(W.Heading) == "table" and type(W.Heading.OnChange) == "function" then
 			W.Heading.OnChange(function()
+				W.Safe("bird_dock", onHeadingDockChange)
 				W.Safe("next_stop", function()
 					if not Mod.TryNextStop() then lookSoon() end
 				end)
