@@ -790,8 +790,8 @@ test("request_covered 2.9.3 lifted (b-neon): GLOBAL_MOUSE_DOWN next-frame timer 
 	T.clean(w)
 end)
 
-test("request_covered 2.9.3 worldmap: WorldMapFrame open (FULLSCREEN/HIGH/FULLSCREEN_DIALOG) + EllesmereUI scale keeps first click on overlay", function()
-	for _, strata in ipairs({ "FULLSCREEN", "HIGH", "FULLSCREEN_DIALOG" }) do
+test("request_covered 2.9.3 worldmap: WorldMapFrame open (DIALOG/FULLSCREEN/HIGH/FULLSCREEN_DIALOG) + EllesmereUI scale keeps first click on overlay", function()
+	for _, strata in ipairs({ "DIALOG", "FULLSCREEN", "HIGH", "FULLSCREEN_DIALOG" }) do
 		local w, r, _, toasts = setup()
 		local map = r.env.WorldMapFrame
 		map:SetFrameStrata(strata)
@@ -819,5 +819,28 @@ test("request_covered 2.9.3 worldmap: WorldMapFrame closed + EllesmereUI scale +
 	r:clickOn(win)
 	w:advance(0.05)
 	assertFirstClickBooks(w, r, toasts, "WorldMapFrame closed + EllesmereUI scale")
+	T.clean(w)
+end)
+
+test("request_covered 2.9.3 worldmap: DIALOG WorldMapFrame OnShow/OnSizeChanged + 0.35s open animation + scale without UI_SCALE_CHANGED", function()
+	local w, r, _, toasts = setup()
+	local map = r.env.WorldMapFrame
+	map:SetFrameStrata("DIALOG")
+	map:SetFrameLevel(200)
+	map:Show()
+	-- Simulate EllesmereUI opening/skinning/rescaling WorldMapFrame + UIParent scale without firing UI_SCALE_CHANGED
+	r.env.UIParent:SetScale(0.5333333333)
+	map:SetScale(0.9)
+	map:SetSize(960, 640)
+	local onSize = map:GetScript("OnSizeChanged")
+	if type(onSize) == "function" then onSize(map, 960, 640) end
+	w:advance(0.05)
+	eq(r.W.UI.RequestButtonState(), "ready", "ready right after DIALOG map OnShow/OnSizeChanged")
+	-- Simulate delayed raise/level bump during open animation (0.35s hook catches it)
+	map:SetFrameLevel(350)
+	w:advance(0.35)
+	local b = r.env.WuberRequestButton
+	ok(b and b:IsShown(), "overlay shown after DIALOG map open animation")
+	assertFirstClickBooks(w, r, toasts, "DIALOG map + 0.35s animation + scale without UI_SCALE_CHANGED")
 	T.clean(w)
 end)

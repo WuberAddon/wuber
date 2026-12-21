@@ -1793,6 +1793,37 @@ do
 	W.OnLogin(hookUIParentScale)
 	hookUIParentScale()
 end
+-- (2.9.3) When WorldMapFrame opens/closes/resizes (e.g. EllesmereUI skins, raises to DIALOG, fades, and rescales it),
+-- re-raise WuberFrame and re-sync overlays now, next frame, and after the open animation.
+do
+	local mapHooked = false
+	local function syncForMap()
+		if KitMod.inCombat() or not ((ui.win and ui.win:IsShown()) or ui.armedPlace) then return end
+		raise()
+		if UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
+	end
+	local function onMapChanged()
+		syncForMap()
+		if type(W.After) == "function" then
+			W.After(0, syncForMap)
+			W.After(0.35, syncForMap)
+		end
+	end
+	local function hookWorldMap()
+		if mapHooked then return end
+		local map = type(WorldMapFrame) == "table" and WorldMapFrame or nil
+		if not (map and type(map.HookScript) == "function") then return end
+		mapHooked = true
+		map:HookScript("OnShow", onMapChanged)
+		map:HookScript("OnHide", onMapChanged)
+		map:HookScript("OnSizeChanged", onMapChanged)
+	end
+	W.OnLogin(hookWorldMap)
+	W.On("ADDON_LOADED", function(addon)
+		if addon == "Blizzard_WorldMap" then hookWorldMap() end
+	end)
+	hookWorldMap()
+end
 -- the same, for a change that came in a fight (nothing is resized then): once the fight is over
 W.On("PLAYER_REGEN_ENABLED", function()
 	if ui.win and ui.heightPending and not KitMod.inCombat() then W.Safe("height", applyHeight, ui.heightPending == "user") end
