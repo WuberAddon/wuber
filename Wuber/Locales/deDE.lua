@@ -5083,6 +5083,11 @@ L["Open drivers in %s now (%d): lowest %s, middle %s, highest %s"] = "Offene Fah
 L["No other open drivers in %s. Across all places: one asks %s"] = "Keine anderen offenen Fahrer in %s. Überall: einer verlangt %s"
 L["No other open drivers in %s. Across all places: lowest %s, middle %s, highest %s"] = "Keine anderen offenen Fahrer in %s. Überall: niedrigster %s, Mitte %s, höchster %s"
 
+L["What's new in Wuber 2.9.2"] = "Neu in Wuber 2.9.2"
+L["Wuber Eats invites your buyer on Accept, and 11 new top driver ranks climb from 2,000 to 99,999 summons."] = "Wuber Eats lädt deinen Käufer beim Annehmen ein, und 11 neue Spitzenränge reichen von 2.000 bis 99.999 Beschwörungen."
+L["GLOW UP now shows only while open as a driver, with a crisp star crown on other players, plus cleaner battleground alerts."] = "GLOW UP zeigt sich nur noch bei offener Fahrt, mit klarer Sternenkrone über anderen Spielern, plus sauberen Schlachtfeld-Hinweisen."
+L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar icons, and Reset my earnings."] = "Fahrer erhalten Orte gerade jetzt, genaue Standort-Anzeige, Überspringen- und Geschenk-Symbole sowie Einnahmen zurücksetzen."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper ist installiert, hat aber noch keine Fahrerliste für diesen Charakter."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Öffne ihn über sein Symbol neben der Uhr, hake diesen Charakter an und gib dann /reload ein."

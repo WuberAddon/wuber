@@ -179,6 +179,12 @@ notes["2.9.1"] = {
 	W.L["Smoother Living Themes with Glass transparency, Take turns for multi-Warlock crews, first-click Request polish, and faster login."],
 	W.L["Exit the game completely and start it again once: this update adds new files."],
 }
+notes["2.9.2"] = {
+	title = W.L["What's new in Wuber 2.9.2"],
+	W.L["Wuber Eats invites your buyer on Accept, and 11 new top driver ranks climb from 2,000 to 99,999 summons."],
+	W.L["GLOW UP now shows only while open as a driver, with a crisp star crown on other players, plus cleaner battleground alerts."],
+	W.L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar icons, and Reset my earnings."],
+}
 end)
 
 local K = { MAXSAVED = 10 * 365 * 86400, W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }
