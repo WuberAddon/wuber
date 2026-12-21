@@ -275,3 +275,75 @@ test("glow clock: Drive.Net's existing 5 s clock drives the road clock (no timer
 	ok(not src:find("W.Every", 1, true) and not src:find("C_Timer", 1, true) and not src:find("W.After", 1, true), "no timer of its own")
 	T.clean(w)
 end)
+
+test("glow clock: closed or raid mode hides tier/info/wire/GlowOf and keeps saved state; reopen restores quietly and pauses SUPERNOVA between ticks", function()
+	local w, d, DR, G = solo()
+	lit(d, 10)
+	-- seed roadWas after reset so DR.SetOpen transitions emit state events as after login
+	d.W.Fire("DRIVE")
+	d.at = d.at + 10
+	DR.GlowTick()
+	eq(g(d).nova, G.NOVA_SECS - 10, "10 s burned while open")
+	d.ev = {}
+	-- close: immediate hide everywhere, saved state untouched
+	ok(DR.SetOpen(false), "closed")
+	eq(DR.Selling(), false, "not selling")
+	local t, b = DR.GlowTierNow()
+	eq(t, 0, "closed: GlowTierNow tier 0")
+	eq(b, 0, "closed: GlowTierNow bars 0")
+	local info = DR.GlowInfo()
+	eq(info.tier, 0, "closed: GlowInfo tier 0")
+	eq(info.bars, 0, "closed: GlowInfo bars 0")
+	eq(info.nova, nil, "closed: GlowInfo nova nil")
+	eq(info.left, nil, "closed: GlowInfo left nil")
+	eq(DR.GlowWire(), nil, "closed: GlowWire nil")
+	eq((d.W.GlowOf(d.W.myKey)), 0, "closed: W.GlowOf(myKey) 0")
+	eq(d.ev[#d.ev] and d.ev[#d.ev][1], 0, "closed: DRIVE_GLOW tier 0")
+	eq(d.ev[#d.ev] and d.ev[#d.ev][2], 4, "closed: from tier 4")
+	eq(d.ev[#d.ev] and d.ev[#d.ev][3], "state", "closed: why state")
+	eq(DR.GlowBellLine(0, 4, "state"), nil, "state never prints a bell line")
+	eq(g(d).bars, 10, "saved bars untouched")
+	eq(g(d).nova, G.NOVA_SECS - 10, "saved nova untouched")
+	eq(g(d).top, 4, "saved top untouched")
+	eq(g(d).novas, 0, "saved novas untouched")
+	-- toggling Show my GLOW UP while closed must still report 0
+	local evN = #d.ev
+	d.W.db.glowMine = false
+	d.W.Fire("SETTINGS", "glowMine")
+	d.W.db.glowMine = true
+	d.W.Fire("SETTINGS", "glowMine")
+	eq(#d.ev > evN and d.ev[#d.ev][1] or 0, 0, "setting toggled on while closed stays tier 0")
+	-- advance clock without calling GlowTick while closed, then reopen before next tick
+	d.at = d.at + 60
+	d.ev = {}
+	ok(DR.SetOpen(true), "reopened")
+	t, b = DR.GlowTierNow()
+	eq(t, 4, "reopened: tier 4 immediately")
+	eq(b, 10, "reopened: 10 bars immediately")
+	info = DR.GlowInfo()
+	eq(info.nova, true, "reopened: nova true")
+	eq(info.left, G.NOVA_SECS - 10, "reopened: left unchanged")
+	eq(DR.GlowWire(), "X", "reopened: GlowWire X")
+	eq((d.W.GlowOf(d.W.myKey)), 4, "reopened: W.GlowOf(myKey) 4")
+	eq(d.ev[#d.ev] and d.ev[#d.ev][1], 4, "reopened: DRIVE_GLOW tier 4")
+	eq(d.ev[#d.ev] and d.ev[#d.ev][2], 0, "reopened: from 0")
+	eq(d.ev[#d.ev] and d.ev[#d.ev][3], "state", "reopened: why state (not tip)")
+	-- first tick back must not charge the 60 closed seconds
+	DR.GlowTick()
+	eq(g(d).nova, G.NOVA_SECS - 10, "closed time between ticks was not charged")
+	d.at = d.at + 10
+	DR.GlowTick()
+	eq(g(d).nova, G.NOVA_SECS - 20, "SUPERNOVA timer resumes on road")
+	-- raid mode also hides glow while preserving saved state
+	ok(DR.SetMode("raid"), "raid mode")
+	eq(DR.GlowTierNow(), 0, "raid mode: GlowTierNow 0")
+	eq(DR.GlowInfo().tier, 0, "raid mode: GlowInfo tier 0")
+	eq(DR.GlowWire(), nil, "raid mode: GlowWire nil")
+	eq((d.W.GlowOf(d.W.myKey)), 0, "raid mode: W.GlowOf(myKey) 0")
+	eq(g(d).bars, 10, "raid mode: saved bars untouched")
+	eq(g(d).nova, G.NOVA_SECS - 20, "raid mode: saved nova untouched")
+	ok(DR.SetMode("sell"), "back to sell mode")
+	ok(DR.SetOpen(true), "open again")
+	eq(DR.GlowTierNow(), 4, "back open: tier 4")
+	T.clean(w)
+end)

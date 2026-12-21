@@ -3510,6 +3510,7 @@ do
 			local dr, d = w.Drive, w.Driver
 			local info = { tier = 2, bars = 4, toNext = 2 }
 			if shotStub(dr, "GlowInfo", function() return info end) == false then return "no shot stub (L.PhotoKit)" end
+			shotStub(dr, "Selling", function() return true end)
 			local progress = dr.GlowProgress
 			shotStub(dr, "GlowProgress", function(i)
 				local line = type(progress) == "function" and progress(i) or nil

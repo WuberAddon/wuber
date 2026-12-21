@@ -1516,6 +1516,10 @@ function GL.stars() return (W.GLOW and W.GLOW.STARS) or 5 end
 -- the tier over this key's head now: the beacon's (W.GlowOf), or the paying rider's forecast while it is newer
 function GL.tierOf(key)
 	if not key or type(W.GlowOf) ~= "function" then return 0 end
+	if key ~= W.myKey and driverFor(key) == nil then
+		GL.forecast[key] = nil
+		return 0
+	end
 	local tier = tonumber((W.GlowOf(key))) or 0
 	local f = GL.forecast[key]
 	if f then
@@ -2151,6 +2155,7 @@ function GL.release(h)
 	for _, g in ipairs(h.groups) do g:Stop() end
 	if h.burstGroups then for _, g in ipairs(h.burstGroups) do g:Stop() end end
 	GL.active[h] = nil
+	if next(GL.active) == nil then GL.sleep() end
 	for i = #h.shot, 1, -1 do
 		local s = h.shot[i]
 		h.shot[i] = nil
@@ -2409,7 +2414,7 @@ function GL.onRideGlow(r)
 	if type(g) ~= "table" or not g.up or not GL.othersOk() then return end
 	local key = W.Str(r.driverKey) or (W.Str(r.driver) and W.Key(W.Str(r.driver)))
 	local tier = tonumber(g.tier) or 0
-	if not key or tier < 1 then return end
+	if not key or tier < 1 or driverFor(key) == nil then return end
 	GL.forecast[key] = { tier = tier, untilAt = ballerWall() + GL.FORECAST }
 	for i = 1, 40 do
 		local unit = GL.UNITS[i]
@@ -2434,6 +2439,9 @@ W.Listen("DRIVE_GLOW", function(tier, was, why)
 	W.Safe("glow self", GL.ensureSelf, tier > was and (why == "tip" or why == "baller"), why == "baller")
 end)
 W.Listen("DRIVERS", function()
+	for k in pairs(GL.forecast) do
+		if driverFor(k) == nil then GL.forecast[k] = nil end
+	end
 	GL.dirty, P.glowRestack = true, true
 	if GL.count > 0 or GL.anyLit() then W.Safe("glow sweep", P.GlowSweep) end
 end)

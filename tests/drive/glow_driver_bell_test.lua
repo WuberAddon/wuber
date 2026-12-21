@@ -48,7 +48,7 @@ test("glow driver bell: burn-out says its line; no other reason (fade, parked, r
 	fire(w, W, 3, 4, "burnout")
 	eq(seen.prints[1], W.Lf("SUPERNOVA burned out. You're BLAZING: %d more tipped rides to light it again.", 4), "burn-out: 4 more")
 	eq(W.GLOW.TIERS[4] - W.GLOW.NOVA_BACK, 4, "the 4 is W.GLOW's")
-	for _, e in ipairs({ { 2, 3, "fade" }, { 0, 1, "fade" }, { 3, 4, "parked" }, { 0, 1, "parked" }, { 1, 0, "resting" }, { 2, 3, "cooled" } }) do
+	for _, e in ipairs({ { 2, 3, "fade" }, { 0, 1, "fade" }, { 3, 4, "parked" }, { 0, 1, "parked" }, { 1, 0, "resting" }, { 2, 3, "cooled" }, { 3, 0, "state" }, { 0, 3, "state" } }) do
 		fire(w, W, e[1], e[2], e[3])
 		ok(DR.GlowBellLine(e[1], e[2], e[3]) == nil, "no line for " .. e[3])
 	end

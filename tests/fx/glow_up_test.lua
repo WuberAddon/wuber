@@ -1497,3 +1497,92 @@ test("glow up: a reused holder (plate pool or your own head) fades in every part
 	noErrors(w)
 	T.clean(w)
 end)
+
+test("glow up: real driver close hides own glow, ticker and OnUpdate immediately; reopen restores same tier with no burst, moment or bell", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
+	T.settle(w)
+	local W, DR, P, GL = d.W, d.W.Drive, d.W.Plates, d.W.Plates.GLOW
+	local M = W.Mod("FX.Moments")
+	DR.SetPrice(10000)
+	T.goOnline(d)
+	w:advance(1)
+	W.Char().glow = { bars = 6, road = 0, seen = d.env.time(), top = 3, novas = 0 }
+	P.GlowSweep()
+	local h = P.GlowSelf()
+	ok(h and h:IsShown() and h.back:IsShown(), "open: own glow and backdrop shown")
+	eq(h.tier, 3, "open: BLAZING")
+	ok(GL.selfTicker ~= nil, "open: selfTicker running")
+	ok(GL.driver and GL.driver:GetScript("OnUpdate") ~= nil, "open: shared OnUpdate running")
+	local seen = { prints = 0, toasts = 0, sounds = 0, rings = 0 }
+	local oldPrint, oldToast, oldSound, oldRing = W.Print, W.UI.Toast, W.Sound, DR.Ring
+	W.Print = function() seen.prints = seen.prints + 1 end
+	W.UI.Toast = function() seen.toasts = seen.toasts + 1 end
+	W.Sound = function() seen.sounds = seen.sounds + 1 end
+	DR.Ring = function() seen.rings = seen.rings + 1 end
+	-- close: immediate, no waiting for 0.05 s DRIVE or 2 s sweep
+	ok(DR.SetOpen(false), "close driver")
+	eq(P.GlowSelf(), nil, "closed: P.GlowSelf nil immediately")
+	ok(not GL.self:IsShown() and not GL.self.back:IsShown(), "closed: holder and backdrop hidden immediately")
+	eq(GL.selfTicker, nil, "closed: selfTicker cancelled immediately")
+	eq(GL.driver and GL.driver:GetScript("OnUpdate"), nil, "closed: shared OnUpdate stopped immediately")
+	eq(DR.GlowTierNow(), 0, "closed: DR.GlowTierNow 0")
+	eq((W.GlowOf(W.myKey)), 0, "closed: W.GlowOf(myKey) 0")
+	eq(W.Char().glow.bars, 6, "closed: saved bars unchanged")
+	eq(M.GlowRun(), nil, "closed: no moment")
+	eq(seen.prints + seen.toasts + seen.sounds + seen.rings, 0, "closed: no print, toast, sound or ring")
+	-- reopen: same tier immediately, no burst/moment/bell
+	ok(DR.SetOpen(true), "reopen driver")
+	h = P.GlowSelf()
+	ok(h and h:IsShown() and h.back:IsShown(), "reopened: own glow back immediately")
+	eq(h.tier, 3, "reopened: same tier (BLAZING)")
+	ok(GL.selfTicker ~= nil, "reopened: selfTicker back")
+	eq(h.burstAt, nil, "reopened: no burstAt")
+	ok(not (h.pop and h.pop:IsPlaying()), "reopened: no pop")
+	ok(not (h.bloom and h.bloom:IsPlaying()), "reopened: no bloom")
+	ok(not (h.calmStars and h.calmStars:IsPlaying()), "reopened: no calm fade")
+	eq(M.GlowRun(), nil, "reopened: no moment run")
+	eq(M.GlowPending(), nil, "reopened: no moment pending")
+	eq(seen.prints + seen.toasts + seen.sounds + seen.rings, 0, "reopened: no print, toast, sound or ring")
+	W.Print, W.UI.Toast, W.Sound, DR.Ring = oldPrint, oldToast, oldSound, oldRing
+	noErrors(w)
+	T.clean(w)
+end)
+
+test("glow up: other driver stops glowing on unlist (X) and beacon timeout, even with an active RIDE_GLOW forecast", function()
+	local w = T.newWorld()
+	local obs, W, P, GL = observer(w)
+	local names = bots(w, obs, 2, "Closebot")
+	local k1, k2 = W.Key(names[1]), W.Key(names[2])
+	local u1, u2 = "nameplate" .. obs:plateIndexOf(names[1]), "nameplate" .. obs:plateIndexOf(names[2])
+	-- (1) X unlist while a RIDE_GLOW forecast is active
+	hearD(obs, names[1], "2")
+	eq((W.GlowOf(k1)), 1, "bot 1 lit")
+	ok(P.GlowHolder(u1) ~= nil, "bot 1 holder shown")
+	W.Fire("RIDE_GLOW", { id = "rg1", driver = names[1], driverKey = k1, glow = { tier = 2, up = true } })
+	ok(GL.forecast[k1] ~= nil, "bot 1 forecast active")
+	eq(P.GlowHolder(u1).tier, 2, "bot 1 forecast raised holder to GLOWING")
+	obs:fire("CHAT_MSG_ADDON", W.PREFIX, "X~" .. tostring(W.PROTO), "CHANNEL", names[1], "", 0, W.ChannelIndex(), W.CHANNEL)
+	eq(W.drivers[k1], nil, "X unlisted bot 1")
+	eq((W.GlowOf(k1)), 0, "X: W.GlowOf 0")
+	eq(GL.forecast[k1], nil, "X: forecast cleared")
+	eq(P.GlowHolder(u1), nil, "X: holder dropped immediately")
+	-- RIDE_GLOW for an unlisted driver must not create a forecast
+	W.Fire("RIDE_GLOW", { id = "rg1b", driver = names[1], driverKey = k1, glow = { tier = 3, up = true } })
+	eq(GL.forecast[k1], nil, "no forecast for an unlisted driver")
+	eq(GL.tierOf(k1), 0, "tierOf 0 for an unlisted driver")
+	-- (2) beacon timeout while a RIDE_GLOW forecast is active
+	hearD(obs, names[2], "2")
+	W.Fire("RIDE_GLOW", { id = "rg2", driver = names[2], driverKey = k2, glow = { tier = 2, up = true } })
+	ok(GL.forecast[k2] ~= nil and P.GlowHolder(u2) ~= nil, "bot 2 lit with forecast")
+	W.drivers[k2].heard = W.Now() - (W.Mod("Net.Base").NETK.DRIVER_TTL + 5)
+	W.drivers[k2].whisperAt = nil
+	ok(W.ExpireDrivers(), "bot 2 expired")
+	eq(W.drivers[k2], nil, "timeout removed bot 2")
+	eq((W.GlowOf(k2)), 0, "timeout: W.GlowOf 0")
+	eq(GL.forecast[k2], nil, "timeout: forecast cleared")
+	eq(P.GlowHolder(u2), nil, "timeout: holder dropped")
+	eq(P.GlowCount(), 0, "no glow holders left")
+	noErrors(w)
+	T.clean(w)
+end)
