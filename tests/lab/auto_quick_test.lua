@@ -178,7 +178,7 @@ test("auto_quick: emits PASS line cleanly when login, window, and screen checks 
 	ok(chatHas(c, "Auto check %(quick%): PASS — "), "PASS line emitted to chat")
 end)
 
-test("auto_quick: login clean FAILS on session Lua error and on WuberLabDB.errors, ignores other addons", function()
+test("auto_quick: login clean FAILS on session Lua error, ignores other addons", function()
 	-- Third-party addon error ignored
 	local w0 = newWorld()
 	w0:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK" })
@@ -202,17 +202,55 @@ test("auto_quick: login clean FAILS on session Lua error and on WuberLabDB.error
 	eq(ac1.verdict, "FAIL", "overall verdict is FAIL")
 	ok(ac1.summaryLine:find("^Auto check %(quick%): FAIL — ") and ac1.summaryLine:find("Lua error"), "FAIL summary cites Lua error: " .. tostring(ac1.summaryLine))
 	ok(chatHas(c1, "Auto check %(quick%): FAIL — "), "FAIL line emitted to chat")
+end)
 
-	-- WuberLabDB.errors fails loginClean and overall verdict
-	local w2 = newWorld()
-	w2:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK" })
-	local c2 = client(w2)
-	local L2 = c2.ns.WuberLab
-	L2.db.errors = { "saved error from login" }
-	c2.env.WuberLabBarSteps = { name = "STEPS-Q", quick = { "home" } }
-	local ac2 = runAuto(c2, w2, { mode = "quick" })
-	eq(ac2.loginClean.ok, false, "WuberLabDB.errors fails loginClean")
-	eq(ac2.verdict, "FAIL", "overall verdict is FAIL")
+test("auto_quick: only saved errors of this session and this Wuber version fail login clean, old ones are shown as old", function()
+	local w = newWorld()
+	local c = client(w)
+	local L = c.ns.WuberLab
+	local BOOM = "Interface/AddOns/Wuber/Core/Base.lua:10: injected boom"
+	local now, ver = L.Epoch(), L.RunWuberVersion()
+	ok(ver ~= "none", "Wuber is loaded: " .. tostring(ver))
+	local function check(errors)
+		L.db.errors = errors
+		return L.AutoErrorCount()
+	end
+
+	-- the shape older Labs saved: one record per session, most of them with no error at all
+	local r = check({ { at = now - 86400, over = 0, list = {} }, { at = now - 80000, over = 0, list = {} } })
+	eq(r.ok, true, "sessions without errors are no errors: " .. r.detail)
+	eq(r.old, 0, "and nothing old either")
+	r = check({ { at = now - 86400, over = 0, list = { { msg = BOOM, first = now - 86000, last = now - 86000, count = 1 } } } })
+	eq(r.ok, true, "an earlier session's error does not fail: " .. r.detail)
+	eq(r.count, 0, "it is not counted")
+	eq(r.old, 1, "it is known as old")
+	ok(r.detail:find("1 old one from earlier sessions", 1, true), "it is shown as old: " .. r.detail)
+
+	-- no time on it: cannot be placed in this session
+	eq(check({ "saved error" }).ok, true, "a bare message is old")
+	eq(check(3).ok, true, "a bare number is old")
+	eq(check(3).old, 3, "and shown as that many")
+
+	-- this session: fails, in both shapes; another version or another addon does not
+	r = check({ { msg = BOOM, at = now + 1, wuber = ver } })
+	eq(r.ok, false, "an error of this session and version fails")
+	eq(r.count, 1, "counted once")
+	eq(check({ { at = now, list = { { msg = BOOM, last = now + 1 } } } }).ok, false, "a session record with an error of this session fails")
+	r = check({ { msg = BOOM, at = now + 1, wuber = "0.0.1" } })
+	eq(r.ok, true, "an error of another Wuber version does not fail")
+	eq(r.old, 1, "it is old")
+	r = check({ { msg = "Interface/AddOns/OtherAddon/Foo.lua:1: x", at = now + 1 } })
+	eq(r.ok and r.old == 0, true, "another addon's error is neither")
+
+	-- a new error of this session still fails with old ones around, and a whole quick run passes the login check with old ones only
+	L.db.errors = { { at = now - 86400, over = 0, list = { { msg = BOOM, last = now - 86000 } } } }
+	c.env.WuberLabBarSteps = { name = "STEPS-Q", quick = { "home" } }
+	local ac = runAuto(c, w, { mode = "quick" })
+	eq(ac.loginClean.ok, true, "the quick run's login check passes: " .. tostring(ac.loginClean.detail))
+	eq(ac.runErrors, 0, "no run errors")
+	ok(not ac.summaryLine:find("Lua error,", 1, true) and not ac.summaryLine:find("injected boom", 1, true), "the old error is no reason: " .. ac.summaryLine)
+	L.LuaError(BOOM, "handler")
+	eq(L.AutoErrorCount().ok, false, "the same error happening now fails")
 end)
 
 test("auto_quick: main window open/close FAILS when open fails, close fails, or SelectTab errors", function()

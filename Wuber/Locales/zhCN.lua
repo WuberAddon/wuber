@@ -5116,6 +5116,10 @@ L["Wuber stays quiet until you open it."] = "在你打开之前，Wuber保持安
 L["On: no offers, news cards or notes come up by themselves. Your rides, places you asked to be told about, your open driver shift and new versions still show."] = "开启：优惠、新闻卡片和提示不会自动弹出。你的行程、你要求提醒的地点、你正在进行的司机班次和新版本仍会显示。"
 L["quiet silent popups pop-ups spam ads nagging annoying mute turn off"] = "安静 静音 弹窗 垃圾信息 广告 烦人 关闭"
 L["Skip the bird: off. Only when I open it is on in Settings, Riding."] = "不用坐鸟：已关闭。设置的乘车中已开启“仅在我打开时”。"
+L["Hide this card. It can come back after 3 days."] = "隐藏这张卡片。3天后它可能会再次出现。"
+L["Hide this card. It can come back the next time you log in."] = "隐藏这张卡片。下次登录时它可能会再次出现。"
+L["Shows the web address so you can copy it."] = "显示网址，方便你复制。"
+L["Shows how to get it running again."] = "显示如何让它重新运行。"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "请通过时钟旁的图标打开它，勾选此角色，然后输入 /reload。"

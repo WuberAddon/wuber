@@ -133,6 +133,48 @@ test("helper card: exact words, layering, SELF_CARDS, MayOpen, URL copy box, clo
 	T.clean(w)
 end)
 
+-- Hovers a control as the mouse does and returns the shown tip's words: title, then its lines.
+local function hoverWords(W, f)
+	f:GetScript("OnEnter")(f)
+	local tip = W.Theme.TipOwner() == f and f.wuberTip or {} -- the card is up for this control: its words
+	f:GetScript("OnLeave")(f)
+	return tostring(tip.title) .. (tip.text and " | " .. tip.text or "")
+end
+
+test("helper card: every button and icon on both Helper cards and the copy box says what it does on hover", function()
+	local w, _, W, Bird = setup({ advanced = true })
+	W.Char().helperSummons = 3
+	eq(Bird.ShowGetHelper("summons"), true, "card shows")
+	local c = Bird.GetHelperCard()
+	eq(hoverWords(W, c.x), "Close | Hide this card. It can come back the next time you log in.", "close x")
+	eq(hoverWords(W, c.notNow), "Not now | Hide this card. It can come back after 3 days.", "Not now")
+	eq(hoverWords(W, c.never), "Don't show again | Hide this card. You won't see it again.", "Don't show again")
+	eq(hoverWords(W, c.link), "Get Wuber Helper | Press Ctrl+C to copy, then paste in your browser.", "web address")
+	Bird.HideGetHelper(true)
+
+	local box = W.UI.ShowHelperCopy()
+	eq(hoverWords(W, box.x), "Close", "copy box x")
+	eq(hoverWords(W, box.edit), "Get Wuber Helper | Press Ctrl+C to copy, then paste in your browser.", "copy box address")
+	W.UI.HideHelperCopy()
+	T.clean(w)
+
+	for status, tip in pairs({ none = "Get Wuber Helper | Shows the web address so you can copy it.",
+		stale = "How to fix | Shows how to get it running again." }) do
+		local w2, _, W2, Bird2 = setup({ advanced = true })
+		W2.db.helperNudgeOff = false
+		-- stub: W.HelperStatus returns status string
+		W2.HelperStatus = function() return status end
+		w2:advance(65)
+		local n = Bird2.HelperCard()
+		ok(n and H.visible(n), "login card shows for " .. status)
+		eq(hoverWords(W2, n.primary), tip, status .. " main button")
+		eq(hoverWords(W2, n.x), "Close | Hide this card. It can come back after 3 days.", status .. " close x")
+		eq(hoverWords(W2, n.notNow), "Not now | Hide this card. It can come back after 3 days.", status .. " Not now")
+		eq(hoverWords(W2, n.never), "Don't show again | Hide this card. You won't see it again.", status .. " Don't show again")
+		T.clean(w2)
+	end
+end)
+
 test("helper card: only shows when HelperStatus is none (never ok, stale, nolist, elsewhere, mac)", function()
 	for _, status in ipairs({ "ok", "stale", "nolist", "elsewhere", "mac" }) do
 		local w, _, W, Bird = setup({ advanced = true })
