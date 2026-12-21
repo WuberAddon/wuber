@@ -1190,6 +1190,7 @@ const FACT_IDS = [
   ['RXPARROW', 'RestedXP arrow (RXPG_ARROW.element)', 'moment'],
   ['GUIDELIME', 'Guidelime arrow (GuidelimeArrow.element)', 'moment'],
   ['QUESTWAY', 'Quest waypoint (C_QuestLog.GetNextWaypoint)', 'moment'],
+  ['LAYERPROBE', 'Layer probe (creature GUIDs & phase)', 'moment'],
 ];
 
 function readFacts(f, account, out) {

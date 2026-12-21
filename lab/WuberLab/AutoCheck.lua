@@ -1271,7 +1271,7 @@ local function doneIds(prior)
 	for _, r in ipairs(prior.screens or {}) do mark(r.id, r.view) end
 	for _, r in ipairs(prior.results or {}) do if r.kind == "screen" then mark(r.id, r.view) end end
 	local out = {}
-	for _, s in ipairs(L.AutoScreens()) do
+	for _, s in ipairs(L.AutoScreens(true)) do
 		local v = seen[s.id]
 		if v and (s.only == "unfolded" or v.folded) and (not (s.unfold or s.only == "unfolded") or v.unfolded) then out[s.id] = true end
 	end
@@ -1394,33 +1394,40 @@ end
 local AUTO_GONE_SHOTS = { settings_summoner = true, settings_bug = true }
 
 -- The screens of a run: the tour's own (not the gated ones: they need the flight map or OpenMap's window), then the extra ones.
-function L.AutoScreens()
+-- Opt-in screens (s.optIn, e.g. the 60 s layer probe) are left out unless includeOptIn is true.
+function L.AutoScreens(includeOptIn)
 	local out = {}
 	for _, s in ipairs(L.PHOTO_SCREENS or {}) do
 		if not AUTO_GONE_SHOTS[s.id] then out[#out + 1] = s end
 	end
-	for _, s in ipairs(L.AUTO_SCREENS) do out[#out + 1] = s end
+	for _, s in ipairs(L.AUTO_SCREENS) do
+		if includeOptIn or not s.optIn then out[#out + 1] = s end
+	end
 	return out
 end
 
 -- seconds a run takes, about
 function L.AutoEstimate(screens, allShots)
-	local n = 0
+	local n, optInSecs = 0, 0
 	for _, s in ipairs(screens or L.AutoScreens()) do
-		if s.only ~= "unfolded" then n = n + 1 end
-		if s.unfold or s.only == "unfolded" then n = n + 1 end
+		if s.optIn and tonumber(s.duration) then
+			optInSecs = optInSecs + tonumber(s.duration)
+		else
+			if s.only ~= "unfolded" then n = n + 1 end
+			if s.unfold or s.only == "unfolded" then n = n + 1 end
+		end
 	end
 	if not allShots then -- (job 2880) no screenshot, no wait: the checks and the settling only (new screens add a shot each)
-		return math.ceil(n * (L.PHOTO_WAIT + 2 * L.PHOTO_POLL + L.AUTO_NOSHOT_GAP + 0.25)), n
+		return math.ceil(n * (L.PHOTO_WAIT + 2 * L.PHOTO_POLL + L.AUTO_NOSHOT_GAP + 0.25) + optInSecs), n
 	end
-	return math.ceil(n * (math.max(L.PHOTO_WAIT + 2 * L.PHOTO_POLL + L.PHOTO_GAP + 0.1, L.PHOTO_APART + 0.2) + L.AUTO_SHOT_WAIT + 0.25)), n
+	return math.ceil(n * (math.max(L.PHOTO_WAIT + 2 * L.PHOTO_POLL + L.PHOTO_GAP + 0.1, L.PHOTO_APART + 0.2) + L.AUTO_SHOT_WAIT + 0.25) + optInSecs), n
 end
 
 -- the screens of a list of ids, in run order (for the time estimate)
 function L.AutoScreensOf(ids)
 	local want, out = {}, {}
 	for _, id in ipairs(ids or {}) do want[id] = true end
-	for _, s in ipairs(L.AutoScreens()) do if want[s.id] then out[#out + 1] = s end end
+	for _, s in ipairs(L.AutoScreens(true)) do if want[s.id] then out[#out + 1] = s end end
 	return out
 end
 
@@ -1428,7 +1435,7 @@ end
 -- exact (a STEPS file names screens): a word that is a screen's whole id means that screen only ("home" is not home_bounty)
 local function resolve(words, exact)
 	local want, unknown = {}, {}
-	local all = L.AutoScreens()
+	local all = L.AutoScreens(true)
 	for _, w in ipairs(words) do
 		local hit = false
 		local whole = false
@@ -1440,7 +1447,8 @@ local function resolve(words, exact)
 			local side = s.side == "rider" and "ride" or (s.side == "driver" and "drive" or s.side)
 			if whole then
 				if id == w then want[s.id] = true hit = true end
-			elseif (w == "steps" and s.auto) or (w == side and not s.auto) or id == w or id:sub(1, #w) == w then
+			elseif (w == "steps" and s.auto and not s.optIn) or (w == side and not s.auto and not s.optIn) or id == w
+				or (not s.optIn and id:sub(1, #w) == w) or (s.optIn and #w >= 5 and id:sub(1, #w) == w) then
 				want[s.id] = true
 				hit = true
 			end
@@ -1448,7 +1456,7 @@ local function resolve(words, exact)
 		if not hit then unknown[#unknown + 1] = w end
 	end
 	local ids = {}
-	for _, s in ipairs(L.AutoScreens()) do if want[s.id] then ids[#ids + 1] = s.id end end
+	for _, s in ipairs(L.AutoScreens(true)) do if want[s.id] then ids[#ids + 1] = s.id end end
 	return ids, unknown
 end
 
@@ -1561,7 +1569,7 @@ function L.AutoStart(opts)
 		screen = ("%.0f x %.0f, UI scale %.2f"):format(num(m(up, "GetWidth")) or 0, num(m(up, "GetHeight")) or 0, num(m(up, "GetEffectiveScale")) or 0),
 		window = win and ("%.0f x %.0f, scale %.2f"):format(num(m(win, "GetWidth")) or 0, num(m(win, "GetHeight")) or 0, num(m(win, "GetScale")) or 0) or "?",
 		api = ("GetScaledRect %s, DoesClipChildren %s, GetEffectiveAlpha %s"):format(has(up, "GetScaledRect"), has(up, "DoesClipChildren"), has(up, "GetEffectiveAlpha")) }
-	local ok, why2 = L.TourStart({ screens = L.AutoScreens(), only = only, subset = "auto" .. (run.subset and (" " .. run.subset) or ""), auto = hooks })
+	local ok, why2 = L.TourStart({ screens = L.AutoScreens(only ~= nil), only = only, subset = "auto" .. (run.subset and (" " .. run.subset) or ""), auto = hooks })
 	if not ok then
 		run = nil
 		return false, why2
@@ -1610,6 +1618,9 @@ function L.AutoStop(reason)
 			return true
 		end
 		return false
+	end
+	if type(L.LayerProbe) == "table" and type(L.LayerProbe.IsAuto) == "function" and L.LayerProbe.IsAuto() then
+		L.LayerProbe.Stop(reason or "/lab auto stop")
 	end
 	L.TourStop(reason or "/lab auto stop")
 	return true
