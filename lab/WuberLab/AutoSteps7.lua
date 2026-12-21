@@ -2868,4 +2868,62 @@ do
 		verify = function()
 			return data().summonCallout or { result("summon callout", "skip", "did not run") }
 		end })
+
+	step({ id = "summon_marker", group = "driving",
+		title = "Summon raid marker: OFF by default, Settings toggle row present, and party/raid read-only probe",
+		need = function(W)
+			return type(W) == "table" and type(W.Drive) == "table"
+				and type(W.Drive.Opt) == "function" and type(W.Drive.SummonMarkerOf) == "function"
+		end,
+		run = function(W, view)
+			local r = runOf("settings_driving")(W, view)
+			if r ~= true then return r end
+			local DR = W.Drive
+			local out = {}
+			local function rec(name, ok, detail)
+				out[#out + 1] = result(name, ok and "pass" or "look", detail)
+			end
+			local defVal = DR.OPT_LATE and DR.OPT_LATE.summonMarker
+			rec("summon marker default OFF", defVal == false,
+				"DR.OPT_LATE.summonMarker = " .. tostring(defVal))
+			local optIsOff = DR.Opt("summonMarker") == false
+			local trackedOff = DR.SummonMarkerOf("Sample Rider")
+			rec("summon marker off when disabled", (not optIsOff) or trackedOff == nil,
+				"Opt=" .. tostring(DR.Opt("summonMarker")) .. ", tracked=" .. tostring(trackedOff))
+			local st = type(W.UI) == "table" and W.UI.settings
+			local ctl = st and type(st.controls) == "table" and st.controls["drive.summonMarker"]
+			rec("summon marker settings row", ctl ~= nil,
+				ctl and "Settings > Driving switch drive.summonMarker present" or "missing drive.summonMarker switch")
+			local gGroup, gRaid = rawget(_G, "IsInGroup"), rawget(_G, "IsInRaid")
+			local gGetMark, gSetMark = rawget(_G, "GetRaidTargetIndex"), rawget(_G, "SetRaidTarget")
+			local inGroup, inRaid = false, false
+			if type(gGroup) == "function" then
+				local okG, g = pcall(gGroup)
+				inGroup = okG and (L.plain and L.plain(g) == true) or false
+			end
+			if type(gRaid) == "function" then
+				local okR, rd = pcall(gRaid)
+				inRaid = okR and (L.plain and L.plain(rd) == true) or false
+			end
+			local hasApis = type(gGetMark) == "function" and type(gSetMark) == "function"
+			local playerMark = "n/a"
+			if hasApis then
+				local okM, mv = pcall(gGetMark, "player")
+				if not okM then
+					playerMark = "err"
+				elseif L.plain then
+					local pm = L.plain(mv)
+					playerMark = pm == nil and "none/secret" or tostring(pm)
+				else
+					playerMark = tostring(mv)
+				end
+			end
+			rec("summon marker api and group probe", hasApis,
+				"apis=" .. tostring(hasApis) .. ", inGroup=" .. tostring(inGroup) .. ", inRaid=" .. tostring(inRaid) .. ", playerMark=" .. playerMark)
+			data().summonMarker = out
+			return true
+		end,
+		verify = function()
+			return data().summonMarker or { result("summon marker", "skip", "did not run") }
+		end })
 end

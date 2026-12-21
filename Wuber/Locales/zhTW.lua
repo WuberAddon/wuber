@@ -5111,6 +5111,10 @@ L["Call out summons in group chat"] = "在隊伍聊天中提示召喚"
 L["Posts a short line in party or raid chat when you start a summon."] = "開始召喚時，在隊伍或團隊聊天中發送一條簡短提示。"
 L["On: when you click the big button to start a summon, posts one line in raid chat (if in a raid) or party chat (if in a party) asking everyone to click the portal. At most once every 20 seconds per rider; never in dungeons, raids, battlegrounds, arenas or instance groups. Off: no group chat callout."] = "開啟：點擊大按鈕開始召喚時，在團隊聊天（團隊中）或隊伍聊天（小隊中）發送一行提示，請大家點擊傳送門。每位乘客每 20 秒最多一次；絕不在地城、團隊副本、戰場、競技場或副本隊伍中發送。關閉：不在隊伍聊天中提示。"
 L["callout call out announce summon portal party raid group chat click"] = "提示 喊話 播報 召喚 傳送門 門 隊伍 團隊 聊天 點擊"
+L["Mark the player being summoned"] = "標記正在召喚的玩家"
+L["Puts a raid marker on the rider when your summon starts."] = "開始召喚時為乘客加上團隊標記。"
+L["On: when your Ritual of Summoning starts on a rider, puts a free raid marker on them (prefers Star through Square, and only uses Cross or Skull if those are taken). If all 8 markers are used, moves the oldest finished Wuber marker. Keeps the marker after arrival, and clears only Wuber's own marker when the ride ends, the rider leaves the group, or you stop or pause driving. Never replaces or clears markers set by the group, and never runs in combat, dungeons, raids, battlegrounds, arenas, or instance groups. In a raid you need leader or assistant; in a party anyone can mark. Off: never sets raid markers."] = "開啟：對乘客開始召喚儀式時，為其加上空閒的團隊標記（優先使用星星到方塊，僅在這些已被使用時才使用叉叉或骷髏）。若 8 個標記都已被使用，則移動最早完成的 Wuber 標記。乘客抵達後保留標記，僅在行程結束、乘客離隊或你停止或暫停接單時清除 Wuber 自己設定的標記。絕不替換或清除隊伍已有的標記，且絕不在戰鬥中、地城、團隊副本、戰場、競技場或副本隊伍中執行。在團隊中需要團長或助理權限；在小隊中任何人都可以標記。關閉：從不設定團隊標記。"
+L["mark marker raid target icon star circle diamond triangle moon square cross skull summon"] = "標記 團隊標記 目標 圖示 星星 大餅 菱形 三角 月亮 方塊 叉叉 十字 骷髏 召喚"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安裝，但還沒有此角色的司機清單。"

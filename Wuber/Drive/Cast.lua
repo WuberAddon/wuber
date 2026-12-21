@@ -12,8 +12,9 @@
 --   DR.SummonTrouble (#394: why a cast now would fail, for the button's words),
 --   DR.SummonPending, DR.SummonHeld (2.4, the double-summon guard: DR.NextSummon never gives a rider
 --   the game says has a summon waiting; the button's PreClick looks once more first),
---   DR.SummonCalloutLine, DR.MarkSummonCallout (optional party/raid callout on summon start, 20 s per rider, off in instances)
--- Internals: CALL_AGAIN, CALLOUT_COOLDOWN, COLORS, HEIGHT, SAY, VERB, WIDTH, btnDB, call, calloutAt, calls, due, isLeader, mode,
+--   DR.SummonCalloutLine, DR.MarkSummonCallout (optional party/raid callout on summon start, 20 s per rider, off in instances),
+--   DR.SummonMarkerOf (optional raid marker 1..8 on summon start; off by default, never replaces group markers)
+-- Internals: CALL_AGAIN, CALLOUT_COOLDOWN, COLORS, HEIGHT, MARKER_ORDER, SAY, VERB, WIDTH, btnDB, call, calloutAt, calls, due, isLeader, mode,
 --   money, myStation, now, opts, raidTold, ritualName, settled, short, sorted, state, str1, units,
 --   watching, heldHelpers, holdStart, holdStop (2.3.0: a group member without Wuber who holds my
 --   portal 2 s or more is named in HELP field 2, once per summon), SUMMON, seen, summonRead,
@@ -24,7 +25,9 @@
 -- Later: (none)
 -- Events: listens On UNIT_SPELLCAST_SENT, On UNIT_SPELLCAST_START, On UNIT_SPELLCAST_CHANNEL_START, On
 --   UNIT_SPELLCAST_SUCCEEDED, On UNIT_SPELLCAST_CHANNEL_STOP, On UNIT_SPELLCAST_FAILED, On
---   UNIT_SPELLCAST_INTERRUPTED, On BAG_UPDATE_DELAYED; fires DRIVE_RITUAL (2.3.0: phase "t" when this window targets a rider
+--   UNIT_SPELLCAST_INTERRUPTED, On BAG_UPDATE_DELAYED, On GROUP_ROSTER_UPDATE, On GROUP_LEFT,
+--   On PLAYER_REGEN_ENABLED, Listen DRIVE, Listen DRIVE_RAID, Listen DRIVE_REMOVED, Listen DRIVE_STATE,
+--   Listen SETTINGS; fires DRIVE_RITUAL (2.3.0: phase "t" when this window targets a rider
 --   for the summon); skinButton and skin (old line 49) moved to Drive.Button
 -- Standalone: no
 -- Test: tests/drive/cast_test.lua
@@ -245,6 +248,317 @@ end
 function DR.MarkSummonCallout(name, t)
 	local k = str1(name) and W.Key(name) or nil
 	if k then calloutAt[k] = t or now() end
+end
+
+---------------------------------------------------------------------------
+-- Summon raid marker (optional, off by default)
+---------------------------------------------------------------------------
+
+local MARKER_ORDER = { 1, 2, 3, 4, 5, 6, 7, 8 } -- Star..Square first; Cross (7) and Skull (8) last
+-- [rider key] = { index = 1..8, unit, done, doneAt, setAt, seq, inRaidQueue }
+local summonMarkers = {}
+local summonMarkerSeq = 0
+local summonMarkerSawOpen = false
+
+local function isSecret(v)
+	if type(v) == "nil" then return false end
+	if type(issecretvalue) ~= "function" then return false end
+	local ok, is = pcall(issecretvalue, v)
+	return not ok or is == true
+end
+
+local function markerInCombat()
+	if type(W.InCombat) == "function" and W.InCombat() then return true end
+	if type(InCombatLockdown) == "function" then
+		local ok, v = pcall(InCombatLockdown)
+		if not ok or plain(v) == true then return true end
+	end
+	return false
+end
+
+local function markerInGroup()
+	local g = call("InGroup")
+	if g == nil and type(IsInGroup) == "function" then
+		local ok, v = pcall(IsInGroup)
+		g = ok and plain(v) == true
+	end
+	return g == true
+end
+
+local function markerInRaid()
+	local r = call("InRaid")
+	if r == nil and type(IsInRaid) == "function" then
+		local ok, v = pcall(IsInRaid)
+		r = ok and plain(v) == true
+	end
+	return r == true
+end
+
+local function hasMarkerPermission()
+	if not markerInGroup() then return false end
+	if not markerInRaid() then return true end -- in PARTY: any party member may set markers
+	for _, fname in ipairs({ "UnitIsGroupLeader", "UnitIsGroupAssistant", "UnitIsRaidOfficer" }) do
+		local fn = rawget(_G, fname)
+		if type(fn) == "function" then
+			local ok, v = pcall(fn, "player")
+			if ok and plain(v) == true then return true end
+		end
+	end
+	return false
+end
+
+local function canModifyMarkers()
+	if markerInCombat() then return false end
+	if inBlockedInstance() then return false end
+	return hasMarkerPermission()
+end
+
+local function canMarkUnit(unit)
+	if type(unit) ~= "string" or unit == "" then return false end
+	local fn = rawget(_G, "CanBeRaidTarget")
+	if type(fn) == "function" then
+		local ok, v = pcall(fn, unit)
+		if not ok or plain(v) ~= true then return false end
+	end
+	return true
+end
+
+-- Returns (index 1..8 or nil, blocked). blocked = true means secret/error/unexpected: never overwrite or clear.
+local function readRaidTarget(unit)
+	local fn = rawget(_G, "GetRaidTargetIndex")
+	if type(fn) ~= "function" or type(unit) ~= "string" or unit == "" then return nil, true end
+	local ok, v = pcall(fn, unit)
+	if not ok or isSecret(v) then return nil, true end
+	if v == nil then return nil, false end
+	local idx = num(v)
+	if not idx then return nil, true end
+	if idx == 0 then return nil, false end
+	idx = math.floor(idx)
+	if idx >= 1 and idx <= 8 then return idx, false end
+	return nil, true
+end
+
+local function writeRaidTarget(unit, index)
+	local fn = rawget(_G, "SetRaidTarget")
+	if type(fn) ~= "function" or type(unit) ~= "string" or unit == "" then return false end
+	local ok = pcall(fn, unit, index)
+	return ok == true
+end
+
+local function groupUnitList()
+	local list = { "player" }
+	for i = 1, 4 do list[#list + 1] = "party" .. i end
+	for i = 1, 40 do list[#list + 1] = "raid" .. i end
+	return list
+end
+
+local function scanUsedMarkers(skipKey)
+	local used = {}
+	for _, u in ipairs(groupUnitList()) do
+		local idx = readRaidTarget(u)
+		if idx then used[idx] = true end
+	end
+	for k, m in pairs(summonMarkers) do
+		if k ~= skipKey and m.index then used[m.index] = true end
+	end
+	return used
+end
+
+local function markerIndexInUse(idx, skipKey, skipUnit)
+	for _, u in ipairs(groupUnitList()) do
+		if u ~= skipUnit then
+			local cur = readRaidTarget(u)
+			if cur == idx then return true end
+		end
+	end
+	for k, m in pairs(summonMarkers) do
+		if k ~= skipKey and m.index == idx then return true end
+	end
+	return false
+end
+
+local function clearSummonMarker(rk)
+	local m = rk and summonMarkers[rk]
+	if not m then return false end
+	local unit = units()[rk]
+	-- Rider left the group (or unit token gone): drop without touching recycled unit tokens.
+	if type(unit) ~= "string" or unit == "" then
+		summonMarkers[rk] = nil
+		return false
+	end
+	if not canModifyMarkers() then return false end
+	local cur, blocked = readRaidTarget(unit)
+	if blocked then return false end
+	if cur ~= m.index then
+		-- Already cleared or changed by the group: never clear their marker.
+		summonMarkers[rk] = nil
+		return false
+	end
+	if writeRaidTarget(unit, 0) then
+		summonMarkers[rk] = nil
+		return true
+	end
+	return false
+end
+
+local function pickReusableMarker()
+	local finished = {}
+	for k, m in pairs(summonMarkers) do
+		if m.done and m.index then finished[#finished + 1] = { key = k, m = m } end
+	end
+	table.sort(finished, function(a, b)
+		local da, db = a.m.doneAt or 0, b.m.doneAt or 0
+		if da ~= db then return da < db end
+		return (a.m.seq or 0) < (b.m.seq or 0)
+	end)
+	for _, entry in ipairs(finished) do
+		local k, m = entry.key, entry.m
+		local idx = m.index
+		local oldUnit = units()[k]
+		if type(oldUnit) ~= "string" or oldUnit == "" then
+			summonMarkers[k] = nil
+			if not markerIndexInUse(idx, k, nil) then return idx end
+		else
+			local cur, blocked = readRaidTarget(oldUnit)
+			if not blocked then
+				if cur == idx then
+					if not markerIndexInUse(idx, k, oldUnit) and clearSummonMarker(k) then
+						return idx
+					end
+				else
+					summonMarkers[k] = nil
+					if not markerIndexInUse(idx, k, nil) then return idx end
+				end
+			end
+		end
+	end
+	return nil
+end
+
+local function markSummonStart(name)
+	if call("Opt", "summonMarker") ~= true then return false end
+	if not canModifyMarkers() then return false end
+	local rk = str1(name) and W.Key(name) or nil
+	if not rk then return false end
+	local unit = units()[rk]
+	if type(unit) ~= "string" or unit == "" then return false end
+	if not canMarkUnit(unit) then return false end
+	local cur, blocked = readRaidTarget(unit)
+	if blocked then return false end
+	local existing = summonMarkers[rk]
+	if cur then
+		if existing and existing.index == cur then
+			existing.unit, existing.done, existing.doneAt, existing.setAt = unit, false, nil, now()
+			existing.inRaidQueue = mode() == "raid" and type(DR.raidRows) == "table" and DR.raidRows[rk] ~= nil
+			if call("IsOpen") == true then summonMarkerSawOpen = true end
+			return true
+		end
+		if existing then summonMarkers[rk] = nil end
+		return false
+	end
+	if existing then summonMarkers[rk] = nil end
+	local used = scanUsedMarkers(nil)
+	local chosen
+	for _, idx in ipairs(MARKER_ORDER) do
+		if not used[idx] then chosen = idx break end
+	end
+	if not chosen then chosen = pickReusableMarker() end
+	if not chosen then return false end
+	if not writeRaidTarget(unit, chosen) then return false end
+	summonMarkerSeq = summonMarkerSeq + 1
+	summonMarkers[rk] = {
+		index = chosen,
+		unit = unit,
+		done = false,
+		doneAt = nil,
+		setAt = now(),
+		seq = summonMarkerSeq,
+		inRaidQueue = mode() == "raid" and type(DR.raidRows) == "table" and DR.raidRows[rk] ~= nil,
+	}
+	if call("IsOpen") == true then summonMarkerSawOpen = true end
+	return true
+end
+
+local function markSummonDoneByKey(rk)
+	local m = rk and summonMarkers[rk]
+	if m and not m.done then
+		m.done = true
+		m.doneAt = now()
+		return true
+	end
+	return false
+end
+
+local function markSummonDone(name)
+	local rk = str1(name) and W.Key(name) or nil
+	return rk and markSummonDoneByKey(rk) or false
+end
+
+local function markerDriverStopped()
+	if call("Active") == false then return true end
+	if call("IsPaused") == true then return true end
+	if type(DR.Paused) == "function" and call("Paused") == true then return true end
+	local open = call("IsOpen")
+	if open == true then
+		summonMarkerSawOpen = true
+	elseif summonMarkerSawOpen and open == false then
+		return true
+	end
+	return false
+end
+
+local function clearAllSummonMarkers()
+	local keys = {}
+	for k in pairs(summonMarkers) do keys[#keys + 1] = k end
+	for _, k in ipairs(keys) do clearSummonMarker(k) end
+end
+
+local function sweepRaidMarkers()
+	if next(summonMarkers) == nil then return end
+	if markerDriverStopped() then
+		clearAllSummonMarkers()
+		if next(summonMarkers) == nil then summonMarkerSawOpen = false end
+		return
+	end
+	local rows = type(DR.raidRows) == "table" and DR.raidRows or {}
+	local keys = {}
+	for k, m in pairs(summonMarkers) do
+		if m.inRaidQueue and not rows[k] then keys[#keys + 1] = k end
+	end
+	for _, k in ipairs(keys) do clearSummonMarker(k) end
+end
+
+local function sweepMarkers()
+	if next(summonMarkers) == nil then return end
+	if not markerInGroup() then
+		for k in pairs(summonMarkers) do summonMarkers[k] = nil end
+		summonMarkerSawOpen = false
+		return
+	end
+	if markerDriverStopped() then
+		clearAllSummonMarkers()
+		if next(summonMarkers) == nil then summonMarkerSawOpen = false end
+		return
+	end
+	local u = units()
+	local rows = type(DR.raidRows) == "table" and DR.raidRows or {}
+	local keys = {}
+	for k, m in pairs(summonMarkers) do
+		if type(u[k]) ~= "string" or u[k] == "" then
+			keys[#keys + 1] = k
+		elseif m.inRaidQueue and not rows[k] then
+			keys[#keys + 1] = k
+		end
+	end
+	for _, k in ipairs(keys) do clearSummonMarker(k) end
+end
+
+-- Read-only lookup: the raid marker index Wuber currently tracks for a rider, or nil (and done flag).
+function DR.SummonMarkerOf(name)
+	local rk = str1(name) and W.Key(name) or nil
+	local m = rk and summonMarkers[rk]
+	if not m then return nil end
+	return m.index, m.done == true
 end
 
 local function raidRows()
@@ -951,6 +1265,7 @@ local function begin(guid, channel)
 		if not DR.cast then call("Changed") return end -- (another Warlock has this rider: DR.SameRider)
 		local c = findName(name)
 		DR.cast.saidAt = c and c.castAt
+		pcall(markSummonStart, name)
 	end
 	local last = two.last
 	two.last = nil
@@ -1012,6 +1327,7 @@ local function finish(ok)
 	if ok and cast.holds then heldHelpers(cast, now(), true) end
 	DR.cast, DR.castIntent, DR.castIdle = nil, nil, nil
 	DR.castOver = cast.stopAt or now()
+	if ok and cast.name then pcall(markSummonDone, cast.name) end
 	if cast.name then call("Do", "END", cast.name, ok and 1 or 0) end
 	if cast.name and crewed() then
 		-- said again: a window that missed it would take this rider for "being summoned" for five minutes
@@ -1464,10 +1780,28 @@ function DR.PortalFactLines()
 	}
 end
 
+W.On("GROUP_ROSTER_UPDATE", function() pcall(sweepMarkers) end)
+W.On("GROUP_LEFT", function() pcall(sweepMarkers) end)
+W.On("PLAYER_REGEN_ENABLED", function() if next(summonMarkers) ~= nil then pcall(sweepMarkers) end end)
+W.Listen("DRIVE", function() pcall(sweepMarkers) end)
+W.Listen("DRIVE_RAID", function() pcall(sweepRaidMarkers) end)
+W.Listen("SETTINGS", function(k) if k == "drive" or k == "paused" then pcall(sweepMarkers) end end)
+W.Listen("DRIVE_REMOVED", function(c)
+	local rk = riderKey(c)
+	if rk then pcall(clearSummonMarker, rk) end
+end)
+W.Listen("DRIVE_STATE", function(c)
+	if type(c) == "table" and (c.state == "arrived" or c.state == "done") then
+		local rk = riderKey(c)
+		if rk then pcall(markSummonDoneByKey, rk) end
+	end
+end)
+
 -- Once a second: a ritual whose end the events did not tell.
 function DR.CastWatch(t)
 	t = t or now()
 	call("SummonLook", t) -- 2.4: the game's word on each waiting rider's summon, once a second
+	if next(summonMarkers) ~= nil then pcall(sweepMarkers) end
 	if two.watch[1] then watchSummons(t) end
 	for key, wt in pairs(watching) do
 		-- a friend's ritual whose end we never saw (out of range): over after 330 s
@@ -1518,6 +1852,7 @@ Mod.CALL_AGAIN = CALL_AGAIN
 Mod.CALLOUT_COOLDOWN = CALLOUT_COOLDOWN
 Mod.COLORS = COLORS
 Mod.HEIGHT = HEIGHT
+Mod.MARKER_ORDER = MARKER_ORDER
 Mod.SAY = SAY
 Mod.VERB = VERB
 Mod.WIDTH = WIDTH
