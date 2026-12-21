@@ -1300,6 +1300,7 @@ do
 				local pre = call(b.GetScript, b, "PreClick")
 				local post = call(b.GetScript, b, "PostClick")
 				if type(pre) == "function" then pcall(pre, b, "LeftButton", false) end
+				pcall(b.SetAttribute, b, "macrotext", "")
 				if type(post) == "function" then pcall(post, b, "LeftButton", false) end
 			end
 			st.line = fn(W.UI, "RequestButtonLine") and call(W.UI.RequestButtonLine) or ""

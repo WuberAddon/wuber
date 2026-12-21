@@ -772,3 +772,20 @@ test("request_covered 2.9.3 lifted (b-hhigh): hookPillEnter resyncs on exposed p
 	eq(syncCalls, 0, "overlay fwdEnter does not trigger redundant SyncSecure")
 	T.clean(w)
 end)
+
+test("request_covered 2.9.3 lifted (b-neon): GLOBAL_MOUSE_DOWN next-frame timer and GLOBAL_MOUSE_UP restore overlay", function()
+	local w, r, _, toasts = setup()
+	local b = r.env.WuberRequestButton
+	r:fire("GLOBAL_MOUSE_DOWN")
+	-- Simulate C-side SetToplevel raise happening after GLOBAL_MOUSE_DOWN Lua handlers ran
+	b:SetFrameStrata("LOW")
+	b:SetFrameLevel(1)
+	w:advance(0.05)
+	eq(r.W.UI.RequestButtonState(), "ready", "W.After(0) from GLOBAL_MOUSE_DOWN restores overlay")
+	-- Lower again and verify GLOBAL_MOUSE_UP also restores overlay
+	b:SetFrameStrata("LOW")
+	b:SetFrameLevel(1)
+	r:fire("GLOBAL_MOUSE_UP")
+	assertFirstClickBooks(w, r, toasts, "after GLOBAL_MOUSE_UP resync")
+	T.clean(w)
+end)

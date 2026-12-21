@@ -609,23 +609,29 @@ local function ensureScrollHopButton()
 	end)
 end
 -- Lays the secure buttons over their pills (out of combat only).
+local syncing = false
 function UI.SyncSecure()
-	if inCombat() then return end
-	if W.SCROLL_HOP_ON == true and not secure.scrollHop then ensureScrollHopButton() end
-	if not secure.scrollKick then ensureScrollKickButton() end
-	if secure.request then placeOverlay(secure.request, overlayTarget("request")) end
-	if secure.cancel then placeOverlay(secure.cancel, overlayTarget("cancel")) end
-	if secure.go then placeOverlay(secure.go, overlayTarget("go")) end
-	if secure.advert then placeOverlay(secure.advert, overlayTarget("advert")) end
-	if secure.eats then placeOverlay(secure.eats, overlayTarget("eats")) end
-	if secure.eatsTarget then placeOverlay(secure.eatsTarget, overlayTarget("eatsTarget")) end
-	if secure.share then placeOverlay(secure.share, overlayTarget("share")) end
-	if secure.heard then placeOverlay(secure.heard, overlayTarget("heard")) end
-	if secure.scrollKick then placeOverlay(secure.scrollKick, overlayTarget("scrollKick")) end
-	if secure.scrollHop then placeOverlay(secure.scrollHop, overlayTarget("scrollHop")) end
-	-- the big driver button docks over its slot on the Drive tab, else floats (Driver.lua)
-	local Dr = W.Driver
-	if type(Dr) == "table" and type(Dr.SyncDock) == "function" then call(Dr.SyncDock) end
+	if inCombat() or syncing then return end
+	syncing = true
+	local ok, err = pcall(function()
+		if W.SCROLL_HOP_ON == true and not secure.scrollHop then ensureScrollHopButton() end
+		if not secure.scrollKick then ensureScrollKickButton() end
+		if secure.request then placeOverlay(secure.request, overlayTarget("request")) end
+		if secure.cancel then placeOverlay(secure.cancel, overlayTarget("cancel")) end
+		if secure.go then placeOverlay(secure.go, overlayTarget("go")) end
+		if secure.advert then placeOverlay(secure.advert, overlayTarget("advert")) end
+		if secure.eats then placeOverlay(secure.eats, overlayTarget("eats")) end
+		if secure.eatsTarget then placeOverlay(secure.eatsTarget, overlayTarget("eatsTarget")) end
+		if secure.share then placeOverlay(secure.share, overlayTarget("share")) end
+		if secure.heard then placeOverlay(secure.heard, overlayTarget("heard")) end
+		if secure.scrollKick then placeOverlay(secure.scrollKick, overlayTarget("scrollKick")) end
+		if secure.scrollHop then placeOverlay(secure.scrollHop, overlayTarget("scrollHop")) end
+		-- the big driver button docks over its slot on the Drive tab, else floats (Driver.lua)
+		local Dr = W.Driver
+		if type(Dr) == "table" and type(Dr.SyncDock) == "function" then call(Dr.SyncDock) end
+	end)
+	syncing = false
+	if not ok then W.Error("SyncSecure", err) end
 end
 
 local function hideOverlays()

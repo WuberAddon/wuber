@@ -248,9 +248,9 @@ local function applyScale()
 	if resized then
 		if T and T.Resized then W.Safe("resized", T.Resized, win) end
 		UI.Refresh(true)
-		-- (2.9.1) the overlays take the new size at once, not at the next thing that lays them
-		if win:IsShown() and not KitMod.inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
 	end
+	-- (2.9.1 / 2.9.3) keep overlays synced after scale or fold changes even if resized was false
+	if win:IsShown() and not KitMod.inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
 end
 UI.ApplyScale = applyScale
 
@@ -1854,9 +1854,19 @@ W.Listen("WUBER_HOUR_CHANGED", function()
 	UI.Refresh(true)
 	if ui.win and ui.win:IsShown() then W.Safe("wuber hour", UI.RefreshNow) end
 end)
--- the splash ends at any click
+-- the splash ends at any click; also re-sync overlays immediately and on the next frame/mouse-up after any SetToplevel raise
 W.On("GLOBAL_MOUSE_DOWN", function()
 	if ui.splashing then UI.EndSplash() end
+	if ((ui.win and ui.win:IsShown()) or ui.armedPlace) and not KitMod.inCombat() and UI.SyncSecure then
+		W.Safe("secure", UI.SyncSecure)
+		W.After(0, function()
+			if ((ui.win and ui.win:IsShown()) or ui.armedPlace) and not KitMod.inCombat() and UI.SyncSecure then
+				W.Safe("secure", UI.SyncSecure)
+			end
+		end)
+	end
+end)
+W.On("GLOBAL_MOUSE_UP", function()
 	if ((ui.win and ui.win:IsShown()) or ui.armedPlace) and not KitMod.inCombat() and UI.SyncSecure then
 		W.Safe("secure", UI.SyncSecure)
 	end
