@@ -54,6 +54,7 @@ GameFacts4.lua
 GameFacts5.lua
 GameFacts6.lua
 GameFacts7.lua
+LayerProbe.lua
 NetWatch.lua
 ChanProbe.lua
 CallLog.lua
