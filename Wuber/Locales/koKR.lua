@@ -5092,6 +5092,8 @@ L["1 driver"] = "기사 1명"
 L["Show all %d more"] = "%d개 더 보기"
 L["Show fewer"] = "간단히 보기"
 L["Request fastest · %s · %s"] = "가장 빠른 기사 요청 · %s · %s"
+L["Find drivers even when channels are busy"] = "채널이 혼잡할 때도 기사 찾기"
+L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] = "Wuber Helper는 모든 위상에서 기사 목록을 최신 상태로 유지해 주는 무료 Windows 앱입니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."

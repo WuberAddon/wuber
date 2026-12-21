@@ -296,6 +296,7 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | many_drivers_40_open | AutoLayout2.lua | folded+unfolded |
 | many_drivers_80 | AutoLayout2.lua | folded+unfolded |
 | many_drivers_book_40 | AutoLayout2.lua | folded+unfolded |
+| get_helper_card | AutoLayout2.lua | folded |
 | pay_part | AutoLayout2.lua | folded+unfolded |
 | sorry_why_helper | AutoLayout2.lua | folded |
 | sorry_why_crew | AutoLayout2.lua | folded |

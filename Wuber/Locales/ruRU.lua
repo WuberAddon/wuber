@@ -5198,6 +5198,8 @@ L["1 driver"] = "1 водитель"
 L["Show all %d more"] = "Показать ещё %d"
 L["Show fewer"] = "Показать меньше"
 L["Request fastest · %s · %s"] = "Запросить самого быстрого · %s · %s"
+L["Find drivers even when channels are busy"] = "Находите водителей, даже когда каналы перегружены"
+L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] = "Wuber Helper — бесплатное приложение для Windows, которое обновляет список водителей на каждом слое."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."

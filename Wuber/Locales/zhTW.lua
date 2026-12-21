@@ -5092,6 +5092,8 @@ L["1 driver"] = "1 位司機"
 L["Show all %d more"] = "顯示其餘 %d 個"
 L["Show fewer"] = "顯示較少"
 L["Request fastest · %s · %s"] = "請求最快 · %s · %s"
+L["Find drivers even when channels are busy"] = "即使頻道繁忙也能找到司機"
+L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] = "Wuber Helper 是一款免費的 Windows 應用程式，可在每個位面保持司機列表最新。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安裝，但還沒有此角色的司機清單。"
