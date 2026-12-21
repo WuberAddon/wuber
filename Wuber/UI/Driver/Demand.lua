@@ -1235,7 +1235,7 @@ local function drawWhere(v, y)
 		if wide or (v.demand and v.demand:IsShown()) then
 			local list = List(MAX_PLACES)
 			for i = 1, wide and #list or math.min(1, #list) do
-				if W.SamePlace(list[i].place, e.place) == true then
+				if W.SamePlace(list[i].place, e.place) == true and list[i].riders >= e.riders then
 					if wide then e = nil else short = true end
 					break
 				end

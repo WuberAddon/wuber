@@ -935,9 +935,12 @@ D.screens.earnings = function(parent)
 	safeScript(s.reset, "OnClick", function()
 		if not s.sure then
 			s.sure = true
+			local gen = (s.sureGen or 0) + 1
+			s.sureGen = gen
 			s.reset:SetLabel(W.L["Click again to reset"])
 			s.reset.label:SetTextColor(T.RGB("amber"))
 			W.After(4, function()
+				if s.sureGen ~= gen then return end
 				s.sure = nil
 				if s.reset.label.wuberText ~= W.L["Reset stats"] then
 					s.reset:SetLabel(W.L["Reset stats"])
@@ -946,6 +949,7 @@ D.screens.earnings = function(parent)
 			end)
 			return
 		end
+		s.sureGen = (s.sureGen or 0) + 1
 		s.sure = nil
 		s.reset:SetLabel(W.L["Reset stats"])
 		s.reset.label:SetTextColor(T.RGB("muted"))

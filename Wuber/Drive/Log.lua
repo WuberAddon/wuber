@@ -692,7 +692,7 @@ end)
 W.Listen("DRIVE_STATE", function(c, was)
 	if type(c) ~= "table" then return end
 	-- the same row back below paid is a new ride (a repeat rider): it counts again
-	if counted[c] and DR.Rank and DR.Rank(c.state) < DR.Rank("paid") then counted[c] = nil handPaid[c] = nil end
+	if (counted[c] or handPaid[c]) and DR.Rank and DR.Rank(c.state) < DR.Rank("paid") then counted[c] = nil handPaid[c] = nil end
 	if c.state ~= "paid" then return end
 	countRide(c)
 end)

@@ -124,7 +124,9 @@ local function checkMacro(macro)
 	if not target or target:find("/", 1, true) then return nil end
 	line = macroSafe(line, 200)
 	if not line then return nil end
-	return "/w " .. target .. " " .. line, line
+	local out = "/w " .. target .. " " .. line
+	if #out > 255 then return nil end
+	return out, line
 end
 
 -- "/uninvite Name-Realm" checked: one line, no pipe or slash in target, at most 255 bytes.
