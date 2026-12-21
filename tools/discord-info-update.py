@@ -39,9 +39,10 @@ TEXT, MEDIA_TYPES = 10, (11, 12, 13)   # text display; thumbnail, media gallery,
 TEXT_LIMIT = 4000                      # Discord's limit for all the text of a components-v2 message
 MAX_BULLETS = 8
 SECTIONS = ("new", "fixed", "changed")
-VERSION_RE = re.compile(r"(The current version is (?:\*\*|__)?Wuber )(\d+\.\d+\.\d+)")
+VER_PART = r"\d+\.\d+\.\d+(?:-[0-9A-Za-z]+(?:\.[0-9A-Za-z]+)*)?"
+VERSION_RE = re.compile(r"(The current version is (?:\*\*|__)?Wuber )(%s)" % VER_PART)
 HEADING_LINE = re.compile(r"^\s{0,3}#{1,6}\s")
-OUT_NOW = re.compile(r"^\s{0,3}#{1,6}\s*Out now\b(?:\s*:\s*(\d+\.\d+\.\d+))?", re.I)
+OUT_NOW = re.compile(r"^\s{0,3}#{1,6}\s*Out now\b(?:\s*:\s*(%s))?" % VER_PART, re.I)
 PLANNED = re.compile(r"^\s{0,3}#{1,6}\s*Planned\b", re.I)
 ITEM = re.compile(r"^\s{0,3}[-*]\s+(.*)$")
 # Never in what this tool writes: words for the maintainer rather than players (see "Everything public is for players only").
@@ -125,8 +126,23 @@ def version_of(rel):
     return m.group(1)
 
 
+_SEMVER_RE = re.compile(r"^[vV]?(\d+(?:\.\d+)*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$")
+
+
 def vtuple(v):
-    return tuple(int(x) for x in v.split("."))
+    """Numeric semver sort key: 2.9.10 > 2.9.10-rc1 > 2.9.9, 2.10.0 > 2.9.12."""
+    m = _SEMVER_RE.match(str(v).strip())
+    if not m:
+        raise ValueError("invalid version: %r" % (v,))
+    nums = tuple(int(x) for x in m.group(1).split("."))
+    pre = m.group(2)
+    if not pre:
+        return (nums, 1, ())
+    pre_key = tuple(
+        tuple((0, int(t)) if t.isdigit() else (1, t.lower()) for t in re.findall(r"\d+|[A-Za-z]+", seg))
+        for seg in pre.split(".")
+    )
+    return (nums, 0, pre_key)
 
 
 def release_points(rel):
