@@ -789,3 +789,35 @@ test("request_covered 2.9.3 lifted (b-neon): GLOBAL_MOUSE_DOWN next-frame timer 
 	assertFirstClickBooks(w, r, toasts, "after GLOBAL_MOUSE_UP resync")
 	T.clean(w)
 end)
+
+test("request_covered 2.9.3 worldmap: WorldMapFrame open (FULLSCREEN/HIGH/FULLSCREEN_DIALOG) + EllesmereUI scale keeps first click on overlay", function()
+	for _, strata in ipairs({ "FULLSCREEN", "HIGH", "FULLSCREEN_DIALOG" }) do
+		local w, r, _, toasts = setup()
+		local map = r.env.WorldMapFrame
+		map:SetFrameStrata(strata)
+		map:SetFrameLevel(400)
+		map:Show()
+		r.W.UI.Raise()
+		r.env.UIParent:SetScale(0.5333333333)
+		w:advance(0.1)
+		local win = r.W.UI.state.win
+		r:clickOn(win) -- SetToplevel raise with map open + EllesmereUI scale
+		w:advance(0.05)
+		assertFirstClickBooks(w, r, toasts, "WorldMapFrame open (" .. strata .. ") + EllesmereUI scale")
+		T.clean(w)
+	end
+end)
+
+test("request_covered 2.9.3 worldmap: WorldMapFrame closed + EllesmereUI scale + window click keeps first click on overlay", function()
+	local w, r, _, toasts = setup()
+	local map = r.env.WorldMapFrame
+	if map and map:IsShown() then map:Hide() end
+	r.W.UI.Raise()
+	r.env.UIParent:SetScale(0.5333333333)
+	w:advance(0.1)
+	local win = r.W.UI.state.win
+	r:clickOn(win)
+	w:advance(0.05)
+	assertFirstClickBooks(w, r, toasts, "WorldMapFrame closed + EllesmereUI scale")
+	T.clean(w)
+end)

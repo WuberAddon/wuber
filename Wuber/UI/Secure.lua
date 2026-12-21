@@ -289,7 +289,7 @@ end
 
 -- True while a modal sheet (Report a bug, Improve Wuber, netreport, Send feedback, Raincheck offer) is open over the window.
 local function modalSheetUp()
-	if ui.rcOffer ~= nil and type(ui.rcOffer.IsVisible) == "function" and W.Plain(call(ui.rcOffer.IsVisible, ui.rcOffer)) == true then
+	if ui.rcOffer ~= nil and type(ui.rcOffer.IsVisible) == "function" and ui.rcOffer:IsVisible() == true then
 		return true
 	end
 	local B = UI.Bug
@@ -398,9 +398,9 @@ local function topAncestor(frame)
 	for _ = 1, 20 do
 		if not cur or cur == UIParent or cur == WorldFrame then break end
 		top = cur
-		local cs = S(call(cur.GetFrameStrata, cur))
+		local cs = cur.GetFrameStrata and cur:GetFrameStrata() or nil
 		local cr = KitMod.StrataRank(cs)
-		local cl = N(call(cur.GetFrameLevel, cur)) or 0
+		local cl = cur.GetFrameLevel and cur:GetFrameLevel() or 0
 		if cr > maxRank or (cr == maxRank and cl > maxLevel) then
 			maxStrata, maxRank, maxLevel, high = cs, cr, cl, cur
 		elseif cr == maxRank and cl == maxLevel and cur == ui.win then
@@ -442,6 +442,22 @@ local function placeOverlay(b, pill)
 	-- (2.9.1) from UIParent's corner, wherever a UI addon put it (KitMod.ScreenOrigin): from the screen's corner the overlay
 	-- lay beside the pill for those players and every click on Request fell on the pill ("One moment - click Request again")
 	local ox, oy = KitMod.ScreenOrigin()
+	local curStrata = b.GetFrameStrata and b:GetFrameStrata() or nil
+	local curLevel = b.GetFrameLevel and b:GetFrameLevel() or nil
+	local ps = pill.GetFrameStrata and pill:GetFrameStrata() or nil
+	local pl = pill.GetFrameLevel and pill:GetFrameLevel() or nil
+	local win = ui.win
+	local ws = win and win.GetFrameStrata and win:GetFrameStrata() or nil
+	local wl = win and win.GetFrameLevel and win:GetFrameLevel() or nil
+	local map = type(WorldMapFrame) == "table" and WorldMapFrame or nil
+	local mapShown = map and map.IsShown and (map:IsShown() == true) or false
+	local animActive = (b == secure.request and now() < (N(ui.animUntil) or 0))
+	if b:IsShown() and b.pill == pill and not animActive and (not b.movedAt or now() - b.movedAt >= SETTLE)
+		and b._l == l and b._bt == bt and b._w == w and b._h == h and b._pe == pe and b._ue == ue
+		and b._ox == ox and b._oy == oy and b.strata == curStrata and b.level == curLevel
+		and b._ps == ps and b._pl == pl and b._ws == ws and b._wl == wl and b._mapShown == mapShown then
+		return
+	end
 	local sig = overlaySig(l, bt, w, h, s, ox, oy)
 	-- (2.9.3) Read live strata/level of pill and its top-level ancestor (and of b itself, never trusting cached b.level/b.strata).
 	-- When the window or standalone card is already at FULLSCREEN_DIALOG (WorldMapFrame open, overOptions, overPaused) or higher,
@@ -460,13 +476,13 @@ local function placeOverlay(b, pill)
 	-- over the open world map too (the game raises a map that opens after the overlay was placed)
 	local mapLevel
 	strata, mapLevel = KitMod.OverMap(strata, level)
-	local curStrata = S(call(b.GetFrameStrata, b))
-	local curLevel = N(call(b.GetFrameLevel, b))
 	if curStrata ~= strata or curLevel ~= mapLevel then
 		if curStrata ~= strata then b:SetFrameStrata(strata) end
 		if curLevel ~= mapLevel then b:SetFrameLevel(mapLevel) end
 	end
 	b.level, b.strata = mapLevel, strata
+	b._l, b._bt, b._w, b._h, b._pe, b._ue, b._ox, b._oy = l, bt, w, h, pe, ue, ox, oy
+	b._ps, b._pl, b._ws, b._wl, b._mapShown = ps, pl, ws, wl, mapShown
 	if b.sig ~= sig then
 		b:SetScale(s)
 		b:ClearAllPoints()
@@ -610,26 +626,27 @@ local function ensureScrollHopButton()
 end
 -- Lays the secure buttons over their pills (out of combat only).
 local syncing = false
+local function runSync()
+	if W.SCROLL_HOP_ON == true and not secure.scrollHop then ensureScrollHopButton() end
+	if not secure.scrollKick then ensureScrollKickButton() end
+	if secure.request then placeOverlay(secure.request, overlayTarget("request")) end
+	if secure.cancel then placeOverlay(secure.cancel, overlayTarget("cancel")) end
+	if secure.go then placeOverlay(secure.go, overlayTarget("go")) end
+	if secure.advert then placeOverlay(secure.advert, overlayTarget("advert")) end
+	if secure.eats then placeOverlay(secure.eats, overlayTarget("eats")) end
+	if secure.eatsTarget then placeOverlay(secure.eatsTarget, overlayTarget("eatsTarget")) end
+	if secure.share then placeOverlay(secure.share, overlayTarget("share")) end
+	if secure.heard then placeOverlay(secure.heard, overlayTarget("heard")) end
+	if secure.scrollKick then placeOverlay(secure.scrollKick, overlayTarget("scrollKick")) end
+	if secure.scrollHop then placeOverlay(secure.scrollHop, overlayTarget("scrollHop")) end
+	-- the big driver button docks over its slot on the Drive tab, else floats (Driver.lua)
+	local Dr = W.Driver
+	if type(Dr) == "table" and type(Dr.SyncDock) == "function" then call(Dr.SyncDock) end
+end
 function UI.SyncSecure()
 	if inCombat() or syncing then return end
 	syncing = true
-	local ok, err = pcall(function()
-		if W.SCROLL_HOP_ON == true and not secure.scrollHop then ensureScrollHopButton() end
-		if not secure.scrollKick then ensureScrollKickButton() end
-		if secure.request then placeOverlay(secure.request, overlayTarget("request")) end
-		if secure.cancel then placeOverlay(secure.cancel, overlayTarget("cancel")) end
-		if secure.go then placeOverlay(secure.go, overlayTarget("go")) end
-		if secure.advert then placeOverlay(secure.advert, overlayTarget("advert")) end
-		if secure.eats then placeOverlay(secure.eats, overlayTarget("eats")) end
-		if secure.eatsTarget then placeOverlay(secure.eatsTarget, overlayTarget("eatsTarget")) end
-		if secure.share then placeOverlay(secure.share, overlayTarget("share")) end
-		if secure.heard then placeOverlay(secure.heard, overlayTarget("heard")) end
-		if secure.scrollKick then placeOverlay(secure.scrollKick, overlayTarget("scrollKick")) end
-		if secure.scrollHop then placeOverlay(secure.scrollHop, overlayTarget("scrollHop")) end
-		-- the big driver button docks over its slot on the Drive tab, else floats (Driver.lua)
-		local Dr = W.Driver
-		if type(Dr) == "table" and type(Dr.SyncDock) == "function" then call(Dr.SyncDock) end
-	end)
+	local ok, err = pcall(runSync)
 	syncing = false
 	if not ok then W.Error("SyncSecure", err) end
 end

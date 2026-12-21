@@ -1283,31 +1283,52 @@ do
 			end)
 			shotStub(W, "RequestRide", function() st.rideCalled = true return nil end)
 			shotStub(W, "RequestMacro", function() return nil end)
-			ui.overOptions = true
-			call(W.UI.Raise)
-			if fn(win, "Raise") then pcall(win.Raise, win) end
-			if fn(W.UI, "SyncSecure") then pcall(W.UI.SyncSecure) end
-			local b = rawget(_G, "WuberRequestButton")
-			local scr = ui.screens and ui.screens.confirm or nil
-			local pill = scr and scr.request or nil
-			st.state, st.why = call(W.UI.RequestButtonState)
-			st.abovePill = above(b, pill)
-			st.aboveWin = above(b, win)
-			if not st.abovePill and pill and X and X.press then
-				X.press(pill) -- reproduces "One moment - click Request again" if covered
-			elseif b then
-				-- Hands-off overlay click path (no real macrotext / whisper, zero taint)
-				local pre = call(b.GetScript, b, "PreClick")
-				local post = call(b.GetScript, b, "PostClick")
-				if type(pre) == "function" then pcall(pre, b, "LeftButton", false) end
-				pcall(b.SetAttribute, b, "macrotext", "")
-				if type(post) == "function" then pcall(post, b, "LeftButton", false) end
+			local wm = rawget(_G, "WorldMapFrame")
+			local function checkPhase(label, mapOpen)
+				if wm and type(wm.IsShown) == "function" then
+					shotStub(wm, "IsShown", function() return mapOpen end)
+				end
+				ui.overOptions = mapOpen and true or nil
+				call(W.UI.Raise)
+				if fn(win, "Raise") then pcall(win.Raise, win) end
+				if fn(W.UI, "SyncSecure") then pcall(W.UI.SyncSecure) end
+				local b = rawget(_G, "WuberRequestButton")
+				local scr = ui.screens and ui.screens.confirm or nil
+				local pill = scr and scr.request or nil
+				local pState, pWhy = call(W.UI.RequestButtonState)
+				local pAbovePill = above(b, pill)
+				local pAboveWin = above(b, win)
+				if not pAbovePill and pill and X and X.press then
+					X.press(pill) -- reproduces "One moment - click Request again" if covered
+				elseif b then
+					-- Hands-off overlay click path (no real macrotext / whisper, zero taint)
+					local pre = call(b.GetScript, b, "PreClick")
+					local post = call(b.GetScript, b, "PostClick")
+					if type(pre) == "function" then pcall(pre, b, "LeftButton", false) end
+					pcall(b.SetAttribute, b, "macrotext", "")
+					if type(post) == "function" then pcall(post, b, "LeftButton", false) end
+				end
+				return {
+					label = label,
+					state = pState,
+					why = pWhy,
+					abovePill = pAbovePill,
+					aboveWin = pAboveWin,
+					line = fn(W.UI, "RequestButtonLine") and call(W.UI.RequestButtonLine) or "",
+					bStrata = b and str(call(b.GetFrameStrata, b)) or "?",
+					bLevel = b and num(call(b.GetFrameLevel, b)) or -1,
+					wStrata = str(call(win.GetFrameStrata, win)) or "?",
+					wLevel = num(call(win.GetFrameLevel, win)) or -1,
+				}
 			end
-			st.line = fn(W.UI, "RequestButtonLine") and call(W.UI.RequestButtonLine) or ""
-			st.bStrata = b and str(call(b.GetFrameStrata, b)) or "?"
-			st.bLevel = b and num(call(b.GetFrameLevel, b)) or -1
-			st.wStrata = str(call(win.GetFrameStrata, win)) or "?"
-			st.wLevel = num(call(win.GetFrameLevel, win)) or -1
+			st.closed = checkPhase("map closed", false)
+			st.open = checkPhase("map open", true)
+			st.state, st.why = st.open.state, st.open.why
+			st.abovePill = st.open.abovePill and st.closed.abovePill
+			st.aboveWin = st.open.aboveWin and st.closed.aboveWin
+			st.line = st.open.line
+			st.bStrata, st.bLevel = st.open.bStrata, st.open.bLevel
+			st.wStrata, st.wLevel = st.open.wStrata, st.open.wLevel
 			return true
 		end,
 		verify = function(W)
@@ -1317,7 +1338,13 @@ do
 			for _, t in ipairs(st.toasts or {}) do
 				if t == again then sawAgain = true end
 			end
-			v("request state ready", st.state == "ready", ("RequestButtonState() = %s (%s); line: %s"):format(tostring(st.state), tostring(st.why), tostring(st.line)))
+			local closedReady = st.closed and st.closed.state == "ready"
+			local openReady = st.open and st.open.state == "ready"
+			v("request state ready (map open & closed)", closedReady and openReady,
+				("closed=%s(%s) open=%s(%s); line: %s"):format(
+					tostring(st.closed and st.closed.state), tostring(st.closed and st.closed.why),
+					tostring(st.open and st.open.state), tostring(st.open and st.open.why),
+					tostring(st.line)))
 			v("request overlay above window", st.abovePill and st.aboveWin, ("WuberRequestButton %s/%d vs WuberFrame %s/%d"):format(tostring(st.bStrata), st.bLevel or -1, tostring(st.wStrata), st.wLevel or -1))
 			v("request no retry toast", not sawAgain, sawAgain and ("saw \"" .. again .. "\"") or ("no retry toast (" .. table.concat(st.toasts or {}, " | ") .. ")"))
 			return out

@@ -307,8 +307,8 @@ local function raise()
 		ui.strata = want
 		changed = true
 	end
-	local liveStrata = S(call(win.GetFrameStrata, win))
-	local liveLevel = N(call(win.GetFrameLevel, win))
+	local liveStrata = win.GetFrameStrata and win:GetFrameStrata() or nil
+	local liveLevel = win.GetFrameLevel and win:GetFrameLevel() or nil
 	if liveStrata ~= ui.winStrataLive or liveLevel ~= ui.winLevel then
 		ui.winStrataLive, ui.winLevel = liveStrata, liveLevel
 		changed = true
@@ -1204,7 +1204,6 @@ local function createWindowShell()
 		if UI.RefreshMinimap then UI.RefreshMinimap() end -- (HUNT-46) the summon pulse comes back
 	end)
 	local tickAt, noteAt, lastNote, wasSplashing, wasGfPend = 0, 0, nil, false, false
-	local lastUES, lastOX, lastOY = nil, nil, nil
 	safeScript(win, "OnUpdate", function(_, elapsed)
 		if not ui.winBuilt then return end
 		local t = now()
@@ -1231,12 +1230,6 @@ local function createWindowShell()
 			local prevStrata = ui.strata
 			raise()
 			if ui.strata ~= prevStrata then ui.dirty = true end
-			local ues = N(call(UIParent.GetEffectiveScale, UIParent))
-			local ox, oy = KitMod.ScreenOrigin()
-			if ues ~= lastUES or ox ~= lastOX or oy ~= lastOY then
-				lastUES, lastOX, lastOY = ues, ox, oy
-				if not KitMod.inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
-			end
 			local note = W.ChannelNote and W.ChannelNote() or nil
 			if note ~= lastNote then
 				lastNote = note
@@ -1854,21 +1847,46 @@ W.Listen("WUBER_HOUR_CHANGED", function()
 	UI.Refresh(true)
 	if ui.win and ui.win:IsShown() then W.Safe("wuber hour", UI.RefreshNow) end
 end)
--- the splash ends at any click; also re-sync overlays immediately and on the next frame/mouse-up after any SetToplevel raise
+-- the splash ends at any click; also re-sync overlays when a click raised the window, an armed place card, or left a shown overlay under win
+local function syncIfLayerChanged()
+	if KitMod.inCombat() or not UI.SyncSecure then return end
+	local win = ui.win
+	local need = ui.armedPlace ~= nil
+	if not need and win and win:IsShown() then
+		local ls = win.GetFrameStrata and win:GetFrameStrata() or nil
+		local ll = win.GetFrameLevel and win:GetFrameLevel() or nil
+		if ls ~= ui.winStrataLive or ll ~= ui.winLevel then
+			ui.winStrataLive, ui.winLevel = ls, ll
+			need = true
+		elseif UI.secure then
+			local wr = KitMod.StrataRank(ls)
+			for _, ov in pairs(UI.secure) do
+				if ov and ov.IsShown and ov:IsShown() then
+					local os = ov.GetFrameStrata and ov:GetFrameStrata() or nil
+					local orank = KitMod.StrataRank(os)
+					local ol = ov.GetFrameLevel and ov:GetFrameLevel() or 0
+					if orank < wr or (orank == wr and ol <= (ll or 0)) then
+						need = true
+						break
+					end
+				end
+			end
+		end
+	end
+	if need then
+		W.Safe("secure", UI.SyncSecure)
+	end
+end
 W.On("GLOBAL_MOUSE_DOWN", function()
 	if ui.splashing then UI.EndSplash() end
 	if ((ui.win and ui.win:IsShown()) or ui.armedPlace) and not KitMod.inCombat() and UI.SyncSecure then
-		W.Safe("secure", UI.SyncSecure)
-		W.After(0, function()
-			if ((ui.win and ui.win:IsShown()) or ui.armedPlace) and not KitMod.inCombat() and UI.SyncSecure then
-				W.Safe("secure", UI.SyncSecure)
-			end
-		end)
+		syncIfLayerChanged()
+		W.After(0, syncIfLayerChanged)
 	end
 end)
 W.On("GLOBAL_MOUSE_UP", function()
 	if ((ui.win and ui.win:IsShown()) or ui.armedPlace) and not KitMod.inCombat() and UI.SyncSecure then
-		W.Safe("secure", UI.SyncSecure)
+		syncIfLayerChanged()
 	end
 end)
 
