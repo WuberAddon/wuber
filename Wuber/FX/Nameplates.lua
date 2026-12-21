@@ -1420,6 +1420,7 @@ local GL = {
 	-- SUPERNOVA collapses the 5 stars inward into 1 mega star)
 	OTHER_PARTS = { "halo" },
 	OTHERS_STAR_BRIGHT = { 0.25, 0.55, 0.90, 1.0 },
+	OTHERS_STAR_TINT = { { 0.85, 0.80, 0.70 }, { 0.95, 0.92, 0.84 }, { 1, 1, 1 }, { 1, 1, 1 } },
 	OTHERS_HALO_ALPHA = { 0.32, 0.54, 0.80, 0.78 },
 	OTHERS_HALO_SCALE = { 0.92, 1.08, 1.24, 2.40 },
 	OTHERS_HALO_PULSE_AMP = { 0.08, 0.14, 0.20, 0.18 },
@@ -2090,9 +2091,13 @@ end
 -- the tints a tier gives its white sheets (SUPERNOVA's turn with GL.novaColour while it moves)
 function GL.tints(h, tier, novaCol)
 	if not h.isSelf then
-		local t = tonumber(tier) or 1
+		local t = math.max(1, math.min(4, tonumber(tier) or 1))
 		local hcol = (t == 2 and GL.WARM) or (t == 3 and GL.AMBER) or GL.GOLD
 		GL.tint(h.halo, hcol)
+		local sc = GL.OTHERS_STAR_TINT[t] or GL.WHITE
+		for i = 1, #h.stars do
+			h.stars[i]:SetVertexColor(sc[1], sc[2], sc[3], 1)
+		end
 		return
 	end
 	GL.tint(h.halo, GL.GOLD)
@@ -2472,6 +2477,7 @@ function GL.release(h)
 	for i in pairs(h.busyStar) do h.busyStar[i] = nil end
 	if h.mega then h.mega:Hide() h.megaBright:Hide() end
 	GL.setStarsShown(h, true)
+	for i = 1, #h.stars do h.stars[i]:SetVertexColor(1, 1, 1, 1) end
 	for i = 1, #h.bright do h.bright[i]:SetAlpha(GL.BRIGHT) end
 	if h.halo then h.halo.base = GL.PART.halo.a h.halo:SetAlpha(GL.PART.halo.a) end
 	h:ClearAllPoints()
