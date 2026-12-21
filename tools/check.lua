@@ -630,24 +630,6 @@ function C.stringLiterals(src)
 	return out
 end
 
--- The player strings that call WUBER ITSELF free (marketing words): { { line, text }, ... }.
--- the author's rule (23 Nov 19:08): never describe Wuber as free; "free" inside the addon (a free ride, a free raid summon,
--- the free OpenMap addon) is fine when it reads naturally. So only phrases about the addon itself fail.
-C.FREE_ADDON_PATTERNS = {
-	"wuber[%s%p]+is[%s]+%a*%s*free", "wuber[%s%p]+is[%s]+totally%s+free", "free%s+addon", "free%s+to%s+use", "free%s+to%s+download",
-	"for%s+free", "100%%%s*free", "completely%s+free", "totally%s+free", "free%s+forever", "free%s+and%s+open", "wuber[%s%p]+%(free",
-}
-function C.scanFree(src)
-	local hits = {}
-	for _, s in ipairs(C.stringLiterals(src)) do
-		local low = s.text:lower()
-		for _, p in ipairs(C.FREE_ADDON_PATTERNS) do
-			if low:find(p) then hits[#hits + 1] = s break end
-		end
-	end
-	return hits
-end
-
 -- Test files that assign a harness field at file load: a line at indent zero, H.name = ...  (not ==). (C3, L6)
 function C.scanHarnessAssign(src)
 	local hits, n = {}, 0
@@ -940,15 +922,7 @@ function C.check(opts)
 		end
 	end
 
-	-- 12 a player string that calls Wuber itself free (T-20, narrowed 23 Nov 19:08): marketing words only
-	do
-		for _, P in ipairs(parsed) do
-			for _, h in ipairs(C.scanFree(P.src)) do
-				fail(P.file, h.line, "a player string calls Wuber itself free: " .. h.text:sub(1, 60) .. " (never describe Wuber as free;"
-					.. " 'free' about a ride, a summon or another addon is fine)")
-			end
-		end
-	end
+	-- 12 (removed 21 Dec 2026: the maintainer allows the word "free" everywhere)
 
 	-- 13 a test file assigning a harness field at file load (L6): a warning, counted
 	local harnessCount
