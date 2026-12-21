@@ -866,6 +866,7 @@ function Mod.ShowDock(force)
 	local d, dest, kind, spot, dockKey = dockMatch()
 	if not d or not dockKey then return false end
 	if not force and (dockDismissedKeys[dockKey] or dockShownKeys[dockKey]) then return false end
+	if not force and card and card:IsShown() and card.dockMode and card.dockKey == dockKey then return false end
 	card = card or buildCard()
 	local fmt = (kind == "by zeppelin") and "Skip the zeppelin? %s summons to %s · %s." or "Skip the boat? %s summons to %s · %s."
 	card.text:SetText(W.Lf(fmt, S(d.short) or "", W.PlaceLabel(S(dest)) or "", money(d.price)))
@@ -972,6 +973,7 @@ local function pollDock(token)
 	local mapID = W.MyPosition()
 	local faction = W.Faction and W.Faction() or ""
 	if not (mapID and crossingHasMap(mapID, faction)) then return end
+	updateArrival(false)
 	W.Safe("bird_dock", function()
 		Mod.ShowDock()
 	end)
