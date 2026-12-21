@@ -26,10 +26,20 @@ def configured():
     return r.stdout.strip()
 
 
+DOTTED_VER = re.compile(r"(?<![\d.])\d+\.\d+\.\d+(?!\d|\.\d)")
+
+
 def names_version(name, head, ver):
+    text = name + "\n" + head
+    if re.search(r"(?<![\d.])" + re.escape(ver) + r"(?!\d|\.\d)", text):
+        return True
     short = ver.replace(".", "")
-    return bool(re.search(r"(?<![\d.])" + re.escape(ver) + r"(?!\d|\.\d)", name + "\n" + head)
-                or re.search(r"(?<!\d)" + short + r"(?!\d)", name))
+    if re.search(r"(?<!\d)" + short + r"(?!\d)", name):
+        # Dotless short forms collide once parts reach two digits (e.g. 2.1.10 and 2.11.0 are both 2110):
+        # ignore the short form when the file names a different dotted version.
+        others = set(DOTTED_VER.findall(text))
+        return not others or ver in others
+    return False
 
 
 def open_holds(folder, ver):

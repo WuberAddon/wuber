@@ -193,6 +193,26 @@ def scan_zip(z):
     return hits
 
 
+_CHANGELOG_VER_RE = re.compile(r"^CHANGELOG-[vV]?(\d+(?:\.\d+)*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?\.md$")
+
+
+def _changelog_key(path):
+    """Numeric semver sort key for release/CHANGELOG-*.md (release > -rc1; non-version names sort first)."""
+    name = os.path.basename(path)
+    m = _CHANGELOG_VER_RE.match(name)
+    if not m:
+        return (0, (), 0, (), name)
+    nums = tuple(int(x) for x in m.group(1).split("."))
+    pre = m.group(2)
+    if not pre:
+        return (1, nums, 1, (), name)
+    pre_key = tuple(
+        tuple((0, int(t)) if t.isdigit() else (1, t.lower()) for t in re.findall(r"\d+|[A-Za-z]+", seg))
+        for seg in pre.split(".")
+    )
+    return (1, nums, 0, pre_key, name)
+
+
 def find_changelog(roots, want):
     """release/CHANGELOG-<want>.md in the first root that has one, else the newest CHANGELOG-*.md there."""
     for root in roots:
@@ -201,7 +221,7 @@ def find_changelog(roots, want):
         if exact and os.path.exists(exact):
             return exact
     for root in roots:
-        found = sorted(glob.glob(os.path.join(root, "release", "CHANGELOG-*.md")))
+        found = sorted(glob.glob(os.path.join(root, "release", "CHANGELOG-*.md")), key=_changelog_key)
         if found:
             return found[-1]
     return None
