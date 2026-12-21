@@ -788,6 +788,12 @@ function readAuto(a, account) {
     wuber: String(a.wuber || '?'), lab: String(a.lab || '?'), stepsFile: a.stepsFile ? String(a.stepsFile) : '', reason: a.reason ? String(a.reason) : '',
     planned: Number(a.planned) || 0, done: Number(a.done) || 0, minutes: Number(a.minutes) || 0, screen: String(a.screen || ''), window: String(a.window || ''),
     api: String(a.api || ''), noTruncated: !!a.noTruncated, subset: a.subset ? String(a.subset) : '',
+    mode: a.mode ? String(a.mode) : '', verdict: a.verdict ? String(a.verdict) : '', summaryLine: a.summaryLine ? String(a.summaryLine) : '',
+    loginClean: a.loginClean && typeof a.loginClean === 'object' && !Array.isArray(a.loginClean) ? {
+      ok: !!a.loginClean.ok, count: Number(a.loginClean.count) || 0, detail: String(a.loginClean.detail || '') } : null,
+    windowCheck: a.windowCheck && typeof a.windowCheck === 'object' && !Array.isArray(a.windowCheck) ? {
+      ok: !!a.windowCheck.ok, opened: !!a.windowCheck.opened, closed: !!a.windowCheck.closed,
+      tabs: asArray(a.windowCheck.tabs).map(String), errors: Number(a.windowCheck.errors) || 0, detail: String(a.windowCheck.detail || '') } : null,
     distinct: Number(a.distinct) || 0, taintLog: a.taintLog === undefined || a.taintLog === null ? '' : String(a.taintLog),
     counts: { pass: Number(counts.pass) || 0, look: Number(counts.look) || 0, skip: Number(counts.skip) || 0, info: Number(counts.info) || 0 },
     screens: asArray(a.screens).filter((s) => s && typeof s === 'object').map((s) => ({
@@ -1059,6 +1065,10 @@ function autoText(data) {
   const out = ['== Auto check (the game looked over Wuber\'s screens itself: the Lab bar\'s Auto check button, /lab auto)'];
   const a = data.autoCheck;
   if (!a) { out.push('No Auto check saved yet (press Auto check on the Lab bar, wait for "Auto check: N passed", then Reload).'); return out; }
+  if (a.summaryLine) out.push(a.summaryLine);
+  else if (a.verdict) out.push(`Auto check${a.mode ? ' (' + a.mode + ')' : ''}: ${a.verdict} — ${a.counts.pass} passed, ${a.counts.look} need a look, ${a.counts.skip} skipped`);
+  if (a.loginClean) out.push(`  Login clean: ${a.loginClean.ok ? 'PASS' : 'FAIL'} (${a.loginClean.detail || (a.loginClean.count + ' Lua error(s)')})`);
+  if (a.windowCheck) out.push(`  Main window: ${a.windowCheck.ok ? 'PASS' : 'FAIL'} (${a.windowCheck.detail || ('opened=' + a.windowCheck.opened + ', closed=' + a.windowCheck.closed)})`);
   const shots = autoShots(a, data.shotsDir);
   out.push(`The last run: ${day(a.started)} ${clock(a.started).slice(0, 8)}, ${a.char}, Wuber ${a.wuber}, lab ${a.lab}${a.subset ? ', only: ' + a.subset : ''}; ` +
     `${a.done} of ${a.planned} screens in ${a.minutes} min; game window ${a.screen}; Wuber window ${a.window}.`);
@@ -1104,6 +1114,15 @@ function autoHtml(data) {
   const a = data.autoCheck;
   const h = ['<h2>Auto check</h2>'];
   if (!a) { h.push('<p class="muted">No Auto check saved yet.</p>'); return h.join(''); }
+  if (a.summaryLine || a.verdict) {
+    const line = a.summaryLine || `Auto check${a.mode ? ' (' + a.mode + ')' : ''}: ${a.verdict}`;
+    const isFail = a.verdict === 'FAIL' || /\bFAIL\b/.test(line);
+    const pillCls = isFail ? 'fail' : 'pass';
+    const label = a.verdict || (isFail ? 'FAIL' : 'PASS');
+    h.push(`<p><span class="pill ${pillCls}">${esc(label)}</span> <b class="${isFail ? 'red' : 'green'}">${esc(line)}</b></p>`);
+    if (a.loginClean) h.push(`<p class="muted">Login clean: <span class="${a.loginClean.ok ? 'green' : 'red'}">${a.loginClean.ok ? 'PASS' : 'FAIL'}</span> (${esc(a.loginClean.detail || (a.loginClean.count + ' Lua error(s)'))})</p>`);
+    if (a.windowCheck) h.push(`<p class="muted">Main window: <span class="${a.windowCheck.ok ? 'green' : 'red'}">${a.windowCheck.ok ? 'PASS' : 'FAIL'}</span> (${esc(a.windowCheck.detail || ('opened=' + a.windowCheck.opened + ', closed=' + a.windowCheck.closed))})</p>`);
+  }
   const shots = autoShots(a, data.shotsDir);
   h.push(`<p class="muted">${esc(day(a.started))} ${esc(clock(a.started))} &middot; ${esc(a.char)} &middot; Wuber ${esc(a.wuber)} &middot; ${a.done} of ${a.planned} screens in ${a.minutes} min` +
     `${a.reason ? ' &middot; <span class="red">stopped early: ' + esc(a.reason) + '</span>' : ''} &middot; ${esc(a.screen)} &middot; window ${esc(a.window)}</p>`);
