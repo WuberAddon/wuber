@@ -1061,8 +1061,19 @@ end
 -- mouse-down in the toplevel window, which the game raises over its strata; then the big button
 local function busyWindow(c, n)
 	local win = c.env.WuberFrame
+	-- (2.9.5) the slimmer big button moved a control under the window's centre: press a spot where the window itself takes the mouse
+	local r, x, y = H.rect(win), nil, nil
+	for iy = 1, 39 do
+		for ix = 1, 39 do
+			local px, py = r.l + r.w * ix / 40, r.b + r.h * iy / 40
+			if c:frameAt(px, py) == win then x, y = px, py break end
+		end
+		if x then break end
+	end
+	ok(x, "the window has a free spot to press")
 	for _ = 1, n do
-		c:click(win)
+		eq(c:frameAt(x, y), win, "the press lands on the window")
+		c:click(win, "LeftButton", true)
 		c.world:advance(0.3)
 	end
 	return win

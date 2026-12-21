@@ -1274,8 +1274,7 @@ local function tooltip(self)
 		lines[#lines + 1] = " "
 		lines[#lines + 1] = shown
 	end
-	local title = (type(plan.title) == "string" and plan.title ~= "") and plan.title or W.L["Wuber driving"]
-	Th.TipShow(self, title, lines, "ANCHOR_TOPLEFT")
+	Th.TipShow(self, (type(plan.title) == "string" and plan.title ~= "") and plan.title or W.L["Wuber driving"], lines, "ANCHOR_TOPLEFT")
 end
 
 -- (design round 3) sizes are T.SIZE names; without the theme the file font needs a number
