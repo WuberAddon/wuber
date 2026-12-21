@@ -864,6 +864,8 @@ W.DEFAULTS = {
 	showNotes = true,       -- "Show my notes on players" (Net.Notes): marks and lines from the player's own private notes; they never leave the PC
 	suggestions = true,     -- "Suggestions" (UI.Rider.Home / Cards): "For you" suggestions on Ride home
 	mageTip = true,         -- (2.7.7) "Mage tip" (UI.Bird, under Wuber Eats in Settings): the card that tells a Mage they can deliver with Wuber Eats
+	helperCardLaterAt = nil, -- "Get Wuber Helper" card (UI.Bird): time() when "Not now" was clicked (3 days)
+	helperCardOff = false,  -- "Get Wuber Helper" card (UI.Bird): true once "Don't show again" was clicked
 	nextStop = true,        -- "Next stop rides" (UI.Bird): the self-appearing "Next stop" card; its own switch, not under Suggestions or Flight offers
 	askRemoved = true,      -- "Ask to keep a note when I am removed after a summon" (Warlocks only; a later step)
 	streamMark = false,     -- (2.7.2) "Streaming: login cover marker": a tiny block drawn while in the world, for the Streamer Kit's login cover (UI.StreamMark); off by default
@@ -1068,6 +1070,7 @@ W.CHAR_DEFAULTS = {
 	forYouDismissed = {},   -- 2.6.3 05a: { ["kind:place"] = "YYYYMMDD" } hidden until next server day
 	pioneerRaceHidden = false, -- 2.6.4 04a: true once the driver clicks close on the Pioneer race line
 	ownServiceNudged = false, -- 2.6.4 05e: true once the 25-click Warlock nudge was shown and closed/accepted
+	helperSummons = 0,        -- "Get Wuber Helper" card (UI.Bird): completed summons on this character as a driver
 	wuberHourAuto = false,    -- 2.9.1 WUBER HOUR: auto-join every day (Settings > Driving)
 	wuberHourJoinDay = 0,     -- 2.9.1 WUBER HOUR: realmDay joined for today
 	wuberHourSkipDay = 0,     -- 2.9.1 WUBER HOUR: realmDay skipped for today

@@ -5093,6 +5093,8 @@ L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar 
 L["What's new in Wuber 2.9.3"] = "Novedades en Wuber 2.9.3"
 L["A behind-the-scenes update so new versions of Wuber can reach you faster."] = "Una actualización interna para que las nuevas versiones de Wuber te lleguen más rápido."
 L["Nothing changes in how you ride or drive, and the next update is already on its way."] = "Nada cambia en cómo viajas o manejas, y la próxima actualización ya viene en camino."
+L["Find drivers even when channels are busy"] = "Encuentra conductores incluso cuando los canales están llenos"
+L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] = "Wuber Helper es una app gratuita de Windows que mantiene la lista de conductores actualizada en cada capa."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."
