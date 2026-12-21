@@ -67,6 +67,8 @@ A.MARK = 40                -- two small sibling buttons (both under this size) a
 L.AUTO_ALLOW = L.AUTO_ALLOW or {}      -- { kind, screen (pattern on "home+unfolded"), text (pattern), reason }: meant to be so
 L.AUTO_COVERS = L.AUTO_COVERS or {}    -- ["home+unfolded"] = { scrollbar = { "REV-r25-1" } }: tour screens that stand in for a step
 L.AUTO_SCREENS = L.AUTO_SCREENS or {}  -- the extra screens (AutoSteps.lua)
+L.AUTO_QUICK_CORE = { "home", "console_open" }
+L.AUTO_QUICK_TABS = { "Ride", "Trips", "Drive" }
 
 local STRATA = { WORLD = 0, BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
 local CONTROL = { Button = true, CheckButton = true, EditBox = true, Slider = true }
@@ -77,6 +79,23 @@ local SIDE = { l = "left", r = "right", b = "bottom", t = "top" }
 ---------------------------------------------------------------------------
 
 local function fn(t, k) return type(t) == "table" and type(t[k]) == "function" end
+
+local ERR_KINDS = { err = true, werr = true, laberr = true }
+local sessionErrs, sessionErrSeen = {}, {}
+local function recordSessionErr(kind, text)
+	if not ERR_KINDS[kind] then return end
+	local msg = tostring(text or "")
+	if kind == "err" and fn(L, "ErrorAddon") then
+		local from = L.ErrorAddon(msg)
+		if from and from ~= "Wuber" and from ~= "WuberLab" then return end
+	end
+	if sessionErrSeen[msg] then return end
+	sessionErrSeen[msg] = true
+	sessionErrs[#sessionErrs + 1] = msg
+end
+if type(L.listeners) == "table" then
+	L.listeners[#L.listeners + 1] = function(kind, text) recordSessionErr(kind, text) end
+end
 
 -- o:name(...) under pcall: up to four results, nothing when the method is missing or throws
 local function m(o, name, ...)
@@ -1037,6 +1056,142 @@ end
 
 local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) end
 
+-- (quick mode) Checks that 0 Lua errors were recorded in this session or in WuberLabDB.errors.
+local function checkLoginClean(db)
+	local count, first = 0, nil
+	local seen = {}
+	local function addErr(msg)
+		local s = tostring(msg or "Lua error")
+		if seen[s] then return end
+		seen[s] = true
+		count = count + 1
+		if not first then first = s end
+	end
+	for _, msg in ipairs(sessionErrs) do addErr(msg) end
+	if type(L.Tail) == "function" then
+		local tail = L.Tail(400)
+		local startIdx = 1
+		for i = #tail, 1, -1 do
+			local kind = tail[i]:match("^%d+%.?%d*|[^|]*|([^|]*)|")
+			if kind == "login" then startIdx = i break end
+		end
+		for i = startIdx, #tail do
+			local kind, text = tail[i]:match("^%d+%.?%d*|[^|]*|([^|]*)|(.*)$")
+			if ERR_KINDS[kind] then
+				local from = (kind == "err" and fn(L, "ErrorAddon")) and L.ErrorAddon(text) or nil
+				if not (from and from ~= "Wuber" and from ~= "WuberLab") then addErr(text) end
+			end
+		end
+	end
+	local dbe = type(db) == "table" and db.errors or nil
+	if type(dbe) == "number" and dbe > 0 then
+		local n = math.floor(dbe)
+		count = count + n
+		if not first then first = plural(n, "error", "errors") .. " in WuberLabDB.errors" end
+	elseif type(dbe) == "table" then
+		for _, v in pairs(dbe) do
+			if type(v) == "table" then
+				addErr(v.msg or v.message or v.text or "error in WuberLabDB.errors")
+			else
+				addErr(v)
+			end
+		end
+	end
+	local detail = count == 0 and "0 Lua errors" or (plural(count, "Lua error", "Lua errors") .. (first and (": " .. short(first, 100)) or ""))
+	return { ok = count == 0, count = count, first = first and short(first, 120) or nil, detail = detail }
+end
+L.AutoErrorCount = function() return checkLoginClean(L.db or rawget(_G, "WuberLabDB")) end
+
+-- (quick mode) Opens Wuber's main window, verifies it is shown, checks core tabs if present, closes it,
+-- and verifies it is hidden with 0 Lua errors. Runs inside the tour's quiet/snapshotted state.
+local function runWindowCheck(W, myRun, doneCb)
+	local UI = type(W) == "table" and W.UI or nil
+	local errStart = #sessionErrs
+	local errs, tabs = {}, {}
+	local function finishWin(opened, closed, extraNote)
+		local errDelta = #errs + math.max(0, #sessionErrs - errStart)
+		local okWin = opened == true and closed == true and errDelta == 0
+		local detail
+		if okWin then
+			detail = "opened and closed cleanly" .. (#tabs > 0 and (" (tabs: " .. table.concat(tabs, ", ") .. ")") or "")
+		else
+			local parts = {}
+			if extraNote then parts[#parts + 1] = extraNote end
+			if not opened then parts[#parts + 1] = "main window did not open" end
+			if not closed then parts[#parts + 1] = "main window did not close" end
+			if errDelta > 0 then
+				parts[#parts + 1] = plural(errDelta, "Lua error", "Lua errors") .. (#errs > 0 and (": " .. short(errs[1], 80)) or "")
+			end
+			detail = table.concat(parts, "; ")
+		end
+		doneCb({ ok = okWin, opened = opened == true, closed = closed == true, tabs = tabs, errors = errDelta, detail = detail })
+	end
+	if type(UI) ~= "table" or not fn(UI, "Toggle") or not fn(UI, "IsShown") then
+		errs[#errs + 1] = "W.UI.Toggle or W.UI.IsShown missing"
+		finishWin(false, false, "main window API missing")
+		return
+	end
+	local function isOpen()
+		local okS, shown = pcall(UI.IsShown)
+		if not okS then
+			errs[#errs + 1] = "IsShown: " .. show(shown)
+			return false
+		end
+		return shown == true
+	end
+	local function waitClosed(cb, tries)
+		if run ~= myRun then return end
+		if not isOpen() then cb(true) return end
+		tries = tries or 0
+		if tries >= 6 then cb(false) return end
+		L.After(0.1, function() waitClosed(cb, tries + 1) end)
+	end
+	local function openCheck(preClosed)
+		if run ~= myRun then return end
+		local okO, errO = pcall(UI.Toggle, true)
+		if not okO then errs[#errs + 1] = "Toggle(true): " .. show(errO) end
+		local opened = isOpen()
+		if opened and fn(UI, "SelectTab") then
+			local st = type(UI.state) == "table" and UI.state or nil
+			local origTab = st and st.tab or nil
+			for _, tabName in ipairs(L.AUTO_QUICK_TABS) do
+				local okT, resT = pcall(UI.SelectTab, tabName)
+				if not okT then
+					errs[#errs + 1] = "SelectTab(" .. tabName .. "): " .. show(resT)
+				elseif resT == true then
+					tabs[#tabs + 1] = tabName
+				end
+			end
+			if origTab then pcall(UI.SelectTab, origTab) end
+		end
+		local okC, errC = pcall(UI.Toggle, false)
+		if not okC then errs[#errs + 1] = "Toggle(false): " .. show(errC) end
+		waitClosed(function(isClosed)
+			finishWin(opened, preClosed and isClosed)
+		end)
+	end
+	if isOpen() then
+		local okPre, errPre = pcall(UI.Toggle, false)
+		if not okPre then errs[#errs + 1] = "Toggle(false): " .. show(errPre) end
+		waitClosed(function(preClosed) openCheck(preClosed) end)
+	else
+		openCheck(true)
+	end
+end
+
+function hooks.prepare(W, begin)
+	if not run or run.mode ~= "quick" then
+		begin()
+		return
+	end
+	local myRun = run
+	runWindowCheck(W, myRun, function(wc)
+		if run ~= myRun then return end
+		myRun.windowCheck = wc
+		begin()
+	end)
+end
+
 -- (text fit) the labels Wuber's text fit rule could not fit in this session's language (W.Theme.FitReport: { text, label,
 -- need, room }): the count, then the first few. A Wuber without the rule: "fit report: n/a".
 L.AUTO_FIT_LINES = 5
@@ -1170,24 +1325,67 @@ function hooks.done(reason, last)
 	saved.speed = L.SpeedTake and L.SpeedTake() or nil -- (speed job 2749) the timing pass's rows (AutoSpeed.lua)
 	saved.fit = L.AutoFitLines(L.W and L.W()) -- (text fit) the labels the fit rule could not fit, printed after the summary
 	saved.resumed = r.prior and true or nil
+	local quickLine = nil
+	if r.mode == "quick" then
+		local endErrs = checkLoginClean(db)
+		local loginClean = r.loginClean or endErrs
+		local runErrs = math.max(0, (endErrs.count or 0) - (loginClean.count or 0))
+		local wc = r.windowCheck or { ok = false, opened = false, closed = false, tabs = {}, errors = 0, detail = "window check did not run" }
+		saved.mode = "quick"
+		saved.quickSource = r.quickSource
+		saved.loginClean = loginClean
+		saved.windowCheck = wc
+		saved.runErrors = runErrs
+		local lStatus = loginClean.ok and "pass" or "look"
+		local wStatus = wc.ok and "pass" or "look"
+		saved.results[#saved.results + 1] = { id = "quick_checks", view = "-", kind = "login", status = lStatus, detail = loginClean.detail }
+		saved.results[#saved.results + 1] = { id = "quick_checks", view = "-", kind = "window", status = wStatus, detail = wc.detail }
+		saved.counts[lStatus] = (saved.counts[lStatus] or 0) + 1
+		saved.counts[wStatus] = (saved.counts[wStatus] or 0) + 1
+		local pass = (reason == nil) and loginClean.ok and wc.ok and runErrs == 0 and ((saved.counts.look or 0) == 0)
+		saved.verdict = pass and "PASS" or "FAIL"
+		local secsInt = math.floor(secs + 0.5)
+		local scrWord = #r.screens == 1 and "screen" or "screens"
+		if pass then
+			quickLine = ("Auto check (quick): PASS — %d %s, %d passed, 0 Lua errors, windows ok (%d s)"):format(#r.screens, scrWord, saved.counts.pass, secsInt)
+		else
+			local reasons = {}
+			if reason then reasons[#reasons + 1] = "stopped early (" .. tostring(reason) .. ")" end
+			if not loginClean.ok then reasons[#reasons + 1] = loginClean.detail end
+			if not wc.ok then reasons[#reasons + 1] = wc.detail end
+			if runErrs > 0 then reasons[#reasons + 1] = plural(runErrs, "Lua error", "Lua errors") .. " during run" end
+			local extraLooks = (saved.counts.look or 0) - (loginClean.ok and 0 or 1) - (wc.ok and 0 or 1)
+			if extraLooks > 0 then reasons[#reasons + 1] = plural(extraLooks, "finding needs a look", "findings need a look") end
+			if #reasons == 0 then reasons[#reasons + 1] = plural(saved.counts.look or 0, "finding needs a look", "findings need a look") end
+			quickLine = ("Auto check (quick): FAIL — %s (%d %s, %d passed, %d need a look, %d s)"):format(
+				table.concat(reasons, "; "), #r.screens, scrWord, saved.counts.pass, saved.counts.look, secsInt)
+		end
+		saved.summaryLine = quickLine
+	end
 	if db then
 		db.autoCheck = saved
-		db.autoResume = reason == "logout" and { char = L.me, wuber = r.wuber, at = clock(), opts = r.opts, prior = saved } or nil
+		db.autoResume = (r.mode ~= "quick" and reason == "logout") and { char = L.me, wuber = r.wuber, at = clock(), opts = r.opts, prior = saved } or nil
 	end
 	L.lastAuto = saved
 	if L.GameFactsInstant then pcall(L.GameFactsInstant, "auto") end -- (job 129) Game facts: the instant checks, at the end of a run
-	local line = ("Auto check%s: %d passed, %s"):format(reason and (" stopped (" .. tostring(reason) .. ") after " .. plural(#r.screens, "screen", "screens")) or "",
+	local line = quickLine or ("Auto check%s: %d passed, %s"):format(reason and (" stopped (" .. tostring(reason) .. ") after " .. plural(#r.screens, "screen", "screens")) or "",
 		saved.counts.pass, saved.counts.look == 0 and "nothing needs a look" or plural(saved.counts.look, "needs a look", "need a look"))
-	if saved.counts.look > r.distinct and r.distinct > 0 then line = line .. " (" .. plural(r.distinct, "different thing", "different things") .. ")" end
-	if saved.counts.skip > 0 then line = line .. ", " .. saved.counts.skip .. " skipped" end
-	L.Log("auto", line .. (" in %.0f s, %d screenshots"):format(secs, last and last.shots or 0))
+	if not quickLine then
+		if saved.counts.look > r.distinct and r.distinct > 0 then line = line .. " (" .. plural(r.distinct, "different thing", "different things") .. ")" end
+		if saved.counts.skip > 0 then line = line .. ", " .. saved.counts.skip .. " skipped" end
+	end
+	L.Log("auto", quickLine and (quickLine .. (", %d screenshots"):format(last and last.shots or 0)) or (line .. (" in %.0f s, %d screenshots"):format(secs, last and last.shots or 0)))
 	for _, l in ipairs(saved.fit) do L.Log("auto", l) end
 	-- (job 4575) the Auto round goes on by itself (the English switch and back) and says its own last line (LangRound.lua)
 	local okAfter, took = false, false
 	if L.AutoAfter then okAfter, took = pcall(L.AutoAfter, saved, reason) end
 	if not okAfter and L.Bug then L.Bug("Auto round", took) end
 	if not (okAfter and took) then
-		say(line .. ". " .. (reason and "Press Auto check again when you can leave the game alone." or "Now click Reload (that saves it), then do the Steps that are left."))
+		if quickLine then
+			say(quickLine)
+		else
+			say(line .. ". " .. (reason and "Press Auto check again when you can leave the game alone." or "Now click Reload (that saves it), then do the Steps that are left."))
+		end
 	end
 	if L.RefreshPanel then pcall(L.RefreshPanel) end
 end
@@ -1271,31 +1469,55 @@ function L.AutoStart(opts)
 	local W = L.W()
 	L.speedRows = nil
 	local steps = rawget(_G, "WuberLabBarSteps")
+	local isQuick = (opts.mode == "quick") and not opts.full
 	-- cut off by a /reload a moment ago and not asked for anything of its own: the screens that are left. Decided first,
 	-- so that the run's own "full" (/lab auto all) is back before the Steps note's names are read.
-	local resume = pendingRun(L.AUTO_RESUME_HAND)
+	local resume = not isQuick and pendingRun(L.AUTO_RESUME_HAND) or nil
 	if resume and not (opts.fresh or (opts.words and #opts.words > 0 and not opts.resume)
-		or (opts.round == true) ~= (resume.opts.round == true) or (opts.lang == true) ~= (resume.opts.lang == true)) then
+		or (opts.round == true) ~= (resume.opts.round == true) or (opts.lang == true) ~= (resume.opts.lang == true)
+		or opts.full == true) then
 		local o = resume.opts
-		opts = { words = o.words, exact = o.exact, full = o.full, round = o.round, lang = o.lang, shots = o.shots, shotWords = o.shotWords, resume = true }
+		opts = { words = o.words, exact = o.exact, full = o.full, mode = o.mode, round = o.round, lang = o.lang, shots = o.shots, shotWords = o.shotWords, resume = true }
 	else
 		resume = nil
 	end
+	local quickSource, quickFallback = nil, false
 	-- (job 2913) A targeted check: with no words of its own, the run walks only the screens the Steps note names
 	-- (WuberLabBarSteps.auto, from "<!-- auto: home_bounty home -->" in STEPS-*.md). /lab auto all (opts.full) or a note
 	-- with no names: every screen, as before. Each named screen also gets its one screenshot.
+	-- (quick mode) Checks WuberLabBarSteps.quick first, then WuberLabBarSteps.auto, then L.AUTO_QUICK_CORE.
 	local words, exact, named = opts.words, opts.exact == true, nil -- (job 4579) exact: whole ids mean only that screen
 	if type(words) ~= "table" or #words == 0 then
 		words = nil
-		if not opts.full and type(steps) == "table" and type(steps.auto) == "table" and #steps.auto > 0 then
+		if isQuick then
+			if type(steps) == "table" and type(steps.quick) == "table" and #steps.quick > 0 then
+				words, exact, named, quickSource = steps.quick, true, {}, "steps.quick"
+			elseif type(steps) == "table" and type(steps.auto) == "table" and #steps.auto > 0 then
+				words, exact, named, quickSource = steps.auto, true, {}, "steps.auto"
+			else
+				words, exact, named, quickSource = L.AUTO_QUICK_CORE, true, {}, "core"
+			end
+			quickFallback = true
+			for _, w in ipairs(words) do named[tostring(w):lower()] = true end
+		elseif not opts.full and type(steps) == "table" and type(steps.auto) == "table" and #steps.auto > 0 then
 			words, exact, named = steps.auto, true, {}
 			for _, w in ipairs(words) do named[tostring(w):lower()] = true end
 		end
+	elseif isQuick then
+		quickSource = "words"
+		named = {}
+		for _, w in ipairs(words) do named[tostring(w):lower()] = true end
 	end
 	local only
 	if words then
 		local ids, unknown = resolve(words, exact)
-		if #unknown > 0 or #ids == 0 then
+		if quickFallback and #ids == 0 then
+			ids, unknown = resolve(L.AUTO_QUICK_CORE, true)
+			words, quickSource = L.AUTO_QUICK_CORE, "core"
+			named = {}
+			for _, w in ipairs(words) do named[tostring(w):lower()] = true end
+		end
+		if (not quickFallback and #unknown > 0) or #ids == 0 then
 			say("Auto check: no screen called " .. table.concat(unknown, ", ") .. " (steps, ride, drive, settings, or a screen id)")
 			return false, "unknown screen"
 		end
@@ -1324,14 +1546,16 @@ function L.AutoStart(opts)
 	local cvar = rawget(_G, "C_CVar")
 	local getCVar = type(cvar) == "table" and cvar.GetCVar or rawget(_G, "GetCVar")
 	local okT, taint = pcall(function() return getCVar("taintLog") end)
+	local loginClean = isQuick and checkLoginClean(L.db or rawget(_G, "WuberLabDB")) or nil
 	run = { results = {}, screens = {}, byKey = {}, toasts = {}, counts = {}, steps = {}, things = {}, distinct = 0, t0 = L.Now(),
 		taint = okT and str(taint) or nil,
+		mode = isQuick and "quick" or nil, quickSource = quickSource, loginClean = loginClean,
 		allShots = opts.shots == true,
 		round = opts.round == true or nil, -- (job 4575) the Auto round: the photo tour's screenshots in the same walk (LangRound.lua)
 		lang = opts.lang == true or nil, -- (job 4579) the language run: only the screens a language test needs (LangRound.lua)
 		started = math.floor(L.Epoch and L.Epoch() or 0), wuber = str(W.VERSION), subset = only and words and table.concat(words, " ") or nil,
 		prior = resume and resume.prior or nil,
-		opts = { words = opts.words, exact = opts.exact, full = opts.full, round = opts.round, lang = opts.lang, shots = opts.shots, shotWords = opts.shotWords },
+		opts = { words = opts.words, exact = opts.exact, full = opts.full, mode = opts.mode, round = opts.round, lang = opts.lang, shots = opts.shots, shotWords = opts.shotWords },
 		targeted = (opts.words == nil or #opts.words == 0) and words ~= nil or nil, shotNamed = named,
 		stepsFile = type(steps) == "table" and str(steps.name) or nil,
 		screen = ("%.0f x %.0f, UI scale %.2f"):format(num(m(up, "GetWidth")) or 0, num(m(up, "GetHeight")) or 0, num(m(up, "GetEffectiveScale")) or 0),
@@ -1359,10 +1583,15 @@ function L.AutoStart(opts)
 	end
 	if only and words then -- (a resumed run of everything has said how many are left)
 		local secs, n = L.AutoEstimate(L.AutoScreensOf and L.AutoScreensOf(only) or nil, run.allShots)
+		if isQuick then secs = secs + 3 end
 		run.planSecs = secs
-		say(("Auto check of %d screens only%s: about %d s"):format(#only, run.targeted and " (the ones this run's Steps note names)" or "", secs))
+		if isQuick then
+			say(("Auto check (quick) of %d scenes: about %d s"):format(#only, secs))
+		else
+			say(("Auto check of %d screens only%s: about %d s"):format(#only, run.targeted and " (the ones this run's Steps note names)" or "", secs))
+		end
 	end
-	L.Log("auto", "start: " .. run.screen .. "; window " .. run.window .. "; " .. run.api)
+	L.Log("auto", (isQuick and "start (quick): " or "start: ") .. run.screen .. "; window " .. run.window .. "; " .. run.api)
 	return true
 end
 
