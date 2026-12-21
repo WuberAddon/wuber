@@ -262,8 +262,13 @@ local summonMarkerSawOpen = false
 
 local function isSecret(v)
 	if type(v) == "nil" then return false end
-	if type(issecretvalue) ~= "function" then return false end
-	local ok, is = pcall(issecretvalue, v)
+	if type(W.IsSecret) == "function" then
+		local ok, hidden = pcall(W.IsSecret, v)
+		if not ok or hidden == true then return true end
+	end
+	local fn = rawget(_G, "issecretvalue")
+	if type(fn) ~= "function" then return false end
+	local ok, is = pcall(fn, v)
 	return not ok or is == true
 end
 
@@ -276,15 +281,6 @@ local function markerInCombat()
 	return false
 end
 
-local function markerInGroup()
-	local g = call("InGroup")
-	if g == nil and type(IsInGroup) == "function" then
-		local ok, v = pcall(IsInGroup)
-		g = ok and plain(v) == true
-	end
-	return g == true
-end
-
 local function markerInRaid()
 	local r = call("InRaid")
 	if r == nil and type(IsInRaid) == "function" then
@@ -292,6 +288,16 @@ local function markerInRaid()
 		r = ok and plain(v) == true
 	end
 	return r == true
+end
+
+local function markerInGroup()
+	if markerInRaid() then return true end
+	local g = call("InGroup")
+	if g == nil and type(IsInGroup) == "function" then
+		local ok, v = pcall(IsInGroup)
+		g = ok and plain(v) == true
+	end
+	return g == true
 end
 
 local function hasMarkerPermission()
@@ -346,9 +352,16 @@ local function writeRaidTarget(unit, index)
 end
 
 local function groupUnitList()
-	local list = { "player" }
-	for i = 1, 4 do list[#list + 1] = "party" .. i end
-	for i = 1, 40 do list[#list + 1] = "raid" .. i end
+	local list, seenU = { "player" }, { player = true }
+	local function add(u)
+		if type(u) == "string" and u ~= "" and not seenU[u] then
+			seenU[u] = true
+			list[#list + 1] = u
+		end
+	end
+	for i = 1, 4 do add("party" .. i) end
+	for i = 1, 40 do add("raid" .. i) end
+	for _, u in pairs(units()) do add(u) end
 	return list
 end
 

@@ -2898,21 +2898,54 @@ do
 			local ctl = st and type(st.controls) == "table" and st.controls["drive.summonMarker"]
 			rec("summon marker settings row", ctl ~= nil,
 				ctl and "Settings > Driving switch drive.summonMarker present" or "missing drive.summonMarker switch")
-			local gGroup, gRaid = rawget(_G, "IsInGroup"), rawget(_G, "IsInRaid")
+			local gInst, gGroup, gRaid = rawget(_G, "IsInInstance"), rawget(_G, "IsInGroup"), rawget(_G, "IsInRaid")
 			local gGetMark, gSetMark = rawget(_G, "GetRaidTargetIndex"), rawget(_G, "SetRaidTarget")
-			local inGroup, inRaid = false, false
-			if type(gGroup) == "function" then
-				local okG, g = pcall(gGroup)
-				inGroup = okG and (L.plain and L.plain(g) == true) or false
+			local inInst = false
+			if type(gInst) == "function" then
+				local okI, inside, kind = pcall(gInst)
+				if okI then
+					local k = str(kind)
+					inInst = (L.plain and L.plain(inside) == true) or (k ~= nil and k ~= "" and k ~= "none")
+				end
 			end
+			local inGroup, inRaid, inInstGroup = false, false, false
 			if type(gRaid) == "function" then
 				local okR, rd = pcall(gRaid)
 				inRaid = okR and (L.plain and L.plain(rd) == true) or false
 			end
+			if type(gGroup) == "function" then
+				local okG, g = pcall(gGroup)
+				inGroup = inRaid or (okG and (L.plain and L.plain(g) == true) or false)
+				local instCat = num(rawget(_G, "LE_PARTY_CATEGORY_INSTANCE"))
+				local cat = instCat or 2
+				local okIG, ig = pcall(gGroup, cat)
+				if okIG and (L.plain and L.plain(ig) == true) then
+					if instCat then
+						inInstGroup = true
+					else
+						local okC, other = pcall(gGroup, -1)
+						if not (okC and L.plain and L.plain(other) == true) then inInstGroup = true end
+					end
+				end
+			end
+			local raidPerm = false
+			if inRaid then
+				for _, fnName in ipairs({ "UnitIsGroupLeader", "UnitIsGroupAssistant", "UnitIsRaidOfficer" }) do
+					local gfn = rawget(_G, fnName)
+					if type(gfn) == "function" then
+						local okP, v = pcall(gfn, "player")
+						if okP and L.plain and L.plain(v) == true then raidPerm = true break end
+					end
+				end
+			end
+			local inCombat = (type(W.InCombat) == "function" and W.InCombat() == true) or false
 			local hasApis = type(gGetMark) == "function" and type(gSetMark) == "function"
 			local canSkipOpt = DR.CanMarkSummon(true)
-			rec("summon marker api and env gate", hasApis and type(canSkipOpt) == "boolean",
-				"apis=" .. tostring(hasApis) .. ", inGroup=" .. tostring(inGroup) .. ", inRaid=" .. tostring(inRaid) .. ", canMarkSkipOpt=" .. tostring(canSkipOpt))
+			local expectCan = hasApis and (not inCombat) and inGroup and (not inInst) and (not inInstGroup) and ((not inRaid) or raidPerm)
+			rec("summon marker gating", hasApis and canSkipOpt == expectCan,
+				"apis=" .. tostring(hasApis) .. ", canMark=" .. tostring(canSkipOpt) .. ", expect=" .. tostring(expectCan)
+				.. ", inGroup=" .. tostring(inGroup) .. ", inRaid=" .. tostring(inRaid)
+				.. ", raidPerm=" .. tostring(raidPerm) .. ", inInst=" .. tostring(inInst))
 			data().summonMarker = out
 			return true
 		end,
