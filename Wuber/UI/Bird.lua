@@ -1180,11 +1180,18 @@ local function raidSummonActive()
 end
 
 local function drivingNow()
+	local b = type(W.DriverBeacon) == "function" and call(W.DriverBeacon) or nil
+	if type(b) == "table" and not b.only and b.state ~= "off" then return true end
 	local DR = W.Drive
 	if type(DR) ~= "table" then return false end
+	if DR.active == true or DR.open == true then return true end
 	if type(DR.IsOpen) == "function" and W.Plain(call(DR.IsOpen)) == true then return true end
 	if type(DR.Selling) == "function" and W.Plain(call(DR.Selling)) == true then return true end
 	if type(DR.RaidOn) == "function" and W.Plain(call(DR.RaidOn)) == true then return true end
+	if type(DR.State) == "function" then
+		local st = W.Plain(call(DR.State))
+		if st == "open" or st == "busy" or st == "paused" then return true end
+	end
 	return false
 end
 
@@ -1730,8 +1737,9 @@ do
 	end
 
 	W.Listen("RIDE", function(r)
-		if type(r) == "table" and (r.state == "arrived" or r.state == "paying" or r.state == "done") then
-			local rid = r.id or r
+		local rv = type(r) == "table" and r or KitMod.rideView()
+		if type(rv) == "table" and (rv.state == "arrived" or rv.state == "paying" or rv.state == "done") then
+			local rid = rv.id or rv
 			if rid ~= ns.lastSummonRideId then
 				ns.lastSummonRideId = rid
 				ns.lastSummonAt = GetTime()
@@ -1742,9 +1750,9 @@ do
 		local c = ns.card
 		if not (c and c:IsShown()) then return end
 		local bs = type(W.Booking) == "table" and type(W.Booking.State) == "function" and call(W.Booking.State) or nil
-		if bs and bs.active then
+		if (bs and bs.active) or rideActive(rv) then
 			Mod.HideNextStop(true)
-			if type(UI.Show) == "function" then
+			if bs and bs.active and type(UI.Show) == "function" then
 				UI.Show("finding")
 			end
 		end
