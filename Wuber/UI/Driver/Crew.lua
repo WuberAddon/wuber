@@ -400,7 +400,7 @@ D.screens.crew = function(parent)
 				y = y + (N(s.cutRuleRow:GetHeight()) or 84) + 8
 				if rule == "clicks" then
 					local caster = math.max(0, math.min(100, getCaster()))
-					if s.cutCaster:GetValue() ~= caster then s.cutCaster:Set(caster) end
+					if s.cutCaster.value ~= caster then s.cutCaster:Set(caster) end
 					s.cutCasterRow:ClearAllPoints()
 					s.cutCasterRow:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
 					s.cutCasterRow:Show()
