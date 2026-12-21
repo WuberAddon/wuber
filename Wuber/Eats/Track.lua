@@ -263,6 +263,7 @@ local function heard(t, map, x, y, stage, cap)
 	W.Fire("EATS", "track", t.id)
 end
 
+local ensureControlGained
 local function start(id)
 	local o = Eats.Order(id)
 	if not (o and o.state == "accepted") or tracks[id] then return end
@@ -270,6 +271,7 @@ local function start(id)
 	local t = { id = id, role = o.role, other = buyer and o.mageName or o.buyerName, otherKey = buyer and o.mage or o.buyer,
 		mageName = o.mageName, sent = 0 }
 	tracks[id] = t
+	if o.role == "mage" and currentScrollWire() == 2 then ensureControlGained() end
 	local e = early[id]
 	early[id] = nil
 	if e and e.key == t.otherKey then
@@ -485,6 +487,7 @@ W.On("PLAYER_UPDATE_RESTING", function()
 	end
 end)
 
+local controlGainedWired = false
 local function scrollChangedCheck()
 	if not (Eats.IsOn() and next(tracks)) then return end
 	local scrollVal = currentScrollWire()
@@ -494,8 +497,15 @@ local function scrollChangedCheck()
 		end
 	end
 end
-W.On("PLAYER_CONTROL_GAINED", scrollChangedCheck)
-W.On("PLAYER_CONTROL_LOST", scrollChangedCheck)
+ensureControlGained = function()
+	if controlGainedWired then return end
+	controlGainedWired = true
+	W.On("PLAYER_CONTROL_GAINED", scrollChangedCheck)
+end
+W.On("PLAYER_CONTROL_LOST", function()
+	ensureControlGained()
+	scrollChangedCheck()
+end)
 
 W.OnLogin(function() W.Every(1, function() Eats.Safe("track", tick) end) end)
 

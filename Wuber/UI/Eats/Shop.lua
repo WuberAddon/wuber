@@ -722,6 +722,7 @@ end
 
 -- Eats.DrawOffers(holder, inner): the Mage's live offers in console.offer (shown and sized; hidden when there are none).
 -- Waiting offers are drawn first so an unanswered buyer always gets Accept/Decline even with 4 accepted orders (E2).
+local ensureControlGained
 function Eats.DrawOffers(holder, inner)
 	if type(holder) ~= "table" then return end
 	if not holder.wuberTracked then
@@ -735,6 +736,13 @@ function Eats.DrawOffers(holder, inner)
 	for _, o in ipairs(raw) do if o.state == "waiting" then list[#list + 1] = o end end
 	for _, o in ipairs(raw) do if o.state ~= "waiting" then list[#list + 1] = o end end
 	local y = 0
+	if #list > 0 then
+		local fn = W.Plain(rawget(_G, "UnitOnTaxi"))
+		if type(fn) == "function" then
+			local okT, onT = pcall(fn, "player")
+			if okT and W.Plain(onT) == true then ensureControlGained() end
+		end
+	end
 	for i = 1, math.max(#slots, #list) do
 		if list[i] and not slots[i] then slots[i] = buildOffer(holder, inner, i) end
 		if slots[i] then y = drawOffer(holder, slots[i], list[i], y) end
@@ -794,10 +802,18 @@ local function refreshOffersScroll()
 	lastScrollReady = ready
 	Eats.Safe("offers-scroll", Eats.RefreshConsole)
 end
+local controlGainedWired = false
+ensureControlGained = function()
+	if controlGainedWired then return end
+	controlGainedWired = true
+	W.On("PLAYER_CONTROL_GAINED", refreshOffersScroll)
+end
 W.On("BAG_UPDATE_DELAYED", refreshOffersScroll)
 W.On("BAG_UPDATE_COOLDOWN", refreshOffersScroll)
-W.On("PLAYER_CONTROL_GAINED", refreshOffersScroll)
-W.On("PLAYER_CONTROL_LOST", refreshOffersScroll)
+W.On("PLAYER_CONTROL_LOST", function()
+	ensureControlGained()
+	refreshOffersScroll()
+end)
 W.On("PLAYER_REGEN_ENABLED", function()
 	local anyShop, anyOffer = false, false
 	for _, sh in ipairs(made) do
