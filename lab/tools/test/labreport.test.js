@@ -507,6 +507,58 @@ test('auto check: the saved run reads as passed / need a look, by manual step, w
   assert.match(t2, /1 \| home \| folded \| 6\/7 \| tooltips \|/);
 });
 
+test('auto check quick mode: displays PASS and FAIL summary lines at the top of == Auto check (text and HTML)', () => {
+  const mk = (extra) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'labautoquick-'));
+    const sv = path.join(dir, '_forever_', 'WTF', 'Account', 'Q1', 'SavedVariables');
+    fs.mkdirSync(sv, { recursive: true });
+    fs.writeFileSync(path.join(sv, 'WuberLab.lua'),
+      'WuberLabDB = { ["chars"] = { ["Anita Lift"] = { ["lines"] = {} } }, ["autoCheck"] = { ' +
+      '["v"] = 1, ["started"] = 1795300000, ["ended"] = 1795300012, ["char"] = "Anita Lift", ' +
+      '["wuber"] = "2.9.1", ["lab"] = "1.2.0", ["planned"] = 4, ["done"] = 4, ["minutes"] = 0.2, ' +
+      '["counts"] = { ["pass"] = 30, ["look"] = ' + extra.look + ', ["skip"] = 0, ["info"] = 0 }, ' +
+      '["screens"] = {}, ["results"] = {}, ["steps"] = {}, ["shots"] = {}, ' +
+      '["mode"] = "quick", ["verdict"] = "' + extra.verdict + '", ' +
+      '["summaryLine"] = "' + extra.summaryLine + '", ' +
+      '["loginClean"] = { ["ok"] = ' + extra.loginOk + ', ["count"] = ' + extra.loginCount + ', ["detail"] = "' + extra.loginDetail + '" }, ' +
+      '["windowCheck"] = { ["ok"] = ' + extra.winOk + ', ["opened"] = true, ["closed"] = ' + extra.winClosed + ', ["tabs"] = { "Ride", "Trips", "Drive" }, ["errors"] = 0, ["detail"] = "' + extra.winDetail + '" } ' +
+      '} }');
+    const files = R.findFiles(path.join(dir, '_forever_', 'WTF'));
+    const data = R.load(files);
+    return { dir, files, data };
+  };
+
+  const passCase = mk({
+    verdict: 'PASS', look: 0,
+    summaryLine: 'Auto check (quick): PASS — 4 screens, 30 passed, 0 Lua errors, windows ok (12 s)',
+    loginOk: 'true', loginCount: 0, loginDetail: '0 Lua errors',
+    winOk: 'true', winClosed: 'true', winDetail: 'opened and closed cleanly (tabs: Ride, Trips, Drive)',
+  });
+  const passLines = R.autoText(passCase.data);
+  assert.match(passLines[0], /^== Auto check/);
+  assert.strictEqual(passLines[1], 'Auto check (quick): PASS — 4 screens, 30 passed, 0 Lua errors, windows ok (12 s)');
+  assert.match(passLines[2], /Login clean: PASS \(0 Lua errors\)/);
+  assert.match(passLines[3], /Main window: PASS \(opened and closed cleanly/);
+  const passHtml = R.htmlReport(passCase.data, [], passCase.files, new Date());
+  assert.match(passHtml, /<h2>Auto check<\/h2><p><span class="pill pass">PASS<\/span> <b class="green">Auto check \(quick\): PASS — 4 screens, 30 passed, 0 Lua errors, windows ok \(12 s\)<\/b><\/p>/);
+  fs.rmSync(passCase.dir, { recursive: true, force: true });
+
+  const failCase = mk({
+    verdict: 'FAIL', look: 2,
+    summaryLine: 'Auto check (quick): FAIL — 1 Lua error: boom; main window did not close (4 screens, 30 passed, 2 need a look, 12 s)',
+    loginOk: 'false', loginCount: 1, loginDetail: '1 Lua error: boom',
+    winOk: 'false', winClosed: 'false', winDetail: 'main window did not close',
+  });
+  const failLines = R.autoText(failCase.data);
+  assert.match(failLines[0], /^== Auto check/);
+  assert.strictEqual(failLines[1], 'Auto check (quick): FAIL — 1 Lua error: boom; main window did not close (4 screens, 30 passed, 2 need a look, 12 s)');
+  assert.match(failLines[2], /Login clean: FAIL \(1 Lua error: boom\)/);
+  assert.match(failLines[3], /Main window: FAIL \(main window did not close\)/);
+  const failHtml = R.htmlReport(failCase.data, [], failCase.files, new Date());
+  assert.match(failHtml, /<h2>Auto check<\/h2><p><span class="pill fail">FAIL<\/span> <b class="red">Auto check \(quick\): FAIL — 1 Lua error: boom; main window did not close/);
+  fs.rmSync(failCase.dir, { recursive: true, force: true });
+});
+
 test('game facts: one line per check with its newest answer and entry count, "not seen yet" for a passive check with none, in text, console parts and html', () => {
   const SAMPLE_FACTS = sampleDir(path.join(__dirname, 'sample-facts'));
   const files = R.findFiles(path.join(SAMPLE_FACTS, 'WTF'));

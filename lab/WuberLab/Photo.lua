@@ -1302,7 +1302,19 @@ function L.TourStart(opts)
 		math.floor(secs / 60), secs % 60, hands, tour.click and "; click Snap (top right) for each shot" or "",
 		#leftOut > 0 and (" Left out " .. table.concat(leftOut, "; ") .. ".") or ""))
 	local myGen = gen
-	L.After(0.3, function() step(myGen, 1) end)
+	L.After(0.3, function()
+		if not tour or tour.gen ~= myGen then return end
+		local function begin() step(myGen, 1) end
+		if tour.auto and type(tour.auto.prepare) == "function" then
+			local okP, errP = pcall(tour.auto.prepare, W, begin)
+			if not okP then
+				L.Bug("auto prepare", errP)
+				begin()
+			end
+		else
+			begin()
+		end
+	end)
 	return true
 end
 

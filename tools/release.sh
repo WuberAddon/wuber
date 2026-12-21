@@ -138,7 +138,7 @@ if [ "$ship" = 0 ]; then
   shopt -s nullglob
   for t in Wuber/*.toc; do sed -i -E "s/^(## Version:)[^\r]*/\1 $ver/" "$t"; done
   sed -i -E "s/^(W\.VERSION = \")[^\"]*(\")/\1$ver\2/" Wuber/Core/Base.lua
-  grep -q "^W.VERSION = \"$ver\"" Wuber/Core/Base.lua || die "Wuber/Core/Base.lua has no line W.VERSION = \"...\" to set"
+  grep -q "^W\.VERSION = \"$ver\"" Wuber/Core/Base.lua || die "Wuber/Core/Base.lua has no line W.VERSION = \"...\" to set"
   if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
     git add -u Wuber && git commit -q -m "Release $ver: set the version" || die "the version commit failed"
     say "version $ver set and committed"

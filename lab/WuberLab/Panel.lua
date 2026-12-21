@@ -966,7 +966,7 @@ end
 -- /lab
 ---------------------------------------------------------------------------
 
-local HELP = "/lab - panel; /lab auto [stop|shots|steps|ride|drive|settings|<screen ids>] (Auto check: the game looks over Wuber's screens itself; a screenshot only of a screen that needs a look or is new; shots photographs every screen); /lab mini; /lab done; /lab mark <text>; /lab role rider|driver|team|auto; /lab fakes on|off; /lab sim on|off; /lab simclick; "
+local HELP = "/lab - panel; /lab auto [quick|all|stop|shots|steps|ride|drive|settings|<screen ids>] (Auto check: quick runs login clean, window open/close, and touched screens; all runs every screen; shots photographs every screen); /lab mini; /lab done; /lab mark <text>; /lab role rider|driver|team|auto; /lab fakes on|off; /lab sim on|off; /lab simclick; "
 	.. "/lab book <cheap|mid|busy|spam|dear>; /lab fx; /lab fresh; /lab restore; /lab check; /lab reset; /lab resetplan; /lab scale <0.6-2.5>; "
 	.. "/lab snap; /lab tour [click|stop] (every screen); /lab tour ride|drive|float|settings|earnings|<shot ids or starts, e.g. home pay float_> (a partial tour: ride = rider screens, drive = driver screens, float = floating button, settings = Settings and Help, earnings = Earnings; add click if needed); /lab run [all|stop]; /lab skip; /lab wrong; /lab pretend [stop]; /lab logincheck; /lab results reset; /lab passive on|off|status; /lab trail on|off|status; /lab huh [words]; /lab f1 allow|require; /lab alphaprobe"
 
@@ -1026,7 +1026,7 @@ function L.Slash(msg)
 	elseif cmd == "snap" or cmd == "shot" then
 		L.Snap()
 	elseif cmd == "auto" or cmd == "autocheck" then
-		-- (job 105c) /lab auto [stop | steps | ride | drive | settings | <screen ids or their starts>]
+		-- (job 105c) /lab auto [quick | all | stop | steps | ride | drive | settings | <screen ids or their starts>]
 		local a = rest:lower()
 		if not L.AutoStart then
 			L.Say("Auto check isn't loaded: AutoCheck.lua is a new file, so close the game fully and start it again")
@@ -1038,11 +1038,16 @@ function L.Slash(msg)
 			L.Say("the photo tour is running (/lab tour stop)")
 		else
 			-- (job 2880) "shots" = a screenshot of every screen (the old way); without it only new screens and looks get one
-			local words, shots, full = {}, false, false
+			-- (quick mode) "quick" = login clean, main window open/close, touched screens (StepsData.lua quick / auto / core)
+			local words, shots, full, mode = {}, false, false, nil
 			for w in a:gmatch("[^%s,]+") do
-				if w == "shots" then shots = true elseif w == "all" or w == "full" then full = true else words[#words + 1] = w end
+				if w == "shots" then shots = true
+				elseif w == "all" or w == "full" then full = true
+				elseif w == "quick" then mode = "quick"
+				else words[#words + 1] = w end
 			end
-			L.AutoStart({ words = words, shots = shots, full = full })
+			if full then mode = nil end
+			L.AutoStart({ mode = mode, words = words, shots = shots, full = full })
 		end
 	elseif cmd == "round" or cmd == "autoround" then
 		-- (job 4575) /lab round [screen ids]: the Auto round (LangRound.lua): every check and every screenshot in one go
