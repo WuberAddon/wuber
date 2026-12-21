@@ -381,8 +381,8 @@ local function thanksTry()
 		return
 	end
 	if r.driverKey and type(W.InGroupWith) == "function" and W.InGroupWith(r.driverKey) then return end -- still with the driver
+	if p.combatAt and t - p.combatAt > 60 then thanksPending = nil return end
 	if W.InCombat() then
-		if p.combatAt and t - p.combatAt > 60 then thanksPending = nil return end
 		p.combatAt = p.combatAt or t
 		return -- PLAYER_REGEN_ENABLED tries again
 	end

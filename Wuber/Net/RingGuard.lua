@@ -275,7 +275,9 @@ function Mod.ignore(key, seconds, why)
 	local t = now()
 	if seconds ~= nil and not (type(seconds) == "number" and seconds >= 0) then return false end -- only nil is "the session"
 	local untilAt = seconds and t + seconds or math.huge
-	if not ign[key] then
+	local prev = ign[key]
+	if prev and prev.at >= untilAt then return true end
+	if not prev then
 		if ignSize >= K.IGNORE_MAX then -- full: the entry that ends soonest goes
 			local worstKey, worstAt
 			for k, g in pairs(ign) do

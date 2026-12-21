@@ -199,10 +199,12 @@ end
 local function pickNext(t, except)
 	for key, at in pairs(TT.recheck) do
 		-- (a table said otherwise of her: her own word is asked for, once, at the next turn; never the driver just asked)
-		TT.recheck[key] = nil
-		local d = W.drivers[key]
-		if key ~= except and t - at < K.ROW_LIFE and d and not d.told and d.state ~= "paused" and updated(key, d) and usable(key, t) then
-			return { key = key, name = d.name, addr = d.addr or d.name }
+		if key ~= except then
+			TT.recheck[key] = nil
+			local d = W.drivers[key]
+			if t - at < K.ROW_LIFE and d and not d.told and d.state ~= "paused" and updated(key, d) and usable(key, t) then
+				return { key = key, name = d.name, addr = d.addr or d.name }
+			end
 		end
 	end
 	for key, meta in pairs(L.told) do

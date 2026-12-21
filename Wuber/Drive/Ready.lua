@@ -324,7 +324,7 @@ function DR.Readiness()
 	for i = 2, #crew do
 		local m = crew[i]
 		if m.here and not DR.CrewOffline(m.key) then here = here + 1 end -- (2.4.8) an offline member cannot click: not counted, as for Open
-		if m.app and DR.peers[m.key] and now - (DR.peers[m.key].at or 0) <= 45 then heard = heard + 1 end
+		if m.app and m.here and DR.peers[m.key] and now - (DR.peers[m.key].at or 0) <= 45 then heard = heard + 1 end
 	end
 	if not ch.wizard and members == 0 then
 		-- Raid mode picks its Warlocks with the Warlocks pill, not the crew wizard

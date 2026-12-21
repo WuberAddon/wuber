@@ -607,12 +607,12 @@ function UI.HeadPush(frame)
 		end
 		for i = #pushed + 1, #seen do seen[i] = nil end
 	end
-	headHit(seen)
 	local g = ui.gear
 	if g and g:IsShown() == any then
 		g:SetShown(not any)
 		UI.HeadLayout()
 	end
+	headHit(seen)
 	return any
 end
 

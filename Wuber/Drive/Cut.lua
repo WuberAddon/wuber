@@ -1,7 +1,7 @@
 -- Module: Drive.Cut
 -- Purpose: the clicker cut ledger: each crew member's casts and clicks this shift (the same reducer
 --   in every crew window), the fair split at shift end and the shift log's cut entries.
--- API: DR.cut, DR.Cut, DR.CutText, DR.CutSplit, DR.CutTick, DR.CutLog, DR.CUT_LOG_MAX
+-- API: DR.cut, DR.Cut, DR.CutText, DR.CutSplit, DR.CutTick, DR.CutLog, DR.ResetCutGold, DR.CUT_LOG_MAX
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
@@ -274,4 +274,21 @@ end
 function DR.CutLog()
 	local l = logDB()
 	return l and type(l.cut) == "table" and l.cut or {}
+end
+
+-- (2.9.2) Reset only money totals for shift splits: keeps casts, clicks, names, shift bounds and log entries.
+function DR.ResetCutGold()
+	cut.gold = 0
+	local l = logDB()
+	if l then
+		if type(l.shift) == "table" and type(l.shift.cut) == "table" then
+			l.shift.cut.gold = 0
+		end
+		if type(l.cut) == "table" then
+			for _, e in ipairs(l.cut) do
+				if type(e) == "table" then e.gold = 0 end
+			end
+		end
+	end
+	changed()
 end

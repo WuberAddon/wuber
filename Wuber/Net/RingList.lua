@@ -779,12 +779,15 @@ function Mod.parseI(fields, tab)
 		local f = fields[i]
 		if type(f) == "string" and f:sub(1, 1) == "=" then
 			local at = 2
-			if #f < 4 then bad = bad + 1 end
-			while at <= #f do
-				local item, len = Mod.unpackCode(f, at)
-				if not item then bad = bad + 1 break end
-				said[#said + 1] = item
-				at = at + len
+			if #f < 4 then
+				bad = bad + 1
+			else
+				while at <= #f do
+					local item, len = Mod.unpackCode(f, at)
+					if not item then bad = bad + 1 break end
+					said[#said + 1] = item
+					at = at + len
+				end
 			end
 		else
 			local row, _, after = Mod.unpackRow(f, prev)

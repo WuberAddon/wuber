@@ -1,7 +1,7 @@
 -- Module: UI.Rider.Confirm
 -- Purpose: Confirm screen (book a driver, request via the secure button) and the Finding screen.
 -- API: UI.TierChip, UI.RaincheckCover
--- Internals: buildConfirm, Mod.glowOnCard (2.9.0 GLOW UP badge; UI.Rider.Pay's helpers at run time), buildFinding, leaveGroup, tierChip, stackCard, raincheckFor, side, aboutLines,
+-- Internals: buildConfirm, Mod.rankOnCard, Mod.glowOnCard (2.9.0 GLOW UP badge; UI.Rider.Pay's helpers at run time), buildFinding, leaveGroup, tierChip, stackCard, raincheckFor, side, aboutLines,
 --   widenDial, foldedAbout, foldBuild, foldLayout, sideUpdate, ridesWith, againLine, againChip, aboutBuild, wideBlocks, ROW_AGAIN
 -- Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Cards, UI.Rider.Booking
 -- Sets: HomeMap's m.avoid and m.visBottom on its strip
@@ -212,25 +212,89 @@ end
 -- (or "Trade 50s after you arrive" in Advanced), and one big "Request summon · 50s" button (the
 -- secure WuberRequestButton lies over it as before). The whisper it sends is in the button's tooltip.
 
+-- (2.9.2) Driver rank medal, rank chip and gold driver name on the Confirm driver card.
 -- (2.9.0) GLOW UP on the request card: the driver's tier badge (card.glow, 18 px, UI.GlowBadgeFrame) right after the
--- name, one tooltip line, no word. The name's line gives up the badge's width while it shows (the words still fit or
--- shrink as before). Absent for an older driver, one who switched it off, a hidden one, or a row not heard first-hand.
+-- name (and rank medal, when both show), one tooltip line, no word.
 Mod.GLOW_BADGE = 18
+Mod.RANK_MEDAL = 18
+function Mod.rankOnCard(card, d)
+	local n = d and N(d.rank) or nil
+	n = (n and n >= 1) and math.floor(n) or nil
+	local rung, title
+	if n and type(W.RankOf) == "function" then rung, title = W.RankOf(n) end
+	local topRank = rung ~= nil and rung >= (W.TOP_RANK_RUNG or 9)
+	local tone = topRank and "gold" or "white"
+	if card.serviceTone ~= tone then
+		card.serviceTone = tone
+		card.service:SetTextColor(T.RGB(tone))
+	end
+	local FXm = W.FX
+	local medalId = (rung and type(FXm) == "table" and type(FXm.TitleForRung) == "function")
+		and FXm.TitleForRung(rung, d and d.creator and true or false) or nil
+	if medalId and not card.medal and type(FXm.TitleEmblem) == "function" then
+		card.medal = FXm.TitleEmblem(card.row, Mod.RANK_MEDAL, Mod.RANK_MEDAL)
+	end
+	if card.medal then
+		if medalId then
+			local gold = d and d.vig and not d.creator and true or false
+			if card.medalId ~= medalId or card.medalGold ~= gold then
+				card.medalId, card.medalGold = medalId, gold
+				card.medal:SetTitle(medalId, gold)
+			end
+		else
+			card.medalId, card.medalGold = nil, nil
+			card.medal:Hide()
+		end
+	end
+	if n and title then
+		local label = W.L[title]
+		local text = label .. " · " .. n
+		local vigGold = d and d.vig == true and not d.creator
+		local chipTone = topRank and "gold" or (vigGold and "white" or "muted")
+		if not card.rankChip then
+			local chip = T.Badge(card.row, text, chipTone)
+			chip:EnableMouse(true)
+			T.Tip(chip, function() return card.rankTitle end, function() return card.rankTipBody end)
+			card.rankChip = chip
+		elseif card.rankText ~= text or card.rankChipTone ~= chipTone then
+			card.rankChip:SetBadge(text, chipTone)
+		end
+		card.rankText, card.rankChipTone, card.rankTitle = text, chipTone, label
+		card.rankTipBody = W.Plural(n, "%d verified summon. A summon is verified when a rider who asked through Wuber arrives by it.", "%d verified summons. A summon is verified when a rider who asked through Wuber arrives by it.")
+		card.rankChip:SetShown(true)
+	elseif card.rankChip then
+		card.rankChip:SetShown(false)
+	end
+	return topRank
+end
+
 function Mod.glowOnCard(card, d)
 	local tier = type(UI.GlowBadgeTier) == "function" and d and UI.GlowBadgeTier(d.key) or nil
 	if tier and not card.glow and type(UI.GlowBadgeFrame) == "function" then card.glow = UI.GlowBadgeFrame(card.row, Mod.GLOW_BADGE) end
 	local on = card.glow ~= nil and card.glow:SetTier(tier) == true
+	local medalOn = card.medal ~= nil and card.medal:IsShown() == true
 	local full = INNER - 74 - (card.favRoom or 0) - 2
-	local want = on and (full - Mod.GLOW_BADGE - 6) or full
+	local extraW = (medalOn and (Mod.RANK_MEDAL + 4) or 0) + (on and (Mod.GLOW_BADGE + 6) or 0)
+	local want = math.max(40, full - extraW)
 	if N(card.service:GetWidth()) ~= want then
 		card.service:SetWidth(want)
 		card.service:SetText(d and d.service or "")
 	end
-	if not on then return end
+	if not medalOn and not on then return end
 	local textW = N(Try(card.service, "GetStringWidth")) or N(T.MeasureText(S(card.service.wuberText) or "", "body", "bold")) or 0
-	card.glow:ClearAllPoints()
-	card.glow:SetPoint("LEFT", card.service, "LEFT", math.min(want, math.ceil(textW)) + 4, 0)
-	card.glow:SetFrameLevel((N(card.row:GetFrameLevel()) or 0) + 3)
+	local x = math.min(want, math.ceil(textW)) + 4
+	local lvl = (N(card.row:GetFrameLevel()) or 0) + 3
+	if medalOn then
+		card.medal:ClearAllPoints()
+		card.medal:SetPoint("LEFT", card.service, "LEFT", x, 0)
+		card.medal:SetFrameLevel(lvl)
+		x = x + Mod.RANK_MEDAL + 4
+	end
+	if on then
+		card.glow:ClearAllPoints()
+		card.glow:SetPoint("LEFT", card.service, "LEFT", x, 0)
+		card.glow:SetFrameLevel(lvl)
+	end
 end
 
 local function buildConfirm(body)
@@ -594,6 +658,8 @@ local function buildConfirm(body)
 			s.headExtra = card.headline.wuberWrapped and math.ceil(T.DrawnSize(px) + T.Spacing(px)) or 0
 		end
 		card.service:SetText(label)
+		Mod.rankOnCard(card, nil)
+		Mod.glowOnCard(card, nil)
 		if count > 0 then
 			card.driver:SetText(W.Plural(count, "%d open driver", "%d open drivers"))
 		else
@@ -695,6 +761,8 @@ local function buildConfirm(body)
 		d = d or s.last
 		if not d then
 			card.service:SetText(W.L["Driver gone"])
+			Mod.rankOnCard(card, nil)
+			Mod.glowOnCard(card, nil)
 			card.headline:SetText(W.L["This driver went offline"])
 			s.request:SetLabel(W.L["Driver went offline"])
 			s.request:SetActive(false)
@@ -711,7 +779,8 @@ local function buildConfirm(body)
 		local atDest = requestBlock(d.key) == "here"
 		s.map.routeDest = (not atDest) and d.dest or nil
 		card.service:SetText(d.service)
-		Mod.glowOnCard(card, d) -- (2.9.0) GLOW UP: the tier badge after the name
+		Mod.rankOnCard(card, d) -- (2.9.2) top-tier gold name, rank medal and rank chip
+		Mod.glowOnCard(card, d) -- (2.9.0) GLOW UP: the tier badge after the name (and medal)
 		local crew = nil
 		if not d.team then
 			crew = nil -- (crew unknown: say nothing)
@@ -761,10 +830,17 @@ local function buildConfirm(body)
 			card.note:SetText("")
 			card.note:Hide()
 		end
-		local rowH = (again and Mod.ROW_AGAIN or 70) + extra + noteH + drop
+		local rankH, rankDrop = 0, 0
+		if card.rankChip and card.rankChip:IsShown() then
+			if (N(card.rankChip:GetWidth()) or 0) > INNER - 74 - (card.favRoom or 0) - 2 then rankDrop = 6 end
+			card.rankChip:ClearAllPoints()
+			card.rankChip:SetPoint("TOPLEFT", card.row, "TOPLEFT", 74, -(58 + extra + noteH + rankDrop))
+			rankH = (N(card.rankChip:GetHeight()) or 18) + 6 + rankDrop
+		end
+		local rowH = (again and Mod.ROW_AGAIN or 70) + extra + noteH + rankH + drop
 		if card.again then
 			card.again:ClearAllPoints()
-			card.again:SetPoint("TOPLEFT", card.row, "TOPLEFT", 74, -58 - extra - noteH - drop)
+			card.again:SetPoint("TOPLEFT", card.row, "TOPLEFT", 74, -58 - extra - noteH - rankH - drop)
 		end
 		row:SetHeight(rowH)
 		local vigGold = d.vig == true and not d.creator

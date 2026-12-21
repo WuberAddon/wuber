@@ -115,11 +115,19 @@ function W.SendRitual(id, buyer, phase, tapped, need, caster, danger)
 	if phase == "s" or phase == "f" or wait <= 0 then return sendNow(id, s, args) end
 	s.pending = args -- the newest replaces one still waiting
 	if not s.waiting then
-		s.waiting = true
-		W.After(wait, function()
+		local function flush()
 			s.waiting = nil
-			if s.pending then sendNow(id, s, s.pending) end
-		end)
+			if not s.pending then return end
+			local rem = s.at and (PK.GAP - (now() - s.at)) or 0
+			if rem > 0 then
+				s.waiting = true
+				W.After(rem, flush)
+			else
+				sendNow(id, s, s.pending)
+			end
+		end
+		s.waiting = true
+		W.After(wait, flush)
 	end
 	return true
 end

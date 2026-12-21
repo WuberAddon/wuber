@@ -1,7 +1,7 @@
 -- Module: Core.Stats
 -- Purpose: trips, lifetime totals, W.Stats, rider tiers and milestones (data only).
 -- API: W.DayInfo, W.PlaceKey, W.RebuildTotals, W.AddTrip, W.Stats, W.TIERS, W.Tier, W.TierName,
---   W.TierProgress, W.RiderLabel, W.RANKS, W.RankOf, W.MILESTONES, W.MilestoneInfo, W.CheckMilestones,
+--   W.TierProgress, W.RiderLabel, W.RANKS, W.RankOf, W.TOP_RANK_RUNG, W.IsTopRank, W.MILESTONES, W.MilestoneInfo, W.CheckMilestones,
 --   W.PlaceFamily, W.AddClick, W.ClickTotal, W.CLICK_VIA_DAYS, W.RodeWith
 -- Internals: (none)
 -- Uses: (none)
@@ -370,13 +370,27 @@ function W.BallerShadesLine()
 	return W.Lf("Gold Aviator Shades: %s left", W.ShadesLeftWords(left))
 end
 
--- Driver ranks (from verified summons): rung 1..5, title, nextAt (nil on the top rung).
+-- Driver ranks (from verified summons): rung 1..16, title, nextAt (nil on the top rung).
+-- (2.9.2) Eleven new tiers (rungs 6..16, 2,000..99,999) above Has The Knowledge; gold starts at rung 9 (5,000, Knows a Shortcut).
+-- Stays within beacon field 22's 1..99999 cap; >= 99999 stays on rung 16 (Literally Uber) with nextAt = nil.
+W.TOP_RANK_RUNG = 9
 W.RANKS = W.LWords(function() return {
 	{ at = 0, title = "Learner", label = W.L["Learner"] },
 	{ at = 10, title = "Cabbie", label = W.L["Cabbie"] },
 	{ at = 50, title = "Black Cab", label = W.L["Black Cab"] },
 	{ at = 250, title = "Chauffeur", label = W.L["Chauffeur"] },
 	{ at = 1000, title = "Has The Knowledge", label = W.L["Has The Knowledge"] },
+	{ at = 2000, title = "Been Busy, Mate?", label = W.L["Been Busy, Mate?"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 3000, title = "2 Mins Away", label = W.L["2 Mins Away"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 4000, title = "Free Mints", label = W.L["Free Mints"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 5000, title = "Knows a Shortcut", label = W.L["Knows a Shortcut"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 10000, title = "Card Machine's Broken", label = W.L["Card Machine's Broken"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 20000, title = "High Mileage", label = W.L["High Mileage"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 30000, title = "Epic Wuber Driver", label = W.L["Epic Wuber Driver"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 40000, title = "The Dispatcher", label = W.L["The Dispatcher"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 50000, title = "Lord of the Rift", label = W.L["Lord of the Rift"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 75000, title = "Cosmic Cabbie", label = W.L["Cosmic Cabbie"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
+	{ at = 99999, title = "Literally Uber", label = W.L["Literally Uber"] }, -- the shelf draws it as a row that wraps (Shelf.lua T.ParaFit)
 } end)
 
 function W.RankOf(count)
@@ -387,6 +401,11 @@ function W.RankOf(count)
 	end
 	local nxt = W.RANKS[rung + 1]
 	return rung, W.RANKS[rung].title, nxt and nxt.at or nil
+end
+
+function W.IsTopRank(count)
+	local rung = W.RankOf(count)
+	return rung ~= nil and rung >= W.TOP_RANK_RUNG
 end
 
 -- Milestones: id, name, desc (how to earn it), icon (a Media file name: its white glyph, drawn on the round

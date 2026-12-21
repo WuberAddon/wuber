@@ -42,6 +42,7 @@ local META = {
 		{ key = "thankReset", label = "Thank-you message", sec = "riding", adv = true },
 		{ key = "_info:sending", label = "What Wuber sends", sec = "riding", adv = true, infoOnly = true },
 		{ key = "drive.youDecide", label = "You Drive, You Decide", sec = "driving", adv = false }, -- (2.8.0) Run the setup again: shows the setup card
+		{ key = "drive.resetEarnings", label = "Reset my earnings", sec = "driving", adv = false }, -- (2.9.2) confirm step and earnings reset
 		{ key = "drive.fit", label = "Big button size", sec = "driving", adv = true },
 		{ key = "drive.resetPos", label = "Lock the big button", sec = "driving", adv = true },
 		{ key = "drive.miniSizeReset", label = "Driving window size", sec = "driving", adv = true }, -- (2.9.0) back to Medium
@@ -996,6 +997,40 @@ test("probes2 b20 Settings Actions: Simple and Advanced action buttons and unfol
 	end
 	eq(W.db.drive.button.pos, nil, "clicking Big button Reset place cleared button pos")
 	eq(W.db.miniScale, nil, "clicking Driving window size Reset put the driving window back to Medium")
+
+	-- (2.9.2) Driving (Simple): Reset my earnings row, inline confirm Cancel and Reset
+	W.db.drive.stats = { rides = 5, copper = 50000, tips = 10000 }
+	st = openSection(ctx, "driving", false)
+	local resetEarn = st.controls["drive.resetEarnings"]
+	c:scrollIntoView(resetEarn)
+	w:advance(0.2)
+	assertTopmost(c, resetEarn, "Reset my earnings button")
+	c:clickOn(resetEarn)
+	w:advance(0.2)
+	ok(st.resetEarningsConfirm and isVisible(st.resetEarningsConfirm), "Reset my earnings confirm step is visible")
+	eq(resetEarn:IsShown(), false, "row Reset pill hides while confirm step is open")
+	c:scrollIntoView(st.resetEarningsCancel)
+	w:advance(0.2)
+	assertTopmost(c, st.resetEarningsCancel, "Reset my earnings confirm Cancel")
+	c:clickOn(st.resetEarningsCancel)
+	w:advance(0.2)
+	eq(st.resetEarningsConfirm:IsShown(), false, "clicking Cancel closed confirm step")
+	eq(resetEarn:IsShown(), true, "clicking Cancel restored row Reset pill")
+	eq(W.db.drive.stats.copper, 50000, "clicking Cancel kept earnings")
+	c:scrollIntoView(resetEarn)
+	w:advance(0.2)
+	c:clickOn(resetEarn)
+	w:advance(0.2)
+	c:scrollIntoView(st.resetEarningsYes)
+	w:advance(0.2)
+	assertTopmost(c, st.resetEarningsYes, "Reset my earnings confirm Reset")
+	c:clickOn(st.resetEarningsYes)
+	w:advance(0.2)
+	eq(st.resetEarningsConfirm:IsShown(), false, "clicking Reset closed confirm step")
+	eq(W.db.drive.stats.copper, 0, "clicking Reset zeroed stats.copper")
+	eq(W.db.drive.stats.tips, 0, "clicking Reset zeroed stats.tips")
+	eq(W.db.drive.stats.rides, 5, "clicking Reset kept stats.rides")
+	st = openSection(ctx, "driving", true)
 
 	-- Unfolded Settings Panel.lua left navigation buttons (nav.rows, nav.help, nav.bug)
 	if W.UI.Fold then W.UI.Fold.Fits = function() return true end end

@@ -72,7 +72,7 @@ test("perf demand: a refresh that changes nothing makes almost no game calls, a 
 	local card = D.DemandCard(parent, 340)
 	card:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
 	card:Update() card:Update()
-	eq(#card.rows, 5, "five rows")
+	eq(#card.rows, 2, "two compact side-pane rows")
 	local objs = partsOf(card, card.rows)
 	-- before this change: 42 calls for a steady update of five rows, 46 when only the age moved, 6.9 KB per update
 	local steady = measure(objs, "steady card update", function() card:Update() end)

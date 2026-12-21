@@ -33,11 +33,16 @@ Mod.SLOTS = SLOTS
 
 local limitSeen -- N of the game's own limit line, once seen this session
 
--- Wuber's own channels: WuberNet, its other names (all start with "Wuber") and the Wuber community's.
+local function netMod(name) return type(W.modules) == "table" and W.modules[name] and W.Mod(name) or {} end
+
+-- Wuber's own channels: WuberNet, its other names (Net.Base.isOurChannel) and the Wuber community's.
 local function ours(name)
 	name = name:lower():gsub("^%d+%.%s*", "")
-	if name:find("^wuber") then return true end
-	return W.IsCommunityChannel ~= nil and W.IsCommunityChannel(nil, name) == true
+	if W.IsCommunityChannel ~= nil and W.IsCommunityChannel(nil, name) == true then return true end
+	if name:find("^wubernet%d*$") then return true end
+	local isOurs = netMod("Net.Base").isOurChannel
+	if isOurs then return isOurs(name) == true end
+	return name:find("^wuber") ~= nil
 end
 
 -- Free chat channel slots: the limit less the channels in the game's list that are not Wuber's own. nil when the game
@@ -106,8 +111,6 @@ local noteShown = false      -- the line is up: a fight that starts now does not
 W.On("PLAYER_ENTERING_WORLD", function(isInitialLogin, isReloadingUi)
 	if isInitialLogin or isReloadingUi then quietFrom, offSince, fullSince, noteShown = GetTime(), nil, nil, false end
 end)
-
-local function netMod(name) return type(W.modules) == "table" and W.modules[name] and W.Mod(name) or {} end
 
 -- Whether Wuber is where it wants to be: on the channel it speaks on, or (a rider) on any of Wuber's own names.
 local function onChannel(CS)

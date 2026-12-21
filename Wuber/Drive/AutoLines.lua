@@ -100,6 +100,43 @@ function DR.SetLineOn(kind, on)
 	return on == true
 end
 
+local function wallNow()
+	local t = type(time) == "function" and time() or 0
+	return W.Num(t) or 0
+end
+
+local NEXT_MAX = 200
+local function nextToldAt(key)
+	local d = driveDB()
+	local m = d and d.linesNext
+	local v = type(m) == "table" and W.Num(m[key]) or nil
+	return v
+end
+
+local function recordNextTold(key)
+	local d = driveDB()
+	if not d then return end
+	if type(d.linesNext) ~= "table" then d.linesNext = {} end
+	local m, now, count = d.linesNext, wallNow(), 0
+	for k, v in pairs(m) do
+		local tv = W.Num(v)
+		if not tv or math.abs(now - tv) >= DR.LINES.same then m[k] = nil else count = count + 1 end
+	end
+	if m[key] == nil then
+		while count >= NEXT_MAX do
+			local oldK, oldT
+			for k, v in pairs(m) do
+				local tv = W.Num(v) or 0
+				if not oldK or tv < oldT or (tv == oldT and tostring(k) < tostring(oldK)) then oldK, oldT = k, tv end
+			end
+			if not oldK then break end
+			m[oldK] = nil
+			count = count - 1
+		end
+	end
+	m[key] = now
+end
+
 -- Why no self-sent whisper may go to `key` right now (pacing), or nil.
 local gapRefused = false -- the last CanLine refusal was only the 2-second gap after another line (it passes by itself)
 local gapTimer = false   -- a second look is booked for when that gap is over
@@ -223,6 +260,8 @@ function DR.CanLine(kind, c)
 		if firstInLine() ~= c then return false, "not first in your line" end
 		if W.Now() - (tonumber(c.at) or W.Now()) < DR.LINES.wait then return false, string.format("in your line under %s seconds", DR.LINES.wait) end
 		if told[c] == rideOf(c) then return false, "already told on this ride" end
+		local prevNext = nextToldAt(key)
+		if prevNext and math.abs(wallNow() - prevNext) < DR.LINES.same then return false, "the same line went to them under 10 minutes ago" end
 	elseif c.greeted then
 		return false, "already greeted"
 	end
@@ -257,6 +296,7 @@ function DR.TryLine(kind, c)
 	lastLine = { to = c.name, kind = kind, at = now }
 	if kind == "next" then
 		told[c] = rideOf(c) -- (no mark on the row: the big button never offers this line)
+		recordNextTold(key)
 	elseif type(DR.MarkSent) == "function" then
 		DR.MarkSent(c, kind)
 	end
