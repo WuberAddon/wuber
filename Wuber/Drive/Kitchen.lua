@@ -126,12 +126,22 @@ function DR.KitchenSend(c, phase, data)
 	r.held = args
 	if not r.timer then
 		r.timer = true
-		W.After(GAP - (t - r.at) + 0.01, function()
+		local function flush()
 			r.timer = nil
 			local h = r.held
-			if h and h.sig ~= r.sig and r.n < MAX then send(r, h) end
-			r.held = nil
-		end)
+			if not h or h.sig == r.sig or r.n >= MAX then
+				r.held = nil
+				return
+			end
+			local wait = GAP - (now() - r.at)
+			if wait > 0 then
+				r.timer = true
+				W.After(wait + 0.01, flush)
+				return
+			end
+			send(r, h)
+		end
+		W.After(GAP - (t - r.at) + 0.01, flush)
 	end
 	return "held"
 end
