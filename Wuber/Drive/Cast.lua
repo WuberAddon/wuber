@@ -227,16 +227,18 @@ local function sayCallout(name)
 	return W.Lf("Summoning %s, please click the portal!", who)
 end
 
-function DR.SummonCalloutLine(name)
-	if call("Opt", "summonCallout") ~= true then return nil end
+function DR.SummonCalloutLine(name, skipOpt, skipCooldown)
+	if not skipOpt and call("Opt", "summonCallout") ~= true then return nil end
 	if DR.cast ~= nil then return nil end
 	if inBlockedInstance() then return nil end
 	local slash = calloutSlash()
 	if not slash then return nil end
 	local k = str1(name) and W.Key(name) or nil
 	if not k then return nil end
-	local prev = calloutAt[k]
-	if prev and now() - prev < CALLOUT_COOLDOWN then return nil end
+	if not skipCooldown then
+		local prev = calloutAt[k]
+		if prev and now() - prev < CALLOUT_COOLDOWN then return nil end
+	end
 	return slash .. sayCallout(name)
 end
 

@@ -62,6 +62,17 @@ local function calloutPosts(w, from)
 	return out
 end
 
+local function badChannelPosts(w, from)
+	local out = {}
+	for _, e in ipairs(w.chatPosts or {}) do
+		local k = e.kind or e.chatType
+		if (k == "SAY" or k == "YELL" or k == "CHANNEL") and (not from or e.from == from) then
+			out[#out + 1] = e
+		end
+	end
+	return out
+end
+
 test("drive.callout: setting is OFF by default and sends nothing in party or raid", function()
 	local w, ana = setupSellParty()
 	local DR = ana.W.Drive
@@ -96,6 +107,7 @@ test("drive.callout: normal ride flow in PARTY sends /p Summoning <name>, please
 	eq(#posts, 1, "exactly one party chat line posted")
 	eq(posts[1].kind, "PARTY", "sent to PARTY channel")
 	eq(posts[1].text, "Summoning Dan, please click the portal!", "exact party callout wording")
+	eq(#badChannelPosts(w, ANA), 0, "never posts to SAY/YELL/CHANNEL")
 	T.clean(w)
 end)
 
@@ -343,5 +355,27 @@ test("drive.callout: dry / 0 shards sends no callout", function()
 	eq(p.callout, nil, "no callout when dry")
 	ok(not (p.macrotext or ""):find("/p ", 1, true), "no /p line when dry")
 	DR.Shards = origShards
+	T.clean(w)
+end)
+
+test("drive.callout: callout mark is not watched as a whisper echo in preClick", function()
+	local w, ana = setupSellParty()
+	local DR = ana.W.Drive
+	DR.SetOpt("summonCallout", true)
+	local watched = {}
+	local origWatch = DR.WatchEcho
+	DR.WatchEcho = function(list)
+		for _, c in ipairs(list or {}) do watched[#watched + 1] = c end
+	end
+	w:addBot(DAN)
+	w:botWhisper(DAN, ana, "summon pls")
+	w:advance(3.5)
+	-- Skip greet so ONLY callout + cast are on the button.
+	DR.customers[key(DAN)].greeted = true
+	DR.Button.Refresh()
+	eq(DR.button.plan.callout, true, "callout + cast planned")
+	press(ana)
+	eq(#watched, 0, "callout mark must not be passed to DR.WatchEcho")
+	DR.WatchEcho = origWatch
 	T.clean(w)
 end)
