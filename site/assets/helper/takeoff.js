@@ -51,4 +51,6 @@
         if (submitBtn) submitBtn.disabled = false;
       });
   });
+
+  if (submitBtn) submitBtn.disabled = false;
 })();

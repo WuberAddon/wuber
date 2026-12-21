@@ -120,12 +120,14 @@
 
   // a video card: nothing comes from YouTube until a click puts its player in the picture's place
   function playVideo(box, start) {
+    var vid = box.getAttribute("data-video") || "";
+    if (!/^[A-Za-z0-9_-]{11}$/.test(vid)) return;
     var pic = box.querySelector(".video-pic"), card = box.querySelector(".video-card"), f = d.createElement("iframe");
-    f.title = "Video: " + box.getAttribute("data-title");
+    f.title = "Video: " + (box.getAttribute("data-title") || "");
     f.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
     f.allowFullscreen = true;
     f.referrerPolicy = "strict-origin-when-cross-origin"; // YouTube's player refuses a page that sends no referrer
-    f.src = "https://www.youtube-nocookie.com/embed/" + box.getAttribute("data-video") + "?autoplay=1&playsinline=1&rel=0" + (start ? "&start=" + start : "");
+    f.src = "https://www.youtube-nocookie.com/embed/" + vid + "?autoplay=1&playsinline=1&rel=0" + (start ? "&start=" + start : "");
     if (card.tagName === "A") { // the link becomes a plain box, so a press on the title no longer leaves the page
       var plain = d.createElement("div"), say = card.querySelector(".video-title .sr");
       if (say) say.remove();
