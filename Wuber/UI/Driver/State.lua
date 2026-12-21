@@ -1405,6 +1405,9 @@ do
 		safeScript(c.close, "OnClick", onWhSkip)
 		T.Tip(c.close, W.L["Close"], W.L["Not today"])
 		sc:HookScript("OnHide", function() c:Hide() end)
+		c:HookScript("OnHide", function()
+			if not inCombat() and W.UI and W.UI.SyncSecure then W.Safe("secure", W.UI.SyncSecure) end
+		end)
 		c:Hide()
 		whPop = c
 		return c
