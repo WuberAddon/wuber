@@ -53,6 +53,8 @@ local FLY = {
 	MAX_AGE = 90 * 86400,   -- an older shared price is not taken
 	MIN_SECS = 5, MAX_SECS = 3600,
 	NODES_MAX = 600,        -- node ids remembered per side
+	VOUCH_MAX = 400,        -- route-field keys kept in vouch this session
+	VOUCH_VALS = 8,         -- distinct values kept per route-field in vouch
 	SPEED = 30,             -- yards a second on a flight (the estimate; calibrated by own flights; 29.8 over 4,558 recorded flights)
 	TAKEOFF = 3,            -- seconds added once per flight (the estimate)
 	CROSS = 240,            -- seconds a boat or zeppelin crossing takes (the estimate)
@@ -156,6 +158,7 @@ function W.FlightPrune()
 end
 
 local FIELDS = { c = { "c", "at", "src", "n" }, t = { "t", "tat", "tsrc", "tn" } }
+local vouchOrder = {}
 
 -- One shared value into an entry (field "c" or "t"); true when the entry changed.
 local function take(e, k, which, v, at, peer)
@@ -164,21 +167,37 @@ local function take(e, k, which, v, at, peer)
 	local cur = num(e[vf])
 	if cur and e[sf] ~= "shared" then return false end -- own always wins
 	-- each peer counts once per entry and value (this session)
+	if next(FLY.vouch) == nil and #vouchOrder > 0 then vouchOrder = {} end
 	local vk = k .. "|" .. which
 	local seen = FLY.vouch[vk]
 	if not seen then
 		seen = {}
 		FLY.vouch[vk] = seen
+		vouchOrder[#vouchOrder + 1] = vk
+		while #vouchOrder > FLY.VOUCH_MAX do
+			FLY.vouch[table.remove(vouchOrder, 1)] = nil
+		end
 	end
 	local by = seen[v]
 	if not by then
+		local count, dropVal, dropN = 0, nil, nil
+		for val, rec in pairs(seen) do
+			count = count + 1
+			if val ~= cur then
+				local rn = tonumber(rec.n) or 0
+				if not dropVal or rn < dropN or (rn == dropN and val < dropVal) then
+					dropVal, dropN = val, rn
+				end
+			end
+		end
+		if count >= FLY.VOUCH_VALS and dropVal ~= nil then seen[dropVal] = nil end
 		by = { n = 0 }
 		seen[v] = by
 	end
 	local newPeer = true
 	if peer then
 		newPeer = not by[peer]
-		if newPeer then
+		if newPeer and by.n < 99 then
 			by[peer] = true
 			by.n = by.n + 1
 		end
@@ -200,7 +219,7 @@ local function take(e, k, which, v, at, peer)
 		end
 		return changed
 	end
-	if at > oldAt + 60 or by.n > oldN then
+	if by.n > oldN or (oldN <= 1 and at > oldAt + 60) or (by.n >= 2 and at > oldAt + 7 * 86400) then
 		e[vf], e[af], e[nf] = v, at, math.max(1, by.n)
 		return true
 	end

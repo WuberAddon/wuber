@@ -457,6 +457,12 @@ local function tickIncoming()
 			changed = true
 		end
 	end
+	for k, at in pairs(closedReply) do
+		if t - at >= 60 then closedReply[k] = nil end
+	end
+	for k, at in pairs(lastR) do
+		if t - at >= 60 then lastR[k] = nil end
+	end
 	if changed then W.Fire("REQUESTS", W.incoming) end
 end
 

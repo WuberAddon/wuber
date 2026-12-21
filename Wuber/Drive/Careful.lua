@@ -556,7 +556,18 @@ local function unsureStamp(map)
 end
 
 local function cleanUnsureLine(raw)
-	local s = tostring(raw or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[%s\r\n\t]+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+	local s = tostring(raw or "")
+		:gsub("|T.-|t", "")
+		:gsub("|A.-|a", "")
+		:gsub("|K.-|k", "")
+		:gsub("|H[^|]*|h(.-)|h", "%1")
+		:gsub("|c%x%x%x%x%x%x%x%x", "")
+		:gsub("|r", "")
+		:gsub("|n", " ")
+		:gsub("|", "")
+		:gsub("[%s\r\n\t]+", " ")
+		:gsub("^%s+", "")
+		:gsub("%s+$", "")
 	return #s > 200 and (s:sub(1, 197) .. "...") or s
 end
 

@@ -121,6 +121,7 @@ end)
 -- guards Wuber/Drive/Bell.lua:513 (drop statement: flashes-for message not printed)
 test("mutation b5 drive bell: heardHello updates service and lead, prints team, and resets when exceeding MAX_TEAM", function()
 	local w, a, DR = setupDriver()
+	DR.SetAlertWindow(true)
 	DR.BellForget()
 	a.W.db.drive.bell.lead = "Existing Lead"
 	-- Pre-fill team with 6 keys (one overlapping: bea jones) so adding 6 new keys exceeds MAX_TEAM (8)

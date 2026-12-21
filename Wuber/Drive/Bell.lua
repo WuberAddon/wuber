@@ -333,6 +333,7 @@ end
 -- A rider's whisper, in the window it reached (looked at after the queue listed them).
 W.On("CHAT_MSG_WHISPER", function(text, sender)
 	if locked() then return end
+	if not canSend() or not DR.BellActive() then return end
 	text, sender = W.Str(text), W.Str(sender)
 	if not text or not sender then return end
 	W.After(0, function()
@@ -499,11 +500,16 @@ local function known(key)
 	return false
 end
 
-local strangerHint = {}
+local STRANGER_MAX = 64
+local strangerHint, strangerOrder = {}, {}
 local function ignore(sender, why)
 	stat.ignored = stat.ignored + 1
 	if why and not strangerHint[sender] then
 		strangerHint[sender] = true
+		strangerOrder[#strangerOrder + 1] = sender
+		while #strangerOrder > STRANGER_MAX do
+			strangerHint[table.remove(strangerOrder, 1)] = nil
+		end
 		W.Print(W.Lf("alert character: ignored %s (%s).", W.ShowName(sender, "driver", "as"), why))
 	end
 end
@@ -524,7 +530,7 @@ local function heardHello(key, sender, p)
 		ignore(sender)
 		return
 	end
-	if #b.team == 0 and DR.AlertWindow() and not isOwnDriver(key) then
+	if #b.team == 0 and not isOwnDriver(key) then
 		ignore(sender)
 		return
 	end
@@ -559,7 +565,7 @@ end
 W.On("CHAT_MSG_ADDON", function(prefix, text, ch, sender)
 	prefix, text, ch, sender = W.Plain(prefix), W.Plain(text), W.Plain(ch), W.Plain(sender)
 	if prefix ~= PREFIX or ch ~= "WHISPER" or type(text) ~= "string" or type(sender) ~= "string" then return end
-	if locked() or not cfg() then return end
+	if locked() or not DR.AlertWindow() or not cfg() then return end
 	local kind = text:match("^(%u%u)~")
 	if kind ~= "BH" and kind ~= "BE" then return end
 	local key = W.Key(sender)
@@ -750,6 +756,9 @@ function DR.BellAlert(text)
 	local t = GetTime()
 	if shownAt[text] and t - shownAt[text] < SAME then return false end -- two windows, one event
 	shownAt[text] = t
+	for k, at in pairs(shownAt) do
+		if t - at >= SAME then shownAt[k] = nil end
+	end
 	b.count = b.count + 1
 	local f = buildBanner()
 	f.text:SetText(text)
@@ -829,7 +838,7 @@ function DR.BellForget()
 	if not b then return false end
 	b.team, b.service = {}, ""
 	stat.ignored = 0
-	strangerHint = {}
+	strangerHint, strangerOrder = {}, {}
 	return true
 end
 

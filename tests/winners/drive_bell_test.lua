@@ -35,6 +35,8 @@ test("breakit Drive.Bell: the alert character is told every crew member in the h
 	local ana = T.rider(w, T.ANA, { spot = "Undercity", class = "WARLOCK", saved = saved })
 	local wub = T.rider(w, "Wuber Rocks", { spot = "Orgrimmar", class = "MAGE" })
 	T.settle(w)
+	wub.W.Drive.SetAlertWindow(true)
+	wub.W.Drive.SetBookOwn(key(T.ANA), true)
 	ana:slash("/wuber drive bell Wuber Rocks")
 	w:advance(3)
 	local team = wub.W.db and wub.W.db.drive and wub.W.db.drive.bell and wub.W.db.drive.bell.team
@@ -57,6 +59,8 @@ test("breakit Drive.Bell: the hello names the crewmates the captain listed", fun
 	local ana = T.rider(w, T.ANA, { spot = "Undercity", class = "WARLOCK", saved = saved })
 	local wub = T.rider(w, "Wuber Rocks", { spot = "Orgrimmar", class = "MAGE" })
 	T.settle(w)
+	wub.W.Drive.SetAlertWindow(true)
+	wub.W.Drive.SetBookOwn(key(T.ANA), true)
 	ana:slash("/wuber drive bell Wuber Rocks")
 	w:advance(3)
 	local team = wub.W.db and wub.W.db.drive and wub.W.db.drive.bell and wub.W.db.drive.bell.team
@@ -101,6 +105,8 @@ test("breakit Drive.Bell: the alert character shows the crew's chosen service na
     local ana = T.driver(w, T.ANA, { spot = "Ratchet" })
     local testchar = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
     T.settle(w)
+    testchar.W.Drive.SetAlertWindow(true)
+    testchar.W.Drive.SetBookOwn("ana smith", true)
     ana.W.Char().service = "Mega Service"
     ana:slash("/wuber drive bell " .. testchar.player.name)
     w:advance(3)
@@ -115,6 +121,8 @@ test("breakit Drive.Bell: a new crew member joining a known crew keeps the whole
 	local ana = T.rider(w, T.ANA)
 	local cal = T.rider(w, T.CAL)
 	T.settle(w)
+	wub.W.Drive.SetAlertWindow(true)
+	wub.W.Drive.SetBookOwn("ana smith", true)
 	ana.env.C_ChatInfo.SendAddonMessage("WUBERT", "BH~1~Ana Smith~ana smith,bea jones~Ana~2.3.1", "WHISPER", wub.player.name)
 	w:advance(1)
 	cal.env.C_ChatInfo.SendAddonMessage("WUBERT", "BH~1~Ana Smith~cal brown,ana smith~Ana~2.3.1", "WHISPER", wub.player.name)
@@ -130,6 +138,8 @@ test("breakit Drive.Bell: the alert window still names every one of its eight cr
 	local r = T.rider(w, T.TESTCHAR)
 	local bob = T.rider(w, T.BOB)
 	T.settle(w)
+	bob.W.Drive.SetAlertWindow(true)
+	bob.W.Drive.SetBookOwn("ana smith", true)
 	local function count(c, s)
 		local n = 0
 		for _, l in ipairs(c.chatLines) do
@@ -159,6 +169,8 @@ test("breakit Drive.Bell: the alert window confirms in chat that it flashes for 
 		end
 		return n
 	end
+	wub.W.Drive.SetAlertWindow(true)
+	wub.W.Drive.SetBookOwn("ana smith", true)
 	w:inject("Ana Smith", "BH~1~Ana Smith~ana smith,bea jones~Ana~2.3.1", "WHISPER", wub, "WUBERT")
 	w:advance(1)
 	eq(count(wub, "flashes for"), 1, "the window says once that it flashes for the crew")
@@ -178,9 +190,13 @@ test("breakit Drive.Bell: the alert window does not repeat its crew confirmation
 		end
 		return n
 	end
+	wub.W.Drive.SetAlertWindow(true)
+	wub.W.Drive.SetBookOwn("ana smith", true)
 	w:inject("Ana Smith", "BH~1~Ana Smith~ana smith,bea jones~Ana~2.3.1", "WHISPER", wub, "WUBERT")
 	w:advance(1)
 	eq(count(wub, "flashes for"), 1, "one confirmation after the first hello")
+	wub.W.Drive.SetAlertWindow(true)
+	wub.W.Drive.SetBookOwn("ana smith", true)
 	w:inject("Ana Smith", "BH~1~Ana Smith~ana smith,bea jones~Ana~2.3.1", "WHISPER", wub, "WUBERT")
 	w:advance(1)
 	eq(count(wub, "flashes for"), 1, "no new confirmation when the same crew says hello again")
@@ -192,6 +208,8 @@ test("breakit Drive.Bell: the alert banner clears itself after a minute", functi
 	local w = T.newWorld()
 	local anita = T.rider(w, T.ANITA)
 	T.settle(w)
+	anita.W.Drive.SetAlertWindow(true)
+	anita.W.Drive.SetBookOwn(anita.W.Key(T.BOB), true)
 	w:inject(T.BOB, "BH~1~Ratchet~" .. T.BOB .. "~Dan Miller~2.3.1", "WHISPER", anita, "WUBERT")
 	w:inject(T.BOB, "BE~1~Dan Miller~Dan Miller: summon pls", "WHISPER", anita, "WUBERT")
 	w:advance(1)
@@ -206,6 +224,8 @@ test("breakit Drive.Bell: the banner tells the alert character to swap to the sa
     local w = T.newWorld()
     local wub = T.rider(w, T.TESTCHAR, { saved = { Wuber = { drive = { bell = { name = T.TESTCHAR, team = {}, lead = "Zed" } } } } })
     T.settle(w)
+    wub.W.Drive.SetAlertWindow(true)
+    wub.W.Drive.SetBookOwn("anita lift", true)
     w:inject(T.ANITA, "BH~1~Ana Smith~anita lift~~2.3.1", "WHISPER", wub, "WUBERT")
     w:inject(T.ANITA, "BE~1~~Wuber: Summon Dan", "WHISPER", wub, "WUBERT")
     w:advance(1)
@@ -287,6 +307,8 @@ test("breakit Drive.Bell: the alert banner shows the summon text plain, without 
 	local g = T.rider(w, T.TESTCHAR)
 	local a = T.rider(w, T.ANITA)
 	T.settle(w)
+	a.W.Drive.SetAlertWindow(true)
+	a.W.Drive.SetBookOwn("wuber testcharacter", true)
 	g.env.C_ChatInfo.SendAddonMessage("WUBERT", "BH~1~Wuber TestCharacter~wuber testcharacter~Wuber~2.3.1", "WHISPER", T.ANITA)
 	w:advance(1)
 	eq(table.concat(a.W.db.drive.bell.team, ","), "wuber testcharacter", "the alert window knows the crew")

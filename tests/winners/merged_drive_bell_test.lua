@@ -26,6 +26,8 @@ test("breakit Drive.Bell: the hello still names a crew member the captain also n
 		local ana = T.rider(w, T.ANA, { spot = "Undercity", class = "WARLOCK", saved = saved })
 		local wub = T.rider(w, "Wuber Rocks", { spot = "Orgrimmar", class = "MAGE" })
 		T.settle(w)
+		wub.W.Drive.SetAlertWindow(true)
+		wub.W.Drive.SetBookOwn(key(T.ANA), true)
 		ana:slash("/wuber drive bell Wuber Rocks")
 		w:advance(3)
 		local team = wub.W.db and wub.W.db.drive and wub.W.db.drive.bell and wub.W.db.drive.bell.team

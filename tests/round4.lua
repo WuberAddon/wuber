@@ -2140,6 +2140,8 @@ local WUBER = "Wuber Rocks"
 local function bellWorld(opts)
 	local w, ana, bea, cal = team(opts)
 	local wub = w:addClient(WUBER, { spot = "Orgrimmar", class = "MAGE" })
+	DRof(wub).SetAlertWindow(true)
+	DRof(wub).SetBookOwn("ana smith", true)
 	for _, c in ipairs({ ana, bea, cal }) do slash(c, "bell " .. WUBER) end
 	w:advance(3)
 	return w, ana, bea, cal, wub
@@ -3077,6 +3079,8 @@ end)
 test("scenario 12: the alert character survives a /reload and rings once per event across three windows", function()
 	local w, ana, bea, cal = team()
 	local wub = w:addClient(WUBER, { spot = "Orgrimmar", class = "MAGE" })
+	DRof(wub).SetAlertWindow(true)
+	DRof(wub).SetBookOwn("ana smith", true)
 	for _, c in ipairs({ ana, bea, cal }) do slash(c, "bell " .. WUBER) end
 	w:advance(3)
 	wub = w:reload(wub)

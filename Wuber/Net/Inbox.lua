@@ -30,7 +30,7 @@ local CHANNEL_KINDS, WHISPER_TOO, addFilters, address, fb = BaseMod.CHANNEL_KIND
 local joinReady, hideChannel, isOurChannel, myKey, now = BaseMod.joinReady, BaseMod.hideChannel, BaseMod.isOurChannel, BaseMod.myKey, BaseMod.now
 local netHandler = BaseMod.netHandler
 local CX, comm = CommunityMod.CX, CommunityMod.comm
-local heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon = BeaconsMod.heardBeacon, BeaconsMod.heardPing, BeaconsMod.heardWhisperPing, BeaconsMod.impl, BeaconsMod.tickBeacon
+local beaconFor, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon = BeaconsMod.beaconFor, BeaconsMod.heardBeacon, BeaconsMod.heardPing, BeaconsMod.heardWhisperPing, BeaconsMod.impl, BeaconsMod.tickBeacon
 local heardCancel, heardRating, heardRequest, tickIncoming = RequestsMod.heardCancel, RequestsMod.heardRating, RequestsMod.heardRequest, RequestsMod.tickIncoming
 local heardAccept, heardDecline, heardQueue, heardStage, restoreRide = RidesMod.heardAccept, RidesMod.heardDecline, RidesMod.heardQueue, RidesMod.heardStage, RidesMod.restoreRide
 local db = FavouritesMod.db
@@ -251,6 +251,7 @@ end)
 -- send addon messages (trial or veteran accounts on Forever). Wuber's own driver mode lists
 -- it like an R that came 2 s later; Ritual Rides takes chat requests itself. Not while a
 -- provider is set, nor when an R from them came (it is the same request).
+local chatReqPending = {}
 W.On("CHAT_MSG_WHISPER", function(text, sender)
 	text, sender = str(text), address(sender)
 	if sender then BaseMod.backOnline(W.Key(sender)) end
@@ -259,7 +260,10 @@ W.On("CHAT_MSG_WHISPER", function(text, sender)
 	if not dest then return end
 	local key, name = W.Key(sender), W.CleanName(sender)
 	if not key or not name or key == myKey() then return end
+	if not beaconFor(key) or chatReqPending[key] then return end
+	chatReqPending[key] = true
 	W.After(2, function()
+		chatReqPending[key] = nil
 		local t = lastR[key]
 		if t and now() - t < 30 then return end
 		for _, r in ipairs(W.incoming) do

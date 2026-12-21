@@ -8,6 +8,8 @@ test("pi282 Drive.Bell: an action seen before the bell can ring still rings once
 	local anita = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK" })
 	local bell = w:addClient("Testchar", { spot = "Orgrimmar", class = "MAGE" })
 	w:advance(5)
+	bell.W.Drive.SetAlertWindow(true)
+	bell.W.Drive.SetBookOwn("anita lift", true)
 
 	local DR = anita.W.Drive
 	-- the big button's plan comes from DR.Plan on every DRIVE refresh: one click action, unchanged throughout

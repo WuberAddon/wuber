@@ -234,7 +234,7 @@ end
 local NAME_REALM = "()(%u%l[%w\128-\255']*%-[%u%d][%w\128-\255']*)()"
 
 local function anonymiseRealms(text, ctx)
-	return (text:gsub(NAME_REALM, function(s, word, e)
+	text = text:gsub(NAME_REALM, function(s, word, e)
 		if isWordByte(text:sub(s - 1, s - 1)) or isWordByte(text:sub(e, e)) or text:sub(e, e) == "-" then return nil end
 		if not realmWord(word:match("%-(.*)$")) then return nil end
 		if ctx.mask then return ctx.mask end
@@ -244,7 +244,8 @@ local function anonymiseRealms(text, ctx)
 			ctx.ids[id] = ctx.n
 		end
 		return "player " .. ctx.ids[id]
-	end))
+	end)
+	return (text:gsub("[%a%d]+#%d%d%d%d+", "<battletag>"))
 end
 
 -- Builds a reusable scrubber function(text) -> scrubbedText (building the name map once per batch).
@@ -289,9 +290,21 @@ local function ago(at)
 	return math.floor(s / 3600) .. " h ago"
 end
 
--- one line: no colour codes, no line breaks, at most 200 characters
+local function stripEscapes(text)
+	return (tostring(text or "")
+		:gsub("|T.-|t", "")
+		:gsub("|A.-|a", "")
+		:gsub("|K.-|k", "")
+		:gsub("|H[^|]*|h(.-)|h", "%1")
+		:gsub("|c%x%x%x%x%x%x%x%x", "")
+		:gsub("|r", "")
+		:gsub("|n", " ")
+		:gsub("|", ""))
+end
+
+-- one line: no escape codes, no line breaks, at most 200 characters
 local function line(text)
-	text = tostring(text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("[\r\n\t]+", " ")
+	text = stripEscapes(text):gsub("[\r\n\t]+", " ")
 	if #text > 200 then text = text:sub(1, 197) .. "..." end
 	return text
 end
@@ -706,7 +719,7 @@ local function build(note)
 	add("Ride: " .. rideLine())
 	add("")
 	add("What happened:")
-	local n = tostring(note or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	local n = stripEscapes(note or ""):gsub("^%s+", ""):gsub("%s+$", "")
 	add(n ~= "" and anonymiseRealms(anonymise(n, ctx), ctx) or "(not filled in)")
 	add("", "error")
 	add("Errors (last 10):", "error")
