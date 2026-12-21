@@ -99,7 +99,7 @@ function X.install(L, W)
 		local ds = w.drivers
 		if type(ds) ~= "table" or type(ds["mia runner"]) ~= "table" then return end
 		ds["mia runner"].rank = 99999
-		if type(ds["bob stone"]) == "table" then ds["bob stone"].rank = 5000 end
+		if type(ds["bob stone"]) == "table" then ds["bob stone"].rank = 10000 end
 		if type(ds["ivy moss"]) == "table" then ds["ivy moss"].rank = 4000 end
 	end
 	local function postHome(w)
@@ -136,7 +136,7 @@ function X.install(L, W)
 	derive("home", "home_top_ranks_gold", "Rider home: top-rank driver rows under Liquid Gold living skin", "liquid_gold", tweakHome, postHome)
 	derive("home", "home_top_ranks_daylight", "Rider home: top-rank driver rows under Daylight Deluxe skin", "daylight_deluxe", tweakHome, postHome)
 
-	derive("confirm", "confirm_top_ranks", "Confirm: top-rank driver card with gold name, Owns the Fleet badge and gold rank chip", nil, tweakConfirm, postConfirm)
+	derive("confirm", "confirm_top_ranks", "Confirm: top-rank driver card with gold name, Literally Uber badge and gold rank chip", nil, tweakConfirm, postConfirm)
 	derive("confirm", "confirm_top_ranks_arcane", "Confirm: top-rank driver card under Arcane Plasma living skin", "arcane_plasma", tweakConfirm, postConfirm)
 	derive("confirm", "confirm_top_ranks_daylight", "Confirm: top-rank driver card under Daylight Deluxe skin", "daylight_deluxe", tweakConfirm, postConfirm)
 

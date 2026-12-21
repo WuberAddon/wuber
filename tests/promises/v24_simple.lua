@@ -495,10 +495,10 @@ return function(Hunt)
 			local W = ctx.W
 			local want = { [0] = "Learner", [9] = "Learner", [10] = "Cabbie", [49] = "Cabbie", [50] = "Black Cab", [249] = "Black Cab",
 				[250] = "Chauffeur", [999] = "Chauffeur", [1000] = "Has The Knowledge", [1999] = "Has The Knowledge",
-				[2000] = "Night Shift", [3000] = "Surge Pricing", [4000] = "Five Stars", [4999] = "Five Stars",
-				[5000] = "Rift Captain", [10000] = "Shard Baron", [20000] = "Portal Tycoon", [30000] = "Closet Captain",
-				[40000] = "Grand Summoner", [50000] = "Lord of the Rift", [75000] = "Astral Cablord",
-				[99999] = "Owns the Fleet", [100000] = "Owns the Fleet" }
+				[2000] = "Been Busy, Mate?", [3000] = "2 Mins Away", [4000] = "Free Mints", [4999] = "Free Mints",
+				[5000] = "Knows a Shortcut", [10000] = "Card Machine's Broken", [20000] = "High Mileage", [30000] = "Epic Wuber Driver",
+				[40000] = "The Dispatcher", [50000] = "Lord of the Rift", [75000] = "Cosmic Cabbie",
+				[99999] = "Literally Uber", [100000] = "Literally Uber" }
 			for n, t in pairs(want) do
 				local _, title = W.RankOf(n)
 				if title ~= t then ctx:fail("A driver with " .. n .. " verified summons is called " .. tostring(title) .. " instead of " .. t .. ".") end

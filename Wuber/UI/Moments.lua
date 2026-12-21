@@ -625,17 +625,29 @@ local function rankBragLine(f)
 	if title == "Has The Knowledge" then
 		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and Has The Knowledge."
 	end
-	if title == "Night Shift" then
-		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is now on the Night Shift."
+	if title == "Been Busy, Mate?" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and Been Busy, Mate?"
 	end
-	if title == "Surge Pricing" or title == "Five Stars" then
-		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and reached " .. title .. "."
+	if title == "2 Mins Away" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is 2 Mins Away."
 	end
-	if title == "Lord of the Rift" then
+	if title == "Free Mints" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and has Free Mints."
+	end
+	if title == "Knows a Shortcut" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and Knows a Shortcut."
+	end
+	if title == "Card Machine's Broken" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and the Card Machine's Broken."
+	end
+	if title == "High Mileage" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and reached High Mileage."
+	end
+	if title == "The Dispatcher" or title == "Lord of the Rift" then
 		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is now " .. title .. "."
 	end
-	if title == "Owns the Fleet" then
-		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and Owns the Fleet."
+	if title == "Literally Uber" then
+		return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is Literally Uber."
 	end
 	local art = title:match("^[AEIOUaeiou]") and "an " or "a "
 	return "[Wuber] " .. who .. " has summoned " .. n .. " riders and is now " .. art .. title .. "."

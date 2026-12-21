@@ -5302,7 +5302,7 @@ do
 	addTopHome("home_top_ranks_arcane", "Rider home: top-rank driver rows under Arcane Plasma living skin", "arcane_plasma")
 	addTopHome("home_top_ranks_gold", "Rider home: top-rank driver rows under Liquid Gold living skin", "liquid_gold")
 	addTopHome("home_top_ranks_daylight", "Rider home: top-rank driver rows under Daylight Deluxe skin", "daylight_deluxe")
-	addTopConfirm("confirm_top_ranks", "Confirm: top-rank driver card with gold name, Owns the Fleet badge and gold rank chip", nil)
+	addTopConfirm("confirm_top_ranks", "Confirm: top-rank driver card with gold name, Literally Uber badge and gold rank chip", nil)
 	addTopConfirm("confirm_top_ranks_arcane", "Confirm: top-rank driver card under Arcane Plasma living skin", "arcane_plasma")
 	addTopConfirm("confirm_top_ranks_daylight", "Confirm: top-rank driver card under Daylight Deluxe skin", "daylight_deluxe")
 	screen({ id = "plate_top_ranks", side = "rider", noWin = true,

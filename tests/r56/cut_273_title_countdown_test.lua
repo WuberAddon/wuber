@@ -22,7 +22,7 @@ test("05b: shift card counts down to the next title for 0, 49, 50 and hides at t
 	local D = W.Driver
 	D.lastShift = { rides = 3, copper = 15000, tips = 0, open = 3600, crewRides = 0, crewCopper = 0, at = 1 }
 
-	-- Top title (Owns the Fleet, 99999): no countdown line, baseline height 352
+	-- Top title (Literally Uber, 99999): no countdown line, baseline height 352
 	W.Char().rank = { n = W.RANKS[#W.RANKS].at, seen = {} }
 	ok(D.ShowSheet("shift"), "the card opens at top title")
 	w:advance(1)
@@ -87,7 +87,7 @@ test("05b: shift card countdown clears tiles and Nice in simple mode and clears 
 	}
 	D2.lastShift = { rides = 7, copper = 31000, tips = 0, open = 7200, crewRides = 2, crewCopper = 10000, at = 1,
 		cut = { rows = rows, rule = "clicks", pct = 40 } }
-	W2.Char().rank = { n = W2.RANKS[#W2.RANKS].at, seen = {} }
+	W2.Char().rank = { n = W.RANKS[#W2.RANKS].at, seen = {} }
 	ok(D2.ShowSheet("shift"), "split card opens at top title")
 	w2:advance(1)
 	local s2 = W2.UI.drive.screens.shift

@@ -11,17 +11,17 @@ local ROOT = T.dir .. "/../"
 local FX_DIR = ROOT .. "Wuber/Media/fx/"
 
 local TOP_STEPS = {
-	{ rung = 6,  at = 2000,  prev = 1999,  after = 2001,   title = "Night Shift",      id = "night_shift",    first = 0,   nextAt = 3000,  gold = false, brag = "[Wuber] Bob has summoned 2,000 riders and is now on the Night Shift." },
-	{ rung = 7,  at = 3000,  prev = 2999,  after = 3001,   title = "Surge Pricing",    id = "surge_pricing",  first = 10,  nextAt = 4000,  gold = false, brag = "[Wuber] Bob has summoned 3,000 riders and reached Surge Pricing." },
-	{ rung = 8,  at = 4000,  prev = 3999,  after = 4001,   title = "Five Stars",       id = "five_stars",     first = 20,  nextAt = 5000,  gold = false, brag = "[Wuber] Bob has summoned 4,000 riders and reached Five Stars." },
-	{ rung = 9,  at = 5000,  prev = 4999,  after = 5001,   title = "Rift Captain",     id = "rift_captain",   first = 30,  nextAt = 10000, gold = true,  brag = "[Wuber] Bob has summoned 5,000 riders and is now a Rift Captain." },
-	{ rung = 10, at = 10000, prev = 9999,  after = 10001,  title = "Shard Baron",      id = "shard_baron",    first = 40,  nextAt = 20000, gold = true,  brag = "[Wuber] Bob has summoned 10,000 riders and is now a Shard Baron." },
-	{ rung = 11, at = 20000, prev = 19999, after = 20001,  title = "Portal Tycoon",    id = "portal_tycoon",  first = 50,  nextAt = 30000, gold = true,  brag = "[Wuber] Bob has summoned 20,000 riders and is now a Portal Tycoon." },
-	{ rung = 12, at = 30000, prev = 29999, after = 30001,  title = "Closet Captain",   id = "closet_captain", first = 60,  nextAt = 40000, gold = true,  brag = "[Wuber] Bob has summoned 30,000 riders and is now a Closet Captain." },
-	{ rung = 13, at = 40000, prev = 39999, after = 40001,  title = "Grand Summoner",   id = "grand_summoner", first = 70,  nextAt = 50000, gold = true,  brag = "[Wuber] Bob has summoned 40,000 riders and is now a Grand Summoner." },
-	{ rung = 14, at = 50000, prev = 49999, after = 50001,  title = "Lord of the Rift", id = "rift_lord",      first = 80,  nextAt = 75000, gold = true,  brag = "[Wuber] Bob has summoned 50,000 riders and is now Lord of the Rift." },
-	{ rung = 15, at = 75000, prev = 74999, after = 75001,  title = "Astral Cablord",   id = "astral_cablord", first = 90,  nextAt = 99999, gold = true,  brag = "[Wuber] Bob has summoned 75,000 riders and is now an Astral Cablord." },
-	{ rung = 16, at = 99999, prev = 99998, after = 100000, title = "Owns the Fleet",   id = "owns_fleet",     first = 100, nextAt = nil,   gold = true,  brag = "[Wuber] Bob has summoned 99,999 riders and Owns the Fleet." },
+	{ rung = 6,  at = 2000,  prev = 1999,  after = 2001,   title = "Been Busy, Mate?",     id = "night_shift",    first = 0,   nextAt = 3000,  gold = false, brag = "[Wuber] Bob has summoned 2,000 riders and Been Busy, Mate?" },
+	{ rung = 7,  at = 3000,  prev = 2999,  after = 3001,   title = "2 Mins Away",           id = "surge_pricing",  first = 10,  nextAt = 4000,  gold = false, brag = "[Wuber] Bob has summoned 3,000 riders and is 2 Mins Away." },
+	{ rung = 8,  at = 4000,  prev = 3999,  after = 4001,   title = "Free Mints",            id = "five_stars",     first = 20,  nextAt = 5000,  gold = false, brag = "[Wuber] Bob has summoned 4,000 riders and has Free Mints." },
+	{ rung = 9,  at = 5000,  prev = 4999,  after = 5001,   title = "Knows a Shortcut",      id = "rift_captain",   first = 30,  nextAt = 10000, gold = true,  brag = "[Wuber] Bob has summoned 5,000 riders and Knows a Shortcut." },
+	{ rung = 10, at = 10000, prev = 9999,  after = 10001,  title = "Card Machine's Broken", id = "shard_baron",    first = 40,  nextAt = 20000, gold = true,  brag = "[Wuber] Bob has summoned 10,000 riders and the Card Machine's Broken." },
+	{ rung = 11, at = 20000, prev = 19999, after = 20001,  title = "High Mileage",          id = "portal_tycoon",  first = 50,  nextAt = 30000, gold = true,  brag = "[Wuber] Bob has summoned 20,000 riders and reached High Mileage." },
+	{ rung = 12, at = 30000, prev = 29999, after = 30001,  title = "Epic Wuber Driver",     id = "closet_captain", first = 60,  nextAt = 40000, gold = true,  brag = "[Wuber] Bob has summoned 30,000 riders and is now an Epic Wuber Driver." },
+	{ rung = 13, at = 40000, prev = 39999, after = 40001,  title = "The Dispatcher",        id = "grand_summoner", first = 70,  nextAt = 50000, gold = true,  brag = "[Wuber] Bob has summoned 40,000 riders and is now The Dispatcher." },
+	{ rung = 14, at = 50000, prev = 49999, after = 50001,  title = "Lord of the Rift",      id = "rift_lord",      first = 80,  nextAt = 75000, gold = true,  brag = "[Wuber] Bob has summoned 50,000 riders and is now Lord of the Rift." },
+	{ rung = 15, at = 75000, prev = 74999, after = 75001,  title = "Cosmic Cabbie",         id = "astral_cablord", first = 90,  nextAt = 99999, gold = true,  brag = "[Wuber] Bob has summoned 75,000 riders and is now a Cosmic Cabbie." },
+	{ rung = 16, at = 99999, prev = 99998, after = 100000, title = "Literally Uber",        id = "owns_fleet",     first = 100, nextAt = nil,   gold = true,  brag = "[Wuber] Bob has summoned 99,999 riders and is Literally Uber." },
 }
 
 local function texName(o) return tostring((o and S[o] and S[o].texture) or "") end
@@ -74,11 +74,11 @@ test("v292 top ranks: all 11 new thresholds (below/at/above), gold boundary 4999
 	eq(W.TOP_RANK_RUNG, 9, "gold top ranks start at rung 9 (5,000)")
 	eq(W.IsTopRank(0), false, "0 is not top rank")
 	eq(W.IsTopRank(1000), false, "1000 (Has The Knowledge) is not top rank")
-	eq(W.IsTopRank(2000), false, "2000 (Night Shift) is not gold top rank")
-	eq(W.IsTopRank(3000), false, "3000 (Surge Pricing) is not gold top rank")
-	eq(W.IsTopRank(4000), false, "4000 (Five Stars) is not gold top rank")
-	eq(W.IsTopRank(4999), false, "4999 (Five Stars, rung 8) is NOT top rank / NOT gold")
-	eq(W.IsTopRank(5000), true, "5000 (Rift Captain, rung 9) IS top rank / IS gold")
+	eq(W.IsTopRank(2000), false, "2000 (Been Busy, Mate?) is not gold top rank")
+	eq(W.IsTopRank(3000), false, "3000 (2 Mins Away) is not gold top rank")
+	eq(W.IsTopRank(4000), false, "4000 (Free Mints) is not gold top rank")
+	eq(W.IsTopRank(4999), false, "4999 (Free Mints, rung 8) is NOT top rank / NOT gold")
+	eq(W.IsTopRank(5000), true, "5000 (Knows a Shortcut, rung 9) IS top rank / IS gold")
 	eq(W.IsTopRank(nil), false, "nil is not top rank")
 
 	for _, step in ipairs(TOP_STEPS) do
@@ -111,11 +111,11 @@ test("v292 top ranks: all 11 new thresholds (below/at/above), gold boundary 4999
 		eq(info.toNext, step.nextAt and (step.nextAt - step.at) or nil, "RankInfo.toNext at " .. step.at)
 	end
 
-	-- Explicit >= 99999 cap check (99999 and 100000 both -> rung 16 Owns the Fleet, nextAt == nil)
+	-- Explicit >= 99999 cap check (99999 and 100000 both -> rung 16 Literally Uber, nextAt == nil)
 	for _, n in ipairs({ 99999, 100000, 150000 }) do
 		local r, title, nxt = W.RankOf(n)
 		eq(r, 16, n .. " stays at rung 16")
-		eq(title, "Owns the Fleet", n .. " title is Owns the Fleet")
+		eq(title, "Literally Uber", n .. " title is Literally Uber")
 		eq(nxt, nil, n .. " nextAt is nil")
 		eq(W.IsTopRank(n), true, n .. " is top rank")
 	end
@@ -257,26 +257,26 @@ test("v292 top ranks: rider row and Confirm card gold boundary (4999 white/muted
 	local founderRow = cards[W.Key(T.ANITA)]
 	ok(bobRow and calRow and danRow and founderRow, "all four driver rows built")
 
-	-- Cal (4,999 -> Five Stars, rung 8): NOT gold! White name, muted chip, five_stars badge from title_emblems_top
-	eq(calRow.title.wuberColor, "white", "4999 (Five Stars) driver row name stays white")
-	eq(calRow.rankTone, "muted", "4999 (Five Stars) driver row chip stays muted")
-	eq(calRow.rankText, "Five Stars · 4999", "4999 row chip text")
+	-- Cal (4,999 -> Free Mints, rung 8): NOT gold! White name, muted chip, five_stars badge from title_emblems_top
+	eq(calRow.title.wuberColor, "white", "4999 (Free Mints) driver row name stays white")
+	eq(calRow.rankTone, "muted", "4999 (Free Mints) driver row chip stays muted")
+	eq(calRow.rankText, "Free Mints · 4999", "4999 row chip text")
 	eq(calRow.medal and calRow.medal.titleId, "five_stars", "4999 row medal is five_stars")
 	ok(texName(calRow.medal.emblem.tex):lower():find("title_emblems_top", 1, true), "4999 medal draws from title_emblems_top")
 
-	-- Bob (5,000 -> Rift Captain, rung 9): GOLD begins here! Gold name, gold chip, rift_captain badge
-	eq(bobRow.title.wuberColor, "gold", "5000 (Rift Captain) driver row name is gold")
-	eq(bobRow.rankTone, "gold", "5000 (Rift Captain) driver row chip is gold")
-	eq(bobRow.rankText, "Rift Captain · 5000", "5000 row chip text")
+	-- Bob (5,000 -> Knows a Shortcut, rung 9): GOLD begins here! Gold name, gold chip, rift_captain badge
+	eq(bobRow.title.wuberColor, "gold", "5000 (Knows a Shortcut) driver row name is gold")
+	eq(bobRow.rankTone, "gold", "5000 (Knows a Shortcut) driver row chip is gold")
+	eq(bobRow.rankText, "Knows a Shortcut · 5000", "5000 row chip text")
 	ok(bobRow.medal and bobRow.medal:IsShown(), "5000 medal shows on row")
-	eq(bobRow.medal.titleId, "rift_captain", "row medal matches Rift Captain")
+	eq(bobRow.medal.titleId, "rift_captain", "row medal matches Knows a Shortcut")
 	ok(texName(bobRow.medal.emblem.tex):lower():find("title_emblems_top", 1, true), "row medal draws from title_emblems_top")
 
-	-- Dan (99,999 -> Owns the Fleet, rung 16): GOLD name, gold chip, owns_fleet badge
-	eq(danRow.title.wuberColor, "gold", "99999 (Owns the Fleet) driver row name is gold")
+	-- Dan (99,999 -> Literally Uber, rung 16): GOLD name, gold chip, owns_fleet badge
+	eq(danRow.title.wuberColor, "gold", "99999 (Literally Uber) driver row name is gold")
 	eq(danRow.rankTone, "gold", "99999 driver row chip is gold")
-	eq(danRow.rankText, "Owns the Fleet · 99999", "99999 row chip text")
-	eq(danRow.medal and danRow.medal.titleId, "owns_fleet", "row medal matches Owns the Fleet")
+	eq(danRow.rankText, "Literally Uber · 99999", "99999 row chip text")
+	eq(danRow.medal and danRow.medal.titleId, "owns_fleet", "row medal matches Literally Uber")
 
 	-- Founder (99,999): founder crest wins over owns_fleet medal
 	eq(founderRow.medal and founderRow.medal.titleId, "founder", "founder crest wins on driver row even at 99,999")
@@ -293,7 +293,7 @@ test("v292 top ranks: rider row and Confirm card gold boundary (4999 white/muted
 	eq(card.medal.titleId, "rift_captain", "Confirm medal is rift_captain")
 	ok(card.rankChip and card.rankChip:IsShown(), "Confirm shows rank chip")
 	eq(card.rankChipTone, "gold", "Confirm rank chip is gold at 5,000")
-	eq(card.rankText, "Rift Captain · 5000", "Confirm rank chip text")
+	eq(card.rankText, "Knows a Shortcut · 5000", "Confirm rank chip text")
 
 	-- Switch Confirm to Cal (4,999, rung 8): resets name to white, chip to muted, medal to five_stars
 	W.UI.Show("confirm", "cal reed")
@@ -362,7 +362,7 @@ test("v292 top ranks: over-head nameplate boundary 4999 vs 5000/99999, Reduce mo
 	eq(whatMax, "owns_fleet", "99999 title id matches owns_fleet")
 	local tipText, tr, tg, tb = P.TooltipLine(bob)
 	ok(tipText and tipText:find("title_emblems_top:14:14:0:0:1024:512:", 1, true), "tooltip line uses 1024:512 title_emblems_top icon")
-	ok(tipText and tipText:find("Owns the Fleet", 1, true), "tooltip line includes Owns the Fleet")
+	ok(tipText and tipText:find("Literally Uber", 1, true), "tooltip line includes Literally Uber")
 	ok(tr and tr > 0.9 and tg > 0.7 and tb < 0.3, "tooltip line is gold")
 
 	-- Show friendly nameplate: top-rank badge + gold driver name appears, no Scale animations
@@ -469,14 +469,14 @@ test("v292 top ranks: Map pin, Driver Console, Trophy Shelf, all 11 DRIVE_RANK p
 	d.W.UI.ShowDrive("console")
 	w:advance(1)
 	d.W.Driver.RefreshNow()
-	local rankFs4999 = textRegion(d, "Five Stars · 4999 summons · 1 to Rift Captain")
-	ok(rankFs4999, "Console displays Five Stars progress at 4,999")
+	local rankFs4999 = textRegion(d, "Free Mints · 4999 summons · 1 to Knows a Shortcut")
+	ok(rankFs4999, "Console displays Free Mints progress at 4,999")
 	if rankFs4999 then eq(rankFs4999.wuberColor, "white", "Console text at 4,999 stays white (not gold)") end
 
 	d.W.Char().rank = { n = 5000, seen = {} }
 	d.W.Driver.RefreshNow()
-	local rankFs5000 = textRegion(d, "Rift Captain · 5000 summons · 5000 to Shard Baron")
-	ok(rankFs5000, "Console displays Rift Captain progress at 5,000")
+	local rankFs5000 = textRegion(d, "Knows a Shortcut · 5000 summons · 5000 to Card Machine's Broken")
+	ok(rankFs5000, "Console displays Knows a Shortcut progress at 5,000")
 	if rankFs5000 then eq(rankFs5000.wuberColor, "gold", "Console text at 5,000 turns gold") end
 
 	-- 5c. Trophy Shelf: all 16 driver titles listed, rungs 6..16 point to title_emblems_top; 8 earned white, 9 earned gold, 16 muted
@@ -489,11 +489,11 @@ test("v292 top ranks: Map pin, Driver Console, Trophy Shelf, all 11 DRIVE_RANK p
 	local byId = {}
 	for _, sr in ipairs(shelfRows) do if sr:IsShown() and sr.item then byId[sr.item.id] = sr end end
 	ok(byId.title6 and byId.title8 and byId.title9 and byId.title16, "Trophy Shelf shows rungs 6, 8, 9 and 16")
-	eq(byId.title8.earned, true, "Five Stars earned at 5,000")
+	eq(byId.title8.earned, true, "Free Mints earned at 5,000")
 	eq(byId.title8.name.wuberColor, "white", "earned non-gold tier (rung 8) stays white on Trophy Shelf")
-	eq(byId.title9.earned, true, "Rift Captain earned at 5,000")
+	eq(byId.title9.earned, true, "Knows a Shortcut earned at 5,000")
 	eq(byId.title9.name.wuberColor, "gold", "earned gold tier (rung 9) is gold on Trophy Shelf")
-	eq(byId.title16.earned, false, "Owns the Fleet not earned at 5,000")
+	eq(byId.title16.earned, false, "Literally Uber not earned at 5,000")
 	eq(byId.title16.name.wuberColor, "muted", "unearned top tier stays muted on Trophy Shelf")
 	ok(texName(byId.title6.tile):lower():find("title_emblems_top", 1, true), "Shelf rung 6 uses title_emblems_top")
 	ok(texName(byId.title16.tile):lower():find("title_emblems_top", 1, true), "Shelf rung 16 uses title_emblems_top")
@@ -531,7 +531,8 @@ test("v292 top ranks: Map pin, Driver Console, Trophy Shelf, all 11 DRIVE_RANK p
 		local active = raw:sub(1, marker - 1)
 		ok(not raw:find('L%["Soul Conductor"%]'), loc .. ": unused v1 key 'Soul Conductor' removed")
 		for _, step in ipairs(TOP_STEPS) do
-			local pat = 'L%["' .. step.title .. '"%]%s*=%s*"([^"]+)"'
+			local esc = step.title:gsub("([%^%$%(%)%%%.%[%]%*%+%-%?])", "%%%1")
+			local pat = 'L%["' .. esc .. '"%]%s*=%s*"([^"]+)"'
 			local count = 0
 			for tr in active:gmatch(pat) do
 				count = count + 1
