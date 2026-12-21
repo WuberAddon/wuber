@@ -255,7 +255,8 @@ local function stepCard(x, y, dest, px, py, state)
 		local orig = env.C_AddOns.IsAddOnLoaded
 		local loaded = function(n) if n == "Polestar" then return true, true end return orig(n) end
 		env.C_AddOns.IsAddOnLoaded, env.IsAddOnLoaded = loaded, loaded
-		env.Polestar = { Nav = { API = { version = 1, minor = 1, Target = function() return target end, On = function(ev, fn) if ev == "STEP_CHANGED" then changed = fn end end } } }
+		env.Polestar = { API = { version = 1 }, Nav = { API = { version = 1, minor = 1, Target = function() return target end } },
+			On = function(ev, fn) if ev == "STEP_CHANGED" then changed = fn end end }
 	end })
 	w:advance(15)
 	if r.W.UI.IsShown() then r.W.UI.Toggle(false) end
