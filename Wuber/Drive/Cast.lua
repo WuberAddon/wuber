@@ -13,7 +13,7 @@
 --   DR.SummonPending, DR.SummonHeld (2.4, the double-summon guard: DR.NextSummon never gives a rider
 --   the game says has a summon waiting; the button's PreClick looks once more first),
 --   DR.SummonCalloutLine, DR.MarkSummonCallout (optional party/raid callout on summon start, 20 s per rider, off in instances),
---   DR.SummonMarkerOf (optional raid marker 1..8 on summon start; off by default, never replaces group markers)
+--   DR.SummonMarkerOf, DR.CanMarkSummon (optional raid marker 1..8 on summon start; off by default, never replaces group markers)
 -- Internals: CALL_AGAIN, CALLOUT_COOLDOWN, COLORS, HEIGHT, MARKER_ORDER, SAY, VERB, WIDTH, btnDB, call, calloutAt, calls, due, isLeader, mode,
 --   money, myStation, now, opts, raidTold, ritualName, settled, short, sorted, state, str1, units,
 --   watching, heldHelpers, holdStart, holdStop (2.3.0: a group member without Wuber who holds my
@@ -551,6 +551,13 @@ local function sweepMarkers()
 		end
 	end
 	for _, k in ipairs(keys) do clearSummonMarker(k) end
+end
+
+-- Read-only lookup: whether this driver can mark a summon right now (skipOpt=true ignores the summonMarker toggle).
+function DR.CanMarkSummon(skipOpt)
+	if not skipOpt and call("Opt", "summonMarker") ~= true then return false end
+	if type(rawget(_G, "SetRaidTarget")) ~= "function" then return false end
+	return canModifyMarkers()
 end
 
 -- Read-only lookup: the raid marker index Wuber currently tracks for a rider, or nil (and done flag).
@@ -1780,7 +1787,11 @@ function DR.PortalFactLines()
 	}
 end
 
-W.On("GROUP_ROSTER_UPDATE", function() pcall(sweepMarkers) end)
+W.On("GROUP_ROSTER_UPDATE", function()
+	if next(summonMarkers) == nil then return end
+	if DR.SyncRoster then pcall(DR.SyncRoster) end
+	pcall(sweepMarkers)
+end)
 W.On("GROUP_LEFT", function() pcall(sweepMarkers) end)
 W.On("PLAYER_REGEN_ENABLED", function() if next(summonMarkers) ~= nil then pcall(sweepMarkers) end end)
 W.Listen("DRIVE", function() pcall(sweepMarkers) end)
@@ -1791,7 +1802,7 @@ W.Listen("DRIVE_REMOVED", function(c)
 	if rk then pcall(clearSummonMarker, rk) end
 end)
 W.Listen("DRIVE_STATE", function(c)
-	if type(c) == "table" and (c.state == "arrived" or c.state == "done") then
+	if type(c) == "table" and (c.state == "arrived" or c.state == "paid" or c.state == "done") then
 		local rk = riderKey(c)
 		if rk then pcall(markSummonDoneByKey, rk) end
 	end

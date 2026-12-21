@@ -2869,11 +2869,14 @@ do
 			return data().summonCallout or { result("summon callout", "skip", "did not run") }
 		end })
 
-	step({ id = "summon_marker", group = "driving",
+	-- Auto check: Summon raid marker setting default (OFF), Settings toggle row, and read-only permission/env gating.
+	-- Local read-only check only: sets no raid targets, changes no saved settings.
+	screen({ id = "a_summon_marker", side = "driver",
 		title = "Summon raid marker: OFF by default, Settings toggle row present, and party/raid read-only probe",
 		need = function(W)
 			return type(W) == "table" and type(W.Drive) == "table"
-				and type(W.Drive.Opt) == "function" and type(W.Drive.SummonMarkerOf) == "function"
+				and type(W.Drive.Opt) == "function" and type(W.Drive.CanMarkSummon) == "function"
+				and type(W.Drive.SummonMarkerOf) == "function"
 		end,
 		run = function(W, view)
 			local r = runOf("settings_driving")(W, view)
@@ -2887,9 +2890,10 @@ do
 			rec("summon marker default OFF", defVal == false,
 				"DR.OPT_LATE.summonMarker = " .. tostring(defVal))
 			local optIsOff = DR.Opt("summonMarker") == false
+			local canWithOpt = DR.CanMarkSummon(false)
 			local trackedOff = DR.SummonMarkerOf("Sample Rider")
-			rec("summon marker off when disabled", (not optIsOff) or trackedOff == nil,
-				"Opt=" .. tostring(DR.Opt("summonMarker")) .. ", tracked=" .. tostring(trackedOff))
+			rec("summon marker off when disabled", (not optIsOff) or (canWithOpt == false and trackedOff == nil),
+				"Opt=" .. tostring(DR.Opt("summonMarker")) .. ", canMark=" .. tostring(canWithOpt) .. ", tracked=" .. tostring(trackedOff))
 			local st = type(W.UI) == "table" and W.UI.settings
 			local ctl = st and type(st.controls) == "table" and st.controls["drive.summonMarker"]
 			rec("summon marker settings row", ctl ~= nil,
@@ -2906,20 +2910,9 @@ do
 				inRaid = okR and (L.plain and L.plain(rd) == true) or false
 			end
 			local hasApis = type(gGetMark) == "function" and type(gSetMark) == "function"
-			local playerMark = "n/a"
-			if hasApis then
-				local okM, mv = pcall(gGetMark, "player")
-				if not okM then
-					playerMark = "err"
-				elseif L.plain then
-					local pm = L.plain(mv)
-					playerMark = pm == nil and "none/secret" or tostring(pm)
-				else
-					playerMark = tostring(mv)
-				end
-			end
-			rec("summon marker api and group probe", hasApis,
-				"apis=" .. tostring(hasApis) .. ", inGroup=" .. tostring(inGroup) .. ", inRaid=" .. tostring(inRaid) .. ", playerMark=" .. playerMark)
+			local canSkipOpt = DR.CanMarkSummon(true)
+			rec("summon marker api and env gate", hasApis and type(canSkipOpt) == "boolean",
+				"apis=" .. tostring(hasApis) .. ", inGroup=" .. tostring(inGroup) .. ", inRaid=" .. tostring(inRaid) .. ", canMarkSkipOpt=" .. tostring(canSkipOpt))
 			data().summonMarker = out
 			return true
 		end,
