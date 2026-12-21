@@ -658,7 +658,7 @@ local GATE = {
 	},
 	loginAt = nil,
 	-- what asks the quiet rules too (W.QuietWhy: a loading screen, a dungeon, away): news and celebrations
-	calm = { toast = true, milestone = true, rank = true, mageTip = true, wuberHour = true }, -- (2.7.7) the Mage tip (UI.Bird) is gentle: never on a loading screen, in a dungeon or away
+	calm = { toast = true, milestone = true, rank = true, getHelper = true, mageTip = true, wuberHour = true }, -- (2.7.7) the Mage tip (UI.Bird) is gentle: never on a loading screen, in a dungeon or away
 	lets = {}, -- lets[name][what] = true: what does not wait for name although name stands before it (it never covers what)
 	cinematicAt = nil, -- set by CINEMATIC_START, cleared by CINEMATIC_STOP (a stop that never came ends by itself; a movie is read from MovieFrame)
 	CINEMATIC_MAX = 600,

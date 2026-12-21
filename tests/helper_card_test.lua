@@ -71,10 +71,12 @@ end
 
 local function setSelling(W, on)
 	W.Drive = W.Drive or {}
+	-- stub: Drive.Selling returns bool; fake game cannot toggle selling state without full driver setup
 	W.Drive.Selling = function() return on end
 end
 
 local function setSignalBars(W, n)
+	-- stub: UI.SignalBars returns 0-4|nil; fake game tests exact bar boundary values directly
 	W.UI.SignalBars = function() return n end
 end
 
@@ -109,10 +111,9 @@ test("helper card: exact words, layering, SELF_CARDS, MayOpen, URL copy box, clo
 	eq(why, "other", "MayOpen reason is other")
 	eq(who, "getHelper", "MayOpen names getHelper")
 
-	-- Clicking URL line hides card and opens helper copy box without permanent opt-out
+	-- Clicking URL line hides card immediately and opens helper copy box without permanent opt-out
 	r:clickOn(c.link)
-	w:advance(0.3)
-	ok(not H.visible(c), "clicking URL line hides card")
+	ok(not H.visible(c), "clicking URL line hides card immediately")
 	local box = W.UI.HelperCopyBox and W.UI.HelperCopyBox()
 	ok(box and H.visible(box), "clicking URL line opens copy box")
 	eq(box.edit:GetText(), "wuber.io/helper", "copy box holds wuber.io/helper")
@@ -136,6 +137,7 @@ test("helper card: only shows when HelperStatus is none (never ok, stale, nolist
 	for _, status in ipairs({ "ok", "stale", "nolist", "elsewhere", "mac" }) do
 		local w, _, W, Bird = setup({ advanced = true })
 		W.Char().helperSummons = 3
+		-- stub: W.HelperStatus returns status string; test sweeps all 5 non-"none" values
 		W.HelperStatus = function() return status end
 		eq(W.HelperStatus(), status, "status stubbed to " .. status)
 		eq(Bird.GetHelperWhy("summons"), "helper", "blocked when status is " .. status)
@@ -219,7 +221,8 @@ test("helper card: driver 3rd completed summon trigger (DRIVE_PAID, DRIVE_RAID_D
 		ok(not (Bird.GetHelperCard() and H.visible(Bird.GetHelperCard())), "held while TradeFrame open")
 		tf:Hide()
 		if W.UI.state and W.UI.state.rankCard and W.UI.state.rankCard:IsShown() then W.UI.state.rankCard:Hide() end
-		w:advance(3)
+		-- Payment toast from DRIVE_PAID holds the card briefly (UI.ToastMatters); advancing lets retry show once clear
+		w:advance(10)
 		ok(Bird.GetHelperCard() and H.visible(Bird.GetHelperCard()), "retries and shows on 3rd completed summon once clear")
 		eq(sentCount(w, W.myName), sentBefore3, "zero outbound messages on DRIVE_PAID trigger and show")
 		T.clean(w)
@@ -350,6 +353,10 @@ test("helper card: rider 2nd completed ride trigger and Simple mode first-ride g
 		W.Fire("RIDE", { state = "done" })
 		eq(Bird.GetHelperWhy("rider"), "simple first ride", "1st ride blocked by explicit simple first ride guard")
 		ok(not (Bird.GetHelperCard() and H.visible(Bird.GetHelperCard())), "never shown on Simple mode first ride")
+		-- Driver with 3 summons taking their own 1st rider ride in Simple mode -> still blocked on rider trigger
+		W.Char().helperSummons = 3
+		eq(Bird.GetHelperWhy("rider"), "simple first ride", "Simple mode first ride blocks rider trigger even with 3 summons")
+		W.Char().helperSummons = 0
 		addPaidRides(W, 1, 2000000)
 		W.Fire("RIDE", { state = "done" })
 		ok(Bird.GetHelperCard() and H.visible(Bird.GetHelperCard()), "shown after 2nd completed ride in Simple mode")
@@ -379,6 +386,12 @@ test("helper card: suppression rules (session, combat, instance/BG/raid, ride/bo
 		r.env.InCombatLockdown = function() return true end
 		eq(Bird.GetHelperWhy("summons"), "combat", "blocked in combat")
 		r.env.InCombatLockdown = function() return false end
+
+		local origInCombat = W.InCombat
+		-- stub: W.InCombat returns bool; test checks W.InCombat path separately from InCombatLockdown
+		W.InCombat = function() return true end
+		eq(Bird.GetHelperWhy("summons"), "combat", "blocked in W.InCombat")
+		W.InCombat = origInCombat
 
 		for _, kind in ipairs({ "party", "pvp", "raid", "arena" }) do
 			r.env.IsInInstance = function() return true, kind end
@@ -446,11 +459,12 @@ test("helper card: suppression rules (session, combat, instance/BG/raid, ride/bo
 		w:advance(5)
 
 		local prevIsShown = W.UI.IsShown
+		-- stub: UI.IsShown returns bool; test isolates screen state without opening full window
 		W.UI.IsShown = function() return true end
 		local st = W.UI.state
 		local prevTab, prevScreen, prevSet = st.tab, st.screen, st.settingsOpen
 		st.tab, st.settingsOpen = "Ride", false
-		for _, scr in ipairs({ "found", "confirm", "finding" }) do
+		for _, scr in ipairs({ "found", "confirm", "finding", "pay", "arrived", "place" }) do
 			st.screen = scr
 			eq(Bird.GetHelperWhy("summons"), "clickScreen", "blocked on Ride/" .. scr)
 		end
@@ -460,6 +474,24 @@ test("helper card: suppression rules (session, combat, instance/BG/raid, ride/bo
 		eq(Bird.GetHelperWhy("summons"), nil, "allowed on Drive tab")
 		st.tab, st.screen, st.settingsOpen = prevTab, prevScreen, prevSet
 		W.UI.IsShown = prevIsShown
+
+		local prevEats = W.UI.EatsLive
+		-- stub: UI.EatsLive returns bool; test checks live Wuber Eats suppression directly
+		W.UI.EatsLive = function() return true end
+		eq(Bird.GetHelperWhy("summons"), "clickScreen", "blocked when Wuber Eats is live")
+		W.UI.EatsLive = prevEats
+
+		local prevToast = W.UI.ToastMatters
+		-- stub: UI.ToastMatters returns bool; test checks active non-news toast suppression directly
+		W.UI.ToastMatters = function() return true end
+		eq(Bird.GetHelperWhy("summons"), "clickScreen", "blocked when an important toast is up")
+		W.UI.ToastMatters = prevToast
+
+		local origQuiet = W.QuietWhy
+		-- stub: W.QuietWhy returns reason|nil; test checks GATE.calm quiet-state suppression
+		W.QuietWhy = function() return "away" end
+		eq(Bird.GetHelperWhy("summons"), "away", "blocked by GATE.calm when away/loading")
+		W.QuietWhy = origQuiet
 
 		local other = r.env.CreateFrame("Frame", "WuberWeeklyCard", r.env.UIParent)
 		other:Show()
@@ -482,6 +514,7 @@ test("helper card: suppression rules (session, combat, instance/BG/raid, ride/bo
 		ok(not H.visible(c), "MAYOPEN_CLOSED hides shown card")
 
 		eq(Bird.ShowGetHelper(nil, true), true, "preview shows card again")
+		-- stub: UI.IsShown returns bool; test checks PAGE hide while window is shown
 		W.UI.IsShown = function() return true end
 		st.tab, st.settingsOpen, st.screen = "Ride", false, "found"
 		W.Fire("PAGE", "found")

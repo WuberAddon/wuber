@@ -5088,7 +5088,7 @@ L["GLOW UP now shows only while open as a driver, with a crisp star crown on oth
 L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar icons, and Reset my earnings."] = "司机新增热门地点、准确位置展示、悬浮条跳过与赠送图标，以及重置收入统计功能。"
 
 L["Find drivers even when channels are busy"] = "即使频道繁忙也能找到司机"
-L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] = "Wuber Helper 是一款免费的 Windows 应用，可在每个位面保持司机列表新鲜。"
+L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] = "Wuber Helper 是一款免费的 Windows 应用，可在每个位面保持司机列表最新。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"

@@ -1311,7 +1311,7 @@ W.Listen("PAGE", function()
 	if Mod.HideGetHelper and UI.IsShown and UI.IsShown() then
 		local st = UI.state
 		if type(st) == "table" and not st.settingsOpen and st.tab == "Ride"
-			and (st.screen == "found" or st.screen == "confirm" or st.screen == "finding") then
+			and (st.screen == "found" or st.screen == "confirm" or st.screen == "finding" or st.screen == "pay" or st.screen == "arrived" or st.screen == "place") then
 			Mod.HideGetHelper(true)
 		end
 	end
@@ -2267,15 +2267,21 @@ do
 		if type(siFn) == "function" and (N(call(siFn)) or 0) > 0 then return true end
 		local gFn = rawget(_G, "GetSummonConfirmTimeLeft")
 		if type(gFn) == "function" and (N(call(gFn)) or 0) > 0 then return true end
-		return popupShown("CONFIRM_SUMMON")
+		if popupShown("CONFIRM_SUMMON") then return true end
+		local pop = rawget(_G, "StaticPopup1")
+		return type(pop) == "table" and type(pop.IsShown) == "function" and W.Plain(call(pop.IsShown, pop)) == true
+			and pop.which == "CONFIRM_SUMMON"
 	end
 
+	local CLICK_SCREENS = { found = true, confirm = true, finding = true, pay = true, arrived = true, place = true }
 	local function clickScreenUp()
+		if type(UI.EatsLive) == "function" and W.Plain(call(UI.EatsLive)) == true then return true end
+		if type(UI.ToastMatters) == "function" and W.Plain(call(UI.ToastMatters)) == true then return true end
 		if not (UI.IsShown and UI.IsShown()) then return false end
 		local st = UI.state
 		if type(st) ~= "table" or st.settingsOpen then return false end
 		if st.tab ~= "Ride" then return false end
-		return st.screen == "found" or st.screen == "confirm" or st.screen == "finding"
+		return st.screen ~= nil and CLICK_SCREENS[st.screen] == true
 	end
 
 	local function driverSummonsNow()
@@ -2343,23 +2349,28 @@ do
 		c.never:SetHeight(neverH)
 
 		local y = 12
-		c.title:SetWidth(w - pad - 30)
-		local titleH = N(call(c.title.GetStringHeight, c.title)) or 16
+		local tw = w - pad - 30
+		c.title:SetWidth(tw)
+		c.title.paraW = tw
+		local titleH = N(c.title:SetPara(W.L["Find drivers even when channels are busy"])) or 16
 		if titleH <= 0 then titleH = 16 end
 		c.title:ClearAllPoints()
 		c.title:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
 		y = y + math.ceil(titleH) + 6
 
-		c.body:SetWidth(w - pad * 2)
-		local bodyH = N(call(c.body.GetStringHeight, c.body)) or 26
+		local bw = w - pad * 2
+		c.body:SetWidth(bw)
+		c.body.paraW = bw
+		local bodyH = N(c.body:SetPara(W.L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."])) or 26
 		if bodyH <= 0 then bodyH = 26 end
 		c.body:ClearAllPoints()
 		c.body:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
 		y = y + math.ceil(bodyH) + 8
 
-		c.link:SetWidth(w - pad * 2)
-		c.link.label:SetWidth(w - pad * 2)
-		local linkH = N(call(c.link.label.GetStringHeight, c.link.label)) or 14
+		c.link:SetWidth(bw)
+		c.link.label:SetWidth(bw)
+		c.link.label.paraW = bw
+		local linkH = N(c.link.label:SetPara(W.L["Get it at wuber.io/helper"])) or 14
 		if linkH <= 0 then linkH = 14 end
 		local linkBtnH = math.max(18, math.ceil(linkH))
 		c.link:SetHeight(linkBtnH)
@@ -2382,17 +2393,19 @@ do
 		end
 		c:SetSize(w, y)
 		c.card:SetSize(w, y)
+		placeTop(c, w, y)
+		if strataRank(S(call(c.GetFrameStrata, c)) or "") < strataRank("DIALOG") then
+			c:SetFrameStrata("DIALOG")
+		end
+		liftOverToasts(c)
 	end
 
-	local function makeUrlLink(parent, label, onClick)
+	local function makeUrlLink(parent, onClick)
 		local b = CreateFrame("Button", nil, parent)
 		b:SetSize(272, 18)
 		b:RegisterForClicks("LeftButtonUp")
-		b.label = T.Text(b, "caption", "accent", "LEFT", "medium")
-		b.label:SetPoint("LEFT", b, "LEFT", 0, 0)
-		T.Lines(b.label, 2)
-		T.Box(b.label, b, { min = 120, pad = 0, grow = false })
-		b.label:SetText(label)
+		b.label = T.Para(b, "caption", "accent", 272, "medium")
+		b.label:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
 		T.Press(b)
 		safeScript(b, "OnClick", onClick)
 		return b
@@ -2401,23 +2414,19 @@ do
 	local function buildGetHelperCard()
 		local f = CreateFrame("Frame", GH_FRAME, UIParent)
 		f:SetSize(300, 148)
-		f:SetPoint("TOP", UIParent, "TOP", 0, -18)
+		f:SetPoint("TOP", UIParent, "TOP", 0, DOCK_TOP_Y)
 		f:SetFrameStrata("DIALOG")
 		f:SetClampedToScreen(true)
 		f:EnableMouse(true)
 		f.card = T.Card(f, 300, 148, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent", solid = true })
 		f.card:SetAllPoints(f)
-		f.title = T.Text(f.card, "body", "white", "LEFT", "bold")
-		T.Lines(f.title, 2)
-		f.title:SetText(W.L["Find drivers even when channels are busy"])
+		f.title = T.Para(f.card, "body", "white", 256, "bold")
 		f.x = makeCloseBtn(f.card, function() Mod.HideGetHelper() end)
 		f.x:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -5)
 		T.Tip(f.x, W.L["Close"])
-		f.body = T.Text(f.card, "caption", "muted", "LEFT", "regular")
-		T.Lines(f.body, 5)
-		f.body:SetText(W.L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."])
-		f.link = makeUrlLink(f.card, W.L["Get it at wuber.io/helper"], function()
-			Mod.HideGetHelper()
+		f.body = T.Para(f.card, "caption", "muted", 272)
+		f.link = makeUrlLink(f.card, function()
+			Mod.HideGetHelper(true)
 			UI.ShowHelperCopy()
 		end)
 		T.Tip(f.link, W.L["Get Wuber Helper"], W.L["Press Ctrl+C to copy, then paste in your browser."])
@@ -2496,15 +2505,15 @@ do
 		if Mod.GetHelperWhy(trigger, force) then return false end
 		gh.card = gh.card or buildGetHelperCard()
 		local c = gh.card
-		c.title:SetText(W.L["Find drivers even when channels are busy"])
-		c.body:SetText(W.L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."])
-		c.link.label:SetText(W.L["Get it at wuber.io/helper"])
+		c.notNow:SetLabel(W.L["Not now"])
+		c.never.label:SetText(W.L["Don't show again"])
 		layoutGetHelperCard(c)
 		if not force then gh.shownSession = true end
 		A.FadeIn(c, 0.2)
 		return true
 	end
 
+	local retryToken = 0
 	local function triggerGetHelper(trigger)
 		local why = Mod.GetHelperWhy(trigger)
 		if not why then
@@ -2512,9 +2521,11 @@ do
 			return
 		end
 		if GH_STOP_WHY[why] then return end
+		retryToken = retryToken + 1
+		local tok = retryToken
 		local deadline = GetTime() + 300
 		local function retry()
-			if gh.shownSession then return end
+			if tok ~= retryToken or gh.shownSession then return end
 			local rwhy = Mod.GetHelperWhy(trigger)
 			if not rwhy then
 				Mod.ShowGetHelper(trigger)
