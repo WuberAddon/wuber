@@ -2,7 +2,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
 -- 20261220-024113-H-Wuber-Drive-Queue-lua.lua
-test("pitrickle finished rider asking again becomes a lead instead of staying done", function()
+test("v292 pi Drive.Queue: finished rider asking again becomes a lead instead of staying done", function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
 	T.settle(w)

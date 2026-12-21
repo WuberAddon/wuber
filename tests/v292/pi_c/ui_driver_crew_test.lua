@@ -4,7 +4,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 -- 20261220-235910-H-Wuber-UI-Driver-Crew-lua.lua
 local function screen(c) return c.W.Mod("UI.Driver.Screens").st.screens.crew end
 
-test("pitrickle leave confirmation timer from an earlier click does not cancel a new one", function()
+test("v292 pi UI.Driver.Crew: leave confirmation timer from an earlier click does not cancel a new one", function()
 	local w = T.newWorld()
 	local ana = w:addClient(T.ANA, { spot = "Orgrimmar", class = "WARLOCK" })
 	local bea = w:addClient(T.BEA, { spot = "Orgrimmar", class = "WARLOCK" })
@@ -41,13 +41,13 @@ test("pitrickle leave confirmation timer from an earlier click does not cancel a
 	-- Only 2 s have passed since the new click, but the stale timer from t=0 fires at t=4.
 	w:advance(2)
 	eq(sb.leave.label:GetText(), "Click again to leave", "stale timer must not disarm the new confirmation")
+	w:advance(2.5)
+	eq(sb.leave.label:GetText(), "Leave this crew", "new 4 s timer still disarms confirmation on expiry")
 	T.clean(w)
 end)
 
 -- 20261219-111132-H-Wuber-UI-Driver-Crew-lua.lua
-local function screen(c) return c.W.Mod("UI.Driver.Screens").st.screens.crew end
-
-test("pitrickle crew: Casters' part slider syncs when drive.cutCaster changes", function()
+test("v292 pi UI.Driver.Crew: Casters' part slider syncs quietly when drive.cutCaster changes", function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
 	w:advance(15)
@@ -61,9 +61,17 @@ test("pitrickle crew: Casters' part slider syncs when drive.cutCaster changes", 
 	local s = screen(a)
 	ok(s and s.cutCaster, "the Casters' part slider exists")
 	eq(s.cutCaster:GetValue(), 40, "starts at 40%")
+	local reentries = 0
+	local origFire = W.Fire
+	W.Fire = function(ev, key, ...)
+		if ev == "SETTINGS" and key == "drive.cutCaster" then reentries = reentries + 1 end
+		return origFire(ev, key, ...)
+	end
 	W.Drive.opts().cutCaster = 65
 	W.Fire("SETTINGS", "drive.cutCaster")
 	w:advance(0.5)
+	W.Fire = origFire
 	eq(s.cutCaster:GetValue(), 65, "slider updates when drive.cutCaster changes")
+	eq(reentries, 1, "quiet Set does not re-fire drive.cutCaster SETTINGS")
 	T.clean(w)
 end)

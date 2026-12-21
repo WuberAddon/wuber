@@ -4,7 +4,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 -- 20261219-150156-H-Wuber-UI-Map-Pins-lua.lua
 local D = { key = "zed", name = "Zed", service = "Zed Rides", state = "open", price = 5000, dest = "Ratchet", team = 1, seats = 4 }
 
-test("pitrickle pin ring stops on broadcast SETTINGS when Reduce motion is on", function()
+test("v292 pi UI.Map.Pins: pin ring stops on broadcast SETTINGS when Reduce motion is on", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR)
 	T.settle(w)

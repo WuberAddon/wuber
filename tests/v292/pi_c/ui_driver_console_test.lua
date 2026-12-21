@@ -2,7 +2,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
 -- 20261219-110054-H-Wuber-UI-Driver-Console-lua.lua
-test("pitrickle switching Drive sub-screens while hidden does not leave the old screen stuck over the console", function()
+test("v292 pi UI.Driver.Console: switching Drive sub-screens while hidden does not leave old screen stuck", function()
 	local w = T.newWorld()
 	local c = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK" })
 	w:advance(2)

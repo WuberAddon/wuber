@@ -2,7 +2,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
 -- 20261220-022405-H-Wuber-Drive-Places-lua.lua
-test("pitrickle PublicWant ignores players asking to learn a portal or teleport spell", function()
+test("v292 pi Drive.Places: PublicWant ignores players asking to learn a portal or teleport spell", function()
 	local w = T.newWorld()
 	local c = w:addClient("Anita Lift", { spot = "Undercity", class = "WARLOCK", faction = "Horde" })
 	w:advance(15)

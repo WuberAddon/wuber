@@ -2,7 +2,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
 -- 20261219-153042-H-Wuber-UI-Moments-lua.lua
-test("pitrickle bounty served in combat still queues toast instead of dropping it", function()
+test("v292 pi UI.Moments: bounty served in combat still queues toast instead of dropping it", function()
 	local w = T.newWorld()
 	local c = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
 	w:advance(15)

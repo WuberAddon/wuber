@@ -2,7 +2,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
 -- 20261219-230106-H-Wuber-Core-Stats-lua.lua
-test("pitrickle Core.Stats: CheckMilestones driveMedalsFor backfill does not swallow new rider milestones", function()
+test("v292 pi Core.Stats: CheckMilestones driveMedalsFor backfill does not swallow new rider milestones", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR)
 	T.settle(w)

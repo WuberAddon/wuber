@@ -2,7 +2,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
 -- 20261220-050323-H-Wuber-FX-Effects-lua.lua
-test("pitrickle SetBook resets done so a new non-looping book animates", function()
+test("v292 pi FX.Effects: SetBook resets done so a new non-looping book animates", function()
 	local w = T.newWorld()
 	local c = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
 	w:advance(5)
@@ -29,7 +29,7 @@ test("pitrickle SetBook resets done so a new non-looping book animates", functio
 end)
 
 -- 20261219-014713-H-Wuber-FX-Effects-lua.lua
-test("pitrickle SetBook from hidden overlay book shows texture again", function()
+test("v292 pi FX.Effects: SetBook from hidden overlay book shows texture again", function()
 	local w = T.newWorld()
 	local r = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
 	w:advance(5)

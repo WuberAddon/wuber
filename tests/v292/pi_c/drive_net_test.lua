@@ -1,12 +1,11 @@
 local T = ...
-local test, eq, ok = T.test, T.eq, T.ok
+local test, eq, ok, settle = T.test, T.eq, T.ok, T.settle
 
 -- 20261220-021525-H-Wuber-Drive-Net-lua.lua
-local test, eq, ok, settle = T.test, T.eq, T.ok, T.settle
 local ANA, BEA, PIA = "Ana Smith", "Bea Jones", "Pia Rose"
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
-test("pitrickle PassHeard triggers beacon check on non-captain driver window", function()
+test("v292 pi Drive.Net: PassHeard triggers beacon check on non-captain driver window", function()
 	local w = T.newWorld()
 	local ana = w:addClient(ANA, { spot = "Orgrimmar", class = "WARLOCK", saved = { Wuber = { chars = { [key(ANA)] = {
 		crew = { { name = BEA, role = "lock", app = true }, { name = PIA, role = "helper", app = true } },

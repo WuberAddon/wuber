@@ -2,7 +2,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
 -- 20261219-121750-H-Wuber-UI-Driver-Mini-lua.lua
-test("pitrickle newer DRIVE_OFFER during MAYOPEN_CLOSED delay is not overwritten by older offer", function()
+test("v292 pi UI.Driver.Mini: newer DRIVE_OFFER during MAYOPEN_CLOSED delay is not overwritten by older offer", function()
 	local w = T.newWorld()
 	local c = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
 	w:advance(15)
