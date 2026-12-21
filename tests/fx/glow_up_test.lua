@@ -1504,9 +1504,10 @@ test("glow up: real driver close hides own glow, ticker and OnUpdate immediately
 	T.settle(w)
 	local W, DR, P, GL = d.W, d.W.Drive, d.W.Plates, d.W.Plates.GLOW
 	local M = W.Mod("FX.Moments")
+	W.db.sound = true
 	DR.SetPrice(10000)
 	T.goOnline(d)
-	w:advance(1)
+	w:advance(30)
 	W.Char().glow = { bars = 6, road = 0, seen = d.env.time(), top = 3, novas = 0 }
 	P.GlowSweep()
 	local h = P.GlowSelf()
@@ -1514,11 +1515,12 @@ test("glow up: real driver close hides own glow, ticker and OnUpdate immediately
 	eq(h.tier, 3, "open: BLAZING")
 	ok(GL.selfTicker ~= nil, "open: selfTicker running")
 	ok(GL.driver and GL.driver:GetScript("OnUpdate") ~= nil, "open: shared OnUpdate running")
+	local soundsBefore = #d.sounds
 	local seen = { prints = 0, toasts = 0, sounds = 0, rings = 0 }
 	local oldPrint, oldToast, oldSound, oldRing = W.Print, W.UI.Toast, W.Sound, DR.Ring
 	W.Print = function() seen.prints = seen.prints + 1 end
 	W.UI.Toast = function() seen.toasts = seen.toasts + 1 end
-	W.Sound = function() seen.sounds = seen.sounds + 1 end
+	W.Sound = function(...) seen.sounds = seen.sounds + 1 return oldSound(...) end
 	DR.Ring = function() seen.rings = seen.rings + 1 end
 	-- close: immediate, no waiting for 0.05 s DRIVE or 2 s sweep
 	ok(DR.SetOpen(false), "close driver")
@@ -1531,6 +1533,7 @@ test("glow up: real driver close hides own glow, ticker and OnUpdate immediately
 	eq(W.Char().glow.bars, 6, "closed: saved bars unchanged")
 	eq(M.GlowRun(), nil, "closed: no moment")
 	eq(seen.prints + seen.toasts + seen.sounds + seen.rings, 0, "closed: no print, toast, sound or ring")
+	eq(#d.sounds, soundsBefore, "closed: no sound played")
 	-- reopen: same tier immediately, no burst/moment/bell
 	ok(DR.SetOpen(true), "reopen driver")
 	h = P.GlowSelf()
@@ -1538,12 +1541,14 @@ test("glow up: real driver close hides own glow, ticker and OnUpdate immediately
 	eq(h.tier, 3, "reopened: same tier (BLAZING)")
 	ok(GL.selfTicker ~= nil, "reopened: selfTicker back")
 	eq(h.burstAt, nil, "reopened: no burstAt")
+	eq(#h.shot, 0, "reopened: no burst shots")
 	ok(not (h.pop and h.pop:IsPlaying()), "reopened: no pop")
 	ok(not (h.bloom and h.bloom:IsPlaying()), "reopened: no bloom")
 	ok(not (h.calmStars and h.calmStars:IsPlaying()), "reopened: no calm fade")
 	eq(M.GlowRun(), nil, "reopened: no moment run")
 	eq(M.GlowPending(), nil, "reopened: no moment pending")
 	eq(seen.prints + seen.toasts + seen.sounds + seen.rings, 0, "reopened: no print, toast, sound or ring")
+	eq(#d.sounds, soundsBefore, "reopened: no fanfare sound played")
 	W.Print, W.UI.Toast, W.Sound, DR.Ring = oldPrint, oldToast, oldSound, oldRing
 	noErrors(w)
 	T.clean(w)
