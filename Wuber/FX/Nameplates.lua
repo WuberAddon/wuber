@@ -373,12 +373,7 @@ function P.OnPlateAdded(unit)
 		W.After(0, function()
 			if getPlate(unit) ~= plate or plateLift(plate) == up then return end
 			relift(unit)
-			emblem("Added", unit)
-			if not W.InCombat() then
-				W.Safe("baller sweep", P.BallerSweep)
-				W.Safe("glow sweep", P.GlowSweep)
-				W.Safe("xmas sweep", P.XmasSweep)
-			end
+			emblem("Added", unit) -- (shades, stars and hats: the 2 s sweep moves them; a whole sweep per plate costs too much in a crowd)
 		end)
 	end
 end

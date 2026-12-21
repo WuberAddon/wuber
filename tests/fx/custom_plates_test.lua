@@ -146,3 +146,22 @@ test("custom plates: a forbidden plate is never read, and a secret mark counts a
 	eq((P.PlateLift(nil)), 0, "no plate")
 	done(w)
 end)
+
+test("custom plates: a crowd of late-marked plates costs no whole sweep each: the 2 s sweep does the shades, stars and hats", function()
+	local w, c, plate = world(function(p) p.TPFrame = { Active = false } end)
+	local P, n = c.W.Plates, 0
+	for _, k in ipairs({ "Sweep", "BallerSweep", "GlowSweep", "XmasSweep" }) do
+		local was = P[k]
+		P[k] = function(...) n = n + 1 return was(...) end
+	end
+	w:advance(2.05 - w.time % 2) -- (just after a 2 s tick, so none falls in the frame looked at)
+	n = 0
+	for _ = 1, 20 do P.OnPlateAdded("nameplate1") end
+	plate.TPFrame.Active = true
+	w:advance(0.1)
+	eq(n, 0, "20 plates: not one sweep over all 40")
+	eq(lift(markOn(c, BOB), plate), 2 + LIFT, "and the crown is right already")
+	w:advance(2)
+	ok(n >= 4, "the 2 s sweep runs as ever")
+	done(w)
+end)
