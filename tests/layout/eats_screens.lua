@@ -13,6 +13,9 @@
 --   eats_card_status  an accepted order: the status line and what was ordered, Cancel
 --   eats_console      the Mage console: You can make, mixed ranks in bags, fee, advert
 --   eats_offer        the Mage console with a ranked offer: buyer level, conjure hints, Accept / Decline
+--   eats_find         (2.9.2) the Mage console with an accepted order, the buyer in another zone: the buyer line and the
+--                     compass line, Invite and Target on the hand-over
+--   eats_more         (2.9.2) the Mage console with More open: You can make, the cap line, "Invite my buyers ..."
 --   home_eats_order   (2.8.0) Ride home with drivers open and the order screen opened from Order water: Order in view
 -- Returns install(L, W): adds the screens, returns the ids it added.
 local X = {}
@@ -99,7 +102,10 @@ function X.install(L, W)
 		local card, holder, con = shown, shownHolder, shownCon
 		shown, shownHolder, shownCon = nil, nil, nil
 		if type(holder) == "table" then pcall(holder.Hide, holder) end -- (the card under it goes with it: never up in a later shot)
-		if type(con) == "table" then pcall(con.Hide, con) end
+		if type(con) == "table" then
+			con.moreOpen = nil -- (2.9.2: eats_more opens More)
+			pcall(con.Hide, con)
+		end
 		if type(card) ~= "table" then return end
 		card.isOpen, card.mageOpen, card.note = false, false, nil
 		local sh = card.shop
@@ -149,7 +155,27 @@ function X.install(L, W)
 					shotStub(Eats, "Delivering", function() return true end)
 					shotStub(Eats, "Fee", function() return 5000 end)
 					shotStub(Eats, "CanMake", function(kind) return kind == "water" and 7 or 6 end)
-					if o.offer then
+					if o.find then
+						-- (2.9.2) an accepted order, the buyer in another zone: the buyer line, the compass line, Invite and
+						-- Target on the hand-over
+						local order = { id = "demo3", role = "mage", buyer = "bea-demo", buyerName = "Bea", map = 1411, level = 37,
+							fee = 5000, state = "accepted", at = 1, acceptedAt = 0, rows = { { item = 8077, stacks = 2 }, { item = 8075, stacks = 1 } } }
+						shotStub(Eats, "Stock", function()
+							return { water = 20, food = 20, byHand = false, rows = {
+								{ id = 8077, kind = "water", count = 20 }, { id = 8075, kind = "food", count = 20 },
+							} }
+						end)
+						shotStub(Eats, "Offers", function() return { order } end)
+						shotStub(Eats, "ActiveOrder", function() return order end)
+						shotStub(Eats, "InviteBlock", function() return nil end)
+						shotStub(Eats, "PinView", function()
+							return { state = "zone", zone = "Durotar", line = w.Lf("%s is near %s in %s", "Bea", "Razor Hill", "Durotar") }
+						end)
+						shotStub(Eats, "FindLines", function()
+							return w.Lf("%s is near %s in %s", "Bea", "Razor Hill", "Durotar"),
+								w.Lf("About %d yards southeast. About %d min (a guess).", 777, 2)
+						end)
+					elseif o.offer then
 						shotStub(Eats, "Stock", function()
 							return { water = 20, food = 0, byHand = false, rows = {
 								{ id = 8077, kind = "water", count = 20 },
@@ -177,6 +203,10 @@ function X.install(L, W)
 					local con = Eats.Console(holder, inner)
 					if not (con and con:IsShown()) then return "the Wuber Eats console did not show" end
 					shownCon, shownHolder = con, holder
+					if o.more then
+						con.moreOpen = true
+						Eats.RefreshConsole()
+					end
 					con:ClearAllPoints()
 					con:SetPoint("TOP", holder, "TOP", 0, 0)
 					return true
@@ -221,6 +251,10 @@ function X.install(L, W)
 		{ mages = 0, console = true })
 	scene("eats_offer", "Wuber Eats Mage offer: buyer level, conjure hints, Accept and Decline",
 		{ mages = 0, console = true, offer = true })
+	scene("eats_find", "Wuber Eats Mage console, accepted order: where the buyer is, Invite and Target",
+		{ mages = 0, console = true, find = true })
+	scene("eats_more", "Wuber Eats Mage console with More open: You can make, the cap line, the invite setting",
+		{ mages = 0, console = true, more = true })
 
 	-- Ride home (empty, no drivers) with the Wuber Eats card shown in its states (2.6.2 step 14):
 	-- "Why?" and the card must not overlap, and no text may be cut by a button.
