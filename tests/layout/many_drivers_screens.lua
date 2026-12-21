@@ -6,7 +6,7 @@
 -- Installed by tests/layout/extra_screens.lua (X.install).
 local X = {}
 
-local function buildDrivers(n, now)
+local function buildDrivers(n, now, compactMeta)
 	local map = {}
 	local others = { "Undercity", "Thunder Bluff", "Ratchet" }
 	local otherN = (n <= 5) and 0 or 3
@@ -21,10 +21,10 @@ local function buildDrivers(n, now)
 			price = isWH and 100000 or (5000 + (i % 10) * 500),
 			wuberHour = isWH,
 			state = "open",
-			team = (n > 5) and 3 or nil,
+			team = (n > 5 and not compactMeta) and 3 or nil,
 			service = string.format("Org%02d", i),
 			heard = now,
-			avgSummon = (n > 5) and (35 + (i % 20)) or nil,
+			avgSummon = (n > 5 and not compactMeta) and (35 + (i % 20)) or nil,
 			queue = 0,
 			seats = 4,
 		}
@@ -93,7 +93,7 @@ function X.install(L, W)
 				if sp.count == 5 then shotStub(w.db, "advanced", false) end
 				shotStub(w.db, "openMapHint", true)
 				local now = (type(GetTime) == "function" and GetTime()) or 0
-				if shotStub(w, "drivers", buildDrivers(sp.count, now)) == false then
+				if shotStub(w, "drivers", buildDrivers(sp.count, now, sp.openPlace ~= nil)) == false then
 					return "no shot stub (L.PhotoKit)"
 				end
 				w.UI.Show("home")

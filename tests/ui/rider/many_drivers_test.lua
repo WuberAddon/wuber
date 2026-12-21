@@ -158,7 +158,7 @@ test("many_drivers: DL.PlaceGroups enforces all 5 ordering rules", function()
 	T.settle(w)
 	local DL = r.W.DriverList
 	ok(type(DL) == "table" and type(DL.PlaceGroups) == "function", "DL.PlaceGroups exists")
-	eq(DL.MANY_THRESHOLD, 6, "MANY_THRESHOLD is 6")
+	eq(DL.MANY_THRESHOLD, 10, "MANY_THRESHOLD is 10")
 
 	local now = r.env.GetTime()
 	local list = {

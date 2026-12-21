@@ -44,7 +44,7 @@ local DL = {
 	AT_YARDS = 150,      -- (2.7.0) AtFlightMaster: a driver this near the flight master is "at" it
 	NEAR_YARDS = 1500,   -- (2.7.0) AtFlightMaster: "near" (about 2 minutes on a fast mount, in a straight line)
 	SUMMARY_TTL = 4,     -- (2.9.2) PlaceSummary memoization TTL in seconds (0 idle allocations)
-	MANY_THRESHOLD = 6,  -- (2.9.2) driver count above which Home switches to Place-First Summary rows
+	MANY_THRESHOLD = 10, -- (2.9.2) per-place driver count at/above which Home switches to Place-First Summary rows
 }
 W.DriverList = DL
 

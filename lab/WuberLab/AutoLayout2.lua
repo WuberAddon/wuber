@@ -5665,7 +5665,7 @@ screen({ id = "console_choose_elsewhere", side = "driver", unfold = true,
 ---------------------------------------------------------------------------
 
 do
-	local function mdDrivers(n, now)
+	local function mdDrivers(n, now, compactMeta)
 		local map = {}
 		local orgCount = math.max(1, n - 4)
 		for i = 1, orgCount do
@@ -5678,10 +5678,10 @@ do
 				price = isWH and 100000 or (5000 + (i % 10) * 500),
 				wuberHour = isWH,
 				state = "open",
-				team = 3,
+				team = (not compactMeta) and 3 or nil,
 				service = "Orgrimmar Express",
 				heard = now,
-				avgSummon = 35 + (i % 20),
+				avgSummon = (not compactMeta) and (35 + (i % 20)) or nil,
 				queue = 0,
 				seats = 4,
 			}
@@ -5729,7 +5729,7 @@ do
 				shotStub(w.db, "flightMapCard", false)
 				shotStub(w.db, "stowOff", true)
 				local now = (type(GetTime) == "function" and GetTime()) or 0
-				if shotStub(w, "drivers", mdDrivers(sp.count, now)) == false then
+				if shotStub(w, "drivers", mdDrivers(sp.count, now, sp.openPlace ~= nil)) == false then
 					return "no shot stub (L.PhotoKit)"
 				end
 				w.UI.Show("home")
@@ -5745,7 +5745,7 @@ do
 			end })
 	end
 
-	screen({ id = "many_drivers_40_book", side = "rider", unfold = true,
+	screen({ id = "many_drivers_book_40", side = "rider", unfold = true,
 		title = "Rider home: 40 Orgrimmar + 4 Undercity drivers, place summary (<= 1 scroll), open Orgrimmar and book into Confirm",
 		need = mdNeed(),
 		run = function(w)
