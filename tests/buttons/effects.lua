@@ -720,6 +720,11 @@ G.settings3 = {
 	{ id = "Medium <Button> @Pages.lua", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; clicked and put back in tests/buttons/google_b2_settings_probe_test.lua (sizeChoice)" },
 	{ id = "Large <Button> @Pages.lua", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; clicked and put back in tests/buttons/google_b2_settings_probe_test.lua (sizeChoice)" },
 	{ id = "Fit my screen <Button> @Pages.lua", skip = "sets the saved window size, and every later screen of the walk would be drawn at it; clicked and put back in tests/buttons/google_b2_settings_probe_test.lua (sizeChoice)" },
+	-- (2.9.2) Settings, Driving scrolled to Reset my earnings (Key for the big button + Reset my earnings)
+	{ id = "Set <Button> @Rows.lua", action = "click", on = "settings_reset_earnings", expect = "changed", why = "enters key capture mode for the big button (label changes to Press...)" },
+	{ id = "Clear <Button> @Rows.lua", action = "click", on = "settings_reset_earnings", expect = "same", why = "when no key is bound for the big button, Clear keeps None set (probed in tests/r54/settings_keys_test.lua and tests/r54/drive_settings_keys_test.lua)" },
+	{ id = "Reset <Button> @Rows.lua", action = "click", on = "settings_reset_earnings", expect = "changed", why = "opens the inline Reset my earnings confirmation step ([Reset] / [Cancel])" },
+	{ id = "Cancel <Button> @Rows.lua", action = "click", on = "settings_reset_earnings_confirm", expect = "changed", why = "closes the inline Reset my earnings confirmation step without changing earnings" },
 }
 G.simple = {
 	{ id = "Run the setup again <Button> @Rows.lua", skip = "a click opens the You Drive, You Decide card over the whole window, so the walk's later clicks would hit the card; its own clicks are walked on the yd_ screens (rider3) and in tests/youdecide/you_decide_test.lua" },

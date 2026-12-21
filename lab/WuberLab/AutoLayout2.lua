@@ -5344,6 +5344,65 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- 2.9.2 Reset my earnings (tests/layout/reset_earnings_screens.lua)
+---------------------------------------------------------------------------
+
+do
+	local function scrollToResetRow(w)
+		local st = w.UI and w.UI.settings
+		local r = st and st.resetEarningsRow
+		if not (st and r and st.clip and st.content) then return "missing resetEarningsRow" end
+		local ct = st.content.GetTop and st.content:GetTop()
+		local rb = r.GetBottom and r:GetBottom()
+		local clipH = st.clip.GetHeight and st.clip:GetHeight() or 400
+		if ct and rb then
+			local target = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, (ct - rb) - clipH + 24))
+			st.scrollTarget, st.scroll = target, target
+			st.content:ClearAllPoints()
+			st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+		end
+		return true
+	end
+	local function closeResetConfirm(w)
+		local st = type(w) == "table" and w.UI and w.UI.settings
+		if st and type(st.resetEarningsClose) == "function" then pcall(st.resetEarningsClose) end
+	end
+	local function haveReset(W)
+		return type(W.UI) == "table" and haveTour("settings_driving")
+	end
+	for _, sc in ipairs({
+		{ "settings_reset_earnings", "Settings > Driving scrolled to Reset my earnings (2.9.2)", false },
+		{ "settings_reset_earnings_confirm", "Settings > Driving with Reset my earnings confirm open (2.9.2)", true },
+	}) do
+		screen({ id = sc[1], side = "driver", unfold = true, title = sc[2],
+			need = gate("Reset my earnings row (the tour's settings_driving)", haveReset),
+			run = function(w)
+				local r = runOf("settings_driving")(w)
+				if r ~= true then return r end
+				local scOk = scrollToResetRow(w)
+				if scOk ~= true then return scOk end
+				local st = w.UI.settings
+				if sc[3] then
+					if type(st.resetEarningsOpen) ~= "function" then return "missing resetEarningsOpen" end
+					st.resetEarningsOpen()
+					undo(closeResetConfirm)
+					scrollToResetRow(w)
+					if not (st.resetEarningsConfirm and st.resetEarningsConfirm:IsShown()) then
+						return "confirm step did not open"
+					end
+				end
+				return true
+			end,
+			afterShot = function(w) closeResetConfirm(w or L.W()) end,
+			hide = function()
+				closeResetConfirm(L.W())
+				local b = tourScreen("settings_driving")
+				if b and type(b.hide) == "function" then pcall(b.hide) end
+			end })
+	end
+end
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 
