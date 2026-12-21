@@ -423,6 +423,8 @@ local function hookPillEnter(pill)
 	end)
 end
 
+local resyncSeq = 0
+
 local function placeOverlay(b, pill)
 	if inCombat() then return end
 	if not (pill and pill:IsVisible()) or pill.dockHold then -- (#16) dockHold: the pill is under the window while its sheet rises
@@ -439,9 +441,6 @@ local function placeOverlay(b, pill)
 		return
 	end
 	local s = pe / ue
-	-- (2.9.1) from UIParent's corner, wherever a UI addon put it (KitMod.ScreenOrigin): from the screen's corner the overlay
-	-- lay beside the pill for those players and every click on Request fell on the pill ("One moment - click Request again")
-	local ox, oy = KitMod.ScreenOrigin()
 	local curStrata = b.GetFrameStrata and b:GetFrameStrata() or nil
 	local curLevel = b.GetFrameLevel and b:GetFrameLevel() or nil
 	local ps = pill.GetFrameStrata and pill:GetFrameStrata() or nil
@@ -454,10 +453,13 @@ local function placeOverlay(b, pill)
 	local animActive = (b == secure.request and now() < (N(ui.animUntil) or 0))
 	if b:IsShown() and b.pill == pill and not animActive and (not b.movedAt or now() - b.movedAt >= SETTLE)
 		and b._l == l and b._bt == bt and b._w == w and b._h == h and b._pe == pe and b._ue == ue
-		and b._ox == ox and b._oy == oy and b.strata == curStrata and b.level == curLevel
+		and b._resyncSeq == resyncSeq and b.strata == curStrata and b.level == curLevel
 		and b._ps == ps and b._pl == pl and b._ws == ws and b._wl == wl and b._mapShown == mapShown then
 		return
 	end
+	-- (2.9.1) from UIParent's corner, wherever a UI addon put it (KitMod.ScreenOrigin): from the screen's corner the overlay
+	-- lay beside the pill for those players and every click on Request fell on the pill ("One moment - click Request again")
+	local ox, oy = KitMod.ScreenOrigin()
 	local sig = overlaySig(l, bt, w, h, s, ox, oy)
 	-- (2.9.3) Read live strata/level of pill and its top-level ancestor (and of b itself, never trusting cached b.level/b.strata).
 	-- When the window or standalone card is already at FULLSCREEN_DIALOG (WorldMapFrame open, overOptions, overPaused) or higher,
@@ -481,7 +483,7 @@ local function placeOverlay(b, pill)
 		if curLevel ~= mapLevel then b:SetFrameLevel(mapLevel) end
 	end
 	b.level, b.strata = mapLevel, strata
-	b._l, b._bt, b._w, b._h, b._pe, b._ue, b._ox, b._oy = l, bt, w, h, pe, ue, ox, oy
+	b._l, b._bt, b._w, b._h, b._pe, b._ue, b._resyncSeq = l, bt, w, h, pe, ue, resyncSeq
 	b._ps, b._pl, b._ws, b._wl, b._mapShown = ps, pl, ws, wl, mapShown
 	if b.sig ~= sig then
 		b:SetScale(s)
@@ -1145,6 +1147,7 @@ end
 -- (2.9.3) If triggered during combat (e.g. EllesmereUI UIParent:SetScale), defer via W.AfterCombat so overlays re-align on combat end.
 local resyncPending = false
 local function resync()
+	resyncSeq = resyncSeq + 1
 	if inCombat() then
 		if not resyncPending and type(W.AfterCombat) == "function" then
 			resyncPending = true
