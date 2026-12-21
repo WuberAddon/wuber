@@ -405,6 +405,28 @@ end
 
 -- [reader:polestar] step 04c writes between these two lines and nowhere else
 do
+	local TRAVEL_KINDS = {
+		fly = true,
+		boat = true,
+		zeppelin = true,
+		airship = true,
+		tram = true,
+		portal = true,
+		hearth = true,
+		teleport = true,
+	}
+
+	local function rawField(tbl, key)
+		return tbl[key]
+	end
+
+	local function safeGet(tbl, key)
+		if type(tbl) ~= "table" then return nil end
+		local ok, v = pcall(rawField, tbl, key)
+		if not ok then return nil end
+		return plain(v)
+	end
+
 	local function polestarLoaded()
 		local f = (type(C_AddOns) == "table" and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
 		if type(f) ~= "function" then return false end
@@ -412,6 +434,252 @@ do
 		if not ok then return false end
 		if b ~= nil then return plain(a) == true and plain(b) == true end
 		return plain(a) == true
+	end
+
+	local function validNum(v)
+		v = plain(v)
+		if type(v) ~= "number" or v ~= v or v == math.huge or v == -math.huge then return nil end
+		return v
+	end
+
+	local function validMap(v)
+		local m = validNum(v)
+		if m and m > 0 and math.floor(m) == m then return m end
+		return nil
+	end
+
+	local function validUnit(v)
+		local n = validNum(v)
+		if n and n >= 0 and n <= 1 then return n end
+		return nil
+	end
+
+	local function normCoords(rawX, rawY)
+		local x, y = validNum(rawX), validNum(rawY)
+		if not (x and y) then return nil end
+		if x > 1 or y > 1 then
+			x, y = x / 100, y / 100
+		end
+		if x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+			return x, y
+		end
+		return nil
+	end
+
+	local function placeCoords(p)
+		if type(p) ~= "table" then return nil end
+		local m, x, y = validMap(p.mapID), validUnit(p.x), validUnit(p.y)
+		if m and x and y then return m, x, y end
+		if type(p.at) == "table" then
+			m, x, y = validMap(p.at[1]), validUnit(p.at[2]), validUnit(p.at[3])
+			if m and x and y then return m, x, y end
+		end
+		return nil
+	end
+
+	local function isUsablePlace(p)
+		if type(p) ~= "table" then return false end
+		if not placeCoords(p) then return false end
+		local ok, usable = pcall(W.PlaceUsable, p)
+		return ok and plain(usable) == true
+	end
+
+	local function vecXY(v)
+		v = plain(v)
+		if v == nil then return nil end
+		local tv = type(v)
+		if tv ~= "table" and tv ~= "userdata" then return nil end
+		local ok, a, b = pcall(function()
+			if type(v.GetXY) == "function" then return v:GetXY() end
+			return v.x, v.y
+		end)
+		if ok then
+			local x, y = validNum(a), validNum(b)
+			if x and y then return x, y end
+		end
+		return nil
+	end
+
+	local function worldToMap(P, c, wx, wy, mapID)
+		local compat = safeGet(P, "Compat")
+		local fn = safeGet(compat, "WorldToMap")
+		if type(fn) == "function" then
+			local ok, x, y = pcall(fn, c, wx, wy, mapID)
+			if ok then
+				x, y = validNum(x), validNum(y)
+				if x and y then
+					x, y = x / 100, y / 100
+					if x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+						return mapID, x, y
+					end
+				end
+			end
+			return nil
+		end
+		local cm = rawget(_G, "C_Map")
+		local createVec = rawget(_G, "CreateVector2D")
+		if type(cm) == "table" and type(cm.GetMapPosFromWorldPos) == "function" and type(createVec) == "function" then
+			local okv, vec = pcall(createVec, wx, wy)
+			if okv and vec ~= nil then
+				local ok, a, b = pcall(cm.GetMapPosFromWorldPos, c, vec, mapID)
+				if ok then
+					local px, py = vecXY(b)
+					local rm = validMap(a)
+					if not px then
+						px, py = vecXY(a)
+						rm = mapID
+					end
+					if px and py and px >= 0 and px <= 1 and py >= 0 and py <= 1 then
+						return rm or mapID, px, py
+					end
+				end
+			end
+		end
+		return nil
+	end
+
+	local function polestarZone(nav, toMap, c, wx, wy)
+		local travel = safeGet(nav, "travel")
+		local fn = safeGet(travel, "ZoneOf")
+		if type(fn) ~= "function" then return nil end
+		local ok, z = pcall(fn, toMap, c, wx, wy)
+		if not ok then return nil end
+		return validMap(z)
+	end
+
+	local function onlyTownOn(map)
+		local found
+		for _, p in ipairs(W.PLACES) do
+			if p.kind == "city" and p.mapID == map then
+				return isUsablePlace(p) and p or nil
+			end
+			if p.kind == "town" then
+				local pm = p.mapID or (p.at and p.at[1])
+				if pm == map and isUsablePlace(p) then
+					if found then return nil end
+					found = p
+				end
+			end
+		end
+		return found
+	end
+
+	local function nearestTownWorld(c, wx, wy)
+		local best, bestD2
+		for _, p in ipairs(W.PLACES) do
+			if (p.kind == "city" or p.kind == "town") and isUsablePlace(p) then
+				local ok, pc, px, py = pcall(W.PlaceWorld, p)
+				if ok then
+					pc, px, py = validNum(pc), validNum(px), validNum(py)
+					if pc ~= nil and px ~= nil and py ~= nil and pc == c then
+						local dx, dy = px - wx, py - wy
+						local d2 = dx * dx + dy * dy
+						if not bestD2 or d2 < bestD2 then
+							best, bestD2 = p, d2
+						end
+					end
+				end
+			end
+		end
+		return best
+	end
+
+	local function mapStopToPlace(finalMap, finalX, finalY, wc, wx, wy)
+		if finalMap and finalX and finalY then
+			local ok, p = pcall(W.PlaceAt, finalMap, finalX, finalY)
+			if ok and isUsablePlace(p) then return p end
+		end
+		local c, px, py = wc, wx, wy
+		if c == nil and finalMap and finalX and finalY then
+			local ok, sc, sx, sy = pcall(W.WorldPos, finalMap, finalX, finalY)
+			if ok then
+				c, px, py = validNum(sc), validNum(sx), validNum(sy)
+			end
+		end
+		if c ~= nil and px ~= nil and py ~= nil then
+			local p = nearestTownWorld(c, px, py)
+			if p then return p end
+		end
+		if finalMap then
+			return onlyTownOn(finalMap)
+		end
+		return nil
+	end
+
+	local function resolveRouteStop(P, nav, tMap)
+		local getRoute = safeGet(nav, "GetRoute")
+		if type(getRoute) ~= "function" then return nil end
+		local ok, legs = pcall(getRoute)
+		if not ok or type(legs) ~= "table" then return nil end
+		local okn, n = pcall(function() return #legs end)
+		if not okn or type(n) ~= "number" or n < 1 then return nil end
+		local last = safeGet(legs, n)
+		local to = safeGet(last, "to")
+		if type(to) ~= "table" then return nil end
+
+		local c = validNum(safeGet(to, "c"))
+		local wx = validNum(safeGet(to, "wx"))
+		local wy = validNum(safeGet(to, "wy"))
+		local hasWorld = c ~= nil and wx ~= nil and wy ~= nil
+		local toMap = validMap(safeGet(to, "map"))
+		local finalMap, finalX, finalY
+
+		if hasWorld then
+			local seen = {}
+			local cands = { toMap, polestarZone(nav, toMap, c, wx, wy), tMap }
+			for i = 1, 3 do
+				local cm = cands[i]
+				if cm and not seen[cm] then
+					seen[cm] = true
+					local rm, rx, ry = worldToMap(P, c, wx, wy, cm)
+					if rm and rx and ry then
+						finalMap, finalX, finalY = rm, rx, ry
+						break
+					end
+				end
+			end
+		end
+
+		if not finalMap and toMap then
+			local dx, dy = normCoords(safeGet(to, "x"), safeGet(to, "y"))
+			if dx and dy then
+				finalMap, finalX, finalY = toMap, dx, dy
+			else
+				finalMap = toMap
+			end
+		end
+
+		if not finalMap and not hasWorld then
+			return nil
+		end
+		return finalMap, finalX, finalY, hasWorld and c or nil, hasWorld and wx or nil, hasWorld and wy or nil
+	end
+
+	local function resolveWaypointStop(P)
+		local eng = safeGet(P, "Engine")
+		local getWp = safeGet(eng, "GetWaypoint")
+		if type(getWp) ~= "function" then return nil end
+		local ok, wp = pcall(getWp)
+		if not ok or type(wp) ~= "table" then return nil end
+		local m = validMap(safeGet(wp, "map"))
+		if not m then return nil end
+		local x, y = normCoords(safeGet(wp, "x"), safeGet(wp, "y"))
+		if not (x and y) then return nil end
+		return m, x, y
+	end
+
+	local function resolveTravelPlace(P, nav, t)
+		local tMap = validMap(safeGet(t, "map"))
+		local finalMap, finalX, finalY, c, wx, wy = resolveRouteStop(P, nav, tMap)
+		if finalMap or c ~= nil then
+			local p = mapStopToPlace(finalMap, finalX, finalY, c, wx, wy)
+			if p then return p end
+		end
+		local wpMap, wpX, wpY = resolveWaypointStop(P)
+		if wpMap and wpX and wpY then
+			return mapStopToPlace(wpMap, wpX, wpY)
+		end
+		return nil
 	end
 
 	W.Heading.Register({
@@ -430,7 +698,23 @@ do
 			if t == nil then return nil end
 			if type(t) ~= "table" then return t end
 			local kind = plain(t.kind)
-			local hasNext = type(t.next) == "table"
+			local hasNext = type(plain(t.next)) == "table"
+			local isTravel = hasNext or (type(kind) == "string" and TRAVEL_KINDS[kind] == true)
+			if isTravel then
+				local p = resolveTravelPlace(P, nav, t)
+				if p then
+					local pm, px, py = placeCoords(p)
+					if pm and px and py then
+						return {
+							map = pm,
+							x = px,
+							y = py,
+							handin = (kind == "turnin") or nil,
+							far = true,
+						}
+					end
+				end
+			end
 			if kind == "fly" and not hasNext then return nil end
 			return {
 				map = t.map,
