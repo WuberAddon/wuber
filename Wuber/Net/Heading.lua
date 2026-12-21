@@ -300,7 +300,8 @@ local function isWorthIt(group, placeName)
 	return savesTime(placeName)
 end
 
-function W.Heading.Targets()
+-- noPins: true leaves the player's own map pin out (2.9.5: the Next stop card, which comes by itself, never follows one)
+function W.Heading.Targets(noPins)
 	if W.InCombat() or W.InInstance() then return {} end
 	local pm, px, py = W.MyPosition()
 	pm, px, py = num(pm), num(px), num(py)
@@ -314,7 +315,7 @@ function W.Heading.Targets()
 
 	for _, id in ipairs(ORDERED_IDS) do
 		local entry = readers[id]
-		if entry then
+		if entry and not (noPins and id == "pin") then
 			local c = readReader(entry, t)
 			if c then
 				local place = c.place
@@ -367,8 +368,8 @@ function W.Heading.Targets()
 	return out
 end
 
-function W.Heading.Best(openDriverFor)
-	local list = W.Heading.Targets()
+function W.Heading.Best(openDriverFor, noPins)
+	local list = W.Heading.Targets(noPins)
 	if #list == 0 then return nil end
 
 	local t = now()

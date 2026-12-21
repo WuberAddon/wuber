@@ -45,7 +45,7 @@ L.STEPS = {
 		S("r_cancel", "Edge", "Cancel before accept", "Request, then Cancel at once (Anita closed or slow).", "cancel_early"),
 		S("r_busy", "Edge", "Book a busy driver -> queue", "Book the tester's team while a ride is under way.", real("busy_queue")),
 		S("r_combat", "Edge", "Request in combat", "Fight a mob, request; no whisper, request still goes.", "combat_request"),
-		S("r_mapctrl", "Edge", "Map: Ctrl-click a place", "Open the map, Ctrl-click a town.", "map_ctrl"),
+		S("r_mapctrl", "Edge", "Map: Ride here button", "Open the map, hover a town, click Ride here in the corner.", "map_button"),
 		S("r_mapbtn", "Edge", "Map: Ride here button", "Hover a town on the map, click 'Ride here'.", "map_button"),
 		S("r_hide", "Edge", "Hide a driver", "Card menu > Hide this driver (try a fake).", "hidden"),
 		S("r_fav", "Edge", "Favourite online toast", "Favourite Anita, she goes offline and on again.", "fav_toast"),

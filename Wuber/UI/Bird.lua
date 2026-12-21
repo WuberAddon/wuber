@@ -452,6 +452,7 @@ function Mod.Why()
 	if not W.db then return nil end
 	if W.db.birdTip == false then return W.L["Skip the bird: off. Turn Flight offers on in Settings, Riding."] end
 	local _, gate = UI.MayOpen("bird")
+	if gate == "quiet" then return W.L["Skip the bird: off. Only when I open it is on in Settings, Riding."] end -- a Chat line (/wuber why)
 	if gate == "combat" then return W.L["Skip the bird: not in combat."] end
 	if gate == "cinematic" then return W.L["Skip the bird: not during a cinematic."] end
 	if gate == "login" then return W.L["Skip the bird: shows a few seconds after login."] end
@@ -1619,7 +1620,7 @@ do
 			if not ns.loginAt or nowT < nextAllowedAt() then return false end
 		end
 		if not (type(W.Heading) == "table" and type(W.Heading.Best) == "function") then return false end
-		local entry = call(W.Heading.Best, openDriverFor)
+		local entry = call(W.Heading.Best, openDriverFor, true) -- (2.9.5) true: a pin the player put on the map is no ask for a ride
 		if type(entry) ~= "table" or not S(entry.place) then return false end
 		if not force and type(W.TravelSaved) == "function" then
 			local saved = N(call(W.TravelSaved, entry.place))

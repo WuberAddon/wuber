@@ -247,17 +247,25 @@ end)
 -- A far place in the player's own zone
 ---------------------------------------------------------------------------
 
-local function pinCard(x, y, dest, px, py, state)
+-- a guide's step (Polestar) at x, y in the player's own zone (2.9.5: the player's own pin brings no card, a guide's step does)
+local function stepCard(x, y, dest, px, py, state)
+	local target, changed
 	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, { spot = "Crossroads", faction = "Horde", screenW = 1365, screenH = 768 })
+	local r = T.rider(w, T.TESTCHAR, { spot = "Crossroads", faction = "Horde", screenW = 1365, screenH = 768, prepare = function(env)
+		local orig = env.C_AddOns.IsAddOnLoaded
+		local loaded = function(n) if n == "Polestar" then return true, true end return orig(n) end
+		env.C_AddOns.IsAddOnLoaded, env.IsAddOnLoaded = loaded, loaded
+		env.Polestar = { API = { version = 1 }, Nav = { API = { version = 1, minor = 1, Target = function() return target end } },
+			On = function(ev, fn) if ev == "STEP_CHANGED" then changed = fn end end }
+	end })
 	w:advance(15)
 	if r.W.UI.IsShown() then r.W.UI.Toggle(false) end
 	stand(r, 1413, px, py, "", "The Barrens")
 	w:advance(30)
 	openDriver(r, dest, state)
 	local saved = r.W.TravelSaved(dest)
-	r.env.C_Map.GetUserWaypoint = function() return { uiMapID = 1413, position = { x = x, y = y } } end
-	r:fire("USER_WAYPOINT_UPDATED")
+	target = { map = 1413, x = x, y = y, kind = "quest", next = {} }
+	changed()
 	w:advance(6)
 	local c = r.W.Mod("UI.Bird").NextStopCard()
 	local text = c and H.visible(c) and c.text.wuberText or nil
@@ -265,15 +273,15 @@ local function pinCard(x, y, dest, px, py, state)
 	return text, saved
 end
 
-test("offers_missing: a pin in the player's own zone gives the card when the summon saves two minutes, else nothing", function()
-	local text, saved = pinCard(0.490, 0.940, "Razorfen Downs", 0.517, 0.300)
+test("offers_missing: a guide's step in the player's own zone gives the card when the summon saves two minutes, else nothing", function()
+	local text, saved = stepCard(0.490, 0.940, "Razorfen Downs", 0.517, 0.300)
 	ok(saved and saved >= 120, "far: " .. tostring(saved))
 	eq(text, "Next stop Razorfen Downs? Mia · 50s · ~30s", "the far end of the Barrens")
-	eq(pinCard(0.490, 0.940, "Razorfen Downs", 0.517, 0.300, "closed"), nil, "a closed driver")
-	text, saved = pinCard(0.490, 0.940, "Razorfen Downs", 0.490, 0.850)
+	eq(stepCard(0.490, 0.940, "Razorfen Downs", 0.517, 0.300, "closed"), nil, "a closed driver")
+	text, saved = stepCard(0.490, 0.940, "Razorfen Downs", 0.490, 0.850)
 	ok(not saved or saved < 120, "near: " .. tostring(saved))
 	eq(text, nil, "a short walk")
-	eq((pinCard(0.490, 0.940, "Razorfen Downs", 0.495, 0.930)), nil, "already there")
+	eq((stepCard(0.490, 0.940, "Razorfen Downs", 0.495, 0.930)), nil, "already there")
 end)
 
 test("offers_missing: in the player's own zone a guide's far flag or seconds never stand in for time saved", function()

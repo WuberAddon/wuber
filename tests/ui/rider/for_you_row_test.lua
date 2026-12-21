@@ -210,6 +210,8 @@ test("ui.rider.for_you_row: switches and safety guards hide the Ride home next-s
 	local sw = W.UI.settings.controls.suggestions
 	ok(sw ~= nil, "Settings > Riding has suggestions switch")
 	eq(W.db.suggestions, true, "suggestions starts true")
+	r:scrollIntoView(sw)
+	w:advance(0.2)
 	r:clickOn(sw)
 	eq(W.db.suggestions, false, "clicking Suggestions switch turns it off")
 	W.UI.CloseSettings()
@@ -220,6 +222,8 @@ test("ui.rider.for_you_row: switches and safety guards hide the Ride home next-s
 
 	W.UI.OpenSettings("riding")
 	w:advance(1)
+	r:scrollIntoView(sw)
+	w:advance(0.2)
 	r:clickOn(sw)
 	eq(W.db.suggestions, true, "clicking Suggestions switch again turns it on")
 	W.UI.CloseSettings()

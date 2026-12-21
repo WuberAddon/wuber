@@ -46,6 +46,9 @@ local PROBES = {
 	-- (2.6.3 05a) "For you" suggestions on Ride home
 	{ key = "suggestions", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.suggestions ~= false end },
+	-- (2.9.5) "Only when I open it" (off by default)
+	{ key = "onlyWhenOpened", sec = "riding", adv = false, kind = "toggle",
+		get = function(W) return W.db.onlyWhenOpened == true end },
 	-- the "Next stop" card's own switch
 	{ key = "nextStop", sec = "riding", adv = false, kind = "toggle",
 		get = function(W) return W.db.nextStop ~= false end },
