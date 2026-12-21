@@ -249,7 +249,8 @@ function Mod.rankOnCard(card, d)
 	if n and title then
 		local label = W.L[title]
 		local text = label .. " · " .. n
-		local chipTone = topRank and "gold" or "muted"
+		local vigGold = d and d.vig == true and not d.creator
+		local chipTone = topRank and "gold" or (vigGold and "white" or "muted")
 		if not card.rankChip then
 			local chip = T.Badge(card.row, text, chipTone)
 			chip:EnableMouse(true)
