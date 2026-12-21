@@ -8,7 +8,7 @@
 --   turns the toast off. A saved version not heard again for 14 days is forgotten.
 -- API: W.ParseVersion, W.CompareVersions, W.HeardVersion, W.NewerVersion, W.UPDATE_URL, Mod.Why
 --   Why(): nil, or the line /wuber why prints while a known newer version's notice is held back; read-only.
--- Internals: U, parse, mine, saved, trust, agreed, prune, busy, noticeOn, tryNotice, schedule; for
+-- Internals: U, parse, parseCompare, splitChunks, comparePre, mine, saved, trust, agreed, prune, busy, noticeOn, tryNotice, schedule; for
 --   tests: Mod.count, Mod.shown, Mod.tryNotice, Mod.U
 -- Uses: (none)
 -- Later: UI.Toasts (UI.Toast), UI.Settings.Panel (UI.OpenHelp), Net.Rides (W.RideActive),
@@ -60,13 +60,72 @@ end
 
 function W.ParseVersion(v) return parse(v) end
 
--- -1, 0 or 1 (a older, the same, newer than b); nil when either isn't a version
+-- Parse "a.b.c" or "a.b.c-pre" (each numeric part 0..99) for W.CompareVersions.
+local function parseCompare(v)
+	v = W.Str(v)
+	if type(v) ~= "string" or #v > 32 then return nil end
+	local a, b, c, pre = v:match("^(%d%d?)%.(%d%d?)%.(%d%d?)%-(%a[%w%.]*)$")
+	if not a then
+		a, b, c = v:match("^(%d%d?)%.(%d%d?)%.(%d%d?)$")
+	elseif pre:find("..", 1, true) or pre:sub(-1) == "." then
+		return nil
+	end
+	if not a then return nil end
+	return tonumber(a) * 10000 + tonumber(b) * 100 + tonumber(c), pre
+end
+
+local function splitChunks(s)
+	local out = {}
+	local i, len = 1, #s
+	while i <= len do
+		local j = s:find("%d", i)
+		if j == i then
+			local _, e = s:find("^%d+", i)
+			out[#out + 1] = tonumber(s:sub(i, e))
+			i = e + 1
+		else
+			local e = j and (j - 1) or len
+			out[#out + 1] = s:sub(i, e)
+			i = e + 1
+		end
+	end
+	return out
+end
+
+local function comparePre(pa, pb)
+	if pa == pb then return 0 end
+	if pa == nil then return 1 end
+	if pb == nil then return -1 end
+	local aParts, bParts = {}, {}
+	for part in (pa .. "."):gmatch("([^.]*)%.") do aParts[#aParts + 1] = part end
+	for part in (pb .. "."):gmatch("([^.]*)%.") do bParts[#bParts + 1] = part end
+	for i = 1, math.max(#aParts, #bParts) do
+		local sa, sb = aParts[i], bParts[i]
+		if sa == nil then return -1 end
+		if sb == nil then return 1 end
+		local ca, cb = splitChunks(sa), splitChunks(sb)
+		for j = 1, math.max(#ca, #cb) do
+			local xa, xb = ca[j], cb[j]
+			if xa == nil then return -1 end
+			if xb == nil then return 1 end
+			if type(xa) == type(xb) then
+				if xa ~= xb then return xa > xb and 1 or -1 end
+			else
+				return type(xa) == "string" and 1 or -1
+			end
+		end
+	end
+	return 0
+end
+
+-- -1, 0 or 1 (a older, the same, newer than b); nil when either isn't a version.
+-- Handles optional prerelease suffixes ("2.9.10" > "2.9.10-rc10" > "2.9.10-rc2" > "2.9.10-rc1" > "2.9.9").
 function W.CompareVersions(a, b)
-	local _, x = parse(a)
-	local _, y = parse(b)
+	local x, pa = parseCompare(a)
+	local y, pb = parseCompare(b)
 	if not (x and y) then return nil end
-	if x == y then return 0 end
-	return x > y and 1 or -1
+	if x ~= y then return x > y and 1 or -1 end
+	return comparePre(pa, pb)
 end
 
 -- this copy's version as a number (nil: W.VERSION isn't one, and nothing here runs)

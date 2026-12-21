@@ -179,16 +179,8 @@ end
 
 -- "2.3.0" >= "2.2.1"
 local function verAtLeast(v, want)
-	v = S(v)
-	if not v then return false end
-	local a, b = {}, {}
-	for n in v:gmatch("%d+") do a[#a + 1] = tonumber(n) end
-	for n in want:gmatch("%d+") do b[#b + 1] = tonumber(n) end
-	for i = 1, math.max(#a, #b) do
-		local x, y = a[i] or 0, b[i] or 0
-		if x ~= y then return x > y end
-	end
-	return true
+	if type(W.VerAtLeast) ~= "function" then error("UI.Rider.Ride: W.VerAtLeast missing") end
+	return W.VerAtLeast(v, want)
 end
 Mod.verAtLeast = verAtLeast
 

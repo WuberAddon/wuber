@@ -197,6 +197,14 @@ local langBtn, langShownBtn -- (job 4536) the language test items
 local langTestOn, langShown -- defined below; refresh() uses them
 local toggleNote -- the Steps button's action (set where the note is built)
 
+local function versionMatches(have, want)
+	if have == want then return true end
+	if have:sub(1, #want) ~= want then return false end
+	local nextChar = have:sub(#want + 1, #want + 1)
+	if want:match("^%d+%.%d+%.%d+$") then return nextChar == "-" end
+	return nextChar == "." or nextChar == "-"
+end
+
 local function refresh()
 	if trailBtn then trailBtn:SetText(trailOn() and "Trail: ON" or "Trail: off") end
 	if taintBtn then taintBtn:SetText(taintOn() and "Taint log: ON" or "Taint log: off") end
@@ -211,7 +219,7 @@ local function refresh()
 		local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
 		local okV, have = pcall(function() return meta and meta("Wuber", "Version") end)
 		have = okV and type(have) == "string" and have or nil
-		if type(want) == "string" and have and have:sub(1, #want) ~= want then
+		if type(want) == "string" and have and not versionMatches(have, want) then
 			line = line .. "\n|cffff6666These steps are for Wuber " .. want .. ". This game has " .. have .. ".|r Tell Claude to install " .. want .. " first."
 		end
 		taintLine:SetText(line)
