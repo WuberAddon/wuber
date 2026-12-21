@@ -517,6 +517,15 @@ end
 -- still (optional): for news, a function asked when a held note's turn comes; false drops it (the driver has gone offline since).
 -- button (optional): { label, tip, fn }, a button at the toast's right (see showAction).
 local BACKGROUND = { fav = true, favonline = true, watch = true, update = true, ask = true, advert = true, shards = true, offer = true, news = true }
+-- (2.9.5) with "Only when I open it" on, a note that offers something is not shown: a favourite online, riders looking for a driver, a
+-- group that needs a clicker. Kept: a place the player asked to be told about ("watch"), a newer Wuber ("update"), and everything while
+-- the player is open as a driver (their shift needs it).
+local UNASKED = { favonline = true, fav = true, ask = true, offer = true, news = true }
+local function unasked(kind)
+	if not (UNASKED[kind or ""] and UI.OnlyWhenOpened()) then return false end
+	local DR = W.Drive
+	return not (type(DR) == "table" and type(DR.IsOpen) == "function" and W.Plain(Try(DR, "IsOpen")) == true)
+end
 function UI.ToastIsNews(kind) return BACKGROUND[kind or ""] == true end
 -- whether a toast that is not news is up (the ride, a rider asking, the answer to a click): news waits for it to go
 function UI.ToastMatters()
@@ -540,7 +549,7 @@ local function freshNews()
 		local keep = HOLD.keep[h.kind]
 		-- (written before "hide names" was switched on for a stream: it has a real name in it)
 		local named = not h.stream and W.StreamOn()
-		if not named and (not keep or t - h.at < keep) and (type(h.still) ~= "function" or h.still() ~= false) then fresh[#fresh + 1] = h end
+		if not named and not unasked(h.kind) and (not keep or t - h.at < keep) and (type(h.still) ~= "function" or h.still() ~= false) then fresh[#fresh + 1] = h end
 	end
 	while #fresh > HOLD.most do table.remove(fresh, 1) end
 	held = fresh
@@ -631,6 +640,7 @@ function UI.Toast(text, kind, onClick, direct, button, still)
 	text = S(text)
 	if not text then return nil end
 	local what = (BACKGROUND[kind or ""] and not direct) and "toast" or "toastnow"
+	if what == "toast" and unasked(kind) then return nil end
 	if UI.MayOpen(what) then return showToast(text, kind, onClick, button, what == "toast") end
 	if what == "toast" then
 		if kind ~= "update" then holdNews({ text = text, kind = kind, onClick = onClick, button = button, still = still, at = now() }) end

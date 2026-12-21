@@ -321,7 +321,7 @@ test("ui.bird.next_stop: two different far targets within 5 min give one card; s
 	T.clean(w)
 end)
 
-test("ui.bird.next_stop: since nil gives no card (chip still there); a pin set while the window was open comes when it closes; a 20-min-old pin gives no card", function()
+test("ui.bird.next_stop: since nil gives no card (chip still there); a pin set while the window was open brings no card when it closes; nor does a 20-min-old pin", function()
 	-- since nil (target already there at login): no card, chip still in ForYou
 	local w, r, W, Bd = setupPolestar({
 		initialTarget = { map = 1446, x = 0.515, y = 0.285, next = {} },
@@ -336,7 +336,7 @@ test("ui.bird.next_stop: since nil gives no card (chip still there); a pin set w
 	ok(not (Bd.NextStopCard() and H.visible(Bd.NextStopCard())), "no card shown for since nil")
 	T.clean(w)
 
-	-- a pin set while the window is open: its card comes when the window closes, also 16 seconds later
+	-- a pin set while the window is open: no card then, and none when the window closes (2.9.5)
 	local w2, r2, W2, Bd2 = setupPolestar()
 	-- Open window first so the pin signal does not show the card immediately
 	W2.UI.Toggle(true)
@@ -350,7 +350,7 @@ test("ui.bird.next_stop: since nil gives no card (chip still there); a pin set w
 	ok(not (Bd2.NextStopCard() and H.visible(Bd2.NextStopCard())), "never over the open window")
 	W2.UI.Toggle(false)
 	w2:advance(6)
-	ok(Bd2.NextStopCard() and H.visible(Bd2.NextStopCard()), "the pin's card comes once the window is closed")
+	ok(not (Bd2.NextStopCard() and H.visible(Bd2.NextStopCard())), "no card for the player's own pin")
 	T.clean(w2)
 
 	-- a pin set 20 minutes ago is no next stop any more: a driver who opens there then brings no card
@@ -1126,7 +1126,7 @@ test("ui.bird.next_stop: Polestar public final stop and unresolved boat/zeppelin
 	T.clean(w2)
 end)
 
-test("ui.bird.next_stop: SPF Journey and map pin also trigger the Next Stop pop-up", function()
+test("ui.bird.next_stop: an SPF Journey brings the card; a map pin the player placed never does (2.9.5)", function()
 	-- SPF Journey
 	local spfCb
 	local spfJourney = nil
@@ -1166,7 +1166,15 @@ test("ui.bird.next_stop: SPF Journey and map pin also trigger the Next Stop pop-
 	if r2.W.UI.IsShown() then r2.W.UI.Toggle(false) end
 	r2:setUserWaypoint(1434, 0.270, 0.770)
 	w2:advance(3)
-	eq(cardUp(r2.W.Mod("UI.Bird")), true, "fresh map pin shows Next Stop card")
+	eq(cardUp(r2.W.Mod("UI.Bird")), false, "a fresh map pin brings no card")
+	w2:advance(400)
+	addOpenDriver(r2, "bob runner", "Bob Runner", "Booty Bay", 5000)
+	r2.W.Fire("DRIVERS")
+	w2:advance(6)
+	eq(cardUp(r2.W.Mod("UI.Bird")), false, "nor does a driver who opens there later")
+	local e = r2.W.Heading.Best()
+	ok(e and e.place == "Booty Bay" and e.source == "pin", "control: the pin is read, the card just does not follow it")
+	eq(r2.W.Heading.Best(nil, true), nil, "without pins there is nowhere to go")
 	T.clean(w2)
 end)
 

@@ -1955,7 +1955,7 @@ L["no drivers yet"] = "pas encore de chauffeur"
 L["%d driver"] = "%d chauffeur"
 L["%d drivers"] = "%d chauffeurs"
 L["from %s"] = "à partir de %s"
-L["Opens Wuber on %s: its drivers, cheapest first. Ctrl-click a place on the map does the same."] = "Ouvre Wuber sur %s : ses chauffeurs, les moins chers d'abord. Ctrl-clic sur un lieu de la carte fait pareil."
+L["Opens Wuber on %s: its drivers, cheapest first."] = "Ouvre Wuber sur %s : ses chauffeurs, les moins chers d'abord."
 L["Wuber only"] = "Wuber seulement"
 L["Dims the rest of the map so Wuber's pins stand out."] = "Assombrit le reste de la carte pour faire ressortir les épingles de Wuber."
 L["Ride here: %s"] = "Course ici : %s"
@@ -4656,7 +4656,7 @@ L["They want a summon too: puts them in your queue."] = "Veut aussi une invocati
 -- UI/Settings/Rows.lua (the "Next stop" card's own switch)
 L["Next stop rides"] = "Courses vers la prochaine étape"
 L["Offer a ride when your next quest step is near an open driver."] = "Propose une course quand votre prochaine étape de quête est proche d'un chauffeur ouvert."
-L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom) or map pin. It only shows when a summon saves you travel time."] = "Suit votre flèche de quête (Polestar, Shortest Path Forever, RestedXP, TomTom) ou votre repère sur la carte. Ne s'affiche que si une invocation vous fait gagner du temps de trajet."
+L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom). It only shows when a summon saves you travel time."] = "Suit votre flèche de quête (Polestar, Shortest Path Forever, RestedXP, TomTom). Ne s'affiche que si une invocation vous fait gagner du temps de trajet."
 L["next stop quest guide arrow waypoint map pin card offer"] = "prochaine étape quête guide flèche repère carte offre next stop"
 
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
@@ -5111,6 +5111,11 @@ L["Puts a raid marker on the rider when your summon starts."] = "Place un marque
 L["On: when your summon starts on a rider, puts a free raid marker on them (prefers Star through Square, and only uses Cross or Skull if those are taken). If all 8 markers are used, moves the oldest finished Wuber marker. Keeps the marker after arrival, and clears only Wuber's own marker when the ride ends, the rider leaves the group, or you stop or pause driving. Never replaces or clears markers set by the group, and never runs in combat, dungeons, raids, battlegrounds, arenas, or instance groups. In a raid you need leader or assistant; in a party anyone can mark. Off: never sets raid markers."] = "Activé : lorsque votre invocation commence sur un passager, place un marqueur de raid libre (préfère Étoile à Carré et n'utilise Croix ou Crâne que si les autres sont pris). Si les 8 marqueurs sont utilisés, déplace le plus ancien marqueur Wuber terminé. Garde le marqueur après l'arrivée et retire uniquement le marqueur posé par Wuber quand la course se termine, quand le passager quitte le groupe ou quand vous arrêtez ou mettez en pause le service. Ne remplace ni ne retire jamais les marqueurs posés par le groupe, et ne s'exécute jamais en combat, donjon, raid, champ de bataille, arène ou groupe d'instance. En raid, il faut être chef ou assistant ; en groupe, tout le monde peut marquer. Désactivé : ne place jamais de marqueur de raid."
 L["mark marker raid target icon star circle diamond triangle moon square cross skull summon"] = "marquer marqueur cible raid icône étoile rond losange triangle lune carré croix crâne invocation"
 
+L["Only when I open it"] = "Seulement quand je l'ouvre"
+L["Wuber stays quiet until you open it."] = "Wuber reste discret tant que vous ne l'ouvrez pas."
+L["On: no offers, news cards or notes come up by themselves. Your rides, places you asked to be told about, your open driver shift and new versions still show."] = "Activé : aucune offre, nouveauté ou note n'apparaît d'elle-même. Vos courses, les lieux que vous suivez, votre service de chauffeur en cours et les nouvelles versions s'affichent toujours."
+L["quiet silent popups pop-ups spam ads nagging annoying mute turn off"] = "silencieux calme fenêtres popups spam pub agaçant muet désactiver"
+L["Skip the bird: off. Only when I open it is on in Settings, Riding."] = "Éviter l'oiseau : désactivé. « Seulement quand je l'ouvre » est activé dans Paramètres, Course."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper est installé, mais n'a pas encore de liste de chauffeurs pour ce personnage."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Ouvrez-le depuis son icône près de l'horloge, cochez ce personnage, puis tapez /reload."

@@ -683,6 +683,9 @@ local GATE = {
 	loginAt = nil,
 	-- what asks the quiet rules too (W.QuietWhy: a loading screen, a dungeon, away): news and celebrations
 	calm = { toast = true, milestone = true, rank = true, getHelper = true, mageTip = true, wuberHour = true }, -- (2.7.7) the Mage tip (UI.Bird) is gentle: never on a loading screen, in a dungeon or away
+	-- (2.9.5) what "Only when I open it" keeps away: offers, news and adverts for Wuber's own features. Never a ride, a payment, the
+	-- crew, a question Wuber needs answered, or a card inside the window the player opened
+	offers = { bird = true, inflight = true, news = true, weekly = true, wuberHour = true, helperNudge = true, getHelper = true, mageTip = true, eatsOffer = true },
 	lets = {}, -- lets[name][what] = true: what does not wait for name although name stands before it (it never covers what)
 	cinematicAt = nil, -- set by CINEMATIC_START, cleared by CINEMATIC_STOP (a stop that never came ends by itself; a movie is read from MovieFrame)
 	CINEMATIC_MAX = 600,
@@ -748,10 +751,14 @@ end
 
 function UI.InCinematic() return inCinematic() end
 
--- UI.MayOpen(what) -> true | false, reason, who. reason: "combat" | "cinematic" | "loading" | "instance" | "away" | "login" | "map" | "other" (who: the thing it waits for).
+-- (2.9.5) UI.OnlyWhenOpened() -> true while the player's "Only when I open it" switch is on
+function UI.OnlyWhenOpened() return type(W.db) == "table" and W.db.onlyWhenOpened == true end
+
+-- UI.MayOpen(what) -> true | false, reason, who. reason: "quiet" (Only when I open it) | "combat" | "cinematic" | "loading" | "instance" | "away" | "login" | "map" | "other" (who: the thing it waits for).
 -- Read only: it asks, it never shows or hides anything, so it is safe in a fight and around secure frames.
 function UI.MayOpen(what)
 	local skip = GATE.skip[what] or {}
+	if GATE.offers[what] and UI.OnlyWhenOpened() then return false, "quiet" end
 	-- (2.8.2) the first-session cards (the first-open guide, the front-door card) lie over the window's lower half: they
 	-- wait while a Wuber Eats offer or order is live (its Order, Accept and status are there; 45 s to answer)
 	if (what == "coach" or what == "frontDoor") and UI.EatsLive() then return false, "other", "eats" end

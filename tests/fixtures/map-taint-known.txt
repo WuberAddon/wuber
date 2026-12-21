@@ -7,6 +7,4 @@
 # WUBER_MAPTAINT_LOG=<file> on a test run writes every case seen.
 click | UI/Map/Map.lua | b:SetScript("OnClick", function()
 click | UI/Map/Map.lua | b:SetScript("OnClick", function(self)
-click | UI/Map/Map.lua | pcall(sc.HookScript, sc, "OnMouseDown", function(...) W.Safe("map click", MouseDown, ...) end)
-click | UI/Map/Map.lua | pcall(sc.HookScript, sc, "OnMouseUp", function(...) W.Safe("map click", MouseUp, ...) end)
 click | UI/Map/Pins.lua | pin:SetScript("OnClick", function(self)

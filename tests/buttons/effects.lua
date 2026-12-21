@@ -896,6 +896,7 @@ E.settings = {
 	{ key = "weeklyRecap", label = "Weekly recap", sec = "riding", adv = false, probe = "b2" },
 	{ key = "newsCard", label = "Update card", sec = "riding", adv = false, probe = "b2" },
 	{ key = "suggestions", label = "Suggestions", sec = "riding", adv = false, probe = "b2" },
+	{ key = "onlyWhenOpened", label = "Only when I open it", sec = "riding", adv = false, probe = "b2" }, -- (2.9.5) off by default
 	{ key = "nextStop", label = "Next stop rides", sec = "riding", adv = false, probe = "b2" },
 	{ key = "listButtons", label = "Sort and Open now buttons", sec = "riding", adv = false, probe = "b2" },
 	{ key = "coach", label = "Login tips", sec = "riding", adv = false, probe = "b20",

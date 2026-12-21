@@ -14,6 +14,7 @@ local META = {
 		{ key = "eatsMark", label = "Show when Mages are delivering", sec = "riding", adv = false }, -- (2.7.7) on by default
 		{ key = "favOnline", label = "Favourite drivers online", sec = "riding", adv = false }, -- (2.6.0) on by default
 		{ key = "suggestions", label = "Suggestions", sec = "riding", adv = false }, -- (2.6.3 05a) on by default
+		{ key = "onlyWhenOpened", label = "Only when I open it", sec = "riding", adv = false }, -- (2.9.5) off by default
 		{ key = "nextStop", label = "Next stop rides", sec = "riding", adv = false }, -- the "Next stop" card, on by default
 		{ key = "flightMapCard", label = "Flight map card", sec = "riding", adv = false }, -- (2.7.0) on by default
 		{ key = "stowOff", label = "Stowaways", sec = "riding", adv = false }, -- (2.7.0) on by default
@@ -766,6 +767,29 @@ test("probes2 b20 Settings Riding: nextStop (Next stop rides) is on by default a
 	w:advance(0.5)
 	eq(ctl.on, true, "nextStop toggled back on")
 	eq(W.db.nextStop, true, "a second click turned it on")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+-- 5f. (2.9.5) Riding (Simple): onlyWhenOpened ("Only when I open it", off by default)
+test("probes2 b20 Settings Riding: onlyWhenOpened (Only when I open it) is off by default and a click turns it on and off", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	W.db.coach = true
+	local st = openSection(ctx, "riding", false)
+	local ctl = st.controls.onlyWhenOpened
+	ok(ctl ~= nil, "Only when I open it: its switch")
+	if not ctl then return end
+	c:scrollIntoView(ctl)
+	w:advance(0.2)
+	assertTopmost(c, ctl, "Only when I open it switch")
+	eq(ctl.on, false, "starts off")
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(ctl.on, true, "on after a click")
+	eq(W.db.onlyWhenOpened, true, "saved")
+	c:clickOn(ctl)
+	w:advance(0.5)
+	eq(W.db.onlyWhenOpened, false, "a second click turned it off")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

@@ -642,6 +642,7 @@ drawn	One summon at no charge, up to %s, until %s.
 drawn	One summon at no charge, up to %s.
 drawn	Only in Wuber
 drawn	Only the player you just whispered from "Heard in chat", once, for 5 minutes.
+drawn	Only when I open it
 drawn	Only you and your own windows see notes. Never the rider.
 drawn	Oops, false lead
 drawn	Open
@@ -1073,6 +1074,7 @@ drawn	Wuber network
 drawn	Wuber now asks your guild and group, in hidden messages, which drivers they know. Settings, Riding, "Share drivers with my guild and group" turns it off.
 drawn	Wuber only says yes when it has heard proof.
 drawn	Wuber picks the best open driver.
+drawn	Wuber stays quiet until you open it.
 drawn	Wuber summons to %s
 drawn	Wuber users only
 drawn	Wuber whispers it to your rider without your click, 25 seconds after they land, once per ride.

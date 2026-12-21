@@ -243,7 +243,7 @@ local function decide()
 	local d = db()
 	local v = Mod.Version()
 	if type(d) ~= "table" or not v then return nil end
-	if d.newsCard == false then -- (2.8.0) Settings, Riding, "Update card" off: no card, the version counts as seen
+	if d.newsCard == false or d.onlyWhenOpened == true then -- (2.8.0) Settings, Riding, "Update card" off (or, 2.9.5, "Only when I open it" on): no card, the version counts as seen
 		d.newsSeen = v
 		return nil
 	end
@@ -613,7 +613,7 @@ local function try()
 	st.waiting = false
 	if not st.pending then return end
 	local d = db()
-	if type(d) == "table" and d.newsCard == false then
+	if type(d) == "table" and (d.newsCard == false or d.onlyWhenOpened == true) then
 		d.newsSeen, st.pending = st.pending, nil
 		return
 	end

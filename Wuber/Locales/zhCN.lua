@@ -1955,7 +1955,7 @@ L["no drivers yet"] = "暂无司机"
 L["%d driver"] = "%d位司机"
 L["%d drivers"] = "%d位司机"
 L["from %s"] = "%s起"
-L["Opens Wuber on %s: its drivers, cheapest first. Ctrl-click a place on the map does the same."] = "在Wuber中打开%s：其司机按价格从低到高排列。按住Ctrl点击地图上的地点效果相同。"
+L["Opens Wuber on %s: its drivers, cheapest first."] = "在Wuber中打开%s：其司机按价格从低到高排列。"
 L["Wuber only"] = "仅Wuber"
 L["Dims the rest of the map so Wuber's pins stand out."] = "压暗地图的其余部分，让Wuber的标记更醒目。"
 L["Ride here: %s"] = "乘车到这里：%s"
@@ -4656,7 +4656,7 @@ L["They want a summon too: puts them in your queue."] = "他们也想被召唤�
 -- UI/Settings/Rows.lua (the "Next stop" card's own switch)
 L["Next stop rides"] = "下一站行程"
 L["Offer a ride when your next quest step is near an open driver."] = "当你的下一个任务步骤靠近开放司机时，为你提供行程。"
-L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom) or map pin. It only shows when a summon saves you travel time."] = "跟随你的任务箭头（Polestar、Shortest Path Forever、RestedXP、TomTom）或地图标记。仅在召唤能为你节省路上时间时显示。"
+L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom). It only shows when a summon saves you travel time."] = "跟随你的任务箭头（Polestar、Shortest Path Forever、RestedXP、TomTom）。仅在召唤能为你节省路上时间时显示。"
 L["next stop quest guide arrow waypoint map pin card offer"] = "下一站 任务 指南 箭头 路径 地图 标记 卡片 推荐 next stop"
 
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
@@ -5111,6 +5111,11 @@ L["Puts a raid marker on the rider when your summon starts."] = "开始召唤时
 L["On: when your summon starts on a rider, puts a free raid marker on them (prefers Star through Square, and only uses Cross or Skull if those are taken). If all 8 markers are used, moves the oldest finished Wuber marker. Keeps the marker after arrival, and clears only Wuber's own marker when the ride ends, the rider leaves the group, or you stop or pause driving. Never replaces or clears markers set by the group, and never runs in combat, dungeons, raids, battlegrounds, arenas, or instance groups. In a raid you need leader or assistant; in a party anyone can mark. Off: never sets raid markers."] = "开启：开始召唤乘客时，为其添加空闲的团队标记（优先使用星星到方块，仅在这些被占用时才使用十字或骷髅）。若 8 个标记都已被占用，则移动最早完成的 Wuber 标记。乘客抵达后保留标记，仅在行程结束、乘客离队或你停止或暂停接单时清除 Wuber 自己设置的标记。绝不替换或清除队伍已有的标记，且绝不在战斗中、地下城、团队副本、战场、竞技场或副本队伍中运行。在团队中需要团长或助理权限；在小队中任何人都可以标记。关闭：从不设置团队标记。"
 L["mark marker raid target icon star circle diamond triangle moon square cross skull summon"] = "标记 团队标记 目标 图标 星星 大饼 菱形 三角 月亮 方块 十字 骷髅 召唤"
 
+L["Only when I open it"] = "仅在我打开时"
+L["Wuber stays quiet until you open it."] = "在你打开之前，Wuber保持安静。"
+L["On: no offers, news cards or notes come up by themselves. Your rides, places you asked to be told about, your open driver shift and new versions still show."] = "开启：优惠、新闻卡片和提示不会自动弹出。你的行程、你要求提醒的地点、你正在进行的司机班次和新版本仍会显示。"
+L["quiet silent popups pop-ups spam ads nagging annoying mute turn off"] = "安静 静音 弹窗 垃圾信息 广告 烦人 关闭"
+L["Skip the bird: off. Only when I open it is on in Settings, Riding."] = "不用坐鸟：已关闭。设置的乘车中已开启“仅在我打开时”。"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "请通过时钟旁的图标打开它，勾选此角色，然后输入 /reload。"

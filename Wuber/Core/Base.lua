@@ -866,6 +866,7 @@ W.DEFAULTS = {
 	mageTip = true,         -- (2.7.7) "Mage tip" (UI.Bird, under Wuber Eats in Settings): the card that tells a Mage they can deliver with Wuber Eats
 	helperCardLaterAt = nil, -- "Get Wuber Helper" card (UI.Bird): time() when "Not now" was clicked (3 days)
 	helperCardOff = false,  -- "Get Wuber Helper" card (UI.Bird): true once "Don't show again" was clicked
+	onlyWhenOpened = false, -- (2.9.5) "Only when I open it": no offer, tip or news card comes up by itself (UI.MayOpen, UI.Toast)
 	nextStop = true,        -- "Next stop rides" (UI.Bird): the self-appearing "Next stop" card; its own switch, not under Suggestions or Flight offers
 	askRemoved = true,      -- "Ask to keep a note when I am removed after a summon" (Warlocks only; a later step)
 	streamMark = false,     -- (2.7.2) "Streaming: login cover marker": a tiny block drawn while in the world, for the Streamer Kit's login cover (UI.StreamMark); off by default

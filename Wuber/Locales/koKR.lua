@@ -1955,7 +1955,7 @@ L["no drivers yet"] = "아직 기사 없음"
 L["%d driver"] = "기사 %d명"
 L["%d drivers"] = "기사 %d명"
 L["from %s"] = "%s부터"
-L["Opens Wuber on %s: its drivers, cheapest first. Ctrl-click a place on the map does the same."] = "%s에서 Wuber를 엽니다: 가장 저렴한 순서로 기사를 보여 줍니다. 지도에서 장소를 Ctrl+클릭해도 같습니다."
+L["Opens Wuber on %s: its drivers, cheapest first."] = "%s에서 Wuber를 엽니다: 가장 저렴한 순서로 기사를 보여 줍니다."
 L["Wuber only"] = "Wuber만"
 L["Dims the rest of the map so Wuber's pins stand out."] = "지도의 나머지를 어둡게 해서 Wuber 핀이 돋보이게 합니다."
 L["Ride here: %s"] = "여기로 탑승: %s"
@@ -4656,7 +4656,7 @@ L["They want a summon too: puts them in your queue."] = "이 플레이어도 소
 -- UI/Settings/Rows.lua (the "Next stop" card's own switch)
 L["Next stop rides"] = "다음 목적지 탑승"
 L["Offer a ride when your next quest step is near an open driver."] = "다음 퀘스트 단계가 예약 가능한 기사와 가까우면 탑승을 제안합니다."
-L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom) or map pin. It only shows when a summon saves you travel time."] = "퀘스트 화살표(Polestar, Shortest Path Forever, RestedXP, TomTom)나 지도 핀을 따릅니다. 소환으로 이동 시간을 아낄 수 있을 때만 표시됩니다."
+L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom). It only shows when a summon saves you travel time."] = "퀘스트 화살표(Polestar, Shortest Path Forever, RestedXP, TomTom)를 따릅니다. 소환으로 이동 시간을 아낄 수 있을 때만 표시됩니다."
 L["next stop quest guide arrow waypoint map pin card offer"] = "다음 목적지 퀘스트 가이드 화살표 웨이포인트 지도 핀 카드 제안 next stop"
 
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
@@ -5111,6 +5111,11 @@ L["Puts a raid marker on the rider when your summon starts."] = "소환이 시�
 L["On: when your summon starts on a rider, puts a free raid marker on them (prefers Star through Square, and only uses Cross or Skull if those are taken). If all 8 markers are used, moves the oldest finished Wuber marker. Keeps the marker after arrival, and clears only Wuber's own marker when the ride ends, the rider leaves the group, or you stop or pause driving. Never replaces or clears markers set by the group, and never runs in combat, dungeons, raids, battlegrounds, arenas, or instance groups. In a raid you need leader or assistant; in a party anyone can mark. Off: never sets raid markers."] = "켜짐: 탑승객을 소환하기 시작하면 빈 공격대 징표를 붙입니다(별부터 네모까지 우선 사용하며, 모두 사용 중일 때만 가위표와 해골을 사용). 8개 징표가 모두 사용 중이면 완료된 가장 오래된 Wuber 징표를 옮깁니다. 도착 후에도 징표를 유지하며, 탑승이 끝나거나 탑승객이 그룹을 떠나거나 운행을 중지/일시정지할 때 Wuber가 붙인 징표만 지웁니다. 그룹이 붙인 징표는 절대 바꾸거나 지우지 않으며, 전투, 던전, 공격대 인스턴스, 전장, 투기장, 인스턴스 파티에서는 작동하지 않습니다. 공격대에서는 공대장 또는 부공대장 권한이 필요하며, 파티에서는 누구나 표시할 수 있습니다. 꺼짐: 공격대 징표를 붙이지 않습니다."
 L["mark marker raid target icon star circle diamond triangle moon square cross skull summon"] = "징표 표시 공격대 대상 아이콘 별 동그라미 다이아몬드 역삼각형 달 네모 가위표 엑스 해골 소환"
 
+L["Only when I open it"] = "내가 열 때만"
+L["Wuber stays quiet until you open it."] = "직접 열기 전까지 Wuber가 조용히 있습니다."
+L["On: no offers, news cards or notes come up by themselves. Your rides, places you asked to be told about, your open driver shift and new versions still show."] = "켜짐: 제안, 소식 카드, 알림이 저절로 뜨지 않습니다. 이용 중인 탑승, 알림을 요청한 장소, 진행 중인 기사 근무, 새 버전은 계속 표시됩니다."
+L["quiet silent popups pop-ups spam ads nagging annoying mute turn off"] = "조용 무음 팝업 스팸 광고 귀찮음 음소거 끄기"
+L["Skip the bird: off. Only when I open it is on in Settings, Riding."] = "비행 건너뛰기: 꺼짐. 설정의 탑승에서 '내가 열 때만'이 켜져 있습니다."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."

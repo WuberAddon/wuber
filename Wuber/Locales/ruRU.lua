@@ -1958,7 +1958,7 @@ L["no drivers yet"] = "водителей пока нет"
 L["%d driver"] = "%d водитель"
 L["%d drivers"] = "%d водителей"
 L["from %s"] = "от %s"
-L["Opens Wuber on %s: its drivers, cheapest first. Ctrl-click a place on the map does the same."] = "Открывает Wuber на %s: водители, сначала самые дешёвые. Ctrl + щелчок по месту на карте делает то же."
+L["Opens Wuber on %s: its drivers, cheapest first."] = "Открывает Wuber на %s: водители, сначала самые дешёвые."
 L["Wuber only"] = "Только Wuber"
 L["Dims the rest of the map so Wuber's pins stand out."] = "Затемняет остальную карту, чтобы метки Wuber выделялись."
 L["Ride here: %s"] = "Поездка сюда: %s"
@@ -4756,7 +4756,7 @@ L["They want a summon too: puts them in your queue."] = "Тоже хочет п�
 -- UI/Settings/Rows.lua (the "Next stop" card's own switch)
 L["Next stop rides"] = "Поездки к следующей цели"
 L["Offer a ride when your next quest step is near an open driver."] = "Предлагает поездку, когда следующий шаг задания рядом со свободным водителем."
-L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom) or map pin. It only shows when a summon saves you travel time."] = "Следует за стрелкой заданий (Polestar, Shortest Path Forever, RestedXP, TomTom) или вашей меткой на карте. Появляется, только когда призыв экономит вам время в пути."
+L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom). It only shows when a summon saves you travel time."] = "Следует за стрелкой заданий (Polestar, Shortest Path Forever, RestedXP, TomTom). Появляется, только когда призыв экономит вам время в пути."
 L["next stop quest guide arrow waypoint map pin card offer"] = "дальше следующая остановка цель задание гайд стрелка метка карта предложение next stop"
 
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
@@ -5217,6 +5217,11 @@ L["Puts a raid marker on the rider when your summon starts."] = "Ставит р
 L["On: when your summon starts on a rider, puts a free raid marker on them (prefers Star through Square, and only uses Cross or Skull if those are taken). If all 8 markers are used, moves the oldest finished Wuber marker. Keeps the marker after arrival, and clears only Wuber's own marker when the ride ends, the rider leaves the group, or you stop or pause driving. Never replaces or clears markers set by the group, and never runs in combat, dungeons, raids, battlegrounds, arenas, or instance groups. In a raid you need leader or assistant; in a party anyone can mark. Off: never sets raid markers."] = "Вкл.: когда начинается ваш призыв на пассажира, ставит свободную рейдовую метку (предпочитает от Звезды до Квадрата и использует Крест или Череп, только если остальные заняты). Если заняты все 8 меток, переносит самую старую завершённую метку Wuber. Сохраняет метку после прибытия и снимает только собственную метку Wuber, когда поездка завершается, пассажир покидает группу или вы останавливаете или ставите работу на паузу. Никогда не заменяет и не снимает метки группы и не работает в бою, подземельях, рейдах, на полях боя, аренах и в группах подземелий. В рейде нужен лидер или помощник; в группе метки может ставить любой. Выкл.: никогда не ставит рейдовые метки."
 L["mark marker raid target icon star circle diamond triangle moon square cross skull summon"] = "метка маркер рейд цель значок звезда круг ромб треугольник луна квадрат крест череп призыв"
 
+L["Only when I open it"] = "Только когда я открою"
+L["Wuber stays quiet until you open it."] = "Wuber молчит, пока вы его не откроете."
+L["On: no offers, news cards or notes come up by themselves. Your rides, places you asked to be told about, your open driver shift and new versions still show."] = "Вкл.: предложения, новости и заметки не появляются сами. Ваши поездки, места, о которых вы просили сообщать, ваша открытая смена водителя и новые версии по-прежнему видны."
+L["quiet silent popups pop-ups spam ads nagging annoying mute turn off"] = "тихо молчать всплывающие окна спам реклама надоедает без звука отключить"
+L["Skip the bird: off. Only when I open it is on in Settings, Riding."] = "Без грифона: выключено. «Только когда я открою» включено в настройках, раздел «Поездки»."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Откройте его через значок у часов, отметьте этого персонажа, затем введите /reload."

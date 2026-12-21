@@ -87,6 +87,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Share drivers with my guild and group"]] = W.L["share guild group party raid drivers hidden messages ask friends"], -- (a Row's search words: never drawn)
 	[W.L["Flight offers"]] = W.L["flight master tip flying flight path bird skip gryphon wyvern taxi"],
 	[W.L["Suggestions"]] = W.L["suggestions for you hearthstone quests next stop home"], -- (a Row's search words: never drawn)
+	[W.L["Only when I open it"]] = W.L["quiet silent popups pop-ups spam ads nagging annoying mute turn off"], -- (a Row's search words: never drawn)
 	[W.L["Next stop rides"]] = W.L["next stop quest guide arrow waypoint map pin card offer"], -- (a Row's search words: never drawn)
 	[W.L["Favourite drivers online"]] = W.L["favourite favorite favourites heart online driving starts note toast alert notify ride"], -- 2.6.0
 	[W.L["Weekly recap"]] = W.L["week weekly recap summary monday card stats rides summons medals title"], -- 2.6.0
@@ -1825,6 +1826,10 @@ local function buildRiding8(c, y)
 		W.L["Shows the first-open tips again, from the first: how to find a driver, how paying works and where to sell summons."],
 		function() if UI.ReplayCoach then UI.ReplayCoach() end end)
 	y = y + grew -- (k4) as above
+	-- (2.9.5) one switch over every offer, tip and news card that comes up by itself (UI.MayOpen, UI.Toast); off by default
+	y = toggleRow(c, y, "onlyWhenOpened", W.L["Only when I open it"], W.L["Wuber stays quiet until you open it."],
+		W.L["On: no offers, news cards or notes come up by themselves. Your rides, places you asked to be told about, your open driver shift and new versions still show."], -- the row's tip
+		function() return db().onlyWhenOpened == true end, function(on) set("onlyWhenOpened", on and true or false) end)
 	y = toggleRow(c, y, "flightOffers", W.L["Flight offers"], W.L["A summon that beats flying: beside the flight map, on it, and while you fly."],
 		W.L["Shows a faster summon at a flight master's map, and once mid-flight. Never in combat or during a ride. Off: no cards."],
 		function()
@@ -1855,7 +1860,7 @@ local function buildRiding8(c, y)
 		function() return db().suggestions ~= false end, function(on) set("suggestions", on and true or false) end)
 	-- the "Next stop" card that comes up by itself (UI.Bird), its own switch (on by default)
 	y = toggleRow(c, y, "nextStop", W.L["Next stop rides"], W.L["Offer a ride when your next quest step is near an open driver."],
-		W.L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom) or map pin. It only shows when a summon saves you travel time."],
+		W.L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom). It only shows when a summon saves you travel time."],
 		function() return db().nextStop ~= false end, function(on) set("nextStop", on and true or false) end)
 	y = buildNotesSwitch(c, y)
 	-- (2.8.1) the Sort and Open now chips over Ride home's driver list: OFF by default for everyone (UI.Rider.ListBar.BarOn)

@@ -123,8 +123,8 @@ end
 ---------------------------------------------------------------------------
 -- Book from the map: any known place, not only driver pins. Hovering a place shows a small
 -- "Ride here · 2 drivers · from 50s" tag by the cursor and a "Ride here" button in the map's
--- corner; Ctrl-click (or the button) opens Wuber on that place. Blizzard's own clicks are
--- never touched (OnMouseUp is hooked, and only Ctrl + left click is acted on).
+-- corner; only that button opens Wuber on the place. Clicks on the map itself are the game's (2.9.5: Ctrl-click
+-- places the player's own pin, so Wuber no longer hooks the map's clicks).
 ---------------------------------------------------------------------------
 
 local RADIUS = 26        -- screen pixels around a place that count as "on" it
@@ -433,7 +433,7 @@ local function CornerButton()
 			local Th = W.Theme
 			if not (Th and Th.TipShow and self.place) then return end
 			-- (design 4) Wuber's own tip card: a frame under UIParent, never under the game's map
-			Th.TipShow(self, W.L["Ride here"], W.Lf("Opens Wuber on %s: its drivers, cheapest first. Ctrl-click a place on the map does the same.", W.PlaceLabel(tostring(self.place.name))), "ANCHOR_TOP")
+			Th.TipShow(self, W.L["Ride here"], W.Lf("Opens Wuber on %s: its drivers, cheapest first.", W.PlaceLabel(tostring(self.place.name))), "ANCHOR_TOP")
 		end)
 	end)
 	b:SetScript("OnLeave", function(self)
@@ -699,48 +699,6 @@ local function UpdateHover(shown, stitched)
 end
 M.UpdateHover = function() UpdateHover() end
 
--- Ctrl + left click on the map (a click, not the end of a drag)
-local downX, downY, downPlace
-local function MouseDown()
-	downPlace = nil
-	if type(IsControlKeyDown) == "function" and W.Plain(IsControlKeyDown()) == true then
-		-- the place under the cursor now, before the game's own OnMouseUp can zoom the map
-		downPlace = M.PlaceUnderCursor(true)
-	end
-	if type(GetCursorPosition) ~= "function" then return end
-	local ok, x, y = pcall(GetCursorPosition)
-	downX, downY = ok and W.Num(x), ok and W.Num(y)
-end
-
-local function MouseUp(_, button)
-	if W.Plain(button) ~= "LeftButton" then return end
-	if not (type(IsControlKeyDown) == "function" and W.Plain(IsControlKeyDown()) == true) then return end
-	if downX and type(GetCursorPosition) == "function" then
-		local ok, x, y = pcall(GetCursorPosition)
-		x, y = ok and W.Num(x), ok and W.Num(y)
-		if x and y and math.abs(x - downX) + math.abs(y - downY) > 8 then return end -- a drag
-	end
-	if W.InCombat and W.InCombat() then
-		if W.UI and type(W.UI.Toast) == "function" then W.Safe("toast", W.UI.Toast, W.L["Leave combat first"], "warn") end
-		return
-	end
-	local place = downPlace or M.PlaceUnderCursor(true)
-	downPlace = nil
-	if place then M.BookPlace(place) end
-end
-
-local function HookClicks()
-	local sc = WorldMapFrame and WorldMapFrame.ScrollContainer
-	if hover.hooked or type(sc) ~= "table" or type(sc.HookScript) ~= "function" then return end
-	hover.hooked = true
-	if W.GamepadUI() then -- (PST-01 B) no hook on the game's frame: the global mouse events, while the pointer is over it
-		ClickOver(sc, function(_, button) MouseUp(sc, button) end, function() MouseDown() end)
-		return
-	end
-	pcall(sc.HookScript, sc, "OnMouseDown", function(...) W.Safe("map click", MouseDown, ...) end)
-	pcall(sc.HookScript, sc, "OnMouseUp", function(...) W.Safe("map click", MouseUp, ...) end)
-end
-
 local Setup
 
 local function Chosen()
@@ -869,7 +827,6 @@ Setup = function()
 	ticker:SetScript("OnUpdate", Tick)
 	map:HookScript("OnShow", function() W.Safe("map show", M.Refresh) end)
 	map:HookScript("OnHide", function() W.Safe("map hide", function() HideAll() HideRoute() HideHover() end) end)
-	HookClicks()
 	if type(hooksecurefunc) == "function" and type(map.OnMapChanged) == "function" then
 		pcall(hooksecurefunc, map, "OnMapChanged", function() W.Safe("map change", M.Refresh) end)
 	end
