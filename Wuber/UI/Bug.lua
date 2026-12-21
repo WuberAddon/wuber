@@ -99,6 +99,9 @@ local function names()
 		walk(db.favs, 0, true)
 		walk(db.hidden, 0, true)
 		walk(db.directory, 1, true)
+		if type(db.chars) == "table" then
+			for k in pairs(db.chars) do if type(k) == "string" then add(k:match("^(.-)%s+%-%s+") or k) end end
+		end
 	end
 	local ok, c = pcall(W.Char)
 	if ok and type(c) == "table" then
@@ -121,6 +124,14 @@ local function names()
 		if type(DR.FalseLeadNames) == "function" then
 			local fl = call(DR.FalseLeadNames)
 			if type(fl) == "table" then for _, n in ipairs(fl) do add(n) end end
+		end
+		if type(DR.db) == "table" then
+			if type(DR.db.blocklist) == "table" then
+				for k, v in pairs(DR.db.blocklist) do add(k) if type(v) == "table" then add(v.name) end end
+			end
+			if type(DR.db.oops) == "table" and type(DR.db.oops.players) == "table" then
+				for k in pairs(DR.db.oops.players) do add(k) end
+			end
 		end
 	end
 	if type(UnitName) == "function" then
@@ -250,19 +261,6 @@ function Bug.MakeNameScrubber(extra, extraSet)
 	if type(extra) == "string" then addExtra(extra)
 	elseif type(extra) == "table" then for _, v in ipairs(extra) do addExtra(v) end end
 	if type(extraSet) == "table" then for k in pairs(extraSet) do addExtra(k) end end
-	local db = W.db
-	if type(db) == "table" and type(db.chars) == "table" then
-		for k in pairs(db.chars) do if type(k) == "string" then addExtra(k:match("^(.-)%s+%-%s+") or k) end end
-	end
-	local DR = W.Drive
-	if type(DR) == "table" and type(DR.db) == "table" then
-		if type(DR.db.blocklist) == "table" then
-			for k, v in pairs(DR.db.blocklist) do addExtra(k) if type(v) == "table" then addExtra(v.name) end end
-		end
-		if type(DR.db.oops) == "table" and type(DR.db.oops.players) == "table" then
-			for k in pairs(DR.db.oops.players) do addExtra(k) end
-		end
-	end
 	local me = type(W.Me) == "function" and call(W.Me) or nil
 	local ctx = { vars = variants(list, plain(me)), ids = {}, n = 0, mask = "<name>" }
 	return function(text)

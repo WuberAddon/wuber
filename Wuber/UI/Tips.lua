@@ -409,6 +409,7 @@ end
 function Mod.NextTip()
 	local tip, i, n = pickNext()
 	if tip then return showTip(tip, i, n) end
+	st.last = nil
 	return showLine(W.L["TIPS"], W.L["That was the last tip. Type /wuber tips to see them again."], L.STAY_DONE) -- (DONE_LINE, drawn translated)
 end
 
