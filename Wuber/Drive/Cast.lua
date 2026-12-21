@@ -218,7 +218,7 @@ local function sayCallout(name)
 		if type(DR.SaidLf) == "function" then
 			return (DR.SaidLf("Summoning the next rider, please click the portal!"))
 		end
-		return W.L["Summoning the next rider, please click the portal!"]
+		return W.L["Summoning the next rider, please click the portal!"] -- Chat line
 	end
 	local who = W.Short(name)
 	if type(DR.SaidLf) == "function" then

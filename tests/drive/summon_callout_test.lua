@@ -19,7 +19,7 @@ end
 local function press(c)
 	local b = c.env.WuberDriveButton
 	ok(b and H.visible(b), c.player.name .. ": the big button")
-	return c:click(b)
+	return c:clickOn(b)
 end
 
 local function setupSellParty()
@@ -313,7 +313,7 @@ test("drive.callout: faked sim cast suppresses callout unless groupChat hook all
 	w:advance(3.5)
 	local p1 = DR.Plan()
 	ok(not p1.callout, "faked sim cast suppresses callout by default")
-	DR.SimHooks.groupChat = function() return true end
+	DR.SimHooks.groupChat = function() return true end -- stub: real SimHooks.groupChat returns bool; fake game cannot toggle external sim hook
 	local p2 = DR.Plan()
 	ok(p2.callout == true, "faked sim cast allows callout when groupChat hook returns true")
 	DR.SimHooks = nil
@@ -346,7 +346,7 @@ test("drive.callout: dry / 0 shards sends no callout", function()
 	local DR = ana.W.Drive
 	DR.SetOpt("summonCallout", true)
 	local origShards = DR.Shards
-	DR.Shards = function() return 0 end
+	DR.Shards = function() return 0 end -- stub: real DR.Shards returns bag shard count; override to test dry/0-shard path directly
 	w:addBot(DAN)
 	w:botWhisper(DAN, ana, "summon pls")
 	w:advance(3.5)
@@ -364,7 +364,7 @@ test("drive.callout: callout mark is not watched as a whisper echo in preClick",
 	DR.SetOpt("summonCallout", true)
 	local watched = {}
 	local origWatch = DR.WatchEcho
-	DR.WatchEcho = function(list)
+	DR.WatchEcho = function(list) -- stub: real DR.WatchEcho records whispered customers; spy to verify callout is excluded
 		for _, c in ipairs(list or {}) do watched[#watched + 1] = c end
 	end
 	w:addBot(DAN)
