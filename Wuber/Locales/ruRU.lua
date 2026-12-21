@@ -5211,6 +5211,8 @@ L["Wuber stays quiet until you open it."] = "Wuber молчит, пока вы �
 L["On: no offers, news cards or notes come up by themselves. Your rides, places you asked to be told about, your open driver shift and new versions still show."] = "Вкл.: предложения, новости и заметки не появляются сами. Ваши поездки, места, о которых вы просили сообщать, ваша открытая смена водителя и новые версии по-прежнему видны."
 L["quiet silent popups pop-ups spam ads nagging annoying mute turn off"] = "тихо молчать всплывающие окна спам реклама надоедает без звука отключить"
 L["Skip the bird: off. Only when I open it is on in Settings, Riding."] = "Без грифона: выключено. «Только когда я открою» включено в настройках, раздел «Поездки»."
+L["open Wuber"] = "открыть Wuber"
+L["Nearest driver: %s · %s · %s"] = "Ближайший водитель: %s · %s · %s"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Откройте его через значок у часов, отметьте этого персонажа, затем введите /reload."

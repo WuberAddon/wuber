@@ -359,11 +359,17 @@ function E.PlateTop(key)
 	return E.PlateBottom(key) + E.LOOKS[look()].size
 end
 
+-- (2.9.5) on a plate Plater or Threat Plates draws, the whole stack goes up (FX.Nameplates P.PlateLift)
+local function plateBottom(plate, key)
+	local P = plates()
+	return E.PlateBottom(key) + (P and type(P.PlateLift) == "function" and P.PlateLift(plate) or 0)
+end
+
 local function place(h, plate, key)
 	h:ClearAllPoints()
 	if not pcall(h.SetParent, h, plate) then pcall(h.SetParent, h, UIParent) end
 	call(h, "SetScale", 1)
-	h.lift = E.PlateBottom(key)
+	h.lift = plateBottom(plate, key)
 	h:SetPoint("BOTTOM", plate, "TOP", 0, h.lift)
 end
 
@@ -505,7 +511,7 @@ function E.Sweep()
 			local kind, key = kindForUnit(unit)
 			local P = plates()
 			keep = (not blocked() or previewTarget(unit)) and key == h.key and kind == h.kind and h.look == look() and P and P.GetPlate and P.GetPlate(unit) == h.plate
-				and h.lift == E.PlateBottom(key) -- (2.8.2) a crown or badge came or went under it: placed again
+				and h.lift == plateBottom(h.plate, key) -- (2.8.2) a crown or badge came or went under it: placed again
 		end
 		if not keep then drop(unit) end
 	end

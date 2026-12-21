@@ -6,7 +6,8 @@
 --   P.SelfShadesUp: the Gold Aviator Shades and the one over-head stack; 2.9.0 GLOW UP: P.GlowSweep, P.GlowSelf,
 --   P.GlowHolder, P.GlowCount, P.GlowReleaseAll, P.GLOW, and the stack's "glow" layer; 2.9.0 Christmas hat:
 --   P.XmasSweep, P.XmasEnsureSelf, P.XmasReleaseAll, P.XmasHolder, P.XmasSelf, P.XmasCount;
---   2.9.2 top driver ranks: P.TopRankHolder)
+--   2.9.2 top driver ranks: P.TopRankHolder; 2.9.5: P.PlateLift, how far everything over a head goes up on a plate another
+--   nameplate addon draws)
 -- Internals: hook slot emblem (set by FX.Emblem: the Pioneers' emblems follow the same plates)
 -- Uses: Theme.Widgets
 --   (T.PioneerLook, T.PioneerBadge, T.PIONEER are read at run time)
@@ -49,6 +50,7 @@ local CROWN_GAP = 2          -- px between the plate's top and the crown frame's
 local BADGE_GAP = 2
 local PIONEER_SIZE = 22      -- the Pioneer variant's disc
 local MOO_LIFT = 40          -- Moo draws a cow over guildies: sit clear above it
+local CUSTOM_LIFT = 36       -- (2.9.5) Plater / Threat Plates draw their own bar with buff rows over it: sit above two rows
 local FRIENDLY_CVARS = { "nameplateShowFriends", "nameplateShowFriendlyPlayers" }
 local SELF_REF_ZOOM = 12     -- camera distance (yards) at which your own crown is its base size
 
@@ -176,6 +178,28 @@ local function getPlate(unit)
 end
 P.GetPlate = getPlate
 
+-- (2.9.5) Is this plate drawn by Plater (plate.unitFrame, PlaterOnScreen while it shows its own) or by Threat Plates
+-- (plate.TPFrame, Active while it shows its own)? Both keep the game's plate as the parent and centre their bar on it, with
+-- the cast bar under it and the buff rows over it. Only those two marks are read, never a size or a place; a plate either
+-- addon leaves to the game has neither mark set. drawn: it is theirs now; known: the addon is there and may still say so.
+local function customPlate(plate)
+	if plate.IsForbidden and W.Plain(plate:IsForbidden()) ~= false then return false, false end
+	local pf, tf = W.Plain(rawget(plate, "unitFrame")), W.Plain(rawget(plate, "TPFrame"))
+	local plater, threat = type(pf) == "table", type(tf) == "table"
+	if plater and W.Plain(pf.PlaterOnScreen) == true then return true, true end
+	if threat and W.Plain(tf.Active) == true then return true, true end
+	return false, plater or threat
+end
+
+-- P.PlateLift(plate) -> px everything over the head goes up on this plate (0 on the game's own), known
+local function plateLift(plate)
+	if type(plate) ~= "table" then return 0, false end
+	local ok, drawn, known = pcall(customPlate, plate)
+	if not ok then return 0, false end
+	return drawn and CUSTOM_LIFT or 0, known
+end
+P.PlateLift = plateLift
+
 local function newHolder(kind, badge)
 	local fx = W.FX
 	if not fx then return nil end
@@ -269,16 +293,18 @@ local function place(h, plate)
 	h:ClearAllPoints()
 	if not pcall(h.SetParent, h, plate) then pcall(h.SetParent, h, UIParent) end
 	call(h, "SetScale", 1)
+	local up = plateLift(plate)
+	h.plateUp = up
 	if h.plateKind == "crown" or h.plateKind == "vig" then
 		h:SetSize(CROWN_SIZE, CROWN_SIZE)
-		h:SetPoint("BOTTOM", plate, "TOP", 0, CROWN_GAP + (mooHere() and MOO_LIFT or 0))
+		h:SetPoint("BOTTOM", plate, "TOP", 0, CROWN_GAP + (mooHere() and MOO_LIFT or 0) + up)
 	elseif h.plateKind == "toprank" then
 		h:SetSize(h.topW or (BADGE_SIZE + 60), BADGE_SIZE)
-		h:SetPoint("BOTTOM", plate, "TOP", 0, BADGE_GAP)
+		h:SetPoint("BOTTOM", plate, "TOP", 0, BADGE_GAP + up)
 	else
 		local size = h.plateKind == "pioneer" and PIONEER_SIZE or BADGE_SIZE
 		h:SetSize(size, size)
-		h:SetPoint("BOTTOM", plate, "TOP", 0, BADGE_GAP)
+		h:SetPoint("BOTTOM", plate, "TOP", 0, BADGE_GAP + up)
 	end
 end
 
@@ -326,12 +352,35 @@ local function tryUnit(unit)
 	end
 end
 
+-- (2.9.5) the plate changed hands since h was placed (Plater or Threat Plates took it, or gave it back): move h
+local function relift(unit)
+	local h = byUnit[unit]
+	if not h or (h.plateKind == "toprank" and W.InCombat()) then return end
+	if plateLift(h.plate) == h.plateUp then return end
+	pcall(place, h, h.plate)
+end
+
 function P.OnPlateAdded(unit)
 	unit = W.Str(unit)
 	if not unit then return end
 	drop(unit) -- tokens are recycled: never keep an old frame on a re-added token
 	tryUnit(unit)
 	emblem("Added", unit)
+	-- Plater and Threat Plates mark a plate on this same event, maybe after us: look once more on the next frame
+	local plate = getPlate(unit)
+	local up, known = plateLift(plate)
+	if known and up == 0 then
+		W.After(0, function()
+			if getPlate(unit) ~= plate or plateLift(plate) == up then return end
+			relift(unit)
+			emblem("Added", unit)
+			if not W.InCombat() then
+				W.Safe("baller sweep", P.BallerSweep)
+				W.Safe("glow sweep", P.GlowSweep)
+				W.Safe("xmas sweep", P.XmasSweep)
+			end
+		end)
+	end
 end
 
 function P.OnPlateRemoved(unit)
@@ -371,7 +420,7 @@ function P.Sweep()
 					if h.topLabel ~= wantLabel then h:SetTopRank(badge, wantLabel) end
 				end
 			end
-			if not keep then drop(unit) end
+			if not keep then drop(unit) else relift(unit) end
 		end
 	end
 	for i = 1, 40 do
@@ -1226,7 +1275,7 @@ end
 
 -- (re)anchors a plate holder at its key's place in the stack; true when it moved
 local function ballerPlace(h, plate, key)
-	local lift = P.StackBottom(key, "shades")
+	local lift = P.StackBottom(key, "shades") + (plateLift(plate))
 	if h.lift == lift and h.plate == plate then return false end
 	-- (its one anchor is BOTTOM: SetPoint moves it; ballerTryUnit clears a reused holder's points first)
 	h:SetSize(BALLER_SIZE, BALLER_SIZE)
@@ -2624,7 +2673,9 @@ P.GlowDrop = GL.drop
 
 -- (re)anchors a plate holder at its key's place in the stack
 function GL.place(h, plate, key)
-	local lift = P.StackBottom(key, "glow")
+	local up = plateLift(plate)
+	local lift = P.StackBottom(key, "glow") + up
+	h.plateUp = up
 	local small = markTop(key) > 0 and GL.shadesOn(key)
 	h.small = small
 	local S = GL.starPx(small)
@@ -2805,7 +2856,7 @@ function P.GlowSweep()
 					if tier ~= was then GL.setTier(h, tier) end
 					-- the stack under it is worked out again only after something under it came or went (P.glowRestack:
 					-- a mark, shades, a setting, a beacon): reading it makes garbage, and a sweep with eight glows makes none
-					if restack then GL.place(h, h.plate, key)
+					if restack or plateLift(h.plate) ~= h.plateUp then GL.place(h, h.plate, key)
 					elseif h.laidTier ~= h.tier then GL.layout(h, h.star or GL.starPx(false)) end
 					GL.rest(ballerByUnit[unit], tier >= 3)
 					if tier > was and was >= 1 then
@@ -2963,7 +3014,7 @@ function XM.liftFor(key)
 end
 
 function XM.place(h, plate, key)
-	local lift = XM.liftFor(key)
+	local lift = XM.liftFor(key) + (plateLift(plate))
 	if h.lift == lift and h.plate == plate then return false end
 	h:SetSize(XM.SIZE, XM.SIZE)
 	h:SetPoint("BOTTOM", plate, "TOP", 0, lift)
