@@ -216,6 +216,26 @@ function X.install(L, W)
 			if stageGame then restoreStage(stageGame) end
 		end }
 	added[#added + 1] = "whatsnew_list_275"
+	-- (2.9.2) the card for 2.9.2 opened (its three lines), so its words are drawn in the sweep (not only the longest entry's)
+	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "whatsnew_list_292", side = "rider", unfold = true,
+		title = "What's new card for 2.9.2 opened by [See what's new], over the phone",
+		run = function(w)
+			w.db.coach = true
+			local okc, Coach = pcall(w.Mod, "UI.Coach")
+			if okc and type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+			w.UI.Show("home")
+			local F = w.UI.Fold
+			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
+			clearStage(w)
+			if not (type(M.NOTES) == "table" and M.NOTES["2.9.2"]) then return "UI.WhatsNew has no 2.9.2 entry" end
+			if not M.Show("2.9.2", true) then return notShown(M) end
+			return true
+		end,
+		hide = function()
+			M.Hide()
+			if stageGame then restoreStage(stageGame) end
+		end }
+	added[#added + 1] = "whatsnew_list_292"
 	local saved280 -- the 2.8.0 entry the word-set shots put back
 	-- (2.8.0) word set A of the 2.8.0 card opened (its three lines), so every set's words are drawn in the sweep
 	L.PHOTO_SCREENS[#L.PHOTO_SCREENS + 1] = { id = "whatsnew_list_280a", side = "rider", unfold = true,

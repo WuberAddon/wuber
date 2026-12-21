@@ -479,6 +479,32 @@ do
 			if M then pcall(M.Hide) end
 			restoreStage(W)
 		end })
+	-- (2.9.2) the card for 2.9.2 opened: its three lines
+	screen({ id = "whatsnew_list_292", side = "rider", unfold = true,
+		title = "What's new card for 2.9.2 opened by [See what's new], over the phone",
+		need = gate("What's new card for 2.9.2 (UI.WhatsNew.NOTES)", function(W)
+			local M = mod(W, "UI.WhatsNew")
+			return haveNews(W) and type(M.NOTES) == "table" and M.NOTES["2.9.2"] ~= nil
+		end),
+		run = function(w)
+			local M = mod(w, "UI.WhatsNew")
+			w.db.coach = true
+			local Coach = mod(w, "UI.Coach")
+			if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+			w.UI.Show("home")
+			local F = w.UI.Fold
+			if type(F) == "table" and type(F.Apply) == "function" then pcall(F.Apply, true) end
+			undo(function(W) pcall(M.Hide) restoreStage(W) end)
+			clearStage(w)
+			if not M.Show("2.9.2", true) then return "the What's new card did not show" end
+			return true
+		end,
+		hide = function()
+			local W = L.W()
+			local M = mod(W, "UI.WhatsNew")
+			if M then pcall(M.Hide) end
+			restoreStage(W)
+		end })
 	-- (2.8.0) the three word sets of the 2.8.0 card (A plain, B fun, C short), each opened: the maintainer picks one, so all
 	-- three are looked at; the shown set is put back on hide (UI.WhatsNew.SETS280, NOTES["2.8.0"]; nothing in WuberDB)
 	for _, set in ipairs({ "A", "B", "C" }) do

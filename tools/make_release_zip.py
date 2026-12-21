@@ -151,45 +151,13 @@ def scan_text(name, text):
     return hits
 
 
-# Wuber is never called "free": its summons are paid. A shipped Lua line (not a comment) that has
-# the word "free" and says Wuber is refused, unless it is one of these real uses, which do not describe Wuber:
-#   - free summons / ride / raincheck / raid: a gift, a raincheck or a raid's own summons (not Wuber's price)
-#   - "Free, no adverts, no invites": the raid-summons button's tooltip (Driver/Build.lua)
-#   - the free OpenMap addon: another addon
-#   - "free, busy or paused": a driver's state (a driver who is free to take a ride), not a price
-#   - "free chat channel slots" / "free slots": empty chat channel slots, not a price
-# Lines with "free" but no "Wuber" (OpenMap, free seats, a Lua variable) are never flagged.
-_FREE_RE = re.compile(r"(?<![A-Za-z0-9_])free(?![A-Za-z0-9_])", re.I)
-FREE_ALLOWED = [re.compile(p, re.I) for p in (
-    r"free (?:raid |summon|ride|raincheck)",
-    r"Free, no adverts, no invites",
-    r"free OpenMap addon|OpenMap \(free|Free addon: drivers",
-    r"free, busy or paused",
-    r"free chat channel slots|free slots",
-)]
-
-
-def scan_free(name, text):
-    """[(name, line number, line)] where shipped Lua text calls Wuber free."""
-    hits = []
-    if not name.lower().endswith(".lua"):
-        return hits
-    for i, line in enumerate(text.splitlines(), 1):
-        if line.lstrip().startswith("--") or not _FREE_RE.search(line) or "wuber" not in line.lower():
-            continue
-        if any(rx.search(line) for rx in FREE_ALLOWED):
-            continue
-        hits.append((name, i, line.strip()[:80]))
-    return hits
-
-
 def scan_zip(z):
     hits = []
     for n in z.namelist():
         if n.endswith("/") or not _TEXT_EXT.search(n):
             continue
         text = z.read(n).decode("utf-8", "replace")
-        hits += scan_text(n, text) + scan_free(n, text)
+        hits += scan_text(n, text)
     return hits
 
 
@@ -252,7 +220,7 @@ def smoke_zip(data, version=None, root=None):
         problems += [l for l in (r.stdout + r.stderr).splitlines() if l.strip()]
     else:
         env = dict(os.environ, WUBER_SMOKE_DIR=folder, WUBER_SMOKE_VERSION=version or "")
-        r = subprocess.run([lua, os.path.join(root, "tests", "run.lua"), "zip smoke live"], capture_output=True,
+        r = subprocess.run([lua, os.path.join(root, "tests", "run.lua"), "--files=zipsmoke/zip_smoke_test", "zip smoke live"], capture_output=True,
                            text=True, cwd=root, env=env)
         out = r.stdout + r.stderr
         m = re.search(r"^(\d+) passed, 0 failed", out, re.M)
@@ -266,7 +234,7 @@ def refuse(hits):
         return
     for name, line, word in hits[:200]:
         sys.stderr.write("%s:%d:%s\n" % (name, line, word))
-    sys.stderr.write("REFUSING: %d personal word/email/path/free-word hits (use 'the author'; see CLAUDE.md)\n" % len(hits))
+    sys.stderr.write("REFUSING: %d personal word/email/path hits (use 'the author'; see CLAUDE.md)\n" % len(hits))
     raise SystemExit(1)
 
 

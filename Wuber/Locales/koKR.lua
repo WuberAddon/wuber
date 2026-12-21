@@ -5082,6 +5082,11 @@ L["Open drivers in %s now (%d): lowest %s, middle %s, highest %s"] = "현재 %s 
 L["No other open drivers in %s. Across all places: one asks %s"] = "%s에 다른 영업 기사가 없습니다. 전체 지역: 1명 %s"
 L["No other open drivers in %s. Across all places: lowest %s, middle %s, highest %s"] = "%s에 다른 영업 기사가 없습니다. 전체 지역: 최저 %s, 중간 %s, 최고 %s"
 
+L["What's new in Wuber 2.9.2"] = "Wuber 2.9.2 새로운 기능"
+L["Wuber Eats invites your buyer on Accept, and 11 new top driver ranks climb from 2,000 to 99,999 summons."] = "Wuber Eats에서 주문 수락 시 구매자를 자동 초대하며, 2,000~99,999회 소환의 새 상위 기사 등급 11종이 추가됩니다."
+L["GLOW UP now shows only while open as a driver, with a crisp star crown on other players, plus cleaner battleground alerts."] = "GLOW UP은 운행 중일 때만 표시되고 다른 플레이어에게 깔끔한 별 왕관으로 보이며, 전장 알림 오류를 고쳤습니다."
+L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar icons, and Reset my earnings."] = "기사는 지금 인기 장소, 정확한 현재 위치 표시, 건너뛰기 및 선물 아이콘, 수익 초기화 기능을 사용할 수 있습니다."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."
