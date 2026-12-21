@@ -1,7 +1,7 @@
 local T = ...
 local test, eq = T.test, T.eq
 
-test("pitrickle RequestScrollHop uses GetTime not W.Now for scroll cooldown", function()
+test("pi292 Drive.ScrollHop: RequestScrollHop uses GetTime not W.Now for scroll cooldown", function()
 	local w = T.newWorld()
 	local m = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "MAGE" })
 	local origNow = m.W.Now
@@ -28,7 +28,7 @@ test("pitrickle RequestScrollHop uses GetTime not W.Now for scroll cooldown", fu
 	T.clean(w)
 end)
 
-test("pitrickle ScrollHop ignores non-start/succeeded spellcast events", function()
+test("pi292 Drive.ScrollHop: ignores non-start/succeeded spellcast events", function()
 	local w = T.newWorld()
 	local d = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
 	local DR = d.W.Drive

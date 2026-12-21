@@ -1,7 +1,7 @@
 local T = ...
 local test = T.test
 
-test("pitrickle Drive.Ready: Readiness ignores absent crew peers when checking heard count", function()
+test("pi292 Drive.Ready: Readiness ignores absent crew peers when checking heard count", function()
 	local w = T.newWorld()
 	local c = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
 	w:advance(1)

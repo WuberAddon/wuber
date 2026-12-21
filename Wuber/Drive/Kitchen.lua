@@ -125,22 +125,21 @@ function DR.KitchenSend(c, phase, data)
 	-- too soon: the latest state goes when the gap ends
 	r.held = args
 	if not r.timer then
-		r.timer = true
 		local function flush()
-			r.timer = nil
 			local h = r.held
 			if not h or h.sig == r.sig or r.n >= MAX then
-				r.held = nil
+				r.timer, r.held = nil, nil
 				return
 			end
 			local wait = GAP - (now() - r.at)
 			if wait > 0 then
-				r.timer = true
 				W.After(wait + 0.01, flush)
 				return
 			end
+			r.timer = nil
 			send(r, h)
 		end
+		r.timer = true
 		W.After(GAP - (t - r.at) + 0.01, flush)
 	end
 	return "held"

@@ -9,7 +9,7 @@ local function autos(w, name)
 	return out
 end
 
-test("pitrickle next line: You're next is not sent twice on the same ride after a reload", function()
+test("pi292 Drive.AutoLines: You're next is not sent twice on the same ride after a reload", function()
 	local w = T.newWorld()
 	local a = w:addClient("Anita Lift", { spot = "Undercity", class = "WARLOCK", shards = 10 })
 	w:addBot("Bob Helper", { spot = "Undercity" })

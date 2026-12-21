@@ -1,7 +1,7 @@
 local T = ...
 local test, eq = T.test, T.eq
 
-test("pitrickle Drive.Chat: WatchEcho with no keyed entries does not count a miss", function()
+test("pi292 Drive.Chat: WatchEcho with no keyed entries does not count a miss", function()
 	local w = T.newWorld()
 	local c = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK" })
 	local DR = c.W.Drive

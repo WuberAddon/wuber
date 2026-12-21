@@ -1,7 +1,7 @@
 local T = ...
 local test, eq = T.test, T.eq
 
-test("pitrickle Drive.Kitchen respects 1.5s gap after immediate f while timer is pending", function()
+test("pi292 Drive.Kitchen: respects 1.5s gap after immediate f while timer is pending", function()
 	local w = T.newWorld()
 	local ana = w:addClient("Anita Lift", { spot = "Undercity", class = "WARLOCK" })
 	local W = ana.W

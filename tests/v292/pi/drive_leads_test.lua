@@ -1,7 +1,7 @@
 local T = ...
 local test, eq = T.test, T.eq
 
-test("pitrickle DR.Heard ignores unrelated non-lead customer", function()
+test("pi292 Drive.Leads: DR.Heard ignores unrelated non-lead customer", function()
 	local w = T.newWorld()
 	local d = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK" })
 	local DR = d.W.Drive

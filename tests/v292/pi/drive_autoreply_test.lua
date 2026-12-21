@@ -1,7 +1,7 @@
 local T = ...
 local test = T.test
 
-test("pitrickle PortalAsk accepts 'port 2 <place>' like 'port to <place>'", function()
+test("pi292 Drive.AutoReply: PortalAsk accepts 'port 2 <place>' like 'port to <place>'", function()
 	local w = T.newWorld()
 	local a = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK", shards = 10 })
 	w:advance(15)

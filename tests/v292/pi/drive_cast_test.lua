@@ -1,7 +1,7 @@
 local T = ...
 local test, eq = T.test, T.eq
 
-test("pitrickle PortalWhy reports shards when needShards is nil and shards is 0", function()
+test("pi292 Drive.Cast: PortalWhy reports shards when needShards is nil and shards is 0", function()
 	local w = T.newWorld()
 	local c = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK", shards = 0 })
 	local DR = c.W.Drive

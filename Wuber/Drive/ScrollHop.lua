@@ -234,8 +234,11 @@ function DR.OnPartySpellcast(event, unit, _, spellID)
 	local fee = tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE
 
 	if event == "UNIT_SPELLCAST_START" then
-		if c then c.scrollCastSeen, c.scrollCastAt = true, now() end
-		if c then c.scrollKickPending = true end
+		if c then
+			c.scrollCastSeen = true
+			c.scrollCastAt = now()
+			c.scrollKickPending = true
+		end
 		DR.scrollAbuse[key] = {
 			key = key,
 			name = custName,
