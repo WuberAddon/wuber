@@ -471,7 +471,14 @@ function DR.Lead(name, msg, source)
 	local c = DR.customers[k]
 	if c then
 		c.msg = msg
-		if c.state == "lead" then c.portalAsk = nil; if DR.LeadAgain then DR.LeadAgain(c, source) end end
+		if c.state == "done" then
+			c.name, c.source, c.heardBy = DR.CleanName(name) or c.name, source, myKey()
+			resetRide(c)
+			DR.SetState(c, "lead")
+		elseif c.state == "lead" then
+			c.portalAsk = nil
+			if DR.LeadAgain then DR.LeadAgain(c, source) end
+		end
 		DR.Changed()
 		return c
 	end
@@ -684,6 +691,11 @@ local function onWhisper(text, sender)
 				-- (HUNT-123) counted only when the timer will invite them (switch on); off, they only wait for a click
 				if o().autoInvite and DR.CountAuto then DR.CountAuto(made) end -- (Drive.Log: the careful record)
 			end
+			return
+		end
+		if c and c.state == "done" and (why == "thanks about the past" or (c.paidAt and W.Now() - c.paidAt < 300)) then
+			c.msg = text
+			DR.Changed()
 			return
 		end
 		local l = DR.Lead(sender, text, "whisper")

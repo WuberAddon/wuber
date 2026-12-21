@@ -247,11 +247,12 @@ local meta -- set while a crew whisper is queued (crewWhisper): what to note whe
 
 -- One WUBERT addon whisper (crew offers, the alert character).
 function DR.Whisper(target, kind, ...)
-	if DR.Lock and DR.Lock() == "rr" then return end
+	if DR.Lock and DR.Lock() == "rr" then return false end
 	target = str(target)
-	if not target then return end
+	if not target then return false end
 	local m = meta
 	queue({ text = pack(kind, ...), ch = "WHISPER", target = target, onSent = m and m.sent or nil, click = m and m.click })
+	return true
 end
 
 -- A fact of my own: applied here, then told to the others (as text, so this window reads
@@ -697,8 +698,9 @@ end
 
 function crewWhisper(target, b, kind, ...)
 	meta = { sent = left, click = b }
-	DR.Whisper(target, kind, ...)
+	local queued = DR.Whisper(target, kind, ...)
 	meta = nil
+	if not queued and b then b.unsent, b.last = b.unsent - 1, clock() end
 end
 
 -- (the CRW after a yes is one of my crew whispers too: heardWhisper sits above this)

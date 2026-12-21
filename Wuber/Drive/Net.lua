@@ -1039,7 +1039,7 @@ end
 
 W.Listen("SETTINGS", function(key)
 	if key == "drive" then closedQueue() end
-	if key == "drive" or key == "price" or key == "driver" or key == "summoners" then
+	if key == "drive" or key == "drive.showPass" or key == "price" or key == "driver" or key == "summoners" then
 		if NET.attached then checkBeacon() else DR.NetAttach() end
 	end
 end)

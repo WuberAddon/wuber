@@ -38,6 +38,7 @@ local S, N = W.Str, W.Num
 ---------------------------------------------------------------------------
 
 local offerCard
+local offerSeq = 0
 local OFFER_W, OFFER_H, OFFER_TOP = 330, 168, -120
 -- (v2.4 fix 3, stage B) the card takes its height from its text: up to three lines of body use the
 -- standard 168 (up to three lines of body, 49 px, as it always was); a fourth line and more make it
@@ -183,6 +184,7 @@ end
 function UI.CrewOffer(fromName, service, resume)
 	fromName = S(fromName)
 	if not fromName then return false end
+	offerSeq = offerSeq + 1
 	offerCard = offerCard or buildOffer()
 	local f = offerCard
 	local who = ScreensMod.crewName(fromName)
@@ -1191,6 +1193,7 @@ end)
 -- (may it open now?) the offer waits for the rules every self-opening card waits for (UI.MayOpen("crew"): a fight, a cinematic, the
 -- first seconds after login, the world map, another card of ours); a later offer replaces a waiting one
 W.Listen("DRIVE_OFFER", function(fromName, service)
+	offerSeq = offerSeq + 1
 	UI.WhenMayOpen("crew", function() UI.CrewOffer(fromName, service) end, { key = "crew", every = 1 })
 end)
 -- the game puts it away (a fight, a cinematic): unanswered and not used up; it comes back when UI.MayOpen says so
@@ -1201,8 +1204,10 @@ W.Listen("MAYOPEN_CLOSED", function()
 	f.token = (f.token or 0) + 1 -- (its timers stop; the seconds it was seen stay in f.seen)
 	f:Hide()
 	f:SetAlpha(0)
+	local seq = offerSeq
 	-- (a moment later: the fight's flag is not always set yet when the event arrives)
 	W.After(0.3, function()
+		if offerSeq ~= seq then return end
 		UI.WhenMayOpen("crew", function() UI.CrewOffer(from, svc, true) end, { key = "crew", every = 1 })
 	end)
 end)

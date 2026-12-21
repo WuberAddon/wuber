@@ -478,7 +478,16 @@ function W.CheckMilestones(silent)
 	local db = W.db or W.InitDB()
 	if not silent and W.loggedIn and db.driveMedalsFor ~= "2.6.4" and type(W.Drive) == "table" and type(W.Drive.MedalStats) == "function" then
 		db.driveMedalsFor = "2.6.4"
-		W.CheckMilestones(true)
+		local okM, dm = pcall(W.Drive.MedalStats)
+		if okM and type(dm) == "table" then
+			local ds = { drive = dm }
+			for _, m in ipairs(W.MILESTONES) do
+				if m.group == "driving" and not db.milestones[m.id] then
+					local ok, earned = pcall(m.test, ds)
+					if ok and earned then db.milestones[m.id] = 0 end
+				end
+			end
+		end
 	end
 	-- (2.9.0) the GLOW UP medals the same way: what this character had reached before is marked without a pop-up (only
 	-- these two rows: every other medal keeps its moment)
