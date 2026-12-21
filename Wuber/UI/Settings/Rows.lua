@@ -1810,10 +1810,6 @@ local function buildOverHead(c, y)
 end
 
 local function buildRiding8(c, y)
-	-- (2.9.5) one switch over every offer, tip and news card that comes up by itself (UI.MayOpen, UI.Toast); off by default
-	y = toggleRow(c, y, "onlyWhenOpened", W.L["Only when I open it"], W.L["Wuber stays quiet until you open it."],
-		W.L["On: no offers, news cards or notes come up by themselves. Your rides, places you asked to be told about, your open driver shift and new versions still show."],
-		function() return db().onlyWhenOpened == true end, function(on) set("onlyWhenOpened", on and true or false) end)
 	local tipsRow
 	y, tipsRow = toggleRow(c, y, "tips", W.L["Login tips"], W.L["A short tip inside Wuber the next time you open it."],
 		W.L["On: a small tip card shows when you open Wuber after login, each tip once. Off: none. Type /wuber tips for one now."],
@@ -1822,6 +1818,10 @@ local function buildRiding8(c, y)
 		W.L["Shows the first-open tips again, from the first: how to find a driver, how paying works and where to sell summons."],
 		function() if UI.ReplayCoach then UI.ReplayCoach() end end)
 	y = y + grew -- (k4) as above
+	-- (2.9.5) one switch over every offer, tip and news card that comes up by itself (UI.MayOpen, UI.Toast); off by default
+	y = toggleRow(c, y, "onlyWhenOpened", W.L["Only when I open it"], W.L["Wuber stays quiet until you open it."],
+		W.L["On: no offers, news cards or notes come up by themselves. Your rides, places you asked to be told about, your open driver shift and new versions still show."], -- the row's tip
+		function() return db().onlyWhenOpened == true end, function(on) set("onlyWhenOpened", on and true or false) end)
 	y = toggleRow(c, y, "flightOffers", W.L["Flight offers"], W.L["A summon that beats flying: beside the flight map, on it, and while you fly."],
 		W.L["Shows a faster summon at a flight master's map, and once mid-flight. Never in combat or during a ride. Off: no cards."],
 		function()

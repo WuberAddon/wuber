@@ -452,7 +452,7 @@ function Mod.Why()
 	if not W.db then return nil end
 	if W.db.birdTip == false then return W.L["Skip the bird: off. Turn Flight offers on in Settings, Riding."] end
 	local _, gate = UI.MayOpen("bird")
-	if gate == "quiet" then return W.L["Skip the bird: off. Only when I open it is on in Settings, Riding."] end
+	if gate == "quiet" then return W.L["Skip the bird: off. Only when I open it is on in Settings, Riding."] end -- a Chat line (/wuber why)
 	if gate == "combat" then return W.L["Skip the bird: not in combat."] end
 	if gate == "cinematic" then return W.L["Skip the bird: not during a cinematic."] end
 	if gate == "login" then return W.L["Skip the bird: shows a few seconds after login."] end

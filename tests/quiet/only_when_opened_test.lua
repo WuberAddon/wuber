@@ -73,7 +73,7 @@ end)
 test("only when opened: a driver who is open still gets the notes their shift needs", function()
 	local w, r, W, UI = world({ onlyWhenOpened = true })
 	local isOpen = W.Drive.IsOpen
-	W.Drive.IsOpen = function() return true end
+	W.Drive.IsOpen = function() return true end -- stub: true while selling; going open for real needs a Warlock at a summoning spot
 	ok(UI.Toast("Bob asked for a summon", "ask"), "a rider asking shows while open")
 	W.Drive.IsOpen = isOpen
 	T.clean(w)
