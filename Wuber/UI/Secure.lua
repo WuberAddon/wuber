@@ -233,13 +233,14 @@ end
 -- (a sheet may start to move a frame after it opens), until the pill holds still.
 local SETTLE = 0.5
 local settling = false
+local function onSettle()
+	settling = false
+	if UI.SyncSecure then UI.SyncSecure() end
+end
 local function settleLater()
 	if settling or type(W.After) ~= "function" then return end
 	settling = true
-	W.After(0.1, function()
-		settling = false
-		if UI.SyncSecure then UI.SyncSecure() end
-	end)
+	W.After(0.1, onSettle)
 end
 
 -- Whether the window's animation (ui.animUntil) keeps an overlay off its pill now. (2.9.1) Not the Request overlay out of
@@ -466,7 +467,10 @@ local function placeOverlay(b, pill)
 	-- (2.9.1) from UIParent's corner, wherever a UI addon put it (KitMod.ScreenOrigin): from the screen's corner the overlay
 	-- lay beside the pill for those players and every click on Request fell on the pill ("One moment - click Request again")
 	local ox, oy = KitMod.ScreenOrigin()
-	local sig = overlaySig(l, bt, w, h, s, ox, oy)
+	local sig = b.sig
+	if sig == nil or b._l ~= l or b._bt ~= bt or b._w ~= w or b._h ~= h or b._s ~= s or b._ox ~= ox or b._oy ~= oy then
+		sig = overlaySig(l, bt, w, h, s, ox, oy)
+	end
 	-- (2.9.3) Read live strata/level of pill and its top-level ancestor (and of b itself, never trusting cached b.level/b.strata).
 	-- When the window or standalone card is already at FULLSCREEN_DIALOG (WorldMapFrame open, overOptions, overPaused) or higher,
 	-- SetToplevel raises within that strata and both would tie at 10000: escalate to TOOLTIP so a raise can never bury the overlay.
@@ -483,13 +487,14 @@ local function placeOverlay(b, pill)
 	end
 	-- over the open world map too (the game raises a map that opens after the overlay was placed)
 	local mapLevel
-	strata, mapLevel = KitMod.OverMap(strata, level)
+	strata, mapLevel = KitMod.OverMap(strata, level, false)
 	if curStrata ~= strata or curLevel ~= mapLevel then
 		if curStrata ~= strata then b:SetFrameStrata(strata) end
 		if curLevel ~= mapLevel then b:SetFrameLevel(mapLevel) end
 	end
 	b.level, b.strata = mapLevel, strata
 	b._l, b._bt, b._w, b._h, b._pe, b._ue, b._resyncSeq = l, bt, w, h, pe, ue, resyncSeq
+	b._s, b._ox, b._oy = s, ox, oy
 	b._ps, b._pl, b._ws, b._wl, b._mapShown = ps, pl, ws, wl, mapShown
 	if b.sig ~= sig then
 		b:SetScale(s)

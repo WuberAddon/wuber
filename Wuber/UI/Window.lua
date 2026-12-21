@@ -249,8 +249,12 @@ local function applyScale()
 		if T and T.Resized then W.Safe("resized", T.Resized, win) end
 		UI.Refresh(true)
 	end
+	local upScale = N(UIParent and UIParent.GetEffectiveScale and UIParent:GetEffectiveScale()) or 0
+	local winScale = N(win.GetEffectiveScale and win:GetEffectiveScale()) or 0
+	local scaleChanged = (ui._lastUpScale ~= upScale or ui._lastWinScale ~= winScale)
+	ui._lastUpScale, ui._lastWinScale = upScale, winScale
 	-- (2.9.1 / 2.9.3) keep overlays synced after scale or fold changes even if resized was false
-	if win:IsShown() and not KitMod.inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
+	if (resized or scaleChanged) and win:IsShown() and not KitMod.inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
 end
 UI.ApplyScale = applyScale
 

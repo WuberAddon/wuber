@@ -606,18 +606,25 @@ local STRATA_BY_RANK = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLS
 function Mod.StrataRank(strata)
 	return STRATA_RANK[strata] or 0
 end
-function Mod.OverMap(strata, level)
+function Mod.OverMap(strata, level, needKey)
 	local map = type(WorldMapFrame) == "table" and WorldMapFrame or nil
 	if not (map and type(map.IsShown) == "function" and type(map.GetFrameStrata) == "function" and type(map.GetFrameLevel) == "function") then
+		if needKey == false then return strata, level end
 		return strata, level, ""
 	end
 	local okS, shown = pcall(map.IsShown, map)
-	if not okS or W.Plain(shown) ~= true then return strata, level, "" end
+	if not okS or W.Plain(shown) ~= true then
+		if needKey == false then return strata, level end
+		return strata, level, ""
+	end
 	local okA, ms = pcall(map.GetFrameStrata, map)
 	local okL, ml = pcall(map.GetFrameLevel, map)
 	ms, ml = okA and W.Plain(ms) or nil, okL and N(ml) or nil
 	local mr, sr = STRATA_RANK[ms or ""], STRATA_RANK[strata] or 0
-	if not (mr and ml) then return strata, level, "" end
+	if not (mr and ml) then
+		if needKey == false then return strata, level end
+		return strata, level, ""
+	end
 	if mr > sr then strata, sr = ms, mr end
 	if mr == sr and level <= ml then
 		level = math.min(10000, ml + 100)
@@ -626,6 +633,7 @@ function Mod.OverMap(strata, level)
 			strata = STRATA_BY_RANK[sr]
 		end
 	end
+	if needKey == false then return strata, level end
 	return strata, level, ("M%s:%d"):format(tostring(ms), ml)
 end
 -- (2.9.1) Where UIParent's bottom-left corner is on the screen, in screen units (its GetLeft/GetBottom times its effective

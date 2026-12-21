@@ -463,10 +463,11 @@ local function buildMini()
 	end, "gift")
 	f.grip = buildGrip(f)
 	f:HookScript("OnShow", function()
-		if not (W.InCombat and W.InCombat()) and UI and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
-	end)
-	f:HookScript("OnHide", function()
-		if not (W.InCombat and W.InCombat()) and UI and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
+		if D._updatingMini then return end
+		local uis = UI and UI.state
+		if not (W.InCombat and W.InCombat()) and UI and UI.SyncSecure and uis and ((uis.win and uis.win:IsShown()) or uis.armedPlace) then
+			W.Safe("secure", UI.SyncSecure)
+		end
 	end)
 	f:Hide()
 	st.mini = f
@@ -1136,9 +1137,17 @@ local function updateMini()
 end
 -- (a repaint only reads the driver's settings: they are looked up once for it, DR.CharOnce)
 function D.UpdateMini()
+	D._updatingMini = true
 	local once = DR and DR.CharOnce
-	if type(once) == "function" then return once(updateMini) end
-	return updateMini()
+	local ok, r1, r2
+	if type(once) == "function" then
+		ok, r1, r2 = pcall(once, updateMini)
+	else
+		ok, r1, r2 = pcall(updateMini)
+	end
+	D._updatingMini = nil
+	if not ok then error(r1, 0) end
+	return r1, r2
 end
 
 ---------------------------------------------------------------------------
