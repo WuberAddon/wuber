@@ -311,9 +311,11 @@ end
 
 local function heardBags()
 	local s = Eats.Stock()
-	local total = s.water * 1000 + s.food
-	if total ~= lastTotal then
-		lastTotal = total
+	local parts = { s.byHand and "h" or "b" }
+	for _, r in ipairs(s.rows) do parts[#parts + 1] = r.id .. ":" .. r.count end
+	local sig = table.concat(parts, ",")
+	if sig ~= lastTotal then
+		lastTotal = sig
 		W.Fire("EATS", "stock")
 	end
 end

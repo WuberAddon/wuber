@@ -209,6 +209,7 @@ end
 -- whether it was sent.
 function Raincheck.Ask(id)
 	if not Raincheck.CanAsk(id) then return false end
+	if type(id) == "table" then id = id.id end
 	id = rideId(id)
 	local k = remember(id)
 	if not k or not bump(sent, id, RK.PER_RIDE) then return false end

@@ -6,7 +6,7 @@
 -- Internals: (none)
 -- Uses: UI.Driver.Screens, UI.Driver.Wizard
 -- Later: (none)
--- Events: listens SETTINGS; fires SETTINGS
+-- Events: listens SETTINGS, Listen DRIVE_EARNINGS_RESET; fires SETTINGS
 -- Standalone: no
 -- Test: tests/ui/driver/sheets_test.lua
 -- From: UI_Drive.lua 2111-2668 (Wuber 2.2.1); the shift card: UI.Driver.Earnings (2.2.3)
@@ -47,11 +47,25 @@ local function placeName(p)
 	return S(p)
 end
 
--- (2.6.0) The price hint under "My price": what the open drivers heard now ask (W.DriverList.PriceRange: lowest, middle,
--- highest), or nil when none is heard. Words only: nothing is sent and the price is never changed for the driver.
-function D.MarketText()
+-- (2.6.0, 2.9.2) The price hint under "My price": what open drivers in `dest` ask now (W.DriverList.PriceRange(dest)),
+-- falling back clearly to "Across all places" when alone there (or global when dest is nil). Words only: nothing is
+-- sent and the driver's price is never pre-filled or changed.
+function D.MarketText(dest)
 	local DL = W.DriverList
 	if type(DL) ~= "table" or type(DL.PriceRange) ~= "function" then return nil end
+	local place = S(dest)
+	if place and place ~= "" and place ~= "Unknown" then
+		local label = W.PlaceLabel(place)
+		local lo, mid, hi, n = DL.PriceRange(place)
+		if lo then
+			if n == 1 then return W.Lf("One open driver in %s asks %s now", label, money(lo)) end
+			return W.Lf("Open drivers in %s now (%d): lowest %s, middle %s, highest %s", label, n, money(lo), money(mid), money(hi))
+		end
+		local glo, gmid, ghi, gn = DL.PriceRange()
+		if not glo then return nil end
+		if gn == 1 then return W.Lf("No other open drivers in %s. Across all places: one asks %s", label, money(glo)) end
+		return W.Lf("No other open drivers in %s. Across all places: lowest %s, middle %s, highest %s", label, money(glo), money(gmid), money(ghi))
+	end
 	local lo, mid, hi, n = DL.PriceRange()
 	if not lo then return nil end
 	if n == 1 then return W.Lf("One open driver asks %s now", money(lo)) end
@@ -100,15 +114,29 @@ D.screens.sheet = function(parent)
 	s.market:SetPoint("TOPRIGHT", b, "TOPRIGHT", -22, -(y + 54))
 	s.market:SetWidth(328)
 	T.Try(s.market, "SetWordWrap", true)
-	T.Try(s.market, "SetMaxLines", 2)
+	T.Try(s.market, "SetMaxLines", 4)
+	function s.currentDest()
+		if s.mode == "choose" then
+			local txt = S(s.search and s.search:Text()) or S(s.dest)
+			if txt and txt ~= "" and txt ~= "Unknown" then return txt end
+		end
+		local here = type(W.DestHere) == "function" and call(W.DestHere) or nil
+		local p = placeName(here)
+		if p == "Unknown" then return nil end
+		return p
+	end
+	function s.refreshMarket()
+		s.market:SetText(D.MarketText(s.currentDest()) or "")
+	end
 	y = y + 56
 	s.yTo = y
 	s.toLabel = rowLabel(W.L["Summon to"], y + 7)
 	s.where = T.Segmented(b, {
 		{ value = "here", label = W.L["Where I stand"], tip = W.L["Riders are summoned to the place you're standing in (it follows you)."] },
-		{ value = "choose", label = W.L["Choose"], tip = W.L["Pick a place by name: it stays the same wherever you stand."] },
+		{ value = "choose", label = W.L["Choose"], tip = W.L["Pick a place by name: only listed while you stand there."] },
 	}, "here", function(v)
 		s.mode = v
+		s.refreshMarket()
 		s.layout()
 	end, 220, 28, { byLabel = true }) -- (#262) each segment as wide as its words, the spare shared: "Where I stand" is the longer one
 	D.CalmSegmented(s.where)
@@ -117,11 +145,17 @@ D.screens.sheet = function(parent)
 	y = y + 38
 	s.yChoose = y
 	s.search = T.Field(b, 320, 32, { placeholder = W.L["Search places (Undercity, Ratchet...)"], max = 40,
-		onChange = function(text) s.results(text) end,
+		onChange = function(text)
+			s.results(text)
+			local prev = s.market:GetText() or ""
+			s.refreshMarket()
+			if (s.market:GetText() or "") ~= prev then s.layout() end
+		end,
 		onEnter = function() s.commit(true) end }) -- (#304) Enter saves, like in the price box
 	T.Tip(s.search.edit, W.L["Choose a place"], W.L["Type part of a place's name and tap it below."])
 	-- an empty place box means "where I stand" (ING-04): say so under it
 	s.emptyNote = T.Text(b, "caption", "muted", "LEFT", "regular")
+	D.WrapLines(s.emptyNote, 2)
 	s.emptyNote:SetWidth(320)
 	s.emptyNote:SetText(W.L["Leave it empty to use where you stand."])
 	s.capH = 18
@@ -135,6 +169,9 @@ D.screens.sheet = function(parent)
 			s.search:SetText(self.place)
 			pcall(s.search.edit.ClearFocus, s.search.edit)
 			for _, x in ipairs(s.hits) do x:Hide() end
+			s.hitRows = 0
+			s.refreshMarket()
+			s.layout()
 			s.check()
 		end)
 		T.Tip(h, function(self) return W.PlaceLabel(self.place) end, W.L["Summon riders to this place."])
@@ -339,7 +376,7 @@ D.screens.sheet = function(parent)
 		s.search:SetText(s.dest or "")
 		s.also:SetText((want and want ~= "" and not W.SamePlace(want, S(c.dest) or "")) and "" or (S(c.destWords) or ""))
 		s.service:SetText(S(c.service) or "")
-		s.market:SetText(D.MarketText() or "")
+		s.refreshMarket()
 		for _, h in ipairs(s.hits) do h:Hide() end
 		s.hitRows = 0
 		s.layout()
@@ -1004,6 +1041,7 @@ local function layoutTiles(s, b, compact)
 end
 
 local bestNightState = {}
+W.Listen("DRIVE_EARNINGS_RESET", function() bestNightState = {} end)
 
 -- (2.6.3, 263-D12) "New best night!" once per server day at shift end when tonight beats every prior night.
 function D.ShiftBestNight(sum)

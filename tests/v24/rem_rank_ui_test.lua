@@ -224,11 +224,12 @@ local function ownLine(a, W, text)
 	return t
 end
 
-test("v24 ranks ui: the driver's own line on the wide Drive page, with its words at 73, 1 and 1000", function()
+test("v24 ranks ui: the driver's own line on the wide Drive page, with its words at 73, 1, 1000 and 99999", function()
 	for _, case in ipairs({
 		{ 73, "Black Cab · 73 summons · 177 to Chauffeur" },
 		{ 1, "Learner · 1 summon · 9 to Cabbie" },
-		{ 1000, "Has The Knowledge · 1000 summons" },
+		{ 1000, "Has The Knowledge · 1000 summons · 1000 to Been Busy, Mate?" },
+		{ 99999, "Literally Uber · 99999 summons" },
 	}) do
 		local w, a, W = console(case[1])
 		local t = ownLine(a, W, case[2])
@@ -245,7 +246,7 @@ test("v24 ranks ui: the driver's own line on the wide Drive page, with its words
 			ok(Tr.l >= C.l - 0.5 and Tr.l + Tr.w <= C.l + C.w + 0.5 and Tr.b >= C.b - 0.5 and Tr.b + Tr.h <= C.b + C.h + 0.5, case[1] .. ": the line is inside its card")
 			local body = resolve(card.wuberTip.text, card)
 			ok(body:find("Verified summons count once a rider who asked through Wuber arrives by your summon", 1, true), case[1] .. ": the tip's words")
-			if case[1] == 1000 then
+			if case[1] == 99999 then
 				ok(not body:find("next title", 1, true), "no next title on the top rung")
 			else
 				ok(body:find("The next title comes at", 1, true), case[1] .. ": the next title")
@@ -400,14 +401,21 @@ test("v24 ranks ui: a real click where the pill is posts the brag line to the gu
 	T.clean(w)
 end)
 
-test("v24 ranks ui: on the top rung the line is Has The Knowledge", function()
+test("v24 ranks ui: on rung 5 the line is Has The Knowledge and on top rung Literally Uber", function()
 	local w, d = cardUp(1000, 5, "Has The Knowledge", "Night Watch")
 	shownTexts(d, "New title", "Has The Knowledge", "1000 verified summons", "Tell the guild")
 	d:clickOn(pillOf(d))
 	eq(#posts(w), 1, "one guild post")
-	eq(posts(w)[1].text, "[Wuber] Anita has summoned 1,000 riders and Has The Knowledge.", "the top rung line")
+	eq(posts(w)[1].text, "[Wuber] Anita has summoned 1,000 riders and Has The Knowledge.", "rung 5 line")
 	eq(d.W.Char().rank.bragRung, 5, "bragRung 5")
 	T.clean(w)
+	local w2, d2 = cardUp(99999, 16, "Literally Uber", "Night Watch")
+	shownTexts(d2, "New title", "Literally Uber", "99999 verified summons", "Tell the guild")
+	d2:clickOn(pillOf(d2))
+	eq(#posts(w2), 1, "one guild post at top rung")
+	eq(posts(w2)[1].text, "[Wuber] Anita has summoned 99,999 riders and is Literally Uber.", "top rung line")
+	eq(d2.W.Char().rank.bragRung, 16, "bragRung 16")
+	T.clean(w2)
 end)
 
 test("v24 ranks ui: a rung already bragged about shows the card without the pill", function()

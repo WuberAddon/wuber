@@ -199,10 +199,9 @@ local function rises(s) return s.reason ~= nil or (s.flight and isNew()) end
 -- row; never throws (0 on any error).
 function FM.HomeSlot(content, x, y, where, empty, tight)
 	local ok, h, row = pcall(function()
-		if where == "top" then st.live, st.topUsed = false, 0 end
+		if where == "top" then st.live, st.topUsed, st.tight, st.tail = false, 0, tight, nil end
 		local s = FM.State()
 		if not s then hideRow("list") return 0 end
-		if where == "top" then st.tight, st.tail = tight, nil end
 		local up = rises(s) and not st.tight
 		-- (2.7.0) something true right now (a Stowaway where you stand) lifts the row above the drivers only while that
 		-- leaves the page as it was: FM.Settle counts the room after the layout and says "compact" (one line) or "tail"

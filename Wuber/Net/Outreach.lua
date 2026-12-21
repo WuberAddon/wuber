@@ -429,10 +429,12 @@ local function mentionHeard(sender, chanName, chanBase)
 		for i = #mentionSent, 1, -1 do
 			if t2 - mentionSent[i] >= 3600 then table.remove(mentionSent, i) end
 		end
-		if #mentionSent >= NETK.MENTION_CAP or mentionBlocked(key, t2) then return end
+		if #mentionSent >= NETK.MENTION_CAP or mentionBlocked(key, t2) then mentionAt[key] = nil return end
 		if sendMentionQ(key, name) then
 			mentionSent[#mentionSent + 1] = t2
 			mentionStamp(key)
+		else
+			mentionAt[key] = nil
 		end
 	end)
 end

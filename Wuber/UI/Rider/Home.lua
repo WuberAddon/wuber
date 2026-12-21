@@ -761,9 +761,14 @@ function UI.FillPlaceChips(s, all)
 	local current = f and (f.place or f.text) or nil
 	local function same(a, b) return a and b and a:lower() == b:lower() end
 	local want = { { label = W.L["All"], place = nil, on = f == nil } }
-	for _, p in ipairs(order) do want[#want + 1] = { label = p, place = p, on = same(current, p) } end
+	local matched = false
+	for _, p in ipairs(order) do
+		local on = same(current, p)
+		if on then matched = true end
+		want[#want + 1] = { label = p, place = p, on = on }
+	end
 	-- a searched place with nobody going there yet still shows, selected
-	if f and f.place and not count[f.place] then table.insert(want, 2, { label = f.place, place = f.place, on = true }) end
+	if f and f.place and not matched then table.insert(want, 2, { label = f.place, place = f.place, on = true }) end
 	local chips = {}
 	for i, it in ipairs(want) do
 		local c = row.list[i]

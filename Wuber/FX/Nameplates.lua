@@ -5,7 +5,8 @@
 --   W.BallerMarkLeft, P.BallerSweep, P.BallerEnsureSelf, P.BallerSelf, P.BallerSelfTicking, P.BallerRestore, P.MarkTop, P.StackBottom,
 --   P.SelfShadesUp: the Gold Aviator Shades and the one over-head stack; 2.9.0 GLOW UP: P.GlowSweep, P.GlowSelf,
 --   P.GlowHolder, P.GlowCount, P.GlowReleaseAll, P.GLOW, and the stack's "glow" layer; 2.9.0 Christmas hat:
---   P.XmasSweep, P.XmasEnsureSelf, P.XmasReleaseAll, P.XmasHolder, P.XmasSelf, P.XmasCount)
+--   P.XmasSweep, P.XmasEnsureSelf, P.XmasReleaseAll, P.XmasHolder, P.XmasSelf, P.XmasCount;
+--   2.9.2 top driver ranks: P.TopRankHolder)
 -- Internals: hook slot emblem (set by FX.Emblem: the Pioneers' emblems follow the same plates)
 -- Uses: Theme.Widgets
 --   (T.PioneerLook, T.PioneerBadge, T.PIONEER are read at run time)
@@ -52,7 +53,7 @@ local FRIENDLY_CVARS = { "nameplateShowFriends", "nameplateShowFriendlyPlayers" 
 local SELF_REF_ZOOM = 12     -- camera distance (yards) at which your own crown is its base size
 
 local byUnit = {}            -- [unit token] = holder
-local free = { crown = {}, vig = {}, badge = {}, pioneer = {} }
+local free = { crown = {}, vig = {}, badge = {}, pioneer = {}, toprank = {} }
 local count = 0
 
 -- FX.Emblem's hook slot (it loads later and fills it): plate events and the 2 s sweep reach it.
@@ -124,13 +125,34 @@ local function pioneerOf(key)
 	return T.PioneerLook(key)
 end
 
--- "crown", "pioneer" (with "rider" / "driver"), "vig", "badge" (with the badge id) or nil
+-- (2.9.2) top-rank driver while actively selling (beacon rank >= rung 9 / 5,000+, open/busy only, not hidden)
+local function topRankFor(key)
+	local d = driverFor(key)
+	if not d or (d.state ~= "open" and d.state ~= "busy") then return nil end
+	local rank = W.Num(d.rank)
+	if not rank or type(W.RankOf) ~= "function" then return nil end
+	local rung, title = W.RankOf(rank)
+	if not rung or rung < (W.TOP_RANK_RUNG or 9) then return nil end
+	local id = W.FX and type(W.FX.TitleForRung) == "function" and W.FX.TitleForRung(rung, false) or nil
+	if not id or not (W.FX and W.FX.Has("title_" .. id)) then return nil end
+	return id, rung, title, rank, d
+end
+
+local function topRankLabel(key, d)
+	local raw = (type(d) == "table" and (W.Str(d.short) or W.Str(d.name))) or key or ""
+	if type(W.ShowName) == "function" and raw ~= "" then return W.ShowName(raw, "driver") end
+	return raw
+end
+
+-- "crown", "pioneer" (with "rider" / "driver"), "vig", "toprank" (with title id), "badge" (with the badge id) or nil
 local function lookFor(key)
 	if not key or xmasOn() then return nil end
 	if W.IsCreator(key) then return "crown" end
 	local pioneer = pioneerOf(key)
 	if pioneer then return "pioneer", pioneer end
 	if type(W.IsVig) == "function" and W.IsVig(key) == true then return "vig" end
+	local topId = topRankFor(key)
+	if topId then return "toprank", topId end
 	local d = driverFor(key)
 	local badge = d and W.Str(d.badge)
 	if badge and W.FX and W.FX.Has("badge_" .. badge) then return "badge", badge end
@@ -165,6 +187,51 @@ local function newHolder(kind, badge)
 	elseif kind == "pioneer" then
 		local T = W.Theme
 		h = T and type(T.PioneerBadge) == "function" and T.PioneerBadge(UIParent, badge, PIONEER_SIZE, false) or nil
+	elseif kind == "toprank" then
+		-- (2.9.2) top-tier badge + gold driver name while selling: fixed scale 1, never Scale-animated
+		local T = W.Theme
+		local frame = CreateFrame("Frame", nil, UIParent)
+		call(frame, "EnableMouse", false)
+		local emb = fx.Flipbook(frame, "title_" .. badge, BADGE_SIZE)
+		if not emb then return nil end
+		emb:SetPoint("LEFT", frame, "LEFT", 0, 0)
+		frame.emblem = emb
+		local pill = CreateFrame("Frame", nil, frame)
+		call(pill, "EnableMouse", false)
+		pill:SetPoint("LEFT", emb, "RIGHT", 4, 0)
+		if T and type(T.Rounded) == "function" then
+			pill.bg = T.Rounded(pill, "black", 8, "BACKGROUND", 0)
+			if pill.bg and pill.bg.SetAlpha then pill.bg:SetAlpha(0.78) end
+		end
+		local fs = T and type(T.Text) == "function" and T.Text(pill, "sub", "gold", "LEFT", "bold") or pill:CreateFontString(nil, "OVERLAY")
+		if not (T and type(T.Text) == "function") then
+			fs:SetTextColor(0.976, 0.773, 0.243, 1)
+		end
+		fs:SetPoint("LEFT", pill, "LEFT", 6, 0)
+		frame.pill, frame.name = pill, fs
+		frame.SetTopRank = function(self, tid, label)
+			label = W.Str(label) or ""
+			if tid and self.emblem and self.topTitleId ~= tid then
+				self.emblem:SetBook("title_" .. tid)
+				self.topTitleId = tid
+			end
+			self.topLabel = label
+			self.name:SetText(label)
+			local nw = (T and type(T.MeasureText) == "function" and W.Num(T.MeasureText(label, "sub", "bold"))) or (#label * 7)
+			nw = math.max(24, math.ceil(nw * 1.06) + 2)
+			self.name:SetWidth(nw)
+			local pw = nw + 12
+			self.pill:SetSize(pw, 20)
+			self.topW = BADGE_SIZE + 4 + pw
+			self:SetSize(self.topW, BADGE_SIZE)
+			return true
+		end
+		frame.Refresh = function(self)
+			if self.emblem and self.emblem.Refresh then self.emblem:Refresh() end
+		end
+		frame.topTitleId = badge
+		frame:SetTopRank(badge, "")
+		h = frame
 	else
 		h = fx.Badge(UIParent, badge, BADGE_SIZE)
 	end
@@ -180,7 +247,9 @@ local function release(h)
 	if not h then return end
 	h:Hide()
 	h:ClearAllPoints()
-	pcall(h.SetParent, h, UIParent)
+	if h.plateKind ~= "toprank" or not W.InCombat() then
+		pcall(h.SetParent, h, UIParent)
+	end
 	h.unit, h.plate, h.key = nil, nil, nil
 	local list = free[h.plateKind or "badge"]
 	list[#list + 1] = h
@@ -203,6 +272,9 @@ local function place(h, plate)
 	if h.plateKind == "crown" or h.plateKind == "vig" then
 		h:SetSize(CROWN_SIZE, CROWN_SIZE)
 		h:SetPoint("BOTTOM", plate, "TOP", 0, CROWN_GAP + (mooHere() and MOO_LIFT or 0))
+	elseif h.plateKind == "toprank" then
+		h:SetSize(h.topW or (BADGE_SIZE + 60), BADGE_SIZE)
+		h:SetPoint("BOTTOM", plate, "TOP", 0, BADGE_GAP)
 	else
 		local size = h.plateKind == "pioneer" and PIONEER_SIZE or BADGE_SIZE
 		h:SetSize(size, size)
@@ -221,6 +293,9 @@ local function attach(unit, plate, kind, badge, key)
 	if h and kind == "pioneer" and h.SetKind then h:SetKind(badge) end
 	if not h then h = newHolder(kind, badge) end
 	if not h then return nil end
+	if kind == "toprank" and h.SetTopRank then
+		h:SetTopRank(badge, topRankLabel(key, driverFor(key)))
+	end
 	local ok = pcall(place, h, plate)
 	if not ok then
 		release(h)
@@ -240,6 +315,7 @@ local function tryUnit(unit)
 	local key = playerKey(unit)
 	local kind, badge = lookFor(key)
 	if not kind then return end
+	if kind == "toprank" and (W.InCombat() or W.InInstance()) then return end
 	local plate = getPlate(unit)
 	if not plate then return end
 	local h = attach(unit, plate, kind, badge, key)
@@ -279,13 +355,24 @@ function P.Sweep()
 		return
 	end
 	for unit, h in pairs(byUnit) do
-		local keep = api(UnitExists, unit) == true
-		if keep then
-			local key = playerKey(unit)
-			local kind, badge = lookFor(key)
-			keep = key == h.key and kind == h.plateKind and (kind == "crown" or kind == "vig" or badge == h.badgeId) and getPlate(unit) == h.plate
+		if h.plateKind == "toprank" and W.InCombat() then
+			-- never reparent or drop in combat (hidden on PLAYER_REGEN_DISABLED)
+		else
+			local keep = api(UnitExists, unit) == true
+			if keep then
+				local key = playerKey(unit)
+				local kind, badge = lookFor(key)
+				keep = key == h.key and kind == h.plateKind
+					and (kind == "crown" or kind == "vig" or badge == h.badgeId)
+					and not (kind == "toprank" and W.InInstance())
+					and getPlate(unit) == h.plate
+				if keep and kind == "toprank" and h.SetTopRank then
+					local wantLabel = topRankLabel(key, driverFor(key))
+					if h.topLabel ~= wantLabel then h:SetTopRank(badge, wantLabel) end
+				end
+			end
+			if not keep then drop(unit) end
 		end
-		if not keep then drop(unit) end
 	end
 	for i = 1, 40 do
 		local unit = "nameplate" .. i
@@ -294,6 +381,10 @@ function P.Sweep()
 end
 
 function P.Count() return count end
+function P.TopRankHolder(unit)
+	local h = unit and byUnit[unit]
+	return (h and h.plateKind == "toprank" and h:IsShown()) and h or nil
+end
 
 ---------------------------------------------------------------------------
 -- Your own crown: your character stays in the middle of the screen while the camera follows
@@ -484,6 +575,19 @@ local function badgeIcon(id, key)
 		col * 64 + 2, col * 64 + 62, row * 64 + 2, row * 64 + 62)
 end
 
+local function topTitleIcon(id)
+	local first = id and W.FX and W.FX.TitleFirst and W.FX.TitleFirst(id)
+	if not first then return "" end
+	local sh = W.FX and W.FX.SheetInfo and W.FX.SheetInfo("title_emblems_top")
+	local w = (sh and sh.w) or 1024
+	local h = (sh and sh.h) or 512
+	local cell = (sh and sh.cell) or 64
+	local cols = (sh and sh.cols) or math.floor(w / cell)
+	local col, row = first % cols, math.floor(first / cols)
+	return ("|TInterface\\AddOns\\Wuber\\Media\\fx\\title_emblems_top:14:14:0:0:%d:%d:%d:%d:%d:%d|t "):format(
+		w, h, col * cell + 2, col * cell + cell - 2, row * cell + 2, row * cell + cell - 2)
+end
+
 local PIN_ICON = "|TInterface\\AddOns\\Wuber\\Media\\pin:14:14|t"
 
 local function lineFor(key)
@@ -523,7 +627,11 @@ local function lineFor(key)
 	elseif rode >= 2 then
 		text = text .. "\n" .. W.Plural(rode, "You rode with them %d time", "You rode with them %d times") -- Tooltip line (GameTooltip:AddLine)
 	end
-	return badgeIcon(W.Str(d.badge), key) .. text, 0.804, 0.490, 0.961
+	local topId, _, topTitle = topRankFor(key)
+	local icon = topId and topTitleIcon(topId) or badgeIcon(W.Str(d.badge), key)
+	if topTitle then text = W.L[topTitle] .. " · " .. text end
+	if topId then return icon .. text, 0.976, 0.773, 0.243 end
+	return icon .. text, 0.804, 0.490, 0.961
 end
 P.TooltipLine = lineFor
 
@@ -984,6 +1092,7 @@ local function markTop(key)
 	local kind = lookFor(key)
 	if kind == "crown" or kind == "vig" then return CROWN_GAP + (mooHere() and MOO_LIFT or 0) + CROWN_SIZE end
 	if kind == "pioneer" then return BADGE_GAP + PIONEER_SIZE end
+	if kind == "toprank" then return BADGE_GAP + BADGE_SIZE end
 	if kind then return BADGE_GAP + BADGE_SIZE end
 	return 0
 end
@@ -2975,6 +3084,7 @@ end
 function P.XmasCount() return XM.count end
 
 W.On("PLAYER_REGEN_DISABLED", function()
+	for _, h in pairs(byUnit) do if h.plateKind == "toprank" and h:IsShown() then h:Hide() end end
 	if cast.holder and cast.holder:IsShown() then cast.holder:Hide() cast.unit = nil end -- our own frame only
 	if beamP.holder and beamP.holder:IsShown() then beamP.holder:Hide() beamP.run = nil end -- (released after combat)
 	for _, h in pairs(ballerByUnit) do if h:IsShown() then h:Hide() end end
@@ -2986,6 +3096,10 @@ W.On("PLAYER_REGEN_DISABLED", function()
 	XM.hideSelf()
 end)
 W.On("PLAYER_REGEN_ENABLED", function()
+	for _, h in pairs(byUnit) do
+		if h.plateKind == "toprank" then h:SetShown(wanted() and not W.InInstance()) end
+	end
+	W.Safe("plates sweep", P.Sweep)
 	if cast.key then W.Safe("cast portal", P.CastPortalUpdate) end
 	if beamP.holder and not beamP.run and beamP.unit then beamRelease() end
 	local myK = myKeyNow()

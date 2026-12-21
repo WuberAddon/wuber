@@ -326,6 +326,7 @@ function W.AskFlight(driverKey)
 	local ak = d.key .. "|" .. a .. "|" .. b
 	local last, lt = fly.asked[ak], fly.lastTo[d.key]
 	if (last and t - last < NETK.FLY_GAP) or (lt and t - lt < NETK.FLY_GAP) or waiting(d.key, t) then return false end
+	if (fly.count[d.key] or 0) >= NETK.FLY_PEER_MAX then return false end
 	if roomLeft(t) <= 0 or not outboxRoom() then return false end
 	local addr = address(d.addr or d.name)
 	if not addr or not flySend(addr, d.key, "F~" .. W.PROTO .. "~" .. s .. "~?~" .. a .. ":" .. b) then return false end

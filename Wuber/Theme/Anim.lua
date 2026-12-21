@@ -985,7 +985,7 @@ local function pageMove(stays, leaves, opts, push)
 	end
 	if T.ReduceMotion() then
 		if leaves then leaves:Hide() end
-		m.leaves, m.fades = nil, stays
+		m.fades = stays
 		stays:SetAlpha(0)
 		stays:Show()
 		PAGE.moves[clip] = m

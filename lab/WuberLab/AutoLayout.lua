@@ -151,6 +151,18 @@ MANUAL.drive_wuberhour_card = "The layout check sets realm time to 16:15 to chec
 MANUAL.wuberhour_popup = "The layout check sets realm time to 16:15 to check the standalone 4:15 WUBER HOUR pop-up card at any hour of the day. "
 	.. "The real game only shows this pop-up between 16:15 and 17:19 realm time for a ready Warlock who has not enabled every-day WUBER HOUR. "
 	.. "In the real game the Auto check's a291_hour_popup row (Auto291.lua) covers it: realm clock faked to 16:16, every day off."
+MANUAL.mini_sg_empty_small = "The layout check stages the floating driving bar at Small size under the Arcane Plasma living skin with an empty queue to verify the Skip and Gift icon slots stay hidden while keeping their room. "
+	.. "Stays a hand step: switch to Arcane Plasma and Small driving bar with an empty queue and verify Main window keeps its width."
+MANUAL.mini_sg_rider_small = "The layout check stages the floating driving bar at Small size under the Arcane Plasma living skin with a synthetic queued rider to verify both Skip and Gift icon buttons fit cleanly. "
+	.. "Stays a hand step: switch to Arcane Plasma and Small driving bar with a queued rider and verify both icons and tooltips."
+MANUAL.mini_sg_empty_large = "The layout check stages the floating driving bar at Large size under the Fel Fire living skin with an empty queue to verify the Skip and Gift icon slots stay hidden while keeping their room. "
+	.. "Stays a hand step: switch to Fel Fire and Large driving bar with an empty queue and verify Main window keeps its width."
+MANUAL.mini_sg_rider_large = "The layout check stages the floating driving bar at Large size under the Fel Fire living skin with a synthetic queued rider to verify both Skip and Gift icon buttons fit cleanly. "
+	.. "Stays a hand step: switch to Fel Fire and Large driving bar with a queued rider and verify both icons and tooltips."
+MANUAL.mini_sg_empty_daylight = "The layout check stages the floating driving bar in Daylight with the Daylight UI fake and an empty queue to verify readability and reserved icon room. "
+	.. "Stays a hand step: switch to Daylight with an empty queue and verify the floating driving bar."
+MANUAL.mini_sg_rider_daylight = "The layout check stages the floating driving bar in Daylight at Large size with a synthetic queued rider to verify both Skip and Gift icon buttons and readability. "
+	.. "Stays a hand step: switch to Daylight at Large size with a queued rider and verify the Skip and Gift icons and tooltips."
 L.AutoLayoutKit = { NO_UNFOLD = NO_UNFOLD, screen = screen, tourScreen = tourScreen, runOf = runOf, hookOf = hookOf, hookIf = hookIf, timing = timing,
 	haveMods = haveMods, haveTour = haveTour, gate = gate, undo = undo, realOf = realOf }
 

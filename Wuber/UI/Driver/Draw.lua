@@ -1575,6 +1575,7 @@ local function hideSell(v)
 	for _, b in ipairs(v.fchips or {}) do b:Hide() end
 	if v.comm then v.comm:Hide() end
 	if v.commHint then v.commHint:Hide() end
+	if v.chosenNote then v.chosenNote:Hide() end
 	if v.pvp then v.pvp:Hide() end
 	if v.streakLine then v.streakLine:Hide() end if v.goalBar then v.goalBar:SetShown(false) end
 	if v.praiseLine then v.praiseLine:Hide() end
@@ -1583,6 +1584,7 @@ local function hideSell(v)
 	if v.wuberHourCard then v.wuberHourCard:Hide() end
 	if DemandMod.hideLine then DemandMod.hideLine(v) end
 	if DemandMod.hideBusy then DemandMod.hideBusy(v) end
+	if D.HidePlacesPill then D.HidePlacesPill(v) end
 	if v.wanted then v.wanted:Hide() end
 	D.multiStation = false
 end
@@ -1715,7 +1717,7 @@ end
 -- (design round 2, item 11) "Your business" at the end of the page, after the riders: the quiet heading, then the
 -- one card of rows (built by UI.Driver.Build). "Blocked (2)" in the row's words; a helper has no Messages or Blocked.
 local BUSINESS = { above = 16, head = 13, foot = 12, least = 8 } -- least: the smallest space above the heading (drawBusiness)
-local function drawBusiness(v, y)
+local function drawBusiness(v, y, eligPlaces)
 	local g, links = v.business, v.links
 	local n = 0
 	local bl = dr("BlockedList")
@@ -1727,20 +1729,37 @@ local function drawBusiness(v, y)
 	local isAdv = adv()
 	local helper = D.Role() == "helper"
 	local inCrew = helper or (type(D.CrewCount) == "function" and (N(D.CrewCount()) or 0) >= 1)
+	local showPlaces = eligPlaces ~= nil and eligPlaces or (type(DemandMod) == "table" and type(DemandMod.IsEligible) == "function" and DemandMod.IsEligible() == true)
 	local showCrew = isAdv or inCrew
 	local showMessages = isAdv and not helper
 	local showBlocked = not helper and (isAdv or n > 0)
 	local showCustomers = isAdv
 	local showAdvert = not isAdv and not helper -- (playtest) Simple: one "My advert line" row instead of Messages
-	local key = (showCrew and "1" or "0") .. (showMessages and "1" or "0") .. (showBlocked and "1" or "0") .. (showCustomers and "1" or "0") .. (showAdvert and "1" or "0")
+	local key = (showPlaces and "1" or "0") .. (showCrew and "1" or "0") .. (showMessages and "1" or "0") .. (showBlocked and "1" or "0") .. (showCustomers and "1" or "0") .. (showAdvert and "1" or "0")
 	if v.linksFor ~= key then
 		v.linksFor = key
+		if links.places then links.places:SetShown(showPlaces) end
 		links.crew:SetShown(showCrew)
 		links.messages:SetShown(showMessages)
 		links.advert:SetShown(showAdvert)
 		links.blocked:SetShown(showBlocked)
 		links.earnings:SetShown(true)
 		links.customers:SetShown(showCustomers)
+	end
+	if showPlaces and links.places and type(links.places.SetValue) == "function" then
+		local psub, ptone = "", "muted"
+		if type(D.PlacesBusinessSub) == "function" then
+			local txt, tone = D.PlacesBusinessSub(true)
+			psub, ptone = S(txt) or "", S(tone) or "muted"
+		end
+		if links.places.valueText ~= psub then
+			links.places.valueText = psub
+			links.places:SetValue(psub)
+		end
+		if links.places.value and links.places.valueTone ~= ptone then
+			links.places.valueTone = ptone
+			links.places.value:SetTextColor(T.RGB(ptone))
+		end
 	end
 	-- the page scrolls: what comes next simply follows, and the view's bottom edge may cut a row (the fade says more)
 	local lead = BUSINESS.head + (N(v.businessHead.gap) or 8)
@@ -2119,18 +2138,22 @@ local function drawConsole(v)
 	local pioNo = T.PioneerLook(W.myKey) == "driver" and type(W.PioneerNo) == "function" and W.PioneerNo(W.myKey) or nil
 	y = drawConsoleNote(v, "pioneerLine", y, pioNo and W.Lf("Pioneer Driver No. %d", pioNo) or nil, "teal")
 	y = drawOpenHeader(v, y)
+	local chosen = (dr("IsOpen") == true and not RaidMode() and D.Role() ~= "helper") and dr("ChosenMismatch") or nil
+	y = drawConsoleNote(v, "chosenNote", y, chosen and W.Lf("You're listed where you stand: go to %s to be listed there", W.PlaceLabel(chosen)) or nil, "amber", 3)
 	y = BuildMod.drawTenMore(v, y, t)
 	y = drawGroupFinder(v, y) -- (Group Finder, B1) nothing at all with the setting off
 	y = drawReady(v, y)
 	y = drawOwing(v, y)
 	y = drawLeftEarly(v, y)
 	y = drawScrollBanners(v, y)
+	local eligPlaces = false
 	if RaidMode() then
 		hideSell(v)
 		y = drawRaidCard(v, y)
 		y = RaidMod.drawRaid(v, y, t)
 	else
 		RaidMod.hideRaid(v)
+		eligPlaces = type(DemandMod) == "table" and type(DemandMod.IsEligible) == "function" and DemandMod.IsEligible() == true
 		y = drawDanger(v, y)
 		local sText, sTone = D.StreakLine()
 		y = drawConsoleNote(v, "streakLine", y, sText, sTone)
@@ -2157,6 +2180,12 @@ local function drawConsole(v)
 		-- (2.6.0) the busy-zone hint: riders heard asking in the last 10 minutes, folded or unfolded
 		if DemandMod.drawBusy then y = DemandMod.drawBusy(v, y) end
 		y = drawQueue(v, y, t)
+		-- (2.9.2) compact "Places right now" pill strictly below active riders (Simple or Advanced, open or closed)
+		if wide then
+			if D.HidePlacesPill then D.HidePlacesPill(v) end
+		elseif D.DrawPlacesPill then
+			y = D.DrawPlacesPill(v, y, eligPlaces)
+		end
 		if wide then
 			v.crewHead:Hide()
 			v.shards:Hide()
@@ -2170,7 +2199,7 @@ local function drawConsole(v)
 		y = BuildMod.drawPioneerRace(v, y)
 	end
 	y = BuildMod.drawFirstShiftCard(v, y, (not RaidMode() and D.Role() == "driver" and BuildMod.hasActiveAlertOrQueue()) and dr("FirstShiftTicks") or nil)
-	y = drawBusiness(v, y)
+	y = drawBusiness(v, y, eligPlaces)
 	v.scroll:SetContentHeight(y + BUSINESS.foot)
 	-- (look 2.6, whole rows) the page ends on a whole row and rests at the top of one (the raid page too: its cue reads the clip's height)
 	v.scroll:Snap()

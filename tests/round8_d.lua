@@ -499,7 +499,7 @@ test("r8 driver: fold - the unfolded console: no rows left (round 13, I4); the f
 	ok(all:find("Today's takings", 1, true) and all:find("Best hours, last 7 days", 1, true), "takings and best hours on the right")
 	ok(all:find("RiderE", 1, true), "its fifth rider")
 	ok(all:find("Farra", 1, true) and all:find("9 clicks", 1, true), "Farra's chip with her clicks")
-	ok(all:find("Wanted nearby", 1, true), "the Wanted nearby card")
+	ok(all:find("Places right now", 1, true), "the Places right now card")
 	-- the big button's slot does not move when the window unfolds
 	local l0, t0 = v.slot:GetLeft(), v.slot:GetTop()
 	UI.Fold.Toggle()
@@ -726,7 +726,7 @@ test("r8 driver e2e: a rider's bounty reaches the console: the line folded, Want
 	ok(d.W.UI.Fold.IsUnfolded(), "unfolded")
 	ok(not v.demand:IsShown(), "no line on the left")
 	local all = texts(d)
-	ok(all:find("Wanted nearby", 1, true) and all:find("Gadgetzan", 1, true), "Wanted nearby lists it: " .. all)
+	ok(all:find("Places right now", 1, true) and all:find("Gadgetzan", 1, true), "Places right now lists it: " .. all)
 	-- folded again, the line opens the sheet
 	d.W.UI.WindowWide(false)
 	w:advance(1)

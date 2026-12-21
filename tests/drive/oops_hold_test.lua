@@ -164,6 +164,10 @@ for faction, cities in pairs(CITIES) do
 		w:advance(15)
 		local DR = a.W.Drive
 		for _, c in ipairs(cities) do
+			if not pcall(w.move, w, ANA, c[1]) then
+				w:placePlayer(w:player(ANA), { mapID = 1457, x = 0.5, y = 0.5, zone = c[1], sub = "" })
+			end
+			w:advance(1)
 			DR.SetDest(c[1])
 			local said = c[3] or c[1] -- "LF port Thunder Bluff" (two words after "port") was not read in 2.6.5 either
 			ok(DR.SetOpen(true), "open " .. c[1])

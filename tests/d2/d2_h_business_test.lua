@@ -61,7 +61,7 @@ test("d2 h: five rows under 'Your business' in one card, inside the scroll area,
 		local v = W.Driver.ui.console
 		local g = v.business
 		ok(type(g) == "table" and type(g.rows) == "table", k.name .. ": the list is a row group")
-		eq(#g.rows, 6, k.name .. ": six rows (My advert line shows in Simple only)")
+		eq(#g.rows, 7, k.name .. ": seven rows (My advert line shows in Simple only)")
 		eq(plain(v.businessHead:GetText()), "Your business", k.name .. ": the heading")
 		ok(v.businessHead:IsVisible(), k.name .. ": the heading shows")
 		ok(inside(g, v.scroll.content), k.name .. ": the card is in the scrolling page")
@@ -70,12 +70,12 @@ test("d2 h: five rows under 'Your business' in one card, inside the scroll area,
 			eq(l, g.rows[i], k.name .. ": link " .. i .. " is row " .. i .. " of the one card")
 			eq(l.group, g, k.name .. ": the same card")
 			ok(l.icon and l.chevron, k.name .. ": " .. l.what .. " has an icon and a chevron")
-			if l.what ~= "advert" then ok(l:IsVisible(), k.name .. ": " .. l.what .. " shows") end
+			if l.what ~= "advert" and not (k.raid and l.what == "places") then ok(l:IsVisible(), k.name .. ": " .. l.what .. " shows") end
 			ok(l:GetHeight() >= 44, k.name .. ": " .. l.what .. " is a row (" .. l:GetHeight() .. " high)")
 			ok(type(l.SetLabel) == "function" and l.dot and l.badge, k.name .. ": " .. l.what .. " keeps SetLabel, dot and badge")
 			words[#words + 1] = l.what .. "=" .. l.titleText
 		end
-		eq(table.concat(words, " "), "crew=Crew messages=Messages advert=My advert line blocked=Blocked earnings=Earnings customers=Customers", k.name .. ": the words")
+		eq(table.concat(words, " "), "places=Places crew=Crew messages=Messages advert=My advert line blocked=Blocked earnings=Earnings customers=Customers", k.name .. ": the words")
 		-- the heading sits above the card and the card's rows follow each other
 		ok(v.businessHead:GetBottom() >= g:GetTop(), k.name .. ": the heading is above the card")
 		local prevRow
@@ -121,8 +121,8 @@ test("d2 h: each row opens what its link opened", function()
 		W.Driver.ShowScreen = function(name) asked[#asked + 1] = tostring(name) end
 		v.scroll:ScrollTo(100000, true)
 		w:advance(1)
-		for _, l in ipairs(v.links) do if l.what ~= "advert" then a:clickOn(l) end end -- (My advert line shows in Simple only)
-		eq(table.concat(asked, " "), "crew messages blocked earnings customers", k.name .. ": the five pages")
+		for _, l in ipairs(v.links) do if l.what ~= "advert" then a:scrollIntoView(l); a:clickOn(l) end end -- (My advert line shows in Simple only)
+		eq(table.concat(asked, " "), "places crew messages blocked earnings customers", k.name .. ": the six pages")
 		T.clean(w)
 	end
 end)
@@ -140,7 +140,7 @@ test("d2 h: the Messages dot until Messages was opened once; the Blocked count i
 	local found = false
 	for _, t in ipairs(a:visibleTexts()) do if plain(t) == "Blocked (2)" then found = true end end
 	ok(found, "Blocked (2) is on the page")
-	eq(#v.business.rows, 6, "still six rows")
+	eq(#v.business.rows, 7, "still seven rows")
 	W.Driver.ShowScreen("messages")
 	w:advance(1)
 	W.UI.ShowDrive("console")
@@ -193,7 +193,7 @@ end
 
 test("d2 h2: folded console, open with three riders and closed: the page goes on inside the view; scrolled to the end all five rows show", function()
 	for _, open in ipairs({ true, false }) do
-		local w, _, W = riders(open)
+		local w, a, W = riders(open)
 		local v = W.Driver.ui.console
 		local name = open and "open" or "closed"
 		local edge = v.scroll:GetBottom()
@@ -215,9 +215,12 @@ test("d2 h2: folded console, open with three riders and closed: the page goes on
 		v.scroll:ScrollTo(100000, true)
 		w:advance(1)
 		for _, l in ipairs(v.links) do
-			if l:IsShown() then
+			if l:IsShown() and l.what ~= "places" then
 				ok(l:GetBottom() >= edge - 0.5 and l:GetTop() <= v.scroll:GetTop() + 0.5, name .. ": row " .. l.what .. " is inside the view when scrolled to the end")
 			end
+		end
+		if v.links.places and v.links.places:IsShown() then
+			ok(a:scrollIntoView(v.links.places), name .. ": row places can be scrolled into view")
 		end
 		T.clean(w)
 	end

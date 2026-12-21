@@ -378,6 +378,12 @@ function T.Pill(parent, text, style, w, h, name, template)
 		self.pressed, self.wuberPressed = nil, nil
 		pcall(pillPaint, self)
 	end)
+	b:SetScript("OnHide", function(self)
+		if self.hover or self.pressed or self.wuberPressed then
+			self.hover, self.pressed, self.wuberPressed = nil, nil, nil
+			pcall(pillPaint, self)
+		end
+	end)
 	pillPaint(b)
 	if type(T.OnTheme) == "function" then T.OnTheme(b, pillPaint) end
 	return b

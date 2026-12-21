@@ -748,10 +748,12 @@ function LP.Attach(parent, opts)
 	layers[layerCount] = handle
 
 	local function onParentShow()
+		if handle.detached then return end
 		handle.visible = true
 		refreshLayer(handle)
 	end
 	local function onParentHide()
+		if handle.detached then return end
 		handle.visible = false
 		hideLayerParticles(handle)
 		handle.burstCount = 0
@@ -773,6 +775,7 @@ function LP.Detach(handle)
 		if layers[i] == handle then idx = i; break end
 	end
 	if not idx then return false end
+	handle.detached = true
 	hideLayerParticles(handle)
 	handle.burstCount = 0
 	handle.visible = false

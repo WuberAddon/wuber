@@ -241,7 +241,7 @@ function ORDER.next()
 		if c then
 			ORDER.loaded = true
 			local saved = tonumber(c.orderLast)
-			if saved and saved <= now0 + ORDER.AHEAD then ORDER.last = math.max(ORDER.last, math.floor(saved)) end
+			if saved and saved <= math.max(0, now0) + ORDER.AHEAD then ORDER.last = math.max(ORDER.last, math.floor(saved)) end
 		end
 	end
 	local n = math.max(ORDER.last + 1, now0)
@@ -397,6 +397,7 @@ local function transmit(item)
 		row["error"] = (row["error"] or 0) + 1
 		W.net.failed = W.net.failed + 1
 		noteHardFail()
+		item.done = nil
 		return true
 	end
 	-- the result is the last value returned (its place moved between client versions;
@@ -426,6 +427,7 @@ local function transmit(item)
 		item.tries = (item.tries or 0) + 1
 		if item.tries < 10 then return false end
 		W.net.failed = W.net.failed + 1
+		item.done = nil
 		return true
 	end
 	if item.chan == "WHISPER" then
@@ -449,6 +451,7 @@ local function transmit(item)
 		if item.chan == "CHANNEL" and BaseMod.channelSent then BaseMod.channelSent(true, item.onName or W.CHANNEL, item.onName ~= nil) end
 	else
 		W.net.failed = W.net.failed + 1
+		item.done = nil
 		-- not in the channel any more, or not in a group: not the account's fault
 		if not (res == 7 or res == 5) then noteHardFail() end
 		-- "not in that channel" although the game's list still shows ours: Net.Base gives the channel up (with a back-off)

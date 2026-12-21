@@ -538,7 +538,7 @@ local function heardX(msg, sender)
 		finish(o, BY_MAGE[msg.why] or "mcancel")
 	elseif o.role == "mage" and o.buyer == sender.key then
 		local ranOut = msg.why == "t" and o.state == "waiting"
-		finish(o, ranOut and "noanswer" or "bcancel")
+		finish(o, ranOut and "noanswer" or (msg.why == "t" and "timeout" or "bcancel"))
 		if ranOut then mageMissed() end
 	end
 end

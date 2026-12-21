@@ -11,10 +11,16 @@ local LIST = {
 	-- intended
 	-------------------------------------------------------------------------
 	-- (crew names in full, by request: crew characters have two-word names and alts often share the first one)
-	{ kind = "words", screen = "^pioneer_claim_card/folded", detail = "^73 words", reason = "the crew strip names each crew member in full (first and second name): 4 words over, and first names alone cannot tell alts apart" },
-	{ kind = "words", screen = "^wishes_closed_toast/unfolded", detail = "^121 words", reason = "the same crew strip, full names (the count of a whole sweep)" },
+	{ kind = "words", screen = "^pioneer_claim_card/folded", detail = "^7[34] words", reason = "the crew strip names each crew member in full (first and second name) plus the 2.9.2 folded Places pill" },
+	{ kind = "words", screen = "^wishes_closed_toast/unfolded", detail = "^1[23]%d words", reason = "the same crew strip, full names, plus the 2.9.1 shorter status card and 2.9.2 Places right now side card (the count of a whole sweep)" },
+	{ kind = "words", screen = "^gf_console_none/unfolded", detail = "^12%d words", reason = "the unfolded Drive console with Group Finder card, 2.9.1 shorter status card, and 2.9.2 Places right now side card" },
+	{ kind = "words", screen = "^gf_console_still/unfolded", detail = "^12%d words", reason = "the unfolded Drive console with Group Finder card, 2.9.1 shorter status card, and 2.9.2 Places right now side card" },
 	{ kind = "words", screen = "^console_guild/", reason = "console_open with the landed rider's row reading \"Guildie: on the house\" in place of its fare line (2.8.2): 73 and 128 words against 70 and 120, the same console" },
-	{ kind = "words", screen = "^console_left_early/unfolded", detail = "^123 words", reason = "the same crew strip, full names" },
+	{ kind = "words", screen = "^console_left_early/unfolded", detail = "^1[23]%d words", reason = "the same crew strip, full names, plus the 2.9.1 shorter status card and 2.9.2 Places right now side card" },
+	{ kind = "words", screen = "^places_unfolded_side/unfolded", detail = "^1[56]%d words", reason = "(2.9.2) unfolded Drive console with Places right now side card and 2.9.1 shorter status card" },
+	{ kind = "words", screen = "^places_folded_open_busy/folded", detail = "^7[1-5] words", reason = "(2.9.2) folded Drive console with 2 active riders and the 1-line Places summary pill in Portuguese" },
+	{ kind = "words", screen = "^console_reply_off/folded", detail = "^71 words", reason = "(2.9.2) folded console with the 1-line Places summary pill below active riders" },
+	{ kind = "words", screen = "^console_reply_on/folded", detail = "^71 words", reason = "(2.9.2) folded console with the 1-line Places summary pill below active riders" },
 	{ kind = "words", screen = "^wishes_closed_toast/folded", detail = "^73 words", reason = "the same crew strip, full names" },
 	-- (2.9.1, the compact Drive card) the Drive row now sits in the card under the big button, so a folded window shows it with
 	-- the screen's own card (no word added): these screens were already near the Working budget and stay under 90
@@ -41,6 +47,7 @@ local LIST = {
 	{ kind = "words", screen = "^home_gf_busy/folded", reason = "(2.8.1) Ride home's roomier list shows one more driver row: 72 words against 70, every extra one a driver row's" },
 	{ kind = "words", screen = "^whatsnew_list_280a/unfolded", reason = "(2.8.1) as whatsnew_list/unfolded: in a whole sweep the unfolded phone's own words stand behind the list card (enUS/deDE 152 against 150). Test configuration, not the card's text" },
 	{ kind = "words", screen = "^console_[%w_]*/folded", detail = "^[78]%d words", reason = "(2.9.1) the status card holds the Drive row and has no top band (the maintainer: the big button area and the buttons under it took far too much height): 76 units more of the page show under it (fixed top 254 -> 178), so a folded console shows 71-82 words against 70, every extra word the page's own (Ready to drive?, Your first shift, the goal and streak cards); up to 89 allowed for the other languages" },
+	{ kind = "words", screen = "^simple_console_open/folded", detail = "^[78]%d words", reason = "(2.9.1) same compact Drive card as console_open/folded: 76 units more of the page show in the folded window (71-75 words against 70)" },
 	{ kind = "words", screen = "^console_[%w_]*/unfolded", detail = "^12%d words", reason = "(2.9.1) the same shorter status card: more of the unfolded console's page shows (console_left_early 126 against 120, its crew strip's full names too)" },
 	{ locale = "deDE", kind = "words", screen = "^where_channel_kept/folded", reason = "(2.8.1) Simple Home Where to? with drivers open and kept off Wuber's channel: deDE 72 words against 70" },
 	{ kind = "overlap", screen = "^raincheck/folded", key = "^Cards%.lua:%d+%(Tokens%.lua%) title", detail = "Moments%.lua:%d+%(Tokens%.lua%) label", reason = "(2.8.1) the raincheck offer is a modal sheet above Ride home's driver list: the row title lies under the opaque sheet card behind the Accept button" },
@@ -117,6 +124,8 @@ local LIST = {
 	{ kind = "words", screen = "^confirm_avg", known = "99 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	-- (2.9.0) GLOW UP, the rider's scenes (tests/layout/glow_up_rider_screens.lua)
 	{ kind = "words", screen = "^confirm_glow/", known = "as confirm/ (53-54 words today, budget 40): the request card waits for its rewrite (the word rule, plan 3); the GLOW UP badge itself adds no word" },
+	-- (2.9.2) New top driver ranks (tests/layout/top_ranks_screens.lua)
+	{ kind = "words", screen = "^confirm_top_ranks", known = "as confirm/ (53+ words today, budget 40): the request card waits for its rewrite (the word rule, plan 3)" },
 	-- (2.9.0) GLOW UP, the driver's and settings scenes (tests/layout/glow_up_screens.lua)
 	{ kind = "words", screen = "^settings_glow/", reason = "(2.9.0) the Settings page with the two GLOW UP rows under the two BALLER shades rows (brief section 7): the rows' words are the brief's, and Settings pages are counted whole" },
 	{ kind = "words", screen = "^console_glow/", reason = "(2.9.0) the Drive console with the GLOW UP chip's tooltip open (the whole meter, brief section 7): the tooltip's lines are counted with the console's words" },
@@ -187,6 +196,7 @@ local LIST = {
 	{ kind = "words", screen = "^console_on_call/folded", reason = "the folded Drive console open with crew on call and the Whisper back chip (2.6.3 step 14d, maintainer approved): 71 words against 70; waits for the console rewrite with console_open and console_close_* (the word rule, plan 3)" },
 	{ kind = "clipped", screen = "^home_channel_empty/folded$", key = "^Home%.lua:%d+%(Tokens%.lua%) ", detail = "view Home%.lua:%d+ Frame %(bottom", reason = "zhCN: the empty Ride home with the line while Wuber is off its own channel is taller than the clip and scrolls; whole once scrolled into view, as home_eats_*" },
 	{ kind = "words", screen = "^console_channel_", reason = "the Drive console with the line while Wuber cannot get on its own channel (a draft for the maintainer's yes on the words): 11 to 13 words more, only while that is so; the console is at or over the Working budget without them and waits for the console rewrite with console_open and console_close_* (the word rule, plan 3)" },
+	{ kind = "words", screen = "^console_choose_elsewhere/", reason = "(2.9.2 A1) the Drive console with the Choose-elsewhere notice (12 words more only when Choose differs from where the driver stands): the console is at or over the Working budget without it and waits for the console rewrite with console_open and console_close_* (the word rule, plan 3)" },
 	{ kind = "words", screen = "^console_waiting_room", reason = "the folded Drive console open with the waiting-room pill on the empty card (2.6.3 step 02b, maintainer yes 11 Dec): 76 words against 70; waits for the console rewrite with console_open and console_close_* (the word rule, plan 3)" },
 	{ kind = "clipped", screen = "^console_close_%a+/unfolded", key = "^Build%.lua:%d+%(Tokens%.lua%) ", detail = "view Build%.lua:%d+%(Forms%.lua%) scroll %(bottom", reason = "the Drive console's page scrolls in the wide view too: with the close-window caption (2.5.1) under the empty card the page is a little longer than its view, and the view's bottom edge crosses the next heading (Messages) as on the folded console; whole once scrolled" },
 	{ kind = "words", screen = "^where_to_drive/", reason = "the closed Drive console with \"Where to drive now\" (2.8, a draft for the maintainer's yes on the look and words): 74 words against 70 folded and 123 against 120 unfolded (in the whole sweep) with the longest place name, only while two or more riders want a place nobody serves; waits for the console rewrite with console_open and console_close_* (the word rule, plan 3)" },

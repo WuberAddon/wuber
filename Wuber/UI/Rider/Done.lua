@@ -243,13 +243,19 @@ local function buildDone(body)
 		safeScript(st, "OnClick", function()
 			if s.rated then return end
 			local ok = call(W.Rate, i)
+			if ok == false then
+				s.rated = false
+				paint(s.stars.chosen or 0)
+				rate.note:SetText(W.L["Couldn't send your rating"])
+				return
+			end
 			s.stars.chosen = i
-			s.rated = ok ~= false
+			s.rated = true
 			paint(i)
 			local pops = {}
 			for k = 1, i do pops[k] = s.stars[k] end
 			A.Stagger(pops, 0.06, "Pop")
-			rate.note:SetText(s.rated and W.Plural(i, "Thanks! You gave %d star.", "Thanks! You gave %d stars.") or W.L["Couldn't send your rating"])
+			rate.note:SetText(W.Plural(i, "Thanks! You gave %d star.", "Thanks! You gave %d stars."))
 		end)
 		T.Tip(st, W.Plural(i, "%d star", "%d stars"), W.L["Rate your ride. Your driver is told the stars. You see your ratings in Trips."])
 		s.stars[i] = st

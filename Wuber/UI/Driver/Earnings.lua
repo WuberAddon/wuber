@@ -688,7 +688,11 @@ end
 -- narrow Earnings is taller than its view: "Scroll for more" over the bottom
 -- edge until the bottom is in view (the soft fade alone read as a cut-off pill). Never takes the mouse.
 local dataVer = 0 -- bumped when anything the page's words come from changes (the lift's stamp)
-for _, ev in ipairs({ "DRIVE", "DRIVE_CREW", "DRIVE_LOG", "DRIVE_PAID", "DRIVE_RANK", "SETTINGS" }) do W.Listen(ev, function() dataVer = dataVer + 1 end) end
+for _, ev in ipairs({ "DRIVE", "DRIVE_CREW", "DRIVE_LOG", "DRIVE_PAID", "DRIVE_RANK", "DRIVE_EARNINGS_RESET", "SETTINGS" }) do W.Listen(ev, function() dataVer = dataVer + 1 end) end
+W.Listen("DRIVE_EARNINGS_RESET", function()
+	local e = st.screens and st.screens.earnings
+	if e and e.frame and e.frame:IsShown() and e.update then call(e.update) end
+end)
 local CUE_STRIP = 28 -- the cue's height (22) plus a gap, kept free at the view's bottom while it may show
 -- (2.7.1, speed) the cue's poll (s.cueTick, five times a second while the page is open) only has work while a strip is kept
 -- or the cue shows; with neither, moreCue would answer "hidden" again and again. Its frame rests (hidden: the game calls no script of it)

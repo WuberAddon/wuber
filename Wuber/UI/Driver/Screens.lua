@@ -219,11 +219,10 @@ end
 -- (text fit group 6) a paragraph the game says is cut (a client font's lines run wider and taller than counted) takes a line
 -- more at a time, three at most, as tall as the game's own height for them
 local function growCut(self, t, n, px, plainSet)
-	local more = 0
-	while more < 3 and Try(self, "IsTruncated") == true do
-		more = more + 1
+	while (self.paraMore or 0) < 3 and Try(self, "IsTruncated") == true do
+		self.paraMore = (self.paraMore or 0) + 1
 		local step = math.max(T.DrawnSize(px) + T.Spacing(px), math.ceil((T.SIZE[px] or tonumber(px) or T.SIZE.body) * 1.6))
-		Try(self, "SetMaxLines", n + 1 + more)
+		Try(self, "SetMaxLines", n + 1 + self.paraMore)
 		self.paraH = self.paraH + step
 		self:SetHeight(self.paraH)
 		plainSet(self, t)
@@ -249,6 +248,7 @@ local function para(parent, px, colour, width)
 		self.paraH = math.max(one + (n - 1) * (T.DrawnSize(px) + T.Spacing(px)), wrapH(n, px))
 		self:SetHeight(self.paraH)
 		self.wuberParaText = t
+		self.paraMore = 0
 		plainSet(self, t)
 		-- (text fit group 6) the game's own answer: a client font (Russian, Korean, Chinese) can draw wider than the count
 		-- above; while it says the words are cut, the paragraph takes a line more (a few at most)

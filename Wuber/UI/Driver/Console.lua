@@ -529,8 +529,8 @@ local function sidePane(holder)
 	p.divider:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -6)
 	p.divider:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 6)
 	p.scroll = T.Scroll(holder)
-	p.scroll:SetPoint("TOPLEFT", holder, "TOPLEFT", 8, -6)
-	p.scroll:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -8, 6)
+	p.scroll:SetPoint("TOPLEFT", holder, "TOPLEFT", 8, -2)
+	p.scroll:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -8, 2)
 	p.w = SIDE_W -- what fits in it at x SIDE_PAD
 	p.content = p.scroll.content
 	return p
@@ -613,13 +613,13 @@ function D.DrawConsoleSide(v)
 		if type(T.OnTheme) == "function" then T.OnTheme(Mod, bumpSideEpoch) end
 	end
 	local c = p.content
-	local y = 4
+	local y = 2
 	local helper = D.Role() == "helper"
-	-- (round 13, I9; r18) what riders want: a card at the top of the side pane, once there is demand
+	-- (round 13, I9; r18; 2.9.2) "Places right now": unified card at the top of the side pane whenever PlaceSummary has >= 1 entry
 	-- (D.DemandCard, UI.Driver.Demand's, made on first use)
 	local DemandMod = W.Mod("UI.Driver.Demand")
-	local want = type(DemandMod) == "table" and type(DemandMod.List) == "function" and DemandMod.List() or {}
-	if #want > 0 and type(D.DemandCard) == "function" then
+	local places = type(DemandMod) == "table" and type(DemandMod.PlaceList) == "function" and DemandMod.PlaceList() or {}
+	if #places > 0 and type(D.DemandCard) == "function" then
 		if not p.wanted then
 			p.wanted = D.DemandCard(c, SIDE_W)
 			v.wanted = p.wanted
@@ -629,7 +629,9 @@ function D.DrawConsoleSide(v)
 			p.wanted:ClearAllPoints()
 			p.wanted:SetPoint("TOPLEFT", c, "TOPLEFT", SIDE_PAD, -y)
 			p.wanted:Show()
-			y = y + h + 10
+			y = y + h + 2
+		else
+			p.wanted:Hide()
 		end
 	elseif p.wanted then
 		p.wanted:Hide()
@@ -649,9 +651,9 @@ function D.DrawConsoleSide(v)
 		-- (round 13, I10) the team's total: the chips' own counts added up (UI.Driver.State)
 		local total = D.CrewShards and D.CrewShards(crew) or nil
 		sideWords(p.shards, total and ("· " .. W.Plural(total, "%d shard", "%d shards")) or "")
-		y = y + 24
+		y = y + 20
 		local _, turn = StateMod.dr("MayCast")
-		y = D.LaySideChips(p.chips, c, crew, y, turn) + 10
+		y = D.LaySideChips(p.chips, c, crew, y, turn) + 6
 	else
 		for _, b in ipairs(p.chips) do b:Hide() end
 	end
@@ -740,7 +742,7 @@ function D.DrawConsoleSide(v)
 		end
 		sideSize(p.today, cardH)
 		sidePlace(p.today, c, SIDE_PAD, -y)
-		y = y + cardH + 10
+		y = y + cardH + 6
 		local info = type(DR.RankInfo) == "function" and DR.RankInfo() or nil
 		if p.rank and type(info) == "table" and info.title then
 			local n = math.max(0, math.floor(N(info.n) or 0))
@@ -762,6 +764,13 @@ function D.DrawConsoleSide(v)
 			end
 			local textH = math.max(16, lines * 15)
 			local rankH = 12 + textH + 8 + 6 + 12
+			local topRank = info.rung ~= nil and info.rung >= (W.TOP_RANK_RUNG or 9)
+			local rankTone = topRank and "gold" or "white"
+			if p.rank.text.wuberRankTone ~= rankTone or p.rank.text.wuberRankToneEpoch ~= sideEpoch then
+				p.rank.text.wuberRankTone, p.rank.text.wuberRankToneEpoch = rankTone, sideEpoch
+				p.rank.text:SetTextColor(T.RGB(rankTone))
+				if p.rank.bar and p.rank.bar.SetColor then p.rank.bar:SetColor(topRank and "gold" or "accent") end
+			end
 			sideWords(p.rank.text, line)
 			-- (w4) a line the smaller size still cuts wraps (the card is already as tall as the lines)
 			if lines > 1 and T.TextWidth(p.rank.text) > lineW then

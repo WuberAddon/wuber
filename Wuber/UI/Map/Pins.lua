@@ -256,9 +256,12 @@ local function Tooltip(pin)
 	local rank = W.Num(pin.rank ~= nil and pin.rank or d.rank)
 	if rank and rank >= 1 and type(W.RankOf) == "function" then
 		rank = math.floor(rank)
-		local _, title = W.RankOf(rank)
+		local rung, title = W.RankOf(rank)
 		-- (the rank title is an English id from W.RANKS: translated only where drawn)
-		if title then add(W.L[title] .. " · " .. rank, "white") end
+		if title then
+			local top = rung and rung >= (W.TOP_RANK_RUNG or 9)
+			add(W.L[title] .. " · " .. rank, top and "gold" or "white")
+		end
 	end
 	if IsFav(pin.key) then add(W.L["One of your favourites"], "glow") end
 	add(W.Lf("To %s", W.PlaceLabel(Text(d.dest, "?"))), "white")
@@ -333,6 +336,11 @@ local function SetLevels(pin, level)
 	if pin.crowns then
 		for _, c in pairs(pin.crowns) do
 			if not plainIcon[c] and c.SetFrameLevel then pcall(c.SetFrameLevel, c, level + 4) end
+		end
+	end
+	if pin.topMedals then
+		for _, m in pairs(pin.topMedals) do
+			if not plainIcon[m] and m.SetFrameLevel then pcall(m.SetFrameLevel, m, level + 4) end
 		end
 	end
 	for _, b in pairs(pin.badges) do
@@ -698,6 +706,37 @@ local function HideCrown(pin)
 	pin.crown = nil
 end
 
+-- (2.9.2) top-rank driver's title medal above their map pin (never replacing Founder or VIG crowns)
+local function ShowTopMedal(pin, id)
+	if not id then
+		if pin.topMedals then
+			for _, m in pairs(pin.topMedals) do pcall(m.Hide, m) end
+		end
+		pin.topMedalId = nil
+		return
+	end
+	if pin.topMedalId == id and pin.topMedals and pin.topMedals[id] then return end
+	pin.topMedals = pin.topMedals or {}
+	local m = pin.topMedals[id]
+	if not m and W.FX and type(W.FX.Flipbook) == "function" then
+		local ok, f = pcall(W.FX.Flipbook, pin.deco, "title_" .. id, 18)
+		if ok and type(f) == "table" then
+			if pin.level and f.SetFrameLevel then pcall(f.SetFrameLevel, f, pin.level + 4) end
+			pin.topMedals[id] = f
+			m = f
+		end
+	end
+	for k, other in pairs(pin.topMedals) do
+		if k ~= id then pcall(other.Hide, other) end
+	end
+	if m then
+		pcall(m.ClearAllPoints, m)
+		pcall(m.SetPoint, m, "BOTTOM", pin, "TOP", 0, -2)
+		pcall(m.Show, m)
+		pin.topMedalId = id
+	end
+end
+
 -- the driver's badge at the pin's lower right (W.FX.Badge, else W.BADGES' plain icon)
 local function ShowBadge(pin, d, gold)
 	local info = BadgeInfo(d.badge)
@@ -759,9 +798,11 @@ local function Paint(pin, d, chosen, glow, creator)
 	pin.glow = glow
 	local rank = W.Num(d.rank)
 	pin.rank = (rank and rank >= 1) and math.floor(rank) or nil
-	-- the rim says the state: open bright violet, busy amber, paused grey-violet (the creator: gold)
+	-- the rim says the state: open bright violet, busy amber, paused grey-violet (the creator or top-rank driver: gold)
+	local topRung = (pin.rank and type(W.RankOf) == "function") and (W.RankOf(pin.rank)) or nil
+	local topRank = topRung ~= nil and topRung >= (W.TOP_RANK_RUNG or 9)
 	local rim = state == "open" and BRIGHT or (state == "busy" and AMBER or PAUSED)
-	if creator and state ~= "paused" then rim = GOLD end
+	if (creator or topRank) and state ~= "paused" then rim = GOLD end
 	-- (only Paint colours the rim, the mark and the body: the same state and rim are not written again)
 	if pin.rimSet ~= rim then
 		pin.rimSet = rim
@@ -815,12 +856,16 @@ local function Paint(pin, d, chosen, glow, creator)
 	if creator then
 		StartCreator(pin)
 		ShowCrown(pin, d)
+		ShowTopMedal(pin, nil)
 	elseif vigGold then
 		StopCreator(pin)
 		ShowCrown(pin, d, "gold")
+		ShowTopMedal(pin, nil)
 	else
 		StopCreator(pin)
 		HideCrown(pin)
+		local medalId = topRank and W.FX and type(W.FX.TitleForRung) == "function" and W.FX.TitleForRung(topRung, false) or nil
+		ShowTopMedal(pin, medalId)
 	end
 	ShowBadge(pin, d, vigGold)
 	StartPortalSpin(pin)

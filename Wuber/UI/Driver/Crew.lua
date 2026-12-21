@@ -162,23 +162,25 @@ local function drawStations(s, c, y, captain)
 	card.note:SetText(W.L["one price for all"])
 	local ry = 32
 	for i, st in ipairs(list) do
-		local r = card.rows.get(i)
+		local row = card.rows.get(i)
 		local ready = D.StationReady and D.StationReady(st)
 		local on = st.open ~= false
-		r.placeName = S(st.place)
-		r.place:SetText(W.PlaceLabel(S(st.place))) -- (w4) the client's own name of a city or zone; r.placeName stays the English identity
-		r.place:SetTextColor(T.RGB(on and "white" or "muted"))
-		r.who:SetText(whoText(st) .. (on and (ready and W.L[" · ready"] or W.L[" · riders bring a friend"]) or W.L[" · off"]))
-		local extra = r.who.wuberWrapped and (T.DrawnSize("caption") + T.Spacing("caption")) or 0
-		r:SetHeight(44 + extra)
-		r.dot:SetVertexColor(T.RGB(not on and "off" or (ready and "glow" or "muted")))
-		r.toggle:SetOn(on)
-		setShown(r.toggle, captain)
-		r.tipText = ready and W.L["A summoner and two more to click the portal are there."]
+		local off = st.off == true or (not on and st.away ~= true)
+		local away = not off and st.away == true
+		row.placeName = S(st.place)
+		row.place:SetText(W.PlaceLabel(S(st.place))) -- (w4) the client's own name of a city or zone; row.placeName stays the English identity
+		row.place:SetTextColor(T.RGB(on and "white" or "muted"))
+		row.who:SetText(whoText(st) .. (off and W.L[" · off"] or (away and W.L[" · away"] or (ready and W.L[" · ready"] or W.L[" · riders bring a friend"]))))
+		local extra = row.who.wuberWrapped and (T.DrawnSize("caption") + T.Spacing("caption")) or 0
+		row:SetHeight(44 + extra)
+		row.dot:SetVertexColor(T.RGB((off or away) and "off" or (ready and "glow" or "muted")))
+		row.toggle:SetOn(not off)
+		setShown(row.toggle, captain)
+		row.tipText = ready and W.L["A summoner and two more to click the portal are there."]
 			or W.L["Fewer than three there: riders are asked to bring a friend to click the portal."]
-		r:ClearAllPoints()
-		r:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -ry)
-		r:Show()
+		row:ClearAllPoints()
+		row:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -ry)
+		row:Show()
 		ry = ry + 46 + extra
 	end
 	card.rows.hideFrom(#list)
