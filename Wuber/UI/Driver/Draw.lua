@@ -22,7 +22,7 @@ local DemandMod = W.Mod("UI.Driver.Demand")
 local Char, Crew, Dest = StateMod.Char, StateMod.Crew, StateMod.Dest
 local IsOpen, IsPaused, IsWarlock, List = StateMod.IsOpen, StateMod.IsPaused, StateMod.IsWarlock, StateMod.List
 local MAX_ROWS, N, PAD, PILL_H = StateMod.MAX_ROWS, StateMod.N, StateMod.PAD, StateMod.PILL_H
-local Price, Provider, QROW_GAP, QROW_H = StateMod.Price, StateMod.Provider, StateMod.QROW_GAP, StateMod.QROW_H
+local Price, LivePrice, Provider, QROW_GAP, QROW_H = StateMod.Price, StateMod.LivePrice, StateMod.Provider, StateMod.QROW_GAP, StateMod.QROW_H
 local Queue, ROW_GAP, ROW_H, RaidMode = StateMod.Queue, StateMod.ROW_GAP, StateMod.ROW_H, StateMod.RaidMode
 local S, SLOT_W, TOP_FIXED, call = StateMod.S, StateMod.SLOT_W, StateMod.TOP_FIXED, StateMod.call
 local dr, inCombat, money, now = StateMod.dr, StateMod.inCombat, StateMod.money, StateMod.now
@@ -121,20 +121,11 @@ function D.FuelInfo()
 	return n, colour, tip, math.min(1, n / 20)
 end
 
-function D.PaintFuel(g)
-	if type(g) ~= "table" or not g.num then return end
-	local n, colour = D.FuelInfo()
-	-- (2.6.0) the soul shard picture is the count's label, in every state (open, paused, fighting, any role) and at every
-	-- effects setting: the number and the picture, no word "shards" in the strip. The words ("12 shards") are the gauge's
-	-- tooltip, and the strip's text when the picture cannot be made. An unknown count shows nothing.
-	if type(g.SetCrystal) == "function" then g:SetCrystal(n ~= nil) end
-	-- the count white; red only when it warns
-	g:SetShards(n and W.Plural(n, "%d shard", "%d shards") or "", colour == "red" and "red" or "white", n and tostring(n) or nil)
-	g.colour = n and colour or "off"
-end
-
 local drawEpoch, themeHooked = 0, false
-local function bumpDrawEpoch() drawEpoch = drawEpoch + 1 end
+local function bumpDrawEpoch()
+	drawEpoch = drawEpoch + 1
+	StateMod.drawEpoch = drawEpoch
+end
 W.Listen("FONT_READY", bumpDrawEpoch)
 W.Listen("TEXT_SCALE", bumpDrawEpoch) -- (2.9.0, any size) a window drawn at another size: its words measure differently
 W.Listen("THEME", bumpDrawEpoch)
@@ -150,6 +141,33 @@ local function ensureDrawHooks()
 			return orig(...)
 		end
 	end
+end
+
+function D.PaintFuel(g)
+	if type(g) ~= "table" or not g.num then return end
+	ensureDrawHooks()
+	local n, colour = D.FuelInfo()
+	local crystal = n ~= nil
+	local words = n and W.Plural(n, "%d shard", "%d shards") or ""
+	local numColour = colour == "red" and "red" or "white"
+	local count = n and tostring(n) or nil
+	local gColour = n and colour or "off"
+	if g.wuberFuelEpoch == drawEpoch and g.wuberFuelCrystal == crystal
+		and g.wuberFuelCrystalOn == g.crystalOn
+		and g.shardText == words and g.shardColour == numColour and g.shardCount == count
+		and g.colour == gColour then
+		return
+	end
+	-- (2.6.0) the soul shard picture is the count's label, in every state (open, paused, fighting, any role) and at every
+	-- effects setting: the number and the picture, no word "shards" in the strip. The words ("12 shards") are the gauge's
+	-- tooltip, and the strip's text when the picture cannot be made. An unknown count shows nothing.
+	if type(g.SetCrystal) == "function" then g:SetCrystal(crystal) end
+	-- the count white; red only when it warns
+	g:SetShards(words, numColour, count)
+	g.colour = gColour
+	g.wuberFuelEpoch = drawEpoch
+	g.wuberFuelCrystal = crystal
+	g.wuberFuelCrystalOn = g.crystalOn
 end
 
 -- (speed, 2.7.2, safe subset of #915) What this file alone shows, paints and writes is remembered on the widget
@@ -222,6 +240,11 @@ local function drawStatus(v)
 	if helper and key == "closed" then key = "open" end
 	local raid = RaidMode()
 	if raid and key ~= "combat" then key = "r" .. key end
+	-- (2.9.1) the Part-time clock and Skip are on this line now: shown (and Skip's word set) before it is laid out
+	local skipOn = D.PillKind() ~= nil
+	shownAt(v, "clock", not helper and not raid)
+	shownAt(v, "skip", skipOn)
+	if skipOn then wordsAt(v.skip.label, D.PillWord()) end
 	local st = STATUS[key]
 	local pb = T.ShowPioneer(s, "pioneer", T.PioneerLook(W.myKey), 16, nil, true, W.myKey) -- mine, left of the dot
 	if pb then pb:ClearAllPoints() pb:SetPoint("LEFT", s, "LEFT", 0, 0) end
@@ -257,7 +280,7 @@ local function drawStatus(v)
 		s.wispBox:SetPoint("TOPLEFT", s, "TOPLEFT", s.pioneerShift or 0, 0)
 		s.wispBox:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", s.pioneerShift or 0, 0)
 	end
-	if s.wisps then setShown(s.wisps, wantWisps) end
+	if s.wisps then showAt(s.wisps, wantWisps) end
 	local c = Char()
 	local cap = c and S(c.captain) or nil
 	local lastRide = not helper and not raid and key ~= "combat" and dr("LastRide") == true
@@ -286,7 +309,11 @@ local function drawStatus(v)
 	end
 	-- 2+ stations: one price, each Warlock summons where they stand
 	local nst = #D.Stations()
-	wordsAt(v.fare.text, nst >= 2 and W.Plural(nst, "%2$s to %1$d place", "%2$s to %1$d places", T.Code("gold") .. money(Price()) .. "|r") or W.Lf("%s to %s", T.Code("gold") .. money(Price()) .. "|r", W.PlaceLabel(Dest())))
+	local whOn = dr("WuberHourActive") == true
+	local liveP = LivePrice()
+	local fareTxt = nst >= 2 and W.Plural(nst, "%2$s to %1$d place", "%2$s to %1$d places", T.Code("gold") .. money(liveP) .. "|r") or W.Lf("%s to %s", T.Code("gold") .. money(liveP) .. "|r", W.PlaceLabel(Dest()))
+	if whOn then fareTxt = fareTxt .. " · " .. T.Code("gold") .. W.L["WUBER HOUR"] .. "|r" end
+	wordsAt(v.fare.text, fareTxt)
 	showAt(v.fare, not helper)
 	local rides, copper = D.Today()
 	wordsAt(s.gold, copper > 0 and money(copper) or "0g")
@@ -337,15 +364,21 @@ local function drawSlot(v)
 	local plan = dr("Plan")
 	plan = type(plan) == "table" and plan or {}
 	local slot, hero = v.slot, v.hero
-	wordsAt(slot.title, S(plan.title) or (IsOpen() and W.L["Open · waiting for riders"] or W.L["Closed"]))
+	local titleText = S(plan.title) or (IsOpen() and W.L["Open · waiting for riders"] or W.L["Closed"])
+	local titleChanged = slot.title.wuberWordsEpoch ~= drawEpoch or slot.title.wuberText ~= titleText
+	if titleChanged then
+		slot.title.wuberWordsEpoch = drawEpoch
+		slot.title:SetText(titleText)
+	end
 	local T = W.Theme
 	if T and T.SIZE and T.SetFont then
 		local sizeName = (plan.titleSize and T.SIZE[plan.titleSize]) and plan.titleSize or "display"
 		local px = T.SIZE[sizeName]
 		if slot.title.wuberBase ~= px then
 			pcall(T.SetFont, slot.title, sizeName, "bold")
+			titleChanged = true
 		end
-		if T.Fit then pcall(T.Fit, slot.title) end
+		if titleChanged and T.Fit then pcall(T.Fit, slot.title) end
 	end
 	wordsAt(slot.sub, S(plan.here) or S(plan.sub) or "") -- (the slot is in the Drive tab)
 	local pc = S(plan.color) or "off"
@@ -360,14 +393,37 @@ local function drawSlot(v)
 	hero.fill:Paint(look[5])
 	local B = DR.Button
 	slotWords(v, type(B) == "table" and call(B.Docked) == true and DR.button ~= nil and DR.button:IsShown(), colour == "off") -- S3: no line while idle or closed
-	-- Skip in the card's top band (not secure: it may come and go in a fight)
+	-- Skip on the status line (not secure: it may come and go in a fight; drawStatus showed it first, for the line's layout)
 	-- (2.7.0) "Gift ride" once the ride is under way (Build.lua D.PillKind)
-	shownAt(v, "skip", D.PillKind() ~= nil)
-	if v.skip:IsShown() then wordsAt(v.skip.label, D.PillWord()) end
+	local skipOn = D.PillKind() ~= nil
+	shownAt(v, "skip", skipOn)
+	if skipOn then wordsAt(v.skip.label, D.PillWord()) end
 	-- a new click is due: one sweep of light
 	local due = plan.type ~= nil
 	if due and not hero.wasDue and hero:IsVisible() then sweep(hero) end
 	hero.wasDue = due
+end
+
+-- (2.9.1) Control-row pills (Open / Pause / Warlocks): skip redundant SetLabel / SetStyle / SetActive / SetAlpha
+-- on steady refreshes when neither the pill's state nor the theme/font epoch changed.
+local function paintPill(p, label, style, active, ownColour, alpha)
+	active = active and true or false
+	if p.wuberPillLabelEpoch ~= drawEpoch or not p.label or p.label.wuberText ~= label then
+		p.wuberPillLabelEpoch = drawEpoch
+		p:SetLabel(label)
+	end
+	if p.wuberPillLookEpoch ~= drawEpoch or p.style ~= style or (p.inactive == true) ~= (not active) or p.wuberPillOwn ~= ownColour then
+		p.wuberPillLookEpoch = drawEpoch
+		p.wuberPillOwn = ownColour
+		p:SetStyle(style)
+		p:SetActive(active)
+		if ownColour and p.label then p.label:SetTextColor(T.RGB(ownColour)) end
+	end
+	if alpha ~= nil and (p.wuberPillAlphaEpoch ~= drawEpoch or p.wuberPillAlpha ~= alpha) then
+		p.wuberPillAlphaEpoch = drawEpoch
+		p.wuberPillAlpha = alpha
+		p:SetAlpha(alpha)
+	end
 end
 
 local function drawControls(v)
@@ -405,7 +461,13 @@ local function drawControls(v)
 		v.up:SetPoint("TOPRIGHT", v, "TOPRIGHT", 0, -(hdr + head + extra))
 	end
 	-- (text fit) v.rowExtra: the Drive row laid on two lines when its words do not fit one (Build.lua buildControls); nil else
-	local top = (helper and (TOP_FIXED - PILL_H - 12) or (TOP_FIXED + (v.rowExtra or 0))) + hdr + head + extra
+	-- (2.9.1) the Drive row is the card's bottom row: a crew helper has none, so the card is just the slot there
+	local heroH = helper and StateMod.SLOT_H or (StateMod.HERO_H + (v.rowExtra or 0))
+	if v.heroH ~= heroH then
+		v.heroH = heroH
+		v.hero:SetHeight(heroH)
+	end
+	local top = (helper and (TOP_FIXED - (StateMod.HERO_H - StateMod.SLOT_H)) or (TOP_FIXED + (v.rowExtra or 0))) + hdr + head + extra
 	if v.scrollTop ~= top then
 		v.scrollTop = top
 		v.scroll:ClearAllPoints()
@@ -414,34 +476,26 @@ local function drawControls(v)
 	end
 	if helper then return end
 	if raid then
-		v.open:SetActive(true)
-		v.open:SetLabel(open and W.L["Close"] or W.L["Start"])
-		v.open:SetStyle(open and "dark" or "primary")
-		if open then v.open.label:SetTextColor(T.RGB("white")) end
-		v.pause:SetLabel(paused and W.L["Resume"] or W.L["Pause"])
-		v.pause:SetStyle(paused and "violet" or "dark")
-		v.pause:SetActive(open)
-		v.pause:SetAlpha(open and 1 or 0.5) -- (round 13, I24) dimmed while stopped
+		paintPill(v.open, open and W.L["Close"] or W.L["Start"], open and "dark" or "primary", true, open and "white" or nil)
+		paintPill(v.pause, paused and W.L["Resume"] or W.L["Pause"], paused and "violet" or "dark", open, nil, open and 1 or 0.5)
 		local n = #List("Summoners")
-		v.pick:SetLabel(W.L["Warlocks"]) -- (round 13, I17: whole in its pill; the chips below list them)
-		v.pick:SetStyle(n > 0 and "dark" or "violet")
+		paintPill(v.pick, W.L["Warlocks"], n > 0 and "dark" or "violet", true)
 		return
 	end
 	local shiftMins = D.ShiftMinutes()
 	wordsAt(v.clock.label, shiftMins == 0 and "--" or W.Lf("%dm", shiftMins))
 	paintAt(v.clock.fill, shiftMins > 0 and "accent" or "white", shiftMins > 0 and 0.35 or 0.12)
-	v.open:SetLabel(open and W.L["Close"] or W.LC("button", "Open"))
-	-- (2.4.8) closed and the crew not in the group: Open shows disabled (its tip and a click say why)
-	v.open:SetActive(open or not (dr("IsCaptain") ~= false and dr("CrewStops") == true))
-	v.open:SetStyle(open and "dark" or "primary")
-	if open then v.open.label:SetTextColor(T.RGB("white")) end
-	v.pause:SetLabel(paused and W.L["Resume"] or W.L["Pause"])
-	v.pause:SetStyle(paused and "violet" or "dark")
-	v.pause:SetActive(open)
+	paintPill(v.open, open and W.L["Close"] or W.LC("button", "Open"), open and "dark" or "primary",
+		open or not (dr("IsCaptain") ~= false and dr("CrewStops") == true), open and "white" or nil)
+	paintPill(v.pause, paused and W.L["Resume"] or W.L["Pause"], paused and "violet" or "dark", open, nil, open and 1 or 0.5)
 	D.PaintAdvert(v, open)
 	-- (round 13, I24) closed: Pause and Advertise do nothing, so they look dimmed (alpha only)
-	v.pause:SetAlpha(open and 1 or 0.5)
-	v.advert:SetAlpha(open and 1 or 0.5)
+	local advertAlpha = open and 1 or 0.5
+	if v.advert.wuberPillAlphaEpoch ~= drawEpoch or v.advert.wuberPillAlpha ~= advertAlpha then
+		v.advert.wuberPillAlphaEpoch = drawEpoch
+		v.advert.wuberPillAlpha = advertAlpha
+		v.advert:SetAlpha(advertAlpha)
+	end
 end
 
 -- (round 9) the first whisper word riders can use ("summon" when none is set)
@@ -507,8 +561,14 @@ local function drawReady(v, y)
 		return y
 	end
 	local ly = BuildMod.readyTitle(card, #bad > 0, raid)
+	-- (2.9.1, compact) the maintainer: "it's still taking up half the screen". One short line per missing item, its
+	-- button(s) on the same line, right: 22-high pills (min 56, growing via T.Box for longer words in every language), a
+	-- line as tall as its words (never under 24), 2 apart. A line with two or more fixes keeps them on its line too while
+	-- its words still fit two lines beside them; only when they don't do the pills go under the words, as before.
+	local FIX_H, FIX_MIN, LINE_MIN, MAX_W = 22, 56, 24, SLOT_W - 28
 	local function makeReadyFixPill(line)
-		local pill = T.Pill(line, W.L["Fix"], "primary", 104, 26)
+		local pill = T.Pill(line, W.L["Fix"], "primary", FIX_MIN, FIX_H)
+		T.Box(pill.label, pill, { min = FIX_MIN, pad = FIX_H, flow = true })
 		safeScript(pill, "OnClick", function(self)
 			local fix = self.fixData
 			if type(fix) == "table" and type(fix.run) == "function" then
@@ -525,12 +585,12 @@ local function drawReady(v, y)
 		local line = card.lines[i]
 		if not line then
 			line = CreateFrame("Frame", nil, card)
-			line:SetSize(SLOT_W - 28, 30)
+			line:SetSize(MAX_W, LINE_MIN)
 			line.icon = T.Icon(line, "close", 11, "red", "OVERLAY")
 			line.icon:SetPoint("LEFT", line, "LEFT", 0, 0)
 			line.text = T.Text(line, "caption", "white", "LEFT", "medium")
 			line.text:SetPoint("LEFT", line, "LEFT", 18, 0)
-			line.text:SetPoint("RIGHT", line, "RIGHT", -112, 0)
+			line.text:SetPoint("RIGHT", line, "RIGHT", -(FIX_MIN + 8), 0)
 			T.Lines(line.text, 2)
 			line.fix = makeReadyFixPill(line)
 			line.fix:SetPoint("RIGHT", line, "RIGHT", 0, 0)
@@ -555,75 +615,83 @@ local function drawReady(v, y)
 			if df then fixes[1] = df end
 		end
 		for _, p in ipairs(line.extraFixes or {}) do p:Hide() end
-		if #fixes <= 1 then
-			local fix = fixes[1]
-			-- (round 9) a line with no Fix button gets its room for the words
-			-- (2.4 fix round, HUNT-134) the Fix pill is as wide as its label needs (never under 104, the kit's box): "Set up my
-			-- crew" was cut. The words first, then the line's room off the pill's width.
-			local fixW = 104
-			line.fix.fixData = fix
-			line.fix:ClearAllPoints()
-			line.fix:SetPoint("RIGHT", line, "RIGHT", 0, 0)
-			if fix then
-				line.fix:SetLabel(fix.label)
-				fixW = N(line.fix:GetWidth()) or 104
-				line.fix:Show()
-			else
-				line.fix:Hide()
+		-- the pills first (each as wide as its label needs, HUNT-134), then the room left for the words
+		local pills, pillsW = {}, 0
+		for j, fix in ipairs(fixes) do
+			local pill = j == 1 and line.fix or line.extraFixes[j - 1]
+			if not pill then
+				pill = makeReadyFixPill(line)
+				line.extraFixes[j - 1] = pill
 			end
-			line.icon:ClearAllPoints()
+			-- (placed before its label is set: the kit grows a pill to its words only once it has a place)
+			if (N(pill:GetNumPoints()) or 0) == 0 then pill:SetPoint("RIGHT", line, "RIGHT", 0, 0) end
+			pill.fixData = fix
+			pill:SetLabel(fix.label)
+			pills[j] = pill
+			pillsW = pillsW + (N(pill:GetWidth()) or FIX_MIN) + (j > 1 and 6 or 0)
+		end
+		if #fixes == 0 then line.fix.fixData = nil line.fix:Hide() end
+		local room = MAX_W - 18 - (pillsW > 0 and (pillsW + 8) or 4)
+		local words = S(l.text) or ""
+		local need = T.MeasureText(words, "caption", "medium")
+		-- every word must fit the room on its own (a line breaks only between words; words with no spaces, as in Chinese,
+		-- break anywhere)
+		local widest = 0
+		if words:find(" ", 1, true) then
+			for word in words:gmatch("%S+") do widest = math.max(widest, T.MeasureText(word, "caption", "medium")) end
+		end
+		local inline = #pills <= 1 or (room >= 48 and widest <= room - 2 and need <= room * 2 * 0.9)
+		line.icon:ClearAllPoints()
+		line.text:ClearAllPoints()
+		if inline then
 			line.icon:SetPoint("LEFT", line, "LEFT", 0, 0)
-			line.text:ClearAllPoints()
 			line.text:SetPoint("LEFT", line, "LEFT", 18, 0)
-			line.text:SetPoint("RIGHT", line, "RIGHT", fix and -(fixW + 8) or -4, 0)
+			line.text:SetPoint("RIGHT", line, "RIGHT", -(MAX_W - 18 - room), 0)
 			T.Fit(line.text)
-			-- (2.8.2) the row is as tall as the lines the text took (two, in a longer language), never under 30
-			local oneH = math.max(30, math.ceil(N(T.Try(line.text, "GetStringHeight")) or 0) + 8)
+			-- (2.8.2) the line is as tall as the lines the text took (two, in a longer language)
+			local oneH = math.max(LINE_MIN, math.ceil(N(T.Try(line.text, "GetStringHeight")) or 0) + 6)
 			line:SetHeight(oneH)
+			local px = 0
+			for j = #pills, 1, -1 do
+				local pill = pills[j]
+				pill:ClearAllPoints()
+				pill:SetPoint("RIGHT", line, "RIGHT", -px, 0)
+				pill:Show()
+				px = px + (N(pill:GetWidth()) or FIX_MIN) + 6
+			end
 			line:Show()
 			ly = ly + oneH + 2
 		else
-			line.icon:ClearAllPoints()
 			line.icon:SetPoint("TOPLEFT", line, "TOPLEFT", 0, -4)
-			line.text:ClearAllPoints()
 			line.text:SetPoint("TOPLEFT", line, "TOPLEFT", 18, -2)
 			line.text:SetPoint("TOPRIGHT", line, "TOPRIGHT", -4, -2)
 			T.Fit(line.text)
 			local textH = math.max(16, N(T.Try(line.text, "GetStringHeight")) or 16)
-			local bx, by = 18, textH + 6
-			local maxW = SLOT_W - 28
-			line.extraFixes = line.extraFixes or {}
-			for j, fix in ipairs(fixes) do
-				local pill = j == 1 and line.fix or line.extraFixes[j - 1]
-				if not pill then
-					pill = makeReadyFixPill(line)
-					line.extraFixes[j - 1] = pill
-				end
-				pill.fixData = fix
-				pill:SetLabel(fix.label)
-				local pw = N(pill:GetWidth()) or 104
-				if bx > 18 and bx + pw > maxW then
+			local bx, by = 18, textH + 4
+			for _, pill in ipairs(pills) do
+				local pw = N(pill:GetWidth()) or FIX_MIN
+				if bx > 18 and bx + pw > MAX_W then
 					bx = 18
-					by = by + 30
+					by = by + FIX_H + 4
 				end
 				pill:ClearAllPoints()
 				pill:SetPoint("TOPLEFT", line, "TOPLEFT", bx, -by)
 				pill:Show()
-				bx = bx + pw + 8
+				bx = bx + pw + 6
 			end
-			local rowH = by + 28
+			local rowH = by + FIX_H
 			line:SetHeight(rowH)
 			line:Show()
-			ly = ly + rowH + 6
+			ly = ly + rowH + 4
 		end
 	end
 	for i = #bad + 1, #card.lines do card.lines[i]:Hide() end
 	ly = BuildMod.drawFirstShift(card, ticks, #bad > 0, ly)
-	card:SetHeight(ly + 8)
+	card:SetHeight(ly + 6)
 	card:ClearAllPoints()
 	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
 	card:Show()
-	return y + ly + 8 + 12
+	return y + ly + 6 + 12
 end
 
 local OWING_ROW_H = 66
@@ -1423,7 +1491,7 @@ local function drawNames(v, crew, y)
 	local fs, b = v.crewNames, v.crewTurns
 	local full = SLOT_W - 8
 	local turns = takingTurns()
-	local tw = turns and (math.ceil(T.TextWidth(b.label, W.L["Taking turns"]) * 1.07) + 2) or 0
+	local tw = turns and (math.ceil(type(T.FitWidth) == "function" and T.FitWidth(b.label, W.L["Taking turns"]) or (T.TextWidth(b.label, W.L["Taking turns"]) * 1.08)) + 4) or 0
 	if turns then
 		b:SetWidth(tw)
 		b.label:SetWidth(tw)
@@ -1512,6 +1580,7 @@ local function hideSell(v)
 	if v.praiseLine then v.praiseLine:Hide() end
 	if v.shiftLine then v.shiftLine:Hide() end
 	if v.pioneerRace then v.pioneerRace:Hide() end
+	if v.wuberHourCard then v.wuberHourCard:Hide() end
 	if DemandMod.hideLine then DemandMod.hideLine(v) end
 	if DemandMod.hideBusy then DemandMod.hideBusy(v) end
 	if v.wanted then v.wanted:Hide() end
@@ -1552,16 +1621,18 @@ local function drawCommunity(v, y)
 		card = T.Card(v.scroll.content, SLOT_W, 70, { colour = "card", radius = 14, shadow = false, border = "goldDeep" })
 		local crown = T.Icon(card, "crown", 20, "gold", "OVERLAY")
 		crown:SetPoint("LEFT", card, "LEFT", 14, 0)
+		-- (2.9.1) the Join pill first, wide enough for its word in every language: the title and the line end 8 before it
+		card.join = T.Pill(card, W.L["Join"], "primary", 96, 30) -- (96: "Rejoindre", "Beitreten" with the fit margin)
+		card.join:SetPoint("RIGHT", card, "RIGHT", -12, 0)
 		card.title = T.Text(card, "body", "white", "LEFT", "bold")
 		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 44, -10)
-		card.title:SetPoint("RIGHT", card, "RIGHT", -90, 0)
+		card.title:SetPoint("RIGHT", card.join, "LEFT", -8, 0)
 		card.title:SetText(W.L["Join the Wuber community"])
+		T.Lines(card.title, 2) -- (2.9.1) a long title (Russian) wraps beside the Join pill; the card grows to hold it
 		card.text = T.Text(card, "caption", "muted", "LEFT", "regular")
 		card.text:SetPoint("TOPLEFT", card.title, "BOTTOMLEFT", 0, -3)
-		card.text:SetPoint("RIGHT", card, "RIGHT", -90, 0)
-		T.Lines(card.text, 2) -- (r47 AUD-163) wraps to a second line before it is cut
-		card.join = T.Pill(card, W.L["Join"], "primary", 70, 30)
-		card.join:SetPoint("RIGHT", card, "RIGHT", -12, 0)
+		card.text:SetPoint("RIGHT", card.join, "LEFT", -8, 0)
+		T.Lines(card.text, 3) -- (r47 AUD-163) wraps before it is cut (2.9.1: three lines beside the Join pill's words)
 		safeScript(card.join, "OnClick", function()
 			-- a hardware click on Join: the only place AcceptInvitation is called
 			local fine = type(W.CommunityAccept) == "function" and call(W.CommunityAccept, card.clubId) == true
@@ -1577,10 +1648,15 @@ local function drawCommunity(v, y)
 	card.clubId = clubId
 	setShown(card.join, not card.failed)
 	card.text:SetText(card.failed and W.L["Open Guild & Communities (J) to accept"] or W.L["Its member list helps riders find you across realms."])
+	-- (2.9.1) as tall as its lines: 70 for one title line and one or two text lines, more when the title wraps
+	T.Fit(card.title) -- (fitted again at the width the Join pill's words left them)
+	T.Fit(card.text)
+	local cardH = math.max(70, math.ceil(10 + T.TextHeight(card.title) + 3 + T.TextHeight(card.text) + 10))
+	card:SetHeight(cardH)
 	card:ClearAllPoints()
 	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
 	card:Show()
-	return y + 70 + 10
+	return y + cardH + 10
 end
 
 -- (Group Finder, B1) with the setting on: one card, the driver's status in the Group Finder, "List me" (a sheet with the steps and
@@ -1803,7 +1879,7 @@ function D.OpenHeaderState()
 		kind = "open",
 		colour = OPEN_GREEN,
 		border = OPEN_GREEN,
-		title = W.Lf("YOU ARE OPEN in %s for %s", W.PlaceLabel(Dest()), money(Price())), -- (status truth) not "riders see you": unknown here
+		title = W.Lf("YOU ARE OPEN in %s for %s", W.PlaceLabel(Dest()), money(LivePrice())), -- (status truth) not "riders see you": unknown here
 		sub = sub,
 		invite = false,
 		find = false,
@@ -1991,6 +2067,48 @@ local function drawRaidCard(v, y)
 	return y + h + 12
 end
 
+local function drawWuberHourCard(v, y)
+	if not D.ShowWuberHourCard() or (D.WuberHourPopShown and D.WuberHourPopShown()) then
+		if v.wuberHourCard then setShown(v.wuberHourCard, false) end
+		return y
+	end
+	local card = v.wuberHourCard
+	if not card then
+		card = T.Card(v.scroll.content, SLOT_W, 82, { colour = "card", radius = 14, border = "gold" })
+		card.text = T.Text(card, "body", "gold", "LEFT", "bold")
+		card.text:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
+		card.text:SetWidth(SLOT_W - 28)
+		T.Lines(card.text, 2)
+		card.text:SetText(W.L["WUBER HOUR at 4:20"])
+		local maxBtnW = math.floor((SLOT_W - 28 - 8) / 2)
+		card.joinBtn = T.Pill(card, W.L["Join today"], "primary", 120, 26)
+		T.Box(card.joinBtn.label, card.joinBtn, { min = 96, max = maxBtnW, pad = 26, flow = true })
+		safeScript(card.joinBtn, "OnClick", function()
+			dr("WuberHourJoinToday")
+			if D.HideWuberHourPop then D.HideWuberHourPop() end
+			D.Refresh(true)
+		end)
+		card.skipBtn = T.Pill(card, W.L["Not today"], "ghost", 104, 26)
+		T.Box(card.skipBtn.label, card.skipBtn, { min = 84, max = maxBtnW, pad = 26, flow = true })
+		safeScript(card.skipBtn, "OnClick", function()
+			dr("WuberHourSkipToday")
+			if D.HideWuberHourPop then D.HideWuberHourPop() end
+			D.Refresh(true)
+		end)
+		card.joinBtn:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 14, 12)
+		card.skipBtn:SetPoint("LEFT", card.joinBtn, "RIGHT", 8, 0)
+		v.wuberHourCard = card
+	end
+	card.text:SetText(W.L["WUBER HOUR at 4:20"])
+	local th = math.max(18, math.ceil(N(card.text:GetStringHeight()) or 18))
+	local h = 12 + th + 10 + 26 + 12
+	card:SetHeight(h)
+	card:ClearAllPoints()
+	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	setShown(card, true)
+	return y + h + 12
+end
+
 local function drawConsole(v)
 	local t = now()
 	drawStatus(v)
@@ -2019,6 +2137,7 @@ local function drawConsole(v)
 		y = BuildMod.drawGoalBar(v, y)
 		y = drawShiftTimer(v, y)
 		y = drawRaidCard(v, y)
+		y = drawWuberHourCard(v, y)
 		local pText = (not D.ConsoleHasCard(v, t)) and D.PraiseLine(t) or nil
 		y = drawConsoleNote(v, "praiseLine", y, pText, "gold")
 		-- (2.3; r18) unfolded: the riders stay on the left under the buttons; the crew, today's takings

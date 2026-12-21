@@ -4993,8 +4993,6 @@ L["wuber hour 4:20 16:20 happy hour 67s baller discount"] = "wuber hour 4:20 16:
 L["Join WUBER HOUR automatically (16:20-17:19 realm time, 67s cap)."] = "自動加入 WUBER HOUR（伺服器 16:20-17:19，上限 67s）。"
 L["On: join WUBER HOUR every day from 16:20 to 17:19 realm time. Your fare caps at 67s during the hour and returns to your normal price at 17:20. Off: stay at your normal price unless you join for today."] = "開啟：每天伺服器 16:20 至 17:19 自動參加 WUBER HOUR，車資上限 67s，17:20 恢復原價。關閉：維持原價，除非今日手動加入。"
 L["It's gone 4:20pm, it's WUBER HOUR! Tap Advertise to share your %s summons."] = "已過 16:20，WUBER HOUR 開始！點擊宣傳發布 %s 召喚。"
-L["It's gone 4:20pm, it's WUBER HOUR! Summons to %s, %s. Pay after you land. /w me or get Wuber."] = "已過 16:20，WUBER HOUR！拉人去 %s，%s。落地付款，密我或裝 Wuber。"
-L["It's gone 4:20pm, it's WUBER HOUR! Summons, %s. Pay after you land. /w me or get Wuber."] = "已過 16:20，WUBER HOUR！拉人 %s。落地付款，密我或裝 Wuber。"
 L["%s went BALLER: +%s"] = "%s 開啟 BALLER：+%s"
 L["WUBER HOUR half-price BALLER MODE: add a flat +2g 50s tip to your trade and earn the Silver Badge, Gold Aviator Shades, and 3 GLOW UP bars. Press again to undo before trading."] = "WUBER HOUR 半價 BALLER MODE：交易額外給 +2g 50s 小費，獲得銀徽章、金墨鏡與 3 格 GLOW UP。交易前再點可取消。"
 L["67s cap · 2g 50s BALLER"] = "上限 67s · 2g 50s BALLER"
@@ -5003,6 +5001,16 @@ L["WUBER HOUR Rider"] = "WUBER HOUR 乘客"
 L["Take a ride during WUBER HOUR."] = "在 WUBER HOUR 期間搭乘一次召喚。"
 L["WUBER HOUR Driver"] = "WUBER HOUR 司機"
 L["Complete a summon during WUBER HOUR while opted in."] = "加入 WUBER HOUR 期間完成一次召喚。"
+
+L["What's new in Wuber 2.9.1"] = "Wuber 2.9.1 新功能"
+L["WUBER HOUR (4:20pm-5:20pm realm time): 67s fare cap, half-price 2g 50s BALLER tip, top-of-list placement, and new badges."] = "WUBER HOUR（伺服器時間16:20-17:20）：車資上限67銀、半價2金50銀BALLER小費、清單置頂與新徽章。"
+L["Smoother Living Themes with Glass transparency, Take turns for multi-Warlock crews, first-click Request polish, and faster login."] = "更流暢的動態主題與玻璃透明、多術士團隊輪流召喚、首次點擊請求優化以及更快的登入速度。"
+
+L["WUBER HOUR at 4:20"] = "16:20 WUBER HOUR"
+L["Join today"] = "今日參與"
+L["Not today"] = "今天不參加"
+L["67s summons for an hour, and riders see you first."] = "一小時內 67s 召喚，乘客會最先看到你。"
+L["Every day"] = "每天"
 
 -- (2.9.2) Reset my earnings
 L["Reset my earnings"] = "重設我的收入"

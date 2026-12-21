@@ -70,9 +70,9 @@ function W.AdvertText(dest, price, wuberHour)
 	if wuberHour then
 		local body
 		if d ~= "" and d ~= "Unknown" then
-			body = W.Lf("It's gone 4:20pm, it's WUBER HOUR! Summons to %s, %s. Pay after you land. /w me or get Wuber.", d, W.Money(price))
+			body = "It's gone 4:20pm, it's WUBER HOUR! Summons to " .. d .. " " .. W.Money(price)
 		else
-			body = W.Lf("It's gone 4:20pm, it's WUBER HOUR! Summons, %s. Pay after you land. /w me or get Wuber.", W.Money(price))
+			body = "It's gone 4:20pm, it's WUBER HOUR! Summons " .. W.Money(price)
 		end
 		return W.Clean(W.ADVERT_TAG .. " " .. body, NETK.ADVERT_MAX)
 	end
@@ -163,33 +163,6 @@ function W.AdvertChannel()
 	return nil
 end
 
--- (2.9.1) 1-per-realmDay advert waiver when WUBER HOUR begins at 16:20 and the last advert was before today's 16:20 start.
-local function wuberHourAdvertWaiver(t, at, s)
-	local DRv = W.Drive
-	if type(DRv) ~= "table" or type(DRv.WuberHourActive) ~= "function" or DRv.WuberHourActive() ~= true then return false end
-	if type(W.RealmClock) ~= "function" then return false end
-	local mins, realmDay, secInMin = W.RealmClock()
-	if not mins or not realmDay or mins < 980 or mins >= 1040 then return false end
-	local ch = type(W.Char) == "function" and W.Char() or nil
-	if type(ch) ~= "table" or ch.wuberHourAdvertDay == realmDay then return false end
-	local elapsedSince1620 = (mins - 980) * 60 + (secInMin or 0)
-	local srv
-	if type(GetServerTime) == "function" then
-		local okS, st = pcall(GetServerTime)
-		st = okS and num(st) or nil
-		if st and st > 0 and st == st then srv = math.floor(st) end
-	end
-	local before = true
-	local srvAt = num(db().advertSrvAt)
-	if srv and srvAt and srvAt > 0 and srvAt <= srv + 60 then
-		before = srvAt < (srv - elapsedSince1620)
-	elseif at and t then
-		before = (t - at) > elapsedSince1620
-	end
-	if before and s then before = (now() - s) > elapsedSince1620 end
-	return before, realmDay
-end
-
 -- Seconds until the next advert may go (0: now).
 function W.AdvertWait()
 	local t = num(call(time))
@@ -201,9 +174,7 @@ function W.AdvertWait()
 	end
 	local s = W.net.advertNow
 	if s then left = math.max(left, W.ADVERT_GAP - (now() - s)) end
-	local wait = math.max(0, math.floor(left + 0.5))
-	if wait > 0 and wuberHourAdvertWaiver(t, at, s) then return 0 end
-	return wait
+	return math.max(0, math.floor(left + 0.5))
 end
 
 -- The driver's own advert line (2.0, the driver engine's "My advert line"): the tag always
@@ -256,15 +227,11 @@ function W.AdvertOwnText(text)
 	if fare and not (W.SentenceSpam and W.SentenceSpam((dest or "") .. " " .. fare)) then
 		return W.Clean(W.ADVERT_TAG .. " " .. t, NETK.ADVERT_MAX + #W.ADVERT_TAG + 1)
 	end
-	-- (2.9.1) WUBER HOUR default line (any locale): validate W.SentenceSpam on dest only (so ptBR "com" passes)
-	local whTmplDest = W.L["It's gone 4:20pm, it's WUBER HOUR! Summons to %s, %s. Pay after you land. /w me or get Wuber."] -- Chat advert template
-	local whTmplNoDest = W.L["It's gone 4:20pm, it's WUBER HOUR! Summons, %s. Pay after you land. /w me or get Wuber."] -- Chat advert template
-	local whPatDest = "^" .. escapePattern(whTmplDest):gsub("%%%%s", "(.-)", 1):gsub("%%%%s", "([%%w ]+)", 1) .. "$"
-	local whPatNoDest = "^" .. escapePattern(whTmplNoDest):gsub("%%%%s", "([%%w ]+)", 1) .. "$"
-	local whDest, whFare = t:match(whPatDest)
+	-- (2.9.1) WUBER HOUR default line (always English): validate W.SentenceSpam on dest only
+	local whDest, whFare = t:match("^It's gone 4:20pm, it's WUBER HOUR! Summons to (.-) ([%w ]+)$")
 	if not whFare then
 		whDest = nil
-		whFare = t:match(whPatNoDest)
+		whFare = t:match("^It's gone 4:20pm, it's WUBER HOUR! Summons ([%w ]+)$")
 	end
 	if whFare then
 		if whDest and W.SentenceSpam and W.SentenceSpam(whDest) then return nil, "spam", W.SentenceSpam(whDest) end
@@ -323,25 +290,7 @@ end
 -- channel, text).
 function W.AdvertPosted(plan)
 	if type(plan) ~= "table" then return false end
-	local t = num(call(time))
-	local at = num(db().advertAt)
-	local s = W.net.advertNow
-	local rawLeft = 0
-	if at and t then rawLeft = W.ADVERT_GAP - (t - at) end
-	if s then rawLeft = math.max(rawLeft, W.ADVERT_GAP - (now() - s)) end
-	if rawLeft > 0 then
-		local waived, day = wuberHourAdvertWaiver(t, at, s)
-		if waived and day ~= nil then
-			local ch = type(W.Char) == "function" and W.Char() or nil
-			if type(ch) == "table" then ch.wuberHourAdvertDay = day end
-		end
-	end
-	db().advertAt = t
-	if type(GetServerTime) == "function" then
-		local okS, srv = pcall(GetServerTime)
-		srv = okS and num(srv) or nil
-		if srv and srv > 0 and srv == srv then db().advertSrvAt = math.floor(srv) end
-	end
+	db().advertAt = num(call(time))
 	W.net.advertNow = now()
 	W.net.advertsPosted = W.net.advertsPosted + 1
 	W.Debug("advert", "posted in " .. tostring(plan.channel) .. ": " .. tostring(plan.text))
