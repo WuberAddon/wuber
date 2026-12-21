@@ -357,7 +357,7 @@ local function buildSuggestions()
 	if t then
 		local merged = false
 		for i = 1, #out do
-			if out[i].kind == "handin" and out[i].place == t.place then
+			if out[i].kind == "handin" and W.SamePlace(out[i].place, t.place) then
 				out[i].next = true
 				merged = true
 				break

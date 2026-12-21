@@ -514,7 +514,7 @@ function Mod.toldRow(fromKey, row, index)
 	if S.nTold >= K.TOLD_MAX then pruneTold(t) end
 	if S.nTold >= K.TOLD_MAX then return false end
 	if liveTold(fromKey, t) >= K.TOLD_PER_SENDER then return false end
-	if not e then S.nTold = S.nTold + 1 end
+	if not S.told[key] then S.nTold = S.nTold + 1 end
 	S.told[key] = { from = fromKey, at = t }
 	return true
 end

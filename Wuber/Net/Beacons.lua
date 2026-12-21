@@ -590,7 +590,8 @@ local function normaliseBeacon(b, out)
 	out.team = clamp(localInt(pick(b, "team", 8)) or 1, 1, 3)
 	out.seats = localInt(pick(b, "seats", 9)) and clamp(localInt(pick(b, "seats", 9)), 0, 40) or nil -- (a driver addon that gives none: unknown, field 9 goes empty)
 	out.onCall = b.onCall == true or nil
-	out.ahead = localInt(plain(b.ahead)) or nil
+	local ahead = localInt(plain(b.ahead))
+	out.ahead = (out.state == "open" and ahead and ahead >= 1 and ahead <= 2) and ahead or nil
 	-- 2.9.0: GLOW UP's one character (D field 30, Drive.Glow); a provider addon's beacon never carries one
 	local glow = plain(b.glow)
 	out.glow = (not W.provider) and type(glow) == "string" and glow:match("^[0-9X]$") or nil

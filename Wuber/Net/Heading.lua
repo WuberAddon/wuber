@@ -260,7 +260,7 @@ local function readReader(entry, t)
 		entry.since = nil
 	elseif isFirstRead and entry.sawSignal then
 		entry.since = t
-	elseif entry.lastPlace ~= place.name then
+	elseif entry.lastPlace ~= place.name or (entry.since == nil and entry.sawSignal) then
 		local g = entry.gone
 		if g and not entry.sawSignal and g.place == place.name and t - g.at <= GONE_KEEP then
 			entry.since = g.since

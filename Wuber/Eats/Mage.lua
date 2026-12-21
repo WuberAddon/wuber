@@ -217,8 +217,10 @@ tick = function()
 	if sendBeacon(true) then
 		-- (on time: the next one a whole period after this one was due, so the rhythm does not drift by the tick)
 		if nextAt and t - nextAt < EATS.BEACON_EVERY then nextAt = nextAt + EATS.BEACON_EVERY else nextAt = t + EATS.BEACON_EVERY end
+		return true
 	else
 		nextAt = t + OFF_NET_RETRY
+		return false
 	end
 end
 Mod.tick = tick
@@ -403,9 +405,8 @@ local function heardAsk(a, sender)
 	if a.faction ~= W.Faction() then return end
 	local t = clock()
 	if answeredAt and t - answeredAt < EATS.ASK_ANSWER_GAP then return end
-	answeredAt = t
 	nextAt = nil
-	tick()
+	if tick() then answeredAt = t end
 end
 Mod.heardAsk = heardAsk
 Eats.On("ask", heardAsk)

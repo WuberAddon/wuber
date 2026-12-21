@@ -150,7 +150,7 @@ function Mod.AddFact(key, name, kind, n, at, id)
 	table.sort(rec.facts, function(a, b) return a.at < b.at end)
 	while #rec.facts > NOTES.FACTS do table.remove(rec.facts, 1) end
 	if not trim(s) then
-		s.list[key] = nil
+		if not rec.text then s.list[key] = nil end
 		return false
 	end
 	return s.list[key] ~= nil

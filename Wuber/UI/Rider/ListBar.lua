@@ -267,7 +267,10 @@ function Mod.LayoutFoot(s, hidden, shown, y)
 		c.place = recent[i].place
 		setChip(c, recent[i].place .. " (" .. recent[i].count .. ")", UI.IsWatching(recent[i].place))
 	end
-	for i = #recent + 1, #list do list[i]:Hide() end
+	for i = #recent + 1, #list do
+		list[i].chipLabel = nil
+		list[i]:Hide()
+	end
 	setShown(foot.recent, #recent > 0)
 	if #recent > 0 then
 		local top = h > 0 and (h + 8) or 0
