@@ -332,6 +332,8 @@ local function onUpdate(_, elapsed)
 		end
 		if keep then
 			if activeList[i] == h then i = i + 1 end
+		elseif h and h.active and activeList[h.activeIdx] == h then
+			deactivate(h)
 		elseif activeList[i] == h then
 			-- Swap-remove without allocating (skip if fn already deactivated or replaced slot i)
 			local last = activeList[activeCount]

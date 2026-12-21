@@ -10,7 +10,7 @@ test("v292 pi Core.Base: SeedList and IsSeed ignore a guessed ruleset", function
 	c.env.GetRealmName = function() return "" end
 	c.env.GetNormalizedRealmName = function() return "" end
 	c.env.UnitFullName = function() return "Testchar", "" end
-	c.env.UnitGUID = function() return "Player-9999-00000001" end
+	c.env.UnitGUID = function() return "Player-" .. 9999 .. "-" .. string.format("%08X", 1) end
 	c.env.WuberHelperData = { v = 1, servers = { [9999] = "EU-PvE" } }
 
 	W.myKey = W.Key("Testchar")
