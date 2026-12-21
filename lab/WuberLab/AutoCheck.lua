@@ -1056,7 +1056,41 @@ end
 
 local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) end
 
--- (quick mode) Checks that 0 Lua errors were recorded in this session or in WuberLabDB.errors.
+-- WuberLabDB.errors is saved from login to login, and older Labs kept one record per session there ({ at, over, list }).
+-- An entry counts only when it carries a time from this session (last, else at) and, if it names a Wuber version, this one.
+-- No time = nobody can tell when it happened = old. sessionStart is whole seconds, as those times are.
+local sessionStart = math.floor(L.Epoch and L.Epoch() or 0)
+local function savedErrors(db)
+	local now, old = {}, 0
+	local ver = L.RunWuberVersion and L.RunWuberVersion() or nil
+	local function take(e, up)
+		local msg, at, v
+		if type(e) == "table" then
+			at = tonumber(e.last) or tonumber(e.at) or up.at
+			v = e.wuber or up.wuber
+			if type(e.list) == "table" then -- a session's record: its rows are the errors, an empty one is none
+				for _, row in pairs(e.list) do take(row, { at = tonumber(e.at), wuber = v }) end
+				return
+			end
+			msg = e.msg or e.message or e.text or "error in WuberLabDB.errors"
+		else
+			msg, at, v = e, up.at, up.wuber
+		end
+		msg = tostring(msg)
+		local from = fn(L, "ErrorAddon") and L.ErrorAddon(msg) or nil
+		if from and from ~= "Wuber" and from ~= "WuberLab" then return end
+		if at and at >= sessionStart and (v == nil or v == ver) then now[#now + 1] = msg else old = old + 1 end
+	end
+	local dbe = type(db) == "table" and db.errors or nil
+	if type(dbe) == "number" then
+		old = math.max(0, math.floor(dbe))
+	elseif type(dbe) == "table" then
+		for _, e in pairs(dbe) do take(e, {}) end
+	end
+	return now, old
+end
+
+-- (quick mode) Checks that 0 Lua errors were recorded in this session. Old ones in WuberLabDB.errors are only counted as old.
 local function checkLoginClean(db)
 	local count, first = 0, nil
 	local seen = {}
@@ -1083,22 +1117,11 @@ local function checkLoginClean(db)
 			end
 		end
 	end
-	local dbe = type(db) == "table" and db.errors or nil
-	if type(dbe) == "number" and dbe > 0 then
-		local n = math.floor(dbe)
-		count = count + n
-		if not first then first = plural(n, "error", "errors") .. " in WuberLabDB.errors" end
-	elseif type(dbe) == "table" then
-		for _, v in pairs(dbe) do
-			if type(v) == "table" then
-				addErr(v.msg or v.message or v.text or "error in WuberLabDB.errors")
-			else
-				addErr(v)
-			end
-		end
-	end
+	local savedNow, old = savedErrors(db)
+	for _, msg in ipairs(savedNow) do addErr(msg) end
 	local detail = count == 0 and "0 Lua errors" or (plural(count, "Lua error", "Lua errors") .. (first and (": " .. short(first, 100)) or ""))
-	return { ok = count == 0, count = count, first = first and short(first, 120) or nil, detail = detail }
+	if old > 0 then detail = detail .. (" (plus %s from earlier sessions, not counted)"):format(plural(old, "old one", "old ones")) end
+	return { ok = count == 0, count = count, old = old, first = first and short(first, 120) or nil, detail = detail }
 end
 L.AutoErrorCount = function() return checkLoginClean(L.db or rawget(_G, "WuberLabDB")) end
 
