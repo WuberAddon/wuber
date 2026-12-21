@@ -797,7 +797,7 @@ function UI.OtherCardUp(except)
 	for _, name in ipairs(UI.SELF_CARDS) do
 		if name ~= except and namedUp(name) then return name end
 	end
-	if GATE.up.bird() then return "bird" end -- the flight map and dock card
+	if except ~= "bird" and GATE.up.bird() then return "bird" end -- the flight map and dock card
 	return nil
 end
 

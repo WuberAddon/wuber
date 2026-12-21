@@ -160,14 +160,18 @@ local function RouteDraw(r, ax, ay, bx, by, upp, clip, opts)
 	end
 	r.holder:Show()
 	-- the flow: restart only when the step really changed (a restart makes the dots jump)
+	local TH = W.Theme
+	local reduce = TH and TH.ReduceMotion and TH.ReduceMotion() and true or false
 	local ox, oy = ux * gap, -uy * gap
 	local last = r.offset
-	if not (r.playing and last and math.abs(last[1] - ox) <= gap * 0.01 and math.abs(last[2] - oy) <= gap * 0.01) then
+	local sameStep = last and math.abs(last[1] - ox) <= gap * 0.01 and math.abs(last[2] - oy) <= gap * 0.01
+	if reduce then
+		if r.playing then r.anim:Stop(); r.playing = false end
+	elseif not (r.playing and sameStep) then
 		r.offset = { ox, oy }
 		r.anim:Stop()
 		r.move:SetOffset(ox, oy)
-		local TH = W.Theme
-		if not (TH and TH.ReduceMotion and TH.ReduceMotion()) then r.anim:Play() end -- (#305) Reduce motion: the dots stand still
+		r.anim:Play()
 		r.playing = true
 	end
 	return true

@@ -195,8 +195,8 @@ local function mod(name)
 end
 local function try(fn, ...)
 	if type(fn) ~= "function" then return nil end
-	local ok, a, b = pcall(fn, ...)
-	if ok then return a, b end
+	local ok, a, b, c = pcall(fn, ...)
+	if ok then return a, b, c end
 	return nil
 end
 local function lower(s) return type(s) == "string" and s:lower() or nil end

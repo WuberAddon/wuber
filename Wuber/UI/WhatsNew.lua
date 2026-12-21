@@ -593,6 +593,11 @@ end
 local function try()
 	st.waiting = false
 	if not st.pending then return end
+	local d = db()
+	if type(d) == "table" and d.newsCard == false then
+		d.newsSeen, st.pending = st.pending, nil
+		return
+	end
 	if card and card:IsShown() then return end
 	if blocked() then
 		-- held back (a long ride or crew job): keep looking, more slowly after K.TRIES, so the card still shows when the hold ends

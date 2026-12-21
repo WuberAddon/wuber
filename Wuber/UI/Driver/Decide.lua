@@ -721,7 +721,15 @@ end)
 -- sent), the setup a moment later; its end takes riders again. A logout with it up keeps youDecideHeld: paused, again.
 local function atLogin()
 	local c = Char()
-	if not c or not D.SetupDue() then return end
+	if not c then return end
+	if not D.SetupDue() then
+		if c.youDecideHeld then
+			c.youDecideHeld = nil
+			if type(DR.SetPaused) == "function" then call(DR.SetPaused, false) end
+			if type(D.Refresh) == "function" then call(D.Refresh) end
+		end
+		return
+	end
 	local open = dr("IsOpen") == true
 	if not (open or c.youDecideHeld) then return end
 	hold()

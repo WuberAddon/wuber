@@ -714,10 +714,14 @@ end
 
 function DR.WatchEcho(list)
 	if type(list) ~= "table" then return end
-	local entry = { at = now() }
+	local entry, any = { at = now() }, false
 	for _, c in ipairs(list) do
-		if type(c) == "table" and c.key then DR.attempts[c.key] = entry end
+		if type(c) == "table" and c.key then
+			DR.attempts[c.key] = entry
+			any = true
+		end
 	end
+	if not any then return end
 	W.After(6, function()
 		if entry.confirmed then return end
 		local chat = DR.chat

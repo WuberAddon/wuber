@@ -632,7 +632,7 @@ local function hookMaps()
 		if type(f) == "table" and not hooked[f] and type(f.HookScript) == "function" then
 			hooked[f] = true
 			pcall(f.HookScript, f, "OnShow", function() W.Safe("flight map shown", mapShown) end)
-			pcall(f.HookScript, f, "OnHide", function() mapOpen = false end)
+			pcall(f.HookScript, f, "OnHide", function() mapOpen = false; W.FlightMapShownAt = 0 end)
 			if type(f.IsShown) == "function" and W.Plain(call(f.IsShown, f)) == true then W.Safe("flight map shown", mapShown) end
 		end
 	end
@@ -645,6 +645,7 @@ W.On("TAXIMAP_OPENED", function()
 end)
 W.On("TAXIMAP_CLOSED", function()
 	mapOpen = false
+	W.FlightMapShownAt = 0
 	times("MapClosed")
 end)
 W.On("ADDON_LOADED", hookMaps) -- (FlightMapFrame arrives with Blizzard_FlightMap)

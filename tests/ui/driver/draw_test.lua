@@ -143,7 +143,7 @@ test("ui.driver.demand card: I9 unfolded, Wanted nearby tops the side pane (r18)
 	local D = W.Driver
 	ok(D.Wide("console"), "unfolded")
 	local v = D.ui.console
-	eq(count(a, "Wanted nearby"), 1, "the card, once: " .. texts(a))
+	eq(count(a, "Places right now"), 1, "the card, once: " .. texts(a))
 	ok(not (v.demand and v.demand:IsShown()), "no folded line as well")
 	local card = v.wanted
 	ok(card and card:IsVisible(), "the card is the side pane's")

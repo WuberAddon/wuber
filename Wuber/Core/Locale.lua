@@ -61,16 +61,21 @@ local function positional(fmt, ...)
 	local list = {}
 	for k = 1, #order do
 		local i = order[k]
-		if i > n then return nil end
+		if i < 1 or i > n then return nil end
 		list[k] = args[i]
 	end
 	return format(body, unpack(list, 1, #order))
 end
 
+local function formatStrict(fmt, ...)
+	if type(fmt) ~= "string" then return "" end
+	if fmt:find("%%%d+%$") then return positional(fmt, ...) end
+	return format(fmt, ...)
+end
+
 function W.Format(fmt, ...)
 	if type(fmt) ~= "string" then return "" end
-	if fmt:find("%%%d+%$") then return positional(fmt, ...) or fmt end
-	return format(fmt, ...)
+	return formatStrict(fmt, ...) or fmt
 end
 
 local Locale = {}
@@ -89,7 +94,7 @@ end
 -- The translation of the format key, filled in. A translation whose places do not fit the arguments (a broken
 -- line in a language file) falls back to the English, so a typo never stops a screen.
 function W.Lf(key, ...)
-	local ok, text = pcall(W.Format, L[key], ...)
+	local ok, text = pcall(formatStrict, L[key], ...)
 	if ok and text then return text end
 	fellBack(key)
 	local okE, english = pcall(W.Format, key, ...)
@@ -192,7 +197,7 @@ function W.Plural(n, one, many, ...)
 	else
 		fmt = rawget(L, many) or many
 	end
-	local ok, text = pcall(W.Format, fmt, n, ...)
+	local ok, text = pcall(formatStrict, fmt, n, ...)
 	if ok and text then return text end
 	fellBack(many)
 	local okE, english = pcall(W.Format, (n == 1) and one or many, n, ...)

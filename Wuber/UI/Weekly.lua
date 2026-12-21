@@ -381,7 +381,10 @@ local schedule
 local function try()
 	st.waiting = false
 	if not st.pending or (W.db and W.db.weeklyRecap == false) then return end
-	if card and card:IsShown() then return end
+	if card and card:IsShown() then
+		if not st.popped then schedule(K.RETRY) end
+		return
+	end
 	if Mod.Block() then
 		st.tries = st.tries + 1
 		schedule(st.tries < K.TRIES and K.RETRY or K.SLOW)

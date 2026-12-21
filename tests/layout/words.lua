@@ -59,10 +59,15 @@ Words.TABLE = {
 	-- (2.9.0) Settings opened at the size rows: a page you chose to open, the rows around them counted with them
 	{ "Reading", "^settings_size", 150, 150 },
 	{ "Reading", "^settings_drive_size", 150, 150 }, -- (2.6.4 05e) Drive welcome card (96 words of onboarding prose + 10-word nudge)
+	{ "Reading", "^settings_reset_earnings", 150, 150 }, -- (2.9.2) Settings > Driving opened at Reset my earnings / its confirm step: a page you chose to open, the rows around it counted with it
 	{ "Reading", "^wuber_test",   150, 150 },
 	-- (2.7.0) the flight map page: a list of missing flight paths you chose to open and read, as the Clickers tab's asks
 	{ "Reading", "^flightmap_page", 150, 150 },
 	{ "Reading", "^flightmap_one", 150, 150 },
+	-- (2.9.2) Places right now: demand board you chose to open and read, plus unfolded console card & price sheet
+	{ "Reading", "^places_screen_", 150, 150 },
+	{ "Reading", "^places_sheet_",  150, 150 },
+	{ "Reading", "^places_unfolded_", 150, 150 },
 	-- Working: everything else
 	{ "Working", nil,             70, 120 },
 }

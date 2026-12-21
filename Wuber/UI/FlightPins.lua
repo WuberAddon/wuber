@@ -111,8 +111,9 @@ local function windowRects()
 	local ui = KitMod.ui
 	local out = {}
 	if type(ui) == "table" then
-		for _, f in ipairs({ ui.win, ui.phone, ui.top }) do
-			local r = shownRect(f)
+		local wins = { ui.win, ui.phone, ui.top }
+		for i = 1, 3 do
+			local r = shownRect(wins[i])
 			if r then out[#out + 1] = r end
 		end
 	end

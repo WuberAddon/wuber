@@ -368,7 +368,7 @@ function DR.PortalAsk(text)
 				or (nxt == "sum" or nxt == "summ" or nxt == "summon" or nxt == "summons")
 				or (nxt and DR.PlaceEntry and (DR.PlaceEntry(nxt) ~= nil or (nxt2 and DR.PlaceEntry(nxt2) ~= nil))) then
 				hasPortal = true
-				if i == 1 and (nxt == "to" or nxt == "from" or nxt == "me") then startsPortal = true end
+				if i == 1 and (nxt == "to" or nxt == "2" or nxt == "from" or nxt == "me") then startsPortal = true end
 			end
 		elseif w == "tp" then
 			local nxt = words[i + 1]

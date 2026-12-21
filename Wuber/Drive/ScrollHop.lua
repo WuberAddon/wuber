@@ -155,7 +155,8 @@ local function hasScrollReady(env)
 		local cc = rawget(_G, "C_Container")
 		if type(getCd) ~= "function" and type(cc) == "table" then getCd = cc.GetItemCooldown end
 		if type(getCd) ~= "function" and type(C_Item) == "table" then getCd = C_Item.GetItemCooldown end
-		getTime = now
+		local gt = rawget(_G, "GetTime")
+		getTime = type(gt) == "function" and gt or now
 	end
 	if type(getCount) ~= "function" then return false, "no item api" end
 	local okC, count = pcall(getCount, DR.SCROLL_ITEM_ID)
@@ -231,13 +232,13 @@ function DR.OnPartySpellcast(event, unit, _, spellID)
 
 	local custName = (c and c.name) or (existing and existing.name) or name
 	local fee = tonumber(opt("scrollHopFee", DR.SCROLL_HOP_DEFAULT_FEE)) or DR.SCROLL_HOP_DEFAULT_FEE
-	if c then
-		c.scrollCastSeen = true
-		c.scrollCastAt = now()
-	end
 
 	if event == "UNIT_SPELLCAST_START" then
-		if c then c.scrollKickPending = true end
+		if c then
+			c.scrollCastSeen = true
+			c.scrollCastAt = now()
+			c.scrollKickPending = true
+		end
 		DR.scrollAbuse[key] = {
 			key = key,
 			name = custName,
@@ -250,6 +251,7 @@ function DR.OnPartySpellcast(event, unit, _, spellID)
 		W.Fire("DRIVE_SCROLL_ABUSE", custName, "start", fee)
 		return true
 	elseif event == "UNIT_SPELLCAST_SUCCEEDED" then
+		if c then c.scrollCastSeen, c.scrollCastAt = true, now() end
 		local kickPending = true
 		if existing and existing.kickPending ~= nil then
 			kickPending = existing.kickPending

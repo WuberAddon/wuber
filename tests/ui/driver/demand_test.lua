@@ -172,3 +172,262 @@ test("ui.driver.demand: newest is an age (round 9 C5): the real demand reads min
 	ok(s.rows[1].sub.wuberText:find("newest just now", 1, true), s.rows[1].sub.wuberText)
 	T.clean(w)
 end)
+
+local PLACE_BEACON = { "D", "1", "Thunder Bluff", "1456", "500", "500", "20000", "Svc", "open", "1", "4", "", "2.9.0", "", "3", "1", "", "1" }
+local function injectDriver(w, name, dest, price, queue)
+	if not (w.byName and w.byName[name]) then pcall(w.addBot, w, name, { spot = "Orgrimmar" }) end
+	local f = {}
+	for i, v in ipairs(PLACE_BEACON) do f[i] = v end
+	f[3] = dest
+	f[7] = tostring(price or 20000)
+	f[15] = tostring(queue or 0)
+	w:inject(name, table.concat(f, "~"), "CHANNEL")
+	w:advance(0.2)
+end
+
+test("ui.driver.demand 2.9.2: open Kargath driver in Simple mode with active riders sees Places pill below riders and Places row in Your business", function()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	w:advance(15)
+	local W, DR, D = a.W, a.W.Drive, a.W.Driver
+	W.DestHere = function() return "Kargath" end
+	W.SetAdvanced(false)
+	DR.IsOpen = function() return true end
+	local bob = { name = "Bob Stone", key = "bob stone", state = "invited", source = "whisper", at = 1, price = 30000, paid = 0 }
+	local cal = { name = "Cal Brown", key = "cal brown", state = "in", source = "whisper", at = 2, price = 30000, paid = 0 }
+	DR.Sorted = function() return { bob, cal } end
+	DR.customers = { [bob.key] = bob, [cal.key] = cal }
+	if W.UI.WindowWide then W.UI.WindowWide(false) end
+	T.openDrive(a)
+	W.UI.ShowDrive("console")
+	injectDriver(w, "Tb1 Lock", "Thunder Bluff", 20000, 3)
+	injectDriver(w, "Tb2 Lock", "Thunder Bluff", 30000, 2)
+	injectDriver(w, "Kar1 Lock", "Kargath", 30000, 0)
+	w:advance(1)
+	D.RefreshNow()
+
+	local v = D.ui.console
+	ok(v.placesPill and v.placesPill:IsShown(), "compact Places pill shows while Open in Simple mode with riders in queue")
+	ok(v.placesPill.text.wuberText:find("Thunder Bluff", 1, true), "pill names Thunder Bluff: " .. tostring(v.placesPill.text.wuberText))
+	-- Must sit strictly BELOW active riders (never shifting riders or D.Slot())
+	local lastRider = v.rows and v.rows[2]
+	ok(lastRider and T.H.visible(lastRider), "two active riders shown")
+	ok(v.placesPill:GetTop() <= lastRider:GetBottom() + 1, "Places pill sits below active riders")
+	-- D.Slot() top never shifts when pill appears or hides
+	local slotTop = v.slot and v.slot:GetTop()
+	-- Permanent "Places" row under Your business in Simple mode
+	ok(v.links and v.links.places and v.links.places:IsShown(), "Places row shows in Your business in Simple mode")
+	ok(tostring(v.links.places.valueText or ""):find("busy", 1, true), "Places row has quiet busy subtitle: " .. tostring(v.links.places.valueText))
+
+	-- Clicking Places pill opens the lazy-built pushed Places screen
+	ok(W.UI.drive.screens.places == nil, "Places screen was not built before first open")
+	ok(a:scrollIntoView(v.placesPill), "pill scrolls into view")
+	a:clickOn(v.placesPill)
+	w:advance(1)
+	eq(D.CurrentScreen(), "places", "opened Places right now screen")
+	local ps = W.UI.drive.screens.places
+	ok(ps and ps.frame:IsShown(), "Places screen is visible")
+	ok(#ps.rows >= 2, "rows built for heard places")
+	ok(ps.rows[1].place.wuberText:find("Thunder Bluff", 1, true), "Thunder Bluff ranked first: " .. tostring(ps.rows[1].place.wuberText))
+	-- Zero mentions of VIG or "free" anywhere in visible Places text
+	local allVis = table.concat(a:visibleTexts(), " | "):lower()
+	ok(not allVis:find("vig", 1, true), "never mentions VIG on Places screen")
+	ok(not allVis:find("free", 1, true), "never says free on Places screen")
+	-- Test sort chips: "Most waiting" and "No driver yet"
+	a:clickOn(ps.chips[2])
+	w:advance(0.2)
+	eq(ps.sort, "waiting", "switched to Most waiting sort")
+	a:clickOn(ps.chips[3])
+	w:advance(0.2)
+	eq(ps.sort, "nodriver", "switched to No driver yet filter")
+	ok(ps.empty and ps.empty:IsShown(), "no unserved places shows calm empty message")
+	-- Back to default sort: clicking Serve it on Kargath (standing there) opens Price & place sheet without overwriting saved price
+	a:clickOn(ps.chips[1])
+	w:advance(0.2)
+	local savedPrice = 35000
+	DR.char().price = savedPrice
+	local karRow
+	for _, r in ipairs(ps.rows) do
+		if r:IsShown() and r.e and r.e.place == "Kargath" then karRow = r break end
+	end
+	ok(karRow and karRow.btn and T.H.visible(karRow.btn), "Kargath row has Serve it button")
+	eq(karRow.btn.label:GetText(), "Serve it", "Serve it label when standing there")
+	a:clickOn(karRow.btn)
+	w:advance(0.5)
+	local sheet = W.UI.drive.screens.sheet
+	ok(sheet and sheet.frame and sheet.frame.open == true, "Serve it opens Price and place sheet")
+	eq(sheet.search:Text(), "Kargath", "Serve it pre-selects place")
+	eq(DR.char().price, savedPrice, "Serve it never overwrites driver price")
+	if sheet.frame.Close then sheet.frame:Close() end
+	w:advance(1)
+	-- Return to console, clear drivers so pill hides, verify D.Slot() did not shift
+	D.ShowScreen("console")
+	W.drivers = {}
+	W.Fire("DRIVERS")
+	D.RefreshNow()
+	ok(not v.placesPill:IsShown(), "pill hides when no places")
+	if slotTop then eq(v.slot:GetTop(), slotTop, "D.Slot() top never shifts when pill toggles") end
+	T.clean(w)
+end)
+
+test("ui.driver.demand 2.9.2: zero toasts or sounds while Open or in combat; Go there is strictly read-only", function()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	w:advance(15)
+	local W, DR, D = a.W, a.W.Drive, a.W.Driver
+	W.DestHere = function() return "Kargath" end
+	DR.IsOpen = function() return true end
+	DR.Sorted = function() return {} end
+	local toasts, sounds, alertSounds = 0, 0, 0
+	local origToast, origSound = W.UI.Toast, W.Sound
+	W.UI.Toast = function(...) toasts = toasts + 1 return origToast(...) end
+	W.Sound = function(kind, ...)
+		sounds = sounds + 1
+		if kind ~= "click" then alertSounds = alertSounds + 1 end
+		return origSound(kind, ...)
+	end
+
+	injectDriver(w, "Tb1 Lock", "Thunder Bluff", 20000, 5)
+	W.Bounty.Demand = function() return { { place = "Gadgetzan", riders = 3, low = 10000, high = 20000, newest = 30 } } end
+	W.Fire("BOUNTY", "demand")
+	W.BusyZones.Heard("ana smith", "Undercity")
+	W.Fire("DRIVERS")
+	w:advance(1)
+	eq(toasts, 0, "zero toasts while Open")
+	eq(sounds, 0, "zero sounds while Open")
+
+	-- Open Places screen and click "Go there" on Thunder Bluff while standing in Kargath
+	if W.UI.WindowWide then W.UI.WindowWide(false) end
+	T.openDrive(a)
+	injectDriver(w, "Tb1 Lock", "Thunder Bluff", 20000, 5)
+	D.ShowScreen("places")
+	w:advance(1)
+	local ps = W.UI.drive.screens.places
+	local destBefore = DR.char().dest
+	local priceBefore = DR.char().price
+	local sentBefore = #w.addonLog
+	local tbRow
+	for _, r in ipairs(ps.rows) do
+		if r:IsShown() and r.e and r.e.place == "Thunder Bluff" then tbRow = r break end
+	end
+	ok(tbRow and tbRow.btn and T.H.visible(tbRow.btn), "Thunder Bluff row has Go there button")
+	alertSounds = 0
+	a:clickOn(tbRow.btn)
+	w:advance(0.5)
+	ok(ps.travelNote and ps.travelNote:IsShown(), "calm inline travel note shows")
+	ok(ps.travelNote.text.wuberText:find("Travel to Thunder Bluff first", 1, true), "travel note explains Wuber summons where you stand")
+	eq(DR.char().dest, destBefore, "Go there never changes dest")
+	eq(DR.char().price, priceBefore, "Go there never changes price")
+	eq(#w.addonLog, sentBefore, "Go there sends 0 wire messages")
+	eq(toasts, 0, "Go there triggers 0 toasts while Open")
+	eq(alertSounds, 0, "Go there triggers 0 alert sounds while Open")
+
+	-- In combat: also 0 toasts
+	DR.IsOpen = function() return false end
+	w:enterCombat(a)
+	W.Fire("BOUNTY", "demand")
+	W.Fire("BUSYZONES")
+	eq(toasts, 0, "zero toasts in combat")
+
+	W.UI.Toast, W.Sound = origToast, origSound
+	T.clean(w)
+end)
+
+test("ui.driver.demand 2.9.2: D.MarketText(dest) shows per-place prices first, falls back to across all places, never pre-fills price", function()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	w:advance(15)
+	local W, DR, D = a.W, a.W.Drive, a.W.Driver
+	W.DestHere = function() return "Kargath" end
+	injectDriver(w, "Kar1 Lock", "Kargath", 20000, 0)
+	injectDriver(w, "Kar2 Lock", "Kargath", 30000, 0)
+	injectDriver(w, "Tb1 Lock", "Thunder Bluff", 40000, 1)
+
+	local karText = D.MarketText("Kargath")
+	ok(karText and karText:find("Open drivers in Kargath now (2):", 1, true), "Kargath prices first: " .. tostring(karText))
+	ok(karText:find("lowest 2g", 1, true) and karText:find("highest 3g", 1, true), "Kargath range: " .. tostring(karText))
+
+	local ucText = D.MarketText("Undercity")
+	ok(ucText and ucText:find("No other open drivers in Undercity", 1, true) and ucText:find("Across all places", 1, true), "fallback clearly labelled across all places: " .. tostring(ucText))
+
+	-- Price and place sheet never pre-fills or changes price when switching place
+	local priceBefore = DR.char().price
+	if W.UI.WindowWide then W.UI.WindowWide(false) end
+	T.openDrive(a)
+	injectDriver(w, "Kar1 Lock", "Kargath", 20000, 0)
+	injectDriver(w, "Kar2 Lock", "Kargath", 30000, 0)
+	injectDriver(w, "Tb1 Lock", "Thunder Bluff", 40000, 1)
+	D.ShowSheet("sheet", { dest = "Kargath" })
+	w:advance(1)
+	local sh = W.UI.drive.screens.sheet
+	ok(sh.market:GetText():find("Open drivers in Kargath now (2):", 1, true), "sheet shows Kargath market line")
+	eq(DR.char().price, priceBefore, "saved price untouched")
+	-- Picking a different place from search hits refreshes s.market dynamically without touching price
+	local origSearch = W.SearchPlaces
+	W.SearchPlaces = function() return { "Undercity" } end
+	sh.results("und")
+	a:clickOn(sh.hits[1])
+	w:advance(0.3)
+	ok(sh.market:GetText():find("No other open drivers in Undercity", 1, true), "search hit refreshes market line to Undercity fallback")
+	eq(DR.char().price, priceBefore, "saved price still untouched after picking new place")
+	W.SearchPlaces = origSearch
+	T.clean(w)
+end)
+
+test("ui.driver.demand 2.9.2: Mages, helpers, and raid mode never see Places pill, row, or card", function()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	w:advance(15)
+	local W, DR, D = a.W, a.W.Drive, a.W.Driver
+	W.DestHere = function() return "Kargath" end
+	DR.IsOpen = function() return true end
+	DR.Sorted = function() return {} end
+	if W.UI.WindowWide then W.UI.WindowWide(false) end
+	T.openDrive(a)
+	W.UI.ShowDrive("console")
+	injectDriver(w, "Tb1 Lock", "Thunder Bluff", 20000, 4)
+	w:advance(1)
+	D.RefreshNow()
+	local v = D.ui.console
+	ok(v.placesPill and v.placesPill:IsShown(), "control: Warlock driver sees pill")
+	ok(v.links.places and v.links.places:IsShown(), "control: Warlock driver sees row")
+
+	-- Helper
+	D.Role = function() return "helper" end
+	D.RefreshNow()
+	ok(not v.placesPill:IsShown(), "helper: no pill")
+	ok(not v.links.places:IsShown(), "helper: no Places row")
+
+	-- Raid mode
+	D.Role = function() return "driver" end
+	DR.Mode = function() return "raid" end
+	D.RefreshNow()
+	ok(not v.placesPill:IsShown(), "raid mode: no pill")
+	ok(not v.links.places:IsShown(), "raid mode: no Places row")
+
+	-- Mage (via DR.Class / DR.IsWarlock, W.Eats.IsMage, and W.IsWarlock)
+	DR.Mode = function() return "sell" end
+	local origEatsMage = W.Eats and W.Eats.IsMage
+	W.Eats = W.Eats or {}
+	W.Eats.IsMage = function() return true end
+	D.RefreshNow()
+	ok(not v.placesPill:IsShown(), "W.Eats.IsMage: no pill")
+	ok(not v.links.places:IsShown(), "W.Eats.IsMage: no Places row")
+	W.Eats.IsMage = origEatsMage
+	local origLock = W.IsWarlock
+	W.IsWarlock = function() return false end
+	D.RefreshNow()
+	ok(not v.placesPill:IsShown(), "W.IsWarlock=false: no pill")
+	ok(not v.links.places:IsShown(), "W.IsWarlock=false: no Places row")
+	W.IsWarlock = origLock
+	DR.Class = function() return "MAGE" end
+	DR.IsWarlock = function() return false end
+	D.RefreshNow()
+	ok(not v.placesPill:IsShown(), "Mage: no pill")
+	ok(not v.links.places:IsShown(), "Mage: no Places row")
+	local host = a.env.CreateFrame("Frame", nil, a.env.UIParent)
+	host:SetSize(360, 544)
+	local card = D.DemandCard(host, 340)
+	eq(card:Update(), 0, "Mage: DemandCard hidden (height 0)")
+	T.clean(w)
+end)

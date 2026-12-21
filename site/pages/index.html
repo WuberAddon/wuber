@@ -2,7 +2,7 @@
 <section class="hero">
   <div class="wrap hero-copy">
     <div class="hero-text">
-    <a class="news" href="#baller"><b>New in 2.8.2: shades everyone can see</b><span>BALLER shades last 3 days and other players see them. Wuber Eats now works in Simple mode</span><i aria-hidden="true">&rarr;</i></a>
+    <a class="news" href="{{root}}guides/wuber-hour/"><b>New in 2.9.1: WUBER HOUR at 4:20</b><span>Every day 4:20 to 5:20pm realm time: 67 silver summons and half-price BALLER MODE</span><i aria-hidden="true">&rarr;</i></a>
     <h1>Warlock summons, <em>booked like a ride</em></h1>
     <p class="lede">Wuber is an addon for World of Warcraft: Forever. Riders see which Warlocks are open, where they summon to and what they charge, and request one with a click. Warlocks get a queue and one big button that does the next step.</p>
     <div class="hero-actions">
@@ -37,6 +37,49 @@
   </figure>
 </section>
 
+<section class="band growing-band" id="growing" aria-labelledby="growing-h">
+  <div class="wrap">
+    <div class="growing-card reveal" data-growing="home">
+      <div class="growing-head">
+        <div>
+          <p class="eyebrow">Public counts · no tracking</p>
+          <h2 id="growing-h">Wuber is growing</h2>
+          <p class="growing-lede">Public numbers only, from places Wuber already publishes: addon downloads and characters opted in to the shared Wuber Helper lists.</p>
+        </div>
+        <div class="growing-actions">
+          <a class="btn btn-ghost btn-sm" href="{{root}}helper/#growing">See list by realm</a>
+        </div>
+      </div>
+      <dl class="growing-grid">
+        <div class="growing-stat growing-stat-primary">
+          <dt>Addon downloads</dt>
+          <dd class="growing-num">{{downloads_count}}</dd>
+          <dd class="growing-sub">CurseForge, Wago Addons, WowUp and GitHub Releases</dd>
+        </div>
+        <div class="growing-stat" data-growing-live hidden>
+          <dt>Warlock drivers listed</dt>
+          <dd class="growing-num" data-growing-count="drivers">&mdash;</dd>
+          <dd class="growing-sub">On the shared Helper list now</dd>
+        </div>
+        <div class="growing-stat" data-growing-live hidden>
+          <dt>Clickers listed</dt>
+          <dd class="growing-num" data-growing-count="clickers">&mdash;</dd>
+          <dd class="growing-sub">Ready to help click portals</dd>
+        </div>
+        <div class="growing-stat" data-growing-live hidden>
+          <dt>Riders listed</dt>
+          <dd class="growing-num" data-growing-count="riders">&mdash;</dd>
+          <dd class="growing-sub">Using the shared Helper list</dd>
+        </div>
+      </dl>
+      <p class="growing-status" data-growing-status aria-live="polite" hidden></p>
+      <p class="growing-fallback" data-growing-fallback role="status" hidden>Live Helper list counts could not be reached right now. The download total above comes from the latest site build.</p>
+      <noscript><p class="growing-fallback">Turn on scripts to load live counts from the 16 public Wuber Helper lists.</p></noscript>
+      <p class="growing-note">Rides stay on your PC and are never sent anywhere, so Wuber does not publish a summon total or guess a "before Wuber" baseline. These counts come only from public download totals and opt-in Helper lists, with no player names and no cookies. <a href="{{root}}privacy/">Privacy</a></p>
+    </div>
+  </div>
+</section>
+
 <section class="band band-alt" id="baller">
   <div class="wrap grid-2">
     <div class="reveal">
@@ -51,7 +94,7 @@
       </ul>
       <p>You still type the gold into the trade window yourself, as on every ride. Forgot the tip? It can come in a second trade with your driver within 3 minutes of paying the fare.</p>
       <div class="cta-row" style="margin-top:16px">
-        <a class="btn btn-gold" href="{{curseforge}}" rel="noopener">Get Wuber 2.8.2</a>
+        <a class="btn btn-gold" href="{{curseforge}}" rel="noopener">Get Wuber {{version}}</a>
         <a class="btn btn-ghost" href="{{root}}changelog/">What else is new</a>
       </div>
     </div>
@@ -219,11 +262,14 @@
 <section class="band band-alt" id="roadmap">
   <div class="wrap">
     <div class="section-head reveal">
-      <p class="eyebrow">Out now in 2.8.2, 2.8.1, 2.8.0 and 2.7</p>
+      <p class="eyebrow">Out now in 2.9.1, 2.8.2, 2.8.1 and 2.8.0</p>
       <h2>What's new</h2>
       <p>The <a href="{{root}}changelog/">changelog</a> has the full list.</p>
     </div>
     <ul class="plan reveal">
+      <li><h3>WUBER HOUR <span class="chip">New in 2.9.1</span></h3><p>Every day from 4:20 to 5:20pm realm time, drivers who join cap their summons at 67 silver, sit at the top of the list with a gold badge, and BALLER MODE costs half: +2g 50s. Two new badges to earn. <a href="{{root}}guides/wuber-hour/">Read the guide</a>.</p></li>
+      <li><h3>Take turns <span class="chip">New in 2.9.1</span></h3><p>Crews with more than one Warlock can switch on Take turns under Settings, Driving, so the next summon goes to the Warlock with the most Soul Shards.</p></li>
+      <li><h3>Glass and smoother themes <span class="chip">New in 2.9.1</span></h3><p>Living Themes now fade smoothly between frames, and a Glass slider under Settings, This window lets the backdrop show through the cards.</p></li>
       <li><h3>Wuber Eats in Simple mode <span class="chip">New in 2.8.2</span></h3><p>The Wuber Eats card is now on Ride home in Simple mode, the mode everyone starts in. Away Mages are paused, and if your Mage logs out mid-order you are told within about a minute. <a href="{{root}}guides/wuber-eats/">Wuber Eats</a></p></li>
       <li><h3>Shades for 3 days <span class="chip">New in 2.8.2</span></h3><p>BALLER MODE's Gold Aviator Shades now last 3 days and every Wuber player near you sees them. Two switches under Settings, Riding. <a href="#baller">BALLER MODE</a></p></li>
       <li><h3>More choices for drivers <span class="chip">New in 2.8.2</span></h3><p>Alerts in battlegrounds, guild rides on the house, a choice of who gets two of the whispers, and "Oops, false lead" for chat lines that were no ride request. <a href="{{root}}guides/sell-summons/#choices">Drivers' guide</a></p></li>
@@ -271,3 +317,4 @@
   </div>
 </section>
 <div style="height:40px"></div>
+<script src="{{root}}assets/helper/counts.js" defer></script>

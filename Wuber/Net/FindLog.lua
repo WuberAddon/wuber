@@ -236,9 +236,9 @@ W.OnLogin(function()
 	loginAt = now()
 	sessionBooted = false
 	sessionBootKind = "login"
-	sessionHeard = {}
-	sessionDropped = {}
-	hints = {}
+	sessionHeard, sessionHeardN = {}, 0
+	sessionDropped, sessionDroppedN = {}, 0
+	hints, hintN, lastHintSweep = {}, 0, 0
 	sessionCounts = {}
 	pendingBoot = nil
 end)

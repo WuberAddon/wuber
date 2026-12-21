@@ -365,17 +365,17 @@ test("buttons b17 Driver Demand: unfolded Wanted nearby card Serve it opens pric
 	if W.Driver and W.Driver.RefreshNow then W.Driver.RefreshNow() end
 
 	local v = W.Driver.ui and W.Driver.ui.console
-	local card = v and v.demandCard
+	local card = v and (v.wanted or v.demandCard)
 	if not (card and isVisible(card)) then
 		-- Fallback: locate DemandCard via UI.Fold / side pane if stored elsewhere
 		for _, f in ipairs(c.frames) do
-			if f:IsVisible() and f.rows and f.rows[1] and f.rows[1].serve and f.head and f.head.GetText and f.head:GetText() == "Wanted nearby" then
+			if f:IsVisible() and f.rows and f.rows[1] and f.rows[1].serve and f.head and f.head.GetText and f.head:GetText() == "Places right now" then
 				card = f
 				break
 			end
 		end
 	end
-	ok(card and isVisible(card), "Wanted nearby card is visible on unfolded Drive console")
+	ok(card and isVisible(card), "Places right now card is visible on unfolded Drive console")
 	local row = card.rows and card.rows[1]
 	ok(row and isVisible(row.serve), "Serve it pill is visible on Wanted nearby card")
 	c:clickOn(row.serve)
