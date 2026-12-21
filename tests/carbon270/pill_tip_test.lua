@@ -76,13 +76,14 @@ local function onScreen(s, card, where)
 		where .. ": the whole card is on the screen")
 end
 
-local function both(s, want, label, where)
+local function both(s, want, label, where, miniField)
 	local d, Dr = s.d, s.d.W.Driver
 	d.env.WuberFrame:Hide()
 	s.w:advance(2)
 	local mini = d.env.WuberDriveMini
-	eq(mini.skip.label:GetText(), label, where .. ": console word")
-	local got, card = hover(s, mini.skip)
+	local mbtn = mini[miniField or "skip"]
+	ok(mbtn and mbtn:IsShown(), where .. ": driving bar icon button is shown")
+	local got, card = hover(s, mbtn)
 	reads(got, want, where .. ": small console")
 	onScreen(s, card, where .. ": small console")
 	d.W.UI.Show("drive")
@@ -106,9 +107,9 @@ end
 for _, scale in ipairs({ 1.0, 2.2 }) do
 	test("pill tip: Skip and Gift ride say what they do, on the window and the small console, at x" .. scale, function()
 		local s = scene(scale)
-		both(s, SKIP, "Skip", "skip x" .. scale)
+		both(s, SKIP, "Skip", "skip x" .. scale, "skip")
 		underWay(s)
-		both(s, GIFT, "Gift ride", "gift x" .. scale)
+		both(s, GIFT, "Gift ride", "gift x" .. scale, "gift")
 		done(s)
 	end)
 end

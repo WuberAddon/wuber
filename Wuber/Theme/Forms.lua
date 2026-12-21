@@ -1169,6 +1169,10 @@ local function dress(card, close, noTop)
 		local foot = 0
 		if card.mainBtn then foot = 70 end
 		if card.linkBtn then foot = foot + 30 end
+		if card.layFootTop == card.topPad and card.layFootFoot == foot and card.layFootMain == card.mainBtn and card.layFootLink == card.linkBtn then
+			return
+		end
+		card.layFootTop, card.layFootFoot, card.layFootMain, card.layFootLink = card.topPad, foot, card.mainBtn, card.linkBtn
 		if card.mainBtn then
 			card.mainBtn:ClearAllPoints()
 			card.mainBtn:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 16, 12 + (card.linkBtn and 30 or 0))
@@ -1247,7 +1251,7 @@ local function finish(f)
 	f.run = nil
 	f:SetScript("OnUpdate", nil)
 	r.step(1)
-	if r.done then r.done() end
+	if r.done then r.done(true) end
 end
 
 -- T.Sheet(host, height, title, opts): a bottom sheet over host (a dim behind that closes it when clicked and a
@@ -1364,6 +1368,8 @@ function T.Sheet(host, height, title, opts)
 		sh.catch:SetScript("OnMouseDown", function() pcall(sh.Close, sh) end)
 	end
 	local card = CreateFrame("Frame", nil, sh)
+	local hw = tonumber((host and host.GetWidth and host:GetWidth()))
+	if hw and hw > 0 then card:SetWidth(hw) end
 	card:SetPoint("BOTTOMLEFT", sh, "BOTTOMLEFT", 0, 0)
 	card:SetPoint("BOTTOMRIGHT", sh, "BOTTOMRIGHT", 0, 0)
 	card:SetHeight(height or 300)
@@ -1410,10 +1416,16 @@ function T.Sheet(host, height, title, opts)
 		self:Show()
 		lift(true)
 		escTake(self)
-		if instant() then put(1) return end
+		if instant() then
+			put(1)
+			if self.open and self:IsVisible() and type(T.RefreshTextUnder) == "function" then pcall(T.RefreshTextUnder, self) end
+			return
+		end
 		local fade = reduced()
 		put(0, fade)
-		run(self, fade and MOT().reduced or MOT().sheetUp, function(u) put(fade and u or easeOut(u), fade) end)
+		run(self, fade and MOT().reduced or MOT().sheetUp, function(u) put(fade and u or easeOut(u), fade) end, function(aborted)
+			if not aborted and self.open and self:IsVisible() and type(T.RefreshTextUnder) == "function" then pcall(T.RefreshTextUnder, self) end
+		end)
 	end
 	function sh.Close(self, instant_)
 		if self.run then finish(self) end
@@ -1441,6 +1453,7 @@ function T.SheetCard(parent, width, height, title)
 	local f = CreateFrame("Frame", nil, parent)
 	f:SetSize(width or 300, height or 200)
 	local card = CreateFrame("Frame", nil, f)
+	card:SetSize(width or 300, height or 200)
 	card:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
 	card:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
 	card:EnableMouse(true)
@@ -1464,7 +1477,11 @@ function T.SheetCard(parent, width, height, title)
 		self:Show()
 		local still = reduced()
 		put(0, still)
-		run(self, still and MOT().reduced or MOT().fade, function(u) put(u, still) end)
+		run(self, still and MOT().reduced or MOT().fade, function(u) put(u, still) end, function(aborted)
+			-- (2.9.1) text built while hidden or before the font was warmed can render blank or stale in game:
+			-- refresh once the card finishes fading in, visible and laid out (skip if aborted by Close).
+			if not aborted and self.open and self:IsVisible() and type(T.RefreshTextUnder) == "function" then pcall(T.RefreshTextUnder, self) end
+		end)
 	end
 	function f.Close(self, instant_)
 		finish(self)
@@ -2218,8 +2235,10 @@ local function wholeOwner(fs, parent)
 		owner:SetAllPoints(fs)
 		Try(owner, "EnableMouse", true)
 		Try(owner, "SetMouseClickEnabled", false)
-		-- restricted in a fight (1.60.1): clicks are already off above, so they pass through without it
-		if not W.InCombat() then Try(owner, "SetPropagateMouseClicks", true) end
+		-- (only a client with no SetMouseClickEnabled: clicks are already off above, so they pass through without it)
+		-- restricted (1.60.1) in a fight AND in a battleground or arena match out of combat: the game blocked it there with
+		-- "Interface action failed because of an AddOn" (a player's report, 20 Dec 2026), so never under W.Restricted
+		if type(owner.SetMouseClickEnabled) ~= "function" and not W.Restricted() then Try(owner, "SetPropagateMouseClicks", true) end
 		owner.wuberWholeMouse = true
 		return owner
 	end

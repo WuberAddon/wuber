@@ -521,11 +521,9 @@ local function tokens(s)
 	return { colour = c, reset = r, picture = t, newline = n + bn }
 end
 
--- Words a translation may never hold: a web address (Wuber sends players to no site), and words for "free"
--- where the English says nothing of the kind (CODE-RULES "Marketing wording": no promise Wuber does not keep).
+-- Words a translation may never hold: a web address (Wuber sends players to no site).
+-- (21 Dec 2026, the maintainer: the word "free" is allowed, in English and every translation.)
 LIB.BANNED_ANY = { "www%.", "https?:", "%.com", "discord%.gg" }
-LIB.FREE_WORDS = { "kostenlos", "gratis", "gratuit", "\208\177\208\181\209\129\208\191\208\187\208\176\209\130\208\189",
-	"\229\133\141\232\180\185", "\229\133\141\232\178\187", "\235\172\180\235\163\140", "gr\195\161tis", "sin coste", "sem custo" }
 
 -- One language file against the keys. -> fails, warns, { keys, translated }
 function LIB.checkFile(loc, src, keys, few, opts)
@@ -610,13 +608,6 @@ function LIB.checkFile(loc, src, keys, few, opts)
 			for _, p in ipairs(LIB.BANNED_ANY) do
 				if low:find(p) and not english:lower():find(p) then
 					fails[#fails + 1] = loc .. ":" .. e.line .. " banned word (" .. p .. "): " .. quote(e.value)
-				end
-			end
-			if not english:lower():find("free") then
-				for _, wd in ipairs(LIB.FREE_WORDS) do
-					if low:find(wd, 1, true) then
-						fails[#fails + 1] = loc .. ":" .. e.line .. " says free (" .. wd .. ") where the English does not: " .. quote(e.value)
-					end
 				end
 			end
 			local max = opts.widths and opts.widths[key]

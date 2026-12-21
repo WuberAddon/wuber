@@ -30,7 +30,10 @@ test("05b: shift card counts down to the next title for 0, 49, 50 and hides at t
 	ok(s.rank ~= nil, "s.rank exists")
 	ok(not s.rank:IsShown(), "top title hides the countdown line")
 	local topH = s.frame.sheetH
-	eq(topH, 352, "top title keeps the 352 height")
+	-- (2.9.1, the compact card) the Drive row sits higher: a 352 sheet's top would land inside it, so the sheet grows to cover
+	-- the whole row (Sheets.lua coverPills), never by more than the row
+	local St = W.Mod("UI.Driver.State")
+	ok(topH == 352 or (topH > 352 and topH <= 352 + St.PILL_H + 12), "top title keeps the 352 height, or covers the Drive row: " .. tostring(topH))
 
 	-- Count 0 -> 10 more verified summons to Cabbie
 	W.Char().rank = { n = 0, seen = {} }

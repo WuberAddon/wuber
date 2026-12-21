@@ -15,7 +15,7 @@
 -- Uses: UI.Kit, UI.Driver.State, UI.Driver.Build, UI.Driver.Draw
 -- Later: UI.Driver.Earnings (D.BuildHeatmap, D.PaintHeatmap, D.TopWindow), UI.Driver.Demand (List, D.DemandCard), run time
 -- Events: listens Listen (loop: DRIVE, DRIVE_CREW, DRIVE_LOG, DRIVE_PAID, DRIVE_RANK, SETTINGS, PROVIDER,
---   COMMUNITY, ADVERT, REQUESTS), On GROUP_ROSTER_UPDATE, On PLAYER_REGEN_DISABLED, On
+--   COMMUNITY, ADVERT, REQUESTS), Listen WUBER_HOUR_CHANGED, On GROUP_ROSTER_UPDATE, On PLAYER_REGEN_DISABLED, On
 --   PLAYER_REGEN_ENABLED, login; fires PAGE (2.3: D.ShowScreen, D.ShowSheet open/close); owns the built tab `ui` (was UI.Driver.State's line 52) and
 --   sets D.ui with it
 -- Standalone: no
@@ -1020,6 +1020,11 @@ AddTab()
 for _, ev in ipairs({ "DRIVE", "DRIVE_CREW", "DRIVE_LOG", "DRIVE_PAID", "DRIVE_RANK", "SETTINGS", "PROVIDER", "COMMUNITY", "ADVERT", "REQUESTS" }) do
 	W.Listen(ev, function() D.Refresh() end)
 end
+W.Listen("WUBER_HOUR_CHANGED", function()
+	D.Refresh(true)
+	if ui and ui.root and ui.root:IsVisible() then D.RefreshNow() end
+	if D.CheckWuberHourPop then W.Safe("wuberHourPop", D.CheckWuberHourPop) end
+end)
 W.Listen("RESIZE", function()
 	if D.window then D.window:SetHeight(KitMod.WinH()) end
 	if ui then

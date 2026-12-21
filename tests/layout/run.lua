@@ -455,6 +455,138 @@ SCENES[#SCENES + 1] = { id = "wuberhour_pay", side = "rider", run = function(cfg
 	w:advance(1)
 	return E.check(c, { TL = TL, collect = Run.collectFn }), w
 end }
+-- (2.9.1) WUBER HOUR: Driver Drive-tab 4:15 "Join today / Not today" card
+SCENES[#SCENES + 1] = { id = "drive_wuberhour_card", side = "driver", run = function(cfg, res)
+	local w, c = newClient(cfg, "Anita Lift", { alone = true, addons = { "Wuber" }, spot = "Undercity" })
+	w:advance(15)
+	sizes(c, cfg)
+	local W = c.W
+	W.db.coach = true
+	if W.Char then W.Char().frontDoor = true end
+	W.Char().wizard = true
+	W.Char().wuberHourAuto = false
+	W.Char().wuberHourJoinDay = 0
+	W.Char().wuberHourSkipDay = 0
+	W.Char().wuberHourPopDay = 0
+	c.env.GetGameTime = function() return 16, 15 end
+	c.env.GetServerTime = function() return 1797783300 end
+	W.UI.Toggle(true)
+	w:advance(2)
+	if not W.UI.SelectTab then return "no W.UI.SelectTab" end
+	W.UI.SelectTab("Drive")
+	if W.Driver and W.Driver.Refresh then W.Driver.Refresh(true) end
+	w:advance(1)
+	return E.check(c, { TL = TL, collect = Run.collectFn }), w
+end }
+-- (2.9.1) WUBER HOUR: 4:15 standalone pop-up card shown even when the Wuber window is closed
+SCENES[#SCENES + 1] = { id = "wuberhour_popup", side = "driver", run = function(cfg, res)
+	local w, c = newClient(cfg, "Anita Lift", { alone = true, addons = { "Wuber" }, spot = "Undercity" })
+	w:advance(15)
+	sizes(c, cfg)
+	local W = c.W
+	W.db.coach = true
+	if W.Char then W.Char().frontDoor = true end
+	W.Char().wizard = true
+	W.Char().wuberHourAuto = false
+	W.Char().wuberHourJoinDay = 0
+	W.Char().wuberHourSkipDay = 0
+	W.Char().wuberHourPopDay = 0
+	c.env.GetGameTime = function() return 16, 15 end
+	c.env.GetServerTime = function() return 1797783300 end
+	if W.UI.Toggle then pcall(W.UI.Toggle, false) end
+	local win = type(W.UI.state) == "table" and W.UI.state.win
+	if type(win) == "table" and win.Hide then pcall(win.Hide, win) end
+	local okc, Cast = pcall(W.Mod, "Drive.Cast")
+	local b = okc and type(Cast) == "table" and type(Cast.btnDB) == "function" and Cast.btnDB() or nil
+	if type(b) == "table" then b.shown = false end
+	if W.Drive and W.Drive.button and W.Drive.button.Hide then pcall(W.Drive.button.Hide, W.Drive.button) end
+	local D = W.Driver
+	if D and D.ShowWuberHourPop then D.ShowWuberHourPop(true) end
+	w:advance(1)
+	return E.check(c, { TL = TL, collect = Run.collectFn }), w
+end }
+-- (2.9.2) Floating driving bar with Skip and Gift icon buttons: empty vs rider, Small vs Large, two living skins + Daylight
+local function miniSkipGiftScene(cfg, o)
+	local w, c = newClient(cfg, "Anita Lift", { alone = true, addons = { "Wuber" }, spot = "Undercity" })
+	if o.daylightAddon then
+		local Daylight = dofile(root .. "/tests/lib/fakes_daylight.lua")
+		Daylight.attach(H, w, c, { flightTimer = false, unitFrames = true })
+	end
+	w:advance(15)
+	sizes(c, cfg)
+	local W = c.W
+	W.db.advanced = true
+	W.db.coach = true
+	W.db.dragTipSeen = true
+	if W.Char then W.Char().frontDoor = true W.Char().wizard = true end
+	if type(W.Fire) == "function" then W.Fire("SETTINGS", "advanced") end
+	if o.skin then
+		if W.Theme and W.Theme.Skins and type(W.Theme.Skins.Set) == "function" then
+			pcall(W.Theme.Skins.Set, o.skin)
+		elseif W.Theme and type(W.Theme.SetTheme) == "function" then
+			pcall(W.Theme.SetTheme, o.skin)
+		end
+	elseif o.theme and W.Theme and type(W.Theme.SetTheme) == "function" then
+		pcall(W.Theme.SetTheme, o.theme)
+	end
+	if o.driveSize and W.UI and type(W.UI.SetDriveSize) == "function" then
+		pcall(W.UI.SetDriveSize, o.driveSize)
+	end
+	local DR, D = W.Drive, W.Driver
+	if not (DR and D and DR.Button and D.UpdateMini) then return "no Drive mini console" end
+	local r
+	if o.withRider then
+		r = w:addClient("Dan Rider", { spot = "Orgrimmar", class = "MAGE", money = 100000 })
+		w:advance(15)
+	end
+	DR.SetOpen(true)
+	if o.withRider and r then
+		w:advance(8)
+		r.W.RequestRide("anita lift")
+		w:advance(9)
+	else
+		w:advance(15)
+	end
+	if W.UI and W.UI.IsShown and W.UI.IsShown() then W.UI.Toggle(false) end
+	w:advance(2)
+	if DR.Button.Refresh then DR.Button.Refresh() end
+	if D.SyncMini then D.SyncMini() end
+	local m = c.env.WuberDriveMini
+	if m then m.dirty = true end
+	D.UpdateMini()
+	w:advance(0.5)
+	m = c.env.WuberDriveMini
+	if not (m and m:IsShown()) then return "WuberDriveMini did not show" end
+	if o.withRider then
+		if not (m.skip and m.skip:IsShown() and m.gift and m.gift:IsShown()) then
+			return "Skip and Gift icon buttons did not show with a rider"
+		end
+	else
+		if (m.skip and m.skip:IsShown()) or (m.gift and m.gift:IsShown()) then
+			return "Skip or Gift icon button showed with an empty queue"
+		end
+	end
+	return E.check(c, { TL = TL, collect = Run.collectFn }), w
+end
+
+SCENES[#SCENES + 1] = { id = "mini_sg_empty_small", side = "driver", run = function(cfg)
+	return miniSkipGiftScene(cfg, { withRider = false, driveSize = "small", skin = "arcane_plasma" })
+end }
+SCENES[#SCENES + 1] = { id = "mini_sg_rider_small", side = "driver", run = function(cfg)
+	return miniSkipGiftScene(cfg, { withRider = true, driveSize = "small", skin = "arcane_plasma" })
+end }
+SCENES[#SCENES + 1] = { id = "mini_sg_empty_large", side = "driver", run = function(cfg)
+	return miniSkipGiftScene(cfg, { withRider = false, driveSize = "large", skin = "fel_fire" })
+end }
+SCENES[#SCENES + 1] = { id = "mini_sg_rider_large", side = "driver", run = function(cfg)
+	return miniSkipGiftScene(cfg, { withRider = true, driveSize = "large", skin = "fel_fire" })
+end }
+SCENES[#SCENES + 1] = { id = "mini_sg_empty_daylight", side = "driver", run = function(cfg)
+	return miniSkipGiftScene(cfg, { withRider = false, driveSize = "small", theme = "daylight", daylightAddon = true })
+end }
+SCENES[#SCENES + 1] = { id = "mini_sg_rider_daylight", side = "driver", run = function(cfg)
+	return miniSkipGiftScene(cfg, { withRider = true, driveSize = "large", theme = "daylight", daylightAddon = true })
+end }
 
 function Run.config(cfg, opts)
 	opts = opts or {}

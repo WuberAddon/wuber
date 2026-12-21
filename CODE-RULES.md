@@ -23,7 +23,7 @@ Wuber is a WoW Forever (Interface 16001, Lua 5.1) addon: a Warlock summon called
 - **No one-click payment claims.** Never word or design anything as if one click pays: the trade needs the players' own steps (Wuber only says what to type).
 - **Only `[Wuber]` drivers ever appear as drivers** in the rider's list. A line tagged `[Wuber]` is another driver's advert, never a buyer. Sellers heard in public chat may be shown only in the separate "Heard in chat" block (off unless the player turns it on), never as drivers: never in `W.drivers`, on a map, in a count or in a ride record.
 - **Founder status is locked to EU-PvE + `W.CREATOR`** (`Core.Base`: `W.FOUNDER_RULESET`, `W.IsCreator`). Do not loosen it, and do not add another way to become a founder.
-- **Marketing wording:** never describe Wuber's price or call Wuber itself free in marketing (store page, descriptions, videos, changelogs). Inside the addon "free" is fine where it reads naturally (a free ride, a free raid summon). check.lua fails on player strings that call Wuber itself free.
+- **The word "free":** allowed everywhere, in the addon, every translation and all marketing (the maintainer, 21 Dec 2026). Never strip, flag or test for it.
 - **No user-visible mention of the old summoning addon.** No "ritual" in the TOC, in file or module names, or in any text the player can see. (Internal compatibility code that reads its saved data is the only exception.)
 - **Wuber never mentions the lab addon** (the separate in-game test addon in `lab/`), in code, text or docs.
 - **New files need a full game restart** (a `/reload` does not find them). Say so in the pull request when a commit adds a file.
