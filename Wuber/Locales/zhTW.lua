@@ -5087,6 +5087,9 @@ L["Wuber Eats invites your buyer on Accept, and 11 new top driver ranks climb fr
 L["GLOW UP now shows only while open as a driver, with a crisp star crown on other players, plus cleaner battleground alerts."] = "GLOW UP 僅在營業接單時顯示，其他玩家頭頂改為俐落星冠，並修正戰場阻擋提示問題。"
 L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar icons, and Reset my earnings."] = "司機新增熱門地點、精準位置列表、浮動列跳過與贈送圖示，以及重設收益統計功能。"
 
+L["What's new in Wuber 2.9.3"] = "Wuber 2.9.3 更新內容"
+L["A behind-the-scenes update so new versions of Wuber can reach you faster."] = "一次幕後更新，讓新版 Wuber 更快送到你手中。"
+L["Nothing changes in how you ride or drive, and the next update is already on its way."] = "乘車和駕駛方式不變，下一個更新也已經在路上。"
 L["Find drivers even when channels are busy"] = "即使頻道繁忙也能找到司機"
 L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] = "Wuber Helper 是一款免費的 Windows 應用程式，可在每個位面保持司機列表最新。"
 
