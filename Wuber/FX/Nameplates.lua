@@ -1421,7 +1421,7 @@ local GL = {
 	OTHER_PARTS = { "halo" },
 	OTHERS_STAR_BRIGHT = { 0.25, 0.55, 0.90, 1.0 },
 	OTHERS_STAR_TINT = { { 0.85, 0.80, 0.70 }, { 0.95, 0.92, 0.84 }, { 1, 1, 1 }, { 1, 1, 1 } },
-	OTHERS_HALO_ALPHA = { 0.32, 0.54, 0.80, 0.78 },
+	OTHERS_HALO_ALPHA = { 0.32, 0.54, 0.80, 0.88 },
 	OTHERS_HALO_SCALE = { 0.92, 1.08, 1.24, 2.40 },
 	OTHERS_HALO_PULSE_AMP = { 0.08, 0.14, 0.20, 0.18 },
 	OTHERS_HALO_PULSE_SECS = { 3.0, 2.2, 1.5, 1.8 },
@@ -2406,6 +2406,11 @@ function GL.burst(h, baller)
 	end
 	local t0 = clock()
 	if not h.isSelf then
+		for i = #h.ins, 1, -1 do h.ins[i] = nil end
+		if h.freshStars and h.halo then
+			h.halo:SetAlpha(0)
+			h.ins[1] = { t = h.halo, at = t0 }
+		end
 		if (h.tier or 0) >= 4 then
 			if h.moving and (h.collapse or h.wantCollapse) then
 				if not h.collapse then GL.startCollapse(h, t0) end
