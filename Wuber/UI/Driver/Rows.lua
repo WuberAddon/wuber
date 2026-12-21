@@ -702,6 +702,20 @@ local function layRow(r, wdt, hRead) -- wdt, hRead: the row's width and height w
 	local nw = math.min(nameW, math.floor(room * 0.6))
 	r.name:SetWidth(math.max(20, nw))
 	r.what:SetWidth(math.max(20, room - nw))
+	-- (2.9.1) if the game still cuts r.what beside Options (e.g. deDE/esES/esMX at small or large scales where
+	-- gap/nameW or pixel-snapped drawing leaves room - nw narrower than beside - nameBeside), drop Options to
+	-- line 2 so r.what gets the full width without shortening player text or colliding with chips
+	if not stacked and type(r.what.IsTruncated) == "function" then
+		local okc, cut = pcall(r.what.IsTruncated, r.what)
+		if okc and cut == true then
+			stacked = true
+			reserve = 10
+			room = wdt - x0 - reserve - gap
+			nw = math.min(nameW, math.floor(room * 0.6))
+			r.name:SetWidth(math.max(20, nw))
+			r.what:SetWidth(math.max(20, room - nw))
+		end
+	end
 	-- (look 2.6) the "owes" tag (paintOwes): right after the state words on the name's line when it fits there whole,
 	-- clear of the Options button; else first in the chip flow under them. Never cut.
 	local owes = r.owes ~= nil and r.owes:IsShown()
@@ -1171,7 +1185,9 @@ function D.PaintRaidRow(r, row, t)
 	if D.PaintMarks then D.PaintMarks(r, nil) end -- round 9 (UI.Driver.Customers)
 	layRow(r, wdt)
 	-- (2.4) the game's word on the summon gives way to a shorter form where the row is too narrow (never cut)
+	-- (2.9.1) "summon again (try 2)" has a short form too: the bare "summon again" (the red colour still says it failed)
 	local forms = SUMMON.forms[what]
+	if not forms and what ~= W.L["summon again"] and what:find(W.L["summon again"], 1, true) == 1 then forms = { what, W.L["summon again"] } end
 	for i = 2, forms and #forms or 0 do
 		if fits(r.what) then break end
 		r.what:SetText(" · " .. forms[i])
