@@ -190,8 +190,8 @@ local function inBlockedInstance()
 		local ok, inInstGroup = pcall(IsInGroup, cat)
 		if ok and plain(inInstGroup) == true then
 			if type(instCat) == "number" then return true end
-			local ok0, zero = pcall(IsInGroup, 0)
-			if not (ok0 and plain(zero) == true) then return true end
+			local okCheck, other = pcall(IsInGroup, -1)
+			if not (okCheck and plain(other) == true) then return true end
 		end
 	end
 	return false

@@ -156,6 +156,18 @@ test("drive.callout: raid mode sends callout once without duplicating raidclick"
 	eq(#posts, 1, "only ONE raid chat line posted on click (no double-post with raidclick)")
 	eq(posts[1].kind, "RAID", "sent to RAID")
 	eq(posts[1].text, "Summoning Raider, please click the portal!", "exact callout text")
+	-- Retry within 20s in raid mode must NOT post callout OR fall back to raidclick
+	cal.W.Drive.CastFinish(false)
+	w:advance(1)
+	local rk = key("Raider R1")
+	if cal.W.Drive.raidRows and cal.W.Drive.raidRows[rk] then
+		cal.W.Drive.raidRows[rk].state = "queued"
+		cal.W.Drive.raidRows[rk].claimedBy = nil
+	end
+	w:advance(1)
+	eq(cal.W.Drive.SummonCalloutLine("Raider R1"), nil, "raid mode suppresses repeat within 20s")
+	local pRetry = cal.W.Drive.Plan()
+	ok(not (pRetry.macrotext or ""):find("/ra ", 1, true), "retry within 20s in raid mode does not fall back to raidclick")
 	T.clean(w)
 end)
 
@@ -198,6 +210,11 @@ test("drive.callout: suppressed in battleground, dungeon, raid instance, arena, 
 	end
 	ana.player.instance = nil
 	eq(DR.SummonCalloutLine(DAN), "/p Summoning Dan, please click the portal!", "works again outside instance")
+	-- Edge case: inInst == false but instType ~= "none" (e.g. scenario)
+	local origInst = ana.env.IsInInstance
+	ana.env.IsInInstance = function() return false, "scenario" end
+	eq(DR.SummonCalloutLine(DAN), nil, "suppressed when instType ~= 'none' even if inInst is false")
+	ana.env.IsInInstance = origInst
 	-- Instance group chat (LE_PARTY_CATEGORY_INSTANCE = 2) even when IsInInstance is false
 	local origIsInGroup = ana.env.IsInGroup
 	ana.env.LE_PARTY_CATEGORY_INSTANCE = 2
@@ -212,6 +229,10 @@ test("drive.callout: suppressed in battleground, dungeon, raid instance, arena, 
 		return origIsInGroup()
 	end
 	eq(DR.SummonCalloutLine(DAN), "/p Summoning Dan, please click the portal!", "allowed when not in instance group")
+	-- Fallback category 2 when LE_PARTY_CATEGORY_INSTANCE is nil
+	ana.env.LE_PARTY_CATEGORY_INSTANCE = nil
+	ana.env.IsInGroup = function(cat) return cat == nil or cat == 2 end
+	eq(DR.SummonCalloutLine(DAN), nil, "suppressed via fallback category 2 when LE_PARTY_CATEGORY_INSTANCE is nil")
 	ana.env.IsInGroup = origIsInGroup
 	ana.env.LE_PARTY_CATEGORY_INSTANCE = nil
 	T.clean(w)
@@ -300,5 +321,27 @@ test("drive.callout: Settings UI row exists, defaults OFF, and toggles summonCal
 	eq(ana.W.Drive.Opt("summonCallout"), true, "toggle turns summonCallout ON")
 	ctl.put(false)
 	eq(ana.W.Drive.Opt("summonCallout"), false, "toggle turns summonCallout OFF")
+	-- SetOpt syncs toggle state via sync8
+	ana.W.Drive.SetOpt("summonCallout", true)
+	eq(ctl.on, true, "SetOpt(true) syncs switch ON")
+	ana.W.Drive.SetOpt("summonCallout", false)
+	eq(ctl.on, false, "SetOpt(false) syncs switch OFF")
+	T.clean(w)
+end)
+
+test("drive.callout: dry / 0 shards sends no callout", function()
+	local w, ana = setupSellParty()
+	local DR = ana.W.Drive
+	DR.SetOpt("summonCallout", true)
+	local origShards = DR.Shards
+	DR.Shards = function() return 0 end
+	w:addBot(DAN)
+	w:botWhisper(DAN, ana, "summon pls")
+	w:advance(3.5)
+	local p = DR.Plan()
+	eq(p.dry, true, "plan is dry with 0 shards")
+	eq(p.callout, nil, "no callout when dry")
+	ok(not (p.macrotext or ""):find("/p ", 1, true), "no /p line when dry")
+	DR.Shards = origShards
 	T.clean(w)
 end)
