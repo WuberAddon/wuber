@@ -2629,7 +2629,7 @@ end
 
 function GL.hideSelf()
 	local h = GL.self
-	if h and h:IsShown() then
+	if h and (h:IsShown() or GL.active[h]) then
 		GL.release(h)
 		GL.rest(ballerSelf, false)
 	end

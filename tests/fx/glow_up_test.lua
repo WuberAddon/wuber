@@ -1836,3 +1836,115 @@ test("glow up goal 6: own glow (GL.self) is unchanged and still shows full body/
 	noErrors(w)
 	T.clean(w)
 end)
+
+test("glow up 2.9.2 adversarial: combat enter/leave while closed, paused vs closed vs raid, glowMine/glowOthers, rapid 1->4->3->4 collapse + plate recycle, MAX_MOVING/calm", function()
+	-- (1) Combat enter/leave while open vs closing during combat
+	local w = T.newWorld()
+	local d = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
+	T.settle(w)
+	local W, DR, P, GL = d.W, d.W.Drive, d.W.Plates, d.W.Plates.GLOW
+	DR.SetPrice(10000)
+	T.goOnline(d)
+	w:advance(1)
+	W.Char().glow = { bars = 6, road = 0, seen = d.env.time(), top = 3, novas = 0 }
+	P.GlowSweep()
+	ok(P.GlowSelf() ~= nil, "open before combat: own glow shown")
+	d.inCombat = true
+	d:fire("PLAYER_REGEN_DISABLED")
+	eq(P.GlowSelf(), nil, "in combat: own glow hidden")
+	d.inCombat = false
+	d:fire("PLAYER_REGEN_ENABLED")
+	ok(P.GlowSelf() ~= nil, "left combat while open: own glow returns")
+	-- Now enter combat, close while in combat, then leave combat: must stay hidden
+	d.inCombat = true
+	d:fire("PLAYER_REGEN_DISABLED")
+	ok(DR.SetOpen(false), "close while in combat")
+	d.inCombat = false
+	d:fire("PLAYER_REGEN_ENABLED")
+	eq(P.GlowSelf(), nil, "left combat while closed: own glow stays hidden")
+	eq(GL.selfTicker, nil, "left combat while closed: no selfTicker")
+	eq(GL.driver and GL.driver:GetScript("OnUpdate"), nil, "left combat while closed: no OnUpdate")
+	-- (2) Paused vs closed vs raid mode + crew helper vs captain
+	ok(DR.SetOpen(true), "reopen")
+	ok(P.GlowSelf() ~= nil, "reopened: own glow back")
+	ok(DR.SetPaused(true), "pause while open")
+	ok(DR.Selling(), "paused is still open/selling")
+	ok(P.GlowSelf() ~= nil, "paused: own glow stays shown")
+	ok(DR.SetPaused(false), "unpause")
+	-- Crew helper (non-owner) hides glow immediately
+	local oldRole = DR.Role
+	DR.Role = function() return "helper" end
+	W.Fire("DRIVE")
+	eq(DR.GlowTierNow(), 0, "crew helper: GlowTierNow 0")
+	eq(DR.GlowWire(), nil, "crew helper: GlowWire nil")
+	eq(P.GlowSelf(), nil, "crew helper: own glow hidden")
+	DR.Role = oldRole
+	W.Fire("DRIVE")
+	ok(P.GlowSelf() ~= nil, "back to driver: own glow returns")
+	-- (3) glowMine=false hides own glow without losing saved bars
+	W.db.glowMine = false
+	W.Fire("SETTINGS", "glowMine")
+	eq(P.GlowSelf(), nil, "glowMine=false: own glow hidden")
+	eq(W.Char().glow.bars, 6, "glowMine=false: saved bars kept")
+	W.db.glowMine = true
+	W.Fire("SETTINGS", "glowMine")
+	ok(P.GlowSelf() ~= nil, "glowMine=true: own glow back")
+	noErrors(w)
+	T.clean(w)
+
+	-- (4) Rapid tier jumps 1 -> 4 -> 3 -> 4 (mid-collapse downgrade) + plate recycling + MAX_MOVING/calm + glowOthers=false
+	local w2 = T.newWorld()
+	local obs, OW, OP, OGL = observer(w2)
+	local names = bots(w2, obs, 6, "Advbot")
+	local u1 = "nameplate" .. obs:plateIndexOf(names[1])
+	hearD(obs, names[1], "1") -- LIT
+	local h1 = OP.GlowHolder(u1)
+	ok(h1 ~= nil and h1.tier == 1, "rapid: starts LIT")
+	hearD(obs, names[1], "X") -- 1 -> 4 (starts collapse)
+	ok(h1.collapse ~= nil, "rapid 1->4: collapse started")
+	w2:advance(0.15) -- mid-collapse
+	hearD(obs, names[1], "6") -- 4 -> 3 mid-collapse
+	eq(h1.collapse, nil, "rapid 4->3: collapse cancelled")
+	ok(not (h1.mega and h1.mega:IsShown()), "rapid 4->3: mega hidden")
+	eq(shownStars(h1), 5, "rapid 4->3: 5 stars restored")
+	hearD(obs, names[1], "X") -- 3 -> 4 again
+	ok(h1.collapse ~= nil, "rapid 3->4: collapse started again")
+	w2:advance(0.8) -- finish collapse
+	eq(h1.collapse, nil, "rapid 3->4: collapse finished")
+	ok(h1.mega and h1.mega:IsShown(), "rapid 3->4: mega star shown")
+	eq(shownStars(h1), 0, "rapid 3->4: 5 stars hidden")
+	eq(h1.halo.base, OGL.OTHERS_HALO_ALPHA[4], "tier 4 halo alpha is monotonic 0.88")
+	ok(OGL.OTHERS_HALO_ALPHA[4] > OGL.OTHERS_HALO_ALPHA[3], "halo alpha T4 > T3")
+	-- Plate recycling: unlist names[1], drop u1, and reuse pooled holder for names[2] at LIT (tier 1)
+	OW.drivers[OW.Key(names[1])] = nil
+	OP.GlowDrop(u1)
+	local u2 = "nameplate" .. obs:plateIndexOf(names[2])
+	hearD(obs, names[2], "1")
+	local h2 = OP.GlowHolder(u2)
+	eq(h2, h1, "recycled same pooled holder")
+	ok(not (h2.mega and h2.mega:IsShown()), "recycled: mega hidden")
+	eq(shownStars(h2), 5, "recycled: 5 stars shown")
+	eq(h2.collapse, nil, "recycled: no stale collapse")
+	-- MAX_MOVING budget: light all 6 bots at SUPERNOVA; non-moving ones must show still mega star (never stuck)
+	for i = 1, 6 do hearD(obs, names[i], "X") end
+	w2:advance(0.8)
+	local movingN, stillN = 0, 0
+	for i = 1, 6 do
+		local u = "nameplate" .. obs:plateIndexOf(names[i])
+		local h = OP.GlowHolder(u)
+		ok(h ~= nil and h.mega and h.mega:IsShown(), "bot " .. i .. ": mega star shown")
+		eq(h.collapse, nil, "bot " .. i .. ": no stuck collapse")
+		if h.moving then movingN = movingN + 1 else stillN = stillN + 1 end
+	end
+	ok(movingN <= OW.GLOW.MAX_MOVING and stillN >= 1, "MAX_MOVING enforced (" .. movingN .. " moving, " .. stillN .. " still)")
+	-- FX Light / Reduce motion stops OnUpdate and keeps still mega star
+	OW.db.fx = "light"
+	OW.Fire("SETTINGS", "fx")
+	w2:advance(0.1)
+	eq(OGL.driver and OGL.driver:GetScript("OnUpdate"), nil, "FX Light: shared OnUpdate stopped")
+	OW.db.glowOthers = false
+	OW.Fire("SETTINGS", "glowOthers")
+	eq(OP.GlowCount(), 0, "glowOthers=false: all other holders dropped")
+	noErrors(w2)
+	T.clean(w2)
+end)
