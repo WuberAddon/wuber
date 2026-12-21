@@ -375,7 +375,8 @@ local function arcaneUpdate(s, rv)
 	end
 	if s.circle then
 		if wantCircle then
-			s.circle:SetSize(aw * 1.25, aw * 1.25)
+			local cw = math.min(aw * 1.25, aw + 2 * (PORTAL.top - 2))
+			s.circle:SetSize(cw, cw)
 			if not s.circle:IsShown() then
 				s.circle.done = false
 				s.circle:SetBook(FXm.Mode() == "full" and "summon_build" or "summon_loop")
@@ -1619,7 +1620,7 @@ local function buildFound(body)
 			return
 		end
 		local h = N(f:GetHeight()) or 0
-		local room = h - (math.max(12, T.MAIN.foot) + math.max(46, T.MAIN.h) + 8 + (N(s.cancel:GetHeight()) or 40)) - HEAD_H -- N of the link's top
+		local room = h - (T.MAIN.foot + T.MAIN.h + 8 + (N(s.cancel:GetHeight()) or 40)) - HEAD_H -- N of the link's top
 		local fit = h > 0 and math.floor(room - PORTAL.foot - stackBottom() + PORTAL.base) or PORTAL.first
 		local size = math.min(PORTAL.max, math.max(PORTAL.base, fit))
 		if size ~= s.portalPx then
