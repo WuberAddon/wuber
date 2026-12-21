@@ -1208,6 +1208,8 @@ local function buildHome(body)
 	T.Box(s.back.label, s.back, { min = 56, pad = 20 })
 	safeScript(s.back, "OnClick", function()
 		ui.homeList = false
+		ui.placeExpanded = false
+		ui.fromPlaceRow = nil
 		if type(UI.SetSearch) == "function" then UI.SetSearch("") else ui.filter = nil; UI.Refresh(true) end
 	end)
 	s.back:Hide()
@@ -1325,15 +1327,22 @@ local function buildHome(body)
 	safeScript(s.main, "OnClick", function(self)
 		if self.mode == "raid" then
 			raidAction()
+		elseif self.mode == "fastest" then
+			if self.driverKey then UI.OpenDriverConfirm(self.driverKey) end
 		else
 			usualGo(s.usual)
 		end
 	end)
 	T.Tip(s.main, function(self)
-		return self.mode == "raid" and W.L["Request a summon"] or W.L["Your usual"]
+		if self.mode == "raid" then return W.L["Request a summon"] end
+		if self.mode == "fastest" then return W.L["Request fastest"] end
+		return W.L["Your usual"]
 	end, function(self)
 		if self.mode == "raid" then
 			return W.L["Puts you on your raid's summon list (the same as typing 123 in raid chat). A Warlock summons you to the raid; accept when it pops. It costs nothing."]
+		end
+		if self.mode == "fastest" then
+			return W.L["Opens booking for the fastest open driver right now."]
 		end
 		return W.L["Your most frequent ride. One click takes you straight to booking it."]
 	end)
@@ -1385,14 +1394,29 @@ local function buildHome(body)
 			if ui.armedPlace and ui.armedPlace.button == s.where.go and type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end
 		end
 		setShown(s.search, true); setShown(s.clip, true); setShown(s.header, true)
-		local showBack = (not adv) and bookingOn
+		local f = ui.filter
+		if not f then
+			ui.fromPlaceRow = nil
+			ui.placeExpanded = false
+		end
+		local manyOn = W.MANY_DRIVERS_ON == true
+		local showBack = ((not adv) and bookingOn) or (manyOn and f ~= nil and ui.fromPlaceRow == true)
 		setShown(s.back, showBack)
 		s.hintOn = (not hasOM) and ui.openMapHintOn == true and not (W.db and W.db.openMapHint) -- (design 2) the last row of the list: UI.LayoutCards shows it
-		local f = ui.filter
-		s.header:SetText(f and f.place and W.Lf("Drivers to %s", W.PlaceLabel(f.place)) or (f and W.L["Matching drivers"] or W.L["Drivers online"]))
 		-- the list bar: Open now leaves out the drivers who cannot take the rider now, the chosen order sorts the rest
 		local hiddenN = 0
 		if type(ListBarMod.Apply) == "function" then list, hiddenN = ListBarMod.Apply(list) end
+		local dlMod = W.Mod and W.Mod("Net.DriverList")
+		local DL = dlMod and dlMod.DL
+		local manyThresh = (type(DL) == "table" and tonumber(DL.MANY_THRESHOLD)) or 6
+		local placeMode = manyOn and (not f) and #list > manyThresh
+		local filterOverflow = manyOn and (f ~= nil) and #list > 3
+		local placeGroups = (placeMode and type(DL) == "table" and type(DL.PlaceGroups) == "function") and DL.PlaceGroups(list) or nil
+		if placeMode then
+			s.header:SetText(W.L["Places with drivers"])
+		else
+			s.header:SetText(f and f.place and W.Lf("Drivers to %s", W.PlaceLabel(f.place)) or (f and W.L["Matching drivers"] or W.L["Drivers online"]))
+		end
 		s.barPushed = false
 		local open = 0
 		for _, d in ipairs(list) do
@@ -1408,10 +1432,16 @@ local function buildHome(body)
 		setShown(s.bell, bellOn)
 		if bellOn then s.bell:SetOn(isWatching(place)) end
 		s.count:ClearAllPoints()
-		s.count:SetPoint("TOPRIGHT", s.sheet, "TOPRIGHT", -PAD, -((KitMod.LIST_TOP - 14) + 4))
+		if showCount and showBack then
+			s.count:SetPoint("RIGHT", s.back, "LEFT", -8, 0)
+		else
+			s.count:SetPoint("TOPRIGHT", s.sheet, "TOPRIGHT", -PAD, -((KitMod.LIST_TOP - 14) + 4))
+		end
 		-- (r47, REV-r47-1) the heading keeps to the room the count and the bell leave: it shrinks first, and a place
 		-- still too long wraps, so "Drivers to Feathermoon Stronghold" never draws over "0 open · 1 online"
-		local rightW = showCount and (N(T.TextWidth(s.count)) or 0) or (showBack and (N(s.back:GetWidth()) or 56) or 0)
+		local backW = showBack and (N(s.back:GetWidth()) or 56) or 0
+		local countW = showCount and (N(T.TextWidth(s.count)) or 0) or 0
+		local rightW = (showCount and showBack) and (backW + countW + 8) or (showCount and countW or backW)
 		s.header:SetWidth(math.max(120, INNER - rightW - 8))
 		UI.FillPlaceChips(s, all)
 		local ud, udest = nil, nil
@@ -1521,15 +1551,21 @@ local function buildHome(body)
 				if d.state == "open" and d.dest and (d.dest == upl or (type(W.SamePlace) == "function" and call(W.SamePlace, d.dest, upl) == true)) then upl = nil break end
 			end
 		end
-		-- (design 2, 2.4) the one main button: "Request a summon" while a raid card is up and not queued, else
-		-- "Ride again · <place> · <price>" while "Your usual" shows. The list ends above it.
-		local mainOn = raidMain or ud ~= nil
-		s.main.mode = raidMain and "raid" or "usual"
+		-- (design 2, 2.4, 2.9.2) the one main button: "Request a summon" while a raid card is up and not queued, else
+		-- "Ride again · <place> · <price>" while "Your usual" shows, else "Request fastest · <place> · <price>" in Place-First mode.
+		local fastestGrp = (placeMode and not raidMain and not ud and placeGroups and placeGroups[1]) or nil
+		local fastestDrv = (fastestGrp and fastestGrp.fastest and fastestGrp.fastest.state == "open") and fastestGrp.fastest or nil
+		local mainOn = raidMain or ud ~= nil or fastestDrv ~= nil
+		s.main.mode = raidMain and "raid" or (ud ~= nil and "usual" or (fastestDrv and "fastest" or nil))
+		s.main.driverKey = fastestDrv and fastestDrv.key or nil
 		setShown(s.main, mainOn)
 		if raidMain then
 			s.main:SetLabel(W.L["Request a summon"])
 		elseif ud then
 			s.main:SetLabel(W.Lf("Ride again · %s · %s", W.PlaceLabel(udest), money(ud.price)))
+		elseif fastestDrv then
+			local fp = (type(DL) == "table" and type(DL.DisplayPrice) == "function") and DL.DisplayPrice(fastestDrv) or fastestDrv.price
+			s.main:SetLabel(W.Lf("Request fastest · %s · %s", W.PlaceLabel(fastestGrp.place), money(fp)))
 		end
 		local clipTop = (#list > 0 or hiddenN > 0) and (LIST_TOP + 6 + headExtra) or LIST_TOP
 		clip:ClearAllPoints()
@@ -1551,7 +1587,19 @@ local function buildHome(body)
 		if type(W.Eats) == "table" and type(W.Eats.HomeReveal) == "function" then keepScroll = W.Eats.HomeReveal(N(clip:GetHeight()), keepScroll) or keepScroll end -- (2.8.0) the Eats order screen just opened: its Order button in view
 		s.preGfUnder, s.preGfTop = s.emptyUnder, s.listTop
 		if s.rows then s.rows.onLayout = nil end
-		UI.LayoutCards(s, list)
+		local placeRowsH = 0
+		local overflowH = 0
+		if placeMode and placeGroups then
+			placeRowsH = Mod.layoutPlaceMode(s, placeGroups)
+		elseif filterOverflow then
+			Mod.hideManyRows(s)
+			UI.LayoutCards(s, { list[1], list[2], list[3] })
+			local cardsH = (s.rows and s.rows:IsShown()) and (N(s.rows.height) or N(s.rows:GetHeight()) or 0) or 0
+			overflowH = Mod.layoutOverflowRows(s, list, (s.rowsTop or s.listTop or 0) + cardsH + 6)
+		else
+			Mod.hideManyRows(s)
+			UI.LayoutCards(s, list)
+		end
 		local function growContent(newH)
 			s.content:SetHeight(math.max(10, newH))
 			local clipH = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - clipTop - 8)
@@ -1589,8 +1637,24 @@ local function buildHome(body)
 			end
 		end
 		if deferForYou or #list > 0 or hiddenN > 0 then
-			placeBelowRows((s.rows and s.rows:IsShown()) and (N(s.rows.height) or N(s.rows:GetHeight()) or 0) or 0)
-			if s.rows and (#list > 0 or hiddenN > 0) then s.rows.onLayout = function(_, h) if s.rows:IsShown() then placeBelowRows(N(h) or 0) end end end
+			if placeMode and placeGroups then
+				placeBelowRows(placeRowsH)
+			elseif filterOverflow then
+				local cardsH = (s.rows and s.rows:IsShown()) and (N(s.rows.height) or N(s.rows:GetHeight()) or 0) or 0
+				placeBelowRows(cardsH + (overflowH > 0 and (6 + overflowH) or 0))
+				if s.rows then
+					s.rows.onLayout = function(_, h)
+						if s.rows:IsShown() then
+							local ch = N(h) or 0
+							local oh = Mod.layoutOverflowRows(s, list, (s.rowsTop or s.listTop or 0) + ch + 6)
+							placeBelowRows(ch + (oh > 0 and (6 + oh) or 0))
+						end
+					end
+				end
+			else
+				placeBelowRows((s.rows and s.rows:IsShown()) and (N(s.rows.height) or N(s.rows:GetHeight()) or 0) or 0)
+				if s.rows and (#list > 0 or hiddenN > 0) then s.rows.onLayout = function(_, h) if s.rows:IsShown() then placeBelowRows(N(h) or 0) end end end
+			end
 		elseif type(ListBarMod.LayoutFoot) == "function" then ListBarMod.LayoutFoot(s, 0, math.huge, 0) end
 		-- the empty state
 		local empty = #list == 0 and not raid and hiddenN == 0
@@ -2084,6 +2148,366 @@ function UI.LayoutCards(s, list)
 			end
 		end)
 	end
+end
+
+-- (2.9.2) Many Drivers: Place-First Summary rows (56 px, ui.placePool), filtered overflow toggle row,
+-- and compact overflow rows (38 px, ui.compactPool).
+local PLACE_ROW_H, PLACE_ROW_GAP = 56, 6
+local COMPACT_ROW_H, COMPACT_ROW_GAP = 38, 4
+local TOGGLE_ROW_H = 34
+
+local function displayPriceOf(d)
+	local dlMod = W.Mod and W.Mod("Net.DriverList")
+	local DL = dlMod and dlMod.DL
+	if type(DL) == "table" and type(DL.DisplayPrice) == "function" then return DL.DisplayPrice(d) end
+	return d and d.price or 0
+end
+
+local function buildPlaceRow(parent)
+	local r = CreateFrame("Button", nil, parent)
+	r:SetSize(INNER, PLACE_ROW_H)
+	r.bg = T.Rounded(r, "card", 12, "BACKGROUND", 0)
+	if type(T.Glass) == "function" then T.Glass(r.bg) end
+	r.edge = T.Rounded(r, "line", 13, "BACKGROUND", -1, 1)
+	r.chevron = T.Icon(r, "chevron", 12, "offText", "OVERLAY")
+	r.chevron:SetPoint("RIGHT", r, "RIGHT", -12, 0)
+	r.price = T.Text(r, "sub", "gold", "RIGHT", "bold")
+	r.price:SetPoint("RIGHT", r.chevron, "LEFT", -6, 0)
+	Try(r.price, "SetWordWrap", false)
+	Try(r.price, "SetMaxLines", 1)
+	r.title = T.Text(r, "body", "white", "LEFT", "bold")
+	r.title:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -10)
+	Try(r.title, "SetWordWrap", false)
+	Try(r.title, "SetMaxLines", 1)
+	r.sub = T.Text(r, "sub", "muted", "LEFT", "regular")
+	r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -31)
+	Try(r.sub, "SetWordWrap", false)
+	Try(r.sub, "SetMaxLines", 1)
+	r:RegisterForClicks("LeftButtonUp")
+	safeScript(r, "OnEnter", function(self) self.bg:SetColor("hover") end)
+	safeScript(r, "OnLeave", function(self) self.bg:SetColor("card") end)
+	T.Press(r, { fill = r.bg })
+	safeScript(r, "OnClick", function(self)
+		if not self.place then return end
+		ui.placeExpanded = false
+		ui.fromPlaceRow = true
+		applySearch(self.place, true)
+	end)
+	return r
+end
+
+local function buildCompactRow(parent)
+	local r = CreateFrame("Button", nil, parent)
+	r:SetSize(INNER, COMPACT_ROW_H)
+	r.bg = T.Rounded(r, "card", 10, "BACKGROUND", 0)
+	if type(T.Glass) == "function" then T.Glass(r.bg) end
+	r.edge = T.Rounded(r, "line", 11, "BACKGROUND", -1, 1)
+	r.chevron = T.Icon(r, "chevron", 12, "offText", "OVERLAY")
+	r.chevron:SetPoint("RIGHT", r, "RIGHT", -10, 0)
+	r.price = T.Text(r, "sub", "gold", "RIGHT", "bold")
+	r.price:SetPoint("RIGHT", r.chevron, "LEFT", -6, 0)
+	Try(r.price, "SetWordWrap", false)
+	Try(r.price, "SetMaxLines", 1)
+	r.title = T.Text(r, "sub", "white", "LEFT", "bold")
+	r.title:SetPoint("LEFT", r, "LEFT", 12, 0)
+	Try(r.title, "SetWordWrap", false)
+	Try(r.title, "SetMaxLines", 1)
+	r.meta = T.Text(r, "caption", "muted", "LEFT", "regular")
+	Try(r.meta, "SetWordWrap", false)
+	Try(r.meta, "SetMaxLines", 1)
+	r:RegisterForClicks("LeftButtonUp")
+	safeScript(r, "OnEnter", function(self) self.bg:SetColor("hover") end)
+	safeScript(r, "OnLeave", function(self) self.bg:SetColor("card") end)
+	T.Press(r, { fill = r.bg })
+	safeScript(r, "OnClick", function(self)
+		if not self.key then return end
+		if self.disabled then
+			UI.Toast(W.Lf("%s has paused for now", self.short or W.L["This driver"]), "info")
+			return
+		end
+		UI.OpenDriverConfirm(self.key)
+	end)
+	return r
+end
+
+local function buildToggleRow(content)
+	local t = CreateFrame("Button", nil, content)
+	t:SetSize(INNER, TOGGLE_ROW_H)
+	t:SetFrameLevel(content:GetFrameLevel() + 3)
+	t.bg = T.Rounded(t, "card", 10, "BACKGROUND", 0)
+	if type(T.Glass) == "function" then T.Glass(t.bg) end
+	t.edge = T.Rounded(t, "line", 11, "BACKGROUND", -1, 1)
+	t.label = T.Text(t, "sub", "white", "CENTER", "bold")
+	t.label:SetPoint("LEFT", t, "LEFT", 12, 0)
+	t.label:SetPoint("RIGHT", t, "RIGHT", -12, 0)
+	Try(t.label, "SetWordWrap", false)
+	Try(t.label, "SetMaxLines", 1)
+	T.Fit(t.label)
+	t:RegisterForClicks("LeftButtonUp")
+	safeScript(t, "OnEnter", function(self) self.bg:SetColor("hover") end)
+	safeScript(t, "OnLeave", function(self) self.bg:SetColor("card") end)
+	T.Press(t, { fill = t.bg })
+	safeScript(t, "OnClick", function()
+		ui.placeExpanded = not ui.placeExpanded
+		UI.Refresh(true)
+	end)
+	t:Hide()
+	return t
+end
+
+local function hidePlaceRows(s)
+	if not s.placeRows then return end
+	ui.placePool = ui.placePool or {}
+	local active = s.placeRows.rows
+	if active then
+		for i = #active, 1, -1 do
+			local r = active[i]
+			r.place = nil
+			r:Hide()
+			ui.placePool[#ui.placePool + 1] = r
+			active[i] = nil
+		end
+	end
+	s.placeRows:Hide()
+end
+
+local function hideCompactRows(s)
+	if s.toggleRow then s.toggleRow:Hide() end
+	if not s.compactRows then return end
+	ui.compactPool = ui.compactPool or {}
+	local active = s.compactRows.rows
+	if active then
+		for i = #active, 1, -1 do
+			local r = active[i]
+			r.key, r.short, r.disabled = nil, nil, false
+			r:Hide()
+			ui.compactPool[#ui.compactPool + 1] = r
+			active[i] = nil
+		end
+	end
+	s.compactRows:Hide()
+end
+
+function Mod.hideManyRows(s)
+	hidePlaceRows(s)
+	hideCompactRows(s)
+end
+
+local function releaseDriverCards(s)
+	local gone = {}
+	for key in pairs(ui.cards) do gone[#gone + 1] = key end
+	table.sort(gone)
+	for _, key in ipairs(gone) do
+		local c = ui.cards[key]
+		ui.cards[key] = nil
+		c.key = nil
+		c.off = true
+		c:Hide()
+		ui.cardPool[#ui.cardPool + 1] = c
+	end
+	if s.mapHint then
+		s.mapHint.off = true
+		s.mapHint:Hide()
+	end
+	if s.rows then s.rows:Hide() end
+end
+
+function Mod.layoutPlaceMode(s, groups)
+	releaseDriverCards(s)
+	hideCompactRows(s)
+	ui.placePool = ui.placePool or {}
+	if not s.placeRows then
+		s.placeRows = CreateFrame("Frame", nil, s.content)
+		s.placeRows:SetWidth(INNER)
+		s.placeRows:SetFrameLevel(s.content:GetFrameLevel() + 3)
+		s.placeRows.rows = {}
+	end
+	local active = s.placeRows.rows
+	for i = #active, 1, -1 do
+		local r = active[i]
+		r.place = nil
+		r:Hide()
+		ui.placePool[#ui.placePool + 1] = r
+		active[i] = nil
+	end
+	local top = s.listTop or 0
+	local y = 0
+	for i, g in ipairs(groups) do
+		local r = table.remove(ui.placePool)
+		if not r then r = buildPlaceRow(s.placeRows) end
+		r:SetParent(s.placeRows)
+		r.place = g.place
+		local priceText = W.Lf("from %s", money(g.minPrice))
+		r.price:SetText(priceText)
+		local pw = math.ceil(N(T.MeasureText(priceText, "sub", "bold")) or 56) + 6
+		r.price:SetWidth(pw)
+		T.Fit(r.price)
+		local rightBlockW = 12 + 12 + 6 + pw + 8
+		local availLeft = math.max(60, INNER - 14 - rightBlockW)
+		local titleText = W.PlaceLabel(g.place)
+		r.title:SetText(titleText)
+		if g.wuberHour == true then
+			if not r.whChip then r.whChip = T.Badge(r, W.L["WUBER HOUR"], "gold") end
+			local whW = (N(r.whChip:GetWidth()) or 76) + 6
+			local maxTitleW = math.max(40, availLeft - whW)
+			r.title:SetWidth(maxTitleW)
+			T.Fit(r.title)
+			local actualTW = math.min(maxTitleW, math.ceil(N(T.MeasureText(titleText, "body", "bold")) or maxTitleW))
+			r.whChip:ClearAllPoints()
+			r.whChip:SetPoint("LEFT", r.title, "LEFT", actualTW + 6, 0)
+			r.whChip:Show()
+		else
+			r.title:SetWidth(availLeft)
+			T.Fit(r.title)
+			if r.whChip then r.whChip:Hide() end
+		end
+		local subText = g.count == 1 and W.L["1 driver"] or W.Lf("%d drivers", g.count)
+		if g.fastestSec and g.fastestSec > 0 then
+			subText = subText .. " · " .. W.Lf("~%ds", math.floor(g.fastestSec + 0.5))
+		end
+		r.sub:SetText(subText)
+		r.sub:SetWidth(availLeft)
+		T.Fit(r.sub)
+		r:ClearAllPoints()
+		r:SetPoint("TOPLEFT", s.placeRows, "TOPLEFT", 0, -y)
+		r:Show()
+		active[#active + 1] = r
+		y = y + PLACE_ROW_H + (i < #groups and PLACE_ROW_GAP or 0)
+	end
+	s.placeRows:ClearAllPoints()
+	s.placeRows:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -top)
+	s.placeRows:SetSize(INNER, math.max(1, y))
+	setShown(s.placeRows, y > 0)
+	local rowsH = y
+	local gfH = layoutGroupFinder(s)
+	local hdH = UI.HeardBlock and UI.HeardBlock.Layout(s) or 0
+	s.gfPushed, s.gfFirst, s.gfBlockH, s.rowsTop = false, nil, 0, top
+	if gfH > 0 or hdH > 0 then
+		local first = gfH > 0 and s.gfRows or s.heardRows
+		local blockH = gfH + hdH + ((gfH > 0 and hdH > 0) and 8 or 0)
+		local gy = rowsH > 0 and (top + rowsH + 8) or top
+		first:ClearAllPoints()
+		first:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -gy)
+		if gfH > 0 and hdH > 0 then
+			s.heardRows:ClearAllPoints()
+			s.heardRows:SetPoint("TOPLEFT", s.gfRows, "BOTTOMLEFT", 0, -8)
+		end
+		s.gfFirst, s.gfBlockH = first, blockH
+	end
+	return rowsH
+end
+
+function Mod.layoutOverflowRows(s, list, yStart)
+	local extraN = #list - 3
+	if extraN <= 0 then
+		hideCompactRows(s)
+		return 0
+	end
+	if not s.toggleRow then s.toggleRow = buildToggleRow(s.content) end
+	local t = s.toggleRow
+	t.label:SetText(ui.placeExpanded == true and W.L["Show fewer"] or W.Lf("Show all %d more", extraN))
+	T.Fit(t.label)
+	t:ClearAllPoints()
+	t:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -yStart)
+	t:Show()
+	local totalH = TOGGLE_ROW_H
+	if ui.placeExpanded ~= true then
+		if s.compactRows then
+			ui.compactPool = ui.compactPool or {}
+			local active = s.compactRows.rows
+			if active then
+				for i = #active, 1, -1 do
+					local r = active[i]
+					r.key, r.short, r.disabled = nil, nil, false
+					r:Hide()
+					ui.compactPool[#ui.compactPool + 1] = r
+					active[i] = nil
+				end
+			end
+			s.compactRows:Hide()
+		end
+		return totalH
+	end
+	ui.compactPool = ui.compactPool or {}
+	if not s.compactRows then
+		s.compactRows = CreateFrame("Frame", nil, s.content)
+		s.compactRows:SetWidth(INNER)
+		s.compactRows:SetFrameLevel(s.content:GetFrameLevel() + 3)
+		s.compactRows.rows = {}
+	end
+	local active = s.compactRows.rows
+	for i = #active, 1, -1 do
+		local r = active[i]
+		r.key, r.short, r.disabled = nil, nil, false
+		r:Hide()
+		ui.compactPool[#ui.compactPool + 1] = r
+		active[i] = nil
+	end
+	local cy = 0
+	for i = 4, #list do
+		local d = list[i]
+		local r = table.remove(ui.compactPool)
+		if not r then r = buildCompactRow(s.compactRows) end
+		r:SetParent(s.compactRows)
+		r.key, r.short = d.key, d.short
+		r.disabled = d.state == "paused"
+		r:SetAlpha(r.disabled and 0.55 or 1)
+		local isGuildFree = type(W.GuildRideWith) == "function" and W.GuildRideWith(d)
+		local priceText = isGuildFree and W.L["On the house (guild)"] or money(displayPriceOf(d))
+		r.price:SetText(priceText)
+		local pw = math.ceil(N(T.MeasureText(priceText, "sub", "bold")) or 44) + 6
+		r.price:SetWidth(pw)
+		T.Fit(r.price)
+		local rightBlockW = 10 + 12 + 6 + pw + 8
+		local availLeft = math.max(50, INNER - 12 - rightBlockW)
+		local nameText = tostring(d.service or d.name or "")
+		r.title:SetText(nameText)
+		local nameW = math.min(availLeft, math.ceil(N(T.MeasureText(nameText, "sub", "bold")) or 80) + 4)
+		local used = nameW
+		local whShown = false
+		if d.wuberHour == true then
+			if not r.whChip then r.whChip = T.Badge(r, W.L["WUBER HOUR"], "gold") end
+			local whW = (N(r.whChip:GetWidth()) or 76) + 6
+			if availLeft > whW + 36 then
+				nameW = math.min(nameW, availLeft - whW)
+				used = nameW + whW
+				whShown = true
+			end
+		end
+		r.title:SetWidth(math.max(36, nameW))
+		T.Fit(r.title)
+		if whShown then
+			r.whChip:ClearAllPoints()
+			r.whChip:SetPoint("LEFT", r.title, "LEFT", nameW + 4, 0)
+			r.whChip:Show()
+		elseif r.whChip then
+			r.whChip:Hide()
+		end
+		local metaText = d.state == "paused" and W.L["Paused"]
+			or (d.state == "busy" and W.L["Busy"]
+			or (tonumber(d.avgSummon) and W.Lf("~%ds", math.floor(tonumber(d.avgSummon) + 0.5)) or ""))
+		local metaAvail = availLeft - used - 6
+		if metaText ~= "" and metaAvail >= 30 then
+			r.meta:SetText(metaText)
+			r.meta:SetWidth(metaAvail)
+			T.Fit(r.meta)
+			r.meta:ClearAllPoints()
+			r.meta:SetPoint("LEFT", r.title, "LEFT", used + 6, 0)
+			r.meta:Show()
+		else
+			r.meta:Hide()
+		end
+		r:ClearAllPoints()
+		r:SetPoint("TOPLEFT", s.compactRows, "TOPLEFT", 0, -cy)
+		r:Show()
+		active[#active + 1] = r
+		cy = cy + COMPACT_ROW_H + (i < #list and COMPACT_ROW_GAP or 0)
+	end
+	s.compactRows:ClearAllPoints()
+	s.compactRows:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -(yStart + TOGGLE_ROW_H + 6))
+	s.compactRows:SetSize(INNER, math.max(1, cy))
+	setShown(s.compactRows, cy > 0)
+	return totalH + (cy > 0 and (6 + cy) or 0)
 end
 
 -- Per frame while Home is shown: the list scrolls smoothly. (Design 2: the rows stand where their card puts them.)

@@ -10,12 +10,12 @@
 --   the founder's crest for a founder) right after the name, before the Founder and rank badges (the grey rank chip
 --   c.rankChip stays); cardMarks counts its width on the name's line. buildCard(group) makes the row in that group (a plain frame: in a one-row card of its own, flat: T.FlatCard);
 --   fillCard(c, d, glow, hold) lays the group out again unless hold is true (the caller then calls group:Layout()).
--- API: UI.IsFav, UI.ToggleFav, UI.HideDriver, UI.HeartButton, UI.DangerOf, UI.DangerLine
+-- API: UI.IsFav, UI.ToggleFav, UI.HideDriver, UI.HeartButton, UI.OpenDriverConfirm, UI.DangerOf, UI.DangerLine
 -- Internals: applySearch, buildCard, buildForYou, buildSearch, chipFor, fillCard, flip, forYouTileTitle, forYouVisible, heartButton, isFav, layoutForYou, matches, medalLook, glowLook, paintVigSurface, put,
 --   updatedText, heardText (driver list: "heard 2 min ago" after 130 s), shieldChip, usualSummon (FEAT-01 b: "about 45 sec" for an open driver with nobody waiting who sends
 --   their average summon; the list card's right-hand line says "Usually about 45 sec", Confirm's grey line ends with it)
 -- Uses: UI.Kit
--- Later: UI.Rider.Pay (UI.GlowBadgeTier, UI.GlowBadgeFrame: the 2.9.0 GLOW UP badge, at run time)
+-- Later: UI.Rider.Pay (UI.GlowBadgeTier, UI.GlowBadgeFrame: the 2.9.0 GLOW UP badge, at run time), Net.DriverList (Mod.DL.DisplayPrice)
 -- Events: listens Listen SETTINGS, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, On QUEST_LOG_UPDATE, On BAG_UPDATE_COOLDOWN, login; fires SETTINGS
 -- Standalone: no
 -- Test: tests/ui/rider/cards_test.lua
@@ -551,6 +551,18 @@ local function glowLook(c, d)
 	if c.glow then c.glow:SetTier(tier) end
 end
 
+local function displayPriceOf(d)
+	local dlMod = W.Mod and W.Mod("Net.DriverList")
+	local dl = dlMod and dlMod.DL
+	if type(dl) == "table" and type(dl.DisplayPrice) == "function" then return dl.DisplayPrice(d) end
+	return d and d.price or 0
+end
+
+function UI.OpenDriverConfirm(key)
+	if not key then return end
+	UI.Show("confirm", key)
+end
+
 -- A driver in the list (design 2, item 10): one ROW of the drivers' card. parent: the T.RowGroup the row joins
 -- (Home's s.rows); a plain frame gets a one-row card of its own at its top left.
 local function buildCard(parent)
@@ -599,7 +611,7 @@ local function buildCard(parent)
 			UI.Toast(W.Lf("%s has paused for now", self.short or W.L["This driver"]), "info")
 			return
 		end
-		UI.Show("confirm", self.key)
+		UI.OpenDriverConfirm(self.key)
 	end)
 	T.Tip(c, function(self)
 		local d = self.view
@@ -608,8 +620,9 @@ local function buildCard(parent)
 	end, function(self)
 		local d = self.view
 		if not d then return nil end
-		local lines = W.Lf("%s summons you to %s for %s.", d.who or d.name, W.PlaceLabel(d.dest), money(d.price))
-		if d.summoner then lines = W.Lf("%s runs it; %s (a Warlock) summons you to %s for %s. You pay %s.", d.who or d.name, d.summoner, W.PlaceLabel(d.dest), money(d.price), d.summoner) end
+		local dispPrice = displayPriceOf(d)
+		local lines = W.Lf("%s summons you to %s for %s.", d.who or d.name, W.PlaceLabel(d.dest), money(dispPrice))
+		if d.summoner then lines = W.Lf("%s runs it; %s (a Warlock) summons you to %s for %s. You pay %s.", d.who or d.name, d.summoner, W.PlaceLabel(d.dest), money(dispPrice), d.summoner) end
 		-- (design 2) the crown after the name is gone: its words are here
 		if d.creator then lines = lines .. W.L[" A Wuber founder. Wuber was made by this driver's team."] end
 		local look = T.PioneerLook(d.key) -- the shipped list only; a founder: none
@@ -1057,7 +1070,8 @@ local function fillCard(c, d, glow, hold)
 		c.subText = c.subText .. " · " .. string.format(GF.DRAFT_WORDS.card, gz)
 	end
 	-- (2.8.2) a driver whose guild rides are on the house, and we are in that guild: those words, never the gold
-	local p = (type(W.GuildRideWith) == "function" and W.GuildRideWith(d)) and W.L["On the house (guild)"] or money(d.price)
+	local dispPrice = displayPriceOf(d)
+	local p = (type(W.GuildRideWith) == "function" and W.GuildRideWith(d)) and W.L["On the house (guild)"] or money(dispPrice)
 	-- the row's own SetValue would stop at once (valueText already says p) and leave the price blank: write the words raw
 	c.valueText = p
 	local pw = math.ceil(N(T.MeasureText(p, T.ROW.title, "bold")) or 40) + 2
