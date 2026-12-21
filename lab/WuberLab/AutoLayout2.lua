@@ -5823,6 +5823,8 @@ do
 		end,
 		hide = function()
 			if type(L.PhotoReset) == "function" then pcall(L.PhotoReset) end
+		end })
+end
 -- tests/layout/get_helper_card_screens.lua: Get Wuber Helper card (hands-off Auto check step)
 ---------------------------------------------------------------------------
 do
