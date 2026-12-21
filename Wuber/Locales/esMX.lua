@@ -5108,6 +5108,10 @@ L["Wuber stays quiet until you open it."] = "Wuber no molesta hasta que lo abres
 L["On: no offers, news cards or notes come up by themselves. Your rides, places you asked to be told about, your open driver shift and new versions still show."] = "Activado: no aparecen solos ofertas, novedades ni avisos. Tus viajes, los lugares de los que pediste avisos, tu turno de conductor abierto y las versiones nuevas se siguen mostrando."
 L["quiet silent popups pop-ups spam ads nagging annoying mute turn off"] = "silencio callado ventanas emergentes spam anuncios molesto silenciar desactivar"
 L["Skip the bird: off. Only when I open it is on in Settings, Riding."] = "Sáltate el ave: desactivado. «Solo cuando lo abro» está activado en Ajustes, Viajar."
+L["Hide this card. It can come back after 3 days."] = "Oculta esta tarjeta. Puede volver a aparecer después de 3 días."
+L["Hide this card. It can come back the next time you log in."] = "Oculta esta tarjeta. Puede volver a aparecer la próxima vez que inicies sesión."
+L["Shows the web address so you can copy it."] = "Muestra la dirección web para que puedas copiarla."
+L["Shows how to get it running again."] = "Muestra cómo hacer que funcione de nuevo."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Ábrelo desde su ícono junto al reloj, marca este personaje y escribe /reload."
