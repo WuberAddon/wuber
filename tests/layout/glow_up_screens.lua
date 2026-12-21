@@ -82,6 +82,7 @@ function X.install(L, W)
 				if type(d.GlowChipInfo) ~= "function" then return "no GLOW UP chip (UI.Driver.Mini)" end
 				local info = { tier = 2, bars = 4, toNext = 2 }
 				if shotStub(dr, "GlowInfo", function() return info end) == false then return "no shot stub (L.PhotoKit)" end
+				if shotStub(dr, "Selling", function() return true end) == false then return "no shot stub (L.PhotoKit)" end
 				local progress = dr.GlowProgress
 				shotStub(dr, "GlowProgress", function(i)
 					local line = type(progress) == "function" and progress(i) or nil

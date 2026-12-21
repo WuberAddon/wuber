@@ -7,7 +7,7 @@
 -- Later: Drive.Service (DR.Selling), Drive.Core (DR.Role, DR.IsCaptain, DR.IsCrewKey), Drive.Book (DR.BookOwn),
 --   Drive.Queue (DR.Find, DR.owing, DR.leftUnpaid, DR.recentLeft), Drive.Net (DR.NetCheck; its 5 s clock calls
 --   DR.GlowTick) (all through the W / DR tables at run time)
--- Events: listens Listen DRIVE_PAID, Listen SETTINGS; fires DRIVE_GLOW (tier, wasTier, why)
+-- Events: listens Listen DRIVE_PAID, Listen SETTINGS, Listen DRIVE; fires DRIVE_GLOW (tier, wasTier, why)
 -- Standalone: no
 -- Test: tests/drive/glow_count_test.lua, tests/drive/glow_clock_test.lua, tests/net/glow_wire_test.lua
 -- From: new in 2.9.0
@@ -34,6 +34,7 @@ local MAX_RIDES = 100 -- tips remembered per ride (oldest out, as countedIds in 
 local rides, order = {}, {} -- [customer key] = { tip = summed copper over the fare, bars = bars it gave, from = tier before }
 local onRoad = false -- (memory) the last clock tick was on the road: the next one adds road time
 local mineWas -- (memory) "Show my GLOW UP" as last seen, for the "setting" event
+local roadWas -- (memory) onTheRoad() as last seen, for the "state" event
 
 local function wall()
 	local ok, t = pcall(time)
@@ -213,10 +214,10 @@ function DR.GlowTick()
 	end
 end
 
--- tier, bars as others see them: 0 when nothing is lit, "Show my GLOW UP" is off, or this is not the glow's window
+-- tier, bars as shown: 0 when nothing is lit, "Show my GLOW UP" is off, or not open as a driver on this glow's window
 function DR.GlowTierNow()
 	local g = saved()
-	if g == nil or not mineOn() or not owner() then return 0, 0 end
+	if g == nil or not mineOn() or not onTheRoad() then return 0, 0 end
 	return tierNow(g), g.nova and G.MAX or (tonumber(g.bars) or 0)
 end
 
@@ -235,9 +236,9 @@ function DR.GlowInfo()
 	return info
 end
 
--- DR.GlowWire() -> nil (nothing to say), "0" (the setting is off), "1".."9" (bars), "X" (SUPERNOVA)
+-- DR.GlowWire() -> nil (not on the road, or nothing to say), "0" (the setting is off), "1".."9" (bars), "X" (SUPERNOVA)
 function DR.GlowWire()
-	if not owner() then return nil end
+	if not onTheRoad() then return nil end
 	if not mineOn() then return "0" end
 	local g = saved()
 	if g == nil then return nil end
@@ -279,19 +280,44 @@ function DR.GlowProgress(info)
 	return W.Lf("You're %s: %s", DR.GlowName(info.tier), line)
 end
 
--- "Show my GLOW UP" switched: every screen hears it once (tier as shown now, tier as shown before)
-W.OnLogin(function() if mineWas == nil then mineWas = mineOn() end end)
-W.Listen("SETTINGS", function()
-	local on = mineOn()
-	if mineWas == nil then mineWas = on return end
-	if on == mineWas then return end
-	mineWas = on
+-- Opening/closing/mode changes show or hide the own glow at once with a non-tip why ("state"),
+-- and closing stops the road clock immediately so closed seconds between ticks never count toward SUPERNOVA.
+local function syncRoad()
+	local road = onTheRoad()
+	if not road then onRoad = false end
+	if roadWas == nil then roadWas = road return end
+	if road == roadWas then return end
+	roadWas = road
+	if not mineOn() then return end
 	local g = saved()
-	local real = owner() and tierNow(g) or 0
-	if on then changed(real, 0, "setting") else
-		W.Fire("DRIVE_GLOW", 0, real, "setting")
-		if type(DR.NetCheck) == "function" then W.Safe("glow beacon", DR.NetCheck) end
+	local real = g ~= nil and tierNow(g) or 0
+	if real < 1 then return end
+	if road then
+		W.Fire("DRIVE_GLOW", real, 0, "state")
+	else
+		W.Fire("DRIVE_GLOW", 0, real, "state")
 	end
+end
+
+-- "Show my GLOW UP" switched: every screen hears it once (tier as shown now, tier as shown before)
+W.OnLogin(function()
+	if mineWas == nil then mineWas = mineOn() end
+	if roadWas == nil then roadWas = onTheRoad() end
+end)
+W.Listen("DRIVE", syncRoad)
+W.Listen("SETTINGS", function(key)
+	local on = mineOn()
+	if mineWas == nil then mineWas = on
+	elseif on ~= mineWas then
+		mineWas = on
+		local g = saved()
+		local real = onTheRoad() and tierNow(g) or 0
+		if on then changed(real, 0, "setting") else
+			W.Fire("DRIVE_GLOW", 0, real, "setting")
+			if type(DR.NetCheck) == "function" then W.Safe("glow beacon", DR.NetCheck) end
+		end
+	end
+	if key == nil or key == "drive" then syncRoad() end
 end)
 
 Mod.rides = rides
@@ -299,5 +325,5 @@ Mod.GlowInfo = DR.GlowInfo
 function Mod.reset()
 	for k in pairs(rides) do rides[k] = nil end
 	for i = #order, 1, -1 do order[i] = nil end
-	onRoad, mineWas = false, nil
+	onRoad, mineWas, roadWas = false, nil, nil
 end

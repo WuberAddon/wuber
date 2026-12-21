@@ -1789,12 +1789,12 @@ local function buildOverHead(c, y)
 		function() return db().ballerOthers ~= false end,
 		function(on) set("ballerOthers", on and true or false) end)
 	-- (2.9.0) GLOW UP: your own (off: tier 0 everywhere, field 30 says "0"; the count keeps running), and other drivers'
-	y = toggleRow(c, y, "glowMine", W.L["Show my GLOW UP"], W.L["Over your head and on your row, for you and others."],
-		W.L["On: riders' tips light a GLOW UP over your head and a small badge on your row. Off: no glow on you, for anyone."], -- the row's tip
+	y = toggleRow(c, y, "glowMine", W.L["Show my GLOW UP"], W.L["Over your head and on your row, while open as a driver."],
+		W.L["On: while you're open as a driver, riders' tips light a GLOW UP over your head and a small badge on your row. Off: no glow on you, for anyone."], -- the row's tip
 		function() return db().glowMine ~= false end,
 		function(on) set("glowMine", on and true or false) end)
 	y = toggleRow(c, y, "glowOthers", W.L["Show GLOW UP on other players"], W.L["The lights over other drivers' heads."],
-		W.L["Shows other drivers' GLOW UP over their heads. Needs friendly nameplates on. Hidden in combat and inside instances."], -- the row's tip
+		W.L["Shows other drivers' GLOW UP over their heads while they're open as drivers. Needs friendly nameplates on. Hidden in combat and inside instances."], -- the row's tip
 		function() return db().glowOthers ~= false end,
 		function(on) set("glowOthers", on and true or false) end)
 	return y

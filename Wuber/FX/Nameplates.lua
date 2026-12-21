@@ -1465,11 +1465,15 @@ P.BALLER_OLD_SECS = BALLER_OLD_SECS
 
 
 ---------------------------------------------------------------------------
--- (2.9.0) GLOW UP over heads: riders' tips light up their driver. FIVE GOLD STARS at every tier, from the first tipped
--- ride (never fewer, never counting bars: the maintainer, 19 Dec 2026; the gold taxi roof light is gone). They are the
--- top layer of the one stack (P.StackBottom "glow": above the mark, the emblem and the shades; smaller stars with a mark
--- AND shades under them). Each tier adds Google's v4 effect layers (Media/fx/glow_up, the v4 pack's README), NEVER MORE
--- THAN THREE AT ONCE (W.GLOW.MAX_LAYERS; the stars not counted; GL.TIER_PARTS):
+-- (2.9.2) GLOW UP over heads: riders' tips light up their driver.
+-- On OTHER players (not h.isSelf): only a compact capped star crown above the nameplate and one head-anchored halo
+-- cut cleanly at GL.GAP above the plate top (no body/floor parts: no aura, vortex, beam, snova, embers, flares, burst,
+-- shock or flash). LIT (1), GLOWING (2), BLAZING (3) show five gold stars getting strictly brighter per tier
+-- (additive glow, halo alpha/size, colour GOLD/WARM/AMBER, shimmer speed). SUPERNOVA (4) collapses the five stars
+-- inward (~0.55 s when rising while moving, not calm) into one big bright gold mega star with a soft pulsing halo
+-- (still mega star under Reduce motion, Light/Off, or when first seen at tier 4; downgrading restores the five stars).
+-- Your OWN head (h.isSelf == true, mid-screen, no name there) keeps the full v4 body/floor effects unchanged while
+-- you are open as a driver (three layers at most, W.GLOW.MAX_LAYERS):
 --   LIT        the stars (25 % bigger and brighter than the art: W.GLOW.STAR_BOOST) and a halo behind them that pulses
 --              gently; a rare glint (one star lights up again every GL.GLINT_MIN..GLINT_MAX s)
 --   GLOWING    the halo + a warm gold sky beam rising from the feet; the stars pulse, one after another
@@ -1521,6 +1525,24 @@ local GL = {
 	active = {}, driver = nil, acc = 0, FPS = 30,
 	STAR = 14, SMALL_STAR = 10, STAR_GAP = 2, BRIGHT = 0.25, PULSE = 0.15, PULSE_SECS = 1.6, ORBIT_K = 0.22,
 	ORBIT_SLOW = 9, ORBIT_FAST = 3.2, DEPTH = 0.1, STAR_STEP = 0.06, GAP = 2,
+	-- (2.9.2) other players: capped star crown + compact head-anchored halo only (strictly brighter LIT < GLOWING < BLAZING;
+	-- SUPERNOVA collapses the 5 stars inward into 1 mega star)
+	OTHER_PARTS = { "halo" },
+	OTHERS_STAR_BRIGHT = { 0.25, 0.55, 0.90, 1.0 },
+	OTHERS_STAR_TINT = { { 0.85, 0.80, 0.70 }, { 0.95, 0.92, 0.84 }, { 1, 1, 1 }, { 1, 1, 1 } },
+	OTHERS_HALO_ALPHA = { 0.32, 0.54, 0.80, 0.88 },
+	OTHERS_HALO_SCALE = { 0.92, 1.08, 1.24, 2.40 },
+	OTHERS_HALO_PULSE_AMP = { 0.08, 0.14, 0.20, 0.18 },
+	OTHERS_HALO_PULSE_SECS = { 3.0, 2.2, 1.5, 1.8 },
+	OTHERS_SHIMMER_RATE = { 0.6, 1.0, 1.5, 1.0 },
+	OTHERS_MAX_CROWN_W = 112,
+	OTHERS_MAX_CROWN_H = 44,
+	OTHERS_MEGA_PX = 40,
+	OTHERS_MEGA_SMALL_PX = 32,
+	OTHERS_MAX_MEGA = 44,
+	OTHERS_MAX_HALO = 128,
+	OTHERS_COLLAPSE_SECS = 0.55,
+	OTHERS_COLLAPSE_HOLD = 0.72,
 	-- (v4) the body parts sit on the driver as Google's pack says (README: anchor, offset and scale against the character):
 	-- CHAR_H is the character's height in plate units, the feet CHAR_H / 2 under the body's middle (h.bodyY); a part's
 	-- centre is UP x CHAR_H over the feet, its size S x CHAR_H (TALL: the 8 x 4 sheets' cells are 1 wide to 2 tall, so
@@ -1625,6 +1647,10 @@ function GL.stars() return (W.GLOW and W.GLOW.STARS) or 5 end
 -- the tier over this key's head now: the beacon's (W.GlowOf), or the paying rider's forecast while it is newer
 function GL.tierOf(key)
 	if not key or type(W.GlowOf) ~= "function" then return 0 end
+	if key ~= W.myKey and driverFor(key) == nil then
+		GL.forecast[key] = nil
+		return 0
+	end
 	local tier = tonumber((W.GlowOf(key))) or 0
 	local f = GL.forecast[key]
 	if f then
@@ -1660,6 +1686,176 @@ function GL.dims(S)
 	local rx, ry = 2 * (S + GL.STAR_GAP), math.floor(S * GL.ORBIT_K + 0.5)
 	local big = S * (1 + GL.PULSE)
 	return rx, ry, math.ceil(2 * rx + big), math.ceil(big + 2 * ry)
+end
+
+-- (2.9.2) holder box for this owner and tier (other players are strictly capped; tier 4 reserves room for the mega star)
+function GL.holderDims(h, S, tier)
+	local rx, ry, rw, rh = GL.dims(S)
+	if h and h.isSelf then return rx, ry, rw, rh end
+	rw = math.min(rw, GL.OTHERS_MAX_CROWN_W)
+	rh = math.min(rh, GL.OTHERS_MAX_CROWN_H)
+	if (tonumber(tier) or 0) >= 4 then
+		rh = math.max(rh, math.min(GL.OTHERS_MAX_MEGA, (h and h.small and (GL.OTHERS_MEGA_SMALL_PX + 4) or GL.OTHERS_MAX_MEGA)))
+	end
+	return rx, ry, rw, rh
+end
+
+function GL.megaPx(h)
+	return math.min(GL.OTHERS_MAX_MEGA, h and h.small and GL.OTHERS_MEGA_SMALL_PX or GL.OTHERS_MEGA_PX)
+end
+
+function GL.haloSize(h, rw, tier)
+	if h and h.isSelf then return math.floor(rw * GL.HALO + 0.5) end
+	tier = math.max(1, math.min(4, tonumber(tier) or 1))
+	if tier >= 4 then
+		return math.min(GL.OTHERS_MAX_HALO, math.floor(GL.megaPx(h) * GL.OTHERS_HALO_SCALE[4] + 0.5))
+	end
+	return math.min(GL.OTHERS_MAX_HALO, math.floor(rw * GL.OTHERS_HALO_SCALE[tier] + 0.5))
+end
+
+function GL.partsFor(h, tier)
+	if h and h.isSelf then return GL.TIER_PARTS[tier] end
+	return (tonumber(tier) or 0) >= 1 and GL.OTHER_PARTS or nil
+end
+
+local function setShown(t, show)
+	if show then t:Show() else t:Hide() end
+end
+
+function GL.setStarsShown(h, show)
+	for i = 1, #h.stars do
+		setShown(h.stars[i], show)
+		setShown(h.bright[i], show)
+	end
+end
+
+function GL.setMegaShown(h, show)
+	if not h.mega then return end
+	setShown(h.mega, show)
+	setShown(h.megaBright, show)
+end
+
+function GL.megaFrame(h, f)
+	if not h.mega then return end
+	GL.frame(h.mega, f)
+	GL.frame(h.megaBright, f)
+end
+
+function GL.ensureMega(h)
+	if h.mega then return h.mega end
+	local sh = GL.SHEETS.nova
+	local m = h:CreateTexture(nil, "ARTWORK", nil, 3)
+	m.sheet = sh
+	m:SetTexture(W.GLOW.ART .. sh.file)
+	call(m, "SetBlendMode", "BLEND")
+	m:SetSize(GL.OTHERS_MEGA_PX, GL.OTHERS_MEGA_PX)
+	m:SetPoint("CENTER", h, "CENTER", 0, 0)
+	local mb = h:CreateTexture(nil, "ARTWORK", nil, 4)
+	mb.sheet = sh
+	mb:SetTexture(W.GLOW.ART .. sh.file)
+	call(mb, "SetBlendMode", "ADD")
+	mb:SetAlpha(GL.OTHERS_STAR_BRIGHT[4])
+	mb:SetAllPoints(m)
+	GL.frame(m, sh.still)
+	GL.frame(mb, sh.still)
+	m:Hide()
+	mb:Hide()
+	h.mega, h.megaBright = m, mb
+	return m
+end
+
+function GL.clearStarShots(h)
+	for i = #h.shot, 1, -1 do
+		if h.shot[i].kind == "star" then table.remove(h.shot, i) end
+	end
+	for i in pairs(h.busyStar) do h.busyStar[i] = nil end
+end
+
+function GL.finishCollapse(h)
+	h.collapse, h.wantCollapse = nil, nil
+	GL.clearStarShots(h)
+	GL.setStarsShown(h, false)
+	local m = GL.ensureMega(h)
+	local px = GL.megaPx(h)
+	m:ClearAllPoints()
+	m:SetPoint("CENTER", h, "CENTER", 0, 0)
+	m:SetSize(px, px)
+	m:SetAlpha(1)
+	h.megaBright:SetAlpha(GL.OTHERS_STAR_BRIGHT[4])
+	GL.megaFrame(h, GL.SHEETS.nova.still)
+	GL.setMegaShown(h, true)
+	h.megaPx, h.posed = px, "mega"
+	if h.halo and #h.ins == 0 then h.halo:SetAlpha(h.halo.base) end
+end
+
+function GL.stepCollapse(h, t)
+	local c = h.collapse
+	if not c then return false end
+	local u = (t - c.at) / c.dur
+	if u >= 1 then
+		GL.finishCollapse(h)
+		return false
+	end
+	if u < 0 then u = 0 end
+	local hold = GL.OTHERS_COLLAPSE_HOLD
+	local S, n = h.star or GL.starPx(false), #h.stars
+	if u < hold then
+		-- Phase 1: the five stars pull inward to center (x = 0) and intensify
+		local r = u / hold
+		local p = r * r
+		local px = math.max(4, math.floor(S * (1 + 0.18 * math.sin(math.pi * r) - 0.35 * p) + 0.5))
+		local ba = GL.OTHERS_STAR_BRIGHT[3] + (1 - GL.OTHERS_STAR_BRIGHT[3]) * p
+		for i = 1, n do
+			local s = h.stars[i]
+			local x0 = (i - (n + 1) / 2) * (S + GL.STAR_GAP)
+			s:ClearAllPoints()
+			s:SetPoint("CENTER", h, "CENTER", x0 * (1 - p), 0)
+			if s.px ~= px then s.px = px s:SetSize(px, px) end
+			s:SetAlpha(1)
+			h.bright[i]:SetAlpha(ba)
+		end
+		if h.mega and h.mega:IsShown() then GL.setMegaShown(h, false) end
+		if h.halo and #h.ins == 0 then
+			h.halo:SetAlpha(math.min(1, h.halo.base * (0.85 + 0.45 * p)))
+		end
+	else
+		-- Phase 2: hide the five stars and pop open the single mega star (capped <= OTHERS_MAX_MEGA)
+		if h.stars[1]:IsShown() then GL.setStarsShown(h, false) end
+		local q = (u - hold) / (1 - hold)
+		local ease = 1 - (1 - q) * (1 - q)
+		local base = GL.megaPx(h)
+		local px = math.min(GL.OTHERS_MAX_MEGA, math.floor(base * (0.55 + 0.45 * ease + 0.12 * math.sin(math.pi * q)) + 0.5))
+		local m = GL.ensureMega(h)
+		if not m:IsShown() then
+			m:ClearAllPoints()
+			m:SetPoint("CENTER", h, "CENTER", 0, 0)
+			GL.setMegaShown(h, true)
+		end
+		if h.megaPx ~= px then h.megaPx = px m:SetSize(px, px) end
+		GL.megaFrame(h, math.floor(t * GL.SHEETS.nova.fps) % GL.SHEETS.nova.n)
+		if h.halo and #h.ins == 0 then
+			h.halo:SetAlpha(math.min(1, h.halo.base * (1.28 - 0.28 * ease)))
+		end
+	end
+	return true
+end
+
+function GL.startCollapse(h, t0)
+	GL.clearStarShots(h)
+	GL.ensureMega(h)
+	GL.setMegaShown(h, false)
+	GL.setStarsShown(h, true)
+	local sh = GL.SHEETS.shimmer
+	for i = 1, #h.stars do
+		GL.starFrame(h, i, sh, sh.still)
+		h.stars[i]:SetAlpha(1)
+		h.bright[i]:SetAlpha(GL.OTHERS_STAR_BRIGHT[3])
+	end
+	h.collapse = { at = t0, dur = GL.OTHERS_COLLAPSE_SECS }
+	h.wantCollapse = nil
+	h.posed = "collapse"
+	GL.stepCollapse(h, t0)
+	GL.wake(h)
 end
 
 -- one frame of a texture's sheet (only when it changed; frac: the share of the frame drawn from its top, GL.put)
@@ -1764,8 +1960,12 @@ local function loopPart(h, t, phase)
 	return t
 end
 
--- the parts a tier needs, built once per holder (the halo is there from the start)
+-- the parts a tier needs, built once per holder (the halo is there from the start; other players never build body/floor parts)
 function GL.build(h, tier)
+	if not h.isSelf then
+		if (tonumber(tier) or 0) >= 4 then GL.ensureMega(h) end
+		return
+	end
 	local list = GL.TIER_PARTS[tier]
 	if not list then return end
 	for _, name in ipairs(list) do
@@ -1781,7 +1981,7 @@ end
 -- the parts each tier shows (the ones that come in after a tier-up)
 function GL.tierParts(h, tier)
 	local out = {}
-	for _, name in ipairs(GL.TIER_PARTS[tier] or {}) do
+	for _, name in ipairs(GL.partsFor(h, tier) or {}) do
 		if h[name] then out[#out + 1] = h[name] end
 	end
 	return out
@@ -1800,38 +2000,44 @@ function GL.layers(h)
 	return n
 end
 
--- (the burst parts, built the first time a burst plays on this holder)
+-- (the burst parts, built the first time a burst plays on this holder; other players never build burst, shock or flash)
 function GL.buildBurst(h)
-	if h.burstTex then return end
+	if h.isSelf then
+		if h.burstTex then return end
+	elseif h.burstGroups then
+		return
+	end
 	local b = h.back
-	h.burstTex = GL.sheetTex(b, "BORDER", 3, "burst", 0.85) -- (in front: the chest's rings and lances)
-	h.shockTex = GL.sheetTex(b, "BACKGROUND", 3, "shock", 0.8) -- (behind: the floor's shockwave)
-	-- the core flash: grows 1x to 4.5x while fading in, then shrinks to 0.2x while fading out, 0.65 s (one frame group,
-	-- after OmniCC's shine, MIT)
-	local pf = CreateFrame("Frame", nil, b)
-	call(pf, "EnableMouse", false)
-	pf:SetSize(2, 2)
-	pf:SetAlpha(0)
-	pf.tex = pf:CreateTexture(nil, "OVERLAY")
-	pf.tex:SetAllPoints(pf)
-	pf.tex:SetTexture(W.GLOW.ART .. GL.SHEETS.flash.file)
-	call(pf.tex, "SetBlendMode", "ADD")
-	h.popF = pf
-	local g = GL.group(h, pf, "once", 1)
-	local k0, k1 = 1 / GL.FLASH_MAX, GL.FLASH_END / GL.FLASH_MAX
-	local a = GL.anim(g, "Alpha", GL.FLASH_IN, 1, 0, "OUT")
-	a:SetFromAlpha(0) a:SetToAlpha(1)
-	local s = GL.anim(g, "Scale", GL.FLASH_IN, 1, 0, "OUT")
-	s:SetScaleFrom(k0, k0) s:SetScaleTo(1, 1)
-	a = GL.anim(g, "Alpha", GL.FLASH_OUT, 2, 0, "IN")
-	a:SetFromAlpha(1) a:SetToAlpha(0)
-	s = GL.anim(g, "Scale", GL.FLASH_OUT, 2, 0, "IN")
-	s:SetScaleFrom(1, 1) s:SetScaleTo(k1, k1)
-	g:SetToFinalAlpha(true)
-	h.pop = g
+	if h.isSelf then
+		h.burstTex = GL.sheetTex(b, "BORDER", 3, "burst", 0.85) -- (in front: the chest's rings and lances)
+		h.shockTex = GL.sheetTex(b, "BACKGROUND", 3, "shock", 0.8) -- (behind: the floor's shockwave)
+		-- the core flash: grows 1x to 4.5x while fading in, then shrinks to 0.2x while fading out, 0.65 s (one frame group,
+		-- after OmniCC's shine, MIT)
+		local pf = CreateFrame("Frame", nil, b)
+		call(pf, "EnableMouse", false)
+		pf:SetSize(2, 2)
+		pf:SetAlpha(0)
+		pf.tex = pf:CreateTexture(nil, "OVERLAY")
+		pf.tex:SetAllPoints(pf)
+		pf.tex:SetTexture(W.GLOW.ART .. GL.SHEETS.flash.file)
+		call(pf.tex, "SetBlendMode", "ADD")
+		h.popF = pf
+		local g = GL.group(h, pf, "once", 1)
+		local k0, k1 = 1 / GL.FLASH_MAX, GL.FLASH_END / GL.FLASH_MAX
+		local a = GL.anim(g, "Alpha", GL.FLASH_IN, 1, 0, "OUT")
+		a:SetFromAlpha(0) a:SetToAlpha(1)
+		local s = GL.anim(g, "Scale", GL.FLASH_IN, 1, 0, "OUT")
+		s:SetScaleFrom(k0, k0) s:SetScaleTo(1, 1)
+		a = GL.anim(g, "Alpha", GL.FLASH_OUT, 2, 0, "IN")
+		a:SetFromAlpha(1) a:SetToAlpha(0)
+		s = GL.anim(g, "Scale", GL.FLASH_OUT, 2, 0, "IN")
+		s:SetScaleFrom(1, 1) s:SetScaleTo(k1, k1)
+		g:SetToFinalAlpha(true)
+		h.pop = g
+	end
 	-- the stars bloom and settle (the holder: a frame with no text; from its bottom, so nothing dips)
-	g = GL.group(h, h, "once", 1)
-	s = GL.anim(g, "Scale", 0.12, 1, 0, "OUT")
+	local g = GL.group(h, h, "once", 1)
+	local s = GL.anim(g, "Scale", 0.12, 1, 0, "OUT")
 	s:SetScaleFrom(1, 1) s:SetScaleTo(1.2, 1.2) s:SetOrigin("BOTTOM", 0, 0)
 	s = GL.anim(g, "Scale", 0.2, 2, 0, "IN_OUT")
 	s:SetScaleFrom(1.2, 1.2) s:SetScaleTo(1, 1) s:SetOrigin("BOTTOM", 0, 0)
@@ -1840,7 +2046,7 @@ function GL.buildBurst(h)
 	-- the stars themselves are new (a head that just lit)
 	h.calmIn = {}
 	h.calmStars = GL.calmGroup(h, h, 1)
-	h.burstGroups = { h.pop, h.bloom, h.calmStars }
+	h.burstGroups = h.pop and { h.pop, h.bloom, h.calmStars } or { h.bloom, h.calmStars }
 	h.laidTier = nil -- (GL.layout places the new parts: without this its early return leaves them unplaced on the first burst)
 end
 
@@ -1955,14 +2161,31 @@ end
 
 -- where the parts sit, for star size S (the backdrop's centre is the stars' centre, h.coreY px over the plate's top)
 function GL.layout(h, S)
-	if h.star == S and h.laidTier == h.tier and h.laidCore == h.coreY and h.laidBody == h.bodyY then return end
-	h.star, h.laidTier, h.laidCore, h.laidBody = S, h.tier, h.coreY, h.bodyY
-	local rx, ry, rw, rh = GL.dims(S)
+	local rx, ry, rw, rh = GL.holderDims(h, S, h.tier)
+	if h.star == S and h.laidTier == h.tier and h.laidCore == h.coreY and h.laidBody == h.bodyY and h.laidRh == rh then return end
+	h.star, h.laidTier, h.laidCore, h.laidBody, h.laidRh = S, h.tier, h.coreY, h.bodyY, rh
 	h.rx, h.ry, h.rw, h.rh = rx, ry, rw, rh
 	h:SetSize(rw, rh)
-	GL.row(h)
-	local hs = math.floor(rw * GL.HALO + 0.5)
+	if not h.isSelf and h.plate and h.lift and h.placedRh ~= rh then
+		h.coreY = h.lift + rh / 2
+		h.laidCore = h.coreY
+		h.back:ClearAllPoints()
+		h.back:SetPoint("CENTER", h.plate, "TOP", 0, h.coreY)
+		h.placedRh = rh
+	end
+	if h.isSelf then
+		GL.row(h)
+	elseif (h.tier or 0) >= 4 then
+		if not h.collapse and not h.wantCollapse then GL.finishCollapse(h) end
+	else
+		GL.row(h)
+	end
+	local hs = GL.haloSize(h, rw, h.tier or 1)
 	GL.put(h, h.halo, 0, hs, hs) -- (behind the stars; on a plate, cut at its top: never behind the name)
+	if not h.isSelf then
+		if h.moving then GL.wake(h) end
+		return
+	end
 	for name, pl in pairs(GL.PLACE) do
 		local t = (name == "flash" and h.popF) or (name == "burst" and h.burstTex) or (name == "shock" and h.shockTex)
 			or (GL.PART[name] and h[name]) or nil
@@ -1983,6 +2206,16 @@ end
 
 -- the tints a tier gives its white sheets (SUPERNOVA's turn with GL.novaColour while it moves)
 function GL.tints(h, tier, novaCol)
+	if not h.isSelf then
+		local t = math.max(1, math.min(4, tonumber(tier) or 1))
+		local hcol = (t == 2 and GL.WARM) or (t == 3 and GL.AMBER) or GL.GOLD
+		GL.tint(h.halo, hcol)
+		local sc = GL.OTHERS_STAR_TINT[t] or GL.WHITE
+		for i = 1, #h.stars do
+			h.stars[i]:SetVertexColor(sc[1], sc[2], sc[3], 1)
+		end
+		return
+	end
 	GL.tint(h.halo, GL.GOLD)
 	GL.tint(h.beam, tier >= 3 and GL.AMBER or GL.WARM)
 	GL.tint(h.aura, GL.AMBER)
@@ -1993,7 +2226,7 @@ function GL.tints(h, tier, novaCol)
 	GL.tint(h.flares, c)
 end
 
--- shows the parts of a tier (no burst): exactly GL.TIER_PARTS[tier], every other part hidden
+-- shows the parts of a tier (no burst): GL.partsFor(h, tier), every other part hidden
 function GL.setTier(h, tier)
 	tier = math.max(1, math.min(4, tonumber(tier) or 1))
 	GL.build(h, tier)
@@ -2001,19 +2234,43 @@ function GL.setTier(h, tier)
 	-- GL.calmIn). From the tier, not from the textures' IsShown: a release hides the holder and its backdrop only, so a
 	-- pooled holder (or your own after GL.hideSelf) still has its last driver's parts marked shown; h.tier is nil then,
 	-- and every part of the new tier is fresh
+	local was = h.tier or 0
 	local before, fresh = {}, {}
-	for _, name in ipairs(GL.TIER_PARTS[h.tier or 0] or {}) do before[name] = true end
-	for _, name in ipairs(GL.TIER_PARTS[tier]) do
+	for _, name in ipairs(GL.partsFor(h, was) or {}) do before[name] = true end
+	for _, name in ipairs(GL.partsFor(h, tier) or {}) do
 		if not before[name] then fresh[#fresh + 1] = name end
 	end
-	h.fresh, h.freshAt, h.freshStars = fresh, GetTime(), (h.tier or 0) < 1 or nil
+	h.fresh, h.freshAt, h.freshStars = fresh, GetTime(), was < 1 or nil
 	h.tier = tier
-	local sh = GL.starSheet(tier)
-	for i = 1, #h.stars do
-		if not h.busyStar[i] then GL.starFrame(h, i, sh, sh.still) end
+	if h.isSelf then
+		local sh = GL.starSheet(tier)
+		for i = 1, #h.stars do
+			if not h.busyStar[i] then GL.starFrame(h, i, sh, sh.still) end
+		end
+	else
+		h.halo.base = GL.OTHERS_HALO_ALPHA[tier]
+		if #h.ins == 0 then h.halo:SetAlpha(h.halo.base) end
+		if tier >= 4 then
+			GL.ensureMega(h)
+			if was >= 1 and was < 4 and not GL.calm() then
+				if h.moving then GL.startCollapse(h, clock()) else h.wantCollapse = true end
+			elseif not h.collapse then
+				GL.finishCollapse(h)
+			end
+		else
+			h.collapse, h.wantCollapse = nil, nil
+			if h.mega then h.mega:Hide() h.megaBright:Hide() end
+			GL.setStarsShown(h, true)
+			local sh = GL.SHEETS.shimmer
+			local ba = GL.OTHERS_STAR_BRIGHT[tier]
+			for i = 1, #h.stars do
+				h.bright[i]:SetAlpha(ba)
+				if not h.busyStar[i] then GL.starFrame(h, i, sh, sh.still) end
+			end
+		end
 	end
 	local want = {}
-	for _, name in ipairs(GL.TIER_PARTS[tier]) do want[name] = true end
+	for _, name in ipairs(GL.partsFor(h, tier) or {}) do want[name] = true end
 	for name in pairs(GL.PART) do
 		local t = h[name]
 		if t then
@@ -2118,9 +2375,10 @@ function GL.runShots(h, t)
 	return #list > 0 or #ins > 0
 end
 
--- the stars' motion for the tier: still row (LIT), pulse (GLOWING), slow wave (BLAZING), fast wave (SUPERNOVA)
+-- the stars' motion for the tier: still row (LIT), pulse (GLOWING), slow wave (BLAZING), fast wave (SUPERNOVA on self)
 function GL.starMotion(h, t)
 	local tier = h.tier or 0
+	if not h.isSelf and tier >= 4 then return end
 	local S, n = h.star or GL.starPx(false), #h.stars
 	if tier <= 2 then
 		if h.posed ~= "row" then GL.row(h) end
@@ -2151,7 +2409,7 @@ function GL.starMotion(h, t)
 			s.front = front
 			s:SetDrawLayer("ARTWORK", front and 3 or 1)
 			h.bright[i]:SetDrawLayer("ARTWORK", front and 4 or 2)
-			s:SetAlpha(front and 1 or 0.8)
+			s:SetAlpha(front and 1 or (h.isSelf and 0.8 or 0.9))
 		end
 	end
 end
@@ -2159,17 +2417,42 @@ end
 function GL.animate(h, t)
 	local busy = GL.runShots(h, t)
 	if not h.moving then return busy end
-	local sh = GL.starSheet(h.tier)
-	local f0 = t * sh.fps
+	local tier = math.max(1, math.min(4, h.tier or 1))
+	if not h.isSelf and tier >= 4 then
+		if h.collapse then
+			GL.stepCollapse(h, t)
+		else
+			local nsh = GL.SHEETS.nova
+			GL.megaFrame(h, math.floor(t * nsh.fps) % nsh.n)
+			local base = GL.megaPx(h)
+			local px = math.min(GL.OTHERS_MAX_MEGA, math.floor(base * (1 + 0.06 * math.sin(2 * math.pi * t / GL.OTHERS_HALO_PULSE_SECS[4])) + 0.5))
+			if h.mega and h.megaPx ~= px then h.megaPx = px h.mega:SetSize(px, px) end
+		end
+		if h.halo and h.halo:IsShown() and #h.ins == 0 and not h.collapse then
+			local amp, per = GL.OTHERS_HALO_PULSE_AMP[4], GL.OTHERS_HALO_PULSE_SECS[4]
+			h.halo:SetAlpha(math.min(1, h.halo.base * (1 + amp * math.sin(2 * math.pi * t / per))))
+		end
+		return true
+	end
+	local sh = GL.starSheet(h.isSelf and h.tier or 1)
+	local rate = h.isSelf and 1 or GL.OTHERS_SHIMMER_RATE[tier]
+	local f0 = t * sh.fps * rate
 	for i = 1, #h.stars do
 		if not h.busyStar[i] then GL.starFrame(h, i, sh, math.floor(f0 + i * 1.7) % sh.n) end
 	end
-	for _, p in ipairs(h.loops) do
-		if p:IsShown() then GL.frame(p, math.floor(t * p.sheet.fps + p.phase) % p.sheet.n) end
+	if h.isSelf then
+		for _, p in ipairs(h.loops) do
+			if p:IsShown() then GL.frame(p, math.floor(t * p.sheet.fps + p.phase) % p.sheet.n) end
+		end
+		if (h.tier or 0) >= 4 then GL.tints(h, h.tier, GL.novaColour(t)) end -- (SUPERNOVA: gold, white-hot, violet-prism)
 	end
-	if (h.tier or 0) >= 4 then GL.tints(h, h.tier, GL.novaColour(t)) end -- (SUPERNOVA: gold, white-hot, violet-prism)
-	if h.halo and h.halo:IsShown() and #h.ins == 0 then -- (LIT and GLOWING: the halo's gentle pulse)
-		h.halo:SetAlpha(h.halo.base * (0.85 + 0.15 * math.sin(2 * math.pi * t / GL.HALO_PULSE)))
+	if h.halo and h.halo:IsShown() and #h.ins == 0 then
+		if h.isSelf then
+			h.halo:SetAlpha(h.halo.base * (0.85 + 0.15 * math.sin(2 * math.pi * t / GL.HALO_PULSE)))
+		else
+			local amp, per = GL.OTHERS_HALO_PULSE_AMP[tier], GL.OTHERS_HALO_PULSE_SECS[tier]
+			h.halo:SetAlpha(math.min(1, h.halo.base * (1 + amp * math.sin(2 * math.pi * t / per))))
+		end
 	end
 	GL.starMotion(h, t)
 	if (h.tier or 0) < 4 and t >= (h.glintAt or 0) then -- a rare glint: one gold star lights up again
@@ -2181,7 +2464,7 @@ function GL.animate(h, t)
 end
 
 -- moving or still: the turning groups of the parts shown play, or stop; a still shows every sheet's still frame and
--- the stars in a row
+-- the stars in a row (or the single still mega star on other players at tier 4)
 function GL.motion(h, on)
 	h.moving = on
 	local tier = h.tier or 0
@@ -2198,7 +2481,23 @@ function GL.motion(h, on)
 end
 
 function GL.still(h)
-	local sh = GL.starSheet(h.tier)
+	if not h.isSelf and (h.tier or 0) >= 4 then
+		if h.collapse or GL.calm() then
+			GL.finishCollapse(h)
+		else
+			local m = GL.ensureMega(h)
+			local px = GL.megaPx(h)
+			m:SetSize(px, px)
+			h.megaPx = px
+			GL.megaFrame(h, GL.SHEETS.nova.still)
+			GL.setMegaShown(h, true)
+			GL.setStarsShown(h, false)
+		end
+		GL.tints(h, h.tier or 4)
+		if h.halo and #h.ins == 0 then h.halo:SetAlpha(h.halo.base) end
+		return
+	end
+	local sh = GL.starSheet(h.isSelf and h.tier or 1)
 	for i = 1, #h.stars do
 		if not h.busyStar[i] then GL.starFrame(h, i, sh, sh.still) end
 	end
@@ -2208,18 +2507,43 @@ function GL.still(h)
 	GL.row(h)
 end
 
--- the tier-up (all done by GL.BURST_DONE s; calm: one GL.CALM s fade); baller: a white pop instead of a gold one
+-- the tier-up (all done by GL.BURST_DONE s; calm: one GL.CALM s fade); baller: a white pop instead of a gold one (self only)
 function GL.burst(h, baller)
 	if not (h and h:IsShown()) or W.InCombat() then return false end
 	GL.buildBurst(h)
 	GL.layout(h, h.star or GL.starPx(false))
 	for _, g in ipairs(h.burstGroups) do g:Stop() end
 	if GL.calm() then
+		if not h.isSelf and (h.tier or 0) >= 4 then GL.finishCollapse(h) end
 		GL.calmIn(h)
 		h.burstAt, h.burstCalm = GetTime(), true
 		return true
 	end
 	local t0 = clock()
+	if not h.isSelf then
+		for i = #h.ins, 1, -1 do h.ins[i] = nil end
+		if h.freshStars and h.halo then
+			h.halo:SetAlpha(0)
+			h.ins[1] = { t = h.halo, at = t0 }
+		end
+		if (h.tier or 0) >= 4 then
+			if h.moving and (h.collapse or h.wantCollapse) then
+				if not h.collapse then GL.startCollapse(h, t0) end
+				h.wantCollapse = nil
+			else
+				h.wantCollapse = nil
+				GL.finishCollapse(h)
+			end
+		else
+			for i = 1, #h.stars do GL.play(h, "star", "lightup", (i - 1) * GL.STAR_STEP, i) end
+			h.bloom:Play()
+			GL.runShots(h, t0)
+		end
+		h.fresh, h.freshAt, h.freshStars = nil, nil, nil
+		GL.wake(h)
+		h.burstAt, h.burstCalm = GetTime(), false
+		return true
+	end
 	for i = 1, #h.stars do GL.play(h, "star", "lightup", (i - 1) * GL.STAR_STEP, i) end
 	local col = baller and GL.WHITE or GL.GOLD
 	GL.tint(h.burstTex, col) -- (the white sheets: gold, white for a BALLER tip)
@@ -2260,6 +2584,7 @@ function GL.release(h)
 	for _, g in ipairs(h.groups) do g:Stop() end
 	if h.burstGroups then for _, g in ipairs(h.burstGroups) do g:Stop() end end
 	GL.active[h] = nil
+	if next(GL.active) == nil then GL.sleep() end
 	for i = #h.shot, 1, -1 do
 		local s = h.shot[i]
 		h.shot[i] = nil
@@ -2270,6 +2595,11 @@ function GL.release(h)
 		h.ins[i] = nil
 	end
 	for i in pairs(h.busyStar) do h.busyStar[i] = nil end
+	if h.mega then h.mega:Hide() h.megaBright:Hide() end
+	GL.setStarsShown(h, true)
+	for i = 1, #h.stars do h.stars[i]:SetVertexColor(1, 1, 1, 1) end
+	for i = 1, #h.bright do h.bright[i]:SetAlpha(GL.BRIGHT) end
+	if h.halo then h.halo.base = GL.PART.halo.a h.halo:SetAlpha(GL.PART.halo.a) end
 	h:ClearAllPoints()
 	h.back:ClearAllPoints()
 	if not W.InCombat() then
@@ -2277,8 +2607,8 @@ function GL.release(h)
 		pcall(h.back.SetParent, h.back, UIParent)
 	end
 	h.unit, h.plate, h.key, h.tier, h.moving, h.lift, h.star, h.coreY = nil, nil, nil, nil, nil, nil, nil, nil
-	h.laidTier, h.laidCore, h.laidBody, h.bodyY, h.glintAt, h.posed = nil, nil, nil, nil, nil, nil
-	h.fresh, h.freshAt, h.freshStars = nil, nil, nil
+	h.laidTier, h.laidCore, h.laidBody, h.laidRh, h.placedRh, h.bodyY, h.glintAt, h.posed = nil, nil, nil, nil, nil, nil, nil, nil
+	h.fresh, h.freshAt, h.freshStars, h.collapse, h.wantCollapse, h.megaPx, h.small = nil, nil, nil, nil, nil, nil, nil
 end
 
 function GL.drop(unit)
@@ -2296,20 +2626,17 @@ P.GlowDrop = GL.drop
 function GL.place(h, plate, key)
 	local lift = P.StackBottom(key, "glow")
 	local small = markTop(key) > 0 and GL.shadesOn(key)
+	h.small = small
 	local S = GL.starPx(small)
-	local _, _, _, rh = GL.dims(S)
+	local _, _, _, rh = GL.holderDims(h, S, h.tier or 0)
 	local core = lift + rh / 2
-	local plateH = W.Num(call(plate, "GetHeight"))
-	if not plateH or plateH <= 0 then plateH = GL.PLATE_H end
-	-- (the body's middle, under the stars' centre: head to feet scaled by the race's height, GL.raceK)
-	local half = GL.CHAR_H / 2
-	h.bodyY = -(core + plateH + (GL.BODY_DROP + half) * GL.raceK(h.unit) - half)
-	if h.lift ~= lift or h.plate ~= plate or h.star ~= S then
+	h.bodyY = nil -- (other players never place body/floor parts)
+	if h.lift ~= lift or h.plate ~= plate or h.star ~= S or h.placedRh ~= rh then
 		h:ClearAllPoints()
 		h:SetPoint("BOTTOM", plate, "TOP", 0, lift)
 		h.back:ClearAllPoints()
 		h.back:SetPoint("CENTER", plate, "TOP", 0, core)
-		h.lift = lift
+		h.lift, h.placedRh = lift, rh
 	end
 	h.coreY = core
 	GL.layout(h, S)
@@ -2417,7 +2744,7 @@ end
 
 function GL.hideSelf()
 	local h = GL.self
-	if h and h:IsShown() then
+	if h and (h:IsShown() or GL.active[h]) then
 		GL.release(h)
 		GL.rest(ballerSelf, false)
 	end
@@ -2518,7 +2845,7 @@ function GL.onRideGlow(r)
 	if type(g) ~= "table" or not g.up or not GL.othersOk() then return end
 	local key = W.Str(r.driverKey) or (W.Str(r.driver) and W.Key(W.Str(r.driver)))
 	local tier = tonumber(g.tier) or 0
-	if not key or tier < 1 then return end
+	if not key or tier < 1 or driverFor(key) == nil then return end
 	GL.forecast[key] = { tier = tier, untilAt = ballerWall() + GL.FORECAST }
 	for i = 1, 40 do
 		local unit = GL.UNITS[i]
@@ -2543,6 +2870,9 @@ W.Listen("DRIVE_GLOW", function(tier, was, why)
 	W.Safe("glow self", GL.ensureSelf, tier > was and (why == "tip" or why == "baller"), why == "baller")
 end)
 W.Listen("DRIVERS", function()
+	for k in pairs(GL.forecast) do
+		if driverFor(k) == nil then GL.forecast[k] = nil end
+	end
 	GL.dirty, P.glowRestack = true, true
 	if GL.count > 0 or GL.anyLit() then W.Safe("glow sweep", P.GlowSweep) end
 end)

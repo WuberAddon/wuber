@@ -468,7 +468,7 @@ end
 ---------------------------------------------------------------------------
 -- (2.9.0) GLOW UP on the console: one chip (the tier's badge, its name, the minutes left on the road) and its tooltip,
 -- the whole meter (the tier, ten bars with the four tier marks, the progress line, the fade line). Nothing while the
--- glow is off, the setting "Show my GLOW UP" is off, or the console is in raid mode. Painted by the floating console
+-- glow is off, closed, the setting "Show my GLOW UP" is off, or the console is in raid mode. Painted by the floating console
 -- here (updateMini) and by the Drive tab's console (UI.Driver.Console D.DrawGlowChip).
 ---------------------------------------------------------------------------
 do
@@ -490,6 +490,7 @@ do
 	function D.GlowChipInfo()
 		if type(W.db) ~= "table" or W.db.glowMine == false or type(DR.GlowInfo) ~= "function" then return nil end
 		if K.RaidMode and K.RaidMode() == true then return nil end
+		if type(DR.Selling) == "function" and DR.Selling() ~= true then return nil end
 		local info = call(DR.GlowInfo)
 		if type(info) ~= "table" or (N(info.tier) or 0) < 1 or not tierName(N(info.tier)) then return nil end
 		return info
@@ -1450,6 +1451,10 @@ local function glowRepaint()
 	if m then m.dirty = true end
 	W.Safe("drive mini", D.UpdateMini)
 	if type(D.Refresh) == "function" then D.Refresh(true) end
+	if type(D.RefreshNow) == "function" then
+		local ui = D.ui
+		if ui and ui.root and ui.root:IsVisible() then D.RefreshNow() end
+	end
 end
 W.Listen("DRIVE_GLOW", glowRepaint)
 W.Listen("SETTINGS", function(key) if key == "glowMine" then glowRepaint() end end)
