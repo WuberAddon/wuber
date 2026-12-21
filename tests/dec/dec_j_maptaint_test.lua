@@ -201,14 +201,14 @@ test("dec j: rule b seen red: a new click script on a frame under the world map 
 	T.clean(w)
 end)
 
-test("dec j: the known list is what Wuber's map does today: no frame lines and 5 click lines, none stale, and a line off the list fails", function()
+test("dec j: the known list is what Wuber's map does today: no frame lines and 3 click lines, none stale, and a line off the list fails", function()
 	local frames, clicks = 0, 0
 	for key in pairs(MT.known) do
 		if key:find("^frame | ") then frames = frames + 1 elseif key:find("^click | ") then clicks = clicks + 1
 		else error("a line of the known list that is neither frame nor click: " .. key) end
 	end
 	eq(frames, 0, "frame lines on tests/fixtures/map-taint-known.txt (PST-01 part A: every map frame is made with no parent, then parented; a new line needs the author's yes)")
-	eq(clicks, 5, "click lines on the list")
+	eq(clicks, 3, "click lines on the list (2.9.5: the map's own clicks are no longer hooked)")
 	eq(table.concat(MT.stale(), "\n"), "", "every listed line is still in the source (remove a line when its case is gone)")
 	-- today's map, used for real: pins, tags, the route and the buttons all come from listed lines
 	local w, r = mapWorld()
