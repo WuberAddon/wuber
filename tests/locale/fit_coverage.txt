@@ -2,7 +2,7 @@
 # drawn in the layout sweep, not in a slot and not only used by a self-sizing kind (tooltip, chat line, paragraph, row).
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
 # WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 4290 keys in all.
-count	1808
+count	1806
 drawn	"Did someone order a spark?"
 drawn	"Going my way?"
 drawn	"Zap! Going up!"
@@ -346,6 +346,7 @@ drawn	Driver open now
 drawn	Driver sounds
 drawn	Drivers can block riders who don't pay.
 drawn	Drivers can show a two-word passphrase, so you know you've got the right Warlock.
+drawn	Drivers get Places right now, accurate one-place listings, Skip and Gift bar icons, and Reset my earnings.
 drawn	Drivers get alerts in battlegrounds, guild rides on the house, whisper choices and a way to dismiss false leads.
 drawn	Drivers on the world map
 drawn	Drivers online
@@ -416,6 +417,7 @@ drawn	Founder (automatic)
 drawn	Founder (automatic): the crown shows on your card.
 drawn	Frost
 drawn	Full
+drawn	GLOW UP now shows only while open as a driver, with a crisp star crown on other players, plus cleaner battleground alerts.
 drawn	GLOW UP: when riders tip, their driver lights up with gold stars over their head.
 drawn	GLOWING
 drawn	Gift ride
@@ -1010,6 +1012,7 @@ drawn	What's new in Wuber 2.8.1
 drawn	What's new in Wuber 2.8.2
 drawn	What's new in Wuber 2.9.0
 drawn	What's new in Wuber 2.9.1
+drawn	What's new in Wuber 2.9.2
 drawn	When riders wait
 drawn	When the summon window shows, accept it.
 drawn	Where I stand
@@ -1041,6 +1044,7 @@ drawn	Worth it at your rate
 drawn	Wuber %s · summons on demand · no website, no server. /wuber opens this app.
 drawn	Wuber Eats and its gnome courier: Order water or Order food from a Mage.
 drawn	Wuber Eats has a gnome courier: press Order water or Order food, and a Mage brings it to you.
+drawn	Wuber Eats invites your buyer on Accept, and 11 new top driver ranks climb from 2,000 to 99,999 summons.
 drawn	Wuber Eats now works in Simple mode too, and Mages who are Away are paused.
 drawn	Wuber Eats: Mages can deliver conjured water and food to other Wuber players for a small fee.
 drawn	Wuber Helper is installed, but no character is ticked in it.
