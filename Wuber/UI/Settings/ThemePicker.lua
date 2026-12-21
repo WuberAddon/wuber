@@ -1027,6 +1027,9 @@ local function buildTestFrame()
 	f:SetFrameLevel(130)
 	f:SetClampedToScreen(true)
 	f:EnableMouse(true)
+	f:HookScript("OnHide", function()
+		if not inCombat() and UI and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
+	end)
 	f:Hide()
 
 	local card = T.Card and T.Card(f, W0, H0, { colour = "panel", radius = 16, border = "accent", shadow = true, solid = true }) or f

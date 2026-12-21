@@ -5091,6 +5091,15 @@ L["What's new in Wuber 2.9.4"] = "Wuber 2.9.4의 새로운 점"
 L["A quick fix: turning WUBER HOUR off in Settings now also ends today's hour, so your adverts go straight back to your own price."] = "빠른 수정: 설정에서 WUBER HOUR를 끄면 이제 오늘의 시간도 함께 끝나고, 광고가 바로 내 가격으로 돌아갑니다."
 L["Everything else works just as before."] = "나머지는 모두 이전과 같습니다."
 
+L["Faster delivery: wait at an Inn or in a city."] = "빠른 배달: 여관이나 대도시에서 기다려 주세요."
+L["You're at an Inn: your Mage can reach you fast."] = "여관에 있습니다: 마법사가 빠르게 올 수 있습니다."
+L["Your Mage is on a flight and can come to you by scroll when they land. Wait at an Inn to be ready."] = "마법사가 비행 중이며 착륙하면 두루마리로 올 수 있습니다. 준비하려면 여관에서 기다려 주세요."
+L["Buyer is at an Inn."] = "구매자가 여관에 있습니다."
+L["Buyer is not at an Inn."] = "구매자가 여관에 없습니다."
+L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."] = "구매자가 여관에 있습니다: 경계 이동의 두루마리로 빠르게 갈 수 있습니다."
+L["Ask to meet at an Inn"] = "여관에서 만나자고 요청"
+L["To get your order faster, wait at an Inn or in a city and I'll come to you."] = "주문을 더 빨리 받으려면 여관이나 대도시에서 기다려 주세요. 제가 가겠습니다."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."

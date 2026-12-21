@@ -5091,6 +5091,15 @@ L["What's new in Wuber 2.9.4"] = "Wuber 2.9.4 新內容"
 L["A quick fix: turning WUBER HOUR off in Settings now also ends today's hour, so your adverts go straight back to your own price."] = "快速修正：在設定中關閉 WUBER HOUR 現在也會結束今天的活動時段，你的廣告會立刻恢復為你自己的價格。"
 L["Everything else works just as before."] = "其他一切照舊。"
 
+L["Faster delivery: wait at an Inn or in a city."] = "更快送達：請在旅店或主城等候。"
+L["You're at an Inn: your Mage can reach you fast."] = "你在旅店：法師可以很快趕到。"
+L["Your Mage is on a flight and can come to you by scroll when they land. Wait at an Inn to be ready."] = "你的法師正在飛行，落地後可使用卷軸趕到你身邊。請在旅店等候，做好準備。"
+L["Buyer is at an Inn."] = "買家在旅店。"
+L["Buyer is not at an Inn."] = "買家不在旅店。"
+L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."] = "買家在旅店：界限通道卷軸可讓你快速到達。"
+L["Ask to meet at an Inn"] = "請求在旅店等候"
+L["To get your order faster, wait at an Inn or in a city and I'll come to you."] = "想更快收到訂單，請在旅店或主城等候，我會去找你。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安裝，但還沒有此角色的司機清單。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "請透過時鐘旁的圖示開啟它，勾選此角色，然後輸入 /reload。"

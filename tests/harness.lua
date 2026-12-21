@@ -1888,7 +1888,7 @@ for _, e in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_EN
 	-- (Wuber Eats) an item's name arrives after GetItemInfo first answered nil (U1 of the Eats design)
 	"GET_ITEM_INFO_RECEIVED", "BAG_UPDATE_COOLDOWN", "QUEST_LOG_UPDATE",
 	-- (2.6.3 04f) player map pin set, moved or cleared
-	"USER_WAYPOINT_UPDATED" }) do
+	"USER_WAYPOINT_UPDATED", "PLAYER_UPDATE_RESTING" }) do
 	H.KNOWN_EVENTS[e] = true
 end
 

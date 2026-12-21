@@ -68,7 +68,7 @@ test("eats order flow: order -> accept: accepted on both sides; the o message ca
 	local os = sent(w, BUYER, "o")
 	eq(#os, 1, "one o message")
 	local f = os[1] or {}
-	eq(#f, 8, "o has id, zone, rows, level: no position field")
+	eq(#f, 9, "o has id, zone, rows, level, rest: no position field")
 	eq(f[6], tostring(b.env.C_Map.GetBestMapForUnit("player")), "the zone's map id")
 	eq(f[7], "wx2,fx1", "the rows")
 	local bo = Eb.Order(id) or {}

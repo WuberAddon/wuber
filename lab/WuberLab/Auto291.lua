@@ -1239,6 +1239,119 @@ for _, v0 in ipairs({ { "a291_whatsnew_card", false, "What's new 2.9.1: the smal
 end
 
 ---------------------------------------------------------------------------
+-- 10b. (2.9.3) Request overlay stays on top after WuberFrame:Raise() in FULLSCREEN_DIALOG
+---------------------------------------------------------------------------
+
+do
+	local STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+	local st = {}
+	local function above(a, b)
+		if not (a and b and shown(a) and shown(b)) then return false end
+		local ra = STRATA[str(call(a.GetFrameStrata, a)) or ""] or 0
+		local rb = STRATA[str(call(b.GetFrameStrata, b)) or ""] or 0
+		if ra ~= rb then return ra > rb end
+		return (num(call(a.GetFrameLevel, a)) or 0) > (num(call(b.GetFrameLevel, b)) or 0)
+	end
+	add({ id = "a293_request_raised", side = "rider",
+		title = "Request overlay stays clickable after WuberFrame:Raise() in FULLSCREEN_DIALOG (hands-off, sender stubbed)",
+		need = gate("UI.RequestButtonState, UI.Raise, WuberRequestButton, and the tour's confirm (P.rider)", function(W)
+			return fn(P, "rider") and haveTour("confirm") and fn(W.UI, "RequestButtonState") and fn(W.UI, "Raise")
+		end),
+		run = function(W, view)
+			snapshotStart(W)
+			st = { toasts = {} }
+			local r = runOf("confirm")(W, view)
+			if r ~= true then return r end
+			noPopup(W)
+			if not addSample(W) then return "no driver list (W.drivers)" end
+			local rc = P.rider(W, "confirm", SAMPLE_KEY)
+			if rc ~= true then return rc end
+			local ui = type(W.UI) == "table" and type(W.UI.state) == "table" and W.UI.state or nil
+			local win = ui and ui.win or nil
+			if not win then return "no WuberFrame" end
+			local wasOver, wasMiss = ui.overOptions, ui.requestMiss
+			undo(function()
+				ui.overOptions = wasOver
+				ui.requestMiss = wasMiss
+				if fn(W.UI, "Raise") then pcall(W.UI.Raise) end
+			end)
+			-- Capture toasts and stub every sender so nothing leaves the game
+			local realToast = realOf(W.UI, "Toast")
+			shotStub(W.UI, "Toast", function(t, ...)
+				st.toasts[#st.toasts + 1] = tostring(t)
+				if type(realToast) == "function" then return realToast(t, ...) end
+			end)
+			shotStub(W, "RequestRide", function() st.rideCalled = true return nil end)
+			shotStub(W, "RequestMacro", function() return nil end)
+			local wm = rawget(_G, "WorldMapFrame")
+			local function checkPhase(label, mapOpen)
+				if wm and type(wm.IsShown) == "function" then
+					shotStub(wm, "IsShown", function() return mapOpen end)
+				end
+				ui.overOptions = mapOpen and true or nil
+				call(W.UI.Raise)
+				if fn(win, "Raise") then pcall(win.Raise, win) end
+				if fn(W.UI, "SyncSecure") then pcall(W.UI.SyncSecure) end
+				local b = rawget(_G, "WuberRequestButton")
+				local scr = ui.screens and ui.screens.confirm or nil
+				local pill = scr and scr.request or nil
+				local pState, pWhy = call(W.UI.RequestButtonState)
+				local pAbovePill = above(b, pill)
+				local pAboveWin = above(b, win)
+				if not pAbovePill and pill and X and X.press then
+					X.press(pill) -- reproduces "One moment - click Request again" if covered
+				elseif b then
+					-- Hands-off overlay click path (no real macrotext / whisper, zero taint)
+					local pre = call(b.GetScript, b, "PreClick")
+					local post = call(b.GetScript, b, "PostClick")
+					if type(pre) == "function" then pcall(pre, b, "LeftButton", false) end
+					pcall(b.SetAttribute, b, "macrotext", "")
+					if type(post) == "function" then pcall(post, b, "LeftButton", false) end
+				end
+				return {
+					label = label,
+					state = pState,
+					why = pWhy,
+					abovePill = pAbovePill,
+					aboveWin = pAboveWin,
+					line = fn(W.UI, "RequestButtonLine") and call(W.UI.RequestButtonLine) or "",
+					bStrata = b and str(call(b.GetFrameStrata, b)) or "?",
+					bLevel = b and num(call(b.GetFrameLevel, b)) or -1,
+					wStrata = str(call(win.GetFrameStrata, win)) or "?",
+					wLevel = num(call(win.GetFrameLevel, win)) or -1,
+				}
+			end
+			st.closed = checkPhase("map closed", false)
+			st.open = checkPhase("map open", true)
+			st.state, st.why = st.open.state, st.open.why
+			st.abovePill = st.open.abovePill and st.closed.abovePill
+			st.aboveWin = st.open.aboveWin and st.closed.aboveWin
+			st.line = st.open.line
+			st.bStrata, st.bLevel = st.open.bStrata, st.open.bLevel
+			st.wStrata, st.wLevel = st.open.wStrata, st.open.wLevel
+			return true
+		end,
+		verify = function(W)
+			local out, v = verdicts()
+			local again = wlabel(W, "One moment - click Request again")
+			local sawAgain = false
+			for _, t in ipairs(st.toasts or {}) do
+				if t == again then sawAgain = true end
+			end
+			local closedReady = st.closed and st.closed.state == "ready"
+			local openReady = st.open and st.open.state == "ready"
+			v("request state ready (map open & closed)", closedReady and openReady,
+				("closed=%s(%s) open=%s(%s); line: %s"):format(
+					tostring(st.closed and st.closed.state), tostring(st.closed and st.closed.why),
+					tostring(st.open and st.open.state), tostring(st.open and st.open.why),
+					tostring(st.line)))
+			v("request overlay above window", st.abovePill and st.aboveWin, ("WuberRequestButton %s/%d vs WuberFrame %s/%d"):format(tostring(st.bStrata), st.bLevel or -1, tostring(st.wStrata), st.wLevel or -1))
+			v("request no retry toast", not sawAgain, sawAgain and ("saw \"" .. again .. "\"") or ("no retry toast (" .. table.concat(st.toasts or {}, " | ") .. ")"))
+			return out
+		end })
+end
+
+---------------------------------------------------------------------------
 -- 11. Last: everything is back (the clock, selling, the theme, Glass, Reduce motion, the advert clock, GLOW UP, the answers)
 ---------------------------------------------------------------------------
 
