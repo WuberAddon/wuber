@@ -82,13 +82,13 @@ test("pstd gamepad on: pins and Wuber's map buttons carry no click or mouse scri
 	T.clean(w)
 end)
 
-test("pstd gamepad off: pins, buttons and the scroll container have their click scripts, as today", function()
+test("pstd gamepad off: pins and buttons have their click scripts; the map itself is never hooked (2.9.5)", function()
 	local w, r, map = drive(false)
 	eq(r.W.GamepadUI(), false)
 	local pin = pinOf(map)
 	ok(pin and pin:GetScript("OnClick"), "the pin has OnClick")
 	local sc = map.ScrollContainer
-	ok(sc:GetScript("OnMouseDown") and sc:GetScript("OnMouseUp"), "the scroll container is hooked")
+	ok(not sc:GetScript("OnMouseDown") and not sc:GetScript("OnMouseUp"), "no click hook on the map (Ctrl-click is the game's own pin)")
 	local pills = 0
 	for _, f in ipairs(r.frames) do
 		if f:GetObjectType() == "Button" and f:GetScript("OnClick") and f:GetParent() == sc then pills = pills + 1 end
@@ -159,21 +159,6 @@ test("pstd gamepad on: the Wuber-only pill and the Ride here button work from th
 	r.W.Map.BookPlace = function(p) booked = p end
 	r:clickOn(btn)
 	eq(booked, btn.place, "the click books the place")
-	T.clean(w)
-end)
-
-test("pstd gamepad on: a Ctrl + left click on the map itself books the place under the cursor", function()
-	local w, r, map = drive(true)
-	local booked
-	r.W.Map.BookPlace = function(p) booked = p end
-	r.env.IsControlKeyDown = function() return true end
-	r.mouseOver = map.ScrollContainer
-	r:fire("GLOBAL_MOUSE_DOWN", "LeftButton") r:fire("GLOBAL_MOUSE_UP", "LeftButton")
-	ok(booked, "the place was booked from the global events")
-	booked = nil
-	r.env.IsControlKeyDown = function() return false end
-	r:fire("GLOBAL_MOUSE_DOWN", "LeftButton") r:fire("GLOBAL_MOUSE_UP", "LeftButton")
-	eq(booked, nil, "without Ctrl nothing")
 	T.clean(w)
 end)
 

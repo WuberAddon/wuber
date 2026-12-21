@@ -1955,7 +1955,7 @@ L["no drivers yet"] = "還沒有司機"
 L["%d driver"] = "%d 位司機"
 L["%d drivers"] = "%d 位司機"
 L["from %s"] = "%s 起"
-L["Opens Wuber on %s: its drivers, cheapest first. Ctrl-click a place on the map does the same."] = "在 %s 開啟 Wuber：顯示該處司機，最便宜的在前。在地圖上按住 Ctrl 點擊地點也有相同效果。"
+L["Opens Wuber on %s: its drivers, cheapest first."] = "在 %s 開啟 Wuber：顯示該處司機，最便宜的在前。"
 L["Wuber only"] = "僅 Wuber"
 L["Dims the rest of the map so Wuber's pins stand out."] = "讓地圖其餘部分變暗，使 Wuber 標記更醒目。"
 L["Ride here: %s"] = "搭乘到這裡：%s"
@@ -4656,7 +4656,7 @@ L["They want a summon too: puts them in your queue."] = "他們也想被召喚�
 -- UI/Settings/Rows.lua (the "Next stop" card's own switch)
 L["Next stop rides"] = "下一站行程"
 L["Offer a ride when your next quest step is near an open driver."] = "當你的下一個任務步驟靠近開放司機時，為你提供行程。"
-L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom) or map pin. It only shows when a summon saves you travel time."] = "跟隨你的任務箭頭（Polestar、Shortest Path Forever、RestedXP、TomTom）或地圖標記。僅在召喚能為你節省路上時間時顯示。"
+L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom). It only shows when a summon saves you travel time."] = "跟隨你的任務箭頭（Polestar、Shortest Path Forever、RestedXP、TomTom）。僅在召喚能為你節省路上時間時顯示。"
 L["next stop quest guide arrow waypoint map pin card offer"] = "下一站 任務 指南 箭頭 路徑 地圖 標記 卡片 推薦 next stop"
 
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
@@ -5100,6 +5100,11 @@ L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."] = "
 L["Ask to meet at an Inn"] = "請求在旅店等候"
 L["To get your order faster, wait at an Inn or in a city and I'll come to you."] = "想更快收到訂單，請在旅店或主城等候，我會去找你。"
 
+L["Only when I open it"] = "僅在我開啟時"
+L["Wuber stays quiet until you open it."] = "在你開啟之前，Wuber 保持安靜。"
+L["On: no offers, news cards or notes come up by themselves. Your rides, places you asked to be told about, your open driver shift and new versions still show."] = "開啟：優惠、新聞卡片和提示不會自動彈出。你的行程、你要求提醒的地點、你進行中的司機班次和新版本仍會顯示。"
+L["quiet silent popups pop-ups spam ads nagging annoying mute turn off"] = "安靜 靜音 彈出視窗 垃圾訊息 廣告 煩人 關閉"
+L["Skip the bird: off. Only when I open it is on in Settings, Riding."] = "跳過飛行：已關閉。設定的乘車中已開啟「僅在我開啟時」。"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安裝，但還沒有此角色的司機清單。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "請透過時鐘旁的圖示開啟它，勾選此角色，然後輸入 /reload。"
