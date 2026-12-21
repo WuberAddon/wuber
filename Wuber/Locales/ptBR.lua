@@ -5097,6 +5097,7 @@ L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar 
 
 L["What's new in Wuber 2.9.3"] = "Novidades no Wuber 2.9.3"
 L["A behind-the-scenes update so new versions of Wuber can reach you faster."] = "Uma atualização de bastidores para que novas versões do Wuber cheguem até você mais rápido."
+L["Nothing changes in how you ride or drive, and the next update is already on its way."] = "Nada muda em como você viaja ou dirige, e a próxima atualização já está a caminho."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "O Wuber Helper está instalado, mas ainda não tem lista de motoristas para este personagem."

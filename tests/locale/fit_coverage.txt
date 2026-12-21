@@ -611,6 +611,7 @@ drawn	Not paid, so no level progress.
 drawn	Not picked up yet
 drawn	Not today
 drawn	Note for riders
+drawn	Nothing changes in how you ride or drive, and the next update is already on its way.
 drawn	Nothing goes in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off)
 drawn	Nothing here is shared outside the game, and Wuber never sends anything in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off).
 drawn	Nothing is said

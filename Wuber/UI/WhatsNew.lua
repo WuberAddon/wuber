@@ -188,6 +188,7 @@ notes["2.9.2"] = {
 notes["2.9.3"] = {
 	title = W.L["What's new in Wuber 2.9.3"],
 	W.L["A behind-the-scenes update so new versions of Wuber can reach you faster."],
+	W.L["Nothing changes in how you ride or drive, and the next update is already on its way."],
 }
 end)
 
