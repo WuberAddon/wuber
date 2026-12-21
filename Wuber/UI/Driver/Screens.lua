@@ -124,6 +124,10 @@ local function Screen(parent, title, bottom, opts)
 			layer = "BACKGROUND", sub = 0,
 		})
 	end
+	local FXM = W.FX and W.FX.Motion
+	if FXM and type(FXM.GlassBed) == "function" then
+		FXM.GlassBed("driver_screen_" .. tostring(title or ""), f, { sub = 1 })
+	end
 	function s.Wide(on)
 		on = on == true
 		if s.bgWide == on then return end

@@ -5097,8 +5097,6 @@ L["wuber hour 4:20 16:20 happy hour 67s baller discount"] = "wuber hour 4:20 16:
 L["Join WUBER HOUR automatically (16:20-17:19 realm time, 67s cap)."] = "Участвовать в WUBER HOUR автоматически (16:20-17:19 серверн., макс. 67s)."
 L["On: join WUBER HOUR every day from 16:20 to 17:19 realm time. Your fare caps at 67s during the hour and returns to your normal price at 17:20. Off: stay at your normal price unless you join for today."] = "Вкл.: участвовать в WUBER HOUR каждый день с 16:20 до 17:19 по серверу. Цена не выше 67s, в 17:20 вернётся обычная. Выкл.: обычная цена, если не включено на сегодня."
 L["It's gone 4:20pm, it's WUBER HOUR! Tap Advertise to share your %s summons."] = "Уже 16:20, начался WUBER HOUR! Жмите Реклама для призывов по %s."
-L["It's gone 4:20pm, it's WUBER HOUR! Summons to %s, %s. Pay after you land. /w me or get Wuber."] = "Уже 16:20, WUBER HOUR! Призыв в %s, %s. Оплата по прибытии. /w или Wuber."
-L["It's gone 4:20pm, it's WUBER HOUR! Summons, %s. Pay after you land. /w me or get Wuber."] = "Уже 16:20, WUBER HOUR! Призывы, %s. Оплата по прибытии. /w или Wuber."
 L["%s went BALLER: +%s"] = "%s в BALLER: +%s"
 L["WUBER HOUR half-price BALLER MODE: add a flat +2g 50s tip to your trade and earn the Silver Badge, Gold Aviator Shades, and 3 GLOW UP bars. Press again to undo before trading."] = "WUBER HOUR: BALLER MODE за полцены (+2g 50s чаевых) за Серебряный значок, Золотые очки и 3 деления GLOW UP. Нажмите ещё раз до обмена для отмены."
 L["67s cap · 2g 50s BALLER"] = "Макс. 67s · 2g 50s BALLER"
@@ -5107,6 +5105,16 @@ L["WUBER HOUR Rider"] = "Пассажир WUBER HOUR"
 L["Take a ride during WUBER HOUR."] = "Воспользуйтесь призывом во время WUBER HOUR."
 L["WUBER HOUR Driver"] = "Водитель WUBER HOUR"
 L["Complete a summon during WUBER HOUR while opted in."] = "Выполните призыв во время WUBER HOUR с участием."
+
+L["What's new in Wuber 2.9.1"] = "Что нового в Wuber 2.9.1"
+L["WUBER HOUR (4:20pm-5:20pm realm time): 67s fare cap, half-price 2g 50s BALLER tip, top-of-list placement, and new badges."] = "WUBER HOUR (16:20-17:20 время сервера): потолок 67с, чаевые BALLER за полцены (2з 50с), верх списка и новые значки."
+L["Smoother Living Themes with Glass transparency, Take turns for multi-Warlock crews, first-click Request polish, and faster login."] = "Плавные живые темы с прозрачностью Стекло, По очереди для отрядов чернокнижников, доработка первого клика и быстрый вход."
+
+L["WUBER HOUR at 4:20"] = "WUBER HOUR в 16:20"
+L["Join today"] = "Сегодня участвую"
+L["Not today"] = "Не сегодня"
+L["67s summons for an hour, and riders see you first."] = "Призыв за 67s целый час, и пассажиры видят вас первым."
+L["Every day"] = "Каждый день"
 
 -- UI/Driver/Demand.lua & Sheets.lua (2.9.2 Places right now)
 L["No driver"] = "Нет водителя"

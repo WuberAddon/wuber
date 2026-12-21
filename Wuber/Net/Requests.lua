@@ -169,7 +169,7 @@ end
 -- A's fields: rideId, price, eta, (2.3.0) "1" / "0" when the R named a raincheck: taken
 -- or not, and (2.9.1) field 5 "1" when the ride is locked to WUBER HOUR (old riders ignore it).
 local function acceptArgs(id, price, eta, r)
-	if r and r.free and not r.voucher then price = 0 end -- (a fare the driver covers: every A, also a repeated one, names 0)
+	if r and r.noCharge and not r.voucher then price = 0 end -- (a fare the driver covers: every A, also a repeated one, names 0)
 	local v = (r and r.voucher) and (r.voucherTaken and "1" or "0") or nil
 	local wh = (r and r.wuberHour == true) and "1" or nil
 	if wh then return id, price, eta, v or "", wh end
@@ -284,9 +284,9 @@ end
 -- ride's price. The invite is up to the caller (W.Invite). Returns whether A was sent.
 -- taken (2.3.0, optional): the driver's raincheck book took the raincheck the R named (A's
 -- last field "1"; the price is then the fare it covers part of, as locked).
--- free (optional): the driver covers the whole fare (a coupon); A then names 0, which a rider
+-- noCharge (optional): the driver covers the whole fare (a coupon); A then names 0, which a rider
 -- of this version shows as a free ride (an older rider keeps the lowest fare it clamps to).
-function W.AcceptRequest(id, eta, buyer, price, taken, free, wuberHour)
+function W.AcceptRequest(id, eta, buyer, price, taken, noCharge, wuberHour)
 	id = rideId(id)
 	if not id then return false end
 	local r = findIncoming(id, W.Key(buyer))
@@ -295,10 +295,10 @@ function W.AcceptRequest(id, eta, buyer, price, taken, free, wuberHour)
 	eta = clamp(localInt(eta) or 5, 0, 3600)
 	local charged = localInt(price)
 	if r then
-		r.free = (free and charged == 0) or nil
+		r.noCharge = (noCharge and charged == 0) or nil
 		r.wuberHour = wuberHour and true or nil
 	end
-	if charged and free and charged == 0 then
+	if charged and noCharge and charged == 0 then
 		-- (the request keeps its asked price)
 	elseif charged then
 		charged = clamp(charged, W.MIN_PRICE, NETK.MAX_PRICE)
@@ -310,7 +310,7 @@ function W.AcceptRequest(id, eta, buyer, price, taken, free, wuberHour)
 		price = b and b.price or 0
 	end
 	if r and r.voucher then r.voucherTaken = taken and true or nil end
-	local sendRec = r or (wuberHour and { wuberHour = true, free = (free and charged == 0) or nil } or nil)
+	local sendRec = r or (wuberHour and { wuberHour = true, noCharge = (noCharge and charged == 0) or nil } or nil)
 	if not W.SendTo(to, "A", acceptArgs(id, price, eta, sendRec)) then return false end
 	local bk = (r and r.buyerKey) or W.Key(to)
 	if bk then fb.booked[bk] = now() end -- (no more D answers or pushes to them)

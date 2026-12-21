@@ -13,7 +13,7 @@
 --   DR.TakesTurns, DR.TakeTurnsWire, DR.TakeTurnsHeard, DR.ClearTakeTurns, DR.TurnsByShards (2.9.1 "Take turns": the cast
 --   order by Soul Shards, CFG field 16),
 --   DR.WuberHourWindow, DR.WuberHourOptedIn, DR.WuberHourActive, DR.WuberHourJoinToday, DR.WuberHourSkipToday,
---   DR.WuberHourSetAuto, DR.EffectivePrice, DR.WuberHourWire, DR.WuberHourHeard, DR.ClearWuberHour, DR.CheckWuberHourNudge (2.9.1 WUBER HOUR, CFG field 17),
+--   DR.WuberHourSetAuto, DR.EffectivePrice, DR.WuberHourWire, DR.WuberHourHeard, DR.ClearWuberHour, DR.CheckWuberHourNudge, DR.WuberHourAdvertDue (2.9.1 WUBER HOUR, CFG field 17),
 --   DR.SetOpen, DR.SetPaused, DR.LastRide, DR.SetLastRide, DR.UnfinishedCount, DR.LastRideOwed, DR.CheckLastRide, DR.SetPrice, DR.SetDest, DR.SetService, DR.SetCaster, DR.NameOf,
 --   DR.Summoners, DR.SetSummoners, DR.AddSummoner, DR.RemoveSummoner, DR.SetOpt, DR.CastOrder,
 --   DR.MainCaster, DR.CanCast, DR.MayCast, DR.NextCaster, DR.Payee, DR.PayeeHasApp, DR.WhoIs,
@@ -23,7 +23,7 @@
 --   crewTurns, knownShards, turnsShared, byShards
 -- Uses: (none)
 -- Later: (none)
--- Events: listens On BAG_UPDATE_DELAYED, On PLAYER_FLAGS_CHANGED, On PLAYER_ENTERING_WORLD, Listen ADVERT; fires DRIVE_CREW, SETTINGS
+-- Events: listens On BAG_UPDATE_DELAYED, On PLAYER_FLAGS_CHANGED, On PLAYER_ENTERING_WORLD, Listen ADVERT, Listen WUBER_HOUR_CHANGED, login; fires DRIVE_CREW, SETTINGS
 -- Standalone: no
 -- Test: tests/drive/service_test.lua
 -- From: Drive_Service.lua 1-602 (Wuber 2.2.1)
@@ -598,7 +598,7 @@ end
 -- Opted in today iff (ch.wuberHourAuto or ch.wuberHourJoinDay == realmDay) and ch.wuberHourSkipDay ~= realmDay.
 -- Raid mode never discounts or awards WUBER HOUR. Crew windows follow their captain's CFG field 17.
 local crewWuberHour = {} -- [captain key] = true: that captain's CFG said active
-local whNudgeDay, whNudgePending = nil, false
+local whNudgeDay, whNudgePending, whAdvertSentDay, whLastActive = nil, false, nil, nil
 
 function DR.WuberHourWindow()
 	return type(W.WuberHourWindow) == "function" and W.WuberHourWindow() or nil
@@ -643,10 +643,40 @@ function DR.ClearWuberHour()
 end
 
 local function notifyWuberHourChange()
+	whLastActive = DR.WuberHourActive() == true
 	DR.Changed()
 	if DR.SendConfig and DR.IsCaptain and DR.IsCaptain() then DR.SendConfig() end
 	if DR.NetCheck then DR.NetCheck() end
 end
+
+local function shouldSyncWuberHour(old, activeNow)
+	if DR.Mode and DR.Mode() == "raid" then return false end
+	if activeNow then return true end
+	if whLastActive == true then return true end
+	if old == "active" and DR.WuberHourOptedIn() == true then return true end
+	return false
+end
+
+W.OnLogin(function()
+	if DR.on and DR.db then whLastActive = DR.WuberHourActive() == true end
+end)
+
+-- (2.9.1) React to 16:15 / 16:20 / 17:20 window transitions immediately: refresh Drive UI,
+-- resend crew CFG once and beacon once when active status can change, and trigger/clear the 4:20 nudge.
+W.Listen("WUBER_HOUR_CHANGED", function(old, new)
+	if not (DR.on and DR.db) then return end
+	DR.Changed()
+	if old == "active" or new == "active" then
+		local activeNow = DR.WuberHourActive() == true
+		local sync = shouldSyncWuberHour(old, activeNow)
+		whLastActive = activeNow
+		if sync then
+			if DR.SendConfig and DR.IsCaptain and DR.IsCaptain() and DR.Active and DR.Active() then W.Safe("wuberHour cfg", DR.SendConfig) end
+			if DR.NetCheck then W.Safe("wuberHour beacon", DR.NetCheck) end
+		end
+		if DR.CheckWuberHourNudge then W.Safe("wuberHour", DR.CheckWuberHourNudge) end
+	end
+end)
 
 function DR.WuberHourJoinToday()
 	local ch = DR.char()
@@ -720,6 +750,25 @@ end
 W.On("PLAYER_REGEN_ENABLED", function()
 	if whNudgePending then DR.CheckWuberHourNudge() end
 end)
+
+local function markWuberHourAdvert()
+	if not DR.WuberHourActive() then return end
+	local day = type(W.RealmDay) == "function" and W.RealmDay() or nil
+	if day == nil then return end
+	whAdvertSentDay = day
+	local ch = DR.char()
+	if type(ch) == "table" then ch.wuberHourAdvertDay = day end
+end
+
+-- True while WUBER HOUR is active and no advert has been sent yet during today's WUBER HOUR.
+function DR.WuberHourAdvertDue()
+	if not DR.WuberHourActive() then return false end
+	local day = type(W.RealmDay) == "function" and W.RealmDay() or nil
+	if day == nil then return false end
+	local ch = DR.char()
+	if type(ch) == "table" then return ch.wuberHourAdvertDay ~= day end
+	return whAdvertSentDay ~= day
+end
 
 -- Whether this window knows the crew's word on it: my own crew, or my captain's CFG was heard (DR.PortalWhy).
 function DR.TakeNextKnown()
@@ -957,10 +1006,15 @@ local function atPlace(key, place)
 	return p == nil or W.SamePlace(p, place)
 end
 
--- (2.9.1) Take turns: the Soul Shards a summoner is known to have: mine from the bags, a Wuber window's from its HI
+-- (2.9.1) Take turns: the Soul Shards a summoner is known to have: mine from the last HI sent
+-- (DR.lastHiShards, defaulting to DR.Shards() before the first HI), a Wuber window's from its HI
 -- (DR.peers[k].shards), -1 when not known (a Warlock without Wuber, a window that never said).
 local function knownShards(k)
-	if k == myKey() then return tonumber(DR.Shards()) or -1 end
+	if k == myKey() then
+		local s = tonumber(DR.lastHiShards)
+		if s == nil then s = tonumber(DR.Shards()) end
+		return s or -1
+	end
 	if not DR.SummonerHasApp(k) then return -1 end
 	local peer = DR.peers[k]
 	local s = peer and tonumber(peer.shards)
@@ -1317,6 +1371,7 @@ function DR.MarkAdvert(channelName)
 	local b = base(channelName) or (type(channelName) == "string" and channelName:lower()) or nil
 	if b then DR.adPosted[b] = GetTime() end
 	DR.adReminded = nil
+	markWuberHourAdvert()
 	DR.Changed()
 end
 
@@ -1327,7 +1382,13 @@ W.Listen("ADVERT", function(what, channel)
 	if type(channel) == "number" then
 		for _, c in ipairs(joined()) do if c.index == channel then name = c.name end end
 	end
-	if type(name) == "string" then DR.MarkAdvert(name) else DR.adReminded = nil end
+	if type(name) == "string" then
+		DR.MarkAdvert(name)
+	else
+		DR.adReminded = nil
+		markWuberHourAdvert()
+		DR.Changed()
+	end
 end)
 
 -- An advert is due: open and not paused, the leader's window, adEvery set, the network's

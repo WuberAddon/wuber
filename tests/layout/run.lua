@@ -455,6 +455,56 @@ SCENES[#SCENES + 1] = { id = "wuberhour_pay", side = "rider", run = function(cfg
 	w:advance(1)
 	return E.check(c, { TL = TL, collect = Run.collectFn }), w
 end }
+-- (2.9.1) WUBER HOUR: Driver Drive-tab 4:15 "Join today / Not today" card
+SCENES[#SCENES + 1] = { id = "drive_wuberhour_card", side = "driver", run = function(cfg, res)
+	local w, c = newClient(cfg, "Anita Lift", { alone = true, addons = { "Wuber" }, spot = "Undercity" })
+	w:advance(15)
+	sizes(c, cfg)
+	local W = c.W
+	W.db.coach = true
+	if W.Char then W.Char().frontDoor = true end
+	W.Char().wizard = true
+	W.Char().wuberHourAuto = false
+	W.Char().wuberHourJoinDay = 0
+	W.Char().wuberHourSkipDay = 0
+	W.Char().wuberHourPopDay = 0
+	c.env.GetGameTime = function() return 16, 15 end
+	c.env.GetServerTime = function() return 1797783300 end
+	W.UI.Toggle(true)
+	w:advance(2)
+	if not W.UI.SelectTab then return "no W.UI.SelectTab" end
+	W.UI.SelectTab("Drive")
+	if W.Driver and W.Driver.Refresh then W.Driver.Refresh(true) end
+	w:advance(1)
+	return E.check(c, { TL = TL, collect = Run.collectFn }), w
+end }
+-- (2.9.1) WUBER HOUR: 4:15 standalone pop-up card shown even when the Wuber window is closed
+SCENES[#SCENES + 1] = { id = "wuberhour_popup", side = "driver", run = function(cfg, res)
+	local w, c = newClient(cfg, "Anita Lift", { alone = true, addons = { "Wuber" }, spot = "Undercity" })
+	w:advance(15)
+	sizes(c, cfg)
+	local W = c.W
+	W.db.coach = true
+	if W.Char then W.Char().frontDoor = true end
+	W.Char().wizard = true
+	W.Char().wuberHourAuto = false
+	W.Char().wuberHourJoinDay = 0
+	W.Char().wuberHourSkipDay = 0
+	W.Char().wuberHourPopDay = 0
+	c.env.GetGameTime = function() return 16, 15 end
+	c.env.GetServerTime = function() return 1797783300 end
+	if W.UI.Toggle then pcall(W.UI.Toggle, false) end
+	local win = type(W.UI.state) == "table" and W.UI.state.win
+	if type(win) == "table" and win.Hide then pcall(win.Hide, win) end
+	local okc, Cast = pcall(W.Mod, "Drive.Cast")
+	local b = okc and type(Cast) == "table" and type(Cast.btnDB) == "function" and Cast.btnDB() or nil
+	if type(b) == "table" then b.shown = false end
+	if W.Drive and W.Drive.button and W.Drive.button.Hide then pcall(W.Drive.button.Hide, W.Drive.button) end
+	local D = W.Driver
+	if D and D.ShowWuberHourPop then D.ShowWuberHourPop(true) end
+	w:advance(1)
+	return E.check(c, { TL = TL, collect = Run.collectFn }), w
+end }
 
 function Run.config(cfg, opts)
 	opts = opts or {}

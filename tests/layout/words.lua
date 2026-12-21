@@ -24,6 +24,7 @@ Words.TABLE = {
 	{ "Reading", "^pioneer_claim_details", 150, 150 },
 	{ "Reading", "^pioneer_claim_unknown", 150, 150 },
 	{ "Card",    "^weekly",       12, 12 },
+	{ "Card",    "^wuberhour_popup", 24, 24 },
 	{ "Card",    "^bird",         12, 12 },
 	{ "Card",    "^cant_fly_card", 12, 12 },
 	{ "Card",    "^skip_boat_card", 12, 12 },
