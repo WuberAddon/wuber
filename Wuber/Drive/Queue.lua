@@ -12,7 +12,8 @@
 --   DR.PLACE_SETTLE, DR.MOVED_TTL, DR.moved, DR.ServedPlaces, DR.PlaceOK, DR.PlaceStale, DR.PlaceSweep,
 --   DR.Travelling (a request's place; riders for a place the driver left), DR.AskedFor,
 --   DR.AskOK (a request naming a place we don't serve is a lead, never invited),
---   DR.DEAL_KEEP, DR.AgreedPrice (accept lower price: a public asker's own price, kept on their record)
+--   DR.DEAL_KEEP, DR.AgreedPrice (accept lower price: a public asker's own price, kept on their record),
+--   DR.SamePlace (2.9.2 A1: same place, or a town and the zone it stands in)
 -- Internals: (none)
 -- Uses: Drive.Careful, Drive.AutoReply
 -- Later: Drive.Raincheck (DR.RaincheckFact: DR.Apply hands it the IOU facts), Drive.Service
@@ -391,17 +392,24 @@ local function resetRide(c)
 end
 DR.ResetRide = resetRide
 
--- The same place for a summon: the same name, or a town and the zone it stands in (a step outside).
+-- The same place for a summon: the same name, "the X" / "X", or a town and the zone it stands in (a step outside).
+local function normMatch(a, b)
+	if a == "" or b == "" then return false end
+	return a == b or a == "the " .. b or b == "the " .. a
+end
 local function samePlace(a, b)
 	if W.SamePlace(a, b) then return true end
+	local na, nb = W.NormPlace(a), W.NormPlace(b)
+	if normMatch(na, nb) then return true end
 	local pa, pb = W.ExactPlace(a), W.ExactPlace(b)
 	-- (the zone a place stands in counts by its name, so Orgrimmar and Durotar, or Auberdine and
 	-- Darkshore, match though those zones are no listed places)
 	local za, zb = pa and W.NormPlace(pa.zone) or "", pb and W.NormPlace(pb.zone) or ""
-	if (za ~= "" and za == W.NormPlace(b)) or (zb ~= "" and zb == W.NormPlace(a)) then return true end
+	if normMatch(za, nb) or normMatch(zb, na) then return true end
 	if not (pa and pb) then return false end
 	return (pb.kind == "zone" and pa.zone == pb.name) or (pa.kind == "zone" and pb.zone == pa.name)
 end
+DR.SamePlace = samePlace
 
 -- Whether a place is one of these (DR.ServedPlaces' list).
 local function inPlaces(place, list)
@@ -2031,7 +2039,19 @@ function DR.ServedPlaces()
 	-- (no station yet - a crew Warlock's HI on its way - is "not known", never "somewhere else")
 	local first
 	for _, st in ipairs(list) do if st.open then first = st break end end
-	local d = str(DR.char().dest) or (first and str(first.place))
+	local here = first and str(first.place)
+	if here == "Unknown" then here = nil end
+	local d = str(DR.char().dest)
+	if d and d ~= "" then
+		if here then
+			if not samePlace(here, d) then d = here end
+		elseif DR.ChosenMismatch then
+			local miss, h = DR.ChosenMismatch()
+			if miss ~= nil then d = str(h) end
+		end
+	else
+		d = here
+	end
 	if not d or d == "Unknown" then return nil end
 	return { d }
 end
@@ -2057,7 +2077,19 @@ function DR.PlaceStale(c, served)
 	-- (a joined rider whose summon failed, tries >= 1, was not summoned either)
 	if not (s == "queued" or s == "invited" or s == "joined") then return false end
 	if (c.paid or 0) > 0 or c.prepaid or c.voucher or c.cameWith then return false end
-	return not DR.PlaceOK(c, served)
+	if DR.PlaceOK(c, served) then return false end
+	-- (2.9.2 A2) A booked rider whose station summoner is temporarily away is kept, never silently dropped.
+	local stWant, fpWant = str(c.station), str(c.forPlace)
+	if (stWant or fpWant) and DR.Stations then
+		for _, st in ipairs(DR.Stations()) do
+			if st.away and not st.off then
+				if (stWant and samePlace(stWant, st.place)) or (fpWant and samePlace(fpWant, st.place)) then
+					return false
+				end
+			end
+		end
+	end
+	return true
 end
 
 -- A Warlock who typed a place (Settings, /wuber drive dest) and stood there,

@@ -16,8 +16,9 @@ local function console(info)
 	DR.Shards = function() return 12 end
 	DR.Sorted = function() return {} end
 	DR.customers = {}
-	DR.IsOpen = function() return true end
-	local now = { info = info }
+	local now = { info = info, open = true }
+	DR.IsOpen = function() return now.open end
+	DR.Selling = function() return now.open end
 	DR.GlowInfo = function() return now.info end
 	T.openDrive(a)
 	W.UI.ShowDrive("console")
@@ -129,5 +130,23 @@ test("glow driver chip: Settings, Riding has the two rows under the BALLER shade
 		eq(W.db[k], false, k .. " saved off")
 	end
 	ok(table.concat(fired, ","):find("glowMine", 1, true) and table.concat(fired, ","):find("glowOthers", 1, true), "SETTINGS with each key: " .. table.concat(fired, ","))
+	T.clean(w)
+end)
+
+test("glow driver chip: hidden when closed even if DR.GlowInfo returns a tier, and repaints immediately on open/close", function()
+	local w, a, W, DR, now = console({ tier = 2, bars = 4, toNext = 2 })
+	local c = chip(W)
+	ok(c and c:IsShown(), "open: the chip shows")
+	ok(W.Driver.GlowChipInfo() ~= nil, "open: GlowChipInfo returns info")
+	-- close: immediate hide (even with DR.GlowInfo still returning tier 2)
+	now.open = false
+	eq(W.Driver.GlowChipInfo(), nil, "closed: GlowChipInfo is nil")
+	W.Fire("DRIVE_GLOW", 0, 2, "state")
+	ok(not c:IsShown(), "closed: the chip hides immediately")
+	-- reopen: immediate restore
+	now.open = true
+	ok(W.Driver.GlowChipInfo() ~= nil, "reopened: GlowChipInfo returns info")
+	W.Fire("DRIVE_GLOW", 2, 0, "state")
+	ok(c:IsShown(), "reopened: the chip shows immediately")
 	T.clean(w)
 end)

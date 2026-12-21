@@ -117,6 +117,8 @@ test("957: sharper port shapes (port/sum, buyer port from X to Y, two-word city)
 		eq(DR.PortalAsk(line), "Undercity", "PortalAsk accepts: " .. line)
 		eq(DR.WouldDo(line, "public").action, "invite", "WouldDo invites: " .. line)
 	end
+	w:move(ANA, "Thunder Bluff")
+	w:advance(1)
 	DR.SetDest("Thunder Bluff")
 	eq(DR.PortalAsk("wtb port thunder bluff"), "Thunder Bluff", "two-word place after port")
 	eq(DR.WouldDo("wtb port thunder bluff", "public").action, "invite", "WouldDo invites two-word place")
