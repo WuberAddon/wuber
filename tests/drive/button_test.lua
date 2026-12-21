@@ -700,6 +700,7 @@ test("Drive.Button #1238: slim docked 1-line heading, full tooltip, combat-safe 
 	local longTitle = "Thank Elm, Wuber tip for Birch, Remove Elm, Summon Bartholomewz"
 	local longSub = "Open needs 2 others in your group to click the portal: invite them from Crew right now please."
 	local longHere = "Click Open below after inviting 2 others in your group from Crew to click the portal."
+	-- stub: real DR.Plan builds a state table from live queue/group; fake game cannot inject arbitrary over-long titles/subs
 	DR.Plan = function()
 		return { marks = {}, color = "wait", title = longTitle, titleSize = "heading", sub = longSub, here = longHere, doing = {}, says = {}, lines = 0 }
 	end
@@ -710,6 +711,7 @@ test("Drive.Button #1238: slim docked 1-line heading, full tooltip, combat-safe 
 	ok(not b.title.wuberWrapped, "slim docked heading title is not wrapped")
 
 	-- Tooltip carries both full title and full docked subtitle.
+	-- stub: real W.Theme.TipShow renders GameTooltip frames; capture the passed title and lines directly
 	local tipTitle, tipLines
 	W.Theme.TipShow = function(_, title, lines) tipTitle, tipLines = title, lines end
 	local onEnter = b:GetScript("OnEnter")
