@@ -448,6 +448,12 @@ do
 		return nil
 	end
 
+	local function validCont(v)
+		local c = validNum(v)
+		if c and c >= 0 and math.floor(c) == c then return c end
+		return nil
+	end
+
 	local function validUnit(v)
 		local n = validNum(v)
 		if n and n >= 0 and n <= 1 then return n end
@@ -592,7 +598,7 @@ do
 		if c == nil and finalMap and finalX and finalY then
 			local ok, sc, sx, sy = pcall(W.WorldPos, finalMap, finalX, finalY)
 			if ok then
-				c, px, py = validNum(sc), validNum(sx), validNum(sy)
+				c, px, py = validCont(sc), validNum(sx), validNum(sy)
 			end
 		end
 		if c ~= nil and px ~= nil and py ~= nil then
@@ -611,12 +617,12 @@ do
 		local ok, legs = pcall(getRoute)
 		if not ok or type(legs) ~= "table" then return nil end
 		local okn, n = pcall(function() return #legs end)
-		if not okn or type(n) ~= "number" or n < 1 then return nil end
+		if not okn or type(n) ~= "number" or n < 1 or n > 200 then return nil end
 		local last = safeGet(legs, n)
 		local to = safeGet(last, "to")
 		if type(to) ~= "table" then return nil end
 
-		local c = validNum(safeGet(to, "c"))
+		local c = validCont(safeGet(to, "c"))
 		local wx = validNum(safeGet(to, "wx"))
 		local wy = validNum(safeGet(to, "wy"))
 		local hasWorld = c ~= nil and wx ~= nil and wy ~= nil

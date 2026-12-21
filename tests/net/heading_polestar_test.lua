@@ -696,6 +696,88 @@ test("net.heading.polestar: manual pin ignores GetRoute; travel kind with next=n
 	eq(#l3, 1, "hearth with next=nil and route resolves final stop")
 	eq(l3[1].place, "Booty Bay", "hearth route resolves to Booty Bay")
 
+	-- All 8 travel kinds with next = nil resolve via GetRoute
+	for _, kind in ipairs({ "fly", "boat", "zeppelin", "airship", "tram", "portal", "hearth", "teleport" }) do
+		w:advance(11)
+		installFakePolestar(r, {
+			target = { map = 1411, x = 0.508, y = 0.138, kind = kind, next = nil },
+			getRoute = function() return { { to = { map = 1458, x = 0.5, y = 0.5 } } }, 1 end,
+		})
+		local lk = r.W.Heading.Targets()
+		eq(#lk, 1, kind .. " with next=nil resolves one target")
+		eq(lk[1].place, "Undercity", kind .. " with next=nil resolves to Undercity")
+	end
+
+	-- turnin multi-leg route preserves handin = true
+	w:advance(11)
+	installFakePolestar(r, {
+		target = { map = 1411, x = 0.508, y = 0.138, kind = "turnin", next = { map = 1420, x = 0.61, y = 0.59 } },
+		getRoute = function() return { { to = { map = 1458, x = 0.5, y = 0.5 } } }, 1 end,
+	})
+	local lt = r.W.Heading.Targets()
+	eq(#lt, 1, "turnin multi-leg route gives one target")
+	eq(lt[1].place, "Undercity", "turnin multi-leg route resolves to Undercity")
+	eq(lt[1].handin, true, "turnin multi-leg route keeps handin = true")
+
 	eq(c1.forbidden + c2.forbidden, 0, "no forbidden Nav calls")
+	T.clean(w)
+end)
+
+test("net.heading.polestar: WorldToMap -> C_Map fallthrough, nil-override fallback, malformed legs, Alliance onlyTownOn", function()
+	local w = T.newWorld()
+	local r = T.rider(w)
+	T.settle(w)
+	r.player.faction = "Horde"
+	setPlayerPos(r, 1411, 0.508, 0.138)
+	r.W.TravelSaved = function() return 60 end
+
+	local cUC, wxUC, wyUC = r.W.WorldPos(1458, 0.5, 0.5)
+	ok(cUC ~= nil, "harness has Undercity world coords")
+
+	-- WorldToMap throws -> falls through to C_Map.GetMapPosFromWorldPos
+	installFakePolestar(r, {
+		target = { map = 1411, x = 0.508, y = 0.138, kind = "zeppelin", next = {} },
+		getRoute = function() return { { to = { c = cUC, wx = wxUC, wy = wyUC, map = 1458 } } }, 1 end,
+		worldToMap = function() error("WorldToMap exploded") end,
+	})
+	local l1 = r.W.Heading.Targets()
+	eq(#l1, 1, "WorldToMap throw falls through to C_Map.GetMapPosFromWorldPos")
+	eq(l1[1].place, "Undercity", "resolved to Undercity via C_Map fallthrough")
+
+	-- No candidate maps at all (to.map nil, ZoneOf nil, t.map invalid) -> C_Map.GetMapPosFromWorldPos(c, vec, nil)
+	w:advance(11)
+	installFakePolestar(r, {
+		target = { map = 1411, x = 0.508, y = 0.138, kind = "zeppelin", next = {} },
+		getRoute = function() return { { to = { c = cUC, wx = wxUC, wy = wyUC } } }, 1 end,
+	})
+	local l2 = r.W.Heading.Targets()
+	eq(#l2, 1, "nil-override GetMapPosFromWorldPos resolves without to.map")
+	eq(l2[1].place, "Undercity", "nil-override resolves to Undercity")
+
+	-- Malformed legs tables fall back cleanly to Target()
+	local fallbackTarget = { map = 1446, x = 0.515, y = 0.285, kind = "accept", next = {} }
+	for i, badLegs in ipairs({ {}, { "not_a_table" }, { { to = "not_a_table" } }, { { to = { c = -1, wx = 1, wy = 2 } } } }) do
+		w:advance(11)
+		installFakePolestar(r, {
+			target = fallbackTarget,
+			getRoute = function() return badLegs, 1 end,
+		})
+		local lb = r.W.Heading.Targets()
+		eq(#lb, 1, "malformed legs #" .. i .. " falls back")
+		eq(lb[1].place, "Gadgetzan", "malformed legs #" .. i .. " keeps Gadgetzan")
+	end
+
+	-- Alliance onlyTownOn on Silverpine Forest (1421) returns none when world positions unavailable
+	w:advance(11)
+	r.player.faction = "Alliance"
+	local origGetWorld = r.env.C_Map.GetWorldPosFromMapPos
+	r.env.C_Map.GetWorldPosFromMapPos = function() return nil end
+	installFakePolestar(r, {
+		target = { map = 1411, x = 0.508, y = 0.138, kind = "zeppelin", next = {} },
+		getRoute = function() return { { to = { map = 1421, x = 0.25, y = 0.12 } } }, 1 end,
+	})
+	eq(#r.W.Heading.Targets(), 0, "Alliance onlyTownOn on Silverpine returns empty")
+	r.env.C_Map.GetWorldPosFromMapPos = origGetWorld
+
 	T.clean(w)
 end)
