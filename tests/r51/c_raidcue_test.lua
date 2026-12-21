@@ -59,7 +59,8 @@ for _, nq in ipairs({ 0, 1, 2, 3, 4, 5, 6 }) do
 					end
 				end
 			end
-			if nq >= 3 then T.ok(seen > 0, "control: the cue showed at some scroll position (" .. nq .. " raiders)") end
+			-- (2.9.5) with the slimmer big button three raiders fit without scrolling: no cue is needed before four
+			if nq >= 4 then T.ok(seen > 0, "control: the cue showed at some scroll position (" .. nq .. " raiders)") end
 			T.clean(w)
 		end)
 	end

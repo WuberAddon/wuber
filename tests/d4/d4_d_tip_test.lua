@@ -383,7 +383,9 @@ test("d4 d: the tips built by hand (minimap button, big button) are the same car
 	eq(Th.TipOwner(), big, "its owner is the big button")
 	ok(#tostring(card.title:GetText()) > 0, "it has a title")
 	ok(card.lines[1]:IsShown() and card.lines[2]:IsShown(), "and at least two lines")
-	ok(tostring(card.lines[2]:GetText()):find("Shift-drag moves it when it floats.", 1, true), "the key line's words are as they were")
+	local keyLine = false -- (2.9.5: the button's full words come first, so its line number is not fixed)
+	for _, fs in ipairs(card.lines) do if fs:IsShown() and tostring(fs:GetText()):find("Shift-drag moves it when it floats.", 1, true) then keyLine = true end end
+	ok(keyLine, "the key line's words are as they were")
 	ok(card:GetParent() == env.UIParent and not card:IsProtected(), "the card is not a secure frame and not the button's child")
 	S[big].scripts.OnLeave(big)
 	ok(not H.visible(card), "hidden on leave")

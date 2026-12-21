@@ -49,12 +49,19 @@ local skinButton, skin -- (the look, below)
 -- its size (the slot's docked, WIDTH floating) and its anchors only when it is placed, which is
 -- after the first paint at login and after the words change on docking, so a new place fits them
 -- again (cheap: two labels, only when the place really changed).
-local layoutWords
+local SLIM_H = 84
+local function isSlim(b)
+	if state.dockedNow then return true end
+	local h = b and num(b:GetHeight())
+	return h ~= nil and h <= SLIM_H
+end
+
+local fitTitle, layoutWords
 local function refit(b)
 	local T = W.Theme
 	if not (T and T.Fit) then return end
-	if b.title then pcall(T.Fit, b.title) end
 	if b.sub then pcall(T.Fit, b.sub) end
+	if b.title then pcall(fitTitle, b) end
 	pcall(layoutWords, b)
 end
 
@@ -65,19 +72,40 @@ end
 local function subLines(b, px)
 	local T, s = W.Theme, b.sub
 	local text = (s.wuberText or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+	if text == "" then return 0 end
 	local l, r = num(s:GetLeft()), num(s:GetRight())
 	local room = (l and r and r > l) and (r - l) or ((num(b:GetWidth()) or WIDTH) - 36)
 	local margin = (T.FIT and tonumber(T.FIT.margin)) or 1.08
 	local n, cur = 1, ""
 	for word in text:gmatch("%S+") do
 		local try = cur == "" and word or (cur .. " " .. word)
-		if cur ~= "" and T.MeasureText(try, px, s.wuberWeight) * margin > room then n, cur = n + 1, word else cur = try end
+		local w = T.MeasureText(try, px, s.wuberWeight) * margin
+		if cur ~= "" and w > room then
+			n, cur = n + 1, word
+			local ww = T.MeasureText(word, px, s.wuberWeight) * margin
+			if room > 0 and ww > room then n = n + math.ceil(ww / room) - 1 end
+		elseif cur == "" and room > 0 and w > room then
+			n = n + math.ceil(w / room) - 1
+			cur = word
+		else
+			cur = try
+		end
 	end
 	return n
 end
+
+-- Step a title down the theme scale (never below body) without overwriting its wuberBase.
+local function stepTitleTo(t, T, px)
+	if not (T and T.SetFont and T.SIZE and t) then return end
+	local wasBase = t.wuberBase
+	pcall(T.SetFont, t, px, t.wuberWeight)
+	t.wuberBase = wasBase
+end
+
 layoutWords = function(b)
 	local T, t, s = W.Theme, b.title, b.sub
 	if not (T and T.DrawnSize and T.Spacing and T.MeasureText and T.Lines and t and s) then return end
+	local slim = isSlim(b)
 	-- in a fight the words stay where they are; a sub laid in the two-line place gets two lines (the "in combat" in
 	-- front can make a third, which would run into the accent): it shrinks a little instead
 	local fight = type(InCombatLockdown) == "function" and InCombatLockdown()
@@ -89,19 +117,62 @@ layoutWords = function(b)
 	if fight then return end
 	local tpx, spx = t.wuberPx or t.wuberBase, s.wuberPx or s.wuberBase
 	local ty, sy = 2, -6
-	local sl = subLines(b, spx)
-	if sl >= 3 then
+	if slim then
 		local h = num(b:GetHeight()) or HEIGHT
-		-- (a title allowed two lines keeps word wrap on: the game may wrap it where the estimate saw one line)
+		local usable = h - 3 -- above the 3px bottom accent bar
+		local numLines = tonumber(T.Try and T.Try(s, "GetNumLines")) or 1
+		local hasSub = (s.wuberText or "") ~= ""
+		local sl = hasSub and math.min(3, math.max(1, math.max(subLines(b, spx), numLines))) or 0
 		local tl = (t.wuberWrapped or (t.wuberLines or 1) >= 2) and 2 or 1
+		-- On a slim button, a 2-line title + 3-line sub exceeds 69px: collapse title to 1 line when sub needs 3 lines.
+		if tl >= 2 and sl >= 3 then
+			t.wuberLines = nil
+			t.wuberWrapped = false
+			pcall(t.SetWordWrap, t, false)
+			tl = 1
+		end
+		-- Under a 2-line title on a slim button, reserve room for 2 sub lines so a borderline real wrap stays above the bar.
+		if tl >= 2 and hasSub and sl < 2 then sl = 2 end
 		local th = tl * T.DrawnSize(tpx) + (tl - 1) * T.Spacing(tpx)
-		local total = th + 8 + sl * T.DrawnSize(spx) + (sl - 1) * T.Spacing(spx)
-		local top = math.min(h / 2 - 4, total / 2 + 1.5) -- (1.5 up: the accent takes the bottom 3)
+		local sh = hasSub and (sl * T.DrawnSize(spx) + (sl - 1) * T.Spacing(spx)) or 0
+		local gap = hasSub and 4 or 0
+		local total = th + gap + sh
+		if hasSub and total > usable - 2 then gap, total = 2, th + 2 + sh end
+		-- Never shrink below body (14): if a display/title/heading line + sub exceeds the slim height, step the title down.
+		if hasSub and total > usable and tl == 1 and T.SCALE and T.SIZE then
+			local bodyPx = T.SIZE.body or 14
+			for i = #T.SCALE, 1, -1 do
+				local cand = T.SCALE[i]
+				if cand < tpx and cand >= bodyPx then
+					local cth = T.DrawnSize(cand)
+					local ctot = cth + gap + sh
+					if ctot <= usable or cand == bodyPx then
+						stepTitleTo(t, T, cand)
+						tpx, th, total = cand, cth, ctot
+						if ctot <= usable then break end
+					end
+				end
+			end
+		end
+		-- Centre inside the slim button above the 3px bottom accent bar (center is +1.5 from LEFT).
+		local top = math.min(h / 2, math.max(-h / 2 + 3 + total, total / 2 + 1.5))
 		ty = math.floor(top - th + 0.5)
-		sy = ty - 8
+		sy = ty - gap
+	else
+		local sl = subLines(b, spx)
+		if sl >= 3 then
+			local h = num(b:GetHeight()) or HEIGHT
+			-- (a title allowed two lines keeps word wrap on: the game may wrap it where the estimate saw one line)
+			local tl = (t.wuberWrapped or (t.wuberLines or 1) >= 2) and 2 or 1
+			local th = tl * T.DrawnSize(tpx) + (tl - 1) * T.Spacing(tpx)
+			local total = th + 8 + sl * T.DrawnSize(spx) + (sl - 1) * T.Spacing(spx)
+			local top = math.min(h / 2 - 4, total / 2 + 1.5) -- (1.5 up: the accent takes the bottom 3)
+			ty = math.floor(top - th + 0.5)
+			sy = ty - 8
+		end
 	end
-	if b.wordsAt == ty then return end
-	b.wordsAt = ty
+	if b.wordsAt == ty and b.wordsSubAt == sy then return end
+	b.wordsAt, b.wordsSubAt = ty, sy
 	t:ClearAllPoints()
 	t:SetPoint("BOTTOMLEFT", b, "LEFT", 20, ty)
 	t:SetPoint("BOTTOMRIGHT", b, "RIGHT", -16, ty)
@@ -113,8 +184,9 @@ end
 -- (round 33, HUNT-117) A title that is still too wide at the smallest size (three jobs owed: "Thank Elm,
 -- Wuber tip for Birch, Remove Elm") wraps onto a second line at that size, growing upward from its
 -- bottom anchor (the subtitle sits under it), instead of losing its last job to "...". A title that
--- fits keeps its single big line.
-local function fitTitle(b)
+-- fits keeps its single big line. On a slim docked button (height <= 84), heading titles and titles
+-- over a 3-line subtitle stay on one line so nothing overflows the button.
+fitTitle = function(b)
 	local T, t = W.Theme, b.title
 	if not (T and T.Fit and T.MeasureText and T.SetFont and t and t.wuberBase) then return end
 	local min = t.wuberMin or T.SIZE.body
@@ -131,6 +203,7 @@ local function fitTitle(b)
 			pcall(T.SetFont, t, min, t.wuberWeight)
 		else
 			t.wuberLines = nil
+			t.wuberWrapped = false
 			-- (2.6.0) one line: no word wrap left on from a two-line title before, or the game wraps a title our
 			-- estimate fits (and IsTruncated never says it is too wide), above the lifted words (layoutWords)
 			pcall(t.SetWordWrap, t, false)
@@ -139,6 +212,17 @@ local function fitTitle(b)
 		pcall(T.Fit, t)
 	end
 	wrapFor(false)
+	if isSlim(b) then
+		-- Heading titles (e.g. "Paused: crew not complete") must stay on one line (pause_title_screens contract).
+		if b.plan and b.plan.titleSize == "heading" then return end
+		-- A 2-line title only fits cleanly inside 72px when the subtitle takes 2 lines or fewer.
+		local s = b.sub
+		if s and (s.wuberText or "") ~= "" then
+			local spx = s.wuberPx or s.wuberBase or T.SIZE.body
+			local sl = math.max(subLines(b, spx), tonumber(T.Try and T.Try(s, "GetNumLines")) or 1)
+			if sl >= 3 then return end
+		end
+	end
 	local tooWide = t.wuberPx and t.wuberPx <= min and pcall(t.IsTruncated, t) and t:IsTruncated() == true
 	if not tooWide and room then
 		tooWide = T.MeasureText(text, min, t.wuberWeight) > room
@@ -816,6 +900,8 @@ function B.Place(fromTick)
 		if words ~= b.words then
 			b.words = words
 			b.sub:SetText(words)
+			pcall(fitTitle, b)
+			pcall(layoutWords, b)
 		end
 	end
 	skin(b, state.dockedNow)
@@ -981,13 +1067,13 @@ local function paint(b, plan, combat)
 			pcall(T.SetFont, b.title, sizeName, "bold")
 		end
 	end
-	fitTitle(b)
 	-- (round 9) docked in the Drive tab: the words for there (never "in Wuber's Drive tab")
 	local sub = subWords(plan) or ""
 	b.words = sub
 	-- (a line with a reason after it, DR.PortalWhy: three lines at caption size where the words are too long at body size)
 	if T and T.SIZE then b.sub.wuberMin = T.SIZE[plan.subMin] or T.SIZE.body end
 	b.sub:SetText(((combat and not plan.paused) and ("|cffff8080" .. W.L["in combat"] .. "|r  ") or "") .. sub)
+	fitTitle(b)
 	layoutWords(b)
 	local pulse = (plan.type ~= nil) or plan.color == "alert" or plan.lead ~= nil
 	if T and T.ReduceMotion and T.ReduceMotion() then pulse = false end -- (#305) Reduce motion: the accent stays lit, it does not breathe
@@ -1168,6 +1254,10 @@ local function tooltip(self)
 	if not (type(Th) == "table" and type(Th.TipShow) == "function") then return end
 	local plan = self.plan or {}
 	local lines = {}
+	local fullSub = subWords(plan) or plan.sub
+	if type(fullSub) == "string" and fullSub ~= "" then
+		lines[#lines + 1] = { fullSub, "white" }
+	end
 	if plan.say then
 		lines[#lines + 1] = { W.Lf("A click %s.", plan.say), "white" }
 	elseif plan.type == "click" then
@@ -1184,7 +1274,7 @@ local function tooltip(self)
 		lines[#lines + 1] = " "
 		lines[#lines + 1] = shown
 	end
-	Th.TipShow(self, plan.title ~= "" and plan.title or W.L["Wuber driving"], lines, "ANCHOR_TOPLEFT")
+	Th.TipShow(self, (type(plan.title) == "string" and plan.title ~= "") and plan.title or W.L["Wuber driving"], lines, "ANCHOR_TOPLEFT")
 end
 
 -- (design round 3) sizes are T.SIZE names; without the theme the file font needs a number

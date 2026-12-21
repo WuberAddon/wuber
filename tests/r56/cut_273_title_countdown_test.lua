@@ -40,7 +40,9 @@ test("05b: shift card counts down to the next title for 0, 49, 50 and hides at t
 	s.update()
 	ok(s.rank:IsShown(), "count 0 shows countdown")
 	eq(plain(s.rank.wuberText), "10 more verified summons to Cabbie", "count 0 text")
-	ok(s.frame.sheetH > topH, "sheet grows by one line when countdown shows")
+	-- (2.9.5) with the slimmer big button the sheet is already taller, to cover the Drive row: it only has to hold the line
+	ok(s.frame.sheetH > topH or topH > 352, "the sheet grows by one line, or was already tall enough: " .. tostring(topH) .. " to " .. tostring(s.frame.sheetH))
+	ok(s.frame.sheetH >= topH, "and never shrinks")
 	ok(s.rank:GetTop() <= s.tiles[3]:GetBottom() - 2, "countdown sits under the tiles")
 	ok(s.rank:GetBottom() >= s.done:GetTop() + 2, "countdown clears the Nice pill")
 
