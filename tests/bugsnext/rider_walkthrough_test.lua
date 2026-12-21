@@ -482,6 +482,16 @@ test("rider walkthrough: second booking from Next stop card while Sorry is up sh
 	r:clickOn(card.summon, "LeftButton")
 	w:advance(0.2)
 
+	eq(r.W.UI.IsShown(), true, "Summon me opens Wuber window")
+	eq(r.W.UI.state.screen, "confirm", "Summon me opens normal booking screen")
+	eq(r.W.UI.state.placeName, "Gadgetzan", "booking screen targets Gadgetzan")
+	eq(r.W.Booking.State().active, false, "Summon me does not auto-book")
+
+	local reqBtn = r.env.WuberRequestButton
+	ok(reqBtn and T.H.visible(reqBtn), "real WuberRequestButton is visible on booking screen")
+	r:clickOn(reqBtn, "LeftButton")
+	w:advance(0.2)
+
 	local bs2 = r.W.Booking.State()
 	ok(bs2 and bs2.active and bs2.place == "Gadgetzan", "second booking to Gadgetzan is active")
 
