@@ -444,13 +444,16 @@ function W.VerAtLeast(ver, min)
 	local hit = verCache[ck]
 	if hit ~= nil then return hit end
 	local cv = ver:match("^(%d+[%d%.]*)%-%a[%w%.]*$") or ver
+	local cm = min:match("^(%d+[%d%.]*)%-%a[%w%.]*$") or min
 	local res = true
-	if not cv:match("^%d+[%d%.]*$") then
+	if not cv:match("^%d+[%d%.]*$") or not cm:match("^%d+[%d%.]*$")
+		or cv:find("..", 1, true) or cm:find("..", 1, true)
+		or cv:sub(-1) == "." or cm:sub(-1) == "." then
 		res = false
 	else
 		local a, b = {}, {}
 		for n in cv:gmatch("%d+") do a[#a + 1] = tonumber(n) end
-		for n in min:gmatch("%d+") do b[#b + 1] = tonumber(n) end
+		for n in cm:gmatch("%d+") do b[#b + 1] = tonumber(n) end
 		for i = 1, math.max(#a, #b) do
 			local x, y = a[i] or 0, b[i] or 0
 			if x ~= y then res = x > y break end

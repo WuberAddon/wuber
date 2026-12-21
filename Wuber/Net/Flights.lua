@@ -58,18 +58,13 @@ local fly = { sent = {}, lastTo = {}, count = {}, sentTo = {}, heardFrom = {}, w
 	out = 0, heard = 0, prunedAt = 0 }
 W.FlyNet = fly -- read by the tests
 
-local function verNum(v)
-	local a, b, c = tostring(v or ""):match("^(%d+)%.(%d+)%.?(%d*)")
-	if not a then return 0 end
-	return tonumber(a) * 10000 + tonumber(b) * 100 + (tonumber(c) or 0)
-end
-local FLY_VER = verNum("2.2.1")
+local FLY_VER = "2.2.1"
 
 -- Whether a peer speaks F: it sent us one, or beacons 2.2.1 or later.
 local function capable(key)
 	if fly.capable[key] then return true end
 	local d = W.drivers[key] or W.hiddenDrivers[key]
-	return d ~= nil and verNum(d.ver) >= FLY_VER
+	return d ~= nil and d.ver ~= nil and W.VerAtLeast(d.ver, FLY_VER)
 end
 CX.flyCapable = capable
 
