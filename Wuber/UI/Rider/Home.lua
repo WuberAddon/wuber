@@ -627,7 +627,7 @@ local function buildEmpty(parent)
 	f.subHit:Hide()
 	f.seenBlock = type(ListBarMod.BuildSeenBlock) == "function" and ListBarMod.BuildSeenBlock(f, toggleWatch, bellTip) or nil
 	-- (2.6.3 10c) one main button on the empty list: "Tell me when a driver opens" (reused as dark pill above bounty card)
-	f.watch = T.Pill(f, W.L["Tell me when a driver opens"], "primary", INNER, T.MAIN.h)
+	f.watch = T.Pill(f, W.L["Tell me when a driver opens"], "primary", INNER, 46)
 	f.watch:SetPoint("TOP", f.sub, "BOTTOM", 0, -12)
 	T.Box(f.watch.label, f.watch, { min = INNER, pad = 28, lines = 2 })
 	f.watch.icon = T.Icon(f.watch, "bell", 16, "glow", "OVERLAY"); f.watch.icon:SetPoint("LEFT", f.watch, "LEFT", 18, 0); f.watch.icon:Hide()
@@ -638,7 +638,7 @@ local function buildEmpty(parent)
 	end
 	function f.watch.SetMode(self, mainMode)
 		self.mainMode = mainMode == true
-		self:SetStyle(self.mainMode and "primary" or "dark"); self:SetHeight(self.mainMode and T.MAIN.h or 36); setShown(self.icon, not self.mainMode)
+		self:SetStyle(self.mainMode and "primary" or "dark"); self:SetHeight(self.mainMode and 46 or 36); setShown(self.icon, not self.mainMode)
 		self.label:ClearAllPoints()
 		if self.mainMode then self.label:SetPoint("LEFT", self, "LEFT", 14, 0); self.label:SetPoint("RIGHT", self, "RIGHT", -14, 0)
 		else self.label:SetPoint("LEFT", self.icon, "RIGHT", 8, 0); self.label:SetPoint("RIGHT", self, "RIGHT", -16, 0) end
@@ -1380,7 +1380,7 @@ local function buildHome(body)
 	local function restoreChrome(all)
 		local wasFocus = s.listFocusOn == true
 		s.listFocusOn = false
-		if s.chromeMode == "normal" and not wasFocus then return end
+		if not wasFocus then s.chromeMode = "normal"; return end
 		s.chromeMode = "normal"
 		if not s.wide then
 			setShown(s.map, true)
@@ -1536,8 +1536,8 @@ local function buildHome(body)
 		if showMore then rightW = rightW + (rightW > 0 and 6 or 0) + toggleW end
 		if showCount then rightW = rightW + (rightW > 0 and 8 or 0) + countW end
 		s.header:SetWidth(math.max(96, INNER - rightW - (listFocus and 4 or 8)))
-		T.FitOrWrap(s.header)
 		if listFocus then
+			T.FitOrWrap(s.header)
 			s.chips:Hide()
 		else
 			UI.FillPlaceChips(s, all)

@@ -1619,7 +1619,7 @@ local function buildFound(body)
 			return
 		end
 		local h = N(f:GetHeight()) or 0
-		local room = h - (T.MAIN.foot + T.MAIN.h + 8 + (N(s.cancel:GetHeight()) or 40)) - HEAD_H -- N of the link's top
+		local room = h - (math.max(12, T.MAIN.foot) + math.max(46, T.MAIN.h) + 8 + (N(s.cancel:GetHeight()) or 40)) - HEAD_H -- N of the link's top
 		local fit = h > 0 and math.floor(room - PORTAL.foot - stackBottom() + PORTAL.base) or PORTAL.first
 		local size = math.min(PORTAL.max, math.max(PORTAL.base, fit))
 		if size ~= s.portalPx then
