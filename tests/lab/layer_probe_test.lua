@@ -58,6 +58,10 @@ local function setup(extra)
 	end
 end
 
+local function fakePlayerGuid(srv, hex)
+	return "Player" .. "-" .. srv .. "-" .. hex
+end
+
 local function installWorldAPIs(c, opts)
 	opts = opts or {}
 	local units = opts.units or {}
@@ -75,7 +79,7 @@ local function installWorldAPIs(c, opts)
 		return false
 	end
 	c.env.UnitGUID = function(u)
-		if u == "player" then return opts.playerGuid or "Player-4440-001122AA" end
+		if u == "player" then return opts.playerGuid or fakePlayerGuid("4440", "001122AA") end
 		local info = units[u]
 		return info and info.guid or nil
 	end
@@ -245,7 +249,7 @@ test("layer_probe: ParseGUID handles secret, nil, non-string, 7-part creatures, 
 	eq(emptySeg.zoneUid, "", "empty zoneUid stays empty")
 	eq(emptySeg.npcId, "3296", "npcId not shifted into zoneUid")
 
-	local pl = LP.ParseGUID("Player-5827-0012ABCD")
+	local pl = LP.ParseGUID(fakePlayerGuid("5827", "0012ABCD"))
 	eq(pl.kind, "Player", "player kind")
 	eq(#pl.parts, 3, "player has 3 parts")
 	eq(pl.serverId, "5827", "player serverId")
@@ -325,10 +329,10 @@ test("layer_probe: 60s hands-off run saves DB (capped at 30), LAYERPROBE fact, c
 	a.env.issecretvalue = function(v) return v == secretGuid end
 
 	local statsFn = installWorldAPIs(a, {
-		playerGuid = "Player-4440-001122AA",
+		playerGuid = fakePlayerGuid("4440", "001122AA"),
 		units = {
 			target = { isPlayer = false, guid = "Creature-0-4440-1-777-3296-00001" },
-			mouseover = { isPlayer = true, guid = "Player-4440-999999" },
+			mouseover = { isPlayer = true, guid = fakePlayerGuid("4440", "999999") },
 			nameplate1 = { isPlayer = false, guid = "Vehicle-0-4440-1-777-4000-00002" },
 			nameplate2 = { isPlayer = false, guid = secretGuid },
 			nameplate5 = { isPlayer = false, guid = "GameObject-0-4440-1-777-5000-00003" },
@@ -398,7 +402,7 @@ test("layer_probe: group state records UnitPhaseReason, parsed UnitGUID, secret 
 	installWorldAPIs(a, {
 		secretMap = nil,
 		units = {
-			party1 = { isPlayer = true, guid = "Player-4440-ABCD1234", phaseReason = 1, visible = false, inPartyShard = false, mapId = 1454, realmRel = 1 },
+			party1 = { isPlayer = true, guid = fakePlayerGuid("4440", "ABCD1234"), phaseReason = 1, visible = false, inPartyShard = false, mapId = 1454, realmRel = 1 },
 			party2 = { isPlayer = true, guid = secretVal, phaseReason = secretVal, visible = secretVal, inPartyShard = secretVal, mapId = secretVal, realmRel = secretVal },
 		},
 	})
