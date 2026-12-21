@@ -1113,5 +1113,6 @@ return {
 		evidence = "docs",
 		source = "Blizzard_APIDocumentationGenerated/RestrictedActionsDocumentation.lua (IsAddOnRestrictionActive) and RestrictedActionsConstantsDocumentation.lua (Enum.AddOnRestrictionType: PvPMatch = an active PvP match); a player's battleground report 20 Dec 2026",
 		build = nil,
+		offline = "tests/quiet/bg_blocked_test.lua: W.Restricted asks C_RestrictedActions in battlegrounds, arenas, dungeons, boss fights, and open world",
 	},
 }
