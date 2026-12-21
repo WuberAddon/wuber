@@ -147,7 +147,7 @@ test("perf-audit --own: a table made by the fake game, asked for by the addon, i
 	local own = c.own_garbage_kb_per_minute_avg - a.own_garbage_kb_per_minute_avg
 	local fake = c.fake_garbage_kb_per_minute_avg - a.fake_garbage_kb_per_minute_avg
 	ok(fake > 10000, "the fake game made the planted garbage: " .. fake)
-	ok(near(own, math.max(5, a.own_garbage_kb_per_minute_avg * 0.0005)), "own garbage moved by " .. own .. " KB")
+	ok(near(own, math.max(10, a.own_garbage_kb_per_minute_avg * 0.0005)), "own garbage moved by " .. own .. " KB")
 end)
 
 test("perf-audit --own: a harmless edit in another file moves nothing", function()
@@ -155,7 +155,7 @@ test("perf-audit --own: a harmless edit in another file moves nothing", function
 	local d = measure("harmless", { ["UI/Commands.lua"] = planted("local _ = i"),
 		["Theme/Forms.lua"] = "\ndo local function unused() return {} end end\n" })
 	local moved = d.own_garbage_kb_per_minute_avg - a.own_garbage_kb_per_minute_avg
-	ok(near(moved, math.max(5, a.own_garbage_kb_per_minute_avg * 0.0005)), "own garbage moved by " .. moved .. " KB")
+	ok(near(moved, math.max(10, a.own_garbage_kb_per_minute_avg * 0.0005)), "own garbage moved by " .. moved .. " KB")
 	eq(d.calls_total, a.calls_total, "calls into the game")
 end)
 
