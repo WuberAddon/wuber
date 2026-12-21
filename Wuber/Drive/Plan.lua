@@ -266,13 +266,20 @@ local function castStep(plan, add, whisperOf, mode)
 	if plan.dry or not mayCast then return end
 	local unit = units()[up.key]
 	if not unit then return end
-	local cast, sim = summonLines("/target [@" .. unit .. "]", up.name)
-	local summon, greets
+	local cast, sim, faked = summonLines("/target [@" .. unit .. "]", up.name)
+	local callout = (not faked or hook("groupChat") == true) and call("SummonCalloutLine", up.name) or nil
+	local function withCast(extra)
+		local l = {}
+		for i = 1, #extra do l[#l + 1] = extra[i] end
+		for i = 1, #cast do l[#l + 1] = cast[i] end
+		return l
+	end
+	local summon, greets, calledOut
 	if mode == "macro" and owesGreet(up) then
 		local greet = whisperOf(up, "greet")
-		local all = { greet }
-		for i = 1, #cast do all[#all + 1] = cast[i] end
-		if add(all) then
+		if callout and add(withCast({ greet, callout })) then
+			summon, greets, calledOut = up, true, true
+		elseif add(withCast({ greet })) then
 			summon, greets = up, true
 		elseif plan.lines == 0 and add({ greet }) then
 			-- too long for one macro: the greeting now, the cast on the next click
@@ -281,14 +288,18 @@ local function castStep(plan, add, whisperOf, mode)
 			says[#says + 1] = W.Lf("whispers %s the greeting (the summon is the next click)", short(up.name))
 		end
 		-- otherwise this click is full: the summon, with its greeting, is the next one
+	elseif callout and add(withCast({ callout })) then
+		summon, calledOut = up, true
+		if mode == "box" and owesGreet(up) and not plan.box then plan.box = { c = up, kind = "greet" } end
 	elseif add(cast) then
 		summon = up
 		if mode == "box" and owesGreet(up) and not plan.box then plan.box = { c = up, kind = "greet" } end
 	end
 	if summon then
 		if greets then marks[#marks + 1] = { kind = "greet", c = up } end
+		if calledOut then marks[#marks + 1] = { kind = "callout", c = up } end
 		marks[#marks + 1] = { kind = "cast", c = up, sim = sim or nil }
-		plan.summon, plan.greets = summon, greets
+		plan.summon, plan.greets, plan.callout = summon, greets, calledOut
 		-- (round 13, I8: the spell's name only in the /cast line)
 			if greets then says[#says + 1] = W.Lf("whispers %s the greeting, targets %s and casts the summon", short(up.name), short(up.name))
 			else says[#says + 1] = W.Lf("targets %s and casts the summon", short(up.name)) end
@@ -424,9 +435,16 @@ local function raidPlan(plan, add, whisperOf)
 			local k = W.Key(row.name)
 			local cast, sim, faked = summonLines("/target " .. row.name, row.name)
 			local sum = o.raidsum ~= false and ("/w " .. W.Tell(row.name) .. " " .. DR.Text("raidsum", { name = row.name, caster = W.myKey })) or nil
-			local click = o.raidclick ~= false and (groupSlash() .. DR.Text("raidclick", { name = row.name })) or nil
-			-- a pretend cast: no raid line unless everyone in the group runs the test mode too
-			if faked and hook("groupChat") ~= true then click = nil end
+			local useCallout = call("Opt", "summonCallout") == true
+			local click, isCallout
+			if useCallout then
+				click = (not faked or hook("groupChat") == true) and call("SummonCalloutLine", row.name) or nil
+				isCallout = click ~= nil
+			else
+				click = o.raidclick ~= false and (groupSlash() .. DR.Text("raidclick", { name = row.name })) or nil
+				-- a pretend cast: no raid line unless everyone in the group runs the test mode too
+				if faked and hook("groupChat") ~= true then click = nil end
+			end
 			local function with(...)
 				local l = {}
 				for _, x in ipairs({ ... }) do if x then l[#l + 1] = x end end
@@ -436,10 +454,12 @@ local function raidPlan(plan, add, whisperOf)
 			local told = sum and add(with(sum, click))
 			local clicked = told and click ~= nil
 			if not told then clicked = click ~= nil and add(with(click)) end
+			if not told and not clicked and sum then told = add(with(sum)) end
 			if told or clicked or add(cast) then
 				if told then marks[#marks + 1] = { kind = "raidsum", c = { name = row.name, key = k, caster = W.myKey } } end
+				if clicked and isCallout then marks[#marks + 1] = { kind = "callout", c = row } end
 				marks[#marks + 1] = { kind = "cast", c = row, sim = sim or nil }
-				plan.summon, plan.clickLine = row, clicked
+				plan.summon, plan.clickLine, plan.callout = row, clicked, (clicked and isCallout) or nil
 				if told and clicked then says[#says + 1] = W.Lf("whispers %s the summon is coming, asks the raid to click, targets %s and casts the summon", short(row.name), short(row.name))
 					elseif told then says[#says + 1] = W.Lf("whispers %s the summon is coming, targets %s and casts the summon", short(row.name), short(row.name))
 					elseif clicked then says[#says + 1] = W.Lf("asks the raid to click, targets %s and casts the summon", short(row.name))

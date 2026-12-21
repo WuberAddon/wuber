@@ -2801,4 +2801,158 @@ do
 				tostring(r.buyerWait), tostring(r.buyerAt), tostring(r.buyerNoScroll),
 				tostring(r.mageWait), tostring(r.mageWaitNoScroll), tostring(r.mageAt), tostring(r.mageAtNoScroll))
 		end })
+
+	-- Auto check: Summon callout setting default (OFF), Settings toggle row, and read-only helper gating.
+	-- Local read-only check only: sends nothing, clicks nothing, changes no saved settings.
+	screen({ id = "a_summon_callout", side = "driver",
+		title = "Summon callout in group chat: OFF by default, Settings toggle row present, and helper gating",
+		need = function(W)
+			return type(W) == "table" and type(W.Drive) == "table"
+				and type(W.Drive.Opt) == "function" and type(W.Drive.SummonCalloutLine) == "function"
+		end,
+		run = function(W, view)
+			local r = runOf("settings_driving")(W, view)
+			if r ~= true then return r end
+			local DR = W.Drive
+			local out = {}
+			local function rec(name, ok, detail)
+				out[#out + 1] = result(name, ok and "pass" or "look", detail)
+			end
+			local defVal = DR.OPT_LATE and DR.OPT_LATE.summonCallout
+			rec("summon callout default OFF", defVal == false,
+				"DR.OPT_LATE.summonCallout = " .. tostring(defVal))
+			local curOff = DR.SummonCalloutLine("Sample Rider", false, true)
+			local optIsOff = DR.Opt("summonCallout") == false
+			rec("summon callout off when disabled", (not optIsOff) or curOff == nil,
+				"Opt=" .. tostring(DR.Opt("summonCallout")) .. ", line=" .. tostring(curOff))
+			local st = type(W.UI) == "table" and W.UI.settings
+			local ctl = st and type(st.controls) == "table" and st.controls["drive.summonCallout"]
+			rec("summon callout settings row", ctl ~= nil,
+				ctl and "Settings > Driving switch drive.summonCallout present" or "missing drive.summonCallout switch")
+			local sample = DR.SummonCalloutLine("Sample Rider", true, true)
+			local gInst, gGroup = rawget(_G, "IsInInstance"), rawget(_G, "IsInGroup")
+			local inInst = false
+			if type(gInst) == "function" then
+				local okI, inside, kind = pcall(gInst)
+				if okI then
+					local k = str(kind)
+					inInst = (L.plain and L.plain(inside) == true) or (k ~= nil and k ~= "" and k ~= "none")
+				end
+			end
+			local inGroup = false
+			local inInstGroup = false
+			if type(gGroup) == "function" then
+				local okG, g = pcall(gGroup)
+				inGroup = okG and (L.plain and L.plain(g) == true) or false
+				local instCat = num(rawget(_G, "LE_PARTY_CATEGORY_INSTANCE"))
+				local cat = instCat or 2
+				local okIG, ig = pcall(gGroup, cat)
+				if okIG and (L.plain and L.plain(ig) == true) then
+					if instCat then
+						inInstGroup = true
+					else
+						local okC, other = pcall(gGroup, -1)
+						if not (okC and L.plain and L.plain(other) == true) then inInstGroup = true end
+					end
+				end
+			end
+			local expectNil = (not inGroup) or inInst or inInstGroup
+			local helperOk
+			if expectNil then
+				helperOk = sample == nil
+			else
+				helperOk = type(sample) == "string" and (sample:find("^/ra ") ~= nil or sample:find("^/p ") ~= nil)
+			end
+			rec("summon callout helper", helperOk,
+				"inGroup=" .. tostring(inGroup) .. ", inInst=" .. tostring(inInst) .. ", inInstGroup=" .. tostring(inInstGroup) .. ", line=" .. tostring(sample))
+			data().summonCallout = out
+			return true
+		end,
+		verify = function()
+			return data().summonCallout or { result("summon callout", "skip", "did not run") }
+		end })
+
+	-- Auto check: Summon raid marker setting default (OFF), Settings toggle row, and read-only permission/env gating.
+	-- Local read-only check only: sets no raid targets, changes no saved settings.
+	screen({ id = "a_summon_marker", side = "driver",
+		title = "Summon raid marker: OFF by default, Settings toggle row present, and party/raid read-only probe",
+		need = function(W)
+			return type(W) == "table" and type(W.Drive) == "table"
+				and type(W.Drive.Opt) == "function" and type(W.Drive.CanMarkSummon) == "function"
+				and type(W.Drive.SummonMarkerOf) == "function"
+		end,
+		run = function(W, view)
+			local r = runOf("settings_driving")(W, view)
+			if r ~= true then return r end
+			local DR = W.Drive
+			local out = {}
+			local function rec(name, ok, detail)
+				out[#out + 1] = result(name, ok and "pass" or "look", detail)
+			end
+			local defVal = DR.OPT_LATE and DR.OPT_LATE.summonMarker
+			rec("summon marker default OFF", defVal == false,
+				"DR.OPT_LATE.summonMarker = " .. tostring(defVal))
+			local optIsOff = DR.Opt("summonMarker") == false
+			local canWithOpt = DR.CanMarkSummon(false)
+			local trackedOff = DR.SummonMarkerOf("Sample Rider")
+			rec("summon marker off when disabled", (not optIsOff) or (canWithOpt == false and trackedOff == nil),
+				"Opt=" .. tostring(DR.Opt("summonMarker")) .. ", canMark=" .. tostring(canWithOpt) .. ", tracked=" .. tostring(trackedOff))
+			local st = type(W.UI) == "table" and W.UI.settings
+			local ctl = st and type(st.controls) == "table" and st.controls["drive.summonMarker"]
+			rec("summon marker settings row", ctl ~= nil,
+				ctl and "Settings > Driving switch drive.summonMarker present" or "missing drive.summonMarker switch")
+			local gInst, gGroup, gRaid = rawget(_G, "IsInInstance"), rawget(_G, "IsInGroup"), rawget(_G, "IsInRaid")
+			local gGetMark, gSetMark = rawget(_G, "GetRaidTargetIndex"), rawget(_G, "SetRaidTarget")
+			local inInst = false
+			if type(gInst) == "function" then
+				local okI, inside, kind = pcall(gInst)
+				if okI then
+					local k = str(kind)
+					inInst = (L.plain and L.plain(inside) == true) or (k ~= nil and k ~= "" and k ~= "none")
+				end
+			end
+			local inGroup, inRaid, inInstGroup = false, false, false
+			if type(gRaid) == "function" then
+				local okR, rd = pcall(gRaid)
+				inRaid = okR and (L.plain and L.plain(rd) == true) or false
+			end
+			if type(gGroup) == "function" then
+				local okG, g = pcall(gGroup)
+				inGroup = inRaid or (okG and (L.plain and L.plain(g) == true) or false)
+				local instCat = num(rawget(_G, "LE_PARTY_CATEGORY_INSTANCE"))
+				local cat = instCat or 2
+				local okIG, ig = pcall(gGroup, cat)
+				if okIG and (L.plain and L.plain(ig) == true) then
+					if instCat then
+						inInstGroup = true
+					else
+						local okC, other = pcall(gGroup, -1)
+						if not (okC and L.plain and L.plain(other) == true) then inInstGroup = true end
+					end
+				end
+			end
+			local raidPerm = false
+			if inRaid then
+				for _, fnName in ipairs({ "UnitIsGroupLeader", "UnitIsGroupAssistant", "UnitIsRaidOfficer" }) do
+					local gfn = rawget(_G, fnName)
+					if type(gfn) == "function" then
+						local okP, v = pcall(gfn, "player")
+						if okP and L.plain and L.plain(v) == true then raidPerm = true break end
+					end
+				end
+			end
+			local inCombat = (type(W.InCombat) == "function" and W.InCombat() == true) or false
+			local hasApis = type(gGetMark) == "function" and type(gSetMark) == "function"
+			local canSkipOpt = DR.CanMarkSummon(true)
+			local expectCan = hasApis and (not inCombat) and inGroup and (not inInst) and (not inInstGroup) and ((not inRaid) or raidPerm)
+			rec("summon marker gating", hasApis and canSkipOpt == expectCan,
+				"apis=" .. tostring(hasApis) .. ", canMark=" .. tostring(canSkipOpt) .. ", expect=" .. tostring(expectCan)
+				.. ", inGroup=" .. tostring(inGroup) .. ", inRaid=" .. tostring(inRaid)
+				.. ", raidPerm=" .. tostring(raidPerm) .. ", inInst=" .. tostring(inInst))
+			data().summonMarker = out
+			return true
+		end,
+		verify = function()
+			return data().summonMarker or { result("summon marker", "skip", "did not run") }
+		end })
 end

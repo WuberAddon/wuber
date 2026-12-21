@@ -13,6 +13,7 @@ return {
 	{ file = "Drive/Bell.lua", has = "local function me()", why = "my own name" },
 	{ file = "Drive/Bell.lua", has = "if ok and W.Plain(is) == true then return W.Full(m.name) end", why = "the lead's name goes into the BH/BE net messages" },
 	{ file = "Drive/Careful.lua", has = "local short = (type(W.Short)", why = "the key a sender is remembered by" },
+	{ file = "Drive/Cast.lua", has = "local who = W.Short(name)", why = "an outgoing group chat macro line (sayCallout); when Streaming: hide names is on it returns before calling W.Short" },
 	{ file = "Drive/Chat.lua", has = "function DR.ShortOf(key)", why = "the function itself: whisper words use it; screens use DR.ShortShown" },
 	{ file = "Drive/Chat.lua", has = "local real = DR.ShortOf(key)", why = "DR.ShortShown's own switch-off answer" },
 	{ file = "Drive/Chat.lua", has = "if thanks then return DR.ShortOf(k)", why = "text whispered to the rider" },
