@@ -178,3 +178,124 @@ SCREENS[#SCREENS + 1] = { id = "a_glow_fx", side = "rider", maxWait = 8, auto = 
 		return out
 	end,
 }
+
+-- Next Stop pop-up Auto check: fakes a far step and an open driver, verifies WuberNextStopCard renders
+-- place + price + wait without naming Polestar, checks Daylight repaint, and cleans up every stub and frame.
+do
+	local function stub(saved, tbl, key, val)
+		if type(tbl) ~= "table" then return end
+		saved[#saved + 1] = { tbl, key, tbl[key] }
+		tbl[key] = val
+	end
+
+	local function restore(saved)
+		for i = #saved, 1, -1 do
+			local e = saved[i]
+			e[1][e[2]] = e[3]
+		end
+	end
+
+	SCREENS[#SCREENS + 1] = {
+		id = "a_next_stop",
+		side = "rider",
+		noWin = true,
+		auto = true,
+		title = "Next Stop pop-up with faked far step + open driver (place, price, wait, Daylight repaint, clean restore)",
+		run = function(W)
+			local D = data()
+			local saved = {}
+			D.nextStop = { saved = saved, oldTheme = W.Theme and W.Theme.ThemeId and W.Theme.ThemeId() or nil }
+			local Bd = W.Mod and W.Mod("UI.Bird")
+			if type(Bd) ~= "table" or type(Bd.TryNextStop) ~= "function" then
+				D.nextStop.err = "UI.Bird.TryNextStop missing"
+				return true
+			end
+			local nowT = type(GetTime) == "function" and GetTime() or 0
+			stub(saved, W, "ride", nil)
+			if W.net then stub(saved, W.net, "cantSend", false) end
+			if W.db then stub(saved, W.db, "nextStop", true) end
+			if W.Booking then
+				stub(saved, W.Booking, "ON", true)
+				stub(saved, W.Booking, "State", function() return { active = false } end)
+				stub(saved, W.Booking, "Plan", function(place, cap)
+					return {
+						place = place,
+						maxCopper = cap,
+						count = 1,
+						drivers = { {
+							key = "lab driver",
+							name = "Lab Driver",
+							price = 5000,
+							addr = "Lab Driver",
+							driver = {
+								key = "lab driver",
+								name = "Lab Driver",
+								short = "Lablock",
+								dest = place,
+								price = 5000,
+								avgSummon = 45,
+								state = "open",
+								team = 3,
+								heard = nowT,
+							},
+						} },
+					}
+				end)
+			end
+			if W.Heading then
+				stub(saved, W.Heading, "Best", function()
+					return { source = "polestar", place = "Gadgetzan", handin = false, mark = false, since = nowT }
+				end)
+			end
+			if W.UI and W.UI.state and W.UI.state.win and fn(W.UI.state.win, "Hide") then W.UI.state.win:Hide() end
+			if Bd.Hide then pcall(Bd.Hide) end
+			if Bd.HideNextStop then pcall(Bd.HideNextStop, true) end
+			local shown = Bd.TryNextStop(true)
+			D.nextStop.shown = shown == true
+			D.nextStop.card = Bd.NextStopCard and Bd.NextStopCard() or nil
+			return true
+		end,
+		verify = function(W)
+			local d = data().nextStop or {}
+			local out = {}
+			local Bd = W.Mod and W.Mod("UI.Bird")
+			local c = d.card
+			local function cleanup()
+				if Bd and Bd.HideNextStop then pcall(Bd.HideNextStop, true) end
+				if d.oldTheme and W.Theme and type(W.Theme.SetTheme) == "function" then
+					pcall(W.Theme.SetTheme, d.oldTheme)
+				end
+				if d.saved then restore(d.saved) end
+				data().nextStop = nil
+			end
+			if d.err then
+				cleanup()
+				return { result("next stop pop-up", "look", d.err) }
+			end
+			if not (d.shown and c and c:IsShown()) then
+				cleanup()
+				return { result("next stop pop-up", "look", "WuberNextStopCard did not show for faked far step") }
+			end
+			local txt = (c.text and c.text.wuberText) or (c.text and c.text.GetText and c.text:GetText()) or ""
+			local hasPlace = txt:find("Gadgetzan", 1, true) ~= nil
+			local hasPrice = txt:find("50", 1, true) ~= nil
+			local hasWait = txt:find("45", 1, true) ~= nil
+			local noBrand = txt:find("Polestar", 1, true) == nil
+			local btns = c.summon and c.summon:IsShown() and c.notNow and c.notNow:IsShown()
+			out[#out + 1] = result("next stop text", (hasPlace and hasPrice and hasWait and noBrand) and "pass" or "look",
+				("place=%s price=%s wait=%s noPolestar=%s text=%q"):format(tostring(hasPlace), tostring(hasPrice), tostring(hasWait), tostring(noBrand), tostring(txt)))
+			out[#out + 1] = result("next stop buttons", btns and "pass" or "look",
+				("summon=%s notNow=%s"):format(tostring(c.summon and c.summon:IsShown()), tostring(c.notNow and c.notNow:IsShown())))
+			-- Verify Daylight UI repaint without leaking theme change
+			local dayOk = false
+			if W.Theme and type(W.Theme.SetTheme) == "function" and W.Theme.IsLight then
+				pcall(W.Theme.SetTheme, "daylight")
+				dayOk = W.Theme.IsLight() == true and c:IsShown()
+			end
+			out[#out + 1] = result("next stop Daylight repaint", dayOk and "pass" or "look",
+				("isLight=%s visible=%s"):format(tostring(W.Theme and W.Theme.IsLight and W.Theme.IsLight()), tostring(c:IsShown())))
+			cleanup()
+			return out
+		end,
+	}
+end

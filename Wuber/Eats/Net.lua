@@ -4,7 +4,7 @@
 --   table (EATS). All sending goes through Net.Transport's one throttled outbox (W.SendTo, W.SendChannel): no new path.
 -- API: Eats.EATS, Eats.On, Eats.Send, Eats.SendBeacon, Eats.Encode, Eats.Decode, Eats.EncodeBeacon, Eats.DecodeBeacon,
 --   Eats.SUBS, Eats.EncodeAsk, Eats.DecodeAsk, Eats.SendAsk
--- Internals: EATS, SUBS, READ, WRITE, WHY, STAGES, handlers, int, idOk, rowsIn, rowsOut, fieldsOf, beaconFields,
+-- Internals: EATS, SUBS, OPTIONAL_TAIL, READ, WRITE, WHY, STAGES, handlers, int, idOk, rowsIn, rowsOut, fieldsOf, beaconFields,
 --   dispatch, heardO, heardE
 -- Uses: Eats.Core, Eats.Switch, Eats.Items
 -- Later: Eats.Mage (E), Eats.Order (o a d x), Eats.Handover (t g), Eats.Track (w m): each registers through Eats.On
@@ -24,14 +24,16 @@
 --   beacon's "on" (only 1 or 0), so their decoder drops it silently.
 -- Kind O, order traffic (whisper only; refused over the channel by Net.Inbox):
 --   O~<proto>~<sub>~e1~<fields>                                                                          (< 80 bytes)
---   o order    id, zone map id, rows ("5350x2,1113x1": item id or w/f when no id is known, x stacks; 6 stacks at most)
---   a accept   id
+--   o order    id, zone map id, rows ("5350x2,1113x1": item id or w/f when no id is known, x stacks; 6 stacks at most),
+--              level (optional, 1-99), rest (optional, 1 resting / 0 not resting / omitted unknown)
+--   a accept   id, scroll (optional, 1 Mage has Scroll of Liminal Passage ready / 2 flying and ready after landing / 0 not ready / omitted old client)
 --   d decline  id, why (b busy, n no answer, f full, s out of stock, d declined)
 --   x cancel   id, why (c cancelled, o Eats switched off, t timed out, r cannot reach, h handed over)
 --   w buyer's position     id, map id, x, y (thousandths, 0-1000), cap (1 on the last one the per-order limit allows,
---                          else left off: the other side keeps that position without the "stopped arriving" line)
+--                          else left off: the other side keeps that position without the "stopped arriving" line),
+--                          rest (optional, 1 resting / 0 not resting / omitted unknown)
 --   m Mage's stage + position  id, stage (a accepted, r on the road, n near, h here), map id, x, y (all three empty: none),
---                          cap (as on w)
+--                          cap (as on w), scroll (optional, as on a)
 --   t rating   id, stars 1-5, tag id (0-99, empty: none)
 --   g the buyer's "I got it"   id
 -- An unknown sub-letter, a protocol other than e1 or a malformed field: dropped silently. Extra fields at the end are
@@ -69,12 +71,12 @@ Eats.EATS, Mod.EATS = EATS, EATS
 
 -- the fields of each sub-letter, in order
 local SUBS = {
-	o = { "id", "map", "rows", "level" },
-	a = { "id" },
+	o = { "id", "map", "rows", "level", "rest" },
+	a = { "id", "scroll" },
 	d = { "id", "why" },
 	x = { "id", "why" },
-	w = { "id", "map", "x", "y", "cap" },
-	m = { "id", "stage", "map", "x", "y", "cap" },
+	w = { "id", "map", "x", "y", "cap", "rest" },
+	m = { "id", "stage", "map", "x", "y", "cap", "scroll" },
 	t = { "id", "stars", "tag" },
 	g = { "id" },
 }
@@ -138,6 +140,8 @@ local READ = {
 	tag = function(v) if v == "" then return nil, true end local n = int(v, 0, 99) return n, n ~= nil end,
 	cap = function(v) if v == "" then return nil, true end if v == "1" then return 1, true end return nil, false end,
 	level = function(v) if v == "" then return nil, true end local n = int(v, 1, 99) return n, n ~= nil end,
+	rest = function(v) if v == "" then return nil, true end if v == "1" then return 1, true end if v == "0" then return 0, true end return nil, false end,
+	scroll = function(v) if v == "" then return nil, true end if v == "1" then return 1, true end if v == "2" then return 2, true end if v == "0" then return 0, true end return nil, false end,
 }
 READ.y = READ.x
 
@@ -161,6 +165,7 @@ function Eats.Decode(f)
 end
 
 -- the fields of a message as strings (sub-letter, protocol, then each field), or nil when it would not decode
+local OPTIONAL_TAIL = { rest = true, level = true, cap = true, scroll = true }
 local function fieldsOf(sub, t)
 	local spec = SUBS[sub]
 	if not spec or type(t) ~= "table" then return nil end
@@ -171,7 +176,14 @@ local function fieldsOf(sub, t)
 		elseif type(v) == "number" then v = string.format("%d", math.floor(v + 0.5))
 		elseif v == nil then v = ""
 		else v = tostring(v) end
-		if not ((name == "cap" or name == "level") and v == "") then out[#out + 1] = v end -- (an empty optional last field is left off the wire)
+		out[#out + 1] = v
+	end
+	for i = #spec, 1, -1 do
+		if OPTIONAL_TAIL[spec[i]] and out[i + 2] == "" then
+			out[i + 2] = nil
+		else
+			break
+		end
 	end
 	if not Eats.Decode(out) then return nil end
 	return out

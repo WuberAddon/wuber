@@ -1278,7 +1278,7 @@ end
 
 local function ensureHeadingWatch()
 	if headingHooked then return end
-	if W.db and W.db.suggestions == false then return end
+	if W.db and (W.db.suggestions == false or W.db.nextStop == false) then return end
 	if not (ui.win and ui.win:IsShown()) then return end
 	if type(W.Heading) == "table" and type(W.Heading.OnChange) == "function" then
 		headingHooked = true
@@ -1286,53 +1286,79 @@ local function ensureHeadingWatch()
 	end
 end
 
+local function forYouMaxCopper()
+	local g = tonumber(W.db and W.db.bookMaxGold)
+	if not g or g ~= g then g = 10 end
+	g = math.max(1, math.min(20, math.floor(g + 0.5)))
+	return g * 10000
+end
+
+local function forYouBlocked()
+	if W.db and (W.db.suggestions == false or W.db.nextStop == false) then return true end
+	if type(W.Booking) ~= "table" or W.Booking.ON ~= true then return true end
+	if W.net and W.net.cantSend then return true end
+	if type(W.InCombat) == "function" and call(W.InCombat) == true then return true end
+	local cl = rawget(_G, "InCombatLockdown")
+	if type(cl) == "function" and W.Plain(call(cl)) == true then return true end
+	if type(W.InInstance) == "function" and call(W.InInstance) == true then return true end
+	local isi = rawget(_G, "IsInInstance")
+	if type(isi) == "function" then
+		local okI, inside, kind = pcall(isi)
+		if okI then
+			inside, kind = W.Plain(inside), W.Plain(kind)
+			if inside == true or kind == "party" or kind == "raid" or kind == "pvp" or kind == "arena" or kind == "scenario" then return true end
+		end
+	end
+	local ir = rawget(_G, "IsInRaid")
+	if type(ir) == "function" and W.Plain(call(ir)) == true then return true end
+	local deadFn = rawget(_G, "UnitIsDeadOrGhost")
+	if type(deadFn) == "function" and W.Plain(call(deadFn, "player")) == true then return true end
+	local bs = type(W.Booking.State) == "function" and call(W.Booking.State) or nil
+	if bs and bs.active then return true end
+	if type(KitMod.rideActive) == "function" and call(KitMod.rideActive, KitMod.rideView()) == true then return true end
+	local SI = rawget(_G, "C_SummonInfo")
+	local stFn = type(SI) == "table" and SI.GetSummonConfirmTimeLeft or rawget(_G, "GetSummonConfirmTimeLeft")
+	if (N(call(stFn)) or 0) > 0 then return true end
+	if type(UI.RaidHere) == "function" and type(call(UI.RaidHere)) == "table" then return true end
+	local DR = W.Drive
+	if type(DR) == "table" then
+		if type(DR.RaidHere) == "function" and type(call(DR.RaidHere)) == "table" then return true end
+		if type(DR.IsOpen) == "function" and W.Plain(call(DR.IsOpen)) == true then return true end
+		if type(DR.Selling) == "function" and W.Plain(call(DR.Selling)) == true then return true end
+		if type(DR.RaidOn) == "function" and W.Plain(call(DR.RaidOn)) == true then return true end
+	end
+	return false
+end
+
 local function forYouVisible()
-	if W.db and W.db.suggestions == false then return {} end
-	if type(W.InCombat) == "function" and call(W.InCombat) == true then return {} end
+	if forYouBlocked() then return {} end
 	ensureHeadingWatch()
 	if type(W.ForYou) ~= "function" then return {} end
 	local raw = call(W.ForYou)
 	if type(raw) ~= "table" then return {} end
-	local day, out = forYouServerDay(), {}
+	local day, cap = forYouServerDay(), forYouMaxCopper()
 	for i = 1, #raw do
 		local it = raw[i]
-		if type(it) == "table" and S(it.place) and not isForYouDismissed(it, day) then
-			out[#out + 1] = it
-			if #out >= 3 then break end
+		if type(it) == "table"
+			and (it.kind == "next" or (it.kind == "handin" and it.next == true))
+			and S(it.place)
+			and type(it.driver) == "table"
+			and (it.driver.state == nil or it.driver.state == "open")
+			and (N(it.driver.price) or 0) <= cap
+			and not (type(W.AlreadyAt) == "function" and call(W.AlreadyAt, it.place) == true)
+			and not isForYouDismissed(it, day) then
+			return { it }
 		end
 	end
-	return out
+	return {}
 end
 
 local function forYouTileTitle(it)
-	local place = W.PlaceLabel(it.place)
-	local n = math.max(1, N(it.count) or 1)
-	if it.kind == "home" then return W.Lf("Home · %s", place) end
-	if it.kind == "next" then return W.Lf("Next stop · %s", place) end
-	if it.kind == "handin" then return W.Plural(n, "%d quest ready to hand in · %s", "%d quests ready to hand in · %s", place) end -- (wrapping tile row)
-	return W.Plural(n, "%d quest · %s", "%d quests · %s", place) -- (wrapping tile row)
+	return W.PlaceLabel(it.place)
 end
 
 local function forYouChipText(it)
-	local place = W.PlaceLabel(it.place)
-	local d = type(it.driver) == "table" and it.driver or nil
-	local dName = d and ((S(d.service) and W.ShowService(S(d.service), S(d.name))) or (S(d.name) and W.ShowName(S(d.name), "driver", "as")) or (S(d.key) and W.ShowName(S(d.key), "driver", "as"))) or nil
-	local dPrice = d and money(N(d.price) or 0) or nil
-	local n = math.max(1, N(it.count) or 1)
-	if it.kind == "home" then
-		if dName then return W.Lf("Home · %s · %s %s", place, dName, dPrice) end
-		return W.Lf("Home · %s", place) .. " · " .. W.L["nobody yet"] -- (wrapping Row)
-	elseif it.kind == "next" then
-		local head = W.Lf("Next stop · %s", place)
-		if dName then return head .. " · " .. dName .. " " .. dPrice end
-		return head .. " · " .. W.L["nobody yet"] -- (wrapping Row)
-	elseif it.kind == "handin" then
-		if dName then return W.Plural(n, "%d quest ready to hand in · %s · %s %s", "%d quests ready to hand in · %s · %s %s", place, dName, dPrice) end -- (wrapping Row)
-		return W.Plural(n, "%d quest ready to hand in · %s", "%d quests ready to hand in · %s", place) .. " · " .. W.L["nobody yet"] -- (wrapping Row)
-	else
-		if dName then return W.Plural(n, "%d quest · %s · %s %s", "%d quests · %s · %s %s", place, dName, dPrice) end -- (wrapping Row)
-		return W.Plural(n, "%d quest · %s · nobody yet", "%d quests · %s · nobody yet", place) -- (wrapping Row)
-	end
+	return W.Lf("Summon me to %s", W.PlaceLabel(it.place)) -- (wrapping Row)
 end
 
 local FOR_YOU_HIDE_TIP = W.LWords(function() return {
@@ -1344,47 +1370,37 @@ local function buildForYou(content)
 	local fy = T.FlatCard(T.RowGroup(content, INNER))
 	fy:SetFrameLevel(content:GetFrameLevel() + 3)
 	fy.chips = {}
-	for i = 1, 3 do
-		local r = fy:Row({
-			title = "",
-			onClick = function(self)
-				local it = self.item
-				if not it or not S(it.place) then return end
-				if type(it.driver) == "table" then
-					UI.Show("place", it.place)
-				elseif type(UI.ToggleWatch) == "function" then
-					UI.ToggleWatch(it.place)
-				end
-			end,
-			tip = false,
-		})
-		T.Tip(r, function(self)
+	local r = fy:Row({
+		title = "",
+		onClick = function(self)
 			local it = self.item
-			return it and W.PlaceLabel(it.place) or W.L["Suggestions"] -- (Tip)
-		end, function(self)
-			local it = self.item
-			if it and type(it.driver) == "table" then
-				return W.L["Click to open this place and request a summon."] -- (Tip)
-			end
-			return W.L["Click to be notified when a driver opens here."] -- (Tip)
-		end)
-		local cl = CreateFrame("Button", nil, r)
-		cl:SetSize(22, 22)
-		cl:SetFrameLevel((N(r:GetFrameLevel()) or 0) + 2)
-		cl:RegisterForClicks("LeftButtonUp")
-		cl.x = T.Icon(cl, "close", 9, "muted", "ARTWORK")
-		cl.x:SetPoint("CENTER", cl, "CENTER")
-		r.close = cl
-		r.rightFrame, r.rightW = cl, 22
-		safeScript(cl, "OnClick", function()
-			if r.item then dismissForYou(r.item) end
-		end)
-		T.Press(cl)
-		T.Tip(cl, function() return FOR_YOU_HIDE_TIP.title end, function() return FOR_YOU_HIDE_TIP.body end)
-		r.off = true
-		r:Hide()
-		fy.chips[i] = r
-	end
+			if not it or not S(it.place) or type(it.driver) ~= "table" then return end
+			UI.Show("place", it.place)
+		end,
+		tip = false,
+	})
+	T.Tip(r, function(self)
+		local it = self.item
+		return it and W.PlaceLabel(it.place) or W.L["Suggestions"] -- (Tip)
+	end, function()
+		return W.L["Click to open this place and request a summon."] -- (Tip)
+	end)
+	local cl = CreateFrame("Button", nil, r)
+	cl:SetSize(22, 22)
+	cl:SetFrameLevel((N(r:GetFrameLevel()) or 0) + 2)
+	cl:RegisterForClicks("LeftButtonUp")
+	cl.x = T.Icon(cl, "close", 9, "muted", "ARTWORK")
+	cl.x:SetPoint("CENTER", cl, "CENTER")
+	r.close = cl
+	r.rightFrame, r.rightW = cl, 22
+	safeScript(cl, "OnClick", function()
+		if r.item then dismissForYou(r.item) end
+	end)
+	T.Press(cl)
+	T.Tip(cl, function() return FOR_YOU_HIDE_TIP.title end, function() return FOR_YOU_HIDE_TIP.body end)
+	r.off = true
+	r:Hide()
+	fy.chips[1] = r
 	fy:Hide()
 	return fy
 end
@@ -1393,26 +1409,18 @@ local function layoutForYou(s, top)
 	local fy = s.forYou
 	if not fy then return 0 end
 	local items = forYouVisible()
-	if #items == 0 then
-		for i = 1, 3 do
-			local r = fy.chips[i]
+	local r, it = fy.chips[1], items[1]
+	if not it then
+		if r then
 			r.item, r.off = nil, true
 			r:Hide()
 		end
 		fy:Hide()
 		return 0
 	end
-	for i = 1, 3 do
-		local r, it = fy.chips[i], items[i]
-		if it then
-			r.item, r.off = it, false
-			r:SetTitle(forYouChipText(it))
-			r:Show()
-		else
-			r.item, r.off = nil, true
-			r:Hide()
-		end
-	end
+	r.item, r.off = it, false
+	r:SetTitle(forYouChipText(it))
+	r:Show()
 	fy:ClearAllPoints()
 	fy:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -top)
 	fy:LayoutNow()
@@ -1425,12 +1433,10 @@ end
 
 W.Listen("SETTINGS", function(key)
 	if key == "advanced" and cardMenu and cardMenu:IsShown() and not W.Advanced() then cardMenu:Hide() end
-	if key == "suggestions" then UI.Refresh(true) end
+	if key == "suggestions" or key == "nextStop" then UI.Refresh(true) end
 end)
 W.On("PLAYER_REGEN_DISABLED", function() refreshIfHome(true) end)
 W.On("PLAYER_REGEN_ENABLED", function() refreshIfHome(true) end)
-W.On("QUEST_LOG_UPDATE", function() refreshIfHome(false) end)
-W.On("BAG_UPDATE_COOLDOWN", function() refreshIfHome(false) end)
 
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.applySearch = applySearch

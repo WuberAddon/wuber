@@ -593,6 +593,7 @@ drawn	New title
 drawn	New to driving? You Drive, You Decide asks a few short questions and sets Wuber up your way.
 drawn	Next
 drawn	Next stop %s? %s summons there · %s.
+drawn	Next stop %s? %s · %s · %s
 drawn	Next stop rides
 drawn	Next stop · %s
 drawn	Next tip
@@ -925,6 +926,7 @@ drawn	Summon didn't go through, the driver is trying again
 drawn	Summon is %s faster
 drawn	Summon is about %s faster
 drawn	Summon me
+drawn	Summon me to %s
 drawn	Summon next
 drawn	Summon on its way
 drawn	Summon sent to %s

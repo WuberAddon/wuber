@@ -35,8 +35,8 @@ local function setupFoldedHome(opts)
 	if opts.forYou then
 		W.ForYou = function()
 			return {
-				{ kind = "handin", place = "Orgrimmar", count = 2, driver = { key = "bob-test", name = "Bob", service = "Bob", price = 5000 } },
-				{ kind = "next", place = "Booty Bay", driver = { key = "vex-test", name = "Vex", service = "Vex", price = 10000 } },
+				{ kind = "handin", place = "Orgrimmar", count = 2, driver = { key = "bob-test", name = "Bob", service = "Bob", price = 5000, state = "open" } },
+				{ kind = "next", place = "Booty Bay", driver = { key = "vex-test", name = "Vex", service = "Vex", price = 10000, state = "open" } },
 				{ kind = "quests", place = "Tanaris", count = 4, driver = nil },
 			}
 		end

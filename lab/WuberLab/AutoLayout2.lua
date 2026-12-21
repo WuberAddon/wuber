@@ -716,10 +716,23 @@ do
 		{ "eats_card_status", "Wuber Eats card with an accepted order: the status, what was ordered, Cancel",
 			{ mages = 1, order = { id = "demo1", state = "accepted", mageName = MAGES[1].name, mage = MAGES[1].key,
 				rows = { { item = "w", stacks = 4 }, { item = "f", stacks = 2 } }, fee = 1500, at = 0 } } },
+		{ "eats_card_inn_wait", "Wuber Eats card accepted order: buyer not resting, faster-delivery Inn hint",
+			{ mages = 1, resting = false, order = { id = "demo1", role = "buyer", state = "accepted", mageScroll = true, mageName = MAGES[1].name, mage = MAGES[1].key,
+				rows = { { item = "w", stacks = 4 }, { item = "f", stacks = 2 } }, fee = 1500, at = 0 } } },
+		{ "eats_card_inn_at", "Wuber Eats card accepted order: buyer resting, fast-delivery Inn confirmation",
+			{ mages = 1, resting = true, order = { id = "demo1", role = "buyer", state = "accepted", mageScroll = true, mageName = MAGES[1].name, mage = MAGES[1].key,
+				rows = { { item = "w", stacks = 4 }, { item = "f", stacks = 2 } }, fee = 1500, at = 0 } } },
+		{ "eats_card_inn_flight", "Wuber Eats card accepted order: Mage flying with scroll, wait at an Inn",
+			{ mages = 1, resting = false, order = { id = "demo1", role = "buyer", state = "accepted", mageScroll = "landing", mageName = MAGES[1].name, mage = MAGES[1].key,
+				rows = { { item = "w", stacks = 4 }, { item = "f", stacks = 2 } }, fee = 1500, at = 0 } } },
 		{ "eats_console", "Wuber Eats Mage console: You can make and mixed ranks in bags",
 			{ mages = 0, console = true } },
 		{ "eats_offer", "Wuber Eats Mage offer: buyer level, conjure hints, Accept and Decline",
 			{ mages = 0, console = true, offer = true } },
+		{ "eats_offer_inn_at", "Wuber Eats Mage console accepted offer: buyer resting and in group",
+			{ mages = 0, console = true, offerInn = true, buyerResting = true, inGroup = true } },
+		{ "eats_offer_inn_wait", "Wuber Eats Mage console accepted offer: buyer not resting, Ask button shown",
+			{ mages = 0, console = true, offerInn = true, buyerResting = false, inGroup = false } },
 		{ "eats_find", "Wuber Eats Mage console, accepted order: where the buyer is, Invite and Target",
 			{ mages = 0, console = true, find = true } },
 		{ "eats_more", "Wuber Eats Mage console with More open: You can make, the cap line, the invite setting",
@@ -742,6 +755,7 @@ do
 				shotStub(Eats, "IsMage", function() return o.console == true end)
 				shotStub(Eats, "SilentText", function() return nil end)
 				shotStub(Eats, "MyOrder", function() return o.order end)
+				if o.resting ~= nil then shotStub(Eats, "IsResting", function() return o.resting == true end) end
 				if o.level then shotStub(Eats, "MyLevel", function() return o.level end) end
 				if not holder then
 					holder = CreateFrame("Frame", nil, UIParent)
@@ -774,6 +788,20 @@ do
 							return w.Lf("%s is near %s in %s", "Bea", "Razor Hill", "Durotar"),
 								w.Lf("About %d yards southeast. About %d min (a guess).", 777, 2)
 						end)
+					elseif o.offerInn then
+						local order = { id = "demoInn", role = "mage", buyer = "bea-demo", buyerName = "Bea", map = 1434, level = 37,
+							fee = 5000, state = "accepted", at = 1, acceptedAt = 0, buyerResting = o.buyerResting,
+							rows = { { item = 8077, stacks = 2 }, { item = 8075, stacks = 1 } } }
+						shotStub(Eats, "Stock", function()
+							return { water = 40, food = 20, byHand = false, rows = {
+								{ id = 8077, kind = "water", count = 40 }, { id = 8075, kind = "food", count = 20 },
+							} }
+						end)
+						shotStub(Eats, "Offers", function() return { order } end)
+						shotStub(Eats, "ActiveOrder", function() return order end)
+						shotStub(Eats, "BuyerInGroup", function() return o.inGroup == true end)
+						shotStub(Eats, "HasScrollReady", function() return true end)
+						shotStub(Eats, "InviteBlock", function() return o.inGroup and "grouped" or nil end)
 					elseif o.offer then
 						shotStub(Eats, "Stock", function()
 							return { water = 20, food = 0, byHand = false, rows = {
@@ -3077,30 +3105,30 @@ do
 				return true
 			end })
 	end
-	forYouScreen("home_foryou_0", "Advanced Home with 0 For you suggestions (2.6.3 05a)", { items = {} })
-	forYouScreen("home_foryou_1", "Advanced Home with 1 For you suggestion (2.6.3 05a)", {
-		items = { { kind = "home", place = "Orgrimmar", count = 1, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } } },
+	forYouScreen("home_foryou_0", "Advanced Home with 0 next-stop offers (row hidden)", { items = {} })
+	forYouScreen("home_foryou_1", "Advanced Home with home/quest clutter filtered out (row hidden)", {
+		items = { { kind = "home", place = "Orgrimmar", count = 1, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000, state = "open" } } },
 	})
-	forYouScreen("home_foryou_3", "Advanced Home with 3 For you suggestions (2.6.3 05a)", {
+	forYouScreen("home_foryou_3", "Advanced Home with 1 clean Summon me button (quest clutter filtered out)", {
 		items = {
-			{ kind = "handin", place = "Orgrimmar", count = 2, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } },
-			{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000 } },
+			{ kind = "handin", place = "Orgrimmar", count = 2, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000, state = "open" } },
+			{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000, state = "open" } },
 			{ kind = "quests", place = "Tanaris", count = 4, driver = nil },
 		},
 	})
-	forYouScreen("where_to_foryou", "Simple Home Where to? with For you suggestion tiles (2.6.3 05a)", {
+	forYouScreen("where_to_foryou", "Simple Home Where to? with plain tiles (no quest/guide labels)", {
 		simple = true,
 		items = {
-			{ kind = "home", place = "Orgrimmar", count = 1, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } },
-			{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000 } },
+			{ kind = "home", place = "Orgrimmar", count = 1, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000, state = "open" } },
+			{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000, state = "open" } },
 			{ kind = "quests", place = "Tanaris", count = 4, driver = nil },
 		},
 	})
-	forYouScreen("home_folded_usual_foryou", "Folded Home with Your usual and 3 For you suggestions (2.6.3 05c)", {
+	forYouScreen("home_folded_usual_foryou", "Folded Home with Your usual and 1 clean Summon me button", {
 		usual = { dest = "Undercity", driverKey = "mia" },
 		items = {
-			{ kind = "handin", place = "Orgrimmar", count = 2, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } },
-			{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000 } },
+			{ kind = "handin", place = "Orgrimmar", count = 2, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000, state = "open" } },
+			{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000, state = "open" } },
 			{ kind = "quests", place = "Tanaris", count = 4, driver = nil },
 		},
 	})

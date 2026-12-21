@@ -996,7 +996,7 @@ local function pickWhereTiles(all)
 		picks[#picks + 1] = { place = place, minPrice = lp, title = title }
 	end
 	if type(CardsMod.forYouVisible) == "function" then
-		for _, it in ipairs(CardsMod.forYouVisible()) do addPlace(it.place, CardsMod.forYouTileTitle(it)) end
+		for _, it in ipairs(CardsMod.forYouVisible()) do addPlace(it.place) end
 	end
 	addPlace(usualPlace())
 	for _, name in ipairs(order) do addPlace(name) end
@@ -1572,7 +1572,7 @@ local function buildHome(body)
 			if listFocus then
 				UI.FlightMap.HomeSlot(content, PAD, s.listTop, "top", true, true)
 			else
-				local fh, fr = UI.FlightMap.HomeSlot(content, PAD, s.listTop, "top", #list == 0, not s.wide and (ud ~= nil or (s.forYou ~= nil and type(W.ForYou) == "function" and #(W.ForYou() or {}) > 0)))
+				local fh, fr = UI.FlightMap.HomeSlot(content, PAD, s.listTop, "top", #list == 0, not s.wide and (ud ~= nil or (s.forYou ~= nil and type(CardsMod.forYouVisible) == "function" and #(CardsMod.forYouVisible() or {}) > 0)))
 				s.listTop = s.listTop + fh
 				if fr then s.emptyUnder = fr end
 			end

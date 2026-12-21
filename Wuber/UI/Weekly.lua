@@ -283,6 +283,9 @@ local function buildCard()
 	safeScript(c.close, "OnClick", close)
 	T.Tip(c.close, W.L["Close"], W.L["Hide this card."])
 	sc:HookScript("OnHide", function() c:Hide() end)
+	c:HookScript("OnHide", function()
+		if not (W.InCombat and W.InCombat()) and W.UI and W.UI.SyncSecure then W.Safe("secure", W.UI.SyncSecure) end
+	end)
 	c:Hide()
 	card = c
 	return c

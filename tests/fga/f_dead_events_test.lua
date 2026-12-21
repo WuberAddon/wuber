@@ -82,6 +82,7 @@ local DOCUMENTED = {
 	PLAYER_TARGET_CHANGED = "UnitDocumentation.lua:3976",
 	PLAYER_TRADE_MONEY = "TradeInfoDocumentation.lua:61",
 	PLAYER_UNGHOST = "DeathInfoDocumentation.lua:147",
+	PLAYER_UPDATE_RESTING = "UnitDocumentation.lua:3992",
 	QUEST_LOG_UPDATE = "QuestLogDocumentation.lua:1985",
 	SPELLS_CHANGED = "SpellBookDocumentation.lua:968",
 	TAXIMAP_CLOSED = "TaxiMapDocumentation.lua:70",
