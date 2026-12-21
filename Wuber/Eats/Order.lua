@@ -9,7 +9,8 @@
 --   Hand over to another Mage, Cancel. Nothing ever asks the buyer to move.
 -- API: Eats.PlaceOrder, Eats.AcceptOrder, Eats.DeclineOrder, Eats.CancelOrder, Eats.Order, Eats.MyOrder, Eats.Offers,
 --   Eats.MarkDelivered, Eats.Silent, Eats.SilentText, Eats.StatusText, Eats.OfferText, Eats.RowsText, Eats.Reserved,
---   Eats.CantReachChoices, Eats.IsResting, Eats.SetBuyerResting, Eats.BuyerInGroup, Eats.BUYER_WORDS, Eats.ORDER_WORDS
+--   Eats.CantReachChoices, Eats.IsResting, Eats.SetBuyerResting, Eats.BuyerInGroup, Eats.SCROLL_ITEM_ID, Eats.HasScrollReady,
+--   Eats.BUYER_WORDS, Eats.ORDER_WORDS
 -- Internals: WORDS, BUYER_KEYS, LIVE, orders, sent, silent, silentN, lastCancelAt, answered, newId, clock, copy, live,
 --   isLive, prune, finish, toast, myZone, myResting, restBool, zoneName, polite, answerUnknown, noteHeard, needStacks, bagCount, otherReserved, haveStock,
 --   heardO, heardA, heardD, heardX, heardOther, timeoutAnswer, timeoutOrder, eatsOff, offerRowsText
@@ -25,7 +26,8 @@
 -- THE CONTRACT for later Eats work (E4 hand-over, E5 positions and titles):
 --   Eats.Order(id) -> a copy of the order, or nil: { id, role ("buyer" | "mage"), buyer (key), mage (key), buyerName,
 --     mageName, rows ({ { item = id | "w" | "f", stacks } }), fee (copper), map (the buyer's zone map id), state,
---     at, acceptedAt (GetTime() of the accept, nil before), buyerResting (true/false/nil on the Mage's side) }.
+--     at, acceptedAt (GetTime() of the accept, nil before), buyerResting (true/false/nil on the Mage's side),
+--     mageScroll (true/false when accepted, nil before) }.
 --     state: "waiting" or "accepted" (live), else ended: "declined", "busy", "stock", "noanswer", "cancelled" (the
 --     buyer's own cancel), "mcancel" (the Mage cancelled), "bcancel" (the buyer cancelled, seen by the Mage), "off",
 --     "reach", "handover", "timeout", "delivered", "gone" (2.8.2, the buyer's side: the game said the Mage is offline).
@@ -50,6 +52,7 @@ Eats.TUNE.stackSize = 20   -- conjured food and water stack to 20 (design sectio
 Eats.TUNE.answeredMax = 20 -- unknown order ids answered with a cancel, at most this many remembered
 Eats.TUNE.forget = 600     -- an ended order is forgotten this many seconds after it ended
 Eats.TUNE.missedOff = 2    -- (2.8.2) orders in a row a Mage lets run out before Delivering goes off
+Eats.SCROLL_ITEM_ID = 213548 -- Scroll of Liminal Passage
 
 -- every line the buyer can see about an order (the never-move rule: tests/eats/never_move_test.lua reads BUYER_KEYS)
 local WORDS = W.LWords(function() return {
@@ -136,7 +139,8 @@ local function copy(o)
 	local rows = {}
 	for i, r in ipairs(o.rows or {}) do rows[i] = { item = r.item, stacks = r.stacks } end
 	return { id = o.id, role = o.role, buyer = o.buyer, mage = o.mage, buyerName = o.buyerName, mageName = o.mageName,
-		rows = rows, fee = o.fee, map = o.map, level = o.level, buyerResting = o.buyerResting, state = o.state, at = o.at, acceptedAt = o.acceptedAt }
+		rows = rows, fee = o.fee, map = o.map, level = o.level, buyerResting = o.buyerResting, mageScroll = o.mageScroll,
+		state = o.state, at = o.at, acceptedAt = o.acceptedAt }
 end
 
 function Eats.Order(id)
@@ -176,6 +180,37 @@ end
 function Eats.BuyerInGroup(o)
 	if type(o) ~= "table" or not o.buyer then return false end
 	return W.InGroupWith(o.buyer) == true
+end
+
+-- strictly fail-closed: true only when the Mage has >= 1 Scroll of Liminal Passage and cooldown API confirms it is ready
+function Eats.HasScrollReady()
+	local ci = W.Plain(rawget(_G, "C_Item"))
+	local getCount = type(ci) == "table" and W.Plain(ci.GetItemCount) or nil
+	if type(getCount) ~= "function" then getCount = W.Plain(rawget(_G, "GetItemCount")) end
+	if type(getCount) ~= "function" then return false end
+	local okC, count = pcall(getCount, Eats.SCROLL_ITEM_ID)
+	count = okC and W.Num(count) or nil
+	if not count or count < 1 then return false end
+	local cc = W.Plain(rawget(_G, "C_Container"))
+	local getCd = type(cc) == "table" and W.Plain(cc.GetItemCooldown) or nil
+	if type(getCd) ~= "function" and type(ci) == "table" then getCd = W.Plain(ci.GetItemCooldown) end
+	if type(getCd) ~= "function" then getCd = W.Plain(rawget(_G, "GetItemCooldown")) end
+	if type(getCd) ~= "function" then return false end
+	local okCd, start, dur, enable = pcall(getCd, Eats.SCROLL_ITEM_ID)
+	if not okCd then return false end
+	start, dur = W.Num(start), W.Num(dur)
+	if start == nil or dur == nil then return false end
+	if enable ~= nil then
+		local en = W.Plain(enable)
+		if en == nil or en == 0 or en == false then return false end
+	end
+	local gt = W.Plain(rawget(_G, "GetTime"))
+	if type(gt) ~= "function" then return false end
+	local okT, t = pcall(gt)
+	t = okT and W.Num(t) or nil
+	if t == nil then return false end
+	if start > 0 and dur > 1.5 and (start + dur) > t then return false end
+	return true
 end
 
 -- a live order ends: its state, then EATS "ended" once (and "order" for the screens)
@@ -442,9 +477,10 @@ function Eats.AcceptOrder(id)
 		finish(o, "stock")
 		return false
 	end
-	if not Eats.Send(o.buyerName, "a", { id = id }) then return false end
+	local scrollReady = Eats.HasScrollReady() == true
+	if not Eats.Send(o.buyerName, "a", { id = id, scroll = scrollReady and 1 or 0 }) then return false end
 	missed = 0
-	o.state, o.acceptedAt = "accepted", clock()
+	o.state, o.acceptedAt, o.mageScroll = "accepted", clock(), scrollReady
 	W.After(Eats.TUNE.orderMax, function() Eats.Safe("order-max", timeoutOrder, id) end)
 	W.Fire("EATS", "accepted", id)
 	W.Fire("EATS", "order")
@@ -550,7 +586,7 @@ local function heardA(msg, sender)
 		end
 		return
 	end
-	o.state, o.acceptedAt = "accepted", clock()
+	o.state, o.acceptedAt, o.mageScroll = "accepted", clock(), (msg.scroll == 1)
 	W.After(Eats.TUNE.orderMax, function() Eats.Safe("order-max", timeoutOrder, o.id) end)
 	W.Fire("EATS", "accepted", o.id)
 	W.Fire("EATS", "order")

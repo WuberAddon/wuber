@@ -183,6 +183,7 @@ test("eats inn fast: Order resting helpers, SetBuyerResting, BuyerInGroup, and T
 	w:advance(1)
 	b.env.IsResting = function() return true end
 	local id2 = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
+	ok(id2 ~= nil, "case 2 order placed")
 	w:advance(1)
 	eq(m.W.Eats.Order(id2) and m.W.Eats.Order(id2).buyerResting, true, "PlaceOrder while resting sets buyerResting == true")
 	T.clean(w)
@@ -196,6 +197,7 @@ test("eats inn fast: Rule 1 buyer card lines on accepted order and live PLAYER_U
 	local atLine = L["You're at an Inn: your Mage can reach you fast."]
 
 	b.env.IsResting = function() return false end
+	m:setBag(213548, 1)
 	local card = E.card(b, 320)
 	local id = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
 	w:advance(1)
@@ -252,6 +254,7 @@ test("eats inn fast: Rule 2 & 3 Mage console lines, GROUP_ROSTER_UPDATE, Ask but
 
 	-- Buyer places order while NOT resting (rest = 0); waiting offer hides Inn lines & Ask button
 	b.env.IsResting = function() return false end
+	m:setBag(213548, 1)
 	local id = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
 	w:advance(1)
 	local con = E.console(m, 340)
@@ -427,5 +430,303 @@ test("eats inn fast: Rule 5 zero portal wording and buyer lines registered in BU
 			end
 		end
 	end
+	T.clean(w)
+end)
+
+test("eats inn fast: accept wire scroll field, HasScrollReady fail-closed API checks", function()
+	local w, m, b = setupPair()
+	local Eats = m.W.Eats
+	eq(Eats.SCROLL_ITEM_ID, 213548, "SCROLL_ITEM_ID is 213548")
+	eq(Eats.SUBS.a[1], "id", "SUBS.a[1] is id")
+	eq(Eats.SUBS.a[2], "scroll", "SUBS.a[2] is scroll")
+
+	-- Encode / decode round-trips and trailing optional trim
+	eq(Eats.Encode("a", { id = "AbCdEf" }), "O~1~a~e1~AbCdEf", "empty scroll trimmed")
+	eq(Eats.Encode("a", { id = "AbCdEf", scroll = 1 }), "O~1~a~e1~AbCdEf~1", "scroll=1 encoded")
+	eq(Eats.Encode("a", { id = "AbCdEf", scroll = 0 }), "O~1~a~e1~AbCdEf~0", "scroll=0 encoded")
+	local _, _, fNil = b.W.Decode("O~1~a~e1~AbCdEf")
+	eq((Eats.Decode(fNil) or {}).scroll, nil, "legacy a without scroll decodes nil")
+	local _, _, f1 = b.W.Decode("O~1~a~e1~AbCdEf~1")
+	eq((Eats.Decode(f1) or {}).scroll, 1, "scroll=1 decodes 1")
+	local _, _, f0 = b.W.Decode("O~1~a~e1~AbCdEf~0")
+	eq((Eats.Decode(f0) or {}).scroll, 0, "scroll=0 decodes 0")
+	for _, bad in ipairs({ "2", "-1", "yes", "true", "01" }) do
+		local _, _, fb = b.W.Decode("O~1~a~e1~AbCdEf~" .. bad)
+		eq(Eats.Decode(fb), nil, "bad scroll rejected: " .. bad)
+	end
+
+	-- Save originals for strict API checks (false shadows harness __index proxy)
+	local origCI = m.env.C_Item
+	local origCC = m.env.C_Container
+	local origGC = m.env.GetItemCount
+	local origGCd = m.env.GetItemCooldown
+	local origTime = m.env.GetTime
+	local function restore()
+		m.env.C_Item = origCI
+		m.env.C_Container = origCC
+		m.env.GetItemCount = origGC
+		m.env.GetItemCooldown = origGCd
+		m.env.GetTime = origTime
+	end
+
+	-- No scroll in bags -> false
+	m:setBag(213548, 0)
+	eq(Eats.HasScrollReady(), false, "0 scrolls -> false")
+
+	-- Count API missing / throwing / secret / non-number -> false
+	m.env.C_Item = { GetItemCount = false, GetItemCooldown = false }
+	m.env.GetItemCount = false
+	eq(Eats.HasScrollReady(), false, "missing GetItemCount -> false")
+	m.env.GetItemCount = function() error("boom") end
+	eq(Eats.HasScrollReady(), false, "throwing GetItemCount -> false")
+	m.env.GetItemCount = function() return H.SECRET end
+	eq(Eats.HasScrollReady(), false, "secret GetItemCount -> false")
+	m.env.GetItemCount = function() return "1" end
+	eq(Eats.HasScrollReady(), false, "non-number GetItemCount -> false")
+	restore()
+
+	-- Scroll in bags and off cooldown -> true
+	m:setBag(213548, 1)
+	eq(Eats.HasScrollReady(), true, "1 scroll off cooldown -> true")
+
+	-- Cooldown fallback priority: C_Container -> C_Item -> global
+	local now = m.env.GetTime()
+	m.env.C_Container = { GetItemCooldown = function() return now, 300, 1 end }
+	m.env.C_Item = { GetItemCount = function() return 1 end, GetItemCooldown = function() return 0, 0, true end }
+	m.env.GetItemCooldown = function() return 0, 0, 1 end
+	eq(Eats.HasScrollReady(), false, "C_Container cooldown takes priority")
+
+	m.env.C_Container = false
+	m.env.C_Item = { GetItemCount = function() return 1 end, GetItemCooldown = function() return now, 300, true end }
+	eq(Eats.HasScrollReady(), false, "C_Item cooldown fallback used when C_Container missing")
+
+	m.env.C_Item = { GetItemCount = function() return 1 end, GetItemCooldown = false }
+	m.env.GetItemCooldown = function() return now, 300, 1 end
+	eq(Eats.HasScrollReady(), false, "global GetItemCooldown fallback used when C_Item missing")
+
+	-- GCD (<= 1.5s) and expired cooldown allow true
+	m.env.GetItemCooldown = function() return now, 1.5, 1 end
+	eq(Eats.HasScrollReady(), true, "GCD <= 1.5s -> true")
+	m.env.GetItemCooldown = function() return now - 301, 300, 1 end
+	eq(Eats.HasScrollReady(), true, "expired cooldown -> true")
+
+	-- Strictly fail-closed unreliable cooldown APIs
+	m.env.GetItemCooldown = false
+	eq(Eats.HasScrollReady(), false, "missing cooldown API -> false")
+	m.env.GetItemCooldown = function() error("cd boom") end
+	eq(Eats.HasScrollReady(), false, "throwing cooldown API -> false")
+	m.env.GetItemCooldown = function() return nil, 0, 1 end
+	eq(Eats.HasScrollReady(), false, "nil start -> false")
+	m.env.GetItemCooldown = function() return 0, nil, 1 end
+	eq(Eats.HasScrollReady(), false, "nil dur -> false")
+	m.env.GetItemCooldown = function() return H.SECRET, 0, 1 end
+	eq(Eats.HasScrollReady(), false, "secret start -> false")
+	m.env.GetItemCooldown = function() return 0, H.SECRET, 1 end
+	eq(Eats.HasScrollReady(), false, "secret dur -> false")
+	m.env.GetItemCooldown = function() return "0", 0, 1 end
+	eq(Eats.HasScrollReady(), false, "non-number start -> false")
+	m.env.GetItemCooldown = function() return 0, "0", 1 end
+	eq(Eats.HasScrollReady(), false, "non-number dur -> false")
+	m.env.GetItemCooldown = function() return 0, 0, 0 end
+	eq(Eats.HasScrollReady(), false, "enable == 0 -> false")
+	m.env.GetItemCooldown = function() return 0, 0, false end
+	eq(Eats.HasScrollReady(), false, "enable == false -> false")
+	m.env.GetItemCooldown = function() return 0, 0, H.SECRET end
+	eq(Eats.HasScrollReady(), false, "secret enable -> false")
+	m.env.GetItemCooldown = function() return 0, 0, nil end
+	eq(Eats.HasScrollReady(), true, "enable == nil with 0,0 -> true")
+	m.env.GetItemCooldown = false
+	m.env.C_Item = { GetItemCount = function() return 1 end, GetItemCooldown = function() return 0, 0, false end }
+	eq(Eats.HasScrollReady(), false, "C_Item.GetItemCooldown enable == false -> false")
+	m.env.C_Item = { GetItemCount = function() return 1 end, GetItemCooldown = function() return 0, 0, true end }
+	eq(Eats.HasScrollReady(), true, "C_Item.GetItemCooldown enable == true -> true")
+	m.env.C_Item = { GetItemCount = function() return 1 end, GetItemCooldown = false }
+	m.env.GetItemCooldown = function() return 0, 0, 1 end
+	m.env.GetTime = function() return nil end
+	eq(Eats.HasScrollReady(), false, "nil GetTime -> false")
+	m.env.GetTime = function() return H.SECRET end
+	eq(Eats.HasScrollReady(), false, "secret GetTime -> false")
+	m.env.GetTime = false
+	eq(Eats.HasScrollReady(), false, "missing GetTime -> false")
+	m.env.GetTime = function() error("time boom") end
+	eq(Eats.HasScrollReady(), false, "throwing GetTime -> false")
+	restore()
+	T.clean(w)
+end)
+
+test("eats inn fast: scroll gating for ready, missing, and cooldown+refresh", function()
+	if not T.HAVE_UI then return end
+	local w, m, b = setupPair()
+	local bL, mL = b.W.L, m.W.L
+	local bWait = bL["Faster delivery: wait at an Inn or in a city."]
+	local bAt = bL["You're at an Inn: your Mage can reach you fast."]
+	local mAt = mL["Buyer is at an Inn."]
+	local mNot = mL["Buyer is not at an Inn."]
+	local mScroll = mL["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."]
+	local mAsk = mL["Ask to meet at an Inn"]
+
+	local card = E.card(b, 320)
+	local con = E.console(m, 340)
+	con:ClearAllPoints()
+	con:SetPoint("TOPLEFT", m.env.UIParent, "TOPLEFT", 10, -10)
+
+	local function resetOrder(id)
+		if id then
+			m.W.Eats.MarkDelivered(id, "trade")
+			b.W.Eats.MarkDelivered(id, "trade")
+			w:advance(1)
+		end
+		w:leave(b.player.name)
+		w:advance(0.5)
+	end
+
+	-- Case 1: scroll ready -> wire scroll=1, buyer & Mage both show Inn/scroll promises
+	m:setBag(213548, 1)
+	b.env.IsResting = function() return false end
+	local id1 = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
+	ok(id1 ~= nil, "case 1 order placed")
+	w:advance(1)
+	eq(m.W.Eats.AcceptOrder(id1), true, "case 1 accept")
+	w:advance(1)
+	local a1 = E.sent(w, MAGE, "a")
+	eq(a1[#a1][6], "1", "case 1 sends scroll=1")
+	eq((b.W.Eats.Order(id1) or {}).mageScroll, true, "case 1 buyer mageScroll=true")
+	eq((m.W.Eats.Order(id1) or {}).mageScroll, true, "case 1 mage mageScroll=true")
+	ok(hasWord(card, bWait), "case 1 buyer shows wait hint")
+	b.env.IsResting = function() return true end
+	b:fire("PLAYER_UPDATE_RESTING")
+	ok(hasWord(card, bAt), "case 1 buyer shows at-Inn confirmation")
+	local slot1 = con.offer.wuberOffers[1]
+	ok(hasWord(con, mNot) and H.visible(slot1.askInn), "case 1 mage shows not-at-Inn + Ask")
+	eq(E.text(slot1.askInn.label), mAsk, "case 1 Ask label matches")
+	m.W.Eats.SetBuyerResting(id1, true)
+	w:group({ m.player.name, b.player.name })
+	m:fire("GROUP_ROSTER_UPDATE")
+	ok(hasWord(con, mAt) and hasWord(con, mScroll), "case 1 mage shows at-Inn + scroll line")
+	resetOrder(id1)
+
+	-- Case 2: no scroll -> wire scroll=0, buyer hides innTip, Mage hides Ask & scroll line (keeps innState)
+	m:setBag(213548, 0)
+	b.env.IsResting = function() return false end
+	local id2 = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
+	ok(id2 ~= nil, "case 2 order placed")
+	w:advance(1)
+	eq(m.W.Eats.AcceptOrder(id2), true, "case 2 accept")
+	w:advance(1)
+	local a2 = E.sent(w, MAGE, "a")
+	eq(a2[#a2][6], "0", "case 2 sends scroll=0")
+	eq((b.W.Eats.Order(id2) or {}).mageScroll, false, "case 2 buyer mageScroll=false")
+	eq((m.W.Eats.Order(id2) or {}).mageScroll, false, "case 2 mage mageScroll=false")
+	ok(not hasWord(card, bWait) and not hasWord(card, bAt), "case 2 buyer hides innTip when not resting")
+	b.env.IsResting = function() return true end
+	b:fire("PLAYER_UPDATE_RESTING")
+	ok(not hasWord(card, bWait) and not hasWord(card, bAt), "case 2 buyer hides innTip when resting")
+	local slot2 = con.offer.wuberOffers[1]
+	ok(hasWord(con, mNot) and not H.visible(slot2.askInn), "case 2 mage keeps innState, hides Ask")
+	m.W.Eats.SetBuyerResting(id2, true)
+	w:group({ m.player.name, b.player.name })
+	m:fire("GROUP_ROSTER_UPDATE")
+	ok(hasWord(con, mAt) and not hasWord(con, mScroll), "case 2 mage keeps innState, hides scroll line")
+	resetOrder(id2)
+
+	-- Case 3: scroll on cooldown at accept + live BAG_UPDATE_COOLDOWN refresh when cooldown expires
+	m:setBag(213548, 1)
+	local cdStart = m.env.GetTime()
+	m.player.itemCooldowns = { [213548] = { start = cdStart, duration = 60, enable = 1 } }
+	b.env.IsResting = function() return false end
+	local id3 = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
+	ok(id3 ~= nil, "case 3 order placed")
+	w:advance(1)
+	eq(m.W.Eats.AcceptOrder(id3), true, "case 3 accept on cooldown")
+	w:advance(1)
+	local a3 = E.sent(w, MAGE, "a")
+	eq(a3[#a3][6], "0", "case 3 sends scroll=0 while on cooldown")
+	eq((b.W.Eats.Order(id3) or {}).mageScroll, false, "case 3 buyer mageScroll=false")
+	ok(not hasWord(card, bWait) and not hasWord(card, bAt), "case 3 buyer hides innTip while scroll was on cooldown")
+	local slot3 = con.offer.wuberOffers[1]
+	ok(hasWord(con, mNot) and not H.visible(slot3.askInn), "case 3 mage hides Ask while on cooldown")
+	-- Advance past cooldown and fire BAG_UPDATE_COOLDOWN -> Ask appears live
+	w:advance(61)
+	m:fire("BAG_UPDATE_COOLDOWN")
+	ok(H.visible(slot3.askInn), "case 3 BAG_UPDATE_COOLDOWN shows Ask when cooldown expires")
+	-- Buyer rests + groups -> scroll line shows live, then re-cooldown hides it live
+	m.W.Eats.SetBuyerResting(id3, true)
+	w:group({ m.player.name, b.player.name })
+	m:fire("GROUP_ROSTER_UPDATE")
+	ok(hasWord(con, mScroll), "case 3 scroll line shows after cooldown expired")
+	m.player.itemCooldowns[213548] = { start = m.env.GetTime(), duration = 60, enable = 1 }
+	m:fire("BAG_UPDATE_COOLDOWN")
+	ok(not hasWord(con, mScroll), "case 3 BAG_UPDATE_COOLDOWN hides scroll line when back on cooldown")
+	-- Clear cooldown and fire BAG_UPDATE_COOLDOWN -> scroll line returns, remove scroll (BAG_UPDATE_DELAYED) -> hides
+	m.player.itemCooldowns[213548] = nil
+	m:fire("BAG_UPDATE_COOLDOWN")
+	ok(hasWord(con, mScroll), "case 3 scroll line returns when cooldown clears")
+	m:setBag(213548, 0) -- fires BAG_UPDATE_DELAYED
+	ok(not hasWord(con, mScroll), "case 3 BAG_UPDATE_DELAYED hides scroll line when scroll removed")
+	-- Buyer card still reflects mageScroll=false from accept
+	ok(not hasWord(card, bWait) and not hasWord(card, bAt), "case 3 buyer stays hidden after Mage cooldown changes")
+	resetOrder(id3)
+	T.clean(w)
+end)
+
+test("eats inn fast: legacy accept without scroll field and unreliable cooldown API fail-closed", function()
+	if not T.HAVE_UI then return end
+	local w, m, b = setupPair()
+	local bL, mL = b.W.L, m.W.L
+	local bWait = bL["Faster delivery: wait at an Inn or in a city."]
+	local bAt = bL["You're at an Inn: your Mage can reach you fast."]
+	local mAt = mL["Buyer is at an Inn."]
+	local mNot = mL["Buyer is not at an Inn."]
+	local mScroll = mL["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."]
+
+	local card = E.card(b, 320)
+	local con = E.console(m, 340)
+	con:ClearAllPoints()
+	con:SetPoint("TOPLEFT", m.env.UIParent, "TOPLEFT", 10, -10)
+
+	-- Case 4: old client sends O~1~a~e1~<id> with no scroll field -> treated as false
+	m:setBag(213548, 1)
+	b.env.IsResting = function() return false end
+	local id4 = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
+	ok(id4 ~= nil, "case 4 order placed")
+	w:advance(1)
+	w:inject(MAGE, "O~1~a~e1~" .. id4, "WHISPER", b)
+	w:advance(0.5)
+	eq((b.W.Eats.Order(id4) or {}).state, "accepted", "case 4 legacy accept accepted")
+	eq((b.W.Eats.Order(id4) or {}).mageScroll, false, "case 4 legacy accept mageScroll=false")
+	ok(not hasWord(card, bWait) and not hasWord(card, bAt), "case 4 buyer hides innTip when not resting")
+	b.env.IsResting = function() return true end
+	b:fire("PLAYER_UPDATE_RESTING")
+	ok(not hasWord(card, bWait) and not hasWord(card, bAt), "case 4 buyer hides innTip when resting")
+	m.W.Eats.DeclineOrder(id4)
+	b.W.Eats.CancelOrder(id4)
+	w:advance(m.W.Eats.EATS.CANCEL_WAIT + 1)
+	w:leave(b.player.name)
+	w:advance(0.5)
+
+	-- Case 5: unreliable cooldown API at accept & draw time -> fail-closed false on both sides
+	local origCC, origCI, origGCd = m.env.C_Container, m.env.C_Item, m.env.GetItemCooldown
+	local origCICd = origCI.GetItemCooldown
+	m.env.C_Container = false
+	origCI.GetItemCooldown = false
+	m.env.GetItemCooldown = function() return H.SECRET, 0, 1 end
+	b.env.IsResting = function() return true end
+	local id5 = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
+	ok(id5 ~= nil, "case 5 order placed")
+	w:advance(1)
+	eq(m.W.Eats.AcceptOrder(id5), true, "case 5 accept with secret cooldown")
+	w:advance(1)
+	local a5 = E.sent(w, MAGE, "a")
+	eq(a5[#a5][6], "0", "case 5 sends scroll=0 on secret cooldown")
+	eq((b.W.Eats.Order(id5) or {}).mageScroll, false, "case 5 buyer mageScroll=false")
+	ok(not hasWord(card, bWait) and not hasWord(card, bAt), "case 5 buyer hides innTip")
+	w:group({ m.player.name, b.player.name })
+	m:fire("GROUP_ROSTER_UPDATE")
+	ok(hasWord(con, mAt) and not hasWord(con, mScroll), "case 5 mage hides scroll line")
+	m.W.Eats.SetBuyerResting(id5, false)
+	local slot5 = con.offer.wuberOffers[1]
+	ok(hasWord(con, mNot) and not H.visible(slot5.askInn), "case 5 mage hides Ask button")
+	origCI.GetItemCooldown = origCICd
+	m.env.C_Container, m.env.C_Item, m.env.GetItemCooldown = origCC, origCI, origGCd
 	T.clean(w)
 end)

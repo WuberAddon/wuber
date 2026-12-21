@@ -2690,7 +2690,7 @@ do
 			guarded(r, "check", function()
 				local Eats = type(W.Eats) == "table" and W.Eats or nil
 				if not (Eats and fn(Eats, "HomeCard") and fn(Eats, "Console") and fn(Eats, "IsResting")
-					and fn(Eats, "BuyerInGroup") and fn(Eats, "SetBuyerResting")) then
+					and fn(Eats, "BuyerInGroup") and fn(Eats, "SetBuyerResting") and fn(Eats, "HasScrollReady")) then
 					r.check = { skip = "Eats Inn fast helpers not available" } return
 				end
 				local upf = rawget(_G, "UIParent")
@@ -2700,7 +2700,7 @@ do
 				end
 				local savedEats, savedDb = {}, {}
 				local keys = { "IsOn", "CardState", "IsMage", "SignedUp", "Delivering", "Couriers", "SilentText",
-					"MyOrder", "Offers", "Stock", "IsResting", "BuyerInGroup", "ActiveOrder", "InviteBlock",
+					"MyOrder", "Offers", "Stock", "IsResting", "BuyerInGroup", "HasScrollReady", "ActiveOrder", "InviteBlock",
 					"FindLines", "PinView" }
 				for _, k in ipairs(keys) do savedEats[k] = Eats[k] end
 				if type(W.db) == "table" then
@@ -2714,8 +2714,9 @@ do
 					if type(W.db) == "table" then W.db.eatsCard, W.db.eatsOff = true, false end
 					local resting = false
 					local inGroup = false
+					local scrollReady = true
 					local buyerOrder = { id = "labinn1", role = "buyer", mage = "mia-lab", mageName = "Miarosalind",
-						state = "accepted", fee = 5000, at = 1, rows = { { item = "w", stacks = 1 } } }
+						state = "accepted", mageScroll = true, fee = 5000, at = 1, rows = { { item = "w", stacks = 1 } } }
 					local mageOrder = { id = "labinn2", role = "mage", buyer = "bea-lab", buyerName = "Bea",
 						map = 1411, level = 37, state = "accepted", fee = 5000, at = 1, acceptedAt = 0,
 						buyerResting = false, rows = { { item = 8077, stacks = 1 } } }
@@ -2725,7 +2726,8 @@ do
 					Eats.Couriers = function() return {} end
 					Eats.IsResting = function() return resting end
 					Eats.BuyerInGroup = function() return inGroup end
-					-- Buyer card: non-resting vs resting
+					Eats.HasScrollReady = function() return scrollReady end
+					-- Buyer card: non-resting vs resting (with scroll) and hidden (no scroll)
 					Eats.IsMage = function() return false end
 					Eats.MyOrder = function() return buyerOrder end
 					local card = Eats.HomeCard(holder, 320)
@@ -2737,8 +2739,12 @@ do
 					Eats.RefreshCard()
 					local btAt = visibleTexts(card)
 					r.buyerAt = hasText(btAt, atKey) and not hasText(btAt, waitKey)
+					buyerOrder.mageScroll = false
+					Eats.RefreshCard()
+					local btNoScroll = visibleTexts(card)
+					r.buyerNoScroll = not hasText(btNoScroll, waitKey) and not hasText(btNoScroll, atKey)
 					callm(card, "Hide")
-					-- Mage console: buyer not resting vs resting + in group
+					-- Mage console: buyer not resting vs resting + in group, with scrollReady true and false
 					Eats.IsMage = function() return true end
 					Eats.SignedUp = function() return true end
 					Eats.Delivering = function() return true end
@@ -2754,12 +2760,21 @@ do
 					local con = Eats.Console(holder, 320)
 					local mtWait = visibleTexts(con)
 					r.mageWait = hasText(mtWait, mNot) and hasText(mtWait, mAsk) and not hasText(mtWait, mAt) and not hasText(mtWait, mScroll)
+					scrollReady = false
+					Eats.RefreshConsole()
+					local mtWaitNoScroll = visibleTexts(con)
+					r.mageWaitNoScroll = hasText(mtWaitNoScroll, mNot) and not hasText(mtWaitNoScroll, mAsk) and not hasText(mtWaitNoScroll, mAt) and not hasText(mtWaitNoScroll, mScroll)
+					scrollReady = true
 					mageOrder.buyerResting = true
 					inGroup = true
 					Eats.RefreshConsole()
 					local mtAt = visibleTexts(con)
 					r.mageAt = hasText(mtAt, mAt) and hasText(mtAt, mScroll) and not hasText(mtAt, mNot) and not hasText(mtAt, mAsk)
-					r.check = { ok = r.buyerWait and r.buyerAt and r.mageWait and r.mageAt }
+					scrollReady = false
+					Eats.RefreshConsole()
+					local mtAtNoScroll = visibleTexts(con)
+					r.mageAtNoScroll = hasText(mtAtNoScroll, mAt) and not hasText(mtAtNoScroll, mScroll) and not hasText(mtAtNoScroll, mNot) and not hasText(mtAtNoScroll, mAsk)
+					r.check = { ok = r.buyerWait and r.buyerAt and r.buyerNoScroll and r.mageWait and r.mageWaitNoScroll and r.mageAt and r.mageAtNoScroll }
 				end)
 				for _, k in ipairs(keys) do Eats[k] = savedEats[k] end
 				if type(W.db) == "table" then
@@ -2779,7 +2794,8 @@ do
 			if r.check.ok then
 				return "pass", "buyer card and Mage console switched cleanly between resting and non-resting states (stubs restored)"
 			end
-			return "look", ("buyerWait=%s buyerAt=%s mageWait=%s mageAt=%s"):format(
-				tostring(r.buyerWait), tostring(r.buyerAt), tostring(r.mageWait), tostring(r.mageAt))
+			return "look", ("buyerWait=%s buyerAt=%s buyerNoScroll=%s mageWait=%s mageWaitNoScroll=%s mageAt=%s mageAtNoScroll=%s"):format(
+				tostring(r.buyerWait), tostring(r.buyerAt), tostring(r.buyerNoScroll),
+				tostring(r.mageWait), tostring(r.mageWaitNoScroll), tostring(r.mageAt), tostring(r.mageAtNoScroll))
 		end })
 end

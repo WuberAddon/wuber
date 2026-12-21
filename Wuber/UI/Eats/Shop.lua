@@ -8,11 +8,11 @@
 --   Mage / Cancel (the Mage's only). Fit rule from the start: every label is a T.Para line (wraps, the card grows) or a
 --   full-width T.Pill (T.Box bound); no typed width on a translated label. Every button refuses in combat.
 -- API: Eats.ShopDraw, Eats.DrawOffers, Eats.SHOP_WORDS
--- Internals: WORDS, NOTE, MAX_ROWS, made, offerHolders, cancelNotice, openAskInnChat, buildShop, para, pill, stepper, rankRow, put, listed, has, canMake,
+-- Internals: WORDS, NOTE, MAX_ROWS, made, offerHolders, cancelNotice, openAskInnChat, refreshOffersScroll, buildShop, para, pill, stepper, rankRow, put, listed, has, canMake,
 --   offers, kindChoices, pickedIndex, drawKind, drawMore, marks, mark, rowLabel, drawList, drawSheet, drawStatus, buildOffer, drawOffer
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage, Eats.Order, UI.Eats.Card, UI.Eats.Console
 -- Later: (none)
--- Events: listens Listen EATS, On PLAYER_REGEN_ENABLED, On GROUP_ROSTER_UPDATE; fires (none)
+-- Events: listens Listen EATS, On PLAYER_REGEN_ENABLED, On GROUP_ROSTER_UPDATE, On BAG_UPDATE_DELAYED, On BAG_UPDATE_COOLDOWN; fires (none)
 -- Standalone: no
 -- Test: tests/eats/shop_layout_test.lua
 -- From: new in Wuber 2.6.0
@@ -578,7 +578,7 @@ local function drawStatus(sh, o, y)
 	local h = sh.holder
 	y = put(h, sh.status, Eats.StatusText(o) or "", y)
 	y = put(h, sh.what, Eats.RowsText(o.rows), y)
-	y = put(h, sh.innTip, o.state == "accepted" and ((type(Eats.IsResting) == "function" and Eats.IsResting()) and WORDS.innBuyerAt or WORDS.innBuyerWait) or false, y)
+	y = put(h, sh.innTip, (o.state == "accepted" and o.mageScroll == true) and ((type(Eats.IsResting) == "function" and Eats.IsResting()) and WORDS.innBuyerAt or WORDS.innBuyerWait) or false, y)
 	-- (E5) the map with the Mage pin on an accepted order (UI.Eats.Tracker, guarded)
 	if type(Eats.TrackerDraw) == "function" then y = Eats.TrackerDraw(h, sh.inner, y) end
 	-- (UI.Eats.Handover) the hand-over strip under the status: "Type 50s", I got it, the stars
@@ -679,11 +679,12 @@ local function drawOffer(holder, f, o, y)
 	y = put(holder, f.fee, fee, y)
 	y = put(holder, f.state, state or false, y)
 	local waiting, accepted = o.state == "waiting", o.state == "accepted"
+	local scrollReady = accepted and type(Eats.HasScrollReady) == "function" and Eats.HasScrollReady() == true
 	local innText, scrollText = false, false
 	if accepted then
 		if o.buyerResting == true then
 			innText = WORDS.innMageAt
-			if type(Eats.BuyerInGroup) == "function" and Eats.BuyerInGroup(o) then scrollText = WORDS.innMageScroll end
+			if scrollReady and type(Eats.BuyerInGroup) == "function" and Eats.BuyerInGroup(o) then scrollText = WORDS.innMageScroll end
 		elseif o.buyerResting == false then
 			innText = WORDS.innMageNot
 		end
@@ -702,7 +703,7 @@ local function drawOffer(holder, f, o, y)
 	-- (2.8.0) put shows on nil, so the sheet's flag is made a real true/false: before, Try again, Hand over and Cancel
 	-- showed from the moment of Accept (f.sheet nil), not only after "Can't reach them"
 	local sheet = (accepted and f.sheet == true) and true or false
-	y = put(holder, f.askInn, accepted and o.buyerResting ~= true and not sheet, y)
+	y = put(holder, f.askInn, accepted and scrollReady and o.buyerResting ~= true and not sheet, y)
 	y = put(holder, f.reach, accepted and not sheet, y)
 	y = put(holder, f.again, sheet, y)
 	y = put(holder, f.hand, sheet, y)
@@ -775,6 +776,13 @@ W.On("GROUP_ROSTER_UPDATE", function()
 		Eats.Safe("offers-roster", Eats.RefreshConsole)
 	end
 end)
+local function refreshOffersScroll()
+	if Eats.IsOn() and #offerHolders > 0 and type(Eats.RefreshConsole) == "function" then
+		Eats.Safe("offers-scroll", Eats.RefreshConsole)
+	end
+end
+W.On("BAG_UPDATE_DELAYED", refreshOffersScroll)
+W.On("BAG_UPDATE_COOLDOWN", refreshOffersScroll)
 W.On("PLAYER_REGEN_ENABLED", function()
 	local anyShop, anyOffer = false, false
 	for _, sh in ipairs(made) do

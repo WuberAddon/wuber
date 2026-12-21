@@ -717,10 +717,10 @@ do
 			{ mages = 1, order = { id = "demo1", state = "accepted", mageName = MAGES[1].name, mage = MAGES[1].key,
 				rows = { { item = "w", stacks = 4 }, { item = "f", stacks = 2 } }, fee = 1500, at = 0 } } },
 		{ "eats_card_inn_wait", "Wuber Eats card accepted order: buyer not resting, faster-delivery Inn hint",
-			{ mages = 1, resting = false, order = { id = "demo1", role = "buyer", state = "accepted", mageName = MAGES[1].name, mage = MAGES[1].key,
+			{ mages = 1, resting = false, order = { id = "demo1", role = "buyer", state = "accepted", mageScroll = true, mageName = MAGES[1].name, mage = MAGES[1].key,
 				rows = { { item = "w", stacks = 4 }, { item = "f", stacks = 2 } }, fee = 1500, at = 0 } } },
 		{ "eats_card_inn_at", "Wuber Eats card accepted order: buyer resting, fast-delivery Inn confirmation",
-			{ mages = 1, resting = true, order = { id = "demo1", role = "buyer", state = "accepted", mageName = MAGES[1].name, mage = MAGES[1].key,
+			{ mages = 1, resting = true, order = { id = "demo1", role = "buyer", state = "accepted", mageScroll = true, mageName = MAGES[1].name, mage = MAGES[1].key,
 				rows = { { item = "w", stacks = 4 }, { item = "f", stacks = 2 } }, fee = 1500, at = 0 } } },
 		{ "eats_console", "Wuber Eats Mage console: You can make and mixed ranks in bags",
 			{ mages = 0, console = true } },
@@ -797,6 +797,7 @@ do
 						shotStub(Eats, "Offers", function() return { order } end)
 						shotStub(Eats, "ActiveOrder", function() return order end)
 						shotStub(Eats, "BuyerInGroup", function() return o.inGroup == true end)
+						shotStub(Eats, "HasScrollReady", function() return true end)
 						shotStub(Eats, "InviteBlock", function() return o.inGroup and "grouped" or nil end)
 					elseif o.offer then
 						shotStub(Eats, "Stock", function()
