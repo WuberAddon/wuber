@@ -335,8 +335,11 @@ def jsonld(meta, cfg, url):
         blocks.append({"@context": "https://schema.org", "@type": "VideoObject", "name": v["title"], "description": v["description"],
                        "thumbnailUrl": [base + "assets/img/%s-720.webp" % v["image"]], "duration": "PT%dM%dS" % divmod(length, 60),
                        "uploadDate": day, "embedUrl": "https://www.youtube-nocookie.com/embed/" + vid, "inLanguage": "en"})
-    return "\n".join('<script type="application/ld+json">%s</script>' % json.dumps(b, ensure_ascii=False, separators=(",", ":"))
-                     for b in blocks)
+    return "\n".join(
+        '<script type="application/ld+json">%s</script>'
+        % json.dumps(b, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+        for b in blocks
+    )
 
 
 def breadcrumbs_html(meta, root):
@@ -412,6 +415,33 @@ def live_downloads(cfg):
         return 0
 
 
+WOWUP_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+WOWUP_REPO = "https://github.com/wuberaddon/wuber"
+
+
+def _norm_repo(url):
+    s = (url or "").strip().lower().rstrip("/")
+    if s.endswith(".git"):
+        s = s[:-4].rstrip("/")
+    return s
+
+
+def wowup_addon_url(addons):
+    """Return the WowUp addon page URL for the exact Wuber repository entry, or None."""
+    for item in addons or []:
+        if not isinstance(item, dict):
+            continue
+        if _norm_repo(item.get("repository")) != WOWUP_REPO:
+            continue
+        raw_id = item.get("id")
+        if raw_id is None or isinstance(raw_id, bool):
+            continue
+        aid = str(raw_id).strip()
+        if WOWUP_ID.fullmatch(aid):
+            return "https://wowup.io/addons/%s" % aid
+    return None
+
+
 def fetch_downloads(cfg):
     """Fetch live download counts (CurseForge + Wago + GitHub) and upgrade WowUp link if indexed."""
     cf_dl = wago_dl = gh_dl = 0
@@ -450,14 +480,12 @@ def fetch_downloads(cfg):
         print("build-site: GitHub count skipped (%s)" % e)
     try:
         wu = json.loads(_http_text("https://hub.wowup.io/addons/search?query=Wuber"))
-        for item in wu.get("addons") or []:
-            if "wuberaddon/wuber" in (item.get("repository") or "").lower() and item.get("id"):
-                wu_url = "https://wowup.io/addons/%s" % item["id"]
-                cfg["wowup"] = wu_url
-                for s in cfg.get("other_stores", []):
-                    if s.get("name") == "WowUp":
-                        s["url"] = wu_url
-                break
+        wu_url = wowup_addon_url(wu.get("addons"))
+        if wu_url:
+            cfg["wowup"] = wu_url
+            for s in cfg.get("other_stores", []):
+                if s.get("name") == "WowUp":
+                    s["url"] = wu_url
     except Exception as e:
         print("build-site: WowUp Hub lookup skipped (%s)" % e)
     fallback = int(cfg.get("downloads_fallback") or 0)
@@ -509,25 +537,27 @@ def render(meta, cfg, tpl, root=None):
             '<a class="dl-portal" href="%s" rel="noopener" '
             'aria-label="%s Downloads across CurseForge, Wago Addons, WowUp and GitHub Releases" '
             'title="Total downloads across CurseForge, Wago Addons, WowUp and GitHub Releases">%s</a>'
-        ) % (cfg["curseforge"], html.escape(dl_count), dl_inner)
+        ) % (html.escape(cfg["curseforge"], quote=True), html.escape(dl_count, quote=True), dl_inner)
+    esc = lambda s: html.escape(str(s), quote=True)
     values = {
-        "root": root, "title": html.escape(meta["title"]), "description": html.escape(meta["description"]),
-        "canonical": url, "og_image": base + meta.get("og_image", cfg["og_image"]), "og_type": meta.get("og_type", "website"),
-        "og_image_width": str(meta.get("og_image_width", 1200)), "og_image_height": str(meta.get("og_image_height", 630)),
-        "og_image_alt": html.escape(meta.get("og_image_alt", "The Wuber Summons crest: a purple portal in a gold shield")),
-        "theme_color": cfg["theme_color"], "jsonld": jsonld(meta, cfg, url),
-        "crumbs": breadcrumbs_html(meta, root), "version": cfg["version"], "curseforge": cfg["curseforge"],
-        "curseforge_title": html.escape(cfg["curseforge_title"]), "potato_mode": cfg["potato_mode"],
+        "root": esc(root), "title": esc(meta["title"]), "description": esc(meta["description"]),
+        "canonical": esc(url), "og_image": esc(base + meta.get("og_image", cfg["og_image"])), "og_type": esc(meta.get("og_type", "website")),
+        "og_image_width": esc(meta.get("og_image_width", 1200)), "og_image_height": esc(meta.get("og_image_height", 630)),
+        "og_image_alt": esc(meta.get("og_image_alt", "The Wuber Summons crest: a purple portal in a gold shield")),
+        "theme_color": esc(cfg["theme_color"]), "jsonld": jsonld(meta, cfg, url),
+        "crumbs": breadcrumbs_html(meta, root), "version": esc(cfg["version"]), "curseforge": esc(cfg["curseforge"]),
+        "curseforge_title": esc(cfg["curseforge_title"]), "potato_mode": esc(cfg["potato_mode"]),
         "video": video_card(meta, cfg, root),
         "addon_cards": addon_cards(cfg, root), "addon_footer": addon_footer(cfg),
-        "wago": cfg["wago"], "wowup": cfg["wowup"], "github_releases": cfg["github_releases"],
-        "downloads_count": html.escape(dl_count), "download_portal": dl_portal,
-        "discord": cfg["discord"], "github": cfg["github"], "live": cfg["live"], "kofi": cfg["kofi"], "year": str(date.today().year),
-        "eats_video": cfg.get("eats_video", ""),
-        "robots": meta.get("robots", "index,follow"), "body_class": meta.get("body_class", "page"),
-        "other_stores": " · ".join('<a href="%s" rel="noopener">%s</a>' % (html.escape(s["url"]), html.escape(s["name"]))
+        "wago": esc(cfg["wago"]), "wowup": esc(cfg["wowup"]), "github_releases": esc(cfg["github_releases"]),
+        "downloads_count": esc(dl_count), "download_portal": dl_portal,
+        "discord": esc(cfg["discord"]), "github": esc(cfg["github"]), "live": esc(cfg["live"]), "kofi": esc(cfg["kofi"]), "year": str(date.today().year),
+        "eats_video": esc(cfg.get("eats_video", "")),
+        "robots": esc(meta.get("robots", "index,follow")), "body_class": esc(meta.get("body_class", "page")),
+        "frame_src": "https://www.youtube-nocookie.com" if video_of(meta, cfg) else "'none'",
+        "other_stores": " · ".join('<a href="%s" rel="noopener">%s</a>' % (esc(s["url"]), esc(s["name"]))
                                    for s in cfg.get("other_stores", [])),
-        "modified": meta["modified"],
+        "modified": esc(meta["modified"]),
     }
     body = fill(body, dict(values, install=fill(read(os.path.join(SITE, "templates", "install.html")), values)))
     values["content"] = body
@@ -557,7 +587,7 @@ def changelog_page(cfg):
         anchor = "v" + v.replace(".", "-")
         toc.append('<a href="#%s">%s</a>' % (anchor, v))
         if not h:
-            h = '<p>The notes for this version are on <a href="%s/releases/tag/v%s" rel="noopener">its GitHub Release</a>.</p>' % (cfg["github"], v)
+            h = '<p>The notes for this version are on <a href="%s/releases/tag/v%s" rel="noopener">its GitHub Release</a>.</p>' % (html.escape(cfg["github"], quote=True), html.escape(v, quote=True))
         rows.append('<section class="release reveal" id="%s"><h2>Wuber %s%s</h2>%s</section>' % (
             anchor, v, ' <span class="chip">current</span>' if v == cfg["version"] else "", h))
     body = ("<!--meta {}-->" + '<header class="page-head"><div class="wrap narrow">{{crumbs}}<p class="eyebrow">Changelog · every release</p><h1>Wuber changelog</h1>'
