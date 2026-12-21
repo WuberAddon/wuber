@@ -286,6 +286,32 @@ test("drive.callout: solo sends nothing; never SAY, YELL, WHISPER, or public cha
 	T.clean(w)
 end)
 
+test("drive.callout: on a mount with a long greeting the callout goes, not the dismount", function()
+	local function mounted(greeting)
+		local w, ana = setupSellParty()
+		local DR = ana.W.Drive
+		DR.SetOpt("summonCallout", true)
+		if greeting then DR.SetTemplate("greet", greeting) end
+		w:addBot(DAN)
+		w:botWhisper(DAN, ana, "summon pls")
+		w:advance(3.5)
+		ana.mounted = true
+		w:advance(1.2)
+		local p = DR.Plan()
+		ok(p.summon ~= nil and p.greets == true, "greets and summons")
+		ok(p.macrotext:find("/dismount", 1, true), "gets off the mount: " .. p.macrotext)
+		ok(p.macrotext:find("/cast ", 1, true), "casts")
+		press(ana)
+		w:advance(1.5)
+		eq(ana.mounted, false, "off the mount")
+		local posts = #calloutPosts(w, ANA)
+		T.clean(w)
+		return posts
+	end
+	eq(mounted("Hi!"), 1, "a short greeting leaves room for the callout")
+	eq(mounted(string.rep("x", 150)), 0, "a long one does not: the callout is left out")
+end)
+
 test("drive.callout: 255-char macro budget drops callout gracefully without breaking cast", function()
 	local w, ana = setupSellParty()
 	local DR = ana.W.Drive

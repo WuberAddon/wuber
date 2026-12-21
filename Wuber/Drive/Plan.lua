@@ -277,7 +277,7 @@ local function castStep(plan, add, whisperOf, mode)
 	local summon, greets, calledOut
 	if mode == "macro" and owesGreet(up) then
 		local greet = whisperOf(up, "greet")
-		if callout and add(withCast({ greet, callout })) then
+		if callout and add(withCast({ greet, callout }), true) then
 			summon, greets, calledOut = up, true, true
 		elseif add(withCast({ greet })) then
 			summon, greets = up, true
@@ -288,7 +288,7 @@ local function castStep(plan, add, whisperOf, mode)
 			says[#says + 1] = W.Lf("whispers %s the greeting (the summon is the next click)", short(up.name))
 		end
 		-- otherwise this click is full: the summon, with its greeting, is the next one
-	elseif callout and add(withCast({ callout })) then
+	elseif callout and add(withCast({ callout }), true) then
 		summon, calledOut = up, true
 		if mode == "box" and owesGreet(up) and not plan.box then plan.box = { c = up, kind = "greet" } end
 	elseif add(cast) then
@@ -668,7 +668,8 @@ function DR.Plan()
 
 	local chat = DR.ChatMode and DR.ChatMode() or "macro"
 	local lines, marks, doing, says = {}, plan.marks, plan.doing, plan.says
-	local function add(more)
+	-- needAll: fits whole or not at all (the group callout goes before "/dismount" does)
+	local function add(more, needAll)
 		local all, off = {}, nil
 		for i = 1, #lines do all[i] = lines[i] end
 		for i = 1, #more do
@@ -676,7 +677,7 @@ function DR.Plan()
 			if more[i] == "/dismount" then off = #all end
 		end
 		-- (#394) a long greeting leaves no room for "/dismount": the click greets and casts as it did before, never one click more
-		if off and macroLength(all) > DR.MACRO_MAX then
+		if off and not needAll and macroLength(all) > DR.MACRO_MAX then
 			table.remove(all, off)
 			off = nil
 		end
