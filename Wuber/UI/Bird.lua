@@ -1447,7 +1447,8 @@ do
 	end
 
 	local function waitText(d)
-		local wait = (type(UI.SummonWait) == "function" and N(call(UI.SummonWait, d))) or (W.SUMMON_SECS or 30)
+		local wait = type(UI.SummonWait) == "function" and N(call(UI.SummonWait, d)) or nil
+		if not wait or wait ~= wait or wait <= 0 then wait = W.SUMMON_SECS or 30 end
 		if wait < 60 then return string.format("~%ds", math.floor(wait + 0.5)) end
 		return string.format("~%dm", math.max(1, math.floor(wait / 60 + 0.5)))
 	end
@@ -1626,7 +1627,7 @@ do
 		end
 		if not force then
 			if nowT - ns.loginAt < NEXT_STOP_LOGIN then return false end
-			if type(entry.since) ~= "number" then return false end
+			if type(entry.since) ~= "number" or entry.since ~= entry.since then return false end
 			if entry.since - ns.loginAt < NEXT_STOP_LOGIN then return false end
 			if entry.mark and nowT - entry.since > NEXT_STOP_MARK then return false end
 		end
