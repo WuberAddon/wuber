@@ -5,7 +5,7 @@
 -- API: W.Print, W.Error, W.Safe, W.errorLog, W.eventLog, W.debugLog, W.Debug, W.After, W.Every, W.Now, W.frame, W.On, W.Listen,
 --   W.Fire, W.Sep, W.IsRealmTail, W.SplitName, W.Key, W.Tell, W.Short, W.Full, W.StreamOn, W.ShowName, W.ShowService, W.streamAlias, W.UnitName, W.Me, W.Int, W.Split,
 --   W.Money, W.MoneyIcons, W.ParseMoney, W.Clean, W.Ago, W.SOUND, W.Sound, W.QuietWhy, W.InBattleground, W.NewsHeldInside, W.InCombat, W.InGroup, W.AfterCombat,
---   W.InInstance, W.blocked, W.blockedAt, W.crumbs, W.Crumb, W.Build, W.IsBlocked, W.IsProven, W.Try, W.RetryBlocked, W.OnLogin, W.GamepadUI
+--   W.InInstance, W.Restricted, W.blocked, W.blockedAt, W.crumbs, W.Crumb, W.Build, W.IsBlocked, W.IsProven, W.Try, W.RetryBlocked, W.OnLogin, W.GamepadUI
 -- Internals: (none)
 -- Uses: (none)
 -- Later: Core.Perf
@@ -638,6 +638,25 @@ end
 function W.NewsHeldInside()
 	if not W.InInstance() then return false end
 	return not (W.db and W.db.bgAlerts == true and W.InBattleground())
+end
+
+-- Whether the game restricts addons just now, so a call its documentation marks HasRestrictions (SetPropagateMouseClicks,
+-- SetPropagateKeyboardInput, SendChatMessage...) would be refused with "Interface action failed because of an AddOn":
+-- a fight, a boss fight, a keystone, a battleground or arena match, or a restricted map (Enum.AddOnRestrictionType,
+-- C_RestrictedActions.IsAddOnRestrictionActive; RestrictedActionsConstantsDocumentation.lua). A battleground's match is
+-- restricted out of combat too (a player's report, 20 Dec 2026). A client that cannot say: every instance counts.
+local RESTRICTION_KINDS = { { "Combat", 0 }, { "Encounter", 1 }, { "ChallengeMode", 2 }, { "PvPMatch", 3 }, { "Map", 4 } }
+function W.Restricted()
+	if W.InCombat() then return true end
+	local RA = rawget(_G, "C_RestrictedActions")
+	local ask = type(RA) == "table" and RA.IsAddOnRestrictionActive or nil
+	if type(ask) ~= "function" then return W.InInstance() end
+	local E = type(Enum) == "table" and type(Enum.AddOnRestrictionType) == "table" and Enum.AddOnRestrictionType or {}
+	for _, k in ipairs(RESTRICTION_KINDS) do
+		local ok, on = pcall(ask, E[k[1]] or k[2])
+		if ok and W.Plain(on) == true then return true end
+	end
+	return false
 end
 
 -- What the game refused this addon (ADDON_ACTION_BLOCKED / _FORBIDDEN): W.blocked[func] = true.

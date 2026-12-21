@@ -12,7 +12,7 @@ local VALID_EVIDENCE = {
 
 test("b4 api world: ledger schema, honest evidence, and fake-game conformance", function()
 	local rows = assert(dofile(LEDGER_PATH))
-	ok(type(rows) == "table" and #rows == 111, "ledger has 111 rows")
+	ok(type(rows) == "table" and #rows == 112, "ledger has 112 rows")
 
 	local seen = {}
 	for i, row in ipairs(rows) do
@@ -147,6 +147,27 @@ test("b4 api world: ledger schema, honest evidence, and fake-game conformance", 
 	eq(type(m2), "number", "C_Map.GetMapPosFromWorldPos returns mapID")
 	eq(type(mpos), "table", "C_Map.GetMapPosFromWorldPos returns Vector2D")
 	eq(type(e.C_Map.OpenWorldMap), "function", "C_Map.OpenWorldMap exists")
+
+	eq(type(e.C_RestrictedActions.IsAddOnRestrictionActive), "function", "C_RestrictedActions.IsAddOnRestrictionActive exists")
+	eq(e.C_RestrictedActions.IsAddOnRestrictionActive(e.Enum.AddOnRestrictionType.Combat), false,
+		"C_RestrictedActions.IsAddOnRestrictionActive Combat false out of combat")
+	eq(e.C_RestrictedActions.IsAddOnRestrictionActive(e.Enum.AddOnRestrictionType.PvPMatch), false,
+		"C_RestrictedActions.IsAddOnRestrictionActive PvPMatch false in open world")
+	c.player.combat = true
+	eq(e.C_RestrictedActions.IsAddOnRestrictionActive(e.Enum.AddOnRestrictionType.Combat), true,
+		"C_RestrictedActions.IsAddOnRestrictionActive Combat true in combat")
+	c.player.combat = false
+	c.player.instance = "pvp"
+	eq(e.C_RestrictedActions.IsAddOnRestrictionActive(e.Enum.AddOnRestrictionType.PvPMatch), true,
+		"C_RestrictedActions.IsAddOnRestrictionActive PvPMatch true in battleground")
+	c.player.instance = "arena"
+	eq(e.C_RestrictedActions.IsAddOnRestrictionActive(e.Enum.AddOnRestrictionType.PvPMatch), true,
+		"C_RestrictedActions.IsAddOnRestrictionActive PvPMatch true in arena")
+	c.player.instance = nil
+	c.player.restrictions = { [e.Enum.AddOnRestrictionType.Encounter] = true }
+	eq(e.C_RestrictedActions.IsAddOnRestrictionActive(e.Enum.AddOnRestrictionType.Encounter), true,
+		"C_RestrictedActions.IsAddOnRestrictionActive reflects player.restrictions override")
+	c.player.restrictions = nil
 
 	eq(type(e.C_SummonInfo.ConfirmSummon), "function", "C_SummonInfo.ConfirmSummon exists")
 	eq(type(e.C_SummonInfo.GetSummonConfirmSummoner), "function", "C_SummonInfo.GetSummonConfirmSummoner exists")
