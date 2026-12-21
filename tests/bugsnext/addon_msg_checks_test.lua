@@ -23,16 +23,22 @@ test("addon msg checks: Bell ignores BH and BE when AlertWindow is off", functio
 	T.clean(w)
 end)
 
-test("addon msg checks: Bell ignores non-crew strangers after pairing and bounds stranger hints", function()
+test("addon msg checks: Bell requires own driver on first BH and bounds stranger hints", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
 	local DR = r.W.Drive
 	DR.SetAlertWindow(true)
 	DR.BellForget()
-	-- Opted-in alert window pairs with first crew hello
+	-- Unlisted sender on empty team is ignored
+	r:fire("CHAT_MSG_ADDON", "WUBERT", "BH~1~OtherSvc~bob~Bob~2.9.0", "WHISPER", "Bob")
+	eq(#r.W.db.drive.bell.team, 0, "unlisted sender not added to empty team")
+	-- Own driver is accepted
+	local origBookOwn = DR.BookOwn
+	DR.BookOwn = function(k) return k == "bea jones" end -- stub: mark Bea Jones as own driver for pairing test
 	r:fire("CHAT_MSG_ADDON", "WUBERT", "BH~1~MySvc~bea jones~Bea Jones~2.9.0", "WHISPER", "Bea Jones")
-	eq(#r.W.db.drive.bell.team, 1, "first crew hello accepted into opted-in alert window")
+	DR.BookOwn = origBookOwn
+	eq(#r.W.db.drive.bell.team, 1, "own driver accepted into team")
 	-- Sending 70 distinct unknown senders caps strangerHint at 64 so earliest sender prints again
 	local prints = {}
 	local origPrint = r.W.Print
