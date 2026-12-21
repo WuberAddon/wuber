@@ -185,6 +185,10 @@ notes["2.9.2"] = {
 	W.L["GLOW UP now shows only while open as a driver, with a crisp star crown on other players, plus cleaner battleground alerts."],
 	W.L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar icons, and Reset my earnings."],
 }
+notes["2.9.3"] = {
+	title = W.L["What's new in Wuber 2.9.3"],
+	W.L["A behind-the-scenes update so new versions of Wuber can reach you faster."],
+}
 end)
 
 local K = { MAXSAVED = 10 * 365 * 86400, W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }
