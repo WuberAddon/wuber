@@ -503,7 +503,7 @@ do
 	local function worldToMap(P, c, wx, wy, mapID)
 		local compat = safeGet(P, "Compat")
 		local fn = safeGet(compat, "WorldToMap")
-		if type(fn) == "function" then
+		if mapID and type(fn) == "function" then
 			local ok, x, y = pcall(fn, c, wx, wy, mapID)
 			if ok then
 				x, y = validNum(x), validNum(y)
@@ -514,7 +514,6 @@ do
 					end
 				end
 			end
-			return nil
 		end
 		local cm = rawget(_G, "C_Map")
 		local createVec = rawget(_G, "CreateVector2D")
@@ -529,7 +528,7 @@ do
 						px, py = vecXY(a)
 						rm = mapID
 					end
-					if px and py and px >= 0 and px <= 1 and py >= 0 and py <= 1 then
+					if (rm or mapID) and px and py and px >= 0 and px <= 1 and py >= 0 and py <= 1 then
 						return rm or mapID, px, py
 					end
 				end
@@ -638,6 +637,12 @@ do
 					end
 				end
 			end
+			if not finalMap then
+				local rm, rx, ry = worldToMap(P, c, wx, wy, nil)
+				if rm and rx and ry then
+					finalMap, finalX, finalY = rm, rx, ry
+				end
+			end
 		end
 
 		if not finalMap and toMap then
@@ -701,8 +706,8 @@ do
 			local hasNext = type(plain(t.next)) == "table"
 			local isTravel = hasNext or (type(kind) == "string" and TRAVEL_KINDS[kind] == true)
 			if isTravel then
-				local p = resolveTravelPlace(P, nav, t)
-				if p then
+				local okp, p = pcall(resolveTravelPlace, P, nav, t)
+				if okp and p then
 					local pm, px, py = placeCoords(p)
 					if pm and px and py then
 						return {
