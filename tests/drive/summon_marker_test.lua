@@ -594,3 +594,48 @@ test("drive.marker: Settings UI row exists, defaults OFF, toggles, searches, and
 	eq(#w.errors, 0, "zero Lua errors across UI, search, and /reload")
 	T.clean(w)
 end)
+
+test("drive.marker: adversarial deferred clear on DRIVE_REMOVED in combat, GROUP_LEFT, paid state, and CanMarkSummon", function()
+	local w, ana, _, _, ms = setupSellParty()
+	local DR = ana.W.Drive
+	-- 1) DR.CanMarkSummon(false) vs DR.CanMarkSummon(true)
+	eq(DR.CanMarkSummon(false), false, "CanMarkSummon(false) is false when toggle is OFF")
+	eq(DR.CanMarkSummon(true), true, "CanMarkSummon(true) is true in open-world party out of combat")
+	DR.SetOpt("summonMarker", true)
+	eq(DR.CanMarkSummon(false), true, "CanMarkSummon(false) is true when toggle is ON")
+	-- 2) DRIVE_REMOVED during combat defers clear and clears on PLAYER_REGEN_ENABLED while driver stays open
+	local uDan = startRealCast(ana, w, DAN)
+	eq(ms.marks[uDan], 1, "Dan marked 1")
+	DR.CastFinish(true)
+	ana.player.combat = true
+	eq(DR.CanMarkSummon(false), false, "CanMarkSummon false in combat")
+	DR.Remove(DR.customers[key(DAN)], "paid")
+	eq(ms.marks[uDan], 1, "DRIVE_REMOVED during combat does not call SetRaidTarget(0)")
+	ana.player.combat = false
+	ana:fire("PLAYER_REGEN_ENABLED")
+	eq(ms.marks[uDan], nil, "deferred DRIVE_REMOVED clears marker immediately on PLAYER_REGEN_ENABLED")
+	eq(DR.SummonMarkerOf(DAN), nil, "Dan untracked after deferred clear")
+	-- 3) DRIVE_STATE 'paid' marks tracked marker done (eligible for reuse)
+	w:addBot(EVA)
+	w:botWhisper(EVA, ana, "summon pls")
+	w:advance(3.5)
+	local uEva = DR.units[key(EVA)]
+	fireCastStart(ana, EVA, "cast-eva-paid")
+	eq(ms.marks[uEva], 1, "Eva marked 1")
+	DR.CastFinish(false) -- failed cast does not set done
+	local idxEva, doneEva = DR.SummonMarkerOf(EVA)
+	eq(idxEva, 1, "Eva tracked as 1")
+	eq(doneEva, false, "not done after failed cast")
+	ana.W.Fire("DRIVE_STATE", { key = key(EVA), name = EVA, state = "paid" })
+	local _, donePaid = DR.SummonMarkerOf(EVA)
+	eq(donePaid, true, "DRIVE_STATE 'paid' marks tracked marker done")
+	-- 4) GROUP_LEFT clears tracked state without calling SetRaidTarget on departed units
+	local callsBeforeLeave = #ms.calls
+	w:leave(ANA)
+	ana:fire("GROUP_LEFT")
+	w:advance(0.2)
+	eq(DR.SummonMarkerOf(EVA), nil, "GROUP_LEFT drops tracked markers")
+	eq(#ms.calls, callsBeforeLeave, "GROUP_LEFT never calls SetRaidTarget after leaving group")
+	eq(#w.errors, 0, "zero Lua errors in adversarial lifecycle test")
+	T.clean(w)
+end)

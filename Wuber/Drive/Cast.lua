@@ -399,7 +399,10 @@ local function clearSummonMarker(rk)
 		summonMarkers[rk] = nil
 		return false
 	end
-	if not canModifyMarkers() then return false end
+	if not canModifyMarkers() then
+		m.pendingClear = true
+		return false
+	end
 	local cur, blocked = readRaidTarget(unit)
 	if blocked then return false end
 	if cur ~= m.index then
@@ -461,7 +464,7 @@ local function markSummonStart(name)
 	local existing = summonMarkers[rk]
 	if cur then
 		if existing and existing.index == cur then
-			existing.unit, existing.done, existing.doneAt, existing.setAt = unit, false, nil, now()
+			existing.unit, existing.done, existing.doneAt, existing.setAt, existing.pendingClear = unit, false, nil, now(), nil
 			existing.inRaidQueue = mode() == "raid" and type(DR.raidRows) == "table" and DR.raidRows[rk] ~= nil
 			if call("IsOpen") == true then summonMarkerSawOpen = true end
 			return true
@@ -557,7 +560,7 @@ local function sweepMarkers()
 	local rows = type(DR.raidRows) == "table" and DR.raidRows or {}
 	local keys = {}
 	for k, m in pairs(summonMarkers) do
-		if type(u[k]) ~= "string" or u[k] == "" then
+		if m.pendingClear or type(u[k]) ~= "string" or u[k] == "" then
 			keys[#keys + 1] = k
 		elseif m.inRaidQueue and not rows[k] then
 			keys[#keys + 1] = k
