@@ -56,6 +56,10 @@ class ParseLuaTests(unittest.TestCase):
         with self.assertRaises(lpa.LuaParseError):
             lpa.parse_lua("WuberLabDB = os.execute('echo hi')")
 
+    def test_strips_utf8_bom(self) -> None:
+        data = lpa.parse_lua("\ufeffWuberLabDB = { v = 1 }")
+        self.assertEqual(data["WuberLabDB"]["v"], 1)
+
 
 def _make_run(
     session_id: str,
@@ -138,6 +142,8 @@ class AnalyzeTests(unittest.TestCase):
             f.write_text("WuberLabDB = { layerProbes = {} }", encoding="utf-8")
             self.assertEqual(lpa.find_saved_files(f), [f])
             self.assertEqual(lpa.find_saved_files(root), [f])
+            self.assertEqual(lpa.find_saved_files(root / "Account" / "ACCT1"), [f])
+            self.assertEqual(lpa.find_saved_files(sv), [f])
 
     def test_cross_session_all_consistent_same(self) -> None:
         runs = [
@@ -189,7 +195,31 @@ class AnalyzeTests(unittest.TestCase):
         self.assertEqual(sp["across_reload"]["serverId"], "DIFFERENT")
         self.assertEqual(sp["across_relog"]["zoneUid"], "DIFFERENT")
         self.assertEqual(sp["across_group"]["zoneUid"], "DIFFERENT")
-        self.assertTrue(analysis["overall"].startswith("DIFFERENT"))
+        self.assertTrue(analysis["overall"].startswith("PROVEN LAYER SIGNAL"))
+
+    def test_intra_run_different_and_within_login_group_filter(self) -> None:
+        runs = [
+            _make_run("s1", "login", 1000, ["500", "500"], ["4440"], in_group=False),
+            _make_run("s1", "login", 1070, ["500", "500"], ["4440"], in_group=False),
+            _make_run("s1", "login", 1140, ["777", "777"], ["4440"], in_group=True),
+        ]
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp) / "WuberLab.lua"
+            p.write_text("WuberLabDB = " + _to_lua({"layerProbes": runs}), encoding="utf-8")
+            loaded = lpa.load_runs([p])
+        analysis = lpa.analyze_runs(loaded)
+        sp = analysis["spots"][0]
+        self.assertEqual(sp["within_login"]["zoneUid"], "SAME")
+        self.assertEqual(sp["across_group"]["zoneUid"], "DIFFERENT")
+        self.assertTrue(analysis["overall"].startswith("PROVEN LAYER SIGNAL"))
+
+        intra = [_make_run("s2", "login", 2000, ["500", "501"], ["4440"], in_group=False)]
+        with tempfile.TemporaryDirectory() as tmp:
+            p = pathlib.Path(tmp) / "WuberLab.lua"
+            p.write_text("WuberLabDB = " + _to_lua({"layerProbes": intra}), encoding="utf-8")
+            loaded2 = lpa.load_runs([p])
+        analysis2 = lpa.analyze_runs(loaded2)
+        self.assertTrue(analysis2["overall"].startswith("DIFFERENT (INTRA-RUN"))
 
     def test_no_data_when_single_creature_only(self) -> None:
         runs = [_make_run("s1", "login", 1000, ["500"], ["4440"])]

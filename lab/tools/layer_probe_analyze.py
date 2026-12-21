@@ -30,6 +30,8 @@ _HEX2_RE = re.compile(r"[0-9a-fA-F]{2}")
 
 def parse_lua(src: str) -> Dict[str, Any]:
     """Parse WoW SavedVariables Lua assignments into Python values safely."""
+    if src.startswith("\ufeff"):
+        src = src[1:]
     i = 0
     n = len(src)
 
@@ -294,10 +296,14 @@ def find_saved_files(target: str | pathlib.Path) -> List[pathlib.Path]:
     if not p.is_dir():
         return []
     found: List[pathlib.Path] = []
+    for direct in (p / "WuberLab.lua", p / "SavedVariables" / "WuberLab.lua"):
+        if direct.is_file():
+            found.append(direct)
     for pat in (
         "Account/*/SavedVariables/WuberLab.lua",
         "WTF/Account/*/SavedVariables/WuberLab.lua",
         "_forever_/WTF/Account/*/SavedVariables/WuberLab.lua",
+        "*/SavedVariables/WuberLab.lua",
     ):
         found.extend(sorted(p.glob(pat)))
     # Deduplicate preserving order
@@ -319,10 +325,24 @@ def _account_from_path(path: pathlib.Path) -> str:
     return path.parent.name or "unknown"
 
 
+def _as_list(val: Any) -> List[Any]:
+    if isinstance(val, list):
+        return val
+    if isinstance(val, dict):
+        items = []
+        for k, v in val.items():
+            try:
+                ik = int(k)
+            except (TypeError, ValueError):
+                continue
+            items.append((ik, v))
+        items.sort(key=lambda pair: pair[0])
+        return [v for _, v in items]
+    return []
+
+
 def _field_values(run: Dict[str, Any], field: str) -> List[str]:
-    creatures = run.get("creatures")
-    if not isinstance(creatures, list):
-        return []
+    creatures = _as_list(run.get("creatures"))
     vals = set()
     for c in creatures:
         if isinstance(c, dict):
@@ -361,8 +381,8 @@ def load_runs(files: Sequence[pathlib.Path]) -> List[Dict[str, Any]]:
         db = data.get("WuberLabDB")
         if not isinstance(db, dict):
             continue
-        raw_probes = db.get("layerProbes")
-        if not isinstance(raw_probes, list):
+        raw_probes = _as_list(db.get("layerProbes"))
+        if not raw_probes:
             continue
         account = _account_from_path(file_path)
         for entry in raw_probes:
@@ -439,6 +459,12 @@ def analyze_runs(runs: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
     any_zone_diff = False
     any_server_same = False
     any_server_diff = False
+    single_same = 0
+    single_diff = 0
+    within_statuses: List[str] = []
+    reload_statuses: List[str] = []
+    relog_statuses: List[str] = []
+    group_statuses: List[str] = []
 
     for key in sorted(by_spot.keys()):
         group = sorted(
@@ -454,21 +480,26 @@ def analyze_runs(runs: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
             for jdx in range(idx + 1, len(group)):
                 a, b = group[idx], group[jdx]
                 same_session = bool(a.get("sessionId")) and a.get("sessionId") == b.get("sessionId")
-                if same_session:
+                same_group_flag = bool(a.get("inGroup")) == bool(b.get("inGroup"))
+                if same_session and same_group_flag:
                     within_login.append((a, b))
-                else:
+                elif not same_session:
                     b_kind = str(b.get("loginKind") or "unknown")
                     if b_kind == "reload":
                         across_reload.append((a, b))
                     elif b_kind == "login":
                         across_relog.append((a, b))
-                if bool(a.get("inGroup")) != bool(b.get("inGroup")):
+                if not same_group_flag:
                     across_group.append((a, b))
 
         wl = _summarize_pairs(within_login)
         rl = _summarize_pairs(across_reload)
         lg = _summarize_pairs(across_relog)
         gr = _summarize_pairs(across_group)
+        within_statuses.append(wl["zoneUid"])
+        reload_statuses.append(rl["zoneUid"])
+        relog_statuses.append(lg["zoneUid"])
+        group_statuses.append(gr["zoneUid"])
 
         for bucket in (wl, rl, lg, gr):
             if bucket["zoneUid"] == "SAME":
@@ -485,8 +516,10 @@ def analyze_runs(runs: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
             v = str(r.get("verdict") or "")
             if v == "SAME":
                 any_zone_same = True
+                single_same += 1
             elif v == "DIFFERENT":
                 any_zone_diff = True
+                single_diff += 1
 
         spots.append(
             {
@@ -500,10 +533,21 @@ def analyze_runs(runs: Sequence[Dict[str, Any]]) -> Dict[str, Any]:
             }
         )
 
-    if any_zone_diff:
-        overall = "DIFFERENT (zoneUid varied across creatures or sessions)"
+    if single_diff > 0:
+        overall = (
+            f"DIFFERENT (INTRA-RUN: {single_diff} run(s) saw >= 2 zoneUids in one 60s window; "
+            "zoneUid is not a single layer id here)"
+        )
+    elif "DIFFERENT" in group_statuses and "DIFFERENT" not in within_statuses and single_same > 0:
+        overall = (
+            "PROVEN LAYER SIGNAL (zoneUid consistent within runs/login and shifted on group join/leave)"
+        )
+    elif any_zone_diff:
+        overall = "DIFFERENT (zoneUid varied across sessions)"
+    elif any_zone_same and ("SAME" in reload_statuses or "SAME" in relog_statuses):
+        overall = "SAME (consistent within login and across reload/relog; needs group layer-hop test)"
     elif any_zone_same:
-        overall = "SAME (zoneUid stayed consistent across all observed runs)"
+        overall = "SAME (zoneUid stayed consistent within observed runs; needs cross-session data)"
     else:
         overall = "NO DATA (need >= 2 comparable non-secret creatures or paired runs)"
 
