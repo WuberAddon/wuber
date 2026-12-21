@@ -1334,15 +1334,14 @@ local function buildHome(body)
 		end
 	end)
 	T.Tip(s.main, function(self)
-		if self.mode == "raid" then return W.L["Request a summon"] end
-		if self.mode == "fastest" then return W.L["Request fastest"] end
+		if self.mode == "raid" or self.mode == "fastest" then return W.L["Request a summon"] end
 		return W.L["Your usual"]
 	end, function(self)
 		if self.mode == "raid" then
 			return W.L["Puts you on your raid's summon list (the same as typing 123 in raid chat). A Warlock summons you to the raid; accept when it pops. It costs nothing."]
 		end
 		if self.mode == "fastest" then
-			return W.L["Opens booking for the fastest open driver right now."]
+			return W.L["Your most frequent ride. One click takes you straight to booking it."]
 		end
 		return W.L["Your most frequent ride. One click takes you straight to booking it."]
 	end)
@@ -1422,7 +1421,7 @@ local function buildHome(body)
 		for _, d in ipairs(list) do
 			if d.state == "open" then open = open + 1 end
 		end
-		local showCount = adv and #list > 0
+		local showCount = adv and #list > 0 and not showBack
 		s.count:SetText(showCount and W.Lf("%d open · %d online", open, #list) or "")
 		setShown(s.count, showCount)
 		-- the bell (a place searched) sits right of the header; the count moves left of it
@@ -1432,14 +1431,10 @@ local function buildHome(body)
 		setShown(s.bell, bellOn)
 		if bellOn then s.bell:SetOn(isWatching(place)) end
 		s.count:ClearAllPoints()
-		if showCount and showBack then
-			s.count:SetPoint("RIGHT", s.back, "LEFT", -8, 0)
-		else
-			s.count:SetPoint("TOPRIGHT", s.sheet, "TOPRIGHT", -PAD, -((KitMod.LIST_TOP - 14) + 4))
-		end
+		local backW = showBack and (N(s.back:GetWidth()) or 56) or 0
+		s.count:SetPoint("TOPRIGHT", s.sheet, "TOPRIGHT", -PAD - (showBack and (backW + 8) or 0), -((KitMod.LIST_TOP - 14) + 4))
 		-- (r47, REV-r47-1) the heading keeps to the room the count and the bell leave: it shrinks first, and a place
 		-- still too long wraps, so "Drivers to Feathermoon Stronghold" never draws over "0 open · 1 online"
-		local backW = showBack and (N(s.back:GetWidth()) or 56) or 0
 		local countW = showCount and (N(T.TextWidth(s.count)) or 0) or 0
 		local rightW = (showCount and showBack) and (backW + countW + 8) or (showCount and countW or backW)
 		s.header:SetWidth(math.max(120, INNER - rightW - 8))
@@ -2150,9 +2145,9 @@ function UI.LayoutCards(s, list)
 	end
 end
 
--- (2.9.2) Many Drivers: Place-First Summary rows (56 px, ui.placePool), filtered overflow toggle row,
+-- (2.9.2) Many Drivers: Place-First Summary rows (42 px, ui.placePool), filtered overflow toggle row,
 -- and compact overflow rows (38 px, ui.compactPool).
-local PLACE_ROW_H, PLACE_ROW_GAP = 56, 6
+local PLACE_ROW_H, PLACE_ROW_GAP = 42, 3
 local COMPACT_ROW_H, COMPACT_ROW_GAP = 38, 4
 local TOGGLE_ROW_H = 34
 
@@ -2170,17 +2165,17 @@ local function buildPlaceRow(parent)
 	if type(T.Glass) == "function" then T.Glass(r.bg) end
 	r.edge = T.Rounded(r, "line", 13, "BACKGROUND", -1, 1)
 	r.chevron = T.Icon(r, "chevron", 12, "offText", "OVERLAY")
-	r.chevron:SetPoint("RIGHT", r, "RIGHT", -12, 0)
+	r.chevron:SetPoint("TOPRIGHT", r, "TOPRIGHT", -12, -8)
 	r.price = T.Text(r, "sub", "gold", "RIGHT", "bold")
 	r.price:SetPoint("RIGHT", r.chevron, "LEFT", -6, 0)
 	Try(r.price, "SetWordWrap", false)
 	Try(r.price, "SetMaxLines", 1)
 	r.title = T.Text(r, "body", "white", "LEFT", "bold")
-	r.title:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -10)
+	r.title:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -5)
 	Try(r.title, "SetWordWrap", false)
 	Try(r.title, "SetMaxLines", 1)
 	r.sub = T.Text(r, "sub", "muted", "LEFT", "regular")
-	r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -31)
+	r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -24)
 	Try(r.sub, "SetWordWrap", false)
 	Try(r.sub, "SetMaxLines", 1)
 	r:RegisterForClicks("LeftButtonUp")
@@ -2330,7 +2325,7 @@ function Mod.layoutPlaceMode(s, groups)
 		ui.placePool[#ui.placePool + 1] = r
 		active[i] = nil
 	end
-	local top = s.listTop or 0
+	local top = math.min(s.listTop or 0, 6)
 	local y = 0
 	for i, g in ipairs(groups) do
 		local r = table.remove(ui.placePool)
@@ -2339,35 +2334,35 @@ function Mod.layoutPlaceMode(s, groups)
 		r.place = g.place
 		local priceText = W.Lf("from %s", money(g.minPrice))
 		r.price:SetText(priceText)
-		local pw = math.ceil(N(T.MeasureText(priceText, "sub", "bold")) or 56) + 6
+		local pw = math.ceil(N(T.MeasureText(priceText, "sub", "bold")) or 56) + 12
+		pw = math.max(pw, math.ceil((N(T.FitWidth(r.price, priceText, "sub", "bold")) or 0) / T.FIT.margin) + 12)
 		r.price:SetWidth(pw)
 		T.Fit(r.price)
 		local rightBlockW = 12 + 12 + 6 + pw + 8
 		local availLeft = math.max(60, INNER - 14 - rightBlockW)
 		local titleText = W.PlaceLabel(g.place)
 		r.title:SetText(titleText)
+		r.title:SetWidth(availLeft)
+		T.Fit(r.title)
+		local subText = g.count == 1 and W.L["1 driver"] or W.Lf("%d drivers", g.count)
+		if g.fastestSec and g.fastestSec > 0 then
+			subText = subText .. " · " .. string.format("~%ds", math.floor(g.fastestSec + 0.5))
+		end
+		r.sub:SetText(subText)
 		if g.wuberHour == true then
 			if not r.whChip then r.whChip = T.Badge(r, W.L["WUBER HOUR"], "gold") end
 			local whW = (N(r.whChip:GetWidth()) or 76) + 6
-			local maxTitleW = math.max(40, availLeft - whW)
-			r.title:SetWidth(maxTitleW)
-			T.Fit(r.title)
-			local actualTW = math.min(maxTitleW, math.ceil(N(T.MeasureText(titleText, "body", "bold")) or maxTitleW))
+			local maxSubW = math.max(60, INNER - 28 - whW)
+			r.sub:SetWidth(maxSubW)
+			T.Fit(r.sub)
 			r.whChip:ClearAllPoints()
-			r.whChip:SetPoint("LEFT", r.title, "LEFT", actualTW + 6, 0)
+			r.whChip:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -12, 4)
 			r.whChip:Show()
 		else
-			r.title:SetWidth(availLeft)
-			T.Fit(r.title)
+			r.sub:SetWidth(INNER - 28)
+			T.Fit(r.sub)
 			if r.whChip then r.whChip:Hide() end
 		end
-		local subText = g.count == 1 and W.L["1 driver"] or W.Lf("%d drivers", g.count)
-		if g.fastestSec and g.fastestSec > 0 then
-			subText = subText .. " · " .. W.Lf("~%ds", math.floor(g.fastestSec + 0.5))
-		end
-		r.sub:SetText(subText)
-		r.sub:SetWidth(availLeft)
-		T.Fit(r.sub)
 		r:ClearAllPoints()
 		r:SetPoint("TOPLEFT", s.placeRows, "TOPLEFT", 0, -y)
 		r:Show()
@@ -2462,7 +2457,11 @@ function Mod.layoutOverflowRows(s, list, yStart)
 		local availLeft = math.max(50, INNER - 12 - rightBlockW)
 		local nameText = tostring(d.service or d.name or "")
 		r.title:SetText(nameText)
-		local nameW = math.min(availLeft, math.ceil(N(T.MeasureText(nameText, "sub", "bold")) or 80) + 4)
+		local nameW = math.ceil(N(T.MeasureText(nameText, "sub", "bold")) or 80) + 4
+		if T.poppins == false then
+			nameW = math.max(nameW, math.ceil((N(T.FitWidth(r.title, nameText, "sub", "bold")) or 0) / T.FIT.margin) + 4)
+		end
+		nameW = math.min(availLeft, nameW)
 		local used = nameW
 		local whShown = false
 		if d.wuberHour == true then
@@ -2485,7 +2484,7 @@ function Mod.layoutOverflowRows(s, list, yStart)
 		end
 		local metaText = d.state == "paused" and W.L["Paused"]
 			or (d.state == "busy" and W.L["Busy"]
-			or (tonumber(d.avgSummon) and W.Lf("~%ds", math.floor(tonumber(d.avgSummon) + 0.5)) or ""))
+			or (tonumber(d.avgSummon) and string.format("~%ds", math.floor(tonumber(d.avgSummon) + 0.5)) or ""))
 		local metaAvail = availLeft - used - 6
 		if metaText ~= "" and metaAvail >= 30 then
 			r.meta:SetText(metaText)

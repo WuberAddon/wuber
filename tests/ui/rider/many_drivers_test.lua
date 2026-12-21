@@ -48,10 +48,10 @@ local function setupHome(opts)
 	opts = opts or {}
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, {
-		spot = "Mulgore",
+		spot = "Orgrimmar",
 		screenW = 1920,
 		screenH = 1080,
-		saved = { Wuber = { coach = true, advanced = true, suggestions = false, groupFinder = false, stowOff = true, flightMapCard = false } },
+		saved = { Wuber = { coach = true, advanced = true, suggestions = false, groupFinder = false, stowOff = true, flightMapCard = false, newsCard = false, weeklyRecap = false, tipsOn = false, whatsNewSeen = "9.9.9" } },
 	})
 	T.settle(w)
 	local W, UI = r.W, r.W.UI
@@ -108,11 +108,22 @@ local function textInside(frame, needle)
 	return scan(frame)
 end
 
-local function click(btn)
+local function scrollIntoView(s, kui, frame)
+	if not (s and s.content and s.clip and kui and frame) then return end
+	local sm = kui.scrollMax or 0
+	local pos = math.min(sm, 180)
+	if pos > 0 then
+		kui.scroll = pos
+		kui.scrollTarget = pos
+		s.content:ClearAllPoints()
+		s.content:SetPoint("TOPLEFT", s.clip, "TOPLEFT", 0, pos)
+	end
+end
+
+local function click(r, btn)
 	ok(btn ~= nil, "clickable button exists")
-	local fn = btn and btn.GetScript and btn:GetScript("OnClick")
-	ok(type(fn) == "function", "button has OnClick script")
-	if type(fn) == "function" then fn(btn, "LeftButton", false) end
+	ok(btn:IsShown(), "button is shown")
+	r:clickOn(btn)
 end
 
 local function buildMany(n, whKey)
@@ -143,7 +154,7 @@ end
 
 test("many_drivers: DL.PlaceGroups enforces all 5 ordering rules", function()
 	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, { spot = "Mulgore" })
+	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
 	local DL = r.W.DriverList
 	ok(type(DL) == "table" and type(DL.PlaceGroups) == "function", "DL.PlaceGroups exists")
@@ -199,7 +210,7 @@ end)
 test("many_drivers: 1 and 5 drivers stay flat; 40 and 80 use place summary rows with scrollMax <= 64", function()
 	for _, count in ipairs({ 1, 5 }) do
 		local w, r, s, kui = setupHome({ drivers = buildMany(count) })
-		local placeVis = visibleIn(kui and kui.placePool)
+		local placeVis = visibleIn(s and s.placeRows and s.placeRows.rows)
 		eq(#placeVis, 0, count .. " drivers: no place summary rows")
 		ok(s and s.rows and s.rows:IsShown(), count .. " drivers: flat driver rows shown")
 		eq(#w.errors, 0, count .. " drivers: no Lua errors")
@@ -208,7 +219,7 @@ test("many_drivers: 1 and 5 drivers stay flat; 40 and 80 use place summary rows 
 
 	for _, count in ipairs({ 40, 80 }) do
 		local w, r, s, kui = setupHome({ drivers = buildMany(count) })
-		local placeVis = visibleIn(kui and kui.placePool)
+		local placeVis = visibleIn(s and s.placeRows and s.placeRows.rows)
 		ok(#placeVis >= 4, count .. " drivers: place summary rows shown (" .. #placeVis .. ")")
 		local sm = (kui and kui.scrollMax) or 0
 		ok(sm <= 64, count .. " drivers: scrollMax <= 64 (got " .. tostring(sm) .. ")")
@@ -219,18 +230,24 @@ end)
 
 test("many_drivers: Claude Note #1 - WUBER HOUR driver shows 67s on place summary, full card, and compact row", function()
 	local drivers = buildMany(40, "org05")
-	-- Put a 10g WH driver in position 1 (full card) and another in position 6 (compact row when expanded)
-	drivers[1].wuberHour = true
-	drivers[1].price = 100000
+	for _, d in ipairs(drivers) do
+		if d.dest == "Orgrimmar" then d.price = 100000 end
+	end
+	-- Put 3 WH drivers in positions 1..3 (full cards) and a 4th WH driver in position 6 (compact row 4+)
+	for _, idx in ipairs({ 1, 2, 3 }) do
+		drivers[idx].wuberHour = true
+		drivers[idx].price = 100000
+		drivers[idx].avgSummon = 25 + idx
+	end
 	drivers[1].name = "HourFull"
-	drivers[1].avgSummon = 30
 	drivers[6].wuberHour = true
 	drivers[6].price = 100000
-	drivers[6].name = "HourCompact"
+	drivers[6].name = "ZzzCompact"
+	drivers[6].service = "ZzzCompact"
 	drivers[6].avgSummon = 90
 
 	local w, r, s, kui = setupHome({ drivers = drivers })
-	local placeVis = visibleIn(kui and kui.placePool)
+	local placeVis = visibleIn(s and s.placeRows and s.placeRows.rows)
 	ok(#placeVis >= 1, "place summary rows visible")
 	local foundFrom67 = false
 	for _, row in ipairs(placeVis) do
@@ -240,7 +257,7 @@ test("many_drivers: Claude Note #1 - WUBER HOUR driver shows 67s on place summar
 
 	-- Open Orgrimmar
 	local orgRow = placeVis[1]
-	click(orgRow)
+	click(r, orgRow)
 	w:advance(2)
 	r.W.UI.RefreshNow()
 	w:advance(1)
@@ -250,37 +267,39 @@ test("many_drivers: Claude Note #1 - WUBER HOUR driver shows 67s on place summar
 	ok(not textInside(s.rows, "10g"), "full card does not show 10g for WH driver")
 
 	-- Expand compact rows via toggle row
-	local toggle = kui and kui.toggleRow
+	local toggle = s and s.toggleRow
 	ok(toggle and toggle:IsShown(), "toggle row ('Show all N more') is shown")
-	click(toggle)
+	scrollIntoView(s, kui, toggle)
+	click(r, toggle)
 	w:advance(1)
 	r.W.UI.RefreshNow()
 	w:advance(1)
 
-	local compactVis = visibleIn(kui and kui.compactPool)
+	local compactVis = visibleIn(s and s.compactRows and s.compactRows.rows)
 	ok(#compactVis > 0, "compact rows visible after expand")
 	local foundCompact67 = false
 	for _, crow in ipairs(compactVis) do
-		if textInside(crow, "HourCompact") then
+		if textInside(crow, "ZzzCompact") then
 			ok(textInside(crow, "67s"), "compact WH row shows 67s")
 			ok(not textInside(crow, "10g"), "compact WH row does not show 10g")
 			foundCompact67 = true
 		end
 	end
-	ok(foundCompact67, "found HourCompact in compact rows")
+	ok(foundCompact67, "found ZzzCompact in compact rows")
 
 	-- Collapse back via toggle row ("Show fewer")
-	click(toggle)
+	scrollIntoView(s, kui, toggle)
+	click(r, toggle)
 	w:advance(1)
 	r.W.UI.RefreshNow()
-	eq(#visibleIn(kui and kui.compactPool), 0, "compact rows hidden after collapse")
+	eq(#visibleIn(s and s.compactRows and s.compactRows.rows), 0, "compact rows hidden after collapse")
 
 	-- Back restores place summary rows
 	ok(s.back and s.back:IsShown(), "Back button shown when viewing filtered place")
-	click(s.back)
+	click(r, s.back)
 	w:advance(1)
 	r.W.UI.RefreshNow()
-	ok(#visibleIn(kui and kui.placePool) >= 4, "Back restores place summary rows")
+	ok(#visibleIn(s and s.placeRows and s.placeRows.rows) >= 4, "Back restores place summary rows")
 
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
@@ -309,7 +328,7 @@ test("many_drivers: Claude Note #2 - Request fastest and driver card call exact 
 	eq(s.main.mode, "fastest", "s.main.mode is 'fastest'")
 	local fastestKey = s.main.driverKey
 	ok(type(fastestKey) == "string" and fastestKey ~= "", "s.main.driverKey is set")
-	click(s.main)
+	click(r, s.main)
 	w:advance(1)
 	eq(#callsOpen, 1, "Request fastest called UI.OpenDriverConfirm once")
 	eq(callsOpen[1], fastestKey, "Request fastest passed fastest driver key")
@@ -324,8 +343,8 @@ test("many_drivers: Claude Note #2 - Request fastest and driver card call exact 
 	UI.Show("home")
 	w:advance(1)
 	UI.RefreshNow()
-	local placeVis = visibleIn(kui and kui.placePool)
-	click(placeVis[1])
+	local placeVis = visibleIn(s and s.placeRows and s.placeRows.rows)
+	click(r, placeVis[1])
 	w:advance(1)
 	UI.RefreshNow()
 
@@ -342,7 +361,7 @@ test("many_drivers: Claude Note #2 - Request fastest and driver card call exact 
 		return origShow(name, arg)
 	end
 
-	click(card)
+	click(r, card)
 	w:advance(1)
 	eq(#callsOpen, 1, "driver card called UI.OpenDriverConfirm once")
 	eq(callsOpen[1], fastestKey, "driver card passed exact same key")
@@ -359,9 +378,9 @@ end)
 
 test("many_drivers: W.MANY_DRIVERS_ON = false restores flat list; daylight theme renders cleanly", function()
 	local w, r, s, kui = setupHome({ flag = false, drivers = buildMany(40) })
-	eq(#visibleIn(kui and kui.placePool), 0, "flag off: no place summary rows")
-	eq(#visibleIn(kui and kui.compactPool), 0, "flag off: no compact rows")
-	ok(not (kui and kui.toggleRow and kui.toggleRow:IsShown()), "flag off: toggle row hidden")
+	eq(#visibleIn(s and s.placeRows and s.placeRows.rows), 0, "flag off: no place summary rows")
+	eq(#visibleIn(s and s.compactRows and s.compactRows.rows), 0, "flag off: no compact rows")
+	ok(not (s and s.toggleRow and s.toggleRow:IsShown()), "flag off: toggle row hidden")
 	ok(s and s.rows and s.rows:IsShown(), "flag off: flat driver list shown")
 	eq(#w.errors, 0, "flag off: no Lua errors")
 	T.clean(w)
@@ -372,17 +391,18 @@ test("many_drivers: W.MANY_DRIVERS_ON = false restores flat list; daylight theme
 	Theme.SetTheme("daylight")
 	r2.W.UI.RefreshNow()
 	w2:advance(1)
-	local placeVis = visibleIn(kui2 and kui2.placePool)
+	local placeVis = visibleIn(s2 and s2.placeRows and s2.placeRows.rows)
 	ok(#placeVis >= 4, "daylight: place rows still visible")
-	click(placeVis[1])
+	click(r2, placeVis[1])
 	w2:advance(1)
 	r2.W.UI.RefreshNow()
-	if kui2 and kui2.toggleRow and kui2.toggleRow:IsShown() then
-		click(kui2.toggleRow)
+	if s2 and s2.toggleRow and s2.toggleRow:IsShown() then
+		scrollIntoView(s2, kui2, s2.toggleRow)
+		click(r2, s2.toggleRow)
 		w2:advance(1)
 		r2.W.UI.RefreshNow()
 	end
-	ok(#visibleIn(kui2 and kui2.compactPool) > 0, "daylight: compact rows render after expand")
+	ok(#visibleIn(s2 and s2.compactRows and s2.compactRows.rows) > 0, "daylight: compact rows render after expand")
 	eq(#w2.errors, 0, "daylight: no Lua errors: " .. table.concat(w2.errors, "; "))
 	T.clean(w2)
 end)

@@ -8,10 +8,12 @@ local X = {}
 
 local function buildDrivers(n, now)
 	local map = {}
-	local orgCount = math.max(1, n - 4)
+	local others = { "Undercity", "Thunder Bluff", "Ratchet" }
+	local otherN = (n <= 5) and 0 or 3
+	local orgCount = math.max(1, n - otherN)
 	for i = 1, orgCount do
 		local key = string.format("org%02d", i)
-		local isWH = (i == 1)
+		local isWH = (n > 5 and i == 1)
 		map[key] = {
 			name = string.format("Orgdrv%02d", i),
 			key = key,
@@ -19,16 +21,15 @@ local function buildDrivers(n, now)
 			price = isWH and 100000 or (5000 + (i % 10) * 500),
 			wuberHour = isWH,
 			state = "open",
-			team = 3,
-			service = "Orgrimmar Express",
+			team = (n > 5) and 3 or nil,
+			service = string.format("Org%02d", i),
 			heard = now,
-			avgSummon = 35 + (i % 20),
+			avgSummon = (n > 5) and (35 + (i % 20)) or nil,
 			queue = 0,
 			seats = 4,
 		}
 	end
-	local others = { "Undercity", "Thunder Bluff", "Ratchet", "Booty Bay" }
-	for j = 1, math.min(4, n - orgCount) do
+	for j = 1, math.min(otherN, n - orgCount) do
 		local key = string.format("oth%02d", j)
 		map[key] = {
 			name = string.format("Othdrv%02d", j),
@@ -37,9 +38,9 @@ local function buildDrivers(n, now)
 			price = 7000 + j * 500,
 			state = "open",
 			team = 3,
-			service = others[j] .. " Ride",
+			service = "Ride",
 			heard = now,
-			avgSummon = 50 + j * 5,
+			avgSummon = (n > 5) and (50 + j * 5) or nil,
 			queue = 0,
 			seats = 4,
 		}
@@ -69,6 +70,7 @@ function X.install(L, W)
 		{ id = "many_drivers_1", count = 1, title = "Rider home: 1 driver online (flat list)" },
 		{ id = "many_drivers_5", count = 5, title = "Rider home: 5 drivers online (flat list)" },
 		{ id = "many_drivers_40", count = 40, title = "Rider home: 40 drivers online (place summary rows, WUBER HOUR)" },
+		{ id = "many_drivers_40_open", count = 40, openPlace = "Orgrimmar", expand = false, title = "Rider home: 40 drivers in Orgrimmar (Top-3 + Show all more)" },
 		{ id = "many_drivers_80", count = 80, title = "Rider home: 80 drivers online (place summary rows, WUBER HOUR)" },
 	}
 
@@ -82,14 +84,26 @@ function X.install(L, W)
 				local r = hb.run(w)
 				if r ~= true then return r end
 				shotStub(w, "MANY_DRIVERS_ON", true)
+				shotStub(w, "Usual", function() return nil end)
+				shotStub(w, "ForYou", function() return {} end)
+				shotStub(w.db, "suggestions", false)
+				shotStub(w.db, "groupFinder", false)
 				shotStub(w.db, "flightMapCard", false)
 				shotStub(w.db, "stowOff", true)
+				if sp.count == 5 then shotStub(w.db, "advanced", false) end
+				shotStub(w.db, "openMapHint", true)
 				local now = (type(GetTime) == "function" and GetTime()) or 0
 				if shotStub(w, "drivers", buildDrivers(sp.count, now)) == false then
 					return "no shot stub (L.PhotoKit)"
 				end
 				w.UI.Show("home")
-				if w.UI.SetSearch then w.UI.SetSearch("") end
+				if sp.openPlace and w.UI.SetSearch then
+					local kmod = w.Mod and w.Mod("UI.Kit")
+					if kmod and kmod.ui then kmod.ui.placeExpanded = sp.expand == true; kmod.ui.fromPlaceRow = true end
+					w.UI.SetSearch(sp.openPlace, true)
+				elseif w.UI.SetSearch then
+					w.UI.SetSearch("")
+				end
 				if w.UI.RefreshNow then w.UI.RefreshNow() end
 				return true
 			end,

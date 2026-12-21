@@ -49,10 +49,10 @@ end
 test("many_drivers_perf: 80 drivers x 200 refreshes (open/expand/collapse/back) keeps bounded pools and memory", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, {
-		spot = "Mulgore",
+		spot = "Orgrimmar",
 		screenW = 1920,
 		screenH = 1080,
-		saved = { Wuber = { coach = true, advanced = true, suggestions = false, groupFinder = false, stowOff = true, flightMapCard = false } },
+		saved = { Wuber = { coach = true, advanced = true, suggestions = false, groupFinder = false, stowOff = true, flightMapCard = false, newsCard = false, weeklyRecap = false, tipsOn = false, whatsNewSeen = "9.9.9" } },
 	})
 	T.settle(w)
 	local W, UI = r.W, r.W.UI
@@ -77,27 +77,26 @@ test("many_drivers_perf: 80 drivers x 200 refreshes (open/expand/collapse/back) 
 	ok(kui ~= nil and s ~= nil, "home UI and Kit.ui exist")
 
 	-- Warm up one full open/expand/collapse/back cycle so pools reach steady state
+	local function scrollToToggle()
+		local sm = kui.scrollMax or 0
+		local pos = math.min(sm, 180)
+		if pos > 0 and s.content and s.clip then
+			kui.scroll = pos
+			kui.scrollTarget = pos
+			s.content:ClearAllPoints()
+			s.content:SetPoint("TOPLEFT", s.clip, "TOPLEFT", 0, pos)
+		end
+	end
+
 	local function doCycle()
-		local pRow = kui.placePool and kui.placePool[1]
-		if pRow and pRow:IsShown() then
-			local fn = pRow:GetScript("OnClick")
-			if fn then fn(pRow, "LeftButton", false) end
-		end
+		local pRow = s.placeRows and s.placeRows.rows and s.placeRows.rows[1]
+		if pRow and pRow:IsShown() then r:clickOn(pRow) end
 		UI.RefreshNow()
-		if kui.toggleRow and kui.toggleRow:IsShown() then
-			local fn = kui.toggleRow:GetScript("OnClick")
-			if fn then fn(kui.toggleRow, "LeftButton", false) end
-		end
+		if s.toggleRow and s.toggleRow:IsShown() then scrollToToggle(); r:clickOn(s.toggleRow) end
 		UI.RefreshNow()
-		if kui.toggleRow and kui.toggleRow:IsShown() then
-			local fn = kui.toggleRow:GetScript("OnClick")
-			if fn then fn(kui.toggleRow, "LeftButton", false) end
-		end
+		if s.toggleRow and s.toggleRow:IsShown() then scrollToToggle(); r:clickOn(s.toggleRow) end
 		UI.RefreshNow()
-		if s.back and s.back:IsShown() then
-			local fn = s.back:GetScript("OnClick")
-			if fn then fn(s.back, "LeftButton", false) end
-		end
+		if s.back and s.back:IsShown() then r:clickOn(s.back) end
 		UI.RefreshNow()
 	end
 

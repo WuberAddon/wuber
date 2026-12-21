@@ -5716,6 +5716,7 @@ do
 		{ id = "many_drivers_1", count = 1, title = "Rider home: 1 driver online (flat list)" },
 		{ id = "many_drivers_5", count = 5, title = "Rider home: 5 drivers online (flat list)" },
 		{ id = "many_drivers_40", count = 40, title = "Rider home: 40 drivers online (place summary rows, WUBER HOUR)" },
+		{ id = "many_drivers_40_open", count = 40, openPlace = "Orgrimmar", expand = false, title = "Rider home: 40 drivers in Orgrimmar (Top-3 + Show all more)" },
 		{ id = "many_drivers_80", count = 80, title = "Rider home: 80 drivers online (place summary rows, WUBER HOUR)" },
 	}) do
 		screen({ id = sp.id, side = "rider", unfold = true,
@@ -5732,7 +5733,13 @@ do
 					return "no shot stub (L.PhotoKit)"
 				end
 				w.UI.Show("home")
-				if w.UI.SetSearch then w.UI.SetSearch("") end
+				if sp.openPlace and w.UI.SetSearch then
+					local kmod = w.Mod and w.Mod("UI.Kit")
+					if kmod and kmod.ui then kmod.ui.placeExpanded = sp.expand == true; kmod.ui.fromPlaceRow = true end
+					w.UI.SetSearch(sp.openPlace, true)
+				elseif w.UI.SetSearch then
+					w.UI.SetSearch("")
+				end
 				refreshUI(w)
 				return true
 			end })
@@ -5790,13 +5797,15 @@ do
 			refreshUI(w)
 			local okk, Kit = pcall(w.Mod, "UI.Kit")
 			local kui = okk and Kit and Kit.ui
-			if not (kui and kui.placePool and kui.placePool[1] and kui.placePool[1]:IsShown()) then
+			local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.home
+			local firstRow = s and s.placeRows and s.placeRows.rows and s.placeRows.rows[1]
+			if not (firstRow and firstRow:IsShown()) then
 				return "place summary rows did not render"
 			end
-			local sm = kui.scrollMax or 0
+			local sm = (kui and kui.scrollMax) or 0
 			if sm > 64 then return "place summary scrollMax too high: " .. tostring(sm) end
-			local pfn = kui.placePool[1]:GetScript("OnClick")
-			if type(pfn) == "function" then pfn(kui.placePool[1], "LeftButton", false) end
+			local pfn = firstRow:GetScript("OnClick")
+			if type(pfn) == "function" then pfn(firstRow, "LeftButton", false) end
 			refreshUI(w)
 			local card = kui.cards and kui.cards["org01"]
 			if card and type(card:GetScript("OnClick")) == "function" then
