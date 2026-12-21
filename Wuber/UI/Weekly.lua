@@ -183,7 +183,7 @@ end
 -- The pop-up's week (a time inside it) when it is due now: the setting on, last week not seen yet, something to show. A
 -- week with nothing in it (a new player, a quiet week) is marked seen at once.
 function Mod.Due()
-	if type(W.db) ~= "table" or W.db.weeklyRecap == false then return nil end
+	if type(W.db) ~= "table" or W.db.weeklyRecap == false or W.db.onlyWhenOpened == true then return nil end
 	local CW, t = core(), now()
 	if type(CW) ~= "table" or not t then return nil end
 	local thisKey = CW.WeekKey(t)
@@ -383,7 +383,7 @@ function Mod.Hide() hideNow() end
 local schedule
 local function try()
 	st.waiting = false
-	if not st.pending or (W.db and W.db.weeklyRecap == false) then return end
+	if not st.pending or (W.db and (W.db.weeklyRecap == false or W.db.onlyWhenOpened == true)) then return end
 	if card and card:IsShown() then
 		if not st.popped then schedule(K.RETRY) end
 		return

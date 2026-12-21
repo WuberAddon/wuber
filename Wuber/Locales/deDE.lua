@@ -1956,7 +1956,7 @@ L["no drivers yet"] = "noch keine Fahrer"
 L["%d driver"] = "%d Fahrer"
 L["%d drivers"] = "%d Fahrer"
 L["from %s"] = "ab %s"
-L["Opens Wuber on %s: its drivers, cheapest first. Ctrl-click a place on the map does the same."] = "Öffnet Wuber bei %s: seine Fahrer, die günstigsten zuerst. Strg-Klick auf einen Ort der Karte tut dasselbe."
+L["Opens Wuber on %s: its drivers, cheapest first."] = "Öffnet Wuber bei %s: seine Fahrer, die günstigsten zuerst."
 L["Wuber only"] = "Nur Wuber"
 L["Dims the rest of the map so Wuber's pins stand out."] = "Dunkelt den Rest der Karte ab, damit Wubers Pins hervorstechen."
 L["Ride here: %s"] = "Hierher mitfahren: %s"
@@ -4657,7 +4657,7 @@ L["They want a summon too: puts them in your queue."] = "Möchte auch beschworen
 -- UI/Settings/Rows.lua (the "Next stop" card's own switch)
 L["Next stop rides"] = "Fahrten zum nächsten Halt"
 L["Offer a ride when your next quest step is near an open driver."] = "Bietet eine Fahrt an, wenn dein nächster Questschritt nahe bei einem offenen Fahrer liegt."
-L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom) or map pin. It only shows when a summon saves you travel time."] = "Folgt deinem Questpfeil (Polestar, Shortest Path Forever, RestedXP, TomTom) oder deiner Kartenmarkierung. Erscheint nur, wenn dir eine Beschwörung Reisezeit spart."
+L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom). It only shows when a summon saves you travel time."] = "Folgt deinem Questpfeil (Polestar, Shortest Path Forever, RestedXP, TomTom). Erscheint nur, wenn dir eine Beschwörung Reisezeit spart."
 L["next stop quest guide arrow waypoint map pin card offer"] = "nächster halt quest guide pfeil wegpunkt karte markierung angebot next stop"
 
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
@@ -5101,6 +5101,11 @@ L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."] = "
 L["Ask to meet at an Inn"] = "Um Treffen im Gasthaus bitten"
 L["To get your order faster, wait at an Inn or in a city and I'll come to you."] = "Für eine schnellere Lieferung warte in einem Gasthaus oder einer Stadt, dann komme ich zu dir."
 
+L["Only when I open it"] = "Nur wenn ich es öffne"
+L["Wuber stays quiet until you open it."] = "Wuber bleibt still, bis du es öffnest."
+L["On: no offers, news cards or notes come up by themselves. Your rides, places you asked to be told about, your open driver shift and new versions still show."] = "An: Keine Angebote, Neuigkeiten oder Hinweise erscheinen von selbst. Deine Fahrten, Orte, zu denen du benachrichtigt werden willst, deine laufende Fahrerschicht und neue Versionen werden weiter angezeigt."
+L["quiet silent popups pop-ups spam ads nagging annoying mute turn off"] = "still ruhig popups fenster spam werbung nervig stumm ausschalten"
+L["Skip the bird: off. Only when I open it is on in Settings, Riding."] = "Den Vogel überspringen: aus. „Nur wenn ich es öffne“ ist an (Einstellungen, Mitfahren)."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper ist installiert, hat aber noch keine Fahrerliste für diesen Charakter."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Öffne ihn über sein Symbol neben der Uhr, hake diesen Charakter an und gib dann /reload ein."

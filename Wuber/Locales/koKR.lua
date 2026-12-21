@@ -1955,7 +1955,7 @@ L["no drivers yet"] = "아직 기사 없음"
 L["%d driver"] = "기사 %d명"
 L["%d drivers"] = "기사 %d명"
 L["from %s"] = "%s부터"
-L["Opens Wuber on %s: its drivers, cheapest first. Ctrl-click a place on the map does the same."] = "%s에서 Wuber를 엽니다: 가장 저렴한 순서로 기사를 보여 줍니다. 지도에서 장소를 Ctrl+클릭해도 같습니다."
+L["Opens Wuber on %s: its drivers, cheapest first."] = "%s에서 Wuber를 엽니다: 가장 저렴한 순서로 기사를 보여 줍니다."
 L["Wuber only"] = "Wuber만"
 L["Dims the rest of the map so Wuber's pins stand out."] = "지도의 나머지를 어둡게 해서 Wuber 핀이 돋보이게 합니다."
 L["Ride here: %s"] = "여기로 탑승: %s"
@@ -4656,7 +4656,7 @@ L["They want a summon too: puts them in your queue."] = "이 플레이어도 소
 -- UI/Settings/Rows.lua (the "Next stop" card's own switch)
 L["Next stop rides"] = "다음 목적지 탑승"
 L["Offer a ride when your next quest step is near an open driver."] = "다음 퀘스트 단계가 예약 가능한 기사와 가까우면 탑승을 제안합니다."
-L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom) or map pin. It only shows when a summon saves you travel time."] = "퀘스트 화살표(Polestar, Shortest Path Forever, RestedXP, TomTom)나 지도 핀을 따릅니다. 소환으로 이동 시간을 아낄 수 있을 때만 표시됩니다."
+L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom). It only shows when a summon saves you travel time."] = "퀘스트 화살표(Polestar, Shortest Path Forever, RestedXP, TomTom)를 따릅니다. 소환으로 이동 시간을 아낄 수 있을 때만 표시됩니다."
 L["next stop quest guide arrow waypoint map pin card offer"] = "다음 목적지 퀘스트 가이드 화살표 웨이포인트 지도 핀 카드 제안 next stop"
 
 -- UI/Bird.lua (the offer card's x: where to switch the offers off)
@@ -5100,6 +5100,11 @@ L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."] = "
 L["Ask to meet at an Inn"] = "여관에서 만나자고 요청"
 L["To get your order faster, wait at an Inn or in a city and I'll come to you."] = "주문을 더 빨리 받으려면 여관이나 대도시에서 기다려 주세요. 제가 가겠습니다."
 
+L["Only when I open it"] = "내가 열 때만"
+L["Wuber stays quiet until you open it."] = "직접 열기 전까지 Wuber가 조용히 있습니다."
+L["On: no offers, news cards or notes come up by themselves. Your rides, places you asked to be told about, your open driver shift and new versions still show."] = "켜짐: 제안, 소식 카드, 알림이 저절로 뜨지 않습니다. 이용 중인 탑승, 알림을 요청한 장소, 진행 중인 기사 근무, 새 버전은 계속 표시됩니다."
+L["quiet silent popups pop-ups spam ads nagging annoying mute turn off"] = "조용 무음 팝업 스팸 광고 귀찮음 음소거 끄기"
+L["Skip the bird: off. Only when I open it is on in Settings, Riding."] = "비행 건너뛰기: 꺼짐. 설정의 탑승에서 '내가 열 때만'이 켜져 있습니다."
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."

@@ -52,16 +52,6 @@ local function shownPins(r)
 	return n
 end
 
-local function ctrlClick(r, button, between)
-	local sc = r.env.WorldMapFrame.ScrollContainer
-	r.mods.ctrl = true
-	sc:GetScript("OnMouseDown")(sc, button or "LeftButton")
-	if between then between() end
-	sc:GetScript("OnMouseUp")(sc, button or "LeftButton")
-	r.mods.ctrl = false
-	r.world:advance(1)
-end
-
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.map.map: contract (registered, deps, header, public names)", function()
 	local W, w, r, Mod = T.contract("UI.Map.Map", "tests/ui/map/map_test.lua", {
@@ -167,26 +157,22 @@ test("ui.map.map: no place under the cursor with the map shut, off the map, or p
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.map.map: Ctrl + left click on a place opens Wuber; a plain click, a right click, a drag and a click in combat do not", function()
+test("ui.map.map: Wuber hooks no click on the map: a plain, Ctrl or right click never opens it (Ctrl-click is the game's own pin)", function()
 	local w, r, wm = cityMap()
 	ok(not windowShown(r), "control: Wuber starts shut")
-	r.mods.ctrl = false
 	local sc = wm.ScrollContainer
-	sc:GetScript("OnMouseDown")(sc, "LeftButton")
-	sc:GetScript("OnMouseUp")(sc, "LeftButton") -- no Ctrl
-	w:advance(1)
-	ok(not windowShown(r), "a plain click leaves the map alone") -- Map.lua MouseUp: needs Ctrl
-	ctrlClick(r, "RightButton")
-	ok(not windowShown(r), "Ctrl + right click is not ours")
-	ctrlClick(r, "LeftButton", function() r.cursorX = (r.cursorX or 960) + 40 end) -- the mouse moved 40 px: a drag
-	ok(not windowShown(r), "a drag is not a click") -- MouseUp: |dx|+|dy| > 8
-	r.cursorX = nil
-	w:enterCombat(r)
-	ctrlClick(r)
-	ok(not windowShown(r), "in combat Wuber stays shut")
-	w:leaveCombat(r)
-	ctrlClick(r)
-	ok(windowShown(r), "Ctrl + left click on Orgrimmar opens Wuber")
+	for _, ctrl in ipairs({ false, true }) do
+		for _, button in ipairs({ "LeftButton", "RightButton" }) do
+			r.mods.ctrl = ctrl
+			for _, script in ipairs({ "OnMouseDown", "OnMouseUp" }) do
+				local fn = sc:GetScript(script)
+				if fn then fn(sc, button) end
+			end
+			r.mods.ctrl = false
+			w:advance(1)
+			ok(not windowShown(r), (ctrl and "Ctrl + " or "") .. button .. " leaves Wuber shut")
+		end
+	end
 	T.clean(w)
 end)
 
