@@ -21,7 +21,7 @@ end
 local LONGEST = {
 	o = { id = "AbCdEf", map = 99999, rows = { { item = 22895, stacks = 1 }, { item = 22895, stacks = 1 }, { item = 22895, stacks = 1 },
 		{ item = 22895, stacks = 1 }, { item = 22895, stacks = 1 }, { item = 22895, stacks = 1 } } },
-	a = { id = "AbCdEf" },
+	a = { id = "AbCdEf", scroll = 1 },
 	d = { id = "AbCdEf", why = "b" },
 	x = { id = "AbCdEf", why = "o" },
 	w = { id = "AbCdEf", map = 99999, x = 1000, y = 1000, cap = 1 },
@@ -144,7 +144,7 @@ test("eats net: a handler sees the game's sender; a name in the payload is ignor
 	local got = {}
 	Eats.On("a", function(msg, sender) got[#got + 1] = { msg = msg, sender = sender } end)
 	w:addBot(CAL, { spot = "Orgrimmar" })
-	w:inject(CAL, "O~1~a~e1~AbCdEf~" .. MAGE .. "~" .. MAGE, "WHISPER", b)
+	w:inject(CAL, "O~1~a~e1~AbCdEf~1~" .. MAGE .. "~" .. MAGE, "WHISPER", b)
 	w:advance(1)
 	eq(#got, 1, "heard once")
 	local g1 = got[1] or { msg = {}, sender = {} }

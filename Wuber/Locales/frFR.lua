@@ -5096,6 +5096,15 @@ L["What's new in Wuber 2.9.4"] = "Nouveautés de Wuber 2.9.4"
 L["A quick fix: turning WUBER HOUR off in Settings now also ends today's hour, so your adverts go straight back to your own price."] = "Une correction rapide : désactiver la WUBER HOUR dans les Réglages met maintenant aussi fin à l'heure du jour, et vos annonces reviennent aussitôt à votre propre prix."
 L["Everything else works just as before."] = "Tout le reste fonctionne comme avant."
 
+L["Faster delivery: wait at an Inn or in a city."] = "Livraison plus rapide : attendez dans une auberge ou une ville."
+L["You're at an Inn: your Mage can reach you fast."] = "Vous êtes à l'auberge : votre mage peut arriver vite."
+L["Your Mage is on a flight and can come to you by scroll when they land. Wait at an Inn to be ready."] = "Votre mage est en vol et peut venir à vous par parchemin à l'atterrissage. Attendez dans une auberge pour être prêt."
+L["Buyer is at an Inn."] = "L'acheteur est à l'auberge."
+L["Buyer is not at an Inn."] = "L'acheteur n'est pas à l'auberge."
+L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."] = "Votre acheteur est à l'auberge : Parchemin de passage liminal vous y mène vite."
+L["Ask to meet at an Inn"] = "Proposer une auberge"
+L["To get your order faster, wait at an Inn or in a city and I'll come to you."] = "Pour recevoir votre commande plus vite, attendez dans une auberge ou une ville et j'arrive."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper est installé, mais n'a pas encore de liste de chauffeurs pour ce personnage."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Ouvrez-le depuis son icône près de l'horloge, cochez ce personnage, puis tapez /reload."

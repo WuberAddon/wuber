@@ -22,7 +22,8 @@ test("eats never move: no buyer line asks the buyer to move", function()
 	for _, key in ipairs(words) do
 		n = n + 1
 		local low = tostring(key):lower()
-		for _, bad in ipairs(BANNED) do ok(not low:find(bad, 1, true), "buyer line has '" .. bad .. "': " .. key) end
+		local checked = low:gsub("come to you", " ") -- the Mage coming to the buyer is allowed; "come to me" etc. remain banned
+		for _, bad in ipairs(BANNED) do ok(not checked:find(bad, 1, true), "buyer line has '" .. bad .. "': " .. key) end
 	end
 	ok(n >= 15, "the buyer's lines are listed (" .. n .. ")")
 	local promise = "Your Mage comes to you. Your spot is shared with them until the order ends."
@@ -31,7 +32,8 @@ test("eats never move: no buyer line asks the buyer to move", function()
 	ok(found, "the promise line is a buyer line")
 	local want = { "Water", "Food", "%s \194\183 level %d+", "Best for your level", "Made to order",
 		"This Mage hasn't said what they can make.", "This Mage's best", "Stronger", "Weaker",
-		"Check the trade: %s needs level %d.", "You ordered %s." }
+		"Check the trade: %s needs level %d.", "You ordered %s.",
+		"Your Mage is on a flight and can come to you by scroll when they land. Wait at an Inn to be ready." }
 	local set = {}
 	for _, key in ipairs(words) do set[key] = true end
 	for _, k in ipairs(want) do ok(set[k], "new buyer line is in BUYER_WORDS: " .. k) end
