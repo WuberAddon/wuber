@@ -596,9 +596,9 @@ do
 	for i = #W.SEED_FOUNDERS, 1, -1 do table.insert(list, 1, W.SEED_FOUNDERS[i]) end
 end
 
--- The seed names for a ruleset (default: ours), founders first; {} when unknown.
+-- The seed names for a ruleset (default: ours, known only), founders first; {} when unknown or guessed.
 function W.SeedList(ruleset)
-	if ruleset == nil then ruleset = W.Ruleset() end
+	if ruleset == nil then ruleset = W.RulesetKnown() end
 	local list = ruleset and W.SEEDS[ruleset]
 	return type(list) == "table" and list or {}
 end
