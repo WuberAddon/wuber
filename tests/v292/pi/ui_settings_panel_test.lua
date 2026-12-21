@@ -17,11 +17,11 @@ test("pitrickle settings rebuild after unknown key refreshes badges and hidden r
 	W.UnitName = function() return nil end
 	if st.panel then st.builtKey = "?" end
 	W.UI.OpenSettings("driving")
+	W.UnitName = origUnitName
 	local oldPanel = st.panel
 	eq(st.builtKey, "?", "initial build recorded unknown key")
 
 	-- Player key becomes known; reopening Settings rebuilds the panel
-	W.UnitName = origUnitName
 	W.myKey = realKey
 	W.UI.OpenSettings("driving")
 	ok(st.panel ~= oldPanel, "panel was rebuilt once player key became known")
