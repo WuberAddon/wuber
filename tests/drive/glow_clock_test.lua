@@ -298,6 +298,7 @@ test("glow clock: closed or raid mode hides tier/info/wire/GlowOf and keeps save
 	eq(info.left, nil, "closed: GlowInfo left nil")
 	eq(DR.GlowWire(), nil, "closed: GlowWire nil")
 	eq((d.W.GlowOf(d.W.myKey)), 0, "closed: W.GlowOf(myKey) 0")
+	eq(DR.GlowProgress(DR.GlowInfo()), nil, "closed: GlowProgress nil")
 	eq(d.ev[#d.ev] and d.ev[#d.ev][1], 0, "closed: DRIVE_GLOW tier 0")
 	eq(d.ev[#d.ev] and d.ev[#d.ev][2], 4, "closed: from tier 4")
 	eq(d.ev[#d.ev] and d.ev[#d.ev][3], "state", "closed: why state")
