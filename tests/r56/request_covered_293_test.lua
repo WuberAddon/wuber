@@ -699,3 +699,76 @@ test("request_covered 2.9.3 ellesmere: FULLSCREEN_DIALOG level 200+ SetToplevel 
 	bank:Hide()
 	T.clean(w)
 end)
+
+test("request_covered 2.9.3 lifted (b-hhigh): Kit.OverMap promotes strata when WorldMapFrame clamps at level 10000", function()
+	local w, r = setup()
+	local map = r.env.WorldMapFrame
+	if not map then
+		map = r.env.CreateFrame("Frame", "WorldMapFrame", r.env.UIParent)
+		r.env.WorldMapFrame = map
+	end
+	map:SetFrameStrata("FULLSCREEN_DIALOG")
+	map:SetFrameLevel(10000)
+	map:Show()
+	local Kit = r.W.Mod("UI.Kit")
+	local st, lv = Kit.OverMap("FULLSCREEN_DIALOG", 10000)
+	eq(st, "TOOLTIP", "OverMap promotes FULLSCREEN_DIALOG tie at level 10000 to TOOLTIP")
+	eq(lv, 10000, "OverMap preserves level ceiling")
+	map:Hide()
+	T.clean(w)
+end)
+
+test("request_covered 2.9.3 lifted (b-hhigh): RequestButtonState catches top-right size drift as off", function()
+	local w, r = setup()
+	local b = r.env.WuberRequestButton
+	local pill = r.W.UI.state.screens.confirm.request
+	b:SetSize((pill:GetWidth() or 100) + 20, pill:GetHeight() or 30)
+	local state, why = r.W.UI.RequestButtonState()
+	eq(state, "off", "RequestButtonState reports off when right edge drifts by 20px")
+	ok(tonumber(why) and tonumber(why) >= 15, "RequestButtonState reports drift distance: " .. tostring(why))
+	T.clean(w)
+end)
+
+test("request_covered 2.9.3 lifted (b-hhigh): combat UI_SCALE_CHANGED defers SyncSecure to PLAYER_REGEN_ENABLED and PLAYER_ENTERING_WORLD resyncs", function()
+	local w, r, _, toasts = setup(function(rr)
+		rr.W.db.pos = { "TOPLEFT", "TOPLEFT", 180, -80 }
+	end)
+	local b = r.env.WuberRequestButton
+	b:SetFrameStrata("LOW")
+	b:SetFrameLevel(1)
+	w:enterCombat(r)
+	r:fire("UI_SCALE_CHANGED")
+	w:leaveCombat(r)
+	eq(r.W.UI.RequestButtonState(), "ready", "deferred AfterCombat resync restores Request overlay after combat")
+	-- Externally lower overlay again, then fire PLAYER_ENTERING_WORLD
+	b:SetFrameStrata("LOW")
+	b:SetFrameLevel(1)
+	r:fire("PLAYER_ENTERING_WORLD")
+	assertFirstClickBooks(w, r, toasts, "after PLAYER_ENTERING_WORLD resync")
+	T.clean(w)
+end)
+
+test("request_covered 2.9.3 lifted (b-hhigh): hookPillEnter resyncs on exposed pill hover without firing during overlay forwarding", function()
+	local w, r = setup()
+	local b = r.env.WuberRequestButton
+	local pill = r.W.UI.state.screens.confirm.request
+	-- Lower overlay so pill is exposed, then trigger pill OnEnter directly
+	b:SetFrameStrata("LOW")
+	b:SetFrameLevel(1)
+	local onEnter = pill:GetScript("OnEnter")
+	ok(type(onEnter) == "function", "pill has OnEnter hook from hookPillEnter")
+	onEnter(pill)
+	eq(r.W.UI.RequestButtonState(), "ready", "hovering exposed pill immediately restores overlay above pill")
+	-- Forwarding OnEnter from the overlay itself must not recursively call SyncSecure
+	local syncCalls = 0
+	local origSync = r.W.UI.SyncSecure
+	r.W.UI.SyncSecure = function(...)
+		syncCalls = syncCalls + 1
+		return origSync(...)
+	end
+	local bEnter = b:GetScript("OnEnter")
+	if type(bEnter) == "function" then bEnter(b) end
+	r.W.UI.SyncSecure = origSync
+	eq(syncCalls, 0, "overlay fwdEnter does not trigger redundant SyncSecure")
+	T.clean(w)
+end)

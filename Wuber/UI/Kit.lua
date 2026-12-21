@@ -602,6 +602,7 @@ Mod.N = N
 -- game opening it after the frame was placed), plus a key for the layout signature so a place is redone when the map's layer
 -- changes. Levels stop at 10000. Layer changes of a secure frame are the caller's, out of combat only.
 local STRATA_RANK = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+local STRATA_BY_RANK = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
 function Mod.StrataRank(strata)
 	return STRATA_RANK[strata] or 0
 end
@@ -618,7 +619,13 @@ function Mod.OverMap(strata, level)
 	local mr, sr = STRATA_RANK[ms or ""], STRATA_RANK[strata] or 0
 	if not (mr and ml) then return strata, level, "" end
 	if mr > sr then strata, sr = ms, mr end
-	if mr == sr and level <= ml then level = math.min(10000, ml + 100) end
+	if mr == sr and level <= ml then
+		level = math.min(10000, ml + 100)
+		if level <= ml and sr < #STRATA_BY_RANK then
+			sr = sr + 1
+			strata = STRATA_BY_RANK[sr]
+		end
+	end
 	return strata, level, ("M%s:%d"):format(tostring(ms), ml)
 end
 -- (2.9.1) Where UIParent's bottom-left corner is on the screen, in screen units (its GetLeft/GetBottom times its effective

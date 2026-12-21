@@ -411,6 +411,18 @@ local function topAncestor(frame)
 	return top, maxStrata, maxRank, maxLevel, high
 end
 
+local function hookPillEnter(pill)
+	if not (pill and not pill._wuberEnterSyncHooked and type(pill.HookScript) == "function") then return end
+	pill._wuberEnterSyncHooked = true
+	pill:HookScript("OnEnter", function()
+		if inCombat() or not UI.SyncSecure then return end
+		for _, ov in pairs(secure) do
+			if ov._forwarding then return end
+		end
+		W.Safe("secure", UI.SyncSecure)
+	end)
+end
+
 local function placeOverlay(b, pill)
 	if inCombat() then return end
 	if not (pill and pill:IsVisible()) or pill.dockHold then -- (#16) dockHold: the pill is under the window while its sheet rises
@@ -418,6 +430,7 @@ local function placeOverlay(b, pill)
 		b.sig = nil
 		return
 	end
+	hookPillEnter(pill)
 	local l, bt = N(pill:GetLeft()), N(pill:GetBottom())
 	local w, h = N(pill:GetWidth()), N(pill:GetHeight())
 	local pe, ue = N(pill:GetEffectiveScale()), N(UIParent:GetEffectiveScale())
@@ -631,7 +644,11 @@ local function forward(b, script, pill)
 	if fn then pcall(fn, pill) end
 end
 
-local function fwdEnter(self) forward(self, "OnEnter") end
+local function fwdEnter(self)
+	self._forwarding = true
+	pcall(forward, self, "OnEnter")
+	self._forwarding = nil
+end
 local function fwdLeave(self) forward(self, "OnLeave") end
 local function fwdDown(self) forward(self, "OnMouseDown") end
 local function fwdUp(self) forward(self, "OnMouseUp") end
@@ -892,7 +909,6 @@ function UI.ArmPlaceRequest(button, place)
 		button._wuberPlaceHooked = true
 		button:HookScript("OnShow", function() if not inCombat() and UI.SyncSecure then UI.SyncSecure() end end)
 		button:HookScript("OnHide", function() if not inCombat() and UI.SyncSecure then UI.SyncSecure() end end)
-		button:HookScript("OnEnter", function() if not inCombat() and UI.SyncSecure then UI.SyncSecure() end end)
 		button:HookScript("OnClick", function(self)
 			if self.inactive then return end
 			local ap = ui.armedPlace
@@ -1021,7 +1037,12 @@ function UI.RequestButtonState()
 	local bl, bb, be = N(b:GetLeft()), N(b:GetBottom()), N(b:GetEffectiveScale())
 	local pl, pb, pe = N(pill:GetLeft()), N(pill:GetBottom()), N(pill:GetEffectiveScale())
 	if not (bl and bb and be and pl and pb and pe) then return "notplaced", "nopos" end
+	local bw, bh = N(b:GetWidth()), N(b:GetHeight())
+	local pw, ph = N(pill:GetWidth()), N(pill:GetHeight())
 	local off = math.max(math.abs(bl * be - pl * pe), math.abs(bb * be - pb * pe))
+	if bw and bh and pw and ph then
+		off = math.max(off, math.abs((bl + bw) * be - (pl + pw) * pe), math.abs((bb + bh) * be - (pb + ph) * pe))
+	end
 	if off > 2 then return "off", math.floor(off + 0.5) end
 	-- (2.9.3) the pill or its top-level ancestor (or ui.win) in a higher strata, or in the same strata at/above the overlay
 	local br = KitMod.StrataRank(S(call(b.GetFrameStrata, b)))
@@ -1098,9 +1119,24 @@ function UI.RequestMissed()
 end
 
 -- (2.9.1) the game's interface scale or window size changed: UIParent moved or grew, the overlays follow at once
-local function resync() if not inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end end
+-- (2.9.3) If triggered during combat (e.g. EllesmereUI UIParent:SetScale), defer via W.AfterCombat so overlays re-align on combat end.
+local resyncPending = false
+local function resync()
+	if inCombat() then
+		if not resyncPending and type(W.AfterCombat) == "function" then
+			resyncPending = true
+			W.AfterCombat(function()
+				resyncPending = false
+				if not inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
+			end)
+		end
+		return
+	end
+	if UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
+end
 W.On("UI_SCALE_CHANGED", resync)
 W.On("DISPLAY_SIZE_CHANGED", resync)
+W.On("PLAYER_ENTERING_WORLD", resync)
 -- (2.9.3) UI addons (e.g. EllesmereUI) call UIParent:SetScale(...) at login / 2s / 5s / live WITHOUT firing UI_SCALE_CHANGED;
 -- hooksecurefunc catches it in the same call stack, taint-free, out of combat.
 local upScaleHooked = false

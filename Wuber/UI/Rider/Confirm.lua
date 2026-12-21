@@ -562,9 +562,6 @@ local function buildConfirm(body)
 		UI.RequestMissed() -- (2.9.1) UI.Secure: let go of what kept the overlay off, lay it again, keep why
 		UI.Toast(W.L["One moment - click Request again"], "info")
 	end)
-	s.request:HookScript("OnEnter", function()
-		if not inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
-	end)
 	T.Tip(s.request, W.L["Request summon"], function()
 		local helping = UI.HelpingTip(ui.confirmKey)
 		if helping then return helping end
