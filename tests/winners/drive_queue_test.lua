@@ -1117,6 +1117,8 @@ test("breakit Drive.Queue: the driver can still tell a dropped rider at the end 
   local key = d.W.Key(T.BOB)
   local c = DR.customers[key]
   eq(c and c.state, "invited", "Bob is invited and has not answered")
+  w:move(T.ANITA, "Orgrimmar")
+  w:advance(1)
   DR.SetDest("Orgrimmar")
   local m = DR.moved[key]
   ok(m ~= nil, "Bob is dropped and owed the news")

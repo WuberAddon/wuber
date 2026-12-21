@@ -258,7 +258,11 @@ test("drive.queue: BRIEF18 (d) Close/Open in a new place clears the old place's 
 	w:advance(1)
 	ok(DR.customers[key(EVE)], "Eve queued for Orgrimmar")
 	DR.SetDest("Undercity")
-	eq(DR.customers[key(EVE)], nil, "the place set to Undercity: Eve (for Orgrimmar) is gone")
+	ok(DR.customers[key(EVE)], "2.9.2 A1: while still in Orgrimmar, choosing Undercity keeps Eve (Orgrimmar)")
+	w:move(ANA, "Undercity")
+	w:advance(1)
+	DR.PlaceSweep(true)
+	eq(DR.customers[key(EVE)], nil, "once standing in Undercity: Eve (for Orgrimmar) is gone")
 	T.clean(w)
 end)
 

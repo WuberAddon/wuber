@@ -288,6 +288,7 @@ To run only the ported rows: `/lab auto <id> <id> ...` (an id or its start), or 
 | confirm_top_ranks_arcane | AutoLayout2.lua | folded+unfolded |
 | confirm_top_ranks_daylight | AutoLayout2.lua | folded+unfolded |
 | plate_top_ranks | AutoLayout2.lua | folded |
+| console_choose_elsewhere | AutoLayout2.lua | folded+unfolded |
 | pay_part | AutoLayout2.lua | folded+unfolded |
 | sorry_why_helper | AutoLayout2.lua | folded |
 | sorry_why_crew | AutoLayout2.lua | folded |

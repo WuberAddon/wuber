@@ -5613,6 +5613,27 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/one_place_a1_screens.lua: 2.9.2 A1 (console_choose_elsewhere)
+---------------------------------------------------------------------------
+
+screen({ id = "console_choose_elsewhere", side = "driver", unfold = true,
+	title = "Driver console: Choose set to a place the driver does not stand in",
+	need = gate("the tour's console_open", function(W) return type(W.Drive) == "table" and type(W.Driver) == "table" and haveTour("console_open") end),
+	run = function(w)
+		local r = runOf("console_open")(w)
+		if r ~= true then return r end
+		local dr = w.Drive
+		if shotStub(dr, "Mode", function() return "sell" end) == false then return "no shot stub (L.PhotoKit)" end
+		shotStub(dr, "ChosenMismatch", function() return "Feathermoon Stronghold" end)
+		refreshUI(w)
+		return true
+	end,
+	hide = function()
+		local b = tourScreen("console_open")
+		if b and type(b.hide) == "function" then pcall(b.hide) end
+	end })
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 
