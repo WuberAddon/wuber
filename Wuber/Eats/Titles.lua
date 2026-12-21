@@ -3,7 +3,7 @@
 --   toasts. The count is VERIFIED deliveries (EATS "delivered" on the Mage's side: E4's delivery proof or the buyer's
 --   "I got it"), in Drive.Rank's verified-count pattern with its own counter, and the crew rule's twin: a delivery
 --   counts only for a buyer who ordered through Wuber (an order this client accepted), once per order, once per buyer
---   per day, never for the Mage's own group, guild or known alts (DR.IsCrewKey / DR.BookOwn, as Net.Outreach's ownKey;
+--   per day, never for the Mage's own group (a buyer invited by Wuber for this order still counts), guild or known alts (DR.IsCrewKey / DR.BookOwn, as Net.Outreach's ownKey;
 --   the characters of the Mage's own saved data). The beacon carries only the rank number (Eats.Mage reads
 --   Eats.TitleRank); each client shows the title in its own language (Eats.TitleName). A promotion shows its toast once
 --   (UI.Toast), ever. Titles are labels: they wrap. "Counted by the Mage's own Wuber." (Eats.TitleTip) says the rank is
@@ -143,7 +143,8 @@ end
 local function notCounted(o)
 	local key = o.buyer
 	if type(key) ~= "string" or key == "" or key == W.Key(W.Me()) then return "self" end
-	if type(W.InGroupWith) == "function" then
+	local eatsInvited = type(Eats.InvitedForOrder) == "function" and Eats.InvitedForOrder(o.id)
+	if type(W.InGroupWith) == "function" and not eatsInvited then
 		local ok, yes = pcall(W.InGroupWith, key)
 		if ok and yes then return "group" end
 	end

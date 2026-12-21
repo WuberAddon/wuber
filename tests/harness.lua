@@ -1401,6 +1401,15 @@ function FontString:SetFont(path, size, flags)
 	if ok and H.textMetrics and not st(self).fontAt then -- (preview mode) when this string first got a font
 		st(self).fontAt = st(self).client.world.time
 	end
+	-- (world.fontLoadOnUse) the first string to ask for an addon font file starts loading it
+	local w = st(self).client and st(self).client.world
+	local lou = w and w.fontLoadOnUse
+	if ok and lou and type(path) == "string" and path:gsub("/", "\\"):match("^[Ii]nterface\\") then
+		w.fontFileReady = w.fontFileReady or {}
+		local key = H.fontFileKey(path)
+		local wait = type(lou) == "table" and (lou[key:match("[^\\]+$")] or lou.default) or lou
+		if not w.fontFileReady[key] and tonumber(wait) then w.fontFileReady[key] = (w.time or 0) + tonumber(wait) end
+	end
 	-- set while the addon font was loading; the same font and size again changes nothing
 	if ok and H.markStale and not (was and was.path == path and was.size == size) then H.markStale(self) end
 	return ok
@@ -1575,11 +1584,22 @@ H.TEXT_PIXELS = nil
 -- the addon font's) and keeps that layout until it is set again: the game's answers (GetStringWidth,
 -- IsTruncated) are the narrow ones, and what it draws is wrong (H.truncation reports it: stale).
 H.STALE_WIDTH = 0.75
+-- (2.9.1) world.fontLoadOnUse = seconds (opt-in): each addon font file loads that long after a string first asks for it
+-- (world.fontFileReady[file] = when), so one weight can still be loading when another is long there. A table gives
+-- each file its own wait by file name ({ ["inter-bold.ttf"] = 8, default = 2 }).
+local function fontFileKey(path)
+	return type(path) == "string" and path:gsub("/", "\\"):lower() or nil
+end
 local function fontPending(self)
 	local s = S[self]
 	local w = s and s.client and s.client.world
-	return w ~= nil and w.fontReadyAt ~= nil and (w.time or 0) < w.fontReadyAt
+	if w == nil then return false end
+	if w.fontReadyAt ~= nil and (w.time or 0) < w.fontReadyAt then return true end
+	local ready = w.fontFileReady
+	local key = ready and s.font and fontFileKey(s.font.path)
+	return key ~= nil and ready[key] ~= nil and (w.time or 0) < ready[key]
 end
+H.fontFileKey = fontFileKey
 local function addonFont(f)
 	return f ~= nil and type(f.path) == "string" and f.path:gsub("/", "\\"):match("^[Ii]nterface\\") ~= nil
 end
@@ -2004,7 +2024,15 @@ function Frame:EnableKeyboard(v)
 	st(self).keyboard = v and true or false
 	if H.keyRules then H.keyOp(self, "kb:" .. tostring(v and true or false)) end
 end
--- restricted in a fight, like the keyboard one below (1.60.1 docs: HasRestrictions)
+-- restricted in a fight, like the keyboard one below (1.60.1 docs: HasRestrictions), and under every other active addon
+-- restriction too (H.restricted: a battleground or arena match): the game refuses it with ADDON_ACTION_BLOCKED "UNKNOWN()"
+local function refusedRestricted(s, what)
+	if not H.restricted(s.client) then return false end
+	local w = s.client.world
+	w.violations[#w.violations + 1] = s.client.player.name .. ": " .. what .. " under an addon restriction (" .. tostring(s.client.player.instance) .. ")"
+	s.client:fire("ADDON_ACTION_BLOCKED", s.client:callerAddon(), "UNKNOWN()")
+	return true
+end
 function Frame:SetPropagateMouseClicks(v)
 	local s = st(self)
 	if s.client.player.combat then
@@ -2012,6 +2040,7 @@ function Frame:SetPropagateMouseClicks(v)
 		w.violations[#w.violations + 1] = s.client.player.name .. ": SetPropagateMouseClicks in combat"
 		return
 	end
+	if refusedRestricted(s, "SetPropagateMouseClicks") then return end
 	s.propagateClicks = v and true or false
 end
 function Frame:SetPropagateKeyboardInput(v)
@@ -2021,6 +2050,7 @@ function Frame:SetPropagateKeyboardInput(v)
 		w.violations[#w.violations + 1] = s.client.player.name .. ": SetPropagateKeyboardInput in combat"
 		return
 	end
+	if refusedRestricted(s, "SetPropagateKeyboardInput") then return end
 	s.propagate = v and true or false
 	if H.keyRules then H.keyOp(self, "prop:" .. tostring(v and true or false)) end
 end
@@ -3670,6 +3700,28 @@ H.SEND_RESULT = { Success = 0, InvalidPrefix = 1, InvalidMessage = 2, AddonMessa
 	NotInGroup = 5, TargetRequired = 6, InvalidChannel = 7, ChannelThrottle = 8, GeneralError = 9, NotInGuild = 10, AddOnMessageLockdown = 11,
 	TargetOffline = 12 } -- 13 values, ChatConstantsDocumentation.lua SendAddonMessageResult
 H.REGISTER_RESULT = { Success = 0, DuplicatePrefix = 1, InvalidPrefix = 2, MaxPrefixes = 3 }
+
+-- The client's addon restrictions (Blizzard_APIDocumentationGenerated/RestrictedActionsConstantsDocumentation.lua,
+-- Enum.AddOnRestrictionType; C_RestrictedActions.IsAddOnRestrictionActive). While one is active the game refuses every
+-- call marked HasRestrictions (SetPropagateMouseClicks, SetPropagateKeyboardInput, SendChatMessage...) with
+-- ADDON_ACTION_BLOCKED, out of combat too. Here: a fight (Combat), a battleground or arena match (PvPMatch: the player's
+-- instance "pvp" or "arena"), or whatever a test sets in c.player.restrictions[type] = true / false.
+H.RESTRICTION = { Combat = 0, Encounter = 1, ChallengeMode = 2, PvPMatch = 3, Map = 4, Chat = 5 }
+function H.restrictionActive(client, t)
+	local p = client.player
+	t = tonumber(t)
+	if type(p.restrictions) == "table" and p.restrictions[t] ~= nil then return p.restrictions[t] == true end
+	if t == H.RESTRICTION.Combat then return p.combat == true end
+	if t == H.RESTRICTION.PvPMatch then return p.instance == "pvp" or p.instance == "arena" end
+	return false
+end
+-- any restriction that blocks protected and restricted calls (Chat only locks chat)
+function H.restricted(client)
+	for t = 0, 4 do
+		if H.restrictionActive(client, t) then return true end
+	end
+	return false
+end
 -- the chat events carry 18 values (ChatInfoDocumentation.lua CHAT_MSG_WHISPER); a short call gets the rest as the game's blanks
 local CHAT18 = { "", "", "", "", "", "", 0, 0, "", 0, 0, "", 0, false, false, false, false, {} }
 H.CHAT18_EVENTS = { CHAT_MSG_WHISPER = true, CHAT_MSG_WHISPER_INFORM = true, CHAT_MSG_CHANNEL = true, CHAT_MSG_CHANNEL_NOTICE = true,
@@ -6505,6 +6557,11 @@ function World:addClient(name, opts)
 	env.GetCurrentRegion = function() return 3 end
 	env.C_GameRules = { IsHardcoreActive = function() return false end }
 	env.C_PvP = { IsWarModeActive = function() return false end, IsWarModeDesired = function() return false end }
+	-- (bg blocked) the addon restrictions (H.restrictionActive); state 2 = Active, 0 = Inactive
+	env.C_RestrictedActions = {
+		IsAddOnRestrictionActive = function(t) return H.restrictionActive(client, t) end,
+		GetAddOnRestrictionState = function(t) return H.restrictionActive(client, t) and 2 or 0 end,
+	}
 	-- (PF-049 L13.style) mouse and keyboard
 	env.C_InputInterfaceStyle = { GetCurrentStyle = function() return 0 end }
 	env.GetFramerate = function() return 60 end
@@ -6586,7 +6643,7 @@ function World:addClient(name, opts)
 	env.Constants = { CharacterNameSeparatorConsts = { CHARACTERNAME_SURNAME_SEPARATOR = " " } }
 	-- (input style) Mkb / Gamepad: the spelling of the client's own list (Blizzard_APIDocumentationGenerated/
 	-- InputConstantsDocumentation.lua:27-28), and what the Lab read in the game (L13.style, build 71346)
-	env.Enum = { InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 }, SendAddonMessageResult = H.SEND_RESULT, RegisterAddonMessagePrefixResult = H.REGISTER_RESULT, UIMapType = { Cosmic = 0, World = 1, Continent = 2, Zone = 3, Dungeon = 4, Micro = 5, Orphan = 6 },
+	env.Enum = { InputDeviceInterfaceType = { Mkb = 0, Gamepad = 1 }, AddOnRestrictionType = H.RESTRICTION, SendAddonMessageResult = H.SEND_RESULT, RegisterAddonMessagePrefixResult = H.REGISTER_RESULT, UIMapType = { Cosmic = 0, World = 1, Continent = 2, Zone = 3, Dungeon = 4, Micro = 5, Orphan = 6 },
 		-- (Blizzard_APIDocumentationGenerated/TaxiMapDocumentation.lua)
 		FlightPathState = { Current = 0, Reachable = 1, Unreachable = 2 },
 		FlightPathFaction = { Neutral = 0, Horde = 1, Alliance = 2 } }

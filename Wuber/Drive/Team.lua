@@ -277,6 +277,7 @@ function DR.Hello(needSync)
 	local cd = (lock and DR.RitualCooldown) and DR.RitualCooldown() or 0
 	DR.lastCd = cd > 0
 	local shards = lock and DR.Shards and DR.Shards() or nil
+	DR.lastHiShards = shards
 	-- 2.1: where I stand (stations) and "R" (the runner) / "r" (a summoner) while raid summons run
 	local place, map
 	if DR.PlaceOf then place, map = DR.PlaceOf("player") end

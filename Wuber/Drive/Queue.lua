@@ -546,11 +546,14 @@ function DR.Request(name, source, msg)
 		c = create(name, "queued", source)
 	end
 	if crew then crewRide(c) end
-	if not c.crewRide and (not DR.Mode or DR.Mode() ~= "raid") and DR.WuberHourActive and DR.WuberHourActive() then
+	if not c.crewRide and not c.guildHouse and (not DR.Mode or DR.Mode() ~= "raid") and DR.WuberHourActive and DR.WuberHourActive() then
 		c.wuberHour = true
 		local eff = DR.EffectivePrice and DR.EffectivePrice(c.price) or math.min(tonumber(c.price) or W.MIN_PRICE or 5000, W.WUBER_HOUR_PRICE or 6700)
 		c.agreedPrice = eff
 		c.price = eff
+	elseif c.guildHouse then
+		c.wuberHour = nil
+		c.agreedPrice = nil
 	end
 	c.msg = msg or c.msg
 	DR.moved[k] = nil -- asked again: for the place we serve now

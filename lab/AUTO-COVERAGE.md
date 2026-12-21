@@ -376,3 +376,26 @@ Four rows in AutoHand.lua do what the tester did by hand in the in-game step lis
 | a_hand_free | HAND-FREE-SLOTS | "How many chat channel slots are free?" (2.6.5) | Wuber counts the free slots from the real channel list; the row shows the number. Skipped when the game gives no list. |
 
 tests/lab/auto_hand_test.lua runs the rows in the fake game: every step passes on the current Wuber with nothing sent and WuberDB put back; on a Wuber copy with the fix undone (Tall height rule, the bounty coin's place, a coupon holder on Customers) the step says look and says why; a game with Wuber's channel at /1 says look; a German client skips the slot row.
+
+## 2.9.1 rows (Auto291.lua)
+
+The Lab bar's **Auto test** runs these by themselves when the Steps note lists them (`WuberLabBarSteps.auto`), or `/lab auto a291`. One account, hands off, a few minutes; each row writes its pass or look lines and takes its own screenshot. The realm clock is faked for a row by a shot stub on `W.RealmClock`, Wuber's one reader of `GetGameTime` for WUBER HOUR (the game's own globals `GetGameTime` / `GetServerTime` are never replaced: that taints); everything a row changes is put back before the next row, and WuberDB as a whole at the end. Nothing is sent: the beacon and CFG are counted by stubs that send nothing; Advertise (a secure button) is never pressed.
+
+| Row | Realm time | What it proves in the real game |
+|---|---|---|
+| a291_hour_popup | 16:16 | The WUBER HOUR pop-up shows (every day off, not answered today) with words on its title, line, Join today, Not today and Every day; the Drive tab's card says no while it shows. Supports both `UI.WhatsNew.Hour*` and `W.Driver.*WuberHourPop*`. A non-Warlock character plays a Warlock for this row (said as info). |
+| a291_hour_console | 16:16 | The Drive tab's Join today / Not today card shows with words, and the pop-up holds back beside it (never both). |
+| a291_hour_join | 16:16 | Join today pressed (its own click): today's day saved, opted in, the card gone, the pop-up not wanted. |
+| a291_hour_open | 16:19 to 16:21 | While selling (the Lab's Selling stub), the Drive status turns to 67s and WUBER HOUR by itself with the window left open (up to 75 s), the effective price is 67s while the saved base price stays untouched, Advertise flashes gold and shows a still highlight under Reduce motion, and the 4:20 toast says WUBER HOUR and 67s (repeatable via a shifted realm day on `W.RealmClock` without consuming today's real nudge). |
+| a291_hour_advert | 16:21 | The line Advertise would post, from the same function (Driver.AdvertPlan, or Drive.AdvertText with no channel), overrides even a custom advert template and equals "[Wuber] It's gone 4:20pm, it's WUBER HOUR! Summons to <place> 67s" in English on any client; logged in the Lab log; W.ADVERT_GAP is 900 and a second press is held ("wait", W.AdvertWait() > 0). |
+| a291_hour_beacon | 16:21 | Join today sends one beacon and one CFG, two more checks send nothing; the beacon has wuberHour, price 67s, D field 33 "1"; the CFG field 17 "1" and field 2 the saved price. |
+| a291_hour_ride_list | 16:21 | A sample WUBER HOUR driver ("Sunny Sample") is the first row of the Ride list, with the WUBER HOUR chip and non-empty buttons. |
+| a291_hour_confirm | 16:21 | The sample driver's Confirm card has the WUBER HOUR banner and non-empty buttons. |
+| a291_hour_baller | 16:21 | The Pay card's BALLER MODE shows 5g struck through and 2g 50s, flashing; under Reduce motion the pulse stops while prices stay shown. |
+| a291_hour_after | 18:00 | Joined and selling: not active, no tag, the saved price back, no flash, no card, no pop-up, no WUBER HOUR in the beacon. |
+| a291_glass_<skin>_<0, 20, 40> | (any) | Each living skin at Glass 0, 20, 40: off at 0; at 20 and 40 the backdrop's moving layers show behind the Ride tab's cards (verifying sheet glass beds or translucent-card layering); every button label has words. Made at login from Wuber's skin list. |
+| a291_glow_1, a291_glow_3, a291_glow_supernova | (any) | Selling, 1, 3 and 10 tipped rides (DRIVE_PAID from sample names, not your own trade): LIT 1 bar, GLOWING 3 bars, SUPERNOVA; your own glow over your head (info when the game hides it). Your saved GLOW UP and customers are put back and swept clean after DR.Selling is restored. |
+| a291_whatsnew_card, a291_whatsnew_list | (any) | The What's new 2.9.1 card, small and opened: every button label has words (Read more, Got it), the 2.9.1 lines are there. |
+| a291_zz_put_back | (real) | Last: the realm clock, GetGameTime, GetServerTime, Drive.Selling, the theme, Glass, fx, Reduce motion, the advert clock, GLOW UP and the WUBER HOUR answers are your own again. |
+
+tests/lab/auto291_test.lua runs the rows in the fake game: the check ends by itself, every row is shot (or skipped for "this Wuber has no ..."), nothing is sent, WuberDB is put back exactly, GetGameTime and GetServerTime are never replaced, W.RealmClock is Wuber's own again, deDE still produces the exact English advert line, repeat runs keep shooting and firing the toast, and release packaging excludes lab/.

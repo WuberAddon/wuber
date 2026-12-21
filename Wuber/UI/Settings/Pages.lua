@@ -287,7 +287,7 @@ function Mod.pagesOf(win)
 	if not c then
 		c = CreateFrame("Frame", nil, win)
 		c:SetAllPoints(win)
-		c:SetFrameLevel(win:GetFrameLevel() + 1)
+		c:SetFrameLevel((tonumber(win:GetFrameLevel()) or 1) + 3)
 		Try(c, "SetClipsChildren", true)
 		c.noEdgeFade = W.L["the pages' frame, not a list"]
 		st.pages = c

@@ -3808,7 +3808,6 @@
 0.580	l25 a: C1 fresh-suite --dry says what it would do and refuses --update-transcript
 0.000	free rule: check.lua fails a string calling Wuber free and passes in-addon uses
 16.195	free rule: the real tree passes check.lua check 12
-0.058	l25 c: check.lua warns on a test file that assigns an H.* field at file load
 0.002	lessons e: sheet-edge names the strip the base left under the header (a 48 px gap, E1-07) and the page frame its edge cuts
 0.004	lessons e: sheet-edge is quiet when the dim reaches the header's bottom edge and the page is whole under it
 0.007	lessons e: a button fully under a modal sheet's dim is not 'covered'; with no dim up it is
@@ -7461,8 +7460,6 @@
 0.700	ui.rider.pay: OpenForPay opens the window on arrival once per ride, and not for a free ride or no ride
 0.602	ui.rider.pay: OpenForPay never opens in a fight; it waits and opens when the fight ends
 0.694	ui.rider.pay: a window already open is left alone and counts as the arrival open
-0.042	r52 h: the rider screens say 'at no charge' or 'costs nothing', never free (F19-F32)
-0.229	r52 h: no wrapped rider word says free, and no translation of the screens means free (F19-F32)
 1.779	fx.effects: 13 to 20 flipbooks, any number hiding during the step: none skipped or double-stepped, no error
 0.764	r52 q: the Help title does not run under the header buttons, even when Help believes the window is unfolded
 0.443	r52 q guard: the Settings title does not run under the header buttons
