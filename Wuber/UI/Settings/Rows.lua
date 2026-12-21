@@ -117,6 +117,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Alert character"]] = W.L["bell alert alt multibox account test forget crew"],
 	[W.L["This is my alert window"]] = W.L["bell alert alt multibox account window crew own driver"],
 	[W.L["Take turns"]] = W.L["take turns soul shards summoner crew rotate most"], -- (2.9.1)
+	[W.L["Call out summons in group chat"]] = W.L["callout call out announce summon portal party raid group chat click"],
 	[W.L["Show ride passphrase"]] = W.L["password code word secret phrase"], -- round 9 (D)
 	[W.L["Drivers on the world map"]] = W.L["pins map world openmap addon"],
 	[W.L["Badges over heads"]] = W.L["crowns badges pioneer emblems nameplates plates crown badge heads names"],
@@ -1537,6 +1538,9 @@ local function buildDriving(drive, dy)
 	dy = optToggle(drive, dy, "needShards", W.L["Only casting with a Soul Shard"], "", "")
 	dy = optToggle(drive, dy, "raidsum", W.L["Whispering raiders when their summon starts"], "", "")
 	dy = optToggle(drive, dy, "raidclick", W.L["Asking the raid to click the portal"], "", "")
+	dy = optToggle(drive, dy, "summonCallout", W.L["Call out summons in group chat"],
+		W.L["Posts a short line in party or raid chat when you start a summon."],
+		W.L["On: when you click the big button to start a summon, posts one line in raid chat (if in a raid) or party chat (if in a party) asking everyone to click the portal. At most once every 20 seconds per rider; never in dungeons, raids, battlegrounds, arenas or instance groups. Off: no group chat callout."])
 
 	dy = section(drive, dy + 4, W.L["Driving: adverts"])
 	dy = sliderRow(drive, dy, "drive.adEvery", W.L["Advert reminder"], W.L["0: never"],
@@ -2074,7 +2078,7 @@ local function sync8()
 	local c = st.controls or {}
 	for _, key in ipairs({ "flightOffers", "tips", "ridersWaiting", "drive.showPass",
 		"drive.watchPublic", "drive.awayGuard", "drive.autoAccept", "drive.autoTrade", "drive.remindPay",
-		"drive.needShards", "drive.raidsum", "drive.raidclick", "drive.watchBounty", "drive.shareNotes" }) do
+		"drive.needShards", "drive.raidsum", "drive.raidclick", "drive.summonCallout", "drive.watchBounty", "drive.shareNotes" }) do
 		local t = c[key]
 		if t and t.get then
 			local on = t.get() and true or false

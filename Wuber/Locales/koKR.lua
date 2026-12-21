@@ -5105,6 +5105,13 @@ L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."] = "
 L["Ask to meet at an Inn"] = "여관에서 만나자고 요청"
 L["To get your order faster, wait at an Inn or in a city and I'll come to you."] = "주문을 더 빨리 받으려면 여관이나 대도시에서 기다려 주세요. 제가 가겠습니다."
 
+L["Summoning %s, please click the portal!"] = "%s 님 소환 중, 차원문을 클릭해 주세요!"
+L["Summoning the next rider, please click the portal!"] = "다음 탑승객을 소환 중입니다. 차원문을 클릭해 주세요!"
+L["Call out summons in group chat"] = "파티/공격대 대화에 소환 알리기"
+L["Posts a short line in party or raid chat when you start a summon."] = "소환을 시작할 때 파티 또는 공격대 대화에 짧은 안내를 보냅니다."
+L["On: when you click the big button to start a summon, posts one line in raid chat (if in a raid) or party chat (if in a party) asking everyone to click the portal. At most once every 20 seconds per rider; never in dungeons, raids, battlegrounds, arenas or instance groups. Off: no group chat callout."] = "켜짐: 큰 버튼을 눌러 소환을 시작할 때 공격대 대화(공격대일 때) 또는 파티 대화(파티일 때)에 차원문 클릭을 요청하는 한 줄을 보냅니다. 탑승객당 20초에 최대 한 번이며, 던전, 공격대 인스턴스, 전장, 투기장, 인스턴스 파티에서는 보내지 않습니다. 꺼짐: 그룹 대화 알림 없음."
+L["callout call out announce summon portal party raid group chat click"] = "알림 공지 소환 차원문 파티 공격대 그룹 대화 클릭"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."

@@ -5105,6 +5105,13 @@ L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."] = "
 L["Ask to meet at an Inn"] = "請求在旅店等候"
 L["To get your order faster, wait at an Inn or in a city and I'll come to you."] = "想更快收到訂單，請在旅店或主城等候，我會去找你。"
 
+L["Summoning %s, please click the portal!"] = "正在召喚 %s，請幫忙點一下傳送門！"
+L["Summoning the next rider, please click the portal!"] = "正在召喚下一位乘客，請幫忙點一下傳送門！"
+L["Call out summons in group chat"] = "在隊伍聊天中提示召喚"
+L["Posts a short line in party or raid chat when you start a summon."] = "開始召喚時，在隊伍或團隊聊天中發送一條簡短提示。"
+L["On: when you click the big button to start a summon, posts one line in raid chat (if in a raid) or party chat (if in a party) asking everyone to click the portal. At most once every 20 seconds per rider; never in dungeons, raids, battlegrounds, arenas or instance groups. Off: no group chat callout."] = "開啟：點擊大按鈕開始召喚時，在團隊聊天（團隊中）或隊伍聊天（小隊中）發送一行提示，請大家點擊傳送門。每位乘客每 20 秒最多一次；絕不在地城、團隊副本、戰場、競技場或副本隊伍中發送。關閉：不在隊伍聊天中提示。"
+L["callout call out announce summon portal party raid group chat click"] = "提示 喊話 播報 召喚 傳送門 門 隊伍 團隊 聊天 點擊"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安裝，但還沒有此角色的司機清單。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "請透過時鐘旁的圖示開啟它，勾選此角色，然後輸入 /reload。"

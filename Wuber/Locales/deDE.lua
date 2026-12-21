@@ -5106,6 +5106,13 @@ L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."] = "
 L["Ask to meet at an Inn"] = "Um Treffen im Gasthaus bitten"
 L["To get your order faster, wait at an Inn or in a city and I'll come to you."] = "Für eine schnellere Lieferung warte in einem Gasthaus oder einer Stadt, dann komme ich zu dir."
 
+L["Summoning %s, please click the portal!"] = "Beschwöre %s, bitte auf das Portal klicken!"
+L["Summoning the next rider, please click the portal!"] = "Beschwöre den nächsten Fahrgast, bitte auf das Portal klicken!"
+L["Call out summons in group chat"] = "Beschwörungen im Gruppenchat ansagen"
+L["Posts a short line in party or raid chat when you start a summon."] = "Postet eine kurze Zeile im Gruppen- oder Schlachtzugschat, wenn du eine Beschwörung startest."
+L["On: when you click the big button to start a summon, posts one line in raid chat (if in a raid) or party chat (if in a party) asking everyone to click the portal. At most once every 20 seconds per rider; never in dungeons, raids, battlegrounds, arenas or instance groups. Off: no group chat callout."] = "An: Wenn du den großen Knopf für eine Beschwörung klickst, wird eine Zeile im Schlachtzugschat (im Schlachtzug) oder Gruppenchat (in einer Gruppe) gepostet, die alle bittet, das Portal anzuklicken. Höchstens einmal alle 20 Sekunden pro Fahrgast; niemals in Dungeons, Schlachtzügen, Schlachtfeldern, Arenen oder Instanzgruppen. Aus: keine Ansage im Gruppenchat."
+L["callout call out announce summon portal party raid group chat click"] = "ansage ansagen ankündigen beschwörung portal gruppe schlachtzug gruppenchat klicken"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper ist installiert, hat aber noch keine Fahrerliste für diesen Charakter."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Öffne ihn über sein Symbol neben der Uhr, hake diesen Charakter an und gib dann /reload ein."

@@ -2798,4 +2798,65 @@ do
 				tostring(r.buyerWait), tostring(r.buyerAt), tostring(r.buyerNoScroll),
 				tostring(r.mageWait), tostring(r.mageWaitNoScroll), tostring(r.mageAt), tostring(r.mageAtNoScroll))
 		end })
+
+	-- Auto check: Summon callout setting default (OFF) and callout helper behaviour (local only, nothing sent).
+	screen({ id = "a_summon_callout", side = "driver",
+		title = "Summon callout: OFF by default, respects group/instance/stream rules, never sends",
+		run = function(W)
+			local DR = type(W.Drive) == "table" and W.Drive or nil
+			local UI = type(W.UI) == "table" and W.UI or nil
+			local r = {}
+			data().summonCallout = r
+			if not (DR and fn(DR, "Opt") and fn(DR, "SetOpt") and fn(DR, "SummonCalloutLine")) then
+				r.skip = "this Wuber has no summon callout helpers"
+				return true
+			end
+			local defOff = type(DR.OPT_LATE) == "table" and DR.OPT_LATE.summonCallout == false
+			local opts = fn(DR, "opts") and DR.opts() or nil
+			local oldOpt = type(opts) == "table" and opts.summonCallout or nil
+			local oldStream = type(W.db) == "table" and W.db.streamHide or nil
+			local okOff, okOn, okStream, okCtrl = false, false, false, false
+			local okRun = pcall(function()
+				DR.SetOpt("summonCallout", false)
+				okOff = DR.SummonCalloutLine("Sample Rider") == nil
+				DR.SetOpt("summonCallout", true)
+				local line = DR.SummonCalloutLine("Sample Rider")
+				local inInst = fn(W, "InInstance") and W.InInstance() == true
+				local inGrp = fn(W, "InGroup") and W.InGroup() == true
+				if inInst or not inGrp then
+					okOn = (line == nil)
+					okStream = true
+				else
+					okOn = type(line) == "string" and (line:sub(1, 3) == "/p " or line:sub(1, 4) == "/ra ") and line:find("Sample", 1, true) ~= nil
+					if type(W.db) == "table" then
+						W.db.streamHide = true
+						local sline = DR.SummonCalloutLine("Sample Rider")
+						okStream = type(sline) == "string" and sline:find("Sample", 1, true) == nil
+					else
+						okStream = true
+					end
+				end
+				if UI and fn(UI, "Show") and fn(UI, "OpenSettings") then
+					UI.Show("settings")
+					UI.OpenSettings("drive")
+					local st = settingsOf(W)
+					okCtrl = st ~= nil and st.controls ~= nil and st.controls["drive.summonCallout"] ~= nil
+				else
+					okCtrl = true
+				end
+			end)
+			if type(opts) == "table" then opts.summonCallout = oldOpt end
+			if type(W.db) == "table" then W.db.streamHide = oldStream end
+			if UI and fn(UI, "UpdateSettings") then pcall(UI.UpdateSettings) end
+			r.ok = okRun and defOff and okOff and okOn and okStream and okCtrl
+			r.detail = ("defOff=%s off=%s on=%s stream=%s ctrl=%s"):format(
+				tostring(defOff), tostring(okOff), tostring(okOn), tostring(okStream), tostring(okCtrl))
+			return true
+		end,
+		verify = function()
+			local r = data().summonCallout
+			if not r then return "skip", "summon callout check did not run" end
+			if r.skip then return { result("Summon callout", "skip", r.skip) } end
+			return { result("Summon callout", r.ok and "pass" or "look", r.detail or "") }
+		end })
 end

@@ -5211,6 +5211,13 @@ L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."] = "
 L["Ask to meet at an Inn"] = "Попросить ждать в таверне"
 L["To get your order faster, wait at an Inn or in a city and I'll come to you."] = "Чтобы получить заказ быстрее, подождите в таверне или в городе, и я подойду к вам."
 
+L["Summoning %s, please click the portal!"] = "Призываю %s, нажмите на портал, пожалуйста!"
+L["Summoning the next rider, please click the portal!"] = "Призываю следующего пассажира, нажмите на портал, пожалуйста!"
+L["Call out summons in group chat"] = "Объявлять призыв в чате группы"
+L["Posts a short line in party or raid chat when you start a summon."] = "Отправляет короткую строку в чат группы или рейда при начале призыва."
+L["On: when you click the big button to start a summon, posts one line in raid chat (if in a raid) or party chat (if in a party) asking everyone to click the portal. At most once every 20 seconds per rider; never in dungeons, raids, battlegrounds, arenas or instance groups. Off: no group chat callout."] = "Вкл.: при нажатии большой кнопки для начала призыва отправляет строку в чат рейда (в рейде) или группы (в группе) с просьбой нажать на портал. Не чаще раза в 20 секунд на пассажира; никогда в подземельях, рейдах, на полях боя, аренах или в группах подземелий. Выкл.: без объявлений в чате группы."
+L["callout call out announce summon portal party raid group chat click"] = "объявление объявлять призыв портал группа рейд чат нажать"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Откройте его через значок у часов, отметьте этого персонажа, затем введите /reload."

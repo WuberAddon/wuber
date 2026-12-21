@@ -11,8 +11,9 @@
 --   C_IncomingSummon; looked at once a second from DR.CastWatch, never from painting),
 --   DR.SummonTrouble (#394: why a cast now would fail, for the button's words),
 --   DR.SummonPending, DR.SummonHeld (2.4, the double-summon guard: DR.NextSummon never gives a rider
---   the game says has a summon waiting; the button's PreClick looks once more first)
--- Internals: CALL_AGAIN, COLORS, HEIGHT, SAY, VERB, WIDTH, btnDB, call, calls, due, isLeader, mode,
+--   the game says has a summon waiting; the button's PreClick looks once more first),
+--   DR.SummonCalloutLine, DR.MarkSummonCallout (optional party/raid callout on summon start, 20 s per rider, off in instances)
+-- Internals: CALL_AGAIN, CALLOUT_COOLDOWN, COLORS, HEIGHT, SAY, VERB, WIDTH, btnDB, call, calloutAt, calls, due, isLeader, mode,
 --   money, myStation, now, opts, raidTold, ritualName, settled, short, sorted, state, str1, units,
 --   watching, heldHelpers, holdStart, holdStop (2.3.0: a group member without Wuber who holds my
 --   portal 2 s or more is named in HELP field 2, once per summon), SUMMON, seen, summonRead,
@@ -166,9 +167,83 @@ end
 ---------------------------------------------------------------------------
 
 local CALL_AGAIN = 30 -- a summoner without Wuber is asked again after this long
+local CALLOUT_COOLDOWN = 20 -- never post a summon callout twice for the same rider within 20 s
 local calls = {}      -- [summoner key] = { name, at }: the runner asked them in party/raid chat
 DR.calls = calls
 local raidTold = {}   -- [raider key] = when the raidsum whisper went
+local calloutAt = {}  -- [rider key] = when a summon callout went in party/raid chat
+
+local function inBlockedInstance()
+	if type(IsInInstance) == "function" then
+		local ok, inInst, instType = pcall(IsInInstance)
+		if ok then
+			inInst = plain(inInst)
+			instType = plain(instType)
+			if inInst == true or (type(instType) == "string" and instType ~= "" and instType ~= "none") then
+				return true
+			end
+		end
+	end
+	if type(IsInGroup) == "function" then
+		local instCat = rawget(_G, "LE_PARTY_CATEGORY_INSTANCE")
+		local cat = type(instCat) == "number" and instCat or 2
+		local ok, inInstGroup = pcall(IsInGroup, cat)
+		if ok and plain(inInstGroup) == true then
+			if type(instCat) == "number" then return true end
+			local ok0, zero = pcall(IsInGroup, 0)
+			if not (ok0 and plain(zero) == true) then return true end
+		end
+	end
+	return false
+end
+
+local function calloutSlash()
+	local inRaid = call("InRaid")
+	if inRaid == nil and type(IsInRaid) == "function" then
+		local ok, v = pcall(IsInRaid)
+		inRaid = ok and plain(v) == true
+	end
+	if inRaid == true then return "/ra " end
+	local inGroup = call("InGroup")
+	if inGroup == nil and type(IsInGroup) == "function" then
+		local ok, v = pcall(IsInGroup)
+		inGroup = ok and plain(v) == true
+	end
+	if inGroup == true then return "/p " end
+	return nil
+end
+
+local function sayCallout(name)
+	if type(W.StreamOn) == "function" and W.StreamOn() then
+		if type(DR.SaidLf) == "function" then
+			return (DR.SaidLf("Summoning the next rider, please click the portal!"))
+		end
+		return W.L["Summoning the next rider, please click the portal!"]
+	end
+	local who = W.Short(name)
+	if type(DR.SaidLf) == "function" then
+		return (DR.SaidLf("Summoning %s, please click the portal!", who))
+	end
+	return W.Lf("Summoning %s, please click the portal!", who)
+end
+
+function DR.SummonCalloutLine(name)
+	if call("Opt", "summonCallout") ~= true then return nil end
+	if DR.cast ~= nil then return nil end
+	if inBlockedInstance() then return nil end
+	local slash = calloutSlash()
+	if not slash then return nil end
+	local k = str1(name) and W.Key(name) or nil
+	if not k then return nil end
+	local prev = calloutAt[k]
+	if prev and now() - prev < CALLOUT_COOLDOWN then return nil end
+	return slash .. sayCallout(name)
+end
+
+function DR.MarkSummonCallout(name, t)
+	local k = str1(name) and W.Key(name) or nil
+	if k then calloutAt[k] = t or now() end
+end
 
 local function raidRows()
 	local r = call("RaidQueue")
@@ -1438,6 +1513,7 @@ end
 
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
 Mod.CALL_AGAIN = CALL_AGAIN
+Mod.CALLOUT_COOLDOWN = CALLOUT_COOLDOWN
 Mod.COLORS = COLORS
 Mod.HEIGHT = HEIGHT
 Mod.SAY = SAY
@@ -1445,6 +1521,7 @@ Mod.VERB = VERB
 Mod.WIDTH = WIDTH
 Mod.btnDB = btnDB
 Mod.call = call
+Mod.calloutAt = calloutAt
 Mod.calls = calls
 Mod.due = due
 Mod.isLeader = isLeader

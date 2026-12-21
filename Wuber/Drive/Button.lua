@@ -1119,6 +1119,8 @@ function B.Clicked()
 				if mode() == "raid" then call("Do", "CAST", m.c.name, m.summoner) end
 			elseif m.kind == "raidsum" then
 				raidTold[m.c.key or W.Key(m.c.name) or "?"] = t
+			elseif m.kind == "callout" then
+				call("MarkSummonCallout", m.c and m.c.name, t)
 			elseif DR.MarkSent then
 				DR.MarkSent(m.c, m.kind)
 			end
@@ -1154,7 +1156,7 @@ local function preClick(self)
 	for _, m in ipairs(plan.marks or {}) do
 		if m.kind == "cast" then
 			DR.castIntent = { name = m.c.name, at = now() }
-		elseif m.kind ~= "kick" and m.kind ~= "callsum" then
+		elseif m.kind ~= "kick" and m.kind ~= "callsum" and m.kind ~= "callout" then
 			told[#told + 1] = m.c -- a whisper: its echo is watched (a party/raid line has none)
 		end
 	end

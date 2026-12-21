@@ -256,6 +256,8 @@ local PROBES = {
 		get = function(W) return W.Drive.Opt("raidsum") == true end },
 	{ key = "drive.raidclick", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.Opt("raidclick") == true end },
+	{ key = "drive.summonCallout", sec = "driving", adv = true, kind = "toggle",
+		get = function(W) return W.Drive.Opt("summonCallout") == true end },
 	{ key = "drive.watchBounty", sec = "driving", adv = true, kind = "toggle",
 		get = function(W) return W.Drive.Opt("watchBounty") == true end },
 	{ key = "drive.shareNotes", sec = "driving", adv = true, kind = "toggle",

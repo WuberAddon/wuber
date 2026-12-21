@@ -5108,6 +5108,13 @@ L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."] = "
 L["Ask to meet at an Inn"] = "Sugerir posada"
 L["To get your order faster, wait at an Inn or in a city and I'll come to you."] = "Para recibir tu pedido más rápido, espera en una posada o en una ciudad y voy a ti."
 
+L["Summoning %s, please click the portal!"] = "Invocando a %s, ¡por favor hagan clic en el portal!"
+L["Summoning the next rider, please click the portal!"] = "Invocando al siguiente pasajero, ¡por favor hagan clic en el portal!"
+L["Call out summons in group chat"] = "Avisar invocaciones en el chat de grupo"
+L["Posts a short line in party or raid chat when you start a summon."] = "Publica una breve línea en el chat de grupo o banda cuando inicias una invocación."
+L["On: when you click the big button to start a summon, posts one line in raid chat (if in a raid) or party chat (if in a party) asking everyone to click the portal. At most once every 20 seconds per rider; never in dungeons, raids, battlegrounds, arenas or instance groups. Off: no group chat callout."] = "Activado: al hacer clic en el botón grande para iniciar una invocación, publica una línea en el chat de banda (si estás en banda) o de grupo (si estás en grupo) pidiendo que hagan clic en el portal. Como máximo una vez cada 20 segundos por pasajero; nunca en calabozos, bandas, campos de batalla, arenas ni grupos de instancia. Desactivado: sin aviso en el chat de grupo."
+L["callout call out announce summon portal party raid group chat click"] = "aviso avisar anunciar invocación portal grupo banda chat clic"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Ábrelo desde su ícono junto al reloj, marca este personaje y escribe /reload."

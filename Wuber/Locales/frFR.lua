@@ -5105,6 +5105,13 @@ L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."] = "
 L["Ask to meet at an Inn"] = "Proposer une auberge"
 L["To get your order faster, wait at an Inn or in a city and I'll come to you."] = "Pour recevoir votre commande plus vite, attendez dans une auberge ou une ville et j'arrive."
 
+L["Summoning %s, please click the portal!"] = "Invocation de %s, cliquez sur le portail s'il vous plaît !"
+L["Summoning the next rider, please click the portal!"] = "Invocation du passager suivant, cliquez sur le portail s'il vous plaît !"
+L["Call out summons in group chat"] = "Annoncer les invocations en chat de groupe"
+L["Posts a short line in party or raid chat when you start a summon."] = "Envoie une courte ligne dans le chat de groupe ou de raid quand vous lancez une invocation."
+L["On: when you click the big button to start a summon, posts one line in raid chat (if in a raid) or party chat (if in a party) asking everyone to click the portal. At most once every 20 seconds per rider; never in dungeons, raids, battlegrounds, arenas or instance groups. Off: no group chat callout."] = "Activé : lorsque vous cliquez sur le gros bouton pour lancer une invocation, publie une ligne dans le chat de raid (en raid) ou de groupe (en groupe) demandant de cliquer sur le portail. Au plus une fois toutes les 20 secondes par passager ; jamais en donjon, raid, champ de bataille, arène ou groupe d'instance. Désactivé : aucune annonce en chat de groupe."
+L["callout call out announce summon portal party raid group chat click"] = "annonce annoncer invocation portail groupe raid chat cliquer"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper est installé, mais n'a pas encore de liste de chauffeurs pour ce personnage."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Ouvrez-le depuis son icône près de l'horloge, cochez ce personnage, puis tapez /reload."
