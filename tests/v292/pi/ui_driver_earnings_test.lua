@@ -10,26 +10,27 @@ end
 
 test("pitrickle earnings reset timer cancelled on second click", function()
 	local w, d = driverWorld()
+	-- Advanced Earnings shows the Reset stats button
+	d.W.SetAdvanced(true)
+	if d.W.UI.WindowWide then d.W.UI.WindowWide(true) end
 	T.openDrive(d)
 	d.W.UI.ShowDrive("earnings")
 	local s = d.W.UI.drive.screens.earnings
 	ok(s and s.reset, "Earnings screen has reset button")
-
-	local click = s.reset:GetScript("OnClick")
-	ok(type(click) == "function", "reset button has OnClick handler")
+	ok(d:scrollIntoView(s.reset), "Reset stats scrolls into view")
 
 	-- t=0: first click arms confirmation and starts a 4s timer
-	click(s.reset)
+	d:clickOn(s.reset)
 	eq(s.sure, true, "first click arms reset confirmation")
 
 	-- t=1: second click confirms reset (disarms s.sure), stale timer still due at t=4
 	w:advance(1)
-	click(s.reset)
+	d:clickOn(s.reset)
 	eq(s.sure, nil, "second click completes reset and clears s.sure")
 
 	-- t=3: third click arms a new confirmation (should stay armed until t=7)
 	w:advance(2)
-	click(s.reset)
+	d:clickOn(s.reset)
 	eq(s.sure, true, "third click re-arms reset confirmation")
 
 	-- t=4.5: stale timer from t=0 has fired; new confirmation should still be armed
