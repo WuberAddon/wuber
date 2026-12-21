@@ -5,6 +5,7 @@ test("r33 j3 AUD-113: Test says 'sent' to the alert character while the game blo
 	local w = H.NewWorld({})
 	local wub = w:addClient("Wuber Rocks", { spot = "Orgrimmar", class = "MAGE" })
 	local ana = w:addClient("Ana Smith", { spot = "Orgrimmar", class = "WARLOCK" })
+	wub.W.Drive.SetAlertWindow(true)
 	w:advance(5)
 	ana:slash("/wuber drive bell Wuber Rocks")
 	w:advance(3)

@@ -530,10 +530,6 @@ local function heardHello(key, sender, p)
 		ignore(sender)
 		return
 	end
-	if #b.team == 0 and not isOwnDriver(key) then
-		ignore(sender)
-		return
-	end
 	if not known(key) and #b.team > 0 then
 		local overlap = false
 		for _, k in ipairs(keys) do if known(k) then overlap = true end end

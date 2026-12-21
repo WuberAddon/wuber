@@ -23,26 +23,20 @@ test("addon msg checks: Bell ignores BH and BE when AlertWindow is off", functio
 	T.clean(w)
 end)
 
-test("addon msg checks: Bell requires own driver on first BH and bounds stranger hints", function()
+test("addon msg checks: Bell ignores non-crew strangers after pairing and bounds stranger hints", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
 	local DR = r.W.Drive
 	DR.SetAlertWindow(true)
 	DR.BellForget()
-	-- Unlisted sender on empty team is ignored
-	r:fire("CHAT_MSG_ADDON", "WUBERT", "BH~1~OtherSvc~bob~Bob~2.9.0", "WHISPER", "Bob")
-	eq(#r.W.db.drive.bell.team, 0, "unlisted sender not added to empty team")
-	-- Own driver is accepted
-	local origBookOwn = DR.BookOwn
-	DR.BookOwn = function(k) return k == "bea jones" end
+	-- Opted-in alert window pairs with first crew hello
 	r:fire("CHAT_MSG_ADDON", "WUBERT", "BH~1~MySvc~bea jones~Bea Jones~2.9.0", "WHISPER", "Bea Jones")
-	DR.BookOwn = origBookOwn
-	eq(#r.W.db.drive.bell.team, 1, "own driver accepted into team")
+	eq(#r.W.db.drive.bell.team, 1, "first crew hello accepted into opted-in alert window")
 	-- Sending 70 distinct unknown senders caps strangerHint at 64 so earliest sender prints again
 	local prints = {}
 	local origPrint = r.W.Print
-	r.W.Print = function(s, ...)
+	r.W.Print = function(s, ...) -- stub: capture printed hint lines alongside real Print
 		local msg = tostring(s)
 		if msg:find("not one of your crew", 1, true) then
 			prints[#prints + 1] = msg
@@ -136,7 +130,7 @@ test("addon msg checks: inactive whisper handlers skip timers and Requests prune
 	-- Count W.After calls when not driving and bell is inactive
 	local afterCalls = 0
 	local origAfter = W.After
-	W.After = function(delay, fn)
+	W.After = function(delay, fn) -- stub: count W.After calls while forwarding to real timer
 		afterCalls = afterCalls + 1
 		return origAfter(delay, fn)
 	end
@@ -147,9 +141,9 @@ test("addon msg checks: inactive whisper handlers skip timers and Requests prune
 
 	-- When driving, repeated WTB whispers from the same sender within 2s schedule only one timer
 	local origBeacon = W.DriverBeacon
-	W.DriverBeacon = function() return { dest = "Ratchet", mapID = 1413, price = 5000, service = "Test", state = "open", team = "1", seats = 1 } end
+	W.DriverBeacon = function() return { dest = "Ratchet", mapID = 1413, price = 5000, service = "Test", state = "open", team = "1", seats = 1 } end -- stub: simulate active driver beacon without full shift setup
 	local wtbCalls = 0
-	W.After = function(delay, fn)
+	W.After = function(delay, fn) -- stub: count 2s whisper timers while forwarding to real timer
 		if delay == 2 then wtbCalls = wtbCalls + 1 end
 		return origAfter(delay, fn)
 	end
