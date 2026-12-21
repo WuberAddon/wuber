@@ -202,12 +202,12 @@ local function once(opts, elements, at, want, why)
 	T.clean(w)
 end
 
-local EVERLOOK = "Next stop Everlook? Mia summons there · 50s."
+local EVERLOOK = "Next stop Everlook? Mia · 50s · ~30s"
 
 test("offers_missing: a RestedXP zone step offers the zone's one town, never where its arrow points", function()
 	once({ dest = "Everlook" }, { { tag = "zone", map = 1452 } }, nil, EVERLOOK, "travel to Winterspring")
-	once({ dest = "Bloodvenom Post" }, { { tag = "zone", map = 1448 } }, nil, "Next stop Bloodvenom Post? Mia summons there · 50s.", "a 2.7.0 town")
-	once({ dest = "Undercity" }, { { tag = "zone", map = 1458 } }, nil, "Next stop Undercity? Mia summons there · 50s.", "a city's own map")
+	once({ dest = "Bloodvenom Post" }, { { tag = "zone", map = 1448 } }, nil, "Next stop Bloodvenom Post? Mia · 50s · ~30s", "a 2.7.0 town")
+	once({ dest = "Undercity" }, { { tag = "zone", map = 1458 } }, nil, "Next stop Undercity? Mia · 50s · ~30s", "a city's own map")
 	once({ dest = "Crossroads" }, { { tag = "zone", map = 1413 } }, nil, nil, "the Barrens have several Horde towns: the goal is not known")
 	once({ dest = "Talonbranch Glade" }, { { tag = "zone", map = 1448 } }, nil, nil, "the other side's town")
 	once({ dest = "Everlook", state = "closed" }, { { tag = "zone", map = 1452 } }, nil, nil, "a closed driver")
@@ -268,7 +268,7 @@ end
 test("offers_missing: a pin in the player's own zone gives the card when the summon saves two minutes, else nothing", function()
 	local text, saved = pinCard(0.490, 0.940, "Razorfen Downs", 0.517, 0.300)
 	ok(saved and saved >= 120, "far: " .. tostring(saved))
-	eq(text, "Next stop Razorfen Downs? Mia summons there · 50s.", "the far end of the Barrens")
+	eq(text, "Next stop Razorfen Downs? Mia · 50s · ~30s", "the far end of the Barrens")
 	eq(pinCard(0.490, 0.940, "Razorfen Downs", 0.517, 0.300, "closed"), nil, "a closed driver")
 	text, saved = pinCard(0.490, 0.940, "Razorfen Downs", 0.490, 0.850)
 	ok(not saved or saved < 120, "near: " .. tostring(saved))

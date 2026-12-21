@@ -69,8 +69,8 @@ function X.install(L, W)
 		if not (s and s.frame and s.frame:IsVisible()) then return "home screen not visible" end
 		if opts.simple then
 			if not (s.where and s.where:IsVisible()) then return "Where to? view not visible" end
-		elseif #opts.items > 0 then
-			if not (s.forYou and s.forYou:IsVisible()) then return "For you row not visible" end
+		elseif opts.expectRow then
+			if not (s.forYou and s.forYou:IsVisible()) then return "Next stop row not visible" end
 		end
 		return true
 	end
@@ -78,17 +78,17 @@ function X.install(L, W)
 	addScreen({
 		id = "home_foryou_0",
 		side = "rider",
-		title = "Advanced Home with 0 For you suggestions (2.6.3 05a)",
+		title = "Advanced Home with 0 next-stop offers (row hidden)",
 		run = function(w) return showForYouHome(w, { items = {} }) end,
 	})
 	addScreen({
 		id = "home_foryou_1",
 		side = "rider",
-		title = "Advanced Home with 1 For you suggestion (2.6.3 05a)",
+		title = "Advanced Home with home/quest clutter filtered out (row hidden)",
 		run = function(w)
 			return showForYouHome(w, {
 				items = {
-					{ kind = "home", place = "Orgrimmar", count = 1, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } },
+					{ kind = "home", place = "Orgrimmar", count = 1, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000, state = "open" } },
 				},
 			})
 		end,
@@ -96,12 +96,13 @@ function X.install(L, W)
 	addScreen({
 		id = "home_foryou_3",
 		side = "rider",
-		title = "Advanced Home with 3 For you suggestions (2.6.3 05a)",
+		title = "Advanced Home with 1 clean Summon me button (quest clutter filtered out)",
 		run = function(w)
 			return showForYouHome(w, {
+				expectRow = true,
 				items = {
-					{ kind = "handin", place = "Orgrimmar", count = 2, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } },
-					{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000 } },
+					{ kind = "handin", place = "Orgrimmar", count = 2, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000, state = "open" } },
+					{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000, state = "open" } },
 					{ kind = "quests", place = "Tanaris", count = 4, driver = nil },
 				},
 			})
@@ -110,13 +111,13 @@ function X.install(L, W)
 	addScreen({
 		id = "where_to_foryou",
 		side = "rider",
-		title = "Simple Home Where to? with For you suggestion tiles (2.6.3 05a)",
+		title = "Simple Home Where to? with plain tiles (no quest/guide labels)",
 		run = function(w)
 			return showForYouHome(w, {
 				simple = true,
 				items = {
-					{ kind = "home", place = "Orgrimmar", count = 1, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } },
-					{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000 } },
+					{ kind = "home", place = "Orgrimmar", count = 1, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000, state = "open" } },
+					{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000, state = "open" } },
 					{ kind = "quests", place = "Tanaris", count = 4, driver = nil },
 				},
 			})
@@ -125,13 +126,14 @@ function X.install(L, W)
 	addScreen({
 		id = "home_folded_usual_foryou",
 		side = "rider",
-		title = "Folded Home with Your usual and 3 For you suggestions (2.6.3 05c)",
+		title = "Folded Home with Your usual and 1 clean Summon me button",
 		run = function(w)
 			return showForYouHome(w, {
+				expectRow = true,
 				usual = { dest = "Undercity", driverKey = "mia" },
 				items = {
-					{ kind = "handin", place = "Orgrimmar", count = 2, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } },
-					{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000 } },
+					{ kind = "handin", place = "Orgrimmar", count = 2, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000, state = "open" } },
+					{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000, state = "open" } },
 					{ kind = "quests", place = "Tanaris", count = 4, driver = nil },
 				},
 			})
