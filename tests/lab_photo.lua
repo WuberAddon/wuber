@@ -130,7 +130,7 @@ for id, want in pairs({ open = "Open - waiting", paused = "Resume", paused_queue
 	lead = "Give lead to Vex Ember", cantpause = "Warlocks pause", combat = "Paused during combat", closed = "tap Open below",
 	raid_summon = "calls the clickers", raid_paused = "tap Resume", raid_wants = "3 raiders want", raid_idle = "Raid summons - nobody",
 	raid_stopped = "tap Start below" }) do EXPECT["float_" .. id] = want end
-local EXPECT_UNFOLDED = { worldmap = "Bounty", demand = "Wanted nearby", earnings = "This shift" }
+local EXPECT_UNFOLDED = { worldmap = "Bounty", demand = "Places right now", earnings = "This shift" }
 
 local function has(text, want) return text:lower():find(want:lower(), 1, true) ~= nil end
 

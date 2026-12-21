@@ -112,7 +112,7 @@ test("where to drive now: unfolded, a place the Wanted nearby card has is not sa
 	wish(w, R1, "Gadgetzan") wish(w, R2, "Gadgetzan")
 	local txt = page(w, d)
 	if not d.W.Driver.Wide("console") then T.clean(w) error("the console did not unfold") end
-	ok(has(txt, "Wanted nearby"), "the card: " .. txt)
+	ok(has(txt, "Places right now"), "the card: " .. txt)
 	ok(not has(txt, NOBODY), "not twice")
 	wish(w, R1, "Ratchet") w:advance(30) wish(w, R2, "Ratchet")
 	d.W.bounties = {}

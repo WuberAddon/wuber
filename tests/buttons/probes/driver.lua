@@ -144,6 +144,30 @@ return {
 		check = function(ctx)
 			return hasText(ctx, "Open first, then advertise"), "expected toast 'Open first, then advertise'"
 		end },
+	{ id = "Places <Button> @Build.lua", on = "console_open",
+		does = "Opens the Places right now screen from the driver console.",
+		check = function(ctx)
+			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.places
+			return scr and scr.frame and scr.frame:IsShown() == true, "expected Places right now screen to be shown"
+		end },
+	{ id = "Busy & few drivers <Button> @Demand.lua", on = "places_screen_empty",
+		does = "Selects the 'Busy & few drivers' sort chip on the Places right now screen.",
+		check = function(ctx)
+			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.places
+			return scr and scr.sort == "pressure", "expected Places sort == 'pressure'"
+		end },
+	{ id = "Most waiting <Button> @Demand.lua", on = "places_screen_empty",
+		does = "Selects the 'Most waiting' sort chip on the Places right now screen.",
+		check = function(ctx)
+			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.places
+			return scr and scr.sort == "waiting", "expected Places sort == 'waiting'"
+		end },
+	{ id = "No driver yet <Button> @Demand.lua", on = "places_screen_empty",
+		does = "Selects the 'No driver yet' sort chip on the Places right now screen.",
+		check = function(ctx)
+			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.places
+			return scr and scr.sort == "nodriver", "expected Places sort == 'nodriver'"
+		end },
 	{ id = "Crew <Button> @Build.lua", on = "console_open",
 		does = "Opens the Crew screen from the driver console.",
 		check = function(ctx)

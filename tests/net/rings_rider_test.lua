@@ -392,6 +392,11 @@ local READERS = { ["UI/Driver/Demand.lua"] = 1, ["UI/Driver/Reach.lua"] = 1, ["U
 -- line, so two changes that each add a reader do not meet on the one long line above.)
 READERS["UI/Bird.lua"] = 1
 
+-- (2.9.2, Places right now: Net/DriverList.lua quickSignature + PlaceSummary and UI/Driver/Demand.lua W.DriverList read W.drivers
+-- for the calm read-only view only: never a toast, save, send, count, auto-pick or booking.)
+READERS["Net/DriverList.lua"] = 10
+READERS["UI/Driver/Demand.lua"] = 2
+
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()
 	local found = {}

@@ -5,10 +5,10 @@
 --   (2.8) "Where to drive now" in the busy-zone hint's place for a Warlock who is not open: the place most riders want
 --   where Wuber hears nobody summoning, how many and how recent;
 --   (2.6.5) closed-crew wish toast (05a) and Riders are looking nudge (05b: minimap gold dot + places hover, Drive tab mark, capped quiet toast).
--- API: D.screens.demand, D.DemandCard
--- Internals: List, Range, Here, drawLine, hideLine, serve, Busy, busyText, drawBusy, hideBusy, maybeCrewWishToast, ridersLooking, ridersLookingTipLine, ridersLookingToastText, maybeRidersLookingToast, whereToDrive, drawWhere
+-- API: D.screens.demand, D.screens.places, D.DemandCard, D.EnsurePlacesPill, D.DrawPlacesPill, D.HidePlacesPill, D.PlacesBusinessSub
+-- Internals: List, Range, Here, IsEligible, PlaceList, drawLine, hideLine, serve, Busy, busyText, drawBusy, hideBusy, maybeCrewWishToast, ridersLooking, ridersLookingTipLine, ridersLookingToastText, maybeRidersLookingToast, whereToDrive, drawWhere
 -- Uses: UI.Driver.Screens
--- Later: UI.Driver.State (RidersHere, run time), Net.Slots (W.ChannelNote, run time), Net.BusyZones (W.BusyZones.Summary, run time), UI.Driver.Mini (W.UI.ShowDrive, run time), UI.Minimap (W.UI.RefreshMinimap, run time), UI.Window (syncDriveTabMark, run time)
+-- Later: UI.Driver.State (RidersHere, run time), Net.Slots (W.ChannelNote, run time), Net.BusyZones (W.BusyZones.Summary, run time), Net.DriverList (W.DriverList.PlaceSummary, run time), UI.Driver.Mini (W.UI.ShowDrive, run time), UI.Minimap (W.UI.RefreshMinimap, run time), UI.Window (syncDriveTabMark, run time)
 -- Events: listens BOUNTY, BUSYZONES, DRIVERS, DRIVE, SETTINGS, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, On ZONE_CHANGED_NEW_AREA, On PLAYER_ENTERING_WORLD; fires (none)
 -- Standalone: no
 -- Test: tests/ui/driver/demand_test.lua
@@ -41,6 +41,34 @@ local D = W.Driver
 local S, N = W.Str, W.Num
 
 local MAX_PLACES = 5
+local SIDE_MAX_PLACES = 2 -- compact side-pane preview; "See all" opens the full 12-row Places screen
+local P = { MAX_SCREEN_ROWS = 12 } -- (2.9.2) Places right now helpers in one table (keeps chunk locals low)
+
+-- Warlock summon drivers only: never Mages / Wuber Eats, never helpers, never raid mode.
+function P.isEligible()
+	local K = D.kit or {}
+	if (K.RaidMode and K.RaidMode()) or dr("Mode") == "raid" then return false end
+	if D.Role and D.Role() ~= "driver" then return false end
+	local Eats = W.Eats
+	if type(Eats) == "table" and type(Eats.IsMage) == "function" and Eats.IsMage() == true then return false end
+	if type(W.IsWarlock) == "function" and W.IsWarlock() ~= true then return false end
+	local cls = S(dr("Class"))
+	if cls and cls:upper() == "MAGE" then return false end
+	if dr("IsWarlock") == false then return false end
+	return true
+end
+
+local function rawSummary()
+	local DL = W.DriverList
+	if type(DL) ~= "table" or type(DL.PlaceSummary) ~= "function" then return {} end
+	local list = DL.PlaceSummary()
+	return type(list) == "table" and list or {}
+end
+
+function P.summary()
+	if not P.isEligible() then return {} end
+	return rawSummary()
+end
 
 ---------------------------------------------------------------------------
 -- The data
@@ -74,6 +102,14 @@ local function List(max)
 	return out
 end
 
+-- Korean/Chinese game fonts lack U+2013 (en-dash); use ASCII hyphen for CJK or when addon font is off.
+function P.priceDash()
+	if T.poppins == false then return "-" end
+	local loc = W.Locale and type(W.Locale.Code) == "function" and W.Locale.Code() or nil
+	if loc == "zhCN" or loc == "zhTW" or loc == "koKR" then return "-" end
+	return "–"
+end
+
 -- "50s–1g" (one price when low = high), or nil when no pledge is known
 local function Range(e)
 	local lo, hi = N(e.low), N(e.high)
@@ -81,7 +117,7 @@ local function Range(e)
 	lo, hi = lo or hi, hi or lo
 	if lo > hi then lo, hi = hi, lo end
 	if lo == hi then return money(lo) end
-	return money(lo) .. "–" .. money(hi)
+	return money(lo) .. P.priceDash() .. money(hi)
 end
 
 -- how long ago the newest rider pinned it ("newest": W.Bounty.Demand's age in seconds; a time()
@@ -173,7 +209,15 @@ local function placeRow(parent, w)
 		local font = was.theme ~= theme or was.poppins ~= poppins or was.size ~= size
 			or was.pb ~= self.place.wuberBase or was.sb ~= self.sub.wuberBase
 		if font or was.placeText ~= placeText or was.pt ~= self.place.wuberText then self.place:SetText(placeText) end
-		if font or was.subText ~= subText or was.st ~= self.sub.wuberText then self.sub:SetText(subText) end
+		if font or was.subText ~= subText or was.st ~= self.sub.wuberText then
+			self.sub:SetText(subText)
+			local sh = math.max(14, math.ceil(N(T.Try(self.sub, "GetStringHeight")) or 14))
+			local rh = math.max(50, 28 + sh + 5)
+			if self.rowH ~= rh then
+				self.rowH = rh
+				self:SetHeight(rh)
+			end
+		end
 		if font or was.here ~= here then
 			self.serve:SetStyle(here and "primary" or "dark")
 			self.serve:SetActive(here)
@@ -291,54 +335,299 @@ D.screens.demand = function(parent)
 end
 
 ---------------------------------------------------------------------------
--- The unfolded console's "Wanted nearby" card (top five places): on the left pane since round 13 (I9)
+-- (2.9.2) "Places right now": unified calm demand board (side-pane card, folded pill, pushed screen)
 ---------------------------------------------------------------------------
 
+function P.statusInfo(e)
+	local stKey = type(e) == "table" and e.status or "open"
+	if stKey == "nodriver" then return W.L["No driver"], "glow" end
+	if stKey == "busy" then return W.L["Busy"], "amber" end
+	if stKey == "crowded" then return W.L["Crowded"], "muted" end
+	return W.L["Open"], "teal"
+end
+
+function P.priceText(e)
+	if type(e) ~= "table" then return nil end
+	local sep = P.priceDash()
+	if N(e.lo) and N(e.hi) then
+		if e.lo == e.hi then return money(e.lo) end
+		return money(e.lo) .. sep .. money(e.hi)
+	end
+	if (N(e.bountyRiders) or 0) > 0 and (N(e.bountyLow) or N(e.bountyHigh)) then
+		local lo, hi = N(e.bountyLow), N(e.bountyHigh)
+		lo, hi = lo or hi, hi or lo
+		if lo > hi then lo, hi = hi, lo end
+		local r = lo == hi and money(lo) or (money(lo) .. sep .. money(hi))
+		if r then return W.Lf("wish %s", r) end
+	end
+	return nil
+end
+
+function P.subText(e, compact)
+	local bits = {}
+	local drv = N(e.drivers) or 0
+	local wait = N(e.waiting) or 0
+	local asked = N(e.askedHour) or 0
+	local bty = N(e.bountyRiders) or 0
+	local pr = P.priceText(e)
+	if drv > 0 then
+		bits[#bits + 1] = W.Plural(drv, "%d driver", "%d drivers")
+		if wait > 0 then
+			bits[#bits + 1] = W.Lf("%d waiting", wait)
+		elseif asked > 0 then
+			bits[#bits + 1] = W.Lf("%d asked this hour", asked)
+		else
+			bits[#bits + 1] = W.L["0 waiting"]
+		end
+		if pr then bits[#bits + 1] = pr end
+	elseif bty > 0 then
+		if not compact then bits[#bits + 1] = W.L["0 drivers"] end
+		bits[#bits + 1] = W.Plural(bty, "%d rider wishes", "%d riders wish")
+		if pr then bits[#bits + 1] = pr end
+		local ago = e.bountyNewest and age({ newest = e.bountyNewest }) or nil
+		if ago then bits[#bits + 1] = W.Lf("newest %s", ago) end
+	else
+		bits[#bits + 1] = W.L["0 drivers"]
+		if asked > 0 then bits[#bits + 1] = W.Lf("%d asked this hour", asked) end
+	end
+	return table.concat(bits, " · ")
+end
+
+function P.pillText(top)
+	local label = W.PlaceLabel(top.place)
+	local drv = N(top.drivers) or 0
+	local wait = N(top.waiting) or 0
+	local asked = N(top.askedHour) or 0
+	local bty = N(top.bountyRiders) or 0
+	if drv == 0 and bty > 0 then
+		return W.Lf("Places · %s: %s", label, W.Plural(bty, "%d rider wishes", "%d riders wish"))
+	elseif wait > 0 then
+		return W.Lf("Places · %s: %s, %s", label, W.Plural(drv, "%d driver", "%d drivers"), W.Lf("%d waiting", wait))
+	elseif asked > 0 then
+		return W.Lf("Places · %s: %s, %s", label, W.Plural(drv, "%d driver", "%d drivers"), W.Lf("%d asked this hour", asked))
+	end
+	return W.Lf("Places · %s: %s", label, W.Plural(drv, "%d driver", "%d drivers"))
+end
+
+-- Quiet subtitle (and calm tone) for the "Places" row in "Your business" (e.g. "2 busy" or "1 wanted" or "")
+local subListRef, subTxt, subTone
+function D.PlacesBusinessSub(elig)
+	if elig == false or (elig == nil and not P.isEligible()) then return "", "muted" end
+	local list = rawSummary()
+	if list == subListRef then return subTxt, subTone end
+	local busy, wanted = 0, 0
+	for _, e in ipairs(list) do
+		if e.status == "busy" then busy = busy + 1
+		elseif e.status == "nodriver" then wanted = wanted + 1 end
+	end
+	subListRef = list
+	if busy > 0 then subTxt, subTone = W.Lf("%d busy", busy), "amber"
+	elseif wanted > 0 then subTxt, subTone = W.Lf("%d wanted", wanted), "glow"
+	else subTxt, subTone = "", "muted" end
+	return subTxt, subTone
+end
+
+function P.attachPlacesTip(frame)
+	T.Tip(frame, W.L["Places right now"], W.L["Open and busy summon drivers Wuber hears right now, plus riders waiting in their lines and asks heard in the last hour. Prices are what other open drivers list — your price is always yours."])
+end
+
+function D.EnsurePlacesPill(v)
+	local b = v and v.placesPill
+	if b then return b end
+	if not (v and v.scroll and v.scroll.content) then return nil end
+	b = CreateFrame("Button", nil, v.scroll.content)
+	b:SetSize(INNER, 30)
+	b:RegisterForClicks("LeftButtonUp")
+	b.fill = T.PillFill(b, "card", 30, "BACKGROUND", 0)
+	b.dot = T.Circle(b, 7, "accent", "ARTWORK")
+	b.dot:SetPoint("LEFT", b, "LEFT", 12, 0)
+	b.text = T.Text(b, "sub", "white", "LEFT", "medium")
+	b.text:SetPoint("LEFT", b.dot, "RIGHT", 7, 0)
+	b.text:SetPoint("RIGHT", b, "RIGHT", -24, 0)
+	b.text:SetWidth(INNER - 50)
+	T.FitOrWrap(b.text)
+	b.chev = T.Icon(b, "back", 9, "muted", "OVERLAY")
+	b.chev:SetPoint("RIGHT", b, "RIGHT", -10, 0)
+	T.Try(b.chev, "SetRotation", math.pi)
+	safeScript(b, "OnEnter", function(self)
+		self.fill:SetColor("hover")
+		if not self.tipAttached then self.tipAttached = true; P.attachPlacesTip(self) end
+	end)
+	safeScript(b, "OnLeave", function(self) self.fill:SetColor("card") end)
+	T.Press(b, { fill = b.fill })
+	safeScript(b, "OnClick", function() D.ShowScreen("places") end)
+	b:Hide()
+	v.placesPill = b
+	return b
+end
+
+-- Compact 1-line summary pill for the folded console (drawn BELOW active riders, Simple or Advanced, open or closed)
+function D.DrawPlacesPill(v, y, elig)
+	if elig == false or (elig == nil and not P.isEligible()) then
+		if v and v.placesPill then v.placesPill:Hide() end
+		return y
+	end
+	local list = rawSummary()
+	if #list == 0 then
+		if v and v.placesPill then v.placesPill:Hide() end
+		return y
+	end
+	local b = D.EnsurePlacesPill(v)
+	if not b then return y end
+	if b.lastListRef ~= list then
+		b.lastListRef = list
+		local top = list[1]
+		local _, tone = P.statusInfo(top)
+		if b.drawnTone ~= tone then
+			b.drawnTone = tone
+			b.dot:SetVertexColor(T.RGB(tone))
+		end
+		local text = P.pillText(top)
+		if b.text.wuberText ~= text then
+			b.text:SetText(text)
+			local th = math.ceil(N(T.Try(b.text, "GetStringHeight")) or 14)
+			b.pillH = math.max(30, th + 12)
+			b:SetHeight(b.pillH)
+		end
+	end
+	local h = b.pillH or 30
+	if b.atY ~= y then
+		b.atY = y
+		b:ClearAllPoints()
+		b:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	end
+	if not b:IsShown() then b:Show() end
+	return y + h + 10
+end
+
+function D.HidePlacesPill(v)
+	if v and v.placesPill then v.placesPill:Hide() end
+end
+
+-- Unified side-pane card row ("Places right now"): keeps r.coin, r.place, r.sub, r.serve geometry and dirty-checking
+local function placesCardRow(parent, w)
+	local r = CreateFrame("Frame", nil, parent)
+	r:SetSize(w, 50)
+	r.bg = T.Rounded(r, "card", 12, "BACKGROUND", 0)
+	r.coin = T.Icon(r, "ms_pin", 16, "muted", "ARTWORK")
+	r.coin:SetPoint("TOPLEFT", r, "TOPLEFT", 12, -8)
+	r.place = T.Text(r, "body", "white", "LEFT", "bold")
+	r.place:SetPoint("TOPLEFT", r, "TOPLEFT", 34, -9)
+	r.place:SetWidth(w - 34 - 102)
+	r.sub = T.Text(r, "caption", "muted", "LEFT", "regular")
+	D.WrapLines(r.sub, 2)
+	r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", 12, -28)
+	r.sub:SetWidth(w - 24)
+	r.serve = T.Pill(r, W.L["Serve it"], "dark", 84, 24)
+	r.serve:SetPoint("TOPRIGHT", r, "TOPRIGHT", -10, -4)
+	D.RoomyPill(r.serve, 90, 9)
+	safeScript(r.serve, "OnClick", function()
+		if not r.e then return end
+		if Here(r.e.place) then
+			D.ShowSheet("sheet", { dest = r.e.place })
+		else
+			D.ShowScreen("places", { notePlace = r.e.place })
+		end
+	end)
+	T.Tip(r.serve, function()
+		if r.e and Here(r.e.place) then return W.L["Serve it"] end
+		return W.L["Places right now"]
+	end, function()
+		if r.e and Here(r.e.place) then
+			return W.Lf("Opens your price and place with %s chosen. Riders who wanted it hear you serve it.", W.PlaceLabel(r.e.place))
+		end
+		return W.Lf("Travel to %s first. Wuber summons riders to where you stand.", r.e and W.PlaceLabel(r.e.place) or W.L["this place"])
+	end)
+	r:EnableMouse(true)
+	T.Tip(r, function() return r.e and W.PlaceLabel(r.e.place) or W.L["Places right now"] end, function()
+		local line = r.e and (P.subText(r.e, false) .. "\n") or ""
+		local Tip = line .. W.L["Open and busy summon drivers Wuber hears right now, plus riders waiting in their lines and asks heard in the last hour. Prices are what other open drivers list — your price is always yours."]
+		return Tip
+	end)
+	function r.Set(self, e, at)
+		self.e = e
+		local placeText = W.PlaceLabel(e.place)
+		local subText = P.subText(e, true)
+		local here = Here(e.place, at)
+		local tagWord, tone = P.statusInfo(e)
+		local btnLabel = here and W.L["Serve it"] or tagWord
+		local theme, poppins, size = T.activeTheme or T.ThemeId(), T.poppins, T.DrawnSize("caption")
+		local was = self.drawn
+		if not was then was = {} self.drawn = was end
+		local font = was.theme ~= theme or was.poppins ~= poppins or was.size ~= size
+			or was.pb ~= self.place.wuberBase or was.sb ~= self.sub.wuberBase
+		if font or was.placeText ~= placeText or was.pt ~= self.place.wuberText then self.place:SetText(placeText) end
+		if font or was.subText ~= subText or was.st ~= self.sub.wuberText then
+			self.sub:SetText(subText)
+			local sh = math.max(14, math.ceil(N(T.Try(self.sub, "GetStringHeight")) or 14))
+			local rh = math.max(50, 28 + sh + 5)
+			if self.rowH ~= rh then
+				self.rowH = rh
+				self:SetHeight(rh)
+			end
+		end
+		if font or was.here ~= here or was.btnLabel ~= btnLabel or was.tone ~= tone then
+			self.serve:SetLabel(btnLabel)
+			self.serve:SetStyle(here and "primary" or "dark")
+			self.serve:SetActive(here)
+			self.coin:SetVertexColor(T.RGB(here and "glow" or tone))
+		end
+		was.theme, was.poppins, was.size, was.pb, was.sb = theme, poppins, size, self.place.wuberBase, self.sub.wuberBase
+		was.placeText, was.subText, was.here, was.btnLabel, was.tone = placeText, subText, here, btnLabel, tone
+		was.pt, was.st = self.place.wuberText, self.sub.wuberText
+	end
+	return r
+end
+
 -- D.DemandCard(parent, w) -> card; card:Update() -> its height (0 and hidden when nothing)
+-- Unified "Places right now" top-5 card (live manned hubs + unserved bounties) with "See all" link.
 function D.DemandCard(parent, w)
 	w = w or INNER
 	local card = CreateFrame("Frame", nil, parent)
 	card:SetSize(w, 40)
 	card.head = T.Text(card, "body", "white", "LEFT", "bold")
 	card.head:SetPoint("TOPLEFT", card, "TOPLEFT", 4, 0)
-	card.head:SetText(W.L["Wanted nearby"])
-	card.sub = T.Text(card, "caption", "muted", "RIGHT", "regular")
-	card.sub:SetPoint("TOPRIGHT", card, "TOPRIGHT", -4, -2)
-	card.sub:SetWidth(w - 130)
-	card.sub:SetText(W.L["a wish, not a payment"])
-	-- (w4) a heading wider than its half of the line: the wish takes what is left (else w - 130)
-	if T.poppins ~= false and card.head.wuberBase then
-		local hw = math.ceil(T.MeasureText(card.head.wuberText or "", card.head.wuberBase, card.head.wuberWeight) * 1.06) + 1
-		card.sub:SetWidth(math.max(60, math.min(w - 130, w - 8 - hw - 6)))
-	end
+	card.head:SetText(W.L["Places right now"])
+	card.seeAll = T.Pill(card, W.L["See all"], "ghost", 72, 20)
+	card.seeAll:SetPoint("TOPRIGHT", card, "TOPRIGHT", -2, 0)
+	T.Box(card.seeAll.label, card.seeAll, { min = 56, max = 128, pad = 18, flow = true })
+	safeScript(card.seeAll, "OnClick", function() D.ShowScreen("places") end)
+	T.Tip(card.seeAll, W.L["Places right now"], W.L["See all places Wuber hears right now and in the last hour."])
+	local saw = math.max(72, N(card.seeAll:GetWidth()) or 72)
+	card.head:SetWidth(math.max(80, w - saw - 12))
 	card:EnableMouse(true)
-	T.Tip(card, W.L["Wanted nearby"], W.L["Riders pinned bounties for these places: nobody summons there right now. They still pay your fare; Wuber never moves gold."])
+	P.attachPlacesTip(card)
 	card.rows = {}
 	function card.Update(self)
-		local list = List(MAX_PLACES)
+		local list = P.summary()
+		local count = math.min(#list, SIDE_MAX_PLACES)
 		local y = 22
-		local at = hereName() -- (2.8.2) once for the rows
-		for i, e in ipairs(list) do
+		local at = hereName()
+		for i = 1, count do
+			local e = list[i]
 			local r = self.rows[i]
 			if not r then
-				r = placeRow(self, w)
+				r = placesCardRow(self, w)
 				self.rows[i] = r
 			end
 			r:Set(e, at)
-			-- (2.8.2) placed and shown when that changes (these two lines are the only ones that do either)
 			if r.atY ~= y then
 				r.atY = y
 				r:ClearAllPoints()
 				r:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -y)
 			end
 			if r.on ~= true then r.on = true r:Show() end
-			y = y + 60
+			y = y + (r.rowH or 50) + 3
 		end
-		for i = #list + 1, #self.rows do
+		for i = count + 1, #self.rows do
 			if self.rows[i].on ~= false then self.rows[i].on = false self.rows[i]:Hide() end
 		end
-		setShown(self, #list > 0) -- (the console shows and hides the card too: asked every time)
-		if #list == 0 then return 0 end
+		local show = count > 0
+		if self.shownState ~= show then
+			self.shownState = show
+			setShown(self, show)
+		end
+		if not show then return 0 end
 		if self.heightIs ~= y then
 			self.heightIs = y
 			self:SetHeight(y)
@@ -347,6 +636,235 @@ function D.DemandCard(parent, w)
 	end
 	card:Hide()
 	return card
+end
+
+---------------------------------------------------------------------------
+-- (2.9.2) Lazy-built pushed screen D.screens.places ("Places right now")
+---------------------------------------------------------------------------
+
+local function sortPlacesForScreen(raw, mode)
+	local out = {}
+	for _, e in ipairs(raw) do
+		if mode ~= "nodriver" or (N(e.drivers) or 0) == 0 then
+			out[#out + 1] = e
+		end
+	end
+	if mode == "waiting" then
+		table.sort(out, function(a, b)
+			local wa, wb = (N(a.waiting) or 0) + (N(a.bountyRiders) or 0), (N(b.waiting) or 0) + (N(b.bountyRiders) or 0)
+			if wa ~= wb then return wa > wb end
+			if (N(a.askedHour) or 0) ~= (N(b.askedHour) or 0) then return (N(a.askedHour) or 0) > (N(b.askedHour) or 0) end
+			if (N(a.drivers) or 0) ~= (N(b.drivers) or 0) then return (N(a.drivers) or 0) < (N(b.drivers) or 0) end
+			return a.place < b.place
+		end)
+	elseif mode == "nodriver" then
+		table.sort(out, function(a, b)
+			if (N(a.bountyRiders) or 0) ~= (N(b.bountyRiders) or 0) then return (N(a.bountyRiders) or 0) > (N(b.bountyRiders) or 0) end
+			if (N(a.askedHour) or 0) ~= (N(b.askedHour) or 0) then return (N(a.askedHour) or 0) > (N(b.askedHour) or 0) end
+			return a.place < b.place
+		end)
+	end
+	while #out > P.MAX_SCREEN_ROWS do out[#out] = nil end
+	return out
+end
+
+local function makeSortChip(parent, id, label, onPick)
+	local b = T.Pill(parent, label, "dark", 80, 26)
+	b.id = id
+	T.Box(b.label, b, { min = 72, max = INNER, pad = 22, flow = true })
+	function b.SetChosen(self, on)
+		self.chosen = on and true or false
+		self:SetStyle(on and "primary" or "dark")
+	end
+	safeScript(b, "OnClick", function() onPick(id) end)
+	T.Tip(b, label, W.L["Sort places by this view."])
+	return b
+end
+
+local function placesScreenRow(parent, w, onGoThere)
+	local r = CreateFrame("Frame", nil, parent)
+	r:SetSize(w, 66)
+	r.bg = T.Rounded(r, "card", 12, "BACKGROUND", 0)
+	r.place = T.Text(r, "body", "white", "LEFT", "bold")
+	r.place:SetPoint("TOPLEFT", r, "TOPLEFT", 12, -10)
+	r.place:SetWidth(w - 12 - 104)
+	r.tag = T.Tag(r, "", { h = 20, size = "caption", weight = "bold", fill = "panel", text = "muted", pad = 8, min = 48 })
+	r.tag:SetPoint("TOPRIGHT", r, "TOPRIGHT", -10, -8)
+	r.sub = T.Text(r, "caption", "muted", "LEFT", "regular")
+	D.WrapLines(r.sub, 2)
+	r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", 12, -32)
+	r.sub:SetWidth(w - 12 - 106)
+	r.btn = T.Pill(r, W.L["Go there"], "dark", 84, 24)
+	r.btn:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -10, 8)
+	safeScript(r.btn, "OnClick", function()
+		if not r.e then return end
+		if Here(r.e.place) then
+			onGoThere(nil)
+			D.ShowSheet("sheet", { dest = r.e.place })
+		else
+			onGoThere(r.e.place)
+		end
+	end)
+	T.Tip(r.btn, function()
+		if r.e and Here(r.e.place) then return W.L["Serve it"] end
+		return W.L["Go there"]
+	end, function()
+		if r.e and Here(r.e.place) then
+			return W.Lf("Opens your price and place with %s chosen. Your price stays yours.", W.PlaceLabel(r.e.place))
+		end
+		return W.Lf("Travel to %s first. Wuber summons riders to where you stand.", r.e and W.PlaceLabel(r.e.place) or W.L["this place"])
+	end)
+	r:EnableMouse(true)
+	T.Tip(r, function() return r.e and W.PlaceLabel(r.e.place) or W.L["Places right now"] end, function()
+		local line = r.e and (P.subText(r.e, false) .. "\n") or ""
+		local Tip = line .. W.L["Open and busy summon drivers Wuber hears right now, plus riders waiting in their lines and asks heard in the last hour. Prices are what other open drivers list — your price is always yours."]
+		return Tip
+	end)
+	function r.Set(self, e, at)
+		self.e = e
+		local here = Here(e.place, at)
+		local placeText = W.PlaceLabel(e.place)
+		if here then placeText = placeText .. " " .. W.L["(you are here)"] end
+		local tagText, tagTone = P.statusInfo(e)
+		self.tag:SetTag(tagText, "panel", tagTone)
+		local tagW = N(self.tag:GetWidth()) or 72
+		self.place:SetWidth(math.max(80, w - 12 - tagW - 18))
+		self.place:SetText(placeText)
+		local btnText = here and W.L["Serve it"] or W.L["Go there"]
+		local bw = math.max(76, math.min(160, math.ceil((T.TextWidth(self.btn.label, btnText) or 50) * 1.15) + 28))
+		self.btn:SetWidth(bw)
+		self.btn:SetLabel(btnText)
+		self.btn:SetStyle(here and "primary" or "dark")
+		self.btn:SetActive(true)
+		self.sub:SetWidth(math.max(90, w - 12 - bw - 18))
+		self.sub:SetText(P.subText(e, false))
+		local sh = math.max(16, math.ceil(N(T.Try(self.sub, "GetStringHeight")) or 16))
+		local rh = math.max(64, 32 + sh + 8)
+		self:SetHeight(rh)
+		return rh
+	end
+	return r
+end
+
+D.screens.places = function(parent)
+	local s = ScreensMod.Screen(parent, W.L["Places right now"])
+	st.screens.places = s
+	s.sort = "pressure"
+	s.notePlace = nil
+	s.rows = {}
+	local c = s.content
+
+	s.sub = T.Text(c, "caption", "muted", "LEFT", "regular")
+	D.WrapLines(s.sub, 2)
+	s.sub:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -2)
+	s.sub:SetWidth(INNER - 8)
+	s.sub:SetText(W.L["Where riders are waiting or asking"])
+
+	local chipSpecs = {
+		{ "pressure", W.L["Busy & few drivers"] },
+		{ "waiting",  W.L["Most waiting"] },
+		{ "nodriver", W.L["No driver yet"] },
+	}
+	s.chips = {}
+	local function pickSort(id)
+		s.sort = id
+		s.update()
+	end
+	for i, spec in ipairs(chipSpecs) do
+		s.chips[i] = makeSortChip(c, spec[1], spec[2], pickSort)
+	end
+
+	s.empty = ScreensMod.para(c, "sub", "muted", INNER - 16)
+	s.empty:Hide()
+
+	s.travelNote = T.Card(c, INNER, 48, { colour = "panel", radius = 12, shadow = false })
+	s.travelNote.text = ScreensMod.para(s.travelNote, "caption", "white", INNER - 24)
+	s.travelNote.text:SetPoint("TOPLEFT", s.travelNote, "TOPLEFT", 12, -10)
+	s.travelNote:Hide()
+
+	s.footer = ScreensMod.para(c, "caption", "muted", INNER - 8)
+
+	local function setNotePlace(place)
+		s.notePlace = place
+		s.update()
+	end
+
+	s.update = function()
+		local sh = math.max(16, math.ceil(N(T.Try(s.sub, "GetStringHeight")) or 16))
+		local y = 2 + sh + 8
+		-- Layout sort chips horizontally, wrapping to a second line cleanly in longer languages
+		local cx, cy = PAD, y
+		for _, ch in ipairs(s.chips) do
+			ch:SetChosen(ch.id == s.sort)
+			local cw = math.min(INNER, math.max(72, math.ceil((T.TextWidth(ch.label, ch.label:GetText() or "") or 50) * 1.15) + 28))
+			ch:SetWidth(cw)
+			if cx > PAD and cx + cw > PAD + INNER then
+				cx = PAD
+				cy = cy + 30
+			end
+			ch:ClearAllPoints()
+			ch:SetPoint("TOPLEFT", c, "TOPLEFT", cx, -cy)
+			ch:Show()
+			cx = cx + cw + 6
+		end
+		y = cy + 26 + 6
+
+		if s.notePlace and s.notePlace ~= "" then
+			s.travelNote.text:SetText(W.Lf("Travel to %s first. Wuber summons riders to where you stand.", W.PlaceLabel(s.notePlace)))
+			local nh = math.max(36, (s.travelNote.text.paraH or 22) + 14)
+			s.travelNote:SetHeight(nh)
+			s.travelNote:ClearAllPoints()
+			s.travelNote:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+			s.travelNote:Show()
+			y = y + nh + 6
+		else
+			s.travelNote:Hide()
+		end
+
+		local all = P.summary()
+		local list = sortPlacesForScreen(all, s.sort)
+		local at = hereName()
+		for i, e in ipairs(list) do
+			local r = s.rows[i]
+			if not r then
+				r = placesScreenRow(c, INNER, setNotePlace)
+				s.rows[i] = r
+			end
+			local rh = r:Set(e, at)
+			r:ClearAllPoints()
+			r:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
+			r:Show()
+			y = y + rh + 4
+		end
+		for i = #list + 1, #s.rows do s.rows[i]:Hide() end
+
+		if #list == 0 then
+			local msg = (s.sort == "nodriver" and #all > 0)
+				and W.L["Every active place has a driver right now."] -- Para
+				or W.L["No busy places heard in the last hour. Leave Wuber open while you play and active spots will show here."]
+			s.empty:SetText(msg)
+			s.empty:ClearAllPoints()
+			s.empty:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 8, -(y + 6))
+			s.empty:Show()
+			y = y + (s.empty.paraH or 36) + 14
+		else
+			s.empty:Hide()
+		end
+
+		s.footer:SetText(W.L["Shows places your Wuber heard right now and in the last hour. Prices are what other open drivers list — your price is always yours."])
+		s.footer:ClearAllPoints()
+		s.footer:SetPoint("TOPLEFT", c, "TOPLEFT", PAD + 4, -(y + 2))
+		s.footer:Show()
+		y = y + (s.footer.paraH or 32) + 14
+		s.scroll:SetContentHeight(y)
+		if type(s.scroll.Snap) == "function" then s.scroll:Snap() end
+	end
+
+	s.enter = function(arg)
+		s.notePlace = (type(arg) == "table" and S(arg.notePlace)) or nil
+		s.sort = s.sort or "pressure"
+	end
+	return s
 end
 
 ---------------------------------------------------------------------------
@@ -869,17 +1387,35 @@ local function syncRidersLooking(mayToast)
 	if type(wm) == "table" and type(wm.syncDriveTabMark) == "function" then pcall(wm.syncDriveTabMark) end
 end
 
-W.Listen("BOUNTY", function(kind) if kind == "demand" then local crewShown = maybeCrewWishToast(); syncRidersLooking(not crewShown) end end)
-W.Listen("BUSYZONES", function() syncRidersLooking(true) end)
-W.Listen("DRIVERS", function() syncRidersLooking(true) end)
+local function refreshPlacesUI()
+	local ps = st.screens and st.screens.places
+	if ps and ps.frame and ps.frame:IsShown() and type(ps.update) == "function" then
+		call(ps.update)
+	end
+	if D.ui and D.ui.root and D.ui.root:IsVisible() and type(D.Refresh) == "function" then
+		D.Refresh()
+	end
+end
+
+W.Listen("BOUNTY", function(kind)
+	if kind == "demand" then
+		local crewShown = maybeCrewWishToast()
+		syncRidersLooking(not crewShown)
+		refreshPlacesUI()
+	end
+end)
+W.Listen("BUSYZONES", function() syncRidersLooking(true); refreshPlacesUI() end)
+W.Listen("DRIVERS", function() syncRidersLooking(true); refreshPlacesUI() end)
 W.Listen("DRIVE", function() if dr("IsOpen") == true then clearLookingNotNow() end; syncRidersLooking(false) end)
-W.Listen("SETTINGS", function(key) if key == "ridersWaiting" or key == "drive.watchBounty" then syncRidersLooking(key == "ridersWaiting") end end)
+W.Listen("SETTINGS", function(key) if key == "ridersWaiting" or key == "drive.watchBounty" then syncRidersLooking(key == "ridersWaiting"); refreshPlacesUI() end end)
 for _, ev in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }) do W.On(ev, function() syncRidersLooking(false) end) end
 
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
 Mod.List = List
 Mod.Range = Range
 Mod.Here = Here
+Mod.IsEligible = P.isEligible
+Mod.PlaceList = P.summary
 Mod.drawLine = drawLine
 Mod.hideLine = hideLine
 Mod.serve = serve

@@ -11,10 +11,16 @@ local LIST = {
 	-- intended
 	-------------------------------------------------------------------------
 	-- (crew names in full, by request: crew characters have two-word names and alts often share the first one)
-	{ kind = "words", screen = "^pioneer_claim_card/folded", detail = "^73 words", reason = "the crew strip names each crew member in full (first and second name): 4 words over, and first names alone cannot tell alts apart" },
-	{ kind = "words", screen = "^wishes_closed_toast/unfolded", detail = "^121 words", reason = "the same crew strip, full names (the count of a whole sweep)" },
+	{ kind = "words", screen = "^pioneer_claim_card/folded", detail = "^7[34] words", reason = "the crew strip names each crew member in full (first and second name) plus the 2.9.2 folded Places pill" },
+	{ kind = "words", screen = "^wishes_closed_toast/unfolded", detail = "^1[23]%d words", reason = "the same crew strip, full names, plus the 2.9.1 shorter status card and 2.9.2 Places right now side card (the count of a whole sweep)" },
+	{ kind = "words", screen = "^gf_console_none/unfolded", detail = "^12%d words", reason = "the unfolded Drive console with Group Finder card, 2.9.1 shorter status card, and 2.9.2 Places right now side card" },
+	{ kind = "words", screen = "^gf_console_still/unfolded", detail = "^12%d words", reason = "the unfolded Drive console with Group Finder card, 2.9.1 shorter status card, and 2.9.2 Places right now side card" },
 	{ kind = "words", screen = "^console_guild/", reason = "console_open with the landed rider's row reading \"Guildie: on the house\" in place of its fare line (2.8.2): 73 and 128 words against 70 and 120, the same console" },
-	{ kind = "words", screen = "^console_left_early/unfolded", detail = "^123 words", reason = "the same crew strip, full names" },
+	{ kind = "words", screen = "^console_left_early/unfolded", detail = "^1[23]%d words", reason = "the same crew strip, full names, plus the 2.9.1 shorter status card and 2.9.2 Places right now side card" },
+	{ kind = "words", screen = "^places_unfolded_side/unfolded", detail = "^1[56]%d words", reason = "(2.9.2) unfolded Drive console with Places right now side card and 2.9.1 shorter status card" },
+	{ kind = "words", screen = "^places_folded_open_busy/folded", detail = "^7[1-5] words", reason = "(2.9.2) folded Drive console with 2 active riders and the 1-line Places summary pill in Portuguese" },
+	{ kind = "words", screen = "^console_reply_off/folded", detail = "^71 words", reason = "(2.9.2) folded console with the 1-line Places summary pill below active riders" },
+	{ kind = "words", screen = "^console_reply_on/folded", detail = "^71 words", reason = "(2.9.2) folded console with the 1-line Places summary pill below active riders" },
 	{ kind = "words", screen = "^wishes_closed_toast/folded", detail = "^73 words", reason = "the same crew strip, full names" },
 	-- (2.9.1, the compact Drive card) the Drive row now sits in the card under the big button, so a folded window shows it with
 	-- the screen's own card (no word added): these screens were already near the Working budget and stay under 90

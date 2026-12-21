@@ -6,6 +6,8 @@ import importlib.util
 import json
 import os
 import re
+import shutil
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -327,6 +329,106 @@ class CurseForgeCount(unittest.TestCase):
         total, _, _ = self.run_with({"api.curseforge.com": json.dumps({"data": {"downloadCount": 500}}),
                                      "site.invalid": self.LIVE})
         self.assertEqual(total, "70,000")
+
+
+class GrowingCounts(unittest.TestCase):
+    """Public 'Wuber is growing' card on home and Helper pages: uses only already-published download totals and
+    the 16 public Helper list JSONs, degrades cleanly offline, preserves privacy promises and honest wording."""
+
+    ROOT = os.path.dirname(HERE)
+
+    def build_pages(self, downloads_fallback=62194):
+        real = bs.read
+
+        def fake_read(path):
+            text = real(path)
+            if os.path.basename(path) == "site.json":
+                return json.dumps(dict(json.loads(text), downloads_fallback=downloads_fallback))
+            return text
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(bs, "read", fake_read), \
+                mock.patch.object(bs, "github_releases", dict), mock.patch("builtins.print"):
+            out = os.path.join(tmp, "site")
+            code = bs.main(["--offline", "--check", "--out", out])
+            pages = {
+                "home": real(os.path.join(out, "index.html")),
+                "helper": real(os.path.join(out, "helper", "index.html")),
+                "privacy": real(os.path.join(out, "privacy", "index.html")),
+                "helper_privacy": real(os.path.join(out, "privacy", "helper", "index.html")),
+            }
+        return code, pages
+
+    def test_home_and_helper_render_growing_card_with_offline_fallback(self):
+        code, pages = self.build_pages(downloads_fallback=73456)
+        self.assertEqual(code, 0)
+
+        for name in ("home", "helper"):
+            page = pages[name]
+            self.assertIn('id="growing"', page, name)
+            self.assertIn("Wuber is growing", page, name)
+            self.assertIn("73,456", page, name)
+            self.assertIn("assets/helper/counts.js", page, name)
+            # Live Helper tiles start hidden so offline / no-JS visitors never see broken zeros.
+            self.assertIn("data-growing-live hidden", page, name)
+            self.assertIn('data-growing-count="drivers"', page, name)
+            self.assertIn('data-growing-count="clickers"', page, name)
+            self.assertIn('data-growing-count="riders"', page, name)
+            self.assertIn("data-growing-status", page, name)
+            self.assertIn("data-growing-fallback", page, name)
+            self.assertIn("<noscript>", page, name)
+            self.assertNotIn("{{", page, name)
+
+        self.assertIn('href="./helper/#growing"', pages["home"])
+        self.assertIn('id="helper-counts"', pages["helper"])
+        self.assertIn('href="#sends"', pages["helper"])
+        self.assertIn('href="../privacy/helper/#public"', pages["helper"])
+
+    def test_honest_wording_and_privacy_promises_intact(self):
+        code, pages = self.build_pages()
+        self.assertEqual(code, 0)
+
+        # Existing privacy promises stay 100% intact.
+        self.assertIn("Wuber has no server and sends nothing outside the game.", pages["privacy"])
+        self.assertIn("sets no cookies, runs no analytics or tracking", pages["privacy"])
+        self.assertIn("rides, prices, chat", pages["helper_privacy"])
+        self.assertIn("never leave your PC", pages["helper_privacy"])
+        self.assertIn("gold, rides, prices, chat", pages["helper"])
+        self.assertIn("never leave your PC", pages["helper"])
+
+        # Inspect only the #growing card text on home and helper pages.
+        for name in ("home", "helper"):
+            m = re.search(r'<section[^>]*id="growing".*?</section>', pages[name], re.S)
+            self.assertIsNotNone(m, name + ": missing #growing section")
+            plain = re.sub(r"<[^>]+>", " ", m.group(0))
+            plain_lo = plain.lower()
+            self.assertIn('before wuber', plain_lo, name + ": explicit no-baseline disclaimer required")
+            self.assertNotIn("!", plain, name + ": no exclamation marks in body text")
+            for bad in ("free", "summons per hour", "summons/hour", "summons an hour", "vip", "reward", ".lua", ".py", "pull request", "claude", "gemini"):
+                self.assertNotRegex(plain_lo, r"\b" + re.escape(bad), name + ": forbidden wording: " + bad)
+
+    def test_css_supports_hidden_tiles_and_reduced_motion(self):
+        css = bs.read(os.path.join(bs.SITE, "assets", "site.css"))
+        marker = "/* Wuber is growing:"
+        self.assertIn(marker, css)
+        self.assertIn(".growing-card", css)
+        self.assertIn("[data-growing-live][hidden]", css)
+        self.assertIn(".growing-fallback[hidden]", css)
+        self.assertIn("prefers-reduced-motion:reduce", css)
+        grow_css = css[css.index(marker):]
+        self.assertNotIn("animation:", grow_css)
+        self.assertNotIn("@keyframes", grow_css)
+        self.assertNotIn("transition:", grow_css)
+        self.assertNotRegex(grow_css, r"(?<!-)transform:")
+
+    def test_counts_js_runtime_via_node(self):
+        node = shutil.which("node")
+        if not node:
+            self.skipTest("node not installed")
+        res = subprocess.run(
+            [node, os.path.join(HERE, "test_helper_counts.js")],
+            capture_output=True, text=True, timeout=15,
+        )
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
 
 
 TEST_ID = "TEST_ID-000"  # not a real video

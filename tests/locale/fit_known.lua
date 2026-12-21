@@ -17,7 +17,6 @@ return {
 	sweep = {
 		deDE = {
 			["crew/folded | Wizard.lua:231(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Name oder Name-Realm')",
-			["demand/unfolded | Demand.lua:262(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('ein Wunsch, keine Zahlung')",
 			["raid/unfolded | Raid.lua:520(Tokens.lua) FontString | clipped"] = "clipped: cut by its view Console.lua:393(Forms.lua) Frame (right by 7) ('Klick: als Nächsten beschw�~')",
 			["wizard_noanswer_long/folded | Wizard.lua:231(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Name oder Name-Realm')",
 		},
@@ -40,8 +39,6 @@ return {
 			["login_drive/folded | Window.lua:457(Tokens.lua) label | pill"] = "pill: runs out of its own button Window.lua:446 Button (left by 3) ('Вождение')",
 			["settings/folded | Find.lua:270(Tokens.lua) title | clipped"] = "clipped: cut by its view Find.lua:442(Forms.lua) Frame (bottom by 10) ('Водители на кар~')",
 			["settings_check_long/folded | Find.lua:270(Tokens.lua) title | clipped"] = "clipped: cut by its view Find.lua:442(Forms.lua) Frame (bottom by 10) ('Водители на кар~')",
-			["sheet_places/folded | Sheets.lua:119(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Оставьте пусты�~')",
-			["simple_sheet/folded | Sheets.lua:119(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Оставьте пусты�~')",
 			["wizard_summoner/folded | Wizard.lua:534(Tokens.lua) sub | cut"] = "cut: cut short (\"...\") ('главный призыв�~')",
 		},
 		koKR = {
@@ -51,8 +48,6 @@ return {
 			["crew_noanswer_long/folded | Wizard.lua:123(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('开放前，你的小队中�~')",
 			["customers_mail/folded | Customers.lua:747(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('上次：17 Nov · Orgrimmar~')",
 			["customers_mail/unfolded | Customers.lua:747(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('上次：17 Nov · Orgrimmar~')",
-			["demand/unfolded | \"3位乘客 · 40s–60s · 最新2分...\" | tofu"] = "tofu: U+2013 – is not in arkai_t.ttf (gb2312)",
-			["demand/unfolded | Console.lua:432(Tokens.lua) gold | clipped"] = "clipped: cut by its view Console.lua:393(Forms.lua) Frame (bottom by 3) ('3g 80s')",
 			["earnings/unfolded | \"最佳时段：19:00–22:00\" | tofu"] = "tofu: U+2013 – is not in arkai_t.ttf (gb2312)",
 			["earnings_empty/unfolded | Earnings.lua:798(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('每小时10金')",
 			["earnings_heatmap/folded | \"最佳时段：19:00–22:00\" | tofu"] = "tofu: U+2013 – is not in arkai_t.ttf (gb2312)",
@@ -63,8 +58,8 @@ return {
 			["earnings_tips/unfolded | Earnings.lua:798(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('每小时10金')",
 			["finding_grouped/folded | Booking.lua:489(Tokens.lua) to | cut"] = "cut: cut short ('...') ('Undercity')",
 			["login_paused/folded | Button.lua:983(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('没有新的人被邀请：�~')",
-			["rank_own/unfolded | Console.lua:447(Tokens.lua) text | cut"] = "cut: cut short ('...') ('黑色出租车 · 73次召�~')",
-			["sheet_places/folded | Sheets.lua:125(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Eastern Plaguelands')",
+			["rank_own/unfolded | Console.lua:588(Tokens.lua) text | cut"] = "cut: cut short ('...') ('黑色出租车 · 73次召�~')",
+			["sheet_places/folded | Sheets.lua:164(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Eastern Plaguelands')",
 		},
 		zhTW = {
 			["crew_noanswer_long/folded | Wizard.lua:123(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('你的小隊中需要另外�~')",

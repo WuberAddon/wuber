@@ -5431,6 +5431,113 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- tests/layout/places_screens.lua: 2.9.2, Places right now (Idea 1, Phase 1)
+---------------------------------------------------------------------------
+
+do
+	local SAMPLE_PLACES = {
+		{ place = "Thunder Bluff", open = 2, busy = 0, drivers = 2, waiting = 5, askedHour = 0, bountyRiders = 0, lo = 20000, mid = 25000, hi = 30000, priceCount = 2, status = "busy", pressure = 5.0 },
+		{ place = "Gadgetzan", open = 0, busy = 0, drivers = 0, waiting = 0, askedHour = 0, bountyRiders = 3, bountyLow = 10000, bountyHigh = 20000, priceCount = 0, status = "nodriver", pressure = 4.0 },
+		{ place = "Undercity", open = 2, busy = 0, drivers = 2, waiting = 0, askedHour = 6, bountyRiders = 0, lo = 25000, mid = 32500, hi = 40000, priceCount = 2, status = "busy", pressure = 2.7 },
+		{ place = "Winterspring", open = 1, busy = 0, drivers = 1, waiting = 2, askedHour = 0, bountyRiders = 0, lo = 30000, mid = 30000, hi = 30000, priceCount = 1, status = "open", pressure = 2.67 },
+		{ place = "Kargath", open = 7, busy = 0, drivers = 7, waiting = 0, askedHour = 0, bountyRiders = 0, lo = 20000, mid = 25000, hi = 30000, priceCount = 7, status = "crowded", pressure = -0.07 },
+	}
+	local function havePlaces(W)
+		return type(W.DriverList) == "table" and type(W.DriverList.PlaceSummary) == "function" and haveTour("console_open") and haveTour("console_closed")
+	end
+	local function refresh(w)
+		local D = w.Driver
+		if type(D) == "table" and type(D.RefreshNow) == "function" then D.RefreshNow()
+		elseif type(D) == "table" and type(D.Refresh) == "function" then D.Refresh(true) end
+	end
+	screen({ id = "places_folded_open_busy", side = "driver", unfold = false,
+		title = "Drive console folded (Open, Simple, 2 riders): compact Places pill below active riders (2.9.2)",
+		need = gate("Places right now (W.DriverList.PlaceSummary, console_open)", havePlaces),
+		run = function(w)
+			local r = runOf("console_open")(w)
+			if r ~= true then return r end
+			shotStub(w, "Advanced", function() return false end)
+			shotStub(w, "DestHere", function() return "Kargath" end)
+			shotStub(w.DriverList, "PlaceSummary", function() return SAMPLE_PLACES end)
+			refresh(w)
+			local v = w.Driver and w.Driver.ui and w.Driver.ui.console
+			if not (v and v.placesPill and v.placesPill:IsShown()) then return "compact Places pill did not show" end
+			return true
+		end })
+	local DAYLIGHT_PLACES = { SAMPLE_PLACES[1], SAMPLE_PLACES[2], SAMPLE_PLACES[3], SAMPLE_PLACES[5] }
+	screen({ id = "places_unfolded_side", side = "driver", only = "unfolded",
+		title = "Drive console unfolded: unified Places right now side-pane card with 5 mixed rows (2.9.2)",
+		need = gate("Places right now (W.DriverList.PlaceSummary, console_open)", havePlaces),
+		run = function(w)
+			local r = runOf("console_open")(w)
+			if r ~= true then return r end
+			shotStub(w, "DestHere", function() return "Kargath" end)
+			shotStub(w.DriverList, "PlaceSummary", function() return SAMPLE_PLACES end)
+			refresh(w)
+			return true
+		end,
+		post = function(w)
+			refresh(w)
+			local v = w.Driver and w.Driver.ui and w.Driver.ui.console
+			if not (v and v.wanted and v.wanted:IsShown()) then return "unified Places right now card did not show" end
+			return true
+		end })
+	screen({ id = "places_screen_daylight", side = "driver", unfold = false,
+		title = "Places right now pushed screen with sort chips and 4 places in Daylight Deluxe (2.9.2)",
+		need = gate("Places right now (W.DriverList.PlaceSummary, console_open)", havePlaces),
+		run = function(w)
+			local r = runOf("console_closed")(w)
+			if r ~= true then return r end
+			shotStub(w, "DestHere", function() return "Kargath" end)
+			shotStub(w.DriverList, "PlaceSummary", function() return DAYLIGHT_PLACES end)
+			local prev = w.Theme and type(w.Theme.ThemeId) == "function" and w.Theme.ThemeId() or nil
+			if prev and type(w.Theme.SetTheme) == "function" then
+				pcall(w.Theme.SetTheme, "daylight_deluxe")
+				undo(function(W) if W.Theme and type(W.Theme.SetTheme) == "function" then pcall(W.Theme.SetTheme, prev) end end)
+			end
+			undo(function(W) if W.Driver and type(W.Driver.ShowScreen) == "function" then pcall(W.Driver.ShowScreen, "console") end end)
+			if not (w.Driver and w.Driver.ShowScreen and w.Driver.ShowScreen("places", { notePlace = "Thunder Bluff" })) then
+				return "Places right now screen did not open"
+			end
+			local ps = w.UI and w.UI.drive and w.UI.drive.screens and w.UI.drive.screens.places
+			if not (ps and ps.frame and ps.frame:IsShown() and #ps.rows >= 4) then return "Places screen rows missing" end
+			return true
+		end })
+	screen({ id = "places_screen_empty", side = "driver", unfold = false,
+		title = "Places right now pushed screen: calm empty state when no demand is heard (2.9.2)",
+		need = gate("Places right now (W.DriverList.PlaceSummary, console_open)", havePlaces),
+		run = function(w)
+			local r = runOf("console_closed")(w)
+			if r ~= true then return r end
+			shotStub(w.DriverList, "PlaceSummary", function() return {} end)
+			undo(function(W) if W.Driver and type(W.Driver.ShowScreen) == "function" then pcall(W.Driver.ShowScreen, "console") end end)
+			if not (w.Driver and w.Driver.ShowScreen and w.Driver.ShowScreen("places")) then
+				return "Places right now empty screen did not open"
+			end
+			local ps = w.UI and w.UI.drive and w.UI.drive.screens and w.UI.drive.screens.places
+			if not (ps and ps.empty and ps.empty:IsShown()) then return "Places empty message did not show" end
+			return true
+		end })
+	screen({ id = "places_sheet_price", side = "driver", unfold = false,
+		title = "Price and place sheet: per-place going prices for Kargath (2.9.2)",
+		need = gate("Places right now (W.DriverList.PlaceSummary, console_open)", havePlaces),
+		run = function(w)
+			local r = runOf("console_open")(w)
+			if r ~= true then return r end
+			shotStub(w.DriverList, "PriceRange", function(place)
+				if place and w.SamePlace and w.SamePlace(place, "Kargath") then return 20000, 30000, 30000, 5 end
+				return 20000, 30000, 40000, 10
+			end)
+			if not (w.Driver and w.Driver.ShowSheet and w.Driver.ShowSheet("sheet", { dest = "Kargath" })) then
+				return "Price and place sheet did not open"
+			end
+			local sh = w.UI and w.UI.drive and w.UI.drive.screens and w.UI.drive.screens.sheet
+			if not (sh and sh.market and (sh.market:GetText() or "") ~= "") then return "per-place market line is empty" end
+			return true
+		end })
+end
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 
