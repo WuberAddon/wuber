@@ -5193,6 +5193,12 @@ L["Wuber Eats invites your buyer on Accept, and 11 new top driver ranks climb fr
 L["GLOW UP now shows only while open as a driver, with a crisp star crown on other players, plus cleaner battleground alerts."] = "GLOW UP виден только пока вы открыты как водитель, у других игроков аккуратная звёздная корона, а на полях боя нет лишних блокировок."
 L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar icons, and Reset my earnings."] = "Водителям доступны «Места сейчас», точный список по месту, значки пропуска и подарка на панели и сброс заработка."
 
+L["Places with drivers"] = "Места с водителями"
+L["1 driver"] = "1 водитель"
+L["Show all %d more"] = "Показать ещё %d"
+L["Show fewer"] = "Показать меньше"
+L["Request fastest · %s · %s"] = "Запросить самого быстрого · %s · %s"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Откройте его через значок у часов, отметьте этого персонажа, затем введите /reload."
