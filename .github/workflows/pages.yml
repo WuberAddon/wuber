@@ -62,7 +62,7 @@ jobs:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}   # CurseForge's own API for the download count; never printed
       - name: Upload the site
         if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v4
+        uses: actions/upload-pages-artifact@v5
         with:
           path: _site
   deploy:
