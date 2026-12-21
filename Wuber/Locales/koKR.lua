@@ -5095,6 +5095,7 @@ L["Wuber Helper is a free Windows app that keeps the driver list fresh on every 
 
 L["Faster delivery: wait at an Inn or in a city."] = "빠른 배달: 여관이나 대도시에서 기다려 주세요."
 L["You're at an Inn: your Mage can reach you fast."] = "여관에 있습니다: 마법사가 빠르게 올 수 있습니다."
+L["Your Mage is on a flight and can come to you by scroll when they land. Wait at an Inn to be ready."] = "마법사가 비행 중이며 착륙하면 두루마리로 올 수 있습니다. 준비하려면 여관에서 기다려 주세요."
 L["Buyer is at an Inn."] = "구매자가 여관에 있습니다."
 L["Buyer is not at an Inn."] = "구매자가 여관에 없습니다."
 L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."] = "구매자가 여관에 있습니다: 경계 이동의 두루마리로 빠르게 갈 수 있습니다."

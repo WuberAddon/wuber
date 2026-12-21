@@ -5103,6 +5103,7 @@ L["Wuber Helper is a free Windows app that keeps the driver list fresh on every 
 
 L["Faster delivery: wait at an Inn or in a city."] = "Entrega mais rápida: espere numa estalagem ou cidade."
 L["You're at an Inn: your Mage can reach you fast."] = "Você está numa estalagem: seu mago chega rápido."
+L["Your Mage is on a flight and can come to you by scroll when they land. Wait at an Inn to be ready."] = "Seu mago está em voo e pode vir até você com um pergaminho quando pousar. Espere numa estalagem para estar pronto."
 L["Buyer is at an Inn."] = "Comprador na estalagem."
 L["Buyer is not at an Inn."] = "Comprador fora da estalagem."
 L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."] = "Na estalagem: Pergaminho da Passagem Liminar chega rápido."

@@ -12,7 +12,7 @@
 --   offers, kindChoices, pickedIndex, drawKind, drawMore, marks, mark, rowLabel, drawList, drawSheet, drawStatus, buildOffer, drawOffer
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage, Eats.Order, UI.Eats.Card, UI.Eats.Console
 -- Later: (none)
--- Events: listens Listen EATS, On PLAYER_REGEN_ENABLED, On GROUP_ROSTER_UPDATE, On BAG_UPDATE_DELAYED, On BAG_UPDATE_COOLDOWN; fires (none)
+-- Events: listens Listen EATS, On PLAYER_REGEN_ENABLED, On GROUP_ROSTER_UPDATE, On BAG_UPDATE_DELAYED, On BAG_UPDATE_COOLDOWN, On PLAYER_CONTROL_GAINED, On PLAYER_CONTROL_LOST; fires (none)
 -- Standalone: no
 -- Test: tests/eats/shop_layout_test.lua
 -- From: new in Wuber 2.6.0
@@ -61,6 +61,7 @@ local WORDS = W.LWords(function() return {
 	change = W.L["Change Mage"], -- (2.8.0) drawn on a full-width T.Pill under More (T.Box: grows, then wraps)
 	innBuyerWait = W.L["Faster delivery: wait at an Inn or in a city."], -- drawn by a T.Para line on the accepted order card (wraps; the card grows)
 	innBuyerAt = W.L["You're at an Inn: your Mage can reach you fast."], -- drawn by a T.Para line on the accepted order card (wraps; the card grows)
+	innBuyerFlight = W.L["Your Mage is on a flight and can come to you by scroll when they land. Wait at an Inn to be ready."], -- drawn by a T.Para line on the accepted order card (wraps; the card grows)
 	innMageAt = W.L["Buyer is at an Inn."], -- drawn by a T.Para line on the accepted offer (wraps; the console grows)
 	innMageNot = W.L["Buyer is not at an Inn."], -- drawn by a T.Para line on the accepted offer (wraps; the console grows)
 	innMageScroll = W.L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."], -- drawn by a T.Para line on the accepted offer (wraps; the console grows)
@@ -578,7 +579,15 @@ local function drawStatus(sh, o, y)
 	local h = sh.holder
 	y = put(h, sh.status, Eats.StatusText(o) or "", y)
 	y = put(h, sh.what, Eats.RowsText(o.rows), y)
-	y = put(h, sh.innTip, (o.state == "accepted" and o.mageScroll == true) and ((type(Eats.IsResting) == "function" and Eats.IsResting()) and WORDS.innBuyerAt or WORDS.innBuyerWait) or false, y)
+	local innTipText = false
+	if o.state == "accepted" then
+		if o.mageScroll == true then
+			innTipText = (type(Eats.IsResting) == "function" and Eats.IsResting()) and WORDS.innBuyerAt or WORDS.innBuyerWait
+		elseif o.mageScroll == "landing" then
+			innTipText = WORDS.innBuyerFlight
+		end
+	end
+	y = put(h, sh.innTip, innTipText, y)
 	-- (E5) the map with the Mage pin on an accepted order (UI.Eats.Tracker, guarded)
 	if type(Eats.TrackerDraw) == "function" then y = Eats.TrackerDraw(h, sh.inner, y) end
 	-- (UI.Eats.Handover) the hand-over strip under the status: "Type 50s", I got it, the stars
@@ -787,6 +796,8 @@ local function refreshOffersScroll()
 end
 W.On("BAG_UPDATE_DELAYED", refreshOffersScroll)
 W.On("BAG_UPDATE_COOLDOWN", refreshOffersScroll)
+W.On("PLAYER_CONTROL_GAINED", refreshOffersScroll)
+W.On("PLAYER_CONTROL_LOST", refreshOffersScroll)
 W.On("PLAYER_REGEN_ENABLED", function()
 	local anyShop, anyOffer = false, false
 	for _, sh in ipairs(made) do

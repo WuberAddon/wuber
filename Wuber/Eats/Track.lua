@@ -18,12 +18,12 @@
 --   Eats.TrackJoke, Eats.CAPITALS, Eats.TRACK_WORDS, Eats.InviteOn, Eats.SetInviteOn, Eats.InviteBlock, Eats.InviteBuyer,
 --   Eats.Invited, Eats.InvitedForOrder, Eats.Joined, Eats.FindLines
 -- Internals: WORDS, PARTY_UNITS, tracks, early, clock, isRaidNow, myPos, partyPos, peerCoords, thousandths, worldOf,
---   yardsBetween, onMapRaw, onMyMap, zoneName, stageFor, start, sendNow, tick, heard, heardW, heardM, viewSig, invited,
+--   yardsBetween, onMapRaw, onMyMap, zoneName, stageFor, currentScrollWire, start, sendNow, scrollChangedCheck, tick, heard, heardW, heardM, viewSig, invited,
 --   preGrouped, joined, origGroups, dirText, plainCall, inInstanceOrBG, groupRoom, inviteOnAccept, liveOrderOf,
 --   noteOrigGroup, inviteHeard, leave, leaveLater, headingFor, findLinesFor, rosterChanged
 -- Uses: Eats.Core, Eats.Switch, Eats.Net, Eats.Order
 -- Later: UI.Eats.Tracker (the buyer's map panel, console.track)
--- Events: listens Listen EATS, login, On PARTY_INVITE_REQUEST, On GROUP_ROSTER_UPDATE, On PLAYER_UPDATE_RESTING; fires EATS ("track", id: a position arrived, the pin's view
+-- Events: listens Listen EATS, login, On PARTY_INVITE_REQUEST, On GROUP_ROSTER_UPDATE, On PLAYER_UPDATE_RESTING, On PLAYER_CONTROL_GAINED, On PLAYER_CONTROL_LOST; fires EATS ("track", id: a position arrived, the pin's view
 --   changed, an invite went out or was accepted; "order": the invite setting changed)
 -- Standalone: no
 -- Test: tests/eats/track_test.lua
@@ -189,27 +189,45 @@ local function stageFor(t, map, x, y)
 	return "r"
 end
 
--- one position to the other party, when it is due (EATS.POSITION_EVERY) and changed (or due again: trackRepeat)
-local function sendNow(t)
+local function currentScrollWire()
+	if type(Eats.ScrollState) == "function" then
+		local wire = Eats.ScrollState()
+		return wire
+	end
+	if type(Eats.HasScrollReady) == "function" and Eats.HasScrollReady() == true then return 1 end
+	if type(Eats.HasScrollAfterLanding) == "function" and Eats.HasScrollAfterLanding() == true then return 2 end
+	return 0
+end
+
+-- one position to the other party, when it is due (EATS.POSITION_EVERY) and changed (or due again: trackRepeat);
+-- force=true (Mage scroll/flight state change) bypasses POSITION_EVERY while still respecting POSITIONS_PER_ORDER
+local function sendNow(t, force)
+	local scrollVal = t.role == "mage" and currentScrollWire() or nil
+	if t.role == "mage" and type(Eats.SetMageScroll) == "function" then Eats.SetMageScroll(t.id, scrollVal) end
 	if t.sent >= EATS.POSITIONS_PER_ORDER then return end
 	local now = clock()
-	if t.lastAt and now - t.lastAt < EATS.POSITION_EVERY then return end
+	if not force and t.lastAt and now - t.lastAt < EATS.POSITION_EVERY then return end
 	local map, x, y = myPos()
 	t.noPos = map == nil
 	local tx, ty = map and thousandths(x), map and thousandths(y)
 	local rest = t.role == "buyer" and ((type(Eats.IsResting) == "function" and Eats.IsResting()) and 1 or 0) or nil
-	local key = map and (map .. ":" .. tx .. ":" .. ty .. (rest ~= nil and (":" .. rest) or "")) or "none"
-	if key == t.lastKey and (key == "none" or (t.lastAt and now - t.lastAt < Eats.TUNE.trackRepeat)) then return end
+	local key
+	if map then
+		key = map .. ":" .. tx .. ":" .. ty .. (rest ~= nil and (":" .. rest) or "") .. (scrollVal ~= nil and (":" .. scrollVal) or "")
+	else
+		key = "none" .. (scrollVal ~= nil and (":" .. scrollVal) or "")
+	end
+	if not force and key == t.lastKey and (map == nil or (t.lastAt and now - t.lastAt < Eats.TUNE.trackRepeat)) then return end
 	local sent
 	local cap = t.sent + 1 >= EATS.POSITIONS_PER_ORDER and 1 or nil -- (the last one allowed says so)
 	if t.role == "buyer" then
 		if not map then return end -- (no position: the buyer sends nothing; the Mage finds the buyer by name and zone)
 		sent = Eats.Send(t.other, "w", { id = t.id, map = map, x = tx, y = ty, cap = cap, rest = rest })
 	else
-		sent = Eats.Send(t.other, "m", { id = t.id, stage = stageFor(t, map, x, y), map = map, x = tx, y = ty, cap = cap })
+		sent = Eats.Send(t.other, "m", { id = t.id, stage = stageFor(t, map, x, y), map = map, x = tx, y = ty, cap = cap, scroll = scrollVal })
 	end
 	if sent then
-		t.sent, t.lastAt, t.lastKey = t.sent + 1, now, key
+		t.sent, t.lastAt, t.lastKey, t.lastScroll = t.sent + 1, now, key, scrollVal
 	end
 end
 
@@ -254,7 +272,10 @@ local function start(id)
 	tracks[id] = t
 	local e = early[id]
 	early[id] = nil
-	if e and e.key == t.otherKey then heard(t, e.map, e.x, e.y, e.stage, e.cap) end
+	if e and e.key == t.otherKey then
+		if e.scroll ~= nil and type(Eats.SetMageScroll) == "function" then Eats.SetMageScroll(id, e.scroll) end
+		heard(t, e.map, e.x, e.y, e.stage, e.cap)
+	end
 	sendNow(t)
 end
 
@@ -271,11 +292,12 @@ local function heardM(msg, sender)
 		-- (an m may come just before this client saw the accept: kept, one per order, for the order's own Mage only)
 		local o = Eats.Order(msg.id)
 		if o and o.role == "buyer" and o.state == "waiting" and o.mage == sender.key then
-			early[msg.id] = { key = sender.key, map = msg.map, x = msg.x, y = msg.y, stage = msg.stage, cap = msg.cap }
+			early[msg.id] = { key = sender.key, map = msg.map, x = msg.x, y = msg.y, stage = msg.stage, cap = msg.cap, scroll = msg.scroll }
 		end
 		return
 	end
 	if not (t.role == "buyer" and sender.key == t.otherKey) then return end
+	if msg.scroll ~= nil and type(Eats.SetMageScroll) == "function" then Eats.SetMageScroll(msg.id, msg.scroll) end
 	heard(t, msg.map, msg.x, msg.y, msg.stage, msg.cap)
 end
 Eats.On("w", heardW)
@@ -408,7 +430,8 @@ local function tick()
 		if not (o and o.state == "accepted") then
 			tracks[id] = nil
 		else
-			sendNow(t)
+			local forceSend = t.role == "mage" and currentScrollWire() ~= t.lastScroll
+			sendNow(t, forceSend)
 			local p = t.peer
 			local age = p and (now - p.at) or nil
 			local faded = age ~= nil and age > EATS.PIN_FADE
@@ -461,6 +484,18 @@ W.On("PLAYER_UPDATE_RESTING", function()
 		if t.role == "buyer" then Eats.Safe("track-resting-send", sendNow, t) end
 	end
 end)
+
+local function scrollChangedCheck()
+	if not (Eats.IsOn() and next(tracks)) then return end
+	local scrollVal = currentScrollWire()
+	for _, t in pairs(tracks) do
+		if t.role == "mage" and scrollVal ~= t.lastScroll then
+			Eats.Safe("track-scroll-send", sendNow, t, true)
+		end
+	end
+end
+W.On("PLAYER_CONTROL_GAINED", scrollChangedCheck)
+W.On("PLAYER_CONTROL_LOST", scrollChangedCheck)
 
 W.OnLogin(function() W.Every(1, function() Eats.Safe("track", tick) end) end)
 

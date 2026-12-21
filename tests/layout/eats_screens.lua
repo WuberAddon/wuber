@@ -13,6 +13,7 @@
 --   eats_card_status  an accepted order: the status line and what was ordered, Cancel
 --   eats_card_inn_wait  an accepted order while buyer is not resting: Inn hint shown
 --   eats_card_inn_at    an accepted order while buyer is resting: fast-delivery Inn line shown
+--   eats_card_inn_flight an accepted order while Mage is flying with scroll: wait-at-Inn flight line shown
 --   eats_console      the Mage console: You can make, mixed ranks in bags, fee, advert
 --   eats_offer        the Mage console with a ranked offer: buyer level, conjure hints, Accept / Decline
 --   eats_offer_inn_at   the Mage console with accepted order, buyer resting and in group: Inn + scroll hint
@@ -273,6 +274,9 @@ function X.install(L, W)
 			rows = { { item = "w", stacks = 4 }, { item = "f", stacks = 2 } }, fee = 1500, at = 0 } })
 	scene("eats_card_inn_at", "Wuber Eats card accepted order: buyer resting, fast-delivery Inn confirmation",
 		{ mages = 1, resting = true, order = { id = "demo1", role = "buyer", state = "accepted", mageScroll = true, mageName = MAGES[1].name, mage = MAGES[1].key,
+			rows = { { item = "w", stacks = 4 }, { item = "f", stacks = 2 } }, fee = 1500, at = 0 } })
+	scene("eats_card_inn_flight", "Wuber Eats card accepted order: Mage flying with scroll, wait at an Inn",
+		{ mages = 1, resting = false, order = { id = "demo1", role = "buyer", state = "accepted", mageScroll = "landing", mageName = MAGES[1].name, mage = MAGES[1].key,
 			rows = { { item = "w", stacks = 4 }, { item = "f", stacks = 2 } }, fee = 1500, at = 0 } })
 	scene("eats_console", "Wuber Eats Mage console: You can make and mixed ranks in bags",
 		{ mages = 0, console = true })

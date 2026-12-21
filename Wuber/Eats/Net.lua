@@ -26,14 +26,14 @@
 --   O~<proto>~<sub>~e1~<fields>                                                                          (< 80 bytes)
 --   o order    id, zone map id, rows ("5350x2,1113x1": item id or w/f when no id is known, x stacks; 6 stacks at most),
 --              level (optional, 1-99), rest (optional, 1 resting / 0 not resting / omitted unknown)
---   a accept   id, scroll (optional, 1 Mage has Scroll of Liminal Passage ready / 0 not ready / omitted old client)
+--   a accept   id, scroll (optional, 1 Mage has Scroll of Liminal Passage ready / 2 flying and ready after landing / 0 not ready / omitted old client)
 --   d decline  id, why (b busy, n no answer, f full, s out of stock, d declined)
 --   x cancel   id, why (c cancelled, o Eats switched off, t timed out, r cannot reach, h handed over)
 --   w buyer's position     id, map id, x, y (thousandths, 0-1000), cap (1 on the last one the per-order limit allows,
 --                          else left off: the other side keeps that position without the "stopped arriving" line),
 --                          rest (optional, 1 resting / 0 not resting / omitted unknown)
 --   m Mage's stage + position  id, stage (a accepted, r on the road, n near, h here), map id, x, y (all three empty: none),
---                          cap (as on w)
+--                          cap (as on w), scroll (optional, as on a)
 --   t rating   id, stars 1-5, tag id (0-99, empty: none)
 --   g the buyer's "I got it"   id
 -- An unknown sub-letter, a protocol other than e1 or a malformed field: dropped silently. Extra fields at the end are
@@ -76,7 +76,7 @@ local SUBS = {
 	d = { "id", "why" },
 	x = { "id", "why" },
 	w = { "id", "map", "x", "y", "cap", "rest" },
-	m = { "id", "stage", "map", "x", "y", "cap" },
+	m = { "id", "stage", "map", "x", "y", "cap", "scroll" },
 	t = { "id", "stars", "tag" },
 	g = { "id" },
 }
@@ -141,7 +141,7 @@ local READ = {
 	cap = function(v) if v == "" then return nil, true end if v == "1" then return 1, true end return nil, false end,
 	level = function(v) if v == "" then return nil, true end local n = int(v, 1, 99) return n, n ~= nil end,
 	rest = function(v) if v == "" then return nil, true end if v == "1" then return 1, true end if v == "0" then return 0, true end return nil, false end,
-	scroll = function(v) if v == "" then return nil, true end if v == "1" then return 1, true end if v == "0" then return 0, true end return nil, false end,
+	scroll = function(v) if v == "" then return nil, true end if v == "1" then return 1, true end if v == "2" then return 2, true end if v == "0" then return 0, true end return nil, false end,
 }
 READ.y = READ.x
 

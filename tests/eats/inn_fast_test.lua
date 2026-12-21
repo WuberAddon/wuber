@@ -19,6 +19,7 @@ local INN_KEYS = {
 	"Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast.",
 	"Ask to meet at an Inn",
 	"To get your order faster, wait at an Inn or in a city and I'll come to you.",
+	"Your Mage is on a flight and can come to you by scroll when they land. Wait at an Inn to be ready.",
 }
 
 local function setupPair(opts)
@@ -411,6 +412,7 @@ test("eats inn fast: Rule 5 zero portal wording and buyer lines registered in BU
 	for _, k in ipairs(b.W.Eats.BUYER_WORDS or {}) do set[k] = true end
 	ok(set[INN_KEYS[1]], "wait line in BUYER_WORDS")
 	ok(set[INN_KEYS[2]], "at-Inn line in BUYER_WORDS")
+	ok(set[INN_KEYS[8]], "flight line in BUYER_WORDS")
 	for _, loc in ipairs({ "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
 		local f = assert(io.open(H.root .. "/Wuber/Locales/" .. loc .. ".lua", "r"))
 		local text = f:read("*a")
@@ -443,17 +445,39 @@ test("eats inn fast: accept wire scroll field, HasScrollReady fail-closed API ch
 	-- Encode / decode round-trips and trailing optional trim
 	eq(Eats.Encode("a", { id = "AbCdEf" }), "O~1~a~e1~AbCdEf", "empty scroll trimmed")
 	eq(Eats.Encode("a", { id = "AbCdEf", scroll = 1 }), "O~1~a~e1~AbCdEf~1", "scroll=1 encoded")
+	eq(Eats.Encode("a", { id = "AbCdEf", scroll = 2 }), "O~1~a~e1~AbCdEf~2", "scroll=2 encoded")
 	eq(Eats.Encode("a", { id = "AbCdEf", scroll = 0 }), "O~1~a~e1~AbCdEf~0", "scroll=0 encoded")
 	local _, _, fNil = b.W.Decode("O~1~a~e1~AbCdEf")
 	eq((Eats.Decode(fNil) or {}).scroll, nil, "legacy a without scroll decodes nil")
 	local _, _, f1 = b.W.Decode("O~1~a~e1~AbCdEf~1")
 	eq((Eats.Decode(f1) or {}).scroll, 1, "scroll=1 decodes 1")
+	local _, _, f2 = b.W.Decode("O~1~a~e1~AbCdEf~2")
+	eq((Eats.Decode(f2) or {}).scroll, 2, "scroll=2 decodes 2")
 	local _, _, f0 = b.W.Decode("O~1~a~e1~AbCdEf~0")
 	eq((Eats.Decode(f0) or {}).scroll, 0, "scroll=0 decodes 0")
-	for _, bad in ipairs({ "2", "-1", "yes", "true", "01" }) do
+	for _, bad in ipairs({ "3", "-1", "yes", "true", "01" }) do
 		local _, _, fb = b.W.Decode("O~1~a~e1~AbCdEf~" .. bad)
 		eq(Eats.Decode(fb), nil, "bad scroll rejected: " .. bad)
+		local _, _, fm = b.W.Decode("O~1~m~e1~AbCdEf~r~1454~500~400~1~" .. bad)
+		eq(Eats.Decode(fm), nil, "bad m scroll rejected: " .. bad)
 	end
+	-- m optional scroll field (with and without cap, with and without pos, worst-case length)
+	eq(Eats.SUBS.m[#Eats.SUBS.m], "scroll", "SUBS.m ends with scroll")
+	local mNoCap = Eats.Encode("m", { id = "AbCdEf", stage = "r", map = 1454, x = 500, y = 400, scroll = 2 })
+	eq(mNoCap, "O~1~m~e1~AbCdEf~r~1454~500~400~~2", "m without cap keeps empty cap before scroll=2")
+	local _, _, mfNoCap = b.W.Decode(mNoCap or "")
+	local mdec = Eats.Decode(mfNoCap)
+	eq(mdec and mdec.cap, nil, "m cap stays nil before scroll=2")
+	eq(mdec and mdec.scroll, 2, "m scroll=2 decoded")
+	local mNoPos = Eats.Encode("m", { id = "AbCdEf", stage = "a", scroll = 2 })
+	local _, _, mfNoPos = b.W.Decode(mNoPos or "")
+	local mdecNoPos = Eats.Decode(mfNoPos)
+	eq(mdecNoPos and mdecNoPos.map, nil, "m without pos keeps map nil")
+	eq(mdecNoPos and mdecNoPos.scroll, 2, "m without pos keeps scroll=2")
+	local mMax = Eats.Encode("m", { id = "AbCdEf", stage = "h", map = 99999, x = 1000, y = 1000, cap = 1, scroll = 2 })
+	ok(type(mMax) == "string" and #mMax < Eats.EATS.MAX_BYTES, "worst-case m with cap=1, scroll=2 < 80: " .. tostring(mMax and #mMax))
+	local mTrim = Eats.Encode("m", { id = "AbCdEf", stage = "r", map = 1454, x = 500, y = 400 })
+	eq(mTrim, "O~1~m~e1~AbCdEf~r~1454~500~400", "trailing empty cap and scroll trimmed on m")
 
 	-- Save originals for strict API checks (false shadows harness __index proxy)
 	local origCI = m.env.C_Item
@@ -669,8 +693,9 @@ test("eats inn fast: scroll gating for ready, missing, and cooldown+refresh", fu
 	eq(redraws, 0, "case 3 BAG_UPDATE_COOLDOWN with the scroll unchanged does not redraw the console")
 	m:setBag(213548, 0) -- fires BAG_UPDATE_DELAYED
 	ok(not hasWord(con, mScroll), "case 3 BAG_UPDATE_DELAYED hides scroll line when scroll removed")
-	-- Buyer card still reflects mageScroll=false from accept
-	ok(not hasWord(card, bWait) and not hasWord(card, bAt), "case 3 buyer stays hidden after Mage cooldown changes")
+	-- Buyer card updated to mageScroll=true when cooldown expired during advance(61) and tick sent m with scroll=1
+	eq((b.W.Eats.Order(id3) or {}).mageScroll, true, "case 3 buyer mageScroll updated via m after cooldown expired")
+	ok(hasWord(card, bWait), "case 3 buyer shows wait hint after Mage scroll came off cooldown")
 	resetOrder(id3)
 	T.clean(w)
 end)
@@ -734,5 +759,266 @@ test("eats inn fast: legacy accept without scroll field and unreliable cooldown 
 	ok(hasWord(con, mNot) and not H.visible(slot5.askInn), "case 5 mage hides Ask button")
 	origCI.GetItemCooldown = origCICd
 	m.env.C_Container, m.env.C_Item, m.env.GetItemCooldown = origCC, origCI, origGCd
+	T.clean(w)
+end)
+
+test("eats inn fast: flight path scroll helpers, taxi fail-closed checks, and landing window", function()
+	local w, m = setupPair()
+	local Eats = m.W.Eats
+	eq(Eats.TUNE.scrollLandingWindow, 120, "scrollLandingWindow defaults to 120")
+
+	local origTaxi = m.env.UnitOnTaxi
+	local origCC, origCI, origGCd, origTime = m.env.C_Container, m.env.C_Item, m.env.GetItemCooldown, m.env.GetTime
+	local function restore()
+		m.env.UnitOnTaxi = origTaxi
+		m.env.C_Container, m.env.C_Item, m.env.GetItemCooldown, m.env.GetTime = origCC, origCI, origGCd, origTime
+		m.player.itemCooldowns = {}
+	end
+
+	m:setBag(213548, 1)
+	local now = m.env.GetTime()
+
+	-- UnitOnTaxi missing or returning nil -> treated as not flying (HasScrollReady true, HasScrollAfterLanding false)
+	m.env.UnitOnTaxi = false
+	eq(Eats.HasScrollReady(), true, "missing UnitOnTaxi: ready true")
+	eq(Eats.HasScrollAfterLanding(), false, "missing UnitOnTaxi: landing false")
+	m.env.UnitOnTaxi = function() return nil end
+	eq(Eats.HasScrollReady(), true, "nil UnitOnTaxi: ready true")
+	eq(Eats.HasScrollAfterLanding(), false, "nil UnitOnTaxi: landing false")
+
+	-- UnitOnTaxi error / secret / non-boolean -> both fail closed false (ScrollState 0, false)
+	m.env.UnitOnTaxi = function() error("taxi boom") end
+	eq(Eats.HasScrollReady(), false, "erroring UnitOnTaxi: ready false")
+	eq(Eats.HasScrollAfterLanding(), false, "erroring UnitOnTaxi: landing false")
+	local sw, ss = Eats.ScrollState()
+	eq(sw, 0, "erroring UnitOnTaxi: wire 0")
+	eq(ss, false, "erroring UnitOnTaxi: state false")
+
+	m.env.UnitOnTaxi = function() return H.SECRET end
+	eq(Eats.HasScrollReady(), false, "secret UnitOnTaxi: ready false")
+	eq(Eats.HasScrollAfterLanding(), false, "secret UnitOnTaxi: landing false")
+
+	m.env.UnitOnTaxi = function() return "yes" end
+	eq(Eats.HasScrollReady(), false, "non-boolean UnitOnTaxi: ready false")
+	eq(Eats.HasScrollAfterLanding(), false, "non-boolean UnitOnTaxi: landing false")
+
+	-- (a) Flying with scroll off cooldown -> ready false, afterLanding true, ScrollState 2/"landing"
+	m.env.UnitOnTaxi = function(u) return u == "player" end
+	eq(Eats.HasScrollReady(), false, "flying + off cooldown: ready false")
+	eq(Eats.HasScrollAfterLanding(), true, "flying + off cooldown: landing true")
+	sw, ss = Eats.ScrollState()
+	eq(sw, 2, "flying + off cooldown: wire 2")
+	eq(ss, "landing", "flying + off cooldown: state landing")
+
+	-- (a) Flying with GCD (<= 1.5s), expired cooldown, and exact 120s remaining -> landing true
+	m.player.itemCooldowns = { [213548] = { start = now, duration = 1.5, enable = 1 } }
+	eq(Eats.HasScrollAfterLanding(), true, "flying + GCD <= 1.5s: landing true")
+	m.player.itemCooldowns = { [213548] = { start = now - 200, duration = 150, enable = 1 } }
+	eq(Eats.HasScrollAfterLanding(), true, "flying + expired cd: landing true")
+	m.player.itemCooldowns = { [213548] = { start = now, duration = 120, enable = 1 } }
+	eq(Eats.HasScrollAfterLanding(), true, "flying + exact 120s cd: landing true")
+
+	-- (c) Flying with long cooldown (> 120s) -> both false
+	m.player.itemCooldowns = { [213548] = { start = now, duration = 121, enable = 1 } }
+	eq(Eats.HasScrollReady(), false, "flying + 121s cd: ready false")
+	eq(Eats.HasScrollAfterLanding(), false, "flying + 121s cd: landing false")
+	sw, ss = Eats.ScrollState()
+	eq(sw, 0, "flying + 121s cd: wire 0")
+	eq(ss, false, "flying + 121s cd: state false")
+
+	-- Flying with enable == 0 / false / secret / throwing GetTime -> fail closed false
+	m.player.itemCooldowns = nil
+	m.env.C_Container = false
+	m.env.C_Item = { GetItemCount = function() return 1 end, GetItemCooldown = false }
+	m.env.GetItemCooldown = function() return 0, 0, 0 end
+	eq(Eats.HasScrollAfterLanding(), false, "flying + enable 0: landing false")
+	m.env.GetItemCooldown = function() return 0, 0, false end
+	eq(Eats.HasScrollAfterLanding(), false, "flying + enable false: landing false")
+	m.env.GetItemCooldown = function() return 0, 0, H.SECRET end
+	eq(Eats.HasScrollAfterLanding(), false, "flying + secret enable: landing false")
+	m.env.GetItemCooldown = function() return 0, 0, 1 end
+	m.env.GetTime = function() error("time boom") end
+	eq(Eats.HasScrollAfterLanding(), false, "flying + erroring GetTime: landing false")
+	m.env.GetTime = function() return H.SECRET end
+	eq(Eats.HasScrollAfterLanding(), false, "flying + secret GetTime: landing false")
+	restore()
+
+	-- (b) Flying without scroll -> both false
+	m.env.UnitOnTaxi = function(u) return u == "player" end
+	m:setBag(213548, 0)
+	eq(Eats.HasScrollReady(), false, "flying + 0 scrolls: ready false")
+	eq(Eats.HasScrollAfterLanding(), false, "flying + 0 scrolls: landing false")
+	restore()
+	T.clean(w)
+end)
+
+test("eats inn fast: flight scenarios (a)-(e), landing m push, fallback tick, cap, and old client", function()
+	if not T.HAVE_UI then return end
+	local w, m, b = setupPair()
+	local bL, mL = b.W.L, m.W.L
+	local bWait = bL["Faster delivery: wait at an Inn or in a city."]
+	local bAt = bL["You're at an Inn: your Mage can reach you fast."]
+	local bFlight = bL["Your Mage is on a flight and can come to you by scroll when they land. Wait at an Inn to be ready."]
+	local mScroll = mL["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."]
+	local mAsk = mL["Ask to meet at an Inn"]
+	ok(not bFlight:find("%d"), "flight line has no countdown or landing time digits")
+
+	local card = E.card(b, 320)
+	local con = E.console(m, 340)
+	con:ClearAllPoints()
+	con:SetPoint("TOPLEFT", m.env.UIParent, "TOPLEFT", 10, -10)
+
+	local flying = false
+	m.env.UnitOnTaxi = function(u) return u == "player" and flying end
+
+	local function resetOrder(id)
+		if id then
+			m.W.Eats.MarkDelivered(id, "trade")
+			b.W.Eats.MarkDelivered(id, "trade")
+			w:advance(1)
+		end
+		w:leave(b.player.name)
+		w:advance(0.5)
+	end
+
+	-- (a) Flying with scroll off cooldown: accepts with scroll=2, buyer shows flight line, Mage hides scroll line & Ask
+	flying = true
+	m:setBag(213548, 1)
+	b.env.IsResting = function() return false end
+	local idA = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
+	w:advance(1)
+	eq(m.W.Eats.AcceptOrder(idA), true, "(a) accept while flying")
+	w:advance(1)
+	local aA = E.sent(w, MAGE, "a")
+	eq(aA[#aA][6], "2", "(a) sends a with scroll=2")
+	local mA = E.sent(w, MAGE, "m")
+	eq(mA[#mA][11], "2", "(a) initial m carries scroll=2")
+	eq((m.W.Eats.Order(idA) or {}).mageScroll, "landing", "(a) Mage mageScroll=landing")
+	eq((b.W.Eats.Order(idA) or {}).mageScroll, "landing", "(a) buyer mageScroll=landing")
+	ok(hasWord(card, bFlight), "(a) buyer shows flight line")
+	ok(not hasWord(card, bWait) and not hasWord(card, bAt), "(a) buyer hides ready Inn lines")
+	local slotA = con.offer.wuberOffers[1]
+	ok(not H.visible(slotA.askInn), "(a) Mage hides Ask while flying")
+	m.W.Eats.SetBuyerResting(idA, true)
+	w:group({ m.player.name, b.player.name })
+	m:fire("GROUP_ROSTER_UPDATE")
+	ok(not hasWord(con, mScroll), "(a) Mage hides scroll line while flying")
+
+	-- SetMageScroll fires EATS "order" only on change and ignores bad/ended values
+	local orderEv = 0
+	b.W.Listen("EATS", function(ev) if ev == "order" then orderEv = orderEv + 1 end end)
+	eq(b.W.Eats.SetMageScroll(idA, "landing"), false, "SetMageScroll no-op on same landing")
+	eq(b.W.Eats.SetMageScroll(idA, 2), false, "SetMageScroll(2) no-op on same landing")
+	eq(b.W.Eats.SetMageScroll(idA, 99), false, "SetMageScroll ignores invalid value")
+	eq(orderEv, 0, "no EATS order event on no-op/invalid")
+
+	-- (e) Legacy m without scroll field preserves existing mageScroll ("landing")
+	w:inject(MAGE, "O~1~m~e1~" .. idA .. "~r~1454~500~500", "WHISPER", b)
+	w:advance(0.5)
+	eq((b.W.Eats.Order(idA) or {}).mageScroll, "landing", "(e) legacy m without scroll preserves mageScroll")
+
+	-- (d) Landing within POSITION_EVERY (PLAYER_CONTROL_GAINED) bypasses 15s throttle and pushes m with scroll=1
+	local mCountBefore = #E.sent(w, MAGE, "m")
+	w:advance(3)
+	flying = false
+	m:fire("PLAYER_CONTROL_GAINED")
+	w:advance(0.5)
+	local mAfterLand = E.sent(w, MAGE, "m")
+	eq(#mAfterLand, mCountBefore + 1, "(d) PLAYER_CONTROL_GAINED sends m immediately inside POSITION_EVERY")
+	eq(mAfterLand[#mAfterLand][11], "1", "(d) landing m carries scroll=1")
+	eq((m.W.Eats.Order(idA) or {}).mageScroll, true, "(d) Mage mageScroll updated to true")
+	eq((b.W.Eats.Order(idA) or {}).mageScroll, true, "(d) buyer mageScroll updated to true")
+	ok(orderEv >= 1, "(d) buyer EATS order fired on scroll change")
+	ok(hasWord(card, bWait), "(d) buyer card switched from flight line to wait hint")
+	ok(not hasWord(card, bFlight), "(d) flight line hidden after landing")
+	ok(hasWord(con, mScroll), "(d) Mage console shows scroll line after landing")
+
+	-- PLAYER_CONTROL_GAINED with scroll unchanged does not redraw console (lastScrollReady guard)
+	local redraws, realRefresh = 0, m.W.Eats.RefreshConsole
+	m.W.Eats.RefreshConsole = function(...) redraws = redraws + 1 return realRefresh(...) end
+	m:fire("PLAYER_CONTROL_GAINED")
+	m.W.Eats.RefreshConsole = realRefresh
+	eq(redraws, 0, "(d) PLAYER_CONTROL_GAINED with scroll unchanged does not redraw console")
+
+	-- Taking off again (PLAYER_CONTROL_LOST) switches back to landing inside POSITION_EVERY and hides scroll/Ask
+	mCountBefore = #E.sent(w, MAGE, "m")
+	w:advance(2)
+	flying = true
+	m:fire("PLAYER_CONTROL_LOST")
+	w:advance(0.5)
+	local mTakeoff = E.sent(w, MAGE, "m")
+	eq(#mTakeoff, mCountBefore + 1, "(d) PLAYER_CONTROL_LOST sends m immediately")
+	eq(mTakeoff[#mTakeoff][11], "2", "(d) takeoff m carries scroll=2")
+	eq((b.W.Eats.Order(idA) or {}).mageScroll, "landing", "(d) buyer switched back to landing")
+	ok(hasWord(card, bFlight), "(d) buyer shows flight line after takeoff")
+	ok(not hasWord(con, mScroll), "(d) Mage hides scroll line after takeoff")
+
+	-- Fallback when PLAYER_CONTROL_GAINED is missed: tick() detects flight end and sends m with scroll=1
+	mCountBefore = #E.sent(w, MAGE, "m")
+	flying = false
+	w:advance(1.5)
+	local mFallback = E.sent(w, MAGE, "m")
+	eq(#mFallback, mCountBefore + 1, "(d) tick fallback sends m when PLAYER_CONTROL_GAINED missed")
+	eq(mFallback[#mFallback][11], "1", "(d) tick fallback m carries scroll=1")
+	eq((b.W.Eats.Order(idA) or {}).mageScroll, true, "(d) buyer updated to true by tick fallback")
+	ok(hasWord(card, bWait), "(d) buyer shows wait hint after tick fallback")
+
+	-- (d) Respects POSITIONS_PER_ORDER cap (40) even when PLAYER_CONTROL_GAINED fires with force=true
+	local y = 0.5
+	while #E.sent(w, MAGE, "m") < m.W.Eats.EATS.POSITIONS_PER_ORDER do
+		y = y + 0.002
+		w:move(MAGE, { mapID = 1454, x = 0.5, y = y, zone = "Orgrimmar", sub = "" })
+		w:advance(m.W.Eats.EATS.POSITION_EVERY + 1)
+	end
+	eq(#E.sent(w, MAGE, "m"), m.W.Eats.EATS.POSITIONS_PER_ORDER, "reached POSITIONS_PER_ORDER cap")
+	flying = true
+	m:fire("PLAYER_CONTROL_LOST")
+	w:advance(1)
+	eq(#E.sent(w, MAGE, "m"), m.W.Eats.EATS.POSITIONS_PER_ORDER, "(d) force send still respects POSITIONS_PER_ORDER cap")
+	resetOrder(idA)
+	eq(b.W.Eats.SetMageScroll(idA, 1), false, "SetMageScroll returns false on ended order")
+
+	-- (b) Flying without scroll -> sends scroll=0, buyer hides innTip, Mage hides scroll & Ask
+	flying = true
+	m:setBag(213548, 0)
+	b.env.IsResting = function() return false end
+	local idB = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
+	w:advance(1)
+	eq(m.W.Eats.AcceptOrder(idB), true, "(b) accept flying without scroll")
+	w:advance(1)
+	local aB = E.sent(w, MAGE, "a")
+	eq(aB[#aB][6], "0", "(b) sends scroll=0")
+	eq((b.W.Eats.Order(idB) or {}).mageScroll, false, "(b) buyer mageScroll=false")
+	ok(not hasWord(card, bFlight) and not hasWord(card, bWait) and not hasWord(card, bAt), "(b) buyer hides innTip")
+	ok(not H.visible(con.offer.wuberOffers[1].askInn), "(b) Mage hides Ask")
+	resetOrder(idB)
+
+	-- (c) Flying on long cooldown (> 120s) -> sends scroll=0, buyer hides innTip
+	flying = true
+	m:setBag(213548, 1)
+	m.player.itemCooldowns = { [213548] = { start = m.env.GetTime(), duration = 300, enable = 1 } }
+	local idC = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
+	w:advance(1)
+	eq(m.W.Eats.AcceptOrder(idC), true, "(c) accept flying on long cd")
+	w:advance(1)
+	local aC = E.sent(w, MAGE, "a")
+	eq(aC[#aC][6], "0", "(c) sends scroll=0 on long cd")
+	eq((b.W.Eats.Order(idC) or {}).mageScroll, false, "(c) buyer mageScroll=false on long cd")
+	ok(not hasWord(card, bFlight) and not hasWord(card, bWait) and not hasWord(card, bAt), "(c) buyer hides innTip on long cd")
+	resetOrder(idC)
+
+	-- (d) Early m with scroll=2 arriving before a carries scroll to buyer on accept
+	m.player.itemCooldowns = {}
+	flying = false
+	local idEarly = b.W.Eats.PlaceOrder(b.W.Key(MAGE), { { item = "w", stacks = 1 } })
+	w:advance(1)
+	w:inject(MAGE, "O~1~m~e1~" .. idEarly .. "~r~1454~500~500~~2", "WHISPER", b)
+	w:advance(0.2)
+	-- Inject legacy a without scroll; heardA sets false, then start() applies early.scroll=2
+	w:inject(MAGE, "O~1~a~e1~" .. idEarly, "WHISPER", b)
+	w:advance(0.5)
+	eq((b.W.Eats.Order(idEarly) or {}).mageScroll, "landing", "early m scroll=2 applied when order starts")
+	ok(hasWord(card, bFlight), "buyer shows flight line from early m scroll=2")
+	resetOrder(idEarly)
 	T.clean(w)
 end)
