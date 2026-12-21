@@ -48,19 +48,25 @@ W.DriverList = DL
 
 local LINKS = { "www", "http", "%.com", "%.net", "%.org", "%.gg", "%.io", "discord" }
 
+local function hasLink(text)
+	local low = text:lower()
+	for _, p in ipairs(LINKS) do
+		if low:find(p) then return true end
+	end
+	return false
+end
+
 -- The cleaned note and nil, or nil and why it was refused ("empty" is nil, nil: no note). why: "codes" (a colour
 -- code, link or texture), "link", or the reason W.SentenceSpam gives.
 function DL.CleanNote(text)
 	local raw = W.Plain(text)
 	if type(raw) ~= "string" then return nil, nil end
 	if raw:find("|", 1, true) then return nil, "codes" end
-	local low = raw:lower()
-	for _, p in ipairs(LINKS) do
-		if low:find(p) then return nil, "link" end
-	end
+	if hasLink(raw) then return nil, "link" end
+	local s = raw:gsub("[^%w '%-,%.!%?:%(%)]", "")
+	if hasLink(s) then return nil, "link" end
 	local why = W.SentenceSpam and W.SentenceSpam(raw, true)
 	if why then return nil, why end
-	local s = raw:gsub("[^%w '%-,%.!%?:%(%)]", "")
 	s = W.Clean(s, DL.NOTE_MAX)
 	if s == "" then return nil, nil end
 	-- cutting may leave digits that read as gold-selling only in the cut text: check the result too

@@ -374,8 +374,11 @@ function D.HelperShiftEnded()
 	if IsWarlock() or RaidMode() or D.Role() ~= "helper" then return nil end
 	local row
 	if type(D.CutRows) == "function" then
-		for _, x in ipairs((D.CutRows())) do
-			if x.key == W.myKey then row = x break end
+		local rows = D.CutRows()
+		if type(rows) == "table" then
+			for _, x in ipairs(rows) do
+				if type(x) == "table" and x.key == W.myKey then row = x break end
+			end
 		end
 	end
 	local clicks = row and math.max(0, math.floor(N(row.clicks) or 0)) or 0

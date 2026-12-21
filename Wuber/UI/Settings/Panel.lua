@@ -92,10 +92,10 @@ Mod.sectionMove = sectionMove
 Mod.optionsFrame = PagesMod.optionsFrame
 
 local function build(win)
-	st.controls = {}
-	st.fields, st.sliders = {}, {}
+	st.controls, st.fields, st.sliders, st.chain, st.frameTop = {}, {}, {}, {}, {}
 	st.creditsHead, st.creditsCount, st.creditsBox, st.credits = nil, nil, nil, nil
-	st.chain, st.frameTop = {}, {}
+	st.creditsW, st.creditsRs, st.creditsP, st.creditsDn, st.creditsRn = nil, nil, nil, nil, nil
+	st.hiddenShown, st.lastHidden, st.lastOpenMap, st.lastBadge, st.lastReduce = nil, nil, nil, nil, nil
 	local p = CreateFrame("Frame", nil, pagesOf(win))
 	-- (design 2, C) from the top of the screen down to the tab bar (as high as before): the back chevron and the
 	-- title are in the header zone, left of the window's x
