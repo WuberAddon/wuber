@@ -661,6 +661,12 @@ test("eats inn fast: scroll gating for ready, missing, and cooldown+refresh", fu
 	m.player.itemCooldowns[213548] = nil
 	m:fire("BAG_UPDATE_COOLDOWN")
 	ok(hasWord(con, mScroll), "case 3 scroll line returns when cooldown clears")
+	-- Every global cooldown fires BAG_UPDATE_COOLDOWN: with no change to the scroll, the console is not redrawn
+	local redraws, realRefresh = 0, m.W.Eats.RefreshConsole
+	m.W.Eats.RefreshConsole = function(...) redraws = redraws + 1 return realRefresh(...) end
+	for _ = 1, 5 do m:fire("BAG_UPDATE_COOLDOWN") end
+	m.W.Eats.RefreshConsole = realRefresh
+	eq(redraws, 0, "case 3 BAG_UPDATE_COOLDOWN with the scroll unchanged does not redraw the console")
 	m:setBag(213548, 0) -- fires BAG_UPDATE_DELAYED
 	ok(not hasWord(con, mScroll), "case 3 BAG_UPDATE_DELAYED hides scroll line when scroll removed")
 	-- Buyer card still reflects mageScroll=false from accept

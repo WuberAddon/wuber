@@ -8,7 +8,7 @@
 --   Mage / Cancel (the Mage's only). Fit rule from the start: every label is a T.Para line (wraps, the card grows) or a
 --   full-width T.Pill (T.Box bound); no typed width on a translated label. Every button refuses in combat.
 -- API: Eats.ShopDraw, Eats.DrawOffers, Eats.SHOP_WORDS
--- Internals: WORDS, NOTE, MAX_ROWS, made, offerHolders, cancelNotice, openAskInnChat, refreshOffersScroll, buildShop, para, pill, stepper, rankRow, put, listed, has, canMake,
+-- Internals: WORDS, NOTE, MAX_ROWS, made, offerHolders, cancelNotice, openAskInnChat, lastScrollReady, refreshOffersScroll, buildShop, para, pill, stepper, rankRow, put, listed, has, canMake,
 --   offers, kindChoices, pickedIndex, drawKind, drawMore, marks, mark, rowLabel, drawList, drawSheet, drawStatus, buildOffer, drawOffer
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage, Eats.Order, UI.Eats.Card, UI.Eats.Console
 -- Later: (none)
@@ -776,10 +776,14 @@ W.On("GROUP_ROSTER_UPDATE", function()
 		Eats.Safe("offers-roster", Eats.RefreshConsole)
 	end
 end)
+-- BAG_UPDATE_COOLDOWN fires on every global cooldown, so redraw only when the scroll's ready state really changed.
+local lastScrollReady = nil
 local function refreshOffersScroll()
-	if Eats.IsOn() and #offerHolders > 0 and type(Eats.RefreshConsole) == "function" then
-		Eats.Safe("offers-scroll", Eats.RefreshConsole)
-	end
+	if not (Eats.IsOn() and #offerHolders > 0 and type(Eats.RefreshConsole) == "function") then return end
+	local ready = type(Eats.HasScrollReady) == "function" and Eats.HasScrollReady() == true or false
+	if ready == lastScrollReady then return end
+	lastScrollReady = ready
+	Eats.Safe("offers-scroll", Eats.RefreshConsole)
 end
 W.On("BAG_UPDATE_DELAYED", refreshOffersScroll)
 W.On("BAG_UPDATE_COOLDOWN", refreshOffersScroll)
