@@ -5661,6 +5661,163 @@ screen({ id = "console_choose_elsewhere", side = "driver", unfold = true,
 	end })
 
 ---------------------------------------------------------------------------
+-- tests/layout/many_drivers_screens.lua: Many Drivers (Design 2)
+---------------------------------------------------------------------------
+
+do
+	local function mdDrivers(n, now)
+		local map = {}
+		local orgCount = math.max(1, n - 4)
+		for i = 1, orgCount do
+			local key = string.format("org%02d", i)
+			local isWH = (i == 1)
+			map[key] = {
+				name = string.format("Orgdrv%02d", i),
+				key = key,
+				dest = "Orgrimmar",
+				price = isWH and 100000 or (5000 + (i % 10) * 500),
+				wuberHour = isWH,
+				state = "open",
+				team = 3,
+				service = "Orgrimmar Express",
+				heard = now,
+				avgSummon = 35 + (i % 20),
+				queue = 0,
+				seats = 4,
+			}
+		end
+		local others = { "Undercity", "Thunder Bluff", "Ratchet", "Booty Bay" }
+		for j = 1, math.min(4, n - orgCount) do
+			local key = string.format("oth%02d", j)
+			map[key] = {
+				name = string.format("Othdrv%02d", j),
+				key = key,
+				dest = others[j],
+				price = 7000 + j * 500,
+				state = "open",
+				team = 3,
+				service = others[j] .. " Ride",
+				heard = now,
+				avgSummon = 50 + j * 5,
+				queue = 0,
+				seats = 4,
+			}
+		end
+		return map
+	end
+
+	local function mdNeed()
+		return gate("Many Drivers (W.DriverList.PlaceGroups)", function(W)
+			return type(W.DriverList) == "table" and type(W.DriverList.PlaceGroups) == "function" and haveTour("home")
+		end)
+	end
+
+	for _, sp in ipairs({
+		{ id = "many_drivers_1", count = 1, title = "Rider home: 1 driver online (flat list)" },
+		{ id = "many_drivers_5", count = 5, title = "Rider home: 5 drivers online (flat list)" },
+		{ id = "many_drivers_40", count = 40, title = "Rider home: 40 drivers online (place summary rows, WUBER HOUR)" },
+		{ id = "many_drivers_80", count = 80, title = "Rider home: 80 drivers online (place summary rows, WUBER HOUR)" },
+	}) do
+		screen({ id = sp.id, side = "rider", unfold = true,
+			title = sp.title,
+			need = mdNeed(),
+			run = function(w)
+				local r = runOf("home")(w)
+				if r ~= true then return r end
+				shotStub(w, "MANY_DRIVERS_ON", true)
+				shotStub(w.db, "flightMapCard", false)
+				shotStub(w.db, "stowOff", true)
+				local now = (type(GetTime) == "function" and GetTime()) or 0
+				if shotStub(w, "drivers", mdDrivers(sp.count, now)) == false then
+					return "no shot stub (L.PhotoKit)"
+				end
+				w.UI.Show("home")
+				if w.UI.SetSearch then w.UI.SetSearch("") end
+				refreshUI(w)
+				return true
+			end })
+	end
+
+	screen({ id = "many_drivers_40_book", side = "rider", unfold = true,
+		title = "Rider home: 40 Orgrimmar + 4 Undercity drivers, place summary (<= 1 scroll), open Orgrimmar and book into Confirm",
+		need = mdNeed(),
+		run = function(w)
+			local r = runOf("home")(w)
+			if r ~= true then return r end
+			shotStub(w, "MANY_DRIVERS_ON", true)
+			shotStub(w.db, "flightMapCard", false)
+			shotStub(w.db, "stowOff", true)
+			local now = (type(GetTime) == "function" and GetTime()) or 0
+			local map = {}
+			for i = 1, 40 do
+				local key = string.format("org%02d", i)
+				map[key] = {
+					name = string.format("Orgdrv%02d", i),
+					key = key,
+					dest = "Orgrimmar",
+					price = (i == 1) and 100000 or (5000 + (i % 10) * 500),
+					wuberHour = (i == 1),
+					state = "open",
+					team = 3,
+					service = "Orgrimmar Express",
+					heard = now,
+					avgSummon = 35 + (i % 20),
+					queue = 0,
+					seats = 4,
+				}
+			end
+			for j = 1, 4 do
+				local key = string.format("uc%02d", j)
+				map[key] = {
+					name = string.format("Ucdrv%02d", j),
+					key = key,
+					dest = "Undercity",
+					price = 7000 + j * 500,
+					state = "open",
+					team = 3,
+					service = "Undercity Ride",
+					heard = now,
+					avgSummon = 50 + j * 5,
+					queue = 0,
+					seats = 4,
+				}
+			end
+			if shotStub(w, "drivers", map) == false then
+				return "no shot stub (L.PhotoKit)"
+			end
+			w.UI.Show("home")
+			if w.UI.SetSearch then w.UI.SetSearch("") end
+			refreshUI(w)
+			local okk, Kit = pcall(w.Mod, "UI.Kit")
+			local kui = okk and Kit and Kit.ui
+			if not (kui and kui.placePool and kui.placePool[1] and kui.placePool[1]:IsShown()) then
+				return "place summary rows did not render"
+			end
+			local sm = kui.scrollMax or 0
+			if sm > 64 then return "place summary scrollMax too high: " .. tostring(sm) end
+			local pfn = kui.placePool[1]:GetScript("OnClick")
+			if type(pfn) == "function" then pfn(kui.placePool[1], "LeftButton", false) end
+			refreshUI(w)
+			local card = kui.cards and kui.cards["org01"]
+			if card and type(card:GetScript("OnClick")) == "function" then
+				card:GetScript("OnClick")(card, "LeftButton", false)
+			elseif type(w.UI.OpenDriverConfirm) == "function" then
+				w.UI.OpenDriverConfirm("org01")
+			else
+				return "could not click org01 driver into Confirm"
+			end
+			refreshUI(w)
+			if not (w.UI.state and w.UI.state.screen == "confirm") then
+				return "did not open Confirm screen"
+			end
+			return true
+		end,
+		hide = function()
+			if type(L.PhotoReset) == "function" then pcall(L.PhotoReset) end
+		end })
+end
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 
