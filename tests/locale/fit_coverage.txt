@@ -157,8 +157,8 @@ drawn	%s · %s of %s to %s
 drawn	%s · Set by you.
 drawn	%s · level %d+
 drawn	%s, or %s
-drawn	%s. Tap to put it where the cursor is.
 drawn	%s. For example: %s. Tap to put it where the cursor is.
+drawn	%s. Tap to put it where the cursor is.
 drawn	%s: %d of %d. %s: open a flight map there to count it.
 drawn	%s: %s
 drawn	%s: %s (%s).
@@ -182,6 +182,7 @@ drawn	A Stowaway is here!
 drawn	A Warlock friend
 drawn	A Warlock friend or your own Warlock summons
 drawn	A Warlock of level 20+ who knows the summoning spell
+drawn	A behind-the-scenes update so new versions of Wuber can reach you faster.
 drawn	A bounty is a wish, not a payment. You still pay the driver's fare.
 drawn	A card with your last week, on your first login each Monday.
 drawn	A character on another account.
@@ -647,6 +648,7 @@ drawn	Not picked up yet
 drawn	Not today
 drawn	Note for riders
 drawn	Note: %s
+drawn	Nothing changes in how you ride or drive, and the next update is already on its way.
 drawn	Nothing goes in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off)
 drawn	Nothing here is shared outside the game, and Wuber never sends anything in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off).
 drawn	Nothing is said
@@ -1069,6 +1071,7 @@ drawn	What's new in Wuber 2.6
 drawn	What's new in Wuber 2.7
 drawn	What's new in Wuber 2.8
 drawn	What's new in Wuber 2.9.2
+drawn	What's new in Wuber 2.9.3
 drawn	When riders wait
 drawn	When the summon window shows, accept it.
 drawn	Where I stand
