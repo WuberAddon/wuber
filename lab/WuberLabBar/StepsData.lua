@@ -2,6 +2,8 @@
 WuberLabBarSteps = {
 	name = "STEPS-2.9.0-XMAS",
 	wuber = "2.9.0",
+	-- Quick Auto check screens (generate per release with: node lab/tools/quick-scenes.js --emit-lua)
+	quick = { "home", "console_open", "a_set_sound" },
 	rows = {
 		{ k = "t", t = "About 5 minutes. A = your character in the open world (not in combat, not in an instance). B = your second Wuber character standing next to A with friendly nameplates on." },
 		{ k = "h", t = "A: Lab switch and your own Santa hat" },

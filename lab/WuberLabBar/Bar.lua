@@ -351,6 +351,16 @@ button("Auto round", 112, "Auto round: the game looks over the Wuber screens by 
 	lab("round")
 end, true)
 
+-- Quick Auto check: one click for daily releases (under 3 minutes). Runs login clean, main window open/close, and
+-- WuberLabBarSteps.quick (falling back to WuberLabBarSteps.auto or core screens home + console_open). Full tour:
+-- More > Full Auto check or /lab auto all.
+button("Auto check", 104, "Auto check (quick, under 3 minutes): checks login Lua errors, opens and closes Wuber's main window, and checks the touched screens from StepsData.lua (quick list, else auto list, else home and console_open). Prints one PASS or FAIL line in chat. Full Auto check is in More > Full Auto check or /lab auto all.", function()
+	if not autoAllowed() then return end
+	taintForRun()
+	factsForGood()
+	lab("auto quick")
+end, true)
+
 -- (2.9.1) Auto test: when the Steps note names Auto check rows (WuberLabBarSteps.auto, e.g. the 2.9.1 rows of Auto291.lua),
 -- ONE click runs exactly those rows by themselves on this one account (/lab auto: each row a pass or look line and its
 -- screenshot). A Steps note with no rows of its own: the whole two-account 2.6.5 test (NetFull.lua), as before.
@@ -515,6 +525,12 @@ end)
 -- (job 4575) the Photo tour is part of the Auto round now (its button is gone; /lab tour still works)
 -- (job 4579) Full Auto round: the whole round (every Auto check and the whole photo tour) on any language, for release rounds;
 -- the Auto round button runs only the short language run on a client in another language. Same guards as that button.
+item("Full Auto check", "Full Auto check: runs every Auto check screen (/lab auto all), not just the quick list.", function()
+	if not autoAllowed() then return end
+	taintForRun()
+	factsForGood()
+	lab("auto all")
+end)
 item("Full Auto round", "Full Auto round: the whole round on any language (every Auto check and the whole photo tour, about 10-15 minutes), the same as the Auto round button on an English game. On a game in another language it then asks for two clicks on a big Reload button (English and back). Mouse and keys are safe to touch. Not in a fight, not during a ride, not while open as a driver. Nothing is sent to anyone. Chat says \"Auto round finished\" at the end.", function()
 	if not autoAllowed() then return end
 	taintForRun()
