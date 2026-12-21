@@ -4,6 +4,7 @@
 -- API: Mod.Pick, Mod.Card, Mod.Layout, Mod.Place, Mod.Show, Mod.Hide, Mod.Why, Mod.HelperCard, Mod.ShowHelperNudge, Mod.HideHelperNudge, Mod.NextStopCard, Mod.TryNextStop, Mod.HideNextStop,
 --   Mod.MageTipCard, Mod.TryMageTip, Mod.HideMageTip, Mod.MageTipWhy, Mod.MageTipSetUp, Mod.MageTipHow,
 --   Mod.RealmAskCard, Mod.TryRealmAsk, Mod.HideRealmAsk, Mod.RealmAskWhy, Mod.RealmAskPick, Mod.RealmAskWanted (2.8.2)
+--   Mod.GetHelperCard, Mod.ShowGetHelper, Mod.HideGetHelper, Mod.GetHelperWhy
 --   Why(): nil, or the line /wuber why prints for a hidden card ("Skip the bird: ..."); read-only.
 -- Internals: mapFrame, lowerStrata, aboveStrata, buildCard, onOpen
 -- Uses: UI.Kit
@@ -11,7 +12,8 @@
 -- Events: listens On TAXIMAP_OPENED, On TAXIMAP_CLOSED, On ZONE_CHANGED, On ZONE_CHANGED_INDOORS,
 --   On ZONE_CHANGED_NEW_AREA, On PLAYER_ENTERING_WORLD, Listen FLIGHTMAP_SHOWN (the map frame's OnShow,
 --   from Core.Flights); for the Next stop card also Listen DRIVERS, SETTINGS, MAYOPEN_CLOSED, PAGE, RIDE, On PLAYER_REGEN_ENABLED,
---   On CINEMATIC_STOP, On PLAYER_DEAD, On PLAYER_ALIVE, On PLAYER_UNGHOST, the window's OnShow and OnHide and W.Heading.OnChange
+--   On CINEMATIC_STOP, On PLAYER_DEAD, On PLAYER_ALIVE, On PLAYER_UNGHOST, the window's OnShow and OnHide and W.Heading.OnChange;
+--   for the Get Wuber Helper card also Listen DRIVE_PAID, DRIVE_RAID_DONE, DRIVE_MODE, SETTINGS ("drive"), RIDE
 -- Standalone: no
 -- Test: tests/ui/bird_test.lua
 -- From: new in Wuber 2.3.0
@@ -1294,6 +1296,7 @@ W.Listen("MAYOPEN_CLOSED", function()
 	end
 	UI.HideHelperCopy()
 	if Mod.HideNextStop then Mod.HideNextStop(true) end
+	if Mod.HideGetHelper then Mod.HideGetHelper(true) end
 end)
 
 W.Listen("PAGE", function()
@@ -1304,6 +1307,13 @@ W.Listen("PAGE", function()
 	if Mod.HideNextStop and UI.IsShown and UI.IsShown() then
 		local nc = Mod.NextStopCard and Mod.NextStopCard()
 		if nc and nc:IsShown() then Mod.HideNextStop(true) end
+	end
+	if Mod.HideGetHelper and UI.IsShown and UI.IsShown() then
+		local st = UI.state
+		if type(st) == "table" and not st.settingsOpen and st.tab == "Ride"
+			and (st.screen == "found" or st.screen == "confirm" or st.screen == "finding") then
+			Mod.HideGetHelper(true)
+		end
 	end
 end)
 
@@ -2220,5 +2230,339 @@ do
 			ra.shownSession = false -- (a loading screen, an instance perhaps: asked again when the window next opens)
 			markAsked(false)
 		end
+	end)
+end
+
+---------------------------------------------------------------------------
+-- "Get Wuber Helper" card:
+--   Shown only when W.HelperStatus() == "none". Zero outbound messages.
+--   Drivers first: after the 3rd completed summon on this character (>= 3), OR when a driver
+--   goes open (DR.Selling()) and UI.SignalBars() <= 1.
+--   Riders: after the 2nd completed paid ride (>= 2), never before (0 or 1).
+--   Suppressed: once per session, in combat, in an instance/battleground/raid, over the pay card /
+--   summon card / active ride / any card that needs a click (UI.MayOpen, UI.OtherCardUp), in Simple
+--   mode's first ride, within 3 days of "Not now" (W.db.helperCardLaterAt), or after "Don't show
+--   again" (W.db.helperCardOff).
+---------------------------------------------------------------------------
+do
+	local GH_FRAME = "WuberGetHelperCard"
+	local GH_SUMMONS_NEED = 3
+	local GH_RIDES_NEED = 2
+	local GH_COOLDOWN = 3 * 86400
+	local gh = { card = nil, shownSession = false }
+
+	local function namedShown(name)
+		local f = rawget(_G, name)
+		return type(f) == "table" and type(f.IsShown) == "function" and W.Plain(call(f.IsShown, f)) == true
+	end
+
+	local function popupShown(which)
+		local fn = rawget(_G, "StaticPopup_FindVisible")
+		return type(fn) == "function" and W.Plain(call(fn, which)) ~= nil
+	end
+
+	local function summonCardUp()
+		local SI = rawget(_G, "C_SummonInfo")
+		local siFn = type(SI) == "table" and SI.GetSummonConfirmTimeLeft or nil
+		if type(siFn) == "function" and (N(call(siFn)) or 0) > 0 then return true end
+		local gFn = rawget(_G, "GetSummonConfirmTimeLeft")
+		if type(gFn) == "function" and (N(call(gFn)) or 0) > 0 then return true end
+		return popupShown("CONFIRM_SUMMON")
+	end
+
+	local function clickScreenUp()
+		if not (UI.IsShown and UI.IsShown()) then return false end
+		local st = UI.state
+		if type(st) ~= "table" or st.settingsOpen then return false end
+		if st.tab ~= "Ride" then return false end
+		return st.screen == "found" or st.screen == "confirm" or st.screen == "finding"
+	end
+
+	local function driverSummonsNow()
+		local okC, c = pcall(W.Char)
+		if not okC or type(c) ~= "table" then return 0 end
+		return N(c.helperSummons) or 0
+	end
+
+	local function bumpSummon()
+		local okC, c = pcall(W.Char)
+		if not okC or type(c) ~= "table" then return end
+		c.helperSummons = (N(c.helperSummons) or 0) + 1
+	end
+
+	local function driverSellingNow()
+		local DR = W.Drive
+		return type(DR) == "table" and type(DR.Selling) == "function" and W.Plain(call(DR.Selling)) == true
+	end
+
+	local function signalBarsNow()
+		if type(UI.SignalBars) ~= "function" then return nil end
+		return N(call(UI.SignalBars))
+	end
+
+	local function riderRidesNow()
+		if type(W.Stats) ~= "function" then return 0 end
+		local okS, st = pcall(W.Stats)
+		if not okS or type(st) ~= "table" then return 0 end
+		return N(st.rides) or 0
+	end
+
+	local function bookingActive()
+		if type(W.Booking) ~= "table" or type(W.Booking.State) ~= "function" then return false end
+		local bs = call(W.Booking.State)
+		return type(bs) == "table" and bs.active == true
+	end
+
+	local function simpleFirstRide()
+		return type(W.Advanced) == "function" and not W.Advanced() and riderRidesNow() <= 1
+	end
+
+	local function layoutGetHelperCard(c)
+		local pad = 14
+		T.GrowPill(c.notNow)
+		local pw = N(call(c.notNow.GetWidth, c.notNow)) or 76
+		local fs = c.never.label
+		local lw = N(call(fs.GetStringWidth, fs)) or 98
+		if fs.wuberBox then
+			lw = math.max(lw, N(call(T.FitWidth, fs, fs.wuberText or "")) or 0)
+		end
+		lw = math.max(98, math.ceil(lw) + 4)
+		local stacked = false
+		local w = math.max(300, pad + pw + 14 + lw + pad)
+		if w > 340 then
+			stacked = true
+			w = math.max(300, math.min(360, math.max(pad + pw + pad, pad + lw + pad)))
+		end
+		local maxLw = w - pad * 2
+		if lw > maxLw then lw = maxLw end
+		c.never:SetWidth(lw)
+		c.never.label:SetWidth(lw)
+		local neverH = N(call(c.never.label.GetStringHeight, c.never.label)) or 14
+		if neverH < 14 then neverH = 14 end
+		neverH = math.max(18, math.ceil(neverH))
+		c.never:SetHeight(neverH)
+
+		local y = 12
+		c.title:SetWidth(w - pad - 30)
+		local titleH = N(call(c.title.GetStringHeight, c.title)) or 16
+		if titleH <= 0 then titleH = 16 end
+		c.title:ClearAllPoints()
+		c.title:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+		y = y + math.ceil(titleH) + 6
+
+		c.body:SetWidth(w - pad * 2)
+		local bodyH = N(call(c.body.GetStringHeight, c.body)) or 26
+		if bodyH <= 0 then bodyH = 26 end
+		c.body:ClearAllPoints()
+		c.body:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+		y = y + math.ceil(bodyH) + 8
+
+		c.link:SetWidth(w - pad * 2)
+		c.link.label:SetWidth(w - pad * 2)
+		local linkH = N(call(c.link.label.GetStringHeight, c.link.label)) or 14
+		if linkH <= 0 then linkH = 14 end
+		local linkBtnH = math.max(18, math.ceil(linkH))
+		c.link:SetHeight(linkBtnH)
+		c.link:ClearAllPoints()
+		c.link:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+		y = y + linkBtnH + 12
+
+		c.notNow:ClearAllPoints()
+		c.never:ClearAllPoints()
+		if stacked then
+			c.notNow:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+			y = y + 24 + 8
+			c.never:SetPoint("TOPRIGHT", c, "TOPRIGHT", -pad, -y)
+			y = y + neverH + 10
+		else
+			c.notNow:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
+			local rowH = math.max(24, neverH)
+			c.never:SetPoint("TOPRIGHT", c, "TOPRIGHT", -pad, -(y + math.floor((rowH - neverH) / 2)))
+			y = y + rowH + 12
+		end
+		c:SetSize(w, y)
+		c.card:SetSize(w, y)
+	end
+
+	local function makeUrlLink(parent, label, onClick)
+		local b = CreateFrame("Button", nil, parent)
+		b:SetSize(272, 18)
+		b:RegisterForClicks("LeftButtonUp")
+		b.label = T.Text(b, "caption", "accent", "LEFT", "medium")
+		b.label:SetPoint("LEFT", b, "LEFT", 0, 0)
+		T.Lines(b.label, 2)
+		T.Box(b.label, b, { min = 120, pad = 0, grow = false })
+		b.label:SetText(label)
+		T.Press(b)
+		safeScript(b, "OnClick", onClick)
+		return b
+	end
+
+	local function buildGetHelperCard()
+		local f = CreateFrame("Frame", GH_FRAME, UIParent)
+		f:SetSize(300, 148)
+		f:SetPoint("TOP", UIParent, "TOP", 0, -18)
+		f:SetFrameStrata("DIALOG")
+		f:SetClampedToScreen(true)
+		f:EnableMouse(true)
+		f.card = T.Card(f, 300, 148, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent", solid = true })
+		f.card:SetAllPoints(f)
+		f.title = T.Text(f.card, "body", "white", "LEFT", "bold")
+		T.Lines(f.title, 2)
+		f.title:SetText(W.L["Find drivers even when channels are busy"])
+		f.x = makeCloseBtn(f.card, function() Mod.HideGetHelper() end)
+		f.x:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -5)
+		T.Tip(f.x, W.L["Close"])
+		f.body = T.Text(f.card, "caption", "muted", "LEFT", "regular")
+		T.Lines(f.body, 5)
+		f.body:SetText(W.L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."])
+		f.link = makeUrlLink(f.card, W.L["Get it at wuber.io/helper"], function()
+			Mod.HideGetHelper()
+			UI.ShowHelperCopy()
+		end)
+		T.Tip(f.link, W.L["Get Wuber Helper"], W.L["Press Ctrl+C to copy, then paste in your browser."])
+		f.notNow = T.Pill(f.card, W.L["Not now"], "dark", 76, 24)
+		safeScript(f.notNow, "OnClick", function()
+			if W.db then W.db.helperCardLaterAt = time() end
+			Mod.HideGetHelper()
+		end)
+		f.never = makeNeverLink(f.card, W.L["Don't show again"], function()
+			if W.db then W.db.helperCardOff = true end
+			Mod.HideGetHelper()
+		end)
+		T.Lines(f.never.label, 2)
+		f:Hide()
+		return f
+	end
+
+	function Mod.GetHelperCard() return gh.card end
+
+	function Mod.HideGetHelper(immediate)
+		local c = gh.card
+		if not (c and c:IsShown()) then return end
+		if immediate then c:Hide() else A.FadeOut(c, 0.2) end
+	end
+
+	-- nil when allowed to show, else the first blocking rule name.
+	function Mod.GetHelperWhy(trigger, force)
+		if helperStatusNow() ~= "none" then return "helper" end
+		if not W.db then return "db" end
+		if not force then
+			if gh.shownSession then return "session" end
+			if W.db.helperCardOff == true then return "off" end
+			local laterAt = N(W.db.helperCardLaterAt)
+			if laterAt and (time() - laterAt) < GH_COOLDOWN then return "later" end
+		end
+		if W.InCombat() or InCombatLockdown() then return "combat" end
+		if inRaidOrInstance() then return "instance" end
+		if rideActive(KitMod.rideView()) then return "ride" end
+		if bookingActive() then return "booking" end
+		if namedShown("TradeFrame") then return "trade" end
+		if summonCardUp() then return "summon" end
+		if popupShown("PARTY_INVITE") then return "invite" end
+		if clickScreenUp() then return "clickScreen" end
+		if type(UI.OtherCardUp) == "function" and UI.OtherCardUp(GH_FRAME) then return "card" end
+		local may, why = UI.MayOpen("getHelper")
+		if not may then return why or "other" end
+		if force then return nil end
+		local summons = driverSummonsNow()
+		local bars = signalBarsNow()
+		local quietOpen = driverSellingNow() and bars ~= nil and bars <= 1
+		if trigger == "summons" then
+			if summons < GH_SUMMONS_NEED then return "summons count" end
+			return nil
+		elseif trigger == "quiet" then
+			if not driverSellingNow() then return "not open" end
+			if bars == nil or bars > 1 then return "not quiet" end
+			return nil
+		elseif trigger == "rider" then
+			if simpleFirstRide() then return "simple first ride" end
+			if riderRidesNow() < GH_RIDES_NEED then return "rider count" end
+			return nil
+		end
+		if summons >= GH_SUMMONS_NEED or quietOpen then return nil end
+		if simpleFirstRide() then return "simple first ride" end
+		if riderRidesNow() < GH_RIDES_NEED then return "rider count" end
+		return nil
+	end
+
+	local GH_STOP_WHY = {
+		helper = true, db = true, session = true, off = true, later = true,
+		["summons count"] = true, ["not open"] = true, ["not quiet"] = true,
+		["simple first ride"] = true, ["rider count"] = true,
+	}
+
+	function Mod.ShowGetHelper(trigger, force)
+		if Mod.GetHelperWhy(trigger, force) then return false end
+		gh.card = gh.card or buildGetHelperCard()
+		local c = gh.card
+		c.title:SetText(W.L["Find drivers even when channels are busy"])
+		c.body:SetText(W.L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."])
+		c.link.label:SetText(W.L["Get it at wuber.io/helper"])
+		layoutGetHelperCard(c)
+		if not force then gh.shownSession = true end
+		A.FadeIn(c, 0.2)
+		return true
+	end
+
+	local function triggerGetHelper(trigger)
+		local why = Mod.GetHelperWhy(trigger)
+		if not why then
+			Mod.ShowGetHelper(trigger)
+			return
+		end
+		if GH_STOP_WHY[why] then return end
+		local deadline = GetTime() + 300
+		local function retry()
+			if gh.shownSession then return end
+			local rwhy = Mod.GetHelperWhy(trigger)
+			if not rwhy then
+				Mod.ShowGetHelper(trigger)
+				return
+			end
+			if GH_STOP_WHY[rwhy] or GetTime() >= deadline then return end
+			W.After(2, retry)
+		end
+		W.After(2, retry)
+	end
+
+	W.Listen("DRIVE_PAID", function(name, copper, _, _, mine, how)
+		if mine ~= true then return end
+		local DR = W.Drive
+		if type(DR) == "table" and type(DR.customers) == "table" and name and W.Key then
+			local k = W.Key(name)
+			local c = k and DR.customers[k]
+			if type(c) == "table" then
+				if c.crewRide then return end
+				local paidNow = N(c.paid) or 0
+				local price = N(c.price) or 0
+				if how ~= "m" and price > 0 and paidNow > 0 then
+					if paidNow < price then return end
+					if (paidNow - (N(copper) or 0)) >= price then return end
+				end
+			end
+		end
+		bumpSummon()
+		W.Safe("get_helper", function() triggerGetHelper("summons") end)
+	end)
+
+	W.Listen("DRIVE_RAID_DONE", function(_, claimedBy)
+		if claimedBy and W.myKey and W.Key and W.Key(claimedBy) ~= W.myKey then return end
+		bumpSummon()
+		W.Safe("get_helper", function() triggerGetHelper("summons") end)
+	end)
+
+	local function onDriverOpen()
+		if not driverSellingNow() then return end
+		W.Safe("get_helper", function() triggerGetHelper("quiet") end)
+	end
+	W.Listen("DRIVE_MODE", onDriverOpen)
+	W.Listen("SETTINGS", function(key)
+		if key == "drive" then onDriverOpen() end
+	end)
+
+	W.Listen("RIDE", function(r)
+		if type(r) ~= "table" or r.state ~= "done" or r.unpaid or r.crewRide then return end
+		W.Safe("get_helper", function() triggerGetHelper("rider") end)
 	end)
 end

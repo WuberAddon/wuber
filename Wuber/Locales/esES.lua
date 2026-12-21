@@ -5087,6 +5087,9 @@ L["Wuber Eats invites your buyer on Accept, and 11 new top driver ranks climb fr
 L["GLOW UP now shows only while open as a driver, with a crisp star crown on other players, plus cleaner battleground alerts."] = "GLOW UP solo se muestra al estar abierto como conductor, con una corona de estrellas en otros jugadores, y alertas limpias en campos de batalla."
 L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar icons, and Reset my earnings."] = "Los conductores tienen Lugares ahora mismo, listados exactos de un lugar, iconos de Saltar y Regalar, y Restablecer mis ganancias."
 
+L["Find drivers even when channels are busy"] = "Encuentra conductores incluso cuando los canales están llenos"
+L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] = "Wuber Helper es una aplicación gratuita de Windows que mantiene la lista de conductores actualizada en cada capa."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Ábrelo desde su icono junto al reloj, marca este personaje y escribe /reload."
