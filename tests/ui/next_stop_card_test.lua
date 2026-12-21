@@ -1176,21 +1176,21 @@ test("ui.bird.next_stop: lifted guards & break-attempts (shown card, non-open dr
 	-- Bad / empty Heading.Best payloads and NaN since must never show or error
 	local origBest = W.Heading.Best
 	for _, bad in ipairs({ nil, {}, { place = "" }, { place = 123 }, { place = "Gadgetzan", since = "bad" }, { place = "Gadgetzan", since = 0 / 0 } }) do
-		W.Heading.Best = function() return bad end
+		W.Heading.Best = function() return bad end -- stub: inject corrupt/NaN guide payload the fake game cannot produce
 		eq(Bd.TryNextStop(), false, "bad Heading.Best payload rejected cleanly")
 	end
 	W.Heading.Best = origBest
 
 	-- TravelSaved < 120s defense-in-depth guard
 	local origTS = W.TravelSaved
-	W.TravelSaved = function() return 45 end
+	W.TravelSaved = function() return 45 end -- stub: force <120s travel savings to prove Bird defense-in-depth guard
 	stepTo(w, state, calls, GADG)
 	eq(cardUp(Bd), false, "TravelSaved < 120s blocks pop-up even when Heading returned a target")
 	W.TravelSaved = origTS
 
 	-- Non-open driver state from Booking.Plan is rejected
 	local origPlan = W.Booking.Plan
-	W.Booking.Plan = function(place, cap)
+	W.Booking.Plan = function(place, cap) -- stub: force non-open driver state in plan to prove openDriverFor guard
 		return { place = place, maxCopper = cap, count = 1, drivers = { { key = "mia", name = "Mia", price = 5000, driver = { key = "mia", name = "Mia", short = "Mia", price = 5000, state = "paused" } } } }
 	end
 	eq(Bd.TryNextStop(), false, "non-open driver (paused) rejected by openDriverFor")
@@ -1198,13 +1198,13 @@ test("ui.bird.next_stop: lifted guards & break-attempts (shown card, non-open dr
 
 	-- Active W.DriverBeacon blocks pop-up even if W.Drive.IsOpen is false
 	local origBeacon = W.DriverBeacon
-	W.DriverBeacon = function() return { state = "open", only = false } end
+	W.DriverBeacon = function() return { state = "open", only = false } end -- stub: simulate active driver beacon while Drive.IsOpen is false
 	eq(Bd.TryNextStop(), false, "active W.DriverBeacon blocks pop-up")
 	W.DriverBeacon = origBeacon
 
 	-- Bad UI.SummonWait values (-5) fall back cleanly without negative/NaN text
 	local origWait = W.UI.SummonWait
-	W.UI.SummonWait = function() return -5 end
+	W.UI.SummonWait = function() return -5 end -- stub: inject negative wait to prove waitText clamps to default
 	eq(Bd.TryNextStop(), true, "card shows with negative SummonWait clamped to default")
 	local c = Bd.NextStopCard()
 	ok(c and c.text and c.text:GetText():find("~30s", 1, true) ~= nil, "negative SummonWait fell back to ~30s")

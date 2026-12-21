@@ -1344,7 +1344,7 @@ local function forYouTileTitle(it)
 end
 
 local function forYouChipText(it)
-	return W.Lf("Summon me to %s", W.PlaceLabel(it.place))
+	return W.Lf("Summon me to %s", W.PlaceLabel(it.place)) -- (wrapping Row)
 end
 
 local FOR_YOU_HIDE_TIP = W.LWords(function() return {
