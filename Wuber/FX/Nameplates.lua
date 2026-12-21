@@ -1609,11 +1609,21 @@ function GL.partsFor(h, tier)
 	return (tonumber(tier) or 0) >= 1 and GL.OTHER_PARTS or nil
 end
 
+local function setShown(t, show)
+	if show then t:Show() else t:Hide() end
+end
+
 function GL.setStarsShown(h, show)
 	for i = 1, #h.stars do
-		if show then h.stars[i]:Show() h.bright[i]:Show()
-		else h.stars[i]:Hide() h.bright[i]:Hide() end
+		setShown(h.stars[i], show)
+		setShown(h.bright[i], show)
 	end
+end
+
+function GL.setMegaShown(h, show)
+	if not h.mega then return end
+	setShown(h.mega, show)
+	setShown(h.megaBright, show)
 end
 
 function GL.megaFrame(h, f)
@@ -1664,8 +1674,7 @@ function GL.finishCollapse(h)
 	m:SetAlpha(1)
 	h.megaBright:SetAlpha(GL.OTHERS_STAR_BRIGHT[4])
 	GL.megaFrame(h, GL.SHEETS.nova.still)
-	m:Show()
-	h.megaBright:Show()
+	GL.setMegaShown(h, true)
 	h.megaPx, h.posed = px, "mega"
 	if h.halo and #h.ins == 0 then h.halo:SetAlpha(h.halo.base) end
 end
@@ -1696,7 +1705,7 @@ function GL.stepCollapse(h, t)
 			s:SetAlpha(1)
 			h.bright[i]:SetAlpha(ba)
 		end
-		if h.mega and h.mega:IsShown() then h.mega:Hide() h.megaBright:Hide() end
+		if h.mega and h.mega:IsShown() then GL.setMegaShown(h, false) end
 		if h.halo and #h.ins == 0 then
 			h.halo:SetAlpha(math.min(1, h.halo.base * (0.85 + 0.45 * p)))
 		end
@@ -1711,8 +1720,7 @@ function GL.stepCollapse(h, t)
 		if not m:IsShown() then
 			m:ClearAllPoints()
 			m:SetPoint("CENTER", h, "CENTER", 0, 0)
-			m:Show()
-			h.megaBright:Show()
+			GL.setMegaShown(h, true)
 		end
 		if h.megaPx ~= px then h.megaPx = px m:SetSize(px, px) end
 		GL.megaFrame(h, math.floor(t * GL.SHEETS.nova.fps) % GL.SHEETS.nova.n)
@@ -1726,8 +1734,7 @@ end
 function GL.startCollapse(h, t0)
 	GL.clearStarShots(h)
 	GL.ensureMega(h)
-	h.mega:Hide()
-	h.megaBright:Hide()
+	GL.setMegaShown(h, false)
 	GL.setStarsShown(h, true)
 	local sh = GL.SHEETS.shimmer
 	for i = 1, #h.stars do
@@ -2374,8 +2381,7 @@ function GL.still(h)
 			m:SetSize(px, px)
 			h.megaPx = px
 			GL.megaFrame(h, GL.SHEETS.nova.still)
-			m:Show()
-			h.megaBright:Show()
+			GL.setMegaShown(h, true)
 			GL.setStarsShown(h, false)
 		end
 		GL.tints(h, h.tier or 4)
