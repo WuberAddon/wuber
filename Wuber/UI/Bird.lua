@@ -1704,9 +1704,9 @@ do
 	for _, ev in ipairs({ "PLAYER_REGEN_ENABLED", "CINEMATIC_STOP", "PLAYER_ENTERING_WORLD" }) do
 		W.On(ev, lookSoon)
 	end
-	for _, ev in ipairs({ "PLAYER_DEAD", "PLAYER_REGEN_DISABLED", "CONFIRM_SUMMON" }) do
-		W.On(ev, function() Mod.HideNextStop(true) end)
-	end
+	W.On("PLAYER_DEAD", function() Mod.HideNextStop(true) end)
+	W.On("PLAYER_REGEN_DISABLED", function() Mod.HideNextStop(true) end)
+	W.On("CONFIRM_SUMMON", function() Mod.HideNextStop(true) end)
 	-- alive again (a released ghost sends PLAYER_ALIVE too: still dead, no look). A moment later, when the game's answer is sure
 	for _, ev in ipairs({ "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
 		W.On(ev, function() W.After(1, lookSoon) end)

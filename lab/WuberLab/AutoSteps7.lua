@@ -1559,13 +1559,15 @@ do
 			-- 05a: For you row dismiss (x) hides suggestion for today
 			guarded(r, "forYou05a", function()
 				local oldFY = W.ForYou
+				local oldNS = W.db.nextStop
 				local ch = fn(W, "Char") and W.Char() or nil
 				local oldDis = ch and ch.forYouDismissed
 				local disCopy = {}
 				if type(oldDis) == "table" then for k, v in pairs(oldDis) do disCopy[k] = v end end
 				if ch then ch.forYouDismissed = {} end
+				W.db.nextStop = true
 				W.ForYou = function()
-					return { { kind = "quest", place = "Orgrimmar", count = 3, driver = { name = "Mia Runner", key = "mia runner", price = 5000, state = "open", dest = "Orgrimmar" } } }
+					return { { kind = "next", place = "Booty Bay", driver = { name = "Mia Runner", key = "mia runner", price = 5000, state = "open", dest = "Booty Bay" } } }
 				end
 				if fn(UI, "Show") then UI.Show("home") end
 				if fn(UI, "RefreshNow") then UI.RefreshNow() end
@@ -1582,6 +1584,7 @@ do
 				local afterShown = row1 and shown(row1) or false
 				local savedDis = ch and type(ch.forYouDismissed) == "table" and next(ch.forYouDismissed) ~= nil
 				W.ForYou = oldFY
+				W.db.nextStop = oldNS
 				if ch then ch.forYouDismissed = oldDis and disCopy or nil end
 				if fn(UI, "RefreshNow") then UI.RefreshNow() end
 				r.forYou05a = { before = beforeShown, clicked = clicked, after = afterShown, saved = savedDis }

@@ -3077,30 +3077,30 @@ do
 				return true
 			end })
 	end
-	forYouScreen("home_foryou_0", "Advanced Home with 0 For you suggestions (2.6.3 05a)", { items = {} })
-	forYouScreen("home_foryou_1", "Advanced Home with 1 For you suggestion (2.6.3 05a)", {
-		items = { { kind = "home", place = "Orgrimmar", count = 1, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } } },
+	forYouScreen("home_foryou_0", "Advanced Home with 0 next-stop offers (row hidden)", { items = {} })
+	forYouScreen("home_foryou_1", "Advanced Home with home/quest clutter filtered out (row hidden)", {
+		items = { { kind = "home", place = "Orgrimmar", count = 1, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000, state = "open" } } },
 	})
-	forYouScreen("home_foryou_3", "Advanced Home with 3 For you suggestions (2.6.3 05a)", {
+	forYouScreen("home_foryou_3", "Advanced Home with 1 clean Summon me button (quest clutter filtered out)", {
 		items = {
-			{ kind = "handin", place = "Orgrimmar", count = 2, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } },
-			{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000 } },
+			{ kind = "handin", place = "Orgrimmar", count = 2, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000, state = "open" } },
+			{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000, state = "open" } },
 			{ kind = "quests", place = "Tanaris", count = 4, driver = nil },
 		},
 	})
-	forYouScreen("where_to_foryou", "Simple Home Where to? with For you suggestion tiles (2.6.3 05a)", {
+	forYouScreen("where_to_foryou", "Simple Home Where to? with plain tiles (no quest/guide labels)", {
 		simple = true,
 		items = {
-			{ kind = "home", place = "Orgrimmar", count = 1, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } },
-			{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000 } },
+			{ kind = "home", place = "Orgrimmar", count = 1, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000, state = "open" } },
+			{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000, state = "open" } },
 			{ kind = "quests", place = "Tanaris", count = 4, driver = nil },
 		},
 	})
-	forYouScreen("home_folded_usual_foryou", "Folded Home with Your usual and 3 For you suggestions (2.6.3 05c)", {
+	forYouScreen("home_folded_usual_foryou", "Folded Home with Your usual and 1 clean Summon me button", {
 		usual = { dest = "Undercity", driverKey = "mia" },
 		items = {
-			{ kind = "handin", place = "Orgrimmar", count = 2, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000 } },
-			{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000 } },
+			{ kind = "handin", place = "Orgrimmar", count = 2, driver = { key = "bob", name = "Bob", service = "Bob", price = 5000, state = "open" } },
+			{ kind = "next", place = "Booty Bay", driver = { key = "vex", name = "Vex", service = "Vex", price = 10000, state = "open" } },
 			{ kind = "quests", place = "Tanaris", count = 4, driver = nil },
 		},
 	})
