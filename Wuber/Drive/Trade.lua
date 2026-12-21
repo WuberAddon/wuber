@@ -27,8 +27,9 @@ local DR = W.Drive
 
 local plain, num, str = W.Plain, W.Num, W.Str
 
-DR.trade = nil -- the open trade: { name, key, money, due, ready, giving, mine, theirs, start, at }
+DR.trade = nil -- the open trade: { name, key, money, due, ready, giving, mine, theirs, start, at, ours (Wuber asked for it, DR.PumpTrade) }
 local savedTrade
+local asked -- { key, at }: the rider DR.PumpTrade opened a trade with a moment ago
 
 local function clearSavedTrade()
 	savedTrade = nil
@@ -144,7 +145,8 @@ local function openTradeRecord(late)
 			late = true,
 		}
 	else
-		DR.trade = { name = name, key = key, money = 0, due = 0, mine = 0, theirs = 0, start = purse(), at = now(), late = late or nil }
+		DR.trade = { name = name, key = key, money = 0, due = 0, mine = 0, theirs = 0, start = purse(), at = now(), late = late or nil,
+			ours = (not late and asked and key and asked.key == key and now() - asked.at <= 3) or nil }
 	end
 	return true
 end
@@ -429,6 +431,7 @@ function DR.PumpTrade()
 			and inTradeRange(unit) then
 			c.tradeTries = (c.tradeTries or 0) + 1
 			c.tradeAt = t
+			asked = { key = c.key, at = t }
 			W.Try("trade-open", InitiateTrade, unit)
 			return
 		end
