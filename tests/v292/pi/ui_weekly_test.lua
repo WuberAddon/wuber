@@ -19,7 +19,7 @@ test("v292 pi weekly pop-up still appears after closing Show my week opened befo
 	eq(M.Card().which, "this", "card is showing this week")
 	w:advance(20)
 	local got = M.Card().got
-	got:GetScript("OnClick")(got)
+	r:clickOn(got)
 	w:advance(1)
 	ok(not M.Shown(), "this-week card closed")
 	w:advance(60)

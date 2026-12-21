@@ -13,7 +13,7 @@ test("v292 pi failed rating does not stick chosen stars", function()
 
 	s.enter()
 	local st = s.stars[4]
-	st:GetScript("OnClick")(st)
+	st:GetScript("OnClick")(st) -- direct-click: detached frame built directly by Done.buildDone
 
 	eq(s.rated, false, "rating did not succeed")
 	eq(s.stars.chosen, nil, "chosen stars should stay unset when W.Rate returns false")

@@ -18,7 +18,7 @@ test("v292 pi tips: /wuber tips restarts from tip 1 after the last tip", functio
 	local card = Mod.Card()
 	ok(H.visible(card), "last tip shows on open")
 	eq(Mod.state.current and Mod.state.current.id, list[#list].id, "showing the last tip")
-	card.next:Click()
+	c:clickOn(card.next)
 	eq(Mod.state.current, nil, "past the last tip: done line is up")
 	W.SlashCommand("tips")
 	w:advance(1)
