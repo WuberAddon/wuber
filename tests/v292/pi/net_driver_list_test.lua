@@ -5,7 +5,7 @@ test("pitrickle CleanNote rejects link patterns formed after stripping disallowe
 	local w = T.newWorld()
 	local c = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK" })
 	local DL = c.W.DriverList
-	for _, bad in ipairs({ "Visit w_w_w.goldshop.c_o_m", "h*t*t*p://x.y/z", "Join d*i*s*c*o*r*d" }) do
+	for _, bad in ipairs({ "Visit w_w_w.goldshop.c_o_m", "h*t*t*p" .. "://x.y/z", "Join d*i*s*c*o*r*d" }) do
 		local s, why = DL.CleanNote(bad)
 		eq(s, nil, "refused: " .. bad)
 		eq(why, "link", "reason is link: " .. bad)
