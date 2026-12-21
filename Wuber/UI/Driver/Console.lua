@@ -529,8 +529,8 @@ local function sidePane(holder)
 	p.divider:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -6)
 	p.divider:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 6)
 	p.scroll = T.Scroll(holder)
-	p.scroll:SetPoint("TOPLEFT", holder, "TOPLEFT", 8, -6)
-	p.scroll:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -8, 6)
+	p.scroll:SetPoint("TOPLEFT", holder, "TOPLEFT", 8, -2)
+	p.scroll:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -8, 2)
 	p.w = SIDE_W -- what fits in it at x SIDE_PAD
 	p.content = p.scroll.content
 	return p
@@ -613,7 +613,7 @@ function D.DrawConsoleSide(v)
 		if type(T.OnTheme) == "function" then T.OnTheme(Mod, bumpSideEpoch) end
 	end
 	local c = p.content
-	local y = 4
+	local y = 2
 	local helper = D.Role() == "helper"
 	-- (round 13, I9; r18; 2.9.2) "Places right now": unified card at the top of the side pane whenever PlaceSummary has >= 1 entry
 	-- (D.DemandCard, UI.Driver.Demand's, made on first use)
@@ -629,7 +629,7 @@ function D.DrawConsoleSide(v)
 			p.wanted:ClearAllPoints()
 			p.wanted:SetPoint("TOPLEFT", c, "TOPLEFT", SIDE_PAD, -y)
 			p.wanted:Show()
-			y = y + h + 4
+			y = y + h + 2
 		else
 			p.wanted:Hide()
 		end
@@ -651,9 +651,9 @@ function D.DrawConsoleSide(v)
 		-- (round 13, I10) the team's total: the chips' own counts added up (UI.Driver.State)
 		local total = D.CrewShards and D.CrewShards(crew) or nil
 		sideWords(p.shards, total and ("· " .. W.Plural(total, "%d shard", "%d shards")) or "")
-		y = y + 24
+		y = y + 20
 		local _, turn = StateMod.dr("MayCast")
-		y = D.LaySideChips(p.chips, c, crew, y, turn) + 10
+		y = D.LaySideChips(p.chips, c, crew, y, turn) + 6
 	else
 		for _, b in ipairs(p.chips) do b:Hide() end
 	end
@@ -742,7 +742,7 @@ function D.DrawConsoleSide(v)
 		end
 		sideSize(p.today, cardH)
 		sidePlace(p.today, c, SIDE_PAD, -y)
-		y = y + cardH + 10
+		y = y + cardH + 6
 		local info = type(DR.RankInfo) == "function" and DR.RankInfo() or nil
 		if p.rank and type(info) == "table" and info.title then
 			local n = math.max(0, math.floor(N(info.n) or 0))

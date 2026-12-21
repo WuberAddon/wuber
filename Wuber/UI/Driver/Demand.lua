@@ -41,6 +41,7 @@ local D = W.Driver
 local S, N = W.Str, W.Num
 
 local MAX_PLACES = 5
+local SIDE_MAX_PLACES = 2 -- compact side-pane preview; "See all" opens the full 12-row Places screen
 local P = { MAX_SCREEN_ROWS = 12 } -- (2.9.2) Places right now helpers in one table (keeps chunk locals low)
 
 -- Warlock summon drivers only: never Mages / Wuber Eats, never helpers, never raid mode.
@@ -211,7 +212,7 @@ local function placeRow(parent, w)
 		if font or was.subText ~= subText or was.st ~= self.sub.wuberText then
 			self.sub:SetText(subText)
 			local sh = math.max(14, math.ceil(N(T.Try(self.sub, "GetStringHeight")) or 14))
-			local rh = math.max(56, 33 + sh + 8)
+			local rh = math.max(50, 28 + sh + 5)
 			if self.rowH ~= rh then
 				self.rowH = rh
 				self:SetHeight(rh)
@@ -443,7 +444,8 @@ function D.EnsurePlacesPill(v)
 	b.text = T.Text(b, "sub", "white", "LEFT", "medium")
 	b.text:SetPoint("LEFT", b.dot, "RIGHT", 7, 0)
 	b.text:SetPoint("RIGHT", b, "RIGHT", -24, 0)
-	T.Lines(b.text, 1)
+	b.text:SetWidth(INNER - 50)
+	T.FitOrWrap(b.text)
 	b.chev = T.Icon(b, "back", 9, "muted", "OVERLAY")
 	b.chev:SetPoint("RIGHT", b, "RIGHT", -10, 0)
 	T.Try(b.chev, "SetRotation", math.pi)
@@ -481,9 +483,14 @@ function D.DrawPlacesPill(v, y, elig)
 			b.dot:SetVertexColor(T.RGB(tone))
 		end
 		local text = P.pillText(top)
-		if b.text.wuberText ~= text then b.text:SetText(text) end
+		if b.text.wuberText ~= text then
+			b.text:SetText(text)
+			local th = math.ceil(N(T.Try(b.text, "GetStringHeight")) or 14)
+			b.pillH = math.max(30, th + 12)
+			b:SetHeight(b.pillH)
+		end
 	end
-	local h = 30
+	local h = b.pillH or 30
 	if b.atY ~= y then
 		b.atY = y
 		b:ClearAllPoints()
@@ -500,19 +507,19 @@ end
 -- Unified side-pane card row ("Places right now"): keeps r.coin, r.place, r.sub, r.serve geometry and dirty-checking
 local function placesCardRow(parent, w)
 	local r = CreateFrame("Frame", nil, parent)
-	r:SetSize(w, 56)
+	r:SetSize(w, 50)
 	r.bg = T.Rounded(r, "card", 12, "BACKGROUND", 0)
 	r.coin = T.Icon(r, "ms_pin", 16, "muted", "ARTWORK")
-	r.coin:SetPoint("TOPLEFT", r, "TOPLEFT", 12, -11)
+	r.coin:SetPoint("TOPLEFT", r, "TOPLEFT", 12, -8)
 	r.place = T.Text(r, "body", "white", "LEFT", "bold")
-	r.place:SetPoint("TOPLEFT", r, "TOPLEFT", 34, -12)
+	r.place:SetPoint("TOPLEFT", r, "TOPLEFT", 34, -9)
 	r.place:SetWidth(w - 34 - 102)
 	r.sub = T.Text(r, "caption", "muted", "LEFT", "regular")
 	D.WrapLines(r.sub, 2)
-	r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", 12, -33)
+	r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", 12, -28)
 	r.sub:SetWidth(w - 24)
 	r.serve = T.Pill(r, W.L["Serve it"], "dark", 84, 24)
-	r.serve:SetPoint("TOPRIGHT", r, "TOPRIGHT", -10, -7)
+	r.serve:SetPoint("TOPRIGHT", r, "TOPRIGHT", -10, -4)
 	D.RoomyPill(r.serve, 90, 9)
 	safeScript(r.serve, "OnClick", function()
 		if not r.e then return end
@@ -553,7 +560,7 @@ local function placesCardRow(parent, w)
 		if font or was.subText ~= subText or was.st ~= self.sub.wuberText then
 			self.sub:SetText(subText)
 			local sh = math.max(14, math.ceil(N(T.Try(self.sub, "GetStringHeight")) or 14))
-			local rh = math.max(56, 33 + sh + 8)
+			local rh = math.max(50, 28 + sh + 5)
 			if self.rowH ~= rh then
 				self.rowH = rh
 				self:SetHeight(rh)
@@ -593,7 +600,7 @@ function D.DemandCard(parent, w)
 	card.rows = {}
 	function card.Update(self)
 		local list = P.summary()
-		local count = math.min(#list, MAX_PLACES)
+		local count = math.min(#list, SIDE_MAX_PLACES)
 		local y = 22
 		local at = hereName()
 		for i = 1, count do
@@ -610,7 +617,7 @@ function D.DemandCard(parent, w)
 				r:SetPoint("TOPLEFT", self, "TOPLEFT", 0, -y)
 			end
 			if r.on ~= true then r.on = true r:Show() end
-			y = y + (r.rowH or 56) + 4
+			y = y + (r.rowH or 50) + 3
 		end
 		for i = count + 1, #self.rows do
 			if self.rows[i].on ~= false then self.rows[i].on = false self.rows[i]:Hide() end
