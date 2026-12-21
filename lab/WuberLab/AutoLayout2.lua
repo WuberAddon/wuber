@@ -5689,6 +5689,174 @@ screen({ id = "console_choose_elsewhere", side = "driver", unfold = true,
 	end })
 
 ---------------------------------------------------------------------------
+-- tests/layout/many_drivers_screens.lua: Many Drivers (Design 2)
+---------------------------------------------------------------------------
+
+do
+	local function mdDrivers(n, now, compactMeta)
+		local map = {}
+		local orgCount = compactMeta and n or math.max(1, n - 4)
+		for i = 1, orgCount do
+			local key = string.format("org%02d", i)
+			local isWH = (not compactMeta and i == 1)
+			map[key] = {
+				name = string.format("Orgdrv%02d", i),
+				key = key,
+				dest = "Orgrimmar",
+				price = isWH and 100000 or (5000 + (i % 10) * 500),
+				wuberHour = isWH,
+				state = "open",
+				team = (not compactMeta) and 3 or nil,
+				service = compactMeta and string.format("Org%02d", i) or "Orgrimmar Express",
+				heard = now,
+				avgSummon = (not compactMeta) and (35 + (i % 20)) or nil,
+				queue = 0,
+				seats = 4,
+			}
+		end
+		local others = { "Undercity", "Thunder Bluff", "Ratchet", "Booty Bay" }
+		for j = 1, math.min(4, n - orgCount) do
+			local key = string.format("oth%02d", j)
+			map[key] = {
+				name = string.format("Othdrv%02d", j),
+				key = key,
+				dest = others[j],
+				price = 7000 + j * 500,
+				state = "open",
+				team = 3,
+				service = others[j] .. " Ride",
+				heard = now,
+				avgSummon = 50 + j * 5,
+				queue = 0,
+				seats = 4,
+			}
+		end
+		return map
+	end
+
+	local function mdNeed()
+		return gate("Many Drivers (W.DriverList.PlaceGroups)", function(W)
+			return type(W.DriverList) == "table" and type(W.DriverList.PlaceGroups) == "function" and haveTour("home")
+		end)
+	end
+
+	for _, sp in ipairs({
+		{ id = "many_drivers_1", count = 1, title = "Rider home: 1 driver online (compact row)" },
+		{ id = "many_drivers_5", count = 5, title = "Rider home: 5 drivers online (compact rows)" },
+		{ id = "many_drivers_40", count = 40, title = "Rider home: 40 drivers online (place summary rows, WUBER HOUR)" },
+		{ id = "many_drivers_40_open", count = 40, openPlace = "Orgrimmar", expand = false, title = "Rider home: 40 drivers in Orgrimmar (compact virtualized rows)" },
+		{ id = "many_drivers_80", count = 80, title = "Rider home: 80 drivers online (place summary rows, WUBER HOUR)" },
+	}) do
+		screen({ id = sp.id, side = "rider", unfold = true,
+			title = sp.title,
+			need = mdNeed(),
+			run = function(w)
+				local r = runOf("home")(w)
+				if r ~= true then return r end
+				shotStub(w, "MANY_DRIVERS_ON", true)
+				shotStub(w, "Usual", function() return nil end)
+				shotStub(w, "ForYou", function() return {} end)
+				shotStub(w.db, "suggestions", false)
+				shotStub(w.db, "groupFinder", false)
+				shotStub(w.db, "flightMapCard", false)
+				shotStub(w.db, "stowOff", true)
+				local now = (type(GetTime) == "function" and GetTime()) or 0
+				if shotStub(w, "drivers", mdDrivers(sp.count, now, sp.openPlace ~= nil)) == false then
+					return "no shot stub (L.PhotoKit)"
+				end
+				w.UI.Show("home")
+				if sp.openPlace and w.UI.SetSearch then
+					local kmod = w.Mod and w.Mod("UI.Kit")
+					if kmod and kmod.ui then kmod.ui.placeExpanded = sp.expand == true; kmod.ui.fromPlaceRow = true end
+					w.UI.SetSearch(sp.openPlace, true)
+				elseif w.UI.SetSearch then
+					w.UI.SetSearch("")
+				end
+				refreshUI(w)
+				return true
+			end })
+	end
+
+	screen({ id = "many_drivers_book_40", side = "rider", unfold = true,
+		title = "Rider home: 40 Orgrimmar + 4 Undercity drivers, place summary (<= 1 scroll), open Orgrimmar and book into Confirm",
+		need = mdNeed(),
+		run = function(w)
+			local r = runOf("home")(w)
+			if r ~= true then return r end
+			shotStub(w, "MANY_DRIVERS_ON", true)
+			shotStub(w.db, "flightMapCard", false)
+			shotStub(w.db, "stowOff", true)
+			local now = (type(GetTime) == "function" and GetTime()) or 0
+			local map = {}
+			for i = 1, 40 do
+				local key = string.format("org%02d", i)
+				map[key] = {
+					name = string.format("Orgdrv%02d", i),
+					key = key,
+					dest = "Orgrimmar",
+					price = (i == 1) and 100000 or (5000 + (i % 10) * 500),
+					wuberHour = (i == 1),
+					state = "open",
+					team = 3,
+					service = compactMeta and string.format("Org%02d", i) or "Orgrimmar Express",
+					heard = now,
+					avgSummon = 35 + (i % 20),
+					queue = 0,
+					seats = 4,
+				}
+			end
+			for j = 1, 4 do
+				local key = string.format("uc%02d", j)
+				map[key] = {
+					name = string.format("Ucdrv%02d", j),
+					key = key,
+					dest = "Undercity",
+					price = 7000 + j * 500,
+					state = "open",
+					team = 3,
+					service = "Undercity Ride",
+					heard = now,
+					avgSummon = 50 + j * 5,
+					queue = 0,
+					seats = 4,
+				}
+			end
+			if shotStub(w, "drivers", map) == false then
+				return "no shot stub (L.PhotoKit)"
+			end
+			w.UI.Show("home")
+			if w.UI.SetSearch then w.UI.SetSearch("") end
+			refreshUI(w)
+			local okk, Kit = pcall(w.Mod, "UI.Kit")
+			local kui = okk and Kit and Kit.ui
+			local s = w.UI.state and w.UI.state.screens and w.UI.state.screens.home
+			local firstRow = s and s.placeRows and s.placeRows.rows and s.placeRows.rows[1]
+			if not (firstRow and firstRow:IsShown()) then
+				return "place summary rows did not render"
+			end
+			local sm = (kui and kui.scrollMax) or 0
+			if sm > 64 then return "place summary scrollMax too high: " .. tostring(sm) end
+			local pfn = firstRow:GetScript("OnClick")
+			if type(pfn) == "function" then pfn(firstRow, "LeftButton", false) end
+			refreshUI(w)
+			local card = kui.cards and kui.cards["org01"]
+			if card and type(card:GetScript("OnClick")) == "function" then
+				card:GetScript("OnClick")(card, "LeftButton", false)
+			elseif type(w.UI.OpenDriverConfirm) == "function" then
+				w.UI.OpenDriverConfirm("org01")
+			else
+				return "could not click org01 driver into Confirm"
+			end
+			refreshUI(w)
+			if not (w.UI.state and w.UI.state.screen == "confirm") then
+				return "did not open Confirm screen"
+			end
+			return true
+		end,
+		hide = function()
+			if type(L.PhotoReset) == "function" then pcall(L.PhotoReset) end
+		end })
+end
 -- tests/layout/get_helper_card_screens.lua: Get Wuber Helper card (hands-off Auto check step)
 ---------------------------------------------------------------------------
 do

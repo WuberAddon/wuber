@@ -5082,6 +5082,12 @@ L["Wuber Eats invites your buyer on Accept, and 11 new top driver ranks climb fr
 L["GLOW UP now shows only while open as a driver, with a crisp star crown on other players, plus cleaner battleground alerts."] = "GLOW UP solo se muestra al estar abierto como conductor, con una corona de estrellas en otros jugadores, y alertas limpias en campos de batalla."
 L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar icons, and Reset my earnings."] = "Los conductores tienen Lugares ahora mismo, listados exactos de un lugar, iconos de Saltar y Regalar, y Restablecer mis ganancias."
 
+L["Places with drivers"] = "Lugares con conductores"
+L["1 driver"] = "1 conductor"
+L["Request fastest · %s · %s"] = "Pedir el más rápido · %s · %s"
+L["Show more"] = "Ver más"
+L["Show less"] = "Ver menos"
+L["Ready"] = "Listo"
 L["What's new in Wuber 2.9.3"] = "Novedades de Wuber 2.9.3"
 L["A behind-the-scenes update so new versions of Wuber can reach you faster."] = "Una actualización interna para que las nuevas versiones de Wuber te lleguen más rápido."
 L["Nothing changes in how you ride or drive, and the next update is already on its way."] = "Nada cambia en cómo viajas o conduces, y la próxima actualización ya está en camino."

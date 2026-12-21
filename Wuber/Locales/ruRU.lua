@@ -5188,6 +5188,12 @@ L["Wuber Eats invites your buyer on Accept, and 11 new top driver ranks climb fr
 L["GLOW UP now shows only while open as a driver, with a crisp star crown on other players, plus cleaner battleground alerts."] = "GLOW UP виден только пока вы открыты как водитель, у других игроков аккуратная звёздная корона, а на полях боя нет лишних блокировок."
 L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar icons, and Reset my earnings."] = "Водителям доступны «Места сейчас», точный список по месту, значки пропуска и подарка на панели и сброс заработка."
 
+L["Places with drivers"] = "Места с водителями"
+L["1 driver"] = "1 водитель"
+L["Request fastest · %s · %s"] = "Запросить самого быстрого · %s · %s"
+L["Show more"] = "Ещё"
+L["Show less"] = "Свернуть"
+L["Ready"] = "Готов"
 L["What's new in Wuber 2.9.3"] = "Новое в Wuber 2.9.3"
 L["A behind-the-scenes update so new versions of Wuber can reach you faster."] = "Внутреннее обновление, чтобы новые версии Wuber приходили к вам быстрее."
 L["Nothing changes in how you ride or drive, and the next update is already on its way."] = "Для поездок и вождения ничего не меняется, а следующее обновление уже в пути."

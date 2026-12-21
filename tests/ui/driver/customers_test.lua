@@ -326,7 +326,7 @@ test("ui.driver.customers: (round 9 previews) the Note sheet's Save and Gifted s
 	ok(sh and sh.frame.open, "the Note sheet")
 	local sv, gf, fl, card = H.rect(sh.save), H.rect(sh.gift), H.rect(sh.field), H.rect(sh.frame.card)
 	ok(gf.b >= sv.b + sv.h, "Gifted sits above Save, not over it")
-	local e = sv.h / 46 -- the window's scale: 46 high on any screen
+	local e = sv.h / W.Theme.MAIN.h -- the window's scale: T.MAIN.h high on any screen
 	ok(math.abs(sv.l - (card.l + 16 * e)) < 0.5, "Save is 16 from the card's left")
 	ok(math.abs((card.l + card.w) - (sv.l + sv.w) - 16 * e) < 0.5, "Save is 16 from the card's right")
 	ok(math.abs((card.l + card.w) - (gf.l + gf.w) - 16 * e) < 0.5, "Gifted lines up with Save's right")

@@ -375,7 +375,8 @@ local function arcaneUpdate(s, rv)
 	end
 	if s.circle then
 		if wantCircle then
-			s.circle:SetSize(aw * 1.25, aw * 1.25)
+			local cw = math.min(aw * 1.25, aw + 2 * (PORTAL.top - 2))
+			s.circle:SetSize(cw, cw)
 			if not s.circle:IsShown() then
 				s.circle.done = false
 				s.circle:SetBook(FXm.Mode() == "full" and "summon_build" or "summon_loop")

@@ -5,7 +5,8 @@
 --   the last 48 hours (from this PC's own seenDrivers; nothing is sent or asked for).
 -- API: W.DriverList, W.DriverList.NOTE_MAX, W.DriverList.CleanNote, W.DriverList.Note, W.DriverList.NoteWire,
 --   W.DriverList.Full, W.DriverList.Heard, W.DriverList.Sorted, W.DriverList.FreeOnly, W.DriverList.OpenFor,
---   W.DriverList.RecentPlaces, W.DriverList.SeenToday, W.DriverList.PriceRange, W.DriverList.PlaceSummary, W.DriverList.AtFlightMaster (2.7.0)
+--   W.DriverList.RecentPlaces, W.DriverList.SeenToday, W.DriverList.PriceRange, W.DriverList.PlaceSummary, W.DriverList.AtFlightMaster (2.7.0),
+--   W.DriverList.MANY_THRESHOLD, W.DriverList.DisplayPrice, W.DriverList.PlaceGroups (2.9.2)
 -- Internals: readyRank, crewFull, bestBefore, noteOf, mine, isSummonDriver, canonPlace; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
 --   (field 23 of a heard D)
 -- Uses: Net.Base, Net.Beacons
@@ -43,6 +44,7 @@ local DL = {
 	AT_YARDS = 150,      -- (2.7.0) AtFlightMaster: a driver this near the flight master is "at" it
 	NEAR_YARDS = 1500,   -- (2.7.0) AtFlightMaster: "near" (about 2 minutes on a fast mount, in a straight line)
 	SUMMARY_TTL = 4,     -- (2.9.2) PlaceSummary memoization TTL in seconds (0 idle allocations)
+	MANY_THRESHOLD = 21, -- (2.9.2) per-place driver count at/above which Home switches to Place-First Summary rows
 }
 W.DriverList = DL
 
@@ -698,6 +700,79 @@ function DL.SeenToday(at)
 	return out
 end
 
+-- (2.9.2) Effective display price for a driver: during WUBER HOUR, caps at W.WUBER_HOUR_PRICE (67s)
+-- whenever d.price is above the cap or absent.
+function DL.DisplayPrice(d)
+	if type(d) ~= "table" then return 0 end
+	local raw = tonumber(d.price)
+	local p = raw or 0
+	if d.wuberHour == true then
+		local cap = tonumber(W.WUBER_HOUR_PRICE) or 6700
+		if raw == nil or p > cap then p = cap end
+	end
+	return p
+end
+
+-- (2.9.2) Groups all drivers in `list` by canonical place (W.FindPlace(d.dest).name or d.dest; keeps every
+-- driver, never drops any) for Home's Place-First Summary rows.
+function DL.PlaceGroups(list)
+	if type(list) ~= "table" then return {} end
+	local byKey, groups = {}, {}
+	for _, d in ipairs(list) do
+		if type(d) == "table" then
+			local rawDest = (type(d.dest) == "string" and d.dest ~= "") and d.dest or "Unknown"
+			local fp = type(W.FindPlace) == "function" and W.FindPlace(rawDest) or nil
+			local place = (type(fp) == "table" and type(fp.name) == "string" and fp.name ~= "") and fp.name or rawDest
+			local lk = place:lower()
+			local g = byKey[lk]
+			if not g then
+				g = {
+					place = place,
+					drivers = {},
+					count = 0,
+					openCount = 0,
+					wuberHour = false,
+					minPrice = nil,
+					fastest = nil,
+					fastestSec = nil,
+				}
+				byKey[lk] = g
+				groups[#groups + 1] = g
+			end
+			g.drivers[#g.drivers + 1] = d
+			g.count = g.count + 1
+			if d.state == "open" then
+				g.openCount = g.openCount + 1
+				if d.wuberHour == true then g.wuberHour = true end
+				local dp = DL.DisplayPrice(d)
+				if not g.minPrice or dp < g.minPrice then g.minPrice = dp end
+				if not g.fastest or bestBefore(d, g.fastest) then g.fastest = d end
+			end
+		end
+	end
+	for _, g in ipairs(groups) do
+		if g.openCount == 0 then
+			for _, d in ipairs(g.drivers) do
+				local dp = DL.DisplayPrice(d)
+				if not g.minPrice or dp < g.minPrice then g.minPrice = dp end
+			end
+			g.fastest = g.drivers[1]
+		end
+		g.minPrice = g.minPrice or 0
+		g.fastestSec = g.fastest and tonumber(g.fastest.avgSummon) or nil
+	end
+	table.sort(groups, function(a, b)
+		local ao, bo = a.openCount > 0, b.openCount > 0
+		if ao ~= bo then return ao end
+		if a.wuberHour ~= b.wuberHour then return a.wuberHour end
+		if a.openCount ~= b.openCount then return a.openCount > b.openCount end
+		if a.minPrice ~= b.minPrice then return a.minPrice < b.minPrice end
+		return a.place:lower() < b.place:lower()
+	end)
+	return groups
+end
+
 BeaconsMod.noteWire = DL.NoteWire
 BeaconsMod.noteHeard = DL.Heard
 Mod.NOTE_MAX = DL.NOTE_MAX
+Mod.DL = DL

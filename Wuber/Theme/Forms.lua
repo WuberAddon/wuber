@@ -1175,8 +1175,8 @@ local function dress(card, close, noTop)
 		card.layFootTop, card.layFootFoot, card.layFootMain, card.layFootLink = card.topPad, foot, card.mainBtn, card.linkBtn
 		if card.mainBtn then
 			card.mainBtn:ClearAllPoints()
-			card.mainBtn:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 16, 12 + (card.linkBtn and 30 or 0))
-			card.mainBtn:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -16, 12 + (card.linkBtn and 30 or 0))
+			card.mainBtn:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", T.MAIN.side, T.MAIN.foot + (card.linkBtn and 30 or 0))
+			card.mainBtn:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -T.MAIN.side, T.MAIN.foot + (card.linkBtn and 30 or 0))
 		end
 		if card.linkBtn then
 			card.linkBtn:ClearAllPoints()
@@ -1197,7 +1197,7 @@ local function dress(card, close, noTop)
 	function card.MainButton(self, label, onClick, tip)
 		if not self.mainBtn then
 			self.mainBtn = T.MainButton(self, label) -- the same button as a screen's main button (bold words); lay() places it
-			self.mainBtn:SetHeight(46)
+			self.mainBtn:SetHeight(T.MAIN.h)
 		end
 		local b = self.mainBtn
 		b:SetLabel(label)

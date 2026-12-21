@@ -46,6 +46,7 @@ local EMPTY_GAP = 8 + 4 - (tonumber(W.UI and W.UI.LIST_PAD) or 14)
 local S = KitMod.S
 local SHEET_TOP = KitMod.SHEET_TOP
 local SHEET_HIDDEN = KitMod.SHEET_HIDDEN or SHEET_TOP -- (2.8.1) the sheet's top while the map is hidden
+local SHEET_LIST_TOP = 48 -- (2.9.2) sheet top in compact list-focus mode (clear of UI.HEAD_ROW = 44)
 local CHIP_ROW_H, CHIP_H = KitMod.CHIP_ROW_H or 30, KitMod.CHIP_H or 30
 -- (2.8.1) the "Drivers online" heading sits at KitMod.LIST_TOP - 14 (100, was 114); the list's clip starts 14 under it
 local WIN_W = KitMod.WIN_W
@@ -626,7 +627,7 @@ local function buildEmpty(parent)
 	f.subHit:Hide()
 	f.seenBlock = type(ListBarMod.BuildSeenBlock) == "function" and ListBarMod.BuildSeenBlock(f, toggleWatch, bellTip) or nil
 	-- (2.6.3 10c) one main button on the empty list: "Tell me when a driver opens" (reused as dark pill above bounty card)
-	f.watch = T.Pill(f, W.L["Tell me when a driver opens"], "primary", INNER, T.MAIN.h)
+	f.watch = T.Pill(f, W.L["Tell me when a driver opens"], "primary", INNER, 46)
 	f.watch:SetPoint("TOP", f.sub, "BOTTOM", 0, -12)
 	T.Box(f.watch.label, f.watch, { min = INNER, pad = 28, lines = 2 })
 	f.watch.icon = T.Icon(f.watch, "bell", 16, "glow", "OVERLAY"); f.watch.icon:SetPoint("LEFT", f.watch, "LEFT", 18, 0); f.watch.icon:Hide()
@@ -637,7 +638,7 @@ local function buildEmpty(parent)
 	end
 	function f.watch.SetMode(self, mainMode)
 		self.mainMode = mainMode == true
-		self:SetStyle(self.mainMode and "primary" or "dark"); self:SetHeight(self.mainMode and T.MAIN.h or 36); setShown(self.icon, not self.mainMode)
+		self:SetStyle(self.mainMode and "primary" or "dark"); self:SetHeight(self.mainMode and 46 or 36); setShown(self.icon, not self.mainMode)
 		self.label:ClearAllPoints()
 		if self.mainMode then self.label:SetPoint("LEFT", self, "LEFT", 14, 0); self.label:SetPoint("RIGHT", self, "RIGHT", -14, 0)
 		else self.label:SetPoint("LEFT", self.icon, "RIGHT", 8, 0); self.label:SetPoint("RIGHT", self, "RIGHT", -16, 0) end
@@ -896,7 +897,7 @@ end
 -- handle is held or sliding, never unfolded
 function Mod.SyncSheet(s)
 	if not (s and s.sheet) or s.wide or (s.grab and (s.grab.drag or s.grab.snapping)) then return end
-	local t = restTop()
+	local t = s.listFocusOn and SHEET_LIST_TOP or restTop()
 	if s.sheetTop ~= t then placeSheet(s, t) end
 end
 Mod.SetMapHidden = function(hidden) setMapHidden(UI.state and UI.state.screens and UI.state.screens.home, hidden) end
@@ -908,6 +909,15 @@ local function foldLayout(s, unfolded, holder)
 	s.wide = unfolded and true or false
 	local WorldMod = W.Mod("UI.Rider.WorldMap")
 	s.sheet:ClearAllPoints()
+	if s.listFocusOn then
+		if type(s.restoreChrome) == "function" then
+			s.restoreChrome()
+		else
+			s.listFocusOn = false
+			s.chromeMode = nil
+			setShown(s.map, true)
+		end
+	end
 	if s.wide then
 		HomeMapMod.Dock(s.map, holder)
 		if type(WorldMod) == "table" and type(WorldMod.Build) == "function" then
@@ -1025,9 +1035,9 @@ local function buildWhere(s, sheet)
 		w.tiles[i] = t
 	end
 	w.tiles[4].somewhere = true
-	local go = T.Pill(w, "", "primary", INNER, 52)
+	local go = T.Pill(w, "", "primary", INNER, 38)
 	go:ClearAllPoints(); go:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 0, -6); go.label:Hide()
-	go.title = whereText(go, "body", "ink", "CENTER", "bold", INNER - 24); go.title:SetPoint("TOP", go, "TOP", 0, -8)
+	go.title = whereText(go, "body", "ink", "CENTER", "bold", INNER - 24); go.title:SetPoint("TOP", go, "TOP", 0, -5)
 	go.sub = whereText(go, "sub", "ink", "CENTER", "regular", INNER - 24); go.sub:SetPoint("TOP", go.title, "BOTTOM", 0, -2)
 	safeScript(go, "OnClick", function(self)
 		if not self.place then return end
@@ -1088,7 +1098,7 @@ local function updateWhere(s, all)
 	if selGrey or not selected then
 		if type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end
 		go.title:ClearAllPoints(); go.title:SetPoint("CENTER", go, "CENTER", 0, 0); go.title:SetText(W.L["Tell me when a driver opens"]); setShown(go.sub, false)
-		go:SetHeight(math.max(46, (N(go.title:GetStringHeight()) or 16) + 20)); setShown(w.pay1, false); setShown(w.pay2, false)
+		go:SetHeight(math.max(38, (N(go.title:GetStringHeight()) or 16) + 14)); setShown(w.pay1, false); setShown(w.pay2, false)
 	else
 		local plan = type(W.Booking) == "table" and type(W.Booking.Plan) == "function" and call(W.Booking.Plan, selected, maxC) or nil
 		local lo, hi
@@ -1100,9 +1110,9 @@ local function updateWhere(s, all)
 			end
 		end
 		local priceText = (lo and hi) and (lo == hi and money(hi) or W.Lf("up to %s", money(hi))) or ""
-		go.title:ClearAllPoints(); go.title:SetPoint("TOP", go, "TOP", 0, -8)
+		go.title:ClearAllPoints(); go.title:SetPoint("TOP", go, "TOP", 0, -5)
 		go.title:SetText(W.L["Summon me"]); go.sub:SetText(W.Lf("to %s · %s", placeLabel, priceText)); setShown(go.sub, true)
-		go:SetHeight(math.max(52, 18 + math.max(T.DrawnSize("body"), math.ceil(N(go.title:GetStringHeight()) or 0)) + math.max(T.DrawnSize("sub"), math.ceil(N(go.sub:GetStringHeight()) or 0))))
+		go:SetHeight(math.max(38, 12 + math.max(T.DrawnSize("body"), math.ceil(N(go.title:GetStringHeight()) or 0)) + math.max(T.DrawnSize("sub"), math.ceil(N(go.sub:GetStringHeight()) or 0))))
 		w.pay1:SetText(W.L["Wuber picks the best open driver."]); w.pay2:SetText(W.Lf("Pay %s by trade when you land. Nothing up front.", priceText))
 		setShown(w.pay1, true); setShown(w.pay2, true)
 		if type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest((not (W.net and W.net.cantSend)) and go or nil, selected) end
@@ -1208,9 +1218,21 @@ local function buildHome(body)
 	T.Box(s.back.label, s.back, { min = 56, pad = 20 })
 	safeScript(s.back, "OnClick", function()
 		ui.homeList = false
+		ui.placeExpanded = false
+		ui.fromPlaceRow = nil
 		if type(UI.SetSearch) == "function" then UI.SetSearch("") else ui.filter = nil; UI.Refresh(true) end
 	end)
 	s.back:Hide()
+	-- (2.9.2) 1-tap toggle between list-focus mode and full Home chrome
+	s.moreToggle = T.Pill(sheet, W.L["Show more"], "dark", 64, 22)
+	s.moreToggle:SetPoint("TOPRIGHT", sheet, "TOPRIGHT", -PAD, -50)
+	T.Box(s.moreToggle.label, s.moreToggle, { min = 56, max = 140, pad = 12 })
+	safeScript(s.moreToggle, "OnClick", function()
+		ui.listShowMore = not (ui.listShowMore == true)
+		UI.Refresh(true)
+	end)
+	T.Tip(s.moreToggle, function() return ui.listShowMore and W.L["Show less"] or W.L["Show more"] end, function() return ui.listShowMore and W.L["Hide the map"] or W.L["Show the map"] end)
+	s.moreToggle:Hide()
 	-- the bell next to the count while a place is searched
 	-- (design 1, K) a small button with words (was a bare round bell), on its own line at the top of the list.
 	-- Off: the second button (bell). On: the chosen look (violet fill, ink words) and a tick instead of the bell,
@@ -1251,11 +1273,13 @@ local function buildHome(body)
 	safeScript(clip, "OnMouseWheel", function(_, delta)
 		ui.scrollTarget = ui.scrollTarget - (tonumber(delta) or 0) * 64
 		ui.scrollTarget = clamp(ui.scrollTarget, 0, ui.scrollMax or 0)
+		if s.compactList then Mod.updateCompactWindow(s, ui.scrollTarget) end
 		if UI.HeardBlock then UI.HeardBlock.Scrolled() end -- (Heard in chat) its Whisper overlay follows the page once it has settled
 	end)
 	s.clip = clip
 	if type(clip.HookScript) == "function" then
 		pcall(clip.HookScript, clip, "OnSizeChanged", function()
+			if s.compactList then Mod.updateCompactWindow(s, ui.scroll) end
 			local tellChanged = syncTellDock(s)
 			if (tellChanged or (s.empty and s.empty.wanted and s.empty.wanted.tell and s.empty.wanted.tell:IsVisible() and not s.empty.wanted.tell.dockHold)
 				or (W.SCROLL_HOP_ON == true and UI.secure and UI.secure.scrollHop))
@@ -1325,15 +1349,21 @@ local function buildHome(body)
 	safeScript(s.main, "OnClick", function(self)
 		if self.mode == "raid" then
 			raidAction()
+		elseif self.mode == "fastest" then
+			if self.driverKey then UI.OpenDriverConfirm(self.driverKey) end
 		else
 			usualGo(s.usual)
 		end
 	end)
 	T.Tip(s.main, function(self)
-		return self.mode == "raid" and W.L["Request a summon"] or W.L["Your usual"]
+		if self.mode == "raid" or self.mode == "fastest" then return W.L["Request a summon"] end
+		return W.L["Your usual"]
 	end, function(self)
 		if self.mode == "raid" then
 			return W.L["Puts you on your raid's summon list (the same as typing 123 in raid chat). A Warlock summons you to the raid; accept when it pops. It costs nothing."]
+		end
+		if self.mode == "fastest" then
+			return W.L["Your most frequent ride. One click takes you straight to booking it."]
 		end
 		return W.L["Your most frequent ride. One click takes you straight to booking it."]
 	end)
@@ -1343,10 +1373,35 @@ local function buildHome(body)
 		ui.manual = "home"
 		ui.confirmKey = nil
 		A.SlideUp(sheet, 40, 0.32)
-		A.FadeIn(s.map, 0.3)
+		if not s.listFocusOn then A.FadeIn(s.map, 0.3) end
 		s.staggerNext = true
 	end
 
+	local function restoreChrome(all)
+		local wasFocus = s.listFocusOn == true
+		s.listFocusOn = false
+		if not wasFocus then s.chromeMode = "normal"; return end
+		s.chromeMode = "normal"
+		if not s.wide then
+			setShown(s.map, true)
+			setShown(s.grab, true)
+			Mod.SyncSheet(s)
+			if wasFocus and s.map and s.map:IsVisible() and all then updateMap(s.map, all) end
+		end
+		s.search:ClearAllPoints()
+		s.search:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -20)
+		s.header:ClearAllPoints()
+		s.header:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -(KitMod.LIST_TOP - 14))
+		s.back:ClearAllPoints()
+		s.back:SetPoint("TOPRIGHT", sheet, "TOPRIGHT", -PAD, -((KitMod.LIST_TOP - 14) - 2))
+		s.header.wuberLines = nil
+		s.header.wuberMin = nil
+		s.header.wuberFitOn = nil
+		Try(s.header, "SetWordWrap", true)
+		Try(s.header, "SetMaxLines", 2)
+		T.FitOrWrap(s.header)
+	end
+	s.restoreChrome = restoreChrome
 	local runUpdate
 	function runUpdate()
 		Mod.SyncSheet(s)
@@ -1373,6 +1428,9 @@ local function buildHome(body)
 		end
 		local adv, bookingOn, raid = W.Advanced(), type(W.Booking) == "table" and W.Booking.ON == true, UI.RaidHere()
 		if (not adv) and bookingOn and (not ui.homeList) and (not ui.filter) and (not raid) then
+			restoreChrome(all)
+			Mod.hideManyRows(s)
+			setShown(s.moreToggle, false)
 			if not s.where then s.where = buildWhere(s, s.sheet) end
 			setShown(s.search, false); setShown(s.chips, false); setShown(s.header, false); setShown(s.count, false)
 			setShown(s.bell, false); setShown(s.clip, false); setShown(s.main, false); setShown(s.back, false); setShown(s.where, true)
@@ -1385,39 +1443,109 @@ local function buildHome(body)
 			if ui.armedPlace and ui.armedPlace.button == s.where.go and type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end
 		end
 		setShown(s.search, true); setShown(s.clip, true); setShown(s.header, true)
-		local showBack = (not adv) and bookingOn
-		setShown(s.back, showBack)
-		s.hintOn = (not hasOM) and ui.openMapHintOn == true and not (W.db and W.db.openMapHint) -- (design 2) the last row of the list: UI.LayoutCards shows it
 		local f = ui.filter
-		s.header:SetText(f and f.place and W.Lf("Drivers to %s", W.PlaceLabel(f.place)) or (f and W.L["Matching drivers"] or W.L["Drivers online"]))
+		if not f then
+			ui.fromPlaceRow = nil
+			ui.placeExpanded = false
+		end
+		local manyOn = W.MANY_DRIVERS_ON == true
+		local showBack = ((not adv) and bookingOn) or (manyOn and f ~= nil and ui.fromPlaceRow == true)
+		setShown(s.back, showBack)
 		-- the list bar: Open now leaves out the drivers who cannot take the rider now, the chosen order sorts the rest
 		local hiddenN = 0
 		if type(ListBarMod.Apply) == "function" then list, hiddenN = ListBarMod.Apply(list) end
+		local canListFocus = manyOn and (#list > 0) and (not s.wide)
+		local listFocus = canListFocus and (ui.listShowMore ~= true)
+		if listFocus then
+			s.listFocusOn = true
+			if s.chromeMode ~= "focus" then
+				s.chromeMode = "focus"
+				if s.grab then s.grab.drag = nil; s.grab.snapping = nil; s.grab:SetScript("OnUpdate", nil) end
+				s.search:ClearAllPoints()
+				s.search:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -8)
+				s.header:ClearAllPoints()
+				s.header:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -50)
+				s.back:ClearAllPoints()
+				s.back:SetPoint("TOPRIGHT", sheet, "TOPRIGHT", -PAD, -50)
+				s.header.wuberMin = 11
+				T.FitOrWrap(s.header)
+			end
+			setShown(s.map, false)
+			setShown(s.grab, false)
+			if s.sheetTop ~= SHEET_LIST_TOP then placeSheet(s, SHEET_LIST_TOP) end
+		else
+			restoreChrome(all)
+		end
+		s.hintOn = (not listFocus) and (not hasOM) and ui.openMapHintOn == true and not (W.db and W.db.openMapHint) -- (design 2) the last row of the list: UI.LayoutCards shows it
+		local dlMod = W.Mod and W.Mod("Net.DriverList")
+		local DL = dlMod and dlMod.DL
+		local manyThresh = (type(DL) == "table" and tonumber(DL.MANY_THRESHOLD)) or 21
+		local placeGroups = (manyOn and (not f) and #list >= manyThresh and type(DL) == "table" and type(DL.PlaceGroups) == "function") and DL.PlaceGroups(list) or nil
+		local maxPerPlace = 0
+		if placeGroups then
+			for _, g in ipairs(placeGroups) do
+				if (g.count or 0) > maxPerPlace then maxPerPlace = g.count or 0 end
+			end
+		end
+		local placeMode = manyOn and (not f) and (maxPerPlace >= manyThresh or #list > 40)
+		if placeMode then
+			s.header:SetText(W.L["Places with drivers"])
+		else
+			s.header:SetText(f and f.place and W.Lf("Drivers to %s", W.PlaceLabel(f.place)) or (f and W.L["Matching drivers"] or W.L["Drivers online"]))
+		end
 		s.barPushed = false
 		local open = 0
 		for _, d in ipairs(list) do
 			if d.state == "open" then open = open + 1 end
 		end
-		local showCount = adv and #list > 0
+		local showMore = canListFocus
+		setShown(s.moreToggle, showMore)
+		local backW = showBack and (N(s.back:GetWidth()) or 56) or 0
+		local toggleW = 0
+		if showMore then
+			local mtLabel = listFocus and W.L["Show more"] or W.L["Show less"]
+			if s.moreToggle.curLabel ~= mtLabel then
+				s.moreToggle.curLabel = mtLabel
+				s.moreToggle:SetLabel(mtLabel)
+			end
+			toggleW = N(s.moreToggle:GetWidth()) or 74
+			local mtY = listFocus and -50 or -((KitMod.LIST_TOP - 14) - 2)
+			local mtX = -PAD - (showBack and (backW + 6) or 0)
+			if s.moreToggle.anchY ~= mtY or s.moreToggle.anchX ~= mtX then
+				s.moreToggle.anchY, s.moreToggle.anchX = mtY, mtX
+				s.moreToggle:ClearAllPoints()
+				s.moreToggle:SetPoint("TOPRIGHT", s.sheet, "TOPRIGHT", mtX, mtY)
+			end
+		end
+		local showCount = adv and #list > 0 and not showBack and not listFocus
 		s.count:SetText(showCount and W.Lf("%d open · %d online", open, #list) or "")
 		setShown(s.count, showCount)
 		-- the bell (a place searched) sits right of the header; the count moves left of it
 		local place = f and f.place
 		-- (design 1, K) with no driver listed the empty state has its own "Tell me when one opens" button
-		local bellOn = adv and place ~= nil and #list > 0
+		local bellOn = (not listFocus) and adv and place ~= nil and #list > 0
 		setShown(s.bell, bellOn)
 		if bellOn then s.bell:SetOn(isWatching(place)) end
 		s.count:ClearAllPoints()
-		s.count:SetPoint("TOPRIGHT", s.sheet, "TOPRIGHT", -PAD, -((KitMod.LIST_TOP - 14) + 4))
+		s.count:SetPoint("TOPRIGHT", s.sheet, "TOPRIGHT", -PAD - (showBack and (backW + 8) or 0) - (showMore and (toggleW + 8) or 0), -((KitMod.LIST_TOP - 14) + 4))
 		-- (r47, REV-r47-1) the heading keeps to the room the count and the bell leave: it shrinks first, and a place
 		-- still too long wraps, so "Drivers to Feathermoon Stronghold" never draws over "0 open · 1 online"
-		local rightW = showCount and (N(T.TextWidth(s.count)) or 0) or (showBack and (N(s.back:GetWidth()) or 56) or 0)
-		s.header:SetWidth(math.max(120, INNER - rightW - 8))
-		UI.FillPlaceChips(s, all)
+		local countW = showCount and (N(T.TextWidth(s.count)) or 0) or 0
+		local rightW = 0
+		if showBack then rightW = backW end
+		if showMore then rightW = rightW + (rightW > 0 and 6 or 0) + toggleW end
+		if showCount then rightW = rightW + (rightW > 0 and 8 or 0) + countW end
+		s.header:SetWidth(math.max(96, INNER - rightW - (listFocus and 4 or 8)))
+		if listFocus then
+			T.FitOrWrap(s.header)
+			s.chips:Hide()
+		else
+			UI.FillPlaceChips(s, all)
+		end
 		local ud, udest = nil, nil
-		if not f then ud, udest = usualRide() end
+		if (not f) and (not listFocus) then ud, udest = usualRide() end
 		local u, rc = s.usual, s.raidCard
-		s.listTop = UI.LIST_PAD
+		s.listTop = listFocus and 2 or UI.LIST_PAD
 		local headExtra, drawnLines = 0, N(Try(s.header, "GetNumLines")) or 1
 		if s.header.wuberWrapped or drawnLines >= 2 then
 			local lines = math.max(2, N(s.header.wuberLines) or 2, drawnLines)
@@ -1431,21 +1559,37 @@ local function buildHome(body)
 			s.bell:SetParent(content); s.bell:ClearAllPoints(); s.bell:SetPoint("TOPLEFT", content, "TOPLEFT", PAD, -s.listTop)
 			T.Fit(s.bell.label); s.listTop = s.listTop + 38
 		end
-		local mine, bc = UI.BountyMine(), s.bountyChip
-		s.emptyUnder, s.flightRow = nil, nil
+		local mine, bc = (not listFocus) and UI.BountyMine() or nil, s.bountyChip
+		s.emptyUnder = nil
+		if listFocus and s.flightRow then s.flightRow:Hide() end
+		s.flightRow = nil
 		local chanText, cn = W.ChannelNote and W.ChannelNote(), s.channelNote
 		setShown(cn, chanText ~= nil)
 		if chanText then
 			cn:SetText(chanText); cn:ClearAllPoints(); cn:SetPoint("TOPLEFT", content, "TOPLEFT", PAD, -s.listTop)
 			s.listTop, s.emptyUnder = s.listTop + math.ceil(N(cn:GetStringHeight()) or 30) + 8, cn
 		end
-		if UI.FlightMap then local fh, fr = UI.FlightMap.HomeSlot(content, PAD, s.listTop, "top", #list == 0, not s.wide and (ud ~= nil or (s.forYou ~= nil and type(CardsMod.forYouVisible) == "function" and #(CardsMod.forYouVisible() or {}) > 0))) s.listTop = s.listTop + fh if fr then s.emptyUnder = fr end end
+		if UI.FlightMap then
+			if listFocus then
+				UI.FlightMap.HomeSlot(content, PAD, s.listTop, "top", true, true)
+			else
+				local fh, fr = UI.FlightMap.HomeSlot(content, PAD, s.listTop, "top", #list == 0, not s.wide and (ud ~= nil or (s.forYou ~= nil and type(CardsMod.forYouVisible) == "function" and #(CardsMod.forYouVisible() or {}) > 0)))
+				s.listTop = s.listTop + fh
+				if fr then s.emptyUnder = fr end
+			end
+		end
 		-- (2.8.0) the Wuber Eats card goes high, above the cards and the driver list, while there is no ride business on the
 		-- page (no search, no raid summons, no bounty of yours); else it keeps its place under them
 		local eatsEarly = (not f) and (not raid) and (not mine)
-		if eatsEarly and type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end
-		local deferForYou = (not f) and (not s.wide) and (ud ~= nil) and (#list > 0) and s.forYou ~= nil and type(CardsMod.layoutForYou) == "function"
-		if not deferForYou then
+		if listFocus then
+			if s.eatsCard then s.eatsCard:Hide() end
+			if s.scrollHopCard then s.scrollHopCard:Hide() end
+		end
+		if (not listFocus) and eatsEarly and type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.eatsCard = ec; s.emptyUnder = ec end end
+		local deferForYou = (not listFocus) and (not f) and (not s.wide) and (ud ~= nil) and (#list > 0) and s.forYou ~= nil and type(CardsMod.layoutForYou) == "function"
+		if listFocus then
+			if s.forYou then s.forYou:Hide() end
+		elseif not deferForYou then
 			local fyH = (not f and s.forYou and type(CardsMod.layoutForYou) == "function") and CardsMod.layoutForYou(s, s.listTop) or 0
 			if fyH > 0 then s.listTop = s.listTop + fyH; s.emptyUnder = s.forYou elseif s.forYou then s.forYou:Hide() end
 		end
@@ -1473,7 +1617,7 @@ local function buildHome(body)
 		-- (2.3.2, B4) open as a driver and others are listed too: a chip says you are live (never a bookable card)
 		local own = (not f) and ownBeacon() or nil
 		local oc = s.ownChip
-		if own and #list > 0 then
+		if (not listFocus) and own and #list > 0 then
 			oc.text:SetText(ownYoure(own.state) .. " · " .. ownSummary(own))
 			local tall = oc.text.wuberWrapped == true
 			oc:SetHeight(tall and 44 or 28) -- (design 3) two lines at the sub size: 44, on the grid
@@ -1509,8 +1653,10 @@ local function buildHome(body)
 			u.key = nil
 			u:Hide()
 		end
-			if not eatsEarly and type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.emptyUnder = ec end end -- (2.6.0) the Wuber Eats card
-		do local shMod = W.Mod and W.Mod("UI.Rider.ScrollHop"); if type(shMod) == "table" and type(shMod.HomeSlot) == "function" then local sh, sc = shMod.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(sh) or 0) if sc then s.emptyUnder = sc end end end -- (2.6.1) the Scroll Hop card
+		if (not listFocus) and (not eatsEarly) and type(W.Eats) == "table" and type(W.Eats.HomeSlot) == "function" then local eh, ec = W.Eats.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(eh) or 0) if ec then s.eatsCard = ec; s.emptyUnder = ec end end -- (2.6.0) the Wuber Eats card
+		if not listFocus then
+			do local shMod = W.Mod and W.Mod("UI.Rider.ScrollHop"); if type(shMod) == "table" and type(shMod.HomeSlot) == "function" then local sh, sc = shMod.HomeSlot(content, INNER, PAD, s.listTop) s.listTop = s.listTop + (tonumber(sh) or 0) if sc then s.scrollHopCard = sc; s.emptyUnder = sc end end end -- (2.6.1) the Scroll Hop card
+		end
 		if UI.FlightMap and #list == 0 and not f then UI.FlightMap.EmptySlot(s, content, PAD) end
 		-- (2.3.2, E2) the card is gone because no driver serves the usual place: say so, no button
 		local note = s.usualNote
@@ -1521,20 +1667,30 @@ local function buildHome(body)
 				if d.state == "open" and d.dest and (d.dest == upl or (type(W.SamePlace) == "function" and call(W.SamePlace, d.dest, upl) == true)) then upl = nil break end
 			end
 		end
-		-- (design 2, 2.4) the one main button: "Request a summon" while a raid card is up and not queued, else
-		-- "Ride again · <place> · <price>" while "Your usual" shows. The list ends above it.
-		local mainOn = raidMain or ud ~= nil
-		s.main.mode = raidMain and "raid" or "usual"
+		-- (design 2, 2.4, 2.9.2) the one main button: "Request a summon" while a raid card is up and not queued, else
+		-- "Ride again · <place> · <price>" while "Your usual" shows, else "Request fastest · <place> · <price>" in Place-First mode.
+		local fastestGrp = (placeMode and not raidMain and not ud and placeGroups and placeGroups[1]) or nil
+		local fastestDrv = (fastestGrp and fastestGrp.fastest and fastestGrp.fastest.state == "open") and fastestGrp.fastest or nil
+		local mainOn = (not listFocus) and (raidMain or ud ~= nil or fastestDrv ~= nil)
+		s.main.mode = (not listFocus) and (raidMain and "raid" or (ud ~= nil and "usual" or (fastestDrv and "fastest" or nil))) or nil
+		s.main.driverKey = (not listFocus and fastestDrv) and fastestDrv.key or nil
 		setShown(s.main, mainOn)
-		if raidMain then
-			s.main:SetLabel(W.L["Request a summon"])
-		elseif ud then
-			s.main:SetLabel(W.Lf("Ride again · %s · %s", W.PlaceLabel(udest), money(ud.price)))
+		if not listFocus then
+			if raidMain then
+				s.main:SetLabel(W.L["Request a summon"])
+			elseif ud then
+				s.main:SetLabel(W.Lf("Ride again · %s · %s", W.PlaceLabel(udest), money(ud.price)))
+			elseif fastestDrv then
+				local fp = (type(DL) == "table" and type(DL.DisplayPrice) == "function") and DL.DisplayPrice(fastestDrv) or fastestDrv.price
+				s.main:SetLabel(W.Lf("Request fastest · %s · %s", W.PlaceLabel(fastestGrp.place), money(fp)))
+			end
 		end
-		local clipTop = (#list > 0 or hiddenN > 0) and (LIST_TOP + 6 + headExtra) or LIST_TOP
+		local clipTop = listFocus and (76 + headExtra) or ((#list > 0 or hiddenN > 0) and (LIST_TOP + 6 + headExtra) or LIST_TOP)
+		local clipBot = mainOn and (T.MAIN.foot + T.MAIN.h + 8) or 8
+		s.clipTopNow, s.mainOnNow = clipTop, mainOn
 		clip:ClearAllPoints()
 		clip:SetPoint("TOPLEFT", sheet, "TOPLEFT", 0, -clipTop)
-		clip:SetPoint("BOTTOMRIGHT", sheet, "BOTTOMRIGHT", 0, mainOn and (T.MAIN.foot + T.MAIN.h + 8) or 8)
+		clip:SetPoint("BOTTOMRIGHT", sheet, "BOTTOMRIGHT", 0, clipBot)
 		if upl and not atHere(upl) and #list > 0 then
 			note:SetText(W.Lf("Your usual: %s - nobody's there right now", W.PlaceLabel(upl)))
 			note:ClearAllPoints()
@@ -1546,42 +1702,58 @@ local function buildHome(body)
 		end
 		-- the Sort and Open now chips and the grey line under them stand right above the driver rows (while there is a
 		-- list, or Open now hid it)
-		if type(ListBarMod.LayoutBar) == "function" then s.listTop = s.listTop + ListBarMod.LayoutBar(s, #list > 0 or hiddenN > 0, s.listTop) end
+		if listFocus then
+			if s.listBar then s.listBar:Hide() end
+		elseif type(ListBarMod.LayoutBar) == "function" then
+			s.listTop = s.listTop + ListBarMod.LayoutBar(s, #list > 0 or hiddenN > 0, s.listTop)
+		end
 		local keepScroll = ui.scrollTarget -- (H24-14) an empty state taller than the list scrolls (below)
-		if type(W.Eats) == "table" and type(W.Eats.HomeReveal) == "function" then keepScroll = W.Eats.HomeReveal(N(clip:GetHeight()), keepScroll) or keepScroll end -- (2.8.0) the Eats order screen just opened: its Order button in view
+		if (not listFocus) and type(W.Eats) == "table" and type(W.Eats.HomeReveal) == "function" then keepScroll = W.Eats.HomeReveal(N(clip:GetHeight()), keepScroll) or keepScroll end -- (2.8.0) the Eats order screen just opened: its Order button in view
 		s.preGfUnder, s.preGfTop = s.emptyUnder, s.listTop
 		if s.rows then s.rows.onLayout = nil end
-		UI.LayoutCards(s, list)
+		local placeRowsH = 0
+		local compactListH = 0
+		if placeMode and placeGroups then
+			placeRowsH = Mod.layoutPlaceMode(s, placeGroups)
+		elseif manyOn and #list > 0 then
+			compactListH = Mod.layoutCompactList(s, list, s.listTop or 0)
+		else
+			Mod.hideManyRows(s)
+			UI.LayoutCards(s, list)
+		end
 		local function growContent(newH)
 			s.content:SetHeight(math.max(10, newH))
-			local clipH = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - clipTop - 8)
+			local clipH = N(s.clip:GetHeight()) or (KitMod.BodyH() - (s.sheetTop or SHEET_TOP) - clipTop - clipBot)
 			ui.scrollMax = math.max(0, newH - clipH); ui.scrollTarget = clamp(keepScroll or 0, 0, ui.scrollMax)
 		end
 		local function placeBelowRows(rowsH)
 			local top, totalRowsH = s.gfPushed and (s.listTop or 0) or (s.rowsTop or s.listTop or 0), s.gfPushed and 0 or (rowsH or 0)
-			if UI.FlightMap and not s.gfPushed then local fh = UI.FlightMap.HomeSlot(content, PAD, totalRowsH > 0 and (top + totalRowsH + 8) or top, "under", #list == 0) if fh > 0 then totalRowsH = totalRowsH + fh end end
+			if (not listFocus) and UI.FlightMap and not s.gfPushed then local fh = UI.FlightMap.HomeSlot(content, PAD, totalRowsH > 0 and (top + totalRowsH + 8) or top, "under", #list == 0) if fh > 0 then totalRowsH = totalRowsH + fh end end
 			if not s.gfPushed and s.gfFirst and (s.gfBlockH or 0) > 0 then
 				local gy = totalRowsH > 0 and (top + totalRowsH + 8) or top
 				s.gfFirst:ClearAllPoints(); s.gfFirst:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -gy)
 				totalRowsH = (totalRowsH > 0 and (totalRowsH + 8) or 0) + s.gfBlockH
 			end
-			local height = math.max(10, top + totalRowsH + UI.LIST_PAD)
+			local footPad = listFocus and 4 or UI.LIST_PAD
+			local height = math.max(10, top + totalRowsH + footPad)
 			growContent(height)
 			if deferForYou then
 				local fyY = height - UI.LIST_PAD + 8
 				local dfH = CardsMod.layoutForYou(s, fyY) or 0
 				if dfH > 0 then height = fyY + dfH + UI.LIST_PAD - 8; growContent(height) end
 			end
-			if #list > 0 or hiddenN > 0 then
-				local clipH, footY = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - clipTop - 8), height - UI.LIST_PAD + 6
+			if listFocus then
+				if s.listFoot then s.listFoot:Hide() end
+			elseif #list > 0 or hiddenN > 0 then
+				local clipH, footY = N(s.clip:GetHeight()) or (KitMod.BodyH() - (s.sheetTop or SHEET_TOP) - clipTop - clipBot), height - UI.LIST_PAD + 6
 				local footH = type(ListBarMod.LayoutFoot) == "function" and ListBarMod.LayoutFoot(s, hiddenN, #list, footY) or 0
 				local noteOnly = s.listFoot and not (s.listFoot.show:IsShown() or s.listFoot.recent:IsShown())
 				if noteOnly and footH > 0 and footY < clipH and footY + footH > clipH then footY = math.ceil(clipH) + 2; footH = ListBarMod.LayoutFoot(s, hiddenN, #list, footY) or 0 end
 				if footH > 0 then growContent(footY + footH + UI.LIST_PAD - 6) end
 			end
-			if UI.FlightMap then -- (2.7.0) a Stowaways-only row ends the page
+			if (not listFocus) and UI.FlightMap then -- (2.7.0) a Stowaways-only row ends the page
 				local h = N(s.content:GetHeight()) or height
-				local view = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - clipTop - 8)
+				local view = N(s.clip:GetHeight()) or (KitMod.BodyH() - (s.sheetTop or SHEET_TOP) - clipTop - clipBot)
 				-- a row lifted above the drivers keeps a page that fits fitting: a layout that changed it is run again
 				if UI.FlightMap.Settle(h, view) then s.flightAgain = true end
 				local th = UI.FlightMap.TailSlot(content, h, view)
@@ -1589,8 +1761,14 @@ local function buildHome(body)
 			end
 		end
 		if deferForYou or #list > 0 or hiddenN > 0 then
-			placeBelowRows((s.rows and s.rows:IsShown()) and (N(s.rows.height) or N(s.rows:GetHeight()) or 0) or 0)
-			if s.rows and (#list > 0 or hiddenN > 0) then s.rows.onLayout = function(_, h) if s.rows:IsShown() then placeBelowRows(N(h) or 0) end end end
+			if placeMode and placeGroups then
+				placeBelowRows(placeRowsH)
+			elseif manyOn and #list > 0 then
+				placeBelowRows(compactListH)
+			else
+				placeBelowRows((s.rows and s.rows:IsShown()) and (N(s.rows.height) or N(s.rows:GetHeight()) or 0) or 0)
+				if s.rows and (#list > 0 or hiddenN > 0) then s.rows.onLayout = function(_, h) if s.rows:IsShown() then placeBelowRows(N(h) or 0) end end end
+			end
 		elseif type(ListBarMod.LayoutFoot) == "function" then ListBarMod.LayoutFoot(s, 0, math.huge, 0) end
 		-- the empty state
 		local empty = #list == 0 and not raid and hiddenN == 0
@@ -1849,7 +2027,12 @@ local function buildHome(body)
 		elseif s.empty:IsShown() then
 			s.empty.moreOpen = false; s.empty.pulse:Stop(); s.empty:Hide(); syncTellDock(s)
 		end
-		if not empty and (ui.scroll or 0) > (ui.scrollMax or 0) then ui.scroll = ui.scrollMax or 0; content:ClearAllPoints(); content:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, ui.scroll) end
+		if not empty and (ui.scroll or 0) > (ui.scrollMax or 0) then
+			ui.scroll = ui.scrollMax or 0
+			content:ClearAllPoints()
+			content:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, ui.scroll)
+			if s.compactList then Mod.updateCompactWindow(s, ui.scroll) end
+		end
 		s.search.Hint()
 	end
 
@@ -2086,6 +2269,514 @@ function UI.LayoutCards(s, list)
 	end
 end
 
+-- (2.9.2) Many Drivers: Place-First Summary rows (42 px, ui.placePool) and virtualized
+-- compact 1-line driver rows (38 px, gap 3 px, stride 41 px, ui.compactPool <= 24).
+local PLACE_ROW_H, PLACE_ROW_GAP = 42, 3
+local COMPACT_ROW_H, COMPACT_ROW_GAP = 38, 3
+local COMPACT_STRIDE = COMPACT_ROW_H + COMPACT_ROW_GAP
+local COMPACT_MAX_WINDOW = 24
+
+local function displayPriceOf(d)
+	local dlMod = W.Mod and W.Mod("Net.DriverList")
+	local DL = dlMod and dlMod.DL
+	if type(DL) == "table" and type(DL.DisplayPrice) == "function" then return DL.DisplayPrice(d) end
+	return d and d.price or 0
+end
+
+local function buildPlaceRow(parent)
+	local r = CreateFrame("Button", nil, parent)
+	r:SetSize(INNER, PLACE_ROW_H)
+	r.bg = T.Rounded(r, "card", 12, "BACKGROUND", 0)
+	if type(T.Glass) == "function" then T.Glass(r.bg) end
+	r.edge = T.Rounded(r, "line", 13, "BACKGROUND", -1, 1)
+	r.chevron = T.Icon(r, "chevron", 12, "offText", "OVERLAY")
+	r.chevron:SetPoint("TOPRIGHT", r, "TOPRIGHT", -12, -8)
+	r.price = T.Text(r, "sub", "gold", "RIGHT", "bold")
+	r.price:SetPoint("RIGHT", r.chevron, "LEFT", -6, 0)
+	Try(r.price, "SetWordWrap", false)
+	Try(r.price, "SetMaxLines", 1)
+	r.title = T.Text(r, "body", "white", "LEFT", "bold")
+	r.title:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -5)
+	Try(r.title, "SetWordWrap", false)
+	Try(r.title, "SetMaxLines", 1)
+	r.sub = T.Text(r, "sub", "muted", "LEFT", "regular")
+	r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -24)
+	Try(r.sub, "SetWordWrap", false)
+	Try(r.sub, "SetMaxLines", 1)
+	r:RegisterForClicks("LeftButtonUp")
+	safeScript(r, "OnEnter", function(self) self.bg:SetColor("hover") end)
+	safeScript(r, "OnLeave", function(self) self.bg:SetColor("card") end)
+	T.Press(r, { fill = r.bg })
+	safeScript(r, "OnClick", function(self)
+		if not self.place then return end
+		ui.placeExpanded = false
+		ui.fromPlaceRow = true
+		applySearch(self.place, true)
+	end)
+	T.Tip(r, function(self) return self.place and W.PlaceLabel(self.place) or W.L["Places with drivers"] end)
+	return r
+end
+
+local function buildCompactRow(parent)
+	local r = CreateFrame("Button", nil, parent)
+	r:SetSize(INNER, COMPACT_ROW_H)
+	r.bg = T.Rounded(r, "card", 10, "BACKGROUND", 0)
+	if type(T.Glass) == "function" then T.Glass(r.bg) end
+	r.edge = T.Rounded(r, "line", 11, "BACKGROUND", -1, 1)
+	r.chevron = T.Icon(r, "chevron", 12, "offText", "OVERLAY")
+	r.chevron:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+	r.price = T.Text(r, "sub", "gold", "RIGHT", "bold")
+	r.price:SetPoint("RIGHT", r.chevron, "LEFT", -4, 0)
+	Try(r.price, "SetWordWrap", false)
+	Try(r.price, "SetMaxLines", 1)
+	r.meta = T.Text(r, "caption", "muted", "RIGHT", "regular")
+	r.meta:SetPoint("RIGHT", r.price, "LEFT", -6, 0)
+	Try(r.meta, "SetWordWrap", false)
+	Try(r.meta, "SetMaxLines", 1)
+	r.title = T.Text(r, "sub", "white", "LEFT", "bold")
+	r.title:SetPoint("LEFT", r, "LEFT", 10, 0)
+	Try(r.title, "SetWordWrap", false)
+	Try(r.title, "SetMaxLines", 1)
+	r:RegisterForClicks("LeftButtonUp")
+	safeScript(r, "OnEnter", function(self) self.bg:SetColor("hover") end)
+	safeScript(r, "OnLeave", function(self) self.bg:SetColor("card") end)
+	T.Press(r, { fill = r.bg })
+	safeScript(r, "OnClick", function(self)
+		if not self.key then return end
+		if self.disabled then
+			UI.Toast(W.Lf("%s has paused for now", self.short or W.L["This driver"]), "info")
+			return
+		end
+		UI.OpenDriverConfirm(self.key)
+	end)
+	T.Tip(r, function(self) return self.view and self.view.service or W.L["Ride"] end)
+	return r
+end
+
+local function fillCompactRow(r, d)
+	r.key, r.short, r.view = d.key, d.short, d
+	r.disabled = d.state == "paused"
+	r:SetAlpha(r.disabled and 0.55 or 1)
+	-- 1. Rank emblem (16 px, founder crest for creator) left of name
+	local rankN = N(d.rank)
+	rankN = (rankN and rankN >= 1) and math.floor(rankN) or nil
+	local rung = (rankN and type(W.RankOf) == "function") and W.RankOf(rankN) or nil
+	local isCreator = d.creator == true
+	local topRank = rung ~= nil and rung >= (W.TOP_RANK_RUNG or 9)
+	local titleTone = topRank and "gold" or "white"
+	if r.titleTone ~= titleTone then
+		r.titleTone = titleTone
+		r.title.wuberColor = titleTone
+		r.title:SetTextColor(T.RGB(titleTone))
+	end
+	local FXm = W.FX
+	local titleId = nil
+	if (rung or isCreator) and type(FXm) == "table" and type(FXm.TitleForRung) == "function" then
+		titleId = FXm.TitleForRung(rung, isCreator)
+	end
+	if titleId and not r.medal and type(FXm.TitleEmblem) == "function" then
+		r.medal = FXm.TitleEmblem(r, 16, 16)
+	end
+	local medalShown = false
+	if r.medal then
+		if titleId then
+			local mgold = (d.vig == true and not isCreator) and true or false
+			if r.medalId ~= titleId or r.medalGold ~= mgold then
+				r.medalId, r.medalGold = titleId, mgold
+				r.medal:SetTitle(titleId, mgold)
+			end
+			medalShown = r.medal:IsShown() == true
+			if medalShown then
+				r.medal:ClearAllPoints()
+				r.medal:SetPoint("LEFT", r, "LEFT", 10, 0)
+			end
+		else
+			r.medalId, r.medalGold = nil, nil
+			r.medal:Hide()
+		end
+	end
+	local leftX = medalShown and 30 or 10
+	if r.titleLeftX ~= leftX then
+		r.titleLeftX = leftX
+		r.title:ClearAllPoints()
+		r.title:SetPoint("LEFT", r, "LEFT", leftX, 0)
+	end
+	-- 2. Right block: price + chevron
+	local isGuildFree = type(W.GuildRideWith) == "function" and W.GuildRideWith(d)
+	local priceText = isGuildFree and W.L["On the house (guild)"] or money(displayPriceOf(d))
+	r.price:SetText(priceText)
+	local pwRaw = math.ceil(N(T.MeasureText(priceText, "sub", "bold")) or 40) + 6
+	if T.poppins == false then
+		pwRaw = math.max(pwRaw, math.ceil((N(T.FitWidth(r.price, priceText, "sub", "bold")) or 0) / T.FIT.margin) + 6)
+	end
+	local pwCap = isGuildFree and 115 or 108
+	local pw = math.min(pwCap, pwRaw)
+	r.price:SetWidth(pw)
+	T.Fit(r.price)
+	local rightEdge = 8 + 12 + 4 + pw + 6
+	-- 3. Wait / ready indicator right of name, aligned before price
+	local metaText, metaTone
+	if d.state == "paused" then
+		metaText, metaTone = W.L["Paused"], "muted"
+	elseif d.state == "busy" then
+		metaText, metaTone = W.L["Busy"], "muted"
+	elseif tonumber(d.avgSummon) and tonumber(d.avgSummon) > 0 then
+		metaText, metaTone = string.format("~%ds", math.floor(tonumber(d.avgSummon) + 0.5)), "muted"
+	else
+		metaText, metaTone = W.L["Ready"], "open"
+	end
+	local metaRaw = math.ceil(N(T.MeasureText(metaText, "caption", "regular")) or 32) + 6
+	metaRaw = math.max(metaRaw, math.ceil((N(T.FitWidth(r.meta, metaText, "caption", "regular")) or 0) / T.FIT.margin) + 6)
+	local metaW = math.min(96, metaRaw)
+	local rightReserved = rightEdge
+	if INNER - leftX - rightEdge - metaW - 6 >= 70 then
+		if r.metaTone ~= metaTone then
+			r.metaTone = metaTone
+			r.meta.wuberColor = metaTone
+			r.meta:SetTextColor(T.RGB(metaTone))
+		end
+		r.meta.wuberMin = 8
+		r.meta:SetText(metaText)
+		r.meta:SetWidth(metaW)
+		T.Fit(r.meta)
+		r.meta:Show()
+		rightReserved = rightEdge + metaW + 6
+	else
+		r.meta:Hide()
+	end
+	-- 4. Optional badges after name: BALLER/Glow-Up (16 px) and WUBER HOUR
+	local availLeft = math.max(40, INNER - leftX - rightReserved)
+	local glowTier = type(UI.GlowBadgeTier) == "function" and UI.GlowBadgeTier(d.key) or nil
+	if glowTier and not r.glow and type(UI.GlowBadgeFrame) == "function" then
+		r.glow = UI.GlowBadgeFrame(r, 16)
+		pcall(r.glow.HookScript, r.glow, "OnEnter", function(self)
+			local fn = r:GetScript("OnEnter"); if fn then fn(r) end
+			self.wuberTipShown = true
+			T.RefreshTip(self)
+		end)
+		pcall(r.glow.HookScript, r.glow, "OnLeave", function()
+			local fn = r:GetScript("OnLeave"); if fn then fn(r) end
+			T.PressUp(r)
+		end)
+		safeScript(r.glow, "OnMouseDown", function() T.PressDown(r) end)
+		safeScript(r.glow, "OnMouseUp", function(_, button)
+			T.PressUp(r)
+			if button == "LeftButton" and r:IsMouseOver() then r:Click("LeftButton") end
+		end)
+	end
+	local hasGlow = false
+	if r.glow then
+		if glowTier then
+			if r.glowTier ~= glowTier then
+				local shown = r.glow:SetTier(glowTier) == true
+				r.glowTier = shown and glowTier or nil
+				hasGlow = shown
+			else
+				hasGlow = r.glow:IsShown() == true
+			end
+		else
+			r.glowTier = nil
+			r.glow:SetTier(nil)
+		end
+	end
+	local whW = 0
+	if d.wuberHour == true then
+		if not r.whChip then r.whChip = T.Badge(r, W.L["WUBER HOUR"], "gold") end
+		whW = (N(r.whChip:GetWidth()) or 76) + 4
+	end
+	local showWH = (d.wuberHour == true) and (availLeft >= whW + 44)
+	local badgeUsed = showWH and whW or 0
+	local showGlow = hasGlow and (availLeft - badgeUsed >= 20 + 36)
+	if showGlow then badgeUsed = badgeUsed + 20 end
+	-- 5. Driver name / service (bold, gold for top rank, white otherwise, T.Fit)
+	local nameText = tostring(d.service or d.name or "")
+	r.title.wuberMin = 8
+	r.title:SetText(nameText)
+	local nameW = math.ceil(N(T.MeasureText(nameText, "sub", "bold")) or 72) + 4
+	nameW = math.max(nameW, math.ceil((N(T.FitWidth(r.title, nameText, "sub", "bold")) or 0) / T.FIT.margin) + 4)
+	local nameMax = math.max(36, availLeft - badgeUsed)
+	nameW = math.min(nameMax, nameW)
+	r.title:SetWidth(math.max(36, nameW))
+	T.Fit(r.title)
+	local bx = nameW + 4
+	if showGlow then
+		r.glow:ClearAllPoints()
+		r.glow:SetPoint("LEFT", r.title, "LEFT", bx, 0)
+		r.glow:Show()
+		bx = bx + 20
+	elseif r.glow then
+		r.glow:Hide()
+	end
+	if showWH then
+		r.whChip:ClearAllPoints()
+		r.whChip:SetPoint("LEFT", r.title, "LEFT", bx, 0)
+		r.whChip:Show()
+	elseif r.whChip then
+		r.whChip:Hide()
+	end
+end
+
+local function hidePlaceRows(s)
+	if not s.placeRows then return end
+	ui.placePool = ui.placePool or {}
+	local active = s.placeRows.rows
+	if active then
+		for i = #active, 1, -1 do
+			local r = active[i]
+			r.place = nil
+			r:Hide()
+			ui.placePool[#ui.placePool + 1] = r
+			active[i] = nil
+		end
+	end
+	s.placeRows:Hide()
+end
+
+local function hideCompactRows(s)
+	if s.toggleRow then s.toggleRow:Hide() end
+	s.compactList = nil
+	s.compactFirst, s.compactLast = nil, nil
+	if not s.compactRows then return end
+	ui.compactPool = ui.compactPool or {}
+	local active = s.compactRows.rows
+	if active then
+		for i = #active, 1, -1 do
+			local r = active[i]
+			r.key, r.short, r.view, r.disabled, r.rowIdx = nil, nil, nil, false, nil
+			r:Hide()
+			ui.compactPool[#ui.compactPool + 1] = r
+			active[i] = nil
+		end
+	end
+	if s.compactRows.byIdx then
+		for idx in pairs(s.compactRows.byIdx) do s.compactRows.byIdx[idx] = nil end
+	end
+	s.compactRows:Hide()
+end
+
+function Mod.hideManyRows(s)
+	hidePlaceRows(s)
+	hideCompactRows(s)
+end
+
+local function releaseDriverCards(s)
+	local gone = {}
+	for key in pairs(ui.cards) do gone[#gone + 1] = key end
+	table.sort(gone)
+	for _, key in ipairs(gone) do
+		local c = ui.cards[key]
+		ui.cards[key] = nil
+		c.key = nil
+		c.off = true
+		c:Hide()
+		ui.cardPool[#ui.cardPool + 1] = c
+	end
+	if s.mapHint then
+		s.mapHint.off = true
+		s.mapHint:Hide()
+	end
+	if s.rows then s.rows:Hide() end
+end
+
+function Mod.layoutPlaceMode(s, groups)
+	releaseDriverCards(s)
+	hideCompactRows(s)
+	ui.placePool = ui.placePool or {}
+	if not s.placeRows then
+		s.placeRows = CreateFrame("Frame", nil, s.content)
+		s.placeRows:SetWidth(INNER)
+		s.placeRows:SetFrameLevel(s.content:GetFrameLevel() + 3)
+		s.placeRows.rows = {}
+	end
+	local active = s.placeRows.rows
+	for i = #active, 1, -1 do
+		local r = active[i]
+		r.place = nil
+		r:Hide()
+		ui.placePool[#ui.placePool + 1] = r
+		active[i] = nil
+	end
+	local top = s.listTop or 0
+	local y = 0
+	for i, g in ipairs(groups) do
+		local r = table.remove(ui.placePool)
+		if not r then r = buildPlaceRow(s.placeRows) end
+		r:SetParent(s.placeRows)
+		r.place = g.place
+		local priceText = W.Lf("from %s", money(g.minPrice))
+		r.price:SetText(priceText)
+		local pw = math.ceil(N(T.MeasureText(priceText, "sub", "bold")) or 56) + 12
+		pw = math.max(pw, math.ceil((N(T.FitWidth(r.price, priceText, "sub", "bold")) or 0) / T.FIT.margin) + 12)
+		r.price:SetWidth(pw)
+		T.Fit(r.price)
+		local rightBlockW = 12 + 12 + 6 + pw + 8
+		local availLeft = math.max(60, INNER - 14 - rightBlockW)
+		local titleText = W.PlaceLabel(g.place)
+		r.title:SetText(titleText)
+		r.title:SetWidth(availLeft)
+		T.Fit(r.title)
+		local subText = g.count == 1 and W.L["1 driver"] or W.Lf("%d drivers", g.count)
+		if g.fastestSec and g.fastestSec > 0 then
+			subText = subText .. " · " .. string.format("~%ds", math.floor(g.fastestSec + 0.5))
+		end
+		r.sub:SetText(subText)
+		if g.wuberHour == true then
+			if not r.whChip then r.whChip = T.Badge(r, W.L["WUBER HOUR"], "gold") end
+			local whW = (N(r.whChip:GetWidth()) or 76) + 6
+			local maxSubW = math.max(60, INNER - 28 - whW)
+			r.sub:SetWidth(maxSubW)
+			T.Fit(r.sub)
+			r.whChip:ClearAllPoints()
+			r.whChip:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -12, 4)
+			r.whChip:Show()
+		else
+			r.sub:SetWidth(INNER - 28)
+			T.Fit(r.sub)
+			if r.whChip then r.whChip:Hide() end
+		end
+		r:ClearAllPoints()
+		r:SetPoint("TOPLEFT", s.placeRows, "TOPLEFT", 0, -y)
+		r:Show()
+		active[#active + 1] = r
+		y = y + PLACE_ROW_H + (i < #groups and PLACE_ROW_GAP or 0)
+	end
+	s.placeRows:ClearAllPoints()
+	s.placeRows:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -top)
+	s.placeRows:SetSize(INNER, math.max(1, y))
+	setShown(s.placeRows, y > 0)
+	local rowsH = y
+	local gfH = layoutGroupFinder(s)
+	local hdH = UI.HeardBlock and UI.HeardBlock.Layout(s) or 0
+	s.gfPushed, s.gfFirst, s.gfBlockH, s.rowsTop = false, nil, 0, top
+	if gfH > 0 or hdH > 0 then
+		local first = gfH > 0 and s.gfRows or s.heardRows
+		local blockH = gfH + hdH + ((gfH > 0 and hdH > 0) and 8 or 0)
+		local gy = rowsH > 0 and (top + rowsH + 8) or top
+		first:ClearAllPoints()
+		first:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -gy)
+		if gfH > 0 and hdH > 0 then
+			s.heardRows:ClearAllPoints()
+			s.heardRows:SetPoint("TOPLEFT", s.gfRows, "BOTTOMLEFT", 0, -8)
+		end
+		s.gfFirst, s.gfBlockH = first, blockH
+	end
+	return rowsH
+end
+
+local function computeCompactRange(s, scrollY)
+	local list = s.compactList
+	local n = list and #list or 0
+	if n == 0 then return 1, 0 end
+	local yStart = s.compactYStart or 0
+	local totalH = n * COMPACT_STRIDE - COMPACT_ROW_GAP
+	local clipH = N(s.clip and s.clip:GetHeight())
+	if not clipH or clipH <= 0 then
+		local st = s.sheetTop or (s.listFocusOn and SHEET_LIST_TOP or restTop())
+		local ct = s.clipTopNow or (s.listFocusOn and 76 or LIST_TOP)
+		local cb = s.mainOnNow and (T.MAIN.foot + T.MAIN.h + 8) or 8
+		clipH = KitMod.BodyH() - st - ct - cb
+	end
+	if clipH <= 0 then clipH = 412 end
+	local maxS = math.max(0, yStart + totalH - clipH)
+	local sy = clamp(N(scrollY) or 0, 0, maxS)
+	local relTop = math.max(0, sy - yStart)
+	local relBot = math.max(relTop, sy + clipH - yStart)
+	local firstVis = math.floor(relTop / COMPACT_STRIDE) + 1
+	local lastVis = math.floor(math.max(0, relBot - 1) / COMPACT_STRIDE) + 1
+	local firstIdx = math.max(1, firstVis - 1)
+	local lastIdx = math.min(n, lastVis + 1)
+	if lastIdx - firstIdx + 1 > COMPACT_MAX_WINDOW then
+		lastIdx = firstIdx + COMPACT_MAX_WINDOW - 1
+	end
+	return firstIdx, lastIdx
+end
+
+function Mod.updateCompactWindow(s, scrollY, force)
+	local list = s and s.compactList
+	if not (list and s.compactRows) then return end
+	local firstIdx, lastIdx = computeCompactRange(s, scrollY)
+	if not force and s.compactFirst == firstIdx and s.compactLast == lastIdx then
+		return
+	end
+	ui.compactPool = ui.compactPool or {}
+	local byIdx = s.compactRows.byIdx
+	if not byIdx then byIdx = {}; s.compactRows.byIdx = byIdx end
+	local stale = {}
+	for idx in pairs(byIdx) do
+		if idx < firstIdx or idx > lastIdx then
+			stale[#stale + 1] = idx
+		end
+	end
+	for i = 1, #stale do
+		local idx = stale[i]
+		local r = byIdx[idx]
+		byIdx[idx] = nil
+		r.key, r.short, r.view, r.disabled, r.rowIdx = nil, nil, nil, false, nil
+		r:Hide()
+		ui.compactPool[#ui.compactPool + 1] = r
+	end
+	local active = s.compactRows.rows
+	for i = #active, 1, -1 do active[i] = nil end
+	for idx = firstIdx, lastIdx do
+		local r = byIdx[idx]
+		local created = false
+		if not r then
+			r = table.remove(ui.compactPool)
+			if not r then r = buildCompactRow(s.compactRows) end
+			r:SetParent(s.compactRows)
+			byIdx[idx] = r
+			created = true
+		end
+		if force or created then
+			fillCompactRow(r, list[idx])
+			r.rowIdx = idx
+			r:ClearAllPoints()
+			r:SetPoint("TOPLEFT", s.compactRows, "TOPLEFT", 0, -((idx - 1) * COMPACT_STRIDE))
+			r:Show()
+		end
+		active[#active + 1] = r
+	end
+	s.compactFirst, s.compactLast = firstIdx, lastIdx
+end
+
+function Mod.layoutCompactList(s, list, yStart)
+	releaseDriverCards(s)
+	hidePlaceRows(s)
+	if s.toggleRow then s.toggleRow:Hide() end
+	ui.compactPool = ui.compactPool or {}
+	if not s.compactRows then
+		s.compactRows = CreateFrame("Frame", nil, s.content)
+		s.compactRows:SetWidth(INNER)
+		s.compactRows:SetFrameLevel(s.content:GetFrameLevel() + 3)
+		s.compactRows.rows = {}
+		s.compactRows.byIdx = {}
+	end
+	s.compactList = list
+	s.compactYStart = yStart or 0
+	local totalH = (#list > 0) and (#list * COMPACT_STRIDE - COMPACT_ROW_GAP) or 0
+	s.compactRows:ClearAllPoints()
+	s.compactRows:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -s.compactYStart)
+	s.compactRows:SetSize(INNER, math.max(1, totalH))
+	setShown(s.compactRows, totalH > 0)
+	Mod.updateCompactWindow(s, ui.scroll, true)
+	local gfH = layoutGroupFinder(s)
+	local hdH = UI.HeardBlock and UI.HeardBlock.Layout(s) or 0
+	s.gfPushed, s.gfFirst, s.gfBlockH, s.rowsTop = false, nil, 0, s.compactYStart
+	if gfH > 0 or hdH > 0 then
+		local first = gfH > 0 and s.gfRows or s.heardRows
+		local blockH = gfH + hdH + ((gfH > 0 and hdH > 0) and 8 or 0)
+		local gy = totalH > 0 and (s.compactYStart + totalH + 8) or s.compactYStart
+		first:ClearAllPoints()
+		first:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -gy)
+		if gfH > 0 and hdH > 0 then
+			s.heardRows:ClearAllPoints()
+			s.heardRows:SetPoint("TOPLEFT", s.gfRows, "BOTTOMLEFT", 0, -8)
+		end
+		s.gfFirst, s.gfBlockH = first, blockH
+	end
+	return totalH
+end
+
 -- Per frame while Home is shown: the list scrolls smoothly. (Design 2: the rows stand where their card puts them.)
 local function homeFrame(s, elapsed)
 	local k = math.min(1, (elapsed or 0) * 14)
@@ -2102,6 +2793,7 @@ local function homeFrame(s, elapsed)
 			UI.SyncSecure()
 		end
 	end
+	if s.compactList then Mod.updateCompactWindow(s, ui.scroll) end
 	-- (the scroll bar is the shared T.EdgeFade one; Home no longer draws a second)
 end
 -- (REC-01) /wuber why, read only: why "Your usual" (the card, s.update) is not on Home, or nil when it

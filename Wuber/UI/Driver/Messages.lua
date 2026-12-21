@@ -160,7 +160,7 @@ end
 
 -- (Design 2) Save is the page's one main button and Reset a link above it, both on the page (host), not in the
 -- scrolling editor: they keep their place. ED_ROOM is what the editor's scroll leaves free under it.
-local ED_ROOM = T.MAIN.foot + T.MAIN.h + 6 + 34 + 6
+local ED_ROOM = math.max(104, T.MAIN.foot + T.MAIN.h + 6 + 34 + 6)
 
 -- the list's view: up off a card's text it would slice (on), or down to the page's bottom (the folded editor)
 local function fitView(s, on)
