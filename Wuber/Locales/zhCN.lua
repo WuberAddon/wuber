@@ -3977,7 +3977,7 @@ L["Riders pay for summons. Wuber finds them for you: in the app, in whispers and
 L["See what it takes"] = "所需条件"
 L["Have a Warlock friend? You can run the service together"] = "有术士朋友？你们可以一起合作接单"
 L["What you need"] = "你需要"
-L["A Warlock of level 20+ who knows the summoning spell"] = "20级以上且学会召唤仪式的术士"
+L["A Warlock of level 20+ who knows the summoning spell"] = "20级以上且学会召唤的术士"
 L["Two clickers in the group"] = "队伍中有两名点击者"
 L["A price"] = "设定价格"
 L["Right-click: sell summons with Wuber"] = "右键：用 Wuber 出售召唤"
@@ -5108,7 +5108,7 @@ L["On: when you click the big button to start a summon, posts one line in raid c
 L["callout call out announce summon portal party raid group chat click"] = "提示 喊话 播报 召唤 传送门 门 队伍 团队 聊天 点击"
 L["Mark the player being summoned"] = "标记正在召唤的玩家"
 L["Puts a raid marker on the rider when your summon starts."] = "开始召唤时为乘客加上团队标记。"
-L["On: when your Ritual of Summoning starts on a rider, puts a free raid marker on them (prefers Star through Square, and only uses Cross or Skull if those are taken). If all 8 markers are used, moves the oldest finished Wuber marker. Keeps the marker after arrival, and clears only Wuber's own marker when the ride ends, the rider leaves the group, or you stop or pause driving. Never replaces or clears markers set by the group, and never runs in combat, dungeons, raids, battlegrounds, arenas, or instance groups. In a raid you need leader or assistant; in a party anyone can mark. Off: never sets raid markers."] = "开启：对乘客开始召唤仪式时，为其添加空闲的团队标记（优先使用星星到方块，仅在这些被占用时才使用十字或骷髅）。若 8 个标记都已被占用，则移动最早完成的 Wuber 标记。乘客抵达后保留标记，仅在行程结束、乘客离队或你停止或暂停接单时清除 Wuber 自己设置的标记。绝不替换或清除队伍已有的标记，且绝不在战斗中、地下城、团队副本、战场、竞技场或副本队伍中运行。在团队中需要团长或助理权限；在小队中任何人都可以标记。关闭：从不设置团队标记。"
+L["On: when your summon starts on a rider, puts a free raid marker on them (prefers Star through Square, and only uses Cross or Skull if those are taken). If all 8 markers are used, moves the oldest finished Wuber marker. Keeps the marker after arrival, and clears only Wuber's own marker when the ride ends, the rider leaves the group, or you stop or pause driving. Never replaces or clears markers set by the group, and never runs in combat, dungeons, raids, battlegrounds, arenas, or instance groups. In a raid you need leader or assistant; in a party anyone can mark. Off: never sets raid markers."] = "开启：对乘客开始召唤仪式时，为其添加空闲的团队标记（优先使用星星到方块，仅在这些被占用时才使用十字或骷髅）。若 8 个标记都已被占用，则移动最早完成的 Wuber 标记。乘客抵达后保留标记，仅在行程结束、乘客离队或你停止或暂停接单时清除 Wuber 自己设置的标记。绝不替换或清除队伍已有的标记，且绝不在战斗中、地下城、团队副本、战场、竞技场或副本队伍中运行。在团队中需要团长或助理权限；在小队中任何人都可以标记。关闭：从不设置团队标记。"
 L["mark marker raid target icon star circle diamond triangle moon square cross skull summon"] = "标记 团队标记 目标 图标 星星 大饼 菱形 三角 月亮 方块 十字 骷髅 召唤"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
