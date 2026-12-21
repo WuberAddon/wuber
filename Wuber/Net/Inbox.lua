@@ -251,6 +251,7 @@ end)
 -- send addon messages (trial or veteran accounts on Forever). Wuber's own driver mode lists
 -- it like an R that came 2 s later; Ritual Rides takes chat requests itself. Not while a
 -- provider is set, nor when an R from them came (it is the same request).
+local chatWait = {} -- sender key and text -> true while its 2 s wait runs: the same whisper again starts no second one
 W.On("CHAT_MSG_WHISPER", function(text, sender)
 	text, sender = str(text), address(sender)
 	if sender then BaseMod.backOnline(W.Key(sender)) end
@@ -259,7 +260,11 @@ W.On("CHAT_MSG_WHISPER", function(text, sender)
 	if not dest then return end
 	local key, name = W.Key(sender), W.CleanName(sender)
 	if not key or not name or key == myKey() then return end
+	local waiting = key .. "~" .. text
+	if chatWait[waiting] then return end
+	chatWait[waiting] = true
 	W.After(2, function()
+		chatWait[waiting] = nil
 		local t = lastR[key]
 		if t and now() - t < 30 then return end
 		for _, r in ipairs(W.incoming) do

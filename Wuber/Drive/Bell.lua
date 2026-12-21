@@ -332,7 +332,7 @@ end
 
 -- A rider's whisper, in the window it reached (looked at after the queue listed them).
 W.On("CHAT_MSG_WHISPER", function(text, sender)
-	if locked() then return end
+	if locked() or not bellName() then return end -- (no alert character: nothing could ring, so no timer)
 	text, sender = W.Str(text), W.Str(sender)
 	if not text or not sender then return end
 	W.After(0, function()
@@ -499,11 +499,14 @@ local function known(key)
 	return false
 end
 
-local strangerHint = {}
+local STRANGER_MAX = 64 -- senders whose hint is remembered as shown
+local strangerHint, strangerOrder = {}, {}
 local function ignore(sender, why)
 	stat.ignored = stat.ignored + 1
 	if why and not strangerHint[sender] then
 		strangerHint[sender] = true
+		strangerOrder[#strangerOrder + 1] = sender
+		if #strangerOrder > STRANGER_MAX then strangerHint[table.remove(strangerOrder, 1)] = nil end
 		W.Print(W.Lf("alert character: ignored %s (%s).", W.ShowName(sender, "driver", "as"), why))
 	end
 end
@@ -749,6 +752,7 @@ function DR.BellAlert(text)
 	if text == "" or not b then return false end
 	local t = GetTime()
 	if shownAt[text] and t - shownAt[text] < SAME then return false end -- two windows, one event
+	for k, at in pairs(shownAt) do if t - at >= SAME then shownAt[k] = nil end end
 	shownAt[text] = t
 	b.count = b.count + 1
 	local f = buildBanner()
@@ -829,7 +833,7 @@ function DR.BellForget()
 	if not b then return false end
 	b.team, b.service = {}, ""
 	stat.ignored = 0
-	strangerHint = {}
+	strangerHint, strangerOrder = {}, {}
 	return true
 end
 
