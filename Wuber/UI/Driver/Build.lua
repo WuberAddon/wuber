@@ -74,6 +74,10 @@ function D.FuelGauge(parent, w, h, px)
 		self.num:SetText(text)
 		self.num:SetTextColor(T.RGB(colour))
 		local tw = text == "" and 1 or math.ceil(textW(self.num) * 1.06) + 2
+		if text ~= "" and T.poppins == false and type(T.FitWidth) == "function" then
+			local fw = math.ceil(N((T.FitWidth(self.num, text))) or 0) + 2
+			if fw > tw then tw = fw end
+		end
 		self.textW = tw -- the number's (or the words') own room, without the picture
 		-- the picture right after the number, inside the gauge: the gauge grows by its room (a gap, the picture, a spare 3),
 		-- so every layout that reads g.w keeps it clear of the next thing
