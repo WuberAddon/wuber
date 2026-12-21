@@ -179,6 +179,7 @@ drawn	A few seconds after your payment has gone through.
 drawn	A new flat look for every badge, title and medal, and a Trophy shelf on Trips that shows how to earn the ones you don't have yet.
 drawn	A note with a Ride button when a favourite starts driving.
 drawn	A price
+drawn	A quick fix: turning WUBER HOUR off in Settings now also ends today's hour, so your adverts go straight back to your own price.
 drawn	A rider asked you
 drawn	A rider brought a friend? One click on Add rider puts them in your queue.
 drawn	A rider takes your summon and leaves without paying. What should Wuber do?
@@ -376,6 +377,7 @@ drawn	Every Wuber user on your realm and faction sees this while you are open.
 drawn	Every day
 drawn	Every setting, and Wuber's extra tools.
 drawn	Everyone
+drawn	Everything else works just as before.
 drawn	Exit the game completely and start it again once: this update adds new files.
 drawn	Explore
 drawn	Explore: see the flight paths you're missing, who can summon you there, and whether the fare is worth your time.
@@ -1016,6 +1018,7 @@ drawn	What's new in Wuber 2.9.0
 drawn	What's new in Wuber 2.9.1
 drawn	What's new in Wuber 2.9.2
 drawn	What's new in Wuber 2.9.3
+drawn	What's new in Wuber 2.9.4
 drawn	When riders wait
 drawn	When the summon window shows, accept it.
 drawn	Where I stand

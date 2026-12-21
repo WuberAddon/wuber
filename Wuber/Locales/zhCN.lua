@@ -5092,6 +5092,9 @@ L["A behind-the-scenes update so new versions of Wuber can reach you faster."] =
 L["Nothing changes in how you ride or drive, and the next update is already on its way."] = "乘车和驾驶方式不变，下一个更新也已经在路上。"
 L["Find drivers even when channels are busy"] = "即使频道繁忙也能找到司机"
 L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] = "Wuber Helper 是一款免费的 Windows 应用，可在每个位面保持司机列表最新。"
+L["What's new in Wuber 2.9.4"] = "Wuber 2.9.4 新内容"
+L["A quick fix: turning WUBER HOUR off in Settings now also ends today's hour, so your adverts go straight back to your own price."] = "快速修复：在设置中关闭 WUBER HOUR 现在也会结束今天的活动时段，你的广告会立刻恢复为你自己的价格。"
+L["Everything else works just as before."] = "其他一切照旧。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"
