@@ -602,6 +602,9 @@ Mod.N = N
 -- game opening it after the frame was placed), plus a key for the layout signature so a place is redone when the map's layer
 -- changes. Levels stop at 10000. Layer changes of a secure frame are the caller's, out of combat only.
 local STRATA_RANK = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+function Mod.StrataRank(strata)
+	return STRATA_RANK[strata] or 0
+end
 function Mod.OverMap(strata, level)
 	local map = type(WorldMapFrame) == "table" and WorldMapFrame or nil
 	if not (map and type(map.IsShown) == "function" and type(map.GetFrameStrata) == "function" and type(map.GetFrameLevel) == "function") then

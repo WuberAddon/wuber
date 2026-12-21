@@ -491,6 +491,9 @@ local function buildCard()
 	T.Tip(c.close, W.L["Close"], W.L["Hide this card. You won't see it again."])
 	-- the sheet's own fade-out ends hidden: the frame that carries the name goes with it
 	sc:HookScript("OnHide", function() c:Hide() end)
+	c:HookScript("OnHide", function()
+		if not (W.InCombat and W.InCombat()) and W.UI and W.UI.SyncSecure then W.Safe("secure", W.UI.SyncSecure) end
+	end)
 	c:Hide()
 	card = c
 	return c

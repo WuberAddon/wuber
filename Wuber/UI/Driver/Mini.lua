@@ -462,6 +462,12 @@ local function buildMini()
 		D.UpdateMini()
 	end, "gift")
 	f.grip = buildGrip(f)
+	f:HookScript("OnShow", function()
+		if not (W.InCombat and W.InCombat()) and UI and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
+	end)
+	f:HookScript("OnHide", function()
+		if not (W.InCombat and W.InCombat()) and UI and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
+	end)
 	f:Hide()
 	st.mini = f
 	return f

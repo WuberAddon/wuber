@@ -301,10 +301,20 @@ local function raise()
 	local map = type(WorldMapFrame) == "table" and WorldMapFrame or nil
 	local over = map and type(map.IsShown) == "function" and W.Plain(call(map.IsShown, map)) == true
 	local want = (over or ui.overOptions or ui.overPaused) and "FULLSCREEN_DIALOG" or "HIGH" -- (T243-2: ui.overPaused, see the end of this file)
+	local changed = false
 	if ui.strata ~= want then
 		win:SetFrameStrata(want)
 		ui.strata = want
-		-- (2.9.1) the window may now share the overlays' layer: they are laid again over it (UI.Secure takes its level)
+		changed = true
+	end
+	local liveStrata = S(call(win.GetFrameStrata, win))
+	local liveLevel = N(call(win.GetFrameLevel, win))
+	if liveStrata ~= ui.winStrataLive or liveLevel ~= ui.winLevel then
+		ui.winStrataLive, ui.winLevel = liveStrata, liveLevel
+		changed = true
+	end
+	if changed then
+		-- (2.9.1 / 2.9.3) the window changed strata or level (e.g. SetToplevel raise): keep overlays strictly above it
 		if win:IsShown() and not KitMod.inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
 	end
 end
@@ -1142,6 +1152,11 @@ local function createWindowShell()
 	win:SetSize(WIN_W, KitMod.WinH())
 	win:SetFrameStrata("HIGH")
 	Try(win, "SetToplevel", true)
+	if type(hooksecurefunc) == "function" and type(win.Raise) == "function" then
+		hooksecurefunc(win, "Raise", function()
+			if win:IsShown() and not KitMod.inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
+		end)
+	end
 	win:SetClampedToScreen(true)
 	win:SetMovable(true)
 	win:EnableMouse(true)
@@ -1165,6 +1180,7 @@ local function createWindowShell()
 		if UI.Fold then W.Safe("fold", UI.Fold.Apply, true) end
 		pcall(syncBar, true) -- (design 4, C) the tab bar in its settled place at open: nothing travels
 		notePage()
+		if not KitMod.inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
 		W.Safe("simpleNote", maybeSimpleNote)
 	end)
 	safeScript(win, "OnHide", function()
@@ -1188,6 +1204,7 @@ local function createWindowShell()
 		if UI.RefreshMinimap then UI.RefreshMinimap() end -- (HUNT-46) the summon pulse comes back
 	end)
 	local tickAt, noteAt, lastNote, wasSplashing, wasGfPend = 0, 0, nil, false, false
+	local lastUES, lastOX, lastOY = nil, nil, nil
 	safeScript(win, "OnUpdate", function(_, elapsed)
 		if not ui.winBuilt then return end
 		local t = now()
@@ -1214,6 +1231,12 @@ local function createWindowShell()
 			local prevStrata = ui.strata
 			raise()
 			if ui.strata ~= prevStrata then ui.dirty = true end
+			local ues = N(call(UIParent.GetEffectiveScale, UIParent))
+			local ox, oy = KitMod.ScreenOrigin()
+			if ues ~= lastUES or ox ~= lastOX or oy ~= lastOY then
+				lastUES, lastOX, lastOY = ues, ox, oy
+				if not KitMod.inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
+			end
 			local note = W.ChannelNote and W.ChannelNote() or nil
 			if note ~= lastNote then
 				lastNote = note
@@ -1747,20 +1770,36 @@ W.Listen("SETTINGS", function(key)
 	end
 	if ui.win and (key == "winHeight" or key == "scale") then W.Safe("height", applyHeight, key == "winHeight") end
 	if ui.win and ui.win:IsShown() then applyScale() end
+	if (key == "theme" or key == "glass" or key == "scale" or key == "winHeight") and ui.win and ui.win:IsShown() and not KitMod.inCombat() and UI.SyncSecure then
+		W.Safe("secure", UI.SyncSecure)
+	end
 end)
 -- the game window or the UI scale changed while Wuber is up: the size it fits the screen at is worked out again
-W.On("DISPLAY_SIZE_CHANGED", function()
+local function onParentScaleChanged()
 	if ui.win and ui.win:IsShown() and not KitMod.inCombat() then
 		if ui.heightPending or (W.db and W.db.winHeight == "tall") then W.Safe("height", applyHeight) end
 		W.Safe("scale", applyScale)
+		if UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
 	end
-end)
-W.On("UI_SCALE_CHANGED", function()
-	if ui.win and ui.win:IsShown() and not KitMod.inCombat() then
-		if ui.heightPending or (W.db and W.db.winHeight == "tall") then W.Safe("height", applyHeight) end
-		W.Safe("scale", applyScale)
+end
+W.On("DISPLAY_SIZE_CHANGED", onParentScaleChanged)
+W.On("UI_SCALE_CHANGED", onParentScaleChanged)
+-- (2.9.3) UI addons (e.g. EllesmereUI) call UIParent:SetScale(...) without firing UI_SCALE_CHANGED: keep window scale and overlays aligned
+do
+	local hooked, busy = false, false
+	local function hookUIParentScale()
+		if hooked or type(hooksecurefunc) ~= "function" or type(UIParent) ~= "table" or type(UIParent.SetScale) ~= "function" then return end
+		hooked = true
+		hooksecurefunc(UIParent, "SetScale", function()
+			if busy then return end
+			busy = true
+			onParentScaleChanged()
+			busy = false
+		end)
 	end
-end)
+	W.OnLogin(hookUIParentScale)
+	hookUIParentScale()
+end
 -- the same, for a change that came in a fight (nothing is resized then): once the fight is over
 W.On("PLAYER_REGEN_ENABLED", function()
 	if ui.win and ui.heightPending and not KitMod.inCombat() then W.Safe("height", applyHeight, ui.heightPending == "user") end
@@ -1818,6 +1857,9 @@ end)
 -- the splash ends at any click
 W.On("GLOBAL_MOUSE_DOWN", function()
 	if ui.splashing then UI.EndSplash() end
+	if ((ui.win and ui.win:IsShown()) or ui.armedPlace) and not KitMod.inCombat() and UI.SyncSecure then
+		W.Safe("secure", UI.SyncSecure)
+	end
 end)
 
 W.On("GROUP_ROSTER_UPDATE", function() UI.Refresh() end)

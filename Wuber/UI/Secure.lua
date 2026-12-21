@@ -287,8 +287,11 @@ local function activePlaceTarget()
 	return armedPlaceTarget()
 end
 
--- True while a modal sheet (Report a bug, Improve Wuber, netreport, Send feedback) is open over the window.
+-- True while a modal sheet (Report a bug, Improve Wuber, netreport, Send feedback, Raincheck offer) is open over the window.
 local function modalSheetUp()
+	if ui.rcOffer ~= nil and type(ui.rcOffer.IsVisible) == "function" and W.Plain(call(ui.rcOffer.IsVisible, ui.rcOffer)) == true then
+		return true
+	end
 	local B = UI.Bug
 	if type(B) ~= "table" then return false end
 	return (type(B.Shown) == "function" and call(B.Shown) == true)
@@ -386,6 +389,28 @@ local function overlaySig(l, bt, w, h, s, ox, oy)
 	return ("%.1f:%.1f:%.1f:%.1f:%.4f:%.1f:%.1f"):format(l, bt, w, h, s, N(ox) or 0, N(oy) or 0)
 end
 
+-- (2.9.3) Highest strata/level along pill's parent chain up to (not including) UIParent / WorldFrame.
+-- Returns top ancestor, maxStrata, maxRank, maxLevel, and the frame carrying that highest rank/level.
+local function topAncestor(frame)
+	local cur = frame
+	local top, high = frame, frame
+	local maxStrata, maxRank, maxLevel = nil, 0, 0
+	for _ = 1, 20 do
+		if not cur or cur == UIParent or cur == WorldFrame then break end
+		top = cur
+		local cs = S(call(cur.GetFrameStrata, cur))
+		local cr = KitMod.StrataRank(cs)
+		local cl = N(call(cur.GetFrameLevel, cur)) or 0
+		if cr > maxRank or (cr == maxRank and cl > maxLevel) then
+			maxStrata, maxRank, maxLevel, high = cs, cr, cl, cur
+		elseif cr == maxRank and cl == maxLevel and cur == ui.win then
+			high = cur
+		end
+		cur = type(cur.GetParent) == "function" and cur:GetParent() or nil
+	end
+	return top, maxStrata, maxRank, maxLevel, high
+end
+
 local function placeOverlay(b, pill)
 	if inCombat() then return end
 	if not (pill and pill:IsVisible()) or pill.dockHold then -- (#16) dockHold: the pill is under the window while its sheet rises
@@ -396,7 +421,7 @@ local function placeOverlay(b, pill)
 	local l, bt = N(pill:GetLeft()), N(pill:GetBottom())
 	local w, h = N(pill:GetWidth()), N(pill:GetHeight())
 	local pe, ue = N(pill:GetEffectiveScale()), N(UIParent:GetEffectiveScale())
-	if not (l and bt and w and h and pe and ue) or w <= 0 or h <= 0 or ue <= 0 then
+	if not (l and bt and w and h and pe and ue) or w <= 0 or h <= 0 or pe <= 0 or ue <= 0 then
 		if b:IsShown() then b:Hide() end
 		return
 	end
@@ -405,16 +430,30 @@ local function placeOverlay(b, pill)
 	-- lay beside the pill for those players and every click on Request fell on the pill ("One moment - click Request again")
 	local ox, oy = KitMod.ScreenOrigin()
 	local sig = overlaySig(l, bt, w, h, s, ox, oy)
-	local base = math.max(N(ui.win and ui.win:GetFrameLevel()) or 0, N(pill.GetFrameLevel and pill:GetFrameLevel()) or 0)
-	local level = math.min(10000, base + 100) -- (levels stop at 10000)
-	-- over the open world map too (the game raises a map that opens after the overlay was placed)
-	local strata, mapLevel = "FULLSCREEN_DIALOG", level
-	strata, mapLevel = KitMod.OverMap(strata, level)
-	if b.level ~= mapLevel or b.strata ~= strata then
-		if b.strata ~= strata then b:SetFrameStrata(strata) end
-		b:SetFrameLevel(mapLevel)
-		b.level, b.strata = mapLevel, strata
+	-- (2.9.3) Read live strata/level of pill and its top-level ancestor (and of b itself, never trusting cached b.level/b.strata).
+	-- When the window or standalone card is already at FULLSCREEN_DIALOG (WorldMapFrame open, overOptions, overPaused) or higher,
+	-- SetToplevel raises within that strata and both would tie at 10000: escalate to TOOLTIP so a raise can never bury the overlay.
+	local _, _, pRank, pLevel = topAncestor(pill)
+	local fdRank = KitMod.StrataRank("FULLSCREEN_DIALOG")
+	local strata, level
+	if pRank >= fdRank then
+		strata = "TOOLTIP"
+		local base = (pRank > fdRank) and pLevel or 0
+		level = math.min(10000, math.max(120, base + 100))
+	else
+		strata = "FULLSCREEN_DIALOG"
+		level = math.min(10000, math.max(120, pLevel + 100))
 	end
+	-- over the open world map too (the game raises a map that opens after the overlay was placed)
+	local mapLevel
+	strata, mapLevel = KitMod.OverMap(strata, level)
+	local curStrata = S(call(b.GetFrameStrata, b))
+	local curLevel = N(call(b.GetFrameLevel, b))
+	if curStrata ~= strata or curLevel ~= mapLevel then
+		if curStrata ~= strata then b:SetFrameStrata(strata) end
+		if curLevel ~= mapLevel then b:SetFrameLevel(mapLevel) end
+	end
+	b.level, b.strata = mapLevel, strata
 	if b.sig ~= sig then
 		b:SetScale(s)
 		b:ClearAllPoints()
@@ -426,6 +465,9 @@ local function placeOverlay(b, pill)
 	if (b.movedAt and now() - b.movedAt < SETTLE) or (b == secure.request and now() < (N(ui.animUntil) or 0)) then settleLater() end
 	b.pill = pill
 	if not b:IsShown() then b:Show() end
+	if KitMod.StrataRank(strata) == pRank and mapLevel <= pLevel and type(b.Raise) == "function" then
+		call(b.Raise, b)
+	end
 end
 
 -- (red-team a) an overlay the fight left up (it cannot be hidden or moved then) may be over nothing now: the window shut,
@@ -850,6 +892,7 @@ function UI.ArmPlaceRequest(button, place)
 		button._wuberPlaceHooked = true
 		button:HookScript("OnShow", function() if not inCombat() and UI.SyncSecure then UI.SyncSecure() end end)
 		button:HookScript("OnHide", function() if not inCombat() and UI.SyncSecure then UI.SyncSecure() end end)
+		button:HookScript("OnEnter", function() if not inCombat() and UI.SyncSecure then UI.SyncSecure() end end)
 		button:HookScript("OnClick", function(self)
 			if self.inactive then return end
 			local ap = ui.armedPlace
@@ -980,11 +1023,20 @@ function UI.RequestButtonState()
 	if not (bl and bb and be and pl and pb and pe) then return "notplaced", "nopos" end
 	local off = math.max(math.abs(bl * be - pl * pe), math.abs(bb * be - pb * pe))
 	if off > 2 then return "off", math.floor(off + 0.5) end
-	-- the window raised into the overlay's layer, at or over it: its pill takes the click
+	-- (2.9.3) the pill or its top-level ancestor (or ui.win) in a higher strata, or in the same strata at/above the overlay
+	local br = KitMod.StrataRank(S(call(b.GetFrameStrata, b)))
+	local bl = N(call(b.GetFrameLevel, b)) or 0
+	local _, _, pRank, pLevel, highFrame = topAncestor(pill)
+	if pRank > br or (pRank == br and pLevel >= bl) then
+		return "covered", frameLabel(highFrame or pill)
+	end
 	local win = ui.win
-	if win and win:GetFrameStrata() == b:GetFrameStrata() then
-		local wl = math.max(N(win:GetFrameLevel()) or 0, N(pill:GetFrameLevel()) or 0)
-		if wl >= (N(b:GetFrameLevel()) or 0) then return "covered", (win.GetName and win:GetName()) or "WuberFrame" end
+	if win and isDescendant(pill, win) then
+		local wr = KitMod.StrataRank(S(call(win.GetFrameStrata, win)))
+		local wl = N(call(win.GetFrameLevel, win)) or 0
+		if wr > br or (wr == br and wl >= bl) then
+			return "covered", (win.GetName and win:GetName()) or "WuberFrame"
+		end
 	end
 	-- (2.9.1) the pointer is on the button and the game says another frame is on top there: name it
 	local blocker = clickBlocker(b, pill)
@@ -1046,9 +1098,25 @@ function UI.RequestMissed()
 end
 
 -- (2.9.1) the game's interface scale or window size changed: UIParent moved or grew, the overlays follow at once
-local function resync() if not inCombat() and UI.SyncSecure then UI.SyncSecure() end end
+local function resync() if not inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end end
 W.On("UI_SCALE_CHANGED", resync)
 W.On("DISPLAY_SIZE_CHANGED", resync)
+-- (2.9.3) UI addons (e.g. EllesmereUI) call UIParent:SetScale(...) at login / 2s / 5s / live WITHOUT firing UI_SCALE_CHANGED;
+-- hooksecurefunc catches it in the same call stack, taint-free, out of combat.
+local upScaleHooked = false
+local function hookUIParentScale()
+	if upScaleHooked or type(hooksecurefunc) ~= "function" or type(UIParent) ~= "table" or type(UIParent.SetScale) ~= "function" then return end
+	upScaleHooked = true
+	local busy = false
+	hooksecurefunc(UIParent, "SetScale", function()
+		if busy then return end
+		busy = true
+		resync()
+		busy = false
+	end)
+end
+W.OnLogin(hookUIParentScale)
+hookUIParentScale()
 
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.BLOCK_TEXT = BLOCK_TEXT
