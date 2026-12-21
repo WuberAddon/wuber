@@ -1187,8 +1187,11 @@ local function buildDriving(drive, dy)
 		W.L["Join WUBER HOUR automatically (16:20-17:19 realm time, 67s cap)."], -- the row's subtitle
 		W.L["On: join WUBER HOUR every day from 16:20 to 17:19 realm time. Your fare caps at 67s during the hour and returns to your normal price at 17:20. Off: stay at your normal price unless you join for today."], -- the row's tip
 		function()
+			-- (2.9.4) on while in today's hour too (joined from the pop-up), so switching it off leaves the hour
 			local ch = type(W.Char) == "function" and call(W.Char)
-			return type(ch) == "table" and ch.wuberHourAuto == true
+			if type(ch) == "table" and ch.wuberHourAuto == true then return true end
+			local d = DR()
+			return type(d.WuberHourOptedIn) == "function" and call(d.WuberHourOptedIn) == true or false
 		end,
 		function(on)
 			local d = DR()

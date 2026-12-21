@@ -1790,3 +1790,20 @@ test("wuberhour: Reduce motion auto-refreshes across 16:20 and 17:20 (still gold
 
 	T.clean(w)
 end)
+
+test("wuberhour: switching it off in Settings also leaves today's hour after joining from the pop-up", function()
+	local w = T.newWorld()
+	local d = makeDriver(w, "Off Lock", { price = 20000 })
+	local srv = 1797783600 -- 16:20 UTC
+	setRealmClock(d, 16, 30, srv + 600, srv - 7200)
+	d.W.Drive.WuberHourJoinToday()
+	eq(d.W.Drive.WuberHourActive(), true, "joined from the pop-up: active")
+	eq(d.W.Drive.EffectivePrice(20000), 6700, "capped at 67s while joined")
+	d.W.Drive.WuberHourSetAuto(false)
+	eq(d.W.Drive.WuberHourOptedIn(), false, "off in Settings: no longer opted in today")
+	eq(d.W.Drive.WuberHourActive(), false, "off in Settings: not active")
+	eq(d.W.Drive.EffectivePrice(20000), 20000, "off in Settings: own price again")
+	d.W.Drive.WuberHourJoinToday()
+	eq(d.W.Drive.WuberHourActive(), true, "can still join again by hand the same day")
+	T.clean(w)
+end)
