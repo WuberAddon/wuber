@@ -479,12 +479,12 @@ end
 -- outbox's own loop).
 function Mod.sent(item, queue)
 	S.queue = queue
+	if not budgeted(item) then return end
 	local hd = S.handing
 	if hd and item.kind == hd.kind then
 		local okK, key = pcall(W.Key, item.target)
 		if okK and key == hd.key then hd.sent = true end
 	end
-	if not budgeted(item) then return end
 	if not ringWork(item) then S.longRun = 0
 	elseif S.jumped then S.longRun = (S.longRun or 0) + 1 end
 	if not ringWork(item) then S.ringRun = 0

@@ -580,7 +580,6 @@ function Mod.walkedTo(name)
 	if not i then return false end
 	local _, total = Mod.named()
 	if total > 0 then return false end
-	local C = chan()
 	for j = 1, i - 1 do
 		if setAside(j) then return true end
 	end
@@ -627,7 +626,6 @@ local function riderPlaces()
 	-- (nothing names a place: place 1, the faction's first name, at once, as 2.6.4 joined WuberNet; or the first name after
 	-- it Net.Channels holds usable. Her voices move her on from there: a new rider with no Helper is never left out of
 	-- every channel. Faction first: never WuberNet, which is no place of the walk)
-	local C = chan()
 	for i = 1, K.PLACE_MAX do
 		local n = C.Name and C.Name(i)
 		if not n then break end

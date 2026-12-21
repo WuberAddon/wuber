@@ -209,7 +209,7 @@ function Bounty.Pin(place, copper)
 	local old = W.db.bounty
 	if type(old) == "table" and (tonumber(old.sends) or 0) > 0 and type(old.place) == "string" then
 		if old.place ~= place then setCancel({ place = old.place, replaced = true }) else setCancel(nil) end
-	elseif cancelPending then
+	elseif type(cancelPending) == "table" and type(cancelPending.place) == "string" then
 		setCancel({ place = cancelPending.place, replaced = true })
 	end
 	W.db.bounty = { place = place, copper = copper, at = clock(), sends = 0, lastAt = 0 }

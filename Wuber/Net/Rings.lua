@@ -385,7 +385,7 @@ local function sendFirst(class, key, addr, kind, argsFn)
 		end
 	end)
 	if not ok then putBack(key) end
-	return ok, token, lost
+	return ok and not lost, token
 end
 
 -- Every tick: the rows taken off today's push list go back once my offer has left (today's push of that change has run by
@@ -501,9 +501,9 @@ local function step(b, signature, beaconArgs)
 					-- a question of hers was answered with my D of this signature (or today's push told her) after the change
 					S.sent[d.key] = { sig = sig, addr = d.addr }
 				elseif mayTell(d.key) then
-					local ok, token, lost = sendFirst("push", d.key, d.addr, "D", dArgs(d.key, beaconArgs))
+					local ok, token = sendFirst("push", d.key, d.addr, "D", dArgs(d.key, beaconArgs))
 					if ok then
-						if not lost then S.sent[d.key] = { sig = sig, addr = d.addr, token = token } end
+						S.sent[d.key] = { sig = sig, addr = d.addr, token = token }
 						S.stats.pushes = S.stats.pushes + 1
 					end
 					sent = true
