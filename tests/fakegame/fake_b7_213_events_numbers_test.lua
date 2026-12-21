@@ -28,6 +28,7 @@ local NEVER_FIRED = {
 	PLAYER_DEAD = "the fake's players never die; a test sets UnitIsDeadOrGhost and fires it",
 	PLAYER_ALIVE = "the fake's players never die, so none comes back to life",
 	PLAYER_UNGHOST = "the fake's players are never ghosts",
+	PLAYER_UPDATE_RESTING = "the fake has no resting state; a test sets IsResting and fires it",
 	CLUB_REMOVED = "World:addClub adds a community; nothing removes one",
 	CLUB_STREAMS_LOADED = "the fake's communities have their streams at once",
 	CLUB_STREAM_ADDED = "the fake's communities never gain a stream",
