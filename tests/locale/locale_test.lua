@@ -120,7 +120,7 @@ test("locale: every language file holds every key of the code, with the English'
 	for _, loc in ipairs(I18N.LOCALES) do ok(counts[loc] ~= nil, loc .. " checked") end
 end)
 
-test("locale: the check fails a missing key, an extra key, a changed place, a lost colour code, a web address and a new 'free'", function()
+test("locale: the check fails a missing key, an extra key, a changed place, a lost colour code, a web address and width, and allows 'free'", function()
 	local keys = { { key = "Open", kind = "L" }, { key = "%s pays %d", kind = "Lf" }, { key = "|cff00ff00Ready|r", kind = "L" },
 		{ key = "Fare", kind = "L" }, { key = "Pick a driver", kind = "L" } }
 	local src = table.concat({
@@ -141,7 +141,7 @@ test("locale: the check fails a missing key, an extra key, a changed place, a lo
 	ok(all:find("format places differ", 1, true), "changed places")
 	ok(all:find("colour codes differ", 1, true), "lost colour code")
 	ok(all:find("banned word", 1, true), "web address")
-	ok(all:find("says free (kostenlos)", 1, true), "a new 'free'")
+	ok(not all:find("says free", 1, true), "free word is now allowed: " .. all)
 	ok(all:find("too long for its place", 1, true), "width")
 end)
 
