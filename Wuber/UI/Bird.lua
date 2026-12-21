@@ -557,7 +557,8 @@ local function inSpot(spot)
 end
 
 local function makeDockKey(crossingIdx, side, dest)
-	return tostring(crossingIdx) .. ":" .. tostring(side) .. ":" .. string.lower(S(dest) or "")
+	local norm = type(W.NormPlace) == "function" and W.NormPlace(dest) or string.lower(S(dest) or "")
+	return tostring(crossingIdx) .. ":" .. tostring(side) .. ":" .. norm
 end
 
 local function placeContinent(name)
@@ -637,6 +638,31 @@ local function headingPlaces()
 	return out
 end
 
+local function guideMatchesPlace(placeName, targetPlace)
+	if not (placeName and targetPlace) then return false end
+	if W.SamePlace(placeName, targetPlace) then return true end
+	local p = W.ExactPlace and W.ExactPlace(placeName) or nil
+	local tp = W.ExactPlace and W.ExactPlace(targetPlace) or nil
+	if p and tp then
+		if p.zone and (W.SamePlace(p.zone, tp.name) or (tp.zone and W.SamePlace(p.zone, tp.zone))) then
+			return true
+		end
+		if tp.zone and W.SamePlace(tp.zone, p.name) then
+			return true
+		end
+	end
+	return false
+end
+
+local function headingArrivingAt(crossingDest)
+	if type(W.Heading) ~= "table" or type(W.Heading.Arriving) ~= "function" then return false end
+	local ok, arriving, fromPlace = pcall(W.Heading.Arriving, crossingDest)
+	if not ok or W.Plain(arriving) ~= true then return false end
+	local stop = S(fromPlace)
+	if stop and crossingDest then return W.SamePlace(stop, crossingDest) end
+	return true
+end
+
 local function placeDist(nameA, nameB)
 	local pa, pb = W.ExactPlace(nameA), W.ExactPlace(nameB)
 	if not (pa and pb) then return nil end
@@ -671,7 +697,8 @@ local function dockMatch()
 							local dx, dy = rx - sx, ry - sy
 							local dist = math.sqrt(dx * dx + dy * dy)
 							if dist <= (N(spot.r) or 60)
-								and not (arr and arr.crossingIdx == i and arr.side == side) then
+								and not (arr and arr.crossingIdx == i and arr.side == side)
+								and not headingArrivingAt(dest) then
 								local farCont = placeContinent(dest)
 								if not farCont and otherSpot then
 									farCont = (W.WorldPos(otherSpot.mapID, otherSpot.x, otherSpot.y))
@@ -697,7 +724,7 @@ local function dockMatch()
 			local gp = guides[g]
 			for s = 1, #spots do
 				local sp = spots[s]
-				if W.SamePlace(sp.dest, gp) then
+				if guideMatchesPlace(sp.dest, gp) then
 					local d = bestDriverFor(sp.dest, excluded)
 					if d then
 						return d, sp.dest, sp.kind, sp.spot, makeDockKey(sp.idx, sp.side, sp.dest), sp.idx, sp.side
@@ -708,7 +735,7 @@ local function dockMatch()
 				local sp = spots[s]
 				if sp.farCont and sp.farCont ~= rc then
 					local d = bestFarDriver(sp.farCont, excluded, function(drv)
-						return W.SamePlace(drv.dest, gp)
+						return guideMatchesPlace(drv.dest, gp)
 					end)
 					if d then
 						local fp = W.ExactPlace(d.dest)
@@ -959,13 +986,17 @@ local function updateArrival(resetVisit)
 			recentArrival = nil
 		end
 	end
-	lastDockState = {
-		cont = rc,
-		crossingIdx = hitIdx,
-		side = hitSide,
-		dest = hitDest,
-		at = now,
-	}
+	if hitIdx then
+		lastDockState = {
+			cont = rc,
+			crossingIdx = hitIdx,
+			side = hitSide,
+			dest = hitDest,
+			at = now,
+		}
+	elseif not lastDockState or lastDockState.cont ~= rc then
+		lastDockState = { cont = rc, at = now }
+	end
 end
 
 local function pollDock(token)

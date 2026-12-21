@@ -348,3 +348,54 @@ test("ui.bird dock case 5b: arrival from Orgrimmar never offers Orgrimmar even v
 	T.clean(w2)
 	T.clean(w)
 end)
+
+test("ui.bird dock case 5b: W.Heading.Arriving guard (safe on throw) and same-continent pollDock departure", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { spot = "Undercity", faction = "Horde", screenW = 1365, screenH = 768 })
+	T.settle(w)
+	local W = r.W
+	local Mod = W.Mod("UI.Bird")
+
+	-- Walk onto Tirisfal->Grom'gol tower without firing ZONE_CHANGED (pollDock records departure crossing)
+	dockDriver(r, "uc drv", "Bob Stone", "Undercity", 10000)
+	setPos(r, 1420, 0.50, 0.50, "Brill", "Tirisfal Glades")
+	r:fire("ZONE_CHANGED")
+	w:advance(0.5)
+	setPos(r, 1420, 0.6178, 0.5918, "Brill", "Tirisfal Glades")
+	w:advance(5.5) -- pollDock runs and records crossingIdx/side
+	-- Step slightly outside spot before loading screen (zeppelin deck): must not erase lastDockState.crossingIdx
+	setPos(r, 1420, 0.625, 0.598, "Brill", "Tirisfal Glades")
+	r:fire("ZONE_CHANGED")
+	w:advance(0.5)
+	-- Arrive at Grom'gol (same continent EK -> EK)
+	setPos(r, 1434, 0.3154, 0.2936, "Grom'gol Base Camp", "Stranglethorn Vale")
+	r:fire("PLAYER_ENTERING_WORLD")
+	w:advance(0.5)
+	ok(not (Mod.Card() and H.visible(Mod.Card())), "pollDock-recorded same-continent crossing suppresses Undercity on arrival at Grom'gol")
+
+	-- W.Heading.Arriving guard suppresses card, and throwing W.Heading.Arriving is safely ignored
+	local origHeading = W.Heading
+	dockDriver(r, "org drv", "Mia Runner", "Orgrimmar", 10000)
+	setPos(r, 1420, 0.50, 0.50, "Trade Quarter", "Undercity")
+	r:fire("ZONE_CHANGED")
+	w:advance(0.5)
+	W.Heading = { Arriving = function() return true, "Orgrimmar" end }
+	setPos(r, 1420, 0.6074, 0.5887, "Brill", "Tirisfal Glades")
+	r:fire("ZONE_CHANGED")
+	w:advance(0.5)
+	ok(not (Mod.Card() and H.visible(Mod.Card())), "W.Heading.Arriving suppresses dock card")
+
+	W.Heading = { Arriving = function() error("arriving boom") end }
+	setPos(r, 1420, 0.50, 0.50, "Trade Quarter", "Undercity")
+	r:fire("ZONE_CHANGED")
+	w:advance(0.5)
+	setPos(r, 1420, 0.6074, 0.5887, "Brill", "Tirisfal Glades")
+	r:fire("ZONE_CHANGED")
+	w:advance(0.5)
+	local c = Mod.Card()
+	ok(c and H.visible(c), "throwing W.Heading.Arriving is safely ignored")
+	eq(c.text.wuberText, "Skip the zeppelin? Mia summons to Orgrimmar · 1g.", "Orgrimmar card shows when Arriving throws")
+
+	W.Heading = origHeading
+	T.clean(w)
+end)
