@@ -556,8 +556,7 @@ local function unsureStamp(map)
 end
 
 local function cleanUnsureLine(raw)
-	-- (a "|" the sender typed arrives as "||": kept as "/", so it opens no code)
-	local s = W.NoCodes((tostring(raw or ""):gsub("||", "/"))):gsub("|n", " "):gsub("|", ""):gsub("[%s\r\n\t]+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+	local s = W.NoCodes(raw):gsub("|n", " "):gsub("|", ""):gsub("[%s\r\n\t]+", " "):gsub("^%s+", ""):gsub("%s+$", "")
 	return #s > 200 and (s:sub(1, 197) .. "...") or s
 end
 

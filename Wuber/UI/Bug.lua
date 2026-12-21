@@ -245,7 +245,8 @@ local function anonymiseRealms(text, ctx)
 		end
 		return "player " .. ctx.ids[id]
 	end)
-	return (text:gsub("[%w\128-\255]+#%d%d%d%d+", "<battletag>"))
+	-- (a tag that starts with a known name: "<name>#1234" by now, its number goes too)
+	return (text:gsub("[%w\128-\255]+#%d%d%d%d+", "<battletag>"):gsub("(<name>)#%d%d%d%d+", "%1"))
 end
 
 -- Builds a reusable scrubber function(text) -> scrubbedText (building the name map once per batch).
@@ -714,8 +715,7 @@ local function build(note)
 	add("Ride: " .. rideLine())
 	add("")
 	add("What happened:")
-	-- (the box hands a typed "|" over as "||": kept as "/", so it opens no code)
-	local n = W.NoCodes((tostring(note or ""):gsub("||", "/"))):gsub("|n", " "):gsub("|", ""):gsub("^%s+", ""):gsub("%s+$", "")
+	local n = W.NoCodes(note):gsub("|n", " "):gsub("|", ""):gsub("^%s+", ""):gsub("%s+$", "")
 	add(n ~= "" and anonymiseRealms(anonymise(n, ctx), ctx) or "(not filled in)")
 	add("", "error")
 	add("Errors (last 10):", "error")

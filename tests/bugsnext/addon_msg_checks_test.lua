@@ -110,18 +110,18 @@ test("addon msg checks: a chat request corrected within 2 s is taken as correcte
 	T.clean(w)
 end)
 
-test("addon msg checks: the same chat request again starts no second wait", function()
-	local w, d = driver()
-	local waits, real = 0, d.W.After
-	d.W.After = function(delay, fn) -- stub: counts the 2 s waits and passes every call on
-		if delay == 2 then waits = waits + 1 end
-		return real(delay, fn)
-	end
-	for _ = 1, 5 do d:fire("CHAT_MSG_WHISPER", "WTB summon to Ratchet for 50s", "Dan Miller") end
-	d.W.After = real
-	eq(waits, 1, "one wait for five equal whispers")
+test("addon msg checks: a chat request sent again counts on its own when the driver opens in between", function()
+	local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
+	local d = T.driver(w, T.ANITA, { netOnly = true })
+	T.settle(w)
+	d:fire("CHAT_MSG_WHISPER", "WTB summon to Ratchet for 50s", "Dan Miller")
+	w:advance(1.5)
+	d:fire("CHAT_MSG_WHISPER", "WTB summon to Ratchet for 50s", "Dan Miller")
+	w:advance(1)
+	eq(#d.W.incoming, 0, "control: the first one found the driver closed")
+	d.W.SetDriving(true)
 	w:advance(3)
-	eq(#d.W.incoming, 1, "the ride is listed")
+	eq(#d.W.incoming, 1, "the second one is listed")
 	T.clean(w)
 end)
 
@@ -212,6 +212,26 @@ test("addon msg checks: kept chat lines and the bug report hold no game codes an
 	local rep = Bug.Report("first ||Then |TInterface\\Icons\\Coin:64:64|tit broke ||two, ask User#4321")
 	ok(rep:find("first /Then it broke /two, ask <battletag>", 1, true), "the note keeps its words: " .. rep)
 	ok(not rep:find("|T", 1, true), "no picture in the report")
+	T.clean(w)
+end)
+
+test("addon msg checks: a wrong invite's line in the bug report keeps the words between typed bars", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
+	T.settle(w)
+	d.W.Drive.OopsLog = function() -- stub: one marked line as the game hands it over (a typed bar arrives doubled)
+		return { "LFM dungeon ||Tank and healer||tell me ||Hurry|| |cnIQ3:|Hitem:1234|h[Sword]|h|r" }
+	end
+	local rep = d.W.UI.Bug.Report("x")
+	ok(rep:find("LFM dungeon /Tank and healer/tell me /Hurry/ [Sword]", 1, true), "every word is there: " .. rep)
+	T.clean(w)
+end)
+
+test("addon msg checks: a tag that starts with a known player's name goes whole", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
+	T.settle(w)
+	eq(d.W.UI.Bug.ScrubNames("add Dan#98765 for sum", "Dan Miller"), "add <name> for sum", "no number left behind")
 	T.clean(w)
 end)
 

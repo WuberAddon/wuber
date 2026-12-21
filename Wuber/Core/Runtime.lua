@@ -493,10 +493,11 @@ function W.ParseMoney(text)
 end
 
 -- Text without the game's own codes: pictures, atlas pictures and Battle.net names go, a link keeps the words it shows,
--- colours go. A lone "|" stays (W.Clean takes it out).
+-- colours go. A "|" somebody typed (the game hands it over as "||") shows as "/" first, so it opens no code and no words go
+-- with it. A lone "|" stays (W.Clean takes it out).
 function W.NoCodes(text)
-	return (tostring(text or ""):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|K.-|k", "")
-		:gsub("|H[^|]*|h(.-)|h", "%1"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+	return (tostring(text or ""):gsub("||", "/"):gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|K.-|k", "")
+		:gsub("|H[^|]*|h(.-)|h", "%1"):gsub("|cn[^:|]*:", ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
 end
 
 -- One line of plain text, no colour or link codes, at most `max` bytes (never splits a
