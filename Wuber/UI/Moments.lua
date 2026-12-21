@@ -450,10 +450,14 @@ local function wireOffer(f)
 		W.L["Your next summon from this crew costs nothing, up to the amount shown. Nothing is paid back in gold."])
 	f.no = f:Link(W.L["No thanks"], function() answer(false) end, W.L["Turn it down. Nothing changes."])
 	-- the home map's location pill steps aside while the sheet shows (HomeMap reads ui.rcOffer)
-	safeScript(f, "OnShow", function() UI.Refresh(true) end)
+	safeScript(f, "OnShow", function()
+		UI.Refresh(true)
+		if not KitMod.inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
+	end)
 	safeScript(f, "OnHide", function()
 		if f.HeadDown then f:HeadDown() end -- (r49, E1-07) the header's buttons come down with the sheet
 		UI.Refresh(true)
+		if not KitMod.inCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
 	end)
 	f:Hide()
 end

@@ -5202,6 +5202,15 @@ L["What's new in Wuber 2.9.4"] = "Что нового в Wuber 2.9.4"
 L["A quick fix: turning WUBER HOUR off in Settings now also ends today's hour, so your adverts go straight back to your own price."] = "Быстрое исправление: если выключить WUBER HOUR в настройках, сегодняшний час теперь тоже заканчивается, и ваши объявления сразу возвращаются к вашей цене."
 L["Everything else works just as before."] = "Всё остальное работает как раньше."
 
+L["Faster delivery: wait at an Inn or in a city."] = "Быстрее доставка: ждите в таверне или в городе."
+L["You're at an Inn: your Mage can reach you fast."] = "Вы в таверне: маг доберётся до вас быстро."
+L["Your Mage is on a flight and can come to you by scroll when they land. Wait at an Inn to be ready."] = "Ваш маг в полёте и сможет прибыть к вам по свитку после посадки. Ждите в таверне, чтобы быть готовым."
+L["Buyer is at an Inn."] = "Покупатель в таверне."
+L["Buyer is not at an Inn."] = "Покупатель не в таверне."
+L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."] = "Покупатель в таверне: Свиток пограничного перехода быстро доставит вас."
+L["Ask to meet at an Inn"] = "Попросить ждать в таверне"
+L["To get your order faster, wait at an Inn or in a city and I'll come to you."] = "Чтобы получить заказ быстрее, подождите в таверне или в городе, и я подойду к вам."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Откройте его через значок у часов, отметьте этого персонажа, затем введите /reload."

@@ -602,20 +602,38 @@ Mod.N = N
 -- game opening it after the frame was placed), plus a key for the layout signature so a place is redone when the map's layer
 -- changes. Levels stop at 10000. Layer changes of a secure frame are the caller's, out of combat only.
 local STRATA_RANK = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
-function Mod.OverMap(strata, level)
+local STRATA_BY_RANK = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
+function Mod.StrataRank(strata)
+	return STRATA_RANK[strata] or 0
+end
+function Mod.OverMap(strata, level, needKey)
 	local map = type(WorldMapFrame) == "table" and WorldMapFrame or nil
 	if not (map and type(map.IsShown) == "function" and type(map.GetFrameStrata) == "function" and type(map.GetFrameLevel) == "function") then
+		if needKey == false then return strata, level end
 		return strata, level, ""
 	end
 	local okS, shown = pcall(map.IsShown, map)
-	if not okS or W.Plain(shown) ~= true then return strata, level, "" end
+	if not okS or W.Plain(shown) ~= true then
+		if needKey == false then return strata, level end
+		return strata, level, ""
+	end
 	local okA, ms = pcall(map.GetFrameStrata, map)
 	local okL, ml = pcall(map.GetFrameLevel, map)
 	ms, ml = okA and W.Plain(ms) or nil, okL and N(ml) or nil
 	local mr, sr = STRATA_RANK[ms or ""], STRATA_RANK[strata] or 0
-	if not (mr and ml) then return strata, level, "" end
+	if not (mr and ml) then
+		if needKey == false then return strata, level end
+		return strata, level, ""
+	end
 	if mr > sr then strata, sr = ms, mr end
-	if mr == sr and level <= ml then level = math.min(10000, ml + 100) end
+	if mr == sr and level <= ml then
+		level = math.min(10000, ml + 100)
+		if level <= ml and sr < #STRATA_BY_RANK then
+			sr = sr + 1
+			strata = STRATA_BY_RANK[sr]
+		end
+	end
+	if needKey == false then return strata, level end
 	return strata, level, ("M%s:%d"):format(tostring(ms), ml)
 end
 -- (2.9.1) Where UIParent's bottom-left corner is on the screen, in screen units (its GetLeft/GetBottom times its effective
@@ -627,7 +645,13 @@ function Mod.ScreenOrigin()
 	if not up then return 0, 0 end
 	local ue = N(up:GetEffectiveScale())
 	if not (ue and ue > 0) then return 0, 0 end
-	return (N(up:GetLeft()) or 0) * ue, (N(up:GetBottom()) or 0) * ue
+	local l, bt
+	if type(up.GetRect) == "function" then
+		l, bt = up:GetRect()
+	else
+		l, bt = up:GetLeft(), up:GetBottom()
+	end
+	return (N(l) or 0) * ue, (N(bt) or 0) * ue
 end
 Mod.PAD = PAD
 Mod.PHONE_H = PHONE_H

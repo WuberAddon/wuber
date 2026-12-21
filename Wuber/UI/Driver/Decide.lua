@@ -661,6 +661,12 @@ local function build()
 	T.Tip(f.finish, function() return f.finish.label:GetText() end, function() return step(1) == nil and W.L["Ends the setup. Nothing was sent while it was open."] or W.L["One question at a time. Nothing is sent while you answer."] end)
 	f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
 	watchCard(f)
+	f:HookScript("OnShow", function()
+		if not W.InCombat() and UI and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
+	end)
+	f:HookScript("OnHide", function()
+		if not W.InCombat() and UI and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
+	end)
 	f:Hide()
 	card = f
 	return f
