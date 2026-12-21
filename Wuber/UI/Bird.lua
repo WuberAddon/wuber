@@ -1459,6 +1459,12 @@ do
 		if c.text and type(c.text.SetTextColor) == "function" then
 			c.text:SetTextColor(T.RGB("white"))
 		end
+		if c.summon and type(c.summon.SetStyle) == "function" then
+			c.summon:SetStyle("primary")
+		end
+		if c.notNow and type(c.notNow.SetStyle) == "function" then
+			c.notNow:SetStyle("dark")
+		end
 	end
 
 	function Mod.NextStopCard()
