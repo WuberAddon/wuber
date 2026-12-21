@@ -623,3 +623,132 @@ test("Drive.Button: opening the world map re-places the floating button (Kit.Ove
 	W.Drive.Button.Place()
 	ok(placed > 0, "the open map places the button again")
 end)
+
+test("Drive.Button #1238: docked slim button lies exactly over console.slot, stays above WuberFrame, and clicks execute the summon macro", function()
+	local STRATA_RANK = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6, FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+	local ANA, BEA, CAL, DAN = "Ana Smith", "Bea Jones", "Cal Brown", "Dan Miller"
+	local function crewSaved(me, names)
+		local crew = {}
+		for _, n in ipairs(names) do
+			if n ~= me then crew[#crew + 1] = { name = n, role = "lock", app = true } end
+		end
+		return { chars = { [(me:lower():gsub("[%s%-]+", " "))] = { crew = crew, captain = (me == ANA) and "" or ANA, wizard = true } } }
+	end
+	local w = H.NewWorld({ restricted = true })
+	local names = { ANA, BEA, CAL }
+	local ana = w:addClient(ANA, { spot = "Undercity", class = "WARLOCK", saved = { Wuber = crewSaved(ANA, names) } })
+	w:addClient(BEA, { spot = "Undercity", class = "WARLOCK", saved = { Wuber = crewSaved(BEA, names) } })
+	w:addClient(CAL, { spot = "Undercity", class = "WARLOCK", saved = { Wuber = crewSaved(CAL, names) } })
+	w:group(names)
+	w:advance(1)
+	local W = ana.W
+	W.db.coach = true
+	W.Drive.SetOpen(true)
+	w:advance(2)
+	W.UI.Toggle(true)
+	w:advance(2)
+	W.UI.SelectTab("Drive")
+	w:advance(2)
+	-- Rider asks for a summon and is in the group, ready for the secure summon macro.
+	w:addBot(DAN)
+	w:botWhisper(DAN, ana, "summon pls")
+	w:advance(3.5)
+
+	local b = ana.env.WuberDriveButton
+	local win = ana.env.WuberFrame
+	local slot = W.Driver.ui and W.Driver.ui.console and W.Driver.ui.console.slot
+	ok(b and win and slot, "button, window, and console slot exist")
+	ok(W.Drive.Button.Docked(), "button is docked in the Drive tab")
+	ok(b:IsShown() and H.visible(b), "WuberDriveButton is shown and visible")
+	ok(b:IsMouseEnabled(), "WuberDriveButton is mouse-enabled")
+	ok(slot:GetHeight() == 72, "console slot height stays slim at 72 (got " .. tostring(slot:GetHeight()) .. ")")
+
+	-- Strata/level must be strictly above WuberFrame so clicks never fall through to the window/slot.
+	local bs = STRATA_RANK[b:GetFrameStrata()] or 0
+	local ws = STRATA_RANK[win:GetFrameStrata()] or 0
+	ok(bs > ws or (bs == ws and b:GetFrameLevel() > win:GetFrameLevel()),
+		("WuberDriveButton (%s:%d) must sit strictly above WuberFrame (%s:%d)"):format(
+			tostring(b:GetFrameStrata()), b:GetFrameLevel(), tostring(win:GetFrameStrata()), win:GetFrameLevel()))
+
+	-- Clickable geometry in UIParent coordinates must match console.slot within 0.5px.
+	local br = rectK(ana.env, b)
+	local sr = rectK(ana.env, slot)
+	ok(br and sr, "both button and slot have screen geometry")
+	for _, edge in ipairs({ "l", "r", "b", "t" }) do
+		ok(math.abs(br[edge] - sr[edge]) <= 0.5,
+			("edge %s matches slot within 0.5px (button %.2f, slot %.2f)"):format(edge, br[edge], sr[edge]))
+	end
+
+	-- Clicking WuberDriveButton executes the secure summon macro.
+	eq(b:GetAttribute("type"), "macro", "button holds a secure macro")
+	ok((b:GetAttribute("macrotext") or ""):find("/cast ", 1, true), "macro casts the summon spell")
+	eq(b.title:GetText(), "Summon Dan", "ready to summon Dan")
+	ana:clickOn(b)
+	w:advance(1.5)
+	eq(b.title:GetText(), "Summoning Dan", "clicking WuberDriveButton executed the summon macro")
+	T.clean(w)
+end)
+
+test("Drive.Button #1238: slim docked 1-line heading, full tooltip, combat-safe anchors, floating 2-line/3-line preserved", function()
+	local w, d, W, b = setup()
+	local DR = W.Drive
+	ok(DR.Button.Docked(), "button is docked")
+	eq(b:GetHeight(), 72, "docked button is slim (72px)")
+	local realPlan = DR.Plan
+	local realTip = W.Theme.TipShow
+	local realCombat = d.env.InCombatLockdown
+	local longTitle = "Thank Elm, Wuber tip for Birch, Remove Elm, Summon Bartholomewz"
+	local longSub = "Open needs 2 others in your group to click the portal: invite them from Crew right now please."
+	local longHere = "Click Open below after inviting 2 others in your group from Crew to click the portal."
+	DR.Plan = function()
+		return { marks = {}, color = "wait", title = longTitle, titleSize = "heading", sub = longSub, here = longHere, doing = {}, says = {}, lines = 0 }
+	end
+	DR.Button.Refresh()
+	eq(b.title.wuberBase, 17, "heading base preserved")
+	ok(b.title.wuberPx and b.title.wuberPx <= 17, "title font <= 17px")
+	eq(b.title.wuberLines, nil, "slim docked heading title stays on one line (wuberLines == nil)")
+	ok(not b.title.wuberWrapped, "slim docked heading title is not wrapped")
+
+	-- Tooltip carries both full title and full docked subtitle.
+	local tipTitle, tipLines
+	W.Theme.TipShow = function(_, title, lines) tipTitle, tipLines = title, lines end
+	local onEnter = b:GetScript("OnEnter")
+	ok(type(onEnter) == "function", "OnEnter script exists")
+	onEnter(b)
+	W.Theme.TipShow = realTip
+	eq(tipTitle, longTitle, "tooltip shows full title")
+	local foundSub = false
+	for _, line in ipairs(tipLines or {}) do
+		local txt = type(line) == "table" and line[1] or line
+		if txt == longHere then foundSub = true end
+	end
+	ok(foundSub, "tooltip shows full docked subtitle")
+
+	-- Combat lockdown: layoutWords never calls ClearAllPoints or SetPoint.
+	local moves = 0
+	local rcT, rsT, rcS, rsS = b.title.ClearAllPoints, b.title.SetPoint, b.sub.ClearAllPoints, b.sub.SetPoint
+	b.title.ClearAllPoints = function(...) moves = moves + 1 return rcT(...) end
+	b.title.SetPoint = function(...) moves = moves + 1 return rsT(...) end
+	b.sub.ClearAllPoints = function(...) moves = moves + 1 return rcS(...) end
+	b.sub.SetPoint = function(...) moves = moves + 1 return rsS(...) end
+	d.env.InCombatLockdown = function() return true end
+	DR.Button.Refresh()
+	d.env.InCombatLockdown = realCombat
+	b.title.ClearAllPoints, b.title.SetPoint, b.sub.ClearAllPoints, b.sub.SetPoint = rcT, rsT, rcS, rsS
+	eq(moves, 0, "no ClearAllPoints/SetPoint during InCombatLockdown")
+
+	-- Undocking to floating restores full height and multi-line title/sub allowance.
+	W.UI.SelectTab("Customers")
+	W.Driver.SetOnline(true)
+	w:advance(2)
+	DR.Button.Dock(nil)
+	w:advance(1)
+	DR.Button.Place()
+	DR.Button.Refresh()
+	ok(DR.Button.Floating(), "button floats")
+	eq(b:GetHeight(), W.Mod("Drive.Cast").HEIGHT, "floating button keeps full height")
+	eq(b.title.wuberLines, 2, "floating long title still wraps to 2 lines")
+	eq(b.sub.wuberLines, 3, "floating sub allows 3 lines again")
+	DR.Plan = realPlan
+	T.clean(w)
+end)
