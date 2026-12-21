@@ -1407,7 +1407,7 @@ local function buildHome(body)
 		if type(ListBarMod.Apply) == "function" then list, hiddenN = ListBarMod.Apply(list) end
 		local dlMod = W.Mod and W.Mod("Net.DriverList")
 		local DL = dlMod and dlMod.DL
-		local manyThresh = (type(DL) == "table" and tonumber(DL.MANY_THRESHOLD)) or 10
+		local manyThresh = (type(DL) == "table" and tonumber(DL.MANY_THRESHOLD)) or 21
 		local placeGroups = (manyOn and (not f) and #list >= manyThresh and type(DL) == "table" and type(DL.PlaceGroups) == "function") and DL.PlaceGroups(list) or nil
 		local maxPerPlace = 0
 		if placeGroups then

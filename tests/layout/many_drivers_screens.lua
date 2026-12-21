@@ -9,7 +9,7 @@ local X = {}
 local function buildDrivers(n, now, compactMeta)
 	local map = {}
 	local others = { "Undercity", "Thunder Bluff", "Ratchet" }
-	local otherN = (n <= 5) and 0 or 3
+	local otherN = (n <= 5 or compactMeta) and 0 or 3
 	local orgCount = math.max(1, n - otherN)
 	for i = 1, orgCount do
 		local key = string.format("org%02d", i)

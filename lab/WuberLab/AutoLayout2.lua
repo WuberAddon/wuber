@@ -5667,7 +5667,7 @@ screen({ id = "console_choose_elsewhere", side = "driver", unfold = true,
 do
 	local function mdDrivers(n, now, compactMeta)
 		local map = {}
-		local orgCount = math.max(1, n - 4)
+		local orgCount = compactMeta and n or math.max(1, n - 4)
 		for i = 1, orgCount do
 			local key = string.format("org%02d", i)
 			local isWH = (i == 1)
