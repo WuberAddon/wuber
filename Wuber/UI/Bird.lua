@@ -1392,6 +1392,7 @@ do
 	local NEXT_STOP_LOGIN = 10 -- a step named this soon after login (or a /reload) is a saved one, never a new step
 	local NEXT_STOP_MARK = 600 -- an arrow or pin older than this only marks a spot (as in Net.Heading)
 	local NEXT_STOP_SETTLE = 5 -- from an event to the look: gathers bursts, and lets a fight really be over
+	local NEXT_STOP_MIN_SAVED = 120 -- must save at least 2 minutes when travel time is known
 
 	local ns = {
 		card = nil,
@@ -1429,7 +1430,9 @@ do
 		end
 		local plan = call(W.Booking.Plan, place, maxCopper())
 		local first = plan and plan.drivers and plan.drivers[1]
-		return first and (first.driver or first) or nil
+		local d = first and (first.driver or first) or nil
+		if d and d.state ~= nil and d.state ~= "open" then return nil end
+		return d
 	end
 
 	local function driverShort(d)
@@ -1596,7 +1599,7 @@ do
 		if W.InCombat() or InCombatLockdown() or inRaidOrInstance() or dead() then return false end
 		if UI.IsShown and UI.IsShown() then return false end
 		if not UI.MayOpen("bird") then return false end
-		if card and card:IsShown() then return false end
+		if (card and card:IsShown()) or (ns.card and ns.card:IsShown()) then return false end
 		local nowT = GetTime()
 		if not force then
 			if not ns.loginAt or nowT < nextAllowedAt() then return false end
@@ -1604,6 +1607,10 @@ do
 		if not (type(W.Heading) == "table" and type(W.Heading.Best) == "function") then return false end
 		local entry = call(W.Heading.Best, openDriverFor)
 		if type(entry) ~= "table" or not S(entry.place) then return false end
+		if not force and type(W.TravelSaved) == "function" then
+			local saved = N(call(W.TravelSaved, entry.place))
+			if saved and saved < NEXT_STOP_MIN_SAVED then return false end
+		end
 		if not force then
 			if nowT - ns.loginAt < NEXT_STOP_LOGIN then return false end
 			if type(entry.since) ~= "number" then return false end
