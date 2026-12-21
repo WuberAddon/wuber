@@ -32,7 +32,7 @@ function Mod.Split(legs, cont)
 				crossed = true
 				out.cross = leg
 				out.word = leg.kind == "zeppelin" and "zeppelin" or "boat"
-			elseif crossed then
+			elseif crossed or (cont ~= nil and leg.cont ~= cont) then
 				out.other[#out.other + 1] = leg
 			else
 				out.mine[#out.mine + 1] = leg

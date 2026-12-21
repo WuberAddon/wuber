@@ -1105,4 +1105,14 @@ return {
 		build = nil,
 		offline = "tests/eats/eats_offer_test.lua: bread or water from a vendor in the bags keeps the after-a-fight card away",
 	},
+	{
+		name = "C_RestrictedActions.IsAddOnRestrictionActive",
+		calls = 1,
+		first = "Wuber/Core/Runtime.lua:652",
+		fake = "C_RestrictedActions.IsAddOnRestrictionActive(type) is true for Combat while the player fights and for PvPMatch inside a battleground or arena (instance \"pvp\" / \"arena\"), or what a test sets in player.restrictions (H.restrictionActive)",
+		evidence = "docs",
+		source = "Blizzard_APIDocumentationGenerated/RestrictedActionsDocumentation.lua (IsAddOnRestrictionActive) and RestrictedActionsConstantsDocumentation.lua (Enum.AddOnRestrictionType: PvPMatch = an active PvP match); a player's battleground report 20 Dec 2026",
+		build = nil,
+		offline = "tests/quiet/bg_blocked_test.lua: W.Restricted asks C_RestrictedActions in battlegrounds, arenas, dungeons, boss fights, and open world",
+	},
 }

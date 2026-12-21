@@ -88,7 +88,8 @@ local function handlerLabel(tag, fn)
 	return name
 end
 
-local function finish(t0, tag, fn, ok, ...)
+local function finish(token, t0, tag, fn, ok, ...)
+	if not Perf.on or sessionToken ~= token then return ok, ... end
 	local t1 = msNow()
 	if t0 and t1 then
 		local dt = t1 - t0
@@ -109,8 +110,9 @@ end
 
 function Perf.Run(tag, fn, ...)
 	if not Perf.IsOn() then return pcall(fn, ...) end
+	local token = sessionToken
 	local t0 = msNow()
-	return finish(t0, tag, fn, pcall(fn, ...))
+	return finish(token, t0, tag, fn, pcall(fn, ...))
 end
 
 local function shortLabel(s, maxLen)

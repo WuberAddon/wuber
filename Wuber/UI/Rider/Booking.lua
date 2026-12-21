@@ -561,7 +561,7 @@ function Mod.Dial(parent, w, h)
 		-- (design 1 H) amounts are letters, like W.Money writes them (nothing is "0g", never "free")
 		-- (design 1 P) in gold, so "23s" beside a time is never read as seconds
 		local function coins(c) return T.Code("gold") .. (c > 0 and money(c) or "0g") .. "|r" end
-		if info.flightCost then fly[#fly + 1] = info.flightCost > 0 and (flyBoth and W.Lf("costing %s", coins(info.flightCost)) or coins(info.flightCost)) or "free" end -- (not a key: no rider word that says "free" is wrapped, tests/r52/h_nofree_rider_test.lua)
+		if info.flightCost then fly[#fly + 1] = info.flightCost > 0 and (flyBoth and W.Lf("costing %s", coins(info.flightCost)) or coins(info.flightCost)) or "free" end
 		if info.own and info.own.state == "walk" then fly = { W.Lf("In all: at least %s", duration(info.flySecs)) } end
 		self.flyText:SetText(table.concat(fly, " · "))
 		T.FitOrWrap(self.flyText) -- (r33, HUNT-98) shrink first; a line still too long wraps

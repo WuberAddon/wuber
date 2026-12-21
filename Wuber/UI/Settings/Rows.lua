@@ -3,7 +3,7 @@
 --   options. (design 2) A page is groups of rows (T.RowGroup): row() adds a row to the group of the row before it,
 --   section() starts a new group under a quiet heading that does not say the page's name again.
 -- API: UI.settings
--- Internals: LISTWORDS, buildOverHead, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8, buildRidingAdv, syncStarterNote,
+-- Internals: LISTWORDS, buildOverHead, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8, buildRidingAdv, syncStarterNote, resetEarningsRow,
 --   buildWindow8, languageRow, streamRow, eatsRow, stowRows, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
 --   safeScript, section, headingText, groupAt, grow, set, st, toggleRow, friendlyPlatesOn, turnOnPlates, newerVersion, aboutText,
 --   syncUpdates (round 11); (decisions N) resetDone ("3 settings reset." with Undo for 10 s), SENDING and sendingRow (the
@@ -145,6 +145,7 @@ local KEYWORDS = W.LWords(function() return {
 	[W.L["Streaming: hide names"]] = W.L["stream streaming streamer twitch youtube obs broadcast privacy private hide names rider driver anonymous"], -- 2.7.1 (a Settings row's search words)
 	[W.L["Streaming: login cover marker"]] = W.L["stream streaming streamer obs login cover marker account name hide privacy kit"], -- 2.7.2 (a Settings row's search words)
 	[W.L["Show Wuber in English"]] = W.L["language english translation translate locale german french spanish portuguese russian korean chinese"],
+	[W.L["Reset my earnings"]] = W.L["reset earnings gold money copper tips zero clear stats log"], -- (2.9.2) the search words of a settings row
 } end)
 
 -- lists something in the search (rows do it themselves)
@@ -1001,7 +1002,7 @@ end
 -- (2.8.2) news inside a battleground (W.NewsHeldInside); off by default
 local function bgAlertsRow(parent, y)
 	return toggleRow(parent, y, "bgAlerts", W.L["Alerts in battlegrounds"], "",
-		W.L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."], -- Tip
+		W.L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, news that still reaches you there rings and shows as in the open world, such as a favourite driver coming online. Trade chat isn't there, and while a match runs the game keeps most chat from addons, so possible buyers and riders' requests usually reach you only after you leave. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."], -- Tip
 		function() return db().bgAlerts == true end,
 		function(on) set("bgAlerts", on and true or nil) end)
 end
@@ -1049,7 +1050,8 @@ local function keyRow(parent, y)
 		st.capturing = true
 		set:SetLabel(W.L["Press..."])
 		Try(cap, "EnableKeyboard", true)
-		Try(cap, "SetPropagateKeyboardInput", false)
+		-- restricted in a battleground or arena match too (W.Restricted); off is a new frame's own value, so nothing is lost
+		if not W.Restricted() then Try(cap, "SetPropagateKeyboardInput", false) end
 	end)
 	safeScript(cap, "OnKeyDown", function(_, key)
 		key = S(key)
@@ -2144,6 +2146,115 @@ function Mod.youDecideRow(drive, dy)
 	end)
 	T.Tip(again, W.L["Run the setup again"], tip)
 	st.controls["drive.youDecide"] = again
+	return dy
+end
+
+-- (2.9.2) "Reset my earnings" row with inline two-step confirm ([Reset] / [Cancel]) in Settings > Driving.
+-- Zeroes ONLY money totals via DR.ResetEarnings(); keeps settings, badges, titles and trip count; sends nothing.
+function Mod.resetEarningsRow(drive, dy)
+	local resetTip = W.L["Sets your Wuber earnings totals back to 0. Your settings, badges, titles and trip count stay."]
+	local r, b
+	local confirm
+	local function syncDriveH()
+		local need = 0
+		for _, g in ipairs(st.groups or {}) do
+			if g.topY and g:GetParent() == drive then need = math.max(need, g.topY + (N(g:GetHeight()) or 0)) end
+		end
+		if need > 0 then
+			drive.baseH = need + 6
+			if drive == st.drive then st.driveH = drive.baseH end
+		end
+	end
+	local function layoutConfirm()
+		local room = INNER - 28
+		local textH = confirm.text:SetPara(W.L["Set your Wuber earnings back to 0? Your settings, badges, titles and trip count stay."])
+		local yesW = Mod.pillW(W.L["Reset"], 76, 28)
+		local cancelW = Mod.pillW(W.L["Cancel"], 76, 28)
+		confirm.yes:SetWidth(yesW)
+		confirm.cancel:SetWidth(cancelW)
+		confirm.yes:ClearAllPoints()
+		confirm.cancel:ClearAllPoints()
+		confirm.yes:SetPoint("TOPLEFT", confirm, "TOPLEFT", 0, -(textH + 10))
+		local h
+		if yesW + 8 + cancelW <= room then
+			confirm.cancel:SetPoint("LEFT", confirm.yes, "RIGHT", 8, 0)
+			h = textH + 10 + 28 + 4
+		else
+			confirm.cancel:SetPoint("TOPLEFT", confirm.yes, "BOTTOMLEFT", 0, -6)
+			h = textH + 10 + 28 + 6 + 28 + 4
+		end
+		confirm:SetHeight(h)
+	end
+	local function closeConfirm(noLayout)
+		if not confirm:IsShown() then return end
+		confirm:Hide()
+		r.below = nil
+		b:Show()
+		if r.group then r.group:Layout() end
+		syncDriveH()
+		if not noLayout and type(UI.LayoutSettings) == "function" then UI.LayoutSettings() end
+	end
+	local function scrollRowIn()
+		if not (st.clip and st.clip.GetHeight and st.scrollMax) then return end
+		local okt, ct = pcall(st.content.GetTop, st.content)
+		local okb, rb = pcall(r.GetBottom, r)
+		local room = N(st.clip:GetHeight()) or 0
+		ct, rb = okt and N(ct), okb and N(rb)
+		if not (ct and rb and room > 0) then return end
+		local bottom = ct - rb + 8
+		if bottom > (st.scroll or 0) + room then
+			st.scrollTarget = math.max(st.scrollMin or 0, math.min(st.scrollMax, bottom - room))
+			st.scroll = st.scrollTarget
+			st.content:ClearAllPoints()
+			st.content:SetPoint("TOPLEFT", st.clip, "TOPLEFT", 0, st.scroll)
+		end
+	end
+	local function openConfirm()
+		if confirm:IsShown() then return end
+		layoutConfirm()
+		b:Hide()
+		r.below = confirm
+		confirm:Show()
+		if r.group then r.group:Layout() end
+		syncDriveH()
+		if type(UI.LayoutSettings) == "function" then UI.LayoutSettings() end
+		scrollRowIn()
+	end
+	dy, b, r = buttonRow(drive, dy, "drive.resetEarnings", W.L["Reset my earnings"],
+		"", resetTip, W.L["Reset"], openConfirm, Mod.pillW(W.L["Reset"], 64, 28))
+	confirm = CreateFrame("Frame", nil, r)
+	confirm:SetSize(INNER - 28, 60)
+	confirm:Hide()
+	confirm.text = T.Para(confirm, "sub", "white", INNER - 28, "regular")
+	confirm.text:SetPoint("TOPLEFT", confirm, "TOPLEFT", 0, 0)
+	confirm.yes = T.Pill(confirm, W.L["Reset"], "danger", Mod.pillW(W.L["Reset"], 76, 28), 28)
+	confirm.cancel = T.Pill(confirm, W.L["Cancel"], "dark", Mod.pillW(W.L["Cancel"], 76, 28), 28)
+	confirm.cancel.fill:SetColor("raised")
+	confirm.cancel:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
+	T.Tip(confirm.yes, W.L["Reset"], resetTip)
+	T.Tip(confirm.cancel, W.L["Cancel"], W.L["Closes without changing anything."])
+	safeScript(confirm.yes, "OnClick", function()
+		local d = DR()
+		if type(d.ResetEarnings) == "function" then call(d.ResetEarnings) end
+		closeConfirm()
+		if type(UI.Toast) == "function" then UI.Toast(W.L["Earnings reset to 0."], "info") end
+		if type(UI.UpdateSettings) == "function" then UI.UpdateSettings() end
+	end)
+	safeScript(confirm.cancel, "OnClick", function() closeConfirm() end)
+	layoutConfirm()
+	if st.panel and type(st.panel.HookScript) == "function" then
+		st.panel:HookScript("OnHide", function() closeConfirm(true) end)
+	end
+	if drive and type(drive.HookScript) == "function" then
+		drive:HookScript("OnHide", function() closeConfirm(true) end)
+	end
+	st.resetEarningsRow = r
+	st.resetEarningsConfirm = confirm
+	st.resetEarningsText = confirm.text
+	st.resetEarningsYes = confirm.yes
+	st.resetEarningsCancel = confirm.cancel
+	st.resetEarningsOpen = openConfirm
+	st.resetEarningsClose = function() closeConfirm() end
 	return dy
 end
 

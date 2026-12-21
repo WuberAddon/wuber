@@ -250,7 +250,12 @@ function Mod.Why(moment, force)
 	elseif not Mod.Kinds((force or moment ~= "fight") and "eat" or "fight") then
 		return "nothing"
 	end
-	if moment == "eat" and not force and not st.sitting then return "not eating" end
+	if moment == "eat" and not force then
+		local f, d = eatingNow()
+		local have = conjured()
+		local bought = (f and have.food <= 0 and not recentConj("food")) or (d and have.water <= 0 and not recentConj("water"))
+		if not (st.sitting and bought) then return "not eating" end
+	end
 	if W.InCombat() or W.Plain(call(InCombatLockdown)) == true then return "combat" end
 	if inRaidOrInstance() then return "instance" end
 	if W.Plain(call(rawget(_G, "UnitIsDeadOrGhost"), "player")) == true then return "dead" end

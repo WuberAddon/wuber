@@ -301,6 +301,9 @@ function DR.Heard(fromKey, name, kind, text)
 
 	local c = type(DR.customers) == "table" and DR.customers[k] or nil
 	if c then
+		if c.state == "done" or c.state == "paid" then
+			return false
+		end
 		if c.state == "lead" and not c.heardVia and W.Str(c.msg) ~= nil then
 			if DR.ReplyAsked then DR.ReplyAsked(k) end
 			return false

@@ -113,11 +113,11 @@ end
 local watchers, ticker = {}, nil
 
 local function look()
-	for fn in pairs(watchers) do Stow.Safe("watch", fn) end
+	for _, fn in pairs(watchers) do Stow.Safe("watch", fn) end
 end
 
-local function stop(fn)
-	watchers[fn] = nil
+local function stop(token)
+	watchers[token] = nil
 	if not next(watchers) and ticker then
 		ticker:Cancel()
 		ticker = nil
@@ -126,10 +126,11 @@ end
 
 function Stow.Watch(fn)
 	if type(fn) ~= "function" or not Stow.IsOn() then return function() end end
-	watchers[fn] = true
+	local token = {}
+	watchers[token] = fn
 	ticker = ticker or W.Every(2, look)
 	Stow.Safe("watch", fn)
-	return function() stop(fn) end
+	return function() stop(token) end
 end
 
 for _, event in ipairs({ "ZONE_CHANGED", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED_INDOORS" }) do

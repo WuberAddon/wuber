@@ -87,7 +87,7 @@ def video_data(page):
 
 class Video(unittest.TestCase):
     def test_no_id_builds_nothing_about_a_video(self):
-        code, pages = build(eats_video="", eats_video_date="", baller_video="", baller_video_date="")
+        code, pages = build(eats_video="", eats_video_date="", baller_video="", baller_video_date="", wuber_hour_video="", wuber_hour_video_date="")
         self.assertEqual(code, 0)
         for name, page in pages.items():
             for word in ('class="video', "#video", "youtube-nocookie", "VideoObject", "<!--if", "{{"):

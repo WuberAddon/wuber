@@ -145,9 +145,9 @@ function GF.Search()
 	local api = lfg()
 	if not api or type(api.Search) ~= "function" then return false, "nolfg" end
 	if pending then return false, "busy" end
+	dropCategory() -- asked again each search: the driver's own entry may have changed
 	local cat = GF.SearchCategory()
 	if not cat then return false, "nocategory" end
-	dropCategory() -- asked again each search: the driver's own entry may have changed
 	pending = true
 	pendingToken = pendingToken + 1
 	local token = pendingToken
@@ -220,8 +220,9 @@ local function handleResults()
 end
 
 W.On("LFG_LIST_SEARCH_RESULTS_RECEIVED", function()
-	if not GF.On() or not pending then return end -- a search of Blizzard's window or another addon is not ours
+	if not pending then return end -- a search of Blizzard's window or another addon is not ours
 	pending = false
+	if not GF.On() then return end
 	dropCategory()
 	local okH, err = pcall(handleResults)
 	if not okH then W.Error("GroupFinder", err) end
@@ -229,8 +230,9 @@ W.On("LFG_LIST_SEARCH_RESULTS_RECEIVED", function()
 end)
 
 W.On("LFG_LIST_SEARCH_FAILED", function()
-	if not GF.On() or not pending then return end
+	if not pending then return end
 	pending = false
+	if not GF.On() then return end
 	fireChange()
 end)
 
@@ -241,7 +243,10 @@ W.On("LFG_LIST_ACTIVE_ENTRY_UPDATE", function()
 end)
 
 W.Listen("SETTINGS", function(key)
-	if key == "groupFinder" then dropCategory() end
+	if key == "groupFinder" then
+		dropCategory()
+		if not GF.On() then pending, pendingToken = false, pendingToken + 1 end
+	end
 end)
 
 -- the zone a known driver is listed in (from the last search, at most 10 minutes old), or nil

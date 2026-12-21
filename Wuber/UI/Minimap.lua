@@ -153,22 +153,28 @@ end
 -- Up to two best open places (usual first, then watched, then list order), cheapest driver per place.
 local function bestPlacesLine(list)
 	local uKey = usualPlaceKey()
-	local seen, t1, t2, t3 = {}, {}, {}, {}
+	local best, order = {}, {}
 	for _, d in ipairs(list or {}) do
 		if d.state == "open" then
 			local pk = placeKey(d.dest)
-			if pk ~= "" and not seen[pk] then
-				seen[pk] = true
-				local label = W.PlaceLabel(d.dest) .. " " .. W.Money(d.price)
-				if uKey ~= "" and pk == uKey then
-					t1[#t1 + 1] = label
-				elseif isWatchedPlace(d.dest) then
-					t2[#t2 + 1] = label
-				else
-					t3[#t3 + 1] = label
+			if pk ~= "" then
+				local cur = best[pk]
+				if not cur then
+					best[pk] = d
+					order[#order + 1] = pk
+				elseif (N(d.price) or math.huge) < (N(cur.price) or math.huge) then
+					best[pk] = d
 				end
 			end
 		end
+	end
+	local t1, t2, t3 = {}, {}, {}
+	for _, pk in ipairs(order) do
+		local d = best[pk]
+		local label = W.PlaceLabel(d.dest) .. " " .. W.Money(d.price)
+		if uKey ~= "" and pk == uKey then t1[#t1 + 1] = label
+		elseif isWatchedPlace(d.dest) then t2[#t2 + 1] = label
+		else t3[#t3 + 1] = label end
 	end
 	local out = {}
 	for _, group in ipairs({ t1, t2, t3 }) do

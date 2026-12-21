@@ -192,7 +192,7 @@ function Address.litTime(self)
 end
 
 function Address.say(self)
-	self.phase, self.said, self.t, self.lit = "wait", 0, 0.6, nil
+	self.phase, self.said, self.t, self.lit, self.swapping = "wait", 0, 0.6, nil, nil
 end
 
 function Address.listen(self)

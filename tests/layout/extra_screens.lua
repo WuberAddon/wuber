@@ -1819,10 +1819,11 @@ function X.install(L, W)
 		end
 	end
 	-- (2.9.0) the size card and the size rows: tests/layout/size_screens.lua
-	do
+	-- (2.9.2) Reset my earnings: tests/layout/reset_earnings_screens.lua
+	for _, name in ipairs({ "/size_screens.lua", "/reset_earnings_screens.lua" }) do
 		local src = debug and debug.getinfo and debug.getinfo(1, "S").source or ""
 		local dir = src:match("^@(.*)[/\\]")
-		local ch = dir and loadfile(dir .. "/size_screens.lua")
+		local ch = dir and loadfile(dir .. name)
 		if ch then
 			local okx, R = pcall(ch)
 			if okx and type(R) == "table" and R.install then

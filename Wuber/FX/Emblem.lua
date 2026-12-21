@@ -132,7 +132,8 @@ local function say(text) W.Print(text) end
 local function listsEmpty()
 	local P = W.PIONEERS
 	if type(P) ~= "table" then return true end
-	for _, part in ipairs({ P.riders, P.drivers }) do
+	for i = 1, 2 do
+		local part = i == 1 and P.riders or P.drivers
 		if type(part) == "table" then
 			for _, names in pairs(part) do
 				if type(names) == "table" and #names > 0 then return false end

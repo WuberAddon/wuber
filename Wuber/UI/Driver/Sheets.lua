@@ -6,7 +6,7 @@
 -- Internals: (none)
 -- Uses: UI.Driver.Screens, UI.Driver.Wizard
 -- Later: (none)
--- Events: listens SETTINGS; fires SETTINGS
+-- Events: listens SETTINGS, Listen DRIVE_EARNINGS_RESET; fires SETTINGS
 -- Standalone: no
 -- Test: tests/ui/driver/sheets_test.lua
 -- From: UI_Drive.lua 2111-2668 (Wuber 2.2.1); the shift card: UI.Driver.Earnings (2.2.3)
@@ -1041,6 +1041,7 @@ local function layoutTiles(s, b, compact)
 end
 
 local bestNightState = {}
+W.Listen("DRIVE_EARNINGS_RESET", function() bestNightState = {} end)
 
 -- (2.6.3, 263-D12) "New best night!" once per server day at shift end when tonight beats every prior night.
 function D.ShiftBestNight(sum)
