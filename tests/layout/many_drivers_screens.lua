@@ -67,10 +67,10 @@ function X.install(L, W)
 	end
 
 	local specs = {
-		{ id = "many_drivers_1", count = 1, title = "Rider home: 1 driver online (flat list)" },
-		{ id = "many_drivers_5", count = 5, title = "Rider home: 5 drivers online (flat list)" },
+		{ id = "many_drivers_1", count = 1, title = "Rider home: 1 driver online (compact row)" },
+		{ id = "many_drivers_5", count = 5, title = "Rider home: 5 drivers online (compact rows)" },
 		{ id = "many_drivers_40", count = 40, title = "Rider home: 40 drivers online (place summary rows, WUBER HOUR)" },
-		{ id = "many_drivers_40_open", count = 40, openPlace = "Orgrimmar", expand = false, title = "Rider home: 40 drivers in Orgrimmar (Top-3 + Show all more)" },
+		{ id = "many_drivers_40_open", count = 40, openPlace = "Orgrimmar", expand = false, title = "Rider home: 40 drivers in Orgrimmar (compact virtualized rows)" },
 		{ id = "many_drivers_80", count = 80, title = "Rider home: 80 drivers online (place summary rows, WUBER HOUR)" },
 	}
 
@@ -96,9 +96,12 @@ function X.install(L, W)
 				if shotStub(w, "drivers", buildDrivers(sp.count, now, sp.openPlace ~= nil)) == false then
 					return "no shot stub (L.PhotoKit)"
 				end
+				local kmod = w.Mod and w.Mod("UI.Kit")
+				if kmod and kmod.ui then
+					kmod.ui.listShowMore = sp.showMore == true
+				end
 				w.UI.Show("home")
 				if sp.openPlace and w.UI.SetSearch then
-					local kmod = w.Mod and w.Mod("UI.Kit")
 					if kmod and kmod.ui then kmod.ui.placeExpanded = sp.expand == true; kmod.ui.fromPlaceRow = true end
 					w.UI.SetSearch(sp.openPlace, true)
 				elseif w.UI.SetSearch then

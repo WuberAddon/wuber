@@ -390,11 +390,11 @@ function T.Pill(parent, text, style, w, h, name, template)
 end
 
 -- (Design 2, item 9) T.MainButton(parent, label[, opts]): the one main button of a screen, always in the same place: a
--- T.Pill in style "primary", T.MAIN.h (46) high, T.MAIN.side (16) from each side of parent and T.MAIN.foot (12) above
--- its bottom (opts.foot overrides the 12 when something must sit under it, such as a link; opts.name, opts.template are
+-- T.Pill in style "primary", T.MAIN.h (36) high, T.MAIN.side (16) from each side of parent and T.MAIN.foot (10) above
+-- its bottom (opts.foot overrides the 10 when something must sit under it, such as a link; opts.name, opts.template are
 -- passed on). Its label is always the bold weight. It returns the T.Pill itself, so SetLabel, SetStyle, SetActive and the rest keep working. The place is set
 -- here, once, when the screen is built: a secure overlay laid over it never has to follow it.
-T.MAIN = { h = 46, side = 16, foot = 12 }
+T.MAIN = { h = 36, side = 16, foot = 10 }
 function T.MainButton(parent, label, opts)
 	opts = opts or {}
 	local M = T.MAIN
