@@ -604,12 +604,13 @@ local function runCheck()
 					l.text:SetWidth(INNER - 52)
 					l:EnableMouse(true)
 					T.Tip(l, function(self) return self.name end, function(self)
+						if self.extra then return self.ok and W.L["Fine."] or W.L["Needs a look: see your Drive tab."] end
 						if self.ok then return W.L["Works in your game."] end
 						return W.Lf("Not working: %s. Wuber carries on without it.", self.detail or W.L["unknown"])
 					end)
 					res.lines[i] = l
 				end
-				l.name, l.ok, l.detail = S(item.name) or "?", ok, S(item.detail)
+				l.name, l.ok, l.detail, l.extra = S(item.name) or "?", ok, S(item.detail), false
 				l:ClearAllPoints()
 				l:SetPoint("TOPLEFT", res, "TOPLEFT", 14, -y)
 				l.wuberY = y
@@ -652,10 +653,14 @@ local function runCheck()
 				l.text:SetPoint("LEFT", l, "LEFT", 22, 0)
 				l.text:SetWidth(INNER - 52)
 				l:EnableMouse(true)
-				T.Tip(l, function(self) return self.name end, function(self) return self.ok and W.L["Fine."] or W.L["Needs a look: see your Drive tab."] end)
+				T.Tip(l, function(self) return self.name end, function(self)
+					if self.extra then return self.ok and W.L["Fine."] or W.L["Needs a look: see your Drive tab."] end
+					if self.ok then return W.L["Works in your game."] end
+					return W.Lf("Not working: %s. Wuber carries on without it.", self.detail or W.L["unknown"])
+				end)
 				res.lines[i] = l
 			end
-			l.name, l.ok = item.name, item.ok
+			l.name, l.ok, l.detail, l.extra = item.name, item.ok, nil, true
 			l:ClearAllPoints()
 			l:SetPoint("TOPLEFT", res, "TOPLEFT", 14, -y)
 			l.wuberY = y

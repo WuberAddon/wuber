@@ -373,7 +373,7 @@ end
 
 -- Reduce motion switched on while rings play: they stop now
 W.Listen("SETTINGS", function(what)
-	if what ~= "reduceMotion" or not (W.Theme and W.Theme.ReduceMotion and W.Theme.ReduceMotion()) then return end
+	if (what ~= nil and what ~= "reduceMotion") or not (W.Theme and W.Theme.ReduceMotion and W.Theme.ReduceMotion()) then return end
 	for pin in pairs(ringing) do StopPulse(pin) end
 end)
 

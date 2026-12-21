@@ -146,7 +146,13 @@ local function pageMove(page, under, push)
 	local wst = U and U.state
 	if not (ui.root:IsVisible() and wst) then
 		A.StopPage(ui.parent)
-		if push then page:Show() else page:Hide() end
+		if push then
+			if under and under ~= page then under:Hide() end
+			page:Show()
+		else
+			page:Hide()
+			if under and under ~= page then under:Show() end
+		end
 		return
 	end
 	local opts = { clip = ui.parent, width = N(Try(ui.parent, "GetWidth")) or 360, secure = true, single = true, onDone = function()

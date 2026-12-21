@@ -471,7 +471,14 @@ function DR.Lead(name, msg, source)
 	local c = DR.customers[k]
 	if c then
 		c.msg = msg
-		if c.state == "lead" then c.portalAsk = nil; if DR.LeadAgain then DR.LeadAgain(c, source) end end
+		if c.state == "done" then
+			c.name, c.source, c.heardBy = DR.CleanName(name) or c.name, source, myKey()
+			resetRide(c)
+			DR.SetState(c, "lead")
+		elseif c.state == "lead" then
+			c.portalAsk = nil
+			if DR.LeadAgain then DR.LeadAgain(c, source) end
+		end
 		DR.Changed()
 		return c
 	end

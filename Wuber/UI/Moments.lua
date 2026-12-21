@@ -374,7 +374,7 @@ W.Listen("BOUNTY", function(kind, b, why, who)
 	if kind ~= "mine" then return end
 	if not b and why == "served" then
 		local place = ui.bountyPlace
-		if place and not (ui.bountyServed and ui.bountyServed.at and now() - ui.bountyServed.at < 10) and not inCombat() then
+		if place and not (ui.bountyServed and ui.bountyServed.at and now() - ui.bountyServed.at < 10) then
 			UI.Toast(W.Lf("%s now summons to %s. Your bounty ended.", S(who) and W.ShowName(S(who), "driver") or W.L["A driver"], W.PlaceLabel(place)), "watch")
 			ui.bountyServed = { place = place, at = now() }
 		end

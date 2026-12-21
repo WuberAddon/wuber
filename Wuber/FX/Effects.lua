@@ -522,6 +522,8 @@ local function refreshBook(book)
 			return
 		end
 		book.tex:Show()
+	else
+		book.tex:Show()
 	end
 	if visible and book.glow then loadSprites(book) end
 	local moving = visible and wantsMotion(book)
@@ -631,6 +633,7 @@ local function newBook(parent, name, size, kind)
 		self.def, self.name, self.badge, self.shown = d, other, d.badge, nil
 		self.texSet = false
 		self.pos = 0
+		self.done = false
 		pcall(refreshBook, self)
 		return true
 	end

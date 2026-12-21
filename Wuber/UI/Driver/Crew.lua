@@ -274,11 +274,18 @@ D.screens.crew = function(parent)
 	safeScript(s.leave, "OnClick", function()
 		if not s.sure then
 			s.sure = true
+			local gen = (s.sureGen or 0) + 1
+			s.sureGen = gen
 			s.leave:SetLabel(W.L["Click again to leave"])
-			W.After(4, function() s.sure = nil s.update() end)
+			W.After(4, function()
+				if s.sureGen ~= gen then return end
+				s.sure = nil
+				s.update()
+			end)
 			return
 		end
 		s.sure = nil
+		s.sureGen = (s.sureGen or 0) + 1
 		dr("LeaveCrew")
 		toast(W.L["You left the crew"], "info")
 		D.ShowScreen("console")
@@ -392,6 +399,8 @@ D.screens.crew = function(parent)
 				s.cutRuleRow:Show()
 				y = y + (N(s.cutRuleRow:GetHeight()) or 84) + 8
 				if rule == "clicks" then
+					local caster = math.max(0, math.min(100, getCaster()))
+					if s.cutCaster:GetValue() ~= caster then s.cutCaster:Set(caster) end
 					s.cutCasterRow:ClearAllPoints()
 					s.cutCasterRow:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
 					s.cutCasterRow:Show()

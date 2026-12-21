@@ -847,7 +847,7 @@ function DR.PublicWant(text)
 		end
 	end
 	for i = #words, count + 1, -1 do words[i] = nil end -- a longer line before this one
-	if isTrainingAsk(words) then return nil end
+	if isTrainingAsk(words) or trainsPortal(words) then return nil end
 	local asks, seeks = false, false
 	if role then asks, seeks = askedFor(words) end
 	for i, w in ipairs(words) do
