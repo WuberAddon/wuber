@@ -13,7 +13,7 @@ local function buildDrivers(n, now, compactMeta)
 	local orgCount = math.max(1, n - otherN)
 	for i = 1, orgCount do
 		local key = string.format("org%02d", i)
-		local isWH = (n > 5 and i == 1)
+		local isWH = (n > 5 and not compactMeta and i == 1)
 		map[key] = {
 			name = string.format("Orgdrv%02d", i),
 			key = key,

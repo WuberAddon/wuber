@@ -5670,7 +5670,7 @@ do
 		local orgCount = compactMeta and n or math.max(1, n - 4)
 		for i = 1, orgCount do
 			local key = string.format("org%02d", i)
-			local isWH = (i == 1)
+			local isWH = (not compactMeta and i == 1)
 			map[key] = {
 				name = string.format("Orgdrv%02d", i),
 				key = key,
@@ -5679,7 +5679,7 @@ do
 				wuberHour = isWH,
 				state = "open",
 				team = (not compactMeta) and 3 or nil,
-				service = "Orgrimmar Express",
+				service = compactMeta and string.format("Org%02d", i) or "Orgrimmar Express",
 				heard = now,
 				avgSummon = (not compactMeta) and (35 + (i % 20)) or nil,
 				queue = 0,
@@ -5770,7 +5770,7 @@ do
 					wuberHour = (i == 1),
 					state = "open",
 					team = 3,
-					service = "Orgrimmar Express",
+					service = compactMeta and string.format("Org%02d", i) or "Orgrimmar Express",
 					heard = now,
 					avgSummon = 35 + (i % 20),
 					queue = 0,
