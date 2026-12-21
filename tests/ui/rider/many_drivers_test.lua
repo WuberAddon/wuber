@@ -73,7 +73,7 @@ local function setupHome(opts)
 	})
 	T.settle(w)
 	local W, UI = r.W, r.W.UI
-	if opts.flag ~= nil then W.MANY_DRIVERS_ON = opts.flag end
+	if opts.flag ~= nil then W.MANY_DRIVERS_ON = opts.flag else W.MANY_DRIVERS_ON = true end
 	W.Usual = opts.usual or function() return nil end
 	W.ForYou = function() return {} end
 	if opts.drivers then

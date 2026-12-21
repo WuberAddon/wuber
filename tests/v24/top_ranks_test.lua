@@ -244,7 +244,6 @@ test("v292 top ranks: rider row and Confirm card gold boundary (4999 white/muted
 		name = T.ANITA, key = W.Key(T.ANITA), dest = "Booty Bay", price = 5000, state = "open", team = 3,
 		service = "Anita's Rides", heard = t0, whisperAt = t0, via = "WHISPER", ver = "2.9.2", badge = "skull", rank = 99999,
 	}
-	W.MANY_DRIVERS_ON = false
 	W.Fire("DRIVERS")
 	W.UI.Toggle(true)
 	W.UI.Show("home")
@@ -404,20 +403,16 @@ test("v292 top ranks: over-head nameplate boundary 4999 vs 5000/99999, Reduce mo
 
 	-- Busy (still selling): keeps toprank look and MarkTop height; paused / closed drops it
 	W.drivers[bob].state = "busy"
-	W.MANY_DRIVERS_ON = false
 	W.Fire("DRIVERS")
 	ok(P.TopRankHolder(unit) ~= nil, "busy selling driver keeps toprank nameplate holder")
 	ok(P.MarkTop(bob) >= 28, "MarkTop reserves height for toprank holder")
 	W.drivers[bob].state = "paused"
-	W.MANY_DRIVERS_ON = false
 	W.Fire("DRIVERS")
 	eq(P.TopRankHolder(unit), nil, "paused driver loses toprank nameplate holder")
 	W.drivers[bob].state = "closed"
-	W.MANY_DRIVERS_ON = false
 	W.Fire("DRIVERS")
 	eq(P.TopRankHolder(unit), nil, "closed/non-selling driver gets no toprank nameplate holder")
 	W.drivers[bob].state = "open"
-	W.MANY_DRIVERS_ON = false
 	W.Fire("DRIVERS")
 	ok(P.TopRankHolder(unit) ~= nil, "re-opened driver regains toprank nameplate holder")
 

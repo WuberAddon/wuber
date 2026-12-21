@@ -247,7 +247,7 @@ W.MIN_PRICE = 5000      -- 50s: the lowest fare on the network (drivers' time is
                         -- Riders never see a driver beaconing less; drivers can't set less.
 W.TIMEGOLD_ON = true     -- 2.7.0: "time is gold" (W.OwnWay): fly-or-summon from the flight paths this character has; false = the old lines
 W.SCROLL_HOP_ON = false -- 2.6.1: Scroll of Liminal Passage hop route switch (anti-abuse protection is on by default)
-W.MANY_DRIVERS_ON = true -- 2.9.2: Place-first summary & compact overflow when many drivers are online
+W.MANY_DRIVERS_ON = false -- 2.9.2: Place-first summary & compact list-focus mode when many drivers are online
 W.RINGS_ON = true       -- 2.6.4: first-hand rings (Net.Rings and the Ring* files); a developer switch, no setting, no command, no saved value
 W.RINGS_LISTS_ON = true  -- 2.6.4: the list message M and the new Q fields (Net.RingList); needs W.RINGS_ON, same kind of switch
 

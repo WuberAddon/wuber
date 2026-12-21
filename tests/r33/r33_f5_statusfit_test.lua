@@ -21,10 +21,6 @@ test("r33 f5: HUNT-100: the open-as-driver chip shows the whole line at the high
 	W.UI.Show("home")
 	w:advance(1.5)
 	local s = W.UI.state.screens.home
-	if s.moreToggle and s.moreToggle:IsShown() then
-		r:clickOn(s.moreToggle)
-		w:advance(0.5)
-	end
 	local chip = s.ownChip
 	ok(H.visible(chip), "the chip is up")
 	local txt = chip.text

@@ -36,7 +36,6 @@ local function home1(loc)
 	T.settle(w)
 	local W, UI = c.W, c.W.UI
 	if W.SetAdvanced then W.SetAdvanced(true) end
-	W.MANY_DRIVERS_ON = false
 	W.drivers = W.drivers or {}
 	for _, n in ipairs({ "Mia Runner", "Dan Porter", "Eve Gates" }) do
 		local key = n .. "-Test"
@@ -50,10 +49,10 @@ local function home1(loc)
 	w:advance(2)
 	UI.Show("home")
 	w:advance(2)
-	local s = UI.state.screens.home
 	UI.Refresh(true)
 	w:advance(1)
 	untag()
+	local s = UI.state.screens.home
 	local out = { c = c, w = w, s = s, wrapped = s.header.wuberWrapped or false, usual = s.usual:IsShown(), line = s.listFoot.line,
 		listTop = s.listTop, clipBottom = s.clip:GetBottom(), barBottom = s.listBar:GetBottom() }
 	out.problems = {}

@@ -1231,6 +1231,7 @@ local function buildHome(body)
 		ui.listShowMore = not (ui.listShowMore == true)
 		UI.Refresh(true)
 	end)
+	T.Tip(s.moreToggle, function() return ui.listShowMore and W.L["Show less"] or W.L["Show more"] end, function() return ui.listShowMore and W.L["Hide the map"] or W.L["Show the map"] end)
 	s.moreToggle:Hide()
 	-- the bell next to the count while a place is searched
 	-- (design 1, K) a small button with words (was a bare round bell), on its own line at the top of the list.
@@ -1535,8 +1536,8 @@ local function buildHome(body)
 		if showMore then rightW = rightW + (rightW > 0 and 6 or 0) + toggleW end
 		if showCount then rightW = rightW + (rightW > 0 and 8 or 0) + countW end
 		s.header:SetWidth(math.max(96, INNER - rightW - (listFocus and 4 or 8)))
+		T.FitOrWrap(s.header)
 		if listFocus then
-			T.FitOrWrap(s.header)
 			s.chips:Hide()
 		else
 			UI.FillPlaceChips(s, all)
@@ -2312,6 +2313,7 @@ local function buildPlaceRow(parent)
 		ui.fromPlaceRow = true
 		applySearch(self.place, true)
 	end)
+	T.Tip(r, function(self) return self.place and W.PlaceLabel(self.place) or W.L["Places with drivers"] end)
 	return r
 end
 
@@ -2347,6 +2349,7 @@ local function buildCompactRow(parent)
 		end
 		UI.OpenDriverConfirm(self.key)
 	end)
+	T.Tip(r, function(self) return self.view and self.view.service or W.L["Ride"] end)
 	return r
 end
 
@@ -2422,11 +2425,9 @@ local function fillCompactRow(r, d)
 	else
 		metaText, metaTone = W.L["Ready"], "open"
 	end
-	local metaRaw = math.ceil(N(T.MeasureText(metaText, "caption", "regular")) or 32) + 4
-	if T.poppins == false then
-		metaRaw = math.max(metaRaw, math.ceil((N(T.FitWidth(r.meta, metaText, "caption", "regular")) or 0) / T.FIT.margin) + 6)
-	end
-	local metaW = math.min(72, metaRaw)
+	local metaRaw = math.ceil(N(T.MeasureText(metaText, "caption", "regular")) or 32) + 6
+	metaRaw = math.max(metaRaw, math.ceil((N(T.FitWidth(r.meta, metaText, "caption", "regular")) or 0) / T.FIT.margin) + 6)
+	local metaW = math.min(96, metaRaw)
 	local rightReserved = rightEdge
 	if INNER - leftX - rightEdge - metaW - 6 >= 70 then
 		if r.metaTone ~= metaTone then
@@ -2434,6 +2435,7 @@ local function fillCompactRow(r, d)
 			r.meta.wuberColor = metaTone
 			r.meta:SetTextColor(T.RGB(metaTone))
 		end
+		r.meta.wuberMin = 8
 		r.meta:SetText(metaText)
 		r.meta:SetWidth(metaW)
 		T.Fit(r.meta)
@@ -2488,11 +2490,10 @@ local function fillCompactRow(r, d)
 	if showGlow then badgeUsed = badgeUsed + 20 end
 	-- 5. Driver name / service (bold, gold for top rank, white otherwise, T.Fit)
 	local nameText = tostring(d.service or d.name or "")
+	r.title.wuberMin = 8
 	r.title:SetText(nameText)
 	local nameW = math.ceil(N(T.MeasureText(nameText, "sub", "bold")) or 72) + 4
-	if T.poppins == false then
-		nameW = math.max(nameW, math.ceil((N(T.FitWidth(r.title, nameText, "sub", "bold")) or 0) / T.FIT.margin) + 4)
-	end
+	nameW = math.max(nameW, math.ceil((N(T.FitWidth(r.title, nameText, "sub", "bold")) or 0) / T.FIT.margin) + 4)
 	local nameMax = math.max(36, availLeft - badgeUsed)
 	nameW = math.min(nameMax, nameW)
 	r.title:SetWidth(math.max(36, nameW))

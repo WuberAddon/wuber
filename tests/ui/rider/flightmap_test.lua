@@ -160,11 +160,6 @@ test("ui.rider.flightmap: clicking the top frame of a row opens the place page, 
 	W.UI.state.homeList = true
 	W.UI.Refresh(true)
 	w:advance(1)
-	local hs = W.UI.state.screens.home
-	if hs and hs.moreToggle and hs.moreToggle:IsShown() then
-		r:clickOn(hs.moreToggle)
-		w:advance(0.5)
-	end
 	r:clickText("FLIGHT MAP")
 	eq(W.UI.state.screen, "flightmap")
 	w:advance(1)

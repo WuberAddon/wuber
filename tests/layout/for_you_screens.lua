@@ -37,7 +37,6 @@ function X.install(L, W)
 		if okC and type(Coach) == "table" and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
 		local c = type(w.Char) == "function" and w.Char() or nil
 		if type(c) == "table" then shotStub(c, "forYouDismissed", {}) end
-		if not opts.simple then shotStub(w, "MANY_DRIVERS_ON", false) end
 		if shotStub(w, "ForYou", function() return opts.items end) == false then
 			return "no shot stub (L.PhotoKit)"
 		end
