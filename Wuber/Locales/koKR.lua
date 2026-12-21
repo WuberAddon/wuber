@@ -5092,6 +5092,9 @@ L["A behind-the-scenes update so new versions of Wuber can reach you faster."] =
 L["Nothing changes in how you ride or drive, and the next update is already on its way."] = "탑승과 운전 방식은 그대로이며, 다음 업데이트도 이미 준비 중입니다."
 L["Find drivers even when channels are busy"] = "채널이 혼잡할 때도 기사 찾기"
 L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] = "Wuber Helper는 모든 위상에서 기사 목록을 최신 상태로 유지해 주는 무료 Windows 앱입니다."
+L["What's new in Wuber 2.9.4"] = "Wuber 2.9.4의 새로운 점"
+L["A quick fix: turning WUBER HOUR off in Settings now also ends today's hour, so your adverts go straight back to your own price."] = "빠른 수정: 설정에서 WUBER HOUR를 끄면 이제 오늘의 시간도 함께 끝나고, 광고가 바로 내 가격으로 돌아갑니다."
+L["Everything else works just as before."] = "나머지는 모두 이전과 같습니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
