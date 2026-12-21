@@ -120,8 +120,23 @@ def tidy(md):
     return "\n".join(out)
 
 
+_SEMVER_RE = re.compile(r"^[vV]?(\d+(?:\.\d+)*)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$")
+
+
 def vkey(v):
-    return tuple(int(x) for x in v.split("."))
+    """Numeric semver sort key: 2.9.10 > 2.9.10-rc1 > 2.9.9, 2.10.0 > 2.9.12."""
+    m = _SEMVER_RE.match(str(v).strip())
+    if not m:
+        raise ValueError("invalid version: %r" % (v,))
+    nums = tuple(int(x) for x in m.group(1).split("."))
+    pre = m.group(2)
+    if not pre:
+        return (nums, 1, ())
+    pre_key = tuple(
+        tuple((0, int(t)) if t.isdigit() else (1, t.lower()) for t in re.findall(r"\d+|[A-Za-z]+", seg))
+        for seg in pre.split(".")
+    )
+    return (nums, 0, pre_key)
 
 
 def git(*args):

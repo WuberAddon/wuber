@@ -427,6 +427,13 @@ function Bug.NetReport()
 	end
 	local byCount = sortedKeys(versions, function(a, b)
 		if versions[a] ~= versions[b] then return versions[a] > versions[b] end
+		local na, nb
+		if W.ParseVersion then
+			_, na = W.ParseVersion(a)
+			_, nb = W.ParseVersion(b)
+		end
+		if na and nb and na ~= nb then return na > nb end
+		if (na ~= nil) ~= (nb ~= nil) then return na ~= nil end
 		return a > b
 	end)
 	local shown, other = {}, 0

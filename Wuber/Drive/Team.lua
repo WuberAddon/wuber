@@ -574,7 +574,8 @@ local function heardHello(key, name, p)
 	if (not known or wantsSync) and GetTime() - (DR.lastHi or -100) >= 2 then DR.Hello() end
 	-- (a test install's "-dev" after the number is the same version)
 	local theirs = p[3] and (tostring(p[3]):gsub("%-%a[%w%.]*$", ""))
-	if not known and p[3] and theirs ~= W.VERSION and not DR.versionHint then
+	local mine = tostring(W.VERSION or ""):gsub("%-%a[%w%.]*$", "")
+	if not known and p[3] and theirs ~= mine and not DR.versionHint then
 		DR.versionHint = true
 		W.Print(W.Lf("%s runs Wuber %s, this window %s - update the older one.", W.ShowName(name, "driver", "full"), theirs, W.VERSION))
 	end

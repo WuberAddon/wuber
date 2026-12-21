@@ -197,6 +197,14 @@ local langBtn, langShownBtn -- (job 4536) the language test items
 local langTestOn, langShown -- defined below; refresh() uses them
 local toggleNote -- the Steps button's action (set where the note is built)
 
+local function versionMatches(have, want)
+	if have == want then return true end
+	if have:sub(1, #want) ~= want then return false end
+	local nextChar = have:sub(#want + 1, #want + 1)
+	if want:match("^%d+%.%d+%.%d+$") then return nextChar == "-" end
+	return nextChar == "." or nextChar == "-"
+end
+
 local function refresh()
 	if trailBtn then trailBtn:SetText(trailOn() and "Trail: ON" or "Trail: off") end
 	if taintBtn then taintBtn:SetText(taintOn() and "Taint log: ON" or "Taint log: off") end
@@ -211,7 +219,7 @@ local function refresh()
 		local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
 		local okV, have = pcall(function() return meta and meta("Wuber", "Version") end)
 		have = okV and type(have) == "string" and have or nil
-		if type(want) == "string" and have and have:sub(1, #want) ~= want then
+		if type(want) == "string" and have and not versionMatches(have, want) then
 			line = line .. "\n|cffff6666These steps are for Wuber " .. want .. ". This game has " .. have .. ".|r Tell Claude to install " .. want .. " first."
 		end
 		taintLine:SetText(line)
@@ -349,6 +357,16 @@ button("Auto round", 112, "Auto round: the game looks over the Wuber screens by 
 	taintForRun()
 	factsForGood()
 	lab("round")
+end, true)
+
+-- Quick Auto check: one click for daily releases (under 3 minutes). Runs login clean, main window open/close, and
+-- WuberLabBarSteps.quick (falling back to WuberLabBarSteps.auto or core screens home + console_open). Full tour:
+-- More > Full Auto check or /lab auto all.
+button("Auto check", 104, "Auto check (quick, under 3 minutes): checks login Lua errors, opens and closes Wuber's main window, and checks the touched screens from StepsData.lua (quick list, else auto list, else home and console_open). Prints one PASS or FAIL line in chat. Full Auto check is in More > Full Auto check or /lab auto all.", function()
+	if not autoAllowed() then return end
+	taintForRun()
+	factsForGood()
+	lab("auto quick")
 end, true)
 
 -- (2.9.1) Auto test: when the Steps note names Auto check rows (WuberLabBarSteps.auto, e.g. the 2.9.1 rows of Auto291.lua),
@@ -515,6 +533,12 @@ end)
 -- (job 4575) the Photo tour is part of the Auto round now (its button is gone; /lab tour still works)
 -- (job 4579) Full Auto round: the whole round (every Auto check and the whole photo tour) on any language, for release rounds;
 -- the Auto round button runs only the short language run on a client in another language. Same guards as that button.
+item("Full Auto check", "Full Auto check: runs every Auto check screen (/lab auto all), not just the quick list.", function()
+	if not autoAllowed() then return end
+	taintForRun()
+	factsForGood()
+	lab("auto all")
+end)
 item("Full Auto round", "Full Auto round: the whole round on any language (every Auto check and the whole photo tour, about 10-15 minutes), the same as the Auto round button on an English game. On a game in another language it then asks for two clicks on a big Reload button (English and back). Mouse and keys are safe to touch. Not in a fight, not during a ride, not while open as a driver. Nothing is sent to anyone. Chat says \"Auto round finished\" at the end.", function()
 	if not autoAllowed() then return end
 	taintForRun()
