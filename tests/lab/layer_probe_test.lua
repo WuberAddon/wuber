@@ -20,13 +20,13 @@ if not H.exists(LAB_DIR .. "/LayerProbe.lua") then
 	test("layer_probe: LayerProbe.lua not found (skipped)", function() end)
 	return
 end
-H.ADDONS.WuberLab = LAB_DIR
-H.ADDONS.WuberLabBar = BAR_DIR
 
 local NAMES = { "Anita Lift", "Farra Lock" }
 
 local function setup(extra)
 	extra = extra or {}
+	H.ADDONS.WuberLab = LAB_DIR
+	H.ADDONS.WuberLabBar = BAR_DIR
 	local w = newWorld({})
 	local savedPEW = H.KNOWN_EVENTS.UNIT_PHASE
 	local savedShot = H.KNOWN_EVENTS.SCREENSHOT_FAILED
@@ -108,6 +108,10 @@ local function installWorldAPIs(c, opts)
 				if k == "namePlateUnitToken" then
 					if p.forbidden then error("must not read forbidden plate token") end
 					return p.token
+				end
+				if k == "UnitFrame" then
+					if p.forbidden then error("must not read forbidden plate UnitFrame") end
+					return p.unitFrame
 				end
 				if k == "GetLeft" or k == "GetRight" or k == "GetTop" or k == "GetBottom"
 					or k == "GetWidth" or k == "GetHeight" or k == "GetCenter"
@@ -297,6 +301,13 @@ test("layer_probe: Verdict handles NO DATA, SAME, DIFFERENT, dedupe, secret entr
 		{ guid = "Creature-0-4440-1--11-BB", zoneUid = "", serverId = "4440", instanceId = "1" },
 	})
 	eq(vNoZone, "NO DATA", "missing zoneUid -> NO DATA")
+
+	local vFromGuid, dFromGuid = LP.Verdict({
+		{ guid = "Creature-0-4440-1-500-10-AA" },
+		{ guid = "Creature-0-4440-1-500-11-BB" },
+	})
+	eq(vFromGuid, "SAME", "Verdict falls back to ParseGUID when only guid is provided")
+	ok(dFromGuid:find("zoneUid SAME", 1, true), "guid fallback detail: " .. dFromGuid)
 	done()
 end)
 
@@ -316,10 +327,12 @@ test("layer_probe: 60s hands-off run saves DB (capped at 30), LAYERPROBE fact, c
 			nameplate1 = { isPlayer = false, guid = "Vehicle-0-4440-1-777-4000-00002" },
 			nameplate2 = { isPlayer = false, guid = secretGuid },
 			nameplate5 = { isPlayer = false, guid = "GameObject-0-4440-1-777-5000-00003" },
+			nameplate41 = { isPlayer = false, guid = "Pet-0-4440-1-777-6000-00004" },
 		},
 		plates = {
 			{ forbidden = true, token = "nameplate9" },
 			{ forbidden = false, token = "nameplate1" },
+			{ forbidden = false, token = nil, unitFrame = { unit = "nameplate41" } },
 		},
 	})
 
@@ -351,8 +364,8 @@ test("layer_probe: 60s hands-off run saves DB (capped at 30), LAYERPROBE fact, c
 	eq(run.loginKind, "reload", "detected reload from PEW log line")
 	ok(type(run.sessionId) == "string" and run.sessionId ~= "", "sessionId recorded")
 	eq(run.duration, 60, "duration=60")
-	eq(run.verdict, "SAME", "3 creatures share zoneUid 777 -> SAME")
-	eq(#run.creatures, 3, "3 non-player non-secret creatures saved")
+	eq(run.verdict, "SAME", "4 creatures share zoneUid 777 -> SAME")
+	eq(#run.creatures, 4, "4 non-player non-secret creatures saved (including UnitFrame.unit fallback)")
 	eq(run.candidates.samples, 21, "sampled at t=0 and every 3s through t=60 (21 samples)")
 	eq(run.candidates.secretCreatures, 21, "secret creature counted safely without crash")
 	eq(run.candidates.GetAreaID, "no such call", "missing GetAreaID recorded cleanly")

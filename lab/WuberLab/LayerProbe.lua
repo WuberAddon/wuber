@@ -191,6 +191,14 @@ function LP.Verdict(creatures)
 				local z = not isSecret(c.zoneUid) and type(c.zoneUid) == "string" and c.zoneUid ~= "" and c.zoneUid or nil
 				local sv = not isSecret(c.serverId) and type(c.serverId) == "string" and c.serverId ~= "" and c.serverId or nil
 				local ins = not isSecret(c.instanceId) and type(c.instanceId) == "string" and c.instanceId ~= "" and c.instanceId or nil
+				if (z == nil or sv == nil or ins == nil) and not isSecret(g) and type(g) == "string" and g ~= "" then
+					local parsed = LP.ParseGUID(g)
+					if parsed and not parsed.secret then
+						if z == nil and type(parsed.zoneUid) == "string" and parsed.zoneUid ~= "" then z = parsed.zoneUid end
+						if sv == nil and type(parsed.serverId) == "string" and parsed.serverId ~= "" then sv = parsed.serverId end
+						if ins == nil and type(parsed.instanceId) == "string" and parsed.instanceId ~= "" then ins = parsed.instanceId end
+					end
+				end
 				if z then
 					zoneSet[z] = true
 					zoneCount = zoneCount + 1
@@ -274,7 +282,8 @@ end
 
 -- Reads Log.lua's existing PLAYER_ENTERING_WORLD timeline line for this session
 -- without registering any event at addon load.
-local function detectLoginKind()
+local function detectLoginKind(override)
+	if override == "login" or override == "reload" or override == "unknown" then return override end
 	if S.loginKind == "login" or S.loginKind == "reload" then return S.loginKind end
 	local lines
 	local c = type(L.Char) == "function" and L.Char() or nil
@@ -365,10 +374,11 @@ local function safeInstanceInfo()
 		name = plainv(r[1]),
 		instanceType = plainv(r[2]),
 		difficultyID = plainv(r[3]),
-		instanceID = plainv(r[4]),
+		difficultyName = plainv(r[4]),
 		maxPlayers = plainv(r[5]),
 		dynamicDifficulty = plainv(r[6]),
 		isDynamic = plainv(r[7]),
+		instanceID = plainv(r[8]),
 		instanceMapID = plainv(r[8]),
 		instanceGroupSize = plainv(r[9]),
 		lfgDungeonID = plainv(r[10]),
@@ -590,7 +600,8 @@ local function sampleOnce(run)
 		local r = call(npFn)
 		local list = r and r[1]
 		if not isSecret(list) and type(list) == "table" then
-			for _, plate in ipairs(list) do
+			for i = 1, math.min(#list, 80) do
+				local plate = list[i]
 				if not isSecret(plate) and type(plate) == "table" then
 					local forbidden = false
 					local okIsF, isFFn = pcall(function() return plate.IsForbidden end)
@@ -603,7 +614,20 @@ local function sampleOnce(run)
 					if not forbidden then
 						-- Only read unit token; never read nameplate geometry.
 						local okTok, tok = pcall(function() return plate.namePlateUnitToken end)
-						if okTok and not isSecret(tok) and type(tok) == "string" and tok ~= "" then
+						if not okTok or isSecret(tok) or type(tok) ~= "string" or tok == "" then
+							local okUf, uf = pcall(function() return plate.UnitFrame end)
+							if okUf and not isSecret(uf) and type(uf) == "table" then
+								local okU, u = pcall(function() return uf.unit end)
+								if okU and not isSecret(u) and type(u) == "string" and u ~= "" then
+									tok = u
+								else
+									tok = nil
+								end
+							else
+								tok = nil
+							end
+						end
+						if type(tok) == "string" and tok ~= "" then
 							recordCreatureUnit(run, tok, "nameplate", seenThisTick)
 						end
 					end
@@ -750,7 +774,7 @@ function LP.Start(opts)
 		gen = gen,
 		fromAuto = opts.fromAuto == true,
 		sessionId = ensureSessionId(db),
-		loginKind = detectLoginKind(),
+		loginKind = detectLoginKind(opts.loginKind),
 		startedAt = math.floor(tonumber(L.Epoch and L.Epoch() or 0) or 0),
 		startedNow = L.Now(),
 		duration = duration,
