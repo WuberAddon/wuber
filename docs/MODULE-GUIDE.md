@@ -277,6 +277,12 @@ The Wuber Eats screens. Only the Ride home card draws anything so far. Covered b
 - `Wuber/UI/Eats/Tracker.lua` (`UI.Eats.Tracker`): The buyer's tracker: the Mage on the map and the honest estimate line. (empty module so far; a later step fills it).
 - `Wuber/UI/Eats/Offer.lua` (`UI.Eats.Offer`): (2.7.7) Wuber Eats offers in the player's own game: the food and water card (sitting down to eat bought food, or after a fight low on health or mana), the "Wuber Eats is here" card and the Wuber Eats mark beside the minimap button; one Eats card an hour, Not now quiets them for the session, nothing is sent. New file: a full game restart.
 
+## `Wuber/Compat/`
+
+Optional third-party addon bridges that feature-detect public APIs only, wrap calls in `pcall`, and stay off or quiet when the other addon or API is absent. Covered by `tests/compat/`. Easy to get wrong: feature-detect every external call under `pcall`, never touch another addon's internals, and never show or trigger UI in combat (`InCombatLockdown()`).
+
+- `Wuber/Compat/Polestar.lua` (`Compat.Polestar`): optional Polestar menu row bridge (`W.db.polestarMenu`, default `false`). Registers one row ("Summon me to this step's place") through `Polestar.RegisterMenuItem` only when present, opening Wuber's place booking screen when a driver is open there, hidden otherwise and never shown or triggered in combat. New file: a full game restart.
+
 ## `Wuber/Media/`
 
 Packaged font and effect assets (`Wuber/Media/fonts/`, `Wuber/Media/fx/`), with no Lua code. Covered indirectly by `tests/harness.lua`, which fails `T.clean(w)` if any referenced texture or font is missing on disk. Easy to get wrong: adding or renaming a media file requires a full game restart, and every path referenced by `Wuber/Theme/Tokens.lua` must exist on disk.
