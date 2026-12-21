@@ -302,8 +302,8 @@ end
 
 -- What each overlay sits on, and whether it may be used now. The Drive tab's two (GO when
 -- it would also post the advert, and the Advertise pill) come from Driver.lua.
-local function overlayTarget(which)
-	if modalSheetUp() then return nil end
+local function overlayTarget(which, sheetUp)
+	if sheetUp == true or (sheetUp == nil and modalSheetUp()) then return nil end
 	local win = ui.win
 	if which == "request" then
 		local placeBtn = activePlaceTarget()
@@ -631,16 +631,17 @@ local syncing = false
 local function runSync()
 	if W.SCROLL_HOP_ON == true and not secure.scrollHop then ensureScrollHopButton() end
 	if not secure.scrollKick then ensureScrollKickButton() end
-	if secure.request then placeOverlay(secure.request, overlayTarget("request")) end
-	if secure.cancel then placeOverlay(secure.cancel, overlayTarget("cancel")) end
-	if secure.go then placeOverlay(secure.go, overlayTarget("go")) end
-	if secure.advert then placeOverlay(secure.advert, overlayTarget("advert")) end
-	if secure.eats then placeOverlay(secure.eats, overlayTarget("eats")) end
-	if secure.eatsTarget then placeOverlay(secure.eatsTarget, overlayTarget("eatsTarget")) end
-	if secure.share then placeOverlay(secure.share, overlayTarget("share")) end
-	if secure.heard then placeOverlay(secure.heard, overlayTarget("heard")) end
-	if secure.scrollKick then placeOverlay(secure.scrollKick, overlayTarget("scrollKick")) end
-	if secure.scrollHop then placeOverlay(secure.scrollHop, overlayTarget("scrollHop")) end
+	local sheetUp = modalSheetUp()
+	if secure.request then placeOverlay(secure.request, not sheetUp and overlayTarget("request", false) or nil) end
+	if secure.cancel then placeOverlay(secure.cancel, not sheetUp and overlayTarget("cancel", false) or nil) end
+	if secure.go then placeOverlay(secure.go, not sheetUp and overlayTarget("go", false) or nil) end
+	if secure.advert then placeOverlay(secure.advert, not sheetUp and overlayTarget("advert", false) or nil) end
+	if secure.eats then placeOverlay(secure.eats, not sheetUp and overlayTarget("eats", false) or nil) end
+	if secure.eatsTarget then placeOverlay(secure.eatsTarget, not sheetUp and overlayTarget("eatsTarget", false) or nil) end
+	if secure.share then placeOverlay(secure.share, not sheetUp and overlayTarget("share", false) or nil) end
+	if secure.heard then placeOverlay(secure.heard, not sheetUp and overlayTarget("heard", false) or nil) end
+	if secure.scrollKick then placeOverlay(secure.scrollKick, not sheetUp and overlayTarget("scrollKick", false) or nil) end
+	if secure.scrollHop then placeOverlay(secure.scrollHop, not sheetUp and overlayTarget("scrollHop", false) or nil) end
 	-- the big driver button docks over its slot on the Drive tab, else floats (Driver.lua)
 	local Dr = W.Driver
 	if type(Dr) == "table" and type(Dr.SyncDock) == "function" then call(Dr.SyncDock) end
