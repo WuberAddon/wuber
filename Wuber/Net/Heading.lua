@@ -712,6 +712,26 @@ do
 			local hasNext = type(plain(t.next)) == "table"
 			local isTravel = hasNext or (type(kind) == "string" and TRAVEL_KINDS[kind] == true)
 			if isTravel then
+				local fin = safeGet(t, "final")
+				if type(fin) == "table" then
+					local fm = validMap(safeGet(fin, "map"))
+					local fx, fy = normCoords(safeGet(fin, "x"), safeGet(fin, "y"))
+					if fm and fx and fy then
+						local okp, p = pcall(W.PlaceAt, fm, fx, fy)
+						if okp and isUsablePlace(p) then
+							local pm, px, py = placeCoords(p)
+							if pm and px and py then
+								return {
+									map = pm,
+									x = px,
+									y = py,
+									handin = (kind == "turnin") or nil,
+									far = true,
+								}
+							end
+						end
+					end
+				end
 				local okp, p = pcall(resolveTravelPlace, P, nav, t)
 				if okp and p then
 					local pm, px, py = placeCoords(p)
@@ -726,7 +746,7 @@ do
 					end
 				end
 			end
-			if kind == "fly" and not hasNext then return nil end
+			if isTravel and not hasNext then return nil end
 			return {
 				map = t.map,
 				x = t.x,

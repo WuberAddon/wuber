@@ -1153,8 +1153,46 @@ end
 
 local function inRaidOrInstance()
 	if W.InInstance() then return true end
+	local isi = rawget(_G, "IsInInstance")
+	if type(isi) == "function" then
+		local ok, inside, kind = pcall(isi)
+		if ok then
+			inside, kind = W.Plain(inside), W.Plain(kind)
+			if inside == true or kind == "party" or kind == "raid" or kind == "pvp" or kind == "arena" or kind == "scenario" then
+				return true
+			end
+		end
+	end
 	local fn = rawget(_G, "IsInRaid")
 	return type(fn) == "function" and W.Plain(call(fn)) == true
+end
+
+local function summonWaiting()
+	local SI = rawget(_G, "C_SummonInfo")
+	local fn = type(SI) == "table" and SI.GetSummonConfirmTimeLeft or rawget(_G, "GetSummonConfirmTimeLeft")
+	return (N(call(fn)) or 0) > 0
+end
+
+local function raidSummonActive()
+	if type(UI.RaidHere) == "function" and type(call(UI.RaidHere)) == "table" then return true end
+	local DR = W.Drive
+	return type(DR) == "table" and type(DR.RaidHere) == "function" and type(call(DR.RaidHere)) == "table"
+end
+
+local function drivingNow()
+	local b = type(W.DriverBeacon) == "function" and call(W.DriverBeacon) or nil
+	if type(b) == "table" and not b.only and b.state ~= "off" then return true end
+	local DR = W.Drive
+	if type(DR) ~= "table" then return false end
+	if DR.active == true or DR.open == true then return true end
+	if type(DR.IsOpen) == "function" and W.Plain(call(DR.IsOpen)) == true then return true end
+	if type(DR.Selling) == "function" and W.Plain(call(DR.Selling)) == true then return true end
+	if type(DR.RaidOn) == "function" and W.Plain(call(DR.RaidOn)) == true then return true end
+	if type(DR.State) == "function" then
+		local st = W.Plain(call(DR.State))
+		if st == "open" or st == "busy" or st == "paused" then return true end
+	end
+	return false
 end
 
 local function helperStatusNow()
@@ -1341,31 +1379,36 @@ W.OnLogin(function()
 end)
 
 ---------------------------------------------------------------------------
--- "Next stop" self-appearing card (2.6.3 step 05d)
--- Once per step: at once when the step changes, or, when no driver was open there or the card could not show (a fight, the
--- window open, a cinematic, an instance, dead or a ghost, the gap), as soon as that clears while the step is still the current
--- one. Nothing polls: driver news, the end of a fight or cinematic, the window closing, a loading screen, living again and a
--- heading change ask again through one timer (never two). Opening the window or dying takes a card on screen away. The same
--- place again only for a new step there and NEXT_STOP_AGAIN after it last showed;
--- Not now, or running out unused twice, keeps a place quiet for the session.
--- Setting (Riding): "Next stop rides" (W.db.nextStop, default on) and no other: Suggestions is the rows on Ride home, Flight
--- offers the cards at a flight master.
+-- "Next stop" self-appearing card (2.6.3 step 05d, upgraded 2.9.x)
+-- Once per destination per session: at once when the step changes, or, when no driver was open there or the card could not
+-- show (a fight, the window open, a cinematic, an instance or battleground, dead or a ghost, riding, driving, a waiting or
+-- raid summon, a quiet cooldown), as soon as that clears while the step is still the current one. Nothing polls: driver news,
+-- the end of a fight or cinematic, the window closing, a loading screen, living again, drive state changes and a heading
+-- change ask again through one timer (never two). Opening the window, dying, combat, driving or a waiting summon takes a
+-- card on screen away. Not now silences that destination for the session and starts a 15-minute global quiet cooldown.
+-- Finishing a summon starts a 10-minute post-summon quiet cooldown. Clicking Summon me opens the normal booking screen;
+-- nothing is booked or sent automatically.
+-- Setting (Riding): "Next stop rides" (W.db.nextStop, default on).
 ---------------------------------------------------------------------------
 do
-	local NEXT_STOP_COOLDOWN = 300 -- between any two cards
+	local NEXT_STOP_COOLDOWN = 300 -- between any two cards (5 min)
+	local NEXT_STOP_DISMISS_QUIET = 900 -- global quiet after clicking Not now (15 min)
+	local NEXT_STOP_AFTER_SUMMON = 600 -- global quiet after a summon completes (10 min)
 	local NEXT_STOP_HOUR = 5 -- cards in any hour (a guide that hops from town to town gave 10 without it)
-	local NEXT_STOP_AGAIN = 1200 -- before the same place shows again
 	local NEXT_STOP_TTL = 60
-	local NEXT_STOP_UNUSED = 2 -- run out this often: the place is quiet
 	local NEXT_STOP_LOGIN = 10 -- a step named this soon after login (or a /reload) is a saved one, never a new step
 	local NEXT_STOP_MARK = 600 -- an arrow or pin older than this only marks a spot (as in Net.Heading)
 	local NEXT_STOP_SETTLE = 5 -- from an event to the look: gathers bursts, and lets a fight really be over
+	local NEXT_STOP_MIN_SAVED = 120 -- must save at least 2 minutes when travel time is known
 
 	local ns = {
 		card = nil,
 		lastShownAt = -1000,
+		quietUntil = -1000,
+		lastSummonAt = -1000,
+		lastSummonRideId = nil,
 		shownAt = {}, -- the times of the last NEXT_STOP_HOUR cards, oldest first
-		shownPlaces = {}, -- place -> when it last showed
+		shownPlaces = {}, -- place key -> when it showed this session (at most once per destination)
 		ranOut = {}, -- place -> how often its card ran out unused
 		loginAt = nil,
 		waiting = false, -- the one timer is running
@@ -1394,16 +1437,41 @@ do
 		end
 		local plan = call(W.Booking.Plan, place, maxCopper())
 		local first = plan and plan.drivers and plan.drivers[1]
-		return first and (first.driver or first) or nil
+		local d = first and (first.driver or first) or nil
+		if d and d.state ~= nil and d.state ~= "open" then return nil end
+		return d
 	end
 
 	local function driverShort(d)
 		return S(d.short) or (S(d.name) and W.ShowName(S(d.name), "driver")) or ""
 	end
 
-	local function disarm(c)
-		if c and UI.state and UI.state.armedPlace and UI.state.armedPlace.button == c.summon and type(UI.ArmPlaceRequest) == "function" then
-			UI.ArmPlaceRequest(nil)
+	local function waitText(d)
+		local wait = type(UI.SummonWait) == "function" and N(call(UI.SummonWait, d)) or nil
+		if not wait or wait ~= wait or wait <= 0 then wait = W.SUMMON_SECS or 30 end
+		if wait < 60 then return string.format("~%ds", math.floor(wait + 0.5)) end
+		return string.format("~%dm", math.max(1, math.floor(wait / 60 + 0.5)))
+	end
+
+	local function repaintNextStopCard(c)
+		if not c then return end
+		if c.card and c.card.bg and type(c.card.bg.SetColor) == "function" then
+			c.card.bg:SetColor("card", 1)
+		end
+		if c.edge and type(c.edge.SetColor) == "function" then
+			c.edge:SetColor("accent", 1)
+		end
+		if c.icon and type(c.icon.SetVertexColor) == "function" then
+			c.icon:SetVertexColor(T.RGB("glow"))
+		end
+		if c.text and type(c.text.SetTextColor) == "function" then
+			c.text:SetTextColor(T.RGB("white"))
+		end
+		if c.summon and type(c.summon.SetStyle) == "function" then
+			c.summon:SetStyle("primary")
+		end
+		if c.notNow and type(c.notNow.SetStyle) == "function" then
+			c.notNow:SetStyle("dark")
 		end
 	end
 
@@ -1416,7 +1484,6 @@ do
 		if not c then return end
 		c.token = nil
 		c.place = nil
-		disarm(c)
 		if c:IsShown() then
 			if immediate then
 				c:Hide()
@@ -1474,8 +1541,9 @@ do
 		f:SetFrameStrata("HIGH")
 		f:SetClampedToScreen(true)
 		f:EnableMouse(true)
-		f.card = T.Card(f, 260, 88, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent", solid = true })
+		f.card = T.Card(f, 260, 88, { colour = "card", radius = 14, border = "accent", solid = true })
 		f.card:SetAllPoints(f)
+		f.edge = T.Rounded(f, "accent", (T.CORNER and T.CORNER.radius or 14) + 1, "BACKGROUND", -5, 1)
 		f.icon = T.Icon(f.card, "summon", 18, "glow", "ARTWORK")
 		f.icon:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -10)
 		f.text = T.Text(f.card, "caption", "white", "LEFT", "medium")
@@ -1484,21 +1552,30 @@ do
 		T.Lines(f.text, 4)
 		f.summon = T.Pill(f.card, W.L["Summon me"], "primary", 136, 24)
 		f.summon:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 34, 10)
+		safeScript(f.summon, "OnClick", function()
+			local place = f.place
+			Mod.HideNextStop(true)
+			if place and type(UI.Show) == "function" then
+				UI.Show("place", place)
+			end
+		end)
 		f.notNow = T.Pill(f.card, W.L["Not now"], "dark", 76, 24)
 		f.notNow:SetPoint("LEFT", f.summon, "RIGHT", 8, 0)
 		safeScript(f.notNow, "OnClick", function()
 			if f.place then
 				ns.dismissed[placeKey(f.place)] = true
 			end
+			ns.quietUntil = math.max(ns.quietUntil, GetTime() + NEXT_STOP_DISMISS_QUIET)
 			Mod.HideNextStop()
 		end)
+		repaintNextStopCard(f)
 		f:Hide()
 		return f
 	end
 
 	-- the first moment another card may show
 	local function nextAllowedAt()
-		local at = ns.lastShownAt + NEXT_STOP_COOLDOWN
+		local at = math.max(ns.lastShownAt + NEXT_STOP_COOLDOWN, ns.quietUntil, ns.lastSummonAt + NEXT_STOP_AFTER_SUMMON)
 		if #ns.shownAt >= NEXT_STOP_HOUR then at = math.max(at, ns.shownAt[1] + 3600) end
 		return at
 	end
@@ -1513,9 +1590,10 @@ do
 	end
 
 	-- an event that may have cleared the way: look once, a little later (or when the gap is over). One timer at most; what
-	-- blocks for longer (a fight, the window, an instance) arms none, because its end is an event of its own
+	-- blocks for longer (a fight, the window, an instance, driving, a waiting summon) arms none, because its end is an event of its own
 	local function lookSoon()
-		if ns.waiting or switchedOff() or W.InCombat() or W.InInstance() or dead() then return end
+		if ns.waiting or switchedOff() or W.InCombat() or InCombatLockdown() or inRaidOrInstance() or dead()
+			or drivingNow() or summonWaiting() or raidSummonActive() then return end
 		if UI.IsShown and UI.IsShown() then return end
 		ns.waiting = true
 		W.After(math.max(NEXT_STOP_SETTLE, nextAllowedAt() - GetTime()), function()
@@ -1529,42 +1607,48 @@ do
 		if W.net and W.net.cantSend then return false end
 		local bs = type(W.Booking.State) == "function" and call(W.Booking.State) or nil
 		if (bs and bs.active) or rideActive(KitMod.rideView()) then return false end
+		if summonWaiting() or raidSummonActive() then return false end
+		if not force and drivingNow() then return false end
 		if switchedOff() then return false end
 		if W.InCombat() or InCombatLockdown() or inRaidOrInstance() or dead() then return false end
 		if UI.IsShown and UI.IsShown() then return false end
 		if not UI.MayOpen("bird") then return false end
-		if card and card:IsShown() then return false end
+		if (card and card:IsShown()) or (ns.card and ns.card:IsShown()) then return false end
 		local nowT = GetTime()
-		if not force and nowT < nextAllowedAt() then return false end
+		if not force then
+			if not ns.loginAt or nowT < nextAllowedAt() then return false end
+		end
 		if not (type(W.Heading) == "table" and type(W.Heading.Best) == "function") then return false end
 		local entry = call(W.Heading.Best, openDriverFor)
 		if type(entry) ~= "table" or not S(entry.place) then return false end
+		if not force and type(W.TravelSaved) == "function" then
+			local saved = N(call(W.TravelSaved, entry.place))
+			if saved and saved < NEXT_STOP_MIN_SAVED then return false end
+		end
 		if not force then
-			if type(entry.since) ~= "number" then return false end
-			if not ns.loginAt or entry.since - ns.loginAt < NEXT_STOP_LOGIN then return false end
+			if nowT - ns.loginAt < NEXT_STOP_LOGIN then return false end
+			if type(entry.since) ~= "number" or entry.since ~= entry.since then return false end
+			if entry.since - ns.loginAt < NEXT_STOP_LOGIN then return false end
 			if entry.mark and nowT - entry.since > NEXT_STOP_MARK then return false end
 		end
 		local pk = placeKey(entry.place)
 		if not force then
-			if ns.dismissed[pk] or (ns.ranOut[pk] or 0) >= NEXT_STOP_UNUSED then return false end
-			local last = ns.shownPlaces[pk]
-			if last and (nowT - last < NEXT_STOP_AGAIN or (entry.began or entry.since) <= last) then return false end
+			if ns.dismissed[pk] or ns.shownPlaces[pk] then return false end
 		end
 		local d = openDriverFor(entry.place)
 		if not d then return false end
-		if type(UI.ArmPlaceRequest) ~= "function" then return false end
 
 		local c = ns.card or buildNextStopCard()
 		ns.card = c
 		c.place = entry.place
-		c.text:SetText(W.Lf("Next stop %s? %s summons there · %s.", W.PlaceLabel(entry.place) or entry.place, driverShort(d), money(d.price)))
+		c.text:SetText(W.Lf("Next stop %s? %s · %s · %s", W.PlaceLabel(entry.place) or entry.place, driverShort(d), money(d.price), waitText(d)))
+		repaintNextStopCard(c)
 		layoutNextStopCard(c)
 		ns.lastShownAt = nowT
 		ns.shownPlaces[pk] = nowT
 		ns.shownAt[#ns.shownAt + 1] = nowT
 		if #ns.shownAt > NEXT_STOP_HOUR then table.remove(ns.shownAt, 1) end
 		A.FadeIn(c, 0.2)
-		UI.ArmPlaceRequest(c.summon, entry.place)
 		local token = {}
 		c.token = token
 		-- (cards clear) the driver dragged the big button onto the card, or a toast came over it: as the dock card, once a second
@@ -1604,14 +1688,25 @@ do
 		lookSoon()
 	end)
 	W.Listen("DRIVERS", lookSoon)
+	W.Listen("THEME", function()
+		if ns.card then repaintNextStopCard(ns.card) end
+	end)
 	W.Listen("SETTINGS", function(key)
 		if key ~= "nextStop" then return end
 		if switchedOff() then Mod.HideNextStop() else lookSoon() end
+	end)
+	W.Listen("DRIVE_MODE", function()
+		if drivingNow() then Mod.HideNextStop(true) else lookSoon() end
+	end)
+	W.Listen("DRIVE_STATE", function()
+		if drivingNow() then Mod.HideNextStop(true) end
 	end)
 	for _, ev in ipairs({ "PLAYER_REGEN_ENABLED", "CINEMATIC_STOP", "PLAYER_ENTERING_WORLD" }) do
 		W.On(ev, lookSoon)
 	end
 	W.On("PLAYER_DEAD", function() Mod.HideNextStop(true) end)
+	W.On("PLAYER_REGEN_DISABLED", function() Mod.HideNextStop(true) end)
+	W.On("CONFIRM_SUMMON", function() Mod.HideNextStop(true) end)
 	-- alive again (a released ghost sends PLAYER_ALIVE too: still dead, no look). A moment later, when the game's answer is sure
 	for _, ev in ipairs({ "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
 		W.On(ev, function() W.After(1, lookSoon) end)
@@ -1642,13 +1737,23 @@ do
 		end
 	end
 
-	W.Listen("RIDE", function()
+	W.Listen("RIDE", function(r)
+		local rv = type(r) == "table" and r or KitMod.rideView()
+		if type(rv) == "table" and (rv.state == "arrived" or rv.state == "paying" or rv.state == "done") then
+			local rid = rv.id or rv
+			if rid ~= ns.lastSummonRideId then
+				ns.lastSummonRideId = rid
+				ns.lastSummonAt = GetTime()
+			end
+			Mod.HideNextStop(true)
+			return
+		end
 		local c = ns.card
 		if not (c and c:IsShown()) then return end
 		local bs = type(W.Booking) == "table" and type(W.Booking.State) == "function" and call(W.Booking.State) or nil
-		if bs and bs.active then
+		if (bs and bs.active) or rideActive(rv) then
 			Mod.HideNextStop(true)
-			if type(UI.Show) == "function" then
+			if bs and bs.active and type(UI.Show) == "function" then
 				UI.Show("finding")
 			end
 		end
@@ -1693,11 +1798,7 @@ do
 		return nil
 	end
 
-	local function summonWaiting()
-		local SI = rawget(_G, "C_SummonInfo")
-		local fn = type(SI) == "table" and SI.GetSummonConfirmTimeLeft or rawget(_G, "GetSummonConfirmTimeLeft")
-		return (N(call(fn)) or 0) > 0
-	end
+	-- (shared summonWaiting helper lives above)
 
 	-- the Mage delivers already, or an order is on the go (bought or offered)
 	local function eatsBusy(Eats)
