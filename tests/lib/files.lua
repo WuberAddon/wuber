@@ -57,6 +57,8 @@ F.ADDED = { "Core/Registry.lua",
 	"Core/Locale.lua",
 	-- 2.7.2: the Streamer Kit's login cover marker
 	"UI/StreamMark.lua",
+	-- optional Polestar menu row bridge (behind W.db.polestarMenu, default false)
+	"Compat/Polestar.lua",
 	-- "Can riders see you?": the row under the Drive slot and its check sheet
 	"UI/Driver/Reach.lua",
 	-- round 8 (Wuber 2.3.0): new modules, no old file's code

@@ -191,6 +191,7 @@ FX\Nameplates.lua
 FX\Emblem.lua
 UI\Bug.lua
 UI\Commands.lua
+Compat\Polestar.lua
 Eats\Core.lua
 Eats\Switch.lua
 Eats\Probe.lua

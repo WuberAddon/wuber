@@ -865,6 +865,7 @@ W.DEFAULTS = {
 	suggestions = true,     -- "Suggestions" (UI.Rider.Home / Cards): "For you" suggestions on Ride home
 	mageTip = true,         -- (2.7.7) "Mage tip" (UI.Bird, under Wuber Eats in Settings): the card that tells a Mage they can deliver with Wuber Eats
 	nextStop = true,        -- "Next stop rides" (UI.Bird): the self-appearing "Next stop" card; its own switch, not under Suggestions or Flight offers
+	polestarMenu = false,   -- optional Polestar menu row ("Summon me to this step's place"); off by default until approved
 	askRemoved = true,      -- "Ask to keep a note when I am removed after a summon" (Warlocks only; a later step)
 	streamMark = false,     -- (2.7.2) "Streaming: login cover marker": a tiny block drawn while in the world, for the Streamer Kit's login cover (UI.StreamMark); off by default
 	streamHide = false,     -- (2.7.1) "Streaming: hide names": Wuber's own windows show other players as "Rider 1" / "Driver 2" (W.ShowName); display only, off by default
@@ -1147,6 +1148,7 @@ function W.InitDB()
 	if type(db.glowMine) ~= "boolean" then db.glowMine = true end
 	if type(db.glowOthers) ~= "boolean" then db.glowOthers = true end
 	if type(db.xmasHat) ~= "boolean" then db.xmasHat = true end
+	if type(db.polestarMenu) ~= "boolean" then db.polestarMenu = false end
 	if not had then
 		db.coach = true
 		W.freshInstall = true
