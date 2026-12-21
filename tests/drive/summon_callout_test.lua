@@ -183,6 +183,49 @@ test("drive.callout: raid mode sends callout once without duplicating raidclick"
 	T.clean(w)
 end)
 
+test("drive.callout: a mounted raid summoner with long lines still gets off the mount", function()
+	local w = H.NewWorld({})
+	local LEA, DRU = "Lea Dorn", "Dru Oak"
+	w:addBot(LEA, { spot = SPOT, class = "WARRIOR" })
+	local dru = w:addClient(DRU, { spot = SPOT, class = "DRUID" })
+	local cal = w:addClient(CAL, { spot = SPOT, class = "WARLOCK" })
+	local names = { LEA, DRU, CAL }
+	for i = 1, 5 do
+		local n = "Raider R" .. i
+		w:addBot(n, { spot = "Orgrimmar", class = "WARRIOR" })
+		names[#names + 1] = n
+	end
+	w:group(names)
+	w:setAssist(DRU, true)
+	T.settle(w)
+	ok(dru.W.Drive.SetMode("raid"))
+	ok(dru.W.Drive.RaidPick(CAL, true))
+	w:advance(1)
+	cal.W.Drive.AnswerOffer(DRU, true)
+	w:advance(3)
+	ok(dru.W.Drive.SetOpen(true), "Start raid summons")
+	w:advance(2)
+	-- (both kinds of group line: the callout, and the older "click the portal" line)
+	for i, callout in ipairs({ true, false }) do
+		local rider = "Raider R" .. i
+		cal.W.Drive.SetOpt("summonCallout", callout)
+		cal.W.Drive.SetTemplate("raidsum", string.rep("x", 145))
+		cal.mounted = true
+		ok(dru.W.Drive.RaidAdd(rider), rider .. " queued")
+		w:advance(3)
+		local p = cal.W.Drive.Plan()
+		ok(p.summon ~= nil and p.macrotext:find("/cast ", 1, true), "casts")
+		ok(p.macrotext:find("/dismount", 1, true), "gets off the mount: " .. p.macrotext)
+		ok(#p.macrotext <= 255, "fits one macro")
+		press(cal)
+		w:advance(1.5)
+		eq(cal.mounted, false, "off the mount")
+		cal.W.Drive.CastFinish(true)
+		w:advance(2)
+	end
+	T.clean(w)
+end)
+
 test("drive.callout: 20s per-rider cooldown, no retry spam, different rider allowed immediately", function()
 	local w, ana = setupSellParty()
 	local DR = ana.W.Drive

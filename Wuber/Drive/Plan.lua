@@ -451,9 +451,9 @@ local function raidPlan(plan, add, whisperOf)
 				for i = 1, #cast do l[#l + 1] = cast[i] end
 				return l
 			end
-			local told = sum and add(with(sum, click))
+			local told = sum and add(with(sum, click), click ~= nil)
 			local clicked = told and click ~= nil
-			if not told then clicked = click ~= nil and add(with(click)) end
+			if not told then clicked = click ~= nil and add(with(click), true) end
 			if not told and not clicked and sum then told = add(with(sum)) end
 			if told or clicked or add(cast) then
 				if told then marks[#marks + 1] = { kind = "raidsum", c = { name = row.name, key = k, caster = W.myKey } } end
