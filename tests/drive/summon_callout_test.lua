@@ -379,3 +379,75 @@ test("drive.callout: callout mark is not watched as a whisper echo in preClick",
 	DR.WatchEcho = origWatch
 	T.clean(w)
 end)
+
+test("drive.callout: WritesEnglish switches non-English locale callout to English (normal & streamHide)", function()
+	local w = H.NewWorld({ restricted = true })
+	local names = { ANA, BEA, CAL }
+	local ana = w:addClient(ANA, { spot = SPOT, class = "WARLOCK", locale = "deDE", saved = { Wuber = crewSaved(ANA, names, ANA) } })
+	w:addBot(BEA, { spot = SPOT, class = "WARLOCK" })
+	w:addBot(CAL, { spot = SPOT, class = "WARLOCK" })
+	w:group(names)
+	w:advance(1)
+	local DR = ana.W.Drive
+	DR.SetOpt("summonCallout", true)
+	DR.SetOpt("writeEnglish", false)
+	eq(DR.SummonCalloutLine(DAN), "/p Beschwöre Dan, bitte auf das Portal klicken!", "deDE localized callout when writeEnglish is OFF")
+	ana.W.db.streamHide = true
+	eq(DR.SummonCalloutLine(DAN), "/p Beschwöre den nächsten Fahrgast, bitte auf das Portal klicken!", "deDE stream-hidden callout when writeEnglish is OFF")
+	DR.SetOpt("writeEnglish", true)
+	eq(DR.SummonCalloutLine(DAN), "/p Summoning the next rider, please click the portal!", "English stream-hidden callout when writeEnglish is ON")
+	ana.W.db.streamHide = false
+	eq(DR.SummonCalloutLine(DAN), "/p Summoning Dan, please click the portal!", "English callout when writeEnglish is ON")
+	T.clean(w)
+end)
+
+test("drive.callout: Settings search finds row by keyword and /reload persists summonCallout", function()
+	local w = H.NewWorld({ restricted = true })
+	local ana = w:addClient(ANA, { spot = SPOT, class = "WARLOCK" })
+	w:advance(1)
+	ana.W.UI.Toggle(true)
+	ana.W.UI.OpenSettings()
+	w:advance(1)
+	local st = ana.W.UI.settings
+	ok(st and st.find and st.find.box and st.find.box.edit, "Settings search box exists")
+	ana:type(st.find.box.edit, "callout", false)
+	w:advance(0.5)
+	local Find = ana.W.Mod("UI.Settings.Find")
+	local hits = Find and Find.match("callout") or {}
+	local found = false
+	for _, m in ipairs(hits) do
+		if m.label == "Call out summons in group chat" then
+			found = true
+			break
+		end
+	end
+	ok(found, "Settings search for 'callout' finds 'Call out summons in group chat'")
+	-- Toggle ON and /reload to verify SavedVariables persistence
+	ana.W.Drive.SetOpt("summonCallout", true)
+	eq(ana.W.Drive.Opt("summonCallout"), true, "enabled before /reload")
+	w:reload(ana)
+	w:advance(1)
+	eq(ana.W.Drive.Opt("summonCallout"), true, "summonCallout persists ON across /reload")
+	ana.W.Drive.SetOpt("summonCallout", false)
+	w:reload(ana)
+	w:advance(1)
+	eq(ana.W.Drive.Opt("summonCallout"), false, "summonCallout persists OFF across /reload")
+	eq(#w.errors, 0, "no Lua errors across search and /reload")
+	T.clean(w)
+end)
+
+test("drive.callout: combat safety (pure helper, no Lua errors during combat)", function()
+	local w, ana = setupSellParty()
+	local DR = ana.W.Drive
+	DR.SetOpt("summonCallout", true)
+	w:addBot(DAN)
+	w:botWhisper(DAN, ana, "summon pls")
+	w:advance(3.5)
+	ana.player.combat = true
+	eq(DR.SummonCalloutLine(DAN), "/p Summoning Dan, please click the portal!", "SummonCalloutLine stays pure and error-free in combat")
+	local p = DR.Plan()
+	ok(p ~= nil, "Plan runs cleanly in combat")
+	ana.player.combat = false
+	eq(#w.errors, 0, "no Lua errors in combat")
+	T.clean(w)
+end)
