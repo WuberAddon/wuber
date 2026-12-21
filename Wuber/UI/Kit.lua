@@ -637,7 +637,13 @@ function Mod.ScreenOrigin()
 	if not up then return 0, 0 end
 	local ue = N(up:GetEffectiveScale())
 	if not (ue and ue > 0) then return 0, 0 end
-	return (N(up:GetLeft()) or 0) * ue, (N(up:GetBottom()) or 0) * ue
+	local l, bt
+	if type(up.GetRect) == "function" then
+		l, bt = up:GetRect()
+	else
+		l, bt = up:GetLeft(), up:GetBottom()
+	end
+	return (N(l) or 0) * ue, (N(bt) or 0) * ue
 end
 Mod.PAD = PAD
 Mod.PHONE_H = PHONE_H

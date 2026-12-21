@@ -433,8 +433,14 @@ local function placeOverlay(b, pill)
 		return
 	end
 	hookPillEnter(pill)
-	local l, bt = N(pill:GetLeft()), N(pill:GetBottom())
-	local w, h = N(pill:GetWidth()), N(pill:GetHeight())
+	local l, bt, w, h
+	if type(pill.GetRect) == "function" then
+		l, bt, w, h = pill:GetRect()
+		l, bt, w, h = N(l), N(bt), N(w), N(h)
+	else
+		l, bt = N(pill:GetLeft()), N(pill:GetBottom())
+		w, h = N(pill:GetWidth()), N(pill:GetHeight())
+	end
 	local pe, ue = N(pill:GetEffectiveScale()), N(UIParent:GetEffectiveScale())
 	if not (l and bt and w and h and pe and ue) or w <= 0 or h <= 0 or pe <= 0 or ue <= 0 then
 		if b:IsShown() then b:Hide() end
@@ -507,8 +513,14 @@ end
 local function overPill(b)
 	local pill = b.pill
 	if not (pill and pill:IsVisible() == true) then return false end
-	local l, bt = N(pill:GetLeft()), N(pill:GetBottom())
-	local w, h = N(pill:GetWidth()), N(pill:GetHeight())
+	local l, bt, w, h
+	if type(pill.GetRect) == "function" then
+		l, bt, w, h = pill:GetRect()
+		l, bt, w, h = N(l), N(bt), N(w), N(h)
+	else
+		l, bt = N(pill:GetLeft()), N(pill:GetBottom())
+		w, h = N(pill:GetWidth()), N(pill:GetHeight())
+	end
 	local pe, ue = N(pill:GetEffectiveScale()), N(UIParent:GetEffectiveScale())
 	if not (l and bt and w and h and pe and ue) or ue <= 0 then return false end
 	local ox, oy = KitMod.ScreenOrigin()
