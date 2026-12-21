@@ -1,7 +1,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
-test("pitrickle OtherCardUp ignores bird when except is bird", function()
+test("v292 pi OtherCardUp ignores bird when except is bird", function()
 	local w = T.newWorld()
 	local c = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK" })
 	local W = c.W

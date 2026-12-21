@@ -1,7 +1,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
-test("pitrickle WhatsNew respects newsCard=false set before retry", function()
+test("v292 pi WhatsNew respects newsCard=false set before retry", function()
 	local w = T.newWorld()
 	local c = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK" })
 	w:advance(15)

@@ -1,7 +1,7 @@
 local T = ...
 local test, eq = T.test, T.eq
 
-test("pitrickle sea route split skips legs before the crossing that are not on cont", function()
+test("v292 pi sea route split skips legs before the crossing that are not on cont", function()
 	local w = T.newWorld()
 	local c = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
 	local M = c.W.Mod("UI.Rider.SeaRoute")
@@ -17,6 +17,7 @@ test("pitrickle sea route split skips legs before the crossing that are not on c
 	eq(#s.mine, 1, "only legs on cont belong in mine")
 	eq(s.mine[1], onCont, "mine holds the leg on cont")
 	eq(s.cross, cross, "crossing is the first sea leg leaving cont")
+	eq(#s.other, 2, "pre-crossing off-continent legs go to other")
 	eq(s.word, "zeppelin", "word matches the crossing")
 	T.clean(w)
 end)

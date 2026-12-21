@@ -1,7 +1,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
-test("pitrickle para growCut retry does not reset SetMaxLines or double-grow height", function()
+test("v292 pi para growCut retry does not reset SetMaxLines or double-grow height", function()
 	local w = T.newWorld()
 	local a = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK" })
 	w:advance(1)

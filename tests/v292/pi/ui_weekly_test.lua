@@ -1,7 +1,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
-test("pitrickle weekly pop-up still appears after closing Show my week opened before it fired", function()
+test("v292 pi weekly pop-up still appears after closing Show my week opened before it fired", function()
 	local w = T.newWorld()
 	local rideTime = os.time({ year = 2026, month = 11, day = 10, hour = 20 })
 	local r = T.rider(w, T.TESTCHAR, {

@@ -1,7 +1,7 @@
 local T = ...
 local test, eq = T.test, T.eq
 
-test("pitrickle failed rating does not stick chosen stars", function()
+test("v292 pi failed rating does not stick chosen stars", function()
 	local w = T.newWorld()
 	local c = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
 	local Done = c.W.Mod("UI.Rider.Done")

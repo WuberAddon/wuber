@@ -1,7 +1,7 @@
 local T = ...
 local test = T.test
 
-test("pitrickle HeadPush updates drag strip inset after toggling gear visibility", function()
+test("v292 pi HeadPush updates drag strip inset after toggling gear visibility", function()
 	local w = T.newWorld()
 	local c = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK" })
 	w:advance(15)

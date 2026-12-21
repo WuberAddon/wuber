@@ -1,7 +1,7 @@
 local T = ...
 local test = T.test
 
-test("pitrickle Bug.Report anonymises names from db.chars, blocklist, and oops.players", function()
+test("v292 pi Bug.Report anonymises names from db.chars, blocklist, and oops.players", function()
 	local w = T.newWorld()
 	local c = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
 	w:advance(1)

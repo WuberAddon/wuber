@@ -1,7 +1,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
-test("pitrickle route animation starts when ReduceMotion is turned off", function()
+test("v292 pi route animation starts when ReduceMotion is turned off", function()
 	local w = T.newWorld()
 	local r = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
 	local f = r.env.CreateFrame("Frame", nil, r.env.UIParent)

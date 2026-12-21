@@ -2,7 +2,7 @@ local T = ...
 local test, ok, H = T.test, T.ok, T.H
 local E = dofile(T.dir .. "/eats/lib.lua")(T)
 
-test("pitrickle drinking conjured water does not pop up a food offer card", function()
+test("v292 pi drinking conjured water does not pop up a food offer card", function()
 	local w = T.newWorld()
 	local m = E.mage(w, "Anita Lift")
 	local b = T.rider(w, "Testchar", { class = "PRIEST" })

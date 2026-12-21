@@ -1,7 +1,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
-test("pitrickle reach most-riders tie prefers fresher place from Sl.named", function()
+test("v292 pi reach most-riders tie prefers fresher place from Sl.named", function()
 	local w = T.newWorld()
 	local c = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK" })
 	local W = c.W

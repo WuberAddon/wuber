@@ -1,7 +1,7 @@
 local T = ...
 local test, ok, H = T.test, T.ok, T.H
 
-test("pitrickle FlightPins windowRects skips ui.phone when ui.win is nil", function()
+test("v292 pi FlightPins windowRects skips ui.phone when ui.win is nil", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { spot = "Thunder Bluff", screenW = 1365, screenH = 768 })
 	T.settle(w)
@@ -38,7 +38,7 @@ test("pitrickle FlightPins windowRects skips ui.phone when ui.win is nil", funct
 	T.clean(w)
 end)
 
-test("pitrickle FlightPins windowRects skips ui.top when ui.phone is nil", function()
+test("v292 pi FlightPins windowRects skips ui.top when ui.phone is nil", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { spot = "Thunder Bluff", screenW = 1365, screenH = 768 })
 	T.settle(w)

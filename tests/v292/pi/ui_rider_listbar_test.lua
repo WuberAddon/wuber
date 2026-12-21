@@ -1,7 +1,7 @@
 local T = ...
 local test = T.test
 
-test("pitrickle listbar: recent place chip reappears after being hidden on a longer list", function()
+test("v292 pi listbar: recent place chip reappears after being hidden on a longer list", function()
 	local w = T.newWorld()
 	local c = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
 	w:advance(15)

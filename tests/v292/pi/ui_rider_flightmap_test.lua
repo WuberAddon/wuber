@@ -1,6 +1,6 @@
 local T = ...
 
-T.test("pitrickle FM.HomeSlot top clears st.tail when FM.State returns nil", function()
+T.test("v292 pi FM.HomeSlot top clears st.tail when FM.State returns nil", function()
 	local w = T.newWorld()
 	local c = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
 	local W = c.W

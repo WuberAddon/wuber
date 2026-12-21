@@ -4,7 +4,7 @@ local test, eq = T.test, T.eq
 local NAME = "Anita Lift"
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
-test("pitrickle atLogin clears youDecideHeld when setup is no longer due", function()
+test("v292 pi atLogin clears youDecideHeld when setup is no longer due", function()
 	local w = T.newWorld()
 	local char = {
 		captain = "",

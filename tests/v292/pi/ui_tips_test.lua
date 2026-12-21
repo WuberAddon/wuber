@@ -1,7 +1,7 @@
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
-test("pitrickle tips: /wuber tips restarts from tip 1 after the last tip", function()
+test("v292 pi tips: /wuber tips restarts from tip 1 after the last tip", function()
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR, { saved = { Wuber = { coach = true } } })
 	local W = c.W

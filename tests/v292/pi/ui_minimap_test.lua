@@ -1,7 +1,7 @@
 local T = ...
 local test, ok = T.test, T.ok
 
-test("pitrickle bestPlacesLine picks the cheapest open driver per place", function()
+test("v292 pi bestPlacesLine picks the cheapest open driver per place", function()
 	local w = T.newWorld()
 	local a = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK", addons = { "Wuber" } })
 	w:advance(2)

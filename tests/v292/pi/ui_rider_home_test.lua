@@ -1,7 +1,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
-test("pitrickle FillPlaceChips does not duplicate a place chip with different casing", function()
+test("v292 pi FillPlaceChips does not duplicate a place chip with different casing", function()
 	local w = T.newWorld()
 	local c = w:addClient("Testchar", { spot = "Orgrimmar", class = "WARLOCK" })
 	local KitMod = c.W.Mod("UI.Kit")
