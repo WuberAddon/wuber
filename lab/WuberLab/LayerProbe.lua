@@ -460,6 +460,7 @@ local function snapshotGroup(inGroup)
 		end
 
 		entry.visible = firstVal(gfn("UnitIsVisible"), u)
+		entry.inPartyShard = firstVal(gfn("UnitInPartyShard"), u)
 		entry.mapId = firstVal(tfn("C_Map", "GetBestMapForUnit"), u)
 		entry.realmRelationship = firstVal(gfn("UnitRealmRelationship"), u)
 		out[#out + 1] = entry
@@ -506,6 +507,7 @@ local function captureContext()
 		["GetAreaID"] = areaId,
 		["C_NamePlate.GetNamePlates"] = (type(tfn("C_NamePlate", "GetNamePlates")) == "function") and "present" or NOCALL,
 		["UnitPhaseReason"] = (type(gfn("UnitPhaseReason")) == "function") and "present" or NOCALL,
+		["UnitInPartyShard"] = (type(gfn("UnitInPartyShard")) == "function") and "present" or NOCALL,
 		["UnitRealmRelationship"] = (type(gfn("UnitRealmRelationship")) == "function") and "present" or NOCALL,
 	}
 
@@ -638,6 +640,18 @@ local function sampleOnce(run)
 
 	for i = 1, 40 do
 		recordCreatureUnit(run, "nameplate" .. i, "nameplate", seenThisTick)
+	end
+
+	-- Refresh group state during the run; retain grouped snapshot if player was in a group at any point.
+	local ig = firstRawBool(gfn("IsInGroup")) == true
+	local ir = firstRawBool(gfn("IsInRaid")) == true
+	local gs = firstVal(gfn("GetNumGroupMembers"))
+	gs = type(gs) == "number" and gs or 0
+	if ig or ir or not run.inGroup then
+		run.inGroup = ig
+		run.inRaid = ir
+		run.groupSize = gs
+		run.group = snapshotGroup(ig or ir)
 	end
 
 	run.samples = run.samples + 1
@@ -844,6 +858,15 @@ function LP.Slash(rest)
 	if a == "stop" or a == "off" then
 		if not LP.Stop("/lab layerprobe stop") then
 			say("Layer probe is not running.")
+		end
+	elseif a == "status" then
+		if S.run then
+			local elapsed = math.floor(math.max(0, (L.Now() - S.run.startedNow)) + 0.5)
+			say(string.format("Layer probe running (%ds / %ds, %d samples).", elapsed, S.run.duration, S.run.samples))
+		elseif S.lastLine then
+			say("Layer probe last: " .. tostring(S.lastLine))
+		else
+			say("Layer probe: not run yet.")
 		end
 	else
 		LP.Start()

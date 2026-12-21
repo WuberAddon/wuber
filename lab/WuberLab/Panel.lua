@@ -968,7 +968,7 @@ end
 
 local HELP = "/lab - panel; /lab auto [quick|all|stop|shots|steps|ride|drive|settings|<screen ids>] (Auto check: quick runs login clean, window open/close, and touched screens; all runs every screen; shots photographs every screen); /lab mini; /lab done; /lab mark <text>; /lab role rider|driver|team|auto; /lab fakes on|off; /lab sim on|off; /lab simclick; "
 	.. "/lab book <cheap|mid|busy|spam|dear>; /lab fx; /lab fresh; /lab restore; /lab check; /lab reset; /lab resetplan; /lab scale <0.6-2.5>; "
-	.. "/lab snap; /lab tour [click|stop] (every screen); /lab tour ride|drive|float|settings|earnings|<shot ids or starts, e.g. home pay float_> (a partial tour: ride = rider screens, drive = driver screens, float = floating button, settings = Settings and Help, earnings = Earnings; add click if needed); /lab run [all|stop]; /lab skip; /lab wrong; /lab pretend [stop]; /lab logincheck; /lab results reset; /lab passive on|off|status; /lab trail on|off|status; /lab huh [words]; /lab f1 allow|require; /lab alphaprobe; /lab layerprobe [stop]"
+	.. "/lab snap; /lab tour [click|stop] (every screen); /lab tour ride|drive|float|settings|earnings|<shot ids or starts, e.g. home pay float_> (a partial tour: ride = rider screens, drive = driver screens, float = floating button, settings = Settings and Help, earnings = Earnings; add click if needed); /lab run [all|stop]; /lab skip; /lab wrong; /lab pretend [stop]; /lab logincheck; /lab results reset; /lab passive on|off|status; /lab trail on|off|status; /lab huh [words]; /lab f1 allow|require; /lab alphaprobe; /lab layerprobe [stop|status]"
 
 function L.Slash(msg)
 	msg = (str(msg) or ""):gsub("^%s+", ""):gsub("%s+$", "")

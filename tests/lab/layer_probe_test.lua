@@ -88,6 +88,11 @@ local function installWorldAPIs(c, opts)
 		if info and info.visible ~= nil then return info.visible end
 		return info ~= nil
 	end
+	c.env.UnitInPartyShard = function(u)
+		local info = units[u]
+		if info and info.inPartyShard ~= nil then return info.inPartyShard end
+		return true
+	end
 	c.env.UnitRealmRelationship = function(u)
 		local info = units[u]
 		return info and info.realmRel or 1
@@ -393,8 +398,8 @@ test("layer_probe: group state records UnitPhaseReason, parsed UnitGUID, secret 
 	installWorldAPIs(a, {
 		secretMap = nil,
 		units = {
-			party1 = { isPlayer = true, guid = "Player-4440-ABCD1234", phaseReason = 1, visible = false, mapId = 1454, realmRel = 1 },
-			party2 = { isPlayer = true, guid = secretVal, phaseReason = secretVal, visible = secretVal, mapId = secretVal, realmRel = secretVal },
+			party1 = { isPlayer = true, guid = "Player-4440-ABCD1234", phaseReason = 1, visible = false, inPartyShard = false, mapId = 1454, realmRel = 1 },
+			party2 = { isPlayer = true, guid = secretVal, phaseReason = secretVal, visible = secretVal, inPartyShard = secretVal, mapId = secretVal, realmRel = secretVal },
 		},
 	})
 	a.env.IsInGroup = function() return true end
@@ -414,6 +419,7 @@ test("layer_probe: group state records UnitPhaseReason, parsed UnitGUID, secret 
 	eq(run.group[1].phaseReason, 1)
 	eq(run.group[1].phaseReasonName, "Sharding")
 	eq(run.group[1].visible, false)
+	eq(run.group[1].inPartyShard, false)
 	eq(run.group[1].mapId, 1454)
 	eq(run.group[1].realmRelationship, 1)
 
@@ -421,6 +427,7 @@ test("layer_probe: group state records UnitPhaseReason, parsed UnitGUID, secret 
 	eq(run.group[2].guid, "secret")
 	eq(run.group[2].phaseReason, "secret")
 	eq(run.group[2].visible, "secret")
+	eq(run.group[2].inPartyShard, "secret")
 	eq(run.group[2].mapId, "secret")
 	eq(run.group[2].realmRelationship, "secret")
 	ok(not hasPlayerName(run), "no player names in group snapshot")
@@ -454,9 +461,11 @@ test("layer_probe: opt-in AutoCheck screen, /lab layerprobe stop, and Lab bar Mo
 	L.AutoStop("test")
 	ok(not LP.Running(), "layer probe did not start during /lab auto steps")
 
-	-- /lab layerprobe and /lab layer stop.
+	-- /lab layerprobe, /lab layerprobe status, and /lab layer stop.
 	a.env.SlashCmdList.WUBERLAB("layerprobe")
 	eq(LP.Running(), true, "/lab layerprobe starts probe")
+	a.env.SlashCmdList.WUBERLAB("layer status")
+	eq(LP.Running(), true, "/lab layer status does not stop probe")
 	a.env.SlashCmdList.WUBERLAB("layer stop")
 	eq(LP.Running(), false, "/lab layer stop stops probe")
 	eq(a.env.WuberLabDB.layerProbes, nil, "stopped run is not saved")
