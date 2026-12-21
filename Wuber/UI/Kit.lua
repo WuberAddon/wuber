@@ -677,8 +677,8 @@ local GATE = {
 	-- player must act at once) waits for a cinematic only
 	skip = {
 		bird = { map = true }, inflight = { map = true },
-		mini = { login = true, map = true, other = true }, -- the console's Main window pill (a real click): refused in a fight or a cinematic only
-		pay = { login = true, other = true }, toast = { login = true }, raincheck = { login = true, other = true }, toastnow = { combat = true, login = true, map = true, other = true },
+		mini = { login = true, map = true, other = true, npc = true }, -- the console's Main window pill (a real click): refused in a fight or a cinematic only
+		pay = { login = true, other = true, npc = true }, toast = { login = true }, raincheck = { login = true, other = true }, toastnow = { combat = true, login = true, map = true, other = true, npc = true },
 	},
 	loginAt = nil,
 	-- what asks the quiet rules too (W.QuietWhy: a loading screen, a dungeon, away): news and celebrations
@@ -751,6 +751,16 @@ end
 
 function UI.InCinematic() return inCinematic() end
 
+-- (2.9.5) the Dialogue UI addon's window for talking to an NPC is open: it hides the game's interface, and with it every card of
+-- ours. UI.MayOpen holds what opens by itself until it closes ("other", "npc"). Never held: ride and driver notes the player must
+-- act on ("toastnow": a paying rider, a summon), the pay window and the player's own click. False without that addon.
+function UI.NpcWindowUp()
+	local f = rawget(_G, "DUIQuestFrame")
+	if type(f) ~= "table" or type(f.IsShown) ~= "function" then return false end
+	local fine, shown = pcall(f.IsShown, f) -- (plain pcall: another addon's error is not written down as ours)
+	return fine and W.Plain(shown) == true
+end
+
 -- (2.9.5) UI.OnlyWhenOpened() -> true while the player's "Only when I open it" switch is on
 function UI.OnlyWhenOpened() return type(W.db) == "table" and W.db.onlyWhenOpened == true end
 
@@ -764,6 +774,7 @@ function UI.MayOpen(what)
 	if (what == "coach" or what == "frontDoor") and UI.EatsLive() then return false, "other", "eats" end
 	if not skip.combat and inCombat() then return false, "combat" end
 	if inCinematic() then return false, "cinematic" end
+	if not skip.npc and UI.NpcWindowUp() then return false, "other", "npc" end
 	local quiet = GATE.calm[what] and W.QuietWhy()
 	if quiet then return false, quiet end
 	if not skip.login and (not GATE.loginAt or now() - GATE.loginAt < GATE.LOGIN) then return false, "login" end
@@ -845,7 +856,8 @@ function UI.WhenMayOpen(what, fn, opts)
 	waits[key] = w
 	local function step()
 		if waits[key] ~= w or w.cancelled then return end
-		local okNow, why = UI.MayOpen(what)
+		local okNow, why, who = UI.MayOpen(what)
+		if who == "npc" then w.since = w.since + (opts.every or 1) end -- (a long talk with an NPC does not use up the wait)
 		local waited = now() - w.since
 		local go = okNow
 		if not go and type(opts.override) == "function" then go = call(opts.override, why, waited) == true end

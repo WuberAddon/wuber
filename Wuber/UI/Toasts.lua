@@ -267,6 +267,8 @@ local TOAST_KIND = {
 	nonpayer = { colour = "red", glyph = "lock", stay = 10 },
 	blocked = { colour = "red", glyph = "lock", stay = 10 },
 	paid = { colour = "gold", glyph = "coin" },
+	-- (2.9.5) another addon accepts summons by itself (UI.Moments): quiet (no sound), 12 s to read where to switch it off
+	autosummon = { colour = "amber", glyph = "summon", stay = 12 },
 	away = { colour = "muted", glyph = "clock", stay = 8 },
 	offer = { colour = "glow", glyph = "summon", stay = 6 },
 	-- looks like "info", but it can wait (BACKGROUND below)
