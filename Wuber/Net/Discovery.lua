@@ -357,8 +357,8 @@ end
 
 local helperState = { valid = false, outdated = false, count = 0, driversCount = 0, made = nil, checked = nil, loginAt = nil, drivers = {}, asked = {}, askSeq = 0 }
 
-local function loadHelperList()
-	local loginAt = time()
+local function loadHelperList(keepLogin)
+	local loginAt = (keepLogin and helperState.loginAt) or time()
 	helperState = { valid = false, outdated = false, count = 0, driversCount = 0, made = nil, checked = nil, loginAt = loginAt, drivers = {}, asked = {}, askSeq = 0 }
 	local raw = rawget(_G, "WuberHelperData")
 	if type(raw) ~= "table" or raw.v ~= 1 then return end
@@ -439,10 +439,10 @@ local function loadHelperList()
 	end
 end
 
-W.OnLogin(loadHelperList)
+W.OnLogin(function() loadHelperList(false) end)
 -- A realm type picked in Settings loads the Helper's list for it at once.
 W.Listen("SETTINGS", function(key)
-	if key == "ruleset" and W.loggedIn then loadHelperList() end
+	if key == "ruleset" and W.loggedIn then loadHelperList(true) end
 end)
 
 function W.HelperListInfo()

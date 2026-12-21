@@ -229,12 +229,11 @@ local function heardRequest(addr, name, key, f, byChat)
 	for _, r in ipairs(W.incoming) do
 		if r.buyerKey ~= key then others = others + 1 end
 	end
-	if not impl() or others >= NETK.MAX_INCOMING then dropOlder(key) end
 	if others >= NETK.MAX_INCOMING then
 		if junkReply(key) then W.SendTo(addr, "N", id, "full") end
-		W.Fire("REQUESTS", W.incoming)
 		return
 	end
+	if not impl() then dropOlder(key) end
 	local dest = W.CleanDest(f[2])
 	local tier = netInt(f[4], 0, 3, 0)
 	local rides = netInt(f[5], 0, 9999, nil)

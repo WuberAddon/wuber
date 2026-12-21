@@ -172,6 +172,7 @@ local function compute(b)
 	local B = base()
 	local t, me = B.now(), B.myKey()
 	S.ringAt = t
+	local prevWindow = S.ring and S.ring.window or K.SILENT_MIN
 	local ring = EMPTY
 	if b then
 		local updated, olds = scratchUpdated, scratchOlds
@@ -252,7 +253,7 @@ local function compute(b)
 		if not ring.set[key] then
 			S.lastAt[key] = nil
 			local row = W.drivers[key] or (W.hiddenDrivers and W.hiddenDrivers[key])
-			if not row and not S.bounced[key] and t - at >= (S.ring and S.ring.window or K.SILENT_MIN) - 3 then
+			if not row and not S.bounced[key] and t - at >= prevWindow - 3 then
 				S.stats.silent = S.stats.silent + 1
 			end
 			S.bounced[key] = nil
@@ -373,12 +374,18 @@ local function sendFirst(class, key, addr, kind, argsFn)
 		e.row, e.at, e.outcome, e.token, e.kind = row or e.row, B.now(), nil, token, kind
 		S.taken[key] = e
 	end
+	local lost = false
 	local ok = send(class, key, addr, kind, argsFn, function(outcome)
 		local c = S.taken[key]
 		if c and c.token == token then c.outcome = outcome end -- (an older offer that was replaced says nothing)
+		if kind == "D" and outcome ~= "sent" and outcome ~= "replaced" then
+			lost = true
+			local s = S.sent[key]
+			if s and s.token == token then S.sent[key] = nil end
+		end
 	end)
 	if not ok then putBack(key) end
-	return ok
+	return ok, token, lost
 end
 
 -- Every tick: the rows taken off today's push list go back once my offer has left (today's push of that change has run by
@@ -494,8 +501,9 @@ local function step(b, signature, beaconArgs)
 					-- a question of hers was answered with my D of this signature (or today's push told her) after the change
 					S.sent[d.key] = { sig = sig, addr = d.addr }
 				elseif mayTell(d.key) then
-					if sendFirst("push", d.key, d.addr, "D", dArgs(d.key, beaconArgs)) then
-						S.sent[d.key] = { sig = sig, addr = d.addr }
+					local ok, token, lost = sendFirst("push", d.key, d.addr, "D", dArgs(d.key, beaconArgs))
+					if ok then
+						if not lost then S.sent[d.key] = { sig = sig, addr = d.addr, token = token } end
 						S.stats.pushes = S.stats.pushes + 1
 					end
 					sent = true

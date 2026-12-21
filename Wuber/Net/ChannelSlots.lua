@@ -582,8 +582,7 @@ function Mod.walkedTo(name)
 	if total > 0 then return false end
 	local C = chan()
 	for j = 1, i - 1 do
-		local n = C.Name and C.Name(j)
-		if n and S.skip[n:lower()] then return true end
+		if setAside(j) then return true end
 	end
 	return false
 end
@@ -611,14 +610,19 @@ local function riderPlaces()
 	end
 	local ws = worldState()
 	local heardAt = tonumber(ws.heardAt)
+	local C = chan()
+	local function canUse(i)
+		local n = i and C.Name and C.Name(i)
+		if not n or setAside(i) then return false end
+		return (C.usable and C.usable(n)) or (not C.usable and not ws.dead[n:lower()])
+	end
 	-- (M11: it ages; a name saved with no time, by an earlier 2.6.5 build, is kept until she hears a driver again)
 	local saved = not (heardAt and clock() - heardAt > K.SAVED_LIFE) and Mod.placeOf(ws.heardLive) or nil
-	if saved and not setAside(saved) then S.placeFrom = "saved" return saved, nil end
+	if saved and canUse(saved) then S.placeFrom = "saved" return saved, nil end
 	if type(W.HelperChannelHint) == "function" then -- (the Helper's live name: a stand-in, never a voice)
-		local C = chan()
 		local ok, name = pcall(W.HelperChannelHint, C.world and C.world() or nil)
 		local i = ok and Mod.placeOf(name) or nil
-		if i and not setAside(i) then S.placeFrom = "helper" return i, nil end
+		if i and canUse(i) then S.placeFrom = "helper" return i, nil end
 	end
 	-- (nothing names a place: place 1, the faction's first name, at once, as 2.6.4 joined WuberNet; or the first name after
 	-- it Net.Channels holds usable. Her voices move her on from there: a new rider with no Helper is never left out of

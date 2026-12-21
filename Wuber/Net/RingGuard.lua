@@ -288,6 +288,8 @@ function Mod.ignore(key, seconds, why)
 		end
 		ignSize = ignSize + 1
 	end
+	local cur = ign[key]
+	if cur and cur.at >= untilAt then return true end
 	ign[key] = { at = untilAt, why = type(why) == "string" and why:sub(1, 40) or nil }
 	return true
 end

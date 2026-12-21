@@ -90,6 +90,13 @@ local function hasOpenAt(wk, skipKey)
 	return false
 end
 
+local function hasPendingWatch(wk)
+	for _, pwk in pairs(pendingWatch) do
+		if pwk == wk then return true end
+	end
+	return false
+end
+
 local function endWatch(wk, silent)
 	local d0 = db()
 	if not d0.watch[wk] then return end
@@ -265,7 +272,7 @@ BeaconsMod.noteOnline = function(d, was)
 				watchEmptyAt[wk] = nil
 			end
 		end
-		if not wasEligible and not watchRung[wk] and not hasOpenAt(wk, d.key) then
+		if not wasEligible and not watchRung[wk] and (hasPendingWatch(wk) or not hasOpenAt(wk, d.key)) then
 			pendingWatch[d.key] = wk
 			queued = true
 		end

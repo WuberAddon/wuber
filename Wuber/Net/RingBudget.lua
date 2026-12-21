@@ -297,7 +297,8 @@ local function handOver(it, t)
 		for i = 1, #queue do before[queue[i]] = true end
 	end
 	local okH, hkey = pcall(W.Key, it.addr)
-	S.handing = okH and type(hkey) == "string" and { key = hkey, kind = it.kind } or nil -- (the outbox may send at once, inside W.SendTo)
+	local hd = okH and type(hkey) == "string" and { key = hkey, kind = it.kind } or nil -- (the outbox may send at once, inside W.SendTo)
+	S.handing = hd
 	local ok2, taken = pcall(function() return W.SendTo(it.addr, it.kind, unpack(args, 1, table.maxn(args))) end)
 	S.handing = nil
 	local found = false
@@ -306,7 +307,7 @@ local function handOver(it, t)
 			if not before[queue[i]] then queue[i].ringWork, found = true, true end -- (what this hand-over put in the outbox)
 		end
 	end
-	if not found and ok2 and taken then
+	if not found and not (hd and hd.sent) and ok2 and taken then
 		-- held for the whisper check (the game is asked whether she is there): it reaches the outbox within HELD_WAIT and is
 		-- known there by its target
 		local okK, key = pcall(W.Key, it.addr)
@@ -478,6 +479,11 @@ end
 -- outbox's own loop).
 function Mod.sent(item, queue)
 	S.queue = queue
+	local hd = S.handing
+	if hd and item.kind == hd.kind then
+		local okK, key = pcall(W.Key, item.target)
+		if okK and key == hd.key then hd.sent = true end
+	end
 	if not budgeted(item) then return end
 	if not ringWork(item) then S.longRun = 0
 	elseif S.jumped then S.longRun = (S.longRun or 0) + 1 end

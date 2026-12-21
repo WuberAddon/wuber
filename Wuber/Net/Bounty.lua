@@ -207,9 +207,10 @@ function Bounty.Pin(place, copper)
 	-- (a newer bounty replaces the older on a driver that heard it, but one not sent yet would
 	-- leave the older pledge up: so an older sent one for another place is cancelled first)
 	local old = W.db.bounty
-	setCancel(nil)
-	if type(old) == "table" and (tonumber(old.sends) or 0) > 0 and type(old.place) == "string" and old.place ~= place then
-		setCancel({ place = old.place, replaced = true })
+	if type(old) == "table" and (tonumber(old.sends) or 0) > 0 and type(old.place) == "string" then
+		if old.place ~= place then setCancel({ place = old.place, replaced = true }) else setCancel(nil) end
+	elseif cancelPending then
+		setCancel({ place = cancelPending.place, replaced = true })
 	end
 	W.db.bounty = { place = place, copper = copper, at = clock(), sends = 0, lastAt = 0 }
 	if W.IsWatched and not W.IsWatched(place) then W.ToggleWatch(place) end
