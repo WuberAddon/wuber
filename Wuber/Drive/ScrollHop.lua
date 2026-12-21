@@ -6,7 +6,7 @@
 --   DR.SCROLL_ABUSE_REASON, DR.scrollAbuse, DR.hops, DR.Unblock, DR.OnPartySpellcast,
 --   DR.OnArrivalWithoutSummon, DR.CanScrollHop, DR.BookScrollHop, DR.ScrollHopTick,
 --   W.SCROLL_HOP_GAP, W.scrollHop, W.RequestScrollHop, W.ClearScrollHop
--- Internals: Mod.heard (kind J, called by Net.Base's W.NetKind handler)
+-- Internals: Mod.heard (kind J, called by Net.Base's W.NetKind handler), isMyEatsMage
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens (none); fires DRIVE_SCROLL_ABUSE, DRIVE_SCROLL_WARN, DRIVE_SCROLL_HOP, SCROLL_HOP, DRIVE
@@ -198,6 +198,15 @@ local function isActiveUnpaidSummon(c)
 	return ACTIVE_UNPAID_STATES[c.state] == true
 end
 
+-- True when key is the accepted Mage of this client's live Wuber Eats order (never penalize our own Eats courier).
+local function isMyEatsMage(key)
+	if not key then return false end
+	local eats = W.Eats
+	if type(eats) ~= "table" or type(eats.MyOrder) ~= "function" then return false end
+	local ok, o = pcall(eats.MyOrder)
+	return ok and type(o) == "table" and o.role == "buyer" and o.state == "accepted" and o.mage == key
+end
+
 -- One-click Unblock wrapper for the driver blocklist.
 function DR.Unblock(name)
 	local key = W.Key and W.Key(name)
@@ -217,7 +226,7 @@ function DR.OnPartySpellcast(event, unit, _, spellID)
 	if num(spellID) ~= DR.SCROLL_SPELL_ID then return false end
 	local name = W.UnitName and W.UnitName(u)
 	local key = name and W.Key and W.Key(name)
-	if not key or (DR.IsCrewKey and DR.IsCrewKey(key)) then return false end
+	if not key or (DR.IsCrewKey and DR.IsCrewKey(key)) or isMyEatsMage(key) then return false end
 
 	local c = DR.customers and DR.customers[key]
 	local existing = DR.scrollAbuse[key]
@@ -286,6 +295,8 @@ function DR.OnArrivalWithoutSummon(c)
 	if opt("scrollProtection", true) == false then return false end
 	if type(c) ~= "table" or c.scrollHop or c.scrollCastSeen then return false end
 	if customerClass(c) ~= "MAGE" then return false end
+	local key = c.key or (c.name and W.Key and W.Key(c.name))
+	if isMyEatsMage(key) then return false end
 	c.arrivedWithoutSummon = true
 	c.arrivedWarn = "this Mage arrived without a summon"
 	if not c.arrivedWarnSent then

@@ -11,8 +11,12 @@
 --   eats_card_260     the order sheet for a 2.6.0 Mage (shows the "hasn't said what they can make" note)
 --   eats_card_lower   the order sheet for a lower-level Mage (shows "This Mage's best")
 --   eats_card_status  an accepted order: the status line and what was ordered, Cancel
+--   eats_card_inn_wait  an accepted order while buyer is not resting: Inn hint shown
+--   eats_card_inn_at    an accepted order while buyer is resting: fast-delivery Inn line shown
 --   eats_console      the Mage console: You can make, mixed ranks in bags, fee, advert
 --   eats_offer        the Mage console with a ranked offer: buyer level, conjure hints, Accept / Decline
+--   eats_offer_inn_at   the Mage console with accepted order, buyer resting and in group: Inn + scroll hint
+--   eats_offer_inn_wait the Mage console with accepted order, buyer not resting: not-at-Inn + Ask button
 --   eats_find         (2.9.2) the Mage console with an accepted order, the buyer in another zone: the buyer line and the
 --                     compass line, Invite and Target on the hand-over
 --   eats_more         (2.9.2) the Mage console with More open: You can make, the cap line, "Invite my buyers ..."
@@ -114,19 +118,21 @@ function X.install(L, W)
 		end
 		pcall(card.Hide, card)
 	end
-	-- the holder the card is drawn in: one frame on the client's UIParent, made once per client
-	local function holderOf(w)
+	-- the holder the card or console is drawn in: separate frames on the client's UIParent (a shared holder lets
+	-- RefreshCard redraw wuberEatsCard behind wuberEatsConsole during console shots)
+	local function holderOf(w, slotName)
 		local okg, G = pcall(getfenv, w.Mod) -- the client's own globals (the fake game runs each client in its own environment)
 		if not (okg and type(G) == "table") then G = _G end
 		local UIP = rawget(G, "UIParent") or G.UIParent
 		local CF = rawget(G, "CreateFrame") or G.CreateFrame
 		if not (UIP and CF) then return nil end
-		local h = rawget(UIP, "wuberEatsShotHolder")
+		local key = slotName or "wuberEatsShotHolder"
+		local h = rawget(UIP, key)
 		if not h then
 			h = CF("Frame", nil, UIP)
 			h:SetSize(10, 10)
 			h:SetPoint("TOP", UIP, "TOP", 0, -80)
-			rawset(UIP, "wuberEatsShotHolder", h)
+			rawset(UIP, key, h)
 			holders[#holders + 1] = h
 		end
 		h:Show()
@@ -150,12 +156,26 @@ function X.install(L, W)
 				shotStub(Eats, "SilentText", function() return nil end)
 				shotStub(Eats, "MyOrder", function() return o.order end)
 				if o.level then shotStub(Eats, "MyLevel", function() return o.level end) end
+				if o.resting ~= nil then shotStub(Eats, "IsResting", function() return o.resting end) end
 				if o.console then
 					if not shotStub(Eats, "SignedUp", function() return true end) then return "no shot stub (L.PhotoKit)" end
 					shotStub(Eats, "Delivering", function() return true end)
 					shotStub(Eats, "Fee", function() return 5000 end)
 					shotStub(Eats, "CanMake", function(kind) return kind == "water" and 7 or 6 end)
-					if o.find then
+					if o.offerInn then
+						local order = { id = "demo4", role = "mage", buyer = "bea-demo", buyerName = "Bea", map = 1411, level = 37,
+							fee = 5000, state = "accepted", at = 1, acceptedAt = 0, buyerResting = o.buyerResting,
+							rows = { { item = 8077, stacks = 2 }, { item = 8075, stacks = 1 } } }
+						shotStub(Eats, "Stock", function()
+							return { water = 20, food = 20, byHand = false, rows = {
+								{ id = 8077, kind = "water", count = 20 }, { id = 8075, kind = "food", count = 20 },
+							} }
+						end)
+						shotStub(Eats, "Offers", function() return { order } end)
+						shotStub(Eats, "ActiveOrder", function() return order end)
+						shotStub(Eats, "BuyerInGroup", function() return o.inGroup == true end)
+						shotStub(Eats, "InviteBlock", function() return o.inGroup and "grouped" or nil end)
+					elseif o.find then
 						-- (2.9.2) an accepted order, the buyer in another zone: the buyer line, the compass line, Invite and
 						-- Target on the hand-over
 						local order = { id = "demo3", role = "mage", buyer = "bea-demo", buyerName = "Bea", map = 1411, level = 37,
@@ -196,7 +216,7 @@ function X.install(L, W)
 						end)
 						shotStub(Eats, "Offers", function() return {} end)
 					end
-					local holder = holderOf(w)
+					local holder = holderOf(w, "wuberEatsShotConsoleHolder")
 					if not holder then return "no UIParent to hold the console" end
 					local okk, Kit = pcall(w.Mod, "UI.Kit")
 					local inner = (okk and type(Kit) == "table" and tonumber(Kit.INNER) or 320) - 28
@@ -247,10 +267,20 @@ function X.install(L, W)
 	scene("eats_card_status", "Wuber Eats card with an accepted order: the status, what was ordered, Cancel",
 		{ mages = 1, order = { id = "demo1", state = "accepted", mageName = MAGES[1].name, mage = MAGES[1].key,
 			rows = { { item = "w", stacks = 4 }, { item = "f", stacks = 2 } }, fee = 1500, at = 0 } })
+	scene("eats_card_inn_wait", "Wuber Eats card accepted order: buyer not resting, faster-delivery Inn hint",
+		{ mages = 1, resting = false, order = { id = "demo1", role = "buyer", state = "accepted", mageName = MAGES[1].name, mage = MAGES[1].key,
+			rows = { { item = "w", stacks = 4 }, { item = "f", stacks = 2 } }, fee = 1500, at = 0 } })
+	scene("eats_card_inn_at", "Wuber Eats card accepted order: buyer resting, fast-delivery Inn confirmation",
+		{ mages = 1, resting = true, order = { id = "demo1", role = "buyer", state = "accepted", mageName = MAGES[1].name, mage = MAGES[1].key,
+			rows = { { item = "w", stacks = 4 }, { item = "f", stacks = 2 } }, fee = 1500, at = 0 } })
 	scene("eats_console", "Wuber Eats Mage console: You can make and mixed ranks in bags",
 		{ mages = 0, console = true })
 	scene("eats_offer", "Wuber Eats Mage offer: buyer level, conjure hints, Accept and Decline",
 		{ mages = 0, console = true, offer = true })
+	scene("eats_offer_inn_at", "Wuber Eats Mage console accepted offer: buyer resting and in group",
+		{ mages = 0, console = true, offerInn = true, buyerResting = true, inGroup = true })
+	scene("eats_offer_inn_wait", "Wuber Eats Mage console accepted offer: buyer not resting, Ask button shown",
+		{ mages = 0, console = true, offerInn = true, buyerResting = false, inGroup = false })
 	scene("eats_find", "Wuber Eats Mage console, accepted order: where the buyer is, Invite and Target",
 		{ mages = 0, console = true, find = true })
 	scene("eats_more", "Wuber Eats Mage console with More open: You can make, the cap line, the invite setting",

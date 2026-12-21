@@ -5090,6 +5090,14 @@ L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar 
 L["Find drivers even when channels are busy"] = "Encuentra conductores incluso cuando los canales están llenos"
 L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] = "Wuber Helper es una aplicación gratuita de Windows que mantiene la lista de conductores actualizada en cada capa."
 
+L["Faster delivery: wait at an Inn or in a city."] = "Entrega más rápida: espera en una posada o en una ciudad."
+L["You're at an Inn: your Mage can reach you fast."] = "Estás en una posada: tu mago puede llegar rápido."
+L["Buyer is at an Inn."] = "Comprador en posada."
+L["Buyer is not at an Inn."] = "Comprador fuera de posada."
+L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."] = "En posada: Pergamino de paso liminal llega rápido."
+L["Ask to meet at an Inn"] = "Sugerir posada"
+L["To get your order faster, wait at an Inn or in a city and I'll come to you."] = "Para recibir tu pedido más rápido, espera en una posada o en una ciudad y voy a por ti."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Ábrelo desde su icono junto al reloj, marca este personaje y escribe /reload."

@@ -5090,6 +5090,14 @@ L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar 
 L["Find drivers even when channels are busy"] = "채널이 혼잡할 때도 기사 찾기"
 L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] = "Wuber Helper는 모든 위상에서 기사 목록을 최신 상태로 유지해 주는 무료 Windows 앱입니다."
 
+L["Faster delivery: wait at an Inn or in a city."] = "빠른 배달: 여관이나 대도시에서 기다려 주세요."
+L["You're at an Inn: your Mage can reach you fast."] = "여관에 있습니다: 마법사가 빠르게 올 수 있습니다."
+L["Buyer is at an Inn."] = "구매자가 여관에 있습니다."
+L["Buyer is not at an Inn."] = "구매자가 여관에 없습니다."
+L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."] = "구매자가 여관에 있습니다: 경계 이동의 두루마리로 빠르게 갈 수 있습니다."
+L["Ask to meet at an Inn"] = "여관에서 만나자고 요청"
+L["To get your order faster, wait at an Inn or in a city and I'll come to you."] = "주문을 더 빨리 받으려면 여관이나 대도시에서 기다려 주세요. 제가 가겠습니다."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."

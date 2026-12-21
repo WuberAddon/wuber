@@ -9,9 +9,9 @@
 --   Hand over to another Mage, Cancel. Nothing ever asks the buyer to move.
 -- API: Eats.PlaceOrder, Eats.AcceptOrder, Eats.DeclineOrder, Eats.CancelOrder, Eats.Order, Eats.MyOrder, Eats.Offers,
 --   Eats.MarkDelivered, Eats.Silent, Eats.SilentText, Eats.StatusText, Eats.OfferText, Eats.RowsText, Eats.Reserved,
---   Eats.CantReachChoices, Eats.BUYER_WORDS, Eats.ORDER_WORDS
+--   Eats.CantReachChoices, Eats.IsResting, Eats.SetBuyerResting, Eats.BuyerInGroup, Eats.BUYER_WORDS, Eats.ORDER_WORDS
 -- Internals: WORDS, BUYER_KEYS, LIVE, orders, sent, silent, silentN, lastCancelAt, answered, newId, clock, copy, live,
---   isLive, prune, finish, toast, myZone, zoneName, polite, answerUnknown, noteHeard, needStacks, bagCount, otherReserved, haveStock,
+--   isLive, prune, finish, toast, myZone, myResting, restBool, zoneName, polite, answerUnknown, noteHeard, needStacks, bagCount, otherReserved, haveStock,
 --   heardO, heardA, heardD, heardX, heardOther, timeoutAnswer, timeoutOrder, eatsOff, offerRowsText
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage
 -- Later: UI.Eats.Shop (the buyer's list, sheet and status; the Mage's offers), Eats.Handover (MarkDelivered),
@@ -25,7 +25,7 @@
 -- THE CONTRACT for later Eats work (E4 hand-over, E5 positions and titles):
 --   Eats.Order(id) -> a copy of the order, or nil: { id, role ("buyer" | "mage"), buyer (key), mage (key), buyerName,
 --     mageName, rows ({ { item = id | "w" | "f", stacks } }), fee (copper), map (the buyer's zone map id), state,
---     at, acceptedAt (GetTime() of the accept, nil before) }.
+--     at, acceptedAt (GetTime() of the accept, nil before), buyerResting (true/false/nil on the Mage's side) }.
 --     state: "waiting" or "accepted" (live), else ended: "declined", "busy", "stock", "noanswer", "cancelled" (the
 --     buyer's own cancel), "mcancel" (the Mage cancelled), "bcancel" (the buyer cancelled, seen by the Mage), "off",
 --     "reach", "handover", "timeout", "delivered", "gone" (2.8.2, the buyer's side: the game said the Mage is offline).
@@ -85,7 +85,8 @@ local BUYER_KEYS = { "No answer from this Mage", "Orders aren't getting through 
 	"Deliver as a Mage", "Wuber Eats is on.", "Mages deliver conjured water and food to you.",
 	"Water", "Food", "%s \194\183 level %d+", "Best for your level", "Ready now", "Made to order",
 	"This Mage hasn't said what they can make.", "This Mage's best", "Stronger", "Weaker",
-	"Check the trade: %s needs level %d.", "You ordered %s.", "Your Mage went offline. The order ended." }
+	"Check the trade: %s needs level %d.", "You ordered %s.", "Your Mage went offline. The order ended.",
+	"Faster delivery: wait at an Inn or in a city.", "You're at an Inn: your Mage can reach you fast." }
 Eats.BUYER_WORDS = BUYER_KEYS
 
 local LIVE = { waiting = true, accepted = true }
@@ -135,11 +136,46 @@ local function copy(o)
 	local rows = {}
 	for i, r in ipairs(o.rows or {}) do rows[i] = { item = r.item, stacks = r.stacks } end
 	return { id = o.id, role = o.role, buyer = o.buyer, mage = o.mage, buyerName = o.buyerName, mageName = o.mageName,
-		rows = rows, fee = o.fee, map = o.map, level = o.level, state = o.state, at = o.at, acceptedAt = o.acceptedAt }
+		rows = rows, fee = o.fee, map = o.map, level = o.level, buyerResting = o.buyerResting, state = o.state, at = o.at, acceptedAt = o.acceptedAt }
 end
 
 function Eats.Order(id)
 	return copy(orders[W.Plain(id) or ""])
+end
+
+-- true when this client is resting (at an Inn or in a city); false if unavailable, errored, or secret
+local function myResting()
+	local fn = rawget(_G, "IsResting")
+	if type(fn) ~= "function" then return false end
+	local ok, yes = pcall(fn)
+	return ok and W.Plain(yes) == true
+end
+Eats.IsResting = myResting
+
+local function restBool(v)
+	if v == 1 then return true end
+	if v == 0 then return false end
+	return nil
+end
+
+-- updates o.buyerResting on a Mage's live order when "w" carries msg.rest; fires EATS "order" on change
+function Eats.SetBuyerResting(id, val)
+	local o = orders[W.Plain(id) or ""]
+	if not (o and o.role == "mage" and isLive(o)) then return false end
+	local b
+	if val == true or val == 1 then b = true
+	elseif val == false or val == 0 then b = false
+	else return false end
+	if o.buyerResting == b then return false end
+	o.buyerResting = b
+	W.Fire("EATS", "order")
+	return true
+end
+
+-- true when o.buyer matches any party1..party4 or raid1..raid40 member
+function Eats.BuyerInGroup(o)
+	if type(o) ~= "table" or not o.buyer then return false end
+	return W.InGroupWith(o.buyer) == true
 end
 
 -- a live order ends: its state, then EATS "ended" once (and "order" for the screens)
@@ -360,7 +396,8 @@ function Eats.PlaceOrder(mageKey, rows)
 	local id = newId()
 	local level = Eats.MyLevel()
 	if level and level > 99 then level = 99 end
-	if not id or not Eats.Send(c.name, "o", { id = id, map = map, rows = clean, level = level }) then return nil, "send" end
+	local rest = myResting() and 1 or 0
+	if not id or not Eats.Send(c.name, "o", { id = id, map = map, rows = clean, level = level, rest = rest }) then return nil, "send" end
 	sent[#sent + 1] = t
 	orders[id] = { id = id, role = "buyer", buyer = W.Key(W.Me()), mage = c.key, buyerName = W.Me(), mageName = c.name,
 		rows = clean, fee = c.fee, map = map, level = level, state = "waiting", at = t }
@@ -490,7 +527,7 @@ local function heardO(msg, sender)
 	if not haveStock(msg.rows) then Eats.Send(sender.name, "d", { id = msg.id, why = "s" }) return end
 	orders[msg.id] = { id = msg.id, role = "mage", buyer = sender.key, mage = W.Key(W.Me()), buyerName = sender.name,
 		mageName = W.Me(), rows = msg.rows, fee = Eats.BeaconFee and Eats.BeaconFee() or Eats.Fee(), map = msg.map, level = msg.level,
-		state = "waiting", at = clock() }
+		buyerResting = restBool(msg.rest), state = "waiting", at = clock() }
 	W.After(EATS.ANSWER_WAIT, function() Eats.Safe("offer-answer", timeoutAnswer, msg.id) end)
 	W.Print(W.Lf("%s ordered food or water. Open Wuber to answer.", W.ShowName(tostring(sender.name), "rider", "as")))
 	toast(W.Lf("%s ordered. Open Wuber to answer.", W.ShowName(tostring(sender.name), "rider", "as")), "advert", true) -- (a buyer is waiting: never held back)

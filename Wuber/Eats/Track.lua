@@ -23,7 +23,7 @@
 --   noteOrigGroup, inviteHeard, leave, leaveLater, headingFor, findLinesFor, rosterChanged
 -- Uses: Eats.Core, Eats.Switch, Eats.Net, Eats.Order
 -- Later: UI.Eats.Tracker (the buyer's map panel, console.track)
--- Events: listens Listen EATS, login, On PARTY_INVITE_REQUEST, On GROUP_ROSTER_UPDATE; fires EATS ("track", id: a position arrived, the pin's view
+-- Events: listens Listen EATS, login, On PARTY_INVITE_REQUEST, On GROUP_ROSTER_UPDATE, On PLAYER_UPDATE_RESTING; fires EATS ("track", id: a position arrived, the pin's view
 --   changed, an invite went out or was accepted; "order": the invite setting changed)
 -- Standalone: no
 -- Test: tests/eats/track_test.lua
@@ -197,13 +197,14 @@ local function sendNow(t)
 	local map, x, y = myPos()
 	t.noPos = map == nil
 	local tx, ty = map and thousandths(x), map and thousandths(y)
-	local key = map and (map .. ":" .. tx .. ":" .. ty) or "none"
+	local rest = t.role == "buyer" and ((type(Eats.IsResting) == "function" and Eats.IsResting()) and 1 or 0) or nil
+	local key = map and (map .. ":" .. tx .. ":" .. ty .. (rest ~= nil and (":" .. rest) or "")) or "none"
 	if key == t.lastKey and (key == "none" or (t.lastAt and now - t.lastAt < Eats.TUNE.trackRepeat)) then return end
 	local sent
 	local cap = t.sent + 1 >= EATS.POSITIONS_PER_ORDER and 1 or nil -- (the last one allowed says so)
 	if t.role == "buyer" then
 		if not map then return end -- (no position: the buyer sends nothing; the Mage finds the buyer by name and zone)
-		sent = Eats.Send(t.other, "w", { id = t.id, map = map, x = tx, y = ty, cap = cap })
+		sent = Eats.Send(t.other, "w", { id = t.id, map = map, x = tx, y = ty, cap = cap, rest = rest })
 	else
 		sent = Eats.Send(t.other, "m", { id = t.id, stage = stageFor(t, map, x, y), map = map, x = tx, y = ty, cap = cap })
 	end
@@ -260,6 +261,7 @@ end
 local function heardW(msg, sender)
 	local t = tracks[msg.id]
 	if not (t and t.role == "mage" and sender.key == t.otherKey) then return end
+	if msg.rest ~= nil and type(Eats.SetBuyerResting) == "function" then Eats.SetBuyerResting(msg.id, msg.rest) end
 	heard(t, msg.map, msg.x, msg.y, nil, msg.cap)
 end
 
@@ -449,6 +451,14 @@ W.Listen("EATS", function(what, id)
 	elseif what == "off" then
 		-- (Eats is off now: everything goes at once; nothing to run under Eats.Safe)
 		tracks, early = {}, {}
+	end
+end)
+
+W.On("PLAYER_UPDATE_RESTING", function()
+	if not Eats.IsOn() then return end
+	if type(Eats.RefreshCard) == "function" then Eats.Safe("track-resting-card", Eats.RefreshCard) end
+	for _, t in pairs(tracks) do
+		if t.role == "buyer" then Eats.Safe("track-resting-send", sendNow, t) end
 	end
 end)
 

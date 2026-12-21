@@ -5090,6 +5090,14 @@ L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar 
 L["Find drivers even when channels are busy"] = "即使频道繁忙也能找到司机"
 L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] = "Wuber Helper 是一款免费的 Windows 应用，可在每个位面保持司机列表最新。"
 
+L["Faster delivery: wait at an Inn or in a city."] = "更快送达：请在旅店或主城等候。"
+L["You're at an Inn: your Mage can reach you fast."] = "你在旅店：法师可以很快赶到。"
+L["Buyer is at an Inn."] = "买家在旅店。"
+L["Buyer is not at an Inn."] = "买家不在旅店。"
+L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."] = "买家在旅店：界限通道卷轴可让你快速到达。"
+L["Ask to meet at an Inn"] = "请求在旅店等候"
+L["To get your order faster, wait at an Inn or in a city and I'll come to you."] = "想更快收到订单，请在旅店或主城等候，我会去找你。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "请通过时钟旁的图标打开它，勾选此角色，然后输入 /reload。"
