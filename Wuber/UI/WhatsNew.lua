@@ -190,6 +190,11 @@ notes["2.9.3"] = {
 	W.L["A behind-the-scenes update so new versions of Wuber can reach you faster."],
 	W.L["Nothing changes in how you ride or drive, and the next update is already on its way."],
 }
+notes["2.9.4"] = {
+	title = W.L["What's new in Wuber 2.9.4"],
+	W.L["A quick fix: turning WUBER HOUR off in Settings now also ends today's hour, so your adverts go straight back to your own price."],
+	W.L["Everything else works just as before."],
+}
 end)
 
 local K = { MAXSAVED = 10 * 365 * 86400, W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }
