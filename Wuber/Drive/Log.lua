@@ -1,7 +1,7 @@
 -- Module: Drive.Log
 -- Purpose: Earnings log and stats (was Drive_Log.lua).
 -- API: W.Drive, DR.Log, DR.LogRide, DR.LogTeamRide, DR.LogRaid, DR.RaidCount, DR.LogAsk, DR.LogNet,
---   DR.LogRivals, DR.Rivals, DR.LogTick, DR.ResetStats, DR.RestoreStats, DR.Stats, DR.LogSince, DR.LogTotals, DR.Hours,
+--   DR.LogRivals, DR.Rivals, DR.LogTick, DR.ResetStats, DR.RestoreStats, DR.ResetEarnings, DR.Stats, DR.LogSince, DR.LogTotals, DR.Hours,
 --   DR.BestHours, DR.TryHours, DR.BusySoon, DR.ServerDay, DR.Streak, DR.TonightRides, DR.IsBestNight, DR.EarningsRecords,
 --   DR.WDAYS, DR.Heatmap, DR.RideCount, DR.RecentRides, DR.RidersHelped, DR.ShiftCheck, DR.ShiftSummary,
 --   DR.LogReport, DR.LogPrune, DR.SummonAvg (FEAT-01: the usual summon time of the last 20 whole rides; 2.6.0: the
@@ -14,7 +14,7 @@
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens Listen DRIVE_RAID_DONE, Listen DRIVE_PAID, Listen DRIVE_STATE, Listen DRIVE_PAID,
---   Listen DRIVE_STATE, Listen DRIVE_LOG, Listen DRIVE_STATE, Listen SETTINGS, login; fires DRIVE_LOG
+--   Listen DRIVE_STATE, Listen DRIVE_LOG, Listen DRIVE_STATE, Listen SETTINGS, login; fires DRIVE_LOG, DRIVE_EARNINGS_RESET
 -- Standalone: no
 -- Test: tests/drive/log_test.lua
 -- From: Drive_Log.lua 1-754 (Wuber 2.2.1)
@@ -160,18 +160,35 @@ local function field(v, max)
 	return v
 end
 
-local function trim(list, max)
+local function trim(list, max, resetKey)
 	local over = #list - max
 	if over <= 0 then return end
 	-- one move, not one table.remove per line (each of those shifts the whole list)
 	local n = #list
 	for i = 1, n - over do list[i] = list[i + over] end
 	for i = n - over + 1, n do list[i] = nil end
+	if resetKey then
+		local d = W.db and W.db.drive
+		local r = type(d) == "table" and type(d.log) == "table" and d.log.earningsReset
+		if type(r) == "table" and tonumber(r[resetKey]) then
+			r[resetKey] = math.max(0, tonumber(r[resetKey]) - over)
+		end
+	end
 end
 
-local function push(list, line, max)
+local function push(list, line, max, resetKey)
 	list[#list + 1] = line
-	trim(list, max or MAX_LINES.rides)
+	trim(list, max or MAX_LINES.rides, resetKey)
+end
+
+-- (2.9.2) True when a ride/team log line at index `idx` (timestamp `at`) predates the last earnings reset.
+-- Uses line index (maintained by trim()) so even rides logged in the same second as the reset sort accurately.
+local function isBeforeEarningsReset(r, nKey, idx, at)
+	if type(r) ~= "table" then return false end
+	local rn = tonumber(r[nKey])
+	if rn ~= nil then return idx <= rn end
+	local rat = tonumber(r.at)
+	return rat ~= nil and at <= rat
 end
 
 local function destNow()
@@ -205,7 +222,7 @@ function DR.LogRide(copper, name, how, price)
 	if not l then return end
 	copper = copperOf(copper)
 	price = copperOf(price)
-	push(l.rides, table.concat({ now(), copper, field(name, 40), field(destNow(), 40), how == "m" and "m" or "t", price }, ","), MAX_LINES.rides)
+	push(l.rides, table.concat({ now(), copper, field(name, 40), field(destNow(), 40), how == "m" and "m" or "t", price }, ","), MAX_LINES.rides, "ridesN")
 	changed()
 	if copper > 0 and W.CheckMilestones then W.Safe("milestones", W.CheckMilestones) end
 end
@@ -230,13 +247,16 @@ local function logGuildRide(c, copper)
 		was = at and (tonumber(old:match("^%d+,(%d+),")) or 0) or 0
 	end
 	local line
+	if at and copper > 0 and isBeforeEarningsReset(l.earningsReset, "ridesN", at, now()) then
+		at, was = nil, 0 -- a post-reset tip on a pre-reset guild ride logs after the cutoff
+	end
 	if at then
 		line = old:gsub("^(%d+),%d+,", "%1," .. (was + copper) .. ",", 1)
 		l.rides[at] = line
 		ridesEdits = ridesEdits + 1
 	else
 		line = table.concat({ now(), copper, field(c.name, 40), field(destNow(), 40), "g", 0 }, ",")
-		push(l.rides, line, MAX_LINES.rides)
+		push(l.rides, line, MAX_LINES.rides, "ridesN")
 	end
 	c.guildLine = line
 	if not c.guildCounted then
@@ -256,7 +276,7 @@ function DR.LogTeamRide(copper, name, cashierKey, payeeKey)
 	local l = log()
 	if not l then return end
 	push(l.team, table.concat({ now(), copperOf(copper), field(name, 40), field(destNow(), 40), field(cashierKey, 40),
-		field(payeeKey or cashierKey, 40) }, ","), MAX_LINES.team)
+		field(payeeKey or cashierKey, 40) }, ","), MAX_LINES.team, "teamN")
 	changed()
 end
 
@@ -708,6 +728,42 @@ function DR.RestoreStats(removed)
 	return true
 end
 
+-- (2.9.2) "Reset my earnings" (Settings > Driving): zeroes ONLY money totals while keeping ride counts,
+-- streaks, badges, titles, log lines and every other saved field intact. Sends nothing over the network.
+function DR.ResetEarnings()
+	local d = W.db and W.db.drive
+	if type(d) == "table" then
+		if type(d.stats) == "table" then
+			d.stats.copper, d.stats.tips = 0, 0
+		end
+		local l = d.log
+		if type(l) == "table" then
+			local rn = type(l.rides) == "table" and #l.rides or 0
+			local tn = type(l.team) == "table" and #l.team or 0
+			if rn > 0 or tn > 0 or l.earningsReset ~= nil then
+				l.earningsReset = { at = now(), ridesN = rn, teamN = tn }
+			end
+		end
+	end
+	if type(DR.session) == "table" then
+		DR.session.copper, DR.session.tips = 0, 0
+	end
+	if type(DR.ResetCutGold) == "function" then
+		pcall(DR.ResetCutGold)
+	elseif type(d) == "table" and type(d.log) == "table" then
+		local l = d.log
+		if type(l.shift) == "table" and type(l.shift.cut) == "table" then l.shift.cut.gold = 0 end
+		if type(l.cut) == "table" then
+			for _, e in ipairs(l.cut) do
+				if type(e) == "table" then e.gold = 0 end
+			end
+		end
+	end
+	changed()
+	W.Fire("DRIVE_EARNINGS_RESET")
+	return true
+end
+
 function DR.Stats()
 	local st, s = stats() or { rides = 0, copper = 0, tips = 0 }, session()
 	return { rides = st.rides, copper = st.copper, tips = st.tips }, { rides = s.rides, copper = s.copper, tips = s.tips }
@@ -871,15 +927,18 @@ local function sinceOf(days)
 end
 DR.LogSince = sinceOf
 
--- each ride line: at, copper, name, dest, how, price (price 0 when an old line has none)
-local function eachRide(list, since, fn)
-	for _, line in ipairs(list) do
+-- each ride line: at, copper, name, dest, how, price (price 0 when an old line has none).
+-- When `reset` and `resetKey` are passed, lines predating the earnings reset report copper = 0.
+local function eachRide(list, since, fn, reset, resetKey)
+	for idx, line in ipairs(list) do
 		local at, copper, rest = tostring(line):match("^(%d+),(%d+),(.*)$")
 		at = tonumber(at)
 		if at and at >= since then
 			local parts = {}
 			for f in (rest .. ","):gmatch("([^,]*),") do parts[#parts + 1] = f end
-			fn(at, tonumber(copper) or 0, parts)
+			local c = tonumber(copper) or 0
+			if resetKey and isBeforeEarningsReset(reset, resetKey, idx, at) then c = 0 end
+			fn(at, c, parts)
 		end
 	end
 end
@@ -901,11 +960,11 @@ function DR.LogTotals(since, scope)
 	eachRide(l.rides, since, function(_, copper, parts)
 		t.copper, t.rides = t.copper + copper, t.rides + 1
 		t.tips = t.tips + tipOf(copper, parts)
-	end)
+	end, l.earningsReset, "ridesN")
 	if scope == "crew" then
 		eachRide(l.team, since, function(_, copper)
 			t.copper, t.rides = t.copper + copper, t.rides + 1
-		end)
+		end, l.earningsReset, "teamN")
 	end
 	for _, line in ipairs(l.asks) do
 		local at, want = tostring(line):match("^(%d+),(%a+),")
@@ -949,8 +1008,8 @@ function DR.Hours(days, scope)
 		local b = out[hourOf(at)]
 		b.copper, b.rides = b.copper + copper, b.rides + 1
 	end
-	eachRide(l.rides, since, ride)
-	if scope == "crew" then eachRide(l.team, since, ride) end
+	eachRide(l.rides, since, ride, l.earningsReset, "ridesN")
+	if scope == "crew" then eachRide(l.team, since, ride, l.earningsReset, "teamN") end
 	for _, line in ipairs(l.asks) do
 		local at = tonumber(tostring(line):match("^(%d+),"))
 		if at and at >= since then
@@ -988,8 +1047,8 @@ local function slots(days, scope)
 		local s = slot(wdayOf(at), hourOf(at))
 		s.copper, s.rides = s.copper + copper, s.rides + 1
 	end
-	eachRide(l.rides, since, ride)
-	if scope == "crew" then eachRide(l.team, since, ride) end
+	eachRide(l.rides, since, ride, l.earningsReset, "ridesN")
+	if scope == "crew" then eachRide(l.team, since, ride, l.earningsReset, "teamN") end
 	for _, line in ipairs(l.asks) do
 		local at = tonumber(tostring(line):match("^(%d+),"))
 		if at and at >= since then
@@ -1205,8 +1264,8 @@ function DR.IsBestNight(sum)
 			if d <= today then byDay[d] = (byDay[d] or 0) + copper end
 		end
 	end
-	eachRide(l.rides, 0, add)
-	eachRide(l.team, 0, add)
+	eachRide(l.rides, 0, add, l.earningsReset, "ridesN")
+	eachRide(l.team, 0, add, l.earningsReset, "teamN")
 	local todayCopper = byDay[today] or 0
 	if type(sum) == "table" then
 		local sc = (tonumber(sum.copper) or 0) + (tonumber(sum.crewCopper) or 0)
@@ -1250,8 +1309,8 @@ function DR.EarningsRecords(scope)
 			if at > d.at then d.at = at end
 		end
 	end
-	eachRide(l.rides, 0, add)
-	if scope == "crew" then eachRide(l.team, 0, add) end
+	eachRide(l.rides, 0, add, l.earningsReset, "ridesN")
+	if scope == "crew" then eachRide(l.team, 0, add, l.earningsReset, "teamN") end
 	for _, d in pairs(byDay) do
 		if d.copper > out.bestCopper or (d.copper == out.bestCopper and out.bestAt and d.at > out.bestAt) then
 			out.bestCopper = d.copper
@@ -1405,20 +1464,24 @@ function DR.RecentRides(name, limit)
 		recentKept = {}
 		recentRides, recentTeam, recentRideN, recentTeamN = l.rides, l.team, #l.rides, #l.team
 	end
-	local keep = k .. "|" .. tostring(limit or 5) .. "|" .. tostring(before)
+	local r = type(l.earningsReset) == "table" and l.earningsReset or nil
+	local rSig = r and (tostring(r.at or "") .. ":" .. tostring(r.ridesN or "") .. ":" .. tostring(r.teamN or "")) or ""
+	local keep = k .. "|" .. tostring(limit or 5) .. "|" .. tostring(before) .. "|" .. rSig
 	if recentKept[keep] then return recentKept[keep] end
 	local lines = {}
 	for _, list in ipairs({ l.rides, l.team }) do
 		local mine = list == l.rides -- "name,dest,how,price"; a team line has no how or price
-		for _, line in ipairs(list) do
+		local nKey = mine and "ridesN" or "teamN"
+		for idx, line in ipairs(list) do
 			local at, copper, rest = tostring(line):match("^(%d+),(%d+),(.*)$")
 			local who = rest and rest:match("^([^,]*)")
 			at = tonumber(at)
 			if at and who ~= "" and W.Key(who) == k and not (before and at >= before) then
 				local p = {}
 				for f in (rest .. ","):gmatch("([^,]*),") do p[#p + 1] = f end
-				lines[#lines + 1] = { at = at, seq = #lines, copper = tonumber(copper) or 0, dest = p[2] or "",
-					how = mine and p[3] or nil, price = mine and tonumber(p[4] or "") or nil }
+				local preReset = isBeforeEarningsReset(l.earningsReset, nKey, idx, at)
+				lines[#lines + 1] = { at = at, seq = #lines, copper = preReset and 0 or (tonumber(copper) or 0), dest = p[2] or "",
+					how = (mine and not preReset) and p[3] or nil, price = (mine and not preReset) and tonumber(p[4] or "") or nil }
 			end
 		end
 	end
@@ -1537,17 +1600,21 @@ function DR.ShiftSummary()
 		if inShift(at) then
 			out.rides, out.copper = out.rides + 1, out.copper + copper
 			out.tips = out.tips + tipOf(copper, parts)
-			local h = hourOf(at)
-			byHour[h] = (byHour[h] or 0) + copper
+			if copper > 0 then
+				local h = hourOf(at)
+				byHour[h] = (byHour[h] or 0) + copper
+			end
 		end
-	end)
+	end, l.earningsReset, "ridesN")
 	eachRide(l.team, start, function(at, copper)
 		if inShift(at) then
 			out.crewRides, out.crewCopper = out.crewRides + 1, out.crewCopper + copper
-			local h = hourOf(at)
-			byHour[h] = (byHour[h] or 0) + copper
+			if copper > 0 then
+				local h = hourOf(at)
+				byHour[h] = (byHour[h] or 0) + copper
+			end
 		end
-	end)
+	end, l.earningsReset, "teamN")
 	for h, copper in pairs(byHour) do
 		if copper > out.bestCopper or (copper == out.bestCopper and out.bestHour and h < out.bestHour) then
 			out.bestHour, out.bestCopper = h, copper
@@ -1713,7 +1780,7 @@ function DR.LogPrune()
 	local l = log()
 	if not l then return end
 	for _, k in ipairs(MAPS) do prune(l[k]) end
-	for _, k in ipairs(LISTS) do trim(l[k], MAX_LINES[k]) end
+	for _, k in ipairs(LISTS) do trim(l[k], MAX_LINES[k], (k == "rides" or k == "team") and (k .. "N") or nil) end
 	pruneThanks(l.thanks)
 end
 

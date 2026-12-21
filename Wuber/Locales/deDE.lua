@@ -5028,6 +5028,14 @@ L["About %d yards south. About %d min (a guess)."] = "Etwa %d Meter nach Süden.
 L["About %d yards southeast. About %d min (a guess)."] = "Etwa %d Meter nach Südosten. Etwa %d Min. (geschätzt)."
 L["Invite my buyers so we can find each other"] = "Meine Käufer einladen, damit wir uns finden"
 
+-- (2.9.2) Reset my earnings
+L["Reset my earnings"] = "Einnahmen zurücksetzen"
+L["reset earnings gold money copper tips zero clear stats log"] = "einnahmen zurücksetzen gold geld kupfer trinkgeld null löschen statistik protokoll"
+L["Set your Wuber earnings back to 0? Your settings, badges, titles and trip count stay."] = "Deine Wuber-Einnahmen auf 0 zurücksetzen? Einstellungen, Abzeichen, Titel und Fahrtenzahl bleiben."
+L["Sets your Wuber earnings totals back to 0. Your settings, badges, titles and trip count stay."] = "Setzt deine Wuber-Einnahmen auf 0 zurück. Einstellungen, Abzeichen, Titel und Fahrtenzahl bleiben."
+L["Closes without changing anything."] = "Schließt, ohne etwas zu ändern."
+L["Earnings reset to 0."] = "Einnahmen auf 0 zurückgesetzt."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper ist installiert, hat aber noch keine Fahrerliste für diesen Charakter."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Öffne ihn über sein Symbol neben der Uhr, hake diesen Charakter an und gib dann /reload ein."

@@ -5027,6 +5027,14 @@ L["About %d yards south. About %d min (a guess)."] = "向南约 %d 码。约 %d 
 L["About %d yards southeast. About %d min (a guess)."] = "向东南约 %d 码。约 %d 分钟（估计）。"
 L["Invite my buyers so we can find each other"] = "邀请我的买家，方便互相找到"
 
+-- (2.9.2) Reset my earnings
+L["Reset my earnings"] = "重置我的收入"
+L["reset earnings gold money copper tips zero clear stats log"] = "重置 收入 金币 钱 铜币 小费 归零 清空 统计 记录"
+L["Set your Wuber earnings back to 0? Your settings, badges, titles and trip count stay."] = "将你的 Wuber 收入归零？你的设置、徽章、头衔和接单数都会保留。"
+L["Sets your Wuber earnings totals back to 0. Your settings, badges, titles and trip count stay."] = "将你的 Wuber 收入总计归零。你的设置、徽章、头衔和接单数都会保留。"
+L["Closes without changing anything."] = "关闭且不做任何更改。"
+L["Earnings reset to 0."] = "收入已归零。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "请通过时钟旁的图标打开它，勾选此角色，然后输入 /reload。"

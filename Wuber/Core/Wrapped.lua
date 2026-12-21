@@ -112,30 +112,38 @@ end
 -- a guild ride's line rewritten in place when its tip comes is told by Drive.Log's count of such edits.
 local SCAN_MEMO_MAX = 32
 local scanMemo, scanMemoN = {}, 0
-local function scanRides(list, a, b)
+local function scanRides(list, a, b, reset)
 	local n = #list
 	local D = W.Drive
 	local edits = type(D) == "table" and type(D.RidesEdits) == "function" and D.RidesEdits() or 0
-	local sig = (n > 0 and (n .. "\n" .. tostring(list[1]) .. "\n" .. tostring(list[n])) or "0") .. "\n" .. edits
+	local rsig = type(reset) == "table" and (tostring(reset.at or "") .. ":" .. tostring(reset.ridesN or "")) or ""
+	local sig = (n > 0 and (n .. "\n" .. tostring(list[1]) .. "\n" .. tostring(list[n])) or "0") .. "\n" .. edits .. "\n" .. rsig
 	local key = a .. "-" .. b
 	local m = scanMemo[key]
 	if m and m.list == list and m.sig == sig then return m end
 	local rides, gold, byHour, riders, seenRider = 0, 0, {}, 0, {}
-	for _, line in ipairs(list) do
+	local rn = type(reset) == "table" and num(reset.ridesN) or nil
+	local rat = type(reset) == "table" and num(reset.at) or nil
+	for idx, line in ipairs(list) do
 		local at, copper, who = tostring(line):match("^(%d+),(%d+),([^,]*)")
 		at, copper = num(at), num(copper)
 		if at and at >= a and at < b then
+			local preReset = false
+			if rn ~= nil then preReset = idx <= rn elseif rat ~= nil then preReset = at <= rat end
+			if preReset then copper = 0 end
 			rides = rides + 1
 			gold = gold + (copper or 0)
 			-- (2.6.0) the riders served: different names among the payments (a line without one counts as nobody new)
 			local rk = who and who ~= "" and (W.Key and W.Key(who) or who:lower()) or nil
 			if rk and not seenRider[rk] then seenRider[rk] = true riders = riders + 1 end
-			local hour = 0
-			if type(date) == "function" then
-				local ok, h = pcall(date, "%H", at)
-				hour = ok and num(h) or 0
+			if (copper or 0) > 0 then
+				local hour = 0
+				if type(date) == "function" then
+					local ok, h = pcall(date, "%H", at)
+					hour = ok and num(h) or 0
+				end
+				byHour[hour] = (byHour[hour] or 0) + copper
 			end
-			byHour[hour] = (byHour[hour] or 0) + (copper or 0)
 		end
 	end
 	if not m then
@@ -153,7 +161,7 @@ local function driverMonth(a, b)
 	local d = W.db and W.db.drive
 	local l = type(d) == "table" and d.log or nil
 	if type(l) ~= "table" or type(l.rides) ~= "table" then return nil end
-	local s = scanRides(l.rides, a, b)
+	local s = scanRides(l.rides, a, b, l.earningsReset)
 	if s.rides == 0 then return nil end
 	local helpers, seen = 0, {}
 	if type(l.cut) == "table" then

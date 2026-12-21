@@ -5027,6 +5027,14 @@ L["About %d yards south. About %d min (a guess)."] = "남쪽 약 %d미터. 약 %
 L["About %d yards southeast. About %d min (a guess)."] = "남동쪽 약 %d미터. 약 %d분 (추정)."
 L["Invite my buyers so we can find each other"] = "서로 찾을 수 있게 구매자 초대"
 
+-- (2.9.2) Reset my earnings
+L["Reset my earnings"] = "수입 초기화"
+L["reset earnings gold money copper tips zero clear stats log"] = "수입 초기화 골드 돈 코퍼 팁 0 기록 통계"
+L["Set your Wuber earnings back to 0? Your settings, badges, titles and trip count stay."] = "Wuber 수입을 0으로 되돌릴까요? 설정, 배지, 칭호, 운행 횟수는 유지됩니다."
+L["Sets your Wuber earnings totals back to 0. Your settings, badges, titles and trip count stay."] = "Wuber 수입 합계를 0으로 되돌립니다. 설정, 배지, 칭호, 운행 횟수는 유지됩니다."
+L["Closes without changing anything."] = "변경 없이 닫습니다."
+L["Earnings reset to 0."] = "수입이 0으로 초기화되었습니다."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."
