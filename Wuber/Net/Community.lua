@@ -173,8 +173,16 @@ end
 function W.IsCommunityChannel(index, name)
 	if not comm.name then return false end
 	local idx = num(index)
-	if idx and idx > 0 and idx == indexOf(comm.name) then return true end
 	local n = lowerTrim(name)
+	if idx and idx > 0 then
+		local cur = indexOf(comm.name)
+		if cur then
+			comm.index = cur
+			if idx == cur then return true end
+		elseif comm.index and idx == comm.index then
+			if not n or indexOf(name) ~= idx then return true end
+		end
+	end
 	return n ~= nil and n == comm.name:lower()
 end
 
