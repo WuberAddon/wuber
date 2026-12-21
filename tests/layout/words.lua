@@ -13,6 +13,7 @@ Words.TABLE = {
 	-- the floating big button and its console, and the chat-frame shot of it
 	{ "Float",   "^float_",       40, 40 },
 	{ "Float",   "^chat_float",   40, 40 },
+	{ "Float",   "^mini_sg_",     40, 40 },
 	-- Card: appears by itself (tip card, What's new, Skip the bird, the mid-flight offer)
 	{ "Card",    "^tipcard",      12, 12 },
 	{ "Reading", "^whatsnew_list", 150, 150 }, -- the list the pop-up's [See what's new] opens: a page you chose to read (the 20 rewrites, W-20)

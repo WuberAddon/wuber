@@ -101,6 +101,7 @@ drawn	%s in the queue
 drawn	%s is due - accept by hand if that is fine
 drawn	%s is in the queue
 drawn	%s is in the trade window
+drawn	%s is near %s in %s
 drawn	%s is relogging a clicker, so there is a short wait. Your summon starts when they're ready.
 drawn	%s isn't your driver
 drawn	%s joined your Passenger list
@@ -181,6 +182,7 @@ drawn	A sound when a new chat request arrives.
 drawn	A summon that beats flying: beside the flight map, on it, and while you fly.
 drawn	A tiny mark the Wuber Streamer Kit looks for.
 drawn	A whisper with one of these is a request.
+drawn	About %d yards southeast. About %d min (a guess).
 drawn	About %s min left. A summon takes about %s sec.
 drawn	About %s saved
 drawn	Accept
@@ -406,6 +408,7 @@ drawn	Founder (automatic)
 drawn	Founder (automatic): the crown shows on your card.
 drawn	Frost
 drawn	Full
+drawn	GLOW UP: when riders tip, their driver lights up with gold stars over their head.
 drawn	GLOWING
 drawn	Gift ride
 drawn	Gifted
@@ -455,6 +458,8 @@ drawn	In all: at least %s
 drawn	In those ten minutes: %d riders, %s. Another ten?
 drawn	In your bags
 drawn	In your own words (empty: sends nothing).
+drawn	Invite %s
+drawn	Invite my buyers so we can find each other
 drawn	Invite my crew
 drawn	Invite public chat riders
 drawn	Invite riders who whisper me
@@ -492,7 +497,6 @@ drawn	List me in the Group Finder
 drawn	Listed for riders
 drawn	Listing people who ask for a summon in public chat
 drawn	Live animated previews.
-drawn	GLOW UP: when riders tip, their driver lights up with gold stars over their head.
 drawn	Living skins
 drawn	Lock the big button
 drawn	Log in your clickers to take new riders.
@@ -587,9 +591,9 @@ drawn	Not a rider (a helper)
 drawn	Not known
 drawn	Not listed
 drawn	Not now
-drawn	Not today
 drawn	Not paid, so no level progress.
 drawn	Not picked up yet
+drawn	Not today
 drawn	Note for riders
 drawn	Nothing goes in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off)
 drawn	Nothing here is shared outside the game, and Wuber never sends anything in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off).
@@ -864,6 +868,7 @@ drawn	Taller lists show more rows.
 drawn	Tansy asks: 'Any Mage port to Ironforge?' You can summon her there. Offer her a summon instead?
 drawn	Tap Advertise above to post in chat.
 drawn	Tap a square for its numbers.
+drawn	Target %s
 drawn	Tell %s
 drawn	Tell me when a driver opens
 drawn	Tell me when one opens

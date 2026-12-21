@@ -183,3 +183,405 @@ test("mini console E1-11: Pause and Close stay on screen when room below the but
 	DR.Button.Floating, DR.IsOpen, DR.Button.MiniRows, DR.Sorted = realFloating, realOpen, realMiniRows, realSorted
 	T.clean(w)
 end)
+
+---------------------------------------------------------------------------
+-- (2.9.2) Skip and Gift icon buttons on the floating driving bar
+---------------------------------------------------------------------------
+
+local function inside(a, o)
+	return a.l >= o.l - 0.5 and a.r <= o.r + 0.5 and a.t <= o.t + 0.5 and a.b >= o.b - 0.5
+end
+
+local function floatingWorld(opts)
+	opts = opts or {}
+	local w = T.newWorld()
+	local d = w:addClient(T.ANA, { spot = "Undercity", class = "WARLOCK", shards = 10, locale = opts.locale, languageOn = opts.locale ~= nil })
+	local r = w:addClient(T.TESTCHAR, { spot = "Orgrimmar", class = "MAGE", money = 1000000 })
+	w:advance(15)
+	d.W.db.advanced = opts.simple ~= true
+	d.W.db.dragTipSeen = true
+	d.W.Fire("SETTINGS", "advanced")
+	d.W.Drive.SetOpen(true)
+	w:advance(5)
+	if d.env.WuberFrame and d.env.WuberFrame:IsShown() then d.env.WuberFrame:Hide() end
+	w:advance(1)
+	local m = d.env.WuberDriveMini
+	if m then m.dirty = true end
+	d.W.Driver.UpdateMini()
+	return w, d, r, d.env.WuberDriveMini
+end
+
+local function hoverTip(w, d, btn)
+	d:moveMouse(0, 0)
+	w:advance(0.2)
+	eq(d:hoverOn(btn), btn, "button is topmost under mouse")
+	w:advance(0.2)
+	local card = d.env.WuberTip
+	ok(card and card:IsShown() and d.W.Theme.TipOwner() == btn, "WuberTip is shown for button")
+	local out = {}
+	for _, fs in ipairs(card.shown or {}) do out[#out + 1] = fs:GetText() end
+	return table.concat(out, "\n")
+end
+
+test("mini skip/gift 2.9.2: hidden keeping room when empty, no-op when empty, T.ATLAS icons and tooltips name rider", function()
+	local w, d, r, m = floatingWorld()
+	local DR, D = d.W.Drive, d.W.Driver
+	ok(m and m:IsShown(), "WuberDriveMini is shown")
+	ok(m.skip and m.gift, "both Skip and Gift icon buttons exist")
+	ok(not m.skip:IsShown() and not m.gift:IsShown(), "empty queue: both icon buttons hidden")
+	ok(H.state[m.skip].secure ~= true and H.state[m.gift].secure ~= true, "both icon buttons are non-secure")
+	ok(not m.skip:IsProtected() and not m.gift:IsProtected(), "neither icon button is protected/secure")
+
+	-- Verify existing T.ATLAS icons ("close" and "gift") are used
+	local Th = d.W.Theme
+	eq(m.skip.icon:GetTextureFilePath(), Th.MEDIA .. "icons", "Skip uses T.ATLAS icons sheet")
+	eq(m.gift.icon:GetTextureFilePath(), Th.MEDIA .. "icons", "Gift uses T.ATLAS icons sheet")
+
+	-- Record empty-queue layout room before a rider arrives
+	local emptyMainW = m.main:GetWidth()
+	local emptyMiniW = m:GetWidth()
+	local emptyMainR = m.main:GetRight()
+	local emptyFootH = m:GetHeight()
+
+	-- Invoking click handlers with empty queue does nothing (both via button script and direct Build.lua helpers)
+	local skipCalls, giftCalls = 0, 0
+	local origSkip, origGift = DR.Skip, DR.GiftRide
+	DR.Skip = function(...) skipCalls = skipCalls + 1 return origSkip(...) end
+	DR.GiftRide = function(...) giftCalls = giftCalls + 1 return origGift(...) end
+	eq(D.SkipClick(), nil, "empty queue: D.SkipClick returns nil without calling DR.Skip")
+	eq(D.GiftClick(), false, "empty queue: D.GiftClick returns false without calling DR.GiftRide")
+	local skipFn = m.skip:GetScript("OnClick") -- direct-click: button is hidden with an empty queue
+	local giftFn = m.gift:GetScript("OnClick") -- direct-click: button is hidden with an empty queue
+	skipFn(m.skip)
+	giftFn(m.gift)
+	eq(skipCalls, 0, "empty queue: Skip click does not call DR.Skip")
+	eq(giftCalls, 0, "empty queue: Gift click does not call DR.GiftRide")
+	DR.Skip, DR.GiftRide = origSkip, origGift
+
+	-- Book a rider: both icon buttons show in the reserved room without shifting Main window
+	ok(r.W.RequestRide("ana smith"), "rider booked")
+	w:advance(9)
+	m.dirty = true
+	D.UpdateMini()
+	ok(m.skip:IsShown() and m.gift:IsShown(), "with rider: both Skip and Gift icon buttons show")
+	eq(m.main:GetWidth(), emptyMainW, "Main window width unchanged when buttons appear (room was kept)")
+	eq(m:GetWidth(), emptyMiniW, "driving bar width unchanged when buttons appear")
+	eq(m.main:GetRight(), emptyMainR, "Main window right edge unchanged when buttons appear")
+	ok(m:GetHeight() >= emptyFootH, "bar height only grew for the rider row, not an extra foot line")
+	ok(apart(rect(m.main), rect(m.skip)) and apart(rect(m.skip), rect(m.gift)) and apart(rect(m.main), rect(m.gift)),
+		"Main window, Skip, and Gift never overlap")
+	ok(m.main:GetRight() <= m.skip:GetLeft() + 0.01 and m.skip:GetRight() <= m.gift:GetLeft() + 0.01,
+		"Main window -> Skip -> Gift laid out cleanly left to right")
+	ok(inside(rect(m.skip), rect(m)) and inside(rect(m.gift), rect(m)), "both icon buttons stay inside driving bar")
+
+	-- Same row shown, target cleared vs present: bar width AND height stay identical
+	local riderH = m:GetHeight()
+	local origTarget = DR.SkipTarget
+	DR.SkipTarget = function() return nil end
+	m.dirty = true
+	D.UpdateMini()
+	ok(not m.skip:IsShown() and not m.gift:IsShown(), "no SkipTarget: both icons hidden")
+	eq(m:GetWidth(), emptyMiniW, "bar width unchanged when icons hide with row still shown")
+	eq(m:GetHeight(), riderH, "bar height unchanged when icons hide with row still shown")
+	eq(m.main:GetWidth(), emptyMainW, "Main window width unchanged when icons hide with row still shown")
+	DR.SkipTarget = origTarget
+	m.dirty = true
+	D.UpdateMini()
+
+	-- Tooltips name the rider and the action
+	local skipTip = hoverTip(w, d, m.skip)
+	ok(skipTip:find("Skip this rider", 1, true) ~= nil, "Skip tip names action: " .. skipTip)
+	ok(skipTip:find("Wuber", 1, true) ~= nil, "Skip tip names front-of-queue rider: " .. skipTip)
+	ok(skipTip:find("Shift-click: skip and block them.", 1, true) ~= nil, "Skip tip includes Shift-click in sell mode")
+	local giftTip = hoverTip(w, d, m.gift)
+	ok(giftTip:find("Gift this ride", 1, true) ~= nil, "Gift tip names action: " .. giftTip)
+	ok(giftTip:find("Wuber", 1, true) ~= nil, "Gift tip names front-of-queue rider: " .. giftTip)
+
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("mini skip/gift 2.9.2: calls same console Skip/Gift functions for DR.SkipTarget, Shift-click blocks, works in combat", function()
+	local w, d, r, m = floatingWorld()
+	local DR, D = d.W.Drive, d.W.Driver
+	ok(r.W.RequestRide("ana smith"), "rider booked")
+	w:advance(9)
+	local target = DR.SkipTarget()
+	ok(type(target) == "table", "DR.SkipTarget returns the front rider")
+	m.dirty = true
+	D.UpdateMini()
+
+	-- Wrap shared console functions to prove the bar calls the exact same code with the same rider
+	local giftClickN, giftRideArg = 0, nil
+	local origGiftClick, origGiftRide = D.GiftClick, DR.GiftRide
+	D.GiftClick = function(...) giftClickN = giftClickN + 1 return origGiftClick(...) end
+	DR.GiftRide = function(c, ...) giftRideArg = c return origGiftRide(c, ...) end
+
+	d:clickOn(m.gift)
+	w:advance(1)
+	eq(giftClickN, 1, "bar Gift called shared D.GiftClick")
+	eq(giftRideArg, target, "DR.GiftRide received exact DR.SkipTarget() rider")
+	eq(target.gifted, true, "rider ride is now gifted")
+	ok(DR.customers[target.key] == target, "Gift did not drop the rider")
+	ok(not m.gift:IsShown(), "Gift hides once already gifted (DR.CanGift false)")
+	ok(m.skip:IsShown(), "Skip stays shown while rider is still targeted")
+	D.GiftClick, DR.GiftRide = origGiftClick, origGiftRide
+
+	-- Console D.PillClick delegates to the exact same shared D.GiftClick and D.SkipClick helpers
+	local sharedHit = {}
+	local origGC2, origSC2 = D.GiftClick, D.SkipClick
+	D.GiftClick = function(...) sharedHit[#sharedHit + 1] = "gift" return false end
+	D.SkipClick = function(...) sharedHit[#sharedHit + 1] = "skip" return nil end
+	local origState = target.state
+	target.state, target.gifted = "arrived", nil
+	D.PillClick()
+	eq(sharedHit[1], "gift", "console D.PillClick delegates to shared D.GiftClick")
+	target.state = origState
+	D.PillClick()
+	eq(sharedHit[2], "skip", "console D.PillClick delegates to shared D.SkipClick")
+	target.gifted = true
+	D.GiftClick, D.SkipClick = origGC2, origSC2
+
+	-- Plain Skip click calls shared D.SkipClick -> DR.Skip(false), drops without blocking
+	local skipClickN, skipBlockArg = 0, nil
+	local origSkipClick, origSkip = D.SkipClick, DR.Skip
+	D.SkipClick = function(...) skipClickN = skipClickN + 1 return origSkipClick(...) end
+	DR.Skip = function(blk, ...) skipBlockArg = blk return origSkip(blk, ...) end
+	d:clickOn(m.skip)
+	w:advance(1)
+	eq(skipClickN, 1, "bar Skip called shared D.SkipClick")
+	eq(skipBlockArg, false, "plain click passes block=false")
+	eq(DR.customers[target.key], nil, "rider removed from queue")
+	eq(DR.BlockEntry(target.key), nil, "plain Skip did not block rider")
+	ok(not m.skip:IsShown() and not m.gift:IsShown(), "both buttons hide when queue becomes empty")
+
+	-- Shift-click Skip blocks the rider (matching console)
+	local r2 = w:addClient("Sam Shift", { spot = "Orgrimmar", class = "ROGUE", money = 100000 })
+	w:advance(15)
+	ok(r2.W.RequestRide("ana smith"), "second rider booked")
+	w:advance(9)
+	local t2 = DR.SkipTarget()
+	ok(t2 and t2.key == "sam shift", "second rider is SkipTarget")
+	m.dirty = true
+	D.UpdateMini()
+	local origShift = d.env.IsShiftKeyDown
+	d.env.IsShiftKeyDown = function() return true end
+	d:clickOn(m.skip)
+	d.env.IsShiftKeyDown = origShift
+	w:advance(1)
+	eq(skipBlockArg, true, "Shift-click passes block=true")
+	eq(DR.customers["sam shift"], nil, "Shift-skipped rider removed")
+	ok(DR.BlockEntry("sam shift") ~= nil, "Shift-click added rider to blocklist")
+	D.SkipClick, DR.Skip = origSkipClick, origSkip
+
+	-- Combat parity: matches console (non-secure, works in combat, never touches WuberDriveButton)
+	local r3 = w:addClient("Cora Combat", { spot = "Orgrimmar", class = "PRIEST", money = 100000 })
+	w:advance(15)
+	ok(r3.W.RequestRide("ana smith"), "third rider booked")
+	w:advance(9)
+	local t3 = DR.SkipTarget()
+	ok(t3 and t3.key == "cora combat", "third rider is SkipTarget")
+	w:enterCombat(d)
+	w:advance(0.5)
+	m.dirty = true
+	D.UpdateMini()
+	ok(m.skip:IsShown() and m.gift:IsShown(), "in combat: Skip and Gift stay shown matching console")
+	d:clickOn(m.gift)
+	w:advance(0.5)
+	eq(t3.gifted, true, "in combat: Gift works matching console")
+	d:clickOn(m.skip)
+	w:advance(0.5)
+	eq(DR.customers["cora combat"], nil, "in combat: Skip works matching console")
+	w:leaveCombat(d)
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("mini skip/gift 2.9.2: respects DR.CanGift (prepaid, gifted, crewRide, states, unlisted), raid mode, Simple & Advanced", function()
+	local w, d, r, m = floatingWorld()
+	local DR, D = d.W.Drive, d.W.Driver
+	ok(r.W.RequestRide("ana smith"), "rider booked")
+	w:advance(9)
+	local c = DR.SkipTarget()
+	ok(type(c) == "table", "front rider exists")
+
+	-- Simple mode: both hidden (matching console PillKind), Main window takes full width, direct clicks no-op
+	d.W.db.advanced = false
+	d.W.Fire("SETTINGS", "advanced")
+	m.dirty = true
+	D.UpdateMini()
+	eq(D.PillKind(), nil, "Simple mode: Drive console PillKind stays nil")
+	ok(not m.skip:IsShown() and not m.gift:IsShown(), "Simple mode: driving bar hides Skip and Gift matching console")
+	local simpleMainW = m.main:GetWidth()
+	local simpleCalls = 0
+	local origS, origG = DR.Skip, DR.GiftRide
+	DR.Skip = function() simpleCalls = simpleCalls + 1 end
+	DR.GiftRide = function() simpleCalls = simpleCalls + 1 return true end
+	local sFn = m.skip:GetScript("OnClick") -- direct-click: button is hidden in Simple mode
+	local gFn = m.gift:GetScript("OnClick") -- direct-click: button is hidden in Simple mode
+	sFn(m.skip)
+	gFn(m.gift)
+	eq(simpleCalls, 0, "Simple mode: hidden icon click handlers do nothing")
+	DR.Skip, DR.GiftRide = origS, origG
+
+	-- Advanced mode: both show on driving bar, reserving their room
+	d.W.db.advanced = true
+	d.W.Fire("SETTINGS", "advanced")
+	m.dirty = true
+	D.UpdateMini()
+	ok(D.PillKind() ~= nil, "Advanced mode: Drive console PillKind active")
+	ok(m.skip:IsShown() and m.gift:IsShown(), "Advanced mode: driving bar shows Skip and Gift")
+	local advMainW = m.main:GetWidth()
+	ok(simpleMainW > advMainW, "Simple mode uses full Main window width without blank icon void")
+
+	-- Prepaid -> DR.CanGift false -> Gift hidden, Skip shown, room kept
+	c.prepaid = true
+	m.dirty = true
+	D.UpdateMini()
+	ok(m.skip:IsShown() and not m.gift:IsShown(), "prepaid: Skip shown, Gift hidden")
+	eq(m.main:GetWidth(), advMainW, "prepaid: room kept when Gift hidden")
+	c.prepaid = nil
+
+	-- Crew ride -> Gift hidden, Skip shown
+	c.crewRide = true
+	m.dirty = true
+	D.UpdateMini()
+	ok(m.skip:IsShown() and not m.gift:IsShown(), "crewRide: Skip shown, Gift hidden")
+	c.crewRide = nil
+
+	-- Already gifted while still targeted (including summoning/waiting) -> Gift hidden, Skip stays shown
+	local origState = c.state
+	c.state, c.gifted = "summoning", true
+	local origTarget = DR.SkipTarget
+	DR.SkipTarget = function() return c, "summoning" end
+	m.dirty = true
+	D.UpdateMini()
+	ok(m.skip:IsShown() and not m.gift:IsShown(), "already gifted while summoning: Skip stays shown, Gift hidden")
+	c.state, c.gifted = origState, nil
+
+	-- Lead / paid / done states -> DR.CanGift false -> Gift hidden, Skip shown
+	for _, st in ipairs({ "lead", "paid", "done" }) do
+		c.state = st
+		c.wantsPrice = st == "lead" or nil
+		m.dirty = true
+		D.UpdateMini()
+		ok(m.skip:IsShown() and not m.gift:IsShown(), "state " .. st .. ": Skip shown, Gift hidden")
+	end
+	c.state, c.wantsPrice = origState, nil
+
+	-- Unlisted customer (not in DR.customers) -> DR.CanGift false -> Gift hidden, Skip shown
+	DR.customers[c.key] = nil
+	m.dirty = true
+	D.UpdateMini()
+	ok(m.skip:IsShown() and not m.gift:IsShown(), "unlisted customer: Skip shown, Gift hidden")
+	DR.customers[c.key] = c
+	DR.SkipTarget = origTarget
+
+	-- Raid mode: Gift hidden, Skip shown, Skip tooltip omits Shift-click block line, Skip calls DR.Skip -> RaidDrop
+	local origSkipTarget, origRaidDrop = DR.SkipTarget, DR.RaidDrop
+	local raidDropped
+	DR.SetMode("raid")
+	DR.SkipTarget = function() return { key = "raidbob", name = "Raidbob" }, "cast" end
+	DR.RaidDrop = function(name, why) raidDropped = name .. ":" .. tostring(why) end
+	m.dirty = true
+	D.UpdateMini()
+	ok(m.skip:IsShown(), "raid mode: Skip shown")
+	ok(not m.gift:IsShown(), "raid mode: Gift hidden")
+	eq(m.main:GetWidth(), advMainW, "raid mode: room kept when Gift hidden")
+	local rtip = hoverTip(w, d, m.skip)
+	ok(rtip:find("Raidbob", 1, true) ~= nil, "raid mode: Skip tip names raider: " .. rtip)
+	ok(rtip:find("Shift-click", 1, true) == nil, "raid mode: Skip tip omits Shift-click block line")
+	d:clickOn(m.skip)
+	w:advance(0.5)
+	eq(raidDropped, "Raidbob:skip", "raid mode: bar Skip calls DR.Skip -> DR.RaidDrop")
+	DR.SkipTarget, DR.RaidDrop = origSkipTarget, origRaidDrop
+	DR.SetMode("sell")
+
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("mini skip/gift 2.9.2: works across Small/Medium/Large + Reset place, skins, Daylight, Colorblind, Reduce motion", function()
+	local w, d, r, m = floatingWorld()
+	local DR, D, Th = d.W.Drive, d.W.Driver, d.W.Theme
+	ok(r.W.RequestRide("ana smith"), "rider booked")
+	w:advance(9)
+
+	-- Every bar size (Small, Medium, Large) + Reset place
+	for _, sz in ipairs({ "small", "medium", "large" }) do
+		ok(d.W.UI.SetDriveSize(sz), "SetDriveSize " .. sz)
+		w:advance(0.5)
+		m.dirty = true
+		D.UpdateMini()
+		ok(m:IsShown() and m.skip:IsShown() and m.gift:IsShown(), sz .. ": bar and icons shown")
+		ok(inside(rect(m.main), rect(m)) and inside(rect(m.skip), rect(m)) and inside(rect(m.gift), rect(m)),
+			sz .. ": Main, Skip, Gift inside bar")
+		ok(apart(rect(m.main), rect(m.skip)) and apart(rect(m.skip), rect(m.gift)), sz .. ": no overlap")
+		ok(not m.main.label:IsTruncated(), sz .. ": Main window label fits")
+	end
+	DR.ResetPosition()
+	w:advance(0.5)
+	m.dirty = true
+	D.UpdateMini()
+	ok(m:IsShown() and m.skip:IsShown() and m.gift:IsShown(), "ResetPosition: bar and icons stay shown")
+	ok(inside(rect(m.skip), rect(m)) and inside(rect(m.gift), rect(m)), "ResetPosition: icons inside bar")
+
+	-- Classic, Daylight, Contrast + all living skins track tokens cleanly
+	local themes = { "classic", "daylight", "contrast", "arcane_plasma", "fel_fire", "liquid_gold",
+		"molten", "frost", "shadow", "daylight_deluxe", "midnight_neon", "colorblind_safe" }
+	for _, id in ipairs(themes) do
+		Th.SetTheme(id)
+		m.dirty = true
+		D.UpdateMini()
+		ok(m.skip:IsShown() and m.gift:IsShown(), "theme " .. id .. ": icons shown")
+		eq(m.skip.fill.colour, "raised", id .. ": skip fill uses raised token")
+		eq(m.gift.fill.colour, "raised", id .. ": gift fill uses raised token")
+		eq(m.skip.icon.wuberColor, "white", id .. ": skip icon tracks white token")
+		eq(m.gift.icon.wuberColor, "gold", id .. ": gift icon tracks gold token")
+	end
+	-- Daylight uses darker glyph ink than Classic for readable light-mode contrast
+	Th.SetTheme("daylight")
+	local dr1, dg1, db1 = m.skip.icon:GetVertexColor()
+	Th.SetTheme("classic")
+	local cr1, cg1, cb1 = m.skip.icon:GetVertexColor()
+	ok((dr1 + dg1 + db1) < (cr1 + cg1 + cb1), "Daylight uses darker Skip glyph ink than Classic")
+
+	if Th.Skins and type(Th.Skins.SetColorblind) == "function" then
+		Th.Skins.SetColorblind(true)
+		m.dirty = true
+		D.UpdateMini()
+		ok(m.skip:IsShown() and m.gift:IsShown(), "colorblind flag on: icons shown")
+		Th.Skins.SetColorblind(false)
+	end
+	d.W.db.reduceMotion = true
+	d.W.Fire("SETTINGS", "reduceMotion")
+	local tip = hoverTip(w, d, m.gift)
+	ok(tip:find("Gift this ride", 1, true) ~= nil, "Reduce motion: Gift tooltip shows cleanly")
+	eq(d.env.WuberTip:GetAlpha(), 1, "Reduce motion: tooltip at full alpha immediately")
+
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("mini skip/gift 2.9.2: Main window and reserved icons fit cleanly in all 9 languages at 240 floor", function()
+	local locales = { "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }
+	for _, loc in ipairs(locales) do
+		local w, d, r, m = floatingWorld({ locale = loc })
+		local DR, D = d.W.Drive, d.W.Driver
+		if DR.button then DR.button:SetWidth(240) end
+		ok(r.W.RequestRide("ana smith"), loc .. ": rider booked")
+		w:advance(9)
+		m.dirty = true
+		D.UpdateMini()
+		ok(m:IsShown() and m.skip:IsShown() and m.gift:IsShown(), loc .. ": bar and icons shown")
+		ok(not m.main.label:IsTruncated(), loc .. ": Main window fits at 240 floor")
+		ok(apart(rect(m.main), rect(m.skip)) and apart(rect(m.skip), rect(m.gift)), loc .. ": no overlap at 240 floor")
+		ok(inside(rect(m.skip), rect(m)) and inside(rect(m.gift), rect(m)), loc .. ": icons inside bar")
+		local st = hoverTip(w, d, m.skip)
+		local gt = hoverTip(w, d, m.gift)
+		ok(st:find("Wuber", 1, true) ~= nil, loc .. ": Skip tooltip names rider")
+		ok(gt:find("Wuber", 1, true) ~= nil, loc .. ": Gift tooltip names rider")
+		eq(#w.errors, 0, loc .. ": no Lua errors")
+		T.clean(w)
+	end
+end)

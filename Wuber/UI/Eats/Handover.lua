@@ -6,12 +6,16 @@
 --   through W.Try("trade-open")), and the refused trade (U8: "The game refused the trade", Try again / Cancel). The
 --   buyer's strip under the order status (Eats.DrawStrip): "Type %s" with the fee and "I got it" while the order is
 --   on its way; after a delivery this client saw, the stars (1-5, an optional tag) and "Order again". Every line wraps
---   (T.Para) and every button is a full-width T.Pill; every button refuses in combat ("After combat").
--- API: Eats.DrawHandover, Eats.DrawStrip, Eats.HANDOVER_WORDS
--- Internals: WORDS, TAG_WORDS, GAP, READY, WAIT, made, plainCall, refresh, mageOrder, targetIsBuyer, inRange, put, pill, buildMage,
+--   (T.Para) and every button is a full-width T.Pill; every button refuses in combat ("After combat"). (2.9.2) The Mage's
+--   Invite <buyer> (while the buyer is not in the group: Eats.InviteBuyer) and Target <buyer> (while the target is not the
+--   buyer; the secure overlay WuberEatsTargetButton of UI.Secure lies over it out of combat: Eats.TargetPill,
+--   Eats.TargetMacro "/target <buyer>", Eats.TargetClicked). Eats.InviteBlock and Eats.InviteBuyer live in Eats/Track.lua
+--   (loaded before this file).
+-- API: Eats.DrawHandover, Eats.DrawStrip, Eats.HANDOVER_WORDS, Eats.TargetPill, Eats.TargetMacro, Eats.TargetClicked
+-- Internals: WORDS, TAG_WORDS, GAP, READY, WAIT, made, mages, plainCall, refresh, mageOrder, targetIsBuyer, inRange, put, pill, buildMage,
 --   openClick, buildStrip, starRow, paintStars, againWhy
 -- Uses: Eats.Core, Eats.Switch, Eats.Net, Eats.Order, Eats.Handover
--- Later: UI.Eats.Console (calls Eats.DrawHandover for console.handover), UI.Eats.Shop (calls Eats.DrawStrip under the
+-- Later: UI.Secure (WuberEatsTargetButton), UI.Eats.Console (calls Eats.DrawHandover for console.handover), UI.Eats.Shop (calls Eats.DrawStrip under the
 --   buyer's status)
 -- Events: listens PLAYER_TARGET_CHANGED, PLAYER_REGEN_ENABLED; fires (none)
 -- Standalone: no
@@ -40,6 +44,7 @@ local WORDS = W.LWords(function() return {
 	again = W.L["Order again"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
 	combat = W.L["After combat"], -- drawn by a T.Para line (wraps; the card or console grows)
 } end)
+local mages = {} -- (2.9.2) every Mage hand-over made (the Target pill the secure overlay lies over)
 -- the rating's optional tags (Eats.TAGS: the t message's tag id)
 local TAG_WORDS = W.LWords(function() return {
 	[1] = W.L["Quick delivery"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
@@ -146,12 +151,23 @@ local function buildMage(holder, inner)
 		if W.InCombat() then h.note = WORDS.combat elseif h.id then Eats.ClearRefused(h.id) Eats.CancelOrder(h.id, "c") end
 		refresh()
 	end)
+	-- (2.9.2) Invite <buyer> (fallback when auto-invite was off, refused or declined) and Target <buyer> (backed by the
+	-- secure overlay WuberEatsTargetButton out of combat: "/target <buyer>", never calls TargetUnit)
+	h.invite = pill(holder, inner, "", "dark", "eats-invite", function()
+		if W.InCombat() then h.note = WORDS.combat elseif h.id then h.note = nil Eats.InviteBuyer(h.id) end
+		refresh()
+	end)
+	h.target = pill(holder, inner, "", "dark", "eats-target", function()
+		if W.InCombat() then h.note = WORDS.combat end -- (out of combat the secure overlay takes the click)
+		refresh()
+	end)
 	h.note = nil
 	h.noteLine = T.Para(holder, "sub", "muted", inner)
 	h.others = {}
 	for i = 1, 4 do h.others[i] = T.Para(holder, "sub", "muted", inner) end
 	holder.wuberHandover = h
 	made[#made + 1] = h
+	mages[#mages + 1] = h
 	return h
 end
 
@@ -169,6 +185,25 @@ function Eats.DrawHandover(holder, inner)
 	h.id = o.id
 	local y = 0
 	y = put(holder, h.byHand, Eats.ByHandText(o), y)
+	-- (2.9.2) Invite <buyer> while the buyer is not in the group (shown when an invite can go, or only combat is in the way)
+	local who = W.ShowName(tostring(o.buyerName or "?"), "rider", "as")
+	local block = "order"
+	if type(Eats.InviteBlock) == "function" then block = Eats.InviteBlock(o.id) end
+	local showInvite = block == nil or block == "combat"
+	if showInvite then
+		local label = W.Lf("Invite %s", who) -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+		h.invite:SetLabel(label)
+		T.Tip(h.invite, label)
+	end
+	y = put(holder, h.invite, showInvite, y)
+	-- (2.9.2) Target <buyer> while the target is not the buyer (WuberEatsTargetButton lies over it out of combat)
+	local showTarget = not targetIsBuyer(o) and type(o.buyerName) == "string" and o.buyerName ~= ""
+	if showTarget then
+		local label = W.Lf("Target %s", who) -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
+		h.target:SetLabel(label)
+		T.Tip(h.target, label)
+	end
+	y = put(holder, h.target, showTarget, y)
 	local ticks = Eats.TradeTicks(o.id)
 	for i, fs in ipairs(h.ticks) do
 		local r = o.rows[i]
@@ -337,6 +372,39 @@ function Eats.DrawStrip(holder, o, y)
 	s:SetHeight(yy - GAP)
 	s:Show()
 	return y + yy
+end
+
+-- Eats.TargetPill() -> (2.9.2) the shown "Target <buyer>" pill the secure overlay may lie over now (out of combat), else nil
+function Eats.TargetPill()
+	if W.InCombat() or not Eats.IsOn() then return nil end
+	local o = mageOrder()
+	if not o or targetIsBuyer(o) then return nil end
+	for _, h in ipairs(mages) do
+		if h.id == o.id and h.target:IsVisible() then return h.target end
+	end
+	return nil
+end
+
+-- Eats.TargetMacro() -> (2.9.2) "/target <buyer>" for the Mage's order, set only in the overlay's own click; nil when the
+-- name could break the line
+function Eats.TargetMacro()
+	if W.InCombat() then return nil end
+	local o = mageOrder()
+	local name = o and W.Plain(o.buyerName)
+	if type(name) ~= "string" or name == "" or #name > 60 or name:find("^%s") or name:find("[%c|;/\\%[%]]") then return nil end
+	return "/target " .. name
+end
+
+-- Eats.TargetClicked(armed): (2.9.2) called from WuberEatsTargetButton's PostClick so a combat click over the overlay
+-- shows "After combat" on the Mage's hand-over, matching the pill underneath
+function Eats.TargetClicked(armed)
+	if not armed and W.InCombat() then
+		local o = mageOrder()
+		for _, h in ipairs(mages) do
+			if o and h.id == o.id then h.note = WORDS.combat end
+		end
+	end
+	refresh()
 end
 
 W.On("PLAYER_TARGET_CHANGED", function()

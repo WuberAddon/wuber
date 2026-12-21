@@ -1002,7 +1002,7 @@ end
 -- (2.8.2) news inside a battleground (W.NewsHeldInside); off by default
 local function bgAlertsRow(parent, y)
 	return toggleRow(parent, y, "bgAlerts", W.L["Alerts in battlegrounds"], "",
-		W.L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, you still hear and see riders and possible buyers, just as in the open world. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."], -- Tip
+		W.L["Off: Wuber keeps its news quiet inside every dungeon, raid, battleground and arena. On: inside a battleground only, news that still reaches you there rings and shows as in the open world, such as a favourite driver coming online. Trade chat isn't there, and while a match runs the game keeps most chat from addons, so possible buyers and riders' requests usually reach you only after you leave. Pop-ups wait until your fight ends. Arenas, dungeons and raids stay quiet, and Wuber never invites or whispers anyone for you in a battleground."], -- Tip
 		function() return db().bgAlerts == true end,
 		function(on) set("bgAlerts", on and true or nil) end)
 end
@@ -1050,7 +1050,8 @@ local function keyRow(parent, y)
 		st.capturing = true
 		set:SetLabel(W.L["Press..."])
 		Try(cap, "EnableKeyboard", true)
-		Try(cap, "SetPropagateKeyboardInput", false)
+		-- restricted in a battleground or arena match too (W.Restricted); off is a new frame's own value, so nothing is lost
+		if not W.Restricted() then Try(cap, "SetPropagateKeyboardInput", false) end
 	end)
 	safeScript(cap, "OnKeyDown", function(_, key)
 		key = S(key)

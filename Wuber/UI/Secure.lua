@@ -3,6 +3,8 @@
 --   (WuberShareButton): macros, overlay placement, UI.SyncSecure, combat lock handling. (2.6.0) A third advert overlay,
 --   WuberEatsAdvertButton (which = "eats"), over the Mage's "Advertise deliveries" pill (W.Eats, guarded: made only when
 --   Wuber Eats is built in, never shown in combat; the line is set only in the click itself from Eats.AdvertPlan).
+--   (2.9.2) WuberEatsTargetButton (which = "eatsTarget") over the Mage's "Target <buyer>" pill: "/target <buyer>" from
+--   Eats.TargetMacro, set only in the click, out of combat.
 -- API: UI.SyncSecure, UI.ArmPlaceRequest, UI.RequestButtonState, UI.RequestButtonLine, UI.RequestMissed
 -- Internals: BLOCK_TEXT, buildSecure, combatRequest, doCancel, hideOverlays, requestBlock, requestMacro, settleLater,
 --   animHolds, mouseFoci, frameLabel, clickBlocker
@@ -319,6 +321,15 @@ local function overlayTarget(which)
 		if type(Ea) ~= "table" or type(Ea.AdvertTarget) ~= "function" then return nil end
 		return call(Ea.AdvertTarget)
 	end
+	if which == "eatsTarget" then
+		-- (2.9.2) the Mage's "Target <buyer>" pill (Wuber Eats' hand-over), wherever it is drawn
+		if win and win:IsShown() and (ui.moving or ui.splashing or ui.settingsOpen or ui.closing or now() < ui.animUntil) then
+			return nil
+		end
+		local Ea = W.Eats
+		if type(Ea) ~= "table" or type(Ea.TargetPill) ~= "function" then return nil end
+		return call(Ea.TargetPill)
+	end
 	if not (win and win:IsShown()) or ui.moving or ui.splashing or ui.settingsOpen or ui.closing then return nil end
 	if animHolds(which) then return nil end
 	if which == "heard" then
@@ -550,6 +561,7 @@ function UI.SyncSecure()
 	if secure.go then placeOverlay(secure.go, overlayTarget("go")) end
 	if secure.advert then placeOverlay(secure.advert, overlayTarget("advert")) end
 	if secure.eats then placeOverlay(secure.eats, overlayTarget("eats")) end
+	if secure.eatsTarget then placeOverlay(secure.eatsTarget, overlayTarget("eatsTarget")) end
 	if secure.share then placeOverlay(secure.share, overlayTarget("share")) end
 	if secure.heard then placeOverlay(secure.heard, overlayTarget("heard")) end
 	if secure.scrollKick then placeOverlay(secure.scrollKick, overlayTarget("scrollKick")) end
@@ -741,6 +753,29 @@ local function buildSecure()
 	secure.advert = advertButton("WuberAdvertButton", "advert")
 	-- (2.6.0) the Mage's Eats advert: only when Wuber Eats is built in (its code switch, Eats/Switch.lua)
 	if type(W.Eats) == "table" then secure.eats = advertButton("WuberEatsAdvertButton", "eats") end
+	-- (2.9.2) the Mage's "Target <buyer>": "/target <buyer>" (W.Eats.TargetMacro), set only in the click itself, emptied after;
+	-- never in combat. Targeting needs a secure button: Wuber never calls TargetUnit.
+	if type(W.Eats) == "table" then
+		secure.eatsTarget = makeSecure("WuberEatsTargetButton", function(self, _, down)
+			self.armed = nil
+			if down or inCombat() then return end
+			self:SetAttribute("macrotext", "")
+			local Ea = W.Eats
+			if type(Ea) ~= "table" or type(Ea.TargetMacro) ~= "function" or overlayTarget("eatsTarget") == nil then return end
+			local macro = S(call(Ea.TargetMacro))
+			if not macro or #macro > 255 or not macro:match("^/target %S") or macro:sub(9):find("[%c|;/\\%[%]]") then return end
+			self:SetAttribute("type", "macro")
+			self:SetAttribute("macrotext", macro)
+			self.armed = true
+		end, function(_, armed)
+			local Ea = W.Eats
+			if type(Ea) == "table" and type(Ea.TargetClicked) == "function" then
+				call(Ea.TargetClicked, armed == true)
+			elseif type(Ea) == "table" and type(Ea.RefreshConsole) == "function" then
+				call(Ea.RefreshConsole)
+			end
+		end)
+	end
 	-- the share pills: "/p <line>", "/ra <line>", or "/g <line>" (guild pills),
 	-- set only in the click itself by UI.Share from the pill under it, emptied after; never in combat
 	secure.share = makeSecure("WuberShareButton", function(self, _, down)

@@ -184,7 +184,7 @@ local SIZE_STEPS = { "0.6", "0.75", "0.85", "1", "1.15", "1.3", "1.6" }
 local SIZE_WINDOW = "1920x1080@%s,ui0.71"
 local SIZE_NAMED = { "1366x768@0.8", "2560x1440@1.25,ui0.53" }
 local SIZE_DRIVE = { "1920x1080@1,ui0.71,drive0.8", "1920x1080@1,ui0.71,drive1.25" }
-local DRIVE_SCREENS = "float_,chat_float,login_,button_,console_,size_card_drive,settings_drive_size"
+local DRIVE_SCREENS = "float_,chat_float,login_,mini_sg_,button_,console_,size_card_drive,settings_drive_size"
 local QUICK = { "2662x2089@1", "1920x1080@2.2" }
 
 -- which shots a Wuber file draws (a Lua pattern on the path -> shot id prefixes; side:<x> = the lab's side).
@@ -200,7 +200,7 @@ local FILE_SCREENS = {
 	{ "UI/Driver/Earnings", { "earnings", "shift" } }, { "UI/Driver/Customers", { "customers", "note" } },
 	{ "UI/Driver/Crew", { "crew" } }, { "UI/Driver/Demand", { "demand", "pvp" } },
 	{ "UI/Driver/Raid", { "raid", "float_raid" } }, { "UI/Driver/Messages", { "messages" } },
-	{ "UI/Driver/Mini", { "float_", "chat_float", "login_" } },
+	{ "UI/Driver/Mini", { "float_", "chat_float", "login_", "mini_sg_" } },
 	{ "Drive/Button", { "float_", "button_", "console_", "chat_float", "login_" } },
 	{ "Drive/Cast", { "float_", "button_", "chat_float" } }, { "Drive/Plan", { "float_", "button_", "console_" } },
 	{ "UI/Driver/", { "side:driver", "login_" } }, { "Drive/", { "side:driver" } },
