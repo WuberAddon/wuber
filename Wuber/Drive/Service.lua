@@ -705,9 +705,14 @@ function DR.WuberHourSetAuto(on)
 	local want = on and true or false
 	if type(ch) == "table" then
 		ch.wuberHourAuto = want
+		local day = type(W.RealmDay) == "function" and W.RealmDay() or nil
 		if want then
-			local day = type(W.RealmDay) == "function" and W.RealmDay() or nil
 			if day ~= nil and ch.wuberHourSkipDay == day then ch.wuberHourSkipDay = 0 end
+		elseif day ~= nil and ch.wuberHourJoinDay == day then
+			-- (2.9.4) switching WUBER HOUR off in Settings also leaves today's hour: a driver who joined from the pop-up
+			-- earlier today kept the 67s cap in his advert after turning it off (player report, 21 Dec)
+			ch.wuberHourJoinDay = 0
+			ch.wuberHourSkipDay = day
 		end
 	end
 	W.Fire("SETTINGS", "wuberHourAuto")

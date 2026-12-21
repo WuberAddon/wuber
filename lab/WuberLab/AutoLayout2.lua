@@ -5661,6 +5661,98 @@ screen({ id = "console_choose_elsewhere", side = "driver", unfold = true,
 	end })
 
 ---------------------------------------------------------------------------
+-- tests/layout/get_helper_card_screens.lua: Get Wuber Helper card (hands-off Auto check step)
+---------------------------------------------------------------------------
+do
+	local shownWas
+	local function restoreStage(w)
+		if shownWas == nil or type(w) ~= "table" then return end
+		local Cast = mod(w, "Drive.Cast")
+		local b = Cast and type(Cast.btnDB) == "function" and Cast.btnDB() or nil
+		if type(b) == "table" then
+			if shownWas == "nil" then b.shown = nil else b.shown = shownWas end
+		end
+		shownWas = nil
+	end
+	local function clearStage(w)
+		local coachWas = w.db.coach
+		w.db.coach = true
+		undo(function(W) if type(W) == "table" and type(W.db) == "table" then W.db.coach = coachWas end end)
+		local Coach = mod(w, "UI.Coach")
+		if Coach and type(Coach.stopCoachForNow) == "function" then Coach.stopCoachForNow() end
+		if type(w.UI.Toggle) == "function" then pcall(w.UI.Toggle, false) end
+		local win = type(w.UI.state) == "table" and w.UI.state.win
+		if type(win) == "table" and win.IsShown and win:IsShown() then pcall(win.Hide, win) end
+		for _, name in ipairs({ "UI.WhatsNew", "UI.InFlight", "UI.Weekly", "UI.Tips" }) do
+			local M = mod(w, name)
+			if M and type(M.Hide) == "function" then pcall(M.Hide) end
+		end
+		local B = mod(w, "UI.Bird")
+		if B then
+			if type(B.HideHelperNudge) == "function" then pcall(B.HideHelperNudge) end
+			if type(B.HideNextStop) == "function" then pcall(B.HideNextStop, true) end
+			if type(B.HideMageTip) == "function" then pcall(B.HideMageTip, true) end
+			if type(B.HideRealmAsk) == "function" then pcall(B.HideRealmAsk, true) end
+		end
+		if type(w.UI.HideHelperCopy) == "function" then pcall(w.UI.HideHelperCopy) end
+		local Cast = mod(w, "Drive.Cast")
+		local b = Cast and type(Cast.btnDB) == "function" and Cast.btnDB() or nil
+		if type(b) == "table" then
+			if shownWas == nil then shownWas = (b.shown == nil) and "nil" or b.shown end
+			b.shown = false
+		end
+		local DR, D = w.Drive, w.Driver
+		if type(DR) == "table" and type(DR.Button) == "table" and type(DR.Button.Refresh) == "function" then pcall(DR.Button.Refresh) end
+		if type(D) == "table" then
+			if type(D.SyncMini) == "function" then pcall(D.SyncMini) end
+			if type(D.UpdateMini) == "function" then pcall(D.UpdateMini) end
+		end
+		local btn = type(DR) == "table" and DR.button
+		if type(btn) == "table" and type(btn.Hide) == "function" and not (type(btn.IsProtected) == "function" and btn:IsProtected()) then pcall(btn.Hide, btn) end
+	end
+	local function verifyCard(w)
+		local B = mod(w, "UI.Bird")
+		local c = B and type(B.GetHelperCard) == "function" and B.GetHelperCard() or nil
+		if not (c and c:IsShown()) then return "Get Wuber Helper card did not show" end
+		if c.title:GetText() ~= w.L["Find drivers even when channels are busy"] then return "title mismatch" end
+		if c.body:GetText() ~= w.L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] then return "body mismatch" end
+		if c.link.label:GetText() ~= w.L["Get it at wuber.io/helper"] then return "link mismatch" end
+		if c.notNow.label:GetText() ~= w.L["Not now"] then return "Not now button mismatch" end
+		if c.never.label:GetText() ~= w.L["Don't show again"] then return "Don't show again button mismatch" end
+		return true
+	end
+	screen({ id = "get_helper_card", side = "rider", unfold = false,
+		title = "Get Wuber Helper card: title, body, URL line, Not now and Don't show again",
+		need = gate("Get Wuber Helper card (UI.Bird.ShowGetHelper)", function(W)
+			local B = mod(W, "UI.Bird")
+			return B and type(B.ShowGetHelper) == "function" and type(B.HideGetHelper) == "function"
+		end),
+		run = function(w)
+			undo(function(W)
+				local B = mod(W, "UI.Bird")
+				if B and type(B.HideGetHelper) == "function" then pcall(B.HideGetHelper, true) end
+				restoreStage(W)
+			end)
+			clearStage(w)
+			if shotStub(w, "HelperStatus", function() return "none" end) == false then return "no shot stub (L.PhotoKit)" end
+			local B = mod(w, "UI.Bird")
+			if not B.ShowGetHelper(nil, true) then
+				return "Get Wuber Helper card did not show: " .. tostring(B.GetHelperWhy and B.GetHelperWhy(nil, true))
+			end
+			return verifyCard(w)
+		end,
+		post = function(w)
+			return verifyCard(w)
+		end,
+		hide = function()
+			local W = L.W()
+			local B = mod(W, "UI.Bird")
+			if B and type(B.HideGetHelper) == "function" then pcall(B.HideGetHelper, true) end
+			restoreStage(W)
+		end })
+end
+
+---------------------------------------------------------------------------
 -- pay_part: LAST of the rows on purpose
 ---------------------------------------------------------------------------
 

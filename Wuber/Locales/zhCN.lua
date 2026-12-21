@@ -5087,6 +5087,12 @@ L["Wuber Eats invites your buyer on Accept, and 11 new top driver ranks climb fr
 L["GLOW UP now shows only while open as a driver, with a crisp star crown on other players, plus cleaner battleground alerts."] = "GLOW UP 仅在接单营业时显示，他人头顶改为清晰星冠，同时修复战场拦截提示问题。"
 L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar icons, and Reset my earnings."] = "司机新增热门地点、准确位置展示、悬浮条跳过与赠送图标，以及重置收入统计功能。"
 
+L["What's new in Wuber 2.9.3"] = "Wuber 2.9.3 更新内容"
+L["A behind-the-scenes update so new versions of Wuber can reach you faster."] = "一次幕后更新，让新版 Wuber 更快送到你手中。"
+L["Nothing changes in how you ride or drive, and the next update is already on its way."] = "乘车和驾驶方式不变，下一个更新也已经在路上。"
+L["Find drivers even when channels are busy"] = "即使频道繁忙也能找到司机"
+L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] = "Wuber Helper 是一款免费的 Windows 应用，可在每个位面保持司机列表最新。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "请通过时钟旁的图标打开它，勾选此角色，然后输入 /reload。"

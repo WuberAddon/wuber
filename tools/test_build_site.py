@@ -431,6 +431,149 @@ class GrowingCounts(unittest.TestCase):
         self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
 
 
+class SiteTemplateAndAssets(unittest.TestCase):
+    """Template escaping, WowUp hub lookup checks, policy meta tags, takeoff form state and video id checks."""
+
+    def _run_wowup_lookup(self, addons):
+        default_url = "https://wowup.io/addons/search?q=wuber"
+        cfg = {
+            "wago": "https://example.invalid",
+            "base_url": "https://site.invalid/",
+            "downloads_fallback": 1000,
+            "wowup": default_url,
+            "other_stores": [{"name": "WowUp", "url": default_url}],
+        }
+
+        def http(url, headers=None, timeout=10):
+            if "hub.wowup.io" in url:
+                return json.dumps({"addons": addons})
+            raise OSError("no network in this test")
+
+        with mock.patch.dict(os.environ, ENV), mock.patch.object(bs, "_http_text", http), mock.patch("builtins.print"):
+            bs.fetch_downloads(cfg)
+        return cfg
+
+    def test_wowup_lookup_requires_exact_repo_and_plain_id(self):
+        default_url = "https://wowup.io/addons/search?q=wuber"
+
+        cfg_wrong_host = self._run_wowup_lookup([
+            {"repository": "https://example.invalid/wuberaddon/wuber", "id": "12345"},
+        ])
+        self.assertEqual(cfg_wrong_host["wowup"], default_url)
+
+        cfg_bad_id = self._run_wowup_lookup([
+            {"repository": "https://github.com/WuberAddon/wuber", "id": '123" data-x="1'},
+        ])
+        self.assertEqual(cfg_bad_id["wowup"], default_url)
+
+        cfg_good = self._run_wowup_lookup([
+            {"repository": "https://github.com/WuberAddon/wuber.git/", "id": 98765},
+        ])
+        self.assertEqual(cfg_good["wowup"], "https://wowup.io/addons/98765")
+        self.assertEqual(cfg_good["other_stores"][0]["url"], "https://wowup.io/addons/98765")
+
+    def test_render_escapes_template_urls(self):
+        cfg = json.loads(bs.read(os.path.join(bs.SITE, "site.json")))
+        cfg["version"] = "2.9.9"
+        cfg["wowup"] = 'https://wowup.io/addons/search?q=a&b="c"'
+        cfg["curseforge"] = 'https://www.curseforge.com/wow/addons/wuber?a=1&b="2"'
+        tpl = bs.read(os.path.join(bs.SITE, "templates", "base.html"))
+        meta = {
+            "path": "test/",
+            "title": "Test page",
+            "description": "Test description",
+            "crumb": "Test",
+            "crumbs": [],
+            "schema": [],
+            "src": "docs",
+            "modified": "2026-01-01",
+            "body": "<h1>Test</h1>",
+        }
+        out = bs.render(meta, cfg, tpl)
+        self.assertIn('href="https://wowup.io/addons/search?q=a&amp;b=&quot;c&quot;"', out)
+        self.assertIn('href="https://www.curseforge.com/wow/addons/wuber?a=1&amp;b=&quot;2&quot;"', out)
+        self.assertNotIn('b="c"', out)
+        self.assertNotIn('b="2"', out)
+
+    def test_base_template_has_policy_meta_and_no_inline_scripts(self):
+        base = bs.read(os.path.join(bs.SITE, "templates", "base.html"))
+        self.assertIn('<meta name="referrer" content="strict-origin-when-cross-origin">', base)
+        m = re.search(r'<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"', base)
+        self.assertIsNotNone(m, "base.html should include a Content-Security-Policy meta tag")
+        csp = m.group(1)
+        for part in (
+            "default-src 'self'",
+            "script-src 'self'",
+            "connect-src 'self' https://helper.wuber.io",
+            "frame-src {{frame_src}}",
+        ):
+            self.assertIn(part, csp)
+        # Render checks: pages without a video use frame-src 'none'; pages with a video allow youtube-nocookie.com
+        cfg = json.loads(bs.read(os.path.join(bs.SITE, "site.json")))
+        cfg["version"] = "2.9.9"
+        cfg["eats_video"] = TEST_ID
+        meta_plain = {
+            "path": "plain/", "title": "Plain", "description": "Plain", "crumb": "Plain",
+            "crumbs": [], "schema": [], "src": "docs", "modified": "2026-01-01", "body": "<h1>Plain</h1>",
+        }
+        meta_video = dict(meta_plain, path="vid/", video={
+            "key": "eats_video", "image": "eats-video", "title": "T", "alt": "A", "length": "1:00", "description": "D",
+        })
+        self.assertIn("frame-src 'none'", bs.render(meta_plain, cfg, base))
+        self.assertIn("frame-src https://www.youtube-nocookie.com", bs.render(meta_video, cfg, base))
+        # No executable inline <script> tags in templates or pages
+        for rel in ("templates/base.html", "pages/guides/accept-less-gold.html"):
+            text = bs.read(os.path.join(bs.SITE, *rel.split("/")))
+            for tag in re.findall(r"<script\b[^>]*>", text, re.I):
+                if 'type="application/' in tag:
+                    continue
+                self.assertIn("src=", tag, rel + " has an inline script tag: " + tag)
+
+    def test_takeoff_button_starts_disabled_and_script_enables_it(self):
+        page = bs.read(os.path.join(bs.SITE, "pages", "helper-privacy.html"))
+        m = re.search(r'<form\s+id="takeoff-form"[^>]*>.*?</form>', page, re.S)
+        self.assertIsNotNone(m)
+        btn = re.search(r'<button\b[^>]*type="submit"[^>]*>', m.group(0))
+        self.assertIsNotNone(btn)
+        self.assertRegex(btn.group(0), r"\bdisabled\b")
+        js = bs.read(os.path.join(bs.SITE, "assets", "helper", "takeoff.js"))
+        self.assertIn("submitBtn.disabled = false", js)
+        # Ensure takeoff.js enables the button on load (outside the submit handler's finally/then block)
+        before_submit = js[:js.index('form.addEventListener("submit"')]
+        after_handler = js[js.rindex("});"):]
+        self.assertTrue(
+            "submitBtn.disabled = false" in before_submit or "submitBtn.disabled = false" in after_handler,
+            "takeoff.js must enable the submit button when the script loads",
+        )
+
+    def test_jsonld_escapes_closing_tag_sequence(self):
+        cfg = json.loads(bs.read(os.path.join(bs.SITE, "site.json")))
+        cfg["version"] = "2.9.9"
+        meta = {
+            "path": "test/",
+            "h1": "Guide </script><p>tail</p>",
+            "description": "Desc </script>",
+            "schema": ["article"],
+            "modified": "2026-01-01",
+            "body": "",
+        }
+        out = bs.jsonld(meta, cfg, "https://wuber.io/test/")
+        blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', out, re.S)
+        self.assertEqual(len(blocks), 1)
+        self.assertNotIn("</", blocks[0])
+        self.assertIn(r"<\/script>", blocks[0])
+        parsed = json.loads(blocks[0])
+        self.assertEqual(parsed["headline"], "Guide </script><p>tail</p>")
+
+    def test_play_video_checks_video_id_format(self):
+        js = bs.read(os.path.join(bs.SITE, "assets", "site.js"))
+        start = js.index("function playVideo(")
+        end = js.index("d.addEventListener(\"click\"", start)
+        body = js[start:end]
+        self.assertIn("/^[A-Za-z0-9_-]{11}$/.test(", body)
+        self.assertLess(body.index("/^[A-Za-z0-9_-]{11}$/.test("), body.index("youtube-nocookie.com"))
+
+
 TEST_ID = "TEST_ID-000"  # not a real video
 
 
