@@ -225,9 +225,13 @@ local function homeProbe(loc)
 	w:advance(1)
 	W.UI.Show("home")
 	w:advance(1)
+	local s = W.Mod("UI.Kit").ui.screens.home
+	if s and s.moreToggle and s.moreToggle:IsShown() then
+		r:clickOn(s.moreToggle)
+		w:advance(0.5)
+	end
 	W.UI.Refresh(true)
 	w:advance(1)
-	local s = W.Mod("UI.Kit").ui.screens.home
 	local h = s.header
 	local lines = h.wuberWrapped and 2 or 1
 	local px = h.wuberPx or 17

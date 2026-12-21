@@ -5092,8 +5092,6 @@ L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar 
 
 L["Places with drivers"] = "Lugares con conductores"
 L["1 driver"] = "1 conductor"
-L["Show all %d more"] = "Mostrar los %d más"
-L["Show fewer"] = "Mostrar menos"
 L["Request fastest · %s · %s"] = "Pedir el más rápido · %s · %s"
 L["Show more"] = "Ver más"
 L["Show less"] = "Ver menos"

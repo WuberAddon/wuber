@@ -51,6 +51,11 @@ test("locale k4 rider: Home's bell pill is as wide as its longer German words, 2
 		w:advance(3)
 		r.W.UI.Show("home")
 		w:advance(2)
+		local s = r.W.UI.state.screens.home
+		if s and s.moreToggle and s.moreToggle:IsShown() then
+			r:clickOn(s.moreToggle)
+			w:advance(0.5)
+		end
 		local chip = r:findText("The Barrens")
 		if #chip == 0 then error("no place chip: " .. seen(r)) end
 		r:clickText("The Barrens")

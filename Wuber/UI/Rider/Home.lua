@@ -1466,11 +1466,8 @@ local function buildHome(body)
 				s.header:SetPoint("TOPLEFT", sheet, "TOPLEFT", PAD, -50)
 				s.back:ClearAllPoints()
 				s.back:SetPoint("TOPRIGHT", sheet, "TOPRIGHT", -PAD, -50)
-				s.header.wuberLines = 1
 				s.header.wuberMin = 11
-				s.header.wuberWrapped = nil
-				Try(s.header, "SetWordWrap", false)
-				Try(s.header, "SetMaxLines", 1)
+				T.FitOrWrap(s.header)
 			end
 			setShown(s.map, false)
 			setShown(s.grab, false)
@@ -1519,7 +1516,7 @@ local function buildHome(body)
 				s.moreToggle:SetPoint("TOPRIGHT", s.sheet, "TOPRIGHT", mtX, mtY)
 			end
 		end
-		local showCount = adv and #list > 0 and not showBack and not showMore
+		local showCount = adv and #list > 0 and not showBack and not listFocus
 		s.count:SetText(showCount and W.Lf("%d open · %d online", open, #list) or "")
 		setShown(s.count, showCount)
 		-- the bell (a place searched) sits right of the header; the count moves left of it
@@ -1529,7 +1526,7 @@ local function buildHome(body)
 		setShown(s.bell, bellOn)
 		if bellOn then s.bell:SetOn(isWatching(place)) end
 		s.count:ClearAllPoints()
-		s.count:SetPoint("TOPRIGHT", s.sheet, "TOPRIGHT", -PAD - (showBack and (backW + 8) or 0), -((KitMod.LIST_TOP - 14) + 4))
+		s.count:SetPoint("TOPRIGHT", s.sheet, "TOPRIGHT", -PAD - (showBack and (backW + 8) or 0) - (showMore and (toggleW + 8) or 0), -((KitMod.LIST_TOP - 14) + 4))
 		-- (r47, REV-r47-1) the heading keeps to the room the count and the bell leave: it shrinks first, and a place
 		-- still too long wraps, so "Drivers to Feathermoon Stronghold" never draws over "0 open · 1 online"
 		local countW = showCount and (N(T.TextWidth(s.count)) or 0) or 0
@@ -1539,7 +1536,7 @@ local function buildHome(body)
 		if showCount then rightW = rightW + (rightW > 0 and 8 or 0) + countW end
 		s.header:SetWidth(math.max(96, INNER - rightW - (listFocus and 4 or 8)))
 		if listFocus then
-			T.Fit(s.header)
+			T.FitOrWrap(s.header)
 			s.chips:Hide()
 		else
 			UI.FillPlaceChips(s, all)
@@ -1548,8 +1545,8 @@ local function buildHome(body)
 		if (not f) and (not listFocus) then ud, udest = usualRide() end
 		local u, rc = s.usual, s.raidCard
 		s.listTop = listFocus and 2 or UI.LIST_PAD
-		local headExtra, drawnLines = 0, listFocus and 1 or (N(Try(s.header, "GetNumLines")) or 1)
-		if (not listFocus) and (s.header.wuberWrapped or drawnLines >= 2) then
+		local headExtra, drawnLines = 0, N(Try(s.header, "GetNumLines")) or 1
+		if s.header.wuberWrapped or drawnLines >= 2 then
 			local lines = math.max(2, N(s.header.wuberLines) or 2, drawnLines)
 			local headH = T.TextHeight and T.TextHeight(s.header, lines) or (lines * T.DrawnSize("heading") + (lines - 1) * T.Spacing("heading"))
 			local oneH = T.TextHeight and T.TextHeight(s.header, 1) or T.DrawnSize("heading")
@@ -1687,7 +1684,7 @@ local function buildHome(body)
 				s.main:SetLabel(W.Lf("Request fastest · %s · %s", W.PlaceLabel(fastestGrp.place), money(fp)))
 			end
 		end
-		local clipTop = listFocus and 76 or ((#list > 0 or hiddenN > 0) and (LIST_TOP + 6 + headExtra) or LIST_TOP)
+		local clipTop = listFocus and (76 + headExtra) or ((#list > 0 or hiddenN > 0) and (LIST_TOP + 6 + headExtra) or LIST_TOP)
 		local clipBot = mainOn and (T.MAIN.foot + T.MAIN.h + 8) or 8
 		s.clipTopNow, s.mainOnNow = clipTop, mainOn
 		clip:ClearAllPoints()
@@ -2409,7 +2406,7 @@ local function fillCompactRow(r, d)
 	if T.poppins == false then
 		pwRaw = math.max(pwRaw, math.ceil((N(T.FitWidth(r.price, priceText, "sub", "bold")) or 0) / T.FIT.margin) + 6)
 	end
-	local pwCap = isGuildFree and 115 or 80
+	local pwCap = isGuildFree and 115 or 108
 	local pw = math.min(pwCap, pwRaw)
 	r.price:SetWidth(pw)
 	T.Fit(r.price)

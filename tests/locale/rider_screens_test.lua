@@ -85,6 +85,11 @@ test("locale rider: the list bar, the booking card and its dial read the client'
 	w:advance(3)
 	r.W.UI.Show("home")
 	w:advance(2)
+	local s = r.W.UI.state.screens.home
+	if s and s.moreToggle and s.moreToggle:IsShown() then
+		r:clickOn(s.moreToggle)
+		w:advance(0.5)
+	end
 	ok(shows(r, "[de] Sort: Price"), "the list bar's sort pill is translated (" .. seen(r) .. ")")
 	ok(shows(r, "[de] Drivers set their own price and note. Wuber can't check them."), "the list bar's line is translated")
 	T.openConfirm(r, "anita lift")

@@ -5089,8 +5089,6 @@ L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar 
 
 L["Places with drivers"] = "有司机的地点"
 L["1 driver"] = "1位司机"
-L["Show all %d more"] = "显示其余%d个"
-L["Show fewer"] = "收起"
 L["Request fastest · %s · %s"] = "请求最快 · %s · %s"
 L["Show more"] = "展开更多"
 L["Show less"] = "收起"

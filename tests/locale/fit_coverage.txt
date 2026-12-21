@@ -770,6 +770,7 @@ drawn	Rank %d
 drawn	Rare: %s, %s to %s
 drawn	Read more
 drawn	Read these
+drawn	Ready
 drawn	Ready to teleport to %s
 drawn	Realm type
 drawn	Realm type: %s
@@ -870,8 +871,9 @@ drawn	Shift-right-click a rider to block them. Riders who leave without paying a
 drawn	Shift-right-click: block (never serve again).
 drawn	Show GLOW UP on other players
 drawn	Show a tip
-drawn	Show fewer
+drawn	Show less
 drawn	Show me
+drawn	Show more
 drawn	Show my BALLER shades
 drawn	Show my GLOW UP
 drawn	Show my claim

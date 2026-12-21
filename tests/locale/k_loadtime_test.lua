@@ -265,6 +265,11 @@ local function screens(atLoad, saved)
 	w:advance(3)
 	r.W.UI.Show("home")
 	w:advance(2)
+	local s = r.W.UI.state.screens.home
+	if s and s.moreToggle and s.moreToggle:IsShown() then
+		r:clickOn(s.moreToggle)
+		w:advance(0.5)
+	end
 	judge(r, "(a) Home list bar", german, LISTBAR, problems)
 	-- (b) the driver wizard, (c) the Messages screen: a Warlock
 	local d = germanClient(w, "Lockale", "WARLOCK", atLoad, saved)

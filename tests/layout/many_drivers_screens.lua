@@ -69,6 +69,7 @@ function X.install(L, W)
 	local specs = {
 		{ id = "many_drivers_1", count = 1, title = "Rider home: 1 driver online (compact row)" },
 		{ id = "many_drivers_5", count = 5, title = "Rider home: 5 drivers online (compact rows)" },
+		{ id = "many_drivers_5_more", count = 5, showMore = true, title = "Rider home: 5 drivers online (show more)" },
 		{ id = "many_drivers_40", count = 40, title = "Rider home: 40 drivers online (place summary rows, WUBER HOUR)" },
 		{ id = "many_drivers_40_open", count = 40, openPlace = "Orgrimmar", expand = false, title = "Rider home: 40 drivers in Orgrimmar (compact virtualized rows)" },
 		{ id = "many_drivers_80", count = 80, title = "Rider home: 80 drivers online (place summary rows, WUBER HOUR)" },

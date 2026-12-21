@@ -96,6 +96,7 @@ function X.install(L, W)
 	end
 
 	local function tweakHome(w)
+		if L.PhotoKit and type(L.PhotoKit.stub) == "function" then L.PhotoKit.stub(w, "MANY_DRIVERS_ON", false) end
 		local ds = w.drivers
 		if type(ds) ~= "table" or type(ds["mia runner"]) ~= "table" then return end
 		ds["mia runner"].rank = 99999

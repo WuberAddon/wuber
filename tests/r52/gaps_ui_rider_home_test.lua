@@ -276,6 +276,10 @@ test("ui.rider.home: Your usual is not offered for a paused or re-routed driver,
 		return { drv(env, "Anita", "Undercity", 5000, { service = "Anita's Portals" }), drv(env, "Mia", "Thunder Bluff", 7500) }
 	end, { dest = "Undercity", driverKey = "anita" })
 	local UI = c.W.UI
+	if home.moreToggle and home.moreToggle:IsShown() then
+		c:clickOn(home.moreToggle)
+		w:advance(0.5)
+	end
 	ok(H.visible(home.usual) and home.usual.key == "anita", "control: the usual card is up for Anita")
 	eq(home.usual.title:GetText(), "Undercity", "the place")
 	eq(home.usual.sub:GetText(), "with Anita's Portals", "the driver's service") -- Home.lua:1055
@@ -474,6 +478,10 @@ test("ui.rider.home: place chips list where drivers go (most first, paused half,
 			drv(env, "Dan", "Ratchet", 5000, { state = "paused" }), drv(env, "Eve", "Booty Bay", 5000), drv(env, "Fay", "Unknown", 5000) }
 	end, nil)
 	local UI = c.W.UI
+	if home.moreToggle and home.moreToggle:IsShown() then
+		c:clickOn(home.moreToggle)
+		w:advance(0.5)
+	end
 	local row = home.chips
 	ok(H.visible(row), "the chips show with drivers listed")
 	eq(#row.list, 4, "All and three places; Unknown is no place") -- Home.lua:706

@@ -5089,8 +5089,6 @@ L["Drivers get Places right now, accurate one-place listings, Skip and Gift bar 
 
 L["Places with drivers"] = "기사 있는 지역"
 L["1 driver"] = "기사 1명"
-L["Show all %d more"] = "%d개 더 보기"
-L["Show fewer"] = "간단히 보기"
 L["Request fastest · %s · %s"] = "가장 빠른 기사 요청 · %s · %s"
 L["Show more"] = "더 보기"
 L["Show less"] = "접기"
