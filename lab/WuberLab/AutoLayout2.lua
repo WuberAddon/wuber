@@ -5726,6 +5726,10 @@ do
 				local r = runOf("home")(w)
 				if r ~= true then return r end
 				shotStub(w, "MANY_DRIVERS_ON", true)
+				shotStub(w, "Usual", function() return nil end)
+				shotStub(w, "ForYou", function() return {} end)
+				shotStub(w.db, "suggestions", false)
+				shotStub(w.db, "groupFinder", false)
 				shotStub(w.db, "flightMapCard", false)
 				shotStub(w.db, "stowOff", true)
 				local now = (type(GetTime) == "function" and GetTime()) or 0
