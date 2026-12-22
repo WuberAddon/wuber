@@ -735,6 +735,8 @@ end
 --     minPrice = the lowest fare (of the open drivers; of all, when none is open; nil: none known), always a driver's own fare,
 --     fastest = the driver first in the order "best" among the open (none open: the first given), fastestSec = that driver's usual summon or nil }
 -- in this order: somebody open, WUBER HOUR, more open drivers, the lower fare, the name.
+-- fastest is for the words of a row. Whom a request for a place asks is OpenFor's to say: it knows favourites, the limit, the
+-- rider's own group and which drivers are only hearsay.
 function DL.PlaceGroups(list)
 	local byKey, groups = {}, {}
 	if type(list) ~= "table" then return groups end
