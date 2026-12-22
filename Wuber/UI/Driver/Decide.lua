@@ -17,15 +17,16 @@
 -- API: D.SetupDue, D.ShowSetup, D.SetupShown, D.SetupDone, D.SetupPage, D.SETUP_VERSION, D.SETUP_ART, D.ShowWuberHourCard,
 --   D.CanShowWuberHourPop, D.WuberHourPopBlock, D.WuberHourPopCard, D.WuberHourPopShown, D.ShowWuberHourPop, D.HideWuberHourPop,
 --   D.CheckWuberHourPop; Mod.Data({ view = "setup" or "hour" }, out), Mod.Kept (what each shows now), Mod.Acts
--- Internals: pages, asked, resolve, step; finish, hold, atLogin; stand (the setup's place: where the player dragged it, over the
---   phone's screen where there is no room beside it, else UI.Float's own); Mod.tourShow, Mod.tourHide, Mod.coveredBy (the layout
+-- Internals: pages, asked, resolve, step; finish, hold, atLogin; refit (its width and the height of its
+--   tallest page), stand (its place, one for all pages: where the player dragged it, over the phone's screen where there is no
+--   room beside it, else UI.Float's own); Mod.tourShow, Mod.tourHide, Mod.coveredBy (the layout
 --   scenes, the in-game screen checks); wuberHourOn (event -> the pop-up's handler, called by UI.Driver.State)
 -- Uses: UI.Driver.State, UI.Driver.Screens
 -- Later: UI.Driver.State (D.SetOnline, D.Role, D.Refresh at run time), Drive.Service (DR.SetOpt, DR.SetPaused,
 --   DR.IsPaused, DR.IsOpen, DR.WuberHourJoinToday, DR.WuberHourSkipToday, DR.WuberHourSetAuto), Drive.Core (DR.OPT_DEFAULTS),
 --   UI.Settings.Panel (UI.UpdateSettings at run time), UI.Kit (UI.Float, UI.Act, UI.MayOpen, UI.OtherCardUp, UI.ToastShowing,
---   UI.InCinematic, rideActive)
--- Events: listens Listen SETTINGS, Listen WUBER_HOUR_DUE, login; fires SETTINGS (drive.<key>, as Settings does)
+--   UI.InCinematic, rideActive, rectOf, hits, strataRank, ScreenOrigin)
+-- Events: listens Listen SETTINGS, Listen WUBER_HOUR_DUE, Listen WINDOW_DRAG, login; fires SETTINGS (drive.<key>, as Settings does)
 -- Standalone: no
 -- Test: tests/youdecide/you_decide_test.lua, tests/youdecide/over_drive_tab_test.lua, tests/wuberhour/wuberhour_test.lua,
 --   tests/v3_decide/data_test.lua, tests/v3_decide/acts_test.lua, tests/v3_decide/draw_test.lua
