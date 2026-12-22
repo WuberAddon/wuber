@@ -1,6 +1,8 @@
 -- Module: Theme.Anim
 -- Purpose: T.Animate (A.*): fades, moves, slides, pops, zooms, taps, pulses, spinners, staggers; T.Tween; the motion
 --   tokens, Reduce motion, timed glides and pages that slide (A.Push, A.PopPage).
+--   (3.0.0) Whatever has an end gets there: stopped, hidden half-way or caught by a fight, a move, a tween, a glide or a page
+--   jumps to its end and never stays half-way. (Pulses and spinners have no end: they stop, or go on turning.)
 -- API: T.Animate, T.HasText, A.Stop, A.FadeIn, A.FadeOut, A.Move, A.SlideUp, A.SlideIn, A.SlideOut, A.Pop,
 --   A.ZoomIn, A.ZoomOut, A.Tap, Pulse:Stop, Pulse:Start, Pulse:SetColor, Pulse:SetShown, A.Pulse, Spin:Start,
 --   Spin:Stop, A.Spin, A.SpinSet, A.Stagger, T.Tween, T.MOTION, T.ReduceMotion, T.Glide, T.GlideStop, A.Push, A.PopPage,
@@ -8,9 +10,10 @@
 -- Internals: prepareFadeOut
 -- Uses: Theme.Tokens
 -- Later: (none)
--- Events: listens (none); fires (none)
+-- Events: listens SETTINGS, On PLAYER_REGEN_DISABLED; fires (none)
 -- Standalone: no
 -- Test: tests/theme/anim_test.lua
+-- Also tested in: tests/v3_foundation/motion_test.lua (every move gets to its end), tests/r52/gaps_theme_anim_test.lua
 -- From: Theme.lua 505-1037; Theme.lua 1278-1322 (Wuber 2.2.1)
 --
 local _, W = ...
@@ -43,6 +46,71 @@ end
 
 local hasText -- (below)
 
+-- (3.0.0) Moves with an end. The game drops an animation whose frame is hidden and never says it has finished: a page then
+-- stayed half faded, or a card that was leaving came back with its window. So one hidden frame looks after the moves that
+-- run: a move that is over, whose frame (or a frame round it) went away, or that takes far too long is brought to its end.
+-- running[frame] = the group that moves it now (one per frame: moves replace each other). ag.wuberEnd: what is left to do
+-- at the end (hide the frame, tell the caller); a move that comes in has nothing to do: stopped, it is in its place.
+local running, watcher = {}, nil
+local due = {} -- (used again)
+
+-- The group is over (it finished, or it was stopped for good): what is left to do, once.
+local function moveOver(frame, ag)
+	if running[frame] == ag then running[frame] = nil end
+	local fin = ag.wuberEnd
+	ag.wuberEnd = nil
+	if fin then fin() end
+end
+-- Jumps a running move to its end.
+local function endMove(frame, ag)
+	running[frame] = nil
+	Try(ag, "Stop") -- (its frame is back in its place, solid)
+	moveOver(frame, ag)
+end
+-- fn(frame, group) says which of the running moves end now (nil: all of them). A move's end may start another move, so the
+-- list is taken first.
+local function endMoves(over)
+	local n = 0
+	for frame, ag in pairs(running) do
+		if not over or over(frame, ag) then
+			due[n + 1], due[n + 2] = frame, ag
+			n = n + 2
+		end
+	end
+	for i = 1, n, 2 do
+		local frame, ag = due[i], due[i + 1]
+		due[i], due[i + 1] = nil, nil
+		if running[frame] == ag then endMove(frame, ag) end
+	end
+end
+local sinceMove = 0
+local function moveIsOver(frame, ag)
+	ag.wuberLeft = (ag.wuberLeft or 0) - sinceMove
+	return ag.wuberLeft <= 0 or Try(frame, "IsVisible") == false or Try(ag, "IsPlaying") == false
+end
+local function watchMove(frame, ag, seconds)
+	ag.wuberLeft = seconds + 1 -- (a second late: the game lost it)
+	running[frame] = ag
+	if not watcher then
+		watcher = CreateFrame("Frame", nil, UIParent)
+		watcher:SetScript("OnUpdate", function(self, elapsed)
+			sinceMove = tonumber(elapsed) or 0
+			local ok, err = pcall(endMoves, moveIsOver)
+			if not ok then
+				running, due = {}, {}
+				W.Error("moves", err)
+			end
+			if next(running) == nil then self:Hide() end
+		end)
+	end
+	watcher:Show()
+end
+-- What a leaving move does at its end, whoever brings it there: the game, the watcher, A.Stop or a fight.
+local function endsWith(frame, ag, fin)
+	ag.wuberEnd = fin
+	ag:SetScript("OnFinished", function() moveOver(frame, ag) end)
+end
+
 -- One group per frame and kind, made once and reused (made again without its Scale animations when text came into the frame).
 local function group(frame, kind)
 	local g = groups(frame)
@@ -65,6 +133,7 @@ local function group(frame, kind)
 			local r = play(self, ...)
 			local ok, d = pcall(self.GetDuration, self)
 			d = ok and tonumber(d) or 0.5
+			watchMove(frame, self, d)
 			if W.After then
 				W.After(math.min(3, math.max(0.05, d + 0.05)), function()
 					if T.RefreshTextUnder then pcall(T.RefreshTextUnder, frame) end
@@ -127,22 +196,34 @@ local function scaleAnim(ag, order, duration, from, to, delay, smooth)
 	return a
 end
 
--- Stops every Wuber animation on the frame (leaves it where it is).
+-- Stops every Wuber animation on the frame, but the kind in except. (3.0.0) What was moving is at its end then: a frame
+-- that was coming is in its place, one that was leaving is gone and its caller is told.
 function A.Stop(frame, except)
 	if not frame or not frame.wuberAnims then return end
 	frame.wuberToken = (frame.wuberToken or 0) + 1
+	local moving = running[frame]
 	for kind, ag in pairs(frame.wuberAnims) do
-		if kind ~= except then Try(ag, "Stop") end
+		if kind ~= except then
+			Try(ag, "Stop")
+		elseif ag == moving then
+			moving = nil
+		end
 	end
+	if moving then moveOver(frame, moving) end
 end
 
--- Moving animations replace each other; looping ones (Pulse, Spin) are left alone.
+-- Moving animations replace each other (the one replaced is dropped, its end never comes); looping ones (Pulse, Spin) are
+-- left alone.
 local MOVES = { fadein = true, fadeout = true, move = true, out = true, pop = true, zoomin = true, zoomout = true }
 local function stopMoves(frame)
 	if not frame.wuberAnims then return end
 	frame.wuberToken = (frame.wuberToken or 0) + 1
+	running[frame] = nil
 	for kind, ag in pairs(frame.wuberAnims) do
-		if MOVES[kind] then Try(ag, "Stop") end
+		if MOVES[kind] then
+			ag.wuberEnd = nil
+			Try(ag, "Stop")
+		end
 	end
 end
 
@@ -203,8 +284,12 @@ end
 -- as stopMoves, but only what is running (a Stop is a step as well)
 local function stopRunning(frame)
 	frame.wuberToken = (frame.wuberToken or 0) + 1
+	running[frame] = nil
 	for kind, ag in pairs(frame.wuberAnims or {}) do
-		if MOVES[kind] and Try(ag, "IsPlaying") ~= false then Try(ag, "Stop") end
+		if MOVES[kind] then
+			ag.wuberEnd = nil
+			if Try(ag, "IsPlaying") ~= false then Try(ag, "Stop") end
+		end
 	end
 end
 
@@ -251,9 +336,7 @@ A.FadeOut = guarded("FadeOut", function(frame, duration, onDone, keepShown)
 	end
 	local ag = prepareFadeOut(frame)
 	ag.a:SetDuration(duration or 0.18)
-	local token = frame.wuberToken
-	ag:SetScript("OnFinished", function()
-		if frame.wuberToken ~= token then return end
+	endsWith(frame, ag, function()
 		if keepShown then frame:SetAlpha(0) else
 			frame:Hide()
 			frame:SetAlpha(1)
@@ -327,9 +410,7 @@ A.SlideOut = guarded("SlideOut", function(frame, toX, duration, onDone, toY)
 	ag.t:SetOffset(still and 0 or (toX or -40), still and 0 or (toY or 0))
 	ag.t:SetDuration(duration or 0.2)
 	ag.a:SetDuration(duration or 0.2)
-	local token = frame.wuberToken
-	ag:SetScript("OnFinished", function()
-		if frame.wuberToken ~= token then return end
+	endsWith(frame, ag, function()
 		frame:Hide()
 		frame:SetAlpha(1)
 		if onDone then W.Safe("animate done", onDone, frame) end
@@ -461,9 +542,7 @@ A.ZoomOut = guarded("ZoomOut", timed(function(frame, toX, toY, duration, to, onD
 	ag.t:SetDuration(duration)
 	if ag.s then ag.s:SetDuration(duration) end
 	ag.a:SetDuration(duration)
-	local token = frame.wuberToken
-	ag:SetScript("OnFinished", function()
-		if frame.wuberToken ~= token then return end
+	endsWith(frame, ag, function()
 		frame:Hide()
 		frame:SetAlpha(1)
 		if onDone then W.Safe("animate done", onDone, frame) end
@@ -576,8 +655,9 @@ function Spin:Start()
 	end
 	if self.driver then self.driver:Show() end
 end
-function Spin:Stop()
+function Spin:Stop() -- (3.0.0: upright, not at the angle it happened to have)
 	if self.driver then self.driver:Hide() end
+	if self.region then Try(self.region, "SetRotation", 0) end
 end
 
 function A.Spin(region, period, clockwise)
@@ -701,12 +781,17 @@ end
 -- Small per-frame tweens (for knobs and bars: no AnimationGroups needed)
 ---------------------------------------------------------------------------
 
+-- (3.0.0) A frame or picture that is not on screen (a plain table is never "hidden"): what moves it is brought to its end.
+local function outOfSight(obj)
+	return type(obj) == "table" and obj.IsVisible ~= nil and Try(obj, "IsVisible") == false
+end
+
 local tweens, tweener = {}, nil
 local function tweenStep(_, elapsed)
 	local k = math.min(1, (elapsed or 0) * 14)
 	local busy = false
 	for obj, tw in pairs(tweens) do
-		local v = tw.cur + (tw.target - tw.cur) * k
+		local v = outOfSight(obj) and tw.target or tw.cur + (tw.target - tw.cur) * k
 		if math.abs(v - tw.target) < 0.002 * math.max(1, math.abs(tw.target)) then v = tw.target end
 		tw.cur = v
 		local ok = pcall(tw.apply, obj, v)
@@ -715,7 +800,14 @@ local function tweenStep(_, elapsed)
 	if not busy and tweener then tweener:Hide() end
 end
 
--- T.Tween(obj, from, to, apply(obj, v)): eases v from -> to over a few frames.
+-- (3.0.0) a fight starts: every tween is where it was going
+local function endTweens()
+	local list = tweens
+	tweens = {}
+	for obj, tw in pairs(list) do pcall(tw.apply, obj, tw.target) end
+end
+
+-- T.Tween(obj, from, to, apply(obj, v)): eases v from -> to over a few frames. Hidden, or as a fight starts: v is to at once.
 function T.Tween(obj, from, to, apply)
 	if from == to then
 		pcall(apply, obj, to)
@@ -772,8 +864,9 @@ end
 
 -- T.Glide(obj, seconds, apply(obj, k), onDone, ease): a per-frame tween with a fixed length. k runs 0 -> 1 over
 -- the seconds (ease "OUT", the default, "IN", or "NONE"); apply is called every frame and once with exactly 1,
--- then onDone(obj) once. A new glide on the same obj replaces the old one (which is dropped, not finished).
--- T.GlideStop(obj, finish): drops it; finish = true calls apply(obj, 1) and onDone first.
+-- then onDone(obj) once. A new glide on the same obj replaces the old one (which is dropped, not finished). (3.0.0) When obj
+-- is a frame that is hidden meanwhile, and when a fight starts, the glide is at its end at once: apply(obj, 1), then onDone.
+-- T.GlideStop(obj, finish): stops it at its end, apply(obj, 1); finish = true calls onDone too.
 local glides, glider = {}, nil
 local function eased(k, ease)
 	if ease == "IN" then return k * k * k end
@@ -790,7 +883,7 @@ local function glideStep(_, elapsed)
 	local done
 	for obj, g in pairs(glides) do
 		g.t = g.t + (elapsed or 0)
-		if g.t >= g.d then
+		if g.t >= g.d or outOfSight(g.watch or obj) then
 			done = done or {}
 			done[#done + 1] = obj
 		elseif not pcall(g.apply, obj, eased(g.t / g.d, g.ease)) then
@@ -831,7 +924,17 @@ end
 function T.GlideStop(obj, finish)
 	local g = obj ~= nil and glides[obj]
 	if not g then return end
-	if finish then glideEnd(obj, g) else glides[obj] = nil end
+	if not finish then g.onDone = nil end
+	glideEnd(obj, g)
+end
+
+-- (3.0.0) a fight starts: every glide is at its end (a list first: an onDone may start another)
+local function endGlides()
+	local list = {}
+	for obj, g in pairs(glides) do list[obj] = g end
+	for obj, g in pairs(list) do
+		if glides[obj] == g then glideEnd(obj, g) end
+	end
 end
 
 -- Pages (with opts.single only one page is on screen: see below). A.Push(page, old, opts): page comes in from a full width to the right over T.MOTION.page while old
@@ -924,7 +1027,7 @@ local function pageFinish(m)
 	if m.done then return end
 	m.done = true
 	if PAGE.moves[m.clip] == m then PAGE.moves[m.clip] = nil end
-	T.GlideStop(m, false)
+	glides[m] = nil -- (dropped: everything is put in its place below)
 	pcall(function()
 		if m.cover then
 			m.cover:SetAlpha(0)
@@ -990,6 +1093,7 @@ local function pageMove(stays, leaves, opts, push)
 		stays:Show()
 		PAGE.moves[clip] = m
 		T.Glide(m, T.MOTION.reduced, function(_, k) stays:SetAlpha(k) end, pageFinish, "NONE")
+		if glides[m] then glides[m].watch = clip end -- (3.0.0) the window goes away: the page is in its place
 		return true
 	end
 	local width = tonumber(opts.width) or tonumber(Try(stays, "GetWidth")) or 0
@@ -1037,6 +1141,7 @@ local function pageMove(stays, leaves, opts, push)
 	step(m, 0)
 	stays:Show()
 	T.Glide(m, T.MOTION.page, step, pageFinish, "OUT")
+	if glides[m] then glides[m].watch = clip end
 	return true
 end
 
@@ -1063,3 +1168,14 @@ end, function(page, old, opts)
 	if old then pcall(old.Show, old) end
 	if type(opts) == "table" and opts.onDone then pcall(opts.onDone, old, page) end
 end)
+
+-- (3.0.0) A fight starts. The game says so just before it locks the secure buttons, and this file hears it before the screens
+-- do: everything that moves is brought to its end while a window that holds such a button may still be hidden or moved.
+if type(W.On) == "function" then
+	W.On("PLAYER_REGEN_DISABLED", function()
+		A.StopPage()
+		W.Safe("moves end", endMoves)
+		W.Safe("glides end", endGlides)
+		W.Safe("tweens end", endTweens)
+	end)
+end
