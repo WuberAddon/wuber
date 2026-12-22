@@ -2671,6 +2671,10 @@ end
 -- a page with a portal keeps its words 100 units and more away from that.
 local SPOTS = { { 29, 4 }, { 29, 21 }, { 104, 57 }, { 180, 57 }, { 29, 100 }, { 80, 160 }, { 180, 260 }, { 180, 360 }, { 29, 480 }, { 180, 620 } }
 
+local function quietWords() -- (the older pages' "muted" on glass)
+	local m, q = T.C.muted, T.C.quiet
+	m[1], m[2], m[3] = q[1], q[2], q[3]
+end
 local function paintGlass()
 	local C, look = T.C, T.LOOKS[lookNow] or T.LOOKS[T.DEFAULT_LOOK]
 	local light, sk = T.IsLight(), T.IsLiving() and T.Skins.Get(T.activeTheme) or nil
@@ -2752,7 +2756,7 @@ local function paintGlass()
 		local t = C[role]
 		t[1], t[2], t[3], t[4] = c[1], c[2], c[3], 1
 	end
-	if T.glassWindow then C.muted[1], C.muted[2], C.muted[3] = C.quiet[1], C.quiet[2], C.quiet[3] end
+	if T.glassWindow then quietWords() end
 
 	-- the window
 	put("win.top", top, topA) put("win.low", low, lowA)
@@ -2930,9 +2934,9 @@ function T.LookInfo(id)
 end
 -- everything drawn from the look, again. This paints the whole addon, as a new theme does: a slider asks when it rests (T.Slider
 -- does by itself), not at each step.
-local function relook()
+local function relook(same)
 	local was = T.glassK
-	T.ApplyTheme(T.activeTheme, true)
+	T.ApplyTheme(T.activeTheme, true, same)
 	if W.Fire then
 		W.Fire("SETTINGS", "look")
 		if T.glassK ~= was then W.Fire("SETTINGS", "glass") end -- (the older cards' Glass is the look's: T.GlassSetting)
@@ -3047,7 +3051,11 @@ end
 function T.GlassWindow(on)
 	if on ~= nil and (on and true or false) ~= (T.glassWindow or false) then
 		T.glassWindow = on and true or nil
-		relook()
+		-- (speed) theme and look are what they were at the login, so the colours are not worked out once more in the middle of the
+		-- first opening: only the quiet words get another one
+		local same = on and WORKED["text.shade"] ~= nil
+		if same then quietWords() end
+		relook(same)
 	end
 	return T.glassWindow == true
 end
@@ -3276,9 +3284,7 @@ function T.ThemeInfo(id)
 	return T.THEMES[T.ThemeId(id)]
 end
 
-function T.ApplyTheme(id, force)
-	id = T.ThemeId(id)
-	if id == T.activeTheme and not force then return id end
+local function takeColours(id)
 	local th = T.THEMES[id]
 	T.activeTheme = id
 	local src = th.c
@@ -3309,6 +3315,12 @@ function T.ApplyTheme(id, force)
 	T.C.helperGreen = T.C.helperGreen or hex("33E07A")
 	paintRamp()
 	paintGlass()
+end
+-- same: the colours in force are right as they are, everything is only painted again (T.GlassWindow)
+function T.ApplyTheme(id, force, same)
+	id = T.ThemeId(id)
+	if id == T.activeTheme and not force then return id end
+	if not same then takeColours(id) end
 	T.glassK = 1 - T.GlassPercent(id) / 100
 	for s in pairs(allSlices) do
 		if s.Repaint then pcall(s.Repaint, s)
