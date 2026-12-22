@@ -74,7 +74,6 @@ end)
 test("ui.rider.home: PinBounty refuses nonsense, hands place and price to the bounty wire, and says why a pin failed", function()
 	local w, c = world(nil, nil)
 	local W, UI = c.W, c.W.UI
-	local Kit = W.Mod("UI.Kit")
 	local got, pins = toasts(UI), {}
 	local result, why = true, nil
 	W.Bounty = bounty(nil)
@@ -90,7 +89,6 @@ test("ui.rider.home: PinBounty refuses nonsense, hands place and price to the bo
 	eq(pins[1][2], 7500, "the price in copper")
 	eq(got[1][1], "Bounty pinned: drivers see you want Gadgetzan", "the toast") -- Home.lua:320
 	eq(got[1][2], "watch", "its kind")
-	eq(Kit.ui.bountyPlace, "Gadgetzan", "Home remembers the pinned place")
 	result = false
 	for _, row in ipairs({ { "served", "Someone summons there now: book them" }, { "ride", "Not during a ride" },
 		{ "place", "Pick a town or city" }, { "nonsense", "Couldn't pin a bounty right now" } }) do
@@ -108,22 +106,17 @@ test("ui.rider.home: PinBounty refuses nonsense, hands place and price to the bo
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
-test("ui.rider.home: CancelBounty clears the remembered place, thanks only when the wire took it down", function()
+test("ui.rider.home: CancelBounty thanks only when the wire took it down", function()
 	local w, c = world(nil, nil)
 	local W, UI = c.W, c.W.UI
-	local Kit = W.Mod("UI.Kit")
 	local got = toasts(UI)
 	W.Bounty = bounty(nil, true, nil, true)
-	Kit.ui.bountyPlace = "Gadgetzan"
 	eq(UI.CancelBounty(), true, "taken down") -- Home.lua:329
 	eq(got[1][1], "Bounty taken down", "toast")
 	eq(got[1][2], "info", "kind")
-	eq(Kit.ui.bountyPlace, nil, "forgotten")
 	W.Bounty = bounty(nil, true, nil, false)
-	Kit.ui.bountyPlace = "Gadgetzan"
 	eq(UI.CancelBounty(), false, "the wire said no")
 	eq(#got, 1, "no second toast")
-	eq(Kit.ui.bountyPlace, nil, "the place is dropped either way")
 	W.Bounty.Cancel = nil
 	eq(UI.CancelBounty(), false, "no Cancel on the wire: false, no error")
 	T.clean(w)

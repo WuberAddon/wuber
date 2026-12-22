@@ -656,14 +656,14 @@ test("r8 c: moments - a raincheck offer card (Accept / No thanks); the bounty's 
 	r.W.UI.SelectTab("Trips")
 	w:advance(1)
 	ok(has(r, "Rainchecks (1)", true), "the Trips row: " .. texts(r))
-	-- bounty toast: Net.Bounty ends the bounty with BOUNTY("mine", nil, "served", driver); Moments
+	-- bounty toast: Net.Bounty ends the bounty with BOUNTY("mine", nil, "served", driver, place); Moments
 	-- only says so (WATCH_HIT never cancels it)
 	local cancelled, mineB = nil, { place = "Undercity", copper = 5000 }
-	r.W.Bounty = { Mine = function() return mineB end, Cancel = function() cancelled = true return true end }
+	r.W.Bounty.Mine, r.W.Bounty.Cancel = function() return mineB end, function() cancelled = true return true end
 	r.W.Fire("BOUNTY", "mine", mineB)
 	w:advance(0.5)
 	mineB = nil
-	r.W.Fire("BOUNTY", "mine", nil, "served", MIA)
+	r.W.Fire("BOUNTY", "mine", nil, "served", MIA, "Undercity")
 	w:advance(0.5)
 	ok(has(r, "Mia now summons to Undercity", true), "the toast: " .. texts(r))
 	r.W.Fire("WATCH_HIT", r.W.drivers["mia runner"], 1)

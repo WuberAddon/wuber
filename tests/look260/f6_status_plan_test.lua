@@ -1,5 +1,5 @@
 -- (2.6.0, text fit group 6) The driver's status strip (the word, the shard count, the fare, the take) is planned, then placed:
--- Build.lua's statusMeasures (widths from the words alone), planStatus (numbers in, the layout out) and placeStatus (sets what
+-- State.lua's statusMeasures (widths from the words alone), planStatus (numbers in, the layout out) and placeStatus (sets what
 -- the plan says). The plan is a ladder: row one gives way rung by rung to keep the fare whole beside the take, and the fare takes
 -- a row of its own under the strip exactly when no rung holds it. These tests hold the plan to its rules with typed widths
 -- (boundary widths, a hidden fare, a fight), then the real strip to the same rules in English and German.
@@ -156,7 +156,7 @@ local function strip(locale)
 	W.Driver.RefreshNow()
 	return w, c, W.Driver.ui.console, set, put
 end
--- the row under the strip, as Draw.lua's drawControls reads it
+-- the row under the strip, as Console.lua's drawControls reads it
 local function extra(v) return tonumber(v.stripExtra) or 0 end
 local function near(a, b) return type(a) == "number" and type(b) == "number" and math.abs(a - b) < 0.01 end
 -- where things stand: the console under the strip, the list under that, the big button's slot, the strip and the fare

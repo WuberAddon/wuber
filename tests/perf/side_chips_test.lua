@@ -1,5 +1,5 @@
 -- From the efficiency search (2.8.1): the driver console's side pane keeps a crew chip as it is when nothing about that
--- crew member changed (Wuber/UI/Driver/Console.lua, PaintSideChip and LaySideChips). What must not change: a chip painted
+-- crew member changed (Wuber/UI/Driver/Draw.lua, PaintSideChip and LaySideChips). What must not change: a chip painted
 -- through many states looks exactly like a fresh chip painted once (position, size, shown state, words, colours). What
 -- must change: a refresh of an unchanged crew of twenty makes far fewer widget and measure calls.
 -- Daylight UI is on (its fake is loaded as tests/bs/bs2_daylight_test.lua loads it).

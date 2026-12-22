@@ -385,8 +385,9 @@ end)
 -- W.GlowDriverRow reads it for the pay card's GLOW UP forecast; FX/Nameplates.lua GL.anyLit (two lines: is anybody lit, to run the
 -- sweep at all), GL.try and the sweep (a driver who just rose: the tier-up burst, and its glowRoseAt mark cleared). A told row may
 -- light the picture: shown only, never a toast, save, send, count, auto-pick, booking or payment change.)
--- (2.9.0, UI/Bird.lua the realm type question: W.DriversSorted only asks whether anybody is listed, to leave the question
+-- (2.9.0, UI/InFlight.lua the realm type question: W.DriversSorted only asks whether anybody is listed, to leave the question
 -- for later; a told row counts, as it only means no card: never a toast, save, send, count, auto-pick or booking.)
+-- (UI/Rider/Confirm.lua updateWhere: Ride home's "Where to?" was in Home.lua; it leaves told rows out)
 -- (2.9.2, Places right now: Net/DriverList.lua quickSignature + PlaceSummary and UI/Driver/Demand.lua W.DriverList read W.drivers
 -- for the calm read-only view only: never a toast, save, send, count, auto-pick or booking.)
 -- (2.9.5: PlaceSummary asks whether my OWN key is in the table, so my own beacon is not counted twice; no other row is used)
@@ -400,6 +401,8 @@ for line in (assert(R.readFile(T.dir .. "/net/driver-readers.txt")) .. "\n"):gma
 		if not why:find("%S+%s+%S+") then UNSAID[#UNSAID + 1] = rel end
 	end
 end
+
+-- (the cut for 3.0: the driver's own note rows, which take W.DriverList.CleanNote and no row of the table, went from Rows.lua to Pages.lua)
 
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()

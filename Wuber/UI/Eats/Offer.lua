@@ -23,7 +23,7 @@
 -- Internals: WORDS, st, data, call, num, eatingNow, bagsHave, hasMana, lowHealth, lowMana, conjured, recentConj, orderLive,
 --   buildCard, layout, place, show, watch, sitCheck, helloLook, buildMark, placeMark, markFits
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Mage, Eats.Order, UI.Eats.Card
--- Later: UI.Kit (UI.MayOpen, UI.OtherCardUp), UI.Bird (UI.PlaceCardTop, UI.LiftCardOverToasts, UI.CardCoveredByBig), UI.Minimap
+-- Later: UI.Kit (UI.MayOpen, UI.OtherCardUp, UI.PlaceCardTop, UI.LiftCardOverToasts, UI.CardCoveredByBig), UI.Minimap
 --   (WuberMinimapButton): looked up when used
 -- Events: listens UNIT_AURA, PLAYER_REGEN_ENABLED, BAG_UPDATE_DELAYED, Listen EATS, SETTINGS, MAYOPEN_CLOSED, PAGE; fires (none)
 -- Standalone: no

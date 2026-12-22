@@ -1,5 +1,5 @@
 -- E3b-12: determinism & isolation tests for the two full-suite transcript diffs:
--- 1) Wuber/UI/Rider/Home.lua LayoutCards cardPool order must not depend on Lua pairs() hash order.
+-- 1) Wuber/UI/Rider/ListBar.lua LayoutCards cardPool order must not depend on Lua pairs() hash order.
 -- 2) tests/hunt/lib.lua must not leak H.textMetrics on Hunt.init() and must apply/restore it on every Hunt.build().
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok

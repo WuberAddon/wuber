@@ -3,7 +3,8 @@
 --   ride views (UI.Drivers, UI.Driver, UI.Ride, UI.Prominence), flight-cost lines, UI.HabitLine,
 --   group/network checks.
 -- API: W.UI, UI.DEFAULT_SCALE, UI.PHONE, UI.LIST_PAD, UI.state, UI.Duration, UI.SummonWait, UI.Ordinal, UI.FillSaved,
---   UI.Prominence, UI.Drivers, UI.Driver, UI.Ride, UI.HabitLine, UI.MayOpen
+--   UI.Prominence, UI.Drivers, UI.Driver, UI.Ride, UI.HabitLine, UI.MayOpen, UI.PlaceCardTop, UI.LiftCardOverToasts, UI.CardCoveredByBig,
+--   UI.Gate, UI.Act, UI.Block, UI.BlockArg, UI.BlockPart, UI.BlockParts, UI.HomeView, UI.RiderPlaces, UI.Float
 --   MayOpen(what): the one "may I open now?" answer for everything that opens by itself. what: "bird", "inflight",
 --   "tip", "coach", "milestone" or "news". Returns true, or false and the first common rule that says no: "combat",
 --   "cinematic" (a cinematic or movie plays), "login" (the first 2 s after login), "other" (with the name of the
@@ -12,10 +13,14 @@
 --   PAD, PHONE_H, PHONE_W, REFRESH_GAP, REQUEST_TIMEOUT, RIDE_RANK, S, SEARCH_H, CHIP_ROW_H, CHIP_H, SHEET_HIDDEN, SHEET_TOP, STATUS_H, TOP_H, WIN_H,
 --   WIN_W, call, cancellable, clamp, driverView, duration, inCombat, inGroup, inGroupWith, macroSafe,
 --   money, myKey, now, onNetwork, ordinal, prominence, rideActive, rideView, safeScript, setShown, ui,
---   WIDE_W, inRaid, threeSlice (the Fold's 3-slice backgrounds: UI.Phone, UI.Settings.Panel), WinH, BodyH, PhoneH, SetWinH
+--   WIDE_W, inRaid, threeSlice (the Fold's 3-slice backgrounds: UI.Phone, UI.Settings.Panel), WinH, BodyH, PhoneH, SetWinH;
+--   the self-appearing cards: DOCK_TOP_Y, CARD_SHIFT, aboveStrata, strataRank, lowerStrata, rectOf, hits, bigPieces, coveredByBig,
+--   liftOverToasts, placeTop, inRaidOrInstance, summonWaiting, raidSummonActive, drivingNow
 -- Uses: (none: Core via W)
--- Later: UI.Bird (Card: is the Skip the bird card up, for UI.MayOpen)
--- Events: listens login (the moment UI.MayOpen counts from); fires MAYOPEN_CLOSED, RESIZE
+-- Later: UI.Bird (Card: is the Skip the bird card up, for UI.MayOpen), UI.Toasts (UI.ToastFrames, UI.ChatBox, UI.HudBoxes,
+--   UI.ClearOfHud), UI.Rider.Home (UI.RaidHere), Theme.Stack (T.Column, for UI.Float), UI.Secure (UI.Cover, UI.SlotButtons),
+--   UI.Driver.Mini (UI.DriveSlot)
+-- Events: listens login (the moment UI.MayOpen counts from), PAGE, WINDOW_DRAG (UI.Float); fires MAYOPEN_CLOSED, RESIZE
 -- Standalone: yes
 -- Test: tests/ui/kit_test.lua
 -- From: UI.lua 1-421 (Wuber 2.2.1)
@@ -515,6 +520,230 @@ local function inRaid()
 end
 
 ---------------------------------------------------------------------------
+-- UI.Act: a click on a screen becomes a named action (Mod.Acts) of the file that owns the screen
+---------------------------------------------------------------------------
+
+local function actAnswer(ran, ...)
+	if ran then return ... end
+	return false, "error"
+end
+
+-- UI.Act(mod, name, arg) -> ok, why: runs mod.Acts[name](arg) and hands its answer on: true, or false and a reason word.
+-- An act that breaks is reported and answers false, "error"; a name nobody made is reported and answers false, "unknown".
+-- Both reach the player (W.Error) and fail a test, but never break the click that asked.
+function UI.Act(mod, name, arg)
+	local acts = type(mod) == "table" and mod.Acts
+	local fn = type(acts) == "table" and acts[name]
+	if type(fn) ~= "function" then
+		W.Error("UI.Act", "there is no act called " .. tostring(name))
+		return false, "unknown"
+	end
+	return actAnswer(W.Safe("UI.Act " .. tostring(name), fn, arg))
+end
+
+---------------------------------------------------------------------------
+-- UI.Block: one file puts a block on another file's page without touching it
+---------------------------------------------------------------------------
+-- The file that draws it:   UI.Block("home", "eats", { Data = fn(arg, out) -> out or nil, Build = fn(parent) -> part,
+--                               Paint = fn(part, data, foot), Foot = fn(parent) -> part })
+-- The page, at each redraw: UI.BlockArg("home", { place =, text = })   what the page shows now, handed to every Data
+--                           column:Blocks("home", { "search", "eats", ... })   (T.Column asks UI.BlockParts), or
+--                           UI.BlockPart("home", "chip", parent)   for a block that stands beside something.
+-- Data gives nil: the block is hidden and takes no room. Foot (optional) is a part for the page's own pinned foot; only the
+-- first block in the page's order that shows and has one gets it, and only then does Paint get it as foot.
+-- Part and foot are on screen before Paint gets them, so it can lay a slot on its button; what Paint hides stays hidden till
+-- the next redraw, and a foot it hid (a button without an offer) leaves the page's foot to the next block.
+-- A block is built when it is first shown. An error in one hides that block alone, and is reported.
+do
+	-- blocks[page][id] = { def =, on = { [parent] = { part =, foot =, out =, bad =, listed = } } }; listed: shown by a list of ids
+	local blocks, args = {}, {}
+
+	local function name(page, id) return "UI.Block " .. tostring(page) .. "/" .. tostring(id) end
+
+	function UI.Block(page, id, block)
+		local why
+		if type(page) ~= "string" or type(id) ~= "string" then why = "a page and an id are needed"
+		elseif type(block) ~= "table" or type(block.Data) ~= "function" or type(block.Build) ~= "function" or type(block.Paint) ~= "function" then
+			why = "Data, Build and Paint are needed"
+		elseif block.Foot ~= nil and type(block.Foot) ~= "function" then why = "Foot must be a function"
+		elseif blocks[page] and blocks[page][id] then why = "it is there already" end
+		if why then
+			W.Error(name(page, id), why)
+			return false
+		end
+		blocks[page] = blocks[page] or {}
+		blocks[page][id] = { def = block, on = {} }
+		return true
+	end
+
+	function UI.BlockArg(page, arg) args[page] = arg end
+
+	local function off(b)
+		if not b then return end
+		if b.part then b.part:Hide() end
+		if b.foot then b.foot:Hide() end
+	end
+
+	-- calls a block's function; ok is false after an error, which is reported
+	local function run(page, id, fn, ...)
+		local ok, got = pcall(fn, ...)
+		if not ok then W.Error(name(page, id), got) end
+		return ok, got
+	end
+
+	-- makes a part once. One that can't be made is not tried again: each try would leave another frame behind.
+	local function make(page, id, b, field, fn, parent)
+		if b[field] then return b[field] end
+		local ok, part = run(page, id, fn, parent)
+		if ok and not (type(part) == "table" and type(part.Hide) == "function") then
+			ok = false
+			W.Error(name(page, id), "it made no part that can be shown and hidden")
+		end
+		if not ok then
+			b.bad = true
+			return nil
+		end
+		part:Hide()
+		b[field] = part
+		return part
+	end
+
+	-- one block, brought up to date -> its part and (when footParent is given and the block has one) its foot, or nil: not shown
+	local function bring(page, id, parent, footParent, listed)
+		local e = blocks[page] and blocks[page][id]
+		if not e then
+			W.Error(name(page, id), "nobody made this block")
+			return nil
+		end
+		local b, def = e.on[parent], e.def
+		if not b then
+			b = {}
+			e.on[parent] = b
+		end
+		b.listed = listed
+		local ok, data, part, foot
+		if not b.bad then ok, data = run(page, id, def.Data, args[page], b.out) end
+		if ok and type(data) == "table" then
+			b.out = data
+			part = make(page, id, b, "part", def.Build, parent)
+			if part and footParent and def.Foot then
+				foot = make(page, id, b, "foot", def.Foot, footParent)
+				if not foot then part = nil end
+			end
+			if part then
+				part:Show()
+				if b.foot then setShown(b.foot, foot ~= nil) end
+				if not run(page, id, def.Paint, part, data, foot) then part = nil end
+			end
+		end
+		if not part then
+			off(b)
+			return nil
+		end
+		return part, foot and foot:IsShown() and foot or nil
+	end
+
+	-- UI.BlockPart(page, id, parent) -> part or nil. The page gives it its place, and hides it when it stops asking for it: a list
+	-- of blocks in the same parent leaves it alone.
+	function UI.BlockPart(page, id, parent) return (bring(page, id, parent)) end
+
+	-- UI.BlockParts(page, ids, parent, footParent) -> parts, foot: what T.Column's Blocks asks at each redraw: the parts to show
+	-- now, in this order (one list for each parent, filled again by the next call), and the one foot to pin lowest (nil: none).
+	-- What was in the page's list for this parent and is no longer named is hidden. One list of ids for each parent.
+	local lists = {}
+	function UI.BlockParts(page, ids, parent, footParent)
+		local l = lists[parent]
+		if not l then
+			l = { parts = {}, named = {} }
+			lists[parent] = l
+		end
+		local parts, named = l.parts, l.named
+		for i = #parts, 1, -1 do parts[i] = nil end
+		for id in pairs(named) do named[id] = nil end
+		local foot
+		for _, id in ipairs(ids) do
+			if not named[id] then
+				named[id] = true
+				local part, own = bring(page, id, parent, not foot and footParent or nil, true)
+				parts[#parts + 1] = part
+				foot = foot or own
+			end
+		end
+		for id, e in pairs(blocks[page] or {}) do
+			local b = e.on[parent]
+			if b and b.listed and not named[id] then
+				b.listed = nil
+				off(b)
+			end
+		end
+		return parts, foot
+	end
+end
+
+---------------------------------------------------------------------------
+-- UI.HomeView: which half of Ride home shows
+---------------------------------------------------------------------------
+
+-- UI.HomeView() -> "where" ("Where to?") or "list" (the driver list). The list also shows by itself: in Advanced, during a
+-- search, with booking off, and in a raid whose summoner takes riders.
+-- UI.HomeView("list") opens the list; UI.HomeView("where") goes back to "Where to?" as a click on Back does: the search and its
+-- cursor go, the empty list's menu shuts, the scroll starts at the top. Both ask for a redraw and answer what shows now, which
+-- is still "list" where the list shows by itself.
+-- ui.homeList is the player's choice; other files read it, but only this writes it once every screen has moved.
+function UI.HomeView(view)
+	if view == "list" or view == "where" then
+		local list = view == "list"
+		local was = ui.homeList and true or false
+		ui.homeList = list
+		if not list and UI.SetSearch then UI.SetSearch("") end
+		if was ~= list and UI.Refresh then UI.Refresh(true) end
+	elseif view ~= nil then
+		W.Error("UI.HomeView", "there is no view called " .. tostring(view))
+	end
+	if ui.homeList or ui.filter or W.Advanced() then return "list" end
+	if not (type(W.Booking) == "table" and W.Booking.ON == true) then return "list" end
+	if UI.RaidHere and UI.RaidHere() then return "list" end
+	return "where"
+end
+
+---------------------------------------------------------------------------
+-- What the rider is looking at (for ring discovery): one answer, so the engine never reads a screen
+---------------------------------------------------------------------------
+
+local places = {}
+
+-- The "Where to?" view as it stands on the page (nil when it is not up). A page that drew its places but whose view or
+-- places can't be found any more (it was rebuilt or renamed) is said out loud: riders would otherwise just find fewer drivers.
+local function whereUp()
+	if ui.filter or ui.homeList or W.Advanced() then return false end
+	local home = type(ui.screens) == "table" and rawget(ui.screens, "home") or nil -- (rawget: asking never builds the page)
+	local view = type(home) == "table" and home.where or nil
+	local drawn = type(ui.whereTiles) == "table"
+	if type(view) ~= "table" or type(view.IsVisible) ~= "function" then
+		if drawn then W.Error("UI.RiderPlaces", "\"Where to?\" showed its places, but its view is not where this looks for it") end
+		return false
+	end
+	if W.Plain(view:IsVisible()) ~= true then return false end
+	if W.RINGS_ON and not drawn then W.Error("UI.RiderPlaces", "\"Where to?\" is up, but it never said which places it shows") end -- rings
+	return drawn
+end
+
+-- UI.RiderPlaces() -> { picked =, tiles = { { place =, served = } }, open = }: the places the rider is looking at now.
+-- picked: the place her driver list is narrowed to; nil when she looks at every place. A tile chosen on "Where to?" is NOT
+-- picked: all its tiles are looked at together. tiles: up to three places of "Where to?" (served: an open driver she heard
+-- herself goes there within her limit), open: how many such drivers it counted; both nil when "Where to?" is not up.
+-- Never nil and never an error; what is wrong is reported through W.Error. Read only: it is one table, filled again by the
+-- next call, and tiles is the page's own list.
+function UI.RiderPlaces()
+	local f = ui.filter
+	places.picked = type(f) == "table" and S(f.place) or nil
+	local up = whereUp()
+	places.tiles = up and ui.whereTiles or nil
+	places.open = up and (N(ui.whereOpen) or 0) or nil
+	return places
+end
+
+---------------------------------------------------------------------------
 -- The Fold: unfolded, the window is two panes of WIN_W side by side (the primary pane
 -- on the left keeps every folded page and every secure pill; the side pane opens to its right)
 ---------------------------------------------------------------------------
@@ -715,7 +944,7 @@ GATE.up = {
 	milestone = function() return frameUp(ui.pop) end,
 	news = function() return namedUp("WuberNewsCard") end,
 	weekly = function() return namedUp("WuberWeeklyCard") end, -- (2.6.0) the weekly recap card (UI.Weekly): waits for everything above it
-	wuberHour = function() return namedUp("WuberHourCard") end, -- (2.9.1) the 4:15 WUBER HOUR pop-up card (UI.Driver.State)
+	wuberHour = function() return namedUp("WuberHourCard") end, -- (2.9.1) the 4:15 WUBER HOUR pop-up card (UI.Driver.Decide)
 	helperNudge = function() return namedUp("WuberHelperNudgeCard") end,
 	getHelper = function() return namedUp("WuberGetHelperCard") end,
 	mageTip = function() return namedUp("WuberMageTipCard") end, -- (2.7.7) the Mage tip (UI.Bird): last in line, it waits for everything
@@ -831,6 +1060,50 @@ GATE.order[#GATE.order + 1] = "size"
 GATE.rank.size = 13
 GATE.up.size = function() return namedUp("WuberSizeCard") end
 
+-- UI.Gate(what, { rank =, up = fn, skip =, calm =, offer = }) -> true | false: a new name for UI.MayOpen, told by the file that
+-- draws the thing. rank: it waits for every name of its own or a smaller rank that is up (none given: last in line). up() -> is
+-- it on screen now; an error in it is reported and counts as no. skip: { combat =, login =, map =, npc =, other = }, the rules it
+-- does not ask. calm: it asks the quiet rules too. offer: "Only when I open it" keeps it away.
+-- A name that is already there keeps its place and its rules for good: only how to ask for it (up) can be told anew.
+do
+	local SKIPS = { combat = true, login = true, map = true, npc = true, other = true }
+	local function wrong(what, why)
+		W.Error("UI.Gate", ("%s: %s"):format(tostring(what), why))
+		return false
+	end
+	function UI.Gate(what, opts)
+		opts = type(opts) == "table" and opts or {}
+		local up, skip = opts.up, opts.skip
+		if type(what) ~= "string" or what == "" then return wrong(what, "a name is needed") end
+		if type(up) ~= "function" then return wrong(what, "up must be a function that says whether it is on screen") end
+		if skip ~= nil and type(skip) ~= "table" then return wrong(what, "skip must be a list of rules") end
+		for rule in pairs(skip or {}) do
+			if not SKIPS[rule] then return wrong(what, "no rule called " .. tostring(rule)) end
+		end
+		local function ask() return call(up) and true or false end
+		if GATE.rank[what] or GATE.skip[what] then
+			if not GATE.up[what] then return wrong(what, "it is there already, and nothing waits for it") end
+			if opts.rank ~= nil or skip ~= nil or opts.calm ~= nil or opts.offer ~= nil then
+				return wrong(what, "it is there already: its rank and rules stay as they are")
+			end
+			GATE.up[what] = ask
+			return true
+		end
+		local rank = opts.rank
+		if rank == nil then
+			rank = 0
+			for _, r in pairs(GATE.rank) do rank = math.max(rank, r) end
+			rank = rank + 1
+		elseif not N(rank) then
+			return wrong(what, "rank must be a number")
+		end
+		GATE.order[#GATE.order + 1] = what
+		GATE.rank[what], GATE.up[what], GATE.skip[what] = rank, ask, skip
+		GATE.calm[what], GATE.offers[what] = opts.calm == true or nil, opts.offer == true or nil
+		return true
+	end
+end
+
 -- (2.7.7) the one list of Wuber's cards that come by themselves, by their frame names (asking a module for its card could
 -- build it). UI.OtherCardUp(except) -> the name of one that is on screen (never the except one), or nil: the "no other
 -- Wuber card on screen" rule of the self-appearing cards in one place.
@@ -888,6 +1161,712 @@ for _, ev in ipairs({ "CINEMATIC_START" }) do
 end
 for _, ev in ipairs({ "CINEMATIC_STOP" }) do
 	W.On(ev, function() GATE.cinematicAt = nil end)
+end
+
+---------------------------------------------------------------------------
+-- Cards that appear by themselves outside the window (UI.Bird, UI.InFlight, UI.Eats.Offer): where they stand, and the four
+-- questions they ask before they come (in a raid or instance, a summon waiting, a raid summon, driving)
+---------------------------------------------------------------------------
+do
+	local DOCK_TOP_Y = -140 -- the top edge of a card at the top middle
+	local SHIFT = 24 -- how far a card slides, step by step, to get clear of the big button
+	local STRATA = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
+	local STRATA_UP = { BACKGROUND = "LOW", LOW = "MEDIUM", MEDIUM = "HIGH", HIGH = "DIALOG", DIALOG = "FULLSCREEN",
+		FULLSCREEN = "FULLSCREEN_DIALOG", FULLSCREEN_DIALOG = "TOOLTIP", TOOLTIP = "TOOLTIP" }
+	local function aboveStrata(strata) return STRATA_UP[strata] or "TOOLTIP" end
+
+	local function strataRank(strata)
+		for i, s in ipairs(STRATA) do
+			if s == strata then return i end
+		end
+		return 0
+	end
+
+	local function lowerStrata(strata)
+		for i, s in ipairs(STRATA) do
+			if s == strata then return STRATA[math.max(1, i - 1)] end
+		end
+		return "MEDIUM"
+	end
+
+	-- a frame's rectangle in UIParent units (l, r, t, b) or nil when it has none
+	local function rectOf(f)
+		if type(f) ~= "table" or type(f.GetLeft) ~= "function" then return nil end
+		local l, r, t, b = N(call(f.GetLeft, f)), N(call(f.GetRight, f)), N(call(f.GetTop, f)), N(call(f.GetBottom, f))
+		if not (l and r and t and b) then return nil end
+		local fs, us = N(call(f.GetEffectiveScale, f)) or 1, N(call(UIParent.GetEffectiveScale, UIParent)) or 1
+		local k = us > 0 and fs / us or 1
+		return { l = l * k, r = r * k, t = t * k, b = b * k }
+	end
+
+	local function hits(x, y)
+		return x.l < y.r and y.l < x.r and x.b < y.t and y.b < x.t
+	end
+
+	-- the big round button (the driver's WuberDriveButton) and its console, while they show: { frame, rect } for each.
+	-- Whatever the player dragged them onto, no part of the card may lie under them.
+	local BIG_PIECES = { "WuberDriveButton", "WuberDriveMini" }
+	local function bigPieces()
+		local out = {}
+		for _, name in ipairs(BIG_PIECES) do
+			local f = rawget(_G, name)
+			if type(f) == "table" and type(f.IsShown) == "function" and W.Plain(call(f.IsShown, f)) == true then
+				local r = rectOf(f)
+				if r then out[#out + 1] = { frame = f, rect = r } end
+			end
+		end
+		return out
+	end
+
+	-- true when the big button or its console lies over any part of the card
+	local function coveredByBig(c)
+		local cr = rectOf(c)
+		if not cr then return false end
+		for _, o in ipairs(bigPieces()) do
+			if hits(cr, o.rect) then return true end
+		end
+		return false
+	end
+
+	-- (cards clear) a Wuber toast (UI.Toast: FULLSCREEN_DIALOG, and it takes clicks) lying over the card, as one does just after
+	-- the driver goes online: the card is drawn above it, so its x and its buttons still take the click. Called where the card is
+	-- placed and from each card's once-a-second check (a toast that comes after the card). The card is not moved for a toast: a
+	-- toast is gone in seconds, the card's place is not.
+	local function liftOverToasts(c)
+		local list = type(UI.ToastFrames) == "function" and UI.ToastFrames() or nil
+		if type(list) ~= "table" then return end
+		local cr = rectOf(c)
+		if not cr then return end
+		for _, t in ipairs(list) do
+			local r = type(t) == "table" and type(t.IsShown) == "function" and W.Plain(call(t.IsShown, t)) == true and rectOf(t)
+			if r and hits(cr, r) then
+				local up = aboveStrata(S(call(t.GetFrameStrata, t)) or "FULLSCREEN_DIALOG")
+				local level = (N(call(t.GetFrameLevel, t)) or 1) + 20
+				local cs = S(call(c.GetFrameStrata, c)) or "HIGH"
+				if strataRank(up) > strataRank(cs) then
+					c:SetFrameStrata(up)
+					c:SetFrameLevel(level)
+				elseif up == cs and (N(call(c.GetFrameLevel, c)) or 0) < level then
+					c:SetFrameLevel(level)
+				end
+			end
+		end
+	end
+
+	-- where the dock card goes: top middle, else the nearest place on the screen clear of the big button and its console
+	-- (offsets from UIParent's TOP; nil when nothing is under the button or the screen's size is not known)
+	local function dockOffset(cw, ch)
+		local bigs = bigPieces()
+		local sw, sh = N(call(UIParent.GetWidth, UIParent)) or 0, N(call(UIParent.GetHeight, UIParent)) or 0
+		if #bigs == 0 or sw <= 0 or sh <= 0 then return nil end
+		local function free(x, y)
+			local b = { l = sw / 2 + x - cw / 2, r = sw / 2 + x + cw / 2, t = sh + y, b = sh + y - ch }
+			if b.l < 0 or b.r > sw or b.t > sh or b.b < 0 then return false end
+			for _, o in ipairs(bigs) do if hits(b, o.rect) then return false end end
+			return true
+		end
+		if free(0, DOCK_TOP_Y) then return nil end
+		local best, bestD
+		local maxX, minY = (sw - cw) / 2, ch - sh
+		local x = -maxX
+		while x <= maxX + 0.01 do
+			local y = DOCK_TOP_Y
+			while y >= minY - 0.01 do
+				local d = x * x + (y - DOCK_TOP_Y) * (y - DOCK_TOP_Y)
+				if (not bestD or d < bestD) and free(x, y) then best, bestD = { x, y }, d end
+				y = y - SHIFT
+			end
+			y = DOCK_TOP_Y + SHIFT
+			while y <= 0 do
+				local d = x * x + (y - DOCK_TOP_Y) * (y - DOCK_TOP_Y)
+				if (not bestD or d < bestD) and free(x, y) then best, bestD = { x, y }, d end
+				y = y + SHIFT
+			end
+			x = x + SHIFT
+		end
+		return best
+	end
+
+	-- a card of cw x ch at the top middle (the dock card, the Next stop card): clear of the big button and its console (dockOffset), drawn
+	-- above the window, the What's new card, the big pieces and a toast where it still lies under them
+	local function placeTop(c, cw, ch)
+		local off = dockOffset(cw, ch)
+		c:ClearAllPoints()
+		c:SetPoint("TOP", UIParent, "TOP", off and off[1] or 0, off and off[2] or DOCK_TOP_Y)
+		c:SetFrameStrata("HIGH")
+		local cr = rectOf(c)
+		if not cr then return end
+		local strata, level
+		for _, fr in ipairs({ UI.state and UI.state.win or false, _G["WuberNewsCard"] or false, bigPieces()[1] and bigPieces()[1].frame or false, bigPieces()[2] and bigPieces()[2].frame or false }) do
+			if type(fr) == "table" and type(fr.IsShown) == "function" and W.Plain(call(fr.IsShown, fr)) == true then
+				local r = rectOf(fr)
+				if r and hits(cr, r) then
+					local s = S(call(fr.GetFrameStrata, fr)) or "FULLSCREEN_DIALOG"
+					local up = aboveStrata(s)
+					if not strata or strataRank(up) > strataRank(strata) then strata = up end
+					level = math.max(level or 0, (N(call(fr.GetFrameLevel, fr)) or 1) + 20)
+				end
+			end
+		end
+		if strata then
+			c:SetFrameStrata(strata)
+			c:SetFrameLevel(level)
+		end
+		liftOverToasts(c)
+	end
+
+	-- (2.7.7) the same top-middle place for another module's self-appearing card (UI.Eats.Offer): clear of the big round button
+	-- and its console, drawn above the window and a toast; and its once-a-second checks
+	function UI.PlaceCardTop(c, cw, ch) placeTop(c, cw, ch) end
+	function UI.LiftCardOverToasts(c) liftOverToasts(c) end
+	function UI.CardCoveredByBig(c) return coveredByBig(c) end
+
+	local function inRaidOrInstance()
+		if W.InInstance() then return true end
+		local isi = rawget(_G, "IsInInstance")
+		if type(isi) == "function" then
+			local ok, inside, kind = pcall(isi)
+			if ok then
+				inside, kind = W.Plain(inside), W.Plain(kind)
+				if inside == true or kind == "party" or kind == "raid" or kind == "pvp" or kind == "arena" or kind == "scenario" then
+					return true
+				end
+			end
+		end
+		local fn = rawget(_G, "IsInRaid")
+		return type(fn) == "function" and W.Plain(call(fn)) == true
+	end
+
+	local function summonWaiting()
+		local SI = rawget(_G, "C_SummonInfo")
+		local fn = type(SI) == "table" and SI.GetSummonConfirmTimeLeft or rawget(_G, "GetSummonConfirmTimeLeft")
+		return (N(call(fn)) or 0) > 0
+	end
+
+	local function raidSummonActive()
+		if type(UI.RaidHere) == "function" and type(call(UI.RaidHere)) == "table" then return true end
+		local DR = W.Drive
+		return type(DR) == "table" and type(DR.RaidHere) == "function" and type(call(DR.RaidHere)) == "table"
+	end
+
+	local function drivingNow()
+		local b = type(W.DriverBeacon) == "function" and call(W.DriverBeacon) or nil
+		if type(b) == "table" and not b.only and b.state ~= "off" then return true end
+		local DR = W.Drive
+		if type(DR) ~= "table" then return false end
+		if DR.active == true or DR.open == true then return true end
+		if type(DR.IsOpen) == "function" and W.Plain(call(DR.IsOpen)) == true then return true end
+		if type(DR.Selling) == "function" and W.Plain(call(DR.Selling)) == true then return true end
+		if type(DR.RaidOn) == "function" and W.Plain(call(DR.RaidOn)) == true then return true end
+		if type(DR.State) == "function" then
+			local st = W.Plain(call(DR.State))
+			if st == "open" or st == "busy" or st == "paused" then return true end
+		end
+		return false
+	end
+
+	Mod.DOCK_TOP_Y, Mod.CARD_SHIFT = DOCK_TOP_Y, SHIFT
+	Mod.aboveStrata, Mod.strataRank, Mod.lowerStrata = aboveStrata, strataRank, lowerStrata
+	Mod.rectOf, Mod.hits, Mod.bigPieces = rectOf, hits, bigPieces
+	Mod.coveredByBig, Mod.liftOverToasts, Mod.placeTop = coveredByBig, liftOverToasts, placeTop
+	Mod.inRaidOrInstance, Mod.summonWaiting = inRaidOrInstance, summonWaiting
+	Mod.raidSummonActive, Mod.drivingNow = raidSummonActive, drivingNow
+end
+
+---------------------------------------------------------------------------
+-- UI.Float: a card outside the window (tips, news, the flight card, offers): one frame, one place finder, one way to close
+---------------------------------------------------------------------------
+-- UI.Float(frameName, opts) -> card, the frame of that name (made once, hidden). opts:
+--   what      its name for UI.MayOpen; none: only a click of the player opens it
+--   near      "window": beside Wuber's window and moving with it (at the top middle while it is shut); "top": the top middle of
+--             the screen; or a function that gives the frame to stand beside, never over (the flight map)
+--   at        fn(card) -> left, bottom: the place the player dragged it to (from UIParent's lower left corner, in its units);
+--             used as it is while the whole card is on the screen there
+--   width     320 when none is given
+--   title     its words; card:SetTitle(text) changes them
+--   never     an offer: the "Don't show again" link under everything; mod: the module whose Acts it runs (needed with it). The
+--             card closes after it, unless the act answers false
+--   closeTip  what the x does, for its tooltip
+--   onClose   fn(byPlayer), once each time it goes away: true for the x and the link
+-- card.column (a T.Column) takes the content. The card is as tall as that; a column that changes its height moves the card.
+-- card:Open(asked) -> true | false, why, who: asks UI.MayOpen first, but not for the player's own click (asked = true); why "room":
+--   there is no place beside its frame. card:Close(byPlayer) fades it out. card:Why() -> what holds it back now (nil: nothing).
+--   Never card:Show(): it is taken for Open(true), and reported.
+-- Its place: clear of every button that asks, spends or casts and of the big button, in a fight too; as far as there is room also
+-- of the small console, the window, toasts, the minimap, other cards, the chat and the bars. What it can't stand clear of it is
+-- drawn over, and UI.Cover is told: on from its opening until it is off the screen, the fade included. It looks again once a
+-- second and when the window moves. While the mouse is on it only its size may change. A fight or a cinematic doesn't close it:
+-- a card that must go then listens to MAYOPEN_CLOSED.
+do
+	local GAP_WINDOW, GAP_FRAME, GAP = 12, 8, 8
+	-- The card keeps clear of the button a page draws: that one stays where it is when the card covers it and the invisible one
+	-- goes away. UI.SlotButtons() (UI.Secure) names them all, in a fight too. Until it is there: .pill of the invisible buttons,
+	-- the drawn one each was last laid over, and by name the Request and Cancel buttons of the pages, because in a fight nothing
+	-- is laid over anything, and those two work in a fight.
+	local SLOTS = { "WuberRequestButton", "WuberCancelButton", "WuberGoButton", "WuberAdvertButton", "WuberEatsAdvertButton",
+		"WuberEatsTargetButton", "WuberHeardButton", "WuberScrollHopButton", "WuberScrollKickButton", "WuberShareButton" }
+	local DRAWN = { { "confirm", "request" }, { "finding", "cancel" }, { "found", "cancel" } }
+	-- how hard it tries to stand clear of a thing: a smaller number is given up later
+	local TIER = { slot = 1, big = 1, console = 2, window = 3, other = 4, bars = 5 }
+	local made, open = {}, {}
+	local dock -- the big button's place on the Drive page, as last told (under a cover UI.DriveSlot says nil)
+
+	-- where UIParent's own corner is, in its units (Mod.ScreenOrigin): every place here is counted from that corner
+	local function origin()
+		local ox, oy = Mod.ScreenOrigin()
+		local ue = N(call(UIParent.GetEffectiveScale, UIParent)) or 1
+		if ue <= 0 then ue = 1 end
+		return ox / ue, oy / ue
+	end
+
+	-- a frame's edges in UIParent units from its lower left corner, nil when it is not on the screen
+	local function edges(f)
+		if not visibleUp(f) then return nil end
+		local l, r, t, b = N(call(f.GetLeft, f)), N(call(f.GetRight, f)), N(call(f.GetTop, f)), N(call(f.GetBottom, f))
+		if not (l and r and t and b) then return nil end
+		local fs, us = N(call(f.GetEffectiveScale, f)) or 1, N(call(UIParent.GetEffectiveScale, UIParent)) or 1
+		local k = us > 0 and fs / us or 1
+		local ox, oy = origin()
+		return l * k - ox, r * k - ox, t * k - oy, b * k - oy
+	end
+
+	local function within(f, card)
+		for _ = 1, 20 do
+			if f == card then return true end
+			f = type(f) == "table" and type(f.GetParent) == "function" and f:GetParent() or nil
+			if not f then return false end
+		end
+		return false
+	end
+
+	-- what stands on the screen now: box[1..n] = { l, r, b, t, tier, gap, frame }, filled again at every look
+	local box, n = {}, 0
+	local function put(l, r, b, t, tier, gap, frame)
+		n = n + 1
+		local x = box[n]
+		if not x then
+			x = {}
+			box[n] = x
+		end
+		x[1], x[2], x[3], x[4], x[5], x[6], x[7] = l, r, b, t, tier, gap, frame
+	end
+	local function add(card, f, tier, gap)
+		if type(f) ~= "table" or within(f, card) then return end
+		local l, r, t, b = edges(f)
+		if l and r > l and t > b then put(l, r, b, t, tier, gap or GAP, f) end
+	end
+
+	-- the frame the card stands beside, or nil
+	local function beside(card)
+		local f
+		if card.near == "window" then f = visibleUp(ui.win) and (ui.phone or ui.win) or nil
+		elseif type(card.near) == "function" then f = call(card.near) end
+		return visibleUp(f) and f or nil
+	end
+
+	local function slots(card)
+		local all = type(UI.SlotButtons) == "function" and call(UI.SlotButtons) or nil
+		if type(all) == "table" then
+			for _, b in pairs(all) do add(card, b, TIER.slot) end
+			return
+		end
+		for _, name in ipairs(SLOTS) do
+			local b = rawget(_G, name)
+			if type(b) == "table" then add(card, b.pill, TIER.slot) end
+		end
+		if type(ui.armedPlace) == "table" then add(card, ui.armedPlace.button, TIER.slot) end
+		for _, d in ipairs(DRAWN) do
+			local page = type(ui.screens) == "table" and rawget(ui.screens, d[1]) or nil -- (rawget: asking never builds a page)
+			if type(page) == "table" then add(card, page[d[2]], TIER.slot) end
+		end
+	end
+
+	-- the things that move or come and go with a click: the first box is always the frame it stands beside (or an empty one)
+	local function movers(card)
+		n = 0
+		local f = beside(card)
+		local tier = card.near == "window" and TIER.window or 1
+		if f then add(card, f, tier) end
+		if n == 0 then put(0, 0, 0, 0, tier, 0, nil) end
+		slots(card)
+		dock = type(UI.DriveSlot) == "function" and call(UI.DriveSlot) or dock
+		add(card, dock, TIER.slot)
+		add(card, rawget(_G, "WuberDriveButton"), TIER.big)
+		add(card, rawget(_G, "WuberDriveMini"), TIER.console)
+		if card.near ~= "window" then add(card, ui.phone or ui.win, TIER.window) end
+	end
+	local function others(card)
+		for _, f in ipairs(type(UI.ToastFrames) == "function" and UI.ToastFrames() or {}) do add(card, f, TIER.other) end
+		for _, name in ipairs(UI.SELF_CARDS) do add(card, rawget(_G, name), TIER.other) end
+		for f in pairs(open) do add(card, f, TIER.other) end
+		add(card, rawget(_G, "MinimapCluster"), TIER.other)
+		local chat = type(UI.ChatBox) == "function" and UI.ChatBox() or nil
+		local ox, oy = origin()
+		local function bar(q, gap) put(q[1] - ox, q[2] - ox, q[3] - oy, q[4] - oy, TIER.bars, gap, nil) end
+		if chat then bar(chat, 14) end
+		for _, q in ipairs(type(UI.HudBoxes) == "function" and UI.HudBoxes() or {}) do bar(q, 10) end
+	end
+
+	-- is a w x h card at l, b clear of every box up to this tier (bars: of the chat and the bars too)
+	local function free(l, b, w, h, tier, bars, tight)
+		for i = 1, n do
+			local x = box[i]
+			if x[5] <= tier or (bars and x[5] == TIER.bars) then
+				local g = tight and 0 or x[6]
+				if l < x[2] + g - 0.01 and l + w > x[1] - g + 0.01 and b < x[4] + g - 0.01 and b + h > x[3] - g + 0.01 then return false end
+			end
+		end
+		return true
+	end
+
+	-- the places it likes, best first: spot[1..count] = { left, bottom }, only those that are whole on the screen
+	local spot = { {}, {}, {}, {}, {} }
+	local function spots(card, f, w, h, sw, sh)
+		local count = 0
+		local function like(l, b)
+			if l >= 0 and l + w <= sw + 0.01 and b >= 0 and b + h <= sh + 0.01 then
+				count = count + 1
+				spot[count][1], spot[count][2] = l, b
+			end
+		end
+		if f then
+			local x = box[1]
+			local g = card.near == "window" and GAP_WINDOW or GAP_FRAME
+			local high = math.max(0, math.min(x[4], sh) - h)
+			if card.near == "window" then
+				local low = math.max(x[3], 0)
+				like(x[2] + g, high) like(x[2] + g, low) like(x[1] - g - w, high) like(x[1] - g - w, low)
+			else
+				like(x[2] + g, high) like(x[1] - g - w, high) like(clamp(x[1], 0, math.max(0, sw - w)), x[3] - g - h)
+				return count
+			end
+		end
+		like((sw - w) / 2, math.max(0, math.min(sh - h, sh + Mod.DOCK_TOP_Y - h)))
+		return count
+	end
+
+	-- the best place there is: left, bottom, or nil (only for a card that must stand beside a frame)
+	local avoid = {}
+	local function find(card, f, w, h, sw, sh)
+		local count = spots(card, f, w, h, sw, sh)
+		local l0, b0 = spot[1][1], spot[1][2]
+		if count == 0 then l0, b0 = clamp(box[1][2] + GAP_FRAME, 0, math.max(0, sw - w)), clamp(box[1][4] - h, 0, math.max(0, sh - h)) end
+		for tier = TIER.other, 1, -1 do
+			for i = 1, count do
+				if free(spot[i][1], spot[i][2], w, h, tier, true) then return spot[i][1], spot[i][2] end
+			end
+			if type(UI.ClearOfHud) == "function" then
+				-- the nearest place clear of them, and of the chat and the bars as far as that goes
+				local k = 0
+				for i = 1, n do
+					if box[i][5] <= tier then
+						k = k + 1
+						avoid[k] = box[i]
+					end
+				end
+				for i = #avoid, k + 1, -1 do avoid[i] = nil end
+				local l, b = UI.ClearOfHud(l0, b0, w, h, avoid)
+				if l and b and l >= 0 and b >= 0 and l + w <= sw + 0.01 and b + h <= sh + 0.01 and free(l, b, w, h, tier) then return l, b end
+			end
+		end
+		if count > 0 then return l0, b0 end
+		return nil
+	end
+
+	-- drawn above whatever it still lies over (the strata above theirs: a click raises a window's level, not its strata)
+	local function raise(card, f, l, r, b, t)
+		local base = type(card.near) == "function" and f and Mod.lowerStrata(S(call(f.GetFrameStrata, f)) or "HIGH") or "HIGH"
+		local strata, level = base, nil
+		for i = 1, n do
+			local x = box[i]
+			local fr = x[7]
+			if fr and l < x[2] and r > x[1] and b < x[4] and t > x[3] then
+				local up = Mod.aboveStrata(S(call(fr.GetFrameStrata, fr)) or "FULLSCREEN_DIALOG")
+				if Mod.strataRank(up) > Mod.strataRank(strata) then strata = up end
+				level = math.max(level or 0, (N(call(fr.GetFrameLevel, fr)) or 1) + 20)
+			end
+		end
+		card:SetFrameStrata(strata)
+		if level then card:SetFrameLevel(math.min(level, 10000)) end
+		Mod.liftOverToasts(card)
+	end
+
+	-- the movers as they were when the card was last placed or found to be fine: card.seen = their edges in one list
+	local function remember(card)
+		local seen = card.seen
+		for i = 1, n do
+			for j = 1, 4 do seen[(i - 1) * 4 + j] = box[i][j] end
+		end
+		for i = #seen, n * 4 + 1, -1 do seen[i] = nil end
+	end
+	local function changed(card, from, to)
+		local seen = card.seen
+		for i = from, to do
+			for j = 1, 4 do
+				local was = seen[(i - 1) * 4 + j]
+				if not was or math.abs(was - box[i][j]) > 0.5 then return true end
+			end
+		end
+		return false
+	end
+
+	local function cover(card, on)
+		if type(UI.Cover) == "function" then W.Safe("UI.Float", UI.Cover, card, on) end
+	end
+
+	local function underMouse(card) return W.Plain(card:IsVisible()) == true and W.Plain(card:IsMouseOver()) == true end
+
+	-- puts the card where it belongs; false when there is no place beside its frame. With the mouse on it it stays where it is, for
+	-- a click must land; then card.due is set, and look() puts it where it belongs when the mouse has left.
+	local function place(card)
+		local sw, sh = N(call(UIParent.GetWidth, UIParent)) or 0, N(call(UIParent.GetHeight, UIParent)) or 0
+		local w, h = card.wide, card.tall
+		movers(card)
+		card.due = underMouse(card) or nil
+		if card.due then
+			others(card)
+			local l, r, t, b = edges(card)
+			if l then raise(card, box[1][7], l, r, b, t) end -- (it may have grown over something)
+			return true
+		end
+		remember(card)
+		if sw <= 0 or sh <= 0 then
+			card:ClearAllPoints()
+			card:SetPoint("TOP", UIParent, "TOP", 0, Mod.DOCK_TOP_Y)
+			return true
+		end
+		others(card)
+		local f = box[1][7]
+		local l, b
+		if card.at then
+			local ok, x, y = pcall(card.at, card)
+			x, y = ok and N(x) or nil, ok and N(y) or nil
+			if x and y and x >= 0 and y >= 0 and x + w <= sw and y + h <= sh then l, b, f = x, y, nil end
+		end
+		if not l then l, b = find(card, f, w, h, sw, sh) end
+		if not l then return false end
+		card:ClearAllPoints()
+		if f then
+			card:SetPoint("TOPLEFT", f, "TOPLEFT", l - box[1][1], b + h - box[1][4]) -- (it moves along when that frame is dragged)
+		else
+			card:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, b + h)
+		end
+		raise(card, f, l, l + w, b, b + h) -- (told: it is still hidden when it opens)
+		return true
+	end
+
+	-- once a second and when the window moved: still clear of everything that moves?
+	local function look(card)
+		if W.Plain(card:IsVisible()) ~= true then return end
+		movers(card)
+		if not card.due and n * 4 == #card.seen and not changed(card, 1, n) then return Mod.liftOverToasts(card) end
+		if underMouse(card) then return end -- (it looks again in a second)
+		local l, r, t, b = edges(card)
+		if l and not card.due and not changed(card, 1, 1) and free(l, b, r - l, t - b, TIER.window, false, true) then
+			remember(card)
+			return Mod.liftOverToasts(card)
+		end
+		if place(card) then cover(card, true) end
+	end
+	local function lookAll()
+		for card in pairs(open) do W.Safe("UI.Float", look, card) end
+	end
+	W.Listen("PAGE", lookAll)
+	W.Listen("WINDOW_DRAG", function(on) if not on then lookAll() end end)
+	local hooked
+	local function hookWindow()
+		if hooked or type(ui.win) ~= "table" or type(ui.win.HookScript) ~= "function" then return end
+		hooked = true
+		for _, script in ipairs({ "OnShow", "OnHide", "OnSizeChanged" }) do call(ui.win.HookScript, ui.win, script, lookAll) end
+	end
+
+	local function size(name, fallback) return type(T.Look) == "function" and N(T.Look(name)) or fallback end
+
+	-- the height by what is in it: title and x, the column (its own pad is the room round the content), the link
+	local function layout(card)
+		if card.laying then return end
+		card.laying = true
+		local pad = size("pad.card", 14)
+		local y = pad
+		local th = card.title.words and N(card.title:SetPara(card.title.words)) or 0
+		pcall(card.title.SetShown, card.title, card.title.words ~= nil)
+		card.title:ClearAllPoints()
+		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", pad, -y)
+		y = y + math.max(th, card.x:GetHeight() - 4)
+		card.hold:ClearAllPoints()
+		card.hold:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -y)
+		card.hold:SetWidth(card.wide)
+		local ok, shown = W.Safe("UI.Float " .. tostring(card.name), card.column.Layout, card.column, card.wide)
+		shown = ok and N(shown) or 0
+		card.hold:SetHeight(math.max(1, shown))
+		y = y + shown
+		if card.link then
+			if type(card.link.Fit) == "function" then card.link:Fit(card.wide - 2 * pad) end
+			card.link:ClearAllPoints()
+			card.link:SetPoint("TOP", card, "TOP", 0, -y)
+			y = y + card.link:GetHeight() + pad
+		elseif shown == 0 then
+			y = y + pad
+		end
+		card.tall = math.ceil(y)
+		card:SetSize(card.wide, card.tall)
+		card.card:SetSize(card.wide, card.tall)
+		card.laying = nil
+	end
+
+	local Card = {}
+
+	function Card.SetTitle(self, text)
+		self.title.words = S(text)
+		layout(self)
+		if self.open and place(self) then cover(self, true) end
+	end
+
+	-- closed, however that came: the last word to its owner, once. UI.Cover hears it when the card is off the screen (OnHide):
+	-- while it fades it still lies over what it covers, and the second click of a double click on its x must not go through it.
+	local function gone(self, byPlayer)
+		if not self.open then return false end
+		self.open, self.token, open[self] = nil, nil, nil
+		if self.onClose then W.Safe("UI.Float " .. self.name, self.onClose, byPlayer == true) end
+		return true
+	end
+
+	function Card.Open(self, asked)
+		if not asked and not self.open then
+			local ok, why, who = true, nil, nil
+			if self.what then ok, why, who = UI.MayOpen(self.what) end
+			if not ok then return false, why, who end
+		end
+		hookWindow()
+		layout(self)
+		self.noRoom = not place(self) or nil
+		if self.noRoom then
+			if gone(self) then self:Hide() end
+			return false, "room"
+		end
+		if self.open then
+			cover(self, true)
+			return true
+		end
+		self.open, open[self], self.leaving = true, true, nil
+		A.FadeIn(self, 0.2)
+		cover(self, true)
+		local token = {}
+		self.token = token
+		local function again()
+			if self.token ~= token then return end
+			W.Safe("UI.Float", look, self)
+			W.After(1, again)
+		end
+		W.After(1, again)
+		return true
+	end
+
+	-- the card is off the screen, however that came
+	local function away(self)
+		self.leaving = nil
+		gone(self)
+		if not self.open then cover(self, false) end
+	end
+
+	-- the whole interface was hidden while the card faded: the fade ends out of sight, and no OnHide of its own follows
+	local function faded(self) if self.leaving then away(self) end end
+
+	function Card.Close(self, byPlayer)
+		if not gone(self, byPlayer) then return false end
+		if self.open then return true end -- (its owner opened it again on the spot)
+		self.leaving = true
+		A.FadeOut(self, 0.2, faded)
+		return true
+	end
+
+	function Card.Why(self)
+		if self.open then return nil end
+		if self.what then
+			local ok, why, who = UI.MayOpen(self.what)
+			if not ok then return why, who end
+		end
+		return self.noRoom and "room" or nil
+	end
+
+	-- the "Don't show again" link: the offer as it was given, but its act also closes the card
+	local function link(card, offer, mod)
+		local act = offer.act
+		if type(mod) ~= "table" or type(mod.Acts) ~= "table" or type(mod.Acts[act]) ~= "function" then
+			W.Error("UI.Float", card.name .. ": never needs mod, whose Acts has " .. tostring(act))
+		end
+		local acts = { Acts = { never = function(arg)
+			local ok, why = UI.Act(mod, act, arg)
+			if ok ~= false then card:Close(true) end
+			return ok, why
+		end } }
+		local own = {}
+		for k, v in pairs(offer) do own[k] = v end
+		own.act = "never"
+		local b = T.Pill(card.card, own.label, "ghost", card.wide - 2 * size("pad.card", 14), size("pill.h", 24))
+		if type(b.Offer) == "function" then
+			b:Offer(own, acts)
+		else -- (until the shared buttons take offers: no small line, and no second question)
+			if own.sure or own.foot then W.Error("UI.Float", card.name .. ": never can't show sure or foot yet") end
+			T.Tip(b, own.label, own.off or own.tip)
+			safeScript(b, "OnClick", function()
+				if own.off then return UI.Toast(own.off) end
+				UI.Act(acts, "never", own.arg)
+			end)
+		end
+		return b
+	end
+
+	function UI.Float(frameName, opts)
+		if made[frameName] then
+			if opts then W.Error("UI.Float", tostring(frameName) .. " is there already") end
+			return made[frameName]
+		end
+		opts = opts or {}
+		if opts.near ~= "window" and opts.near ~= "top" and type(opts.near) ~= "function" then
+			W.Error("UI.Float", tostring(frameName) .. ": near must be window, top or a function")
+		end
+		local c = CreateFrame("Frame", frameName, UIParent)
+		made[frameName] = c
+		c.name, c.what, c.near, c.at, c.onClose, c.wide, c.seen = frameName, opts.what, opts.near, opts.at, opts.onClose, N(opts.width) or 320, {}
+		c.tall = 100
+		c:SetSize(c.wide, c.tall)
+		c:SetClampedToScreen(true)
+		c:EnableMouse(true)
+		c.card = T.Card(c, c.wide, c.tall, { kind = "float", colour = "card", border = "accent", solid = true })
+		c.card:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+		local pad = size("pad.card", 14)
+		c.x = T.RoundButton(c.card, "close", 24, "card")
+		c.x:SetPoint("TOPRIGHT", c, "TOPRIGHT", -8, -8)
+		safeScript(c.x, "OnClick", function() c:Close(true) end)
+		T.Tip(c.x, W.L["Close"], opts.closeTip)
+		c.title = T.Para(c.card, "body", "white", c.wide - pad * 2 - 28, "bold")
+		c.title.words = S(opts.title)
+		c.hold = CreateFrame("Frame", nil, c.card)
+		c.hold:SetSize(c.wide, 1)
+		local sh = N(call(UIParent.GetHeight, UIParent)) or 0
+		c.column = T.Column(c.hold, { width = c.wide, pad = "pad.card", scroll = true, foot = true, maxHeight = math.floor((sh > 0 and sh or 768) * 0.7) })
+		c.column.onHeight = function()
+			if c.laying then return end
+			layout(c)
+			if c.open and place(c) then cover(c, true) end
+		end
+		if opts.never then c.link = link(c, opts.never, opts.mod) end
+		for name, fn in pairs(Card) do c[name] = fn end
+		c:Hide()
+		-- off the screen: faded out, or hidden by anybody else (the old names, a test), which closes it all the same
+		safeScript(c, "OnHide", function(self)
+			if W.Plain(self:IsShown()) == true then return end -- (the whole interface is hidden, not the card)
+			away(self)
+		end)
+		safeScript(c, "OnShow", function(self)
+			if self.open then return end -- (Open does it, or the whole interface is back)
+			if self.leaving then return self:Hide() end -- (it was on its way out when the interface was hidden)
+			W.Error("UI.Float", self.name .. " was shown with Show: it opens with card:Open()")
+			if not self:Open(true) then self:Hide() end
+		end)
+		return c
+	end
 end
 
 Mod.RIDE_RANK = RIDE_RANK

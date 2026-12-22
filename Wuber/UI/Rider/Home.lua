@@ -1,6 +1,6 @@
 -- Module: UI.Rider.Home
--- Purpose: Home screen: watch bell, "your usual", raid card, empty state, place chips, buildHome,
---   UI.LayoutCards, per-frame home animation.
+-- Purpose: Home screen: "your usual", raid card, empty state, buildHome,
+--   per-frame home animation.
 -- (Design 2, items 9 and 10) The drivers are ROWS of one card (s.rows, a T.RowGroup; ui.cards[key] is the driver's
 -- row); the OpenMap line is that card's last row (s.mapHint, with its x). "Your usual" is one flat card without a
 -- button, with a 1 px accent edge (u.edge) and a pin before its caption (u.pin). (2.6.0 look) The list's cards are flat
@@ -8,22 +8,24 @@
 -- <price>" while "Your usual" shows (the list's clip then ends above it); s.empty.ping "Ping drivers" on the empty
 -- screen; s.empty.bounty.pin "Pin <price>" while a bounty is being set. Drivers listed and no usual: none. Your
 -- bounty is a plain row (s.bountyChip: coin, "Your bounty: 50s for Gadgetzan", the minutes left, "Take down" as a link).
--- API: UI.IsWatching, UI.ToggleWatch, UI.RaidHere, UI.BuildRaidCard, UI.FillPlaceChips, UI.LayoutCards,
---   UI.BountyMine, UI.BountyPlace, UI.PinBounty, UI.CancelBounty, UI.BOUNTY_PICKS, UI.BOUNTY_NOTE
--- Internals: buildHome, homeFrame, buildBounty, buildBountyChip, fillBounty, foldLayout, buildOwnChip, ownBeacon, atHere,
+-- API: UI.RaidHere, UI.BuildRaidCard
+-- Internals: buildHome, homeFrame, foldLayout, buildOwnChip, ownBeacon, atHere,
 --   bountyMiss; Mod.WhyUsual, Mod.WhyBounty (/wuber why: why "Your usual" or a bounty offer is not on Home)
 -- (2.3.2) Open as a driver: Home says "You're open as a driver" with what riders see (place, price, state; a tap
 -- goes to the Drive tab) - the empty state's pill, or a chip above the list when others are listed too; you are
 -- never a bookable card. The empty line's usual hours need 5 sightings on 3 days (local time); else the last
 -- driver seen. No bounty or "usual" offer for the city you stand in.
 -- Uses: UI.Kit, UI.Rider.HomeMap, UI.Rider.Cards, UI.Rider.ListBar
--- (UI.Rider.ListBar draws the Sort and Open now chips under the place chips and the hidden-driver count and the recent
--- places under the list; Home applies Open now and the chosen order and places those pieces.)
--- Later: UI.Rider.HeardRows (UI.HeardBlock.Layout, Tick: the "Heard in chat" block under the drivers), UI.Fold (Register: the unfolded "ride" page), UI.Rider.WorldMap (Build, Show: its Here/World
+-- (UI.Rider.ListBar owns the list: the place chips (UI.FillPlaceChips), the drivers' rows (UI.LayoutCards), the Sort and Open now
+-- chips under the place chips and the hidden-driver count and the recent places under the list; Home applies Open now and the
+-- chosen order and places those pieces.)
+-- Later: UI.Rider.Booking (isWatching, toggleWatch, bellTip: the bell), UI.Rider.Confirm (today's bounty: buildBounty, buildBountyChip, minutesLeft,
+--   UI.BountyMine, UI.BountyPlace; Where to?: buildWhere, updateWhere, whereText, pickWhereTiles; Acts.raidAsk),
+--   UI.Rider.HeardRows (UI.HeardBlock.Layout, Tick: the "Heard in chat" block under the drivers), UI.Fold (Register: the unfolded "ride" page), UI.Rider.WorldMap (Build, Show: its Here/World
 --   control and the world view in the side pane), UI.Share (Register, State: Tell a Warlock share pill), UI.Window (syncTabs)
 -- Unfolded: the drivers' sheet fills the left pane from y 16; Home's map moves
 -- into the side pane (HomeMap's Dock: 360 x 512 under the Here/World control, the rider centred).
--- Events: listens Listen SETTINGS; fires SETTINGS
+-- Events: listens login, Listen SETTINGS, Listen GROUPFINDER; fires (none)
 -- Standalone: no
 -- Test: tests/ui/rider/home_test.lua
 -- From: UI.lua 1859-2470 (Wuber 2.2.1)
@@ -34,6 +36,8 @@ local KitMod = W.Mod("UI.Kit")
 local HomeMapMod = W.Mod("UI.Rider.HomeMap")
 local CardsMod = W.Mod("UI.Rider.Cards")
 local ListBarMod = W.Mod("UI.Rider.ListBar")
+local BookingMod = W.Mod("UI.Rider.Booking") -- (loaded later)
+local ConfirmMod = W.Mod("UI.Rider.Confirm") -- (loaded later)
 local CARD_GAP = KitMod.CARD_GAP
 local CARD_H = KitMod.CARD_H
 local INNER = KitMod.INNER
@@ -46,7 +50,6 @@ local EMPTY_GAP = 8 + 4 - (tonumber(W.UI and W.UI.LIST_PAD) or 14)
 local S = KitMod.S
 local SHEET_TOP = KitMod.SHEET_TOP
 local SHEET_HIDDEN = KitMod.SHEET_HIDDEN or SHEET_TOP -- (2.8.1) the sheet's top while the map is hidden
-local CHIP_ROW_H, CHIP_H = KitMod.CHIP_ROW_H or 30, KitMod.CHIP_H or 30
 -- (2.8.1) the "Drivers online" heading sits at KitMod.LIST_TOP - 14 (100, was 114); the list's clip starts 14 under it
 local WIN_W = KitMod.WIN_W
 local call = KitMod.call
@@ -56,16 +59,13 @@ local myKey = KitMod.myKey
 local now = KitMod.now
 local onNetwork = KitMod.onNetwork
 local ordinal = KitMod.ordinal
-local prominence = KitMod.prominence
 local safeScript = KitMod.safeScript
 local setShown = KitMod.setShown
 local ui = KitMod.ui
 local buildMapPanel = HomeMapMod.buildMapPanel
 local updateMap = HomeMapMod.updateMap
 local applySearch = CardsMod.applySearch
-local buildCard = CardsMod.buildCard
 local buildSearch = CardsMod.buildSearch
-local fillCard = CardsMod.fillCard
 local matches = CardsMod.matches
 local updatedText = CardsMod.updatedText
 local T = W.Theme
@@ -78,50 +78,10 @@ local UI = W.UI
 local JOIN_GRACE = 15
 local loginAt = nil
 W.OnLogin(function() loginAt = now() end)
--- "Tell me when a driver to X comes online" (W.ToggleWatch from Net; W.db.watch by place key).
-local function watchKey(place)
-	local fn = W.WatchKey or W.PlaceKey
-	if type(fn) == "function" then
-		local k = call(fn, place)
-		if type(k) == "string" and k ~= "" then return k end
-	end
-	return place and place:lower() or nil
-end
-
-local function isWatching(place)
-	if not place then return false end
-	if type(W.IsWatched) == "function" then return call(W.IsWatched, place) == true end
-	local w = W.db and W.db.watch
-	if type(w) ~= "table" then return false end
-	return w[watchKey(place)] ~= nil or w[place] ~= nil
-end
-UI.IsWatching = isWatching
-
-local function toggleWatch(place)
-	if not place then return end
-	local on
-	if type(W.ToggleWatch) == "function" then
-		on = call(W.ToggleWatch, place)
-		if type(on) ~= "boolean" then on = isWatching(place) end
-	elseif W.db then
-		if type(W.db.watch) ~= "table" then W.db.watch = {} end
-		local k = watchKey(place)
-		on = not W.db.watch[k]
-		W.db.watch[k] = on or nil
-		W.Fire("SETTINGS", "watch")
-	end
-	UI.Toast(on and W.Lf("We'll tell you when a driver to %s comes online", W.PlaceLabel(place)) or W.Lf("No more alerts for %s", W.PlaceLabel(place)), on and "watch" or "info", nil, true) -- the answer to the rider's own click: never held behind a card
-	UI.Refresh(true)
-	return on
-end
-UI.ToggleWatch = toggleWatch
-
-local function bellTip(self)
-	local place = (type(self) == "table" and self.place) or (ui.filter and ui.filter.place)
-	if not place then return W.L["Search for a place first."] end
-	if isWatching(place) then return W.Lf("You'll get a note when a driver to %s comes online. Click to stop.", W.PlaceLabel(place)) end
-	return W.Lf("Get a note the moment a driver to %s comes online.", W.PlaceLabel(place))
-end
+-- the bell (watch a place) is UI.Rider.Booking's, loaded after this file: asked by name when it is needed
+local function isWatching(place) return BookingMod.isWatching(place) end
+local function toggleWatch(place) return BookingMod.toggleWatch(place) end
+local function bellTip(self) return BookingMod.bellTip(self) end
 
 -- (2.3.2, B6) whether the rider already stands in this place (no bounty or "usual" offer for it)
 local function atHere(place)
@@ -218,19 +178,7 @@ function UI.RaidHere()
 	return info
 end
 
-local function raidAction()
-	local DRr = W.Drive
-	local info = UI.RaidHere()
-	if not info then return end
-	if info.queued then
-		call(DRr.RaidCancel)
-		UI.Toast(W.L["You're off the summon list"], "info")
-	else
-		local ok, why = call(DRr.RaidAsk)
-		if ok == false then UI.Toast(S(why) or W.L["Couldn't ask right now"], "warn") else UI.Toast(W.Lf("Asked %s's Warlocks for a summon", W.ShowName(info.runner, "driver")), "found") end
-	end
-	UI.Refresh(true)
-end
+local function raidAction() return ConfirmMod.Acts.raidAsk() end -- (asks for a summon: UI.Rider.Confirm's, by name)
 
 function UI.BuildRaidCard(content)
 	local u = CreateFrame("Frame", nil, content)
@@ -281,198 +229,14 @@ function UI.BuildRaidCard(content)
 	return u
 end
 
----------------------------------------------------------------------------
--- Want-to-go bounties (SPEC7 5.3, rider side): when nobody summons to a searched place, pin a
--- bounty (a wish, never a payment) so drivers see it; a chip on Home while it lasts. The wire
--- and the rules (one active, 30 min, ends when you book or a driver starts serving it) are
--- W.Bounty's (Net.Bounty); Home only asks and shows.
----------------------------------------------------------------------------
-
-UI.BOUNTY_PICKS = { 5000, 7500, 10000 }
-W.LWords(function() UI.BOUNTY_NOTE = W.L["A bounty is a wish, not a payment. You still pay the driver's fare."] end)
-local BOUNTY_TTL = 30 * 60
-
--- the rider's active bounty: { place, copper, at, sends } or nil
-function UI.BountyMine()
-	local B = W.Bounty
-	if type(B) ~= "table" or type(B.Mine) ~= "function" then return nil end
-	local b = call(B.Mine)
-	if type(b) ~= "table" or not S(b.place) then return nil end
-	return b
-end
-
--- A searched place a bounty can be pinned for: a known place (not a zone) no open driver serves.
-function UI.BountyPlace(place, all)
-	place = S(place)
-	if not place then return nil end
-	local B = W.Bounty
-	if type(B) == "table" and type(B.Place) == "function" then
-		place = S(call(B.Place, place))
-		if not place then return nil end
-	end
-	if type(W.ExactPlace) ~= "function" then return nil end
-	local p = call(W.ExactPlace, place)
-	if type(p) ~= "table" or p.kind == "zone" or not S(p.name) then return nil end
-	for _, d in ipairs(all or UI.Drivers()) do
-		if d.state == "open" then
-			local same = type(W.SamePlace) == "function" and call(W.SamePlace, d.dest, p.name)
-			if same == true or d.dest:lower() == p.name:lower() then return nil end
-		end
-	end
-	return p.name
-end
-
-function UI.PinBounty(place, copper)
-	local B = W.Bounty
-	copper = N(copper)
-	if not (place and copper and copper > 0) or type(B) ~= "table" or type(B.Pin) ~= "function" then return false end
-	-- (Net.Bounty also watches the place: the "now summons" toast tells you when someone serves it)
-	local ok, why = call(B.Pin, place, copper)
-	if ok then
-		ui.bountyPlace = place
-		UI.Toast(W.Lf("Bounty pinned: drivers see you want %s", W.PlaceLabel(place)), "watch", nil, true) -- (the answer to the click: never held back)
-	else
-		local WHY = { served = W.L["Someone summons there now: book them"], ride = W.L["Not during a ride"], place = W.L["Pick a town or city"] }
-		UI.Toast(WHY[S(why) or ""] or W.L["Couldn't pin a bounty right now"], "warn")
-	end
-	UI.Refresh(true)
-	return ok and true or false
-end
-
-function UI.CancelBounty()
-	local B = W.Bounty
-	local ok = type(B) == "table" and type(B.Cancel) == "function" and call(B.Cancel)
-	ui.bountyPlace = nil
-	if ok then UI.Toast(W.L["Bounty taken down"], "info") end
-	UI.Refresh(true)
-	return ok and true or false
-end
-
-local function minutesLeft(b)
-	local t = type(time) == "function" and time() or 0
-	local left = N(b.left) or ((N(b.at) or t) + BOUNTY_TTL - t)
-	return math.max(1, math.ceil(left / 60))
-end
-
--- the quick picks and Pin, inside the empty state
-local function buildBounty(e)
-	local bb = CreateFrame("Frame", nil, e)
-	bb:SetSize(INNER, 120)
-	bb:SetPoint("TOPLEFT", e, "TOPLEFT", PAD, -74)
-	bb.picks = {}
-	local labels = { "50s", "75s", "1g", "Custom" }
-	-- (#268) each pick as wide as its words as the game draws them (about 6% over the font table) plus the pill's two ends, the
-	-- spare shared evenly: "Custom" is cut in four equal parts at the maintainer's size
-	local need, sum = {}, 0
-	for i, label in ipairs(labels) do
-		need[i] = math.ceil((tonumber(T.MeasureText(label == "Custom" and W.L["Custom"] or label, "sub", "medium")) or 40) * 1.07) + 30 + 2
-		sum = sum + need[i]
-	end
-	local spare = (INNER - 3 * 8 - sum) / #labels
-	local px = 0
-	for i, label in ipairs(labels) do
-		local PW = spare >= 0 and need[i] + spare or need[i] * (INNER - 3 * 8) / sum
-		local b = T.Pill(bb, label == "Custom" and W.L["Custom"] or label, "dark", PW, 30) -- "Custom" is also the identity compared below
-		b:SetPoint("TOPLEFT", bb, "TOPLEFT", px, 0)
-		px = px + PW + 8
-		b.copper = UI.BOUNTY_PICKS[i]
-		safeScript(b, "OnClick", function(self)
-			-- (round 13, I23) while the bounty is up its lit price is only a mark
-			local up = UI.BountyMine()
-			if up and bb.place and W.SamePlace and call(W.SamePlace, up.place, bb.place) == true then return end
-			if self.copper then
-				bb.copper = self.copper
-				bb.custom:Hide()
-			else
-				-- (2.3.2) the box keeps its text: the state follows it (Enter on unchanged text commits nothing)
-				bb.copper = bb.custom:Text() ~= "" and W.ParseMoney(S(bb.custom:Text()) or "") or nil
-				bb.custom:Show()
-				Try(bb.custom.edit, "SetFocus")
-			end
-			bb.Paint()
-		end)
-		T.Tip(b, label == "Custom" and W.L["Your own amount"] or W.Lf("Pledge %s", label), W.L["What you'd like to pay for a summon there. Drivers see it; nothing is paid now."])
-		bb.picks[i] = b
-	end
-	bb.custom = T.Field(bb, 120, 30, { max = 12, placeholder = "e.g. 60s", size = "caption", onCommit = function(text)
-		bb.copper = W.ParseMoney(S(text) or "")
-		bb.Paint()
-	end })
-	bb.custom:SetPoint("TOPLEFT", bb, "TOPLEFT", 0, -38)
-	T.Tip(bb.custom.edit, W.L["Your own amount"], W.L["Type an amount like 60s or 1g 20s, then press Enter."])
-	bb.custom:Hide()
-	-- (design 2) "Pin <price>" is Home's main button while a bounty is being set: at the foot of the empty state
-	-- (which ends 8 above the page's bottom), not beside the amounts. It hides while your bounty for this place is
-	-- up: "Take down" is then the link on your bounty's row.
-	bb.pin = T.MainButton(bb, W.L["Pin"])
-	bb.pin:ClearAllPoints()
-	bb.pin:SetPoint("BOTTOMLEFT", e, "BOTTOMLEFT", T.MAIN.side, T.MAIN.foot - 8)
-	bb.pin:SetPoint("BOTTOMRIGHT", e, "BOTTOMRIGHT", -T.MAIN.side, T.MAIN.foot - 8)
-	safeScript(bb.pin, "OnClick", function(self)
-		if self.inactive then return end
-		local mine = UI.BountyMine()
-		if mine and bb.place and W.SamePlace and call(W.SamePlace, mine.place, bb.place) then
-			UI.CancelBounty()
-		else
-			UI.PinBounty(bb.place, bb.copper)
-		end
-	end)
-	T.Tip(bb.pin, W.L["Pin a bounty"], function()
-		return W.Lf("Drivers nearby see that you want %s for about %s for 30 minutes. %s", W.PlaceLabel(bb.place) or W.L["this place"], money(bb.copper or 0), UI.BOUNTY_NOTE)
-	end)
-	bb.note = T.Text(bb, "caption", "muted", "LEFT", "regular")
-	bb.note:SetPoint("TOPLEFT", bb, "TOPLEFT", 0, -40)
-	bb.note:SetWidth(INNER)
-	Try(bb.note, "SetWordWrap", true)
-	bb.note:SetText(UI.BOUNTY_NOTE)
-	function bb.Paint()
-		local mine = UI.BountyMine()
-		local pinned = mine and bb.place and W.SamePlace and call(W.SamePlace, mine.place, bb.place) == true
-		-- (round 13, I23) a bounty up: its price lit (Custom for an amount of your own), the others
-		-- quiet; Take down is a quiet button (gold is for pinning)
-		local live = pinned and N(mine.copper) or nil
-		local pick
-		for _, b in ipairs(bb.picks) do if live and b.copper == live then pick = b end end
-		for _, b in ipairs(bb.picks) do
-			local on
-			if live then
-				on = b == pick or (not pick and not b.copper)
-			else
-				on = (b.copper and b.copper == bb.copper) or (not b.copper and bb.custom:IsShown())
-			end
-			b:SetStyle(on and "violet" or "ghost")
-			b:SetActive(not pinned or on)
-		end
-		setShown(bb.pin, not pinned)
-		if not pinned then
-			bb.pin:SetLabel(bb.copper and W.Lf("Pin %s", money(bb.copper)) or W.L["Pin"])
-			bb.pin:SetActive(bb.copper ~= nil and bb.copper > 0)
-		end
-		-- the note sits under the amounts, or under the box for an amount of your own
-		bb.note:ClearAllPoints()
-		bb.note:SetPoint("TOPLEFT", bb, "TOPLEFT", 0, bb.custom:IsShown() and -78 or -40)
-	end
-	bb.copper = UI.BOUNTY_PICKS[1]
-	bb:Hide()
-	return bb
-end
-
--- (design 2) Your bounty, at the top of the list: a plain row of a card of its own: coin, "Your bounty: 50s for
--- Gadgetzan", the minutes left under it, and "Take down" as a link (c.close; no x). c.text is the row's title.
-local function buildBountyChip(content)
-	local c = T.FlatCard(T.RowGroup(content, INNER)) -- (2.6.0 look) flat on the sheet, a line edge
-	c:SetFrameLevel(content:GetFrameLevel() + 3)
-	local tipBody = function()
-		return W.Lf("Drivers see that you want this place. It ends when you book a ride, a driver starts serving it, you take it down, or after 30 minutes. %s", UI.BOUNTY_NOTE)
-	end
-	c.row = c:Row({ icon = "coin", title = "", sub = "", right = "button", value = W.L["Take down"],
-		onClick = function() UI.CancelBounty() end, tip = { title = W.L["Your bounty"], body = tipBody } })
-	c.text, c.close = c.row.title, c.row.button
-	c.close:SetStyle("ghost")
-	T.Tip(c.close, W.L["Take the bounty down"], W.L["Drivers stop seeing it."])
-	c:Hide()
-	return c
-end
+-- today's bounty and the first view (Where to?) are UI.Rider.Confirm's (they ask for a summon), loaded after this file: called by name
+local function minutesLeft(b) return ConfirmMod.minutesLeft(b) end
+local function buildBounty(e) return ConfirmMod.buildBounty(e) end
+local function buildBountyChip(content) return ConfirmMod.buildBountyChip(content) end
+local function pickWhereTiles(all) return ConfirmMod.pickWhereTiles(all) end
+local function whereText(parent, size, colour, justify, weight, w) return ConfirmMod.whereText(parent, size, colour, justify, weight, w) end
+local function buildWhere(s, sheet) return ConfirmMod.buildWhere(s, sheet) end
+local function updateWhere(s, all) return ConfirmMod.updateWhere(s, all) end
 
 -- (2.3.2, B4) You, open as a driver: what riders see of you, never a card you could book. The chip on a
 -- list that has other drivers too; the pill in the empty state. A tap goes to the Drive tab.
@@ -738,122 +502,6 @@ local function buildEmpty(parent)
 	return f
 end
 
--- The destination chips: "All" and the places online drivers go (most drivers first), as
--- many as fit. A chip filters the list like a search; "All" clears it. (Round 13, I22: every
--- driver the list shows counts, your own advert too; when the chips don't all fit they get
--- tighter before any place is left out.)
-function UI.FillPlaceChips(s, all)
-	local row = s.chips
-	if not row then return end
-	local count, order = {}, {}
-	for _, d in ipairs(all or {}) do
-		local k = d.dest -- (2.7.0: no chip for another faction's own town, W.PlaceUsable; her row still shows under "All")
-		if k and k ~= "" and k ~= "Unknown" and call(W.PlaceUsable, k) ~= false then
-			if not count[k] then order[#order + 1] = k count[k] = 0 end
-			count[k] = count[k] + (d.state == "paused" and 0.5 or 1)
-		end
-	end
-	table.sort(order, function(a, b)
-		if count[a] ~= count[b] then return count[a] > count[b] end
-		return a < b
-	end)
-	local f = ui.filter
-	local current = f and (f.place or f.text) or nil
-	local function same(a, b) return a and b and a:lower() == b:lower() end
-	local want = { { label = W.L["All"], place = nil, on = f == nil } }
-	local matched = false
-	for _, p in ipairs(order) do
-		local on = same(current, p)
-		if on then matched = true end
-		want[#want + 1] = { label = p, place = p, on = on }
-	end
-	-- a searched place with nobody going there yet still shows, selected
-	if f and f.place and not matched then table.insert(want, 2, { label = f.place, place = f.place, on = true }) end
-	local chips = {}
-	for i, it in ipairs(want) do
-		local c = row.list[i]
-		if not c then
-			c = CreateFrame("Button", nil, row)
-			c:SetSize(60, CHIP_ROW_H) -- (2.8.1) the chip is drawn CHIP_H high; the click takes the whole row (32)
-			c.tag = T.Tag(c, "", { h = CHIP_H, size = "sub", pad = 16 })
-			c.tag:SetPoint("LEFT", c, "LEFT", 0, 0)
-			c.tag:EnableMouse(false)
-			c:RegisterForClicks("LeftButtonUp")
-			T.Press(c, { fill = c.tag.fill })
-			safeScript(c, "OnClick", function(self)
-				local e = s.search and s.search.edit
-				if e and (S(e:GetText()) or "") ~= "" then e:SetText("") e:ClearFocus() end
-				applySearch(self.place or "", self.place ~= nil)
-			end)
-			T.Tip(c, function(self) return self.place or W.L["All drivers"] end, function(self)
-				if not self.place then return W.L["Show every driver online."] end
-				return W.Lf("Only drivers going to %s.", W.PlaceLabel(self.place))
-			end)
-			row.list[i] = c
-		end
-		c.place = it.place
-		chips[i] = { c = c, label = it.label, on = it.on }
-	end
-	-- the roomy look (16 px inside, 8 between) while everything fits, else tighter (10 and 5)
-	-- (a chip whose words, colours and padding are as the last time is not measured again: its width is kept, and the
-	-- first pass's widths serve the second)
-	local function lay(pad, gap, place)
-		local x = 0
-		for i, ch in ipairs(chips) do
-			local c = ch.c
-			local tag = c.tag
-			-- (2.8.2) a width is kept for each padding: a row too long for the roomy look measures the roomy chips up to the one
-			-- that does not fit and then all of the tight ones, and with one kept width each refresh measured them all again.
-			-- c.tagPad/Label/On say how the tag stands now; it is set again only when the chip is placed (or asked a width it
-			-- has not kept) in a look it is not in.
-			local kept = c.laid
-			if not kept or kept.label ~= ch.label or kept.on ~= ch.on or kept.poppins ~= T.poppins then
-				kept = { label = ch.label, on = ch.on, poppins = T.poppins }
-				c.laid = kept
-			end
-			local w = kept[pad]
-			if (place or not w) and (c.tagPad ~= pad or c.tagLabel ~= ch.label or c.tagOn ~= ch.on or not w) then
-				tag.pad, tag.lead = pad, pad
-				T.PlaceOnce(tag.label, "LEFT", tag, "LEFT", pad, 0)
-				tag:SetTag(ch.label, ch.on and "accent" or "card", ch.on and "white" or "muted")
-				w = N(tag:GetWidth()) or 60
-				kept[pad] = w
-				c.tagPad, c.tagLabel, c.tagOn = pad, ch.label, ch.on
-			end
-			local fits = x + w <= INNER or i == 1
-			if place then
-				if fits then
-					if c.chipW ~= w then
-						c.chipW = w
-						c:SetWidth(w)
-					end
-					T.PlaceOnce(c, "LEFT", row, "LEFT", x, 0)
-					if not c.chipUp then
-						c.chipUp = true
-						c:Show()
-					end
-				elseif c.chipUp ~= false then
-					c.chipUp = false
-					c:Hide()
-				end
-			elseif not fits then
-				return false
-			end
-			if fits then x = x + w + gap end
-		end
-		return true
-	end
-	if lay(16, 8, false) then lay(16, 8, true) else lay(10, 5, true) end
-	for i = #want + 1, #row.list do
-		local c = row.list[i]
-		if c.chipUp ~= false then
-			c.chipUp = false
-			c:Hide()
-		end
-	end
-	setShown(row, #want > 1)
-end
-
 -- (2.8.1) Ride home's map shown (small) or hidden under the sheet: ONE saved setting, W.db.homeMapHidden (true = hidden;
 -- nil = shown, the default and every older save). Folded only: unfolded, the map has its own pane and the choice waits
 -- for the next fold. The handle (s.grab) drags or clicks the sheet between SHEET_TOP and SHEET_HIDDEN, never in combat.
@@ -930,6 +578,7 @@ Mod.foldLayout = foldLayout
 
 local HORDE_CAPITALS = { "Orgrimmar", "Undercity", "Thunder Bluff" }
 local ALLIANCE_CAPITALS = { "Stormwind", "Ironforge", "Darnassus" }
+Mod.HORDE_CAPITALS, Mod.ALLIANCE_CAPITALS = HORDE_CAPITALS, ALLIANCE_CAPITALS -- (Where to? offers them last)
 
 local function defaultWatchPlace(seenToday)
 	if type(seenToday) == "table" and seenToday[1] and S(seenToday[1].place) and not atHere(seenToday[1].place) then return seenToday[1].place end
@@ -947,167 +596,6 @@ local function syncTellDock(s)
 		t.dockHold = (not (not (tb and tt and cb and ct) or (tb >= cb - 0.5 and tt <= ct + 0.5))) or nil
 	end
 	return t.dockHold ~= prev
-end
-
-local function samePlace(a, b) return a and b and (type(W.SamePlace) == "function" and call(W.SamePlace, a, b) == true or a:lower() == b:lower()) or false end
-local function whereMaxCopper()
-	local g = tonumber(W.db and W.db.bookMaxGold)
-	return math.max(1, math.min(20, math.floor(((g and g == g) and g or 10) + 0.5))) * 10000
-end
-local function isOpenBookable(d) return type(d) == "table" and d.state == "open" and (not W.myKey or d.key ~= W.myKey) and not (type(W.IsHidden) == "function" and call(W.IsHidden, d.key)) end
-local function pickWhereTiles(all)
-	local maxC, counts, uCounts, minPrice, order, openTotal = whereMaxCopper(), {}, {}, {}, {}, 0
-	for _, d in ipairs(all or {}) do
-		if isOpenBookable(d) then
-			local dest = S(d.dest)
-			local price = N(d.price) or 0
-			if price <= maxC then openTotal = openTotal + 1 end
-			if dest and dest ~= "" and dest ~= "Unknown" then
-				local p = type(W.FindPlace) == "function" and call(W.FindPlace, dest) or nil
-				local name = type(p) == "table" and S(p.name) or dest
-				if not counts[name] then counts[name], uCounts[name], order[#order + 1] = 0, 0, name end
-				counts[name] = counts[name] + 1
-				if price <= maxC then uCounts[name] = uCounts[name] + 1; if not minPrice[name] or price < minPrice[name] then minPrice[name] = price end end
-			end
-		end
-	end
-	table.sort(order, function(a, b)
-		if (uCounts[a] > 0) ~= (uCounts[b] > 0) then return uCounts[a] > 0 end
-		if counts[a] ~= counts[b] then return counts[a] > counts[b] end
-		return a < b
-	end)
-	local picks, seen = {}, {}
-	local function addPlace(place, title)
-		if not place or #picks >= 3 or call(W.PlaceUsable, place) == false then return end -- (2.7.0: never another faction's own town)
-		for _, k in ipairs(seen) do if samePlace(k, place) then return end end
-		seen[#seen + 1] = place
-		local lp = minPrice[place]
-		if not lp then for name, p in pairs(minPrice) do if samePlace(name, place) then lp = p break end end end
-		picks[#picks + 1] = { place = place, minPrice = lp, title = title }
-	end
-	if type(CardsMod.forYouVisible) == "function" then
-		for _, it in ipairs(CardsMod.forYouVisible()) do addPlace(it.place) end
-	end
-	addPlace(usualPlace())
-	for _, name in ipairs(order) do addPlace(name) end
-	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "A" and ALLIANCE_CAPITALS or HORDE_CAPITALS
-	for _, cap in ipairs(caps) do addPlace(cap) end
-	return picks, openTotal, maxC
-end
-
-local function whereText(parent, size, colour, justify, weight, w)
-	local fs = T.Text(parent, size, colour, justify, weight); fs:SetWidth(w); Try(fs, "SetWordWrap", true); Try(fs, "SetMaxLines", 0); return fs
-end
-
-local function buildWhere(s, sheet)
-	local w = CreateFrame("Frame", nil, sheet)
-	w:SetPoint("TOPLEFT", sheet, "TOPLEFT", 0, -14); w:SetPoint("BOTTOMRIGHT", sheet, "BOTTOMRIGHT", 0, 0)
-	safeScript(w, "OnHide", function() if ui.armedPlace and ui.armedPlace.button == w.go and type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end end)
-	w.heading = T.Text(w, "heading", "white", "LEFT", "bold")
-	w.heading:SetPoint("TOPLEFT", w, "TOPLEFT", PAD, -8); w.heading:SetWidth(INNER); w.heading:SetText(W.L["Where to?"]); T.FitOrWrap(w.heading)
-	w.count = whereText(w, "sub", "muted", "LEFT", "regular", INNER); w.count:SetPoint("TOPLEFT", w.heading, "BOTTOMLEFT", 0, -2)
-	local grid = CreateFrame("Frame", nil, w)
-	grid:SetSize(INNER, 120); grid:SetPoint("TOPLEFT", w.count, "BOTTOMLEFT", 0, -6)
-	w.grid, w.tiles = grid, {}
-	local tileW = math.floor((INNER - 8) / 2)
-	for i = 1, 4 do
-		local t = CreateFrame("Button", nil, grid)
-		t:SetSize(tileW, 54); t:RegisterForClicks("LeftButtonUp")
-		t.bg, t.edge = T.Rounded(t, "card", 14, "BACKGROUND", 0), T.Rounded(t, "line", 15, "BACKGROUND", -1, 1)
-		if type(T.Glass) == "function" then T.Glass(t.bg) end
-		t.title = whereText(t, "body", "white", "LEFT", "bold", tileW - 24); t.title:SetPoint("TOPLEFT", t, "TOPLEFT", 12, -10)
-		t.sub = whereText(t, "sub", "muted", "LEFT", "regular", tileW - 24); t.sub:SetPoint("TOPLEFT", t.title, "BOTTOMLEFT", 0, -3)
-		T.Press(t, { fill = t.bg })
-		safeScript(t, "OnClick", function(self)
-			if self.somewhere then ui.homeList = true; if type(UI.RefreshNow) == "function" then UI.RefreshNow() else UI.Refresh(true) end; if s.search and s.search.edit then s.search.edit:SetFocus() end
-			elseif self.place then ui.wherePlace = self.place; UI.Refresh(true) end
-		end)
-		w.tiles[i] = t
-	end
-	w.tiles[4].somewhere = true
-	local go = T.Pill(w, "", "primary", INNER, 52)
-	go:ClearAllPoints(); go:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 0, -6); go.label:Hide()
-	go.title = whereText(go, "body", "ink", "CENTER", "bold", INNER - 24); go.title:SetPoint("TOP", go, "TOP", 0, -8)
-	go.sub = whereText(go, "sub", "ink", "CENTER", "regular", INNER - 24); go.sub:SetPoint("TOP", go.title, "BOTTOM", 0, -2)
-	safeScript(go, "OnClick", function(self)
-		if not self.place then return end
-		if self.grey then toggleWatch(self.place) return end
-		if W.net and W.net.cantSend then ui.homeList = true; UI.SetSearch(self.place) end
-	end)
-	w.go = go
-	w.pay1 = whereText(w, "sub", "muted", "CENTER", "regular", INNER); w.pay1:SetPoint("TOP", go, "BOTTOM", 0, -4)
-	w.pay2 = whereText(w, "sub", "muted", "CENTER", "regular", INNER); w.pay2:SetPoint("TOP", w.pay1, "BOTTOM", 0, -2)
-	local allBtn = T.Pill(w, W.L["See all drivers"], "ghost", 220, 24)
-	allBtn:ClearAllPoints(); allBtn:SetPoint("BOTTOM", w, "BOTTOM", 0, 4); allBtn.label:SetTextColor(T.RGB("glow"))
-	safeScript(allBtn, "OnClick", function() ui.homeList = true; UI.Refresh(true) end)
-	w.allBtn = allBtn; setShown(w, false)
-	return w
-end
-
-local function updateWhere(s, all)
-	if W.RINGS_ON then local kept = {} for _, d in ipairs(all or {}) do if not W.Mod("Net.RingRider").isTold(W.drivers[d.key]) then kept[#kept + 1] = d end end all = kept end -- rings
-	local w = s.where
-	local picks, openTotal, maxC = pickWhereTiles(all)
-	if W.RINGS_ON then ui.whereTiles, ui.whereOpen = {}, openTotal for i = 1, 3 do if picks[i] then ui.whereTiles[i] = { place = picks[i].place, served = picks[i].minPrice ~= nil } end end end -- rings
-	local chanText = W.ChannelNote and W.ChannelNote() or nil -- (2.8: off Wuber's own channel; gold, and clear of the chip beside the heading)
-	w.count:SetTextColor(T.RGB(chanText and "gold" or "muted"))
-	w.countGap = chanText and 8 or 2 -- (UI.FlightMap.WhereChip places the line under the heading)
-	if not UI.FlightMap then w.count:ClearAllPoints(); w.count:SetPoint("TOPLEFT", w.heading, "BOTTOMLEFT", 0, -w.countGap) end
-	w.count:SetText(chanText or openTotal == 0 and W.L["No driver is open right now."] or W.Plural(openTotal, "%d driver open right now", "%d drivers open right now"))
-	local selected, found = ui.wherePlace, false
-	for _, pk in ipairs(picks) do if samePlace(pk.place, selected) then selected, found = pk.place, true break end end
-	if not found then selected = picks[1] and picks[1].place or nil end
-	ui.wherePlace, w.selectedPlace = selected, selected
-	local tileW = math.floor((INNER - 8) / 2)
-	local function tileHeight(t)
-		return math.max(54, 23 + math.max(T.DrawnSize("body"), math.ceil(N(t.title:GetStringHeight()) or 0)) + math.max(T.DrawnSize("sub"), math.ceil(N(t.sub:GetStringHeight()) or 0)))
-	end
-	for i = 1, 3 do
-		local t, pk = w.tiles[i], picks[i]
-		if pk then
-			t.place, t.grey, t.selected = pk.place, pk.minPrice == nil, samePlace(pk.place, selected)
-			t.title:SetText(pk.title or W.PlaceLabel(pk.place)); t.title:SetTextColor(T.RGB(t.grey and "muted" or "white"))
-			t.sub:SetText(t.grey and W.L["no driver yet"] or W.Lf("from %s", money(pk.minPrice)))
-			t.sub:SetTextColor(T.RGB("muted")); t.edge:SetColor(t.selected and "accent" or "line"); t.bg:SetColor(t.selected and "hover" or "card"); setShown(t, true)
-		else t.place = nil; setShown(t, false) end
-	end
-	local t4 = w.tiles[4]
-	t4.title:SetText(W.L["Somewhere else"]); t4.sub:SetText(W.L["search"]); t4.edge:SetColor("line"); t4.bg:SetColor("card")
-	local h1 = math.max(tileHeight(w.tiles[1]), w.tiles[2]:IsShown() and tileHeight(w.tiles[2]) or 54)
-	local h2 = math.max(w.tiles[3]:IsShown() and tileHeight(w.tiles[3]) or 54, tileHeight(t4))
-	for i = 1, 4 do
-		local t, row, col = w.tiles[i], i <= 2 and 1 or 2, (i == 1 or i == 3) and 1 or 2
-		t:SetSize(tileW, row == 1 and h1 or h2); t:ClearAllPoints()
-		t:SetPoint("TOPLEFT", w.grid, "TOPLEFT", (col - 1) * (tileW + 8), row == 1 and 0 or -(h1 + 8))
-	end
-	w.grid:SetHeight(h1 + 8 + h2)
-	local selGrey = true
-	for i = 1, 3 do if w.tiles[i]:IsShown() and samePlace(w.tiles[i].place, selected) then selGrey = w.tiles[i].grey break end end
-	local go, placeLabel = w.go, selected and W.PlaceLabel(selected) or ""
-	go.place, go.grey = selected, selGrey
-	if selGrey or not selected then
-		if type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end
-		go.title:ClearAllPoints(); go.title:SetPoint("CENTER", go, "CENTER", 0, 0); go.title:SetText(W.L["Tell me when a driver opens"]); setShown(go.sub, false)
-		go:SetHeight(math.max(46, (N(go.title:GetStringHeight()) or 16) + 20)); setShown(w.pay1, false); setShown(w.pay2, false)
-	else
-		local plan = type(W.Booking) == "table" and type(W.Booking.Plan) == "function" and call(W.Booking.Plan, selected, maxC) or nil
-		local lo, hi
-		for _, entry in ipairs(plan and plan.drivers or {}) do local p = N(entry.price) or 0; if not lo or p < lo then lo = p end; if not hi or p > hi then hi = p end end
-		if not lo then
-			for _, d in ipairs(all or {}) do
-				local p = isOpenBookable(d) and samePlace(d.dest, selected) and (N(d.price) or 0) or nil
-				if p and p <= maxC then if not lo or p < lo then lo = p end; if not hi or p > hi then hi = p end end
-			end
-		end
-		local priceText = (lo and hi) and (lo == hi and money(hi) or W.Lf("up to %s", money(hi))) or ""
-		go.title:ClearAllPoints(); go.title:SetPoint("TOP", go, "TOP", 0, -8)
-		go.title:SetText(W.L["Summon me"]); go.sub:SetText(W.Lf("to %s · %s", placeLabel, priceText)); setShown(go.sub, true)
-		go:SetHeight(math.max(52, 18 + math.max(T.DrawnSize("body"), math.ceil(N(go.title:GetStringHeight()) or 0)) + math.max(T.DrawnSize("sub"), math.ceil(N(go.sub:GetStringHeight()) or 0))))
-		w.pay1:SetText(W.L["Wuber picks the best open driver."]); w.pay2:SetText(W.Lf("Pay %s by trade when you land. Nothing up front.", priceText))
-		setShown(w.pay1, true); setShown(w.pay2, true)
-		if type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest((not (W.net and W.net.cantSend)) and go or nil, selected, hi) end
-	end
-	if UI.FlightMap then UI.FlightMap.WhereSlot(w, w.allBtn, w.pay2:IsShown() and w.pay2 or go) UI.FlightMap.WhereChip(w) end
 end
 
 local function buildGrab(s, home, sheet)
@@ -1413,7 +901,7 @@ local function buildHome(body)
 		-- still too long wraps, so "Drivers to Feathermoon Stronghold" never draws over "0 open · 1 online"
 		local rightW = showCount and (N(T.TextWidth(s.count)) or 0) or (showBack and (N(s.back:GetWidth()) or 56) or 0)
 		s.header:SetWidth(math.max(120, INNER - rightW - 8))
-		UI.FillPlaceChips(s, all)
+		if UI.FillPlaceChips then UI.FillPlaceChips(s, all) end -- (ListBar.lua makes this and UI.LayoutCards: a much older file list has none until the game restarts)
 		local ud, udest = nil, nil
 		if not f then ud, udest = usualRide() end
 		local u, rc = s.usual, s.raidCard
@@ -1466,7 +954,6 @@ local function buildHome(body)
 			s.listTop = s.listTop + chipH + 8
 			s.chipEnd = s.listTop -- (the room sums only; the card's place is the anchor below)
 			s.emptyUnder = bc
-			ui.bountyPlace = mine.place
 		elseif bc:IsShown() then
 			bc:Hide()
 		end
@@ -1552,7 +1039,7 @@ local function buildHome(body)
 		if type(W.Eats) == "table" and type(W.Eats.HomeReveal) == "function" then keepScroll = W.Eats.HomeReveal(N(clip:GetHeight()), keepScroll) or keepScroll end -- (2.8.0) the Eats order screen just opened: its Order button in view
 		s.preGfUnder, s.preGfTop = s.emptyUnder, s.listTop
 		if s.rows then s.rows.onLayout = nil end
-		UI.LayoutCards(s, list)
+		if UI.LayoutCards then UI.LayoutCards(s, list) end
 		local function growContent(newH)
 			s.content:SetHeight(math.max(10, newH))
 			local clipH = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - clipTop - 8)
@@ -1957,136 +1444,6 @@ local function layoutGroupFinder(s)
 	return h
 end
 
-function UI.LayoutCards(s, list)
-	local group = s.rows
-	if not group then
-		group = T.FlatCard(T.RowGroup(s.content, INNER))
-		s.rows = group
-	end
-	local want = {}
-	for i, d in ipairs(list) do want[d.key] = i end
-	-- gone (sorted so cardPool order does not depend on Lua pairs() hash order)
-	local gone = {}
-	for key in pairs(ui.cards) do
-		if not want[key] then gone[#gone + 1] = key end
-	end
-	table.sort(gone)
-	for _, key in ipairs(gone) do
-		local c = ui.cards[key]
-		ui.cards[key] = nil
-		c.key = nil
-		c.off = true
-		c:Hide()
-		ui.cardPool[#ui.cardPool + 1] = c
-	end
-	local fresh, order = {}, {}
-	local top = s.listTop or 0
-	for _, d in ipairs(list) do
-		local c = ui.cards[d.key]
-		if not c then
-			c = table.remove(ui.cardPool)
-			if not c or c.group ~= group then c = buildCard(group) end
-			ui.cards[d.key] = c
-			c.off = false
-			c:Show()
-			fresh[#fresh + 1] = c
-		end
-		fillCard(c, d, (prominence(d, list)), true)
-		order[#order + 1] = c
-	end
-	-- the OpenMap line: the last row, only under drivers (Advanced only)
-	local hint = s.mapHint
-	if hint and hint.group == group then
-		hint.off = not (W.Advanced() and s.hintOn == true and #list > 0)
-		setShown(hint, not hint.off)
-		order[#order + 1] = hint
-	end
-	local shownRows = #order
-	for _, c in ipairs(group.rows) do
-		if c.off and c ~= hint then order[#order + 1] = c end
-	end
-	group.rows = order
-	group:ClearAllPoints()
-	group:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -top)
-	local rowsH = group:Layout()
-	setShown(group, rowsH > 0)
-	local y = 0
-	for i = 1, shownRows do
-		local c = order[i]
-		if not c.off then
-			c.targetY = -(top + y)
-			c.curY = c.targetY
-			y = y + (N(c:GetHeight()) or 0)
-		end
-	end
-	-- (Group Finder) under the drivers; with no driver it stands at the top and the empty state starts under it
-	local gfH = layoutGroupFinder(s)
-	-- (Heard in chat, setting heardSellers) the block of sellers heard in public chat stands under the Group Finder card, or alone:
-	-- the same place and the same rule for an empty list; it is never a driver's row
-	local hdH = UI.HeardBlock and UI.HeardBlock.Layout(s) or 0
-	s.gfPushed, s.gfFirst, s.gfBlockH, s.rowsTop = false, nil, 0, top
-	if gfH > 0 or hdH > 0 then
-		local first = gfH > 0 and s.gfRows or s.heardRows
-		local blockH = gfH + hdH + ((gfH > 0 and hdH > 0) and 8 or 0)
-		local gy = rowsH > 0 and (top + rowsH + 8) or top
-		first:ClearAllPoints()
-		first:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -gy)
-		if gfH > 0 and hdH > 0 then
-			s.heardRows:ClearAllPoints()
-			s.heardRows:SetPoint("TOPLEFT", s.gfRows, "BOTTOMLEFT", 0, -8)
-		end
-		rowsH = (rowsH > 0 and (rowsH + 8) or 0) + blockH
-		s.gfFirst, s.gfBlockH = first, blockH
-		if #list == 0 then
-			-- (#317, run 5) on top of an empty list it stands under your bounty's card by anchors, and the empty
-			-- state under it (s.update)
-			local above = s.emptyUnder
-			if above and above:IsShown() then
-				first:ClearAllPoints()
-				first:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -8)
-			end
-			s.emptyUnder = hdH > 0 and s.heardRows or s.gfRows
-			s.listTop = top + blockH + 8
-			s.gfPushed = true
-			rowsH = 0
-			top = s.listTop
-		end
-	end
-	local height = top + rowsH + UI.LIST_PAD
-	s.content:SetHeight(math.max(10, height))
-	local clipH = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - LIST_TOP - 8)
-	ui.scrollMax = math.max(0, height - clipH)
-	ui.scrollTarget = clamp(ui.scrollTarget, 0, ui.scrollMax)
-	local moved
-	if s.staggerNext then
-		-- the first look at Home: the first rows rise in turn
-		s.staggerNext = false
-		local rows = {}
-		for _, d in ipairs(list) do rows[#rows + 1] = ui.cards[d.key] end
-		local shown = {}
-		for i = 1, math.min(#rows, 6) do shown[i] = rows[i] end
-		for i = 7, #rows do
-			local a = rows[i].disabled and 0.55 or 1
-			rows[i]:Show() rows[i]:SetAlpha(a)
-			rows[i].alphaSet = a -- (what fillCard keeps of the alpha it wrote)
-		end
-		A.Stagger(shown, 0.05, "SlideUp")
-		moved = shown
-	else
-		for _, c in ipairs(fresh) do A.FadeIn(c, 0.2) end
-		moved = fresh
-	end
-	-- the faded look of paused rows survives the animations: only the rows an animation moved just now (the others keep the
-	-- alpha fillCard wrote, which it writes again when it changes), by one timer for all of them
-	if #moved > 0 then
-		W.After(0.4, function()
-			for _, c in ipairs(moved) do
-				if c.disabled then c:SetAlpha(0.55) c.alphaSet = 0.55 end
-			end
-		end)
-	end
-end
-
 -- Per frame while Home is shown: the list scrolls smoothly. (Design 2: the rows stand where their card puts them.)
 local function homeFrame(s, elapsed)
 	local k = math.min(1, (elapsed or 0) * 14)
@@ -2210,3 +1567,4 @@ end)
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.buildHome, Mod.pickWhereTiles, Mod.defaultWatchPlace = buildHome, pickWhereTiles, defaultWatchPlace -- (2.7.0 tests: flight_places_test)
 Mod.homeFrame = homeFrame
+Mod.layoutGroupFinder = layoutGroupFinder -- (the card under the rows: UI.LayoutCards in UI.Rider.ListBar)

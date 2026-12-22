@@ -312,6 +312,7 @@ end
 test("any size: at the smallest window size the console's status strip shows its words whole (English: gold, today's rides, Last ride)", function()
 	local res = shoot(nil, 0.6, { "console_open", "console_last_ride", "customers_mail" })
 	eq(faults(res, { cut = true, overlap = true }, "Build%.lua:%d+"), "", "the strip's words at 0.6")
+	eq(faults(res, { cut = true, overlap = true }, "State%.lua:%d+"), "", "the strip's words at 0.6 (UI/Driver/State.lua draws the strip since 3.0)")
 	eq(faults(res, { cut = true }, "Customers%.lua:%d+"), "", "a customer's line at 0.6")
 end)
 

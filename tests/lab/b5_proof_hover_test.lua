@@ -90,14 +90,14 @@ test("b5 proof hover: a_proof_hover_raised says look when OnLeave sets card fill
 	local find = 'bellTest:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)'
 	local hit = false
 	local function rewrite(addon, f, text)
-		if addon ~= "Wuber" or not f:gsub("\\", "/"):find("UI/Settings/Rows.lua", 1, true) then return text end
+		if addon ~= "Wuber" or not f:gsub("\\", "/"):find("UI/Settings/Pages.lua", 1, true) then return text end
 		local s, e = text:find(find, 1, true)
-		if not s then error("target line not found in Rows.lua") end
+		if not s then error("target line not found in Pages.lua") end
 		hit = true
 		return text:sub(1, s - 1) .. 'bellTest:HookScript("OnLeave", function(self) self.fill:SetColor("card") end)' .. text:sub(e + 1)
 	end
 	local last, _, w = runAuto(rewrite)
-	ok(hit, "mutant applied to Rows.lua")
+	ok(hit, "mutant applied to Pages.lua")
 	local r1 = verifyRows(last, "a_proof_hover_raised")
 	local anyLook = false
 	local diag = {}

@@ -46,7 +46,7 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/Community.lua` (`Net.Community`): WoW Community second-transport discovery (`W.CommunityAvailable`, `W.CommunityCheck`, `W.CommunityStatus`).
 - `Wuber/Net/Transport.lua` (`Net.Transport`): single outgoing message queue with token bucket/priorities (`W.SendChannel`, `W.SendTo`, `W.FlushQueue`) and group/invite/summon actions.
 - `Wuber/Net/Beacons.lua` (`Net.Beacons`): driver beacons (`D`/`X`/`Q`) both ways: rider-side driver list (`W.DriversSorted`, `W.Ping`) and driver-side broadcasting (`W.SendBeacon`, `W.SetDriving`).
-- `Wuber/Net/DriverList.lua` (`Net.DriverList`): the data side of the rider's driver list: the driver's note (D field 23), the price and ready-now sorts, the free-only filter and the 48-hour per-place counts (`W.DriverList`).
+- `Wuber/Net/DriverList.lua` (`Net.DriverList`): the data side of the rider's driver list: the driver's note (D field 23), the price and ready-now sorts, the free-only filter, the 48-hour per-place counts and the drivers gathered by place (`W.DriverList`, `PlaceGroups`).
 - `Wuber/Net/Requests.lua` (`Net.Requests`): driver-side ride protocol (`W.AcceptRequest`, `W.DeclineRequest`, `W.SendStage`, `W.SendGift`, `W.SendQueue`) and `/reload` restoration.
 - `Wuber/Net/Rides.lua` (`Net.Rides`): rider-side ride lifecycle (`W.RequestRide`, `W.CancelRide`, `W.EndRide`, `W.Rate`), auto-accept, arrival, and trade-window payment tracking (`W.PayFare`, `W.FareLeft`).
 - `Wuber/Net/Favourites.lua` (`Net.Favourites`): favourites, watched destinations, hidden drivers, "your usual" (`W.Usual`), and online/watch toasts.
@@ -65,7 +65,7 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 - `Wuber/Net/RingTrust.lua` (`Net.RingTrust`): Leylines trust: suspicions and checks of told rows, strikes and the distrusted list, the second-opinion verdict and marked homes, malformed-list counting (lists off for the session on a faulty version).
 - `Wuber/Net/Portal.lua` (`Net.Portal`): live portal tracker wire (`W.SendRitual`), two-word passphrase (`W.Passphrase`), and founder gold-portal check (`W.FounderSummon`).
 - `Wuber/Net/Raincheck.lua` (`Net.Raincheck`): lag-drop raincheck wire (`W.Raincheck.*`, `W.SendIOU`) and rider-side raincheck display copy.
-- `Wuber/Net/Bounty.lua` (`Net.Bounty`): want-to-go bounties (`W.Bounty.Pin`/`Cancel`/`Mine`/`Demand`/`Place`, `W.bounties`).
+- `Wuber/Net/Bounty.lua` (`Net.Bounty`): want-to-go bounties (`W.Bounty.Pin`/`Cancel`/`Mine`/`Demand`/`Place`, `W.bounties`), whether a place is the one you want (`IsFor`) and whether its end was told (`TellServed`).
 - `Wuber/Net/Provider.lua` (`Net.Provider`): public `WuberAPI` for external driver addons (`WuberAPI.SetDriver`, `Accept`, `Decline`, `Beacon`, `Drivers`, `Queue`).
 - `Wuber/Net/Notes.lua` (`Net.Notes`): the player's own private notes on other players (`W.Notes.Get`, `AddFact`, `SetText`, `Remove`, `All`, `Clear`) and the facts written from the rider's own rides; saved in `W.db.notes`, never sent.
 - `Wuber/Net/GroupFinder.lua` (`Net.GroupFinder`): optional Group Finder integration (`W.GroupFinder`) for rider searches and driver listing status.
@@ -149,7 +149,7 @@ Driver engine: service state, customer queue, raid summons, trade payment detect
 
 Top-level app shell, handset frame, fold/unfold layout, toasts, secure rider buttons, flight-map offers, and slash commands. Read `Wuber/UI/Window.lua`, `Wuber/UI/Phone.lua`, and `Wuber/UI/Secure.lua` first. Covered by `tests/ui/` (including `tests/ui/window_test.lua`, `tests/ui/phone_test.lua`, and `tests/ui/fold_test.lua`). Easy to get wrong: secure buttons in `Wuber/UI/Secure.lua` can only be created at `PLAYER_LOGIN` and cannot be changed in combat; player-facing wording must not be changed without maintainer approval.
 
-- `Wuber/UI/Kit.lua` (`UI.Kit`): shared rider UI state (`UI.state`), window constants (`UI.PHONE`), driver/ride view adapters (`UI.Drivers`, `UI.Ride`), `UI.FitOrWrap`, and `UI.MayOpen`.
+- `Wuber/UI/Kit.lua` (`UI.Kit`): shared rider UI state (`UI.state`), window constants (`UI.PHONE`), driver/ride view adapters (`UI.Drivers`, `UI.Ride`), `UI.FitOrWrap`, `UI.MayOpen` with `UI.Gate`, where a card outside the window stands (`UI.Float`, `UI.PlaceCardTop`), what a click does (`UI.Act`), blocks one file puts on another's page (`UI.Block`), and what the rider is looking at (`UI.HomeView`, `UI.RiderPlaces`).
 - `Wuber/UI/Toasts.lua` (`UI.Toasts`): toast queue (`UI.Toast`, `UI.UndoToast`) and HUD/chat avoidance helpers (`UI.ClearOfChat`, `UI.ClearOfHud`).
 - `Wuber/UI/Secure.lua` (`UI.Secure`): secure Request/Cancel macro buttons, advert/go overlays, and `WuberShareButton` (`UI.SyncSecure`).
 - `Wuber/UI/Window.lua` (`UI.Window`): app window, scale, tabs (`UI.AddTab`, `UI.SelectTab`), screen routing, header layout (`UI.HeadPush`, `UI.HeadControl`), and `UI.Toggle`/`Show`/`Refresh`.
@@ -161,9 +161,9 @@ Top-level app shell, handset frame, fold/unfold layout, toasts, secure rider but
 - `Wuber/UI/Fold.lua` (`UI.Fold`): two-pane 720-wide fold/unfold controller (`UI.Fold.Register`, `Page`, `Toggle`, `Apply`, `IsUnfolded`).
 - `Wuber/UI/Share.lua` (`UI.Share`): share pill registration and macro/state sync (`UI.Share.Register`, `Target`, `Sync`) for `WuberShareButton`.
 - `Wuber/UI/Minimap.lua` (`UI.Minimap`): minimap button placement, flash, and pause indicator (`UI.MayPause`, `UI.FlashMinimap`, `UI.RefreshMinimap`).
-- `Wuber/UI/Bird.lua` (`UI.Bird`): "Skip the bird" card beside the flight map (`Mod.Pick`, `Show`, `Hide`, `Why`).
+- `Wuber/UI/Bird.lua` (`UI.Bird`): "Skip the bird" card beside the flight map (`Mod.Pick`, `Show`, `Hide`, `Why`) and the "Next stop" card. The Helper cards, the Mage tip and the realm question keep their names here; their code is in `UI.InFlight`.
 - `Wuber/UI/FlightPins.lua` (`UI.FlightPins`): summon price tags and markers on the flight master's map (`Mod.Refresh`, `Hide`, `Pins`, `Why`).
-- `Wuber/UI/InFlight.lua` (`UI.InFlight`): mid-flight summon offer card `WuberInFlight` (`Mod.Check`, `Refresh`, `Show`/`Hide`, `Why`).
+- `Wuber/UI/InFlight.lua` (`UI.InFlight`): mid-flight summon offer card `WuberInFlight` (`Mod.Check`, `Refresh`, `Show`/`Hide`, `Why`), and the Helper cards, the Mage tip and the realm question (called through `UI.Bird`).
 - `Wuber/UI/Tips.lua` (`UI.Tips`): login tip sheet `WuberTipCard` (`Mod.ShowNow`, `Next`, `IsOn`, `SetOn`, `Why`).
 - `Wuber/UI/WhatsNew.lua` (`UI.WhatsNew`): per-version "What's new" card (`Mod.NOTES`, `Show`, `Expand`, `PlaceBeside`, `Why`).
 - `Wuber/UI/Weekly.lua` (`UI.Weekly`): the weekly recap card on the first login of a week and the Trips tab's Show my week button (`Show`, `Due`, `Lines`, `Note`, `Button`).
@@ -174,13 +174,13 @@ Top-level app shell, handset frame, fold/unfold layout, toasts, secure rider but
 
 Driver console screens, queue rows, sheets, crew wizard, raid view, and earnings/heatmap charts. Read `Wuber/UI/Driver/Build.lua`, `Wuber/UI/Driver/Rows.lua`, and `Wuber/UI/Driver/Sheets.lua` first. Covered by `tests/ui/driver/` (including `tests/ui/driver/build_test.lua`, `tests/ui/driver/rows_test.lua`, and `tests/ui/driver/sheets_test.lua`). Easy to get wrong: layout and text fit are checked across window sizes and scales by `tools/layout-check.lua`, so make frames fit the words rather than shortening text.
 
-- `Wuber/UI/Driver/State.lua` (`UI.Driver.State`): Drive tab kit/state (`D.kit`, `D.FOLD`), online/pause transitions (`D.SetOnline`, `D.SetPaused`), and advert overlay hooks.
+- `Wuber/UI/Driver/State.lua` (`UI.Driver.State`): Drive tab kit/state (`D.kit`, `D.FOLD`), online/pause transitions (`D.SetOnline`, `D.SetPaused`), advert overlay hooks, the console's redraw counter and unchanged-write helpers, its status strip, and the mode bar (`D.SetMode`).
 - `Wuber/UI/Driver/Rows.lua` (`UI.Driver.Rows`): queue and raid rows (`D.Row`, `D.PaintRow`, `D.Describe`, `D.RowAction`, `D.RowClick`, `D.OpenMenu`).
-- `Wuber/UI/Driver/Build.lua` (`UI.Driver.Build`): builds the driver console, status strip, big-button slot, mode bar (`D.SetMode`), welcome/provider views, and "Your business" links.
-- `Wuber/UI/Driver/Draw.lua` (`UI.Driver.Draw`): refreshes the driver console, status, fuel gauge (`D.PaintFuel`), queue, crew chips, and community strip.
+- `Wuber/UI/Driver/Build.lua` (`UI.Driver.Build`): builds the driver console (`buildConsole`), its fuel gauge (`D.PaintFuel`) and open header (`D.PaintOpenHeader`), middle list, welcome/provider views, and "Your business" links.
+- `Wuber/UI/Driver/Draw.lua` (`UI.Driver.Draw`): refreshes the driver console (`drawConsole`), queue, crew chips, community strip, and the unfolded console's side pane (`D.SidePane`, `D.DrawConsoleSide`).
 - `Wuber/UI/Driver/Reach.lua` (`UI.Driver.Reach`): the "Can riders see you?" row under the Drive slot (one hook line in `drawConsole`) and its check sheet. `decide` is the pure rule (first match wins: not listed, paused, Group full, busy, rest, channel, echo, elsewhere, checking, ok); green needs proof (own echo on a faction channel plus another Wuber heard, or a rider asking). Reads the channel facts only, never writes; a Wuber without the file just draws no row.
 - `Wuber/UI/Driver/Raid.lua` (`UI.Driver.Raid`): raid-summon console parts, summoners, not-here rows, and unfolded raid side pane (`D.DrawRaidSide`, `D.FOLD.raid`).
-- `Wuber/UI/Driver/Console.lua` (`UI.Driver.Console`): Drive tab shell, screen/sheet switching (`D.ShowScreen`, `D.ShowSheet`), big-button dock (`D.SyncDock`), and unfolded side pane (`D.DrawConsoleSide`).
+- `Wuber/UI/Driver/Console.lua` (`UI.Driver.Console`): Drive tab shell, screen/sheet switching (`D.ShowScreen`, `D.ShowSheet`), big-button dock (`D.SyncDock`), the slot itself with Skip, the Part-time clock and the controls under it (`D.PillKind`, `D.SkipClick`, `D.GiftClick`), and the scroll warnings with Kick & Block (`D.ScrollKickTarget`).
 - `Wuber/UI/Driver/Screens.lua` (`UI.Driver.Screens`): shared builder kit (`D.screens`, `UI.drive`, `Screen`, `Pool`) for the driver's secondary screens.
 - `Wuber/UI/Driver/Wizard.lua` (`UI.Driver.Wizard`): 3-step crew wizard, people rows, and summoner order (`D.SaveSummoners`, `D.screens.wizard`).
 - `Wuber/UI/Driver/Crew.lua` (`UI.Driver.Crew`): Crew management screen (`D.screens.crew`).
@@ -190,7 +190,7 @@ Driver console screens, queue rows, sheets, crew wizard, raid view, and earnings
 - `Wuber/UI/Driver/Sheets.lua` (`UI.Driver.Sheets`): price/place sheet, raid summoner picker, row menu, retire card, and end-of-shift fair-split card (`D.screens.sheet`, `shift`, `menu`).
 - `Wuber/UI/Driver/Customers.lua` (`UI.Driver.Customers`): customer book UI, Note sheet, "Get Wuber" / "Gifted" marks, and Customers screen (`D.CustomerMenu`, `D.PaintMarks`, `D.CrewOwnMark`).
 - `Wuber/UI/Driver/Mini.lua` (`UI.Driver.Mini`): crew-offer card (`UI.CrewOffer`), floating mini console (`D.UpdateMini`), and driver toast/alert helpers (`UI.ShowDrive`).
-- `Wuber/UI/Driver/Decide.lua` (`UI.Driver.Decide`): "You Drive, You Decide", the drivers' first-time setup, one question a page; each answer sets the same setting Settings does (`D.SetupDue`, `D.ShowSetup`, `D.SetupDone`).
+- `Wuber/UI/Driver/Decide.lua` (`UI.Driver.Decide`): "You Drive, You Decide", the drivers' first-time setup, one question a page; each answer sets the same setting Settings does (`D.SetupDue`, `D.ShowSetup`, `D.SetupDone`). Also the WUBER HOUR 4:15 pop-up card (`D.CheckWuberHourPop`, `D.ShowWuberHourPop`); `UI.Driver.State` registers its events.
 - `Wuber/UI/Clickers.lua` (`UI.Clickers`): the Clickers tab (`UI.ClickersBoard`) and the Crew page's "Ask for clickers" card with the offers heard (`D.ClickersCrew`).
 
 ## `Wuber/UI/Map/`
@@ -209,16 +209,16 @@ Rider-facing screens: Home, Confirm/Booking, Ride progress, Payment/Tips, Done/S
 - `Wuber/UI/Rider/HomeMap.lua` (`UI.Rider.HomeMap`): rider map panel, player/driver/"You" pins, `UI.RouteOnMap`, and dock/undock into the unfolded side pane.
 - `Wuber/UI/Rider/SeaRoute.lua` (`UI.Rider.SeaRoute`): splits sea-crossing routes and draws "continues by boat / zeppelin" arrows (`SeaRoute.Split`, `Arrow`, `Draw`).
 - `Wuber/UI/Rider/WorldMap.lua` (`UI.Rider.WorldMap`): unfolded two-continent world map side pane (`WorldMap.Build`, `Show`, `Refresh`, `Project`).
-- `Wuber/UI/Rider/ListBar.lua` (`UI.Rider.ListBar`): the thin sort and filter row above Home's driver rows (empty until the list's UI part is built).
+- `Wuber/UI/Rider/ListBar.lua` (`UI.Rider.ListBar`): Ride home's driver list: the place chips (`UI.FillPlaceChips`), the rows (`UI.LayoutCards`), the thin sort and filter row above them and the lines under them.
 - `Wuber/UI/Rider/Cards.lua` (`UI.Rider.Cards`): driver row/card builder, avatar/badge, heart/favourite/hide menu, and search filtering.
 - `Wuber/UI/Rider/HeardRows.lua` (`UI.Rider.HeardRows`): the "Heard in chat" block on Home (`UI.HeardBlock`): rows for heard sellers with a Whisper button; never a driver card.
 - `Wuber/UI/Rider/ScrollHop.lua` (`UI.Rider.ScrollHop`): the Wuber-to-Wuber Scroll of Liminal Passage ("Scroll Hop") booking card on Home (`Mod.HomeSlot`); shown only behind `W.SCROLL_HOP_ON` for Mages.
 - `Wuber/UI/Rider/FlightMap.lua` (`UI.Rider.FlightMap`): the Ride page's flight map card and its page. Empty until built (2.7.0).
-- `Wuber/UI/Rider/Home.lua` (`UI.Rider.Home`): Home screen, driver list (`UI.LayoutCards`), "Your usual", raid card, empty state, and bounty pin controls.
-- `Wuber/UI/Rider/Booking.lua` (`UI.Rider.Booking`): shared booking widgets: Fly-vs-Summon dial (`Booking.Dial`, `Score`, `Verdict`) and route header (`Booking.RouteHeader`).
-- `Wuber/UI/Rider/Confirm.lua` (`UI.Rider.Confirm`): Confirm booking screen and Finding screen (`UI.TierChip`, `UI.RaincheckCover`).
+- `Wuber/UI/Rider/Home.lua` (`UI.Rider.Home`): Home screen: the page and its scroll, "Your usual", raid card, empty state. The driver list is `UI.Rider.ListBar`'s, "Where to?" and the bounty are `UI.Rider.Confirm`'s.
+- `Wuber/UI/Rider/Booking.lua` (`UI.Rider.Booking`): shared booking widgets: Fly-vs-Summon dial (`Booking.Dial`, `Score`, `Verdict`) and route header (`Booking.RouteHeader`), "Leave group", the rider's level chip (`UI.TierChip`) and the bell that watches a place (`UI.IsWatching`, `UI.ToggleWatch`).
+- `Wuber/UI/Rider/Confirm.lua` (`UI.Rider.Confirm`): everything that asks for a summon: the Confirm booking screen (`UI.RaincheckCover`), "Where to?", the bounty (`UI.PinBounty`, `UI.CancelBounty`), the raid request and the wish pinned after a ride (`Mod.Acts`).
 - `Wuber/UI/Rider/Pay.lua` (`UI.Rider.Pay`): tip selector (`UI.TIP_STOPS`, `UI.SetTipPct`, `UI.PayTotal`), `UI.OpenForPay`, and trade-window pay strip (`UI.TradePartnerOK`).
-- `Wuber/UI/Rider/Ride.lua` (`UI.Rider.Ride`): Driver-found / live ride screen (`UI.DoAction`, `UI.FlexText`, `UI.RitualText`) from accepted through paying.
+- `Wuber/UI/Rider/Ride.lua` (`UI.Rider.Ride`): Finding screen (the request waits for its answer) and Driver-found / live ride screen (`UI.DoAction`, `UI.FlexText`, `UI.RitualText`) from accepted through paying.
 - `Wuber/UI/Rider/Done.lua` (`UI.Rider.Done`): Done and Sorry screens, unpaid mail instructions, and raincheck askability (`UI.RaincheckAskable`).
 - `Wuber/UI/Rider/Trips.lua` (`UI.Rider.Trips`): Trips tab (`UI.BuildTrips`, `UI.UpdateTrips`, `UI.TripsHM`, `UI.RaincheckList`): time saved, level, milestones, and history.
 - `Wuber/UI/Rider/Shelf.lua` (`UI.Rider.Shelf`): the Trophy shelf sheet over the Trips tab (`UI.OpenShelf`, `UI.CloseShelf`, `UI.ShelfShown`, `UI.ShelfGroups`): every milestone, driver title and rider level, earned in colour, the rest grey with a how-to line.
@@ -228,11 +228,11 @@ Rider-facing screens: Home, Confirm/Booking, Ride progress, Payment/Tips, Done/S
 
 Settings panel, search, page navigation, and option rows/toggles/sliders. Read `Wuber/UI/Settings/Panel.lua`, `Wuber/UI/Settings/Pages.lua`, and `Wuber/UI/Settings/Rows.lua` first. Covered by `tests/ui/settings/` (including `tests/ui/settings/pages_test.lua`, `tests/ui/settings/rows_test.lua`, and `tests/ui/settings/find_test.lua`). Easy to get wrong: rows must not clip or overlap their controls in either folded (narrow) or unfolded (wide) mode.
 
-- `Wuber/UI/Settings/Rows.lua` (`UI.Settings.Rows`): Settings row builders (`UI.settings`), toggles, buttons, driving/riding options, and "Check my game".
-- `Wuber/UI/Settings/ThemePicker.lua` (`UI.Settings.ThemePicker`): Settings Living Theme Picker (`UI.ThemePicker`) with live mini preview, particle intensity slider, Reduce Motion toggle, colourblind-safe toggle, and `/wuber theme test` showcase.
+- `Wuber/UI/Settings/Rows.lua` (`UI.Settings.Rows`): Settings row builders (`UI.settings`), toggles, buttons, and the pages made of them: Riding, Map, Sound and effects, "Check my game" and the footer.
+- `Wuber/UI/Settings/ThemePicker.lua` (`UI.Settings.ThemePicker`): Settings Living Theme Picker (`UI.ThemePicker`) with live mini preview, particle intensity slider, Reduce Motion toggle, colourblind-safe toggle, and `/wuber theme test` showcase; the page "This window": window size and height, effects, realm type, language, streaming, wide pages, theme.
 - `Wuber/UI/Settings/Find.lua` (`UI.Settings.Find`): Settings "Ask or search" box, keyword matching (`Mod.match`), section summaries, and match highlight.
-- `Wuber/UI/Settings/Pages.lua` (`UI.Settings.Pages`): pushed Settings/Help/section page container, Help text (`UI.HELP_TITLE`, `UI.HELP`), and Blizzard AddOns options page builder.
-- `Wuber/UI/Settings/Panel.lua` (`UI.Settings.Panel`): Settings panel build/layout/update (`UI.BuildSettings`, `UI.OpenSettings`, `UI.CloseSettings`, `UI.LayoutSettings`) and `WuberOptionsPage`.
+- `Wuber/UI/Settings/Pages.lua` (`UI.Settings.Pages`): the Driving page (the badge, the engine's options, the key for the big button, notes, whisper choices, "You Drive, You Decide", "Reset my earnings"), and the old names of what moved to `Panel.lua` and `ThemePicker.lua`.
+- `Wuber/UI/Settings/Panel.lua` (`UI.Settings.Panel`): Settings panel build/layout/update (`UI.BuildSettings`, `UI.OpenSettings`, `UI.CloseSettings`, `UI.LayoutSettings`), the pushed Settings/Help/section page container and its moves, Help text (`UI.HELP_TITLE`, `UI.HELP`), the credits, and the page in the game's AddOns options (`WuberOptionsPage`).
 - `Wuber/UI/Notes.lua` (`UI.Notes`): the screens of the player's private notes (empty module so far; a later step fills it).
 - `Wuber/UI/StreamMark.lua` (`UI.StreamMark`): "Streaming: login cover marker" (`WuberDB.streamMark`, off by default): a tiny two-colour block in the game's top-left corner while the player is in the world, which the Wuber Streamer Kit looks for in OBS to keep its login cover on everywhere else; a drawn texture only.
 
@@ -275,8 +275,8 @@ Stowaways (2.7.0, creatures to pick up at places): the timetable, the being-ther
 The Wuber Eats screens. Only the Ride home card draws anything so far. Covered by `tests/eats/card_states_test.lua`.
 
 - `Wuber/UI/Eats/Card.lua` (`UI.Eats.Card`): The Wuber Eats card on Ride home, its three states that do not take orders (the Eats design, "Answer 1" A and B): unavailable (greyed: "Wuber Eats is unavailable on this client" or "... (it hit an error)", one plain reason, a Details line with the login probe's answers), off ("Wuber Eats is off (Settings)") and hidden (the card setting WuberDB.eatsCard = false: no card). The working card ("on") is added later; until then "on" draws nothing. Every line wraps (T.Para) and the card grows to hold it: no typed width on a translated label.
-- `Wuber/UI/Eats/Console.lua` (`UI.Eats.Console`): The Mage console screen. (empty module so far; a later step fills it).
-- `Wuber/UI/Eats/Shop.lua` (`UI.Eats.Shop`): The buyer's order screen (the menu of a Mage's food and water). (empty module so far; a later step fills it).
+- `Wuber/UI/Eats/Console.lua` (`UI.Eats.Console`): the Mage's console: sign-up, Delivering on/off, the stock and the fee (`Eats.Console`), and the orders offered to the Mage (`Eats.DrawOffers`).
+- `Wuber/UI/Eats/Shop.lua` (`UI.Eats.Shop`): the buyer's screens: the list of Mages, the order sheet and the order's status (`Eats.ShopDraw`).
 - `Wuber/UI/Eats/Handover.lua` (`UI.Eats.Handover`): The hand-over and can't-reach sheets. (empty module so far; a later step fills it).
 - `Wuber/UI/Eats/Tracker.lua` (`UI.Eats.Tracker`): The buyer's tracker: the Mage on the map and the honest estimate line. (empty module so far; a later step fills it).
 - `Wuber/UI/Eats/Offer.lua` (`UI.Eats.Offer`): (2.7.7) Wuber Eats offers in the player's own game: the food and water card (sitting down to eat bought food, or after a fight low on health or mana), the "Wuber Eats is here" card and the Wuber Eats mark beside the minimap button; one Eats card an hour, Not now quiets them for the session, nothing is sent. New file: a full game restart.
@@ -312,8 +312,8 @@ Section B, the hooks it adds (one line each, all "-- rings"):
   5. Net.Beacons driverTTL:  Mod.ttl(d)  -> a told row does not expire by today's time-to-live (this module drops it).
   6. Net.Beacons heardBeacon, after the old row is found:  Mod.firstHand(old)  -> a driver's own D makes her row first-hand.
 The wanted place: Mod.want(place) sets it (tests and the many-clients harness). In real play it is read, once a second
-  and only while the window is open, from the place filter of the rider list (the state table of UI.Kit, never written):
-  the place the rider typed. The simple "Where to?" screen asks for every place (""): its tiles show several places at
+  and only while the window is open, from UI.RiderPlaces() (asked through Net.Discovery, riderPlaces): the place the rider
+  picked. The simple "Where to?" screen asks for every place (""): its tiles show several places at
   once. No place, no lists: the rounds run as in section A.
 "Where to?" offers first-hand drivers only (a told row cannot be booked): while it shows a tile with no driver, or no open
   driver at all, and the home has told her of open drivers, one or two of them get a plain Q (whereAsk); her own D makes

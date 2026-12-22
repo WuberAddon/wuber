@@ -201,8 +201,8 @@ local QUICK = { "2662x2089@1", "1920x1080@2.2" }
 -- Unknown files (Core, Theme, Kit, Window, Fold...) map to every shot.
 local FILE_SCREENS = {
 	{ "UI/Rider/Home", { "home", "chat_home" } }, { "UI/Rider/HomeMap", { "home", "worldmap" } },
-	{ "UI/Rider/Cards", { "home", "confirm" } }, { "UI/Rider/Booking", { "confirm" } }, { "UI/Rider/Confirm", { "confirm" } },
-	{ "UI/Rider/Ride", { "portal", "tracker", "pay", "stranger", "raincheck" } },
+	{ "UI/Rider/Cards", { "home", "confirm" } }, { "UI/Rider/Booking", { "confirm", "finding" } }, { "UI/Rider/Confirm", { "confirm", "home", "where" } },
+	{ "UI/Rider/Ride", { "portal", "tracker", "pay", "stranger", "raincheck", "finding" } },
 	{ "UI/Rider/Pay", { "pay", "stranger", "raincheck" } }, { "UI/Rider/Done", { "done_", "raincheck" } },
 	{ "UI/Rider/Trips", { "trips" } }, { "UI/Rider/Wrapped", { "wrapped" } }, { "UI/Rider/WorldMap", { "worldmap" } }, { "UI/Rider/SeaRoute", { "worldmap" } }, { "UI/Tips", { "tipcard" } },
 	{ "UI/Minimap", { "minimap_hover" } },

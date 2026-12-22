@@ -1,4 +1,4 @@
--- Home's destination chips (Wuber/UI/Rider/Home.lua, UI.FillPlaceChips): filled again for the same drivers and filter,
+-- Home's destination chips (Wuber/UI/Rider/ListBar.lua, UI.FillPlaceChips): filled again for the same drivers and filter,
 -- the chips are left alone, with fewer game calls. What must not change: a chip row filled through many lists (few
 -- places, many places that no longer fit the roomy look, a searched place, none) looks exactly like a fresh row filled
 -- once with the last of them. Daylight UI is on.

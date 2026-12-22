@@ -5,8 +5,11 @@
 --   (2.8) "Where to drive now" in the busy-zone hint's place for a Warlock who is not open: the place most riders want
 --   where Wuber hears nobody summoning, how many and how recent;
 --   (2.6.5) closed-crew wish toast (05a) and Riders are looking nudge (05b: minimap gold dot + places hover, Drive tab mark, capped quiet toast).
+--   (3.0) the same as plain data and named actions (Mod.Data and the other ...Data functions, Mod.Acts), near the end of the file;
+--   their test is tests/v3_places/data_test.lua.
 -- API: D.screens.demand, D.screens.places, D.DemandCard, D.EnsurePlacesPill, D.DrawPlacesPill, D.HidePlacesPill, D.PlacesBusinessSub
--- Internals: List, Range, Here, IsEligible, PlaceList, drawLine, hideLine, serve, Busy, busyText, drawBusy, hideBusy, maybeCrewWishToast, ridersLooking, ridersLookingTipLine, ridersLookingToastText, maybeRidersLookingToast, whereToDrive, drawWhere
+-- Internals: List, Range, Here, IsEligible, PlaceList, drawLine, hideLine, serve, Busy, busyText, drawBusy, hideBusy, maybeCrewWishToast, ridersLooking, ridersLookingTipLine, ridersLookingToastText, maybeRidersLookingToast, whereToDrive, drawWhere,
+--   Data, SheetData, LineData, HintData, PillData, CardData, BusinessData, WantedData, WishToastData, LookingToastData, Acts, page
 -- Uses: UI.Driver.Screens
 -- Later: UI.Driver.State (RidersHere, run time), Net.Slots (W.ChannelNote, run time), Net.BusyZones (W.BusyZones.Summary, run time), Net.DriverList (W.DriverList.PlaceSummary, run time), UI.Driver.Mini (W.UI.ShowDrive, run time), UI.Minimap (W.UI.RefreshMinimap, run time), UI.Window (syncDriveTabMark, run time)
 -- Events: listens BOUNTY, BUSYZONES, DRIVERS, DRIVE, SETTINGS, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, On ZONE_CHANGED_NEW_AREA, On PLAYER_ENTERING_WORLD; fires (none)
@@ -111,13 +114,13 @@ function P.priceDash()
 end
 
 -- "50s–1g" (one price when low = high), or nil when no pledge is known
-local function Range(e)
+local function Range(e, sep)
 	local lo, hi = N(e.low), N(e.high)
 	if not lo and not hi then return nil end
 	lo, hi = lo or hi, hi or lo
 	if lo > hi then lo, hi = hi, lo end
 	if lo == hi then return money(lo) end
-	return money(lo) .. P.priceDash() .. money(hi)
+	return money(lo) .. (sep or P.priceDash()) .. money(hi)
 end
 
 -- how long ago the newest rider pinned it ("newest": W.Bounty.Demand's age in seconds; a time()
@@ -145,9 +148,9 @@ local function Here(place, at)
 	return here:lower() == place:lower()
 end
 
-local function detail(e)
+local function detail(e, sep)
 	local bits = { W.Plural(e.riders, "%d rider", "%d riders") }
-	local range = Range(e)
+	local range = Range(e, sep)
 	if range then bits[#bits + 1] = range end
 	local ago = age(e)
 	if ago then bits[#bits + 1] = W.Lf("newest %s", ago) end
@@ -171,7 +174,7 @@ end
 local function placeRow(parent, w)
 	local r = CreateFrame("Frame", nil, parent)
 	r:SetSize(w, 56) -- (design 3) the line under the place is the row's full width, below the button
-	r.bg = T.Rounded(r, "card", 12, "BACKGROUND", 0)
+	r.bg = T.Rounded(r, "card", 12, "BACKGROUND", 0, nil, "whole")
 	r.coin = T.Icon(r, "coin", 16, "muted", "ARTWORK")
 	r.coin:SetPoint("LEFT", r, "LEFT", 12, 0)
 	r.place = T.Text(r, "body", "white", "LEFT", "bold")
@@ -346,9 +349,9 @@ function P.statusInfo(e)
 	return W.L["Open"], "teal"
 end
 
-function P.priceText(e)
+function P.priceText(e, sep)
 	if type(e) ~= "table" then return nil end
-	local sep = P.priceDash()
+	sep = sep or P.priceDash()
 	if N(e.lo) and N(e.hi) then
 		if e.lo == e.hi then return money(e.lo) end
 		return money(e.lo) .. sep .. money(e.hi)
@@ -363,13 +366,13 @@ function P.priceText(e)
 	return nil
 end
 
-function P.subText(e, compact)
+function P.subText(e, compact, sep)
 	local bits = {}
 	local drv = N(e.drivers) or 0
 	local wait = N(e.waiting) or 0
 	local asked = N(e.askedHour) or 0
 	local bty = N(e.bountyRiders) or 0
-	local pr = P.priceText(e)
+	local pr = P.priceText(e, sep)
 	if drv > 0 then
 		bits[#bits + 1] = W.Plural(drv, "%d driver", "%d drivers")
 		if wait > 0 then
@@ -1417,6 +1420,452 @@ W.Listen("DRIVERS", function() syncRidersLooking(true); refreshPlacesUI() end)
 W.Listen("DRIVE", function() if dr("IsOpen") == true then clearLookingNotNow() end; syncRidersLooking(false) end)
 W.Listen("SETTINGS", function(key) if key == "ridersWaiting" or key == "drive.watchBounty" then syncRidersLooking(key == "ridersWaiting"); refreshPlacesUI() end end)
 for _, ev in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "ZONE_CHANGED_NEW_AREA", "PLAYER_ENTERING_WORLD" }) do W.On(ev, function() syncRidersLooking(false) end) end
+
+---------------------------------------------------------------------------
+-- (3.0) The same screens as plain data and named actions, for the version 3 drawing. Nothing below touches a frame, and
+-- today's drawing above does not use it yet. One function per view, each (arg, out) -> out, or nil when there is
+-- nothing to show; arg.wide: the window's two panes. A place's id is its English name, and every button carries it.
+--   Data               the page "Places right now" (arg: Mod.page = { sort, note }, made by Acts.enter)
+--   SheetData          the sheet "What riders want"
+--   LineData, HintData the console above the riders: the bounty line; riders looking, or where to drive now
+--   PillData, CardData the console: the pill under the riders (one pane), the card in the side pane (two panes)
+--   BusinessData       the "Places" row of "Your business"
+--   WantedData         the minimap's dot and line, the Drive tab's mark
+--   WishToastData, LookingToastData  the two notices of a closed window (Acts.tellWish, Acts.tellLooking say them)
+---------------------------------------------------------------------------
+
+-- [data]
+do
+	local NO_ARG = {}
+	local SORTS = { "pressure", "waiting", "nodriver" }
+
+	-- a client's own font (Russian, Korean, Chinese) has no long dash. It is chosen at load (Locale.font) and stays when
+	-- the player chose English, so the language shown now (Locale.Font) is only half the question
+	local function dash()
+		local L = W.Locale
+		return (L.font or L.Font()) and "-" or "–"
+	end
+
+	-- one button; its table is used again. None here has an `off`: where the driver stands is asked in the click (Acts.serve),
+	-- because a reason written when the button was drawn would still refuse a driver who has arrived since
+	local function offer(t, field, label, act, arg, tip)
+		local o = t[field]
+		if not o then o = {} t[field] = o end
+		o.label, o.act, o.arg, o.tip = label, act, arg, tip
+		return o
+	end
+
+	-- the table of the thing `id` at place i of the list: the one it had before (wherever it stood), else a new one
+	local function itemAt(list, i, id)
+		for j = i, #list do
+			if list[j].id == id then
+				list[i], list[j] = list[j], list[i]
+				return list[i]
+			end
+		end
+		local t = { id = id }
+		if list[i] then list[#list + 1] = list[i] end
+		list[i] = t
+		return t
+	end
+	local function trim(list, n)
+		for i = #list, n + 1, -1 do list[i] = nil end
+	end
+
+	local function serveHint(place)
+		return W.Lf("Opens your price and place with %s chosen. Riders who wanted it hear you serve it.", W.PlaceLabel(place)) -- Tip
+	end
+	local function travelHint(place)
+		return W.Lf("Travel to %s first. Wuber summons riders to where you stand.", W.PlaceLabel(place))
+	end
+	local function boardHint()
+		return W.L["Open and busy summon drivers Wuber hears right now, plus riders waiting in their lines and asks heard in the last hour. Prices are what other open drivers list — your price is always yours."] -- Tip
+	end
+
+	-- what a place of the summary says, on the page and on the card
+	local function placeItem(it, e, at, sep, compact)
+		it.place = e.place
+		it.title = W.PlaceLabel(e.place)
+		it.status = S(e.status) or "open"
+		it.word, it.tone = P.statusInfo(e)
+		it.mine = e.mine == true
+		it.here = Here(e.place, at)
+		it.full = P.subText(e, false, sep) -- (the tooltip's first line; under it comes tipText)
+		it.sub = compact and P.subText(e, true, sep) or it.full
+		it.tipText = boardHint()
+		return it
+	end
+
+	function Mod.Data(arg, out)
+		arg, out = arg or NO_ARG, out or {}
+		out.title = W.L["Places right now"] -- row
+		out.sub = W.L["Where riders are waiting or asking"]
+		out.foot = W.L["Shows places your Wuber heard right now and in the last hour. Prices are what other open drivers list — your price is always yours."] -- Para
+		local sort = arg.sort or SORTS[1]
+		out.sort = sort
+		out.sorts = out.sorts or {}
+		for i, id in ipairs(SORTS) do
+			local ch = out.sorts[i]
+			if not ch then ch = { id = id } out.sorts[i] = ch end
+			ch.on = id == sort
+			offer(ch, "offer", id == "waiting" and W.L["Most waiting"] or id == "nodriver" and W.L["No driver yet"] or W.L["Busy & few drivers"],
+				"sort", id, W.L["Sort places by this view."]) -- Tip
+		end
+		local note = S(arg.note)
+		out.note = note and note ~= "" and travelHint(note) or nil
+		local all = P.summary()
+		local list = sortPlacesForScreen(all, sort)
+		local at, sep = hereName(), dash()
+		out.items = out.items or {}
+		for i, e in ipairs(list) do
+			local it = placeItem(itemAt(out.items, i, e.place), e, at, sep, false)
+			if it.here then it.title = it.title .. " " .. W.L["(you are here)"] end
+			if it.mine then
+				it.offer = nil -- (2.9.5) a place I summon at already: nothing to serve, nowhere to travel
+			elseif it.here then
+				offer(it, "offer", W.L["Serve it"], "serve", e.place, W.Lf("Opens your price and place with %s chosen. Your price stays yours.", W.PlaceLabel(e.place)))
+			else
+				offer(it, "offer", W.L["Go there"], "travel", e.place, travelHint(e.place))
+			end
+		end
+		out.count = #list
+		trim(out.items, out.count)
+		if out.count > 0 then
+			out.empty = nil
+		elseif sort == "nodriver" and #all > 0 then
+			out.empty = W.L["Every active place has a driver right now."] -- Para
+		else
+			out.empty = W.L["No busy places heard in the last hour. Leave Wuber open while you play and active spots will show here."] -- Para
+		end
+		return out
+	end
+
+	function Mod.SheetData(_, out)
+		out = out or {}
+		out.title = W.L["What riders want"] -- Tip
+		out.sub = W.L["Places nobody summons to right now"]
+		out.foot = W.L["A bounty is a wish, not a payment: riders still pay your fare. Wuber never moves gold."]
+		local list = List(MAX_PLACES)
+		local at, sep = hereName(), dash()
+		out.items = out.items or {}
+		for i, e in ipairs(list) do
+			local it = itemAt(out.items, i, e.place)
+			it.place = e.place
+			it.title = W.PlaceLabel(e.place)
+			it.sub = detail(e, sep)
+			it.full = it.sub
+			it.tipText = W.L["Riders pinned a bounty for this place: nobody summons there right now. A bounty is a wish, not a payment: they still pay your fare."] -- Tip
+			it.here = Here(e.place, at)
+			offer(it, "offer", W.L["Serve it"], "serve", e.place,
+				it.here and serveHint(e.place) or W.L["Go there to serve them. Wuber summons riders to where you stand."]) -- Tip
+		end
+		out.count = #list
+		trim(out.items, out.count)
+		out.empty = out.count == 0 and W.L["Nobody is asking for a place right now."] or nil
+		return out
+	end
+
+	-- the bounties the line over the riders is about: Advanced and one pane only (two panes: the card says it)
+	local function lineList(arg)
+		if arg.wide or not W.Advanced() then return nil end
+		local list = List(MAX_PLACES)
+		return #list > 0 and list or nil
+	end
+
+	function Mod.LineData(arg, out)
+		local list = lineList(arg or NO_ARG)
+		if not list then return nil end
+		out = out or {}
+		local top = list[1]
+		local more = #list > 1 and (" · " .. W.Lf("+%d more", #list - 1)) or ""
+		out.place, out.riders = top.place, top.riders
+		out.title = W.L["What riders want"] -- Tip
+		offer(out, "offer", W.Plural(top.riders, "%d rider wants %s", "%d riders want %s", W.PlaceLabel(top.place)) .. more, "openWanted", nil,
+			W.L["Riders pinned bounties for places nobody summons to right now. Tap to see them all and serve one."]) -- Tip
+		return out
+	end
+
+	-- "where": a closed Warlock and a place worth naming; else "looking": riders heard asking. Never both.
+	-- text, then second, then third (nil: no such line); tone is text's, the others are always quiet
+	function Mod.HintData(arg, out)
+		arg = arg or NO_ARG
+		local e, short = whereToDrive(), false
+		if e then
+			-- what the page says of that place already is not said again: the bounties beside it (two panes) say all of
+			-- it, the bounty line above names the place and the riders
+			local line = arg.wide and List(MAX_PLACES) or lineList(arg)
+			for i = 1, line and (arg.wide and #line or 1) or 0 do
+				if W.SamePlace(line[i].place, e.place) == true and line[i].riders >= e.riders then
+					if arg.wide then e = nil else short = true end
+					break
+				end
+			end
+		end
+		if e then
+			out = out or {}
+			local ago = W.Lf("newest %s", W.Ago(e.newest))
+			out.kind, out.tone, out.place, out.riders = "where", "white", e.place, e.riders
+			out.text = short and ago or (W.Plural(e.riders, "%d rider wants %s", "%d riders want %s", W.PlaceLabel(e.place)) .. " · " .. ago)
+			out.second, out.third = W.L["No driver heard there right now"], nil
+			out.title = W.L["Where to drive now"] -- Tip
+			out.tipText = W.L["Two or more riders asked for this place, and your Wuber hears no driver there. It only knows what it heard in the last 30 minutes: riders may have left since."] -- Tip
+			return out
+		end
+		local s = Busy()
+		local text, zone, quiet
+		if s then text, zone, quiet = busyText(s) end
+		if not text then return nil end
+		out = out or {}
+		out.kind, out.tone, out.place, out.riders = "looking", "muted", nil, nil
+		out.text, out.second, out.third = text, zone or quiet, zone and quiet or nil
+		out.title = W.L["Riders looking"] -- Tip
+		out.tipText = W.L["Wuber players who asked for a driver in the last 10 minutes, each counted once. Wuber does not know where riders stand: a zone shows only when a rider asked you for a summon to a place in it."] -- Tip
+		return out
+	end
+
+	function Mod.PillData(arg, out)
+		if (arg or NO_ARG).wide then return nil end
+		local top = P.summary()[1]
+		if not top then return nil end
+		out = out or {}
+		local _, tone = P.statusInfo(top)
+		out.place, out.tone = top.place, tone
+		out.title = W.L["Places right now"] -- row
+		offer(out, "offer", P.pillText(top), "openPlaces", nil, boardHint())
+		return out
+	end
+
+	function Mod.CardData(arg, out)
+		if not (arg or NO_ARG).wide then return nil end
+		local list = P.summary()
+		if #list == 0 then return nil end
+		out = out or {}
+		out.title = W.L["Places right now"] -- row
+		out.tipText = boardHint()
+		local all = W.L["See all places Wuber hears right now and in the last hour."] -- Tip
+		offer(out, "all", W.L["See all"], "openPlaces", nil, all) -- row
+		local at, sep = hereName(), dash()
+		out.items = out.items or {}
+		out.count = math.min(#list, SIDE_MAX_PLACES)
+		for i = 1, out.count do
+			local e = list[i]
+			local it = placeItem(itemAt(out.items, i, e.place), e, at, sep, true)
+			-- the button is "Serve it" where I stand, else the status word: a click on it opens the page. A place I summon
+			-- at has the status word too, so `here` (the strong button) is not said of it
+			if it.mine then
+				it.here = false
+				offer(it, "offer", it.word, "openPlaces", nil, all)
+			elseif it.here then
+				offer(it, "offer", W.L["Serve it"], "serve", e.place, serveHint(e.place))
+			else
+				offer(it, "offer", it.word, "see", e.place, travelHint(e.place))
+			end
+		end
+		trim(out.items, out.count)
+		return out
+	end
+
+	function Mod.BusinessData(_, out)
+		if not P.isEligible() then return nil end
+		out = out or {}
+		local value, tone = D.PlacesBusinessSub(true)
+		out.value, out.tone = value ~= "" and value or nil, tone
+		offer(out, "offer", W.L["Places"], "openPlaces", nil, -- row
+			W.L["Where riders are waiting or asking right now, how many drivers are open, and going prices."]) -- Tip
+		return out
+	end
+
+	-- arg.drivers: UI.Drivers()'s answer, when the caller has it to hand
+	function Mod.WantedData(arg, out)
+		local info = ridersLooking((arg or NO_ARG).drivers)
+		if not info then return nil end
+		out = out or {}
+		out.riders, out.line = info.total, ridersLookingTipLine(info)
+		return out
+	end
+
+	-- a saved list of times without the ones that no longer count (or lie ahead: the clock was put back)
+	function P.recent(list, t, secs)
+		local kept = {}
+		for _, ts in ipairs(type(list) == "table" and list or {}) do
+			if type(ts) == "number" and t - ts < secs and ts <= t + 60 then kept[#kept + 1] = ts end
+		end
+		return kept
+	end
+	function P.saved(name)
+		local d = W.db and W.db.drive
+		local t = type(d) == "table" and d[name] or nil
+		return type(t) == "table" and t or NO_ARG
+	end
+	function P.placeHushed(t, place)
+		local by = P.saved("wishToast").byPlace
+		local ts = type(by) == "table" and by[place:lower()] or nil
+		return type(ts) == "number" and t - ts < WISH_HOUR and ts <= t + 60
+	end
+
+	-- a closed crew, all in the group, and 2 riders for one place. nil too while a cap holds it back
+	function Mod.WishToastData(_, out)
+		if dr("IsOpen") == true then return nil end
+		if not DR.on or dr("Mode") ~= "sell" or dr("CrewShort") ~= false then return nil end
+		if dr("IsWarlock") ~= true or dr("IsCaptain") == false or dr("Lock") or W.provider then return nil end
+		if inCombat() or W.NewsHeldInside() == true then return nil end
+		local t = wishStamp()
+		if not t or #P.recent(P.saved("wishToast").at, t, WISH_HOUR) >= WISH_MAX_HOUR then return nil end
+		local pick
+		for _, e in ipairs(List(MAX_PLACES)) do
+			if e.riders >= 2 and not P.placeHushed(t, e.place) then pick = e break end
+		end
+		if not pick then return nil end
+		out = out or {}
+		out.kind, out.place, out.riders = "ask", pick.place, pick.riders
+		out.text = W.Plural(pick.riders, "%d rider wants %s", "%d riders want %s", W.PlaceLabel(pick.place))
+		out.act, out.tipText = "openConsole", W.L["Click to open your driver console."] -- Tip
+		offer(out, "first", W.L["Open my shift"], "openShift", nil, -- Toast
+			W.L["Start taking riders: Wuber shows you on riders' maps, answers whispers and invites people who ask."]) -- Tip
+		return out
+	end
+
+	-- 2 riders nobody open serves. nil too while a cap, a wish note just shown or two "Not now" hold it back
+	function Mod.LookingToastData(_, out)
+		local info, t = ridersLooking(), wishStamp()
+		if not info or not t then return nil end
+		if #P.recent(P.saved("wishToast").at, t, WISH_QUIET_GAP) > 0 then return nil end
+		local lt = P.saved("lookingToast")
+		local quiet = N(lt.quietUntil)
+		if quiet and t < quiet and quiet <= t + LOOKING_SILENCE + 60 then return nil end
+		if #P.recent(lt.at, t, LOOKING_DAY) >= LOOKING_MAX_DAY or #P.recent(lt.at, t, LOOKING_GAP) > 0 then return nil end
+		out = out or {}
+		local known = driverIsSetUp()
+		out.kind, out.riders, out.known = "offer", info.total, known
+		out.text = ridersLookingToastText(info)
+		if known then
+			out.act, out.tipText = "lookingConsole", W.L["Click to open your driver console."] -- Tip
+			offer(out, "first", W.L["Open up"], "openUp", nil, -- Toast
+				W.L["Start taking riders: Wuber shows you on riders' maps, answers whispers and invites people who ask."]) -- Tip
+		else
+			out.act, out.tipText = "seeHow", W.L["Click to open Wuber."] -- Tip
+			offer(out, "first", W.L["See how"], "seeHow", nil, -- Toast
+				W.L["Sell summons: your driver console, crew, messages and earnings (Warlocks and their crews)."]) -- Tip
+		end
+		offer(out, "second", W.L["Not now"], "notNow", nil, W.L["Hide this card."]) -- Tip
+		return out
+	end
+end
+
+-- [acts]
+do
+	Mod.page = { sort = "pressure", note = nil } -- what the page remembers: the sort stays, the note goes with each opening
+	local KNOWN_SORT = { pressure = true, waiting = true, nodriver = true }
+	local Acts = {}
+	Mod.Acts = Acts
+
+	local function redraw()
+		if type(D.Refresh) == "function" then D.Refresh(true) end
+		return true
+	end
+	local function priceSheet(place) -- (it only chooses the place: the price is never filled in for the driver)
+		if D.ShowSheet("sheet", { dest = place }) == true then return true end
+		return false, "closed"
+	end
+	local function places(note)
+		if D.ShowScreen("places", note and { notePlace = note } or nil) == true then return true end
+		return false, "closed"
+	end
+	local function openShift()
+		if openFromWishToast() ~= false then return true end
+		return false, inCombat() and "fight" or "closed"
+	end
+
+	-- the page is opened: arg.notePlace, the place the card was clicked for
+	function Acts.enter(arg)
+		Mod.page.note = type(arg) == "table" and S(arg.notePlace) or nil
+		return true
+	end
+	function Acts.sort(id)
+		if not KNOWN_SORT[id] then return false, "unknown" end
+		Mod.page.sort = id
+		return redraw()
+	end
+	-- Each button's words have an act of their own, so a click does what was read, also when the driver has walked since.
+	-- "Serve it", on the page, the sheet and the card: the price and place sheet where the driver stands, else it says so
+	function Acts.serve(place)
+		if not Here(place) then
+			serve(place) -- (the words why not)
+			redraw()
+			return false, "elsewhere"
+		end
+		if Mod.page.note then
+			Mod.page.note = nil
+			redraw()
+		end
+		return priceSheet(place)
+	end
+	-- "Go there", on the page: only the note "Travel to %s first" (none once the driver stands there). Moves and sends nothing
+	function Acts.travel(place)
+		Mod.page.note = not Here(place) and place or nil
+		return redraw()
+	end
+	-- the status word on the card: the page, with that note
+	function Acts.see(place) return places(not Here(place) and place or nil) end
+	function Acts.openPlaces() return places() end
+	function Acts.openWanted()
+		if D.ShowSheet("demand") == true then return true end
+		return false, "closed"
+	end
+
+	-- the notices' buttons
+	function Acts.openConsole() showDriveConsole() return true end
+	function Acts.openShift() return openShift() end
+	function Acts.openUp() clearLookingNotNow() return openShift() end
+	function Acts.lookingConsole() clearLookingNotNow() showDriveConsole() return true end
+	function Acts.seeHow() clearLookingNotNow() seeHowToDrive() return true end
+	function Acts.notNow() noteLookingNotNow() return true end
+
+	-- says a notice, and only then counts it. nil data: "nothing"; the screen is busy or the toast was held back: "held"
+	local function press(name)
+		return function()
+			local U = W.UI
+			if type(U.Act) == "function" then return U.Act(Mod, name) end
+			return Acts[name]()
+		end
+	end
+	local function button(o) return { label = o.label, tip = o.tip, fn = press(o.act) } end
+	local function say(d)
+		if not d then return false, "nothing" end
+		local U = W.UI
+		if type(W.db) ~= "table" or U.MayOpen("toast") ~= true then return false, "held" end
+		local shown = U.Toast(d.text, d.kind, press(d.act), nil, d.second and { button(d.first), button(d.second) } or button(d.first))
+		if not shown then return false, "held" end
+		if type(shown) == "table" then shown.tip = d.tipText end
+		if type(W.db.drive) ~= "table" then DR.InitDB() end
+		return true
+	end
+	function Acts.tellWish()
+		local d = Mod.WishToastData()
+		local okSaid, why = say(d)
+		if not okSaid then return false, why end
+		local t, was, by = wishStamp(), P.saved("wishToast"), {}
+		for pk, ts in pairs(type(was.byPlace) == "table" and was.byPlace or {}) do
+			if type(pk) == "string" and P.placeHushed(t, pk) then by[pk] = ts end
+		end
+		by[d.place:lower()] = t
+		local at = P.recent(was.at, t, WISH_HOUR)
+		at[#at + 1] = t
+		W.db.drive.wishToast = { at = at, byPlace = by }
+		return true
+	end
+	function Acts.tellLooking()
+		local okSaid, why = say(Mod.LookingToastData())
+		if not okSaid then return false, why end
+		local t, was = wishStamp(), P.saved("lookingToast")
+		local at, notNow = P.recent(was.at, t, LOOKING_DAY), N(was.notNow) or 0
+		at[#at + 1] = t
+		if N(was.quietUntil) and notNow >= 2 then notNow = 0 end -- (a silence that is over)
+		W.db.drive.lookingToast = { at = at, notNow = notNow }
+		return true
+	end
+end
+-- [end]
 
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
 Mod.List = List

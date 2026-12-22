@@ -26,7 +26,6 @@ local ENTRIES = {
 	{ ids = "words-home-de-stuck words-home-de-drawn words-home-ru-stuck words-home-ru-drawn", step = 6,
 		why = "Summon me hangs under the place tiles: a long name wraps and pushes it down (English too)",
 		broken = "the button keeps its place when words change in a fight" },
-	{ ids = "rings-moved", why = "ring discovery reads the page inside a silent pcall", step = 1, broken = "ring discovery never stops without a word" },
 	{ ids = "ask-zone", why = "a zone typed is no place to ask for, and no town is offered", step = 6, broken = "a zone offers its towns" },
 	{ ids = "ask-hands-over", why = "a driver who opens there is only said in a message that goes away", step = 6, waits = "ask-hands-over-tried",
 		broken = "a minute and a half after a driver opened, the page still names them" },

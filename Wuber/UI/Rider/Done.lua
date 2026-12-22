@@ -3,7 +3,7 @@
 -- API: UI.RaincheckAskable
 -- Internals: buildDone, buildSorry, buildThanks, askPill
 -- Uses: UI.Kit
--- Later: UI.Share (the share pill's registration, at run time), Drive.Mail (Mod.RiderLine: the unpaid end's
+-- Later: UI.Share (the share pill's registration, at run time), UI.Rider.Confirm (Acts.pinFor, tierChip), Drive.Mail (Mod.RiderLine: the unpaid end's
 --   "Send 5g to Anita Lift by mail, subject Wuber."), Net.Heard (W.Heard.Card, SayThanks, CardDone at run time)
 -- Events: listens (none); fires (none)
 -- Standalone: no
@@ -90,51 +90,10 @@ local function hasOrigGroupMember(r)
 	return false
 end
 
-local SELF_PIN_GAP = 30 * 60
-
-local function nowSec()
-	return type(time) == "function" and time() or 0
-end
-
-local function placeKey(place)
-	if not place then return nil end
-	if type(W.PlaceKey) == "function" then
-		local k = call(W.PlaceKey, place)
-		if type(k) == "string" and k ~= "" then return k end
-	end
-	return place:lower()
-end
-
 local function samePlace(a, b)
 	if not (S(a) and S(b)) then return false end
 	if type(W.SamePlace) == "function" then return call(W.SamePlace, a, b) == true end
 	return a:lower() == b:lower()
-end
-
-local function selfPinStore()
-	local holder = type(W.db) == "table" and W.db or ui
-	if type(holder.selfPinAt) ~= "table" then holder.selfPinAt = {} end
-	return holder.selfPinAt
-end
-
-local function tryAutoPin(place)
-	if not S(place) or inCombat() then return false end
-	if type(W.InInstance) == "function" and call(W.InInstance) == true then return false end
-	local k = placeKey(place)
-	local store = selfPinStore()
-	local t = nowSec()
-	if k and store[k] and t - (N(store[k]) or 0) < SELF_PIN_GAP then return false end
-	if UI.BountyMine and UI.BountyMine() then return false end
-	local B = W.Bounty
-	local copper = UI.BOUNTY_PICKS and UI.BOUNTY_PICKS[1] or 5000
-	if type(B) ~= "table" or type(B.Pin) ~= "function" then return false end
-	local ok = call(B.Pin, place, copper)
-	if ok then
-		ui.bountyPlace = place
-		if k then store[k] = t end
-		return true
-	end
-	return false
 end
 
 ---------------------------------------------------------------------------
@@ -661,7 +620,7 @@ local function buildSorry(body)
 			else
 				s.title:SetText(W.L["Nobody could take it right now"])
 			end
-			tryAutoPin(nobodyPlace)
+			W.Mod("UI.Rider.Confirm").Acts.pinFor(nobodyPlace)
 			local mine = UI.BountyMine and UI.BountyMine() or nil
 			local pinnedHere = mine and samePlace(mine.place, nobodyPlace) or false
 			s.sub:SetText(pinnedHere and W.L["Your wish is pinned: drivers see it."] or "")

@@ -1324,6 +1324,19 @@ test("probes2 b20 Settings Window: living themes controls (colorblind, particleI
 	w:advance(0.3)
 	eq(W.db.colorblind, false, "colorblind toggled back off")
 
+	-- (the walk of tests/buttons/ clicks one control of an id: "Off" and "Medium" of this file are the effects' and the window size's too)
+	for _, v in ipairs({ { 1, "off" }, { 3, "medium" } }) do
+		local seg = pi and pi.buttons and pi.buttons[v[1]]
+		ok(seg ~= nil, "particle intensity's segment " .. v[2])
+		c:scrollIntoView(seg)
+		w:advance(0.2)
+		clearOfTop(c, w, st, seg)
+		assertTopmost(c, seg, "Particle intensity " .. v[2])
+		c:clickOn(seg)
+		w:advance(0.3)
+		eq(W.db.particleIntensity, v[2], "the click saves " .. v[2])
+	end
+
 	if tb and W.UI and W.UI.ThemePicker then
 		c:scrollIntoView(tb)
 		w:advance(0.2)

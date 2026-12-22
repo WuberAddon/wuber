@@ -18,7 +18,8 @@ local function setup(opts)
 	local untag = E.tag({ Wuber = H.ADDONS.Wuber })
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR, { screenW = opts.sw or 1920, screenH = opts.sh or 1080,
-		saved = { Wuber = { coach = true } } }) -- (the first-open tips read: they are not the question)
+		saved = { Wuber = { coach = true, tipsOn = false, newsSeen = "9.9.9" } } }) -- (the first-open tips and What's new read: they are not the
+		-- question, and a card over the page hides it from the layout checker)
 	w:advance(15)
 	local W, UI = c.W, c.W.UI
 	if opts.usual then W.Usual = function() return { dest = opts.usual } end end
@@ -51,6 +52,17 @@ local function rect(f)
 	return { l = l or 0, b = b or 0, w = wd or 0, h = ht or 0, t = (b or 0) + (ht or 0) }
 end
 
+-- what the layout checker says about Home's own pieces: Home.lua's, and your bounty's row, which Confirm.lua draws
+local function homeProblems(c)
+	local bad = {}
+	for _, p2 in ipairs(E.check(c) or {}) do
+		local key = tostring(p2.key or "") .. " " .. tostring(p2.what or "") .. " " .. tostring(p2.detail or "")
+		-- (the sheet lies over the map by design: allowed in tests/layout/allow.lua)
+		if (key:find("Home.lua", 1, true) or key:find("Confirm.lua", 1, true)) and not key:find("HomeMap.lua:%d+ canvas") then bad[#bad + 1] = tostring(p2.kind) .. ": " .. key end
+	end
+	return bad
+end
+
 -- every shown part of the stack starts inside the list, nothing overlaps, and Tell me when a driver opens + More are reachable
 local function stackClear(c, label)
 	local UI = c.W.UI
@@ -72,12 +84,7 @@ local function stackClear(c, label)
 		end
 	end
 	-- the layout checker: nothing of Home's overlaps, lies under a box or is cut
-	local bad = {}
-	for _, p2 in ipairs(E.check(c) or {}) do
-		local key = tostring(p2.key or "") .. " " .. tostring(p2.what or "") .. " " .. tostring(p2.detail or "")
-		-- (the sheet lies over the map by design: allowed in tests/layout/allow.lua)
-		if key:find("Home.lua", 1, true) and not key:find("HomeMap.lua:%d+ canvas") then bad[#bad + 1] = tostring(p2.kind) .. ": " .. key end
-	end
+	local bad = homeProblems(c)
 	eq(#bad, 0, label .. ": layout problems in Home: " .. table.concat(bad, " | "))
 	ok(seen >= 3, label .. ": the title, main button and More are there (" .. seen .. ")")
 	-- Tell me when a driver opens is reachable: in the list's view now, or once the list is scrolled to its end
@@ -143,5 +150,15 @@ test("p242 H: H24-14 guard: after the bounty is taken down the stack stays clean
 	w:advance(1)
 	local s, e = stackClear(c, "taken down")
 	ok(not H.visible(s.bountyChip), "the bounty row is gone")
+	T.clean(w)
+end)
+
+test("p242 H: H24-14 guard: the check sees your bounty's row: its words over its button are a problem", function()
+	local w, c, W, UI = setup({ pin = "Orgrimmar" })
+	eq(#homeProblems(c), 0, "the row as it is")
+	local row = UI.state.screens.home.bountyChip
+	row.text:ClearAllPoints()
+	row.text:SetPoint("LEFT", row.close, "LEFT", 0, 0)
+	ok(table.concat(homeProblems(c), " | "):find('overlap: [^|]*"Take down" overlaps'), "words over the button: " .. table.concat(homeProblems(c), " | "))
 	T.clean(w)
 end)

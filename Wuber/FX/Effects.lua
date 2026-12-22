@@ -1,17 +1,19 @@
 -- Module: FX.Effects
 -- Purpose: the effects engine: art tables, the shared driver frame, flipbooks, crowns and badges, layered
---   screen effects, optional models (FX.Play, FX.Fullscreen, FX.Crown, FX.Badge...).
+--   screen effects, optional models (FX.Play, FX.Fullscreen, FX.Crown, FX.Badge...), the portal (FX.Portal).
 -- API: W.FX, FX.BADGE_IDS, FX.BadgeFirst, FX.TITLE_IDS, FX.TitleFirst, FX.TitleSheet, FX.TitleForRung,
 --   FX.TitleEmblem, FX.MyTitle, FX.Clip, FX.SheetInfo, FX.BookInfo, FX.Hash, FX.Mode, FX.FrameCoords, FX.TryNative, FX.Crown, FX.Badge,
 --   FX.Flipbook, FX.Has, Handle:Stop, Handle:IsPlaying, FX.Play, FX.Fullscreen, FX.StopAll, FX.Refresh,
 --   FX.Stats, FX.Model, FX.Goldify (the *_gold effects: portal_open_gold, portal_loop_gold, arrival_gold),
---   FX.Variants, FX.Variant, FX.ResolveBook, FX.AD_VIOLET, FX.AD_GOLD (2.6.5: the after-dark moments)
+--   FX.Variants, FX.Variant, FX.ResolveBook, FX.AD_VIOLET, FX.AD_GOLD (2.6.5: the after-dark moments),
+--   FX.Portal (3.0.0)
 -- Internals: (none)
 -- Uses: (none)
 -- Later: (none)
--- Events: listens (none); fires (none)
+-- Events: listens On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED; fires (none)
 -- Standalone: no
 -- Test: tests/fx/effects_test.lua
+-- Also tested in: tests/v3_foundation/portal_test.lua (FX.Portal)
 -- From: FX.lua 1-1078 (Wuber 2.2.1)
 --
 -- Wuber: effects. Pre-rendered flipbooks (Media/fx, made by tools/make_fx.py: a Cycles-
@@ -28,6 +30,7 @@
 --   W.FX.Flipbook(parent, name, size) -> a looping flipbook frame
 --   W.FX.Crown(parent, size, seed, look) -> the founder's or VIG's spinning crown (static when fx is off)
 --   W.FX.Badge(parent, id, size, gold)   -> a driver badge token (static unless fx is "full")
+--   W.FX.Portal(parent, size, opts) -> the portal: rune ring, swirl, clicker dots (its own chapter below)
 --   W.FX.Has(name), W.FX.Mode(), W.FX.Refresh(), W.FX.StopAll()
 --
 -- One shared driver frame: flipbooks step at 20 fps (at most MAX_LIVE at once, crowns
@@ -362,23 +365,30 @@ end
 
 local driver
 local driverShown = false        -- what driverOn last asked of the frame (created hidden)
+local others = false             -- more than portals moves: flipbooks or screen effects
 local live, liveCount = {}, 0   -- flipbooks animating now
 local waiting = {}               -- flipbooks that want to animate (over the cap): shown static
 local playing = {}               -- screen effects running
+local turning, turningN = {}, 0  -- portals on screen that move now (FX.Portal)
 local acc = 0
 local stepList = {} -- the flipbooks to step this frame (a copy of `live`, reused)
 
 local function driverOn()
 	if not driver then return end
-	local want = liveCount > 0 or next(playing) ~= nil
+	others = liveCount > 0 or next(playing) ~= nil
+	local want = others or turningN > 0
 	if want == driverShown then return end -- every frame asks; the frame is only told of a change
 	driverShown = want
 	if want then driver:Show() else driver:Hide() end
 end
 
-local stepBook, applyFrame, updateEffect, releaseEffect, loadSprites
+local stepBook, applyFrame, updateEffect, releaseEffect, loadSprites, stepPortals, refreshPortals, dropFailed
 
 local function onUpdate(_, elapsed)
+	if turningN > 0 then
+		stepPortals(elapsed)
+		if not others then return end
+	end
 	elapsed = W.Num(elapsed) or 0
 	local t = now()
 	for fx in pairs(playing) do
@@ -423,7 +433,10 @@ local function ensureDriver()
 	driver:Hide()
 	driver:SetScript("OnUpdate", function(self, elapsed)
 		local ok, err = pcall(onUpdate, self, elapsed)
-		if not ok then W.Error("fx driver", err) end
+		if not ok then
+			W.Error("fx driver", err)
+			dropFailed()
+		end
 	end)
 	return driver
 end
@@ -1435,6 +1448,875 @@ function FX.StopAll(fast)
 	end
 end
 
+---------------------------------------------------------------------------
+-- (3.0.0) The portal: rune ring, swirl and clicker dots
+---------------------------------------------------------------------------
+--   p = W.FX.Portal(parent, size, opts): a frame, placed, sized, shown and hidden like any other. It never takes the mouse,
+--       never moves another frame and never scales anything with words in it.
+--     size: how wide the whole portal is (with a ring: the ring; else the dark disc, or the swirl when it has no disc)
+--     opts.ring   true: the rune ring, the light round it and (Full) the sparks. Else only the swirl: the island, a map pin
+--     opts.disc   the dark disc under the swirl (as opts.ring unless given: on a black island it needs none)
+--     opts.turn   seconds the swirl takes for one turn (26 with a ring, else 5); false: it never turns
+--     opts.dots   how many clicker dots (true: 2). They stand on p.dotRow, under the portal: anchor that frame elsewhere for
+--                 a portal whose dots belong in a row of words
+--   p:Set{ open=, dots=, of= }: how it is now. open 0 shut .. 1 open; dots of the of clickers have tapped. What is not given
+--       stays. More, for the Riding screen: sweep (true while a driver is looked for: a light runs round the ring), dim (0 .. 1,
+--       it steps back behind the player's own character), colour (a colour role such as "founder" in place of the theme's
+--       accent), and hot (0 .. 1, 1 the moment the summon can be accepted: Full plays the burst once), power, rune, spin (its
+--       light, the ring's strength and its speed), which follow open and the dots unless they are given.
+--       false puts colour, hot, power, rune or spin back to what it is by itself. A nil in the table says nothing at all (Lua
+--       leaves it out), so a portal that serves one ride after another is told colour = isFounder and "founder" or false.
+--   p:Stop(): it stands still, at its end. p:Play(): it moves again (it does from the start).
+-- It moves only on screen: hidden, in a fight, with Reduce motion or Effects off it is one still picture and no script runs for
+-- it. All portals share the driver frame above and leave nothing behind in memory while they turn. A turn is drawn when its rim
+-- has moved half a screen pixel, a light when its strength has changed by a step the eye can see: that keeps it as cheap on a
+-- fast screen as on a slow one. What cannot be seen (the specks of a shut portal) is not turned.
+-- Until the game was restarted the grey pictures are not there (T.HasArt): the old violet portal, in its own colours.
+do
+	local OLD = "Interface\\AddOns\\Wuber\\Media\\"
+	local V3 = OLD .. "v3\\"
+	local RING, DISC, SWIRL = 220, 146, 146 * 1.16 -- the drawing's sizes, in its own units
+	local TURN, abs = pi * 2, math.abs
+	local RUNES_TURN, SWEEP_SPEED = 60, TURN / 3.2 -- seconds for one turn of the ring; the light runs round it in 3.2
+	local FAR_SHARE = 26 / 44 -- how fast the deeper swirl turns, beside the swirl
+	local SOFT = 1 / 8 -- the lights breathe this often (no step of it can be seen)
+	local SPARKS = 18
+
+	-- what glides, and how fast each gets where it is going
+	local KEYS = { "open", "power", "rune", "sweep", "spin", "hot", "dim" }
+	local RATE = { open = 2.6, power = 3.2, rune = 4.0, sweep = 4.0, spin = 2.4, hot = 3.6, dim = 2.6 }
+	local OWN = { "power", "rune", "spin" } -- (they follow the others unless they are given)
+
+	local all = setmetatable({}, { __mode = "k" })
+	local fighting = false
+	local dice -- a private one: the game's own is left alone (ride ids are drawn from it)
+
+	-- Colours. Every shade is worked out from one colour, the theme's accent or the role asked for: the accent's own hue at the
+	-- strength of the drawing's violet. Kept per role and worked out again only when that colour changed.
+	local palettes = {}
+	local function toHSV(r, g, b)
+		local hi, lo = max(r, g, b), min(r, g, b)
+		local d, h = hi - lo, 0
+		if d > 0 then
+			if hi == r then h = ((g - b) / d) % 6 elseif hi == g then h = (b - r) / d + 2 else h = (r - g) / d + 4 end
+		end
+		return h / 6, hi > 0 and d / hi or 0
+	end
+	local function shade(h, s, v)
+		local i = floor(h * 6)
+		local f = h * 6 - i
+		local p, q, t = v * (1 - s), v * (1 - s * f), v * (1 - s * (1 - f))
+		i = i % 6
+		if i == 0 then return { v, t, p } elseif i == 1 then return { q, v, p } elseif i == 2 then return { p, v, t }
+		elseif i == 3 then return { p, q, v } elseif i == 4 then return { t, p, v } end
+		return { v, p, q }
+	end
+	local function palette(role)
+		local TH = W.Theme
+		local r, g, b, light = 0.663, 0.455, 0.961, false
+		local lr, lg, lb = 0.08, 0.07, 0.16
+		if TH and TH.RGB then
+			r, g, b = TH.RGB(role)
+			light = type(TH.IsLight) == "function" and TH.IsLight() == true
+			lr, lg, lb = TH.RGB(light and "black" or "nightTop")
+		end
+		local P = palettes[role]
+		if P and P[1] == r and P[2] == g and P[3] == b and P.light == light and P.under == lr + lg + lb then return P end
+		P = P or {}
+		palettes[role] = P
+		P[1], P[2], P[3], P.light, P.under = r, g, b, light, lr + lg + lb
+		local h, s = toHSV(r, g, b)
+		local rich = min(1, s / 0.526)
+		local strong = max(0, s - 0.6)
+		-- the lights lie a little further round the colour wheel than the body, the shade a little less; but gold's lights go
+		-- to pale yellow and never on to green, and a blue portal is dark blue inside, not dark green
+		local up, down = (h + 0.08) % 1, (h - 0.06) % 1
+		if h > 0.06 and h < 0.24 then up = h + (0.15 - h) * 0.6 end
+		if h > 0.47 and h < 0.66 then down = h + (0.64 - h) * 0.5 end
+		P.mid = shade((h + 0.012) % 1, min(0.72, 0.573 * (0.45 + 0.55 * rich) + strong * 0.45), 0.855)
+		P.hot = shade(up, 0.03 + 0.16 * rich, 1)
+		P.deep = shade(down, 0.82 * (0.5 + 0.5 * rich), 0.20)
+		P.glow = shade(h, min(0.72, 0.57 * (0.45 + 0.55 * rich) + strong * 0.4), 1)
+		local k = light and 0.32 or 0.38 -- a dot that is not lit
+		P.off = { r * k + lr * (1 - k), g * k + lg * (1 - k), b * k + lb * (1 - k) }
+		return P
+	end
+
+	-- Pictures. The new ones are white and come in several sizes: the step nearest above the size on screen is taken (T.ART).
+	local function art()
+		local TH = W.Theme
+		if TH and type(TH.ART) == "table" and type(TH.HasArt) == "function" and TH.HasArt() == true then return TH.ART end
+		return nil
+	end
+	local function setFile(t, path, wrap)
+		if t.wuberFile == path then return end
+		t.wuberFile = path
+		pcall(t.SetTexture, t, path, wrap or "CLAMP", wrap or "CLAMP")
+	end
+	-- gives how much larger the picture's square is than what is drawn on it
+	local function ladder(t, steps, name, px, wrap)
+		local best, square = steps[1], steps[2]
+		for i = 1, #steps, 2 do
+			if steps[i] >= px * 0.88 then best, square = steps[i], steps[i + 1] end
+		end
+		setFile(t, V3 .. name .. "_" .. best, wrap)
+		return square / best
+	end
+	local function free(t) -- what turns or glides must not jump from pixel to pixel
+		call(t, "SetSnapToPixelGrid", false)
+		call(t, "SetTexelSnappingBias", 0)
+		return t
+	end
+	local function piece(p, layer, sub, blend, cut)
+		local t = free(p:CreateTexture(nil, layer, nil, sub))
+		t:SetPoint("CENTER", p, "CENTER", 0, 0)
+		if blend then t:SetBlendMode(blend) end
+		if cut and p.hole then t:AddMaskTexture(p.hole) end
+		return t
+	end
+	local function colour(t, c) t:SetVertexColor(c[1], c[2], c[3], 1) end
+	-- a strength, told to the game only when it changed enough to be seen
+	local function fade(t, a, coarse)
+		if a < 0 then a = 0 elseif a > 1 then a = 1 end
+		local was = t.wuberA
+		if was then
+			local d = a - was
+			if d < 0 then d = -d end
+			if d < (coarse or 0.004) and (d == 0 or a > 0 and a < 1) then return end
+		end
+		t.wuberA = a
+		t:SetAlpha(a)
+	end
+	local function show(t, on)
+		if t.wuberOn == on then return end
+		t.wuberOn = on
+		t:SetShown(on)
+	end
+	-- a picture that turns: one that cannot be seen is not turned either, and comes back at the angle of now
+	local function showTurned(t, on, angle)
+		if on and not t.wuberOn then t:SetRotation(angle) end
+		show(t, on)
+		return on
+	end
+	local function width(t, w)
+		if t.wuberW and w - t.wuberW < 0.05 and t.wuberW - w < 0.05 then return end
+		t.wuberW = w
+		t:SetSize(w, w)
+	end
+
+	-- How it may move now: "full", "calm" or "off" (T.MayMove counts the setting, Reduce motion, hidden and a fight; until it is
+	-- there, the same from here).
+	local function level(p)
+		if p.stopped or fighting then return "off" end
+		local TH = W.Theme
+		if TH and type(TH.MayMove) == "function" then
+			local ok, v = pcall(TH.MayMove, p)
+			if ok and (v == "full" or v == "calm" or v == "off") then return v end
+		end
+		if W.InCombat() then return "off" end
+		local mode = FX.Mode()
+		return mode == "light" and "calm" or mode
+	end
+
+	local function build(p)
+		p.built = true
+		local A = art()
+		p.art = A
+		if A and p.disced then p.hole = free(p:CreateMaskTexture()) p.hole:SetPoint("CENTER", p, "CENTER", 0, 0) end
+		if p.ringed then
+			p.glow = piece(p, "BACKGROUND", 0)
+			setFile(p.glow, A and V3 .. "discglow" or OLD .. "glow")
+			if A then
+				p.runeGlow = piece(p, "BORDER", 0)
+				setFile(p.runeGlow, V3 .. "runes_glow")
+				p.comet = piece(p, "BORDER", 1)
+				setFile(p.comet, V3 .. "sweep")
+				show(p.comet, false)
+			end
+			p.runes = piece(p, "BORDER", 2)
+			if not A then setFile(p.runes, OLD .. "fx\\runes") end
+		end
+		if p.disced then
+			p.dark = piece(p, "ARTWORK", 0)
+			if not A then setFile(p.dark, OLD .. "circle") end
+		end
+		p.swirl = piece(p, "ARTWORK", 2, nil, true)
+		if not A then
+			setFile(p.swirl, OLD .. "portal_still")
+			return
+		end
+		p.streak = piece(p, "ARTWORK", 3, nil, true)
+		if p.ringed then
+			p.dust = piece(p, "ARTWORK", 4, nil, true)
+			setFile(p.dust, V3 .. "dust")
+			p.dust:SetVertexColor(249 / 255, 197 / 255, 62 / 255, 1) -- gold in every theme
+			p.rim = piece(p, "ARTWORK", 5)
+			setFile(p.rim, V3 .. "vig")
+			p.core = piece(p, "ARTWORK", 6, "ADD", true)
+			setFile(p.core, V3 .. "glow")
+			p.heart = piece(p, "ARTWORK", 7, "ADD")
+			setFile(p.heart, V3 .. "spark")
+		end
+	end
+
+	-- What only Full draws is made the first time it is wanted.
+	-- A spark flies off the disc in a straight line, as from a turning wheel, brightens at once and fades out on the way. The
+	-- game itself moves it (an animation of its own, with no scale in it), so it costs Wuber nothing until it has landed. Every
+	-- flight has another way; a spark keeps its size and its pace, so that the game is told only what is new.
+	local function throw(p, i, wait)
+		local s, v, k = p.sparks[i], p.v, p.k
+		local strength = 0.35 + 0.65 * v.open * min(1.4, v.power)
+		local from, a = 40 + dice() * 26, dice() * TURN
+		local x, y = cos(a) * from, sin(a) * from
+		a = a - math.acos(from / 118) * (0.75 + 0.25 * dice())
+		local dx, dy = (cos(a) * 118 - x) * k, (sin(a) * 118 - y) * k
+		s:SetPoint("CENTER", p, "CENTER", x * k, y * k)
+		width(s, s.size * k)
+		if not s.strength or abs(strength - s.strength) > 0.01 then
+			s.strength = strength
+			local seconds = s.slow / (0.8 + 0.7 * strength)
+			s.seconds = seconds
+			s.up:SetDuration(seconds * 0.17)
+			s.out:SetDuration(seconds * 0.17)
+			s.on:SetDuration(seconds * 0.83)
+			s.down:SetStartDelay(seconds * 0.2)
+			s.down:SetDuration(seconds * 0.63)
+			local seen = min(1, strength)
+			s.up:SetToAlpha(seen)
+			s.down:SetFromAlpha(seen)
+		end
+		wait = wait and dice() * s.seconds or 0
+		if wait ~= s.wait then
+			s.wait = wait
+			s.up:SetStartDelay(wait)
+			s.out:SetStartDelay(wait)
+		end
+		s.out:SetOffset(dx * 0.31, dy * 0.31)
+		s.on:SetOffset(dx * 0.69, dy * 0.69)
+		s.fly:Play()
+	end
+	local function part(ag, kind, order, smooth)
+		local a = ag:CreateAnimation(kind)
+		a:SetOrder(order)
+		if smooth then a:SetSmoothing(smooth) end
+		return a
+	end
+	local function buildFull(p)
+		p.far = piece(p, "ARTWORK", 1, nil, true)
+		p.wave = piece(p, "BACKGROUND", 1)
+		setFile(p.wave, V3 .. "wave")
+		show(p.wave, false)
+		p.flash = piece(p, "OVERLAY", 0)
+		setFile(p.flash, V3 .. "glow")
+		show(p.flash, false)
+		dice = dice or newRng(11)
+		p.sparks = {}
+		for i = 1, SPARKS do
+			local s = piece(p, "OVERLAY", 1)
+			setFile(s, V3 .. "spark")
+			s:SetAlpha(0) -- (between two flights)
+			s.size, s.slow = 7 + dice() * 8, 1.5 + dice() * 1.9
+			s.fly = s:CreateAnimationGroup()
+			s.out, s.up = part(s.fly, "Translation", 1), part(s.fly, "Alpha", 1)
+			s.on, s.down = part(s.fly, "Translation", 2, "OUT"), part(s.fly, "Alpha", 2)
+			s.up:SetFromAlpha(0)
+			s.down:SetToAlpha(0)
+			s.fly:SetScript("OnFinished", function()
+				if p.extrasOn then throw(p, i) end
+			end)
+			p.sparks[i] = s
+		end
+	end
+
+	local function paint(p)
+		local P = palette(p.role)
+		p.P = P
+		for i = 1, p.dotsMade do
+			local d = p.dotRow[i]
+			colour(d.off, P.off)
+			colour(d.on, P)
+			colour(d.glow, P)
+		end
+		if not p.built then return end
+		if p.runes then
+			colour(p.glow, P.glow)
+			colour(p.runes, P)
+			p.whiteAt = nil
+		end
+		if p.runeGlow then colour(p.runeGlow, P) end
+		if p.comet then colour(p.comet, P.light and P or P.hot) end
+		if p.dark then colour(p.dark, P.deep) end
+		if p.art then
+			colour(p.swirl, P.mid)
+			colour(p.streak, P.hot)
+		else
+			-- the old picture has its own colours: only a founder's gold is drawn over it, as before 3.0
+			local gold = p.role ~= "accent"
+			call(p.swirl, "SetDesaturated", gold)
+			colour(p.swirl, gold and P or C.white)
+		end
+		if p.rim then
+			local d = P.deep
+			p.rim:SetVertexColor(d[1] * 0.4, d[2] * 0.4, d[3] * 0.4, 1)
+			fade(p.rim, 0.10)
+			colour(p.core, P.glow)
+			colour(p.heart, C.white)
+		end
+		if p.far then
+			colour(p.far, P.glow)
+			colour(p.wave, P.light and P or P.glow)
+			colour(p.flash, P.light and P.glow or P.hot)
+			p.flash:SetBlendMode(P.light and "BLEND" or "ADD")
+			for i = 1, SPARKS do
+				if i % 3 == 0 then p.sparks[i]:SetVertexColor(249 / 255, 197 / 255, 62 / 255, 1) else colour(p.sparks[i], P.light and P or P.hot) end
+			end
+		end
+	end
+
+	-- Sizes and picture steps, for the portal's size and the screen's pixels now.
+	local function pixels(p)
+		local tall
+		if type(GetPhysicalScreenSize) == "function" then
+			local _, h = GetPhysicalScreenSize()
+			tall = W.Num(h)
+		end
+		if not tall or tall <= 0 then tall = 768 end
+		return (W.Num(call(p, "GetEffectiveScale")) or 1) * tall / 768
+	end
+	local function shape(p)
+		local A = p.art
+		local px = pixels(p)
+		p.px = px
+		local w = W.Num(p:GetWidth()) or 0
+		if w <= 0 then w = p.asked end
+		local k = w / (p.ringed and RING or p.disced and DISC or SWIRL)
+		p.k = k
+		if p.dark then
+			local more = A and ladder(p.dark, A.disc, "disc", DISC * k * px) or 1
+			width(p.dark, DISC * k * more)
+			if p.hole then
+				more = ladder(p.hole, A.disc, "disc", DISC * k * px, "CLAMPTOBLACKADDITIVE")
+				width(p.hole, DISC * k * more)
+			end
+		end
+		-- the old picture is the whole disc: it stands in the dark one, where the new swirl is wider and cut off
+		p.wide = (A or not p.disced) and SWIRL * k or DISC * k
+		p.more = 1
+		if A then
+			p.more = ladder(p.swirl, A.swirl, "swirl", p.wide * px)
+			ladder(p.streak, A.streak, "streak", p.wide * px)
+			if p.far then p.farMore = ladder(p.far, A.swirl, "swirl", p.wide * 1.35 * px) end
+		end
+		if p.runes then
+			width(p.runes, RING * k * (A and ladder(p.runes, A.runes, "runes", RING * k * px) or 1))
+			width(p.glow, 212 * k)
+		end
+		if p.runeGlow then width(p.runeGlow, RING * k) width(p.comet, RING * k) end
+		if p.rim then width(p.rim, DISC * k) end
+		-- radians the rim has to turn to move half a pixel (the swirl is seen as far as the disc). A screen with smaller pixels
+		-- needs no finer steps: at most as on one 1080 high
+		local seen = min(px, (W.Num(call(p, "GetEffectiveScale")) or 1) * 1080 / 768)
+		p.swirlStep = 0.5 / max(1, (p.disced and DISC or SWIRL) * k * seen / 2)
+		p.runeStep = 0.5 / max(1, RING * k * seen / 2)
+	end
+
+	-- the dots
+	local function dotFile(t, A, px)
+		if A then return ladder(t, A.disc, "disc", px) end
+		setFile(t, OLD .. "circle")
+		return 1
+	end
+	local function layDots(p)
+		local row, n = p.dotRow, p.t.of
+		if not row then return end
+		local A, px = art(), pixels(p)
+		for i = p.dotsMade + 1, n do
+			local d = { v = 0, pulse = 0 }
+			d.glow = free(row:CreateTexture(nil, "ARTWORK", nil, 0))
+			setFile(d.glow, A and V3 .. "glow" or OLD .. "glow")
+			d.off, d.on = row:CreateTexture(nil, "ARTWORK", nil, 1), row:CreateTexture(nil, "ARTWORK", nil, 2)
+			d.off:SetPoint("CENTER", row, "LEFT", 4 + (i - 1) * 18, 0)
+			d.on:SetPoint("CENTER", d.off, "CENTER", 0, 0)
+			d.glow:SetPoint("CENTER", d.off, "CENTER", 0, 0)
+			show(d.glow, false)
+			fade(d.on, 0)
+			row[i] = d
+			p.dotsMade = i
+		end
+		for i = 1, p.dotsMade do
+			local d = row[i]
+			local more = dotFile(d.off, A, 8 * px)
+			dotFile(d.on, A, 8 * px)
+			width(d.off, 8 * more)
+			width(d.on, 8 * more)
+			show(d.off, i <= n)
+			show(d.on, i <= n)
+			if i > n then
+				d.pulse = 0
+				show(d.glow, false)
+			end
+		end
+		row:SetSize(max(1, n * 18 - 10), 8)
+	end
+	local function drawDots(p)
+		for i = 1, p.dotsMade do
+			local d = p.dotRow[i]
+			fade(d.on, d.v)
+			if d.pulse > 0.01 then
+				width(d.glow, 14 + 26 * (1 - d.pulse))
+				fade(d.glow, 0.9 * d.pulse)
+			end
+			show(d.glow, d.pulse > 0.01)
+		end
+	end
+
+	-- The lights swell and sink a little, slowly: at 1, or a little to either side of it.
+	local function breathe(p, at)
+		if not p.runes then return end
+		fade(p.glow, p.glowA * at)
+		if p.runeGlow then
+			fade(p.runeGlow, p.runeGlowA * at)
+			fade(p.core, p.coreA * at)
+			fade(p.heart, p.heartA * at)
+		end
+	end
+	-- The strengths and widths for the values now in p.v.
+	local function lights(p)
+		local v, k, P = p.v, p.k, p.P
+		local open, power, hot = v.open, v.power, v.hot
+		local w = p.wide * (0.62 + 0.38 * open) * (1 + 0.05 * hot)
+		width(p.swirl, w * p.more)
+		local a = min(1, 0.50 + 0.50 * open) * (1 - 0.30 * v.dim)
+		fade(p.swirl, a)
+		if p.streak then
+			width(p.streak, w * p.more)
+			fade(p.streak, a)
+		end
+		if p.far then
+			p.farOn = showTurned(p.far, p.extrasOn == true and open > 0.004, p.farAt)
+			if p.farOn then
+				width(p.far, w * 1.35 * p.farMore)
+				fade(p.far, 0.26 * a * open)
+			end
+		end
+		if p.runes then
+			p.glowA = (0.20 + 0.15 * open) * power
+			fade(p.runes, v.rune)
+			local white = P.light and 0 or 0.55 * hot -- the ring glows white-hot when the summon is ready
+			if not p.whiteAt or abs(white - p.whiteAt) > 0.01 or white == 0 and p.whiteAt ~= 0 then
+				p.whiteAt = white
+				p.runes:SetVertexColor(P[1] + (1 - P[1]) * white, P[2] + (1 - P[2]) * white, P[3] + (1 - P[3]) * white, 1)
+			end
+		end
+		if p.runeGlow then
+			p.dustOn = showTurned(p.dust, open > 0.004, p.swirlAt)
+			width(p.dust, w)
+			fade(p.dust, a * open)
+			width(p.core, (64 + 46 * power + 90 * (1 - open)) * k)
+			p.coreA = (0.16 + 0.30 * (1 - open) + 0.40 * hot) * power * (1 - 0.5 * v.dim)
+			width(p.heart, (13 + 4 * hot) * k)
+			p.heartA = (0.35 + 0.45 * open) * (1 - v.dim)
+			p.runeGlowA = v.rune * (0.42 + 0.45 * hot)
+			fade(p.comet, v.sweep * (P.light and 0.75 or 0.60))
+			show(p.comet, v.sweep > 0.004)
+		end
+		breathe(p, p.breath)
+	end
+
+	-- Turns the ring on by the seconds given, and the light that runs round it.
+	local function turnRing(p, dt)
+		local a = (p.runeAt - dt * p.runeSpeed) % TURN
+		p.runeAt = a
+		p.runes:SetRotation(a)
+		if p.runeGlow then
+			if p.runeEven then p.runeGlow:SetRotation(a) end -- (a soft light: every other time)
+			p.runeEven = not p.runeEven
+		end
+	end
+	-- How fast it turns now, and how long it may wait before the next picture: until the swirl's rim (tick) or the ring's
+	-- (ringTick) has moved half a pixel; no time at all while anything glides or bursts. The light that runs round the ring is
+	-- fast: it alone is turned in every frame, the rest keeps its own step.
+	local function pace(p)
+		local spin = p.v.spin
+		p.swirlSpeed, p.runeSpeed = (p.rate or 0) * spin, TURN / RUNES_TURN * spin
+		p.cometOn = p.comet and p.v.sweep > 0.004
+		p.lively = p.busy or p.extrasOn
+		p.ringTick = p.runes and min(SOFT, p.runeStep / max(0.001, p.runeSpeed)) or SOFT
+		local step = p.rate and min(SOFT, p.swirlStep / max(0.001, p.swirlSpeed)) or SOFT
+		p.tick = (p.busy or p.burst) and 0 or step
+		p.farTick = step / FAR_SHARE -- (slower, so it has moved its half pixel later)
+	end
+
+	-- The ring that runs outwards and the flash, once, as the summon can be accepted (Full).
+	local function drawBurst(p, dt)
+		local b = p.burst + dt
+		local k = min(1, b / 1.1)
+		local out = 1 - (1 - k) ^ 3
+		width(p.wave, (150 + 150 * out) * p.k)
+		fade(p.wave, 0.85 * (1 - k) ^ 1.5)
+		show(p.wave, k < 1)
+		local f = min(1, b / 0.12) * max(0, 1 - b / 0.75)
+		width(p.flash, (170 + 130 * out) * p.k)
+		fade(p.flash, 0.75 * f * f)
+		show(p.flash, f > 0)
+		p.burst = b <= 1.5 and b or nil
+	end
+
+	-- Every value glides to where it is going. False when all are there.
+	local function glide(p, dt)
+		local v, t, busy = p.v, p.t, false
+		for i = 1, #KEYS do
+			local key = KEYS[i]
+			local d = t[key] - v[key]
+			if d ~= 0 then
+				if d < 0.0015 and d > -0.0015 then
+					v[key] = t[key]
+				else
+					v[key] = v[key] + d * (1 - exp(-dt * RATE[key]))
+					busy = true
+				end
+			end
+		end
+		for i = 1, p.dotsMade do
+			local d = p.dotRow[i]
+			local to = i <= t.dots and 1 or 0
+			local by = to - d.v
+			if by ~= 0 then
+				if by < 0.0015 and by > -0.0015 then d.v = to else d.v = d.v + by * (1 - exp(-dt * 9)) busy = true end
+			end
+			if d.pulse > 0 then
+				d.pulse = max(0, d.pulse - dt / 0.9)
+				busy = true
+			end
+		end
+		return busy
+	end
+	local function settle(p)
+		for i = 1, #KEYS do p.v[KEYS[i]] = p.t[KEYS[i]] end
+		for i = 1, p.dotsMade do
+			local d = p.dotRow[i]
+			d.v, d.pulse = i <= p.t.dots and 1 or 0, 0
+		end
+		p.busy = false
+	end
+
+	local function drop(p)
+		local at = p.turningAt
+		if not at then return end
+		local last = turning[turningN]
+		turning[at], last.turningAt = last, at
+		turning[turningN] = nil
+		turningN = turningN - 1
+		p.turningAt = nil
+	end
+	-- What only Full shows: the deeper swirl and the sparks (the burst only while it runs).
+	local function extras(p, on)
+		if not p.far or p.extrasOn == on then return end
+		p.extrasOn = on -- (the deeper swirl: lights)
+		for i = 1, SPARKS do
+			local s = p.sparks[i]
+			s.fly:Stop()
+			show(s, on)
+			if on then throw(p, i, true) end
+		end
+		if not on then
+			p.burst, p.farOn = nil, false
+			show(p.far, false)
+			show(p.wave, false)
+			show(p.flash, false)
+		end
+	end
+	-- One still picture, at its end: upright, no light running round, no sparks.
+	local function rest(p)
+		drop(p)
+		driverOn()
+		p.level = "off"
+		settle(p)
+		p.burst = nil
+		if not p.built then return end
+		p.swirlAt, p.farAt, p.runeAt, p.cometAt = 0, 0, 0, 0
+		p.breath = 1
+		p.swirl:SetRotation(0)
+		if p.streak then p.streak:SetRotation(0) end
+		if p.dust then p.dust:SetRotation(0) end
+		if p.runes then p.runes:SetRotation(0) end
+		if p.runeGlow then p.runeGlow:SetRotation(0) end
+		extras(p, false)
+		lights(p)
+		if p.comet then show(p.comet, false) end -- a light that stands still looks like a smudge
+		drawDots(p)
+	end
+
+	-- Looks again at whether it is on screen, how it may move and how large a pixel is; true while it moves.
+	local function look(p)
+		if W.Plain(call(p, "IsVisible")) ~= true then
+			drop(p)
+			driverOn()
+			settle(p)
+			extras(p, false) -- (the game drops the flight of a hidden spark without a word: they are thrown anew)
+			p.level = "off" -- (drawn again when it is next seen)
+			return false
+		end
+		if not p.built then
+			build(p)
+			shape(p)
+			paint(p)
+		elseif abs(pixels(p) - p.px) > 0.001 then
+			shape(p)
+			lights(p)
+			layDots(p)
+		end
+		local lv = level(p)
+		if lv == "off" then
+			rest(p)
+			return false
+		end
+		if lv == "full" and p.art and p.ringed then
+			if not p.far then
+				buildFull(p)
+				shape(p)
+				paint(p)
+			end
+		end
+		if p.level ~= lv then
+			p.level = lv
+			extras(p, lv == "full")
+			lights(p)
+			drawDots(p)
+		end
+		pace(p)
+		if not p.turningAt then
+			turningN = turningN + 1
+			turning[turningN] = p
+			p.turningAt = turningN
+			ensureDriver()
+			driverOn()
+		end
+		return true
+	end
+
+	-- eight times a second: the lights breathe; every half second it looks round again
+	local function soften(p, gone)
+		p.sinceSoft = 0
+		p.swirlAt, p.cometAt = p.swirlAt % TURN, p.cometAt % TURN
+		p.age = p.age + gone
+		p.breath = 1 + 0.07 * sin(p.age * 1.15)
+		breathe(p, p.breath)
+		p.sinceLook = p.sinceLook + 1
+		if p.sinceLook >= 4 then
+			p.sinceLook = 0
+			look(p)
+		end
+	end
+	-- what does not go on all the time: values that glide, and Full's own
+	local function extra(p, gone)
+		if p.busy then
+			p.busy = glide(p, gone)
+			lights(p)
+			drawDots(p)
+			pace(p)
+		end
+		if p.farOn then
+			local owed = p.farGone + gone
+			if owed < p.farTick then
+				p.farGone = owed
+			else
+				p.farGone = 0
+				p.farAt = (p.farAt + owed * p.swirlSpeed * FAR_SHARE) % TURN
+				p.far:SetRotation(p.farAt)
+			end
+		end
+		if p.burst then
+			drawBurst(p, gone)
+			if not p.burst then pace(p) end
+		end
+	end
+
+	local current -- the one that is drawn now (should it fail)
+	stepPortals = function(dt)
+		if dt > 0.1 then dt = 0.1 end
+		local list = turning
+		for i = turningN, 1, -1 do
+			local p = list[i]
+			current = p
+			if p.cometOn then
+				local a = p.cometAt - dt * SWEEP_SPEED
+				p.cometAt = a
+				p.comet:SetRotation(a)
+			end
+			local gone = p.gone + dt
+			if gone < p.tick then
+				p.gone = gone
+			else
+				p.gone = 0
+				local a = p.swirlAt + gone * p.swirlSpeed
+				p.swirlAt = a
+				p.swirl:SetRotation(a)
+				if p.streak then p.streak:SetRotation(a) end
+				if p.dustOn then p.dust:SetRotation(a) end
+				if p.lively then extra(p, gone) end
+				gone = p.ringGone + gone
+				if gone < p.ringTick then
+					p.ringGone = gone
+				else
+					p.ringGone = 0
+					if p.runes then turnRing(p, gone) end
+					gone = p.sinceSoft + gone
+					p.sinceSoft = gone
+					if gone >= SOFT then soften(p, gone) end
+				end
+			end
+		end
+		current = nil
+	end
+	-- one that failed stands still for good: never the same error every frame
+	dropFailed = function()
+		if not current then return end
+		current.stopped = true
+		drop(current)
+		current = nil
+		driverOn()
+	end
+	local function lookSafe(p)
+		local ok, err = pcall(look, p)
+		if not ok then W.Error("fx portal", err) drop(p) end
+	end
+	local function repaint(p) -- the theme changed
+		paint(p)
+		if p.built and not p.turningAt then lookSafe(p) end
+	end
+	refreshPortals = function()
+		for p in pairs(all) do lookSafe(p) end
+		driverOn()
+	end
+
+	-- where the light, the ring and the speed go when nobody says otherwise: they follow how far it is open and the dots
+	local function follow(p)
+		local t, own = p.t, p.own
+		local open, done = t.open, t.of > 0 and t.dots >= t.of
+		local power = open < 0.12 and 0.75 + 0.15 * open / 0.12 or 0.9 + 0.1 * max(0, open - 0.35) / 0.65
+		local rune = open < 0.12 and 0.55 + 0.30 * open / 0.12 or min(1, 0.85 + 0.15 * (open - 0.12) / 0.5)
+		if done then power = power + 0.25 end
+		t.hot = own.hot or (done and 0.35 or 0)
+		t.power = own.power or power + max(0, 1.5 - power) * (own.hot or 0)
+		t.rune = own.rune or rune
+		t.spin = own.spin or 1 + (done and 0.8 or 0) + 0.4 * (own.hot or 0)
+	end
+	local function share(x) -- 0 .. 1, or a switch
+		if x == true then return 1 elseif x == false then return 0 end
+		return clamp01(W.Num(x) or 0)
+	end
+	local function Set(p, o)
+		if type(o) ~= "table" then return p end
+		local t, own = p.t, p.own
+		local litWas, hotWas = t.dots, t.hot
+		if o.open ~= nil then t.open = share(o.open) end
+		if o.sweep ~= nil then t.sweep = share(o.sweep) end
+		if o.dim ~= nil then t.dim = share(o.dim) end
+		if o.hot ~= nil then own.hot = o.hot and share(o.hot) or nil end
+		for _, key in ipairs(OWN) do
+			if o[key] ~= nil then own[key] = o[key] and max(0, min(3, W.Num(o[key]) or 1)) or nil end
+		end
+		if o.of ~= nil then
+			local n = max(0, min(10, floor(W.Num(o.of) or 0)))
+			if n ~= t.of then
+				t.of = n
+				layDots(p)
+				paint(p)
+			end
+		end
+		if o.dots ~= nil then t.dots = max(0, floor(W.Num(o.dots) or 0)) end
+		if o.colour ~= nil then
+			local role = type(o.colour) == "string" and o.colour or "accent"
+			if role ~= p.role then
+				p.role = role
+				paint(p)
+			end
+		end
+		follow(p)
+		p.busy, p.lively, p.tick = true, true, 0
+		if p.turningAt then
+			for i = litWas + 1, min(t.dots, p.dotsMade) do p.dotRow[i].pulse = 1 end
+			if t.hot >= 1 and hotWas < 1 and p.extrasOn then p.burst = 0 end -- (once)
+		else
+			settle(p)
+			if p.built and p:IsVisible() then rest(p) elseif p.dotsMade > 0 then drawDots(p) end
+		end
+		return p
+	end
+
+	function FX.Portal(parent, size, opts)
+		opts = type(opts) == "table" and opts or {}
+		local ok, res = pcall(function()
+			local p = CreateFrame("Frame") p:SetParent(parent or UIParent) -- (made bare, then parented, as the flipbooks are)
+			p.asked = W.Num(size) or 32
+			p:SetSize(p.asked, p.asked)
+			call(p, "EnableMouse", false)
+			p.wuberFX, p.kind = true, "portal"
+			p.ringed = opts.ring and true or false
+			p.disced = opts.disc == nil and p.ringed or opts.disc and true or false
+			local seconds = opts.turn == nil and (p.ringed and 26 or 5) or opts.turn and W.Num(opts.turn) or nil
+			p.rate = seconds and seconds > 0 and TURN / seconds or nil
+			p.role = "accent"
+			p.level = "off"
+			p.v = { open = 1, power = 1, rune = 1, sweep = 0, spin = 1, hot = 0, dim = 0 }
+			p.t = { open = 1, power = 1, rune = 1, sweep = 0, spin = 1, hot = 0, dim = 0, dots = 0, of = 0 }
+			p.own = {}
+			p.swirlAt, p.farAt, p.runeAt, p.cometAt = 0, 0, 0, 0
+			p.breath, p.ringGone, p.ringTick, p.farGone, p.farTick = 1, 0, 0, 0, 0
+			p.gone, p.tick, p.sinceLook, p.sinceSoft, p.age = 0, 0, 0, 0, 0
+			p.dotsMade = 0
+			if opts.dots then
+				local row = CreateFrame("Frame", nil, p)
+				call(row, "EnableMouse", false)
+				row:SetPoint("TOP", p, "BOTTOM", 0, -8)
+				p.dotRow = row
+				p.t.of = opts.dots == true and 2 or max(0, min(10, floor(W.Num(opts.dots) or 0)))
+			end
+			follow(p)
+			settle(p)
+			p.Set = Set
+			p.Play = function(self)
+				self.stopped = nil
+				lookSafe(self)
+			end
+			p.Stop = function(self)
+				self.stopped = true
+				lookSafe(self)
+			end
+			p:SetScript("OnShow", lookSafe)
+			p:SetScript("OnHide", lookSafe)
+			p:SetScript("OnSizeChanged", function(self)
+				if self.built and pcall(shape, self) then pcall(lights, self) lookSafe(self) end
+			end)
+			all[p] = true
+			layDots(p)
+			local TH = W.Theme
+			if TH and type(TH.OnTheme) == "function" then
+				TH.OnTheme(p, repaint)
+			end
+			paint(p)
+			lookSafe(p)
+			return p
+		end)
+		if ok then return res end
+		W.Error("fx portal", res)
+		return nil
+	end
+
+	if type(W.On) == "function" then
+		-- (said just before the fight locks the secure buttons: whoever asks the game then still hears "no fight")
+		W.On("PLAYER_REGEN_DISABLED", function()
+			fighting = true
+			refreshPortals()
+		end)
+		W.On("PLAYER_REGEN_ENABLED", function()
+			fighting = false
+			refreshPortals()
+		end)
+	end
+end
+
 -- Settings changed: every flipbook re-checks whether it moves; "off" ends all effects, "light" ends full-screen ones.
 function FX.Refresh()
 	local mode = FX.Mode()
@@ -1449,6 +2331,7 @@ function FX.Refresh()
 	for book in pairs(books) do
 		if book.kind ~= "layer" then pcall(refreshBook, book) end
 	end
+	refreshPortals()
 end
 
 -- Counts, for the self-test and the tests.
@@ -1457,7 +2340,7 @@ function FX.Stats()
 	for _ in pairs(playing) do n = n + 1 end
 	local w = 0
 	for _ in pairs(waiting) do w = w + 1 end
-	return { live = liveCount, waiting = w, playing = n, driver = driver ~= nil and W.Plain(call(driver, "IsShown")) == true }
+	return { live = liveCount, waiting = w, playing = n, portals = turningN, driver = driver ~= nil and W.Plain(call(driver, "IsShown")) == true }
 end
 
 ---------------------------------------------------------------------------

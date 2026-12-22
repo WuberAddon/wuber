@@ -1,5 +1,6 @@
 -- Real-click probes (via Client:clickOn) for Demand, Bird, Mini, FlightPins, Pins, and WorldMap.
--- Note: Wuber/UI/Driver/State.lua and Wuber/UI/Rider/Booking.lua have no clickable controls of their own.
+-- Note: Wuber/UI/Rider/Booking.lua has no clickable controls of its own; UI/Driver/State.lua's (the fare, today's take, the Sell / Raid
+-- switch) are probed with the console's in b17_screen_probes_test.lua and probes/driver.lua.
 local T = ...
 local H, test, ok, eq = T.H, T.test, T.ok, T.eq
 local Lib = assert(loadfile(T.dir .. "/buttons/lib.lua"))(T)

@@ -673,7 +673,7 @@ local function wordsW(fs)
 end
 local function layRow(r, wdt, hRead) -- wdt, hRead: the row's width and height when this paint has read them already
 	-- (#260, #272) the room a row gives its name and its right-hand words: textW (the font table's width) plus 7%, as the game
-	-- draws them (Build.lua and Mini.lua use textW as it is, with their own spare)
+	-- draws them (Build.lua, State.lua and Mini.lua use textW as it is, with their own spare)
 	local function textW(fs) return math.ceil(RowsTextW(fs) * 1.07) end
 	wdt = wdt or N(r:GetWidth()) or 300
 	-- the height the list gave the row: ours less what we added, unless the list has set it again since

@@ -3,7 +3,7 @@
 --   from UI.Rider.Pay, to open the app on the pay screen), the milestone / level-up pop card (UI.Celebrate,
 --   UI.ShowNextPop), favourite/watch online toasts, the note that another addon accepts summons by itself (AS).
 -- API: UI.MilestoneIcon, UI.MilestoneTile, UI.MilestoneInfo, UI.ShowNextPop, UI.Celebrate, UI.RaincheckOffer, UI.RaincheckDate, UI.RankCard, UI.FirstFareCard, UI.PioneerClaimCard
--- Internals: onRide, buildOffer, buildOfferCard, wireOffer, rankHeld, wireRank, buildRankCard
+-- Internals: onRide (rideMoved, rideToast), buildOffer, buildOfferCard, wireOffer, rankHeld, wireRank, buildRankCard
 -- Uses: UI.Kit, UI.Rider.Ride
 -- Later: UI.Share, UI.WhatsNew (PlaceBeside), UI.Tips (NoteTabAsked)
 -- Events: listens login, RIDE, MILESTONE, FAV_ONLINE, WATCH_HIT, RAINCHECK, DRIVE_RANK, DRIVE_PAID, DRIVE, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED; fires (none);
@@ -50,17 +50,21 @@ W.Listen("GIFTED", function(r)
 end)
 W.Listen("GIFT_NOPAY", function(r) UI.Toast(W.Lf("No need to pay: %s gifted this ride", giver(r)), "warn") end)
 
-local function onRide()
-	local rv = rideView()
-	if not rv then return end
+-- What a change of the ride DOES, apart from what is said about it. Returns true when the ride really moved on.
+local function rideMoved(rv)
 	-- the flight cost is quoted while the rider is still where they booked from
 	if rideActive(rv) and rv.rank <= RIDE_RANK.ingroup then UI.FlightQuote(rv) end
 	if rv.state == "done" then UI.CountFlightSaved(rv) end
 	local seen = ui.toasted[rv.id]
 	local mark = rv.state .. (rv.portalUp and "+portal" or "")
-	if seen == mark then return end
+	if seen == mark then return false end
 	ui.toasted[rv.id] = mark
 	ui.peek = nil -- the ride moved on: back to its screen
+	return true
+end
+
+-- What is said about it: one toast.
+local function rideToast(rv)
 	local who, dest, price = rv.short, rv.dest, money(rv.price)
 	if rv.portalUp then
 		UI.Toast(W.Lf("Accept the summon to %s!", W.PlaceLabel(dest)), "summon")
@@ -74,8 +78,6 @@ local function onRide()
 		end
 	elseif rv.state == "arrived" then
 		UI.Toast(W.Lf("You've arrived in %s", W.PlaceLabel(dest)), "found")
-		-- something still due: the app opens on the pay screen (UI.Rider.Pay; once per ride, not in combat)
-		if UI.OpenForPay then UI.OpenForPay("arrived") end
 	elseif rv.state == "paying" then
 		-- the same amount the pay card and strip ask for: what is left, plus the chosen tip
 		local due = UI.PayTotal and UI.PayTotal(rv)
@@ -87,6 +89,15 @@ local function onRide()
 	elseif rv.state == "failed" then
 		UI.Toast(W.L["The ride didn't work out"], "error")
 	end
+end
+
+-- RIDE (UI.Window calls it): a toast that cannot be drawn stops nothing after it, so paying never waits for one
+local function onRide()
+	local rv = rideView()
+	if not rv or not rideMoved(rv) then return end
+	W.Safe("ride toast", rideToast, rv)
+	-- something still due: the app opens on the pay screen (UI.Rider.Pay; once per ride, not in combat)
+	if rv.state == "arrived" and not rv.portalUp and UI.OpenForPay then UI.OpenForPay("arrived") end
 	UI.FlashMinimap(rv.portalUp and not (ui.win and ui.win:IsShown()))
 end
 
@@ -422,19 +433,12 @@ local function onlineToast(kind, driver, count)
 			text = W.Lf("%s is online · %s to %s", d.short, money(d.price), W.PlaceLabel(d.dest))
 		end
 	else
-		-- a pinned bounty's place is served now: say so; the bounty ends
-		local bplace = ui.bountyPlace
+		-- a pinned bounty's place is served now: say so, once (Net.Bounty knows the place, and whether it was said); the bounty ends
 		local B = W.Bounty
-		local mine = type(B) == "table" and type(B.Mine) == "function" and call(B.Mine) or nil
-		if type(mine) == "table" and S(mine.place) then bplace = mine.place end
-		-- the bounty just ended as served (BOUNTY listener): its place still counts for 10 s
-		local sv = ui.bountyServed
-		if not bplace and sv and sv.at and now() - sv.at < 10 then bplace = sv.place end
-		local same = bplace and type(W.SamePlace) == "function" and call(W.SamePlace, bplace, d.dest) == true
-		if same then
-			if ui.bountyServed and ui.bountyServed.at and now() - ui.bountyServed.at < 10 then return end
+		local bplace = B and call(B.IsFor, d.dest)
+		if bplace then
+			if call(B.TellServed, bplace) == false then return end
 			text = W.Lf("%s now summons to %s · %s. Your bounty ended.", d.short, W.PlaceLabel(d.dest), money(d.price))
-			ui.bountyServed = { place = bplace, at = now() }
 		elseif count > 1 then
 			text = W.Lf("%s drivers to %s are online · from %s", count, W.PlaceLabel(d.dest), money(d.price))
 		else
@@ -456,25 +460,13 @@ local function onlineToast(kind, driver, count)
 	UI.Toast(text, kind, open, nil, nil, still)
 end
 -- The rider's bounty ended because a driver serves the place now (Net.Bounty: BOUNTY("mine", nil,
--- "served", driverName)): one toast, whichever of this and WATCH_HIT comes first.
-W.Listen("BOUNTY", function(kind, b, why, who)
+-- "served", driverName, place)): one toast, whichever of this and WATCH_HIT comes first (W.Bounty.TellServed).
+W.Listen("BOUNTY", function(kind, b, why, who, place)
 	if kind ~= "mine" then return end
-	if not b and why == "served" then
-		local place = ui.bountyPlace
-		if place and not (ui.bountyServed and ui.bountyServed.at and now() - ui.bountyServed.at < 10) then
-			UI.Toast(W.Lf("%s now summons to %s. Your bounty ended.", S(who) and W.ShowName(S(who), "driver") or W.L["A driver"], W.PlaceLabel(place)), "watch")
-			ui.bountyServed = { place = place, at = now() }
-		end
+	if not b and why == "served" and S(place) and call(W.Bounty and W.Bounty.TellServed, place) ~= false then
+		UI.Toast(W.Lf("%s now summons to %s. Your bounty ended.", S(who) and W.ShowName(S(who), "driver") or W.L["A driver"], W.PlaceLabel(place)), "watch")
 	end
-	if type(b) == "table" and S(b.place) then ui.bountyPlace = S(b.place) end
-	if not b then ui.bountyPlace = nil end
 	UI.Refresh(true)
-end)
--- A bounty pinned before a /reload: remember its place now, so the toast still knows it if Home is never opened.
-W.OnLogin(function()
-	local B = W.Bounty
-	local m = type(B) == "table" and type(B.Mine) == "function" and call(B.Mine) or nil
-	if type(m) == "table" and S(m.place) then ui.bountyPlace = S(m.place) end
 end)
 W.Listen("FAV_ONLINE", function(driver, count) onlineToast("fav", driver, count) end)
 W.Listen("WATCH_HIT", function(driver, count) onlineToast("watch", driver, count) end)

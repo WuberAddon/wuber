@@ -25,7 +25,7 @@ F.NEW = {
 		"UI/Rider/Cards.lua", "UI/Rider/ListBar.lua", "UI/Rider/HeardRows.lua", "UI/Rider/ScrollHop.lua", "UI/Rider/Home.lua", "UI/Rider/Confirm.lua", "UI/Rider/Pay.lua", "UI/Rider/Ride.lua",
 		"UI/Rider/Done.lua", "UI/Moments.lua", "UI/Coach.lua", "UI/Phone.lua", "UI/Minimap.lua" },
 	UI_Trips = { "UI/Rider/Trips.lua" },
-	UI_Settings = { "UI/Settings/Rows.lua", "UI/Settings/Find.lua", "UI/Settings/Pages.lua", "UI/Settings/Panel.lua" },
+	UI_Settings = { "UI/Settings/Rows.lua", "UI/Settings/ThemePicker.lua", "UI/Settings/Find.lua", "UI/Settings/Pages.lua", "UI/Settings/Panel.lua" }, -- (ThemePicker: the page of This window)
 	Map = { "UI/Map/Base.lua", "UI/Map/Pins.lua", "UI/Map/Route.lua", "UI/Map/Map.lua" },
 	Drive_Core = { "Drive/Core.lua" },
 	Drive_Places = { "Drive/Places.lua" },

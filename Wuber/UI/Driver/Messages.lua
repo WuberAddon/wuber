@@ -6,7 +6,7 @@
 -- API: UI.ADVERT_TIP, D.screens.messages, D.screens.blocked, D.FOLD.messages
 -- Internals: (none)
 -- Uses: UI.Driver.Screens
--- Later: UI.Driver.Console (D.SidePane, run time)
+-- Later: UI.Driver.Draw (D.SidePane, run time)
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/ui/driver/messages_test.lua

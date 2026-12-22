@@ -58,7 +58,7 @@ local CUTS = {
 	{
 		label = "#266: Settings' \"Always narrow\" is not cut",
 		screens = { "settings_undo" },
-		patterns = { "Rows%.lua:%d+.-\"Always narrow\"" },
+		patterns = { "\"Always narrow\"" }, -- (by its words alone: the row moved to another file)
 		kind = "cut",
 		fmt = "what",
 	},
@@ -72,7 +72,7 @@ local CUTS = {
 	{
 		label = "#268: the bounty card's Custom pick is not cut",
 		screens = { "home_bounty", "inflight" },
-		patterns = { "Home%.lua:%d+.-\"Custom\"" },
+		patterns = { "Confirm%.lua:%d+.-\"Custom\"" },
 		kind = "cut",
 		fmt = "what",
 	},

@@ -83,7 +83,7 @@ test("lab 2.6.5 leftovers: the 2.6.4 local checks pass on the current Wuber (Rea
 end)
 
 test("lab 2.6.5 leftovers: guard, a Wuber whose Settings lost the Realm type row says look for 264-07", function()
-	local w, c = world(undo("UI/Settings/Pages.lua", "st.realmTypeRow = r", "st.realmTypeRowGone = r"))
+	local w, c = world(undo("UI/Settings/ThemePicker.lua", "st.realmTypeRow = r", "st.realmTypeRowGone = r"))
 	local r = row(auto(w, c, { "a_264_checks" }), "2.6.4 Realm type")
 	eq(r and r.status, "look", says(r))
 	ok(r and tostring(r.detail):find("Realm type row", 1, true), "and names the row: " .. says(r))

@@ -383,16 +383,22 @@ end
 -- (the tables themselves: read only). Hidden drivers are never in the list.
 function W.DriversSorted()
 	local list = {}
+	local vig -- the VIG drivers among them (nil: none, the usual): asked once a driver, not at every comparison of the sort
 	local anyHidden = maybeHidden() -- nobody hidden (the usual): no key needs looking up
 	local ours = type(W.Ruleset) == "function" and W.Ruleset() or nil
 	if ours == "" then ours = nil end
 	for key, d in pairs(W.drivers) do
 		local drs = type(d) == "table" and d.ruleset or nil
-		if not (anyHidden and W.IsHidden(key)) and not (ours and drs and drs ~= "" and drs ~= ours) then list[#list + 1] = d end
+		if not (anyHidden and W.IsHidden(key)) and not (ours and drs and drs ~= "" and drs ~= ours) then
+			list[#list + 1] = d
+			if isVigKey(d.key) then
+				vig = vig or {}
+				vig[d] = true
+			end
+		end
 	end
 	table.sort(list, function(a, b)
-		local va, vb = isVigKey(a.key), isVigKey(b.key)
-		if va ~= vb then return va end
+		if vig and vig[a] ~= vig[b] then return vig[a] == true end
 		local woa, wob = (a.wuberHour == true and a.state == "open"), (b.wuberHour == true and b.state == "open")
 		if woa ~= wob then return woa end
 		local pa, pb = a.price or 0, b.price or 0

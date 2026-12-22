@@ -2,7 +2,7 @@
 --   UI/Rider/ListBar.lua (Sort chip, Open now chip, busy-hidden Show button, recent-places chips)
 --   UI/Rider/HeardRows.lua + UI/Secure.lua (Heard in chat Whisper button + WuberHeardButton overlay)
 --   UI/Driver/Mini.lua (WuberDriveMini Main window pill + crew-short Open pill)
---   UI/Driver/Build.lua + UI/Driver/Draw.lua (crew-short Open & Advertise pills, owing card Block & Dismiss)
+--   UI/Driver/Console.lua + UI/Driver/Draw.lua (crew-short Open & Advertise pills, owing card Block & Dismiss)
 --   UI/Settings/Find.lua (search result buttons for post-2.4.5 settings + settings_search_pay)
 local META = {
 	buttons = {
@@ -12,12 +12,14 @@ local META = {
 		{ id = "3 busy drivers hidden \194\183 Show <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
 		{ id = "1 busy driver hidden \194\183 Show <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
 		{ id = "Ratchet (2) <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
+		{ id = "All <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" }, -- (3.0.0) the place chips above the list came here from Home.lua
+		{ id = "Ratchet <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
 		{ id = "Orgrimmar (3) <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list_recent" },
 		{ id = "Whisper <Button> @HeardRows.lua", file = "HeardRows.lua", screen = "home_heard" },
 		{ id = "(no label) Secure.lua <Button> @Secure.lua", file = "Secure.lua", name = "WuberHeardButton", screen = "home_heard" },
 		{ id = "Main window <Button> @Mini.lua", file = "Mini.lua", screen = "float_open" },
 		{ id = "[rounded] <Button> @Mini.lua", file = "Mini.lua", screen = "float_open" }, -- (2.8.0) the drag grip left of Main window
-		{ id = "Run the setup again <Button> @Rows.lua", file = "Rows.lua", screen = "settings_driving" }, -- (2.8.0) Settings > Driving: shows the setup card (probed in b20_settings_probes_test.lua)
+		{ id = "Run the setup again <Button> @Pages.lua", file = "Pages.lua", screen = "settings_driving" }, -- (2.8.0) Settings > Driving: shows the setup card (probed in b20_settings_probes_test.lua)
 		{ id = "Arcane Plasma <Button> @ThemePicker.lua", file = "ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- (living themes) probed in b20_settings_probes_test.lua
 		{ id = "Arcane Plasma <Button> @ThemePicker.lua", file = "ThemePicker.lua", screen = "settings_realm_type_unknown" }, -- (living themes) probed in b20_settings_probes_test.lua
 		{ id = "Fel Fire <Button> @ThemePicker.lua", file = "ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- (living themes) probed in b20_settings_probes_test.lua
@@ -26,8 +28,8 @@ local META = {
 		{ id = "Liquid Gold <Button> @ThemePicker.lua", file = "ThemePicker.lua", screen = "settings_realm_type_unknown" }, -- (living themes) probed in b20_settings_probes_test.lua
 		{ id = "Whisper back: on <Button> @Mini.lua", file = "Mini.lua", screen = "float_open" },
 		{ id = "Open <Button> @Mini.lua", file = "Mini.lua", screen = "float_closed" },
-		{ id = "Open <Button> @Build.lua", file = "Build.lua", screen = "console_crew_short" },
-		{ id = "Advertise <Button> @Build.lua", file = "Build.lua", screen = "console_crew_paused" },
+		{ id = "Open <Button> @Console.lua", file = "Console.lua", screen = "console_crew_short" },
+		{ id = "Advertise <Button> @Console.lua", file = "Console.lua", screen = "console_crew_paused" },
 		{ id = "Block <Button> @Draw.lua", file = "Draw.lua", screen = "console_owing" },
 		{ id = "Dismiss <Button> @Draw.lua", file = "Draw.lua", screen = "console_owing" },
 		{ id = "Count a smaller payment as paid <Button> @Find.lua", file = "Find.lua", screen = "settings_search_pay" },
@@ -260,6 +262,33 @@ test("probes2 b20 ListBar: recent place chip on filtered home_list toggles watch
 	c:clickOn(chip)
 	w:advance(0.5)
 	eq(W.UI.IsWatching("Ratchet"), true, "clicking Ratchet (2) chip enabled watch for Ratchet")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+test("probes2 b20 ListBar: a place chip above the list keeps only its drivers, and All brings the others back", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	injectBeacon(w, "Open One", { dest = "Ratchet", price = 5000 })
+	injectBeacon(w, "Bea Two", { dest = "Gadgetzan", price = 5100 })
+
+	local s = openRiderHome(ctx)
+	local chips = {}
+	for _, b in ipairs(s.chips.list) do if isShown(b) then chips[b.place or "All"] = b end end
+	eq(rowOrder(W), "open one,bea two", "both drivers are listed")
+	c:scrollIntoView(chips.Ratchet)
+	w:advance(0.3)
+	assertTopmost(c, chips.Ratchet, "Ratchet place chip")
+	c:clickOn(chips.Ratchet)
+	w:advance(0.6)
+	eq(W.UI.state.filter and W.UI.state.filter.place, "Ratchet", "the list is for Ratchet")
+	eq(rowOrder(W), "open one", "only the driver to Ratchet is left")
+	c:scrollIntoView(chips.All)
+	w:advance(0.3)
+	assertTopmost(c, chips.All, "All chip")
+	c:clickOn(chips.All)
+	w:advance(0.6)
+	eq(W.UI.state.filter, nil, "no place is chosen")
+	eq(rowOrder(W), "open one,bea two", "both drivers are back")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

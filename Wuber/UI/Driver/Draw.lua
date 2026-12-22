@@ -1,14 +1,22 @@
 -- Module: UI.Driver.Draw
--- Purpose: Drawing the console each refresh: status, slot, controls, ready list, filter, queue, crew
---   names line ("You · Mia · Vex", "Taking turns") and chips, community strip, the "Your business" list at the page's end, drawConsole/drawProvider.
--- API: D.RaidTonight, D.HERO_LOOK, D.SlotWords, D.FuelInfo, D.PaintFuel, D.ChipCount, D.WhisperWord, D.OpenHeaderState, D.PaintOpenHeader
+-- Purpose: Drawing the console each refresh (status: UI.Driver.State; slot, controls and scroll warnings: UI.Driver.Console; fuel gauge and open header:
+--   UI.Driver.Build): ready list, filter, queue, crew
+--   names line ("You · Mia · Vex", "Taking turns") and chips, community strip, the "Your business" list at the page's end, drawConsole/drawProvider;
+--   the unfolded console's side pane, built and drawn.
+-- API: D.RaidTonight, D.ChipCount, D.WhisperWord, D.SideChip, D.PaintSideChip, D.LaySideChips, D.SidePane, D.DrawGlowChip (2.9.0, the
+--   GLOW UP chip at the top of the console; UI.Driver.Console chains it onto D.DrawReach),
+--   D.DrawConsoleSide (r18: unfolded, the riders stay on the left under the
+--   buttons; the side pane has the crew, today's takings and the best hours; r46: a grey "Your summons: about 45 sec"
+--   line under the takings figure from DR.SummonAvg, once 3 summons are counted, with its own tip; 2.4 p2: the
+--   careful record line from DR.AutoRecordText right under it, with its own tip)
 -- (2.6.0 look) the queue's card, the Group Finder card and the provider's request cards are flat (T.FlatCard with
 --   UI.Driver.Build's FLAT: see-through on the window's art, a 1 px "line" edge); the gold-edged cards keep their look.
--- Internals: drawConsole, drawLeftEarly, drawFilter, drawNames/takingTurns (the Crew names line and its turn rule), queueCard/layCards (the queue's one card and its dividers), drawProvider, layChips, slotWords, crewLocks, drawDanger, drawBusiness
+-- Internals: drawConsole, buildConsoleSide, drawLeftEarly, drawFilter, drawNames/takingTurns (the Crew names line and its turn rule), queueCard/layCards (the queue's one card and its dividers), drawProvider, layChips, adv, drawDanger, drawBusiness
 -- Uses: UI.Driver.State, UI.Driver.Build
--- Later: UI.Driver.Console (D.Refresh), UI.Driver.Raid (drawRaid, hideRaid), UI.Driver.Demand (drawLine, hideLine, List, D.DemandCard,
+-- Later: UI.Driver.Console (D.Refresh, D.WrapLines, drawSlot, drawControls, drawScrollBanners), UI.Driver.Earnings (D.BuildHeatmap,
+--   D.PaintHeatmap, D.TopWindow), UI.Driver.Mini (D.GlowChip, D.PaintGlowChip), UI.Driver.Raid (drawRaid, hideRaid), UI.Driver.Demand (drawLine, hideLine, List, D.DemandCard,
 --   drawBusy, hideBusy)
--- Events: listens Listen SETTINGS; fires -
+-- Events: listens Listen SETTINGS, GROUPFINDER, FONT_READY, TEXT_SCALE, THEME, THEME_CHANGED (the side pane's epoch); fires -
 -- Standalone: no
 -- Test: tests/ui/driver/draw_test.lua
 -- From: Driver.lua 1489-1979; Driver.lua 2266-2454 (Wuber 2.2.1)
@@ -19,17 +27,21 @@ local StateMod = W.Mod("UI.Driver.State")
 local BuildMod = W.Mod("UI.Driver.Build")
 local RaidMod = W.Mod("UI.Driver.Raid")
 local DemandMod = W.Mod("UI.Driver.Demand")
-local Char, Crew, Dest = StateMod.Char, StateMod.Crew, StateMod.Dest
+local ConsoleMod = W.Mod("UI.Driver.Console")
+local Char, Crew = StateMod.Char, StateMod.Crew
 local IsOpen, IsPaused, IsWarlock, List = StateMod.IsOpen, StateMod.IsPaused, StateMod.IsWarlock, StateMod.List
 local MAX_ROWS, N, PAD, PILL_H = StateMod.MAX_ROWS, StateMod.N, StateMod.PAD, StateMod.PILL_H
-local Price, LivePrice, Provider, QROW_GAP, QROW_H = StateMod.Price, StateMod.LivePrice, StateMod.Provider, StateMod.QROW_GAP, StateMod.QROW_H
+local Price, Provider, QROW_GAP, QROW_H = StateMod.Price, StateMod.Provider, StateMod.QROW_GAP, StateMod.QROW_H
 local Queue, ROW_GAP, ROW_H, RaidMode = StateMod.Queue, StateMod.ROW_GAP, StateMod.ROW_H, StateMod.RaidMode
-local S, SLOT_W, TOP_FIXED, call = StateMod.S, StateMod.SLOT_W, StateMod.TOP_FIXED, StateMod.call
-local dr, inCombat, money, now = StateMod.dr, StateMod.inCombat, StateMod.money, StateMod.now
+local S, SLOT_W, call = StateMod.S, StateMod.SLOT_W, StateMod.call
+local dr, money, now = StateMod.dr, StateMod.money, StateMod.now
 local safeScript, setShown, short = StateMod.safeScript, StateMod.setShown, StateMod.short
-local crewChip, layStatus, FLAT = BuildMod.crewChip, BuildMod.layStatus, BuildMod.FLAT
+local wordsAt, placeAt, showAt = StateMod.wordsAt, StateMod.placeAt, StateMod.showAt
+local crewChip, FLAT = BuildMod.crewChip, BuildMod.FLAT
+local drawStatus = StateMod.drawStatus
 local T = W.Theme
 local A = T.Animate
+local Try = T.Try
 
 local DR = W.Drive
 
@@ -39,463 +51,15 @@ local function adv()
 	return type(W.Advanced) ~= "function" or W.Advanced() == true
 end
 
-local function inRaid()
-	if type(IsInRaid) ~= "function" then return false end
-	local r = W.Plain(call(IsInRaid))
-	return r == true or r == 1
-end
-
 ---------------------------------------------------------------------------
 -- Drawing the console
 ---------------------------------------------------------------------------
-
-local STATUS = W.LWords(function() return {
-	open = { W.L["Open"], "glow" }, paused = { W.L["Paused"], "amber" }, closed = { W.L["Closed"], "off" }, combat = { W.L["In combat"], "red" },
-	-- raid summons
-	ropen = { W.L["Running"], "glow" }, rpaused = { W.L["Paused"], "amber" }, rclosed = { W.L["Stopped"], "off" },
-} end)
 
 -- raiders summoned "tonight": the last six hours (Drive_Log's raid count)
 function D.RaidTonight()
 	local t = N(call(time))
 	local n = N(dr("RaidCount", t and (t - 6 * 3600) or nil))
 	return n and math.max(0, math.floor(n)) or 0
-end
-
--- (2.3) The fuel gauge's number, colour, tip and fill (0..1). The number is my own
--- Soul Shards when I'm a Warlock selling, else the summoners' total (a runner who isn't a
--- Warlock; raid summons). Violet above 2 x lowShards, amber at or below it, red at or below
--- lowShards, grey "?" when nobody's count is known.
-local function crewLocks()
-	local out = {}
-	for _, m in ipairs(Crew()) do
-		if type(m) == "table" and m.role == "lock" and not m.me and m.key ~= W.myKey then out[#out + 1] = m end
-	end
-	return out
-end
-
-local function shardList(list)
-	local total, known, parts = 0, false, {}
-	for _, m in ipairs(list) do
-		local n = N(m.shards)
-		if n and n >= 0 then
-			total, known = total + n, true
-			parts[#parts + 1] = StateMod.crewName(m.name) .. " " .. math.floor(n)
-		elseif m.app ~= false then
-			parts[#parts + 1] = StateMod.crewName(m.name) .. " ?"
-		end
-	end
-	return known and math.floor(total) or nil, parts
-end
-
-function D.FuelInfo()
-	local o = dr("opts")
-	local low = N(type(o) == "table" and o.lowShards) or 3
-	local n, tip
-	local each = W.L[" Each summon uses one."]
-	if RaidMode() or not IsWarlock() then
-		local list = RaidMode() and (D.RaidSummoners and D.RaidSummoners() or {}) or crewLocks()
-		local parts
-		n, parts = shardList(list)
-		if n then
-			if #parts > 1 then
-				tip = W.Lf("Soul Shards: your summoners %s (%s).", n, table.concat(parts, ", ")) .. each
-			else
-				tip = W.Lf("Soul Shards: your summoners %s.", n) .. each
-			end
-		end
-	else
-		local mine = N(dr("Shards"))
-		n = mine and mine >= 0 and math.floor(mine) or nil
-		local crewN, parts = shardList(crewLocks())
-		if n then
-			if crewN then
-				tip = W.Lf("Soul Shards: you %s · crew %s (%s).", n, crewN, table.concat(parts, ", ")) .. each
-			else
-				tip = W.Lf("Soul Shards: you %s.", n) .. each
-			end
-		end
-	end
-	if not n then return nil, "off", W.L["Soul Shards: not known yet."] .. each, 0 end
-	local colour = (n <= low and "red") or (n <= 2 * low and "amber") or "accent"
-	return n, colour, tip, math.min(1, n / 20)
-end
-
-local drawEpoch, themeHooked = 0, false
-local function bumpDrawEpoch()
-	drawEpoch = drawEpoch + 1
-	StateMod.drawEpoch = drawEpoch
-end
-W.Listen("FONT_READY", bumpDrawEpoch)
-W.Listen("TEXT_SCALE", bumpDrawEpoch) -- (2.9.0, any size) a window drawn at another size: its words measure differently
-W.Listen("THEME", bumpDrawEpoch)
-W.Listen("THEME_CHANGED", bumpDrawEpoch)
-local function ensureDrawHooks()
-	if themeHooked then return end
-	themeHooked = true
-	if T and type(T.OnTheme) == "function" then T.OnTheme(Mod, bumpDrawEpoch) end
-	if T and type(T.RefreshText) == "function" then
-		local orig = T.RefreshText
-		T.RefreshText = function(...)
-			bumpDrawEpoch()
-			return orig(...)
-		end
-	end
-end
-
-function D.PaintFuel(g)
-	if type(g) ~= "table" or not g.num then return end
-	ensureDrawHooks()
-	local n, colour = D.FuelInfo()
-	local crystal = n ~= nil
-	local words = n and W.Plural(n, "%d shard", "%d shards") or ""
-	local numColour = colour == "red" and "red" or "white"
-	local count = n and tostring(n) or nil
-	local gColour = n and colour or "off"
-	if g.wuberFuelEpoch == drawEpoch and g.wuberFuelCrystal == crystal
-		and g.wuberFuelCrystalOn == g.crystalOn
-		and g.shardText == words and g.shardColour == numColour and g.shardCount == count
-		and g.colour == gColour then
-		return
-	end
-	-- (2.6.0) the soul shard picture is the count's label, in every state (open, paused, fighting, any role) and at every
-	-- effects setting: the number and the picture, no word "shards" in the strip. The words ("12 shards") are the gauge's
-	-- tooltip, and the strip's text when the picture cannot be made. An unknown count shows nothing.
-	if type(g.SetCrystal) == "function" then g:SetCrystal(crystal) end
-	-- the count white; red only when it warns
-	g:SetShards(words, numColour, count)
-	g.colour = gColour
-	g.wuberFuelEpoch = drawEpoch
-	g.wuberFuelCrystal = crystal
-	g.wuberFuelCrystalOn = g.crystalOn
-end
-
--- (speed, 2.7.2, safe subset of #915) What this file alone shows, paints and writes is remembered on the widget
--- and skipped when unchanged, invalidated when theme, font or text refreshes.
-local function shownAt(f, key, on)
-	on = on and true or false
-	if f.wuberDrawn == nil or f.wuberDrawnEpoch ~= drawEpoch then
-		f.wuberDrawn = {}
-		f.wuberDrawnEpoch = drawEpoch
-	end
-	if f.wuberDrawn[key] ~= on then
-		f.wuberDrawn[key] = on
-		setShown(f[key], on)
-	end
-end
-
-local function paintAt(slice, colour, alpha)
-	if slice.wuberPaintEpoch ~= drawEpoch or slice.colour ~= colour or slice.alpha ~= alpha then
-		slice.wuberPaintEpoch = drawEpoch
-		slice:SetColor(colour, alpha)
-	end
-end
-
-local function wordsAt(fs, text)
-	if fs.wuberWordsEpoch ~= drawEpoch or fs.wuberText ~= text then
-		fs.wuberWordsEpoch = drawEpoch
-		fs:SetText(text)
-	end
-end
-
--- (2.8.2) A frame only this file places is anchored again only when its anchor, offsets or the theme / font epoch differ.
-local function placeAt(f, point, rel, x, y)
-	local at = f.wuberAt
-	if not at then
-		at = {} -- (a table, so a walk over the widget's fields does not wander off to the frame it is anchored to)
-		f.wuberAt = at
-	end
-	if at.epoch == drawEpoch and at.point == point and at.rel == rel and at.x == x and at.y == y then return end
-	at.epoch, at.point, at.rel, at.x, at.y = drawEpoch, point, rel, x, y
-	f:ClearAllPoints()
-	f:SetPoint(point, rel, point, x, y)
-end
-
--- shown or hidden only when what this file last asked for differs (frames nothing else shows or hides)
-local function showAt(f, on)
-	on = on and true or false
-	if f.wuberOn == on and f.wuberOnEpoch == drawEpoch then return end
-	f.wuberOn, f.wuberOnEpoch = on, drawEpoch
-	setShown(f, on)
-end
-
--- a texture's tint (SetVertexColor) and a label's colour, set again only when the colour or the epoch differ
-local function vertexAt(x, r, g, b, a)
-	if x.wuberVertEpoch == drawEpoch and x.wuberVertR == r and x.wuberVertG == g and x.wuberVertB == b and x.wuberVertA == a then return end
-	x.wuberVertEpoch, x.wuberVertR, x.wuberVertG, x.wuberVertB, x.wuberVertA = drawEpoch, r, g, b, a
-	x:SetVertexColor(r, g, b, a)
-end
-local function textColourAt(x, r, g, b, a)
-	if x.wuberTintEpoch == drawEpoch and x.wuberTintR == r and x.wuberTintG == g and x.wuberTintB == b and x.wuberTintA == a then return end
-	x.wuberTintEpoch, x.wuberTintR, x.wuberTintG, x.wuberTintB, x.wuberTintA = drawEpoch, r, g, b, a
-	x:SetTextColor(r, g, b, a)
-end
-
-local function drawStatus(v)
-	ensureDrawHooks()
-	local s = v.status
-	D.PaintFuel(s.fuel)
-	local key = inCombat() and "combat" or (IsOpen() and ((IsPaused() or dr("AutoPauseReason") ~= nil) and "paused" or "open") or "closed") -- (2.4.9) the automatic pause counts as a pause, as on the fuel
-	local helper = D.Role() == "helper"
-	if helper and key == "closed" then key = "open" end
-	local raid = RaidMode()
-	if raid and key ~= "combat" then key = "r" .. key end
-	-- (2.9.1) the Part-time clock and Skip are on this line now: shown (and Skip's word set) before it is laid out
-	local skipOn = D.PillKind() ~= nil
-	shownAt(v, "clock", not helper and not raid)
-	shownAt(v, "skip", skipOn)
-	if skipOn then wordsAt(v.skip.label, D.PillWord()) end
-	local st = STATUS[key]
-	local pb = T.ShowPioneer(s, "pioneer", T.PioneerLook(W.myKey), 16, nil, true, W.myKey) -- mine, left of the dot
-	if pb then pb:ClearAllPoints() pb:SetPoint("LEFT", s, "LEFT", 0, 0) end
-	if (s.pioneerShift or 0) ~= (pb and 20 or 0) then
-		s.pioneerShift = pb and 20 or 0
-		s.dot:ClearAllPoints()
-		s.dot:SetPoint("LEFT", s, "LEFT", 4 + s.pioneerShift, 0)
-	end
-	vertexAt(s.dot, T.RGB(st[2]))
-	vertexAt(s.halo, T.RGB(st[2], 0.45))
-	showAt(s.halo, key ~= "closed" and key ~= "rclosed") -- hidden when closed, never an alpha change
-	-- (arcane fx) the wisp swarm circling the status dot while the service is open: a light accent drawn on Full only
-	-- (W.FX hides it on Light / Off / Reduce motion), a plain click-through frame with no text; made on first use
-	local wantWisps = key == "open" or key == "ropen"
-	if wantWisps and not s.wisps and W.FX and type(W.FX.Flipbook) == "function" then
-		-- inside a box that clips it round the dot (4 either side, the strip's height), so it never hangs past the strip
-		-- or over a Pioneer's badge or the status word; placed below, with the dot
-		local box = type(W.FX.Clip) == "function" and W.FX.Clip(s) or s
-		if box ~= s then
-			box:SetWidth(18)
-			s.wispBox = box
-		end
-		local okW, wisps = pcall(W.FX.Flipbook, box, "wisp_swarm", 28)
-		if okW and wisps then
-			wisps:SetPoint("CENTER", s.dot, "CENTER", 0, 0)
-			wisps:SetAlpha(0.7)
-			s.wisps = wisps
-		end
-	end
-	if s.wispBox and (s.wispPlaced ~= (s.pioneerShift or 0) or s.wispPlacedEpoch ~= drawEpoch) then
-		s.wispPlaced, s.wispPlacedEpoch = s.pioneerShift or 0, drawEpoch
-		s.wispBox:ClearAllPoints()
-		s.wispBox:SetPoint("TOPLEFT", s, "TOPLEFT", s.pioneerShift or 0, 0)
-		s.wispBox:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", s.pioneerShift or 0, 0)
-	end
-	if s.wisps then showAt(s.wisps, wantWisps) end
-	local c = Char()
-	local cap = c and S(c.captain) or nil
-	local lastRide = not helper and not raid and key ~= "combat" and dr("LastRide") == true
-	local word
-	if helper then
-		word = W.Lf("%s's crew", cap and cap ~= "" and StateMod.crewName(cap) or W.L["Your captain"])
-	elseif lastRide then
-		local left = N(dr("UnfinishedCount")) or 0
-		if left == 0 then left = N(dr("LastRideOwed")) or 0 end -- (#920) only the thank-you or uninvite is left
-		word = W.Plural(left, "Last ride: %d rider to go", "Last ride: %d riders to go")
-	else
-		word = st[1]
-	end
-	wordsAt(s.word, word)
-	textColourAt(s.word, T.RGB((key == "closed" or key == "rclosed") and "muted" or "white"))
-	-- (round 9) no "· " before the fare: the pill and its chevron set it apart (and the room is tight)
-	if raid then
-		-- (2.8.2) the state words are already set above (a raid has no last ride, so a driver's word is st[1] there too)
-		wordsAt(v.fare.text, T.Code("glow") .. W.L["No charge"] .. "|r")
-		showAt(v.fare, not helper)
-		wordsAt(s.gold, tostring(D.RaidTonight()))
-		wordsAt(s.rides, W.L["summoned tonight"])
-		s.todayRides = nil
-		layStatus(v)
-		return
-	end
-	-- 2+ stations: one price, each Warlock summons where they stand
-	local nst = #D.Stations()
-	local whOn = dr("WuberHourActive") == true
-	local liveP = LivePrice()
-	local fareTxt = nst >= 2 and W.Plural(nst, "%2$s to %1$d place", "%2$s to %1$d places", T.Code("gold") .. money(liveP) .. "|r") or W.Lf("%s to %s", T.Code("gold") .. money(liveP) .. "|r", W.PlaceLabel(Dest()))
-	if whOn then fareTxt = fareTxt .. " · " .. T.Code("gold") .. W.L["WUBER HOUR"] .. "|r" end
-	wordsAt(v.fare.text, fareTxt)
-	showAt(v.fare, not helper)
-	local rides, copper = D.Today()
-	wordsAt(s.gold, copper > 0 and money(copper) or "0g")
-	wordsAt(s.rides, W.Lf("today (%s)", rides))
-	s.todayRides = rides
-	layStatus(v)
-end
-
--- the hero card follows the plan: lit violet for a click, an amber or red rim while waiting
--- or for the portal, dimmer while idle ({ glow, glow alpha, rim, rim alpha, how lit })
-local HERO = {
-	go = { "accent", 0.5, "glow", 0.95, 1 }, wait = { "amber", 0.22, "amber", 0.6, 0.75 },
-	alert = { "red", 0.4, "red", 0.85, 0.7 }, off = { "accent", 0.16, "glow", 0.3, 0.42 },
-}
-D.HERO_LOOK = HERO -- (the floating button's face reads the same table)
-
--- one sweep of light across the card (position only, 0.65 s)
-local function sweep(hero)
-	if T.FxLevel and T.FxLevel() == "off" then return end
-	local t0 = now()
-	local travel = SLOT_W - 90
-	hero.shine:SetVertexColor(T.RGB("white"))
-	hero.shine:Show()
-	safeScript(hero, "OnUpdate", function(self)
-		local p = (now() - t0) / 0.65
-		if p >= 1 then
-			self.shine:SetAlpha(0)
-			self.shine:Hide()
-			self:SetScript("OnUpdate", nil)
-			return
-		end
-		self.shine:SetPoint("LEFT", self, "LEFT", travel * p, 0)
-		self.shine:SetAlpha(0.25 * math.sin(math.pi * p))
-	end)
-end
-
--- the slot's own words show only while no big button is docked over it (noLine: idle or closed draws no line)
-local function slotWords(v, docked, noLine)
-	local slot = v.slot
-	shownAt(slot, "title", not docked)
-	shownAt(slot, "sub", not docked)
-	shownAt(slot, "bar", not docked and not noLine)
-end
-D.SlotWords = slotWords
-
-local function drawSlot(v)
-	ensureDrawHooks()
-	local plan = dr("Plan")
-	plan = type(plan) == "table" and plan or {}
-	local slot, hero = v.slot, v.hero
-	local titleText = S(plan.title) or (IsOpen() and W.L["Open · waiting for riders"] or W.L["Closed"])
-	local titleChanged = slot.title.wuberWordsEpoch ~= drawEpoch or slot.title.wuberText ~= titleText
-	if titleChanged then
-		slot.title.wuberWordsEpoch = drawEpoch
-		slot.title:SetText(titleText)
-	end
-	local T = W.Theme
-	if T and T.SIZE and T.SetFont then
-		local sizeName = (plan.titleSize and T.SIZE[plan.titleSize]) and plan.titleSize or "display"
-		local px = T.SIZE[sizeName]
-		if slot.title.wuberBase ~= px then
-			pcall(T.SetFont, slot.title, sizeName, "bold")
-			titleChanged = true
-		end
-		if titleChanged and T.Fit then pcall(T.Fit, slot.title) end
-	end
-	wordsAt(slot.sub, S(plan.here) or S(plan.sub) or "") -- (the slot is in the Drive tab)
-	local pc = S(plan.color) or "off"
-	local colour = ({ go = "gold", wait = "amber", alert = "red", off = "off", idle = "off" })[pc] or "accent"
-	paintAt(slot.barFill, colour)
-	local look = HERO[pc] or HERO.off
-	-- the colours keep alpha 1; how strong each is, is the region's alpha
-	paintAt(hero.glow, look[1])
-	hero.glow:SetAlpha(look[2])
-	paintAt(hero.rim, look[3])
-	hero.rim:SetAlpha(look[4])
-	hero.fill:Paint(look[5])
-	local B = DR.Button
-	slotWords(v, type(B) == "table" and call(B.Docked) == true and DR.button ~= nil and DR.button:IsShown(), colour == "off") -- S3: no line while idle or closed
-	-- Skip on the status line (not secure: it may come and go in a fight; drawStatus showed it first, for the line's layout)
-	-- (2.7.0) "Gift ride" once the ride is under way (Build.lua D.PillKind)
-	local skipOn = D.PillKind() ~= nil
-	shownAt(v, "skip", skipOn)
-	if skipOn then wordsAt(v.skip.label, D.PillWord()) end
-	-- a new click is due: one sweep of light
-	local due = plan.type ~= nil
-	if due and not hero.wasDue and hero:IsVisible() then sweep(hero) end
-	hero.wasDue = due
-end
-
--- (2.9.1) Control-row pills (Open / Pause / Warlocks): skip redundant SetLabel / SetStyle / SetActive / SetAlpha
--- on steady refreshes when neither the pill's state nor the theme/font epoch changed.
-local function paintPill(p, label, style, active, ownColour, alpha)
-	active = active and true or false
-	if p.wuberPillLabelEpoch ~= drawEpoch or not p.label or p.label.wuberText ~= label then
-		p.wuberPillLabelEpoch = drawEpoch
-		p:SetLabel(label)
-	end
-	if p.wuberPillLookEpoch ~= drawEpoch or p.style ~= style or (p.inactive == true) ~= (not active) or p.wuberPillOwn ~= ownColour then
-		p.wuberPillLookEpoch = drawEpoch
-		p.wuberPillOwn = ownColour
-		p:SetStyle(style)
-		p:SetActive(active)
-		if ownColour and p.label then p.label:SetTextColor(T.RGB(ownColour)) end
-	end
-	if alpha ~= nil and (p.wuberPillAlphaEpoch ~= drawEpoch or p.wuberPillAlpha ~= alpha) then
-		p.wuberPillAlphaEpoch = drawEpoch
-		p.wuberPillAlpha = alpha
-		p:SetAlpha(alpha)
-	end
-end
-
-local function drawControls(v)
-	ensureDrawHooks()
-	local open, paused = IsOpen(), IsPaused()
-	local helper = D.Role() == "helper"
-	local raid = RaidMode()
-	shownAt(v, "open", not helper)
-	shownAt(v, "clock", not helper and not raid)
-	shownAt(v, "pause", not helper)
-	shownAt(v, "advert", not helper and not raid)
-	shownAt(v, "pick", not helper and raid)
-	-- the Sell / Raid header: for the character that runs the service
-	local runs = D.Role() == "driver" and (type(DR.SetMode) == "function" or raid)
-	local bar = runs and (adv() or raid or inRaid())
-	shownAt(v, "modeBar", bar)
-	if bar and v.modeBar.value ~= (raid and "raid" or "sell") then v.modeBar:SetValue(raid and "raid" or "sell") end
-	-- (design 2, P2) the switch is in the header zone, left of the window's buttons (D.PlaceModeBar, looked at on
-	-- every draw: the fold button comes and goes): it takes 2 more than the buttons do. Only when its words do not
-	-- fit there is it a row of its own under them (36).
-	local hdr = 0
-	-- (#23) in Simple a driver keeps the 2 the switch takes in Advanced (the switch itself is only hidden there), so the
-	-- Drive tab, and the big summon button docked in its slot, do not move when the mode is switched in a fight.
-	-- The one case that still moves: Advanced needing the row of its own (36, its words do not fit the header zone):
-	-- a switch to Simple in a fight then moves the slot, and the button follows it when the fight ends.
-	if bar then hdr = D.PlaceModeBar(v) and 2 or 36 elseif runs then hdr = 2 end
-	-- (design 2, C) the status strip is full width: it starts under the window's buttons (UI.HEAD_ROW)
-	local head = N(W.UI.HEAD_ROW) or 44
-	-- (text fit group 6) v.stripExtra: the fare's own row under the status strip (Build.lua layStatus); 0 else
-	local extra = N(v.stripExtra) or 0
-	if v.hdr ~= hdr or v.upExtra ~= extra then
-		v.hdr, v.upExtra = hdr, extra
-		v.up:ClearAllPoints()
-		v.up:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(hdr + head + extra))
-		v.up:SetPoint("TOPRIGHT", v, "TOPRIGHT", 0, -(hdr + head + extra))
-	end
-	-- (text fit) v.rowExtra: the Drive row laid on two lines when its words do not fit one (Build.lua buildControls); nil else
-	-- (2.9.1) the Drive row is the card's bottom row: a crew helper has none, so the card is just the slot there
-	local heroH = helper and StateMod.SLOT_H or (StateMod.HERO_H + (v.rowExtra or 0))
-	if v.heroH ~= heroH then
-		v.heroH = heroH
-		v.hero:SetHeight(heroH)
-	end
-	local top = (helper and (TOP_FIXED - (StateMod.HERO_H - StateMod.SLOT_H)) or (TOP_FIXED + (v.rowExtra or 0))) + hdr + head + extra
-	if v.scrollTop ~= top then
-		v.scrollTop = top
-		v.scroll:ClearAllPoints()
-		v.scroll:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -top)
-		v.scroll:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", 0, 0)
-	end
-	if helper then return end
-	if raid then
-		paintPill(v.open, open and W.L["Close"] or W.L["Start"], open and "dark" or "primary", true, open and "white" or nil)
-		paintPill(v.pause, paused and W.L["Resume"] or W.L["Pause"], paused and "violet" or "dark", open, nil, open and 1 or 0.5)
-		local n = #List("Summoners")
-		paintPill(v.pick, W.L["Warlocks"], n > 0 and "dark" or "violet", true)
-		return
-	end
-	local shiftMins = D.ShiftMinutes()
-	wordsAt(v.clock.label, shiftMins == 0 and "--" or W.Lf("%dm", shiftMins))
-	paintAt(v.clock.fill, shiftMins > 0 and "accent" or "white", shiftMins > 0 and 0.35 or 0.12)
-	paintPill(v.open, open and W.L["Close"] or W.LC("button", "Open"), open and "dark" or "primary",
-		open or not (dr("IsCaptain") ~= false and dr("CrewStops") == true), open and "white" or nil)
-	paintPill(v.pause, paused and W.L["Resume"] or W.L["Pause"], paused and "violet" or "dark", open, nil, open and 1 or 0.5)
-	D.PaintAdvert(v, open)
-	-- (round 13, I24) closed: Pause and Advertise do nothing, so they look dimmed (alpha only)
-	local advertAlpha = open and 1 or 0.5
-	if v.advert.wuberPillAlphaEpoch ~= drawEpoch or v.advert.wuberPillAlpha ~= advertAlpha then
-		v.advert.wuberPillAlphaEpoch = drawEpoch
-		v.advert.wuberPillAlpha = advertAlpha
-		v.advert:SetAlpha(advertAlpha)
-	end
 end
 
 -- (round 9) the first whisper word riders can use ("summon" when none is set)
@@ -761,279 +325,6 @@ local function drawOwing(v, y)
 	card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
 	card:Show()
 	return y + ly + 6 + 12
-end
-
--- (2.6.1) Scroll of Liminal Passage anti-abuse & early-arrival banners (Driver Console)
-function D.DecideScrollBanner(ev)
-	if type(ev) ~= "table" then return nil end
-	local who = short(ev.name or ev.key or "?")
-	local feeStr = money(tonumber(ev.fee) or 5000)
-	if ev.seenCast == true then
-		if ev.arrived == true then
-			return { kind = "hopped", border = "red", feeStr = feeStr, buttons = { "ask_fee", "block", "dismiss" },
-				eyebrow = W.L["Hopped with a scroll"], -- drawn by a T.Para line (wraps; the card grows)
-				title = who, sub = W.Lf("Hopped with a scroll · Ask hop fee (%s) by trade", feeStr) }
-		elseif ev.autoKicked == true then
-			local when = ""
-			if N(ev.at) then
-				local ok, d = pcall(date, "%d %b", N(ev.at))
-				when = (W.Locale and W.Locale.ShortDate and W.Locale.ShortDate(N(ev.at))) or (ok and d or "") or ""
-			end
-			local reason = W.L["Cast Scroll of Liminal Passage during a summon"] -- drawn by a T.Para line (wraps; the card grows)
-			return { kind = "autokick", border = "red", buttons = { "unblock", "dismiss" },
-				eyebrow = W.L["Scroll abuse blocked"], -- drawn by a T.Para line (wraps; the card grows)
-				title = W.Lf("%s · Mage (Auto-kicked & blocked)", who),
-				sub = when ~= "" and (reason .. " · " .. when) or reason }
-		end
-		return { kind = "casting", border = "red", buttons = { "kick_block", "dismiss" },
-			eyebrow = W.L["Scroll cast detected"], -- drawn by a T.Para line (wraps; the card grows)
-			title = W.Lf("%s · Mage is casting Scroll of Liminal Passage", who),
-			sub = W.L["Booked for a summon, not a scroll hop."] } -- drawn by a T.Para line (wraps; the card grows)
-	elseif ev.arrivedBeforeSummon == true then
-		return { kind = "early", border = "amber", buttons = { "block", "dismiss" },
-			eyebrow = W.L["Arrived early (warn only)"], -- drawn by a T.Para line (wraps; the card grows)
-			title = who, sub = W.L["This Mage arrived without a summon (could be a flight or city portal)."] } -- drawn by a T.Para line (wraps; the card grows)
-	end
-	return nil
-end
-
-local activeScrollKickPill, activeScrollKickName
-
-function D.ScrollKickTarget()
-	local v = D.ui and D.ui.console
-	if not (v and v:IsVisible()) or D.sub or D.pageMoving or D.SheetOpen() or Provider() or inCombat() then return nil end
-	if not (activeScrollKickPill and activeScrollKickPill:IsVisible()) then return nil end
-	local clip = v.scroll
-	if clip then
-		local top, bottom = N(clip:GetTop()), N(clip:GetBottom())
-		local pt, pb = N(activeScrollKickPill:GetTop()), N(activeScrollKickPill:GetBottom())
-		if top and bottom and pt and pb and (pt > top + 0.5 or pb < bottom - 0.5) then return nil end
-	end
-	return activeScrollKickPill, activeScrollKickName
-end
-
-function D.OnScrollKicked(name)
-	local key = W.Key and W.Key(name)
-	if not key then return end
-	if DR.scrollAbuse and DR.scrollAbuse[key] then
-		DR.scrollAbuse[key].kickPending = false
-	end
-	local c = DR.customers and DR.customers[key]
-	if type(c) == "table" then
-		c.scrollKickPending = false
-	end
-	if not (DR.BlockEntry and DR.BlockEntry(key)) then
-		dr("Blacklist", name, W.Lf("abused Scroll of Liminal Passage"), false, nil, false)
-	end
-	D.Refresh(true)
-end
-
-local function onScrollBtnClick(self)
-	local p = self:GetParent()
-	if not p then return end
-	local k = self._scrollKind
-	if k == "kick_block" then
-		-- Hardware-required /uninvite runs via WuberScrollKickButton overlay; direct pill clicks only happen in combat or without overlay.
-		local combat = inCombat() or (type(InCombatLockdown) == "function" and InCombatLockdown() == true)
-		if W.UI and type(W.UI.Toast) == "function" then
-			W.UI.Toast(combat and W.L["Not in combat."] or W.L["not the group's leader"], "warn")
-		end
-	elseif k == "ask_fee" then
-		if not p.itemKey then return end
-		local u = DR.units and DR.units[p.itemKey]
-		if u and type(InitiateTrade) == "function" and not (type(W.IsBlocked) == "function" and W.IsBlocked("trade-open")) then
-			W.Try("trade-open", InitiateTrade, u)
-		elseif W.UI and type(W.UI.Toast) == "function" then
-			W.UI.Toast(W.Lf("Ask hop fee (%s) by trade", money(p.itemFee or 5000)), "info")
-		end
-	elseif k == "block" then
-		if not p.itemName then return end
-		dr("Blacklist", p.itemName, W.Lf("abused Scroll of Liminal Passage"), false, nil, false)
-		if DR.scrollAbuse and DR.scrollAbuse[p.itemKey] then DR.scrollAbuse[p.itemKey].dismissed = true end
-		local c = DR.customers and DR.customers[p.itemKey]
-		if type(c) == "table" then c.arrivedWarnDismissed = true end
-		D.Refresh(true)
-	elseif k == "unblock" then
-		if not p.itemName then return end
-		if type(DR.Unblock) == "function" then dr("Unblock", p.itemName) else dr("Unblacklist", p.itemName) end
-		D.Refresh(true)
-	elseif k == "dismiss" then
-		if not p.itemKey then return end
-		if DR.scrollAbuse and DR.scrollAbuse[p.itemKey] then DR.scrollAbuse[p.itemKey].dismissed = true end
-		local c = DR.customers and DR.customers[p.itemKey]
-		if type(c) == "table" then c.arrivedWarnDismissed = true end
-		D.Refresh(true)
-	end
-end
-
-local function makeBannerBtn(card, kind, label, style, minW)
-	local b = T.Pill(card, label, style, minW, 26)
-	T.Box(b.label, b, { min = minW, max = 220, pad = 22, flow = true })
-	b._scrollKind = kind
-	safeScript(b, "OnClick", onScrollBtnClick)
-	return b
-end
-
-local function ensureScrollSync(v)
-	local sc = v and v.scroll
-	if not sc or sc._scrollKickSyncHooked then return end
-	sc._scrollKickSyncHooked = true
-	sc._scrollKickSyncOff = sc.offset
-	local function syncIfMoved(self)
-		if self.offset ~= self._scrollKickSyncOff then
-			self._scrollKickSyncOff = self.offset
-			if v.scrollKickPill and not inCombat() and W.UI and type(W.UI.SyncSecure) == "function" then
-				call(W.UI.SyncSecure)
-			end
-		end
-	end
-	if type(sc.ScrollTo) == "function" then
-		local orig = sc.ScrollTo
-		sc.ScrollTo = function(self, y, instant)
-			orig(self, y, instant)
-			syncIfMoved(self)
-		end
-	end
-	if type(sc.HookScript) == "function" then
-		call(sc.HookScript, sc, "OnUpdate", syncIfMoved)
-		call(sc.HookScript, sc, "OnSizeChanged", function()
-			if v.scrollKickPill and not inCombat() and W.UI and type(W.UI.SyncSecure) == "function" then
-				call(W.UI.SyncSecure)
-			end
-		end)
-	end
-end
-
-local function drawScrollBanners(v, y)
-	ensureScrollSync(v)
-	local hadKick = activeScrollKickPill ~= nil
-	activeScrollKickPill = nil
-	activeScrollKickName = nil
-	v.scrollKickPill = nil
-	v.scrollKickName = nil
-	local items = {}
-	if type(DR.scrollAbuse) == "table" then
-		for key, a in pairs(DR.scrollAbuse) do
-			if type(a) == "table" and not a.dismissed then
-				local arrived = (a.status == "hopped with a scroll")
-				local autoKicked = (not arrived) and (a.kickPending == false)
-				local blk = type(DR.BlockEntry) == "function" and DR.BlockEntry(key) or nil
-				local atEpoch = (type(blk) == "table" and N(blk.at)) or N(call(time)) or nil
-				local spec = D.DecideScrollBanner({
-					seenCast = true,
-					autoKicked = autoKicked,
-					arrived = arrived,
-					name = a.name or key,
-					fee = a.hopFeeDue or 5000,
-					at = atEpoch,
-				})
-				if spec then
-					items[#items + 1] = { key = key, name = a.name or key, spec = spec, fee = a.hopFeeDue or 5000 }
-				end
-			end
-		end
-	end
-	if type(DR.customers) == "table" then
-		for key, c in pairs(DR.customers) do
-			if type(c) == "table" and c.arrivedWithoutSummon and not c.arrivedWarnDismissed and not c.scrollCastSeen
-				and not (DR.scrollAbuse and DR.scrollAbuse[key]) then
-				local spec = D.DecideScrollBanner({
-					seenCast = false,
-					arrivedBeforeSummon = true,
-					name = c.name or key,
-					at = c.at,
-				})
-				if spec then
-					items[#items + 1] = { key = key, name = c.name or key, spec = spec }
-				end
-			end
-		end
-	end
-	v.scrollCards = v.scrollCards or {}
-	if #items == 0 then
-		for _, card in ipairs(v.scrollCards) do card:Hide() end
-		if hadKick and W.UI and type(W.UI.SyncSecure) == "function" then
-			call(W.UI.SyncSecure)
-		end
-		return y
-	end
-	table.sort(items, function(a, b) return tostring(a.key) < tostring(b.key) end)
-	local innerW = SLOT_W - 28
-	for i, item in ipairs(items) do
-		local card = v.scrollCards[i]
-		if not card then
-			card = T.Card(v.scroll.content, SLOT_W, 90, { colour = "card", radius = 14, border = "red" })
-			card.eyebrow = T.Para(card, "caption", "red", innerW, "bold")
-			card.eyebrow:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
-			card.title = T.Para(card, "body", "white", innerW, "bold")
-			card.sub = T.Para(card, "caption", "muted", innerW, "medium")
-			local kb = T.Pill(card, W.L["Kick & Block"], "danger", 96, 26) -- Tip + T.Box self-sizes
-			T.Box(kb.label, kb, { min = 96, max = 220, pad = 22, flow = true })
-			T.Tip(kb, W.L["Kick & Block"])
-			kb._scrollKind = "kick_block"
-			safeScript(kb, "OnClick", onScrollBtnClick)
-			card.btns = {
-				kick_block = kb,
-				ask_fee = makeBannerBtn(card, "ask_fee", W.Lf("Ask hop fee (%s)", money(5000)), "primary", 110),
-				block = makeBannerBtn(card, "block", W.L["Block"], "danger", 76),
-				unblock = makeBannerBtn(card, "unblock", W.L["Unblock"], "dark", 82),
-				dismiss = makeBannerBtn(card, "dismiss", W.L["Dismiss"], "ghost", 76),
-			}
-			v.scrollCards[i] = card
-		end
-		local spec = item.spec
-		card.itemKey = item.key
-		card.itemName = item.name
-		card.itemFee = item.fee
-		if card.border and card.border.SetColor then card.border:SetColor(spec.border) end
-		card.eyebrow:SetTextColor(T.RGB(spec.border))
-		card.eyebrow:SetText(spec.eyebrow or "")
-		card.title:SetText(spec.title or "")
-		card.title:ClearAllPoints()
-		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -(12 + (card.eyebrow.paraH or 14) + 4))
-		card.sub:SetText(spec.sub or "")
-		local subY = 12 + (card.eyebrow.paraH or 14) + 4 + (card.title.paraH or 16) + 4
-		card.sub:ClearAllPoints()
-		card.sub:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -subY)
-		if spec.feeStr then
-			card.btns.ask_fee.label:SetText(W.Lf("Ask hop fee (%s)", spec.feeStr))
-			T.Box(card.btns.ask_fee.label, card.btns.ask_fee, { min = 110, max = innerW, pad = 22, flow = true })
-		end
-		for _, b in pairs(card.btns) do b:Hide() end
-		local btnY = subY + (card.sub.paraH or 14) + 10
-		local bx = 14
-		for _, bk in ipairs(spec.buttons) do
-			local b = card.btns[bk]
-			if b then
-				local bw = N(b:GetWidth()) or 76
-				if bx + bw > SLOT_W - 14 then
-					bx = 14
-					btnY = btnY + 32
-				end
-				b:ClearAllPoints()
-				b:SetPoint("TOPLEFT", card, "TOPLEFT", bx, -btnY)
-				b:Show()
-				bx = bx + bw + 8
-				if bk == "kick_block" and not v.scrollKickPill then
-					v.scrollKickPill = b
-					v.scrollKickName = item.name
-					activeScrollKickPill = b
-					activeScrollKickName = item.name
-				end
-			end
-		end
-		local ch = btnY + 26 + 12
-		card:SetHeight(ch)
-		card:ClearAllPoints()
-		card:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
-		card:Show()
-		y = y + ch + 10
-	end
-	for i = #items + 1, #v.scrollCards do v.scrollCards[i]:Hide() end
-	if (hadKick or activeScrollKickPill) and W.UI and type(W.UI.SyncSecure) == "function" then
-		call(W.UI.SyncSecure)
-	end
-	return y
 end
 
 -- (2.3) "Danger nearby · riders are warned": a chip while Drive.Danger's level is 1 or
@@ -1858,150 +1149,6 @@ local function drawLeftEarly(v, y)
 	return y + ly + 6 + 12
 end
 
-local OPEN_GREEN = { 0.24, 0.82, 0.48 }
-
-function D.OpenHeaderState()
-	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then return nil end
-	if D.SheetOpen and D.SheetOpen() then return nil end
-	local reason = dr("AutoPauseReason")
-	if reason == "crew" then
-		return {
-			kind = "crew",
-			colour = "red",
-			border = "red",
-			title = W.L["RIDERS CANNOT SEE YOU: crew not complete."],
-			invite = true,
-			find = true,
-		}
-	end
-	if IsPaused() or reason ~= nil then return nil end
-	if dr("CrewOnCall") == true then
-		return {
-			kind = "oncall",
-			colour = "amber",
-			border = "amber",
-			title = W.L["RIDERS SEE YOU AS BUSY: crew on call"],
-			invite = true,
-			find = false,
-		}
-	end
-	if dr("CrewParked") == true or dr("LastRide") == true then return nil end
-	if not IsWarlock() and #List("Summoners") == 0 then return nil end
-	local sub
-	local BZ = W.BusyZones
-	local s = type(BZ) == "table" and call(BZ.Summary, "asking") or nil -- (the asking count is all this header shows)
-	local asking = type(s) == "table" and N(s.asking) or nil
-	if asking and asking >= 1 then
-		sub = W.Plural(math.floor(asking), "%d rider asked for a ride in the last 10 minutes", "%d riders asked for a ride in the last 10 minutes")
-	end
-	return {
-		kind = "open",
-		colour = OPEN_GREEN,
-		border = OPEN_GREEN,
-		title = W.Lf("YOU ARE OPEN in %s for %s", W.PlaceLabel(Dest()), money(LivePrice())), -- (status truth) not "riders see you": unknown here
-		sub = sub,
-		invite = false,
-		find = false,
-	}
-end
-
-function D.PaintOpenHeader(card, width, small)
-	if not card then return false, 0 end
-	local spec = D.OpenHeaderState()
-	if not spec then
-		card.wuberOpenSig = nil
-		card:Hide()
-		return false, 0
-	end
-	local w = width or SLOT_W
-	local sig = tostring(spec.kind) .. "|" .. tostring(spec.title) .. "|" .. tostring(spec.sub or "") .. "|"
-		.. tostring(spec.colour) .. "|" .. tostring(spec.border) .. "|" .. (spec.invite and "1" or "0") .. "|"
-		.. (spec.find and "1" or "0") .. "|" .. tostring(w) .. "|" .. (small and "1" or "0") .. "|"
-		.. tostring(card.markShift or 0) .. "|" .. tostring(card.markTone or "")
-	if card.wuberOpenSig == sig and card.wuberOpenH and card:IsShown() then
-		return true, card.wuberOpenH
-	end
-	card:SetWidth(w)
-	if card.border and card.border.SetColor then card.border:SetColor(spec.border) end
-	local oneLine = spec.kind ~= "open"
-	local slimOpen = spec.kind == "open" and not small and not spec.sub
-	if T and T.SetFont then
-		local titleFont = oneLine and "heading" or (slimOpen and "caption" or (small and "sub" or "body"))
-		pcall(T.SetFont, card.title, titleFont, "bold")
-	end
-	if not oneLine or T.poppins == false then
-		D.WrapLines(card.title, 2)
-	else
-		T.Lines(card.title, 1)
-		card.title.wuberLines = nil
-		pcall(card.title.SetWordWrap, card.title, false)
-	end
-	card.title.wuberMin = T.SIZE.caption
-	card.title:SetWidth(math.max(40, w - 24))
-	card.title:ClearAllPoints()
-	local padY = slimOpen and 2 or ((spec.kind == "open" and not spec.sub) and 4 or 8)
-	local shift = card.markShift or 0 -- (Reach.lua: room for its mark before the words; the width stays, so the lines and the height do)
-	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 12 + shift, -padY)
-	card.title:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12 + shift, -padY)
-	card.title:SetText(spec.title)
-	card.title:SetTextColor(T.RGB(spec.kind == "open" and card.markTone or spec.colour)) -- (no green words beside a red or amber mark)
-	if T.Fit then pcall(T.Fit, card.title) end
-	local titleH = math.max(oneLine and 18 or 14, math.ceil(N(T.Try(card.title, "GetStringHeight")) or (oneLine and 18 or 14)))
-	local hy = padY + titleH
-	if spec.sub then
-		card.sub:SetWidth(math.max(40, w - 24))
-		card.sub:SetText(spec.sub)
-		if T.Fit then pcall(T.Fit, card.sub) end
-		setShown(card.sub, true)
-		local subH = math.max(14, math.ceil(N(T.Try(card.sub, "GetStringHeight")) or 14))
-		hy = hy + 4 + subH
-	else
-		card.sub:SetText("")
-		card.sub:Hide()
-	end
-	setShown(card.invite, spec.invite == true)
-	setShown(card.find, spec.find == true)
-	if spec.invite or spec.find then
-		hy = hy + 8
-		local bx = 12
-		if spec.invite then
-			card.invite:ClearAllPoints()
-			card.invite:SetPoint("TOPLEFT", card, "TOPLEFT", bx, -hy)
-			bx = bx + (N(card.invite:GetWidth()) or 132) + 8
-		end
-		if spec.find then
-			local fw = N(card.find:GetWidth()) or 120
-			if spec.invite and bx + fw > w - 12 then
-				bx = 12
-				hy = hy + 30
-			end
-			card.find:ClearAllPoints()
-			card.find:SetPoint("TOPLEFT", card, "TOPLEFT", bx, -hy)
-		end
-		hy = hy + 26
-	end
-	hy = hy + padY
-	card:SetHeight(hy)
-	card.wuberOpenSig, card.wuberOpenH = sig, hy
-	setShown(card, true)
-	return true, hy
-end
-
-local function drawOpenHeader(v, y)
-	local card = v.openHeader
-	if not card then return y end
-	local shown, h = D.PaintOpenHeader(card, SLOT_W)
-	if not shown then
-		-- a sheet hides the header; under "Can riders see you?", opened from it, its place stays: no rider moves when the sheet opens or closes
-		if D.ReachSheetUp and D.ReachSheetUp() then return y + (v.openHeaderTook or 0) end
-		v.openHeaderTook = nil
-		return y
-	end
-	placeAt(card, "TOPLEFT", v.scroll.content, PAD, -y)
-	v.openHeaderTook = h + (h <= 22 and 4 or 8)
-	return y + v.openHeaderTook
-end
-
 local function drawConsoleNote(v, field, y, text, tone, lines)
 	if not text then
 		if v[field] then v[field]:Hide() end
@@ -2093,7 +1240,7 @@ local function drawRaidCard(v, y)
 end
 
 local function drawWuberHourCard(v, y)
-	if not D.ShowWuberHourCard() or (D.WuberHourPopShown and D.WuberHourPopShown()) then
+	if not (D.ShowWuberHourCard and D.ShowWuberHourCard()) or (D.WuberHourPopShown and D.WuberHourPopShown()) then
 		if v.wuberHourCard then setShown(v.wuberHourCard, false) end
 		return y
 	end
@@ -2137,13 +1284,13 @@ end
 local function drawConsole(v)
 	local t = now()
 	drawStatus(v)
-	drawSlot(v)
-	drawControls(v)
+	ConsoleMod.drawSlot(v)
+	ConsoleMod.drawControls(v)
 	local y = drawChannelNote(v, 2)
 	y = D.DrawReach and D.DrawReach(v, y) or y -- (Reach.lua, "Can riders see you?"; nothing after a /reload with the old file list)
 	local pioNo = T.PioneerLook(W.myKey) == "driver" and type(W.PioneerNo) == "function" and W.PioneerNo(W.myKey) or nil
 	y = drawConsoleNote(v, "pioneerLine", y, pioNo and W.Lf("Pioneer Driver No. %d", pioNo) or nil, "teal")
-	y = drawOpenHeader(v, y)
+	y = BuildMod.drawOpenHeader(v, y)
 	local chosen = (dr("IsOpen") == true and not RaidMode() and D.Role() ~= "helper") and dr("ChosenMismatch") or nil
 	y = drawConsoleNote(v, "chosenNote", y, chosen and W.Lf("You're listed where you stand: go to %s to be listed there", W.PlaceLabel(chosen)) or nil, "amber", 3)
 	y = BuildMod.drawTenMore(v, y, t)
@@ -2151,7 +1298,7 @@ local function drawConsole(v)
 	y = drawReady(v, y)
 	y = drawOwing(v, y)
 	y = drawLeftEarly(v, y)
-	y = drawScrollBanners(v, y)
+	y = ConsoleMod.drawScrollBanners(v, y)
 	local eligPlaces = false
 	if RaidMode() then
 		hideSell(v)
@@ -2290,6 +1437,533 @@ local function drawProvider(v)
 	setShown(v.empty, #list == 0)
 end
 
+---------------------------------------------------------------------------
+-- (2.3) The unfolded console: the left keeps the folded console (its slot and the
+-- secure GO / ADVERT pills never move); r18: the riders are listed once, on the left right under the buttons,
+-- and the side pane has the crew panel (one chip per member: role, name, shards, this shift's casts and
+-- clicks), today's takings and the best hours (Earnings' heatmap). "Wanted nearby" is a card on the left
+-- under the riders. Nothing secure is ever in the side pane.
+---------------------------------------------------------------------------
+
+-- (arcane fx) the title emblem of the driver's rank at the rank card's right, drawn alone (2.6.0: no ring behind it).
+-- The founder's own character gets the founder's crest (W.IsCreator on the player). A plain click-through frame with
+-- no text; the emblem turns on Full only (W.FX). Made on first use.
+local RANK_EMBLEM_ROOM = 40 -- the rank line and bar stop this much short, clear of the emblem
+local function rankEmblem(card, rung)
+	local FXm = W.FX
+	if not (FXm and type(FXm.Flipbook) == "function" and type(FXm.TitleForRung) == "function") then return end
+	local founder = type(W.IsCreator) == "function" and type(W.Me) == "function" and call(W.IsCreator, W.Me()) == true
+	local id = FXm.TitleForRung(rung, founder)
+	if not id then
+		if card.emblem then card.emblem:Hide() end
+		return
+	end
+	local book = "title_" .. id
+	if type(W.VigGold) == "function" and type(W.Me) == "function" and call(W.VigGold, W.Me()) == true
+		and type(FXm.Has) == "function" and FXm.Has(book .. "_gold") then
+		book = book .. "_gold"
+	end
+	if not card.emblem then
+		local okE, emb = pcall(FXm.Flipbook, card, book, 30)
+		if okE and emb then
+			emb:SetPoint("CENTER", card, "RIGHT", -30, 0)
+			card.emblem, card.emblemId = emb, book
+		end
+	elseif card.emblemId ~= book then
+		card.emblem:SetBook(book)
+		card.emblemId = book
+	end
+	if card.emblem then card.emblem:Show() end
+end
+
+-- (2.8.2) The side pane's parts are placed, sized, worded and shown only by this file, so each remembers what it was last given
+-- and is written again only when that changes, or when the theme or a font refreshes (the epoch). Texts compare with what the
+-- widget itself holds (wuberText), so a write from anywhere else is seen.
+local sideEpoch, sideHooked = 0, false
+local function bumpSideEpoch() sideEpoch = sideEpoch + 1 end
+W.Listen("FONT_READY", bumpSideEpoch)
+W.Listen("TEXT_SCALE", bumpSideEpoch) -- (2.9.0, any size) a window drawn at another size
+W.Listen("THEME", bumpSideEpoch)
+W.Listen("THEME_CHANGED", bumpSideEpoch)
+local function sidePlace(f, rel, x, y)
+	local at = f.wuberSideAt
+	if not at then
+		at = {} -- (a table, so a walk over the widget's fields does not wander off to the frame it is anchored to)
+		f.wuberSideAt = at
+	end
+	if at.epoch == sideEpoch and at.rel == rel and at.x == x and at.y == y then return end
+	at.epoch, at.rel, at.x, at.y = sideEpoch, rel, x, y
+	f:ClearAllPoints()
+	f:SetPoint("TOPLEFT", rel, "TOPLEFT", x, y)
+end
+local function sideSize(f, h)
+	if f.wuberSideHEpoch == sideEpoch and f.wuberSideH == h then return end
+	f.wuberSideHEpoch, f.wuberSideH = sideEpoch, h
+	f:SetHeight(h)
+end
+local function sideWords(fs, text)
+	if fs.wuberSideWordsEpoch ~= sideEpoch or fs.wuberText ~= text then
+		fs.wuberSideWordsEpoch = sideEpoch
+		fs:SetText(text)
+	end
+end
+local function sideShow(f, on)
+	on = on and true or false
+	if f.wuberSideOn == on and f.wuberSideOnEpoch == sideEpoch then return end
+	f.wuberSideOn, f.wuberSideOnEpoch = on, sideEpoch
+	if on then f:Show() else f:Hide() end
+end
+
+-- the side pane's content: 324 wide at x 18 of the pane (the scroll is inset 8 each side, the
+-- content 10 more), the rider's pages' 18 px padding
+-- (round 9, S10) crew cards are the side pane's full width, one to a row
+local SIDE_PAD, SIDE_W, CHIP_W = 10, 324, 324
+
+-- a crew panel chip, 324 x 40: role glyph, name, shards (or "no Wuber"), casts and clicks
+function D.SideChip(parent)
+	local b = CreateFrame("Button", nil, parent)
+	b:SetSize(CHIP_W, 40)
+	b:RegisterForClicks("LeftButtonUp")
+	b.bg = T.Rounded(b, "card", 12, "BACKGROUND", 0)
+	b.glyph = T.Icon(b, "summon", 14, "glow", "ARTWORK")
+	b.glyph:SetPoint("TOPLEFT", b, "TOPLEFT", 10, -7)
+	b.name = T.Text(b, "sub", "white", "LEFT", "bold")
+	b.name:SetPoint("TOPLEFT", b, "TOPLEFT", 30, -6)
+	b.name:SetWidth(CHIP_W - 30 - 110)
+	b.count = T.Text(b, "caption", "gold", "RIGHT", "bold")
+	b.count:SetPoint("TOPRIGHT", b, "TOPRIGHT", -10, -7)
+	b.count:SetWidth(100)
+	b.cut = T.Text(b, "caption", "muted", "LEFT", "regular")
+	b.cut:SetPoint("TOPLEFT", b, "TOPLEFT", 30, -23)
+	b.cut:SetWidth(CHIP_W - 40)
+	b.star = T.Icon(b, "star", 10, "glow", "OVERLAY")
+	b.star:SetPoint("CENTER", b.glyph, "BOTTOMRIGHT", 1, 1)
+	safeScript(b, "OnEnter", function(self) self.bg:SetColor("hover") end)
+	safeScript(b, "OnLeave", function(self) self.bg:SetColor("card") end)
+	T.Press(b, { fill = b.bg })
+	safeScript(b, "OnClick", function() D.ShowScreen("crew") end)
+	T.Tip(b, function(self) local n = self.m and S(self.m.name) return n and W.ShowName(n, "driver", "as") or W.L["Crew"] end, function(self)
+		local m = self.m or {}
+		local t = m.role == "lock" and W.L["Summons and clicks."] or W.L["Clicks the portal."]
+		if m.role == "lock" and m.app == false then t = t .. W.L[" No Wuber: nobody sees their Soul Shards."] end
+		if self.turn then t = t .. W.L[" Casts the next summon."] end
+		if m.silent then t = t .. W.L[" Not heard from for a while."] end
+		return t .. W.Lf("\nThis shift: %s.\nClick: your crew.", self.cutWords or W.L["no clicks yet"])
+	end)
+	return b
+end
+
+-- (2.8.1) a chip is painted again only where a value differs from what it was last given: the words, colours and
+-- widths are worked out each time (plain Lua) and compared with b.laid, so a change of anything repaints, and a
+-- refresh of an unchanged crew makes no widget call. The count's width follows its words and the font the string wears now.
+function D.PaintSideChip(b, m, turn)
+	b.m, b.turn = m, turn ~= nil and m.key == turn
+	local laid = b.laid
+	if not laid then
+		laid = {}
+		b.laid = laid
+	end
+	local silent = m.silent == true
+	local icon = m.role == "lock" and "summon" or "ride"
+	local gr, gg, gb = T.RGB(silent and "off" or (m.role == "lock" and "glow" or "white"))
+	if laid.icon ~= icon then
+		laid.icon = icon
+		T.SetIcon(b.glyph, icon)
+	end
+	if laid.gr ~= gr or laid.gg ~= gg or laid.gb ~= gb then
+		laid.gr, laid.gg, laid.gb = gr, gg, gb
+		b.glyph:SetVertexColor(gr, gg, gb)
+	end
+	local nameText = m.key == W.myKey and W.L["You"] or W.ShowName(S(m.name) or "?", "driver", "full")
+	if laid.nameText ~= nameText then
+		laid.nameText = nameText
+		b.name:SetText(nameText)
+	end
+	local nr, ng, nb = T.RGB(silent and "off" or "white")
+	if laid.nr ~= nr or laid.ng ~= ng or laid.nb ~= nb then
+		laid.nr, laid.ng, laid.nb = nr, ng, nb
+		b.name:SetTextColor(nr, ng, nb)
+	end
+	local words, colour = D.ChipCount(m) -- (round 9) the folded chips' words
+	-- (text fit group 6) the count is as wide as its words (the game's measure, 100 at least) and the name takes the rest
+	local c = b.count
+	local wordsKey = S(words) or ""
+	if laid.words ~= wordsKey or laid.px ~= c.wuberPx or laid.base ~= c.wuberBase or laid.weight ~= c.wuberWeight or laid.poppins ~= T.poppins then
+		local cw = math.max(100, math.ceil(N((T.FitWidth(c, wordsKey))) or 0) + 2)
+		local cwSet = math.min(cw, CHIP_W - 30 - 10 - 60)
+		if laid.cw ~= cwSet then
+			laid.cw = cwSet
+			c:SetWidth(cwSet)
+			b.name:SetWidth(CHIP_W - 30 - 10 - cwSet)
+		end
+		c:SetText(words)
+		laid.words, laid.countRaw = wordsKey, words
+		laid.px, laid.base, laid.weight, laid.poppins = c.wuberPx, c.wuberBase, c.wuberWeight, T.poppins
+	elseif laid.countRaw ~= words then
+		laid.countRaw = words
+		c:SetText(words)
+	end
+	local cr, cg, cb = T.RGB(colour)
+	if laid.cr ~= cr or laid.cg ~= cg or laid.cb ~= cb then
+		laid.cr, laid.cg, laid.cb = cr, cg, cb
+		c:SetTextColor(cr, cg, cb)
+	end
+	local casts, clicks
+	if D.CutFor then casts, clicks = D.CutFor(m.key) end
+	b.cutWords = D.CutWords and D.CutWords(casts, clicks) or nil
+	local cutText = b.cutWords or ""
+	if laid.cut ~= cutText then
+		laid.cut = cutText
+		b.cut:SetText(cutText)
+	end
+	if laid.star ~= b.turn then
+		laid.star = b.turn
+		setShown(b.star, b.turn)
+	end
+end
+
+-- lays chips one to a row (the pane's full width) from y; returns the y under them. A chip already at its place is
+-- left there (and shown if it was hidden).
+function D.LaySideChips(pool, parent, list, y, turn)
+	for i, m in ipairs(list) do
+		local b = pool[i]
+		if not b then
+			b = D.SideChip(parent)
+			pool[i] = b
+		end
+		D.PaintSideChip(b, m, turn)
+		local at = -(y + (i - 1) * 46)
+		if b.layParent ~= parent or b.layAt ~= at then
+			b.layParent, b.layAt = parent, at
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", parent, "TOPLEFT", SIDE_PAD, at)
+		end
+		if not b:IsShown() then b:Show() end
+	end
+	for i = #list + 1, #pool do
+		if pool[i]:IsShown() then pool[i]:Hide() end
+	end
+	return y + #list * 46
+end
+
+-- (2.9.0) GLOW UP: the chip at the top of the Drive tab's console (UI.Driver.Mini builds and paints it: D.GlowChip,
+-- D.PaintGlowChip), under "Can riders see you?" and above everything else on the page. Nothing while the glow is off.
+-- UI.Driver.Console chains it onto D.DrawReach (Reach.lua) because the console's draw (drawConsole) already calls that hook
+-- with the page's running y; a /reload with the old file list (no Reach.lua) still draws the chip.
+function D.DrawGlowChip(v, y)
+	if type(v) ~= "table" or not (v.scroll and v.scroll.content) then return y end
+	local info = type(D.GlowChipInfo) == "function" and D.GlowChipInfo() or nil
+	if not info then
+		if v.glowChip then v.glowChip:Hide() end
+		return y
+	end
+	v.glowChip = v.glowChip or D.GlowChip(v.scroll.content)
+	local _, h = D.PaintGlowChip(v.glowChip, info)
+	v.glowChip:ClearAllPoints()
+	v.glowChip:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", N(StateMod.PAD) or 10, -y)
+	v.glowChip:Show()
+	return y + (N(h) or 22) + 8
+end
+
+local sides = {} -- page -> the side pane's parts (made by the page's build)
+
+local function sidePane(holder)
+	local p = { holder = holder, rows = {}, chips = {}, fchips = {} }
+	-- (round 9, S10) every driver page's two panes: a thin line down the side pane's left edge, so
+	-- the left pane (its footer included) is a bounded column
+	p.divider = T.Line(holder, "line", 0.8)
+	p.divider:SetWidth(1)
+	p.divider:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, -6)
+	p.divider:SetPoint("BOTTOMLEFT", holder, "BOTTOMLEFT", 0, 6)
+	p.scroll = T.Scroll(holder)
+	p.scroll:SetPoint("TOPLEFT", holder, "TOPLEFT", 8, -2)
+	p.scroll:SetPoint("BOTTOMRIGHT", holder, "BOTTOMRIGHT", -8, 2)
+	p.w = SIDE_W -- what fits in it at x SIDE_PAD
+	p.content = p.scroll.content
+	return p
+end
+D.SidePane = sidePane
+
+local function buildConsoleSide(holder)
+	if sides.console then return end
+	local p = sidePane(holder)
+	local c = p.content
+	p.crewHead = T.Text(c, "body", "white", "LEFT", "bold")
+	p.crewHead:SetText(W.L["Crew"])
+	p.shards = T.Text(c, "caption", "muted", "LEFT", "medium")
+	p.shards:SetPoint("LEFT", p.crewHead, "RIGHT", 8, 0)
+	p.shards:SetWidth(220)
+	-- (r18) today's takings: the Earnings page's own "Today" numbers (D.Today), one card
+	p.today = T.Card(c, SIDE_W, 64, { colour = "card", radius = 18, shadow = false })
+	p.today.head = T.Text(p.today, "sub", "muted", "LEFT", "medium")
+	p.today.head:SetPoint("TOPLEFT", p.today, "TOPLEFT", 14, -12)
+	p.today.head:SetWidth(SIDE_W - 28)
+	p.today.head:SetText(W.L["Today's takings"])
+	p.today.gold = T.Text(p.today, "title", "gold", "LEFT", "bold")
+	p.today.gold:SetPoint("TOPLEFT", p.today, "TOPLEFT", 14, -30)
+	p.today.gold:SetWidth(SIDE_W - 28)
+	p.today:EnableMouse(true)
+	T.Tip(p.today, W.L["Today's takings"], W.L["What this character was paid since midnight. Earnings has the rest."])
+	-- (r46, FEAT-01) the average summon: one grey line under the gold figure (shown from the third counted ride), its own tip
+	p.today.avgHit = CreateFrame("Frame", nil, p.today)
+	p.today.avgHit:SetSize(SIDE_W - 28, 16)
+	p.today.avgHit:SetPoint("TOPLEFT", p.today, "TOPLEFT", 14, -56)
+	p.today.avgHit:EnableMouse(true)
+	p.today.avg = T.Text(p.today.avgHit, "caption", "muted", "LEFT", "medium")
+	p.today.avg:SetPoint("LEFT", p.today.avgHit, "LEFT", 0, 0)
+	p.today.avg:SetWidth(SIDE_W - 28)
+	p.today.avgHit:Hide()
+	-- (2.4, p2) the careful record: one grey line under the summons line, hidden while DR.AutoRecordText() is nil
+	p.today.recordHit = CreateFrame("Frame", nil, p.today)
+	p.today.recordHit:SetSize(SIDE_W - 28, 16)
+	p.today.recordHit:SetPoint("TOPLEFT", p.today, "TOPLEFT", 14, -56)
+	p.today.recordHit:EnableMouse(true)
+	T.Tip(p.today.recordHit, W.L["Auto-invites"], W.L["Invites Wuber sent by itself after a clear request, and how many of them you marked as wrong."])
+	p.today.record = T.Text(p.today.recordHit, "caption", "muted", "LEFT", "medium")
+	p.today.record:SetPoint("LEFT", p.today.recordHit, "LEFT", 0, 0)
+	p.today.record:SetWidth(SIDE_W - 28)
+	p.today.recordHit:Hide()
+	-- (2.6.4, 06b) riders helped: all-time paid rides delivered and this shift
+	p.today.helpedHit = CreateFrame("Frame", nil, p.today)
+	p.today.helpedHit:SetSize(SIDE_W - 28, 16)
+	p.today.helpedHit:SetPoint("TOPLEFT", p.today, "TOPLEFT", 14, -56)
+	p.today.helped = T.Para(p.today.helpedHit, "caption", "muted", SIDE_W - 28, "medium")
+	p.today.helped:SetPoint("TOPLEFT", p.today.helpedHit, "TOPLEFT", 0, 0)
+	p.today.helpedHit:Hide()
+	-- (2.4) the driver's own rank: title, verified summons and progress to the next title
+	p.rank = T.Card(c, SIDE_W, 54, { colour = "card", radius = 18, shadow = false })
+	p.rank.text = T.Text(p.rank, "sub", "white", "LEFT", "medium")
+	p.rank.text:SetPoint("TOPLEFT", p.rank, "TOPLEFT", 14, -12)
+	p.rank.text:SetWidth(SIDE_W - 28 - RANK_EMBLEM_ROOM)
+	p.rank.bar = T.Bar(p.rank, SIDE_W - 28 - RANK_EMBLEM_ROOM, 6, "accent")
+	p.rank.bar:SetPoint("TOPLEFT", p.rank.text, "BOTTOMLEFT", 0, -8)
+	p.rank:EnableMouse(true)
+	T.Tip(p.rank, W.L["Your title"], function(self)
+		local body = W.L["Verified summons count once a rider who asked through Wuber arrives by your summon: once per rider a day, never your crew."]
+		if self.nextAt then return body .. W.Lf(" The next title comes at %s.", self.nextAt) end
+		return body
+	end)
+	p.rank:Hide()
+	-- the best hours: the Earnings heatmap (D.BuildHeatmap, made on first use: Earnings loads later) and its top window
+	p.top = T.Text(c, "caption", "muted", "LEFT", "medium")
+	p.top:SetWidth(SIDE_W - 8)
+	sides.console = p
+end
+
+-- the side pane while the console is unfolded (drawn with the console, once a second or sooner):
+-- (r18) the crew, today's takings and the best hours; the riders are on the left, once
+function D.DrawConsoleSide(v)
+	local p = sides.console
+	if not p then return end
+	if not sideHooked then
+		sideHooked = true
+		if type(T.OnTheme) == "function" then T.OnTheme(Mod, bumpSideEpoch) end
+	end
+	local c = p.content
+	local y = 2
+	local helper = D.Role() == "helper"
+	-- (round 13, I9; r18; 2.9.2) "Places right now": unified card at the top of the side pane whenever PlaceSummary has >= 1 entry
+	-- (D.DemandCard, UI.Driver.Demand's, made on first use)
+	local DemandMod = W.Mod("UI.Driver.Demand")
+	local places = type(DemandMod) == "table" and type(DemandMod.PlaceList) == "function" and DemandMod.PlaceList() or {}
+	if #places > 0 and type(D.DemandCard) == "function" then
+		if not p.wanted then
+			p.wanted = D.DemandCard(c, SIDE_W)
+			v.wanted = p.wanted
+		end
+		local h = p.wanted:Update()
+		if h > 0 then
+			p.wanted:ClearAllPoints()
+			p.wanted:SetPoint("TOPLEFT", c, "TOPLEFT", SIDE_PAD, -y)
+			p.wanted:Show()
+			y = y + h + 2
+		else
+			p.wanted:Hide()
+		end
+	elseif p.wanted then
+		p.wanted:Hide()
+	end
+	-- the crew panel: me first, then everyone here (alone: my own chip, my shards and casts)
+	local crew = {}
+	for _, m in ipairs(StateMod.Crew()) do
+		if type(m) == "table" and m.here ~= false and not m.me and m.key ~= W.myKey then crew[#crew + 1] = m end
+	end
+	local show = not helper or #crew > 0
+	sideShow(p.crewHead, show)
+	sideShow(p.shards, show)
+	if show then
+		table.insert(crew, 1, { name = W.Me and W.Me() or W.L["Me"], key = W.myKey, role = StateMod.IsWarlock() and "lock" or "helper",
+			shards = StateMod.dr("Shards"), app = true })
+		sidePlace(p.crewHead, c, SIDE_PAD + 4, -y)
+		-- (round 13, I10) the team's total: the chips' own counts added up (UI.Driver.State)
+		local total = D.CrewShards and D.CrewShards(crew) or nil
+		sideWords(p.shards, total and ("· " .. W.Plural(total, "%d shard", "%d shards")) or "")
+		y = y + 20
+		local _, turn = StateMod.dr("MayCast")
+		y = D.LaySideChips(p.chips, c, crew, y, turn) + 6
+	else
+		for _, b in ipairs(p.chips) do b:Hide() end
+	end
+	-- today's takings and the best hours: a driver's (a helper is not paid)
+	sideShow(p.today, not helper)
+	if p.rank and helper then sideShow(p.rank, false) end
+	if p.heat then setShown(p.heat, not helper) end
+	sideShow(p.top, not helper)
+	if not helper then
+		local rides, copper = D.Today()
+		local c0 = math.max(0, math.floor((N(copper) or 0) + 0.5))
+		sideWords(p.today.gold, c0 > 0 and W.Money(c0) or "0g") -- in letters, gold; nothing taken is "0g", never "free"
+		sideWords(p.today.head, W.Lf("Today's takings · %s", W.Plural(N(rides) or 0, "%d ride", "%d rides")))
+		-- (r46, FEAT-01) "Your summons: about 45 sec": DR.SummonAvg, worded as the Fly or summon card words a summon
+		-- (seconds under a minute, else UI.Duration); nothing before the third counted ride, and the card keeps 64
+		local total, cast, n = nil, nil, nil
+		if type(DR.SummonAvg) == "function" then total, cast, n = DR.SummonAvg() end
+		total, cast, n = N(total), N(cast), N(n)
+		-- (2.9.0, any size) the lines under the gold figure start under its real line: the card gives it 26, and the Korean and
+		-- Chinese fonts' line is taller than that (a caption stood across its foot at the larger window sizes)
+		-- (the Latin fonts' line, 26.4, stays in the 26 as it always has: the card is 64 there, to the unit)
+		local drop = math.max(0, math.ceil((N(Try(p.today.gold, "GetStringHeight")) or 0) - 26.5))
+		local cardH = 64 + drop
+		if total and cast and n then
+			local function words(sec)
+				return W.Lf("about %s", sec < 60 and W.Lf("%d sec", math.floor(sec + 0.5)) or W.UI.Duration(sec))
+			end
+			sideWords(p.today.avg, W.Lf("Your summons: %s", words(total)))
+			local tipText = W.Lf("Request to arrival, averaged over your last %d counted summons. Counted: no queue, arrived, paid by trade. Cast to arrival: %s.", math.floor(n), words(cast))
+			-- (2.8.2) the tip is registered again only when its words (or the epoch) differ
+			local hit = p.today.avgHit
+			if hit.wuberTipText ~= tipText or hit.wuberTipEpoch ~= sideEpoch then
+				hit.wuberTipText, hit.wuberTipEpoch = tipText, sideEpoch
+				T.Tip(hit, W.L["Your summons"], tipText)
+			end
+			sidePlace(hit, p.today, 14, -(56 + drop))
+			sideShow(hit, true)
+			cardH = 80 + drop
+		else
+			sideShow(p.today.avgHit, false)
+		end
+		local rec = type(DR.AutoRecordText) == "function" and S(DR.AutoRecordText()) or nil
+		if rec then
+			local lineW = SIDE_W - 28
+			local rec1 = p.today.record
+			if rec1.wuberMeasured ~= rec or rec1.wuberMeasuredEpoch ~= sideEpoch then -- measured once per words and font
+				local lines = 1
+				if type(T.MeasureText) == "function" then
+					local tw = N(T.MeasureText(rec, "caption", "medium")) or 0
+					-- (2.8.2) counted by whole words (T.ParaLines), so a wrap never needs a line the card has no room for
+					if tw > lineW then lines = math.max(math.ceil(tw / lineW), N(T.ParaLines and T.ParaLines(rec, "caption", "medium", lineW)) or 0) end
+				end
+				rec1.wuberMeasured, rec1.wuberMeasuredEpoch, rec1.wuberRecLines = rec, sideEpoch, lines
+				-- (2.8.2) the card grows by these lines, so the words take them (wrap whole), never one cut line in a tall card
+				if lines > 1 then
+					D.WrapLines(rec1, lines)
+				elseif rec1.wuberLines then -- (the line is short again: one line as built)
+					rec1.wuberLines = nil
+					Try(rec1, "SetWordWrap", false)
+					T.Fit(rec1)
+				end
+			end
+			local rh = math.max(16, rec1.wuberRecLines * 14 + 2)
+			sideSize(p.today.recordHit, rh)
+			sidePlace(p.today.recordHit, p.today, 14, -(cardH - 8))
+			sideWords(rec1, rec)
+			sideShow(p.today.recordHit, true)
+			cardH = cardH + rh
+		else
+			sideShow(p.today.recordHit, false)
+		end
+		local helped = type(D.RidersHelpedText) == "function" and S(D.RidersHelpedText()) or nil
+		if helped then
+			local para = p.today.helped
+			if para.wuberParaText ~= helped or para.wuberParaEpoch ~= sideEpoch then -- the paragraph is laid once per words and font
+				para.wuberParaText, para.wuberParaEpoch = helped, sideEpoch
+				para.wuberParaH = para:SetPara(helped)
+			end
+			local hh = math.max(16, (N(para.wuberParaH) or 14) + 2)
+			sideSize(p.today.helpedHit, hh)
+			sidePlace(p.today.helpedHit, p.today, 14, -(cardH - 8))
+			sideShow(p.today.helpedHit, true)
+			cardH = cardH + hh
+		else
+			sideShow(p.today.helpedHit, false)
+		end
+		sideSize(p.today, cardH)
+		sidePlace(p.today, c, SIDE_PAD, -y)
+		y = y + cardH + 6
+		local info = type(DR.RankInfo) == "function" and DR.RankInfo() or nil
+		if p.rank and type(info) == "table" and info.title then
+			local n = math.max(0, math.floor(N(info.n) or 0))
+			local countWords = W.Plural(n, "%d summon", "%d summons")
+			local nxt = info.rung and type(W.RANKS) == "table" and W.RANKS[info.rung + 1] or nil
+			local line = W.L[info.title] .. " · " .. countWords -- (rank titles are English ids from W.RANKS: translated where drawn)
+			if nxt and info.nextAt then
+				line = line .. " · " .. W.Lf("%d to %s", N(info.toNext) or 0, W.L[nxt.title])
+			end
+			local lineW = SIDE_W - 28 - RANK_EMBLEM_ROOM
+			local lines = p.rank.wuberLines
+			if p.rank.wuberMeasured ~= line or p.rank.wuberMeasuredEpoch ~= sideEpoch then -- measured once per words and font
+				lines = 1
+				if type(T.MeasureText) == "function" then
+					local tw = N(T.MeasureText(line, "sub", "medium")) or 0
+					if tw > lineW then lines = math.ceil(tw / lineW) end
+				end
+				p.rank.wuberMeasured, p.rank.wuberMeasuredEpoch, p.rank.wuberLines = line, sideEpoch, lines
+			end
+			local textH = math.max(16, lines * 15)
+			local rankH = 12 + textH + 8 + 6 + 12
+			local topRank = info.rung ~= nil and info.rung >= (W.TOP_RANK_RUNG or 9)
+			local rankTone = topRank and "gold" or "white"
+			if p.rank.text.wuberRankTone ~= rankTone or p.rank.text.wuberRankToneEpoch ~= sideEpoch then
+				p.rank.text.wuberRankTone, p.rank.text.wuberRankToneEpoch = rankTone, sideEpoch
+				p.rank.text:SetTextColor(T.RGB(rankTone))
+				if p.rank.bar and p.rank.bar.SetColor then p.rank.bar:SetColor(topRank and "gold" or "accent") end
+			end
+			sideWords(p.rank.text, line)
+			-- (w4) a line the smaller size still cuts wraps (the card is already as tall as the lines)
+			if lines > 1 and T.TextWidth(p.rank.text) > lineW then
+				D.WrapLines(p.rank.text, lines)
+			elseif p.rank.text.wuberLines then -- (the line is short again: one line as built)
+				p.rank.text.wuberLines = nil
+				Try(p.rank.text, "SetWordWrap", false)
+				T.Fit(p.rank.text)
+			end
+			local curAt = info.rung and type(W.RANKS) == "table" and W.RANKS[info.rung] and N(W.RANKS[info.rung].at) or 0
+			local nextAt = N(info.nextAt)
+			local frac = (nextAt and nextAt > curAt) and ((n - curAt) / (nextAt - curAt)) or 1
+			local bar = p.rank.bar
+			if bar.wuberSideV ~= frac or bar.wuberSideVEpoch ~= sideEpoch then
+				bar.wuberSideV, bar.wuberSideVEpoch = frac, sideEpoch
+				bar:SetValue(frac)
+			end
+			p.rank.nextAt = nextAt
+			sideSize(p.rank, rankH)
+			sidePlace(p.rank, c, SIDE_PAD, -y)
+			sideShow(p.rank, true)
+			rankEmblem(p.rank, info.rung)
+			y = y + rankH + 10
+		elseif p.rank then
+			sideShow(p.rank, false)
+		end
+		if not p.heat and type(D.BuildHeatmap) == "function" then
+			p.heat = D.BuildHeatmap(c, SIDE_W)
+		end
+		if p.heat and type(D.PaintHeatmap) == "function" then
+			D.PaintHeatmap(p.heat, 7, "me")
+			sidePlace(p.heat, c, SIDE_PAD, -y)
+			y = y + (N(p.heat:GetHeight()) or 196) + 8
+			local hours = StateMod.dr("Hours", 7, "me")
+			local th = type(D.TopWindow) == "function" and D.TopWindow(hours) or nil
+			sideWords(p.top, th and W.Lf("Top window: %02d:00–%02d:00", th, (th + 3) % 24) or W.L["Open a few hours to find your best ones"])
+			sidePlace(p.top, c, SIDE_PAD + 4, -y)
+			y = y + 20
+		end
+	end
+	if p.scroll.wuberSideH ~= y + 6 or p.scroll.wuberSideHEpoch ~= sideEpoch then
+		p.scroll.wuberSideH, p.scroll.wuberSideHEpoch = y + 6, sideEpoch
+		p.scroll:SetContentHeight(y + 6)
+	end
+end
+
 W.Listen("SETTINGS", function(key)
 	if (key == "advanced" or key == "groupFinder") and type(D.Refresh) == "function" then D.Refresh(true)
 	elseif (key == "drive.autoReply" or key == "drive.autoInvite" or key == "drive.watchPublic" or key == "drive.whisperMode" or key == "drive.goal") and type(D.RefreshNow) == "function" then D.RefreshNow() end
@@ -2298,8 +1972,9 @@ end)
 W.Listen("GROUPFINDER", function() if type(D.Refresh) == "function" then D.Refresh(true) end end)
 
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
+Mod.buildConsoleSide = buildConsoleSide
 Mod.drawConsole = drawConsole
 Mod.drawFilter = drawFilter
 Mod.drawProvider = drawProvider
 Mod.layChips = layChips
-Mod.slotWords = slotWords
+Mod.adv = adv

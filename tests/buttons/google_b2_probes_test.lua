@@ -52,7 +52,7 @@ T.test("buttons probe: Slider click enables wheelOn and wheel updates saved db",
 	local ctx = Lib.newWorld()
 	local s = findScreen(ctx, "settings_undo")
 	T.ok(s and Lib.show(ctx, s), "settings_undo screen shown")
-	local sl = findControl(ctx, "[circle] <Slider> @Panel.lua")
+	local sl = findControl(ctx, "[circle] <Slider> @ThemePicker.lua")
 	T.ok(sl ~= nil, "Window size slider found")
 	local before = ctx.W.db.scale
 	ctx.c:clickOn(sl.f)

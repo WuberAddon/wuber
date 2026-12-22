@@ -1,13 +1,15 @@
 -- Module: UI.Rider.ListBar
--- Purpose: the thin sort and filter row of Home's driver list (Sort chip, Open now chip; it stands right above the
+-- Purpose: Ride home's driver list: the place chips above it (UI.FillPlaceChips), its rows (UI.LayoutCards) and
+--   the thin sort and filter row (Sort chip, Open now chip; it stands right above the
 --   driver rows), and under the list: "N busy drivers hidden · Show", "Seen in the last 48 hours", and the grey line
 --   that says listings cannot be checked. Also the one place that decides whether a driver's note may be
 --   shown (NoteOf). Reads the roster rules from W.DriverList (Net.DriverList, Build A).
--- API: UI.Rider.ListBar.Order, SetOrder, NextOrder, FreeOnly, SetFreeOnly, NoteOf, Apply, Build, LayoutBar, LayoutFoot, BuildSeenBlock, LayoutSeenBlock
+-- API: UI.Rider.ListBar.Order, SetOrder, NextOrder, FreeOnly, SetFreeOnly, NoteOf, Apply, Build, LayoutBar, LayoutFoot, BuildSeenBlock, LayoutSeenBlock,
+--   UI.FillPlaceChips, UI.LayoutCards
 -- Internals: chip, setChip, placeChips; module state freeOnly (session only, never saved)
--- Uses: UI.Kit
+-- Uses: UI.Kit, UI.Rider.Cards
 -- Later: UI.Rider.Cards (the note on the row and in its tip), UI.Rider.Confirm (the note under the name),
---   UI.Rider.Home (places the bar and the foot, filters and orders the list)
+--   UI.Rider.Home (places the bar and the foot, filters and orders the list; layoutGroupFinder), UI.Rider.HeardRows (UI.HeardBlock.Layout)
 -- Events: listens (none); fires (none)
 -- Standalone: no
 -- Test: tests/driverlist/b_ui_test.lua
@@ -20,7 +22,7 @@
 -- what the rider's own list shows; a tap on a recent place is the existing bell (UI.ToggleWatch).
 
 local _, W = ...
-local Mod = W.Module("UI.Rider.ListBar", { "UI.Kit" })
+local Mod = W.Module("UI.Rider.ListBar", { "UI.Kit", "UI.Rider.Cards" })
 local KitMod = W.Mod("UI.Kit")
 local T = W.Theme
 local UI = W.UI
@@ -478,4 +480,273 @@ function Mod.LayoutSeenBlock(sb, seen, isWatchingFn)
 	sb:SetSize(INNER, totalH)
 	sb:Show()
 	return totalH
+end
+
+---------------------------------------------------------------------------
+-- Ride home's list: the place chips above it and the drivers' rows in it (s: Home's screen table, built by UI.Rider.Home)
+-- (a block of its own: these chips are Kit's 26 high, the Sort chips above 30)
+---------------------------------------------------------------------------
+do
+local CardsMod = W.Mod("UI.Rider.Cards")
+local LIST_TOP = KitMod.LIST_TOP
+local PAD = KitMod.PAD
+local S = KitMod.S
+local SHEET_TOP = KitMod.SHEET_TOP
+local CHIP_ROW_H, CHIP_H = KitMod.CHIP_ROW_H or 30, KitMod.CHIP_H or 30
+local call = KitMod.call
+local clamp = KitMod.clamp
+local prominence = KitMod.prominence
+local ui = KitMod.ui
+local applySearch = CardsMod.applySearch
+local buildCard = CardsMod.buildCard
+local fillCard = CardsMod.fillCard
+local A = T.Animate
+-- the Group Finder card under the rows is Home's, loaded after this file: called by name
+local function layoutGroupFinder(s) return W.Mod("UI.Rider.Home").layoutGroupFinder(s) end
+
+-- The destination chips: "All" and the places online drivers go (most drivers first), as
+-- many as fit. A chip filters the list like a search; "All" clears it. (Round 13, I22: every
+-- driver the list shows counts, your own advert too; when the chips don't all fit they get
+-- tighter before any place is left out.)
+function UI.FillPlaceChips(s, all)
+	local row = s.chips
+	if not row then return end
+	local count, order = {}, {}
+	for _, d in ipairs(all or {}) do
+		local k = d.dest -- (2.7.0: no chip for another faction's own town, W.PlaceUsable; her row still shows under "All")
+		if k and k ~= "" and k ~= "Unknown" and call(W.PlaceUsable, k) ~= false then
+			if not count[k] then order[#order + 1] = k count[k] = 0 end
+			count[k] = count[k] + (d.state == "paused" and 0.5 or 1)
+		end
+	end
+	table.sort(order, function(a, b)
+		if count[a] ~= count[b] then return count[a] > count[b] end
+		return a < b
+	end)
+	local f = ui.filter
+	local current = f and (f.place or f.text) or nil
+	local function same(a, b) return a and b and a:lower() == b:lower() end
+	local want = { { label = W.L["All"], place = nil, on = f == nil } }
+	local matched = false
+	for _, p in ipairs(order) do
+		local on = same(current, p)
+		if on then matched = true end
+		want[#want + 1] = { label = p, place = p, on = on }
+	end
+	-- a searched place with nobody going there yet still shows, selected
+	if f and f.place and not matched then table.insert(want, 2, { label = f.place, place = f.place, on = true }) end
+	local chips = {}
+	for i, it in ipairs(want) do
+		local c = row.list[i]
+		if not c then
+			c = CreateFrame("Button", nil, row)
+			c:SetSize(60, CHIP_ROW_H) -- (2.8.1) the chip is drawn CHIP_H high; the click takes the whole row (32)
+			c.tag = T.Tag(c, "", { h = CHIP_H, size = "sub", pad = 16 })
+			c.tag:SetPoint("LEFT", c, "LEFT", 0, 0)
+			c.tag:EnableMouse(false)
+			c:RegisterForClicks("LeftButtonUp")
+			T.Press(c, { fill = c.tag.fill })
+			safeScript(c, "OnClick", function(self)
+				local e = s.search and s.search.edit
+				if e and (S(e:GetText()) or "") ~= "" then e:SetText("") e:ClearFocus() end
+				applySearch(self.place or "", self.place ~= nil)
+			end)
+			T.Tip(c, function(self) return self.place or W.L["All drivers"] end, function(self)
+				if not self.place then return W.L["Show every driver online."] end
+				return W.Lf("Only drivers going to %s.", W.PlaceLabel(self.place))
+			end)
+			row.list[i] = c
+		end
+		c.place = it.place
+		chips[i] = { c = c, label = it.label, on = it.on }
+	end
+	-- the roomy look (16 px inside, 8 between) while everything fits, else tighter (10 and 5)
+	-- (a chip whose words, colours and padding are as the last time is not measured again: its width is kept, and the
+	-- first pass's widths serve the second)
+	local function lay(pad, gap, place)
+		local x = 0
+		for i, ch in ipairs(chips) do
+			local c = ch.c
+			local tag = c.tag
+			-- (2.8.2) a width is kept for each padding: a row too long for the roomy look measures the roomy chips up to the one
+			-- that does not fit and then all of the tight ones, and with one kept width each refresh measured them all again.
+			-- c.tagPad/Label/On say how the tag stands now; it is set again only when the chip is placed (or asked a width it
+			-- has not kept) in a look it is not in.
+			local kept = c.laid
+			if not kept or kept.label ~= ch.label or kept.on ~= ch.on or kept.poppins ~= T.poppins then
+				kept = { label = ch.label, on = ch.on, poppins = T.poppins }
+				c.laid = kept
+			end
+			local w = kept[pad]
+			if (place or not w) and (c.tagPad ~= pad or c.tagLabel ~= ch.label or c.tagOn ~= ch.on or not w) then
+				tag.pad, tag.lead = pad, pad
+				T.PlaceOnce(tag.label, "LEFT", tag, "LEFT", pad, 0)
+				tag:SetTag(ch.label, ch.on and "accent" or "card", ch.on and "white" or "muted")
+				w = N(tag:GetWidth()) or 60
+				kept[pad] = w
+				c.tagPad, c.tagLabel, c.tagOn = pad, ch.label, ch.on
+			end
+			local fits = x + w <= INNER or i == 1
+			if place then
+				if fits then
+					if c.chipW ~= w then
+						c.chipW = w
+						c:SetWidth(w)
+					end
+					T.PlaceOnce(c, "LEFT", row, "LEFT", x, 0)
+					if not c.chipUp then
+						c.chipUp = true
+						c:Show()
+					end
+				elseif c.chipUp ~= false then
+					c.chipUp = false
+					c:Hide()
+				end
+			elseif not fits then
+				return false
+			end
+			if fits then x = x + w + gap end
+		end
+		return true
+	end
+	if lay(16, 8, false) then lay(16, 8, true) else lay(10, 5, true) end
+	for i = #want + 1, #row.list do
+		local c = row.list[i]
+		if c.chipUp ~= false then
+			c.chipUp = false
+			c:Hide()
+		end
+	end
+	setShown(row, #want > 1)
+end
+
+function UI.LayoutCards(s, list)
+	local group = s.rows
+	if not group then
+		group = T.FlatCard(T.RowGroup(s.content, INNER))
+		s.rows = group
+	end
+	local want = {}
+	for i, d in ipairs(list) do want[d.key] = i end
+	-- gone (sorted so cardPool order does not depend on Lua pairs() hash order)
+	local gone = {}
+	for key in pairs(ui.cards) do
+		if not want[key] then gone[#gone + 1] = key end
+	end
+	table.sort(gone)
+	for _, key in ipairs(gone) do
+		local c = ui.cards[key]
+		ui.cards[key] = nil
+		c.key = nil
+		c.off = true
+		c:Hide()
+		ui.cardPool[#ui.cardPool + 1] = c
+	end
+	local fresh, order = {}, {}
+	local top = s.listTop or 0
+	for _, d in ipairs(list) do
+		local c = ui.cards[d.key]
+		if not c then
+			c = table.remove(ui.cardPool)
+			if not c or c.group ~= group then c = buildCard(group) end
+			ui.cards[d.key] = c
+			c.off = false
+			c:Show()
+			fresh[#fresh + 1] = c
+		end
+		fillCard(c, d, (prominence(d, list)), true)
+		order[#order + 1] = c
+	end
+	-- the OpenMap line: the last row, only under drivers (Advanced only)
+	local hint = s.mapHint
+	if hint and hint.group == group then
+		hint.off = not (W.Advanced() and s.hintOn == true and #list > 0)
+		setShown(hint, not hint.off)
+		order[#order + 1] = hint
+	end
+	local shownRows = #order
+	for _, c in ipairs(group.rows) do
+		if c.off and c ~= hint then order[#order + 1] = c end
+	end
+	group.rows = order
+	group:ClearAllPoints()
+	group:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -top)
+	local rowsH = group:Layout()
+	setShown(group, rowsH > 0)
+	local y = 0
+	for i = 1, shownRows do
+		local c = order[i]
+		if not c.off then
+			c.targetY = -(top + y)
+			c.curY = c.targetY
+			y = y + (N(c:GetHeight()) or 0)
+		end
+	end
+	-- (Group Finder) under the drivers; with no driver it stands at the top and the empty state starts under it
+	local gfH = layoutGroupFinder(s)
+	-- (Heard in chat, setting heardSellers) the block of sellers heard in public chat stands under the Group Finder card, or alone:
+	-- the same place and the same rule for an empty list; it is never a driver's row
+	local hdH = UI.HeardBlock and UI.HeardBlock.Layout(s) or 0
+	s.gfPushed, s.gfFirst, s.gfBlockH, s.rowsTop = false, nil, 0, top
+	if gfH > 0 or hdH > 0 then
+		local first = gfH > 0 and s.gfRows or s.heardRows
+		local blockH = gfH + hdH + ((gfH > 0 and hdH > 0) and 8 or 0)
+		local gy = rowsH > 0 and (top + rowsH + 8) or top
+		first:ClearAllPoints()
+		first:SetPoint("TOPLEFT", s.content, "TOPLEFT", PAD, -gy)
+		if gfH > 0 and hdH > 0 then
+			s.heardRows:ClearAllPoints()
+			s.heardRows:SetPoint("TOPLEFT", s.gfRows, "BOTTOMLEFT", 0, -8)
+		end
+		rowsH = (rowsH > 0 and (rowsH + 8) or 0) + blockH
+		s.gfFirst, s.gfBlockH = first, blockH
+		if #list == 0 then
+			-- (#317, run 5) on top of an empty list it stands under your bounty's card by anchors, and the empty
+			-- state under it (s.update)
+			local above = s.emptyUnder
+			if above and above:IsShown() then
+				first:ClearAllPoints()
+				first:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -8)
+			end
+			s.emptyUnder = hdH > 0 and s.heardRows or s.gfRows
+			s.listTop = top + blockH + 8
+			s.gfPushed = true
+			rowsH = 0
+			top = s.listTop
+		end
+	end
+	local height = top + rowsH + UI.LIST_PAD
+	s.content:SetHeight(math.max(10, height))
+	local clipH = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - LIST_TOP - 8)
+	ui.scrollMax = math.max(0, height - clipH)
+	ui.scrollTarget = clamp(ui.scrollTarget, 0, ui.scrollMax)
+	local moved
+	if s.staggerNext then
+		-- the first look at Home: the first rows rise in turn
+		s.staggerNext = false
+		local rows = {}
+		for _, d in ipairs(list) do rows[#rows + 1] = ui.cards[d.key] end
+		local shown = {}
+		for i = 1, math.min(#rows, 6) do shown[i] = rows[i] end
+		for i = 7, #rows do
+			local a = rows[i].disabled and 0.55 or 1
+			rows[i]:Show() rows[i]:SetAlpha(a)
+			rows[i].alphaSet = a -- (what fillCard keeps of the alpha it wrote)
+		end
+		A.Stagger(shown, 0.05, "SlideUp")
+		moved = shown
+	else
+		for _, c in ipairs(fresh) do A.FadeIn(c, 0.2) end
+		moved = fresh
+	end
+	-- the faded look of paused rows survives the animations: only the rows an animation moved just now (the others keep the
+	-- alpha fillCard wrote, which it writes again when it changes), by one timer for all of them
+	if #moved > 0 then
+		W.After(0.4, function()
+			for _, c in ipairs(moved) do
+				if c.disabled then c:SetAlpha(0.55) c.alphaSet = 0.55 end
+			end
+		end)
+	end
+end
 end

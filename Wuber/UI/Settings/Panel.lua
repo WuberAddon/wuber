@@ -7,9 +7,12 @@
 --   combat it only says so. Mod.optionsFrame() returns the page (nil when the client has no such list).
 -- API: UI.LayoutSettings, UI.UpdateSettings, UI.BuildSettings, UI.OpenSettings, UI.CloseSettings,
 --   UI.SettingsShown, UI.HelpShown, UI.OpenHelp, UI.CloseHelp,
---   UI.ScrollHelp, UI.HasOpenMap
+--   UI.ScrollHelp, UI.HasOpenMap, UI.HELP_TITLE, UI.HELP, UI.HELP_FOOTER (the text of the Help page)
 -- Internals: SECTIONS, sectionRanges, wideLayout, buildNav, foldLayout, helpWide, helpLayout, viewLayout, search,
---   openSection, openResult, back, selectSection, sectionMove
+--   openSection, openResult, back, selectSection, sectionMove, pagesOf, mayTravel, coverTab, pushedShown, coverSoon, panelMove,
+--   syncGlassBackdrop, helpTitle, linesFor, placePara, paragraph, creditsInfo, creditsText, layoutCredits, optionsFrame
+--   (these from pagesOf on, SECTIONS, sectionRanges and sectionMove also under their old names on UI.Settings.Pages);
+--   sets UI.Settings.Rows.syncStarterNote (the notes under the starter list's row and the check's row)
 -- (design 2, N) Folded, Settings and Help are pages pushed in from the right (A.Push) and popped by their back
 -- chevron (A.PopPage), inside st.pages (a frame the size of the window that cuts them off); a section is pushed
 -- over the Settings home the same way. In combat the swap is at once (opts.secure). Unfolded, or when the call
@@ -24,9 +27,10 @@
 -- section key ("riding", "driving", "map", "sound", "window"; "drive" and "bell" = Driving)
 -- opens that section, else the home.
 -- Uses: UI.Settings.Rows, UI.Settings.Find, UI.Settings.Pages, UI.Kit
--- Later: UI.Tips (ShowAgain, else ShowNow: Help's "Show a tip" row), UI.Fold (Register, IsUnfolded: the unfolded layout), FX.Emblem (W.Emblem.Active,
---   W.Emblem.Mine, W.Emblem.Sweep: the Pioneer emblem rows), UI.Bug (UI.Bug.Open: the "Report a bug" rows)
--- Events: listens Listen SETTINGS (advanced); fires SETTINGS, PAGE (open, close, help)
+-- Later: UI.Tips (ShowAgain, else ShowNow: Help's "Show a tip" row), UI.Fold (Register, IsUnfolded: the unfolded layout),
+--   UI.Bug (UI.Bug.Open: the "Report a bug" rows), UI.Settings.ThemePicker (the page This window; loads before, named here because a
+--   file list from before 2.9.0 has no such file until the game restarts: Settings then opens without that page)
+-- Events: listens Listen SETTINGS (advanced, glass, theme), THEME, RESIZE, OnLogin (the options page); fires SETTINGS, PAGE (open, close, help)
 -- Standalone: no
 -- Test: tests/ui/settings/panel_test.lua
 -- From: UI_Settings.lua 583-1259 (Wuber 2.2.1)
@@ -35,6 +39,7 @@ local _, W = ...
 local Mod = W.Module("UI.Settings.Panel", { "UI.Settings.Rows", "UI.Settings.Find", "UI.Settings.Pages", "UI.Kit" })
 local PagesMod = W.Mod("UI.Settings.Pages")
 local RowsMod = W.Mod("UI.Settings.Rows")
+local LookMod = W.modules["UI.Settings.ThemePicker"] and W.Mod("UI.Settings.ThemePicker") or {} -- (none after a /reload with a file list from before 2.9.0)
 local FindMod = W.Mod("UI.Settings.Find")
 local KitMod = W.Mod("UI.Kit")
 local INNER = RowsMod.INNER
@@ -43,53 +48,550 @@ local PAD = RowsMod.PAD
 local S = RowsMod.S
 local TOP_H = RowsMod.TOP_H
 local WIN_W = RowsMod.WIN_W
-local btn = RowsMod.btn
-local buildDriving = RowsMod.buildDriving
-local buildDriving2 = RowsMod.buildDriving2
-local buildDriving3 = RowsMod.buildDriving3
-local keyRow = RowsMod.keyRow
-local optToggle = RowsMod.optToggle
-local buildRiding8 = RowsMod.buildRiding8
-local buildWindow8 = RowsMod.buildWindow8
-local sync8 = RowsMod.sync8
-local buttonRow = RowsMod.buttonRow
+local btn = PagesMod.btn
 local call = RowsMod.call
 local db = RowsMod.db
-local dopts = RowsMod.dopts
+local dopts = PagesMod.dopts
 local hiddenCount = RowsMod.hiddenCount
-local inCombat = RowsMod.inCombat
 local isWarlock = RowsMod.isWarlock
-local row = RowsMod.row
-local runCheck = RowsMod.runCheck
 local safeScript = RowsMod.safeScript
-local section = RowsMod.section
-local set = RowsMod.set
 local st = RowsMod.st
-local toggleRow = RowsMod.toggleRow
-local turnOnPlates = RowsMod.turnOnPlates
-local layoutCredits = PagesMod.layoutCredits
 local badgeMotion = PagesMod.badgeMotion
-local coverSoon = PagesMod.coverSoon
-local coverTab = PagesMod.coverTab
-local paragraph = PagesMod.paragraph
-local placePara = PagesMod.placePara
-local mayTravel = PagesMod.mayTravel
-local pagesOf = PagesMod.pagesOf
-local panelMove = PagesMod.panelMove
-local scaleNow = PagesMod.scaleNow
-local sectionMove = PagesMod.sectionMove
-local timeFormat = PagesMod.timeFormat
+local scaleNow = LookMod.scaleNow
 local T = W.Theme
 local A = T.Animate
 local Try = T.Try
 local UI = W.UI
 
 ---------------------------------------------------------------------------
--- Building
+-- The pages frame and its moves, the Options page, Help's words, the credits, the starter list's note
 ---------------------------------------------------------------------------
 
-Mod.sectionMove = sectionMove
-Mod.optionsFrame = PagesMod.optionsFrame
+-- (language rounds) a title that needs more than two lines beside the window's buttons ("Cómo encuentra Wuber a los
+-- conductores" was cut at "Cómo encuentra Wu...") takes the lines it needs from the top of the page, and the cards start
+-- under it. Two lines or fewer stay centred on the back arrow and the cards at WIDE.clipTop. WIDE: Panel's sizes.
+function Mod.helpTitle(w, WIDE)
+	local help = st.help
+	local title, p, clip = help and help.title, help and help.panel, help and help.clip
+	if not (title and p and clip) then return end
+	local room = w - (16 + 32 + 12) - ((help.titleRoom or 152) + 8)
+	-- (2.6.0, text fit F5) counted with the languages' margin (the game draws them wider than the table), so a title the
+	-- game puts on three lines is never held to two and cut
+	local lines = room > 40 and N(T.ParaLines(UI.HELP_TITLE or "", "heading", "bold", room, 1.12)) or 1
+	local top = WIDE.clipTop
+	title:ClearAllPoints()
+	if lines > 2 then
+		lines = math.min(lines, 4)
+		Try(title, "SetMaxLines", lines)
+		title:SetPoint("TOPLEFT", help.back, "TOPRIGHT", 12, 4)
+		title:SetPoint("RIGHT", p, "TOPRIGHT", -(help.titleRoom + 8), -28)
+	else
+		Try(title, "SetMaxLines", 2)
+		title:SetPoint("LEFT", help.back, "RIGHT", 12, 0)
+		title:SetPoint("RIGHT", p, "TOPRIGHT", -(help.titleRoom + 8), -28)
+	end
+	-- (text fit) Chinese has no spaces: its title wraps between characters (T.ParaLines counts it so)
+	Try(title, "SetNonSpaceWrap", W.Locale and W.Locale.Code and (W.Locale.Code() == "zhCN" or W.Locale.Code() == "zhTW") or false)
+	title:SetText(UI.HELP_TITLE)
+	-- (text fit) the game's own answer wins: two lines it still cuts (the client's own font, Korean) take the lines it needs
+	if lines <= 2 and Try(title, "IsTruncated") == true then
+		Try(title, "SetMaxLines", 0)
+		lines = math.min(4, math.max(3, N(Try(title, "GetNumLines")) or 3))
+		Try(title, "SetMaxLines", lines)
+		title:ClearAllPoints()
+		title:SetPoint("TOPLEFT", help.back, "TOPRIGHT", 12, 4)
+		title:SetPoint("RIGHT", p, "TOPRIGHT", -(help.titleRoom + 8), -28)
+	end
+	-- (2.6.0, text fit F5) the cards start under the title's REAL bottom (T.TextHeight: its lines at its drawn size), never
+	-- under a height that assumed one line: from the top 4 above the back arrow, or centred on the arrow 28 down
+	local shown = math.max(lines, N(Try(title, "GetNumLines")) or 1)
+	-- (a /reload with an older file list has no Theme/Stack.lua: the title's lines at its drawn size, by hand)
+	local titleH = T.TextHeight and T.TextHeight(title, shown)
+		or (shown * T.DrawnSize("heading") + (shown - 1) * T.Spacing("heading"))
+	-- (text fit) never under the game's own height of its lines (the client's font: Korean, Chinese and Russian lines stand taller)
+	titleH = math.max(titleH, N(Try(title, "GetStringHeight")) or 0)
+	local bottom = lines > 2 and (8 + titleH + 6) or (28 + titleH / 2)
+	top = math.max(top, math.ceil(bottom))
+	help.titleLines = lines
+	if top ~= WIDE.clipTop then
+		clip:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -top)
+		if help.wide then clip:SetHeight((WIDE.paneH or KitMod.BodyH()) - top - WIDE.clipBottom) end
+	end
+	help.clipTop = top
+end
+
+-- (design 2, N) Settings and Help are pages pushed over the window's tab: they live in one frame the size of the
+-- window that cuts its children off (a page on its way in from the right is never drawn outside the phone).
+-- st.under is an empty stand-in for "the tab underneath": A.Push dims it (the black cover) and hides IT at the end,
+-- so the real tab body is never hidden or moved by Settings.
+function Mod.pagesOf(win)
+	local c = st.pages
+	if not c then
+		c = CreateFrame("Frame", nil, win)
+		c:SetAllPoints(win)
+		c:SetFrameLevel((tonumber(win:GetFrameLevel()) or 1) + 3)
+		Try(c, "SetClipsChildren", true)
+		c.noEdgeFade = W.L["the pages' frame, not a list"]
+		st.pages = c
+		local u = CreateFrame("Frame", nil, c)
+		u:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+		u:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
+		u:Hide()
+		st.under = u
+	end
+	return c
+end
+
+-- Whether a panel may travel now: only in the folded window that was already open (unfolded, Settings and Help
+-- are two panes wide: they keep the short slide they had).
+function Mod.mayTravel(ui, wasShown)
+	if not wasShown or st.wide then return false end
+	if (N(ui.win:GetWidth()) or WIN_W) > WIN_W + 1 then return false end
+	local F = UI.Fold
+	if type(F) == "table" and type(F.IsUnfolded) == "function" and F.IsUnfolded() then return false end
+	return true
+end
+
+-- The panel comes in from the right (push) or leaves that way (pop). opts.secure: the tab underneath may hold a
+-- secure overlay, so in combat the swap is at once; the overlays are laid again when the move ends.
+-- (run 1, a) the open tab's own page is hidden while a pushed page (Settings, Help) is in place (Window.lua
+-- UI.CoverTab): its frames could draw over the page (screenshot 164940: Trips over the Settings rows)
+function Mod.syncGlassBackdrop()
+	if not (st.panel and type(T.SetBackdropHidden) == "function") then return end
+	local pct = type(T.GlassPercent) == "function" and T.GlassPercent() or 0
+	local uiState = KitMod.ui
+	local hide = pct > 0 and uiState and uiState.tabCovered == true
+	T.SetBackdropHidden(st.panel, hide)
+end
+if type(W.Listen) == "function" then
+	W.Listen("SETTINGS", function(key)
+		if key == "glass" or key == "theme" or key == nil then Mod.syncGlassBackdrop() end
+	end)
+	W.Listen("THEME", function() Mod.syncGlassBackdrop() end)
+end
+
+function Mod.coverTab(on)
+	if type(UI.CoverTab) == "function" then W.Safe("cover tab", UI.CoverTab, on) end
+	Mod.syncGlassBackdrop()
+end
+function Mod.pushedShown()
+	return (st.panel ~= nil and st.panel:IsShown()) or UI.HelpShown()
+end
+-- covered once the page has arrived; a timer as well, for a move that never finished
+function Mod.coverSoon(ui)
+	if W.After then W.After(T.MOTION.page + 0.1, function() if ui.settingsOpen and Mod.pushedShown() then Mod.coverTab(true) end end) end
+end
+
+function Mod.panelMove(ui, panel, push)
+	-- the panel lies above the tab and has its own opaque fill: it travels over the tab, the cover dims the rest
+	local opts = { clip = st.pages, width = WIN_W, secure = true, onDone = function()
+		if push and ui.settingsOpen and panel:IsShown() then Mod.coverTab(true) end
+		if ui.animUntil and ui.animUntil > (N(GetTime()) or 0) then ui.animUntil = N(GetTime()) or 0 end
+		if UI.SyncSecure then UI.SyncSecure() end
+	end }
+	ui.animUntil = (N(GetTime()) or 0) + T.MOTION.page + 0.02
+	if push then A.Push(panel, st.under, opts) else A.PopPage(panel, st.under, opts) end
+end
+
+-- (design 2, N) folded, a section comes in from the right in place of the Settings home; on the way back
+-- (Mod.back) the home comes in from the left in place of the section.
+function Mod.sectionMove(push)
+	local home = st.find and st.find.home
+	local ui = UI.state
+	if st.wide or not (home and st.clip and st.pages and ui and ui.win and st.panel:IsVisible()) then return end
+	-- the home and the section are siblings inside the panel: only one is on screen during the move (opts.single),
+	-- over the panel's own fill; st.leaving stays nil, so a layout in the middle shows the current one only
+	local opts = { clip = st.pages, width = WIN_W, secure = true, single = true, onDone = function()
+		st.leaving = nil
+		UI.LayoutSettings()
+	end }
+	if push then
+		A.Push(st.clip, home, opts)
+	else
+		A.PopPage(st.clip, home, opts)
+	end
+end
+
+-- How many lines `text` takes at px in `room` (the wider of Inter's measure and the game's).
+function Mod.linesFor(fs, text, px, room)
+	local n, cur = 1, ""
+	local function width(t)
+		local a = (type(T.MeasureText) == "function" and tonumber(T.MeasureText(t, px, "regular"))) or 0
+		local b = 0
+		if fs then
+			local old = fs:GetText()
+			fs:SetText(t)
+			b = N(fs:GetStringWidth()) or 0
+			fs:SetText(old)
+		end
+		return math.max(a, b) * 1.07 -- (#265) as T.ParaLines (Theme/Forms.lua)
+	end
+	for word in tostring(text):gmatch("%S+") do
+		local try = cur == "" and word or (cur .. " " .. word)
+		if cur ~= "" and width(try) > room then
+			n, cur = n + 1, word
+		else
+			cur = try
+		end
+		-- (k4) a run with no spaces (Chinese) wider than the room breaks inside the word: a line for each room it fills
+		-- (a word that fits adds nothing)
+		local ww = room > 0 and width(cur) or 0
+		if ww > room then n, cur = n + math.ceil(ww / room) - 1, "" end
+	end
+	return n
+end
+
+-- The page in the game's Options > AddOns list: one line and one button that opens Wuber's own settings.
+local optionsPage
+function Mod.optionsFrame() return optionsPage end
+
+local function buildOptionsPage()
+	local f = CreateFrame("Frame", "WuberOptionsPage", UIParent)
+	f.name = "Wuber"
+	f:SetSize(600, 200)
+	f:Hide() -- the game's list shows the page when its row is chosen; until then it must never be drawn on the screen itself
+	f.wuberOptionsPage = true
+	f.line = T.Text(f, "body", "white", "LEFT", "regular")
+	f.line:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -16)
+	f.line:SetText(W.L["Wuber's settings are in Wuber's own window."])
+	f.status = T.Text(f, "sub", "muted", "LEFT", "regular")
+	f.status:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -88)
+	f.status:SetText("")
+	f.openBtn = T.Pill(f, W.L["Open Wuber settings"], "dark", RowsMod.pillW(W.L["Open Wuber settings"], 180, 32), 32)
+	f.openBtn:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -48)
+	safeScript(f.openBtn, "OnClick", function()
+		if InCombatLockdown and InCombatLockdown() then
+			f.status:SetText(W.L["In combat. Try again when it ends."])
+			return
+		end
+		f.status:SetText("")
+		-- (run 1, a) the game's Options window stays open: Wuber comes up above it, on Settings (Window.lua raise())
+		if UI.state then UI.state.overOptions = true end
+		if UI.Raise then UI.Raise() end
+		UI.OpenSettings()
+	end)
+	f:HookScript("OnShow", function() f.status:SetText("") end)
+	T.Tip(f.openBtn, W.L["Open Wuber settings"], W.L["Opens Wuber's own settings window."])
+	return f
+end
+
+W.OnLogin(function()
+	local api, oldAdd = _G["Settings"], _G["InterfaceOptions_AddCategory"]
+	local hasNew = type(api) == "table" and type(api.RegisterCanvasLayoutCategory) == "function"
+		and type(api.RegisterAddOnCategory) == "function"
+	local hasOld = type(oldAdd) == "function"
+	if optionsPage or not (hasNew or hasOld) then return end
+	local f = buildOptionsPage()
+	local done
+	if hasNew then
+		done = pcall(function()
+			local cat = api.RegisterCanvasLayoutCategory(f, "Wuber")
+			api.RegisterAddOnCategory(cat)
+		end)
+	else
+		done = pcall(oldAdd, f)
+	end
+	if done then optionsPage = f else f:Hide() end
+end)
+
+-- Each paragraph: its font string, room, lines and the height it was given (for the tests'
+-- measure check: nothing is cut off).
+-- (H24-07) placePara puts a paragraph at y in room and measures it; Help runs it again when the pane's width changes.
+function Mod.placePara(e, y, room)
+	local fs, text, px = e.fs, e.text, e.pxName
+	fs:ClearAllPoints()
+	fs:SetPoint("TOPLEFT", e.parent, "TOPLEFT", e.x, -y)
+	fs:SetWidth(room)
+	Try(fs, "SetMaxLines", 0)
+	local lines = Mod.linesFor(fs, text, px, room)
+	local num = T.SIZE[px] or tonumber(px) or T.SIZE.body -- the number, for the height maths only
+	-- (design 3, P) n lines are n x the drawn size + (n - 1) x the line gap tall (T.DrawnSize, T.Spacing), plus the 2 of padding
+	-- and never under what the wrap helper's own line box (1.2 x the size a line) says, so one line is never clipped
+	local function heightOf(n) return math.max(n * T.DrawnSize(px) + (n - 1) * T.Spacing(px) + 2, math.ceil(n * num * 1.2)) end
+	local h
+	if T.ParaFit then
+		-- (text fit) the game's own answer decides the lines (T.ParaFit): the client's own font (Russian, Chinese) may draw
+		-- more lines, or taller ones, than the estimate
+		lines, h = T.ParaFit(fs, lines, heightOf)
+	else
+		h = heightOf(lines)
+		fs:SetHeight(h)
+		Try(fs, "SetMaxLines", lines + 1)
+	end
+	e.px, e.room, e.lines, e.h = num, room, lines, h
+	return y + h
+end
+
+function Mod.paragraph(parent, y, text, px, colour, weight, room, x)
+	local fs = T.Text(parent, px, colour, "LEFT", weight)
+	Try(fs, "SetWordWrap", true)
+	-- (text fit) Chinese is written without spaces: the game must be allowed to wrap between characters, as T.Para does
+	-- (linesFor already counts those lines); every other language as built
+	local cjk = W.Locale and W.Locale.Code and (W.Locale.Code() == "zhCN" or W.Locale.Code() == "zhTW") or false
+	Try(fs, "SetNonSpaceWrap", cjk)
+	Try(fs, "SetJustifyV", "TOP")
+	fs:SetText(text)
+	local e = { fs = fs, parent = parent, x = x, text = text, pxName = px }
+	local texts = st.help.texts
+	texts[#texts + 1] = e
+	return Mod.placePara(e, y, room), e
+end
+
+-- (words kept in UI fields: refilled when the language changes)
+W.LWords(function()
+UI.HELP_TITLE = W.L["How Wuber finds drivers"]
+UI.HELP = {
+	{ icon = "pulse", title = "",
+		text = W.L["Wuber is a radio network. Drivers call out; every Wuber on your realm hears them."] },
+	{ icon = "signal", title = "",
+		text = W.L["It reaches every Wuber on your realm."] },
+	{ icon = "check", title = "",
+		text = W.L["Whispers are the backup, so a driver may show a few seconds late. A driver's price comes only from that driver's own character."] },
+	{ icon = "star", title = "",
+		text = W.L["More users, more drivers. Your list grows with every ride and favourite."] },
+	{ icon = "pin", title = "",
+		text = W.L["Drivers: Wuber adds the [Wuber] tag to your advert for you. Other players' Wuber reads it."] },
+	{ icon = "lock", title = "",
+		text = W.L["Each ruleset is its own world. You only see your own."] },
+	{ icon = "pin", title = "",
+		text = W.L["World map: best with the free OpenMap addon."] },
+	{ icon = "bell", title = "",
+		text = W.L["Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me."] },
+}
+UI.HELP_FOOTER = W.L["Nothing here is shared outside the game, and Wuber never sends anything in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off)."]
+end)
+
+-- the credits: "Thanks to our first riders and drivers", the Pioneers' short names
+-- (W.PioneerNames: the shipped lists only); nil while both lists are empty
+function Mod.creditsInfo()
+	local n, lines = type(W.PioneerNames) == "function" and RowsMod.call(W.PioneerNames) or nil, {}
+	if type(n) ~= "table" then return nil end
+	local dc = type(n.drivers) == "table" and #n.drivers or 0
+	local rc = type(n.riders) == "table" and #n.riders or 0
+	if dc > 0 then lines[#lines + 1] = W.Lf("Drivers: %s", table.concat(n.drivers, ", ")) end
+	if rc > 0 then lines[#lines + 1] = W.Lf("Riders: %s", table.concat(n.riders, ", ")) end
+	if #lines == 0 then return nil end
+	return {
+		head = T.Code("glow") .. W.L["Thanks to our first riders and drivers"] .. "|r",
+		count = dc > 0 and W.Plural(dc, "%d Pioneer Driver", "%d Pioneer Drivers") or nil,
+		body = table.concat(lines, "\n"),
+	}
+end
+
+function Mod.creditsText()
+	local info = Mod.creditsInfo()
+	return info and (info.head .. "\n" .. info.body) or nil
+end
+
+function Mod.layoutCredits()
+	local fy = 0
+	local info = Mod.creditsInfo()
+	if info and not st.creditsBox then
+		st.creditsHead = T.Text(st.winFoot, "caption", "glow", "CENTER", "regular")
+		st.creditsHead:SetWidth(INNER)
+		st.creditsCount = T.Text(st.winFoot, "caption", "teal", "CENTER", "bold")
+		st.creditsCount:SetWidth(INNER)
+		st.creditsBox = T.Scroll(st.winFoot, { colour = "panel", size = 14, lift = 8 })
+		st.creditsBox:SetWidth(INNER)
+		st.credits = T.Text(st.creditsBox.content, "caption", "muted", "CENTER", "regular")
+		st.credits:SetWidth(INNER - 8)
+		Try(st.credits, "SetWordWrap", true)
+		st.credits:SetPoint("TOP", st.creditsBox.content, "TOP", 0, -2)
+	end
+	if st.creditsBox then
+		if info then
+			st.creditsHead:SetText(info.head)
+			st.creditsHead:Show()
+			st.creditsHead:ClearAllPoints()
+			st.creditsHead:SetPoint("TOP", st.about, "BOTTOM", 0, -10)
+			local okHead, hh = pcall(st.creditsHead.GetStringHeight, st.creditsHead)
+			local headH = math.max(N(okHead and hh) or 0, 14)
+			fy = fy + 10 + headH
+			local anchor = st.creditsHead
+			if info.count then
+				st.creditsCount:SetText(info.count)
+				st.creditsCount:Show()
+				st.creditsCount:ClearAllPoints()
+				st.creditsCount:SetPoint("TOP", st.creditsHead, "BOTTOM", 0, -4)
+				local okCnt, ch = pcall(st.creditsCount.GetStringHeight, st.creditsCount)
+				local cntH = math.max(N(okCnt and ch) or 0, 14)
+				fy = fy + 4 + cntH
+				anchor = st.creditsCount
+			else
+				st.creditsCount:Hide()
+			end
+			st.credits:SetText(info.body)
+			st.credits:Show()
+			local okBody, bh = pcall(st.credits.GetStringHeight, st.credits)
+			local paraLines = type(T.ParaLines) == "function" and N(T.ParaLines(info.body, "caption", "regular", INNER - 8)) or nil
+			local lines = math.max(paraLines or 0, 1 + select(2, info.body:gsub("\n", "")))
+			local contentH = math.max(N(okBody and bh) or 0, 14 * lines) + 6
+			local boxH = math.min(88, math.max(24, contentH))
+			st.creditsBox:SetSize(INNER, boxH)
+			st.creditsBox:SetContentHeight(contentH)
+			Try(st.creditsBox, "EnableMouseWheel", contentH > boxH)
+			st.creditsBox:ClearAllPoints()
+			st.creditsBox:SetPoint("TOP", anchor, "BOTTOM", 0, -6)
+			st.creditsBox:Show()
+			fy = fy + 6 + boxH
+		else
+			st.creditsHead:Hide()
+			st.creditsCount:Hide()
+			st.creditsBox:Hide()
+			st.credits:Hide()
+		end
+	end
+	return fy
+end
+
+-- the sections, top to bottom (Driving only while it shows): key, label, tip
+Mod.SECTIONS = W.LWords(function() return {
+	{ "riding", W.L["Riding"], W.L["Your time, invites, the flight master tip, hidden drivers."] },
+	{ "driving", W.L["Driving"], W.L["For Warlocks and crews: badge, adverts, invites, trades, the shift's split."] },
+	{ "map", W.L["Map"], W.L["Drivers on the world map, OpenMap, the minimap button."] },
+	{ "sound", W.L["Sound and effects"], W.L["Pings, chimes and the summon alert; portals, sparkles, crowns and badges over heads."] },
+	{ "window", W.L["This window"], W.L["Size, wide pages, position, tips, updates and Check my game."] },
+} end)
+local SECTIONS = Mod.SECTIONS
+
+-- each shown section's range in the scroll content: { key, top, bottom }
+function Mod.sectionRanges()
+	local byPage = {}
+	for _, fr in ipairs(st.chain or {}) do
+		if fr:IsShown() then
+			local t = (st.frameTop and st.frameTop[fr]) or 0
+			local b = t + (N(fr.baseH) or N(fr:GetHeight()) or 0)
+			local r = byPage[fr.page]
+			if not r then
+				byPage[fr.page] = { key = fr.page, top = t, bottom = b }
+			else
+				if t < r.top then r.top = t end
+				if b > r.bottom then r.bottom = b end
+			end
+		end
+	end
+	local list = {}
+	for _, sec in ipairs(SECTIONS) do
+		local r = byPage[sec[1]]
+		if r then list[#list + 1] = r end
+	end
+	return list
+end
+
+local function starterVisible()
+	local adv = type(W.Advanced) == "function" and W.Advanced() == true
+	if not adv then return false end
+	if isWarlock() or st.showDriving then return true end
+	local role = (W.Drive and type(W.Drive.Role) == "function") and call(W.Drive.Role) or nil
+	return role == "helper" or role == "driver"
+end
+
+local function shiftBelow(pg, afterY, delta)
+	if not (pg and delta ~= 0) then return end
+	for _, h in ipairs(st.headings or {}) do
+		if h:GetParent() == pg and h.topY and h.topY > afterY then
+			h.topY = h.topY + delta
+			h:ClearAllPoints()
+			h:SetPoint("TOPLEFT", pg, "TOPLEFT", PAD + 16, -h.topY)
+		end
+	end
+	for _, g in ipairs(st.groups or {}) do
+		if g:GetParent() == pg and g.topY and g.topY > afterY then
+			g.topY = g.topY + delta
+			g.nextY = g.nextY + delta
+			g:ClearAllPoints()
+			g:SetPoint("TOPLEFT", pg, "TOPLEFT", PAD, -g.topY)
+		end
+	end
+	if pg == st.driveAdv then
+		if st.driveCmd and st.driveCmd.topY and st.driveCmd.topY > afterY then
+			st.driveCmd.topY = st.driveCmd.topY + delta
+			st.driveCmd:ClearAllPoints()
+			st.driveCmd:SetPoint("TOPLEFT", pg, "TOPLEFT", PAD + 4, -st.driveCmd.topY)
+		end
+		if st.bellY and st.bellY > afterY then st.bellY = st.bellY + delta end
+		if pg.baseH then pg.baseH = pg.baseH + delta end
+	elseif pg == st.winChk then
+		st.checkY = (st.checkY or 0) + delta
+		st.winBase = (st.winBase or 0) + delta
+		if st.results then
+			st.results:ClearAllPoints()
+			st.results:SetPoint("TOPLEFT", pg, "TOPLEFT", PAD, -st.checkY)
+		end
+	end
+end
+
+local function setRowNote(ctl, noteKey, text)
+	local r = ctl and ctl.row
+	if not (r and r.group) then return false, nil end
+	if st[noteKey] == text then return false, r.below end
+	st[noteKey] = text
+	local before = N(r:GetHeight()) or 0
+	if text then
+		if not r.below and r._below then r.below, r._below = r._below, nil; r.below:Show() end
+		if r.below then
+			RowsMod.fitNoteUnderPara(r.below, text)
+			r.group:Layout()
+			r.group.nextY = r.group.nextY + ((N(r:GetHeight()) or before) - before)
+		else
+			RowsMod.noteUnder(ctl, 0, text)
+		end
+	elseif r.below then
+		r.below:Hide(); r._below, r.below = r.below, nil; r.group:Layout()
+		r.group.nextY = r.group.nextY + ((N(r:GetHeight()) or before) - before)
+	end
+	local delta = (N(r:GetHeight()) or before) - before
+	if delta ~= 0 then shiftBelow(r.group:GetParent(), r.group.topY or 0, delta) end
+	return true, text and r.below or nil
+end
+
+local function syncStarterNote()
+	local hl = type(W.HelperListInfo) == "function" and call(W.HelperListInfo) or nil
+	local listText
+	if type(hl) == "table" and hl.count then
+		local useChecked = type(hl.checked) == "number" and hl.checked > 0
+		local hhmm = type(date) == "function" and date("%H:%M", useChecked and hl.checked or hl.made) or "00:00"
+		listText = useChecked
+			and W.Lf("Wuber list: %d names from the Wuber Helper, checked %s. Type /reload to load a newer one.", hl.count, hhmm)
+			or W.Lf("Wuber list: %d names from the Wuber Helper, loaded %s. Type /reload to load a newer one.", hl.count, hhmm)
+	end
+	local outdated = type(W.HelperOutdated) == "function" and call(W.HelperOutdated) == true
+	local outdatedText = outdated and W.L["Your Wuber Helper is out of date: wuber.io/helper"] or nil
+	local onStarter = starterVisible()
+	local starterText = (listText and (onStarter and outdatedText) and (listText .. "\n" .. outdatedText))
+		or listText or (onStarter and outdatedText) or nil
+	local checkText = (not onStarter) and outdatedText or nil
+	st.notes = st.notes or {}
+	local changed1, starterBelow = setRowNote(st.controls and st.controls["starter"], "starterNoteText", starterText)
+	local changed2, checkBelow = setRowNote(st.controls and st.controls["check"], "checkNoteText", checkText)
+	st.notes.helperList = listText and starterBelow or nil
+	st.notes.helperOutdated = outdatedText and (onStarter and starterBelow or checkBelow) or nil
+	return changed1 or changed2
+end
+RowsMod.syncStarterNote = syncStarterNote
+
+-- the old names (these stood in UI.Settings.Pages, which loads before this file)
+PagesMod.helpTitle, PagesMod.pagesOf, PagesMod.mayTravel = Mod.helpTitle, Mod.pagesOf, Mod.mayTravel
+PagesMod.syncGlassBackdrop, PagesMod.coverTab, PagesMod.pushedShown = Mod.syncGlassBackdrop, Mod.coverTab, Mod.pushedShown
+PagesMod.coverSoon, PagesMod.panelMove, PagesMod.sectionMove = Mod.coverSoon, Mod.panelMove, Mod.sectionMove
+PagesMod.linesFor, PagesMod.optionsFrame = Mod.linesFor, Mod.optionsFrame
+PagesMod.placePara, PagesMod.paragraph = Mod.placePara, Mod.paragraph
+PagesMod.creditsInfo, PagesMod.creditsText, PagesMod.layoutCredits = Mod.creditsInfo, Mod.creditsText, Mod.layoutCredits
+PagesMod.SECTIONS, PagesMod.sectionRanges = Mod.SECTIONS, Mod.sectionRanges
+
+local layoutCredits = Mod.layoutCredits
+local coverSoon = Mod.coverSoon
+local coverTab = Mod.coverTab
+local paragraph = Mod.paragraph
+local placePara = Mod.placePara
+local mayTravel = Mod.mayTravel
+local pagesOf = Mod.pagesOf
+local panelMove = Mod.panelMove
+local sectionMove = Mod.sectionMove
+
+---------------------------------------------------------------------------
+-- Building
+---------------------------------------------------------------------------
 
 local function build(win)
 	st.controls, st.fields, st.sliders, st.chain, st.frameTop = {}, {}, {}, {}, {}
@@ -187,350 +689,14 @@ local function build(win)
 		return f
 	end
 
-	-- Riding: always shown
-	local riding = makePage("riding", false)
-	st.riding = riding
-	st.secY = { riding = { riding, 0 } }
-	local y = section(riding, 6, W.L["Riding"])
-	y = buildRiding8(riding, y)
-	y = RowsMod.buildOverHead(riding, y) -- (2.8.2) BALLER shades, (2.9.0) GLOW UP: the over-head rows (UI.Settings.Rows)
-	y = RowsMod.featureRows(riding, y, "riding") local hiddenBtn, hiddenRowFrame
-	y, hiddenBtn, hiddenRowFrame = buttonRow(riding, y, "hidden", W.L["Hidden drivers"], W.L["Drivers you chose to hide."],
-		W.L["In Advanced mode, right-click a driver's card to hide them. This shows every hidden driver again."], W.L["Show all"], function()
-			local n = 0
-			if type(W.ShowAllDrivers) == "function" then
-				n = N(call(W.ShowAllDrivers)) or 0
-			else
-				n = hiddenCount()
-				set("hidden", {})
-			end
-			UI.Toast(n > 0 and W.Plural(n, "%d driver is back", "%d drivers are back") or W.L["No hidden drivers"], "info")
-			UI.UpdateSettings()
-		end)
-	st.hiddenRow = hiddenBtn
-	st.hiddenRowFrame = hiddenRowFrame
-	st.ridingGroup = hiddenRowFrame and hiddenRowFrame.group
-	riding.baseH = y + 6
-
-	-- Riding: Advanced (no heading)
-	local ridingAdv = makePage("riding", true) st.ridingAdv = ridingAdv
-	y = RowsMod.buildRidingAdv(ridingAdv, 6)
-	y = toggleRow(ridingAdv, y, "autoAccept", W.L["Auto-accept my driver's invite"], W.L["Only the driver you booked, or the Mage bringing your Wuber Eats order; nobody else."],
-		W.L["When the driver you booked, or the Mage bringing your Wuber Eats order, invites you, Wuber joins their group for you. Invites from anyone else are left alone."],
-		function() return db().autoAccept ~= false end, function(on) set("autoAccept", on) end)
-	y = toggleRow(ridingAdv, y, "autoLeave", W.L["Leave the driver's group after I pay"], W.L["A few seconds after your payment has gone through."],
-		W.L["Leaves the driver's group by itself a few seconds after you've paid (never in combat)."],
-		function() return db().autoLeave ~= false end, function(on) set("autoLeave", on) end)
-	local r st.worthY = RowsMod.thankRows(ridingAdv, y) -- (OpenSettings("worth"): the "worth it" line's link)
-	r, y = row(ridingAdv, st.worthY, W.L["My time is worth"], W.L["for time saved"], W.TIMEGOLD_ON and W.L["What an hour of your time is worth, in gold. Wuber uses it to tell you if a fare is worth it, before you book. It's your number: set it how you like."]
-		or W.L["Wuber shows how much flying each summon saves. This turns that time into gold, so you can see if a fare is worth it."], "slider") st.worthRow = r
-	local worth = T.Slider(r, INNER - 28, {
-		min = 10000, max = 1000000, step = 10000, value = N(db().timeValue) or 100000, format = timeFormat, labelW = 100,  onChange = function(v) set("timeValueSet", true) set("timeValue", v) end,
-	})
-	worth.holder:SetPoint("TOPLEFT", r.below, "TOPLEFT", 0, 0)
-	T.Tip(worth, W.L["My time is worth"], W.L["Drag to set how much an hour of your time is worth, from 1g to 100g."])
-	st.controls.timeValue = worth
-	y = RowsMod.sendingRow(ridingAdv, y) -- (decisions N) what Wuber sends, and how much
-	ridingAdv.baseH = y + 6
-
-	-- Driving (Warlocks only): always shown (no heading)
-	local drive = makePage("driving", false)
-	st.drive = drive
-	st.secY.driving = { drive, 0 }
-	local dy = RowsMod.youDecideRow(drive, 6) -- (2.8.0) "You Drive, You Decide" asked again, at the top of Driving
-	dy = optToggle(drive, dy, "autoInvite", W.L["Invite riders who whisper me"], W.L["Whispers and Wuber app requests."],
-		W.L["Invites whisperers and app requests, 1.5 s apart. A place you don't summon to waits in your list. Off: click a name to invite."])
-	st.notes = st.notes or {}
-	dy, st.notes.autoInvite = RowsMod.noteUnder(st.controls["drive.autoInvite"], dy, RowsMod.NOTES.inviteNote, true) -- (quick wins; 2.8.0 its mark)
-	dy = toggleRow(drive, dy, "advertOnline", W.L["Post an advert when I go online"], W.L["One line in public chat, by the same click."],
-		W.L["Opening also posts one advert line in public chat. At most once every 15 minutes. Never in combat, never without your click. Change the words in Messages."],
-		function() return db().advertOnline ~= false end, function(on) set("advertOnline", on) end)
-	local br
-	br, dy = row(drive, dy, W.L["Your badge"], W.L["On your card, pin and over your head."],
-		W.L["A badge riders see next to your name. Pick one, or none. A founder has the crown in place of none: it shows on the card when no other badge is picked, and it can't be given to anyone else."], 94)
-	st.badges = {}
-	local badges = type(W.BADGES) == "table" and W.BADGES or {}
-	local choices = { { id = "", name = W.L["None"] } }
-	for _, b in ipairs(badges) do
-		if type(b) == "table" and S(b.id) then choices[#choices + 1] = b end
-	end
-	-- (r54 B) a founder's crown is the automatic choice, picked by default: it replaces None (the crown shows
-	-- unless a badge is picked, so None would be a lie). Picking it clears the saved badge ("").
-	-- It comes from W.IsCreator on the player's own character; nobody else gets the tile.
-	local mine = W.myKey or (W.UnitName and W.Key and W.Key(W.UnitName("player")))
-	if type(W.IsCreator) == "function" and mine and W.IsCreator(mine) == true then
-		choices[1] = { id = "", founder = true, name = W.L["Founder (automatic)"] }
-		st.founderPick = true
-	else
-		st.founderPick = nil
-	end
-	st.badgeRow = br
-	-- every badge whole: the last one's ring ends inside the row (wraps to a second row if needed)
-	local size = 36
-	local room = INNER - 28 - 4 -- the ring is 4 wider than the badge
-	local perRow = math.max(1, math.min(#choices, math.floor((room - size) / (size + 6)) + 1))
-	local gap = perRow > 1 and math.min(44, (room - size) / (perRow - 1)) or 0
-	local rows = math.ceil(#choices / perRow)
-	if rows > 1 then dy = dy + RowsMod.grow(br, (rows - 1) * (size + 8)) end
-	-- (decisions H) the chosen badge's name, in words, under the badges (UI.UpdateSettings writes it)
-	local nameH = 16
-	dy = dy + RowsMod.grow(br, nameH)
-	st.badgeName = T.Text(br, "caption", "muted", "LEFT", "regular")
-	st.badgeName:SetPoint("BOTTOMLEFT", br, "BOTTOMLEFT", 16, 10)
-	st.badgeName:SetWidth(INNER - 32)
-	for i, b in ipairs(choices) do
-		local bbtn = CreateFrame("Button", nil, br)
-		bbtn:SetSize(size, size)
-		local col, line = (i - 1) % perRow, math.floor((i - 1) / perRow)
-		bbtn:SetPoint("BOTTOMLEFT", br, "BOTTOMLEFT", 16 + col * gap, 12 + nameH + (rows - 1 - line) * (size + 8))
-		bbtn.bg = T.Circle(bbtn, size, "panel", "BACKGROUND")
-		bbtn.bg:SetPoint("CENTER", bbtn, "CENTER")
-		bbtn.ring = T.Tex(bbtn, "ring", "BORDER")
-		bbtn.ring:SetSize(size + 4, size + 4)
-		bbtn.ring:SetPoint("CENTER", bbtn, "CENTER")
-		bbtn.ring:SetVertexColor(T.RGB("glow"))
-		bbtn.ring:Hide()
-		-- the ring of a badge not chosen: its own texture, shown or hidden
-		bbtn.ringOff = T.Tex(bbtn, "ring", "BORDER")
-		bbtn.ringOff:SetSize(size + 4, size + 4)
-		bbtn.ringOff:SetPoint("CENTER", bbtn, "CENTER")
-		-- one colour call: the game drops a second change of a texture's alpha made while the window's opening fade plays
-		if b.founder then bbtn.ringOff:SetVertexColor(T.RGB("gold", 0.35)) else bbtn.ringOff:SetVertexColor(T.RGB("line", 0.6)) end
-		if b.founder then
-			-- the founder tile is always on, in its own dim gold (never the chosen ring)
-			bbtn.founder = true
-			bbtn.preview = T.Crown(bbtn, size - 6, "settings")
-			bbtn.preview:SetPoint("CENTER", bbtn, "CENTER")
-		elseif b.id == "" then
-			bbtn.icon = T.Icon(bbtn, "close", 16, "muted", "ARTWORK")
-			bbtn.icon:SetPoint("CENTER", bbtn, "CENTER")
-		else
-			bbtn.preview = T.DriverBadge(bbtn, b.id, size - 6)
-			if bbtn.preview then
-				bbtn.preview:SetPoint("CENTER", bbtn, "CENTER")
-				-- (round 13, I2) face-on and still, so each can be told apart (spinning, they were caught
-				-- edge-on as thin sticks); the chosen one turns, and one under the mouse (UI.UpdateSettings)
-				if type(bbtn.preview.SetStill) == "function" then pcall(bbtn.preview.SetStill, bbtn.preview, true) end
-			end
-		end
-		bbtn.id = b.founder and "\0founder" or b.id
-		bbtn.badgeName = S(b.name) or b.id
-		bbtn:RegisterForClicks("LeftButtonUp")
-		safeScript(bbtn, "OnEnter", function(self) self.hover = true badgeMotion(self) end)
-		safeScript(bbtn, "OnLeave", function(self) self.hover = nil badgeMotion(self) end)
-		T.Press(bbtn)
-		safeScript(bbtn, "OnClick", function(self)
-			local ch = type(W.Char) == "function" and call(W.Char)
-			if type(ch) ~= "table" then return end
-			ch.badge = self.founder and "" or self.id -- the crown tile: no pick, the crown shows by itself
-			W.Fire("SETTINGS", "badge")
-			if type(W.SendBeacon) == "function" then call(W.SendBeacon) end
-			A.Pop(self, 0.3)
-			UI.UpdateSettings()
-		end)
-		if b.founder then
-			T.Tip(bbtn, W.L["Founder (automatic)"], W.L["Your founder's crown. It always shows on your pin and over your head. Pick it to show it on your card too, in place of another badge. It can't be given to anyone else."])
-		else
-			T.Tip(bbtn, S(b.name) or b.id, b.id == "" and W.L["No badge."] or W.Lf("Show the %s badge to riders.", S(b.name) or b.id))
-		end
-		st.badges[#st.badges + 1] = bbtn
-	end
-	dy = keyRow(drive, dy)
-	-- (2.8.2) Guild rides on the house: off by default; Drive.Net checks the guild roster as each ride is taken
-	dy = optToggle(drive, dy, "guildHouse", W.L["Guild rides on the house"], W.L["Riders from your own guild pay nothing. Everyone else pays your normal price."])
-	dy = RowsMod.resetEarningsRow(drive, dy)
-	dy = RowsMod.featureRows(drive, dy, "driving") st.driveH = dy + 6
-	drive.baseH = st.driveH
-	pcall(drive.SetHeight, drive, st.driveH)
-	-- Driving: Advanced
-	local driveAdv = makePage("driving", true)
-	st.driveAdv = driveAdv
-	dy = 6
-	dy = buildDriving(driveAdv, dy)
-	dy = buildDriving2(driveAdv, dy)
-	dy = buildDriving3(driveAdv, dy)
-	driveAdv.baseH = dy + 6
-	pcall(driveAdv.SetHeight, driveAdv, driveAdv.baseH)
-	-- Map: always shown
-	local map = makePage("map", false)
-	st.secY.map = { map, 0 }
-	y = section(map, 6, W.L["Map"])
-	y = toggleRow(map, y, "mapPins", W.L["Drivers on the world map"],
-		UI.HasOpenMap() and W.L["Best with OpenMap: installed"] or W.L["Best with OpenMap: not installed"],
-		W.L["Pins show drivers, prices and your route on the world map; click one to book. Best with OpenMap; works without it."],
-		function() return db().mapPins ~= false end, function(on) set("mapPins", on) end)
-	st.mapRow = st.rows[#st.rows]
-	y = toggleRow(map, y, "minimap", W.L["Minimap button"], W.L["The Wuber button by the minimap."],
-		W.L["Shows the Wuber button by the minimap. /wuber always opens the window too."],
-		function() return not db().minimapHidden end, function(on) set("minimapHidden", not on) end)
-	y = RowsMod.featureRows(map, y, "map") map.baseH = y + 6
-
-	-- Map: Advanced (Pioneer only)
-	local emblem = W.Emblem
-	local emblemActive = type(emblem) == "table" and emblem.Active()
-	if emblemActive and emblem.Mine() then
-		local mapAdv = makePage("map", true)
-		y = 6
-		y = toggleRow(mapAdv, y, "myEmblem", W.L["Show my Pioneer emblem"], W.L["Over your head, for you and others."],
-			W.L["You are one of Wuber's Pioneers, so others with Wuber see a spinning emblem over your head. Turn this off to hide it, for you and for them."],
-			function() return db().myEmblem ~= false end, function(on) set("myEmblem", on) W.Safe("emblem", emblem.Sweep) end)
-		mapAdv.baseH = y + 6
-	end
-
-	-- Sound and effects (no Advanced rows)
-	local sound = makePage("sound", false)
-	st.secY.sound = { sound, 0 }
-	y = section(sound, 6, W.L["Sound"])
-	y = toggleRow(sound, y, "sound", W.L["Sounds"], W.L["Pings, chimes and the summon alert."], W.L["Plays a sound when a driver accepts, when the summon is up, and on milestones."], function() return db().sound ~= false end, function(on) set("sound", on) end)
-	local masterTip = W.L["Wuber's sounds then follow the game's Master volume."]
-	y = toggleRow(sound, y, "soundMaster", W.L["Play Wuber sounds on the Master channel"], W.L["Heard with the game's Sound Effects off."], masterTip, function() return db().soundMaster == true end, function(on) set("soundMaster", on) end)
-	local dsTip = W.L["All: fare chimes, rising run notes and request alerts. Fares only: coin chime and rising notes on fares. Off: silent."]
-	local dsr; dsr, y = row(sound, y, W.L["Driver sounds"], W.L["Coin chime and rising notes on every fare."], dsTip, 84)
-	local dsTip1, dsTip2, dsTip3 = W.L["Fare chimes, rising notes and request alerts."], W.L["Coin chime and rising notes on fares only."], W.L["No driver sounds or flashes. Toasts still show."]
-	local ds = RowsMod.segmented(dsr, { { value = "all", label = W.L["All"], tip = dsTip1 }, { value = "fares", label = W.L["Fares only"], tip = dsTip2 }, { value = "off", label = W.L["Off"], tip = dsTip3 } }, (db().driverSounds == "fares" or db().driverSounds == "off") and db().driverSounds or "all", function(v) set("driverSounds", v) end, INNER - 28, 30)
-	ds:SetPoint("BOTTOMLEFT", dsr, "BOTTOMLEFT", 16, 12); st.controls.driverSounds = ds
-	local leadTip = W.L["Plays again when that player asks again. Needs Driver sounds on All."]
-	y = toggleRow(sound, y, "leadSound", W.L["Zensunim ping"], W.L["A sound when a new chat request arrives."], leadTip, function() return db().leadSound ~= false end, function(on) set("leadSound", on) end)
-	y = section(sound, y + 4, W.L["Effects"])
-	local er; er, y = row(sound, y, W.L["Effects"], W.L["Portals, sparkles and celebrations."], W.L["Full: every effect. Light: no full-screen effects, still badges. Off: no effects at all. Only the minimap button still pulses, while your summon is up or the big button has a click for you."], 84)
-	local fx = RowsMod.segmented(er, { { value = "full", label = W.L["Full"], tip = W.L["Every effect, full screen portals included."] }, { value = "light", label = W.L["Light"], tip = W.L["Effects in the window only, still badges."] }, { value = "off", label = W.L["Off"], tip = W.L["No effects. Calm and quick."] } }, T.FxLevel(), function(v) set("fx", v) end, INNER - 28, 30)
-	fx:SetPoint("BOTTOMLEFT", er, "BOTTOMLEFT", 16, 12); st.controls.fx = fx
-	-- (design 2) pages and sheets fade in place instead of sliding (Theme.Anim's T.ReduceMotion reads it)
-	y = toggleRow(sound, y, "reduceMotion", W.L["Reduce motion"], "", W.L["Nothing slides, grows, pulses or turns. Pages and sheets fade in place instead."], function() return db().reduceMotion == true end, function(on) set("reduceMotion", on and true or false) end)
-	local emblemsOn = type(W.Emblem) == "table" and type(W.Emblem.Active) == "function" and W.Emblem.Active() == true
-	y = toggleRow(sound, y, "plates", W.L["Badges over heads"],
-		emblemsOn and W.L["Crowns, badges and Pioneer emblems over nameplates."] or W.L["Crowns and badges over nameplates."],
-		emblemsOn and W.L["Shows badges, crowns and Pioneer emblems (violet riders, teal drivers) over heads. Needs friendly nameplates on. Not in dungeons or raids."]
-		or W.L["Shows driver badges (and the founders' crown) above players' heads. Needs friendly nameplates on."],
-		function() return db().plates ~= false and db().emblems ~= false end,
-		function(on) on = on and true or false; set("plates", on); set("emblems", on); if type(W.Emblem) == "table" and type(W.Emblem.Sweep) == "function" then W.Safe("emblem", W.Emblem.Sweep) end end)
-	-- (2.9.0) Christmas hat: Santa hat over Wuber players' heads on 24 & 25 Dec (on by default)
-	y = toggleRow(sound, y, "xmasHat", W.L["Christmas hat"], W.L["On 24 and 25 Dec."],
-		W.L["On: a Santa hat appears over every Wuber player's head on Christmas Eve and Christmas Day. Off: your usual badges and emblems show instead."],
-		function() return db().xmasHat ~= false end,
-		function(on) set("xmasHat", on and true or false) end)
-	y = RowsMod.featureRows(sound, y, "sound") st.sound = sound
-	st.soundBaseY = y
-	-- a full-width button: the game's friendly nameplates (needed for the badges over heads)
-	local plates = T.Pill(sound, W.L["Turn on friendly nameplates"], "dark", INNER, 38)
-	plates:SetPoint("TOPLEFT", sound, "TOPLEFT", PAD, -(y + 8))
-	plates.fill:SetColor("raised")
-	plates:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
-	safeScript(plates, "OnClick", turnOnPlates)
-	T.Tip(plates, W.L["Turn on friendly nameplates"], W.L["Turns on the game's nameplates for friendly players, so badges and crowns can show over their heads. Out of combat only."])
-	RowsMod.index(plates, W.L["Turn on friendly nameplates"], "", W.L["Turns on the game's nameplates for friendly players, so badges and crowns can show over their heads."])
-	st.controls.nameplates = plates
-	st.platesBtn = plates
-	local showPlatesBtn = not RowsMod.friendlyPlatesOn()
-	plates:SetShown(showPlatesBtn)
-	sound.baseH = y + (showPlatesBtn and (8 + 38 + 8) or 0) + 6
-
-	-- This window: always shown
-	local winSec = makePage("window", false)
-	st.winSec = winSec
-	st.rest = winSec
-	st.secY.window = { winSec, 0 }
-	y = section(winSec, 6, W.L["This window"])
-	y = toggleRow(winSec, y, "advanced", W.L["Advanced mode"], W.L["Every setting, and Wuber's extra tools."],
-		W.L["Advanced mode shows every setting, the wide window, crews, statistics and the other extra tools. Turning it off hides them again and changes nothing you have set."],
-		function() return type(W.Advanced) == "function" and W.Advanced() == true end,
-		function(on)
-			if type(W.SetAdvanced) == "function" then W.SetAdvanced(on) end
-			UI.UpdateSettings()
-		end)
-	local wr if PagesMod.sizeRow then y = PagesMod.sizeRow(winSec, y) end -- (2.9.0) Size: Small / Medium / Large / Fit my screen
-	wr, y = row(winSec, y, W.L["Window size"], W.L["let go to apply"],
-		W.L["Makes the Wuber window bigger or smaller."], "slider")
-	y = y + RowsMod.grow(wr, 4)
-	local resetW = RowsMod.pillW(W.L["Reset"], 64, 26) -- (k4) as wide as its words need, 64 at least
-	local sizeSlider = T.Slider(wr, INNER - 28 - resetW - 10, {
-		min = 0.6, max = 1.6, step = 0.05, value = scaleNow(),
-		format = function(v) return math.floor(v * 100 + 0.5) .. "%" end,
-		onChange = function(v) set("scale", v) end, live = false,
-	})
-	sizeSlider.holder:SetPoint("LEFT", wr.below, "LEFT", 0, 0)
-	T.Tip(sizeSlider, W.L["Window size"], W.L["Drag to make the window bigger or smaller."])
-	st.controls.scale = sizeSlider
-	local resetBtn = T.Pill(wr, W.L["Reset"], "dark", resetW, 26)
-	resetBtn:SetPoint("RIGHT", wr.below, "RIGHT", 0, 0)
-	resetBtn.fill:SetColor("raised")
-	resetBtn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
-	safeScript(resetBtn, "OnClick", function()
-		local d = db()
-		local pos0, scale0 = d.pos, d.scale -- (decisions N) kept only in the Undo
-		d.pos, d.scale = nil, nil
-		W.Fire("SETTINGS", "pos")
-		W.Fire("SETTINGS", "scale")
-		local function putBack()
-			d.pos, d.scale = pos0, scale0
-			W.Fire("SETTINGS", "pos")
-			W.Fire("SETTINGS", "scale")
-			st.controls.scale:Set(scaleNow())
-			local function place()
-				if UI.ApplyScale then UI.ApplyScale() end
-				if UI.PlaceWindow then UI.PlaceWindow() end
-			end
-			if inCombat() and W.AfterCombat then W.AfterCombat(place) else place() end
-		end
-		local function moveBack()
-			local wwin = UI.state and UI.state.win
-			if wwin then
-				if UI.ApplyScale then UI.ApplyScale() end
-				-- the default place keeps clear of the chat box, like a first open
-				if not (UI.PlaceWindow and UI.PlaceWindow()) then
-					wwin:ClearAllPoints()
-					wwin:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
-				end
-			end
-			RowsMod.resetDone((pos0 ~= nil and 1 or 0) + (scale0 ~= nil and 1 or 0), putBack, W.L["Window back in its usual place"])
-		end
-		st.controls.scale:Set(scaleNow())
-		if inCombat() then
-			-- (HUNT-59) the window cannot move in a fight: move it after, and only then say it is back
-			UI.Toast(W.L["Window moves after combat"], "info")
-			if W.AfterCombat then W.AfterCombat(moveBack) end
-		else
-			moveBack()
-		end
-	end)
-	T.Tip(resetBtn, W.L["Reset"], W.L["Puts the window back at its usual place and size: the middle of the screen, or beside the chat box when the middle would cover it."])
-	st.controls.resetPos = resetBtn
-	y = PagesMod.winHeightRow(winSec, y) y = RowsMod.streamRow(winSec, y) y = RowsMod.streamMarkRow(winSec, y) y = RowsMod.themeRow(winSec, y) y = RowsMod.languageRow(winSec, y) y = PagesMod.fxRow(winSec, y) y = PagesMod.realmTypeRow(winSec, y) y = RowsMod.featureRows(winSec, y, "window") winSec.baseH = y + 6 -- (2.5.0) the language row: none on an English client
-
-	-- This window: Advanced (Wide pages), then Check my game and its results card in a frame of their own,
-	-- so the check is the last row of the page in both modes, directly above the footer
-	local winAdv = makePage("window", true)
-	y = 6
-	y = buildWindow8(winAdv, y)
-	winAdv.baseH = y + 6
-
-	local winChk = makePage("window", false)
-	st.winChk = winChk
-	y = 6
-	st.checkRowY = y
-	y = buttonRow(winChk, y, "check", W.L["Check my game"], W.L["See what your game supports."],
-		W.L["Tests the game features Wuber uses (drawing, the map, the network, summons) and lists the results."], W.L["Check"], runCheck)
-	y = y + 6 -- the results card sits clear of the last group
-	st.checkY = y
-	local res = T.Card(winChk, INNER, 60, { colour = "panel", radius = 12, shadow = false, border = "line" })
-	res:SetPoint("TOPLEFT", winChk, "TOPLEFT", PAD, -y)
-	res.head = T.Text(res, "caption", "white", "LEFT", "bold")
-	res.head:SetPoint("TOPLEFT", res, "TOPLEFT", 14, -14)
-	res.head:SetWidth(INNER - 28)
-	Try(res.head, "SetWordWrap", true)
-	res:Hide()
-	st.results = res
-	st.winBase = y
-	winChk.baseH = y + 6
-
-	-- This window: footer (About + Pioneers credits)
-	local winFoot = makePage("window", false)
-	st.winFoot = winFoot
-	st.about = T.Text(winFoot, "caption", "muted", "CENTER", "regular")
-	st.about:SetWidth(INNER)
-	Try(st.about, "SetWordWrap", true)
-	st.about:SetText(RowsMod.aboutText())
-	winFoot.baseH = 60
+	-- the pages, in this order, each made by its section's own file
+	RowsMod.buildRidingPage(makePage)
+	PagesMod.buildDrivingPage(makePage)
+	RowsMod.buildMapPage(makePage)
+	RowsMod.buildSoundPage(makePage)
+	if LookMod.buildWindowPage then LookMod.buildWindowPage(makePage) end -- (a file list from before 2.9.0 has no ThemePicker.lua until the game restarts)
+	RowsMod.buildCheckPage(makePage)
+	RowsMod.buildAboutPage(makePage)
 
 	-- the search and the folded home (UI.Settings.Find); "How Wuber finds drivers" is the home's
 	-- last card (unfolded: the list's Help link)
@@ -623,6 +789,15 @@ function UI.LayoutSettings()
 	return Mod.viewLayout()
 end
 
+-- every section's rows show their saved values: each section's file has its own sync
+local function sync8()
+	RowsMod.syncRiding()
+	PagesMod.syncDriving()
+	if LookMod.syncWidePages then LookMod.syncWidePages() end
+	RowsMod.syncUpdates()
+end
+RowsMod.sync8 = sync8 -- (the old name: it stood in UI.Settings.Rows)
+
 local TOGGLE_KEYS = { "advanced", "mapPins", "plates", "ballerShades", "ballerOthers", "glowMine", "glowOthers", "xmasHat", "myEmblem", "minimap", "sound", "soundMaster", "leadSound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "listButtons", "heardSellers", "thankSellers", "acceptSeller", "onlyWhenOpened", "nextStop", "clickersBoard", "mageTip", "bgAlerts", "drive.autoInvite", "drive.guildHouse", "drive.wuberHourAuto", "drive.autoReply", "drive.autoPublic", "drive.acceptUnder", "drive.kickAfter", "drive.locked" }
 -- The controls show the saved values (something else may have changed them).
 function UI.UpdateSettings()
@@ -645,7 +820,7 @@ function UI.UpdateSettings()
 	if c.scale and not c.scale.pending then
 		local v = scaleNow()
 		if math.abs((c.scale.value or 0) - v) > 0.001 then c.scale:Set(v) end
-	end if PagesMod.syncSizes then PagesMod.syncSizes() end if c.theme and type(c.theme.Paint) == "function" then c.theme.Paint() end if PagesMod.syncRealmType then PagesMod.syncRealmType() end if PagesMod.syncWinHeight then PagesMod.syncWinHeight() end
+	end if LookMod.syncSizes then LookMod.syncSizes() end if c.theme and type(c.theme.Paint) == "function" then c.theme.Paint() end if LookMod.syncRealmType then LookMod.syncRealmType() end if LookMod.syncWinHeight then LookMod.syncWinHeight() end
 	local n = hiddenCount()
 	if st.hiddenRow and st.lastHidden ~= n then
 		st.lastHidden = n
@@ -726,7 +901,7 @@ W.Listen("SETTINGS", function(key)
 end)
 
 function UI.BuildSettings(win)
-	if st.panel or not PagesMod.pagesOf then return end -- no Pages.lua yet (a reload after an update): the restart notice covers it
+	if st.panel or not W.modules["UI.Settings.Pages"] then return end -- no Pages.lua yet (a reload after an update): the restart notice covers it
 	build(win)
 end
 
@@ -1101,7 +1276,7 @@ function Mod.settingsBar(on)
 end
 
 function UI.OpenHelp(from, where)
-	if not PagesMod.pagesOf then return false end
+	if not W.modules["UI.Settings.Pages"] then return false end
 	local ui = UI.state
 	local winMod = W.Mod and W.Mod("UI.Window"); if ui and not ui.winBuilt and winMod and type(winMod.buildWindow) == "function" then winMod.buildWindow() end
 	if not (ui and ui.win) then return false end
@@ -1183,10 +1358,7 @@ end
 -- rest of the 720 (clipX), above the Fold's side pane
 local WIDE = { top = 52, navTop = 144, rowH = 44, gap = 4, clipTop = 48, clipBottom = 6,
 	navW = 232, clipX = 296 }
-local SECTIONS = PagesMod.SECTIONS
-local sectionRanges = PagesMod.sectionRanges
-Mod.SECTIONS = SECTIONS
-Mod.sectionRanges = sectionRanges
+local sectionRanges = Mod.sectionRanges
 
 local function showIf(f, on)
 	if on then f:Show() else f:Hide() end
@@ -1475,7 +1647,7 @@ function Mod.helpWide(on)
 		clip:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, WIDE.clipBottom)
 	end
 	-- (H24-07) the title's lines (language rounds), the whole pane: the page, its cards and words, the title's room, the scroll range
-	PagesMod.helpTitle(w, WIDE) Mod.helpLayout(w)
+	Mod.helpTitle(w, WIDE) Mod.helpLayout(w)
 	help.scrollTarget = math.max(0, math.min(help.scrollMax or 0, help.scrollTarget or 0))
 	helpScrollMax()
 	help.scrollTarget = math.min(help.scrollTarget, help.scrollMax)

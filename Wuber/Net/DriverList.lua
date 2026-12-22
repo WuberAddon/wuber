@@ -5,8 +5,9 @@
 --   the last 48 hours (from this PC's own seenDrivers; nothing is sent or asked for).
 -- API: W.DriverList, W.DriverList.NOTE_MAX, W.DriverList.CleanNote, W.DriverList.Note, W.DriverList.NoteWire,
 --   W.DriverList.Full, W.DriverList.Heard, W.DriverList.Sorted, W.DriverList.FreeOnly, W.DriverList.OpenFor,
---   W.DriverList.RecentPlaces, W.DriverList.SeenToday, W.DriverList.PriceRange, W.DriverList.PlaceSummary, W.DriverList.AtFlightMaster (2.7.0)
--- Internals: readyRank, crewFull, bestBefore, noteOf, mine, isSummonDriver, canonPlace; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
+--   W.DriverList.RecentPlaces, W.DriverList.SeenToday, W.DriverList.PriceRange, W.DriverList.PlaceSummary, W.DriverList.AtFlightMaster (2.7.0),
+--   W.DriverList.PlaceGroups, W.DriverList.MANY_THRESHOLD (3.0.0)
+-- Internals: readyRank, crewFull, bestBefore, heardOf, noteOf, mine, isSummonDriver, canonPlace; hook slots set on Net.Beacons: noteWire (our note for beaconArgs), noteHeard
 --   (field 23 of a heard D)
 -- Uses: Net.Base, Net.Beacons
 -- Later: UI.Rider.ListBar (Build B), Settings (Build C), Net.BusyZones (HourByPlace), Net.Bounty (Demand)
@@ -43,6 +44,7 @@ local DL = {
 	AT_YARDS = 150,      -- (2.7.0) AtFlightMaster: a driver this near the flight master is "at" it
 	NEAR_YARDS = 1500,   -- (2.7.0) AtFlightMaster: "near" (about 2 minutes on a fast mount, in a straight line)
 	SUMMARY_TTL = 4,     -- (2.9.2) PlaceSummary memoization TTL in seconds (0 idle allocations)
+	MANY_THRESHOLD = 21, -- (3.0.0) this many drivers at one place: the rider's list shows places first (PlaceGroups), not drivers
 }
 W.DriverList = DL
 
@@ -718,6 +720,70 @@ function DL.SeenToday(at)
 	while #out > DL.SEEN_TODAY_PLACES do out[#out] = nil end
 	for _, e in ipairs(out) do e._at = nil end
 	return out
+end
+
+-- What this client heard of a driver, behind a row of the screens (UI.Drivers keeps it as row.raw; the row itself lacks what the
+-- order "best" goes by, how many are ahead for one); an entry of W.drivers is that itself.
+local function heardOf(d)
+	return type(d.raw) == "table" and d.raw or d
+end
+
+-- (3.0.0) The drivers of a list (W.drivers entries, or the screens' own rows of them) gathered by place, for a long list. Every
+-- driver is in one group. Two spellings are one place exactly when a booking says so (W.SamePlace), so a place opened from its
+-- group lists the drivers it counted. Returns a new list of
+--   { place, drivers = { as given, in that order }, count, openCount, wuberHour (an open driver has it),
+--     minPrice = the lowest fare (of the open drivers; of all, when none is open; nil: none known), always a driver's own fare,
+--     fastest = the driver first in the order "best" among the open (none open: the first given), fastestSec = that driver's usual summon or nil }
+-- in this order: somebody open, WUBER HOUR, more open drivers, the lower fare, the name.
+-- fastest is for the words of a row. Whom a request for a place asks is OpenFor's to say: it knows favourites, the limit, the
+-- rider's own group and which drivers are only hearsay.
+function DL.PlaceGroups(list)
+	local byKey, groups = {}, {}
+	if type(list) ~= "table" then return groups end
+	for _, given in ipairs(list) do
+		if type(given) == "table" then
+			local d = heardOf(given)
+			local place = type(d.dest) == "string" and d.dest ~= "" and d.dest or "Unknown"
+			local known = W.ExactPlace(place)
+			if known then place = known.name end
+			local key = W.NormPlace(place)
+			if key == "" then key = place end -- (a name with no plain letter in it)
+			local g = byKey[key]
+			if not g then
+				g = { place = place, drivers = {}, count = 0, openCount = 0, wuberHour = false }
+				byKey[key] = g
+				groups[#groups + 1] = g
+			end
+			g.count = g.count + 1
+			g.drivers[g.count] = given
+			if d.state == "open" then
+				g.openCount = g.openCount + 1
+				if d.wuberHour == true then g.wuberHour = true end
+				if not g.fastest or bestBefore(d, heardOf(g.fastest)) then g.fastest = given end
+			end
+		end
+	end
+	for _, g in ipairs(groups) do
+		for _, given in ipairs(g.drivers) do
+			local d = heardOf(given)
+			local price = num(d.price)
+			if price and price > 0 and (d.state == "open" or g.openCount == 0) and not (g.minPrice and g.minPrice <= price) then g.minPrice = price end
+		end
+		g.fastest = g.fastest or g.drivers[1]
+		g.fastestSec = num(heardOf(g.fastest).avgSummon)
+	end
+	table.sort(groups, function(a, b)
+		local oa, ob = a.openCount > 0, b.openCount > 0
+		if oa ~= ob then return oa end
+		if a.wuberHour ~= b.wuberHour then return a.wuberHour end
+		if a.openCount ~= b.openCount then return a.openCount > b.openCount end
+		local pa, pb = a.minPrice or math.huge, b.minPrice or math.huge
+		if pa ~= pb then return pa < pb end
+		local na, nb = a.place:lower(), b.place:lower()
+		if na ~= nb then return na < nb end
+		return a.place < b.place
+	end)
+	return groups
 end
 
 BeaconsMod.noteWire = DL.NoteWire
