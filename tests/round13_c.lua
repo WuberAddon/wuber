@@ -326,7 +326,7 @@ end)
 
 test("r13 c: I23 - a live bounty lights its price; Take down is a quiet button", function()
 	local w, r = riderWorld()
-	local mine = { place = "Gadgetzan", copper = 5000, at = r.env.time() }
+	local mine = { place = "Gadgetzan", copper = 10000, at = r.env.time() }
 	r.W.Bounty = { Mine = function() return mine end, Cancel = function() mine = nil return true end, Demand = function() return {} end,
 		Pin = function(place, copper) mine = { place = place, copper = copper, at = r.env.time() } return true end }
 	local s = show(w, r, "home")
@@ -334,7 +334,7 @@ test("r13 c: I23 - a live bounty lights its price; Take down is a quiet button",
 	w:advance(1)
 	local bb = s.empty.bounty
 	ok(H.visible(bb), "the bounty picks: " .. texts(r))
-	eq(bb.picks[1].style, "violet", "50s lit")
+	eq(bb.picks[1].style, "violet", "1g lit")
 	ok(not bb.picks[1].inactive, "lit, not greyed")
 	for i = 2, 4 do ok(bb.picks[i].inactive, "the other prices quiet: " .. i) end
 	-- (design 2) Take down is a link on your bounty's row (no gold, no x); Pin, the main button, hides while it is up
@@ -345,12 +345,12 @@ test("r13 c: I23 - a live bounty lights its price; Take down is a quiet button",
 	-- clicking another price while it is up changes nothing
 	bb.picks[2]:Click()
 	w:advance(0.5)
-	eq(bb.picks[1].style, "violet", "still 50s")
+	eq(bb.picks[1].style, "violet", "still 1g")
 	-- an amount of your own: Custom lit
-	mine.copper = 6000
+	mine.copper = 16000
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	eq(bb.picks[4].style, "violet", "Custom lit for 60s")
+	eq(bb.picks[4].style, "violet", "Custom lit for 1g 60s")
 	ok(not bb.picks[4].inactive, "Custom not greyed")
 	-- taken down: Pin is the gold button again
 	s.bountyChip.close:Click()

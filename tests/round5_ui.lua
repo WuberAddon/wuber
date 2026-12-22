@@ -430,15 +430,15 @@ test("r5 ui: Done, unpaid: no victory tick (a quiet grey coin), and the note wra
 	clean(w)
 end)
 
-test("r5 ui: Confirm, one sheet: 'Request summon · 50s' is still the secure button, and one click requests", function()
+test("r5 ui: Confirm, one sheet: 'Request summon · 1g' is still the secure button, and one click requests", function()
 	local w = newWorld()
 	local d = T.driver(w)
 	local r = T.rider(w, T.TESTCHAR, { screenW = 1365, screenH = 768 })
 	w:advance(15)
 	T.goOnline(d)
 	T.openConfirm(r, "anita lift")
-	ok(has(r, "Request summon · 50s", true), "the big button: " .. texts(r))
-	ok(has(r, "Trade 50s after you arrive", true), "how you pay: " .. texts(r))
+	ok(has(r, "Request summon · 1g", true), "the big button: " .. texts(r))
+	ok(has(r, "Trade 1g after you arrive", true), "how you pay: " .. texts(r))
 	local pill = r.W.UI.state.screens.confirm.request
 	local b = r.env.WuberRequestButton
 	ok(H.visible(b), "the secure button is over it")

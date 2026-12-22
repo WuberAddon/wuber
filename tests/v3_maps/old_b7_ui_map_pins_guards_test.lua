@@ -9,7 +9,7 @@ local function mapWithBob(opts)
 	local d = T.driver(w, T.BOB, { spot = opts.spot or "Orgrimmar" })
 	local r = T.rider(w, T.TESTCHAR, { spot = opts.spot or "Orgrimmar" })
 	T.settle(w)
-	T.goOnline(d, { price = opts.price or 5000 })
+	T.goOnline(d, { price = opts.price or 15000 })
 	w:advance(2)
 	return w, r, d
 end
@@ -135,7 +135,7 @@ test("mutation b7 ui.map.pins: NewPin falls back to the summon glyph when no por
 	eq(math.floor(pin.glyph:GetWidth() + 0.5), math.floor(pinSize * 0.6 + 0.5), "summon glyph width set to 0.6 * PIN")
 	W.Mod("UI.Map.Pins").Paint(pin, W.drivers[next(W.drivers)], true, 0, false)
 	pin:Show()
-	eq(pin.tagText:GetText(), W.Money(5000), "the price")
+	eq(pin.tagText:GetText(), W.Money(15000), "the price")
 	ok(pin.tagText:GetFont() ~= nil, "in a font of its own")
 	W.FX.Portal = real
 	T.clean(w)

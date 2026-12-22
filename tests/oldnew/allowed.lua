@@ -10,4 +10,6 @@
 -- A line that finds nothing to change is a failure. So once main has the change and the baseline names that commit, the line goes.
 -- Old and new Wuber must still ride together (m_mixed_test.lua): there is no list for that.
 return {
+	{ script = "a raider asks for a summon and takes it back by the buttons of Ride home", side = "old", road = "addon messages",
+		words = "CFG~1~0~5000~", to = "CFG~1~0~10000~", why = "1g is the lowest fare: a raid's settings carry the price a new driver starts with" },
 }
