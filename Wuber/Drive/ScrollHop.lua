@@ -4,7 +4,7 @@
 --   behind W.SCROLL_HOP_ON.
 -- API: W.Drive, DR.SCROLL_ITEM_ID, DR.SCROLL_SPELL_ID, DR.SCROLL_HOP_DEFAULT_FEE,
 --   DR.SCROLL_ABUSE_REASON, DR.scrollAbuse, DR.hops, DR.Unblock, DR.OnPartySpellcast,
---   DR.OnArrivalWithoutSummon, DR.CanScrollHop, DR.BookScrollHop, DR.ScrollHopTick,
+--   DR.OnArrivalWithoutSummon, DR.ScrollKicked, DR.ScrollBlock, DR.ScrollDismiss (what the driver answers to a warning), DR.CanScrollHop, DR.BookScrollHop, DR.ScrollHopTick,
 --   W.SCROLL_HOP_GAP, W.scrollHop, W.RequestScrollHop, W.ClearScrollHop
 -- Internals: Mod.heard (kind J, called by Net.Base's W.NetKind handler), isMyEatsMage
 -- Uses: (none)
@@ -303,6 +303,39 @@ function DR.OnArrivalWithoutSummon(c)
 		c.arrivedWarnSent = true
 		W.Fire("DRIVE_SCROLL_WARN", c.name, c.arrivedWarn)
 		call("Changed")
+	end
+	return true
+end
+
+-- What the driver answers to a warning on the Drive tab. Only these write the answer down: the screen draws DR.scrollAbuse and a
+-- rider's arrivedWithoutSummon and never changes them. Each: true, or false and why ("gone": no such warning any more).
+
+-- "Dismiss": the warnings about this player are read.
+function DR.ScrollDismiss(key)
+	local a, c = key and DR.scrollAbuse[key], key and DR.customers and DR.customers[key]
+	if a then a.dismissed = true end
+	if type(c) == "table" then c.arrivedWarnDismissed = true end
+	if a or c then return true end
+	return false, "gone"
+end
+
+-- "Block": on the driver's blocklist, and the warning is read.
+function DR.ScrollBlock(key, name)
+	if not name then return false, "gone" end
+	call("Blacklist", name, abuseReason(), false, nil, false)
+	DR.ScrollDismiss(key)
+	return true
+end
+
+-- "Kick & Block": the driver's own click has taken this player out of the group. The kick is done, and they are blocked.
+function DR.ScrollKicked(name)
+	local key = W.Key and W.Key(name)
+	if not key then return false, "gone" end
+	local a, c = DR.scrollAbuse[key], DR.customers and DR.customers[key]
+	if a then a.kickPending = false end
+	if type(c) == "table" then c.scrollKickPending = false end
+	if not (DR.BlockEntry and DR.BlockEntry(key)) then
+		call("Blacklist", name, abuseReason(), false, nil, false)
 	end
 	return true
 end
