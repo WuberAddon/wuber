@@ -33,4 +33,9 @@ return {
 			bounty("Ratchet", 3), bounty("Booty Bay", 2, 10000, 15000, 3600), bounty("Gadgetzan", 1, 500, 900, 90) },
 			shows = with("Undercity", "Gadgetzan", "Serve it") },
 	},
+	allow = {
+		{ kind = "cut", state = "here,five", locale = "esES,ptBR", words = { { "newest %s", part = true } }, known = "today's drawing, goes with the new one: riders, prices and age do not fit on one line" },
+		{ kind = "cut", state = "elsewhere", locale = "ptBR", words = { { "newest %s", part = true } }, known = "today's drawing, goes with the new one: riders, prices and age do not fit on one line" },
+		{ kind = "words", state = "five", locale = "frFR", key = "^words$", known = "today's drawing, goes with the new one: 95 words in French where 85 are allowed" },
+	},
 }

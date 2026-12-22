@@ -1473,8 +1473,8 @@ end
 -- fast screen as on a slow one. What cannot be seen (the specks of a shut portal) is not turned.
 -- Until the game was restarted the grey pictures are not there (T.HasArt): the old violet portal, in its own colours.
 do
-	local V3 = "Interface\\AddOns\\Wuber\\Media\\v3\\"
 	local OLD = "Interface\\AddOns\\Wuber\\Media\\"
+	local V3 = OLD .. "v3\\"
 	local RING, DISC, SWIRL = 220, 146, 146 * 1.16 -- the drawing's sizes, in its own units
 	local TURN, abs = pi * 2, math.abs
 	local RUNES_TURN, SWEEP_SPEED = 60, TURN / 3.2 -- seconds for one turn of the ring; the light runs round it in 3.2

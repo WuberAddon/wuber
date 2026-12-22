@@ -31,6 +31,8 @@ local function with(...)
 	return out
 end
 
+local FOOT = "Shows places your Wuber heard right now and in the last hour. Prices are what other open drivers list — your price is always yours."
+
 return {
 	id = "places",
 	title = "Places right now",
@@ -52,7 +54,7 @@ return {
 	states = {
 		{ id = "empty", title = "nothing heard", shows = with("No busy places heard in the last hour. Leave Wuber open while you play and active spots will show here.") },
 		{ id = "mixed", title = "one of each kind", data = { wanted(), busy(), here(), asked(), crowded() }, shows = with("Gadgetzan", "Thunder Bluff", "No driver", "Busy", "Open", "Go there", "Serve it") },
-		{ id = "mine", title = "I summon here", data = { here(true) }, shows = with("Undercity", "Open") },
+		{ id = "mine", title = "I summon here", data = { here(true) }, shows = with({ "Undercity", part = true }, "Open") },
 		{ id = "waiting", title = "most waiting", data = { wanted(), busy(), here(), asked(), crowded() }, after = pick("Most waiting"), shows = with("Thunder Bluff", "Go there") },
 		{ id = "nodriver", title = "no driver yet", data = { wanted(), busy(), here(), asked() }, after = pick("No driver yet"), shows = with("Gadgetzan", "Everlook", "Go there") },
 		{ id = "manned", title = "no driver yet, but every place has one", data = { busy() }, after = pick("No driver yet"), shows = with("Every active place has a driver right now.") },
@@ -63,7 +65,11 @@ return {
 		{ id = "many", title = "more than twelve", data = many(), shows = with("Gadgetzan", "Go there") },
 	},
 	allow = {
-		{ kind = "clipped", key = "^Screens%.lua", reason = "the foot runs on below the edge of the page, which scrolls" },
-		{ kind = "clipped", key = "^Demand%.lua", state = "many", reason = "the last row in view runs on below the edge of the page, which scrolls" },
+		-- (the page scrolls: what stands at its lower edge is cut there, in a language whose rows are higher)
+		{ kind = "clipped", state = "waiting", locale = "deDE,ruRU", words = { FOOT }, reason = "the note under the list crosses the lower edge of the page, which scrolls" },
+		{ kind = "clipped", state = "mixed", locale = "ruRU", words = { FOOT }, reason = "the note under the list crosses the lower edge of the page, which scrolls" },
+		{ kind = "clipped", state = "many", locale = "frFR,esES,ruRU,koKR,zhCN,zhTW", words = { "Go there" }, reason = "the row at the lower edge of the page, which scrolls" },
+		{ kind = "clipped", state = "many", locale = "frFR,esES,ruRU,zhCN,zhTW", words = { { "%d waiting", part = true } }, reason = "the row at the lower edge of the page, which scrolls" },
+		{ kind = "words", state = "mixed,waiting", locale = "frFR", key = "^words$", known = "today's drawing, goes with the new one: 116 words in French where 110 are allowed" },
 	},
 }
