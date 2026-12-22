@@ -1,26 +1,24 @@
 -- Module: UI.InFlight
--- Purpose: mid-flight summon offer: while on a flight path with at least 90 s left and an open
---   driver at the destination, shows a small card once per flight with Book and Don't show. (Design 2) The card is a
---   T.SheetCard (the one sheet look) inside a frame named WuberInFlight that carries the place: "Book · <price>" is
---   its gold main button, "Don't show" its link, the x hides it for this flight. It sits clear of Wuber's window.
---   Also here: the Wuber Helper cards (the copy box, "Find drivers faster", "Get Wuber Helper"), the Mage tip and the question
---   about the realm's type; their functions keep their names on UI.Bird's module table.
--- API: Mod.Check, Mod.Refresh, Mod.Hide, Mod.Card, Mod.Driver, Mod.Why, UI.HelperCopyBox, UI.HideHelperCopy, UI.ShowHelperCopy
---   Refresh(): while the card is up, re-reads the driver, his price and the time left (the step calls it each second); false when no open driver is left
--- Internals: onTaxi, flightLeft, rideBlocks, placeKey, pickDriver (skips a driver whose summon is not faster than the flight left), buildCard, layoutCard,
---   frameRect, windowRect, winChanged, onScreen, rectsNear, setAnchor, validPlacement,
---   placeCard, fillCard, openBook, onLand, wireLand, startWatch, beginFlight
+-- Purpose: the cards that come by themselves outside Wuber's window, beside those of UI.Bird: the offer while you fly (a flight
+--   path with at least 90 s left and an open driver where it lands, once per flight), the Wuber Helper cards ("Find drivers
+--   faster", "Get Wuber Helper", the web address to copy), the Mage tip and the question about the realm's type.
+--   (3.0.0) They are UI.Float cards, drawn from plain data (Mod.Data); every click is a named act (Mod.Acts). The functions of all
+--   but the first keep their names on UI.Bird's module table.
+-- API: Mod.Data, Mod.Acts, Mod.Kept, Mod.Check, Mod.Refresh, Mod.Hide, Mod.Card, Mod.Driver, Mod.Why, UI.HelperCopyBox, UI.HideHelperCopy, UI.ShowHelperCopy
+--   Refresh(): while the offer is up, reads the driver, the price and the time left again (the step calls it each second); false when no open driver is left
+-- Internals: divide, bare, head, buttons, address, signal, window, inAir, make, paint, bring, away, redraw, onTaxi, flightLeft, rideBlocks,
+--   placeKey, pickDriver (skips a driver whose summon is not faster than the flight left), keepOffer, overWindow, onLand, wireLand, startWatch, beginFlight
 -- Sets: UI.Bird's HelperCard, HideHelperNudge, ShowHelperNudge; MageTipCard, TryMageTip, HideMageTip, MageTipWhy, MageTipSetUp, MageTipHow;
 --   RealmAskCard, TryRealmAsk, HideRealmAsk, RealmAskWhy, RealmAskPick, RealmAskWanted; GetHelperCard, ShowGetHelper, HideGetHelper, GetHelperWhy
 -- Uses: UI.Kit, UI.Bird
--- Later: UI.Map.Map (RedrawSoon)
+-- Later: UI.Map.Map (RedrawSoon), Theme.Stack (T.Column, T.Changed), FX.Effects (FX.Portal), UI.Secure (UI.Picked), UI.Eats.Card (Eats.Brand, Eats.Picture)
 -- Events: listens On PLAYER_CONTROL_LOST, On TAXIMAP_CLOSED, On PLAYER_REGEN_DISABLED,
 --   On PLAYER_ENTERING_WORLD, Listen RIDE (from the first flight: On PLAYER_CONTROL_GAINED), Listen MAYOPEN_CLOSED;
 --   for the Helper cards, the Mage tip and the realm question also login, Listen MAYOPEN_CLOSED, PAGE, SETTINGS, DRIVE_PAID, DRIVE_RAID_DONE,
 --   DRIVE_MODE, RIDE, On PLAYER_ENTERING_WORLD and the window's OnShow and OnHide;
 --   fires SETTINGS (midFlight, from "Don't show")
 -- Standalone: no
--- Test: tests/v24/inflight_test.lua
+-- Test: tests/v24/inflight_test.lua, tests/v3_inflight/data_test.lua, tests/v3_inflight/draw_test.lua
 -- From: new in Wuber 2.4 (part 6)
 
 local _, W = ...
@@ -35,17 +33,19 @@ local inCombat = KitMod.inCombat
 local money = KitMod.money
 local myKey = KitMod.myKey
 local rideActive = KitMod.rideActive
-local safeScript = KitMod.safeScript
--- the placing of cards and two of the questions they ask (UI.Kit)
-local DOCK_TOP_Y = KitMod.DOCK_TOP_Y
-local strataRank, placeTop = KitMod.strataRank, KitMod.placeTop
-local coveredByBig, liftOverToasts = KitMod.coveredByBig, KitMod.liftOverToasts
+-- two of the questions the cards ask before they come (UI.Kit)
 local inRaidOrInstance, summonWaiting = KitMod.inRaidOrInstance, KitMod.summonWaiting
 local T = W.Theme
-local A = T.Animate
 local UI = W.UI
 
-local CHECK = 1 -- the Mage tip looks at its surroundings this often while it is up (seconds)
+local CHECK = 1 -- a card that is up looks at its surroundings this often (seconds)
+
+-- a drawn part of Wuber Eats (Eats.Brand, Eats.Picture), nil when Eats is not loaded
+local function eatsPart(name, ...)
+	local fn = type(W.Eats) == "table" and W.Eats[name]
+	local ok, part = pcall(fn or error, ...)
+	return ok and type(part) == "table" and part or nil
+end
 
 local HELPER_URL, MAGE_URL = "wuber.io/helper", "wuber.io/mage"
 local REALM_TYPES = { { id = "PvE", label = "PvE" }, { id = "PvP", label = "PvP" }, { id = "RP", label = "RP" },
@@ -259,206 +259,307 @@ function Mod.Acts.realm(id)
 	return ok
 end
 
--- [end]
+-- [draw]
 
----------------------------------------------------------------------------
--- Helper copy box & login nudge card (2.6.3 step 16)
----------------------------------------------------------------------------
+-- Every card here is a UI.Float card with the face of UI.Bird's: a picture at the left, one large line, a quiet line under it, and
+-- one gold button.
+local CARD_W, WIDE_W, PIC = 300, 340, 58 -- (the wide one: the cards with a whole sentence on them)
+local X_ROOM = 20 -- what the first line leaves free for the x
+local FLIGHT_TOP = 210 -- the offer in the air: this far under the top, below the zone's name and Daylight UI's bar for the flight
+local WORDS = { "title", "line", "who", "fare", "guide", "address", "region", "key", "tip" }
 
-local HELPER_URL = "wuber.io/helper"
-local HELPER_DELAY = 60
-local HELPER_COOLDOWN = 3 * 86400
-
-local copyBox, helperCard, helperShownSession, helperLoginAt, helperWinHooked, helperCopyWinHooked
-
-local function makeCloseBtn(parent, onClick)
-	local b = CreateFrame("Button", nil, parent)
-	b:SetSize(22, 22)
-	b:RegisterForClicks("LeftButtonUp")
-	b.glyph = T.Icon(b, "close", 9, "muted", "ARTWORK")
-	b.glyph:SetPoint("CENTER", b, "CENTER")
-	T.Press(b)
-	safeScript(b, "OnClick", onClick)
-	return b
+-- The picture, and beside it the words. It starts at the card's top edge, beside the x; c.air holds its room in the column of
+-- UI.Float. o: pic(parent) -> the picture; offer: a line with who, where and the fare; under: it stands under a line of its own.
+local function head(c, o)
+	local pad, gap = T.Look("pad.card"), T.Look("gap.usual")
+	local h = CreateFrame("Frame", nil, o.under and c.column.body or c.card)
+	c.pic = o.pic and o.pic(h) or nil
+	local side = c.pic and PIC + gap or 0
+	local words = CreateFrame("Frame", nil, h)
+	local col = T.Column(words, { pad = 0, gap = "gap.small", width = CARD_W })
+	c.text = T.Text(col.body, "heading", "white", "LEFT", "bold")
+	c.line = T.Text(col.body, "body", "quiet", "LEFT", "medium")
+	if o.under then
+		col:Add(c.text)
+	else
+		local free = CreateFrame("Frame", nil, col.body)
+		free:SetSize(X_ROOM, 1)
+		col:Add(col:Row({ c.text, free }, { fill = c.text, gap = 0 }))
+	end
+	col:Add(c.line)
+	if o.offer then
+		c.who = CreateFrame("Frame", nil, col.body)
+		c.sub = T.Text(c.who, "sub", "white", "LEFT", "medium")
+		c.sub:SetPoint("TOPLEFT", c.who, "TOPLEFT", 0, 0)
+		function c.who.Fit(_, width) return T.FitPart(c.sub, width) end
+		c.fare = T.Text(col.body, "heading", "fare", "RIGHT", "bold")
+		col:Add(col:Row({ c.who, c.fare }, { fill = c.who, gap = "gap.small" }))
+	end
+	function h.Fit(_, width)
+		local wide = width - side
+		local tall = col:Fit(wide)
+		-- (a fare that did not fit beside the words has a line of its own, and starts where they do)
+		if c.fare then c.fare:SetJustifyH(select(4, c.fare:GetPoint(1)) == 0 and "LEFT" or "RIGHT") end
+		local all = math.max(c.pic and PIC or 0, tall)
+		h:SetSize(width, all)
+		words:SetSize(wide, tall)
+		T.PlaceOnce(words, "TOPLEFT", h, "TOPLEFT", side, -math.floor((all - tall) / 2))
+		if c.pic then T.PlaceOnce(c.pic, "TOPLEFT", h, "TOPLEFT", 0, -math.min(math.floor((all - PIC) / 2), gap)) end
+		return all
+	end
+	c.head = h
+	if o.under then return c.column:Add(h) end
+	h:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -pad)
+	c.air = CreateFrame("Frame", nil, c.column.body)
+	c.air:SetSize(1, 1)
+	local above = pad + c.x:GetHeight() - 4 -- (how far under the head's top the column's first part stands)
+	function c.air.Fit(_, width) return math.max(1, h:Fit(width) - above) end
+	c.column:Add(c.air)
 end
 
-local function makeNeverLink(parent, label, onClick)
-	local b = CreateFrame("Button", nil, parent)
-	b:SetSize(98, 18)
-	b:RegisterForClicks("LeftButtonUp")
-	b.label = T.Text(b, "caption", "muted", "RIGHT", "regular")
-	b.label:SetPoint("RIGHT", b, "RIGHT", 0, 0)
-	T.Box(b.label, b, { min = 76, pad = 0, grow = false })
-	b.label:SetText(label)
-	T.Press(b)
-	safeScript(b, "OnClick", onClick)
-	return b
+-- the gold button and the quiet one beside it
+local function buttons(c, main, quiet)
+	c.never = c.link
+	c.main = T.Pill(c.column.foot, "", "primary", 150)
+	c[main] = c.main
+	if not quiet then return c.column:Foot(c.main) end
+	c.quiet = T.Pill(c.column.foot, "", "dark", 90)
+	c[quiet] = c.quiet
+	c.pair = { c.main, c.quiet }
+	c.column:Foot(c.column:Row(c.pair, { fill = c.main }))
 end
 
-local function buildCopyBox()
-	local f = CreateFrame("Frame", "WuberHelperCopyBox", UIParent)
-	local boxW = 280
-	f:SetSize(boxW, 114)
-	f:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
-	f:SetFrameStrata("DIALOG")
-	f:SetClampedToScreen(true)
-	f:EnableMouse(true)
-	f.card = T.Card(f, boxW, 114, { colour = { 0.09, 0.08, 0.17, 0.98 }, radius = 14, border = "accent", solid = true })
-	f.card:SetAllPoints(f)
-	f.title = T.Text(f.card, "body", "white", "LEFT", "bold")
-	f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -12)
-	f.title:SetWidth(boxW - 44)
-	T.Lines(f.title, 1); f.title:SetText(W.L["Get Wuber Helper"])
-	f.x = makeCloseBtn(f.card, function() f:Hide() end)
-	f.x:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
-	T.Tip(f.x, W.L["Close"])
-	f.hint = T.Text(f.card, "caption", "muted", "LEFT", "regular")
-	f.hint:SetPoint("TOPLEFT", f.title, "BOTTOMLEFT", 0, -4)
-	f.hint:SetWidth(boxW - 28)
-	T.Lines(f.hint, 2); f.hint:SetText(W.L["Press Ctrl+C to copy, then paste in your browser."])
-	local box = T.Field(f.card, 252, 28, { max = 64, size = "body", get = function() return HELPER_URL end })
-	box:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 14)
-	box:SetText(HELPER_URL)
-	local eb = box.edit
-	T.Tip(eb, W.L["Get Wuber Helper"], W.L["Press Ctrl+C to copy, then paste in your browser."])
-	eb:SetAutoFocus(false)
-	local function selectUrl(self)
-		if (S(self:GetText()) or "") ~= HELPER_URL then self:SetText(HELPER_URL) end
-		pcall(self.HighlightText, self)
+-- a web address to copy: always the whole address, and all of it selected
+local function address(c, tipTitle, onEscape)
+	local f
+	local function whole()
+		f:SetText(c.wuberShown.address)
+		pcall(f.edit.HighlightText, f.edit)
 	end
-	pcall(eb.HookScript, eb, "OnEditFocusGained", function(self) pcall(selectUrl, self) end)
-	pcall(eb.HookScript, eb, "OnMouseUp", function(self) pcall(selectUrl, self) end)
-	pcall(eb.HookScript, eb, "OnTextChanged", function(self, userInput)
-		if userInput then pcall(selectUrl, self) end
-	end)
-	safeScript(eb, "OnEscapePressed", function(self)
-		pcall(self.ClearFocus, self)
-		f:Hide()
-	end)
-	f.box = box
-	f.edit = eb
-	local special = rawget(_G, "UISpecialFrames")
-	if type(special) == "table" and not (type(W.GamepadUI) == "function" and W.GamepadUI()) then
-		local there
-		for _, n in ipairs(special) do if n == "WuberHelperCopyBox" then there = true end end
-		if not there then table.insert(special, "WuberHelperCopyBox") end
+	f = T.Field(c.column.body, CARD_W, 34, { max = 64, size = "body", get = function() return c.wuberShown and c.wuberShown.address end,
+		onChange = whole, onEscape = onEscape })
+	pcall(f.edit.HookScript, f.edit, "OnMouseUp", whole)
+	T.Tip(f.edit, tipTitle or W.L["Press Ctrl+C to copy, then paste in your browser."], tipTitle and W.L["Press Ctrl+C to copy, then paste in your browser."])
+	c.box, c.edit = f, f.edit
+	function c.Select()
+		whole()
+		pcall(f.edit.SetFocus, f.edit)
+		whole()
 	end
-	f:Hide()
 	return f
 end
 
-function UI.HelperCopyBox() return copyBox end
-
-function UI.HideHelperCopy()
-	if copyBox and copyBox:IsShown() then copyBox:Hide() end
+-- (the picture of a Helper card: the signal bars, which its list fills, on a soft disc)
+local function signal(parent)
+	local p = CreateFrame("Frame", nil, parent)
+	p:SetSize(PIC, PIC)
+	p.disc = T.Circle(p, PIC, "accent", "BACKGROUND")
+	p.disc:SetAllPoints(p)
+	T.OnTheme(p.disc, function(self) self:SetVertexColor(T.RGB("accent", 0.18)) end)
+	p.disc:SetVertexColor(T.RGB("accent", 0.18))
+	p.icon = T.Icon(p, "signal", 26, "accent", "ARTWORK")
+	p.icon:SetPoint("CENTER", p, "CENTER", 0, 0)
+	return p
 end
 
+-- Wuber's window, for the offer in the air: it stands beside it, never over it, or waits
+local function window()
+	local win = UI.IsShown and UI.IsShown() and KitMod.ui.win
+	return win and (KitMod.ui.phone or win) or nil
+end
+
+-- where that offer likes to be: in the middle, FLIGHT_TOP under the top, or the nearest place clear of the game's bars, the
+-- window, the big button and its console. nil: UI.Float looks for one beside the window.
+local function inAir(c)
+	local sw, sh = N(call(UIParent.GetWidth, UIParent)) or 0, N(call(UIParent.GetHeight, UIParent)) or 0
+	local l, b = (sw - c.wide) / 2, math.max(0, sh - FLIGHT_TOP - c.tall)
+	if sw <= 0 or sh <= 0 or type(UI.ClearOfHud) ~= "function" then return l, b end
+	local avoid = {}
+	local function clear(r) if r then avoid[#avoid + 1] = { r.l - 12, r.r + 12, r.b - 12, r.t + 12 } end end
+	clear(KitMod.rectOf(window()))
+	for _, o in ipairs(KitMod.bigPieces()) do clear(o.rect) end
+	l, b = UI.ClearOfHud(l, b, c.wide, c.tall, avoid)
+	for _, x in ipairs(avoid) do
+		if l < x[2] - 1 and l + c.wide > x[1] + 1 and b < x[4] - 1 and b + c.tall > x[3] + 1 then return nil end
+	end
+	return l, b
+end
+
+local cards, make = {}, {}
+local flightGone -- under [end]: the offer in the air has gone, however that came
+
+function make.flight()
+	local c = UI.Float("WuberInFlight", { what = "inflight", near = window, at = inAir, layer = "HIGH", width = CARD_W, mod = Mod,
+		never = { label = W.L["Don't show"], act = "flightOff", tip = W.L["No more offers while you fly."] },
+		onClose = function() flightGone() end,
+		drag = function(l, t)
+			UI.Act(Mod, "moved", { math.floor(l + 0.5), math.floor(t - cards.flight.tall + 0.5) })
+		end })
+	head(c, { offer = true, pic = function(parent) return W.FX.Portal(parent, PIC, { ring = true }) end })
+	buttons(c, "book")
+	T.Tip(c, W.L["Drag to move"], function() return c.wuberShown.tip end, "ANCHOR_BOTTOM") -- (below: Daylight UI's bar is above)
+	return c
+end
+
+function make.copy()
+	local c = UI.Float("WuberHelperCopyBox", { near = "window", layer = "DIALOG", width = WIDE_W })
+	head(c, { pic = signal })
+	c.column:Add(address(c, W.L["Get Wuber Helper"], function() c:Hide() end))
+	return c
+end
+
+function make.nudge()
+	local c = UI.Float("WuberHelperNudgeCard", { what = "helperNudge", near = "top", layer = "DIALOG", width = WIDE_W, mod = Mod,
+		closeTip = W.L["Hide this card. It can come back after 3 days."], -- (HELPER_COOLDOWN runs from the show)
+		never = { label = W.L["Don't show again"], act = "nudgeOff", tip = W.L["Hide this card. You won't see it again."] } })
+	head(c, { pic = signal })
+	buttons(c, "primary", "notNow")
+	return c
+end
+
+function make.helper()
+	local c = UI.Float("WuberGetHelperCard", { what = "getHelper", near = "top", layer = "DIALOG", width = WIDE_W, mod = Mod,
+		closeTip = W.L["Hide this card. It can come back the next time you log in."],
+		never = { label = W.L["Don't show again"], act = "helperOff", tip = W.L["Hide this card. You won't see it again."] } })
+	head(c, { pic = signal })
+	buttons(c, "primary", "notNow")
+	return c
+end
+
+function make.mage()
+	local c = UI.Float("WuberMageTipCard", { what = "mageTip", near = "top", width = WIDE_W,
+		onClose = function() pcall(cards.mage.edit.ClearFocus, cards.mage.edit) end })
+	-- "Wuber Eats" with the gnome courier's head, beside the x, and the painted Mage (neither when Eats is not loaded)
+	c.brandRow = eatsPart("Brand", c.card, 18)
+	if c.brandRow then c.brandRow:SetPoint("TOPLEFT", c, "TOPLEFT", T.Look("pad.card"), -T.Look("pad.card")) end
+	head(c, { under = true, pic = function(parent) return eatsPart("Picture", parent, PIC, "magetip") end })
+	c.guide = c.column:Add(T.Text(c.column.body, "sub", "white", "LEFT", "medium"), { gap = "gap.big" })
+	c.column:Add(address(c))
+	buttons(c, "setUp", "how")
+	return c
+end
+
+function make.realm()
+	local c = UI.Float("WuberRealmAskCard", { what = "realmAsk", near = "window", width = WIDE_W })
+	head(c, {})
+	c.region = T.Segmented(c.column.body, { { value = "EU", label = W.L["EU"] }, { value = "US", label = W.L["US"] } }, "EU",
+		function(v) UI.Act(Mod, "region", v) end, WIDE_W, 34)
+	c.column:Add(c.region, { gap = "gap.big" })
+	c.types = {}
+	local cells = {}
+	for i, t in ipairs(REALM_TYPES) do
+		cells[i] = T.Pill(c.column.body, "", "dark", 80, 34)
+		c.types[t.id] = cells[i]
+	end
+	c.quiet = T.Pill(c.column.body, "", "ghost", 80, 34)
+	c.notNow = c.quiet
+	cells[#cells + 1] = c.quiet
+	c.column:Add(c.column:Grid(cells, { cols = 3 }))
+	return c
+end
+
+local out = {}
+local function paint(which)
+	local c = cards[which]
+	out[which] = Mod.Data(Mod.Kept[which], out[which])
+	local d = out[which]
+	if T.Changed(c, d, WORDS) then
+		c.text:SetText(d.title)
+		c.line:SetText(d.line or "")
+		if c.who then
+			c.sub:SetText(d.who)
+			-- (as narrow as its longest word and no narrower: in Chinese and Korean a line may break anywhere, also in the driver's name)
+			local least = 0
+			for word in d.who:gmatch("%S+") do least = math.max(least, T.FitWidth(c.sub, word)) end
+			c.who.flowNeed, c.who.flowMin = T.FitWidth(c.sub, d.who), least
+			c.fare:SetText(d.fare)
+		end
+		if c.guide then c.guide:SetText(d.guide or "") end
+		if c.box then
+			local new = d.address and not c.box:IsShown()
+			c.box:SetShown(d.address ~= nil)
+			if new then c.wantsKeys = true end
+		end
+		if c.region then c.region:SetValue(d.region) end
+	end
+	if c.main then c.main:Offer(d.main, Mod) end
+	if c.quiet then c.quiet:Offer(d.quiet, Mod) end
+	if c.pair then c.column:Row(c.pair, { fill = d.main and c.main or c.quiet }) end -- (one alone is as wide as the card)
+	for _, o in ipairs(c.types and d.types or {}) do c.types[o.arg]:Offer(o, Mod) end
+	c.column:Layout()
+	return c
+end
+
+-- a card comes on the screen, or is drawn again where it is. The portal opens with it.
+local function bring(which)
+	cards[which] = cards[which] or make[which]()
+	local c = paint(which)
+	local new = not c.open
+	if new and which == "flight" then
+		local spot = Mod.Kept.flight.spot
+		local sw, sh = N(call(UIParent.GetWidth, UIParent)) or 0, N(call(UIParent.GetHeight, UIParent)) or 0
+		local l, b = spot and N(spot[1]), spot and N(spot[2])
+		c.put = l and b and l >= 0 and b >= 0 and l + c.wide <= sw and b + c.tall <= sh and { l, b + c.tall } or nil
+	end
+	local portal = which == "flight" and c.pic or nil
+	if new and portal then portal:Set({ open = 0 }) end
+	if not c:Open(true) then return false end
+	if new and portal then portal:Set({ open = 1 }) end
+	return true
+end
+
+function away(which, atOnce)
+	local c = cards[which]
+	if not c then return end
+	if atOnce then c:Hide() else c:Close() end
+end
+
+function redraw(which)
+	local c = cards[which]
+	if not (c and c.open) then return end
+	paint(which)
+	if c.wantsKeys then c.Select() end
+	c.wantsKeys = nil
+end
+
+-- [end]
+
+---------------------------------------------------------------------------
+-- The Wuber Helper: the web address to copy, and the card after login
+---------------------------------------------------------------------------
+
+local HELPER_DELAY = 60
+local HELPER_COOLDOWN = 3 * 86400
+
+local helperShownSession, helperLoginAt, helperWinHooked, helperCopyWinHooked
+
+local function isUp(which) return cards[which] ~= nil and cards[which].open == true end
+
+function UI.HelperCopyBox() return cards.copy end
+function UI.HideHelperCopy() away("copy", true) end
+
 function UI.ShowHelperCopy()
-	copyBox = copyBox or buildCopyBox()
+	local new = not cards.copy
+	bring("copy")
+	-- Escape closes it also when the address is not being typed in (with the gamepad UI that list would close it at once)
+	local special = rawget(_G, "UISpecialFrames")
+	if new and type(special) == "table" and not (type(W.GamepadUI) == "function" and W.GamepadUI()) then
+		table.insert(special, "WuberHelperCopyBox")
+	end
 	if not helperCopyWinHooked and UI.state and UI.state.win and type(UI.state.win.HookScript) == "function" then
 		helperCopyWinHooked = true
 		pcall(UI.state.win.HookScript, UI.state.win, "OnHide", function() UI.HideHelperCopy() end)
 	end
-	copyBox.edit:SetText(HELPER_URL)
-	copyBox:Show()
-	pcall(copyBox.edit.SetFocus, copyBox.edit)
-	pcall(copyBox.edit.HighlightText, copyBox.edit)
-	return copyBox
+	cards.copy.Select()
+	return cards.copy
 end
 
 local function helperStatusNow()
 	return type(W.HelperStatus) == "function" and W.HelperStatus() or "mac"
 end
 
-function BirdMod.HelperCard() return helperCard end
-
-function BirdMod.HideHelperNudge()
-	if helperCard and helperCard:IsShown() then
-		A.FadeOut(helperCard, 0.2)
-	end
-end
-
-local function layoutHelperCard(c, showPrimary)
-	local pad = 14
-	local pw1, pw2 = 0, 0
-	if showPrimary then
-		c.primary:Show()
-		T.GrowPill(c.primary)
-		pw1 = N(call(c.primary.GetWidth, c.primary)) or 76
-	else
-		c.primary:Hide()
-	end
-	T.GrowPill(c.notNow)
-	pw2 = N(call(c.notNow.GetWidth, c.notNow)) or 76
-	local fs = c.never.label
-	local lw = N(call(fs.GetStringWidth, fs)) or 98
-	if fs.wuberBox then
-		lw = math.max(lw, N(call(T.FitWidth, fs, fs.wuberText or "")) or 0)
-	end
-	lw = math.max(98, math.ceil(lw) + 4)
-	c.never:SetSize(lw, 18)
-	c.never.label:SetWidth(lw)
-	local pillsW = showPrimary and (pw1 + 8 + pw2) or pw2
-	local w = math.max(300, pad + pillsW + 14 + lw + pad)
-	local stacked = false
-	if w > 340 then
-		stacked = true
-		w = math.max(300, pad + pillsW + pad, pad + lw + pad)
-	end
-	c.title:SetWidth(w - 44)
-	c.body:SetWidth(w - pad * 2)
-	local th = N(call(c.body.GetStringHeight, c.body)) or 26
-	if th < 26 then th = 26 end
-	local h = math.max(122, math.ceil(th) + 84 + (stacked and 22 or 0))
-	c:SetSize(w, h)
-	c.card:SetSize(w, h)
-	if showPrimary then
-		c.primary:ClearAllPoints()
-		c.primary:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", pad, stacked and 32 or 12)
-		c.notNow:ClearAllPoints()
-		c.notNow:SetPoint("LEFT", c.primary, "RIGHT", 8, 0)
-	else
-		c.notNow:ClearAllPoints()
-		c.notNow:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", pad, stacked and 32 or 12)
-	end
-	c.never:ClearAllPoints()
-	c.never:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -12, stacked and 8 or 15)
-end
-
-local function buildHelperCard()
-	local toast = CreateFrame("Frame", "WuberHelperNudgeCard", UIParent)
-	toast:SetSize(300, 126)
-	toast:SetPoint("TOP", UIParent, "TOP", 0, -18)
-	toast:SetFrameStrata("DIALOG")
-	toast:SetClampedToScreen(true)
-	toast:EnableMouse(true)
-	toast.card = T.Card(toast, 290, 126, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent", solid = true })
-	toast.card:SetAllPoints(toast)
-	toast.title = T.Text(toast.card, "body", "white", "LEFT", "bold")
-	toast.title:SetPoint("TOPLEFT", toast, "TOPLEFT", 14, -12)
-	toast.title:SetText(W.L["Find drivers faster"])
-	toast.x = makeCloseBtn(toast.card, function() BirdMod.HideHelperNudge() end)
-	toast.x:SetPoint("TOPRIGHT", toast, "TOPRIGHT", -5, -5)
-	T.Tip(toast.x, W.L["Close"], W.L["Hide this card. It can come back after 3 days."]) -- (HELPER_COOLDOWN runs from the show)
-	toast.body = T.Text(toast.card, "caption", "muted", "LEFT", "regular")
-	toast.body:SetPoint("TOPLEFT", toast.title, "BOTTOMLEFT", 0, -6)
-	toast.body:SetWidth(262)
-	T.Lines(toast.body, 4)
-	toast.primary = T.Pill(toast.card, W.L["Get it"], "primary", 104, 24) -- (its tip follows its words: ShowHelperNudge)
-	toast.primary:SetPoint("BOTTOMLEFT", toast, "BOTTOMLEFT", 14, 12)
-	toast.notNow = T.Pill(toast.card, W.L["Not now"], "dark", 76, 24)
-	toast.notNow:SetPoint("LEFT", toast.primary, "RIGHT", 8, 0)
-	safeScript(toast.notNow, "OnClick", function() BirdMod.HideHelperNudge() end)
-	T.Tip(toast.notNow, W.L["Not now"], W.L["Hide this card. It can come back after 3 days."])
-	toast.never = makeNeverLink(toast.card, W.L["Don't show again"], function()
-		if W.db then W.db.helperNudgeOff = true end
-		BirdMod.HideHelperNudge()
-	end)
-	toast.never:SetPoint("BOTTOMRIGHT", toast, "BOTTOMRIGHT", -12, 15)
-	T.Tip(toast.never, W.L["Don't show again"], W.L["Hide this card. You won't see it again."])
-	toast:Hide()
-	return toast
-end
+function BirdMod.HelperCard() return cards.nudge end
+function BirdMod.HideHelperNudge() away("nudge") end
 
 function BirdMod.ShowHelperNudge()
 	if helperShownSession then return false end
@@ -471,52 +572,28 @@ function BirdMod.ShowHelperNudge()
 	if InCombatLockdown() or inRaidOrInstance() or rideActive(KitMod.rideView()) then return false end
 	if UI.IsShown and UI.IsShown() then return false end
 	if not UI.MayOpen("helperNudge") then return false end
-	helperCard = helperCard or buildHelperCard()
-	local toast = helperCard
-	toast.title:SetText(W.L["Find drivers faster"])
-	if hs == "none" then
-		toast.body:SetText(W.L["The Wuber Helper finds open drivers on every layer in seconds."])
-		toast.primary:SetLabel(W.L["Get it"])
-		T.Tip(toast.primary, W.L["Get Wuber Helper"], W.L["Shows the web address so you can copy it."])
-		safeScript(toast.primary, "OnClick", function()
-			BirdMod.HideHelperNudge()
-			UI.ShowHelperCopy()
-		end)
-	else
-		toast.body:SetText(W.L["Your Wuber Helper isn't updating. Is it running?"])
-		toast.primary:SetLabel(W.L["How to fix"])
-		T.Tip(toast.primary, W.L["How to fix"], W.L["Shows how to get it running again."])
-		safeScript(toast.primary, "OnClick", function()
-			toast.body:SetText(W.L["Make sure it is running (look for its icon by your clock), then type /reload."])
-			layoutHelperCard(toast, false)
-		end)
-	end
-	layoutHelperCard(toast, true)
+	Mod.Kept.nudge.status, Mod.Kept.nudge.fix = hs, nil
+	bring("nudge")
 	helperShownSession = true
 	W.db.helperNudgeAt = nowUnix
 	if not helperWinHooked and UI.state and UI.state.win and type(UI.state.win.HookScript) == "function" then
 		helperWinHooked = true
 		pcall(UI.state.win.HookScript, UI.state.win, "OnShow", function()
-			if helperCard and helperCard:IsShown() then helperCard:Hide() end
+			away("nudge", true)
 		end)
 	end
-	A.FadeIn(toast, 0.2)
 	return true
 end
 
 W.Listen("MAYOPEN_CLOSED", function()
-	if helperCard and helperCard:IsShown() then
-		helperCard:Hide()
-	end
+	away("nudge", true)
 	UI.HideHelperCopy()
 	if BirdMod.HideNextStop then BirdMod.HideNextStop(true) end
 	if BirdMod.HideGetHelper then BirdMod.HideGetHelper(true) end
 end)
 
 W.Listen("PAGE", function()
-	if helperCard and helperCard:IsShown() and UI.IsShown and UI.IsShown() then
-		helperCard:Hide()
-	end
+	if UI.IsShown and UI.IsShown() then away("nudge", true) end
 	UI.HideHelperCopy()
 	if BirdMod.HideNextStop and UI.IsShown and UI.IsShown() then
 		local nc = BirdMod.NextStopCard and BirdMod.NextStopCard()
@@ -554,6 +631,7 @@ W.OnLogin(function()
 	end)
 end)
 
+
 ---------------------------------------------------------------------------
 -- The Mage tip (2.7.7): a gentle card for a Mage who can conjure water or food (knows a Conjure spell), has not signed up as
 -- a courier and has Wuber Eats on: "You're a Mage. Riders need your food and water." with Set it up (the Wuber window on the
@@ -562,12 +640,11 @@ end)
 -- is going on: no fight, instance or raid, no ride, booking, waiting summon, flight or Eats order, the Wuber window shut and no
 -- other Wuber card up (UI.MayOpen "mageTip": last in line, and the quiet rules). Again only MAGE_TIP_AGAIN after it last
 -- showed, MAGE_TIP_MAX times in all: each showing counts (the x is one time). A fight, the window, another card or a
--- cinematic takes it away. Placed as the Next stop card (placeTop: clear of the big round button, above a toast).
+-- cinematic takes it away. It stands where the Next stop card does (UI.Float: clear of the big round button, above a toast).
 -- Saved (this character, W.Char().mageTip): n (times shown), at (time() it last showed), done (Set it up).
 -- Setting: "Mage tip" under Wuber Eats (W.db.mageTip, default on). Nothing is sent: no whisper, chat line or sound.
 ---------------------------------------------------------------------------
 do
-	local MAGE_URL = "wuber.io/mage"
 	local MAGE_TIP_DELAY = 120 -- about two minutes after entering the world
 	local MAGE_TIP_AGAIN = 7 * 86400
 	local MAGE_TIP_MAX = 3
@@ -576,14 +653,9 @@ do
 	-- a "no" that lasts the session: no more looks
 	local FOR_GOOD = { ["not a Mage"] = true, ["set up"] = true, ["shown enough"] = true, ["shown this week"] = true, ["this session"] = true }
 
-	local mt = { card = nil, shownSession = false, loginAt = nil, hooked = false }
+	local mt = { shownSession = false, loginAt = nil, hooked = false }
 
 	local function up(f) return type(f) == "table" and type(f.IsShown) == "function" and W.Plain(call(f.IsShown, f)) == true end
-
-	local function charData()
-		local okC, c = pcall(W.Char)
-		return okC and type(c) == "table" and c or nil
-	end
 
 	-- the other Wuber cards that appear by themselves: UI.SELF_CARDS is the one list (Eats offer, Tip card and the rest too)
 	local function otherCardUp()
@@ -591,8 +663,6 @@ do
 		if up(BirdMod.Card()) then return "bird" end -- the flight map and dock card
 		return nil
 	end
-
-	-- (shared summonWaiting helper lives above)
 
 	-- the Mage delivers already, or an order is on the go (bought or offered)
 	local function eatsBusy(Eats)
@@ -634,206 +704,35 @@ do
 		return nil
 	end
 
-	-- sizes the card from its real contents (the words wrap, the pills grow); returns width, height
-	-- (2.8.0) one point, the old ones cleared first
-	local function anchor(f, ...)
-		f:ClearAllPoints()
-		f:SetPoint(...)
-	end
-
-	local function layoutMageTip(c)
-		local pad, gap = 14, 8
-		local w = 300
-		T.GrowPill(c.setUp)
-		local pw1 = N(call(c.setUp.GetWidth, c.setUp)) or 96
-		local pw2 = 0
-		if c.how:IsShown() then
-			T.GrowPill(c.how)
-			pw2 = N(call(c.how.GetWidth, c.how)) or 96
-		end
-		local rowW = pw1 + (pw2 > 0 and (gap + pw2) or 0)
-		local stacked = false
-		if pad + rowW + pad > w then
-			if pad + rowW + pad <= 360 then w = pad + rowW + pad else stacked = true end
-		end
-		w = math.max(w, pad + pw1 + pad, pad + pw2 + pad)
-		c:SetWidth(w)
-		c.card:SetWidth(w)
-		-- every line wraps (T.Para, as the Eats card) and the card grows to hold it
-		local function para(fs, width, text)
-			fs:SetWidth(width)
-			fs.paraW = width
-			return N(fs:SetPara(text)) or 14
-		end
-		local y = 12
-		-- (2.8.0) the Wuber Eats row with the gnome's head at the top (the maintainer: "make sure it's got the Wuber Eats branding on it")
-		if c.brandRow then
-			anchor(c.brandRow, "TOPLEFT", c, "TOPLEFT", pad, -y)
-			c.brandRow:Show()
-			y = y + 18 + 8
-		end
-		-- (2.8.0) the picture at the left (56 px), title and line beside it; the copy box and buttons stay full width
-		local x, picTop = pad, y
-		if c.pic then
-			anchor(c.pic, "TOPLEFT", c, "TOPLEFT", pad, -y)
-			c.pic:Show()
-			x = pad + 56 + 10
-		end
-		local th = para(c.title, w - x - 34, c.words.title) -- (room for the x)
-		anchor(c.title, "TOPLEFT", c, "TOPLEFT", x, -y)
-		y = y + th + 4
-		local lh = para(c.line, w - x - pad, c.words.line)
-		anchor(c.line, "TOPLEFT", c, "TOPLEFT", x, -y)
-		y = y + lh + 10
-		if c.pic then y = math.max(y, picTop + 56 + 10) end
-		if c.howOpen then
-			local gh = para(c.guide, w - pad * 2, c.words.guide)
-			c.guide:Show()
-			anchor(c.guide, "TOPLEFT", c, "TOPLEFT", pad, -y)
-			y = y + gh + 6
-			c.box:SetWidth(w - pad * 2)
-			anchor(c.box, "TOPLEFT", c, "TOPLEFT", pad, -y)
-			c.box:Show()
-			y = y + 28 + 10
-		else
-			c.guide:Hide()
-			c.box:Hide()
-		end
-		anchor(c.setUp, "TOPLEFT", c, "TOPLEFT", pad, -y)
-		if c.how:IsShown() then
-			c.how:ClearAllPoints()
-			if stacked then
-				y = y + 24 + 6
-				c.how:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
-			else
-				c.how:SetPoint("LEFT", c.setUp, "RIGHT", gap, 0)
-			end
-		end
-		y = y + 24 + 12
-		c:SetSize(w, y)
-		c.card:SetSize(w, y)
-		return w, y
-	end
-
-	local function buildMageTip()
-		local f = CreateFrame("Frame", "WuberMageTipCard", UIParent)
-		f:SetSize(300, 120)
-		f:SetPoint("TOP", UIParent, "TOP", 0, DOCK_TOP_Y)
-		f:SetFrameStrata("HIGH")
-		f:SetClampedToScreen(true)
-		f:EnableMouse(true)
-		f.card = T.Card(f, 300, 120, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent", solid = true })
-		f.card:SetAllPoints(f)
-		-- (2.8.0) "Wuber Eats" with the gnome courier's head (UI.Eats.Card's Eats.Brand; none when Eats is not loaded)
-		local Eats = W.Eats
-		if type(Eats) == "table" and type(Eats.Brand) == "function" then
-			local ok, row = pcall(Eats.Brand, f.card, 18)
-			if ok and type(row) == "table" then f.brandRow = row end
-		end
-		-- (2.8.0) the painted Mage picture at the left of the title and line (none when Eats is not loaded)
-		if type(Eats) == "table" and type(Eats.Picture) == "function" then
-			local ok, pic = pcall(Eats.Picture, f.card, 56, "magetip")
-			if ok and type(pic) == "table" then f.pic = pic end
-		end
-		f.title = T.Para(f.card, "body", "white", 252, "bold") -- drawn by a T.Para line (wraps; the card grows)
-		f.line = T.Para(f.card, "sub", "muted", 272) -- drawn by a T.Para line (wraps; the card grows)
-		f.guide = T.Para(f.card, "sub", "white", 272, "medium") -- drawn by a T.Para line (wraps; the card grows)
-		f.x = makeCloseBtn(f.card, function() BirdMod.HideMageTip() end)
-		f.x:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -5)
-		T.Tip(f.x, W.L["Close"])
-		f.setUp = T.Pill(f.card, W.L["Set it up"], "primary", 96, 24)
-		safeScript(f.setUp, "OnClick", function() BirdMod.MageTipSetUp() end)
-		f.how = T.Pill(f.card, W.L["How it works"], "dark", 96, 24)
-		safeScript(f.how, "OnClick", function() BirdMod.MageTipHow() end)
-		-- the address to copy, as the Helper's copy box: always the whole address, selected for Ctrl+C
-		local box = T.Field(f.card, 272, 28, { max = 64, size = "body", get = function() return MAGE_URL end })
-		local eb = box.edit
-		eb:SetAutoFocus(false)
-		local function selectUrl(self)
-			if (S(self:GetText()) or "") ~= MAGE_URL then self:SetText(MAGE_URL) end
-			pcall(self.HighlightText, self)
-		end
-		pcall(eb.HookScript, eb, "OnEditFocusGained", function(self) pcall(selectUrl, self) end)
-		pcall(eb.HookScript, eb, "OnMouseUp", function(self) pcall(selectUrl, self) end)
-		pcall(eb.HookScript, eb, "OnTextChanged", function(self, userInput)
-			if userInput then pcall(selectUrl, self) end
-		end)
-		safeScript(eb, "OnEscapePressed", function(self) pcall(self.ClearFocus, self) end)
-		T.Tip(box, W.L["Press Ctrl+C to copy, then paste in your browser."])
-		f.box, f.edit = box, eb
-		box:Hide()
-		f:Hide()
-		return f
-	end
-
-	function BirdMod.MageTipCard() return mt.card end
+	function BirdMod.MageTipCard() return cards.mage end
 
 	function BirdMod.HideMageTip(immediate)
-		local c = mt.card
-		if not c then return end
-		c.token = nil
-		pcall(c.edit.ClearFocus, c.edit)
-		if c:IsShown() then
-			if immediate then c:Hide() else A.FadeOut(c, 0.2) end
-		end
+		mt.token = nil
+		away("mage", immediate)
 	end
 
-	-- Set it up: the tip has done its job on this character; the Wuber window opens on the Mage console
-	function BirdMod.MageTipSetUp()
-		local c = charData()
-		if c then
-			local t = type(c.mageTip) == "table" and c.mageTip or {}
-			t.done = true
-			c.mageTip = t
-		end
-		BirdMod.HideMageTip(true)
-		if UI.Toggle and not (UI.IsShown and UI.IsShown()) then UI.Toggle(true) end
-		local Eats = W.Eats
-		if type(Eats) == "table" then call(Eats.OpenMage) end
-	end
-
-	-- How it works: the guide line and its address to copy; the card stays
-	function BirdMod.MageTipHow()
-		local c = mt.card
-		if not (c and c:IsShown()) then return end
-		c.howOpen = true
-		c.how:Hide()
-		c.edit:SetText(MAGE_URL)
-		placeTop(c, layoutMageTip(c))
-		pcall(c.edit.SetFocus, c.edit)
-		pcall(c.edit.HighlightText, c.edit)
-	end
+	function BirdMod.MageTipSetUp() UI.Act(Mod, "setUp") end
+	function BirdMod.MageTipHow() if isUp("mage") then UI.Act(Mod, "how") end end
 
 	function BirdMod.TryMageTip(force)
 		if BirdMod.MageTipWhy(force) then return false end
-		local c = mt.card or buildMageTip()
-		mt.card = c
-		c.words = { title = W.L["You're a Mage. Riders need your food and water."], -- drawn by a T.Para line (wraps; the card grows)
-			line = W.L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."], -- drawn by a T.Para line (wraps; the card grows)
-			guide = W.L["Watch the 3-minute guide: wuber.io/mage"] } -- drawn by a T.Para line (wraps; the card grows)
-		c.howOpen = false
-		c.how:Show()
-		c.edit:SetText(MAGE_URL)
-		placeTop(c, layoutMageTip(c))
+		Mod.Kept.mage.how = nil
+		bring("mage")
 		mt.shownSession = true
 		local data = charData()
 		local t = type(data.mageTip) == "table" and data.mageTip or {}
 		t.n = (N(t.n) or 0) + 1
 		t.at = time()
 		data.mageTip = t
-		A.FadeIn(c, 0.2)
 		local token = {}
-		c.token = token
-		-- once a second: the window, another card or a fight takes it away; the big button dragged onto it moves it; a toast
-		-- over it puts it on top
+		mt.token = token
+		-- once a second: the window, another card or a fight takes it away
 		local function watch()
-			if c.token ~= token or not c:IsShown() then return end
+			if mt.token ~= token or not isUp("mage") then return end
 			if (UI.IsShown and UI.IsShown()) or otherCardUp() or W.InCombat() or inRaidOrInstance() then
 				BirdMod.HideMageTip(true)
 				return
 			end
-			if coveredByBig(c) then placeTop(c, layoutMageTip(c)) end
-			liftOverToasts(c)
 			W.After(CHECK, watch)
 		end
 		W.After(CHECK, watch)
@@ -871,6 +770,7 @@ do
 	end)
 end
 
+
 ---------------------------------------------------------------------------
 -- (2.8.2) "Which server type are you on?": the one-tap question
 -- The game names no realm on WoW Forever, and Wuber knows a server's realm type from the player's pick, its memory, the
@@ -885,9 +785,7 @@ end
 ---------------------------------------------------------------------------
 do
 	local REALM_ASK_DELAY = 60
-	local REALM_TYPES = { { id = "PvE", label = "PvE" }, { id = "PvP", label = "PvP" }, { id = "RP", label = "RP" },
-		{ id = "RPPvP", label = "RP-PvP" }, { id = "HC", label = "Hardcore" } }
-	local ra = { card = nil, shownSession = false, loginAt = nil, wanted = false, hooked = false, region = "EU" }
+	local ra = { shownSession = false, loginAt = nil, wanted = false, hooked = false }
 
 	local function rulesetNow()
 		return type(W.Ruleset) == "function" and call(W.Ruleset) or nil
@@ -949,131 +847,16 @@ do
 		return nil
 	end
 
-	-- one point, the old ones cleared first
-	local function pin(f, ...)
-		f:ClearAllPoints()
-		f:SetPoint(...)
-	end
-
-	local function layoutRealmAsk(c)
-		local pad, gap, w = 14, 6, 312
-		local y = 12
-		local th = N(c.title:SetPara(c.words.title)) or 16
-		pin(c.title, "TOPLEFT", c, "TOPLEFT", pad, -y)
-		y = y + th + 4
-		local lh = N(c.line:SetPara(c.words.line)) or 14
-		pin(c.line, "TOPLEFT", c, "TOPLEFT", pad, -y)
-		y = y + lh + 10
-		pin(c.region, "TOPLEFT", c, "TOPLEFT", pad, -y)
-		y = y + 28 + 8
-		local cols, btnH = 3, 26
-		local btnW = math.floor((w - pad * 2 - gap * (cols - 1)) / cols)
-		for i, t in ipairs(REALM_TYPES) do
-			local b = c.types[t.id]
-			local col, row = (i - 1) % cols, math.floor((i - 1) / cols)
-			b:SetWidth(btnW)
-			pin(b, "TOPLEFT", c, "TOPLEFT", pad + col * (btnW + gap), -(y + row * (btnH + gap)))
-		end
-		-- (Not now in the free sixth place of the grid)
-		c.notNow:SetWidth(btnW)
-		pin(c.notNow, "TOPLEFT", c, "TOPLEFT", pad + 2 * (btnW + gap), -(y + btnH + gap))
-		y = y + 2 * btnH + gap + 12
-		c:SetSize(w, y)
-		c.card:SetSize(w, y)
-		return w, y
-	end
-
-	-- beside the window (its left side, else its right), never over it: the question is about the list in it; a side under
-	-- the big round button or its console (coveredByBig) is skipped; with no free side, at the top middle as the other cards
-	-- (UI.PlaceCardTop: clear of the big button, drawn above the window)
-	local function placeRealmAsk(c, cw, ch)
-		local win = UI.state and UI.state.win
-		if win and UI.IsShown and UI.IsShown() then
-			local l, r = N(call(win.GetLeft, win)), N(call(win.GetRight, win))
-			local sw = N(call(UIParent.GetWidth, UIParent)) or 0
-			local sides = {}
-			if l and l - 12 - cw >= 0 then sides[#sides + 1] = { "TOPRIGHT", "TOPLEFT", -12 } end
-			if r and sw > 0 and r + 12 + cw <= sw then sides[#sides + 1] = { "TOPLEFT", "TOPRIGHT", 12 } end
-			for _, sd in ipairs(sides) do
-				pin(c, sd[1], win, sd[2], sd[3], 0)
-				if not coveredByBig(c) then
-					c:SetFrameStrata(S(call(win.GetFrameStrata, win)) or "HIGH")
-					c:SetFrameLevel((N(call(win.GetFrameLevel, win)) or 1) + 20)
-					return
-				end
-			end
-		end
-		UI.PlaceCardTop(c, cw, ch)
-	end
-
-	local function markGuess(c, typ)
-		for id, b in pairs(c.types) do
-			b.markColour = id == typ and "accent" or "raised"
-			if b.fill and b.fill.SetColor then b.fill:SetColor(b.markColour) end
-		end
-	end
-
-	function BirdMod.RealmAskCard() return ra.card end
-
-	function BirdMod.HideRealmAsk(immediate)
-		local c = ra.card
-		if not (c and c:IsShown()) then return end
-		c.token = nil
-		if immediate then c:Hide() else A.FadeOut(c, 0.2) end
-	end
-
-	-- One tap: this server's realm type (W.SetRuleset: remembered for the server, never asked again there)
-	function BirdMod.RealmAskPick(id)
-		local rs = (ra.region == "US" and "US" or "EU") .. "-" .. tostring(id)
-		local ok = type(W.SetRuleset) == "function" and call(W.SetRuleset, rs) == true
-		BirdMod.HideRealmAsk(true)
-		return ok
-	end
-
-	local function buildRealmAsk()
-		local f = CreateFrame("Frame", "WuberRealmAskCard", UIParent)
-		f:SetSize(312, 180)
-		f:SetPoint("TOP", UIParent, "TOP", 0, DOCK_TOP_Y)
-		f:SetFrameStrata("HIGH")
-		f:SetClampedToScreen(true)
-		f:EnableMouse(true)
-		f.card = T.Card(f, 312, 180, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent", solid = true })
-		f.card:SetAllPoints(f)
-		f.title = T.Para(f.card, "body", "white", 312 - 28 - 24, "bold") -- drawn by a T.Para line (wraps; the card grows)
-		f.line = T.Para(f.card, "sub", "muted", 312 - 28) -- drawn by a T.Para line (wraps; the card grows)
-		f.x = makeCloseBtn(f.card, function() BirdMod.HideRealmAsk() end)
-		f.x:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -5)
-		T.Tip(f.x, W.L["Close"])
-		f.region = T.Segmented(f.card, { { value = "EU", label = W.L["EU"] }, { value = "US", label = W.L["US"] } }, ra.region,
-			function(v) ra.region = v == "US" and "US" or "EU" end, 312 - 28, 28)
-		f.types = {}
-		for _, t in ipairs(REALM_TYPES) do
-			local b = T.Pill(f.card, W.L[t.label], "dark", 88, 26)
-			b.fill:SetColor("raised")
-			b:HookScript("OnLeave", function(self) self.fill:SetColor(self.markColour or "raised") end)
-			local id = t.id
-			safeScript(b, "OnClick", function() BirdMod.RealmAskPick(id) end)
-			f.types[id] = b
-		end
-		f.notNow = T.Pill(f.card, W.L["Not now"], "ghost", 88, 26)
-		safeScript(f.notNow, "OnClick", function() BirdMod.HideRealmAsk() end)
-		f:Hide()
-		return f
-	end
+	function BirdMod.RealmAskCard() return cards.realm end
+	function BirdMod.HideRealmAsk(immediate) away("realm", immediate) end
+	function BirdMod.RealmAskPick(id) return (UI.Act(Mod, "realm", id)) end
 
 	function BirdMod.TryRealmAsk(force)
 		if BirdMod.RealmAskWhy(force) then return false end
-		local c = ra.card or buildRealmAsk()
-		ra.card = c
-		local typ
-		ra.region, typ = guessRegion()
-		if c.region.SetValue then c.region:SetValue(ra.region, true) end
-		markGuess(c, typ)
-		c.words = { title = W.L["Which server type are you on?"], -- drawn by a T.Para line (wraps; the card grows)
-			line = W.L["The game doesn't say on this server. Tap it once and Wuber remembers it here."] } -- drawn by a T.Para line (wraps; the card grows)
-		placeRealmAsk(c, layoutRealmAsk(c))		ra.shownSession = true
+		Mod.Kept.realm.region, Mod.Kept.realm.guess = guessRegion()
+		bring("realm")
+		ra.shownSession = true
 		markAsked(true)
-		A.FadeIn(c, 0.2)
 		-- (no timer watches it: a type picked in Settings or learned from other players fires SETTINGS "ruleset", a fight or a
 		-- cinematic MAYOPEN_CLOSED, a loading screen PLAYER_ENTERING_WORLD: each takes it away)
 		return true
@@ -1108,8 +891,7 @@ do
 		end
 	end)
 	W.Listen("MAYOPEN_CLOSED", function()
-		local c = ra.card
-		if c and c:IsShown() then
+		if isUp("realm") then
 			BirdMod.HideRealmAsk(true)
 			ra.shownSession = false -- (put away unseen: asked again when the window next opens)
 			markAsked(false)
@@ -1119,8 +901,7 @@ do
 		if key == "ruleset" and rulesetNow() ~= nil then BirdMod.HideRealmAsk(true) end
 	end)
 	W.On("PLAYER_ENTERING_WORLD", function()
-		local c = ra.card
-		if c and c:IsShown() then
+		if isUp("realm") then
 			BirdMod.HideRealmAsk(true)
 			ra.shownSession = false -- (a loading screen, an instance perhaps: asked again when the window next opens)
 			markAsked(false)
@@ -1144,7 +925,7 @@ do
 	local GH_SUMMONS_NEED = 3
 	local GH_RIDES_NEED = 2
 	local GH_COOLDOWN = 3 * 86400
-	local gh = { card = nil, shownSession = false }
+	local gh = { shownSession = false }
 
 	local function namedShown(name)
 		local f = rawget(_G, name)
@@ -1218,136 +999,8 @@ do
 		return type(W.Advanced) == "function" and not W.Advanced() and riderRidesNow() <= 1
 	end
 
-	local function layoutGetHelperCard(c)
-		local pad = 14
-		T.GrowPill(c.notNow)
-		local pw = N(call(c.notNow.GetWidth, c.notNow)) or 76
-		local fs = c.never.label
-		local lw = N(call(fs.GetStringWidth, fs)) or 98
-		if fs.wuberBox then
-			lw = math.max(lw, N(call(T.FitWidth, fs, fs.wuberText or "")) or 0)
-		end
-		lw = math.max(98, math.ceil(lw) + 4)
-		local stacked = false
-		local w = math.max(300, pad + pw + 14 + lw + pad)
-		if w > 340 then
-			stacked = true
-			w = math.max(300, math.min(360, math.max(pad + pw + pad, pad + lw + pad)))
-		end
-		local maxLw = w - pad * 2
-		if lw > maxLw then lw = maxLw end
-		c.never:SetWidth(lw)
-		c.never.label:SetWidth(lw)
-		local neverH = N(call(c.never.label.GetStringHeight, c.never.label)) or 14
-		if neverH < 14 then neverH = 14 end
-		neverH = math.max(18, math.ceil(neverH))
-		c.never:SetHeight(neverH)
-
-		local y = 12
-		local tw = w - pad - 30
-		c.title:SetWidth(tw)
-		c.title.paraW = tw
-		local titleH = N(c.title:SetPara(W.L["Find drivers even when channels are busy"])) or 16
-		if titleH <= 0 then titleH = 16 end
-		c.title:ClearAllPoints()
-		c.title:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
-		y = y + math.ceil(titleH) + 6
-
-		local bw = w - pad * 2
-		c.body:SetWidth(bw)
-		c.body.paraW = bw
-		local bodyH = N(c.body:SetPara(W.L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."])) or 26
-		if bodyH <= 0 then bodyH = 26 end
-		c.body:ClearAllPoints()
-		c.body:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
-		y = y + math.ceil(bodyH) + 8
-
-		c.link:SetWidth(bw)
-		c.link.label:SetWidth(bw)
-		c.link.label.paraW = bw
-		local linkH = N(c.link.label:SetPara(W.L["Get it at wuber.io/helper"])) or 14
-		if linkH <= 0 then linkH = 14 end
-		local linkBtnH = math.max(18, math.ceil(linkH))
-		c.link:SetHeight(linkBtnH)
-		c.link:ClearAllPoints()
-		c.link:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
-		y = y + linkBtnH + 12
-
-		c.notNow:ClearAllPoints()
-		c.never:ClearAllPoints()
-		if stacked then
-			c.notNow:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
-			y = y + 24 + 8
-			c.never:SetPoint("TOPRIGHT", c, "TOPRIGHT", -pad, -y)
-			y = y + neverH + 10
-		else
-			c.notNow:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
-			local rowH = math.max(24, neverH)
-			c.never:SetPoint("TOPRIGHT", c, "TOPRIGHT", -pad, -(y + math.floor((rowH - neverH) / 2)))
-			y = y + rowH + 12
-		end
-		c:SetSize(w, y)
-		c.card:SetSize(w, y)
-		placeTop(c, w, y)
-		if strataRank(S(call(c.GetFrameStrata, c)) or "") < strataRank("DIALOG") then
-			c:SetFrameStrata("DIALOG")
-		end
-		liftOverToasts(c)
-	end
-
-	local function makeUrlLink(parent, onClick)
-		local b = CreateFrame("Button", nil, parent)
-		b:SetSize(272, 18)
-		b:RegisterForClicks("LeftButtonUp")
-		b.label = T.Para(b, "caption", "accent", 272, "medium")
-		b.label:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
-		T.Press(b)
-		safeScript(b, "OnClick", onClick)
-		return b
-	end
-
-	local function buildGetHelperCard()
-		local f = CreateFrame("Frame", GH_FRAME, UIParent)
-		f:SetSize(300, 148)
-		f:SetPoint("TOP", UIParent, "TOP", 0, DOCK_TOP_Y)
-		f:SetFrameStrata("DIALOG")
-		f:SetClampedToScreen(true)
-		f:EnableMouse(true)
-		f.card = T.Card(f, 300, 148, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent", solid = true })
-		f.card:SetAllPoints(f)
-		f.title = T.Para(f.card, "body", "white", 256, "bold")
-		f.x = makeCloseBtn(f.card, function() BirdMod.HideGetHelper() end)
-		f.x:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -5)
-		T.Tip(f.x, W.L["Close"], W.L["Hide this card. It can come back the next time you log in."])
-		f.body = T.Para(f.card, "caption", "muted", 272)
-		f.link = makeUrlLink(f.card, function()
-			BirdMod.HideGetHelper(true)
-			UI.ShowHelperCopy()
-		end)
-		T.Tip(f.link, W.L["Get Wuber Helper"], W.L["Press Ctrl+C to copy, then paste in your browser."])
-		f.notNow = T.Pill(f.card, W.L["Not now"], "dark", 76, 24)
-		safeScript(f.notNow, "OnClick", function()
-			if W.db then W.db.helperCardLaterAt = time() end
-			BirdMod.HideGetHelper()
-		end)
-		T.Tip(f.notNow, W.L["Not now"], W.L["Hide this card. It can come back after 3 days."])
-		f.never = makeNeverLink(f.card, W.L["Don't show again"], function()
-			if W.db then W.db.helperCardOff = true end
-			BirdMod.HideGetHelper()
-		end)
-		T.Lines(f.never.label, 2)
-		T.Tip(f.never, W.L["Don't show again"], W.L["Hide this card. You won't see it again."])
-		f:Hide()
-		return f
-	end
-
-	function BirdMod.GetHelperCard() return gh.card end
-
-	function BirdMod.HideGetHelper(immediate)
-		local c = gh.card
-		if not (c and c:IsShown()) then return end
-		if immediate then c:Hide() else A.FadeOut(c, 0.2) end
-	end
+	function BirdMod.GetHelperCard() return cards.helper end
+	function BirdMod.HideGetHelper(immediate) away("helper", immediate) end
 
 	-- nil when allowed to show, else the first blocking rule name.
 	function BirdMod.GetHelperWhy(trigger, force)
@@ -1400,13 +1053,8 @@ do
 
 	function BirdMod.ShowGetHelper(trigger, force)
 		if BirdMod.GetHelperWhy(trigger, force) then return false end
-		gh.card = gh.card or buildGetHelperCard()
-		local c = gh.card
-		c.notNow:SetLabel(W.L["Not now"])
-		c.never.label:SetText(W.L["Don't show again"])
-		layoutGetHelperCard(c)
+		bring("helper")
 		if not force then gh.shownSession = true end
-		A.FadeIn(c, 0.2)
 		return true
 	end
 
@@ -1476,26 +1124,13 @@ do
 end
 
 ---------------------------------------------------------------------------
--- The offer while you fly (the first lines of this file)
+-- The offer while you fly
 ---------------------------------------------------------------------------
-local K = {
-	MIN_LEFT = 90,
-	CHECK = 1,
-	W = 280,
-	MAXW = 320,
-	TOP_Y = -210, -- (run 1) lower than the Daylight "Flying to" bar and the zone text at top centre
-	TOP = 18, -- the sheet card's body starts this far below its top (no title: the two lines are the offer)
-	FOOT = 100, -- the main button (46 high, 12 clear below and above) and the link under it (30)
-	TEXT_W = 216, -- the lines' width: clear of the x at the right
-	WIN_GAP = 32, -- (lead review) parts of Wuber's window stick out past its frame (the layout checker measured 21 px or more): keep well clear
-}
+local MIN_LEFT = 90
 
-local card, shownThisFlight, flightOn, watchToken
-local dragging = false
-local saveCardPos -- below, where frameRect is
+local shownThisFlight, flightOn, watchToken
 local landWired = false
-local lastWinShown, lastWl, lastWr, lastWt, lastWb
-local noRoom = false -- (lead review) no place clear of Wuber's own window: the card waits
+local noRoom = false -- no place clear of Wuber's own window: the offer waits
 
 local function onTaxi()
 	return type(W.OnTaxi) == "function" and W.OnTaxi() == true
@@ -1541,216 +1176,16 @@ local function pickDriver(dest, left)
 	return best
 end
 
-local function openBook()
-	local key = card and card.key
-	Mod.Hide()
-	if not key then return end
-	if UI.Toggle and not (UI.state and UI.state.win and UI.state.win:IsShown()) then UI.Toggle(true) end
-	UI.Show("confirm", key)
+-- does the card lie over Wuber's window? (UI.Float finds another place when the window moves, if there is one)
+local function overWindow()
+	local c, win = KitMod.rectOf(cards.flight), KitMod.rectOf(window())
+	return c ~= nil and win ~= nil and KitMod.hits(c, win)
 end
 
-local function buildCard()
-	local c = CreateFrame("Frame", "WuberInFlight", UIParent)
-	c:SetSize(K.W, 200)
-	c:SetClampedToScreen(true)
-	c:SetFrameStrata("HIGH")
-	local sc = T.SheetCard(c, K.W, 200, "")
-	sc:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
-	c.sheet = sc
-	sc.card.topPad = K.TOP
-	c.line1 = T.Para(sc.body, "sub", "white", K.TEXT_W, "medium")
-	c.line1:SetPoint("TOPLEFT", sc.body, "TOPLEFT", 16, 0)
-	c.line2 = T.Para(sc.body, "caption", "muted", K.TEXT_W, "regular")
-	c.line2:SetPoint("TOPLEFT", c.line1, "BOTTOMLEFT", 0, -6)
-
-	c.book = sc:MainButton(W.L["Book"], openBook, W.L["Opens Wuber on this driver. You still click Request yourself."])
-	c.x = sc.close
-	T.Press(c.x)
-	safeScript(c.x, "OnClick", function() Mod.Hide() end)
-	T.Tip(c.x, W.L["Close"])
-	c.never = sc:Link(W.L["Don't show"], function()
-		if W.db then W.db.midFlight = false end
-		W.Fire("SETTINGS", "midFlight")
-		Mod.Hide()
-		UI.Toast(W.L["No more offers while you fly. To get them back, turn Flight offers off and on in Settings (Riding)."], "info")
-	end, W.L["No more offers while you fly."])
-	-- (run 1) the card can be dragged by the left button (from the card, its sheet, or its inner sheet card); the spot is saved
-	c:SetMovable(true)
-	sc.card.wuberNoTip = nil
-	for _, f in ipairs({ c, sc, sc.card }) do
-		f:EnableMouse(true)
-		-- (run 1, Q5, 22 Nov) "Drag to move" on Wuber's own tip card; below the card, never above it (the Daylight "Flying to" bar is up there)
-		T.Tip(f, W.L["Drag to move"], nil, "ANCHOR_BOTTOM")
-		f:RegisterForDrag("LeftButton")
-		safeScript(f, "OnDragStart", function()
-			dragging = true
-			c:StartMoving()
-		end)
-		safeScript(f, "OnDragStop", function()
-			c:StopMovingOrSizing()
-			dragging = false
-			saveCardPos(c)
-		end)
-	end
-	-- the sheet's own fade-out ends hidden: the frame that carries the name goes with it
-	sc:HookScript("OnHide", function() c:Hide() end)
-	c:Hide()
-	return c
-end
-
--- the card's height follows its two lines (wrapped, with line spacing); the width is the sheet card's own
-local fillCard
-local function layoutCard(c)
-	local h1 = tonumber(c.line1.paraH) or 0
-	local h2 = tonumber(c.line2.paraH) or 0
-	local w, h = K.W, K.TOP + h1 + 6 + h2 + 10 + K.FOOT
-	c:SetSize(w, h)
-	c.sheet:SetSize(w, h)
-	return w, h
-end
-
-local function frameRect(f)
-	if type(f) ~= "table" and type(f) ~= "userdata" then return nil end
-	local uScale = type(UIParent.GetEffectiveScale) == "function" and N(call(UIParent.GetEffectiveScale, UIParent)) or 1
-	if not uScale or uScale <= 0 then uScale = 1 end
-	local fScale = type(f.GetEffectiveScale) == "function" and N(call(f.GetEffectiveScale, f)) or uScale
-	if not fScale or fScale <= 0 then fScale = uScale end
-	local l = type(f.GetLeft) == "function" and N(call(f.GetLeft, f)) or nil
-	local r = type(f.GetRight) == "function" and N(call(f.GetRight, f)) or nil
-	local t = type(f.GetTop) == "function" and N(call(f.GetTop, f)) or nil
-	local b = type(f.GetBottom) == "function" and N(call(f.GetBottom, f)) or nil
-	if not (l and r and t and b) then return nil end
-	local k = fScale / uScale
-	return l * k, r * k, t * k, b * k
-end
-
--- where the player dropped the card: the left and bottom edge in screen units (W.db.flightCardPos, made here)
-saveCardPos = function(c)
-	local l, r, t, b = frameRect(c)
-	if l and b and W.db then W.db.flightCardPos = { math.floor(l + 0.5), math.floor(b + 0.5) } end
-end
-
-local function windowRect()
-	local wf = type(_G) == "table" and rawget(_G, "WuberFrame") or nil
-	if type(wf) ~= "table" and type(wf) ~= "userdata" then return false end
-	if type(wf.IsShown) ~= "function" or W.Plain(call(wf.IsShown, wf)) ~= true then return false end
-	local wl, wr, wt, wb = frameRect(wf)
-	if not wl then return true end
-	return true, wl, wr, wt, wb
-end
-
-local function winChanged()
-	local shown, wl, wr, wt, wb = windowRect()
-	if shown ~= lastWinShown then return true end
-	if not shown then return false end
-	return wl ~= lastWl or wr ~= lastWr or wt ~= lastWt or wb ~= lastWb
-end
-
-local function onScreen(l, b, w, h, sw, sh)
-	return l >= 0 and l + w <= sw and b >= 0 and b + h <= sh
-end
-
-local function rectsNear(l, b, w, h, wl, wr, wt, wb, gap)
-	return l < wr + gap and l + w > wl - gap and b < wt + gap and b + h > wb - gap
-end
-
-local function setAnchor(c, pt, x, y)
-	c:ClearAllPoints()
-	c:SetPoint(pt, UIParent, "BOTTOMLEFT", x, y)
-	c:SetFrameStrata("HIGH")
-end
-
-local function validPlacement(c, sw, sh, wl, wr, wt, wb, gap)
-	local cl, cr, ct, cb = frameRect(c)
-	if not cl then return true end
-	if not onScreen(cl, cb, cr - cl, ct - cb, sw, sh) then return false end
-	if wl and rectsNear(cl, cb, cr - cl, ct - cb, wl, wr, wt, wb, gap) then return false end
-	return true
-end
-
--- Wuber's own floating pieces that can be up with the card (the driver's floating button and mini console)
-local function ownRects()
-	local out = {}
-	for _, name in ipairs({ "WuberDriveButton", "WuberDriveMini" }) do
-		local f = rawget(_G, name)
-		if type(f) == "table" and type(f.IsShown) == "function" and W.Plain(call(f.IsShown, f)) == true then
-			local l, r, t, b = frameRect(f)
-			if l then out[#out + 1] = { l, r, t, b } end
-		end
-	end
-	return out
-end
-
-local function placeCard(c)
-	local cw, ch = layoutCard(c)
-	local sw, sh = N(call(UIParent.GetWidth, UIParent)) or 0, N(call(UIParent.GetHeight, UIParent)) or 0
-	local shown, wl, wr, wt, wb = windowRect()
-	lastWinShown, lastWl, lastWr, lastWt, lastWb = shown, wl, wr, wt, wb
-	if sw <= 0 or sh <= 0 then
-		c:ClearAllPoints()
-		c:SetPoint("TOP", UIParent, "TOP", 0, K.TOP_Y)
-		c:SetFrameStrata("HIGH")
-		return true
-	end
-	-- (run 1) a spot the player chose, while it is on screen: used as it is, no nudging
-	local sp = W.db and W.db.flightCardPos
-	if type(sp) == "table" and N(sp[1]) and N(sp[2]) and onScreen(N(sp[1]), N(sp[2]), cw, ch, sw, sh) then
-		setAnchor(c, "BOTTOMLEFT", N(sp[1]), N(sp[2]))
-		return true
-	end
-	local dl, db = sw / 2 - cw / 2, sh + K.TOP_Y - ch
-	if type(UI.ClearOfHud) == "function" then
-		local nl, nb, moved = UI.ClearOfHud(dl, db, cw, ch)
-		if moved then
-			dl, db = N(nl) or dl, N(nb) or db
-		end
-	end
-	-- under a floating piece of Wuber's: below it, else to its right
-	for _, r in ipairs(ownRects()) do
-		if rectsNear(dl, db, cw, ch, r[1], r[2], r[3], r[4], K.WIN_GAP) then
-			if r[4] - K.WIN_GAP - ch >= 0 then db = r[4] - K.WIN_GAP - ch else dl = r[2] + K.WIN_GAP end
-		end
-	end
-	dl = math.min(math.max(0, dl), math.max(0, sw - cw))
-	db = math.min(math.max(0, db), math.max(0, sh - ch))
-	setAnchor(c, "BOTTOMLEFT", dl, db)
-	if not (shown and wl) then return true end
-	local cl, cr, ct, cb = frameRect(c)
-	local near
-	if cl then
-		near = rectsNear(cl, cb, cr - cl, ct - cb, wl, wr, wt, wb, K.WIN_GAP)
-	else
-		near = rectsNear(dl, db, cw, ch, wl, wr, wt, wb, K.WIN_GAP)
-	end
-	if not near then return true end
-
-	-- (lead review) above the window when that fits on screen
-	local ax = (wl + wr) / 2
-	if onScreen(ax - cw / 2, wt + K.WIN_GAP, cw, ch, sw, sh) then
-		setAnchor(c, "BOTTOM", ax, wt + K.WIN_GAP)
-		if validPlacement(c, sw, sh, wl, wr, wt, wb, K.WIN_GAP - 0.5) then return true end
-	end
-	-- else beside it: the card narrows to the free strip (its text wraps: nothing is cut)
-	local function beside(avail, point, x)
-		if avail < K.W then return false end
-		local w2, h2 = layoutCard(c, math.min(K.MAXW, avail))
-		if w2 > avail or h2 > sh then return false end
-		setAnchor(c, point, x, math.min(sh, math.max(h2, wt)))
-		return validPlacement(c, sw, sh, wl, wr, wt, wb, K.WIN_GAP - 0.5)
-	end
-	if beside(wl - 2 * K.WIN_GAP, "TOPRIGHT", wl - K.WIN_GAP) then return true end
-	if beside(sw - wr - 2 * K.WIN_GAP, "TOPLEFT", wr + K.WIN_GAP) then return true end
-	-- no free place: the caller hides the card until there is one
-	layoutCard(c)
-	setAnchor(c, "BOTTOMLEFT", dl, db)
-	return false
-end
-
-function Mod.Card() return card end
+function Mod.Card() return cards.flight end
 
 function Mod.Driver()
-	if card and card:IsShown() then return card.key end
-	return nil
+	return isUp("flight") and Mod.Kept.flight.key or nil
 end
 
 local function redrawMap()
@@ -1758,19 +1193,12 @@ local function redrawMap()
 		call(W.Map.RedrawSoon)
 	end
 end
-
-function Mod.Hide()
-	lastWinShown, lastWl, lastWr, lastWt, lastWb = nil, nil, nil, nil, nil
-	if card then
-		local wasShown = card:IsShown()
-		card.key = nil
-		if wasShown then
-			card.sheet:Close(true)
-			card:Hide()
-			redrawMap()
-		end
-	end
+function flightGone()
+	Mod.Kept.flight.key = nil
+	redrawMap()
 end
+
+function Mod.Hide() away("flight", true) end
 
 local function onLand()
 	watchToken = nil
@@ -1796,24 +1224,21 @@ local function startWatch()
 	local function step()
 		if watchToken ~= tok then return end
 		if not onTaxi() then onLand() return end
-		if card and card:IsShown() then
+		if isUp("flight") then
 			if inCombat() or rideBlocks() then
 				Mod.Hide()
 			elseif not Mod.Refresh() then
 				-- the driver has closed his shop (or gone): the card goes; another open driver may bring it back
 				shownThisFlight = false
 				Mod.Hide()
-			elseif not dragging and winChanged() then
-				if not placeCard(card) then
-					-- the window now leaves no room: the card goes and may come back on this flight
-					noRoom, shownThisFlight = true, false
-					Mod.Hide()
-				end
+			elseif not cards.flight.dragging and not cards.flight.put and overWindow() and not cards.flight:Open(true) then
+				-- the window now leaves no room: the card is gone and may come back on this flight
+				noRoom, shownThisFlight = true, false
 			end
 		elseif not shownThisFlight then
 			Mod.Check()
 		end
-		W.After(K.CHECK, step)
+		W.After(CHECK, step)
 	end
 	W.After(0.1, step)
 end
@@ -1827,29 +1252,23 @@ local function beginFlight()
 	startWatch()
 end
 
--- The card's words for driver d (Check fills it, Refresh keeps it true while it is up).
-fillCard = function(d, left, dest)
-	local mins = math.max(1, math.floor(left / 60))
-	local wait = math.floor((N(UI.SummonWait and UI.SummonWait(d)) or 30) + 0.5)
-	local place = S(d.dest) or dest
-	card.line1:SetPara(W.Lf("About %s min left. A summon takes about %s sec.", mins, wait))
-	card.line2:SetPara(W.Lf("The summon is at %s: check your world map to see it.", W.PlaceLabel(place)))
-	card.book:SetLabel(W.Lf("Book · %s", money(d.price)))
-	card.key = d.key
-	card.words = mins .. "|" .. wait .. "|" .. place .. "|" .. tostring(d.price) .. "|" .. tostring(d.key)
+-- What the offer says for driver d (Check fills it, Refresh keeps it true while it is up).
+local function keepOffer(d, left, dest)
+	local k = Mod.Kept.flight
+	k.key, k.name, k.place, k.price = d.key, S(d.short) or (S(d.name) and W.ShowName(S(d.name), "driver")), S(d.dest) or dest, d.price
+	k.left, k.wait = left, UI.SummonWait and UI.SummonWait(d)
 end
 
--- While the card is up: the driver it names, his price and the time left, as they are now.
+-- While the card is up: the driver it names, the price and the time left, as they are now.
 -- Returns false when no open driver goes there any more.
 function Mod.Refresh()
-	if not (card and card:IsShown()) then return true end
+	if not isUp("flight") then return true end
 	local left, dest = flightLeft()
 	if not left or not dest then return true end
 	local d = pickDriver(dest, left)
 	if not d then return false end
-	local before = card.words
-	fillCard(d, left, dest)
-	if card.words ~= before then layoutCard(card) end
+	keepOffer(d, left, dest)
+	redraw("flight")
 	return true
 end
 
@@ -1863,36 +1282,25 @@ function Mod.Check()
 		shownThisFlight = false
 		startWatch()
 	end
-	if shownThisFlight or (card and card:IsShown()) then return false end
+	if shownThisFlight or isUp("flight") then return false end
 	if not W.db or W.db.flightOffers == false or W.db.midFlight == false then return false end
 	if inCombat() or rideBlocks() then return false end
 	if not UI.MayOpen("inflight") then return false end -- (a cinematic, the login delay, another card of ours; never the world map)
 	local left, dest = flightLeft()
-	if not left or left < K.MIN_LEFT or not dest then return false end
+	if not left or left < MIN_LEFT or not dest then return false end
 	local d = pickDriver(dest, left)
 	if not d then return false end
-	card = card or buildCard()
-	fillCard(d, left, dest)
-	if not placeCard(card) then
-		noRoom = true
-		return false
-	end
+	keepOffer(d, left, dest)
+	Mod.Kept.flight.spot = type(W.db.flightCardPos) == "table" and W.db.flightCardPos or nil
+	noRoom = not bring("flight")
+	if noRoom then return false end
 	shownThisFlight = true
-	card.key = d.key
-	card.sheet:Open() -- (first: an Open ends a drop still running, which hides the frame that carries the name)
-	card:Show()
-	if not placeCard(card) then
-		noRoom, shownThisFlight = true, false
-		Mod.Hide()
-		return false
-	end
-	noRoom = false
 	redrawMap()
 	return true
 end
 
 function Mod.Why()
-	if card and card:IsShown() then return nil end
+	if isUp("flight") then return nil end
 	if not W.db then return nil end
 	if W.db.flightOffers == false or W.db.midFlight == false then
 		return W.L["Mid-flight offer: off in Settings (Riding, Flight offers)."]
@@ -1903,7 +1311,7 @@ function Mod.Why()
 	if rideBlocks() then return W.L["Mid-flight offer: on a ride."] end
 	local left, dest = flightLeft()
 	if not left then return W.L["Mid-flight offer: time left is unknown."] end
-	if left < K.MIN_LEFT then return W.L["Mid-flight offer: under 90 seconds left."] end
+	if left < MIN_LEFT then return W.L["Mid-flight offer: under 90 seconds left."] end
 	if not pickDriver(dest, left) then return W.L["Mid-flight offer: no open driver to that place."] end
 	if noRoom then return W.L["Mid-flight offer: no room beside Wuber's window."] end
 	return nil
@@ -1917,7 +1325,7 @@ W.On("TAXIMAP_CLOSED", function()
 end)
 -- the game puts the offer away (a fight, a cinematic): not shown on this flight, so it comes back when it may
 local function gameHid()
-	if card and card:IsShown() then shownThisFlight = false end
+	if isUp("flight") then shownThisFlight = false end
 	Mod.Hide()
 end
 W.On("PLAYER_REGEN_DISABLED", gameHid)

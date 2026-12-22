@@ -24,9 +24,10 @@ test("run2 q: the mid-flight card shows the tip 'Drag to move' on the tip card, 
 	w:advance(3)
 	local c = r.env.WuberInFlight
 	ok(c and H.visible(c), "the card is up")
-	ok(c.sheet.wuberTip and c.sheet.wuberTip.title == "Drag to move", "the card's sheet carries the tip 'Drag to move'")
-	ok(c.wuberTip and c.wuberTip.title == "Drag to move", "so does the frame that carries the name")
-	local f = c.sheet
+	ok(c.wuberTip and c.wuberTip.title == "Drag to move", "the frame that carries the name has the tip 'Drag to move'")
+	local at = H.rect(c)
+	eq(r:frameAt(at.l + 20, at.b + at.h - 20), c, "and the mouse on the card finds that frame")
+	local f = c
 	local s = S[f]
 	ok(s and s.scripts and s.scripts.OnEnter, "the tip is hooked to the mouse")
 	s.scripts.OnEnter(f)

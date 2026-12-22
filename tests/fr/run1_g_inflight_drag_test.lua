@@ -52,7 +52,7 @@ test("run1 g: mid-flight card is dragged, saves its spot, returns there next fli
 	ok(c and H.visible(c), "card visible")
 	eq(c:GetFrameStrata(), "HIGH", "card strata HIGH (clears the zone text)")
 	local dl, db = c:GetLeft(), c:GetBottom()
-	r:drag(c, -120, -60)
+	r:drag(c, -120, -60, { dl + c:GetWidth() / 2, c:GetTop() - 30 }) -- (by its words: the middle of the card is Book)
 	local p = W.db.flightCardPos
 	ok(type(p) == "table" and type(p[1]) == "number" and type(p[2]) == "number", "flightCardPos saved")
 	ok(math.abs(c:GetLeft() - (dl - 120)) <= 2 and math.abs(c:GetBottom() - (db - 60)) <= 2, "card moved by the drag: " .. dl .. "," .. db .. " -> " .. c:GetLeft() .. "," .. c:GetBottom())
@@ -93,7 +93,7 @@ test("run1 g: mid-flight card drags from hit-tested body points (Client:frameAt)
 	end
 	local bodyHit = r:frameAt(cr.l + cr.w / 2, cr.b + cr.h - 36)
 	local dl, db = c:GetLeft(), c:GetBottom()
-	r:drag(bodyHit, -80, -40)
+	r:drag(bodyHit, -80, -40, { cr.l + cr.w / 2, cr.b + cr.h - 36 })
 	ok(math.abs(c:GetLeft() - (dl - 80)) <= 2 and math.abs(c:GetBottom() - (db - 40)) <= 2,
 		"card moved when dragged from hit-tested body frame")
 	local p = W.db.flightCardPos
@@ -104,6 +104,7 @@ test("run1 g: mid-flight card drags from hit-tested body points (Client:frameAt)
 		eq(r:frameAt(br.l + br.w / 2, br.b + br.h / 2), btn[1], btn[2] .. " button is topmost at its centre")
 	end
 	r:clickOn(c.x)
+	w:advance(0.3)
 	ok(not H.visible(c), "close button still clicks and hides the card")
 	eq(#w.errors, 0, table.concat(w.errors, "\n"))
 	T.clean(w)
