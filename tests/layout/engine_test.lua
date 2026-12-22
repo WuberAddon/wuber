@@ -219,6 +219,25 @@ test("layout engine: taking a tagger off keeps the one under it as the active on
 	ok(ran, err)
 end)
 
+test("layout engine: a widget has the same name under one tagger and under several", function()
+	local maker, active = H.newWidget, H.tagActive
+	local ran, err = pcall(function()
+		local c = T.newWorld():addClient("Two Tags", { spot = "Orgrimmar", class = "MAGE", addons = {}, allowMissing = true })
+		-- made by Wuber's Theme for a file of Wuber's: named by both, "Page.lua:1(Kit.lua)"
+		local kit = assert(loadstring("local make, up = ... local f = make('Frame', nil, up) return f", "@some/Wuber/Theme/Kit.lua"))
+		local page = assert(loadstring("local kit, make, up = ... local f = kit(make, up) return f", "@some/Wuber/UI/Page.lua"))
+		local function name() return S[page(kit, c.env.CreateFrame, c.env.UIParent)].lcSrc end
+		H.newWidget, H.tagActive = maker, nil
+		E.tag({ Wuber = "some/Wuber" })
+		local one = name()
+		E.tag({ Wuber = "some/Wuber", WuberLab = "some/WuberLab" })
+		ok(one:find("Page.lua:1(Kit.lua)", 1, true), "control: " .. tostring(one))
+		eq(name(), one, "a second tagger over the first")
+	end)
+	H.newWidget, H.tagActive = maker, active
+	ok(ran, err)
+end)
+
 -- (job 211, D) the route walks (tests/layout/routes.lua): the real moves between pages (tabs, cog, Settings back, Options >
 -- Open Wuber settings, fold, the ride page's chevron and pill, the driver's console) leave exactly one page shown, the
 -- head visible and uncovered, and the normal layout kinds clean. Run as the checker runs them: a child process on this tree.
