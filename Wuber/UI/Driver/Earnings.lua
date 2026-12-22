@@ -1864,14 +1864,26 @@ local function goalData(out)
 	local goal = N(call(D.GoalCopper)) or 0
 	out.title = W.L["Tonight's goal"]
 	out.words = goal > 0 and W.Lf("Tonight: %s", money(goal)) or W.L["Tonight: off"]
-	local set, off = part(out, "set"), part(out, "clear")
+	local set = part(out, "set")
 	set.label, set.act, set.tip = W.L["Set goal"], "goal", out.words
-	off.label, off.act, off.tip = W.L["Tonight: off"], "goalOff", out.words -- today's right-click on "Set goal"
+	if goal > 0 then -- today's right-click on "Set goal"
+		local off = part(out, "clear")
+		off.label, off.act, off.tip = W.L["Remove"], "goalOff", out.words
+	else
+		out.clear = nil -- no goal: nothing to take away
+	end
 	return out
 end
 
 -- (one place for these words: a test counts them in this file; today's drawing asks it too)
 function Mod.RaincheckTip() return W.L["One summon later at no charge, given instead of a refund when a paid ride failed before the rider arrived. Used: they rode on it."] end
+
+-- whose numbers: "crew" only with a crew; and has it one
+local function scopeOf(page)
+	local crew, crewed = dr("Crew"), false
+	for _, m in ipairs(type(crew) == "table" and crew or NOTHING) do crewed = crewed or not m.me end
+	return crewed and page.scope == "crew" and "crew" or "me", crewed
+end
 
 -- Mod.Data(page, out) -> out: every word and number of the page. A block that is nil is not on the page.
 function Mod.Data(arg, out)
@@ -1879,9 +1891,7 @@ function Mod.Data(arg, out)
 	local advanced = adv()
 	local range = RANGES[arg.range] and arg.range or "today"
 	local days, span = RANGES[range][1], SPANS[range]
-	local crew, crewed = dr("Crew"), false
-	for _, m in ipairs(type(crew) == "table" and crew or NOTHING) do crewed = crewed or not m.me end
-	local scope = crewed and arg.scope == "crew" and "crew" or "me"
+	local scope, crewed = scopeOf(arg)
 	local from, target = since(range), N(opts().target) or 100000
 	local tot, hours = dr("LogTotals", from, scope), nil
 	tot = type(tot) == "table" and tot or NOTHING
@@ -1964,16 +1974,22 @@ local function redraw()
 	return true
 end
 
+-- another period or Me/Crew: with nothing logged there the tapped square is forgotten, so it is not back later (as today)
+local function choose(key, value)
+	local page = Mod.page
+	page[key] = value
+	if page.picked and not D.HeatGrid(math.max(RANGES[page.range][1], 7), (scopeOf(page))) then page.picked = nil end
+	return redraw()
+end
+
 Mod.Acts = {
 	range = function(v)
 		if not RANGES[v] then return false, "unknown" end
-		Mod.page.range = v
-		return redraw()
+		return choose("range", v)
 	end,
 	scope = function(v)
 		if v ~= "me" and v ~= "crew" then return false, "unknown" end
-		Mod.page.scope = v
-		return redraw()
+		return choose("scope", v)
 	end,
 	pick = function(id)
 		id = N(id)

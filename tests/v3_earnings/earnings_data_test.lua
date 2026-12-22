@@ -305,7 +305,7 @@ test("v3 earnings: same state, same answer, same tables by id, nothing written, 
 	local w, W, M, DR = driver()
 	DR.LogThankYou("Dan", "one")
 	local rows = { { name = "Vex Shade", key = "vex shade", casts = 1, clicks = 0, share = 200 }, { name = "Nyla Dusk", key = "nyla dusk", casts = 0, clicks = 1, share = 100 } }
-	DR.Cut = function() return rows end
+	DR.Cut = function() return rows end -- (stubbed: the real one may log a finished shift, see the next test)
 	M.Data() -- (the log's own empty lists are made at the first look, as today)
 	local before = frozen(W.db)
 	local d = M.Data({ range = "week", picked = 5 })
@@ -324,10 +324,68 @@ test("v3 earnings: same state, same answer, same tables by id, nothing written, 
 	T.clean(w)
 end)
 
+test("v3 earnings: the one write a look can set off is the engine's own: DR.Cut logs a shift that ended, once", function()
+	local w, W, M, DR = driver()
+	W.VERSION = "2.3.0" -- (the cut log sleeps before that version)
+	local l, t = DR.Log(), W.Now()
+	l.shift = { start = t - 600, cut = { since = t - 600, gold = 5000, casts = { [W.myKey] = 2 }, clicks = {}, names = {} } }
+	DR.CutTick() -- the shift is running
+	local fired = 0
+	W.Listen("DRIVE_CUT", function() fired = fired + 1 end)
+	M.Data()
+	eq(#DR.CutLog() .. "|" .. fired, "0|0", "a running shift: a look writes and says nothing")
+	l.shift.stop = t
+	local d = M.Data()
+	eq(#DR.CutLog() .. "|" .. fired, "1|1", "the first look after it ended: logged, and said")
+	eq(d.split.rows[1].words, "2 casts", "the split is still there")
+	local before = frozen(W.db)
+	M.Data(nil, d)
+	eq(frozen(W.db) .. fired, before .. 1, "the next look does neither, so a page that redraws on DRIVE_CUT stops")
+	T.clean(w)
+end)
+
+test("v3 earnings: a tapped square is forgotten where nothing is logged, and kept everywhere else", function()
+	local w, W, M, DR = driver()
+	local A, page = M.Acts, M.page
+	local full, asked = {}, nil
+	DR.Heatmap = function(days, scope)
+		asked = days .. scope
+		return (days == 30 or full.week) and (scope == "me" or not full.noCrew) and { { wday = 2, hour = 19, copper = 24000, rides = 3, open = 60, asks = 2 }, { wday = 3, hour = 8, copper = 40, rides = 1, open = 60, asks = 0 } } or nil
+	end
+	A.range("month")
+	A.pick(80)
+	eq(M.Data(page).heat.info:sub(1, 9), "Wed 08:00", "the tapped one")
+	A.scope("crew")
+	eq(page.picked .. "|" .. asked, "80|30me", "no crew: still my squares, still tapped")
+	A.range("week")
+	eq(tostring(page.picked) .. "|" .. asked, "nil|7me", "nothing in the last 7 days")
+	A.range("month")
+	local h = M.Data(page).heat
+	eq(tostring(h.picked) .. h.info:sub(1, 9), "nilTue 19:00", "back on 30 days: the best square, as today's page")
+	-- a period that has squares keeps the tap
+	full.week = true
+	A.pick(80)
+	A.range("week")
+	A.range("today")
+	A.range("month")
+	eq(page.picked, 80, "kept")
+	-- and so does Me | Crew, unless the crew has none
+	crewOf(DR, W)
+	A.scope("me")
+	A.scope("crew")
+	eq(page.picked .. "|" .. asked, "80|30crew", "the crew has squares: kept")
+	full.noCrew = true
+	A.scope("me")
+	A.scope("crew")
+	eq(page.picked, nil, "the crew has none: forgotten")
+	T.clean(w)
+end)
+
 test("v3 earnings: acts: period, crew, square, target, goal", function()
 	local w, W, M, DR = driver()
 	local A, page = M.Acts, M.page
 	eq(page.range .. page.scope, "todayme", "a new session starts on Today and Me")
+	DR.Heatmap = function() return { { wday = 2, hour = 19, copper = 24000, rides = 3, open = 60, asks = 2 } } end
 	eq(A.range("month"), true, "30 days")
 	eq(A.scope("crew"), true, "Crew")
 	eq(A.pick(67), true, "a square")
@@ -341,14 +399,18 @@ test("v3 earnings: acts: period, crew, square, target, goal", function()
 	eq(A.target(250000), true, "a target")
 	eq(M.Data().target.words .. "|" .. M.Data().chart.target, "25g / hour|target 25g", "said in both places")
 	eq(M.Data().target.widest, "50g / hour", "the widest words")
-	eq(A.goal(), true, "Set goal")
 	local g = M.Data().goal
+	eq(g.words .. tostring(g.clear), "Tonight: offnil", "no goal: nothing to take away")
+	eq(A.goal(), true, "Set goal")
+	M.Data(nil, { goal = g })
 	eq(g.words, "Tonight: " .. W.Money(20000), "first step 2g")
 	eq(g.set.label .. "|" .. g.set.act .. "|" .. g.set.tip, "Set goal|goal|" .. g.words, "its button")
+	eq(g.clear.label .. "|" .. g.clear.act .. "|" .. g.clear.tip, "Remove|goalOff|" .. g.words, "and one that takes it away, named for what it does")
 	A[g.set.act]()
 	eq(M.Data().goal.words, "Tonight: " .. W.Money(50000), "then 5g")
 	A[g.clear.act]()
-	eq(M.Data().goal.words, "Tonight: off", "cleared")
+	g = M.Data(nil, { goal = g }).goal
+	eq(g.words .. tostring(g.clear), "Tonight: offnil", "cleared, and its button is gone")
 	DR.IsCaptain = function() return false end
 	eq(M.Data().goal, nil, "a crew member has no goal of their own")
 	T.clean(w)
