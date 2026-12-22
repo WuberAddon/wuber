@@ -83,11 +83,15 @@ T.test("text-scope: words players see need the languages pass; a Drive change wi
 	reset(d)
 	put(d .. "/tests/mutation/old_test.lua", '-- changed\nlocal s = "some words here"\n')
 	eq(scope(d), "languages=skip", "a test is not player text")
-	for _, p in ipairs({ "Wuber/UI/Driver/Draw.lua", "Wuber/Theme/Tokens.lua", "tools/layout-check.lua", "tests/locale/fit_known.lua", "tests/layout/engine.lua" }) do
+	for _, p in ipairs({ "Wuber/UI/Driver/Draw.lua", "Wuber/Theme/Tokens.lua", "tools/layout-check.lua", "tests/locale/fit_known.lua", "tests/layout/engine.lua",
+		"Wuber/Features/TeaTime/Feature.lua", "Wuber/Features/Milk/Milk.lua" }) do
 		reset(d)
 		put(d .. "/" .. p, "-- x\n")
 		ok(scope(d):find("^languages=run " .. p:gsub("%p", "%%%0")), p .. ": " .. scope(d))
 	end
+	reset(d)
+	put(d .. "/Wuber/Features/TeaTime/tests/tea_test.lua", 'local s = "some words here"\n')
+	eq(scope(d), "languages=skip", "a feature's test is not player text")
 end)
 
 -- guard: infra, failed before because tools/cpu-friendly.sh had no friendly_jobs (the languages pass took no game-friendly --jobs)

@@ -241,7 +241,7 @@ test("v3 list: a row keeps its frame when the order changes, only changed rows a
 	eq(made(), 3)
 	ok(H.rect(l:Row("d")).b > H.rect(rowB).b and H.rect(rowB).b > H.rect(rowA).b, "in the new order")
 	c:clickOn(rowA.title)
-	c:click(rowB.title and rowB, "RightButton")
+	c:clickOn(rowB.title and rowB, "RightButton")
 	eq(table.concat(opened, " "), "a:LeftButton b:RightButton")
 	b.id, b.name = "z", "Somebody else" -- (filled again, not drawn yet)
 	c:clickOn(rowB.title)
@@ -260,7 +260,7 @@ test("v3 list: a row whose driver went is used again clean, and a click that beg
 	local row = l:Row("a")
 	local pill = row.controls[3].frame
 	eq(math.floor(row:GetAlpha() * 100 + 0.5), 55, "looks off")
-	c:click(pill)
+	c:clickOn(pill)
 	eq(pill.label:GetText(), "Sure?")
 	c:hoverOn(row.title)
 	ok(row.wuberTipShown, "its tooltip shows")
@@ -280,9 +280,9 @@ test("v3 list: a row whose driver went is used again clean, and a click that beg
 	for _, chip in ipairs(row.chips) do ok(not chip:IsShown(), "no chip is left") end
 	eq(row.controls[2].on, false, "no heart: b has none")
 	eq(pill.label:GetText(), "Remove", "no question is left either")
-	c:click(pill)
+	c:clickOn(pill)
 	eq(#did, 0, "the first click only asks")
-	c:click(pill)
+	c:clickOn(pill)
 	eq(did[1].arg.key, "b", "and the second one means b")
 	c:clickOn(row.title)
 	eq(opened[1], "b:LeftButton")
@@ -500,24 +500,24 @@ test("v3 row: the heart, the switch, the arrows and the button are their own cli
 	eq(#bad, 0, table.concat(bad, "\n  "))
 	local by = {}
 	for _, k in ipairs(row.controls) do by[k.field] = k.frame end
-	c:click(by.fav)
+	c:clickOn(by.fav)
 	eq(did[1].act .. tostring(did[1].arg), "hearttrue")
 	eq(by.fav.on, false, "a no: it goes back")
 	answer = nil
-	c:click(by.fav)
+	c:clickOn(by.fav)
 	eq(by.fav.on, true)
 	answer = false
-	c:click(by.switch)
+	c:clickOn(by.switch)
 	eq(did[3].act .. tostring(did[3].arg), "switchfalse")
 	eq(by.switch.on, true, "the switch goes back too")
-	c:click(by.up)
+	c:clickOn(by.up)
 	eq(did[4].act, "up")
 	eq(did[4].mod, mod, "the screen's own acts")
-	c:click(by.down)
+	c:clickOn(by.down)
 	eq(#did, 4, "off: only its reason")
-	c:click(by.offer)
+	c:clickOn(by.offer)
 	eq(did[5].act .. did[5].arg, "removeMia")
-	c:click(by.own)
+	c:clickOn(by.own)
 	eq(did[6].act, "own")
 	eq(did[6].arg.on, true)
 	eq(clicks, 0, "none of these is a click on the row")
@@ -578,7 +578,7 @@ test("v3 row: what it was given is copied, and its colours follow the theme", fu
 	d.offer.arg.key, d.title, d.price = "other", "Other", 1
 	eq(row.wuberShown.title, "Mia")
 	eq(row.wuberShown.offer.arg.key, "mia")
-	c:click(row.controls[2].frame)
+	c:clickOn(row.controls[2].frame)
 	eq(did[1].arg.key, "mia", "the click carries what was drawn")
 	local before = { row.bg.parts.M:GetVertexColor() }
 	Th.SetTheme("daylight")
@@ -644,12 +644,12 @@ for _, loc in ipairs({ "enUS", "deDE", "frFR", "ruRU" }) do
 						end
 						look("at rest", words[1])
 						local was, px, n = H.rect(b), select(2, b.label:GetFont()), #did
-						c:click(b)
+						c:clickOn(b)
 						look("asked", words[2])
 						local r = H.rect(b)
 						ok(math.abs(r.l - was.l) + math.abs(r.b - was.b) + math.abs(r.w - was.w) + math.abs(r.h - was.h) < 0.1, "the question moves nothing under the mouse")
 						eq(select(2, b.label:GetFont()), px, "in its own size")
-						c:click(b)
+						c:clickOn(b)
 						eq(#did, n + 1)
 						b:Say(L["After combat"] .. ", " .. L["Click again to leave"], 2)
 						look("said", L["After combat"] .. ", " .. L["Click again to leave"])
@@ -779,14 +779,14 @@ test("v3 row: a row used again for a plain switch, or for an offer without a sty
 	eq(l:Row("b"), row, "the same frame")
 	eq(pill.style, "dark")
 	eq(switch.inactive, false)
-	c:click(switch)
+	c:clickOn(switch)
 	eq(did[1].act .. tostring(did[1].arg), "plaintrue")
 	eq(switch.on, true)
 	ok(not switch.wuberTipShown, "nor its tooltip")
 	-- and without another item between them: the same row, first one kind of switch, then the other
 	l:Set({ { id = "b", sw = { label = "Crew", act = "two", off = "Not now" }, offer = { label = "Open", act = "open" } } })
 	l:Set({ { id = "b", sw = true, offer = { label = "Open", act = "open" } } })
-	c:click(switch)
+	c:clickOn(switch)
 	eq(did[2].act .. tostring(did[2].arg), "plainfalse")
 	T.clean(w)
 end)
@@ -808,7 +808,7 @@ test("v3 row: a theme change keeps the heart and the switch as they were clicked
 	row:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -200)
 	row:Set({ title = "a", fav = false, on = false, own = data[1].own })
 	row:Fit(340)
-	for _, k in ipairs(row.controls) do c:click(k.frame) end
+	for _, k in ipairs(row.controls) do c:clickOn(k.frame) end
 	eq(#did, 1)
 	local function all(r) return tostring(r.controls[1].frame.on) .. tostring(r.controls[2].frame.on) .. tostring(r.controls[3].frame.on) end
 	eq(all(row), "truetruetrue")
@@ -819,8 +819,8 @@ test("v3 row: a theme change keeps the heart and the switch as they were clicked
 	data[1].own = nil
 	l:Set(data)
 	local inList = l:Row("a")
-	c:click(inList.controls[1].frame)
-	c:click(inList.controls[2].frame)
+	c:clickOn(inList.controls[1].frame)
+	c:clickOn(inList.controls[2].frame)
 	Th.SetTheme("classic")
 	eq(tostring(inList.controls[1].frame.on) .. tostring(inList.controls[2].frame.on), "truetrue")
 	l:Set(data)

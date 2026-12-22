@@ -12,6 +12,8 @@ local META = {
 		{ id = "3 busy drivers hidden \194\183 Show <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
 		{ id = "1 busy driver hidden \194\183 Show <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
 		{ id = "Ratchet (2) <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
+		{ id = "All <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" }, -- (3.0.0) the place chips above the list came here from Home.lua
+		{ id = "Ratchet <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list" },
 		{ id = "Orgrimmar (3) <Button> @ListBar.lua", file = "ListBar.lua", screen = "home_list_recent" },
 		{ id = "Whisper <Button> @HeardRows.lua", file = "HeardRows.lua", screen = "home_heard" },
 		{ id = "(no label) Secure.lua <Button> @Secure.lua", file = "Secure.lua", name = "WuberHeardButton", screen = "home_heard" },
@@ -143,6 +145,33 @@ test("probes2 b20 ListBar: recent place chip on filtered home_list toggles watch
 	c:clickOn(chip)
 	w:advance(0.5)
 	eq(W.UI.IsWatching("Ratchet"), true, "clicking Ratchet (2) chip enabled watch for Ratchet")
+	eq(#w.errors, ctx.errors0, "no Lua errors")
+end)
+
+test("probes2 b20 ListBar: a place chip above the list keeps only its drivers, and All brings the others back", function()
+	local ctx = Lib.newWorld()
+	local w, c, W = ctx.w, ctx.c, ctx.W
+	injectBeacon(w, "Open One", { dest = "Ratchet", price = 5000 })
+	injectBeacon(w, "Bea Two", { dest = "Gadgetzan", price = 5100 })
+
+	local s = openRiderHome(ctx)
+	local chips = {}
+	for _, b in ipairs(s.chips.list) do if isShown(b) then chips[b.place or "All"] = b end end
+	eq(rowOrder(W), "open one,bea two", "both drivers are listed")
+	c:scrollIntoView(chips.Ratchet)
+	w:advance(0.3)
+	assertTopmost(c, chips.Ratchet, "Ratchet place chip")
+	c:clickOn(chips.Ratchet)
+	w:advance(0.6)
+	eq(W.UI.state.filter and W.UI.state.filter.place, "Ratchet", "the list is for Ratchet")
+	eq(rowOrder(W), "open one", "only the driver to Ratchet is left")
+	c:scrollIntoView(chips.All)
+	w:advance(0.3)
+	assertTopmost(c, chips.All, "All chip")
+	c:clickOn(chips.All)
+	w:advance(0.6)
+	eq(W.UI.state.filter, nil, "no place is chosen")
+	eq(rowOrder(W), "open one,bea two", "both drivers are back")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
