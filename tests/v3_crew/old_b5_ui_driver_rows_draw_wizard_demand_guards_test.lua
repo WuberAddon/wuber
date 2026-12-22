@@ -67,7 +67,8 @@ test("mutation b5 ui driver wizard: wizard step 2 send failure toast, ghost styl
 	ok(getToast() and tostring(getToast()):find("Couldn't send the offer", 1, true) ~= nil, "failed offer toast shown")
 	eq(ws.sent, true, "ws.sent set after send")
 	eq(ws.send.style, "ghost", "send switches to ghost style after sent")
-	-- Advance to step 3 via Next: DR.Summoners order is loaded
+	-- Advance to step 3 via Next: DR.Summoners order is loaded (sooner than half a second it would be a double click on Send offers)
+	w:advance(0.5)
 	DR.Crew = function() return { { name = "Bea Jones", key = "bea jones", role = "lock", class = "WARLOCK" } } end
 	a:clickOn(ws.next)
 	w:advance(1)

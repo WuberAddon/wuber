@@ -575,7 +575,7 @@ end
 --   still:Moved()              anything else that puts other buttons under the mouse: the page opened
 --   UI.Still(mod2, still)      another file's acts on the same page: the two wait together
 do
-	local UNREAD = 0.5
+	local UNREAD = 0.45 -- (the rows are drawn a frame after the click: who clicks again half a second later always means it)
 	local Still = {}
 	local function note(s, v)
 		s.n = s.n + 1
