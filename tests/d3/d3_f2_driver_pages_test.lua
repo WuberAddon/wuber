@@ -13,6 +13,7 @@ end
 test("d3 f2: Earnings' Today / 7 days / 30 days choice sizes its segments by their words, so '30 days' shows whole", function()
 	local _, a, _, D, Th = world()
 	local s = D.screens.earnings(a.env.UIParent)
+	s.update()
 	eq(#s.seg.buttons, 3, "three segments")
 	local sum = 0
 	for _, b in ipairs(s.seg.buttons) do

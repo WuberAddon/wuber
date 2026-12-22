@@ -12,18 +12,29 @@ end
 
 -- guards Wuber/UI/Driver/Earnings.lua:349 (cmp >-> <=: CutWords includes casts when > 0)
 -- guards Wuber/UI/Driver/Earnings.lua:351 (cmp ==->~=: CutWords returns no clicks yet at 0/0)
--- guards Wuber/UI/Driver/Earnings.lua:361 (cmp <=-> >: CutRowWords returns full string when it fits room)
--- guards Wuber/UI/Driver/Earnings.lua:363 (CutRowWords falls back to money alone when narrow)
-test("mutation b10 ui earnings: CutWords and CutRowWords format counts and narrow fallback", function()
+-- (3.0.0) the money of a row never gives way to its words, and neither is left out: the words take another line
+test("mutation b10 ui earnings: CutWords formats counts, and a row of the split says all of them beside its gold, however long", function()
 	local w, c, W, D = setupDriver()
 	eq(D.CutWords(0, 0), "no clicks yet", "0/0 returns no clicks yet")
 	eq(D.CutWords(1, 2), "1 cast · 2 clicks", "pluralizes casts and clicks")
 
-	local full = D.CutRowWords({ casts = 2, clicks = 3 }, 15000, 400)
-	ok(full:find("2 casts", 1, true) ~= nil and full:find("1g 50s", 1, true) ~= nil, "wide room keeps full row text")
-
-	local narrow = D.CutRowWords({ casts = 2, clicks = 3 }, 15000, 10)
-	eq(narrow, "1g 50s", "narrow room falls back to money alone")
+	W.db.coach, W.db.advanced = true, true
+	W.Char().wizard = true
+	W.Drive.Cut = function()
+		return { { name = "Ana Smith", key = W.myKey, casts = 2, clicks = 3, share = 15000 },
+			{ name = "Wilhelmina Featherstonehaugh-Netherstorm", key = "w f", casts = 114, clicks = 1288, share = 1234567890 } }, "clicks", 40
+	end
+	T.openDrive(c)
+	W.UI.ShowDrive("earnings")
+	w:advance(1)
+	local s = W.UI.drive.screens.earnings
+	for key, said in pairs({ [W.myKey] = { "2 casts · 3 clicks", "1g 50s" }, ["w f"] = { "114 casts · 1288 clicks", "123456g 78s 90c" } }) do
+		local row = s.cut.list:Row(key)
+		eq(row.words:GetText(), said[1], "what they did")
+		eq(row.gold:GetText(), said[2], "their gold, to the copper")
+		for _, name in ipairs({ "name", "words", "gold" }) do ok(row[name]:IsVisible() and not T.H.truncation(row[name]), key .. ": " .. name .. " is whole") end
+		ok(row.words:GetLeft() + row.words:GetStringWidth() <= row.gold:GetLeft() + 0.5 and row.name:GetLeft() + row.name:GetWidth() <= row.gold:GetLeft() + 0.5, key .. ": and nothing runs into the gold")
+	end
 
 	T.clean(w)
 end)

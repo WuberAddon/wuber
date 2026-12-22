@@ -33,29 +33,34 @@ test("r13 c: I15 - Earnings: a tapped heatmap hour stays tapped when the page fo
 	s.update()
 	ok(not UI.Fold.IsUnfolded() and H.visible(s.heat), "folded: the heatmap under the numbers: "
 		.. tostring(UI.Fold.IsUnfolded()) .. " " .. tostring(s.heat:IsShown()))
-	local cell = s.heat.bestCell
+	local cell = s.heat.byId[s.heat.data.best or -1]
 	ok(cell, "a square with numbers")
 	H.runScript(cell, "OnClick", "LeftButton")
+	w:advance(1)
 	local said = s.heat.info:GetText()
-	-- unfold: the other heatmap shows the same square tapped
+	-- unfold: the map (3.0.0: one, it moves) keeps the square tapped
 	UI.Fold.Toggle()
 	w:advance(1)
 	s.update()
-	ok(UI.Fold.IsUnfolded() and s.heatW and H.visible(s.heatW), "unfolded: the heatmap on the right")
-	local p = s.heatW.picked
+	ok(UI.Fold.IsUnfolded() and H.visible(s.heat) and s.heat.wuberIn == s.side, "unfolded: the heatmap on the right")
+	local p = s.heat.picked
 	ok(p and p.wday == cell.wday and p.hour == cell.hour, "the same hour tapped")
-	ok(s.heatW.sel:IsShown(), "its white frame")
-	eq(s.heatW.info:GetText(), said, "the same numbers")
+	ok(s.heat.sel:IsShown(), "its white frame")
+	eq(s.heat.info:GetText(), said, "the same numbers")
 	-- tap another there, fold: kept the other way too
 	local other
-	for _, b in ipairs(s.heatW.cells) do if b.wday ~= cell.wday or b.hour ~= cell.hour then other = b break end end
+	for _, b in ipairs(s.heat.cells) do if b.wday ~= cell.wday or b.hour ~= cell.hour then other = b break end end
 	H.runScript(other, "OnClick", "LeftButton")
+	w:advance(1)
+	local saidThere = s.heat.info:GetText()
+	ok(saidThere ~= said, "another square, other numbers")
 	UI.Fold.Toggle()
 	w:advance(1)
 	s.update()
 	local q = s.heat.picked
 	ok(q and q.wday == other.wday and q.hour == other.hour, "folded again: the square tapped last")
-	eq(s.heat.info:GetText(), s.heatW.info:GetText(), "the same numbers")
+	ok(s.heat.wuberIn == s.column, "under the numbers again")
+	eq(s.heat.info:GetText(), saidThere, "the same numbers")
 	-- per hour as the chart says it ("target 1g/h"), not "/hr"
 	ok(said:find("/h ·", 1, true) and not said:find("/hr", 1, true), "/h, as the chart: " .. said)
 	clean(w)

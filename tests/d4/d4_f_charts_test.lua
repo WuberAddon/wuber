@@ -53,14 +53,6 @@ local function earnings(opts)
 	return w, a, s
 end
 
--- every colour a texture was given, by wrapping its setters
-local function watch(tex, log)
-	for _, m in ipairs({ "SetColorTexture", "SetVertexColor" }) do
-		local orig = tex[m]
-		tex[m] = function(self, r, g, b, al) log[#log + 1] = { r, g, b, al, m } return orig(self, r, g, b, al) end
-	end
-end
-
 test("d4 f: T.RAMP is four steps of violet over the card, faint to strong, and RampRGB gives opaque colours", function()
 	local w, a = earnings()
 	local Th = a.W.Theme
@@ -83,17 +75,16 @@ test("d4 f: the bars and the heatmap squares are drawn only in ramp steps, stron
 	s.update()
 	local steps, seen = {}, 0
 	for h = 0, 23 do
-		local b = s.dash.bars[h]
-		if b.fill:IsShown() and not (s.hours[h].open <= 0) then
-			local r, g, bl = b.fill:GetVertexColor()
+		local b = s.chart.bars[h]
+		if b.fill:IsShown() and b.data.kind ~= "never" then
+			local c = H.state[b.fill].color
+			local r, g, bl = c[1], c[2], c[3]
 			local st = isRamp(Th, r, g, bl)
 			ok(st, "bar " .. h .. " is a ramp step, got " .. string.format("%.2f %.2f %.2f", r, g, bl))
 			ok(not (same(r, gold[1]) and same(g, gold[2])), "bar " .. h .. " is not gold")
 			steps[h] = st or 0
 			seen = seen + 1
 		end
-		ok(not b.dim:IsShown(), "no second 'under target' colour on bar " .. h)
-		ok(not b.shine:IsShown(), "no gold shine on bar " .. h)
 	end
 	ok(seen >= 20, "the bars are drawn (" .. seen .. ")")
 	ok(steps[23] > steps[2], "a stronger bar for more gold an hour: " .. steps[23] .. " vs " .. steps[2])
@@ -104,11 +95,7 @@ test("d4 f: the bars and the heatmap squares are drawn only in ramp steps, stron
 	end
 	local function stepOf(wd, hr)
 		local b = by[wd * 100 + hr]
-		local log = {}
-		watch(b.fill, log)
-		a.W.Driver.PaintHeatmap(s.heat, 7, "me")
-		local c = log[#log]
-		ok(c, "square painted")
+		local c = { b.fill:GetVertexColor() }
 		return c and isRamp(Th, c[1], c[2], c[3]), c
 	end
 	local s1 = stepOf(1, 9)
@@ -119,14 +106,12 @@ test("d4 f: the bars and the heatmap squares are drawn only in ramp steps, stron
 	ok(s1 < s5, "a quieter hour is fainter")
 	local sa, ca = stepOf(6, 14)
 	ok(not sa, "an asked-while-closed hour is not a ramp step: it is outlined (design round 4, F2)")
-	eq(ca and ca[4], 1, "opaque")
+	ok(ca[4] < 0.1, "nothing in it but a breath of the text's colour (3.0.0)")
 	local ss = stepOf(0, 15)
 	eq(ss, 1, "an hour open under 30 minutes that took gold is the faintest step")
 	-- no square is gold
-	local log = {}
-	for _, b in ipairs(s.heat.cells) do watch(b.fill, log) end
-	a.W.Driver.PaintHeatmap(s.heat, 7, "me")
-	for _, c in ipairs(log) do
+	for _, b in ipairs(s.heat.cells) do
+		local c = { b.fill:GetVertexColor() }
 		ok(not (same(c[1], gold[1]) and same(c[2], gold[2]) and same(c[3], gold[3])), "no gold square")
 		ok(not (c[1] > 0.75 and c[2] > 0.6 and c[3] < 0.4), "nothing gold-like in a square")
 	end
@@ -136,7 +121,7 @@ end)
 test("d4 f: the key says 'less' and 'more' at caption size, clear of the squares and of the legend, whole", function()
 	local w, a, s = earnings()
 	local Th = a.W.Theme
-	for _, where in ipairs({ { "the heatmap", s.heat }, { "the bar chart", s.dash } }) do
+	for _, where in ipairs({ { "the heatmap", s.heat }, { "the bar chart", s.chart } }) do
 		local name, card = where[1], where[2]
 		local k = card.key
 		ok(k, name .. " has a key")
@@ -150,7 +135,7 @@ test("d4 f: the key says 'less' and 'more' at caption size, clear of the squares
 		end
 		eq(#k.steps, #Th.RAMP, name .. ": a swatch per step")
 		for i, sw in ipairs(k.steps) do
-			local c = H.state[sw].color
+			local c = { sw:GetVertexColor() }
 			ok(c and isRamp(Th, c[1], c[2], c[3]) == i, name .. ": swatch " .. i .. " is step " .. i)
 		end
 		ok(k:GetRight() <= card:GetRight() + 0.5 and k:GetLeft() >= card:GetLeft() - 0.5, name .. ": inside its card")
@@ -159,10 +144,10 @@ test("d4 f: the key says 'less' and 'more' at caption size, clear of the squares
 	-- clear of the squares: the key sits under the last row
 	local lastRow = s.heat.cells[#s.heat.cells]
 	ok(s.heat.key:GetTop() <= lastRow:GetBottom() - 2, "the key is under the squares")
-	ok(s.heat.key:GetTop() <= s.heat.hours[1]:GetBottom() + 0.5, "and under their hour labels")
+	ok(s.heat.key:GetTop() <= s.heat.hours[0]:GetBottom() + 0.5, "and under their hour labels")
 	-- clear of the legend words
-	local lg = s.dash.legend
-	ok(lg:GetRight() <= s.dash.key:GetLeft() + 0.5 or lg:GetBottom() >= s.dash.key:GetTop() or lg:GetTop() <= s.dash.key:GetBottom(), "the legend and the key do not overlap")
+	local lg = s.chart.span
+	ok(lg:GetRight() <= s.chart.key:GetLeft() + 0.5 or lg:GetBottom() >= s.chart.key:GetTop() or lg:GetTop() <= s.chart.key:GetBottom(), "the legend and the key do not overlap")
 	T.clean(w)
 end)
 
@@ -173,7 +158,7 @@ test("d4 f: before a tap the box shows the best square's numbers; with no best s
 	local hm = s.heat
 	a.W.Driver.PaintHeatmap(hm, 7, "me")
 	ok(hm.info:GetText():find("Fri 13:00", 1, true) == 1, "the best square's numbers before a tap: " .. hm.info:GetText())
-	ok(not hm.pill.fill.hidden, "in their pill")
+	ok(hm.info:IsVisible(), "they are shown")
 	local heatmap = a.W.Drive.Heatmap
 	a.W.Drive.Heatmap = function(days)
 		local g = heatmap(days)
@@ -182,11 +167,10 @@ test("d4 f: before a tap the box shows the best square's numbers; with no best s
 	end
 	a.W.Driver.PaintHeatmap(hm, 7, "me")
 	eq(hm.info:GetText(), "Tap a square for its numbers.", "the same words")
-	ok(hm.pill:IsShown(), "the words are shown")
-	ok(hm.pill.fill.hidden, "with no pill under them")
+	ok(hm.info:IsVisible(), "the words are shown")
 	local r, g, b = hm.info:GetTextColor()
-	local m = a.W.Theme.C.muted
-	ok(same(r, m[1]) and same(g, m[2]) and same(b, m[3]), "in the muted colour")
+	local mr, mg, mb = a.W.Theme.RGB("quiet")
+	ok(same(r, mr) and same(g, mg) and same(b, mb), "in the quiet colour")
 	a.W.Drive.Heatmap = heatmap
 	a.W.Driver.PaintHeatmap(hm, 7, "me")
 	-- a tapped square keeps its numbers pill
@@ -195,18 +179,20 @@ test("d4 f: before a tap the box shows the best square's numbers; with no best s
 	if s.scroll and s.scroll.ScrollTo then s.scroll:ScrollTo(s.scroll.max or 200, true) end
 	a:click(cell)
 	w:advance(0.5)
-	ok(not hm.pill.fill.hidden, "a tapped square's numbers keep their pill")
-	-- the two tips under the heatmap: no pill, caption size
+	ok(hm.info:IsVisible() and hm.info:GetText():find("Fri 13:00", 1, true) == 1, "a tapped square's numbers stay")
+	-- the two tips under the heatmap: no pill
 	for _, c in ipairs({ s.top, s.try }) do
 		ok(not c.fill, "no pill fill on a tip")
-		eq(select(2, c.text:GetFont()), a.W.Theme.SIZE.caption, "caption size")
+		eq(select(2, c.words:GetFont()), select(2, hm.info:GetFont()), "the size of the numbers over them")
 	end
 	T.clean(w)
 end)
 
 test("d4 f: the big number is still gold", function()
 	local w, a = earnings()
-	local s = a.W.Driver.screens.earnings(a.env.UIParent) -- as built, before any data
+	local s = a.W.UI.drive.screens.earnings
+	a.W.Drive.LogTotals = function() return { copper = 29000, open = 60, rides = 5, asks = 6 } end
+	s.update()
 	local r, g, b = s.per:GetTextColor()
 	local gold = a.W.Theme.C.gold
 	ok(same(r, gold[1]) and same(g, gold[2]) and same(b, gold[3]), "gold per open hour is gold")

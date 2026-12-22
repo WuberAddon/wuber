@@ -279,15 +279,14 @@ test("ui.driver.draw: r18 Earnings tips stay inside the pane (no cut-off second 
 		DR.TryHours = function() return { { wday = 6, hour = 21 } } end
 		DR.LogTotals = function() return { rides = 1, copper = 5000, open = 60 } end -- (the Try chip needs a period with some activity)
 		D.TopWindow = function() return nil end
-		local paint = D.PaintHeatmap
-		D.PaintHeatmap = function(...) paint(...) return true end -- some rides logged, none yet in a top window: both tips show
+		DR.Heatmap = function() return { { wday = 3, hour = 20, copper = 5000, rides = 1, open = 60, asks = 1 } } end -- some rides logged, none yet in a top window: both tips show
 		W.UI.ShowDrive("earnings")
 		w:advance(1)
 		D.RefreshNow()
 		local e = W.UI.drive and W.UI.drive.screens and W.UI.drive.screens.earnings
 		ok(e and e.top and e.try, "the tip chips exist")
 		if e and e.top and e.try then
-			local rc = e.rc
+			local rc = e.heat -- (3.0.0: they stand in the map's card)
 			for _, c in ipairs({ e.top, e.try }) do
 				if c:IsShown() then
 					ok(c:GetRight() <= rc:GetRight() + 0.5, (wide and "unfolded" or "folded") .. ": a tip stays inside its pane")

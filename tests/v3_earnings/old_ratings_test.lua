@@ -80,7 +80,7 @@ test("05a: Earnings rating uses W.Locale.Decimal and W.Plural (one/few/many)", f
 	T.clean(w)
 end)
 
-test("05a: Earnings Simple mode grows dash height when rating line is shown", function()
+test("05a: Earnings Simple mode grows the numbers' card when rating line is shown", function()
 	local w = T.newWorld()
 	local a, W = newDriver(w)
 	local DR = W.Drive
@@ -93,8 +93,8 @@ test("05a: Earnings Simple mode grows dash height when rating line is shown", fu
 	w:advance(1)
 	local e = W.UI.drive.screens.earnings
 	eq(e.rating:IsShown(), false, "hidden under 3 ratings")
-	local baseH = e.dash:GetHeight()
-	ok(baseH >= 144, "Simple mode dash height is at least 144 when rating hidden (got " .. tostring(baseH) .. ")")
+	local baseH = e.numbers:GetHeight()
+	ok(baseH >= e.numbers.grid:GetHeight() + 20, "the card holds its cells with room round them (got " .. tostring(baseH) .. ")")
 
 	DR.LogRating("s1", "A", 5)
 	DR.LogRating("s2", "B", 4)
@@ -102,7 +102,7 @@ test("05a: Earnings Simple mode grows dash height when rating line is shown", fu
 	e.update()
 	w:advance(1)
 	eq(e.rating:IsShown(), true, "shown at 3 ratings")
-	ok(e.dash:GetHeight() >= baseH + 10, "Simple mode dash height grows for bottom padding when rating shown (got " .. tostring(e.dash:GetHeight()) .. " vs " .. tostring(baseH) .. ")")
+	ok(e.numbers:GetHeight() >= baseH + 10, "Simple mode: the card grows when rating shown (got " .. tostring(e.numbers:GetHeight()) .. " vs " .. tostring(baseH) .. ")")
 
 	T.clean(w)
 end)

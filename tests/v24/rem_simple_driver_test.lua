@@ -377,7 +377,7 @@ test("v24 simple driver: 9 Simple Earnings shows the period choice, total, rides
 	s.update()
 	w:advance(0.5)
 	local function parts()
-		return { who = vis(s.who), chart = vis(s.chart.chartBox), heat = vis(s.heat), top = vis(s.top), try = vis(s.try),
+		return { who = vis(s.who), chart = vis(s.chart), heat = vis(s.heat), top = vis(s.top), try = vis(s.try),
 			cut = vis(s.cut), iou = vis(s.iou), reset = vis(s.reset) }
 	end
 	local p = parts()
@@ -386,8 +386,8 @@ test("v24 simple driver: 9 Simple Earnings shows the period choice, total, rides
 	eq(count(a, "Top window"), 0, "Simple: no 'Top window' word")
 	eq(count(a, "Gold per open hour"), 0, "Simple: no chart legend")
 	ok(count(a, "Today") > 0 and count(a, "7 days") > 0 and count(a, "30 days") > 0, "Simple: the period choice shows")
-	ok(vis(s.stats) and plain(s.stats:GetText()):find("ride", 1, true), "Simple: the rides line shows: " .. plain(s.stats:GetText()))
-	ok(vis(s.total) or count(a, "g") > 0, "Simple: the total shows")
+	ok(vis(s.numbers) and plain(s.numbers.cells.rides.words:GetText()):find("ride", 1, true), "Simple: the rides show: " .. plain(s.numbers.cells.rides.words:GetText()))
+	ok(vis(s.numbers.cells.gold.words), "Simple: the total shows")
 	local simpleH = s.scroll.content:GetHeight()
 	switch(w, a, true)
 	-- (the Try chip needs a period with some activity: an hour open)
@@ -437,7 +437,7 @@ test("v24 simple driver: 10 My target per hour is a row on Earnings in Advanced 
 	eq(DR.opts().target, 250000, "moving the slider writes the same option Settings wrote (opts.target)")
 	eq(plain(s.target.label:GetText()), "25g / hour", "the same format")
 	-- the chart's target line follows at once
-	ok(s.chart.targetText ~= nil, "the chart has its target text")
+	eq(s.chart.target:GetText(), "target 25g", "the chart says the new target")
 	switch(w, a, false)
 	ok(not vis(s.targetRow), "Simple again: the row is gone")
 	eq(DR.opts().target, 250000, "the saved target is untouched by the switch")

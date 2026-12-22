@@ -553,8 +553,11 @@ test('breakit Drive.Raincheck: a lapsed offer is not counted as given in Earning
 	d.W.db.drive.iou = {
 		rc = { rider = 'wuber testcharacter', name = T.TESTCHAR, rideId = 'rideaa', cover = 5000, issued = 100, expires = 1000, state = 'offered', why = 'expired', by = 'ana smith' },
 	}
-	local s = {}
-	d.W.Driver.PaintIou(s, d.env.UIParent, 0, 0)
+	d.W.db.coach, d.W.db.advanced = true, true
+	T.openDrive(d)
+	d.W.Driver.ShowScreen("earnings")
+	w:advance(1)
+	ok(d.W.UI.drive.screens.earnings.frame:IsVisible(), "control: Earnings is open")
 	eq(#d:findText('Rainchecks: given', false, true), 0, 'no raincheck line when none were given')
 	T.clean(w)
 end)

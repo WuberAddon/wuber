@@ -59,7 +59,7 @@ local function crewOf()
 	}
 end
 
-test("r8 driver: earnings - (2.3.2, S4) the headline gold-per-hour figure is never cut and stays clear of Me | Crew", function()
+test("r8 driver: earnings - (2.3.2, S4) the headline gold-per-hour figure is never cut and stays clear of the choices over it", function()
 	local w, a, W, DR = console({ shards = 12, crew = crewOf() })
 	local D = W.Driver
 	D.ShowScreen("earnings")
@@ -72,7 +72,7 @@ test("r8 driver: earnings - (2.3.2, S4) the headline gold-per-hour figure is nev
 		ok(not T.H.truncation(s.per), what .. " is not cut short")
 		local need = W.Theme.MeasureText(s.per.wuberText, s.per.wuberPx or 40, "bold")
 		ok(need <= s.per:GetWidth(), what .. " needs " .. need .. ", the label has " .. s.per:GetWidth())
-		ok(s.per:GetLeft() + s.per:GetWidth() <= s.who:GetLeft(), what .. " runs under Me | Crew")
+		ok(s.per:GetTop() <= math.min(s.seg:GetBottom(), s.who:IsShown() and s.who:GetBottom() or 1e9) + 0.5, what .. " runs under a choice")
 	end
 	clean(w)
 end)
@@ -94,7 +94,7 @@ test("r8 driver: iou - Earnings counts the rainchecks given and used", function(
 	w:advance(1)
 	local s = W.UI.drive.screens.earnings
 	ok(s.iou and T.H.visible(s.iou), "the line")
-	eq(s.iou.text.wuberText, "Rainchecks: given 2 · used 1", "its words")
+	eq(s.iou.words.wuberText, "Rainchecks: given 2 · used 1", "its words")
 	DR.Rainchecks = function() return {} end
 	s.update()
 	ok(not s.iou:IsShown(), "none given: no line")
@@ -112,20 +112,19 @@ test("r8 driver: fold - Earnings unfolded: numbers left, the heatmap and the shi
 	ok(UI.Fold.IsUnfolded(), "unfolded")
 	local s = W.UI.drive.screens.earnings
 	ok(s.side, "its side pane")
-	ok(s.heatW and T.H.visible(s.heatW) and s.heatW:GetParent() == s.side.content, "the heatmap is on the right")
-	ok(not s.heat:IsShown(), "not under the numbers")
-	eq(s.heatW:GetWidth(), 324, "324 wide (18 px padding)")
+	ok(T.H.visible(s.heat) and s.heat.wuberIn == s.side, "the heatmap is on the right")
+	eq(s.heat:GetWidth(), 324, "324 wide (18 px padding)")
 	local pane = UI.Fold.Pane()
-	eq(math.floor(s.heatW:GetLeft() - pane:GetLeft() + 0.5), 18, "18 from the pane's left")
-	ok(s.cutW and T.H.visible(s.cutW) and s.cutW:GetParent() == s.side.content, "the shift's split on the right (any view)")
-	ok(math.abs(pane:GetRight() - s.cutW:GetRight() - 18) < 0.5, "18 from the pane's right")
+	eq(math.floor(s.heat:GetLeft() - pane:GetLeft() + 0.5), 18, "18 from the pane's left")
+	ok(T.H.visible(s.cut) and s.cut.wuberIn == s.side, "the shift's split on the right (any view)")
+	ok(math.abs(pane:GetRight() - s.cut:GetRight() - 18) < 0.5, "18 from the pane's right")
 	ok(W.Theme.GlassWindow() and not s.frame.bgMid, "the glass lies behind both panes: the page has no background of its own, so no divider")
 	UI.Fold.Toggle()
 	w:advance(1)
 	s.update()
-	ok(T.H.visible(s.heat) and s.heat:GetParent() == s.content, "folded: the heatmap is back under the numbers")
+	ok(T.H.visible(s.heat) and s.heat.wuberIn == s.column, "folded: the heatmap is back under the numbers")
 	-- (2.3.2, S4) folded, the Me view shows the fair split too (in the one column, not the side pane)
-	ok(s.cut and s.cut:IsShown() and not s.cutW:IsShown(), "folded, Me view: the fair split card, in the column")
+	ok(s.cut:IsShown() and s.cut.wuberIn == s.column, "folded, Me view: the fair split card, in the column")
 	clean(w)
 end)
 
@@ -223,6 +222,6 @@ test("r8 driver e2e: raincheck - Wuber's paid ride fails; Ana's alert opens Give
 	local s = ana.W.UI.drive.screens.earnings
 	s.update()
 	ok(s.iou and H.visible(s.iou), "the rainchecks line shows")
-	eq(s.iou.text.wuberText, "Rainchecks: given 1 · used 0", "given 1")
+	eq(s.iou.words.wuberText, "Rainchecks: given 1 · used 0", "given 1")
 	T.clean(w)
 end)

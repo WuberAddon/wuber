@@ -96,7 +96,7 @@ local LIST = {
 	{ kind = "clipped", key = "^Rows%.lua:%d+", detail = "view Build%.lua:%d+%(Forms%.lua%) scroll %(bottom", reason = "the driver's queue is a scrolled list: since its page starts under the window's buttons (44 lower) the tour's last row crosses its bottom edge, as in any scrolled list" },
 	{ kind = "clipped", key = "^Earnings%.lua:%d+%(Tokens%.lua%) days%.", detail = "view Draw%.lua:%d+%(Forms%.lua%) Frame %(bottom", reason = "the wide Drive page's side pane (Draw.lua sidePane: a T.Scroll) holds the title card, today's takings and the heatmap: its last day label is cut by the pane's bottom edge until scrolled; the pane's content height is the sum of every card it lays (Draw.lua: p.scroll:SetContentHeight(y + 6), y including the heatmap's height and the top-window line), so the wheel reaches the end and the label is whole once scrolled into view" },
 	{ kind = "clipped", screen = "^crew", key = "^Crew%.lua:%d+", detail = "view Screens%.lua:%d+%(Forms%.lua%) Frame %(bottom", reason = "the Crew page is one long scrolled page (Screens.lua: T.Scroll): with the fair split rows (Casters' part, the rule, Run the setup again) a row at the bottom edge is cut until scrolled; Crew.lua adds every row's height to y and ends with s.scroll:SetContentHeight(y + 10), so the wheel reaches the last row whole" },
-	{ kind = "clipped", screen = "^earnings_tips", key = "^Earnings%.lua:%d+", detail = "view Screens%.lua:%d+%(Forms%.lua%) Frame %(top", reason = "the Earnings page is a scrolled page (Screens.lua: T.Scroll, content height set from the last row, Earnings.lua s.scroll:SetContentHeight(y)): the tour scrolls it down to the tips, so the chart's legend above crosses the view's top edge, as in any scrolled list; scrolling back up shows it whole" },
+	{ kind = "clipped", screen = "^earnings", key = "^Earnings%.lua:%d+%(Tokens%.lua%) ", detail = "view Window%.lua:%d+%(Forms%.lua%) scroll %(%a+ by", reason = "(3.0.0) the Earnings page is one scrolled column (UI.Page): the word its top or bottom edge crosses fades out under the soft edge, Scroll for more stands below it, and it is whole once scrolled" },
 	{ kind = "clipped", screen = "^trips", key = "^Trips%.lua:%d+", detail = "view Trips%.lua:%d+%(Forms%.lua%) scroll %(bottom", reason = "Trips is a scrolled page with a Scroll for your trips cue: since it starts under the window's buttons the first trip row crosses its bottom edge" },
 
 	-------------------------------------------------------------------------
@@ -152,9 +152,8 @@ local LIST = {
 	{ kind = "words", screen = "^customers_mail/", known = "203 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^customers_queued/", known = "155 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^demand/", known = "145 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
-	{ kind = "words", screen = "^earnings/", known = "122 words today, budget 120: 05c adds the hollow-squares caption by the key; waits for its rewrite (the word rule, plan 3)" },
-	{ kind = "words", screen = "^earnings_empty/", known = "71 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
-	{ kind = "words", screen = "^earnings_heatmap/", known = "74 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
+	{ kind = "words", screen = "^earnings/", known = "71 words folded (budget 70), 138 unfolded (budget 120): version 3 keeps every number the page had, and unfolded more of them are in sight at once" },
+	{ kind = "words", screen = "^earnings_heatmap/", known = "132 words unfolded, budget 120: the same page, scrolled" },
 	{ kind = "words", screen = "^finding_grouped/", known = "141 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^float_", known = "59 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^home_usual/", known = "141 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },

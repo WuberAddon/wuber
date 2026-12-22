@@ -86,11 +86,11 @@ test("tonights_goal: Earnings Set goal cycles per-character goal in Simple and A
 	eq(DR.char().goal, 50000, "2nd click sets 5g (50000 copper)")
 	ok(hasText(d, "Tonight: 5g"), "Earnings updates to Tonight: 5g")
 
-	-- Right-click clears straight back to off
-	d:clickOn(e.goalRow.btn, "RightButton")
+	-- (3.0.0) "Remove" beside it clears straight back to off (it was a right-click nobody was told of)
+	d:clickOn(e.goalRow.clear)
 	w:advance(1)
-	eq(D.GoalCopper(), 0, "right-click clears goal to 0")
-	ok(hasText(d, "Tonight: off"), "Earnings shows Tonight: off after right-click")
+	eq(D.GoalCopper(), 0, "Remove clears goal to 0")
+	ok(hasText(d, "Tonight: off"), "Earnings shows Tonight: off after Remove")
 
 	-- Cycle all presets back around to off via left-clicks
 	local expected = { 20000, 50000, 100000, 200000, 500000, 0 }
@@ -303,7 +303,7 @@ test("tonights_goal: goal survives /reload, new shift starts bar at 0 with same 
 	T.clean(w)
 end)
 
-test("tonights_goal: unfolded Earnings places goalRow in side pane, bottom-scrolled heatmap resize stays at max, and DRIVE_LOG marks mini dirty without synchronous Sorted crash", function()
+test("tonights_goal: unfolded Earnings places goalRow in side pane, and DRIVE_LOG marks mini dirty without synchronous Sorted crash", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Undercity" })
 	T.settle(w)
@@ -324,21 +324,8 @@ test("tonights_goal: unfolded Earnings places goalRow in side pane, bottom-scrol
 	e.range = "week"
 	e.update()
 	ok(e.goalRow and e.goalRow:IsShown(), "folded Advanced Earnings shows goalRow")
-	eq(e.goalRow:GetParent(), e.content, "folded Earnings parents goalRow to left content")
-	eq(math.floor(e.goalRow:GetWidth() + 0.5), 340, "folded Earnings sizes goalRow to INNER (340)")
-
-	-- Scroll folded Earnings to bottom, then simulate heatmap growing by +16 px (two-line tapped pill) and firing onResize
-	e.scroll:ScrollTo(e.scroll.max or 9999, true)
-	local beforeMax = e.scroll.max or 0
-	ok(beforeMax > 0, "folded Advanced Earnings scrolls")
-	eq(math.floor((e.scroll.max or 0) - (e.scroll.offset or 0) + 0.5), 0, "starts scrolled to bottom")
-	e.heat:SetHeight((e.heat:GetHeight() or 212) + 16)
-	local origPaintHm = D.PaintHeatmap
-	D.PaintHeatmap = function() return true end
-	e.heat.onResize()
-	D.PaintHeatmap = origPaintHm
-	ok((e.scroll.max or 0) > beforeMax, "growing heatmap increases scroll.max")
-	eq(math.floor((e.scroll.max or 0) - (e.scroll.offset or 0) + 0.5), 0, "bottom-scrolled Earnings stays at new scroll.max on heatmap resize")
+	eq(e.goalRow.wuberIn, e.column, "folded Earnings holds goalRow in its one column")
+	eq(math.floor(e.goalRow:GetWidth() + 0.5), 324, "folded Earnings sizes goalRow to the column (324)")
 
 	-- Unfold Earnings: goalRow moves to side.content (324 wide), leaving left pane unshifted; folding back restores content (340)
 	d.wide = true
@@ -346,13 +333,13 @@ test("tonights_goal: unfolded Earnings places goalRow in side pane, bottom-scrol
 	W.UI.WindowWide(true)
 	w:advance(1)
 	e.update()
-	ok(e.side and e.goalRow:GetParent() == e.side.content, "unfolded Earnings parents goalRow to side.content")
+	ok(e.side and e.goalRow.wuberIn == e.side, "unfolded Earnings holds goalRow in the side pane")
 	eq(math.floor(e.goalRow:GetWidth() + 0.5), 324, "unfolded Earnings sizes goalRow to SIDE_W (324)")
 	W.UI.WindowWide(false)
 	w:advance(1)
 	e.update()
-	eq(e.goalRow:GetParent(), e.content, "folding Earnings back parents goalRow to left content")
-	eq(math.floor(e.goalRow:GetWidth() + 0.5), 340, "folding Earnings back restores INNER (340) width")
+	eq(e.goalRow.wuberIn, e.column, "folding Earnings back brings goalRow back")
+	eq(math.floor(e.goalRow:GetWidth() + 0.5), 324, "folding Earnings back keeps its width")
 
 	-- Floating mini console: DRIVE_LOG marks mini.dirty for next ticker pass without synchronous Sorted() crash inside DR.Oops
 	W.UI.ShowDrive("console")

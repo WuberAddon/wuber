@@ -110,15 +110,13 @@ test("d3 e3b05: root page titles Settings, Trips and Earnings are display size o
 		local dUI = d.W.UI
 		local dWin = dUI.state.win
 		local e = dUI.drive.screens.earnings
-		local dDisp = d.W.Theme.SIZE.display
+		local dDisp = d.W.Theme.SIZE.heading -- (3.0.0: a page's heading, on the line of the window's buttons, as on every page)
 		ok(e.title and H.visible(e.title), tag .. " Earnings: title visible")
 		eq(e.title:GetText(), "Earnings", tag .. " Earnings: title text")
-		eq(fontSize(e.title), dDisp, tag .. " Earnings: display size (" .. dDisp .. ")")
-		local okEarn, msgEarn = belowHeader(e.title, dWin)
-		ok(okEarn, tag .. " Earnings: title below header (" .. tostring(msgEarn) .. ")")
+		eq(fontSize(e.title), dDisp, tag .. " Earnings: heading size (" .. dDisp .. ")")
 		ok(insideWin(e.title, dWin), tag .. " Earnings: title inside window")
 		ok(apart(e.title, e.back), tag .. " Earnings: title clear of back button")
-		ok(apart(e.title, e.dash), tag .. " Earnings: title clear of dashboard card")
+		ok(apart(e.title, e.period), tag .. " Earnings: title clear of the choice under it")
 		dUI.Toggle(false)
 		w:advance(1)
 		rUI.Toggle(false)

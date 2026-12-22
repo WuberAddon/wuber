@@ -110,6 +110,16 @@ local function tap(id, ...)
 	end
 end
 
+-- the mouse stands on something (what(view) -> the region), scrolled to its card
+local function over(card, what)
+	local go = to(card)
+	return function(g)
+		go(g)
+		g.c:hoverOn(what(view(g)))
+		g.wait(1)
+	end
+end
+
 local WEEK = { range = "week", rides = 38, copper = 1184550, open = 14 * HOUR + 30, asks = 61, tips = 21500, busy = 1, rating = 4.9,
 	records = { copper = 8421375, rides = 412, bestCopper = 412050, bestAt = 1764700000 } }
 local function week(more)
@@ -154,6 +164,13 @@ return {
 		{ id = "chart_low", title = "a target far over every bar", data = week({ target = 500000 }), after = to("chart"), views = NARROW, shows = { "Earnings", "Gold an hour, by time of day" } },
 		{ id = "month", title = "thirty days", data = week({ range = "month", try = { wday = 3, hour = 15 } }), after = to("heat"), shows = { "Earnings" } },
 		{ id = "tapped", title = "a square tapped", data = week({ try = { wday = 3, hour = 15 } }), after = tap(6 * 24 + 19, "heat"), shows = { "Earnings" } },
+		{ id = "tapped_empty", title = "a square with nothing in it, tapped", data = week(), after = tap(24, "heat"), views = NARROW, shows = { "Earnings", "Mon 00:00 · nothing yet" } },
+		{ id = "bar_closed", title = "the mouse on an hour that was never open", data = week(), after = over("chart", function(v) return v.chart.bars[3] end), views = NARROW,
+			shows = { "Earnings", { "never open at this hour · 0 rides · 0 min open · 0 riders asked", anywhere = true } } },
+		{ id = "bar_short", title = "the mouse on an hour open too short", data = week(), after = over("chart", function(v) return v.chart.bars[9] end), views = NARROW, shows = { "Earnings" } },
+		{ id = "tip_map", title = "the mouse on the squares' title", data = week(), after = over("heat", function(v) return v.heat.title end), views = NARROW, shows = { "Earnings", { "Peak hours", anywhere = true } } },
+		{ id = "tip_top", title = "the mouse on the best window", data = week(), after = over("heat", function(v) return v.top end), views = NARROW, shows = { "Earnings", { "Top window", anywhere = true } } },
+		{ id = "tip_try", title = "the mouse on an hour to try", data = week({ try = { wday = 3, hour = 15 } }), after = over("heat", function(v) return v.try end), views = NARROW, shows = { "Earnings", { "Try this hour", anywhere = true } } },
 		{ id = "tips", title = "too little open time for a best window", data = { rides = 1, copper = 9000, open = 25, asks = 2, few = { { wday = 2, hour = 19, copper = 9000, rides = 1, open = 25, asks = 2 }, { wday = 4, hour = 9, copper = 0, rides = 0, open = 0, asks = 3 } },
 			try = { wday = 4, hour = 9 } }, after = to("heat"), shows = { "Earnings", { "Open a few hours to find your best ones", anywhere = true } } },
 		{ id = "split", title = "the split, rainchecks and thank-yous", data = week({ crew = true, split = SPLIT, rainchecks = 3, thanks = THANKS }), after = to("cut"), shows = { "Earnings", { "Fair split, this shift", anywhere = true } } },

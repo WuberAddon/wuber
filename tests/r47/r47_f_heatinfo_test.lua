@@ -25,11 +25,10 @@ test("r47 f: audit C58r-1: tapping a busy square after a short one draws its num
 	local a, W, hm, cell = setup(w)
 	a:click(cell(4, 9)) w:advance(0.5)
 	local _, ctl = hm.info:GetFont()
-	eq(ctl, 11, "control: a square with a short line is drawn at 11")
 	a:click(cell(1, 0)) w:advance(0.5)          -- a quiet square: a narrow pill
 	a:click(cell(3, 20)) w:advance(0.5)         -- the busy one: its line is longer than that pill
 	local _, size = hm.info:GetFont()
-	ok(size >= 11, "the numbers of the busy square are drawn at size " .. tostring(size) .. " (not 11) although the pill is "
-		.. tostring(hm.pill:GetWidth()) .. " wide and the same tap from a fresh page fits at 11")
+	eq(size, ctl, "the busy square's numbers are drawn as large as a short line")
+	ok(size >= 11 and not hm.info:IsTruncated(), "and whole")
 	T.clean(w)
 end)

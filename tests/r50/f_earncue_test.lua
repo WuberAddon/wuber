@@ -22,9 +22,12 @@ local function below(s)
 		end
 		for _, ch in ipairs({ f:GetChildren() }) do walk(ch) end
 	end
-	walk(s.content)
+	walk(s.column.body)
 	return n
 end
+
+-- (3.0.0) the words are the shared column's own
+local function cue(s) return s.column.cueLabel ~= nil and s.column.cueLabel:IsVisible() end
 
 local function earn(scope, wide)
 	local w = T.newWorld()
@@ -47,14 +50,14 @@ end
 local function unfolded(scope)
 	local w, W, s = earn(scope, true)
 	ok(W.Driver.Wide("earnings"), "control: unfolded")
-	ok(s.cue:IsShown() == (below(s) > 0), "cue " .. tostring(s.cue:IsShown()) .. " but " .. below(s) .. " items below")
+	ok(cue(s) == (below(s) > 0), "cue " .. tostring(cue(s)) .. " but " .. below(s) .. " items below")
 	T.clean(w)
 end
 local function folded(scope)
 	local w, W, s = earn(scope, false)
 	ok(not W.Driver.Wide("earnings"), "control: folded")
 	ok(below(s) > 0, "control: something lies below")
-	ok(s.cue:IsShown(), "the cue shows")
+	ok(cue(s), "the cue shows")
 	T.clean(w)
 end
 test("r50 f: unfolded Earnings (me): the cue shows only while something lies below the view", function() unfolded("me") end)

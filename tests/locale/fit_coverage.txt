@@ -294,6 +294,7 @@ drawn	Classic
 drawn	Clean pickup
 drawn	Clear
 drawn	Click a size: the window changes at once. You can change it any time in Settings, This window.
+drawn	Click again to reset
 drawn	Click to help
 drawn	Clickers
 drawn	Clickers available
@@ -365,6 +366,7 @@ drawn	Driving window: the console under your big button.
 drawn	Driving: %s · %s · %s today
 drawn	EU
 drawn	Each ruleset is its own world. You only see your own.
+drawn	Each square is one hour of one weekday: the stronger the violet, the more you earned per hour open. Outlined squares: riders asked while you were closed. Tap a square for its numbers.
 drawn	Each window says yes once.
 drawn	Earn your first 5-star rider rating.
 drawn	Earnings
@@ -385,6 +387,7 @@ drawn	Explore: see the flight paths you're missing, who can summon you there, an
 drawn	Explorer
 drawn	FLIGHT MAP
 drawn	FLIGHT PATHS NOTED
+drawn	Fair split, this shift
 drawn	Fares only
 drawn	Favourite driver: %s
 drawn	Favourite drivers online
@@ -437,6 +440,7 @@ drawn	Go-to: %s (%s)
 drawn	Goal reached
 drawn	Gold Aviator Shades over other players' heads.
 drawn	Gold Aviator Shades: %s left
+drawn	Gold an hour, by time of day
 drawn	Good summon from %s?
 drawn	Got an idea?
 drawn	Got it
@@ -649,6 +653,7 @@ drawn	Only you and your own windows see notes. Never the rider.
 drawn	Oops, false lead
 drawn	Open
 drawn	Open - waiting for riders
+drawn	Open a few hours to find your best ones
 drawn	Open a flight map here once and Wuber can compare flying with a summon.
 drawn	Open drivers in %s now (%d): lowest %s, middle %s, highest %s
 drawn	Open drivers now: lowest %s, middle %s, highest %s
@@ -686,6 +691,7 @@ drawn	Pay %s %s
 drawn	Pay %s by trade when you land. Nothing up front.
 drawn	Pay by trade after you arrive
 drawn	Pay your helpers by trade.
+drawn	Peak hours
 drawn	People in your group now. Warlocks summon and click; anyone else clicks the portal.
 drawn	Pick a customer on the left: their note, rides and Gifted stamp show here.
 drawn	Pick a style and how much motion you like.
@@ -759,6 +765,7 @@ drawn	Ride again · %s · %s
 drawn	Ride ended
 drawn	Ride home gives the drivers' list more room with a smaller map you can hide or show.
 drawn	Ride streak
+drawn	Riders asked for summons at this hour while you were closed.
 drawn	Riders can see you
 drawn	Riders can't see you
 drawn	Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail.
@@ -957,6 +964,7 @@ drawn	Tonight's goal
 drawn	Tonight: %s
 drawn	Tonight: off
 drawn	Too many chat channels for Wuber. Leave one: type /leave and its number.
+drawn	Top window
 drawn	Trade %s %s
 drawn	Trade %s after you arrive
 drawn	Travel to %s first. Wuber summons riders to where you stand.
@@ -965,6 +973,7 @@ drawn	Try %s %s
 drawn	Try again a little later.
 drawn	Try another driver
 drawn	Try another word, like sound, invite or map.
+drawn	Try this hour
 drawn	Trying again in %d s. Riders who already know you can still book you.
 drawn	Two Warlocks in one crew: with "Take the next rider while one is on the way" on, the free Warlock's button offers the next rider.
 drawn	Two clickers in the group
@@ -1166,7 +1175,11 @@ drawn	Zeppelin
 drawn	a wish, not a payment
 drawn	about %d min
 drawn	about %s
+drawn	an hour open
 drawn	auto: 5, or 10 with a crew of 3+
+drawn	average, last 30 days
+drawn	average, last 7 days
+drawn	average, today
 drawn	baller mode shades sunglasses aviator gold head overhead plates
 drawn	battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance
 drawn	casts %s
@@ -1189,6 +1202,7 @@ drawn	left the group before the summon
 drawn	let go to apply
 drawn	matches: %s
 drawn	my window
+drawn	never open at this hour
 drawn	no answer
 drawn	no clicks yet
 drawn	no driver yet
@@ -1197,8 +1211,10 @@ drawn	no second summon while it is up: it would waste a Soul Shard
 drawn	nobody is summoned: tap Resume
 drawn	nobody new is invited: tap Resume
 drawn	not enough mana for the summon
+drawn	not enough time open yet
 drawn	not on %s
 drawn	not yet this shift
+drawn	nothing yet
 drawn	on %s
 drawn	on %s only
 drawn	owes %s

@@ -24,14 +24,14 @@ test("r47 b4: C58r-2 tapping a dark square on an empty heatmap flashes a white f
 	local w = T.newWorld()
 	local a, W, hm, cell = setup(w)
 	a:click(cell(3, 20)) w:advance(0.5)
-	ok(hm.sel:IsShown() and hm.pill:IsShown(), "control: a tap with data shows frame and pill")
+	ok(hm.sel:IsShown() and hm.info:IsShown(), "control: a tap with data shows frame and pill")
 	W.Drive.Heatmap = function() return nil end   -- a new driver: nothing logged yet
 	W.UI.drive.screens.earnings.update() w:advance(1)
 	ok(hm.empty:IsShown(), "control: the empty note is up")
-	ok(not hm.sel:IsShown() and not hm.pill:IsShown(), "control: frame and pill are gone when empty")
+	ok(not hm.sel:IsShown() and not hm.info:IsShown(), "control: frame and pill are gone when empty")
 	a:click(cell(1, 0))                          -- no time passes: what the player sees at the tap
 	ok(not hm.sel:IsShown(), "the player sees a white selection frame on a square of an empty heatmap")
-	ok(not hm.pill:IsShown(), "the player sees a pill reading '" .. tostring(hm.info:GetText()) .. "' under the 'open for a few hours' note")
+	ok(not hm.info:IsShown(), "the player sees a pill reading '" .. tostring(hm.info:GetText()) .. "' under the 'open for a few hours' note")
 	T.clean(w)
 end)
 
@@ -50,8 +50,8 @@ test("r47 b4: C58r-4 after the frame is hidden mid-glide, the next tap's frame j
 	W.Drive.Heatmap = data
 	e.update() w:advance(0.5)
 	a:click(B_) w:advance(0.5)                          -- tap Thu 09:00, wait for the glide
-	local want = 36 + B_.hour * hm.cw - 1
+	local want = B_.x - 1
 	local gotx = hm.sel.x
-	ok(math.abs(gotx - want) < 0.5, "the white frame sits at x=" .. tostring(gotx) .. " (Wed 20:00 is " .. (36 + A_.hour * hm.cw - 1) .. ") but the pill describes Thu 09:00 (x=" .. want .. ")")
+	ok(math.abs(gotx - want) < 0.5, "the white frame sits at x=" .. tostring(gotx) .. " (Wed 20:00 is " .. (A_.x - 1) .. ") but the pill describes Thu 09:00 (x=" .. want .. ")")
 	T.clean(w)
 end)
