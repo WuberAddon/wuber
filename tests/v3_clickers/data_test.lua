@@ -76,7 +76,7 @@ test("v3 clickers data: a Warlock whose crew is short: I need clickers opens, pa
 	eq(d.need, "asking") eq(d.head, "1 clicker to go") eq(d.main, nil) eq(d.text, nil) eq(#d.rows, 0) eq(d.empty, nil) eq(d.portal.sweep, true)
 	eq(#d.ask, 2) eq(d.ask[1].switch.on, true) eq(d.ask[1].sub, "You show on other players' Clickers tab. Riders see you once 2 clickers are in your group.")
 	eq(d.ask[2].title, "Dan Pike") eq(d.ask[2].sub, "wants to click")
-	eq(d.availHead, "Clickers available") eq(d.avail[1].sub, "Orgrimmar" .. DOT .. "just now")
+	eq(d.availHead, "Clickers available") eq(d.avail[1].sub, "Orgrimmar") eq(d.avail[1].where, "just now")
 	local sent = K.asked(a)
 	eq(C.click(K.mod(a), d.ask[2].offer), true) eq(C.click(K.mod(a), d.avail[1].offer), true)
 	eq(T.list(sent, ", "), "Dan Pike, Finn Oakley")
@@ -101,6 +101,18 @@ test("v3 clickers data: in somebody's crew: the plain reason; an I need clickers
 	eq(d.main, nil) eq(d.can, nil, "who is in a crew is no free clicker")
 	local yes, why = K.mod(a).Acts.need(before.arg)
 	eq(yes, false) eq(why, "changed") eq(DR.IsOpen(), false) eq(W.Clickers.Asking(), false)
+	T.clean(w)
+end)
+
+test("v3 clickers data: a Warlock whose crew is complete is told so, asks for nobody and still sees who asks", function()
+	local w, a = C.driver({ crew = { BEA, { "Cal Brown", "helper", true } }, group = { "Bea Jones", "Cal Brown" } })
+	a.crewRule = true w:advance(2)
+	a.W.Drive.CrewHere = function() return 3 end
+	a.W.Clickers.CanAsk = function() return false, "crew" end
+	K.hear(a, "ask", "Dan Pike")
+	local d = K.data(a)
+	eq(d.need, "ready") eq(d.head, "Crew ready") eq(d.main, nil) eq(d.ask, nil) eq(d.portal.dots, d.portal.of) eq(d.portal.sweep, false)
+	eq(d.first, true) eq(#d.rows, 1)
 	T.clean(w)
 end)
 
