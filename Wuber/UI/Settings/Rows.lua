@@ -4,7 +4,7 @@
 --   section() starts a new group under a quiet heading that does not say the page's name again.
 -- API: UI.settings
 -- Internals: LISTWORDS, buildOverHead, buildNoteRows, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, btn, index, buildDriving, keyRow, optToggle, tipsOn, setTips, buildDriving2, buildDriving3, buildRiding8, buildRidingAdv, syncStarterNote, resetEarningsRow,
---   buildWindow8, languageRow, streamRow, eatsRow, stowRows, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
+--   eatsRow, stowRows, sync8, buttonRow, call, db, dopts, hiddenCount, inCombat, isWarlock, row, runCheck,
 --   safeScript, section, headingText, groupAt, grow, set, st, toggleRow, friendlyPlatesOn, turnOnPlates, newerVersion, aboutText,
 --   syncUpdates (round 11); (decisions N) resetDone ("3 settings reset." with Undo for 10 s), SENDING and sendingRow (the
 --   one quiet row that states what Wuber sends, and how much; its numbers are the code's: see SENDING);
@@ -1961,86 +1961,6 @@ function Mod.stowRows(parent, y)
 		function() return db().stowEasy == true end, function(on) call(Stow.SetEasy, on and true or false) end)
 end
 
--- (2.5.0, the languages) "Show Wuber in English": only on a client whose language Wuber shows to players, so an
--- English client (and one whose language Wuber has no file for) has no such row. It is there whether Wuber shows
--- that language or English right now: it is the way back too. Core/Locale.lua reads the setting at ADDON_LOADED.
-local function languageRow(parent, y)
-	if not (type(W.Locale.Offered) == "function" and W.Locale.Offered()) then return y end
-	y = toggleRow(parent, y, "showEnglish", W.L["Show Wuber in English"], W.L["Wuber's own text in English instead of your game's language; a change takes effect after a /reload."], "",
-		function() return db().showEnglish == true end, function(on) set("showEnglish", on and true or nil) end)
-	return y
-end
-
--- (2.7.1) "Streaming: hide names": Wuber's own windows show other players as "Rider 1" / "Driver 2" (W.ShowName); off by default.
--- Display only: nothing sent, saved or matched changes. The windows redraw at once.
-local function streamRow(parent, y)
-	return toggleRow(parent, y, "streamHide", W.L["Streaming: hide names"], W.L["Other players show as Rider 1 or Driver 2 in Wuber."],
-		W.L["On: Wuber's own windows show other players as Rider 1, Driver 2 and so on instead of their names, so a stream of your screen does not show them there. A player keeps the same number until you log out. Whispers, invites and trades still use their real names, and the game's own windows and chat do not change. Nothing about it is sent to other players. Off: names show as usual."],
-		function() return db().streamHide == true end,
-		function(on)
-			set("streamHide", on and true or false)
-			if type(UI.Refresh) == "function" then UI.Refresh(true) end
-		end)
-end
-
--- (2.7.2) "Streaming: login cover marker": UI.StreamMark draws its block while in the world (it listens to SETTINGS).
-local function streamMarkRow(parent, y)
-	-- (the tooltip is named on the row's own line: the text fit coverage reads it as a tooltip, which sizes itself)
-	return toggleRow(parent, y, "streamMark", W.L["Streaming: login cover marker"], W.L["A tiny mark the Wuber Streamer Kit looks for."], W.L["On: while you are in the world, Wuber draws a tiny two-colour block in the top-left corner of the game. The Wuber Streamer Kit looks for it in OBS and shows your game on stream only while the block is there, so the login screen and your account name never reach your viewers. The kit's overlay hides the block. Nothing is sent to other players. Off: no block."],
-		function() return db().streamMark == true end, function(on) set("streamMark", on and true or false) end)
-end
-
-local function foldDB()
-	local d = db()
-	return type(d.fold) == "table" and d.fold or {}
-end
-
-local function buildWindow8(rest, y)
-	local wr
-	wr, y = row(rest, y, W.L["Wide pages"], W.L["Some pages open out to two panes."],
-		W.L["Auto: pages that need room (the drivers, booking, trips, settings and the Drive screens) open wide when your game window has room. Always narrow: Wuber stays phone-sized. The button at the top of the window opens or closes a page too."], 84)
-	local resetW = Mod.pillW(W.L["Reset"], 80, 30) -- (gauntlet #43) the label's room is the width less the height: 64 left 34, too little for "Reset" at a big window scale
-	local seg = Mod.segmented(wr, {
-		{ value = "auto", label = W.L["Auto"], tip = W.L["Open wide where it helps, when there is room."] },
-		{ value = "narrow", label = W.L["Always narrow"], tip = W.L["Always phone-sized."] },
-	}, foldDB().narrow and "narrow" or "auto", function(v)
-		if type(UI.WindowWide) == "function" then
-			call(UI.WindowWide, v == "auto")
-		else
-			local d = db()
-			if type(d.fold) ~= "table" then d.fold = { v = 1, pages = {} } end
-			d.fold.narrow = v == "narrow"
-		end
-		W.Fire("SETTINGS", "fold")
-	end, INNER - 28 - resetW - 8, 30, { byLabel = true }) -- (#266) segments sized by their words: "Always narrow" is the longer one
-	seg:SetPoint("BOTTOMLEFT", wr, "BOTTOMLEFT", 16, 12)
-	st.controls.foldWide = seg
-	local resetBtn = T.Pill(wr, W.L["Reset"], "dark", resetW, 30)
-	resetBtn:SetPoint("LEFT", seg, "RIGHT", 8, 0)
-	resetBtn.fill:SetColor("raised")
-	resetBtn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
-	safeScript(resetBtn, "OnClick", function()
-		local F = UI.Fold
-		-- (decisions N) what the reset forgets (each page's choice, Always narrow), kept only in the Undo
-		local f0, n, pages = foldDB(), 0, {}
-		local narrow = f0.narrow == true
-		for k, v in pairs(type(f0.pages) == "table" and f0.pages or {}) do pages[k] = v n = n + 1 end
-		if narrow then n = n + 1 end
-		if type(F) == "table" and type(F.Reset) == "function" then call(F.Reset) end
-		if st.controls.foldWide and st.controls.foldWide.SetValue then st.controls.foldWide:SetValue("auto", true) end
-		resetDone(n, function()
-			local f = foldDB()
-			f.pages, f.narrow = pages, narrow
-			if type(F) == "table" then call(F.Apply) end
-			if st.controls.foldWide and st.controls.foldWide.SetValue then st.controls.foldWide:SetValue(narrow and "narrow" or "auto", true) end
-			W.Fire("SETTINGS", "fold")
-		end, W.L["Every page is back to Auto"])
-	end)
-	T.Tip(resetBtn, W.L["Reset"], W.L["Each page remembers whether you opened or closed it with the button at the top. This forgets them all: every page goes back to Auto."])
-	st.controls.foldReset = resetBtn
-	return y
-end
-
 local function buildDriving3(drive, dy)
 	-- (round 13, I26) riders and notes
 	dy = section(drive, dy + 4, W.L["Driving: riders and notes"])
@@ -2118,11 +2038,6 @@ local function sync8()
 			local v = DR().WhisperChoice(key)
 			if ws.value ~= v then ws:SetValue(v) end
 		end
-	end
-	local fw = c.foldWide
-	if fw then
-		local v = foldDB().narrow and "narrow" or "auto"
-		if fw.value ~= v then fw:SetValue(v) end
 	end
 	if c.bookMaxGold and not c.bookMaxGold.pending then
 		local v = math.max(1, math.min(20, math.floor((N(db().bookMaxGold) or 10) + 0.5)))
@@ -2310,10 +2225,6 @@ Mod.buildDriving3 = buildDriving3
 Mod.buildRiding8 = buildRiding8
 Mod.buildOverHead = buildOverHead
 Mod.buildRidingAdv = buildRidingAdv
-Mod.buildWindow8 = buildWindow8
-Mod.languageRow = languageRow
-Mod.streamRow = streamRow
-Mod.streamMarkRow = streamMarkRow
 Mod.sync8 = sync8
 Mod.buttonRow = buttonRow
 Mod.call = call
@@ -2334,90 +2245,7 @@ Mod.st = st
 Mod.tipsOn = tipsOn
 Mod.toggleRow = toggleRow
 Mod.fieldRow = fieldRow
-local function themeRow(parent, y)
-	local order = type(T.THEME_ORDER) == "table" and T.THEME_ORDER or { "classic" }
-	local cols = #order <= 4 and math.max(1, #order) or 3
-	local nRows = math.ceil(#order / cols)
-	local gapT, btnH, rowGap = 6, 48, 6
-	local belowH = nRows * btnH + math.max(0, nRows - 1) * rowGap + 6
-	local tr
-	tr, y = row(parent, y, W.L["Theme"], W.L["Look of the Wuber window."],
-		W.L["Changes the colours of the Wuber window at once without /reload. Pre-baked bezel art, badges and the floating driver button keep their own look."], 54 + belowH)
-	local themeCtl = { buttons = {}, byId = {}, value = T.ThemeId and T.ThemeId() or "classic" }
-	local btnW = math.floor((INNER - 28 - gapT * math.max(0, cols - 1)) / cols)
-	local function paintThemes()
-		local cur = type(T.ThemeId) == "function" and T.ThemeId() or "classic"
-		themeCtl.value = cur
-		for _, tb in ipairs(themeCtl.buttons) do
-			local on = tb.themeId == cur
-			tb.selected = on
-			tb.ring:SetShown(on)
-			tb.bg:SetColor((on or tb.hover) and "hover" or "raised")
-		end
-	end
-	themeCtl.Paint = paintThemes
-	function themeCtl.SetValue(self, id)
-		if type(T.SetTheme) == "function" then T.SetTheme(id) end
-		paintThemes()
-	end
-	for i, tid in ipairs(order) do
-		local th = type(T.THEMES) == "table" and T.THEMES[tid]
-		if type(th) == "table" and type(th.c) == "table" then
-			local colIdx = (i - 1) % cols
-			local rowIdx = math.floor((i - 1) / cols)
-			local tb = CreateFrame("Button", nil, tr.below)
-			tb:SetSize(btnW, btnH)
-			tb:SetPoint("TOPLEFT", tr.below, "TOPLEFT", colIdx * (btnW + gapT), -2 - rowIdx * (btnH + rowGap))
-			tb:RegisterForClicks("LeftButtonUp")
-			tb.themeId, tb.value = tid, tid
-			tb.bg = T.Rounded(tb, "raised", 10, "BACKGROUND", 0)
-			tb.ring = T.Outline(tb, "accent", 2)
-			tb.ring:SetShown(false)
-			tb.chosen = tb.ring
-			-- Live preview swatch showing this theme's fixed surface, card, accent and gold colours.
-			local sw = CreateFrame("Frame", nil, tb)
-			sw:SetSize(btnW - 14, 18)
-			sw:SetPoint("TOP", tb, "TOP", 0, -6)
-			sw.bg = T.Line(sw, { th.c.black[1], th.c.black[2], th.c.black[3], 1 }, 1, "ARTWORK")
-			sw.bg:SetAllPoints(sw)
-			sw.card = T.Line(sw, { th.c.card[1], th.c.card[2], th.c.card[3], 1 }, 1, "OVERLAY")
-			sw.card:SetSize(math.floor((btnW - 14) * 0.48), 10)
-			sw.card:SetPoint("LEFT", sw, "LEFT", 4, 0)
-			sw.accent = T.Circle(sw, 8, { th.c.accent[1], th.c.accent[2], th.c.accent[3], 1 }, "OVERLAY")
-			sw.accent:SetPoint("RIGHT", sw, "RIGHT", -13, 0)
-			sw.gold = T.Circle(sw, 8, { th.c.gold[1], th.c.gold[2], th.c.gold[3], 1 }, "OVERLAY")
-			sw.gold:SetPoint("RIGHT", sw, "RIGHT", -3, 0)
-			tb.swatch = sw
-			tb.label = T.Text(tb, "caption", "white", "CENTER", "medium")
-			tb.label:SetPoint("BOTTOM", tb, "BOTTOM", 0, 5)
-			tb.label:SetWidth(btnW - 8)
-			tb.label:SetText(th.name or tid)
-			safeScript(tb, "OnEnter", function(self)
-				self.hover = true
-				self.bg:SetColor("hover")
-			end)
-			safeScript(tb, "OnLeave", function(self)
-				self.hover = nil
-				self.bg:SetColor(self.selected and "hover" or "raised")
-			end)
-			T.Press(tb, { fill = tb.bg })
-			safeScript(tb, "OnClick", function(self)
-				if type(T.SetTheme) == "function" then T.SetTheme(self.themeId) end
-				paintThemes()
-				if type(UI.UpdateSettings) == "function" then UI.UpdateSettings() end
-			end)
-			T.Tip(tb, th.name or tid, W.Lf("%s Applies at once without /reload. Pre-baked bezel art, badges and the floating driver button keep their own look.", th.desc or ""))
-			themeCtl.buttons[#themeCtl.buttons + 1] = tb
-			themeCtl.byId[tid] = tb
-		end
-	end
-	paintThemes()
-	st.controls.theme = themeCtl
-	st.themeRow = tr
-	return y
-end
 
 Mod.LISTWORDS = LISTWORDS -- (driver list C) the draft words, for tests
-Mod.themeRow = themeRow
 Mod.friendlyPlatesOn = friendlyPlatesOn
 Mod.turnOnPlates = turnOnPlates

@@ -1215,6 +1215,7 @@ function UI.UpdateSettings()
 		st.keyRow.desc:SetText(k and W.Format(W.LC("key", "On %s"), k) or W.L["None set"])
 	end
 	sync8()
+	if LookMod.syncWidePages then LookMod.syncWidePages() end
 	local ch = type(W.Char) == "function" and call(W.Char)
 	local badge = type(ch) == "table" and S(ch.badge) or ""
 	local rm = type(T.ReduceMotion) == "function" and T.ReduceMotion() == true or false
