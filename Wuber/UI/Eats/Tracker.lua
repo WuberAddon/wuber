@@ -1,6 +1,6 @@
 -- Module: UI.Eats.Tracker
--- Purpose: Wuber Eats, the map of an order on its way. On the buyer's order (Eats.TrackerDraw, called by UI.Eats.Shop): the Mage's name and
---   title, a strip of map with the courier at the Mage's last real reported position, the buyer's own spot and the straight dots between
+-- Purpose: Wuber Eats, the map of an order on its way. On the buyer's order (Eats.TrackerDraw, called by UI.Eats.Shop, which has said
+--   who brings it): a strip of map with the courier at the Mage's last real reported position, the buyer's own spot and the straight dots between
 --   them, how far and how long (an honest estimate) and the joke a real fact allows. On the Mage's console (Eats.DrawTrack fills
 --   console.track): the same for the buyer. When the other one is not on this map the words say where they are, and no map is
 --   drawn. Nothing that holds words is ever drawn bigger or smaller. Under Reduce motion the dots stand still (UI.Map.Route); with
@@ -29,14 +29,14 @@ local function whereIs(id) return Eats.PinView(id) end
 
 -- [data]
 -- The order on its way, for the buyer (arg.role "buyer") or the Mage who brings it ("mage"): no id, no order on its way.
---   name, title        the Mage's name and title (the buyer sees them)
+--   name               the other one's name
 --   pin                { map, x, y, alpha }: where the other one was last seen; nil: not known
 --   line               what there is to say about that place, wherever it is drawn
 --   away, heading      said instead when the pin is not on this map: where the other one is, and which way
 --   estimate, joke     how far and how long; and the joke a real fact allows
 --   asking             the Mage only: no place yet, and it is too early to say that there will be none
 local GRACE = 4.5 -- seconds a buyer's first position may take
-local FIELDS = { "id", "name", "title", "line", "away", "heading", "estimate", "joke", "asking" }
+local FIELDS = { "id", "name", "line", "away", "heading", "estimate", "joke", "asking" }
 
 local function mineToBring()
 	local o = Eats.ActiveOrder()
@@ -67,9 +67,6 @@ function Mod.Data(arg, out)
 	out.line, out.estimate = Eats.TrackLine(o.id), Eats.EstimateText(o.id)
 	if buyer then
 		out.name = W.ShowName(tostring(o.mageName or "?"), "mage", "as")
-		for _, c in ipairs(Eats.Couriers()) do
-			if c.key == o.mage and c.rank then out.title = Eats.TitleName(c.rank) end
-		end
 		out.line = out.line or v.line
 		local _, joke = Eats.TrackJoke(o.id)
 		out.joke = joke
@@ -120,8 +117,6 @@ local function build(holder, inner, role)
 	f:SetSize(inner, 1)
 	local tr = { frame = f, role = role, inner = inner, data = {}, asks = { role = role } }
 	local c = T.Column(f, { pad = 0, gap = "gap.small" })
-	tr.courier = c:Add(T.Text(c.body, "body", "white", "LEFT", "bold"))
-	tr.title = c:Add(T.Text(c.body, "caption", "quiet", "LEFT", "regular"), { gap = 0 })
 	-- the strip goes from one side of the card to the other, so it needs no corners of its own
 	local over = T.Look("pad.card") - 1
 	tr.map = c:Add(CreateFrame("Frame", nil, c.body), { gap = "gap.usual" })
@@ -129,7 +124,7 @@ local function build(holder, inner, role)
 	tr.panel = HM.NewPanel(tr.map, { w = inner + 2 * over, h = MAP_H })
 	tr.panel:ClearAllPoints()
 	tr.panel:SetPoint("TOPLEFT", tr.map, "TOPLEFT", -over, 0)
-	tr.panel.shade:Hide() -- (no words on it: nothing to darken)
+	if tr.panel.shade then tr.panel.shade:Hide() end -- (no words on it: nothing to darken. The new Ride home's map has none)
 	tr.pin = newPin(tr.panel, role == "buyer")
 	tr.status = c:Add(T.Text(c.body, "sub", "quiet", "LEFT", "regular"))
 	tr.estimate = c:Add(T.Text(c.body, "sub", "white", "LEFT", "medium"))
@@ -154,7 +149,7 @@ local function paint(tr, d, lay)
 	tr.pin:SetShown(pin ~= nil)
 	-- (where the other one is comes first: strong while no map shows it)
 	tr.status:SetTextColor(T.RGB(pin and "quiet" or "white"))
-	for part, words in pairs({ courier = tr.role == "buyer" and d.name or "", title = d.title or "", status = status or "", estimate = estimate or "", joke = d.joke or "" }) do
+	for part, words in pairs({ status = status or "", estimate = estimate or "", joke = d.joke or "" }) do
 		tr[part]:SetText(words)
 		tr[part]:SetShown(words ~= "")
 	end
@@ -169,7 +164,8 @@ local function dots(tr, lay, pin)
 	if not (pin and lay.px and lay.py) or W.db.fx == "off" then return map.HideRouteOnPanel(m) end
 	local w = m.mapW
 	local function at(x, y)
-		return { math.max(0.03, math.min(0.97, (lay.ox + x * lay.cw) / w)), math.max(0.05, math.min(0.95, (y * lay.ch - lay.up) / MAP_H)) }
+		-- (inside the same edge as the pin: the line ends under it, and nothing of it is cut off)
+		return { math.max(EDGE, math.min(w - EDGE, lay.ox + x * lay.cw)) / w, math.max(EDGE, math.min(MAP_H - EDGE, y * lay.ch - lay.up)) / MAP_H }
 	end
 	map.RouteOnPanel(m, at(lay.px, lay.py), at(pin.x, pin.y), { level = 3 })
 end
@@ -214,7 +210,7 @@ local function draw(holder, field, inner, role)
 end
 
 -- Eats.TrackerDraw(holder, inner, y) -> the y below the tracker on the buyer's order (y itself while no order is on its way: nothing
--- shows). holder.wuberEatsTracker = { id (the order's), frame, panel, pin, courier, title, status, estimate, joke }
+-- shows). holder.wuberEatsTracker = { id (the order's), frame, panel, pin, status, estimate, joke }
 function Eats.TrackerDraw(holder, inner, y)
 	y = tonumber(y) or 0
 	if type(holder) ~= "table" then return y end

@@ -7,7 +7,13 @@ local MAGES = {
 	{ key = "tal-demo", name = "Talvenorith", map = 1453, sameZone = false, water = "r", food = 0, fee = 25000, rank = 3, age = 9 },
 	{ key = "low-demo", name = "Bramwell", map = ORGRIMMAR, sameZone = true, water = 0, food = 20, fee = 1000, rank = 1,
 		maxWater = 0, maxFood = 4, readyWater = 0, readyFood = 20, age = 5 },
+	-- as long as names and fees get
+	{ key = "mom-demo", name = "Mommagwomwen", map = 1424, sameZone = false, water = 20, food = 20, fee = 125075, rank = 6, age = 1 },
+	{ key = "wom-demo", name = "Wommelgrumwa", map = 1424, sameZone = false, water = 20, food = 20, fee = 125075, rank = 5, age = 2 },
+	{ key = "ham-demo", name = "Hammerdwomma", map = 1424, sameZone = false, water = 0, food = 20, fee = 125075, rank = 4, age = 3 },
 }
+-- one of the game's longest zone names (the fake game knows no zone in German or Russian)
+local FOOTHILLS = { deDE = "Vorgebirge des H\195\188gellands", ruRU = "\208\159\209\128\208\181\208\180\208\179\208\190\209\128\209\140\209\143 \208\165\208\184\208\187\209\129\208\177\209\128\208\176\208\180\208\176" }
 local WARES = { { item = 8078, stacks = 2 }, { item = 8076, stacks = 1 } }
 
 local function order(state, more)
@@ -26,6 +32,7 @@ local function data(g)
 	local E, d = g.W.Eats, g.data or {}
 	local W, says = g.W, d.says or {}
 	W.SetAdvanced(d.simple ~= true)
+	if d.long then W.Mod("Eats.Order").zoneName = function() return FOOTHILLS[g.env.GetLocale()] or "Hillsbrad Foothills" end end
 	local heard = {}
 	for i, n in ipairs(d.mages or {}) do heard[i] = MAGES[n] end
 	local function say(name, value) E[name] = function() return value end end
@@ -100,10 +107,14 @@ return {
 		{ id = "fight", title = "Order pressed in a fight", data = { mages = { 1 } }, after = fight, shows = { "Order food", "After combat" } },
 		{ id = "simple", title = "the simple view, from the mark", data = { mages = { 1 }, simple = true }, views = { "folded" }, after = list, shows = { "Back" } },
 		{ id = "list", title = "the Mages, after Order water", data = { mages = { 1, 2, 3 } }, after = press("orderWater"), shows = { "Back", { "Miarosalind", part = true }, { "Talvenorith", part = true }, { "Bramwell", part = true } } },
+		{ id = "names", title = "three long names and zones", data = { mages = { 4, 5, 6 }, long = true }, after = press("orderWater"),
+			shows = { "Back", { "Mommagwomwen", part = true }, { "Wommelgrumwa", part = true }, { "Hammerdwomma", part = true } } },
 		{ id = "sheet", title = "ordering", data = { mages = { 1 } }, after = press("orderWater"), shows = { "Back" } },
 		{ id = "waiting", title = "waiting for the Mage's answer", data = { mages = { 1 }, order = order("waiting") }, shows = { "Cancel" } },
 		{ id = "coming", title = "on the way, the Mage on the map", data = { mages = { 1 }, order = order("accepted"), pin = PIN, says = { EstimateText = ESTIMATE } },
 			shows = { { "About %d yards. About %d min (a guess).", part = true } } },
+		{ id = "edge", title = "on the way, further off than the map shows", data = { mages = { 1 }, order = order("accepted"), pin = { state = "shown", map = ORGRIMMAR, x = 0.6, y = 0.02, alpha = 1 },
+			says = { EstimateText = ESTIMATE } }, shows = { { "About %d yards. About %d min (a guess).", part = true } } },
 		{ id = "near", title = "nearly there", data = { mages = { 1 }, order = order("accepted"), pin = { state = "shown", map = ORGRIMMAR, x = 0.5, y = 0.66, alpha = 1 },
 			says = { EstimateText = function(W) return W.Lf("About %d yards. About %d min (a guess).", 25, 1) end, TrackJoke = NEAR } },
 			shows = { "Your Mage is nearby. Try to look like the one who ordered water." } },

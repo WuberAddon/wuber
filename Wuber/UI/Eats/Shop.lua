@@ -23,6 +23,8 @@ local T = W.Theme
 local OrderMod = W.Mod("Eats.Order")
 
 local GAP = 8
+local ROW_H = 36 -- a button over the whole width: how high it is, and (its two round ends) what its words leave free
+local DOT = " \194\183 "
 local STEP_W, STEP_H = 120, 30 -- (2.8.0) the compact stepper at the right of a stack row
 -- (2.8.0) one point, the old ones cleared first
 local function anchor(f, ...)
@@ -75,7 +77,7 @@ local function para(parent, inner, size, colour, weight)
 end
 
 local function pill(parent, inner, text, style, fn)
-	local b = T.Pill(parent, text, style or "dark", inner, 36)
+	local b = T.Pill(parent, text, style or "dark", inner, ROW_H)
 	b:SetScript("OnClick", function() Eats.Safe("shop-click", fn) end)
 	if text ~= "" then T.Tip(b, text) end
 	b:Hide()
@@ -220,7 +222,7 @@ Mod.listed = listed
 local function rowLabel(c)
 	local where = c.sameZone and WORDS.here or OrderMod.zoneName(c.map) or "?"
 	-- (2.8.0) name, zone and fee: the title is on the order screen, under the name
-	return W.ShowName(tostring(c.name), "mage", "as") .. " \194\183 " .. where .. " \194\183 " .. W.Money(c.fee or 0)
+	return W.ShowName(tostring(c.name), "mage", "as") .. DOT .. where .. DOT .. W.Money(c.fee or 0)
 end
 Mod.rowLabel = rowLabel
 
@@ -326,18 +328,28 @@ local function buildShop(card, holder, inner)
 	sh.row = function(i)
 		sh.rows[i] = sh.rows[i] or pill(holder, inner, "", "dark", act(function()
 			local c = sh.shownMages and sh.shownMages[i]
-			if not c then return end
+			if not c then
+				st.note = W.L["That Mage isn't delivering any more"] -- drawn by the shop's T.Para note line (wraps)
+				return
+			end
 			local w, f = loadLastStacks(c)
 			-- (2.8.0) from Change Mage: the stacks already chosen stay
-			-- (3.0.0) and what Order water / Order food asked for, with several Mages. A Mage without it: one stack of what they have.
+			-- (3.0.0) and what Order water / Order food asked for, with several Mages, and what was chosen of a Mage who stopped
 			if st.changing and (st.water + st.food) > 0 then
 				w, f = offers(c, "water") and st.water or 0, offers(c, "food") and st.food or 0
-				if w + f == 0 then w, f = offers(c, "water") and 1 or 0, offers(c, "water") and 0 or 1 end
 			end
+			-- (3.0.0) nothing of that here, or nothing chosen yet: one stack of what they have, so Order is there at once
+			if w + f == 0 then w, f = offers(c, "water") and 1 or 0, offers(c, "water") and 0 or 1 end
 			st.mode, st.mage, st.water, st.food, st.waterId, st.foodId = "sheet", c.key, w, f, nil, nil
 			st.fromList = st.changing and "chosen" or "plain"
 			st.more, st.changing, st.reveal = false, nil, true -- (Ride home's list brings Order into view once)
 		end))
+		if not sh.rows[i].wuberList then -- (made just now) the mouse goes: a name that stood on only for it can go too
+			sh.rows[i].wuberList = true
+			sh.rows[i]:HookScript("OnLeave", function()
+				if sh.kept then W.After(0, function() if sh.kept then Eats.Safe("shop-list", redraw) end end) end
+			end)
+		end
 		return sh.rows[i]
 	end
 	sh.head = para(holder, inner, "body", "white", "medium")
@@ -448,27 +460,66 @@ local function hideAll(sh)
 	for _, k in ipairs({ "empty", "head", "headSub", "waterHead", "waterRank", "waterRanks", "waterSub", "waterLine", "waterStep",
 		"foodHead", "foodRank", "foodRanks", "foodSub", "foodLine", "foodStep", "oldMage", "cap",
 		"promise", "order", "back", "more", "change", "status", "what", "innTip", "cancel", "note" }) do sh[k]:Hide() end
-	for _, r in ipairs(sh.rows) do r:Hide() end
+end
+-- the rows from this one on (they are not hidden before every drawing: a press that has begun on one would be lost)
+local function hideRows(sh, from)
+	for i = from, #sh.rows do sh.rows[i]:Hide() end
+	if from == 1 then sh.names, sh.kept = nil, nil end
+end
+
+-- (3.0.0) The names keep their places for as long as the list is open: beacons come all the time, and a name must not change under the
+-- mouse. A new Mage goes to the end. A Mage who stopped goes, and the names under it move up; but while the mouse is on that name or on
+-- one under it, it stays, pale and not to be ordered from (sh.kept), until the mouse leaves.
+-- sh.names: the Mages' keys as they stand, { key, ... } (nil: not open, the next drawing sorts them)
+local function inPlace(sh, list)
+	local here, old, order, known = {}, sh.names, {}, {}
+	for _, c in ipairs(list) do here[c.key] = c end
+	if not (old and sh.holder:IsVisible()) then -- just opened: who has what was chosen first
+		old = {}
+		for _, first in ipairs({ true, false }) do
+			for _, c in ipairs(list) do if hasChosen(c, sh.st) == first then old[#old + 1] = c.key end end
+		end
+	end
+	local under = 0 -- the lowest name the mouse is on
+	for i, r in ipairs(sh.rows) do if r:IsVisible() and r:IsMouseOver() then under = i end end
+	sh.kept = nil
+	for i, key in ipairs(old) do
+		if here[key] or i <= under then
+			order[#order + 1], known[key] = key, true
+			sh.kept = sh.kept or not here[key] or nil
+		end
+	end
+	for _, c in ipairs(list) do if not known[c.key] then order[#order + 1] = c.key end end
+	sh.names = order
+	return order, here
+end
+
+-- a Mage's row: name, zone and fee, on two lines when one can't hold them, the name on the first
+local function rowWords(sh, r, c)
+	-- (a Mage without what was chosen says what they do bring)
+	local label = rowLabel(c) .. (hasChosen(c, sh.st) and "" or DOT .. (offers(c, "water") and WORDS.water or WORDS.food))
+	T.Tip(r, label)
+	local room, name, rest = sh.inner - ROW_H, label:match("^(.-)" .. DOT .. "(.+)$")
+	if rest and T.FitWidth(r.label, label) > room and T.FitWidth(r.label, rest) <= room then label = name .. "\n" .. rest end
+	r:SetLabel(label)
+	T.FitPart(r, sh.inner)
 end
 
 local function drawList(sh, y)
 	local list = listed()
+	-- (there is always a line over the names: they would move when it came or went)
+	y = put(sh.holder, sh.empty, #list == 0 and WORDS.none or W.Plural(#list, "%d Mage delivering", "%d Mages delivering"), y)
+	local order, here = inPlace(sh, list)
 	sh.shownMages = {}
-	y = put(sh.holder, sh.empty, #list == 0 and WORDS.none or #list > 1 and W.Plural(#list, "%d Mage delivering", "%d Mages delivering") or false, y)
-	-- the Mages who have what was chosen first; the others say what they do bring
-	for _, first in ipairs({ true, false }) do
-		for _, c in ipairs(list) do
-			if hasChosen(c, sh.st) == first then
-				local i = #sh.shownMages + 1
-				local r = sh.row(i)
-				local label = rowLabel(c) .. (first and "" or " \194\183 " .. (offers(c, "water") and WORDS.water or WORDS.food))
-				sh.shownMages[i] = c
-				r:SetLabel(label)
-				T.Tip(r, label)
-				y = put(sh.holder, r, true, y)
-			end
-		end
+	for i, key in ipairs(order) do
+		local c, r = here[key], sh.row(i)
+		sh.shownMages[i] = c
+		if c then rowWords(sh, r, c) else T.Tip(r, W.L["That Mage isn't delivering any more"]) end
+		r:SetActive(c ~= nil)
+		r:SetAlpha(c and 1 or 0.45)
+		y = put(sh.holder, r, true, y)
 	end
+	hideRows(sh, #order + 1)
 	return y
 end
 
@@ -547,9 +598,11 @@ local function drawSheet(sh, y)
 	local c = courierByKey(st.mage)
 	if not c then
 		st.mode = "list"
+		st.changing = st.water + st.food > 0 or nil -- (3.0.0) what was chosen goes with the player to the next Mage
 		st.note = W.L["That Mage isn't delivering any more"] -- drawn by the shop's T.Para note line (wraps)
 		return drawList(sh, y)
 	end
+	hideRows(sh, 1)
 	if not offers(c, "water") then st.water, st.waterId = 0, nil end
 	if not offers(c, "food") then st.food, st.foodId = 0, nil end
 	local h = sh.holder
@@ -584,7 +637,11 @@ end
 
 local function drawStatus(sh, o, y)
 	local h = sh.holder
-	y = put(h, sh.status, Eats.StatusText(o) or "", y)
+	-- (the head over it is one low line here, without Back: the same room under it as between all that follows)
+	y = put(h, sh.status, Eats.StatusText(o) or "", y + T.Look("gap.usual") - T.Look("gap.small"))
+	-- (3.0.0) who comes: the title under the line that has the name, as on the order screen
+	local c = o.state == "accepted" and courierByKey(o.mage)
+	y = put(h, sh.headSub, c and titleOf(c) or false, y - GAP + 2) + (c and 0 or GAP - 2)
 	y = put(h, sh.what, Eats.RowsText(o.rows), y)
 	local innTipText = false
 	if o.state == "accepted" then
@@ -617,6 +674,7 @@ function Eats.ShopDraw(card, holder, inner)
 	local y = 0
 	local o = Eats.MyOrder()
 	if o and (o.state == "waiting" or o.state == "accepted" or o.id ~= st.dismissed) then
+		hideRows(sh, 1)
 		y = drawStatus(sh, o, y)
 	elseif st.mode == "sheet" then
 		y = drawSheet(sh, y)

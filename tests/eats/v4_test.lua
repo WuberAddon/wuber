@@ -136,7 +136,7 @@ test("eats v4 buyer: the Ride home card shows the gnome, Wuber Eats, the line, t
 	ok(texture(card, "media/eats_gnome") ~= nil, "the gnome picture")
 	ok(says(card, "Wuber Eats") ~= nil, "Wuber Eats")
 	ok(says(card, "A Mage can bring you food and water.") ~= nil, "the line")
-	ok(E.text(card.heroCount):find(MAGE, 1, true), "the one Mage there is, by name (3.0.0)")
+	ok(H.visible(card.heroCount) and E.text(card.heroCount):find(MAGE, 1, true), "the one Mage there is, by name (3.0.0)")
 	ok(says(card, "Thirsty? A Mage can bring it.") == nil, "not the old title")
 	local ow, of = button(card, "Order water"), button(card, "Order food")
 	ok(ow ~= nil and of ~= nil, "Order water and Order food")

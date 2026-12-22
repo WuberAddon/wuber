@@ -50,7 +50,7 @@ test("v3 eats card: the name turns to the theme's own gold", function()
 	for _, id in ipairs({ "daylight", "classic" }) do
 		Th.SetTheme(id)
 		w:advance(0.5)
-		ok(card.heroName:GetText():find(Th.Code("gold"), 1, true), id .. ": " .. card.heroName:GetText())
+		ok(card.heroName:GetText():find(Th.Code("fare"), 1, true), id .. ": " .. card.heroName:GetText())
 	end
 	done(w)
 end)
@@ -236,7 +236,6 @@ test("v3 eats map: the courier's face where the Mage is; no map once the Mage is
 	b.W.Eats.TrackerDraw(holder, 300, 0)
 	local tr = holder.wuberEatsTracker
 	ok(H.visible(tr.pin) and H.visible(tr.panel), "the pin on its map")
-	eq(E.text(tr.courier), MAGE)
 	ok(E.text(tr.estimate):find("^About"), "how far: " .. E.text(tr.estimate))
 	local real = b.W.Eats.PinView
 	-- further away than the strip shows: the face stands at the edge, whole

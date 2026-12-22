@@ -5,9 +5,9 @@
 --   open. The card is there only when there is something to do: a Mage delivering, an order, orders that are not getting through, or a
 --   Mage at the keyboard; never while a ride or a booking is on.
 -- API: Mod.Data, Mod.Acts, Mod.Mark, Mod.Picture, Mod.Brand, Eats.HomeCard, Eats.HomeSlot, Eats.RefreshCard, Eats.OpenMage, Eats.CARD_WORDS, Eats.OpenOrder, Eats.Mark,
---   Eats.Brand, Eats.Picture, Eats.HomeReveal, Eats.HomeUp; the block "eats" of the page "home"
+--   Eats.Brand, Eats.Picture, Eats.HomeReveal, Eats.HomeUp, Eats.StillAsking; the block "eats" of the page "home"
 -- Internals: WORDS, cards, wantMage, wantOrder, refused, furnish, build, paint, pickMage, applyOrder, asked, draw, redraw, cardPage,
---   askFromHome, slot, reveal, FADE
+--   ASK, opening, used, endLook, calm, look, askFromHome, slot, reveal, FADE
 -- Uses: Eats.Core, Eats.Switch, Eats.Probe
 -- Later: UI.Rider.Home (Eats.HomeSlot, or the block), UI.Eats.Shop (Eats.ShopDraw), UI.Eats.Console (Eats.Console), Eats.Order, Eats.Mage,
 --   Eats.Items, UI.Eats.Offer (it goes when this card shows), UI.Kit: looked up when used
@@ -200,9 +200,9 @@ local function picture(parent, size, kind)
 	return t
 end
 
--- "Wuber Eats", the name players learn: never translated, "Eats" in the theme's gold
+-- "Wuber Eats", the name players learn: never translated, "Eats" in the gold of a fare, which each theme and look keeps readable
 local function nameIt(fs)
-	local function paint() fs:SetText("Wuber " .. T.Code("gold") .. "Eats|r") end
+	local function paint() fs:SetText("Wuber " .. T.Code("fare") .. "Eats|r") end
 	paint()
 	T.OnTheme(fs, paint)
 end
@@ -329,7 +329,7 @@ local function applyOrder(card, kinds)
 	if not card.shop and type(Eats.ShopDraw) == "function" then Eats.ShopDraw(card, card.shopHolder, card.inner) end
 	local st = card.shop and card.shop.st
 	if not st then return end
-	st.note, st.more, st.changing = nil, false, nil
+	st.note, st.more, st.changing, card.shop.names = nil, false, nil, nil -- (names: the list is sorted anew)
 	st.reveal, st.fromList = true, nil -- (2.8.0) Ride home's list brings the order screen's Order button into view once (Eats.HomeReveal)
 	local c = type(kinds) == "table" and pickMage(kinds) or nil
 	if c and #delivering() > 1 then
@@ -459,6 +459,7 @@ function Eats.OpenMage()
 	return true
 end
 
+local pressedAsk -- (below, with Ride home's own ask)
 -- (2.7.7) Eats.OpenOrder(kinds) -> true: the Wuber window on Ride home with the Eats card's order screen open. kinds
 -- ({ water = true, food = true }, either or both): one stack of each chosen, on the order sheet of the one Mage there is or (several)
 -- in the list of their names; nil: the list of Mages. Refused (false) in a fight or with Eats not on. Nothing is sent: the player orders on the sheet.
@@ -468,7 +469,8 @@ function Eats.OpenOrder(kinds)
 	if type(ui) ~= "table" then return false end
 	wantOrder = { kinds = type(kinds) == "table" and kinds or false }
 	-- (2.8.3) one "any Mages?" on the channel (once a minute at most): Mages answer with their beacon at once
-	if type(Eats.AskMages) == "function" then Eats.Safe("eats-ask", Eats.AskMages) end
+	-- (3.0.0) at once: the player asked for Wuber Eats. Never during a ride or a booking (the card is not there then)
+	if type(Eats.AskMages) == "function" and not rideOrBooking() then Eats.Safe("eats-ask", pressedAsk) end
 	local turned = cardPage()
 	if type(ui.CloseSettings) == "function" then ui.CloseSettings(true) end
 	if type(ui.Show) == "function" then ui.Show("home") end
@@ -497,34 +499,119 @@ local function sheetUp()
 	return false
 end
 
--- (2.8.3) the ask for Ride home's slot: once per opening of the window (UI.Opens; never while it zooms out, UI.Closing), not on every draw of Ride home while it
--- stays open (a beacon redraws the page: an open window asked every minute for as long as it stayed open, hosted
--- longrun memory driver test); a frame later, once whatever drew the page is done, and only if the window is still open
--- with no copy sheet over it (/wuber bug opens the window first and its sheet a moment later: asked at once, the bug
--- report sent an "any Mages?" on the channel; tests/v24/oopsbug_test.lua, tests/v24/improve_list_test.lua)
--- The ask is the one Eats.AskMages held when the page was drawn: a caller that swaps it for a moment (a test's stand-in)
--- keeps its stand-in for that draw, even when it puts the real one back in the same frame
-local askSoon = false
-local askedOpen = nil -- the UI.Opens() the ask from Ride home last went for
+-- (3.0.0) "Any Mages?" from Ride home, once per opening of the window (UI.Opens; a beacon draws the page again and is no opening). Nearly
+-- every opening finds it needless, so it waits ASK.from to ASK.to seconds, and then goes only when no Mage is listed, nobody else has asked
+-- meanwhile (every Mage answers on the channel, for all to hear), no ride or booking is on, no copy sheet (the bug report and its like
+-- open the window themselves) covers the window, and it takes nobody's turn: see calm. Whoever presses something of Wuber Eats does not
+-- wait (Eats.OpenOrder).
+local ASK = {
+	from = 3, to = 10, -- s after the page is first drawn
+	calm = 3,          -- s without a message of ours before it: four may go at once and one a second comes back, so whatever the
+	                   -- player sends right after it (a ride above all) still goes at once
+	places = 3,        -- of the six messages a minute the channel takes from one player, so many at most may be gone
+	tries = 30,        -- s after the page is first drawn: no calm moment until then, no ask
+	answer = 5,        -- s the Mages' answers take
+}
+-- this opening: n (UI.Opens), at, ask (Eats.AskMages when the page was drawn: a stand-in of the Lab or a test is not outlived), looking (a
+-- Mage's answer may still come), asked (by us or by somebody else), over; sent: all our messages at the last look
+local opening = {}
+local function clock() return W.Num(GetTime()) or 0 end
+
+-- how many messages of ours the channel took in the last minute, as far as looks here can tell; first: a look at a new opening
+local looks = {} -- { { at, all until then }, ... }, the first of them a minute old
+local function used(first)
+	local t, sent = clock(), W.ChannelStatus().sent
+	if first and looks[1] and t - looks[#looks][1] >= 60 then looks = {} end
+	looks[#looks + 1] = { t, sent }
+	while looks[2] and t - looks[2][1] >= 60 do table.remove(looks, 1) end
+	return sent - looks[1][2]
+end
+
+-- no answer comes any more: whoever says so on the page (Eats.StillAsking) is drawn again
+local function endLook(o)
+	if o.over then return end
+	local was = o.looking
+	o.over, o.looking = true, false
+	if was and o == opening and UI.IsShown() then W.Safe("eats-asked", UI.Refresh, true) end
+end
+local function answers(o)
+	if o.asked or o.over then return end
+	o.asked = true
+	W.After(ASK.answer, function() endLook(o) end)
+end
+
+-- no message of ours waits or has just gone, and the channel has room for the ask, a bounty and a question more
+local function calm(o)
+	local sent, was = W.net.sent, o.sent
+	o.sent = sent
+	if sent ~= was or W.QueueLength() > 0 or not W.OnNetwork() then return false end
+	return W.Mod("Net.Channels").room() and used() <= ASK.places
+end
+
+local function look(o)
+	if o ~= opening or o.over or o.asked then return end
+	if not UI.IsShown() or UI.Closing() or UI.Opens() ~= o.n or Eats.AskMages ~= o.ask then return endLook(o) end
+	if rideOrBooking() or Eats.OpenCourierCount() > 0 or W.Mod("Eats.Mage").askWhy() then return endLook(o) end
+	if sheetUp() then
+		o.at = clock() -- (the time for it begins when the sheet goes)
+	elseif calm(o) then
+		o.ask()
+		return answers(o)
+	end
+	if clock() - o.at >= ASK.tries then return endLook(o) end
+	W.After(ASK.calm, function() Eats.Safe("eats-ask", look, o) end)
+end
+
+-- the player's own press has asked, or Eats.AskMages goes on trying while the channel is still being joined
+local function follow(o)
+	if o ~= opening or o.over or o.asked then return end
+	local why = W.Mod("Eats.Mage").askWhy()
+	if why == "minute" then return answers(o) end -- (it went)
+	if why or clock() - o.at >= Eats.EATS.ASK_TRY then return endLook(o) end
+	W.After(1, function() Eats.Safe("eats-ask", follow, o) end)
+end
+
+local pressedAt -- the player's press, for a window that opens after it
 local function askFromHome()
-	if askSoon then return end
-	local ask = Eats.AskMages
-	if type(ask) ~= "function" then return end
-	askSoon = true
-	W.After(0, function()
-		askSoon = false
-		Eats.Safe("eats-ask", function()
-				if type(UI) ~= "table" then return end
-			if not (type(UI.IsShown) == "function" and UI.IsShown()) then return end
-			-- (a window on its way out is shut: Ride home drawn again while it zooms out is no opening)
-			if type(UI.Closing) == "function" and UI.Closing() then return end
-			if sheetUp() then return end
-			local opens = type(UI.Opens) == "function" and UI.Opens() or nil
-			if opens and askedOpen == opens then return end
-			askedOpen = opens
-			ask()
-		end)
-	end)
+	local n = UI.Opens()
+	if opening.n == n or UI.Closing() or type(Eats.AskMages) ~= "function" then return end -- (a window on its way out is shut)
+	local why, at = W.Mod("Eats.Mage").askWhy(), clock()
+	local o = { n = n, at = at, ask = Eats.AskMages, looking = false }
+	opening = o
+	used(true)
+	if pressedAt and at - pressedAt < 1 then
+		pressedAt, o.looking = nil, true
+		return follow(o)
+	end
+	if why and why ~= "minute" then
+		o.over = true
+		return
+	end
+	o.looking = why == nil and not rideOrBooking() and Eats.OpenCourierCount() == 0
+	local wait = ASK.from + math.random() * (ASK.to - ASK.from)
+	W.After(wait - ASK.calm, function() o.sent = W.net.sent end)
+	W.After(wait, function() Eats.Safe("eats-ask", look, o) end)
+end
+
+-- the player pressed something of Wuber Eats
+pressedAsk = function()
+	if W.Mod("Eats.Mage").askWhy() then return end
+	Eats.AskMages()
+	pressedAt, opening = clock(), {}
+	if UI.IsShown() then askFromHome() end -- (else it begins when the window is drawn, in a moment)
+end
+
+-- somebody else asked: the Mages answer them, and this player hears it
+Eats.On("ask", function(a, sender)
+	if a.faction == W.Faction() and sender and sender.key ~= W.Key(W.Me()) then answers(opening) end
+end)
+
+-- Eats.StillAsking() -> true while a Mage's answer may still come after the window opened: it is too early to say that none delivers.
+-- It always ends, answered or not, asked or not, and Ride home is drawn again when it does.
+function Eats.StillAsking()
+	if Eats.CardState() ~= "on" or Eats.OpenCourierCount() > 0 or rideOrBooking() then return false end
+	if UI.IsShown() then askFromHome() end -- (Ride home may ask before it draws the block "eats", which begins it too)
+	return opening.n == UI.Opens() and opening.looking == true
 end
 
 -- the card placed on Ride home at (x, y) in content; returns the room it takes (its height and a gap; 0 when there is
@@ -536,12 +623,7 @@ local function slot(content, width, x, y)
 	-- and redraw then asks Ride home to place it. Before, onHome was set only once the card showed, so that card was shown
 	-- without a place on the page (not drawn at all) until something else drew Ride home again.
 	if card then card.onHome = true end
-	-- (2.8.3) Ride home placing the Eats card's slot with the window open is the buyer opening Wuber Eats: one "any Mages?"
-	-- on the channel (Eats.AskMages: once a minute at most, never for a Mage), so a Mage shows in seconds, not up to a minute;
-	-- a frame later, and never under a copy sheet (askFromHome)
-	if card and type(Eats.AskMages) == "function" and W.UI and type(W.UI.IsShown) == "function" and W.UI.IsShown() then
-		askFromHome()
-	end
+	if card and UI.IsShown() then askFromHome() end
 	if not (card and card:IsShown()) then return 0, nil end
 	card.homeY = y
 	card:ClearAllPoints()
