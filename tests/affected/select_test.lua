@@ -61,6 +61,7 @@ local FILES = {
 	["tests/t/memory_test.lua"] = 'collectgarbage("count")\n',
 	["tests/t/clock_test.lua"] = "local t = os.clock()\n",
 	["tests/t/plain_test.lua"] = "eq(1, 1)\n",
+	["tests/t/pic.txt"] = "a picture\n",
 	["tests/t/old_test.lua"] = "eq(2, 2)\n",
 	["Wuber/Features/Mark/tests/mark_test.lua"] = "eq(3, 3)\n", -- (a feature's test lives in the feature's folder)
 }
@@ -96,7 +97,7 @@ local function fresh()
 		{ "t/box_test", "", boot .. " " .. key(b, "Box") }, { "t/quiet_test", "", boot .. " " .. key(b, "Quiet") },
 		{ "t/walk_test", "", boot .. " " .. key(b, "Walk") }, { "t/edge_test", "", boot .. " " .. key(b, "Edge") },
 		{ "t/pages_test", "", ran(key(a, "Pages")) }, { "t/patch_test", "", boot .. " " .. key(b, "Quiet") },
-		{ "t/data_test", "", "read\ttests/fixtures/data.txt\nmiss\ttests/fixtures/gone.txt\nthere\ttests/harness.lua" },
+		{ "t/data_test", "", "read\ttests/fixtures/data.txt\nmiss\ttests/fixtures/gone.txt\nthere\ttests/harness.lua\nthere\ttests/fixtures\nthere\ttests/t/pic.txt" },
 		{ "t/help_test", "", "" }, { "t/named_test", "", "" }, { "t/bare_test", "", "" }, { "t/spawn_test", "s", "" }, { "t/memory_test", "m", boot }, { "t/clock_test", "m", boot },
 		{ "t/plain_test", "", "" }, { "t/old_test", "", "miss\ttests/v3_new/retired.txt" }, { "features/Mark/mark_test", "", "" }, { "safe/ride_test", "", "" },
 	}
@@ -206,6 +207,7 @@ test("affected tests: every doubt means everything", function()
 	all({ ["tests/harness.lua"] = "return { 1 }\n" }, "machinery", "the fake game")
 	all({ ["Wuber/Wuber.toc"] = "B.lua\nA.lua\n" }, "machinery", "the file list")
 	all({ ["tests/fixtures/gone.txt"] = "here\n" }, "looked for in vain", "a file appears")
+	all({ ["tests/t/pic.txt"] = false }, "a file a test found is gone", "a file goes")
 	all({ ["Wuber/B.lua"] = B .. "local x = (\n" }, "does not compile", "code that cannot be cut up")
 	all({ ["Wuber/B.lua"] = B .. "function W.Open()\n" }, "cannot cut up", "a function without its end")
 	all({ ["Wuber/B.lua"] = B .. 'local s = "return 0"\n' }, "alpha-known", "a line the fake game looks up is there twice")
