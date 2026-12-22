@@ -33,6 +33,7 @@ local buildStatus, buildModeBar = StateMod.buildStatus, StateMod.buildModeBar
 -- (the redraw counter is StateMod.drawEpoch, read each time: it counts up)
 local ensureDrawHooks, placeAt = StateMod.ensureDrawHooks, StateMod.placeAt
 local textW = RowsMod.textW
+local FlowMod = W.Mod("Theme.Flow")
 local T = W.Theme
 local A = T.Animate
 local Try = T.Try
@@ -763,6 +764,7 @@ local function paintHeader(card, d)
 		card.toneShown = tone
 		card.title:SetTextColor(T.RGB(tone))
 	end
+	return changed
 end
 
 -- Tonight's goal: what is earned of it, and a thin gold line that fills
@@ -783,11 +785,12 @@ local function buildGoal(parent, width)
 end
 local function paintGoal(f, d)
 	f.fraction, f.earnedCopper, f.goalCopper, f.reached = d.share, d.earned, d.goal, d.reached
-	if not T.Changed(f, d, GOAL) then return end
+	if not T.Changed(f, d, GOAL) then return false end
 	f.left:SetText(d.title)
 	f.right:SetText(d.value)
 	f.bar:SetValue(d.share, f:IsVisible() and T.MayMove(f) ~= "off")
 	showIf(f.fill, d.share > 0)
+	return true
 end
 
 -- A card of the console: its parts stand in a column inside it
@@ -812,13 +815,14 @@ local function buildTenMore(parent)
 	return card
 end
 local function paintTenMore(card, d)
-	if not T.Changed(card, d, TENMORE) then return end
+	if not T.Changed(card, d, TENMORE) then return false end
 	card.text:SetText(d.text)
 	showIf(card.bar, d.share ~= nil)
 	card.bar:SetValue(d.share or 0)
 	card.soon:Offer(d.mode == "offer" and d.again or nil, Mod)
 	card.close:Offer(d.close, Mod)
 	card.again:Offer(d.mode == "done" and d.again or nil, Mod)
+	return true
 end
 
 -- The waiting room: a small portal that is not open yet, and that waiting is normal
@@ -846,11 +850,14 @@ local function buildStay(parent)
 	return card
 end
 local function paintStay(card, d)
-	showIf(card.tip, d.tip ~= nil)
-	if not T.Changed(card, d, STAY) then return end
+	local tip = d.tip ~= nil
+	local came = (card.tip:IsShown() and true or false) ~= tip -- (the page hides it as its own line about closing the window: v.closeTip)
+	if came then card.tip:SetShown(tip) end
+	if not T.Changed(card, d, STAY) then return came end
 	card.text:SetText(d.text)
 	card.more:SetText(d.more or "")
 	card.tip:SetText(d.tip or "")
+	return true
 end
 
 -- One line with a sign before it: a tick of the first shift, a point of the welcome. The sign stands by the first line of the words.
@@ -871,10 +878,15 @@ end
 -- The first shift: five ticks. What is done steps back, what comes next stands out.
 local TICK = { "text", "done", "now" }
 local function paintTicks(rows, d)
+	local changed = false
 	for i, row in ipairs(rows) do
 		local it = d.rows[i]
-		showIf(row, it ~= nil)
+		if row.wuberUsed ~= (it ~= nil) then
+			row.wuberUsed, changed = it ~= nil, true
+			showIf(row, row.wuberUsed)
+		end
 		if it and T.Changed(row, it, TICK) then
+			changed = true
 			row.text:SetText(it.text)
 			row.text:SetTextColor(T.RGB(it.now and "white" or "quiet"))
 			T.SetIcon(row.icon, it.done and "check" or "ring")
@@ -882,6 +894,7 @@ local function paintTicks(rows, d)
 			row.icon:SetAlpha((it.done or it.now) and 1 or 0.5)
 		end
 	end
+	return changed
 end
 local function buildTicks(parent, column)
 	local rows = {}
@@ -899,11 +912,12 @@ local function buildShift(parent)
 	return card
 end
 local function paintShift(card, d)
-	if T.Changed(card, d, SHIFT) then
+	local changed = T.Changed(card, d, SHIFT)
+	if changed then
 		card.title:SetText(d.title)
 		card.count:SetText(d.count)
 	end
-	paintTicks(card.shiftRows, d)
+	return paintTicks(card.shiftRows, d) or changed
 end
 
 -- The way to Pioneer Driver: how many of the 420 summons there are, and how many places were left
@@ -918,11 +932,12 @@ local function buildPioneer(parent)
 	return card
 end
 local function paintPioneer(card, d)
-	if not T.Changed(card, d, PIONEER) then return end
+	if not T.Changed(card, d, PIONEER) then return false end
 	card.text:SetText(d.text)
 	card.sub:SetText(d.sub)
 	card.bar:SetValue(d.share)
 	card.close:Offer(d.close, Mod)
+	return true
 end
 
 -- The console's page places them: T.Column's Blocks("drive", { "open", "goal", ... })
@@ -1024,22 +1039,29 @@ end
 D.FuelGauge, D.PaintFuel = buildGauge, paintGauge
 D.BuildOpenHeader, D.BuildGoalBar = buildHeader, buildGoal
 
--- one part, painted and as wide as asked -> shown, its height
+-- whether a part must be fitted anew though its words are the same: another width, font, theme, look or size of the window, or the mark
+-- before the header's words came or went (Mod.mark of Theme.Flow, T.textEpoch: what its measures stand for)
+local function refit(part, width)
+	local mark, epoch, scale, shift = FlowMod.mark, T.textEpoch, part:GetEffectiveScale(), part.markShift
+	if part.fitW == width and part.fitMark == mark and part.fitEpoch == epoch and part.fitScale == scale and part.fitShift == shift then return false end
+	part.fitW, part.fitMark, part.fitEpoch, part.fitScale, part.fitShift = width, mark, epoch, scale, shift
+	return true
+end
+-- one part, painted and as wide as asked -> shown, its height. What says the same as last time is not measured or placed again.
 local function bring(part, view, paint, width, line)
 	local d = part and told(view, line)
 	if not d then
 		if part then showIf(part, false) end
 		return false, 0
 	end
-	paint(part, d)
+	local changed = paint(part, d)
 	width = N(width) or SLOT_W
-	if part.givenW ~= width then
-		part.givenW = width
+	if refit(part, width) or changed then
 		part:SetWidth(width)
+		part.fitH = T.FitPart(part, width)
 	end
-	local h = T.FitPart(part, width)
 	showIf(part, true)
-	return true, h
+	return true, part.fitH
 end
 function D.PaintOpenHeader(card, width) return bring(card, "open", paintHeader, width) end
 function D.PaintGoalBar(bar, width) return bring(bar, "goal", paintGoal, width) end
@@ -1057,7 +1079,7 @@ local function drawOpenHeader(v, y)
 		if v.openHeader then showIf(v.openHeader, false) end
 	else
 		local under = stand(v, "openHeader", "open", buildHeader, paintHeader, y, 8)
-		if v.openHeader and v.openHeader:IsShown() then
+		if under > y then
 			v.openHeaderTook = under - y
 			return under
 		end
@@ -1077,13 +1099,13 @@ local function drawPioneerRace(v, y) return stand(v, "pioneerRace", "pioneer", b
 -- (2.6.4, step 02b) The waiting room while open with an empty queue. The page has a line of its own about closing the window
 -- (v.closeTip) under its other card: while this card stands, that line is the one inside it. line: the page's words of D.StayLine.
 local function drawStayCard(v, y, line)
-	v.empty:Hide()
+	showIf(v.empty, false)
 	if v.empty.pulse.running then v.empty.pulse:Stop() end
 	if v.empty.spinning and v.empty.spinOn then v.empty.spinning:Stop() end
 	v.empty.spinOn = false
 	local card = v.stayCard
 	if card and v.closeTip == card.tip then v.closeTip = card.pageTip end
-	if v.closeTip then v.closeTip:Hide() end
+	if v.closeTip then showIf(v.closeTip, false) end
 	y = stand(v, "stayCard", "stay", buildStay, paintStay, y, 14, line)
 	card = v.stayCard
 	if card and card:IsShown() then
