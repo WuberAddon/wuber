@@ -4257,7 +4257,7 @@ end
 --   Until the restart that brings the new pictures (T.HasArt) it draws 2.9's own, as strong as 2.9 shows them.
 ---------------------------------------------------------------------------
 do
-	local V3 = "Interface\\AddOns\\Wuber\\Media\\v3\\"
+	local V3 = (T.MEDIA or "") .. "v3\\"
 	local UNITS = 520 -- one picture is this wide, at scale 1
 	local FULL, CALM, CALM_STEP = 0.6, 0.35, 0.5 -- shares of the skin's own speed; units
 	local PIECES = 7

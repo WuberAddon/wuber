@@ -1839,7 +1839,7 @@ local function typedEdge(frame, colour)
 	local function make()
 		if e.made then return end
 		e.made = true
-		local line = T.Rounded(frame, "line", nil, "BACKGROUND", -3)
+		local line = T.Rounded(frame, { T.RGB(e.colour, e.alpha) }, nil, "BACKGROUND", -3) -- (its own strength from the start: see Row:Wash)
 		for _, t in pairs(line.parts) do t:SetTexture(T.MEDIA .. "rounded_edge") end
 		line.parts.M:Hide() -- (a line has no middle)
 		line.parts.M = nil
