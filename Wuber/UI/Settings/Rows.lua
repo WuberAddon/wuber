@@ -1251,7 +1251,8 @@ function Mod.buildSoundPage(makePage)
 	y = toggleRow(sound, y, "leadSound", W.L["Zensunim ping"], W.L["A sound when a new chat request arrives."], leadTip, function() return db().leadSound ~= false end, function(on) set("leadSound", on) end)
 	y = section(sound, y + 4, W.L["Effects"])
 	local er; er, y = row(sound, y, W.L["Effects"], W.L["Portals, sparkles and celebrations."], W.L["Full: every effect. Light: no full-screen effects, still badges. Off: no effects at all. Only the minimap button still pulses, while your summon is up or the big button has a click for you."], 84)
-	local fx = Mod.segmented(er, { { value = "full", label = W.L["Full"], tip = W.L["Every effect, full screen portals included."] }, { value = "light", label = W.L["Light"], tip = W.L["Effects in the window only, still badges."] }, { value = "off", label = W.L["Off"], tip = W.L["No effects. Calm and quick."] } }, T.FxLevel(), function(v) set("fx", v) end, INNER - 28, 30)
+	local fxTip1, fxTip2, fxTip3 = W.L["Every effect, full screen portals included."], W.L["Effects in the window only, still badges."], W.L["No effects. Calm and quick."]
+	local fx = Mod.segmented(er, { { value = "full", label = W.L["Full"], tip = fxTip1 }, { value = "light", label = W.L["Light"], tip = fxTip2 }, { value = "off", label = W.L["Off"], tip = fxTip3 } }, T.FxLevel(), function(v) set("fx", v) end, INNER - 28, 30)
 	fx:SetPoint("BOTTOMLEFT", er, "BOTTOMLEFT", 16, 12); st.controls.fx = fx
 	-- (design 2) pages and sheets fade in place instead of sliding (Theme.Anim's T.ReduceMotion reads it)
 	y = toggleRow(sound, y, "reduceMotion", W.L["Reduce motion"], "", W.L["Nothing slides, grows, pulses or turns. Pages and sheets fade in place instead."], function() return db().reduceMotion == true end, function(on) set("reduceMotion", on and true or false) end)
