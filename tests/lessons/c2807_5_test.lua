@@ -54,6 +54,8 @@ test("c2807 #5 the no-click promise exists only with the exception while the aut
 end)
 
 test("c2807 #5 the driver intro shows the whole longer point, wrapped, above the main button", function()
+	local old = T.H.textMetrics
+	T.H.textMetrics = dofile("tools/preview/textlayout.lua") -- the shipped fonts' widths: the words wrap as in the game (3.0: the page asks the game how tall they are)
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
 	w:advance(15)
@@ -72,6 +74,7 @@ test("c2807 #5 the driver intro shows the whole longer point, wrapped, above the
 	local goTop = go:GetParent():GetTop()
 	ok(fs:GetBottom() > goTop, "the point ends above the main button: bottom " .. tostring(fs:GetBottom()) .. " button top " .. tostring(goTop))
 	T.clean(w)
+	T.H.textMetrics = old
 end)
 
 -- the reviewer's gap: the points stack from the top, the button sits at a fixed foot: no clip or overlap at the smallest and largest window and scale
