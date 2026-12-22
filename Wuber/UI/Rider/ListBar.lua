@@ -762,7 +762,7 @@ function Mod.LayoutSeenBlock(sb, seen, watching)
 			bell.tick:SetShown(it.bell == "on")
 			bell.label:SetShown(it.bell == "ended")
 			T.PlaceOnce(bell.icon, it.bell == "ended" and "LEFT" or "CENTER", bell, it.bell == "ended" and "LEFT" or "CENTER", it.bell == "ended" and 7 or 0, 0)
-			local bellW = it.bell == "ended" and math.ceil(T.FitWidth(bell.label, W.L["Watch again"])) + 34 or SEEN.bell
+			local bellW = it.bell == "ended" and math.ceil(T.FitWidth(bell.label, W.L["Watch again"])) + 30 or SEEN.bell
 			bell:SetSize(bellW, SEEN.bellH)
 			T.PlaceOnce(bell, "RIGHT", row, "RIGHT", 0, 0)
 			row.text:SetText(it.text)
