@@ -183,6 +183,49 @@ test("drive.callout: raid mode sends callout once without duplicating raidclick"
 	T.clean(w)
 end)
 
+test("drive.callout: a mounted raid summoner with long lines still gets off the mount", function()
+	local w = H.NewWorld({})
+	local LEA, DRU = "Lea Dorn", "Dru Oak"
+	w:addBot(LEA, { spot = SPOT, class = "WARRIOR" })
+	local dru = w:addClient(DRU, { spot = SPOT, class = "DRUID" })
+	local cal = w:addClient(CAL, { spot = SPOT, class = "WARLOCK" })
+	local names = { LEA, DRU, CAL }
+	for i = 1, 5 do
+		local n = "Raider R" .. i
+		w:addBot(n, { spot = "Orgrimmar", class = "WARRIOR" })
+		names[#names + 1] = n
+	end
+	w:group(names)
+	w:setAssist(DRU, true)
+	T.settle(w)
+	ok(dru.W.Drive.SetMode("raid"))
+	ok(dru.W.Drive.RaidPick(CAL, true))
+	w:advance(1)
+	cal.W.Drive.AnswerOffer(DRU, true)
+	w:advance(3)
+	ok(dru.W.Drive.SetOpen(true), "Start raid summons")
+	w:advance(2)
+	-- (both kinds of group line: the callout, and the older "click the portal" line)
+	for i, callout in ipairs({ true, false }) do
+		local rider = "Raider R" .. i
+		cal.W.Drive.SetOpt("summonCallout", callout)
+		cal.W.Drive.SetTemplate("raidsum", string.rep("x", 145))
+		cal.mounted = true
+		ok(dru.W.Drive.RaidAdd(rider), rider .. " queued")
+		w:advance(3)
+		local p = cal.W.Drive.Plan()
+		ok(p.summon ~= nil and p.macrotext:find("/cast ", 1, true), "casts")
+		ok(p.macrotext:find("/dismount", 1, true), "gets off the mount: " .. p.macrotext)
+		ok(#p.macrotext <= 255, "fits one macro")
+		press(cal)
+		w:advance(1.5)
+		eq(cal.mounted, false, "off the mount")
+		cal.W.Drive.CastFinish(true)
+		w:advance(2)
+	end
+	T.clean(w)
+end)
+
 test("drive.callout: 20s per-rider cooldown, no retry spam, different rider allowed immediately", function()
 	local w, ana = setupSellParty()
 	local DR = ana.W.Drive
@@ -284,6 +327,32 @@ test("drive.callout: solo sends nothing; never SAY, YELL, WHISPER, or public cha
 	local line = DR.SummonCalloutLine(DAN)
 	ok(type(line) == "string" and line:sub(1, 3) == "/p ", "party uses /p only")
 	T.clean(w)
+end)
+
+test("drive.callout: on a mount with a long greeting the callout goes, not the dismount", function()
+	local function mounted(greeting)
+		local w, ana = setupSellParty()
+		local DR = ana.W.Drive
+		DR.SetOpt("summonCallout", true)
+		if greeting then DR.SetTemplate("greet", greeting) end
+		w:addBot(DAN)
+		w:botWhisper(DAN, ana, "summon pls")
+		w:advance(3.5)
+		ana.mounted = true
+		w:advance(1.2)
+		local p = DR.Plan()
+		ok(p.summon ~= nil and p.greets == true, "greets and summons")
+		ok(p.macrotext:find("/dismount", 1, true), "gets off the mount: " .. p.macrotext)
+		ok(p.macrotext:find("/cast ", 1, true), "casts")
+		press(ana)
+		w:advance(1.5)
+		eq(ana.mounted, false, "off the mount")
+		local posts = #calloutPosts(w, ANA)
+		T.clean(w)
+		return posts
+	end
+	eq(mounted("Hi!"), 1, "a short greeting leaves room for the callout")
+	eq(mounted(string.rep("x", 150)), 0, "a long one does not: the callout is left out")
 end)
 
 test("drive.callout: 255-char macro budget drops callout gracefully without breaking cast", function()
