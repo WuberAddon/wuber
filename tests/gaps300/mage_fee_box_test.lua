@@ -1,0 +1,36 @@
+-- The fee a Mage types into the box of the Wuber Eats console is the fee buyers are asked for. (tests/eats/mage_test.lua sets the fee
+-- behind the box; here the player types it.)
+local T = ...
+local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+
+test("gaps 300: the fee typed into the Wuber Eats console is saved, a word that is no money changes nothing, and a fight refuses it", function()
+	local w = T.newWorld()
+	local m = T.rider(w, "Mia Mage", { class = "MAGE" })
+	T.settle(w)
+	m:setBag(5350, 20)
+	local Eats = m.W.Eats
+	local holder = m.env.CreateFrame("Frame", nil, m.env.UIParent)
+	holder:SetSize(360, 700)
+	holder:SetPoint("CENTER")
+	holder:Hide() -- (built out of sight, as a page is: a text box made in sight takes the keyboard at once)
+	local con = Eats.Console(holder, 340)
+	holder:Show()
+	con:ClearAllPoints()
+	con:SetPoint("TOPLEFT", holder, "TOPLEFT", 10, -10)
+	m:clickOn(con.signup)
+	w:advance(1)
+	if not H.visible(con.fee) then m:clickOn(con.more) end
+	ok(H.visible(con.fee), "the fee box is there")
+	eq(Eats.Fee(), Eats.DEFAULT_FEE, "the fee to begin with")
+	m:type(con.fee.edit, "75s", true)
+	w:advance(0.5)
+	eq(Eats.Fee(), 7500, "the typed fee")
+	eq(m.W.Money(Eats.Fee()), m.W.Money(7500))
+	m:type(con.fee.edit, "much", true)
+	w:advance(0.5)
+	eq(Eats.Fee(), 7500, "a word is no fee")
+	w:enterCombat(m)
+	m:type(con.fee.edit, "90s", true)
+	w:advance(0.5)
+	eq(Eats.Fee(), 7500, "in a fight nothing changes")
+end)

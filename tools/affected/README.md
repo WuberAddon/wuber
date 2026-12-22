@@ -8,11 +8,11 @@ The rule: **a test file is left out only when nothing it used on the day of the 
 
 `tests/fixtures/affected-map.txt` says for every test file what it used when the map was made: the functions of the addon and the Lab that ran in it, the files it read or looked for in vain, the folders it listed, the helpers it names. Each comes with a hash of what it looked like. `select.lua` compares the hashes with the checkout. It asks git nothing, so an old map is still right: it only picks more.
 
-The header of `select.lua` lists what makes a test file run, and what makes everything run. In short: a function that ran changed; a name given a value while a file loads changed and code that ran writes that name; a statement that acts at load changed (then every test file that loaded that file runs); a file, helper or folder it used changed; the test file is new or changed; it cannot be judged.
+The header of `select.lua` lists what makes a test file run, and what makes everything run. In short: a function that ran changed; a name given a value while a file loads changed and code that ran writes that name (also through other such names: `Mod.WAIT = K.WAIT` hands a change of `K.WAIT` on); a statement that acts at load changed (then every test file that loaded that file runs); a file, helper or folder it used changed; the test file is new or changed; it cannot be judged.
 
 These run every time:
 
-- the safety tests (`tests/safety-tests.txt`): summons, payments, messages between players. `tests/affected/safety_list_test.lua` fails when one is missing, "pending", or has fewer tests than the list says;
+- the safety tests (`tests/safety-tests.txt`): summons, payments, messages between players. `tests/affected/safety_list_test.lua` fails when one is missing, "pending", or has fewer tests than the list says. `tests/run.lua` fails a listed test that checks nothing or prints SKIP, and `tools/safety-list-check.py` fails a pull request that takes a line away or lowers a number;
 - test files that start another program, or had a failing test when the map was made.
 
 ## In the hosted checks

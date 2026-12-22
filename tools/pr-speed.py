@@ -16,8 +16,9 @@ WORDS
                        with words  Wuber/Locales/ may change too (a new label needs its nine languages), nothing else  <- the headline
                        any         whatever else it changes
                      Pull requests from release/... branches and by bots are left out of all three.
-  run                a finished run of the workflow "checks" (ci.yml) for a pull request, cancelled runs left out. It ends red when
-                     its conclusion is anything but success.
+  run                a finished run of the workflow "checks" (ci.yml) for a pull request, cancelled runs left out. It is red when
+                     its conclusion is anything but success, and also when it was started again ("Re-run") after a red attempt: GitHub
+                     then shows only the last attempt, so the earlier ones are asked for one by one.
   fit file           a list or scene the layout and text-fit checks make a screen change edit by hand: tests/locale/fit_*,
                      tests/layout/* that is no *_test.lua, tests/click-ratchet.txt, tests/fixtures/scene-budgets.lua.
 NUMBERS
@@ -27,7 +28,7 @@ NUMBERS
   3  share with a red run                    small changes with one red run or more / all small changes that had a run.
   4  test lines for each screen line         over all small changes: test lines / screen lines. And the same for commits: not merges,
                                              on --ref, 1 to 40 screen lines, no other addon code (words may change).
-  5  share of runs that end red              red runs / all finished runs, over every pull request into --base, merged or not, release
+  5  share of runs that are red              red runs / all finished runs, over every pull request into --base, merged or not, release
                                              branches too.
   6  share of screen commits that edit fit files   commits (not merges, on --ref) with a screen line or more that also change a fit file.
 LIMITS
@@ -140,6 +141,12 @@ def of_heads(runs, heads):
     return [r for r in runs if any(o <= r["start"] and (e is None or r["start"] <= e) for o, e in by.get(r["branch"], []))]
 
 
+def red_before(repo, rid, attempts, get=None):
+    """Whether an attempt before the last one ended red. (GitHub's list of runs tells only of the last attempt.)"""
+    get = get or (lambda n: json.loads(run("gh", "api", "repos/%s/actions/runs/%d/attempts/%d" % (repo, rid, n))))
+    return any(get(n)["conclusion"] not in ("success", "cancelled", "skipped", None) for n in range(1, attempts))
+
+
 def finished_runs(repo, since, until):
     out, day = {}, since
     while day < until:
@@ -150,7 +157,8 @@ def finished_runs(repo, since, until):
             for r in d["workflow_runs"]:
                 if r["status"] == "completed" and r["conclusion"] not in ("cancelled", "skipped", None):
                     out[r["id"]] = {"id": r["id"], "branch": r["head_branch"], "repo": (r.get("head_repository") or {}).get("full_name"),
-                                    "start": when(r["created_at"]), "end": when(r["updated_at"]), "green": r["conclusion"] == "success"}
+                                    "start": when(r["created_at"]), "end": when(r["updated_at"]), "green": r["conclusion"] == "success",
+                                    "red": r["conclusion"] != "success" or red_before(repo, r["id"], r.get("run_attempt") or 1)}
             if page * 100 >= min(d["total_count"], 1000):
                 break
             page += 1
@@ -185,7 +193,7 @@ def measure(prs, runs, commit_files, base_runs):
             continue
         screen, test, words, other, _ = sums(p["files"])
         greens = [r["end"] for r in mine if r["green"]]
-        row = {"number": p["number"], "screen": screen, "test": test, "runs": len(mine), "red": sum(not r["green"] for r in mine),
+        row = {"number": p["number"], "screen": screen, "test": test, "runs": len(mine), "red": sum(r["red"] for r in mine),
                "minutes": (min(greens) - opened).total_seconds() / 60 if greens else None}
         for g in groups(screen, words, other):
             small[g].append(row)
@@ -207,7 +215,7 @@ def measure(prs, runs, commit_files, base_runs):
             c["screen_lines"] += screen
             c["test_lines"] += test
     res["commits"] = c
-    res["runs"] = {"finished": len(base_runs), "red": sum(not r["green"] for r in base_runs)}
+    res["runs"] = {"finished": len(base_runs), "red": sum(r["red"] for r in base_runs)}
     return res
 
 
@@ -237,7 +245,7 @@ def report(res, head):
         row("3  share with a red run", lambda x: share(x["with_red"], x["with_run"])),
         row("4  test lines for each screen line", lambda x: ratio(x["test_lines"], x["screen_lines"])),
         "   the same for small commits                  %s, %d commits" % (ratio(c["test_lines"], c["screen_lines"]), c["small"]),
-        "5  runs that end red, every pull request      %s" % share(r["red"], r["finished"]),
+        "5  red runs, every pull request                %s" % share(r["red"], r["finished"]),
         "6  screen commits that edit fit files         %s" % share(c["with_fit"], c["screen_commits"]),
         "", "The definitions are in the header of tools/pr-speed.py.", ""])
 

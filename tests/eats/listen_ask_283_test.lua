@@ -353,14 +353,10 @@ test("eats listen ask: the ask is a few bytes, far under the Eats limit and the 
 	T.clean(w)
 end)
 
--- the whole Wuber folder of a release (git archive of the tag), extracted once into the temporary folder; nil and why
+-- the whole Wuber folder of a release (git archive of the tag), extracted once into the temporary folder
 local function releaseDir(tag)
 	local repo = (T.dir .. "/.."):gsub("\\", "/")
-	local p = io.popen('git -C "' .. repo .. '" rev-parse --verify --quiet "' .. tag .. '^{commit}" 2>&1')
-	local rev = p and p:read("*a") or ""
-	if p then p:close() end
-	rev = rev:match("^(%x%x%x%x%x%x%x+)%s*$")
-	if not rev then return nil, "no " .. tag .. " in this clone" end
+	local rev = dofile(T.dir .. "/lib/oldcommit.lua")(repo, tag) -- (it errors when the release cannot be had)
 	local tmp = os.getenv("WUBER_RELEASE_CACHE") or os.getenv("TMPDIR") or os.getenv("TEMP") or os.getenv("TMP") or "/tmp"
 	tmp = tmp:gsub("\\", "/"):gsub("/+$", "")
 	local dir = tmp .. "/wuber-full-" .. tag:gsub("[^%w%.%-]", "_") .. "-" .. rev:sub(1, 10)
@@ -368,7 +364,7 @@ local function releaseDir(tag)
 	if not exists(dir .. "/complete") then
 		if package.config:sub(1, 1) == "\\" then os.execute('mkdir "' .. dir:gsub("/", "\\") .. '" 2>nul') else os.execute('mkdir -p "' .. dir .. '"') end
 		os.execute('git -C "' .. repo .. '" archive ' .. rev .. ' Wuber | tar -x -C "' .. dir .. '"')
-		if not exists(dir .. "/Wuber/Wuber.toc") or not exists(dir .. "/Wuber/Eats/Net.lua") then return nil, "could not extract " .. tag end
+		if not exists(dir .. "/Wuber/Wuber.toc") or not exists(dir .. "/Wuber/Eats/Net.lua") then error("could not extract " .. tag, 0) end
 		local h = io.open(dir .. "/complete", "wb")
 		if h then h:write(rev, "\n") h:close() end
 	end
@@ -376,11 +372,7 @@ local function releaseDir(tag)
 end
 
 test("eats listen ask: 2.8.2 against the ask: an old Mage drops it without an error and goes on beaconing; an old buyer lists nothing from it; a new buyer still finds the old Mage", function()
-	local dir, why = releaseDir("v2.8.2")
-	if not dir then
-		print("SKIP eats listen ask (2.8.2): " .. tostring(why))
-		return
-	end
+	local dir = releaseDir("v2.8.2")
 	local w = realWorld(16)
 	local old = T.rider(w, MAGE, { class = "MAGE", addonDirs = { Wuber = dir } })
 	local oldBuyer = T.rider(w, BUYER2, { class = "WARRIOR", addonDirs = { Wuber = dir } })

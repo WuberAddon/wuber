@@ -15,9 +15,9 @@ def pr(number, files, branch=None, opened="10:00", merged="20:00", who="User"):
             "headRefName": branch or "claude/%d" % number, "author": {"__typename": who}, "files": files}
 
 
-def run(rid, number, start, end, green):
+def run(rid, number, start, end, green, red=None):
     return {"id": rid, "branch": number if isinstance(number, str) else "claude/%d" % number, "start": P.when("2026-12-05T%s:00Z" % start),
-            "end": P.when("2026-12-05T%s:00Z" % end), "green": green}
+            "end": P.when("2026-12-05T%s:00Z" % end), "green": green, "red": (not green) if red is None else red}
 
 
 class Speed(unittest.TestCase):
@@ -56,6 +56,18 @@ class Speed(unittest.TestCase):
         self.assertEqual([r["id"] for r in P.of_heads(runs, heads)], [2])
         heads.append(("claude/2", P.when("2026-12-05T10:00:00Z"), None))
         self.assertEqual([r["id"] for r in P.of_heads(runs, heads)], [2, 4])
+
+    def test_a_red_run_started_again_until_green_is_a_red_run(self):
+        said = {1: "failure", 2: "cancelled", 3: "success"}
+        get = lambda n: {"conclusion": said[n]}
+        self.assertTrue(P.red_before("x", 7, 4, get))
+        said[1] = "success"
+        self.assertFalse(P.red_before("x", 7, 4, get))
+        self.assertFalse(P.red_before("x", 7, 1, None))  # one attempt: nothing is asked
+        runs = [run(1, 1, "10:01", "10:20", True, red=True), run(2, 1, "10:30", "11:00", True)]
+        res = P.measure([pr(1, [(UI, 5)])], runs, [], runs)
+        g = res["groups"]["strict"]
+        self.assertEqual((g["with_red"], g["middle"], res["runs"]["red"]), (1, 20.0, 1))
 
     def test_commits(self):
         res = P.measure([], [], [[(UI, 4), (TEST, 10)], [(UI, 4), (WORDS, 9), ("tests/locale/fit_coverage.txt", 6)], [(UI, 4), (LOGIC, 1)],

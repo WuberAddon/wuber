@@ -1,4 +1,4 @@
-Wuber pull request speed, 2026-12-02 up to 2026-12-22 (not in it), into main, commits up to f5de59104d
+Wuber pull request speed, 2026-12-02 up to 2026-12-22 (not in it), into main, commits up to 96036de383
 
 Small screen changes (merged pull requests)   with words (headline)         strict                        any
    how many                                   50                            40                            127
@@ -8,7 +8,7 @@ Small screen changes (merged pull requests)   with words (headline)         stri
 3  share with a red run                       14 of 50 (28.0%)              11 of 40 (27.5%)              50 of 127 (39.4%)
 4  test lines for each screen line            6.69 to 1 (5183 to 775)       6.57 to 1 (4176 to 636)       19.81 to 1 (36058 to 1820)
    the same for small commits                  3.23 to 1 (17338 to 5365), 429 commits
-5  runs that end red, every pull request      458 of 1421 (32.2%)
+5  red runs, every pull request                477 of 1421 (33.6%)
 6  screen commits that edit fit files         275 of 939 (29.3%)
 
 The definitions are in the header of tools/pr-speed.py.

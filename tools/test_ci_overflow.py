@@ -131,7 +131,7 @@ class Identical(unittest.TestCase):
         self.assertLessEqual(len(release) + common.HEAVY_JOBS, 38)
         self.assertIn("fail-fast: false", block)
         self.assertIn("WUBER_QUICK_PART: " + E + " matrix.part }}", block)
-        self.assertEqual(block.count("startsWith(matrix.part, '1/')"), 3)  # the scope check, the /reload proof's packs and list, and the stub report, once a run
+        self.assertEqual(block.count("startsWith(matrix.part, '1/')"), 4)  # the scope check, the safety list, the /reload proof's packs and list, and the stub report, once a run
         self.assertNotIn("continue-on-error", block.split("- name: Test stubs")[0])
 
     def test_a_run_by_hand_checks_the_commit_it_was_given(self):
@@ -158,6 +158,19 @@ class Identical(unittest.TestCase):
         self.assertEqual(names, common.long_branches())
         self.assertIn('gh workflow run ci.yml --ref "$b"', night)
         self.assertNotRegex(night, r"secrets[.:]|pull_request")
+
+    def test_a_run_of_an_older_commit_never_counts_as_the_nightly_one(self):
+        # GitHub files both under the branch's newest commit; only the name of the run tells them apart
+        self.assertIn("run-name: " + E + " inputs.sha && format('checks of {0}', inputs.sha) || '' }}\n", CI)
+        with open(os.path.join(ROOT, ".github", "workflows", "nightly-long-branch.yml"), encoding="utf-8") as fh:
+            night = fh.read()
+        self.assertIn("--json displayTitle", night)
+        self.assertIn('(startswith(\\"checks of \\") | not) or . == \\"checks of $tip\\"', night)
+
+    def test_the_safety_list_is_compared_with_the_base_by_the_bases_own_copy_of_the_check(self):
+        block = job_block(CI, "quick-changed")
+        self.assertIn("git show HEAD^1:tools/safety-list-check.py", block)
+        self.assertIn("--base HEAD^1", block)
 
     def test_the_two_shares_start_together_and_fallback_runs_the_overflow_share(self):
         self.assertIn("if: " + E + " !cancelled() && needs.quick.result == 'success' && needs.quick.outputs.heavy != 'no' }}",

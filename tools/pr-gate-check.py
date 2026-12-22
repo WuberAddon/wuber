@@ -33,7 +33,7 @@ GATE = [r"^tools/pr-checks\.sh$", r"^tools/quick-check\.", r"^tools/ci-shard\.sh
         r"^tools/contract-check\.py$", r"^tools/release-text-check\.py$", r"^tools/[^/]*\.txt$", r"^tools/i18n/", r"^tools/preview/",
         r"^tools/hooks/", r"^tools/test_pr_", r"^tools/scrub", r"^tools/make-baseline\.sh$", r"^tools/gates\.lua$", r"^tools/update-gates\.",
         r"^tools/text-scope\.sh$", r"^tools/release\.(sh|ps1)$",
-        r"^tools/branch-base\.sh$", r"^tools/affected/"]
+        r"^tools/branch-base\.sh$", r"^tools/affected/", r"^tools/(test_)?safety[-_]list[-_]check\.py$"]
 RULES = {"AGENTS.md", "CLAUDE.md", "GEMINI.md", "CONTRIBUTING.md"}
 CODE = {"lua", "py", "sh", "js", "ps1", "cmd", "bat", "toc", "xml"}
 TEST = re.compile(r"^tests/([A-Za-z0-9_]+)/[A-Za-z0-9_]+_test\.lua$")

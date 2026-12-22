@@ -2,7 +2,7 @@
 --
 --   local C = dofile("tools/affected/chunks.lua")
 --   C.functions(text)    -> { { key, hash, at, words }, ... }   1 = the main chunk, then every function in the order they open
---   C.statements(words)  -> { { hash, names, field, owners, words }, ... }   the statements of the main chunk (functions(text)[1].words)
+--   C.statements(words)  -> { { hash, names, field, owners, words, given }, ... }   the statements of the main chunk (functions(text)[1].words)
 --   C.instrument(text, first) -> the text with a marker at the start of every function (ids first, first + 1, ...), the same list
 --   C.hash(text)         -> 5 characters; C.fileHash(text): the same, line ends as "\n" whatever the checkout did
 --
@@ -13,7 +13,8 @@
 --       function (or main chunk) it stands in
 -- A statement of the main chunk that only gives names a value ("local GAP = 4", "function UI.Draw()", "T.list = { ... }") has
 -- names: a change to it can only be felt where one of those names is written. field = the names live in a table, so every file can
--- write them (a local's only its own file); owners = that table's own name. Every other statement (a call, an if, a value that comes
+-- write them (a local's only its own file); owners = that table's own name; given[i] = word i is only the name that gets the value
+-- (in "W.GAP = GAP" the first GAP, not the second: that one is a use of another GAP). Every other statement (a call, an if, a value that comes
 -- from a call) has names = nil: it does something while the addon loads, so a change to it can be felt anywhere.
 -- The marker is ("").__ran[id]=1; on the function's own line, so line numbers stay. A string finds __ran through the string
 -- metatable, whatever global table the function runs in, and it needs no local and no upvalue.
@@ -230,7 +231,7 @@ function C.statements(words)
 	for i, st in ipairs(list) do
 		local s = { hash = C.hash(table.concat(st, "\n")), words = st }
 		out[i] = s
-		local names, owners, at, field = {}, {}, 1, false
+		local names, owners, at, field, given = {}, {}, 1, false, {}
 		if isFn(st[1]) and #st == 1 then -- function A.b:c()
 			local path = st[1]:match("^<(.-)#%d+>$")
 			names[1], owners[1] = path:match("([%a_][%w_]*)$"), path:match("([%a_][%w_]*)[%.:][%a_][%w_]*$")
@@ -241,13 +242,13 @@ function C.statements(words)
 		elseif st[1] == "local" then
 			at = 2
 			while st[at] and isName(st[at]) do
-				names[#names + 1] = st[at]
+				names[#names + 1], given[at] = st[at], true
 				at = st[at + 1] == "," and at + 2 or at + 1
 			end
 			if st[at] == nil then at = nil elseif st[at] ~= "=" then at = false end
 		elseif isName(st[1]) then -- a.b.c, d.e = ...
 			while st[at] do
-				local own, last = nil, nil
+				local own, last, lastAt = nil, nil, nil
 				while st[at] and (isName(st[at]) or st[at] == "." or st[at] == "[") do
 					if st[at] == "[" then -- a.b["c"]: whoever writes the table's name can feel it
 						local depth = 0
@@ -255,11 +256,12 @@ function C.statements(words)
 							if st[at] == "[" then depth = depth + 1 elseif st[at] == "]" then depth = depth - 1 end
 							at = at + 1
 						until depth == 0 or not st[at]
-						at = at - 1
-					elseif isName(st[at]) then own, last = last, st[at] end
+						at, lastAt = at - 1, nil -- (the table's own name is used, not given)
+					elseif isName(st[at]) then own, last, lastAt = last, st[at], at end
 					at = at + 1
 				end
 				names[#names + 1], owners[#owners + 1] = last, own
+				if lastAt then given[lastAt] = true end
 				if st[at] ~= "," then break end
 				at = at + 1
 			end
@@ -273,7 +275,7 @@ function C.statements(words)
 				if KEYWORD[w] and not VALUE[w] and w ~= "and" and w ~= "or" and w ~= "not" then at = false break end
 			end
 		end
-		if at ~= false and #names > 0 then s.names, s.field, s.owners = names, field, owners end
+		if at ~= false and #names > 0 then s.names, s.field, s.owners, s.given = names, field, owners, given end
 	end
 	return out
 end

@@ -32,6 +32,7 @@ do
 		if not name and (a == "--shard" or a == "--join") then name, val, ai = a:sub(3), argv[ai + 1], ai + 1 end
 		if name == "files" then split.files = val -- --files=a,b: only these test parts (tools/tests-for.lua)
 		elseif name == "names" then split.names = val -- --names=<file>: only the tests whose exact name is a line of that file (tools/quick-check.sh)
+		elseif name == "times" then split.times = val -- --times=<file>: the times --shard shares the tests out by (tools/ci-shard.sh)
 		elseif name == "shard" or name == "join" then split[name] = val
 		elseif a:match("^%-%-") then flags[a:sub(3)] = true elseif not filter then filter = a end
 		ai = ai + 1
@@ -53,7 +54,7 @@ if BASELINE == "" then BASELINE = nil end
 BASELINE = BASELINE or (dir .. "/transcripts/baseline.txt")
 -- split runs (tests/lib/shard.lua): a shard records its own part and compares nothing; the join
 -- records nothing and compares the joined file
-local SH = dofile(dir .. "/lib/shard.lua").new(dir, H, split.shard, split.join, filter)
+local SH = dofile(dir .. "/lib/shard.lua").new(dir, H, split.shard, split.join, filter, split.times)
 if SH and not SH.joining and TRANSCRIPT then TRANSCRIPT = SH.transcript end
 local TR = TRANSCRIPT and dofile(dir .. "/lib/transcript.lua")
 if TR and not (SH and SH.joining) then TR.start(H, TRANSCRIPT) end
@@ -73,6 +74,8 @@ if split.files then
 	if flags["update-transcript"] then error("--files with --update-transcript would make a partial baseline: refused") end
 	ONLY = {}
 	for part in split.files:gmatch("[^,]+") do ONLY[part:gsub("\\", "/"):gsub("%.lua$", "")] = true end
+end
+do
 	local realLoad = loadfile
 	loadfile = function(path, ...)
 		local part = tostring(path):gsub("\\", "/")
@@ -81,9 +84,11 @@ if split.files then
 		-- (tests/round1) loads through loadfile is real
 		local from = debug.getinfo(2, "S")
 		local byRun = from and tostring(from.source):gsub("\\", "/"):find("tests/run%.lua$")
-		if byRun and rel and not ONLY[rel] and rel:find("^[%w_/]+$") and not rel:find("^lib/") then return function() end end
+		local isPart = byRun and rel and rel:find("^[%w_/]+$") and not rel:find("^lib/")
+		if ONLY and isPart and not ONLY[rel] then return function() end end
 		local chunk, err = realLoad(path, ...)
-		if not chunk or not rel or not ONLY[rel] then return chunk, err end
+		if ONLY then isPart = rel and ONLY[rel] end
+		if not chunk or not isPart then return chunk, err end
 		return function(...) inPart, CUR_PART = true, rel local ok2, e = pcall(chunk, ...) inPart, CUR_PART = false, "run" if not ok2 then error(e, 0) end return e end -- (a part that returns a value, like tools/check.lua's module, hands it on)
 	end
 end
@@ -98,11 +103,17 @@ if split.names then
 end
 local results = {}
 local pendings = {}
+-- the tests on tests/safety-tests.txt must check something and may not be skipped (tests/lib/safety.lua)
+local Safe = dofile(dir .. "/lib/safety.lua")(dir)
+local test
 
 -- A test whose behaviour SPEC3 (Wuber 2.0) dropped: listed, not run, with the round4 test
 -- that replaces it. (fn is kept so the old scenario can still be read.)
 local function pending(name, pointer, fn)
 	if filter and not name:lower():find(filter:lower(), 1, true) then skipped = skipped + 1 return end
+	if Safe.is(CUR_PART) and not LIST then
+		return test(name, function() error("a safety test is never pending (tests/safety-tests.txt): " .. tostring(pointer), 0) end)
+	end
 	pendings[#pendings + 1] = { name = name, pointer = pointer }
 	print("PEND  " .. name .. "\n      -> " .. pointer)
 end
@@ -150,7 +161,7 @@ local noTranscript = {}
 local GC_EVERY = tonumber(os.getenv("WUBER_GC_EVERY") or "") or 4
 local gcTick = 0
 
-local function test(name, fn)
+function test(name, fn)
 	if filter and not name:lower():find(filter:lower(), 1, true) then skipped = skipped + 1 return end
 	if ONLY and not inPart and not ONLY.run then skipped = skipped + 1 return end
 	if NAMES and not NAMES[name] then skipped = skipped + 1 return end
@@ -163,7 +174,8 @@ local function test(name, fn)
 		local mf = io.open(MARK, "wb")
 		if mf then mf:write(name, "\n") mf:close() end
 	end
-	local ok, err = runOne(fn)
+	Safe.start(CUR_PART)
+	local ok, err = Safe.judge(runOne(fn))
 	H.textMetrics, H.TEXT_PIXELS, H.ALPHA_HOLD = BASE_TEXT.metrics, BASE_TEXT.pixels, BASE_TEXT.hold
 	local okr = false
 	if TR and noTranscript[name] then
@@ -200,12 +212,17 @@ local function testOutside(name, fn)
 end
 
 local function eq(got, want, what)
+	Safe.checks = Safe.checks + 1
 	if got ~= want then error((what or "value") .. ": expected " .. tostring(want) .. ", got " .. tostring(got), 2) end
 end
 
 local function ok(cond, what)
+	Safe.checks = Safe.checks + 1
 	if not cond then error(what or "condition is false", 2) end
 end
+
+-- a check a test makes in its own way (it raises its own error): it counts as one for tests/lib/safety.lua
+local function checked() Safe.checks = Safe.checks + 1 end
 
 local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
 
@@ -2472,7 +2489,7 @@ end
 -- The flight recorder (tools/rec; its in-game addon is developer only, never shipped): every
 -- tests/rec/*_test.lua in name order, so a new test file there needs no line here
 do
-	local T = { H = H, S = S, test = test, testOutside = testOutside, pending = pending, runOne = runOne, eq = eq, ok = ok, count = count, list = list,
+	local T = { H = H, S = S, test = test, testOutside = testOutside, checked = checked, pending = pending, runOne = runOne, eq = eq, ok = ok, count = count, list = list,
 		newWorld = newWorld, driver = driver, rider = rider, settle = settle, goOnline = goOnline, clean = clean, msgs = msgs,
 		fields = fields, openDrive = openDrive, openConfirm = openConfirm, requestVia = requestVia, rideState = rideState,
 		readFile = readFile, CHECK = CHECK, HAVE_UI = HAVE_UI, HAVE_RR = HAVE_RR, ANITA = ANITA, TESTCHAR = TESTCHAR, BOB = BOB, ANA = ANA,

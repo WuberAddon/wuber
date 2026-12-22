@@ -1,8 +1,18 @@
 # The safety tests: summons, payments and messages between players. They run on EVERY pull request, whatever changed
 # (tools/affected/select.lua), and tests/affected/safety_list_test.lua fails when one of them is gone, skipped ("pending") or empty.
+# While they run, tests/run.lua fails a listed test that checks nothing, says SKIP or is pending: a skipped safety test is a failure.
 # One line each:  <test file under tests/, without .lua> <tests it has at least>    or    <folder>/* <tests in it at least>
-# Fewer tests than the number is a failure: a safety test that is not there any more is a skipped one. Raise the number when tests are
-# added. 0 = the folder comes with a later pull request of the same work; that pull request writes the number.
+# Raise the number when tests are added. A line may not go and a number may not fall: tools/safety-list-check.py compares this list with
+# the one of the branch the work goes into (in tools/pr-checks.sh, and hosted on every pull request). When a maintainer agrees that one
+# may go, he puts the label "fewer-safety-tests" on the pull request.
+#
+# Left out on purpose:
+#   rec/conform, import, probe*, recorder, replay, safety   tests of the recorder and probe addons, which are not in this repository:
+#                                                           here they check nothing
+#   rec/real_realm_test                                     two of its tests wait (pending) for a recording nobody has made yet
+#   r51/n_oldnew_test                                       waits (pending) too; oldnew/* does its work
+#   net/real_load_test, net/speed_feel_test                 loads and speeds of the network, not whether a message is right; they need
+#                                                           released versions that a hosted check does not always have
 
 # Asking, accepting, summoning: the clicks and the secure buttons
 r56/* 109
@@ -11,13 +21,7 @@ mutants270/* 16
 rec/conform_a_test 25
 rec/conform_b_test 10
 rec/conform_c_test 2
-rec/conform_test 1
 rec/data_test 2
-rec/import_test 4
-rec/probe_taint_test 8
-rec/probe_test 13
-rec/probe_wizard_test 3
-rec/probe_z_labels_test 1
 rec/real_api_test 2
 rec/real_build_test 2
 rec/real_chat_test 7
@@ -30,9 +34,6 @@ rec/real_screen_test 2
 rec/real_summon_test 6
 rec/real_taxi_test 7
 rec/real_trade_test 5
-rec/recorder_test 1
-rec/replay_test 1
-rec/safety_test 1
 clickers/d_queue_test 1
 drive/book_test 29
 drive/queue_test 33
@@ -149,6 +150,8 @@ net/waiting_rider_270_test 7
 net/names_news_test 15
 net/version_two_digit_test 6
 net/network_means_whisper_265_test 6
+beacon290/fields_test 7
+eats/listen_ask_283_test 13
 offers/* 5
 winners/net_requests_test 3
 winners/net_rides_test 16
@@ -160,9 +163,12 @@ mutation/* 1101
 
 # The safety net of version 3: attacks on the clicks, a reload at every step, old and new versions together, clicks through scrolled lists
 attacks/* 156
-clicks/* 0
-oldnew/* 0
-reload/* 0
+clicks/* 114
+oldnew/* 101
+reload/* 182
+
+# What attackers broke without a test going red
+gaps300/* 17
 
 # The choice of the tests itself (tools/affected)
-affected/* 13
+affected/* 14

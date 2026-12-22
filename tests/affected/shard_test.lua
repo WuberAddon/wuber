@@ -13,7 +13,9 @@ if not BASH or BASH == "" then
 		if exists(p) then BASH = p break end
 	end
 end
-local SCRIPT = T.dir .. "/out/affected-shard.sh"
+-- (four shards run at once in one checkout, tools/ci-shard.sh: every process works in a folder of its own)
+local ID = "affected-shard-" .. os.time() .. "-" .. tostring({}):gsub("%W", ""):sub(-10)
+local SCRIPT = T.dir .. "/out/" .. ID .. ".sh"
 local function bash(text)
 	local f = assert(io.open(SCRIPT, "wb"))
 	f:write(text)
@@ -22,6 +24,7 @@ local function bash(text)
 	local p = assert(io.popen(WINDOWS and ('"' .. run .. '"') or run))
 	local out = p:read("*a")
 	p:close()
+	os.remove(SCRIPT)
 	return out:gsub("\r", "")
 end
 
@@ -30,9 +33,13 @@ local parts = { "safe/ride_test", "t/one_test", "t/two_test", "t/new_test" }
 local only, k, n
 for i, a in ipairs(arg) do
 	only = a:match("^%-%-files=(.*)$") or only
+	if a:find("^%-%-times=") and k == nil and os.getenv("WUBER_LIST_PARTS") ~= "1" then print("told " .. arg[1] .. " " .. a) end
 	if a == "--shard" then k, n = arg[i + 1]:match("(%d+)/(%d+)") end
 end
 local i = 0
+-- about 17 test files start the Lua that arg[-1] names: it must be the interpreter, whatever the shard was told
+if arg[-1] ~= (os.getenv("WUBER_LUA") or "lua5.1") then print("PASS  test of ... arg[-1] is no Lua: " .. tostring(arg[-1])) end
+if os.getenv("WUBER_PLAN_TIMES") then print("PASS  test of ... a test sees the plan's times") end
 for _, p in ipairs(parts) do
 	local f = io.open("tests/" .. p .. ".lua")
 	if f and (not only or ("," .. only .. ","):find("," .. p .. ",", 1, true)) then
@@ -49,14 +56,14 @@ set -u
 here="$PWD"; [ -f tools/ci-shard.sh ] || { echo "no checkout"; exit 1; }
 lua="${WUBER_LUA:-lua5.1}"; export WUBER_LUA="$lua" WUBER_PICK_WAIT=0
 unset GITHUB_BASE_REF GITHUB_EVENT_PATH HEAVY HEAD_REF GITHUB_ACTIONS
-box="$here/tests/out/affected-shard-box"; rm -rf "$box"; mkdir -p "$box/repo"; cd "$box/repo" || exit 1
+box="$here/tests/out/@ID@"; mkdir -p "$box/repo"; cd "$box/repo" || exit 1
 g() { git -c user.name=x -c user.email=x@x.invalid -c core.autocrlf=false -c commit.gpgsign=false "$@"; }
 g init -q . && g checkout -q -b claude/300-base
 mkdir -p tools/affected tools/ci-overflow tests/t tests/safe tests/fixtures tests/out Wuber .github/workflows .github/actions/merge-check
 cp "$here"/tools/affected/* tools/affected/; cp "$here"/tools/{ci-shard,branch-base}.sh "$here"/tools/long-branches.txt tools/
 cp "$here"/tools/ci-overflow/{common.py,split.yml} tools/ci-overflow/
 printf 'tests/out/\n__pycache__/\n' > .gitignore
-cp "$here/tests/out/affected-run.lua" tests/run.lua
+cp "$here/tests/out/@ID@.lua" tests/run.lua
 echo 'return 1' > tests/harness.lua; : > tests/fixtures/test-times.txt; echo 'safe/* 1' > tests/safety-tests.txt
 printf 'local _, W = ...\nfunction W.One() return 1 end\nfunction W.Two() return 2 end\n' > Wuber/A.lua
 for t in t/one t/two safe/ride; do echo "-- $t" > tests/${t}_test.lua; done
@@ -78,16 +85,17 @@ event() { # event <base> <head> <head repo>
 shards() { # both shards at once, as a runner does; prints what ran, how the shards ended and what all-checks says of their choice
   bash tools/ci-shard.sh 1 2 > "$box/1.txt" 2>&1 & a=$!; bash tools/ci-shard.sh 2 2 > "$box/2.txt" 2>&1 & b=$!
   wait $a; ca=$?; wait $b; cb=$?
+  sed -n 's/^told /told: /p' "$box/1.txt"
   echo "ran: $(cat "$box"/[12].txt | sed -n 's/^PASS  test of //p' | sort | paste -sd' ' -)| exit $ca $cb"
   bash tools/affected/agree.sh tests/out > "$box/agree.txt" 2>&1; echo "agree: $? $(cut -c1-60 "$box/agree.txt")"
 }
 one='sed -i "s/return 1/return 11/" Wuber/A.lua'
 ]==]
 local function run(body)
-	local f = assert(io.open(T.dir .. "/out/affected-run.lua", "wb"))
+	local f = assert(io.open(T.dir .. "/out/" .. ID .. ".lua", "wb"))
 	f:write(RUN)
 	f:close()
-	return bash(SETUP .. body .. '\ncd "$here" && rm -rf "$box" "$here/tests/out/affected-run.lua"\n')
+	return bash((SETUP:gsub("@ID@", ID)) .. body .. '\ncd "$here" && rm -rf "$box" "$box.lua"\n')
 end
 local function has(out, line, what) ok(("\n" .. out):find("\n" .. line, 1, true), what .. ": expected \"" .. line .. "\" in:\n" .. out) end
 
@@ -103,6 +111,7 @@ rm -rf tests/out/*; cd "$box/repo"; echo new; pr 'echo "-- new" > tests/t/new_te
 	local home, far = out:match("^(.*)\noverflow\n(.*)$")
 	ok(home and far, out)
 	has(home, "ran: safe/ride_test t/one_test| exit 0 0", "at home")
+	has(home, "told: --files=run,safe/ride_test,t/one_test --times=tests/out/affected-pick/times.txt", "how the runner was called")
 	has(home, "agree: 0 affected: all 2 shards shared the same picked tests", "at home")
 	has(far, "shallow", "the overflow's checkout knows no parent")
 	has(far, "ran: safe/ride_test t/one_test| exit 0 0", "in the overflow")

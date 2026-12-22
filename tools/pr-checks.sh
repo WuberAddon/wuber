@@ -139,6 +139,10 @@ if [ "$plan" = 0 ] && [ -f tools/v3/owners.py ]; then
     *) "$PY" tools/v3/owners.py check || { echo "pr-checks: FAIL: files this branch may not change, or a wrong branch name (above)"; exit 1; } ;;
   esac
 fi
+# no branch takes a safety test off its list (tests/safety-tests.txt) without the maintainer; the hosted checks ask the same
+if [ "$plan" = 0 ] && [ -f tools/safety-list-check.py ]; then
+  "$PY" tools/safety-list-check.py --base "$(git merge-base "$base" HEAD 2>/dev/null || echo "$base")" || { echo "pr-checks: FAIL: a safety test went (above)"; exit 1; }
+fi
 # the lab addon checked is the worktree's own (suite-par.sh would take the one beside the script that runs it)
 export WUBER_LAB_DIR="$PWD/lab/WuberLab"
 # 0. what the branch changed: committed since the merge base, uncommitted, and untracked (as added)

@@ -4,7 +4,7 @@
 --       prints "affected: all: <why>" or "affected: <n> of <m> test files", and with --out writes "all" or one part a line
 --       (the names tests/run.lua --files= takes). --why adds a line for each cause. Exit 0; 2 = could not tell (run everything)
 --   lua5.1 tools/affected/select.lua --times=<listing> --out=<file>   the recorded times (tests/fixtures/test-times.txt) of the tests
---       in a listing (WUBER_LIST_PARTS=1 tests/run.lua), for WUBER_PLAN_TIMES
+--       in a listing (WUBER_LIST_PARTS=1 tests/run.lua), for tests/run.lua --times=
 --   lua5.1 tools/affected/select.lua --join N <folder>          makes the map from N records of tools/affected/record.lua
 --
 -- The rule: a test file is left out only when nothing it used on the day of the map differs today, in this checkout as it is
@@ -401,15 +401,18 @@ local function changedStatements(old, new)
 	return out, isNew
 end
 
--- the names a list of tokens writes, in strings too; pairs(X), next(X) and X[...] count as "pairs X" (a name nobody writes can be met there)
-local function wordsOf(words)
+-- the names a list of tokens writes (but[i] = true: not token i), in strings too; pairs(X), next(X) and X[...] count as "pairs X" (a name nobody writes can be met there).
+-- ".X" for a field (t.X, t:X()), "X" for a name on its own, both for a word in a string: a file's own GAP is not another file's t.GAP
+local function wordsOf(words, but)
 	local has = {}
 	for i, w in ipairs(words) do
 		local c = w:sub(1, 1)
-		if c == '"' or c == "'" or w:find("^%[=*%[") then for n in w:gmatch("[%a_][%w_]*") do has[n] = true end
+		if c == '"' or c == "'" or w:find("^%[=*%[") then for n in w:gmatch("[%a_][%w_]*") do has[n], has["." .. n] = true, true end
+		elseif but and but[i] then -- the name a statement gives a value is no use of it
 		elseif w:find("^<") and w:find("#%d+>$") then -- a function inside: the name it is given is not a use of the name
 		else
-			has[w] = true
+			local dot = words[i - 1] == "." or words[i - 1] == ":"
+			has[dot and "." .. w or w] = true
 			if words[i + 1] == "[" and w:find("^[%a_]") then has["pairs " .. w] = true end
 			if (w == "pairs" or w == "next") and words[i + 1] == "(" then
 				local j, last = i + 2, nil
@@ -496,7 +499,7 @@ function M.decide(map, root, finer)
 	local now, mainSet = {}, {}
 	local names, queue = {}, {} -- names whose value may differ: { name, file (nil = every file), owner }
 	local function changedName(name, file, owner)
-		local k = name .. "\0" .. (file or "")
+		local k = name .. "\0" .. (file or "") .. "\0" .. (owner or "")
 		if names[k] then return end
 		names[k] = true
 		queue[#queue + 1] = { name = name, file = file, owner = owner }
@@ -536,25 +539,23 @@ function M.decide(map, root, finer)
 	while queue[head] do
 		local q = queue[head]
 		head = head + 1
-		local uses = { q.name, q.owner and "pairs " .. q.owner }
-		local function has(words) return words[uses[1]] or (uses[2] and words[uses[2]]) end
+		local walk = q.owner and "pairs " .. q.owner
+		-- a field of a table is met as "t.X"; one of no named table, or of _G, also on its own (a global)
+		local bare, dotted = q.file or not q.owner or q.owner == "_G", not q.file
+		local function has(words) return (bare and words[q.name]) or (dotted and words["." .. q.name]) or (walk and words[walk]) end
 		for _, e in ipairs(now) do
 			if not q.file or q.file == e.file then
 				if not e.has then
 					e.has, e.stHas = {}, {}
 					for i = 2, #e.fns do e.has[i] = wordsOf(e.fns[i].words) end
-					for i, st in ipairs(e.statements) do e.stHas[i] = wordsOf(st.words) end
+					for i, st in ipairs(e.statements) do e.stHas[i] = wordsOf(st.words, st.given) end
 				end
 				for i = 2, #e.fns do
 					if has(e.has[i]) then cause(e.setOf[e.fns[i].hash], ("%s: runs code that writes %s, which changed"):format(e.file, q.name)) end
 				end
 				for i, st in ipairs(e.statements) do
-					if not e.isNew[i] and has(e.stHas[i]) then
-						-- (the statement that gives the name its value is no use of it)
-						local gives = false
-						for _, nm in ipairs(st.names or {}) do if nm == q.name then gives = true end end
-						if not gives then statementChanged(e.file, st) end
-					end
+					-- ("Mod.GAP = GAP" uses the file's own GAP and hands it on under the same name: Mod.GAP may differ too)
+					if not e.isNew[i] and has(e.stHas[i]) then statementChanged(e.file, st) end
 				end
 			end
 		end

@@ -16,7 +16,7 @@ mkdir -p tests/out
 log="tests/out/shard-$k-of-$n.log"
 list="tests/out/failed-$k-of-$n.txt"
 start=$SECONDS
-pick=as-before; only=(); plan=()
+pick=as-before; only=()
 [ $# = 0 ] && { pick=$(bash tools/affected/pick.sh); pickcode=$?; }
 if [ "${pickcode:-0}" != 0 ]; then
   echo "ci-shard: shard $k/$n did not run: it could not find out which tests this change needs ($pick)"
@@ -27,16 +27,16 @@ case "$pick" in
   as-before) ;;
   some\ *)
     read -r _ parts times <<< "$pick"
-    only=("--files=$(paste -sd, "$parts")")
-    # the plan's times, told to this process alone and once: a test that makes a plan of its own must not see them
-    plan=(-e "local get = os.getenv os.getenv = function(n) if n == 'WUBER_PLAN_TIMES' then os.getenv = get return '$times' end return get(n) end")
+    # the times are told to this process alone (no environment variable: a test that makes a plan of its own must not see them, and
+    # nothing in front of tests/run.lua: about 17 test files start the Lua that arg[-1] names)
+    only=("--files=$(paste -sd, "$parts")" "--times=$times")
     echo "ci-shard: only the $(grep -c . "$parts") test files this change can touch"
     : > "tests/out/failed-pick.$(cat "$parts" "$times" | cksum | tr -dc '0-9').$k-of-$n.txt" ;;
   *)
     echo "ci-shard: every test (${pick#all })"
     : > "tests/out/failed-pick.all.$k-of-$n.txt" ;;
 esac
-"$LUA" "${plan[@]}" tests/run.lua "$@" "${only[@]}" --shard "$k/$n" 2>&1 | tee "$log"
+"$LUA" tests/run.lua "$@" "${only[@]}" --shard "$k/$n" 2>&1 | tee "$log"
 code=${PIPESTATUS[0]}
 grep -E '^FAIL  ' "$log" | sed 's/^FAIL  //' > "$list"
 if ! grep -qE "^shard $k/$n: [0-9]+ passed, [0-9]+ failed" "$log"; then

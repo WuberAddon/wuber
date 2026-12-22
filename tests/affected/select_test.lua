@@ -1,28 +1,36 @@
--- tests/affected/select_test.lua: tools/affected/select.lua on a small checkout of its own (tests/out/affected-mini): the map is joined
+-- tests/affected/select_test.lua: tools/affected/select.lua on a small checkout of its own (tests/out/affected-mini-...): the map is joined
 -- from hand-written records, then one thing changes at a time. Each change must pick the test files that used it; every doubt means
 -- everything. A case that is left out here on purpose shows that the choice is a choice.
 local T = ...
-local test, ok, eq = T.test, T.ok, T.eq
+local ok, eq = T.ok, T.eq
 local ROOT = T.dir .. "/.."
 local Sel = dofile(ROOT .. "/tools/affected/select.lua")
 local C = dofile(ROOT .. "/tools/affected/chunks.lua")
 local WINDOWS = package.config:sub(1, 1) == "\\"
-local MINI = T.dir .. "/out/affected-mini"
+-- (four shards run at once in one checkout, tools/ci-shard.sh: every process works in a folder of its own, gone after each test)
+local MINI = T.dir .. "/out/affected-mini-" .. os.time() .. "-" .. tostring({}):gsub("%W", ""):sub(-10)
 
 local A = [[
 local _, W = ...
 local GAP = 4
+local STEP = 7
 local UI = {}
 W.UI = UI
 local function pad(n) return n + GAP end
 function W.Fare(n) return pad(n) * 2 end
 function W.Tip(n) return n end
 UI.WIDTH = 100
+UI.STEP = STEP
 W.On("LOGIN", function() W.ready = true end)
 function W.Pages() local n = 0 for _ in pairs(W.UI) do n = n + 1 end return n end
 ]]
 local B = [[
 local _, W = ...
+local STEP = W.UI.STEP
+local EDGE = 3
+W.Kit = { edge = EDGE }
+function W.Walk() return STEP end
+function W.Edge() return W.Kit.edge end
 function W.Box() return W.UI.WIDTH + 1 end
 function W.Quiet() return 0 end
 ]]
@@ -42,6 +50,8 @@ local FILES = {
 	["tests/t/fare_test.lua"] = "eq(W.Fare(1), 10)\n",
 	["tests/t/tip_test.lua"] = "eq(W.Tip(1), 1)\n",
 	["tests/t/box_test.lua"] = "eq(W.Box(), 101)\n",
+	["tests/t/walk_test.lua"] = "eq(W.Walk(), 7)\n",
+	["tests/t/edge_test.lua"] = "eq(W.Edge(), 3)\n",
 	["tests/t/quiet_test.lua"] = "eq(W.Quiet(), 0)\n",
 	["tests/t/pages_test.lua"] = "eq(W.Pages(), 1)\n",
 	["tests/t/patch_test.lua"] = "W.UI.WIDTH = 3 eq(W.Quiet(), 0)\n",
@@ -69,9 +79,9 @@ local function folders()
 end
 local function hashes(text) local by = {} for _, f in ipairs(C.functions(text)) do by[f.key] = f.hash end return by end
 
-local map -- the joined map, made once
+local map, made -- the joined map, made once; the folder, once a test
 local function fresh()
-	if not map then folders() end
+	if not made then folders() made = true end
 	for _, new in ipairs({ "tests/new/x_test.lua", "tests/fixtures/gone.txt", "tests/t/extra.txt" }) do write(new, nil) end
 	for rel, text in pairs(FILES) do write(rel, text) end
 	if map then return end
@@ -83,6 +93,7 @@ local function fresh()
 	local parts = {
 		{ "t/fare_test", "", ran(key(a, "Fare"), key(a, "pad")) }, { "t/tip_test", "", ran(key(a, "Tip")) },
 		{ "t/box_test", "", boot .. " " .. key(b, "Box") }, { "t/quiet_test", "", boot .. " " .. key(b, "Quiet") },
+		{ "t/walk_test", "", boot .. " " .. key(b, "Walk") }, { "t/edge_test", "", boot .. " " .. key(b, "Edge") },
 		{ "t/pages_test", "", ran(key(a, "Pages")) }, { "t/patch_test", "", boot .. " " .. key(b, "Quiet") },
 		{ "t/data_test", "", "read\ttests/fixtures/data.txt\nmiss\ttests/fixtures/gone.txt\nthere\ttests/harness.lua" },
 		{ "t/help_test", "", "" }, { "t/named_test", "", "" }, { "t/bare_test", "", "" }, { "t/spawn_test", "s", "" }, { "t/memory_test", "m", boot }, { "t/clock_test", "m", boot },
@@ -101,6 +112,17 @@ local function fresh()
 	local text = Sel.join(MINI, 1, MINI .. "/rec")
 	map = assert(Sel.read(text))
 	map.text = text
+end
+
+local function test(name, body)
+	T.test(name, function()
+		local good, err = xpcall(body, function(e) return debug.traceback(tostring(e), 2) end)
+		if made then
+			os.execute(WINDOWS and 'rmdir /s /q "' .. MINI:gsub("/", "\\") .. '"' or 'rm -rf "' .. MINI .. '"')
+			made = false
+		end
+		if not good then error(err, 0) end
+	end)
 end
 
 -- what runs after the changes ({ path = new text, or false: deleted }): "all: why", or the names but the ones that always run
@@ -145,8 +167,16 @@ test("affected tests: a changed value picks the test files whose code writes its
 	eq(after({ ["Wuber/A.lua"] = swap(A, "function W.Tip(n) return n end\n", "") }), "t/memory_test t/tip_test", "a function is gone")
 end)
 
+test("affected tests: a changed local is followed through the statements that hand it on, also under its own name", function()
+	-- local STEP (A) -> UI.STEP = STEP (A) -> local STEP = W.UI.STEP (B) -> W.Walk (B)
+	eq(after({ ["Wuber/A.lua"] = swap(A, "local STEP = 7", "local STEP = 8") }), "t/memory_test t/pages_test t/walk_test", "exported and taken in under the same name")
+	eq(after({ ["Wuber/A.lua"] = swap(A, "UI.STEP = STEP", "UI.STEP = 8") }), "t/memory_test t/pages_test t/walk_test", "the export itself")
+	eq(after({ ["Wuber/B.lua"] = swap(B, "local STEP = W.UI.STEP", "local STEP = 7") }), "t/memory_test t/walk_test", "the taking in: nothing before it")
+	eq(after({ ["Wuber/B.lua"] = swap(B, "EDGE = 3", "EDGE = 4") }), "t/edge_test t/memory_test", "through a table")
+end)
+
 test("affected tests: a changed statement that acts while the file loads picks every test file that loaded it", function()
-	local loaders = "t/box_test t/clock_test t/fare_test t/memory_test t/pages_test t/patch_test t/quiet_test t/tip_test"
+	local loaders = "t/box_test t/clock_test t/edge_test t/fare_test t/memory_test t/pages_test t/patch_test t/quiet_test t/tip_test t/walk_test"
 	eq(after({ ["Wuber/A.lua"] = swap(A, '"LOGIN"', '"LOGOUT"') }), loaders, "changed")
 	eq(after({ ["Wuber/A.lua"] = A .. "W.UI = nil\nif W.old then W.Fare = nil end\n" }), loaders, "added")
 	eq(after({ ["Wuber/A.lua"] = "local early = ...\n" .. A .. "error(early)\n" }), loaders, "an error at the end")
