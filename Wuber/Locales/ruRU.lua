@@ -5233,6 +5233,9 @@ L["Nearest driver: %s · %s · %s"] = "Ближайший водитель: %s �
 L["What's new in Wuber 2.9.5"] = "Что нового в Wuber 2.9.5"
 L["The big button in the Drive tab is smaller, so your riders get more room."] = "Большая кнопка на вкладке «Вождение» стала меньше, и для пассажиров теперь больше места."
 L["You can now summon the next rider before you trade with the one who just landed."] = "Теперь можно призвать следующего пассажира до обмена с тем, кто только что прибыл."
+L["What's new in Wuber 2.9.6"] = "Что нового в Wuber 2.9.6"
+L["If your messages stop coming back on Wuber's channel, Wuber now finds its way back much sooner."] = "Если ваши сообщения перестают возвращаться в канале Wuber, связь теперь восстанавливается намного быстрее."
+L["Where to? now shows how many Mages deliver, and a place you book never costs more than the button said."] = "«Куда?» теперь показывает, сколько магов доставляют, а место по брони не стоит дороже, чем было на кнопке."
 L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "Для вашего знака VIG нужен новый код, созданный для этого персонажа. Попросите его там же, где получили первый."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

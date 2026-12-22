@@ -5127,6 +5127,9 @@ L["Nearest driver: %s · %s · %s"] = "最近的司機：%s · %s · %s"
 L["What's new in Wuber 2.9.5"] = "Wuber 2.9.5 新內容"
 L["The big button in the Drive tab is smaller, so your riders get more room."] = "「駕駛」分頁的大按鈕變小了，乘客清單有了更多空間。"
 L["You can now summon the next rider before you trade with the one who just landed."] = "現在你可以先召喚下一位乘客，再與剛抵達的乘客交易。"
+L["What's new in Wuber 2.9.6"] = "Wuber 2.9.6 新內容"
+L["If your messages stop coming back on Wuber's channel, Wuber now finds its way back much sooner."] = "如果你的訊息在 Wuber 頻道上收不到回音，Wuber 現在能更快恢復連線。"
+L["Where to? now shows how many Mages deliver, and a place you book never costs more than the button said."] = "「要去哪裡？」現在會顯示有多少法師在送貨，預訂地點的價格也不會高於按鈕上的價格。"
 L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "你的 VIG 標記需要一個專為該角色製作的新代碼。請向給你第一個代碼的人索取。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.

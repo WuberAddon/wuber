@@ -5128,6 +5128,9 @@ L["Nearest driver: %s · %s · %s"] = "Nächster Fahrer: %s · %s · %s"
 L["What's new in Wuber 2.9.5"] = "Neu in Wuber 2.9.5"
 L["The big button in the Drive tab is smaller, so your riders get more room."] = "Der große Knopf im Tab „Fahren“ ist kleiner, damit deine Fahrgäste mehr Platz haben."
 L["You can now summon the next rider before you trade with the one who just landed."] = "Du kannst jetzt den nächsten Fahrgast beschwören, bevor du mit dem gerade gelandeten handelst."
+L["What's new in Wuber 2.9.6"] = "Neu in Wuber 2.9.6"
+L["If your messages stop coming back on Wuber's channel, Wuber now finds its way back much sooner."] = "Wenn deine Nachrichten auf Wubers Kanal nicht mehr zurückkommen, findet Wuber jetzt viel schneller wieder zurück."
+L["Where to? now shows how many Mages deliver, and a place you book never costs more than the button said."] = "„Wohin?“ zeigt jetzt, wie viele Magier liefern, und ein gebuchter Ort kostet nie mehr, als auf dem Knopf stand."
 L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "Deine VIG-Auszeichnung braucht einen neuen Code, der für diesen Charakter gemacht ist. Frag dort danach, wo du den ersten bekommen hast."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
