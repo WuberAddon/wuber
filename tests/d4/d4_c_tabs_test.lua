@@ -431,10 +431,9 @@ test("d4 c: the layout sweep has the two scenes: the ride with the tabs hidden, 
 	if f then f:close() end
 	ok(text:find('"d4c_ride_tabs"', 1, true), "the scene d4c_ride_tabs")
 	ok(text:find('"d4c_home_ride"', 1, true), "the scene d4c_home_ride")
-	local x = io.open("tests/layout/extra_screens.lua", "r")
-	local xt = x and x:read("*a") or ""
-	if x then x:close() end
-	ok(xt:find("d4_c_screens.lua", 1, true), "installed by tests/layout/extra_screens.lua")
+	local named
+	for _, e in ipairs(dofile(T.dir .. "/layout/extra_screens.lua").entries()) do named = named or e.file == "d4_c_screens.lua" end
+	ok(named, "a part's tour.lua names the file")
 end)
 
 test("d4 c e3b-09: sheets and cards rest on the phone's foot when the tab bar is hidden, and on the tab bar when visible", function()
