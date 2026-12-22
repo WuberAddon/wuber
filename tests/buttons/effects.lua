@@ -416,11 +416,11 @@ G.driver1 = {
 	{ id = "Next <Button> @Wizard.lua", action = "click", on = "wizard_find_two_clickers", expect = "changed" },
 	{ id = "Whisper back: on <Button> @Mini.lua", action = "click", on = "console_open", expect = "changed" },
 	{ id = "Whisper back: off <Button> @Mini.lua", action = "click", on = "button_summoning", expect = "changed" },
-	{ id = "D <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "changed" },
-	{ id = "E <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "changed" },
+	{ id = "D <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "same", why = "the middle of this row is its Reply button, grey here: see its own row below" },
+	{ id = "E <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "same", why = "the middle of this row is its Reply button, grey here: see its own row below" },
 	{ id = "Options <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "changed" },
 	{ id = "Invite to Wuber <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "changed" },
-	{ id = "Reply <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "changed" },
+	{ id = "Reply <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "same", why = "both riders were answered already: Reply is grey, sends nothing and its tip says so (tests/v24/lead_reply_button_test presses the live one). The clock of the wait beside it was taken for a change until 3.0.0" },
 	-- (2.8.0 fix) the setup's first page over the open Drive tab (console_yd_first, tests/layout/you_decide_screens.lua)
 	{ id = "[circle] <Button> @Kit.lua", action = "click", on = "console_yd_first", expect = "changed", why = "the cross of the setup card (UI.Float): it ends the setup" },
 	{ id = "Start <Button> @Decide.lua", action = "click", on = "console_yd_first", expect = "changed" },
@@ -439,7 +439,7 @@ G.driver2 = {
 	{ id = "[back] <Button> @Window.lua", action = "click", on = "customers", expect = "changed" },
 	{ id = "Search by name <Frame> @Customers.lua", action = "click", on = "customers", expect = "changed", why = "edit field: a click gives it the focus, its placeholder hint goes (and the focus look shows)" },
 	{ id = "(no label) Customers.lua <EditBox> @Customers.lua", action = "click", on = "customers", expect = "same", why = "edit field: the field already has the focus from the click on its pill, so this click changes nothing more" },
-	{ id = "[pill] <Frame> @Customers.lua", action = "click", on = "customers_queued", expect = "same", why = "a pill with mouse scripts only (hover/press look): a click is taken and nothing else shows" },
+	{ id = "[rounded] <Frame> @Customers.lua", action = "click", on = "customers_queued", expect = "same", why = "the search field with the cursor in it (its hint is gone, so its shape names it; no pill on glass): a click is taken and nothing else shows" },
 	{ id = "Name or Name-Realm <Frame> @Wizard.lua", action = "click", on = "crew", expect = "changed", why = "edit field: a click gives it the focus, its placeholder hint goes (and the focus look shows)" },
 	{ id = "(no label) Wizard.lua <EditBox> @Wizard.lua", action = "click", on = "crew", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
 	{ id = "Add <Button> @Wizard.lua", action = "click", on = "crew", expect = "changed" },
@@ -744,7 +744,7 @@ G.settings3 = {
 }
 G.simple = {
 	{ id = "Run the setup again <Button> @Pages.lua", skip = "a click opens the You Drive, You Decide card over the whole window, so the walk's later clicks would hit the card; its own clicks are walked on the yd_ screens (rider3) and in tests/youdecide/you_decide_test.lua" },
-	{ id = "Show my week <Button> @Weekly.lua", action = "click", on = "simple_trips", expect = "changed", why = "opens the weekly recap card for this week so far" },
+	{ id = "Show my week <Button> @Trips.lua", action = "click", on = "simple_trips", expect = "changed", why = "opens the weekly recap card for this week so far" },
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "(no label) Phone.lua <Button> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "[circle] <Button> @Window.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
