@@ -508,6 +508,7 @@ local function buildSpot(host)
 		r.signal.seg[i] = t
 	end
 	r.pick = T.Pill(r, "", "primary", 90, SPOT.pick)
+	r.pick:Stands() -- (it is as wide as its words ask)
 	r.pick:SetPoint("RIGHT", r, "RIGHT", 0, 0)
 	r.pick:Hide()
 	T.Press(r, { inactive = function(self) return self.wuberShown == nil or self.wuberShown.done end })

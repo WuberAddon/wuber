@@ -228,7 +228,7 @@ local function dress(s, r, g, b)
 end
 
 -- The finished card: the creature in the portal, what it adds up to, and the way to the album
-local CARD = { ring = 140, sticker = 96 }
+local CARD = { ring = 128, sticker = 88 }
 local function buildCard(s)
 	local card = CreateFrame("Frame", nil, s.area)
 	card:SetAllPoints(s.area)
@@ -253,17 +253,17 @@ local function buildCard(s)
 	card.head = line("display", "white", "bold", "gap.usual")
 	card.joined = line("body", "white", "medium", 6)
 	card.said = line("sub", "accent", "medium", "gap.usual")
-	card.clean = line("body", "fare", "bold", "gap.big")
+	card.clean = line("body", "fare", "bold", "gap.usual")
 	card.best = line("sub", "quiet", "medium", 6)
-	card.count = line("sub", "quiet", "medium")
-	card.another = line("body", "fare", "bold", "gap.big")
+	card.another = line("body", "fare", "bold", "gap.usual")
 	card.pick = c:Foot(T.Pill(c.foot, "", "primary", 220, T.Look("main.h")))
 	card.list = c:Foot(T.Pill(c.foot, "", "dark", 220, 36))
 	s.card = card
 end
 local function paintCard(card, d)
 	card.sticker:Set(d.creature, "delighted")
-	for _, part in ipairs({ "head", "joined", "count", "clean", "best", "said", "another" }) do card[part]:SetText(d[part] or "") end
+	for _, part in ipairs({ "head", "joined", "clean", "said", "another" }) do card[part]:SetText(d[part] or "") end
+	card.best:SetText(d.best and d.best .. " \194\183 " .. d.count or d.count)
 	card.pick:SetShown(d.pick ~= nil)
 	card.pick:Offer(d.pick, Mod)
 	card.list:Offer(d.list, Mod)

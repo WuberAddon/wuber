@@ -30,7 +30,7 @@ return {
 	states = {
 		{ id = "some", title = "three on board: the latest one", shows = { "Passenger list", "%d of %d picked up", "Best time: %s", "Clean pickup" } },
 		{ id = "missing", title = "a missing one chosen: its shadow and its hint", after = choose(8), shows = { "Not picked up yet", "Only out when it should be asleep." } },
-		{ id = "empty", title = "nobody on board", data = {}, shows = { "Passenger list", "Nobody on board yet. %d are out today.", "Not picked up yet" } },
+		{ id = "empty", title = "nobody on board", data = {}, shows = { "Passenger list", { "Nobody on board yet.", part = true }, { "%d are out today.", part = true }, "Not picked up yet" } },
 		{ id = "full", title = "all eight", data = full(), after = choose(5), shows = { "%d of %d picked up", "Roundabout" } },
 	},
 }

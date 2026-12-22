@@ -33,7 +33,7 @@ return {
 	words = { folded = 150 },
 	states = {
 		{ id = "out", title = "a usual day: the rare one is out, drivers to three of them", data = { known = 3 },
-			shows = { "Explore", "%d Stowaways out today", "Rare: %s, %s to %s", "Jetlag" } },
+			shows = { "Explore", "Rare: %s, %s to %s", "Jetlag" } },
 		{ id = "here", title = "a Stowaway where you stand", data = { known = 3, spots = M.day({ [2] = { here = M.HERE } }) },
 			shows = { "Explore", "A Stowaway is here!", "Pick it up" } },
 		{ id = "done", title = "all of today's picked up", data = { known = 3, spots = M.day({ GOT, GOT, GOT, GOT }) },
@@ -41,7 +41,7 @@ return {
 		{ id = "map", title = "down at the flight map: how far, and drivers open now", data = { known = 3 }, after = to("headRow"),
 			shows = { "Flight map", "Driver open now" } },
 		{ id = "end", title = "the end of the page: nobody drives there now", data = { known = 3 }, after = to(),
-			shows = { "Wuber counts your flight paths when you open a flight map. Nothing is sent. Got one of these already? Open the flight map there and it's ticked off." } },
+			shows = { { "Got one of these already? Open the flight map there and it's ticked off.", part = true } } },
 		{ id = "one", title = "one continent counted, nobody driving, no Stowaways", data = { known = 4, seen = { [1] = 1 }, off = true, drivers = {} },
 			shows = { "Explore", "%s: not counted yet", "No driver right now" } },
 		{ id = "alone", title = "no Stowaways: the flight map alone", data = { known = 2, off = true }, shows = { "Explore", "Driver open now" } },

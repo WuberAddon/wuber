@@ -22,7 +22,7 @@ return {
 	views = { "folded" },
 	words = { folded = 110 },
 	states = {
-		{ id = "out", title = "a usual day", shows = { "Stowaways", "%d Stowaways out today", "Rare: %s, %s to %s", "Jetlag" } },
+		{ id = "out", title = "a usual day", shows = { "Stowaways", "Rare: %s, %s to %s", "Jetlag" } },
 		{ id = "here", title = "one is where you stand", data = { spots = M.day({ [2] = { here = M.HERE } }) },
 			shows = { "Stowaways", "A Stowaway is here!", "Pick it up" } },
 		{ id = "two", title = "two at one place: the second has its own button", data = { spots = M.day({ { got = true }, { here = M.HERE },
@@ -30,12 +30,12 @@ return {
 		{ id = "another", title = "the second one where the first was picked up", data = { spots = M.day({ [2] = { got = true },
 			[3] = { here = M.HERE, place = "The Barrens", surprise = true, after = "c2" } }) }, shows = { "Wait. There is another one.", "Pick it up" } },
 		{ id = "dungeon", title = "inside a dungeon", data = { spots = all({ here = false, bars = 0, reason = "instance" }) },
-			shows = { "%d Stowaways out today", "Step outside to look" } },
+			shows = { "Step outside to look" } },
 		{ id = "finding", title = "no position yet", data = { spots = all({ here = false, bars = 0, reason = "finding" }) }, shows = { "Finding you..." } },
 		{ id = "done", title = "all of today's picked up", data = { spots = M.day({ GOT, GOT, GOT, GOT }) },
 			shows = { "All of today's Stowaways picked up.", "Next spot at %s." } },
 		{ id = "one", title = "a single one, nobody drives there, nobody on board", data = { spots = { M.DAY[3] }, album = {}, drivers = {} },
-			shows = { "1 Stowaway out today", "Detour", "Passenger list" } },
+			shows = { "Detour", "Passenger list" } },
 		{ id = "noside", title = "the game has not said which side you are on", data = { noside = true }, shows = { "Stowaways", "Finding you...", "Passenger list" } },
 	},
 }

@@ -199,7 +199,7 @@ local function buildParts(p)
 	p.emptyRow = c:Add(c:Row({ p.empty }, { fill = p.empty }), { gap = "gap.big" })
 	p.cells = {}
 	for i = 1, 8 do p.cells[i] = buildCell(c.body) end
-	c:Add(c:Grid(p.cells, { cols = CELL.cols }), { gap = 18 })
+	c:Add(c:Grid(p.cells, { cols = CELL.cols, gap = 0 }), { gap = 18 })
 	c.sleeper = { portal = p.hero.portal, spot = p.hero.bed }
 	p.soft = { p.hero.bed, p.emptyRow }
 	for _, part in ipairs(p.hero.rows) do p.soft[#p.soft + 1] = part end
