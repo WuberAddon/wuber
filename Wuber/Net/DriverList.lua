@@ -481,26 +481,30 @@ end
 -- only, hidden drivers left out; this character and its crew left out). Nothing is sent or asked for.
 -- (3.0.0) Very low fares (DL.Quiet) are not in the numbers, nor in how many: no driver is asked to go under them. Where every
 -- fare is very low the numbers are of all of them.
-function DL.PriceRange(place, all)
-	local want = W.Str(place)
-	if want == "" or want == "Unknown" then want = nil end
-	if not all then refreshQuiet(true) end
-	local prices, low = {}, false
+local function openPrices(want)
+	local prices, low = {}, {}
 	for key, d in pairs(W.drivers or {}) do
 		if isSummonDriver(d) and d.state == "open" and not mine(key) and not (W.IsHidden and W.IsHidden(key)) then
 			local p = tonumber(d.price)
 			if p and p > 0 then
 				if not want or (d.dest and type(W.SamePlace) == "function" and W.SamePlace(d.dest, want) == true) then
-					if not all and quietKeys[key] then low = true else prices[#prices + 1] = p end
+					local list = quietKeys[key] and low or prices
+					list[#list + 1] = p
 				end
 			end
 		end
 	end
+	return #prices > 0 and prices or low
+end
+function DL.PriceRange(place)
+	local want = W.Str(place)
+	if want == "" or want == "Unknown" then want = nil end
+	refreshQuiet(true)
+	-- (it only reads the driver's settings, for each driver heard: they are looked up once for it, DR.CharOnce)
+	local once = type(W.Drive) == "table" and W.Drive.CharOnce
+	local prices = type(once) == "function" and once(openPrices, want) or openPrices(want)
 	local n = #prices
-	if n == 0 then
-		if low then return DL.PriceRange(place, true) end
-		return nil
-	end
+	if n == 0 then return nil end
 	table.sort(prices)
 	return prices[1], median(prices, n), prices[n], n
 end

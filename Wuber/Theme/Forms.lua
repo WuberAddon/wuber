@@ -973,9 +973,7 @@ local function watchTree(ws, c)
 					if not gr then
 						fine = false
 					elseif gr.mark == nil then
-						local t = g.wuberText
-						if t == nil then t = Try(g, "GetText") end
-						gr.text, gr.mark = t, wordsMark(g)
+						gr.mark = false -- (its words are read once, by markTexts, right after this)
 					end
 				end
 			end
