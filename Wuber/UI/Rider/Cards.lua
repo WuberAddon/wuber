@@ -523,7 +523,7 @@ local function saysInto(it, d, place)
 	local alone = d.team and d.team >= 3
 	if not alone then say(bring, nil, true) end -- (the rider has something to do)
 	if it.note then
-		say(it.note, nil, not it.quiet)
+		say(it.note) -- (only where it costs no line: else in the tooltip and on the driver's page, so that as many drivers as possible are in view)
 		it.noteAt = n
 	end
 	local usual = d.state == "open" and not ahead and d.seats ~= 0 and Mod.usualSummon(d)
@@ -802,8 +802,8 @@ Mod.Acts = {
 -- [draw]
 -- disc: the picture; h, low: how tall a row is with two lines and a quiet one with one; sign: the pictures after the name; side: how
 -- far a special row's card and the light under the mouse reach past the words, so that every row's words stand in one line; air: over,
--- between and under the lines, the same everywhere
-local ROW = { disc = 28, lowDisc = 18, gap = 9, h = 34, low = 22, air = 3, sign = 15, between = 4, side = 8, right = 6, ride = 52, rideH = 22, heart = 13, dot = 8 }
+-- between and under the lines, the same everywhere; rim: over and under the lines of a special row, whose card has an edge (38 high)
+local ROW = { disc = 28, lowDisc = 18, gap = 9, h = 34, low = 22, air = 3, rim = 5, sign = 15, between = 4, side = 8, right = 6, ride = 52, rideH = 22, heart = 13, dot = 8 }
 local SEP = " · "
 
 -- A click counts only for what the button stood for when the mouse went down on it: down for OnMouseDown, still for OnClick. what() says
@@ -1059,9 +1059,10 @@ local function layRow(row, wide)
 	local secondH = beside and 0 or subH
 	if down then secondH = math.max(secondH, signs > 0 and ROW.sign or ROW.heart, under and T.TextHeight(row.price, 1) or 0) end
 	local block = titleH + (secondH > 0 and air + secondH or 0) -- the name and the words under it: the picture, the fare and Ride stand at their middle
-	local h = math.max(low and ROW.low or ROW.h, math.ceil(block) + 2 * air)
+	local edge = row.kind and ROW.rim or air
+	local h = math.max(low and ROW.low or ROW.h + 2 * (edge - air), math.ceil(block) + 2 * edge)
 	local top = math.floor((h - block) / 2)
-	if moreH > 0 then h = math.ceil(top + block + air + moreH + air) end
+	if moreH > 0 then h = math.ceil(top + block + air + moreH + edge) end
 	local mid = -(top + block / 2)
 	T.PlaceOnce(row.title, "LEFT", row.face, "TOPLEFT", left, -(top + titleH / 2))
 	local line1 = -(top + math.min(titleH, T.TextHeight(row.title, 1)) / 2) -- the middle of the name's first line, and of the second line

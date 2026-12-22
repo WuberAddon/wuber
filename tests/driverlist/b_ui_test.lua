@@ -205,7 +205,7 @@ test("driver list B: a note shows on the row, in its tip and on Confirm", functi
 	T.clean(w)
 end)
 
-test("driver list B: a long note is on the row, whole, and in the tooltip and on Confirm", function()
+test("driver list B: a long note is on the row whole or not at all, and always in the tooltip and on Confirm", function()
 	local w = T.newWorld()
 	local r = rider(w)
 	local long = "Free summons for guild and pals!" -- 32 bytes
@@ -214,14 +214,13 @@ test("driver list B: a long note is on the row, whole, and in the tooltip and on
 	showHome(w, r)
 	local c = r.W.UI.state.cards["noted driver"]
 	local p = r.W.UI.state.cards["plain driver"]
-	-- (3.0.0) rows are short, as many drivers as possible stand in view: a note that finds no room before the fare has the line below
-	ok(c.subText:find(long, 1, true), "the row says all of it: " .. c.subText)
-	ok(H.visible(c.more) and (c.more:GetText() or ""):find(long, 1, true), "on the line below, in one piece")
+	-- (3.0.0) rows are short: as many drivers as possible stand in view, so a note never costs a line
+	ok(c.subText:find(long, 1, true) or not c.subText:find("Free", 1, true), "never half of it: " .. c.subText)
 	ok(c.tip():find(long, 1, true), "the tooltip has it")
 	eq(H.truncation(c.sub), nil, "not cut")
-	eq(H.truncation(c.more), nil, "nor the line below")
+	ok(not (c.more and c.more:IsShown()), "no line for it")
 	eq(p:GetHeight(), 34, "a plain row")
-	eq(c:GetHeight(), 34 + 11 + 3, "one line taller, no more")
+	eq(c:GetHeight(), 34, "the row is as tall as a plain one")
 	T.openConfirm(r, "noted driver")
 	local fs = r:findText(long, false, true)[1]
 	ok(fs, "Confirm shows it whole")

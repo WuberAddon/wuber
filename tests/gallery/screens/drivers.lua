@@ -97,6 +97,13 @@ local TEN = {
 	{ "Zoe Quill", "Everlook", 22500, { state = "busy", queue = 1 } }, { "Bob Stone", "Undercity", 25000, { state = "busy", queue = 3, team = 1 } },
 	{ "Max Fern", "Ratchet", 27500 }, { "Sam Moss", "Kargath", 30000, { state = "paused" } },
 }
+-- the same evening, and everybody wrote a note: a note costs no line, so as many are in view
+local NOTES = {}
+for i, d in ipairs(TEN) do
+	local more = { note = ({ "Back at eight", "Whisper me when you are ready", "Free cookies on board!" })[(i - 1) % 3 + 1] }
+	for k, v in pairs(d[4] or {}) do more[k] = v end
+	NOTES[i] = { d[1], d[2], d[3], more }
+end
 -- long names, places and fares beside waits, notes and dangers: where a row has the least room
 local TIGHT = {
 	{ "Lou Quill", "Thunder Bluff", 17500 }, { "Mia Runner", "Feathermoon Stronghold", 17500, { team = 1 } },
@@ -123,6 +130,7 @@ return {
 		{ id = "marks", title = "a VIG, WUBER HOUR, titles, a favourite, a note, someone who summons for them", data = { drivers = MARKS }, shows = { "Ride", "VIG" } },
 		{ id = "cheap", title = "two very cheap drivers: last and quiet", data = { drivers = CHEAP }, shows = { "Ride" } },
 		{ id = "ten", title = "an evening's list", data = { drivers = TEN }, shows = { "Ride" } },
+		{ id = "notes", title = "the same evening, a note from every driver", data = { drivers = NOTES }, shows = { "Ride" } },
 		{ id = "tight", title = "long places and fares beside waits, notes and dangers", data = { drivers = TIGHT }, shows = { "Ride" } },
 		{ id = "long", title = "the longest names, places and fares", data = { drivers = LONG }, shows = { "Ride" } },
 		{ id = "place", title = "a place searched for", data = { many = 30, search = "Undercity" }, shows = { "Ride", "Drivers to %s" } },

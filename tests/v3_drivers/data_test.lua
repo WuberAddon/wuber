@@ -87,12 +87,13 @@ end)
 
 -- (what is not drawn for want of room is in the tooltip: the first it.must never are)
 local function must(it) return table.concat(it.says, " | ", 1, it.must) end
-test("v3 drivers data: what must be said: the place, the danger, the wait, the Group Finder, the note and the helpers with it", function()
+test("v3 drivers data: what must be said: the place, the danger, the wait, the Group Finder and the helpers with it; the note only where there is room", function()
 	local w, r, W = rider()
 	eq(must(row(r)), "Undercity")
 	eq(must(row(r, { team = 1 })), "Undercity | Bring 2 helpers")
 	eq(must(row(r, { danger = 1 })), "Undercity | Danger")
-	eq(must(row(r, { team = 1, note = "Free cookies" })), "Undercity | Bring 2 helpers | Free cookies")
+	eq(must(row(r, { team = 1, note = "Free cookies" })), "Undercity | Bring 2 helpers", "a note never needs a line")
+	has(says(row(r, { team = 1, note = "Free cookies" })), "Bring 2 helpers | Free cookies")
 	eq(must(row(r, { summoner = "Bob Stone" })), "Undercity | Summoned by Bob")
 	eq(must(row(r, { wuberHour = true })), "Undercity | WUBER HOUR")
 	W.GroupFinder.ListedZone = function(key) return key == "mia runner" and "Ashenvale" or nil end

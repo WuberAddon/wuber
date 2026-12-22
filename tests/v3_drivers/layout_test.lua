@@ -5,7 +5,7 @@ local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local TL = dofile(T.dir .. "/../tools/preview/textlayout.lua")
 local E = assert(loadfile(T.dir .. "/layout/engine.lua"))(H)
 local Row = dofile(T.dir .. "/v3_drivers/row.lua")
-local APART, AIR = 3, 3
+local APART, AIR, RIM = 3, 3, 5 -- (RIM: over and under the words of a row that lies on a card)
 
 local PLACES = { "Undercity", "Orgrimmar", "Thunder Bluff", "Light's Hope Chapel", "Feathermoon Stronghold", "Booty Bay" }
 local PRICES = { 5000, 10000, 17500, 125000, 1234567 }
@@ -22,6 +22,7 @@ local KINDS = { -- (the first three are what most lists are made of)
 	{ state = "paused", creator = true, rank = 60 },
 	{ summoner = "Ivy Moss", vig = true, rank = 700, seats = 0 },
 	{ team = 1, danger = 1, listed = true, note = "Back at eight" },
+	{ note = "Back at eight" }, -- (this one has room in every language)
 }
 -- the letters of a text as drawn: left, right, bottom, top. (One line: as tall as its size. A font for Chinese has a taller line, with
 -- empty room over and under the letters.)
@@ -62,7 +63,8 @@ local function check(W, row, wide, at)
 			end
 		end
 	end
-	ok(top - high >= AIR - 0.01 and low - bottom >= AIR - 0.01, ("air over %.1f and under %.1f, %s"):format(top - high, low - bottom, at))
+	local air = row.kind and RIM or AIR
+	ok(top - high >= air - 0.01 and low - bottom >= air - 0.01, ("air over %.1f and under %.1f, %s"):format(top - high, low - bottom, at))
 	ok(math.abs((top - high) - (low - bottom)) <= 2.01, ("the same over and under: %.1f and %.1f, %s"):format(top - high, low - bottom, at))
 	local price = H.rect(row.price)
 	for _, t in ipairs(inks) do
@@ -86,6 +88,7 @@ for _, loc in ipairs({ "enUS", "deDE", "ruRU", "frFR", "zhCN" }) do
 			local listed
 			W.GroupFinder.ListedZone = function() return listed and "Orgrimmar" or nil end
 			local n, usual, short, quiet, host, used = 0, 0, 0, false, nil, nil
+			local noted = 0
 			W.DriverList.Quiet = function() return quiet end
 			for _, wide in ipairs({ 324, 420 }) do
 				for ki, kind in ipairs(KINDS) do
@@ -100,6 +103,15 @@ for _, loc in ipairs({ "enUS", "deDE", "ruRU", "frFR", "zhCN" }) do
 								n = n + 1
 								local at = ("%s, %d wide, kind %d, %s, %s, %s: %s"):format(loc, wide, ki, place, used.priceText, name, tostring(used.subText))
 								check(W, used, wide, at)
+								if kind.note then -- (whole or not at all, and never for a line more)
+									local says, high = used.subText, used:GetHeight()
+									local whole = says:find(kind.note, 1, true) ~= nil
+									ok(whole or not says:find(kind.note:match("^%S+"), 1, true), "half a note, " .. at)
+									if whole then noted = noted + 1 end
+									d.note = nil
+									used = Row(r, d, used, wide)
+									eq(high, used:GetHeight(), "the note costs no line, " .. at)
+								end
 								if ki <= 3 and name == "Lou's Rides" and not quiet and price < 1000000 then
 									usual = usual + 1
 									if used:GetHeight() <= 34 then short = short + 1 end
@@ -110,6 +122,7 @@ for _, loc in ipairs({ "enUS", "deDE", "ruRU", "frFR", "zhCN" }) do
 				end
 			end
 			ok(n >= 1000, "rows: " .. n)
+			ok(noted > 0, "some notes find room")
 			-- (a wait at the longest place names takes a line more)
 			ok(short >= usual * 0.9, ("an ordinary row is 34 high: %d of %d"):format(short, usual))
 			used:Hide()

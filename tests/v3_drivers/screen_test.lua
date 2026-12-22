@@ -196,6 +196,7 @@ test("v3 drivers rows: a special row lies on its card, and an unknown style on t
 	ok(rows["mia runner"].card:IsShown())
 	eq(rows["bob stone"].cardKind, "gold")
 	eq(rows["nia walker"].card, nil, "a plain row has none")
+	eq(rows["mia runner"]:GetHeight() .. " " .. rows["bob stone"]:GetHeight() .. " " .. rows["nia walker"]:GetHeight(), "38 38 34", "a card has more air inside its edge")
 	local Cards = W.Mod("UI.Rider.Cards")
 	local it = Cards.RowInto({ id = "nia walker" }, W.UI.Driver("nia walker"))
 	it.kind = "nothing the look knows"
@@ -204,23 +205,34 @@ test("v3 drivers rows: a special row lies on its card, and an unknown style on t
 	done(w)
 end)
 
-test("v3 drivers rows: the driver's note and the Group Finder stand on the row, whole, under the fare", function()
-	local w, _, W, hear, show = rider()
+test("v3 drivers rows: the Group Finder stands on the row, whole; a note only where it costs no line, else in the tooltip and on the page", function()
+	local w, r, W, hear, show = rider()
 	W.GroupFinder.ListedZone = function(key) return key == "bob stone" and "Ashenvale" or nil end
-	hear("Mia Runner", "Ratchet", 12500, { team = 1, note = "Whisper me when you are here" })
-	hear("Bob Stone", "Ratchet", 13000)
+	local LONG = "Whisper me when you are here"
+	hear("Mia Runner", "Ratchet", 12500, { team = 1, note = LONG })
+	hear("Bob Stone", "Ratchet", 13000, { team = 1 })
 	hear("Nia Walker", "Ratchet", 14000)
+	hear("Tom Reed", "Ratchet", 15000, { note = "Back at eight" })
 	local rows = show()
-	local a, b, c = rows["mia runner"], rows["bob stone"], rows["nia walker"]
-	local drawn = words(a.sub) .. " " .. (a.more and a.more:IsShown() and words(a.more) or "")
-	ok(drawn:find("Bring 2 helpers", 1, true) and drawn:find("Whisper me when you are here", 1, true), drawn)
-	ok(a.more:IsShown() and a.more:GetTop() < a.price:GetBottom(), "on a line of its own, under the fare")
-	ok(words(b.sub):find("In the Group Finder, Ashenvale", 1, true) or words(b.more):find("In the Group Finder, Ashenvale", 1, true), b.subText)
-	ok(not (c.more and c.more:IsShown()), "the others have no such line")
-	W.drivers["mia runner"].note = nil
-	rows = show()
-	ok(not rows["mia runner"].more:IsShown(), "gone with the note")
-	eq(rows["mia runner"]:GetHeight(), c:GetHeight())
+	local a, b, c, d = rows["mia runner"], rows["bob stone"], rows["nia walker"], rows["tom reed"]
+	eq(a.subText, "Ratchet · Bring 2 helpers", "no room: nothing of the note, no dots")
+	ok(not (a.more and a.more:IsShown()) and a:GetHeight() == c:GetHeight(), "and no line for it")
+	ok(a.tip():find(LONG, 1, true), "the tooltip has it: " .. a.tip())
+	eq(d.subText, "Ratchet · Back at eight", "a short one stands there")
+	eq(d:GetHeight(), c:GetHeight())
+	ok(words(b.more):find("In the Group Finder, Ashenvale", 1, true), b.subText)
+	ok(b.more:IsShown() and b.more:GetTop() < b.price:GetBottom() and b:GetHeight() > c:GetHeight(), "what must be said has a line of its own, under the fare")
+	-- (the line is there now: a note that fits beside its words costs nothing)
+	W.drivers["bob stone"].note = "Back at eight"
+	local high = b:GetHeight()
+	b = show()["bob stone"]
+	ok(not b.subText:find("Back", 1, true) or b.subText:find("Back at eight", 1, true), b.subText)
+	eq(b:GetHeight(), high)
+	W.UI.Show("confirm", "mia runner")
+	w:advance(0.5)
+	local page
+	for _, fs in ipairs(r:findText(LONG, false, true)) do page = page or H.visible(fs) end
+	ok(page, "the driver's page says it whole")
 	done(w)
 end)
 
