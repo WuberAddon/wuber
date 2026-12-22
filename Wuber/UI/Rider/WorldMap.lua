@@ -706,6 +706,7 @@ local function ownOf(out)
 end
 
 -- The wishes ("bounties"): one coin a place. others: riders beside you; mine: you want to go there too.
+local function mineTip(e) return e.mine and W.L["Your bounty. "] or "" end
 local function wishesOf(out)
 	local list, n = out.wishes or {}, 0
 	out.wishes = list
@@ -736,7 +737,7 @@ local function wishesOf(out)
 	for _, e in ipairs(list) do
 		e.count = tostring(math.min(99, e.others + (e.mine and 1 or 0)))
 		e.title = W.Lf("Wanted: %s", W.PlaceLabel(e.place))
-		e.tip = (e.mine and W.L["Your bounty. "] or "")
+		e.tip = mineTip(e)
 			.. (e.others == 1 and W.L["1 rider wants to go here. "] or e.others > 1 and W.Lf("%s riders want to go here. ", e.others) or "")
 			.. W.L["A bounty is a wish, not a payment."]
 	end
@@ -783,6 +784,9 @@ local function routeOf(out, from, to)
 	r.onward = split.cross and (split.word == "zeppelin" and W.L["continues by zeppelin"] or W.L["continues by boat"]) or nil
 end
 
+-- (a flight master's words when you point at one)
+local function nodeTip() return W.L["A flight master."] end
+
 -- Mod.Data(arg, out) -> out: all the world view shows, in words and world yards (cont 1 Kalimdor, 0 the Eastern Kingdoms;
 -- wx north, wy west). Where a yard falls in the pane, and what gives way to what, is the drawing's (Project, spread).
 -- arg: { route = { from =, to = }, focus = place name, mode = "here" | "world" }, each optional. mode is for a pane told what
@@ -822,7 +826,7 @@ function Mod.Data(arg, out)
 	out.side = known or "H"
 	if out.linesFor ~= out.side then staticOf(out, out.side) end
 	for _, e in ipairs(out.points) do
-		if e.shown then e.title, e.tip = W.PlaceLabel(e.place), W.L["A flight master."] end
+		if e.shown then e.title, e.tip = W.PlaceLabel(e.place), nodeTip() end
 	end
 	driversOf(out)
 	ownOf(out)
