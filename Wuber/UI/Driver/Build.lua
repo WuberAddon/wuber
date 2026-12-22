@@ -917,9 +917,6 @@ local function buildProvider(root)
 	return v
 end
 
--- Set shown/hidden without repeating if/else across draw helpers.
-local function setShown_unused() end
-
 -- (2.6.4, step 02b) Waiting room card while open with an empty queue
 local function drawStayCard(v, y, stayText, tip)
 	local c = v.scroll.content

@@ -127,19 +127,6 @@ local function pairHash(a, b)
 	return h
 end
 
--- Every first-hand row, listed or kept aside, except a player whose whisper bounced and whom the rest of the addon
--- leaves alone until fb.offlineUntil has passed: she is no candidate, so nothing is whispered to her meanwhile.
-local function eachRow(fn, t, fb)
-	local function visit(key, d)
-		local off = fb.offlineUntil[key]
-		if not (off and t < off) and not d.told then fn(d) end -- (a told row is hearsay: never a member or a target)
-	end
-	for key, d in pairs(W.drivers) do visit(key, d) end
-	for key, d in pairs(W.hiddenDrivers or {}) do
-		if not W.drivers[key] then visit(key, d) end
-	end
-end
-
 local orderMe, orderFn
 local function byOrder(me)
 	if orderMe ~= me then

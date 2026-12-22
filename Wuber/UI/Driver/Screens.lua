@@ -1,5 +1,5 @@
 -- Module: UI.Driver.Screens
--- Purpose: Shared kit for the driver's other screens: helpers, UI.drive state, Screen/label/para/Pool
+-- Purpose: Shared kit for the driver's other screens: helpers, UI.drive state, Screen/para/Pool
 --   builders.
 -- API: W.Drive, W.Driver, D.screens, UI.drive
 -- Internals: Char, INNER, PAD, Pool, Screen, WIDTH, call, dr, inCombat, money, nameOf, now, opts, para,
@@ -205,15 +205,6 @@ local function Screen(parent, title, bottom, opts)
 	end
 	f:Hide()
 	return s
-end
-
--- a section label ("PICK YOUR CREW") at y on parent; returns the next y
-local function label(parent, y, text, colour)
-	local h = T.Text(parent, "caption", colour or "glow", "LEFT", "bold")
-	h:SetPoint("TOPLEFT", parent, "TOPLEFT", PAD + 4, -y)
-	h:SetWidth(INNER - 8)
-	h:SetText(text)
-	return y + 20, h
 end
 
 -- (text fit group 6) a paragraph the game says is cut (a client font's lines run wider and taller than counted) takes a line
