@@ -249,8 +249,8 @@ do -- the toasts (a block: its locals stay out of the file's top level)
 local toasts, toastPool = {}, {}
 local toastHost
 -- top: from the screen's upper edge; least: a narrow one, in a gap beside the open window that is too small for w; lines: the most the
--- words take beside a button, before the button goes under them; medal: the picture at the left, at from the edge, gap to the words
-local TOAST = { w = 320, least = 248, h = 56, gap = 8, top = -18, air = 12, right = 14, medal = 32, at = 12, lines = 3, off = 12 }
+-- words take beside a button, before the button goes under them; tall: words higher than this take the next smaller letters; medal: the picture at the left, at from the edge, gap to the words
+local TOAST = { w = 320, least = 248, h = 56, gap = 8, top = -18, air = 12, right = 14, medal = 32, at = 12, lines = 3, off = 12, tall = 140 }
 TOAST.words = TOAST.at + TOAST.medal + 11
 -- colour: a name of the theme; glyph: the picture on the medal, or text; portal: a portal turns there instead; sound; stay: seconds
 -- (4); sticky: a lesser toast does not push it off
@@ -323,8 +323,19 @@ local function wordsAt(t, width)
 end
 local function pillWidth(b) return math.max(b.leastW, N(b:GetWidth()) or 0) end
 
--- t.most: no wider than this (a gap beside the window), unless a word is longer
-local function fitToast(t)
+-- the toast's words in this size. The smaller ones are made when a toast needs them first.
+local function letters(t, size)
+	local key = size == "body" and "large" or "small"
+	if not t[key] then t[key] = T.Para(t.card, size, "white", TOAST.w - TOAST.words - TOAST.right, "medium") end
+	if t.text == t[key] then return end
+	if t.text then t.text:Hide() end
+	t.text, t.longest = t[key], nil
+	t.text:Show()
+end
+
+-- t.most: no wider than this (a gap beside the window), unless a word is longer. small: in the smaller letters
+local function fitToast(t, small)
+	letters(t, small and "sub" or "body")
 	local wide, word, pills = t.most or TOAST.w, longestWord(t), t.pills
 	local sw = N(Try(UIParent, "GetWidth")) or 0
 	local room, beside, textH = wide - TOAST.words - TOAST.right, nil, nil
@@ -341,6 +352,7 @@ local function fitToast(t)
 		wide, room = wide + extra, room + extra
 		textH = wordsAt(t, room)
 	end
+	if textH > TOAST.tall and not small then return fitToast(t, true) end
 	local under = not beside and #pills > 0
 	local air = textH > 125 and TOAST.air - 3 or TOAST.air -- (a very long one takes no more of the screen than it must)
 	local h = math.max(TOAST.h, math.ceil(textH + 2 * air), math.ceil(N(t.text:GetHeight()) or 0)) -- (never less than the whole paragraph)
@@ -669,7 +681,7 @@ local function buildToast()
 	t.glyph:SetPoint("CENTER", t.icon, "CENTER")
 	t.mark = T.Text(t.medal, "heading", "ink", "CENTER", "bold")
 	t.mark:SetPoint("CENTER", t.icon, "CENTER", 0, 0)
-	t.text = T.Para(t.card, "body", "white", TOAST.w - TOAST.words - TOAST.right, "medium")
+	letters(t, "body")
 	t.life = t.card:CreateTexture(nil, "ARTWORK")
 	t.life:SetHeight(2)
 	t.life:SetPoint("BOTTOMLEFT", t.card, "BOTTOMLEFT", TOAST.right + 6, 4)
