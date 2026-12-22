@@ -731,7 +731,8 @@ local function cardMarks(c, d)
 	local vw = vchip and (N(vchip:GetWidth()) or 40) + ROWK.gap or 0
 	local rw = rchip and (N(rchip:GetWidth()) or 60) + ROWK.gap or 0
 	local whw = whchip and (N(whchip:GetWidth()) or 76) + ROWK.gap or 0
-	local function roomFor(rightW) return math.max(40, c.group.width - c.textX - (rightW + T.ROW.gap) - T.ROW.pad) end
+	local free = c.group.width - c.textX - T.ROW.gap - T.ROW.pad
+	local function roomFor(rightW) return math.max(40, free - rightW) end
 	local roomA = roomFor(ROWK.chev)
 	local onLine = tw + mw + ROWK.lead + block <= roomA -- (the medal stays with the name)
 	-- (#236) the name's longest word is one piece (the row wraps at spaces only): when the price's column would leave it
