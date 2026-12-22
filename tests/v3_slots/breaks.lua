@@ -105,6 +105,8 @@ return {
 	{ name = "a fight that begins in a drag locks the window with the big button", file = "button_layers",
 		tests = { "button layers: a fight begins in a drag, nothing", "button layers: a fight begins in a drag, a sheet has come and gone" }, says = "what the button hangs on",
 		edits = { swap(BUTTON, "	if state.following then\n		state.following = false\n		state.sig = nil\n		B.Place()\n	end\n", "") } },
+	{ name = "two lines of title are as tall as their letters' size", file = "button_words", tests = { "button words: the longest price in zhTW", "button words: the longest price in koKR" },
+		says = "above its card", edits = { swap(BUTTON, "		if tl >= 2 then th = math.max(", "		if false then th = math.max(") } },
 	{ name = "in a fight only a click puts the window back under the big button", file = "button_layers",
 		tests = { "button layers: in a fight, the map at HIGH 3 opens, then the window is shut" }, says = "opened again",
 		edits = { swap(BUTTON, "	if on ~= false then keepInFront() end\n", "") } },

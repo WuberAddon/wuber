@@ -133,9 +133,13 @@ layoutWords = function(b)
 			pcall(t.SetWordWrap, t, false)
 			tl = 1
 		end
-		-- Under a 2-line title on a slim button, reserve room for 2 sub lines so a borderline real wrap stays above the bar.
-		if tl >= 2 and hasSub and sl < 2 then sl = 2 end
 		local th = tl * T.DrawnSize(tpx) + (tl - 1) * T.Spacing(tpx)
+		-- (3.0.0) two lines stand taller than their letters' size: the game's own height counts, or the title stands above the card
+		-- (Chinese and Korean with a long price)
+		if tl >= 2 then th = math.max(th, math.ceil(num(T.Try and T.Try(t, "GetStringHeight")) or 0)) end
+		-- Under a 2-line title on a slim button, reserve room for 2 sub lines so a borderline real wrap stays above the bar,
+		-- where there is room for them.
+		if tl >= 2 and hasSub and sl < 2 and th + 2 + 2 * T.DrawnSize(spx) + T.Spacing(spx) <= usable then sl = 2 end
 		local sh = hasSub and (sl * T.DrawnSize(spx) + (sl - 1) * T.Spacing(spx)) or 0
 		local gap = hasSub and 4 or 0
 		local total = th + gap + sh
@@ -161,7 +165,7 @@ layoutWords = function(b)
 		ty = math.floor(top - th + 0.5)
 		sy = ty - gap
 	else
-		local sl = subLines(b, spx)
+		local sl = math.max(subLines(b, spx), tonumber(T.Try and T.Try(s, "GetNumLines")) or 1)
 		if sl >= 3 then
 			local h = num(b:GetHeight()) or HEIGHT
 			-- (a title allowed two lines keeps word wrap on: the game may wrap it where the estimate saw one line)
