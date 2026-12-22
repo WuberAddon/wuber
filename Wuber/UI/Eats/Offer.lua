@@ -51,10 +51,10 @@ local CONJ_RECENT = 15   -- conjured food or water that left the bags this recen
 local CHECK = 1          -- seconds between the shown card's checks
 
 local WORDS = W.LWords(function() return { -- (all in a T.Column: they wrap, and the card grows)
-	food = W.L["Hungry? A Mage can bring you food."],
-	water = W.L["Thirsty? A Mage can bring you water."],
-	both = W.L["A Mage can bring you food and water."],
-	helloLine = W.L["Order from Wuber, and a Mage brings it wherever you are."],
+	food = W.L["Hungry? A Mage can bring you food."], -- (the card's title: a T.Para)
+	water = W.L["Thirsty? A Mage can bring you water."], -- (the card's title: a T.Para)
+	both = W.L["A Mage can bring you food and water."], -- (the card's title: a T.Para)
+	helloLine = W.L["Order from Wuber, and a Mage brings it wherever you are."], -- (wraps in its T.Column, as a T.Para does)
 	order = W.L["Order"],
 	orderFood = W.L["Order food"],
 	orderWater = W.L["Order water"],
@@ -212,7 +212,7 @@ Mod.Acts = {
 }
 
 -- [draw]
-local WIDTH, PIC = 320, 56
+local WIDTH, PIC = 340, 56
 local function buildCard(onClose)
 	local c = UI.Float("WuberEatsOfferCard", { what = "eatsOffer", near = "top", width = WIDTH, onClose = onClose })
 	local col = c.column

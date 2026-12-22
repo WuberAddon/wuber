@@ -237,6 +237,10 @@ test("v3 eats map: the courier's face where the Mage is; no map once the Mage is
 	eq(E.text(tr.courier), MAGE)
 	ok(E.text(tr.estimate):find("^About"), "how far: " .. E.text(tr.estimate))
 	local real = b.W.Eats.PinView
+	-- further away than the strip shows: the face stands at the edge, whole
+	b.W.Eats.PinView = function() return { state = "shown", map = 1454, x = 0.6, y = 0.02, alpha = 1 } end
+	b.W.Eats.TrackerDraw(holder, 300, 0)
+	ok(top(tr.pin) <= top(tr.panel) + 0.5 and box(tr.pin).b >= box(tr.panel).b, "the whole face on the strip")
 	b.W.Eats.PinView = function() return { state = "zone", line = "Your Mage is in Undercity" } end
 	local y = b.W.Eats.TrackerDraw(holder, 300, 0)
 	ok(not H.visible(tr.panel) and not H.visible(tr.pin), "no map that can't show the Mage")

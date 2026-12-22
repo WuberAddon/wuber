@@ -28,17 +28,17 @@ local T, UI = W.Theme, W.UI
 local PIC = 48 -- the gnome on the first look: as tall as the words beside it, so that more drivers show under the card
 
 local WORDS = W.LWords(function() return {
-	broken = W.L["Wuber Eats is unavailable on this client (it hit an error)"], -- (the console's)
-	title = W.L["A Mage can bring you food and water."], -- (every text of the card stands in a T.Column: it wraps and the card grows)
-	mageLine = W.L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."],
-	mage = W.L["Deliver as a Mage"], -- (the tooltip of the console's Delivering pill)
+	broken = W.L["Wuber Eats is unavailable on this client (it hit an error)"], -- (the console's: a T.Para line)
+	title = W.L["A Mage can bring you food and water."], -- (wraps in its T.Column, as a T.Para does)
+	mageLine = W.L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."], -- (wraps in its T.Column, as a T.Para does)
+	mage = W.L["Deliver as a Mage"], -- (the console's Delivering pill: its T.Tip)
 	start = W.L["Start delivering"],
 	orderWater = W.L["Order water"],
 	orderFood = W.L["Order food"],
 	all = W.L["See all"],
 	back = W.L["Back"],
-	combat = W.L["After combat"],
-	noSpell = W.L["Learn Conjure Water or Conjure Food to deliver."],
+	combat = W.L["After combat"], -- (on the pressed button: T.Pill:Say)
+	noSpell = W.L["Learn Conjure Water or Conjure Food to deliver."], -- (wraps in its T.Column, as a T.Para does)
 } end)
 Eats.CARD_WORDS = WORDS
 
@@ -245,9 +245,12 @@ local function furnish(card)
 	card.hero = T.Column(c.body, { gap = "gap.small" })
 	card.heroName = card.hero:Add(T.Text(card.hero.body, "body", "white", "LEFT", "bold"))
 	nameIt(card.heroName)
-	card.heroLine = card.hero:Add(T.Text(card.hero.body, "sub", "white", "LEFT", "regular"))
-	card.heroCount = T.Text(card.hero.body, "caption", "quiet", "LEFT", "regular")
+	card.heroLine = card.hero:Add(T.Text(card.hero.body, "sub", "quiet", "LEFT", "regular"))
+	card.heroCount = T.Text(card.hero.body, "caption", "white", "LEFT", "medium")
 	card.seeAll = T.Pill(card.hero.body, WORDS.all, "ghost", 72, 20)
+	card.seeAll.label:ClearAllPoints() -- (a link: as wide as its words, which end where the buttons under it end)
+	card.seeAll.label:SetPoint("LEFT", card.seeAll, "LEFT", 0, 0)
+	card.seeAll.label:SetPoint("RIGHT", card.seeAll, "RIGHT", 0, 0)
 	card.hero:Row({ card.heroCount, card.seeAll }, { fill = card.heroCount })
 	c:Row({ card.picBox, card.hero }, { fill = card.hero, gap = "gap.big" })
 	-- orders are not getting through: said in one line, what the login check found in its tooltip
@@ -283,6 +286,7 @@ local function paint(card, d, shopH, conH)
 	card.troubleWords = d.troubleTip
 	card.troubleTip:SetShown(d.trouble ~= nil)
 	for part, field in pairs(OFFERS) do card[part]:Offer(d[field], Mod) end
+	card.seeAll:SetWidth(math.ceil(T.TextWidth(card.seeAll.label, WORDS.all)) + 2)
 	if d.refused then card[d.refused]:Say(d.refusedWords, "fight") end
 	for holder, h in pairs({ [card.shopHolder] = shopH, [card.conHolder] = conH }) do
 		if h > 0 then holder:SetHeight(h) end

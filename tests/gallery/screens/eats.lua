@@ -56,9 +56,17 @@ local function press(part)
 	return function(g) g.click(card(g)[part]) end
 end
 local function fight(g)
-	g.c:combat(true)
+	g.w:enterCombat(g.c)
 	g.wait(0.2)
 	g.click(card(g).orderWater)
+end
+-- the Mage's map stands under the console: Ride home scrolled to its lowest line
+local function toMap(part)
+	return function(g)
+		local tr = card(g).conHolder.wuberEatsConsole.track.wuberEatsTrack
+		g.c:scrollIntoView(tr[part])
+		g.wait(1)
+	end
 end
 local function list(g) g.W.Eats.OpenOrder(nil) end
 
@@ -90,7 +98,7 @@ return {
 		{ id = "silent_none", title = "the same, no Mage around", data = { says = { SilentText = function(W) return W.L["Orders aren't getting through on this client"] end } },
 			shows = { "Orders aren't getting through on this client" } },
 		{ id = "fight", title = "Order pressed in a fight", data = { mages = { 1 } }, after = fight, shows = { "Order food", "After combat" } },
-		{ id = "simple", title = "the simple view, from the mark", data = { mages = { 1 }, simple = true }, after = list, shows = { "Back" } },
+		{ id = "simple", title = "the simple view, from the mark", data = { mages = { 1 }, simple = true }, views = { "folded" }, after = list, shows = { "Back" } },
 		{ id = "list", title = "the Mages, after Order water", data = { mages = { 1, 2, 3 } }, after = press("orderWater"), shows = { "Back", { "Miarosalind", part = true }, { "Talvenorith", part = true }, { "Bramwell", part = true } } },
 		{ id = "sheet", title = "ordering", data = { mages = { 1 } }, after = press("orderWater"), shows = { "Back" } },
 		{ id = "waiting", title = "waiting for the Mage's answer", data = { mages = { 1 }, order = order("waiting") }, shows = { "Cancel" } },
@@ -115,11 +123,20 @@ return {
 			shows = { "Start delivering", "Learn Conjure Water or Conjure Food to deliver." } },
 		{ id = "console", title = "delivering", data = { mage = true, delivering = true }, shows = { "Delivering: on", "Fee per order" } },
 		{ id = "offer", title = "an order to answer", data = { mage = true, delivering = true, offer = offer("waiting") }, shows = { "Accept", "Decline" } },
-		{ id = "buyer", title = "the Mage's buyer on the map", data = { mage = true, delivering = true, offer = offer("accepted"), pin = PIN,
+		{ id = "buyer", title = "the Mage's buyer on the map", after = toMap("estimate"), data = { mage = true, delivering = true, offer = offer("accepted"), pin = PIN,
 			says = { EstimateText = function(W) return W.Lf("About %d yards. About %d min (a guess).", 240, 2) end } }, shows = { { "About %d yards. About %d min (a guess).", part = true } } },
-		{ id = "buyer_zone", title = "the buyer in another zone", data = { mage = true, delivering = true, offer = offer("accepted"),
+		{ id = "buyer_zone", title = "the buyer in another zone", after = toMap("status"), data = { mage = true, delivering = true, offer = offer("accepted"),
 			pin = { state = "zone" }, says = { FindLines = find } }, shows = { "%s is near %s in %s" } },
-		{ id = "buyer_none", title = "the buyer's position is not shared", data = { mage = true, delivering = true, offer = offer("accepted", { acceptedAt = -60 }), pin = { state = "none" } },
+		{ id = "buyer_none", title = "the buyer's position is not shared", after = toMap("status"), data = { mage = true, delivering = true, offer = offer("accepted", { acceptedAt = -60 }), pin = { state = "none" } },
 			shows = { "Position not shared by the game here" } },
+	},
+	allow = {
+		-- (Ride home's list scrolls, and the card is higher or lower with each state and language: these are the lines that come to stand at its edge)
+		{ kind = "clipped", state = "many,silent,list,sheet,waiting,lost,zone,boat,console,offer,buyer_zone,buyer_none", words = { "No drivers online", "Drivers show up here the moment they go online. Fares from %s.", "Tell me when a driver opens", "More" },
+			reason = "what Ride home shows under the card crosses the lower edge of its list, which scrolls" },
+		{ kind = "clipped", state = "sheet", words = { "Your Mage comes to you. Your spot is shared with them until the order ends." }, reason = "the promise under Order crosses the lower edge of Ride home's list, which scrolls; Order itself is whole" },
+		{ kind = "clipped", state = "coming,near,faded", words = { "Your Mage is nearby. Try to look like the one who ordered water.", "Type %s", "Cancel" },
+			reason = "an order on its way is higher than the narrow window: it crosses the lower edge of Ride home's list, which scrolls" },
+		{ kind = "clipped", state = "buyer,buyer_zone,buyer_none", words = { "Target %s" }, reason = "a button of the Mage's console at the edge of Ride home's list, which scrolls" },
 	},
 }

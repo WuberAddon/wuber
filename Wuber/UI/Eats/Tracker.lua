@@ -6,7 +6,7 @@
 --   drawn. Nothing that holds words is ever drawn bigger or smaller. Under Reduce motion the dots stand still (UI.Map.Route); with
 --   effects off there are none.
 -- API: Mod.Data, Eats.TrackerDraw, Eats.DrawTrack
--- Internals: GRACE, MAP_H, GAP, whereIs, mineToBring, newPin, build, paint, dots, draw
+-- Internals: GRACE, EDGE, MAP_H, GAP, whereIs, mineToBring, newPin, build, paint, dots, draw
 -- Uses: Eats.Core, Eats.Switch, Eats.Track, UI.Rider.HomeMap, UI.Eats.Card
 -- Later: UI.Eats.Shop (the buyer's order), UI.Eats.Console (console.track, Eats.RefreshConsole)
 -- Events: listens (none: the card and the console redraw on EATS, and Eats.Track fires "track")
@@ -87,6 +87,7 @@ function Mod.Data(arg, out)
 	return out
 end
 -- [draw]
+local EDGE = 17 -- a pin stays this far inside the strip, whole: one further away stands at the edge, on its side
 local MAP_H = 96 -- a strip: in the narrow window how far and how long still show under it
 -- the other one on the map: the buyer sees the courier's face, the Mage a rider's dot
 local function newPin(m, buyer)
@@ -145,7 +146,9 @@ local function paint(tr, d, lay)
 	tr.map:SetShown(pin ~= nil or status == nil)
 	if pin then
 		tr.pin:ClearAllPoints()
-		tr.pin:SetPoint("CENTER", tr.panel.canvas, "TOPLEFT", pin.x * lay.cw, -pin.y * lay.ch)
+		local x = math.max(EDGE, math.min(tr.panel.mapW - EDGE, lay.ox + pin.x * lay.cw)) - lay.ox
+		local y = math.max(EDGE, math.min(MAP_H - EDGE, pin.y * lay.ch - lay.up)) + lay.up
+		tr.pin:SetPoint("CENTER", tr.panel.canvas, "TOPLEFT", x, -y)
 		tr.pin:SetAlpha(pin.alpha)
 	end
 	tr.pin:SetShown(pin ~= nil)

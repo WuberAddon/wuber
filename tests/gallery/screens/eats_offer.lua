@@ -27,7 +27,7 @@ return {
 	files = { "UI/Eats/Offer.lua" },
 	parent = "screen",
 	views = { "folded" },
-	words = { folded = 25 },
+	words = { folded = 28 },
 	open = open,
 	frame = function(g) return g.W.Mod("UI.Eats.Offer").Card() end,
 	states = {
