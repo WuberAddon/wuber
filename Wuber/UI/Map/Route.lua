@@ -41,6 +41,7 @@ local M = W.Map
 ---------------------------------------------------------------------------
 
 local UNDER = 1.55       -- the dark dot under each one, that much wider
+local END = 26           -- the dark ground under the ring at the destination (pixels)
 -- the first dots fade in where they appear (after the snap back)
 local function DotAlpha(r, k) return (r.alpha or 1) * (k == 0 and 0.3 or k == 1 and 0.7 or 1) end
 local function PaintDot(r, dot)
@@ -115,7 +116,8 @@ local function Clip(ax, ay, bx, by, x0, y0, x1, y1)
 end
 
 -- draws the line from (ax, ay) to (bx, by) in the host's units (y downwards), clipped to
--- clip = { x0, y0, x1, y1 }. upp = host units per screen pixel. Returns whether it shows.
+-- clip = { x0, y0, x1, y1 }. upp = host units per screen pixel. opts.clear: no dot comes nearer to the destination's middle than that (in
+-- pixels). Returns whether it shows.
 local function RouteDraw(r, ax, ay, bx, by, upp, clip, opts)
 	opts = opts or {}
 	local dx, dy = bx - ax, by - ay
@@ -124,6 +126,7 @@ local function RouteDraw(r, ax, ay, bx, by, upp, clip, opts)
 	if len ~= len or len < gapPx * upp then RouteHide(r) return false end
 	local t0, t1 = Clip(ax, ay, bx, by, clip[1], clip[2], clip[3], clip[4])
 	if not t0 or t1 - t0 <= 0 then RouteHide(r) return false end
+	if opts.clear then t1 = math.min(t1, 1 - (opts.clear + dotPx * UNDER / 2) * upp / len) end
 	local ux, uy = dx / len, dy / len
 	local gap = math.max(gapPx * upp, (t1 - t0) * len / MAX_DOTS)
 	local size = dotPx * upp
@@ -164,7 +167,7 @@ local function RouteDraw(r, ax, ay, bx, by, upp, clip, opts)
 		r.glow:SetSize(52 * upp, 52 * upp)
 		r.glow:ClearAllPoints()
 		r.glow:SetPoint("CENTER", r.holder, "TOPLEFT", bx, -by)
-		r.ground:SetSize(26 * upp, 26 * upp)
+		r.ground:SetSize(END * upp, END * upp)
 		r.ground:ClearAllPoints()
 		r.ground:SetPoint("CENTER", r.holder, "TOPLEFT", bx, -by)
 		r.ring:Show()
@@ -196,7 +199,7 @@ end
 
 local mapRoute       -- the world map's line (made on first use)
 
--- the rider's ride, if the line should show: rider map, x, y, destination map, x, y
+-- the rider's ride, if the line should show: rider map, x, y, destination map, x, y, and the driver's key when it ends where they stand
 local function RouteEnds()
 	local ride = W.ride
 	if type(ride) ~= "table" or not ROUTE[ride.state] then return nil end
@@ -218,13 +221,13 @@ local function RouteEnds()
 			if ok and type(p) == "table" then place = p end
 		end
 	end
-	local dm, dx, dy
+	local dm, dx, dy, at
 	-- the driver stands where the summon goes: their spot when it is on the place's map
 	local d = Driver(ride.driverKey)
 	local drm, drx, dry
 	if d then drm, drx, dry = W.Num(d.mapID), W.Num(d.x), W.Num(d.y) end
 	if drm and drx and dry and (not place or W.Num(place.mapID) == drm) then
-		dm, dx, dy = drm, drx, dry
+		dm, dx, dy, at = drm, drx, dry, ride.driverKey
 	elseif place then
 		dm, dx, dy = W.Num(place.mapID), W.Num(place.x), W.Num(place.y)
 	end
@@ -233,7 +236,7 @@ local function RouteEnds()
 	local c1 = rm == dm and true or World(rm, rx, ry)
 	local c2 = rm == dm and true or World(dm, dx, dy)
 	if not (c1 and c2) or c1 ~= c2 then return nil end
-	return rm, rx, ry, dm, dx, dy
+	return rm, rx, ry, dm, dx, dy, at
 end
 
 -- the part of the canvas that is on screen, in canvas units: x0, y0, x1, y1
@@ -272,12 +275,13 @@ local function HideRoute()
 	RouteHide(mapRoute)
 end
 
+local wayOpts = {}
 local function UpdateRoute()
 	if not MapShown() then HideRoute() return end
 	local child = Canvas()
 	local shown = ShownMapID()
 	if not (child and shown) then HideRoute() return end
-	local rm, rx, ry, dm, dx, dy = RouteEnds()
+	local rm, rx, ry, dm, dx, dy, at = RouteEnds()
 	if not rm then HideRoute() return end
 	local stitched = Stitched()
 	local ax, ay, bx, by
@@ -303,7 +307,8 @@ local function UpdateRoute()
 		mapRoute.flow:SetFrameLevel(math.max(0, level + 1))
 	end
 	local x0, y0, x1, y1 = ViewRect(child, w, h, stitched)
-	RouteDraw(mapRoute, ax * w, ay * h, bx * w, by * h, 1 / s, { x0, y0, x1, y1 })
+	wayOpts.clear = at and PinsMod.Reach(at) or END / 2 -- it stops short of the ring round the driver's pin, or of the way's own
+	RouteDraw(mapRoute, ax * w, ay * h, bx * w, by * h, 1 / s, { x0, y0, x1, y1 }, wayOpts)
 end
 
 -- the same line on any frame (Home's mini map): fractions of the frame, from its top-left

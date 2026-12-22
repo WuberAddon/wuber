@@ -46,7 +46,8 @@ local function moving(r)
 	end
 	return n
 end
--- the shown frames with a script that runs every frame, made by the pins' file or by the file that turns the portals
+-- the shown frames with a script that runs every frame, made by the pins' file, by the file that turns the portals, or by a set of lights
+-- that turn together (Theme/Anim.lua, A.SpinSet: the lights of the pins' rings; its frame says so, wuberSpinSet)
 local function updaters(r)
 	local n = 0
 	for _, f in ipairs(r.updaters or {}) do
@@ -54,7 +55,7 @@ local function updaters(r)
 		local fn = s and s.scripts and s.scripts.OnUpdate
 		if fn and H.visible(f) then
 			local src = tostring(debug.getinfo(fn, "S").source):gsub("\\", "/")
-			if src:find("FX/Effects.lua", 1, true) or src:find("UI/Map/Pins.lua", 1, true) then n = n + 1 end
+			if src:find("FX/Effects.lua", 1, true) or src:find("UI/Map/Pins.lua", 1, true) or f.wuberSpinSet then n = n + 1 end
 		end
 	end
 	return n
@@ -164,9 +165,14 @@ test("portal pin spin: 40 pins cost one driver, and a new pin adds no OnUpdate",
 	local w, r = mapWithBob()
 	w:advance(0.5)
 	local one = updaters(r)
+	eq(one, 2, "control: Bob's pin alone has the portals' driver and the driver of the ring lights")
 	local pins = paintPins(r, 40)
 	w:advance(1)
+	for i, p in ipairs(pins) do ok(p.auraRing:Turning(), "control: the light round pin " .. i .. " runs too") end
 	eq(updaters(r), one, "no script that runs every frame was made per pin")
+	-- control: one ring with a set of lights of its own would be counted
+	r.W.Theme.Animate.SpinSet(4, false, { fxOff = true }):Add(pins[1]:CreateTexture(), pins[1])
+	eq(updaters(r), one + 1, "control: a ring that turned its light by itself is seen")
 	local a = {}
 	for i, p in ipairs(pins) do a[i] = angle(p) end
 	w:advance(0.5)

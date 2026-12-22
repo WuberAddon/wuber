@@ -31,7 +31,7 @@ local function over(w, r, x, y)
 end
 local function colour(t) return ("%.2f %.2f %.2f"):format(t:GetVertexColor()) end
 
-test("v3 maps: a pin's click opens its driver, also the second one a moment after the price changed", function()
+test("v3 maps: a pin's click opens its driver, also the second one, as soon as a new price can have been read", function()
 	local w, r = world()
 	local d = driver(r, "bob stone", {})
 	open(w, r, BARRENS)
@@ -44,12 +44,18 @@ test("v3 maps: a pin's click opens its driver, also the second one a moment afte
 	ok(#r:findText("^Request") > 0, "the driver's page is up")
 	r.W.UI.Toggle(false)
 	w:advance(1)
+	r:moveMouse(5, 5)
+	r:hoverOn(pinOf(r, "bob stone"))
+	w:advance(1)
 	d.price, picked = 7000, {}
 	r.W.Fire("DRIVERS")
 	w:advance(0.05)
 	r:clickOn(pinOf(r, "bob stone"))
+	eq(#picked, 0, "a dearer price that nobody can have read yet: this click counts for nothing")
+	w:advance(0.6)
+	r:clickOn(pinOf(r, "bob stone"))
 	w:advance(3)
-	eq(picked[1], "request", "and so does the second")
+	eq(picked[1], "request", "read, the second click counts as the first did")
 	T.clean(w)
 end)
 

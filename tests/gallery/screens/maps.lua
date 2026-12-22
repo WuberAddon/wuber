@@ -86,6 +86,15 @@ return {
 			after = function(g) g.c:hoverOn(pin(g, "lou carter")) g.wait(0.5) end },
 		{ id = "tip_busy", title = "a busy driver under the mouse", data = alone("busy"), shows = { { "Busy right now", anywhere = true }, { "Click to see this driver.", anywhere = true } },
 			after = function(g) g.c:hoverOn(pin(g, "lou carter")) g.wait(0.5) end },
+		{ id = "town", title = "a driver who stands in a town, under the mouse: one card, not two", data = function(g)
+				driver(g, "Lou Carter", 0.6380, 0.3875, { service = "Lou's Portals", dest = "Orgrimmar" })
+				return { pin = "lou carter" }
+			end, shows = { { "Lou's Portals", anywhere = true }, { "Ride here: %s", anywhere = true } },
+			after = function(g)
+				g.c:hoverOn(pin(g, "lou carter"))
+				g.c.mapCursorX, g.c.mapCursorY = 0.6380, 0.3875
+				g.wait(0.6)
+			end },
 		{ id = "place", title = "a place under the cursor", data = function(g)
 				driver(g, "Lou Carter", 0.9, 0.9, { dest = "Orgrimmar" }) driver(g, "Mia Runner", 0.9, 0.8, { dest = "Orgrimmar", price = 9000 })
 				-- (five: the number that takes the plain plural in every language, Russian too)

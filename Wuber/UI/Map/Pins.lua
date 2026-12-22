@@ -1,16 +1,17 @@
 -- Module: UI.Map.Pins
 -- Purpose: A driver's pin on the world map: what it shows (Mod.Data, Mod.Tip), what a click does (Mod.Acts), its drawing (a small portal
---   that turns, a rim in the colour of its state, a ring with a light running round it, crown, medal, badge, heart), and the small price
---   tag the flight map uses too.
+--   that turns, a rim in the colour of its state and a sign for busy and paused, a ring with a light running round it, crown, medal, badge,
+--   heart), and the small price tag the flight map uses too. Both maps' clicks go by what the player has read (Says, Under, Press).
 -- API: (none)
--- Internals: Acts, CanvasMetrics, Data, Draw, NewPin, PORTAL_TURN, Paint, Place, PriceTag, Ring, SetLevels, StopCreator, StopPulse, Tip,
---   Tooltip
+-- Internals: Acts, CanvasMetrics, Data, Draw, Forget, Laid, MouseOn, NewPin, PORTAL_TURN, Paint, Place, Press, PriceTag, Reach, Ring, Says,
+--   SetLevels, StopCreator, StopPulse, Tip, Tooltip, Under, Whose
 -- Uses: UI.Map.Base
 -- Later: (none)
 -- Events: listens Listen SETTINGS, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED; fires (none)
 -- Standalone: no
 -- Test: tests/ui/map/pins_test.lua
--- Also tested in: tests/v3_maps/data_test.lua, tests/v24/aura_test.lua, tests/fx/portal_pin_spin_test.lua
+-- Also tested in: tests/v3_maps/data_test.lua, tests/v3_maps/under_the_mouse_test.lua, tests/v24/aura_test.lua,
+--   tests/fx/portal_pin_spin_test.lua
 -- From: Map.lua 382-863 (Wuber 2.2.1); drawn anew in 3.0.0
 --
 local _, W = ...
@@ -32,15 +33,16 @@ local Seed = BaseMod.Seed
 local Text = BaseMod.Text
 local call = BaseMod.call
 local plainIcon = BaseMod.plainIcon
-local T, FX = W.Theme, W.FX
+local T, FX, UI = W.Theme, W.FX, W.UI
 
 ---------------------------------------------------------------------------
 -- Where a pin stands
 ---------------------------------------------------------------------------
 
+local CHOSEN_SCALE, HOVER_SCALE = 1.25, 1.15
 -- size and place one pin: constant size on screen (1 / canvas scale), centred on its spot
 local function Place(pin, child, w, h, s)
-	local scale = (1 / s) * (pin.chosen and 1.25 or 1) * (pin.hover and 1.15 or 1) * (pin.creator and CREATOR_SCALE or 1)
+	local scale = (1 / s) * (pin.chosen and CHOSEN_SCALE or 1) * (pin.hover and HOVER_SCALE or 1) * (pin.creator and CREATOR_SCALE or 1)
 	pin:SetScale(scale)
 	pin:ClearAllPoints()
 	-- offsets are in the pin's own (scaled) units
@@ -66,6 +68,8 @@ end
 
 -- (a driver's own service name, cleaned for show: it stands above the marks because tools/marks.lua takes "Show" for a verb)
 local function ServiceOf(d, name) return W.ShowService(Text(d.service, name), Text(d.name, "?")) end
+-- (the world map drawn anew, after a click that could not be taken; above the marks for the same reason)
+local function Again() W.Map.Refresh() end
 
 -- [data]
 -- What a pin shows, as plain data: Mod.Data({ d =, chosen =, glow =, creator = }, out) -> out (the same table again at the next
@@ -75,6 +79,7 @@ local function ServiceOf(d, name) return W.ShowService(Text(d.service, name), Te
 --   lit      open and not quiet: the ring round it is lit; ring: that ring in gold
 --   strength of the glow behind it (0: none); pulse: the soft ring that runs outwards
 --   badge, fav, price (the words of the tag; only the chosen one has a tag), can (a click opens them)
+--   fare (in copper), place: what the card says and the click carries
 local TOP_RANK = 1000 -- this many rides: the ring is gold
 
 local function Quiet(d)
@@ -101,7 +106,8 @@ local function Data(a, out)
 	out.strength = glow > 0 and out.lit and math.min(1, 0.12 + 0.88 * glow) or 0
 	out.pulse = state == "open" and (out.creator or out.chosen)
 	out.badge, out.fav = d.badge, IsFav(d.key) and true or false
-	out.price = out.chosen and W.Money(W.Num(d.price) or 0) or false
+	out.fare, out.place = W.Num(d.price) or 0, d.dest
+	out.price = out.chosen and W.Money(out.fare) or false
 	out.can = state ~= "paused" and not (W.myKey and d.key == W.myKey)
 	return out
 end
@@ -163,10 +169,19 @@ end
 -- [acts]
 local Acts = {}
 -- a click on a pin: Wuber opens on that driver (never a paused one, never yourself). The player picked them: the first click on the
--- button of the page that opens counts at once.
-function Acts.open(key)
+-- button of the page that opens counts at once. said: a driver's key, or what the card under the mouse says, { key =, price =, place = }:
+-- then nothing opens when the driver is dearer or goes elsewhere by now -> false, "price" or "place" (the rule of the slots).
+function Acts.open(said)
+	local key = said
+	if type(said) == "table" then key = said.key end
 	local d = Driver(key)
-	if not d or d.state == "paused" or (W.myKey and key == W.myKey) then return false, "closed" end
+	if not d then return false, "gone" end
+	if W.myKey and key == W.myKey then return false, "self" end
+	if d.state == "paused" then return false, "paused" end
+	if key ~= said then
+		if (W.Num(d.price) or 0) > (said.price or 0) then return false, "price" end
+		if d.dest ~= said.place then return false, "place" end
+	end
 	if not (W.UI and type(W.UI.Show) == "function") then return false, "no window" end
 	W.Sound("click")
 	W.UI.Picked("request")
@@ -281,6 +296,122 @@ local function RingsAgain()
 end
 
 ---------------------------------------------------------------------------
+-- What the player has read. The card of a pin, and a price tag, say who, for how much and to which place, and a click opens just that. A
+-- redraw can change it under a still mouse: the card is filled again at once, and for half a second a click opens nothing, because nobody
+-- can have read it yet (the rule of the slots, UI/Secure.lua). A lower price of the same driver needs no such wait.
+---------------------------------------------------------------------------
+-- f.says = { key =, price =, place = }: what f, a pin or a price tag, says now; till, news: until when it is unread, and what changed.
+-- f.face: it can be read without the mouse on it (a price tag, the chosen driver's pin).
+local UNREAD = 0.5
+local STOOD = 0.1 -- the game stood still for longer than this after the redraw: the time counts from the first picture after it
+local SLIP = 0.3 -- so soon after a redraw, a mouse that has not moved did not come to a pin: the pin came to the mouse
+local under -- the pin or the price tag that the mouse is on
+local laid = { at = -1 } -- when the pins or tags were last given their places, and where the mouse was then
+
+local function Cursor()
+	if type(GetCursorPosition) ~= "function" then return nil end
+	local ok, x, y = pcall(GetCursorPosition)
+	if not ok then return nil end
+	return W.Num(x), W.Num(y)
+end
+local function Laid() laid.at, laid.x, laid.y = GetTime(), Cursor() end
+
+local function ToRead(o, news)
+	local t, wait = GetTime(), {}
+	o.news, o.till, o.wait = news, t + 3, wait
+	W.After(0, function()
+		if o.wait == wait then o.till, o.wait = (GetTime() - t > STOOD and GetTime() or t) + UNREAD, nil end
+	end)
+end
+local function Forget(f)
+	local o = f.says
+	if o then o.key, o.till, o.wait = nil, nil, nil end
+end
+-- Says(f, key, price, place): what f says from now on
+local function Says(f, key, price, place)
+	local o = f.says
+	if not o then o = {} f.says = o end
+	if o.key ~= nil and (f.hover or f.face) then
+		local news = o.key ~= key and "driver" or (price or 0) > (o.price or 0) and "price" or o.place ~= place and "place" or nil
+		if news then ToRead(o, news) end
+	end
+	o.key, o.price, o.place = key, price, place
+end
+-- Under(f, on): the mouse has come to f, or left it. MouseOn() -> the pin or tag that it is on, or nil.
+local function Under(f, on)
+	f.hover = on
+	if not on then
+		if under == f then under = nil end
+		return
+	end
+	under = f
+	if not f.face then Forget(f) end
+	local x, y = Cursor()
+	if f.says and x and laid.x and GetTime() - laid.at < SLIP and math.abs(x - laid.x) + math.abs(y - laid.y) < 1 then ToRead(f.says, "driver") end
+end
+local function MouseOn() return under end
+
+local function News(why)
+	if why == "price" then return W.L["Their price has just changed."] end
+	if why == "place" then return W.L["They have just moved to another place."] end
+	if why == "driver" then return W.L["That has just changed. Look again."] end
+	if why == "gone" then return W.L["That driver has gone offline"] end
+	if why == "paused" then return W.L["That driver has paused for now"] end
+	return nil
+end
+-- Press(f, mod, again) -> true, or false and why: a click on f does mod's act "open" with what f says. When that is unread or not true any
+-- more nothing opens: again() draws the map anew, and a line says what has changed. The next click goes by the new words.
+local function Press(f, mod, again)
+	local o = f.says
+	local did, why = false, "gone"
+	if o and o.till and GetTime() < o.till then
+		why = o.news
+	elseif under and under ~= f and T.TipOwner() == under then
+		why = "driver" -- (the card on the screen is somebody else's)
+	elseif o then
+		did, why = UI.Act(mod, "open", o)
+	end
+	if did then return true end
+	again()
+	local words = News(why)
+	if words then UI.Toast(words, "warn") end
+	return false, why
+end
+
+-- Whose(list, data, make, drop): puts the frames of list in the order of data, so that list[i] shows data[i], the frame that data[i].id had
+-- last time wherever it stood: no frame turns into somebody else's under the mouse. Who is new gets one that is free, else make(). Who has
+-- gone gives theirs back, drop(frame); the one under the mouse is not handed on before the next redraw. A frame's key: whose it is.
+local here = {}
+local function Whose(list, data, make, drop)
+	local n = #data
+	for i = 1, n do here[data[i].id] = true end
+	for _, f in ipairs(list) do
+		if f.key ~= nil and not here[f.key] then
+			f.warm = (f.hover or f.tag and f.tag.hover) and true or nil
+			drop(f)
+			f.key = nil
+		end
+	end
+	for i = 1, n do
+		local id, own, free = data[i].id, nil, nil
+		here[id] = nil
+		for j = i, #list do
+			local f = list[j]
+			if f.key == id then own = j break end
+			if not free and f.key == nil and not f.warm then free = j end
+		end
+		own = own or free
+		if not own then
+			own = #list + 1
+			list[own] = make()
+		end
+		list[i], list[own] = list[own], list[i]
+		list[i].key = id
+	end
+	for _, f in ipairs(list) do f.warm = nil end
+end
+
+---------------------------------------------------------------------------
 -- The price tag: a small piece of glass with a price, under a chosen pin and beside a flight point
 ---------------------------------------------------------------------------
 -- PriceTag(parent, kind, swirl) -> tag: a "Frame" or a "Button" (tag.text), made bare and parented after. swirl: a small portal stands
@@ -319,7 +450,7 @@ end
 -- The pin
 ---------------------------------------------------------------------------
 
-local LEVEL = { ring = 1, pulse = 1, body = 2, portal = 3, deco = 3, heart = 4, sparkle = 5, tag = 6 } -- over the pin's own (the glow: 0)
+local LEVEL = { ring = 1, pulse = 1, body = 2, portal = 3, deco = 3, heart = 4, sign = 4, sparkle = 5, tag = 6 } -- over the pin's own (the glow: 0)
 local function Raise(pin, f, by)
 	if f and pin.level and not plainIcon[f] and f.SetFrameLevel then pcall(f.SetFrameLevel, f, pin.level + by) end
 end
@@ -331,25 +462,43 @@ local function SetLevels(pin, level)
 	Raise(pin, pin.auraRing.frame, LEVEL.ring)
 	for name, by in pairs(LEVEL) do Raise(pin, pin[name], by) end
 	for _, f in ipairs(pin.glints) do Raise(pin, f, LEVEL.sparkle) end
-	for _, list in ipairs({ pin.crowns or {}, pin.topMedals or {}, pin.badges }) do
+	for _, list in ipairs({ pin.crowns or {}, pin.topMedals or {}, pin.badges, pin.signs or {} }) do
 		for _, f in pairs(list) do Raise(pin, f, LEVEL.heart) end
 	end
 end
 
 -- (playtest) one soft ring every 3 s, like the Waiting for riders ring
 local PULSE_PERIOD = 3
-local ringing = setmetatable({}, { __mode = "k" }) -- the pins whose ring plays (Reduce motion stops them)
 local function StartPulse(pin)
-	if pin.pulsing or T.ReduceMotion() then return end
-	pin.pulsing, ringing[pin] = true, true
+	if pin.pulsing then return end
+	pin.pulsing = true
 	pin.pulse:Show()
 	pin.pulseAnim:Play()
 end
 local function StopPulse(pin)
 	if not pin.pulsing then return end
-	pin.pulsing, ringing[pin] = false, nil
+	pin.pulsing = false
 	pin.pulseAnim:Stop()
 	pin.pulse:Hide()
+end
+-- the creator's glow breathes, and two glints come and go
+local function SetAlive(pin, on)
+	if (pin.alive or false) == on then return end
+	pin.alive = on
+	pin.sparkle:SetShown(on)
+	for _, g in ipairs(pin.glints) do
+		if on then g.anim:Play() else g.anim:Stop() end
+	end
+	if on then pin.breathe:Play() else pin.breathe:Stop() end
+end
+-- What moves on a pin by itself, now: nothing with effects off, with Reduce motion or in a fight (the glow and the gold ring stay, still).
+-- Asked at every Draw, and again when one of the three changes.
+local made = setmetatable({}, { __mode = "k" }) -- every pin
+local function Motion(pin)
+	local v = pin.data
+	local may = v ~= nil and T.MayMove() ~= "off"
+	if may and v.pulse then StartPulse(pin) else StopPulse(pin) end
+	SetAlive(pin, may and v.creator)
 end
 
 local function Fades(frame, loop, ...) -- alpha steps, one after another: { from, to, seconds, smooth }
@@ -376,7 +525,9 @@ local function Tooltip(pin)
 	-- (design 4) Wuber's own tip card (T.TipShow: a frame under UIParent, never under the game's map)
 	local d = Driver(pin.key)
 	if not d then return end
+	Says(pin, d.key, W.Num(d.price) or 0, d.dest)
 	local title, lines = Tip({ d = d, creator = pin.creator, rank = pin.rank })
+	local words = title
 	for i = #lines, 1, -1 do
 		if lines[i].pioneer then
 			-- a Pioneer: the shipped list only (Theme.Widgets' T.PioneerLook; a founder: none), in the theme's Pioneer colour
@@ -385,6 +536,9 @@ local function Tooltip(pin)
 			if spec then lines[i] = { spec.tip, spec.colour } else table.remove(lines, i) end
 		end
 	end
+	for _, line in ipairs(lines) do words = words .. "\n" .. tostring(line[2]) .. " " .. tostring(line[1]) end
+	if pin.tipWords == words and T.TipOwner() == pin then return end -- (a redraw that changed nothing on it)
+	pin.tipWords = words
 	T.TipShow(pin, title, lines, "ANCHOR_RIGHT")
 end
 
@@ -392,14 +546,33 @@ end
 local function OnPinClick(pin)
 	W.Safe("map pin", function()
 		if not pin.data or not pin.data.can then return end
-		T.TipHide(pin)
-		W.UI.Act(Mod, "open", pin.key)
+		if Press(pin, Mod, Again) then T.TipHide(pin) elseif pin.hover then Tooltip(pin) end
 	end)
+end
+
+-- The pin's frame is as large as what is drawn round the disc, so its card stands clear of the ring; only the disc takes the mouse. (What
+-- stands at the disc's edge hangs on pin.body, which keeps its size.)
+local function Room(pin, size)
+	if pin.room == size then return end
+	pin.room = size
+	local edge = (size - PIN) / 2
+	pin:SetSize(size, size)
+	pin:SetHitRectInsets(edge, edge, edge, edge)
+end
+-- Reach(key) -> how far the pin of this driver reaches from its middle, in screen pixels, also under the mouse; nil when it is not drawn
+local function Reach(key)
+	for _, pin in ipairs(BaseMod.pins) do
+		if key ~= nil and pin.key == key and pin:IsShown() then
+			return pin.room / 2 * (pin.chosen and CHOSEN_SCALE or 1) * HOVER_SCALE * (pin.creator and CREATOR_SCALE or 1)
+		end
+	end
+	return nil
 end
 
 local function NewPin(parent)
 	local pin = NewFrame("Button", parent)
-	pin:SetSize(PIN, PIN)
+	made[pin] = true
+	Room(pin, PIN)
 	pin:EnableMouse(true)
 	pin:RegisterForClicks("LeftButtonUp")
 	pin:SetScript("OnHide", function(self) W.Safe("map pin", self.auraRing.Hide, self.auraRing) end)
@@ -457,7 +630,7 @@ local function NewPin(parent)
 	pin.goldRing:Hide()
 	local heart = NewFrame("Frame", pin.deco)
 	heart:SetSize(12, 12)
-	heart:SetPoint("CENTER", pin, "TOPLEFT", 2, -2)
+	heart:SetPoint("CENTER", body, "TOPLEFT", 2, -2)
 	Pic(heart, nil, "circle", 14, "ARTWORK", 0):SetVertexColor(0, 0, 0, 0.85)
 	T.Icon(heart, "heart", 9, { 1, 0.36, 0.6, 1 }, "OVERLAY"):SetPoint("CENTER", heart, "CENTER", 0, 0)
 	heart:Hide()
@@ -477,14 +650,14 @@ local function NewPin(parent)
 
 	pin:SetScript("OnEnter", function(self)
 		W.Safe("map pin", function()
-			self.hover = true
+			Under(self, true)
 			PlaceOne(self)
 			Tooltip(self)
 		end)
 	end)
 	pin:SetScript("OnLeave", function(self)
 		W.Safe("map pin", function()
-			self.hover = false
+			Under(self, false)
 			PlaceOne(self)
 			T.TipHide(self)
 		end)
@@ -498,6 +671,8 @@ local function NewPin(parent)
 	T.OnTheme(pin, function(self)
 		self.rimSet, self.glowHue = nil, nil
 		if self.data then Mod.Draw(self, self.data) end
+		self.tipWords = nil
+		if T.TipOwner() == self then Tooltip(self) end -- (its card in the new colours)
 	end)
 	pin:Hide()
 	return pin
@@ -532,7 +707,7 @@ local function ShowCrown(pin, v, look)
 		if other ~= c then pcall(other.Hide, other) end
 	end
 	pcall(c.ClearAllPoints, c)
-	pcall(c.SetPoint, c, "BOTTOM", pin, "TOP", 0, -4)
+	pcall(c.SetPoint, c, "BOTTOM", pin.body, "TOP", 0, -4)
 	pcall(c.Show, c)
 	pin.crown = c
 	pin.crownWho, pin.crownLook = who, look
@@ -570,7 +745,7 @@ local function ShowTopMedal(pin, id)
 	end
 	if m then
 		pcall(m.ClearAllPoints, m)
-		pcall(m.SetPoint, m, "BOTTOM", pin, "TOP", 0, -2)
+		pcall(m.SetPoint, m, "BOTTOM", pin.body, "TOP", 0, -2)
 		pcall(m.Show, m)
 		pin.topMedalId = id
 	end
@@ -605,7 +780,7 @@ local function ShowBadge(pin, v, gold)
 		pin.badges[bkey] = b
 	end
 	pcall(b.ClearAllPoints, b)
-	pcall(b.SetPoint, b, "CENTER", pin, "BOTTOMRIGHT", -2, 3)
+	pcall(b.SetPoint, b, "CENTER", pin.body, "BOTTOMRIGHT", -2, 3)
 	pcall(b.Show, b)
 end
 
@@ -613,32 +788,56 @@ local function StartCreator(pin)
 	if pin.creatorOn then return end
 	pin.creatorOn = true
 	pin.goldRing:Show()
-	pin.sparkle:Show()
-	for _, g in ipairs(pin.glints) do g.anim:Play() end
-	pin.breathe:Play()
 end
 local function StopCreator(pin)
 	if not pin.creatorOn then return end
 	pin.creatorOn = false
 	pin.goldRing:Hide()
-	for _, g in ipairs(pin.glints) do g.anim:Stop() end
-	pin.sparkle:Hide()
-	pin.breathe:Stop()
+	SetAlive(pin, false)
 	HideCrown(pin)
 end
 
--- how a pin looks in each state: the rim's colour and strength, how far the portal is open, how far it steps back, the pin's own strength
+-- The sign on the disc: what the rim's colour alone would say. Busy: a clock. Paused: two bars. A very cheap driver has none, and no ring.
+local SIGNS = {
+	clock = function(f) T.Icon(f, "clock", 16, { 1, 1, 1, 1 }, "OVERLAY"):SetPoint("CENTER", f, "CENTER", 0, 0) end,
+	bars = function(f)
+		for side = -1, 1, 2 do
+			local bar = f:CreateTexture(nil, "OVERLAY")
+			bar:SetColorTexture(1, 1, 1, 1)
+			bar:SetSize(3, 10)
+			bar:SetPoint("CENTER", f, "CENTER", side * 3, 0)
+		end
+	end,
+}
+local function ShowSign(pin, name)
+	if pin.signUp == name then return end
+	pin.signUp = name
+	pin.signs = pin.signs or {}
+	for other, f in pairs(pin.signs) do f:SetShown(other == name) end
+	if name and not pin.signs[name] then
+		local f = Layer(pin)
+		SIGNS[name](f)
+		Raise(pin, f, LEVEL.sign)
+		pin.signs[name] = f
+	end
+end
+
+-- how a pin looks in each state: the rim's colour and strength, how far the portal is open, how far it steps back, the pin's own strength,
+-- the sign on it
 local STATE = {
 	open = { rim = "accent", strong = 1, open = 1, dim = 0, alpha = 1 },
 	quiet = { rim = "muted", strong = 0.55, open = 0.7, dim = 0.5, alpha = 1 },
-	busy = { rim = "amber", strong = 1, open = 0.25, dim = 0.6, alpha = 1 },
-	paused = { rim = "off", strong = 0.6, open = 0, dim = 1, alpha = 0.7 },
+	busy = { rim = "amber", strong = 1, open = 0.25, dim = 0.85, alpha = 1, sign = "clock" },
+	paused = { rim = "off", strong = 0.6, open = 0, dim = 1, alpha = 0.7, sign = "bars" },
 }
 
 -- Draw(pin, v): the pin as its data says (Mod.Data). What is as it was is not told to the game again.
 local function Draw(pin, v)
 	pin.data = v
 	pin.chosen, pin.creator, pin.rank = v.chosen, v.creator, v.rank
+	Says(pin, v.id, v.fare, v.place)
+	pin.face = v.chosen
+	Room(pin, PIN + (v.lit and RING_ROOM or (v.chosen or v.creator) and 10 or 0))
 	local look = v.state == "open" and v.quiet and "quiet" or v.state
 	local gold = v.state ~= "paused" and (v.creator or v.vig or v.top)
 	local rim = gold and look .. "gold" or look
@@ -653,7 +852,7 @@ local function Draw(pin, v)
 		Tint(pin.pulseRing, gold and "gold" or "accent")
 		Tint(pin.halo, gold and "gold" or "accent")
 	end
-	if v.pulse then StartPulse(pin) else StopPulse(pin) end
+	ShowSign(pin, STATE[look].sign)
 	pin.auraRing:SetTone((v.ring or gold) and "gold" or "open")
 	if v.lit then pin.auraRing:Start() else pin.auraRing:Hide() end
 	if not v.creator then StopCreator(pin) end
@@ -662,9 +861,9 @@ local function Draw(pin, v)
 	if pin.glowSet ~= glow or pin.glowHue ~= hue then
 		pin.glowSet, pin.glowHue = glow, hue
 		if glow then
-			if pin.creatorOn then pin.breathe:Stop() end -- (the game takes no new strength while the glow breathes)
+			if pin.alive then pin.breathe:Stop() end -- (the game takes no new strength while the glow breathes)
 			Tint(pin.auraGlow, hue, glow)
-			if pin.creatorOn then pin.breathe:Play() end
+			if pin.alive then pin.breathe:Play() end
 			pin.aura:Show()
 		else
 			pin.aura:Hide()
@@ -681,6 +880,7 @@ local function Draw(pin, v)
 		HideCrown(pin)
 		ShowTopMedal(pin, v.top and type(FX.TitleForRung) == "function" and FX.TitleForRung(v.rung, false) or nil)
 	end
+	Motion(pin)
 	ShowBadge(pin, v, v.vig)
 	if pin.heartSet ~= v.fav then
 		pin.heartSet = v.fav
@@ -692,7 +892,7 @@ local function Draw(pin, v)
 			if not pin.tag then -- (only the chosen driver has one)
 				local tag = PriceTag(pin)
 				-- (#15) the ring's frame reaches 12 below the pin (half of RING_ROOM): the tag starts under it
-				tag:SetPoint("TOP", pin, "BOTTOM", 0, -(12 + 3))
+				tag:SetPoint("TOP", pin.body, "BOTTOM", 0, -(12 + 3))
 				pin.tag, pin.tagText = tag, tag.text
 				Raise(pin, tag, LEVEL.tag)
 			end
@@ -716,29 +916,37 @@ local function Paint(pin, d, chosen, glow, creator)
 end
 
 -- the settings, or a fight: what may move now
-W.Listen("SETTINGS", function(what)
-	if what ~= nil and what ~= "fx" and what ~= "reduceMotion" then return end
+local function MoveAgain()
 	RingsAgain()
-	if T.ReduceMotion() then
-		for pin in pairs(ringing) do StopPulse(pin) end
-	end
+	for pin in pairs(made) do Motion(pin) end
+end
+W.Listen("SETTINGS", function(what)
+	if what == nil or what == "fx" or what == "reduceMotion" then MoveAgain() end
 end)
-W.On("PLAYER_REGEN_DISABLED", function() W.After(0, RingsAgain) end)
-W.On("PLAYER_REGEN_ENABLED", function() W.After(0, RingsAgain) end)
+W.On("PLAYER_REGEN_DISABLED", function() W.After(0, MoveAgain) end)
+W.On("PLAYER_REGEN_ENABLED", function() W.After(0, MoveAgain) end)
 
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.Acts = Acts
 Mod.CanvasMetrics = CanvasMetrics
 Mod.Data = Data
 Mod.Draw = Draw
+Mod.Forget = Forget
+Mod.Laid = Laid
+Mod.MouseOn = MouseOn
 Mod.NewPin = NewPin
 Mod.PORTAL_TURN = PORTAL_TURN
 Mod.Paint = Paint
 Mod.Place = Place
+Mod.Press = Press
 Mod.PriceTag = PriceTag
+Mod.Reach = Reach
 Mod.Ring = NewRing
+Mod.Says = Says
 Mod.SetLevels = SetLevels
 Mod.StopCreator = StopCreator
 Mod.StopPulse = StopPulse
 Mod.Tip = Tip
-Mod.Tooltip = Tooltip -- (BRIEF15, for tests: the pin's tooltip without placing it)
+Mod.Tooltip = Tooltip -- the pin's card, filled (again): placing the pin is Place's
+Mod.Under = Under
+Mod.Whose = Whose
