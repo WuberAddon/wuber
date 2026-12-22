@@ -10,7 +10,9 @@ local function filled(Th, card, tok, alpha, what)
 	ok(card and H.visible(card), what .. ": it shows")
 	eq(card.bg.colour, tok, what .. ": its fill")
 	local R, G, B, A = Th.RGB(tok, alpha)
+	ok(next(card.bg.parts) ~= nil, what .. ": it has a fill")
 	for k, t in pairs(card.bg.parts) do
+		ok(H.visible(t), what .. ": fill part " .. tostring(k) .. " shows")
 		local r, g, b, a = t:GetVertexColor()
 		ok(near(r, R) and near(g, G) and near(b, B) and near(a or 1, A), ("%s: fill part %s is drawn as asked: %.2f, not %.2f"):format(what, tostring(k), a or 1, A))
 	end
@@ -101,8 +103,10 @@ test("v3 shell cards: the Drive console's cards have the look's line and no fill
 	queue, DR.customers = {}, {}
 	W.Driver.RefreshNow()
 	w:advance(1)
-	eq(v.stayCard.surface.kind, "plain", "the waiting-room card is one of the look's plain cards") -- (3.0: drawn anew, UI.Driver.Build)
-	ok(H.visible(v.stayCard), "and it shows")
+	-- (3.0: drawn anew, UI.Driver.Build)
+	eq(v.stayCard.surface.kind, "plain", "the waiting-room card is one of the look's plain cards")
+	plain(Th, v.stayCard, "the waiting-room card")
+	lined(Th, v.stayCard.surface, "the waiting-room card")
 	DR.IsOpen = function() return false end
 	W.Driver.RefreshNow()
 	w:advance(1)

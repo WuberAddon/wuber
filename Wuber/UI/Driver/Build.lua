@@ -124,11 +124,19 @@ D.HERO_LOOK = HERO -- (the floating button's face reads the same table)
 --   "goal"      title ("Tonight: 5g"), value ("3g 20s of 5g"), share (0 .. 1), reached, goal and earned (copper), tipTitle
 --   "tenmore"   mode ("offer" | "counting" | "done"), text, share (0 .. 1, while it counts: what is left), again and close (offers)
 --   "stay"      text (the waiting room's first sentence), more (the lines under it, or nil), tip (the window may be closed)
---   "shift"     title, count ("2 of 5"), done (how many), next (the id of the first one that is not done), rows { { id, text, done, now } }
+--   "firstshift"  place ("ready": nothing waits for the driver, so it stands with what is missing before the first ride | "card": a rider
+--               or an alert is there, so it is a card of its own, down the page), title, count ("2 of 5"), done (how many), next (the id
+--               of the first one that is not done), rows { { id, text, done, now } }. The block shows only when place is "card".
 --   "pioneer"   text, sub, share (0 .. 1), close (an offer)
 --   "welcome"   kind ("lock" | "other"), title, sub, points { words }, needTitle, needs { words }, go and skip (offers; no skip:
 --               nil), nudge ({ text, show, close }, or nil)
 -- arg.now: the clock, for "tenmore" (left out: now). The offers are in the words of UI.Act: Mod.Acts below.
+-- arg.line: for "stay", what the page wants said of D.StayLine's words, when it says one of these facts itself (the block: stayLine in
+-- UI.BlockArg("drive", ...)). Left out: all of them.
+-- What the window shows changes nothing here. So these are for the page that draws the parts:
+--   A sheet over the page (D.SheetOpen()): the header is hidden, for its buttons must not stand under the sheet. It takes no room then,
+--   but under "Can riders see you?" (D.ReachSheetUp()) its room is kept as it was: no rider moves when that sheet opens or closes.
+--   "tenmore": D.TenMoreTick() at every redraw, before the data is asked, ends the ten minutes. The data only reads.
 local OFFERS = W.LWords(function() return {
 	invite = { act = "invite", label = W.L["Invite my crew"], tip = W.L["Fills in /invite for each saved crew member not in your group yet."] },
 	find = { act = "find", label = W.L["Find clickers"], tip = W.L["Open the Clickers tab to find players who offered to click."] },
@@ -214,7 +222,6 @@ end
 -- the crew. tone is what it means; the colours stand in the drawing.
 local function openData(out)
 	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then return nil end
-	if D.SheetOpen and D.SheetOpen() then return nil end
 	local reason = dr("AutoPauseReason")
 	if reason == "crew" then
 		out.kind, out.tone, out.title, out.sub = "crew", "bad", W.L["RIDERS CANNOT SEE YOU: crew not complete."], nil
@@ -312,7 +319,7 @@ end
 
 local PIONEER_TARGET = 420
 local function pioneerRaceText()
-	if D.Role() ~= "driver" then return nil end
+	if RaidMode() or D.Role() ~= "driver" then return nil end
 	local ch = Char()
 	if ch and ch.pioneerRaceHidden == true then return nil end
 	local left = N(W.PIONEER_LEFT) or 0
@@ -348,6 +355,10 @@ local WELCOME = W.LWords(function() return {
 	},
 } end)
 
+local NUDGE_SAYS = W.LWords(function() return {
+	text = W.L["You know the job. Start your own service?"], show = OFFERS.nudgeShow, close = OFFERS.nudgeClose,
+} end)
+
 -- "Start your own service?": a Warlock who clicked 25 portals for others and never drove, until it is put away
 local function ownServiceNudgeShown()
 	if not IsWarlock() then return false end
@@ -369,17 +380,19 @@ local function fuelData(out)
 	return out
 end
 
+local goalNow = {}
 local function goalData(out)
 	if RaidMode() or D.Role() ~= "driver" then return nil end
-	local st = D.ShiftGoalState(nil, nil, out)
+	local st = D.ShiftGoalState(nil, nil, goalNow)
 	if not st then return nil end
 	out.title, out.value, out.share, out.tipTitle = st.leftText, st.rightText, st.fraction, W.L["Tonight's goal"]
+	out.goal, out.earned, out.reached = st.goal, st.earned, st.reached
 	return out
 end
 
 local TEN_MINUTES = 600
-local function tenMoreData(out, at)
-	local info = D.TenMoreInfo(at)
+local function tenMoreData(out, arg)
+	local info = D.TenMoreInfo(type(arg) == "table" and N(arg.now) or nil)
 	if not info then return nil end
 	out.mode, out.share, out.again, out.close = info.mode, nil, nil, nil
 	if info.mode == "offer" then
@@ -402,12 +415,12 @@ end
 
 -- (2.6.4, step 02b) The waiting room, while the driver is open and nobody is there. (2.5.1) A hosting driver may close the window:
 -- the big button stays on screen and keeps hosting, unless "Big button on screen" is "Only in Wuber".
-local function stayData(out)
+local function stayData(out, arg)
 	if #StateMod.Queue() > 0 then return nil end
-	local all = D.StayLine(false)
-	if not all then return nil end
-	local first, more = all:match("^(.-)\n\n(.+)$")
-	out.text, out.more = first or all, more and more:gsub("\n\n", "\n") or nil
+	local line = type(arg) == "table" and S(arg.line) or D.StayLine(false, nil, true)
+	if not line then return nil end
+	local first, more = line:match("^(.-)\n\n(.+)$")
+	out.text, out.more = first or line, more and more:gsub("\n\n", "\n") or nil
 	local db = W.db and W.db.drive
 	local b = type(db) == "table" and type(db.button) == "table" and db.button or nil
 	out.tip = b and b.shown == false and W.L["Keep this window open to summon. The big button is set to show only in Wuber."]
@@ -422,19 +435,20 @@ local function ticksData(ticks, out)
 	local rows = out.rows or {}
 	out.rows = rows
 	for i, tk in ipairs(ticks) do
-		local row = rows[i] or {}
-		rows[i] = row
-		row.id, row.text, row.done = tk.id or i, S(tk.label) or "", tk.done == true
+		local row = W.UI.ItemAt(rows, i, tk.id or i)
+		row.text, row.done = S(tk.label) or "", tk.done == true
 		if row.done then out.done = out.done + 1 elseif not out.next then out.next = row.id end
 		row.now = out.next == row.id
 	end
-	for i = #rows, #ticks + 1, -1 do rows[i] = nil end
+	W.UI.CutAfter(rows, #ticks)
 	out.count = W.Lf("%s of %s", out.done, #ticks)
 	return out
 end
 local function shiftData(out)
 	if RaidMode() or D.Role() ~= "driver" then return nil end
-	return ticksData(dr("FirstShiftTicks"), out)
+	out = ticksData(dr("FirstShiftTicks"), out)
+	if out then out.place = busyNow() and "card" or "ready" end
+	return out
 end
 
 local function pioneerData(out)
@@ -456,26 +470,19 @@ local function welcomeData(out)
 	out.skip = nil
 	if not lock then out.skip = OFFERS.helpOnly
 	elseif type(W.Advanced) == "function" and W.Advanced() then out.skip = OFFERS.console end
-	if lock and ownServiceNudgeShown() then
-		local n = out.nudgeKept or {}
-		out.nudgeKept, out.nudge = n, n
-		n.text = W.L["You know the job. Start your own service?"]
-		n.show = OFFERS.nudgeShow
-		n.close = OFFERS.nudgeClose
-	else
-		out.nudge = nil
-	end
+	out.nudge = nil
+	if lock and ownServiceNudgeShown() then out.nudge = NUDGE_SAYS end
 	return out
 end
 
 local VIEWS = {
 	fuel = fuelData, open = openData, goal = goalData, tenmore = tenMoreData, stay = stayData,
-	shift = shiftData, pioneer = pioneerData, welcome = welcomeData,
+	firstshift = shiftData, pioneer = pioneerData, welcome = welcomeData,
 }
 function Mod.Data(arg, out)
 	local view = VIEWS[type(arg) == "table" and arg.view or arg]
 	if not view then return nil end
-	return view(out or {}, type(arg) == "table" and N(arg.now) or nil)
+	return view(out or {}, arg)
 end
 
 -- [acts]
@@ -585,8 +592,10 @@ local KIND = { waiting = "gold", bad = "alert" }
 local SMALL_PILL = 30 -- a button inside a card of the console: smaller than a page's own
 local CRYSTAL_GAP = 5 -- between the shard count and its crystal
 local kept = {} -- what each part was told last: filled again at every redraw
-local function told(view)
-	local d = Mod.Data({ view = view }, kept[view] or {})
+local ASK = {}
+local function told(view, line)
+	ASK.view, ASK.line = view, line
+	local d = Mod.Data(ASK, kept[view] or {})
 	kept[view] = d or kept[view]
 	return d
 end
@@ -919,10 +928,16 @@ end
 -- The console's page places them: T.Column's Blocks("drive", { "open", "goal", ... })
 for id, b in pairs({
 	open = { "open", buildHeader, paintHeader }, goal = { "goal", buildGoal, paintGoal }, tenmore = { "tenmore", buildTenMore, paintTenMore },
-	stay = { "stay", buildStay, paintStay }, firstshift = { "shift", buildShift, paintShift }, pioneer = { "pioneer", buildPioneer, paintPioneer },
+	stay = { "stay", buildStay, paintStay }, firstshift = { "firstshift", buildShift, paintShift }, pioneer = { "pioneer", buildPioneer, paintPioneer },
 }) do
 	local arg = { view = b[1] }
-	W.UI.Block("drive", id, { Data = function(_, out) return Mod.Data(arg, out) end, Build = function(parent) return b[2](parent) end, Paint = b[3] })
+	local function data(page, out)
+		arg.line = type(page) == "table" and page.stayLine or nil
+		local d = Mod.Data(arg, out)
+		if d and d.place == "ready" then return nil end -- (the first shift stands in the Ready card)
+		return d
+	end
+	W.UI.Block("drive", id, { Data = data, Build = function(parent) return b[2](parent) end, Paint = b[3] })
 end
 
 -- The Drive tab before the first time: Wuber's own picture, what driving is, what it takes, and one button.
@@ -1010,8 +1025,8 @@ D.FuelGauge, D.PaintFuel = buildGauge, paintGauge
 D.BuildOpenHeader, D.BuildGoalBar = buildHeader, buildGoal
 
 -- one part, painted and as wide as asked -> shown, its height
-local function bring(part, view, paint, width)
-	local d = part and told(view)
+local function bring(part, view, paint, width, line)
+	local d = part and told(view, line)
 	if not d then
 		if part then showIf(part, false) end
 		return false, 0
@@ -1030,18 +1045,22 @@ function D.PaintOpenHeader(card, width) return bring(card, "open", paintHeader, 
 function D.PaintGoalBar(bar, width) return bring(bar, "goal", paintGoal, width) end
 
 -- v[field], made when it is first needed, at y of the console's page -> the y under it
-local function stand(v, field, view, build, paint, y, gap)
-	if not v[field] and told(view) then v[field] = build(v.scroll.content) end
-	local shown, h = bring(v[field], view, paint)
+local function stand(v, field, view, build, paint, y, gap, line)
+	if not v[field] and told(view, line) then v[field] = build(v.scroll.content) end
+	local shown, h = bring(v[field], view, paint, nil, line)
 	if not shown then return y end
 	placeAt(v[field], "TOPLEFT", v.scroll.content, PAD, -y)
 	return y + h + gap
 end
 local function drawOpenHeader(v, y)
-	local under = stand(v, "openHeader", "open", buildHeader, paintHeader, y, 8)
-	if v.openHeader and v.openHeader:IsShown() then
-		v.openHeaderTook = under - y
-		return under
+	if D.SheetOpen and D.SheetOpen() then
+		if v.openHeader then showIf(v.openHeader, false) end
+	else
+		local under = stand(v, "openHeader", "open", buildHeader, paintHeader, y, 8)
+		if v.openHeader and v.openHeader:IsShown() then
+			v.openHeaderTook = under - y
+			return under
+		end
 	end
 	-- a sheet hides the header; under "Can riders see you?", opened from it, its place stays: no rider moves when the sheet opens or closes
 	if D.ReachSheetUp and D.ReachSheetUp() then return y + (v.openHeaderTook or 0) end
@@ -1049,12 +1068,15 @@ local function drawOpenHeader(v, y)
 	return y
 end
 local function drawGoalBar(v, y) return stand(v, "goalBar", "goal", buildGoal, paintGoal, y, 6) end
-local function drawTenMore(v, y) return stand(v, "tenMore", "tenmore", buildTenMore, paintTenMore, y, 8) end
+local function drawTenMore(v, y)
+	D.TenMoreTick()
+	return stand(v, "tenMore", "tenmore", buildTenMore, paintTenMore, y, 8)
+end
 local function drawPioneerRace(v, y) return stand(v, "pioneerRace", "pioneer", buildPioneer, paintPioneer, y, 8) end
 
 -- (2.6.4, step 02b) The waiting room while open with an empty queue. The page has a line of its own about closing the window
--- (v.closeTip) under its other card: while this card stands, that line is the one inside it.
-local function drawStayCard(v, y)
+-- (v.closeTip) under its other card: while this card stands, that line is the one inside it. line: the page's words of D.StayLine.
+local function drawStayCard(v, y, line)
 	v.empty:Hide()
 	if v.empty.pulse.running then v.empty.pulse:Stop() end
 	if v.empty.spinning and v.empty.spinOn then v.empty.spinning:Stop() end
@@ -1062,7 +1084,7 @@ local function drawStayCard(v, y)
 	local card = v.stayCard
 	if card and v.closeTip == card.tip then v.closeTip = card.pageTip end
 	if v.closeTip then v.closeTip:Hide() end
-	y = stand(v, "stayCard", "stay", buildStay, paintStay, y, 14)
+	y = stand(v, "stayCard", "stay", buildStay, paintStay, y, 14, line)
 	card = v.stayCard
 	if card and card:IsShown() then
 		if not card.hooked then
@@ -1115,7 +1137,7 @@ local function drawFirstShiftCard(v, y, ticks)
 		hideFirstShiftCard(v)
 		return y
 	end
-	return stand(v, "firstShift", "shift", buildShift, paintShift, y, 12)
+	return stand(v, "firstShift", "firstshift", buildShift, paintShift, y, 12)
 end
 local function readyTitle(card, hasBad, raid)
 	card.title:SetText(hasBad and (raid and W.L["Ready to summon?"] or W.L["Ready to drive?"]) or W.L["Your first shift"])

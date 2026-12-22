@@ -42,6 +42,12 @@ local function again(Mod, arg, out)
 	for t in pairs(tables(out)) do ok(was[t], "no new table the second time") end
 	plain(out, arg.view)
 end
+-- it has these fields and no other
+local function fields(d, names)
+	local may = {}
+	for _, n in ipairs(names) do may[n] = true end
+	for k in pairs(d) do ok(may[k], "a field that is not in the list: " .. tostring(k)) end
+end
 -- every button of it leads to an act that exists
 local function offers(Mod, d)
 	local n = 0
@@ -79,6 +85,10 @@ test("v3 drive parts data: the header says open, busy or not seen, and nothing w
 	W.BusyZones.Summary = function() return nil end
 	local d = Mod.Data(arg)
 	eq(d.kind, "open") eq(d.tone, "good") eq(d.title, "YOU ARE OPEN in Undercity for 50s")
+	local sheet = D.SheetOpen
+	D.SheetOpen = function() return true end
+	eq(Mod.Data(arg, d), d, "a sheet lies over the main window: the driver is as open as before")
+	D.SheetOpen = sheet
 	eq(d.sub, nil) eq(offers(Mod, d), 0, "open needs no button")
 	W.BusyZones.Summary = function() return { asking = 3 } end
 	again(Mod, arg, d)
@@ -112,6 +122,12 @@ test("v3 drive parts data: tonight's goal, none, on the way and reached; and it 
 	DR.ShiftSummary = function() return { copper = 20000, crewCopper = 5000 } end
 	again(Mod, arg, d)
 	eq(d.value, "2g 50s of 5g") eq(d.share, 0.5) eq(d.reached, false)
+	eq(d.goal, 50000) eq(d.earned, 25000)
+	fields(d, { "title", "value", "share", "reached", "goal", "earned", "tipTitle" })
+	local mode = DR.Mode
+	DR.Mode = function() return "raid" end
+	eq(Mod.Data(arg, d), nil, "raid summons: no goal")
+	DR.Mode = mode
 	DR.ShiftSummary = function() return { copper = 60000 } end
 	Mod.Data(arg, d)
 	eq(d.value, "Goal reached") eq(d.share, 1) eq(d.reached, true)
@@ -121,7 +137,7 @@ test("v3 drive parts data: tonight's goal, none, on the way and reached; and it 
 end)
 
 test("v3 drive parts data: ten more minutes, offered, counting and done", function()
-	local w, _, W, Mod, D, DR = driver()
+	local w, a, W, Mod, D, DR = driver()
 	local arg = { view = "tenmore" }
 	eq(Mod.Data(arg), nil, "closed: nothing")
 	local yes, why = W.UI.Act(Mod, "tenMore")
@@ -135,6 +151,8 @@ test("v3 drive parts data: ten more minutes, offered, counting and done", functi
 	Mod.Data(arg, d)
 	eq(d.mode, "counting") eq(d.text, "Staying 10:00") eq(offers(Mod, d), 0, "nothing to press while it counts")
 	DR.LogTotals = function() return { rides = 2, copper = 15000 } end
+	eq(Mod.Data({ view = "tenmore", now = a.env.GetTime() + 700 }, d).mode, "done", "asked for later")
+	eq(Mod.Data(arg, d).mode, "counting", "and now it still counts")
 	w:advance(601)
 	Mod.Data(arg, d)
 	again(Mod, arg, d)
@@ -162,6 +180,16 @@ test("v3 drive parts data: the waiting room, and whether the window may be close
 	W.BusyZones.Summary = function() return { asking = 2 } end
 	again(Mod, arg, d)
 	eq(d.more, "2 riders looked in the last 10 minutes\nTap Advertise above to post in chat.")
+	-- whatever the main window shows, the answer is the same
+	local ui = D.ui
+	D.ui = { console = { busy = { IsShown = function() return true end } } }
+	Mod.Data(arg, d)
+	D.ui = ui
+	eq(d.more, "2 riders looked in the last 10 minutes\nTap Advertise above to post in chat.", "the console says it too: that is the console's business")
+	arg.line = "It can take a while. That is normal.\n\nTap Advertise above to post in chat."
+	Mod.Data(arg, d)
+	eq(d.more, "Tap Advertise above to post in chat.", "the page's own choice of the lines")
+	arg.line = nil
 	W.db.drive.button = { shown = false }
 	Mod.Data(arg, d)
 	has(d.tip, "Keep this window open to summon.")
@@ -175,12 +203,28 @@ test("v3 drive parts data: the first shift's ticks and the Pioneer line", functi
 	DR.FirstShiftTicks = function()
 		return { { id = "crew", label = "Crew", done = true }, { id = "open", label = "Open", done = false }, { id = "firstFare", label = "First fare", done = false } }
 	end
-	local d = Mod.Data({ view = "shift" })
+	local d = Mod.Data({ view = "firstshift" })
+	eq(d.place, "ready", "nothing waits for the driver: with what is missing before the first ride")
 	eq(#d.rows, 3) eq(d.done, 1) eq(d.next, "open") eq(d.title, "Your first shift") eq(d.count, "1 of 3")
 	eq(d.rows[1].now, false) eq(d.rows[2].now, true, "what comes next") eq(d.rows[3].now, false)
-	again(Mod, { view = "shift" }, d)
+	again(Mod, { view = "firstshift" }, d)
+	DR.customers = { bob = { name = "Bob", key = "bob", state = "joined", at = 0 } }
+	eq(Mod.Data({ view = "firstshift" }, d).place, "card", "a rider is there: a card of its own")
+	DR.customers = {}
+	local mode = DR.Mode
+	DR.Mode = function() return "raid" end
+	eq(Mod.Data({ view = "firstshift" }, d), nil, "raid summons: nowhere")
+	DR.Mode = mode
+	-- a step that is new in front: every other step keeps its own table
+	local crew, opened, fare = d.rows[1], d.rows[2], d.rows[3]
+	DR.FirstShiftTicks = function()
+		return { { id = "price", label = "Price", done = false }, { id = "crew", label = "Crew", done = true }, { id = "open", label = "Open", done = true }, { id = "firstFare", label = "First fare", done = false } }
+	end
+	Mod.Data({ view = "firstshift" }, d)
+	eq(d.rows[1].id, "price") eq(d.rows[2], crew) eq(d.rows[3], opened) eq(d.rows[4], fare)
+	eq(d.next, "price") eq(d.rows[4].now, false)
 	DR.FirstShiftTicks = function() return nil end
-	eq(Mod.Data({ view = "shift" }, d), nil, "paid once: gone")
+	eq(Mod.Data({ view = "firstshift" }, d), nil, "paid once: gone")
 	DR.Stats = function() return { rides = 1 } end
 	DR.RankInfo = function() return { n = 317 } end
 	W.PIONEER_LEFT, W.PIONEER_PLACES = 82, 100
@@ -188,6 +232,9 @@ test("v3 drive parts data: the first shift's ticks and the Pioneer line", functi
 	local p = Mod.Data({ view = "pioneer" })
 	eq(p.text, "Pioneer Driver: 317 of 420 confirmed summons.") has(p.sub, "82 of 100 places") eq(p.share, 317 / 420)
 	again(Mod, { view = "pioneer" }, p)
+	DR.Mode = function() return "raid" end
+	eq(Mod.Data({ view = "pioneer" }, p), nil, "raid summons: not there")
+	DR.Mode = mode
 	eq((W.UI.Act(Mod, p.close.act)), true)
 	eq(Mod.Data({ view = "pioneer" }, p), nil, "put away")
 	T.clean(w)
@@ -206,6 +253,7 @@ test("v3 drive parts data: the welcome, for a Warlock, for any other class, and 
 	W.ClickTotal = function() return 25 end
 	Mod.Data(arg, d)
 	again(Mod, arg, d)
+	fields(d, { "kind", "title", "sub", "points", "needTitle", "needs", "go", "skip", "nudge" })
 	eq(d.skip.act, "console") eq(d.nudge.text, "You know the job. Start your own service?") eq(offers(Mod, d.nudge), 2)
 	eq((W.UI.Act(Mod, d.nudge.close.act)), true)
 	Mod.Data(arg, d)
@@ -216,5 +264,16 @@ test("v3 drive parts data: the welcome, for a Warlock, for any other class, and 
 	Mod.Data(arg, d)
 	eq(d.kind, "other") eq(d.title, "Run a summoning service") eq(d.skip.act, "helpOnly")
 	eq((W.UI.Act(Mod, d.skip.act)), true)
+	T.clean(w)
+end)
+
+test("v3 drive parts data: the first shift's block shows only as a card of its own, never beside the Ready card that holds it", function()
+	local w, a, W, _, _, DR = driver()
+	DR.FirstShiftTicks = function() return { { id = "crew", label = "Crew", done = true }, { id = "open", label = "Open", done = false } } end
+	local page = a.env.CreateFrame("Frame", nil, a.env.UIParent)
+	page:SetSize(340, 400)
+	eq(#W.UI.BlockParts("drive", { "firstshift" }, page), 0, "nothing waits: the Ready card has it")
+	DR.customers = { bob = { name = "Bob", key = "bob", state = "joined", at = 0 } }
+	eq(#W.UI.BlockParts("drive", { "firstshift" }, page), 1, "a rider is there")
 	T.clean(w)
 end)

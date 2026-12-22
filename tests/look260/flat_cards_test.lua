@@ -170,7 +170,13 @@ test("look260.flat cards: the console's waiting-room and empty-queue cards are f
 	local Th = W.Theme
 	local v = W.Driver.ui.console
 	ok(v.stayCard and v.stayCard:IsVisible(), "the waiting-room card shows when open and empty")
-	eq(v.stayCard.surface.kind, "plain", "the waiting-room card is one of the look's plain cards") -- (3.0: drawn anew)
+	local face = v.stayCard.surface
+	eq(face.kind, "plain", "the waiting-room card is one of the look's plain cards") -- (3.0: drawn anew)
+	ok(tinted(Th, face.fill, Th.Look("plain.fill"), Th.Look("plain.alpha")), "its fill has the look's colour")
+	for _, slice in ipairs({ face.fill, face.edge }) do
+		ok(next(slice.parts) ~= nil, "a fill and a line")
+		for k, t in pairs(slice.parts) do ok(H.visible(t), "the waiting-room card is drawn: part " .. k .. " shows") end
+	end
 	ok(not (v.empty and v.empty:IsVisible()), "the old empty-queue card is hidden while open")
 	W.Drive.IsOpen = function() return false end
 	W.Driver.RefreshNow()
