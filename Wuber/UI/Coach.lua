@@ -36,21 +36,184 @@ local UI = W.UI
 ---------------------------------------------------------------------------
 
 local COACH = W.LWords(function() return {
-	{ title = W.L["Where to?"], text = W.L["Type a place, like Undercity. Only drivers who match are listed."],
+	{ icon = "search", title = W.L["Where to?"], text = W.L["Type a place, like Undercity. Only drivers who match are listed."],
 		target = function() return screens.home and screens.home.search end },
-	{ title = W.L["Pick a driver"], text = W.L["Click a card to see the fare, then Request summon."],
+	{ icon = "wheel", title = W.L["Pick a driver"], text = W.L["Click a card to see the fare, then Request summon."],
 		target = function() return screens.home and screens.home.header end },
-	{ title = W.L["Pay when you land"], text = W.L["Nothing up front. After the summon your driver opens a trade. Type the fare in the gold box and click Trade."],
+	{ icon = "coin", title = W.L["Pay when you land"], text = W.L["Nothing up front. After the summon your driver opens a trade. Type the fare in the gold box and click Trade."],
 		target = function() return screens.home and screens.home.clip end },
-	{ title = W.L["Sell summons too"], text = W.L["Warlocks and their friends can sell summons from the Drive tab."],
+	{ icon = "summon", title = W.L["Sell summons too"], text = W.L["Warlocks and their friends can sell summons from the Drive tab."],
 		target = function()
 			for _, tab in ipairs(ui.tabs) do if tab.name == "Drive" then return tab.button end end
 			return nil
 		end },
-	{ title = W.L["Your trips and settings"], text = W.L["Trips keeps your rides. The cog has every option; hover for tips."],
+	{ icon = "gear", title = W.L["Your trips and settings"], text = W.L["Trips keeps your rides. The cog has every option; hover for tips."],
 		target = function() return ui.gear end },
 } end)
 UI.COACH = COACH
+
+-- What each card shows by (Mod.Data). Settings and the ride are asked for each time, not kept.
+--   guide  step (which of UI.COACH), place and of ("Tip 2 of 5": only the steps whose thing is on the screen count)
+--   door   lock (true: the words for a Warlock)
+--   size   picked (true once a size was clicked: closing the window then counts as Done)
+Mod.Kept = { guide = { view = "guide", step = 1, place = 1, of = 1 }, door = { view = "door" }, size = { view = "size" } }
+
+-- set by the drawing below. away(view) puts a card off the screen, sizeMoved() is told that a click has changed the window's size.
+local away, sizeMoved
+
+-- [data]
+
+local ENDS = { ".", "?", "!", "\227\128\130", "\239\188\159", "\239\188\129" } -- (the last three: the wide ones of the Chinese files)
+
+-- Mod.Divide(text) -> its first sentence, the rest: the large line of a card and the quiet one under it. A full stop at the end of the
+-- large one goes. A text of one sentence comes back whole.
+function Mod.Divide(text)
+	local first, last
+	for _, mark in ipairs(ENDS) do
+		local from, to = text:find(mark, 1, true)
+		-- (a mark of our own letters ends a sentence only before a space, and "..." never does)
+		while from and #mark == 1 and (text:sub(to + 1, to + 1) ~= " " or text:sub(from - 1, from - 1) == ".") do
+			from, to = text:find(mark, to + 1, true)
+		end
+		if from and (not first or from < first) then first, last = from, to end
+	end
+	local rest = first and text:sub(last + 1):match("^%s*(.+)$")
+	if not rest then return text end
+	local stop = text:sub(first, last)
+	return text:sub(1, (stop == "." or stop == ENDS[4]) and first - 1 or last), rest
+end
+
+-- does this player drive, or summon for a driver?
+local function drivesToo()
+	if type(W.IsWarlock) == "function" and call(W.IsWarlock) == true then return true end
+	local DR = W.Drive
+	local role = type(DR) == "table" and type(DR.Role) == "function" and call(DR.Role) or nil
+	return role == "driver" or role == "helper"
+end
+
+local view = {}
+
+-- Mod.Data(arg, out) -> out: icon, step (the small line above), title (the large one), line (the quiet one) and the buttons main and
+-- quiet. The size card also has sizes and size (the choices and the one it is), and for a driver driveLine, driveSizes and driveSize.
+-- arg: one of Mod.Kept.
+local FIELDS = { "icon", "step", "title", "line", "main", "quiet", "sizes", "size", "driveLine", "driveSizes", "driveSize" }
+function Mod.Data(arg, out)
+	out = out or {}
+	for _, name in ipairs(FIELDS) do out[name] = nil end
+	out.view = arg.view
+	view[arg.view](arg, out)
+	return out
+end
+
+function view.guide(arg, out)
+	local tip = UI.COACH[arg.step]
+	out.icon, out.title, out.line = tip.icon, tip.title, tip.text
+	out.step = W.Lf("Tip %s of %s", arg.place, arg.of)
+	local nextTip, skipTip = W.L["Show the next tip."], W.L["Hide these tips. Settings > Riding > Tips > Replay shows them again."]
+	if arg.place >= arg.of then
+		out.main = { label = W.L["Got it"], act = "next", arg = arg.step, style = "primary" }
+	else
+		out.main = { label = W.L["Next"], act = "next", arg = arg.step, style = "primary", tipTitle = W.L["Next tip"], tip = nextTip }
+		out.quiet = { label = W.L["Skip tips"], act = "skip", style = "dark", tip = skipTip }
+	end
+end
+
+function view.door(arg, out)
+	if arg.lock then
+		out.title, out.line = Mod.Divide(W.L["Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button."])
+		out.main = { label = W.L["See what it takes"], act = "door", arg = "lock", style = "primary" }
+		out.quiet = { label = W.L["Later"], act = "doorLater", style = "dark" }
+	else
+		out.title, out.line = Mod.Divide(W.L["Have a Warlock friend? You can run the service together"])
+		out.main = { label = W.L["Show me"], act = "door", arg = "friend", style = "primary" }
+		out.quiet = { label = W.L["No thanks"], act = "doorLater", style = "dark" }
+	end
+end
+
+function view.size(_, out)
+	local fitTip, buttonTip = W.L["A size made for your screen by itself."], W.L["The big button's own size."]
+	local doneTip = W.L["Keeps this size. You can change it any time in Settings, This window."]
+	out.title = W.L["How big should Wuber be?"]
+	out.line = W.L["Click a size: the window changes at once. You can change it any time in Settings, This window."]
+	out.sizes = {
+		{ value = "small", label = W.L["Small"] },
+		{ value = "medium", label = W.L["Medium"] },
+		{ value = "large", label = W.L["Large"] },
+		{ value = "fit", label = W.L["Fit my screen"], tip = fitTip },
+	}
+	out.size = UI.SizeChoice and UI.SizeChoice() or "fit"
+	if drivesToo() then
+		out.driveLine = W.L["Driving window: the console under your big button."]
+		out.driveSizes = {
+			{ value = "small", label = W.L["Small"] },
+			{ value = "medium", label = W.L["Medium"], tip = buttonTip },
+			{ value = "large", label = W.L["Large"] },
+		}
+		out.driveSize = UI.DriveSizeChoice and UI.DriveSizeChoice() or "medium"
+	end
+	out.main = { label = W.L["Done"], act = "sizeDone", style = "primary", tip = doneTip }
+end
+
+-- [acts]
+
+-- Nothing here asks for a ride, pays or posts.
+Mod.Acts = {}
+
+-- Next (or Got it) under the step that was shown. The second half of a double click does not turn the page that has just come.
+Mod.TWICE = 0.25
+function Mod.Acts.next(step)
+	local kept, at = Mod.Kept.guide, GetTime()
+	if step ~= kept.step or (kept.turned and at - kept.turned < Mod.TWICE) then return true end
+	kept.turned = at
+	if step >= #UI.COACH then UI.EndCoach() else UI.CoachStep(step + 1) end
+	return true
+end
+
+function Mod.Acts.skip()
+	UI.EndCoach()
+	return true
+end
+
+-- the front door: See what it takes (a Warlock) or Show me (a Warlock's friend, who gets the Drive tab with it)
+function Mod.Acts.door(who)
+	local c = type(W.Char) == "function" and call(W.Char) or nil
+	if c then c.frontDoor = true end
+	if who ~= "lock" then
+		if c then c.driveTab = true end
+		if type(WindowMod.syncTabs) == "function" then call(WindowMod.syncTabs) end
+	end
+	away("door")
+	UI.Show("drive")
+	return true
+end
+
+function Mod.Acts.doorLater()
+	local c = type(W.Char) == "function" and call(W.Char) or nil
+	if c then c.frontDoor = true end
+	away("door")
+	UI.Refresh(true)
+	return true
+end
+
+function Mod.Acts.size(value)
+	Mod.Kept.size.picked = true
+	if UI.SetSize then UI.SetSize(value) end
+	sizeMoved()
+	return true
+end
+
+function Mod.Acts.driveSize(value)
+	Mod.Kept.size.picked = true
+	if UI.SetDriveSize then UI.SetDriveSize(value) end
+	return true
+end
+
+function Mod.Acts.sizeDone()
+	UI.EndSize()
+	return true
+end
+
+-- [end]
 
 local COACH_W, COACH_H = WIN_W - 24, 126
 -- (v2.4 fix 3, stage B) the mark's height follows its words: 126 holds a one-line title and two lines of text;
@@ -100,10 +263,9 @@ local function buildCoach()
 	-- Next leaves on the card's bottom row (12 in from each edge, 4 between them); 90 px at least
 	T.Box(b.skip.label, b.skip, { min = 90, pad = 28, max = COACH_W - 24 - 4 - (N(b.next:GetWidth()) or 84) })
 	safeScript(b.next, "OnClick", function()
-		local i = (ui.coachStep or 1) + 1
-		if i > #COACH then UI.EndCoach() else UI.CoachStep(i) end
+		UI.Act(Mod, "next", Mod.Kept.guide.step)
 	end)
-	safeScript(b.skip, "OnClick", function() UI.EndCoach() end)
+	safeScript(b.skip, "OnClick", function() UI.Act(Mod, "skip") end)
 	T.Tip(b.next, W.L["Next tip"], W.L["Show the next tip."])
 	T.Tip(b.skip, W.L["Skip tips"], W.L["Hide these tips. Settings > Riding > Tips > Replay shows them again."])
 	-- the thin violet outline round the thing a tip is about (never takes the mouse; design 1: flat, no glow)
@@ -193,10 +355,13 @@ function UI.CoachStep(i)
 		end
 	end
 	ui.coachStep = i
-	b.step:SetText(W.Lf("Tip %s of %s", pos, total))
-	b.title:SetText(tip.title)
-	b.text:SetText(tip.text)
-	b.next:SetLabel(pos == total and W.L["Got it"] or W.L["Next"])
+	local kept = Mod.Kept.guide
+	kept.step, kept.place, kept.of = i, pos, total
+	local d = Mod.Data(kept)
+	b.step:SetText(d.step)
+	b.title:SetText(d.title)
+	b.text:SetText(d.line)
+	b.next:SetLabel(d.main.label)
 	local tl = T.ParaLines(tip.title, "body", "bold", COACH_W - 32)
 	local xl = T.ParaLines(tip.text, T.SIZE.sub, "regular", COACH_W - 32)
 	local texth = wrapH(xl, "sub") -- (design 3) n lines of the text's own size and spacing
@@ -340,24 +505,8 @@ local function buildFrontDoor()
 	sh.card.layFoot()
 	b.text = T.Para(sh.body, "sub", "white", WIN_W - 64, "regular")
 	b.text:SetPoint("TOPLEFT", sh.body, "TOPLEFT", 4, 0)
-	b.go = sh:MainButton(W.L["See what it takes"], function()
-		local c = type(W.Char) == "function" and call(W.Char) or nil
-		if c then c.frontDoor = true end
-		if not b.isLock then
-			if c then c.driveTab = true end
-			if type(WindowMod.syncTabs) == "function" then call(WindowMod.syncTabs) end
-		end
-		sh:Close(true)
-		b:Hide()
-		UI.Show("drive")
-	end)
-	b.skip = sh:Link(W.L["Later"], function()
-		local c = type(W.Char) == "function" and call(W.Char) or nil
-		if c then c.frontDoor = true end
-		sh:Close(true)
-		b:Hide()
-		UI.Refresh(true)
-	end)
+	b.go = sh:MainButton(W.L["See what it takes"], function() UI.Act(Mod, "door", b.isLock and "lock" or "friend") end)
+	b.skip = sh:Link(W.L["Later"], function() UI.Act(Mod, "doorLater") end)
 	sh:HookScript("OnHide", function() b:Hide() end)
 	b:Hide()
 	return b
@@ -400,14 +549,11 @@ local function maybeFrontDoor()
 	ui.frontDoor = ui.frontDoor or buildFrontDoor()
 	local b = ui.frontDoor
 	b.isLock = isLock
-	local texth
-	if isLock then
-		texth = b.text:SetPara(W.L["Riders pay for summons. Wuber finds them for you: in the app, in whispers and in public chat. You press one big button."])
-	else
-		texth = b.text:SetPara(W.L["Have a Warlock friend? You can run the service together"])
-	end
-	b.go:SetLabel(isLock and W.L["See what it takes"] or W.L["Show me"])
-	b.skip:SetLabel(isLock and W.L["Later"] or W.L["No thanks"])
+	Mod.Kept.door.lock = isLock
+	local d = Mod.Data(Mod.Kept.door)
+	local texth = b.text:SetPara(d.title .. (isLock and ". " or " ") .. (d.line or ""))
+	b.go:SetLabel(d.main.label)
+	b.skip:SetLabel(d.quiet.label)
 	texth = texth or wrapH(1, "sub")
 	b.sheet.card:SetHeight(24 + texth + 20 + (b.sheet.card.footH or 96))
 	placeFrontDoor(b)
@@ -464,22 +610,6 @@ end)
 
 local SIZE = { w = 320, pad = 14, gap = 16, look = 1 }
 
-local function sizeChoices()
-	local fitTip = W.L["A size made for your screen by itself."]
-	return {
-	{ value = "small", label = W.L["Small"] },
-	{ value = "medium", label = W.L["Medium"] },
-	{ value = "large", label = W.L["Large"] },
-	{ value = "fit", label = W.L["Fit my screen"], tip = fitTip },
-} end
-local function driveChoices()
-	local medTip = W.L["The big button's own size."]
-	return {
-	{ value = "small", label = W.L["Small"] },
-	{ value = "medium", label = W.L["Medium"], tip = medTip },
-	{ value = "large", label = W.L["Large"] },
-} end
-
 -- the Settings rows' segmented control (labels sized by their words), else the plain one
 local function sizeSeg(parent, choices, value, onChange, width)
 	local R = W.Mod("UI.Settings.Rows")
@@ -487,13 +617,6 @@ local function sizeSeg(parent, choices, value, onChange, width)
 		return R.segmented(parent, choices, value, onChange, width, 30, { byLabel = true, pad = 6, stackIfTight = true })
 	end
 	return T.Segmented(parent, choices, value, onChange, width, 30, { byLabel = true, pad = 6, stackIfTight = true })
-end
-
-local function drivesToo()
-	if type(W.IsWarlock) == "function" and call(W.IsWarlock) == true then return true end
-	local DRv = W.Drive
-	local role = type(DRv) == "table" and type(DRv.Role) == "function" and call(DRv.Role) or nil
-	return role == "driver" or role == "helper"
 end
 
 -- the big button, its console, the minimap, the action bars and party frames where they show: { left, right, bottom, top }
@@ -567,23 +690,24 @@ end
 
 local function layoutSize(f)
 	local w, pad = SIZE.w, SIZE.pad
+	local d = Mod.Data(Mod.Kept.size)
 	local y = 14
-	local th = N(f.title:SetPara(W.L["How big should Wuber be?"])) or 18
+	local th = N(f.title:SetPara(d.title)) or 18
 	f.title:ClearAllPoints()
 	f.title:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -y)
 	y = y + th + 4
-	local lh = N(f.line:SetPara(W.L["Click a size: the window changes at once. You can change it any time in Settings, This window."])) or 28
+	local lh = N(f.line:SetPara(d.line)) or 28
 	f.line:ClearAllPoints()
 	f.line:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -y)
 	y = y + lh + 10
 	f.seg:ClearAllPoints()
 	f.seg:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -y)
 	y = y + segH(f.seg) + 12
-	f.driveOn = drivesToo()
+	f.driveOn = d.driveSizes ~= nil
 	f.driveLine:SetShown(f.driveOn)
 	f.driveSeg:SetShown(f.driveOn)
 	if f.driveOn then
-		local dh = N(f.driveLine:SetPara(W.L["Driving window: the console under your big button."])) or 18
+		local dh = N(f.driveLine:SetPara(d.driveLine)) or 18
 		f.driveLine:ClearAllPoints()
 		f.driveLine:SetPoint("TOPLEFT", f, "TOPLEFT", pad, -y)
 		y = y + dh + 6
@@ -612,6 +736,7 @@ end
 
 local function buildSize()
 	local w, pad = SIZE.w, SIZE.pad
+	local d = Mod.Data(Mod.Kept.size)
 	local f = CreateFrame("Frame", "WuberSizeCard", UIParent)
 	f:SetSize(w, 200)
 	f:SetFrameStrata("DIALOG")
@@ -627,17 +752,10 @@ local function buildSize()
 	f.x:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -8)
 	safeScript(f.x, "OnClick", function() hideSize(true) end)
 	T.Tip(f.x, W.L["Close"], W.L["Keeps the size you have now. You can change it any time in Settings, This window."])
-	f.seg = sizeSeg(f.card, sizeChoices(), UI.SizeChoice and UI.SizeChoice() or "fit", function(v)
-		f.picked = true
-		if UI.SetSize then UI.SetSize(v) end
-		placeSize(f)
-	end, w - pad * 2)
-	f.driveSeg = sizeSeg(f.card, driveChoices(), UI.DriveSizeChoice and UI.DriveSizeChoice() or "medium", function(v)
-		f.picked = true
-		if UI.SetDriveSize then UI.SetDriveSize(v) end
-	end, w - pad * 2)
-	f.done = T.Pill(f.card, W.L["Done"], "primary", 96, 28)
-	safeScript(f.done, "OnClick", function() hideSize(true) end)
+	f.seg = sizeSeg(f.card, d.sizes, d.size, function(v) UI.Act(Mod, "size", v) end, w - pad * 2)
+	f.driveSeg = sizeSeg(f.card, { { value = "small", label = W.L["Small"] }, { value = "medium", label = W.L["Medium"], tip = W.L["The big button's own size."] }, { value = "large", label = W.L["Large"] } }, UI.DriveSizeChoice and UI.DriveSizeChoice() or "medium", function(v) UI.Act(Mod, "driveSize", v) end, w - pad * 2)
+	f.done = T.Pill(f.card, d.main.label, "primary", 96, 28)
+	safeScript(f.done, "OnClick", function() UI.Act(Mod, "sizeDone") end)
 	T.Tip(f.done, W.L["Done"], W.L["Keeps this size. You can change it any time in Settings, This window."])
 	f:Hide()
 	return f
@@ -664,7 +782,7 @@ local function maybeSize()
 	if ui.splashing or ui.coaching or other or rideActive() or ui.screen == "thanks" or not UI.MayOpen("size") then return sizeLater() end
 	local f = ui.sizeCard or buildSize()
 	ui.sizeCard = f
-	f.picked = false
+	Mod.Kept.size.picked = false
 	if f.seg.SetValue and UI.SizeChoice then f.seg:SetValue(UI.SizeChoice()) end
 	if f.driveSeg.SetValue and UI.DriveSizeChoice then f.driveSeg:SetValue(UI.DriveSizeChoice()) end
 	layoutSize(f)
@@ -678,7 +796,7 @@ local function maybeSize()
 	local function watch()
 		if f.token ~= token or not f:IsShown() then return end
 		if not (ui.win and ui.win:IsShown()) then
-			hideSize(f.picked)
+			hideSize(Mod.Kept.size.picked)
 			return
 		end
 		-- (a ride, a fight, the first-open guide or another card that came by itself: it steps aside and comes back later)
@@ -694,6 +812,13 @@ local function maybeSize()
 	return true
 end
 UI.MaybeSize = maybeSize
+
+function away(which)
+	if which ~= "door" or not ui.frontDoor then return end
+	ui.frontDoor.sheet:Close(true)
+	ui.frontDoor:Hide()
+end
+function sizeMoved() placeSize(ui.sizeCard) end
 maybeSizeAgain = function() UI.MaybeSize() end
 
 -- UI.SizeCard() -> the card (nil until it was first shown); UI.EndSize() ends it for good, as Done does

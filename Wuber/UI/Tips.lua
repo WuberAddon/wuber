@@ -35,7 +35,9 @@
 -- ({ [id] = true }). The sheet rises and the page dims; nothing holding text is Scale-animated.
 
 local _, W = ...
-local Mod = W.Module("UI.Tips", { "UI.Kit" })
+local Mod = W.Module("UI.Tips", { "UI.Kit", "UI.Coach" })
+local CoachMod = W.Mod("UI.Coach")
+Mod.Divide = CoachMod.Divide
 local KitMod = W.Mod("UI.Kit")
 local S = KitMod.S
 local call = KitMod.call
@@ -173,6 +175,67 @@ function Mod.Longest()
 	return best
 end
 
+-- What the card shows by (Mod.Data): tip (an entry of UI.TipTexts), place and of ("Tip 4 of 14"), or say: "off" (Don't show again was
+-- clicked) or "done" (that was the last tip), a line without buttons that goes by itself.
+Mod.Kept = {}
+
+-- [data]
+
+local FIELDS = { "icon", "step", "title", "line", "main", "quiet", "never" }
+
+-- Mod.Data(kept, out) -> out: icon, step (the small line above), title (the large one), line (the quiet one under it, when the tip has
+-- more than one sentence) and the buttons main, quiet and never.
+function Mod.Data(kept, out)
+	out = out or {}
+	for _, name in ipairs(FIELDS) do out[name] = nil end
+	if kept.say then
+		local off = kept.say == "off"
+		out.icon = off and "bell" or "check"
+		out.title, out.line = Mod.Divide(off and W.L["Tips are off. Turn Login tips back on in Settings > Riding, or type /wuber tips."]
+			or W.L["That was the last tip. Type /wuber tips to see them again."])
+		return out
+	end
+	local tip = kept.tip
+	if not tip then return out end
+	local showTip, nextTip, neverTip = W.L["Open the screen this tip is about."], W.L["Show the next tip now."],
+		W.L["Turn login tips off. Settings > Riding > Tips turns them back on."]
+	out.icon = tip.icon or "star"
+	out.step = kept.place and kept.of and W.Lf("Tip %s of %s", kept.place, kept.of) or W.LC("hint", "Tip")
+	out.title, out.line = Mod.Divide(tip.text)
+	out.main = { label = W.L["Show me"], act = "show", arg = tip.id, style = "primary", tip = showTip }
+	out.quiet = { label = W.L["Next tip"], act = "next", arg = tip.id, style = "dark", tip = nextTip }
+	out.never = { label = W.L["Don't show again"], act = "never", style = "ghost", tip = neverTip }
+	return out
+end
+
+-- [acts]
+
+-- Nothing here asks for a ride, pays or posts: Show me opens a screen, no more. A button counts for the tip it was shown under.
+Mod.Acts = {}
+
+function Mod.Acts.show(id)
+	if not Mod.Kept.tip or Mod.Kept.tip.id ~= id then return true end
+	Mod.ShowMe()
+	return true
+end
+
+-- (the second half of a double click does not use up the tip that has just come)
+local turned
+function Mod.Acts.next(id)
+	local at = GetTime()
+	if not Mod.Kept.tip or Mod.Kept.tip.id ~= id or (turned and at - turned < CoachMod.TWICE) then return true end
+	turned = at
+	Mod.NextTip()
+	return true
+end
+
+function Mod.Acts.never()
+	Mod.Never()
+	return true
+end
+
+-- [end]
+
 ---------------------------------------------------------------------------
 -- The card
 ---------------------------------------------------------------------------
@@ -288,9 +351,9 @@ local function buildCard()
 	safeScript(c, "OnShow", function() reserve(true) end)
 	safeScript(c, "OnHide", function() reserve(false) end)
 	safeScript(c.close, "OnClick", function() hideCard(true) end)
-	safeScript(c.show, "OnClick", function() Mod.ShowMe() end)
-	safeScript(c.next, "OnClick", function() Mod.NextTip() end)
-	safeScript(c.never, "OnClick", function() Mod.Never() end)
+	safeScript(c.show, "OnClick", function() UI.Act(Mod, "show", Mod.Kept.tip and Mod.Kept.tip.id) end)
+	safeScript(c.next, "OnClick", function() UI.Act(Mod, "next", Mod.Kept.tip and Mod.Kept.tip.id) end)
+	safeScript(c.never, "OnClick", function() UI.Act(Mod, "never") end)
 	T.Tip(c.close, W.L["Close"], W.L["Hide this tip. You won't see it again."])
 	-- the off line and the last-tip line close by themselves
 	safeScript(c, "OnUpdate", function()
@@ -322,7 +385,9 @@ local function showTip(tip, i, n)
 	if type(d) == "table" then d.tipsPending = nil end
 	st.current, st.last, st.closeAt = tip, tip, 0
 	st.shown = true
-	c.kicker:SetText(i and n and W.Lf("Tip %s of %s", i, n) or W.LC("hint", "Tip"))
+	local kept = Mod.Kept
+	kept.tip, kept.place, kept.of, kept.say = tip, i, n, nil
+	c.kicker:SetText(Mod.Data(kept).step)
 	c.text:SetText(tip.text)
 	setButtons(c, true)
 	Mod.Layout(c)

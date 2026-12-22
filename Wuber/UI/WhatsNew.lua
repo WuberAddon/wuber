@@ -34,12 +34,14 @@
 -- carries the name WuberNewsCard and the place. It rises and fades; nothing holding text is Scale-animated.
 
 local _, W = ...
-local Mod = W.Module("UI.WhatsNew", { "UI.Kit" })
+local Mod = W.Module("UI.WhatsNew", { "UI.Kit", "UI.Coach" })
+local CoachMod = W.Mod("UI.Coach")
 local KitMod = W.Mod("UI.Kit")
 local call = KitMod.call
 local rideActive = KitMod.rideActive
 local safeScript = KitMod.safeScript
 local T = W.Theme
+local UI = W.UI
 
 -- one to three short lines per version; a version with no entry shows no card. The title is the card's heading.
 Mod.NOTES = W.LWords(function(notes)
@@ -202,11 +204,18 @@ notes["2.9.5"] = {
 }
 end)
 
-local K = { MAXSAVED = 10 * 365 * 86400, W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }
+local K = { W = 300, PAD = 16, TOP = 56, FOOT = 70, LINK = 30, TOP_Y = -120, GAP = 32, WATCH = 0.25, FIRST = 3, RETRY = 10, TRIES = 60, SLOW = 30, MINH = 120 }
 
 local st = { pending = nil, tries = 0, waiting = false, shown = false }
 local card
 local schedule, watch -- (set under "When"; Mod.Expand schedules a retry too)
+
+-- What the card shows by (Mod.Data): version (whose words), expanded (true once Read more was clicked)
+Mod.Kept = { version = nil, expanded = false }
+
+local function entry(v) return v and Mod.NOTES[v] or nil end
+
+-- [data]
 
 local function db() return W.db end
 
@@ -219,12 +228,11 @@ function Mod.Version()
 	return (W.ParseVersion(v))
 end
 
-local function entry(v) return v and Mod.NOTES[v] or nil end
-
 -- (2.8.0) the small card's first line, the time Wuber has saved this player in a friendly unit ("Wuber has saved you about
 -- 3 hours of travel"): minutes up to an hour, hours up to two days, then days; nil under a minute (none yet). sec: seconds,
 -- else W.Stats().saved (Core.Stats: travel time saved, every paid ride). Each unit stands in its sentence on one line: a
 -- language puts its own "about" there (ruRU's units are written for the word before them).
+local MOST = 10 * 365 * 86400
 function Mod.SavedLine(sec)
 	if sec == nil then
 		local s = type(W.Stats) == "function" and call(W.Stats) or nil
@@ -232,7 +240,7 @@ function Mod.SavedLine(sec)
 	end
 	sec = tonumber(sec) or 0
 	-- (break test) not a real number (NaN, inf) or more than ten years: a broken save, read as none (never "inf days")
-	if sec ~= sec or sec < 60 or sec > K.MAXSAVED then return nil end
+	if sec ~= sec or sec < 60 or sec > MOST then return nil end
 	local m = math.floor(sec / 60 + 0.5)
 	if m < 60 then return W.Lf("Wuber has saved you about %s of travel", W.Plural(m, "%s minute", "%s minutes")) end
 	local h = math.floor(sec / 3600 + 0.5)
@@ -240,8 +248,50 @@ function Mod.SavedLine(sec)
 	return W.Lf("Wuber has saved you about %s of travel", W.Plural(math.floor(sec / 86400 + 0.5), "%s day", "%s days"))
 end
 
--- the small card's news line: the entry's short line, else its first line
-local function newsLine(e) return e and (e.short or e[1]) or nil end
+-- Mod.Data(kept, out) -> out. Small: step (whose news), title (the time saved), line (one line of news) and main, Read more. The whole
+-- list: title (whose news), lines (one to three) and main, Got it.
+local FIELDS = { "step", "title", "line", "lines", "main" }
+function Mod.Data(kept, out)
+	out = out or {}
+	for _, name in ipairs(FIELDS) do out[name] = nil end
+	local e = entry(kept.version)
+	if not e then return out end
+	local head = e.title or W.L["What's new"]
+	out.expanded = kept.expanded == true
+	if out.expanded then
+		local gotTip = W.L["Hide this card. You won't see it again."]
+		out.title, out.lines = head, {}
+		for i, line in ipairs(e) do out.lines[i] = line end
+		out.main = { label = W.L["Got it"], act = "got", arg = kept.version, style = "primary", tip = gotTip }
+	else
+		local moreTip = W.L["Show what changed in this version."]
+		out.step, out.title = head, Mod.SavedLine() or W.L["Your rides will count the time you save."]
+		out.line = e.short or e[1] or ""
+		out.main = { label = W.L["Read more"], act = "more", arg = kept.version, style = "primary", tip = moreTip }
+	end
+	return out
+end
+
+-- [acts]
+
+Mod.Acts = {}
+
+function Mod.Acts.more()
+	Mod.Kept.opened = GetTime()
+	Mod.Expand()
+	return true
+end
+
+-- Got it counts as seen, as the x does. The second half of a double click on Read more does not close the list that has just come.
+function Mod.Acts.got()
+	if Mod.Kept.opened and GetTime() - Mod.Kept.opened < CoachMod.TWICE then return true end
+	Mod.Seen()
+	return true
+end
+
+-- [end]
+
+local function db() return W.db end
 
 -- the version whose card is due, or nil (also records a fresh install / a version with no entry as seen)
 local function decide()
@@ -481,6 +531,8 @@ local function close()
 	end
 end
 
+Mod.Seen = close
+
 local function buildCard()
 	if card then return card end
 	local c = CreateFrame("Frame", "WuberNewsCard", UIParent)
@@ -518,13 +570,15 @@ function Mod.Card() return card or buildCard() end
 -- the card as a pop-up (title, [See what's new], [Not now]) or as the list (the lines, [Got it])
 local function setMode(c, expanded, e)
 	c.expanded = expanded and true or false
+	Mod.Kept.version, Mod.Kept.expanded = st.pending, c.expanded
+	local d = Mod.Data(Mod.Kept)
 	if c.expanded then
 		c.text:SetPara(table.concat(e, "\n\n"))
 		c.text:Show()
 		c.saved:Hide()
 		c.news:Hide()
-		c.got:SetLabel(W.L["Got it"])
-		safeScript(c.got, "OnClick", close)
+		c.got:SetLabel(d.main.label)
+		safeScript(c.got, "OnClick", function() UI.Act(Mod, "got") end)
 		T.Tip(c.got, W.L["Got it"], W.L["Hide this card. You won't see it again."])
 		if c.linkSlot then c.linkSlot:Hide() end
 		c.sheet.card.linkBtn = nil
@@ -532,12 +586,12 @@ local function setMode(c, expanded, e)
 		c.text:SetPara("")
 		c.text:Hide()
 		-- (2.8.0) the small card: the time saved, one news line, [Read more] (the whole list) and the x; no "Not now"
-		c.saved:SetPara(Mod.SavedLine() or W.L["Your rides will count the time you save."])
+		c.saved:SetPara(d.title or "")
 		c.saved:Show()
-		c.news:SetPara(newsLine(e) or "")
+		c.news:SetPara(d.line or "")
 		c.news:Show()
-		c.got:SetLabel(W.L["Read more"])
-		safeScript(c.got, "OnClick", function() Mod.Expand() end)
+		c.got:SetLabel(d.main.label)
+		safeScript(c.got, "OnClick", function() UI.Act(Mod, "more") end)
 		T.Tip(c.got, W.L["Read more"], W.L["Show what changed in this version."])
 		if c.linkSlot then c.linkSlot:Hide() end
 		c.sheet.card.linkBtn = nil
