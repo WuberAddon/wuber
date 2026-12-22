@@ -99,13 +99,15 @@ test("r46 l: FEAT-01 b: no average, someone waiting, busy or paused: the booking
 	end
 end)
 
-test("r46 l: FEAT-01 b: the longest place, two friends to bring and the usual time: the line wraps, whole, and the card grows", function()
+test("r46 l: FEAT-01 b: the longest place, two friends to bring and the usual time: the line wraps, whole, and the card holds it", function()
 	local w, r = confirm({ avgSummon = 59, dest = "Feathermoon Stronghold", team = 1 })
 	local fs = find(r.env.UIParent, "Feathermoon Stronghold · Bring 2 friends · Open · usually about 59 sec")
 	ok(fs, "the whole line is there")
 	ok(fs and fs.wuberWrapped, "it wraps to a second line")
 	ok(fs and not (fs.IsTruncated and fs:IsTruncated()), "never cut")
-	eq(fs and fs:GetParent():GetHeight(), 83, "the driver card is a line taller")
+	-- (3.0.0) the card holds two lines at the height it keeps (70); both stand inside it, with air under them
+	local high, _, _, _, _, y = fs:GetParent():GetHeight(), fs:GetPoint(1)
+	ok(high >= 70 and -y + r.W.Theme.TextHeight(fs, 2) <= high - 10, "both lines inside the driver card, with air: " .. -y .. " + " .. r.W.Theme.TextHeight(fs, 2) .. " in " .. high)
 	T.clean(w)
 end)
 

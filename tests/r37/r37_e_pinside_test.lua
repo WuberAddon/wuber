@@ -7,7 +7,8 @@ local T = ...
 local H, test, ok = T.H, T.test, T.ok
 local X = dofile(T.dir .. "/layout/extra_screens.lua")
 
-local function booking(spot, dest, flight)
+-- about: with "About this driver", which makes the sheet so tall that the strip is too low for a pin (3.0.0)
+local function booking(spot, dest, flight, about)
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { spot = spot })
 	w:advance(15)
@@ -24,6 +25,7 @@ local function booking(spot, dest, flight)
 		if a then ends.from, ends.to = a, b end
 		return route(m, a, b, o)
 	end
+	if not about then W.Mod("UI.Rider.Confirm").foldedAbout = function() end end
 	W.UI.Toggle(true)
 	w:advance(3)
 	W.UI.Show("confirm", "mia runner")
@@ -103,5 +105,15 @@ test("r37 e: control - a destination under the back button (no dial) still goes 
 	local back = s.map.avoid[1]
 	local want = back.r + 6 + halfW
 	ok(o.pin and math.abs(cx(o.pin) - want) < 1.5, "under the back button: the pin's centre x " .. (o.pin and string.format("%.1f", cx(o.pin)) or "nil") .. " is the old rule's " .. want .. " (back.r + 6 + halfW)")
+	T.clean(w)
+end)
+
+test("r37 e: 3.0.0 - a strip too low for a whole pin over the route header draws no pin and no way, only you", function()
+	local w, r, s, ends = booking("Orgrimmar", "Ratchet", 1500, true)
+	ok(H.visible(s.dial) and s.cardTop < 112, "control: the sheet stands high: " .. tostring(s.cardTop))
+	ok(not H.visible(s.map.destPin), "no pin half under the header")
+	ok(s.map.routeDest == nil and ends.to == nil, "and no way drawn to it")
+	ok(H.visible(s.map.me), "you still stand on it")
+	ok(s.route.to:GetText() == "Ratchet", "the header says where to")
 	T.clean(w)
 end)

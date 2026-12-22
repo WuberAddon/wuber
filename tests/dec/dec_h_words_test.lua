@@ -30,15 +30,25 @@ local function show(w, r, screen, key)
 	return r.W.UI.state.screens[screen]
 end
 
+-- (3.0.0) a side's time and its price are two labels now: read together, "9 min · costing 23s"
+local function said(time, cost) return cost:IsShown() and time.wuberText .. " · " .. cost.wuberText or time.wuberText end
+-- (3.0.0) the whole price is written in the fare's colour (it was only its number, by a colour code)
+local function inFare(W, fs)
+	local r, g, b = W.Theme.RGB("fare")
+	local x, y, z = fs:GetTextColor()
+	return math.abs(r - x) + math.abs(g - y) + math.abs(b - z) < 0.01
+end
+
 test("dec h: the Fly or summon card's sides read time, then costing and the gold price, without about", function()
 	local w, r = riderWorld(540, 2300)
 	local s = show(w, r, "confirm", "mia runner")
 	local d = s.dial
-	eq(plain(d.summonText.wuberText), "30 sec · costing 55s", "the summon side's words")
-	ok(d.summonText.wuberText:find("^30 sec · costing " .. GOLD .. "55s|r"), "the summon price is gold: " .. d.summonText.wuberText)
-	ok(plain(d.flyText.wuberText):find("^%d+ min · costing 23s$"), "the fly side's words: " .. plain(d.flyText.wuberText))
-	ok(d.flyText.wuberText:find("costing " .. GOLD .. "23s|r$"), "the fly price is gold: " .. d.flyText.wuberText)
+	eq(said(d.summonText, d.sumCost), "30 sec · costing 55s", "the summon side's words")
+	ok(inFare(r.W, d.sumCost), "the summon price is gold: " .. d.sumCost.wuberText)
+	ok(said(d.flyText, d.flyCost):find("^%d+ min · costing 23s$"), "the fly side's words: " .. said(d.flyText, d.flyCost))
+	ok(inFare(r.W, d.flyCost), "the fly price is gold: " .. d.flyCost.wuberText)
 	ok(not H.truncation(d.summonText) and not H.truncation(d.flyText), "neither side is cut")
+	ok(not H.truncation(d.sumCost) and not H.truncation(d.flyCost), "nor its price")
 	T.clean(w)
 end)
 
@@ -48,14 +58,14 @@ test("dec h: a time alone keeps about, a price alone gets no costing", function(
 	local dial = Mod.Dial(r.env.UIParent, 324, 88)
 	dial:SetPoint("CENTER", r.env.UIParent, "CENTER")
 	dial:Set({ flySecs = 300, flyAbout = true, fare = 5000, wait = 30, waitKnown = false })
-	eq(dial.flyText.wuberText, "about 5 min", "a flight time with no price: about stays")
-	eq(plain(dial.summonText.wuberText), "50s", "a price with no wait we can back: the price alone")
+	eq(said(dial.flyText, dial.flyCost), "about 5 min", "a flight time with no price: about stays")
+	eq(said(dial.summonText, dial.sumCost), "50s", "a price with no wait we can back: the price alone")
 	dial:Set({ flySecs = 300, flyAbout = true, flightCost = 0, fare = 5000, wait = 30, waitKnown = true })
 	ok(dial.flyText.wuberText:find("^about 5 min"), "a crossing without a price: about stays: " .. dial.flyText.wuberText)
-	ok(not dial.flyText.wuberText:find("costing", 1, true), "and no costing")
+	ok(not said(dial.flyText, dial.flyCost):find("costing", 1, true), "and no costing")
 	dial:Set({ flightCost = 2300, fare = 5000, wait = 120, waitKnown = true })
-	eq(plain(dial.flyText.wuberText), "23s", "a flight price with no time: the price alone")
-	ok(plain(dial.summonText.wuberText):find("^2 min · costing 50s"), "minutes: " .. plain(dial.summonText.wuberText))
+	eq(said(dial.flyText, dial.flyCost), "23s", "a flight price with no time: the price alone")
+	ok(said(dial.summonText, dial.sumCost):find("^2 min · costing 50s"), "minutes: " .. said(dial.summonText, dial.sumCost))
 	T.clean(w)
 end)
 

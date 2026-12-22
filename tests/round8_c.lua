@@ -444,7 +444,9 @@ test("r8 c: 2.3.2 B4 - Home while open as a driver: the line, what riders see, a
 	clean(w)
 end)
 
-test("r19 c: F3 - folded Confirm with the flight card and a PvP warning: dial, PvP, About, how-you-pay and Request all show, no overlap", function()
+local function inRealWords(fn) return function() return dofile(T.dir .. "/v3_riderparts/realwords.lua")(T, fn) end end
+-- (3.0.0: at the letters' real width, as the game draws them; the fake one is wider, and the cards no longer give up their air)
+test("r19 c: F3 - folded Confirm with the flight card and a PvP warning: dial, PvP, About, how-you-pay and Request all show, no overlap", inRealWords(function()
 	local check = dofile(T.dir .. "/lib/listfade.lua")(H)
 	local w, r = riderWorld()
 	local W = r.W
@@ -473,7 +475,7 @@ test("r19 c: F3 - folded Confirm with the flight card and a PvP warning: dial, P
 	end
 	eq(#check(r, "confirm folded squeezed"), 0, "nothing cut: " .. table.concat(check(r, "confirm folded squeezed"), "; "))
 	clean(w)
-end)
+end))
 
 test("r19 c: F3 - T.AlertCard default is unchanged; SetCompact(true/false) round-trips", function()
 	local w, r = riderWorld()
@@ -737,7 +739,8 @@ test("r8 c: unfolded confirm - the map and About this driver right, Request left
 	clean(w)
 end)
 
-test("r19 c: F3 - About this driver after a tight folded layout, unfolded: back to the normal spacing", function()
+-- (3.0.0: at the letters' real width, as the game draws them; the fake one is wider, and the cards no longer give up their air)
+test("r19 c: F3 - About this driver after a tight folded layout, unfolded: the same spacing", inRealWords(function()
 	local w, r = wideWorld()
 	local UI = r.W.UI
 	r.W.db.rides = {}
@@ -759,10 +762,10 @@ test("r19 c: F3 - About this driver after a tight folded layout, unfolded: back 
 	ok(UI.Fold.IsUnfolded(), "unfolded")
 	ok(H.visible(side.about), "About unfolded")
 	local gap = R(side.about.head).b - R(side.about.lines[1]).b
-	ok(math.abs(gap) > math.abs(tightGap) or tightGap ~= gap, "the lines moved back: " .. tostring(tightGap) .. " -> " .. tostring(gap))
-	ok(math.abs((gap - tightGap) - 4) < 1, "heading to first line is 4 px further than the tight card (18 vs 14): " .. tostring(gap - tightGap))
+	-- (3.0.0) squeezed or not, its lines stand as far apart as everywhere else
+	ok(math.abs(gap - tightGap) < 0.5, "heading to first line, the same: " .. tostring(tightGap) .. " -> " .. tostring(gap))
 	clean(w)
-end)
+end))
 
 ---------------------------------------------------------------------------
 -- Two clients over the real wire: what the rider sees

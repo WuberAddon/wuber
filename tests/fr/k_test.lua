@@ -2,23 +2,36 @@
 local T = ...
 local test, ok, eq = T.test, T.ok, T.eq
 
-test("fr.k: HUNT-139 the dial's grey line wraps (never cut) and the dial grows for it", function()
+-- (3.0.0) a part of the page measures its words itself: more than one line of them
+local function wraps(fs) return fs.wuberMeasure.height > fs.wuberPx * 2 end
+
+-- (the words wrap as in the game)
+local function inRealWords(fn) return function() dofile(T.dir .. "/v3_riderparts/realwords.lua")(T, fn) end end
+
+test("fr.k: HUNT-139 the dial's grey line wraps (never cut) and the dial grows for it", inRealWords(function()
 	local w = T.newWorld()
 	local r = T.rider(w)
 	local Mod = r.W.Mod("UI.Rider.Booking")
 	local dial = Mod.Dial(r.env.UIParent, 324, 88)
 	dial:SetPoint("TOPLEFT", r.env.UIParent, "TOPLEFT", 10, -10)
-	local info = { timeSaved = 180, fare = 9000, flightCost = 4050, flySecs = 600, wait = 120, rate = 1,
+	local info = { timeSaved = 180, fare = 9000, flySecs = 600, wait = 120, rate = 1,
 		line = "Summon is 3 min faster \194\183 worth about 12g 34s 56c of your time, which is a lot of money to you indeed" }
 	dial:Set(info)
-	ok(dial.line.wuberWrapped, "the long line wrapped")
+	ok(wraps(dial.line), "the long line wrapped")
 	ok(dial.line:IsTruncated() ~= true, "and is not cut")
-	ok((dial.extra or 0) > 0, "the dial grew for it: " .. tostring(dial.extra))
-	dial:Set({ timeSaved = 180, fare = 9000, flightCost = 4050, flySecs = 600, wait = 120, rate = 1, line = "Short line" })
-	ok(not dial.line.wuberWrapped, "a short line stays one line")
-	eq(dial.extra or 0, 0, "no extra height for it")
+	-- (3.0.0) no fare for the flight known, so the line says more than the verdict and stays on the short card; the dial grows for it
+	local grown = dial.extra
+	ok(grown > 0, "the dial grew: " .. tostring(grown))
+	local _, _, _, _, under = dial.line:GetPoint(1)
+	ok(dial.line:IsShown() and -under + dial.line.wuberMeasure.height <= dial:GetHeight() + 0.5, "all its lines stand inside the dial: " .. -under .. " + " .. dial.line.wuberMeasure.height .. " vs " .. dial:GetHeight())
+	local tall = dial:Fit(324)
+	dial:SetSize(324, 88)
+	dial:Set({ timeSaved = 180, fare = 9000, flySecs = 600, wait = 120, rate = 1, line = "Short line" })
+	ok(not wraps(dial.line), "a short line stays one line")
+	ok((dial.extra or 0) < grown, "less height for it")
+	ok(tall - dial:Fit(324) >= dial.line.wuberPx, "and the long one had made the dial taller by a line")
 	T.clean(w)
-end)
+end))
 
 test("fr.k: HUNT-143 the finding screen's second Leave group pill has a tooltip", function()
 	local w = T.newWorld()

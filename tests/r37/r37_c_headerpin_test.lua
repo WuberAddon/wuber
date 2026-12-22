@@ -23,6 +23,8 @@ local function booking(flight, opts)
 	W.drivers = W.drivers or {}
 	W.drivers["mia runner"] = { name = "Mia Runner", key = "mia runner", dest = "Undercity", price = 5000, state = "open",
 		team = 3, queue = 0, service = "Mia's Rides", heard = r.env.GetTime() }
+	-- (3.0.0) without "About this driver": with it the sheet stands so high that no pin is drawn at all (r37_e has that case)
+	W.Mod("UI.Rider.Confirm").foldedAbout = function() end
 	W.UI.Toggle(true)
 	w:advance(3)
 	W.UI.Show("confirm", "mia runner")

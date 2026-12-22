@@ -7,7 +7,8 @@
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
-local function plain(s) return (tostring(s):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+-- (3.0.0) a side's time and its price are two labels now: read together, "9 min · costing 23s"
+local function said(time, cost) return cost:IsShown() and time.wuberText .. " · " .. cost.wuberText or time.wuberText end
 
 -- the About card's shown lines, in order
 local function aboutShown(r)
@@ -29,9 +30,10 @@ end
 local function bothSides(s)
 	local d = s.dial
 	ok(H.visible(d), "the Fly or summon card shows")
-	ok(plain(d.flyText.wuberText):find("^%d+ min · costing "), "the fly side: " .. plain(d.flyText.wuberText))
-	ok(plain(d.summonText.wuberText):find("^%d+ %a+ · costing "), "the summon side: " .. plain(d.summonText.wuberText))
+	ok(said(d.flyText, d.flyCost):find("^%d+ min · costing "), "the fly side: " .. said(d.flyText, d.flyCost))
+	ok(said(d.summonText, d.sumCost):find("^%d+ %a+ · costing "), "the summon side: " .. said(d.summonText, d.sumCost))
 	ok(not H.truncation(d.summonText) and not H.truncation(d.flyText), "neither side is cut")
+	ok(not H.truncation(d.sumCost) and not H.truncation(d.flyCost), "nor its price")
 end
 
 test("dec x3: folded Confirm keeps About this driver's last line when the driver card's grey line wraps", function()
