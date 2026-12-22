@@ -16,9 +16,7 @@
 return {
 	sweep = {
 		deDE = {
-			["crew/folded | Wizard.lua:231(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Name oder Name-Realm')",
-			["raid/unfolded | Raid.lua:520(Tokens.lua) FontString | clipped"] = "clipped: cut by its view Draw.lua:1678(Forms.lua) Frame (right by 7) ('Klick: als Nächsten beschw�~')",
-			["wizard_noanswer_long/folded | Wizard.lua:231(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Name oder Name-Realm')",
+			["raid/unfolded | Raid.lua:531(Tokens.lua) FontString | clipped"] = "clipped: cut by its view Draw.lua:1678(Forms.lua) Frame (right by 7) ('Klick: als Nächsten beschw�~')",
 		},
 		frFR = {
 			["messages_line_greet/unfolded | Messages.lua:210(Tokens.lua) FontString | clipped"] = "clipped: cut by its view Draw.lua:1678(Forms.lua) Frame (top by 2) ('Touchez pour ajouter')",

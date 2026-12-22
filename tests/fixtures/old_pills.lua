@@ -11,10 +11,19 @@ return {
 -- (design 2, C; 2.9.0 polish, the clean bar) the chosen tab has a violet glyph and a violet bold word, the others are
 -- grey; no pill and no per-tab boxes. Only colours and the word's weight change, never an alpha or a texture shown
 -- or hidden (in the game a texture keeps the alpha it had when the tab changed while the window was shut), on
--- every change, theme switch and at open.
+-- every change, theme switch and at open. (3.0.0) On glass the chosen tab lies on a soft fill of its own (tabbar.pick) and its
+-- glyph and word are at full strength; the others are the quiet words of the glass.
 local function paintTab(b)
 	local active = b.tabName == ui.tab
 	local c = active and "accent" or ((b.hover or b.wuberPressed) and "white" or "offText")
+	if b.pick then
+		if active then b.pick:SetColor(T.Look("tabbar.pick")) end
+		if b.picked ~= active then
+			b.picked = active
+			b.pick:SetShown(active)
+		end
+		c = (active or c == "white") and "white" or "quiet"
+	end
 	b.glyph:SetVertexColor(T.RGB(c))
 	b.label:SetTextColor(T.RGB(c))
 	local weight = active and "bold" or "medium"
@@ -35,9 +44,12 @@ end]],
 local function tabButton(name)
 	local b = CreateFrame("Button", nil, ui.tabbar)
 	b:SetSize(WIN_W / 3, HEAD.bar)
-	b:SetPoint("BOTTOMLEFT", ui.tabbar, "BOTTOMLEFT", 0, 0)
+	b:SetPoint("BOTTOMLEFT", ui.tabbar, "BOTTOM", -WIN_W / 2, 0) -- (layoutTabs gives each one that shows its place)
 	b:RegisterForClicks("LeftButtonUp")
 	b.tabName = name
+	if ui.phone and ui.phone.glass then
+		b.pick = T.NineSlice(b, "rounded", 14, 0.25, "BACKGROUND", 0, -5, nil, true)
+	end
 	b.glyph = T.Icon(b, TAB_GLYPH[name] or "circle", HEAD.glyph, "offText", "ARTWORK")
 	b.glyph:SetPoint("TOP", b, "TOP", 0, -8)
 	b.label = T.Text(b, "caption", "offText", "CENTER", "medium")
@@ -59,8 +71,8 @@ local function tabButton(name)
 	return b
 end
 
--- each shown tab shares the folded width evenly, from the left: in the wide window the tabs
--- stay in the left pane
+-- each shown tab shares the folded width evenly. (3.0.0) They stand in the middle of the bar, over the home strip and under the
+-- island: in the wide window half a phone's width from either side
 local function layoutTabs()
 	local shown = {}
 	for _, tab in ipairs(ui.tabs) do
@@ -71,7 +83,7 @@ local function layoutTabs()
 	local w = WIN_W / math.max(1, #shown)
 	for i, tab in ipairs(shown) do
 		tab.button:ClearAllPoints()
-		tab.button:SetPoint("BOTTOMLEFT", ui.tabbar, "BOTTOMLEFT", (i - 1) * w, 0)
+		tab.button:SetPoint("BOTTOMLEFT", ui.tabbar, "BOTTOM", (i - 1) * w - WIN_W / 2, 0)
 		tab.button:SetWidth(w)
 	end
 	paintTabs()
@@ -112,6 +124,7 @@ end]] },
 	safeScript(win, "OnShow", function()
 		if not ui.winBuilt then buildWindow() end
 		-- (2.3.2 C1) the first-show text refresh used to be a HookScript, which this SetScript dropped
+		opening = true
 		pcall(onShowRefresh)
 		pcall(syncTabs)
 		pcall(paintTabs) -- the lit tab at open, whatever changed while shut
@@ -123,6 +136,7 @@ end]] },
 	safeScript(win, "OnShow", function()
 		if not ui.winBuilt then buildWindow() end
 		-- (2.3.2 C1) the first-show text refresh used to be a HookScript, which this SetScript dropped
+		opening = true
 		pcall(onShowRefresh)
 		pcall(syncTabs)
 		ui.dirty = true
@@ -183,8 +197,9 @@ function T.Segmented(parent, choices, value, onChange, width, height)
 		end)
 		if ch.tip then T.Tip(b, ch.label, ch.tip) end
 		b.fill:SetShown(false)
-		b.chosen = T.PillFill(b, "accent", height - 4, "BACKGROUND", 0)
-		b.chosen:SetShown(false)
+		b.chosen = T.PillFill(b, "accent", height - 4, "BACKGROUND", 0, nil, true)
+		b.chosen.outer = s.bg
+		b.chosen:SetHeight(b:GetHeight())
 		for _, ev in ipairs({ "OnEnter", "OnLeave", "OnMouseDown", "OnMouseUp" }) do
 			b:HookScript(ev, function() pcall(segPaint, s) end)
 		end
@@ -192,7 +207,9 @@ function T.Segmented(parent, choices, value, onChange, width, height)
 	end
 	s.onStyle = "chosen"
 	if type(opts) == "table" and opts.quiet then
-		s.bg:SetColor("panel")
+		local function paintQuiet(bg) bg:SetColor(T.GlassWindow() and T.Look("track.solid") or "panel") end
+		paintQuiet(s.bg)
+		T.OnTheme(s.bg, paintQuiet)
 		s.onStyle = "violet"
 	end
 	s.partH, s.sidePad, s.fitted, s.Fit = ph, sidePad, {}, segFit
@@ -337,4 +354,15 @@ end]] },
 	if was == name and scr.frame:IsShown() then scr.frame:Show() else pageMove(scr.frame, under, true) end]],
 		old = [[
 	A.SlideIn(scr.frame, 40, 0.24)]] },
+	{ commit = "after a fade", file = "Theme/Tokens.lua", hunk = "3.0.0: T.AfterFade",
+		why = "since 3.0.0 what was painted while its page faded in is painted once more after the fade, which mends both bugs by itself: the old code had nothing of the kind",
+		fixed = [[
+	function T.AfterFade(frame, key, fn)
+		local w = waits[key]
+]],
+		old = [[
+	function T.AfterFade(frame, key, fn)
+		if fn then return end
+		local w = waits[key]
+]] },
 }
