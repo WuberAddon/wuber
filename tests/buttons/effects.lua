@@ -97,7 +97,7 @@ G.rider3 = {
 	{ id = "[circle] <Button> @Stage.lua", action = "click", on = "stow_stage_address", expect = "changed" },
 	{ id = "[glow] <Button> @Stage.lua", action = "click", on = "stow_payoff", expect = "same", why = "the finished card: the play area behind it takes the click and no game runs" },
 	{ id = "Passenger list <Button> @Stage.lua", action = "click", on = "stow_payoff", expect = "changed" },
-	{ id = "[ring] <Button> @List.lua", action = "click", on = "stow_list", expect = "changed" },
+	{ id = "[ring] <Button> @List.lua", action = "click", on = "stow_list", expect = "same", why = "the first place of the album is the one the page opens on; another place is clicked in tests/v3_explore/stow_test.lua" },
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "Wide <Button> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "(no label) Phone.lua <Button> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
