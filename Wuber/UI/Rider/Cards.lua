@@ -18,7 +18,8 @@
 -- picture, the name with its signs, the place and what matters most about this driver, the fare, and a small Ride button. The row and
 -- the button do the same: they open the driver's page. Nothing is asked from the list.
 -- A special row lies on a card of the look's own (it.kind, STYLES below). A quiet one (it.quiet: a very low fare) is one small line.
--- row: .key .view (the driver) .title .sub .price .heart .ride .avatar .medal .glow .shield .tag, .says (the second line, in pieces).
+-- row: .key .view (the driver) .title .sub .more .price .heart .ride .avatar .medal .glow .shield .tag, .says (what stands under the
+-- name, in pieces), .fare .dest .house (what its click carries), .newAt (when that, or its place in the list, last changed).
 
 local _, W = ...
 local Mod = W.Module("UI.Rider.Cards", { "UI.Kit" })
@@ -94,7 +95,7 @@ local function heartButton(parent, size)
 	safeScript(h, "OnLeave", function(self) self.outline:SetVertexColor(T.RGB("muted")) end)
 	T.Press(h)
 	safeScript(h, "OnClick", function(self)
-		if not self.key then return end
+		if self.still and not self.still() or not self.key then return end -- (still: on a row, Mod.PressOf)
 		self:SetFav(toggleFav(self.key, self.name))
 		A.Pop(self, 0.3)
 	end)
@@ -464,14 +465,18 @@ end
 
 -- The special rows: kind (the look's card under the row), tag (the word after the name) and its colour, what the tooltip adds, and the
 -- picture of a driver who has not picked one. A driver's own style is d.mark (its name here); another one is another line, no more.
+local function founder(kind)
+	return { kind = kind, tag = W.L["Founder"], tone = "gold", tip = W.L[" A Wuber founder. Wuber was made by this driver's team."], picture = "crown" }
+end
 local STYLES = W.LWords(function() return {
 	vig = { kind = "vig", tag = W.L["VIG"], tone = "gold", tip = W.L["Very Important Geezer"], picture = "gold" },
-	founder = { tag = W.L["Founder"], tone = "gold", tip = W.L[" A Wuber founder. Wuber was made by this driver's team."], picture = "crown" },
+	founder = founder(nil),
+	founderHour = founder("gold"),
 	hour = { kind = "gold" },
 } end)
 local function styleOf(d, low)
 	if low then return nil end -- (a very cheap driver has a plain row: no card and no word)
-	if d.creator then return STYLES.founder end
+	if d.creator then return d.wuberHour == true and STYLES.founderHour or STYLES.founder end
 	local mark = S(d.mark) or (d.vig and "vig") or nil
 	if mark then return STYLES[mark] or STYLES.vig end
 	return d.wuberHour == true and STYLES.hour or nil
@@ -484,41 +489,49 @@ local function initialOf(name)
 	return #one == 1 and one:upper() or one
 end
 
--- What the second line says, the most important first: the row takes as many as fit, whole. tones: each one's colour.
+-- What stands under the name, the most important first. tones: each one's colour. Up to it.must every one is said, on another line when
+-- there is no room beside the others; of those after it the row takes what fits whole, the tooltip has them all. it.brief: a shorter
+-- way to say number it.briefAt, for a row that would need another line for it.
 local function saysInto(it, d, place)
 	local says, tones, n = it.says or {}, it.tones or {}, 0
-	local function say(words, tone)
+	it.must, it.brief, it.briefAt, it.noteAt = 0, nil, nil, nil
+	local function say(words, tone, must)
 		if not words or words == "" then return end
 		n = n + 1
 		says[n], tones[n] = words, tone or "quiet"
+		if must then it.must = n end
 	end
 	local dest = W.PlaceLabel(d.dest)
-	it.place = dest
-	if not (place and (d.dest == place or call(W.SamePlace, d.dest, place) == true)) then say(dest) end -- (everybody in the list goes there)
-	if it.level >= 1 then say(W.L["Danger"], it.level >= 2 and "danger2" or "danger1") end
+	it.place, it.dest = dest, d.dest
+	if not (place and (d.dest == place or call(W.SamePlace, d.dest, place) == true)) then say(dest, nil, true) end -- (everybody in the list goes there)
+	if it.level >= 1 then say(W.L["Danger"], it.level >= 2 and "danger2" or "danger1", true) end
 	local ahead = aheadOf(d)
-	it.must = n + 1 -- (from here to it.mustEnd: said also when the line gets a second one for it)
-	if d.state ~= "open" or ahead then say((Mod.chipFor(d)), "waiting") end
-	if d.seats == 0 then say(W.L["Group full"], "waiting") end
+	if d.state ~= "open" or ahead then
+		say((Mod.chipFor(d)), "waiting", true)
+		if d.state == "busy" and says[n] ~= W.L["Busy"] then it.brief, it.briefAt = W.L["Busy"], n end
+	end
+	if d.seats == 0 then say(W.L["Group full"], "waiting", true) end
 	local heard = Mod.heardText(d)
 	it.stale = heard ~= nil
-	say(heard, "off")
-	it.mustEnd = n
-	if d.wuberHour == true then say(W.L["WUBER HOUR"], "gold") end
-	if d.summoner then say(W.Lf("Summoned by %s", d.summoner)) end
+	say(heard, "off", true)
+	local GF = W.GroupFinder
+	local zone = type(GF) == "table" and call(GF.ListedZone, d.key) or nil
+	if zone then say(string.format(GF.DRAFT_WORDS.card, zone), nil, true) end -- (the answer to the rider's own search there)
+	if d.wuberHour == true then say(W.L["WUBER HOUR"], "gold", not it.quiet) end
+	if d.summoner then say(W.Lf("Summoned by %s", d.summoner), nil, not it.quiet) end
 	local bring = not d.summoner and Mod.helpersText(d) or nil
 	local alone = d.team and d.team >= 3
 	if not alone then say(bring) end
-	say(it.note)
+	if it.note then
+		say(it.note, nil, not it.quiet)
+		it.noteAt = n
+	end
 	local usual = d.state == "open" and not ahead and d.seats ~= 0 and Mod.usualSummon(d)
 	if usual then say(W.Lf("Usually %s", usual)) end
-	local GF = W.GroupFinder
-	local zone = type(GF) == "table" and call(GF.ListedZone, d.key) or nil
-	if zone then say(string.format(GF.DRAFT_WORDS.card, zone)) end
 	if alone then say(bring) end
 	for i = #says, n + 1, -1 do says[i], tones[i] = nil, nil end
 	it.says, it.tones = says, tones
-	it.saysKey = table.concat(says, "\n") .. "\n" .. table.concat(tones, " ")
+	it.saysKey = table.concat(says, "\n") .. "\n" .. table.concat(tones, " ") .. it.must
 end
 
 -- the tooltip, asked when it opens
@@ -527,9 +540,12 @@ local function tipOf(it)
 	local lines = W.Lf("%s summons you to %s for %s.", d.who or d.name, it.place, W.Money(d.price))
 	if d.summoner then lines = W.Lf("%s runs it; %s (a Warlock) summons you to %s for %s. You pay %s.", d.who or d.name, d.summoner, it.place, W.Money(d.price), d.summoner) end
 	if it.house then lines = lines .. " " .. W.L["On the house (guild)"] .. "." end
-	-- (what found no room on the row is here)
-	local first = it.says[1] == it.place and 2 or 1
-	if #it.says >= first then lines = lines .. " " .. table.concat(it.says, " \194\183 ", first) .. "." end
+	-- (what found no room on the row is here; the note has its own words below)
+	local more
+	for i, words in ipairs(it.says) do
+		if i ~= it.noteAt and words ~= it.place then more = more and more .. " \194\183 " .. words or words end
+	end
+	if more then lines = lines .. " " .. more .. "." end
 	if it.styleTip then lines = lines .. " " .. it.styleTip:gsub("^%s+", ""):gsub("%.$", "") .. "." end
 	local pioneer = pioneerLine(d.key)
 	if pioneer then lines = lines .. " " .. pioneer .. "." end
@@ -555,7 +571,7 @@ function Mod.RowInto(it, d, place)
 	local style = styleOf(d, it.quiet)
 	it.kind = style and style.kind or nil
 	it.tag, it.tagTone, it.styleTip = style and style.tag or nil, style and style.tone or nil, style and style.tip or nil
-	it.badge, it.goldBadge = d.badge, style ~= nil and style.kind ~= nil and style.tag ~= nil
+	it.badge, it.goldBadge = d.badge, style ~= nil and style.kind ~= nil and style.tag ~= nil and not d.creator
 	it.picture = not d.badge and style and style.picture or nil
 	it.founder, it.fav = d.creator and true or false, Mod.isFav(d.key)
 	local rank = N(d.rank)
@@ -714,17 +730,31 @@ local function dismissForYou(it)
 	UI.Refresh(true)
 end
 
+-- What the row said against what is true now: nil when it still holds, else why the player has to read the page first: "price", "place",
+-- or "moved" (the row had only just come there, or had only just said it)
+local function outdated(shown, d)
+	if not d then return nil end -- (gone: his page says so, and asks nobody)
+	if d.dest ~= shown.place and call(W.SamePlace, d.dest, shown.place) ~= true then return "place" end
+	local house = call(W.GuildRideWith, d) == true
+	if house ~= (shown.house == true) or not house and d.price ~= shown.price then return "price" end
+	return shown.fresh and "moved" or nil
+end
+
 Mod.Acts = {
-	-- a driver's row, or its Ride button: his page. The rider's own click, so the button there counts from the first one.
-	open = function(key)
+	-- a driver's row, or its Ride button: his page. shown: { key, price, place, house, fresh } as the row had them. The rider's own click,
+	-- so the button there counts from the first one, unless it now says something that he has not read.
+	open = function(shown)
+		local key = type(shown) == "table" and shown.key
 		if not key then return false, "gone" end
 		local d = UI.Driver(key)
 		if d and d.state == "paused" then
 			UI.Toast(W.Lf("%s has paused for now", d.short or W.L["This driver"]), "info")
 			return false, "paused"
 		end
-		UI.Picked("request")
+		local why = outdated(shown, d)
+		if not why then UI.Picked("request") end
 		UI.Show("confirm", key)
+		Mod.ReadFirst(why)
 		return true
 	end,
 	fav = function(d) return toggleFav(d.key, d.name) ~= nil end,
@@ -771,9 +801,69 @@ Mod.Acts = {
 
 -- [draw]
 -- disc: the picture; h, low: how tall a row is with two lines and a quiet one with one; sign: the pictures after the name; side: how
--- far a special row's card and the light under the mouse reach past the words, so that every row's words stand in one line
-local ROW = { disc = 28, lowDisc = 18, gap = 9, h = 34, low = 22, air = 1, sign = 15, between = 4, side = 8, right = 6, ride = 52, rideH = 22, heart = 13, dot = 8 }
+-- far a special row's card and the light under the mouse reach past the words, so that every row's words stand in one line; air: over,
+-- between and under the lines, the same everywhere
+local ROW = { disc = 28, lowDisc = 18, gap = 9, h = 34, low = 22, air = 3, sign = 15, between = 4, side = 8, right = 6, ride = 52, rideH = 22, heart = 13, dot = 8 }
 local SEP = " · "
+
+-- A click counts only for what the button stood for when the mouse went down on it: down for OnMouseDown, still for OnClick. what() says
+-- what it stands for now. (A click without a press, from a key, counts.)
+function Mod.PressOf(what)
+	local held, at = false, nil
+	return function() held, at = true, what() end, function()
+		local same = not held or at == what()
+		held, at = false, nil
+		return same
+	end
+end
+
+-- What the row says, or where it stands, is newer than anybody can have read: Mod.Watch(frame) notes when a frame was moved (the row's own,
+-- its list's), PaintRow when the words of its click changed.
+local UNREAD = 0.5
+function Mod.Watch(frame)
+	hooksecurefunc(frame, "SetPoint", function(self) self.newAt = now() end)
+end
+local function isFresh(row)
+	local at = row
+	for _ = 1, 4 do -- (the row, the list's inside, the list, what holds the list)
+		if not at then break end
+		if at.newAt and now() - at.newAt < UNREAD then return true end
+		at = at:GetParent()
+	end
+	return false
+end
+
+-- Request on the page that has just opened says something the row did not (why): for half a second nobody can have read it, so a pane lies
+-- over the button (UI.Cover: also over an invisible one stuck in a fight), takes the click and says so. why nil: no pane.
+local CHANGED = W.LWords(function() return { price = W.L["Their price has just changed."], place = W.L["They have just moved to another place."] } end)
+local pane
+function Mod.ReadFirst(why)
+	if pane then pane:Hide() end
+	if not why then return end
+	UI.RefreshNow() -- (the page as it is now, so that its button is there)
+	local button = UI.SlotButtons().request
+	if not button then return end -- (it asks nobody)
+	if not pane then
+		pane = CreateFrame("Button", nil, button:GetParent())
+		pane:RegisterForClicks("AnyUp")
+		pane:SetScript("OnClick", function(self) UI.Toast(CHANGED[self.why] or W.L["One moment - click again"], "info") end)
+		pane.leaving = true -- (UI.Secure: it goes by itself)
+	end
+	pane:SetParent(button:GetParent())
+	pane:SetFrameStrata(button:GetFrameStrata())
+	pane:SetFrameLevel(math.min(10000, button:GetFrameLevel() + 20))
+	pane:SetAllPoints(button)
+	pane.why = why
+	UI.Cover(pane, true)
+	pane:Show()
+	if CHANGED[why] then UI.Toast(CHANGED[why], "info") end
+	-- (from the first frame that shows the page, however long the game stood still)
+	local turn = {}
+	pane.turn = turn
+	W.After(0, function()
+		W.After(UNREAD, function() if pane.turn == turn then pane:Hide() end end)
+	end)
+end
 
 -- The right-click menu of a row (Advanced): Favourite, Hide this driver.
 local menu
@@ -833,7 +923,10 @@ local function overRow(f, row)
 		row:Over(false)
 		T.PressUp(row)
 	end)
-	f:SetScript("OnMouseDown", function() T.PressDown(row) end)
+	f:SetScript("OnMouseDown", function()
+		row.Down()
+		T.PressDown(row)
+	end)
 	f:SetScript("OnMouseUp", function(_, button)
 		T.PressUp(row)
 		if (button == "LeftButton" or button == "RightButton") and row:IsMouseOver() then row:Click(button) end
@@ -863,16 +956,36 @@ local function paintCard(row)
 end
 
 local function width(fs, text) return text and text ~= "" and math.ceil(T.FitWidth(fs, text)) or 0 end
--- as many of the words of the second line as fit, in their order, whole; first: at least the first one and those of a wait (it wraps then)
-local function pick(row, room, first)
-	local plain, drawn, sep = "", "", T.Code("quiet") .. SEP .. "|r"
-	for i, words in ipairs(row.says) do
-		local try = plain == "" and words or plain .. SEP .. words
-		local must = i >= row.must and i <= row.mustEnd
-		local ends = first and i < row.must and row.mustEnd >= row.must and SEP .. table.concat(row.says, SEP, row.must, row.mustEnd) or "" -- (their room is kept)
-		if width(row.sub, try .. ends) <= room or (first and (plain == "" or must)) then
-			drawn = drawn .. (plain == "" and "" or sep) .. T.Code(row.tones[i]) .. words .. "|r"
-			plain = try
+-- words wrapped into this width -> how tall they are. One line is as tall as its letters: what a font adds over and under them (much, in
+-- some languages) would make those rows taller.
+local function tall(fs, wide)
+	local h = T.FitPart(fs, wide)
+	return (N(fs:GetNumLines()) or 1) <= 1 and T.TextHeight(fs, 1) or h
+end
+-- The words under the name. They end where the fare begins (room). What must be said and finds no place there goes on a line of its own
+-- under the fare, as wide as the row has room (whole). signs: the signs stand in the second line. -> the words of the two lines as drawn,
+-- and as plain text
+local function wordAt(row, i, brief) return brief and i == row.briefAt and row.brief or row.says[i] end
+-- all that must be said fits on one line of this width: whole, else with the short form -> fits, short
+local function onOne(row, room)
+	for try = 1, row.brief and 2 or 1 do
+		local plain = ""
+		for i = 1, row.must do plain = plain .. (i > 1 and SEP or "") .. wordAt(row, i, try == 2) end
+		if width(row.sub, plain) <= room then return true, try == 2 end
+	end
+	return false, false
+end
+local function wordsOf(row, room, whole, signs)
+	local one, brief = onOne(row, room)
+	local at, drawn, plain, sep = 1, { "", "" }, { "", "" }, T.Code("quiet") .. SEP .. "|r"
+	for i = 1, #row.says do
+		local words, must = wordAt(row, i, brief), i <= row.must
+		local try = plain[at] == "" and words or plain[at] .. SEP .. words
+		local fits = width(row.sub, try) <= (at == 1 and room or whole)
+		if must and not fits and not one and at == 1 and (plain[1] ~= "" or signs) then at, try, fits = 2, words, true end
+		if fits or must then
+			drawn[at] = drawn[at] .. (plain[at] == "" and "" or sep) .. T.Code(row.tones[i]) .. words .. "|r"
+			plain[at] = try
 		end
 	end
 	return drawn, plain
@@ -880,10 +993,10 @@ end
 
 -- where everything on the row stands at this width -> how tall it is
 local function layRow(row, wide)
-	local low, disc = row.low, row.low and ROW.lowDisc or ROW.disc
-	local left, ride = disc + ROW.gap, row.ride:IsShown() and math.max(ROW.ride, math.ceil(N(row.ride:GetWidth()) or 0)) or 0
-	if low then left = ROW.disc + ROW.gap end -- (its words stand under the others')
-	-- the fare ends the name's line. A very long one is one size smaller.
+	local low, air = row.low, ROW.air
+	local left = ROW.disc + ROW.gap -- (a quiet row's words stand under the others')
+	local ride = row.ride:IsShown() and math.max(ROW.ride, math.ceil(N(row.ride:GetWidth()) or 0)) + ROW.right or 0
+	-- the fare: a place of its own before Ride, where no words go. A very long one is one size smaller.
 	T.SetFont(row.price, (low or row.house) and "sub" or "body", low and "medium" or "bold")
 	local price = width(row.price, row.priceText)
 	if price > 72 then
@@ -891,7 +1004,7 @@ local function layRow(row, wide)
 		price = width(row.price, row.priceText)
 	end
 	row.price:SetWidth(price)
-	local whole = math.max(80, wide - left - (ride > 0 and ride + ROW.right or 0)) -- what the words have, up to Ride
+	local whole = math.max(80, wide - left - ride) -- what the words have, up to Ride
 	local room = math.max(40, whole - price - ROW.right)
 	-- the signs after the name, and the heart's room behind them
 	local signs = 0
@@ -913,50 +1026,59 @@ local function layRow(row, wide)
 	end
 	local down, under = word + after > room, word > room
 	local nameRoom = under and whole or down and room or math.max(40, room - after)
-	local titleH = T.FitPart(row.title, math.min(nameRoom, name + 1))
+	local titleH = tall(row.title, math.min(nameRoom, name + 1))
 	-- (they also go down where the name then needs fewer lines: the row stays short)
-	if after > ROW.between + ROW.heart and not down and not low and name > nameRoom then
-		local shorter = T.FitPart(row.title, math.min(room, name + 1))
+	if signs > 0 and not down and not low and name > nameRoom then
+		local shorter = tall(row.title, math.min(room, name + 1))
 		if shorter < titleH then
 			down, nameRoom, titleH = true, room, shorter
 		else
-			titleH = T.FitPart(row.title, math.min(nameRoom, name + 1))
+			titleH = tall(row.title, math.min(nameRoom, name + 1))
 		end
 	end
-	name = math.min(name, nameRoom, math.ceil(N(row.title:GetStringWidth()) or name)) -- (as drawn: the signs stand close to it)
-	-- the second line; a quiet row has it beside the name while it fits there
-	local x = 0
-	if down then x = after + ROW.between end
-	local beside = low and not down and width(row.sub, row.says[1]) <= room - name - after - ROW.gap
-	local subRoom = beside and room - name - after - ROW.gap or whole - x - (under and price + ROW.right or 0)
-	local words, plain = pick(row, subRoom, not beside)
-	row.sub:SetText(words)
-	row.subText = plain
-	if beside then subRoom = width(row.sub, plain) + 1 end
-	local subH = plain ~= "" and T.FitPart(row.sub, subRoom) or 0
-	-- (the signs and the fare are taller than the second line's words)
-	local spare = down and math.ceil(math.max(0, math.max(ROW.sign, under and T.TextHeight(row.price, 1) or 0) - T.TextHeight(row.sub, 1)) / 2) or 0
-	local tall = beside and math.max(titleH, subH) or titleH + subH + 2 * spare
-	local h = math.max(low and ROW.low or ROW.h, math.ceil(tall) + 2 * (tall + 2 * ROW.air <= (low and ROW.low or ROW.h) and ROW.air or row.kind and 4 or 2))
-	local top = math.floor((h - tall) / 2)
-	T.PlaceOnce(row.title, "TOPLEFT", row.face, "TOPLEFT", left, -top)
-	local first = -(top + math.min(titleH, T.TextHeight(row.title, 1)) / 2) -- the middle of the name's first line, and of the words' under it
-	local second = -(top + titleH + spare + T.TextHeight(row.sub, 1) / 2)
-	local at, mid = left + (down and -ROW.between or name), down and second or first
+	name = math.min(name, nameRoom)
+	if titleH > T.TextHeight(row.title, 1) then name = math.min(name, math.ceil(N(row.title:GetStringWidth()) or name)) end -- (wrapped: the signs stand close to it)
+	-- the words under the name; a quiet row has them beside it while all that must be said fits there
+	local x = down and after + ROW.between or 0
+	local rest = room - name - after - ROW.gap
+	local beside = low and not down and titleH <= T.TextHeight(row.title, 1) and onOne(row, rest)
+	if beside then x = name + after + ROW.gap end
+	local drawn, plain = wordsOf(row, room - x, beside and room - x or whole, down)
+	if plain[2] ~= "" and not row.more then row.more = T.Text(row.face, "caption", "quiet", "LEFT", "regular") end
+	row.sub:SetText(drawn[1])
+	if row.more then
+		row.more:SetText(drawn[2])
+		row.more:SetShown(plain[2] ~= "")
+	end
+	row.subText = plain[1] .. (plain[1] ~= "" and plain[2] ~= "" and SEP or "") .. plain[2]
+	local subH = plain[1] ~= "" and tall(row.sub, beside and width(row.sub, plain[1]) + 1 or room - x) or 0
+	local moreH = plain[2] ~= "" and tall(row.more, whole) or 0
+	-- (signs or a fare in the second line are taller than its words)
+	local secondH = beside and 0 or subH
+	if down then secondH = math.max(secondH, signs > 0 and ROW.sign or ROW.heart, under and T.TextHeight(row.price, 1) or 0) end
+	local block = titleH + (secondH > 0 and air + secondH or 0) -- the name and the words under it: the picture, the fare and Ride stand at their middle
+	local h = math.max(low and ROW.low or ROW.h, math.ceil(block) + 2 * air)
+	local top = math.floor((h - block) / 2)
+	if moreH > 0 then h = math.ceil(top + block + air + moreH + air) end
+	local mid = -(top + block / 2)
+	T.PlaceOnce(row.title, "LEFT", row.face, "TOPLEFT", left, -(top + titleH / 2))
+	local line1 = -(top + math.min(titleH, T.TextHeight(row.title, 1)) / 2) -- the middle of the name's first line, and of the second line
+	local line2 = -(top + titleH + air + secondH / 2)
+	local at, signsAt = left + (down and -ROW.between or name), down and line2 or line1
 	for _, sign in ipairs(row.signs) do
 		if sign:IsShown() then
-			T.PlaceOnce(sign, "LEFT", row.face, "TOPLEFT", at + ROW.between, mid)
+			T.PlaceOnce(sign, "LEFT", row.face, "TOPLEFT", at + ROW.between, signsAt)
 			at = at + ROW.between + sign.wide
 		end
 	end
 	-- (the heart's own button is larger than its picture, for the mouse)
-	T.PlaceOnce(row.heart, "CENTER", row.face, "TOPLEFT", at + ROW.between + ROW.heart / 2, mid)
-	if beside then T.PlaceOnce(row.sub, "LEFT", row.face, "TOPLEFT", at + ROW.between + ROW.heart + ROW.gap, mid)
-	else T.PlaceOnce(row.sub, "TOPLEFT", row.face, "TOPLEFT", left + x, -(top + titleH + spare)) end
-	T.PlaceOnce(row.avatar, "CENTER", row.face, "LEFT", ROW.disc / 2, 0)
-	T.PlaceOnce(row.ride, "RIGHT", row.face, "RIGHT", 0, 0)
-	row.priceAt = under and second or first
-	T.PlaceOnce(row.price, "RIGHT", row.face, "TOPRIGHT", -(ride > 0 and ride + ROW.right or 0), row.priceAt)
+	T.PlaceOnce(row.heart, "CENTER", row.face, "TOPLEFT", at + ROW.between + ROW.heart / 2, signsAt)
+	T.PlaceOnce(row.sub, "LEFT", row.face, "TOPLEFT", left + x, beside and line1 or line2)
+	if moreH > 0 then T.PlaceOnce(row.more, "LEFT", row.face, "TOPLEFT", left, -(top + block + air + moreH / 2)) end
+	T.PlaceOnce(row.avatar, "CENTER", row.face, "TOPLEFT", ROW.disc / 2, mid)
+	T.PlaceOnce(row.ride, "RIGHT", row.face, "TOPRIGHT", 0, mid)
+	row.priceAt = under and line2 or mid
+	T.PlaceOnce(row.price, "RIGHT", row.face, "TOPRIGHT", -ride, row.priceAt)
 	return h
 end
 local function fitRow(row, wide)
@@ -969,7 +1091,7 @@ local function fitRow(row, wide)
 end
 
 -- all that a row shows or its click carries (T.Changed)
-Mod.ROW_FIELDS = { "key", "name", "letter", "badge", "goldBadge", "picture", "dot", "kind", "quiet", "off", "price", "fare", "house", "top",
+Mod.ROW_FIELDS = { "key", "dest", "name", "letter", "badge", "goldBadge", "picture", "dot", "kind", "quiet", "off", "price", "fare", "house", "top",
 	"rung", "founder", "glow", "level", "tag", "tagTone", "fav", "saysKey", "line", "menu" }
 function Mod.BuildRow(host)
 	local row = CreateFrame("Button", nil, host)
@@ -1005,11 +1127,21 @@ function Mod.BuildRow(host)
 	row.heart:SetFrameLevel(face:GetFrameLevel() + 2)
 	row.signs = {}
 
+	-- A click is for the driver the mouse went down on, and carries what the row said about them.
+	local still
+	row.Down, still = Mod.PressOf(function() return row.key end)
 	local function go(_, button)
-		if not row.key then return end
-		if button ~= "RightButton" then UI.Act(Mod, "open", row.key) elseif row.menu then showMenu(row) end
+		if not still() or not row.key then return end
+		if button == "RightButton" then
+			if row.menu then showMenu(row) end
+			return
+		end
+		UI.Act(Mod, "open", { key = row.key, price = row.fare, place = row.dest, house = row.house, fresh = isFresh(row) })
 	end
+	Mod.Watch(row)
 	row:SetScript("OnClick", go)
+	row.heart.still = still
+	for _, part in ipairs({ row, row.ride, row.heart }) do part:HookScript("OnMouseDown", row.Down) end
 	row.ride:SetScript("OnClick", function() go(row, "LeftButton") end)
 	-- (its button grows with its word, in another language or font: the fare moves along at once, the words when the row is next laid)
 	row.ride:HookScript("OnSizeChanged", function(_, w)
@@ -1132,6 +1264,8 @@ local function paintSigns(row, it)
 end
 
 function Mod.PaintRow(row, it)
+	if row.key ~= it.key or row.fare ~= it.fare or row.dest ~= it.dest or row.house ~= it.house then row.newAt = now() end
+	row.fare, row.dest = it.fare, it.dest
 	row.key, row.short, row.level, row.dangerSecs = it.key, it.short, it.level, it.dangerSecs
 	row.view, row.tip = it.view, it.tip
 	row.low, row.off, row.disabled, row.house = it.quiet, it.off, it.off, it.house
@@ -1139,7 +1273,7 @@ function Mod.PaintRow(row, it)
 	row.kind = it.kind and (T.IsKind(it.kind) and it.kind or "vig") or nil
 	row.titleText, row.priceText = it.name, it.price
 	row.says, row.tones, row.must = row.says or {}, row.tones or {}, it.must
-	row.mustEnd = it.mustEnd
+	row.brief, row.briefAt = it.brief, it.briefAt
 	for i = 1, math.max(#row.says, #it.says) do row.says[i], row.tones[i] = it.says[i], it.tones[i] end
 	row.title:SetText(it.name)
 	row.title:SetTextColor(T.RGB((it.quiet or it.off) and "quiet" or (it.top or row.kind and it.tag) and "gold" or "white"))
@@ -1173,13 +1307,16 @@ function Mod.buildForYou(parent)
 	r.title:SetPoint("LEFT", r, "LEFT", 34, 0)
 	r:SetScript("OnEnter", function() f.wuberSurface:SetKind("picked") end)
 	r:SetScript("OnLeave", function() f.wuberSurface:SetKind("raised") end)
-	r:SetScript("OnClick", function(self) UI.Act(Mod, "suggested", self.item and self.item.place) end)
+	local down, still = Mod.PressOf(function() return r.item and forYouKey(r.item) end)
+	r:SetScript("OnClick", function(self) if still() then UI.Act(Mod, "suggested", self.item and self.item.place) end end)
+	r:HookScript("OnMouseDown", down)
 	T.Press(r)
 	T.Tip(r, function(self) return self.item and f.wuberShown.title end, function() return f.data.tip end)
 	local x = T.RoundButton(r, "close", FOR.cross, "card")
 	x:SetFrameLevel(r:GetFrameLevel() + 2)
 	x:SetPoint("RIGHT", r, "RIGHT", -8, 0)
-	x:SetScript("OnClick", function() if r.item then UI.Act(Mod, "dismiss", r.item) end end)
+	x:SetScript("OnClick", function() if still() and r.item then UI.Act(Mod, "dismiss", r.item) end end)
+	x:HookScript("OnMouseDown", down)
 	T.Tip(x, W.L["Hide for today"], W.L["Hides this suggestion until tomorrow's server reset."])
 	r.close, f.chips = x, { r }
 	function f.Fit(self, wide)

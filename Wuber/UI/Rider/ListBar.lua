@@ -2,7 +2,7 @@
 -- Purpose: the rider's driver list, as blocks of the page "home" (UI.Block): "search" (the box and the place chips), "sort" (the Sort
 --   and Open now chips), "rows" (every driver), "foot" (the hidden drivers, the recent places, the line about listings). ("foryou" is
 --   UI.Rider.Cards'.) Also the one place that decides whether a driver's note may be shown (NoteOf).
--- API: UI.Rider.ListBar.Data (the whole list as data: items, open, online, hidden), Order, SetOrder, NextOrder, BarOn, FreeOnly,
+-- API: UI.Rider.ListBar.Data (the whole list as data: items, open, online, hidden), Held, Asked, Order, SetOrder, NextOrder, BarOn, FreeOnly,
 --   SetFreeOnly, NoteOf, Apply, Chips, Foot, Acts; for UI.Rider.Home until its page is made of blocks: Build, LayoutBar, LayoutFoot,
 --   BuildSeenBlock, LayoutSeenBlock, UI.FillPlaceChips, UI.LayoutCards
 -- Internals: sorted, itemsInto, buildChips, buildSort, buildRows, buildFoot; module state freeOnly (session only, never saved)
@@ -116,14 +116,36 @@ function Mod.Apply(list)
 end
 
 -- the rows' items, in the list's order. The thin line stands between two plain rows only.
-local function itemsInto(items, list, place)
+local function thinLines(items)
 	local was
-	for i, d in ipairs(list) do
-		local it = CardsMod.RowInto(UI.ItemAt(items, i, d.key), d, place)
+	for _, it in ipairs(items) do
 		it.line = was ~= nil and not was.kind and not it.kind
 		was = it
 	end
-	return UI.CutAfter(items, #list)
+	return items
+end
+local function itemsInto(items, list, place)
+	for i, d in ipairs(list) do CardsMod.RowInto(UI.ItemAt(items, i, d.key), d, place) end
+	return thinLines(UI.CutAfter(items, #list))
+end
+
+-- While the mouse is on the list nobody changes places under it: items (in the order they should have) in the order of ids, those who
+-- stand there now; who is new comes after them. -> the items to show, late (true: that is not the order they should have)
+function Mod.Held(items, ids)
+	local place, kept, late = {}, {}, false
+	for i, id in ipairs(ids) do place[id] = i end
+	for i, it in ipairs(items) do
+		kept[i] = it
+		place[it.id] = place[it.id] or #ids + i
+	end
+	table.sort(kept, function(a, b) return place[a.id] < place[b.id] end)
+	for i, it in ipairs(kept) do late = late or it ~= items[i] end
+	return late and thinLines(kept) or items, late
+end
+-- what the rider asked the list for: with another search, order or switch it is a new list
+function Mod.Asked()
+	local f = ui.filter
+	return table.concat({ f and f.place or "", f and f.text or "", Mod.Order(), Mod.FreeOnly() and "open" or "" }, "\n")
 end
 
 -- Mod.Data(arg, out) -> out: the list now. arg: { place =, text = } as Home hands it (UI.BlockArg), nil for every driver.
@@ -273,6 +295,7 @@ local CHIP = { h = 26, row = 32, gap = 8, pad = 14, tight = 10, tightGap = 5 }
 local SEP = 8
 
 -- A chip: a button that holds a T.Tag. on: the chosen one.
+-- A click counts only for what the chip said when the mouse went down on it (the places move along as drivers come and go).
 local function chip(parent, h, onClick, tipTitle, tipBody)
 	local c = CreateFrame("Button", nil, parent)
 	c:SetSize(60, h)
@@ -281,7 +304,9 @@ local function chip(parent, h, onClick, tipTitle, tipBody)
 	c.tag:EnableMouse(false)
 	c:RegisterForClicks("LeftButtonUp")
 	T.Press(c, { fill = c.tag.fill })
-	safeScript(c, "OnClick", onClick)
+	local down, still = CardsMod.PressOf(function() return c.place or c.more or c.label end)
+	safeScript(c, "OnClick", function(self) if still() then onClick(self) end end)
+	c:HookScript("OnMouseDown", down)
 	if tipTitle then T.Tip(c, tipTitle, tipBody) end
 	return c
 end
@@ -304,7 +329,8 @@ local function setChip(c, label, on, pad)
 end
 
 -- The place chips, on one line. When they don't all fit they stand closer; when they still don't, the last one says how many more there
--- are, and a click on it shows all of them on as many lines as they take. f.oneLine: a page that has room for one line only.
+-- are, and a click on it shows all of them on as many lines as they take, and then a last one that closes them again. So does a place
+-- that is picked, and leaving the page. f.oneLine: a page that has room for one line only.
 local function buildChips(f)
 	f.list = f.list or {}
 	local function tipText(self)
@@ -314,12 +340,8 @@ local function buildChips(f)
 	end
 	local function make()
 		return chip(f, CHIP.row, function(self)
-			if self.more then
-				f.open = true
-				f:Again()
-			else
-				UI.Act(Mod, "place", self.place)
-			end
+			f.open = self.more and not f.open
+			if self.more then f:Again() else UI.Act(Mod, "place", self.place) end
 		end, function(self)
 			if self.more then return self.label end
 			return self.place and W.PlaceLabel(self.place) or W.L["All drivers"]
@@ -328,6 +350,7 @@ local function buildChips(f)
 	f.moreChip = make()
 	f.moreChip.more = true
 	f.moreChip:Hide()
+	f:HookScript("OnHide", function(self) self.open = false end)
 	function f.Again() UI.Refresh(true) end
 	function f.Fit(self, wide)
 		local items, list, open = self.items or {}, self.list, self.open and not self.oneLine
@@ -364,11 +387,12 @@ local function buildChips(f)
 				x, shown = x + w + gap, i
 			end
 		end
-		local rest = #items - shown
-		self.moreChip:SetShown(rest > 0 and not self.oneLine)
-		if rest > 0 and not self.oneLine then
-			setChip(self.moreChip, W.Lf("+%d more", rest), false, pad)
-			T.PlaceOnce(self.moreChip, "TOPLEFT", self, "TOPLEFT", x, 0)
+		local last = not all and not self.oneLine
+		self.moreChip:SetShown(last)
+		if last then
+			local w = setChip(self.moreChip, open and W.L["Close"] or W.Lf("+%d more", #items - shown), false, pad)
+			if open and x > 0 and x + w > wide then x, y = 0, y + CHIP.row end
+			T.PlaceOnce(self.moreChip, "TOPLEFT", self, "TOPLEFT", x, -y)
 		end
 		self.laidHigh = y + CHIP.row
 		self:SetSize(wide, self.laidHigh)
@@ -435,10 +459,42 @@ local function paintSort(bar, d)
 	setChip(bar.free, WORDS.free, d.free)
 end
 
+-- the mouse is on the part of the list that can be seen
+local function mouseOn(l)
+	if not l:IsVisible() then return false end
+	local at = l
+	while at and at ~= UIParent do
+		local clips = at == l or at:GetObjectType() == "ScrollFrame" or type(at.DoesClipChildren) == "function" and call(at.DoesClipChildren, at) == true
+		if clips and not at:IsMouseOver() then return false end
+		at = at:GetParent()
+	end
+	return true
+end
+-- the order the list should have comes as soon as the mouse has left it
+local function whenLeft(l)
+	if l.waiting then return end
+	l.waiting = true
+	W.After(0.25, function()
+		l.waiting = nil
+		if not l.late or not l:IsVisible() then return end
+		if mouseOn(l) then return whenLeft(l) end
+		UI.Refresh(true)
+	end)
+end
+
 -- The rows: a list that stands in the page and scrolls with it. l:Fill(items)
 local function buildRows(parent)
 	local l = T.List(parent, { scroll = false, gap = "gap.small", fields = CardsMod.ROW_FIELDS, build = CardsMod.BuildRow, paint = CardsMod.PaintRow })
+	CardsMod.Watch(l)
+	l:HookScript("OnHide", function(self) self.asked = nil end) -- (a page that opens has the right order)
 	function l.Fill(self, items)
+		local asked = Mod.Asked()
+		local hold = self.asked == asked and mouseOn(self)
+		self.asked, self.late = asked, false
+		if hold then
+			items, self.late = Mod.Held(items, self.ids)
+			if self.late then whenLeft(self) end
+		end
 		self:Set(items)
 		for _, it in ipairs(items) do
 			local row = self:Row(it.id)
@@ -614,6 +670,7 @@ local function rowsOf(s)
 	f = CreateFrame("Frame", nil, s.content)
 	f:SetSize(INNER, 1)
 	f:SetFrameLevel((N(s.content:GetFrameLevel()) or 0) + 3)
+	CardsMod.Watch(f)
 	f.rowsList, f.hints = buildRows(f), group
 	f.rowsList:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
 	if group then
@@ -660,7 +717,7 @@ function UI.LayoutCards(s, list)
 	f.rowsList:Fill(f.data)
 	f.rows = f.rows or {}
 	for i = 1, math.max(#f.rows, #f.data) do
-		local row = f.data[i] and f.rowsList:Row(f.data[i].id) or nil
+		local row = f.rowsList.order[i] -- (as they stand)
 		if row then row.group = f end
 		f.rows[i] = row
 	end

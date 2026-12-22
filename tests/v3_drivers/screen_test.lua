@@ -148,12 +148,28 @@ end)
 
 test("v3 drivers rows: a very cheap driver is last and lower, readable, and opens like any other", function()
 	local w, r, W, hear, show = rider()
-	W.DriverList.Quiet = function(d) return d.key == "bob stone" end
-	hear("Mia Runner", "Undercity", 12500)
+	local DL = W.DriverList
+	if not DL.Quiet then -- (the engine's rule, until it is on this branch: quiet drivers come behind everybody else)
+		local sorted = DL.Sorted
+		DL.Quiet = function(d) return d.price < 10000 end
+		DL.Sorted = function(...)
+			local out, quiet = {}, {}
+			for _, d in ipairs(sorted(...)) do table.insert(DL.Quiet(d) and quiet or out, d) end
+			for _, d in ipairs(quiet) do out[#out + 1] = d end
+			return out
+		end
+	end
+	hear("Mia Runner", "Undercity", 12500, { state = "busy", queue = 2 })
 	hear("Bob Stone", "Ratchet", 5000)
+	hear("Nia Walker", "Ratchet", 14000)
+	hear("Eva Stone", "Undercity", 5500, { state = "busy", queue = 1, danger = 2 })
 	local rows = show()
-	local a, b = rows["mia runner"], rows["bob stone"]
+	local a, b, c, e = rows["mia runner"], rows["bob stone"], rows["nia walker"], rows["eva stone"]
+	ok(c:GetTop() > a:GetTop() and a:GetTop() > b:GetTop() and a:GetTop() > e:GetTop(), "both under everybody else, also under one who is busy")
 	ok(b:GetHeight() < a:GetHeight())
+	ok(b.subText:find("Ratchet", 1, true), b.subText)
+	eq(e.subText:sub(1, 28), "Undercity · Danger · Busy", "a danger and a wait are said here too: " .. e.subText)
+	ok(e.shield:IsShown())
 	eq(words(b.price), "50s")
 	eq(b:GetAlpha(), 1, "quiet by its colours, never see-through")
 	r:clickOn(b.ride)
@@ -178,6 +194,26 @@ test("v3 drivers rows: a special row lies on its card, and an unknown style on t
 	it.kind = "nothing the look knows"
 	Cards.PaintRow(rows["nia walker"], it)
 	eq(rows["nia walker"].cardKind, "vig")
+	done(w)
+end)
+
+test("v3 drivers rows: the driver's note and the Group Finder stand on the row, whole, under the fare", function()
+	local w, _, W, hear, show = rider()
+	W.GroupFinder.ListedZone = function(key) return key == "bob stone" and "Ashenvale" or nil end
+	hear("Mia Runner", "Thunder Bluff", 12500, { team = 1, note = "Whisper me when you are here" })
+	hear("Bob Stone", "Ratchet", 13000)
+	hear("Nia Walker", "Ratchet", 14000)
+	local rows = show()
+	local a, b, c = rows["mia runner"], rows["bob stone"], rows["nia walker"]
+	local drawn = words(a.sub) .. " " .. (a.more and a.more:IsShown() and words(a.more) or "")
+	ok(drawn:find("Bring 2 helpers", 1, true) and drawn:find("Whisper me when you are here", 1, true), drawn)
+	ok(a.more:IsShown() and a.more:GetTop() < a.price:GetBottom(), "on a line of its own, under the fare")
+	ok(words(b.sub):find("In the Group Finder, Ashenvale", 1, true) or words(b.more):find("In the Group Finder, Ashenvale", 1, true), b.subText)
+	ok(not (c.more and c.more:IsShown()), "the others have no such line")
+	W.drivers["mia runner"].note = nil
+	rows = show()
+	ok(not rows["mia runner"].more:IsShown(), "gone with the note")
+	eq(rows["mia runner"]:GetHeight(), c:GetHeight())
 	done(w)
 end)
 
@@ -218,12 +254,30 @@ test("v3 drivers blocks: search, sort, rows and foot stand by themselves in any 
 	local chips
 	for _, f in ipairs({ c.body:GetChildren() }) do if f.chips and f.search then chips = f.chips end end
 	ok(chips.moreChip:IsShown(), "eight places are too many for one line")
-	local high = chips:GetHeight()
-	r:clickOn(chips.moreChip)
-	c:Blocks("home", { "search", "foryou", "sort", "rows", "foot" })
-	c:Layout()
-	ok(chips:GetHeight() > high and not chips.moreChip:IsShown(), "all of them now")
+	local high, more = chips:GetHeight(), chips.moreChip.label
+	local function press(b)
+		r:clickOn(b)
+		c:Blocks("home", { "search", "foryou", "sort", "rows", "foot" })
+		c:Layout()
+	end
+	press(chips.moreChip)
+	ok(chips:GetHeight() > high, "all of them now")
 	for i = 1, #chips.items do ok(chips.list[i]:IsShown()) end
+	ok(chips.moreChip:IsShown(), "and one that closes them")
+	eq(chips.moreChip.label, "Close")
+	local last = chips.list[#chips.items]
+	ok(chips.moreChip:GetTop() < last:GetTop() - 1 or chips.moreChip:GetLeft() >= last:GetRight() + 4, "after the last place")
+	press(chips.moreChip)
+	eq(chips:GetHeight(), high, "one line again")
+	eq(chips.moreChip.label, more)
+	press(chips.moreChip)
+	press(chips.list[4])
+	eq(chips:GetHeight(), high, "a place that is picked closes them too")
+	press(chips.moreChip)
+	host:Hide()
+	host:Show()
+	press(chips.list[1])
+	eq(chips:GetHeight(), high, "and so does leaving the page")
 	W.UI.BlockArg("home", nil)
 	host:Hide()
 	done(w)
