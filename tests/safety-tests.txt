@@ -266,6 +266,7 @@ v3_slots/old_mutants270_eats_handover_test 1
 v3_slots/old_mutants270_eats_shop_test 1
 v3_slots/old_pay_status_under_tips_test 5
 v3_slots/old_r30_f_queuesafety_test 1
+v3_slots/skip_gift_test 16
 v3_toasts/old_b10_minimap_mini_relay_guards_test 3
 v3_toasts/old_b15_rider_ui_guards_test 4
 v3_toasts/old_b17_ui_drive_guards_test 6

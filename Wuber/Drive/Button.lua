@@ -4,7 +4,7 @@
 -- API: DR.AutoScale, DR.Scale, DR.SetScale, DR.ResetPosition, DR.ApplyBinding, DR.SetKey, B.Place,
 --   B.Dock, B.Floating, B.Docked, B.Solo, B.MiniRows, B.SetShown, B.SetLocked, B.Locked, B.CanMove, B.StartDrag, B.StopDrag,
 --   B.KeepClosed, B.PlacedBox, B.Refresh, B.Clicked,
---   DR.BuildButton, DR.SkipTarget, DR.Skip
+--   DR.BuildButton, DR.SkipTarget, DR.CanSkip, DR.Skip
 -- Internals: (none). the ticker's watch: a wanted floating button that is hidden, faded,
 --   off the screen or under the window is re-placed; one that cannot clear the window goes above it,
 --   alone (round 31: B.Solo, its console would cover the phone), at the screen's least covering corner.
@@ -1530,7 +1530,19 @@ end
 -- For a name picked up by mistake. Click: off the list (nothing is said to them).
 -- Shift-click: blocked as well. Not a secure button: it works in combat too.
 
--- The customer the next click is about, and what it would do to them.
+-- (3.0.0) With nobody left to summon: the ride that is under way, the one summoned last. "Gift ride" is promised at any point
+-- of a ride, and went away with the summon.
+local UNDER_WAY = { summoning = true, waiting = true, arrived = true }
+local function underWay()
+	local best
+	for _, c in ipairs(sorted()) do
+		if UNDER_WAY[c.state] and not (best and (N(c.castAt) or 0) <= (N(best.castAt) or 0)) then best = c end
+	end
+	return best
+end
+
+-- The customer the next click is about, and what it would do to them. The third answer is true for a ride under way that the
+-- next click is not about: Gift ride takes it, Skip only where nothing is lost (DR.CanSkip).
 function DR.SkipTarget()
 	local b = DR.button
 	local plan = (b and b.plan) or DR.Plan()
@@ -1545,12 +1557,26 @@ function DR.SkipTarget()
 		local s = c.state
 		if s == "queued" or s == "invited" or s == "joined" or (s == "lead" and (c.wantsPrice or c.busy)) then return c, s end
 	end
+	local c = underWay()
+	if c then return c, c.state, true end
 	return nil
+end
+
+-- Whether Skip would take the target off the list now. A ride under way is never dropped while its portal is up or its fare is
+-- owed, nor by the second click of a double one that skipped the rider before.
+local skippedAt
+function DR.CanSkip()
+	local c, _, under = DR.SkipTarget()
+	if not c then return false end
+	if not under then return true end
+	if skippedAt and now() - skippedAt < 2 then return false end
+	return c.state ~= "summoning" and (c.crewRide == true or (N(call("Due", c)) or 1) <= 0)
 end
 
 function DR.Skip(block)
 	local c, kind = DR.SkipTarget()
-	if not c then return nil end
+	if not c or not DR.CanSkip() then return nil end
+	skippedAt = now()
 	if kind == "refuse" or kind == "moved" or kind == "mailpay" or (type(DR.refusals) == "table" and DR.refusals[c.key] == c)
 		or (type(DR.moved) == "table" and DR.moved[c.key] == c) then
 		c.told = true -- a blocked player (or one dropped for a place we left; or a rider who left owing, Drive.Mail): just not answered

@@ -85,7 +85,7 @@ return {
 	{ name = "the mouse on another Share button does not bring the invisible one along", file = "share", tests = { "share: with two on the screen" }, says = "the second one",
 		edits = { swap(SHARE, '		W.Mod("UI.Secure").hookPillEnter(pill)', "") } },
 
-	-- button_size_test, button_layers_test: the big button (Drive/Button.lua)
+	-- button_size_test, button_layers_test, skip_gift_test: the big button (Drive/Button.lua)
 	{ name = "the big button keeps its own copy of the console's height", file = "button_size", tests = { "button size: the button asks the console" }, says = "one rider fewer",
 		edits = { swap(BUTTON, "	return D.MiniSize(rows)\n", "	return 240, rows and 90 + 48 * rows or 300, 4\n") } },
 	{ name = "a click in the window does not put the big button in front again", file = "button_layers",
@@ -108,4 +108,11 @@ return {
 		says = "in the next frame", edits = { swap(BUTTON, '	if key == "scale" then slotMoved() end\n', "") } },
 	{ name = "on the top layer the big button is as high as the tips", file = "button_layers", tests = { "button layers: with the map open the button's own tip" }, says = "the tip is above",
 		edits = { swap(BUTTON, "local TOP_LEVEL = 0 ", "local TOP_LEVEL = 1 ") } },
+	{ name = "with nobody left to summon Gift ride is about nobody", file = "skip_gift",
+		tests = { "skip and gift: a rider with Wuber, waiting", "skip and gift: a rider who only whispered, summoning", "skip and gift: a rider who only whispered, arrived" },
+		says = "Skip and Gift are about them", edits = { swap(BUTTON, "	if c then return c, c.state, true end\n", "") } },
+	{ name = "Skip drops the ride under way too", file = "skip_gift", tests = { "skip and gift: who waits comes first" }, says = "the second click of the double one",
+		edits = { swap(BUTTON, "	if not c or not DR.CanSkip() then return nil end\n", "	if not c then return nil end\n") } },
+	{ name = "a fare that is owed can be skipped a while later", file = "skip_gift", tests = { "skip and gift: who waits comes first" }, says = "Dan owes the fare",
+		edits = { swap(BUTTON, "	return c.state ~= \"summoning\" and (c.crewRide == true or (N(call(\"Due\", c)) or 1) <= 0)\n", "	return c.state ~= \"summoning\"\n") } },
 }
