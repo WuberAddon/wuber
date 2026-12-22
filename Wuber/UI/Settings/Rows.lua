@@ -1,10 +1,11 @@
 -- Module: UI.Settings.Rows
--- Purpose: Settings building blocks and option logic: rows, toggles, buttons, "Check my game",
---   Riding's rows. (design 2) A page is groups of rows (T.RowGroup): row() adds a row to the group of the row before it,
+-- Purpose: Settings building blocks and option logic: rows, toggles, buttons, "Check my game"; and the
+--   pages made of them: Riding, Map, Sound and effects, the check and the footer of This window. (design 2) A page is groups of rows (T.RowGroup): row() adds a row to the group of the row before it,
 --   section() starts a new group under a quiet heading that does not say the page's name again.
 -- API: UI.settings
 -- Internals: LISTWORDS, buildOverHead, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, index, tipsOn, setTips, buildRiding8, buildRidingAdv,
 --   fieldRow, sliderRow, segHeight, attachSwitchButton, ridersWaitingRow and bgAlertsRow (the two alert rows Driving shows too),
+--   buildRidingPage, buildMapPage, buildSoundPage, buildCheckPage, buildAboutPage (UI.Settings.Panel calls them), timeFormat,
 --   eatsRow, stowRows, syncRiding, buttonRow, call, db, hiddenCount, inCombat, isWarlock, row, runCheck,
 --   safeScript, section, headingText, groupAt, grow, set, st, toggleRow, friendlyPlatesOn, turnOnPlates, newerVersion, aboutText,
 --   syncUpdates (round 11); (decisions N) resetDone ("3 settings reset." with Undo for 10 s), SENDING and sendingRow (the
@@ -14,7 +15,7 @@
 --   set from outside: markYouDecide (UI.Settings.Pages; noteUnder calls it), syncStarterNote and sync8 (UI.Settings.Panel), and the old
 --   names of what moved to UI.Settings.Pages (Driving) and UI.Settings.ThemePicker (This window)
 -- Uses: UI.Kit
--- Later: UI.Tips (IsOn, SetOn: the Tips switch), UI.Settings.Panel (linesFor)
+-- Later: UI.Tips (IsOn, SetOn: the Tips switch), UI.Settings.Panel (linesFor), FX.Emblem (W.Emblem: the Pioneer emblem rows)
 -- Events: listens Listen NEWER_VERSION; fires SETTINGS
 -- Standalone: no
 -- Test: tests/ui/settings/rows_test.lua
@@ -1145,3 +1146,174 @@ Mod.ridersWaitingRow, Mod.bgAlertsRow = ridersWaitingRow, bgAlertsRow
 Mod.LISTWORDS = LISTWORDS -- (driver list C) the draft words, for tests
 Mod.friendlyPlatesOn = friendlyPlatesOn
 Mod.turnOnPlates = turnOnPlates
+
+---------------------------------------------------------------------------
+-- The pages of Settings made here: Riding, Map, Sound and effects, the check and the footer of This window. UI.Settings.Panel
+-- calls each with its makePage(page, advanced), in the order the pages stand.
+---------------------------------------------------------------------------
+
+-- (My time is worth) gold an hour, from copper
+function Mod.timeFormat(copper)
+	return W.Lf("%dg / hour", math.floor(copper / 10000 + 0.5))
+end
+local timeFormat = Mod.timeFormat
+
+function Mod.buildRidingPage(makePage)
+	-- Riding: always shown
+	local riding = makePage("riding", false)
+	st.riding = riding
+	st.secY = { riding = { riding, 0 } }
+	local y = section(riding, 6, W.L["Riding"])
+	y = buildRiding8(riding, y)
+	y = Mod.buildOverHead(riding, y) -- (2.8.2) BALLER shades, (2.9.0) GLOW UP: the over-head rows (UI.Settings.Rows)
+	local hiddenBtn, hiddenRowFrame
+	y, hiddenBtn, hiddenRowFrame = buttonRow(riding, y, "hidden", W.L["Hidden drivers"], W.L["Drivers you chose to hide."],
+		W.L["In Advanced mode, right-click a driver's card to hide them. This shows every hidden driver again."], W.L["Show all"], function()
+			local n = 0
+			if type(W.ShowAllDrivers) == "function" then
+				n = N(call(W.ShowAllDrivers)) or 0
+			else
+				n = hiddenCount()
+				set("hidden", {})
+			end
+			UI.Toast(n > 0 and W.Plural(n, "%d driver is back", "%d drivers are back") or W.L["No hidden drivers"], "info")
+			UI.UpdateSettings()
+		end)
+	st.hiddenRow = hiddenBtn
+	st.hiddenRowFrame = hiddenRowFrame
+	st.ridingGroup = hiddenRowFrame and hiddenRowFrame.group
+	riding.baseH = y + 6
+
+	-- Riding: Advanced (no heading)
+	local ridingAdv = makePage("riding", true) st.ridingAdv = ridingAdv
+	y = Mod.buildRidingAdv(ridingAdv, 6)
+	y = toggleRow(ridingAdv, y, "autoAccept", W.L["Auto-accept my driver's invite"], W.L["Only the driver you booked, or the Mage bringing your Wuber Eats order; nobody else."],
+		W.L["When the driver you booked, or the Mage bringing your Wuber Eats order, invites you, Wuber joins their group for you. Invites from anyone else are left alone."],
+		function() return db().autoAccept ~= false end, function(on) set("autoAccept", on) end)
+	y = toggleRow(ridingAdv, y, "autoLeave", W.L["Leave the driver's group after I pay"], W.L["A few seconds after your payment has gone through."],
+		W.L["Leaves the driver's group by itself a few seconds after you've paid (never in combat)."],
+		function() return db().autoLeave ~= false end, function(on) set("autoLeave", on) end)
+	local r st.worthY = Mod.thankRows(ridingAdv, y) -- (OpenSettings("worth"): the "worth it" line's link)
+	r, y = row(ridingAdv, st.worthY, W.L["My time is worth"], W.L["for time saved"], W.TIMEGOLD_ON and W.L["What an hour of your time is worth, in gold. Wuber uses it to tell you if a fare is worth it, before you book. It's your number: set it how you like."]
+		or W.L["Wuber shows how much flying each summon saves. This turns that time into gold, so you can see if a fare is worth it."], "slider") st.worthRow = r
+	local worth = T.Slider(r, INNER - 28, {
+		min = 10000, max = 1000000, step = 10000, value = N(db().timeValue) or 100000, format = timeFormat, labelW = 100,  onChange = function(v) set("timeValueSet", true) set("timeValue", v) end,
+	})
+	worth.holder:SetPoint("TOPLEFT", r.below, "TOPLEFT", 0, 0)
+	T.Tip(worth, W.L["My time is worth"], W.L["Drag to set how much an hour of your time is worth, from 1g to 100g."])
+	st.controls.timeValue = worth
+	y = Mod.sendingRow(ridingAdv, y) -- (decisions N) what Wuber sends, and how much
+	ridingAdv.baseH = y + 6
+end
+
+function Mod.buildMapPage(makePage)
+	-- Map: always shown
+	local map = makePage("map", false)
+	st.secY.map = { map, 0 }
+	local y = section(map, 6, W.L["Map"])
+	y = toggleRow(map, y, "mapPins", W.L["Drivers on the world map"],
+		UI.HasOpenMap() and W.L["Best with OpenMap: installed"] or W.L["Best with OpenMap: not installed"],
+		W.L["Pins show drivers, prices and your route on the world map; click one to book. Best with OpenMap; works without it."],
+		function() return db().mapPins ~= false end, function(on) set("mapPins", on) end)
+	st.mapRow = st.rows[#st.rows]
+	y = toggleRow(map, y, "minimap", W.L["Minimap button"], W.L["The Wuber button by the minimap."],
+		W.L["Shows the Wuber button by the minimap. /wuber always opens the window too."],
+		function() return not db().minimapHidden end, function(on) set("minimapHidden", not on) end)
+	map.baseH = y + 6
+
+	-- Map: Advanced (Pioneer only)
+	local emblem = W.Emblem
+	local emblemActive = type(emblem) == "table" and emblem.Active()
+	if emblemActive and emblem.Mine() then
+		local mapAdv = makePage("map", true)
+		y = 6
+		y = toggleRow(mapAdv, y, "myEmblem", W.L["Show my Pioneer emblem"], W.L["Over your head, for you and others."],
+			W.L["You are one of Wuber's Pioneers, so others with Wuber see a spinning emblem over your head. Turn this off to hide it, for you and for them."],
+			function() return db().myEmblem ~= false end, function(on) set("myEmblem", on) W.Safe("emblem", emblem.Sweep) end)
+		mapAdv.baseH = y + 6
+	end
+end
+
+function Mod.buildSoundPage(makePage)
+	-- Sound and effects (no Advanced rows)
+	local sound = makePage("sound", false)
+	st.secY.sound = { sound, 0 }
+	local y = section(sound, 6, W.L["Sound"])
+	y = toggleRow(sound, y, "sound", W.L["Sounds"], W.L["Pings, chimes and the summon alert."], W.L["Plays a sound when a driver accepts, when the summon is up, and on milestones."], function() return db().sound ~= false end, function(on) set("sound", on) end)
+	local masterTip = W.L["Wuber's sounds then follow the game's Master volume."]
+	y = toggleRow(sound, y, "soundMaster", W.L["Play Wuber sounds on the Master channel"], W.L["Heard with the game's Sound Effects off."], masterTip, function() return db().soundMaster == true end, function(on) set("soundMaster", on) end)
+	local dsTip = W.L["All: fare chimes, rising run notes and request alerts. Fares only: coin chime and rising notes on fares. Off: silent."]
+	local dsr; dsr, y = row(sound, y, W.L["Driver sounds"], W.L["Coin chime and rising notes on every fare."], dsTip, 84)
+	local dsTip1, dsTip2, dsTip3 = W.L["Fare chimes, rising notes and request alerts."], W.L["Coin chime and rising notes on fares only."], W.L["No driver sounds or flashes. Toasts still show."]
+	local ds = Mod.segmented(dsr, { { value = "all", label = W.L["All"], tip = dsTip1 }, { value = "fares", label = W.L["Fares only"], tip = dsTip2 }, { value = "off", label = W.L["Off"], tip = dsTip3 } }, (db().driverSounds == "fares" or db().driverSounds == "off") and db().driverSounds or "all", function(v) set("driverSounds", v) end, INNER - 28, 30)
+	ds:SetPoint("BOTTOMLEFT", dsr, "BOTTOMLEFT", 16, 12); st.controls.driverSounds = ds
+	local leadTip = W.L["Plays again when that player asks again. Needs Driver sounds on All."]
+	y = toggleRow(sound, y, "leadSound", W.L["Zensunim ping"], W.L["A sound when a new chat request arrives."], leadTip, function() return db().leadSound ~= false end, function(on) set("leadSound", on) end)
+	y = section(sound, y + 4, W.L["Effects"])
+	local er; er, y = row(sound, y, W.L["Effects"], W.L["Portals, sparkles and celebrations."], W.L["Full: every effect. Light: no full-screen effects, still badges. Off: no effects at all. Only the minimap button still pulses, while your summon is up or the big button has a click for you."], 84)
+	local fx = Mod.segmented(er, { { value = "full", label = W.L["Full"], tip = W.L["Every effect, full screen portals included."] }, { value = "light", label = W.L["Light"], tip = W.L["Effects in the window only, still badges."] }, { value = "off", label = W.L["Off"], tip = W.L["No effects. Calm and quick."] } }, T.FxLevel(), function(v) set("fx", v) end, INNER - 28, 30)
+	fx:SetPoint("BOTTOMLEFT", er, "BOTTOMLEFT", 16, 12); st.controls.fx = fx
+	-- (design 2) pages and sheets fade in place instead of sliding (Theme.Anim's T.ReduceMotion reads it)
+	y = toggleRow(sound, y, "reduceMotion", W.L["Reduce motion"], "", W.L["Nothing slides, grows, pulses or turns. Pages and sheets fade in place instead."], function() return db().reduceMotion == true end, function(on) set("reduceMotion", on and true or false) end)
+	local emblemsOn = type(W.Emblem) == "table" and type(W.Emblem.Active) == "function" and W.Emblem.Active() == true
+	y = toggleRow(sound, y, "plates", W.L["Badges over heads"],
+		emblemsOn and W.L["Crowns, badges and Pioneer emblems over nameplates."] or W.L["Crowns and badges over nameplates."],
+		emblemsOn and W.L["Shows badges, crowns and Pioneer emblems (violet riders, teal drivers) over heads. Needs friendly nameplates on. Not in dungeons or raids."]
+		or W.L["Shows driver badges (and the founders' crown) above players' heads. Needs friendly nameplates on."],
+		function() return db().plates ~= false and db().emblems ~= false end,
+		function(on) on = on and true or false; set("plates", on); set("emblems", on); if type(W.Emblem) == "table" and type(W.Emblem.Sweep) == "function" then W.Safe("emblem", W.Emblem.Sweep) end end)
+	-- (2.9.0) Christmas hat: Santa hat over Wuber players' heads on 24 & 25 Dec (on by default)
+	y = toggleRow(sound, y, "xmasHat", W.L["Christmas hat"], W.L["On 24 and 25 Dec."],
+		W.L["On: a Santa hat appears over every Wuber player's head on Christmas Eve and Christmas Day. Off: your usual badges and emblems show instead."],
+		function() return db().xmasHat ~= false end,
+		function(on) set("xmasHat", on and true or false) end)
+	st.sound = sound
+	st.soundBaseY = y
+	-- a full-width button: the game's friendly nameplates (needed for the badges over heads)
+	local plates = T.Pill(sound, W.L["Turn on friendly nameplates"], "dark", INNER, 38)
+	plates:SetPoint("TOPLEFT", sound, "TOPLEFT", PAD, -(y + 8))
+	plates.fill:SetColor("raised")
+	plates:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
+	safeScript(plates, "OnClick", turnOnPlates)
+	T.Tip(plates, W.L["Turn on friendly nameplates"], W.L["Turns on the game's nameplates for friendly players, so badges and crowns can show over their heads. Out of combat only."])
+	Mod.index(plates, W.L["Turn on friendly nameplates"], "", W.L["Turns on the game's nameplates for friendly players, so badges and crowns can show over their heads."])
+	st.controls.nameplates = plates
+	st.platesBtn = plates
+	local showPlatesBtn = not Mod.friendlyPlatesOn()
+	plates:SetShown(showPlatesBtn)
+	sound.baseH = y + (showPlatesBtn and (8 + 38 + 8) or 0) + 6
+end
+
+-- Check my game and its results card in a frame of their own, so the check is the last row of the page in both modes, directly
+-- above the footer
+function Mod.buildCheckPage(makePage)
+	local winChk = makePage("window", false)
+	st.winChk = winChk
+	local y = 6
+	st.checkRowY = y
+	y = buttonRow(winChk, y, "check", W.L["Check my game"], W.L["See what your game supports."],
+		W.L["Tests the game features Wuber uses (drawing, the map, the network, summons) and lists the results."], W.L["Check"], runCheck)
+	y = y + 6 -- the results card sits clear of the last group
+	st.checkY = y
+	local res = T.Card(winChk, INNER, 60, { colour = "panel", radius = 12, shadow = false, border = "line" })
+	res:SetPoint("TOPLEFT", winChk, "TOPLEFT", PAD, -y)
+	res.head = T.Text(res, "caption", "white", "LEFT", "bold")
+	res.head:SetPoint("TOPLEFT", res, "TOPLEFT", 14, -14)
+	res.head:SetWidth(INNER - 28)
+	Try(res.head, "SetWordWrap", true)
+	res:Hide()
+	st.results = res
+	st.winBase = y
+	winChk.baseH = y + 6
+end
+
+function Mod.buildAboutPage(makePage)
+	-- This window: footer (About + Pioneers credits)
+	local winFoot = makePage("window", false)
+	st.winFoot = winFoot
+	st.about = T.Text(winFoot, "caption", "muted", "CENTER", "regular")
+	st.about:SetWidth(INNER)
+	Try(st.about, "SetWordWrap", true)
+	st.about:SetText(Mod.aboutText())
+	winFoot.baseH = 60
+end

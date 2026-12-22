@@ -12,12 +12,12 @@ local function lineCount(path)
 	return n
 end
 
--- (the cut for 3.0: the pages frame, its moves, the Options page and the credits came here from Pages.lua; the rows go
--- to the files of their sections)
+-- (the cut for 3.0: the pages frame, its moves, the Options page and the credits came here from Pages.lua; the rows went
+-- to the files of their sections: a new row belongs there)
 test("settings panel: Panel.lua keeps to its size limit", function()
 	local n = lineCount("Wuber/UI/Settings/Panel.lua")
 	ok(n ~= nil, "Panel.lua is found from the repository root")
-	ok(n and n < 2050, "Panel.lua has " .. tostring(n) .. " lines, its limit is 2,050")
+	ok(n and n < 1700, "Panel.lua has " .. tostring(n) .. " lines, its limit is 1,700")
 end)
 
 test("settings panel: the pages frame and the section moves are on UI.Settings.Panel, UI.Settings.Pages keeps their names", function()

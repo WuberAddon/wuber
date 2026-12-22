@@ -7,7 +7,7 @@
 --   buildMiniRide, paintPicker, startTest, stopTest, onTestUpdate; Mod.sizeRow, Mod.syncSizes, Mod.scaleNow, Mod.winHeightRow,
 --   Mod.syncWinHeight, Mod.fxRow, Mod.realmTypeRow, Mod.syncRealmType, Mod.SetRealmTypePickerOpen,
 --   Mod.languageRow, Mod.streamRow, Mod.streamMarkRow, Mod.buildWindow8, Mod.themeRow (these five also under their old names on
---   UI.Settings.Rows), Mod.syncWidePages
+--   UI.Settings.Rows), Mod.syncWidePages, Mod.buildWindowPage (UI.Settings.Panel calls it)
 -- Uses: UI.Settings.Rows, UI.Kit
 -- Later: Theme.Skins.Registry (via W.Theme.Skins), FX.Living.Motion & FX.Living.Particles (via W.FX.Living), UI.Fold (Reset, Apply)
 -- Events: listens On PLAYER_REGEN_DISABLED, Listen THEME, SETTINGS (scale, miniScale); fires SETTINGS, THEME
@@ -1325,6 +1325,8 @@ local st = RowsMod.st
 local call = RowsMod.call
 local row = RowsMod.row
 local toggleRow = RowsMod.toggleRow
+local section = RowsMod.section
+local inCombat = RowsMod.inCombat
 local resetDone = RowsMod.resetDone
 
 local REALM_TYPE_LABELS = { PvE = "PvE", PvP = "PvP", RP = "RP", RPPvP = "RP-PvP", HC = "Hardcore" }
@@ -1687,4 +1689,86 @@ Mod.buildWindow8, Mod.themeRow = buildWindow8, themeRow
 -- the old names (these stood in UI.Settings.Rows, which loads before this file)
 RowsMod.languageRow, RowsMod.streamRow, RowsMod.streamMarkRow = languageRow, streamRow, streamMarkRow
 RowsMod.buildWindow8, RowsMod.themeRow = buildWindow8, themeRow
+
+-- the two pages of This window (UI.Settings.Panel calls it with its makePage(page, advanced)); its check and footer are in UI.Settings.Rows
+local scaleNow = Mod.scaleNow
+function Mod.buildWindowPage(makePage)
+	-- This window: always shown
+	local winSec = makePage("window", false)
+	st.winSec = winSec
+	st.rest = winSec
+	st.secY.window = { winSec, 0 }
+	local y = section(winSec, 6, W.L["This window"])
+	y = toggleRow(winSec, y, "advanced", W.L["Advanced mode"], W.L["Every setting, and Wuber's extra tools."],
+		W.L["Advanced mode shows every setting, the wide window, crews, statistics and the other extra tools. Turning it off hides them again and changes nothing you have set."],
+		function() return type(W.Advanced) == "function" and W.Advanced() == true end,
+		function(on)
+			if type(W.SetAdvanced) == "function" then W.SetAdvanced(on) end
+			UI.UpdateSettings()
+		end)
+	local wr if Mod.sizeRow then y = Mod.sizeRow(winSec, y) end -- (2.9.0) Size: Small / Medium / Large / Fit my screen
+	wr, y = row(winSec, y, W.L["Window size"], W.L["let go to apply"],
+		W.L["Makes the Wuber window bigger or smaller."], "slider")
+	y = y + RowsMod.grow(wr, 4)
+	local resetW = RowsMod.pillW(W.L["Reset"], 64, 26) -- (k4) as wide as its words need, 64 at least
+	local sizeSlider = T.Slider(wr, INNER - 28 - resetW - 10, {
+		min = 0.6, max = 1.6, step = 0.05, value = scaleNow(),
+		format = function(v) return math.floor(v * 100 + 0.5) .. "%" end,
+		onChange = function(v) set("scale", v) end, live = false,
+	})
+	sizeSlider.holder:SetPoint("LEFT", wr.below, "LEFT", 0, 0)
+	T.Tip(sizeSlider, W.L["Window size"], W.L["Drag to make the window bigger or smaller."])
+	st.controls.scale = sizeSlider
+	local resetBtn = T.Pill(wr, W.L["Reset"], "dark", resetW, 26)
+	resetBtn:SetPoint("RIGHT", wr.below, "RIGHT", 0, 0)
+	resetBtn.fill:SetColor("raised")
+	resetBtn:HookScript("OnLeave", function(self) self.fill:SetColor("raised") end)
+	safeScript(resetBtn, "OnClick", function()
+		local d = db()
+		local pos0, scale0 = d.pos, d.scale -- (decisions N) kept only in the Undo
+		d.pos, d.scale = nil, nil
+		W.Fire("SETTINGS", "pos")
+		W.Fire("SETTINGS", "scale")
+		local function putBack()
+			d.pos, d.scale = pos0, scale0
+			W.Fire("SETTINGS", "pos")
+			W.Fire("SETTINGS", "scale")
+			st.controls.scale:Set(scaleNow())
+			local function place()
+				if UI.ApplyScale then UI.ApplyScale() end
+				if UI.PlaceWindow then UI.PlaceWindow() end
+			end
+			if inCombat() and W.AfterCombat then W.AfterCombat(place) else place() end
+		end
+		local function moveBack()
+			local wwin = UI.state and UI.state.win
+			if wwin then
+				if UI.ApplyScale then UI.ApplyScale() end
+				-- the default place keeps clear of the chat box, like a first open
+				if not (UI.PlaceWindow and UI.PlaceWindow()) then
+					wwin:ClearAllPoints()
+					wwin:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+				end
+			end
+			RowsMod.resetDone((pos0 ~= nil and 1 or 0) + (scale0 ~= nil and 1 or 0), putBack, W.L["Window back in its usual place"])
+		end
+		st.controls.scale:Set(scaleNow())
+		if inCombat() then
+			-- (HUNT-59) the window cannot move in a fight: move it after, and only then say it is back
+			UI.Toast(W.L["Window moves after combat"], "info")
+			if W.AfterCombat then W.AfterCombat(moveBack) end
+		else
+			moveBack()
+		end
+	end)
+	T.Tip(resetBtn, W.L["Reset"], W.L["Puts the window back at its usual place and size: the middle of the screen, or beside the chat box when the middle would cover it."])
+	st.controls.resetPos = resetBtn
+	y = Mod.winHeightRow(winSec, y) y = Mod.streamRow(winSec, y) y = Mod.streamMarkRow(winSec, y) y = Mod.themeRow(winSec, y) y = Mod.languageRow(winSec, y) y = Mod.fxRow(winSec, y) y = Mod.realmTypeRow(winSec, y) winSec.baseH = y + 6 -- (2.5.0) the language row: none on an English client
+
+	-- This window: Advanced (Wide pages)
+	local winAdv = makePage("window", true)
+	y = 6
+	y = buildWindow8(winAdv, y)
+	winAdv.baseH = y + 6
+end
 end -- (the rows of This window)

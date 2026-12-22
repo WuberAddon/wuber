@@ -5,10 +5,11 @@
 --   UI.Settings.ThemePicker, the parts rows are made of in UI.Settings.Rows.)
 -- API: (none)
 -- Internals: dopts, btn, optToggle, keyRow, buildDriving, buildDriving2, buildDriving3, Mod.youDecideRow, Mod.resetEarningsRow (these
---   also under their old names on UI.Settings.Rows), buildNoteRows, Mod.syncDriving, Mod.badgeMotion, Mod.timeFormat;
+--   also under their old names on UI.Settings.Rows), buildNoteRows, Mod.buildDrivingPage (UI.Settings.Panel calls it), Mod.syncDriving,
+--   Mod.badgeMotion;
 --   sets UI.Settings.Rows.markYouDecide (the mark noteUnder puts on a row);
 --   the old names of what stood here: Mod.scaleNow, Mod.realmTypeRow, Mod.syncRealmType, Mod.SetRealmTypePickerOpen,
---   Mod.winHeightRow, Mod.syncWinHeight, Mod.sizeRow, Mod.syncSizes, Mod.fxRow (UI.Settings.ThemePicker's); UI.Settings.Panel puts
+--   Mod.winHeightRow, Mod.syncWinHeight, Mod.sizeRow, Mod.syncSizes, Mod.fxRow (UI.Settings.ThemePicker's), Mod.timeFormat (UI.Settings.Rows'); UI.Settings.Panel puts
 --   the old names of its page movement, options page, credits and sections here
 -- Uses: UI.Settings.Rows, UI.Settings.ThemePicker
 -- Later: UI.Settings.Panel (UI.UpdateSettings and UI.LayoutSettings are called through UI at run time), Drive.* (W.Drive),
@@ -48,6 +49,7 @@ local bgAlertsRow = RowsMod.bgAlertsRow
 local NOTES = RowsMod.NOTES
 local LISTWORDS = RowsMod.LISTWORDS
 local T = W.Theme
+local A = T.Animate
 local Try = T.Try
 local UI = W.UI
 
@@ -1166,14 +1168,134 @@ end)
 -- a fight starting ends a key capture (the keyboard is not ours to hold in combat)
 W.On("PLAYER_REGEN_DISABLED", function() if st.cancelCapture then st.cancelCapture() end end)
 
-function Mod.timeFormat(copper)
-	return W.Lf("%dg / hour", math.floor(copper / 10000 + 0.5))
-end
-
 -- (round 13, I2) a badge in the picker turns only when chosen or under the mouse; else face-on, still
 function Mod.badgeMotion(b)
 	local p = b and b.preview
 	if p and type(p.SetStill) == "function" then pcall(p.SetStill, p, not (b.chosen or b.hover)) end
+end
+
+local badgeMotion = Mod.badgeMotion
+
+-- the two pages of Driving (UI.Settings.Panel calls it with its makePage(page, advanced))
+function Mod.buildDrivingPage(makePage)
+	-- Driving (Warlocks only): always shown (no heading)
+	local drive = makePage("driving", false)
+	st.drive = drive
+	st.secY.driving = { drive, 0 }
+	local dy = Mod.youDecideRow(drive, 6) -- (2.8.0) "You Drive, You Decide" asked again, at the top of Driving
+	dy = optToggle(drive, dy, "autoInvite", W.L["Invite riders who whisper me"], W.L["Whispers and Wuber app requests."],
+		W.L["Invites whisperers and app requests, 1.5 s apart. A place you don't summon to waits in your list. Off: click a name to invite."])
+	st.notes = st.notes or {}
+	dy, st.notes.autoInvite = RowsMod.noteUnder(st.controls["drive.autoInvite"], dy, RowsMod.NOTES.inviteNote, true) -- (quick wins; 2.8.0 its mark)
+	dy = toggleRow(drive, dy, "advertOnline", W.L["Post an advert when I go online"], W.L["One line in public chat, by the same click."],
+		W.L["Opening also posts one advert line in public chat. At most once every 15 minutes. Never in combat, never without your click. Change the words in Messages."],
+		function() return db().advertOnline ~= false end, function(on) set("advertOnline", on) end)
+	local br
+	br, dy = row(drive, dy, W.L["Your badge"], W.L["On your card, pin and over your head."],
+		W.L["A badge riders see next to your name. Pick one, or none. A founder has the crown in place of none: it shows on the card when no other badge is picked, and it can't be given to anyone else."], 94)
+	st.badges = {}
+	local badges = type(W.BADGES) == "table" and W.BADGES or {}
+	local choices = { { id = "", name = W.L["None"] } }
+	for _, b in ipairs(badges) do
+		if type(b) == "table" and S(b.id) then choices[#choices + 1] = b end
+	end
+	-- (r54 B) a founder's crown is the automatic choice, picked by default: it replaces None (the crown shows
+	-- unless a badge is picked, so None would be a lie). Picking it clears the saved badge ("").
+	-- It comes from W.IsCreator on the player's own character; nobody else gets the tile.
+	local mine = W.myKey or (W.UnitName and W.Key and W.Key(W.UnitName("player")))
+	if type(W.IsCreator) == "function" and mine and W.IsCreator(mine) == true then
+		choices[1] = { id = "", founder = true, name = W.L["Founder (automatic)"] }
+		st.founderPick = true
+	else
+		st.founderPick = nil
+	end
+	st.badgeRow = br
+	-- every badge whole: the last one's ring ends inside the row (wraps to a second row if needed)
+	local size = 36
+	local room = INNER - 28 - 4 -- the ring is 4 wider than the badge
+	local perRow = math.max(1, math.min(#choices, math.floor((room - size) / (size + 6)) + 1))
+	local gap = perRow > 1 and math.min(44, (room - size) / (perRow - 1)) or 0
+	local rows = math.ceil(#choices / perRow)
+	if rows > 1 then dy = dy + RowsMod.grow(br, (rows - 1) * (size + 8)) end
+	-- (decisions H) the chosen badge's name, in words, under the badges (UI.UpdateSettings writes it)
+	local nameH = 16
+	dy = dy + RowsMod.grow(br, nameH)
+	st.badgeName = T.Text(br, "caption", "muted", "LEFT", "regular")
+	st.badgeName:SetPoint("BOTTOMLEFT", br, "BOTTOMLEFT", 16, 10)
+	st.badgeName:SetWidth(INNER - 32)
+	for i, b in ipairs(choices) do
+		local bbtn = CreateFrame("Button", nil, br)
+		bbtn:SetSize(size, size)
+		local col, line = (i - 1) % perRow, math.floor((i - 1) / perRow)
+		bbtn:SetPoint("BOTTOMLEFT", br, "BOTTOMLEFT", 16 + col * gap, 12 + nameH + (rows - 1 - line) * (size + 8))
+		bbtn.bg = T.Circle(bbtn, size, "panel", "BACKGROUND")
+		bbtn.bg:SetPoint("CENTER", bbtn, "CENTER")
+		bbtn.ring = T.Tex(bbtn, "ring", "BORDER")
+		bbtn.ring:SetSize(size + 4, size + 4)
+		bbtn.ring:SetPoint("CENTER", bbtn, "CENTER")
+		bbtn.ring:SetVertexColor(T.RGB("glow"))
+		bbtn.ring:Hide()
+		-- the ring of a badge not chosen: its own texture, shown or hidden
+		bbtn.ringOff = T.Tex(bbtn, "ring", "BORDER")
+		bbtn.ringOff:SetSize(size + 4, size + 4)
+		bbtn.ringOff:SetPoint("CENTER", bbtn, "CENTER")
+		-- one colour call: the game drops a second change of a texture's alpha made while the window's opening fade plays
+		if b.founder then bbtn.ringOff:SetVertexColor(T.RGB("gold", 0.35)) else bbtn.ringOff:SetVertexColor(T.RGB("line", 0.6)) end
+		if b.founder then
+			-- the founder tile is always on, in its own dim gold (never the chosen ring)
+			bbtn.founder = true
+			bbtn.preview = T.Crown(bbtn, size - 6, "settings")
+			bbtn.preview:SetPoint("CENTER", bbtn, "CENTER")
+		elseif b.id == "" then
+			bbtn.icon = T.Icon(bbtn, "close", 16, "muted", "ARTWORK")
+			bbtn.icon:SetPoint("CENTER", bbtn, "CENTER")
+		else
+			bbtn.preview = T.DriverBadge(bbtn, b.id, size - 6)
+			if bbtn.preview then
+				bbtn.preview:SetPoint("CENTER", bbtn, "CENTER")
+				-- (round 13, I2) face-on and still, so each can be told apart (spinning, they were caught
+				-- edge-on as thin sticks); the chosen one turns, and one under the mouse (UI.UpdateSettings)
+				if type(bbtn.preview.SetStill) == "function" then pcall(bbtn.preview.SetStill, bbtn.preview, true) end
+			end
+		end
+		bbtn.id = b.founder and "\0founder" or b.id
+		bbtn.badgeName = S(b.name) or b.id
+		bbtn:RegisterForClicks("LeftButtonUp")
+		safeScript(bbtn, "OnEnter", function(self) self.hover = true badgeMotion(self) end)
+		safeScript(bbtn, "OnLeave", function(self) self.hover = nil badgeMotion(self) end)
+		T.Press(bbtn)
+		safeScript(bbtn, "OnClick", function(self)
+			local ch = type(W.Char) == "function" and call(W.Char)
+			if type(ch) ~= "table" then return end
+			ch.badge = self.founder and "" or self.id -- the crown tile: no pick, the crown shows by itself
+			W.Fire("SETTINGS", "badge")
+			if type(W.SendBeacon) == "function" then call(W.SendBeacon) end
+			A.Pop(self, 0.3)
+			UI.UpdateSettings()
+		end)
+		if b.founder then
+			T.Tip(bbtn, W.L["Founder (automatic)"], W.L["Your founder's crown. It always shows on your pin and over your head. Pick it to show it on your card too, in place of another badge. It can't be given to anyone else."])
+		else
+			T.Tip(bbtn, S(b.name) or b.id, b.id == "" and W.L["No badge."] or W.Lf("Show the %s badge to riders.", S(b.name) or b.id))
+		end
+		st.badges[#st.badges + 1] = bbtn
+	end
+	dy = keyRow(drive, dy)
+	-- (2.8.2) Guild rides on the house: off by default; Drive.Net checks the guild roster as each ride is taken
+	dy = optToggle(drive, dy, "guildHouse", W.L["Guild rides on the house"], W.L["Riders from your own guild pay nothing. Everyone else pays your normal price."])
+	dy = Mod.resetEarningsRow(drive, dy)
+	st.driveH = dy + 6
+	drive.baseH = st.driveH
+	pcall(drive.SetHeight, drive, st.driveH)
+	-- Driving: Advanced
+	local driveAdv = makePage("driving", true)
+	st.driveAdv = driveAdv
+	dy = 6
+	dy = buildDriving(driveAdv, dy)
+	dy = buildDriving2(driveAdv, dy)
+	dy = buildDriving3(driveAdv, dy)
+	driveAdv.baseH = dy + 6
+	pcall(driveAdv.SetHeight, driveAdv, driveAdv.baseH)
 end
 
 Mod.dopts, Mod.btn, Mod.optToggle, Mod.keyRow = dopts, btn, optToggle, keyRow
@@ -1184,7 +1306,8 @@ RowsMod.dopts, RowsMod.btn, RowsMod.optToggle, RowsMod.keyRow = dopts, btn, optT
 RowsMod.buildDriving, RowsMod.buildDriving2, RowsMod.buildDriving3 = buildDriving, buildDriving2, buildDriving3
 RowsMod.youDecideRow, RowsMod.resetEarningsRow = Mod.youDecideRow, Mod.resetEarningsRow
 
--- the old names (these stood here; UI.Settings.ThemePicker loads before this file)
+-- the old names (these stood here; UI.Settings.Rows and UI.Settings.ThemePicker load before this file)
+Mod.timeFormat = RowsMod.timeFormat
 Mod.realmTypeRow, Mod.syncRealmType = LookMod.realmTypeRow, LookMod.syncRealmType
 Mod.winHeightRow, Mod.syncWinHeight = LookMod.winHeightRow, LookMod.syncWinHeight
 Mod.sizeRow, Mod.syncSizes, Mod.scaleNow = LookMod.sizeRow, LookMod.syncSizes, LookMod.scaleNow

@@ -87,7 +87,7 @@ end)
 local MUTANTS = {
 	{
 		id = "a_proof_words_openmap",
-		file = "UI/Settings/Panel.lua",
+		file = "UI/Settings/Rows.lua",
 		find = "Best with OpenMap; works without it.",
 		repl = "Needs the free OpenMap addon; glides the map.",
 	},

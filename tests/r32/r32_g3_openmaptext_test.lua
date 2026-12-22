@@ -29,7 +29,7 @@ end)
 
 test("r32 g3: no text promises a glide on a card click; Settings, Help and Home name the game's own world map", function()
 	local base = root()
-	local panel = slurp(base .. "/Wuber/UI/Settings/Panel.lua")
+	local panel = slurp(base .. "/Wuber/UI/Settings/Panel.lua") .. slurp(base .. "/Wuber/UI/Settings/Rows.lua") -- (the Map row is in Rows.lua)
 	local home = slurp(base .. "/Wuber/UI/Rider/Home.lua")
 	ok(not panel:find("glides the map", 1, true), "no glide promise in Settings")
 	ok(not panel:find("Needs the free OpenMap", 1, true), "Settings tooltip does not say needs")

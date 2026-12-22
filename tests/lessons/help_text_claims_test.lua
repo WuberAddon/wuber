@@ -20,7 +20,7 @@ local FIX = {
 	{ "Wuber/UI/TipTexts.lua",
 		{ [[look for the \"Skip the bird\" card]], [[in Drive setup.]] },
 		{ [[look for the card that says \"Summon]], [[in Set up driving.]] } },
-	{ "Wuber/UI/Settings/Panel.lua",
+	{ "Wuber/UI/Settings/Rows.lua",
 		{ [["Right-click a driver's card to hide them.]] },
 		{ [["In Advanced mode, right-click a driver's card to hide them.]] } },
 	{ "Wuber/UI/Commands.lua",
