@@ -42,7 +42,7 @@ Less than one would hope, because nearly every test starts the whole addon. Of n
     lua5.1 tools/affected/select.lua --explain=ui/fold_test
     python tools/affected/replay.py --help                          # would it have missed a real red run?
 
-`replay-results.txt` holds the last replay: 104 red runs of 103 pull requests. Of the failing tests that were green before the change, all but two would have run; the two fail only beside certain other tests of their shard.
+`replay-results.txt` holds the last replay: 104 red runs of 103 pull requests. Of the failing tests that were green before the change, all but two would have run; those two are green when their files run alone.
 
 ## What it cannot see
 

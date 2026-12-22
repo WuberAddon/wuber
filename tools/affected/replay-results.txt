@@ -1,8 +1,9 @@
 The replay of 22 December 2026 (tools/affected/replay.py --report). Red runs of 2 to 22 December, 94 of the pull requests were merged since.
 "Red before the change" was compared with the hosted run of the base too: the same tests were red there, except for pull requests 921 and
 930, whose base run was cancelled (the same seven tests, red on the main of that day).
-The two tests left out (pull request 1178) are no fault of the change's code: they fail only next to certain other tests in one
-process, and the change moved them to other shards. Only a run of the whole suite can see such a test; it runs every night.
+The two tests left out (pull request 1178) are green on that very commit when their files run alone, so the likely cause is the company of
+other tests in one process: the change moved tests to other shards. Which neighbour did it was not looked for. Only a run of the whole
+suite can see such a test.
 
 red runs replayed: 104, of 103 pull requests; failing tests in them: 343
     162 were red before the change too (not the change's doing)
