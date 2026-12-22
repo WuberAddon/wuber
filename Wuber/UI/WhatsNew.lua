@@ -289,6 +289,7 @@ end
 -- The face of these cards is UI.Coach's (Mod.Face), with a portal for a picture. Small: whose news it is, the time saved in gold, one
 -- line of news, and Read more. The whole list: the title large, and its lines under it, a star before each.
 local MARK, CARD_W = 14, 340 -- (wide enough for its title on one line in most languages)
+local TAIL = 4 -- (under a line of the list: the column cuts at its edge, and the tail of a p or a comma hangs below the line's height)
 local card, out
 
 local function row(c, i)
@@ -297,7 +298,7 @@ local function row(c, i)
 	r.text = T.Text(r, "body", "white", "LEFT", "medium")
 	r.text:SetPoint("TOPLEFT", r, "TOPLEFT", MARK + 10, 0)
 	function r.Fit(_, width)
-		local tall = math.max(MARK, T.FitPart(r.text, width - MARK - 10))
+		local tall = math.max(MARK, T.FitPart(r.text, width - MARK - 10)) + TAIL
 		T.PlaceOnce(r.mark, "TOPLEFT", r, "TOPLEFT", 0, -math.max(0, math.floor((T.DrawnSize("body") - MARK) / 2 + 0.5)))
 		r:SetSize(width, tall)
 		return tall
@@ -344,7 +345,7 @@ function Mod.Tallest(c)
 	local tall = 2 * T.Look("pad.card") + 58 + T.Look("pill.h") + 3 * T.Look("gap.big")
 	for _, line in ipairs(d.lines or {}) do
 		local n = T.ParaLines(line, "body", "medium", wide)
-		tall = tall + n * T.DrawnSize("body") + (n - 1) * T.Spacing("body") + T.Look("gap.usual")
+		tall = tall + n * T.DrawnSize("body") + (n - 1) * T.Spacing("body") + TAIL + T.Look("gap.usual")
 	end
 	return tall
 end
