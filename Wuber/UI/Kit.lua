@@ -1762,11 +1762,21 @@ do
 		return true
 	end
 
+	-- the card is off the screen, however that came
+	local function away(self)
+		self.leaving = nil
+		gone(self)
+		if not self.open then cover(self, false) end
+	end
+
+	-- the whole interface was hidden while the card faded: the fade ends out of sight, and no OnHide of its own follows
+	local function faded(self) if self.leaving then away(self) end end
+
 	function Card.Close(self, byPlayer)
 		if not gone(self, byPlayer) then return false end
 		if self.open then return true end -- (its owner opened it again on the spot)
 		self.leaving = true
-		A.FadeOut(self, 0.2)
+		A.FadeOut(self, 0.2, faded)
 		return true
 	end
 
@@ -1847,9 +1857,7 @@ do
 		-- off the screen: faded out, or hidden by anybody else (the old names, a test), which closes it all the same
 		safeScript(c, "OnHide", function(self)
 			if W.Plain(self:IsShown()) == true then return end -- (the whole interface is hidden, not the card)
-			self.leaving = nil
-			gone(self)
-			if not self.open then cover(self, false) end
+			away(self)
 		end)
 		safeScript(c, "OnShow", function(self)
 			if self.open then return end -- (Open does it, or the whole interface is back)
