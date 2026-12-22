@@ -72,6 +72,12 @@ return {
 		{ id = "member", title = "in somebody else's crew", data = { member = "Bea Jones", crew = { { "Bea Jones", "lock", { captain = true, shards = 7 } }, CAL } },
 			shows = { HEAD, "You're in %s's crew: you get the call to click the portal, and their invites are accepted for you.", "Bea Jones", "Cal Brown", "Leave this crew" } },
 		{ id = "leave", title = "Leave, asked once more", data = { member = "Bea Jones", crew = { { "Bea Jones", "lock", { captain = true } } } },
-			after = function(g) g.click(g.W.Driver.ui.subs.crew.leave) end, shows = { HEAD, "Click again to leave" } },
+			after = function(g)
+				-- (the question stands four seconds; the looks one after another take longer)
+				local after = g.W.After
+				g.W.After = function(secs, ...) if secs ~= 4 then return after(secs, ...) end end
+				g.click(g.W.Driver.ui.subs.crew.leave)
+				g.W.After = after
+			end, shows = { HEAD, "Click again to leave" } },
 	},
 }
