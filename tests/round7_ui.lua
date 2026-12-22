@@ -212,19 +212,20 @@ test("r7 ui: stranger's trade (04 v2) - the amber card over the title, never ove
 	clean(w)
 end)
 
-test("r7 ui: done (05 v3) - the top line, the driver's card with five stars, the pills, Done; unpaid: one calm card", function()
+test("r7 ui: done - the place, what was paid, five stars, the lines, Done; unpaid: one calm card", function()
 	local w, r = riderWithRide("done", { paid = 6000, saved = 840 })
 	r.W.UI.Toggle(true)
 	w:advance(2)
 	r.W.UI.Show("done")
 	w:advance(3)
 	local s = r.W.UI.state.screens.done
-	ok(has(r, "Undercity · Paid 60s to Mia", true), "the top line: " .. texts(r))
-	local rate = R(s.rate)
-	for i, st in ipairs(s.stars) do ok(H.visible(st) and inside(R(st), rate), "star " .. i .. " in the card") end
-	ok(apart(R(s.top), rate), "the top line clear of the card")
-	ok(has(r, "You saved about 14 min of flying · saved to your trips", true), "time saved: " .. texts(r)) -- (r28 AUD-27) worked out, not timed: about
-	ok(has(r, "Flying: " .. G("23" .. SI) .. " · this summon really cost " .. G("37" .. SI), true), "flight: " .. texts(r))
+	ok(has(r, "^Undercity$") and has(r, "Paid 60s to Mia", true), "the place and what was paid: " .. texts(r))
+	local row = R(s.starRow)
+	for i, st in ipairs(s.stars) do ok(H.visible(st) and inside(R(st), row), "star " .. i .. " in its row") end
+	ok(apart(R(s.title.row), row) and apart(R(s.hero), row), "the portal and the place clear of the stars")
+	ok(has(r, "You saved about 14 min of flying\nsaved to your trips", true), "time saved: " .. texts(r)) -- (r28 AUD-27) worked out, not timed: about
+	eq(s.flightPill.words, "Flying: " .. G("23" .. SI) .. " · this summon really cost " .. G("37" .. SI), "flight")
+	ok(H.visible(s.flight), "and it shows")
 	local done = R(s.done)
 	ok(apart(R(s.savedPill), done) and apart(R(s.flightPill), done), "the pills clear of Done")
 	ok(apart(R(s.savedPill), R(s.flightPill)), "the pills apart")
@@ -234,7 +235,7 @@ test("r7 ui: done (05 v3) - the top line, the driver's card with five stars, the
 	w:advance(1)
 	ok(has(r, "^Ride ended$"), texts(r))
 	ok(not H.visible(s.stars[1]) and not H.visible(s.savedPill) and not H.visible(s.flightPill), "no stars, no pills")
-	ok(H.visible(s.unpaidText) and inside(R(s.unpaidText), R(s.rate)), "the note inside the card")
+	ok(H.visible(s.unpaidText) and inside(R(s.unpaidText), R(s.unpaidCard)), "the note inside the card")
 	clean(w)
 end)
 

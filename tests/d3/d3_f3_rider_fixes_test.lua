@@ -30,11 +30,11 @@ test("d3 f3: done: the time-saved line is whole on two lines and its strip grows
 	w:advance(3)
 	local s = r.W.UI.state.screens.done
 	local fs = s.saved
-	eq(fs.wuberText, "You saved about 14 min of flying · saved to your trips", "the words, all of them")
-	ok(fs.wuberWrapped == true, "it wraps instead of being cut")
+	eq(s.savedPill.words, "You saved about 14 min of flying · saved to your trips", "the words, all of them")
+	eq(fs.wuberText, (s.savedPill.words:gsub(" · ", "\n")), "too long for one line: its two halves stand under each other")
 	ok(H.truncation(fs, true) == nil, "nothing cut")
 	local p = R(s.savedPill)
-	eq(s.savedPill:GetHeight(), 48, "the strip is a line taller")
+	ok(s.savedPill:GetHeight() >= 2 * r.W.Theme.DrawnSize("sub") + 14, "the strip holds two lines: " .. s.savedPill:GetHeight())
 	local t = R(fs)
 	ok(t.l >= p.l - 0.5 and t.l + t.w <= p.l + p.w + 0.5 and t.b >= p.b - 0.5 and t.b + t.h <= p.b + p.h + 0.5, "the words stay inside the strip")
 	local f = R(s.flightPill)

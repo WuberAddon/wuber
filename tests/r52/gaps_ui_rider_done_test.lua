@@ -59,9 +59,10 @@ end)
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.rider.done: a paid ride says where, what was really paid and to whom, and thanks the driver", function()
 	local w, r, s = rideScreen("done", { paid = 6000, saved = 840 }, "done")
-	eq(s.title.wuberText, "Undercity " .. DOT .. " Paid 60s to Mia", "the tip is in what was paid") -- Done.lua:336-338
+	eq(s.title.wuberText, "Undercity", "where")
+	eq(s.paid.wuberText, "Paid 60s to Mia", "the tip is in what was paid") -- Done.lua:336-338
 	ok(has(r, "riding with Mia"), "the thank-you (" .. T.list(r:visibleTexts()):sub(1, 400) .. ")") -- Done.lua:340
-	eq(s.saved.wuberText, "You saved about 14 min of flying " .. DOT .. " saved to your trips", "an estimate says about") -- Done.lua:350
+	eq(s.savedPill.words, "You saved about 14 min of flying " .. DOT .. " saved to your trips", "an estimate says about") -- Done.lua:350
 	eq(s.unpaid, false, "not an unpaid end")
 	eq(tipWords(s.done), "Back to the drivers. This trip is saved in Trips.", "the Done tip for a paid ride") -- Done.lua:228
 	T.clean(w)
@@ -70,11 +71,11 @@ end)
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.rider.done: a measured flight time says no about; no time saved says only that it is saved", function()
 	local w, r, s = rideScreen("done", { paid = 5000, saved = 840, savedHow = "own" }, "done")
-	eq(s.saved.wuberText, "You saved 14 min of flying " .. DOT .. " saved to your trips", "own time: exact") -- Done.lua:348-350
+	eq(s.savedPill.words, "You saved 14 min of flying " .. DOT .. " saved to your trips", "own time: exact") -- Done.lua:348-350
 	r.W.ride.savedHow = "shared"
 	r.W.UI.RefreshNow()
 	w:advance(0.5)
-	eq(s.saved.wuberText, "You saved 14 min of flying " .. DOT .. " saved to your trips", "a shared time: exact too")
+	eq(s.savedPill.words, "You saved 14 min of flying " .. DOT .. " saved to your trips", "a shared time: exact too")
 	r.W.ride.saved = 0
 	r.W.UI.RefreshNow()
 	w:advance(0.5)
@@ -85,15 +86,16 @@ end)
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.rider.done: the title falls back to the fare, then to the driver's short name, then to the place alone", function()
 	local w, r, s = rideScreen("done", { paid = 0 }, "done")
-	eq(s.title.wuberText, "Undercity " .. DOT .. " Paid 50s to Mia", "no trade total: the fare; payee Mia") -- Done.lua:337-338
+	eq(s.paid.wuberText, "Paid 50s to Mia", "no trade total: the fare; payee Mia") -- Done.lua:337-338
 	r.W.ride.payto, r.W.ride.payee = nil, nil
 	r.W.UI.RefreshNow()
 	w:advance(0.5)
-	eq(s.title.wuberText, "Undercity " .. DOT .. " Paid 50s to Mia", "no payee: the driver's short name") -- Done.lua:338
+	eq(s.paid.wuberText, "Paid 50s to Mia", "no payee: the driver's short name") -- Done.lua:338
 	r.W.ride.price, r.W.ride.paid = 0, nil
 	r.W.UI.RefreshNow()
 	w:advance(0.5)
-	eq(s.title.wuberText, "Undercity", "a free ride: the place alone") -- Done.lua:338
+	eq(s.title.wuberText, "Undercity", "a free ride: the place alone")
+	ok(not s.paid:IsVisible(), "and no payment") -- Done.lua:338
 	T.clean(w)
 end)
 
@@ -152,7 +154,7 @@ test("ui.rider.done: an unpaid end is no victory - Ride ended, no stars, no save
 	for i = 1, 5 do ok(not s.stars[i]:IsShown(), "no star " .. i) end -- Done.lua:307
 	ok(not s.savedPill:IsShown(), "no 'saved to your trips' line for a ride that is not saved") -- Done.lua:327
 	ok(not s.flightPill:IsShown(), "no flight line")
-	ok(not s.avatar:IsShown(), "no driver portal")
+	eq(s.hero.look, "shut", "the portal is shut")
 	eq(tipWords(s.done), "Back to the drivers. An unpaid ride isn't saved in Trips.", "the Done tip") -- Done.lua:228
 	T.clean(w)
 end)

@@ -42,7 +42,7 @@ test("d3 h2: the Tips card grows by one line of text for each extra line (1, 2 a
 	T.clean(w)
 end)
 
-test("d3 h2: done: the headline starts clear of the pulse ring round the badge, and its row holds two lines", function()
+test("d3 h2: done: the headline starts clear of the portal over it, and its row holds its lines", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { screenW = 1365, screenH = 768 })
 	w:advance(15)
@@ -56,11 +56,10 @@ test("d3 h2: done: the headline starts clear of the pulse ring round the badge, 
 	w:advance(3)
 	local s = r.W.UI.state.screens.done
 	local Th = r.W.Theme
-	local b, t = H.rect(s.badge), H.rect(s.title)
-	-- (2.6.5) in the window's own units (the ring is measured in them): this short screen draws the phone at about 0.91
-	local gap = (t.l - (b.l + b.w)) / H.effScale(s.title)
-	ok(gap >= (70 - 32) / 2 + 4, "the words start " .. gap .. " from the badge: the ring reaches 19 past it")
-	local need = 2 * Th.DrawnSize("heading") + Th.Spacing("heading")
-	ok(s.title:GetNumLines() < 2 or s.top:GetHeight() >= need, "two lines fit the row: " .. s.top:GetHeight() .. " vs " .. need)
+	local ring, t = H.rect(s.hero.portal or s.hero), H.rect(s.title.row)
+	local gap = (ring.b - (t.b + t.h)) / H.effScale(s.title)
+	ok(gap >= 4, "the words start " .. gap .. " under the portal")
+	local need = s.title:GetNumLines() * Th.DrawnSize("display")
+	ok(s.title.row:GetHeight() >= need, "its lines fit the row: " .. s.title.row:GetHeight() .. " vs " .. need)
 	T.clean(w)
 end)
