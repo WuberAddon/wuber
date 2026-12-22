@@ -2,8 +2,8 @@
 -- Purpose: Settings building blocks and option logic: rows, toggles, buttons, "Check my game"; and the
 --   pages made of them: Riding, Map, Sound and effects, the check and the footer of This window. (design 2) A page is groups of rows (T.RowGroup): row() adds a row to the group of the row before it,
 --   section() starts a new group under a quiet heading that does not say the page's name again.
--- API: UI.settings
--- Internals: LISTWORDS, buildOverHead, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, index, tipsOn, setTips, buildRiding8, buildRidingAdv,
+-- API: UI.settings, Mod.Page (3.0.0: a page of settings drawn from its file's Mod.Data; its chapter below), Mod.SyncPages, Mod.FitPages
+-- Internals: Page (Sync, Fit, Place, RowTop, Do), PARTS, PAGE, heading, makeRow, paintRow, fitParts, LISTWORDS, buildOverHead, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, index, tipsOn, setTips, buildRiding8, buildRidingAdv,
 --   fieldRow, sliderRow, segHeight, attachSwitchButton, ridersWaitingRow and bgAlertsRow (the two alert rows Driving shows too),
 --   buildRidingPage, buildMapPage, buildSoundPage, buildCheckPage, buildAboutPage (UI.Settings.Panel calls them), timeFormat, featureRows (every page calls it),
 --   eatsRow, stowRows, syncRiding, buttonRow, call, db, hiddenCount, inCombat, isWarlock, row, runCheck,
@@ -16,9 +16,10 @@
 --   names of what moved to UI.Settings.Pages (Driving) and UI.Settings.ThemePicker (This window)
 -- Uses: UI.Kit
 -- Later: UI.Tips (IsOn, SetOn: the Tips switch), UI.Settings.Panel (linesFor), FX.Emblem (W.Emblem: the Pioneer emblem rows)
--- Events: listens Listen NEWER_VERSION; fires SETTINGS
+-- Events: listens Listen NEWER_VERSION, FONT_READY, TEXT_SCALE; fires SETTINGS
 -- Standalone: no
 -- Test: tests/ui/settings/rows_test.lua
+-- Also tested in: tests/v3_setrows/toolkit_test.lua (Mod.Page)
 -- From: UI_Settings.lua 1-582 (Wuber 2.2.1)
 --
 -- Wuber: Settings (the cog in the top bar). Every option is a toggle, slider or choice with
@@ -1168,6 +1169,386 @@ Mod.ridersWaitingRow, Mod.bgAlertsRow = ridersWaitingRow, bgAlertsRow
 Mod.LISTWORDS = LISTWORDS -- (driver list C) the draft words, for tests
 Mod.friendlyPlatesOn = friendlyPlatesOn
 Mod.turnOnPlates = turnOnPlates
+
+---------------------------------------------------------------------------
+-- (3.0.0) A page of settings from its data
+---------------------------------------------------------------------------
+-- p = Mod.Page(frame, mod, arg[, makers]): draws what mod.Data(arg) says on frame (a page Panel made) and keeps it so. mod is the
+-- file that owns the page: mod.Data(arg) -> { groups = { group ... } }, mod.Acts (each click is a UI.Act), and mod.Value(id) -> how a
+-- setting stands now (the search and the home's switches ask it).
+--   group: { id, title (a heading, or nil), rows = { row ... } }
+--   row:   { id, kind, title, sub (the line under it), tip, find (more words for the search), icon, hidden (made, but not shown),
+--            off (why it can't be changed now), note (a quiet line under everything), mark (a gold line over the title),
+--            act (its name in mod.Acts; "set" by itself), arg (more fields for the act),
+--            extra = { id, label, tip, tipTitle, act, sure, off, hidden } a small button of the same row }
+--   kinds: "switch"  on
+--          "choice"  value, choices = { { value, label, tip } ... }
+--          "slider"  value, min, max, step, format(v), widest (the room for the value's words); big = true: the value as a big gold number
+--                    over it, with unit (a quiet word) beside it
+--          "field"   value (the text saved), hint, max; its extra stands beside the box
+--          "button"  label, sure (the question before it does it), style
+--          "text"    words only
+--          a name in makers: makers[name](row, item, page) -> a frame made on row; part:Fit(width) -> height, part:Sync(item)
+-- The act gets { id =, on = } (a switch), { id =, value = } (the others), { id = } (a button; an extra's own id), and arg's fields.
+-- It may answer false, a reason, and words: they stand in place of the row's line until it goes well, and are said in a toast.
+--   p:Sync()      reads the data again: words, values and which rows stand. After an act it does so by itself; Mod.SyncPages() for all.
+--   p:Fit(width)  the page in another width. Mod.FitPages(width) for all: a wide pane is filled with it.
+--   p:RowTop(id)  how far down the page a row begins; p.rows[id] (a T.RowGroup row); p.onPlace(p), after each layout
+-- st.controls[id] is the control itself (.get, .put, .row), as for the older rows.
+local PAGE = { top = 8, tail = 12, between = 24, under = 10, part = 6, partGap = 10, field = 32, pill = 30 }
+local Page = {}
+Page.__index = Page
+
+local function pages()
+	if st.madeWith ~= st.controls then st.madeWith, st.made = st.controls, {} end -- (Settings made anew: the old pages are gone)
+	return st.made
+end
+
+-- a heading of a page: big, calm words over their card
+local function heading(parent, words)
+	local h = T.Text(parent, "heading", "white", "LEFT", "bold")
+	h.gap = PAGE.under
+	h:SetText(words)
+	st.headings = st.headings or {}
+	st.headings[#st.headings + 1] = h
+	return h
+end
+
+local function pillOf(r, item, page)
+	local b = T.Pill(r, item.label, item.style or "dark", Mod.pillW(item.label, 72, PAGE.pill), PAGE.pill)
+	b.row, st.controls[item.id] = r, b
+	function b.Sync(self, it)
+		self:Offer({ label = it.label, tip = it.tip, tipTitle = it.tipTitle or it.label, act = "press", arg = { id = it.id }, sure = it.sure, off = it.off }, page)
+	end
+	return b
+end
+local function besideFit(f, w) -- a box with its button beside it, both on one line
+	local b = f.beside
+	local bw = b and b.stands and N(b:GetWidth()) or nil
+	f:SetWidth(bw and w - bw - 8 or w)
+	if b then
+		T.PlaceOnce(b, "LEFT", f, "RIGHT", 8, 0)
+	end
+	return PAGE.field
+end
+
+-- the part under a row's words, by the row's kind
+local PARTS = {}
+function PARTS.choice(r, item, page)
+	local s = T.Segmented(r, item.choices, item.value, function(v) page:Do(item.id, "value", v) end, page:Room(r), 30)
+	st.controls[item.id] = s
+	function s.Sync(self, it) if self.value ~= it.value then self:SetValue(it.value) end end
+	return s
+end
+function PARTS.slider(r, item, page)
+	local part, big = CreateFrame("Frame", nil, r), nil
+	local function words(v) return item.format and item.format(v) or tostring(v) end
+	if item.big then
+		big = T.Text(part, "display", "fare", "LEFT", "bold")
+		big:SetPoint("TOPLEFT", part, "TOPLEFT", 0, 0)
+		part.unit = T.Text(part, "sub", "quiet", "LEFT", "regular")
+		part.unit:SetPoint("BOTTOMLEFT", big, "BOTTOMRIGHT", 8, 4)
+		part.unit:SetText(item.unit or "")
+	end
+	local s = T.Slider(part, page:Room(r), {
+		min = item.min, max = item.max, step = item.step, value = item.value, labelW = item.big and 0 or item.widest,
+		format = function(v)
+			if not big then return words(v) end
+			big:SetText(words(v))
+			return ""
+		end,
+		onChange = function(v) page:Do(item.id, "value", v) end,
+	})
+	s.row, s.big = r, big
+	part.slider = s
+	st.controls[item.id] = s
+	T.Tip(s, item.title, item.tip)
+	function part.Fit(self, w)
+		local y = big and T.DrawnSize("display") + 10 or 0
+		self:SetSize(w, y + 24)
+		T.PlaceOnce(s.holder, "TOPLEFT", self, "TOPLEFT", 0, -y)
+		s:Fit(w)
+		return y + 24
+	end
+	function part.Sync(_, it)
+		if not s.pending and s.value ~= it.value then s:Set(it.value) end
+	end
+	return part
+end
+function PARTS.field(r, item, page)
+	local f = T.Field(r, page:Room(r), PAGE.field, { max = item.max or 120, placeholder = item.hint or "", size = "sub",
+		get = function() return page.items[item.id].value or "" end,
+		onCommit = function(text) page:Do(item.id, "value", text) end })
+	T.Tip(f.edit, item.title, item.tip)
+	st.controls[item.id] = f
+	f.Fit = besideFit
+	local sync = f.Sync
+	function f.Sync(self) sync(self) end
+	return f
+end
+
+local RIGHT = { switch = "switch", button = "button" }
+local function makeRow(page, box, item)
+	local id, r = item.id, nil
+	r = box:Row({ title = item.title, sub = item.sub, icon = item.icon, tip = { title = item.title, body = item.tip },
+		right = RIGHT[item.kind], value = item.label, on = item.on,
+		onChange = function(on) return page:Do(id, "on", on) end })
+	r.label, r.desc, r.id, r.parts = r.title, r.sub, id, {}
+	local maker = PARTS[item.kind] or page.makers and page.makers[item.kind]
+	if maker then
+		local part = maker(r, item, page)
+		r.part, r.parts[1] = part, part
+	end
+	if item.extra then
+		local b = pillOf(r, item.extra, page)
+		r.extra = b
+		if item.kind == "field" then r.part.beside = b else r.parts[#r.parts + 1] = b end
+	end
+	if item.note then
+		local note = T.Para(r, "caption", "muted", page:Room(r), "regular")
+		function note.Fit(self, w)
+			self:SetWidth(w)
+			return self:SetPara(self.words or "")
+		end
+		function note.Sync(self, it) self.words = it.note end
+		r.note, r.parts[#r.parts + 1] = note, note
+	end
+	if #r.parts > 0 then r.hold = CreateFrame("Frame", nil, r) end
+	local c = r.switch or r.button or st.controls[id]
+	if c then
+		st.controls[id], c.row = c, r
+		c.get = function()
+			if page.mod.Value then return page.mod.Value(id) end
+			local it = page.items[id]
+			if item.kind == "switch" then return it.on end
+			return it.value
+		end
+		c.put = function(v) return page:Do(id, item.kind == "switch" and "on" or "value", v) end
+	end
+	local rec = { frame = r, label = item.title }
+	r.found, st.index[#st.index + 1] = rec, rec
+	if item.extra then
+		r.extraFound = { label = item.extra.label }
+		st.index[#st.index + 1] = r.extraFound
+	end
+	st.rows[#st.rows + 1] = r
+	return r
+end
+
+-- the parts under the words, one under the other: the row gets their height
+local function fitParts(page, r)
+	if not r.hold then return end
+	local w, y = page:Room(r), PAGE.part
+	for _, part in ipairs(r.parts) do
+		if part.stands ~= false then
+			T.PlaceOnce(part, "TOPLEFT", r.hold, "TOPLEFT", 0, -y)
+			y = y + (part == r.extra and PAGE.pill or part:Fit(w)) + PAGE.partGap
+		end
+	end
+	r.below = y > PAGE.part and r.hold or nil
+	r.hold:SetSize(w, math.max(1, y - PAGE.partGap))
+end
+
+local function paintRow(page, r, item)
+	r:SetTitle(item.title)
+	r:SetSub(r.said or item.sub)
+	r:SetMark(item.mark)
+	local rec, x = r.found, item.extra
+	rec.label, rec.desc, rec.tip, rec.find = item.title, item.sub, item.tip, item.find
+	if r.tipWas ~= item.tip then
+		r.tipWas = item.tip
+		T.Tip(r, item.title, item.tip)
+		if r.switch then T.Tip(r.switch, item.title, item.tip) end
+	end
+	if r.switch then
+		local on = item.on and true or false
+		if r.switch.on ~= on then r.switch:SetOn(on) end
+		if r.offWas ~= item.off then
+			r.offWas = item.off
+			r.switch:SetOff(item.off)
+		end
+	elseif r.button then
+		r:SetValue(item.label)
+		r.button:Offer({ label = item.label, tip = item.tip, tipTitle = item.title, act = "press", arg = { id = item.id }, sure = item.sure, off = item.off, style = item.style }, page)
+	end
+	if r.extra then
+		local stands = x ~= nil and not x.hidden
+		r.extra.stands, r.extraFound.frame = stands, stands and r or nil
+		if stands then
+			r.extraFound.label, r.extraFound.tip = x.label, x.tip
+			r.extra:Sync(x)
+		else r.extra:Offer(nil) end
+	end
+	if r.part and r.part.Sync then r.part:Sync(item) end
+	if r.note then
+		r.note.stands = item.note ~= nil
+		r.note:SetShown(r.note.stands)
+		r.note:Sync(item)
+	end
+end
+
+function Page:Room(r) return r.group.width - r.textX - T.ROW.pad end
+
+local function makeGroup(page, id)
+	local box = T.RowGroup(page.frame, page.width - PAD * 2)
+	box.id, box.topY, box.nextY = id, 0, 0
+	box.onLayout = function() page:Place() end
+	st.groups = st.groups or {}
+	st.groups[#st.groups + 1] = box
+	page.boxes[id] = box
+	return box
+end
+
+-- the groups one under the other: a heading over its card, the same air between all of them
+function Page:Place()
+	if self.busy then return end
+	local y, first = PAGE.top, true
+	for _, box in ipairs(self.order) do
+		local any = false
+		for _, r in ipairs(box.rows) do if not r.off then any = true break end end
+		box:SetShown(any)
+		if box.head then box.head:SetShown(any) end
+		if any then
+			if not first then y = y + PAGE.between end
+			first = false
+			if box.head then
+				box.head.topY = y
+				T.PlaceOnce(box.head, "TOPLEFT", self.frame, "TOPLEFT", PAD + 4, -y)
+				y = y + T.DrawnSize("heading") + PAGE.under
+			end
+			box.topY = y
+			T.PlaceOnce(box, "TOPLEFT", self.frame, "TOPLEFT", PAD, -y)
+			y = y + (N(box:GetHeight()) or 0)
+		end
+	end
+	y = y + PAGE.tail
+	local grew = self.frame.baseH ~= y
+	self.height, self.frame.baseH = y, y
+	if self.onPlace then self.onPlace(self) end
+	if grew and st.panel and not self.syncing and not self.asked then
+		self.asked = true
+		W.After(0, function()
+			self.asked = nil
+			UI.LayoutSettings()
+		end)
+	end
+end
+
+function Page:Layout()
+	self.busy = true
+	for _, box in ipairs(self.order) do
+		for _, r in ipairs(box.rows) do if not r.off then fitParts(self, r) end end
+		box:LayoutNow()
+	end
+	self.busy = nil
+	self:Place()
+end
+
+local function sync(self)
+	local data = self.mod.Data(self.arg)
+	self.order = {}
+	for _, r in pairs(self.rows) do r.off = true end
+	for _, box in pairs(self.boxes) do box:Hide() end
+	for _, g in ipairs(data.groups) do
+		local box = self.boxes[g.id] or makeGroup(self, g.id)
+		self.order[#self.order + 1] = box
+		if g.title then
+			box.head = box.head or heading(self.frame, g.title)
+			box.head:SetText(g.title)
+		end
+		local list = {}
+		for _, item in ipairs(g.rows) do
+			self.items[item.id] = item
+			local r = self.rows[item.id]
+			if not r then
+				r = makeRow(self, box, item)
+				self.rows[item.id] = r
+			end
+			r.off = item.hidden and true or false
+			r:SetShown(not r.off)
+			paintRow(self, r, item)
+			list[#list + 1], list[r] = r, true
+		end
+		for _, r in ipairs(box.rows) do -- (rows the data has no more stay behind the others, hidden)
+			if not list[r] then
+				r:Hide()
+				list[#list + 1] = r
+			end
+		end
+		for i, r in ipairs(list) do box.rows[i] = r end
+	end
+	self:Layout()
+end
+function Page:Sync()
+	if self.syncing then return end
+	self.syncing, self.busy = true, true
+	W.Safe("settings page", sync, self)
+	self.syncing, self.busy = nil, nil
+end
+
+function Page:Fit(width)
+	if self.width ~= width then
+		self.width = width
+		self.frame:SetWidth(width)
+		self.busy = true
+		for _, box in pairs(self.boxes) do box:Fit(width - PAD * 2) end
+		self.busy = nil
+	end
+	self:Layout()
+	return self.height
+end
+
+function Page:RowTop(id)
+	local r = self.rows[id]
+	if not r then return nil end
+	local y = r.group.topY
+	for _, o in ipairs(r.group.rows) do
+		if o == r then return y end
+		if not o.off then y = y + (N(o:GetHeight()) or 0) end
+	end
+end
+
+-- a click or a new value: the act, what it says, and the page as it stands after it
+function Page:Do(id, field, v)
+	local item = self.items[id]
+	local arg = { id = id }
+	for k, x in pairs(item and item.arg or {}) do arg[k] = x end
+	if field then arg[field] = v end
+	local ok, _, words = UI.Act(self.mod, item and item.act or "set", arg)
+	return self:Said(id, ok, words)
+end
+function Page:Said(id, ok, words)
+	local r = self.rows[id]
+	if ok ~= false then words = nil end
+	if r then r.said = words end
+	self:Sync()
+	if words then UI.Toast(words, "warn") end
+	return ok
+end
+
+function Mod.Page(frame, mod, arg, makers)
+	local p = setmetatable({ frame = frame, mod = mod, arg = arg, makers = makers, width = N(frame:GetWidth()) or WIN_W, rows = {}, items = {}, boxes = {}, order = {} }, Page)
+	-- a button's offer is asked of the page, which asks the file and draws itself again
+	p.Acts = { press = function(a)
+		for id, item in pairs(p.items) do
+			if id == a.id then return p:Do(id) end
+			local x = item.extra
+			if x and x.id == a.id then
+				local ok, _, words = UI.Act(mod, x.act, { id = x.id })
+				return p:Said(id, ok, words)
+			end
+		end
+	end }
+	local all = pages()
+	all[#all + 1] = p
+	p:Sync()
+	return p
+end
+function Mod.SyncPages() for _, p in ipairs(pages()) do p:Sync() end end
+function Mod.FitPages(width) for _, p in ipairs(pages()) do p:Fit(width) end end
+local function refit() if st.panel then for _, p in ipairs(pages()) do p:Fit(p.width) end end end
+W.Listen("FONT_READY", refit)
+W.Listen("TEXT_SCALE", refit)
 
 ---------------------------------------------------------------------------
 -- The pages of Settings made here: Riding, Map, Sound and effects, the check and the footer of This window. UI.Settings.Panel
