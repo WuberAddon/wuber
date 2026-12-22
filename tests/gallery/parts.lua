@@ -361,6 +361,7 @@ local function start()
 	local locale = lang ~= "-" and lang or nil
 	H.textMetrics, TL.PX, TL.SNAP, TL.SIZE_SNAP = TL, ph / 768, "round", "round"
 	w = H.NewWorld({})
+	w.oneKeyboard = true -- (tests/gallery/scene.lua)
 	c = w:addClient("Anita Lift", { spot = "Orgrimmar", class = "WARLOCK", locale = locale, languageOn = locale ~= nil, addons = { "Wuber" },
 		screenW = pw / ph * 768, screenH = 768, physW = pw, physH = ph, saved = { Wuber = { coach = true } } })
 	w:advance(15)
