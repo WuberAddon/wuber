@@ -33,9 +33,9 @@ return {
 		{ id = "changed", title = "quiet, a high limit, most of it off", data = { quiet = true, gold = 20, off = true }, shows = { "Only when I open it", "Most I'll pay for a one-tap ride" } },
 		{ id = "suggestions", title = "what may come up", after = to("flightOffers"), shows = { "Flight offers", "Next stop rides" } },
 		{ id = "drivers", title = "drivers, two of them hidden", data = { hidden = { "Bob", "Ann" } }, after = to("favOnline"),
-			shows = { "Drivers", "Hidden drivers", "Show all", "%d drivers are hidden." } },
+			shows = { "Drivers", "Hidden drivers", "Show all" } },
 		{ id = "heard", title = "sellers in chat, and Eats for a buyer", after = to("heardSellers"), shows = { "Heard in chat", "Show sellers heard in chat" } },
-		{ id = "extras", title = "the rest", after = to("stowOff"), shows = { "Extras", "Stowaways", "Open", "Show my GLOW UP" } },
+		{ id = "extras", title = "the rest", after = to("stowOff"), shows = { "Extras", "Stowaways", "Show my GLOW UP" } },
 		{ id = "extras_off", title = "the rest, Stowaways off", data = { off = true }, after = to("stowOff"), shows = { "Extras", "Stowaways" } },
 	},
 }

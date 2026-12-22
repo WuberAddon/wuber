@@ -345,10 +345,10 @@ function PAGES.riding()
 			switch("flightOffers", W.L["Flight offers"], W.L["A summon that beats flying: beside the flight map, on it, and while you fly."],
 				W.L["Shows a faster summon at a flight master's map, and once mid-flight. Never in combat or during a ride. Off: no cards."]),
 			switch("flightMapCard", W.L["Flight map card"], "", ""),
-			switch("nextStop", W.L["Next stop rides"], W.L["Offer a ride when your next quest step is near an open driver."],
-				W.L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom). It only shows when a summon saves you travel time."]),
 			switch("suggestions", W.L["Suggestions"], W.L["Suggest places you might want to go on Ride home."],
 				W.L["Shows suggestions on Ride home: your Hearthstone city while on cooldown, zones with your quests, and where your guide or arrow is sending you. Nothing is sent. Off: no suggestions."]),
+			switch("nextStop", W.L["Next stop rides"], W.L["Offer a ride when your next quest step is near an open driver."],
+				W.L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom). It only shows when a summon saves you travel time."]),
 			switch("weeklyRecap", W.L["Weekly recap"], W.L["A card with your last week, on your first login each Monday."],
 				W.L["On your first login after Monday 00:00, shows a card with your last week: rides, time saved, top driver and medals, and for drivers summons, riders served and title progress. Never in combat or in an instance. Nothing is sent. Off: no card; Show my week on the Trips tab still works."]),
 			switch("newsCard", W.L["Update card"], W.L["A small card after Wuber updates: your time saved and what's new."],
@@ -1046,7 +1046,7 @@ end
 -- file that owns the page: mod.Data(arg) -> { groups = { group ... } }, mod.Acts (each click is a UI.Act), and mod.Value(id) -> how a
 -- setting stands now (the search and the home's switches ask it).
 --   group: { id, title (a heading, or nil), rows = { row ... } }
---   row:   { id, kind, title, sub (the line under it), tip, find (more words for the search), icon, hidden (made, but not shown),
+--   row:   { id, kind, title, sub (the line under it), tip, find (more words for the search), icon, hidden (not shown; made when it first shows),
 --            off (why it can't be changed now), note (a quiet line under everything), mark (a gold line over the title),
 --            act (its name in mod.Acts; "set" by itself), arg (more fields for the act),
 --            extra = { id, label, tip, tipTitle, act, sure, off, hidden } a small button of the same row }
@@ -1081,8 +1081,12 @@ local function pillOf(r, item, page)
 	return b
 end
 local function besideFit(f, w) -- a box with its button beside it, both on one line
-	local b = f.beside
-	local bw = b and b.stands and N(b:GetWidth()) or nil
+	local b, bw = f.beside, nil
+	if b and b.stands then -- (as wide as the game draws its words: it stands at the row's edge, where a pill can't grow by itself)
+		local need = math.max(N(T.FitWidth(b.label, b.label.wuberText or "")) or 0, N(Try(b.label, "GetUnboundedStringWidth")) or 0)
+		bw = math.min(math.max(N(b:GetWidth()) or 0, math.ceil(need) + PAGE.pill + 2), math.floor(w / 2))
+		b:SetWidth(bw)
+	end
 	f:SetWidth(bw and w - bw - 8 or w)
 	if b then
 		T.PlaceOnce(b, "LEFT", f, "RIGHT", 8, 0)
@@ -1320,14 +1324,16 @@ local function sync(self)
 		for _, item in ipairs(g.rows) do
 			self.items[item.id] = item
 			local r = self.rows[item.id]
-			if not r then
+			if not r and not item.hidden then
 				r = makeRow(self, box, item)
 				self.rows[item.id] = r
 			end
-			r.off = item.hidden and true or false
-			r:SetShown(not r.off)
-			paintRow(self, r, item)
-			list[#list + 1], list[r] = r, true
+			if r then
+				r.off = item.hidden and true or false
+				r:SetShown(not r.off)
+				paintRow(self, r, item)
+				list[#list + 1], list[r] = r, true
+			end
 		end
 		for _, r in ipairs(box.rows) do -- (rows the data has no more stay behind the others, hidden)
 			if not list[r] then
@@ -1421,8 +1427,10 @@ function Mod.buildRidingPage(makePage)
 	st.riding = makePage("riding", false)
 	st.secY = { riding = { st.riding, 0 } }
 	local p = Mod.Page(st.riding, Mod, "riding")
-	st.hiddenRow, st.hiddenRowFrame = st.controls.hidden, p.rows.hidden
-	function p:onPlace() st.eatsY = self:RowTop("eatsOff") end -- (OpenSettings("eats"))
+	function p:onPlace()
+		st.eatsY = self:RowTop("eatsOff") -- (OpenSettings("eats"))
+		st.hiddenRow, st.hiddenRowFrame = st.controls.hidden, self.rows.hidden
+	end
 	p:onPlace()
 	-- Riding: Advanced
 	st.ridingAdv = makePage("riding", true)
@@ -1450,9 +1458,8 @@ end
 function Mod.buildCheckPage(makePage)
 	st.winChk = makePage("window", false)
 	local res = T.Card(st.winChk, INNER, 60, { kind = "plain" })
-	res.head = T.Text(res, "body", "white", "LEFT", "bold")
+	res.head = T.Para(res, "body", "white", INNER - 32, "bold")
 	res.head:SetPoint("TOPLEFT", res, "TOPLEFT", 16, -14)
-	T.Lines(res.head, 4)
 	res.lines = {}
 	res:Hide()
 	st.results = res
@@ -1492,9 +1499,9 @@ function Mod.layCheck()
 	local res = st.results
 	local room = st.checkPage.width - PAD * 2 - 32
 	res:SetWidth(room + 32)
+	res.head.paraW = room
 	res.head:SetWidth(room)
-	local n = N(T.ParaLines(tostring(res.head.wuberText or ""), "body", "bold", room)) or 1
-	local y = 14 + n * T.DrawnSize("body") + (n - 1) * T.Spacing("body") + 12
+	local y = 14 + math.ceil(res.head:SetPara(res.words)) + 8
 	for _, l in ipairs(res.lines) do
 		if l:IsShown() then
 			l.text.paraW = room - 24
@@ -1511,7 +1518,7 @@ end
 -- what the check found (Mod.CheckData), in the card under its row
 function Mod.showCheck(found)
 	local res = st.results
-	res.head:SetText(found.head)
+	res.words = found.head
 	res.head:SetTextColor(T.RGB(found.good and "glow" or "red"))
 	for i, item in ipairs(found.lines) do
 		local l = checkLine(res, i)

@@ -33,6 +33,6 @@ return {
 		{ id = "row", title = "before the check", after = toEnd, shows = { "Check my game", "Check" } },
 		{ id = "passed", after = check, shows = { "All %d checks passed. Your game runs Wuber fully." } },
 		{ id = "failed", data = { list = BAD }, after = check, shows = { "%d passed, %d not working (Wuber works around them)" } },
-		{ id = "driver", data = { driver = true }, after = check, shows = { { "driver line", part = true } } },
+		{ id = "driver", data = { driver = true }, after = check, shows = { "All %2$d game checks passed. %1$d driver line needs a look: see your Drive tab." } },
 	},
 }
