@@ -5,7 +5,7 @@
 --   accepted, declined, no answer, cancelled) with Cancel. (The Mage's offers are in UI.Eats.Console.) Fit rule from the start: every label is a T.Para line (wraps, the card grows) or a
 --   full-width T.Pill (T.Box bound); no typed width on a translated label. Every button refuses in combat.
 -- API: Eats.ShopDraw, Eats.SHOP_WORDS
--- Internals: WORDS, NOTE, MAX_ROWS, made, buildShop, para, pill, stepper, rankRow, put, listed, has, canMake,
+-- Internals: WORDS, NOTE, made, buildShop, para, pill, stepper, rankRow, put, listed, has, canMake,
 --   offers, kindChoices, pickedIndex, drawKind, drawMore, marks, mark, rowLabel, drawList, drawSheet, drawStatus
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage, Eats.Order, UI.Eats.Card, UI.Eats.Console
 -- Later: (none)
@@ -23,7 +23,6 @@ local T = W.Theme
 local OrderMod = W.Mod("Eats.Order")
 
 local GAP = 8
-local MAX_ROWS = 6   -- Mages listed at most
 local STEP_W, STEP_H = 120, 30 -- (2.8.0) the compact stepper at the right of a stack row
 -- (2.8.0) one point, the old ones cleared first
 local function anchor(f, ...)
@@ -217,10 +216,18 @@ local function listed()
 end
 Mod.listed = listed
 
+-- (3.0.0) the card says it of the one Mage there is, too: Mod.rowLabel
 local function rowLabel(c)
 	local where = c.sameZone and WORDS.here or OrderMod.zoneName(c.map) or "?"
 	-- (2.8.0) name, zone and fee: the title is on the order screen, under the name
 	return W.ShowName(tostring(c.name), "mage", "as") .. " \194\183 " .. where .. " \194\183 " .. W.Money(c.fee or 0)
+end
+Mod.rowLabel = rowLabel
+
+-- whether this Mage has any of what the buyer already chose (st.changing: the stacks stay); true with nothing chosen
+local function hasChosen(c, st)
+	if not st.changing or st.water + st.food == 0 then return true end
+	return st.water > 0 and offers(c, "water") or st.food > 0 and offers(c, "food") or false
 end
 
 -- (E5) the Mage's title in this client's language (Eats.Titles, guarded); the rank number until it is there
@@ -315,16 +322,23 @@ local function buildShop(card, holder, inner)
 	end
 	sh.total = function() return st.water + st.food end
 	sh.empty = para(holder, inner, "sub", "muted")
-	for i = 1, MAX_ROWS do
-		sh.rows[i] = pill(holder, inner, "", "dark", act(function()
+	-- one row for every Mage there is (made when first needed)
+	sh.row = function(i)
+		sh.rows[i] = sh.rows[i] or pill(holder, inner, "", "dark", act(function()
 			local c = sh.shownMages and sh.shownMages[i]
 			if not c then return end
 			local w, f = loadLastStacks(c)
 			-- (2.8.0) from Change Mage: the stacks already chosen stay
-			if st.changing and (st.water + st.food) > 0 then w, f = st.water, st.food end
+			-- (3.0.0) and what Order water / Order food asked for, with several Mages. A Mage without it: one stack of what they have.
+			if st.changing and (st.water + st.food) > 0 then
+				w, f = offers(c, "water") and st.water or 0, offers(c, "food") and st.food or 0
+				if w + f == 0 then w, f = offers(c, "water") and 1 or 0, offers(c, "water") and 0 or 1 end
+			end
 			st.mode, st.mage, st.water, st.food, st.waterId, st.foodId = "sheet", c.key, w, f, nil, nil
+			st.fromList = st.changing and "chosen" or "plain"
 			st.more, st.changing, st.reveal = false, nil, true -- (Ride home's list brings Order into view once)
 		end))
+		return sh.rows[i]
 	end
 	sh.head = para(holder, inner, "body", "white", "medium")
 	sh.headSub = para(holder, inner, "caption", "muted") -- (2.8.0) the Mage's title under the name
@@ -386,8 +400,13 @@ local function buildShop(card, holder, inner)
 	end))
 	-- the way back (2.8.0: the card's small Back at the top calls it; this pill is no longer drawn): an order that ended is
 	-- put away, then the list
+	-- (3.0.0) from a Mage picked in the list: the list again, as it was opened (true: the order screen stays open)
 	sh.goBack = function()
 		local o = Eats.MyOrder()
+		if st.mode == "sheet" and st.fromList and #listed() > 1 then
+			st.mode, st.more, st.changing, st.fromList = "list", false, st.fromList == "chosen" or nil, nil
+			return true
+		end
 		if o and o.state ~= "waiting" and o.state ~= "accepted" and o.id ~= st.dismissed then
 			st.dismissed = o.id
 			if #listed() == 0 then card.isOpen = false end
@@ -435,17 +454,19 @@ end
 local function drawList(sh, y)
 	local list = listed()
 	sh.shownMages = {}
-	y = put(sh.holder, sh.empty, #list == 0 and WORDS.none or false, y)
-	for i = 1, MAX_ROWS do
-		local c = list[i]
-		local r = sh.rows[i]
-		if c then
-			sh.shownMages[i] = c
-			r:SetLabel(rowLabel(c))
-			T.Tip(r, rowLabel(c))
-			y = put(sh.holder, r, true, y)
-		else
-			r:Hide()
+	y = put(sh.holder, sh.empty, #list == 0 and WORDS.none or #list > 1 and W.Plural(#list, "%d Mage delivering", "%d Mages delivering") or false, y)
+	-- the Mages who have what was chosen first; the others say what they do bring
+	for _, first in ipairs({ true, false }) do
+		for _, c in ipairs(list) do
+			if hasChosen(c, sh.st) == first then
+				local i = #sh.shownMages + 1
+				local r = sh.row(i)
+				local label = rowLabel(c) .. (first and "" or " \194\183 " .. (offers(c, "water") and WORDS.water or WORDS.food))
+				sh.shownMages[i] = c
+				r:SetLabel(label)
+				T.Tip(r, label)
+				y = put(sh.holder, r, true, y)
+			end
 		end
 	end
 	return y

@@ -35,6 +35,7 @@ local WORDS = W.LWords(function() return {
 	start = W.L["Start delivering"],
 	orderWater = W.L["Order water"],
 	orderFood = W.L["Order food"],
+	all = W.L["See all"],
 	back = W.L["Back"],
 	combat = W.L["After combat"],
 	noSpell = W.L["Learn Conjure Water or Conjure Food to deliver."],
@@ -47,17 +48,22 @@ local wantOrder = nil -- (2.7.7) set by Eats.OpenOrder() for a card drawn after 
 
 -- the Mages who have something to bring (Eats.OpenCouriers only looks, whatever tools/marks.lua makes of its name)
 local function delivering() return Eats.OpenCouriers() end
+-- "Miarosalind \194\183 In your zone \194\183 15s", as a row of the order screen's list says it (UI.Eats.Shop loads after this file)
+local function mageLine(c)
+	local shop = W.modules["UI.Eats.Shop"] and W.Mod("UI.Eats.Shop")
+	return shop and shop.rowLabel and shop.rowLabel(c) or nil
+end
 
 -- [data]
 -- What the card shows, from the engine and from what the card itself remembers: arg = { card (which one), open (the buyer opened the
 -- order screen), mage (the Mage opened the console), dismissed (the ended order that was put away), refused (a button) }.
 -- out.view: nil no card at all | "first" the first look | "order" the order screen | "console" the Mage's console
---   picture, line, count         the first look: which picture, and the words beside it
---   water, food, start, back     its buttons, as offers
+--   picture, line, count         the first look: which picture, and the words beside it (count: the one Mage by name, or how many)
+--   all, water, food, start, back     its buttons, as offers
 --   trouble, troubleTip          orders are not getting through, and what the login check found
 --   note                         a quiet line under everything
 --   refused, refusedWords        the button (its name on the card) a click could not use just now, and what it says until it can
-local FIELDS = { "refused", "refusedWords", "view", "picture", "line", "count", "water", "food", "start", "back", "trouble", "troubleTip", "note" }
+local FIELDS = { "refused", "refusedWords", "view", "picture", "line", "count", "all", "water", "food", "start", "back", "trouble", "troubleTip", "note" }
 local NOBODY = {}
 
 -- the login check's answers (names of game calls: never translated), for whoever is asked what is wrong
@@ -121,7 +127,9 @@ function Mod.Data(arg, out)
 		food = food or Eats.CourierOffers(c, "food")
 	end
 	out.view, out.line = "first", WORDS.title
-	out.count = #mages > 0 and W.Plural(#mages, "%d Mage delivering", "%d Mages delivering") or nil -- (it wraps)
+	-- (the one Mage there is by name; several: how many, and the way to all their names)
+	out.count = #mages == 1 and mageLine(mages[1]) or #mages > 0 and W.Plural(#mages, "%d Mage delivering", "%d Mages delivering") or nil -- (it wraps)
+	out.all = #mages > 1 and { label = WORDS.all, act = "all", arg = { card = card } } or nil
 	out.water = water and { label = WORDS.orderWater, act = "order", arg = { card = card, water = true } } or nil
 	out.food = food and { label = WORDS.orderFood, act = "order", arg = { card = card, food = true } } or nil
 	return out
@@ -144,14 +152,15 @@ local function act(tag, button, fn)
 	end
 end
 Mod.Acts = {
-	-- the order screen, on the best Mage for these kinds
+	-- every Mage by name
+	all = act("card-all", function() return "seeAll" end, function(card) card.wantOrder = { kinds = false } end),
+	-- the order screen: the Mage's own page, or the list of names when there are several
 	order = act("card-order", function(arg) return arg.water and "orderWater" or "orderFood" end, function(card, arg)
 		card.wantOrder = { kinds = { water = arg.water, food = arg.food } }
 	end),
 	-- back to the first look; an order that ended is put away
 	back = act("card-back", function() return "back" end, function(card)
-		if card.shop then card.shop.goBack() end
-		card.isOpen = false
+		card.isOpen = card.shop ~= nil and card.shop.goBack() == true
 	end),
 	-- a Mage opens for orders (and signs up the first time)
 	start = act("card-mage", function() return "mageBtn" end, function(card)
@@ -237,7 +246,9 @@ local function furnish(card)
 	card.heroName = card.hero:Add(T.Text(card.hero.body, "body", "white", "LEFT", "bold"))
 	nameIt(card.heroName)
 	card.heroLine = card.hero:Add(T.Text(card.hero.body, "sub", "white", "LEFT", "regular"))
-	card.heroCount = card.hero:Add(T.Text(card.hero.body, "caption", "quiet", "LEFT", "regular"))
+	card.heroCount = T.Text(card.hero.body, "caption", "quiet", "LEFT", "regular")
+	card.seeAll = T.Pill(card.hero.body, WORDS.all, "ghost", 72, 20)
+	card.hero:Row({ card.heroCount, card.seeAll }, { fill = card.heroCount })
 	c:Row({ card.picBox, card.hero }, { fill = card.hero, gap = "gap.big" })
 	-- orders are not getting through: said in one line, what the login check found in its tooltip
 	card.trouble = c:Add(T.Text(c.body, "sub", "warn", "LEFT", "medium"))
@@ -256,7 +267,7 @@ local function furnish(card)
 	end
 end
 
-local OFFERS = { orderWater = "water", orderFood = "food", mageBtn = "start", back = "back" }
+local OFFERS = { seeAll = "all", orderWater = "water", orderFood = "food", mageBtn = "start", back = "back" }
 local LINES = { heroLine = "line", heroCount = "count", trouble = "trouble", noteLine = "note" }
 -- the card as d says. shopH, conH: how tall the order screen and the console were drawn in it
 local function paint(card, d, shopH, conH)
@@ -308,17 +319,20 @@ local function pickMage(kinds)
 	return any
 end
 
--- (2.7.7) the order screen open on this card: with kinds, the sheet of the Mage who has them with one stack of each chosen;
--- without, the list of Mages
+-- (2.7.7) the order screen open on this card, one stack of each of the kinds chosen: the page of the one Mage there is, or (3.0.0) the
+-- list of every Mage's name to choose from; without kinds always the list
 local function applyOrder(card, kinds)
 	card.isOpen = true
 	if not card.shop and type(Eats.ShopDraw) == "function" then Eats.ShopDraw(card, card.shopHolder, card.inner) end
 	local st = card.shop and card.shop.st
 	if not st then return end
 	st.note, st.more, st.changing = nil, false, nil
-	st.reveal = true -- (2.8.0) Ride home's list brings the order screen's Order button into view once (Eats.HomeReveal)
+	st.reveal, st.fromList = true, nil -- (2.8.0) Ride home's list brings the order screen's Order button into view once (Eats.HomeReveal)
 	local c = type(kinds) == "table" and pickMage(kinds) or nil
-	if c then
+	if c and #delivering() > 1 then
+		st.mode, st.mage, st.waterId, st.foodId, st.reveal, st.changing = "list", nil, nil, nil, nil, true
+		st.water, st.food = kinds.water and 1 or 0, kinds.food and 1 or 0
+	elseif c then
 		st.mode, st.mage, st.waterId, st.foodId = "sheet", c.key, nil, nil
 		st.water = (kinds.water and Eats.CourierOffers(c, "water")) and 1 or 0
 		st.food = (kinds.food and Eats.CourierOffers(c, "food")) and 1 or 0
@@ -443,8 +457,8 @@ function Eats.OpenMage()
 end
 
 -- (2.7.7) Eats.OpenOrder(kinds) -> true: the Wuber window on Ride home with the Eats card's order screen open. kinds
--- ({ water = true, food = true }, either or both): the order sheet of the first Mage listed who offers them, one stack of each
--- chosen; nil: the list of Mages. Refused (false) in a fight or with Eats not on. Nothing is sent: the player orders on the sheet.
+-- ({ water = true, food = true }, either or both): one stack of each chosen, on the order sheet of the one Mage there is or (several)
+-- in the list of their names; nil: the list of Mages. Refused (false) in a fight or with Eats not on. Nothing is sent: the player orders on the sheet.
 function Eats.OpenOrder(kinds)
 	if not Eats.IsOn() or W.InCombat() then return false end
 	local ui = UI
@@ -618,7 +632,7 @@ end
 
 W.Listen("EATS", function(what)
 	-- (2.8.2) an order for this Mage to answer, or the buyer's order just accepted: Ride home is on the card's page
-	if (what == "offer" or what == "accepted") and Eats.IsOn() and cardPage() then
+	if (what == "offer" or what == "accepted") and Eats.IsOn() and not Eats.HomeUp() and cardPage() then
 		if type(UI) == "table" and type(UI.Refresh) == "function" then W.Safe("eats-card-page", UI.Refresh, true) end
 	end
 	Eats.RefreshCard()

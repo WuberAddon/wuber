@@ -90,6 +90,76 @@ test("v3 eats card: an error in a click counts for Wuber Eats' own switch-off an
 	T.clean(w)
 end)
 
+-- three Mages, as the engine hears them: two with water and food, one with food alone
+local function three(c)
+	local heard = {}
+	for i, n in ipairs({ "Miarosalind", "Talvenorith", "Bramwell" }) do
+		heard[i] = { key = n:lower() .. "-demo", name = n, map = 1454, sameZone = true, water = i < 3 and 20 or 0, food = 20, fee = 1000 * i, rank = i, age = 2 }
+	end
+	c.W.Eats.Couriers = function() return heard end
+	c.W.Eats.RefreshCard()
+end
+local function names(sh)
+	local out = {}
+	for _, r in ipairs(sh.rows) do if H.visible(r) then out[#out + 1] = E.text(r.label) end end
+	return out
+end
+
+test("v3 eats several Mages: See all and Order water both lead to every name in one click, and a name to its order", function()
+	local w, b = world()
+	local card = E.card(b, 324)
+	ok(not H.visible(card.seeAll), "one Mage: no See all")
+	three(b)
+	w:advance(0.5)
+	eq(E.text(card.heroCount), "3 Mages delivering")
+	b:clickOn(card.seeAll)
+	w:advance(0.5)
+	local sh = card.shop
+	eq(#names(sh), 3, "all three")
+	b:clickOn(card.back)
+	w:advance(0.5)
+	b:clickOn(card.orderWater)
+	w:advance(0.5)
+	local n = names(sh)
+	eq(#n, 3, "all three")
+	ok(n[1]:find("Miarosalind", 1, true) and n[2]:find("Talvenorith", 1, true), "who has water comes first")
+	ok(n[3]:find("Bramwell", 1, true) and n[3]:find("Food", 1, true), "who has none says what they bring: " .. n[3])
+	b:clickOn(sh.rows[2])
+	w:advance(0.5)
+	eq(sh.st.mage, "talvenorith-demo") eq(sh.st.water, 1) eq(sh.st.food, 0)
+	ok(H.visible(sh.order), "Order is there")
+	eq(b.W.Eats.MyOrder(), nil, "nothing is ordered yet")
+	b:clickOn(card.back)
+	w:advance(0.5)
+	eq(#names(sh), 3, "Back: the names again")
+	b:clickOn(sh.rows[3])
+	w:advance(0.5)
+	eq(sh.st.water, 0) eq(sh.st.food, 1, "one stack of what this Mage has")
+	ok(H.visible(sh.order), "and Order is there")
+	b:clickOn(card.back)
+	w:advance(0.5)
+	b:clickOn(card.back)
+	w:advance(0.5)
+	ok(H.visible(card.orderWater), "Back twice: the first look")
+	done(w)
+end)
+
+test("v3 eats several Mages: nine Mages are nine names", function()
+	local w, b = world()
+	local card = E.card(b, 324)
+	local heard = {}
+	for i = 1, 9 do heard[i] = { key = "m" .. i, name = "Mage" .. i, map = 1454, sameZone = true, water = 20, food = 20, fee = 1000, rank = 1, age = i } end
+	b.W.Eats.Couriers = function() return heard end
+	b.W.Eats.RefreshCard()
+	b:clickOn(card.seeAll)
+	w:advance(0.5)
+	eq(#names(card.shop), 9)
+	table.remove(heard)
+	b.W.Eats.RefreshCard()
+	eq(#names(card.shop), 8, "one who stops goes")
+	done(w)
+end)
+
 -- (the new Ride home asks for a block; nothing else on the page knows this file)
 test("v3 eats block: Ride home's block is this card, comes and goes by itself, and brings Order into view once", function()
 	local w, b, m = world()
@@ -108,7 +178,7 @@ test("v3 eats block: Ride home's block is this card, comes and goes by itself, a
 	w:advance(1)
 	local card = UI.BlockPart("home", "eats", col.body)
 	ok(card and H.visible(card), "the card stands on the page")
-	eq(E.text(card.heroCount), "1 Mage delivering")
+	eq(E.text(card.heroCount), MAGE .. " \194\183 In your zone \194\183 50s", "the one Mage by name")
 	b:scrollIntoView(card.orderWater)
 	b:clickOn(card.orderWater)
 	w:advance(2)
