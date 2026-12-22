@@ -485,6 +485,8 @@ function Mod.Refresh()
 			marker.aura:Hide()
 			marker:Hide()
 		else
+			local size = math.min(CFG.markerSize, m.ringSize) -- (as large as the ring in it)
+			marker:SetSize(size, size)
 			marker:Show()
 			marker.aura:SetSize(math.min(CFG.markerInner, m.ringInner))
 			marker.aura:SetTone(v.quiet and "plain" or "open")
