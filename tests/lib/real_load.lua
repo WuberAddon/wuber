@@ -182,11 +182,13 @@ end
 -- The Core and Net folders and the TOC of the release tagged tag (a light client loads nothing else), from the clone at
 -- repo. They are extracted once into <temporary folder>/wuber-release-<tag>-<commit> and used again by every later run; the
 -- folder is never changed after its "complete" mark is written. Returns the folder that holds Wuber.toc, or nil and why (no
--- git, or a clone without the tags, as the shallow checkouts of the hosted suite).
-function RL.release(repo, tag)
+-- git, or a clone without the tags, as the shallow checkouts of the hosted suite). must = true: a tag that is not here is fetched,
+-- and it errors instead (tests/lib/oldcommit.lua): what a safety test asks for.
+function RL.release(repo, tag, must)
 	repo = repo:gsub("\\", "/")
 	local rev = sh('git -C "' .. repo .. '" rev-parse --verify --quiet "' .. tag .. '^{commit}"')
 	rev = rev and rev:match("^(%x%x%x%x%x%x%x+)%s*$")
+	if must and not rev then rev = dofile((debug.getinfo(1, "S").source:gsub("^@", ""):gsub("real_load%.lua$", "")) .. "oldcommit.lua")(repo, tag) end
 	if not rev then return nil, "no " .. tag .. " in this clone (no git, or a shallow checkout without tags)" end
 	local tmp = os.getenv("WUBER_RELEASE_CACHE") or os.getenv("TMPDIR") or os.getenv("TEMP") or os.getenv("TMP") or "/tmp"
 	tmp = tmp:gsub("\\", "/"):gsub("/+$", "")
@@ -199,6 +201,7 @@ function RL.release(repo, tag)
 			sh('git -C "' .. repo .. '" archive ' .. rev .. ' Wuber/Wuber.toc Wuber/Core Wuber/Net | tar -x -C "' .. dir .. '"')
 		end
 		if not exists(dir .. "/Wuber/Wuber.toc") or not exists(dir .. "/Wuber/Core/Base.lua") then
+			if must then error("could not extract " .. tag .. " into " .. dir, 0) end
 			return nil, "could not extract " .. tag .. " into " .. dir
 		end
 		local f = io.open(mark, "wb")

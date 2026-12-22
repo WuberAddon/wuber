@@ -10,9 +10,10 @@ From a branch in your own git worktree it runs, in order, and stops at the first
      the changed files draw)
   4. the scrub check of the commit being pushed (every file and file name, read from git, nothing unpacked)
      and of the pull request text, with the public list and, with --private-list <file>, that list too. The
-     scrub rules and the public list are taken from the base (origin/main), so a branch cannot loosen its
+     scrub rules and the public list are taken from the base, so a branch cannot loosen its
      own check. Hits are shown as file:line:column and pattern name, never the text.
-then pushes the checked commit to its branch (never main, never force) and opens a pull request to main from
+then pushes the checked commit to its branch (never main or a long branch, never force) and opens a pull request
+to main, or to the long branch it grew from (tools/long-branches.txt; --base says it outright), from
 a template: what changed, why, the test that proves it, the check results and "Fixes #n" (--issue n).
 
 Usage (from your worktree):
@@ -36,6 +37,9 @@ import tarfile
 import io
 import time
 import types
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "ci-overflow"))
+from common import long_branches  # noqa: E402
 
 PREFIXES = ("claude/", "google/")
 LOG_DIR = os.path.join("tests", "out", "pr-ready")
@@ -268,7 +272,7 @@ def parse_args(argv):
     p.add_argument("--issue", help='issue number: adds "Fixes #n"')
     p.add_argument("--quick", action="store_true", help="only the tests for the changed files, not the whole suite")
     p.add_argument("--private-list", help="also scrub with this private pattern list (a file outside the repo)")
-    p.add_argument("--base", default="origin/main", help="what the branch is compared with (default origin/main)")
+    p.add_argument("--base", help="what the branch is compared with (default origin/main, or the long branch it grew from)")
     p.add_argument("--shards", type=int, default=16, help="suite shards (default 16)")
     p.add_argument("--lua", help="Lua 5.1 interpreter (default WUBER_LUA, LUA, lua5.1)")
     p.add_argument("--bash", help="bash for the suite (default PR_READY_BASH; on Windows Git's bash)")
@@ -284,6 +288,19 @@ def parse_args(argv):
     for k in ("what", "why", "test", "not_proven"):
         setattr(a, k, read_text(getattr(a, k)))
     return a
+
+
+def find_base(r, longs, sha, no_fetch):
+    """origin/main, or the long branch this work grew from: they share a commit that main does not have (as tools/branch-base.sh)."""
+    for b in longs:
+        if not no_fetch:
+            r.run(["git", "fetch", "-q", "origin", "main", b])
+        code, mb = r.query(["git", "merge-base", "origin/" + b, sha])
+        if code == 0 and mb:
+            code, _ = r.query(["git", "merge-base", "--is-ancestor", mb, "origin/main"])
+            if code == 1:
+                return "origin/" + b
+    return "origin/main"
 
 
 def main(argv=None, runner=None, out=sys.stdout):
@@ -303,6 +320,10 @@ def main(argv=None, runner=None, out=sys.stdout):
         return 2
     if not branch.startswith(a.prefix) or len(branch) <= len(a.prefix):
         say("pr-ready: STOP: branch %s does not start with %s" % (branch, a.prefix))
+        return 2
+    longs = long_branches(os.path.join(repo, "tools", "long-branches.txt"))
+    if branch in longs:
+        say("pr-ready: STOP: %s collects pull requests; work on a branch of your own" % branch)
         return 2
     _, gitdir = r.query(["git", "rev-parse", "--git-dir"])
     _, common = r.query(["git", "rev-parse", "--git-common-dir"])
@@ -328,6 +349,12 @@ def main(argv=None, runner=None, out=sys.stdout):
         say("pr-ready: note: gh is missing or not logged in; a real run would stop here")
     say("pr-ready: %s at %s in %s%s" % (branch, sha[:10], repo, " (dry run)" if a.dry_run else ""))
 
+    if not a.base:
+        a.base = find_base(r, longs, sha, a.no_fetch)
+    # the branch the pull request goes into: main, unless the base is a long branch
+    into = a.base[len("origin/"):] if a.base.startswith("origin/") and a.base[len("origin/"):] in longs else "main"
+    if into != "main":
+        say("pr-ready: the pull request goes into %s" % into)
     if not a.no_fetch:
         remote, _, ref = a.base.partition("/")
         if ref:
@@ -461,7 +488,7 @@ def main(argv=None, runner=None, out=sys.stdout):
 
     body = pr_body(a, results, skipped)
     # 5 push the checked commit: never main, never force
-    if branch in ("main", "master") or not branch.startswith(a.prefix):
+    if branch in ["main", "master"] + longs or not branch.startswith(a.prefix):
         return 2
     say("[push] %s -> origin %s" % (sha[:10], branch))
     code, text = r.run(["git", "push", "origin", sha + ":refs/heads/" + branch])
@@ -480,7 +507,7 @@ def main(argv=None, runner=None, out=sys.stdout):
         say("title: " + a.title)
         say(body.rstrip())
         say("---")
-        cmd = ["gh", "pr", "create", "--base", "main", "--head", branch, "--title", a.title, "--body-file", "<the text above>"]
+        cmd = ["gh", "pr", "create", "--base", into, "--head", branch, "--title", a.title, "--body-file", "<the text above>"]
         if a.draft:
             cmd.append("--draft")
         r.run(cmd)
@@ -490,7 +517,7 @@ def main(argv=None, runner=None, out=sys.stdout):
     fd, body_file = tempfile.mkstemp(suffix=".md", prefix="pr-ready-")
     with os.fdopen(fd, "w", encoding="utf-8") as f:
         f.write(body)
-    cmd = ["gh", "pr", "create", "--base", "main", "--head", branch, "--title", a.title, "--body-file", body_file]
+    cmd = ["gh", "pr", "create", "--base", into, "--head", branch, "--title", a.title, "--body-file", body_file]
     if a.draft:
         cmd.append("--draft")
     try:

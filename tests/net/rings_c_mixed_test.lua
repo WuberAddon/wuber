@@ -1,5 +1,5 @@
 -- Rings: a 2.6.4 client and a newer client still find each other with Leylines on.
--- 2.6.4 is commit eef37d4 (no tag yet): its Wuber/ folder is extracted outside the repo with git archive and half of a small
+-- 2.6.4 is commit eef37d4 (from before its tag): its Wuber/ folder is extracted outside the repo with git archive and half of a small
 -- swarm loads from it (the swarm's o.oldDir / o.oldShare). The run must show, in both directions, a rider holding an open
 -- driver of the other version, a rider whose ring home is a driver of the other version, and no Lua error.
 -- Two runs: the newer clients with the lists pinned to M (the frozen 2.6.4 format, and the packed list's off switch), and the
@@ -8,7 +8,7 @@ local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local H = T.H
 
-local BASE = "eef37d4"
+local BASE = "eef37d4ccebd8e7c610667def5b9fe4b95ce2644"
 
 local function sh(cmd)
 	local f = io.popen(cmd .. " 2>&1")
@@ -18,30 +18,23 @@ local function sh(cmd)
 	return out, good
 end
 
--- 2.6.4 as released, extracted to a folder of its own outside the repository: the folder, or nil (and a SKIP line) when
--- git or the commit is not there.
+-- 2.6.4 as released, extracted to a folder of its own outside the repository. It errors when that cannot be had: a test that needs
+-- the old version and does not get it fails (the hosted suite's clone holds one commit; tests/lib/oldcommit.lua fetches this one).
 local function extract(who)
 	local repo = (T.dir .. "/.."):gsub("\\", "/")
 	local tmp = os.tmpname()
 	os.remove(tmp)
 	local dir = tmp .. "_wuber264"
-	local _, okGit = sh("git --version")
-	if not okGit then print("SKIP " .. who .. ": git is not available") return nil end
+	dofile(T.dir .. "/lib/oldcommit.lua")(repo, BASE)
 	sh('mkdir "' .. dir .. '"')
-	local out, good = sh('git -C "' .. repo .. '" archive ' .. BASE .. ' Wuber | tar -x -C "' .. dir .. '"')
-	if not good then
-		print("SKIP " .. who .. ": cannot extract " .. BASE .. " (" .. tostring(out):sub(1, 120) .. ")")
-		return nil
-	end
+	local out = sh('git -C "' .. repo .. '" archive ' .. BASE .. ' Wuber | tar -x -C "' .. dir .. '"')
 	-- 2.6.4 as released: version 2.6.4 (the commit still says 2.6.3), the rings build switched on as shipped
 	local base = dir .. "/Wuber/Core/Base.lua"
 	local bf = io.open(base, "rb")
 	local src = bf and bf:read("*a")
 	if bf then bf:close() end
 	if not src or src == "" then
-		-- (io.popen's close says nothing in Lua 5.1: a clone without that commit, as a shallow CI checkout, extracts nothing)
-		print("SKIP " .. who .. ": " .. BASE .. " is not in this clone (shallow checkout?)")
-		return nil
+		error(who .. ": could not extract " .. BASE .. " (" .. tostring(out):sub(1, 200) .. ")", 0)
 	end
 	local patched, n = (src or ""):gsub('W%.VERSION = "2%.6%.3"', 'W.VERSION = "2.6.4"')
 	if n ~= 1 then error(who .. ": W.VERSION line not found in " .. BASE) end
@@ -101,7 +94,6 @@ end
 
 test("rings: 2.6.4 and newer clients discover each other with Leylines on", function()
 	local dir = extract("rings_c_mixed")
-	if not dir then return end
 	local t0 = os.clock()
 	local seen, home, scn, nOld = mixedRun(dir, false, false)
 	print(string.format("rings_c_mixed: %d old / %d clients, seen new>old %d old>new %d, home new>old %d old>new %d, %.1f s cpu",
@@ -116,7 +108,6 @@ end)
 
 test("rings packed: a realm of 2.6.4 and 2.6.5 clients: both find each other, the 2.6.5 clients send each other the packed list, and no Z ever goes to a 2.6.4 client", function()
 	local dir = extract("rings_c_mixed packed")
-	if not dir then return end
 	local t0 = os.clock()
 	local seen, home, scn, nOld = mixedRun(dir, true, true)
 	local old = {}

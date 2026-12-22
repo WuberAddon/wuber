@@ -228,6 +228,7 @@ function Clicks.tests(...)
 			T.test(Clicks.name(version, part), function()
 				local cpu = os.clock()
 				local bad, r, n, p = Clicks.walk(version, part)
+				T.checked() -- (a walk that shows no screen or clicks nothing is a problem in the list)
 				if TRACE and r then
 					local skipped = 0
 					for _ in pairs(r.skippedScreens) do skipped = skipped + 1 end

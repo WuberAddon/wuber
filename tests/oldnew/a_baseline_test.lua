@@ -22,7 +22,7 @@ end
 
 test("baseline: tests/fixtures/baseline-main.txt names the last main commit merged into this branch", function()
 	local wrong = Base.stale()
-	if wrong then error(wrong, 0) end
+	ok(not wrong, wrong)
 end)
 
 test("baseline: the old Wuber is that commit's own code, and a window given it runs it and nothing of this tree", function()
