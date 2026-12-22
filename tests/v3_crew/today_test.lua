@@ -22,7 +22,7 @@ local function compare(a, d, state)
 	for _, s in ipairs(a:visibleTexts()) do shown[s] = true end
 	local n = 0
 	for _, s in ipairs(words(d, {})) do
-		if s ~= "My own window" and s ~= "Add by name" then -- (tooltip titles)
+		if s ~= "My own window" and s ~= "Add by name" and s ~= "Alert character" then -- (tooltip titles)
 			n = n + 1
 			ok(shown[s], state .. ": today's page does not say: " .. s .. "\nit says: " .. T.list(a:visibleTexts(), " | "))
 		end

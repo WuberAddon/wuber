@@ -106,6 +106,39 @@ test("v3 crew acts: a member can't add; Leave tells the captain; a captain's cre
 	T.clean(w)
 end)
 
+test("v3 crew acts: Leave is for the crew it was drawn for: in another captain's crew by then, she stays there", function()
+	local w, a, b = pair()
+	local c = w:addClient(T.CAL, { spot = "Orgrimmar", class = "WARLOCK" })
+	w:group({ T.ANA, T.BEA, T.CAL })
+	T.settle(w)
+	local function joins(captain, name)
+		captain.W.Drive.OfferCrew(T.BEA) w:advance(3)
+		b.W.Drive.AnswerOffer(name, true) w:advance(5)
+	end
+	joins(a, T.ANA)
+	local Mod = C.crewMod(b)
+	local leave = C.copy(data(Mod).leave)
+	joins(c, T.CAL)
+	eq(b.W.Drive.char().captain, T.CAL)
+	local n = #w.addonLog
+	local yes, why = C.click(Mod, leave)
+	eq(yes, false) eq(why, "changed") eq(b.W.Drive.char().captain, T.CAL, "still in Cal's crew") eq(#w.addonLog, n, "nothing sent")
+	ok(data(Mod).leave.arg ~= leave.arg, "another crew is another button: a first click does not count for it")
+	C.click(Mod, data(Mod).leave)
+	eq(b.W.Drive.char().captain, "")
+	T.clean(w)
+end)
+
+test("v3 crew acts: a Remove drawn while I was captain does nothing once I am in somebody's crew", function()
+	local w, a, W, DR = C.driver({ crew = { { T.BEA, "lock" }, { T.CAL } }, group = { T.BEA, T.CAL } })
+	local Mod, seen = C.crewMod(a), C.toasts(a)
+	local remove = C.copy(C.find(data(Mod).members, "cal brown").offer)
+	W.Char().captain = T.BEA
+	local yes, why = C.click(Mod, remove)
+	eq(yes, false) eq(why, "changed") eq(#seen, 0) ok(DR.CrewEntry("cal brown"), "Cal still stands in Bea's crew")
+	T.clean(w)
+end)
+
 test("v3 crew acts: a station's switch, my window, and the split are saved and said", function()
 	local w, a, W, DR = C.driver({ crew = { { T.BEA, "lock" } }, group = { T.BEA } })
 	W.SetAdvanced(true)
@@ -186,6 +219,56 @@ test("v3 wizard acts: through the three steps with a friend: pick, offers to the
 	T.clean(w)
 end)
 
+test("v3 wizard acts: Done and Whoever clicks first save the order that was drawn, or nothing", function()
+	local w, a, b = pair()
+	local Mod, W, DR = C.wizardMod(a), a.W, a.W.Drive
+	Mod.Acts.open(3)
+	W.Char().wizard = nil
+	local d = data(Mod)
+	eq(C.titles(d.summoners), "You (Ana Smith)")
+	local done, off = C.copy(d.main), C.copy(d.summoners[1].switch)
+	DR.OfferCrew(T.BEA) w:advance(3)
+	b.W.Drive.AnswerOffer(T.ANA, true) w:advance(5)
+	-- Bea is ticked as well now, but the page with these buttons did not show her
+	for _, btn in ipairs({ done, off }) do
+		local yes, why = C.click(Mod, btn)
+		eq(yes, false, btn.act) eq(why, "changed") eq(#DR.Summoners(), 0, btn.act .. " saved nobody") ok(not W.Char().wizard, "not set up yet")
+	end
+	d = data(Mod)
+	eq(C.titles(d.summoners), "You (Ana Smith), Bea Jones")
+	-- "Whoever clicks first" off again makes the first one drawn the main caster
+	C.click(Mod, d.anyone)
+	local back = C.copy(data(Mod).anyone)
+	C.click(Mod, data(Mod).summoners[2].up)
+	local caster = W.Char().caster
+	local yes, why = C.click(Mod, back)
+	eq(yes, false) eq(why, "changed") eq(W.Char().caster, caster)
+	C.click(Mod, data(Mod).main)
+	eq(T.list(DR.Summoners(), ","), "bea jones,ana smith") eq(W.Char().wizard, true)
+	T.clean(w)
+end)
+
+test("v3 wizard acts: Find two clickers: one who said Yes has no button left; one who does not answer has", function()
+	local w, a, b = pair()
+	local Mod, DR = C.wizardMod(a), a.W.Drive
+	a.W.Clickers.AvailList = function() return { { key = "bea jones", name = T.BEA } } end
+	Mod.Acts.open()
+	Mod.page.step, Mod.page.choice = 2, "solo"
+	eq(C.click(Mod, data(Mod).people[1].offer), true)
+	w:advance(3)
+	local again = C.copy(data(Mod).people[1].offer)
+	eq(again.label, "Ask again")
+	b.W.Drive.AnswerOffer(T.ANA, true) w:advance(5)
+	local it = data(Mod).people[1]
+	eq(it.sub, "Bea Jones joined") eq(it.offer, nil, "nothing left to ask her")
+	local yes, why = C.click(Mod, again)
+	eq(yes, false) eq(why, "changed")
+	-- taken without Wuber, she can still be asked: her Yes makes her a member with it
+	DR.CrewEntry("bea jones").app = false
+	eq(C.click(Mod, data(Mod).people[1].offer), true)
+	T.clean(w)
+end)
+
 test("v3 wizard acts: back goes one step; opening again starts over and keeps the names added", function()
 	local w, a = C.driver()
 	local Mod = C.wizardMod(a)
@@ -211,7 +294,9 @@ test("v3 wizard acts: a move or a tick that no longer fits changes nothing", fun
 	DR.RemoveCrew(T.BEA)
 	local yes, why = C.click(Mod, up)
 	eq(yes, false) eq(why, "changed") eq(T.list(DR.Summoners(), ","), W.myKey .. ",cal brown")
-	eq(C.click(Mod, tick), true) eq(T.list(DR.Summoners(), ","), W.myKey)
+	yes, why = C.click(Mod, tick)
+	eq(yes, false, "Cal's tick was drawn with Bea above him") eq(why, "changed") eq(T.list(DR.Summoners(), ","), W.myKey .. ",cal brown")
+	eq(C.click(Mod, data(Mod).summoners[2].switch), true) eq(T.list(DR.Summoners(), ","), W.myKey)
 	local on = C.copy(data(Mod).summoners[2].switch)
 	DR.RemoveCrew(T.CAL)
 	yes, why = C.click(Mod, on)

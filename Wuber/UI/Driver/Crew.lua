@@ -611,7 +611,7 @@ function Mod.Data(arg, out)
 		and W.L["Share customer notes with this window and see the chat requests it hears. Only mark your own characters."] or nil
 	if not captain then
 		out.othersHead, out.others, out.add, out.split, out.setup = nil, nil, nil, nil, nil
-		out.leave = Button(out.leave, W.L["Leave this crew"], "leave", nil,
+		out.leave = Button(out.leave, W.L["Leave this crew"], "leave", DR.CaptainKey(),
 			W.L["You stop helping this captain: no more portal calls, their invites aren't accepted for you. Click twice."])
 		out.leave.sure = W.L["Click again to leave"]
 		return out
@@ -651,7 +651,7 @@ function Acts.add(text)
 end
 
 function Acts.remove(a)
-	if not DR.CrewEntry(a.key) then return redraw(false, "changed") end
+	if not DR.IsCaptain() or not DR.CrewEntry(a.key) then return redraw(false, "changed") end
 	if not DR.RemoveCrew(a.name) then return redraw(false, "failed") end
 	toast(W.Lf("%s is out of your crew", short(a.name)), "info")
 	return redraw(true)
@@ -677,9 +677,10 @@ function Acts.casterPart(percent) return redraw(DR.SetOpt("cutCaster", percent) 
 function Acts.setup() return D.ShowScreen("wizard") end
 function Acts.back() return D.ShowScreen("console") end
 
--- The second click of "Leave this crew". Never for a captain: the same call breaks up a captain's own crew.
-function Acts.leave()
-	if DR.IsCaptain() then return redraw(false, "changed") end
+-- The second click of "Leave this crew": the crew of this captain (a key), not one joined since. Never for a captain: the
+-- same call breaks up a captain's own crew.
+function Acts.leave(captain)
+	if DR.IsCaptain() or DR.CaptainKey() ~= captain then return redraw(false, "changed") end
 	DR.LeaveCrew()
 	toast(W.L["You left the crew"], "info")
 	return D.ShowScreen("console")

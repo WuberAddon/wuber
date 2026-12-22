@@ -156,6 +156,7 @@ test("v3 wizard data: step 3 alone: she is the main caster, nothing to order; th
 	eq(d.checks[2].icon, "close") eq(d.checks[2].tone, "bad") eq(d.checks[2].tip, "2 clickers to go Fix it on your console's Ready card.")
 	eq(d.checks[3].icon, "star") eq(d.checks[3].iconTone, nil)
 	eq(d.alert.label, "I have a second account to alert") eq(d.alert.act, "alertSettings")
+	eq(d.alert.title, "Alert character", "the tooltip's own title")
 	eq(d.main.label, "Done") eq(d.main.act, "done") eq(d.main.tip, "Finish the setup and go back to your console. Press Open there to take riders.")
 	T.clean(w)
 end)
@@ -184,9 +185,9 @@ test("v3 wizard data: step 3 with a crew: the order in words, the arrows, no Wub
 	eq(d.summoners[2].up.label, "Earlier") eq(d.summoners[2].up.arg.by, -1) eq(d.summoners[2].up.arg.past, "bea jones")
 	eq(d.summoners[2].down.label, "Later") eq(d.summoners[2].down.arg.past, "cal brown")
 	ok(d.summoners[3].tip:find("^A Warlock without Wuber")) ok(d.summoners[1].tip:find("^A Warlock with Wuber"))
-	eq(d.anyone.label, "Whoever clicks first") eq(d.anyone.on, false) eq(d.anyone.arg, true)
+	eq(d.anyone.label, "Whoever clicks first") eq(d.anyone.on, false) eq(d.anyone.arg.on, true)
 	W.Char().caster = "-"
-	eq(wiz(a).anyone.on, true) eq(wiz(a).anyone.arg, false)
+	eq(wiz(a).anyone.on, true) eq(wiz(a).anyone.arg.on, false)
 	T.clean(w)
 end)
 

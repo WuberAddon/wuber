@@ -1138,6 +1138,12 @@ local TIPS = W.LWords(function() return {
 	pick = W.L["On: this person gets a crew offer when you tap Send offers. They must tap Yes on their side."],
 } end)
 
+-- In my crew with their own Wuber: there is nothing left to ask them.
+local function joined(key)
+	local m = DR.CrewEntry(key)
+	return m ~= nil and m.app ~= false
+end
+
 -- One person on it: words, icon and, by mode, a switch ("pick") or a button ("add", and "pick" after no answer).
 local function Person(it, p, mode, picks)
 	local name = S(p.name) or "?"
@@ -1155,7 +1161,7 @@ local function Person(it, p, mode, picks)
 		local a = Carry(btn, p.key, name)
 		a.role = role == "lock" and "lock" or "helper"
 		it.offer = Button(btn, W.L["Add anyway"], "addAnyway", a, TIPS.anyway)
-	elseif mode == "add" then
+	elseif mode == "add" and not joined(p.key) then
 		it.offer = Button(btn, live and W.L["Ask again"] or W.L["Add"], "ask", Carry(btn, p.key, name), TIPS.add)
 	elseif mode == "pick" and not live then
 		local on = not (picks and picks[p.key] == false)
@@ -1322,6 +1328,7 @@ local function dataThree(out, page, lock)
 	out.text = W.L["Tick the Warlocks who cast. The first one is the main caster; when they can't, the next one does."]
 	local list = summonerChoices()
 	local order = orderNow(page, list)
+	local was = table.concat(order, ",") -- every click that saves an order carries the one that was drawn
 	-- the ticked ones first, in their order, then the others by name
 	table.sort(list, function(a, b)
 		local pa, pb = indexOf(order, a.key) or 99, indexOf(order, b.key) or 99
@@ -1350,7 +1357,7 @@ local function dataThree(out, page, lock)
 		it.tip = p.app and W.L["A Warlock with Wuber: their big button casts when it's their turn."]
 			or W.L["A Warlock without Wuber: when it's their turn, your big button asks them in party chat to summon the rider."]
 		local a = Carry(it.switch, p.key)
-		a.on = not n
+		a.on, a.was = not n, was
 		it.switch = Button(it.switch, W.LC("caster toggle", "Summons"), "tick", a,
 			p.me and W.L["On: you cast summons too (first in the list = the main caster)."]
 			or W.L["On: this Warlock casts summons. The first in the list casts; when they can't (no shard, away), the next one does."])
@@ -1358,7 +1365,7 @@ local function dataThree(out, page, lock)
 		for dir, by in pairs(CAST) do
 			if n and order[n + by] then
 				local m = Carry(it[dir], p.key)
-				m.by, m.past = by, order[n + by]
+				m.by, m.past, m.was = by, order[n + by], was
 				it[dir] = Button(it[dir], by < 0 and W.L["Earlier"] or W.L["Later"], "move", m,
 					by < 0 and W.L["Move up the order: the first one casts first."]
 					or W.L["Move down the order: casts only when the ones above can't."])
@@ -1376,7 +1383,9 @@ local function dataThree(out, page, lock)
 	end
 	if #order >= 2 then
 		local on = S((Char() or {}).caster) == "-"
-		out.anyone = Button(out.anyone, W.L["Whoever clicks first"], "anyone", not on,
+		local a = Carry(out.anyone)
+		a.on, a.was = not on, was
+		out.anyone = Button(out.anyone, W.L["Whoever clicks first"], "anyone", a,
 			W.L["On: no main caster. Any ticked Warlock casts when they click their big button first. Click again for the order above."])
 		out.anyone.on = on
 	else
@@ -1400,7 +1409,8 @@ local function dataThree(out, page, lock)
 	Cut(out.checks, n)
 	out.alert = Button(out.alert, W.L["I have a second account to alert"], "alertSettings", nil,
 		W.L["A character on another account that flashes and beeps when one of your windows needs a click. Set it in Settings."])
-	out.main = Button(out.main, W.L["Done"], "done", nil,
+	out.alert.title = W.L["Alert character"]
+	out.main = Button(out.main, W.L["Done"], "done", was,
 		#order == 0 and not lock and W.L["Finish the setup. Nobody is ticked to summon yet: your console will ask you to choose."]
 		or W.L["Finish the setup and go back to your console. Press Open there to take riders."])
 end
@@ -1451,8 +1461,7 @@ end
 
 -- A crew offer to one player. One who joined since the button was drawn is not asked again.
 function Acts.ask(a)
-	local m = DR.CrewEntry(a.key)
-	if m and m.app ~= false then return redraw(false, "changed") end
+	if joined(a.key) then return redraw(false, "changed") end
 	local ok, why = offer(a.name)
 	return ok, not ok and (why or "failed") or nil
 end
@@ -1579,18 +1588,25 @@ function Acts.alertSettings()
 	return true
 end
 
--- The driver's own change of the order: change(order) -> false when it no longer fits; saved at once.
-local function reorder(change)
-	local page = pageNow()
+-- The order as it stands, or nil when it is not the one that was drawn (was): a click never saves a summoner the page did
+-- not show, nor drops one who said Yes since.
+local function drawnOrder(page, was)
 	local order = orderNow(page, summonerChoices())
-	if change(order) == false then return redraw(false, "changed") end
+	return table.concat(order, ",") == was and order or nil
+end
+
+-- The driver's own change of the drawn order: change(order) -> false when it does not fit; saved at once.
+local function reorder(was, change)
+	local page = pageNow()
+	local order = drawnOrder(page, was)
+	if not order or change(order) == false then return redraw(false, "changed") end
 	saveOrder(order)
 	page.order, page.seen, page.allIn = order, table.concat(summonerOrder(), ","), nil
 	return true
 end
 
 function Acts.tick(a)
-	return reorder(function(order)
+	return reorder(a.was, function(order)
 		local i = indexOf(order, a.key)
 		if not a.on then
 			if i then table.remove(order, i) end
@@ -1609,27 +1625,30 @@ end
 
 -- One place up (by -1) or down (1), past the Warlock it was drawn beside.
 function Acts.move(a)
-	return reorder(function(order)
+	return reorder(a.was, function(order)
 		local i = indexOf(order, a.key)
 		if not i or order[i + a.by] ~= a.past then return false end
 		order[i], order[i + a.by] = a.past, a.key
 	end)
 end
 
-function Acts.anyone(on)
-	if on then
+function Acts.anyone(a)
+	local order = drawnOrder(pageNow(), a.was)
+	if not order then return redraw(false, "changed") end
+	if a.on then
 		DR.SetCaster("-")
 	else
-		local first = orderNow(pageNow(), summonerChoices())[1]
+		local first = order[1]
 		DR.SetCaster((not first or first == W.myKey) and "" or nameOf(first))
 	end
 	return redraw(true)
 end
 
-function Acts.done()
+-- was: the order as drawn (keys with commas between).
+function Acts.done(was)
 	local page = pageNow()
-	if page.step ~= 3 then return redraw(false, "changed") end
-	local order = orderNow(page, summonerChoices())
+	local order = page.step == 3 and drawnOrder(page, was) or nil
+	if not order then return redraw(false, "changed") end
 	local c = Char()
 	if c then c.wizard = true end
 	if page.choice == "solo" then DR.SetCaster("") end
