@@ -99,7 +99,7 @@ end
 -- itself. A sentence of another shape is the question whole (nothing is lost, only not divided).
 local function divide(text)
 	local _, stop = text:find("?", 1, true)
-	local _, wide = text:find("\239\188\159", 1, true) -- (the question mark of the Chinese files)
+	local _, wide = text:find(string.char(239, 188, 159), 1, true) -- (the Chinese files' question mark. Built here: matched, never drawn)
 	if wide and (not stop or wide < stop) then stop = wide end
 	if not stop then return text end
 	return text:sub(1, stop), text:sub(stop + 1):match("^%s*(.+) · ")
@@ -109,7 +109,8 @@ end
 -- does not write it as two.
 local function versus(summon, fly)
 	local one, two = W.L["Summon %s. Fly %s."]:match("^(.-%%s)%.%s*(.-%%s)%.?$")
-	if not one then one, two = W.L["Summon %s. Fly %s."]:match("^(.-%%s)\227\128\130%s*(.-%%s)\227\128\130?$") end
+	local stop = string.char(227, 128, 130) -- (the Chinese files' full stop. Built here: matched, never drawn)
+	if not one then one, two = W.L["Summon %s. Fly %s."]:match("^(.-%%s)" .. stop .. "%s*(.-%%s)" .. stop .. "?$") end
 	if not one then return oneStop(W.Lf("Summon %s. Fly %s.", summon, fly)) end
 	return one:format(summon), two:format(fly)
 end

@@ -70,14 +70,15 @@ local away, redraw
 
 -- [data]
 
+local STOP = string.char(227, 128, 130) -- (the full stop of the Chinese files. Built here: matched, never drawn)
 -- "About %s min left. A summon takes about %s sec." -> its two sentences, the first without its full stop; one of another shape
 -- is the first whole (nothing is lost, only not divided)
 local function divide(text)
 	local one, two = text:match("^(.-)%.%s+(.+)$")
-	if not one then one, two = text:match("^(.-)\227\128\130%s*(.+)$") end -- (the full stop of the Chinese files)
+	if not one then one, two = text:match("^(.-)" .. STOP .. "%s*(.+)$") end
 	return one or text, two
 end
-local function bare(text) return (text:gsub("%.$", ""):gsub("\227\128\130$", "")) end
+local function bare(text) return (text:gsub("%.$", ""):gsub(STOP .. "$", "")) end
 
 local FIELDS = { "main", "quiet", "guide", "region", "address", "line", "who", "fare", "tip", "key" }
 

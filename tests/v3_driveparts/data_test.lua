@@ -84,7 +84,7 @@ test("v3 drive parts data: the header says open, busy or not seen, and nothing w
 	open(D, DR)
 	W.BusyZones.Summary = function() return nil end
 	local d = Mod.Data(arg)
-	eq(d.kind, "open") eq(d.tone, "good") eq(d.title, "YOU ARE OPEN in Undercity for 50s")
+	eq(d.kind, "open") eq(d.tone, "good") eq(d.title, "YOU ARE OPEN in Undercity for 1g")
 	local sheet = D.SheetOpen
 	D.SheetOpen = function() return true end
 	eq(Mod.Data(arg, d), d, "a sheet lies over the main window: the driver is as open as before")

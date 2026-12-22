@@ -518,10 +518,16 @@ local ASK = {
 local opening = {}
 local function clock() return W.Num(GetTime()) or 0 end
 
+-- the channel takes a message now (a player who updated and only typed /reload has no Net/Channels.lua until the next start of the game)
+local function roomNow()
+	local room = W.Mod("Net.Channels").room
+	return room == nil or room() == true
+end
+
 -- how many messages of ours the channel took in the last minute, as far as looks here can tell; first: a look at a new opening
 local looks = {} -- { { at, all until then }, ... }, the first of them a minute old
 local function used(first)
-	local t, sent = clock(), W.ChannelStatus().sent
+	local t, sent = clock(), W.ChannelStatus and W.ChannelStatus().sent or 0
 	if first and looks[1] and t - looks[#looks][1] >= 60 then looks = {} end
 	looks[#looks + 1] = { t, sent }
 	while looks[2] and t - looks[2][1] >= 60 do table.remove(looks, 1) end
@@ -546,7 +552,7 @@ local function calm(o)
 	local sent, was = W.net.sent, o.sent
 	o.sent = sent
 	if sent ~= was or W.QueueLength() > 0 or not W.OnNetwork() then return false end
-	return W.Mod("Net.Channels").room() and used() <= ASK.places
+	return roomNow() and used() <= ASK.places
 end
 
 local function look(o)
@@ -557,7 +563,7 @@ local function look(o)
 		o.at = clock() -- (the time for it begins when the sheet goes)
 	else
 		local waited = clock() - o.at
-		if calm(o) or waited >= ASK.tries and W.OnNetwork() and W.Mod("Net.Channels").room() then
+		if calm(o) or waited >= ASK.tries and W.OnNetwork() and roomNow() then
 			o.ask()
 			return answers(o)
 		end

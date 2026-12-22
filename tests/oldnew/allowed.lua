@@ -20,4 +20,8 @@ return {
 		words = "~5350x1~", to = "~5350x2~", why = "an order starts with one stack, so the script's one press on + makes two" },
 	{ script = "Wuber Eats: ordered, accepted, handed over; a no; one taken back; the Mage stops", side = "old", road = "Bea Jones, addon messages",
 		words = "^.*E~1~e1~a~H$", why = "a Mage was listed before the ask found its quiet moment, so it had no purpose; the order still goes out in the same second" },
+	{ script = "the clickers' board: a Warlock with a short crew asks, a player offers, another says they can click, both ends", side = "old", road = "Anita Lift, addon messages",
+		words = "^.*E~1~e1~a~H$", why = "Ride home asks for Mages in a quiet moment, 3 to 10 s after the window opens (it is still sent: the script counts it)" },
+	{ script = "the clickers' board: a Warlock with a short crew asks, a player offers, another says they can click, both ends", side = "new", road = "Anita Lift, addon messages",
+		words = "^.*E~1~e1~a~H$", why = "the same ask, some seconds later: left out on both sides" },
 }

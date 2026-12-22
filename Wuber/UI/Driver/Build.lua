@@ -1020,7 +1020,7 @@ local function paintWelcome(v)
 	showIf(v.nudge, d.nudge ~= nil)
 	-- (the word on the window's fold button is long in some languages: then the picture starts under the buttons too)
 	local wide = N(v:GetWidth()) or 0
-	local tight = wide > 0 and wide - (N(W.UI.HeadRoom()) or 0) < (wide + LOGO) / 2 + 4
+	local tight = wide > 0 and wide - (W.UI.HeadRoom and N(W.UI.HeadRoom()) or 0) < (wide + LOGO) / 2 + 4
 	showIf(v.over, d.nudge ~= nil or tight)
 	showIf(v.hero, d.nudge == nil) -- (who knows the job already has seen the picture: the card stands in its place)
 	if d.nudge and T.Changed(v.nudge, d.nudge, NUDGE) then
