@@ -14,6 +14,7 @@ local FULL = {
 	{ name = "Mia Runner", key = "mia runner", role = "lock", app = true, here = true, shards = 9 },
 	{ name = "Vex Shade", key = "vex shade", role = "lock", app = true, here = true, shards = 0 },
 	{ name = "Kai Ash", key = "kai ash", role = "lock", app = false, here = true },
+	{ name = "Zul Rix", key = "zul rix", role = "lock", app = true, here = true },
 	{ name = "Bea Jones", key = "bea jones", role = "helper", app = true, here = true, silent = true },
 }
 local PLACES_ASKED = {

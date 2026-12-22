@@ -58,7 +58,6 @@ return {
 			["earnings_tips/unfolded | Earnings.lua:798(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('每小时10金')",
 			["finding_grouped/folded | Booking.lua:677(Tokens.lua) to | cut"] = "cut: cut short ('...') ('Undercity')",
 			["login_paused/folded | Button.lua:983(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('没有新的人被邀请：�~')",
-			["rank_own/unfolded | Draw.lua:1735(Tokens.lua) text | cut"] = "cut: cut short ('...') ('黑色出租车 · 73次召�~')",
 			["sheet_places/folded | Sheets.lua:164(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Eastern Plaguelands')",
 		},
 		zhTW = {

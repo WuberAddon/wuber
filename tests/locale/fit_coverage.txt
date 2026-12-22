@@ -451,6 +451,7 @@ drawn	Has had its thumb out since the very first summon. Not fussy where to.
 drawn	Heard by riders: %d asked in the last 10 minutes
 drawn	Heard with the game's Sound Effects off.
 drawn	Help: finding drivers
+drawn	Helper
 drawn	Here
 drawn	Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), and one thank-you whisper to your driver after you pay (change or switch off in Settings). Every other line waits for your click, unless you switched it on in Messages.
 drawn	Hide Wuber. Your ride carries on; type /wuber to open it again.
@@ -487,6 +488,7 @@ drawn	Is your driver window in the way? Grab the grip and drag it anywhere. Wube
 drawn	Issue coupon
 drawn	It can take a while. That is normal.
 drawn	It reaches every Wuber on your realm.
+drawn	Join
 drawn	Join today
 drawn	Just 10 more minutes
 drawn	Just me
@@ -996,6 +998,7 @@ drawn	Waiting for %s to trade
 drawn	Waiting for %s's %s
 drawn	Waiting for the portal
 drawn	Waiting: riders can't see you yet. Keep driving: riders see you as busy, and nothing is summoned until two clickers can click.
+drawn	Warlock
 drawn	Warlocks
 drawn	Warlocks cast and click; others click the portal. Each says yes once.
 drawn	Warlocks pause

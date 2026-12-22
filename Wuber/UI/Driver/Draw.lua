@@ -119,6 +119,8 @@ local function offer(o, act, arg, label, tip, tipTitle, style)
 	return o
 end
 
+local function setTip(out, title, tip) out.tipTitle, out.tip = title, tip end
+
 local function item(list, n, id, icon, tone, text, tip, tipTitle)
 	local it = UI.ItemAt(list, n, id)
 	it.icon, it.tone, it.text, it.tip, it.tipTitle = icon, tone, text, tip, tipTitle
@@ -223,13 +225,14 @@ local function readyData(out)
 	end
 	UI.CutAfter(rows, n)
 	out.title = raid and W.L["Ready to summon?"] or W.L["Ready to drive?"]
-	out.tipTitle = raid and W.L["Ready to summon"] or W.L["Ready to drive"]
+	setTip(out, raid and W.L["Ready to summon"] or W.L["Ready to drive"], out.tip)
 	return n > 0 and out or nil
 end
 
 local function leaversInto(out, list, title, block, dismiss, each)
 	if type(list) ~= "table" or #list == 0 then return nil end
 	local rows = out.rows or {}
+	local blockTip, dismissTip = W.L["Won't be served again. Undo it in Blocked."], W.L["Hide this card without blocking."]
 	out.rows, out.title = rows, title
 	for i, e in ipairs(list) do
 		local it = UI.ItemAt(rows, i, e.key)
@@ -237,8 +240,8 @@ local function leaversInto(out, list, title, block, dismiss, each)
 		each(it, e)
 		local arg = it.arg or {}
 		it.arg, arg.key, arg.name = arg, e.key, it.who
-		it.block = offer(it.block, block, arg, W.L["Block"], W.L["Won't be served again. Undo it in Blocked."], W.L["Block"], "danger")
-		it.dismiss = offer(it.dismiss, dismiss, e.key, W.L["Dismiss"], W.L["Hide this card without blocking."], W.L["Dismiss"], "ghost")
+		it.block = offer(it.block, block, arg, W.L["Block"], blockTip, W.L["Block"], "danger")
+		it.dismiss = offer(it.dismiss, dismiss, e.key, W.L["Dismiss"], dismissTip, W.L["Dismiss"], "ghost")
 	end
 	UI.CutAfter(rows, #list)
 	return out
@@ -303,10 +306,9 @@ local function placesInto(out, stations, filter)
 		local it = UI.ItemAt(list, i + 1, place or "all")
 		it.place, it.arg, it.act, it.label = place, place, "filter", place and W.PlaceLabel(place) or W.L["All"]
 		it.ready, it.closed = st and D.StationReady(st) and true or nil, st and st.open == false or nil
-		it.tipTitle = place and W.PlaceLabel(place) or W.L["All places"]
-		it.tip = not place and W.L["Show the riders for every place your crew summons to."]
+		setTip(it, place and W.PlaceLabel(place) or W.L["All places"], not place and W.L["Show the riders for every place your crew summons to."]
 			or it.ready and W.Lf("Show only riders summoned at %s.", W.PlaceLabel(place))
-			or W.Lf("Show only riders summoned at %s (not enough people there to click the portal yet).", W.PlaceLabel(place))
+			or W.Lf("Show only riders summoned at %s (not enough people there to click the portal yet).", W.PlaceLabel(place)))
 		if place and place == filter then out.filter = place end
 	end
 	UI.CutAfter(list, #stations + 1)
@@ -429,19 +431,19 @@ local function joinData(out)
 	out.id, out.title = club, W.L["Join the Wuber community"]
 	out.text = refused == club and W.L["Open Guild & Communities (J) to accept"] or W.L["Its member list helps riders find you across realms."]
 	out.icon = "crown"
-	out.kept = offer(out.kept, "join", club, W.L["Join"], W.L["Accepts the invitation to the Wuber community. Its member list helps riders find you across realms."], W.L["Join"], "dark")
+	local joinTip = W.L["Accepts the invitation to the Wuber community. Its member list helps riders find you across realms."]
+	out.kept = offer(out.kept, "join", club, W.L["Join"], joinTip, W.L["Join"], "dark")
 	out.yes = refused ~= club and out.kept or nil
-	out.tipTitle = W.L["Wuber community"]
-	out.tip = W.L["The community's member list helps riders on other realm copies find you (Guild & Communities, J). No channel, nothing in your chat."]
+	setTip(out, W.L["Wuber community"], W.L["The community's member list helps riders on other realm copies find you (Guild & Communities, J). No channel, nothing in your chat."])
 	return out
 end
 -- (AUD-182) it talks of the founder's team: hidden off the founder ruleset
 local function hintData(out)
 	local open, club = invitation()
 	if not (open and club == nil and adv() and call(W.OnFounderRuleset) == true) then return nil end
-	out.text, out.tipTitle = W.L["Tip: join the Wuber community for more visibility"], W.L["Wuber community"]
-	out.tip = W.L["The Wuber community's member list (Guild & Communities, J) helps riders on other realm copies find you. "]
-		.. W.L["Ask the founder's team for an invitation. Wuber adds no channel and nothing shows in your chat."]
+	out.text = W.L["Tip: join the Wuber community for more visibility"]
+	setTip(out, W.L["Wuber community"], W.L["The Wuber community's member list (Guild & Communities, J) helps riders on other realm copies find you. "]
+		.. W.L["Ask the founder's team for an invitation. Wuber adds no channel and nothing shows in your chat."])
 	return out
 end
 
@@ -467,7 +469,7 @@ local function todayData(out)
 	copper = math.max(0, math.floor((N(copper) or 0) + 0.5))
 	out.head = W.Lf("Today's takings · %s", W.Plural(N(rides) or 0, "%d ride", "%d rides"))
 	out.gold = copper > 0 and money(copper) or "0g" -- (nothing taken is "0g", never "free")
-	out.tipTitle, out.tip = W.L["Today's takings"], W.L["What this character was paid since midnight. Earnings has the rest."]
+	setTip(out, W.L["Today's takings"], W.L["What this character was paid since midnight. Earnings has the rest."])
 	-- the average summon, from the third counted ride, worded as the Fly or summon card words one
 	local total, cast, n = dr("SummonAvg")
 	total, cast, n = N(total), N(cast), N(n)
@@ -477,7 +479,8 @@ local function todayData(out)
 		out.avg, out.avgTitle = W.Lf("Your summons: %s", about(total)), W.L["Your summons"]
 		out.avgTip = W.Lf("Request to arrival, averaged over your last %d counted summons. Counted: no queue, arrived, paid by trade. Cast to arrival: %s.", math.floor(n), about(cast))
 	end
-	out.record, out.recordTitle = S(dr("AutoRecordText")), W.L["Auto-invites"]
+	local recordTipTitle = W.L["Auto-invites"]
+	out.record, out.recordTitle = S(dr("AutoRecordText")), recordTipTitle
 	out.recordTip = W.L["Invites Wuber sent by itself after a clear request, and how many of them you marked as wrong."]
 	out.helped = S(D.RidersHelpedText())
 	return out
@@ -497,9 +500,8 @@ local function rankData(out)
 	local me = W.Me and W.Me()
 	out.founder = type(W.IsCreator) == "function" and call(W.IsCreator, me) == true
 	out.vig = type(W.VigGold) == "function" and call(W.VigGold, me) == true
-	out.tipTitle = W.L["Your title"]
-	out.tip = W.L["Verified summons count once a rider who asked through Wuber arrives by your summon: once per rider a day, never your crew."]
-		.. (nextAt and W.Lf(" The next title comes at %s.", nextAt) or "")
+	setTip(out, W.L["Your title"], W.L["Verified summons count once a rider who asked through Wuber arrives by your summon: once per rider a day, never your crew."]
+		.. (nextAt and W.Lf(" The next title comes at %s.", nextAt) or ""))
 	return out
 end
 
