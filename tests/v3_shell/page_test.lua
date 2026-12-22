@@ -28,9 +28,25 @@ local function part(c, page, h)
 	page.column:Add(f)
 	return f
 end
+-- the parts of a tab a player sees now
 local function shown(body, skip)
 	local list = {}
-	for _, f in ipairs({ body:GetChildren() }) do if f ~= skip and f:IsShown() then list[#list + 1] = f end end
+	for _, f in ipairs({ body:GetChildren() }) do if f ~= skip and f:IsVisible() then list[#list + 1] = f end end
+	return list
+end
+local function within(o, top)
+	while o and o ~= top do o = o:GetParent() end
+	return o ~= nil
+end
+-- everything the tab draws beside the page: words and pictures, those of the tab's own frame too
+local function drawnOf(c, body, page)
+	local list = {}
+	for _, o in ipairs(c.widgets) do
+		local kind = o:GetObjectType()
+		if (kind == "FontString" and (o:GetText() or "") ~= "" or kind == "Texture") and o:IsVisible() and within(o, body) and not within(o, page) then
+			list[#list + 1] = kind == "FontString" and o:GetText() or "a picture"
+		end
+	end
 	return list
 end
 local function near(a, b, tol, what) ok(math.abs(a - b) <= tol, what .. ": " .. a .. " is " .. b) end
@@ -151,6 +167,16 @@ test("v3 shell page: a page over a page; the lower one closed first; the lit tab
 	w:advance(1)
 	eq(p.frame:IsShown(), false, "the lit tab goes back to the tab's own page")
 	eq(#shown(body), #before, "which shows")
+	-- both open, and all put away at once
+	local said = {}
+	p.leaveScreen = function() said[#said + 1] = "One" end
+	q.leaveScreen = function() said[#said + 1] = "Two" end
+	p:Open() w:advance(1)
+	q:Open() w:advance(1)
+	UI.SelectTab("Trips")
+	ok(not p:IsOpen() and not q:IsOpen() and not p.frame:IsShown() and not q.frame:IsShown(), "both are away at once")
+	eq(#said, 2, "and both were told")
+	eq(#shown(body), #before, "the tab shows")
 	-- over the Ride tab
 	UI.SelectTab("Ride")
 	w:advance(1)
@@ -280,5 +306,196 @@ test("v3 shell page: the driver's pages are made with it and stand where they st
 	s.frame:Show()
 	s.back:Click()
 	eq(back, 1, "a page's own way back is asked first")
+	T.clean(w)
+end)
+
+-- The page stands on glass: a word the tab writes or shows while the page is open would be read through it. The tab goes on
+-- working underneath (its redraws, its own screens), so its own switches are left alone and none of it is drawn.
+for _, name in ipairs({ "Ride", "Trips", "Drive", "Clickers" }) do
+	test("v3 shell page: nothing of the " .. name .. " tab is seen through an open page, whatever happens underneath", function()
+		local w = T.newWorld()
+		local c = T.driver(w, T.ANITA, { spot = "Orgrimmar", screenW = 1920, screenH = 1080 })
+		T.settle(w)
+		c.W.db.coach, c.W.db.sizeAsked = true, true
+		c.W.Char().wizard = true
+		local UI = c.W.UI
+		local other = name == "Ride" and "Trips" or "Ride"
+		UI.Toggle(true)
+		w:advance(4)
+		UI.SelectTab(name)
+		w:advance(1)
+		if name == "Ride" then -- (the window looks after its screens once more just after a change)
+			UI.Show("place", "Ratchet")
+			w:advance(1)
+			UI.Show("home")
+			w:advance(0.1)
+		end
+		local body = UI.GetTab(name)
+		local p = UI.Page(body, { title = "One page" })
+		ok(#drawnOf(c, body, p.frame) > 3, "control: the tab is drawn")
+		p:Open()
+		local function alone(what)
+			eq(p:IsOpen(), true, what .. ": the page is still open")
+			ok(p.frame:IsVisible() and p.title:IsVisible(), what .. ": it is seen")
+			local a, b = H.rect(p.frame), H.rect(body)
+			near(a.l, b.l, 0.01, what .. ": in its place") near(a.b, b.b, 0.01, what .. ": down to the tabs") near(a.h, b.h, 0.01, what .. ": as high")
+			local under = drawnOf(c, body, p.frame)
+			eq(#under, 0, what .. ": drawn through it: " .. table.concat(under, ", "):sub(1, 200))
+			ok(c:topAt(p.back) == p.back, what .. ": the way back can be clicked")
+		end
+		w:advance(1)
+		alone("open")
+		for _ = 1, 3 do
+			UI.RefreshNow()
+			w:advance(11)
+		end
+		alone("after the tab's own redraws")
+		UI.HideOtherScreens()
+		alone("after the window put its screens in order")
+		UI.Toggle(false)
+		w:advance(1)
+		UI.Toggle(true)
+		w:advance(3)
+		alone("the window shut and opened")
+		UI.OpenSettings()
+		w:advance(1)
+		eq(p.frame:IsVisible(), false, "Settings lies over the page too")
+		UI.CloseSettings()
+		w:advance(1)
+		alone("Settings and back")
+		w:enterCombat(c, { stay = true })
+		UI.SelectTab(other)
+		w:advance(1)
+		eq(p.frame:IsVisible(), false, "another tab: the page is not seen")
+		ok(#drawnOf(c, UI.GetTab(other), p.frame) > 3, "that tab is")
+		UI.SelectTab(name)
+		w:advance(1)
+		alone("another tab and back in a fight")
+		w:leaveCombat(c)
+		w:advance(1)
+		c.W.db.winHeight = "tall"
+		c.W.Fire("SETTINGS", "winHeight")
+		w:advance(1)
+		alone("another height")
+		c.W.db.winHeight = nil
+		c.W.Fire("SETTINGS", "winHeight")
+		w:advance(1)
+		p.back:Click()
+		w:advance(1)
+		eq(p:IsOpen(), false, "it closes")
+		eq(p.frame:IsVisible(), false, "and is gone")
+		ok(body:IsVisible() and #drawnOf(c, body) > 3, "the tab is back")
+		near(H.rect(body).l, H.rect(UI.state.win).l, 0.01, "in its place")
+		T.clean(w)
+	end)
+end
+
+test("v3 shell page: closed behind Settings or another tab, the tab is back when it is next seen, and only then", function()
+	local w, c, UI = rider()
+	local p, body = pageIn(w, c, { title = "One trip" })
+	p:Open()
+	w:advance(1)
+	UI.OpenSettings()
+	w:advance(1)
+	p:Close()
+	w:advance(1)
+	eq(body:IsVisible(), false, "not through Settings")
+	UI.CloseSettings()
+	w:advance(1)
+	ok(body:IsVisible() and not p.frame:IsVisible(), "the tab, without the page")
+	p:Open()
+	w:advance(1)
+	UI.SelectTab("Ride")
+	w:advance(1)
+	p:Close()
+	w:advance(1)
+	ok(not body:IsVisible() and not body:IsShown(), "not beside another tab")
+	UI.SelectTab("Trips")
+	w:advance(1)
+	ok(body:IsVisible() and not p.frame:IsVisible(), "the tab, without the page")
+	T.clean(w)
+end)
+
+test("v3 shell page: one made in a frame of the tab opens over the whole tab; one that is in no tab says so", function()
+	local w, c, UI = rider()
+	UI.SelectTab("Trips")
+	w:advance(1)
+	local body = UI.GetTab("Trips")
+	local part_ = c.env.CreateFrame("Frame", nil, body)
+	part_:SetPoint("TOPLEFT", body, "TOPLEFT", 40, -90)
+	part_:SetSize(100, 100)
+	local p = UI.Page(part_, { title = "One" })
+	p:Open()
+	w:advance(1)
+	local a, b = H.rect(p.frame), H.rect(body)
+	near(a.l, b.l, 0.01, "left") near(a.w, b.w, 0.01, "as wide") near(a.h, b.h, 0.01, "as high")
+	eq(#drawnOf(c, body, p.frame), 0, "nothing beside it")
+	-- a page made inside a page that is open
+	local q = UI.Page(p.frame, { title = "Two" })
+	eq(q:Open(), true, "it knows the tab")
+	w:advance(1)
+	ok(q.frame:IsVisible() and not p.frame:IsVisible(), "over the first")
+	q:Close() w:advance(1)
+	ok(p.frame:IsVisible(), "and back")
+	p:Close() w:advance(1)
+	local lost = UI.Page(c.env.UIParent, { title = "Lost" })
+	eq(lost:Open(), false, "no tab, no page")
+	ok(tostring(c.W.lastError):find("in no tab", 1, true), "and it says why: " .. tostring(c.W.lastError))
+	c.W.lastError = nil
+	T.clean(w)
+end)
+
+test("v3 shell page: a heading takes the lines it has, not the most it may have, and begins where the content does", function()
+	local was = H.textMetrics
+	H.textMetrics = dofile("tools/preview/textlayout.lua") -- (the shipped fonts' widths: words wrap as in the game)
+	local good, err = pcall(function()
+		local w, c = rider()
+		local p = pageIn(w, c, { title = "Pay once you have arrived", small = "Hover over anything for help", big = true })
+		local x = part(c, p, 40)
+		p.column:Layout()
+		p:Open()
+		w:advance(1)
+		eq(p.title:GetNumLines(), 2, "control: two of the three lines it may have")
+		local function check(what)
+			local title, small, stage, one, page = H.rect(p.title), H.rect(p.small), H.rect(p.stage), H.rect(x), H.rect(p.frame)
+			local k = page.w / p.frame:GetWidth()
+			local drawn = p.title:GetStringHeight() * k
+			near(title.b + title.h - drawn - (small.b + small.h), 2 * k, 3 * k, what .. ": the small words stand right under it")
+			near(small.b - (stage.b + stage.h), 6 * k, 3 * k, what .. ": and the content under them")
+			near(title.l, one.l, 0.01, what .. ": the heading begins where the content begins")
+			near(small.l, one.l, 0.01, what .. ": the small words too")
+			ok(title.l + title.w <= page.l + page.w - (one.l - page.l) + 0.01, what .. ": and it ends inside the same edge")
+		end
+		check("two lines")
+		p:SetTitle("Pay", "Hover over anything for help")
+		w:advance(0.2)
+		eq(p.title:GetNumLines(), 1, "control: one line")
+		check("one line")
+		T.clean(w)
+	end)
+	H.textMetrics = was
+	if not good then error(err, 0) end
+end)
+
+test("v3 shell page: the step dots tell done, now and still to come apart in every theme", function()
+	local w, c = rider()
+	local Th = c.W.Theme
+	local p = pageIn(w, c, { title = "Your crew" })
+	p:Open()
+	p:Steps(5, 3)
+	w:advance(1)
+	local function over(under, r, g, b, a) -- the dot as the eye gets it, on the glass
+		return { under[1] + (r - under[1]) * a, under[2] + (g - under[2]) * a, under[3] + (b - under[3]) * a }
+	end
+	for _, id in ipairs(dofile(T.dir .. "/gallery/wear.lua").themes(c.W)) do
+		c.W.db.theme = id
+		Th.ApplyTheme(id, true)
+		w:advance(0.1)
+		local glass = Th.Look("win.top")
+		local function dot(i) return Th.Contrast(over(glass, p.dotRow.list[i]:GetVertexColor()), glass) end
+		ok(dot(5) >= 1.5, ("%s: a step to come is seen (%.2f)"):format(id, dot(5)))
+		ok(dot(1) >= dot(5) * 1.4, ("%s: one that is done is clearly stronger (%.2f, %.2f)"):format(id, dot(1), dot(5)))
+		ok(dot(3) >= dot(5) * 1.2, ("%s: so is the one now (%.2f, %.2f)"):format(id, dot(3), dot(5)))
+	end
 	T.clean(w)
 end)

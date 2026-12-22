@@ -383,8 +383,10 @@ end
 
 -- (3.0.0) the status line, in units: how high it is and how far down its middle is, from the glass's top; the clock's place from
 -- the left and the battery's from the right, their widths and the room between them; in the island: its height, the portal's
--- width and place, and where its words and its tag stand, with the room between those two (at least "near")
-local LINE = { strip = 29, y = 16, clock = 28, right = 24, battery = 22, signal = 18, apart = 6, tall = 24, portal = 22, spot = 13,
+-- width and place, and where its words and its tag stand, with the room between those two (at least "near"). With its frame it
+-- takes just the room every window of ours keeps free above the page (UI.Kit's STATUS_H and BEZEL). The approved Riding screen
+-- has 5 more, all over the island: they come by themselves when that room grows
+local LINE = { strip = STATUS_H + 3, y = STATUS_H - 10, clock = 28, right = 24, battery = 22, signal = 18, apart = 6, tall = 24, portal = 22, spot = 13,
 	words = 27, tag = 10, gap = 22, near = 10, clear = 8 }
 
 ---------------------------------------------------------------------------
@@ -864,6 +866,15 @@ do
 		g.halo:Lay(x - HALO.r, y - HALO.r, x + HALO.r, y + HALO.r)
 	end
 
+	-- the whole glass with its frame stays on the screen when the window is dragged, in every look. Not in a fight (the window
+	-- holds places of buttons that cast): then once it is over
+	local function keepOn(g)
+		local side, up, low = g.fr, g.top + g.fr, HOME_H + g.fr
+		if KitMod.inCombat() and g.keepUp or g.keepSide == side and g.keepUp == up and g.keepLow == low then return end
+		g.keepSide, g.keepUp, g.keepLow = side, up, low
+		ui.win:SetClampRectInsets(-side, side, up, -low)
+	end
+
 	-- every edge, for the look, the window's size and the screen's own pixels
 	function Glass.Shape(force)
 		local g, win = glass, ui.win
@@ -882,6 +893,7 @@ do
 		g.box:SetSize(w, h)
 		g.hull:SetPoint("TOPLEFT", g.box, "TOPLEFT", -fr, fr)
 		g.hull:SetPoint("BOTTOMRIGHT", g.box, "BOTTOMRIGHT", fr, -fr)
+		keepOn(g)
 
 		-- (under a frame the glass goes on for one pixel, so no light comes through between the two)
 		local over = fr > 0 and px or 0
@@ -917,7 +929,7 @@ do
 		g.grain:Paint(T.Look("win.edgeLight"), light and 0 or T.Look("win.grain"))
 		g.sheen:Paint(T.Look("win.sheen"))
 		g.haloC = T.Look("win.halo")
-		g.halo:Paint(g.haloC, g.haloC[4] * g.haloAt.k)
+		Glass.Relight()
 		g.shade:Paint(T.Look("text.shade"))
 		g.foot.fill:Paint(T.Look("tabbar.fill"))
 		g.shadow:Paint(T.Look("win.shadow"), T.Look("win.shade"))
@@ -1008,6 +1020,13 @@ do
 		g.box:SetPoint("TOPLEFT", win, "TOPLEFT", dx, g.top + dy)
 	end
 
+	-- the portal's light as it was last asked for: what is asked while the window fades in, the game does not draw (UI.Window
+	-- calls this when it stands)
+	function Glass.Relight()
+		local g = glass
+		if g then g.halo:Paint(g.haloC, g.haloC[4] * g.haloAt.k) end
+	end
+
 	-- the portal's light lies on the glass where a page's portal stands: x, y from WuberFrame's top left, k its strength (1: words
 	-- keep 100 units from its middle). No numbers: as on a page without a portal. Makes nothing, so a page may move it in every
 	-- frame. false: this window has no glass.
@@ -1082,7 +1101,10 @@ do
 		return g
 	end
 	W.On("PLAYER_REGEN_DISABLED", function() Glass.Move(true) end)
-	W.On("PLAYER_REGEN_ENABLED", function() W.After(0, Glass.Move) end)
+	W.On("PLAYER_REGEN_ENABLED", function()
+		W.After(0, Glass.Move)
+		if glass then keepOn(glass) end
+	end)
 	W.Listen("SETTINGS", function()
 		if glass then
 			W.Safe("glass", Glass.Shape)
@@ -1198,11 +1220,11 @@ local function buildPhone(win)
 	ph:SetFrameLevel(base + 1)
 	ph:EnableMouse(false)
 	ui.phone = ph
-	win:SetClampRectInsets(-BEZEL, BEZEL, STATUS_H + BEZEL, -(HOME_H + BEZEL))
 
 	if glassy then
 		ph.bezel = Glass.Build(win, ph).edge
 	else
+		win:SetClampRectInsets(-BEZEL, BEZEL, STATUS_H + BEZEL, -(HOME_H + BEZEL))
 		oldHandset(win, ph, base)
 	end
 
@@ -1343,10 +1365,11 @@ local function buildPhone(win)
 	-- the bezel itself is a drag handle (left, right, bottom; the status bar covers the top)
 	-- (3.0.0) round the glass: whatever of the frame and the home strip no page and no button lies on
 	local around = glassy and ph.glass.hull or ph
+	-- (3.0.0) each strip hangs by its upper left and its lower right corner: by two corners of the same side it had no size
 	local function strip(p1, x1, y1, p2, x2, y2)
 		local f = CreateFrame("Frame", nil, win)
-		f:SetPoint(p1, around, p1, x1, y1)
-		f:SetPoint(p2, around, p2, x2, y2)
+		f:SetPoint("TOPLEFT", around, p1, x1, y1)
+		f:SetPoint("BOTTOMRIGHT", around, p2, x2, y2)
 		f:SetFrameLevel(base + 2)
 		dragFrom(f)
 		return f
@@ -1354,7 +1377,7 @@ local function buildPhone(win)
 	ph.grips = {
 		strip("TOPLEFT", 0, 0, "BOTTOMLEFT", BEZEL, 0),
 		strip("TOPRIGHT", -BEZEL, 0, "BOTTOMRIGHT", 0, 0),
-		strip("BOTTOMLEFT", 0, 0, "BOTTOMRIGHT", 0, glassy and HOME_H + BEZEL or BEZEL),
+		strip("BOTTOMLEFT", 0, glassy and HOME_H + BEZEL or BEZEL, "BOTTOMRIGHT", 0, 0),
 		strip("TOPLEFT", 0, 0, "TOPRIGHT", 0, -BEZEL),
 	}
 	if glassy then Mod.layLine(ph) end

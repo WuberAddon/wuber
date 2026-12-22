@@ -474,3 +474,136 @@ test("v3 shell: the hold is the owner's own: with UI.HoldSlots it is asked, with
 	UI.HoldSlots, UI.ReleaseSlots = realHold, realGo
 	T.clean(w)
 end)
+
+-- While the window fades in the game drops a change of a picture's strength. What the ride and the page ask for in that moment is
+-- drawn once it stands.
+test("v3 shell glass: what is asked while the window opens is drawn when it stands: the portal's light and the tab strip", function()
+	local w, c, ui = open()
+	local g, UI = ui.phone.glass, c.W.UI
+	local function halo() return select(4, g.halo[6]:GetVertexColor()) / g.haloC[4] end
+	local function foot() return select(4, g.foot.fill[5]:GetVertexColor()) / c.W.Theme.Look("tabbar.fill")[4] end
+	local function shut() UI.Toggle(false) w:advance(1) end
+	local function rideNow(state)
+		c.W.ride = state and { id = "r1", driver = "Bea Jones", driverKey = "bea jones", dest = "Undercity", price = 5000, state = state, at = c.env.GetTime() } or nil
+	end
+	shut()
+	UI.Toggle(true)
+	UI.Halo(180, 134, 1)
+	ok(H.underAlphaAnim(g.halo[6]) and halo() < 0.9, "control: the game does not take it yet")
+	w:advance(1)
+	near(halo(), 1, 0.01, "the portal's light")
+	-- a ride came while the window was shut, or in the moment it opens
+	shut()
+	rideNow("accepted")
+	UI.Toggle(true)
+	w:advance(2)
+	eq(UI.TabsHidden(), true, "control: the ride has the strip's room")
+	near(foot(), 0, 0.01, "opened on a ride: no shade where the strip was")
+	-- and it ended while the window was shut
+	shut()
+	rideNow(nil)
+	UI.Toggle(true)
+	w:advance(2)
+	eq(UI.TabsHidden(), false, "control: the strip is back")
+	near(foot(), 1, 0.01, "opened after it: the strip's shade")
+	shut()
+	UI.Toggle(true)
+	w:advance(0.05)
+	rideNow("accepted")
+	UI.RefreshNow()
+	w:advance(2)
+	near(foot(), 0, 0.01, "a ride that came as it opened")
+	T.clean(w)
+end)
+
+test("v3 shell glass: the window can be dragged by its frame, on every side, and by the glass beside the home strip", function()
+	local w, c, ui = open()
+	local g = ui.phone.glass
+	for _, id in ipairs(LOOKS) do
+		look(w, c, id)
+		for i, f in ipairs(ui.phone.grips) do
+			local r = H.rect(f)
+			ok(r and r.w >= 4 and r.h >= 4, id .. ": strip " .. i .. " has a size: " .. (r and r.w .. " x " .. r.h or "none"))
+		end
+		local r, k = H.rect(g.hull), H.rect(g.hull).h / g.hull:GetHeight()
+		local mid = r.b + r.h * 0.4
+		for name, at in pairs({ left = { r.l + 1, mid }, right = { r.l + r.w - 1, mid }, foot = { r.l + r.w * 0.2, r.b + 8 * k }, below = { r.l + r.w / 2, r.b + 1 } }) do
+			local f = c:frameAt(at[1], at[2])
+			-- (a look without a frame: the page goes to the edge, and its own parts come first)
+			if g.fr > 0 or name == "foot" then ok(f and S[f].drag and #S[f].drag > 0, id .. ", " .. name .. ": takes the drag") end
+		end
+	end
+	look(w, c, "mix")
+	local r, x = H.rect(g.hull), ui.win:GetLeft()
+	c:drag(ui.phone.grips[1], 60, 0, { r.l + 1, r.b + r.h * 0.4 })
+	w:advance(0.5)
+	near(ui.win:GetLeft() - x, 60 / (H.rect(ui.win).w / ui.win:GetWidth()), 2, "and the window goes with it")
+	T.clean(w)
+end)
+
+test("v3 shell glass: dragged to the screen's edge the whole glass stays on it, in every look; in a fight nothing is asked", function()
+	local class = H.classes.Frame
+	local was, last, n = class.SetClampRectInsets, {}, 0
+	class.SetClampRectInsets = function(f, l, r, t, b)
+		last[f], n = { l, r, t, b }, n + 1
+		return was(f, l, r, t, b)
+	end
+	local good, err = pcall(function()
+		local w, c, ui = open()
+		local g, win = ui.phone.glass, ui.win
+		local function covers(what)
+			local hull, page, at = H.rect(g.hull), H.rect(win), last[win]
+			local k = page.w / win:GetWidth()
+			near(at[1] * k, hull.l - page.l, 0.6, what .. ": left")
+			near(at[2] * k, hull.l + hull.w - page.l - page.w, 0.6, what .. ": right")
+			near(at[3] * k, hull.b + hull.h - page.b - page.h, 0.6, what .. ": above")
+			near(at[4] * k, hull.b - page.b, 0.6, what .. ": below")
+		end
+		for _, id in ipairs(LOOKS) do
+			look(w, c, id)
+			covers(id)
+		end
+		w:enterCombat(c, { stay = true })
+		n = 0
+		c.W.Theme.SetLook("phone")
+		w:advance(0.5)
+		eq(n, 0, "a new look in a fight: the window is left alone")
+		w:leaveCombat(c)
+		w:advance(0.5)
+		covers("after the fight")
+		T.clean(w)
+	end)
+	class.SetClampRectInsets = was
+	if not good then error(err, 0) end
+end)
+
+test("v3 shell: the tabs stand in the middle of the window, narrow and wide, over the home strip", function()
+	local w, c, ui = open()
+	c.wide = true
+	local UI = c.W.UI
+	UI.SelectTab("Trips")
+	w:advance(1)
+	local seen = {}
+	local function check(what)
+		w:advance(1)
+		local l, r, gap = 1e9, -1e9, nil
+		for _, tab in ipairs(ui.tabs) do
+			if tab.button:IsVisible() then
+				local q = H.rect(tab.button)
+				if r > 0 then near(q.l, r, 0.01, what .. ": side by side") end
+				l, r = math.min(l, q.l), math.max(r, q.l + q.w)
+				eq(c:topAt(tab.button), tab.button, what .. ": " .. tab.name .. " can be clicked")
+			end
+		end
+		local win, home = H.rect(ui.win), H.rect(ui.phone.home)
+		near((l + r) / 2, win.l + win.w / 2, 0.01, what .. ": in the middle")
+		near((l + r) / 2, home.l + home.w / 2, 0.01, what .. ": over the home strip")
+		near(r - l, 360 * win.w / ui.win:GetWidth(), 0.01, what .. ": a phone wide")
+		seen[ui.win:GetWidth()] = true
+	end
+	check("as it opens")
+	UI.Fold.Toggle()
+	check("the other width")
+	ok(seen[360] and seen[720], "control: both widths were seen")
+	T.clean(w)
+end)

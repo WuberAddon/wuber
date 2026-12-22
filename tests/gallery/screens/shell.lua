@@ -9,6 +9,19 @@ local function ride(state, more)
 	end
 end
 
+-- Home with drivers on it, one of them the rider's usual: Home's cards lie on the glass
+local function drivers(g)
+	local W, now = g.W, g.env.GetTime()
+	W.db.rides = {}
+	for i = 1, 3 do W.db.rides[i] = { driver = "Mia Runner", driverKey = "mia runner", dest = "Undercity", price = 5000, at = 1000 + i } end
+	for _, d in ipairs({ { "Mia Runner", "Undercity", 5000 }, { "Bob Stone", "Ratchet", 6000 } }) do
+		local key = d[1]:lower()
+		W.drivers[key] = { name = d[1], key = key, dest = d[2], price = d[3], state = "open", team = 3, crew = 3, queue = 0, service = d[1] .. "'s Rides", heard = now }
+	end
+	W.Fire("DRIVERS")
+	g.UI.Refresh(true)
+end
+
 -- (what the island says is no part of a state: a look may have no island. tests/v3_shell/ asks for its words)
 local TABS = { { "Ride", anywhere = true }, { "Trips", anywhere = true }, { "Drive", anywhere = true } }
 
@@ -22,6 +35,7 @@ return {
 	frame = function(g) return g.UI.state.phone end,
 	states = {
 		{ id = "home", title = "at rest, the Ride tab", shows = TABS },
+		{ id = "usual", title = "the Ride tab with drivers and the rider's usual", after = drivers, shows = { { "Undercity", anywhere = true }, TABS[1], TABS[2], TABS[3] } },
 		{ id = "asking", title = "a driver is being looked for", data = "Trips", after = ride("requesting"), shows = TABS },
 		{ id = "opening", title = "the portal is opening", data = "Trips", after = ride("portal", { ritual = { phase = "h", tapped = 1, need = 2 } }),
 			shows = TABS },

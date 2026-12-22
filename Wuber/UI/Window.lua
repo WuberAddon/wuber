@@ -12,7 +12,7 @@
 --   (ui.top) the window is dragged by, UNDER the pages, and at its right end the round buttons (fold, cog, x: 32
 --   high, 8 apart, 16 from the edge), over the pages. The tab bodies start at the top of the screen and are 360 x 544;
 --   under them the tab bar (ui.tabbar, UI.TABBAR_H = 56: Ride, Trips, Drive, a glyph over the word, the chosen one
---   violet). A page keeps its top row clear of the buttons:
+--   violet; in the wide window they stand in its middle). A page keeps its top row clear of the buttons:
 --     UI.HeadRoom()        the width the buttons take over the primary pane now, from the window's right edge to the
 --                          left edge of the leftmost button (0 while the window is wide: they are over the side pane)
 --     UI.HeadRoom("side")  the same over the side pane (0 while folded)
@@ -737,7 +737,7 @@ end
 local function tabButton(name)
 	local b = CreateFrame("Button", nil, ui.tabbar)
 	b:SetSize(WIN_W / 3, HEAD.bar)
-	b:SetPoint("BOTTOMLEFT", ui.tabbar, "BOTTOMLEFT", 0, 0)
+	b:SetPoint("BOTTOMLEFT", ui.tabbar, "BOTTOM", -WIN_W / 2, 0) -- (layoutTabs gives each one that shows its place)
 	b:RegisterForClicks("LeftButtonUp")
 	b.tabName = name
 	if ui.phone and ui.phone.glass then
@@ -764,8 +764,8 @@ local function tabButton(name)
 	return b
 end
 
--- each shown tab shares the folded width evenly, from the left: in the wide window the tabs
--- stay in the left pane
+-- each shown tab shares the folded width evenly. (3.0.0) They stand in the middle of the bar, over the home strip and under the
+-- island: in the wide window half a phone's width from either side
 local function layoutTabs()
 	local shown = {}
 	for _, tab in ipairs(ui.tabs) do
@@ -776,7 +776,7 @@ local function layoutTabs()
 	local w = WIN_W / math.max(1, #shown)
 	for i, tab in ipairs(shown) do
 		tab.button:ClearAllPoints()
-		tab.button:SetPoint("BOTTOMLEFT", ui.tabbar, "BOTTOMLEFT", (i - 1) * w, 0)
+		tab.button:SetPoint("BOTTOMLEFT", ui.tabbar, "BOTTOM", (i - 1) * w - WIN_W / 2, 0)
 		tab.button:SetWidth(w)
 	end
 	paintTabs()
@@ -808,6 +808,21 @@ local function barAt(p)
 	if bar.under then bar.under:SetAlpha(1 - p) elseif ui.phone.glass then ui.phone.glass.foot.fill:Dim(1 - p) end
 end
 
+-- (3.0.0) A tab is two frames. tab.room cuts off whatever belongs to the tab; in it lie tab.body, what the tab itself draws, and
+-- the pages pushed over it (UI.Page). A page stands on glass, with no wall behind it, so the whole body is hidden while one is
+-- open (tab.paged): the tab goes on working underneath, and nothing it shows or writes meanwhile is seen through the page.
+-- showTab is the only place that shows or hides the two, sizeTab the only one that gives them a height.
+local function showTab(tab)
+	local on = tab.name == ui.tab and not ui.tabCovered
+	tab.body:SetShown(on and not tab.paged)
+	tab.room:SetShown(on)
+end
+local function sizeTab(tab)
+	local h = KitMod.WinH() - (tab.name == "Ride" and ui.barHidden and 0 or HEAD.bar)
+	tab.room:SetHeight(h)
+	tab.body:SetHeight(h)
+end
+
 -- The bar is away while the live ride is the page on screen, and the Ride tab's body has its room then. still: no
 -- travel (the window opens, or is shut).
 local function syncBar(still)
@@ -817,8 +832,7 @@ local function syncBar(still)
 	if ui.barHidden == hide and not still then return end
 	local changed = ui.barHidden ~= hide
 	ui.barHidden = hide
-	local body = UI.GetTab("Ride")
-	if body then body:SetHeight(KitMod.WinH() - (hide and 0 or HEAD.bar)) end
+	for _, tab in ipairs(ui.tabs) do if tab.name == "Ride" then sizeTab(tab) end end
 	if changed then UI.NotifyBarSync(hide) end
 	local from, to = ui.barP or 0, hide and 1 or 0
 	if still or from == to or not (ui.win and ui.win:IsVisible()) then
@@ -859,12 +873,8 @@ function UI.CoverTab(on)
 	ui.tabCovered = on and true or nil
 	for _, tab in ipairs(ui.tabs) do
 		if tab.name == ui.tab then
-			if on then
-				tab.body:Hide()
-			else
-				tab.body:SetAlpha(1)
-				tab.body:Show()
-			end
+			if not on then tab.body:SetAlpha(1) end
+			showTab(tab)
 		end
 	end
 end
@@ -880,19 +890,22 @@ local function addTabNow(name, buildFn, lazy)
 	for _, tab in ipairs(ui.tabs) do
 		if tab.name == name then return tab.body end
 	end
-	-- the primary pane: WIN_W wide even when the window unfolds
-	local body = CreateFrame("Frame", nil, ui.win)
-	-- (2.9.1) strictly above glassFrame (win + 1) and the living inner edge (win + 2) so living art shows behind cards
-	if type(body.SetFrameLevel) == "function" then
-		body:SetFrameLevel((tonumber(ui.win:GetFrameLevel()) or 1) + 3)
+	local function pane(parent)
+		local f = CreateFrame("Frame", nil, parent)
+		-- (2.9.1) strictly above glassFrame (win + 1) and the living inner edge (win + 2) so living art shows behind cards
+		f:SetFrameLevel((tonumber(ui.win:GetFrameLevel()) or 1) + 3)
+		-- the primary pane, from the top of the screen down to the tab bar: WIN_W wide even when the window unfolds
+		f:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+		f:SetWidth(WIN_W)
+		Try(f, "SetClipsChildren", true)
+		noWall(f)
+		f:Hide()
+		return f
 	end
-	-- (design 2, C) from the top of the screen down to the tab bar: as high as it always was
-	body:SetPoint("TOPLEFT", ui.win, "TOPLEFT", 0, 0)
-	body:SetSize(WIN_W, KitMod.WinH() - HEAD.bar)
-	Try(body, "SetClipsChildren", true)
-	noWall(body)
-	body:Hide()
-	local tab = { name = name, body = body, button = tabButton(name), build = lazy and buildFn or nil }
+	local room = pane(ui.win)
+	local body = pane(room)
+	local tab = { name = name, room = room, body = body, button = tabButton(name), build = lazy and buildFn or nil }
+	sizeTab(tab)
 	ui.tabs[#ui.tabs + 1] = tab
 	if buildFn and not lazy then W.Safe("tab " .. name, buildFn, body) end
 	layoutTabs()
@@ -946,7 +959,7 @@ end
 ---------------------------------------------------------------------------
 -- (3.0.0) UI.Page: a page pushed over a tab
 ---------------------------------------------------------------------------
--- UI.Page(parent, opts) -> page. parent: the tab's body, or the frame the tab draws in. All of opts may be left out:
+-- UI.Page(parent, opts) -> page. parent: the tab's body, or any frame in it: it says which tab. All of opts may be left out:
 --   title, small   its heading beside the way back, and quiet words under it. big: the heading is large and stands under the
 --                  way back. Both wrap, and what lies below starts under their real end
 --   foot           true: the column has a foot that stays where it is while the rest scrolls (a button with a slot lives there)
@@ -958,7 +971,8 @@ end
 --   plain          no column: the page places its own parts (UI.Driver.Screens)
 -- page.frame, page.column (a scrolling T.Column), page.behind and page.sheet (with over), page.back, page.title, page.small
 --   page:SetTitle(text, small)
---   page:Open([arg]), page:Close([instant])   the slide, over whatever shows in the parent, and back to it. In a fight at once.
+--   page:Open([arg]), page:Close([instant])   the slide, over the whole tab, and back to it. In a fight at once. None of the tab
+--         is drawn while a page is open: leave its parts as they are, and give a sheet or a card of the page the page's own frame
 --         With page.enter(arg), page.update(), page.leaveScreen(), page.frameTick(elapsed) and page.tick() the window calls them
 --         as it does a Ride page's. A page the window's own ways open (UI.AddPage, a driver page) is not opened with these
 --   page:IsOpen()
@@ -972,6 +986,17 @@ do
 	local PAGE = { x = 14, y = 12, text = 58, row = 44, big = 46, air = 6, level = 20, dot = 8, pitch = 14 }
 	local Page = {}
 	local open = {} -- the pages that page:Open() put up, the uppermost last
+
+	-- the tab a frame is in, and the uppermost open page of a tab
+	local function tabOf(frame)
+		while frame do
+			for _, tab in ipairs(ui.tabs) do if frame == tab.body or frame == tab.room then return tab end end
+			frame = frame:GetParent()
+		end
+	end
+	local function topOf(tab)
+		for i = #open, 1, -1 do if open[i].tab == tab then return open[i] end end
+	end
 
 	local function glassy() return ui.phone ~= nil and ui.phone.glass ~= nil end
 
@@ -1015,7 +1040,16 @@ do
 	end
 	function Page.Wide(self, on) self.wide = on == true end
 
-	-- the header: the heading and what stands under it, in the room the window's buttons leave, and the content below them
+	-- how tall a heading is with the lines it has now (T.TextHeight counts the most it may have as soon as it wraps). The game
+	-- has no answer while its font is loading: then the most
+	local function tall(fs)
+		if (fs:GetText() or "") == "" then return 0 end
+		local lines = (N(fs:GetStringHeight()) or 0) > 0 and N(fs:GetNumLines()) or nil
+		return T.TextHeight(fs, lines)
+	end
+
+	-- the header: the heading and what stands under it, in the room the window's buttons leave, and the content below them. A
+	-- large heading stands over the content, so it begins at the content's own edge
 	local function layHead(p)
 		local f, dots = p.frame, p.dotRow
 		local up = dots and dots:IsShown()
@@ -1024,18 +1058,18 @@ do
 		if wide < 1 then wide = WIN_W end
 		local room = UI.HeadRoom()
 		local span = wide - PAGE.text - math.max(room + HEAD.gap, HEAD.edge)
-		if p.big then span = wide - 2 * PAGE.x end
+		if p.big then span = wide - 2 * p.pad end
 		local key = span .. "|" .. (p.title:GetText() or "") .. "|" .. (p.small:GetText() or "") .. "|" .. tostring(up)
 		if p.headKey ~= key then
 			p.headKey = key
 			p.title:SetWidth(span)
 			p.small:SetWidth(span)
 		end
-		local titleH = (p.title:GetText() or "") ~= "" and T.TextHeight(p.title) or 0
-		local below = quiet and T.TextHeight(p.small) + 2 or 0
+		local titleH = tall(p.title)
+		local below = quiet and tall(p.small) + 2 or 0
 		if up and not p.big then below = below + PAGE.dot + 4 end
 		local mid, x, y = PAGE.y + HEAD.btn / 2, PAGE.text, PAGE.big
-		if p.big then x = PAGE.x else y = math.max(PAGE.air, mid - (titleH + below) / 2) end
+		if p.big then x = p.pad else y = math.max(PAGE.air, mid - (titleH + below) / 2) end
 		p.title:ClearAllPoints()
 		p.title:SetPoint("TOPLEFT", f, "TOPLEFT", x, -y)
 		p.small:ClearAllPoints()
@@ -1090,7 +1124,8 @@ do
 				row.list[i] = d
 			end
 			d:SetShown(i <= count)
-			if i <= count then d:SetVertexColor(T.RGB(i == at and "glow" or i < at and "muted" or "line")) end
+			-- (one to come: the colour of quiet words, faint. The theme's line colour cannot be seen on dark glass)
+			if i <= count then d:SetVertexColor(T.RGB(i == at and "glow" or "quiet", i > at and 0.4 or nil)) end
 		end
 		row:SetSize(math.max(1, count * PAGE.pitch - (PAGE.pitch - PAGE.dot)), PAGE.dot)
 		row:SetShown(count > 0)
@@ -1108,38 +1143,36 @@ do
 		self:Close()
 	end
 
-	-- everything that shows in the page's parent beside it
-	local function beside(p)
-		local list = {}
-		local cover = p.parent.wuberPageCover
-		for _, c in ipairs({ p.parent:GetChildren() }) do
-			if c ~= p.frame and c ~= cover and c:IsShown() then list[#list + 1] = c end
-		end
-		return list
-	end
-	local function slide(p, move, a, b, done)
+	local function slide(p, tab, move, a, b)
 		hideOverlays()
-		noWall(p.parent)
 		hold(p, T.MOTION.page + 0.02, true)
-		move(a, b, { clip = p.parent, width = N(p.parent:GetWidth()), secure = true, single = true, onDone = function()
-			if done then done() end
-			letGo(p)
-		end })
+		move(a, b, { clip = tab.room, width = WIN_W, secure = true, single = true, onDone = function() letGo(p) end })
 	end
 
 	function Page.Open(self, arg)
 		if self.up then return false end
-		A.StopPage(self.parent)
-		local f, under = self.frame, beside(self)
-		self.up, self.under = true, under
+		local f, tab = self.frame, tabOf(self.parent)
+		if not tab then
+			W.Error("page", "UI.Page: the frame it was made for is in no tab")
+			return false
+		end
+		local room, below = tab.room, topOf(tab)
+		A.StopPage(tab.body) -- (a screen of the tab still on its way is put in its place first, and so is another page)
+		A.StopPage(room)
+		if f:GetParent() ~= room then
+			f:SetParent(room)
+			f:ClearAllPoints()
+			f:SetAllPoints(room)
+		end
+		f:SetFrameLevel(room:GetFrameLevel() + PAGE.level)
+		self.up, self.tab, tab.paged = true, tab, true
 		open[#open + 1] = self
-		f:SetFrameLevel(self.parent:GetFrameLevel() + PAGE.level)
-		for i = 2, #under do under[i]:Hide() end
 		if self.update then W.Safe("page", self.update) end
-		if self.parent:IsVisible() then
-			slide(self, A.Push, f, under[1])
+		local under = below and below.frame or tab.body
+		if room:IsVisible() then
+			slide(self, tab, A.Push, f, under)
 		else
-			if under[1] then under[1]:Hide() end
+			under:Hide()
 			f:Show()
 		end
 		if self.enter then W.Safe("page", self.enter, arg) end
@@ -1148,30 +1181,22 @@ do
 
 	function Page.Close(self, instant)
 		if not self.up then return false end
-		local f, under = self.frame, self.under or {}
-		self.up, self.under = nil, nil
+		local f, tab = self.frame, self.tab
+		local above = topOf(tab) ~= self
 		for i = #open, 1, -1 do if open[i] == self then table.remove(open, i) end end
+		self.up, self.tab = nil, nil
+		local below = topOf(tab)
+		tab.paged = below ~= nil
 		if self.leaveScreen then W.Safe("page", self.leaveScreen) end
-		-- another page lies over this one: it comes back to what this one covered
-		for _, q in ipairs(open) do
-			for i, u in ipairs(q.under) do
-				if u == f then
-					table.remove(q.under, i)
-					for _, more in ipairs(under) do q.under[#q.under + 1] = more end
-					f:Hide()
-					return true
-				end
-			end
-		end
-		local function rest() for i = 2, #under do under[i]:Show() end end
-		if instant or not self.parent:IsVisible() then
-			A.StopPage(self.parent)
-			f:Hide()
-			if under[1] then under[1]:Show() end
-			rest()
+		if above then return true end -- (hidden already: another page lies over it, and goes back to what is left)
+		if not instant and tab.room:IsVisible() then
+			slide(self, tab, A.PopPage, f, below and below.frame or tab.body)
 		else
-			slide(self, A.PopPage, f, under[1], rest)
+			A.StopPage(tab.room)
+			f:Hide()
+			if below then below.frame:Show() else showTab(tab) end
 		end
+		UI.Refresh(true)
 		return true
 	end
 
@@ -1229,6 +1254,7 @@ do
 			p.back:SetFrameLevel(level + 12)
 		end
 		p.plain = opts.plain and true or nil
+		p.pad = N(opts.pad) or T.Look(opts.pad or "pad.page")
 		if not (p.plain or p.over) then
 			p.stage = CreateFrame("Frame", nil, f)
 			p.stage:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
@@ -1261,14 +1287,17 @@ do
 		return p
 	end
 
-	-- the window goes elsewhere in this tab: its open pages are put away, and what they covered is back
-	leavePages = function(parent)
-		for i = #open, 1, -1 do
-			local p = open[i]
-			local at = p and p.parent
-			while at and at ~= parent do at = at:GetParent() end
-			if at then p:Close(true) end
+	-- the window goes elsewhere in this tab: its open pages are put away (the lowest first, so none of them shows once more) and
+	-- the tab itself is back
+	leavePages = function(name)
+		local list
+		for i = 1, #open do
+			if open[i].tab.name == name then
+				list = list or {}
+				list[#list + 1] = open[i]
+			end
 		end
+		for i = 1, list and #list or 0 do list[i]:Close(true) end
 	end
 	-- the open pages a player sees now: fn(page)
 	eachPage = function(key, ...)
@@ -1305,7 +1334,7 @@ function UI.SelectTab(name)
 	end
 	ui.tab = name
 	if old ~= name then A.StopPage() -- a page still on its way is put in its place first
-	else leavePages(UI.GetTab(name)) end -- (3.0.0) the lit tab: back to what the tab itself shows
+	else leavePages(name) end -- (3.0.0) the lit tab: back to what the tab itself shows
 	syncBar()
 	for _, tab in ipairs(ui.tabs) do
 		if tab.name == name then
@@ -1315,11 +1344,8 @@ function UI.SelectTab(name)
 				A.Stop(tab.body)
 				tab.body:SetAlpha(1)
 			end
-			-- (run 1, a) not while a pushed page (Settings, Help) covers the tab: UI.CoverTab shows it again
-			if ui.tabCovered then tab.body:Hide() else tab.body:Show() end
-		else
-			tab.body:Hide()
 		end
+		showTab(tab) -- (run 1, a) not while a pushed page (Settings, Help) covers the tab: UI.CoverTab shows it again
 	end
 	layoutTabs()
 	hold("tab", 0.2)
@@ -1361,7 +1387,7 @@ end
 local function goTo(name, arg, instant)
 	local new = screens[name]
 	if not new then return end
-	leavePages(UI.GetTab("Ride")) -- (3.0.0) a page pushed over the Ride tab (UI.Page) never lies over another screen of it
+	leavePages("Ride") -- (3.0.0) a page pushed over the Ride tab (UI.Page) never lies over another screen of it
 	local oldName = ui.screen
 	local old = oldName and rawget(screens, oldName)
 	if oldName == name then
@@ -1503,6 +1529,7 @@ local function createWindowShell()
 	-- labels built while hidden (before the addon font was loaded) are redrawn the first times the
 	-- window shows, then once more a moment later
 	local refreshes = 0
+	local opening = false
 	-- one of Wuber's animations is playing on this frame (Theme/Anim.lua keeps a frame's groups in frame.wuberAnims)
 	local function animating(frame)
 		local list = frame and frame.wuberAnims
@@ -1579,6 +1606,7 @@ local function createWindowShell()
 	safeScript(win, "OnShow", function()
 		if not ui.winBuilt then buildWindow() end
 		-- (2.3.2 C1) the first-show text refresh used to be a HookScript, which this SetScript dropped
+		opening = true
 		pcall(onShowRefresh)
 		pcall(syncTabs)
 		pcall(paintTabs) -- the lit tab at open, whatever changed while shut
@@ -1615,6 +1643,13 @@ local function createWindowShell()
 	local tickAt, noteAt, lastNote, wasSplashing, wasGfPend = 0, 0, nil, false, false
 	safeScript(win, "OnUpdate", function(_, elapsed)
 		if not ui.winBuilt then return end
+		-- (3.0.0) while the window fades in the game drops a change of a picture's strength: the tab strip's shade and the portal's
+		-- light, which follow the ride and the page, are drawn once more when it stands
+		if opening and not animating(win) then
+			opening = false
+			barAt(ui.barP or 0)
+			PhoneMod.Glass.Relight()
+		end
 		local t = now()
 		if ui.tab == "Ride" then
 			local scr = rawget(screens, ui.screen)
@@ -1798,9 +1833,9 @@ buildWindow = function()
 
 	-- the tabs: Ride, Trips (UI_Trips.lua), then the ones other files add (Drive, Clickers).
 	-- Unshown Ride screens and unshown tabs build lazily on first visit.
-	local ride = addTabNow("Ride")
+	addTabNow("Ride")
 	ui.tab = "Ride"
-	ride:Show()
+	showTab(ui.tabs[1])
 	if type(UI.BuildTrips) == "function" then
 		addTabNow("Trips", UI.BuildTrips, true)
 	end
@@ -2278,12 +2313,7 @@ W.Listen("RESIZE", function()
 	local win = ui.win
 	if not win then return end
 	win:SetHeight(KitMod.WinH())
-	for _, tab in ipairs(ui.tabs) do
-		if tab.body then
-			local hide = tab.name == "Ride" and ui.barHidden
-			tab.body:SetHeight(KitMod.WinH() - (hide and 0 or HEAD.bar))
-		end
-	end
+	for _, tab in ipairs(ui.tabs) do sizeTab(tab) end
 	if not KitMod.inCombat() then W.Safe("scale", applyScale) end
 	UI.Refresh(true)
 	UI.SyncSecure()

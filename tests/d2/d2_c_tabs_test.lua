@@ -183,14 +183,18 @@ test("d2 c: the header buttons (Wide, the cog, the x) are 32 high, 8 apart, 16 f
 	check("narrow")
 	eq(ui.phone.fold.word:GetText(), "Wide", "and says Wide")
 	ok(UI.HeadRoom("most") >= UI.HeadRoom(), "the most is never less")
-	-- the wide window: the bar spans it, the three tabs stay in the left pane
+	-- the wide window: the bar spans it, and the three tabs stand in its middle, a phone wide (3.0.0; they stood in the left pane)
 	ui.phone.fold:Click() w:advance(1)
 	local win, bar = rect(ui.win), rect(ui.tabbar)
 	ok(near(bar.w, 720), "wide: the tab bar spans the window")
+	local from, to = win.l + win.w, win.l
 	for _, tab in ipairs(ui.tabs) do
-		local br = rect(tab.button)
-		ok(br.l + br.w <= win.l + 360.5, "wide: " .. tab.name .. " is in the left pane")
+		if H.visible(tab.button) then
+			local br = rect(tab.button)
+			from, to = math.min(from, br.l), math.max(to, br.l + br.w)
+		end
 	end
+	ok(near(from, win.l + 180) and near(to, win.l + 540), "wide: the tabs stand in the middle of the window: " .. from - win.l .. " to " .. to - win.l)
 	local pane = rect(UI.Fold.Pane())
 	ok(near(pane.b + pane.h, win.b + win.h) and near(pane.b, bar.b + bar.h), "wide: the side pane is above the bar, from the top")
 	T.clean(w)
