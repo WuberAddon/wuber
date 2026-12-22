@@ -302,8 +302,9 @@ function D.ReachFacts(t) return readFacts(t or now()) end
 -- level is "ok" "check" "warn" or "bad", key the rule that decided; icon (a glyph) or sign ("!") and tone follow the level.
 ---------------------------------------------------------------------------
 
--- [data]
 Mod.FIELDS = { "level", "key", "title", "sub", "icon", "sign", "tone", "more", "tipTitle", "tip" }
+
+-- [data]
 local LEVEL_ICON, LEVEL_SIGN = { ok = "check", check = "arc" }, { warn = "!", bad = "!" }
 local LEVEL_TONE = { ok = "good", check = "quiet", warn = "vig", bad = "warn" }
 
@@ -462,91 +463,6 @@ local function paintMark(v, d)
 end
 
 ---------------------------------------------------------------------------
--- When it is drawn
----------------------------------------------------------------------------
-
--- the check sheet is open (Build.lua keeps the header's place then, so the riders stay where they are under it)
-function D.ReachSheetUp()
-	local s = W.UI and W.UI.drive and W.UI.drive.screens and W.UI.drive.screens.reach
-	return type(s) == "table" and type(s.frame) == "table" and s.frame.open == true
-end
-
-local lastSig = nil
-local function reachSig()
-	local r = D.Role() == "driver" and D.ReachState(now()) or nil
-	return r and table.concat({ r.level, r.key, r.line, r.todo or "", r.more }, ":") or nil
-end
-
-local function startTicker()
-	if ticker then return end
-	lastSig = reachSig()
-	ticker = W.Every(5, function()
-		if dr("IsOpen") ~= true then
-			D.ReachStop()
-			return
-		end
-		local s = W.UI and W.UI.drive and W.UI.drive.screens and W.UI.drive.screens.reach
-		local open = s and s.frame and s.frame.open == true
-		if open and s.update then s.update() end
-		local sig = reachSig()
-		if open or sig ~= lastSig then
-			lastSig = sig
-			D.Refresh()
-		end
-	end)
-end
-
-function D.ReachStop()
-	if ticker then
-		pcall(ticker.Cancel, ticker)
-		ticker = nil
-	end
-end
-function D.ReachTicking() return ticker ~= nil end
-
-local makeSheet -- (below)
-local function ready()
-	if D.screens and not D.screens.reach then D.screens.reach = makeSheet end
-end
-
--- (drawConsole, one hook line) lays the row at y; returns the y under it. Nothing while closed, raid or a helper's window.
--- With riders on the page: no row, the mark in the header (drawn right after this), and y comes back as it was.
-local rowData, markData = {}, {}
-function D.DrawReach(v, y)
-	if type(v) ~= "table" or not v.scroll then return y end
-	ready()
-	local d, m = Mod.Data({ view = "row" }, rowData), Mod.Data({ view = "mark" }, markData)
-	if d or m then startTicker() else D.ReachStop() end
-	paintMark(v, m)
-	if not d then
-		if v.reach then v.reach:Hide() end
-		return y
-	end
-	v.reach = v.reach or Mod.NewRow(v.scroll.content)
-	Mod.PaintRow(v.reach, d)
-	local h = v.reach:Fit(SLOT_W)
-	T.PlaceOnce(v.reach, "TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
-	setShown(v.reach, true)
-	return y + h + 8
-end
-Mod.DrawReach = D.DrawReach
-
--- the same row as a block of the Drive page
-if W.UI and type(W.UI.Block) == "function" then
-	W.UI.Block("drive", "reach", {
-		Data = function(_, out)
-			ready()
-			return Mod.Data({ view = "row" }, out)
-		end,
-		Build = Mod.NewRow,
-		Paint = function(part, d)
-			startTicker()
-			Mod.PaintRow(part, d)
-		end,
-	})
-end
-
----------------------------------------------------------------------------
 -- The check sheet
 ---------------------------------------------------------------------------
 
@@ -617,7 +533,7 @@ local function paintSheet(s)
 	s.frame.FitColumn()
 end
 
-makeSheet = function(parent)
+local makeSheet = function(parent)
 	local sh = T.Sheet(parent, nil, W.L["Can riders see you?"])
 	sh:SetTitle(W.L["Can riders see you?"], W.L["Wuber only says yes when it has heard proof."])
 	local c = sh.column
@@ -655,3 +571,87 @@ makeSheet = function(parent)
 	return s
 end
 -- [end]
+
+---------------------------------------------------------------------------
+-- When it is drawn
+---------------------------------------------------------------------------
+
+-- the check sheet is open (Build.lua keeps the header's place then, so the riders stay where they are under it)
+function D.ReachSheetUp()
+	local s = W.UI and W.UI.drive and W.UI.drive.screens and W.UI.drive.screens.reach
+	return type(s) == "table" and type(s.frame) == "table" and s.frame.open == true
+end
+
+local lastSig = nil
+local function reachSig()
+	local r = D.Role() == "driver" and D.ReachState(now()) or nil
+	return r and table.concat({ r.level, r.key, r.line, r.todo or "", r.more }, ":") or nil
+end
+
+local function startTicker()
+	if ticker then return end
+	lastSig = reachSig()
+	ticker = W.Every(5, function()
+		if dr("IsOpen") ~= true then
+			D.ReachStop()
+			return
+		end
+		local s = W.UI and W.UI.drive and W.UI.drive.screens and W.UI.drive.screens.reach
+		local open = s and s.frame and s.frame.open == true
+		if open and s.update then s.update() end
+		local sig = reachSig()
+		if open or sig ~= lastSig then
+			lastSig = sig
+			D.Refresh()
+		end
+	end)
+end
+
+function D.ReachStop()
+	if ticker then
+		pcall(ticker.Cancel, ticker)
+		ticker = nil
+	end
+end
+function D.ReachTicking() return ticker ~= nil end
+
+local function ready()
+	if D.screens and not D.screens.reach then D.screens.reach = makeSheet end
+end
+
+-- (drawConsole, one hook line) lays the row at y; returns the y under it. Nothing while closed, raid or a helper's window.
+-- With riders on the page: no row, the mark in the header (drawn right after this), and y comes back as it was.
+local rowData, markData = {}, {}
+function D.DrawReach(v, y)
+	if type(v) ~= "table" or not v.scroll then return y end
+	ready()
+	local d, m = Mod.Data({ view = "row" }, rowData), Mod.Data({ view = "mark" }, markData)
+	if d or m then startTicker() else D.ReachStop() end
+	paintMark(v, m)
+	if not d then
+		if v.reach then v.reach:Hide() end
+		return y
+	end
+	v.reach = v.reach or Mod.NewRow(v.scroll.content)
+	Mod.PaintRow(v.reach, d)
+	local h = v.reach:Fit(SLOT_W)
+	T.PlaceOnce(v.reach, "TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
+	setShown(v.reach, true)
+	return y + h + 8
+end
+Mod.DrawReach = D.DrawReach
+
+-- the same row as a block of the Drive page
+if W.UI and type(W.UI.Block) == "function" then
+	W.UI.Block("drive", "reach", {
+		Data = function(_, out)
+			ready()
+			return Mod.Data({ view = "row" }, out)
+		end,
+		Build = Mod.NewRow,
+		Paint = function(part, d)
+			startTicker()
+			Mod.PaintRow(part, d)
+		end,
+	})
+end

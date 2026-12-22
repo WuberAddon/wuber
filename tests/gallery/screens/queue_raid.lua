@@ -35,7 +35,7 @@ return {
 		g.c:moveMouse(0, 0) -- (no tooltip over the picture)
 		g.wait(1)
 	end,
-	frame = function(g) return g.UI.state.win end -- (unfolded, the list is the side pane),
+	frame = function(g) return g.UI.state.win end, -- (unfolded, the list is the side pane)
 	states = {
 		{ id = "list", title = "asked, being summoned, once more", data = {
 			{ name = "Ivy Moss", state = "summoning", claimedBy = "me" },

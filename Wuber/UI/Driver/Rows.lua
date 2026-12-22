@@ -612,10 +612,10 @@ end
 -- Mod.FIELDS is all of it for T.Changed and T.List.
 ---------------------------------------------------------------------------
 
--- [data]
 Mod.FIELDS = { "id", "key", "raid", "name", "title", "state", "words", "heard", "inline", "tone", "right", "rightTone", "mark", "dim",
 	"app", "pioneer", "note", "gift", "notes", "add", "reply", "invite", "does" }
 
+-- [data]
 local TONES = { muted = "quiet", white = "white", glow = "good", gold = "fare", red = "warn" }
 
 local function setNote(list, n, id, text, tone, icon)
@@ -853,94 +853,6 @@ local function recordOf(r)
 	return it and Mod.Rider(it.key, it.raid) or nil
 end
 
--- (#837) the chip's tooltip: the rider's last rides with you, read from the log only on hover
-local function rideDay(at)
-	local shown = W.Locale and type(W.Locale.ShortDate) == "function" and call(W.Locale.ShortDate, at)
-	if shown then return shown end
-	local ok, text = pcall(date, "%b %d", at)
-	return ok and type(text) == "string" and (text:gsub(" 0", " ")) or ""
-end
-
-local function rideLine(ride)
-	local parts = { rideDay(ride.at) }
-	if ride.dest ~= "" then
-		local place = W.ExactPlace and W.ExactPlace(ride.dest)
-		parts[#parts + 1] = place and place.short or W.Clean(W.PlaceLabel(ride.dest), 14)
-	end
-	local paid = money(ride.paid)
-	if (ride.tip or 0) > 0 then paid = paid .. " " .. W.Lf("(%s Tip)", money(ride.tip)) end
-	parts[#parts + 1] = paid
-	return table.concat(parts, " · ")
-end
-
-function D.HookAgainTip(r)
-	local chip = r.again
-	-- the mouse is noticed, clicks and holds still reach the row under the chip
-	if type(chip.SetMouseMotionEnabled) ~= "function" or type(chip.SetMouseClickEnabled) ~= "function" then return end
-	call(chip.SetMouseMotionEnabled, chip, true)
-	call(chip.SetMouseClickEnabled, chip, false)
-	local history
-	T.Tip(chip, function()
-		local it = r.wuberShown
-		history = it and type(DR.RecentRides) == "function" and call(DR.RecentRides, S(it.name)) or nil
-		if not history or #history.rides == 0 then return nil end
-		return W.Lf("Recent rides (%d of %d)", #history.rides, history.total)
-	end, function()
-		local lines = {}
-		for i, ride in ipairs(history.rides) do lines[i] = rideLine(ride) end
-		if (history.avgTip or 0) > 0 then
-			lines[#lines + 1] = " "
-			lines[#lines + 1] = W.Lf("Average tip: %s", money(history.avgTip))
-		end
-		return table.concat(lines, "\n")
-	end)
-end
-
--- The rider lands: the rift tears open over their initial once, with the portal key turning for a moment (Full only, never in a
--- fight). landedAt: rider key -> when DRIVE_STATE said they landed from a summon.
-local ARC_FROM = { summoning = true, waiting = true, joined = true }
-local landedAt = {}
-W.Listen("DRIVE_STATE", function(c, was)
-	if type(c) == "table" and c.state == "arrived" and ARC_FROM[was] and not c.walked and S(c.key) then
-		landedAt[c.key] = now()
-	end
-end)
-function D.RowArcane(r, c)
-	local FXm = W.FX
-	if not (FXm and type(FXm.Flipbook) == "function" and type(FXm.Mode) == "function") then return end
-	local key = type(c) == "table" and S(c.key) or nil
-	if r.arcKey and (r.arcKeyFor ~= key or now() > (r.arcKeyUntil or 0)) then r.arcKey:Hide() end
-	local at = key and landedAt[key]
-	if not at then return end
-	landedAt[key] = nil
-	if now() - at > 4 or FXm.Mode() ~= "full" or StateMod.inCombat() then return end
-	-- every accent goes in a box that clips to the row (it grows with the row), so none hangs over the row's edge
-	if not r.arcClip and type(FXm.Clip) == "function" then
-		r.arcClip = FXm.Clip(r)
-		r.arcClip:SetAllPoints(r)
-	end
-	local host = r.arcClip or r
-	if not r.arcHost then
-		r.arcHost = CreateFrame("Frame", nil, host)
-		r.arcHost:SetSize(1, 1)
-		r.arcHost:SetPoint("CENTER", r.disc, "CENTER", 0, 0)
-		T.Try(r.arcHost, "EnableMouse", false)
-	end
-	if type(FXm.Play) == "function" then pcall(FXm.Play, "dimensional_rift", r.arcHost, { size = 48, level = 4 }) end
-	if not r.arcKey then
-		local ok, k = pcall(FXm.Flipbook, host, "portal_key", 22)
-		if ok and k then
-			k:SetPoint("CENTER", r.disc, "TOPRIGHT", -2, -6)
-			r.arcKey = k
-		end
-	end
-	if r.arcKey then
-		r.arcKeyFor, r.arcKeyUntil = key, now() + 2.5
-		r.arcKey:Show()
-		W.After(2.6, function() if now() >= (r.arcKeyUntil or 0) then r.arcKey:Hide() end end)
-	end
-end
-
 ---------------------------------------------------------------------------
 -- What a row is made of
 ---------------------------------------------------------------------------
@@ -957,7 +869,7 @@ local function noteAt(r, id)
 	n.label:SetPoint("LEFT", n, "LEFT", 0, 0)
 	n:Hide()
 	r[field] = n
-	if id == "rides" then D.HookAgainTip(r) end
+	if id == "rides" then Mod.RidesTip(r) end
 	return n
 end
 -- first: it starts its line, so no dot stands before it -> its width
@@ -1103,7 +1015,7 @@ function Mod.Paint(r, it)
 			r.dimNow = dim
 			r:SetAlpha(dim)
 		end
-		D.RowArcane(r, not it.raid and it or nil)
+		Mod.Landing(r, not it.raid and it or nil)
 		r.layout = (r.layout or 0) + 1
 	end
 	say(r.right, it.right or "")
@@ -1287,9 +1199,101 @@ local function fitRow(r, width)
 	return m.height
 end
 
+-- [end]
+
 ---------------------------------------------------------------------------
--- The row, its clicks and its tooltip
+-- The row, its clicks and its tooltips: what the drawing above asks the rest of the addon
 ---------------------------------------------------------------------------
+
+-- (#837) the chip's tooltip: the rider's last rides with you, read from the log only on hover
+local function rideDay(at)
+	local shown = W.Locale and type(W.Locale.ShortDate) == "function" and call(W.Locale.ShortDate, at)
+	if shown then return shown end
+	local ok, text = pcall(date, "%b %d", at)
+	return ok and type(text) == "string" and (text:gsub(" 0", " ")) or ""
+end
+
+local function rideLine(ride)
+	local parts = { rideDay(ride.at) }
+	if ride.dest ~= "" then
+		local place = W.ExactPlace and W.ExactPlace(ride.dest)
+		parts[#parts + 1] = place and place.short or W.Clean(W.PlaceLabel(ride.dest), 14)
+	end
+	local paid = money(ride.paid)
+	if (ride.tip or 0) > 0 then paid = paid .. " " .. W.Lf("(%s Tip)", money(ride.tip)) end
+	parts[#parts + 1] = paid
+	return table.concat(parts, " · ")
+end
+
+function D.HookAgainTip(r)
+	local chip = r.again
+	-- the mouse is noticed, clicks and holds still reach the row under the chip
+	if type(chip.SetMouseMotionEnabled) ~= "function" or type(chip.SetMouseClickEnabled) ~= "function" then return end
+	call(chip.SetMouseMotionEnabled, chip, true)
+	call(chip.SetMouseClickEnabled, chip, false)
+	local history
+	T.Tip(chip, function()
+		local it = r.wuberShown
+		history = it and type(DR.RecentRides) == "function" and call(DR.RecentRides, S(it.name)) or nil
+		if not history or #history.rides == 0 then return nil end
+		return W.Lf("Recent rides (%d of %d)", #history.rides, history.total)
+	end, function()
+		local lines = {}
+		for i, ride in ipairs(history.rides) do lines[i] = rideLine(ride) end
+		if (history.avgTip or 0) > 0 then
+			lines[#lines + 1] = " "
+			lines[#lines + 1] = W.Lf("Average tip: %s", money(history.avgTip))
+		end
+		return table.concat(lines, "\n")
+	end)
+end
+
+-- The rider lands: the rift tears open over their initial once, with the portal key turning for a moment (Full only, never in a
+-- fight). landedAt: rider key -> when DRIVE_STATE said they landed from a summon.
+local ARC_FROM = { summoning = true, waiting = true, joined = true }
+local landedAt = {}
+W.Listen("DRIVE_STATE", function(c, was)
+	if type(c) == "table" and c.state == "arrived" and ARC_FROM[was] and not c.walked and S(c.key) then
+		landedAt[c.key] = now()
+	end
+end)
+function D.RowArcane(r, c)
+	local FXm = W.FX
+	if not (FXm and type(FXm.Flipbook) == "function" and type(FXm.Mode) == "function") then return end
+	local key = type(c) == "table" and S(c.key) or nil
+	if r.arcKey and (r.arcKeyFor ~= key or now() > (r.arcKeyUntil or 0)) then r.arcKey:Hide() end
+	local at = key and landedAt[key]
+	if not at then return end
+	landedAt[key] = nil
+	if now() - at > 4 or FXm.Mode() ~= "full" or StateMod.inCombat() then return end
+	-- every accent goes in a box that clips to the row (it grows with the row), so none hangs over the row's edge
+	if not r.arcClip and type(FXm.Clip) == "function" then
+		r.arcClip = FXm.Clip(r)
+		r.arcClip:SetAllPoints(r)
+	end
+	local host = r.arcClip or r
+	if not r.arcHost then
+		r.arcHost = CreateFrame("Frame", nil, host)
+		r.arcHost:SetSize(1, 1)
+		r.arcHost:SetPoint("CENTER", r.disc, "CENTER", 0, 0)
+		T.Try(r.arcHost, "EnableMouse", false)
+	end
+	if type(FXm.Play) == "function" then pcall(FXm.Play, "dimensional_rift", r.arcHost, { size = 48, level = 4 }) end
+	if not r.arcKey then
+		local ok, k = pcall(FXm.Flipbook, host, "portal_key", 22)
+		if ok and k then
+			k:SetPoint("CENTER", r.disc, "TOPRIGHT", -2, -6)
+			r.arcKey = k
+		end
+	end
+	if r.arcKey then
+		r.arcKeyFor, r.arcKeyUntil = key, now() + 2.5
+		r.arcKey:Show()
+		W.After(2.6, function() if now() >= (r.arcKeyUntil or 0) then r.arcKey:Hide() end end)
+	end
+end
+function Mod.RidesTip(r) return D.HookAgainTip(r) end
+function Mod.Landing(r, c) return D.RowArcane(r, c) end
 
 local function rowTip(r)
 	local c = recordOf(r)
@@ -1464,4 +1468,3 @@ end
 
 -- for other modules (REFACTOR-MAP section 2)
 Mod.textW = textW
--- [end]
