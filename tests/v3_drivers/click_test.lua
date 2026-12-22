@@ -209,7 +209,7 @@ test("v3 drivers click: a row that has only just come there, or only just said i
 		if how == "moved" then
 			local d = {}
 			for k, v in pairs(W.drivers[S.akey]) do d[k] = v end
-			d.name, d.key, d.price, d.avgSummon = "Ada Vale", "ada vale", 100, 20
+			d.name, d.key, d.dest, d.avgSummon = "Ada Vale", "ada vale", "Ratchet", 20 -- (the only one there: no fare of theirs is very low)
 			W.drivers["ada vale"] = d
 		end
 		W.Fire("DRIVERS")
@@ -233,11 +233,11 @@ test("v3 drivers click: while the mouse is on the list everybody keeps their pla
 	eq(order(W), "Mia Bob Nia")
 	r:hoverOn(W.UI.state.cards["bob stone"].title and W.UI.state.cards["bob stone"])
 	W.drivers["mia runner"].state = "paused"
-	W.drivers["nia walker"].price = 10000
-	hear("Ada Vale", "Ratchet", 9900)
+	W.drivers["nia walker"].price = 11000
+	hear("Ada Vale", "Ratchet", 10000)
 	redraw()
 	eq(order(W), "Mia Bob Nia Ada", "nobody moved, the new driver is last")
-	eq(words(W.UI.state.cards["nia walker"].price), "1g", "but what they say is new")
+	eq(words(W.UI.state.cards["nia walker"].price), "1g 10s", "but what they say is new")
 	eq(W.UI.state.cards["mia runner"].off, true)
 	w:advance(3)
 	eq(order(W), "Mia Bob Nia Ada", "as long as the mouse is there")
@@ -245,9 +245,9 @@ test("v3 drivers click: while the mouse is on the list everybody keeps their pla
 	W.drivers["bob stone"] = nil
 	redraw()
 	eq(order(W), "Mia Nia Ada")
-	-- today's page keeps its rows in f.rows: in the order they stand
-	local rows = W.UI.state.screens.home.rows.rows
-	eq(rows[1].short .. rows[2].short .. rows[3].short, "MiaNiaAda")
+	-- (today's Home keeps its rows in f.rows too, in the order they stand; the new one has only the list)
+	local rows = W.UI.LayoutCards and W.UI.state.screens.home.rows.rows
+	if rows and rows[1] then eq(rows[1].short .. rows[2].short .. rows[3].short, "MiaNiaAda") end
 	r:moveMouse(2, 2)
 	w:advance(0.6)
 	eq(order(W), "Ada Nia Mia", "the mouse has left")
