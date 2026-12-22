@@ -820,7 +820,7 @@ end
 -- over the game. From the left: the rider's initial in a disc whose ring says how it stands (a small portal while a summon is on
 -- its way, a tick once paid), the name with the time or what is owed, what the rider is doing, and Options. What is only told
 -- (coupon, rides, station) is words; a box is always a button.
-local LINE = { x = 52, disc = 32, pad = 10, gap = 8, options = 22, optionsMin = 60, small = 20, note = 14, least = 5, tight = 50 }
+local LINE = { x = 52, disc = 32, pad = 10, gap = 8, options = 22, optionsMin = 60, small = 20, note = 14, least = 5, tight = 50, air = 8, low = 18, edge = 3 }
 
 -- the width a label's words take (Inter's own measure when the addon's fonts are on): Build, State and Mini add their own spare
 local function textW(fs)
@@ -1178,13 +1178,15 @@ local function fitRow(r, width)
 	local x, y, bottom = after > 0 and x0 - LINE.least or x0 + math.ceil(T.FitWidth(r.what, text)), nil, mid * 2
 	for i = 1, beside do
 		local e = list[i]
+		-- (in a small row a button beside the words is a little lower, so that it keeps clear of the row's edge as well)
+		if base < LINE.tight and e.h == LINE.small and e.part ~= r.right and mid + 1 + e.h > mid * 2 - LINE.edge then e.h = LINE.low end
 		x = x + (e.note and not e.note.icon and 1 or LINE.least)
 		-- (a button keeps clear of the row's middle: a click there is the row's)
 		T.PlaceOnce(e.part, "LEFT", r, "TOPLEFT", x, -(e.note and low or math.max(low, mid + 1 + e.h / 2)))
 		x = x + e.w
 	end
 	if #list > beside then
-		y = math.max(top + block, mid + LINE.options / 2 - LINE.least) + LINE.least + 1
+		y = math.max(top + block + LINE.air - 1, mid + LINE.options / 2 + 1)
 		local i, fill = beside + 1, x0 - LINE.least + widthOf(list, beside + 1, true)
 		while i <= #list do
 			local at, high, last = x0, 0, i
@@ -1206,7 +1208,7 @@ local function fitRow(r, width)
 			end
 			y, i = y + high + LINE.least, last + 1
 		end
-		bottom = math.max(bottom, y + 2)
+		bottom = math.max(bottom, y - LINE.least + LINE.air)
 	end
 	for _, e in ipairs(list) do
 		if e.note then
@@ -1216,7 +1218,13 @@ local function fitRow(r, width)
 		else
 			e.part.keep = true
 			local w = math.min(e.w, width - x0 - LINE.pad)
-			if e.part ~= r.right and math.abs((N(e.part:GetWidth()) or 0) - w) > 0.01 then e.part:SetWidth(w) end
+			if e.part ~= r.right then
+				if math.abs((N(e.part:GetWidth()) or 0) - w) > 0.01 then e.part:SetWidth(w) end
+				if (e.part.rowHigh or LINE.small) ~= e.h then
+					e.part.rowHigh = e.h
+					e.part:SetHeight(e.h)
+				end
+			end
 		end
 	end
 	for _, field in pairs(NOTE_FIELD) do if r[field] then setShown(r[field], r[field].keep == true) end end
@@ -1332,6 +1340,12 @@ local function rowTip(r)
 	return #more > 0 and table.concat(more, " · ") .. "\n" .. text or text
 end
 
+-- whether another rider came into the row since the mouse went down on the one with this key: then nothing is done, for nobody
+local function otherNow(r, key)
+	local it = r.wuberShown
+	return key ~= nil and not (it and it.key == key)
+end
+
 -- the long press (0.4 s held: the menu). Its script runs only while the button is down
 local function holdStop(r)
 	r.downAt = nil
@@ -1341,6 +1355,7 @@ local function holdTick(r)
 	if not r.downAt then return holdStop(r) end
 	if now() - r.downAt < 0.4 then return end
 	holdStop(r)
+	if otherNow(r, r.downOn) then return end
 	r.held = true
 	local c = recordOf(r)
 	if c then D.OpenMenu(c) end
@@ -1353,7 +1368,7 @@ local function rowClicked(r, button)
 		r.held = nil
 		return
 	end
-	if from and it and from ~= it.key then return end -- (another rider moved under the mouse)
+	if otherNow(r, from) then return end
 	local c = recordOf(r)
 	if not c then return D.Refresh(true) end
 	button = button or "LeftButton"
@@ -1399,7 +1414,11 @@ function Mod.NewRow(parent)
 	r.more = T.Pill(r, W.L["Options"], "dark", optW(), LINE.options)
 	T.SetFont(r.more.label, "caption", "medium")
 	r.more:RegisterForClicks("LeftButtonUp")
-	safeScript(r.more, "OnClick", function()
+	safeScript(r.more, "OnMouseDown", function(self) self.downOn = r.wuberShown and r.wuberShown.key end)
+	safeScript(r.more, "OnClick", function(self)
+		local from = self.downOn
+		self.downOn = nil
+		if otherNow(r, from) then return end
 		local c = recordOf(r)
 		if c then D.OpenMenu(c) end
 	end)

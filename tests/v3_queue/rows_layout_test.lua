@@ -214,3 +214,83 @@ test("v3 queue rows: the row knows the size it was given and the one it grew to,
 	eq(r.laid.width, 300, "and width")
 	T.clean(w)
 end)
+
+test("v3 queue rows: pressed on Dan, Dan leaves, let go: nothing is done to Eve, by the row, its buttons or a long press", function()
+	local w, a, W, DR, parent = world()
+	local D = W.Driver
+	local r = D.Row(parent, 340)
+	r:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+	r:SetHeight(52) -- (the console's: both buttons have room)
+	local function lead(name)
+		local c = { name = name, key = name:lower(), state = "lead", wantsPrice = true, source = "whisper", at = 955, price = 5000, paid = 0, order = 1, ask = "ok", replyIs = "live" }
+		DR.customers[c.key] = c
+		return c
+	end
+	local dan, eve = lead("Dan Rider"), lead("Eve Night")
+	local did = {}
+	local function note(what) return function(c) did[#did + 1] = what .. " " .. tostring(type(c) == "table" and c.name or c) return true end end
+	D.RowClick, D.RaidRowClick, D.OpenMenu, D.ToggleGetApp, DR.ManualReply = note("click"), note("raid"), note("menu"), note("invite"), note("reply")
+	W.Mod("UI.Driver.Rows").Acts.reply = note("reply")
+	W.Mod("UI.Driver.Rows").Acts.invite = note("invite")
+	local function press(part, between)
+		did = {}
+		D.PaintRow(r, dan, 1000)
+		H.runScript(part(), "OnMouseDown", "LeftButton")
+		between()
+		H.runScript(part(), "OnMouseUp", "LeftButton")
+		H.runScript(part(), "OnClick", "LeftButton")
+		return table.concat(did, ",")
+	end
+	local function stay() end
+	local function leave() D.PaintRow(r, eve, 1000) end
+	for id, part in pairs({ row = function() return r end, options = function() return r.more end, reply = function() return r.replyBtn end, invite = function() return r.getapp end }) do
+		D.PaintRow(r, dan, 1000)
+		ok(part():IsShown(), id .. " is there")
+		ok(press(part, stay) ~= "", id .. ": Dan stays, it is done")
+		eq(press(part, leave), "", id .. ": Dan left, nothing is done")
+		D.PaintRow(r, eve, 1000)
+		H.runScript(part(), "OnMouseDown", "LeftButton")
+		H.runScript(part(), "OnMouseUp", "LeftButton")
+		H.runScript(part(), "OnClick", "LeftButton")
+		ok(#did == 1, id .. ": the next press on Eve is Eve's")
+	end
+	-- held long enough for the menu, over another rider
+	did = {}
+	D.PaintRow(r, dan, 1000)
+	H.runScript(r, "OnMouseDown", "LeftButton")
+	leave()
+	w:advance(1)
+	r:holdTick()
+	H.runScript(r, "OnMouseUp", "LeftButton")
+	H.runScript(r, "OnClick", "LeftButton")
+	eq(#did, 0, "a long press opens no menu about Eve")
+	T.clean(w)
+end)
+
+test("v3 queue rows: the buttons keep clear of the words above them, of each other and of the row's edge", function() measured(function()
+	for _, locale in ipairs({ "enUS", "deDE", "ruRU" }) do
+		local w, _, W, _, parent = world(locale)
+		local D = W.Driver
+		local r = D.Row(parent, 340)
+		r:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+		for i, o in ipairs(RIDERS) do
+			local c = { source = "whisper", at = 955, price = 5000, paid = 0, order = 1, key = o.name:lower() }
+			for k, v in pairs(o) do c[k] = v end
+			for _, size in ipairs({ { 268, 44 }, { 340, 52 } }) do
+				r:SetWidth(size[1])
+				r:SetHeight(size[2])
+				D.PaintRow(r, c, 1000)
+				local where = locale .. ", rider " .. i .. ", " .. size[1] .. ": "
+				for _, field in ipairs({ "addBtn", "replyBtn", "getapp" }) do
+					local b = r[field]
+					if b and b:IsShown() then
+						ok(b:GetBottom() - r:GetBottom() >= 2.9, where .. field .. " over the edge by " .. (b:GetBottom() - r:GetBottom()))
+						if b:GetTop() < r.what:GetBottom() then ok(r.what:GetBottom() - b:GetTop() >= 4.9, where .. field .. " under the words by " .. (r.what:GetBottom() - b:GetTop())) end
+						ok(b:GetHeight() >= 18, where .. field .. " is high enough to hit")
+					end
+				end
+			end
+		end
+		T.clean(w)
+	end
+end) end)
