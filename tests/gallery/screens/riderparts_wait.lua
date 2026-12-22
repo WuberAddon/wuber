@@ -41,6 +41,5 @@ return {
 	allow = {
 		{ kind = "boxes", state = "new,bronze,silver,gold,long", key = "Ride.lua:%d+", known = "today's page, goes with the new one: the route, the level and the header buttons lie over the radar's empty corners" },
 		{ kind = "chrome", state = "new,bronze,silver,gold,long", key = "Ride.lua:%d+", known = "today's page, goes with the new one: the radar's empty corner under a header button" },
-		{ kind = "boxes", state = "gold", locale = "ruRU", key = "Booking.lua:%d+", known = "today's page, goes with the new one: it keeps one height for the route, and the level stands right under that" },
 	},
 }

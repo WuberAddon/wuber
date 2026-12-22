@@ -54,15 +54,12 @@ return {
 		{ id = "walk", title = "a flight path the character lacks; time is gold", data = { walk = { "Thunder Bluff", 7 * MIN, 11 * MIN }, place = "Gadgetzan", gold = true, driver = { price = 20000 } },
 			shows = { "On your own", "In all: at least %s", { "Saves at least %s", part = true } } },
 		{ id = "gold", title = "time is gold: worth it", data = { fly = 25 * MIN, measured = true, coins = 2300, gold = true }, shows = { "Fly", "Summon", "Worth it at your rate" } },
-		{ id = "dear", title = "time is gold: costs more than the time it saves", data = { fly = 9 * MIN, measured = true, coins = 2300, gold = true, driver = { price = 90000 } },
-			shows = { "Fly", "Summon", "Costs more than the time it saves, at your rate" } },
+		{ id = "dear", title = "a place: a summon that costs more than the time it saves", data = { page = true, place = "Ratchet", fly = 9 * MIN, measured = true, coins = 2300, gold = true, driver = { price = 90000 } },
+			shows = { "Costs more than the time it saves, at your rate" } },
 		{ id = "place", title = "a place: every line of time is gold", data = { page = true, walk = { "Thunder Bluff", 7 * MIN, 11 * MIN }, place = "Gadgetzan", gold = true, driver = { price = 20000 } },
 			shows = { "Saves at least %s", "At most %s for each minute saved", "Worth it at your rate" } },
 		{ id = "unread", title = "a place on a continent whose flight map was never opened", data = { page = true, place = "Gadgetzan", gold = true, unread = true },
 			shows = { "Open a flight map here once and Wuber can compare flying with a summon." } },
 		{ id = "plain", title = "nothing known about flying: no comparison", data = {}, shows = { "Orgrimmar", "Ratchet" } },
-	},
-	allow = {
-		{ kind = "missing", state = "dear", locale = "deDE,ruRU", words = { "Costs more than the time it saves, at your rate" }, known = "today's page, goes with the new one: it has one height, and leaves this card out when a longer verdict above it wraps" },
 	},
 }
