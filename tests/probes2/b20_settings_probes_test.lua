@@ -1114,7 +1114,7 @@ test("probes2 b20 Settings Riding: Stowaways switch, its Open button and Easy pi
 	eq(W.db.stowEasy, nil, "back off")
 	click("stowOpen", "Stowaways Open button")
 	w:advance(0.6)
-	ok(hasText(c, "STOWAWAYS"), "the shelf opened")
+	ok(c.W.UI.state.screen == "stow" and hasText(c, "Stowaways"), "the shelf opened")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

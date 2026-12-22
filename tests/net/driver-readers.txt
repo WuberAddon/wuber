@@ -44,5 +44,5 @@ UI/Rider/ListBar.lua	3	read it before 3.0
 UI/Rider/ScrollHop.lua	5	read it before 3.0
 UI/Secure.lua	3	read it before 3.0
 UI/Settings/Pages.lua	1	the driver's own note, moved here from UI/Settings/Rows.lua: takes CleanNote and no row
-UI/Stow/Card.lua	2	read it before 3.0
+UI/Stow/Card.lua	1	read it before 3.0
 UI/Window.lua	1	read it before 3.0

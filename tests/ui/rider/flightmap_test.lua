@@ -134,17 +134,23 @@ test("ui.rider.flightmap: the page lists drivers and nobody, names no Mage, send
 	eq(W.UI.state.screen, "flightmap")
 	local page = texts(W.UI.state.screens.flightmap.frame)
 	ok(has(page, "Explore"))
-	ok(has(page, "Kalimdor: counted"))
+	ok(has(page, "Kalimdor") and has(page, "2 of 21"), "Kalimdor is counted")
 	ok(has(page, "Eastern Kingdoms: not counted yet"))
 	ok(has(page, "Driver open now"))
 	ok(has(page, "No driver right now"))
-	ok(has(page, "Nobody summons there right now"))
+	local names = W.UI.state.screens.flightmap.names
+	ok(names.n > 0)
+	ok(names.cells[1].wuberTip.text(names.cells[1]):find("Nobody summons there right now", 1, true))
 	ok(has(page, name))
 	ok(not has(page, "Mage"), "no Mage row")
 	ok(not has(page, "Portal"), "no portal row")
+	for i = 1, names.n do page[#page + 1] = names.cells[i].wuberTip.text(names.cells[i]) end
+	local floors = 0
 	for _, t in ipairs(page) do
+		if t:find("your nearest flight path", 1, true) then floors = floors + 1 end
 		ok(not t:find("From .-, your nearest flight path") or t:find("at least %d+ min"), "a floor is always 'at least': " .. t)
 	end
+	ok(floors > 0, "a way there without a summon is told")
 	eq(count(), before, "drawing the page sends nothing")
 	eq(#w.errors, 0, table.concat(w.errors, "\n"))
 	T.clean(w)
@@ -294,7 +300,7 @@ test("ui.rider.flightmap: an Alliance character's page, the side taken from the 
 	eq(W.UI.state.screen, "flightmap")
 	local page = texts(W.UI.state.screens.flightmap.frame)
 	local all = table.concat(page, " | ")
-	ok(has(page, "Kalimdor: counted"), all)
+	ok(has(page, "Kalimdor") and has(page, "1 of "), all)
 	ok(has(page, "Eastern Kingdoms: not counted yet"), all)
 	ok(has(page, "Driver open now"), all)
 	ok(has(page, name), all)
