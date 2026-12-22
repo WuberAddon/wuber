@@ -1607,15 +1607,15 @@ do
 	end
 	local function fade(t, a, coarse)
 		if a < 0 then a = 0 elseif a > 1 then a = 1 end
-		if held then
-			held[t] = a
-			return
-		end
 		local was = t.wuberA
 		if was then
 			local d = a - was
 			if d < 0 then d = -d end
 			if d < (coarse or 0.004) and (d == 0 or a > 0 and a < 1) then return end
+		end
+		if held then
+			held[t] = a
+			return
 		end
 		t.wuberA = a
 		t:SetAlpha(a)
@@ -2092,8 +2092,8 @@ do
 			p.level = "off" -- (drawn again when it is next seen)
 			return false
 		end
-		if (p.level or "off") == "off" then hold(p) end
 		if not p.built then
+			hold(p)
 			build(p)
 			shape(p)
 			paint(p)
@@ -2108,13 +2108,17 @@ do
 			return false
 		end
 		if lv == "full" and p.art and p.ringed then
-			if not p.far and not held then
-				buildFull(p)
-				shape(p)
-				paint(p)
+			if not p.far then
+				hold(p)
+				if not held then
+					buildFull(p)
+					shape(p)
+					paint(p)
+				end
 			end
 		end
 		if p.level ~= lv then
+			hold(p)
 			p.level = lv
 			extras(p, lv == "full")
 			lights(p)
