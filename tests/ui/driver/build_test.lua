@@ -169,6 +169,8 @@ end)
 ---------------------------------------------------------------------------
 
 test("ui.driver.build 2.8.2: the German hold-a-name tip wraps whole onto two lines and the first rider row starts under it", function()
+	local old = T.H.textMetrics
+	T.H.textMetrics = dofile("tools/preview/textlayout.lua") -- (words wrap as in the game)
 	local H = T.H
 	local w = T.newWorld()
 	local c = w:addClient(T.ANITA, { spot = "Undercity", class = "WARLOCK", money = 100000, shards = 12,
@@ -201,12 +203,11 @@ test("ui.driver.build 2.8.2: the German hold-a-name tip wraps whole onto two lin
 	ok(not tip:IsTruncated(), "the game does not cut the tip")
 	local row = v.rows[1]
 	ok(row and row:IsShown(), "the first rider row shows")
-	-- (the fake game draws a label one line tall: the second line ends one more line below it)
 	local tr, rr = H.rect(tip), H.rect(row)
-	local sc = H.effScale(tip)
-	local tipBottom = tr.b + tr.h - 2 * tip.wuberPx * 1.2 * sc
+	local tipBottom = tr.b
 	local rowTop = rr.b + rr.h
 	ok(rowTop <= tipBottom + 0.5, "the first row's top (" .. rowTop .. ") is below the tip's second line (" .. tipBottom .. ")")
 	eq(#w.errors, 0, "no Lua errors")
+	T.H.textMetrics = old
 	T.clean(w)
 end)

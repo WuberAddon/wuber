@@ -28,7 +28,8 @@ end
 
 local function card(a, W)
 	local f = a:findText(W.Lf("Today's takings · %s", ""), false, true)[1]
-	return f and f:GetParent()
+	while f and not rawget(f, "avgHit") do f = f:GetParent() end
+	return f
 end
 
 test("locale stage 1: a German driver's console side pane reads German (Crew, takings card, its tips)", function()

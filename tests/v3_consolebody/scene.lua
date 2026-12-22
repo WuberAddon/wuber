@@ -82,6 +82,14 @@ function S.data(g)
 	D.Today = function() local t = d.today or { 0, 0 } return t[1], t[2] end
 	DR.SummonAvg = function() if d.avg then return d.avg, 34, 12 end end
 	DR.AutoRecordText = always(d.record and W.Lf("Auto-invites: %d sent, %d marked wrong", 24, 1) or nil)
+	if d.hours then -- a week of evenings
+		local heat = {}
+		for day = 0, 6 do
+			for hour = 18, 23 do heat[#heat + 1] = { wday = day, hour = hour, rides = 1 + (day * hour) % 5, asks = 3, open = 3600, copper = 9000 * (1 + (day + hour) % 6) } end
+		end
+		DR.Heatmap = always(heat)
+		D.TopWindow = always(19)
+	end
 	DR.RidersHelped = function() if d.helped then return d.helped[1], d.helped[2] end return 0, 0 end
 	if d.rank then
 		local rung = d.rank[1]
@@ -101,7 +109,7 @@ function S.open(g)
 	end
 	g.wait(1.5)
 	if d.see then
-		local part = type(d.see) == "function" and d.see(v) or v[d.see]
+		local part = type(d.see) == "function" and d.see(v, g) or v[d.see]
 		if part and part:IsShown() then g.c:scrollIntoView(part) end
 		g.wait(0.5)
 	end

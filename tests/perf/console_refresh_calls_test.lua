@@ -102,6 +102,8 @@ end
 local function strip(text)
 	return (text:gsub("[^\n]+", function(line)
 		if line:find("qglass", 1, true) then return "" end
+		-- (3.0: the portal over an empty list breathes while the driver is open, and stands still where the breath was when they close)
+		if line:find("^consoleroot%.empty%.portal") then return (line:gsub(" a%d+%.%d+", "")) end
 		if line:find("^consoleroot%.status") or line:find("^consoleroot%.fare") or line:find("^consoleroot%.today") then
 			return (line:gsub(" %d+%.%d+x%d+%.%d+", ""))
 		end

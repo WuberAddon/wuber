@@ -16,7 +16,11 @@ local FULL = {
 	{ name = "Kai Ash", key = "kai ash", role = "lock", app = false, here = true },
 	{ name = "Bea Jones", key = "bea jones", role = "helper", app = true, here = true, silent = true },
 }
-local EVENING = { today = { 9, 185000 }, rank = { 4, 130 }, avg = 45, record = true, helped = { 214, 9 } }
+local PLACES_ASKED = {
+	{ place = "Thunder Bluff", status = "busy", drivers = 2, waiting = 5, lo = 20000, hi = 30000, askedHour = 0, bountyRiders = 0 },
+	{ place = "Undercity", status = "open", mine = true, drivers = 1, waiting = 0, askedHour = 4, bountyRiders = 0 },
+}
+local EVENING = { today = { 9, 185000 }, rank = { 4, 640 }, avg = 45, record = true, helped = { 214, 9 } }
 local function with(a, b)
 	local out = {}
 	for k, v in pairs(a) do out[k] = v end
@@ -49,8 +53,11 @@ return {
 		{ id = "paused", title = "paused", views = FOLDED, data = { paused = true }, shows = { { "Paused", anywhere = true }, "No new invites until you resume" } },
 		{ id = "helper", title = "a helper", data = { helper = true }, shows = { "Waiting for riders" } },
 		{ id = "crew", title = "a full crew taking turns", views = FOLDED, data = { crew = FULL, turns = true, see = "crewHead" }, shows = { "Crew" } },
-		{ id = "crew_wide", title = "a full crew beside the page", views = UNFOLDED, data = { crew = FULL, turns = true, riders = ONE, today = { 1, 20000 }, rank = { 9, 4000 } }, shows = { "Riders" } },
+		{ id = "crew_wide", title = "a full crew beside the page", views = UNFOLDED, data = { crew = FULL, turns = true, riders = ONE, today = { 1, 20000 }, rank = { 9, 7400 } }, shows = { "Riders" } },
 		{ id = "alone_wide", title = "nobody but me, nothing taken yet", views = UNFOLDED, data = { crew = {} }, shows = { "Riders" } },
+		{ id = "full_wide", title = "a good evening, everything beside the page", views = UNFOLDED, data = with(EVENING, { riders = THREE, turns = true, hours = true, places = PLACES_ASKED }), shows = { "Riders", { "Crew", anywhere = true } } },
+		{ id = "hours_wide", title = "the foot of the side pane: places and best hours", views = UNFOLDED, data = with(EVENING, { riders = THREE, turns = true, hours = true, see = function(_, g) return g.W.Mod("UI.Driver.Draw").side().top end, places = PLACES_ASKED }), shows = { "Riders", { "Best hours, last %s days", anywhere = true }, { "Places right now", anywhere = true } } },
+		{ id = "helper_wide", title = "a helper beside the page", views = UNFOLDED, data = { helper = true, crew = FULL, turns = true }, shows = { "Waiting for riders", { "Crew", anywhere = true } } },
 		{ id = "business", title = "the foot of the page", views = FOLDED, data = { see = "businessHead", blocked = { "a", "b" } }, shows = { "Your business" } },
 	},
 }

@@ -34,8 +34,9 @@ test("guards2 b20 fx 1: Console rank card reserves RANK_EMBLEM_ROOM, shows found
 	local rankF = findRankCard(f)
 	ok(rankF and rankF.emblem and rankF.emblem:IsShown(), "founder rank card emblem shown")
 	eq(rankF.emblem.name, "title_founder", "founder rank card uses title_founder")
-	eq(rankF.text:GetWidth(), rankF:GetWidth() - 28 - 40, "rank text reserves 40px RANK_EMBLEM_ROOM")
-	eq(rankF.bar:GetWidth(), rankF:GetWidth() - 28 - 40, "rank bar reserves 40px RANK_EMBLEM_ROOM")
+	ok(rankF.text:GetLeft() >= rankF.emblem:GetRight(), "the title's words stand clear of the emblem")
+	ok(rankF.sub:GetLeft() >= rankF.emblem:GetRight(), "and the count's")
+	ok(rankF.bar:GetTop() <= rankF.emblem:GetBottom(), "the bar lies under the emblem, not on it")
 	T.clean(wf)
 
 	-- 2. Non-founder switches rung and hides when RankInfo has nil rung

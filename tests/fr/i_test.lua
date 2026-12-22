@@ -56,7 +56,7 @@ test("fr i HUNT-134: the Fix pill on the Ready to drive card fits \"Set up my cr
 	local v = W.Driver.ui.console
 	local found
 	for _, line in ipairs(v.ready and v.ready.lines or {}) do
-		if line:IsShown() and line.fix:IsShown() and line.fix.fixData and line.fix.fixData.label == "Set up my crew" then found = line end
+		if line:IsShown() and line.fix:IsShown() and line.fix.label:GetText() == "Set up my crew" then found = line end
 	end
 	ok(found, "the Set up my crew line shows")
 	ok(not found.fix.label:IsTruncated(), "label not cut")

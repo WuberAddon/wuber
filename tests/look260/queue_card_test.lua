@@ -116,8 +116,11 @@ end)
 
 -- the console redrawn with its page's view this high (the scroll's own height, as the drawing reads it)
 local function withView(W, v, h)
+	v.scroll.GetHeight = nil
+	local real = v.scroll:GetHeight()
 	v.scroll.GetHeight = function() return h end
 	W.Driver.RefreshNow()
+	return h - (real - v.scroll.clip:GetHeight()) -- what is drawn of it: the list ends on a whole row (Theme.Forms, Snap)
 end
 
 -- a region's top and bottom as offsets down the scrolled page (content units)
@@ -134,7 +137,7 @@ test("look260.queue card: the Your business heading is never cut by the page's b
 	local t0 = span(v, head)
 	local real = v.scroll.GetHeight
 	for h = math.floor(t0) - 30, math.floor(t0) + 40 do
-		withView(W, v, h)
+		h = withView(W, v, h)
 		local top, bottom = span(v, head)
 		ok(not (top < h - 0.5 and bottom > h + 0.5), ("view %d: the heading (%.1f to %.1f) is not cut by the bottom edge"):format(h, top, bottom))
 	end
@@ -149,7 +152,7 @@ test("look260.queue card: a rider row is never cut by the page's bottom edge, wi
 	local t0 = span(v, rows[2])
 	local real = v.scroll.GetHeight
 	for h = math.floor(t0) - 10, math.floor(t0) + 120, 2 do
-		withView(W, v, h)
+		h = withView(W, v, h)
 		for i, r in ipairs(shownRows(v)) do
 			if i > 1 then -- (the first row is always where it falls)
 				local top, bottom = span(v, r)

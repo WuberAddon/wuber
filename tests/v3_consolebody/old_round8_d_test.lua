@@ -57,6 +57,13 @@ end
 -- 5.6 pvp: the console's chip
 ---------------------------------------------------------------------------
 
+-- a picture drawn in one of the theme's colours
+local function tinted(W, icon, name)
+	local r, g, b = icon:GetVertexColor()
+	local R, G, B = W.Theme.RGB(name)
+	return math.abs(r - R) < 0.01 and math.abs(g - G) < 0.01 and math.abs(b - B) < 0.01
+end
+
 test("r8 driver: pvp - 'Danger nearby · riders are warned' on the console at level 1 (amber) and 2 (red)", function()
 	local level = 2
 	local w, a, W, DR = console({ prepare = function(_, W2, DR2)
@@ -66,11 +73,11 @@ test("r8 driver: pvp - 'Danger nearby · riders are warned' on the console at le
 	local v = D.ui.console
 	ok(v.pvp and T.H.visible(v.pvp), "the chip shows")
 	ok(tipOf(a, v.pvp):find("fought enemy players 2 min ago", 1, true), "the tip says when")
-	eq(v.pvp.label.wuberText, "Danger nearby · riders are warned", "its words")
-	eq(v.pvp.colour, "red", "red at level 2")
+	eq(v.pvp.text.wuberText, "Danger nearby · riders are warned", "its words")
+	ok(tinted(W, v.pvp.icon, "red"), "red at level 2")
 	level = 1
 	D.RefreshNow()
-	eq(v.pvp.colour, "amber", "amber at level 1")
+	ok(tinted(W, v.pvp.icon, "amber"), "amber at level 1")
 	level = 0
 	D.RefreshNow()
 	ok(not v.pvp:IsShown(), "gone at level 0")
@@ -133,7 +140,7 @@ test("r8 driver e2e: Cal fights an enemy player; Ana's console shows the PvP chi
 	w:advance(8)
 	ana.W.Driver.RefreshNow()
 	ok(v.pvp and H.visible(v.pvp), "the chip shows on Ana's console: " .. texts(ana))
-	eq(v.pvp.label.wuberText, "Danger nearby · riders are warned", "its words")
-	eq(v.pvp.colour, "red", "a hot drop: red")
+	eq(v.pvp.text.wuberText, "Danger nearby · riders are warned", "its words")
+	ok(tinted(ana.W, v.pvp.icon, "red"), "a hot drop: red")
 	T.clean(w)
 end)

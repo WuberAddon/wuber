@@ -33,15 +33,15 @@ end
 local function chipOf(W, key)
 	local v = W.Driver.ui and W.Driver.ui.console
 	for _, b in ipairs(v and v.chips or {}) do
-		if b:IsShown() and b.m and b.m.key == key then return b end
+		if b:IsShown() and b.item and b.item.id == key then return b end
 	end
 	return nil
 end
 
 -- what the chip shows (its m is a pooled table that changes without a repaint, so read the paint)
 local function looksSilent(W, b)
-	local r, g, bl = b.glyph:GetVertexColor()
-	local orr, og, ob = W.Theme.RGB("off")
+	local r, g, bl = b.lead.icon:GetVertexColor()
+	local orr, og, ob = W.Theme.RGB("quiet")
 	return math.abs(r - orr) < 0.01 and math.abs(g - og) < 0.01 and math.abs(bl - ob) < 0.01
 end
 

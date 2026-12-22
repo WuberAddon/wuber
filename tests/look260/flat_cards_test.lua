@@ -159,7 +159,7 @@ test("look260.flat cards: the Drive console's queue card and Your business are f
 	local v = W.Driver.ui.console
 	local card = v.qcards[1]
 	ok(card and card:IsVisible(), "the queue card shows")
-	flat(Th, card, "panel", 0, "the queue card")
+	eq(card.surface.kind, "plain", "the queue card is one of the look's plain cards") -- (3.0: drawn anew)
 	ok(H.visible(v.business), "Your business shows")
 	flat(Th, v.business, "panel", 0, "Your business")
 	T.clean(w)
@@ -174,8 +174,8 @@ test("look260.flat cards: the console's waiting-room and empty-queue cards are f
 	ok(not (v.empty and v.empty:IsVisible()), "the old empty-queue card is hidden while open")
 	W.Drive.IsOpen = function() return false end
 	W.Driver.RefreshNow()
-	ok(v.empty and v.empty:IsVisible(), "the empty-queue card shows when closed")
-	flat(Th, v.empty, "panel", 0, "the empty-queue card")
+	ok(v.empty and v.empty:IsVisible(), "the empty queue shows when closed")
+	eq(v.empty.surface, nil, "the empty queue is a portal on the window, with no card of its own") -- (3.0: drawn anew)
 	T.clean(w)
 end)
 
@@ -193,6 +193,6 @@ test("look260.flat cards: under Daylight the fill and the edge follow that theme
 	local w2, a, W = console(threeRiders())
 	W.Theme.SetTheme("daylight")
 	w2:advance(1)
-	flat(W.Theme, W.Driver.ui.console.qcards[1], "panel", 0, "daylight: the queue card")
+	flat(W.Theme, W.Driver.ui.console.business, "panel", 0, "daylight: Your business")
 	T.clean(w2)
 end)
