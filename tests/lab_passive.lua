@@ -496,6 +496,8 @@ test("lab passive: idle in a city out of combat, the photo tour starts by itself
 	local c, L = idleClient(w)
 	local shots = cameraOn(c)
 	local calls = spyActions(c)
+	local oGap, oApart, oSave = L.PHOTO_GAP, L.PHOTO_APART, L.PHOTO_SAVE_WAIT
+	L.PHOTO_GAP, L.PHOTO_APART, L.PHOTO_SAVE_WAIT = 0, 0, 0.05
 	L.PassiveSet(true)
 	local before = dbText(c)
 	w:advance(5)
@@ -504,6 +506,7 @@ test("lab passive: idle in a city out of combat, the photo tour starts by itself
 	ok(untilTour(w, L), "the tour started by itself: " .. tostring(L.PassiveTourWhyNot()))
 	ok(list(c.chatLines, " / "):find("photo tour starts in", 1, true), "a countdown first: " .. list(c.chatLines, " / "))
 	untilDone(w, L)
+	L.PHOTO_GAP, L.PHOTO_APART, L.PHOTO_SAVE_WAIT = oGap, oApart, oSave
 	ok(#shots > 40, "screenshots taken: " .. #shots)
 	eq(sentBy(w, "Wuber Rocks") - sent, 0, "nothing sent during the tour")
 	eq(dbText(c), before, "WuberDB put back")

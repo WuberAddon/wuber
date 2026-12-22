@@ -104,12 +104,16 @@ end
 local flagWanted
 local function tour(c, w)
 	local L = c.ns.WuberLab
+	-- motion_test checks animations while screens build/settle, not screenshot save delays or 1 s file spacing
+	local oGap, oApart, oSave = L.PHOTO_GAP, L.PHOTO_APART, L.PHOTO_SAVE_WAIT
+	L.PHOTO_GAP, L.PHOTO_APART, L.PHOTO_SAVE_WAIT = 0, 0, 0.05
 	ok(L.TourStart(), "the tour started")
 	for _ = 1, 900 do
 		if not L.Touring() then break end
 		if c.W.db and flagWanted ~= nil then c.W.db.reduceMotion = flagWanted end -- the tour swaps saved data in and out: keep the switch as the player set it
 		w:advance(1)
 	end
+	L.PHOTO_GAP, L.PHOTO_APART, L.PHOTO_SAVE_WAIT = oGap, oApart, oSave
 end
 
 for _, side in ipairs({ { "Wuber Rocks", "MAGE", "a rider" }, { "Anita Lift", "WARLOCK", "a driver" } }) do

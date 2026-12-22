@@ -247,10 +247,19 @@ local function foundersAnswers(n, how)
 	end
 	local asked, missing = 0, {}
 	while asked < 40 do
-		w:advance(1)
 		local t = w.time - start
+		local nextAt = at[asked + 1]
+		if t < nextAt then
+			local jump = nextAt - t
+			if how == "ride" then
+				if t < 540 and t + jump > 540 then jump = 540 - t
+				elseif t < 660 and t + jump > 660 then jump = 660 - t end
+			end
+			w:advance(jump)
+			t = w.time - start
+		end
 		riding = how == "ride" and t >= 540 and t < 660
-		if t >= at[asked + 1] then
+		if t >= nextAt then
 			asked = asked + 1
 			local who = "Old Rider" .. string.char(96 + (asked - 1) % 26 + 1) .. (asked > 26 and "x" or "")
 			w:addBot(who)

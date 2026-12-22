@@ -39,10 +39,24 @@ end
 -- guard: the settled card (every row count, phone and wide) already keeps the overlay inside the window on the base; this is the sweep the moving card below is judged against
 test("o2747 #16: WuberShareButton lies inside the window and on the screen (1..8 split rows, phone and wide, plain and advanced)", function()
 	local seen = 0
+	local allBots = { "Vexone", "Vextwo", "Vexthree", "Vexfour", "Vexfive", "Vexsix", "Vexseven", "Vexeight" }
+	local w, a, W = shiftCard(false, 1, false)
+	for _, n in ipairs(allBots) do w:addBot(n, { spot = "Orgrimmar" }) end
 	for _, wide in ipairs({ false, true }) do
+		if W.UI.WindowWide then W.UI.WindowWide(wide == true) end
 		for _, adv in ipairs({ false, true }) do
+			if W.Settings and W.Settings.Set then pcall(W.Settings.Set, "advanced", adv == true) end
 			for n = 1, 8 do
-				local w, a, W = shiftCard(wide, n, adv)
+				local names = { T.ANITA }
+				local rows = { { key = W.myKey, name = T.ANITA, casts = 3, clicks = 0, share = 18000 } }
+				for i = 1, n - 1 do
+					local bn = allBots[i]
+					names[#names + 1] = bn
+					rows[#rows + 1] = { key = bn:lower(), name = bn, casts = 0, clicks = i, share = 1000 * i }
+				end
+				w:group(names)
+				W.Driver.lastShift = { rides = 5, copper = 20000, tips = 100, open = 3600, crewRides = 2, crewCopper = 10000, at = 1,
+					cut = { rows = rows, rule = "clicks", pct = 40 } }
 				local env = a.env
 				W.Driver.ShowSheet("shift")
 				for _ = 1, 8 do w:advance(0.1) end
@@ -58,6 +72,9 @@ test("o2747 #16: WuberShareButton lies inside the window and on the screen (1..8
 					ok(br.l >= wr.l - 0.5 and br.r <= wr.r + 0.5 and br.b >= wr.b - 0.5 and br.t <= wr.t + 0.5,
 						("%s: overlay %.0f,%.0f-%.0f,%.0f is outside the window %.0f,%.0f-%.0f,%.0f"):format(where, br.l, br.b, br.r, br.t, wr.l, wr.b, wr.r, wr.t))
 				end
+				local shf = W.UI.drive.screens.shift
+				if shf and shf.frame then shf.frame:Close() end
+				w:advance(0.4)
 			end
 		end
 	end

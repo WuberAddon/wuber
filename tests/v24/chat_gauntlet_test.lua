@@ -519,8 +519,9 @@ local function makeReplySender(w, a, DR, faction, genName, spot)
 			return {}, nil
 		end
 	end
+	local lastHadReply = true
 	return function(text, kind, keepRow)
-		w:advance(8) -- r51 SEC-M2: whisper-backs leave 8 s apart, so each asker comes 8 s after the last
+		if lastHadReply then w:advance(8) end -- r51 SEC-M2: whisper-backs leave 8 s apart, so each asker comes 8 s after the last
 		local sender = genName()
 		w:addBot(sender, { spot = "Ratchet", acceptsInvites = false, faction = faction })
 		if kind == "SAY" then
@@ -530,6 +531,7 @@ local function makeReplySender(w, a, DR, faction, genName, spot)
 		end
 		w:advance(step)
 		local replies = w:whispersTo(sender, "reply")
+		lastHadReply = #replies > 0
 		if not keepRow then
 			local c = DR.customers[key(sender)]
 			if c then DR.Remove(c) end

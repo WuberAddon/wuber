@@ -115,13 +115,16 @@ if H.exists(LAB_DIR .. "/Photo.lua") and T.HAVE_UI then
 			end
 			return r
 		end
-		c.env.Screenshot = function() c.env.C_Timer.After(0.2, function() c:fire("SCREENSHOT_SUCCEEDED") end) end
+		c.env.Screenshot = function() c.env.C_Timer.After(0.05, function() c:fire("SCREENSHOT_SUCCEEDED") end) end
 		local L = c.ns.WuberLab
+		local oGap, oApart, oSave = L.PHOTO_GAP, L.PHOTO_APART, L.PHOTO_SAVE_WAIT
+		L.PHOTO_GAP, L.PHOTO_APART, L.PHOTO_SAVE_WAIT = 0, 0, 0.05
 		ok(L.TourStart(), "the tour started")
 		for _ = 1, 900 do
 			if not L.Touring() then break end
 			w:advance(1)
 		end
+		L.PHOTO_GAP, L.PHOTO_APART, L.PHOTO_SAVE_WAIT = oGap, oApart, oSave
 		Th.WholeOnHover = real
 		local names = {}
 		for _, fs in ipairs(only) do names[#names + 1] = tostring(fs:GetText()) end
