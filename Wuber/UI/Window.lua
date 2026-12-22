@@ -50,7 +50,7 @@
 --   secure overlays are laid when the move ends. UI.Show on a shut window opens it on the settled page.
 -- Events: listens Listen DRIVERS, Listen FLIGHTS, Listen RIDE, Listen SETTINGS, Listen FOLD, Listen DRIVE_OFFER,
 --   Listen DRIVE_CREW, Listen DRIVE_MODE, Listen WUBER_HOUR_CHANGED, On PLAYER_REGEN_DISABLED,
---   On PLAYER_REGEN_ENABLED, Listen NETWORK, Listen PROVIDER, On GLOBAL_MOUSE_DOWN, On GROUP_ROSTER_UPDATE,
+--   On PLAYER_REGEN_ENABLED, Listen NETWORK, Listen PROVIDER, On GLOBAL_MOUSE_DOWN, On GLOBAL_MOUSE_UP, On GROUP_ROSTER_UPDATE,
 --   On ZONE_CHANGED_NEW_AREA, login; fires PAGE (the page key changed); reads UI.Moments'
 --   pops through MomentsMod.popCount()
 -- Standalone: no
@@ -430,7 +430,8 @@ local function savePosition()
 end
 
 -- The end of a window drag, for each of its grips. (3.0.0) The game can lose it (the mouse button let go outside the game), and then
--- every invisible button stayed off: so the next press of the left button, or another tab, ends it too.
+-- every invisible button stayed off: so the next click, or another tab, ends it too. The click is let through first: a button
+-- laid under the pointer between the press and the release would swallow it.
 local function endDrag()
 	ui.win:StopMovingOrSizing()
 	ui.moving = false
@@ -440,8 +441,9 @@ local function endDrag()
 	if UI.Fold then W.Safe("fold", UI.Fold.Apply) end
 	UI.SyncSecure()
 end
-W.On("GLOBAL_MOUSE_DOWN", function(button)
-	if ui.moving and ui.win and button == "LeftButton" then endDrag() end
+W.On("GLOBAL_MOUSE_UP", function(button)
+	if not (ui.moving and ui.win) or button ~= "LeftButton" then return end
+	W.After(0, function() if ui.moving then endDrag() end end)
 end)
 
 -- PAGE: the page key (UI.Fold.Page) changed: the tab, the screen, the window shown.
@@ -695,8 +697,11 @@ local function paintTab(b)
 	local active = b.tabName == ui.tab
 	local c = active and "accent" or ((b.hover or b.wuberPressed) and "white" or "offText")
 	if b.pick then
-		b.pick:SetColor(T.Look("tabbar.pick"))
-		b.pick:SetShown(active)
+		if active then b.pick:SetColor(T.Look("tabbar.pick")) end
+		if b.picked ~= active then
+			b.picked = active
+			b.pick:SetShown(active)
+		end
 		c = (active or c == "white") and "white" or "quiet"
 	end
 	b.glyph:SetVertexColor(T.RGB(c))
@@ -736,7 +741,7 @@ local function tabButton(name)
 	b:RegisterForClicks("LeftButtonUp")
 	b.tabName = name
 	if ui.phone and ui.phone.glass then
-		b.pick = T.NineSlice(b, "rounded", 14, 0.25, "BACKGROUND", 0, -5)
+		b.pick = T.NineSlice(b, "rounded", 14, 0.25, "BACKGROUND", 0, -5, nil, true)
 	end
 	b.glyph = T.Icon(b, TAB_GLYPH[name] or "circle", HEAD.glyph, "offText", "ARTWORK")
 	b.glyph:SetPoint("TOP", b, "TOP", 0, -8)
