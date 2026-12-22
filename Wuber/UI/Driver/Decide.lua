@@ -95,7 +95,7 @@ end
 -- default the setting (SET, in the acts, sets it). "portals" only while Wuber whispers back (Settings greys it then too).
 -- sum(): the line the last page shows for the page's setting.
 local function ansRow(v, word) return { v, word, W.Lf("%s (recommended)", word) } end -- (a Row of the answers: drawn on a pill that sizes itself)
-local function yesNo(v) return v and W.L["Yes"] or W.L["No"] end -- (drawn in the last page's lines, which wrap)
+local function yesNo(v) return v and W.L["Yes"] or W.L["No"] end -- (drawn in the last page's rows of words, which wrap)
 local function pages()
 	local reply, replyDef = onOff("autoReply")
 	local portals, portalsDef = onOff("answerPortals")
