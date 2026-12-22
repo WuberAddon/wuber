@@ -947,8 +947,8 @@ function UI.OpenSettings(where)
 	if UI.HelpShown() then UI.CloseHelp(true) end
 	-- (run 1, a) a window still zooming shut counts as shut: it opens again (else it goes, and Settings with it)
 	local wasShown = ui.win:IsShown() and not ui.closing and true or false
-	local wasOpen = st.panel:IsShown() and true or false
 	A.StopPage(st.pages)
+	local wasOpen = st.panel:IsShown() and true or false -- (asked when a page on its way out is gone: closed and opened in the same moment, it stayed hidden)
 	if not wasShown and UI.Toggle then UI.Toggle(true) end
 	ui.settingsOpen = true
 	if UI.UpdateStatusBar then W.Safe("status bar", UI.UpdateStatusBar) end -- the ride pill's click now shows the ride
@@ -1316,8 +1316,8 @@ function UI.OpenHelp(from, where)
 	Mod.settingsBar(false) -- Settings' scroll bar would draw over Help (REV-r26-1)
 	ui.settingsOpen = true -- the window's other screens and the secure buttons step aside
 	local wasShown = ui.win:IsShown() and not ui.closing and true or false
-	local wasOpen = help.panel:IsShown() and true or false
 	A.StopPage(st.pages)
+	local wasOpen = help.panel:IsShown() and true or false
 	if not wasShown and UI.Toggle then UI.Toggle(true) end
 	Mod.helpWide(UI.Fold and UI.Fold.IsUnfolded and UI.Fold.IsUnfolded())
 	helpScrollMax()
