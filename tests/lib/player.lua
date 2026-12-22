@@ -38,9 +38,19 @@ return function(T)
 		WuberAdvertButton = function(_, W) return W.Driver.ui and W.Driver.ui.console and W.Driver.ui.console.advert end,
 	}
 
+	-- the invisible button's name in the game -> its slot's name, the key of UI.SlotButtons()
+	local SLOT = {
+		WuberRequestButton = "request", WuberCancelButton = "cancel", WuberGoButton = "go", WuberAdvertButton = "advert",
+		WuberEatsAdvertButton = "eats", WuberEatsTargetButton = "eatsTarget", WuberShareButton = "share", WuberHeardButton = "heard",
+		WuberScrollHopButton = "scroll", WuberScrollKickButton = "kick",
+	}
+
 	function P.slot(c, name)
 		local W = c.W
-		if type(W.UI.SlotButtons) == "function" then return (W.UI.SlotButtons() or {})[name] end
+		if type(W.UI.SlotButtons) == "function" then
+			local slot = SLOT[name] or error("no slot is known for " .. tostring(name), 2)
+			return (W.UI.SlotButtons() or {})[slot]
+		end
 		if TODAY[name] then return TODAY[name](W.UI.state, W) end
 		local b = c.env[name]
 		return b and b.pill or nil
