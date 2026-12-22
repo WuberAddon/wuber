@@ -70,7 +70,7 @@ end
 test("r13 c: I12 - Trips counts the rides once: the line under the time and the level card agree", function()
 	local w, r, tr = tripsWorld()
 	eq(r.W.Stats().rides, 11, "11 paid rides")
-	ok(tr.hero.cap.wuberText:find("11 rides across 2 places", 1, true), "the line under the time: " .. tostring(tr.hero.cap.wuberText))
+	ok(tr.hero.line.wuberText:find("11 rides across 2 places", 1, true), "the line under the time: " .. tostring(tr.hero.line.wuberText))
 	eq(tr.level.title.wuberText, "Silver Rider", "11 rides is Silver (from 10)")
 	eq(tr.level.sub.wuberText, "11 rides · 14 more to Gold", "the level card from the same number")
 	ok(not has(r, "12 rides", true), "no other count: " .. texts(r))
@@ -81,14 +81,13 @@ test("r13 c: I12 - a milestone whose rule holds shows earned (Hour Saver with 1h
 	local w, r, tr = tripsWorld()
 	local hs = cellNamed(tr, "hoursaver")
 	ok(hs, "the Hour Saver cell")
-	ok(hs.earned, "Hour Saver earned at 1h 50m")
-	ok(not (hs.lock and H.visible(hs.lock)), "no padlock")
+	ok(hs.m.earned, "Hour Saver earned at 1h 50m")
 	local c = r.W.Theme.ATLAS.ms_tile_time
-	local l, rr, t, b = hs.disc:GetTexCoord()
-	ok(tostring(T.S[hs.disc] and T.S[hs.disc].texture):find("icons", 1, true)
+	local l, rr, t, b = hs.medal.tile:GetTexCoord()
+	ok(tostring(T.S[hs.medal.tile] and T.S[hs.medal.tile].texture):find("icons", 1, true)
 		and math.abs(l - c[1]) < 1e-4 and math.abs(rr - c[2]) < 1e-4 and math.abs(t - c[3]) < 1e-4 and math.abs(b - c[4]) < 1e-4,
 		"(2.6.0) its time-saved tile, not the grey one")
-	ok(cellNamed(tr, "rides10").earned and not cellNamed(tr, "rides25").earned, "10 Rides earned, 25 not")
+	ok(cellNamed(tr, "rides10").m.earned and not cellNamed(tr, "rides25").m.earned, "10 Rides earned, 25 not")
 	-- (review) recorded by the recorder, so W.db.milestones is the one source: it stays earned when
 	-- the rule stops holding (a streak that ends)
 	ok(r.W.db.milestones.hoursaver, "Hour Saver recorded in W.db.milestones")
@@ -96,22 +95,26 @@ test("r13 c: I12 - a milestone whose rule holds shows earned (Hour Saver with 1h
 	r.W.Stats = function() local s = real() s.saved, s.savedValue = 0, 0 return s end
 	r.W.UI.UpdateTrips()
 	w:advance(1)
-	ok(cellNamed(tr, "hoursaver").earned, "still earned once the rule no longer holds")
+	ok(cellNamed(tr, "hoursaver").m.earned, "still earned once the rule no longer holds")
 	r.W.Stats = real
 	-- (re-review) the recorder's celebration: a milestone that comes true without a new trip
-	-- fires MILESTONE once when Trips draws it; drawing again fires nothing
+	-- fires MILESTONE once when Trips opens; opening it again fires nothing
+	local function openAgain()
+		r.W.UI.Show("home")
+		w:advance(1)
+		r.W.UI.Show("trips")
+		w:advance(1)
+	end
 	r.W.db.milestones.hoursaver = nil
 	local fired, fire = {}, r.W.Fire
 	r.W.Fire = function(name, ...)
 		if name == "MILESTONE" then fired[#fired + 1] = select(2, ...) end
 		return fire(name, ...)
 	end
-	r.W.UI.UpdateTrips()
-	w:advance(1)
+	openAgain()
 	eq(#fired, 1, "one MILESTONE")
 	ok(type(fired[1]) == "table" and table.concat(fired[1], ","):find("hoursaver", 1, true), "Hour Saver in it")
-	r.W.UI.UpdateTrips()
-	w:advance(1)
+	openAgain()
 	eq(#fired, 1, "not again")
 	r.W.Fire = fire
 	clean(w)
@@ -120,19 +123,10 @@ end)
 test("r13 c: I25 - TIME SAVED is a plain label (no pill); the milestones have no glow", function()
 	local w, r, tr = tripsWorld()
 	ok(has(r, "^Time saved$"), "the label: " .. texts(r))
-	for _, t in ipairs(tr.hero.kicker.fill.parts) do ok(not H.visible(t), "no pill behind TIME SAVED (Wrapped is the button)") end
-	-- r50 H24-01: the first medal row hides under the cue at scroll 0, so scroll the folded page a little first
-	do
-		local M, tv = r.W.Mod("UI.Rider.Trips"), r.W.Mod("UI.Rider.Trips").view()
-		local y = math.min(100, tv.scrollMax or 0)
-		tv.scroll, tv.scrollTarget = y, y
-		tv.content:ClearAllPoints()
-		tv.content:SetPoint("TOPLEFT", tv.clip, "TOPLEFT", 0, y)
-		M.trimCells()
-	end
+	eq(tr.hero.label:GetObjectType(), "FontString", "words only, no pill behind TIME SAVED (Wrapped is the button)")
 	local lit = {}
 	for _, c in ipairs(tr.cells) do
-		if c:IsShown() and c.earned then lit[#lit + 1] = c end
+		if c:IsShown() and c.m.earned then lit[#lit + 1] = c end
 	end
 	ok(#lit >= 3, "earned cells: " .. #lit)
 	for _, c in ipairs(lit) do

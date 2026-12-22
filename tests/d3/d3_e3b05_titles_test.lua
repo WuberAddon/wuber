@@ -1,6 +1,7 @@
 -- Tests for E3b-05 (REV-d3-2 / D3-10): root page titles ("Settings", "Trips", "Earnings")
 -- are drawn large ("display", 28) on the page itself, not small ("heading", 17) in the header bar,
--- with no overlap or clipping at both folded and wide sizes.
+-- with no overlap or clipping at both folded and wide sizes. Since version 3 Trips has its title (22) in the header row, beside the
+-- window's buttons; the page scrolls under it.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
@@ -89,9 +90,8 @@ test("d3 e3b05: root page titles Settings, Trips and Earnings are display size o
 		local tr = r.W.Mod("UI.Rider.Trips").view()
 		ok(tr.title and H.visible(tr.title), tag .. " Trips: title visible")
 		eq(tr.title:GetText(), "Trips", tag .. " Trips: title text")
-		eq(fontSize(tr.title), disp, tag .. " Trips: display size (" .. disp .. ")")
-		local okTrips, msgTrips = belowHeader(tr.title, rWin)
-		ok(okTrips, tag .. " Trips: title below header (" .. tostring(msgTrips) .. ")")
+		eq(fontSize(tr.title), r.W.Theme.SIZE.title, tag .. " Trips: title size")
+		for _, b in ipairs({ rUI.state.phone.fold, rUI.state.gear, rUI.state.close }) do ok(apart(tr.title, b), tag .. " Trips: title clear of the window's buttons") end
 		ok(insideWin(tr.title, rWin), tag .. " Trips: title inside window")
 		ok(apart(tr.title, tr.hero), tag .. " Trips: title clear of Time saved hero")
 		if tr.wrapChip and tr.wrapChip:IsShown() then

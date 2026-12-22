@@ -1819,29 +1819,16 @@ test("Trips tab (Ride · Trips · Drive): level and progress, stats tiles, miles
 	r:clickText("Trips")
 	w:advance(1.5)
 	ok(#findCI(r, "Bronze") > 0, "level Bronze (4 rides) (" .. texts(r) .. ")")
-	-- r50 H24-01: the first medal row hides under the cue at scroll 0, so scroll a little first
-	do
-		local tv = r.W.Mod("UI.Rider.Trips").view()
-		local y = math.min(100, tv.scrollMax or 0)
-		tv.scroll, tv.scrollTarget = y, y
-		tv.content:ClearAllPoints()
-		tv.content:SetPoint("TOPLEFT", tv.clip, "TOPLEFT", 0, y)
-		r.W.Mod("UI.Rider.Trips").trimCells()
-	end
 	ok(#r:findText("First Ride") > 0, "milestones grid")
 	ok(#r:findText("^4$") + #r:findText("4 rides") > 0, "rides tile")
 	-- locked milestones say how to earn them
 	local tipped = false
-	-- the folded page leaves out a milestone row its view would slice: walk the page top to end
-	-- (DS24-01: the end is now the real end, so the milestones are seen on the way, not only at the end)
+	-- (walk the page top to end)
 	do
-		local TM = r.W.Mod("UI.Rider.Trips")
-		local tv = TM.view()
-		local top = tv.scrollMax or 0
-		for y = 0, top + 60, 60 do
-			local at = math.min(y, top)
-			tv.scroll, tv.scrollTarget = at, at
-			TM.trimCells()
+		local view = r.W.UI.trips.column.scroll
+		for y = 0, view.max + 60, 60 do
+			view:ScrollTo(y, true)
+			w:advance(0.1)
 			for _, f in ipairs(descendants(r.env.WuberFrame)) do
 				if not tipped and S[f].kind == "frame" and H.visible(f) and S[f].scripts.OnEnter then
 					S[r.env.GameTooltip].tipLines = {}

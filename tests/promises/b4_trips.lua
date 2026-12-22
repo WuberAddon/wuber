@@ -189,7 +189,7 @@ return function(Hunt)
 			if not has(ctx, "Your first ride starts the count") then
 				ctx:fail("With no paid rides, Trips does not say 'Your first ride starts the count'.", onScreen(ctx))
 			end
-			if not has(ctx, "New rider") or not findText(ctx, "^0 rides? · 3 more to Bronze$") then
+			if not has(ctx, "New rider") or not findText(ctx, "^3 more to Bronze$") then
 				ctx:fail("With no paid rides, Trips does not show New rider and 3 more to Bronze.", onScreen(ctx))
 			end
 		end,
@@ -209,11 +209,11 @@ return function(Hunt)
 			ctx:advance(0.5)
 			local tr = view(ctx)
 			for i = 1, 3 do
-				if tr.chips and tr.chips[i] and ctx:visible(tr.chips[i]) then
+				if tr.habits and tr.habits[i] and ctx:visible(tr.habits[i]) then
 					ctx:fail("In Simple mode, Trips still shows a habit chip.", onScreen(ctx))
 				end
 			end
-			if (tr.tray and ctx:visible(tr.tray)) or (tr.mHead and ctx:visible(tr.mHead)) then
+			if (tr.shelfBtn and ctx:visible(tr.shelfBtn)) or (tr.cells and tr.cells[1] and ctx:visible(tr.cells[1])) then
 				ctx:fail("In Simple mode, Trips still shows Milestones.", onScreen(ctx))
 			end
 			if (tr.wrapCard and ctx:visible(tr.wrapCard)) or (tr.wrapChip and ctx:visible(tr.wrapChip)) then
@@ -246,7 +246,7 @@ return function(Hunt)
 			if not has(ctx, "Gold Rider") then
 				ctx:fail("With 25+ rides, Trips does not show Gold Rider.", onScreen(ctx))
 			end
-			if not findText(ctx, "the top level%. Legend%.") then
+			if not findText(ctx, "^[Tt]he top level%. Legend%.$") then
 				ctx:fail("With 25+ rides, Trips does not say 'the top level. Legend.'.", onScreen(ctx))
 			end
 			if findText(ctx, "more to ") then
@@ -277,7 +277,7 @@ return function(Hunt)
 			if not (tr.rain and ctx:visible(tr.rain)) then
 				ctx:fail("You hold an active raincheck and Trips does not show the Rainchecks chip.", onScreen(ctx))
 			end
-			local label = tr.rain.text and tr.rain.text:GetText() or ""
+			local label = tr.rain.title and tr.rain.title:GetText() or ""
 			if label ~= ("Rainchecks (" .. expected .. ")") then
 				ctx:fail(("Trips shows '%s' instead of 'Rainchecks (%d)' (expired or used rainchecks may be counted)."):format(label, expected), onScreen(ctx))
 			end
@@ -292,6 +292,7 @@ return function(Hunt)
 	}
 
 	-- 5. Trip row shows destination, driver, price, and stars
+	local function starsOf(row) return row.stars or {} end
 	Hunt.promise{
 		id = "b4trips.trip_row_shows_details",
 		area = "Trips",
@@ -308,16 +309,16 @@ return function(Hunt)
 			atTrips(ctx, true)
 			local tr = view(ctx)
 			local r1, r2 = tr.rows and tr.rows[1], tr.rows and tr.rows[2]
-			if not (r1 and r1.live and r2 and r2.live) then
+			if not (r1 and r1.trip and r2 and r2.trip) then
 				ctx:fail("Trips does not list the two paid rides.", onScreen(ctx))
 			end
-			if (r1.dest and r1.dest:GetText()) ~= "Winterspring" or not (r1.sub and r1.sub:GetText() or ""):find("with Fivestarlock", 1, true) then
-				ctx:fail("The newest trip row does not show its destination and driver.", tostring(r1.dest and r1.dest:GetText()) .. " / " .. tostring(r1.sub and r1.sub:GetText()))
+			if (r1.title and r1.title:GetText()) ~= "Winterspring" or not (r1.sub and r1.sub:GetText() or ""):find("with Fivestarlock", 1, true) then
+				ctx:fail("The newest trip row does not show its destination and driver.", tostring(r1.title and r1.title:GetText()) .. " / " .. tostring(r1.sub and r1.sub:GetText()))
 			end
-			local gr, gg, gb = ctx.W.Theme.RGB("glow")
+			local gr, gg, gb = ctx.W.Theme.RGB("gold")
 			local lit = 0
-			for _, st in ipairs(r1.stars or {}) do
-				if st:IsShown() then
+			for _, st in ipairs(starsOf(r1)) do
+				if ctx:visible(st) then
 					local r, g, b = st:GetVertexColor()
 					if r and math.abs(r - gr) < 0.05 and math.abs(g - gg) < 0.05 and math.abs(b - gb) < 0.05 then lit = lit + 1 end
 				end
@@ -325,8 +326,8 @@ return function(Hunt)
 			if lit ~= 3 then
 				ctx:fail(("A 3-star trip row shows %d glowing stars instead of 3."):format(lit), onScreen(ctx))
 			end
-			for _, st in ipairs(r2.stars or {}) do
-				if st:IsShown() then
+			for _, st in ipairs(starsOf(r2)) do
+				if ctx:visible(st) then
 					ctx:fail("An unrated trip row still shows star icons.", onScreen(ctx))
 				end
 			end
@@ -376,8 +377,8 @@ return function(Hunt)
 			local earnedCell, lockedCell
 			for _, cell in ipairs(tr.cells or {}) do
 				if cell.m then
-					if cell.earned and not earnedCell then earnedCell = cell end
-					if not cell.earned and not lockedCell then lockedCell = cell end
+					if cell.m.earned and not earnedCell then earnedCell = cell end
+					if not cell.m.earned and not lockedCell then lockedCell = cell end
 				end
 			end
 			if earnedCell then
@@ -413,13 +414,12 @@ return function(Hunt)
 			end
 			atTrips(ctx, true)
 			local tr = view(ctx)
-			if not (tr.scrollMax and tr.scrollMax > 5) then ctx:na("Trips fits in the window without scrolling") end
+			if not (tr.column.scroll.max > 18) then ctx:na("Trips fits in the window without scrolling") end
 			if not (tr.cue and ctx:visible(tr.cue)) then
 				ctx:fail("Folded Trips has content below the fold and does not show the scroll cue.", onScreen(ctx))
 			end
-			local wheel = tr.clip and tr.clip:GetScript("OnMouseWheel")
-			if not wheel then ctx:cannot("Trips clip has no OnMouseWheel") end
-			for _ = 1, 30 do wheel(tr.clip, -1) end
+			ctx.me:moveMouse(tr.clip:GetLeft() + tr.clip:GetWidth() / 2, tr.clip:GetBottom() + tr.clip:GetHeight() / 2)
+			for _ = 1, 40 do ctx.me:wheelOn(tr.clip, -1) end
 			ctx:advance(2)
 			if tr.cue and ctx:visible(tr.cue) then
 				ctx:fail("After scrolling to the bottom of Trips, the scroll cue is still showing.", onScreen(ctx))
@@ -496,6 +496,7 @@ return function(Hunt)
 			local WR = wrappedMod(ctx)
 			local target = (tr.wrapCard and ctx:visible(tr.wrapCard)) and tr.wrapCard or tr.wrapChip
 			if not target then ctx:cannot("no Wrapped card or chip to open") end
+			ctx.me:scrollIntoView(target)
 			ctx.me:clickOn(target)
 			ctx:advance(0.6)
 			if not WR.Shown() then ctx:cannot("Wrapped story did not open") end
@@ -538,6 +539,7 @@ return function(Hunt)
 			local WR = wrappedMod(ctx)
 			local target = (tr.wrapCard and ctx:visible(tr.wrapCard)) and tr.wrapCard or tr.wrapChip
 			if not target then ctx:cannot("no Wrapped card or chip to open") end
+			ctx.me:scrollIntoView(target)
 			ctx.me:clickOn(target)
 			ctx:advance(0.6)
 			if not WR.Shown() then ctx:cannot("Wrapped story did not open") end
@@ -630,6 +632,7 @@ return function(Hunt)
 			local WR = wrappedMod(ctx)
 			local target = (tr.wrapCard and ctx:visible(tr.wrapCard)) and tr.wrapCard or tr.wrapChip
 			if not target then ctx:cannot("no Wrapped card or chip to open") end
+			ctx.me:scrollIntoView(target)
 			ctx.me:clickOn(target)
 			ctx:advance(0.5)
 			if not WR.Shown() then ctx:cannot("Wrapped story did not open") end

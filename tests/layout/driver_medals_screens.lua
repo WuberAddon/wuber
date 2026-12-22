@@ -40,11 +40,11 @@ function X.install(L, W)
 				if type(w.UI.OpenShelf) == "function" then
 					local sh, _, heads = w.UI.OpenShelf(), nil, nil
 					if type(w.UI.ShelfFrame) == "function" then sh, _, heads = w.UI.ShelfFrame() end
-					if sh and sh.scroll and type(heads) == "table" then
+					if sh and sh.column and type(heads) == "table" then
 						for _, h in ipairs(heads) do
 							if h.group == "driving" and h:IsShown() then
-								local _, _, _, _, yOfs = h:GetPoint(1)
-								if type(yOfs) == "number" then sh.scroll:ScrollTo(math.max(0, -yOfs - 6), true) end
+								sh.scroll:ScrollTo(sh.scroll.max, true) -- (its heading to the top, not just into view)
+								sh.column:Reveal(h)
 								break
 							end
 						end

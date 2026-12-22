@@ -99,7 +99,7 @@ test("r9 previews: a list's fade never shows through a screen opened over it (dr
 	W.RebuildTotals()
 	UI.SelectTab("Trips")
 	w:advance(1.5)
-	local tf = UI.trips.clip.edgeFade
+	local tf = UI.trips.column.scroll.edgeFade
 	ok(tf:Shown("bottom"), "Trips runs past its foot")
 	local Wr = W.Mod("UI.Rider.Wrapped")
 	ok(Wr.Open(2026, 10), "Wrapped opens")

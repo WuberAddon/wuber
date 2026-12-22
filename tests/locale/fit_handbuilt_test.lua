@@ -148,17 +148,10 @@ PROBES[#PROBES + 1] = { name = "Trips cue", run = function(loc)
 	w:advance(2.5)
 	W.UI.SelectTab("Trips")
 	w:advance(2)
-	-- the cue: the frame whose label says "Scroll for your trips" (or "Scroll for more")
+	-- the cue: the line at the foot of the page that says "Scroll for your trips" (or "Scroll for more")
 	local words = { [W.L["Scroll for your trips"]] = true, [W.L["Scroll for more"]] = true }
-	local cue
-	local function find(f, depth)
-		if cue or depth > 8 or not f then return end
-		if f.label and f.fill and words[f.label:GetText() or ""] and f:IsShown() then cue = f return end
-		for _, c in ipairs({ f:GetChildren() }) do find(c, depth + 1) end
-	end
-	find(W.UI.state.win, 0)
-	local out = {}
-	if cue then out[1] = read("Scroll cue", cue, cue.label, cue:GetParent()) end
+	local out, tr = {}, W.UI.trips
+	if words[tr.cue:GetText() or ""] and tr.cue:IsShown() then out[1] = read("Scroll cue", tr.body, tr.cue, tr.body) end
 	T.clean(w)
 	return out
 end }

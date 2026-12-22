@@ -60,7 +60,7 @@ test("weekly recap 7: the Show my week button on Trips opens this week so far (a
 	local b = r.W.UI.trips and r.W.UI.trips.week
 	ok(b ~= nil and b:IsVisible(), "the button is on the Trips tab")
 	if not b then T.clean(w) return end
-	eq(b.text:GetText(), "Show my week", "its words")
+	eq(b.title:GetText(), "Show my week", "its words")
 	-- the page to its end: no Scroll cue there (the cue's band would leave the button out whole)
 	local tr = r.W.UI.trips
 	tr.scrollTarget = tr.scrollMax or 0
@@ -139,7 +139,7 @@ test("weekly recap 16 (B2 fix): Trips tab milestone tooltip says Earned. (not 1 
 	for _, c in ipairs(r.W.UI.trips.cells or {}) do
 		if c.m and c.m.id == "streak3" then cell = c; break end
 	end
-	ok(cell ~= nil and cell.earned == true, "streak3 tile exists and is earned")
+	ok(cell ~= nil and cell.m.earned == true, "streak3 tile exists and is earned")
 	if not cell then T.clean(w) return end
 	ok(cell.wuberTip and type(cell.wuberTip.text) == "function", "tile has tooltip text fn")
 	local body = tostring(cell.wuberTip.text(cell) or "")

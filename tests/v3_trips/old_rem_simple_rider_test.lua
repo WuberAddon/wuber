@@ -35,30 +35,24 @@ test("v24 simple rider: 15 Trips hides habit chips, Milestones and Wrapped in Si
 	w:advance(0.5)
 	r.W.UI.SelectTab("Trips")
 	w:advance(1)
-	eq(#r:findText("Go-to:", false, true), 0, "habit chips hidden in Simple")
-	eq(#r:findText("Spent ", false, true), 0, "spent chip hidden in Simple")
+	eq(#r:findText("Your go-to driver", false, true), 0, "habit chips hidden in Simple")
+	eq(#r:findText("Spent on summons", false, true), 0, "spent chip hidden in Simple")
 	eq(#r:findText("Milestones", false, true), 0, "Milestones hidden in Simple")
 	eq(#r:findText("First Ride", false, true), 0, "milestone grid hidden in Simple")
+	for i, cell in ipairs(r.W.UI.trips.cells) do ok(not cell:IsVisible(), "medal " .. i .. " hidden in Simple") end
 	eq(#r:findText("Wrapped", false, true), 0, "Wrapped hidden in Simple")
 	ok(#r:findText("Rainchecks (1)", false, true) > 0, "Rainchecks stays in Simple")
 	ok(#r:findText("Your trips", false, true) > 0, "Your trips visible in Simple")
-	local simpleHistTop = r.W.UI.trips.histTop
+	local function listAt() return r.W.UI.trips.hero:GetTop() - r.W.UI.trips.hCount:GetTop() end -- how far down "Your trips" stands
+	local simpleHistTop = listAt()
 	r.W.SetAdvanced(true)
 	w:advance(0.5)
-	ok(#r:findText("Go-to:", false, true) > 0, "habit chips shown in Advanced")
-	-- r50 H24-01: the first medal row hides under the cue at scroll 0, so scroll the folded page a little first
-	do
-		local M, tv = r.W.Mod("UI.Rider.Trips"), r.W.Mod("UI.Rider.Trips").view()
-		-- (the Wrapped card and chips push the grid down: scroll until its first row lies whole above the cue)
-		local y = math.min(math.max(100, (tv.gridTop or 0) + 96 - ((tv.clipH or 470) - 30) + 2), tv.scrollMax or 0)
-		tv.scroll, tv.scrollTarget = y, y
-		tv.content:ClearAllPoints()
-		tv.content:SetPoint("TOPLEFT", tv.clip, "TOPLEFT", 0, y)
-		M.trimCells()
-	end
-	ok(#r:findText("First Ride", false, true) > 0, "milestone grid shown in Advanced")
+	ok(#r:findText("Your go-to driver", false, true) > 0 and #r:findText("Spent on summons", false, true) > 0, "habit chips shown in Advanced")
+	ok(#r:findText("Milestones", false, true) > 0, "Milestones shown in Advanced")
+	local cell = r.W.UI.trips.cells[1] -- (3.0.0: the newest earned stands first)
+	ok(cell:IsVisible() and cell.medal:IsVisible() and (cell.name:GetText() or "") ~= "", "milestone grid shown in Advanced")
 	ok(#r:findText("Wrapped", false, true) > 0, "Wrapped shown in Advanced")
 	ok(#r:findText("Rainchecks (1)", false, true) > 0, "Rainchecks stays in Advanced")
-	ok(simpleHistTop < r.W.UI.trips.histTop, "Your trips moved up in Simple when power-user blocks hid")
+	ok(simpleHistTop < listAt(), "Your trips moved up in Simple when power-user blocks hid")
 	T.clean(w)
 end)
