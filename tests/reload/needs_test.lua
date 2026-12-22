@@ -24,6 +24,7 @@ end)
 
 -- the same on copies that need a new file, or ask for it first and leave a dead button
 local function uses(path, from, to) return (Needs.find(B.FROM, B.copy(path, from, to, B.USE))) end
+local function unknown(path, from, to) return Needs.unknown(uses(path, from, to)) end
 local function caught(what, list, file)
 	local n = 0
 	for _, u in ipairs(list) do if u.file == file and u.name == "ReloadNew" then n = n + 1 end end
@@ -38,13 +39,13 @@ test("reload needs: a copy whose button asks first and then does nothing is caug
 		"\t\tif W.ReloadNew then UI.Show(\"confirm\", self.key) end\n\tend)\n\tT.Tip(c,"), "UI/Rider/Cards.lua")
 end)
 test("reload needs: a new file that nobody uses is fine, and W.MissingParts may name it", function()
-	local list = uses("UI/Commands.lua", "function W.MissingParts()\n\tlocal DR = W.Drive\n\tlocal out = {}\n",
+	local list = unknown("UI/Commands.lua", "function W.MissingParts()\n\tlocal DR = W.Drive\n\tlocal out = {}\n",
 		"function W.MissingParts()\n\tlocal DR = W.Drive\n\tlocal out = {}\n\tif not W.ReloadNew then out[1] = \"Core_ReloadNew\" end\n")
 	eq(#list, 0, "uses: " .. (list[1] and list[1].file .. ":" .. list[1].line .. " " .. list[1].name or ""))
 end)
 test("reload needs: the list of the features' files may name it, the line after that list may not", function()
 	local END = "-- END FEATURES\n"
-	local list = uses("Core/Registry.lua", "W.FEATURE_PARTS = {\n", "W.FEATURE_PARTS = {\n\t\"ReloadNew\",\n")
+	local list = unknown("Core/Registry.lua", "W.FEATURE_PARTS = {\n", "W.FEATURE_PARTS = {\n\t\"ReloadNew\",\n")
 	eq(#list, 0, "uses: " .. (list[1] and list[1].file .. ":" .. list[1].line .. " " .. list[1].name or ""))
 	caught("the line after the list", uses("Core/Registry.lua", END, END .. "W.reloadProbe = W.ReloadNew\n"), "Core/Registry.lua")
 end)

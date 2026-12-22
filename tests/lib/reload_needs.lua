@@ -10,6 +10,7 @@
 --
 -- local Needs = dofile(T.dir .. "/lib/reload_needs.lua")(T)
 --   Needs.find(version, dir)   -> the uses as lines { file, line, name, from }, and the new names
+--   Needs.unknown(uses)        -> the uses that are not in Needs.KNOWN
 --   Needs.judge(uses)          -> what is wrong, as lines (a use nobody wrote down; a written one that is gone)
 -- What it cannot see: a name put together at run time, and a use through a table the new file fills under names old files loop over.
 return function(T)
@@ -17,8 +18,21 @@ local H = T.H
 local Old = dofile(T.dir .. "/lib/oldwuber.lua")(H)
 local Needs = { Old = Old }
 
--- old file -> new name -> what the player sees until he restarts the game. Empty: no old file names a new part.
-Needs.KNOWN = {}
+-- old file -> new name -> what the player sees until he restarts the game
+Needs.KNOWN = {
+	["Theme/Tokens.lua"] = {
+		-- T.HasArt() asks for it and nothing else does. Both cases, as rider and as driver: tests/v3_art/pictures_test.lua
+		PICTURES = "everything as it is drawn today, with the older pictures; Wuber asks for the restart (W.MissingParts names Theme_Pictures)",
+	},
+}
+-- the uses that nobody wrote down
+function Needs.unknown(uses)
+	local out = {}
+	for _, u in ipairs(uses) do
+		if not (Needs.KNOWN[u.file] and Needs.KNOWN[u.file][u.name]) then out[#out + 1] = u end
+	end
+	return out
+end
 
 local SHORT = { UI = "W.UI", DR = "W.Drive", D = "W.Driver", T = "W.Theme", FX = "W.FX", Drive = "W.Drive", Driver = "W.Driver", Theme = "W.Theme", W = "W" }
 
