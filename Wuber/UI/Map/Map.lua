@@ -423,6 +423,7 @@ end
 Mod.Data, Mod.PlaceData, Mod.Acts = Data, PlaceData, Acts
 M.DriversTo = DriversTo
 function M.BookPlace(place) return W.UI.Act(Mod, "book", place) end
+local function bookPlace(place) return M.BookPlace(place) end -- (the button goes by the public name: Wuber Lab listens there)
 
 -- [draw]
 
@@ -507,7 +508,7 @@ local function CornerButton()
 	if b then return b end
 	local sc = WorldMapFrame and WorldMapFrame.ScrollContainer
 	if type(sc) ~= "table" then return nil end
-	local function rideHere(self) W.Safe("ride here", function() if self.place then W.UI.Act(Mod, "book", self.place) end end) end
+	local function rideHere(self) W.Safe("ride here", function() if self.place then bookPlace(self.place) end end) end
 	b = MapButton(sc, "", "primary", 150, rideHere, function(self)
 		if not self.place then return end
 		-- (design 4) Wuber's own tip card: a frame under UIParent, never under the game's map
