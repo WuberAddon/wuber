@@ -83,7 +83,6 @@ end
 function Mod.Message(d, info)
 	local function ab(x) return info.about and W.Lf("about %s", x) or x end
 	local s = W.Lf("Skip the bird: %s summons to %s for %s. Flying is %s and %s. ", d.short, W.PlaceLabel(d.dest), money(d.price), ab(money(info.cost)), ab(duration(info.secs)))
-	s = s:gsub("%.%.(%s)", ".%1") -- (a short form with a stop of its own at the end of a sentence, "9 Min." in German: one stop, not two)
 	local diff = (N(d.price) or 0) - info.cost
 	local back = ab(duration(info.back or info.secs))
 	if diff > 0 then

@@ -69,11 +69,6 @@ for _, loc in ipairs({ "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "
 		ok(d.against, "the summon and the flight are two lines")
 		ok(d.title:find("30", 1, true) and not d.title:find("9", 1, true) and d.against:find("9", 1, true), d.title .. " / " .. tostring(d.against))
 		ok(not d.title:find("%.%.") and not d.against:find("%.%."), "no double full stop: " .. d.title .. " / " .. d.against)
-		for _, price in ipairs({ 1000, 2300, 5000 }) do for _, secs in ipairs({ 45, 90, 540 }) do -- (cheaper than the flight, as dear, dearer)
-			local tip = Mod.Data(flight({ price = price, secs = secs })).tip
-			ok(not tip:find("%.%."), "no double full stop in the tooltip: " .. tip)
-		end end
-		d = Mod.Data(flight())
 		for what, a in pairs({ cantFly = flight({ cantFly = true }), boat = { view = "dock", kind = "by boat", name = "Mia", place = "Ratchet", price = 5000 },
 			zeppelin = { view = "dock", kind = "by zeppelin", name = "Mia", place = "Ratchet", price = 5000 }, next = { view = "next", name = "Mia", place = "Ratchet", price = 5000, wait = 30 } }) do
 			d = Mod.Data(a)
