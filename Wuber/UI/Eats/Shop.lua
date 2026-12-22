@@ -1,18 +1,15 @@
 -- Module: UI.Eats.Shop
--- Purpose: Wuber Eats (2.6.0), the buyer's screens inside the Ride home card and the Mage's offers on the console. The
---   buyer: the Mage list (Mages with stock ready: name, zone or "In your zone", title rank as a number, fee), the order
+-- Purpose: Wuber Eats (2.6.0), the buyer's screens inside the Ride home card: the Mage list (Mages with stock ready: name, zone or "In your zone", title rank as a number, fee), the order
 --   sheet (conjured water and food by the stack, 6 stacks at most = one trade, the cap shown), the promise line "Your
 --   Mage comes to you. Your spot is shared with them until the order ends.", Order, then the order status (waiting,
---   accepted, declined, no answer, cancelled) with Cancel. The Mage: each offer on console.offer (who, zone, what,
---   fee) with Accept / Decline, and for an accepted order "Can't reach them": the sheet Try again / Hand over to another
---   Mage / Cancel (the Mage's only). Fit rule from the start: every label is a T.Para line (wraps, the card grows) or a
+--   accepted, declined, no answer, cancelled) with Cancel. (The Mage's offers are in UI.Eats.Console.) Fit rule from the start: every label is a T.Para line (wraps, the card grows) or a
 --   full-width T.Pill (T.Box bound); no typed width on a translated label. Every button refuses in combat.
--- API: Eats.ShopDraw, Eats.DrawOffers, Eats.SHOP_WORDS
--- Internals: WORDS, NOTE, MAX_ROWS, made, offerHolders, cancelNotice, openAskInnChat, lastScrollReady, refreshOffersScroll, buildShop, para, pill, stepper, rankRow, put, listed, has, canMake,
---   offers, kindChoices, pickedIndex, drawKind, drawMore, marks, mark, rowLabel, drawList, drawSheet, drawStatus, buildOffer, drawOffer
+-- API: Eats.ShopDraw, Eats.SHOP_WORDS
+-- Internals: WORDS, NOTE, MAX_ROWS, made, buildShop, para, pill, stepper, rankRow, put, listed, has, canMake,
+--   offers, kindChoices, pickedIndex, drawKind, drawMore, marks, mark, rowLabel, drawList, drawSheet, drawStatus
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net, Eats.Mage, Eats.Order, UI.Eats.Card, UI.Eats.Console
 -- Later: (none)
--- Events: listens Listen EATS, On PLAYER_REGEN_ENABLED, On GROUP_ROSTER_UPDATE, On BAG_UPDATE_DELAYED, On BAG_UPDATE_COOLDOWN, On PLAYER_CONTROL_GAINED, On PLAYER_CONTROL_LOST; fires (none)
+-- Events: listens On PLAYER_REGEN_ENABLED; fires (none)
 -- Standalone: no
 -- Test: tests/eats/shop_layout_test.lua
 -- From: new in Wuber 2.6.0
@@ -45,9 +42,6 @@ local WORDS = W.LWords(function() return {
 	back = W.L["Back"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
 	cancel = W.L["Cancel"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
 	combat = W.L["After combat"], -- drawn by a T.Para line (wraps; the card grows)
-	accept = W.L["Accept"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
-	decline = W.L["Decline"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
-	cantReach = W.L["Can't reach them"], -- drawn on a full-width T.Pill (T.Box: grows, then wraps)
 	water = W.L["Water"], -- drawn by a T.Para heading (wraps; the card grows)
 	food = W.L["Food"], -- drawn by a T.Para heading (wraps; the card grows)
 	best = W.L["Best for your level"], -- drawn by a T.Para caption (wraps; the card grows)
@@ -62,11 +56,6 @@ local WORDS = W.LWords(function() return {
 	innBuyerWait = W.L["Faster delivery: wait at an Inn or in a city."], -- drawn by a T.Para line on the accepted order card (wraps; the card grows)
 	innBuyerAt = W.L["You're at an Inn: your Mage can reach you fast."], -- drawn by a T.Para line on the accepted order card (wraps; the card grows)
 	innBuyerFlight = W.L["Your Mage is on a flight and can come to you by scroll when they land. Wait at an Inn to be ready."], -- drawn by a T.Para line on the accepted order card (wraps; the card grows)
-	innMageAt = W.L["Buyer is at an Inn."], -- drawn by a T.Para line on the accepted offer (wraps; the console grows)
-	innMageNot = W.L["Buyer is not at an Inn."], -- drawn by a T.Para line on the accepted offer (wraps; the console grows)
-	innMageScroll = W.L["Your buyer is at an Inn: Scroll of Liminal Passage gets you there fast."], -- drawn by a T.Para line on the accepted offer (wraps; the console grows)
-	askInn = W.L["Ask to meet at an Inn"], -- drawn on a full-width T.Pill on the accepted offer (T.Box: grows, then wraps)
-	askInnWhisper = W.L["To get your order faster, wait at an Inn or in a city and I'll come to you."], -- pre-filled into the Mage's chat edit box (never sent)
 } end)
 Eats.SHOP_WORDS = WORDS
 
@@ -270,9 +259,6 @@ local function courierByKey(key)
 end
 
 local made = {} -- every built shop table (cleared on PLAYER_REGEN_ENABLED)
-local offerHolders = {} -- every offer holder (cleared on PLAYER_REGEN_ENABLED)
-local cancelNotice = nil -- last buyer cancellation notice shown on the Mage's console until the next offer/shift
-local cancelSerial = 0
 
 local function clampCount(v, max)
 	local n = tonumber(v)
@@ -622,210 +608,13 @@ function Eats.ShopDraw(card, holder, inner)
 	return math.max(0, y - GAP)
 end
 
----------------------------------------------------------------------------
--- The Mage (console.offer)
----------------------------------------------------------------------------
-
-local function openAskInnChat(buyerName)
-	local text = "/w " .. W.Tell(buyerName) .. " " .. WORDS.askInnWhisper
-	local cfu = W.Plain(rawget(_G, "ChatFrameUtil"))
-	local open = (type(cfu) == "table" and W.Plain(cfu.OpenChat)) or W.Plain(rawget(_G, "ChatFrame_OpenChat"))
-	if type(open) == "function" then
-		local ok = pcall(open, text, rawget(_G, "DEFAULT_CHAT_FRAME"))
-		if ok then return true end
-	end
-	W.Print(text)
-	return false
-end
-
-local function buildOffer(holder, inner, slot)
-	local f = { slot = slot }
-	f.who = para(holder, inner, "body", "white", "medium")
-	f.what = para(holder, inner, "sub", "white")
-	f.fee = para(holder, inner, "sub", "muted")
-	f.state = para(holder, inner, "sub", "muted")
-	f.innState = para(holder, inner, "sub", "muted")
-	f.innScroll = para(holder, inner, "sub", "white")
-	local function on(fn)
-		return function()
-			if W.InCombat() then
-				holder.wuberNote = WORDS.combat
-			else
-				holder.wuberNote = nil
-				local o = f.order
-				if o then fn(o) end
-			end
-			if type(Eats.RefreshConsole) == "function" then Eats.RefreshConsole() end
-		end
-	end
-	-- (2.8.0) Accept in gold and Decline side by side
-	local hw = math.floor((inner - GAP) / 2)
-	f.accept = pill(holder, hw, WORDS.accept, "primary", on(function(o) Eats.AcceptOrder(o.id) end))
-	f.decline = pill(holder, inner - GAP - hw, WORDS.decline, "dark", on(function(o) Eats.DeclineOrder(o.id) end))
-	f.askInn = pill(holder, inner, WORDS.askInn, "dark", on(function(o)
-		if o.buyerName and o.buyerName ~= "" then openAskInnChat(o.buyerName) end
-	end))
-	f.reach = pill(holder, inner, WORDS.cantReach, "dark", on(function(o) f.sheet = true end))
-	local words = Eats.ORDER_WORDS
-	f.again = pill(holder, inner, words.tryAgain, "dark", on(function() f.sheet = false end))
-	f.hand = pill(holder, inner, words.handOver, "dark", on(function(o) Eats.CancelOrder(o.id, "h") f.sheet = false end))
-	f.stop = pill(holder, inner, words.cancel, "dark", on(function(o) Eats.CancelOrder(o.id, "c") f.sheet = false end))
-	return f
-end
-
-local OFFER_PARTS = { "who", "what", "fee", "state", "innState", "innScroll", "accept", "decline", "askInn", "reach", "again", "hand", "stop" }
-
-local function drawOffer(holder, f, o, y)
-	if f.order and (not o or f.order.id ~= o.id) then f.sheet = false end
-	f.order = o
-	if not o then
-		for _, k in ipairs(OFFER_PARTS) do f[k]:Hide() end
-		return y
-	end
-	local who, what, fee, state = Eats.OfferText(o)
-	y = put(holder, f.who, who, y)
-	y = put(holder, f.what, what, y)
-	y = put(holder, f.fee, fee, y)
-	y = put(holder, f.state, state or false, y)
-	local waiting, accepted = o.state == "waiting", o.state == "accepted"
-	local scrollReady = accepted and type(Eats.HasScrollReady) == "function" and Eats.HasScrollReady() == true
-	local innText, scrollText = false, false
-	if accepted then
-		if o.buyerResting == true then
-			innText = WORDS.innMageAt
-			if scrollReady and type(Eats.BuyerInGroup) == "function" and Eats.BuyerInGroup(o) then scrollText = WORDS.innMageScroll end
-		elseif o.buyerResting == false then
-			innText = WORDS.innMageNot
-		end
-	end
-	y = put(holder, f.innState, innText, y)
-	y = put(holder, f.innScroll, scrollText, y)
-	if waiting then
-		local yy = put(holder, f.accept, true, y)
-		anchor(f.decline, "TOPRIGHT", holder, "TOPRIGHT", 0, -y)
-		f.decline:Show()
-		y = math.max(yy, y + (tonumber((f.decline:GetHeight())) or 36) + GAP)
-	else
-		f.accept:Hide()
-		f.decline:Hide()
-	end
-	-- (2.8.0) put shows on nil, so the sheet's flag is made a real true/false: before, Try again, Hand over and Cancel
-	-- showed from the moment of Accept (f.sheet nil), not only after "Can't reach them"
-	local sheet = (accepted and f.sheet == true) and true or false
-	y = put(holder, f.askInn, accepted and scrollReady and o.buyerResting ~= true and not sheet, y)
-	y = put(holder, f.reach, accepted and not sheet, y)
-	y = put(holder, f.again, sheet, y)
-	y = put(holder, f.hand, sheet, y)
-	y = put(holder, f.stop, sheet, y)
-	return y
-end
-
--- Eats.DrawOffers(holder, inner): the Mage's live offers in console.offer (shown and sized; hidden when there are none).
--- Waiting offers are drawn first so an unanswered buyer always gets Accept/Decline even with 4 accepted orders (E2).
-local ensureControlGained
-function Eats.DrawOffers(holder, inner)
-	if type(holder) ~= "table" then return end
-	if not holder.wuberTracked then
-		holder.wuberTracked = true
-		offerHolders[#offerHolders + 1] = holder
-	end
-	holder.wuberOffers = holder.wuberOffers or {}
-	local slots = holder.wuberOffers
-	local raw = Eats.IsOn() and Eats.Offers() or {}
-	local list = {}
-	for _, o in ipairs(raw) do if o.state == "waiting" then list[#list + 1] = o end end
-	for _, o in ipairs(raw) do if o.state ~= "waiting" then list[#list + 1] = o end end
-	local y = 0
-	if #list > 0 then
-		local fn = W.Plain(rawget(_G, "UnitOnTaxi"))
-		if type(fn) == "function" then
-			local okT, onT = pcall(fn, "player")
-			if okT and W.Plain(onT) == true then ensureControlGained() end
-		end
-	end
-	for i = 1, math.max(#slots, #list) do
-		if list[i] and not slots[i] then slots[i] = buildOffer(holder, inner, i) end
-		if slots[i] then y = drawOffer(holder, slots[i], list[i], y) end
-	end
-	if not Eats.IsOn() or not (type(Eats.Delivering) == "function" and Eats.Delivering()) then
-		cancelNotice = nil
-	end
-	holder.wuberNoteLine = holder.wuberNoteLine or para(holder, inner, "sub", "muted")
-	local noteText = Eats.IsOn() and ((#list > 0 and holder.wuberNote) or (#list == 0 and cancelNotice)) or false
-	y = put(holder, holder.wuberNoteLine, noteText, y)
-	if #list == 0 and not noteText then
-		holder:Hide()
-		return
-	end
-	holder:SetHeight(math.max(1, y - GAP))
-	holder:Show()
-end
-
-W.Listen("EATS", function(ev, id, why)
-	if ev == "ended" then
-		if why == "bcancel" then
-			local o = type(Eats.Order) == "function" and Eats.Order(id) or nil
-			if o and o.role == "mage" then
-				cancelNotice = W.L["The buyer cancelled the order"] -- drawn by a T.Para line (wraps; the console grows)
-				cancelSerial = cancelSerial + 1
-				local serial = cancelSerial
-				if W.After then
-					W.After(15, function()
-						if cancelSerial == serial then
-							cancelNotice = nil
-							if Eats.IsOn() and type(Eats.RefreshConsole) == "function" then
-								Eats.Safe("cancel-fade", Eats.RefreshConsole)
-							end
-						end
-					end)
-				end
-			end
-		else
-			cancelNotice = nil
-		end
-	elseif ev == "offer" or ev == "accepted" or ev == "off" or ev == "clear"
-		or (ev == "delivering" and not (type(Eats.Delivering) == "function" and Eats.Delivering())) then
-		cancelNotice = nil
-	end
-end)
-W.On("GROUP_ROSTER_UPDATE", function()
-	if Eats.IsOn() and #offerHolders > 0 and type(Eats.RefreshConsole) == "function" then
-		Eats.Safe("offers-roster", Eats.RefreshConsole)
-	end
-end)
--- BAG_UPDATE_COOLDOWN fires on every global cooldown, so redraw only when the scroll's ready state really changed.
-local lastScrollReady = nil
-local function refreshOffersScroll()
-	if not (Eats.IsOn() and #offerHolders > 0 and type(Eats.RefreshConsole) == "function") then return end
-	local ready = type(Eats.HasScrollReady) == "function" and Eats.HasScrollReady() == true or false
-	if ready == lastScrollReady then return end
-	lastScrollReady = ready
-	Eats.Safe("offers-scroll", Eats.RefreshConsole)
-end
-local controlGainedWired = false
-ensureControlGained = function()
-	if controlGainedWired then return end
-	controlGainedWired = true
-	W.On("PLAYER_CONTROL_GAINED", refreshOffersScroll)
-end
-W.On("BAG_UPDATE_DELAYED", refreshOffersScroll)
-W.On("BAG_UPDATE_COOLDOWN", refreshOffersScroll)
-W.On("PLAYER_CONTROL_LOST", function()
-	ensureControlGained()
-	refreshOffersScroll()
-end)
+-- combat ended: the buyer's "After combat" goes (the Mage's own is in UI.Eats.Console)
 W.On("PLAYER_REGEN_ENABLED", function()
-	local anyShop, anyOffer = false, false
+	local anyShop = false
 	for _, sh in ipairs(made) do
 		if sh.st.note == WORDS.combat then sh.st.note, anyShop = nil, true end
 	end
-	for _, h in ipairs(offerHolders) do
-		if h.wuberNote == WORDS.combat then h.wuberNote, anyOffer = nil, true end
-	end
 	if anyShop and Eats.IsOn() and type(Eats.RefreshCard) == "function" then
 		Eats.Safe("shop-combat", Eats.RefreshCard)
-	end
-	if anyOffer and Eats.IsOn() and type(Eats.RefreshConsole) == "function" then
-		Eats.Safe("offers-combat", Eats.RefreshConsole)
 	end
 end)
