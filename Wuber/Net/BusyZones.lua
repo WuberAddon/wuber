@@ -154,8 +154,7 @@ end
 -- Not counted: a known driver, a hidden or blocked player, one of my own crew,
 -- a rider in my own queue, or a rider served in the last WINDOW seconds.
 local function ignored(key)
-	if W.drivers and W.drivers[key] then return true end
-	if W.IsHidden and W.IsHidden(key) then return true end
+	if W.HeardDriver(key) or W.HiddenByMe(key) then return true end
 	local d = W.db and W.db.drive
 	if type(d) == "table" and type(d.blocklist) == "table" and d.blocklist[key] ~= nil then return true end
 	if type(W.incoming) == "table" then

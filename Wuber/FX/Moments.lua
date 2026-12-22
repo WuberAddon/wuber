@@ -536,7 +536,7 @@ local function stopVigCard()
 			run.selfCrown.alphaHold = nil
 			setAlpha(run.selfCrown, 1)
 		end
-		if not run.replay and not run.selfShown and type(W.db) == "table" and W.db.vig == true then
+		if not run.replay and not run.selfShown and W.VigFlag() then
 			ensureSelfAfterVig()
 		end
 	end
@@ -1342,9 +1342,9 @@ W.On("PLAYER_ENTERING_WORLD", function()
 			if pendingArrival and not loading then playArrival() end
 		end)
 	end
-	if type(W.db) == "table" and W.db.vig == true and not W.db.vigSeen then
+	if type(W.db) == "table" and W.VigFlag() and not W.db.vigSeen then
 		W.After(0.3, function()
-			if not loading and type(W.db) == "table" and W.db.vig == true and not W.db.vigSeen then FX.OnVig() end
+			if not loading and type(W.db) == "table" and W.VigFlag() and not W.db.vigSeen then FX.OnVig() end
 		end)
 	end
 end)

@@ -214,6 +214,18 @@ Nothing goes out in combat or in an instance, with "Share drivers with my guild 
 | Driver: at most this many senders' wishes are kept. | `BK.MAX_SENDERS` | 200 | `Wuber/Net/Bounty.lua:54` |
 | Driver: a pledge over this many times the median is left out of the price range. | `BK.OUTLIER` | 3 | `Wuber/Net/Bounty.lua:56` |
 
+## VIG marks (kind VG, 2.9.6)
+
+A driver who shows the mark proves it with a VG; a rider asks for a missing one with an ordinary whispered Q (field 11), inside `NETK.Q_CAP`, only with the Wuber window open and never in combat, an instance or a ride.
+
+| Limit | Constant | Value | Where |
+|---|---|---|---|
+| A rider asks the same driver for the proof at most this many times a session. | `NETK.VIG_ASKS` | 3 | `Wuber/Net/Vig.lua` |
+| ... with at least this many seconds between two questions. | `NETK.VIG_ASK_GAP` | 180 | `Wuber/Net/Vig.lua` |
+| A driver's proof follows her D on the channel at most once in this many seconds. | `NETK.VIG_CHANNEL` | 300 | `Wuber/Net/Vig.lua` |
+| The proof is whispered to the same player at most once in this many seconds, and only to one who asks (or, by a rider, to the driver being booked). | `NETK.VIG_REPLY` | 60 | `Wuber/Net/Vig.lua` |
+| ... and to all players together at most this many times in 60 seconds. | `NETK.VIG_PER_MIN` | 12 | `Wuber/Net/Vig.lua` |
+
 ## Everything that leaves the addon (the shared send budget)
 
 | Limit | Constant | Value | Where |
@@ -227,4 +239,4 @@ Nothing goes out in combat or in an instance, with "Share drivers with my guild 
 | After this many channel sends in a row are refused with "not in that channel" (or at once when a join is refused), the channel is given up: left once, and joined again after 10 min, then 30 min, then hourly, until a channel send is accepted. | `NETK.LOST_AFTER` | 2 | `Wuber/Net/Base.lua` |
 | After "can't send", probe again no sooner than this many seconds. | `NETK.CANT_SEND_PROBE` | 300 | `Wuber/Net/Transport.lua` |
 
-Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 120 limits.
+Other limits are not listed because the code already states them next to the number: for example the 250-byte addon message rule in AGENTS.md. The tables hold 125 limits.

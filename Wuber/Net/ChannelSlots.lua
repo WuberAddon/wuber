@@ -1793,7 +1793,7 @@ end
 -- follow the kind (2.8.2: a U is judged by its flag).
 function Mod.maySend(kind, ...)
 	if not Mod.on() then return true end
-	if kind == "D" and driving() then return true end
+	if (kind == "D" or kind == "VG") and driving() then return true end -- (VG: her VIG proof, after a D now and then)
 	-- (ChatGPT's review, item 8) "Clickers wanted" (H) and a bounty (W) have only the channel to reach players they never
 	-- whispered: while she holds a name of ours they go there, K.SIDE_MAX in K.SIDE_WINDOW s at most (each module
 	-- already sends at most one a minute). The Wuber Eats courier beacon (E) is the same: a delivering Mage is never a

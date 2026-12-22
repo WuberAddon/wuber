@@ -897,7 +897,7 @@ local DRIVE_PARTS = {
 }
 -- Rider-side parts that load late: a table of that name under W.UI (UI.Bug, UI.Fold, UI.Share, UI.Bird, UI.Tips).
 local UI_PARTS = { "Bug", "Fold", "Share" }
-local MOD_PARTS = { { "UI.Bird", "Show" }, { "UI.Tips", "ShowNow" }, { "UI.Rider.ScrollHop", "HomeSlot" }, { "Net.ChannelSlots", "tick" }, { "Net.ChannelScale", "hold" }, { "UI.StreamMark", "Show" }, { "UI.Driver.Reach", "DrawReach" }, { "UI.BagMarks", "Setup" } } -- modules without a UI.* table: a function on the module
+local MOD_PARTS = { { "UI.Bird", "Show" }, { "UI.Tips", "ShowNow" }, { "UI.Rider.ScrollHop", "HomeSlot" }, { "Net.ChannelSlots", "tick" }, { "Net.ChannelScale", "hold" }, { "UI.StreamMark", "Show" }, { "UI.Driver.Reach", "DrawReach" }, { "UI.BagMarks", "Setup" }, { "Net.Vig", "tick" } } -- modules without a UI.* table: a function on the module
 function W.MissingParts()
 	local DR = W.Drive
 	local out = {}
@@ -909,6 +909,8 @@ function W.MissingParts()
 		if type(W.UI) ~= "table" or type(W.UI[name]) ~= "table" then out[#out + 1] = "UI_" .. name end
 	end
 	if type(W.Words) ~= "table" then out[#out + 1] = "Core_Words" end -- Core/Words.lua (2.4.2): the spam check reads it
+	if type(W.CountBelieved) ~= "function" then out[#out + 1] = "Net_Counts" end
+	if type(W.ProofCheck) ~= "function" then out[#out + 1] = "Core_Proof" end -- (2.9.6: without it nobody has a mark and nobody is left out)
 	if type(W.FindLog) ~= "table" then out[#out + 1] = "Net_FindLog" end
 	if type(W.ForYou) ~= "function" then out[#out + 1] = "Net_ForYou" end
 	if type(W.HelperChannelHint) ~= "function" then out[#out + 1] = "Net_HelperChannels" end

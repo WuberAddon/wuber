@@ -4,6 +4,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local TESTCHAR, BOB, CAL = T.TESTCHAR, T.BOB, T.CAL
+local V = dofile(T.dir .. "/lib/vig.lua")
 
 -- the maintainer's pick: exactly one variation per moment
 local SLOTS = {
@@ -149,8 +150,8 @@ local function rideTints(driverVig, riderVig)
 	T.settle(w)
 	local W, FX = r.W, r.W.FX
 	W.db.fx, W.db.reduceMotion = "full", false
-	if driverVig then W.VigHeard(d.W.myKey, "1") end
-	if riderVig then W.db.vig, W.db.vigSeen = true, true end
+	if driverVig then V.mark(W, d.W.myKey) end
+	if riderVig then V.give(W) W.db.vigSeen = true end
 	w:group({ d.player.name, r.player.name })
 	w:advance(1)
 	W.ride = { id = "G1", state = "portal", driver = d.player.name, driverKey = d.W.myKey, payee = d.player.name,
@@ -192,8 +193,8 @@ test("fx.after_dark gold: the warlock's portal follows the driver, not the rider
 		T.settle(w)
 		local W, P = r.W, r.W.Plates
 		W.db.fx, W.db.reduceMotion = "full", false
-		if case.driver then W.VigHeard(CAL, "1") end
-		if case.rider then W.db.vig, W.db.vigSeen = true, true end
+		if case.driver then V.mark(W, CAL) end
+		if case.rider then V.give(W) W.db.vigSeen = true end
 		w:group({ CAL, r.player.name })
 		r:showPlate(CAL, { force = true })
 		w:advance(2.5)
@@ -220,9 +221,10 @@ test("fx.after_dark gold: a ride milestone is gold for a VIG or founder rider", 
 		return played[#played]
 	end
 	eq(pop(), "milestone", "ordinary rider: violet")
-	W.db.vig, W.db.vigSeen = true, true
+	V.give(W)
+	W.db.vigSeen = true
 	eq(pop(), "milestone_gold", "VIG rider: gold")
-	W.db.vig = nil
+	V.take(W)
 	W.IsCreator = function() return true end
 	eq(pop(), "milestone_gold", "founder rider: gold")
 	W.FX.Play = orig

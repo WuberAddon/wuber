@@ -2,7 +2,7 @@
 -- Purpose: D/X/Q both ways: drivers heard by riders (heardBeacon, W.DriversSorted,
 --   W.Prominence, W.Ping) and the driver side (provider/engine, W.SendBeacon, the
 --   whisper push to riders, Q answers, W.SetDriving).
--- API: W.hiddenDrivers, W.ExpireDrivers, W.IsHidden, W.DriversChanged, W.DriversSorted,
+-- API: W.hiddenDrivers, W.ExpireDrivers, W.HiddenByMe, W.IsHidden, W.HeardDriver, W.DriversChanged, W.DriversSorted,
 --   W.Prominence, CX.ping, W.Ping, W.provider, W.engine, W.DriverImpl, W.SetEngine,
 --   W.SetLocalDriver, W.Provider, W.DriverBeacon, W.BeaconFor, W.PriceOk, W.RealmHere,
 --   W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked,
@@ -14,10 +14,11 @@
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
 --   noteInvite (nothing sets it since round 12, when community invites were forbidden; still
 --   called when set), turnTable (2.6.5: the table of a table question, set by the list build; turnAnswer sends it);
+--   sentD, anyMarked (set by Net.Vig, 2.9.6: my D went to the channel; some driver is left out of the lists);
 --   scaleHold, scaleEvery, scaleWire, scaleHeard (set by Net.ChannelScale, 2.6.5: the LIVE channel's bounded traffic,
 --   D field 27)
 -- Uses: Net.Base, Net.Community, Net.Transport
--- Later: FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room,
+-- Later: Net.Counts (W.CountBelieved: D field 22), FX.Emblem (W.EmblemHeard: beacon D field 20, W.EmblemFlag: our D field 20 and Q field 2), Net.Channels (dirty, room,
 --   dirtySent: a dropped D goes once when one would pass)
 -- Events: listens On PLAYER_GUILD_UPDATE, On GUILD_ROSTER_UPDATE (W.GuildRideWith's kept answers); fires ADVERT,
 --   DRIVERS, ENGINE, SETTINGS; sets Net.Base.onJoined
@@ -69,17 +70,29 @@ function W.ExpireDrivers()
 	return gone
 end
 
--- Whether the rider hid this driver ("Hide this driver" on the card's menu).
-function W.IsHidden(key)
+-- Whether the player hid this driver ("Hide this driver" on the card's menu).
+function W.HiddenByMe(key)
 	key = W.Key(key)
 	local h = W.db and W.db.hidden
 	return key ~= nil and type(h) == "table" and h[key] == true
+end
+
+-- Whether this driver is not offered to the player: hidden by them, or left out for a false VIG mark (Net.Vig). Every list,
+-- pin, card and suggestion asks this; what is no offer (a crew, a clicker, a rider) asks W.HiddenByMe.
+function W.IsHidden(key)
+	if W.HiddenByMe(key) then return true end
+	return Mod.anyMarked == true and W.VigHides(W.Key(key)) == true
+end
+
+-- The row of a driver heard now, offered to me or not.
+function W.HeardDriver(key)
+	return key and (W.drivers[key] or W.hiddenDrivers[key]) or nil
 end
 local ownIsHidden = W.IsHidden
 -- (speed) true when some driver may be hidden; false only when W.IsHidden is this file's own and nobody is in the list,
 -- so the per-driver lookups can be skipped (a replaced W.IsHidden is always asked)
 local function maybeHidden()
-	if W.IsHidden ~= ownIsHidden then return true end
+	if W.IsHidden ~= ownIsHidden or Mod.anyMarked then return true end
 	local h = W.db and W.db.hidden
 	return type(h) == "table" and next(h) ~= nil
 end
@@ -291,14 +304,19 @@ local function heardBeacon(addr, name, key, f, proto, via, viaComm)
 	local avg = (f[21] or ""):match("^%d+$") and W.Int(f[21]) or nil
 	d.avgSummon = (avg and avg >= 10 and avg <= 900) and avg or nil
 	-- 2.4: field 22 = the driver's verified summons (1..99999); absent, not plain digits or out of range: nil
-	local rank = (f[22] or ""):match("^%d+$") and W.Int(f[22]) or nil
-	d.rank = (rank and rank >= 1 and rank <= 99999) and rank or nil
+	-- (2.9.6: over the community's channel, which crosses worlds, somebody else may have this name: the row's count stays as it
+	-- was; else no more than an honest driver can have by now)
+	if not viaComm then
+		local rank = (f[22] or ""):match("^%d+$") and W.Int(f[22]) or nil
+		d.rank = (rank and rank >= 1 and rank <= 99999) and rank or nil
+		if W.CountBelieved then d.rank = W.CountBelieved(key, d.rank) end
+	end
 	-- Build A of the driver list: field 23 = the driver's note (opt-in; absent, an older driver: none)
 	if Mod.noteHeard then W.Safe("note", Mod.noteHeard, d, f) else d.note = nil end
 	-- 2.6.2: field 24 "1" = this driver is open with their crew on call (absent, an older driver: off)
 	d.onCall = f[24] == "1" or nil
-	-- 2.6.3: field 25 "1" = cosmetic VIG flag (absent: off)
-	if W.VigHeard then W.Safe("vig", W.VigHeard, key, f[25]) end
+	-- 2.6.3: field 25 "1" claims the VIG mark; 2.9.6: field 34 "1" says the driver holds the proof (Net.Vig)
+	if W.VigHeard then W.Safe("vig", W.VigHeard, key, f[25], d, f[34]) end
 	-- 2.7.2: field 28 = riders ahead while open (1 or 2; absent or out of range: nil)
 	local ahead = (f[28] or ""):match("^%d+$") and W.Int(f[28]) or nil
 	d.ahead = (d.state == "open" and ahead and ahead >= 1 and ahead <= 2) and ahead or nil
@@ -382,16 +400,18 @@ end
 -- All known drivers, VIG first, then sorted by price, the founder first among equal prices, then by name
 -- (the tables themselves: read only). Hidden drivers are never in the list.
 function W.DriversSorted()
-	local list = {}
+	local list, vig = {}, {} -- (the marks are looked up once, not at every comparison)
 	local anyHidden = maybeHidden() -- nobody hidden (the usual): no key needs looking up
 	local ours = type(W.Ruleset) == "function" and W.Ruleset() or nil
 	if ours == "" then ours = nil end
 	for key, d in pairs(W.drivers) do
 		local drs = type(d) == "table" and d.ruleset or nil
-		if not (anyHidden and W.IsHidden(key)) and not (ours and drs and drs ~= "" and drs ~= ours) then list[#list + 1] = d end
+		if not (anyHidden and W.IsHidden(key)) and not (ours and drs and drs ~= "" and drs ~= ours) then
+			list[#list + 1], vig[d] = d, isVigKey(d.key)
+		end
 	end
 	table.sort(list, function(a, b)
-		local va, vb = isVigKey(a.key), isVigKey(b.key)
+		local va, vb = vig[a], vig[b]
 		if va ~= vb then return va end
 		local woa, wob = (a.wuberHour == true and a.state == "open"), (b.wuberHour == true and b.state == "open")
 		if woa ~= wob then return woa end
@@ -765,7 +785,8 @@ end
 -- list question on a 2.6.4 driver. No released version reads field 7 (2.5.3 reads 1 and 2, 2.6.3 1 to 3, 2.6.4 also 5 and
 -- 6; the decoder has no field count); a 2.6.5 driver reads it as "this asker reads tables and needs no name lists".
 -- Field 8 is a 2.6.5 cold ask's id (Net.ChannelSlots fills it); 9 (2.8.2) the realm claim (W.RealmClaimTag), only with a
--- version, field 8 then "" (a cold ask's id needs 4 letters or digits: an empty one is no cold ask).
+-- version, field 8 then "" (a cold ask's id needs 4 letters or digits: an empty one is no cold ask). 11 (2.9.6) "1" asks a
+-- driver for the proof of their VIG mark (Net.Vig adds it).
 function qArgs(first)
 	if first == nil then first = chanFlag() end
 	local emblemOff = W.EmblemFlag and W.EmblemFlag() -- 2.3.2: field 2 "0" (a hidden Pioneer emblem)
@@ -842,8 +863,10 @@ local function beaconArgs(b)
 	if b.guildHouse then tail[15] = "1" end
 	-- (2.9.1) field 33 (tail[17]) "1" = WUBER HOUR active (nil when off so non-WUBER-HOUR beacons stay 32 fields)
 	if b.wuberHour == true then tail[17] = "1" end
+	-- (2.9.6) field 34 (tail[18]) "1" = I hold the proof of the VIG mark (Net.Vig)
+	if W.VigProof and W.VigProof() then tail[18] = "1" end
 	local last = 16
-	for i = 1, 17 do if tail[i] ~= nil then last = 16 + i end end
+	for i = 1, 18 do if tail[i] ~= nil then last = 16 + i end end
 	Mod.noteFull = nil
 	if tail[7] ~= nil then
 		-- the D with the note must fit in 250 bytes (AGENTS.md): else the note stays out of this beacon, every other field whole
@@ -853,7 +876,7 @@ local function beaconArgs(b)
 		if size > 250 then
 			tail[7], Mod.noteFull = nil, true
 			last = 16
-			for i = 1, 17 do if tail[i] ~= nil then last = 16 + i end end
+			for i = 1, 18 do if tail[i] ~= nil then last = 16 + i end end
 		end
 	end
 	for i = 17, last do
@@ -944,6 +967,7 @@ function W.SendBeacon()
 	end
 	beacon.gen, beacon.pending, beacon.dueAt, beacon.pendSig = (beacon.gen or 0) + 1, false, nil, nil -- (a timer still out is spent)
 	W.SendChannel("D", beaconArgs(b))
+	if Mod.sentD then W.Safe("vig", Mod.sentD) end
 	CX.beacon(b, changed)
 	-- (changed: this D, or one before it the channel budget dropped (Net.Channels' dirty mark), was a change)
 	local CHd = W.CHANNEL_CYCLE_ON and W.Mod("Net.Channels")

@@ -91,6 +91,7 @@ local function names()
 		end
 	end
 	walk(W.drivers, 1, true)
+	walk(W.hiddenDrivers, 1, true) -- (2.9.6: not only those I hid, who are in db.hidden)
 	walk(W.incoming, 1, false)
 	walk(W.ride, 1, false)
 	local db = W.db

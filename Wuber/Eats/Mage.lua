@@ -16,7 +16,7 @@
 -- on but the beacon says "on 0" (buyers drop her row at once, old versions too) and an order is answered "busy"; the
 -- once-a-second tick sees Away start and end (no event of its own), and sends "on 1" at once when it ends.
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Net
--- Later: Eats.Titles (Eats.TitleRank, looked up guarded), UI.Eats.Console, UI.Eats.Shop (the list on screen)
+-- Later: Net.Counts (W.CountBelieved: the rank heard), Eats.Titles (Eats.TitleRank, looked up guarded), UI.Eats.Console, UI.Eats.Shop (the list on screen)
 -- Events: listens login, Listen EATS; fires EATS ("mage": sign-up or fee changed, "delivering", "couriers")
 -- Standalone: no
 -- Test: tests/eats/mage_test.lua
@@ -284,8 +284,11 @@ local function heardBeacon(b, sender)
 		if courierCount >= EATS.MAX_COURIERS then return end
 		courierCount = courierCount + 1
 	end
+	-- (over the community's channel, which crosses worlds, somebody else may have this name: the rank from there counts for nothing)
+	local rank = couriers[key] and couriers[key].rank or 0
+	if not sender.viaComm then rank = W.CountBelieved and W.CountBelieved(key, b.rank, "E") or b.rank end
 	couriers[key] = { key = key, name = sender.name, addr = sender.addr, map = b.map, water = b.water, food = b.food,
-		fee = b.fee, rank = b.rank, maxWater = b.maxWater, maxFood = b.maxFood, readyWater = b.readyWater, readyFood = b.readyFood,
+		fee = b.fee, rank = rank, maxWater = b.maxWater, maxFood = b.maxFood, readyWater = b.readyWater, readyFood = b.readyFood,
 		at = clock() }
 	courierCache = nil
 	W.Fire("EATS", "couriers")

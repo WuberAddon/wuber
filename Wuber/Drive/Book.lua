@@ -943,7 +943,7 @@ function DR.HasWuber(c)
 	local k = keyOf(c.name) or S(c.key)
 	if not k then return nil end
 	if k == W.myKey or call("IsCrewKey", k) or tbl(DR.peers, k) then return "crew" end
-	if tbl(W.drivers, k) then return "driver" end
+	if tbl(W.drivers, k) or tbl(W.hiddenDrivers, k) then return "driver" end
 	local fb = W.fallback
 	if appHeard[k] or tbl(fb and fb.riders, k) or tbl(fb and fb.booked, k) then return "heard" end
 	local d = W.db

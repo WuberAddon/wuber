@@ -3,7 +3,7 @@
 --   W.SEEDS block tools/build-seeds.js rewrites), secret-value guards (W.Plain/Str/Num), saved-settings
 --   defaults and W.InitDB / W.Char.
 -- API: W.ADDON, Wuber, W.VERSION, W.PREFIX, W.CHANNEL, W.PROTO, W.CREATOR, W.IsCreator, W.IsVig, W.VigGold,
---   W.CheckVigCode, W.UnlockVig, W.VigFlag, W.VigHeard, W.VIG_CODES, W.VIG_REVOKED, W.MIN_PRICE,
+--   W.CheckVigCode, W.VigSpelling, W.VigProof, W.UnlockVig, W.VigFlag, W.VIG_REVOKED, W.MIN_PRICE,
 --   W.SCROLL_HOP_ON, W.FOUNDER_RULESET, W.RulesetOf, W.Ruleset, W.NamedRuleset, W.ServerId, W.SetRuleset, W.RulesetChosen, W.RulesetSource, W.RulesetKnown, W.OnFounderRuleset, W.SaveCharFacts, W.SEEDS, W.SEED_FOUNDERS, W.SeedList,
 --   W.IsSeed, W.PIONEERS, W.PIONEER_NO, W.PIONEER_PLACES, W.PIONEER_LEFT, W.PioneerKind, W.PioneerNo, W.IsPioneer, W.PioneerNames, W.Plain, W.Str, W.Num, W.DEFAULTS,
 --   W.CHAR_DEFAULTS, W.InitDB, W.Char, W.Advanced, W.SetAdvanced, W.XMAS_HAT_TEX, W.IsXmasDay, W.XmasPreview, W.SetXmasPreview, W.XmasHatOn,
@@ -103,132 +103,70 @@ function W.IsCreator(nameOrKey)
 	if k == me then return true end
 	return type(W.OnFounderRuleset) == "function" and W.OnFounderRuleset() == true
 end
--- VIG (cosmetic gold look, unlocked account-wide by a secret code; never price, trust or counts; VIG drivers list first for a place (the maintainer, 18 Dec 2026)).
-local vigHeard, vigOrder, vigHead, vigCount = {}, {}, 1, 0
-local VIG_HEARD_CAP = 500
-local VIG_H1, VIG_H2 = 263776935, 472934790
-W.VIG_CODES = {
-	[1]  = { 61443288, 1316188537 },
-	[2]  = { 144907238, 967656196 },
-	[3]  = { 704289770, 176655952 },
-	[4]  = { 1697831725, 1132572056 },
-	[5]  = { 794958207, 1473503240 },
-	[6]  = { 1982387072, 301143000 },
-	[7]  = { 583452719, 1585815331 },
-	[8]  = { 717852466, 87241078 },
-	[9]  = { 1916384854, 702295368 },
-	[10] = { 1095899805, 1499097729 },
-	[11] = { 1111202089, 146616017 },
-	[12] = { 96813435, 189676697 },
-	[13] = { 1419662864, 684174015 },
-	[14] = { 2081006517, 1103358311 },
-	[15] = { 1323783397, 1291125663 },
-	[16] = { 675452286, 1146242441 },
-	[17] = { 615819478, 667743544 },
-	[18] = { 2069238855, 1314661360 },
-	[19] = { 934727588, 1985101685 },
-	[20] = { 955345602, 1574282989 },
-	[21] = { 1689344914, 429808693 },
-	[22] = { 2127207388, 1085101008 },
-	[23] = { 546783303, 445301823 },
-	[24] = { 218970654, 1445116882 },
-	[25] = { 937089487, 1695583653 },
-	[26] = { 1323983784, 1023324636 },
-	[27] = { 897052651, 1833598055 },
-	[28] = { 1830563139, 2059588815 },
-	[29] = { 469756024, 86485444 },
-	[30] = { 1503438188, 1684808469 },
-	[31] = { 2038695608, 1344855432 },
-	[32] = { 1647117043, 1719230368 },
-	[33] = { 2033673639, 303868123 },
-	[34] = { 1399728895, 440405581 },
-	[35] = { 1233460977, 2143838530 },
-	[36] = { 1594603127, 1332202442 },
-	[37] = { 2031009237, 661677684 },
-	[38] = { 1356144036, 171420045 },
-	[39] = { 373218190, 464007577 },
-	[40] = { 775545175, 768268771 },
-	[41] = { 362611710, 780502786 },
-	[42] = { 50914061, 2049780470 },
-	[43] = { 483900693, 1040642547 },
-	[44] = { 972839614, 1312783185 },
-	[45] = { 2056217636, 1857107477 },
-	[46] = { 201294422, 2062823543 },
-	[47] = { 420522417, 148061676 },
-	[48] = { 2005290603, 421816549 },
-	[49] = { 416295063, 1983178314 },
-	[50] = { 961887366, 656641865 },
-}
-W.VIG_REVOKED = {}
-local function isVigRevoked(n)
-	if n == nil or type(W.VIG_REVOKED) ~= "table" then return false end
-	if W.VIG_REVOKED[n] == true then return true end
-	for _, v in ipairs(W.VIG_REVOKED) do
-		if v == n then return true end
-	end
-	return false
+-- VIG: a gold look and the first place in a place's list (the maintainer, 18 Dec 2026); never price, trust or counts.
+-- Since 2.9.6 the mark is a proof made for one character of one world (W.ProofCheck, Core.Proof). Each character keeps its own
+-- in db.vigProofs; db.vig, the old account-wide unlock, means nothing here. What others claim: Net.Vig.
+W.VIG_REVOKED = {} -- numbers of proofs that no longer count
+local own = {} -- the last look at my own proof: text, key, world, serial
+local function me()
+	return W.myKey or (W.UnitName and W.Key and W.Key(W.UnitName("player"))) or nil
 end
-function W.CheckVigCode(code, t1, t2)
-	if type(code) ~= "string" then return false end
-	local norm = code:upper():gsub("[^A-Z0-9]", "")
-	if norm == "" then return false end
-	local s = "wuber-vig:" .. norm
-	local h1, h2 = 0, 0
-	for i = 1, #s do
-		local b = s:byte(i)
-		h1 = (h1 * 131 + b) % 2147483647
-		h2 = (h2 * 137 + b) % 2147483629
-	end
-	if t1 or t2 then
-		return (h1 == (t1 or VIG_H1) and h2 == (t2 or VIG_H2)) and 0 or false
-	end
-	if h1 == VIG_H1 and h2 == VIG_H2 then
-		return not isVigRevoked(0) and 0 or false
-	end
-	for n, pair in pairs(W.VIG_CODES) do
-		if type(pair) == "table" and h1 == pair[1] and h2 == pair[2] then
-			return not isVigRevoked(n) and n or false
-		end
-	end
-	return false
+
+-- The name a proof must have been made for when the game calls somebody this, as W.ProofCheck takes it: the key of their own
+-- row and no other reading of the name (the "-1" stands for a realm: W.Key then cuts nothing else off). None when W.Key cut off
+-- more than a server's realm: that may be a part of somebody else's name. Second: whether the name can be read in one way only
+-- (plain letters with one space: no "-" in it, no accents).
+function W.VigSpelling(name)
+	name = W.Str(name)
+	local key = name and W.Key(name)
+	if not key then return nil, false end
+	local person, tail = name:match("^(.+)%-([^%-]+)$")
+	if not (person and W.IsRealmTail(tail)) then person = name end
+	if W.Key(person .. "-1") ~= key then return nil, false end
+	return key .. "-1", person:find("^[A-Za-z]+ [A-Za-z]+$") ~= nil
 end
+
+-- The number of a proof made for the character being played, else false.
+function W.CheckVigCode(code)
+	if type(code) ~= "string" or not me() or type(W.ProofCheck) ~= "function" then return false end
+	code = code:gsub("%s+", "")
+	local ok, serial = pcall(W.ProofCheck, code, (W.VigSpelling(W.UnitName and W.UnitName("player") or me())))
+	return ok and serial or false
+end
+
+-- My proof and its number while it checks out for the character being played, else nil.
+function W.VigProof()
+	local all, key = type(W.db) == "table" and W.db.vigProofs, me()
+	local text = type(all) == "table" and key and all[key]
+	if type(text) ~= "string" then return nil end
+	local world = W.RulesetKnown()
+	if own.text ~= text or own.key ~= key or own.world ~= world then
+		own = { text = text, key = key, world = world, serial = W.CheckVigCode(text) }
+	end
+	if own.serial then return text, own.serial end
+end
+
 function W.IsVig(nameOrKey)
 	local k = W.Key and W.Key(nameOrKey)
 	if k == nil then return false end
-	local me = W.myKey
-	if not me and W.UnitName and W.Key then me = W.Key(W.UnitName("player")) end
-	if k == me and type(W.db) == "table" and W.db.vig == true then return true end
-	return vigHeard[k] == true
+	if k == me() then return W.VigProof() ~= nil end
+	return type(W.VigProven) == "function" and W.VigProven(nameOrKey) == true
 end
 function W.VigGold(nameOrKey)
 	return W.IsVig(nameOrKey) and not W.IsCreator(nameOrKey)
 end
 function W.VigFlag()
-	return (type(W.db) == "table" and W.db.vig == true) and "1" or nil
+	return W.VigProof() and "1" or nil
 end
-function W.VigHeard(nameOrKey, flag)
-	local k = W.Key and W.Key(nameOrKey)
-	if not k then return end
-	if flag == "1" and not vigHeard[k] then
-		if vigCount >= VIG_HEARD_CAP then
-			local old = vigOrder[vigHead]
-			vigOrder[vigHead] = nil
-			vigHead = vigHead + 1
-			vigCount = vigCount - 1
-			if old then vigHeard[old] = nil end
-		end
-		vigHeard[k] = true
-		vigOrder[vigHead + vigCount] = k
-		vigCount = vigCount + 1
-	end
-end
-function W.UnlockVig(code, t1, t2)
-	local no = W.CheckVigCode(code, t1, t2)
-	if not no then return false end
+
+-- "/wuber vig <code>": nothing is said about a code that is not this character's.
+function W.UnlockVig(code)
+	if not W.CheckVigCode(code) then return false end
 	local db = W.db or (W.InitDB and W.InitDB())
 	if type(db) ~= "table" then return false end
-	db.vig = true
-	db.vigNo = no
+	if type(db.vigProofs) ~= "table" then db.vigProofs = {} end
+	db.vigProofs[me()] = code:gsub("%s+", "")
+	db.vigAsked = true -- (Net.Vig: the line about new codes is not needed any more)
 	local inFight = type(W.InCombat) == "function" and W.InCombat() == true
 	if W.Plates and type(W.Plates.EnsureSelf) == "function" then
 		if not inFight then
@@ -1139,7 +1077,7 @@ function W.InitDB()
 	local db = WuberDB
 	local had = next(db) ~= nil -- saved data from before this load
 	fill(db, W.DEFAULTS)
-	for _, k in ipairs({ "chars", "rides", "favs", "watch", "hidden", "milestones", "toastAt", "blockedBuild", "directory", "tipsSeen", "feedback", "serverRuleset", "serverRulesetChosen", "serverRulesetHeard", "realmAsked" }) do
+	for _, k in ipairs({ "chars", "rides", "favs", "watch", "hidden", "milestones", "toastAt", "blockedBuild", "directory", "tipsSeen", "feedback", "serverRuleset", "serverRulesetChosen", "serverRulesetHeard", "realmAsked", "vigProofs" }) do
 		if type(db[k]) ~= "table" then db[k] = {} end
 	end
 	if type(db.advertOnline) ~= "boolean" then db.advertOnline = true end
@@ -1208,9 +1146,6 @@ function W.InitDB()
 	if db.heardSellersFor ~= "2.6.3" then
 		db.heardSellersFor = "2.6.3"
 		db.heardSellers = true
-	end
-	if db.vigNo ~= nil and isVigRevoked(db.vigNo) then
-		db.vig = nil
 	end
 	return db
 end

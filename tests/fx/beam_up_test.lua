@@ -5,6 +5,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local TESTCHAR, BOB, CAL = T.TESTCHAR, T.BOB, T.CAL
+local V = dofile(T.dir .. "/lib/vig.lua")
 
 local function tgaSize(path)
 	local f = io.open(path, "rb")
@@ -19,7 +20,7 @@ local function rider()
 	local w = T.newWorld()
 	local r = T.rider(w, TESTCHAR, {})
 	w:advance(5)
-	r.W.db.fx, r.W.db.reduceMotion, r.W.db.vig = "full", false, nil
+	r.W.db.fx, r.W.db.reduceMotion = "full", false
 	return w, r
 end
 
@@ -148,7 +149,7 @@ test("fx.beam_up: gold for a VIG rider with an ordinary driver; violet for an or
 	local cr, cg, cb = run.card.art:GetVertexColor()
 	ok(math.abs(cr - W.FX.AD_VIOLET[1]) < 0.01 and math.abs(cb - W.FX.AD_VIOLET[3]) < 0.01, "tinted violet")
 	M.beamStop()
-	W.db.vig = true
+	V.give(W)
 	ok(W.IsVig(W.myKey), "the rider is a VIG")
 	ok(not W.GoldSummon(summoned(W, "BU8")), "the driver is ordinary (no gold summon)")
 	W.Fire("RIDE", W.ride)
@@ -157,7 +158,7 @@ test("fx.beam_up: gold for a VIG rider with an ordinary driver; violet for an or
 	cr, cg, cb = run.card.art:GetVertexColor()
 	ok(cr > 0.9 and cg > 0.7 and cb < 0.4, "in gold")
 	M.beamStop()
-	W.db.vig = nil
+	V.take(W)
 	-- a gold summon (the driver is a founder or VIG): gold for an ordinary rider too
 	local orig = W.GoldSummon
 	W.GoldSummon = function() return true end
@@ -244,7 +245,7 @@ test("fx.beam_up plate: hidden in combat; never under Reduce motion; gold for a 
 	sent(W, CAL, "PB6")
 	eq((P.Beam()), nil, "Reduce motion: no beam on plates")
 	W.db.reduceMotion = false
-	W.VigHeard(CAL, "1")
+	V.mark(W, CAL)
 	sent(W, CAL, "PB7")
 	local _, _, _, run = P.Beam()
 	ok(run and run.gold, "a VIG rider: gold")

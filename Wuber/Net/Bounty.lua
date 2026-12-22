@@ -273,7 +273,7 @@ end
 
 -- Whether this sender's bounty is not for us: hidden, blocked, or one of our own crew.
 local function ignored(key)
-	if W.IsHidden and W.IsHidden(key) then return true end
+	if W.HiddenByMe and W.HiddenByMe(key) then return true end
 	local d = W.db and W.db.drive
 	if type(d) ~= "table" then return false end
 	if type(d.blocklist) == "table" and d.blocklist[key] ~= nil then return true end

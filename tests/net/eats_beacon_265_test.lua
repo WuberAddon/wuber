@@ -93,6 +93,7 @@ local GATE = {
 	H = { rider = true, driver = true },
 	W = { rider = true, driver = true },
 	E = { rider = true, driver = true },
+	VG = { rider = false, driver = true }, -- a driver's proof, now and then after her D; a rider's goes by whisper
 }
 
 test("eats beacon 265: every channel kind is listed, and none is held that should go", function()

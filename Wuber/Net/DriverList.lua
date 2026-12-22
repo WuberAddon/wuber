@@ -131,12 +131,13 @@ end
 local function isVigKey(key)
 	return type(W.IsVig) == "function" and key ~= nil and W.IsVig(key) == true
 end
+local vig = {} -- driver table -> has the mark: looked up once for each sort (DL.Sorted), not at every comparison
 
 -- "Best" (2.6.0): VIG first, then ready now (open, then busy, then paused), a complete crew, the shorter queue, the shorter usual
 -- summon (D field 21; none known goes after every known one), the lower price, more confirmed summons (D field 22),
 -- then the founder, name and key as everywhere. Only fields the rider's client already heard and cleaned.
 local function bestBefore(a, b)
-	local ga, gb = isVigKey(a.key), isVigKey(b.key)
+	local ga, gb = vig[a], vig[b]
 	if ga ~= gb then return ga end
 	local ra, rb = readyRank(a), readyRank(b)
 	if ra ~= rb then return ra < rb end
@@ -190,9 +191,13 @@ function DL.Sorted(order, filter)
 		end
 		list = kept
 	end
+	if order == "ready" or order == "best" then
+		vig = {}
+		for _, d in ipairs(list) do vig[d] = isVigKey(d.key) end
+	end
 	if order == "ready" then
 		table.sort(list, function(a, b)
-			local ga, gb = isVigKey(a.key), isVigKey(b.key)
+			local ga, gb = vig[a], vig[b]
 			if ga ~= gb then return ga end
 			local ra, rb = readyRank(a), readyRank(b)
 			if ra ~= rb then return ra < rb end

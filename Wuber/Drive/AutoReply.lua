@@ -556,7 +556,7 @@ local function canReply(sender, isPortal, justRequested, manual)
 		or (type(DR.units) == "table" and DR.units[key] ~= nil) then
 		return false, "in your group"
 	end
-	if type(W.drivers) == "table" and W.drivers[key] then
+	if W.HeardDriver and W.HeardDriver(key) then
 		return false, "another driver"
 	end
 	local db = DR.db
@@ -732,10 +732,12 @@ function DR.ReplyTurn(askerKey, place, isRelay)
 	if not targetPlace or targetPlace == "" then
 		return true
 	end
-	local drivers = W.drivers
-	if type(drivers) ~= "table" then
+	if type(W.drivers) ~= "table" then
 		return true
 	end
+	local drivers = {} -- (a driver who is not offered to me takes their turn all the same)
+	for k, d in pairs(W.hiddenDrivers or {}) do drivers[k] = d end
+	for k, d in pairs(W.drivers) do drivers[k] = d end
 	local ask = W.Str(askerKey) or ""
 	local bestKey = myKey
 	local bestScore = replyTurnScore(ask, myKey)

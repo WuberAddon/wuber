@@ -88,6 +88,19 @@ test("ui.bug: other players' names become player 1, player 2; nothing from chat"
 	T.clean(w)
 end)
 
+test("ui.bug: a driver left out of the lists (2.9.6) is a number too", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR)
+	T.settle(w)
+	local W = r.W
+	W.hiddenDrivers["dan driver"] = { key = "dan driver", name = "Dan Driver", addr = "Dan Driver" }
+	W.Error("test", "Dan Driver's row is broken")
+	local text = W.UI.Bug.Report("Dan Driver left")
+	ok(not has(text, "Dan") and has(text, "player 1's row is broken") and has(text, "player 1 left"), text)
+	W.lastError = nil
+	T.clean(w)
+end)
+
 test("ui.bug: two-letter names, whole and capitalised only; Name-Realm in errors (review)", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.BOB)   -- (the default rider is the test character, whose first name "Wuber" the report would hide inside "Wuber/UI/Bug.lua")

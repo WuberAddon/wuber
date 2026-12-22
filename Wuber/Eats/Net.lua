@@ -339,7 +339,7 @@ local function heardO(addr, name, key, f, chan)
 	dispatch(msg.sub, msg, { key = key, name = name, addr = addr })
 end
 
-local function heardE(addr, name, key, f, chan)
+local function heardE(addr, name, key, f, chan, viaComm)
 	if not Eats.IsOn() then return end
 	-- (2.8.3) the buyer's ask counts only over the channel (a whispered one is dropped: Mages answer in public, never one buyer)
 	local ask = Eats.DecodeAsk(f)
@@ -350,7 +350,7 @@ local function heardE(addr, name, key, f, chan)
 	local b = Eats.DecodeBeacon(f)
 	if not b then return end
 	b.chan = chan
-	dispatch("E", b, { key = key, name = name, addr = addr })
+	dispatch("E", b, { key = key, name = name, addr = addr, viaComm = viaComm })
 end
 Mod.heardO, Mod.heardE = heardO, heardE
 

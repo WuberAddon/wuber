@@ -398,6 +398,17 @@ READERS["UI/Bird.lua"] = 1
 READERS["Net/DriverList.lua"] = 11
 READERS["UI/Driver/Demand.lua"] = 2
 
+-- (2.9.6, Net/Vig.lua: the question for a VIG proof is a send: it skips told rows. Its other line only moves a row between the
+-- listed and the hidden ones, where W.IsHidden says. Net/Beacons.lua W.HeardDriver, one line for what five files asked by
+-- themselves, "is this another Wuber driver": as before a told row counts, which only means no automatic answer, no lead, no
+-- place in my queue, no "busy" mark and no thank-you card: never a toast, save, send, count, auto-pick or booking.)
+-- (W.VigOther, the third line: whether a row belongs to the same sender as the proof. It compares and answers yes or no, a told
+-- row included: nothing is sent, saved, counted, picked or booked by it.)
+READERS["Net/Vig.lua"] = 3
+READERS["Net/Beacons.lua"] = READERS["Net/Beacons.lua"] + 1
+READERS["Net/Heard.lua"] = READERS["Net/Heard.lua"] - 1
+for _, rel in ipairs({ "Drive/AutoLines.lua", "Drive/Leads.lua", "Drive/Queue.lua", "Net/BusyZones.lua" }) do READERS[rel] = nil end
+
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()
 	local found = {}

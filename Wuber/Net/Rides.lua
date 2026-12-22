@@ -417,6 +417,7 @@ function W.RequestRide(driverKey)
 	end
 	W.ride = r
 	W.SendTo(r.addr, "R", requestArgs(r))
+	if W.VigShow then W.Safe("vig", W.VigShow, d) end
 	fireRide(r)
 	-- 2.3.0: booking any ride ends the rider's bounty
 	local B = W.Bounty

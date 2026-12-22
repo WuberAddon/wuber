@@ -25,8 +25,9 @@
 --   name that takes the join and gives no echo is left (at most CHK.SILENT_RUN in a row; skipped as silent only when a
 --   later name echoes). She speaks on the first name her own message comes back on. The doubted name is tested in place
 --   after 20, 40 and 80 s; one echo there ends the doubt. The verdict after the third failed test: no name echoed: an
---   outage (nothing dead or skipped, her channel D rests CHK.REST s doubling to CHK.REST_MAX; after it the control goes
---   on from the name after the last one it tried). The control passed: the last look (never within CHK.LOAD_QUIET s of a
+--   outage (nothing dead or skipped, her channel D rests CHK.REST s doubling to CHK.REST_MAX; after it the control asks
+--   the names she heard others on again, then NEXT where she sits (retryNames; 2.9.6), and only then goes on from the name
+--   after the last one it tried). The control passed: the last look (never within CHK.LOAD_QUIET s of a
 --   loading screen): she leaves the name and joins it again, and one test D goes on the name she speaks on; the look is
 --   judged when that D comes back: the rejoin did not take (room, no lock told): refused: skipped; dead (a strike when
 --   alive for her) only when the game's own refusal notice came for that join and CHK.DEAD_ON is set; it took: one more D, an echo ends the doubt, none: silent (skipped). The look down:
@@ -88,6 +89,8 @@ local CHK = {
 	DEAD_ON = false,
 	JOIN_GAP = 4,         -- s a join is given to take; and between the names a control tries further
 	SILENT_RUN = 3,       -- names in a row the control may find silent (joined, no echo) before it gives up: an outage
+	HEARD_MAX = 2,        -- (2.9.6) names she heard others on that a later control asks again, before any new name...
+	HEARD_KEEP = 2400,    -- ...heard in the last this many s (the longest rest, REST_MAX, and the tests around it)
 	CURSOR_MAX = 30,      -- names the control tries over its runs before it starts from NEXT again
 	LOOK_DOWN = 1800,     -- s between two looks down (B8 e), from when she took her present name...
 	LOOK_JITTER = 0.1,    -- ...moved by up to this part of it (her own draw)
@@ -102,7 +105,8 @@ local CHK = {
 	RETRIES = { 20, 40, 80 }, -- s from the sign to the first test in place, then between the tests (B8)
 	LOAD_QUIET = 30,      -- s after a loading screen in which no dead sign counts
 	REST = 300,           -- s an outage rests her channel D...
-	REST_MAX = 1800,      -- ...doubling up to this
+	REST_MAX = 1800,      -- ...doubling up to this...
+	REST_JITTER = 0.1,    -- ...each longer by up to this part of it (her own draw): drivers who failed together do not all try again together (2.9.6)
 	-- s a skipped name (a lock, a refused join, a silent name) is left alone, by the ladder: the first skip of a name in a
 	-- session, the second, the third and later (memory only, gone with a /reload)
 	SKIP = { 1800, 7200, 28800 },
@@ -463,10 +467,11 @@ local lockAt = {}        -- [lower name] = session time a lock notice last named
 -- refused = the last test's join was refused, testAt, wake = the scheduled test's number }
 local doubt = {}
 local echoS = {}         -- [lower name] = session time her own message last came back there
+local othersAt = {}      -- [lower name] = session time another player's message was last heard there
 local loadAt = -1e9      -- the last loading screen
 local echo = { pending = false } -- (Mod.sent) a check running; next: the newest send since, checked once it ends
 local speak              -- the name she speaks on while it is not her LIVE (the control's name)
-local controlOn = {}     -- [lower name] = true: the control or a look down runs there (no sign there counts)
+local controlOn = {}     -- [lower name] = true (or the control's run): the control or a look down runs there (no sign there counts)
 local look               -- the look down running now: { name, from }
 local wasOpen, wasOff = false, false -- (sync) an open driver, channels off: a change is a new start
 local riderLocks = {}    -- [lower name] = locks told to this client this session (Mod.lockWait, the ladder)
@@ -698,6 +703,7 @@ function Mod.heard(name)
 	local n = lower(name)
 	if not n or not Mod.isName(n) then return end
 	state().heard[n] = clock()
+	othersAt[n] = now()
 end
 
 -- Net.Inbox: her own message came back on one of our names: the name is alive for her (B14: what a strike looks at).
@@ -838,24 +844,77 @@ local function firstCandidate(d)
 	return Mod.nextAfter(d.name)
 end
 
+-- The names a later control of the same doubt asks again before any new one (2.9.6: a driver whose messages came back
+-- after a rest settled on an empty name while others spoke on NEXT, for up to an hour): the names of the walk she heard
+-- others on herself in the last CHK.HEARD_KEEP s (one she is in first, then the freshest; CHK.HEARD_MAX of them), then NEXT
+-- while she is in it. Only the order is new: her own echo decides on each, so nobody can lead her anywhere (B11).
+local function retryNames(d)
+	local out = {}
+	if not d.cursor then return out end -- (her first control starts at NEXT anyway)
+	local n, s, t = lower(d.name), state(), now()
+	for k, at in pairs(othersAt) do
+		local i = k ~= n and t - at <= CHK.HEARD_KEEP and Mod.indexOf(k)
+		if i and usable(k, s) then out[#out + 1] = { name = Mod.Name(i), at = at, here = isJoined(k) } end
+	end
+	table.sort(out, function(a, b)
+		if a.here ~= b.here then return a.here end
+		if a.at ~= b.at then return a.at > b.at end
+		return a.name < b.name
+	end)
+	for i = #out, 1, -1 do out[i] = i <= CHK.HEARD_MAX and out[i].name or nil end
+	local nx = Mod.nextAfter(d.name)
+	if nx and lower(nx) ~= n and isJoined(nx) then
+		for _, name in ipairs(out) do if name == nx then return out end end
+		out[#out + 1] = nx
+	end
+	return out
+end
+
 -- Runs the control (B8 v4): it steps on by itself. A candidate is joined beside (in NEXT's slot), her D sent there and
 -- its echo looked for. A join refused (not joined CHK.JOIN_GAP s after, room, no limit line) or a lock notice: the name
 -- is skipped at once and the next one joined (nothing was sent there). A join that takes with no echo: left, the next
--- one tried; CHK.SILENT_RUN such in a row: done(nil); they are skipped (silent) only when a later name echoes. done(name)
+-- one tried; CHK.SILENT_RUN new ones such in a row (the names asked again, retryNames, come first and are not counted):
+-- done(nil); they are skipped (silent) only when a later name echoes. done(name)
 -- on the first echo, done(nil) when none echoed (or the cap switched channels off), done(nil, "noslot") when there was
 -- no free slot to try one.
 local function runControl(d, done)
 	local n = lower(d.name)
-	local c = firstCandidate(d)
-	local seen, quiet, run = {}, {}, 0
-	d.run = (d.run or 0) + 1
-	local mine = d.run
+	local again = retryNames(d) -- (before firstCandidate, which may forget the cursor)
+	local fresh = firstCandidate(d)
+	local seen, quiet, run, gave = {}, {}, 0, {}
+	local c, new
+	local mine = {} -- (this run's own mark, in controlOn too)
+	d.run = mine
+	-- the next name: one to ask again, else the next new one (past those asked already)
+	local function pick()
+		new = #again == 0
+		if not new then return table.remove(again, 1) end
+		local tries = 0
+		while fresh and seen[lower(fresh)] and tries <= CHK.HEARD_MAX + 1 do
+			fresh, tries = Mod.nextAfter(fresh), tries + 1
+		end
+		return fresh
+	end
 	local function step()
-		if doubt[n] ~= d or d.run ~= mine then return end -- (a newer run took over while this one waited)
-		if not c or seen[lower(c)] or lower(c) == n then return done(nil) end
 		local k = lower(c)
+		if doubt[n] ~= d or d.run ~= mine then -- (a newer run took over while this one waited)
+			if k and controlOn[k] == mine then controlOn[k] = nil end
+			return
+		end
+		if not c or seen[k] or k == n then return done(nil) end
+		-- (2.9.6) NEXT, joined again since the last control, gives way: it held the slot, and the control ended as "noslot".
+		-- Asked once a run: a name the game keeps listed after a kick is not hammered.
+		if not isJoined(c) then
+			for m in pairs(listed()) do
+				if m ~= k and m ~= n and m ~= OLD_L and m ~= lower(W.CHANNEL) and Mod.isName(m) and not gave[m]
+					and not doubt[m] and not controlOn[m] then
+					gave[m], controlOn[k] = true, mine
+					return leave(m, function() W.After(1, step) end)
+				end
+			end
+		end
 		seen[k] = true
-		controlOn[k] = true
+		controlOn[k] = mine
 		if W.FindLog then W.FindLog.Channel("control", n .. " " .. c) end
 		local from = now()
 		testName(c, function(ok, why)
@@ -870,7 +929,7 @@ local function runControl(d, done)
 			if not ok and why == "nojoin" and now() - limitLineAt < CHK.LIMIT_LINE + CHK.JOIN_GAP then
 				return done(nil, "noslot") -- (the game's limit, not the name)
 			end
-			d.cursor, d.tried = c, (d.tried or 0) + 1
+			if new then d.cursor, d.tried = c, (d.tried or 0) + 1 end
 			if ok then
 				for _, q in ipairs(quiet) do stepOver(q, "silent") end
 				return done(c)
@@ -882,33 +941,35 @@ local function runControl(d, done)
 				over = stepOver(k, lockedSince(k, from) and "lock" or "refused") -- (the cap)
 			else
 				quiet[#quiet + 1] = k
-				run = run + 1
+				if new then run = run + 1 end
 				over = run >= CHK.SILENT_RUN
 			end
 			if over then
 				if gone then leave(gone) end
 				return done(nil)
 			end
-			local function onward()
-				c = Mod.nextAfter(c)
-				step() -- (the next name's own join wait keeps the joins CHK.JOIN_GAP s apart)
-			end
-			-- (the next join only after the leave, which waits out a fight: else no slot, or a third name of ours)
-			if gone then return leave(gone, function() W.After(1, onward) end) end
-			onward()
+			if new then fresh = Mod.nextAfter(c) end
+			c = pick()
+			-- (the slot is the control's until its next name is in: Net.ChannelSlots joins no NEXT meanwhile)
+			if c and not seen[lower(c)] and lower(c) ~= n then controlOn[lower(c)] = mine end
+			-- (the next join only after the leave, which waits out a fight: else no slot, or a third name of ours; the next
+			-- name's own join wait keeps the joins CHK.JOIN_GAP s apart)
+			if gone then return leave(gone, function() W.After(1, step) end) end
+			step()
 		end)
 	end
+	c = pick()
 	step()
 end
 
 -- An outage (B8 d): the doubted name and the control both failed. Nothing is dead or skipped, no strike; her channel D
 -- rests CHK.REST s (doubling up to CHK.REST_MAX), she is back on her LIVE, and after the rest LIVE is tested once more
--- and the control runs again from the name after the last one it tried (the cursor).
+-- and the control runs again: retryNames first, then from the name after the last one it tried (the cursor).
 local function outage(d)
 	local n = lower(d.name)
 	stats.outages = stats.outages + 1
 	stats.controlsFailed = stats.controlsFailed + 1
-	rest.untilT = now() + rest.wait
+	rest.untilT = now() + math.floor(rest.wait * (1 + math.random() * CHK.REST_JITTER))
 	if W.FindLog then W.FindLog.Channel("outage", n .. " " .. rest.wait) end
 	rest.wait = math.min(rest.wait * 2, CHK.REST_MAX)
 	d.step, d.control, d.seq = #CHK.RETRIES - 1, nil, nil
@@ -1020,44 +1081,53 @@ end
 
 -- The control with one name at a time (B8 v3, one free slot): after the tests she leaves her LIVE, joins the next name
 -- and sends her D there. Its echo: she stays there (never back to a failed name); the old name is dead when its join
--- was refused at the third test, else silent. None: an outage, back to LIVE.
+-- was refused at the third test, else silent. None: an outage, back to LIVE. (2.9.6) After an outage one known name goes
+-- before the new one: the first of retryNames, else NEXT (with one slot she hears nobody there while she rests).
 local function control(d)
 	local n = lower(d.name)
+	local again = d.cursor and (retryNames(d)[1] or Mod.nextAfter(d.name)) or nil -- (before firstCandidate, which may forget the cursor)
 	-- (from the cursor, as the control with a free slot: after an outage the name after the last one tried, never NEXT
 	-- again and again while NEXT is one that failed too)
-	local nx = firstCandidate(d)
-	if not nx or lower(nx) == n then return outage(d) end
-	controlOn[lower(nx)] = true
-	if W.FindLog then W.FindLog.Channel("control", n .. " " .. nx) end
-	local function dropped() -- (a lock or a close ended the doubt first: nx is not under the control any more)
-		if doubt[n] == d then return false end
-		controlOn[lower(nx)] = nil
-		return true
-	end
-	leave(d.name, function()
-		if dropped() then return rejoinLater(1) end -- (the leave waited out a fight)
-		speak, W.CHANNEL = nx, nx
-		W.After(1, function()
-			if dropped() then return end
-			W.CheckChannel(false)
-			testName(nx, function(ok, why)
-				controlOn[lower(nx)] = nil
-				if doubt[n] ~= d then return end
-				if ok ~= nil then d.cursor, d.tried = nx, (d.tried or 0) + 1 end -- (the next control goes on after it)
-				if ok then
-					stats.controlsPassed = stats.controlsPassed + 1
-					d.control = nx
-					if d.lastRefused and not lockedSince(n, d.firstAt) then return refusedName(d, d.gameRefused) end
-					if lockedSince(n, d.firstAt) then return Mod.lock(d.name, "notice") end
-					return silent(d)
-				elseif why == "closed" then
-					cancelAll()
-				else
-					outage(d)
-				end
+	local fresh = firstCandidate(d)
+	if again and (again == fresh or lower(again) == n) then again = nil end
+	if not fresh or lower(fresh) == n then fresh = nil end
+	if not (again or fresh) then return outage(d) end
+	local function ask(nx, from)
+		controlOn[lower(nx)] = true
+		if W.FindLog then W.FindLog.Channel("control", n .. " " .. nx) end
+		local function dropped() -- (a lock or a close ended the doubt first: nx is not under the control any more)
+			if doubt[n] == d then return false end
+			controlOn[lower(nx)] = nil
+			return true
+		end
+		leave(from, function()
+			if dropped() then return rejoinLater(1) end -- (the leave waited out a fight)
+			speak, W.CHANNEL = nx, nx
+			W.After(1, function()
+				if dropped() then return end
+				W.CheckChannel(false)
+				testName(nx, function(ok, why)
+					controlOn[lower(nx)] = nil
+					if doubt[n] ~= d then return end
+					if ok ~= nil and nx == fresh then d.cursor, d.tried = nx, (d.tried or 0) + 1 end -- (the next control goes on after it)
+					if ok then
+						stats.controlsPassed = stats.controlsPassed + 1
+						d.control = nx
+						if d.lastRefused and not lockedSince(n, d.firstAt) then return refusedName(d, d.gameRefused) end
+						if lockedSince(n, d.firstAt) then return Mod.lock(d.name, "notice") end
+						return silent(d)
+					elseif why == "closed" then
+						cancelAll()
+					elseif ok == false and nx ~= fresh and fresh then
+						ask(fresh, nx)
+					else
+						outage(d)
+					end
+				end)
 			end)
 		end)
-	end)
+	end
+	ask(again or fresh, d.name)
 end
 
 -- After the third failed test: the control passed: the last look; with one free slot the control runs now; the control
@@ -1608,6 +1678,7 @@ function Mod.status()
 		looksRefused = stats.looksRefused,
 		looksTook = stats.looksTook, silent = stats.silent, testsUnsent = stats.testsUnsent, testSends = stats.testSends,
 		live = cur, speaking = W.CHANNEL, resting = now() < rest.untilT, note = s.live,
+		restLeft = math.max(0, rest.untilT - now()), -- s until the rest ends (UI.Driver.Reach counts it down)
 	}
 end
 W.ChannelStatus = Mod.status
@@ -1624,7 +1695,7 @@ W.ChannelStatusLine = Mod.statusLine
 
 -- Tests: forget the session's budget, holds, doubts, skips and joins.
 function Mod.reset()
-	sentAt, holdUntil, hold, lastThrottle, leaving, doubt, echoS = {}, 0, CHK.HOLD, -1e9, {}, {}, {}
+	sentAt, holdUntil, hold, lastThrottle, leaving, doubt, echoS, othersAt = {}, 0, CHK.HOLD, -1e9, {}, {}, {}, {}
 	testsAt, testSentAt, leftAt, held, outAt, refusedAt, lockAt = {}, {}, {}, {}, {}, {}, {}
 	loadAt, echo = -1e9, { pending = false }
 	speak, controlOn, rest, Mod.dirty = nil, {}, { untilT = -1e9, wait = CHK.REST }, false

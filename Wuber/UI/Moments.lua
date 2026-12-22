@@ -776,7 +776,7 @@ local function wireRank(f)
 					if rung then
 						local ch = W.Char()
 						if type(ch) == "table" then
-							if type(ch.rank) ~= "table" then ch.rank = { n = N(f.rankN) or 0, seen = {} } end
+							if type(ch.rank) ~= "table" then ch.rank = { n = 0, seen = {} } end
 							ch.rank.bragRung = rung
 						end
 					end
@@ -1138,7 +1138,7 @@ W.Listen("DRIVE_RANK", function(n, rung, title, rungChanged)
 		lastRank = { n = n or 0, rung = rung, title = S(title) }
 		local ch = W.Char()
 		if type(ch) == "table" then
-			if type(ch.rank) ~= "table" then ch.rank = { n = n or 0, seen = {} } end
+			if type(ch.rank) ~= "table" then ch.rank = { n = 0, seen = {} } end
 			ch.rank.cardRung = rung
 		end
 		UI.RankCard()

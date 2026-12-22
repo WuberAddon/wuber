@@ -5127,6 +5127,7 @@ L["Nearest driver: %s · %s · %s"] = "最近的司机：%s · %s · %s"
 L["What's new in Wuber 2.9.5"] = "Wuber 2.9.5 新内容"
 L["The big button in the Drive tab is smaller, so your riders get more room."] = "“驾驶”标签页的大按钮变小了，乘客列表有了更多空间。"
 L["You can now summon the next rider before you trade with the one who just landed."] = "现在你可以先召唤下一位乘客，再与刚抵达的乘客交易。"
+L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "你的 VIG 标记需要一个专为该角色制作的新代码。请向给你第一个代码的人索取。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"

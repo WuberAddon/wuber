@@ -5127,6 +5127,7 @@ L["Nearest driver: %s · %s · %s"] = "가장 가까운 기사: %s · %s · %s"
 L["What's new in Wuber 2.9.5"] = "Wuber 2.9.5의 새로운 점"
 L["The big button in the Drive tab is smaller, so your riders get more room."] = "운행 탭의 큰 버튼이 작아져 승객 목록 공간이 넓어졌습니다."
 L["You can now summon the next rider before you trade with the one who just landed."] = "이제 방금 도착한 승객과 거래하기 전에 다음 승객을 소환할 수 있습니다."
+L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "VIG 표시에는 이 캐릭터 전용으로 만든 새 코드가 필요합니다. 첫 코드를 받은 곳에 요청하세요."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."

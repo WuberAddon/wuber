@@ -758,7 +758,7 @@ local function publicLine(text, sender, inMarket)
 	local key
 	key, sender = heardKey(sender)
 	if not key or DR.NeverRider(key) then return end
-	if W.drivers and W.drivers[key] then return end -- another Wuber driver
+	if W.HeardDriver and W.HeardDriver(key) then return end -- another Wuber driver
 	-- (buyers are read only while selling with "watch public chat" on;
 	-- a closed driver's chat costs nothing here. Net still reads "[Wuber]" adverts for discovery.)
 	local opts = o()

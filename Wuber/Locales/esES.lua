@@ -5127,6 +5127,7 @@ L["Nearest driver: %s · %s · %s"] = "Conductor más cercano: %s · %s · %s"
 L["What's new in Wuber 2.9.5"] = "Novedades de Wuber 2.9.5"
 L["The big button in the Drive tab is smaller, so your riders get more room."] = "El botón grande de la pestaña Conducir es más pequeño, así tus pasajeros tienen más espacio."
 L["You can now summon the next rider before you trade with the one who just landed."] = "Ahora puedes invocar al siguiente pasajero antes de comerciar con el que acaba de llegar."
+L["Your VIG mark needs a new code, made for this character. Ask for it where you got the first one."] = "Tu distintivo VIG necesita un código nuevo, hecho para este personaje. Pídelo donde conseguiste el primero."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."

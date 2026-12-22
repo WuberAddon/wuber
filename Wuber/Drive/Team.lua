@@ -878,7 +878,7 @@ local function heardOtherCrew(cap, list)
 		end
 	end
 	otherCrews[cap] = n > 1 and set or nil -- (a captain alone has no crew)
-	if plainMe and not saidHere[cap] and DR.IsCaptain() and not (W.IsHidden and W.IsHidden(cap))
+	if plainMe and not saidHere[cap] and DR.IsCaptain() and not (W.HiddenByMe and W.HiddenByMe(cap))
 		and not (DR.db and DR.db.blocklist[cap]) and GetTime() - (DR.lastHi or -100) >= 2 then
 		saidHere[cap] = true
 		DR.Hello()
@@ -1060,7 +1060,7 @@ local function heardWhisper(kind, key, sender, p)
 	if DR.BookHeard and DR.BookHeard(kind, key, sender, p) then return end
 	local now = GetTime()
 	if kind == "TO" then
-		if W.IsHidden and W.IsHidden(key) then return end
+		if W.HiddenByMe and W.HiddenByMe(key) then return end
 		if DR.db and DR.db.blocklist[key] then return end
 		DR.offerShownAt = DR.offerShownAt or {}
 		local shownAt = DR.offerShownAt[key]
