@@ -911,7 +911,7 @@ do
 		local rx, ry = w * 0.84 * 128 / 127, h * 0.322 * 128 / 127
 		g.sheen:Lay(w * 0.08 - rx, -ry, w * 0.08 + rx, ry)
 		layHalo(g)
-		if g.living then g.living:Shape(-over, -over - top, w + 2 * over, h + 2 * over, R + over) end
+		if g.living then g.living:Shape(-over, -over, w + 2 * over, h + 2 * over, R + over) end
 		for _, p in ipairs(g.grounds) do p:Shape(-over, -over, w + 2 * over, h + 2 * over, R + over) end
 		local foot = snap(HOME_H + (UI.TABBAR_H or 56))
 		g.foot:Shape(-over, h - foot, w + 2 * over, foot + over, R + over)
@@ -953,9 +953,12 @@ do
 		-- (the drifting colours are made with the first living theme: a plain one builds nothing for them)
 		local M = W.FX and W.FX.Motion
 		if g.living == nil and T.IsLiving() and M and type(M.LivingGlass) == "function" then
-			local ok, living = pcall(M.LivingGlass, ui.win, { corner = T.Look("corner") })
+			local ok, living = pcall(M.LivingGlass, ui.win, { from = g.box, strength = T.Look("win.living") })
 			g.living = ok and living or false
 			if not ok then W.Error("living glass", living) end
+		elseif g.living then -- (as strong as the sum for readable words says, in this look and theme)
+			g.lives.strength = T.Look("win.living")
+			M.LivingGlass(ui.win, g.lives)
 		end
 		Glass.Shape(true)
 	end
@@ -1076,7 +1079,7 @@ do
 			f:EnableMouse(false)
 			return f
 		end
-		local g = { grounds = {}, dx = 0, dy = 0, haloAt = { x = HALO.x, y = HALO.y, k = HALO.rest } }
+		local g = { grounds = {}, lives = {}, dx = 0, dy = 0, haloAt = { x = HALO.x, y = HALO.y, k = HALO.rest } }
 		-- (two frames that only measure: the window's own textures are the glass, so it lies under every page)
 		g.box, g.hull = frame(1), frame(1)
 		-- under the glass, seen only outside it

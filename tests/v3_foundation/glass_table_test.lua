@@ -43,8 +43,9 @@ local function colour(Th, c, a)
 end
 
 -- the places of the glass behind words, from the pale end to the dark end: the world, the glass, the shine, the brightest spot of
--- each moving layer, the portal's light; with the shade (or without, for the control)
-local function places(Th, id, back, bare)
+-- each moving layer, the portal's light; with the shade (or without, for the control). tall: how high the glass is
+local function places(Th, id, back, bare, tall)
+	tall = tall or 640
 	local out = {}
 	local top, topA = colour(Th, Th.Look("win.top"))
 	local low, lowA = colour(Th, Th.Look("win.low"))
@@ -52,12 +53,12 @@ local function places(Th, id, back, bare)
 	local halo, haloA = colour(Th, Th.Look("win.halo"))
 	local shade, shadeA = colour(Th, Th.Look("text.shade"))
 	local skin = Th.IsLiving(id) and Th.Skins.Get(id)
-	for y = 0, 640, 20 do
+	for y = 0, tall, 20 do
 		for x = 0, 360, 45 do
 			local fromPortal = ((x - 180) ^ 2 + (y - 160) ^ 2) ^ 0.5
-			local f = y / 640
+			local f = y / tall
 			local c = over(over(low, f, top), topA + (lowA - topA) * f, back)
-			c = over(gleam, gleamA * math.max(0, 1 - (((x - 29) / 302) ^ 2 + (y / 206) ^ 2) ^ 0.5), c)
+			c = over(gleam, gleamA * math.max(0, 1 - (((x - 29) / 302) ^ 2 + (y / (tall * 0.322)) ^ 2) ^ 0.5), c)
 			local all = { c }
 			for i, l in ipairs(skin and skin.materialLayers or {}) do -- (a word can stand where a layer is thin, too)
 				local s = Th.ART.layer[id .. "_" .. i].spot
@@ -83,7 +84,7 @@ local function ends(list)
 end
 
 -- every pair of words and what lies behind them -> the worst ratio and its name
-local function worst(Th, id, bare)
+local function worst(Th, id, bare, tall)
 	local low, name = 99, "?"
 	local function check(word, on, what)
 		local r = ratio(word, on)
@@ -94,7 +95,7 @@ local function worst(Th, id, bare)
 		for _, state in ipairs({ "fill", "hover", "press" }) do check(colour(Th, Th.Look(s .. ".text")), colour(Th, Th.Look(s .. "." .. state)), s .. " button, " .. state) end
 	end
 	for where, world_ in pairs({ snow = SNOW, night = NIGHT }) do
-		for _, glass in ipairs(ends(places(Th, id, world_, bare))) do
+		for _, glass in ipairs(ends(places(Th, id, world_, bare, tall))) do
 			local plain = over(colour(Th, Th.Look("plain.fill")), Th.Look("plain.alpha"), glass)
 			local tab, tabA = colour(Th, Th.Look("tabbar.fill"))
 			local grounds = { glass = glass, plain = plain, ["tab bar"] = over(tab, tabA, glass) }
@@ -161,6 +162,23 @@ test("v3 glass: every word reads 4.5 to 1 in all 18 themes and four looks, over 
 	ok(bareFails > 60, "control: without the shade the same sum finds words that do not read (" .. bareFails .. " of 144)")
 	ok(low < 5.2, "control: nothing is far above the rule, so no colour was given away for nothing (" .. low .. ")")
 	if os.getenv("WUBER_GLASS_TABLE") then print(table.concat(lines, "\n")) end
+	T.clean(w)
+end)
+
+-- (the colours run from the glass's top to its foot and the shine grows with it, but the portal stands where it stands. The window is 600
+-- to 820 high, UI.WantedHeight, and the glass has the status line and the home strip besides)
+test("v3 glass: the words read as well in the lowest window there is and in the tallest", function()
+	local w, _, Th = world()
+	for _, look in ipairs(Th.LOOK_ORDER) do
+		Th.SetLook(look)
+		for _, id in ipairs(themes(Th)) do
+			Th.ApplyTheme(id, true)
+			for _, tall in ipairs({ 623, 864 }) do
+				local r, name = worst(Th, id, false, tall)
+				ok(r >= RULE, ("%s, %s, %d high: %s is %.2f to 1"):format(look, id, tall, name, r))
+			end
+		end
+	end
 	T.clean(w)
 end)
 
