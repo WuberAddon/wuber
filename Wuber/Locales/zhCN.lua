@@ -5128,6 +5128,9 @@ L["What's new in Wuber 2.9.5"] = "Wuber 2.9.5 新内容"
 L["The big button in the Drive tab is smaller, so your riders get more room."] = "“驾驶”标签页的大按钮变小了，乘客列表有了更多空间。"
 L["You can now summon the next rider before you trade with the one who just landed."] = "现在你可以先召唤下一位乘客，再与刚抵达的乘客交易。"
 
+L["helper"] = "帮手"
+L["Show only riders summoned at %s (closed: nobody summons there now)."] = "只显示在%s被召唤的乘客（已关闭：现在没有人在那里召唤）。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "请通过时钟旁的图标打开它，勾选此角色，然后输入 /reload。"

@@ -54,7 +54,7 @@ return {
 		{ id = "closed_simple", title = "closed, Simple", views = FOLDED, data = { closed = true, simple = true }, shows = { "You're closed" } },
 		{ id = "paused", title = "paused", views = FOLDED, data = { paused = true }, shows = { { "Paused", anywhere = true }, "No new invites until you resume" } },
 		{ id = "helper", title = "a helper", data = { helper = true }, shows = { "Waiting for riders" } },
-		{ id = "crew", title = "a full crew taking turns", views = FOLDED, data = { crew = FULL, turns = true, see = "crewHead" }, shows = { "Crew" } },
+		{ id = "crew", title = "a full crew taking turns", views = FOLDED, data = { crew = FULL, turns = true, see = function(v) return v.chips[6] end }, shows = { "Crew" } },
 		{ id = "crew_wide", title = "a full crew beside the page", views = UNFOLDED, data = { crew = FULL, turns = true, riders = ONE, today = { 1, 20000 }, rank = { 9, 7400 } }, shows = { "Riders" } },
 		{ id = "alone_wide", title = "nobody but me, nothing taken yet", views = UNFOLDED, data = { crew = {} }, shows = { "Riders" } },
 		{ id = "full_wide", title = "a good evening, everything beside the page", views = UNFOLDED, data = with(EVENING, { riders = THREE, turns = true, hours = true, places = PLACES_ASKED }), shows = { "Riders", { "Crew", anywhere = true } } },

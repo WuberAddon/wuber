@@ -5128,6 +5128,9 @@ L["What's new in Wuber 2.9.5"] = "Novedades de Wuber 2.9.5"
 L["The big button in the Drive tab is smaller, so your riders get more room."] = "El botón grande de la pestaña Conducir es más pequeño, así tus pasajeros tienen más espacio."
 L["You can now summon the next rider before you trade with the one who just landed."] = "Ahora puedes invocar al siguiente pasajero antes de comerciar con el que acaba de llegar."
 
+L["helper"] = "ayudante"
+L["Show only riders summoned at %s (closed: nobody summons there now)."] = "Mostrar solo los pasajeros invocados en %s (cerrado: ahora nadie invoca allí)."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Ábrelo desde su icono junto al reloj, marca este personaje y escribe /reload."

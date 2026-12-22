@@ -40,9 +40,11 @@ end
 
 -- what the chip shows (its m is a pooled table that changes without a repaint, so read the paint)
 local function looksSilent(W, b)
-	local r, g, bl = b.lead.icon:GetVertexColor()
 	local orr, og, ob = W.Theme.RGB("quiet")
-	return math.abs(r - orr) < 0.01 and math.abs(g - og) < 0.01 and math.abs(bl - ob) < 0.01
+	local function grey(r, g, bl) return math.abs(r - orr) < 0.01 and math.abs(g - og) < 0.01 and math.abs(bl - ob) < 0.01 end
+	local icon = grey(b.lead.icon:GetVertexColor())
+	eq(grey(b.name:GetTextColor()), icon, "the name says the same as the picture")
+	return icon
 end
 
 local function countText(b)

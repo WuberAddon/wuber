@@ -56,6 +56,7 @@ test("mutation b9 owing: drawOwing renders card title and Block/Dismiss buttons 
 	eq(DR.BlockEntry(k1), nil, "dismiss did not block")
 	ok(v.owing.rows[1]:IsShown() and not v.owing.rows[2]:IsShown(), "second row hidden after dismiss")
 
+	w:advance(0.6) -- (the row that moved up takes no click for a moment: clicks_test)
 	d:scrollIntoView(v.owing.rows[1].block)
 	d:clickOn(v.owing.rows[1].block)
 	w:advance(0.2)

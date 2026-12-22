@@ -4,6 +4,7 @@
 -- Loaded by tests/run.lua with its helper table T (tests/look260/ is found by the folder sweep).
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local P = assert(loadfile("tests/v3_consolebody/page.lua"))(T)
 
 local function plain(t) return (tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
@@ -123,11 +124,10 @@ test("look260.crew turns: Taking turns and the rows are never cut by the page's 
 	end
 	local t0 = span(v.crewTurns)
 	local real = v.scroll.GetHeight
-	local tall = v.scroll:GetHeight()
 	for h = math.floor(t0) - 30, math.floor(t0) + 70 do
 		v.scroll.GetHeight = function() return h end
 		W.Driver.RefreshNow()
-		local edge = h - (tall - v.scroll.clip:GetHeight()) -- what is drawn: the list ends on a whole row
+		local edge = P.ends(v, h, 90, "view " .. h) -- what is drawn: the list ends on a whole row
 		for _, r in ipairs({ v.crewTurns, v.chips[1], v.chips[2] }) do
 			local top, bottom = span(r)
 			ok(not (top < edge - 0.5 and bottom > edge + 0.5), ("view %d: a part at %.1f to %.1f is cut by the bottom edge"):format(h, top, bottom))

@@ -348,7 +348,7 @@ test("ui.driver.console: a crew chip says You for me, the short name for others,
 	ok(not b.star:IsShown(), "no star")
 	D.PaintSideChip(b, ann, nil)
 	eq(b.turn, false, "no turn known: nobody has the star")
-	ok(plain(b.count:GetText()):find("^Helper") and not plain(b.count:GetText()):find("shard"), "a helper has no shard count")
+	ok(plain(b.count:GetText()):find("^helper") and not plain(b.count:GetText()):find("shard"), "a helper has no shard count")
 	D.PaintSideChip(b, zero, nil)
 	ok(plain(b.count:GetText()):find("^0 shards"), "zero shards is said, not hidden")
 	T.clean(w)

@@ -4,6 +4,7 @@
 -- controls that can't be used while closed look dimmed. The engine's queue is stubbed.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local P = assert(loadfile("tests/v3_consolebody/page.lua"))(T)
 
 local DAN, EVE, GUS = "Dan Rider", "Eve Night", "Gus Hill"
 
@@ -194,6 +195,7 @@ test("ui.driver.draw: (2.3.2) the crew header's shard count is anchored, and no 
 	ok(v.shards:IsShown() and v.shards:GetNumPoints() >= 1, "the shards line has an anchor")
 	ok(v.demand and v.demand:IsShown(), "the demand line shows")
 	local vb = v.scroll.clip:GetBottom() -- (what is drawn: the list ends on a whole row)
+	P.ends(v, v.scroll:GetHeight(), 90, "the page")
 	for i, r in ipairs(v.rows) do
 		if r:IsShown() and i > 1 then -- (the first row is always where it falls)
 			ok(not (r:GetTop() > vb + 1 and r:GetBottom() < vb - 1), "row " .. i .. " is not cut by the bottom edge")
@@ -310,6 +312,7 @@ test("ui.driver.draw r19: folded with the PvP warning, no rider row is sliced by
 		local v = W.Driver.ui.console
 		ok(v.pvp and T.H.visible(v.pvp), "the PvP pill shows")
 		local sb = v.scroll.clip:GetBottom() -- (what is drawn: the list ends on a whole row)
+		P.ends(v, v.scroll:GetHeight(), 90, "the page")
 		for i, r in ipairs(v.rows) do
 			if r:IsShown() then
 				local sliced = r:GetTop() > sb + 0.5 and r:GetBottom() < sb - 0.5

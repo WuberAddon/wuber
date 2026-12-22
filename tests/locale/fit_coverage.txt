@@ -454,7 +454,6 @@ drawn	Has had its thumb out since the very first summon. Not fussy where to.
 drawn	Heard by riders: %d asked in the last 10 minutes
 drawn	Heard with the game's Sound Effects off.
 drawn	Help: finding drivers
-drawn	Helper
 drawn	Here
 drawn	Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), and one thank-you whisper to your driver after you pay (change or switch off in Settings). Every other line waits for your click, unless you switched it on in Messages.
 drawn	Hide Wuber. Your ride carries on; type /wuber to open it again.
@@ -1199,6 +1198,7 @@ drawn	declined the invite before the summon
 drawn	for the Earnings chart
 drawn	for time saved
 drawn	from %s
+drawn	helper
 drawn	last %s
 drawn	left the group before the summon
 drawn	let go to apply
