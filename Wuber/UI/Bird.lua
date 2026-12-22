@@ -110,12 +110,12 @@ end
 local function seconds(n) return W.Lf("%s sec", math.floor(n + 0.5)) end
 
 -- Mod.Data(arg, out) -> out: title (the one large line), against (flight: what it is measured against), line (who and
--- where), fare, tipTitle and tip (the whole card), and the buttons: book, or summon and quiet. arg: one of Mod.Kept.
+-- where), fare, titleTip and tip (the whole card), and the buttons: book, or summon and quiet. arg: one of Mod.Kept.
 function Mod.Data(arg, out)
 	out = out or {}
 	local place, name = W.PlaceLabel(S(arg.place)) or "", S(arg.name) or ""
 	out.view, out.key, out.place, out.fare = arg.view, arg.key, arg.place, money(arg.price)
-	out.against, out.line, out.tipTitle, out.tip, out.book, out.summon, out.quiet = nil, nil, nil, nil, nil, nil, nil
+	out.against, out.line, out.titleTip, out.tip, out.book, out.summon, out.quiet = nil, nil, nil, nil, nil, nil, nil
 	if arg.view == "next" then
 		local wait = N(arg.wait) or 30
 		local time = wait < 60 and seconds(wait) or W.Lf("about %s", duration(wait))
@@ -123,13 +123,13 @@ function Mod.Data(arg, out)
 		out.line = name .. " · " .. time
 		out.summon = { label = W.L["Summon me"], act = "summon", arg = arg.place, style = "primary",
 			tip = W.Lf("Opens Wuber on %s: its drivers, cheapest first.", place) }
-		out.quiet = { label = W.L["Not now"], act = "quiet", arg = arg.place, style = "dark",
-			tip = W.L["Closes this card. You can turn these off in Settings, Riding."] }
+		local quietTip = W.L["Closes this card. You can turn these off in Settings, Riding."]
+		out.quiet = { label = W.L["Not now"], act = "quiet", arg = arg.place, style = "dark", tip = quietTip }
 		return out
 	end
-	out.tipTitle = W.L["Skip the bird"]
-	out.book = { label = W.L["Book"], act = "book", arg = arg.key, style = "primary",
-		tip = arg.view == "flight" and W.L["Book this summon instead of flying. The flight map stays open."] or nil }
+	out.titleTip = W.L["Skip the bird"]
+	local flightTip = W.L["Book this summon instead of flying. The flight map stays open."]
+	out.book = { label = W.L["Book"], act = "book", arg = arg.key, style = "primary", tip = flightTip }
 	if arg.view == "dock" then
 		local boat = arg.kind ~= "by zeppelin"
 		out.title, out.line = divide(W.Lf(boat and "Skip the boat? %s summons to %s · %s." or "Skip the zeppelin? %s summons to %s · %s.", name, place, out.fare))
@@ -191,7 +191,7 @@ end
 local CARD_W, PORTAL = 300, 58
 local FLIGHT_W = 258 -- (on the usual screen Wuber's window stands 274 right of the game's flight map: the card fits between them)
 local X_ROOM = 20 -- what the first line leaves free for the x
-local WORDS = { "title", "against", "line", "fare", "key", "place", "tipTitle", "tip" }
+local WORDS = { "title", "against", "line", "fare", "key", "place", "titleTip", "tip" }
 
 -- The portal, and beside it the words: the large line, what it is measured against, then who and where with the fare. It
 -- starts at the card's top edge, beside the x; c.air holds its room in the column of UI.Float.
@@ -287,7 +287,7 @@ local function buildCard()
 	c.hit:SetFrameLevel(c.card:GetFrameLevel()) -- (under the x and Book)
 	c.hit:RegisterForClicks("LeftButtonUp")
 	safeScript(c.hit, "OnClick", function() UI.Act(Mod, "book", c.wuberShown.key) end)
-	T.Tip(c.hit, function() return c.wuberShown.tipTitle end, function() return c.wuberShown.tip end)
+	T.Tip(c.hit, function() return c.wuberShown.titleTip end, function() return c.wuberShown.tip end)
 	return c
 end
 
