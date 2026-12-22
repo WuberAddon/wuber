@@ -219,6 +219,70 @@ test("v3 portal: it opens softly, lights a dot per clicker and flares once when 
 	clean(w)
 end)
 
+test("v3 portal: the light that runs round the ring moves in every frame, the rest keeps its half pixel, and what cannot be seen is not turned", function()
+	local w, _, _, _, portal = stage(true, "full")
+	local p = portal(220, { ring = true, dots = 2 })
+	p:Set({ open = 0, sweep = true, of = 2 })
+	w:advance(6)
+	local n = {}
+	for _, name in ipairs({ "comet", "swirl", "streak", "dust", "far", "runes" }) do
+		local t = p[name]
+		local raw = t.SetRotation
+		n[name] = 0
+		t.SetRotation = function(...) n[name] = n[name] + 1 return raw(...) end
+	end
+	local a, s0 = p.comet:GetRotation(), p.swirl:GetRotation()
+	for _ = 1, 120 do w:frame(1 / 60) end
+	eq(n.comet, 120, "looking: the light, 5 pixels a frame, in every one")
+	ok(math.abs((a - p.comet:GetRotation()) % (2 * math.pi) - (2 * 2 * math.pi / 3.2) % (2 * math.pi)) < 0.01, "once round in 3.2 seconds")
+	ok(n.swirl <= 62 and n.swirl >= 58, "the swirl, under half a pixel a frame, in every other one: " .. n.swirl)
+	eq(n.streak, n.swirl, "its streaks with it")
+	ok(math.abs((p.swirl:GetRotation() - s0) % (2 * math.pi) - 2 * 2 * math.pi / 26) < 0.02, "and no slower for it: once round in 26 seconds")
+	eq(n.dust + n.far, 0, "the specks and the deeper swirl of a shut portal are not turned")
+	ok(not p.dust:IsShown() and not p.far:IsShown(), "nor drawn")
+	-- it opens: they are there, in step with the swirl
+	p:Set({ open = 1, sweep = false })
+	w:advance(4)
+	ok(p.dust:IsShown() and p.far:IsShown() and n.dust > 0 and n.far > 0, "open: both are there and turn")
+	eq(p.dust:GetRotation(), p.swirl:GetRotation(), "the specks lie in the swirl's arms")
+	ok(not p.comet:IsShown(), "no light runs any more")
+	n.comet, n.far, n.swirl = 0, 0, 0
+	for _ = 1, 120 do w:frame(1 / 60) end
+	eq(n.comet, 0, "and nothing is told about it")
+	ok(n.far > 0 and n.far < n.swirl, "the deeper swirl turns slower, so it is turned less often: " .. n.far .. ", " .. n.swirl)
+	clean(w)
+end)
+
+test("v3 portal: one portal for one ride after another: false puts back what it is by itself", function()
+	local w, _, _, _, portal = stage(true, "full")
+	local p, fresh = portal(220, { ring = true, dots = 2 }), portal(220, { ring = true, dots = 2 })
+	local KEYS = { "open", "power", "rune", "sweep", "spin", "hot", "dim" }
+	local function same(what)
+		w:advance(8)
+		for _, k in ipairs(KEYS) do ok(near(p.v[k], fresh.v[k]), ("%s: %s is %.3f, on a new portal %.3f"):format(what, k, p.v[k], fresh.v[k])) end
+		eq(rgb(p.swirl), rgb(fresh.swirl), what .. ": the colour")
+	end
+	-- a founder's summon, up to the moment it can be accepted
+	p:Set({ colour = "founder", open = 1, dots = 2, of = 2, hot = 1, power = 1.5, rune = 0.4, spin = 2.2 })
+	w:advance(4)
+	ok(near(p.v.hot, 1) and rgb(p.swirl) ~= rgb(fresh.swirl), "gold, and as hot as can be")
+	-- the next ride is anybody's, and both clickers have tapped
+	p:Set({ colour = false, hot = false, power = false, rune = false, spin = false })
+	fresh:Set({ open = 1, dots = 2, of = 2 })
+	same("both dots lit")
+	ok(near(p.v.hot, 0.35), "a little hot by itself")
+	-- a number is a number, 0 too, and what is not said stays
+	p:Set({ hot = 0 })
+	p:Set({ colour = "founder" })
+	p:Set({ open = 1, colour = nil })
+	w:advance(8)
+	eq(p.v.hot, 0, "hot = 0 is cold, also with both dots lit")
+	ok(rgb(p.swirl) ~= rgb(fresh.swirl), "a colour that is not given stays")
+	p:Set({ colour = false, hot = false })
+	same("and back")
+	clean(w)
+end)
+
 test("v3 portal: T.MayMove decides when it is there, and may be asked about the portal itself", function()
 	local w, c, W, _, portal = stage(true, "full")
 	local answer, asked = "calm", nil
@@ -253,20 +317,32 @@ test("v3 portal: no ride number is drawn from the game's dice", function()
 	clean(w)
 end)
 
--- today's portal, as UI/Rider/Ride.lua draws it in 2.9: one picture turned by A.Spin, a script that watches the settings, and
--- with Effects on Full the summoning circle and the portal key beside it
-local function today(c, box, fx, waiting)
+-- What 2.9 draws at each of the three moments, taken from its own pages:
+--   looking   the page that looks for a driver (UI/Rider/Confirm.lua, buildFinding) has no portal at all: one light that runs
+--             round a radar, rings the game itself plays, and on Full the wisps
+--   waiting   the ride page (UI/Rider/Ride.lua) while the summon is on its way: one picture turned by A.Spin, a script that
+--             watches the settings, the small spinner beside the words on the button, and on Full the summoning circle
+--   opening   the same page when the portal can be taken: no spinner any more, and on Full the portal key beside the circle
+local function today(c, box, fx, moment)
 	local W, env = c.W, c.env
 	local Th = W.Theme
 	local hero = env.CreateFrame("Frame", nil, box)
-	if waiting then -- the small spinner beside the words on the button, until the summon is there
+	hero:SetPoint("CENTER") hero:SetSize(290, 290)
+	if moment == "looking" then
+		local sweep = hero:CreateTexture(nil, "ARTWORK")
+		sweep:SetPoint("CENTER") sweep:SetSize(280, 280)
+		Th.Animate.Pulse(hero, { size = 290, colour = "magenta", alpha = 0.45, period = 2.4, rings = 3, from = 0.22 })
+		Th.Animate.Spin(sweep, 2.4, true)
+		W.FX.Flipbook(hero, "wisp_swarm", 112):SetPoint("CENTER")
+		return hero
+	end
+	if moment == "waiting" then
 		local dot = hero:CreateTexture(nil, "OVERLAY")
 		dot:SetPoint("TOP") dot:SetSize(22, 22)
-		Th.Animate.Spin(dot, 1.2, true)
+		if fx ~= "off" then Th.Animate.Spin(dot, 1.2, true) end
 	end
-	hero:SetPoint("CENTER") hero:SetSize(220, 146)
 	hero.art = hero:CreateTexture(nil, "ARTWORK")
-	hero.art:SetAllPoints(hero)
+	hero.art:SetPoint("CENTER") hero.art:SetSize(146, 146)
 	hero.art:SetTexture(Th.MEDIA .. "portal_still")
 	hero.spin = Th.Animate.Spin(hero.art, 8, false)
 	hero:SetScript("OnUpdate", assert(loadstring([[local hero, T = ...
@@ -279,23 +355,30 @@ local function today(c, box, fx, waiting)
 				hero.spin:Start()
 			end
 		end]], "=Wuber/UI/Rider/Ride.lua"))(hero, Th))
-	if fx == "full" then
-		for _, kind in ipairs({ "summon_loop", "portal_key" }) do W.FX.Flipbook(hero, kind, 100):SetPoint("CENTER") end
-	end
+	W.FX.Flipbook(hero, "summon_loop", 182):SetPoint("CENTER")
+	if moment == "opening" then W.FX.Flipbook(hero, "portal_key", 38):SetPoint("RIGHT") end
 	return hero
 end
 
-test("v3 portal: open, it takes no more of Wuber's own work than today's portal, and leaves no memory behind", function()
-	-- on a large screen (4K), where every frame shows a turn: waiting for a driver, waiting for clickers, and the fastest moment
-	local MOMENTS = { { "looking", { open = 0, sweep = true, of = 2 } }, { "waiting", { open = 0.35, of = 2 } }, { "opening", { open = 1, dots = 2, of = 2 } } }
-	for _, x in ipairs({ { "light", 6 }, { "full", 20 }, { "off", 0 } }) do
-		local fx, calls = x[1], x[2]
+-- On a large screen (4K), where every frame shows a turn. TODAY: never more than 2.9 takes at that moment. A number: this moment
+-- is DEARER than in 2.9 (the approved screen shows a turning portal, a ring and dots where 2.9 has a radar or one picture), and
+-- the number is its own budget. Whoever makes it cheaper lowers the number or writes TODAY.
+local TODAY = "today"
+local COST = {
+	light = { looking = { 3.2, 100 }, waiting = { TODAY, TODAY }, opening = { 4.4, TODAY } },
+	full = { looking = { 3.8, TODAY }, waiting = { TODAY, TODAY }, opening = { 5.8, TODAY } },
+	off = { looking = { 0, 0 }, waiting = { 0, 0 }, opening = { 0, 0 } },
+}
+local MOMENTS = { { "looking", { open = 0, sweep = true, of = 2 } }, { "waiting", { open = 0.35, of = 2 } }, { "opening", { open = 1, dots = 2, of = 2 } } }
+
+test("v3 portal: what each moment costs beside the 2.9 page it takes the place of (dearer ones have a budget of their own), and no memory left behind", function()
+	for _, fx in ipairs({ "light", "full", "off" }) do
 		for _, m in ipairs(MOMENTS) do
 			local w, c, _, box, portal = stage(true, fx, 2160)
-			local hero = today(c, box, fx, m[1] ~= "opening")
-			w:advance(1)
+			local old = today(c, box, fx, m[1])
+			w:advance(3)
 			local was = C.run(w, c, 4)
-			hero:Hide()
+			old:Hide()
 			local p = portal(220, { ring = true, dots = 2 })
 			p:Set(m[2])
 			w:advance(6)
@@ -303,9 +386,16 @@ test("v3 portal: open, it takes no more of Wuber's own work than today's portal,
 			local what = "effects " .. fx .. ", " .. m[1]
 			print(("  portal, %-22s 2.9: %.1f calls, %d Lua steps a frame, %.0f KB in 4 s   3.0: %.1f calls, %d steps, %.1f KB"):format(
 				what, was.calls, was.steps, was.kb, is.calls, is.steps, is.kb))
-			ok(is.steps <= was.steps, ("%s: %d Lua steps a frame, today's portal takes %d"):format(what, is.steps, was.steps))
-			ok(is.calls <= calls, ("%s: %.1f calls to the game a frame, budget %d"):format(what, is.calls, calls))
-			ok(is.kb <= 1, ("%s: %.1f KB left behind in 4 s, today %.1f"):format(what, is.kb, was.kb))
+			local most = COST[fx][m[1]]
+			for i, x in ipairs({ { "calls to the game", is.calls, was.calls }, { "Lua steps", is.steps, was.steps } }) do
+				if most[i] == TODAY then
+					ok(x[2] <= x[3], ("%s: %.1f %s a frame, 2.9 takes %.1f"):format(what, x[2], x[1], x[3]))
+				else
+					ok(x[2] <= most[i], ("%s: %.1f %s a frame, budget %.1f (2.9 takes %.1f)"):format(what, x[2], x[1], most[i], x[3]))
+					ok(most[i] == 0 or x[2] > x[3], ("%s: %.1f %s a frame, 2.9 takes %.1f: no longer dearer, write TODAY"):format(what, x[2], x[1], x[3]))
+				end
+			end
+			ok(is.kb <= 1, ("%s: %.1f KB left behind in 4 s, 2.9 %.1f"):format(what, is.kb, was.kb))
 			clean(w)
 		end
 	end

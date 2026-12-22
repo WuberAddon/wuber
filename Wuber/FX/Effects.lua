@@ -1460,23 +1460,25 @@ end
 --     opts.dots   how many clicker dots (true: 2). They stand on p.dotRow, under the portal: anchor that frame elsewhere for
 --                 a portal whose dots belong in a row of words
 --   p:Set{ open=, dots=, of= }: how it is now. open 0 shut .. 1 open; dots of the of clickers have tapped. What is not given
---       stays. More, for the Riding screen: sweep (true while a driver is looked for: a light runs round the ring), hot
---       (0 .. 1, 1 the moment the summon can be accepted: Full plays the burst once), dim (0 .. 1, it steps back behind the
---       player's own character), colour (a colour role such as "founder" in place of the theme's accent; false: the accent)
---       and power, rune, spin (its light, the ring's strength and its speed, which else follow open and the dots; false:
---       they follow again)
+--       stays. More, for the Riding screen: sweep (true while a driver is looked for: a light runs round the ring), dim (0 .. 1,
+--       it steps back behind the player's own character), colour (a colour role such as "founder" in place of the theme's
+--       accent), and hot (0 .. 1, 1 the moment the summon can be accepted: Full plays the burst once), power, rune, spin (its
+--       light, the ring's strength and its speed), which follow open and the dots unless they are given.
+--       false puts colour, hot, power, rune or spin back to what it is by itself. A nil in the table says nothing at all (Lua
+--       leaves it out), so a portal that serves one ride after another is told colour = isFounder and "founder" or false.
 --   p:Stop(): it stands still, at its end. p:Play(): it moves again (it does from the start).
 -- It moves only on screen: hidden, in a fight, with Reduce motion or Effects off it is one still picture and no script runs for
 -- it. All portals share the driver frame above and leave nothing behind in memory while they turn. A turn is drawn when its rim
 -- has moved half a screen pixel, a light when its strength has changed by a step the eye can see: that keeps it as cheap on a
--- fast screen as on a slow one.
+-- fast screen as on a slow one. What cannot be seen (the specks of a shut portal) is not turned.
 -- Until the game was restarted the grey pictures are not there (T.HasArt): the old violet portal, in its own colours.
 do
 	local V3 = "Interface\\AddOns\\Wuber\\Media\\v3\\"
 	local OLD = "Interface\\AddOns\\Wuber\\Media\\"
 	local RING, DISC, SWIRL = 220, 146, 146 * 1.16 -- the drawing's sizes, in its own units
 	local TURN, abs = pi * 2, math.abs
-	local RUNES_TURN, SWEEP_TURN = 60, 3.2 -- seconds for one turn
+	local RUNES_TURN, SWEEP_SPEED = 60, TURN / 3.2 -- seconds for one turn of the ring; the light runs round it in 3.2
+	local FAR_SHARE = 26 / 44 -- how fast the deeper swirl turns, beside the swirl
 	local SOFT = 1 / 8 -- the lights breathe this often (no step of it can be seen)
 	local SPARKS = 18
 
@@ -1590,6 +1592,12 @@ do
 		t.wuberOn = on
 		t:SetShown(on)
 	end
+	-- a picture that turns: one that cannot be seen is not turned either, and comes back at the angle of now
+	local function showTurned(t, on, angle)
+		if on and not t.wuberOn then t:SetRotation(angle) end
+		show(t, on)
+		return on
+	end
 	local function width(t, w)
 		if t.wuberW and w - t.wuberW < 0.05 and t.wuberW - w < 0.05 then return end
 		t.wuberW = w
@@ -1653,30 +1661,38 @@ do
 
 	-- What only Full draws is made the first time it is wanted.
 	-- A spark flies off the disc in a straight line, as from a turning wheel, brightens at once and fades out on the way. The
-	-- game itself moves it (an animation of its own, with no scale in it), so it costs Wuber nothing until it has landed.
+	-- game itself moves it (an animation of its own, with no scale in it), so it costs Wuber nothing until it has landed. Every
+	-- flight has another way; a spark keeps its size and its pace, so that the game is told only what is new.
 	local function throw(p, i, wait)
 		local s, v, k = p.sparks[i], p.v, p.k
 		local strength = 0.35 + 0.65 * v.open * min(1.4, v.power)
-		local seconds = (1.5 + dice() * 1.9) / (0.8 + 0.7 * strength)
 		local from, a = 40 + dice() * 26, dice() * TURN
 		local x, y = cos(a) * from, sin(a) * from
 		a = a - math.acos(from / 118) * (0.75 + 0.25 * dice())
 		local dx, dy = (cos(a) * 118 - x) * k, (sin(a) * 118 - y) * k
 		s:SetPoint("CENTER", p, "CENTER", x * k, y * k)
-		width(s, (7 + dice() * 8) * k)
-		wait = wait and dice() * seconds or 0
-		s.up:SetStartDelay(wait)
-		s.out:SetStartDelay(wait)
-		s.up:SetDuration(seconds * 0.17)
-		s.out:SetDuration(seconds * 0.17)
+		width(s, s.size * k)
+		if not s.strength or abs(strength - s.strength) > 0.01 then
+			s.strength = strength
+			local seconds = s.slow / (0.8 + 0.7 * strength)
+			s.seconds = seconds
+			s.up:SetDuration(seconds * 0.17)
+			s.out:SetDuration(seconds * 0.17)
+			s.on:SetDuration(seconds * 0.83)
+			s.down:SetStartDelay(seconds * 0.2)
+			s.down:SetDuration(seconds * 0.63)
+			local seen = min(1, strength)
+			s.up:SetToAlpha(seen)
+			s.down:SetFromAlpha(seen)
+		end
+		wait = wait and dice() * s.seconds or 0
+		if wait ~= s.wait then
+			s.wait = wait
+			s.up:SetStartDelay(wait)
+			s.out:SetStartDelay(wait)
+		end
 		s.out:SetOffset(dx * 0.31, dy * 0.31)
-		s.on:SetDuration(seconds * 0.83)
 		s.on:SetOffset(dx * 0.69, dy * 0.69)
-		s.down:SetStartDelay(seconds * 0.2)
-		s.down:SetDuration(seconds * 0.63)
-		local seen = min(1, strength)
-		s.up:SetToAlpha(seen)
-		s.down:SetFromAlpha(seen)
 		s.fly:Play()
 	end
 	local function part(ag, kind, order, smooth)
@@ -1699,6 +1715,7 @@ do
 			local s = piece(p, "OVERLAY", 1)
 			setFile(s, V3 .. "spark")
 			s:SetAlpha(0) -- (between two flights)
+			s.size, s.slow = 7 + dice() * 8, 1.5 + dice() * 1.9
 			s.fly = s:CreateAnimationGroup()
 			s.out, s.up = part(s.fly, "Translation", 1), part(s.fly, "Alpha", 1)
 			s.on, s.down = part(s.fly, "Translation", 2, "OUT"), part(s.fly, "Alpha", 2)
@@ -1875,9 +1892,12 @@ do
 			width(p.streak, w * p.more)
 			fade(p.streak, a)
 		end
-		if p.far and p.level == "full" then
-			width(p.far, w * 1.35 * p.farMore)
-			fade(p.far, 0.26 * a * open)
+		if p.far then
+			p.farOn = showTurned(p.far, p.extrasOn == true and open > 0.004, p.farAt)
+			if p.farOn then
+				width(p.far, w * 1.35 * p.farMore)
+				fade(p.far, 0.26 * a * open)
+			end
 		end
 		if p.runes then
 			p.glowA = (0.20 + 0.15 * open) * power
@@ -1889,6 +1909,7 @@ do
 			end
 		end
 		if p.runeGlow then
+			p.dustOn = showTurned(p.dust, open > 0.004, p.swirlAt)
 			width(p.dust, w)
 			fade(p.dust, a * open)
 			width(p.core, (64 + 46 * power + 90 * (1 - open)) * k)
@@ -1913,18 +1934,17 @@ do
 		end
 	end
 	-- How fast it turns now, and how long it may wait before the next picture: until the swirl's rim (tick) or the ring's
-	-- (ringTick) has moved half a pixel; no time at all while anything glides, bursts or runs round the ring.
+	-- (ringTick) has moved half a pixel; no time at all while anything glides or bursts. The light that runs round the ring is
+	-- fast: it alone is turned in every frame, the rest keeps its own step.
 	local function pace(p)
 		local spin = p.v.spin
 		p.swirlSpeed, p.runeSpeed = (p.rate or 0) * spin, TURN / RUNES_TURN * spin
 		p.cometOn = p.comet and p.v.sweep > 0.004
-		p.lively = p.busy or p.extrasOn or p.cometOn
+		p.lively = p.busy or p.extrasOn
 		p.ringTick = p.runes and min(SOFT, p.runeStep / max(0.001, p.runeSpeed)) or SOFT
-		if p.busy or p.burst or p.cometOn then
-			p.tick = 0
-		else
-			p.tick = p.rate and min(SOFT, p.swirlStep / max(0.001, p.swirlSpeed)) or SOFT
-		end
+		local step = p.rate and min(SOFT, p.swirlStep / max(0.001, p.swirlSpeed)) or SOFT
+		p.tick = (p.busy or p.burst) and 0 or step
+		p.farTick = step / FAR_SHARE -- (slower, so it has moved its half pixel later)
 	end
 
 	-- The ring that runs outwards and the flash, once, as the summon can be accepted (Full).
@@ -1992,8 +2012,7 @@ do
 	-- What only Full shows: the deeper swirl and the sparks (the burst only while it runs).
 	local function extras(p, on)
 		if not p.far or p.extrasOn == on then return end
-		p.extrasOn = on
-		show(p.far, on)
+		p.extrasOn = on -- (the deeper swirl: lights)
 		for i = 1, SPARKS do
 			local s = p.sparks[i]
 			s.fly:Stop()
@@ -2001,7 +2020,8 @@ do
 			if on then throw(p, i, true) end
 		end
 		if not on then
-			p.burst = nil
+			p.burst, p.farOn = nil, false
+			show(p.far, false)
 			show(p.wave, false)
 			show(p.flash, false)
 		end
@@ -2078,7 +2098,7 @@ do
 	-- eight times a second: the lights breathe; every half second it looks round again
 	local function soften(p, gone)
 		p.sinceSoft = 0
-		p.swirlAt = p.swirlAt % TURN
+		p.swirlAt, p.cometAt = p.swirlAt % TURN, p.cometAt % TURN
 		p.age = p.age + gone
 		p.breath = 1 + 0.07 * sin(p.age * 1.15)
 		breathe(p, p.breath)
@@ -2088,7 +2108,7 @@ do
 			look(p)
 		end
 	end
-	-- what does not go on all the time: values that glide, the light that runs round the ring, and Full's own
+	-- what does not go on all the time: values that glide, and Full's own
 	local function extra(p, gone)
 		if p.busy then
 			p.busy = glide(p, gone)
@@ -2096,17 +2116,19 @@ do
 			drawDots(p)
 			pace(p)
 		end
-		if p.cometOn then
-			p.cometAt = (p.cometAt - gone * TURN / SWEEP_TURN) % TURN
-			p.comet:SetRotation(p.cometAt)
-		end
-		if p.extrasOn then
-			p.farAt = (p.farAt + gone * p.swirlSpeed * 26 / 44) % TURN -- the deeper one turns slower
-			p.far:SetRotation(p.farAt)
-			if p.burst then
-				drawBurst(p, gone)
-				if not p.burst then pace(p) end
+		if p.farOn then
+			local owed = p.farGone + gone
+			if owed < p.farTick then
+				p.farGone = owed
+			else
+				p.farGone = 0
+				p.farAt = (p.farAt + owed * p.swirlSpeed * FAR_SHARE) % TURN
+				p.far:SetRotation(p.farAt)
 			end
+		end
+		if p.burst then
+			drawBurst(p, gone)
+			if not p.burst then pace(p) end
 		end
 	end
 
@@ -2116,21 +2138,22 @@ do
 		local list = turning
 		for i = turningN, 1, -1 do
 			local p = list[i]
+			current = p
+			if p.cometOn then
+				local a = p.cometAt - dt * SWEEP_SPEED
+				p.cometAt = a
+				p.comet:SetRotation(a)
+			end
 			local gone = p.gone + dt
 			if gone < p.tick then
 				p.gone = gone
 			else
-				current = p
 				p.gone = 0
 				local a = p.swirlAt + gone * p.swirlSpeed
 				p.swirlAt = a
 				p.swirl:SetRotation(a)
-				if p.dust then
-					p.streak:SetRotation(a)
-					p.dust:SetRotation(a)
-				elseif p.streak then
-					p.streak:SetRotation(a)
-				end
+				if p.streak then p.streak:SetRotation(a) end
+				if p.dustOn then p.dust:SetRotation(a) end
 				if p.lively then extra(p, gone) end
 				gone = p.ringGone + gone
 				if gone < p.ringTick then
@@ -2190,7 +2213,7 @@ do
 		if o.open ~= nil then t.open = share(o.open) end
 		if o.sweep ~= nil then t.sweep = share(o.sweep) end
 		if o.dim ~= nil then t.dim = share(o.dim) end
-		if o.hot ~= nil then own.hot = share(o.hot) end
+		if o.hot ~= nil then own.hot = o.hot and share(o.hot) or nil end
 		for _, key in ipairs(OWN) do
 			if o[key] ~= nil then own[key] = o[key] and max(0, min(3, W.Num(o[key]) or 1)) or nil end
 		end
@@ -2240,7 +2263,7 @@ do
 			p.t = { open = 1, power = 1, rune = 1, sweep = 0, spin = 1, hot = 0, dim = 0, dots = 0, of = 0 }
 			p.own = {}
 			p.swirlAt, p.farAt, p.runeAt, p.cometAt = 0, 0, 0, 0
-			p.breath, p.ringGone, p.ringTick = 1, 0, 0
+			p.breath, p.ringGone, p.ringTick, p.farGone, p.farTick = 1, 0, 0, 0, 0
 			p.gone, p.tick, p.sinceLook, p.sinceSoft, p.age = 0, 0, 0, 0, 0
 			p.dotsMade = 0
 			if opts.dots then
