@@ -831,6 +831,7 @@ end
 -- the page's height for a report, its own for the feedback; the parts follow (T.Column)
 local HEAD = 44 -- (a sheet's head with a title of one line, as T.Sheet has it for one that is as tall as what is in it)
 local function layout(f)
+	f.laidW = f.card:GetWidth()
 	if f.FitColumn then return f.FitColumn() end
 	f:SetSheetHeight(math.max(300, f.win:GetHeight() - UI.HEAD_H - f.foot - f.drop))
 	f.card.topPad = HEAD + math.ceil(T.LineExtra(f.title))
@@ -966,6 +967,7 @@ local function newSheet(name, whole)
 	holder:SetScript("OnUpdate", function()
 		if not f.open then tab = nil return end
 		if f.foot ~= sheetFoot() or f.wide ~= win:GetWidth() then place(f) layout(f) end -- (or it opened wide or folded)
+		if f.laidW ~= f.card:GetWidth() then layout(f) end -- (it folded while the sheet slid in: the card got its width a step later)
 		followWindow(f) -- the map opened or shut while the sheet is up: the window moved a layer
 		if tab == nil then tab = KitMod.ui.tab or false end
 		if (KitMod.ui.tab or false) ~= tab then tab = nil f:Close(nil, true) end

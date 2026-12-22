@@ -644,7 +644,7 @@ end
 -- to earn, and the trophy shelf has them all; wide has room for every one.
 -- word: a longer word than this does not take a column from all the others. It hangs over its cell instead, at most as far as
 -- the gap beside it is wide.
-local CELL = { medal = 48, gap = 6, cols = 4, wideCols = 3, rows = 2, word = 96, side = 8 }
+local CELL = { medal = 48, gap = 6, cols = 4, wideCols = 3, rows = 2, word = 96, side = 9 }
 local MEDAL_FIELDS = { "title", "earned", "tile", "icon", "tip" }
 local function longest(cell) -- (kept: every redraw asks all of them, 17 calls to the game each)
 	local text = cell.name.wuberText
