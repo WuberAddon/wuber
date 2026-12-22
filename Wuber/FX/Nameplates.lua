@@ -1479,7 +1479,8 @@ P.BALLER_OLD_SECS = BALLER_OLD_SECS
 local GL = {
 	byUnit = {}, free = {}, count = 0, self = nil, selfTicker = nil, held = nil,
 	forecast = W.Mod("Drive.Glow").forecast, -- (read here only: is anybody lit)
-	played = {}, -- [key] = the rise (its row's glowRoseAt) whose burst was played: once each, however often the head comes back dirty = true, lit = false,
+	played = {}, -- [key] = the rise (its row's glowRoseAt) whose burst was played: once each, however often the head comes back
+	dirty = true, lit = false, -- GL.anyLit's answer, and whether it has to be worked out again
 	active = {}, driver = nil, acc = 0, FPS = 30,
 	STAR = 14, SMALL_STAR = 10, STAR_GAP = 2, BRIGHT = 0.25, PULSE = 0.15, PULSE_SECS = 1.6, ORBIT_K = 0.22,
 	ORBIT_SLOW = 9, ORBIT_FAST = 3.2, DEPTH = 0.1, STAR_STEP = 0.06, GAP = 2,

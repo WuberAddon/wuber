@@ -144,6 +144,57 @@ test("v3 engine: drawing a driver's rise plays it once and leaves the driver's r
 	T.clean(w)
 end)
 
+test("v3 engine: before the first driver is heard nobody has looked who is lit, and the answer is a plain no", function()
+	local w = T.newWorld()
+	local c = T.rider(w, TESTCHAR, { prepare = function(_, cl)
+		cl.rewrite = function(addon, file, text)
+			if addon == "Wuber" and file:gsub("/", "\\") == "FX\\Nameplates.lua" then
+				return text .. "\nW.testGlowAtLoad = { W.Plates.GLOW.dirty, W.Plates.GLOW.lit }\n"
+			end
+			return text
+		end
+	end })
+	local at = c.W.testGlowAtLoad
+	eq(type(at), "table", "control: read right after the file ran")
+	eq(at[1], true, "nobody looked yet")
+	eq(at[2], false, "nobody is lit")
+	eq(c.W.Plates.GLOW.anyLit(), false, "and nobody is found")
+	T.clean(w)
+end)
+
+-- (new in 3.0) Until 2.9 the forecast was lost when the tip fell into a fight, and the head stayed at the old tier until the beacon came
+test("v3 engine: a GLOW UP paid for in a fight is over the driver's head once the fight ends, with one burst", function()
+	local w = T.newWorld()
+	local c = T.rider(w, TESTCHAR)
+	T.settle(w)
+	w:addBot("Glowbot")
+	c:showPlate("Glowbot", { force = true })
+	local W, P, key = c.W, c.W.Plates, c.W.Key("Glowbot")
+	local GL = P.GLOW
+	local bursts, old = 0, GL.burst
+	GL.burst = function(...) bursts = bursts + 1 return old(...) end
+	hear(c, "Glowbot", "1")
+	w:advance(3)
+	local before = bursts
+	w:enterCombat(c)
+	W.Fire("RIDE_GLOW", { id = "g1", driver = "Glowbot", driverKey = key, glow = { tier = 3, up = true } })
+	w:advance(1)
+	eq(bursts, before, "in the fight nothing moves")
+	w:leaveCombat(c)
+	w:advance(3)
+	local h
+	for i = 1, 40 do h = h or P.GlowHolder("nameplate" .. i) end
+	ok(h, "control: the stars are over the head")
+	eq(h and h.tier, 3, "at the tier that was paid for")
+	eq(bursts, before + 1, "with the burst that a rise has")
+	hear(c, "Glowbot", tostring(W.GLOW.TIERS[3]))
+	w:advance(3)
+	eq((W.GlowOf(key)), 3, "control: the beacon says it now")
+	eq(bursts, before + 1, "and the burst is not played again for it")
+	GL.burst = old
+	T.clean(w)
+end)
+
 test("v3 engine: FX/Nameplates.lua saves nothing and holds no marks of its own", function()
 	local _, root = T.H.tocFiles("Wuber")
 	local f = assert(io.open(root .. "/FX/Nameplates.lua", "rb"))
