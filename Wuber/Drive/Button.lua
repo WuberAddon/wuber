@@ -420,10 +420,20 @@ local function placeDocked(b, slot)
 	-- button was placed (the Drive tab up, then the map): the button goes above it, and back when the map shuts
 	local kit = W.Mod("UI.Kit")
 	if kit and kit.OverMap then strata, level = kit.OverMap(strata, level) end
+	-- (2.9.5) over the open map the window shares this strata and may be raised to the very top (levels stop at 10000): with
+	-- no room left above it there, the button goes one strata up, or it lay behind the window (no words, no click)
+	if win and kit and kit.StrataRank and win.GetFrameStrata and strata ~= "TOOLTIP" then
+		local wr, sr = kit.StrataRank(win:GetFrameStrata()), kit.StrataRank(strata)
+		local wl = N(win:GetFrameLevel()) or 0
+		if wr > sr or (wr == sr and level < wl + 100) then
+			strata, level = "TOOLTIP", wr > kit.StrataRank("FULLSCREEN_DIALOG") and math.min(10000, wl + 100) or 1
+		end
+	end
 	local sx, sy = 0, 0
 	if kit and kit.ScreenOrigin then sx, sy = kit.ScreenOrigin() end
 	local sig = ("D%.1f:%.1f:%.1f:%.1f:%.4f:%s:%d:%.1f:%.1f"):format(l, bt, w, h, s, tostring(strata), level, sx, sy)
-	if state.sig ~= sig then
+	-- (the live layer too: the game moves levels by itself when it raises a window, so what was set last proves nothing)
+	if state.sig ~= sig or b:GetFrameStrata() ~= strata or N(b:GetFrameLevel()) ~= level then
 		b:SetFrameStrata(strata)
 		b:SetFrameLevel(level)
 		b:SetScale(s)

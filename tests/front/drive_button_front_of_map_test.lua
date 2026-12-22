@@ -37,6 +37,10 @@ end
 local function run(strata, level, tag)
 	test("front: the big button on the Drive tab is in front of a map already open (" .. tag .. ")", function()
 		local w, d, W, b = setup()
+		-- the phone was used before (its screens are made), then closed; now the map, then the phone
+		W.UI.Toggle(true) w:advance(1)
+		W.UI.SelectTab("Drive") w:advance(1.5)
+		W.UI.Toggle(false) w:advance(1.5)
 		openMap(d, strata, level)
 		w:advance(2)
 		W.UI.Toggle(true) w:advance(1)
@@ -82,6 +86,26 @@ run("DIALOG", 900, "DIALOG 900")
 run("FULLSCREEN", 100, "FULLSCREEN 100")
 run("FULLSCREEN_DIALOG", 500, "FULLSCREEN_DIALOG 500")
 run("FULLSCREEN_DIALOG", 9000, "FULLSCREEN_DIALOG 9000")
+-- (2.9.5, seen in the game) the game's levels stop at 10000: a map raised to the top there takes the window up with it, and a
+-- level of "window + 100" is no longer above the window
+run("FULLSCREEN_DIALOG", 9950, "FULLSCREEN_DIALOG 9950")
+run("FULLSCREEN_DIALOG", 10000, "FULLSCREEN_DIALOG 10000")
+
+test("front: the big button comes back on top when the game itself moved its layer", function()
+	local w, d, W, b = setup()
+	W.UI.Toggle(true) w:advance(1)
+	W.UI.SelectTab("Drive") w:advance(1.5)
+	openMap(d, "FULLSCREEN_DIALOG", 500)
+	w:advance(2)
+	check("map open", d, b)
+	b:SetFrameLevel(1)
+	w:advance(2)
+	check("its level was changed from outside", d, b)
+	b:SetFrameStrata("MEDIUM")
+	w:advance(2)
+	check("its strata was changed from outside", d, b)
+	T.clean(w)
+end)
 
 -- the rider's Request overlay (UI.Secure) lies over its pill; the map opening after it was placed must not cover it
 local function runRequest(strata, level, tag)
