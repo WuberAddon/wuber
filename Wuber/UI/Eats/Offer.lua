@@ -11,19 +11,21 @@
 --   (the number of Mages; a click opens the order screen), never over the minimap or another addon's button.
 --   Shared limits: one Eats card an hour (saved), "Not now" or the x on any quiets them all for the session, an order on
 --   the go ends them. Never in a fight, an instance, a ride, a booking, a flight, with the window open or another Wuber card
---   on screen (UI.OtherCardUp, UI.MayOpen "eatsOffer"). Nothing is sent: no whisper, chat line or sound.
+--   on screen (UI.OtherCardUp, UI.MayOpen "eatsOffer"). Nothing is sent: no whisper, chat line or sound. The card is a UI.Float: that finds
+--   its place and keeps it clear of buttons, the big round one and toasts; when it goes is decided here.
 --   (2.8.3) The first Mage heard by the quiet listen (Eats.Listening, Eats.Mage) gets the food or water card's look again
 --   (couriersChanged).
--- API: Mod.Card, Mod.Mark, Mod.Why, Mod.Kinds, Mod.Try, Mod.Hide, Mod.NotNow, Mod.Order, Mod.RefreshMark, Mod.MarkTip
+-- API: Mod.Data, Mod.Acts, Mod.Card, Mod.Mark, Mod.Why, Mod.Kinds, Mod.Try, Mod.Hide, Mod.NotNow, Mod.Order, Mod.RefreshMark, Mod.MarkTip
 -- Internals: WORDS, st, data, call, num, noteBags, recentConj,
---   buildCard, layout, place, show, watch, sitCheck, helloLook, buildMark, placeMark, markFits
+--   delivering, buildCard, paint, closed, show, watch, sitCheck, helloLook, buildMark, placeMark
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Mage, Eats.Order, UI.Eats.Card
--- Later: UI.Kit (UI.MayOpen, UI.OtherCardUp, UI.PlaceCardTop, UI.LiftCardOverToasts, UI.CardCoveredByBig), UI.Minimap
+-- Later: UI.Kit (UI.Float, UI.MayOpen, UI.OtherCardUp), UI.Minimap
 --   (WuberMinimapButton): looked up when used
 -- Events: listens UNIT_AURA, PLAYER_REGEN_ENABLED, BAG_UPDATE_DELAYED, Listen EATS, SETTINGS, MAYOPEN_CLOSED, PAGE; fires (none)
 -- Standalone: no
--- Test: tests/eats/eats_offer_test.lua
--- From: new in Wuber 2.7.7
+-- Test: tests/v3_eats/data_test.lua
+-- Also tested in: tests/eats/eats_offer_test.lua, tests/eats/pictures_280_test.lua
+-- From: new in Wuber 2.7.7; the card drawn anew in 3.0.0
 --
 -- Saved (this character, W.Char().eatsOffer): at (time() an Eats card last showed), hello (times "Wuber Eats is here"
 -- showed), helloAt (time() it last showed), bought (the player ordered: no hello card again).
@@ -34,8 +36,8 @@ local Eats = W.Mod("Eats.Core")
 local Mod = W.Module("UI.Eats.Offer", { "Eats.Core", "Eats.Switch", "Eats.Items", "Eats.Mage", "Eats.Order", "UI.Eats.Card" })
 if not Eats.ENABLED then return end
 local T = W.Theme
-local A = T.Animate
 local UI = W.UI
+local Look = W.Mod("UI.Eats.Card") -- (the courier's pictures and the name)
 
 local EAT_DELAY = 4      -- seconds after sitting down to eat or drink before the card comes
 local FIGHT_DELAY = 2    -- seconds after a fight ends before it looks
@@ -47,22 +49,16 @@ local HELLO_WINDOW = 1800 -- the looks stop this long after a Mage opened
 local LOGIN_SETTLE = 60  -- a Mage heard this soon after login was open already (not a new opening)
 local CONJ_RECENT = 15   -- conjured food or water that left the bags this recently was what they sat down with
 local CHECK = 1          -- seconds between the shown card's checks
-local PIC = 56            -- (2.8.0) the gnome picture on the "Wuber Eats is here" card
--- (2.8.0) one point, the old ones cleared first
-local function anchor(f, ...)
-	f:ClearAllPoints()
-	f:SetPoint(...)
-end
 
-local WORDS = W.LWords(function() return {
-	food = W.L["Hungry? A Mage can bring you food."], -- drawn by a T.Para line (wraps; the card grows)
-	water = W.L["Thirsty? A Mage can bring you water."], -- drawn by a T.Para line (wraps; the card grows)
-	both = W.L["A Mage can bring you food and water."], -- drawn by a T.Para line (wraps; the card grows)
-	helloLine = W.L["Order from Wuber, and a Mage brings it wherever you are."], -- drawn by a T.Para line (wraps; the card grows)
-	order = W.L["Order"], -- drawn on a T.Pill (T.GrowPill: grows; the pills stack when they do not fit side by side)
-	orderFood = W.L["Order food"], -- (2.8.0) the food card's button (T.GrowPill: grows; the pills stack)
-	orderWater = W.L["Order water"], -- (2.8.0) the water card's button (T.GrowPill: grows; the pills stack)
-	notNow = W.L["Not now"], -- drawn on a T.Pill (T.GrowPill: grows; the pills stack when they do not fit side by side)
+local WORDS = W.LWords(function() return { -- (all in a T.Column: they wrap, and the card grows)
+	food = W.L["Hungry? A Mage can bring you food."], -- (the card's title: a T.Para)
+	water = W.L["Thirsty? A Mage can bring you water."], -- (the card's title: a T.Para)
+	both = W.L["A Mage can bring you food and water."], -- (the card's title: a T.Para)
+	helloLine = W.L["Order from Wuber, and a Mage brings it wherever you are."], -- (wraps in its T.Column, as a T.Para does)
+	order = W.L["Order"],
+	orderFood = W.L["Order food"],
+	orderWater = W.L["Order water"],
+	notNow = W.L["Not now"],
 } end)
 
 local st = { card = nil, mark = nil, quiet = false, sitting = false, sitToken = nil, conj = nil, conjDropAt = {},
@@ -187,130 +183,89 @@ function Mod.Why(moment, force)
 	return nil
 end
 
+-- how many Mages have something to bring (Eats.OpenCouriers only looks, whatever tools/marks.lua makes of its name)
+local function delivering() return #Eats.OpenCouriers() end
+
+-- [data]
+-- What the card says: arg = { moment ("eat" | "fight" | "hello"), kinds = { food, water } } -> title, line, picture ("hungry" | "thirsty" |
+-- "here"), order and notNow (offers).
+function Mod.Data(arg, out)
+	out = out or {}
+	local food, water = arg.kinds ~= nil and arg.kinds.food == true, arg.kinds ~= nil and arg.kinds.water == true
+	local both = arg.moment == "hello" or food == water
+	out.title = both and WORDS.both or food and WORDS.food or WORDS.water
+	out.line = arg.moment == "hello" and WORDS.helloLine or W.Plural(delivering(), "%d Mage delivering", "%d Mages delivering") -- (a T.Para line: it wraps)
+	out.picture = both and "here" or food and "hungry" or "thirsty"
+	-- (the button says what it orders)
+	out.order = { label = both and WORDS.order or food and WORDS.orderFood or WORDS.orderWater, act = "order" }
+	out.notNow = { label = WORDS.notNow, act = "notNow" }
+	return out
+end
+-- [acts]
+local function act(tag, fn)
+	return function() return (Eats.Safe(tag, fn)) end
+end
+Mod.Acts = {
+	-- the Eats order screen: the sheet with the stack chosen, or for "Wuber Eats is here" the list of Mages
+	order = act("offer-order", function() Mod.Order() end),
+	notNow = act("offer-notnow", function() Mod.NotNow() end),
+}
+
+-- [draw]
+local WIDTH, PIC = 340, 56
+local function buildCard(onClose)
+	local c = UI.Float("WuberEatsOfferCard", { what = "eatsOffer", near = "top", width = WIDTH, onClose = onClose })
+	local col = c.column
+	-- the courier, and beside him the name and one line (the sentence itself is the card's title)
+	c.picBox = CreateFrame("Frame", nil, col.body)
+	c.picBox:SetSize(PIC, PIC)
+	c.pic = Look.Picture(c.picBox, PIC)
+	c.pic:SetPoint("CENTER", c.picBox, "CENTER", 0, 0)
+	c.words = T.Column(col.body, { gap = "gap.small" })
+	c.brandRow = Look.Brand(c.words.body, 18)
+	c.brand, c.mark = c.brandRow.text, c.brandRow.mark
+	c.words:Add(c.brandRow)
+	c.line = c.words:Add(T.Text(c.words.body, "sub", "quiet", "LEFT", "regular"))
+	col:Row({ c.picBox, c.words }, { fill = c.words, gap = "gap.big" })
+	c.order = T.Pill(col.body, WORDS.order, "primary", 100, 36)
+	c.notNow = T.Pill(col.body, WORDS.notNow, "dark", 100, 36)
+	c.answers = col:Grid({ c.order, c.notNow }, { cols = 2 })
+	return c
+end
+
+local function paint(c, d)
+	c.pic:SetKind(d.picture)
+	c.line:SetText(d.line)
+	c.order:Offer(d.order, Mod)
+	c.notNow:Offer(d.notNow, Mod)
+	c:SetTitle(d.title)
+end
+-- [end]
+
 ---------------------------------------------------------------------------
--- The card
+-- The card: when it comes and when it goes
 ---------------------------------------------------------------------------
-
-local function closeBtn(parent, onClick)
-	local b = CreateFrame("Button", nil, parent)
-	b:SetSize(22, 22)
-	b:RegisterForClicks("LeftButtonUp")
-	b.glyph = T.Icon(b, "close", 9, "muted", "ARTWORK")
-	b.glyph:SetPoint("CENTER", b, "CENTER")
-	T.Press(b)
-	b:SetScript("OnClick", function() Eats.Safe("offer-x", onClick) end)
-	return b
-end
-
-local function buildCard()
-	local f = CreateFrame("Frame", "WuberEatsOfferCard", UIParent)
-	f:SetSize(300, 130)
-	f:SetPoint("TOP", UIParent, "TOP", 0, -140)
-	f:SetFrameStrata("HIGH")
-	f:SetClampedToScreen(true)
-	f:EnableMouse(true)
-	f.card = T.Card(f, 300, 130, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent", solid = true })
-	f.card:SetAllPoints(f)
-	f.brandRow = Eats.Brand(f.card, 18)
-	-- (2.8.0) the gnome courier on the "Wuber Eats is here" card
-	f.pic = type(Eats.Picture) == "function" and Eats.Picture(f.card, PIC) or f.card:CreateTexture(nil, "ARTWORK")
-	f.pic:Hide()
-	f.brand, f.mark = f.brandRow.text, f.brandRow.mark
-	f.title = T.Para(f.card, "body", "white", 272, "bold") -- drawn by a T.Para line (wraps; the card grows)
-	f.line = T.Para(f.card, "sub", "muted", 272) -- drawn by a T.Para line (wraps; the card grows)
-	f.x = closeBtn(f.card, function() Mod.NotNow() end)
-	f.x:SetPoint("TOPRIGHT", f, "TOPRIGHT", -5, -5)
-	T.Tip(f.x, W.L["Close"])
-	f.order = T.Pill(f.card, WORDS.order, "primary", 96, 24)
-	f.order:SetScript("OnClick", function() Eats.Safe("offer-order", Mod.Order) end)
-	f.notNow = T.Pill(f.card, WORDS.notNow, "dark", 86, 24)
-	f.notNow:SetScript("OnClick", function() Eats.Safe("offer-notnow", Mod.NotNow) end)
-	f:Hide()
-	return f
-end
-
--- sizes the card from its words (they wrap, the pills grow; the pills stack when they do not fit side by side)
-local function layout(c)
-	local pad, gap = 14, 8
-	local w = 300
-	T.GrowPill(c.order)
-	T.GrowPill(c.notNow)
-	local pw1 = tonumber((c.order:GetWidth())) or 96
-	local pw2 = tonumber((c.notNow:GetWidth())) or 86
-	local stacked = false
-	if pad + pw1 + gap + pw2 + pad > w then
-		if pad + pw1 + gap + pw2 + pad <= 360 then w = pad + pw1 + gap + pw2 + pad else stacked = true end
-	end
-	w = math.max(w, pad + pw1 + pad, pad + pw2 + pad)
-	c:SetWidth(w)
-	c.card:SetWidth(w)
-	local function para(fs, width, text)
-		fs:SetWidth(width)
-		fs.paraW = width
-		return tonumber(fs:SetPara(text)) or 14
-	end
-	local y = 12
-	anchor(c.brandRow, "TOPLEFT", c, "TOPLEFT", pad, -y)
-	y = y + 18 + 8
-	-- (2.8.0) every Eats offer card: the painted picture at the left (here / hungry / thirsty), the words beside it
-	local x = pad
-	local picTop = y
-	do
-		local k = "here"
-		if c.moment ~= "hello" and type(c.kinds) == "table" and not (c.kinds.food and c.kinds.water) then
-			k = c.kinds.food and "hungry" or "thirsty"
-		end
-		if c.pic.SetKind then c.pic:SetKind(k) end
-		anchor(c.pic, "TOPLEFT", c, "TOPLEFT", pad, -y)
-		c.pic:Show()
-		x = pad + PIC + 10
-	end
-	local th = para(c.title, w - x - 34, c.words.title) -- (room for the x)
-	anchor(c.title, "TOPLEFT", c, "TOPLEFT", x, -y)
-	y = y + th + 4
-	local lh = para(c.line, w - x - pad, c.words.line)
-	anchor(c.line, "TOPLEFT", c, "TOPLEFT", x, -y)
-	y = y + lh + 10
-	y = math.max(y, picTop + PIC + 10)
-	anchor(c.order, "TOPLEFT", c, "TOPLEFT", pad, -y)
-	c.notNow:ClearAllPoints()
-	if stacked then
-		y = y + 24 + 6
-		c.notNow:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -y)
-	else
-		c.notNow:SetPoint("LEFT", c.order, "RIGHT", gap, 0)
-	end
-	y = y + 24 + 12
-	c:SetSize(w, y)
-	c.card:SetSize(w, y)
-	return w, y
-end
-
--- top middle, else the nearest place clear of the big round button and its console (as the Next stop card), above a toast
-local function place(c)
-	local w, h = layout(c)
-	if type(UI.PlaceCardTop) == "function" then
-		UI.PlaceCardTop(c, w, h)
-	else
-		anchor(c, "TOP", UIParent, "TOP", 0, -140)
-	end
-end
 
 function Mod.Card() return st.card end
 
+-- immediate: gone at once, else it fades
 function Mod.Hide(immediate)
 	local c = st.card
 	if not c then return end
 	c.token = nil
-	if c:IsShown() then
-		if immediate then c:Hide() else A.FadeOut(c, 0.2) end
-	end
+	if immediate then c:Hide() else c:Close() end
 end
 
 -- Not now (and the x): every Eats card is quiet for the rest of the session
+local function closed(byPlayer)
+	if byPlayer then st.quiet = true end
+end
 function Mod.NotNow()
 	st.quiet = true
-	Mod.Hide()
+	if st.card then
+		st.card.token = nil
+		st.card:Close(true)
+	end
 end
 
 -- Order: the Eats order screen (the sheet with the stack chosen; for the hello card the list of Mages)
@@ -325,24 +280,19 @@ function Mod.Order()
 	if type(Eats.OpenOrder) == "function" then Eats.OpenOrder(kinds) end
 end
 
-local function words(moment, kinds)
-	local n = #Eats.OpenCouriers()
-	local count = W.Plural(n, "%d Mage delivering", "%d Mages delivering") -- drawn by a T.Para line (wraps; the card grows)
-	-- (2.8.0) the button says what it orders: Order food / Order water, "Order" for both
-	if moment == "hello" or type(kinds) ~= "table" then return { title = WORDS.both, line = WORDS.helloLine, order = WORDS.order } end
-	local order = (kinds.food and not kinds.water) and WORDS.orderFood or ((kinds.water and not kinds.food) and WORDS.orderWater or WORDS.order)
-	local title = (kinds.food and kinds.water) and WORDS.both or (kinds.food and WORDS.food or WORDS.water)
-	return { title = title, line = count, order = order }
+-- what is on the card, again when the number of Mages changes
+local function repaint()
+	local c = st.card
+	c.data = Mod.Data({ moment = c.moment, kinds = c.kinds }, c.data)
+	paint(c, c.data)
 end
 
 local function show(moment, kinds)
-	local c = st.card or buildCard()
+	local c = st.card or buildCard(closed)
 	st.card = c
 	c.moment, c.kinds = moment, kinds
-	c.words = words(moment, kinds)
-	c.order:SetLabel(c.words.order or WORDS.order)
-	T.Tip(c.order, c.words.order or WORDS.order)
-	place(c)
+	repaint()
+	if not c:Open() then return false end
 	local d = data(true)
 	if d then
 		d.at = time()
@@ -352,11 +302,9 @@ local function show(moment, kinds)
 		end
 	end
 	if moment == "hello" then st.newOpen = false end
-	A.FadeIn(c, 0.2)
 	local token = {}
 	c.token = token
-	-- once a second: a fight, the window, another card, an order or no Mage open takes it away; the big button dragged onto
-	-- it moves it; a toast over it puts it on top
+	-- once a second: a fight, the window, another card, an order or no Mage open takes it away
 	local function watch()
 		if c.token ~= token or not c:IsShown() then return end
 		if (UI.IsShown and UI.IsShown()) or otherCardUp() or W.InCombat() or inRaidOrInstance() or orderLive()
@@ -364,11 +312,10 @@ local function show(moment, kinds)
 			Mod.Hide(true)
 			return
 		end
-		if type(UI.CardCoveredByBig) == "function" and UI.CardCoveredByBig(c) then place(c) end
-		if type(UI.LiftCardOverToasts) == "function" then UI.LiftCardOverToasts(c) end
 		W.After(CHECK, watch)
 	end
 	W.After(CHECK, watch)
+	return true
 end
 
 -- Mod.Try(moment, force) -> true when the card for that moment showed
@@ -379,8 +326,7 @@ function Mod.Try(moment, force)
 		kinds = Mod.Kinds((force or moment ~= "fight") and "eat" or "fight")
 		if not kinds then return false end
 	end
-	show(moment, kinds)
-	return true
+	return show(moment, kinds)
 end
 
 -- sat down: a few seconds later, if still sitting, the card; stood up: the card of that moment goes (not a Not now)
@@ -511,7 +457,8 @@ local function placeMark(f)
 	for _, out in ipairs({ 0, 6, 12 }) do
 		for _, deg in ipairs({ 0, 15, -15, 30, -30, 45, -45, 60, -60 }) do
 			local a = base + math.rad(deg)
-			anchor(f, "CENTER", mm, "CENTER", math.cos(a) * (r + out), math.sin(a) * (r + out))
+			f:ClearAllPoints()
+			f:SetPoint("CENTER", mm, "CENTER", math.cos(a) * (r + out), math.sin(a) * (r + out))
 			local b = box(f)
 			local clear = b ~= nil and b[1] >= 0 and b[3] >= 0 and (sw <= 0 or b[2] <= sw) and (sh <= 0 or b[4] <= sh)
 			if clear then
@@ -571,6 +518,7 @@ local function couriersChanged()
 		local d = data(true)
 		if d then d.bought = true end
 	end
+	if n > 0 and n ~= was and st.card and st.card.token and st.card:IsShown() then repaint() end
 	Mod.RefreshMark(n)
 end
 

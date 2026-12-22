@@ -1,12 +1,13 @@
 -- Module: UI.Stow.Stage
--- Purpose: Stowaways (2.7.0): the game page. It draws what Stow.Games says (Give it a lift, Repeat the address), the
---   creature with its eyes on the cursor, and the payoff. Its one OnUpdate exists only while a game or the payoff is on
---   screen and nobody is fighting; Reduce motion changes nothing here (the maintainer, 14 Dec 2026).
--- API: Stow.OpenStage, Stow.ShowDemo, Stow.HideDemo, Stow.Duration
--- Internals: WORDS, TITLE, RUNES, SIZE, BASE, RING, DOTS, page, tex, cell, buildPage, say, face, look, drawLift, drawAddress,
---   draw, handle, run, halt, pause, resume, tick, payoff, payTick, finish, result, setup, leave
+-- Purpose: Stowaways: the game page. It draws what Stow.Games says (Give it a lift, Repeat the address), the creature with its eyes
+--   on the cursor, and the payoff. Its one OnUpdate exists only while a game or the payoff is on screen and nobody is fighting;
+--   Reduce motion changes nothing here (the maintainer, 14 Dec 2026).
+--   (3.0.0) A new coat only: where everything stands, how it moves and when are as they were. Mod.Data is the finished card.
+-- API: Mod.Data, Mod.Acts, Stow.OpenStage, Stow.ShowDemo, Stow.HideDemo, Stow.Duration
+-- Internals: WORDS, TITLE, RUNES, SIZE, BASE, RING, DOTS, page, extraOf, at, geometry, drawLift, drawAddress, ground, buildParts, buildCard,
+--   paintCard, dress, say, face, look, draw, handle, tick, halt, run, pause, resume, finish, payTick, payoff, leave, buildPage, setup
 -- Uses: Stow.Core, Stow.Data, Stow.Timetable, Stow.List, Stow.Games, UI.Stow.Card
--- Later: UI.Window (UI.AddPage, UI.Show), UI.Stow.List (Stow.OpenList), FX.Effects (W.FX.Play)
+-- Later: UI.Window (UI.AddPage, UI.Show), UI.Stow.List (Stow.OpenList), FX.Effects (W.FX.Play, W.FX.Portal)
 -- Events: listens On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, Listen STOW; fires (none)
 -- Standalone: no
 -- Test: tests/ui/stow/stage_test.lua
@@ -14,9 +15,11 @@
 --
 local _, W = ...
 local Stow = W.Mod("Stow.Core")
-W.Module("UI.Stow.Stage", { "Stow.Core", "Stow.Data", "Stow.Timetable", "Stow.List", "Stow.Games", "UI.Stow.Card" })
+local Mod = W.Module("UI.Stow.Stage", { "Stow.Core", "Stow.Data", "Stow.Timetable", "Stow.List", "Stow.Games", "UI.Stow.Card" })
 if not Stow.ENABLED then return end
 local T = W.Theme
+local UI = W.UI
+local Art = W.Mod("UI.Stow.Card")
 
 local WORDS = W.LWords(function() return {
 	hit = W.L["Hit!"],
@@ -46,46 +49,48 @@ local RING, DOTS = 62, 24       -- lift: the ring round the creature
 
 local page                      -- the page, made at the first game
 
-local function tex(f, file, sub)
-	local t = f:CreateTexture(nil, "ARTWORK", nil, sub)
-	if file then t:SetTexture(T.MEDIA .. file) end
-	return t
-end
-
+-- [data]
 -- m:ss for a game's time
 function Stow.Duration(seconds)
 	local s = math.floor((W.Num(seconds) or 0) + 0.5)
 	return string.format("%d:%02d", math.floor(s / 60), s % 60)
 end
 
-local function say(s, text, stay)
-	s.statusT = stay
-	s.status:SetPara(text or "")
-	s.statusText = text or ""
-end
-
-local function face(s, name, stay)
-	s.faceName, s.faceT = name, stay
-	s.creature:Face(name)
-end
-
--- the pupils after the cursor, while it is over Wuber
-local function look(s)
-	local c, win = s.creature, W.UI.state and W.UI.state.win
-	local ox, oy = 0, 0
-	if c:IsShown() and win and win:IsMouseOver() and type(GetCursorPosition) == "function" then
-		local ok, mx, my = pcall(GetCursorPosition)
-		local scale = W.Num(c:GetEffectiveScale())
-		local cx, cy = c:GetCenter()
-		if ok and W.Num(mx) and W.Num(my) and scale and scale > 0 and W.Num(cx) and W.Num(cy) then
-			local ex, ey, r = c:Eyes()
-			local dx, dy = mx / scale - cx - ex, my / scale - cy - ey
-			local len = math.sqrt(dx * dx + dy * dy)
-			local k = len > r and r / len or 1
-			ox, oy = dx * k, dy * k
-		end
+-- the double booking: a second one at the same spot, once the first is picked up
+local function extraOf(spot, day)
+	local spots, today, now = Stow.Today()
+	if not spots or today ~= day then return nil end
+	local extra
+	for _, slot in ipairs(Stow.Visible(spots, now)) do
+		if slot.surprise and slot.after == spot.id and not Stow.Got(day, slot.id) then extra = slot end
 	end
-	if ox ~= c.ox or oy ~= c.oy then c:Look(ox, oy) end
+	return extra
+end
+
+-- Mod.Data(done) -> the finished card. done: { spot, day, demo, clean, best, entry (as saved now) }
+--   { creature, head, joined, count, clean, best, said, another, extra (that spot), pick, list (offers) }
+function Mod.Data(done)
+	local c, n, of = Stow.BY_ID[done.spot.creature], Stow.Count()
+	local extra = not done.demo and extraOf(done.spot, done.day) or nil
+	return { creature = c, head = WORDS.picked, joined = W.Lf("%s joined your Passenger list", c.name), count = W.Lf("%d of %d picked up", n, of),
+		clean = done.clean and WORDS.clean or nil, best = done.best and W.Lf("Best time: %s", Stow.Duration(done.best)) or nil,
+		-- (entry.n counts this one: first, second, first)
+		said = Stow.PickedLine(c.id, done.entry and tonumber(done.entry.n)), another = extra and WORDS.another or nil, extra = extra,
+		pick = extra and Stow.Here(extra).here and { label = WORDS.pick, act = "surprise", style = "primary", tipTitle = WORDS.pick } or nil,
+		list = { label = WORDS.list, act = "list", arg = c.id, style = "dark", tipTitle = WORDS.list } }
+end
+
+-- [acts]
+Mod.Acts = {
+	surprise = function() return (Stow.Safe("surprise", function() if page.extra then Stow.OpenStage(page.extra, page.day) end end)) end,
+	list = function(id) return (Stow.Safe("list", function() if type(Stow.OpenList) == "function" then Stow.OpenList(id) end end)) end,
+}
+
+-- [draw]
+local function tex(f, file, sub)
+	local t = f:CreateTexture(nil, "ARTWORK", nil, sub)
+	if file then t:SetTexture(T.MEDIA .. file) end
+	return t
 end
 
 local function at(f, area, x, y)
@@ -118,7 +123,7 @@ local function drawLift(s)
 		local on = i <= lit
 		if on ~= s.ringOn[i] then
 			s.ringOn[i] = on
-			s.ring[i].dot:SetVertexColor(T.RGB(on and "gold" or "line"))
+			s.ring[i].dot:SetVertexColor(T.RGB(on and "gold" or "white", on and 1 or 0.22))
 		end
 	end
 end
@@ -143,14 +148,184 @@ local function drawAddress(s)
 			b.art:SetAlpha(state == "lit" and 1 or 0.6)
 		end
 	end
+end
+
+-- The place's own light on the glass: a wide soft glow in the zone's colour, inside the play area. card: how much of it is left once
+-- the finished card shows (its words must read on the light of every place)
+local GROUND = { size = 620, night = 0.55, day = 0.35, card = 0.4 }
+local function ground(area)
+	local f = CreateFrame("Frame", nil, area)
+	f:SetAllPoints(area)
+	f:SetFrameLevel(area:GetFrameLevel())
+	T.Try(f, "SetClipsChildren", true)
+	f.hold = CreateFrame("Frame", nil, f)
+	f.hold:SetAllPoints(f)
+	f.hold:SetFrameLevel(area:GetFrameLevel())
+	f.light = tex(f.hold, "v3\\glow", -8)
+	f.light:SetPoint("CENTER", f, "CENTER", 0, -20)
+	f.light:SetSize(GROUND.size, GROUND.size)
+	-- (in a theme's own strength; a theme put on while the game is open too)
+	function f.Paint(self)
+		local c = self.colour
+		if c then self.light:SetVertexColor(c[1], c[2], c[3], T.IsLight() and GROUND.day or GROUND.night) end
+	end
+	T.OnTheme(f, f.Paint)
+	return f
+end
+
+local PORTAL = 170
+local function buildParts(s, area)
+	s.ground = ground(area)
+	s.portal = W.FX.Portal(area, PORTAL, { ring = true, turn = 6 }) or CreateFrame("Frame", nil, area)
+	s.portal:SetPoint("CENTER", area, "CENTER", 0, 0)
+	s.portal:Hide()
+	s.glow = tex(area, "glow", 2)
+	s.glow:SetSize(160, 46)
+	s.pad = CreateFrame("Frame", nil, area)
+	s.pad:SetSize(112, 18)
+	T.PillFill(s.pad, "accent", 18, "ARTWORK", 0)
+	s.ring = {}
+	for i = 1, DOTS do
+		local d = CreateFrame("Frame", nil, area)
+		d:SetSize(8, 8)
+		d.dot = T.Circle(d, 8, "line", "ARTWORK")
+		d.dot:SetAllPoints(d)
+		s.ring[i] = d
+	end
+	s.creature = Art.Creature(area, SIZE.lift)
+	Art.Over(s.creature, s.portal) -- (it hops into the portal, never behind its swirl)
+	-- what the game says, over all that moves: the pad reaches up to the second line
+	local words = CreateFrame("Frame", nil, area)
+	words:SetAllPoints(area)
+	Art.Over(words, s.creature)
+	s.status = T.Para(words, "body", "white", 324, "bold")
+	s.status:SetPoint("TOP", area, "TOP", 0, -10)
+	s.status:SetJustifyH("CENTER")
+	s.runes = {}
+	for i, def in ipairs(RUNES) do
+		local b = CreateFrame("Button", nil, area)
+		b.wuberNoTip = true
+		b:SetSize(76, 76)
+		b:RegisterForClicks("LeftButtonUp")
+		b.bed = T.Circle(b, 76, "white", "BACKGROUND")
+		b.bed:SetPoint("CENTER", b, "CENTER", 0, 0)
+		b.glow = tex(b, "glow", -1)
+		b.glow:SetPoint("CENTER", b, "CENTER", 0, 0)
+		b.glow:SetSize(120, 120)
+		b.glow:Hide()
+		b.art = tex(b, def.art, 1)
+		b.art:SetPoint("CENTER", b, "CENTER", 0, 0)
+		b.art:SetSize(58, 58)
+		s.runes[i] = b
+	end
+	s.dots = {}
+	for i = 1, 12 do
+		local d = CreateFrame("Frame", nil, area)
+		d:SetSize(10, 10)
+		local dot = T.Circle(d, 10, i % 2 == 0 and "gold" or "glow", "OVERLAY")
+		dot:SetAllPoints(d)
+		d:Hide()
+		s.dots[i] = d
+	end
+end
+
+-- the colours of this theme and of the place (r, g, b)
+local function dress(s, r, g, b)
+	s.ground.colour = { r, g, b }
+	s.ground:Paint()
+	s.glow:SetVertexColor(T.RGB("accent"))
+	for _, rune in ipairs(s.runes) do
+		rune.glow:SetVertexColor(T.RGB("gold"))
+		rune.bed:SetVertexColor(T.RGB("white", 0.10))
+	end
+end
+
+-- The finished card: the creature in the portal, what it adds up to, and the way to the album
+local CARD = { ring = 152, sticker = 96 } -- (the portal of the day's page: at that size its picture ends at the ring, clear of the words)
+local function buildCard(s)
+	local card = CreateFrame("Frame", nil, s.area)
+	card:SetAllPoints(s.area)
+	card:Hide()
+	local c = T.Column(card, { pad = "pad.page", gap = "gap.small", scroll = true, foot = true })
+	card.column = c
+	local edge = c.scroll and c.scroll.edgeFade -- (glass has no one colour an edge could fade into)
+	if edge then edge.top:SetTexture(nil) edge.bottom:SetTexture(nil) end
+	card.bed = CreateFrame("Frame", nil, c.body)
+	card.bed:SetHeight(CARD.ring)
+	c:Add(card.bed)
+	card.portal = W.FX.Portal(card.bed, CARD.ring, { ring = true })
+	if card.portal then card.portal:SetPoint("CENTER", card.bed, "CENTER") end
+	card.sticker = Art.Creature(card.bed, CARD.sticker)
+	card.sticker:SetPoint("CENTER", card.bed, "CENTER", 0, 2)
+	Art.Over(card.sticker, card.bed)
+	local function line(px, colour, weight, gap)
+		local fs = T.Text(c.body, px, colour, "CENTER", weight)
+		Art.Over(c:Add(c:Row({ fs }, { fill = fs }), { gap = gap }), card.bed)
+		return fs
+	end
+	card.head = line("display", "white", "bold", "gap.usual")
+	card.joined = line("body", "white", "medium", 6)
+	card.said = line("sub", "white", "medium", "gap.usual") -- (not in the accent: that does not read on every light)
+	card.clean = line("body", "fare", "bold", "gap.usual")
+	card.best = line("sub", "quiet", "medium", 6)
+	card.another = line("body", "fare", "bold", "gap.usual")
+	card.pick = c:Foot(T.Pill(c.foot, "", "primary", 220, T.Look("main.h")))
+	card.list = c:Foot(T.Pill(c.foot, "", "dark", 220, 36))
+	s.card = card
+end
+local function paintCard(card, d)
+	card.sticker:Set(d.creature, "delighted")
+	for _, part in ipairs({ "head", "joined", "clean", "said", "another" }) do card[part]:SetText(d[part] or "") end
+	card.best:SetText(d.best and d.best .. " \194\183 " .. d.count or d.count)
+	card.pick:SetShown(d.pick ~= nil)
+	card.pick:Offer(d.pick, Mod)
+	card.list:Offer(d.list, Mod)
+	card.column:Layout()
+end
+
+-- [end]
+---------------------------------------------------------------------------
+-- The game: a step at a time
+---------------------------------------------------------------------------
+
+local function say(s, text, stay)
+	s.statusT = stay
+	s.status:SetPara(text or "")
+	s.statusText = text or ""
+end
+
+local function face(s, name, stay)
+	s.faceName, s.faceT = name, stay
+	s.creature:Face(name)
+end
+
+-- the pupils after the cursor, while it is over Wuber
+local function look(s)
+	local c, win = s.creature, UI.state and UI.state.win
+	local ox, oy = 0, 0
+	if c:IsShown() and win and win:IsMouseOver() and type(GetCursorPosition) == "function" then
+		local ok, mx, my = pcall(GetCursorPosition)
+		local scale = W.Num(c:GetEffectiveScale())
+		local cx, cy = c:GetCenter()
+		if ok and W.Num(mx) and W.Num(my) and scale and scale > 0 and W.Num(cx) and W.Num(cy) then
+			local ex, ey, r = c:Eyes()
+			local dx, dy = mx / scale - cx - ex, my / scale - cy - ey
+			local len = math.sqrt(dx * dx + dy * dy)
+			local k = len > r and r / len or 1
+			ox, oy = dx * k, dy * k
+		end
+	end
+	if ox ~= c.ox or oy ~= c.oy then c:Look(ox, oy) end
+end
+
+local function draw(s)
+	local g = s.game
+	if g.kind == "lift" then return drawLift(s) end
+	drawAddress(s)
 	if g.lit ~= s.lit then
 		s.lit = g.lit
 		if g.lit and (g.phase == "say" or g.phase == "wait") then W.Sound(RUNES[g.lit].note) end
 	end
-end
-
-local function draw(s)
-	if s.game.kind == "lift" then drawLift(s) else drawAddress(s) end
 end
 
 local halt, finish, payoff
@@ -245,68 +420,21 @@ end
 -- The payoff: the portal, the hop, the sticker (about two seconds, no input)
 ---------------------------------------------------------------------------
 
-local function result(s, entry)
-	local card, c = s.card, Stow.BY_ID[s.spot.creature]
-	local w = tonumber((s.area:GetWidth())) or 360
-	local inner = w - 36
-	local y = 14
-	card.sticker:Set(c, "delighted")
-	card.sticker:ClearAllPoints()
-	card.sticker:SetPoint("CENTER", card, "TOP", 0, -(y + 48))
-	y = y + 104
-	local function line(fs, text)
-		if not text then
-			fs:Hide()
-			return
-		end
-		fs:ClearAllPoints()
-		fs:SetPoint("TOP", card, "TOP", 0, -y)
-		y = y + fs:SetPara(text) + 4
-		fs:Show()
-	end
-	local n, of = Stow.Count()
-	line(card.head, WORDS.picked)
-	line(card.joined, W.Lf("%s joined your Passenger list", c.name))
-	line(card.count, W.Lf("%d of %d picked up", n, of))
-	line(card.clean, s.clean and WORDS.clean or nil)
-	line(card.best, s.best and W.Lf("Best time: %s", Stow.Duration(s.best)) or nil)
-	line(card.said, Stow.PickedLine(c.id, entry and tonumber(entry.n))) -- (entry.n counts this one: first, second, first)
-	-- the double booking: a second one at the same spot, once the first is picked up
-	local extra
-	if not s.demo then
-		local spots, day, now = Stow.Today()
-		if spots and day == s.day then
-			for _, slot in ipairs(Stow.Visible(spots, now)) do
-				if slot.surprise and slot.after == s.spot.id and not Stow.Got(day, slot.id) then extra = slot end
-			end
-		end
-	end
-	s.extra = extra
-	line(card.another, extra and WORDS.another or nil)
-	local function button(b, shown)
-		b:SetShown(shown)
-		if not shown then return end
-		b:ClearAllPoints()
-		b:SetPoint("TOP", card, "TOP", 0, -(y + 4))
-		y = y + (tonumber((b:GetHeight())) or 36) + 8
-	end
-	button(card.pick, extra ~= nil and Stow.Here(extra).here)
-	button(card.list, true)
-	card.list:SetWidth(math.min(inner, 220))
-end
-
 function finish(s)
+	s.hint:Hide()
 	s.pay = nil
 	halt(s)
 	s.portal:Hide()
 	for i = 1, #s.dots do s.dots[i]:Hide() end
 	s.creature:Hide()
 	s.creature:SetAlpha(1)
+	s.ground:SetAlpha(GROUND.card)
 	s.card:SetAlpha(1)
 	s.card:Show()
-	s.card.sticker:Size(96)
+	s.card.sticker:Size(CARD.sticker)
 end
 
+local PAY = { card = 1.6 } -- seconds: the portal shuts from 1.2 until then
 local function payTick(s, dt)
 	local p = s.pay
 	if not p then return halt(s) end
@@ -317,9 +445,8 @@ local function payTick(s, dt)
 	local mx, my = w / 2, h / 2
 	-- the portal opens, then shuts
 	local open = math.min(1, t / 0.35)
-	local shut = math.max(0, math.min(1, (t - 1.2) / 0.4))
-	local size = math.max(1, 170 * open * (1 - shut))
-	s.portal:SetSize(size, size)
+	local shut = math.max(0, math.min(1, (t - 1.2) / (PAY.card - 1.2)))
+	s.portal:SetScale(math.max(1, PORTAL * open * (1 - shut)) / PORTAL)
 	s.portal:SetShown(shut < 1)
 	-- the creature hops in
 	local u = math.max(0, math.min(1, (t - 0.3) / 0.7))
@@ -342,16 +469,17 @@ local function payTick(s, dt)
 			dot:SetAlpha(1 - b)
 		end
 	end
-	-- the sticker slaps in
-	if t >= 1.2 then
+	-- the sticker slaps in, once the portal has shut: nothing moves behind words that are being read
+	if t >= PAY.card then
 		if not p.stamped then
 			p.stamped = true
 			s.card:Show()
 			W.Sound("coin")
 		end
-		local k = math.min(1, (t - 1.2) / 0.25)
+		local k = math.min(1, (t - PAY.card) / 0.25)
+		s.ground:SetAlpha(1 - (1 - GROUND.card) * k)
 		s.card:SetAlpha(k)
-		s.card.sticker:Size(96 + 54 * (1 - k))
+		s.card.sticker:Size(CARD.sticker + 54 * (1 - k))
 	end
 end
 
@@ -372,7 +500,9 @@ function payoff(s, quiet) -- (quiet: the "done" demo, a still picture)
 	s.creature:Face("delighted")
 	s.creature:Look(0, 0)
 	s.faceT = nil
-	result(s, entry)
+	local d = Mod.Data({ spot = s.spot, day = s.day, demo = s.demo, clean = s.clean, best = s.best, entry = entry })
+	s.extra = d.extra
+	paintCard(s.card, d)
 	s.card:Hide()
 	s.pay = { t = 0, x = s.creatureX or 180, y = s.creatureY or 200, size = SIZE[g.kind] }
 	W.Sound("fare8")
@@ -394,39 +524,8 @@ local function leave(s)
 	halt(s)
 end
 
-local function buildCard(s)
-	local card = CreateFrame("Frame", nil, s.area)
-	card:SetAllPoints(s.area)
-	card:Hide()
-	card.sticker = Stow.Creature(card, 96)
-	local function line(px, colour, weight)
-		local fs = T.Para(card, px, colour, 324, weight)
-		fs:SetJustifyH("CENTER")
-		return fs
-	end
-	card.head = line("heading", "white", "bold")
-	card.joined = line("body", "white", "medium")
-	card.count = line("sub", "muted")
-	card.clean = line("sub", "gold", "bold")
-	card.best = line("sub", "muted")
-	card.said = line("sub", "glow")
-	card.another = line("body", "gold", "bold")
-	card.pick = T.Pill(card, WORDS.pick, "primary", 220, 36)
-	card.pick:SetScript("OnClick", function()
-		Stow.Safe("surprise", function() if s.extra then Stow.OpenStage(s.extra, s.day) end end)
-	end)
-	T.Tip(card.pick, WORDS.pick)
-	card.list = T.Pill(card, WORDS.list, "dark", 220, 36)
-	card.list:SetScript("OnClick", function()
-		Stow.Safe("list", function() if type(Stow.OpenList) == "function" then Stow.OpenList() end end)
-	end)
-	T.Tip(card.list, WORDS.list)
-	s.card = card
-end
-
 local function buildPage()
 	if page then return page end
-	local UI = W.UI
 	local body = UI.GetTab and UI.GetTab("Ride")
 	if not (body and UI.AddPage) then return nil end
 	local s = { hits = 0, eyeT = 0, ringOn = {}, misses = {} }
@@ -436,69 +535,24 @@ local function buildPage()
 		if s.demo then Stow.HideDemo() else Stow.OpenShelf() end
 	end)
 	s.frame, f.wuberStage = f, s -- (wuberStage: the tests read the game through it)
-	s.hint = T.Para(f, "sub", "muted", 324)
+	s.hint = T.Para(f, "sub", "quiet", 324)
 	s.hint:SetPoint("TOPLEFT", f, "TOPLEFT", 18, -58)
 	local area = CreateFrame("Button", nil, f)
 	area.wuberNoTip = true -- (the play surface: a tooltip would cover the game)
 	area:RegisterForClicks("LeftButtonUp")
 	s.area = area
-	s.bg = tex(area, nil, -8)
-	s.bg:SetAllPoints(area)
-	s.status = T.Para(area, "body", "white", 324, "bold")
-	s.status:SetPoint("TOP", area, "TOP", 0, -10)
-	s.status:SetJustifyH("CENTER")
-	s.portal = tex(area, "portal", 1)
-	s.portal:SetPoint("CENTER", area, "CENTER", 0, 0)
-	s.portal:Hide()
-	s.glow = tex(area, "glow", 2)
-	s.glow:SetSize(160, 46)
-	s.glow:SetVertexColor(T.RGB("accent"))
-	s.pad = CreateFrame("Frame", nil, area)
-	s.pad:SetSize(112, 18)
-	T.PillFill(s.pad, "accent", 18, "ARTWORK", 0)
-	s.ring = {}
-	for i = 1, DOTS do
-		local d = CreateFrame("Frame", nil, area)
-		d:SetSize(8, 8)
-		d.dot = T.Circle(d, 8, "line", "ARTWORK")
-		d.dot:SetAllPoints(d)
-		s.ring[i] = d
-	end
-	s.creature = Stow.Creature(area, SIZE.lift)
-	s.runes = {}
-	for i, def in ipairs(RUNES) do
-		local b = CreateFrame("Button", nil, area)
-		b.wuberNoTip = true
-		b:SetSize(76, 76)
-		b:RegisterForClicks("LeftButtonUp")
-		b.glow = tex(b, "glow", -1)
-		b.glow:SetPoint("CENTER", b, "CENTER", 0, 0)
-		b.glow:SetSize(120, 120)
-		b.glow:SetVertexColor(T.RGB("gold"))
-		b.glow:Hide()
-		b.art = tex(b, def.art, 1)
-		b.art:SetPoint("CENTER", b, "CENTER", 0, 0)
-		b.art:SetSize(58, 58)
+	buildParts(s, area)
+	for i, b in ipairs(s.runes) do
 		b:SetScript("OnClick", function()
 			Stow.Safe("rune", function()
 				if resume(s) then return end
 				local g = s.game
 				if not g or g.paused or g.done or g.phase ~= "listen" then return end
-				W.Sound(def.note)
+				W.Sound(RUNES[i].note)
 				handle(s, g:click(i))
 				if not g.done then draw(s) end
 			end)
 		end)
-		s.runes[i] = b
-	end
-	s.dots = {}
-	for i = 1, 12 do
-		local d = CreateFrame("Frame", nil, area)
-		d:SetSize(10, 10)
-		local dot = T.Circle(d, 10, i % 2 == 0 and "gold" or "glow", "OVERLAY")
-		dot:SetAllPoints(d)
-		d:Hide()
-		s.dots[i] = d
 	end
 	buildCard(s)
 	area:SetScript("OnMouseDown", function()
@@ -529,6 +583,7 @@ local function setup(s, spot, day, demo)
 	s.blinkIn = 2 + s.rng() * 3
 	s.game = Stow.NewGame(c.game, spot.rarity, now + c.col * 104729, { easy = Stow.Easy() })
 	s.frame.title:SetText(TITLE[c.game])
+	s.hint:Show()
 	local h = s.hint:SetPara(c.game == "lift" and W.Lf("Hold the mouse button to raise the pad. Keep it under %s.", c.name)
 		or W.L["Watch the runes, then click them in the same order."])
 	s.area:ClearAllPoints()
@@ -536,8 +591,9 @@ local function setup(s, spot, day, demo)
 	s.area:SetPoint("BOTTOMRIGHT", s.frame, "BOTTOMRIGHT", 0, 0)
 	local place = W.ExactPlace(spot.place)
 	local r, g, b = Stow.ZoneColor(place and (place.zone or place.name) or spot.place)
-	s.bg:SetColorTexture(r, g, b, 0.22)
+	dress(s, r, g, b)
 	s.card:Hide()
+	s.ground:SetAlpha(1)
 	s.portal:Hide()
 	for i = 1, #s.dots do s.dots[i]:Hide() end
 	local lift = c.game == "lift"
@@ -563,7 +619,6 @@ end
 -- Stow.OpenStage(spot, day, demo) -> the page's frame: the game for that spot (demo: nothing is ever saved)
 function Stow.OpenStage(spot, day, demo)
 	if not (Stow.IsOn() and type(spot) == "table" and Stow.BY_ID[spot.creature]) then return nil end
-	local UI = W.UI
 	if UI.CloseSettings and UI.state and UI.state.settingsOpen then UI.CloseSettings(true) end
 	UI.Toggle(true)
 	local s = buildPage()
@@ -594,7 +649,7 @@ function Stow.HideDemo()
 	if not (s and s.demo) then return end
 	s.game, s.pay = nil, nil
 	halt(s)
-	if s.frame:IsShown() then W.UI.Show("home", nil, true) end
+	if s.frame:IsShown() then UI.Show("home", nil, true) end
 end
 
 W.On("PLAYER_REGEN_DISABLED", function()
@@ -618,5 +673,5 @@ W.Listen("STOW", function(what)
 	if what ~= "off" or not page then return end
 	page.game, page.pay = nil, nil
 	halt(page)
-	if page.frame:IsShown() then W.Safe("stow off", W.UI.Show, "home", nil, true) end
+	if page.frame:IsShown() then W.Safe("stow off", UI.Show, "home", nil, true) end
 end)

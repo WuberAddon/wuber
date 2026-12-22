@@ -160,7 +160,7 @@ test("eats start delivering: in combat, neither signed up nor delivering and Aft
 	eq(Em.SignedUp(), false, "in combat: not signed up")
 	eq(Em.Delivering(), false, "in combat: not delivering")
 	ok(not card.mageOpen, "in combat: console stays closed")
-	eq(E.text(card.noteLine), L["After combat"], "in combat: card shows After combat")
+	eq(E.text(card.mageBtn.label), L["After combat"], "in combat: the button says After combat")
 	w:leaveCombat(m)
 	w:advance(0.5)
 	-- Also test in-combat click on console's Start delivering button

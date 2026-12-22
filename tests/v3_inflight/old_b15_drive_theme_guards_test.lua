@@ -29,7 +29,7 @@ test("mutation b15 inflight picks cheaper open driver on equal prominence", func
 	eq(shown, true, "in-flight card shown")
 	local card = r.env.WuberInFlight
 	ok(card ~= nil, "card frame exists")
-	eq(card.key, "cheap", "cheaper driver selected on equal prominence")
+	eq(mod.Driver(), "cheap", "cheaper driver selected on equal prominence")
 	T.clean(w)
 end)
 

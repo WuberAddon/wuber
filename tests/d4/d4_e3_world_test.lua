@@ -126,31 +126,29 @@ test("d4 e3: the World view at the game's shapes: two tall continents side by si
 	end
 end)
 
-test("d4 e3: the legend's Flight and Boat swatches are the lines as drawn: colour, strength and dash length", function()
+test("d4 e3: the legend's Flight and Boat swatches are the lines as drawn: colour, whole or dashed", function()
 	local w, r, W, Mod, holder = setup()
 	local wm = show(Mod, holder)
-	local WM = Mod.WM
-	ok(wm.swatch and wm.swatch.flight and wm.swatch.boat, "the legend has a flight and a crossing swatch")
-	local function look(reg)
+	local swatch = { flight = wm.legendParts[1] and wm.legendParts[1].swatch, boat = wm.legendParts[2] and wm.legendParts[2].swatch }
+	ok(swatch.flight and swatch.boat, "the legend has a flight and a crossing swatch")
+	-- (3.0.0: a flight is one whole line, a crossing is dashed; the map's own lines are a little quieter than their sign, so that the pins lead)
+	local function hue(reg)
 		local s = S[reg] or {}
-		local v = s.vertexAsked or s.vertex or {}
-		return string.format("%.2f %.2f %.2f a%.2f", v[1] or -1, v[2] or -1, v[3] or -1, (s.alphaAsked or s.alpha or 1) * (v[4] or 1))
+		local v = s.color or s.vertexAsked or s.vertex or {}
+		return string.format("%.2f %.2f %.2f", v[1] or -1, v[2] or -1, v[3] or -1)
 	end
 	local seen = {}
-	for i = 1, wm.staticLines or 0 do
+	for i = 1, wm.lines.used do
 		local l = wm.lines.list[i]
-		local a = (S[l] or {}).alphaAsked
-		if a and math.abs(a - WM.BOAT[4]) < 0.001 then seen.boat = seen.boat or l elseif a and math.abs(a - WM.FLIGHT[4]) < 0.001 then seen.flight = seen.flight or l end
+		local kind = tostring(l:GetTextureFilePath()):find("dash", 1, true) and "boat" or "flight"
+		seen[kind] = seen[kind] or l
 	end
 	ok(seen.flight and seen.boat, "control: a flight line and a crossing line are drawn")
-	if wm.swatch and wm.swatch.flight and wm.swatch.boat and seen.flight and seen.boat then
-		eq(look(wm.swatch.flight), look(seen.flight), "the Flight swatch looks like a flight line")
-		eq(look(wm.swatch.boat), look(seen.boat), "the crossing swatch looks like a crossing line")
-		ok(look(wm.swatch.flight) ~= look(wm.swatch.boat), "the two swatches differ")
-		local function period(t) local l, rr = t:GetTexCoord() return (t.wuberLen or t:GetWidth()) / (rr - l) end
-		ok(math.abs(period(wm.swatch.flight) - WM.PERIOD) < 0.01, "the Flight swatch has the flight's dash length")
-		ok(math.abs(period(wm.swatch.boat) - WM.BOAT_PERIOD) < 0.01, "the crossing swatch has the crossing's dash length")
-	end
+	eq(hue(swatch.flight), hue(seen.flight), "the Flight swatch has a flight line's colour")
+	eq(hue(swatch.boat), hue(seen.boat), "the crossing swatch has a crossing line's colour")
+	ok(wm.legendParts[2].dash and wm.legendParts[2].dash:IsVisible(), "the crossing swatch is dashed")
+	eq(hue(wm.legendParts[2].dash), hue(swatch.boat), "both its dashes alike")
+	ok(not wm.legendParts[1].dash, "the Flight swatch is whole")
 	local hr = H.rect(wm.view)
 	for _, fs in ipairs(wm.legend) do
 		local a = H.rect(fs)
@@ -160,19 +158,14 @@ test("d4 e3: the legend's Flight and Boat swatches are the lines as drawn: colou
 	T.clean(w)
 end)
 
-test("d4 e3: the sea arrow's words are measured with the font's own measure (T.MeasureText, caption medium), not only the string's width", function()
+test("d4 e3: the sea arrow's words are measured with the font's own measure, not only the string's width: they fit their tag", function()
 	local w, r, W, Mod, holder = setup()
-	local Th = W.Theme
-	local real = Th.MeasureText
-	local asked = {}
-	Th.MeasureText = function(text, size, weight, ...)
-		if type(text) == "string" and text:find("continues by", 1, true) then asked[#asked + 1] = tostring(size) .. " " .. tostring(weight) end
-		return real(text, size, weight, ...)
-	end
 	local wm = show(Mod, holder)
-	Th.MeasureText = real
-	ok(wm.seaArrow and wm.seaArrow.label and wm.seaArrow.label:IsShown(), "control: the sea arrow and its words are drawn")
-	ok(#asked >= 1, "the words' width was asked of T.MeasureText")
-	eq(asked[1], "caption medium", "at the words' own size and weight")
+	local Th, o = W.Theme, wm.seaArrow
+	ok(o and o.label and o.label:IsVisible(), "control: the sea arrow and its words are drawn")
+	-- (3.0.0) the words stand on a shared tag: it is as wide as the font says they are, with room on both sides
+	local need = Th.MeasureText(o.label:GetText(), "caption", "medium")
+	ok(need > 0 and o.tag:GetWidth() >= need + 8, ("the tag (%.1f) holds the words (%.1f)"):format(o.tag:GetWidth(), need))
+	eq(math.floor(wm.seaSpec.words[3] + 0.5), math.floor(o.tag:GetWidth() + 0.5), "and the place was looked for with that width")
 	T.clean(w)
 end)

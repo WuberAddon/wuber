@@ -62,9 +62,9 @@ test("ui.rider.home: contract (registered, deps, header, public names)", functio
 		["Mod.foldLayout"] = "function", ["Mod.usualHours"] = "function", ["Mod.usualPlace"] = "function",
 	})
 	local UI = W.UI
-	eq(UI.BOUNTY_PICKS[1], 5000, "first quick pick: 50s") -- Home.lua:278
-	eq(UI.BOUNTY_PICKS[2], 7500, "second: 75s")
-	eq(UI.BOUNTY_PICKS[3], 10000, "third: 1g")
+	eq(UI.BOUNTY_PICKS[1], 10000, "first quick pick: 1g") -- Home.lua:278
+	eq(UI.BOUNTY_PICKS[2], 15000, "second: 1g 50s")
+	eq(UI.BOUNTY_PICKS[3], 20000, "third: 2g")
 	eq(#UI.BOUNTY_PICKS, 3, "three picks, then Custom")
 	eq(UI.BOUNTY_NOTE, "A bounty is a wish, not a payment. You still pay the driver's fare.", "the note under every bounty") -- Home.lua:279
 	T.clean(w)

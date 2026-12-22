@@ -198,7 +198,7 @@ function Mod.encodeRow(row)
 	if letter ~= "g" then
 		price = tonumber(row.price)
 		local B = W.Mod("Net.Base")
-		if not price or price ~= price or math.floor(price) ~= price or price < W.MIN_PRICE or price > B.NETK.MAX_PRICE then
+		if not price or price ~= price or math.floor(price) ~= price or price < W.MIN_PRICE_HEARD or price > B.NETK.MAX_PRICE then
 			return nil, "price"
 		end
 	end
@@ -232,7 +232,7 @@ function Mod.decodeRow(text)
 	local price = tonumber(p)
 	if s == "g" then
 		if price ~= 0 then return nil, "price" end
-	elseif price < W.MIN_PRICE or price > W.Mod("Net.Base").NETK.MAX_PRICE then
+	elseif price < W.MIN_PRICE_HEARD or price > W.Mod("Net.Base").NETK.MAX_PRICE then
 		return nil, "price"
 	end
 	local key = W.Key(name)
@@ -459,7 +459,7 @@ function Mod.packRow(row, index, prev)
 	local digits, after = "", prev
 	if letter ~= "g" then
 		local price = tonumber(row.price)
-		if not price or price ~= price or math.floor(price) ~= price or price < W.MIN_PRICE or price > W.Mod("Net.Base").NETK.MAX_PRICE then
+		if not price or price ~= price or math.floor(price) ~= price or price < W.MIN_PRICE_HEARD or price > W.Mod("Net.Base").NETK.MAX_PRICE then
 			return nil, "price"
 		end
 		if price ~= prev then digits = P.to(price) end
@@ -488,7 +488,7 @@ function Mod.unpackRow(text, prev)
 			local digits = text:sub(5, 4 + n)
 			price = #digits == n and digits:sub(1, 1) ~= "0" and P.from(digits) or nil
 		end
-		if not price or price < W.MIN_PRICE or price > W.Mod("Net.Base").NETK.MAX_PRICE then return nil, "price", nil end
+		if not price or price < W.MIN_PRICE_HEARD or price > W.Mod("Net.Base").NETK.MAX_PRICE then return nil, "price", nil end
 		after = price
 	end
 	if index < 1 then return nil, "index", after end
@@ -656,7 +656,7 @@ function Mod.packCode(row, held, index)
 	if letter == "g" then return held.code .. P.to(6 + mark) end
 	if type(index) ~= "number" or index < 0 or index > 61 or math.floor(index) ~= index then return nil, "index" end
 	local price = tonumber(row.price)
-	if not price or price ~= price or math.floor(price) ~= price or price < W.MIN_PRICE or price > W.Mod("Net.Base").NETK.MAX_PRICE then
+	if not price or price ~= price or math.floor(price) ~= price or price < W.MIN_PRICE_HEARD or price > W.Mod("Net.Base").NETK.MAX_PRICE then
 		return nil, "price"
 	end
 	local digits = price ~= held.price and P.to(price) or ""
@@ -685,7 +685,7 @@ function Mod.unpackCode(text, at)
 	if n > 0 then
 		local digits = text:sub(at + 6, at + 5 + n)
 		price = digits:sub(1, 1) ~= "0" and P.from(digits) or nil
-		if not price or price < W.MIN_PRICE or price > W.Mod("Net.Base").NETK.MAX_PRICE then return nil, "price" end
+		if not price or price < W.MIN_PRICE_HEARD or price > W.Mod("Net.Base").NETK.MAX_PRICE then return nil, "price" end
 	end
 	return { code = code, state = s, mark = mark, index = index, age = math.min(age, K.AGE_MAX), price = price }, 6 + n
 end
@@ -808,7 +808,7 @@ function Mod.parseI(fields, tab)
 			local price = held and (s.state == "g" and 0 or s.price or held.price)
 			if not held then
 				m.unread = m.unread + 1
-			elseif p == nil or seen[key] or (s.state ~= "g" and price < W.MIN_PRICE) then -- (no price said, and none held: she left by name)
+			elseif p == nil or seen[key] or (s.state ~= "g" and price < W.MIN_PRICE_HEARD) then -- (no price said, and none held: she left by name)
 				m.bad = m.bad + 1
 			else
 				seen[key] = true

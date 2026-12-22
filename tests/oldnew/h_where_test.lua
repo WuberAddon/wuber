@@ -9,7 +9,7 @@ local ok, eq = T.ok, T.eq
 X.same("Where to?: a driver known only from another driver's list is asked, then booked by Summon me", function(w)
 	local PLACE = "Undercity"
 	local d1 = P.driver(w, P.DRIVER, { clickerNames = { "Gus Helper", "Hal Helper" } })
-	local d2 = P.driver(w, P.SECOND, { spot = PLACE, price = 6000 })
+	local d2 = P.driver(w, P.SECOND, { spot = PLACE, price = 11000 })
 	local r = P.rider(w)
 	T.settle(w)
 	P.open(w, d1)
@@ -25,8 +25,8 @@ X.same("Where to?: a driver known only from another driver's list is asked, then
 	P.clickWords(r, "Summon me", "WuberRequestButton")
 	w:advance(0.3)
 	eq(r.W.Booking.State().place, PLACE, "booked")
-	P.finish(w, d2, r, 6000, 5)
-	eq(r.player.money, 494000, "60s")
+	P.finish(w, d2, r, 11000, 5)
+	eq(r.player.money, 489000, "1g 10s")
 	P.idle(w, 20)
 end, "D 4, Q 4, Z 2, R, A, S:arrived, S:paid, T", nil, {
 	{ "the search does not see that Where to? is up", "Net/RingRider.lua", "if shown and shown(f) then out = ui end", "" },

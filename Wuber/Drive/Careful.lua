@@ -814,12 +814,19 @@ function DR.PriceFor(place)
 	return tonumber(ch and ch.price) or W.MIN_PRICE or 5000
 end
 
+-- What a rider pays here now, which is what an offer is held against: the driver's price, in WUBER HOUR the hour's.
+local function asks(place)
+	local mine = DR.PriceFor(place)
+	if DR.WuberHourActive and DR.WuberHourActive() then mine = math.min(mine, W.WUBER_HOUR_PRICE or 6700) end
+	return mine
+end
+
 -- true, offered, mine when the line names a price below the driver's own (and the switch is on).
 function DR.OfferBelowPrice(text, place)
 	if DR.opts and DR.opts().skipLowOffers == false then return false end
 	local offered = DR.OfferedPrice(text)
 	if offered == nil then return false end
-	local mine = DR.PriceFor(place)
+	local mine = asks(place)
 	if mine > 0 and offered < mine then return true, offered, mine end
 	return false
 end
@@ -829,16 +836,14 @@ end
 -- off, a public line naming a price under the driver's own but at least this is taken at the asker's price.
 ---------------------------------------------------------------------------
 
--- The lowest price in force (copper), or nil when it does nothing: unset, the skip switch on, or not below the
--- driver's own price (then there is no lower deal to make). Never under Wuber's lowest fare.
+-- The lowest price in force (copper), or nil when it does nothing: unset, or the skip switch on. Never under Wuber's lowest
+-- fare; and never above what a rider pays here now: (3.0.0) with both at 1g every lower offer is skipped, none is taken at 1g.
 function DR.LowestPrice(place)
 	if not (DR.opts and DR.opts().skipLowOffers == false) then return nil end
 	local ch = DR.char and DR.char()
 	local low = tonumber(ch and ch.lowestPrice)
 	if not low or low ~= low or low <= 0 then return nil end
-	low = math.max(W.MIN_PRICE or 5000, math.floor(low))
-	if low >= DR.PriceFor(place) then return nil end
-	return low
+	return math.min(math.max(W.MIN_PRICE or 5000, math.floor(low)), asks(place))
 end
 
 -- Sets the lowest price (copper); nil or 0 switches it off. Kept on the character, next to the price.
@@ -850,30 +855,30 @@ function DR.SetLowestPrice(copper)
 		ch.lowestPrice = nil
 	else
 		ch.lowestPrice = math.max(W.MIN_PRICE or 5000, math.min(99999999, math.floor(copper + 0.5)))
+		if copper < W.MIN_PRICE and DR.Alert then DR.Alert(W.Lf("The lowest fare on Wuber is %s. A driver's time is worth it.", W.Money(W.MIN_PRICE)), "info") end
 	end
 	if DR.Changed then DR.Changed() end
 	return ch.lowestPrice
 end
 
 -- What a public line's price means for the driver: "skip", offered, limit (below the price with the skip switch on,
--- or below the lowest price with it off); "deal", offered, mine (taken at the asker's price); or nil (no price, a
--- price that cannot be read, or at or above the driver's own: the normal price).
+-- or below the lowest price with it off); "deal", offered, mine (taken at the asker's price); "tell", offered, mine
+-- (3.0.0: below the price, the switch off and no lowest price: they hear the price before any invite); or nil (no price,
+-- a price that cannot be read, or at or above the driver's own: the normal price).
 function DR.OfferDeal(text, place)
 	return DR.OfferVerdict(DR.OfferedPrice(text), place)
 end
 
 -- The same rule on a number (copper) instead of a line of text: an offer made in the app. Gives what OfferDeal
--- gives: "skip", offered, limit / "deal", offered, mine / nil. nil also for no number.
+-- gives: "skip", offered, limit / "deal" or "tell", offered, mine / nil. nil also for no number.
 function DR.OfferVerdict(offered, place)
 	offered = tonumber(offered)
 	if offered == nil or offered ~= offered then return nil end
-	local mine = DR.PriceFor(place)
-	if not (DR.opts and DR.opts().skipLowOffers == false) and mine > 0 and offered < mine then
-		return "skip", offered, mine
-	end
-	local lowest = DR.LowestPrice(place)
-	if not lowest then return nil end
+	local mine = asks(place)
 	if offered >= mine then return nil end
+	if not (DR.opts and DR.opts().skipLowOffers == false) then return "skip", offered, mine end
+	local lowest = DR.LowestPrice(place)
+	if not lowest then return "tell", math.floor(offered), mine end
 	if offered < lowest then return "skip", offered, lowest end
 	return "deal", math.floor(offered), mine
 end

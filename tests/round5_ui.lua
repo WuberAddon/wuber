@@ -404,11 +404,11 @@ test("r5 ui: Done, unpaid: no victory tick (a quiet grey coin), and the note wra
 	w:advance(3)
 	local s = r.W.UI.state.screens.done
 	ok(has(r, "Ride ended", true), texts(r))
-	local tex = H.state[s.mark].texture or ""
-	local l, rr, t, b = s.mark:GetTexCoord()
+	local tex = H.state[s.hero.glyph].texture or ""
+	local l, rr, t, b = s.hero.glyph:GetTexCoord()
 	local c = r.W.Theme.ATLAS.coin
 	ok(tostring(tex):find("icons") and math.abs(l - c[1]) < 1e-4 and math.abs(rr - c[2]) < 1e-4 and math.abs(t - c[3]) < 1e-4 and math.abs(b - c[4]) < 1e-4, "the coin, not the check: " .. tostring(tex))
-	local cr, cg, cb = s.circle:GetVertexColor()
+	local cr, cg, cb = s.hero.disc:GetVertexColor()
 	local ar, ag, ab = r.W.Theme.RGB("accent")
 	ok(not (math.abs(cr - ar) < 0.01 and math.abs(cg - ag) < 0.01 and math.abs(cb - ab) < 0.01), "not the violet victory disc")
 	-- the whole sentence, wrapped (a paragraph tall enough for its lines)
@@ -423,22 +423,22 @@ test("r5 ui: Done, unpaid: no victory tick (a quiet grey coin), and the note wra
 	r.W.Fire("RIDE")
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	local cl, cr2, ct, cb2 = s.mark:GetTexCoord()
+	local cl, cr2, ct, cb2 = s.hero.glyph:GetTexCoord()
 	local cc = r.W.Theme.ATLAS.check
-	ok(tostring(H.state[s.mark].texture or ""):find("icons")
+	ok(tostring(H.state[s.hero.glyph].texture or ""):find("icons")
 		and math.abs(cl - cc[1]) < 1e-4 and math.abs(cr2 - cc[2]) < 1e-4 and math.abs(ct - cc[3]) < 1e-4 and math.abs(cb2 - cc[4]) < 1e-4, "paid: the check")
 	clean(w)
 end)
 
-test("r5 ui: Confirm, one sheet: 'Request summon · 50s' is still the secure button, and one click requests", function()
+test("r5 ui: Confirm, one sheet: 'Request summon · 1g' is still the secure button, and one click requests", function()
 	local w = newWorld()
 	local d = T.driver(w)
 	local r = T.rider(w, T.TESTCHAR, { screenW = 1365, screenH = 768 })
 	w:advance(15)
 	T.goOnline(d)
 	T.openConfirm(r, "anita lift")
-	ok(has(r, "Request summon · 50s", true), "the big button: " .. texts(r))
-	ok(has(r, "Trade 50s after you arrive", true), "how you pay: " .. texts(r))
+	ok(has(r, "Request summon · 1g", true), "the big button: " .. texts(r))
+	ok(has(r, "Trade 1g after you arrive", true), "how you pay: " .. texts(r))
 	local pill = r.W.UI.state.screens.confirm.request
 	local b = r.env.WuberRequestButton
 	ok(H.visible(b), "the secure button is over it")

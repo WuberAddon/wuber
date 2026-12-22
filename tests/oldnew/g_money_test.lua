@@ -16,7 +16,7 @@ local function landed(w)
 	return d, r
 end
 
-X.same("30s of a 50s fare in the trade: the driver's button does not take it; with 50s in it does", function(w)
+X.same("30s of a 1g fare in the trade: the driver's button does not take it; with 1g in it does", function(w)
 	local d, r = landed(w)
 	ok(r.player.trade or w:openTrade(d, r), "the trade")
 	w:advance(1)
@@ -26,15 +26,15 @@ X.same("30s of a 50s fare in the trade: the driver's button does not take it; wi
 	for _ = 1, 3 do P.press(d) w:advance(1) end
 	ok(d.player.trade and r.player.trade, "the trade is still open")
 	eq(r.player.money, 500000, "no gold moved")
-	w:typeTradeMoney(r.player, 0, 50, 0)
+	w:typeTradeMoney(r.player, 1, 0, 0)
 	w:advance(0.5)
 	w:tradeAccept(r)
 	w:advance(0.5)
 	P.wait(w, 10, "the button accepts the whole fare", function() if d.player.trade then P.press(d) end return not d.player.trade end)
 	w:advance(3)
 	eq(P.state(r), "done", "paid")
-	eq(r.player.money, 495000, "50s, once")
-	eq((d.W.Drive.Stats()).copper, 5000, "and so say the driver's books")
+	eq(r.player.money, 490000, "1g, once")
+	eq((d.W.Drive.Stats()).copper, 10000, "and so say the driver's books")
 	P.idle(w, 20)
 end, "R, A, S:arrived, S:paid, WUBERT.PAID", nil, {
 	{ "the driver's button takes too little gold", "Drive/Trade.lua", "t.ready = t.money > 0 and not t.giving and (t.money >= t.due or opts().acceptUnder == true)", "t.ready = t.money > 0" },
@@ -51,17 +51,17 @@ X.same("a landed rider gives the fare to a stranger: the ride is not paid; then 
 	if r.player.trade then w:tradeCancel(r) w:advance(1) end
 	ok(w:openTrade(thief, r), "a stranger opens a trade")
 	w:advance(1)
-	w:typeTradeMoney(r.player, 0, 50, 0)
+	w:typeTradeMoney(r.player, 1, 0, 0)
 	w:advance(0.5)
 	w:tradeAccept(r)
 	w:tradeAccept(thief)
 	w:advance(3)
-	eq(r.player.money, 495000, "the gold is gone")
+	eq(r.player.money, 490000, "the gold is gone")
 	ok(P.state(r) ~= "done" and not r.W.ride.paid, "the ride is not paid by it")
 	eq(P.rowState(d, P.RIDER), "arrived", "the driver still waits")
-	P.pay(w, d, r, 5000)
+	P.pay(w, d, r, 10000)
 	eq(P.state(r), "done", "paid now")
-	eq(d.player.money, 1005000, "the driver has the fare")
+	eq(d.player.money, 1010000, "the driver has the fare")
 	P.stars(w, r, 5)
 	P.idle(w, 20)
 end, "R, A, S:arrived, S:paid, T, WUBERT.PAID", nil, {

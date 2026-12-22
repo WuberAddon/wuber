@@ -23,6 +23,7 @@ local function world(loc)
 	local c = w:addClient("Contra", { spot = "Orgrimmar", class = "MAGE", money = 100000, locale = loc, languageOn = loc ~= nil,
 		allowMissing = not T.HAVE_UI })
 	T.settle(w)
+	c.W.db.helperNudgeOff = true -- (the card about the Helper comes after a while and says that it covers something, too)
 	local page = c.env.CreateFrame("Frame", nil, c.env.UIParent)
 	page:SetPoint("TOPLEFT", c.env.UIParent, "TOPLEFT", 60, -20)
 	page:SetSize(360, 640)

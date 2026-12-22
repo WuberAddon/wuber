@@ -70,7 +70,7 @@ local function sceneRide(w, co)
 	w:advance(3)
 	states[#states + 1] = r.W.ride and r.W.ride.state
 	if w:openTrade(r, d) then
-		w:tradeMoney(r, 5000)
+		w:tradeMoney(r, 10000)
 		w:tradeAccept(r)
 		w:tradeAccept(d)
 	end
@@ -112,8 +112,8 @@ local function sceneReaders(w, co)
 	w:advance(20)
 	local open = r.W.DriverList.OpenFor(d.W.Me and d.W.Dest and d.W.Dest() or "Ratchet", 1000000)
 	local api = r.env.WuberAPI and r.env.WuberAPI.Drivers and r.env.WuberAPI.Drivers() or {}
-	local pin, why = r.W.Bounty.Pin("Ratchet", 5000)
-	local pin2, why2 = r.W.Bounty.Pin("Orgrimmar", 5000)
+	local pin, why = r.W.Bounty.Pin("Ratchet", 10000)
+	local pin2, why2 = r.W.Bounty.Pin("Orgrimmar", 10000)
 	local watch = r.W.ToggleWatch("Ratchet")
 	local plan = r.W.Booking.Plan("Ratchet", 1000000)
 	w:advance(30)

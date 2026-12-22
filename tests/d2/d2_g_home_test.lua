@@ -216,7 +216,7 @@ test("d2 g: setting a bounty: Pin is the main button; your bounty is a plain row
 	w:advance(1)
 	local bb = home.empty.bounty
 	ok(H.visible(bb) and H.visible(bb.pin), "the bounty set-up and its button")
-	eq(bb.pin.label:GetText(), "Pin " .. c.W.Money(5000), "Pin and the price")
+	eq(bb.pin.label:GetText(), "Pin " .. c.W.Money(10000), "Pin and the price")
 	atFoot(home, bb.pin, "Pin")
 	local P = primaries(home)
 	eq(#P, 1, "one main button on Home")
@@ -228,14 +228,14 @@ test("d2 g: setting a bounty: Pin is the main button; your bounty is a plain row
 	UI.BountyMine = function() return mine end
 	bb.pin:Click()
 	eq(pinned and pinned[1], "Gadgetzan", "it pins the place")
-	eq(pinned and pinned[2], 5000, "for the price")
+	eq(pinned and pinned[2], 10000, "for the price")
 	-- the bounty is up
-	mine = { place = "Gadgetzan", copper = 5000, at = c.env.time(), left = 24 * 60 }
+	mine = { place = "Gadgetzan", copper = 10000, at = c.env.time(), left = 24 * 60 }
 	UI.Refresh(true)
 	w:advance(1)
 	local row = home.bountyChip
 	ok(H.visible(row) and row.row and type(row.Row) == "function", "your bounty is a row of a card")
-	eq(row.text:GetText(), "Your bounty: " .. c.W.Money(5000) .. " for Gadgetzan", "its words")
+	eq(row.text:GetText(), "Your bounty: " .. c.W.Money(10000) .. " for Gadgetzan", "its words")
 	ok(row.row.icon and H.visible(row.row.icon), "the coin")
 	ok(row.row.sub:GetText():find("24 min", 1, true), "the minutes left")
 	eq(row.close.label:GetText(), "Take down", "Take down")

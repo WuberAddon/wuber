@@ -327,7 +327,7 @@ test("busyzones B8: accepted rider is not counted; served 9 min ago is not count
 	W.Drive.SetOpen(true)
 	w:advance(1)
 	-- Ana asks for Undercity (where the driver is): driver's queue accepts her
-	w:inject(ANA, "R~1~anarid~Undercity~5000", "WHISPER", d)
+	w:inject(ANA, "R~1~anarid~Undercity~10000", "WHISPER", d)
 	w:advance(0.1)
 	ok(W.Drive.customers and W.Drive.customers["ana smith"], "Ana is in the driver's queue")
 	eq(BZ.Summary(), nil, "accepted rider is not counted")

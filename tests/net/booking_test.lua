@@ -46,17 +46,17 @@ end)
 test("booking: Plan picks up to 3 open drivers, favs first then best, sends nothing, excludes over-price/hidden/heard/group/busy/paused", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
-	makeDriver(w, ANA, "Ratchet", 9000)
-	makeDriver(w, BEA, "Ratchet", 8000)
-	makeDriver(w, CAL, "Ratchet", 7000)
-	makeDriver(w, BOB, "Ratchet", 6000)
-	makeDriver(w, "Dee-Realm", "Ratchet", 15000) -- above maxCopper
-	makeDriver(w, "Eve-Realm", "Ratchet", 5000) -- hidden
-	makeDriver(w, "Fay-Realm", "Ratchet", 5500) -- busy
-	makeDriver(w, "Gus-Realm", "Ratchet", 5500) -- paused
+	makeDriver(w, ANA, "Ratchet", 19000)
+	makeDriver(w, BEA, "Ratchet", 18000)
+	makeDriver(w, CAL, "Ratchet", 17000)
+	makeDriver(w, BOB, "Ratchet", 16000)
+	makeDriver(w, "Dee-Realm", "Ratchet", 25000) -- above maxCopper
+	makeDriver(w, "Eve-Realm", "Ratchet", 15000) -- hidden
+	makeDriver(w, "Fay-Realm", "Ratchet", 15500) -- busy
+	makeDriver(w, "Gus-Realm", "Ratchet", 15500) -- paused
 	T.settle(w)
 
-	-- Set fav on ANA (90s, most expensive among <=1g, so favs-first puts ANA #1)
+	-- Set fav on ANA (1g 90s, most expensive among <=2g, so favs-first puts ANA #1)
 	r.W.ToggleFav(r.W.Key(ANA))
 	-- Hide Eve
 	r.W.HideDriver(r.W.Key("Eve-Realm"))
@@ -67,26 +67,26 @@ test("booking: Plan picks up to 3 open drivers, favs first then best, sends noth
 	if gd then gd.state = "paused" end
 	-- Add a heard seller in W.heardDrivers (must never appear)
 	r.W.heardDrivers = r.W.heardDrivers or {}
-	r.W.heardDrivers[r.W.Key("ChatSeller-Realm")] = { name = "ChatSeller", key = r.W.Key("ChatSeller-Realm"), dest = "Ratchet", price = 5000, state = "open" }
+	r.W.heardDrivers[r.W.Key("ChatSeller-Realm")] = { name = "ChatSeller", key = r.W.Key("ChatSeller-Realm"), dest = "Ratchet", price = 15000, state = "open" }
 
 	local sentBefore = #w.addonLog
-	local plan = r.W.Booking.Plan("Ratchet", 10000)
+	local plan = r.W.Booking.Plan("Ratchet", 20000)
 	eq(#w.addonLog, sentBefore, "Plan sends no addon messages")
-	eq(plan.count, 4, "4 open drivers under 1g")
+	eq(plan.count, 4, "4 open drivers under 2g")
 	eq(#plan.drivers, 3, "capped at 3 drivers")
-	-- Order: ANA (fav), then best among BOB (60s), CAL (70s), BEA (80s) -> BOB, CAL
+	-- Order: ANA (fav), then best among BOB (1g 60s), CAL (1g 70s), BEA (1g 80s) -> BOB, CAL
 	eq(plan.drivers[1].key, r.W.Key(ANA), "favourite first")
 	eq(plan.drivers[2].key, r.W.Key(BOB), "cheapest/best second")
 	eq(plan.drivers[3].key, r.W.Key(CAL), "third best")
-	eq(plan.drivers[1].price, 9000, "driver 1 own price")
-	eq(plan.drivers[2].price, 6000, "driver 2 own price")
-	eq(plan.drivers[3].price, 7000, "driver 3 own price")
+	eq(plan.drivers[1].price, 19000, "driver 1 own price")
+	eq(plan.drivers[2].price, 16000, "driver 2 own price")
+	eq(plan.drivers[3].price, 17000, "driver 3 own price")
 
 	-- Also exclude drivers when rider is in another group
 	r.env.IsInGroup = function() return true end
 	r.env.UnitInParty = function() return false end
 	r.env.UnitInRaid = function() return false end
-	local planGrouped = r.W.Booking.Plan("Ratchet", 10000)
+	local planGrouped = r.W.Booking.Plan("Ratchet", 20000)
 	eq(planGrouped.count, 0, "drivers excluded when rider is in another group")
 	eq(#planGrouped.drivers, 0, "no drivers picked when in another group")
 
@@ -96,9 +96,9 @@ end)
 test("booking: 3 drivers - 1st declines, 2nd silent 20s, 3rd accepts; 3 R, 1 C, active stays true", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
-	local d1 = makeDriver(w, ANA, "Ratchet", 5000)
-	local d2 = makeDriver(w, BEA, "Ratchet", 6000)
-	local d3 = makeDriver(w, CAL, "Ratchet", 7000)
+	local d1 = makeDriver(w, ANA, "Ratchet", 15000)
+	local d2 = makeDriver(w, BEA, "Ratchet", 16000)
+	local d3 = makeDriver(w, CAL, "Ratchet", 17000)
 	T.settle(w)
 
 	local endedSeen = false
@@ -108,10 +108,10 @@ test("booking: 3 drivers - 1st declines, 2nd silent 20s, 3rd accepts; 3 R, 1 C, 
 		end
 	end)
 
-	local plan = r.W.Booking.Plan("Ratchet", 10000)
+	local plan = r.W.Booking.Plan("Ratchet", 20000)
 	eq(#plan.drivers, 3, "Plan has 3 drivers")
 
-	local okStart = r.W.Booking.Start("Ratchet", 10000)
+	local okStart = r.W.Booking.Start("Ratchet", 20000)
 	ok(okStart, "Booking.Start succeeded")
 	eq(r.W.Booking.State().active, true, "booking active after Start")
 	eq(r.W.Booking.State().asking.key, plan.drivers[1].key, "asking driver 1")
@@ -148,7 +148,7 @@ test("booking: 3 drivers - 1st declines, 2nd silent 20s, 3rd accepts; 3 R, 1 C, 
 	eq(r.W.Booking.State().active, false, "booking no longer active after accept")
 	eq(r.W.Booking.State().accepted.key, plan.drivers[3].key, "accepted driver 3")
 	eq(r.W.ride.driverKey, plan.drivers[3].key, "ride is with driver 3")
-	eq(r.W.ride.price, 7000, "ride price is driver 3's own price")
+	eq(r.W.ride.price, 17000, "ride price is driver 3's own price")
 
 	-- Advancing past 20s after accept does nothing (timer stopped)
 	w:advance(25)
@@ -161,16 +161,16 @@ end)
 test("booking: accept above maxCopper is cancelled and next driver is asked", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
-	local d1 = makeDriver(w, ANA, "Ratchet", 5000)
-	makeDriver(w, BEA, "Ratchet", 6000)
+	local d1 = makeDriver(w, ANA, "Ratchet", 15000)
+	makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
 
-	r.W.Booking.Start("Ratchet", 10000)
+	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
 	local inc1 = d1.W.incoming[1]
 	ok(inc1, "driver 1 got request")
-	-- Driver 1 accepts with price above maxCopper (12000 > 10000)
-	d1.W.AcceptRequest(inc1.id, 10, nil, 12000)
+	-- Driver 1 accepts with price above maxCopper (22000 > 20000)
+	d1.W.AcceptRequest(inc1.id, 10, nil, 22000)
 	w:advance(3)
 
 	eq(#cMsgsTo(w, TESTCHAR, ANA), 1, "C sent to driver 1 for over-limit accept")
@@ -184,14 +184,14 @@ end)
 test("booking: late accept and late invite from moved-on driver", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
-	local d1 = makeDriver(w, ANA, "Ratchet", 5000)
-	local d2 = makeDriver(w, BEA, "Ratchet", 6000)
+	local d1 = makeDriver(w, ANA, "Ratchet", 15000)
+	local d2 = makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
 
 	local declinedCalls = 0
 	r.env.DeclineGroup = function() declinedCalls = declinedCalls + 1 end
 
-	r.W.Booking.Start("Ratchet", 10000)
+	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
 	local inc1 = d1.W.incoming[1]
 	-- Wait 20s so booking moves to driver 2
@@ -207,7 +207,7 @@ test("booking: late accept and late invite from moved-on driver", function()
 
 	-- Late accept from driver 1
 	local cBefore = #cMsgsTo(w, TESTCHAR, ANA)
-	d1.W.SendTo(inc1.buyer, "A", inc1.id, 5000, 10)
+	d1.W.SendTo(inc1.buyer, "A", inc1.id, 15000, 10)
 	w:advance(3)
 	eq(r.W.ride.driverKey, r.W.Key(BEA), "ride stays driver 2's after late accept")
 	eq(#cMsgsTo(w, TESTCHAR, ANA), cBefore + 1, "late accept answered with C")
@@ -232,11 +232,11 @@ end)
 test("booking: CancelRide and Booking.Cancel during first ask stop whole booking", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
-	makeDriver(w, ANA, "Ratchet", 5000)
-	makeDriver(w, BEA, "Ratchet", 6000)
+	makeDriver(w, ANA, "Ratchet", 15000)
+	makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
 
-	r.W.Booking.Start("Ratchet", 10000)
+	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
 	eq(#rMsgsTo(w, TESTCHAR, ANA), 1, "R sent to driver 1")
 
@@ -249,7 +249,7 @@ test("booking: CancelRide and Booking.Cancel during first ask stop whole booking
 
 	-- Also test W.Booking.Cancel()
 	r.W.ClearRide()
-	r.W.Booking.Start("Ratchet", 10000)
+	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
 	eq(r.W.Booking.Cancel(), true, "Booking.Cancel returns true when active")
 	w:advance(25)
@@ -262,11 +262,11 @@ end)
 test("booking: only two drivers open -> nobody after both fail", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
-	local d1 = makeDriver(w, ANA, "Ratchet", 5000)
-	local d2 = makeDriver(w, BEA, "Ratchet", 6000)
+	local d1 = makeDriver(w, ANA, "Ratchet", 15000)
+	local d2 = makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
 
-	r.W.Booking.Start("Ratchet", 10000)
+	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
 	d1.W.DeclineRequest(d1.W.incoming[1].id, "busy")
 	w:advance(1)
@@ -283,10 +283,10 @@ end)
 test("booking: cantSend returns nil nonet", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
-	makeDriver(w, ANA, "Ratchet", 5000)
+	makeDriver(w, ANA, "Ratchet", 15000)
 	T.settle(w)
 	r.W.net.cantSend = true
-	local okStart, err = r.W.Booking.Start("Ratchet", 10000)
+	local okStart, err = r.W.Booking.Start("Ratchet", 20000)
 	eq(okStart, nil, "Start returns nil on cantSend")
 	eq(err, "nonet", "Start returns nonet")
 	T.clean(w)
@@ -295,11 +295,11 @@ end)
 test("booking: /reload during booking keeps current ask as single ride and drops rest", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
-	makeDriver(w, ANA, "Ratchet", 5000)
-	makeDriver(w, BEA, "Ratchet", 6000)
+	makeDriver(w, ANA, "Ratchet", 15000)
+	makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
 
-	r.W.Booking.Start("Ratchet", 10000)
+	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
 	eq(r.W.Booking.State().active, true, "booking active before reload")
 
@@ -314,11 +314,11 @@ end)
 test("booking: offline driver CHAT_MSG_SYSTEM advances booking instead of getting stuck active", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
-	makeDriver(w, ANA, "Ratchet", 5000)
-	makeDriver(w, BEA, "Ratchet", 6000)
+	makeDriver(w, ANA, "Ratchet", 15000)
+	makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
 
-	r.W.Booking.Start("Ratchet", 10000)
+	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
 	eq(r.W.Booking.State().asking.key, r.W.Key(ANA), "asking driver 1")
 
@@ -340,14 +340,14 @@ end)
 test("booking: movedOn cleared on booking end, CancelRide, ClearRide, and TTL", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
-	local d1 = makeDriver(w, ANA, "Ratchet", 5000)
-	local d2 = makeDriver(w, BEA, "Ratchet", 6000)
+	local d1 = makeDriver(w, ANA, "Ratchet", 15000)
+	local d2 = makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
 
 	local declinedCalls = 0
 	r.env.DeclineGroup = function() declinedCalls = declinedCalls + 1 end
 
-	r.W.Booking.Start("Ratchet", 10000)
+	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
 	w:advance(20)
 	w:advance(1)
@@ -362,7 +362,7 @@ test("booking: movedOn cleared on booking end, CancelRide, ClearRide, and TTL", 
 	eq(declinedCalls, 0, "normal invite from previously moved-on driver not auto-declined after ride ends")
 
 	-- TTL: movedOn expires after 120s even while next driver's ride is still active
-	r.W.Booking.Start("Ratchet", 10000)
+	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
 	w:advance(20)
 	w:advance(1)
@@ -380,11 +380,11 @@ end)
 test("booking: all remaining drivers failing RequestRide fires RIDE event", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
-	local d1 = makeDriver(w, ANA, "Ratchet", 5000)
-	makeDriver(w, BEA, "Ratchet", 6000)
+	local d1 = makeDriver(w, ANA, "Ratchet", 15000)
+	makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
 
-	r.W.Booking.Start("Ratchet", 10000)
+	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
 
 	-- Driver 2 becomes paused during the wait
@@ -407,11 +407,11 @@ end)
 test("booking: invite or stage S before A clears booking.active", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
-	local d1 = makeDriver(w, ANA, "Ratchet", 5000)
-	makeDriver(w, BEA, "Ratchet", 6000)
+	local d1 = makeDriver(w, ANA, "Ratchet", 15000)
+	makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
 
-	r.W.Booking.Start("Ratchet", 10000)
+	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
 	r:fire("PARTY_INVITE_REQUEST", ANA)
 	eq(r.W.ride.state, "invited", "ride advanced to invited")
@@ -421,7 +421,7 @@ test("booking: invite or stage S before A clears booking.active", function()
 	r.W.CancelRide()
 	r.W.ClearRide()
 
-	r.W.Booking.Start("Ratchet", 10000)
+	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
 	local inc = d1.W.incoming[#d1.W.incoming]
 	ok(inc, "driver 1 got second request")
@@ -436,8 +436,8 @@ end)
 test("booking: late invite hideInvitePopup timers do not hide accepted driver's popup", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
-	makeDriver(w, ANA, "Ratchet", 5000)
-	local d2 = makeDriver(w, BEA, "Ratchet", 6000)
+	makeDriver(w, ANA, "Ratchet", 15000)
+	local d2 = makeDriver(w, BEA, "Ratchet", 16000)
 	T.settle(w)
 
 	local popupVisible = nil
@@ -455,7 +455,7 @@ test("booking: late invite hideInvitePopup timers do not hide accepted driver's 
 	r.env.DeclineGroup = function() end
 	r.W.db.autoAccept = false
 
-	r.W.Booking.Start("Ratchet", 10000)
+	r.W.Booking.Start("Ratchet", 20000)
 	w:advance(1)
 	w:advance(20)
 	w:advance(1)

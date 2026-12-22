@@ -147,7 +147,7 @@ function DR.CleanOpt(key, v)
 	if def == nil then return nil end
 	if key == "cutRule" then return (v == "equal") and "equal" or "clicks"
 	elseif key == "cutCaster" then return math.floor(clampInt(v, 0, 100, def) / 5 + 0.5) * 5
-	elseif key == "scrollHopFee" then return clampInt(v, W.MIN_PRICE or 5000, 5000000, def)
+	elseif key == "scrollHopFee" then return clampInt(v, W.MIN_PRICE_HEARD or 5000, 5000000, def) -- (a fee for a scroll, no fare: from 50s)
 	elseif key == "keywords" then
 		local list = {}
 		if type(v) == "string" then
@@ -414,8 +414,11 @@ function DR.char()
 		end
 		c.crew = clean
 	end
+	-- (3.0.0) a crew member's price is what the captain asks (CFG), who may have an older Wuber: as heard, or this window would
+	-- bill its riders more than they were told. Everybody else's is their own setting.
+	local least = c.captain ~= "" and W.MIN_PRICE_HEARD or W.MIN_PRICE
 	local price = tonumber(c.price)
-	if not price or price ~= price or price < (W.MIN_PRICE or 5000) then c.price = W.MIN_PRICE or 5000 end
+	if not price or price ~= price or price < least then c.price = least end
 	if c.mode ~= "sell" and c.mode ~= "raid" then c.mode = "sell" end
 	-- the chosen summoners (full names, cast order) and the stations switched off
 	if type(c.summoners) ~= "table" then c.summoners = {} end
@@ -1428,6 +1431,8 @@ local SNAP = { "key", "name", "state", "source", "order", "paid", "price", "trie
 	"forPlace",
 	-- (accept lower price) the price agreed in public chat and its place; old saved data has neither (the normal price)
 	"agreed", "agreedFor",
+	-- (3.0.0) what a lead offered while the ride costs more: they are told the price before any invite
+	"lowOffer",
 	-- (2.9.1) WUBER HOUR ride lock across /reload
 	"wuberHour", "agreedPrice", "baller", "ballerTip" }
 

@@ -214,8 +214,8 @@ PROBES[#PROBES + 1] = { name = "bird Book", run = function(loc)
 	local c = W.Mod("UI.Bird").Card()
 	local out = {}
 	if c and H.visible(c) then
-		local o = read("Book", c.open, c.open.label, c)
-		local pr, xr = H.rect(c.open), H.rect(c.x)
+		local o = read("Book", c.book, c.book.label, c)
+		local pr, xr = H.rect(c.book), H.rect(c.x)
 		if over(pr, xr) then o.under = "the x" end
 		out[1] = o
 	end

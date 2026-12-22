@@ -23,6 +23,7 @@ local function raid(w)
 	end
 	w:group(names)
 	w:setAssist(DRUID, true)
+	for _, c in ipairs({ dru, cal, bea, ray }) do c.W.Char().price = 10000 end -- (the settings carry it: main starts at 50s, 3.0.0 at 1g)
 	T.settle(w)
 	return dru, cal, bea, ray
 end

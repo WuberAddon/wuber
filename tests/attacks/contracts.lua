@@ -18,7 +18,7 @@ return function(T, A)
 	local H, eq, ok = T.H, T.eq, T.ok
 	local C = {}
 
-	C.SHOWN, C.HIKED = 5100, 80000 -- 51s on the screen, 8g after (under the 10g most riders allow: only the screen says 51s)
+	C.SHOWN, C.HIKED = 10100, 80000 -- 1g 1s on the screen, 8g after (under the 10g most riders allow: only the screen says 1g 1s)
 	C.PLACE, C.ELSEWHERE = "Ratchet", "Booty Bay"
 	-- the longest name of all places, two lines on a tile in German and in Russian (an Alliance town: opts.faction)
 	C.LONG_PLACE = "Feathermoon Stronghold"
@@ -92,7 +92,7 @@ return function(T, A)
 		end
 		return false
 	end
-	-- as a price: "51s" is not said by "151s"
+	-- as a price: "1g 1s" is not said by "11g 1s"
 	function C.says(c, text, copper)
 		local words = c.W.Money(copper)
 		local t = " " .. plain(text) .. " "
@@ -174,7 +174,7 @@ return function(T, A)
 		A.promise(C.holds(S, ask.to), "the request is in the driver's own list")
 	end
 	-- a second open driver whom no click of the scene may reach: beside a driver's page a cheaper one, beside a place's page a dearer one
-	function C.rival(screen) return { price = screen.kind == "driver" and 5000 or 5200 } end
+	function C.rival(screen) return { price = screen.kind == "driver" and 10000 or 10200 } end
 	local function shownDriver(screen) return screen.kind == "driver" and T.ANITA or nil end
 
 	---------------------------------------------------------------------------
@@ -202,9 +202,9 @@ return function(T, A)
 	-- what changes while the page still shows the old words, per kind of page
 	C.CHANGES = {
 		driver = {
-			price = { name = "the driver raised the price", scene = { second = { price = 5000 } }, make = function(S) S.a.offer.price = C.HIKED end,
+			price = { name = "the driver raised the price", scene = { second = { price = 10000 } }, make = function(S) S.a.offer.price = C.HIKED end,
 				known = function(S) local d = S.r.W.drivers[S.akey] return d and d.price == C.HIKED end },
-			place = { name = "the driver moved to another place", scene = { second = { price = 5000 } }, make = function(S) S.w:move(T.ANITA, C.ELSEWHERE) end,
+			place = { name = "the driver moved to another place", scene = { second = { price = 10000 } }, make = function(S) S.w:move(T.ANITA, C.ELSEWHERE) end,
 				known = function(S) local d = S.r.W.drivers[S.akey] return d and d.dest == C.ELSEWHERE end },
 		},
 		place = {
@@ -222,7 +222,7 @@ return function(T, A)
 	local function judge(S, screen, sent, which)
 		if which ~= "after" then
 			for _, x in ipairs(sent.whispers) do
-				A.promise(x.text:find("51s", 1, true) and x.text:find(C.PLACE, 1, true),
+				A.promise(x.text:find("1g 1s", 1, true) and x.text:find(C.PLACE, 1, true),
 					"no whisper for another price or place than the screen shows (it said: " .. x.text .. ")")
 				A.promise(screen.kind ~= "driver" or same(S, x.to, T.ANITA), "no whisper to another driver than the page names (" .. tostring(x.to) .. ")")
 			end
@@ -236,7 +236,7 @@ return function(T, A)
 		end
 	end
 
-	-- The page shows a driver (or a place) at 51s. That changes, and the player clicks before the page is drawn again: nothing dearer
+	-- The page shows a driver (or a place) at 1g 1s. That changes, and the player clicks before the page is drawn again: nothing dearer
 	-- and nothing elsewhere is asked for. Then the page shows the new state and a second click works (never a dead button).
 	function C.shownIsBooked(screen, way, change)
 		local ch = assert(C.CHANGES[screen.kind][change], "no such change for this kind of page")
@@ -250,7 +250,7 @@ return function(T, A)
 		if way == "stuck" then eq(r:topAt(button), over, "control: the invisible button is stuck over the drawn one") end
 		if way == "drawn" then ok(r:topAt(button) ~= over, "control: the invisible button is away in the fight") end
 		C.undrawn(S, ch.make, ch.known)
-		ok(C.says(r, screen.words(S), C.SHOWN) and not C.seesPrice(r, C.HIKED), "control: the page still shows 51s")
+		ok(C.says(r, screen.words(S), C.SHOWN) and not C.seesPrice(r, C.HIKED), "control: the page still shows 1g 1s")
 		ok(C.sees(r, C.PLACE) and not C.sees(r, C.ELSEWHERE), "control: the page still shows " .. C.PLACE)
 		C.mark(S)
 		local told = #S.toasts
@@ -285,7 +285,7 @@ return function(T, A)
 		house = { name = "the driver switched her guild rides off", scene = { house = true }, words = "On the house",
 			make = function(S) S.a.offer.house = nil end,
 			known = function(S) return not S.r.W.GuildRideWith(S.r.W.drivers[S.akey]) end },
-		cover = { name = "the raincheck is no longer good", scene = { cover = 5100 }, words = "Raincheck covers 51s",
+		cover = { name = "the raincheck is no longer good", scene = { cover = 10100 }, words = "Raincheck covers 1g 1s",
 			make = function(S) S.check.expires = S.r.env.time() + 1 end,
 			known = function(S) return S.r.W.Raincheck.ForDriver(S.r.W.drivers[S.akey]) == nil end },
 	}
@@ -319,10 +319,10 @@ return function(T, A)
 		T.clean(w)
 	end
 
-	-- "Up to 52s", a favourite at 51s first in line. She raises her price before the page is drawn again: she is neither asked nor
+	-- "Up to 1g 2s", a favourite at 1g 1s first in line. She raises her price before the page is drawn again: she is neither asked nor
 	-- whispered, the other driver is, at the price shown.
 	function C.favouriteRaised(screen, way)
-		local S = C.scene({ second = { price = 5200 } })
+		local S = C.scene({ second = { price = 10200 } })
 		local w, r = S.w, S.r
 		r.W.ToggleFav(S.akey)
 		ok(r.W.IsFav(S.akey), "control: she is a favourite")
@@ -333,13 +333,13 @@ return function(T, A)
 		C.undrawn(S, function() S.a.offer.price = C.HIKED end, function() return r.W.drivers[S.akey].price == C.HIKED end)
 		eq(r.W.Booking.Plan(C.PLACE, 100000).drivers[1].key, S.akey, "control: at her new price she would still be first")
 		local words = screen.words(S)
-		ok(C.says(r, words, 5200), "control: the page still says up to 52s")
+		ok(C.says(r, words, 10200), "control: the page still says up to 1g 2s")
 		C.mark(S)
 		r:clickOn(button)
 		w:advance(0.3)
 		local sent = C.sent(S)
 		for _, x in ipairs(sent.whispers) do A.promise(not same(S, x.to, T.ANITA), "no whisper to a favourite who raised her price") end
-		C.oneRequest(S, sent, way, { to = T.BOB, place = C.PLACE, price = 5200, words = words }, "one click")
+		C.oneRequest(S, sent, way, { to = T.BOB, place = C.PLACE, price = 10200, words = words }, "one click")
 		T.clean(w)
 	end
 
@@ -374,14 +374,14 @@ return function(T, A)
 		T.clean(w)
 	end
 
-	-- "Up to 51s". A favourite at 8g opens, who would be first in line; the page is drawn again ("up to 8g") and the click comes 50 ms
-	-- later. The one at 51s is asked and whispered, and after her no nobody dearer is.
+	-- "Up to 1g 1s". A favourite at 8g opens, who would be first in line; the page is drawn again ("up to 8g") and the click comes 50 ms
+	-- later. The one at 1g 1s is asked and whispered, and after her no nobody dearer is.
 	function C.dearerOpened(screen, way)
 		local S = C.scene({ second = { price = C.HIKED, state = "busy" } })
 		local w, r = S.w, S.r
 		r.W.ToggleFav(S.bkey)
 		local button = C.open(S, screen)
-		ok(C.says(r, screen.words(S), C.SHOWN), "control: the button said 51s")
+		ok(C.says(r, screen.words(S), C.SHOWN), "control: the button said 1g 1s")
 		if way == "stuck" then C.fightStuck(S) elseif way == "drawn" then C.fight(S) end
 		w:advance(0.5)
 		C.undrawn(S, function() S.b.offer.state = "open" end, function()
@@ -476,7 +476,7 @@ return function(T, A)
 		local S = C.scene({ second = { price = C.HIKED, spot = C.ELSEWHERE } })
 		local w, r = S.w, S.r
 		local button = C.open(S, screen)
-		ok(C.says(r, screen.words(S), C.SHOWN), "control: the button says 51s")
+		ok(C.says(r, screen.words(S), C.SHOWN), "control: the button says 1g 1s")
 		if way == "stuck" then C.fightStuck(S) elseif way == "drawn" then C.fight(S) end
 		w:advance(0.5)
 		C.undrawn(S, function() S.a.offer.state = "busy" end, function() return r.W.drivers[S.akey].state == "busy" end)
@@ -536,7 +536,7 @@ return function(T, A)
 
 	-- The player's own pick on a page that is up counts from the first click: another driver, another town. (open: the page of T.ANITA's)
 	function C.pickCounts(screen, way)
-		local S = C.scene({ second = { price = 5200, spot = C.ELSEWHERE } })
+		local S = C.scene({ second = { price = 10200, spot = C.ELSEWHERE } })
 		local w, r = S.w, S.r
 		C.open(S, screen)
 		if way == "stuck" then C.fightStuck(S) elseif way == "drawn" then C.fight(S) end
@@ -544,18 +544,18 @@ return function(T, A)
 		screen.other(S)
 		w:advance(0.1)
 		local button = screen.button(S)
-		ok(C.says(r, screen.words(S), 5200), "control: the page shows the other one")
+		ok(C.says(r, screen.words(S), 10200), "control: the page shows the other one")
 		C.mark(S)
 		r:clickOn(button)
 		w:advance(0.3)
-		C.oneRequest(S, C.sent(S), way, { to = T.BOB, place = C.ELSEWHERE, price = 5200 }, "a click a tenth of a second after the player's own pick")
+		C.oneRequest(S, C.sent(S), way, { to = T.BOB, place = C.ELSEWHERE, price = 10200 }, "a click a tenth of a second after the player's own pick")
 		T.clean(w)
 	end
 
 	-- A raincheck, and the player does not want to use it: switched off before the page opened ("off"), or on the page a fifth of a
 	-- second before the click ("switch"). One click asks at the fare.
 	function C.raincheckOff(screen, way, how)
-		local S = C.scene({ cover = 5100 })
+		local S = C.scene({ cover = 10100 })
 		local w, r = S.w, S.r
 		local RC = r.W.Raincheck
 		if how == "off" then RC.Use(false) end
@@ -626,21 +626,21 @@ return function(T, A)
 
 	-- The offer got better before the page was drawn again: the click still books (a page that refuses every change is no cure).
 	function C.betterStillBooks(screen, way)
-		local S = C.scene({ second = { price = 5000, state = screen.kind == "place" and "busy" or "open" } })
+		local S = C.scene({ second = { price = 10000, state = screen.kind == "place" and "busy" or "open" } })
 		local w, r = S.w, S.r
 		local button = C.open(S, screen)
 		if way == "stuck" then C.fightStuck(S) elseif way == "drawn" then C.fight(S) end
 		w:advance(0.5)
 		if screen.kind == "driver" then
 			-- (still dearer than the other driver there: whoever books by price alone asks the wrong one)
-			C.undrawn(S, function() S.a.offer.price = 5050 end, function() return r.W.drivers[S.akey].price == 5050 end)
+			C.undrawn(S, function() S.a.offer.price = 10050 end, function() return r.W.drivers[S.akey].price == 10050 end)
 		else -- another driver, a little cheaper, is now first in line
 			C.undrawn(S, function() S.b.offer.state = "open" end, function()
 				local b = r.W.drivers[S.bkey]
 				return b and b.state == "open"
 			end)
 		end
-		ok(C.says(r, screen.words(S), C.SHOWN), "control: the page still shows 51s")
+		ok(C.says(r, screen.words(S), C.SHOWN), "control: the page still shows 1g 1s")
 		C.mark(S)
 		r:clickOn(button)
 		w:advance(0.3)
@@ -651,7 +651,7 @@ return function(T, A)
 	-- The player changes his mind: from one driver's page (or one place) to another. The click asks for what is drawn now, never for
 	-- what the button was laid, armed or used for before.
 	function C.switched(screen, way)
-		local S = C.scene({ second = { price = 5200, spot = C.ELSEWHERE } })
+		local S = C.scene({ second = { price = 10200, spot = C.ELSEWHERE } })
 		local w, r = S.w, S.r
 		local button = C.open(S, screen)
 		if way == "after" then -- the button is used once for the first offer, and that ride cancelled
@@ -670,19 +670,19 @@ return function(T, A)
 		r.W.UI.RefreshNow()
 		button = screen.button(S)
 		local words = screen.words(S)
-		ok(H.visible(button) and C.says(r, words, 5200) and C.sees(r, C.ELSEWHERE), "control: the page shows the second offer")
+		ok(H.visible(button) and C.says(r, words, 10200) and C.sees(r, C.ELSEWHERE), "control: the page shows the second offer")
 		if way == "drawn" then ok(r:topAt(button) ~= r.env[screen.overlay], "control: the invisible button is away in the fight")
 		else eq(r:topAt(button), r.env[screen.overlay], "control: the invisible button lies on the drawn one") end
 		C.mark(S)
 		r:clickOn(button)
 		w:advance(0.3)
-		C.oneRequest(S, C.sent(S), way, { to = T.BOB, place = C.ELSEWHERE, price = 5200, words = words }, "a click after the switch")
+		C.oneRequest(S, C.sent(S), way, { to = T.BOB, place = C.ELSEWHERE, price = 10200, words = words }, "a click after the switch")
 		T.clean(w)
 	end
 
-	-- Two drivers, 51s and 52s: the words of the button itself name the most the booking can cost, and nobody dearer is ever asked.
+	-- Two drivers, 1g 1s and 1g 2s: the words of the button itself name the most the booking can cost, and nobody dearer is ever asked.
 	function C.wordsAreTheLimit(screen)
-		local S = C.scene({ second = { price = 5200 } })
+		local S = C.scene({ second = { price = 10200 } })
 		local w, r = S.w, S.r
 		local button = C.open(S, screen)
 		local words = screen.words(S)
@@ -694,7 +694,7 @@ return function(T, A)
 		w:advance(0.5)
 		local asks = C.sent(S).asks
 		eq(#asks, 2, "control: after her no the other one is asked")
-		A.promise(asks[2].price == 5200 and C.says(r, words, asks[2].price), "the button's own words name the dearest price it can book: " .. words)
+		A.promise(asks[2].price == 10200 and C.says(r, words, asks[2].price), "the button's own words name the dearest price it can book: " .. words)
 		T.clean(w)
 	end
 
@@ -712,25 +712,25 @@ return function(T, A)
 		return r.W.RideActive()
 	end
 
-	-- "Up to 52s": the first driver does not answer, the second raised her price meanwhile. She is not asked at the new price: the
+	-- "Up to 1g 2s": the first driver does not answer, the second raised her price meanwhile. She is not asked at the new price: the
 	-- player never saw it. (The booking goes on by itself after 20 s, with no new click.)
 	function C.laterDriverKeepsPrice(screen)
-		local S = C.scene({ second = { price = 5200 } })
+		local S = C.scene({ second = { price = 10200 } })
 		local w, r = S.w, S.r
 		local button = C.open(S, screen)
-		ok(C.says(r, screen.words(S), 5200), "control: the button says up to 52s")
+		ok(C.says(r, screen.words(S), 10200), "control: the button says up to 1g 2s")
 		C.mark(S)
 		r:clickOn(button)
 		w:advance(0.5)
 		local sent = C.sent(S)
 		eq(#sent.asks, 1, "control: the cheaper driver is asked first")
-		eq(sent.asks[1].price, C.SHOWN, "control: at 51s")
+		eq(sent.asks[1].price, C.SHOWN, "control: at 1g 1s")
 		S.b.offer.price = C.HIKED
 		w:advance(45)
 		eq(r.W.drivers[S.bkey] and r.W.drivers[S.bkey].price, C.HIKED, "control: the raise reached the rider")
 		sent = C.sent(S)
 		for _, x in ipairs(sent.asks) do
-			A.promise(x.price <= 5200, "a later driver of the booking costs no more than the click agreed to (asked " .. x.to .. " at "
+			A.promise(x.price <= 10200, "a later driver of the booking costs no more than the click agreed to (asked " .. x.to .. " at "
 				.. r.W.Money(x.price) .. ")")
 		end
 		T.clean(w)
@@ -752,7 +752,7 @@ return function(T, A)
 		return S
 	end
 	-- two drivers to one place, the cheaper one asked
-	function C.booked(screen, rider) return C.request(C.scene({ second = { price = 5200 }, rider = rider }), screen) end
+	function C.booked(screen, rider) return C.request(C.scene({ second = { price = 10200 }, rider = rider }), screen) end
 
 	function C.accepted(S)
 		local inc = S.a.W.incoming[1]
@@ -864,8 +864,8 @@ return function(T, A)
 		C.mark(S)
 		r:clickOn(button)
 		w:advance(0.3)
-		C.oneRequest(S, C.sent(S), "stuck", { to = shownDriver(screen), place = C.PLACE, most = screen.kind == "place" and 5200 or C.SHOWN }, "one click on Request")
-		A.promise(C.says(r, words, C.SHOWN) or C.says(r, words, 5200), "at a price its words said: " .. words)
+		C.oneRequest(S, C.sent(S), "stuck", { to = shownDriver(screen), place = C.PLACE, most = screen.kind == "place" and 10200 or C.SHOWN }, "one click on Request")
+		A.promise(C.says(r, words, C.SHOWN) or C.says(r, words, 10200), "at a price its words said: " .. words)
 		T.clean(w)
 	end
 

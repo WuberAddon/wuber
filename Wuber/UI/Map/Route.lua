@@ -14,33 +14,51 @@ local Mod = W.Module("UI.Map.Route", { "UI.Map.Base", "UI.Map.Pins" })
 local BaseMod = W.Mod("UI.Map.Base")
 local PinsMod = W.Mod("UI.Map.Pins")
 local MapMod = W.Mod("UI.Map.Map")
-local Accent = BaseMod.Accent
 local Canvas = BaseMod.Canvas
 local DOT = BaseMod.DOT
 local Driver = BaseMod.Driver
 local FLOW = BaseMod.FLOW
 local GAP = BaseMod.GAP
-local MAGENTA = BaseMod.MAGENTA
 local MAX_DOTS = BaseMod.MAX_DOTS
 local MEDIA = BaseMod.MEDIA
 local MapShown = BaseMod.MapShown
 local MapXY = BaseMod.MapXY
 local NewFrame = BaseMod.NewFrame
+local OnMap = BaseMod.OnMap
 local OpenMapPos = BaseMod.OpenMapPos
+local Pic = BaseMod.Pic
 local ROUTE = BaseMod.ROUTE
 local ShownMapID = BaseMod.ShownMapID
 local Stitched = BaseMod.Stitched
-local VIOLET = BaseMod.VIOLET
 local World = BaseMod.World
 local call = BaseMod.call
 local CanvasMetrics = PinsMod.CanvasMetrics
 local M = W.Map
 
 ---------------------------------------------------------------------------
--- The route line: flowing violet dots from the rider to the destination
+-- The route line: dots that flow from the rider to the destination, in the look's colour for a way (map.route), each on a dark one, so
+-- that they read on snow and on night
 ---------------------------------------------------------------------------
 
--- a line on a host frame: a holder (with the target ring) and a flow frame (the dots) that
+local UNDER = 1.55       -- the dark dot under each one, that much wider
+local END = 26           -- the dark ground under the ring at the destination (pixels)
+local LIGHT = 52         -- the soft light round it
+-- the first dots fade in where they appear (after the snap back)
+local function DotAlpha(r, k) return (r.alpha or 1) * (k == 0 and 0.3 or k == 1 and 0.7 or 1) end
+local function PaintDot(r, dot)
+	local a = DotAlpha(r, dot.k)
+	dot:SetVertexColor(r.r, r.g, r.b, a)
+	dot.under:SetVertexColor(0, 0, 0, 0.5 * a)
+end
+-- the colour of the theme and the look in force (again after a change)
+local function PaintRoute(r)
+	r.r, r.g, r.b = OnMap(W.Theme.Look("map.route"))
+	r.glow:SetVertexColor(r.r, r.g, r.b, 0.75)
+	r.ring:SetVertexColor(r.r, r.g, r.b, 1)
+	for i = 1, r.shownDots or 0 do PaintDot(r, r.dots[i]) end
+end
+
+-- a line on a host frame: a holder (with the ring round the destination) and a flow frame (the dots) that
 -- one looping Translation slides by one gap toward the destination, then snaps back
 local function NewRoute(host)
 	local r = { dots = {}, host = host }
@@ -54,14 +72,13 @@ local function NewRoute(host)
 	move:SetOffset(0, 0)
 	move:SetDuration(FLOW)
 	r.holder, r.flow, r.anim, r.move = holder, flow, ag, move
-	-- the destination: a soft glow and a ring
-	local glow = holder:CreateTexture(nil, "BACKGROUND")
-	glow:SetTexture(MEDIA .. "glow")
-	Accent(glow, 0.8)
-	local ring = holder:CreateTexture(nil, "ARTWORK")
-	ring:SetTexture(MEDIA .. "ring")
-	ring:SetVertexColor(MAGENTA[1], MAGENTA[2], MAGENTA[3], 1)
-	r.glow, r.ring = glow, ring
+	-- the destination: a soft glow, a ring and its dark ground
+	r.glow = Pic(holder, "glow", "glow", nil, "BACKGROUND", 0)
+	r.ring = Pic(holder, nil, "ring", nil, "ARTWORK", 0)
+	r.ground = Pic(holder, "discglow", "shadow", nil, "BACKGROUND", 1)
+	r.ground:SetVertexColor(0, 0, 0, 0.55)
+	PaintRoute(r)
+	W.Theme.OnTheme(holder, function() PaintRoute(r) end)
 	holder:Hide()
 	return r
 end
@@ -99,12 +116,10 @@ local function Clip(ax, ay, bx, by, x0, y0, x1, y1)
 	return t0, t1
 end
 
-local function Mix(a, b, t)
-	return a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t
-end
-
 -- draws the line from (ax, ay) to (bx, by) in the host's units (y downwards), clipped to
--- clip = { x0, y0, x1, y1 }. upp = host units per screen pixel. Returns whether it shows.
+-- clip = { x0, y0, x1, y1 }. upp = host units per screen pixel. opts.clear: no dot comes nearer to the destination's middle than that (in
+-- pixels); opts.room: the light round the destination goes no further from its middle than that (a small map with an edge near by).
+-- Returns whether it shows.
 local function RouteDraw(r, ax, ay, bx, by, upp, clip, opts)
 	opts = opts or {}
 	local dx, dy = bx - ax, by - ay
@@ -113,6 +128,7 @@ local function RouteDraw(r, ax, ay, bx, by, upp, clip, opts)
 	if len ~= len or len < gapPx * upp then RouteHide(r) return false end
 	local t0, t1 = Clip(ax, ay, bx, by, clip[1], clip[2], clip[3], clip[4])
 	if not t0 or t1 - t0 <= 0 then RouteHide(r) return false end
+	if opts.clear then t1 = math.min(t1, 1 - (opts.clear + dotPx * UNDER / 2) * upp / len) end
 	local ux, uy = dx / len, dy / len
 	local gap = math.max(gapPx * upp, (t1 - t0) * len / MAX_DOTS)
 	local size = dotPx * upp
@@ -121,42 +137,49 @@ local function RouteDraw(r, ax, ay, bx, by, upp, clip, opts)
 	local k1 = math.floor(t1 * len / gap + 1e-6) - 1
 	if k1 - k0 + 1 > MAX_DOTS then k1 = k0 + MAX_DOTS - 1 end
 	local n = 0
-	local alpha = opts.alpha or 1
+	r.alpha = opts.alpha
 	for k = k0, k1 do
 		n = n + 1
 		local dot = r.dots[n]
 		if not dot then
-			dot = r.flow:CreateTexture(nil, "ARTWORK")
+			dot = r.flow:CreateTexture(nil, "ARTWORK", nil, 1)
 			dot:SetTexture(MEDIA .. "circle")
+			dot.under = r.flow:CreateTexture(nil, "ARTWORK", nil, 0)
+			dot.under:SetTexture(MEDIA .. "circle")
+			dot.under:SetPoint("CENTER", dot, "CENTER", 0, 0)
 			r.dots[n] = dot
 		end
 		local d = k * gap
-		local f = d / len
-		local cr, cg, cb = Mix(VIOLET, MAGENTA, f)
-		-- the first dots fade in where they appear (after the snap back)
-		local a = alpha
-		if k == 0 then a = alpha * 0.3 elseif k == 1 then a = alpha * 0.7 end
-		dot:SetVertexColor(cr, cg, cb, a)
+		dot.k = k
+		PaintDot(r, dot)
+		dot.under:SetSize(size * UNDER, size * UNDER)
 		dot:SetSize(size, size)
 		dot:ClearAllPoints()
 		dot:SetPoint("CENTER", r.flow, "TOPLEFT", ax + ux * d, -(ay + uy * d))
 		dot:Show()
+		dot.under:Show()
 	end
-	for i = n + 1, #r.dots do r.dots[i]:Hide() end
+	for i = n + 1, #r.dots do r.dots[i]:Hide() r.dots[i].under:Hide() end
 	r.shownDots = n
 	-- the destination ring (only when it is in view)
 	if bx >= clip[1] and bx <= clip[3] and by >= clip[2] and by <= clip[4] then
 		r.ring:SetSize(16 * upp, 16 * upp)
 		r.ring:ClearAllPoints()
 		r.ring:SetPoint("CENTER", r.holder, "TOPLEFT", bx, -by)
-		r.glow:SetSize(34 * upp, 34 * upp)
+		local light = math.min(LIGHT, 2 * (opts.room or LIGHT)) * upp
+		r.glow:SetSize(light, light)
 		r.glow:ClearAllPoints()
 		r.glow:SetPoint("CENTER", r.holder, "TOPLEFT", bx, -by)
+		r.ground:SetSize(END * upp, END * upp)
+		r.ground:ClearAllPoints()
+		r.ground:SetPoint("CENTER", r.holder, "TOPLEFT", bx, -by)
 		r.ring:Show()
 		r.glow:Show()
+		r.ground:Show()
 	else
 		r.ring:Hide()
 		r.glow:Hide()
+		r.ground:Hide()
 	end
 	r.holder:Show()
 	-- the flow: restart only when the step really changed (a restart makes the dots jump)
@@ -179,7 +202,7 @@ end
 
 local mapRoute       -- the world map's line (made on first use)
 
--- the rider's ride, if the line should show: rider map, x, y, destination map, x, y
+-- the rider's ride, if the line should show: rider map, x, y, destination map, x, y, and the driver's key when it ends where they stand
 local function RouteEnds()
 	local ride = W.ride
 	if type(ride) ~= "table" or not ROUTE[ride.state] then return nil end
@@ -201,13 +224,13 @@ local function RouteEnds()
 			if ok and type(p) == "table" then place = p end
 		end
 	end
-	local dm, dx, dy
+	local dm, dx, dy, at
 	-- the driver stands where the summon goes: their spot when it is on the place's map
 	local d = Driver(ride.driverKey)
 	local drm, drx, dry
 	if d then drm, drx, dry = W.Num(d.mapID), W.Num(d.x), W.Num(d.y) end
 	if drm and drx and dry and (not place or W.Num(place.mapID) == drm) then
-		dm, dx, dy = drm, drx, dry
+		dm, dx, dy, at = drm, drx, dry, ride.driverKey
 	elseif place then
 		dm, dx, dy = W.Num(place.mapID), W.Num(place.x), W.Num(place.y)
 	end
@@ -216,7 +239,7 @@ local function RouteEnds()
 	local c1 = rm == dm and true or World(rm, rx, ry)
 	local c2 = rm == dm and true or World(dm, dx, dy)
 	if not (c1 and c2) or c1 ~= c2 then return nil end
-	return rm, rx, ry, dm, dx, dy
+	return rm, rx, ry, dm, dx, dy, at
 end
 
 -- the part of the canvas that is on screen, in canvas units: x0, y0, x1, y1
@@ -255,12 +278,13 @@ local function HideRoute()
 	RouteHide(mapRoute)
 end
 
+local wayOpts = {}
 local function UpdateRoute()
 	if not MapShown() then HideRoute() return end
 	local child = Canvas()
 	local shown = ShownMapID()
 	if not (child and shown) then HideRoute() return end
-	local rm, rx, ry, dm, dx, dy = RouteEnds()
+	local rm, rx, ry, dm, dx, dy, at = RouteEnds()
 	if not rm then HideRoute() return end
 	local stitched = Stitched()
 	local ax, ay, bx, by
@@ -286,7 +310,8 @@ local function UpdateRoute()
 		mapRoute.flow:SetFrameLevel(math.max(0, level + 1))
 	end
 	local x0, y0, x1, y1 = ViewRect(child, w, h, stitched)
-	RouteDraw(mapRoute, ax * w, ay * h, bx * w, by * h, 1 / s, { x0, y0, x1, y1 })
+	wayOpts.clear = at and PinsMod.Reach(at) or END / 2 -- it stops short of the ring round the driver's pin, or of the way's own
+	RouteDraw(mapRoute, ax * w, ay * h, bx * w, by * h, 1 / s, { x0, y0, x1, y1 }, wayOpts)
 end
 
 -- the same line on any frame (Home's mini map): fractions of the frame, from its top-left
@@ -330,7 +355,7 @@ function M.RouteOnPanel(frame, fromXY, toXY, opts)
 		r.flow:SetFrameLevel(level + 1)
 	end
 	RouteDraw(r, ax * w, ay * h, bx * w, by * h, 1, { 0, 0, w, h },
-		{ dot = W.Num(opts.dot), gap = W.Num(opts.gap), alpha = W.Num(opts.alpha) })
+		{ dot = W.Num(opts.dot), gap = W.Num(opts.gap), alpha = W.Num(opts.alpha), room = W.Num(opts.room) })
 	return r.handle
 end
 

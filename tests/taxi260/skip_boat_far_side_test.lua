@@ -2,6 +2,7 @@
 -- any open driver on the far continent when no own-destination driver is open.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
+local said = assert(loadfile(T.dir .. "/v3_bird/said.lua"))() -- (3.0.0) all the words of the card, top to bottom, the fare last
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 local function addDriver(r, key, opts)
@@ -43,10 +44,10 @@ test("skip_boat_far: far-continent driver is offered when no own-destination dri
 
 	local c = Mod.Card()
 	ok(c and H.visible(c), "zeppelin card shows for far-continent driver to Thunder Bluff")
-	eq(c.text.wuberText, "Skip the zeppelin? Mia summons to Thunder Bluff · 1g.", "card names Thunder Bluff")
-	ok(type(c.tipBody) == "string" and c.tipBody:find("Thunder Bluff", 1, true) ~= nil, "tooltip names Thunder Bluff")
+	eq(said(c), "Skip the zeppelin? Mia summons to Thunder Bluff · 1g", "card names Thunder Bluff")
+	ok(type(c.wuberShown.tip) == "string" and c.wuberShown.tip:find("Thunder Bluff", 1, true) ~= nil, "tooltip names Thunder Bluff")
 
-	r:clickOn(c.open)
+	r:clickOn(c.book)
 	w:advance(0.5)
 	eq(W.UI.state.confirmKey, "mia runner", "clicking Book opens Confirm for Mia")
 	T.clean(w)
@@ -68,7 +69,7 @@ test("skip_boat_far: own destination wins when both are open even if far-side is
 
 	local c = Mod.Card()
 	ok(c and H.visible(c), "card shows")
-	eq(c.text.wuberText, "Skip the zeppelin? Bob summons to Orgrimmar · 2g.", "own destination Orgrimmar wins over cheaper Thunder Bluff")
+	eq(said(c), "Skip the zeppelin? Bob summons to Orgrimmar · 2g", "own destination Orgrimmar wins over cheaper Thunder Bluff")
 	T.clean(w)
 end)
 
@@ -116,7 +117,7 @@ test("skip_boat_far: busy drivers are never offered; open far-side beats busy ow
 
 	local c = Mod.Card()
 	ok(c and H.visible(c), "open far-side driver shows when own-dest driver is busy")
-	eq(c.text.wuberText, "Skip the zeppelin? Mia summons to Thunder Bluff · 1g.", "offers open Thunder Bluff driver")
+	eq(said(c), "Skip the zeppelin? Mia summons to Thunder Bluff · 1g", "offers open Thunder Bluff driver")
 	T.clean(w)
 end)
 
@@ -139,7 +140,7 @@ test("skip_boat_far: two far-side drivers pick higher prominence over cheaper pr
 	w:advance(0.5)
 	local c = Mod.Card()
 	ok(c and H.visible(c), "card shows for prominent far-side driver")
-	eq(c.text.wuberText, "Skip the zeppelin? Mia summons to Thunder Bluff · 3g.", "higher prominence wins over lower price")
+	eq(said(c), "Skip the zeppelin? Mia summons to Thunder Bluff · 3g", "higher prominence wins over lower price")
 
 	W.UI.Prominence = origProm
 	T.clean(w)
@@ -163,7 +164,7 @@ test("skip_boat_far: two far-side drivers with equal prominence pick lower price
 	w:advance(0.5)
 	local c = Mod.Card()
 	ok(c and H.visible(c), "card shows for cheaper far-side driver")
-	eq(c.text.wuberText, "Skip the zeppelin? Bob summons to Gadgetzan · 1g.", "equal prominence picks cheaper price")
+	eq(said(c), "Skip the zeppelin? Bob summons to Gadgetzan · 1g", "equal prominence picks cheaper price")
 
 	W.UI.Prominence = origProm
 	T.clean(w)
@@ -254,7 +255,7 @@ test("skip_boat_far: boat dock gets boat wording for far-side driver", function(
 
 	local c = Mod.Card()
 	ok(c and H.visible(c), "boat card shows at Ratchet for far-side Stormwind driver")
-	eq(c.text.wuberText, "Skip the boat? Mia summons to Stormwind · 1g.", "uses boat wording for far-side driver")
+	eq(said(c), "Skip the boat? Mia summons to Stormwind · 1g", "uses boat wording for far-side driver")
 	T.clean(w)
 end)
 
@@ -277,6 +278,6 @@ test("skip_boat_far: Durotar towers prefer own-destination Grom'gol over nearer 
 
 	local c = Mod.Card()
 	ok(c and H.visible(c), "card shows on Durotar towers")
-	eq(c.text.wuberText, "Skip the zeppelin? Bob summons to Grom'gol · 2g.", "own-destination Grom'gol wins over nearer tower's far-side Booty Bay")
+	eq(said(c), "Skip the zeppelin? Bob summons to Grom'gol · 2g", "own-destination Grom'gol wins over nearer tower's far-side Booty Bay")
 	T.clean(w)
 end)

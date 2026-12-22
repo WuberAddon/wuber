@@ -2172,6 +2172,28 @@ do
 		end
 	end
 
+	-- (Theme.Anim says so before it fades a frame in or out) A portal that is alive on it keeps its strengths until that is over: it goes on
+	-- breathing, and the game would take none of them.
+	-- (speed: most portals hang on the same few frames, and what one climb has passed the next need not climb again)
+	local function hangsOn(on, frame, passed)
+		while on ~= nil and on ~= frame and not passed[on] do
+			passed[on] = true
+			on = on:GetParent()
+		end
+		return on == frame
+	end
+	W.Theme.BeforeFade = function(frame)
+		local passed = turningN > 0 and {}
+		for i = 1, turningN do
+			local ok, on = pcall(hangsOn, turning[i], frame, passed)
+			if ok and on then
+				held = held or {}
+				W.Theme.AfterFade(turning[i], letGo, letGo)
+				return
+			end
+		end
+	end
+
 	local current -- the one that is drawn now (should it fail)
 	stepPortals = function(dt)
 		if dt > 0.1 then dt = 0.1 end

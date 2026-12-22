@@ -3,6 +3,7 @@
 -- combat, during a ride, with no match; anchored beside the map, never over it; the click opens
 -- Confirm for that driver.
 local T = ...
+local said = assert(loadfile(T.dir .. "/v3_bird/said.lua"))() -- (3.0.0) all the words of the card, top to bottom, the fare last
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 local NODES = { { name = "Undercity, Tirisfal", type = "CURRENT", cost = 0, x = 0.42, y = 0.31 },
@@ -43,12 +44,12 @@ test("ui.bird: once per open beside the map, still there after 10 s, gone on clo
 	w:advance(0.5)
 	local c = Mod.Card()
 	ok(c and H.visible(c), "the card shows")
-	eq(c.text.wuberText, "Summon 30 sec. Fly about 9 min.", "its short line")
-	eq(c.sub.wuberText, "Mia · Tarren Mill · 50s", "its second line")
-	eq(c.open.label:GetText(), "Book", "the pill")
+	eq(c.text.wuberText .. ". " .. c.against.wuberText .. ".", "Summon 30 sec. Fly about 9 min.", "its short line")
+	eq(c.sub.wuberText .. " · " .. c.fare.wuberText, "Mia · Tarren Mill · 50s", "its second line")
+	eq(c.book.label:GetText(), "Book", "the pill")
 	local d, info = Mod.Pick()
 	eq(Mod.Message(d, info), "Skip the bird: Mia summons to Tarren Mill for 50s. Flying is about 23s and about 9 min. 50s - 23s = really about 27s, and about 9 min back.", "the old sentence is still what Mod.Message says")
-	ok(c.tipBody:find(Mod.Message(d, info), 1, true), "and the tooltip's second paragraph")
+	ok(c.wuberShown.tip:find(Mod.Message(d, info), 1, true), "and the tooltip's second paragraph")
 	local cr, mr = H.rect(c), H.rect(r.env.TaxiFrame)
 	ok(not overlaps(cr, mr), "never over the map")
 	ok(cr.l >= mr.l + mr.w - 0.5, "right of the map")
@@ -116,7 +117,7 @@ test("ui.bird: not with the setting off, in combat, during a ride, with no match
 	w:advance(0.5)
 	local c = Mod.Card()
 	ok(c and H.visible(c), "shown")
-	eq(c.text.wuberText, "Summon 30 sec. Fly about 9 min.", "its short line")
+	eq(c.text.wuberText .. ". " .. c.against.wuberText .. ".", "Summon 30 sec. Fly about 9 min.", "its short line")
 	local d, info = Mod.Pick()
 	eq(Mod.Message(d, info), "Skip the bird: Mia summons to Tarren Mill for 50s. Flying is 23s and 9 min. 50s - 23s = really 27s, and 9 min back.", "a measured flight: no about, in the sentence")
 	local cr, mr = H.rect(c), H.rect(tf)
@@ -165,7 +166,7 @@ test("ui.bird dock case 5: walking from Grom'gol tower to Undercity tower shows 
 	w:advance(0.5)
 	local c = Mod.Card()
 	ok(c and H.visible(c), "Kargath card shows at Grom'gol tower")
-	eq(c.text.wuberText, "Skip the zeppelin? Kar summons to Kargath · 50s.", "initial Kargath card text")
+	eq(said(c), "Skip the zeppelin? Kar summons to Kargath · 50s", "initial Kargath card text")
 
 	-- Open Undercity driver, set Silverpine guide step, walk to Undercity tower (same subzone, no ZONE_CHANGED)
 	dockDriver(r, "uc drv", "Mia Runner", "Undercity", 10000)
@@ -174,7 +175,7 @@ test("ui.bird dock case 5: walking from Grom'gol tower to Undercity tower shows 
 	w:advance(5.5)
 
 	ok(H.visible(c), "Undercity card replaces Kargath card")
-	eq(c.text.wuberText, "Skip the zeppelin? Mia summons to Undercity · 1g.", "prefers Undercity card matching guide")
+	eq(said(c), "Skip the zeppelin? Mia summons to Undercity · 1g", "prefers Undercity card matching guide")
 
 	W.Heading.Best, W.Heading.Targets = origBest, origTargets
 	T.clean(w)
@@ -200,13 +201,13 @@ test("ui.bird dock case 5: guide change re-evaluates dock card and prefers guide
 
 	local c = Mod.Card()
 	ok(c and H.visible(c), "card shows")
-	eq(c.text.wuberText, "Skip the zeppelin? Kar summons to Kargath · 50s.", "guide-matched Kargath beats Undercity")
+	eq(said(c), "Skip the zeppelin? Kar summons to Kargath · 50s", "guide-matched Kargath beats Undercity")
 
 	-- Switch guide destination to Silverpine Forest and fire real Heading.OnChange via USER_WAYPOINT_UPDATED
 	guidePlace = "Silverpine Forest"
 	r:setUserWaypoint(1421, 0.5, 0.5)
 	w:advance(1.0)
-	eq(c.text.wuberText, "Skip the zeppelin? Mia summons to Undercity · 2g.", "Heading.OnChange switches to Undercity card")
+	eq(said(c), "Skip the zeppelin? Mia summons to Undercity · 2g", "Heading.OnChange switches to Undercity card")
 
 	W.Heading.Best, W.Heading.Targets = origBest, origTargets
 	T.clean(w)
@@ -246,7 +247,7 @@ test("ui.bird dock case 5: dismissing a card with X keeps that crossing+place di
 	setPos(r, 1411, 0.5082, 0.1354, "Zeppelin Tower", "Durotar")
 	w:advance(5.5)
 	ok(H.visible(c), "Undercity card is not blocked by Kargath dismissal")
-	eq(c.text.wuberText, "Skip the zeppelin? Mia summons to Undercity · 1g.", "shows Undercity card")
+	eq(said(c), "Skip the zeppelin? Mia summons to Undercity · 1g", "shows Undercity card")
 	T.clean(w)
 end)
 
@@ -278,7 +279,7 @@ test("ui.bird dock case 5b: arrival at Tirisfal tower from Orgrimmar suppresses 
 	w:advance(35)
 	local c = Mod.Card()
 	ok(c and H.visible(c), "Orgrimmar card shows after >60s cooldown")
-	eq(c.text.wuberText, "Skip the zeppelin? Mia summons to Orgrimmar · 1g.", "Orgrimmar card text after cooldown")
+	eq(said(c), "Skip the zeppelin? Mia summons to Orgrimmar · 1g", "Orgrimmar card text after cooldown")
 	T.clean(w)
 end)
 
@@ -310,7 +311,7 @@ test("ui.bird dock case 5b: walking out of arrival spot and back in clears suppr
 
 	local c = Mod.Card()
 	ok(c and H.visible(c), "card shows after leaving and returning to tower without riding")
-	eq(c.text.wuberText, "Skip the zeppelin? Mia summons to Orgrimmar · 1g.", "Orgrimmar card text after walk-back")
+	eq(said(c), "Skip the zeppelin? Mia summons to Orgrimmar · 1g", "Orgrimmar card text after walk-back")
 	T.clean(w)
 end)
 
@@ -394,7 +395,7 @@ test("ui.bird dock case 5b: W.Heading.Arriving guard (safe on throw) and same-co
 	w:advance(0.5)
 	local c = Mod.Card()
 	ok(c and H.visible(c), "throwing W.Heading.Arriving is safely ignored")
-	eq(c.text.wuberText, "Skip the zeppelin? Mia summons to Orgrimmar · 1g.", "Orgrimmar card shows when Arriving throws")
+	eq(said(c), "Skip the zeppelin? Mia summons to Orgrimmar · 1g", "Orgrimmar card shows when Arriving throws")
 
 	W.Heading = origHeading
 	T.clean(w)

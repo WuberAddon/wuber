@@ -1,4 +1,4 @@
--- Layout scene for the "Get Wuber Helper" card (UI.Bird): title, body, URL line, Not now, Don't show again.
+-- Layout scene for the "Get Wuber Helper" card (UI.Bird): the large line, the sentence, Get it, Not now, Don't show again.
 -- Installed by tests/layout/extra_screens.lua. Matched by get_helper_card in lab/WuberLab/AutoLayout2.lua.
 local X = {}
 
@@ -54,9 +54,9 @@ end
 
 local function checkTexts(w, c)
 	if not (c and c:IsShown()) then return "Get Wuber Helper card did not show" end
-	if c.title:GetText() ~= w.L["Find drivers even when channels are busy"] then return "title mismatch" end
-	if c.body:GetText() ~= w.L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] then return "body mismatch" end
-	if c.link.label:GetText() ~= w.L["Get it at wuber.io/helper"] then return "link mismatch" end
+	if c.text:GetText() ~= w.L["Find drivers even when channels are busy"] then return "title mismatch" end
+	if c.line:GetText() ~= w.L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."] then return "body mismatch" end
+	if c.primary.label:GetText() ~= w.L["Get it"] then return "Get it button mismatch" end
 	if c.notNow.label:GetText() ~= w.L["Not now"] then return "Not now button mismatch" end
 	if c.never.label:GetText() ~= w.L["Don't show again"] then return "Don't show again button mismatch" end
 	return true
@@ -82,7 +82,7 @@ function X.install(L, W)
 		id = "get_helper_card",
 		side = "rider",
 		unfold = false,
-		title = "Get Wuber Helper card: title, body, URL line, Not now and Don't show again",
+		title = "Get Wuber Helper card: the large line, the sentence, Get it, Not now and Don't show again",
 		run = function(w)
 			clearStage(w)
 			local t = K and type(K.tour) == "function" and K.tour()

@@ -10,15 +10,15 @@ end
 
 return {
 	{
-		id = "[circle] <Button> @Card.lua",
+		id = "[back] <Button> @Window.lua",
 		on = "stow_shelf",
 		does = "The shelf's back button returns to Ride home.",
 		check = function(ctx) assert(screen(ctx) == "home", "not home: " .. tostring(screen(ctx))) end,
 	},
 	{
-		id = "Find a summon <Button> @Card.lua",
+		id = "Hitch <Button> @Card.lua",
 		on = "stow_shelf",
-		does = "Find a summon opens that spot's place page (the confirm page when a driver there can be booked at once).",
+		does = "A Stowaway's row opens that spot's place page (the confirm page when a driver there can be booked at once).",
 		check = function(ctx) assert(screen(ctx) == "place" or screen(ctx) == "confirm", "not the place: " .. tostring(screen(ctx))) end,
 	},
 	{
@@ -28,13 +28,13 @@ return {
 		check = function(ctx) assert(screen(ctx) == "stowList", "not the list: " .. tostring(screen(ctx))) end,
 	},
 	{
-		id = "[circle] <Button> @Card.lua",
+		id = "[back] <Button> @Window.lua",
 		on = "stow_stage_lift",
 		does = "The game page's back button leaves the (demo) game.",
 		check = function(ctx) assert(screen(ctx) == "home", "not home: " .. tostring(screen(ctx))) end,
 	},
 	{
-		id = "[color] <Button> @Stage.lua",
+		id = "[glow] <Button> @Stage.lua",
 		on = "stow_stage_lift",
 		does = "A click on the play area raises the pad and lets it go again.",
 		check = function(ctx)
@@ -43,13 +43,13 @@ return {
 		end,
 	},
 	{
-		id = "[glow] <Button> @Stage.lua",
+		id = "[circle] <Button> @Stage.lua",
 		on = "stow_stage_address",
 		does = "A rune clicked when the game listens counts as a hit or a miss.",
 		setup = function(ctx)
 			local s
 			for _, ctl in ipairs(ctx.Lib.controls(ctx)) do
-				if ctl.id == "[glow] <Button> @Stage.lua" then
+				if ctl.id == "[circle] <Button> @Stage.lua" then
 					local f = ctl.f
 					while f and not f.wuberStage do f = f:GetParent() end
 					s = f and f.wuberStage
@@ -69,13 +69,13 @@ return {
 		end,
 	},
 	{
-		id = "[circle] <Button> @Card.lua",
+		id = "[back] <Button> @Window.lua",
 		on = "stow_payoff",
 		does = "The payoff's back button leaves the (demo) game.",
 		check = function(ctx) assert(screen(ctx) == "home", "not home: " .. tostring(screen(ctx))) end,
 	},
 	{
-		id = "Picked up! <Button> @Stage.lua",
+		id = "[glow] <Button> @Stage.lua",
 		on = "stow_payoff",
 		does = "A click on the finished card changes nothing.",
 		check = function(ctx) assert(screen(ctx) == "stowGame", "left the card: " .. tostring(screen(ctx))) end,
@@ -87,10 +87,19 @@ return {
 		check = function(ctx) assert(screen(ctx) == "stowList", "not the list: " .. tostring(screen(ctx))) end,
 	},
 	{
-		id = "[circle] <Button> @Card.lua",
+		id = "[back] <Button> @Window.lua",
 		on = "stow_list",
 		does = "The list's back button returns to the shelf.",
 		check = function(ctx) assert(screen(ctx) == "stow", "not the shelf: " .. tostring(screen(ctx))) end,
+	},
+	{
+		id = "[ring] <Button> @List.lua",
+		on = "stow_list",
+		does = "A click on a place of the album shows that Stowaway in the portal.",
+		check = function(ctx)
+			local p = ctx.W.UI.state.screens.stowList
+			assert(screen(ctx) == "stowList" and p.chosen == ctx.ctl.f.id, "not chosen: " .. tostring(p.chosen))
+		end,
 	},
 	-- (2.7.0) the chip beside "Where to?" on the Where to? page: the day's count, "here", or all picked up; each opens the page
 	{

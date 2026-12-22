@@ -58,7 +58,7 @@ local function textRect(fs)
 	return r
 end
 
-test("d4 e: the World view draws no gold except on price tags (routes, rings, arrow, names are violet)", function()
+test("d4 e: the World view draws no gold except on price tags (routes and arrow are violet)", function()
 	local w, r, W, Mod, wm, holder = setup("Orgrimmar", 123 * 10000 + 45 * 100 + 67)
 	local bad = {}
 	for _, e in ipairs(regions(holder)) do
@@ -68,12 +68,14 @@ test("d4 e: the World view draws no gold except on price tags (routes, rings, ar
 		end
 	end
 	eq(table.concat(bad, "; "), "", "gold drawn outside a price tag")
-	ok(wm.seaArrow and wm.seaArrow.label and wm.seaArrow.label:IsShown(), "control: the sea arrow is drawn")
+	ok(wm.seaArrow and wm.seaArrow.label and wm.seaArrow.label:IsVisible(), "control: the sea arrow is drawn")
 	local acc = W.Theme.C.accent
 	local function isAccent(c) return c and math.abs(c[1] - acc[1]) < 0.01 and math.abs(c[2] - acc[2]) < 0.01 and math.abs(c[3] - acc[3]) < 0.01 end
-	ok(isAccent(colourOf(wm.seaArrow.label)), "the arrow's words are the accent violet")
-	ok(isAccent(colourOf(wm.seaArrow.line)), "the arrow is the accent violet")
-	ok(isAccent(colourOf(wm.focusRing)), "the ring on the booked place is the accent violet")
+	-- (3.0.0) the arrow is a head on the crossing itself, its words stand on a solid tag in the text's own ink; Wuber's portal, not a
+	-- ring, opens at the booked place
+	ok(isAccent(colourOf(wm.seaArrow.head1)) and isAccent(colourOf(wm.seaArrow.head2)), "the arrow is the accent violet")
+	ok(wm.seaArrow.tag:IsVisible(), "its words stand on a tag")
+	ok(wm.focusRing:IsVisible(), "the booked place is marked")
 	local n = 0
 	for _, l in ipairs(wm.gold.list) do
 		if l:IsShown() then n = n + 1 if not isAccent(colourOf(l)) then ok(false, "a route line is not the accent") break end end
@@ -82,7 +84,7 @@ test("d4 e: the World view draws no gold except on price tags (routes, rings, ar
 	T.clean(w)
 end)
 
-test("d4 e: the map's labels are Inter at caption size and no two of them touch", function()
+test("d4 e: the map's labels are Inter at caption size (the continents' names one larger) and no two of them touch", function()
 	for _, spot in ipairs({ "Orgrimmar", "Undercity" }) do
 		local w, r, W, Mod, wm, holder = setup("Orgrimmar", 123 * 10000 + 45 * 100 + 67, spot)
 		local boxes = {}
@@ -99,7 +101,7 @@ test("d4 e: the map's labels are Inter at caption size and no two of them touch"
 			if not b.name:find("^legend") then
 				local path, size = b.fs:GetFont()
 				ok(tostring(path):find("Inter", 1, true), b.name .. " is not in Inter (" .. tostring(path) .. ")")
-				eq(size, Th.DrawnSize and Th.DrawnSize("caption") or 11, b.name .. " is not at caption size")
+				eq(size, Th.DrawnSize(b.name:find("^continent") and "sub" or "caption"), b.name .. " is not at its size")
 			end
 		end
 		for i = 1, #boxes do

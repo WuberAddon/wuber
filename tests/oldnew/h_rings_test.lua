@@ -10,7 +10,7 @@ X.same("rings: eight drivers at three places and two riders find each other; one
 	local ds, names = {}, { "Ada Lock", "Bo Lock", "Cy Lock", "Di Lock", "Ed Lock", "Fi Lock", "Gil Lock", "Hap Lock" }
 	local spots = { "Ratchet", "Gadgetzan", "Crossroads" }
 	for i, n in ipairs(names) do
-		ds[i] = P.driver(w, n, { spot = spots[(i - 1) % 3 + 1], price = 5000 + i * 100, clickerNames = { n:match("^%a+") .. " One", n:match("^%a+") .. " Two" } })
+		ds[i] = P.driver(w, n, { spot = spots[(i - 1) % 3 + 1], price = 10000 + i * 100, clickerNames = { n:match("^%a+") .. " One", n:match("^%a+") .. " Two" } })
 	end
 	T.settle(w)
 	for _, d in ipairs(ds) do
@@ -30,7 +30,7 @@ X.same("rings: eight drivers at three places and two riders find each other; one
 	-- changes long after she asked
 	P.idle(w, 70)
 	ds[3].W.Drive.SetPaused(true)
-	ds[4].W.Drive.SetPrice(9000)
+	ds[4].W.Drive.SetPrice(14000)
 	P.idle(w, 60)
 	eq(r1.W.drivers[P.key("Cy Lock")].state, "paused", "the change is heard")
 	w:closeClient(ds[2], true)

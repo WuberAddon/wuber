@@ -312,11 +312,9 @@ return function(Hunt)
 			if M.Driver() ~= key(f.name) then
 				ctx:fail("The mid-flight offer names a different driver than the one who summons to Ratchet.", tostring(M.Driver()))
 			end
-			local want = "Book · " .. ctx.W.Money(c.W.Char().price)
-			local found
-			for _, t in ipairs(ctx:texts()) do if t:find(want, 1, true) then found = true end end
-			if not found then
-				ctx:fail("The offer card's button does not say " .. want .. ", the driver's price.", seenList(ctx))
+			local want = ctx.W.Money(c.W.Char().price)
+			if cd.fare:GetText() ~= want or not cd.fare:IsVisible() then
+				ctx:fail("The offer card does not say " .. want .. ", the driver's price.", seenList(ctx))
 			end
 		end,
 	}
@@ -489,11 +487,9 @@ return function(Hunt)
 			if not cd then ctx:na("the card went") end
 			local seenD = ctx.W.UI.Driver(key(f.name))
 			if not (seenD and seenD.price == newp) then ctx:na("my list does not have the new price") end
-			local old = "Book · " .. ctx.W.Money(f.price)
-			for _, t in ipairs(ctx:texts()) do
-				if t:find(old, 1, true) then
-					ctx:fail("The driver raised his price to " .. ctx.W.Money(newp) .. " and the offer card still says " .. old .. ".", seenList(ctx))
-				end
+			local said = cd.fare:GetText()
+			if said ~= ctx.W.Money(newp) then
+				ctx:fail("The driver raised his price to " .. ctx.W.Money(newp) .. " and the offer card still says " .. tostring(said) .. ".", seenList(ctx))
 			end
 		end,
 	}
