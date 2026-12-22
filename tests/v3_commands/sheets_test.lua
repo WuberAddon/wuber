@@ -72,7 +72,7 @@ test("v3 sheets data: Send feedback: off with a reason until something is typed,
 	local d = Mod.Data({ mode = "feedback", note = "" })
 	eq(d.title, "Send feedback") eq(d.ask, "What would make Wuber better?") eq(d.how, nil) eq(d.report, nil) eq(d.sent, nil)
 	has(d.under, "The Wuber Helper sends it after you log out or /reload.")
-	eq(d.main.label, "Send") eq(d.main.off, "What would make Wuber better?")
+	eq(d.main.label, "Send") eq(d.main.off, "Type something first.")
 	d = Mod.Data({ mode = "feedback", note = " \n\t " }, d)
 	ok(d.main.off, "spaces are nothing typed")
 	d = Mod.Data({ mode = "feedback", note = "More maps" }, d)
@@ -128,7 +128,7 @@ test("v3 sheets: every field of the data is drawn, and drawn again when it chang
 	end
 	local function read(f)
 		return {
-			title = f.title:GetText(), how = f.how:GetText(), ask = f.noteLbl:GetText(), under = f.info:GetText(),
+			title = f.title:GetText(), how = f.how:GetText(), ask = f.noteLbl:GetText(), askTitle = f.note.edit.wuberTip.title(), under = f.info:GetText(),
 			reportHead = f.copyLbl and f.copyLbl:GetText(), report = f.copy and f.copy:Text(), sent = f.status and f.status:GetText(),
 			label = f.main.label:GetText(), askTip = f.note.edit.wuberTip.text(), reportTip = f.copy and f.copy.edit.wuberTip.text(),
 			reportTitle = f.copy and f.copy.edit.wuberTip.title(),
@@ -146,9 +146,9 @@ test("v3 sheets: every field of the data is drawn, and drawn again when it chang
 		end
 	end
 	check(UI.Bug.Open, function() return UI.Bug.frame end,
-		{ "title", "how", "ask", "askTip", "reportHead", "report", "reportTitle", "reportTip", "label" })
+		{ "title", "how", "ask", "askTitle", "askTip", "reportHead", "report", "reportTitle", "reportTip", "label" })
 	check(UI.Bug.OpenNetReport, function() return UI.Bug.frame end, { "title", "how", "under", "report" })
-	check(UI.Bug.OpenFeedback, function() return UI.Bug.feedbackFrame end, { "title", "ask", "askTip", "under", "sent", "label" })
+	check(UI.Bug.OpenFeedback, function() return UI.Bug.feedbackFrame end, { "title", "ask", "askTitle", "askTip", "under", "sent", "label" })
 	T.clean(w)
 end)
 
@@ -157,7 +157,10 @@ local function inside(outer, inner, what)
 	ok(i.l >= o.l - 0.6 and i.b >= o.b - 0.6 and i.l + i.w <= o.l + o.w + 0.6 and i.b + i.h <= o.b + o.h + 0.6, what)
 end
 
-test("v3 sheets: the box with the report takes what the words leave, in each of the three, folded and wide", function()
+-- how many lines the text itself has
+local function linesOf(text) return select(2, text:gsub("\n", "")) + 1 end
+
+test("v3 sheets: the box with the report is as tall as its words and takes what is left over; more than fits scrolls, folded and wide", function()
 	local w, c, W, UI = start(false, { screenW = 1920, screenH = 1080, wide = true }) -- (room to unfold)
 	W.db.coach = true -- (the first-open guide keeps it folded)
 	UI.Toggle(true) w:advance(8) -- (past the splash)
@@ -166,25 +169,31 @@ test("v3 sheets: the box with the report takes what the words leave, in each of 
 	local function check(what, parts)
 		w:advance(1)
 		f = UI.Bug.frame
+		local scroll = f.column.scroll
+		eq(scroll.offset, 0, what .. ": it opens at its top")
 		local body = H.rect(f.body)
 		local k = body.h / f.body:GetHeight()
 		local last
-		for _, name in ipairs(parts) do
+		for i, name in ipairs(parts) do
 			local r = H.rect(f[name])
 			ok(H.visible(f[name]), what .. ": " .. name .. " shows")
-			inside(f.body, f[name], what .. ": " .. name .. " stands inside the sheet")
+			if scroll.max == 0 or i < #parts then inside(f.body, f[name], what .. ": " .. name .. " stands inside the sheet") end
 			if last then ok(r.b + r.h <= last.b + 0.6, what .. ": " .. name .. " stands under the one before") end
 			last = r
 		end
-		ok(math.abs(last.b - body.b - 16 * k) < 1.5, what .. ": the last one ends at the sheet's room: " .. (last.b - body.b) / k)
 		ok(H.rect(f.copy).h / k >= 120, what .. ": the report has room")
+		ok(f.copy:GetHeight() >= linesOf(f.copy:Text()) * W.Theme.DrawnSize("caption"), what .. ": no line of it is cut")
+		ok(H.rect(f.copy).b + H.rect(f.copy).h - body.b > 100 * k, what .. ": its first lines are in sight")
+		if scroll.max > 0 then scroll:ScrollTo(scroll.max, true) last = H.rect(f[parts[#parts]]) end
+		ok(math.abs(last.b - body.b - 16 * k) < 1.5, what .. ": the last one ends at the sheet's room: " .. (last.b - body.b) / k)
+		return scroll.max > 0
 	end
 	for _, wide in ipairs({ false, true, false }) do
 		UI.WindowWide(wide)
 		w:advance(2)
 		local on = wide and "wide" or "folded"
 		eq(UI.Fold.IsUnfolded(), wide, "control: " .. on .. " " .. tostring(select(2, UI.Fold.Fits())))
-		UI.Bug.Open() check(on .. " bug", { "how", "noteLbl", "note", "copyLbl", "copy" })
+		UI.Bug.Open() ok(check(on .. " bug", { "how", "noteLbl", "note", "copyLbl", "copy" }), "control: this report is longer than the sheet")
 		UI.Bug.OpenImprove() check(on .. " improve", { "how", "copy", "info" })
 		ok(not f.note:IsShown() and not f.copyLbl:IsShown(), "no box to type in")
 		UI.Bug.OpenNetReport() check(on .. " network", { "how", "copy", "info" })
@@ -195,7 +204,97 @@ test("v3 sheets: the box with the report takes what the words leave, in each of 
 	w:advance(2)
 	check("opened wide under it", { "how", "copy", "info" })
 	ok(f.copy:GetWidth() > before + 50, "control: it is wider now")
+	-- the words of the player: the box grows with them, a word without an end too
+	UI.Bug.Open() w:advance(1)
+	local low = f.note:GetHeight()
+	c:type(f.note.edit, ("a line\n"):rep(11) .. "the last", false)
+	ok(f.note:GetHeight() >= 12 * W.Theme.DrawnSize("sub") and f.note:GetHeight() > low, "twelve lines: " .. f.note:GetHeight())
+	c:type(f.note.edit, ("W"):rep(500), false)
+	ok(f.note:GetHeight() >= 500 * W.Theme.MeasureText("W", "sub", "medium") / f.note:GetWidth() * W.Theme.DrawnSize("sub"), "one endless word: " .. f.note:GetHeight())
+	c:type(f.note.edit, "", false)
+	eq(f.note:GetHeight(), low, "and it shrinks again")
 	eq(#w.errors, 0, tostring(w.errors[1]))
+	T.clean(w)
+end)
+
+test("v3 sheets: in the wide window the card stands in the middle, no wider than reads well; the dim covers the page and closes it", function()
+	local w, c, W, UI = start(false, { screenW = 1920, screenH = 1080, wide = true })
+	W.db.coach = true
+	UI.Toggle(true) w:advance(8)
+	UI.SelectTab("Ride")
+	for _, s in ipairs({ { UI.Bug.Open, "frame" }, { UI.Bug.OpenFeedback, "feedbackFrame" } }) do
+		for _, wide in ipairs({ false, true, false }) do
+			UI.WindowWide(wide) w:advance(2)
+			eq(UI.Fold.IsUnfolded(), wide, "control: " .. tostring(select(2, UI.Fold.Fits())))
+			s[1]()
+			local f = UI.Bug[s[2]]
+			for _, at in ipairs({ 0.1, 2 }) do -- (while it rises, and at rest)
+				w:advance(at)
+				local win, card, dim = H.rect(UI.state.win), H.rect(f.card), H.rect(f.dim)
+				local k = win.w / UI.state.win:GetWidth()
+				local what = s[2] .. (wide and " wide " or " folded ") .. at
+				ok(math.abs((card.l + card.w / 2) - (win.l + win.w / 2)) < 1, what .. ": in the middle")
+				ok(math.abs(card.w / k - math.min(520, UI.state.win:GetWidth())) < 1.1, what .. ": the card is " .. card.w / k)
+				ok(math.abs(dim.w - win.w) < 1 and math.abs(H.rect(f).w - win.w) < 1, what .. ": the dim, and what tells the slots that they are covered, is the whole page")
+			end
+			if wide then
+				local win, card = H.rect(UI.state.win), H.rect(f.card)
+				local x, y = (win.l + card.l) / 2, card.b + 30
+				ok(H.rect(f.catch).l < x and H.rect(f.catch).b < y, "control: beside the card")
+				f.catch:GetScript("OnMouseDown")(f.catch, "LeftButton")
+			else f:Close() end
+			w:advance(1)
+			ok(not f.holder:IsShown(), "closed")
+		end
+	end
+	eq(#w.errors, 0, tostring(w.errors[1]))
+	T.clean(w)
+end)
+
+test("v3 sheets: a key typed does not read the whole window, and opening does", function()
+	local w, c, _, UI = start()
+	UI.Toggle(true) w:advance(2)
+	local win, n = UI.state.win, 0
+	local real = win.GetChildren
+	win.GetChildren = function(self) n = n + 1 return real(self) end
+	UI.Bug.Open() w:advance(2)
+	ok(n > 0, "control: it is read for the place of the sheet")
+	n = 0
+	for i = 1, 20 do c:type(UI.Bug.frame.note.edit, ("x"):rep(i), false) end
+	eq(n, 0, "twenty keys")
+	win.GetChildren = nil
+	T.clean(w)
+end)
+
+test("v3 sheets: title, label and words are three sizes, the boxes are no black wells, and all of it reads in every theme", function()
+	local w, _, W, UI = start()
+	local Th = W.Theme
+	UI.Bug.OpenFeedback() w:advance(1)
+	UI.Bug.Open() w:advance(1)
+	local function size(fs) return (select(2, fs:GetFont())) end
+	for _, f in ipairs({ UI.Bug.frame, UI.Bug.feedbackFrame }) do
+		ok(size(f.title) > size(f.noteLbl) and size(f.noteLbl) > size(f.info), "three steps: " .. size(f.title) .. " " .. size(f.noteLbl) .. " " .. size(f.info))
+		eq(f.note.well, "raised")
+	end
+	eq(UI.Bug.frame.copy.well, "raised")
+	for id in pairs(Th.THEMES) do
+		Th.SetTheme(id) w:advance(0.1)
+		for _, words in ipairs({ "white", "quiet" }) do
+			local on = Th.Contrast(words, "raised")
+			ok(on >= 4.5, id .. ": " .. words .. " in a box reads at " .. on)
+		end
+	end
+	T.clean(w)
+end)
+
+test("v3 sheets: a tooltip never says its own title again", function()
+	local w, _, _, _, Mod = start()
+	for _, mode in ipairs({ "bug", "feedback", "improve", "netreport" }) do
+		local d = Mod.Data({ mode = mode, note = "" })
+		if d.ask then ok(d.askTitle and d.askTip and d.askTitle ~= d.askTip, mode .. ": " .. tostring(d.askTip)) end
+		if d.report then ok(d.reportTitle and d.reportTitle ~= d.reportTip, mode .. ": report") end
+		ok(d.main.off == nil or d.main.off ~= d.ask, mode .. ": the reason is no question")
+	end
 	T.clean(w)
 end)
 
@@ -207,7 +306,7 @@ test("v3 sheets: feedback: Send is off and says why, on once typed, and after it
 	UI.Toast = function(text, ...) toasts[#toasts + 1] = text return real(text, ...) end
 	ok(f.send.inactive, "nothing typed: off")
 	c:clickOn(f.send)
-	eq(toasts[1], "What would make Wuber better?", "the click says why")
+	eq(toasts[1], "Type something first.", "the click says why")
 	toasts = {}
 	local low = H.rect(f.card)
 	c:type(f.note.edit, "More maps", false)
@@ -218,13 +317,15 @@ test("v3 sheets: feedback: Send is off and says why, on once typed, and after it
 	eq(#toasts, 0, "and no toast: " .. tostring(toasts[1]))
 	ok(f.send.inactive, "off again")
 	ok(H.rect(f.card).h > low.h, "the sheet made room for the line")
+	ok(H.visible(f.tick) and H.rect(f.tick).l < H.rect(f.status).l, "a tick stands before it")
+	inside(f.body, f.tick, "inside the sheet too")
 	inside(f.body, f.status, "the line stands inside the sheet")
 	c:type(f.note.edit, "M", false)
-	ok(not f.status:IsShown(), "the next key takes the line away")
+	ok(not f.status:IsShown() and not f.tick:IsShown(), "the next key takes the line away")
 	-- closed and opened: a fresh one
 	UI.Bug.CloseFeedback() w:advance(1)
 	UI.Bug.OpenFeedback()
-	eq(f.note:Text(), "") ok(f.send.inactive, "off") ok(not f.status:IsShown(), "no line")
+	eq(f.note:Text(), "") ok(f.send.inactive, "off") ok(not f.status:IsShown() and not f.tick:IsShown(), "no line")
 	T.clean(w)
 end)
 

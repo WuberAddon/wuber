@@ -888,7 +888,8 @@ local SAY = {}
 function SAY.bug(out, arg)
 	out.title = W.L["Report a bug"]
 	out.how = oopsLines() and HOW.oops or HOW.how
-	out.ask, out.askTip = W.L["What happened?"], W.L["Type what you did and what went wrong. It goes into the report below. Names are left out."]
+	out.ask, out.askTitle = W.L["What happened?"], W.L["What happened?"]
+	out.askTip = W.L["Type what you did and what went wrong. It goes into the report below. Names are left out."]
 	out.reportHead = W.L["Your report"]
 	out.report = Bug.Report(arg.note)
 	out.reportTitle = W.L["Your report"]
@@ -908,20 +909,21 @@ function SAY.netreport(out) copySheet(out, NET, netReport() or NET.rowEmpty) end
 
 function SAY.feedback(out, arg)
 	out.title = W.L["Send feedback"]
-	out.ask, out.askTip = W.L["What would make Wuber better?"], W.L["What would make Wuber better?"]
+	out.ask, out.askTitle = W.L["What would make Wuber better?"], W.L["Send feedback"]
+	out.askTip = W.L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."]
 	out.under = W.L["The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."]
 	out.sent = arg.sent and W.L["Sent next time the Wuber Helper runs."] or nil
 	out.main.label = W.L["Send"]
 	out.main.tip = W.L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."]
 	out.main.act, out.main.arg = "send", arg.note
-	out.main.off = trimmed(arg.note) == "" and W.L["What would make Wuber better?"] or nil
+	out.main.off = trimmed(arg.note) == "" and W.L["Type something first."] or nil
 end
 
 -- Mod.Data({ mode =, note =, sent = }, out) -> out. mode: "bug", "improve", "netreport" or "feedback"; note: the words typed
--- so far; sent: they were saved a moment ago. out: title, how (the words on top), ask and askTip (the box to type in), report
+-- so far; sent: they were saved a moment ago. out: title, how (the words on top), ask (over the box to type in) with askTitle and askTip, report
 -- (the text to copy) with reportHead, reportTitle and reportTip, under (the line below), sent, main (the button; "Select all"
 -- touches only the sheet itself, so it has no act).
-local WORDS = { "title", "how", "ask", "askTip", "reportHead", "report", "reportTitle", "reportTip", "under", "sent" }
+local WORDS = { "title", "how", "ask", "askTitle", "askTip", "reportHead", "report", "reportTitle", "reportTip", "under", "sent" }
 function Mod.Data(arg, out)
 	out = out or {}
 	for _, k in ipairs(WORDS) do out[k] = nil end
@@ -965,7 +967,7 @@ end
 local function titleDrop(f)
 	local win = f.win
 	local wt = tonumber(win:GetTop())
-	if not wt then return 0 end
+	if not wt then return 0 end -- (nothing has a place yet)
 	local head, drop, seen = UI.HEAD_H, 0, {}
 	local function walk(fr, depth)
 		if seen[fr] or fr == f.holder or depth > 8 then return end
@@ -989,11 +991,19 @@ end
 -- (E3b-01) the holder is the whole screen from the window's top down to the tab bar (or the foot): the dim lies over
 -- the page whole, the header zone too, so no page row is cut by the sheet's edge; the dim's header strip takes no
 -- mouse (T.Sheet opts.head), so the header's buttons (fold, x, Wide, back) stay usable
+-- (3.0.0) In the wide window the card is no wider than reads well and stands in the middle; the dim still covers the whole page.
+local READS = 520
 local function place(f)
 	f.foot, f.wide = sheetFoot(), f.win:GetWidth()
+	f.side = math.max(0, math.floor((f.wide - READS) / 2))
+	if not f.run then -- (while it moves, its next step puts it there)
+		f.card:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+		f.card:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+	end
 	f.holder:ClearAllPoints()
 	f.holder:SetPoint("TOPLEFT", f.win, "TOPLEFT", 0, 0)
 	f.holder:SetPoint("BOTTOMRIGHT", f.win, "BOTTOMRIGHT", 0, f.foot)
+	if f.whole then f.drop = titleDrop(f) end -- (it reads the whole window: once for a place, never for a key that is typed)
 end
 
 -- (#952) True while the big Drive button is docked in the Drive tab's slot (FULLSCREEN_DIALOG, win + 100): a sheet at
@@ -1047,7 +1057,7 @@ end
 local HEAD = 44 -- (a sheet's head with a title of one line, as T.Sheet has it for one that is as tall as what is in it)
 local function layout(f)
 	if f.FitColumn then return f.FitColumn() end
-	f:SetSheetHeight(math.max(300, f.win:GetHeight() - UI.HEAD_H - f.foot - titleDrop(f)))
+	f:SetSheetHeight(math.max(300, f.win:GetHeight() - UI.HEAD_H - f.foot - f.drop))
 	f.card.topPad = HEAD + math.ceil(T.LineExtra(f.title))
 	f.card.layFoot()
 	f.column:Layout()
@@ -1069,7 +1079,7 @@ local function words(fs, text)
 	fs:SetShown(text ~= nil)
 end
 
-local FIELDS = { "mode", "title", "how", "ask", "askTip", "reportHead", "report", "reportTitle", "reportTip", "under", "sent", "main" }
+local FIELDS = { "mode", "title", "how", "ask", "askTitle", "askTip", "reportHead", "report", "reportTitle", "reportTip", "under", "sent", "main" }
 local function paint(f)
 	local d = Mod.Data(f.arg, f.data)
 	f.data = d
@@ -1084,28 +1094,67 @@ local function paint(f)
 			f.copy:SetText(d.report)
 		else
 			words(f.status, d.sent)
+			f.tick:SetShown(d.sent ~= nil)
 		end
 		f.main:Offer(d.main, Mod)
 	end
 	layout(f)
 end
 
+-- three steps: the title, what a box is for, the words round it
 local function head(parent)
-	return T.Text(parent, "caption", "white", "LEFT", "bold")
+	return T.Text(parent, "body", "white", "LEFT", "bold")
 end
 local function small(parent)
-	return T.Text(parent, "caption", "quiet", "LEFT", "regular")
+	return T.Text(parent, "sub", "quiet", "LEFT", "regular")
+end
+
+-- A box of several lines, a quiet step out of the sheet: at least least high and as tall as its words, so none is ever cut or out
+-- of sight; the sheet scrolls. fills: the column gives it more when there is room. opts: as T.Field has them.
+local INSET, AIR = 10, 8 -- (T.Field's own room beside and over the words of such a box)
+local function box(f, least, fills, opts)
+	opts.multi, opts.colour = true, "raised"
+	local field = T.Field(f.column.body, 200, least, opts)
+	field.hint:SetTextColor(T.RGB("quiet"))
+	Try(field.inner, "SetClipsChildren", true)
+	-- how many lines the box makes of one line of the text. Kept, for a key changes one or two of them in a long report.
+	local kept, many, keptAt = {}, 0, nil
+	local function wraps(line, room)
+		local n = kept[line]
+		if n then return n end
+		n = T.ParaLines(line, opts.size, "medium", room)
+		for word in line:gmatch("%S+") do -- (one that is wider than the box goes on in the next line)
+			if #word > 20 then n = n + math.floor(T.MeasureText(word, opts.size, "medium") * 1.07 / room) end
+		end
+		kept[line], many = n, many + 1
+		return n
+	end
+	function field.Fit(self, width)
+		if self:GetWidth() ~= width then self:SetWidth(width) end
+		local text, room = self:Text(), math.max(1, width - 2 * INSET)
+		local at = room .. "/" .. T.textEpoch -- (another width, another size of the words)
+		if keptAt ~= at or many > 300 then kept, many, keptAt = {}, 0, at end
+		local lines = 0
+		for line in (text .. "\n"):gmatch("([^\n]*)\n") do lines = lines + wraps(line, room) end
+		local h = math.max(least, math.ceil(T.TextHeight(self.edit, lines)) + 2 * AIR)
+		if not fills then self:SetHeight(h) end
+		return h
+	end
+	return field
 end
 
 -- the box the player types in: what is typed is data, so each key draws the sheet again
 local function noteField(f, height, max, hint)
-	local field = T.Field(f.column.body, 200, height, { multi = true, max = max, size = "caption", placeholder = hint,
+	local field
+	field = box(f, height, false, { max = max, size = "sub", placeholder = hint,
 		onChange = function(text)
 			f.arg.note, f.arg.sent = text, nil
+			local tall = field:GetHeight()
 			paint(f)
+			if field:GetHeight() > tall then f.column:Reveal(field) end -- (the line being typed stays in sight)
 		end,
 		onEscape = function() f:Close(nil, true) end })
-	T.Tip(field.edit, function() return f.data.ask end, function() return f.data.askTip end)
+	T.Tip(field.edit, function() return f.data.askTitle end, function() return f.data.askTip end)
 	return field
 end
 
@@ -1118,11 +1167,22 @@ local function newSheet(name, whole)
 	holder:SetFrameLevel(level)
 	holder:Hide()
 	local f = T.Sheet(holder, whole and 300 or nil, "", { head = UI.HEAD_H })
-	f.win, f.holder = win, holder
+	f.win, f.holder, f.whole = win, holder, whole
+	-- the sheet gives its card a place at every step it moves; this keeps the card's room at both sides (place)
+	local put = f.card.SetPoint
+	function f.card.SetPoint(self, point, to, at, x, y)
+		return put(self, point, to, at, point == "BOTTOMLEFT" and f.side or -f.side, y)
+	end
+	f.side = 0
 	if whole then
 		T.Lines(f.title, 2)
 		f.column = T.Column(f.body, { pad = 16, scroll = true }) -- (16: where the sheet's title and button stand)
 	end
+	-- the soft edges of what scrolls, in the sheet's own colour
+	f.shades = {}
+	local function shade() f.column.scroll.edgeFade:SetColour(T.GlassWindow() and T.Look("sheet.fill") or "panel") end
+	T.OnTheme(f.shades, shade)
+	shade()
 	f.how, f.noteLbl, f.info = small(f.column.body), head(f.column.body), small(f.column.body)
 	f.main = f:MainButton("")
 	place(f)
@@ -1149,7 +1209,7 @@ local function newSheet(name, whole)
 end
 
 -- the reports to copy: Bug.frame (.how, .noteLbl, .note, .copyLbl, .copy, .info, .select, .close, .mode, .holder)
-local REPORT_LEAST = 120 -- the least height of the box with the report; the sheet scrolls before it gets lower
+local REPORT_LEAST = 120 -- the least height of the box with the report
 local function reportSheet()
 	local f = Bug.frame
 	if f and f.win == KitMod.ui.win then return f end
@@ -1158,14 +1218,11 @@ local function reportSheet()
 	local body = f.column.body
 	f.note = noteField(f, 64, 500, W.L["What did you do, and what went wrong?"])
 	f.copyLbl = head(body)
-	f.copyBox = CreateFrame("Frame", nil, body) -- (the column gives it what the others leave)
-	f.copy = T.Field(f.copyBox, 200, REPORT_LEAST, { multi = true, max = 45000, size = "caption",
+	f.copy = box(f, REPORT_LEAST, true, { max = 45000, size = "caption",
 		get = function() return f.data and f.data.report or "" end,
 		-- read-only: anything typed or pasted puts the report back, all selected
 		onChange = function() f.copy:SetText(f.data.report) selectAll(f) end,
 		onEscape = function() f:Close(nil, true) end })
-	f.copy:SetAllPoints(f.copyBox)
-	Try(f.copy.inner, "SetClipsChildren", true)
 	f.copy.edit:HookScript("OnEditFocusGained", function(self) pcall(self.HighlightText, self) end)
 	f.copy.edit:HookScript("OnMouseUp", function(self) pcall(self.HighlightText, self) end)
 	T.Tip(f.copy.edit, function() return f.data.reportTitle end, function() return f.data.reportTip end)
@@ -1174,9 +1231,9 @@ local function reportSheet()
 	local c = f.column
 	c:Add(f.how)
 	c:Add(f.noteLbl, { gap = "gap.big" })
-	c:Add(f.note, { gap = "gap.small" })
+	c:Add(f.note)
 	c:Add(f.copyLbl, { gap = "gap.big" })
-	c:Add(f.copyBox, { h = REPORT_LEAST, fill = true })
+	c:Add(f.copy, { fill = true })
 	c:Add(f.info)
 	return f
 end
@@ -1188,7 +1245,8 @@ local function feedbackSheet()
 	f = newSheet("WuberFeedback")
 	Bug.feedbackFrame = f
 	f.note = noteField(f, 140, FEEDBACK_MAX)
-	f.status = T.Text(f.column.body, "caption", "good", "LEFT", "bold")
+	f.status = T.Text(f.column.body, "sub", "good", "LEFT", "bold")
+	f.tick = T.Icon(f.column.body, "check", 16, "glow") -- (it was kept: the one sign of it, so not by the words alone)
 	f.send = f.main
 	f.send:Offer({ label = W.L["Send"], act = "send" }, Mod) -- (the first offer brings the click; what comes after it hangs on that)
 	local seen = kept
@@ -1203,7 +1261,7 @@ local function feedbackSheet()
 	c:Add(f.noteLbl)
 	c:Add(f.note)
 	c:Add(f.info, { gap = "gap.big" })
-	c:Add(f.status)
+	c:Row({ f.tick, f.status }, { gap = "gap.usual", fill = f.status })
 	return f
 end
 
@@ -1228,6 +1286,7 @@ local function open(mode)
 	place(f)
 	followWindow(f)
 	paint(f)
+	f.column.scroll:ScrollTo(0, true)
 	if not up then
 		f:Open()
 		f.holder:Show()
