@@ -26,7 +26,10 @@ function X.install(L, W)
 			if type(B) ~= "table" or type(B.OpenFeedback) ~= "function" then return "W.UI.Bug.OpenFeedback is missing" end
 			B.OpenFeedback()
 			local f = B.feedbackFrame
-			if f and f.status then f.status:Show() end
+			-- the line comes with a real Send: typed as a player does, then the button
+			f.note.edit:SetText("A sound when a driver is near.")
+			f.note.edit:GetScript("OnTextChanged")(f.note.edit, true)
+			f.send:Click()
 			return true
 		end,
 		hide = function()

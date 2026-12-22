@@ -4,10 +4,10 @@
 --   report in a copy box (version, game build, UI scale, folded, role, class and level, open or closed, the last 10 errors
 --   and the last 20 events, the settings that differ from their defaults, and the other loaded addons) and a box for what happened. Other players' names become "player 1",
 --   "player 2"; nothing from chat; the report is cut to a cap (CAP) in a fixed order (CUT_ORDER) and ends with a line saying what was cut; nothing is ever sent: the player copies it to CurseForge.
--- API: UI.Bug, UI.Bug.Open, UI.Bug.Close, UI.Bug.Shown, UI.Bug.Report, UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames, UI.Bug.ImproveReport, UI.Bug.OpenImprove, UI.Bug.CloseImprove, UI.Bug.ImproveShown, UI.Bug.NetReport, UI.Bug.OpenNetReport, UI.Bug.CloseNetReport, UI.Bug.NetReportShown, UI.Bug.OpenFeedback, UI.Bug.CloseFeedback, UI.Bug.FeedbackShown
+-- API: UI.Bug, UI.Bug.Open, UI.Bug.Close, UI.Bug.Shown, UI.Bug.Report, UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames, UI.Bug.ImproveReport, UI.Bug.OpenImprove, UI.Bug.CloseImprove, UI.Bug.ImproveShown, UI.Bug.NetReport, UI.Bug.OpenNetReport, UI.Bug.CloseNetReport, UI.Bug.NetReportShown, UI.Bug.OpenFeedback, UI.Bug.CloseFeedback, UI.Bug.FeedbackShown, Mod.Data, Mod.Acts (enter, send)
 -- Internals: ago, line, shownName, charCount, assemble, build, frame
 -- Uses: UI.Kit
--- Later: Core.Words (W.NameScrubber, W.ScrubNames: players' names left out), UI.Fold (IsUnfolded), UI.Window (UI.IsShown), Drive.Core (DR.Role), Drive.Button (DR.Button.Docked), Drive.Careful (DR.OopsLog, DR.FalseLeadLog, DR.FalseLeadNames, DR.UnsureLog), Net.Beacons (W.DriverBeacon)
+-- Later: Core.Words (W.NameScrubber, W.ScrubNames: players' names left out), UI.Fold (IsUnfolded), UI.Window (UI.IsShown), Drive.Core (DR.Role), Drive.Button (DR.Button.Docked), Drive.Careful (DR.OopsLog, DR.FalseLeadLog, DR.FalseLeadNames, DR.UnsureLog), Net.Beacons (W.DriverBeacon), Net.Base (W.NetSample), UI.Secure (UI.SyncSecure)
 -- Events: listens (none); fires (none)
 -- Standalone: no
 -- Test: tests/ui/bug_test.lua
@@ -15,14 +15,15 @@
 --
 -- The logs are Core.Runtime's W.errorLog ({ at, where, text, n }) and W.blockedAt ({ at, func, where, n, guess }: the last 5 blocked actions and the Wuber file:line under the call; guess = taken from the last breadcrumb) and W.crumbs ({ at, tag, where, n }: the last 5 Wuber calls the game may refuse) and W.eventLog ({ at, name, n }:
 -- W.Fire names only, never their values); the report shows RITUAL as SUMMON PORTAL (shownName). W.debugLog is not used (it holds advert texts).
--- UI.Bug.Report(note) -> the report text (note: what happened, as typed). UI.Bug.frame: the window
--- (a T.Sheet: f.note, f.copy: T.Field; f.select: the main button, f.close: the x; f.holder: the frame WuberBug it sits in), built on the first open.
+-- UI.Bug.Report(note) -> the report text (note: what happened, as typed). UI.Bug.frame: the
+-- sheet of the three reports (a T.Sheet: f.note, f.copy: T.Field; f.select: the main button, f.close: the x; f.holder: the frame WuberBug it sits in);
+-- UI.Bug.feedbackFrame: that of Send feedback (f.note, f.send, f.status; WuberFeedback). Each is built on its first open.
+-- (3.0.0) What they say: Mod.Data (tests/v3_commands); what they do: Mod.Acts; both are drawn by one paint.
 
 local _, W = ...
 local Mod = W.Module("UI.Bug", { "UI.Kit" })
 local KitMod = W.Mod("UI.Kit")
 local call = KitMod.call
-local safeScript = KitMod.safeScript
 local T = W.Theme
 local Try = T.Try
 local UI = W.UI
@@ -46,7 +47,6 @@ local NET = W.LWords(function() return {
 	rowClear = W.L["Press Ctrl+C to copy."],
 	rowEmpty = W.L["Nothing to report yet. Play a little longer, then try again."],
 } end)
-local SIZE = { w = 420, h = 486, inner = 380 }
 
 -- Names leave a text by the engine's rule (W.NameScrubber, Core.Words); these two names of it stay for whoever uses them.
 function Bug.MakeNameScrubber(extra, extraSet) return W.NameScrubber(extra, extraSet) end
@@ -180,10 +180,9 @@ local function ringFigures()
 end
 
 -- The report's text, or nil while there is nothing to report.
-function Bug.NetReport()
+local function netReport()
 	local net = W.net
 	if type(net) ~= "table" then return nil end
-	if W.NetSample then W.NetSample() end
 	local now = W.Mod("Net.Base").now()
 	local since = net.since or now
 	local minutes = math.max(0, math.floor((now - since) / 60))
@@ -253,6 +252,10 @@ function Bug.NetReport()
 	local log = W.ChannelLogText and W.ChannelLogText() -- (2.6.5: the test addon's channel log; nil for players)
 	if log then text = text .. "\n" .. log end
 	return text
+end
+function Bug.NetReport()
+	if type(W.net) == "table" and W.NetSample then W.NetSample() end -- (the drivers heard until now count too)
+	return netReport()
 end
 
 -- Internal event names stay as they are; the report shows the old summoning addon's word as
@@ -579,343 +582,6 @@ function Bug.Report(note)
 end
 
 ---------------------------------------------------------------------------
--- The window
----------------------------------------------------------------------------
-
-local function selectAll(f)
-	local eb = f and f.copy and f.copy.edit
-	if not eb then return end
-	pcall(eb.SetFocus, eb)
-	pcall(eb.HighlightText, eb)
-end
-
--- (Design 2) the report is a full-height sheet over the phone (T.Sheet): the title "Report a bug" and the x, the
--- words, the two boxes, and "Select all" as the one main button. Its holder is the global frame WuberBug (Escape
--- closes it); the holder only shows while the sheet does.
--- (E3b-09) the room under the sheet: the tab bar's height, or 0 while the bar is away (the live ride page)
-local function sheetFoot()
-	if type(UI.TabsHidden) == "function" and UI.TabsHidden() then return 0 end
-	return UI.TABBAR_H or 56
-end
-
--- (H24-02) a page's big title (display size, from 47 below the window's top) can straddle the header zone's foot: the card
--- then starts under that title's foot, so its edge never cuts the title in two. No such title: the card starts at the foot.
-local function titleDrop(f)
-	local win = f.win
-	local wt = win and win.GetTop and tonumber(win:GetTop())
-	if not wt then return 0 end
-	local head, drop, seen = UI.HEAD_H or 56, 0, {}
-	local function walk(fr, depth)
-		if seen[fr] or fr == f.holder or depth > 8 then return end
-		seen[fr] = true
-		for _, r in ipairs({ fr:GetRegions() }) do
-			local size = r.GetFont and select(2, r:GetFont())
-			local shown = r.GetText and r:GetText() and r:GetText() ~= "" and (r.IsVisible and r:IsVisible())
-				and (tonumber(size) or 0) >= (T.SIZE and T.SIZE.display or 28)
-			local t, b = shown and tonumber(r:GetTop()), shown and tonumber(r:GetBottom())
-			if t and b then
-				t, b = wt - t, wt - b
-				if t < head - 0.5 and b > head + 0.5 and b - head > drop then drop = b - head end
-			end
-		end
-		for _, c in ipairs({ fr:GetChildren() }) do walk(c, depth + 1) end
-	end
-	walk(win, 0)
-	return math.ceil(drop)
-end
-
-local function showPart(r, on)
-	if r then r:SetShown(on and true or false) end
-end
-
-local function layout(f)
-	local w = f.win
-	local h = (tonumber((w and w:GetHeight())) or SIZE.h) - (UI.HEAD_H or 56) - sheetFoot() - titleDrop(f)
-	f:SetSheetHeight(math.max(300, h))
-	-- the two copy sheets (/wuber improve, /wuber netreport): a title, words, the copy box and a line under it
-	local sheet = (f.mode == "improve" and IMPROVE) or (f.mode == "netreport" and NET) or nil
-	if sheet then
-		f:SetTitle(sheet.rowTitle)
-		if f.title and f.title.wuberWrapped and f.card and type(f.card.layFoot) == "function" then
-			f.card.topPad = 68
-			f.card.layFoot()
-		end
-		f.how:SetText(sheet.rowHow)
-		showPart(f.noteLbl, false)
-		showPart(f.note, false)
-		showPart(f.copyLbl, false)
-		f.clearNote:SetText(sheet.rowClear)
-		f.clearNote:ClearAllPoints()
-		f.clearNote:SetPoint("BOTTOMLEFT", f.body, "BOTTOMLEFT", 16, 6)
-		f.clearNote:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", -16, 6)
-		showPart(f.clearNote, true)
-		f.copy:ClearAllPoints()
-		f.copy:SetPoint("TOPLEFT", f.how, "BOTTOMLEFT", 0, -10)
-		f.copy:SetPoint("BOTTOMRIGHT", f.clearNote, "TOPRIGHT", 0, 8)
-		T.Tip(f.copy.edit, sheet.rowTitle, sheet.rowHow)
-		T.Tip(f.select, W.L["Select all"], sheet.rowHow)
-		return
-	end
-	f:SetTitle(W.L["Report a bug"])
-	showPart(f.clearNote, false)
-	showPart(f.noteLbl, true)
-	showPart(f.note, true)
-	showPart(f.copyLbl, true)
-	T.Tip(f.copy.edit, W.L["Your report"], W.L["Click it to select it all, then press Ctrl+C to copy. Paste it in the comments on Wuber's CurseForge page."])
-	T.Tip(f.select, W.L["Select all"], W.L["Selects the whole report. Then press Ctrl+C to copy it. Paste it in the comments on Wuber's CurseForge page."])
-	-- (r49) the words have no height of their own: they take what their lines need at the width they have, and the labels,
-	-- boxes and copy box hang from them, so a fold or an unfold under the sheet never leaves the words cut with "..."
-	f.how:SetText(f.hasOops and HOW.oops or HOW.how)
-	f.noteLbl:ClearAllPoints()
-	f.noteLbl:SetPoint("TOPLEFT", f.how, "BOTTOMLEFT", 0, -12)
-	f.noteLbl:SetPoint("TOPRIGHT", f.how, "BOTTOMRIGHT", 0, -12)
-	f.note:ClearAllPoints()
-	f.note:SetPoint("TOPLEFT", f.noteLbl, "TOPLEFT", 0, -16)
-	f.note:SetPoint("TOPRIGHT", f.noteLbl, "TOPRIGHT", 0, -16)
-	f.note:SetHeight(64)
-	f.copyLbl:ClearAllPoints()
-	f.copyLbl:SetPoint("TOPLEFT", f.note, "BOTTOMLEFT", 0, -12)
-	f.copyLbl:SetPoint("TOPRIGHT", f.note, "BOTTOMRIGHT", 0, -12)
-	f.copy:ClearAllPoints()
-	f.copy:SetPoint("TOPLEFT", f.copyLbl, "TOPLEFT", 0, -16)
-	f.copy:SetPoint("BOTTOMRIGHT", f.body, "BOTTOMRIGHT", -16, 4)
-end
-
-local function refresh(f)
-	if f.mode == "improve" then
-		f.text = Bug.ImproveReport()
-		f.copy:SetText(f.text)
-		return
-	end
-	if f.mode == "netreport" then
-		f.text = Bug.NetReport() or NET.rowEmpty
-		f.copy:SetText(f.text)
-		return
-	end
-	local hasOops = oopsLines() ~= nil
-	if f.hasOops ~= hasOops then
-		f.hasOops = hasOops
-		layout(f)
-	end
-	f.text = Bug.Report(f.note:Text())
-	f.copy:SetText(f.text)
-end
-
-local function label(parent, text)
-	local fs = T.Text(parent, "caption", "white", "LEFT", "bold")
-	fs:SetText(text)
-	return fs
-end
-
--- (E3b-01) the holder is the whole screen from the window's top down to the tab bar (or the foot): the dim lies over
--- the page whole, the header zone too, so no page row is cut by the sheet's edge; the dim's header strip takes no
--- mouse (T.Sheet opts.head), so the header's buttons (fold, x, Wide, back) stay usable
-local function place(f)
-	local holder, win = f.holder, f.win
-	f.foot = sheetFoot()
-	holder:ClearAllPoints()
-	holder:SetPoint("TOPLEFT", win, "TOPLEFT", 0, 0)
-	holder:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", 0, f.foot)
-end
-
--- (#952) True while the big Drive button is docked in the Drive tab's slot (FULLSCREEN_DIALOG, win + 100): a sheet at
--- DIALOG would sit under that docked button ("Open · waiting for riders") instead of covering the Drive tab whole.
-local function driveDocked()
-	local DR = W.Drive
-	local B = type(DR) == "table" and DR.Button or nil
-	return type(B) == "table" and type(B.Docked) == "function" and call(B.Docked) == true
-		and DR.button ~= nil and call(DR.button.IsShown, DR.button) == true
-end
-
--- (run 2) the sheet is drawn over the window's own page, and over the game's world map too: the window rides at
--- FULLSCREEN_DIALOG while the map is open (UI.Raise), so a sheet left at DIALOG sat under the window's page and the map.
--- (#952) While the Drive button is docked in the Drive tab's slot (FULLSCREEN_DIALOG, win + 100), the sheet also rides at
--- FULLSCREEN_DIALOG (level 400+, above the docked button and below lifted header buttons at 700 and a floating button at 800).
-local function sheetLayer(win)
-	local docked = driveDocked()
-	local s = win and type(win.GetFrameStrata) == "function" and win:GetFrameStrata() or nil
-	local strata = (s == "FULLSCREEN_DIALOG" or s == "TOOLTIP" or docked) and "FULLSCREEN_DIALOG" or "DIALOG"
-	local level = 400
-	if docked then
-		local DR = W.Drive
-		local bl = DR and DR.button and tonumber((call(DR.button.GetFrameLevel, DR.button))) or 0
-		if bl >= level then level = math.min(640, bl + 20) end
-	end
-	return strata, level
-end
-local function followWindow(f)
-	local want, level = sheetLayer(f.win)
-	if f.holder:GetFrameStrata() ~= want or f.holder:GetFrameLevel() ~= level then
-		f.holder:SetFrameStrata(want)
-		f.holder:SetFrameLevel(level)
-		local sl = level + 50
-		if f:GetFrameLevel() ~= sl then
-			f:SetFrameLevel(sl)
-			if f.dim then f.dim:SetFrameLevel(sl) end
-			if f.catch then f.catch:SetFrameLevel(sl) end
-		end
-	end
-end
-
-local function frame()
-	local win = KitMod.ui.win
-	if not win then return nil end
-	if Bug.frame and Bug.frame.win == win then return Bug.frame end
-	local holder = CreateFrame("Frame", "WuberBug", win)
-	-- (design 2) the tabs stay free below it; (E3b-01) the header buttons stay free through the dim's top strip
-	-- (R49-7) DIALOG when undocked so a floating Drive button stays over the dim; FULLSCREEN_DIALOG when docked (#952)
-	local strata, level = sheetLayer(win)
-	holder:SetFrameStrata(strata)
-	holder:SetFrameLevel(level)
-	holder:Hide()
-	local f = T.Sheet(holder, SIZE.h, W.L["Report a bug"], { head = UI.HEAD_H or 56 })
-	if T.FitOrWrap then T.FitOrWrap(f.title) end
-	f.win, f.holder = win, holder
-	place(f)
-	Bug.frame = f
-	-- a tab click closes the report as its x would
-	local tab
-	holder:SetScript("OnUpdate", function()
-		if not f.open then tab = nil return end
-		if f.foot ~= sheetFoot() then place(f) layout(f) end
-		followWindow(f) -- the map opened or shut while the report is up: the window moved a layer
-		if tab == nil then tab = KitMod.ui.tab or false end
-		if (KitMod.ui.tab or false) ~= tab then tab = nil Bug.Close() end
-	end)
-	-- hidden any way (Close, Escape): the boxes let go of the keyboard
-	holder:SetScript("OnHide", function()
-		f.open = false
-		f:Hide()
-		if f.note then pcall(f.note.edit.ClearFocus, f.note.edit) end
-		if f.copy then pcall(f.copy.edit.ClearFocus, f.copy.edit) end
-		if UI.SyncSecure then call(UI.SyncSecure) end
-	end)
-	f:SetScript("OnHide", function() holder:Hide() f:HeadDown() end)
-	if type(UISpecialFrames) == "table" and not W.GamepadUI() then table.insert(UISpecialFrames, "WuberBug") end -- (PST-01 B)
-	local host = f.body
-	f.how = T.Text(host, "caption", "muted", "LEFT", "regular")
-	f.how:SetPoint("TOPLEFT", host, "TOPLEFT", 16, -4)
-	f.how:SetPoint("TOPRIGHT", host, "TOPRIGHT", -16, -4)
-	Try(f.how, "SetWordWrap", true)
-	f.how:SetText(HOW.how)
-	f.hasOops = false
-	f.noteLbl = label(host, W.L["What happened?"])
-	f.note = T.Field(host, SIZE.inner, 64, { multi = true, max = 500, size = "caption",
-		placeholder = W.L["What did you do, and what went wrong?"],
-		onChange = function() refresh(f) end,
-		onEscape = function() Bug.Close() end })
-	T.Tip(f.note.edit, W.L["What happened?"], W.L["Type what you did and what went wrong. It goes into the report below. Names are left out."])
-	f.copyLbl = label(host, W.L["Your report"])
-	f.copy = T.Field(host, SIZE.inner, 218, { multi = true, max = 45000, size = "caption",
-		get = function() return f.text or "" end,
-		-- read-only: anything typed or pasted puts the report back, all selected
-		onChange = function() f.copy:SetText(f.text or "") selectAll(f) end,
-		onEscape = function() Bug.Close() end })
-	Try(f.copy.inner, "SetClipsChildren", true)
-	pcall(f.copy.edit.HookScript, f.copy.edit, "OnEditFocusGained", function(self) pcall(self.HighlightText, self) end)
-	pcall(f.copy.edit.HookScript, f.copy.edit, "OnMouseUp", function(self) pcall(self.HighlightText, self) end)
-	T.Tip(f.copy.edit, W.L["Your report"], W.L["Click it to select it all, then press Ctrl+C to copy. Paste it in the comments on Wuber's CurseForge page."])
-	f.clearNote = T.Text(host, "caption", "muted", "LEFT", "regular")
-	Try(f.clearNote, "SetWordWrap", true)
-	f.clearNote:Hide()
-	f.select = f:MainButton(W.L["Select all"], function() selectAll(f) end,
-		W.L["Selects the whole report. Then press Ctrl+C to copy it. Paste it in the comments on Wuber's CurseForge page."])
-	f.onClose = function() pcall(f.note.edit.ClearFocus, f.note.edit) pcall(f.copy.edit.ClearFocus, f.copy.edit) end
-	f.mode = "bug"
-	layout(f)
-	return f
-end
-
--- Opens the report with a fresh text, the report selected (Ctrl+C copies it). The window opens first when it is closed.
-function Bug.Open()
-	if Bug.FeedbackShown() then Bug.CloseFeedback(true) end
-	local ui = KitMod.ui
-	if not (ui.win and ui.win:IsShown()) and UI.Toggle then call(UI.Toggle, true) end
-	local f = frame()
-	if not f then return false end
-	f.mode = "bug"
-	f.note:SetText("")
-	f.hasOops = nil
-	place(f)
-	followWindow(f)
-	layout(f)
-	refresh(f)
-	f:Open()
-	f.holder:Show()
-	if UI.SyncSecure then call(UI.SyncSecure) end
-	selectAll(f)
-	return true
-end
-
--- Opens the /wuber improve copy sheet with anonymised unsure public requests.
-function Bug.OpenImprove()
-	if Bug.FeedbackShown() then Bug.CloseFeedback(true) end
-	local ui = KitMod.ui
-	if not (ui.win and ui.win:IsShown()) and UI.Toggle then call(UI.Toggle, true) end
-	local f = frame()
-	if not f then return false end
-	pcall(f.note.edit.ClearFocus, f.note.edit)
-	f.mode = "improve"
-	place(f)
-	followWindow(f)
-	layout(f)
-	refresh(f)
-	f:Open()
-	f.holder:SetShown(true)
-	if UI.SyncSecure then call(UI.SyncSecure) end
-	selectAll(f)
-	return true
-end
-
--- Opens the /wuber netreport copy sheet: this session's network figures, counts only.
-function Bug.OpenNetReport()
-	if Bug.FeedbackShown() then Bug.CloseFeedback(true) end
-	local ui = KitMod.ui
-	if not (ui.win and ui.win:IsShown()) and UI.Toggle then call(UI.Toggle, true) end
-	local f = frame()
-	if not f then return false end
-	pcall(f.note.edit.ClearFocus, f.note.edit)
-	f.mode = "netreport"
-	place(f)
-	followWindow(f)
-	layout(f)
-	refresh(f)
-	f:Open()
-	f.holder:SetShown(true)
-	if UI.SyncSecure then call(UI.SyncSecure) end
-	selectAll(f)
-	return true
-end
-
-function Bug.Close(instant)
-	local f = Bug.frame
-	if not f then return end
-	pcall(f.note.edit.ClearFocus, f.note.edit)
-	pcall(f.copy.edit.ClearFocus, f.copy.edit)
-	f:Close(instant)
-end
-
-function Bug.CloseImprove(instant)
-	if Bug.ImproveShown() then Bug.Close(instant) end
-end
-
-function Bug.CloseNetReport(instant)
-	if Bug.NetReportShown() then Bug.Close(instant) end
-end
-
-function Bug.NetReportShown()
-	return Bug.frame ~= nil and Bug.frame.open == true and Bug.frame.holder:IsShown() == true and Bug.frame.mode == "netreport"
-end
-
-function Bug.Shown()
-	return Bug.frame ~= nil and Bug.frame.open == true and Bug.frame.holder:IsShown() == true and Bug.frame.mode == "bug"
-end
-
-function Bug.ImproveShown()
-	return Bug.frame ~= nil and Bug.frame.open == true and Bug.frame.holder:IsShown() == true and Bug.frame.mode == "improve"
-end
-
----------------------------------------------------------------------------
 -- Send feedback (2.6.4, 09a): saved locally to WuberDB.feedback for Wuber Helper
 ---------------------------------------------------------------------------
 
@@ -937,9 +603,13 @@ local function trimUtf8(s, maxChars)
 	return s
 end
 
+local function trimmed(raw)
+	if type(raw) ~= "string" then return "" end
+	return (raw:gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
 local function saveFeedback(raw)
-	if type(raw) ~= "string" then return false end
-	local text = raw:gsub("^%s+", ""):gsub("%s+$", "")
+	local text = trimmed(raw)
 	if text == "" then return false end
 	text = trimUtf8(text, FEEDBACK_MAX)
 	local now = type(time) == "function" and time() or 0
@@ -980,99 +650,447 @@ W.OnLogin(function()
 	if type(W.After) == "function" then W.After(5, pruneFeedback) end
 end)
 
-local function feedbackLayout(f)
-	local w = f.win
-	local h = (tonumber((w and w:GetHeight())) or SIZE.h) - (UI.HEAD_H or 56) - sheetFoot() - titleDrop(f)
-	f:SetSheetHeight(math.max(300, h))
-	local host = f.body
-	f.note:ClearAllPoints()
-	f.note:SetPoint("TOPLEFT", host, "TOPLEFT", 16, -8)
-	f.note:SetPoint("TOPRIGHT", host, "TOPRIGHT", -16, -8)
-	f.note:SetHeight(140)
-	f.info:ClearAllPoints()
-	f.info:SetPoint("TOPLEFT", f.note, "BOTTOMLEFT", 0, -12)
-	f.info:SetPoint("TOPRIGHT", f.note, "BOTTOMRIGHT", 0, -12)
-	f.status:ClearAllPoints()
-	f.status:SetPoint("TOPLEFT", f.info, "BOTTOMLEFT", 0, -10)
-	f.status:SetPoint("TOPRIGHT", f.info, "BOTTOMRIGHT", 0, -10)
+---------------------------------------------------------------------------
+-- The four sheets
+---------------------------------------------------------------------------
+-- [data]
+
+-- what each sheet says, by mode; arg.note: what the player has typed
+local SAY = {}
+
+function SAY.bug(out, arg)
+	out.title = W.L["Report a bug"]
+	out.how = oopsLines() and HOW.oops or HOW.how
+	out.ask, out.askTitle = W.L["What happened?"], W.L["What happened?"]
+	out.askTip = W.L["Type what you did and what went wrong. It goes into the report below. Names are left out."]
+	out.reportHead = W.L["Your report"]
+	out.report = Bug.Report(arg.note)
+	out.reportTitle = W.L["Your report"]
+	out.reportTip = W.L["Click it to select it all, then press Ctrl+C to copy. Paste it in the comments on Wuber's CurseForge page."]
+	out.main.label = W.L["Select all"]
+	out.main.tip = W.L["Selects the whole report. Then press Ctrl+C to copy it. Paste it in the comments on Wuber's CurseForge page."]
 end
 
-local function makeFeedbackFrame()
+-- a report to copy with a line under it (/wuber improve, /wuber netreport)
+local function copySheet(out, words, report)
+	out.title, out.how, out.under = words.rowTitle, words.rowHow, words.rowClear
+	out.report, out.reportTitle, out.reportTip = report, words.rowTitle, words.rowHow
+	out.main.label, out.main.tip = W.L["Select all"], words.rowHow
+end
+function SAY.improve(out) copySheet(out, IMPROVE, Bug.ImproveReport()) end
+function SAY.netreport(out) copySheet(out, NET, netReport() or NET.rowEmpty) end
+
+function SAY.feedback(out, arg)
+	out.title = W.L["Send feedback"]
+	out.ask, out.askTitle = W.L["What would make Wuber better?"], W.L["Send feedback"]
+	out.askTip = W.L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."]
+	out.under = W.L["The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."]
+	out.sent = arg.sent and W.L["Sent next time the Wuber Helper runs."] or nil
+	out.main.label = W.L["Send"]
+	out.main.tip = W.L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."]
+	out.main.act, out.main.arg = "send", arg.note
+	out.main.off = trimmed(arg.note) == "" and W.L["Type something first."] or nil
+end
+
+-- Mod.Data({ mode =, note =, sent = }, out) -> out. mode: "bug", "improve", "netreport" or "feedback"; note: the words typed
+-- so far; sent: they were saved a moment ago. out: title, how (the words on top), ask (over the box to type in) with askTitle and askTip, report
+-- (the text to copy) with reportHead, reportTitle and reportTip, under (the line below), sent, main (the button; "Select all"
+-- touches only the sheet itself, so it has no act).
+local WORDS = { "title", "how", "ask", "askTitle", "askTip", "reportHead", "report", "reportTitle", "reportTip", "under", "sent" }
+function Mod.Data(arg, out)
+	out = out or {}
+	for _, k in ipairs(WORDS) do out[k] = nil end
+	out.main = out.main or {}
+	out.main.act, out.main.arg, out.main.off = nil, nil, nil
+	out.mode = arg.mode
+	SAY[arg.mode](out, arg)
+	return out
+end
+
+-- [acts]
+
+local kept = 0 -- how many were kept since login: the sheet that sees another number clears its box
+-- enter(mode): a sheet opens, before its data is read. send(text): keeps the words for the Wuber Helper; false, "empty"
+-- when there are none.
+Mod.Acts = {
+	enter = function(mode)
+		if mode == "netreport" then W.NetSample() end -- (the drivers heard until now count too)
+		return true
+	end,
+	send = function(text)
+		if not saveFeedback(text) then return false, "empty" end
+		kept = kept + 1
+		return true
+	end,
+}
+
+-- [draw]
+
+-- Two sheets over the whole window (T.Sheet): WuberBug, as tall as the page, for the three reports to copy, and WuberFeedback,
+-- as tall as what is in it. Each sits in a holder of that name, which Escape closes; the holder only shows while its sheet does.
+
+-- (E3b-09) the room under the sheet: the tab bar's height, or 0 while the bar is away (the live ride page)
+local function sheetFoot()
+	if UI.TabsHidden() then return 0 end
+	return UI.TABBAR_H
+end
+
+-- (H24-02) a page's big title (display size, from 47 below the window's top) can straddle the header zone's foot: the card
+-- then starts under that title's foot, so its edge never cuts the title in two. No such title: the card starts at the foot.
+local function titleDrop(f)
+	local win = f.win
+	local wt = tonumber(win:GetTop())
+	if not wt then return 0 end -- (nothing has a place yet)
+	local head, drop, seen = UI.HEAD_H, 0, {}
+	local function walk(fr, depth)
+		if seen[fr] or fr == f.holder or depth > 8 then return end
+		seen[fr] = true
+		for _, r in ipairs({ fr:GetRegions() }) do
+			local size = r.GetFont and select(2, r:GetFont())
+			local shown = r.GetText and r:GetText() and r:GetText() ~= "" and (r.IsVisible and r:IsVisible())
+				and (tonumber(size) or 0) >= T.SIZE.display
+			local t, b = shown and tonumber(r:GetTop()), shown and tonumber(r:GetBottom())
+			if t and b then
+				t, b = wt - t, wt - b
+				if t < head - 0.5 and b > head + 0.5 and b - head > drop then drop = b - head end
+			end
+		end
+		for _, c in ipairs({ fr:GetChildren() }) do walk(c, depth + 1) end
+	end
+	walk(win, 0)
+	return math.ceil(drop)
+end
+
+-- (E3b-01) the holder is the whole screen from the window's top down to the tab bar (or the foot): the dim lies over
+-- the page whole, the header zone too, so no page row is cut by the sheet's edge; the dim's header strip takes no
+-- mouse (T.Sheet opts.head), so the header's buttons (fold, x, Wide, back) stay usable
+-- (3.0.0) In the wide window the card is no wider than reads well and stands in the middle; the dim still covers the whole page.
+local READS = 520
+local function place(f)
+	f.foot, f.wide = sheetFoot(), f.win:GetWidth()
+	f.side = math.max(0, math.floor((f.wide - READS) / 2))
+	if not f.run then -- (while it moves, its next step puts it there)
+		f.card:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
+		f.card:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
+	end
+	f.holder:ClearAllPoints()
+	f.holder:SetPoint("TOPLEFT", f.win, "TOPLEFT", 0, 0)
+	f.holder:SetPoint("BOTTOMRIGHT", f.win, "BOTTOMRIGHT", 0, f.foot)
+	if f.whole then f.drop = titleDrop(f) end -- (it reads the whole window: once for a place, never for a key that is typed)
+end
+
+-- (#952) True while the big Drive button is docked in the Drive tab's slot (FULLSCREEN_DIALOG, win + 100): a sheet at
+-- DIALOG would sit under that docked button ("Open · waiting for riders") instead of covering the Drive tab whole.
+local function driveDocked()
+	local DR = W.Drive
+	local B = type(DR) == "table" and DR.Button or nil
+	return type(B) == "table" and type(B.Docked) == "function" and call(B.Docked) == true
+		and DR.button ~= nil and call(DR.button.IsShown, DR.button) == true
+end
+
+-- The layer that lies over `frame` (with its own parts, `above` levels high) and over what `strata` and `level` say already. The game
+-- stops at level 10000: too near to it the sheet takes the next layer up, with its own levels whole.
+local TOP = 9800
+local function over(strata, level, frame, above)
+	local theirs = call(frame.GetFrameStrata, frame)
+	local rank, mine = KitMod.StrataRank(theirs), KitMod.StrataRank(strata)
+	if rank < mine then return strata, level end
+	local need = (tonumber((call(frame.GetFrameLevel, frame))) or 0) + above
+	if rank > mine then strata = theirs end
+	if need > level then level = need end
+	if level > TOP and strata ~= "TOOLTIP" then strata, level = "TOOLTIP", 400 end
+	return strata, math.min(level, TOP)
+end
+
+-- (run 2) the sheet is drawn over the window's own page, and over the game's world map too: the window rides at
+-- FULLSCREEN_DIALOG while the map is open (UI.Raise), so a sheet left at DIALOG sat under the window's page and the map.
+-- (R49-7) DIALOG otherwise, so a floating Drive button stays over the dim. (#952) While the Drive button is docked in the Drive
+-- tab's slot (FULLSCREEN_DIALOG, win + 100), the sheet lies over that too: level 400 (below lifted header buttons at 700 and a
+-- floating button at 800), more only when a click or a raised map has put the window itself that high (its parts end at win + 86).
+local function sheetLayer(win)
+	local strata, level = over("DIALOG", 400, win, 90)
+	if driveDocked() then strata, level = over(strata, level, W.Drive.button, 20) end
+	return strata, level
+end
+local function followWindow(f)
+	local want, level = sheetLayer(f.win)
+	if f.holder:GetFrameStrata() ~= want or f.holder:GetFrameLevel() ~= level then
+		f.holder:SetFrameStrata(want)
+		f.holder:SetFrameLevel(level)
+		local sl = level + 50
+		if f:GetFrameLevel() ~= sl then
+			f:SetFrameLevel(sl)
+			f.dim:SetFrameLevel(sl)
+			f.catch:SetFrameLevel(sl)
+		end
+	end
+end
+
+-- the page's height for a report, its own for the feedback; the parts follow (T.Column)
+local HEAD = 44 -- (a sheet's head with a title of one line, as T.Sheet has it for one that is as tall as what is in it)
+local function layout(f)
+	if f.FitColumn then return f.FitColumn() end
+	f:SetSheetHeight(math.max(300, f.win:GetHeight() - UI.HEAD_H - f.foot - f.drop))
+	f.card.topPad = HEAD + math.ceil(T.LineExtra(f.title))
+	f.card.layFoot()
+	f.column:Layout()
+end
+
+local function selectAll(f)
+	local eb = f.copy.edit
+	pcall(eb.SetFocus, eb)
+	pcall(eb.HighlightText, eb)
+end
+-- the boxes let go of the keyboard
+local function letGo(f)
+	pcall(f.note.edit.ClearFocus, f.note.edit)
+	if f.copy then pcall(f.copy.edit.ClearFocus, f.copy.edit) end
+end
+
+local function words(fs, text)
+	fs:SetText(text or "")
+	fs:SetShown(text ~= nil)
+end
+
+local FIELDS = { "mode", "title", "how", "ask", "askTitle", "askTip", "reportHead", "report", "reportTitle", "reportTip", "under", "sent", "main" }
+local function paint(f)
+	local d = Mod.Data(f.arg, f.data)
+	f.data = d
+	if T.Changed(f, d, FIELDS) then
+		f:SetTitle(d.title)
+		words(f.how, d.how)
+		words(f.noteLbl, d.ask)
+		f.note:SetShown(d.ask ~= nil)
+		words(f.info, d.under)
+		if f.copy then
+			words(f.copyLbl, d.reportHead)
+			f.copy:SetText(d.report)
+		else
+			words(f.status, d.sent)
+			f.tick:SetShown(d.sent ~= nil)
+		end
+		f.main:Offer(d.main, Mod)
+	end
+	layout(f)
+end
+
+-- three steps: the title, what a box is for, the words round it
+local function head(parent)
+	return T.Text(parent, "body", "white", "LEFT", "bold")
+end
+local function small(parent)
+	return T.Text(parent, "sub", "quiet", "LEFT", "regular")
+end
+
+-- A box of several lines, a quiet step out of the sheet: at least least high and as tall as its words, so none is ever cut or out
+-- of sight; the sheet scrolls. fills: the column gives it more when there is room. opts: as T.Field has them.
+local INSET, AIR = 10, 8 -- (T.Field's own room beside and over the words of such a box)
+local function box(f, least, fills, opts)
+	opts.multi, opts.colour = true, "raised"
+	local field = T.Field(f.column.body, 200, least, opts)
+	field.hint:SetTextColor(T.RGB("quiet"))
+	Try(field.inner, "SetClipsChildren", true)
+	-- how many lines the box makes of one line of the text. Kept, for a key changes one or two of them in a long report.
+	local kept, many, keptAt = {}, 0, nil
+	local function wraps(line, room)
+		local n = kept[line]
+		if n then return n end
+		n = T.ParaLines(line, opts.size, "medium", room)
+		for word in line:gmatch("%S+") do -- (one that is wider than the box goes on in the next line)
+			if #word > 20 then n = n + math.floor(T.MeasureText(word, opts.size, "medium") * 1.07 / room) end
+		end
+		kept[line], many = n, many + 1
+		return n
+	end
+	function field.Fit(self, width)
+		if self:GetWidth() ~= width then self:SetWidth(width) end
+		local text, room = self:Text(), math.max(1, width - 2 * INSET)
+		local at = room .. "/" .. T.textEpoch -- (another width, another size of the words)
+		if keptAt ~= at or many > 300 then kept, many, keptAt = {}, 0, at end
+		local lines = 0
+		for line in (text .. "\n"):gmatch("([^\n]*)\n") do lines = lines + wraps(line, room) end
+		local h = math.max(least, math.ceil(T.TextHeight(self.edit, lines)) + 2 * AIR)
+		if not fills then self:SetHeight(h) end
+		return h
+	end
+	return field
+end
+
+-- the box the player types in: what is typed is data, so each key draws the sheet again
+local function noteField(f, height, max, hint)
+	local field
+	field = box(f, height, false, { max = max, size = "sub", placeholder = hint,
+		onChange = function(text)
+			f.arg.note, f.arg.sent = text, nil
+			local tall = field:GetHeight()
+			paint(f)
+			if field:GetHeight() > tall then f.column:Reveal(field) end -- (the line being typed stays in sight)
+		end,
+		onEscape = function() f:Close(nil, true) end })
+	T.Tip(field.edit, function() return f.data.askTitle end, function() return f.data.askTip end)
+	return field
+end
+
+-- One sheet over this window. whole: as tall as the page.
+local function newSheet(name, whole)
 	local win = KitMod.ui.win
-	if not win then return nil end
-	if Bug.feedbackFrame and Bug.feedbackFrame.win == win then return Bug.feedbackFrame end
-	local holder = CreateFrame("Frame", "WuberFeedback", win)
+	local holder = CreateFrame("Frame", name, win)
 	local strata, level = sheetLayer(win)
 	holder:SetFrameStrata(strata)
 	holder:SetFrameLevel(level)
 	holder:Hide()
-	local f = T.Sheet(holder, SIZE.h, W.L["Send feedback"], { head = UI.HEAD_H or 56 })
-	f.win, f.holder = win, holder
+	local f = T.Sheet(holder, whole and 300 or nil, "", { head = UI.HEAD_H })
+	f.win, f.holder, f.whole = win, holder, whole
+	-- the sheet gives its card a place at every step it moves; this keeps the card's room at both sides (place)
+	local put = f.card.SetPoint
+	function f.card.SetPoint(self, point, to, at, x, y)
+		return put(self, point, to, at, point == "BOTTOMLEFT" and f.side or -f.side, y)
+	end
+	f.side = 0
+	if whole then
+		T.Lines(f.title, 2)
+		f.column = T.Column(f.body, { pad = 16, scroll = true }) -- (16: where the sheet's title and button stand)
+	end
+	-- the soft edges of what scrolls, in the sheet's own colour
+	f.shades = {}
+	local function shade() f.column.scroll.edgeFade:SetColour(T.GlassWindow() and T.Look("sheet.fill") or "panel") end
+	T.OnTheme(f.shades, shade)
+	shade()
+	f.how, f.noteLbl, f.info = small(f.column.body), head(f.column.body), small(f.column.body)
+	f.main = f:MainButton("")
 	place(f)
-	Bug.feedbackFrame = f
+	-- a tab click closes the sheet as its x would
 	local tab
 	holder:SetScript("OnUpdate", function()
 		if not f.open then tab = nil return end
-		if f.foot ~= sheetFoot() then place(f) feedbackLayout(f) end
-		followWindow(f)
+		if f.foot ~= sheetFoot() or f.wide ~= win:GetWidth() then place(f) layout(f) end -- (or it opened wide or folded)
+		followWindow(f) -- the map opened or shut while the sheet is up: the window moved a layer
 		if tab == nil then tab = KitMod.ui.tab or false end
-		if (KitMod.ui.tab or false) ~= tab then tab = nil Bug.CloseFeedback() end
+		if (KitMod.ui.tab or false) ~= tab then tab = nil f:Close(nil, true) end
 	end)
+	-- hidden any way (Close, Escape, with the window): it is gone, and does not come back with the window
 	holder:SetScript("OnHide", function()
 		f.open = false
 		f:Hide()
-		if f.note then pcall(f.note.edit.ClearFocus, f.note.edit) end
-		if UI.SyncSecure then call(UI.SyncSecure) end
+		letGo(f)
+		call(UI.SyncSecure)
 	end)
-	f:SetScript("OnHide", function() holder:Hide() f:HeadDown() end)
-	if type(UISpecialFrames) == "table" and not W.GamepadUI() then table.insert(UISpecialFrames, "WuberFeedback") end
-	local host = f.body
-	f.note = T.Field(host, SIZE.inner, 140, { multi = true, max = FEEDBACK_MAX, size = "caption",
-		placeholder = W.L["What would make Wuber better?"],
-		onChange = function() if f.status then f.status:Hide() end end,
-		onEscape = function() Bug.CloseFeedback() end })
-	T.Tip(f.note.edit, W.L["Send feedback"], W.L["What would make Wuber better?"])
-	f.info = T.Text(host, "caption", "muted", "LEFT", "regular")
-	Try(f.info, "SetWordWrap", true)
-	f.info:SetText(W.L["The Wuber Helper sends it after you log out or /reload. Only your words and your Wuber version are sent."])
-	f.status = T.Text(host, "caption", "green", "LEFT", "bold")
-	Try(f.status, "SetWordWrap", true)
-	f.status:SetText(W.L["Sent next time the Wuber Helper runs."])
-	f.status:Hide()
-	f.send = f:MainButton(W.L["Send"], function()
-		if saveFeedback(f.note:Text()) then
-			f.note:SetText("")
-			f.status:Show()
-		end
-	end, W.L["Send an idea or feedback from inside the game. The Wuber Helper delivers it."])
-	f.onClose = function() pcall(f.note.edit.ClearFocus, f.note.edit) end
-	feedbackLayout(f)
+	f:HookScript("OnHide", function() holder:Hide() end)
+	f.onClose = function() letGo(f) end
+	if type(UISpecialFrames) == "table" and not W.GamepadUI() then table.insert(UISpecialFrames, name) end -- (PST-01 B)
 	return f
 end
 
-function Bug.OpenFeedback()
-	if Bug.Shown() or Bug.ImproveShown() or Bug.NetReportShown() then Bug.Close(true) end
+-- the reports to copy: Bug.frame (.how, .noteLbl, .note, .copyLbl, .copy, .info, .select, .close, .mode, .holder)
+local REPORT_LEAST = 120 -- the least height of the box with the report
+local function reportSheet()
+	local f = Bug.frame
+	if f and f.win == KitMod.ui.win then return f end
+	f = newSheet("WuberBug", true)
+	Bug.frame = f
+	local body = f.column.body
+	f.note = noteField(f, 64, 500, W.L["What did you do, and what went wrong?"])
+	f.copyLbl = head(body)
+	f.copy = box(f, REPORT_LEAST, true, { max = 45000, size = "caption",
+		get = function() return f.data and f.data.report or "" end,
+		-- read-only: anything typed or pasted puts the report back, all selected
+		onChange = function() f.copy:SetText(f.data.report) selectAll(f) end,
+		onEscape = function() f:Close(nil, true) end })
+	f.copy.edit:HookScript("OnEditFocusGained", function(self) pcall(self.HighlightText, self) end)
+	f.copy.edit:HookScript("OnMouseUp", function(self) pcall(self.HighlightText, self) end)
+	T.Tip(f.copy.edit, function() return f.data.reportTitle end, function() return f.data.reportTip end)
+	f.select = f.main
+	f.select:SetScript("OnClick", function() selectAll(f) end)
+	local c = f.column
+	c:Add(f.how)
+	c:Add(f.noteLbl, { gap = "gap.big" })
+	c:Add(f.note)
+	c:Add(f.copyLbl, { gap = "gap.big" })
+	c:Add(f.copy, { fill = true })
+	c:Add(f.info)
+	return f
+end
+
+-- Send feedback: Bug.feedbackFrame (.noteLbl, .note, .info, .status, .send, .close, .holder)
+local function feedbackSheet()
+	local f = Bug.feedbackFrame
+	if f and f.win == KitMod.ui.win then return f end
+	f = newSheet("WuberFeedback")
+	Bug.feedbackFrame = f
+	f.note = noteField(f, 140, FEEDBACK_MAX)
+	f.status = T.Text(f.column.body, "sub", "good", "LEFT", "bold")
+	f.tick = T.Icon(f.column.body, "check", 16, "glow") -- (it was kept: the one sign of it, so not by the words alone)
+	f.send = f.main
+	f.send:Offer({ label = W.L["Send"], act = "send" }, Mod) -- (the first offer brings the click; what comes after it hangs on that)
+	local seen = kept
+	f.send:HookScript("OnClick", function()
+		if seen == kept then return end
+		seen = kept
+		f.note:SetText("")
+		f.arg.note, f.arg.sent = "", true
+		paint(f)
+	end)
+	local c = f.column
+	c:Add(f.noteLbl)
+	c:Add(f.note)
+	c:Add(f.info, { gap = "gap.big" })
+	c:Row({ f.tick, f.status }, { gap = "gap.usual", fill = f.status })
+	return f
+end
+
+local function isUp(f) return f ~= nil and f.open == true and f.holder:IsShown() == true end
+local function reportUp(mode) return isUp(Bug.frame) and Bug.frame.mode == mode end
+
+-- Opens one of the four with a fresh text; the window opens first when it is closed, and the other sheet closes. The report
+-- is selected (Ctrl+C copies it), the feedback's box has the keyboard. One that is up already only gets its new words.
+local function open(mode)
+	local feedback = mode == "feedback"
+	local other = feedback and Bug.frame or not feedback and Bug.feedbackFrame or nil
+	if isUp(other) then other:Close(true) end
 	local ui = KitMod.ui
-	if not (ui.win and ui.win:IsShown()) and UI.Toggle then call(UI.Toggle, true) end
-	local f = makeFeedbackFrame()
-	if not f then return false end
+	if not (ui.win and ui.win:IsShown()) then call(UI.Toggle, true) end
+	if not ui.win then return false end
+	local f = feedback and feedbackSheet() or reportSheet()
+	local up = isUp(f) and f.mode == mode
+	f.mode, f.arg = mode, { mode = mode, note = "" }
+	letGo(f)
 	f.note:SetText("")
-	f.status:Hide()
+	UI.Act(Mod, "enter", mode)
 	place(f)
 	followWindow(f)
-	feedbackLayout(f)
-	f:Open()
-	f.holder:Show()
-	if UI.SyncSecure then call(UI.SyncSecure) end
-	pcall(f.note.edit.SetFocus, f.note.edit)
+	paint(f)
+	f.column.scroll:ScrollTo(0, true)
+	if not up then
+		f:Open()
+		f.holder:Show()
+	end
+	call(UI.SyncSecure)
+	if feedback then pcall(f.note.edit.SetFocus, f.note.edit) else selectAll(f) end
 	return true
 end
 
-function Bug.CloseFeedback(instant)
-	local f = Bug.feedbackFrame
-	if not f then return end
-	pcall(f.note.edit.ClearFocus, f.note.edit)
-	f:Close(instant)
-end
+function Bug.Open() return open("bug") end
+-- /wuber improve: the public requests Wuber was unsure about, names left out
+function Bug.OpenImprove() return open("improve") end
+-- /wuber netreport: this session's network figures, counts only
+function Bug.OpenNetReport() return open("netreport") end
+function Bug.OpenFeedback() return open("feedback") end
 
-function Bug.FeedbackShown() return Bug.feedbackFrame ~= nil and Bug.feedbackFrame.open == true and Bug.feedbackFrame.holder:IsShown() == true end
+function Bug.Shown() return reportUp("bug") end
+function Bug.ImproveShown() return reportUp("improve") end
+function Bug.NetReportShown() return reportUp("netreport") end
+function Bug.FeedbackShown() return isUp(Bug.feedbackFrame) end
+
+function Bug.Close(instant)
+	if Bug.frame then Bug.frame:Close(instant) end
+end
+function Bug.CloseImprove(instant)
+	if Bug.ImproveShown() then Bug.Close(instant) end
+end
+function Bug.CloseNetReport(instant)
+	if Bug.NetReportShown() then Bug.Close(instant) end
+end
+function Bug.CloseFeedback(instant)
+	if Bug.feedbackFrame then Bug.feedbackFrame:Close(instant) end
+end
+-- [end]
