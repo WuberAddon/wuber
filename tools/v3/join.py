@@ -4,7 +4,7 @@
   python tools/v3/join.py join <branch> [--jobs 2] [--no-fetch] [--suite-green "<where>"]
       Takes one finished branch into claude/300-base in this clone and ends with one line, JOIN: YES or JOIN: NO.
       1 may the branch change these files (owners.py)  2 merge, lists entry by entry  3 the tests its files can affect, on the merged
-      tree, and the scrub check  4 only then claude/300-base moves. All of it happens in a worktree of its own (<repo>-wt/v3-join),
+      tree, and the scrub check  4 only then claude/300-base moves. All of it happens in a worktree of its own (<repo>-wt/v3-join-tool),
       so after a NO, or Ctrl-C, claude/300-base and every other worktree are exactly as before.
       --suite-green: a branch that changes the test machinery needs the whole suite, which does not run here; say where it was green.
   python tools/v3/join.py sync [--from <ref>] [--no-fetch]
@@ -524,7 +524,7 @@ def scratch(repo, start):
     """the joiner's own worktree, clean and on this commit"""
     common = git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
     top = os.path.dirname(common.rstrip("/\\"))
-    wt = os.path.join(os.path.dirname(top), os.path.basename(top) + "-wt", "v3-join")
+    wt = os.path.join(os.path.dirname(top), os.path.basename(top) + "-wt", "v3-join-tool")
     if not os.path.isdir(wt):
         git(repo, "worktree", "prune")
         git(repo, "worktree", "add", "-q", "--detach", wt, start)

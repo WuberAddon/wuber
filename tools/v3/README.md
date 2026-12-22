@@ -47,7 +47,7 @@ A pull request page on GitHub does not know these ways of merging and may show a
     python tools/v3/join.py join claude/300-trips
 
 ends with one line, `JOIN: YES: ...` (exit 0), `JOIN: NO: ...` (exit 1) or `JOIN: NO (not tried): ...` (exit 2: a wrong name, a base with
-uncommitted changes). It works in a worktree of its own, `<repository>-wt/v3-join`. `claude/300-base` moves only after a yes, and nothing
+uncommitted changes). It works in a worktree of its own, `<repository>-wt/v3-join-tool`. `claude/300-base` moves only after a yes, and nothing
 is ever pushed. One join runs at a time.
 
 It asks: may the branch change these files (by the base's list, never the branch's)? Does it merge? Can every shared list still be

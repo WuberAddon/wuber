@@ -171,7 +171,7 @@ class Join(unittest.TestCase):
     def clean_everywhere(self, tried=True):
         self.assertEqual(self.git("status", "--porcelain").strip(), "")
         self.assertEqual(self.git("symbolic-ref", "--short", "HEAD").strip(), BASE)
-        wt = os.path.join(self.tmp, "repo-wt", "v3-join")
+        wt = os.path.join(self.tmp, "repo-wt", "v3-join-tool")
         if os.path.isdir(wt):
             self.assertEqual(self.git("status", "--porcelain", d=wt).strip(), "")
             self.assertEqual(self.git("ls-files", "--others", "--exclude-standard", d=wt).strip(), "")
@@ -420,7 +420,7 @@ class Join(unittest.TestCase):
         kw = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {}
         p = subprocess.Popen([sys.executable, "tools/v3/join.py", "join", "claude/300-joiner-slow"], cwd=self.d,
                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **kw)
-        started = os.path.join(self.tmp, "repo-wt", "v3-join", "tests", "out", "slow-started")
+        started = os.path.join(self.tmp, "repo-wt", "v3-join-tool", "tests", "out", "slow-started")
         end = time.time() + 60
         while not os.path.exists(started) and time.time() < end:
             time.sleep(0.2)

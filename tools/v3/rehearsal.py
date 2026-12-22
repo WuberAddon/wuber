@@ -230,7 +230,7 @@ def main():
         wrong += ["it does not say %r" % w for w in words if w not in text]
         if want == "NO" and c.git("for-each-ref") != before:
             wrong.append("a branch moved")
-        for d in (c.d, os.path.join(top, "wuber-wt", "v3-join")):
+        for d in (c.d, os.path.join(top, "wuber-wt", "v3-join-tool")):
             if os.path.isdir(d) and owners.git(d, "status", "--porcelain").strip():
                 wrong.append("not clean: " + d)
         passed = re.search(r"(\d+) tests passed", text)
