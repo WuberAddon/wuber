@@ -240,7 +240,7 @@ local function masksOf(obj)
 		local s, r = S[m], H.rect(m)
 		if s.shown and r and s.texture then
 			out = out or {}
-			out[#out + 1] = { path = tostring(s.texture), box = { r.l, r.b, r.l + r.w, r.b + r.h }, coord = s.texCoord, rot = tonumber(s.rotation) or 0,
+			out[#out + 1] = { path = tostring(s.texture), box = { r.l, r.b, r.l + r.w, r.b + r.h }, coord = s.texCoord and { unpack(s.texCoord) }, rot = tonumber(s.rotation) or 0,
 				wrap = tostring(s.wrapH):find("^CLAMPTOBLACK") and "BLACK" or "CLAMP" }
 		end
 	end
@@ -257,7 +257,7 @@ local function texItem(obj, r, z, a, clip)
 	if path == nil or path == "" or flips(s) then return nil end
 	local g = type(s.gradient) == "table" and s.gradient or nil
 	return { k = "tex", z = z, a = a, box = { r.l, r.b, r.l + r.w, r.b + r.h }, clip = clip, path = tostring(path), color = s.color, vertex = s.vertex,
-		blend = s.blend, coord = s.texCoord, tile = tiles(s), masks = masksOf(obj), free = free[obj], rot = tonumber(s.rotation) or 0, grey = s.desaturated or nil,
+		blend = s.blend, coord = s.texCoord and { unpack(s.texCoord) }, tile = tiles(s), masks = masksOf(obj), free = free[obj], rot = tonumber(s.rotation) or 0, grey = s.desaturated or nil,
 		gradDir = g and g[1] or nil, grad = g and { gradStop(g[2]), gradStop(g[3]) } or nil }
 end
 
