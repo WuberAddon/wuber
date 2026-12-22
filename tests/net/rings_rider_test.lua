@@ -387,10 +387,10 @@ end)
 -- light the picture: shown only, never a toast, save, send, count, auto-pick, booking or payment change.)
 local READERS = { ["UI/Driver/Demand.lua"] = 1, ["UI/Driver/Reach.lua"] = 1, ["UI/Moments.lua"] = 1, ["UI/Stow/Card.lua"] = 2, ["Drive/AutoLines.lua"] = 1, ["Drive/AutoReply.lua"] = 2, ["Drive/Book.lua"] = 1, ["Drive/Leads.lua"] = 1, ["Drive/Log.lua"] = 1, ["Drive/Queue.lua"] = 1, ["FX/Nameplates.lua"] = 6, ["Net/Base.lua"] = 3, ["Net/Beacons.lua"] = 17, ["Net/Bounty.lua"] = 1, ["Net/BusyZones.lua"] = 1, ["Net/Clickers.lua"] = 1, ["Net/Discovery.lua"] = 14, ["Net/DriverList.lua"] = 8, ["Net/Explore.lua"] = 2, ["Net/Favourites.lua"] = 8, ["Net/Flights.lua"] = 8, ["Net/ForYou.lua"] = 4, ["Net/GroupFinder.lua"] = 1, ["Net/ChannelSlots.lua"] = 2, ["Net/Heard.lua"] = 3, ["Net/Inbox.lua"] = 4, ["Net/Outreach.lua"] = 7, ["Net/Provider.lua"] = 1, ["Net/Rides.lua"] = 8, ["UI/Bug.lua"] = 2, ["UI/Commands.lua"] = 1, ["UI/Driver/Sheets.lua"] = 1, ["UI/Kit.lua"] = 7, ["UI/Map/Base.lua"] = 6, ["UI/Minimap.lua"] = 1, ["UI/Rider/Home.lua"] = 2, ["UI/Rider/ListBar.lua"] = 3, ["UI/Rider/ScrollHop.lua"] = 5, ["UI/Secure.lua"] = 3, ["UI/Settings/Rows.lua"] = 1, ["UI/Window.lua"] = 1 }
 
--- (2.9.0, UI/Bird.lua the realm type question: W.DriversSorted only asks whether anybody is listed, to leave the question
+-- (2.9.0, UI/InFlight.lua the realm type question: W.DriversSorted only asks whether anybody is listed, to leave the question
 -- for later; a told row counts, as it only means no card: never a toast, save, send, count, auto-pick or booking. Its own
 -- line, so two changes that each add a reader do not meet on the one long line above.)
-READERS["UI/Bird.lua"] = 1
+READERS["UI/InFlight.lua"] = 1
 
 -- (2.9.2, Places right now: Net/DriverList.lua quickSignature + PlaceSummary and UI/Driver/Demand.lua W.DriverList read W.drivers
 -- for the calm read-only view only: never a toast, save, send, count, auto-pick or booking.)
