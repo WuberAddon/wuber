@@ -101,7 +101,7 @@ test("rings where: with only told rows, 'Where to?' whispers a told open driver,
 	local RR = r.W.Mod("Net.RingRider")
 	eq(RR.home(), r.W.Key(LH), "her home took her")
 	ok(RR.isTold(r.W.drivers[r.W.Key(A)]) and RR.isTold(r.W.drivers[r.W.Key(B)]), "both rows are told")
-	ok(P.sees(r, "No driver is open right now."), "told rows are not counted before they answer: " .. P.words(r))
+	ok(P.says(r, "No driver is open right now."), "told rows are not counted before they answer: " .. P.words(r))
 	w:advance(6)
 	local n, to = plainQsTo(w, r, { A, B }, t0)
 	ok(n >= 1 and n <= 2, "one or two plain questions to the told drivers: " .. n)
@@ -113,7 +113,7 @@ test("rings where: with only told rows, 'Where to?' whispers a told open driver,
 	r.W.UI.RefreshNow()
 	ok(not RR.isTold(r.W.drivers[r.W.Key(A)]), "her own D made Ann first-hand")
 	ok(RR.isTold(r.W.drivers[r.W.Key(B)]), "Bea is still hearsay")
-	ok(P.sees(r, "1 driver open right now"), "Ann is counted, Bea is not: " .. P.words(r))
+	ok(P.says(r, "1 driver open right now"), "Ann is counted, Bea is not: " .. P.words(r))
 	r.W.Mod("UI.Kit").ui.wherePlace = SPOT
 	r.W.UI.RefreshNow()
 	ok(P.button(r, "Summon me"), "the button offers a summon")

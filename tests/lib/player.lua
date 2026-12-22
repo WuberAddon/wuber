@@ -1,12 +1,20 @@
 -- tests/lib/player.lua: what a player sees and presses, for tests that keep a promise while the screens are drawn anew.
 --   local P = dofile(T.dir .. "/lib/player.lua")(T)
--- c is a client of the fake game. No name of a screen's own table or frame is read here, except in TODAY below.
+-- c is a client of the fake game. No name of a screen's own part is read here, except in TODAY below.
 --   P.slot(c, name)        the drawn button under an invisible one ("WuberRequestButton"): UI.SlotButtons() tells it
 --   P.request(c) P.cancel(c) P.go(c) P.advert(c)   the ones most tests press; an error when the page draws none
 --   P.words(c, frame)      every word on show in a frame, joined by " | "; without a frame: in the whole game
---   P.sees(c, words)       true when these words are on show anywhere (plain text)
+--   P.sees(c, words)       true when these words are on show anywhere, also inside a longer line, a toast or a tip. Good for "these words
+--                          are nowhere"; to prove that the PAGE says something use P.says, or the right words in the wrong place pass
+--   P.page(c)              the frame of the page that is up: a Ride page's `frame` (the contract keeps it), else the tab's body (UI.GetTab).
+--                          No toast, tip, status bar or strip is in it
+--   P.says(c, line, frame) the text on the page (or in this frame) that is exactly this line, or nil
+--   P.due(c)               the sum the page tells her to pay: of its lines that are nothing but a sum, the one in the biggest letters;
+--                          two different sums of that size come as "50s and 60s"; "" when there is none
+--   P.sums(text)           every sum of money in a text, as a set: { ["9.3g"] = true, ["1g 20s"] = true }
+--   P.tipped(c, title)     the button on the page whose tip has this title, or nil (for a button without words, such as Back)
 --   P.button(c, label)     the button on show with this label, or nil
---   P.box(c)               the box on show that takes typing (the first, when there are more), or nil
+--   P.box(c, text)         the box on show that takes typing (the first, when there are more); with text: the one that holds it; or nil
 --   P.beside(c, who, label) the button with this label in the row that names who, and that row; nil when there is none
 return function(T)
 	local H = T.H
@@ -66,11 +74,75 @@ return function(T)
 
 	function P.sees(c, words) return P.words(c):find(words, 1, true) ~= nil end
 
+	function P.page(c)
+		local ui = c.W.UI.state
+		local page = ui.tab == "Ride" and rawget(ui.screens, ui.screen)
+		local frame = page and page.frame or c.W.UI.GetTab(ui.tab)
+		if not (frame and visible(frame)) then error("no page is up (" .. tostring(ui.tab) .. ", " .. tostring(ui.screen) .. ")", 2) end
+		return frame
+	end
+
+	-- every line on show in a frame: { region, its words }
+	local function lines(c, frame)
+		local out = {}
+		for _, obj in ipairs(c.widgets) do
+			local s = H.state[obj]
+			if s.otype == "FontString" and s.text and s.text ~= "" and visible(obj) and inside(obj, frame) then
+				out[#out + 1] = { obj, plain(s.text) }
+			end
+		end
+		return out
+	end
+
+	function P.says(c, line, frame)
+		for _, l in ipairs(lines(c, frame or P.page(c))) do if l[2] == line then return l[1] end end
+		return nil
+	end
+
+	function P.due(c)
+		local best, sums = 0, {}
+		for _, l in ipairs(lines(c, P.page(c))) do
+			if l[2]:find("^%d") and l[2]:gsub("[%d%.,]+[gsc]%s*", "") == "" then
+				local size = tonumber((select(2, l[1]:GetFont()))) or 0
+				if size > best then best, sums = size, {} end
+				if size == best and sums[#sums] ~= l[2] then sums[#sums + 1] = l[2] end
+			end
+		end
+		return table.concat(sums, " and ")
+	end
+
+	function P.sums(text)
+		local out = {}
+		text = " " .. plain(text) .. " "
+		for sum in text:gmatch("%f[%d]%d[%d%.,]*[gsc]%f[%A][%d%. gsc]*") do
+			-- (the longest run that is still a sum: "1g 20s", without what follows it)
+			local whole = ""
+			for part, gap in sum:gmatch("([%d%.,]+[gsc])(%s*)") do whole = whole .. part .. (gap ~= "" and " " or "") end
+			out[(whole:gsub("%s+$", ""))] = true
+		end
+		return out
+	end
+
+	function P.tipped(c, title)
+		local gt = c.env.GameTooltip
+		local page = P.page(c)
+		for _, obj in ipairs(c.widgets) do
+			local s = H.state[obj]
+			if s.otype == "Button" and visible(obj) and inside(obj, page) and c:topAt(obj) == obj then
+				c:hoverOn(obj)
+				local g = H.state[gt]
+				if g.shown and g.owner == obj and plain((g.tipLines or {})[1]) == title then return obj end
+			end
+		end
+		return nil
+	end
+
 	function P.button(c, label) return (c:button(label)) end
 
-	function P.box(c)
+	function P.box(c, text)
 		for _, obj in ipairs(c.widgets) do
-			if H.state[obj].otype == "EditBox" and visible(obj) then return obj end
+			local s = H.state[obj]
+			if s.otype == "EditBox" and visible(obj) and (text == nil or s.text == text) then return obj end
 		end
 		return nil
 	end

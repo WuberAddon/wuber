@@ -598,7 +598,7 @@ test("rings simple mode: a told row alone is not offered as 'Summon me', and the
 	row(r, "Told Driver", true)
 	simpleHome(w, r)
 	eq(r.W.UI.RiderPlaces().open, 0, "Simple mode shows Where to?, and a told row is not counted as an open driver")
-	ok(P.sees(r, "No driver is open right now."), "and it says so: " .. P.words(r))
+	ok(P.says(r, "No driver is open right now."), "and it says so: " .. P.words(r))
 	ok(not served(r, PLACE), "no tile offers " .. PLACE .. " as served")
 	eq(P.button(r, "Summon me"), nil, "no 'Summon me' for a told row")
 	eq(#r.W.Booking.Plan(PLACE, 100000).drivers, 0, "the booking finds nobody either")
@@ -615,7 +615,7 @@ test("rings simple mode: a first-hand row is offered as 'Summon me' and the book
 	r.W.UI.wherePlace = PLACE
 	simpleHome(w, r)
 	eq(r.W.UI.RiderPlaces().open, 1, "only the first-hand row is counted")
-	ok(P.sees(r, "1 driver open right now"), "and it says so: " .. P.words(r))
+	ok(P.says(r, "1 driver open right now"), "and it says so: " .. P.words(r))
 	ok(served(r, PLACE), "the place is a served tile")
 	ok(P.button(r, "Summon me"), "the button offers a summon")
 	local plan = r.W.Booking.Plan(PLACE, 100000)
@@ -630,7 +630,7 @@ test("rings simple mode: with the switches off a told row is counted as today", 
 	T.settle(w)
 	row(r, "Told Driver", true)
 	simpleHome(w, r)
-	ok(P.sees(r, "1 driver open right now"), "off = today's count: " .. P.words(r))
+	ok(P.says(r, "1 driver open right now"), "off = today's count: " .. P.words(r))
 	T.clean(w)
 end)
 

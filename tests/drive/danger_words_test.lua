@@ -71,8 +71,7 @@ test("danger words: the booking sheet's danger card is amber for enemies seen, r
 	w:advance(1.5)
 	-- the warning's head, wherever the driver's page draws it
 	local function head()
-		for _, fs in ipairs(r:findText(HEAD, nil, true)) do return fs end
-		error("the page doesn't say \"" .. HEAD .. "\": " .. P.words(r))
+		return P.says(r, HEAD) or error("the page doesn't say \"" .. HEAD .. "\": " .. P.words(r))
 	end
 	ok(colourOf(r, head(), "amber"), "amber at level 1")
 	noPvP(P.words(r), "the page")

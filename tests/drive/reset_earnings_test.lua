@@ -465,6 +465,7 @@ test("reset earnings: Settings Driving row, search, Cancel no-op, Reset executes
 	-- Build Earnings screen to verify UI refresh after Reset
 	UI.ShowDrive("earnings")
 	w:advance(0.5)
+	local pageBefore = P.words(c, P.page(c))
 	UI.OpenSettings("driving")
 	w:advance(0.5)
 	scrollToRow()
@@ -484,10 +485,19 @@ test("reset earnings: Settings Driving row, search, Cancel no-op, Reset executes
 	UI.CloseSettings(true)
 	UI.ShowDrive("earnings")
 	w:advance(0.5)
-	local page = P.words(c)
-	ok(page:find("0g", 1, true), "control: the Earnings page is up: " .. page)
-	-- no sum of money but nothing is left on it (the price she asks for a ride is not earnings)
-	for sum in page:gmatch("%d+g %d+s") do error("the Earnings page still says " .. sum .. ": " .. page) end
+	-- every sum of money the page said before is gone from it, but for the ones she chose herself: what she asks for a ride, tonight's
+	-- goal, the target an hour and the place of its slider
+	local page = P.words(c, P.page(c))
+	local still, was, own = P.sums(page), 0, { ["0g"] = true, ["10g"] = true }
+	for _, copper in ipairs({ W.Char().price, W.Char().goal, W.db.drive.opts.target }) do own[W.Money(copper)] = true end
+	for sum in pairs(P.sums(pageBefore)) do
+		if not own[sum] then
+			was = was + 1
+			ok(not still[sum], "the Earnings page still says " .. sum .. ": " .. page)
+		end
+	end
+	ok(was >= 3, "control: before the reset the page told of money: " .. pageBefore)
+	ok(still["0g"], "and now it says 0g: " .. page)
 
 	-- Closing Settings or switching sections hides an open confirm step and restores the row pill
 	UI.OpenSettings("driving")

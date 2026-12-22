@@ -23,14 +23,14 @@ local function walk(event)
 	local w, r = booking()
 	local function from() return r.W.Mod("UI.Rider.Booking").RouteFrom() end
 	local before = from()
-	ok(P.sees(r, before), "setup: the route header says where she is: " .. P.words(r))
+	ok(P.says(r, before), "setup: the route header says where she is: " .. P.words(r))
 	-- the rider hearths / is portalled to Orgrimmar; only the one event the game sends
 	w:placePlayer(w:player(T.TESTCHAR), "Orgrimmar")
 	r:fire(event)
 	w:advance(0.5)
 	local now = from()
 	-- the place she stands in now is on the page, and the one she left is not
-	local after = P.sees(r, now) and not P.sees(r, before) and now or before
+	local after = P.says(r, now) and not P.says(r, before) and now or before
 	T.clean(w)
 	return before, after, now
 end

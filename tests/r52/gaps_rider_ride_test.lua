@@ -14,9 +14,9 @@ local test, eq, ok = T.test, T.eq, T.ok
 local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local MIA = "Mia Runner"
 
--- these words are on the rider's screen now
-local function sees(r, words, why)
-	ok(P.sees(r, words), (why or "on screen") .. ": \"" .. words .. "\" (" .. P.words(r):sub(1, 500) .. ")")
+-- a line of the ride's page says exactly this (a toast, the strip or the status bar with the same words does not count)
+local function says(r, line, why)
+	return P.says(r, line) or error((why or "on the page") .. ": \"" .. line .. "\" (" .. P.words(r, P.page(r)):sub(1, 500) .. ")", 2)
 end
 local function hides(r, words, why) ok(not P.sees(r, words), (why or "not on screen") .. ": \"" .. words .. "\"") end
 local function cancelShown(r)
@@ -39,6 +39,26 @@ local function found(f, opts)
 	w:advance(3)
 	eq(r.W.UI.state.screen, "found", "setup: the ride's page")
 	return w, r
+end
+
+-- what the ride is told to do while fn runs: the names of the engine's calls, which do nothing meanwhile
+local ENGINE = { "AcceptInvite", "AcceptSummon", "LeaveGroup", "CancelRide", "EndRide", "PayFare", "RequestRide" }
+local function acts(r, fn)
+	local W, did, was = r.W, {}, {}
+	for _, name in ipairs(ENGINE) do
+		was[name] = W[name] or error("setup: no W." .. name)
+		W[name] = function() did[#did + 1] = name return true end
+	end
+	fn()
+	r.world:advance(0.5)
+	for name, real in pairs(was) do W[name] = real end
+	return table.concat(did, ", ")
+end
+
+-- the page's waiting line: a click on it does nothing at all, whatever takes the mouse there
+local function waits(r, line)
+	local at = says(r, line)
+	eq(acts(r, function() if r:topAt(at) then r:clickOn(at) end end), "", "nothing to click yet: \"" .. line .. "\"")
 end
 
 -- every UI.Toast of the rider while fn runs: { text, kind }
@@ -213,16 +233,10 @@ end)
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.rider.ride: Found screen, driver accepted: title, wait line, and the button waits for the invite", function()
 	local w, r = found({ state = "accepted", eta = 45 })
-	sees(r, "Mia accepted")
-	sees(r, "A group invite is on its way in about 45 s.")
-	sees(r, "Keep this window handy")
-	sees(r, "Waiting for the invite")
-	local called = 0
-	r.W.AcceptInvite = function() called = called + 1 return true end
-	r.W.AcceptSummon = r.W.AcceptInvite
-	local wait = P.button(r, "Waiting for the invite")
-	if wait then r:clickOn(wait) end
-	eq(called, 0, "nothing to click yet")
+	says(r, "Mia accepted")
+	says(r, "A group invite is on its way in about 45 s.")
+	says(r, "Keep this window handy")
+	waits(r, "Waiting for the invite")
 	ok(cancelShown(r), "the rider can still cancel before the summon")
 	hides(r, "End ride", "End ride is for after arriving")
 	T.clean(w)
@@ -231,25 +245,25 @@ end)
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.rider.ride: Found screen, no ETA says 'shortly'; in the group and summoning say what comes next", function()
 	local w, r = found({ state = "accepted" })
-	sees(r, "A group invite is on its way shortly.")
+	says(r, "A group invite is on its way shortly.")
 	T.clean(w)
 	w, r = found({ state = "ingroup" })
-	sees(r, "You're in the group")
-	sees(r, "Stay put")
-	sees(r, "Waiting for the portal")
+	says(r, "You're in the group")
+	says(r, "Stay put")
+	waits(r, "Waiting for the portal")
 	T.clean(w)
 	w, r = found({ state = "summoning" })
-	sees(r, "Your summon is under way")
-	sees(r, "Your portal to Undercity is coming.")
-	sees(r, "Summon on its way")
+	says(r, "Your summon is under way")
+	says(r, "Your portal to Undercity is coming.")
+	waits(r, "Summon on its way")
 	T.clean(w)
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.rider.ride: Found screen, portal up: Accept summon is the button and clicking it accepts", function()
 	local w, r = found({ state = "portal" })
-	sees(r, "The portal is up")
-	sees(r, "Ready to teleport to Undercity")
+	says(r, "The portal is up")
+	says(r, "Ready to teleport to Undercity")
 	local accept = P.button(r, "Accept summon")
 	ok(accept, "the Accept summon button")
 	local called = 0
@@ -259,7 +273,7 @@ test("ui.rider.ride: Found screen, portal up: Accept summon is the button and cl
 	T.clean(w)
 	-- the game's summon window hid the name: the line says who is summoning
 	w, r = found({ state = "portal", summonNoName = true, summoner = "Bea Jones" })
-	sees(r, "Bea is summoning you to Undercity")
+	says(r, "Bea is summoning you to Undercity")
 	T.clean(w)
 end)
 
@@ -288,37 +302,28 @@ test("ui.rider.ride: Found screen, arrived: the pay card shows the fare, a 20% t
 	local W = r.W
 	W.UI.SetTipPct(0)
 	w:advance(1)
-	-- the sum to pay: every line that is nothing but a sum says it (the one to type in, the short one at the top)
-	local function due()
-		local sums = {}
-		for _, t in ipairs(r:visibleTexts()) do
-			t = P.plain(t)
-			if t:find("^%d+[gsc]") and t:gsub("%d+[gsc]%s*", "") == "" and sums[#sums] ~= t then sums[#sums + 1] = t end
-		end
-		return table.concat(sums, " and ")
-	end
-	sees(r, "You've arrived")
-	eq(due(), W.Money(5000), "no tip: the fare")
-	sees(r, "Waiting for Mia to trade")
-	sees(r, "End ride")
+	says(r, "You've arrived")
+	eq(P.due(r), W.Money(5000), "no tip: the fare")
+	waits(r, "Waiting for Mia to trade")
+	says(r, "End ride")
 	ok(not cancelShown(r), "no Cancel after arriving (summon done)")
 	-- the 20% key
 	r:clickOn(P.button(r, "20%") or error("no 20% key: " .. P.words(r)))
 	w:advance(1)
 	eq(W.db.tipPct, 20, "remembered")
-	eq(due(), W.Money(6000), "5000 + 20% rounded up to whole silver") -- Pay.lua:60
+	eq(P.due(r), W.Money(6000), "5000 + 20% rounded up to whole silver") -- Pay.lua:60
 	r:clickOn(P.button(r, "No tip") or error("no No tip key: " .. P.words(r)))
 	w:advance(1)
-	eq(due(), W.Money(5000), "No tip puts it back")
+	eq(P.due(r), W.Money(5000), "No tip puts it back")
 	T.clean(w)
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.rider.ride: Found screen, a ride that costs nothing says Nothing to pay and offers no tip keys", function()
 	local w, r = found({ state = "arrived", price = 0, payee = MIA, payto = "Mia", summoner = MIA })
-	sees(r, "Nothing to pay")
-	for _, key in ipairs({ "No tip", "10%", "20%" }) do eq(P.button(r, key), nil, "no tip key " .. key) end
-	sees(r, "End ride", "the rider can still end the ride")
+	says(r, "Nothing to pay")
+	for _, key in ipairs({ "No tip", "10%", "20%", "Custom" }) do eq(P.button(r, key), nil, "no tip key " .. key) end
+	says(r, "End ride", "the rider can still end the ride")
 	T.clean(w)
 end)
 
@@ -327,21 +332,34 @@ test("ui.rider.ride: Found screen, the back chevron shows Home and leaves the ri
 	local w, r = found({ state = "ingroup" })
 	local ui = r.W.Mod("UI.Kit").ui
 	eq(ui.screen, "found", "control: on the Found screen")
-	r.W.UI.Show("home") -- (what the back button does)
+	local back = P.tipped(r, "Back") or error("no Back button on the page: " .. P.words(r, P.page(r)))
+	eq(acts(r, function() r:clickOn(back) end), "", "Back only turns the page")
 	w:advance(1)
 	eq(ui.screen, "home", "Back shows Home") -- Ride.lua:458, Window.lua:577 wantedScreen and 1084 UI.Show("home") set ui.peek
-	eq(r.W.ride.state, "ingroup", "the ride carries on")
+	eq(r.W.ride and r.W.ride.state, "ingroup", "the ride carries on")
 	T.clean(w)
 end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.rider.ride: Found screen, your place in line: 'You're next' and '2nd in line' with a countdown", function()
 	local w, r = found({ state = "accepted", position = 1, eta = 120 })
-	sees(r, "You're next", "first")
-	ok(#r:findText("^%d+:%d%d$") > 0, "a clock m:ss: " .. P.words(r))
+	says(r, "You're next \194\183 about 2 min", "first")
+	-- the countdown is on the page (the phone's own time stands in the status bar, outside it), and it runs
+	local function left()
+		for _, t in ipairs(r:findText("^%d+:%d%d$")) do
+			local m, sec = t:GetText():match("^(%d+):(%d%d)$")
+			if P.says(r, t:GetText()) then return m * 60 + sec end
+		end
+		error("no clock m:ss on the page: " .. P.words(r, P.page(r)), 2)
+	end
+	local before = left()
+	ok(before > 110 and before <= 120, "about two minutes: " .. before)
+	w:advance(10)
+	local gone = before - left()
+	ok(gone >= 9 and gone <= 11, "ten seconds later it says ten less: " .. gone)
 	T.clean(w)
 	w, r = found({ state = "accepted", position = 2, eta = 120 })
-	sees(r, "You're 2nd in line \194\183 about 2 min", "second")
+	says(r, "You're 2nd in line \194\183 about 2 min", "second")
 	T.clean(w)
 	w, r = found({ state = "accepted", position = 0 })
 	hides(r, "in line", "no place, no queue line")
@@ -382,11 +400,11 @@ end)
 test("ui.rider.ride: Found screen, the live summon tracker needs Advanced and follows the RITUAL event", function()
 	local g = { phase = "h", tapped = 1, need = 2 }
 	local w, r = found({ state = "ingroup", ritual = g }, { advanced = true })
-	sees(r, "Opening rift... 1/2 clickers tapped", "tracker shown in Advanced")
+	says(r, "Opening rift... 1/2 clickers tapped", "tracker shown in Advanced")
 	g.phase, g.tapped = "s", 2
 	r.W.Fire("RITUAL")
 	w:advance(1)
-	sees(r, "Summon sent - accept it!", "the tracker moved on") -- Ride.lua:1263 W.Listen("RITUAL")
+	says(r, "Summon sent - accept it!", "the tracker moved on") -- Ride.lua:1263 W.Listen("RITUAL")
 	T.clean(w)
 	w, r = found({ state = "ingroup", ritual = { phase = "h", tapped = 1, need = 2 } }, { advanced = false })
 	hides(r, "clickers tapped", "no tracker in the plain look") -- Ride.lua:221

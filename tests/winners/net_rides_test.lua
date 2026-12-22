@@ -4,6 +4,7 @@
 local T = ...
 local ringsOff = dofile(T.dir .. "/lib/rings_off.lua")(T) -- these pin the closed window of the OFF path
 local test, eq, ok = T.test, T.eq, T.ok
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 
 -- gap andor:265:14:1, written by an automated writer
 test("breakit Net.Rides: rating is not sent before arriving even if marked paid", function()
@@ -112,8 +113,11 @@ test("breakit Net.Rides: clicking a star before arrival shows rating could not b
 	w:addBot(T.ANITA)
 	w:inject(T.ANITA, "D~1~Ratchet~1413~500~500~5000~~open~1~0~~2.3.1", "CHANNEL")
 	w:advance(0.1)
+	local star = P.tipped(r, "5 stars") or error("no fifth star on the page: " .. P.words(r))
 	ok(r.W.RequestRide("anita lift") ~= nil, "new ride starts in requesting state")
-	eq(r.W.Rate(5), false, "no stars before arrival: the page is told, and says so")
+	r:clickOn(star)
+	eq(#r:findText("Couldn't send your rating"), 1, "no stars before arrival, and the page says so")
+	eq(#r:findText("Thanks! You gave", nil, true), 0, "it never thanks for stars that did not go out")
 	w:advance(1)
 	eq(#T.msgs(w, "T", T.TESTCHAR), 0, "nothing sent")
 	eq(r.W.ride.rated, nil, "and the ride is not marked as rated")

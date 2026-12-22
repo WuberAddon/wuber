@@ -45,7 +45,7 @@ test("left before summon: a rider who leaves after joining keeps a row with Bloc
 	eq(list[1] and list[1].key, k, "it is Dan Moss")
 	local block = blockFor(d, "Dan Moss")
 	ok(block ~= nil, "the console shows Dan Moss's row with a Block button")
-	ok(P.sees(d, "Left before the summon"), "card title")
+	ok(P.says(d, "Left before the summon"), "card title")
 	-- 29 minutes on: still there, still nothing sent to the rider
 	w:advance(29 * 60)
 	ok(blockFor(d, "Dan Moss") ~= nil, "the row is still there after 29 minutes")

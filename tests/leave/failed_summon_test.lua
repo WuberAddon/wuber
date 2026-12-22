@@ -266,10 +266,17 @@ test("failed summon: the tracker says accept it when the summon is sent, and sto
 	cast(w, d)
 	completeUnheard(w)
 	w:advance(5)
+	local SENT = "Summon sent - accept it!"
+	-- the live line itself (UI.RitualText), and the page that shows it: the line under the title can say the same words
+	local function live() return (r.W.UI.RitualText(r.W.Mod("UI.Kit").rideView())) end
 	says(r, FINISHING) -- (opens and draws the ride's page)
-	ok(P.sees(r, "Summon sent - accept it!"), "just sent" .. screen(r))
+	eq(live(), SENT, "just sent")
+	ok(P.says(r, SENT), "just sent, on the page" .. screen(r))
 	w:advance(30)
-	ok(says(r, FINISHING), "no offer came" .. screen(r))
-	ok(not P.sees(r, "Summon sent - accept it!"), "and the old line is gone" .. screen(r))
+	eq(live(), FINISHING, "no offer came")
+	ok(says(r, FINISHING), "no offer came, on the page" .. screen(r))
+	for _, wrong in ipairs({ SENT, UP, "accept it", "Accept summon" }) do
+		ok(not P.sees(r, wrong), "nothing to accept: \"" .. wrong .. "\"" .. screen(r))
+	end
 	T.clean(w)
 end)

@@ -108,14 +108,14 @@ test("glow rider: a 10 % tip fires RIDE_GLOW once (GLOWING, up), calls the momen
 	eq(#seen.fired, 1, "still once after a second trade")
 	-- the Done screen: one row, the badge and the line
 	r.W.UI.Show("done") r.W.UI.RefreshNow() w:advance(1)
-	ok(P.sees(r, "Your tip took Anita to GLOWING"), "the Done page says it: " .. P.words(r))
+	ok(P.says(r, "Your tip took Anita to GLOWING"), "the Done page says it: " .. P.words(r))
 	eq(r.W.db.ride and type(r.W.db.ride.glow), "table", "saved with the ride")
 	local r2 = w:reload(r)
 	w:advance(2)
 	ok(r2.W.ride and type(r2.W.ride.glow) == "table", "after the /reload the ride still has its glow")
 	eq(r2.W.ride.glow.tier, 2, "the same tier")
 	r2.W.UI.Toggle(true) r2.W.UI.Show("done") r2.W.UI.RefreshNow() w:advance(1)
-	ok(P.sees(r2, "Your tip took Anita to GLOWING"), "the same line after the /reload: " .. P.words(r2))
+	ok(P.says(r2, "Your tip took Anita to GLOWING"), "the same line after the /reload: " .. P.words(r2))
 	T.clean(w)
 end)
 
