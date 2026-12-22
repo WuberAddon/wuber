@@ -112,8 +112,9 @@ local function maintainerOpenMap(c, frozen)
 	local function apply()
 		local sw, sh = sc:GetWidth(), sc:GetHeight()
 		child:SetSize(sw * view.z, sh * view.z)
-		child:ClearAllPoints()
-		child:SetPoint("TOPLEFT", sc, "TOPLEFT", sw / 2 - view.u * sw * view.z, -(sh / 2 - view.v * sh * view.z))
+		-- (the canvas is the container's scroll child: the map is panned by the scroll offsets, an anchor on it moves nothing)
+		sc:SetHorizontalScroll(view.u * sw * view.z - sw / 2)
+		sc:SetVerticalScroll(view.v * sh * view.z - sh / 2)
 	end
 	o.apply = apply
 	local api = env.OpenMapAPI
