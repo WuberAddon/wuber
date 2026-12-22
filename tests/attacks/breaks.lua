@@ -29,7 +29,7 @@ local RIDE_START = '	if d.key == myKey() then return nil, "self" end\n	if W.Ride
 local MACRO_START = "	local text, to = W.RequestWhisper(driverKey)"
 local PLAN_START = "		local plan = W.Booking.Plan(place, maxCopper)"
 local FINDING_CANCEL = '	safeScript(s.cancel, "OnClick", function() doCancel(false) end)\n	T.Tip(s.cancel, W.L["Cancel request"]'
-local FOUND_CANCEL = '	safeScript(s.cancel, "OnClick", function() doCancel(false) end)'
+local FOUND_CANCEL = '	safeScript(s.cancel, "OnClick", function() doCancel(false) end)\n	-- (AU24-17, as AUD-190)'
 local CANCEL_START = "local function doCancel(whispered)\n	local rv = rideView()"
 local CANCEL_CLICK = "		if armed == nil and inCombat() and not overPill(self) then return end\n		doCancel(armed == \"whisper\")"
 local DRAWN_IN_FIGHT = "inCombat() and not why then"
@@ -42,7 +42,7 @@ local PLACE_IN_FIGHT_ASK = "	local why, _, limit = clickBlock(pill, place)\n	loc
 local SHOWN = {
 	after(CONFIRM, PAGE_DRIVER, "		W.shownOffer = d and { key = d.key, price = d.price, dest = d.dest } or nil"),
 	after(CONFIRM, PAGE_PLACE, "			W.shownOffer = { place = place, max = hi, first = drivers[1].key }"),
-	after(HOME, HOME_PRICE, "		W.shownOffer = hi and { place = selected, max = hi, first = plan and plan.drivers[1] and plan.drivers[1].key } or nil"),
+	after(CONFIRM, HOME_PRICE, "		W.shownOffer = hi and { place = selected, max = hi, first = plan and plan.drivers[1] and plan.drivers[1].key } or nil"),
 }
 local REFUSE = [[
 	if d.key == myKey() then return nil, "self" end
@@ -75,7 +75,7 @@ return {
 		edits = { swap(SECURE, "	local shown = button and N(button.shownMax)", "	local shown = nil") } },
 	{ name = "the button names the lowest price, the booking goes up to the highest", proves = list("limit-place limit-home"),
 		edits = { swap(CONFIRM, PAGE_PLACE, '			local btnLabel = W.Lf("Request summon · up to %s", money(lo))'),
-			swap(HOME, HOME_PRICE, '		local priceText = lo and W.Lf("up to %s", money(lo)) or ""') } },
+			swap(CONFIRM, HOME_PRICE, '		local priceText = lo and W.Lf("up to %s", money(lo)) or ""') } },
 	{ name = "a click on a driver's page books whoever goes there", proves = list("better-page-after halves-page reach-page fresh-page"),
 		edits = { swap(SECURE, "			local ride, why = call(W.RequestRide, armed)",
 			"			local ride, why = call(W.Booking.Start, (W.drivers[armed] or {}).dest, placeMaxCopper())") } },
@@ -122,7 +122,7 @@ return {
 	---------------------------------------------------------------------------
 	{ name = "Cancel compares the driver with the one shown", proves = list(each("cancel-hop", "after stuck drawn")),
 		edits = {
-			after(CONFIRM, '		local who = rv and rv.short or W.L["the driver"]', "		W.shownWith = rv and rv.driverKey"),
+			after(RIDE, '		local who = rv and rv.short or W.L["the driver"]', "		W.shownWith = rv and rv.driverKey"),
 			after(SECURE, CANCEL_START, "	if rv and W.shownWith and rv.driverKey ~= W.shownWith then return end"),
 		} },
 	{ name = "Cancel takes back a request only, not a ride", proves = list(each("cancel-yes cancel-ride", "after stuck drawn") .. "reach-cancel-found "
@@ -142,7 +142,7 @@ return {
 		edits = { swap(SECURE, CANCEL_CLICK, "		if armed == nil and inCombat() then return end\n		doCancel(armed == \"whisper\")") } },
 	{ name = "the drawn Cancel does nothing in a fight", proves = list(each("cancel-hop cancel-ask cancel-yes", "drawn")
 			.. "words-finding-de-drawn words-finding-ru-drawn fresh-page fresh-place fresh-home cancel-next-home"),
-		edits = { swap(CONFIRM, FINDING_CANCEL, '	safeScript(s.cancel, "OnClick", function() if not inCombat() then doCancel(false) end end)\n	T.Tip(s.cancel, W.L["Cancel request"]') } },
+		edits = { swap(RIDE, FINDING_CANCEL, '	safeScript(s.cancel, "OnClick", function() if not inCombat() then doCancel(false) end end)\n	T.Tip(s.cancel, W.L["Cancel request"]') } },
 	{ name = "the cancel whisper goes to the driver asked first", proves = { "cancel-hop-after" },
 		edits = {
 			after(RIDES, "		booking.token = booking.token + 1\n		local r = askNext(booking.token)", "		W.firstAsked = r and r.driver"),
@@ -157,7 +157,7 @@ return {
 	{ name = "a silent driver is not told that the booking moves on", proves = list(each("cancel-silent", "after stuck drawn")),
 		edits = { swap(RIDES, '		W.SendTo(r.addr, "C", r.id)\n		bookingAdvanceOrEnd(r, "timeout", nil)', '		bookingAdvanceOrEnd(r, "timeout", nil)') } },
 	{ name = "the ride's page made in a fight has a dead Cancel", proves = { "cancel-later-drawn" },
-		edits = { swap(RIDE, FOUND_CANCEL, '	if not (InCombatLockdown and InCombatLockdown()) then safeScript(s.cancel, "OnClick", function() doCancel(false) end) end') } },
+		edits = { swap(RIDE, FOUND_CANCEL, '	if not (InCombatLockdown and InCombatLockdown()) then safeScript(s.cancel, "OnClick", function() doCancel(false) end) end\n	-- (AU24-17, as AUD-190)') } },
 	{ name = "the cancel whisper is never sent", proves = list("cancel-ask-after cancel-hop-after cancel-yes-after cancel-ride-after cancel-silent-after "
 			.. "cancel-invited-after reach-cancel-finding reach-cancel-found reload-ride driver-fights-cancelled"),
 		edits = { swap(SECURE, "		local macro = rv and cancelMacro(rv)", "		local macro = nil") } },
@@ -184,7 +184,7 @@ return {
 	{ name = "the warning pushes Request", proves = list(each("words-request-de words-request-ru", "stuck drawn")),
 		edits = { after(CONFIRM, "			s.pvp:SetAlert(head, body)", "			s.request:SetHeight(s.request:GetHeight() + (N(s.pvp.body:GetStringHeight()) or 0))") } },
 	{ name = "the list of drivers asked pushes Cancel", proves = list(each("words-finding-de words-finding-ru", "stuck drawn")),
-		edits = { after(CONFIRM, '			s.sub:SetText(lines ~= "" and lines or W.Lf("Waiting for %s to accept...", who))',
+		edits = { after(RIDE, '			s.sub:SetText(lines ~= "" and lines or W.Lf("Waiting for %s to accept...", who))',
 			"			s.cancel:SetHeight(T.MAIN.h + (N(s.sub:GetStringHeight()) or 0) - T.DrawnSize(\"body\"))") } },
 	{ name = "the danger at the landing spot pushes Cancel", proves = list(each("words-ride-de words-ride-ru", "stuck drawn")),
 		edits = { after(RIDE, "		setShown(s.cancel, cancellable(rv))",
@@ -199,9 +199,9 @@ return {
 		edits = { after(RIDE, "		setShown(s.cancel, cancellable(rv))",
 			"		s.cancel:ClearAllPoints() s.cancel:SetPoint(\"BOTTOMLEFT\", s.cancel:GetParent(), \"BOTTOMLEFT\", PAD, T.MAIN.foot + T.MAIN.h + (rv.rank > 2 and 24 or 8))") } },
 	{ name = "the count over the places takes a second line", proves = list(each("words-tiles-de words-tiles-ru", "stuck drawn")),
-		edits = { after(HOME, "	local selected, found = ui.wherePlace, false", "	if openTotal > 1 then w.count:SetText(w.count:GetText() .. \"\\n\" .. w.count:GetText()) end") } },
+		edits = { after(CONFIRM, "	local selected, found = ui.wherePlace, false", "	if openTotal > 1 then w.count:SetText(w.count:GetText() .. \"\\n\" .. w.count:GetText()) end") } },
 	{ name = "Summon me stands at the page's foot", fix = true, proves = list(each("words-home-de words-home-ru", "stuck drawn")),
-		edits = { swap(HOME, 'go:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 0, -6); go.label:Hide()', 'go:SetPoint("BOTTOM", w, "BOTTOM", 0, 90); go.label:Hide()') } },
+		edits = { swap(CONFIRM, 'go:SetPoint("TOPLEFT", grid, "BOTTOMLEFT", 0, -6); go.label:Hide()', 'go:SetPoint("BOTTOM", w, "BOTTOM", 0, 90); go.label:Hide()') } },
 	{ name = "the signal bars push Cancel", proves = { "status-tried" },
 		edits = { after("UI/Phone.lua", "	if ph.signal.bars ~= bars or ph.signal.helperStatus ~= hs then",
 			"		if rawget(ui.screens, \"found\") then ui.screens.found.cancel:SetHeight(40 + 34 - 8 * bars) end") } },
@@ -230,7 +230,7 @@ return {
 			.. "better-home-after reach-place reach-home"),
 		edits = { swap(SECURE, "			local ride, why = call(W.Booking.Start, armed.place, armed.maxCopper)", "			local ride, why = true, nil") } },
 	{ name = "Open says nothing in a fight", proves = { "fresh-go" },
-		edits = { after("UI/Driver/Build.lua", "	safeScript(v.open, \"OnClick\", function()", "		if inCombat() then return end") } },
+		edits = { after("UI/Driver/Console.lua", "	safeScript(v.open, \"OnClick\", function()", "		if inCombat() then return end") } },
 	{ name = "Whisper says nothing in a fight", proves = { "fresh-heard" },
 		edits = { swap("UI/Rider/HeardRows.lua", 'if inCombat() then UI.Toast(WORDS.combat, "warn") end', "return r") } },
 	{ name = "Share says nothing in a fight", proves = { "fresh-share" },
@@ -258,7 +258,7 @@ return {
 	{ name = "a pledge more than the usual one is left out", proves = list("ask-price-7500 ask-price-10000"),
 		edits = { swap("Net/Bounty.lua", "	OUTLIER = 3,", "	OUTLIER = 1,") } },
 	{ name = "the ask shows beside an open driver", proves = { "ask-served" },
-		edits = { swap(HOME, "if same == true or d.dest:lower() == p.name:lower() then return nil end", "if same == 1 then return nil end"),
+		edits = { swap(CONFIRM, "if same == true or d.dest:lower() == p.name:lower() then return nil end", "if same == 1 then return nil end"),
 			swap(HOME, "		local empty = #list == 0 and not raid and hiddenN == 0", "		local empty = true") } },
 	{ name = "the engine takes an ask for a served place", proves = { "ask-served" },
 		edits = { swap("Net/Bounty.lua", '	if served(place) then return false, "served" end\n', "") } },
@@ -268,15 +268,12 @@ return {
 		edits = { swap("Net/Bounty.lua", '	local d = W.CleanDest(text)\n	if d == "" then return nil end', '	local d = W.CleanDest(text)\n	if d == "Winterspring" then d = "Everlook" end\n	if d == "" then return nil end') } },
 	{ name = "a click on a row asks at once", proves = { "row-opens" },
 		edits = { after("UI/Rider/Cards.lua", '		UI.Show("confirm", self.key)', "		W.RequestRide(self.key)") } },
-	{ name = "ring discovery looks for the page under another name", proves = { "rings-ask" },
-		edits = { swap("Net/RingRider.lua", "home and home.where", "home and home.whereTo") } },
+	{ name = "ring discovery never asks which places are up", proves = { "rings-ask" },
+		edits = { swap("Net/RingRider.lua", '	if not places.tiles then return end -- ("Where to?" is not up)', "	if places then return end") } },
 	{ name = "ring discovery asks only while no driver at all is open", proves = { "rings-tile" },
 		edits = { swap("Net/RingRider.lua", "not tile.served then", "tile.served == nil then") } },
-	{ name = "the page tells ring discovery itself that it is up", fix = true, proves = { "rings-moved" },
-		edits = {
-			after(HOME, "			if not s.where then s.where = buildWhere(s, s.sheet) end", "			W.WhereFrame = s.where"),
-			swap("Net/RingRider.lua", "home and home.where", "home and W.WhereFrame"),
-		} },
+	{ name = "a page that moved is not reported", proves = { "rings-moved" },
+		edits = { swap("UI/Kit.lua", "if drawn then W.Error(", "if false then W.Error(") } },
 	{ name = "an old file leans on a new one", proves = { "reload-ride" },
 		edits = { swap(SECURE, 'W.Module("UI.Secure", { "UI.Kit" })', 'W.Module("UI.Secure", { "UI.Kit", "UI.BagMarks" })') } },
 }

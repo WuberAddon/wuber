@@ -1,6 +1,6 @@
 -- tests/attacks/rings_silent_test.lua: "Where to?" finds the open drivers its home told it about by whispering them a question. That
--- code looks at the page from inside a silent pcall (Net/RingRider.lua), so moving the page would end it without a word: riders
--- would just find fewer drivers. Run through tests/run.lua.
+-- code asks UI.RiderPlaces which places are up (until 3.0 it read the page inside a silent pcall): a page that moved may not end it
+-- without a word, or riders would just find fewer drivers. Run through tests/run.lua.
 local T = ...
 local A = dofile(T.dir .. "/lib/attacks.lua")(T)
 local C = dofile(T.dir .. "/attacks/contracts.lua")(T, A)
@@ -60,10 +60,11 @@ A.attack("rings-tile", "a driver is open in one place: the driver told of at an 
 	T.clean(w)
 end)
 
--- The same with the page kept under another name in UI/Rider/Home.lua, as a rebuilt page will be.
+-- The same with the page kept under another name (UI/Rider/Home.lua holds it, UI/Rider/Confirm.lua draws "Where to?"), as a rebuilt page will be.
 A.attack("rings-moved", "the page moves in the code: the question still goes out, or an error says it does not", function()
 	A.with({ name = "the page under another name", edits = {
-		{ file = "UI/Rider/Home.lua", find = "s.where", put = "s.wherePart", times = "all" } } }, function()
+		{ file = "UI/Rider/Home.lua", find = "s.where", put = "s.wherePart", times = "all" },
+		{ file = "UI/Rider/Confirm.lua", find = "s.where", put = "s.wherePart", times = "all" } } }, function()
 		local n, w, r = asks()
 		A.promise(n == 1 or #w.errors > 0 or r.W.lastError ~= nil, "ring discovery never stops without a word")
 		if n == 1 then T.clean(w) end
