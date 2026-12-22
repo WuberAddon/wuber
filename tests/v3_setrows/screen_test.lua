@@ -25,6 +25,8 @@ test("setrows screen: Riding has one big thing, the price limit, in gold; it mov
 	local R, G, B = T3.RGB("fare")
 	ok(math.abs(r - R) + math.abs(g - G) + math.abs(b - B) < 0.01, "in the colour of a fare")
 	c:scrollIntoView(s)
+	c:clickOn(s) -- (the fake game's click does not move a slider: it is taken, and nothing changes. Was a row of tests/buttons/effects.lua)
+	eq(s.big:GetText(), "10g", "a click changes nothing")
 	s:SetValue(15)
 	eq(s.big:GetText(), "15g", "at once")
 	w:advance(1)

@@ -32,18 +32,10 @@ return {
 		{ id = "first", title = "a new player", shows = { "Login tips", "Replay", "Most I'll pay for a one-tap ride", "per summon", "Suggestions" } },
 		{ id = "changed", title = "quiet, a high limit, most of it off", data = { quiet = true, gold = 20, off = true }, shows = { "Only when I open it", "Most I'll pay for a one-tap ride" } },
 		{ id = "suggestions", title = "what may come up", after = to("flightOffers"), shows = { "Flight offers", "Next stop rides" } },
-		{ id = "drivers", title = "drivers, two of them hidden", data = { hidden = { "Bob", "Ann" } }, after = to("favOnline"),
+		{ id = "drivers", title = "drivers, two of them hidden", data = { hidden = { "Bob", "Ann" } }, after = to("showDriverNotes"),
 			shows = { "Drivers", "Hidden drivers", "Show all" } },
 		{ id = "heard", title = "sellers in chat, and Eats for a buyer", after = to("heardSellers"), shows = { "Heard in chat", "Show sellers heard in chat" } },
 		{ id = "extras", title = "the rest", after = to("stowOff"), shows = { "Extras", "Stowaways", "Show my GLOW UP" } },
 		{ id = "extras_off", title = "the rest, Stowaways off", data = { off = true }, after = to("stowOff"), shows = { "Extras", "Stowaways" } },
-	},
-	allow = {
-		-- (one long page that scrolls: what stands at an edge of the view is cut there, in one language or another)
-		{ kind = "clipped", state = "changed,first", words = { "Flight map card" }, reason = "it crosses an edge of the page, which scrolls" },
-		{ kind = "clipped", state = "drivers", words = { "List players who offer a summon in public chat. They are not Wuber drivers.", "Say thanks to drivers without Wuber", "Update card" }, reason = "it crosses an edge of the page, which scrolls" },
-		{ kind = "clipped", state = "extras,extras_off", words = { "Food and water offers" }, reason = "it crosses an edge of the page, which scrolls" },
-		{ kind = "clipped", state = "heard", words = { "Show when Mages are delivering" }, reason = "it crosses an edge of the page, which scrolls" },
-		{ kind = "clipped", state = "suggestions", words = { "Drivers", "Favourite drivers online" }, reason = "it crosses an edge of the page, which scrolls" },
 	},
 }

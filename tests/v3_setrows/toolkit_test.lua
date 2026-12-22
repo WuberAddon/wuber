@@ -71,7 +71,7 @@ test("setrows toolkit: every kind of row is drawn from the data, with its contro
 	eq(p.rows["toy.w"].sub:GetText(), "Only words.", "the words")
 	ok(owned.w and owned.w > 200, "the file's own part got the width of the row")
 	ok(p.rows["toy.own"]:GetHeight() > 77, "and the row its height")
-	ok(not p.rows["toy.gone"]:IsShown(), "a hidden row is made and not shown")
+	eq(p.rows["toy.gone"], nil, "a hidden row is made when it first shows")
 	-- nothing of a row lies on the next one, and the page is as tall as all of it
 	local last
 	for _, box in ipairs(p.order) do

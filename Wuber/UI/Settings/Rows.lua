@@ -344,19 +344,19 @@ function PAGES.riding()
 		{ id = "suggestions", title = W.L["Suggestions"], rows = {
 			switch("flightOffers", W.L["Flight offers"], W.L["A summon that beats flying: beside the flight map, on it, and while you fly."],
 				W.L["Shows a faster summon at a flight master's map, and once mid-flight. Never in combat or during a ride. Off: no cards."]),
+			switch("favOnline", W.L["Favourite drivers online"], W.L["A note with a Ride button when a favourite starts driving."],
+				W.L["Shows a small note with a Ride button when a driver you gave a heart starts driving. At most once per driver every 2 hours, never in combat or in an instance. Off: no note."]),
+			switch("weeklyRecap", W.L["Weekly recap"], W.L["A card with your last week, on your first login each Monday."],
+				W.L["On your first login after Monday 00:00, shows a card with your last week: rides, time saved, top driver and medals, and for drivers summons, riders served and title progress. Never in combat or in an instance. Nothing is sent. Off: no card; Show my week on the Trips tab still works."]),
 			switch("flightMapCard", W.L["Flight map card"], "", ""),
 			switch("suggestions", W.L["Suggestions"], W.L["Suggest places you might want to go on Ride home."],
 				W.L["Shows suggestions on Ride home: your Hearthstone city while on cooldown, zones with your quests, and where your guide or arrow is sending you. Nothing is sent. Off: no suggestions."]),
 			switch("nextStop", W.L["Next stop rides"], W.L["Offer a ride when your next quest step is near an open driver."],
 				W.L["Follows your quest arrow (Polestar, Shortest Path Forever, RestedXP, TomTom). It only shows when a summon saves you travel time."]),
-			switch("weeklyRecap", W.L["Weekly recap"], W.L["A card with your last week, on your first login each Monday."],
-				W.L["On your first login after Monday 00:00, shows a card with your last week: rides, time saved, top driver and medals, and for drivers summons, riders served and title progress. Never in combat or in an instance. Nothing is sent. Off: no card; Show my week on the Trips tab still works."]),
 			switch("newsCard", W.L["Update card"], W.L["A small card after Wuber updates: your time saved and what's new."],
 				W.L["Once after each Wuber update, shows a small card: the travel time Wuber has saved you and one line of news. Read more opens the whole list. Never in combat, on a ride or over another card. Nothing is sent. Off: no card."]), -- (the row's tooltip)
 		} },
 		{ id = "drivers", title = W.L["Drivers"], rows = {
-			switch("favOnline", W.L["Favourite drivers online"], W.L["A note with a Ride button when a favourite starts driving."],
-				W.L["Shows a small note with a Ride button when a driver you gave a heart starts driving. At most once per driver every 2 hours, never in combat or in an instance. Off: no note."]),
 			switch("showDriverNotes", LISTWORDS.showName, LISTWORDS.showDesc, LISTWORDS.showTip),
 			-- (2.8.1) the Sort and Open now chips over Ride home's driver list (UI.Rider.ListBar.BarOn)
 			switch("listButtons", W.L["Sort and Open now buttons"], W.L["Show them above the drivers on Ride home."], W.L["On: Sort and Open now show above the drivers on Ride home. Off: the list keeps its usual order and shows every driver."]),
@@ -675,7 +675,7 @@ end
 
 local function section(parent, y, title)
 	parent.wuberRows = nil
-	if y > 10 then y = y + PAGE.between - 4 end
+	if y > 10 then y = y + 12 end
 	local words = headingText(title)
 	if not words then return y end
 	local h = heading(parent, words)
