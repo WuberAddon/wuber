@@ -169,3 +169,23 @@ test("v3 clickers page: the dots follow the crew by themselves while the tab sho
 	eq(b.data.portal.dots, 1, "and right when it opens")
 	K.done(w)
 end)
+
+test("v3 clickers page: where the button is too wide to stand beside the words, place, age and split stand over it", function()
+	local w, a = clicker()
+	K.hear(a, "ask", "Bea Jones", "Undercity", 1, "c40")
+	local b = K.open(w, a)
+	local row = b.rows[1]
+	local x = H.rect(row.button)
+	ok(row.below:IsShown() and H.rect(row.below.lines[1]).l < x.l and top(row.button) > top(row.below.lines[1]), "beside them: the facts under both")
+	local WORDS = a.W.UI.ClickersBoard.WORDS
+	WORDS.offer = "Offer to click for this Warlock"
+	a.W.UI.ClickersBoard.Update() w:advance(1)
+	ok(not row.below:IsShown() and row.sub:GetText():find("\nUndercity", 1, true) and row.sub:GetText():find("60%", 1, true), "all the words together")
+	ok(top(row.button) < H.rect(row.sub).b + 1, "and the button under them")
+	local high = row:GetHeight()
+	w:advance(72)
+	ok(row.sub:GetText():find("1 min ago", 1, true), "the age goes on") ok(math.abs(row:GetHeight() - high) < 1, "at the same height")
+	a:clickOn(row.button) w:advance(1)
+	ok(row.below:IsShown() and row.sub:GetText() == "needs 1 clicker", "Offered is short: beside the words again")
+	K.done(w)
+end)

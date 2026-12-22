@@ -7,7 +7,7 @@
 -- API: UI.ClickersBoard (Build, Update, Board, WORDS, SplitText, ShareLine, ShareBand, ShowStayPrompt), D.ClickersCrew
 -- Internals: Data, CrewData, Acts, page (see "What the tab"), needState, askData, players (a list of rows), crewCard, arrange, paint,
 --   board (the tab as drawn), shareLine, showShare, wireShare
--- Uses: UI.Kit, UI.Driver.Screens, UI.Driver.Wizard
+-- Uses: UI.Kit, UI.Driver.Screens, UI.Driver.Wizard, Theme.Flow
 -- Later: Net.Clickers (W.Clickers at run time), UI.Driver.Crew (calls D.ClickersCrew), UI.Driver.State (D.SetOnline,
 --   D.OPEN_WHY at run time), Drive.Service (DR.IsOpen, DR.Mode, DR.SetMode at run time)
 -- Events: listens Listen CLICKERS, Listen DRIVE, Listen SETTINGS, On TRADE_SHOW, Listen DRIVE_CUT, On TRADE_CLOSED (the crew share
@@ -19,9 +19,10 @@
 -- With the build switch off (W.Clickers.Built() false) the tab is never added and the Crew page draws nothing here.
 -- The tab shows while the board is on (Settings, "Show the Clickers board": on by default; UI.Window's tab rule).
 local _, W = ...
-local Mod = W.Module("UI.Clickers", { "UI.Kit", "UI.Driver.Screens", "UI.Driver.Wizard" })
+local Mod = W.Module("UI.Clickers", { "UI.Kit", "UI.Driver.Screens", "UI.Driver.Wizard", "Theme.Flow" })
 local ScreensMod = W.Mod("UI.Driver.Screens")
 local WizardMod = W.Mod("UI.Driver.Wizard")
+local FlowMod = W.Mod("Theme.Flow")
 local INNER, PAD = ScreensMod.INNER, ScreensMod.PAD
 local T = W.Theme
 local UI = W.UI
@@ -352,15 +353,15 @@ local function shiftCopy(rec, anchor)
 end
 
 -- What does not fit beside a row's button stands under its words, over the row's whole width: place and age, and the suggested split.
-local FACTS = { gap = 2, clear = 4 }
+-- In a language whose button is too wide to stand beside the words, they are all together and the button is under them.
+local FACTS = { gap = 2, clear = 1 }
 -- from the row's own foot (where the row puts this part) up to the end of its words, and past its button
 local function slack(row)
-	local high, words, b = row.fitted.height, row.sub:IsShown() and (row.sub.wuberText or "") ~= "" and row.sub or row.title, row.controls[1]
-	if b.drops then return AIR - FACTS.clear end
+	local words, b = (row.sub.wuberText or "") ~= "" and row.sub or row.title, row.controls[1]
 	local _, _, _, _, y = words:GetPoint(1)
 	local _, _, _, _, mid = b.frame:GetPoint(1)
 	local foot = math.max(-y + words:GetHeight() + FACTS.gap, b.on and -mid + b.frame:GetHeight() / 2 + FACTS.clear or 0)
-	return math.max(0, high - foot)
+	return math.max(0, row.fitted.height - foot)
 end
 local function factsPart(row)
 	local f = CreateFrame("Frame", nil, row)
@@ -379,11 +380,34 @@ local function factsPart(row)
 		self:SetSize(width, y + AIR)
 		return y + AIR
 	end
-	function f.Paint(self, where, split)
-		Say(self.lines[1], where)
-		Say(self.lines[2], split)
-		self:SetShown(where ~= nil)
+	local where, split, done, at, laid -- (done: what was laid out, at which width, as which layout of the row)
+	function f.Paint(_, a, b)
+		where, split = a, b
+		Say(f.lines[1], a)
+		Say(f.lines[2], b)
+	end
+	local fit, button, own, says = row.Fit, row.controls[1], nil, nil
+	local function apart(yes)
+		f:SetShown(yes and where ~= nil)
+		row.sub:SetText(yes and own or own .. (where and "\n" .. where or "") .. (split and "\n" .. split or ""))
 		row.layout = row.layout + 1
+	end
+	local function under() return where ~= nil and button.on and button.drops end
+	function row.Fit(self, width)
+		own = self.wuberDrawn.sub or ""
+		local mark = own .. "\n" .. (where or "") .. "\n" .. (split or "")
+		if done == mark and at == width and laid == self.layout and says == self.sub.wuberText then
+			local high = fit(self, width)
+			if not (under() and f:IsShown()) then return high end
+		end
+		apart(true)
+		local high = fit(self, width)
+		if under() then
+			apart(false)
+			high = fit(self, width)
+		end
+		done, at, laid, says = mark, width, self.layout, self.sub.wuberText
+		return high
 	end
 	return f
 end
@@ -509,9 +533,19 @@ local function rouse(b)
 	if seen then portal:Play() else portal:Stop() end
 end
 
+-- The title ends before the window's round buttons: a size smaller where a language needs it, and on two lines before it is cut.
+local function fitTitle(b, title)
+	local fs, pad = b.title, T.Look("pad.page")
+	local room = b.body:GetWidth() - pad - math.max(UI.HeadRoom(), UI.HeadRoom("plain")) - T.Look("gap.usual")
+	fs:SetText(title)
+	T.SetFont(fs, "title", "bold")
+	if FlowMod.Need(fs) > room then T.SetFont(fs, "heading", "bold") end
+	T.FitPart(fs, room)
+end
+
 local function paint(b, d)
 	b.data = d
-	b.title:SetText(d.title)
+	fitTitle(b, d.title)
 	arrange(b, d)
 	b.hero:Paint(d.portal)
 	local need, can = b.need, b.can
