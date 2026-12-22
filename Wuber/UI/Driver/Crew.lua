@@ -1,7 +1,7 @@
 -- Module: UI.Driver.Crew
 -- Purpose: The Crew screen.
 -- API: D.screens.crew
--- Internals: (none)
+-- Internals: version 3: Data, Acts, page (see "Version 3" below)
 -- Uses: UI.Driver.Screens, UI.Driver.Wizard
 -- Later: UI.Driver.Customers (D.CrewOwnMark: the "My own account" switch on member cards, round 9)
 -- Events: SETTINGS
@@ -21,7 +21,7 @@ local ROLE_TEXT, addByName, offer, paintPerson = WizardMod.ROLE_TEXT, WizardMod.
 local personRow, rosterNotCrew = WizardMod.personRow, WizardMod.rosterNotCrew
 local T = W.Theme
 
-local D = W.Driver
+local DR, D = W.Drive, W.Driver
 
 local S, N = W.Str, W.Num
 
@@ -445,3 +445,245 @@ W.Listen("SETTINGS", function(key)
 	local s = st.screens.crew
 	if s and s.update then call(s.update) end
 end)
+
+---------------------------------------------------------------------------
+-- Version 3: what the page says and offers, as plain data, and what a click does. Nothing here draws; the page above is still
+-- today's drawing and uses none of it yet.
+--   Mod.Data({ page = Mod.page }, out) -> out
+--   Mod.page   made by Mod.Acts.open, kept while the game runs: extra = { { name, key } }, the names added by hand
+---------------------------------------------------------------------------
+
+-- [data]
+
+local Item, Cut, Button = WizardMod.Item, WizardMod.Cut, WizardMod.Button
+local Carry, Person = WizardMod.Carry, WizardMod.Person
+
+-- The Stations card, only with 2 or more places: who stands where, and the captain's switch.
+local function stationsData(card, captain)
+	local list = D.Stations()
+	if #list < 2 then return nil end
+	card = card or { list = {} }
+	card.head, card.note = W.L["Stations"], W.L["one price for all"]
+	card.tip = W.L["Your crew's summoners stand in different places. Each Warlock summons riders who want the place they stand in."]
+	for i, p in ipairs(list) do
+		local it = Item(card.list, i, p.place)
+		local ready = D.StationReady(p)
+		local on = p.open ~= false
+		local off = p.off == true or (not on and p.away ~= true)
+		local away = not off and p.away == true
+		local label = W.PlaceLabel(p.place)
+		it.title, it.tone = label, not on and "muted" or nil
+		it.sub = whoText(p) .. (off and W.L[" · off"] or (away and W.L[" · away"] or (ready and W.L[" · ready"] or W.L[" · riders bring a friend"])))
+		it.dot = (off or away) and "off" or (ready and "good" or "muted")
+		it.tip = ready and W.L["A summoner and two more to click the portal are there."]
+			or W.L["Fewer than three there: riders are asked to bring a friend to click the portal."]
+		if captain then
+			local a = Carry(it.switch)
+			a.place, a.on = p.place, off -- (the saved and sent place stays the English one)
+			it.switch = Button(it.switch, W.L["Summon here"], "station", a,
+				W.Lf("On: riders who want %s are summoned there. Off: they're told the places you do summon to.", label))
+			it.switch.on = not off
+		else
+			it.switch = nil
+		end
+	end
+	Cut(card.list, #list)
+	return card
+end
+
+-- A member's line and whether it is bad news. With news to give, the role words go (the icon and the tooltip say the role).
+local function memberLine(m)
+	local bits, bad = {}, false
+	if m.captain then bits[1] = W.L["captain"] end
+	if m.app == false then
+		local says, tone, wuber = WizardMod.plainState(m.key, m.name)
+		if says or not wuber then bits[#bits + 1] = says or W.L["no Wuber"] end
+		bad = tone == "red" or (m.silent and not wuber)
+	elseif m.silent then
+		bits[#bits + 1] = W.L["not heard lately"]
+		bad = true
+	end
+	if m.here == false then
+		bits[#bits + 1] = W.L["not in your group"]
+		bad = true
+	elseif DR.CrewOffline(m.key) then -- in the group but disconnected: does not count for Open
+		bits[#bits + 1] = W.L["offline"]
+		bad = true
+	end
+	if m.role == "lock" and N(m.shards) then bits[#bits + 1] = W.Plural(m.shards, "%d shard", "%d shards") end
+	return #bits > 0 and table.concat(bits, " · ") or ROLE_TEXT[m.role] or ROLE_TEXT.helper, bad and true or false
+end
+
+-- The members' cards. Returns whether one has the "my window" switch.
+local function membersData(list, crew, captain)
+	local n, anyOwn = 0, false
+	for _, m in ipairs(crew) do
+		if not m.me then
+			n = n + 1
+			local it = Item(list, n, m.key)
+			local remove = it.offer
+			Person(it, m)
+			local line, bad = memberLine(m)
+			it.sub, it.subTone = line, bad and "bad" or nil
+			it.offer = captain and Button(remove, W.L["Remove"], "remove", Carry(remove, m.key, m.name),
+				W.L["Takes them out of your crew. They're told, and are treated like anyone else again."]) or nil
+			-- who gets my customer notes: nobody without Wuber, and not while Settings shares none
+			if m.app ~= false and DR.BookShareOn() then
+				local on = DR.BookOwn(m.key)
+				local a = Carry(it.own, m.key, m.name)
+				a.on = not on
+				it.own = Button(it.own, W.L["my window"], "own", a,
+					W.L["Share customer notes with this window and see the chat requests it hears. Only mark your own characters."])
+				it.own.title, it.own.on = W.L["My own window"], on
+				anyOwn = true
+			else
+				it.own = nil
+			end
+		end
+	end
+	if n == 0 then
+		n = 1
+		local lock = DR.IsWarlock()
+		local it = Item(list, 1, W.myKey or "me")
+		Person(it, { name = W.Me(), key = W.myKey, role = lock and "lock" or "helper" })
+		it.title = W.L["Just you"] -- (no name: nothing for Streaming hide names to number)
+		it.sub = lock and W.L["You need two others in your group to click the portal before you can open."] or ROLE_TEXT.helper
+		it.own = nil
+	end
+	Cut(list, n)
+	return anyOwn
+end
+
+-- In my group and not in the crew, then the names added by hand.
+local function othersData(list, crew, extra)
+	local people = rosterNotCrew()
+	for _, p in ipairs(extra) do
+		local known = false
+		for _, q in ipairs(people) do if q.key == p.key then known = true end end
+		for _, m in ipairs(crew) do if m.key == p.key then known = true end end
+		if not known then people[#people + 1] = p end
+	end
+	for i, p in ipairs(people) do Person(Item(list, i, p.key), p, "add") end
+	return Cut(list, #people)
+end
+
+-- Fair split: the rule and, by clicks, the casters' part.
+local function splitData(o)
+	o = o or { rule = { choices = { {}, {} } } }
+	o.head = W.L["Fair split"]
+	local r = o.rule
+	r.title, r.sub = W.L["How the shift's gold is split"], W.L["Shown on the end-of-shift card."]
+	r.tip = W.L["By clicks: the Warlocks who cast share their part by casts, everyone else by portal clicks. Equal: everyone who cast or clicked gets the same. Wuber never moves gold: pay your helpers by trade."]
+	r.act, r.value = "splitRule", opts().cutRule == "equal" and "equal" or "clicks"
+	local a, b = r.choices[1], r.choices[2]
+	a.id, a.value, a.label, a.tip = "clicks", "clicks", W.L["By clicks"], W.L["Casters share their part by casts; the rest by clicks."]
+	b.id, b.value, b.label, b.tip = "equal", "equal", W.L["Equal"], W.L["Everyone who cast or clicked gets the same."]
+	if r.value == "equal" then
+		o.caster = nil
+		return o
+	end
+	local c = o.caster or {}
+	o.caster = c
+	c.title, c.sub = W.L["Casters' part"], W.L["with the By clicks rule"]
+	c.tip = W.L["How much of the shift's gold goes to the Warlocks who cast (shared by casts); the rest goes to the clickers."]
+	c.act, c.value = "casterPart", math.max(0, math.min(100, N(opts().cutCaster) or 40))
+	c.min, c.max, c.step = 0, 100, 5
+	c.label = W.Lf("%d%%", c.value)
+	return o
+end
+
+-- arg: { page = Mod.page }. Everyone: title, back, captain, intro, stations, membersHead, members, ownNote. The captain (also
+-- somebody alone): othersHead and others, add, split (Advanced), setup. A member: leave.
+function Mod.Data(arg, out)
+	out = out or {}
+	local page = type(arg) == "table" and arg.page or nil
+	local captain = DR.IsCaptain()
+	local crew = DR.Crew()
+	out.title = W.L["Your crew"]
+	out.back = Button(out.back, W.L["Back"], "back", nil, W.L["Back to your driver console."])
+	out.captain = captain
+	out.intro = captain and W.L["Warlocks cast and click; others click the portal. Each says yes once."]
+		or W.Lf("You're in %s's crew: you get the call to click the portal, and their invites are accepted for you.", short(nameOf(DR.Captain())))
+	out.stations = stationsData(out.stations, captain)
+	out.membersHead = W.L["In your crew"]
+	out.members = out.members or {}
+	out.ownNote = membersData(out.members, crew, captain)
+		and W.L["Share customer notes with this window and see the chat requests it hears. Only mark your own characters."] or nil
+	if not captain then
+		out.othersHead, out.others, out.add, out.split, out.setup = nil, nil, nil, nil, nil
+		out.leave = Button(out.leave, W.L["Leave this crew"], "leave", DR.CaptainKey(),
+			W.L["You stop helping this captain: no more portal calls, their invites aren't accepted for you. Click twice."])
+		out.leave.sure = W.L["Click again to leave"]
+		return out
+	end
+	out.leave = nil
+	out.others = othersData(out.others or {}, crew, page and page.extra or {})
+	out.othersHead = #out.others > 0 and W.L["In your group"] or nil
+	out.add = WizardMod.NameBox(out.add)
+	out.split = adv() and splitData(out.split) or nil
+	out.setup = Button(out.setup, W.L["Run the setup again"], "setup", nil,
+		W.L["The three-step setup: who summons with you, your crew, the caster and a check."])
+	return out
+end
+
+-- [acts]
+
+Mod.Acts = {
+	ask = WizardMod.Acts.ask, -- a crew offer to { key, name }
+	addAnyway = WizardMod.Acts.addAnyway,
+}
+local Acts = Mod.Acts
+
+local function redraw(ok, why)
+	D.Refresh(true)
+	if ok then return true end
+	return false, why
+end
+
+function Acts.open()
+	Mod.page = Mod.page or { extra = {} }
+	return true
+end
+
+function Acts.add(text)
+	Acts.open()
+	return WizardMod.AddTyped(text, Mod.page.extra)
+end
+
+function Acts.remove(a)
+	if not DR.IsCaptain() or not DR.CrewEntry(a.key) then return redraw(false, "changed") end
+	if not DR.RemoveCrew(a.name) then return redraw(false, "failed") end
+	toast(W.Lf("%s is out of your crew", short(a.name)), "info")
+	return redraw(true)
+end
+
+function Acts.station(a)
+	if not DR.SetStation(a.place, a.on) then return redraw(false, "changed") end
+	local label = W.PlaceLabel(a.place)
+	toast(a.on and W.Lf("Summoning at %s again", label) or W.Lf("No more riders for %s", label), "info")
+	return redraw(true)
+end
+
+-- The other window sends and takes notes only once it has marked this one too.
+function Acts.own(a)
+	if DR.SetBookOwn(a.key, a.on) ~= true then return redraw(false, "changed") end
+	toast(a.on and W.Lf("Notes go to %s once it marks this window too", short(a.name))
+		or W.Lf("Notes no longer go to %s", short(a.name)), "info")
+	return redraw(true)
+end
+
+function Acts.splitRule(rule) return redraw(DR.SetOpt("cutRule", rule) ~= nil, "failed") end
+function Acts.casterPart(percent) return redraw(DR.SetOpt("cutCaster", percent) ~= nil, "failed") end
+function Acts.setup() return D.ShowScreen("wizard") end
+function Acts.back() return D.ShowScreen("console") end
+
+-- The second click of "Leave this crew": the crew of this captain (a key), not one joined since. Never for a captain: the
+-- same call breaks up a captain's own crew.
+function Acts.leave(captain)
+	if DR.IsCaptain() or DR.CaptainKey() ~= captain then return redraw(false, "changed") end
+	DR.LeaveCrew()
+	toast(W.L["You left the crew"], "info")
+	return D.ShowScreen("console")
+end
+
+-- [end]
