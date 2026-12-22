@@ -445,7 +445,7 @@ local function buildMini()
 	f.reply = D.ReplyChip(f)
 	f.reply:Hide()
 	-- (2.9.2) Skip and Gift icon buttons for the rider at the front of the queue (DR.SkipTarget),
-	-- calling the same Build.lua actions as the Drive console; hidden in Simple mode and when empty
+	-- calling the same Console.lua actions as the Drive console; hidden in Simple mode and when empty
 	-- (keeping their room in Advanced mode so Main window never shifts when riders arrive or leave)
 	f.skip = buildMiniIcon(f, "close", 12, "white", function()
 		if type(W.Advanced) ~= "function" or not W.Advanced() then return end
@@ -478,7 +478,7 @@ end
 -- (2.9.0) GLOW UP on the console: one chip (the tier's badge, its name, the minutes left on the road) and its tooltip,
 -- the whole meter (the tier, ten bars with the four tier marks, the progress line, the fade line). Nothing while the
 -- glow is off, closed, the setting "Show my GLOW UP" is off, or the console is in raid mode. Painted by the floating console
--- here (updateMini) and by the Drive tab's console (UI.Driver.Console D.DrawGlowChip).
+-- here (updateMini) and by the Drive tab's console (UI.Driver.Draw D.DrawGlowChip).
 ---------------------------------------------------------------------------
 do
 	local CHIP_H, BADGE = 22, 18

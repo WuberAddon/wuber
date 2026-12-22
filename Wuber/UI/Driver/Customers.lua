@@ -18,7 +18,7 @@
 --   r.shownTip (a row's tooltip follows a note saved under it); Mod.WhyInvite (/wuber why: why the Invite
 --   to Wuber pill is not on the right pane)
 -- Uses: UI.Driver.Screens
--- Later: UI.Driver.Console (D.SidePane, D.WideLayout's D.wide, run time); the "Mail seen" line on a row's
+-- Later: UI.Driver.Draw (D.SidePane, D.WideLayout's D.wide, run time); the "Mail seen" line on a row's
 --   tooltip and under a customer's name is Drive.Mail's (DR.MailNote, through the customer book)
 -- Events: listens Listen COUPON (Drive.Raincheck: quiet coupon toast); UI.Driver.Sheets' row menu calls
 --   D.CustomerMenu / D.CustomerPick, UI.Driver.Rows calls D.CustomerTip / D.PaintMarks, UI.Driver.Crew's

@@ -462,7 +462,7 @@ end
 -- The mark in the "YOU ARE OPEN" header, while riders are on the page
 ---------------------------------------------------------------------------
 
--- The header's words start MARK_SHIFT further right and end as much further right (Draw.lua D.PaintOpenHeader reads
+-- The header's words start MARK_SHIFT further right and end as much further right (Build.lua D.PaintOpenHeader reads
 -- card.markShift): the same width, so the same lines and the same height with the mark and without it. A warning also gives the
 -- header's words its colour (card.markTone).
 local MARK_SHIFT = 10
@@ -506,7 +506,7 @@ local function paintMark(v, s)
 	paintDisc(m, s.level, true)
 end
 
--- the check sheet is open (Draw.lua keeps the header's place then, so the riders stay where they are under it)
+-- the check sheet is open (Build.lua keeps the header's place then, so the riders stay where they are under it)
 function D.ReachSheetUp()
 	local s = W.UI and W.UI.drive and W.UI.drive.screens and W.UI.drive.screens.reach
 	return type(s) == "table" and type(s.frame) == "table" and s.frame.open == true
