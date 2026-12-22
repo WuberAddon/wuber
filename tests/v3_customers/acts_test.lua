@@ -146,6 +146,56 @@ test("v3 customers acts: the typing of one rider is never saved for another", fu
 	T.clean(p.w)
 end)
 
+-- as the page draws itself: the customer it shows by default is kept (the drawing runs the act with d.keep)
+local function page(p)
+	local m = p.Mod.Kept.customers
+	local d = p.Mod.Data(m)
+	if d.keep then
+		eq(p.Mod.Acts.keep(d.keep), true)
+		d = p.Mod.Data(m)
+		eq(d.keep, nil, "kept: asked for once")
+	end
+	return d
+end
+
+test("v3 customers acts: the customer shown by default stays when another rider pays, and so does the typing", function()
+	local p = driver()
+	local A = p.Mod.Acts
+	A.enter({ view = "customers" })
+	A.wide(true)
+	eq(page(p).keep, nil, "nobody to keep")
+	ride(p, DAN, 600)
+	eq(page(p).side.name, DAN, "the first one, by default")
+	ride(p, EVE, 60)
+	local d = page(p)
+	eq(d.rows[1].name, EVE) eq(d.side.name, DAN, "the pane does not jump") eq(d.rows[2].picked, true)
+	-- found by a search, and still there after it
+	A.search("eve")
+	eq(page(p).side.name, EVE)
+	A.search("")
+	ride(p, DAN, 30)
+	eq(page(p).side.name, EVE)
+	T.clean(p.w)
+end)
+
+test("v3 customers acts: the first letter typed keeps the pane on that rider, whatever the drawing did", function()
+	local p = driver()
+	local A = p.Mod.Acts
+	ride(p, DAN, 600)
+	A.enter({ view = "customers" })
+	A.wide(true)
+	local d = p.Mod.Data(p.Mod.Kept.customers)
+	A.type({ view = "customers", name = d.side.name, text = "note about Dan" })
+	ride(p, EVE, 60)
+	d = p.Mod.Data(p.Mod.Kept.customers)
+	eq(d.side.name, DAN) eq(d.side.box.text, "note about Dan") eq(d.side.save.arg.name, DAN)
+	eq(d.side.box.id, "dan rider", "whose words the box holds")
+	A.type({ view = "customers", name = d.side.name, text = "note about Dan!" })
+	eq(click(p, p.Mod.Data(p.Mod.Kept.customers).side.save), true)
+	eq(p.DR.BookEntry(DAN).note, "note about Dan!") eq(p.DR.BookEntry(EVE), nil, "nothing for the other rider")
+	T.clean(p.w)
+end)
+
 test("v3 customers acts: the page keeps its search and its pick when it is opened again", function()
 	local p = driver()
 	ride(p, DAN, 600)
@@ -174,6 +224,38 @@ test("v3 customers acts: the Gifted stamp, once; it refuses when it would take a
 	done, why = click(p, sheet(p).gift)
 	eq(done, false) eq(why, "already") ok(p.last():find("Dan was already gifted on ", 1, true), p.last())
 	T.clean(p.w)
+end)
+
+test("v3 customers acts: a request that came after the drawing keeps its fare: the stamp drawn before it is refused", function()
+	local p = driver()
+	local drawn = open(p, DAN).gift
+	eq(drawn.arg.ride, false)
+	local lead = rider(DAN)
+	p.DR.customers["dan rider"] = lead
+	local done, why = click(p, drawn)
+	eq(done, false) eq(why, "changed") eq(lead.gifted, nil) eq(p.DR.Due(lead), 5000) eq(p.DR.BookEntry(DAN), nil)
+	-- the row menu's stamp was drawn with the request there: it counts at once
+	local item = p.Mod.Data({ view = "menu", key = "dan rider" }).gift
+	eq(item.act, "gift") eq(item.arg.ride, true)
+	eq(click(p, item), true) eq(lead.gifted, true) eq(p.DR.Due(lead), 0)
+	T.clean(p.w)
+end)
+
+test("v3 customers acts: opening the row menu or a row's tooltip remembers that a rider has Wuber; painting does not", function()
+	for _, view in ipairs({ "menu", "row" }) do
+		local dan = rider(DAN, { source = "wuber", wuberRide = "abcdef" })
+		local p = driver({ queue = { dan } })
+		p.DR.SetNote(DAN, "regular")
+		p.Mod.Data({ view = view, key = "dan rider" })
+		eq(p.DR.BookEntry(DAN).wuber, nil, view .. ": painting writes nothing")
+		eq(p.Mod.Acts.enter({ view = view, key = "dan rider" }), true)
+		ok(p.DR.BookEntry(DAN).wuber, view .. ": the book remembers")
+		eq(p.Mod.Kept[view], nil, "nothing for a page to remember")
+		-- the same rider in a later session, whispering by hand
+		eq(p.DR.GetAppState(rider(DAN), true), "app")
+		eq(p.Mod.Acts.enter({ view = view, key = "nobody" }), true)
+		T.clean(p.w)
+	end
 end)
 
 test("v3 customers acts: Gift ride takes this fare off and stamps; a ride paid meanwhile is left alone", function()

@@ -1527,6 +1527,8 @@ end
 -- The first two are given what the page remembers: Mod.Kept.customers / Mod.Kept.note, made by the act "enter" and
 -- changed only by acts: query, picked (a name), wide, name; the note box: textFor (whose), text, was (the note the typing
 -- began on); askFor / savedFor (whose "Remove note?" / "Saved" is up); over (the sheet has done its job: close it).
+-- Whoever draws the page runs the act "keep" with out.keep when there is one: the customer shown by default is then the
+-- pick, and the pane stays on them when another rider pays.
 ---------------------------------------------------------------------------
 
 -- [data]
@@ -1567,10 +1569,17 @@ local function queued(arg)
 	return type(c) == "table" and c or liveCustomer(S(arg.name) or S(arg.key))
 end
 
--- whether a gift now takes the fare off a ride in the queue (the stamp does that too: DR.SetGifted)
-local function giftsRide(name)
+-- whether "Gift ride" can take this fare off now (never a lead: DR.CanGift)
+local function canGiftRide(name)
 	local c = liveCustomer(name)
 	return c ~= nil and dr("CanGift", c) == true
+end
+
+-- whether the Gifted stamp now takes the fare off a ride. DR.SetGifted does that for a request too (a lead), and for
+-- nobody who has the stamp already.
+local function stampTakesFare(name)
+	local c = liveCustomer(name)
+	return c ~= nil and not giftOf(name) and not c.gifted and not c.prepaid and c.state ~= "done" and c.state ~= "paid"
 end
 
 local function couponTip(words) return words .. "\n\n" .. CP.tipBody() end
@@ -1587,6 +1596,7 @@ local function boxData(out, name, k, m)
 	local text = boxText(m, k, kept)
 	local box = out.box or {}
 	out.box = box
+	box.id = k -- whose words these are: a field that is typed in may keep its own words only while this stays the same
 	box.text, box.max, box.maxBytes = text, 200, DR.BOOK.NOTE_MAX
 	box.hint = W.L["Anything you want to remember (200 letters)"]
 	box.tipTitle = W.L["Note"]
@@ -1665,7 +1675,7 @@ local function recordData(out, name, m, pane)
 	boxData(out, name, k, m)
 	local at = giftOf(name)
 	local arg = argOf(out.gift, name)
-	arg.ride = giftsRide(name)
+	arg.ride = stampTakesFare(name)
 	out.gift = setOffer(out.gift, at and W.Lf("Gifted %s", dayText(at) or "") or W.L["Gifted"], "gift", arg, giftTip(at), W.L["Gifted"])
 	out.giftStamped = at ~= nil
 	couponData(out, name, k)
@@ -1789,12 +1799,16 @@ local function pageData(m, out)
 	end
 	-- wide: the pick while it is in the list, else the first
 	local wide, at = m.wide == true, nil
+	out.keep = nil
 	if wide then
 		local want = keyFor(m.picked)
 		for i = 1, n do
 			if list[i].key == want then at = i break end
 		end
-		at = at or (n > 0 and 1 or nil)
+		if not at and n > 0 then
+			at = 1
+			out.keep = list[1].name
+		end
 	end
 	rowsData(out, list, n, wide, at and list[at].key)
 	out.empty = #list == 0 and (query and W.L["Nobody by that name."]
@@ -1836,7 +1850,7 @@ local function menuData(arg, out)
 		out.gift = setOffer(nil, W.L["Gift ride"], "giftRide", name, W.Lf("Gift %s's ride: no fare, no reminder, nobody is blocked.", short(name)))
 		out.giftStamped = false
 	else
-		out.gift = setOffer(nil, at and W.Lf("Gifted %s", dayText(at) or "") or W.L["Gifted"], "gift", { name = name, ride = false }, at and giftTip(at)
+		out.gift = setOffer(nil, at and W.Lf("Gifted %s", dayText(at) or "") or W.L["Gifted"], "gift", { name = name, ride = stampTakesFare(name) }, at and giftTip(at)
 			or W.L["Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice. Your own accounts (marked on the Crew page) get the stamp too."], W.L["Gifted"])
 		out.giftStamped = at ~= nil
 	end
@@ -1940,9 +1954,22 @@ local function cutBytes(text, max)
 	return text:sub(1, max)
 end
 
+-- the pane is on this customer from now on
+local function pin(m, name)
+	if keyFor(m.picked) ~= keyFor(name) then calm(m) end
+	m.picked = name
+end
+
 -- the page's enter: { view, name }. The Note sheet starts fresh each time; the page keeps its search, pick and typing.
+-- { view = "menu" or "row", key or name }: the row menu opens, or a row's tooltip comes up. A rider who has Wuber now is
+-- marked so in the book (DR.GetAppState without its "peek"), so that Wuber still knows after a /reload.
 function Acts.enter(arg)
 	local view = arg.view
+	if view == "menu" or view == "row" then
+		local c = queued(arg)
+		if c then dr("GetAppState", c) end
+		return true
+	end
 	if view == "note" then
 		Mod.Kept.note = { view = "note", name = S(arg.name) or "?" }
 	elseif not Mod.Kept[view] then
@@ -1967,10 +1994,14 @@ function Acts.wide(on)
 end
 
 function Acts.pick(name)
-	local m = Mod.Kept.customers
-	if keyFor(m.picked) ~= keyFor(name) then calm(m) end
-	m.picked = name
+	pin(Mod.Kept.customers, name)
 	again()
+	return true
+end
+
+-- the drawing shows this customer by default (out.keep): remembered, and nothing is drawn again for it
+function Acts.keep(name)
+	pin(Mod.Kept.customers, name)
 	return true
 end
 
@@ -1983,6 +2014,7 @@ end
 function Acts.type(arg)
 	local m, k = Mod.Kept[arg.view], keyFor(arg.name)
 	if not m or not k then return false, "gone" end
+	if m.view == "customers" then pin(m, arg.name) end -- the pane never leaves a rider who is being written about
 	local rec = entry(arg.name)
 	local kept = rec and S(rec.note) or ""
 	local text = cutBytes(arg.text or "", DR.BOOK.NOTE_MAX)
@@ -2037,7 +2069,7 @@ end
 -- the Gifted stamp: { name, ride = whether the drawing knew that it takes the fare off a ride }
 function Acts.gift(arg)
 	local name = arg.name
-	if giftsRide(name) and arg.ride ~= true then return changed() end
+	if stampTakesFare(name) and arg.ride ~= true then return changed() end
 	local stamped, at = dr("SetGifted", name)
 	if stamped then
 		toast(W.Lf("%s stamped gifted %s", short(name), dayText(at) or W.L["today"]), "info")
@@ -2051,7 +2083,7 @@ end
 
 -- "Gift ride" on the row menu: this ride's fare goes, and the book keeps the date of the first gift
 function Acts.giftRide(name)
-	if not giftsRide(name) or dr("GiftRide", liveCustomer(name)) ~= true then return changed() end
+	if not canGiftRide(name) or dr("GiftRide", liveCustomer(name)) ~= true then return changed() end
 	dr("SetGifted", name)
 	toast(W.Lf("%s's ride is a gift", short(name)), "info")
 	again()

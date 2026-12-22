@@ -262,6 +262,22 @@ test("v3 customers data: the Gifted stamp, and whether it would take the fare of
 	local w, _, W, DR, Mod = driver({ queue = { dan } })
 	eq(Mod.Data({ view = "note", name = DAN }).gift.arg.ride, true)
 	eq(Mod.Data({ view = "note", name = EVE }).gift.arg.ride, false)
+	-- as the engine's own stamp does it, state by state
+	for _, state in ipairs({ "lead", "invited", "joined", "arrived", "paid", "done" }) do
+		local cal = rider(CAL, { state = state })
+		DR.customers["cal brown"] = cal
+		local says = Mod.Data({ view = "note", name = CAL }).gift.arg.ride
+		eq(says, state ~= "paid" and state ~= "done", state)
+		DR.SetGifted(CAL)
+		if says then eq(DR.Due(cal), 0, state) end
+		eq(Mod.Data({ view = "note", name = CAL }).gift.arg.ride, false, state .. ", stamped already")
+		local fresh = rider(CAL, { state = "joined" })
+		DR.customers["cal brown"] = fresh
+		eq(Mod.Data({ view = "note", name = CAL }).gift.arg.ride, false, "one stamp each: a later ride keeps its fare")
+		DR.SetGifted(CAL)
+		eq(DR.Due(fresh), 5000)
+		DR.BookEntry(CAL).gift, DR.customers["cal brown"] = nil, nil
+	end
 	DR.SetGifted(EVE)
 	local d = Mod.Data({ view = "note", name = EVE })
 	eq(d.giftStamped, true) has(d.gift.label, "Gifted ") has(d.gift.tip, "You gave them a ride as a gift on ")
@@ -469,5 +485,38 @@ test("v3 customers data: no view writes anything, the same state gives the same 
 	eq(dump({ W.db, DR.customers, args }), before, "nothing was written")
 	eq(W.Driver.ui, nil, "the Drive page was never built")
 	ok(not pcall(Mod.Data, { view = "nowhere" }), "an unknown view is an error")
+	T.clean(w)
+end)
+
+-- The engine reads that tidy up or start an empty list by themselves; whoever marks what [data] may call needs these names.
+test("v3 customers data: all that a read may leave behind is an empty log, an empty templates list, and holds and mail records that ran out are gone", function()
+	local dan = rider(DAN)
+	local w, a, W, DR, Mod = driver({ queue = { dan } })
+	DR.SetNote(DAN, "regular")
+	DR.MailOwes({ name = DAN, key = "dan rider" }, 5000)
+	DR.OopsHold(DAN)
+	local d = W.db.drive
+	d.oops = d.oops or {}
+	d.oops.players = { ["dan rider"] = a.env.time() }
+	d.book.hold["dan rider"] = a.env.time() - 1
+	d.log, d.templates = nil, nil
+	d.mailOwed["cal brown"] = { name = CAL, due = 5000, at = a.env.time() - 60 * 86400 }
+	local function rest()
+		local log, templates, book, oops = d.log, d.templates, d.book, d.oops
+		local hold, mark, old = book.hold, book.oopsHold, d.mailOwed["cal brown"]
+		d.log, d.templates, d.oops, book.hold, book.oopsHold, d.mailOwed["cal brown"] = nil, nil, nil, nil, nil, nil
+		local text = dump({ W.db, DR.customers })
+		d.log, d.templates, d.oops, book.hold, book.oopsHold, d.mailOwed["cal brown"] = log, templates, oops, hold, mark, old
+		return text
+	end
+	local before = rest()
+	for _, arg in ipairs({ { view = "customers", wide = true }, { view = "note", name = DAN }, { view = "menu", key = "dan rider" },
+		{ view = "row", key = "dan rider" }, { view = "own", key = "bea jones" } }) do
+		for _, row in ipairs(Mod.Data(arg).rows or {}) do row.tip() end
+	end
+	eq(rest(), before, "nothing else is touched")
+	eq(#d.log.rides, 0, "DR.Log: made, empty") eq(next(d.templates or {}), nil, "DR.Template: made, empty")
+	eq(d.book.hold["dan rider"], nil, "DR.ServeHold drops a hold that ran out") eq(d.oops.players["dan rider"], nil, "and its Oops mark")
+	eq(d.mailOwed["cal brown"], nil, "a mail record that ran out")
 	T.clean(w)
 end)
