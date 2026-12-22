@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/attacks/prove.sh: proves that the safety tests of this folder can go red, and its known reds green, by breaking or mending a
-# copy of the addon in memory (tests/attacks/breaks.lua; no file changes). About five minutes, one process.
+# copy of the addon in memory (tests/attacks/breaks.lua; no file changes). About seven minutes, one process.
 #   bash tests/attacks/prove.sh            all files
 #   bash tests/attacks/prove.sh cancel     one file
 # Run it after a change to these tests, to breaks.lua, or to a screen or engine file they name.

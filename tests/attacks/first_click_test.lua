@@ -9,13 +9,12 @@ local SCREENS = dofile(T.dir .. "/attacks/screens.lua")(T)
 for _, name in ipairs({ "confirm", "place", "home" }) do
 	local screen = SCREENS[name]
 	A.attack("reach-" .. screen.id, "Request on " .. screen.name .. " after everything that moves or covers it", function()
-		local S = C.scene()
+		local S = C.scene({ second = C.rival(screen) })
 		C.firstClickReaches(S, C.open(S, screen), S.r.env[screen.overlay], function(_, button)
 			C.mark(S)
 			S.r:clickOn(button)
 			S.w:advance(0.5)
-			local sent = C.sent(S)
-			A.promise(#sent.asks == 1 and #sent.whispers == 1, "the first click asks and whispers the driver")
+			C.oneRequest(S, C.sent(S), "after", { to = T.ANITA, place = C.PLACE, price = C.SHOWN }, "the first click")
 		end)
 	end)
 end

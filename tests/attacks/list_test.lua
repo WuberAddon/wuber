@@ -16,10 +16,14 @@ end
 local EXPECTED = {
 	{ "shown-page-price shown-page-place shown-place-price shown-place-driver shown-home-price shown-home-driver", "before after stuck drawn" },
 	{ "better-page better-place better-home", "after stuck drawn" },
-	{ "later", "place home" },
-	{ "cancel-hop cancel-ask cancel-ride cancel-yes", "after stuck drawn" },
-	{ "cancel", "moved sliding" },
-	{ "words-request-de words-finding-de words-ride-de words-home-de words-request-ru words-finding-ru words-ride-ru words-home-ru", "stuck drawn" },
+	{ "later limit", "place home" },
+	{ "switch-page switch-place switch-home", "after stuck drawn" },
+	{ "yes-dearer", "page page-fight place next" },
+	{ "driver-fights", "asked cancelled" },
+	{ "cancel-hop cancel-ask cancel-ride cancel-yes cancel-silent cancel-invited cancel-ingroup cancel-summoning", "after stuck drawn" },
+	{ "cancel", "moved sliding next-page next-place next-home later-stuck later-drawn" },
+	{ "words-request-de words-moved-de words-place-de words-finding-de words-ride-de words-joined-de words-home-de words-tiles-de "
+		.. "words-request-ru words-moved-ru words-place-ru words-finding-ru words-ride-ru words-joined-ru words-home-ru words-tiles-ru", "stuck drawn" },
 	{ "fresh", "page place home go heard share" },
 	{ "halves", "page place home" },
 	{ "sheet", "page place cancel" },
@@ -28,7 +32,7 @@ local EXPECTED = {
 	{ "status", "look tried" },
 	{ "big-gone", "shut open" },
 	{ "ask", "price-5000 price-7500 price-10000 served books-nothing hands-over hands-over-tried zone" },
-	{ "rings", "ask moved" },
+	{ "rings", "ask tile moved" },
 	{ "reload", "ride" },
 }
 
@@ -58,7 +62,7 @@ test("attacks list: every attack has its test, once, and no test is missing from
 		end
 	end
 	eq(next(seen), nil, "an attack that is not in EXPECTED here")
-	ok(n >= 89, "attacks: " .. n)
+	ok(n >= 146, "attacks: " .. n)
 end)
 
 test("attacks list: no safety test is put off or skipped", function()

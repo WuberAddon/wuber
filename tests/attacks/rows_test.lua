@@ -26,19 +26,18 @@ local function rowOpensPage(part)
 	A.promise(r.W.UI.state.screen == "confirm" and C.sees(r, "Bob") and C.seesPrice(r, 5200), "it opens that driver's page")
 	r:clickOn(SCREENS.confirm.button(S))
 	S.w:advance(0.5)
-	sent = C.sent(S)
-	A.promise(#sent.asks == 1 and #sent.whispers == 1 and sent.asks[1].to == T.BOB, "and Request there asks that driver, message and whisper")
+	C.oneRequest(S, C.sent(S), "after", { to = T.BOB, place = "Booty Bay", price = 5200 }, "Request there")
 	T.clean(S.w)
 end
 A.attack("row-opens", "a click on a driver's row", function() rowOpensPage(ROWS.row) end)
 A.attack("row-ride", "a click on the small Ride button of a row", function() rowOpensPage(ROWS.ride) end)
 
-local function statusLine(grow)
+local function statusLine(grow, swap)
 	local S = C.booked(SCREENS.confirm)
 	C.accepted(S)
 	C.holdsStill(S, S.r.W.UI.state.screens.found.cancel, S.r.env.WuberCancelButton, "stuck", grow, function()
 		return #C.sent(S).cancels == 1 and not S.r.W.RideActive()
-	end)
+	end, swap)
 end
 A.attack("status-look", "the status line inside the window comes up in a fight", function()
 	statusLine(function(S)
@@ -50,7 +49,7 @@ A.attack("status-tried", "the same contract, tried on today's status bar: the mi
 	statusLine(function(S)
 		S.r.W.UI.SignalBars = function() return 1 end
 		S.w:advance(61)
-	end)
+	end, true) -- (the bar's words keep their height: only its signs change)
 end)
 
 for _, map in ipairs({ "shut", "open" }) do

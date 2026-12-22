@@ -7,15 +7,26 @@ return function(T)
 		-- a driver's page
 		confirm = { id = "page", name = "the driver's page", kind = "driver", overlay = "WuberRequestButton",
 			open = function(S) S.r.W.UI.Show("confirm", S.akey) end,
-			button = function(S) return ui(S).screens.confirm.request end },
+			button = function(S) return ui(S).screens.confirm.request end,
+			words = function(S) return ui(S).screens.confirm.card.price:GetText() or "" end,
+			other = function(S) S.r.W.UI.Show("confirm", S.bkey) end },
 		-- a place's page: "Request summon, up to ..."
 		place = { id = "place", name = "the place's page", kind = "place", overlay = "WuberRequestButton",
 			open = function(S) S.r.W.UI.Show("place", "Ratchet") end,
-			button = function(S) return ui(S).screens.confirm.request end },
+			button = function(S) return ui(S).screens.confirm.request end,
+			words = function(S) return ui(S).screens.confirm.request.label:GetText() or "" end,
+			other = function(S) S.r.W.UI.Show("place", "Booty Bay") end },
 		-- "Where to?": Summon me
 		home = { id = "home", name = "Where to?", kind = "place", simple = true, overlay = "WuberRequestButton",
 			open = function(S) ui(S).wherePlace = "Ratchet" S.r.W.UI.Show("home") end,
-			button = function(S) return ui(S).screens.home.where.go end },
+			button = function(S) return ui(S).screens.home.where.go end,
+			words = function(S) return ui(S).screens.home.where.go.sub:GetText() or "" end,
+			other = function(S)
+				for _, tile in ipairs(ui(S).screens.home.where.tiles) do
+					if tile.place == "Booty Bay" and T.H.visible(tile) then S.r:clickOn(tile) return end
+				end
+				error("control: no tile for Booty Bay", 2)
+			end },
 		-- a driver's row in the list: row(S, key) the part that is clicked; ride(S, key) its small Ride button (none today)
 		rows = {
 			open = function(S) S.r.W.UI.Show("home") end,

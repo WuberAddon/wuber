@@ -3,13 +3,15 @@
 -- would just find fewer drivers. Run through tests/run.lua.
 local T = ...
 local A = dofile(T.dir .. "/lib/attacks.lua")(T)
+local C = dofile(T.dir .. "/attacks/contracts.lua")(T, A)
 local R = dofile(T.dir .. "/lib/rings.lua")(T)
 local ok = T.ok
 
 local SPOT, HOME, TOLD = "Ratchet", "Lig Housea", "Ann Toldone"
 
--- a rider on "Where to?" whose home told her of one open driver she has not heard herself; returns the questions she whispers him
-local function asks()
+-- a rider on "Where to?" whose home told her of one open driver she has not heard herself; returns the questions she whispers him.
+-- elsewhere: that driver stands there, at a tile without a driver, while she has heard an open driver at SPOT herself.
+local function asks(elsewhere)
 	local w = T.newWorld({ seed = 52 })
 	local r = R.rider(w) -- (the home design alone, as the other ring tests have it)
 	local W = r.W
@@ -27,13 +29,17 @@ local function asks()
 	W.UI.RefreshNow()
 	w:advance(4)
 	ok(#r:findText("^Where to") > 0, "control: Where to? is up")
-	w:inject(HOME, "D~1~" .. SPOT .. "~1413~500~500~6000~~busy~1~0~~" .. W.VERSION .. "~~~~Stormrage", "WHISPER", r)
-	local list = W.Mod("Net.RingList").buildM("f", "", { { name = TOLD, state = "o", price = 5000, age = 5, mark = 1 } }, nil)
+	w:inject(HOME, "D~1~" .. SPOT .. "~1413~500~500~6000~~" .. (elsewhere and "open" or "busy") .. "~1~0~~" .. W.VERSION .. "~~~~Stormrage", "WHISPER", r)
+	local list = W.Mod("Net.RingList").buildM("f", elsewhere or "", { { name = TOLD, state = "o", price = 5000, age = 5, mark = 1 } }, nil)
 	w:inject(HOME, W.Encode("M", unpack(list)), "WHISPER", r)
 	w:advance(2)
 	W.UI.RefreshNow()
 	local d = W.drivers[W.Key(TOLD)]
 	ok(d and W.Mod("Net.RingRider").isTold(d), "control: her home told her of an open driver")
+	if elsewhere then
+		ok(W.SamePlace(d.dest, elsewhere) and C.sees(r, elsewhere) and C.sees(r, "no driver yet"), "control: a tile there says it has no driver yet")
+		ok(C.sees(r, "1 driver open right now"), "control: she has heard an open driver somewhere else herself")
+	end
 	w:advance(8)
 	local n = 0
 	for _, m in ipairs(T.msgs(w, "Q", r.player.name, "WHISPER")) do
@@ -45,6 +51,12 @@ end
 A.attack("rings-ask", "Where to? asks the open driver its home told it about", function()
 	local n, w = asks()
 	A.promise(n == 1, "the told driver is asked, once (" .. n .. ")")
+	T.clean(w)
+end)
+
+A.attack("rings-tile", "a driver is open in one place: the driver told of at an empty tile is still asked", function()
+	local n, w = asks("Undercity")
+	A.promise(n == 1, "the told driver of an empty tile is asked, once (" .. n .. ")")
 	T.clean(w)
 end)
 

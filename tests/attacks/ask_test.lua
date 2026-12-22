@@ -83,9 +83,7 @@ local function handsOver(leads)
 	C.mark(S)
 	S.r:clickOn(b)
 	S.w:advance(0.5)
-	local sent = C.sent(S)
-	A.promise(#sent.asks == 1 and sent.asks[1].to == T.BOB and sent.asks[1].price == 5200 and sent.asks[1].place == PLACE,
-		"one click asks that driver, at that price")
+	C.oneRequest(S, C.sent(S), "after", { to = T.BOB, place = PLACE, price = 5200 })
 	T.clean(S.w)
 end
 A.attack("ask-hands-over", "a driver opens at the place asked for: the page leads to them", function() handsOver(ASK.leads) end)

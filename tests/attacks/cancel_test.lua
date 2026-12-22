@@ -58,12 +58,12 @@ A.attack("cancel-moved", "a drag of the window was left hanging (the button-up w
 	local S = C.booked(SCREENS.place)
 	S.r.W.UI.state.moving = true
 	S.w:advance(1.5)
-	C.cancels(S, screenOf(S).finding.cancel, T.ANITA, "after")
+	C.cancels(S, screenOf(S).finding.cancel, T.ANITA, "quiet")
 end)
 
 A.attack("cancel-sliding", "clicked in the moment the page slides in", function()
 	local S = C.booked(SCREENS.place)
 	S.r.W.UI.state.animUntil = S.r.env.GetTime() + 0.4
 	S.r.W.UI.RefreshNow()
-	C.cancels(S, screenOf(S).finding.cancel, T.ANITA, "after")
+	C.cancels(S, screenOf(S).finding.cancel, T.ANITA, "quiet")
 end)
