@@ -4,11 +4,11 @@
 -- API: W.NameFromKey, W.CommunitySeeds, W.KnownDrivers, W.IsKeptKnown, W.Contacts, W.WhisperRound,
 --   W.AmFounder, W.PruneDirectory, W.DirectoryNames, W.TickAnnounce, W.HelperListInfo, W.HelperStatus, W.HelperElsewhere, W.HelperOutdated, W.HELPER_LATEST,
 --   NETK.{KEEP_ASK,KEEP_LOOK,OFFLINE_AGAIN,BOUNCE_KEEP,CHANNEL_FRESH,ROUND_MAX,ROUND_STEP,OPEN_EVERY,OPEN_BURST_GAP,OPEN_MAX,CLOSED_EVERY,CLOSED_OTHERS,SILENT_AFTER,REJOIN_GAP,Q_GAP,Q_CAP,OFFLINE_FOR,OFFLINE_FOUNDER,KNOWN_MAX,SEEDS_KNOWN,SEEDS_PER_ROUND,OWN_WAIT,SEED_SILENT,SEEDS_OWN,PEERS_MAX,GOSSIP_NAMES,GOSSIP_FRESH,GOSSIP_PEER_GAP,GOSSIP_CAP,GOSSIP_LIVE_MIN,GOSSIP_SEEN,GOSSIP_TOLD_KEEP,GOSSIP_AGED_ASK,UNCONFIRMED_MAX,UNCONFIRMED_FOUNDER,UNCONFIRMED_TRIES,K_SEEN_FRESH,ADVERT_FRESH,MENTION_GAP,MENTION_CAP,MENTION_STEP,MENTION_QUEUE,MENTION_QUIET,DIRECTORY_KEEP,DIRECTORY_MAX,DIRECTORY_FRESH,ANNOUNCE_EVERY,ANNOUNCE_MAX,HELPER_SAME_AGE}
--- Internals: capLeft, directoryGone, goodName, gossipNames, heardGossip, keepAlive, maybeGossip, rememberPeer, round, sendMentionQ, tickWhisper,
+-- Internals: capLeft, directoryGone, goodName, gossipNames, heardGossip, keepAlive, maybeGossip, rememberPeer, riderPlaces, round, sendMentionQ, tickWhisper,
 --   held / newsFor (the names a peer holds already, from our Ks to her and hers to us: a K with nothing else is not sent; sets
 --   Net.Transport.namesLeft)
 -- Uses: Net.Base, Net.Community, Net.Transport, Net.Beacons, Net.Favourites
--- Later: FX.Emblem (W.EmblemFlag: the whispered Q's field 2)
+-- Later: FX.Emblem (W.EmblemFlag: the whispered Q's field 2), UI.Kit (UI.RiderPlaces; its state table only when that gives no answer)
 -- Events: listens On PLAYER_LOGIN, SETTINGS (ruleset); fires (none); sets Net.Beacons.noteDirectory
 -- Standalone: no
 -- Test: tests/net/discovery_test.lua
@@ -1283,6 +1283,52 @@ local function uiShown()
 	return ok and shown == true
 end
 
+-- Which places the rider looks at is the screens' to say, through one call: UI.RiderPlaces() (UI.Kit) -> { picked = the place
+-- her list is narrowed to, or nil; tiles = the places of "Where to?" { { place, served } }, open = the open drivers it counted;
+-- both nil when it is not up }. Ring discovery used to read this out of the screens in a silent pcall: had a screen moved, riders
+-- would just have found fewer drivers. So a missing answer is an error that is seen (once a session for each reason), and the old
+-- way goes on.
+local placesSaid = {}
+local function sayPlaces(why)
+	why = tostring(why)
+	if placesSaid[why] then return end
+	placesSaid[why] = true
+	W.Error("ring discovery", why)
+end
+
+-- The old way: the state table of UI.Kit (read only). One table, filled again each time (asked every second).
+local OLD = {}
+local function oldPlaces()
+	OLD.picked, OLD.tiles, OLD.open = nil, nil, nil
+	local ui = W.Mod("UI.Kit").ui
+	if type(ui) ~= "table" then return end
+	OLD.picked = type(ui.filter) == "table" and ui.filter.place or nil
+	-- "Where to?" is up: no filter, not the driver list, not Advanced, its places kept and its view visible
+	if ui.filter or ui.homeList or type(ui.whereTiles) ~= "table" or (W.Advanced and W.Advanced()) then return end
+	local home = W.UI.state.screens.home
+	local view = home and home.where
+	local shown = view and (view.IsVisible or view.IsShown)
+	if not shown then
+		sayPlaces("\"Where to?\" showed its places, but its view is not where the old way looks for it")
+	elseif shown(view) then
+		OLD.tiles, OLD.open = ui.whereTiles, ui.whereOpen
+	end
+end
+
+local function riderPlaces()
+	local ask = type(W.UI) == "table" and W.UI.RiderPlaces or nil
+	if ask then
+		local ok, p = pcall(ask)
+		if ok and type(p) == "table" and (p.tiles == nil or type(p.tiles) == "table") then return p end
+		sayPlaces(ok and "UI.RiderPlaces gave no answer" or p)
+	elseif W.modules["UI.Kit"] then -- (a client without any screens has nobody who looks)
+		sayPlaces("UI.RiderPlaces is missing")
+	end
+	local ok, err = pcall(oldPlaces)
+	if not ok then sayPlaces(err) end
+	return OLD
+end
+
 -- W.net.byWhisper, W.net.whisperOnly (see W.net).
 local function health(t)
 	local n = 0
@@ -1520,6 +1566,7 @@ end
 -- for the Net modules that load after this one (REFACTOR-MAP section 2)
 Mod.capLeft, Mod.goodName, Mod.heardGossip, Mod.maybeGossip, Mod.rememberPeer, Mod.round = capLeft, goodName, heardGossip, maybeGossip, rememberPeer, round
 Mod.keepAlive = keepAlive
+Mod.riderPlaces = riderPlaces -- (ring discovery: which places the rider looks at)
 Mod.sendMentionQ = sendMentionQ
 Mod.gossipNames = gossipNames -- (Net.GroupRoute: the names of its K)
 Mod.tickWhisper = tickWhisper

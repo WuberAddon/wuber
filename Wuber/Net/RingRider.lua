@@ -7,9 +7,9 @@
 --   for Net.RingTurn (section C, its own file): Mod.L, Mod.inner
 -- Internals: K (the constants table), S (section A state), L (section B state), judge, track; section B: pickHome, ask,
 --   advanceHome, loseHome, failHome, addTold, applyRows, secondOpinion, expireTold, step
--- Uses: Core.Base; at call time Net.Base (fb, NETK, now), Net.Discovery (round), Net.Rings (qArgs, K.MIN_VER),
+-- Uses: Core.Base; at call time Net.Base (fb, NETK, now), Net.Discovery (round, riderPlaces), Net.Rings (qArgs, K.MIN_VER),
 --   Net.RingList (the codec), Net.RingBudget (offer), W.After; optional: Net.RingTrust (listsOk, toldRow, audit,
---   goneSaid), UI.Kit (the rider list's place filter, read only)
+--   goneSaid)
 -- Later: (nothing)
 -- Events: none; section A starts one-shot timers only from the two hooks in Net.Discovery while the switch is on; section B
 --   runs on the one-second beacon clock (a hook in Net.Beacons) and has no timer of its own
@@ -402,38 +402,16 @@ local function spread(seconds, fraction)
 	return seconds * (1 + (math.random() * 2 - 1) * fraction)
 end
 
--- The place the rider wants: what Mod.want set, else the place of the rider list's filter (read only), else "" (everything:
--- she has no place picked and looks at all drivers, or the simple "Where to?" screen shows several places at once; her home
--- is asked for every place, so a home narrowed to another place does not turn her away).
+-- The place the rider wants: what Mod.want set, else the place she picked, else "" (everything: she has no place picked and
+-- looks at all drivers, or the simple "Where to?" screen shows several places at once; her home is asked for every place, so a
+-- home narrowed to another place does not turn her away).
 local function wantedPlace()
 	if L.useExplicit then return L.explicit end
-	local ok, place = pcall(function()
-		local kit = W.Mod("UI.Kit")
-		local ui = kit and kit.ui
-		local f = type(ui) == "table" and ui.filter or nil
-		return type(f) == "table" and f.place or nil
-	end)
-	if ok and type(place) == "string" and place ~= "" then return place end
-	return ""
+	local place = W.Mod("Net.Discovery").riderPlaces().picked
+	return type(place) == "string" and place or ""
 end
 
--- The simple "Where to?" screen when it is up (no place filter, not the driver list, not Advanced, its frame visible): the
--- state table of UI.Kit (read only), where the screen keeps its tiles (whereTiles: { place, served }) and how many first-hand
--- open drivers it counted (whereOpen). nil when it is not up.
-local function whereScreen()
-	local out
-	pcall(function()
-		local ui = W.Mod("UI.Kit").ui
-		if type(ui) ~= "table" or ui.filter or ui.homeList or type(ui.whereTiles) ~= "table" or (W.Advanced and W.Advanced()) then return end
-		local home = W.UI.state.screens.home
-		local f = home and home.where
-		local shown = f and (f.IsVisible or f.IsShown)
-		if shown and shown(f) then out = ui end
-	end)
-	return out
-end
-
--- Sets the place this rider is looking for ("": everything; nil: go back to reading the rider list's filter).
+-- Sets the place this rider is looking for ("": everything; nil: go back to the place she picked on the screen).
 function Mod.want(place)
 	if place == nil then
 		L.explicit, L.useExplicit = nil, false
@@ -1215,10 +1193,10 @@ end
 -- and inside the whispered-Q cap of the minute. Nothing changes on screen until a driver answers herself.
 local function whereAsk(t)
 	if t - L.whereAt < K.WHERE_EVERY then return end
-	local ui = whereScreen()
-	if not ui then return end
-	local empty, anywhere = {}, (tonumber(ui.whereOpen) or 0) == 0
-	for _, tile in ipairs(ui.whereTiles) do
+	local places = W.Mod("Net.Discovery").riderPlaces()
+	if not places.tiles then return end -- ("Where to?" is not up)
+	local empty, anywhere = {}, (tonumber(places.open) or 0) == 0
+	for _, tile in ipairs(places.tiles) do
 		if type(tile) == "table" and not tile.served then empty[#empty + 1] = tile.place end
 	end
 	if #empty == 0 and not anywhere then return end
