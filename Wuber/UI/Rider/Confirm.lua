@@ -71,15 +71,6 @@ local UI = W.UI
 -- Screen: Confirm
 ---------------------------------------------------------------------------
 
-local function backHeader(s, title)
-	s.back = T.RoundButton(s.frame, "back", 36, "card")
-	s.back:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 16, -10)
-	safeScript(s.back, "OnClick", function() UI.Show("home") end)
-	s.title = T.Text(s.frame, "heading", "white", "LEFT", "bold")
-	s.title:SetPoint("LEFT", s.back, "RIGHT", 12, 0)
-	s.title:SetText(title)
-end
-
 -- A held raincheck this driver would take: id, cover (copper), or nil. The rider's
 -- copy grants nothing; the driver's book decides when the request comes (R field 7).
 -- (2.7.0) In a driver's group without having ridden with them: most likely there to click. The Request button's

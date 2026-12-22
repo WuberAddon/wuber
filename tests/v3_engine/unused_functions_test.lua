@@ -6,7 +6,8 @@ local test, eq, ok = T.test, T.eq, T.ok
 test("v3 engine: the unused local functions are gone", function()
 	local _, root = T.H.tocFiles("Wuber")
 	for file, name in pairs({ ["Drive/Bell.lua"] = "local function glowName", ["Net/Rings.lua"] = "local function eachRow",
-		["UI/Driver/Build.lua"] = "setShown_unused", ["UI/Driver/Screens.lua"] = "local function label(" }) do
+		["UI/Driver/Build.lua"] = "setShown_unused", ["UI/Driver/Screens.lua"] = "local function label(",
+		["UI/Rider/Confirm.lua"] = "backHeader" }) do
 		local f = assert(io.open(root .. "/" .. file, "rb"))
 		local text = f:read("*a")
 		f:close()
