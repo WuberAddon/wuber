@@ -1,4 +1,4 @@
--- (3.0.0) The flat cards of 2.6.0 while the window is glass: Home's drivers, "Heard in chat" and "Your usual", and the Drive console's cards.
+-- (3.0.0) The flat cards of 2.6.0 while the window is glass: "Heard in chat" and "Your usual", and the Drive console's cards.
 -- The window tells the shared parts that it is glass (T.GlassWindow), and from then on a flat card is the look table's "plain" one:
 -- a thin fill and a faint line, in dark and light themes and after a hover. On the 2.9 handset: tests/look260/flat_cards_test.lua.
 local T = ...
@@ -7,7 +7,7 @@ local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local function near(a, b) return math.abs((a or -1e9) - (b or 1e9)) < 0.02 end
 
 local function filled(Th, card, tok, alpha, what)
-	ok(card and H.visible(card), what .. ": it shows")
+	ok(card and H.visible(card.card or card), what .. ": it shows")
 	eq(card.bg.colour, tok, what .. ": its fill")
 	local R, G, B, A = Th.RGB(tok, alpha)
 	ok(next(card.bg.parts) ~= nil, what .. ": it has a fill")
@@ -33,7 +33,7 @@ local function drv(env, name, dest, price)
 end
 
 for _, theme in ipairs({ "classic", "daylight", "parchment" }) do
-test("v3 shell cards: Home's drivers, Heard in chat and Your usual are the look's plain cards, also after a hover: " .. theme, function()
+test("v3 shell cards: Heard in chat, Your usual and a driver under the mouse are the look's plain cards: " .. theme, function()
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
@@ -53,8 +53,16 @@ test("v3 shell cards: Home's drivers, Heard in chat and Your usual are the look'
 	w:advance(2)
 	local s = UI.state.screens.home
 	ok(Th.GlassWindow(), "control: the window is glass")
-	plain(Th, s.rows, "the drivers")
-	lined(Th, s.rows, "the drivers")
+	-- the drivers stand on the window itself; the one under the mouse lies on the plain card
+	local row = UI.state.cards["zed"]
+	ok(H.visible(row) and s.rows.bg == nil and not (row.card and row.card:IsShown()), "a driver at rest has no card")
+	c:hoverOn(row)
+	local lit = row.card and row.card.wuberSurface
+	ok(lit and H.visible(row.card), "the driver under the mouse has one")
+	plain(Th, { bg = lit.fill, IsShown = function() return true end, card = row.card }, "the driver under the mouse")
+	lined(Th, lit, "the driver under the mouse")
+	c:moveMouse(1, 1)
+	ok(not row.card:IsShown(), "and none again when it has left")
 	local u = s.usual
 	plain(Th, u, "Your usual")
 	if not c:onScreen(u) then c:scrollIntoView(u) end

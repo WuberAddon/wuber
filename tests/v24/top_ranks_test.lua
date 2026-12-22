@@ -259,23 +259,20 @@ test("v292 top ranks: rider row and Confirm card gold boundary (4999 white/muted
 
 	-- Cal (4,999 -> Free Mints, rung 8): NOT gold! White name, muted chip, five_stars badge from title_emblems_top
 	eq(calRow.title.wuberColor, "white", "4999 (Free Mints) driver row name stays white")
-	eq(calRow.rankTone, "muted", "4999 (Free Mints) driver row chip stays muted")
-	eq(calRow.rankText, "Free Mints · 4999", "4999 row chip text")
+	ok(calRow.tip():find("Free Mints: 4999 verified summons", 1, true), "4999: the tooltip has the title and the count")
 	eq(calRow.medal and calRow.medal.titleId, "five_stars", "4999 row medal is five_stars")
 	ok(texName(calRow.medal.emblem.tex):lower():find("title_emblems_top", 1, true), "4999 medal draws from title_emblems_top")
 
 	-- Bob (5,000 -> Knows a Shortcut, rung 9): GOLD begins here! Gold name, gold chip, rift_captain badge
 	eq(bobRow.title.wuberColor, "gold", "5000 (Knows a Shortcut) driver row name is gold")
-	eq(bobRow.rankTone, "gold", "5000 (Knows a Shortcut) driver row chip is gold")
-	eq(bobRow.rankText, "Knows a Shortcut · 5000", "5000 row chip text")
+	ok(bobRow.tip():find("Knows a Shortcut: 5000 verified summons", 1, true), "5000: the tooltip has the title and the count")
 	ok(bobRow.medal and bobRow.medal:IsShown(), "5000 medal shows on row")
 	eq(bobRow.medal.titleId, "rift_captain", "row medal matches Knows a Shortcut")
 	ok(texName(bobRow.medal.emblem.tex):lower():find("title_emblems_top", 1, true), "row medal draws from title_emblems_top")
 
 	-- Dan (99,999 -> Literally Uber, rung 16): GOLD name, gold chip, owns_fleet badge
 	eq(danRow.title.wuberColor, "gold", "99999 (Literally Uber) driver row name is gold")
-	eq(danRow.rankTone, "gold", "99999 driver row chip is gold")
-	eq(danRow.rankText, "Literally Uber · 99999", "99999 row chip text")
+	ok(danRow.tip():find("Literally Uber: 99999 verified summons", 1, true), "99999: the tooltip has the title and the count")
 	eq(danRow.medal and danRow.medal.titleId, "owns_fleet", "row medal matches Literally Uber")
 
 	-- Founder (99,999): founder crest wins over owns_fleet medal

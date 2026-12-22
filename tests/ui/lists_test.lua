@@ -129,9 +129,9 @@ test("r9 previews: unfolded Home - the OpenMap hint stays clear of the World vie
 	for _, m in pairs(WorldMod.cache.maps) do if m.legend and m.view and H.visible(m.view) then wm = m end end
 	ok(wm and #wm.legend == 4, "the World view and its legend")
 	local hr = H.rect(hint)
-	for _, fs in ipairs(wm.legend) do
+	for _, fs in ipairs(wm.legend) do -- (3.0.0: the hint stands under the drivers' rows, left of the map)
 		local r = H.rect(fs)
-		ok(r.b + r.h <= hr.b or r.b >= hr.b + hr.h, "'" .. tostring(fs:GetText()) .. "' is not under the hint")
+		ok(r.b + r.h <= hr.b or r.b >= hr.b + hr.h or r.l >= hr.l + hr.w or r.l + r.w <= hr.l, "'" .. tostring(fs:GetText()) .. "' is not under the hint")
 	end
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 end)

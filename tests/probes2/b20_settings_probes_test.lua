@@ -84,6 +84,7 @@ local function injectBeacon(w, name, o)
 	f[3] = o.dest or f[3]
 	f[7] = tostring(o.price or 5000)
 	f[9] = o.state or "open"
+	f[10] = tostring(o.team or f[10])
 	f[11] = tostring(o.seats or 4)
 	f[15] = tostring(o.queue or 0)
 	f[18] = o.starter or "1"
@@ -164,7 +165,8 @@ test("probes2 b20 Settings Riding: showDriverNotes switch hides and restores dri
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	W.db.coach = true
-	injectBeacon(w, "Mia Runner", { dest = "Ratchet", price = 5000, note = "Guildies ride free" })
+	-- (3.0.0: a note stands on the row where it fits; with a whole crew no "Bring 2 helpers" takes its room)
+	injectBeacon(w, "Mia Runner", { dest = "Ratchet", price = 5000, team = 3, note = "Guildies ride free" })
 
 	W.UI.Toggle(true)
 	W.UI.EndSplash()
@@ -671,7 +673,7 @@ test("probes2 b20 Settings Riding: listButtons (Sort and Open now buttons) is of
 	W.UI.state.homeList = true
 	W.UI.Show("home")
 	w:advance(0.6)
-	ok(not hasText(c, "Sort: Price"), "no Sort chip on Home by default")
+	ok(not hasText(c, "Sort: Best"), "no Sort chip on Home by default")
 	local st = openSection(ctx, "riding", false)
 	local ctl = st.controls.listButtons
 	ok(ctl ~= nil, "Sort and Open now buttons: its switch")
@@ -690,7 +692,7 @@ test("probes2 b20 Settings Riding: listButtons (Sort and Open now buttons) is of
 	W.UI.Show("home")
 	W.UI.Refresh(true)
 	w:advance(0.5)
-	ok(hasText(c, "Sort: Price"), "on: the Sort chip shows on Home")
+	ok(hasText(c, "Sort: Best"), "on: the Sort chip shows on Home")
 	st = openSection(ctx, "riding", false)
 	ctl = st.controls.listButtons
 	c:scrollIntoView(ctl)
@@ -704,7 +706,7 @@ test("probes2 b20 Settings Riding: listButtons (Sort and Open now buttons) is of
 	W.UI.Show("home")
 	W.UI.Refresh(true)
 	w:advance(0.5)
-	ok(not hasText(c, "Sort: Price"), "off: the Sort chip is gone")
+	ok(not hasText(c, "Sort: Best"), "off: the Sort chip is gone")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

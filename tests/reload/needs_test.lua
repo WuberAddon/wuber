@@ -34,8 +34,8 @@ test("reload needs: a copy where an old file uses the new one on a click no test
 	caught("the use", uses(B.BACK[1], B.BACK[2], B.BACK[3]), B.BACK[1])
 end)
 test("reload needs: a copy whose button asks first and then does nothing is caught", function()
-	caught("the question", uses("UI/Rider/Cards.lua", "\t\tUI.Show(\"confirm\", self.key)\n\tend)\n\tT.Tip(c,",
-		"\t\tif W.ReloadNew then UI.Show(\"confirm\", self.key) end\n\tend)\n\tT.Tip(c,"), "UI/Rider/Cards.lua")
+	caught("the question", uses("UI/Rider/Cards.lua", "\t\tUI.Show(\"confirm\", key)\n",
+		"\t\tif W.ReloadNew then UI.Show(\"confirm\", key) end\n"), "UI/Rider/Cards.lua")
 end)
 test("reload needs: a new file that nobody uses is fine, and W.MissingParts may name it", function()
 	local list = uses("UI/Commands.lua", "function W.MissingParts()\n\tlocal DR = W.Drive\n\tlocal out = {}\n",

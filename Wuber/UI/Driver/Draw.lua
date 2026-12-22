@@ -201,7 +201,7 @@ function Mod.Shows(place, button, what)
 	if casts or not v or button == nil or W.Drive and button == W.Drive.button then return false end
 	if not v.placesForget then
 		v.placesForget = true
-		v:HookScript("OnHide", function() wipe(places) end)
+		v:HookScript("OnHide", function() for k in pairs(places) do places[k] = nil end end)
 	end
 	local p, t = places[place], now()
 	if not p then

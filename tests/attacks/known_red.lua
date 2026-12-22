@@ -13,7 +13,6 @@ local ENTRIES = {
 	{ ids = "ask-zone", why = "a zone typed is no place to ask for, and no town is offered", step = 6, broken = "a zone offers its towns" },
 	{ ids = "ask-hands-over", why = "a driver who opens there is only said in a message that goes away", step = 6, waits = "ask-hands-over-tried",
 		broken = "a minute and a half after a driver opened, the page still names them" },
-	{ ids = "row-ride", why = "the small Ride button of a row does not exist yet", step = 6, waits = "row-opens", broken = "the row has the button" },
 	{ ids = "status-look", why = "the look with a live island and no status bar does not exist yet", step = 2, waits = "status-tried",
 		broken = "a look with a live island and no status bar can be tested" },
 }

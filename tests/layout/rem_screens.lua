@@ -255,7 +255,7 @@ function X.install(L, W)
 			local cards = type(w.UI.state) == "table" and w.UI.state.cards
 			for _, key in ipairs({ "mia runner", "zebediah wolfeschlegelsteinhausen" }) do
 				local c = type(cards) == "table" and cards[key]
-				if not (c and c.rankChip and c.rankChip.IsShown and c.rankChip:IsShown()) then return "no rank chip on the row of " .. key end
+				if not (c and c.medal and c.medal.IsShown and c.medal:IsShown()) then return "no title medal on the row of " .. key end
 			end
 			return true
 		end })

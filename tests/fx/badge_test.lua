@@ -144,7 +144,7 @@ test("fx.badge: the founder card keeps its crown and its badge side by side; wit
 	local w, r, card = cardMark("skull")
 	-- (design 2) no crown after the name any more: the Founder badge says it, and the driver's badge is their picture
 	ok(not (card.crown and H.visible(card.crown)), "no crown after the name")
-	ok(card.royal and card.royal.chip and H.visible(card.royal.chip), "the Founder badge")
+	ok(card.tag and H.visible(card.tag) and card.tag:GetText() == "Founder", "the Founder badge")
 	ok(card.mark and H.visible(card.mark) and card.mark:GetParent() == card.avatar, "the badge, as the driver's picture")
 	-- FX gone: a plain frame with the same icon, not a star on a disc
 	local fx = r.W.FX

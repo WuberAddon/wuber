@@ -4,7 +4,7 @@
 -- One world per language: the Lab's photo tour of the six screens the questions look at (home_search, console_open, crew,
 -- wizard_notlock, messages, messages_edit, folded and unfolded), then Settings' "Show Wuber in English" row, then the English
 -- switch and back (a saved choice, a log-out and a log-in as a /reload does).
---   LNG-1  the list bar "Sort: Price" is in the language, whole       LNG-8   "Reset to default" whole inside its button
+--   LNG-1  the list bar "Sort: Best" is  in the language, whole       LNG-8   "Reset to default" whole inside its button
 --   LNG-2  the "Tell me ..." line is whole                             LNG-9   Settings' "Show Wuber in English" row whole
 --   LNG-3  a zone name is the client's own (tests/lib/locales data)    LNG-10  after the English switch Wuber reads English
 --   LNG-4  the Drive tabs are whole with a gap between their words     LNG-11  after switching back it reads the language again
@@ -131,7 +131,7 @@ local function parentBox(t) return t.parent end
 local Q = {}
 Q.home_search = function(W, snap)
 	local out = {}
-	out["LNG-1"] = (whole(W, snap, "Sort: Price"))
+	out["LNG-1"] = (whole(W, snap, "Sort: Best"))
 	local tell
 	for _, key in ipairs({ "Tell me when a driver comes online", "Tell me when one opens", "Tell me" }) do
 		local r, t = whole(W, snap, key)
@@ -398,7 +398,7 @@ test("language round offline: planted faults are caught (untranslated, too long,
 		return { text = text, ink = ink or { l = 0, r = 40, b = 0, t = 14 }, box = { l = 0, r = 60, b = 0, t = 14 }, cut = false, lines = 1, font = font, parent = parent }
 	end
 	-- an untranslated string: the key itself on a German client
-	local r = whole(W, { t("Sort: Price") }, "Sort: Price")
+	local r = whole(W, { t("Sort: Best") }, "Sort: Best")
 	eq(r.status, "look", "English left on a German client")
 	-- too long for its pill (the German Skip pill)
 	W.L = setmetatable({ Skip = "Überspringen" }, { __index = function(_, k) return k end })
