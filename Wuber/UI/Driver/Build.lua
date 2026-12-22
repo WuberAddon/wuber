@@ -597,7 +597,11 @@ end
 -- What a tone looks like: the colour of its words, and the card it lies on (none: straight on the glass)
 local TONE = { good = "coupon", waiting = "danger1", bad = "bad" }
 local KIND = { waiting = "gold", bad = "alert" }
-local MARKED = { bad = "warn", warn = "vig" } -- the open header beside a red or amber "!" (the mark's own colours)
+-- the open header beside a red or amber "!": the word colours "warn" and "vig" are nearly white on the dark glass
+local function marked(level)
+	if level == "bad" then return T.RGB(T.Look("danger.text")) end
+	return T.RGB("amber")
+end
 local SMALL_PILL = 30 -- a button inside a card of the console: smaller than a page's own
 local CRYSTAL_GAP = 5 -- between the shard count and its crystal
 local kept = {} -- what each part was told last: filled again at every redraw
@@ -779,11 +783,11 @@ local function paintHeader(card, d)
 		card.invite:Offer(d.invite, Mod)
 		card.find:Offer(d.find, Mod)
 	end
-	local tone = open and (card.markTone or MARKED[d.tone]) or TONE[d.tone] -- (no green words beside a red or amber mark)
+	local tone = open and card.markTone or TONE[d.tone] or "white" -- (no green words beside a red or amber mark)
 	if changed or card.toneShown ~= tone then
 		card.toneShown = tone
 		card.title:SetTextColor(T.RGB(tone))
-		if card.wrong then card.wrong:SetTextColor(T.RGB(tone)) end
+		if d.wrong then card.wrong:SetTextColor(marked(d.tone)) end
 	end
 	return changed
 end

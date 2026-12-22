@@ -299,15 +299,15 @@ end)
 local WELL = { open = true, listed = true, bstate = "open", seats = 3, price = 5000, maxGroup = 5, groupSize = 2, canInvite = true, age = 600,
 	live = "WuberRideH", speaking = "WuberRideH", joinedLive = true, joinedAny = true, echoLive = true, echoOn = "WuberRideH", othersLive = 60 }
 local WRONG = {
-	{ "full", "Riders see \"Group full\"", "warn", { seats = 0 } },
-	{ "paused", "Riders see you as paused", "vig", { bstate = "paused" } },
-	{ "busy", "Riders see you as busy", "vig", { bstate = "busy", parked = true } },
-	{ "not listed", "Riders can't see you", "warn", { listed = false } },
-	{ "resting", "Wuber's channel isn't answering", "vig", { resting = true, restLeft = 40 } },
-	{ "pause", "Wuber's channel is resting here for 24 h", "vig", { paused24 = true, pauseHours = 24 } },
-	{ "not joined", "You're not on the riders' channel", "warn", { joinedLive = false, echoLive = false } },
-	{ "no echo", "Your messages aren't getting through", "warn", { echoLive = false, doubt = true } },
-	{ "elsewhere", "Most riders listen on WuberRideHA", "vig", { most = { name = "WuberRideHA", place = 2 } } },
+	{ "full", "Riders see \"Group full\"", "bad", { seats = 0 } },
+	{ "paused", "Riders see you as paused", "warn", { bstate = "paused" } },
+	{ "busy", "Riders see you as busy", "warn", { bstate = "busy", parked = true } },
+	{ "not listed", "Riders can't see you", "bad", { listed = false } },
+	{ "resting", "Wuber's channel isn't answering", "warn", { resting = true, restLeft = 40 } },
+	{ "pause", "Wuber's channel is resting here for 24 h", "warn", { paused24 = true, pauseHours = 24 } },
+	{ "not joined", "You're not on the riders' channel", "bad", { joinedLive = false, echoLive = false } },
+	{ "no echo", "Your messages aren't getting through", "bad", { echoLive = false, doubt = true } },
+	{ "elsewhere", "Most riders listen on WuberRideHA", "warn", { most = { name = "WuberRideHA", place = 2 } } },
 }
 local function facts(more)
 	local f = {}
@@ -338,7 +338,11 @@ test("v3 looks: beside a red or amber mark the header says what is wrong, not th
 		eq(title:GetText(), x[2], x[1])
 		ok(not title:IsTruncated(), x[1] .. ": whole")
 		local r, g, b = title:GetTextColor()
-		ok(same(r, g, b, W, x[3]), x[1] .. ": in the mark's colour")
+		local wr, wg, wb
+		if x[3] == "bad" then wr, wg, wb = W.Theme.RGB(W.Theme.Look("danger.text")) else wr, wg, wb = W.Theme.RGB("amber") end
+		ok(math.abs(r - wr) + math.abs(g - wg) + math.abs(b - wb) < 0.02, x[1] .. ": in the colour of its level")
+		local p, q, s = W.Theme.RGB("white")
+		ok(math.abs(r - p) + math.abs(g - q) + math.abs(b - s) > 0.6, x[1] .. ": and that is not nearly white")
 		eq(v.openHeader.kind, "open", x[1] .. ": still one quiet line")
 	end
 	says = facts({ age = 20, echoLive = false })
@@ -353,7 +357,8 @@ test("v3 looks: beside a red or amber mark the header says what is wrong, not th
 	ok(D.PaintOpenHeader(head, 300), "the small console's header")
 	eq(words(head, "small"):GetText(), "Riders see \"Group full\"")
 	local r, g, b = words(head, "small"):GetTextColor()
-	ok(same(r, g, b, W, "warn"), "red there too")
+	local x, y, z = W.Theme.RGB(W.Theme.Look("danger.text"))
+	ok(math.abs(r - x) + math.abs(g - y) + math.abs(b - z) < 0.02, "red there too")
 	T.clean(w)
 end)
 
