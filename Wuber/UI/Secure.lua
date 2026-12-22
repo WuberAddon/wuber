@@ -6,7 +6,7 @@
 --   (2.9.2) WuberEatsTargetButton (which = "eatsTarget") over the Mage's "Target <buyer>" pill: "/target <buyer>" from
 --   Eats.TargetMacro, set only in the click, out of combat.
 -- API: UI.SyncSecure, UI.ArmPlaceRequest, UI.RequestButtonState, UI.RequestButtonLine, UI.RequestMissed
--- Internals: BLOCK_TEXT, buildSecure, combatRequest, doCancel, hideOverlays, requestBlock, requestMacro, settleLater,
+-- Internals: BLOCK_TEXT, blockToast, buildSecure, clickBlock, combatRequest, doCancel, hideOverlays, requestBlock, requestMacro, settleLater,
 --   animHolds, mouseFoci, frameLabel, clickBlocker
 --   (an overlay whose pill moved looks again every 0.1 s for half a second, so it follows a rising sheet)
 -- Uses: UI.Kit
@@ -65,6 +65,7 @@ local BLOCK_TEXT = W.LWords(function() return {
 	here = W.L["You're already there"],
 	nobody = W.L["No open driver under your price limit"],
 	nonet = W.L["The network is unavailable"],
+	price = W.L["Their price has just changed."], -- (clickBlock) every driver now asks more than the button said
 } end)
 
 local function placeMaxCopper()
@@ -82,9 +83,9 @@ local function bookingState()
 	return bookingOn() and type(W.Booking.State) == "function" and call(W.Booking.State) or nil
 end
 
-local function placePlan(place)
+local function placePlan(place, cap)
 	if not bookingOn() or type(W.Booking.Plan) ~= "function" then return nil end
-	return call(W.Booking.Plan, place, placeMaxCopper())
+	return call(W.Booking.Plan, place, cap or placeMaxCopper())
 end
 
 local function samePlace(a, b)
@@ -114,6 +115,26 @@ local function placeBlock(place)
 		return "nobody", plan
 	end
 	return nil, plan
+end
+
+-- A click on a place's Request button: placeBlock, the plan and the booking's price limit. The rider agreed to the
+-- highest price the button said when it was drawn (button.shownMax, set with its words by UI.Rider.Confirm and
+-- UI.ArmPlaceRequest), so that is the limit for every driver asked, never more than the one in Settings; a button that
+-- said no price keeps the Settings limit. "price": there are drivers, but all of them ask more than the button said.
+local function clickBlock(button, place)
+	local why, plan = placeBlock(place)
+	local limit = placeMaxCopper()
+	local shown = button and N(button.shownMax)
+	if why or not shown or shown >= limit then return why, plan, limit end
+	plan = placePlan(place, shown)
+	if not (plan and plan.drivers and #plan.drivers > 0) then return "price", plan, shown end
+	return nil, plan, shown
+end
+
+-- Says why a click asked nobody; after a price change the button is drawn again with the price of now.
+local function blockToast(why, other)
+	UI.Toast(BLOCK_TEXT[why or ""] or other, "warn")
+	if why == "price" then UI.Refresh(true) end
 end
 
 -- "/w Name-Surname text" checked: one line, a plain name, at most 255 bytes.
@@ -547,11 +568,11 @@ local function combatPlaceRequest(b, place)
 		UI.Toast(W.L["Can't request in combat"], "warn")
 		return
 	end
-	local why, plan = placeBlock(place)
+	local why, _, limit = clickBlock(pill, place)
 	local ride
-	if not why then ride, why = call(W.Booking.Start, place, plan and plan.maxCopper or placeMaxCopper()) end
+	if not why then ride, why = call(W.Booking.Start, place, limit) end
 	if not ride then
-		UI.Toast(BLOCK_TEXT[why or ""] or W.L["Couldn't send the request"], "warn")
+		blockToast(why, W.L["Couldn't send the request"])
 		return
 	end
 	UI.Toast(W.L["Request sent. No whisper in combat."], "info")
@@ -745,9 +766,9 @@ local function buildSecure()
 		self.armed = nil
 		if down or inCombat() then return end
 		self:SetAttribute("macrotext", "")
-		local _, place = activePlaceTarget()
+		local button, place = activePlaceTarget()
 		if place then
-			local why, plan = placeBlock(place)
+			local why, plan, limit = clickBlock(button, place)
 			if why then return end
 			local first = plan and plan.drivers and plan.drivers[1]
 			local d = first and (first.driver or first)
@@ -756,7 +777,7 @@ local function buildSecure()
 				self:SetAttribute("type", "macro")
 				self:SetAttribute("macrotext", macro)
 			end
-			self.armed = { place = place, maxCopper = plan and plan.maxCopper or placeMaxCopper() }
+			self.armed = { place = place, maxCopper = limit }
 			return
 		end
 		local key = ui.confirmKey
@@ -791,13 +812,13 @@ local function buildSecure()
 			local ap = ui.armedPlace
 			local why
 			if ap and self.pill == ap.button and ap.place then
-				why = placeBlock(ap.place)
+				why = clickBlock(ap.button, ap.place)
 			elseif ui.placeName and not ui.confirmKey then
-				why = placeBlock(ui.placeName)
+				why = clickBlock(self.pill, ui.placeName)
 			else
 				why = requestBlock(ui.confirmKey)
 			end
-			UI.Toast(BLOCK_TEXT[why or ""] or W.L["Couldn't send the request"], "warn")
+			blockToast(why, W.L["Couldn't send the request"])
 		end
 	end)
 	secure.cancel = makeSecure("WuberCancelButton", function(self, _, down)
@@ -935,7 +956,8 @@ local function buildSecure()
 end
 
 -- Arms a Request button (on Confirm, Home, or a standalone UIParent card) to start a place booking.
-function UI.ArmPlaceRequest(button, place)
+-- shown (copper, optional): the highest price the button says, the limit of the booking a click on it starts (clickBlock).
+function UI.ArmPlaceRequest(button, place, shown)
 	if not button then
 		ui.armedPlace = nil
 		if not inCombat() and UI.SyncSecure then UI.SyncSecure() end
@@ -947,6 +969,7 @@ function UI.ArmPlaceRequest(button, place)
 		if not inCombat() and UI.SyncSecure then UI.SyncSecure() end
 		return
 	end
+	button.shownMax = N(shown)
 	ui.armedPlace = { button = button, place = place }
 	if not button._wuberPlaceHooked and type(button.HookScript) == "function" then
 		button._wuberPlaceHooked = true
@@ -957,12 +980,12 @@ function UI.ArmPlaceRequest(button, place)
 			local ap = ui.armedPlace
 			if not (ap and ap.button == self and ap.place) then return end
 			if inCombat() then
-				local why, plan = placeBlock(ap.place)
+				local why, _, limit = clickBlock(self, ap.place)
 				if why then
-					UI.Toast(BLOCK_TEXT[why] or W.L["Couldn't send the request"], "warn")
+					blockToast(why, W.L["Couldn't send the request"])
 					return
 				end
-				local ride, rwhy = call(W.Booking.Start, ap.place, plan and plan.maxCopper or placeMaxCopper())
+				local ride, rwhy = call(W.Booking.Start, ap.place, limit)
 				if not ride and rwhy then
 					UI.Toast(BLOCK_TEXT[rwhy] or W.L["Couldn't send the request"], "warn")
 				else
@@ -971,9 +994,9 @@ function UI.ArmPlaceRequest(button, place)
 					UI.Refresh(true)
 				end
 			else
-				local why = placeBlock(ap.place)
+				local why = clickBlock(self, ap.place)
 				if why then
-					UI.Toast(BLOCK_TEXT[why] or W.L["Couldn't send the request"], "warn")
+					blockToast(why, W.L["Couldn't send the request"])
 					return
 				end
 				UI.RequestMissed() -- (2.9.1) let go of what kept the overlay off, lay it again, keep why
@@ -1200,7 +1223,9 @@ hookUIParentScale()
 
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.BLOCK_TEXT = BLOCK_TEXT
+Mod.blockToast = blockToast
 Mod.buildSecure = buildSecure
+Mod.clickBlock = clickBlock
 Mod.doCancel = doCancel
 Mod.hideOverlays = hideOverlays
 Mod.placeBlock = placeBlock
