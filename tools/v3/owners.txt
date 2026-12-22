@@ -1,0 +1,431 @@
+# Who owns which file while version 3 is built. Read by tools/v3/owners.py (the check) and tools/v3/join.py (the joiner's tool);
+# how to work with it: tools/v3/README.md. It counts only for branches claude/300-... and pull requests into claude/300-base.
+#
+# part <name>        one piece of work. Its branches: claude/300-<name> and claude/300-<name>-<anything>.
+#   does             what it is, for people
+#   owns  <path>     files only this part may change, add or delete. * = any name, ** = any depth. When two lines match a file the
+#                    more exact one wins, so "Wuber/UI/Clickers.lua" beats "Wuber/UI/**".
+#   shares <path>    files it may change beside their owner, unless a more exact line gives them to one part
+#   sorts old-tests  may take away any old test, not only those about its own files
+#   branches <name>  more branch names that count as this part (* allowed)
+#   turn  <branch>   only one branch of this part at a time: the one named here ("nobody" = none may start)
+#   lists <file>     test files named in that file belong to this part too, before any other line. As long as the file is not there
+#                    join.py takes no branch but the joiner's and the one that brings it.
+#   proof <path>     tests the joiner always runs for this part, whatever it changed
+#   note  <path> : <text>   what the check tells somebody who changed that file and does not own it
+# Every part also owns its test folder tests/v3_<name>/ (new tests, its list of retired tests) and its gallery screens
+# tests/gallery/screens/<name>.lua and <name>_*.lua.
+# The check reads this file from claude/300-base, never from the branch it judges. Only the joiner changes it.
+
+# --- the rider's screens
+
+part riderparts
+  does   Pieces the rider's screens share: dial, chips, watch bell
+  owns   Wuber/UI/Rider/Booking.lua
+
+part home
+  does   Ride home: the first screen, its search and its map strip
+  owns   Wuber/UI/Rider/Home.lua
+  owns   Wuber/UI/Rider/HomeMap.lua
+  proof  tests/ui/share_test.lua
+  proof  tests/attacks/*_test.lua
+
+part drivers
+  does   The driver list: cards, sorting
+  owns   Wuber/UI/Rider/Cards.lua
+  owns   Wuber/UI/Rider/ListBar.lua
+
+part done
+  does   The screens after a ride: done, sorry, say thanks
+  owns   Wuber/UI/Rider/Done.lua
+  proof  tests/ui/share_test.lua
+  proof  tests/attacks/*_test.lua
+
+part trips
+  does   Trips and trophies
+  owns   Wuber/UI/Rider/Trips.lua
+  owns   Wuber/UI/Rider/Shelf.lua
+
+part recap
+  does   The monthly and the weekly recap
+  owns   Wuber/UI/Rider/Wrapped.lua
+  owns   Wuber/UI/Weekly.lua
+  proof  tests/ui/share_test.lua
+  proof  tests/attacks/*_test.lua
+
+part world
+  does   The world map in the wide window
+  owns   Wuber/UI/Rider/WorldMap.lua
+  owns   Wuber/UI/Rider/SeaRoute.lua
+
+part maps
+  does   The pins and routes on the game's own maps
+  owns   Wuber/UI/Map/**
+  owns   Wuber/UI/FlightPins.lua
+
+part explore
+  does   Explore and Stowaways
+  owns   Wuber/UI/Rider/FlightMap.lua
+  owns   Wuber/UI/Stow/**
+
+part eats
+  does   Wuber Eats: its card, offers and map (ordering and handing over are slots)
+  owns   Wuber/UI/Eats/Card.lua
+  owns   Wuber/UI/Eats/Offer.lua
+  owns   Wuber/UI/Eats/Tracker.lua
+
+# --- what comes up by itself
+
+part bird
+  does   The flight, dock and next-stop card
+  owns   Wuber/UI/Bird.lua
+
+part inflight
+  does   Offers in flight, Helper cards, copy box, Mage tip, realm question
+  owns   Wuber/UI/InFlight.lua
+
+part toasts
+  does   Toasts, the minimap button, the stream mark
+  owns   Wuber/UI/Toasts.lua
+  owns   Wuber/UI/Minimap.lua
+  owns   Wuber/UI/StreamMark.lua
+
+part cards
+  does   First steps, tips, what's new
+  owns   Wuber/UI/Coach.lua
+  owns   Wuber/UI/Tips.lua
+  owns   Wuber/UI/TipTexts.lua
+  owns   Wuber/UI/WhatsNew.lua
+
+part moments
+  does   Big moments and what sets them off
+  owns   Wuber/UI/Moments.lua
+  owns   Wuber/FX/Moments.lua
+
+part commands
+  does   The /wuber commands, report a bug, notes
+  owns   Wuber/UI/Commands.lua
+  owns   Wuber/UI/Bug.lua
+  owns   Wuber/UI/Notes.lua
+
+part plates
+  does   Crowns and badges over heads
+  owns   Wuber/FX/Nameplates.lua
+  owns   Wuber/FX/Emblem.lua
+
+# --- the driver's screens
+
+part queue
+  does   The rows of the queue, and "can riders see you"
+  owns   Wuber/UI/Driver/Rows.lua
+  owns   Wuber/UI/Driver/Reach.lua
+
+part driveparts
+  does   Gauge, open header, goal bar, welcome, first shift
+  owns   Wuber/UI/Driver/Build.lua
+
+part consolebody
+  does   The page body of Drive: notes, cards, queue, crew, side pane
+  owns   Wuber/UI/Driver/Draw.lua
+
+part earnings
+  does   Earnings
+  owns   Wuber/UI/Driver/Earnings.lua
+
+part customers
+  does   The customer book
+  owns   Wuber/UI/Driver/Customers.lua
+
+part places
+  does   Places right now, and what riders want
+  owns   Wuber/UI/Driver/Demand.lua
+
+part messages
+  does   Messages and the Blocked list
+  owns   Wuber/UI/Driver/Messages.lua
+
+part crew
+  does   The crew page and its wizard
+  owns   Wuber/UI/Driver/Crew.lua
+  owns   Wuber/UI/Driver/Wizard.lua
+  proof  tests/ui/share_test.lua
+  proof  tests/attacks/*_test.lua
+
+part sheets
+  does   The driver's sheets: price and place, summoners, row menu
+  owns   Wuber/UI/Driver/Sheets.lua
+  proof  tests/ui/share_test.lua
+  proof  tests/attacks/*_test.lua
+
+part mini
+  does   The floating mini console and the crew offer
+  owns   Wuber/UI/Driver/Mini.lua
+
+part decide
+  does   You Drive, You Decide, and the WUBER HOUR pop-up
+  owns   Wuber/UI/Driver/Decide.lua
+
+part clickers
+  does   The Clickers tab
+  owns   Wuber/UI/Clickers.lua
+
+# --- Settings
+
+part setrows
+  does   The parts Settings rows are made of; Riding, Map, Sound and About
+  owns   Wuber/UI/Settings/Rows.lua
+
+part setdriving
+  does   The Driving rows
+  owns   Wuber/UI/Settings/Pages.lua
+
+part setshell
+  does   The Settings page itself, its search and Help
+  owns   Wuber/UI/Settings/Panel.lua
+  owns   Wuber/UI/Settings/Find.lua
+
+part look
+  does   Settings > Look, and the first choice of a look
+  owns   Wuber/UI/Settings/ThemePicker.lua
+  owns   Wuber/UI/QuickSetup.lua
+
+# --- the slot line: every button that asks, spends or casts, one branch after another
+
+part slots
+  does   Every button that asks, spends or casts, and the screens they sit on
+  owns   Wuber/UI/Secure.lua
+  owns   Wuber/UI/Share.lua
+  owns   Wuber/UI/Rider/Ride.lua
+  owns   Wuber/UI/Rider/Pay.lua
+  owns   Wuber/UI/Rider/Confirm.lua
+  owns   Wuber/UI/Rider/HeardRows.lua
+  owns   Wuber/UI/Rider/ScrollHop.lua
+  owns   Wuber/UI/Eats/Shop.lua
+  owns   Wuber/UI/Eats/Console.lua
+  owns   Wuber/UI/Eats/Handover.lua
+  owns   Wuber/UI/Driver/State.lua
+  owns   Wuber/UI/Driver/Console.lua
+  owns   Wuber/UI/Driver/Raid.lua
+  owns   Wuber/Drive/Button.lua
+  owns   Wuber/Drive/Cast.lua
+  owns   Wuber/Drive/Trade.lua
+  turn   claude/300-slots-base
+  proof  tests/attacks/*_test.lua
+  proof  tests/clicks/*_test.lua
+  proof  tests/oldnew/*_test.lua
+  proof  tests/rides/*_test.lua
+  proof  tests/reload/*_test.lua
+  note   Wuber/** : This file asks, spends or casts, and only the slot line changes it. Give your screen a place for the button; the slot line puts it there.
+
+# --- what every screen stands on. When these are done they become the one part foundation.
+
+part kit
+  does   The rider app's kit: actions, blocks, floating cards
+  owns   Wuber/UI/Kit.lua
+  owns   tests/v3_foundation/kit_*
+  shares tests/v3_foundation/**
+  note   Wuber/** : Every screen uses this. Ask its builder for what your screen lacks; do not copy the part into your screen.
+
+part layout
+  does   Columns, gaps and measuring
+  owns   Wuber/Theme/Stack.lua
+  owns   Wuber/Theme/Flow.lua
+  owns   tests/v3_foundation/layout_*
+  shares tests/v3_foundation/**
+  note   Wuber/** : Every screen uses this. Ask its builder for what your screen lacks; do not copy the part into your screen.
+
+part looktable
+  does   Looks, themes, colours, pictures
+  owns   Wuber/Theme/Tokens.lua
+  owns   Wuber/Theme/Skins/**
+  owns   Wuber/Media/**
+  owns   tests/v3_foundation/looktable_*
+  shares tests/v3_foundation/**
+  note   Wuber/** : Every screen uses this. Ask its builder for what your screen lacks; do not copy the part into your screen.
+
+part controls
+  does   Buttons, rows, lists, fields, sheets
+  owns   Wuber/Theme/Widgets.lua
+  owns   Wuber/Theme/Forms.lua
+  owns   tests/v3_foundation/controls_*
+  shares tests/v3_foundation/**
+  note   Wuber/** : Every screen uses this. Ask its builder for what your screen lacks; do not copy the part into your screen.
+
+part motion
+  does   Motion, the portal, living themes
+  owns   Wuber/Theme/Anim.lua
+  owns   Wuber/FX/Effects.lua
+  owns   Wuber/FX/Living/**
+  owns   tests/v3_foundation/motion_*
+  shares tests/v3_foundation/**
+  note   Wuber/** : Every screen uses this. Ask its builder for what your screen lacks; do not copy the part into your screen.
+
+part shell
+  does   The window, the phone, folding, pages
+  owns   Wuber/UI/Window.lua
+  owns   Wuber/UI/Phone.lua
+  owns   Wuber/UI/Fold.lua
+  owns   Wuber/UI/Driver/Screens.lua
+  owns   tests/v3_foundation/shell_*
+  shares tests/v3_foundation/**
+  note   Wuber/** : Every screen uses this. Ask its builder for what your screen lacks; do not copy the part into your screen.
+
+part foundation
+  does   The keeper of the shared parts: load order, features, layout check, gallery
+  owns   Wuber/*
+  owns   Wuber/UI/**
+  owns   Wuber/Theme/**
+  owns   Wuber/FX/**
+  owns   Wuber/Features/**
+  owns   Wuber/Core/Registry.lua
+  owns   docs/MODULE-GUIDE.md
+  owns   docs/FEATURES.md
+  owns   tests/features/**
+  owns   tests/gallery/**
+  owns   tests/fixtures/toc-order.txt
+  owns   tests/lib/files.lua
+  owns   tests/layout/engine.lua
+  owns   tests/layout/engine_test.lua
+  owns   tests/layout/inside.lua
+  owns   tests/layout/run.lua
+  owns   tests/layout/topmost.lua
+  owns   tests/layout/routes.lua
+  owns   tests/layout/extra_screens.lua
+  owns   tools/layout-check.lua
+  owns   tools/features.lua
+  owns   tools/gallery*
+  owns   tools/test_gallery.py
+  note   Wuber/** : No screen part owns this file. A new addon file is missing after a /reload, so put the code in a file you own; for a new feature see docs/FEATURES.md.
+  note   tests/layout/** : Declare your screens in tests/gallery/screens/<your part>.lua: they are found by themselves.
+
+# --- always there
+
+part engine
+  branches claude/300-engine2*
+  does   Rides, drivers, prices, messages, casting rules, saved data
+  owns   Wuber/Core/**
+  owns   Wuber/Net/**
+  owns   Wuber/Drive/**
+  owns   Wuber/Eats/**
+  owns   Wuber/Stow/**
+  owns   docs/POLITE-SENDING.md
+  owns   tests/core/**
+  owns   tests/net/**
+  owns   tests/drive/**
+  owns   tests/leave/**
+  owns   tests/money265/**
+  owns   tests/discovery/**
+  owns   tests/multibox/**
+  owns   tests/upgrade/**
+  proof  tests/attacks/*_test.lua
+  proof  tests/clicks/*_test.lua
+  proof  tests/oldnew/*_test.lua
+  proof  tests/rides/*_test.lua
+  proof  tests/reload/*_test.lua
+  note   Wuber/** : Screen work changes no message, casting, trading or saved setting. What a screen needs from here is an engine pull request of its own.
+  note   tests/net/rings_rider_test.lua : The files that read the driver table are in tests/net/driver-readers.txt now, one a line: change your line there.
+  note   tests/** : This test guards the engine. If your screen makes it fail, the screen is wrong until the engine builder says otherwise.
+
+part lab
+  does   The in-game test addon. It moves over once for all screens.
+  owns   lab/**
+  note   lab/** : The Lab moves over once for all screens, before the release. Nothing to do here now.
+
+part safety
+  does   The safety net: the fake game, the attack, ride and reload tests, the checks themselves
+  owns   tests/harness.lua
+  owns   tests/harness_draw.lua
+  owns   tests/README.md
+  owns   tests/lib/**
+  owns   tests/fixtures/**
+  owns   tests/fakegame/**
+  owns   tests/attacks/**
+  owns   tests/clicks/**
+  owns   tests/oldnew/**
+  owns   tests/reload/**
+  owns   tests/affected/**
+  owns   tests/mutants270/**
+  owns   docs/RELOAD-PROOF.md
+  owns   tools/**
+  owns   .github/**
+  owns   .gitattributes
+  lists  tests/safety-tests.txt
+  # it sorts the old tests before the screens start, so it may also change the tests of the engine, of the screens and their scenes
+  branches claude/300-testsort*
+  sorts  old-tests
+  shares tests/core/**
+  shares tests/net/**
+  shares tests/drive/**
+  shares tests/leave/**
+  shares tests/money265/**
+  shares tests/discovery/**
+  shares tests/multibox/**
+  shares tests/upgrade/**
+  shares tests/v3_*/**
+  shares tests/gallery/screens/**
+  shares tests/layout/extra_screens.lua
+  note   tests/fixtures/client/api/** : A game call Wuber did not make before needs a row here. Ask the safety builder for the row, or the joiner to lend you the file.
+  note   tests/net/rings_rider_test.lua : The files that read the driver table are in tests/net/driver-readers.txt now, one a line: change your line there.
+  note   tests/** : This is a safety test or the fake game every test plays in. If your screen makes it fail, the screen is wrong until the safety builder says otherwise.
+
+part cut
+  does   Moves code between files before the screens start: same behaviour, same words. It works on lent files only (loans, below).
+  # (the first cuts of rider, driver and settings are on claude/300-join-1, the joiner's branch, and need no loan any more)
+
+part joiner
+  does   Merging finished branches, this file, and everything nobody else owns
+  # several finished branches put together by the joiner
+  branches claude/300-join-*
+  branches claude/300-artjoin
+  # begun before this list was there; take the two lines out once they are joined
+  branches claude/300-s1-*
+  branches claude/300-s2-*
+  owns   **
+  owns   tests/run.lua
+  owns   tools/v3/**
+  owns   tests/tools/v3_*
+  note   tests/run.lua : New tests need no line here: put them in tests/v3_<your part>/<name>_test.lua. To take an old test away, delete it and name it in tests/v3_<your part>/retired.txt.
+  note   tools/v3/** : Ask the joiner: these rules are changed on claude/300-base only.
+
+# Lists every part may add to and take from. Two branches that do so do not clash: join.py merges them entry by entry, in the way
+# named behind the path (tools/v3/merge_lists.py, tools/merge-drivers/). Only the same entry changed in two ways is a clash.
+merged
+  Wuber/Locales/*.lua               language
+  tests/fixtures/test-times.txt     test-times
+  tests/locale/fit_known.lua        fit-known
+  tests/locale/fit_coverage.txt     fit-coverage
+  tests/click-ratchet.txt           column-2
+  tests/net/driver-readers.txt      column-1
+  tools/globals-baseline.txt        whole-line
+  tests/layout/allow.lua            lua-row
+  tests/layout/allow_languages.lua  lua-row
+
+# Lists of the above that let something through: every row a branch adds there, or raises, is printed by the check and by the join.
+watched
+  tools/globals-baseline.txt
+  tests/net/driver-readers.txt
+  tests/click-ratchet.txt
+
+# Written by a tool. No branch changes them; the joiner writes them new with  python tools/v3/join.py generated
+generated
+  ARCHITECTURE.md                   lua5.1 tools/map.lua --write
+  docs/localisation/KEYS.md         lua5.1 tools/i18n/i18n.lua keysmd
+
+# Tests from before version 3 that no part above owns. Any part may change a case in them. The check and the join print every one, with
+# the number of its tests before and after.
+old-tests
+  tests/**
+
+# Taking an old test away: only by a part the test looks at (python tools/v3/owners.py reach <part>), and with a reason in
+# tests/v3_<part>/retired.txt. The whole file goes only when it looks at no other part; else the part takes out its own cases and writes
+# "fewer <file> <why>". A test of which nobody can tell what it looks at stays, unless safety (sorts old-tests) or the joiner takes it.
+# The parts named here are not "another part": every screen is built from them. The names below them are ways to get to a page or to read
+# a toast, and say nothing about what a test is for.
+shared
+  kit layout looktable controls motion shell foundation
+  UI.Toast UI.ToastShowing UI.EndCoach UI.ShowDrive UI.OpenSettings UI.CloseSettings UI.UpdateSettings UI.settings D.ShowScreen D.ShowSheet D.RefreshNow
+
+# Files lent to a branch:  <path>  <branch>  <why>
+# Until the branch is joined only it may change them, not even their owner. A file may be lent to two branches: they are joined one after
+# the other, and the second settles what clashes. join.py takes the lines of a branch out when its work goes in, also as part of another branch.
+loans

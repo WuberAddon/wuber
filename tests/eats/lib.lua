@@ -18,7 +18,7 @@ return function(T)
 		opts = opts or {}
 		local o = { spot = opts.spot or "Orgrimmar", class = "MAGE", money = 100000, allowMissing = not T.HAVE_UI,
 			level = opts.level, spells = opts.spells, spellbookLate = opts.spellbookLate,
-			saved = opts.saved, prepare = opts.prepare, rewrite = opts.rewrite, locale = opts.locale,
+			saved = opts.saved, prepare = opts.prepare, rewrite = opts.rewrite, locale = opts.locale, languageOn = opts.languageOn,
 			screenW = opts.screenW, screenH = opts.screenH, physW = opts.physW, physH = opts.physH,
 			channels = opts.channels }
 		return w:addClient(name or T.TESTCHAR, o)
@@ -87,7 +87,7 @@ return function(T)
 	function E.accepted(opts)
 		opts = opts or {}
 		local w = T.newWorld(opts.world or { tradeOrder = "real" })
-		local m = E.mage(w, opts.mage or T.ANA)
+		local m = E.mage(w, opts.mage or T.ANA, opts.mageOpts)
 		local b = T.rider(w, opts.buyer or T.BEA, { class = "WARRIOR" })
 		T.settle(w)
 		m:setBag(5350, 40)

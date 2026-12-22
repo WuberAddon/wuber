@@ -44,6 +44,7 @@ Wuber is a World of Warcraft addon for WoW Forever (Interface 16001, Lua 5.1) th
 | In-game test addon (Wuber never mentions it) | `lab/` |
 | Release steps | `docs/RELEASING.md` |
 | Lines no test protects (mutation run) | `tools/audit/README.md` |
+| Version 3 (branches `claude/300-...`): who owns which file, new and old tests, joining | `tools/v3/README.md` |
 
 To find code: search `ARCHITECTURE.md` for the screen, event or `W.`/`UI.`/`DR.`/`D.` name, then read only that module's file and its test (its `Test:` line).
 

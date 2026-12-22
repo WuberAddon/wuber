@@ -81,6 +81,16 @@ tests it ran; a new test is listed, not a difference). `--record-transcript` onl
 `WUBER_TRANSCRIPT_DETAIL=1` writes every widget and every long list in full, to find what a
 digest change is.
 
+Old and new side by side (`tests/oldnew/`, `tests/lib/twin.lua`, `tests/lib/baseline.lua`): scripted rides are played
+once with the Wuber of the last main commit merged into this branch and once with this tree's, and every addon message,
+whisper, chat line, clicked macro, invite, summon and trade step must be the same bytes in the same order (`*_test.lua` from b to k, among them whole rides by clicks on the drawn buttons only);
+then in one world with one of each (`m_mixed_test.lua`). The old Wuber comes from git by itself, on a shallow clone too, and
+its absence is a failure. **After merging main, write the merged main commit into `tests/fixtures/baseline-main.txt`**;
+`a_baseline_test.lua` is red until that is done and prints the line. A red script names the first message that differs;
+`WUBER_TWIN_SHOW=1` prints everything both runs sent. A message changed on purpose gets one line in `tests/oldnew/allowed.lua`:
+which script, which message, what it becomes and why; a line that matches nothing is a failure, so it goes when main has the change.
+Many scripts carry their own breaks (the last argument of `X.same`): one line of main's Wuber broken, and the script must go red.
+
 `lua5.1 tools/check.lua [--warn]` (REFACTOR-MAP 6.2; the suite runs it as a test) reads every
 TOC file's bytecode: it parses, counts locals (warn 150, fail 170) and upvalues (fail 60),
 compares global reads and writes with `tools/globals-baseline.txt` (a new read is usually a lost
@@ -127,6 +137,26 @@ a throttled addon message, a missing media file or an addon message over 255 byt
 - **Layout.** Positions follow anchors, sizes and scales, so `GetLeft/GetBottom/GetCenter`
   are real, and `client:clickOn(region)` / `client:clickText(text)` click where a thing is
   drawn: the topmost mouse-enabled frame there (strata, level) gets the click, as in the game.
+- **Scrolling and clipping** (`tests/fakegame/scroll_clip_test.lua`). A ScrollFrame's child sits on its top left corner, moved by
+  the scroll offsets (in the child's own scale); every getter of everything on it follows, also through a list in a list. What is
+  outside a ScrollFrame's view or a `SetClipsChildren` frame takes no mouse there; a half in view clicks in that half
+  only. `IsVisible()` stays true for it, as in the game: ask `client:onScreen(f)`. Only parents cut: a secure button on
+  UIParent laid over a row is cut by nothing and stays where it was put. `client:clickAt(x, y)` clicks a point, whatever is there.
+- **Strata and levels** (`tests/fakegame/frame_layers_test.lua`). A frame's new strata or level takes its children along, a new parent
+  resets both, `SetFixedFrameStrata` / `SetFixedFrameLevel` hold one, a click raises a toplevel window, and no level is
+  above 10000 (10001 gives 10000). In a fight the addon can change none of it on a protected frame.
+  Wuber itself has no ScrollFrame today: its lists move a plain frame inside a `SetClipsChildren` frame. The ScrollFrame rules are used by the
+  Lab, by the fake world map and by whatever version 3 builds.
+- **Invisible buttons** (`tests/lib/overlays.lua`, used by `tests/clicks/`). `O.faults(client)` lists every secure button that takes a click
+  where its own drawn button is not what the player sees, and the big button wherever it lies over the window but not on its slot;
+  `O.reach(client, pill, button)` counts the points of a drawn button that reach it. `tests/lib/click_scenes.lua` has a scene for each of them and the
+  list of sheets: a new secure button or a new `T.Sheet` turns `tests/clicks/sheets_every_button_test.lua` red until it has a scene or a place there.
+- **Known reds** (`tests/lib/known_red.lua`). A safety test the addon fails today says what should happen and is marked with the start of the message
+  of the check that fails. It counts as passed only while exactly that check fails; when the check passes it fails until somebody has looked why
+  and taken the mark off. None may be left in a finished version 3. The runner's last line counts them; `WUBER_KNOWN_RED=1` shows each as the
+  failure it is. `tests/attacks/` keeps its own list with the same rules (`tests/attacks/known_red.lua`).
+- **Proof that the click tests can go red** (`tests/clicks/breaks.lua`). `WUBER_PROVE=1 lua5.1 tests/run.lua --files=clicks/proof_test` breaks a copy of the
+  addon in memory, one way at a time, and wants the named test to fail. Run it after a change to these tests or to a file `breaks.lua` names.
 - **Secure buttons.** A hardware click (`client:click`) sends PreClick/OnClick/PostClick once
   for every click the button is registered for (down, then up). The action runs once
   (modern client: on down or up per `useOnKeyDown` / ActionButtonUseKeyDown) or on every
@@ -260,8 +290,10 @@ are in `tests/fixtures/scene-budgets.lua`; the counter is `tests/lib/scenecount.
 
 The fake game is a model. Each line: a thing it does not simulate (or models from too little evidence), and the check in the game that covers it. A green suite says nothing about these.
 
-- Hit test ranking (`Client:frameAt` / `framesAt`, tests/fakegame/hit_rank_test.lua and mouse_everywhere_test.lua): modelled and used by every mouse input the fake offers (`clickOn`, `moveMouse` / `hoverOn`, `GetMouseFoci`, `wheel` / `scrollIntoView`, `drag`). A clipped subtree ranks at its clipping ancestor's strata and level, and a child clipped out at the point takes no mouse; the tie at an equal level (the frame outside the clip wins) rests on one case, the header strip over the Settings back arrow (run 3), and scroll-frame clipping other than SetClipsChildren is not modelled. A direct `Client:click(frame)` is strict (tests/fakegame/strict_click_test.lua): a frame with a position must be what `topAt` hits at its centre, on the screen, or the test fails; scroll it in (`scrollIntoView`), wait for a sheet to rise, or close what covers it first, as a player would. A frame with no position at all (the fake TradeFrameTradeButton, a stand-alone widget a test never anchors) cannot be judged and is still clicked. With env WUBER_CLICK_AUDIT=<file> each refused click is also logged. In game: the Lab Auto check's back walk and its click-every-safe-local-button pass (clicks through the real hit test and reads GetMouseFoci); by hand: open Settings and every pushed page, click the back arrow.
+- Hit test ranking (`Client:frameAt` / `framesAt`, tests/fakegame/hit_rank_test.lua and mouse_everywhere_test.lua): modelled and used by every mouse input the fake offers (`clickOn`, `moveMouse` / `hoverOn`, `GetMouseFoci`, `wheel` / `scrollIntoView`, `drag`). A clipped subtree ranks at its clipping ancestor's strata and level, and a child clipped out at the point takes no mouse; the tie at an equal level (the frame outside the clip wins) rests on one case, the header strip over the Settings back arrow (run 3), and that a ScrollFrame's child, unlike a SetClipsChildren subtree, ranks at its own level is a guess (`hit.scroll-child-own-level`). A direct `Client:click(frame)` is strict (tests/fakegame/strict_click_test.lua): a frame with a position must be what `topAt` hits at its centre, on the screen, or the test fails; scroll it in (`scrollIntoView`), wait for a sheet to rise, or close what covers it first, as a player would. A frame with no position at all (the fake TradeFrameTradeButton, a stand-alone widget a test never anchors) cannot be judged and is still clicked. With env WUBER_CLICK_AUDIT=<file> each refused click is also logged. In game: the Lab Auto check's back walk and its click-every-safe-local-button pass (clicks through the real hit test and reads GetMouseFoci); by hand: open Settings and every pushed page, click the back arrow.
 - Mouse rules no real sample has measured (each test carries an `-- assumption:` line in tests/fakegame/mouse_everywhere_test.lua): (1) a frame that only enables the wheel takes it; (2) the wheel passes from a frame with no handler to its nearest ancestor with one; (3) a covering frame registered for drag takes the drag, and a covering frame that is not registered swallows the press (WoW sends the press to the top frame and does not pass mouse events to parents unless SetPropagateMouseClicks); (4) moveMouse fires OnLeave of the old frame before OnEnter of the new; (5) `GetMouseFoci` lists every frame under the cursor top-first by the same rank as `frameAt`; (6) `IsMouseOver` is plain geometry (no hit order, no clipping). Also: the fake has no `GetMouseFocus` (taken as removed in the real client), moves the cursor only when a test says so (a click fires no OnEnter / OnLeave), and `Client:drag` presses at the frame's centre unless the test gives a point. No Lab Auto check row covers these (an Auto check has no mouse). By hand: (1)-(2) scroll a list with the cursor over a row, then over its scroll bar, and over a nested scroll area; (3) drag the phone by its header and by a button on it; (4)-(5) `/dump GetMouseFoci()` with the cursor over overlapping frames while a tooltip's OnEnter / OnLeave is watched; (6) `/dump frame:IsMouseOver()` for a frame under a covering frame and for one scrolled out of a clipping parent.
+- Layers after the last level: whether children that met 10000 get their old distance back when the parent goes down again (the fake does not), what a frame held by SetFixedFrameLevel does with SetFrameLevel (the fake takes it), who wins a tie at 10000 (the fake: the newer frame; the game decided one such tie against the big button, so `O.above` asks for strictly above), and a nameplate's own strata (`frame.plate-behind-ui`). In game: the Lab's hit samples with the map open and the window at the last level.
+- A drag whose end never comes (`OnDragStart` with no `OnDragStop`): the addon's own code expects it, how the game brings it about is not known.
 - Font widths at 11 px: the fake measures with its own advances plus a 6% margin; the real client was measured +6.7 to +8.7% wider at 11 px (Lab font table check). A label that fits by under 9% can be cut in game. In game: the Lab's font table check; by hand, look for cut labels on the longest texts.
 - OnFinished on a stopped and restarted animation: the fake fires OnStop on Stop() and finishes a restarted animation; whether the real client fires OnFinished when a window is toggled open and shut in one tick is not proven. In game: the Lab's open/close shots (the "did not close on Toggle(false)" float shots from run 3); by hand, open and shut the window in one keypress.
 - Secure and hardware-click rules: the fake does not enforce that a protected action needs a hardware click, nor combat lockdown of secure frames, beyond the names on tools/forbidden.lua. In game: click each secure button once by hand (the trade, summon and invite buttons), with taintLog on.
