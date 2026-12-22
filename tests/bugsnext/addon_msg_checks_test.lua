@@ -21,14 +21,14 @@ local NAMES = {
 }
 -- what a rider's R held, version by version (new fields only ever went on the end)
 local SHAPES = {
-	{ "round one", "R~1~%s~Ratchet~5000" },
-	{ "2.0 (tier and rides)", "R~1~%s~Ratchet~5000~1~12" },
-	{ "2.2 (tier, rides unknown)", "R~1~%s~Ratchet~5000~0~" },
-	{ "2.3 (version)", "R~1~%s~Ratchet~5000~1~12~2.3.0" },
-	{ "2.3 (release candidate)", "R~1~%s~Ratchet~5000~1~12~2.3.3-rc1" },
-	{ "2.3 (raincheck)", "R~1~%s~Ratchet~5000~1~12~2.3.1~AbCd1234" },
-	{ "2.9 (own price)", "R~1~%s~Ratchet~5000~1~12~2.9.4~~4000" },
-	{ "a later version with more fields", "R~1~%s~Ratchet~5000~1~12~3.1.0~~~x~y~z" },
+	{ "round one", "R~1~%s~Ratchet~10000" },
+	{ "2.0 (tier and rides)", "R~1~%s~Ratchet~10000~1~12" },
+	{ "2.2 (tier, rides unknown)", "R~1~%s~Ratchet~10000~0~" },
+	{ "2.3 (version)", "R~1~%s~Ratchet~10000~1~12~2.3.0" },
+	{ "2.3 (release candidate)", "R~1~%s~Ratchet~10000~1~12~2.3.3-rc1" },
+	{ "2.3 (raincheck)", "R~1~%s~Ratchet~10000~1~12~2.3.1~AbCd1234" },
+	{ "2.9 (own price)", "R~1~%s~Ratchet~10000~1~12~2.9.4~~4000" },
+	{ "a later version with more fields", "R~1~%s~Ratchet~10000~1~12~3.1.0~~~x~y~z" },
 }
 
 local function driver()
@@ -64,7 +64,7 @@ test("addon msg checks: a ride request in every older shape, from every kind of 
 			eq(#d.W.incoming, 1, what .. ": listed")
 			eq(r.id, id, what .. ": its id")
 			eq(r.buyer, n[1], what .. ": answered at the address it came from")
-			eq(r.price, 5000, what .. ": its price")
+			eq(r.price, 10000, what .. ": its price")
 			ok(d.W.AcceptRequest(id, 5, n[1]), what .. ": can be accepted")
 			w:inject(n[1], "C~1~" .. id, "WHISPER", d)
 			w:advance(3)
@@ -77,8 +77,8 @@ end)
 test("addon msg checks: a request by chat only is listed from every kind of name", function()
 	local w, d = driver()
 	for _, n in ipairs(NAMES) do
-		d:fire("CHAT_MSG_WHISPER", "WTB summon to Ratchet for 50s", n[1])
-		d:fire("CHAT_MSG_WHISPER", "WTB summon to Ratchet for 50s", n[1]) -- sent twice: still one ride
+		d:fire("CHAT_MSG_WHISPER", "WTB summon to Ratchet for 1g", n[1])
+		d:fire("CHAT_MSG_WHISPER", "WTB summon to Ratchet for 1g", n[1]) -- sent twice: still one ride
 		w:advance(3)
 		eq(#d.W.incoming, 1, n[2] .. ": listed once (" .. names(d.W.incoming) .. ")")
 		ok(d.W.incoming[1].chat, n[2] .. ": as a chat request")
@@ -91,7 +91,7 @@ test("addon msg checks: a chat request a moment before the driver opens still co
 	local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
 	local d = T.driver(w, T.ANITA, { netOnly = true })
 	T.settle(w)
-	d:fire("CHAT_MSG_WHISPER", "WTB summon to Ratchet for 50s", "Dan Miller")
+	d:fire("CHAT_MSG_WHISPER", "WTB summon to Ratchet for 1g", "Dan Miller")
 	w:advance(1)
 	d.W.SetDriving(true)
 	w:advance(3)
@@ -103,10 +103,10 @@ test("addon msg checks: a chat request corrected within 2 s is taken as correcte
 	local w, d = driver()
 	d:fire("CHAT_MSG_WHISPER", "WTB summon to Ratchet for a hug", "Dan Miller")
 	w:advance(0.5)
-	d:fire("CHAT_MSG_WHISPER", "WTB summon to Ratchet for 50s", "Dan Miller")
+	d:fire("CHAT_MSG_WHISPER", "WTB summon to Ratchet for 1g", "Dan Miller")
 	w:advance(3)
 	eq(#d.W.incoming, 1, "the second whisper is listed")
-	eq(d.W.incoming[1].price, 5000, "with its price")
+	eq(d.W.incoming[1].price, 10000, "with its price")
 	T.clean(w)
 end)
 
@@ -114,9 +114,9 @@ test("addon msg checks: a chat request sent again counts on its own when the dri
 	local w = T.newWorld({ realm = T.H.FOUNDER_REALM })
 	local d = T.driver(w, T.ANITA, { netOnly = true })
 	T.settle(w)
-	d:fire("CHAT_MSG_WHISPER", "WTB summon to Ratchet for 50s", "Dan Miller")
+	d:fire("CHAT_MSG_WHISPER", "WTB summon to Ratchet for 1g", "Dan Miller")
 	w:advance(1.5)
-	d:fire("CHAT_MSG_WHISPER", "WTB summon to Ratchet for 50s", "Dan Miller")
+	d:fire("CHAT_MSG_WHISPER", "WTB summon to Ratchet for 1g", "Dan Miller")
 	w:advance(1)
 	eq(#d.W.incoming, 0, "control: the first one found the driver closed")
 	d.W.SetDriving(true)
@@ -128,7 +128,7 @@ end)
 test("addon msg checks: old marks of who asked are forgotten, fresh ones kept", function()
 	local w, d = driver()
 	local lastR = d.W.Mod("Net.Requests").lastR
-	w:inject("Old Rider", "R~1~OldRid~Ratchet~5000", "WHISPER", d)
+	w:inject("Old Rider", "R~1~OldRid~Ratchet~10000", "WHISPER", d)
 	w:advance(45)
 	ok(lastR["old rider"], "control: kept after 45 s (it is read for 30)")
 	w:advance(30)
