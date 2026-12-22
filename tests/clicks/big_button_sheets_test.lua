@@ -22,13 +22,8 @@ for _, m in ipairs(B.MAPS) do
 		end
 		S.done()
 	end
-	local name = "clicks big button: " .. m[1] .. ": a sheet over the button's slot takes its own clicks"
-	if m[3] and m[3] >= 10000 then -- (there UI.Kit OverMap puts the button at the very top: TOOLTIP 10000)
-		red(name, { fails = m[1] .. ", Report a bug open (at once), a click goes to the wrong thing: the big button lies over the window and takes the click on",
-			turns = "when an open sheet sends the big button away as it does the other secure buttons, or the sheets go above it" }, body)
-	else
-		test(name, body)
-	end
+	-- (3.0.0: an open sheet sends the big button away, UI.Cover; until then it lay over the sheet when the map was at the top of its layer)
+	test("clicks big button: " .. m[1] .. ": a sheet over the button's slot takes its own clicks", body)
 end
 
 for _, m in ipairs(B.MAPS) do

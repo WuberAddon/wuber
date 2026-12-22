@@ -1199,6 +1199,8 @@ test("lab probes: the share macro (/p in a party, /ra in a raid, nothing in comb
 	local L, W = labOf(r), r.W
 	W.UI.Toggle(true)
 	w:advance(3)
+	W.Char().frontDoor = true
+	W.UI.EndCoach() -- (the first-open cards were read: they lie over this button, and since 3.0.0 no invisible one lies under them)
 	local tab = W.UI.GetTab("Ride")
 	local pill = W.Theme.Pill(tab, "Share", "dark", 140, 40)
 	pill:SetPoint("BOTTOM", tab, "BOTTOM", 0, 20)

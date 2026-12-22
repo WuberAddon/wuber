@@ -4,7 +4,6 @@ local T = ...
 local H, eq, ok, test = T.H, T.eq, T.ok, T.test
 local O = dofile(T.dir .. "/lib/overlays.lua")
 local C = assert(loadfile(T.dir .. "/lib/click_scenes.lua"))(T)
-local red = dofile(T.dir .. "/lib/known_red.lua")(T)
 
 for _, name in ipairs(O.NAMES) do
 	for _, scene in ipairs(C.BUTTONS[name] or {}) do
@@ -28,13 +27,8 @@ for _, name in ipairs(O.NAMES) do
 			end
 			T.clean(w)
 		end
-		if name == "WuberRequestButton" or name == "WuberCancelButton" then
-			-- (the same two faults, on more pages: "sheet-..." in tests/attacks/fight_pages_test.lua)
-			red(stuck, { fails = "Report a bug open, a click on it did something. Before: ride", turns = "when the click of a button left up asks modalSheetUp() too: "
-				.. "combatRequest and Cancel's PostClick in UI/Secure.lua, each for itself" }, body)
-		else
-			test(stuck, body)
-		end
+		-- (on more pages: "sheet-..." in tests/attacks/fight_pages_test.lua)
+		test(stuck, body)
 	end
 end
 

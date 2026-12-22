@@ -14,7 +14,17 @@ for _, change in ipairs({ "price", "place" }) do
 			end)
 	end
 end
+for _, what in ipairs({ "house", "cover" }) do
+	for _, way in ipairs(C.WAYS) do
+		A.attack(("shown-%s-%s-%s"):format(screen.id, what, way), C.LESS[what].name .. " while " .. screen.name .. " still says so; " .. C.WAY_NAME[way], function()
+			C.freeIsKept(screen, way, what)
+		end)
+	end
+end
 for _, way in ipairs({ "after", "stuck", "drawn" }) do
+	A.attack(("unread-%s-%s"):format(screen.id, way), "the price went up 50 ms before the click on " .. screen.name .. "; " .. C.WAY_NAME[way], function()
+		C.unread(screen, way)
+	end)
 	A.attack(("better-%s-%s"):format(screen.id, way), "the driver got cheaper: the click still books; " .. C.WAY_NAME[way], function()
 		C.betterStillBooks(screen, way)
 	end)

@@ -7,22 +7,6 @@
 --   step     the step of version 3 that turns it green; no step closes with one of its own here
 --   waits    the screen does not exist yet; the same contract runs green on today's nearest screen as this attack
 local ENTRIES = {
-	{ ids = "shown-page-price-before shown-page-place-before", why = "the whisper is made from the driver's live offer, not from the one on the screen",
-		step = 2, broken = "no whisper for another price or place than the screen shows" },
-	{ ids = "shown-page-price-after shown-page-price-stuck shown-page-price-drawn", step = 2,
-		why = "the request reads the driver's live price: a rise in the last quarter second is booked unseen",
-		broken = "no request above the price on the screen" },
-	{ ids = "shown-page-place-after shown-page-place-stuck shown-page-place-drawn", step = 2,
-		why = "the request reads the driver's live place: the rider can be booked to another town than the page says",
-		broken = "no request for another place than the screen shows" },
-	{ ids = "cancel-next-page cancel-next-place", step = 2,
-		why = "Request stuck in a fight takes the clicks on Cancel, which lies in its place on the next page: \"Can't request in combat\"",
-		broken = "a click on Cancel ends the ride at once" },
-	{ ids = "cancel-later-stuck", step = 2,
-		why = "Cancel stuck on the page before takes the clicks on Cancel ride and does nothing, without a word",
-		broken = "a click on Cancel ends the ride at once" },
-	{ ids = "sheet-page sheet-place sheet-cancel", why = "in a fight a stuck invisible button takes the clicks of a sheet over it", step = 2,
-		broken = "a click on a sheet asks for nothing and cancels nothing" },
 	{ ids = "words-home-de-stuck words-home-de-drawn words-home-ru-stuck words-home-ru-drawn", step = 6,
 		why = "Summon me hangs under the place tiles: a long name wraps and pushes it down (English too)",
 		broken = "the button keeps its place when words change in a fight" },

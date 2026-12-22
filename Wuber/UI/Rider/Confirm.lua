@@ -48,8 +48,6 @@ local setShown = KitMod.setShown
 local ui = KitMod.ui
 local BLOCK_TEXT = SecureMod.BLOCK_TEXT
 local placeBlock = SecureMod.placeBlock
-local blockToast = SecureMod.blockToast
-local clickBlock = SecureMod.clickBlock
 local placeMaxCopper = SecureMod.placeMaxCopper
 local requestBlock = SecureMod.requestBlock
 local requestMacro = SecureMod.requestMacro
@@ -483,6 +481,7 @@ local function buildConfirm(body)
 	rc.sub:SetWidth(INNER - 100)
 	rc.toggle = T.Toggle(rc, true, function(on)
 		setRaincheckWanted(on)
+		UI.Picked("request", "cover") -- (3.0.0) what the button says next has no raincheck because he said so
 		UI.Refresh(true)
 	end)
 	rc.toggle:SetPoint("RIGHT", rc, "RIGHT", -10, 0)
@@ -511,50 +510,6 @@ local function buildConfirm(body)
 	s.limitLink:Hide()
 
 	s.request = T.MainButton(card, W.L["Request summon"]) -- (Design 2) the one main button's place; the secure overlay follows its rect
-	safeScript(s.request, "OnClick", function(self)
-		-- only reached when the secure button isn't over it
-		if self.inactive then return end
-		if ui.placeName and not ui.confirmKey then
-			local why, _, limit = clickBlock(self, ui.placeName)
-			if inCombat() and not why then
-				local ride, no = call(W.Booking.Start, ui.placeName, limit)
-				if ride then
-					UI.Toast(W.L["Request sent. No whisper in combat."], "info")
-					ui.manual = "home"
-					UI.Refresh(true)
-				else
-					UI.Toast(BLOCK_TEXT[no or ""] or W.L["Couldn't send the request"], "warn")
-				end
-				return
-			end
-			if why then
-				blockToast(why, W.L["Can't request right now"])
-				return
-			end
-			UI.RequestMissed() -- (2.9.1) UI.Secure: let go of what kept the overlay off, lay it again, keep why
-			UI.Toast(W.L["One moment - click Request again"], "info")
-			return
-		end
-		local why = requestBlock(ui.confirmKey)
-		if inCombat() and not why then
-			-- book while busy: the request goes out, the chat whisper (protected) doesn't
-			local ride, no = call(W.RequestRide, ui.confirmKey)
-			if ride then
-				UI.Toast(W.L["Request sent. No whisper in combat."], "info")
-				ui.manual = "home"
-				UI.Refresh(true)
-			else
-				UI.Toast(BLOCK_TEXT[no or ""] or W.L["Couldn't send the request"], "warn")
-			end
-			return
-		end
-		if why then
-			UI.Toast(BLOCK_TEXT[why] or W.L["Can't request right now"], "warn")
-			return
-		end
-		UI.RequestMissed() -- (2.9.1) UI.Secure: let go of what kept the overlay off, lay it again, keep why
-		UI.Toast(W.L["One moment - click Request again"], "info")
-	end)
 	T.Tip(s.request, W.L["Request summon"], function()
 		local helping = UI.HelpingTip(ui.confirmKey)
 		if helping then return helping end
@@ -567,6 +522,7 @@ local function buildConfirm(body)
 	function s.enter(key)
 		ui.manual = "confirm"
 		if not ui.placeName then ui.confirmKey = key or ui.confirmKey end
+		UI.Picked("request") -- (3.0.0) the player's own pick, also when the page was up already for another driver or place
 		-- what flying there costs, if we don't know: ask the driver (shared flight prices, 2.2.1)
 		if ui.confirmKey and type(W.AskFlight) == "function" then call(W.AskFlight, ui.confirmKey) end
 		-- (AUD-134) a driver who is gone: nothing of the earlier driver's card is kept
@@ -725,7 +681,8 @@ local function buildConfirm(body)
 		end
 		stackCard(s, blocks)
 		if s.map:IsVisible() then updateMap(s.map, UI.Drivers()) end
-		s.request.shownMax = not why and hi or nil -- (UI.Secure clickBlock) the price it says is the booking's limit
+		-- (3.0.0) the price it says is the booking's limit; UI.Slot gives the button its click
+		UI.Slot("request", s.request, not why and { place = place, max = hi } or nil, why)
 		if why then
 			s.request:SetLabel(BLOCK_TEXT[why] or W.L["Can't request"])
 			s.request:SetActive(false)
@@ -748,7 +705,6 @@ local function buildConfirm(body)
 			return
 		end
 		s.limitLink:Hide()
-		s.request.shownMax = nil -- (one driver's card: not a place booking)
 		setShown(card.heart, true)
 		card.headline:SetWidth(INNER - 92)
 		local d = UI.Driver(ui.confirmKey)
@@ -761,6 +717,7 @@ local function buildConfirm(body)
 			card.headline:SetText(W.L["This driver went offline"])
 			s.request:SetLabel(W.L["Driver went offline"])
 			s.request:SetActive(false)
+			UI.Slot("request", s.request, nil, "gone")
 			-- (AUD-134) the earlier driver's price, route, dial and rows go
 			card.price:SetText("")
 			for _, f in ipairs({ s.route, s.dial, s.dialSimple, s.saved, s.pvp, s.rc, s.gold, pay, s.warn, s.leave, row }) do f:Hide() end
@@ -1018,6 +975,8 @@ local function buildConfirm(body)
 		stackCard(s, blocks)
 		-- (round 37, REV-r37-1) the map after the sheet and the route header are laid out: the pin keeps clear of the header
 		if s.map:IsVisible() then updateMap(s.map, UI.Drivers()) end
+		-- (3.0.0) what a click on Request agrees to: this driver at this place, her fare, and what the page says is off it
+		UI.Slot("request", s.request, not why and { key = d.key, price = d.price, place = d.dest, house = guildRide, cover = useRc and cover or nil } or nil, why)
 		if why == "here" then
 			local place = type(W.AlreadyAt) == "function" and call(W.AlreadyAt, d.dest) or d.dest
 			s.request:SetLabel(W.Lf("You're already in %s.", tostring(place)))
@@ -1593,7 +1552,7 @@ local function whereMaxCopper()
 	return math.max(1, math.min(20, math.floor(((g and g == g) and g or 10) + 0.5))) * 10000
 end
 local function isOpenBookable(d) return type(d) == "table" and d.state == "open" and (not W.myKey or d.key ~= W.myKey) and not (type(W.IsHidden) == "function" and call(W.IsHidden, d.key)) end
-local function pickWhereTiles(all)
+local function pickWhereTiles(all, tapped)
 	local maxC, counts, uCounts, minPrice, order, openTotal = whereMaxCopper(), {}, {}, {}, {}, 0
 	for _, d in ipairs(all or {}) do
 		if isOpenBookable(d) then
@@ -1630,6 +1589,10 @@ local function pickWhereTiles(all)
 	for _, name in ipairs(order) do addPlace(name) end
 	local caps = (type(W.Faction) == "function" and call(W.Faction) or "") == "A" and ALLIANCE_CAPITALS or HORDE_CAPITALS
 	for _, cap in ipairs(caps) do addPlace(cap) end
+	-- (3.0.0) the place the player tapped keeps a tile, without a driver too: the page never goes on to another town by itself
+	local kept = not tapped
+	for _, pk in ipairs(picks) do if samePlace(pk.place, tapped) then kept = true end end
+	if not kept then picks[3] = nil addPlace(tapped) end
 	return picks, openTotal, maxC
 end
 
@@ -1640,7 +1603,7 @@ end
 local function buildWhere(s, sheet)
 	local w = CreateFrame("Frame", nil, sheet)
 	w:SetPoint("TOPLEFT", sheet, "TOPLEFT", 0, -14); w:SetPoint("BOTTOMRIGHT", sheet, "BOTTOMRIGHT", 0, 0)
-	safeScript(w, "OnHide", function() if ui.armedPlace and ui.armedPlace.button == w.go and type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end end)
+	safeScript(w, "OnHide", function() w.tapped = nil if ui.armedPlace and ui.armedPlace.button == w.go and type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end end)
 	w.heading = T.Text(w, "heading", "white", "LEFT", "bold")
 	w.heading:SetPoint("TOPLEFT", w, "TOPLEFT", PAD, -8); w.heading:SetWidth(INNER); w.heading:SetText(W.L["Where to?"]); T.FitOrWrap(w.heading)
 	w.count = whereText(w, "sub", "muted", "LEFT", "regular", INNER); w.count:SetPoint("TOPLEFT", w.heading, "BOTTOMLEFT", 0, -2)
@@ -1658,7 +1621,7 @@ local function buildWhere(s, sheet)
 		T.Press(t, { fill = t.bg })
 		safeScript(t, "OnClick", function(self)
 			if self.somewhere then ui.homeList = true; if type(UI.RefreshNow) == "function" then UI.RefreshNow() else UI.Refresh(true) end; if s.search and s.search.edit then s.search.edit:SetFocus() end
-			elseif self.place then ui.wherePlace = self.place; UI.Refresh(true) end
+			elseif self.place then ui.wherePlace = self.place; w.tapped = self.place; UI.Picked("request"); UI.Refresh(true) end
 		end)
 		w.tiles[i] = t
 	end
@@ -1685,7 +1648,7 @@ end
 local function updateWhere(s, all)
 	if W.RINGS_ON then local kept = {} for _, d in ipairs(all or {}) do if not W.Mod("Net.RingRider").isTold(W.drivers[d.key]) then kept[#kept + 1] = d end end all = kept end -- rings
 	local w = s.where
-	local picks, openTotal, maxC = pickWhereTiles(all)
+	local picks, openTotal, maxC = pickWhereTiles(all, w.tapped)
 	if W.RINGS_ON then ui.whereTiles, ui.whereOpen = {}, openTotal for i = 1, 3 do if picks[i] then ui.whereTiles[i] = { place = picks[i].place, served = picks[i].minPrice ~= nil } end end end -- rings
 	local chanText = W.ChannelNote and W.ChannelNote() or nil -- (2.8: off Wuber's own channel; gold, and clear of the chip beside the heading)
 	w.count:SetTextColor(T.RGB(chanText and "gold" or "muted"))
@@ -1725,6 +1688,7 @@ local function updateWhere(s, all)
 	go.place, go.grey = selected, selGrey
 	if selGrey or not selected then
 		if type(UI.ArmPlaceRequest) == "function" then UI.ArmPlaceRequest(nil) end
+		UI.Slot("request", go, nil) -- (3.0.0) the button is there and asks nobody: an offer that comes to it has to be read first
 		go.title:ClearAllPoints(); go.title:SetPoint("CENTER", go, "CENTER", 0, 0); go.title:SetText(W.L["Tell me when a driver opens"]); setShown(go.sub, false)
 		go:SetHeight(math.max(46, (N(go.title:GetStringHeight()) or 16) + 20)); setShown(w.pay1, false); setShown(w.pay2, false)
 	else
