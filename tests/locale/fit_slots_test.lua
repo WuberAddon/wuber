@@ -16,7 +16,8 @@
 -- (slots[locale]["<file> | <key>"]); a listed slot that fits FAILS ("now fits: take it off the list").
 -- COVERAGE: the keys of the language files that are not drawn in the layout sweep (fit_coverage.txt's "drawn" lines),
 -- not in a slot and not only used by a self-sizing kind (a tooltip, a chat line, a paragraph, a row) are counted; the
--- count may only fall (fit_coverage.txt's "count" line). A drawn paragraph joined from several keys by a blank line (the
+-- count may only fall (fit_coverage.txt's "count" line). While version 3 is built, the unused data half of a page's file is not
+-- read for "only used by" (skipDataHalves below says when, and what ends it). A drawn paragraph joined from several keys by a blank line (the
 -- What's new card's lines) draws each of them.
 -- WUBER_FIT_SEED=<file>: also writes every failing slot as a fit_known.lua line there (to seed the list; read them first).
 -- Regenerate the drawn keys (after a sweep that shows new screens):
@@ -536,36 +537,167 @@ local function allKeys()
 	return keys, n
 end
 
+---------------------------------------------------------------------------
+-- (version 3, while it is built) The data half of a page that nothing draws yet
+---------------------------------------------------------------------------
+-- A page's file gets a data half ("-- [data]" ... "-- [end]": its words and its acts, no drawing) before its new drawing is
+-- made. A word that today's drawing shows as a tooltip then stands in the file twice, and nothing can say yet how the second
+-- one will be shown. So those lines, and only those, are not read as a use of a word: today's drawing in the same file counts
+-- as it always did, and a word that stands in a data half alone is not covered. This ends by itself, at whichever comes first:
+--   the file gets its "-- [draw]" mark: every line of it counts again;
+--   drawing code uses the data half without that mark: a fault, and the coverage test is red;
+--   the addon's version is 3.0.0 or higher: every file that would still be skipped is a fault.
+
+-- a line without its comment and with every quoted text emptied
+local function codeOf(line)
+	line = line:gsub("\\.", ""):gsub('"[^"]*"', '""'):gsub("'[^']*'", "''")
+	return (line:gsub("%-%-.*$", ""))
+end
+-- code uses name as a word of its own (not a field, a longer word, nor the name of a field that is being set)
+local function usesWord(code, name)
+	for a, b in code:gmatch("()%f[%w_]" .. name .. "%f[^%w_]()") do
+		local before = code:sub(1, a - 1)
+		if not before:find("[%.:]$") or before:find("%.%.$") then
+			if not (before:find("[{,]%s*$") and code:sub(b):find("^%s*=[^=]")) then return true end
+		end
+	end
+	return false
+end
+-- code hands the whole module on (UI.Act(Mod, ...), button:Offer(offer, Mod), { mod = Mod }), or reads the field from it
+local function takes(code, mod, names)
+	for before, after in code:gmatch("([%w_]*%s*[%(,=]%s*)%f[%w_]" .. mod .. "%f[^%w_]()") do
+		if not before:find("^type%s*%(") and not before:find("^OnTheme%s*%(") and code:sub(after):find("^%s*[,%)}]") then return mod .. " itself" end
+	end
+	for field in code:gmatch("%f[%w_]" .. mod .. "[%.:]([%w_]+)") do
+		if names[field] then return mod .. "." .. field end
+	end
+	return nil
+end
+
+-- files: { { rel =, src = }, ... }; version: the TOC's. Gives the same list with the data halves nobody draws taken out, the
+-- names of the files that lost lines, and the faults.
+local function skipDataHalves(files, version)
+	local out, skipped, faults, halves = {}, {}, {}, {}
+	for i, f in ipairs(files) do
+		local lines, first, last, drawn = {}, nil, nil, false
+		for line in (f.src .. "\n"):gmatch("(.-)\r?\n") do
+			lines[#lines + 1] = line
+			if line:find("^%s*%-%- %[draw%]") then drawn = true end
+			if line:find("^%-%- %[data%]") and not first then first = #lines end
+			if line:find("^%-%- %[end%]") and first and not last then last = #lines end
+		end
+		local h = { rel = f.rel, lines = lines }
+		if first and last and not drawn then
+			h.first, h.last = first, last
+			h.module = f.src:match('W%.Module%(%s*"([^"]+)"')
+			h.names, h.locals = {}, {}
+			for n = first, last do
+				local code = codeOf(lines[n])
+				local name = code:match("function%s+Mod[%.:]([%w_]+)")
+				if name then h.names[name] = true end
+				if code:find("^%s*Mod%.[%w_%.,%s]-=[^=]") then
+					for field in code:match("^(.-)=[^=]"):gmatch("Mod%.([%w_]+)") do h.names[field] = true end
+				end
+				name = code:match("^local%s+function%s+([%w_]+)")
+				if name then h.locals[name] = true
+				else
+					for one in (code:match("^local%s+([%w_,%s]+)") or ""):gmatch("[%w_]+") do h.locals[one] = true end
+				end
+			end
+			skipped[#skipped + 1] = f.rel
+			local major = tonumber(tostring(version):match("^(%d+)"))
+			if not major or major >= 3 then
+				faults[#faults + 1] = ("%s: version %s, and its data half still has no \"-- [draw]\" mark"):format(f.rel, tostring(version))
+			end
+		end
+		halves[i] = h
+	end
+	local function inside(h, n) return h.first ~= nil and n >= h.first and n <= h.last end
+	-- who uses a skipped half: the rest of its own file, or another file (another skipped half may)
+	for _, h in ipairs(halves) do
+		if h.first then
+			for _, g in ipairs(halves) do
+				local alias = {}
+				if g == h then alias.Mod = true
+				elseif h.module then
+					for _, line in ipairs(g.lines) do
+						if line:find('W.Mod("' .. h.module .. '")', 1, true) then
+							local name = line:match("([%w_]+)%s*=%s*W%.Mod%(")
+							if name then alias[name] = true end
+						end
+					end
+				end
+				local direct = h.module and g ~= h and 'W.Mod("' .. h.module .. '")'
+				if g == h or next(alias) or direct then
+					for n, line in ipairs(g.lines) do
+						if not inside(g, n) and (g == h or next(alias) or line:find(direct, 1, true)) then
+							local code, how = codeOf(line), nil
+							if direct then -- W.Mod("UI.Driver.Crew").Data(...), without a name of its own
+								local a, b = line:find(direct, 1, true)
+								local field = a and line:sub(b + 1):match("^[%.:]([%w_]+)")
+								if field and h.names[field] and not line:sub(1, a - 1):find("--", 1, true) then how = field end
+							end
+							for name in pairs(alias) do how = how or takes(code, name, h.names) end
+							if g == h and n > h.last then
+								for name in pairs(h.locals) do if not how and usesWord(code, name) then how = name end end
+							end
+							if how then
+								faults[#faults + 1] = ("%s:%d uses %s of the data half of %s, which has no \"-- [draw]\" mark"):format(g.rel, n, how, h.rel)
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+	for i, h in ipairs(halves) do
+		local src = files[i].src
+		if h.first then
+			local kept = {}
+			for n, line in ipairs(h.lines) do if not inside(h, n) then kept[#kept + 1] = line end end
+			src = table.concat(kept, "\n")
+		end
+		out[i] = { rel = h.rel, src = src }
+	end
+	return out, skipped, faults
+end
+
+-- every Wuber file but the languages, and the TOC's version
+local function sources()
+	local files = {}
+	for _, rel in ipairs(wuberFiles()) do
+		if not rel:find("^Locales/") then files[#files + 1] = { rel = rel, src = readAll(root .. "/Wuber/" .. rel) or "" } end
+	end
+	return files, (readAll(root .. "/Wuber/Wuber.toc") or ""):match("## Version:%s*(%S+)")
+end
+
 -- self-sizing: every use of the key in Wuber/ is a tooltip, a chat line, a paragraph or a row
 local SELF = { "Tip", "Tooltip", "AddLine", "AddDoubleLine", "Print", "print", "Chat", "Whisper", "Say", "Para", "Lines%(", "Row", "row", "Toast", "toast", "say%(", "Lf%(", "button[123]%s*=" }
-local function selfSizing()
+local function selfSizing(files)
 	local uses = {}
-	for _, rel in ipairs(wuberFiles()) do
-		if not rel:find("^Locales/") then
-			local src = readAll(root .. "/Wuber/" .. rel) or ""
-			for line in src:gmatch("[^\n]+") do
-				if line:find('W%.L[fC]?[%[%(]') or line:find('W%.Plural%(') then
-					local selfLine = false
-					for _, p in ipairs(SELF) do if line:find(p) then selfLine = true break end end
-					-- (a key with \" in it is read whole: the quotes inside it do not end it)
-					for q in line:gsub('\\"', "\1"):gmatch('W%.Lf?%[?%(?%s*("[^"]*")') do
-						local k = unquote((q:gsub("\1", '\\"')))
+	for _, f in ipairs(files) do
+		for line in f.src:gmatch("[^\n]+") do
+			if line:find('W%.L[fC]?[%[%(]') or line:find('W%.Plural%(') then
+				local selfLine = false
+				for _, p in ipairs(SELF) do if line:find(p) then selfLine = true break end end
+				-- (a key with \" in it is read whole: the quotes inside it do not end it)
+				for q in line:gsub('\\"', "\1"):gmatch('W%.Lf?%[?%(?%s*("[^"]*")') do
+					local k = unquote((q:gsub("\1", '\\"')))
+					if k then
+						local u = uses[k] or { all = 0, self = 0 }
+						u.all = u.all + 1
+						if selfLine then u.self = u.self + 1 end
+						uses[k] = u
+					end
+				end
+				for one, many in line:gmatch('W%.Plural%([^,]+,%s*("[^"]*"),%s*("[^"]*")') do
+					for _, q in ipairs({ one, many }) do
+						local k = unquote(q)
 						if k then
 							local u = uses[k] or { all = 0, self = 0 }
 							u.all = u.all + 1
 							if selfLine then u.self = u.self + 1 end
 							uses[k] = u
-						end
-					end
-					for one, many in line:gmatch('W%.Plural%([^,]+,%s*("[^"]*"),%s*("[^"]*")') do
-						for _, q in ipairs({ one, many }) do
-							local k = unquote(q)
-							if k then
-								local u = uses[k] or { all = 0, self = 0 }
-								u.all = u.all + 1
-								if selfLine then u.self = u.self + 1 end
-								uses[k] = u
-							end
 						end
 					end
 				end
@@ -577,26 +709,24 @@ local function selfSizing()
 	-- (2.7.0) Stowaways keeps its lines in tables and draws them later with T.Para (wraps and grows): paragraphs, though
 	-- the line that names the key does not say so. A key also used outside these files keeps the rule above.
 	local para, other = {}, {}
-	for _, rel in ipairs(wuberFiles()) do
-		if not rel:find("^Locales/") then
-			local into = rel:find("^UI/Stow/") and para or other
-			local src = readAll(root .. "/Wuber/" .. rel) or ""
-			if into == other then -- outside Stowaways only a use that is not self-sizing counts (a settings row is)
-				local kept = {}
-				for line in src:gmatch("[^\n]+") do
-					local selfLine = false
-					for _, p in ipairs(SELF) do if line:find(p) then selfLine = true break end end
-					if not selfLine then kept[#kept + 1] = line end
-				end
-				src = table.concat(kept, "\n")
+	for _, f in ipairs(files) do
+		local into = f.rel:find("^UI/Stow/") and para or other
+		local src = f.src
+		if into == other then -- outside Stowaways only a use that is not self-sizing counts (a settings row is)
+			local kept = {}
+			for line in src:gmatch("[^\n]+") do
+				local selfLine = false
+				for _, p in ipairs(SELF) do if line:find(p) then selfLine = true break end end
+				if not selfLine then kept[#kept + 1] = line end
 			end
-			for q in src:gmatch('W%.L%[%s*("[^\n]-")%s*%]') do
-				local k = unquote(q)
-				if k then into[k] = true end
-			end
-			for one, many in src:gmatch('W%.Plural%([^,\n]+,%s*("[^"\n]*"),%s*("[^"\n]*")') do
-				into[unquote(one)], into[unquote(many)] = true, true
-			end
+			src = table.concat(kept, "\n")
+		end
+		for q in src:gmatch('W%.L%[%s*("[^\n]-")%s*%]') do
+			local k = unquote(q)
+			if k then into[k] = true end
+		end
+		for one, many in src:gmatch('W%.Plural%([^,\n]+,%s*("[^"\n]*"),%s*("[^"\n]*")') do
+			into[unquote(one)], into[unquote(many)] = true, true
 		end
 	end
 	for k in pairs(para) do if not other[k] then out[k] = true end end
@@ -621,12 +751,23 @@ local function readCoverage()
 	return cov
 end
 
+-- the keys that are neither drawn, nor in a slot, nor self-sizing, sorted
+local function uncoveredOf(keys, drawn, inSlot, selfK)
+	local uncovered = {}
+	for k in pairs(keys) do
+		if not (drawn[k] or inSlot[k] or selfK[k]) then uncovered[#uncovered + 1] = k end
+	end
+	table.sort(uncovered)
+	return uncovered
+end
+
 test("text fit coverage: keys neither drawn in the sweep, nor in a slot, nor self-sizing may only fall (fit_coverage.txt)", function()
 	local keys, nKeys = allKeys()
 	local sc = slotsOnce()
 	local inSlot = {}
 	for _, s in ipairs(sc.slots) do inSlot[s.key] = true end
-	local selfK = selfSizing()
+	local files, skipped, faults = skipDataHalves(sources())
+	local selfK = selfSizing(files)
 	local cov = readCoverage() or { drawn = {} }
 	local labels = os.getenv("WUBER_FIT_LABELS")
 	if labels and labels ~= "" then
@@ -653,10 +794,8 @@ test("text fit coverage: keys neither drawn in the sweep, nor in a slot, nor sel
 			end
 		end
 	end
-	local uncovered, n = {}, 0
-	for k in pairs(keys) do
-		if not (cov.drawn[k] or inSlot[k] or selfK[k]) then n = n + 1 uncovered[#uncovered + 1] = k end
-	end
+	local uncovered = uncoveredOf(keys, cov.drawn, inSlot, selfK)
+	local n = #uncovered
 	if labels and labels ~= "" then
 		local drawn = {}
 		for k in pairs(cov.drawn) do drawn[#drawn + 1] = k end
@@ -672,10 +811,88 @@ test("text fit coverage: keys neither drawn in the sweep, nor in a slot, nor sel
 		cov.count = n
 	end
 	ok(cov.count, "tests/locale/fit_coverage.txt has a count line")
-	table.sort(uncovered)
+	if #skipped > 0 then print("text fit coverage: no drawing yet, so the data half is not read as a use of its words: " .. table.concat(skipped, ", ")) end
+	eq(table.concat(faults, "\n  "), "", "a data half that is not read must be one that nothing draws")
 	ok(n <= (cov.count or -1), ("%d keys are not covered, the ratchet says at most %d: a new key outside the sweep, the slots and the self-sizing kinds; show it on a shot or in a slot (first ones: %s)")
 		:format(n, cov.count or -1, table.concat({ unpack(uncovered, 1, math.min(8, #uncovered)) }, " | ")))
 	if n < (cov.count or 0) then print(("text fit coverage: %d keys uncovered, the file says %d: lower its count line to %d"):format(n, cov.count, n)) end
+end)
+
+test("text fit coverage: a data half that nothing draws is left out, and only as long as nothing draws it", function()
+	local keys = { ["Out for lunch"] = true, ["Brand new"] = true }
+	local TODAY = 'local Mod = W.Module("UI.Driver.Lunch", {})\nlocal function paint(f)\n\tT.Tip(f, W.L["Out for lunch"])\nend\n'
+	local HALF = '-- [data]\nlocal function words()\n\treturn W.L["Out for lunch"]\nend\nfunction Mod.Data(arg, out)\n\tout.line = words()\n\treturn out\nend\n'
+		.. 'function Mod.SheetData(arg, out)\n\treturn out\nend\n-- [acts]\nMod.Acts = {}\n-- [end]\n'
+	-- count, files left out, faults of a small addon: Lunch.lua and, when given, a second file
+	local function look(lunch, second, version)
+		local files, skipped, faults = skipDataHalves({ { rel = "UI/Driver/Lunch.lua", src = lunch }, { rel = "UI/Other.lua", src = second or "" } }, version or "2.9.5")
+		local left = uncoveredOf(keys, { ["Brand new"] = (lunch .. (second or "")):find("Brand new", 1, true) == nil }, {}, selfSizing(files))
+		return table.concat(left, "|"), table.concat(skipped, "|"), table.concat(faults, "|")
+	end
+	local function is(why, left, skipped, fault, ...)
+		local l, s, f = look(...)
+		eq(l, left, why .. ": the words that are not covered")
+		eq(s, skipped, why .. ": the files left out")
+		if fault then ok(f:find(fault, 1, true), why .. ": a fault says \"" .. fault .. "\" (" .. f .. ")") else eq(f, "", why .. ": no fault") end
+	end
+	local LUNCH = "UI/Driver/Lunch.lua"
+	is("no data half", "", "", nil, TODAY)
+	is("a data half nothing draws", "", LUNCH, nil, TODAY .. HALF)
+	is("the same with a [draw] mark", "Out for lunch", "", nil, TODAY .. HALF:gsub("%-%- %[end%]", "-- [draw]\n-- [end]"))
+	is("the same with a [draw] mark after the end", "Out for lunch", "", nil, TODAY .. HALF .. "-- [draw]\n")
+	is("no end mark", "Out for lunch", "", nil, TODAY .. HALF:gsub("%-%- %[end%]\n", ""))
+	is("today's drawing gets a new word, before the half", "Brand new", LUNCH, nil, TODAY .. 'title:SetText(W.L["Brand new"])\n' .. HALF)
+	is("today's drawing gets a new word, after the half", "Brand new", LUNCH, nil, TODAY .. HALF .. 'title:SetText(W.L["Brand new"])\n')
+	is("a new word in the data half alone", "Brand new", LUNCH, nil, TODAY .. HALF:gsub("return out", 'out.new = W.L["Brand new"] return out', 1))
+	is("another file's drawing gets a new word", "Brand new", LUNCH, nil, TODAY .. HALF, 'title:SetText(W.L["Brand new"])\n')
+	-- the half is used, and no mark says so
+	is("its Data is called", "", LUNCH, "uses Mod.Data", TODAY .. HALF .. "local d = Mod.Data()\n")
+	is("its Data is called before the half", "", LUNCH, "uses Mod.Data", TODAY .. "local function late() return Mod.Data() end\n" .. HALF)
+	is("a sheet's data is called", "", LUNCH, "uses Mod.SheetData", TODAY .. HALF .. "local d = Mod.SheetData()\n")
+	is("a helper of the half is called", "", LUNCH, "uses words", TODAY .. HALF .. "title:SetText(words())\n")
+	is("the module is handed to the kit", "", LUNCH, "uses Mod itself", TODAY .. HALF .. 'UI.Act(Mod, "back")\n')
+	is("another file calls it", "", LUNCH, "UI/Other.lua:2 uses LunchMod.Data", TODAY .. HALF, 'local LunchMod = W.Mod("UI.Driver.Lunch")\nlocal d = LunchMod.Data()\n')
+	is("another file hands it to the kit", "", LUNCH, "UI/Other.lua:2 uses LunchMod itself", TODAY .. HALF, 'local LunchMod = W.Mod("UI.Driver.Lunch")\nb:Offer(o, LunchMod)\n')
+	is("another file calls it without a name of its own", "", LUNCH, "UI/Other.lua:1 uses Data", TODAY .. HALF, 'local d = W.Mod("UI.Driver.Lunch").Data()\n')
+	is("another data half may use it", "", LUNCH .. "|UI/Other.lua", nil, TODAY .. HALF,
+		'local Mod = W.Module("UI.Other", {})\nlocal LunchMod = W.Mod("UI.Driver.Lunch")\n-- [data]\nfunction Mod.Data() return LunchMod.Data() end\n-- [end]\n')
+	is("only named in a comment or a text", "", LUNCH, nil, TODAY .. HALF .. 'local s = "Mod.Data()" -- Mod.Data(arg), words()\n')
+	-- the release
+	is("version 3.0.0", "", LUNCH, "version 3.0.0", TODAY .. HALF, nil, "3.0.0")
+	is("version 3.0.0, no data half", "", "", nil, TODAY, nil, "3.0.0")
+	is("version 10.1", "", LUNCH, "version 10.1", TODAY .. HALF, nil, "10.1")
+	is("a version that cannot be read", "", LUNCH, "version ", TODAY .. HALF, nil, "?")
+end)
+
+test("text fit coverage: in the addon itself, a file with a data half still counts today's drawing", function()
+	local keys, cov, inSlot = allKeys(), readCoverage(), {}
+	for _, s in ipairs(slotsOnce().slots) do inSlot[s.key] = true end
+	local files, version = sources()
+	local function count(change)
+		local list, hit = {}, nil
+		for i, f in ipairs(files) do
+			list[i] = f
+			if not hit and f.src:find("\n-- [data]", 1, true) and not f.src:find("\n-- [draw]", 1, true) then
+				hit = f.rel
+				if change then list[i] = { rel = f.rel, src = change(f.src) } end
+			end
+		end
+		local kept, _, faults = skipDataHalves(list, version)
+		return #uncoveredOf(keys, cov.drawn, inSlot, selfSizing(kept)), hit, #faults
+	end
+	local n, rel, bad = count()
+	if not rel then return end -- (every page is drawn from its data half: nothing is left out any more)
+	-- a word that only counts as covered because it is a tooltip everywhere
+	local kept = skipDataHalves(files, version)
+	local selfK, word = selfSizing(kept), nil
+	for k in pairs(selfK) do
+		if keys[k] and not cov.drawn[k] and not inSlot[k] and not k:find('["\\\n%%]') and (not word or k < word) then word = k end
+	end
+	ok(word, "a word covered as a tooltip alone")
+	eq(bad, 0, rel .. " as it is: no fault")
+	eq((count(function(src) return src .. '\nlocal function title(f) f:SetText(W.L["' .. word .. '"]) end\n' end)), n + 1, rel .. ": drawn elsewhere too, the word is not covered")
+	local _, _, used = count(function(src) return src .. "\nlocal d = Mod.Data()\n" end)
+	eq(used, 1, rel .. ": its Data called without the mark is one fault")
 end)
 
 for _, cl in pairs(clients) do if T.clean then pcall(T.clean, cl.w) end end
