@@ -249,6 +249,16 @@ test("TOC order: SPEC3's list (Core ... Map, Drive_*, Driver, UI_Drive, Nameplat
 		if line ~= "" and not line:match("^#") then want[#want + 1] = (line:gsub("\\", "/")) end
 	end
 	ok(#want > 20, "tests/fixtures/toc-order.txt")
+	-- (the features load after everything else; which and in what order is tools/features.lua's, held by tools/check.lua)
+	local features = false
+	for i = #files, 1, -1 do
+		if files[i]:find("^Features/") then
+			ok(i == #files, files[i] .. ": the features load last")
+			table.remove(files, i)
+			features = true
+		end
+	end
+	ok(features, "the TOC lists the features")
 	eq(table.concat(files, ","), table.concat(want, ","), "TOC order")
 	local toc = readFile(WDIR .. "/Wuber.toc")
 	-- (the test's name keeps "2.2.1": the behaviour transcript keys on test names)

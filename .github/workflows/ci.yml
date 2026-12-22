@@ -158,6 +158,9 @@ jobs:
           python3 tools/pr-gate-check.py --base "origin/${{ github.base_ref }}"
       - name: Install Lua 5.1
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
+      - name: The /reload proof is whole (its packs are what the tags hold, no test of it is gone)
+        if: startsWith(matrix.part, '1/') # once a run; the tests themselves run in the suite's shards (docs/RELOAD-PROOF.md)
+        run: python3 tools/reload-proof.py --hosted ${{ startsWith(github.head_ref, 'release/') && '--release' || '' }}
       - name: Quick check of the changed files
         env:
           WUBER_QUICK_PART: ${{ matrix.part }} # this runner's share of the selected tests (tools/quick-plan.lua)

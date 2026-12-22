@@ -69,8 +69,8 @@ test("eats switch: the TOC lists every Eats file after every other Wuber file", 
 	ok(files, "Wuber.toc reads")
 	local firstEats, lastOther
 	for i, f in ipairs(files or {}) do
-		-- (2.7.0) the Stowaways block is a feature of its own and loads after Eats
-		if E.isEats(f) then firstEats = firstEats or i elseif not f:find("Stow[/\\]") then lastOther = i end
+		-- (2.7.0) the Stowaways block is a feature of its own and loads after Eats, and so do the feature folders (docs/FEATURES.md)
+		if E.isEats(f) then firstEats = firstEats or i elseif not f:find("Stow[/\\]") and not f:find("^Features/") then lastOther = i end
 	end
 	ok(firstEats, "the TOC lists the Eats files")
 	ok(firstEats and lastOther and firstEats > lastOther, "Eats loads last (first Eats file " .. tostring(firstEats) .. ", last other file " .. tostring(lastOther) .. ")")
