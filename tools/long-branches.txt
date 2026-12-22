@@ -1,0 +1,5 @@
+# Long branches: a branch that collects many pull requests before it goes into main. One name a line.
+# A pull request into one of these gets the split over both runner pools (tools/ci-overflow/route.py), only the tests its change
+# can touch (tools/affected/README.md), and the local tools compare with it (tools/branch-base.sh). Every night the whole suite
+# runs on it (.github/workflows/nightly-long-branch.yml). main and release/... can not be named here: those lines are ignored.
+claude/300-base

@@ -174,7 +174,7 @@ end
 local function placeRow(parent, w)
 	local r = CreateFrame("Frame", nil, parent)
 	r:SetSize(w, 56) -- (design 3) the line under the place is the row's full width, below the button
-	r.bg = T.Rounded(r, "card", 12, "BACKGROUND", 0)
+	r.bg = T.Rounded(r, "card", 12, "BACKGROUND", 0, nil, "whole")
 	r.coin = T.Icon(r, "coin", 16, "muted", "ARTWORK")
 	r.coin:SetPoint("LEFT", r, "LEFT", 12, 0)
 	r.place = T.Text(r, "body", "white", "LEFT", "bold")

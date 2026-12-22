@@ -167,11 +167,11 @@ test("phone: the status bar follows the game clock and the network (signal bars)
 	local t0 = ph.clock:GetText()
 	w:advance(61)
 	ok(ph.clock:GetText() ~= t0, "the clock ticks: " .. t0 .. " -> " .. ph.clock:GetText())
-	-- the island's live light shows while a ride is under way
-	ok(not H.visible(ph.island.live), "no live light without a ride")
+	-- the island speaks while a ride is under way (3.0.0: its little portal is always there)
+	ok(not H.visible(ph.island.words), "no words without a ride")
 	r.W.RequestRide("anita lift")
 	w:advance(1.5)
-	ok(H.visible(ph.island.live), "live light during the ride")
+	ok(H.visible(ph.island.live) and H.visible(ph.island.words), "live light and words during the ride")
 	-- the signal tooltip says what the bars mean
 	local gt = r.env.GameTooltip
 	S[gt].tipLines = {}

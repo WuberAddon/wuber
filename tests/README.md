@@ -151,6 +151,9 @@ a throttled addon message, a missing media file or an addon message over 255 byt
   where its own drawn button is not what the player sees, and the big button wherever it lies over the window but not on its slot;
   `O.reach(client, pill, button)` counts the points of a drawn button that reach it. `tests/lib/click_scenes.lua` has a scene for each of them and the
   list of sheets: a new secure button or a new `T.Sheet` turns `tests/clicks/sheets_every_button_test.lua` red until it has a scene or a place there.
+- **Safety tests** (`tests/safety-tests.txt`: summons, payments, messages between players). A listed test fails when it is `pending`, prints a
+  line that begins with SKIP, or passes without one `ok`, `eq` or `checked()` (`tests/lib/safety.lua`). Checks made with another helper are told
+  with `T.checked()`. A test that plays an old release fetches it when it is not there (`tests/lib/oldcommit.lua`) and fails when it can not.
 - **Known reds** (`tests/lib/known_red.lua`). A safety test the addon fails today says what should happen and is marked with the start of the message
   of the check that fails. It counts as passed only while exactly that check fails; when the check passes it fails until somebody has looked why
   and taken the mark off. None may be left in a finished version 3. The runner's last line counts them; `WUBER_KNOWN_RED=1` shows each as the

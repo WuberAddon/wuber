@@ -196,7 +196,7 @@ return {
 
 	-- Earnings screens (earnings, earnings_heatmap, earnings_tips, earnings_empty)
 	{
-		id = "[circle] <Button> @Screens.lua",
+		id = "[back] <Button> @Window.lua",
 		on = "earnings",
 		does = "Back button leaves Earnings and returns to the driver console.",
 		before = function(ctx)

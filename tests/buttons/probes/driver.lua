@@ -252,7 +252,7 @@ return {
 		end },
 
 	-- Customers screen (probed on customers)
-	{ id = "[circle] <Button> @Screens.lua", on = "customers",
+	{ id = "[back] <Button> @Window.lua", on = "customers",
 		does = "Returns from Customers to the driver console.",
 		check = function(ctx)
 			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.customers

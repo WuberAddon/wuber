@@ -211,9 +211,10 @@ test("ui.driver.screens: Pool makes each row once, keeps their order and hides t
 	T.clean(w)
 end)
 
-local function open()
+local function open(old)
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	if old then a.W.Theme.PICTURES = nil end -- (the window of 2.9.0, as a reload straight after the update shows it)
 	w:advance(15)
 	T.openDrive(a)
 	w:advance(1)
@@ -245,7 +246,7 @@ end)
 
 -- guard: coverage, fable-2411 draft adopted in r52
 test("ui.driver.screens: a page's title lifts for the small words under it, a big title does not, the bar has the height asked, Wide shows the stretched middle", function()
-	local w, a, W, D, Mod = open()
+	local w, a, W, D, Mod = open(true) -- (on the glass a page has no background of its own)
 	local s = Mod.Screen(D.ui.root, "Test page", 64)
 	eq(s.title:GetText(), "Test page", "the title") -- Screens.lua Screen
 	eq(s.scrollY, 50, "the scroll starts under the header") -- Screens.lua:s.scrollY = 50

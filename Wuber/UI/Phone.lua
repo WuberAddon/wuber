@@ -36,7 +36,6 @@ local setShown = KitMod.setShown
 local threeSlice = KitMod.threeSlice
 local ui = KitMod.ui
 local hideOverlays = SecureMod.hideOverlays
-local savePosition = WindowMod.savePosition
 local hold, letGo = WindowMod.hold, WindowMod.letGo
 local screens = WindowMod.screens
 local T = W.Theme
@@ -300,13 +299,7 @@ local function dragFrom(f)
 		hideOverlays()
 		ui.win:StartMoving() W.Fire("WINDOW_DRAG", true)
 	end)
-	safeScript(f, "OnDragStop", function()
-		ui.win:StopMovingOrSizing()
-		ui.moving = false W.Fire("WINDOW_DRAG", false)
-		savePosition()
-		if UI.Fold then W.Safe("fold", UI.Fold.Apply) end
-		UI.SyncSecure()
-	end)
+	safeScript(f, "OnDragStop", WindowMod.endDrag)
 end
 
 local function sideKey(ph, side, y, len)
