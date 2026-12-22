@@ -296,8 +296,11 @@ local function setChip(c, label, on, pad)
 		tag:SetTag(label, on and "accent" or "card", on and "ink" or "muted")
 		c.widths[pad] = N(tag:GetWidth()) or 60
 	end
-	c:SetWidth(c.widths[pad])
-	return c.widths[pad]
+	if c.wide ~= c.widths[pad] then
+		c.wide = c.widths[pad]
+		c:SetWidth(c.wide)
+	end
+	return c.wide
 end
 
 -- The place chips, on one line. When they don't all fit they stand closer; when they still don't, the last one says how many more there
@@ -414,16 +417,16 @@ local function buildSort(parent)
 	bar.sort = chip(bar, CHIP.row, function() UI.Act(Mod, "order") end, WORDS.sortTipTitle, WORDS.sortTipBody)
 	bar.free = chip(bar, CHIP.row, function(self) UI.Act(Mod, "free", not self.on) end, WORDS.freeTipTitle, WORDS.freeTipBody)
 	function bar.Fit(self, wide)
-		local first = N(self.sort:GetWidth()) or 60
-		local under = first + CHIP.gap + (N(self.free:GetWidth()) or 60) > wide
-		T.PlaceOnce(self.sort, "TOPLEFT", self, "TOPLEFT", 0, 0)
-		T.PlaceOnce(self.free, "TOPLEFT", self, "TOPLEFT", under and 0 or first + CHIP.gap, under and -CHIP.row or 0)
-		local high = under and 2 * CHIP.row or CHIP.row
-		if self.laidWide ~= wide or self.laidHigh ~= high then
-			self.laidWide, self.laidHigh = wide, high
-			self:SetSize(wide, high)
+		local first, second = self.sort.wide or 60, self.free.wide or 60
+		if self.laidWide ~= wide or self.laidFirst ~= first or self.laidSecond ~= second then
+			self.laidWide, self.laidFirst, self.laidSecond = wide, first, second
+			local under = first + CHIP.gap + second > wide
+			self.laidHigh = under and 2 * CHIP.row or CHIP.row
+			T.PlaceOnce(self.sort, "TOPLEFT", self, "TOPLEFT", 0, 0)
+			T.PlaceOnce(self.free, "TOPLEFT", self, "TOPLEFT", under and 0 or first + CHIP.gap, under and -CHIP.row or 0)
+			self:SetSize(wide, self.laidHigh)
 		end
-		return high
+		return self.laidHigh
 	end
 	return bar
 end
@@ -561,11 +564,17 @@ end
 function Mod.LayoutBar(s, on, y)
 	local bar = s.listBar
 	if not bar then return 0 end
-	on = on and Mod.BarOn()
-	setShown(bar, on)
+	on = on and Mod.BarOn() or false
+	if bar.up ~= on then
+		bar.up = on
+		setShown(bar, on)
+	end
 	if not on then return 0 end
 	paintSort(bar, sortData(bar.data or {}))
-	T.PlaceOnce(bar, "TOPLEFT", s.content, "TOPLEFT", PAD, -y)
+	if bar.top ~= y then
+		bar.top = y
+		T.PlaceOnce(bar, "TOPLEFT", s.content, "TOPLEFT", PAD, -y)
+	end
 	return bar:Fit(INNER) + 6
 end
 -- The same for the foot. hidden: how many drivers Open now left out; shown: rows on the list.

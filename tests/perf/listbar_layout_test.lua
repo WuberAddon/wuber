@@ -12,6 +12,7 @@ local function setup()
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	w:advance(15)
 	Daylight.attach(T.H, w, r, { unitFrames = true, flightTimer = false })
+	r.W.db.listButtons = true -- (else there is no bar)
 	return w, r, r.W.Mod("UI.Rider.ListBar")
 end
 
