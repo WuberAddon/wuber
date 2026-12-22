@@ -10,7 +10,8 @@
 --   the driver's own echo on the driver's faction channel within 10 min AND (another Wuber heard on that channel within 5 min OR a rider
 --   asked within 15 min). WuberNet's echoes and voices never count, the driver's own echo alone never counts; unsure is "check".
 --   Net.Channels, Net.ChannelSlots and Net.Base are only read (type-checked, under pcall).
--- API: D.ReachState, D.ReachFacts, D.DrawReach, D.ReachSheetUp, D.ReachReset, D.ReachTicking, D.screens.reach
+-- API: D.ReachState, D.ReachFacts, D.DrawReach, D.ReachSheetUp, D.ReachReset, D.ReachTicking, D.screens.reach,
+--   Mod.Data (views "row" "mark" "sheet"), Mod.FIELDS, Mod.Acts
 -- Internals: decide (the pure rule), readFacts, span, ensureRow/paintRow, ensureMark/paintMark, makeSheet/paintSheet, the 5 s ticker
 -- Uses: UI.Driver.State, UI.Driver.Draw
 -- Later: UI.Driver.Console (D.ShowSheet, D.SheetOpen, D.Refresh, D.WrapLines), UI.Driver.Screens (D.screens, UI.drive),
@@ -514,9 +515,8 @@ end
 
 local lastSig = nil
 local function reachSig()
-	local r = dr("Reach")
-	if type(r) ~= "table" then return nil end
-	return tostring(r.level or "") .. ":" .. tostring(r.key or "") .. ":" .. tostring(r.line or "")
+	local r = D.Role() == "driver" and D.ReachState(now()) or nil
+	return r and table.concat({ r.level, r.key, r.line, r.todo or "", r.more }, ":") or nil
 end
 
 local function startTicker()
@@ -705,3 +705,74 @@ makeSheet = function(parent)
 	s.enter = function() paintSheet(s) end
 	return s
 end
+
+---------------------------------------------------------------------------
+-- Version 3: the same as plain data and named actions. One Data, picked by arg.view (nil: nothing to say, as while closed, in a
+-- raid and in a helper's window):
+--   "row"    the row under the big button; nil too while riders are on the page
+--   "mark"   the mark in the "YOU ARE OPEN" header; only while riders are on the page
+--   "sheet"  the check sheet: the same line, the six checks (rows) and what to fix first (fix, and then: next)
+-- level is "ok" "check" "warn" or "bad", key the rule that decided; icon (a glyph) or sign ("!") and tone follow the level.
+---------------------------------------------------------------------------
+
+-- [data]
+Mod.FIELDS = { "level", "key", "title", "sub", "icon", "sign", "tone", "more", "tipTitle", "tip" }
+local LEVEL_ICON, LEVEL_SIGN = { ok = "check", check = "arc" }, { warn = "!", bad = "!" }
+local LEVEL_TONE = { ok = "good", check = "quiet", warn = "vig", bad = "warn" }
+
+local function checksInto(out, s)
+	local rows = out.rows or {}
+	out.rows = rows
+	for i, r in ipairs(s.rows) do
+		local it = rows[i] or {}
+		rows[i] = it
+		it.id, it.title, it.value, it.level, it.icon, it.sign, it.tone = r.key, r.label, r.value, r.level,
+			LEVEL_ICON[r.level], LEVEL_SIGN[r.level], LEVEL_TONE[r.level]
+	end
+	for i = #rows, #s.rows + 1, -1 do rows[i] = nil end
+	local wrong = (s.level == "bad" or s.level == "warn") and s.todo and s.todo ~= ""
+	out.fixTitle, out.fix = wrong and W.L["Fix first"] or nil, wrong and s.todo or nil
+	out.next = wrong and s.then_ and s.then_ ~= "" and W.Lf("Then: %s", s.then_) or nil
+	local again, close = out.again or {}, out.close or {}
+	out.again, out.close = again, close
+	again.label, again.act = W.L["Check again"], "again"
+	close.label, close.act = W.L["Close"], "close"
+end
+
+function Mod.Data(arg, out)
+	arg, out = arg or {}, out or {}
+	local view = arg.view or "row"
+	if view ~= "row" and view ~= "mark" and view ~= "sheet" then error("UI.Driver.Reach: no view " .. tostring(view)) end
+	if view ~= "sheet" and (view == "mark") ~= StateMod.RidersHere() then return nil end
+	local s = D.Role() == "driver" and D.ReachState(now()) or nil
+	if not s then return nil end
+	out.id, out.level, out.key, out.title = "reach", s.level, s.key, s.line
+	out.sub = s.todo ~= "" and s.todo or nil
+	out.icon, out.sign, out.tone = LEVEL_ICON[s.level], LEVEL_SIGN[s.level], LEVEL_TONE[s.level]
+	out.more = s.more > 0 and W.Lf("%d more", s.more) or nil
+	if view == "mark" then
+		out.tipTitle, out.tip = s.line, out.sub
+	else
+		local headTip, proofTip = W.L["Can riders see you?"], W.L["Wuber only says yes when it has heard proof."]
+		out.tipTitle, out.tip = headTip, proofTip
+	end
+	if view == "sheet" then checksInto(out, s) end
+	return out
+end
+
+-- [acts]
+Mod.Acts = {
+	open = function() return D.ShowSheet("reach") end,
+	-- only a redraw: nothing is sent and nothing is joined
+	again = function()
+		D.RefreshNow()
+		return true
+	end,
+	close = function()
+		local s = W.UI and W.UI.drive and W.UI.drive.screens.reach
+		if not (s and s.frame) then return false, "closed" end
+		s.frame:Close()
+		return true
+	end,
+}
+-- [end]
