@@ -366,15 +366,17 @@ end
 
 -- What riders want, per place, most wanted first: { { place, riders, low, high, newest }, ... }
 -- low..high: the median pledge to the highest (pledges over 3 x the median left out), copper;
--- newest: seconds since the latest.
+-- newest: seconds since the latest. A read: what ran out is left out here and dropped by the clock below, which says so
+-- (BOUNTY "demand").
 function Bounty.Demand()
-	pruneDemand()
 	local out, t = {}, now()
 	for place, list in pairs(W.bounties) do
 		local vals, newest = {}, nil
 		for _, e in pairs(list) do
-			vals[#vals + 1] = e.copper
-			if not newest or e.at > newest then newest = e.at end
+			if type(e) == "table" and (e.untilAt or 0) > t then
+				vals[#vals + 1] = e.copper
+				if not newest or e.at > newest then newest = e.at end
+			end
 		end
 		if #vals > 0 then
 			table.sort(vals)
