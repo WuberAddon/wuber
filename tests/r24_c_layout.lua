@@ -16,6 +16,24 @@ test("layout bird: FILE_SCREENS maps UI/Bird to the bird shot", function()
 	ok(read(root .. "/tests/layout/run.lua"):find("openTaxiMap", 1, true), "the sweep opens the fake flight map")
 end)
 
+-- (3.0) today's bounty and "Where to?" are drawn by Confirm.lua, Finding your driver by Ride.lua and its level chip by Booking.lua
+test("layout rows: a change to a rider's page takes the pictures of what that file draws", function()
+	local rows = assert(loadstring("return " .. read(root .. "/tools/layout-check.lua"):match("local FILE_SCREENS = (%b{})")))()
+	local function takes(file, shot)
+		for _, row in ipairs(rows) do
+			if file:find(row[1], 1, true) == 1 then
+				for _, id in ipairs(row[2]) do if shot:sub(1, #id) == id then return true end end
+				return false
+			end
+		end
+		return true -- (a file without a row takes every picture)
+	end
+	for _, x in ipairs({ { "Confirm", "confirm" }, { "Confirm", "home_bounty" }, { "Confirm", "where_to_three" }, { "Ride", "finding_grouped" },
+		{ "Ride", "portal" }, { "Booking", "finding_booking" }, { "ListBar", "home_usual" } }) do
+		ok(takes("UI/Rider/" .. x[1] .. ".lua", x[2]), x[1] .. ".lua draws a part of " .. x[2])
+	end
+end)
+
 test("layout bird: the 9-size sweep takes the bird card (and a text half over a pill is a kind)", function()
 	local cmd = ('"%s" tools/layout-check.lua --files Wuber/UI/Bird.lua 2>&1'):format(lua():gsub("\\", "/"))
 	local p = io.popen("cd " .. root .. " && " .. cmd)
