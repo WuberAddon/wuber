@@ -1,5 +1,5 @@
--- Tests of the Settings split (issue 8): UI.Settings.Panel stays under check.lua's 1,500-line warning, and the
--- parts moved to UI.Settings.Pages are reached the same way as before. Loaded by tests/run.lua with its helper table T.
+-- Tests of the Settings split (issue 8, and the cut for 3.0): UI.Settings.Panel keeps a size limit, and what moved
+-- between UI.Settings.Pages and UI.Settings.Panel is reached by its old name too. Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
@@ -12,13 +12,15 @@ local function lineCount(path)
 	return n
 end
 
-test("settings panel: Panel.lua is under the 1,500-line warning", function()
+-- (the cut for 3.0: the pages frame, its moves, the Options page and the credits came here from Pages.lua; the rows go
+-- to the files of their sections)
+test("settings panel: Panel.lua keeps to its size limit", function()
 	local n = lineCount("Wuber/UI/Settings/Panel.lua")
 	ok(n ~= nil, "Panel.lua is found from the repository root")
-	ok(n and n < 1500, "Panel.lua has " .. tostring(n) .. " lines, the warning is at 1,500")
+	ok(n and n < 2050, "Panel.lua has " .. tostring(n) .. " lines, its limit is 2,050")
 end)
 
-test("settings panel: the pages frame and the section moves are on UI.Settings.Pages, Panel keeps its names", function()
+test("settings panel: the pages frame and the section moves are on UI.Settings.Panel, UI.Settings.Pages keeps their names", function()
 	local W, w = T.contract("UI.Settings.Pages", "tests/ui/settings/pages_test.lua", {
 		["UI.HELP_TITLE"] = "string", ["UI.HELP"] = "table", ["UI.HELP_FOOTER"] = "string",
 		["Mod.pagesOf"] = "function", ["Mod.mayTravel"] = "function", ["Mod.coverTab"] = "function",

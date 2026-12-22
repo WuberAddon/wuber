@@ -11,7 +11,7 @@ local function read(rel)
 end
 
 local FIX = {
-	{ "Wuber/UI/Settings/Pages.lua",
+	{ "Wuber/UI/Settings/Panel.lua",
 		{ [[every Wuber nearby hears them]], [[It reaches every layer and every copy of the world.]], [[Nobody can fake a driver or a price.]] },
 		{ [[every Wuber on your realm hears them]], [[It reaches every Wuber on your realm.]], [[A driver's price comes only from that driver's own character.]] } },
 	{ "Wuber/UI/Coach.lua",

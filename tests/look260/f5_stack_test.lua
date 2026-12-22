@@ -104,7 +104,7 @@ end)
 
 test("f5 stack 4: the six sites lay their titles out by real heights, no typed one-line numbers", function()
 	local done, confirm, home = src("UI/Rider/Done.lua"), src("UI/Rider/Confirm.lua"), src("UI/Rider/Home.lua")
-	local wrapped, trips, pages, msgs = src("UI/Rider/Wrapped.lua"), src("UI/Rider/Trips.lua"), src("UI/Settings/Pages.lua"), src("UI/Driver/Messages.lua")
+	local wrapped, trips, pages, msgs = src("UI/Rider/Wrapped.lua"), src("UI/Rider/Trips.lua"), src("UI/Settings/Panel.lua"), src("UI/Driver/Messages.lua")
 	ok(not done:find('rate.q:SetPoint("TOP", rate, "TOP", 0, -42)', 1, true), "Done: rate.q no longer at a typed -42 under the crest")
 	ok(done:find('T.Stack(av, { edge = "BOTTOM"', 1, true) ~= nil, "Done: rate.q hangs from the crest's bottom edge")
 	ok(not confirm:find("math.max(14, T.DrawnSize(px)", 1, true), "Confirm: the headline's typed floor of 14 is gone")

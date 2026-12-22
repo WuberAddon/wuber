@@ -11,7 +11,7 @@
 --   (quick wins) NOTES (the two lines' words), noteUnder (a quiet line of what Wuber won't do under
 --   a switch, inside the switch's own row; st.notes.autoInvite / st.notes.autoReply)
 -- Uses: UI.Kit
--- Later: UI.Tips (IsOn, SetOn: the Tips switch)
+-- Later: UI.Tips (IsOn, SetOn: the Tips switch), UI.Settings.Panel (linesFor)
 -- Events: listens Listen NEWER_VERSION, On PLAYER_REGEN_DISABLED; fires SETTINGS
 -- Standalone: no
 -- Test: tests/ui/settings/rows_test.lua
@@ -282,10 +282,10 @@ local function segHeight(seg) return N(seg:GetHeight()) or 30 end
 -- Returns the new y and the text. The row's label, sub line and tooltip are not touched.
 local function fitNoteUnderPara(f, text)
 	local ph = f.text:SetPara(text)
-	local Pages = W.Mod("UI.Settings.Pages")
+	local Panel = W.Mod("UI.Settings.Panel")
 	for word in tostring(text):gmatch("%S+") do
 		if (N(T.MeasureText(word, "caption", "regular")) or 0) * 1.07 > INNER - 28 then
-			local lines = Pages and Pages.linesFor and Pages.linesFor(f.text, text, "caption", INNER - 28) or 1
+			local lines = Panel and Panel.linesFor and Panel.linesFor(f.text, text, "caption", INNER - 28) or 1
 			local had = f.text.paraLines or 1
 			if lines > had then
 				ph = ph + (lines - had) * (T.DrawnSize("caption") + T.Spacing("caption"))
