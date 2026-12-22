@@ -276,7 +276,9 @@ do
 				cleanup()
 				return { result("next stop pop-up", "look", "WuberNextStopCard did not show for faked far step") }
 			end
-			local txt = (c.text and c.text.wuberText) or (c.text and c.text.GetText and c.text:GetText()) or ""
+			-- (version 3: the title, the line under it and the fare are three texts; the older card has them all in one)
+			local function said(f) return f and (f.wuberText or f.GetText and f:GetText()) or "" end
+			local txt = said(c.text) .. " " .. said(c.sub) .. " " .. said(c.fare)
 			local hasPlace = txt:find("Gadgetzan", 1, true) ~= nil
 			local hasPrice = txt:find("50", 1, true) ~= nil
 			local hasWait = txt:find("45", 1, true) ~= nil
