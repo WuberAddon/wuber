@@ -55,8 +55,8 @@ test("quick words 3 (C8): first-ride Pay when you land tip says driver opens tra
 	w:advance(0.5)
 	local b = UI.state.coach
 	ok(b and b:IsShown(), "coach step 3 is shown")
-	eq(b.title:GetText(), "Pay when you land", "step 3 title")
-	eq(b.text:GetText(), "Nothing up front. After the summon your driver opens a trade. Type the fare in the gold box and click Trade.", "step 3 body")
+	eq(b.text:GetText(), "Pay when you land", "step 3 title")
+	eq(b.line:GetText(), "Nothing up front. After the summon your driver opens a trade. Type the fare in the gold box and click Trade.", "step 3 body")
 	T.clean(w)
 end)
 

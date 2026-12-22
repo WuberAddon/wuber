@@ -18,7 +18,7 @@ test("run1 b: the tip card is in the window's strata and Settings hides it at on
 	ok(Mod.ShowNow(), "a tip shows")
 	w:advance(2)
 	local card = Mod.Card()
-	ok(H.visible(card), "card up: shown=" .. tostring(card:IsShown()) .. " open=" .. tostring(card.sheet.open) .. " win=" .. tostring(ui.win:IsShown()) .. " why=" .. tostring(Mod.Why and Mod.Why()))
+	ok(H.visible(card), "card up: shown=" .. tostring(card:IsShown()) .. " open=" .. tostring(card.open) .. " win=" .. tostring(ui.win:IsShown()) .. " why=" .. tostring(Mod.Why and Mod.Why()))
 	ok(card:GetFrameStrata() ~= "FULLSCREEN_DIALOG", "not FULLSCREEN_DIALOG: " .. card:GetFrameStrata())
 	eq(card:GetFrameStrata(), ui.win:GetFrameStrata(), "the window's strata")
 	W.UI.OpenSettings()

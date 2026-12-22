@@ -93,7 +93,7 @@ test("size 2.9.0: the size card shows once beside the window; a size applies at 
 	local c = open(w, r)
 	ok(c and c:IsShown(), "the card shows on the first open")
 	ok(not overlap(c, r.env.WuberFrame), "it stands beside the window, not over it")
-	ok(not c.driveSeg:IsShown(), "a rider is not asked about the driving window")
+	ok(not (c.driveSeg and c.driveSeg:IsShown()), "a rider is not asked about the driving window")
 	for _, b in ipairs(c.seg.buttons) do
 		if b.value == "large" then r:clickOn(b) end
 	end
@@ -121,29 +121,33 @@ test("size 2.9.0: the card and the first-open guide never show together; closing
 		local coach = UI.state.coach
 		return c and c:IsShown() and coach and coach:IsShown()
 	end
+	-- (3.0.0) the guide goes first; the size card no longer flashes up for a second before it
 	UI.Toggle(true)
-	local seen = false
+	local guided = false
 	for _ = 1, 120 do
 		w:advance(0.25)
-		ok(not both(), "never both at once")
 		local c = UI.SizeCard()
-		if c and c:IsShown() then seen = true break end
+		ok(not (c and c:IsShown()), "no size card before the guide is done")
+		local coach = UI.state.coach
+		if coach and coach:IsShown() then guided = true break end
 	end
-	ok(seen, "the size card comes on the first open")
+	ok(guided, "the guide comes on the first open")
+	w:advance(1)
+	r:clickOn(UI.state.coach.skip)
+	local c = open(w, r)
+	ok(c and c:IsShown(), "the size card comes after it")
+	ok(not both(), "never both at once")
 	UI.Toggle(false)
 	w:advance(2)
 	ok(not UI.SizeCard():IsShown(), "the window closed: away for now")
 	ok(r.W.db.sizeAsked ~= true, "not asked yet")
-	local c = open(w, r)
+	c = open(w, r)
 	ok(c and c:IsShown(), "back on the next open")
 	r:clickOn(c.done)
-	local coached = false
-	for _ = 1, 120 do
+	for _ = 1, 40 do
 		w:advance(0.25)
-		ok(not both(), "never both at once")
-		if UI.state.coaching then coached = true break end
+		ok(not both() and not c:IsShown(), "and done with")
 	end
-	ok(coached, "the first-open guide runs after it")
 	T.clean(w)
 end)
 

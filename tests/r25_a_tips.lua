@@ -62,6 +62,20 @@ local function relog(w, c)
 	return saved
 end
 
+-- (3.0.0) the words on the card: a tip's first sentence stands large, without its full stop, and the rest under it
+local function said(card)
+	local one, two = card.text:GetText() or "", card.line:GetText() or ""
+	if two == "" then return one end
+	return one .. (one:find("[%?!]$") and " " or ". ") .. two
+end
+
+-- (3.0.0) the card stands beside the window: whole on the screen, over no part of the window
+local function beside(c, card, what)
+	local a, b, s = H.rect(card), H.rect(c.env.WuberFrame), H.rect(c.env.UIParent)
+	ok(a.l + a.w <= b.l + 0.5 or b.l + b.w <= a.l + 0.5 or a.b + a.h <= b.b + 0.5 or b.b + b.h <= a.b + 0.5, what .. ": not over the window")
+	ok(a.l >= s.l - 0.5 and a.b >= s.b - 0.5 and a.l + a.w <= s.l + s.w + 0.5 and a.b + a.h <= s.b + s.h + 0.5, what .. ": whole on the screen")
+end
+
 test("r25 T1: first open after a login shows the first tip, once per login", function()
 	local w = T.newWorld()
 	local c, W, Mod = login(w)
@@ -70,9 +84,10 @@ test("r25 T1: first open after a login shows the first tip, once per login", fun
 	open(w, W)
 	local card = cardUp(Mod)
 	ok(card, "the card shows on the first open")
-	eq(card.text:GetText(), FAKE[1].text, "the first tip")
+	eq(said(card), FAKE[1].text, "the first tip")
 	eq(W.db.tipsSeen.fly_or_summon, true, "marked seen when shown")
-	eq(card:GetParent(), c.env.WuberFrame, "inside the phone")
+	eq(card:GetParent(), c.env.UIParent, "(3.0.0) a card of its own")
+	beside(c, card, "the tip")
 	shut(w, W)
 	ok(not H.visible(card), "hidden with the window")
 	open(w, W)
@@ -87,7 +102,7 @@ test("r25 T1: the next login shows the next unseen tip; driver tips only for dri
 	for _ = 1, 4 do
 		open(w, W)
 		local card = cardUp(Mod)
-		got[#got + 1] = card and card.text:GetText() or "-"
+		got[#got + 1] = card and said(card) or "-"
 		local saved = relog(w, c)
 		c, W, Mod = login(w, saved)
 	end
@@ -103,7 +118,7 @@ test("r25 T1: Warlocks and players who used Drive get the driver tips", function
 	local _, W, Mod = login(w, { Wuber = { coach = true, tipsSeen = { fly_or_summon = true, world_view = true } } }, { class = "WARLOCK" })
 	open(w, W)
 	local card = cardUp(Mod)
-	ok(card and card.text:GetText() == FAKE[3].text, "a Warlock gets the driver tip")
+	ok(card and said(card) == FAKE[3].text, "a Warlock gets the driver tip")
 	T.clean(w)
 	w = T.newWorld()
 	local _, W2, Mod2 = login(w, { Wuber = { coach = true, tipsSeen = { fly_or_summon = true, world_view = true },
@@ -111,7 +126,7 @@ test("r25 T1: Warlocks and players who used Drive get the driver tips", function
 	eq(Mod2.UsedDrive(), true, "the Drive setup was finished on this account")
 	open(w, W2)
 	card = cardUp(Mod2)
-	ok(card and card.text:GetText() == FAKE[3].text, "a player who used Drive gets the driver tip")
+	ok(card and said(card) == FAKE[3].text, "a player who used Drive gets the driver tip")
 	T.clean(w)
 end)
 
@@ -165,7 +180,7 @@ test("r25 T1: Show me, Next tip and Don't show again", function()
 	local card = cardUp(Mod)
 	ok(card, "card")
 	card.next:Click()
-	eq(card.text:GetText(), FAKE[2].text, "Next tip shows the next one now")
+	eq(said(card), FAKE[2].text, "Next tip shows the next one now")
 	eq(W.db.tipsSeen.world_view, true, "and marks it seen")
 	card.show:Click()
 	eq(shown[1], "world_view", "Show me opens that tip's screen (UI.TipTexts.Show)")
@@ -173,11 +188,11 @@ test("r25 T1: Show me, Next tip and Don't show again", function()
 	Mod.ShowNow()
 	card = cardUp(Mod)
 	ok(card, "ShowNow")
-	eq(card.text:GetText(), FAKE[4].text, "the next unseen")
+	eq(said(card), FAKE[4].text, "the next unseen")
 	card.never:Click()
 	eq(W.db.tipsOn, false, "Don't show again turns tips off")
-	eq(card.text:GetText(), Mod.OFF_LINE, "and says where to turn them back on")
-	ok(card.text:GetText():find("Turn Login tips back on in Settings > Riding", 1, true) and card.text:GetText():find("/wuber tips", 1, true), "the line names both ways")
+	eq(said(card), Mod.OFF_LINE, "and says where to turn them back on")
+	ok(said(card):find("Turn Login tips back on in Settings > Riding", 1, true) and said(card):find("/wuber tips", 1, true), "the line names both ways")
 	ok(not H.visible(card.show) and not H.visible(card.next) and not H.visible(card.never), "no buttons on the off line")
 	w:advance(9)
 	ok(not H.visible(card), "the line closes by itself")
@@ -199,11 +214,11 @@ test("r25 T1: SetOn and ShowNow (the switch and /wuber tips)", function()
 	w:advance(5)
 	local card = cardUp(Mod)
 	ok(W.UI.IsShown() and card, "phone open with the card")
-	eq(card.text:GetText(), FAKE[1].text, "the first unseen")
+	eq(said(card), FAKE[1].text, "the first unseen")
 	Mod.SetOn(false)
 	ok(not H.visible(card), "off hides the card")
 	ok(Mod.ShowNow(Mod.Longest().id), "a given tip (the sweep's longest)")
-	eq(card.text:GetText(), FAKE[4].text, "the longest")
+	eq(said(card), FAKE[4].text, "the longest")
 	T.clean(w)
 end)
 
@@ -211,9 +226,9 @@ local function inside(a, b, what)
 	ok(a.l >= b.l - 0.5 and a.b >= b.b - 0.5 and a.l + a.w <= b.l + b.w + 0.5 and a.b + a.h <= b.b + b.h + 0.5, what)
 end
 
--- (Design 2) the tip is a sheet: the host is the primary pane, the sheet card sits at its foot and the three buttons
--- are stacked (Show me, Next tip, Don't show again); the page behind dims, so nothing needs to be clear of it
-test("r25 T1: the tip sheet sits in the phone's primary pane, folded and unfolded, at every UI scale", function()
+-- (3.0.0) the tip stands beside the window; one that comes by itself waits where a wide window leaves no room, one the player asks for
+-- comes even so. The two buttons stand side by side, the link under them.
+test("r25 T1: the tip stands beside the phone, folded and unfolded, at every UI scale", function()
 	for _, sc in ipairs({ 0.64, 1, 1.4 }) do
 		for _, wide in ipairs({ false, true }) do
 			local w = T.newWorld()
@@ -225,19 +240,20 @@ test("r25 T1: the tip sheet sits in the phone's primary pane, folded and unfolde
 			local tag = " at " .. sc .. (wide and " unfolded" or " folded")
 			eq(W.UI.Fold.IsUnfolded(), wide, "fold state" .. tag)
 			local card = cardUp(Mod)
+			if card then beside(c, card, "the tip" .. tag) else
+				ok(wide, "only a wide window leaves no room" .. tag)
+				eq(next(W.db.tipsSeen), nil, "a tip that had no room is not seen" .. tag)
+				ok(Mod.ShowNow(), "one the player asks for comes" .. tag)
+				w:advance(1)
+				card = cardUp(Mod)
+			end
 			ok(card, "card" .. tag)
-			local wr = H.rect(c.env.WuberFrame)
-			local cr = H.rect(card.sheet.card)
-			inside(cr, wr, "inside the window" .. tag)
-			local s = card:GetEffectiveScale() / c.env.UIParent:GetEffectiveScale()
-			ok(cr.l + cr.w <= wr.l + 360 * s + 0.5, "inside the primary pane" .. tag)
-			-- (design 2) the tabs are a bar at the foot of the phone and stay free while a tip shows: the sheet rests on it
-			local bar = H.rect(W.UI.state.tabbar)
-			ok(math.abs(cr.b - (bar.b + bar.h)) < 0.5, "the sheet rests on the tab bar" .. tag)
-			ok(bar.b + bar.h > wr.b + 40 * s, "and the tab bar is the 56-high strip at the foot of the phone" .. tag)
-			for _, b in ipairs({ card.show, card.next, card.never, card.close }) do inside(H.rect(b), cr, "button inside the card" .. tag) end
+			eq(W.Mod("UI.Coach").StandsOn(card, true), nil, "over no button that asks" .. tag)
+			local cr = H.rect(card)
+			for _, b in ipairs({ card.show, card.next, card.never, card.x }) do inside(H.rect(b), cr, "button inside the card" .. tag) end
 			local a, b2, n = H.rect(card.show), H.rect(card.next), H.rect(card.never)
-			ok(a.b >= b2.b + b2.h - 0.5 and b2.b >= n.b + n.h - 0.5, "buttons stacked, apart: Show me, Next tip, Don't show again" .. tag)
+			ok(a.l + a.w <= b2.l + 0.5 or a.b >= b2.b + b2.h - 0.5, "Show me and Next tip do not touch" .. tag)
+			ok(b2.b >= n.b + n.h - 0.5 and a.b >= n.b + n.h - 0.5, "Don't show again stands under both" .. tag)
 			T.clean(w)
 		end
 	end

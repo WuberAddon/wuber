@@ -131,7 +131,13 @@ test("d2 td: the stranger warning on the pay look ends before the x, with its wo
 	T.clean(w)
 end)
 
-test("d2 td: every coach mark points at a thing that shows, and its bubble is inside the window, off the tab bar and off the header's buttons", function()
+-- (3.0.0) the cards of the first days stand beside the window: over no part of it, whole on the screen
+local function besideWindow(H, r, card)
+	local a, b, s = H.rect(card), H.rect(r.env.WuberFrame), H.rect(r.env.UIParent)
+	return (a.l >= b.l + b.w - 0.5 or a.l + a.w <= b.l + 0.5) and a.l >= s.l - 0.5 and a.l + a.w <= s.l + s.w + 0.5 and a.b >= s.b - 0.5 and a.b + a.h <= s.b + s.h + 0.5
+end
+
+test("d2 td: every coach mark points at a thing that shows, and its card stands beside the window, off the header's buttons", function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { screenW = 1024, screenH = 768 })
 	w:advance(15)
@@ -146,12 +152,8 @@ test("d2 td: every coach mark points at a thing that shows, and its bubble is in
 		UI.CoachStep(i) w:advance(1)
 		eq(ui.coachStep, i, "tip " .. i .. " shows")
 		local tag = " (tip " .. i .. ")"
-		local cr, wr, bar = H.rect(card), H.rect(r.env.WuberFrame), H.rect(ui.tabbar)
-		ok(cr.l >= wr.l - 0.5 and cr.l + cr.w <= wr.l + wr.w + 0.5, "inside the window, sideways" .. tag)
-		ok(cr.b + cr.h <= wr.b + wr.h + 0.5, "inside the window, at the top" .. tag)
-		-- (2.6.5) in the window's own units: on this short screen the whole phone is drawn smaller (about 0.91)
-		local gap = (cr.b - bar.b - bar.h) / H.effScale(card)
-		ok(gap >= 7.5, "8 above the tab bar: " .. gap .. tag)
+		local cr = H.rect(card)
+		ok(besideWindow(H, r, card), "beside the window, whole on the screen" .. tag)
 		clearOfButtons(ui, card, "the bubble" .. tag)
 		local target = UI.COACH[i].target()
 		ok(target and H.visible(target), "its target shows" .. tag)

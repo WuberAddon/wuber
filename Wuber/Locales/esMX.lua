@@ -1862,10 +1862,7 @@ L["Turn login tips off. Settings > Riding > Tips turns them back on."] = "Desact
 L["Show the next tip now."] = "Mostrar el siguiente consejo ahora."
 L["Hide this tip. You won't see it again."] = "Oculta este consejo. No lo verás de nuevo."
 L["hint: Tip"] = "Consejo"
-L["TIPS"] = "CONSEJOS"
 L["That was the last tip. Type /wuber tips to see them again."] = "Ese fue el último consejo. Escribe /wuber tips para verlos de nuevo."
--- note: "TIPS OFF" badge: used consejos (hints), not propina
-L["TIPS OFF"] = "CONSEJOS DESACTIVADOS"
 L["Tips are off. Turn Login tips back on in Settings > Riding, or type /wuber tips."] = "Los consejos están desactivados. Vuelve a activar Consejos de inicio en Ajustes > Viajar, o escribe /wuber tips."
 L["Login tip: off in Settings (Riding, Tips)."] = "Consejo de inicio: desactivado en Ajustes (Viajar, Consejos)."
 L["Login tip: waits until the first-open guide has run."] = "Consejo de inicio: espera a que se haya mostrado la guía de primera apertura."

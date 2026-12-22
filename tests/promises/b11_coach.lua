@@ -58,7 +58,7 @@ return function(Hunt)
 		check = function(ctx)
 			local b = openHomeFreshCoach(ctx)
 			local step = b.step:GetText() or ""
-			local title = b.title:GetText() or ""
+			local title = b.text:GetText() or ""
 			if not step:find("Tip 1 of ", 1, true) then
 				ctx:fail("First coach mark did not show Tip 1 of M.", "step=" .. step)
 			end
@@ -82,13 +82,13 @@ return function(Hunt)
 		check = function(ctx)
 			local b = openHomeFreshCoach(ctx)
 			local firstStep = b.step:GetText() or ""
-			local firstTitle = b.title:GetText() or ""
+			local firstTitle = b.text:GetText() or ""
 			if not ctx:visible(b.next) then ctx:na("Next button not visible") end
 			ctx.me:clickOn(b.next)
 			ctx:note("click Next on Tip 1")
 			ctx:advance(0.3)
 			local secondStep = b.step:GetText() or ""
-			local secondTitle = b.title:GetText() or ""
+			local secondTitle = b.text:GetText() or ""
 			if not secondStep:find("Tip 2 of ", 1, true) or secondTitle == firstTitle then
 				ctx:fail("Clicking Next did not advance to Tip 2.", firstStep .. " -> " .. secondStep)
 			end

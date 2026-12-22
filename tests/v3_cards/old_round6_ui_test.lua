@@ -15,7 +15,7 @@ end
 -- coach (#22): paying and driving tips; done only on Got it / Skip; Replay in Settings
 ---------------------------------------------------------------------------
 
-test("r6 ui: coach - the tips cover paying and driving, stay inside the window, survive closing it, and Replay brings them back", function()
+test("r6 ui: coach - the tips cover paying and driving, stay beside the window, survive closing it, and Replay brings them back", function()
 	local w = newWorld()
 	local r = T.rider(w, T.TESTCHAR)
 	w:advance(15)
@@ -26,11 +26,12 @@ test("r6 ui: coach - the tips cover paying and driving, stay inside the window, 
 	for _, c in ipairs(r.W.UI.COACH) do titles[#titles + 1] = c.title .. ": " .. c.text end
 	ok(anyFind(titles, "your driver opens a trade. Type the fare in the gold box and click Trade"), "paying: " .. list(titles))
 	ok(anyFind(titles, "Drive tab"), "driving: " .. list(titles))
-	-- the card is inside the window
+	-- (3.0.0) the card is beside the window, whole on the screen
 	local card = r.W.UI.state.coach
 	local cr, wr = H.rect(card), H.rect(r.env.WuberFrame)
-	ok(cr.l >= wr.l - 1 and cr.l + cr.w <= wr.l + wr.w + 1, "inside the window (x)")
-	ok(cr.b >= wr.b - 1 and cr.b + cr.h <= wr.b + wr.h + 1, "inside the window (y)")
+	local sr = H.rect(r.env.UIParent)
+	ok(cr.l >= wr.l + wr.w - 0.5 or cr.l + cr.w <= wr.l + 0.5, "beside the window")
+	ok(cr.l >= sr.l and cr.l + cr.w <= sr.l + sr.w and cr.b >= sr.b and cr.b + cr.h <= sr.b + sr.h, "whole on the screen")
 	r:clickText("Next")
 	w:advance(1)
 	ok(has(r, "Tip 2 of 5", true), texts(r))

@@ -111,6 +111,7 @@ local TARGET = {
 	search = homeSearch,
 	world = function()
 		local WorldMod = W.Mod("UI.Rider.WorldMap")
+		if type(WorldMod) == "table" and type(WorldMod.Control) == "function" then return shown(WorldMod.Control()) or homeSearch() end
 		local last = type(WorldMod) == "table" and type(WorldMod.cache) == "table" and WorldMod.cache.last
 		return shown(type(last) == "table" and last.seg) or homeSearch()
 	end,

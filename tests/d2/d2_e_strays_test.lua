@@ -24,7 +24,7 @@ local FAKE = {
 -- (3.0.0) with the glass a sheet in the window and a card beside it have the look table's own colours
 local function sheetColour(W, beside) return W.Theme.GlassWindow() and W.Theme.Look(beside and "float.fill" or "sheet.fill") or "panel" end
 
-test("d2 e: the login tip is a sheet inside the phone: grey sentence-case caption, one main button, a second button, a link, and the page dims", function()
+test("d2 e: the login tip is a card beside the phone: grey sentence-case caption, one main button, a second button and a link", function()
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR, { saved = { Wuber = { coach = true } } })
 	w:advance(2)
@@ -39,12 +39,9 @@ test("d2 e: the login tip is a sheet inside the phone: grey sentence-case captio
 	local Mod = W.Mod("UI.Tips")
 	local card = Mod.Card()
 	ok(card and H.visible(card), "the tip shows")
-	eq(card:GetParent(), c.env.WuberFrame, "inside the phone")
-	ok(card.sheet and card.sheet.card, "built on T.Sheet")
-	eq(card.kicker:GetText(), "Tip 1 of 2", "the caption in sentence case")
-	eq(card.text:GetText(), FAKE[1].text, "the tip's words unchanged")
-	ok(not card.sheet.card.edge, "no outline")
-	eq(card.sheet.card.bg.colour, sheetColour(W), "the sheet colour, no violet fill")
+	eq(card:GetParent(), c.env.UIParent, "(3.0.0) a card of its own")
+	eq(card.step:GetText(), "Tip 1 of 2", "the caption in sentence case")
+	eq(card.text:GetText() .. " " .. card.line:GetText(), FAKE[1].text, "the tip's words unchanged, the question large")
 	eq(card.show.style, "primary", "Show me is the main button")
 	eq(card.next.style, "dark", "Next tip is the second button")
 	eq(card.never.style, "ghost", "Don't show again is a link")
@@ -52,11 +49,9 @@ test("d2 e: the login tip is a sheet inside the phone: grey sentence-case captio
 	eq(card.show.label:GetText(), "Show me")
 	eq(card.next.label:GetText(), "Next tip")
 	eq(card.never.label:GetText(), "Don't show again")
-	ok(math.abs(card.sheet.dim:GetAlpha() - 0.5) < 0.01, "the page behind dims to 50%")
-	local sr, wr = H.rect(card.sheet.card), H.rect(c.env.WuberFrame)
-	ok(sr.l >= wr.l - 0.5 and sr.l + sr.w <= wr.l + wr.w + 0.5 and sr.b >= wr.b - 0.5, "the sheet sits inside the phone")
+	ok(not rectsCross(H.rect(card), H.rect(c.env.WuberFrame)), "the card stands clear of the phone")
 	card.next:Click()
-	eq(card.kicker:GetText(), "Tip 2 of 2", "Next tip: the next caption")
+	eq(card.step:GetText(), "Tip 2 of 2", "Next tip: the next caption")
 	T.clean(w)
 end)
 
@@ -69,16 +64,17 @@ test("d2 e: What's new is a card of the sheet look, clear of the phone, with lin
 	w:advance(6)
 	local card = Mod.Card()
 	ok(card and H.visible(card), "the card shows: " .. tostring(Mod.Why()))
-	ok(card.sheet and card.sheet.card, "built on T.SheetCard")
-	ok(not card.sheet.card.edge, "no outline")
-	eq(card.sheet.card.bg.colour, sheetColour(c.W, true), "the sheet colour")
 	ok(Mod.Expand(), "(the 20 rewrites, W-20) See what's new opens the list")
 	eq(card.got.style, "primary", "Got it is the main button")
 	eq(primaries({ card.got }), 1)
-	eq(card.title:GetText(), "What's new in Wuber " .. SRC.release(), "the words unchanged")
-	ok((card.text.paraLines or 0) >= 3, "wrapped text of several lines")
-	ok(card.text.paraH >= card.text.paraLines * c.W.Theme.DrawnSize(12), "the text box holds its lines and their spacing")
-	ok(card.text:GetBottom() >= card.got:GetTop() - 0.01, "the words end above the button")
+	eq(card.head:GetText(), "What's new in Wuber " .. SRC.release(), "the words unchanged")
+	local last
+	for i, line in ipairs(Mod.NOTES[SRC.release()]) do
+		eq(card.rows[i].text:GetText(), line, "line " .. i)
+		ok(not last or card.rows[i]:GetTop() <= last + 0.01, "line " .. i .. " starts under the one before it")
+		last = card.rows[i]:GetBottom()
+	end
+	ok(last >= card.got:GetTop() - 0.01, "the words end above the button")
 	local wf = c.env.WuberFrame
 	ok(H.visible(wf), "the phone is open")
 	ok(not rectsCross(H.rect(card), H.rect(wf)), "clear of the phone")
