@@ -500,6 +500,19 @@ local function nextBest(rv)
 	return nil
 end
 
+-- Nobody took the ride. seen: the asked list and the ride this was said about, so that a single driver's no later on is not
+-- taken for it again.
+local seen = {}
+Mod.Acts = {
+	-- Said once, when the result arrives (told = { place =, list =, ride = }): the wish is pinned for the player, by the rules of
+	-- UI.Rider.Confirm's Acts.pinFor. In a fight or an instance nothing is pinned -> false, "later": ask again.
+	nobody = function(told)
+		if told.list then seen.list, seen.ride = told.list, told.ride end
+		if inCombat() or (type(W.InInstance) == "function" and call(W.InInstance) == true) then return false, "later" end
+		return W.Mod("UI.Rider.Confirm").Acts.pinFor(told.place)
+	end,
+}
+
 local function buildSorry(body)
 	local s = { frame = CreateFrame("Frame", nil, body) }
 	local f = s.frame
@@ -588,7 +601,7 @@ local function buildSorry(body)
 	end
 
 	function s.leaveScreen()
-		s.nobodyOpenPlace = nil
+		s.nobodyOpenPlace, s.told = nil, s.told ~= s.nobodyOpenPlace and s.told or nil
 		local bs = (type(W.Booking) == "table" and W.Booking.ON and type(W.Booking.State) == "function") and call(W.Booking.State) or nil
 		if bs and not bs.active and bs.list then ui.dismissedBooking = bs.list end
 	end
@@ -596,7 +609,7 @@ local function buildSorry(body)
 	function s.update()
 		local rv = rideView()
 		local bs = (type(W.Booking) == "table" and W.Booking.ON and type(W.Booking.State) == "function") and call(W.Booking.State) or nil
-		local nobodyPlace, nobodyNoOpen = nil, false
+		local nobodyPlace, nobodyNoOpen, askedList = nil, false, nil
 		if s.nobodyOpenPlace then
 			nobodyPlace = s.nobodyOpenPlace
 			nobodyNoOpen = true
@@ -606,11 +619,9 @@ local function buildSorry(body)
 				nobodyPlace = bs.place
 				nobodyNoOpen = true
 			elseif (not rv or rv.state == "declined" or rv.state == "timeout")
-				and not (s.seenList == bs.list and rv and rv.id ~= s.seenRideId) then
+				and not (seen.list == bs.list and rv and rv.id ~= seen.ride) then
 				nobodyPlace = bs.place
-				nobodyNoOpen = false
-				s.seenList = bs.list
-				s.seenRideId = rv and rv.id or nil
+				nobodyNoOpen, askedList = false, bs.list
 			end
 		end
 		if nobodyPlace then
@@ -620,7 +631,11 @@ local function buildSorry(body)
 			else
 				s.title:SetText(W.L["Nobody could take it right now"])
 			end
-			W.Mod("UI.Rider.Confirm").Acts.pinFor(nobodyPlace)
+			local result = s.nobodyOpenPlace or (rv and rv.id or "") .. "/" .. nobodyPlace
+			if s.told ~= result then
+				local _, why = UI.Act(Mod, "nobody", { place = nobodyPlace, list = askedList, ride = rv and rv.id })
+				if why ~= "later" then s.told = result end
+			end
 			local mine = UI.BountyMine and UI.BountyMine() or nil
 			local pinnedHere = mine and samePlace(mine.place, nobodyPlace) or false
 			s.sub:SetText(pinnedHere and W.L["Your wish is pinned: drivers see it."] or "")
