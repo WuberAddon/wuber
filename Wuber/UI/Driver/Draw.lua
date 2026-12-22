@@ -117,6 +117,117 @@ local function counted()
 	return says ~= nil and says.sub ~= nil
 end
 
+-- A click that takes a card or a row away moves up what stood under it, and the second click of a double click would meet somebody else.
+-- So for PAUSE seconds after that click nothing takes one from the highest thing that moved, came or went down to the end of the list: a clear
+-- frame lies there. What still stands where it stood (above it, the big button, the tabs) takes its click at once, and a click that moved
+-- nothing stops nothing. stands: each part and row on the page -> its top, and who or what it is about.
+local PAUSE = 0.6
+local function stands(v)
+	local list = {}
+	local function add(f, what)
+		local top = f:IsShown() and N(f:GetTop())
+		if top then list[f] = { top, what or "" } end
+	end
+	for _, f in ipairs({ v.scroll.content:GetChildren() }) do add(f, f.key or type(f.c) == "table" and f.c.key) end
+	for _, f in ipairs({ v.scroll.content:GetChildren() }) do
+		if f:IsShown() and type(f.rows) == "table" then for _, row in ipairs(f.rows) do add(row, row.key) end end
+	end
+	return list
+end
+local function highest(was, is)
+	local top
+	for f, a in pairs(was) do
+		local b = is[f]
+		if not b or b[2] ~= a[2] or math.abs(b[1] - a[1]) > 0.5 then top = math.max(top or a[1], a[1], b and b[1] or a[1]) end
+	end
+	for f, b in pairs(is) do if not was[f] then top = math.max(top or b[1], b[1]) end end
+	return top
+end
+local function rest(f, till)
+	f:Show()
+	if f.till == till then return end
+	f.till = till
+	W.After(math.max(0, till - now()), function() if now() >= f.till - 0.02 then f:Hide() end end) -- (another change since then has a time of its own)
+end
+-- (asked by every redraw until the time is over: what the click set off may change the page a moment later)
+local function settle(v, t)
+	local held = v.held
+	local left = held.at + PAUSE - (t or now())
+	if left <= 0 then
+		v.held = nil
+		return
+	end
+	local top, high = highest(held.was, stands(v)), N(v.scroll:GetTop())
+	if not top or not high then return end
+	local f = v.still
+	if not f then
+		f = CreateFrame("Frame", nil, v)
+		f:SetFrameLevel(v:GetFrameLevel() + 19) -- (over the list; what opens over the page starts at 20)
+		f:EnableMouse(true) -- (clicks only: the wheel goes on to the list)
+		f:Hide()
+		v.still = f
+	end
+	if f:IsShown() then top = math.max(top, N(f:GetTop()) or top) end -- (a pause that still runs keeps what it covers)
+	local down = math.max(0, high - top)
+	if down >= (N(v.scroll:GetHeight()) or 0) then return end -- (it all lies below what can be seen)
+	f:ClearAllPoints()
+	f:SetPoint("TOPLEFT", v.scroll, "TOPLEFT", 0, -down)
+	f:SetPoint("BOTTOMRIGHT", v.scroll, "BOTTOMRIGHT", 0, 0)
+	rest(f, held.at + PAUSE)
+end
+local function settled(act)
+	return function(arg)
+		local v = D.ui and D.ui.console
+		if not (v and v:IsVisible()) then return act(arg) end
+		v.held = { was = stands(v), at = now() }
+		local ok, why = act(arg)
+		D.RefreshNow() -- (at once, not at the next frame: until then a second click could still meet the old page)
+		return ok, why
+	end
+end
+Mod.settled = settled -- (for the cards of other files on this page: a card or row says whom it is about in .key)
+
+-- The same pause for a small button outside the list, that stays where it is and comes to mean something else (Skip: the next rider), or
+-- makes room for another one (Close where Open stood).
+-- Mod.Shows(place, button, what) -> true while the button waits. Said in the redraw that sets the button's words. place: a name for the spot,
+-- the same for every button that stands there. what: the act, and whom it is about ("skip dan hill"); nil: nothing stands there.
+-- Only a change waits: a place that was empty, or a page that was just opened, takes its first click at once. A button that casts is
+-- refused: nothing ever holds a summon back.
+local places = {}
+function Mod.Shows(place, button, what)
+	local v = D.ui and D.ui.console
+	local _, casts = Try(button, "IsProtected")
+	if casts or not v or button == nil or W.Drive and button == W.Drive.button then return false end
+	if not v.placesForget then
+		v.placesForget = true
+		v:HookScript("OnHide", function() wipe(places) end)
+	end
+	local p, t = places[place], now()
+	if not p then
+		p = {}
+		places[place] = p
+	end
+	if p.what ~= what then
+		if p.what ~= nil then p.till = t + PAUSE end
+		p.what = what
+	end
+	local waits = what ~= nil and p.till ~= nil and p.till > t
+	local f = button.wuberRest
+	if waits then
+		if not f then
+			f = CreateFrame("Frame", nil, button)
+			f:SetAllPoints(button)
+			f:SetFrameLevel(button:GetFrameLevel() + 10)
+			f:EnableMouse(true)
+			button.wuberRest = f
+		end
+		rest(f, p.till)
+	elseif f then
+		f:Hide()
+	end
+	return waits
+end
+
 -- [data]
 local TONES = { muted = "quiet", white = "white", red = "warn", gold = "fare", amber = "waiting" }
 local runs = {} -- [id of a fix] = what its button does: a click runs the one that was drawn
@@ -613,117 +724,6 @@ local function redraw(now2, ...)
 	D.Refresh(now2)
 	return ...
 end
--- A click that takes a card or a row away moves up what stood under it, and the second click of a double click would meet somebody else.
--- So for PAUSE seconds after that click nothing takes one from the highest thing that moved, came or went down to the end of the list: a clear
--- frame lies there. What still stands where it stood (above it, the big button, the tabs) takes its click at once, and a click that moved
--- nothing stops nothing. stands: each part and row on the page -> its top, and who or what it is about.
-local PAUSE = 0.6
-local function stands(v)
-	local list = {}
-	local function add(f, what)
-		local top = f:IsShown() and N(f:GetTop())
-		if top then list[f] = { top, what or "" } end
-	end
-	for _, f in ipairs({ v.scroll.content:GetChildren() }) do add(f, f.key or type(f.c) == "table" and f.c.key) end
-	for _, f in ipairs({ v.scroll.content:GetChildren() }) do
-		if f:IsShown() and type(f.rows) == "table" then for _, row in ipairs(f.rows) do add(row, row.key) end end
-	end
-	return list
-end
-local function highest(was, is)
-	local top
-	for f, a in pairs(was) do
-		local b = is[f]
-		if not b or b[2] ~= a[2] or math.abs(b[1] - a[1]) > 0.5 then top = math.max(top or a[1], a[1], b and b[1] or a[1]) end
-	end
-	for f, b in pairs(is) do if not was[f] then top = math.max(top or b[1], b[1]) end end
-	return top
-end
-local function rest(f, till)
-	f:Show()
-	if f.till == till then return end
-	f.till = till
-	W.After(math.max(0, till - now()), function() if now() >= f.till - 0.02 then f:Hide() end end) -- (another change since then has a time of its own)
-end
--- (asked by every redraw until the time is over: what the click set off may change the page a moment later)
-local function settle(v, t)
-	local held = v.held
-	local left = held.at + PAUSE - (t or now())
-	if left <= 0 then
-		v.held = nil
-		return
-	end
-	local top, high = highest(held.was, stands(v)), N(v.scroll:GetTop())
-	if not top or not high then return end
-	local f = v.still
-	if not f then
-		f = CreateFrame("Frame", nil, v)
-		f:SetFrameLevel(v:GetFrameLevel() + 19) -- (over the list; what opens over the page starts at 20)
-		f:EnableMouse(true) -- (clicks only: the wheel goes on to the list)
-		f:Hide()
-		v.still = f
-	end
-	if f:IsShown() then top = math.max(top, N(f:GetTop()) or top) end -- (a pause that still runs keeps what it covers)
-	local down = math.max(0, high - top)
-	if down >= (N(v.scroll:GetHeight()) or 0) then return end -- (it all lies below what can be seen)
-	f:ClearAllPoints()
-	f:SetPoint("TOPLEFT", v.scroll, "TOPLEFT", 0, -down)
-	f:SetPoint("BOTTOMRIGHT", v.scroll, "BOTTOMRIGHT", 0, 0)
-	rest(f, held.at + PAUSE)
-end
-local function settled(act)
-	return function(arg)
-		local v = D.ui and D.ui.console
-		if not (v and v:IsVisible()) then return act(arg) end
-		v.held = { was = stands(v), at = now() }
-		local ok, why = act(arg)
-		D.RefreshNow() -- (at once, not at the next frame: until then a second click could still meet the old page)
-		return ok, why
-	end
-end
-Mod.settled = settled -- (for the cards of other files on this page: a card or row says whom it is about in .key)
-
--- The same pause for a small button outside the list, that stays where it is and comes to mean something else (Skip: the next rider), or
--- makes room for another one (Close where Open stood).
--- Mod.Shows(place, button, what) -> true while the button waits. Said in the redraw that sets the button's words. place: a name for the spot,
--- the same for every button that stands there. what: the act, and whom it is about ("skip dan hill"); nil: nothing stands there.
--- Only a change waits: a place that was empty, or a page that was just opened, takes its first click at once. A button that casts is
--- refused: nothing ever holds a summon back.
-local places = {}
-function Mod.Shows(place, button, what)
-	local v = D.ui and D.ui.console
-	local _, casts = Try(button, "IsProtected")
-	if casts or not v or button == nil or W.Drive and button == W.Drive.button then return false end
-	if not v.placesForget then
-		v.placesForget = true
-		v:HookScript("OnHide", function() wipe(places) end)
-	end
-	local p, t = places[place], now()
-	if not p then
-		p = {}
-		places[place] = p
-	end
-	if p.what ~= what then
-		if p.what ~= nil then p.till = t + PAUSE end
-		p.what = what
-	end
-	local waits = what ~= nil and p.till ~= nil and p.till > t
-	local f = button.wuberRest
-	if waits then
-		if not f then
-			f = CreateFrame("Frame", nil, button)
-			f:SetAllPoints(button)
-			f:SetFrameLevel(button:GetFrameLevel() + 10)
-			f:EnableMouse(true)
-			button.wuberRest = f
-		end
-		rest(f, p.till)
-	elseif f then
-		f:Hide()
-	end
-	return waits
-end
-
 Mod.Acts = {
 	-- what puts a missing thing right (the engine's own fix, or a page of the setup)
 	fix = settled(function(id)
