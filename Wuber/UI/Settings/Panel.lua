@@ -26,7 +26,7 @@
 -- "home" | "results" | "section"; st.query what is typed. UI.OpenSettings(where): where = a
 -- section key ("riding", "driving", "map", "sound", "window"; "drive" and "bell" = Driving)
 -- opens that section, else the home.
--- Uses: UI.Settings.Rows, UI.Settings.Find, UI.Settings.Pages, UI.Kit
+-- Uses: UI.Settings.Rows, UI.Settings.ThemePicker, UI.Settings.Find, UI.Settings.Pages, UI.Kit
 -- Later: UI.Tips (ShowAgain, else ShowNow: Help's "Show a tip" row), UI.Fold (Register, IsUnfolded: the unfolded layout), FX.Emblem (W.Emblem.Active,
 --   W.Emblem.Mine, W.Emblem.Sweep: the Pioneer emblem rows), UI.Bug (UI.Bug.Open: the "Report a bug" rows)
 -- Events: listens Listen SETTINGS (advanced, glass, theme), THEME, RESIZE, OnLogin (the options page); fires SETTINGS, PAGE (open, close, help)
@@ -35,9 +35,10 @@
 -- From: UI_Settings.lua 583-1259 (Wuber 2.2.1)
 --
 local _, W = ...
-local Mod = W.Module("UI.Settings.Panel", { "UI.Settings.Rows", "UI.Settings.Find", "UI.Settings.Pages", "UI.Kit" })
+local Mod = W.Module("UI.Settings.Panel", { "UI.Settings.Rows", "UI.Settings.ThemePicker", "UI.Settings.Find", "UI.Settings.Pages", "UI.Kit" })
 local PagesMod = W.Mod("UI.Settings.Pages")
 local RowsMod = W.Mod("UI.Settings.Rows")
+local LookMod = W.Mod("UI.Settings.ThemePicker")
 local FindMod = W.Mod("UI.Settings.Find")
 local KitMod = W.Mod("UI.Kit")
 local INNER = RowsMod.INNER
@@ -71,7 +72,7 @@ local st = RowsMod.st
 local toggleRow = RowsMod.toggleRow
 local turnOnPlates = RowsMod.turnOnPlates
 local badgeMotion = PagesMod.badgeMotion
-local scaleNow = PagesMod.scaleNow
+local scaleNow = LookMod.scaleNow
 local timeFormat = PagesMod.timeFormat
 local T = W.Theme
 local A = T.Animate
@@ -955,7 +956,7 @@ local function build(win)
 			if type(W.SetAdvanced) == "function" then W.SetAdvanced(on) end
 			UI.UpdateSettings()
 		end)
-	local wr if PagesMod.sizeRow then y = PagesMod.sizeRow(winSec, y) end -- (2.9.0) Size: Small / Medium / Large / Fit my screen
+	local wr if LookMod.sizeRow then y = LookMod.sizeRow(winSec, y) end -- (2.9.0) Size: Small / Medium / Large / Fit my screen
 	wr, y = row(winSec, y, W.L["Window size"], W.L["let go to apply"],
 		W.L["Makes the Wuber window bigger or smaller."], "slider")
 	y = y + RowsMod.grow(wr, 4)
@@ -1012,7 +1013,7 @@ local function build(win)
 	end)
 	T.Tip(resetBtn, W.L["Reset"], W.L["Puts the window back at its usual place and size: the middle of the screen, or beside the chat box when the middle would cover it."])
 	st.controls.resetPos = resetBtn
-	y = PagesMod.winHeightRow(winSec, y) y = RowsMod.streamRow(winSec, y) y = RowsMod.streamMarkRow(winSec, y) y = RowsMod.themeRow(winSec, y) y = RowsMod.languageRow(winSec, y) y = PagesMod.fxRow(winSec, y) y = PagesMod.realmTypeRow(winSec, y) winSec.baseH = y + 6 -- (2.5.0) the language row: none on an English client
+	y = LookMod.winHeightRow(winSec, y) y = RowsMod.streamRow(winSec, y) y = RowsMod.streamMarkRow(winSec, y) y = RowsMod.themeRow(winSec, y) y = RowsMod.languageRow(winSec, y) y = LookMod.fxRow(winSec, y) y = LookMod.realmTypeRow(winSec, y) winSec.baseH = y + 6 -- (2.5.0) the language row: none on an English client
 
 	-- This window: Advanced (Wide pages), then Check my game and its results card in a frame of their own,
 	-- so the check is the last row of the page in both modes, directly above the footer
@@ -1162,7 +1163,7 @@ function UI.UpdateSettings()
 	if c.scale and not c.scale.pending then
 		local v = scaleNow()
 		if math.abs((c.scale.value or 0) - v) > 0.001 then c.scale:Set(v) end
-	end if PagesMod.syncSizes then PagesMod.syncSizes() end if c.theme and type(c.theme.Paint) == "function" then c.theme.Paint() end if PagesMod.syncRealmType then PagesMod.syncRealmType() end if PagesMod.syncWinHeight then PagesMod.syncWinHeight() end
+	end if LookMod.syncSizes then LookMod.syncSizes() end if c.theme and type(c.theme.Paint) == "function" then c.theme.Paint() end if LookMod.syncRealmType then LookMod.syncRealmType() end if LookMod.syncWinHeight then LookMod.syncWinHeight() end
 	local n = hiddenCount()
 	if st.hiddenRow and st.lastHidden ~= n then
 		st.lastHidden = n
