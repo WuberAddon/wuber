@@ -28,7 +28,7 @@ local PINS = {
 	{
 		rank = 1,
 		api = ":SetPoint",
-		ledgerCalls = 2594,
+		ledgerCalls = 2583,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "p.TL:SetPoint(\"TOPLEFT\", to, \"TOPLEFT\", -out, out)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetPoint(",
@@ -40,7 +40,7 @@ local PINS = {
 	{
 		rank = 2,
 		api = ":Hide",
-		ledgerCalls = 1336,
+		ledgerCalls = 1318,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "f:Hide()", wuberAfter = "local function probeWidth(weight)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:Hide()",
@@ -52,7 +52,7 @@ local PINS = {
 	{
 		rank = 3,
 		api = ":ClearAllPoints",
-		ledgerCalls = 857,
+		ledgerCalls = 844,
 		wuberFirst = "Wuber/Theme/Anim.lua", wuberText = "frame:ClearAllPoints()",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:ClearAllPoints()",
@@ -64,7 +64,7 @@ local PINS = {
 	{
 		rank = 4,
 		api = ":SetText",
-		ledgerCalls = 813,
+		ledgerCalls = 819,
 		wuberFirst = "Wuber/Theme/Widgets.lua", wuberText = "b.label:SetText(text or \"\")",
 		harness = "tests/harness.lua",
 		harnessToken = "function FontString:SetText(",
@@ -76,7 +76,7 @@ local PINS = {
 	{
 		rank = 5,
 		api = ":SetSize",
-		ledgerCalls = 617,
+		ledgerCalls = 620,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "t:SetSize(size or 16, size or 16)", wuberAfter = "-- A white glyph from Media (summon, ride, check, star, close, back, search, ...), tinted.",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetSize(",
@@ -88,7 +88,7 @@ local PINS = {
 	{
 		rank = 6,
 		api = ":SetWidth",
-		ledgerCalls = 617,
+		ledgerCalls = 600,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "self.parts[1]:SetWidth(h / 2)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetWidth(",
@@ -100,7 +100,7 @@ local PINS = {
 	{
 		rank = 7,
 		api = ":Show",
-		ledgerCalls = 590,
+		ledgerCalls = 568,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "if shown then t:Show() else t:Hide() end",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:Show()",
@@ -112,7 +112,7 @@ local PINS = {
 	{
 		rank = 8,
 		api = ":IsShown",
-		ledgerCalls = 511,
+		ledgerCalls = 505,
 		wuberFirst = "Wuber/Core/Flights.lua", wuberText = "if type(f.IsShown) == \"function\" and W.Plain(call(f.IsShown, f)) == true then W.Safe(\"flight map shown\", mapShown) end",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:IsShown()",
@@ -124,7 +124,7 @@ local PINS = {
 	{
 		rank = 9,
 		api = ":SetHeight",
-		ledgerCalls = 327,
+		ledgerCalls = 324,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "s:SetHeight(h or 32)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetHeight(",
@@ -135,15 +135,15 @@ local PINS = {
 	},
 	{
 		rank = 10,
-		api = ":GetHeight",
-		ledgerCalls = 247,
-		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "box.minH = box.minH or tonumber((Try(frame, \"GetHeight\"))) or 0",
+		api = ":SetAlpha",
+		ledgerCalls = 249,
+		wuberFirst = "Wuber/Theme/Widgets.lua", wuberText = "local function tipFade(card, k) card:SetAlpha(k) end",
 		harness = "tests/harness.lua",
-		harnessToken = "function Region:GetHeight()",
-		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:161",
-		blizzUI = "Blizzard_SharedXMLBase/AnchorUtil.lua:128",
-		fakeGap = "FAKE-GAPS: the doc's argument ignoreRect (default false) is not modelled; Wuber never passes it. The height is the region's own units, from its anchors when two of them give it one, else the set one, else a font string's text",
-		test = "fakepins2 b20 :GetHeight [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:161]: one number, the set height, the anchors' height over it, own units under a scale, a font string as tall as its text, 0 without a size",
+		harnessToken = "function Region:SetAlpha(a)",
+		blizzDoc = "Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:123",
+		blizzUI = "Blizzard_SharedXML/BindingUtil.lua:226",
+		fakeGap = "FAKE-GAPS alpha hold (lab probe): a texture's SetAlpha under a playing Alpha animation on it or a frame above it keeps the alpha it had (the asked one is kept for H.alphaAsked); a frame's or a font string's SetAlpha is always taken; the value is clamped to 0..1 and a non-number is an error",
+		test = "fakepins2 b20 :SetAlpha [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleRegionAPIDocumentation.lua:123]: zero returns, 0..1 clamp, number-only argument, frame alpha always taken, texture alpha held under a playing Alpha animation",
 	},
 }
 
@@ -645,9 +645,9 @@ test(PINS[10].test, function()
 	T.clean(w)
 end)
 
--- (3.0.0) rank #10 since the shared parts ask how tall their hosts are: :GetHeight (tests/harness.lua;
+-- (3.0.0) rank #10 or right behind it, since the shared parts ask how tall their hosts are: :GetHeight (tests/harness.lua;
 --    Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:161; Blizzard_SharedXMLBase/AnchorUtil.lua:128;
---    Wuber/Theme/Tokens.lua). :SetAlpha, rank #10 before, keeps its test below.
+--    Wuber/Theme/Tokens.lua). :SetAlpha, a call or two from it, has its test below.
 test("fakepins2 b20 :GetHeight [tests/harness.lua | Blizzard_APIDocumentationGenerated/SimpleScriptRegionAPIDocumentation.lua:161]: one number, the set height, the anchors' height over it, own units under a scale, a font string as tall as its text, 0 without a size", function()
 	local w, _, env = bare()
 	local host = env.CreateFrame("Frame", nil, env.UIParent)

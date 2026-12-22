@@ -266,7 +266,7 @@ test("v3 sheets: a key typed does not read the whole window, and opening does", 
 	T.clean(w)
 end)
 
-test("v3 sheets: title, label and words are three sizes, the boxes are no black wells, and all of it reads in every theme", function()
+test("v3 sheets: title, label and words are three sizes, the boxes are no black holes, and all of it reads in every theme", function()
 	local w, _, W, UI = start()
 	local Th = W.Theme
 	UI.Bug.OpenFeedback() w:advance(1)

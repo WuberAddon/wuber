@@ -274,15 +274,16 @@ function Lib.describe(f)
 end
 
 -- what is visible now: the screen's texts, which frames are shown, check states, edit texts; for "did something change"
-function Lib.signature(ctx)
+-- (counting: with the waiting times that count by themselves, "0:10": the queue under a page pushed over it, on the older handset. A click
+-- is not what makes them count, but the walk still puts the screen back after one)
+function Lib.signature(ctx, counting)
 	local c = ctx.c
 	local parts, shown = {}, 0
 	-- the header's clock runs with the world, not with a click: a click whose one second crosses a minute is no change
 	local state = ctx.W and ctx.W.UI and ctx.W.UI.state
 	local header = state and state.phone and state.phone.clock
 	local clock = header and header:GetText()
-	-- (nor is a waiting time that counts by itself, "0:10": the queue under a page pushed over it, on the older handset)
-	for _, t in ipairs(c:visibleTexts()) do parts[#parts + 1] = (t == clock or t:find("^%d+:%d%d$")) and "clock" or t end
+	for _, t in ipairs(c:visibleTexts()) do parts[#parts + 1] = (t == clock or not counting and t:find("^%d+:%d%d$")) and "clock" or t end
 	local ids = {}
 	for i, f in ipairs(c.frames) do
 		local s = S[f]
@@ -312,7 +313,7 @@ end
 function Lib.click(ctx, ctl)
 	atPage(ctl)
 	local w, c = ctx.w, ctx.c
-	local before = { sig = Lib.signature(ctx), viol = #w.errors + #(w.violations or {}), sent = sentCounts(w) }
+	local before = { sig = Lib.signature(ctx), all = Lib.signature(ctx, true), viol = #w.errors + #(w.violations or {}), sent = sentCounts(w) }
 	local t = c:clickOn(ctl.f)
 	ctx.clicked[#ctx.clicked + 1] = ctl.id
 	-- what the click itself sent, read before time passes: the world's own timers (heartbeats, toasts) send things too
@@ -320,7 +321,7 @@ function Lib.click(ctx, ctl)
 	for k, v in pairs(sentCounts(w)) do if v > before.sent[k] then sends[#sends + 1] = k end end
 	w:advance(1)
 	table.sort(sends)
-	return { taker = t, changed = Lib.signature(ctx) ~= before.sig, errors = #w.errors + #(w.violations or {}) - before.viol, sends = sends,
+	return { taker = t, changed = Lib.signature(ctx) ~= before.sig, moved = Lib.signature(ctx, true) ~= before.all, errors = #w.errors + #(w.violations or {}) - before.viol, sends = sends,
 		text = table.concat(c:visibleTexts(), " | ") }
 end
 
@@ -396,7 +397,7 @@ function Lib.pass(group, skipIds)
 					for _, ctl in ipairs(Lib.controls(ctx)) do if ctl.id == id then fresh = ctl break end end
 					if fresh and not fresh.protected and (Lib.judgeTaker(ctx, fresh)) then
 						local okc, res = pcall(Lib.click, ctx, fresh)
-						if okc then res.screen = s.id R.clicks[id] = res dirty = res.changed else dirty = true R.errors[#R.errors + 1] = s.id .. ": " .. id .. ": " .. tostring(res) R.clicks[id] = { screen = s.id, error = true } end
+						if okc then res.screen = s.id R.clicks[id] = res dirty = res.moved else dirty = true R.errors[#R.errors + 1] = s.id .. ": " .. id .. ": " .. tostring(res) R.clicks[id] = { screen = s.id, error = true } end
 					end
 				end
 				if dirty and (s.id:find("^home") or s.id:find("^simple_home")) then ctx.w:advance(6) end

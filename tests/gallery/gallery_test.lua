@@ -303,6 +303,15 @@ test("gallery scene: the drawing holds what shows, in its colours", function()
 	local runs = Scene.runs("|cffff0000red|r and plain", { "red and plain" })[1]
 	eq(runs[1].t .. "/" .. tostring(runs[1].c and runs[1].c[1]), "red/1", "the first run is red")
 	eq(runs[2].t .. "/" .. tostring(runs[2].c), " and plain/nil", "the rest has the text's own colour")
+	-- (the pictures of a run are written when its last screen is up: what a fill turns into later is not in this one)
+	local fill
+	for _, i in ipairs(scene.items) do if i.k ~= "text" then fill = i end end
+	for _, r in ipairs({ win:GetRegions() }) do if r:GetObjectType() == "Texture" then r:SetVertexColor(0.25, 0.5, 0.75, 1) end end
+	local again
+	for _, i in ipairs(Scene.take(c).items) do if i.k ~= "text" then again = i end end
+	for _, r in ipairs({ win:GetRegions() }) do if r:GetObjectType() == "Texture" then r:SetVertexColor(1, 0, 0, 1) end end
+	eq(again.vertex and again.vertex[1], 0.25, "the colour it had when the picture was taken")
+	eq(fill.vertex and fill.vertex[1] or 1, 1, "and the first picture has the first one")
 end)
 
 ---------------------------------------------------------------------------
