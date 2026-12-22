@@ -328,7 +328,7 @@ test("v3.world data: drivers at an unknown place share a pin by how near they st
 		cal.x = bob.x + 0.0004
 		local d = s.Mod.Data()
 		eq(#d.drivers, 1, "a yard apart, one pin, at step " .. step)
-		eq(d.drivers[1].id, "at:bob stone") eq(d.drivers[1].count, "2")
+		eq(d.drivers[1].id, "at:behind the old mill") eq(d.drivers[1].count, "2")
 	end
 	cal.x = bob.x + 0.0273
 	eq(#s.Mod.Data().drivers, 1, "65 yards apart: still one")
@@ -340,6 +340,27 @@ test("v3.world data: drivers at an unknown place share a pin by how near they st
 	local after = s.Mod.Data().drivers[1]
 	eq(after.key, "cal cole", "the cheaper one speaks") eq(after.id, pin.id, "the same pin")
 	eq(after.wx, pin.wx, "in the same place") eq(after.wy, pin.wy)
+	driver(s, "abe ash", "Behind the old mill", "open", 6000, { mapID = 1413, y = 0.40, x = bob.x })
+	eq(s.Mod.Data().drivers[1].id, pin.id, "nor does a driver who joins them")
+	s.W.drivers["bob stone"] = nil
+	eq(s.Mod.Data().drivers[1].id, pin.id, "or the first of them leaving")
+	T.clean(s.w)
+end)
+
+test("v3.world data: a very low fare neither speaks for its place nor gets a price tag; its true price stays in the tooltip", function()
+	local s = world()
+	setup(s, {})
+	driver(s, "bob stone", "Ratchet", "open", 5000)
+	driver(s, "cal cole", "Ratchet", "open", 20000)
+	driver(s, "dee dark", "Gadgetzan", "open", 5000)
+	driver(s, "eve ember", "Everlook", "busy", 20000)
+	s.W.DriverList.Quiet = function(d) return d.price == 5000 end
+	local d = s.Mod.Data()
+	local at = {}
+	for _, e in ipairs(d.drivers) do at[e.id] = e end
+	eq(at.ratchet.key, "cal cole", "the usual fare speaks") eq(at.ratchet.quiet, nil) eq(at.ratchet.tag, "2g")
+	ok(at.ratchet.offer.tip:find("Bob", 1, true) or at.ratchet.offer.tip:find("50s", 1, true), "both are named with their price")
+	eq(at.gadgetzan.quiet, true) eq(at.gadgetzan.tag, nil, "no tag") eq(at.gadgetzan.offer.arg, "dee dark", "still there to click")
 	T.clean(s.w)
 end)
 

@@ -771,25 +771,6 @@ local ZEPPELIN = { [11] = true, [20] = true, [23] = true }
 -- today's: it only shares the three small helpers just above and ZEPPELIN.
 -- Tests: tests/v3_world/data_test.lua
 -- [data]
--- One item of a list, by id: last time's table for the same thing when there is one (moved to place i), else a new one.
-local function itemAt(list, i, id)
-	for k = i, #list do
-		if list[k].id == id then
-			list[i], list[k] = list[k], list[i]
-			return list[i]
-		end
-	end
-	local e = { id = id }
-	if list[i] then list[#list + 1] = list[i] end
-	list[i] = e
-	return e
-end
-
-local function trim(list, n)
-	for k = #list, n + 1, -1 do list[k] = nil end
-	return list
-end
-
 -- A pin's click as an offer. A pin has no words of its own: its label is the tooltip's title.
 local function pinOffer(e, label, tip, act, arg)
 	local o = e.offer or {}
@@ -812,7 +793,7 @@ local function continentsOf(out, here)
 	out.continents = list
 	local FT = W.Mod("Core.FlightTimes")
 	for i, cont in ipairs({ 1, 0 }) do
-		local e = itemAt(list, i, cont)
+		local e = UI.ItemAt(list, i, cont)
 		e.name = WM.BOX[cont].name
 		e.where = here == nil and "unknown" or here == cont and "here" or "other"
 		e.tone = here == cont and "accent" or "muted"
@@ -860,10 +841,10 @@ end
 
 -- Which pin each driver of the list belongs to: driver -> { id, cont, wx, wy }; none for a driver this map can't place.
 -- At a place Wuber doesn't know, drivers share a pin when they stand within SPOT yards of the first of them by key. That
--- pin is named after her, so neither a walk nor the order of the list changes its id.
+-- pin is named after the place (a second one there gets a number): who joins, leaves or walks a step does not change its id.
 local SPOT = 70 -- (about a pixel)
 local function pinsOf(list)
-	local pinOf, loose, spots = {}, {}, {}
+	local pinOf, loose, spots, named = {}, {}, {}, {}
 	for _, d in ipairs(list) do
 		if type(d) == "table" and S(d.dest) then
 			local cont, wx, wy, p = placeWorld(d.dest)
@@ -881,7 +862,9 @@ local function pinsOf(list)
 			if not shared and s.cont == me.cont and (s.wx - me.wx) ^ 2 + (s.wy - me.wy) ^ 2 <= SPOT ^ 2 then shared = s end
 		end
 		if not shared then
-			me.id = "at:" .. d.key
+			local name = "at:" .. W.NormPlace(d.dest)
+			named[name] = (named[name] or 0) + 1
+			me.id = named[name] > 1 and name .. "#" .. named[name] or name
 			spots[#spots + 1] = me
 		end
 		pinOf[d] = shared or me
@@ -894,6 +877,7 @@ local function driversOf(out)
 	local list = type(UI.Drivers) == "function" and call(UI.Drivers) or nil
 	if type(list) ~= "table" then list = {} end
 	local pinOf, groups, order = pinsOf(list), {}, {}
+	local quiet = type(W.DriverList) == "table" and W.DriverList.Quiet or nil -- (a very low fare leads nothing: no tag, no place's voice)
 	for _, d in ipairs(list) do
 		local pin = pinOf[d]
 		if pin then
@@ -906,8 +890,9 @@ local function driversOf(out)
 			g[#g + 1] = d
 			-- who speaks for the place: an open driver before any other, then the most prominent
 			local v = type(UI.Prominence) == "function" and N((call(UI.Prominence, d, list))) or 0
-			if d.state == "open" then v = v + 1000 end
-			if v > g.weight then g.best, g.weight = d, v end
+			local low = type(quiet) == "function" and call(quiet, d) == true
+			if d.state == "open" then v = v + (low and 500 or 1000) end
+			if v > g.weight then g.best, g.weight, g.quiet = d, v, low end
 		end
 	end
 	-- the three strongest places get a price tag (the drawing leaves one out where it would cover something)
@@ -923,13 +908,14 @@ local function driversOf(out)
 	out.drivers = pins
 	for i = 1, n do
 		local g = order[i]
-		local e, d, open = itemAt(pins, i, g.id), g.best, g.best.state == "open"
+		local e, d, open = UI.ItemAt(pins, i, g.id), g.best, g.best.state == "open"
 		at(e, g.cont, g.wx, g.wy)
 		e.key, e.place, e.state, e.price = d.key, d.dest, d.state, N(d.price) or 0
 		e.tone, e.dim = d.creator and "gold" or open and "accent" or "muted", not open
 		e.crown = d.creator and "creator" or d.vig and "vig" or nil
 		e.count = #g > 1 and tostring(#g) or nil
-		e.tag = g.rank <= WM.TAGS and money(d.price) or nil
+		e.quiet = g.quiet or nil
+		e.tag = g.rank <= WM.TAGS and not g.quiet and money(d.price) or nil
 		local lines = {}
 		for _, o in ipairs(g) do
 			local wait = o.state == "open" and waitLine(o)
@@ -939,7 +925,7 @@ local function driversOf(out)
 		lines[#lines + 1] = open and W.Lf("Click to book %s.", d.short) or W.L["Click to see this driver."]
 		pinOffer(e, W.Lf("To %s", W.PlaceLabel(d.dest)), table.concat(lines, "\n"), "driver", d.key)
 	end
-	trim(pins, n)
+	UI.CutAfter(pins, n)
 end
 
 -- Your own pin while riders can see you as a driver (never for a private beacon: b.only).
@@ -975,7 +961,7 @@ local function wishesOf(out)
 		end
 		if n >= WM.PINS then return end
 		n = n + 1
-		local e = itemAt(list, n, id)
+		local e = UI.ItemAt(list, n, id)
 		at(e, cont, wx, wy)
 		e.place, e.others, e.mine = place, mine and 0 or riders, mine
 	end
@@ -986,7 +972,7 @@ local function wishesOf(out)
 	end
 	local my = type(B.Mine) == "function" and call(B.Mine) or nil
 	if type(my) == "table" and S(my.place) then add(S(my.place), 1, true) end
-	trim(list, n)
+	UI.CutAfter(list, n)
 	for _, e in ipairs(list) do
 		e.count = tostring(math.min(99, e.others + (e.mine and 1 or 0)))
 		e.title = W.Lf("Wanted: %s", W.PlaceLabel(e.place))
@@ -1021,13 +1007,13 @@ local function routeOf(out, from, to)
 			end
 			if #pts >= 4 then
 				n = n + 1
-				local e = itemAt(r.legs, n, a .. ":" .. b)
+				local e = UI.ItemAt(r.legs, n, a .. ":" .. b)
 				e.kind = p and "flight" or (ZEPPELIN[a] and ZEPPELIN[b]) and "zeppelin" or "boat"
 				e.cont, e.to, e.pts = na[2], nb[2], pts
 			end
 		end
 	end
-	trim(r.legs, n)
+	UI.CutAfter(r.legs, n)
 	if n == 0 then out.route = nil return end
 	out.route = r
 	r.id = id
@@ -1046,7 +1032,8 @@ end
 --   continents    { id, name, where, tone, bounds, cal, calKey }
 --   side          "H" or "A" (unknown counts as Horde); lines { id, kind, cont, to, pts } and points { id, cont, wx, wy, place,
 --                 shown, title, tip }: their number and places change only with side
---   drivers       { id, cont, wx, wy, key, place, state, price, tone, dim, crown, count, tag, offer }
+--   drivers       { id, cont, wx, wy, key, place, state, price, tone, dim, crown, count, quiet, tag,
+--                 offer }
 --   own, me       your pin as a driver { cont, wx, wy, tag, offer }; where you stand { cont, wx, wy }
 --   wishes        { id, cont, wx, wy, place, count, others, mine, title, tip }
 --   route         { id, legs = { id, kind, cont, to, pts }, crossing, onward }
@@ -1060,7 +1047,7 @@ function Mod.Data(arg, out)
 	local V = out.views or {}
 	out.views = V
 	for i, id in ipairs({ "here", "world" }) do
-		local e = itemAt(V, i, id)
+		local e = UI.ItemAt(V, i, id)
 		e.on = id == mode
 		pinOffer(e, id == "here" and W.L["Here"] or W.L["World"], id == "here" and W.L["The zone you're in, with drivers near you."]
 			or W.L["Both continents: flight routes, drivers and bounties."], "view", id)
@@ -1104,10 +1091,10 @@ function Mod.Data(arg, out)
 	end
 	local L = out.legend or {}
 	out.legend = L
-	itemAt(L, 1, "flight").text = W.L["Flight"]
-	itemAt(L, 2, "boat").text = known == "H" and W.L["Boat or zeppelin"] or W.L["Boat"]
-	itemAt(L, 3, "driver").text = W.L["Driver"]
-	itemAt(L, 4, "bounty").text = W.L["Bounty"]
+	UI.ItemAt(L, 1, "flight").text = W.L["Flight"]
+	UI.ItemAt(L, 2, "boat").text = known == "H" and W.L["Boat or zeppelin"] or W.L["Boat"]
+	UI.ItemAt(L, 3, "driver").text = W.L["Driver"]
+	UI.ItemAt(L, 4, "bounty").text = W.L["Bounty"]
 	return out
 end
 
