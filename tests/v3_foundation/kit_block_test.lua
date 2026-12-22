@@ -32,6 +32,8 @@ local function block(state, frame, foot)
 		Paint = function(part, data, f)
 			if state.broken == "Paint" then error("Paint broke") end
 			state.painted, state.paintFoot = data.text, f
+			state.partUp, state.footUp = part:IsVisible(), f and f:IsVisible()
+			if state.paint then state.paint(part, f) end
 		end,
 		Foot = foot and function(parent)
 			state.footPart = frame(parent)
@@ -172,5 +174,56 @@ test("v3 kit block: a part that stands beside something is asked for by itself, 
 	ok(two ~= one, "a part of its own in another place") eq(two:GetParent(), pane, "there")
 	a.on = false
 	eq(UI.BlockPart("testpage", "chip", body), nil, "nothing to show") ok(not one:IsShown(), "hidden")
+	T.clean(w)
+end)
+
+test("v3 kit block: part and foot are on screen while they are painted, and what Paint hides stays hidden", function()
+	local w, c, UI, frame, body, footParent = page()
+	local a, b = { text = "one" }, { text = "two" }
+	UI.Block("testpage", "a", block(a, frame, true)) UI.Block("testpage", "b", block(b, frame, true))
+	local ids = { "a", "b" }
+	local _, foot = UI.BlockParts("testpage", ids, body, footParent)
+	ok(a.partUp and a.footUp, "the very first time too: a slot takes only a button that is drawn")
+	eq(foot, a.footPart, "control: its foot is the page's")
+	-- no offer: the button hides itself
+	a.paint = function(_, f) if f then f:Hide() end end
+	for i = 1, 2 do
+		_, foot = UI.BlockParts("testpage", ids, body, footParent)
+		ok(a.footUp, i .. ": on screen when Paint got it") ok(not a.footPart:IsShown(), i .. ": and hidden as Paint left it")
+		eq(foot, b.footPart, i .. ": the next block's foot is the page's") ok(b.footPart:IsShown(), i .. ": and shows")
+	end
+	a.paint = nil
+	_, foot = UI.BlockParts("testpage", ids, body, footParent)
+	eq(foot, a.footPart, "an offer again: its foot is back") ok(a.footPart:IsShown() and not b.footPart:IsShown(), "alone")
+	-- the part itself: a chip that is one button
+	a.paint = function(part) part:Hide() end
+	UI.BlockParts("testpage", ids, body, footParent)
+	ok(not a.part:IsShown(), "a part its Paint hid stays hidden")
+	a.paint = nil
+	UI.BlockParts("testpage", ids, body, footParent)
+	ok(a.part:IsShown(), "and comes back")
+	T.clean(w)
+end)
+
+test("v3 kit block: a part the page placed itself is not hidden by the list of blocks beside it", function()
+	local w, c, UI, frame, body = page()
+	local chip, one, two = { text = "chip" }, { text = "one" }, { text = "two" }
+	UI.Block("testpage", "chip", block(chip, frame)) UI.Block("testpage", "one", block(one, frame)) UI.Block("testpage", "two", block(two, frame))
+	for i = 1, 2 do
+		UI.BlockPart("testpage", "chip", body)
+		UI.BlockParts("testpage", { "one", "two" }, body)
+		ok(chip.part:IsShown(), i .. ": the chip first, then the list")
+	end
+	UI.BlockParts("testpage", { "one" }, body)
+	UI.BlockPart("testpage", "chip", body)
+	ok(chip.part:IsShown() and one.part:IsShown(), "the list first, then the chip") ok(not two.part:IsShown(), "what left the list is hidden")
+	-- one block that changes its place: from the list to beside the title and back
+	UI.BlockParts("testpage", { "chip", "one" }, body)
+	UI.BlockPart("testpage", "chip", body)
+	UI.BlockParts("testpage", { "one" }, body)
+	ok(chip.part:IsShown(), "out of the list, but asked for by itself")
+	UI.BlockParts("testpage", { "chip", "one" }, body)
+	UI.BlockParts("testpage", { "one" }, body)
+	ok(not chip.part:IsShown(), "back in the list and out of it: hidden")
 	T.clean(w)
 end)

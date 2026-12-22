@@ -175,3 +175,38 @@ test("v3 kit home view: the answer is what shows: the list in Advanced, in a sea
 	reported(W, "nowhere")
 	T.clean(w)
 end)
+
+test("v3 kit home view: going back to Where to? leaves the page exactly as a click on Back does", function()
+	local w, c, W, UI = player()
+	W.SetAdvanced(false)
+	W.db.tipsOn = false -- (a tip card would lie over Back)
+	UI.Show("home")
+	if UI.state.splashing then UI.EndSplash() end
+	UI.RefreshNow()
+	local ui = UI.state
+	local home = ui.screens.home
+	local edit = home.search.edit
+	-- the list as a player leaves it: the cursor in the box (with or without words), the menu of the empty list open, scrolled
+	local function leave(words, how)
+		UI.HomeView("list")
+		w:advance(1)
+		if words then UI.SetSearch(words) w:advance(1) end
+		edit:SetFocus()
+		home.empty.moreOpen, ui.scrollTarget = true, 40
+		ok(edit:HasFocus(), "control: the cursor is in the box")
+		how()
+		local got = { edit:HasFocus(), home.empty.moreOpen, ui.scrollTarget, edit:GetText(), ui.filter, ui.homeList }
+		w:advance(1)
+		ok(H.visible(home.where), "Where to? shows")
+		return got
+	end
+	for _, words in ipairs({ false, "Ratchet" }) do
+		local back = leave(words, function() c:clickOn(home.back) end)
+		local call = leave(words, function() UI.HomeView("where") end)
+		for i, what in ipairs({ "the cursor", "the menu", "the scroll place", "the words", "the search", "the choice" }) do
+			eq(call[i], back[i], (words or "no search") .. ": " .. what)
+		end
+		eq(back[1], false, "control: Back takes the cursor out")
+	end
+	T.clean(w)
+end)
