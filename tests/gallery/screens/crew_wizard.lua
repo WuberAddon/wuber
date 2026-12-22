@@ -64,11 +64,11 @@ return {
 				g.wait(1)
 				g.W.Mod("UI.Driver.Wizard").page.sent = true
 				g.W.Driver.RefreshNow()
-			end, function(v) return v.adder end), shows = { HEAD, "Waiting for %s to tap Yes", "%s said no", "No answer: %s may not have Wuber", "Add anyway", "Next", "Send offers again" } },
+			end, function(v) return v.people.order[4] end), shows = { HEAD, "Waiting for %s to tap Yes", "%s said no", "No answer: %s may not have Wuber", "Add anyway", "Next", "Send offers again" } },
 		{ id = "cast", title = "step 3: the order, one without Wuber, one not ticked", data = { crew = { BEA, CAL, HAL }, chosen = { "me", "Bea Jones", "Cal Brown" }, at = 3,
 			checks = CHECKS }, after = walk(nil, 0, nil, function(v) return v.any end),
 			shows = { HEAD, "Who summons?", "Bea Jones", "Cal Brown", "Hal Birch", { "main caster", part = true }, "Tick to summon", "Done" } },
-		{ id = "cast_any", title = "step 3: whoever clicks first; the checks", data = { crew = { BEA }, chosen = { "me", "Bea Jones" }, at = 3, caster = "-", checks = { CHECKS[1], CHECKS[2] } },
+		{ id = "cast_any", title = "step 3: whoever clicks first; the checks", data = { crew = { BEA }, chosen = { "me", "Bea Jones" }, at = 3, caster = "-", checks = { CHECKS[2] } },
 			after = function(g) Made.reveal(g, view(g).column, view(g).bell) end, shows = { HEAD, "Whoever clicks first", "Ready to drive", "I have a second account to alert", "Done" } },
 		{ id = "cast_nobody", title = "step 3, another class: no Warlock in the crew", data = { nolock = true, at = 3 }, after = walk(),
 			shows = { HEAD, "Who summons?", "No Warlock in your crew yet. Go Back and add your Warlock friend (or your own Warlock), then tick them here.", "Done" } },

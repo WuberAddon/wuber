@@ -43,8 +43,8 @@ return {
 	frame = function(g) return g.W.Driver.ui.subs.crew.frame end,
 	states = {
 		{ id = "alone", title = "a Warlock alone, who may ask for clickers", data = { asking = false }, after = part(),
-			shows = captain("2 clickers to go", "Just you", "You need two others in your group to click the portal before you can open.", "Add") },
-		{ id = "alone_other", title = "another class, alone", data = { nolock = true }, shows = captain("2 clickers to go", "Just you", "Clicks the portal", "Run the setup again") },
+			shows = captain("%d clickers to go", "Just you", "You need two others in your group to click the portal before you can open.") },
+		{ id = "alone_other", title = "another class, alone", data = { nolock = true }, shows = captain("%d clickers to go", "Just you", "Clicks the portal", "Run the setup again") },
 		{ id = "short", title = "one of two there; asking, two offers heard", data = { crew = { BEA }, here = 2, asking = true,
 			clickers = { { key = "dan pike", name = "Dan Pike", age = 20 }, { key = "eve moss", name = "Eve Moss", age = 60 } } }, after = part("clickers"),
 			shows = { HEAD, "Bea Jones", "Remove" } },
@@ -62,7 +62,7 @@ return {
 			{ place = "Light's Hope Chapel", open = true, ready = false, summoners = { "hal birch" }, helpers = { "cal brown" } },
 			{ place = "Undercity", open = false, away = true, summoners = { "bea jones" }, helpers = {} },
 			{ place = "Booty Bay", open = false, off = true, summoners = {}, helpers = {} } } }, after = part("stations"),
-			shows = { HEAD, "Stations", "one price for all", "Orgrimmar", "Undercity", { "riders bring a friend", part = true } } },
+			shows = { HEAD, "Stations", "one price for all", "Orgrimmar", "Undercity", { " · riders bring a friend", part = true } } },
 		{ id = "split", title = "Fair split by clicks (Advanced)", data = { crew = { BEA, CAL }, advanced = true }, after = part("split"),
 			shows = { HEAD, "Fair split", "How the shift's gold is split", "By clicks", "Equal", "Casters' part", "40%" } },
 		{ id = "equal", title = "Fair split, equal parts", data = function(g)

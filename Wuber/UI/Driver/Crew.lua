@@ -352,6 +352,8 @@ local function buildClickers(parent)
 			card:SetWidth(width)
 			card.title:SetWidth(width - 28 - 60)
 			card.desc:SetWidth(width - 28 - 60)
+			card.desc.paraW = width - 28 - 60
+			card.desc:SetPara(card.desc.wuberText)
 			for _, r in ipairs(card.rows) do r:SetWidth(width - 28) end
 			high = clickersCard(v, self, captain)
 		end

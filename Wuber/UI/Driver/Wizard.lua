@@ -866,6 +866,8 @@ local function AddBox(parent, mod)
 		self.data = d
 		if not self.field then
 			self.field = T.Field(c.body, 200, high, { placeholder = d.hint, max = d.max, onEnter = submit })
+			-- (in a language where the hint would be cut, the button goes under the box)
+			self.field.flowMin = function(box) return T.FlowNeed(box.hint) + 2 * box.inset + 2 end
 			c:Row({ self.field, self.add }, { fill = self.field })
 			T.Tip(self.field.edit, function() return f.data.title end, function() return f.data.fieldTip end)
 		end
