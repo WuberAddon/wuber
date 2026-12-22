@@ -20,7 +20,7 @@
 -- Narrow: one column that scrolls, with two rows of milestones (the trophy shelf has all of them). Wide (UI.Fold): every milestone,
 -- in a card in the side pane, and the recap's card at its foot. Simple shows no habits, no milestones and no recap.
 -- The recap's own pieces are blocks (UI.Block) of the page "trips": wrapped_chip (beside the portal), wrapped_card, weekly.
--- UI.trips, for the recap's story, the Lab and tests: body, clip (all of the page), title, view (what lies under it), cue, side =
+-- UI.trips, for the recap's story and tests: body, clip (all of the page), title, view (what lies under it), cue, side =
 -- { holder, clip, card }, wide, column, sideColumn (T.Column), hero, level (.ballerBadge), habits (.habit, .value, .label), rain, cells
 -- (.m, its item; every milestone has one, shown or not), shelfBtn, hCount, rows (the trips' from the top: .trip, its item, .title, .sub,
 -- .price, .stars), wrapCard, wrapChip, week.
@@ -453,12 +453,18 @@ end
 -- A round medal: a tile under its white glyph, or a picture of its own (a rider's level, a driver's title). Not earned: dim.
 -- medal:SetMedal(tile, glyph or nil, earned); a picture that is no icon: medal.paint(texture) puts it there instead.
 local LIT = { 1, 1, 1 } -- on a medal's own colour: white in every theme (the theme's own words are dark in a light one)
-local function dress(f)
+local dress
+function dress(f)
 	-- (the grey tile of a milestone not earned yet is near black: in a light theme a quiet disc stands for it)
 	local pale = f.locked and T.IsLight()
 	f.tile:SetShown(not pale)
 	f.disc:SetShown(pale and true or false)
-	f.glyph:SetVertexColor(T.RGB(pale and "quiet" or LIT, f.locked and not pale and 0.6 or 1))
+	local strength = f.locked and not pale and 0.6 or 1
+	f.glyph:SetVertexColor(T.RGB(pale and "quiet" or LIT, strength))
+	if f.strength ~= strength then -- (in a page that fades in the game takes no other strength: once more after it)
+		f.strength = strength
+		T.AfterFade(f, f, dress)
+	end
 end
 function Mod.Medal(parent, size)
 	local f = CreateFrame("Frame", nil, parent)

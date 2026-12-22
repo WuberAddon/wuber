@@ -1577,8 +1577,40 @@ do
 	end
 	local function colour(t, c) t:SetVertexColor(c[1], c[2], c[3], 1) end
 	-- a strength, told to the game only when it changed enough to be seen
+	-- (held: while the page of a portal fades in the game takes none. They are kept here, and told when it is over. waiting: the
+	-- portals that were drawn meanwhile; what only Full shows is made and thrown then.)
+	local held
+	local waiting = {}
+	local look
+	local function letGo()
+		local all = held or {}
+		held = nil
+		for t, a in pairs(all) do
+			t.wuberA = a
+			t:SetAlpha(a)
+		end
+		local again = waiting
+		waiting = {}
+		for p in pairs(again) do
+			p.level = "off"
+			look(p)
+		end
+	end
+	local function hold(p)
+		if not held then
+			local TH = W.Theme
+			if not (TH and TH.Fades and TH.Fades(p)) then return end
+			held = {}
+			TH.AfterFade(p, letGo, letGo)
+		end
+		waiting[p] = true
+	end
 	local function fade(t, a, coarse)
 		if a < 0 then a = 0 elseif a > 1 then a = 1 end
+		if held then
+			held[t] = a
+			return
+		end
 		local was = t.wuberA
 		if was then
 			local d = a - was
@@ -2036,6 +2068,7 @@ do
 		settle(p)
 		p.burst = nil
 		if not p.built then return end
+		hold(p)
 		p.swirlAt, p.farAt, p.runeAt, p.cometAt = 0, 0, 0, 0
 		p.breath = 1
 		p.swirl:SetRotation(0)
@@ -2050,7 +2083,7 @@ do
 	end
 
 	-- Looks again at whether it is on screen, how it may move and how large a pixel is; true while it moves.
-	local function look(p)
+	function look(p)
 		if W.Plain(call(p, "IsVisible")) ~= true then
 			drop(p)
 			driverOn()
@@ -2059,6 +2092,7 @@ do
 			p.level = "off" -- (drawn again when it is next seen)
 			return false
 		end
+		if (p.level or "off") == "off" then hold(p) end
 		if not p.built then
 			build(p)
 			shape(p)
@@ -2074,7 +2108,7 @@ do
 			return false
 		end
 		if lv == "full" and p.art and p.ringed then
-			if not p.far then
+			if not p.far and not held then
 				buildFull(p)
 				shape(p)
 				paint(p)

@@ -1038,7 +1038,28 @@ do
 						if shown(lt) then on = on + 1 end
 						if lt.wuberWrap == "REPEAT" then rep = rep + 1 end
 					end
-					if pct == 0 then
+					-- (version 3: the window itself is glass, and the moving layers are its own: Wuber's M.LivingGlass)
+					local lg = fn(T, "GlassWindow") and T.GlassWindow() == true and win and win.wuberLivingGlass or nil
+					if lg then
+						local seen = 0
+						for _, ps in ipairs(type(lg.pieces) == "table" and lg.pieces or {}) do
+							local lt = ps[1]
+							layers = layers + 1
+							if shown(lt) and (num(call(lt.GetAlpha, lt)) or 0) > 0 then seen = seen + 1 end
+						end
+						v("glass backdrop", lg.on == true and layers > 0 and seen == layers and not (type(hd) == "table" and hd.glassOn),
+							("%d%%: %d of %d moving layers shown in the glass window, the older backdrop %s"):format(pct, seen, layers,
+								tostring(type(hd) == "table" and hd.glassOn)))
+						local ui = type(W.UI) == "table" and type(W.UI.state) == "table" and W.UI.state or nil
+						local card = (ui and type(ui.screens) == "table" and ui.screens.home) or (ui and ui.pages) or nil
+						local under, over = num(call(win.GetFrameLevel, win)) or 0, card and num(call(card.GetFrameLevel, card)) or nil
+						local range = fn(T, "LookRange") and T.LookRange("glass") or nil
+						local want = range and math.max(range.from, math.min(range.to, pct)) or pct
+						local gp = fn(T, "GlassPercent") and T.GlassPercent(id) or pct
+						v("glass behind cards", (over == nil or under < over) and math.abs(gp - want) <= (range and range.step or 1)
+							and math.abs((num(T.glassK) or 1) - (1 - gp / 100)) < 0.005,
+							("asked %d%%, is %s%%, k=%.2f, the window's level %d, the cards' %s"):format(pct, tostring(gp), num(T.glassK) or -1, under, tostring(over)))
+					elseif pct == 0 then
 						v("glass backdrop", not (type(hd) == "table" and hd.glassOn) and not (type(hd) == "table" and shown(hd.glassFrame)),
 							"0%: the moving layers are off (" .. on .. " of " .. layers .. " shown)")
 					else
