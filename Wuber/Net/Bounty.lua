@@ -196,7 +196,7 @@ end
 ---------------------------------------------------------------------------
 
 -- The rider pins a bounty for a place no open driver serves. copper is clamped to the
--- network's fares. A newer one replaces the rider's older one. The place is also watched
+-- fares a player may name (1g or more; one heard from an older Wuber may say 50s and stays as said). A newer one replaces the rider's older one. The place is also watched
 -- (the "now summons to" toast). Returns true, or false and why: "place" (not a known town,
 -- city or dungeon), "served" (an open driver serves it), "ride" (a ride is under way).
 function Bounty.Pin(place, copper)
@@ -341,7 +341,7 @@ function Mod.heard(addr, name, key, f)
 	-- (one counted update per sender a minute; a newer bounty for another place or price replaces the older one
 	-- after CHANGE_GAP, so a delay in the rider's queue between the two sends cannot keep the old one up)
 	local was = bySender[key] and W.bounties[bySender[key]] and W.bounties[bySender[key]][key]
-	local changed = not (was and bySender[key] == place and was.copper == clamp(copper, W.MIN_PRICE, NETK.MAX_PRICE))
+	local changed = not (was and bySender[key] == place and was.copper == clamp(copper, W.MIN_PRICE_HEARD, NETK.MAX_PRICE))
 	if last[key] and t - last[key] < (changed and BK.CHANGE_GAP or BK.SENDER_GAP) then return end
 	last[key] = t
 	forget(key)
@@ -357,7 +357,7 @@ function Mod.heard(addr, name, key, f)
 	end
 	local list = W.bounties[place] or {}
 	W.bounties[place] = list
-	list[key] = { copper = clamp(copper, W.MIN_PRICE, NETK.MAX_PRICE), at = t,
+	list[key] = { copper = clamp(copper, W.MIN_PRICE_HEARD, NETK.MAX_PRICE), at = t,
 		untilAt = t + netInt(f[4], 1, 30, 30) * 60, name = name }
 	bySender[key] = place
 	senders = senders + 1

@@ -761,11 +761,11 @@ local function onRequest(ride)
 			beaconNow()
 			return
 		end
-		kept = math.max(W.MIN_PRICE, math.floor(price))
+		kept = math.max(W.MIN_PRICE_HEARD, math.floor(price)) -- (one riders were shown: WUBER HOUR's too)
 	end
 	-- (always locked at request time, a later price change never
 	-- reaches this rider)
-	kept = kept or math.max(W.MIN_PRICE, math.floor(current))
+	kept = kept or math.max(W.MIN_PRICE_HEARD, math.floor(current))
 	local cancelledAt = NET.cancelled[key] -- the rider cancelled the ride before this request
 	NET.held[key], NET.cancelled[key] = nil, nil
 	-- 2.3.0: a new ride id from a rider whose old row (another ride, e.g. a paid one that failed) is

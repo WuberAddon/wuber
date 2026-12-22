@@ -425,7 +425,7 @@ local function highestFare(b)
 	local most = tonumber(type(ch) == "table" and ch.price) or 0
 	for _, e in ipairs(DR.recentPaid) do most = math.max(most, tonumber(e.fare) or 0) end
 	for _, v in pairs(b) do most = math.max(most, tonumber(v.cover) or 0) end
-	return math.max(most, W.MIN_PRICE or 0)
+	return math.max(most, W.MIN_PRICE_HEARD or 0)
 end
 
 -- An IOU fact (a crew window's, or mine through DR.Do): the book, merged.

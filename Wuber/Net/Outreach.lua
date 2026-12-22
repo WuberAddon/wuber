@@ -66,7 +66,7 @@ function W.AdvertText(dest, price, wuberHour)
 	local d = W.CleanDest(dest)
 	local p = W.ExactPlace and W.ExactPlace(d)
 	if p then d = p.name end
-	price = math.max(W.MIN_PRICE, localInt(price) or W.MIN_PRICE)
+	price = math.max(W.MIN_PRICE_HEARD, localInt(price) or W.MIN_PRICE) -- (the fare really asked: WUBER HOUR's 67s too)
 	if wuberHour then
 		local body
 		if d ~= "" and d ~= "Unknown" then
