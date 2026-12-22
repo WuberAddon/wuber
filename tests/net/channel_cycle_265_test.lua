@@ -27,17 +27,27 @@ local function chan(c) return c.W.Mod("Net.Channels") end
 -- Riders who are looking: they ask (W.Ping) every 30 s while until_ runs.
 local function looking(...) askers = { ... } end
 
+-- Pure timer-driven wait: raises frameStep while no UI animation/popup is checked, then restores it.
+local function fastAdvance(w, secs, step)
+	local prev = w.frameStep
+	if (step or 5) > prev then w.frameStep = step or 5 end
+	w:advance(secs)
+	w.frameStep = prev
+end
+
 -- Steps the world until fn() is true or limit seconds pass; returns the seconds it took (nil: never).
 local function until_(w, limit, fn)
-	local start, asked = w.time, -1e9
+	local start, asked, prev = w.time, -1e9, w.frameStep
+	if prev < 1 then w.frameStep = 1 end
 	while w.time - start <= limit do
-		if fn() then return w.time - start end
+		if fn() then w.frameStep = prev return w.time - start end
 		if w.time - asked >= 30 then
 			asked = w.time
 			for _, r in ipairs(askers) do if r.alive and r.W.Ping then r.W.Ping() end end
 		end
 		w:advance(0.5)
 	end
+	w.frameStep = prev
 	return nil
 end
 local function never() return false end
@@ -209,7 +219,7 @@ test("channel cycle 265 B8 v3: a refusal that passes is no death; none counts wi
 	w:advance(25) -- (a hiccup: the game takes the name back)
 	w.disabledChannels[first:lower()] = nil
 	for _, ch in ipairs(d.player.channels) do if ch.name:lower() == first:lower() then ch.deaf = nil end end
-	w:advance(600)
+	fastAdvance(w, 600, 10)
 	eq(d.W.CHANNEL, first, "still on the first name")
 	eq(d.W.OnNetwork(), true, "in it")
 	eq(chan(d).status().kills24, 0, "no strike")
@@ -237,17 +247,17 @@ test("channel cycle 265 B8 v2: echoes 8 s late for 3 minutes kill nothing; a 3-m
 		local first = d.W.CHANNEL
 		-- late echoes: 8 s for three minutes
 		w.echoDelay = function(c) return c == d and 8 or nil end
-		w:advance(180)
+		fastAdvance(w, 180, 5)
 		w.echoDelay = nil
-		w:advance(420)
+		fastAdvance(w, 420, 10)
 		eq(d.W.CHANNEL, first, "seed " .. seed .. ": late echoes: still on the first name")
 		eq(chan(d).status().signs, 0, "seed " .. seed .. ": late echoes: no sign")
 		eq(deadCount(d), 0, "seed " .. seed .. ": late echoes: nothing dead")
 		-- an outage: none of her messages comes back anywhere for 3 minutes
 		w.echoDelay = function(c) return c == d and math.huge or nil end
-		w:advance(180)
+		fastAdvance(w, 180, 5)
 		w.echoDelay = nil
-		w:advance(1500)
+		fastAdvance(w, 1500, 10)
 		eq(d.W.CHANNEL, first, "seed " .. seed .. ": after the outage she speaks on the same LIVE")
 		eq(d.W.OnNetwork(), true, "seed " .. seed .. ": and is in it")
 		eq(deadCount(d), 0, "seed " .. seed .. ": no dead name")
@@ -262,14 +272,14 @@ test("channel cycle 265 B14 v2: three outages in an hour pause nothing: every Wu
 	local d = openDriver(w, ANITA)
 	local first = d.W.CHANNEL
 	w.echoDelay = function(c) return c == d and math.huge or nil end
-	w:advance(3600)
+	fastAdvance(w, 3600, 10)
 	local st = chan(d).status()
 	ok(st.outages >= 3, "three outages or more in the hour (" .. st.outages .. ")")
 	eq(deadCount(d), 0, "no dead name")
 	eq(st.kills24, 0, "no strike")
 	eq(st.paused, false, "no pause")
 	w.echoDelay = nil
-	w:advance(2400)
+	fastAdvance(w, 2400, 10)
 	eq(d.W.CHANNEL, first, "the silence over: the same LIVE")
 	eq(d.W.OnNetwork(), true, "in it")
 	eq(deadCount(d) + chan(d).status().kills24, 0, "still nothing dead or counted")
@@ -436,7 +446,7 @@ test("channel cycle 265 B9: dead is for good per world: never joined again, in t
 	w:disableChannel(first)
 	ok(until_(w, DIES, function() return on(d, 2) and deadCount(d) == 1 end) ~= nil, "moved on, the first name dead")
 	local killedAt = w.time
-	w:advance(3 * 3600)
+	fastAdvance(w, 3 * 3600, 10)
 	eq(joinsAfter(dj, first, killedAt), 0, "the dead name was not joined again in three hours")
 	local saved = w:logout(d)
 	local d2 = T.driver(w, ANITA, { saved = saved })
@@ -584,7 +594,7 @@ test("channel cycle 265 B8 v4: a name skipped again in the same session is skipp
 		local left = chan(d).skipLeft(n3)
 		ok(math.abs(left - want[k]) <= 1, "skip " .. k .. ": " .. want[k] .. " s (" .. left .. ")")
 		if k < 3 then
-			w:advance(want[k] + 1)
+			fastAdvance(w, want[k] + 1, 10)
 			eq(chan(d).skipped(n3), false, "skip " .. k .. " ran out")
 		end
 	end
@@ -822,7 +832,7 @@ test("channel cycle 265 B14: three strikes in 24 h pause channels in that world 
 	ok(st.pausedUntil and math.abs(st.pausedUntil - (d.env.time() + 86400)) <= 30, "for 24 h from the third strike")
 	eq(d.W.OnNetwork(), false, "off every Wuber channel")
 	local at = w.time
-	w:advance(2 * 3600)
+	fastAdvance(w, 2 * 3600, 10)
 	local n = 0
 	for _, list in pairs(dj) do for _, t in ipairs(list) do if t > at then n = n + 1 end end end
 	eq(n, 0, "no channel join while paused")
@@ -886,7 +896,7 @@ local function floorFigures(seed, killMidway)
 	ok(chan(d).status().paused, "seed " .. seed .. ": the driver's world is paused")
 	local t0, shown, samples = w.time, 0, 0
 	for _ = 1, 120 do
-		w:advance(5)
+		fastAdvance(w, 5, 5)
 		samples = samples + 1
 		if hears(r, d) then shown = shown + 1 end
 	end
@@ -999,7 +1009,7 @@ test("channel cycle 265 B8 v3: 30 locked names: no channel for 30 minutes, then 
 	eq(ourJoined(d), 0, "in no Wuber name")
 	eq(chan(d).status().kills24 + deadCount(d), 0, "nothing dead, no strike")
 	eq(chan(d).status().paused, false, "not the 24 h pause")
-	w:advance(1700)
+	fastAdvance(w, 1700, 10)
 	eq(ourJoined(d), 0, "still none 28 minutes later")
 	ok(until_(w, 300, function() return on(d, 1) end) ~= nil, "after 30 minutes: tried again, on name 1")
 	T.clean(w)
@@ -1113,7 +1123,7 @@ local function beforeLookDown(seed)
 	local names = chan(d).Names(3)
 	chan(d).lock(names[1], "password")
 	ok(until_(w, 60, function() return on(d, 2) end) ~= nil, "on name 2" .. why(d))
-	w:advance(1700)
+	fastAdvance(w, 1700, 10)
 	eq(chan(d).status().lookDowns, 0, "no look down while name 1 is skipped")
 	return w, d, names
 end
@@ -1313,7 +1323,7 @@ test("channel cycle 265 B8 v3: LIVE silent but joinable (an owner muted her, no 
 		ok(not inList(d, first), "seed " .. seed .. ": the silent name was left")
 		eq(d.W.CHANNEL, chan(d).Name(2), "seed " .. seed .. ": speaking on name 2")
 		w:muteChannel(first, d, false)
-		w:advance(1500)
+		fastAdvance(w, 1500, 10)
 		eq(d.W.CHANNEL, chan(d).Name(2), "seed " .. seed .. ": still speaking on name 2 while the skip runs (only her own echo moves her)")
 		local saved = w:logout(d)
 		local d2 = openDriver(w, ANITA, { saved = saved })
@@ -1483,7 +1493,7 @@ test("channel cycle 265 B9 v4: after a session of locks and silence, a /reload: 
 	local saved3 = w:logout(d3)
 	saved3.Wuber.chanCycle.worlds[world].dead[names[1]:lower()] = d2.env.GetServerTime() - 8 * 86400
 	local d4 = openDriver(w, ANITA, { saved = saved3 })
-	w:advance(2400)
+	fastAdvance(w, 2400, 10)
 	eq(d4.W.CHANNEL, names[2], "DEAD_LIFE unset: never tried, not even by a look down")
 	T.clean(w)
 end)

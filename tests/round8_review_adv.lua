@@ -536,7 +536,10 @@ test("r8 rereview R6: an offer the rider never saw lapses in the book; the rider
 	s.w:advance(2)
 	eq(s.r.W.Raincheck.Mine()[1].state, "offered", "Wuber's copy: offered")
 	local saved = s.w:logout(s.r)
+	local prevStep = s.w.frameStep
+	s.w.frameStep = 5
 	s.w:advance(1900)
+	s.w.frameStep = prevStep
 	eq(iou(s.ana)[id].state, "void", "the book: lapsed")
 	local r2 = s.w:addClient(TESTCHAR, { spot = "Orgrimmar", class = "MAGE", money = 1000000, saved = saved })
 	r2.W.VERSION = "2.3.0"
@@ -567,7 +570,10 @@ end)
 test("r8 rereview R8: a lag-drop longer than 10 min: the failed paid ride after a relog 15 min later", function()
 	local s = failedPaid()
 	local saved = s.w:logout(s.r)
+	local prevStep = s.w.frameStep
+	s.w.frameStep = 5
 	s.w:advance(900)
+	s.w.frameStep = prevStep
 	local r2 = s.w:addClient(TESTCHAR, { spot = "Orgrimmar", class = "MAGE", money = 1000000, saved = saved })
 	r2.W.VERSION = "2.3.0"
 	s.w:advance(3)

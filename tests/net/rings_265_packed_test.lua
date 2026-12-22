@@ -671,7 +671,7 @@ end)
 ---------------------------------------------------------------------------
 
 local function scene(riderVer)
-	local w = T.newWorld({ seed = SEED + 40 })
+	local w = T.newWorld({ seed = SEED + 40, frameStep = 1 })
 	local ds = {}
 	for i = 1, 14 do ds[i] = R.driver(w, dname(i), { netOnly = true, rewrite = R.onLists, spot = SPOT, version = NEW, packed = true }) end
 	T.settle(w)

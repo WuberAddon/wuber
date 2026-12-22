@@ -99,14 +99,20 @@ test("channel join 265: a refused join is given up at once: one leave, no second
 		local joins = countJoins(w, r)
 		T.settle(w, 10)
 		T.goOnline(d)
+		local prevStep = w.frameStep
+		w.frameStep = 5
 		w:advance(300)
+		w.frameStep = prevStep
 		eq(r.refusedJoins, 1, "seed " .. seed .. ": the game refused the first join")
 		eq(r.leftChannels, 1, "seed " .. seed .. ": exactly one leave")
 		eq(joins[1], 1, "seed " .. seed .. ": no second join yet")
 		eq(r.W.OnNetwork(), false, "seed " .. seed .. ": not left listed in a channel that hears nothing")
 		eq(barredLines(r), 1, "seed " .. seed .. ": one line in the find log")
 		ok(not r.W.net.warned, "seed " .. seed .. ": no failed-join line")
+		prevStep = w.frameStep
+		w.frameStep = 5
 		w:advance(360)
+		w.frameStep = prevStep
 		eq(joins[1], 2, "seed " .. seed .. ": one quiet try after 10 min")
 		eq(r.W.OnNetwork(), true, "seed " .. seed .. ": the game takes it: back on WuberNet")
 		ok(r.W.ChannelIndex() > gameMax(r), "seed " .. seed .. ": still after the game's channels")
