@@ -535,7 +535,10 @@ local function placesCardRow(parent, w)
 		if r.e and not r.e.mine and Here(r.e.place) then return W.L["Serve it"] end
 		return W.L["Places right now"]
 	end, function()
-		if r.e and r.e.mine then return W.L["See all places Wuber hears right now and in the last hour."] end
+		if r.e and r.e.mine then
+			local Tip = W.L["See all places Wuber hears right now and in the last hour."]
+			return Tip
+		end
 		if r.e and Here(r.e.place) then
 			return W.Lf("Opens your price and place with %s chosen. Riders who wanted it hear you serve it.", W.PlaceLabel(r.e.place))
 		end
