@@ -30,6 +30,7 @@ local BirdMod = W.Mod("UI.Bird")
 local N = KitMod.N
 local S = KitMod.S
 local call = KitMod.call
+local duration = KitMod.duration
 local inCombat = KitMod.inCombat
 local money = KitMod.money
 local myKey = KitMod.myKey
@@ -45,6 +46,220 @@ local A = T.Animate
 local UI = W.UI
 
 local CHECK = 1 -- the Mage tip looks at its surroundings this often while it is up (seconds)
+
+local HELPER_URL, MAGE_URL = "wuber.io/helper", "wuber.io/mage"
+local REALM_TYPES = { { id = "PvE", label = "PvE" }, { id = "PvP", label = "PvP" }, { id = "RP", label = "RP" },
+	{ id = "RPPvP", label = "RP-PvP" }, { id = "HC", label = "Hardcore" } }
+
+local function charData()
+	local okC, c = pcall(W.Char)
+	return okC and type(c) == "table" and c or nil
+end
+
+-- What the cards show now: the argument of Mod.Data for each. Only the rules under [end] and the acts change it.
+--   flight  key, name, place and price of the driver, left (seconds to the landing), wait (what their summon takes); spot: where
+--           the player left the card, { left, bottom }
+--   nudge   status ("none" or "stale"), fix (true once How to fix was clicked)
+--   mage    how (true once How it works was clicked)
+--   realm   region ("EU" or "US"), guess (the type most players here claim)
+Mod.Kept = { flight = { view = "flight" }, copy = { view = "copy" }, nudge = { view = "nudge" }, helper = { view = "helper" },
+	mage = { view = "mage" }, realm = { view = "realm", region = "EU" } }
+
+-- set by the drawing below. away(view, now) puts a card off the screen (now: without the fade), redraw(view) draws an open one again.
+local away, redraw
+
+-- [data]
+
+-- "About %s min left. A summon takes about %s sec." -> its two sentences, the first without its full stop; one of another shape
+-- is the first whole (nothing is lost, only not divided)
+local function divide(text)
+	local one, two = text:match("^(.-)%.%s+(.+)$")
+	if not one then one, two = text:match("^(.-)\227\128\130%s*(.+)$") end -- (the full stop of the Chinese files)
+	return one or text, two
+end
+local function bare(text) return (text:gsub("%.$", ""):gsub("\227\128\130$", "")) end
+
+local FIELDS = { "main", "quiet", "guide", "region", "address", "line", "who", "fare", "tip", "key" }
+
+-- Mod.Data(arg, out) -> out: title (the one large line), line (the quiet one under it), an offer's who and fare, and the buttons
+-- main and quiet; mage: guide and address once How it works was clicked; copy: address; realm: region and types (one offer
+-- each). arg: one of Mod.Kept.
+local view = {}
+function Mod.Data(arg, out)
+	out = out or {}
+	for _, name in ipairs(FIELDS) do out[name] = nil end
+	out.view = arg.view
+	view[arg.view](arg, out)
+	return out
+end
+
+function view.flight(arg, out)
+	local wait, left = N(arg.wait) or 30, math.max(60, N(arg.left) or 60)
+	local secs, mins = math.floor(wait + 0.5), math.floor(left / 60)
+	local place = W.PlaceLabel(S(arg.place)) or ""
+	out.key, out.fare = arg.key, money(arg.price)
+	out.title = divide(W.L["Summon %s. Fly %s."]):format(wait < 60 and W.Lf("%s sec", secs) or W.Lf("about %s", duration(wait)),
+		W.Lf("about %s", duration(left)))
+	out.line = divide(W.L["About %s min left. A summon takes about %s sec."]):format(mins, secs)
+	out.who = (S(arg.name) or "") .. " · " .. place
+	out.tip = W.Lf("The summon is at %s: check your world map to see it.", place)
+	local bookTip = W.L["Opens Wuber on this driver. You still click Request yourself."]
+	out.main = { label = W.L["Book"], act = "book", arg = arg.key, style = "primary", tip = bookTip }
+end
+
+function view.copy(_, out)
+	out.title, out.line, out.address = W.L["Get Wuber Helper"], W.L["Press Ctrl+C to copy, then paste in your browser."], HELPER_URL
+end
+
+function view.nudge(arg, out)
+	if arg.status == "stale" then
+		out.title, out.line = divide(W.L["Your Wuber Helper isn't updating. Is it running?"])
+		if arg.fix then
+			out.line = W.L["Make sure it is running (look for its icon by your clock), then type /reload."]
+		else
+			local fixTip = W.L["Shows how to get it running again."]
+			out.main = { label = W.L["How to fix"], act = "fix", style = "primary", tip = fixTip }
+		end
+	else
+		out.title, out.line = W.L["Find drivers faster"], W.L["The Wuber Helper finds open drivers on every layer in seconds."]
+		local getTip = W.L["Shows the web address so you can copy it."]
+		out.main = { label = W.L["Get it"], act = "copy", arg = "nudge", style = "primary", tipTitle = W.L["Get Wuber Helper"], tip = getTip }
+	end
+	local laterTip = W.L["Hide this card. It can come back after 3 days."]
+	out.quiet = { label = W.L["Not now"], act = "close", arg = "nudge", style = "dark", tip = laterTip }
+end
+
+function view.helper(_, out)
+	out.title = W.L["Find drivers even when channels are busy"]
+	out.line = W.L["Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."]
+	local getTip, laterTip = W.L["Shows the web address so you can copy it."], W.L["Hide this card. It can come back after 3 days."]
+	out.main = { label = W.L["Get it"], act = "copy", arg = "helper", style = "primary", tipTitle = W.L["Get Wuber Helper"], tip = getTip }
+	out.quiet = { label = W.L["Not now"], act = "later", style = "dark", tip = laterTip }
+end
+
+function view.mage(arg, out)
+	local one, two = divide(W.L["You're a Mage. Riders need your food and water."])
+	out.title = bare(two or one) -- (a Mage knows the first half)
+	out.line = W.L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."]
+	out.main = { label = W.L["Set it up"], act = "setUp", style = "primary" }
+	if arg.how then
+		out.guide, out.address = W.L["Watch the 3-minute guide: wuber.io/mage"], MAGE_URL
+	else
+		out.quiet = { label = W.L["How it works"], act = "how", style = "dark" }
+	end
+end
+
+function view.realm(arg, out)
+	local why, tap = divide(W.L["The game doesn't say on this server. Tap it once and Wuber remembers it here."])
+	out.title, out.line, out.region = W.L["Which server type are you on?"], tap or why, arg.region
+	out.types = out.types or {}
+	for i, t in ipairs(REALM_TYPES) do
+		local o = out.types[i] or { act = "realm", arg = t.id }
+		o.label, o.style = W.L[t.label], arg.guess == t.id and "violet" or "dark"
+		out.types[i] = o
+	end
+	out.quiet = { label = W.L["Not now"], act = "close", arg = "realm", style = "ghost" }
+end
+
+-- [acts]
+
+-- Nothing here books, asks or sends for a ride. Book opens the page of the driver; its own button asks.
+Mod.Acts = {}
+
+-- a card goes and that is all: Not now where the rules count from the showing
+function Mod.Acts.close(which)
+	away(which)
+	return true
+end
+
+function Mod.Acts.book(key)
+	away("flight", true)
+	if not key then return false, "gone" end
+	if UI.Toggle and not (UI.IsShown and UI.IsShown()) then UI.Toggle(true) end
+	UI.Picked("request") -- (the player's own pick, so the page's first click counts)
+	UI.Show("confirm", key)
+	return true
+end
+
+-- "Don't show" on the offer in the air (the card goes by itself after it)
+function Mod.Acts.flightOff()
+	if W.db then W.db.midFlight = false end
+	W.Fire("SETTINGS", "midFlight")
+	UI.Toast(W.L["No more offers while you fly. To get them back, turn Flight offers off and on in Settings (Riding)."], "info")
+	return true
+end
+
+-- the player dragged that card: { left, bottom }
+function Mod.Acts.moved(spot)
+	if W.db then W.db.flightCardPos = { spot[1], spot[2] } end
+	return true
+end
+
+-- Get it: that card goes, and the web address to copy comes in its place
+function Mod.Acts.copy(from)
+	away(from, true)
+	UI.ShowHelperCopy()
+	return true
+end
+
+function Mod.Acts.fix()
+	Mod.Kept.nudge.fix = true
+	redraw("nudge")
+	return true
+end
+
+function Mod.Acts.nudgeOff()
+	if W.db then W.db.helperNudgeOff = true end
+	return true
+end
+
+function Mod.Acts.later()
+	if W.db then W.db.helperCardLaterAt = time() end
+	away("helper")
+	return true
+end
+
+function Mod.Acts.helperOff()
+	if W.db then W.db.helperCardOff = true end
+	return true
+end
+
+-- Set it up: the tip has done its job on this character; the Wuber window opens on the Mage console
+function Mod.Acts.setUp()
+	local c = charData()
+	if c then
+		local t = type(c.mageTip) == "table" and c.mageTip or {}
+		t.done = true
+		c.mageTip = t
+	end
+	away("mage", true)
+	if UI.Toggle and not (UI.IsShown and UI.IsShown()) then UI.Toggle(true) end
+	if type(W.Eats) == "table" then call(W.Eats.OpenMage) end
+	return true
+end
+
+-- How it works: the guide line and its address to copy; the card stays
+function Mod.Acts.how()
+	Mod.Kept.mage.how = true
+	redraw("mage")
+	return true
+end
+
+function Mod.Acts.region(id)
+	Mod.Kept.realm.region = id == "US" and "US" or "EU"
+	redraw("realm")
+	return true
+end
+
+-- One tap: this server's realm type (W.SetRuleset: remembered for the server, never asked again there)
+function Mod.Acts.realm(id)
+	local rs = Mod.Kept.realm.region .. "-" .. tostring(id)
+	local ok = type(W.SetRuleset) == "function" and call(W.SetRuleset, rs) == true
+	away("realm", true)
+	return ok
+end
+
+-- [end]
 
 ---------------------------------------------------------------------------
 -- Helper copy box & login nudge card (2.6.3 step 16)
