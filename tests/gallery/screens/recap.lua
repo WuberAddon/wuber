@@ -26,6 +26,7 @@ local function open(g)
 	g.UI.SelectTab("Trips")
 	local now = g.env.date("*t", g.env.GetServerTime())
 	g.W.Mod(STORY).Open(now.year, now.month - 1)
+	g.W.Mod(STORY).Story().paused = true -- (as under the mouse: the slide of this state stays, however long the looks take)
 end
 local function slide(n)
 	return function(g)
@@ -60,6 +61,6 @@ return {
 			shows = { "%s in short", "From your last 100 rides" } },
 		{ id = "long_driver", title = "a long name alone", data = { rides = 100, long = true }, after = slide(3), shows = { "Favourite driver" } },
 		{ id = "only_drove", title = "a month of only driving", data = DROVE, shows = { "Your %s in Azeroth", "Riders served: %s" } },
-		{ id = "only_drove_short", title = "a month of only driving, in short", data = DROVE, after = slide(3), shows = { "%s in short", "Riders served" } },
+		{ id = "only_drove_short", title = "a month of only driving, in short", data = DROVE, after = slide(3), shows = { "%s in short" } },
 	},
 }

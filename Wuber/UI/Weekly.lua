@@ -316,7 +316,7 @@ Mod.Acts = {
 -- [draw]
 -- One card (UI.Float) with two pages: as it comes by itself, a portal, its title and two buttons; and opened, the week: its largest number
 -- under the portal, what belongs to it in a card for the rider and one for the driver, and the medals of the week.
-local K = { W = 360, ROOM = 480, HIGH = 620, STRAY = 0.35, x = 14, medal = 34, medals = 4, word = 74 }
+local K = { W = 376, ROOM = 480, HIGH = 620, STRAY = 0.35, x = 14, medal = 34, medals = 4, word = 84 }
 -- the portal: alone over the words, from least to most; or beside them, when a rider's and a driver's week both want their room
 local RING = { most = 136, least = 72, step = 4, side = 104, gap = 14 }
 local card
@@ -409,7 +409,7 @@ local function buildCard()
 	c.medals = {}
 	for i = 1, K.medals do c.medals[i] = buildMedal(col.body) end
 	c.groups[1] = col:Add(WR.Facts(col.body), { gap = "gap.big" })
-	c.medalRow = col:Add(col:Grid(c.medals, { cols = K.medals }), { gap = "gap.big" })
+	c.medalRow = col:Add(col:Grid(c.medals, { cols = K.medals, gap = 2 }), { gap = "gap.big" })
 	c.groups[2] = col:Add(WR.Facts(col.body), { gap = "gap.usual" })
 	-- [See my week] opens the page with the numbers, [Not now] closes it as seen; opened, the one button is [Got it]. c.got is the
 	-- main button in both.
