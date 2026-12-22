@@ -909,6 +909,7 @@ end
 --   starting[key]  { at, rider }: the game says this crew Warlock casts, their CAST message is not here yet
 --   one            true: one portal at a time until the next login or /reload
 --   misses         casts refused in a row while another portal was up
+--   closed         my last portal whose end was seen (castUnder)
 --   watch          summons whose box is looked for, for the counts of /wuber debug (DR.PortalFacts; no names are saved)
 local two = { up = {}, starting = {}, misses = 0, watch = {} }
 local CUT, STARTING = 1.5, 6
@@ -1350,6 +1351,7 @@ local function finish(ok)
 	if not cast then return end
 	if ok and cast.holds then heldHelpers(cast, now(), true) end
 	DR.cast, DR.castIntent, DR.castIdle = nil, nil, nil
+	two.closed = cast.stopAt and cast or nil
 	DR.castOver = cast.stopAt or now()
 	if ok and cast.name then pcall(markSummonDone, cast.name) end
 	if cast.name then call("Do", "END", cast.name, ok and 1 or 0) end
@@ -1455,11 +1457,26 @@ end
 -- A CAST was heard (Drive.Queue): from now on the message says who is being summoned.
 function DR.CastHeard(key) two.starting[key] = nil end
 
+-- My own portal that a cast starting now falls on: still open, or closed by that very cast (the game may tell its end first, and
+-- two clicks this window heard of have it down as done by then). Not one whose Soul Shard has gone: that summon was done.
+local function castUnder()
+	local cast = DR.cast
+	if not cast then
+		cast = two.closed
+		local had, mid = cast and num(cast.shards), cast and num(cast.shardsMid)
+		if not (had and mid and mid >= had) then return nil end -- (the shards cannot tell)
+	end
+	if not (cast.channel and cast.name) or shardProof(cast) then return nil end
+	if (cast.stopped or cast == two.closed) and now() - cast.stopAt >= 0.5 then return nil end
+	return cast
+end
+
 W.On("UNIT_SPELLCAST_START", function(unit, guid, spellID)
 	if mine(unit) and not theirs(spellID) and isRitual(spellID) then
-		local cast = DR.cast
-		if cast and cast.channel and cast.name and crewed() and not shardProof(cast) and (not cast.stopped or now() - cast.stopAt < 0.5) then
+		local cast = crewed() and castUnder()
+		if cast then
 			-- cast again over my own open portal (the button never does that): does that rider still get the summon?
+			two.last = nil -- (it was not done: this is no cast after it)
 			fact("over")
 			two.watch[#two.watch + 1] = { kind = "overGot", at = cast.at, riders = { W.Key(cast.name) } }
 		end
@@ -1748,19 +1765,22 @@ local function gotSummon(key, at)
 	return type(c) == "table" and num(c.arrivedAt) ~= nil and c.arrivedAt >= at
 end
 
--- The summons looked after for the counts: every rider of it got one -> counted; a minute and a half without -> not.
+-- The summons looked after for the counts: every rider of it got one -> counted; a minute and a half without -> not, and not
+-- either once I cast on that rider again: a box from then on is the new summon's.
 local function watchSummons(t)
 	for i = #two.watch, 1, -1 do
 		local x = two.watch[i]
 		x.got = x.got or {}
-		local all = true
+		local all, again = true, false
 		for n = 1, (x.kind == "twoGot" and 2 or 1) do
 			local key = x.riders[n]
-			if key and not x.got[key] and gotSummon(key, x.at) then x.got[key] = true end
+			local e = key and seen[key]
+			if key and not x.got[key] and e and (num(e.cast) or x.at) > x.at then again = true
+			elseif key and not x.got[key] and gotSummon(key, x.at) then x.got[key] = true end
 			if not (key and x.got[key]) then all = false end
 		end
 		if all then fact(x.kind) end
-		if all or t - x.at > 90 then table.remove(two.watch, i) end
+		if all or again or t - x.at > 90 then table.remove(two.watch, i) end
 	end
 end
 
