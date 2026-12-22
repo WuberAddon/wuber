@@ -247,6 +247,8 @@ local function masksOf(obj)
 	return out
 end
 
+-- (a copy: the game's stand-in writes the next colour into the same table, and the pictures of a run are written when its last screen is up)
+local function kept(c) return type(c) == "table" and { unpack(c) } or c end
 local function gradStop(c) return { c.r, c.g, c.b, c.a or 1 } end
 local function texItem(obj, r, z, a, clip)
 	local s = S[obj]
@@ -256,7 +258,7 @@ local function texItem(obj, r, z, a, clip)
 	if path == nil and s.atlas then path = "atlas:" .. tostring(s.atlas) end
 	if path == nil or path == "" or flips(s) then return nil end
 	local g = type(s.gradient) == "table" and s.gradient or nil
-	return { k = "tex", z = z, a = a, box = { r.l, r.b, r.l + r.w, r.b + r.h }, clip = clip, path = tostring(path), color = s.color, vertex = s.vertex,
+	return { k = "tex", z = z, a = a, box = { r.l, r.b, r.l + r.w, r.b + r.h }, clip = clip, path = tostring(path), color = kept(s.color), vertex = kept(s.vertex),
 		blend = s.blend, coord = s.texCoord and { unpack(s.texCoord) }, tile = tiles(s), masks = masksOf(obj), free = free[obj], rot = tonumber(s.rotation) or 0, grey = s.desaturated or nil,
 		gradDir = g and g[1] or nil, grad = g and { gradStop(g[2]), gradStop(g[3]) } or nil }
 end
