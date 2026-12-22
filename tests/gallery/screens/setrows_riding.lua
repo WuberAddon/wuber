@@ -38,4 +38,12 @@ return {
 		{ id = "extras", title = "the rest", after = to("stowOff"), shows = { "Extras", "Stowaways", "Show my GLOW UP" } },
 		{ id = "extras_off", title = "the rest, Stowaways off", data = { off = true }, after = to("stowOff"), shows = { "Extras", "Stowaways" } },
 	},
+	allow = {
+		-- (one long page that scrolls: what stands at an edge of the view is cut there, in one language or another)
+		{ kind = "clipped", state = "changed,first", words = { "Flight map card" }, reason = "it crosses an edge of the page, which scrolls" },
+		{ kind = "clipped", state = "drivers", words = { "List players who offer a summon in public chat. They are not Wuber drivers.", "Say thanks to drivers without Wuber", "Update card" }, reason = "it crosses an edge of the page, which scrolls" },
+		{ kind = "clipped", state = "extras,extras_off", words = { "Food and water offers" }, reason = "it crosses an edge of the page, which scrolls" },
+		{ kind = "clipped", state = "heard", words = { "Show when Mages are delivering" }, reason = "it crosses an edge of the page, which scrolls" },
+		{ kind = "clipped", state = "suggestions", words = { "Drivers", "Favourite drivers online" }, reason = "it crosses an edge of the page, which scrolls" },
+	},
 }

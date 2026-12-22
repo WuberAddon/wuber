@@ -22,4 +22,10 @@ return {
 		{ id = "refused", title = "a thank-you that reads as a request", data = "can I get a summon to Booty Bay please", after = to("thankWhisper"), shows = { "Thank-you message", "Reset" } },
 		{ id = "worth", after = to("timeValue"), shows = { "My time is worth", "What Wuber sends" } },
 	},
+	allow = {
+		-- (one long page that scrolls: what stands at an edge of the view is cut there, in one language or another)
+		{ kind = "clipped", state = "driver", words = { "%dg / hour", "%s hour", "Hidden messages: at most 12 at once, then 2 a second. One whisper back to a public request (once an hour for each person, never in combat), and one thank-you whisper to your driver after you pay (change or switch off in Settings). Every other line waits for your click, unless you switched it on in Messages.", "for time saved" }, reason = "it crosses an edge of the page, which scrolls" },
+		{ kind = "clipped", state = "network", words = { "In your own words (empty: sends nothing).", "Whisper my driver a thank-you after I pay" }, reason = "it crosses an edge of the page, which scrolls" },
+		{ kind = "clipped", state = "refused,worth", words = { "A few seconds after your payment has gone through." }, reason = "it crosses an edge of the page, which scrolls" },
+	},
 }

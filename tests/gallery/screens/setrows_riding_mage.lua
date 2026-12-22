@@ -31,4 +31,8 @@ return {
 	states = {
 		{ id = "eats", title = "Eats for a Mage", after = to("eatsOff"), shows = { "Wuber Eats: on/off", "Deliver as a Mage", "Mage tip" } },
 	},
+	allow = {
+		-- (one long page that scrolls: what stands at an edge of the view is cut there, in one language or another)
+		{ kind = "clipped", state = "eats", words = { "Gold Aviator Shades over other players' heads.", "Gold Aviator Shades: %s left", "Show my GLOW UP" }, reason = "it crosses an edge of the page, which scrolls" },
+	},
 }

@@ -35,4 +35,10 @@ return {
 		{ id = "failed", data = { list = BAD }, after = check, shows = { "%d passed, %d not working (Wuber works around them)" } },
 		{ id = "driver", data = { driver = true }, after = check, shows = { "All %2$d game checks passed. %1$d driver line needs a look: see your Drive tab." } },
 	},
+	allow = {
+		-- (one long page that scrolls: what stands at an edge of the view is cut there, in one language or another)
+		{ kind = "clipped", state = "driver", words = { "Choose", "Not known", "Unknown" }, reason = "it crosses an edge of the page, which scrolls" },
+		{ kind = "clipped", state = "failed,passed", words = { "Stronger contrast and clear colour pairs.", "Test living effects" }, reason = "it crosses an edge of the page, which scrolls" },
+		{ kind = "clipped", state = "row", words = { "Daylight Deluxe" }, reason = "it crosses an edge of the page, which scrolls" },
+	},
 }
