@@ -1,7 +1,9 @@
 -- The gallery's drawing list: everything the fake game has on screen now, back to front, as plain data that
 -- tools/living-shots.py turns into a picture. Written at the same moment the layout check looks (tests/layout/run.lua).
 --   local Scene = assert(loadfile("tests/gallery/scene.lua"))(H, E)
---   Scene.take(c)            -> { crop, win, items, of }, or nil when nothing of Wuber's is on screen (of: { [text widget] = its item })
+--   Scene.take(c)            -> { crop, win, screen, px, items, of }, or nil when nothing of Wuber's is on screen (of: { [text widget] = its
+--                               item }; screen: its size; px: the screen pixels Wuber takes one unit for, T.PixelScale. The fake game keeps
+--                               the game's own UI scale out of a frame's scale, so with one of 0.53 a picture is larger than on that screen)
 --   Scene.json(v)            -> v as JSON text
 --   Scene.write(path, scene)
 -- What is drawn and what is not: every shown texture, text and typed text, each cut to the scroll views it lies in, in the
@@ -11,6 +13,29 @@
 local H, E = ...
 local S = H.state
 local Scene = {}
+
+-- What a picture needs and the fake game takes without keeping: the masks on a texture (round corners), and whether a texture asked to lie
+-- where it is, not on whole screen pixels. Noted from here on, so this file is loaded before the game is started.
+local masks, free = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
+do
+	local Tex = H.classes.Texture
+	local add, remove, snap = Tex.AddMaskTexture, Tex.RemoveMaskTexture, Tex.SetSnapToPixelGrid
+	function Tex.AddMaskTexture(t, m)
+		add(t, m)
+		local on = masks[t] or {}
+		masks[t] = on
+		for _, x in ipairs(on) do if x == m then return end end
+		on[#on + 1] = m
+	end
+	function Tex.RemoveMaskTexture(t, m)
+		remove(t, m)
+		for i, x in ipairs(masks[t] or {}) do if x == m then table.remove(masks[t], i) return end end
+	end
+	function Tex.SetSnapToPixelGrid(t, on)
+		snap(t, on)
+		free[t] = on == false or nil
+	end
+end
 
 local LAYER = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4, HIGHLIGHT = 5 }
 local MARGIN = 24 -- units of world around what Wuber draws
@@ -24,7 +49,7 @@ local function enc(v, out)
 	if t == "number" then
 		if v ~= v or v == math.huge or v == -math.huge then out[#out + 1] = "0"
 		elseif v == math.floor(v) and math.abs(v) < 1e15 then out[#out + 1] = ("%d"):format(v)
-		else out[#out + 1] = ("%.4f"):format(v) end
+		else out[#out + 1] = ("%.6f"):format(v) end -- (a place in a picture of 1024 pixels is a small number)
 	elseif t == "boolean" then out[#out + 1] = tostring(v)
 	elseif t == "string" then
 		out[#out + 1] = '"' .. v:gsub('[%c"\\]', function(ch) return ("\\u%04x"):format(ch:byte()) end) .. '"'
@@ -56,7 +81,7 @@ end
 
 function Scene.write(path, scene)
 	local fh = assert(io.open(path, "wb"), "can't write " .. tostring(path))
-	fh:write(Scene.json({ crop = scene.crop, win = scene.win, items = scene.items, blocks = scene.blocks }))
+	fh:write(Scene.json({ crop = scene.crop, win = scene.win, screen = scene.screen, px = scene.px, items = scene.items, blocks = scene.blocks }))
 	fh:close()
 end
 
@@ -165,6 +190,20 @@ local function tiles(s)
 	return (across or down) and { across and true or false, down and true or false } or nil
 end
 
+-- a mask cuts wherever it lies: a hidden one cuts nothing. Beyond its picture's edge the last pixel goes on, unless it was told to be empty there
+local function masksOf(obj)
+	local out
+	for _, m in ipairs(masks[obj] or {}) do
+		local s, r = S[m], H.rect(m)
+		if s.shown and r and s.texture then
+			out = out or {}
+			out[#out + 1] = { path = tostring(s.texture), box = { r.l, r.b, r.l + r.w, r.b + r.h }, coord = s.texCoord, rot = tonumber(s.rotation) or 0,
+				wrap = tostring(s.wrapH):find("^CLAMPTOBLACK") and "BLACK" or "CLAMP" }
+		end
+	end
+	return out
+end
+
 local function gradStop(c) return { c.r, c.g, c.b, c.a or 1 } end
 local function texItem(obj, r, z, a, clip)
 	local s = S[obj]
@@ -175,7 +214,7 @@ local function texItem(obj, r, z, a, clip)
 	if path == nil or path == "" or flips(s) then return nil end
 	local g = type(s.gradient) == "table" and s.gradient or nil
 	return { k = "tex", z = z, a = a, box = { r.l, r.b, r.l + r.w, r.b + r.h }, clip = clip, path = tostring(path), color = s.color, vertex = s.vertex,
-		blend = s.blend, coord = s.texCoord, tile = tiles(s), rot = tonumber(s.rotation) or 0, grey = s.desaturated or nil,
+		blend = s.blend, coord = s.texCoord, tile = tiles(s), masks = masksOf(obj), free = free[obj], rot = tonumber(s.rotation) or 0, grey = s.desaturated or nil,
 		gradDir = g and g[1] or nil, grad = g and { gradStop(g[2]), gradStop(g[3]) } or nil }
 end
 
@@ -235,7 +274,8 @@ function Scene.take(c)
 	if not seen then return nil end
 	local ui = type(c.W) == "table" and type(c.W.UI) == "table" and c.W.UI.state
 	local win = type(ui) == "table" and ui.win and H.visible(ui.win) and H.rect(ui.win) or nil
-	return { items = items, of = of, blocks = true, win = win and { win.l, win.b, win.l + win.w, win.b + win.h } or nil,
+	local _, tall = c.env.GetPhysicalScreenSize()
+	return { items = items, of = of, blocks = true, screen = { up.w, up.h }, px = tall / 768, win = win and { win.l, win.b, win.l + win.w, win.b + win.h } or nil,
 		crop = { math.max(up.l, seen[1] - MARGIN), math.max(up.b, seen[2] - MARGIN), math.min(up.l + up.w, seen[3] + MARGIN), math.min(up.b + up.h, seen[4] + MARGIN) } }
 end
 

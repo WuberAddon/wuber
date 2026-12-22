@@ -1501,7 +1501,7 @@ local function askCorner(s, frame, radius)
 	elseif tonumber(radius) and radius ~= T.CORNER.radius then s.asked = math.max(0, radius - s.reach) end
 	if s.asked and not frame.wuberCorner then frame.wuberCorner = s.asked end
 end
-local CORNERS = { "TL", "TR", "BL", "BR" }
+local CORNERS, SIDES = { "TL", "TR", "BL", "BR" }, { "T", "B", "L", "R" }
 local function setCorners(s, px)
 	for _, k in ipairs(CORNERS) do s.parts[k]:SetSize(px, px) end
 end
@@ -1652,6 +1652,11 @@ end
 
 -- A card's own fill, or the thin line round it (line): a Slice with corners cut to the pixel once the new pictures are there.
 -- shape.low: its strength at the foot, for a line that catches the light at the top.
+-- A line's straight sides are as wide as its corners and lie edge to edge with them (T.NineSlice's own places), and the line is in the
+-- picture. The game puts each edge of a texture on a whole pixel by itself: a side of its own, one pixel thin, could come out as none or
+-- two on a card that stands between two pixels, or a pixel beside the bend. Edges that are the same number go to the same pixel. And a
+-- card in the middle of something often stands exactly half way between two pixels, where the last digit of a sum would send its left edge
+-- one way and the right end of its corner the other: so the whole shape stands a hair (a hundredth of a unit) to the right and up.
 local plainNine = T.NineSlice -- (surfaces paint these themselves: see T.ApplyTheme)
 local Shape = {}
 Shape.__index = Shape
@@ -1689,14 +1694,18 @@ function Shape:Fit(h)
 		if self.line then
 			thick = math.max(1, math.min(4, math.floor(k + 0.5)))
 			kind, file = "edge" .. thick, thick > 2 and "edge_thick" or "edge"
-			p.T:SetHeight(thick / k) p.B:SetHeight(thick / k)
-			p.L:SetWidth(thick / k) p.R:SetWidth(thick / k)
 		end
 		local q, wide = T.SheetAt(kind, px), T.ART.sheet
 		local x0, x1, y0, y1 = q.x / wide, (q.x + q.n) / wide, q.y / wide, (q.y + q.n) / wide
 		for _, c in ipairs(CORNERS) do p[c]:SetTexture(T.MEDIA .. "v3\\" .. file) end
 		p.TL:SetTexCoord(x0, x1, y0, y1) p.TR:SetTexCoord(x1, x0, y0, y1)
 		p.BL:SetTexCoord(x0, x1, y1, y0) p.BR:SetTexCoord(x1, x0, y1, y0)
+		if self.line then -- the straight sides: the row of pixels next to the bend, where it is upright, all along
+			local u0, u1, v0, v1 = (q.x + q.n + 0.49) / wide, (q.x + q.n + 0.51) / wide, (q.y + q.n + 0.49) / wide, (q.y + q.n + 0.51) / wide
+			for i = 1, 4 do p[SIDES[i]]:SetTexture(T.MEDIA .. "v3\\" .. file) end
+			p.T:SetTexCoord(u0, u1, y0, y1) p.B:SetTexCoord(u0, u1, y1, y0)
+			p.L:SetTexCoord(x0, x1, v0, v1) p.R:SetTexCoord(x1, x0, v0, v1)
+		end
 	end
 	self.px = r
 	setCorners(self, r)
@@ -1714,18 +1723,13 @@ local function newShape(frame, radius, line, layer, sub)
 	end
 	if T.HasArt() then
 		s.art = true
+		for i, at in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do p[CORNERS[i]]:SetPoint(at, frame, at, 0.01, 0.01) end
 		local q, wide = T.SheetAt("white", 16), T.ART.sheet
-		for k, t in pairs(p) do
-			if #k == 1 then -- the plain strips, from the sheet's white block
+		for k, t in pairs(line and {} or p) do
+			if #k == 1 then -- the plain strips, from the sheet's white block (a line's are of the same picture as its corners: Shape:Fit)
 				t:SetTexture(T.MEDIA .. "v3\\corner")
 				t:SetTexCoord((q.x + 4) / wide, (q.x + 12) / wide, (q.y + 4) / wide, (q.y + 12) / wide)
 			end
-		end
-		if line then
-			p.T:ClearAllPoints() p.T:SetPoint("TOPLEFT", p.TL, "TOPRIGHT") p.T:SetPoint("TOPRIGHT", p.TR, "TOPLEFT")
-			p.B:ClearAllPoints() p.B:SetPoint("BOTTOMLEFT", p.BL, "BOTTOMRIGHT") p.B:SetPoint("BOTTOMRIGHT", p.BR, "BOTTOMLEFT")
-			p.L:ClearAllPoints() p.L:SetPoint("TOPLEFT", p.TL, "BOTTOMLEFT") p.L:SetPoint("BOTTOMLEFT", p.BL, "TOPLEFT")
-			p.R:ClearAllPoints() p.R:SetPoint("TOPRIGHT", p.TR, "BOTTOMRIGHT") p.R:SetPoint("BOTTOMRIGHT", p.BR, "TOPRIGHT")
 		end
 	end
 	s:Fit()

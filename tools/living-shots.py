@@ -156,6 +156,10 @@ def check_line(name, it, s, drawn, edge, problems):
         problems.append("%s: a RIGHT line ends %.1f off its box's right edge: %s" % (name, drawn[2] - rect[2], short))
 
 
+def _byte(v):
+    return max(0, min(255, int(v * 255 + 0.5)))
+
+
 def _grad_rgba(g0, g1, k, base=None):
     """a gradient stop between g0 and g1 (r, g, b, a), times the texture's own colour when base is given"""
     out = []
@@ -163,7 +167,7 @@ def _grad_rgba(g0, g1, k, base=None):
         v = g0[i] + (g1[i] - g0[i]) * k
         if base is not None and i < 3:
             v = v * base[i]
-        out.append(max(0, min(255, int(v * 255))))
+        out.append(_byte(v))
     return tuple(out)
 
 
@@ -183,35 +187,76 @@ def _grad_layer(size, it, base=None):
     return line.resize(size, Image.NEAREST)
 
 
-def _window(src, co, tile=None):
-    """the part of the art a texture shows: its window, turned round when the window runs backwards; past the art's edge it is clear,
-    or the art again where the texture repeats (tile = [across, down])"""
-    if len(co) == 8:
-        xs, ys = co[0::2], co[1::2]
-        co = [min(xs), max(xs), min(ys), max(ys)]
-    l, r, t, b = co[:4]
-    flip_x, flip_y = l > r, t > b
-    l, r, t, b = min(l, r), max(l, r), min(t, b), max(t, b)
+def _way(art_size, box, at, co, rot=0):
+    """how a pixel of a layer finds its place in the art, as PIL's six numbers. box: where the whole texture lies (left, top, right,
+    bottom, in pixels of the picture); at: the layer's own upper left corner; co: the texture's window, 4 numbers or the 8 of a turned
+    one; rot: turned to the left round the middle of its box, as the game does"""
+    if co and len(co) >= 8:
+        (ux, uy), (lx, ly), (rx, ry) = co[0:2], co[2:4], co[4:6]
+    else:
+        l, r, t, b = co[:4] if co and len(co) >= 4 else (0, 1, 0, 1)
+        ux, uy, lx, ly, rx, ry = l, t, l, b, r, t
+    w, h = max(1e-6, box[2] - box[0]), max(1e-6, box[3] - box[1])
+    m = [(rx - ux) / w, (lx - ux) / h, (ry - uy) / w, (ly - uy) / h]
+    x0, y0 = at[0] - box[0], at[1] - box[1]
+    if rot:
+        c, s = math.cos(rot), math.sin(rot)
+        x0, y0 = (x0 - w / 2) * c - (y0 - h / 2) * s + w / 2, (x0 - w / 2) * s + (y0 - h / 2) * c + h / 2
+        m = [m[0] * c + m[1] * s, m[1] * c - m[0] * s, m[2] * c + m[3] * s, m[3] * c - m[2] * s]
+        u0 = ux + (rx - ux) / w * x0 + (lx - ux) / h * y0
+        v0 = uy + (ry - uy) / w * x0 + (ly - uy) / h * y0
+    else:
+        u0, v0 = ux + m[0] * x0 + m[1] * y0, uy + m[2] * x0 + m[3] * y0
+    sw, sh = art_size
+    return m[0] * sw, m[1] * sw, u0 * sw, m[2] * sh, m[3] * sh, v0 * sh
+
+
+def _sample(src, way, size, tile=None, black=False):
+    """the art as the game's card reads it: between the four nearest pixels, never from a smaller copy. Past the art's edge its last pixel
+    goes on, or the art again where the texture repeats (tile = [across, down]), or nothing (black, a mask's usual way)"""
+    a, b, c, d, e, f = way
+    w, h = size
+    xs = [a * i + b * j + c for i in (0, w) for j in (0, h)]
+    ys = [d * i + e * j + f for i in (0, w) for j in (0, h)]
     sw, sh = src.size
-    if tile and (r > 1.001 or b > 1.001 or l < -0.001 or t < -0.001):
-        # laid side by side as often as the window needs (at most 8 times each way)
-        if tile[0]:
-            l, r = l - math.floor(l), r - math.floor(l)
-        if tile[1]:
-            t, b = t - math.floor(t), b - math.floor(t)
-        nx, ny = min(8, max(1, math.ceil(r - 0.001))) if tile[0] else 1, min(8, max(1, math.ceil(b - 0.001))) if tile[1] else 1
-        tiled = Image.new("RGBA", (sw * nx, sh * ny))
-        for i in range(nx):
-            for j in range(ny):
-                tiled.paste(src, (i * sw, j * sh))
-        src = tiled
-    x0, y0 = int(l * sw), int(t * sh)
-    src = src.crop((x0, y0, max(int(r * sw), x0 + 1), max(int(b * sh), y0 + 1)))
-    if flip_x:
-        src = src.transpose(Image.FLIP_LEFT_RIGHT)
-    if flip_y:
-        src = src.transpose(Image.FLIP_TOP_BOTTOM)
-    return src
+    if black:
+        return src.transform(size, Image.AFFINE, way, Image.BILINEAR)
+    more = []
+    for low, high, n, again in ((min(xs), max(xs), sw, tile and tile[0]), (min(ys), max(ys), sh, tile and tile[1])):
+        if again:
+            back = math.floor(low / n) * n
+            more.append((True, back, min(10, int(math.ceil((high - back) / n - 0.001)))))
+        else:
+            more.append((False, min(4096, max(0, int(math.ceil(-low - 0.001)))), min(4096, max(0, int(math.ceil(high - n - 0.001))))))
+    for across, (again, p, q) in enumerate(more):
+        n = src.size[across]
+        if again:
+            if q > 1 or p:
+                out = Image.new(src.mode, (n * (q + 1), src.size[1]) if not across else (src.size[0], n * (q + 1)))
+                for i in range(q + 1):
+                    out.paste(src, (n * i, 0) if not across else (0, n * i))
+                src = out
+            shift = -p
+        else:
+            if p or q:
+                w0, h0 = src.size
+                if not across:
+                    out = Image.new(src.mode, (p + w0 + q, h0))
+                    out.paste(src.crop((0, 0, 1, h0)).resize((max(1, p), h0)), (0, 0))
+                    out.paste(src.crop((w0 - 1, 0, w0, h0)).resize((max(1, q), h0)), (p + w0 if q else p + w0 - 1, 0))
+                    out.paste(src, (p, 0))
+                else:
+                    out = Image.new(src.mode, (w0, p + h0 + q))
+                    out.paste(src.crop((0, 0, w0, 1)).resize((w0, max(1, p))), (0, 0))
+                    out.paste(src.crop((0, h0 - 1, w0, h0)).resize((w0, max(1, q))), (0, p + h0 if q else p + h0 - 1))
+                    out.paste(src, (0, p))
+                src = out
+            shift = p
+        if not across:
+            c += shift
+        else:
+            f += shift
+    return src.transform(size, Image.AFFINE, (a, b, c, d, e, f), Image.BILINEAR)
 
 
 def _blend(canvas, layer, x, y, alpha, mode, clip):
@@ -224,7 +269,7 @@ def _blend(canvas, layer, x, y, alpha, mode, clip):
         layer = layer.crop((x0 - x, y0 - y, x1 - x, y1 - y))
     la = layer.getchannel("A")
     if alpha < 1:
-        la = la.point(lambda v: int(v * alpha))
+        la = la.point(lambda v: int(v * alpha + 0.5))
     base = canvas.crop((x0, y0, x1, y1)).convert("RGB")
     rgb = layer.convert("RGB")
     if mode == "MOD":
@@ -235,32 +280,44 @@ def _blend(canvas, layer, x, y, alpha, mode, clip):
     canvas.paste(rgb if la is None else Image.composite(rgb, base, la), (x0, y0))
 
 
-def _tex_layer(it, bw, bh, blocks):
+def _tex_layer(it, bw, bh, blocks, box=None):
+    """a texture as a picture of its own, bw x bh pixels. box: where the whole texture lies from the layer's upper left corner
+    (left, top, right, bottom; it need not be whole pixels); without it, it fills the layer"""
     vx = it.get("vertex") or [1, 1, 1, 1]
+    box = box or (0, 0, bw, bh)
     if it["path"] == "color" and it.get("color"):
         c = it["color"]
         if it.get("grad"):
-            return _grad_layer((bw, bh), it, c)
-        return Image.new("RGBA", (bw, bh), (int(c[0] * 255), int(c[1] * 255), int(c[2] * 255), 255))
-    src = art(it["path"])
-    if src is None:
-        # art of the game itself (an icon, a portrait): not on this PC, its place is shown
-        if not blocks or "addons" in it["path"].lower():
-            return None
-        layer = Image.new("RGBA", (bw, bh), (128, 132, 146, 110))
-        ImageDraw.Draw(layer).rectangle((0, 0, bw - 1, bh - 1), outline=(170, 174, 190, 200))
-        return layer
-    if it.get("coord") and len(it["coord"]) >= 4:
-        src = _window(src, it["coord"], it.get("tile"))
-    layer = src.resize((bw, bh))
-    if it.get("grey"):
-        layer = Image.merge("RGBA", [layer.convert("L")] * 3 + [layer.getchannel("A")])
-    if any(v < 1 for v in vx[:3]):
-        layer = ImageChops.multiply(layer, Image.new("RGBA", layer.size, tuple(int(v * 255) for v in vx[:3]) + (255,)))
-    if it.get("grad"):
-        layer = ImageChops.multiply(layer, _grad_layer(layer.size, it))
-    if it.get("rot"):
-        layer = layer.rotate(-it["rot"] * 57.29578, expand=False)
+            layer = _grad_layer((bw, bh), it, c)
+        else:
+            layer = Image.new("RGBA", (bw, bh), (_byte(c[0]), _byte(c[1]), _byte(c[2]), 255))
+    else:
+        src = art(it["path"])
+        if src is None:
+            # art of the game itself (an icon, a portrait): not on this PC, its place is shown
+            if not blocks or "addons" in it["path"].lower():
+                return None
+            layer = Image.new("RGBA", (bw, bh), (128, 132, 146, 110))
+            ImageDraw.Draw(layer).rectangle((0, 0, bw - 1, bh - 1), outline=(170, 174, 190, 200))
+        else:
+            layer = _sample(src, _way(src.size, box, (0, 0), it.get("coord"), it.get("rot") or 0), (bw, bh), it.get("tile"))
+            if it.get("grey"):
+                layer = Image.merge("RGBA", [layer.convert("L")] * 3 + [layer.getchannel("A")])
+            if any(v < 1 for v in vx[:3]):
+                layer = ImageChops.multiply(layer, Image.new("RGBA", layer.size, tuple(_byte(v) for v in vx[:3]) + (255,)))
+            if it.get("grad"):
+                layer = ImageChops.multiply(layer, _grad_layer(layer.size, it))
+    seen = []
+    for m in it.get("masks") or ():
+        if [m["path"], m["box"]] in seen:
+            continue
+        seen.append([m["path"], m["box"]])
+        pic = art(m["path"])
+        if pic is None or not m.get("at"):
+            continue
+        way = _way(pic.size, m["at"], (0, 0), m.get("coord"), m.get("rot") or 0)
+        cut = _sample(pic.getchannel("A"), way, (bw, bh), None, m.get("wrap") != "CLAMP")
+        layer.putalpha(ImageChops.multiply(layer.getchannel("A"), cut))
     return layer
 
 
@@ -295,27 +352,63 @@ def _line_layer(it, line, size, fill):
     return layer, x
 
 
+HAIR = 1e-3  # the fake game's sums are off by less than this, and which way must not decide where an edge between two pixels goes
+
+
+def _whole(v):
+    """the whole pixel an edge is drawn on"""
+    return math.floor(v + 0.5 + HAIR)
+
+
 def render(scene, name="scene", back=(24, 26, 32)):
+    """back: a colour, or what stands behind the window: a function that gives the picture of a part of the screen (tests/gallery/backdrops.py)
+
+    The screen's own pixels: a scene of the gallery says how many of them one unit takes ("px"). Then a pixel of the player's screen is
+    SCALE / px pixels here, and every texture lies on whole ones of them, as the game lays it: a line one pixel thick is that thick on all
+    four sides. A texture that asked not to be (its item says "free") lies where it is. Words are drawn as fine as the picture is."""
     cl, cb, cr, ct = scene["crop"]
     edge = scene.get("win") or [cl, cb, cr, ct]
-    canvas = Image.new("RGB", (max(1, int((cr - cl) * SCALE)), max(1, int((ct - cb) * SCALE))), back)
+    grid = SCALE / scene["px"] if scene.get("px") else 1.0
+    k = SCALE / grid
+    cell = int(round(grid)) if grid >= 1 and abs(grid - round(grid)) < 1e-6 else 1
+
+    def at(v):
+        return _whole(v * k) * grid
+
+    ox, oy = math.floor(cl * k + 1e-3) * grid, math.ceil(ct * k - 1e-3) * grid
+    size = max(1, int(math.ceil(cr * k - 1e-3) * grid - ox)), max(1, int(oy - math.floor(cb * k + 1e-3) * grid))
+    if callable(back):
+        canvas = back(size, (ox / SCALE, oy / SCALE), SCALE, scene.get("screen"))
+    else:
+        canvas = Image.new("RGB", size, back)
     problems = []
 
     def px(box):
         l, b, r, t = box
-        return int((l - cl) * SCALE), int((ct - t) * SCALE), int((r - cl) * SCALE), int((ct - b) * SCALE)
+        return int(at(l) - ox), int(oy - at(t)), int(at(r) - ox), int(oy - at(b))
+
+    def loose(box):
+        l, b, r, t = box
+        return l * SCALE - ox, oy - t * SCALE, r * SCALE - ox, oy - b * SCALE
 
     for it in sorted(scene["items"], key=lambda i: i["z"]):
-        x0, y0, x1, y1 = px(it.get("rect") or it["box"])
-        bw, bh = x1 - x0, y1 - y0
         clip = px(it["clip"]) if it.get("clip") else (0, 0) + canvas.size
         a = max(0.0, min(1.0, it["a"]))
         if it["k"] == "tex":
-            if bw <= 0 or bh <= 0 or x1 <= 0 or y1 <= 0 or x0 >= canvas.size[0] or y0 >= canvas.size[1]:
+            lies = [v / cell for v in (loose(it["box"]) if it.get("free") else px(it["box"]))]
+            # the screen's pixels whose middle lies in it, on the picture and in its scroll view
+            x0, y0 = max(clip[0] // cell, 0, math.ceil(lies[0] - 0.5)), max(clip[1] // cell, 0, math.ceil(lies[1] - 0.5))
+            x1, y1 = (min(-(-c // cell), -(-n // cell), math.ceil(v - 0.5)) for c, n, v in zip(clip[2:], canvas.size, lies[2:]))
+            if x1 <= x0 or y1 <= y0:
                 continue
-            layer = _tex_layer(it, bw, bh, scene.get("blocks"))
+            for m in it.get("masks") or ():
+                b = [v / cell for v in loose(m["box"])]
+                m["at"] = (b[0] - x0, b[1] - y0, b[2] - x0, b[3] - y0)
+            layer = _tex_layer(it, x1 - x0, y1 - y0, scene.get("blocks"), (lies[0] - x0, lies[1] - y0, lies[2] - x0, lies[3] - y0))
             if layer is not None:
-                _blend(canvas, layer, x0, y0, a, it.get("blend"), clip)
+                if cell > 1:  # what the screen shows, larger; nothing between two of its pixels is made up
+                    layer = layer.resize((layer.size[0] * cell, layer.size[1] * cell), Image.NEAREST)
+                _blend(canvas, layer, x0 * cell, y0 * cell, a, it.get("blend"), clip)
             continue
         c = it.get("color") or [1, 1, 1, 1]
         fill = (int(c[0] * 255), int(c[1] * 255), int(c[2] * 255), 255)
@@ -323,7 +416,7 @@ def render(scene, name="scene", back=(24, 26, 32)):
         for i, (s, box, measured) in enumerate(lines):
             if not s.strip():
                 continue
-            lx0, ly0, lx1, ly1 = px(box)
+            lx0, ly0, lx1, ly1 = (int(math.floor(v + 0.5)) for v in loose(box))
             line = it["lines"][i] if measured else {"text": s}
             layer, natural = _line_layer(it, line, size, fill)
             drawn = (box[0], box[1], box[0] + natural / SCALE, box[3])
@@ -355,10 +448,11 @@ CONTRAST = 2.0  # below this words are a stain, not words (the web asks 3 of lar
 HIDDEN = 0.08  # the share of the letters that may lie under something else
 
 
-def unreadable(scene):
+def unreadable(scene, back=(24, 26, 32)):
     """the words a screen must show ("must", tests/gallery/stage.lua) that nobody can read in the picture: [(words, why)]
     Each is drawn three times over its own small place: as it is, without it, and with it on top of everything. Where it changes nothing
-    though it would on top, something is drawn over it; where it changes little, it has nearly the colour of what is behind it."""
+    though it would on top, something is drawn over it; where it changes little, it has nearly the colour of what is behind it.
+    back: as render's, what stands behind the window (glass lets it through)"""
     out = []
     for it in scene["items"]:
         if not it.get("must"):
@@ -373,7 +467,7 @@ def unreadable(scene):
         words = dict(it, shadow=None)
 
         def shot(items):
-            raw = render(dict(scene, crop=[l, b, r, t], items=items))[0].tobytes()
+            raw = render(dict(scene, crop=[l, b, r, t], items=items), back=back)[0].tobytes()
             return [tuple(raw[i:i + 3]) for i in range(0, len(raw), 3)]
 
         last = max(o["z"] for o in near)

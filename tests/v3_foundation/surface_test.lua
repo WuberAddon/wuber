@@ -232,7 +232,12 @@ test("v3 surface: no new picture is drawn before the restart that brings it; the
 	card:SetHeight(20)
 	ok(corner(card.bg) <= 10, "a low card is round")
 	eq(card.border.parts.M, nil, "a line has no middle")
-	local thick = card.border.parts.T:GetHeight() * k
-	ok(math.abs(thick - math.floor(thick + 0.5)) < 0.001 and thick >= 1, "a line is whole pixels thick: " .. thick)
+	-- the line's thickness is in the picture: whole pixels, shown one for one (v3_foundation/border_test.lua: at every scale and place)
+	card:SetPoint("CENTER")
+	local top, n = card.border.parts.T, corner(card.border) * k
+	local e, c = Th.SheetAt("edge" .. math.max(1, math.floor(k + 0.5)), n), { top:GetTexCoord() }
+	ok(tostring(top:GetTextureFilePath()):find("\\v3\\edge", 1, true), "a line of the sheet with lines")
+	ok(math.abs(top:GetHeight() * k - e.n) < 0.001, "as tall as its corner: " .. top:GetHeight() * k)
+	ok(math.abs(c[3] - e.y / 1024) < 0.0001 and math.abs(c[4] - (e.y + e.n) / 1024) < 0.0001, "the whole pixels thick line of this screen's scale")
 	T.clean(w)
 end)
