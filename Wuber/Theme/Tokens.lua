@@ -1435,7 +1435,8 @@ end
 
 -- anchor: lay the slices round another region (they still belong to frame, so they draw at
 -- frame's level: the phone's shadow sits under the window and round the whole handset).
-function T.NineSlice(frame, name, px, c, layer, sub, out, anchor)
+-- whole: a plain fill whose middle reaches from side to side, so it needs no strip at the left and the right (seven textures).
+function T.NineSlice(frame, name, px, c, layer, sub, out, anchor, whole)
 	out = out or 0
 	local s = setmetatable({ parts = {} }, Slice)
 	local function v(x)
@@ -1443,10 +1444,12 @@ function T.NineSlice(frame, name, px, c, layer, sub, out, anchor)
 		return x
 	end
 	for k, tc in pairs(NINE) do
-		local t = frame:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0)
-		t:SetTexture(T.MEDIA .. name)
-		t:SetTexCoord(v(tc[1]), v(tc[2]), v(tc[3]), v(tc[4]))
-		s.parts[k] = t
+		if not (whole and (k == "L" or k == "R")) then
+			local t = frame:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0)
+			t:SetTexture(T.MEDIA .. name)
+			t:SetTexCoord(v(tc[1]), v(tc[2]), v(tc[3]), v(tc[4]))
+			s.parts[k] = t
+		end
 	end
 	local p = s.parts
 	local to = anchor or frame
@@ -1462,6 +1465,11 @@ function T.NineSlice(frame, name, px, c, layer, sub, out, anchor)
 	p.T:SetPoint("BOTTOMRIGHT", p.TR, "BOTTOMLEFT")
 	p.B:SetPoint("TOPLEFT", p.BL, "TOPRIGHT")
 	p.B:SetPoint("BOTTOMRIGHT", p.BR, "BOTTOMLEFT")
+	if whole then
+		p.M:SetPoint("TOPLEFT", p.TL, "BOTTOMLEFT")
+		p.M:SetPoint("BOTTOMRIGHT", p.BR, "TOPRIGHT")
+		return s
+	end
 	p.L:SetPoint("TOPLEFT", p.TL, "BOTTOMLEFT")
 	p.L:SetPoint("BOTTOMRIGHT", p.BL, "TOPRIGHT")
 	p.R:SetPoint("TOPLEFT", p.TR, "BOTTOMLEFT")
@@ -1479,6 +1487,7 @@ end
 -- A corner is never more than half the frame's height. It follows the frame when it is sized later (OnSizeChanged, OnShow).
 -- out: how far the fill reaches outside the frame (an outline): its corners are that much larger. A shape that must keep a
 -- radius of its own whatever its size (the handset, the driver's big button) uses T.NineSlice itself.
+-- how: "line" the thin line round the shape in place of the fill; "whole" a fill of seven textures (T.NineSlice).
 -- T.CORNER.radius reads the look table; window: the corner of the window art (Media/winbg.tga), for what must lie inside it
 -- (a sheet's dim); small: a frame lower than this cannot hold the app's corner; round: up to here a pill is fully round.
 T.CORNER = setmetatable({ small = 28, round = 32, window = 7 }, { __index = function(_, k)
@@ -1509,10 +1518,11 @@ end
 local function refitRings(on)
 	for _, ring in ipairs(on.rings or {}) do pcall(ring.refit) end
 end
-function T.Rounded(frame, colour, radius, layer, sub, out)
+function T.Rounded(frame, colour, radius, layer, sub, out, how)
 	local ask = { reach = tonumber(out) or 0 }
 	askCorner(ask, frame, radius)
-	local s = T.NineSlice(frame, "rounded", cornerFor(ask, Try(frame, "GetHeight")), 0.25, layer or "BACKGROUND", sub or 0, out)
+	local s = T.NineSlice(frame, how == "line" and "rounded_edge" or "rounded", cornerFor(ask, Try(frame, "GetHeight")), 0.25,
+		layer or "BACKGROUND", sub or 0, out, nil, how == "whole")
 	s.host, s.asked, s.reach = frame, ask.asked, ask.reach
 	s:SetColor(colour or "card")
 	local function fit(_, _, h)
@@ -1839,12 +1849,10 @@ local function typedEdge(frame, colour)
 	local function make()
 		if e.made then return end
 		e.made = true
-		local line = T.Rounded(frame, { T.RGB(e.colour, e.alpha) }, nil, "BACKGROUND", -3) -- (its own strength from the start: see Row:Wash)
-		for _, t in pairs(line.parts) do t:SetTexture(T.MEDIA .. "rounded_edge") end
+		local line = T.Rounded(frame, { T.RGB(e.colour, e.alpha) }, nil, "BACKGROUND", -3, nil, "line") -- (its own strength from the start: see Row:Wash)
 		line.parts.M:Hide() -- (a line has no middle)
 		line.parts.M = nil
 		line.colour, e.parts = nil, line.parts -- (e is the one that is painted again with a new theme)
-		e:SetColor(e.colour, e.alpha)
 		if e.seen then Slice.SetAlpha(e, e.seen) end
 		if e.hidden then Slice.SetShown(e, false) end
 	end
@@ -2671,8 +2679,8 @@ function T.Circle(parent, size, colour, layer, sub)
 end
 
 local origNineSlice = T.NineSlice
-function T.NineSlice(frame, name, px, c, layer, sub, out, anchor)
-	local s = origNineSlice(frame, name, px, c, layer, sub, out, anchor)
+function T.NineSlice(frame, name, px, c, layer, sub, out, anchor, whole)
+	local s = origNineSlice(frame, name, px, c, layer, sub, out, anchor, whole)
 	allSlices[s] = true
 	return s
 end

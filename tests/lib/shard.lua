@@ -7,7 +7,7 @@
 -- (index 1, 2, ... among those the filter keeps), and each test goes to exactly one shard:
 --   * a full run (no filter) balances by the CPU seconds each test took last time: the longest
 --     first, each to the shard with the least so far, from the COMMITTED tests/fixtures/test-times.txt
---     only (or the file WUBER_PLAN_TIMES names); never from tests/out/times.txt, a leftover of some
+--     only (or the file --times= or WUBER_PLAN_TIMES names); never from tests/out/times.txt, a leftover of some
 --     earlier run that would give each tree its own plan. Every join still WRITES tests/out/times.txt,
 --     so a person can copy it into the fixtures on purpose; a test not in the file goes round robin
 --   * a filtered run, or no times file: round robin, the test with index i to shard (i - 1) % N + 1
@@ -109,8 +109,8 @@ local function balance(list, n)
 end
 SH.balance = balance
 
--- spec: "K/N" (a shard) ; joinN: "N" (the join); filter: the run's filter. Nil when neither.
-function SH.new(dir, H, spec, joinN, filter)
+-- spec: "K/N" (a shard) ; joinN: "N" (the join); filter: the run's filter; times: --times=<file>, else timesPath. Nil when neither.
+function SH.new(dir, H, spec, joinN, filter, times)
 	if not spec and not joinN then return nil end
 	local self = setmetatable({ index = 0, counts = {}, unknown = 0, filter = filter }, { __index = SH })
 	if joinN then
@@ -129,7 +129,7 @@ function SH.new(dir, H, spec, joinN, filter)
 		self.out = assert(io.open(self.resultsPath, "wb"))
 		self.seen = {}
 		for _, t in ipairs(TABLES) do self.seen[t[1]] = {} end
-		local list = not filter and readTimes(timesPath(dir))
+		local list = not filter and readTimes(times or timesPath(dir))
 		self.plan = list and balance(list, n)
 	end
 

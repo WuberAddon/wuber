@@ -28,7 +28,7 @@ local PINS = {
 	{
 		rank = 1,
 		api = ":SetPoint",
-		ledgerCalls = 2623,
+		ledgerCalls = 2625,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "p.TL:SetPoint(\"TOPLEFT\", to, \"TOPLEFT\", -out, out)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetPoint(",

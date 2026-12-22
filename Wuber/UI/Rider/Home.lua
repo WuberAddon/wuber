@@ -901,7 +901,7 @@ local function buildHome(body)
 		-- still too long wraps, so "Drivers to Feathermoon Stronghold" never draws over "0 open · 1 online"
 		local rightW = showCount and (N(T.TextWidth(s.count)) or 0) or (showBack and (N(s.back:GetWidth()) or 56) or 0)
 		s.header:SetWidth(math.max(120, INNER - rightW - 8))
-		UI.FillPlaceChips(s, all)
+		if UI.FillPlaceChips then UI.FillPlaceChips(s, all) end -- (ListBar.lua makes this and UI.LayoutCards: a much older file list has none until the game restarts)
 		local ud, udest = nil, nil
 		if not f then ud, udest = usualRide() end
 		local u, rc = s.usual, s.raidCard
@@ -1039,7 +1039,7 @@ local function buildHome(body)
 		if type(W.Eats) == "table" and type(W.Eats.HomeReveal) == "function" then keepScroll = W.Eats.HomeReveal(N(clip:GetHeight()), keepScroll) or keepScroll end -- (2.8.0) the Eats order screen just opened: its Order button in view
 		s.preGfUnder, s.preGfTop = s.emptyUnder, s.listTop
 		if s.rows then s.rows.onLayout = nil end
-		UI.LayoutCards(s, list)
+		if UI.LayoutCards then UI.LayoutCards(s, list) end
 		local function growContent(newH)
 			s.content:SetHeight(math.max(10, newH))
 			local clipH = N(s.clip:GetHeight()) or (KitMod.BodyH() - SHEET_TOP - clipTop - 8)

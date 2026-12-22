@@ -23,6 +23,7 @@ test("allowed changes: every line of tests/oldnew/allowed.lua is about a script 
 		all[#all + 1] = assert(T.readFile(T.dir .. "/oldnew/" .. f .. "_test.lua"), f)
 	end
 	all = table.concat(all, "\n")
+	ok(type(X.allowed) == "table" and #X.allowed == table.maxn(X.allowed), "a list without holes (it may be empty)")
 	for i, a in ipairs(X.allowed) do
 		ok(type(a.script) == "string" and all:find('"' .. a.script .. '"', 1, true), "line " .. i .. ": no script is called " .. tostring(a.script))
 		ok(a.side == "old" or a.side == "new", "line " .. i .. ": side")
