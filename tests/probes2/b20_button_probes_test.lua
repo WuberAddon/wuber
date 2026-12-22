@@ -2,7 +2,7 @@
 --   UI/Rider/ListBar.lua (Sort chip, Open now chip, busy-hidden Show button, recent-places chips)
 --   UI/Rider/HeardRows.lua + UI/Secure.lua (Heard in chat Whisper button + WuberHeardButton overlay)
 --   UI/Driver/Mini.lua (WuberDriveMini Main window pill + crew-short Open pill)
---   UI/Driver/Build.lua + UI/Driver/Draw.lua (crew-short Open & Advertise pills, owing card Block & Dismiss)
+--   UI/Driver/Console.lua + UI/Driver/Draw.lua (crew-short Open & Advertise pills, owing card Block & Dismiss)
 --   UI/Settings/Find.lua (search result buttons for post-2.4.5 settings + settings_search_pay)
 local META = {
 	buttons = {
@@ -26,8 +26,8 @@ local META = {
 		{ id = "Liquid Gold <Button> @ThemePicker.lua", file = "ThemePicker.lua", screen = "settings_realm_type_unknown" }, -- (living themes) probed in b20_settings_probes_test.lua
 		{ id = "Whisper back: on <Button> @Mini.lua", file = "Mini.lua", screen = "float_open" },
 		{ id = "Open <Button> @Mini.lua", file = "Mini.lua", screen = "float_closed" },
-		{ id = "Open <Button> @Build.lua", file = "Build.lua", screen = "console_crew_short" },
-		{ id = "Advertise <Button> @Build.lua", file = "Build.lua", screen = "console_crew_paused" },
+		{ id = "Open <Button> @Console.lua", file = "Console.lua", screen = "console_crew_short" },
+		{ id = "Advertise <Button> @Console.lua", file = "Console.lua", screen = "console_crew_paused" },
 		{ id = "Block <Button> @Draw.lua", file = "Draw.lua", screen = "console_owing" },
 		{ id = "Dismiss <Button> @Draw.lua", file = "Draw.lua", screen = "console_owing" },
 		{ id = "Count a smaller payment as paid <Button> @Find.lua", file = "Find.lua", screen = "settings_search_pay" },

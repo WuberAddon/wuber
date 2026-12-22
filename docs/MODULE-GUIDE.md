@@ -174,13 +174,13 @@ Top-level app shell, handset frame, fold/unfold layout, toasts, secure rider but
 
 Driver console screens, queue rows, sheets, crew wizard, raid view, and earnings/heatmap charts. Read `Wuber/UI/Driver/Build.lua`, `Wuber/UI/Driver/Rows.lua`, and `Wuber/UI/Driver/Sheets.lua` first. Covered by `tests/ui/driver/` (including `tests/ui/driver/build_test.lua`, `tests/ui/driver/rows_test.lua`, and `tests/ui/driver/sheets_test.lua`). Easy to get wrong: layout and text fit are checked across window sizes and scales by `tools/layout-check.lua`, so make frames fit the words rather than shortening text.
 
-- `Wuber/UI/Driver/State.lua` (`UI.Driver.State`): Drive tab kit/state (`D.kit`, `D.FOLD`), online/pause transitions (`D.SetOnline`, `D.SetPaused`), and advert overlay hooks.
+- `Wuber/UI/Driver/State.lua` (`UI.Driver.State`): Drive tab kit/state (`D.kit`, `D.FOLD`), online/pause transitions (`D.SetOnline`, `D.SetPaused`), advert overlay hooks, the console's redraw counter and unchanged-write helpers, its status strip, and the mode bar (`D.SetMode`).
 - `Wuber/UI/Driver/Rows.lua` (`UI.Driver.Rows`): queue and raid rows (`D.Row`, `D.PaintRow`, `D.Describe`, `D.RowAction`, `D.RowClick`, `D.OpenMenu`).
-- `Wuber/UI/Driver/Build.lua` (`UI.Driver.Build`): builds the driver console, status strip, big-button slot, mode bar (`D.SetMode`), welcome/provider views, and "Your business" links.
-- `Wuber/UI/Driver/Draw.lua` (`UI.Driver.Draw`): refreshes the driver console, status, fuel gauge (`D.PaintFuel`), queue, crew chips, and community strip.
+- `Wuber/UI/Driver/Build.lua` (`UI.Driver.Build`): builds the driver console (`buildConsole`), its fuel gauge (`D.PaintFuel`) and open header (`D.PaintOpenHeader`), middle list, welcome/provider views, and "Your business" links.
+- `Wuber/UI/Driver/Draw.lua` (`UI.Driver.Draw`): refreshes the driver console (`drawConsole`), queue, crew chips, community strip, and the unfolded console's side pane (`D.SidePane`, `D.DrawConsoleSide`).
 - `Wuber/UI/Driver/Reach.lua` (`UI.Driver.Reach`): the "Can riders see you?" row under the Drive slot (one hook line in `drawConsole`) and its check sheet. `decide` is the pure rule (first match wins: not listed, paused, Group full, busy, rest, channel, echo, elsewhere, checking, ok); green needs proof (own echo on a faction channel plus another Wuber heard, or a rider asking). Reads the channel facts only, never writes; a Wuber without the file just draws no row.
 - `Wuber/UI/Driver/Raid.lua` (`UI.Driver.Raid`): raid-summon console parts, summoners, not-here rows, and unfolded raid side pane (`D.DrawRaidSide`, `D.FOLD.raid`).
-- `Wuber/UI/Driver/Console.lua` (`UI.Driver.Console`): Drive tab shell, screen/sheet switching (`D.ShowScreen`, `D.ShowSheet`), big-button dock (`D.SyncDock`), and unfolded side pane (`D.DrawConsoleSide`).
+- `Wuber/UI/Driver/Console.lua` (`UI.Driver.Console`): Drive tab shell, screen/sheet switching (`D.ShowScreen`, `D.ShowSheet`), big-button dock (`D.SyncDock`), the slot itself with Skip, the Part-time clock and the controls under it (`D.PillKind`, `D.SkipClick`, `D.GiftClick`), and the scroll warnings with Kick & Block (`D.ScrollKickTarget`).
 - `Wuber/UI/Driver/Screens.lua` (`UI.Driver.Screens`): shared builder kit (`D.screens`, `UI.drive`, `Screen`, `Pool`) for the driver's secondary screens.
 - `Wuber/UI/Driver/Wizard.lua` (`UI.Driver.Wizard`): 3-step crew wizard, people rows, and summoner order (`D.SaveSummoners`, `D.screens.wizard`).
 - `Wuber/UI/Driver/Crew.lua` (`UI.Driver.Crew`): Crew management screen (`D.screens.crew`).
@@ -190,7 +190,7 @@ Driver console screens, queue rows, sheets, crew wizard, raid view, and earnings
 - `Wuber/UI/Driver/Sheets.lua` (`UI.Driver.Sheets`): price/place sheet, raid summoner picker, row menu, retire card, and end-of-shift fair-split card (`D.screens.sheet`, `shift`, `menu`).
 - `Wuber/UI/Driver/Customers.lua` (`UI.Driver.Customers`): customer book UI, Note sheet, "Get Wuber" / "Gifted" marks, and Customers screen (`D.CustomerMenu`, `D.PaintMarks`, `D.CrewOwnMark`).
 - `Wuber/UI/Driver/Mini.lua` (`UI.Driver.Mini`): crew-offer card (`UI.CrewOffer`), floating mini console (`D.UpdateMini`), and driver toast/alert helpers (`UI.ShowDrive`).
-- `Wuber/UI/Driver/Decide.lua` (`UI.Driver.Decide`): "You Drive, You Decide", the drivers' first-time setup, one question a page; each answer sets the same setting Settings does (`D.SetupDue`, `D.ShowSetup`, `D.SetupDone`).
+- `Wuber/UI/Driver/Decide.lua` (`UI.Driver.Decide`): "You Drive, You Decide", the drivers' first-time setup, one question a page; each answer sets the same setting Settings does (`D.SetupDue`, `D.ShowSetup`, `D.SetupDone`). Also the WUBER HOUR 4:15 pop-up card (`D.CheckWuberHourPop`, `D.ShowWuberHourPop`); `UI.Driver.State` registers its events.
 - `Wuber/UI/Clickers.lua` (`UI.Clickers`): the Clickers tab (`UI.ClickersBoard`) and the Crew page's "Ask for clickers" card with the offers heard (`D.ClickersCrew`).
 
 ## `Wuber/UI/Map/`

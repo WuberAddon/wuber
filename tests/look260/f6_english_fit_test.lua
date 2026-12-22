@@ -100,10 +100,10 @@ test("f6 english 3: no per-site cure is left in Wuber/: no wuberSpare, no UI.Fit
 	eq(#bad, 0, table.concat(bad, "\n  "))
 end)
 
-test("f6 english 4: the text fit known list only shrinks: 93 lines at most, its header says so, and its lines are 2.6.1 work", function()
+test("f6 english 4: the text fit known list only shrinks: 32 lines at most, its header says so, and its lines are 2.6.1 work", function()
 	-- (2.6.0) the list held 1101 lines before text fit group 6; this is the most it may ever hold again. Never raise it: a fix that
 	-- empties lines lowers it in the same pull request.
-	local MOST = 93
+	local MOST = 32
 	local K = dofile(H.root .. "/tests/locale/fit_known.lua")
 	local n = 0
 	for _, part in ipairs({ "sweep", "slots" }) do
@@ -143,7 +143,7 @@ test("f6 english 5: tools/check.lua's text fit ratchets hold today's counts and 
 	eq(h2 + t2, 0, "comments count nothing")
 end)
 
--- (review of the pull request) the fare's own row under the strip (Build.lua layStatus) is planned once a paint from the words'
+-- (review of the pull request) the fare's own row under the strip (State.lua layStatus) is planned once a paint from the words'
 -- widths alone (planStatus; tests/look260/f6_status_plan_test.lua has the plan's own tests): at the width where it moves and a
 -- pixel each side, in English and German, a pass returns, moves the row at most once, and a second pass leaves the row where
 -- the first put it. A fresh strip here is one with no plan from a paint before (v.statusPlan).

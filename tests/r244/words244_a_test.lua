@@ -25,7 +25,7 @@ test("words244 A3: /wuber market line says riders", function()
 end)
 
 test("words244 A4: the chat-post tip says riders find you", function()
-	ok(has("Wuber/UI/Driver/Build.lua", "always starting [Wuber], so riders find you and get the addon."), "Build")
+	ok(has("Wuber/UI/Driver/Console.lua", "always starting [Wuber], so riders find you and get the addon."), "Console")
 end)
 
 test("words244 A5/A6: Earnings day and total views say riders asked", function()

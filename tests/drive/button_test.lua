@@ -375,7 +375,7 @@ test("Drive.Button BRIEF18: the Drive tab's pills never cut their words ('Advert
 	end
 	eq(#bad, 0, "the font arrived: nothing in the window is cut:\n  " .. table.concat(bad, "\n  "))
 	-- steady: every word each of the three pills can take, drawn on whole pixels at three screens (2.6.0: each pill is
-	-- as wide as its own words, Build.lua buildControls, so each is checked with its own; Warlocks stands in Advertise's place)
+	-- as wide as its own words, Console.lua buildControls, so each is checked with its own; Warlocks stands in Advertise's place)
 	local was = H.TEXT_PIXELS
 	local own = {
 		[v.open] = { "Open", "Close", "Start", "Stop" },

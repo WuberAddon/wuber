@@ -17,11 +17,11 @@ return {
 	sweep = {
 		deDE = {
 			["crew/folded | Wizard.lua:231(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Name oder Name-Realm')",
-			["raid/unfolded | Raid.lua:520(Tokens.lua) FontString | clipped"] = "clipped: cut by its view Console.lua:393(Forms.lua) Frame (right by 7) ('Klick: als Nächsten beschw�~')",
+			["raid/unfolded | Raid.lua:520(Tokens.lua) FontString | clipped"] = "clipped: cut by its view Draw.lua:1678(Forms.lua) Frame (right by 7) ('Klick: als Nächsten beschw�~')",
 			["wizard_noanswer_long/folded | Wizard.lua:231(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Name oder Name-Realm')",
 		},
 		frFR = {
-			["messages_line_greet/unfolded | Messages.lua:210(Tokens.lua) FontString | clipped"] = "clipped: cut by its view Console.lua:393(Forms.lua) Frame (top by 2) ('Touchez pour ajouter')",
+			["messages_line_greet/unfolded | Messages.lua:210(Tokens.lua) FontString | clipped"] = "clipped: cut by its view Draw.lua:1678(Forms.lua) Frame (top by 2) ('Touchez pour ajouter')",
 		},
 		esES = {
 		},
@@ -35,7 +35,7 @@ return {
 			["earnings_empty/folded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
 			["earnings_empty/unfolded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
 			["earnings_tips/unfolded | Earnings.lua:667(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Команда')",
-			["login_drive/folded | Build.lua:979(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Продавать приз�~')",
+			["login_drive/folded | State.lua:1769(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Продавать приз�~')",
 			["login_drive/folded | Window.lua:457(Tokens.lua) label | pill"] = "pill: runs out of its own button Window.lua:446 Button (left by 3) ('Вождение')",
 			["settings/folded | Find.lua:270(Tokens.lua) title | clipped"] = "clipped: cut by its view Find.lua:442(Forms.lua) Frame (bottom by 10) ('Водители на кар~')",
 			["settings_check_long/folded | Find.lua:270(Tokens.lua) title | clipped"] = "clipped: cut by its view Find.lua:442(Forms.lua) Frame (bottom by 10) ('Водители на кар~')",
@@ -58,7 +58,7 @@ return {
 			["earnings_tips/unfolded | Earnings.lua:798(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('每小时10金')",
 			["finding_grouped/folded | Booking.lua:677(Tokens.lua) to | cut"] = "cut: cut short ('...') ('Undercity')",
 			["login_paused/folded | Button.lua:983(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('没有新的人被邀请：�~')",
-			["rank_own/unfolded | Console.lua:588(Tokens.lua) text | cut"] = "cut: cut short ('...') ('黑色出租车 · 73次召�~')",
+			["rank_own/unfolded | Draw.lua:1735(Tokens.lua) text | cut"] = "cut: cut short ('...') ('黑色出租车 · 73次召�~')",
 			["sheet_places/folded | Sheets.lua:164(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Eastern Plaguelands')",
 		},
 		zhTW = {
@@ -67,7 +67,7 @@ return {
 	},
 	slots = {
 		deDE = {
-			["UI/Driver/Build.lua | Sell summons"] = "'Beschwörungen verkaufen' needs 176, room 144 x 1 line(s)",
+			["UI/Driver/State.lua | Sell summons"] = "'Beschwörungen verkaufen' needs 176, room 144 x 1 line(s)",
 		},
 		frFR = {
 		},

@@ -1,5 +1,5 @@
--- From the efficiency search (2.8.2): the driver console's refresh (Wuber/UI/Driver/Rows.lua PaintRow, Draw.lua drawStatus and
--- drawQueue, Console.lua DrawConsoleSide) writes again only what changed: a row that was not touched says its height to the list,
+-- From the efficiency search (2.8.2): the driver console's refresh (Wuber/UI/Driver/Rows.lua PaintRow, State.lua drawStatus, Draw.lua
+-- drawQueue and DrawConsoleSide) writes again only what changed: a row that was not touched says its height to the list,
 -- the Riders heading, the status strip's words and colours, the "more" and tip lines, and the side pane's cards keep what they were
 -- given. What must not change: after any change of the list, the window width, open / paused / closed, raid mode, the rank,
 -- record and summons lines, the console looks exactly as it does when every cache is dropped (the font refresh drops them all)
@@ -48,7 +48,7 @@ local function open(wide)
 	return w, a, W, DR, D, list, fill, flags
 end
 
--- every frame and region of the console, its rows and the side pane (the side pane's parts are in Console.lua's "sides")
+-- every frame and region of the console, its rows and the side pane (the side pane's parts are in Draw.lua's "sides")
 local function parts(D)
 	local v = D.ui.console
 	local objs, seen = { path = {} }, {}
@@ -95,7 +95,7 @@ local function settle(D)
 end
 
 -- the lines that differ between two looks (a failure names them, not the whole page)
--- (the status strip's boxes are sized by Build.lua's layStatus from measures a font refresh changes by itself, with the code before this
+-- (the status strip's boxes are sized by State.lua's layStatus from measures a font refresh changes by itself, with the code before this
 -- change too: for its lines the sizes are left out and the words, colours, places and shown state are compared)
 -- (and the hourglass after the count: made when a rider is first waiting, and left shown by raid mode, which never draws the queue; a
 -- console that was never in the queue state has none to compare)
