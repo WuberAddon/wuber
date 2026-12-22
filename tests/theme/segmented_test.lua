@@ -40,7 +40,7 @@ local function lit(seg)
 	return table.concat(out, ","), table.concat(white, ",")
 end
 
-test("theme.segmented: B1 the chosen part is lit as the game draws it (plain, calm, violet; changed while shut, tap, hover)", function()
+test("theme.segmented: B1 the chosen part is lit as the game draws it (plain, calm; changed while shut, tap, hover)", function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
 	w:advance(15)
@@ -49,9 +49,8 @@ test("theme.segmented: B1 the chosen part is lit as the game draws it (plain, ca
 	local looks = {
 		plain = function(s) return s end,
 		calm = function(s) return W.Driver.CalmSegmented(s) end,
-		violet = function(s) return W.Mod("UI.Rider.WorldMap").calmSeg(s) end,
 	}
-	for _, look in ipairs({ "plain", "calm", "violet" }) do
+	for _, look in ipairs({ "plain", "calm" }) do
 		local holder = env.CreateFrame("Frame", nil, env.UIParent)
 		holder:SetPoint("CENTER", env.UIParent, "CENTER", 0, 0)
 		holder:SetSize(300, 40)

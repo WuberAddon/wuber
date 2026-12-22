@@ -3,23 +3,25 @@
 --   side, each cropped to its land and pushed together (game art probed at run time, else the stylised
 --   fallback), dashed flight routes, boats, driver pins, bounty coins and the rider's dot; the continent
 --   you are on gets the focus; the pane's Here/World control.
--- API: WorldMap.Build, WorldMap.Show, WorldMap.Refresh, WorldMap.Probe, WorldMap.Project, WorldMap.Wanted,
+-- API: WorldMap.Build, WorldMap.Show, WorldMap.Refresh, WorldMap.Wanted, WorldMap.Control, WorldMap.Probe, WorldMap.Project,
 --   WorldMap.Box, WorldMap.CutEdge, WorldMap.Data, WorldMap.Acts
--- Internals: drawOwn (2.3.2: your own "You" pin while you are open as a driver; a tap opens the Drive tab); spread
---   (round 31: driver pins of places so close they would overlap are pushed apart, inside their continent's box)
--- (2.3.2, S7) A price tag near a continent box's right edge sits left of its pin; the focus ring is centred on a
--- bounty coin at that place.
--- (BRIEF25 M1, round 26) crop (each continent's whole land: its coastline box WM.LAND, the flight masters and
--- the extra pins, plus WM.CROP.yards, inside the art) and arrange (the two crops side by side, WM.GAP apart,
--- at one scale: the same pixels per yard on both, as large as fits WM.AREA less WM.CROP.fit, centred). The
--- continent you are on, CACHE.focus, is not made larger: its art is tinted brighter and its name violet. Price tags try right, then left of their pin and are hidden (the tooltip keeps
--- the price) when both would overlap a tag, a pin or a continent's name.
+-- Internals: layout, arrange, sync (when the crops are made again), placeLand (the art melting into the card), spread (pins of
+--   near places), firstClear (what gives way to what), drawRoute, drawOwn, drawPrices, drawLegend
+-- One glass card. In it, back to front: the land (one sea from edge to edge, melting into the glass above and below), the quiet
+-- lines of your side and its flight masters, the way of your ride in the accent, coins, pins, you, and Wuber's portal where you want
+-- to go. The names stand at the card's top, the legend at its foot. All colours are the look's ("map.*") or a role.
+-- (BRIEF25 M1, round 26) crop (each continent's whole land: its coastline box WM.LAND, the flight masters and what stands on the
+-- map, plus WM.CROP.yards, inside the art) and arrange (the two crops side by side, WM.GAP apart, at one scale: the same pixels per
+-- yard on both, as large as fits WM.AREA less WM.CROP.fit, centred). The continent you are on is not larger: only brighter.
+-- What gives way: pins of near places are pushed apart (never the ringed one); then the words on the sea, "You" and the prices, in
+-- that order, each to its first free side. A price without one is left out: the pin's tooltip has it.
 -- Uses: UI.Kit
--- Later: UI.Fold, UI.Rider.SeaRoute (the "continues by boat / zeppelin" arrow on the violet route)
--- Events: listens (from the first Build: Listen DRIVERS, Listen BOUNTY, Listen FLIGHTS); fires (none)
+-- Later: UI.Fold, UI.Rider.SeaRoute (the arrow and words of a crossing on your route)
+-- Events: listens (from the first Build: Listen DRIVERS, Listen BOUNTY, Listen FLIGHTS, Listen SETTINGS, Listen RESIZE); fires (none)
 -- Standalone: no
 -- Test: tests/ui/rider/worldmap_test.lua
--- From: new in Wuber 2.3.0
+-- Also tested in: tests/v3_world/data_test.lua, tests/v3_world/screen_test.lua
+-- From: new in Wuber 2.3.0; drawn anew in 3.0.0
 --
 -- Callers (C's `ride` and `confirm` pages) reach it through the handle:
 --   local WorldMod = W.Mod("UI.Rider.WorldMap")
@@ -30,11 +32,12 @@
 --       OnShow (HookScript): a pane that shows again redraws what it missed while hidden.
 --   WorldMod.Show(mode, opts): mode "here" | "world" (nil: keep); opts.holder (which built map;
 --       default the last one), opts.route = { from = place name or nil (here), to = place name }
---       (the flight the rider would take, solid violet), opts.focus = place name (a ring there).
+--       (the flight the rider would take), opts.focus = place name (the portal opens there).
 --   WorldMod.Wanted() -> "world" | "here": the view a pane opens on (round 12, item 9): the player's last
 --       pick on the Here/World control (W.db.mapView, per account), else "world". Build (without
 --       opts.mode) opens on it every time a page unfolds; a click on the control saves it.
---   WorldMod.Refresh() redraws the pins of a shown world view (DRIVERS / BOUNTY, 0.5 s debounced).
+--   WorldMod.Control() -> the Here/World control of the map built last (a tip rings it).
+--   WorldMod.Refresh() redraws a shown world view (what it listens to: 0.5 s debounced).
 --   WorldMod.Probe() -> "cmap" | "legacy" | "fallback" (the art in use this session).
 --   WorldMod.Project(cont, wx, wy) -> x, y in the pane (nil: off the map / not projected).
 --   WorldMod.Box(cont) -> x, y, w, h: continent cont's cropped box in the pane (top-left origin, y down;
@@ -59,40 +62,40 @@ local A = T.Animate
 local Try = T.Try
 local UI = W.UI
 
-local ACC = T.C.accent
 local WM = {
 	PANE_W = KitMod.WIN_W, PANE_H = KitMod.BODY_H,
 	SEG_W = 184, SEG_H = 28, SEG_Y = 14, SEG_X = 16,
 	BOX = { [1] = { left = true }, [0] = {} }, -- the continents' names are set just under (W.LWords)
-	BOX_Y = 44, BOX_H = 470, LEGEND_Y = 516,
-	-- the area both crops share and the cut between them (none now: the crops touch); (round 26) the crop's margin past the
-	-- land (yards) and the boxes' margin inside the area (pane units)
-	AREA = { x = 6, y = 44, w = 348, h = 470 }, GAP = 0,
+	-- the glass card in the pane (as the side card of the other wide pages: from the head row down, its right edge T.Look("pad.page")
+	-- from the pane's), and in it the strip of the two names at its top and the legend's at its foot
+	CARD = { x = 4, y = UI.HEAD_ROW + 12, foot = 22 }, HEAD = 32, LEGEND = 44, INSET = 12,
+	-- what is left between the two strips: both crops stand in it (area() sets it from the window's height). GAP: the cut between
+	-- them (none: they touch); fit: their margin in it, pane units; yards: the crop's margin past the land
+	AREA = { x = 4, y = 88, w = 338, h = 390 }, GAP = 0,
 	CROP = { yards = 250, fit = 6 },
 	-- (round 26) each continent's whole land, world yards { minX, minY, maxX, maxY } (x north, y west): Kalimdor
 	-- from Tanaris' south coast to Teldrassil, Feralas' isles to Azshara; the Eastern Kingdoms from the
 	-- Stranglethorn cape to Quel'Thalas, the west coast to the east of the Plaguelands. Drawn whatever the art.
 	LAND = { [1] = { -9800, -7700, 11100, 4200 }, [0] = { -15000, -8000, 10400, 3200 } },
-	TINT = { 0.46, 0.42, 0.62 }, TINT_FOCUS = { 0.6, 0.56, 0.8 }, TINT_DIM = { 0.36, 0.33, 0.5 },
-	ART_ALPHA = 0.85, MARGIN = 0.06,
-	PIN = 22, COIN = 18, TAG_H = 20, TAG_SIZE = "caption", LABEL = 13, LABEL_SIZE = "caption", ME = 10, -- LABEL is the box label's height maths, LABEL_SIZE its text size
-	-- (design round 4) routes, rings and arrows are the accent violet (T.C.accent); gold is for price tags only
-	FLIGHT = { ACC[1], ACC[2], ACC[3], 0.45 }, BOAT = { ACC[1], ACC[2], ACC[3], 0.85 }, ROUTE = { ACC[1], ACC[2], ACC[3], 1 },
-	SILVER = { 0.8, 0.82, 0.88, 1 },
-	THICK = 1.5, GOLD_THICK = 2.5, PERIOD = 16, BOAT_PERIOD = 8, SPACING = 8, BUDGET = 700, EPS = 1,
+	-- the art: its strength; how long it takes to melt into the glass above and below, how wide the two seas run into each other
+	ART_ALPHA = 0.9, MELT = 58, SEAM = 22, STEPS = 18, MARGIN = 0.06,
+	-- (round 13, I21) the game's art has the continents' names written across it: a soft haze in the land's own tone over the
+	-- letters (v on the art: its middle and half its height), the names at the card's top say it. Not on a map without art.
+	HAZE = { [1] = { 0.5, 0.035 }, [0] = { 0.6, 0.07 }, soft = 14, alpha = 0.5, tone = 0.74 },
+	PIN = 22, COIN = 18, TAG_H = 20, TAG_SIZE = "caption", ME = 10, RING = 38,
+	-- lines: a flight's thin and whole, a crossing's dashed; the way of your ride stronger, with a soft light under it. CALM and REST:
+	-- what the other lines keep of the look's strength, and while a way is shown
+	THICK = 1.25, BOAT_THICK = 1.5, GOLD_THICK = 2.5, GLOW_THICK = 8, GLOW = 0.2, CALM = 0.75, REST = 0.35,
+	PERIOD = 16, BOAT_PERIOD = 8, SPACING = 8, BUDGET = 700, EPS = 1,
 	CONT_MAPS = { [1] = 1414, [0] = 1415 }, AZEROTH = 947, CONTINENT_TYPE = 2,
 	LEGACY = { [1] = "Interface\\WorldMap\\Kalimdor\\Kalimdor", [0] = "Interface\\WorldMap\\Azeroth\\Azeroth" },
 	DEBOUNCE = 0.5, TAGS = 3, PINS = 40, NODE_HIT = 10,
-	-- (round 13, I21) the game's continent art has its name written across the middle ("KALIMDOR",
-	-- "EASTERN KINGDOMS"), wider than our boxes: a soft dark band over those letters (box y, half
-	-- height, alpha), the boxes' own labels name them. Not on our own fallback art.
-	BAND = { y = 246, half = 30, alpha = 0.6, v = 0.52, halfV = 0.045 },
 }
 Mod.WM = WM
 W.LWords(function() WM.BOX[1].name, WM.BOX[0].name = W.L["Kalimdor"], W.L["Eastern Kingdoms"] end)
 
--- session caches: the art probe, each continent's projection, the static routes per side
-local CACHE = { maps = {}, last = nil, wired = false, pending = false }
+-- session caches: the art probe, each continent's projection, the built maps and what the last redraw was told (Mod.Data)
+local CACHE = { maps = {}, last = nil, data = nil, wired = false, pending = false }
 
 ---------------------------------------------------------------------------
 -- Probes: the continents, their art and how world positions land on them
@@ -279,7 +282,7 @@ end
 -- (BRIEF25 M1, round 26) Each continent's crop: uv function, art (or nil) and the uv window of its whole land
 -- (WM.LAND's corners, the nodes and the extra pins, plus WM.CROP.yards, kept inside the art). The window's
 -- aspect is the land's own; yw, yh: the box's size at one pixel per yard (arrange() scales both alike).
-local function layout(cont, kind, art)
+local function layout(cont, kind, art, d)
 	local uv, how = nil, nil
 	if kind ~= "fallback" then uv, how = affineOf(cont) end
 	local aw, ah
@@ -293,26 +296,21 @@ local function layout(cont, kind, art)
 		aw, ah = b[4] - b[2], b[3] - b[1]
 	end
 	local u0, v0, u1, v1
-	for _, n in pairs(type(W.TAXI) == "table" and W.TAXI.nodes or {}) do
-		if n[2] == cont then
-			local u, v = uv(n[3], n[4])
-			if u and v then
-				u0, u1 = math.min(u0 or u, u), math.max(u1 or u, u)
-				v0, v1 = math.min(v0 or v, v), math.max(v1 or v, v)
-			end
+	local function take(e)
+		if not e or e.cont ~= cont then return end
+		local u, v = uv(e.wx, e.wy)
+		if u and v then
+			u0, u1 = math.min(u0 or u, u), math.max(u1 or u, u)
+			v0, v1 = math.min(v0 or v, v), math.max(v1 or v, v)
 		end
 	end
+	for _, e in ipairs(d.points) do take(e) end
 	if not u0 or u1 - u0 <= 0 or v1 - v0 <= 0 then return nil end
 	-- where you stand, and the driver, own and bounty pins, count as land too
-	for _, e in ipairs(type(Mod.extraPoints) == "function" and Mod.extraPoints() or {}) do
-		if e.cont == cont then
-			local u, v = uv(e.wx, e.wy)
-			if u and v then
-				u0, u1 = math.min(u0, u), math.max(u1, u)
-				v0, v1 = math.min(v0, v), math.max(v1, v)
-			end
-		end
-	end
+	take(d.me)
+	take(d.own)
+	for _, e in ipairs(d.drivers) do take(e) end
+	for _, e in ipairs(d.wishes) do take(e) end
 	-- (round 26) the whole land: the coastline's corners (the flight masters alone cut the coasts)
 	local pu0, pu1, pv0, pv1 = u0, u1, v0, v1
 	local land = WM.LAND[cont]
@@ -394,17 +392,55 @@ local function hereCont()
 	return cont and WM.BOX[cont] and cont or nil
 end
 
+-- the room between the names and the legend, in a window of any height
+local function area()
+	local R, C = WM.AREA, WM.CARD
+	R.x, R.w = C.x, WM.PANE_W - C.x - T.Look("pad.page")
+	R.y = C.y + WM.HEAD
+	R.h = KitMod.BodyH() - C.foot - WM.LEGEND - R.y
+end
+
+-- both crops as they stand now; made again after sync() found a reason, a new window height or Reset
 local function views()
 	if CACHE.views then return CACHE.views end
+	local d = CACHE.data
+	if not (d and d.points) then d = Mod.Data({ mode = "world" }) end
 	local kind, art = probe(CACHE.last and CACHE.last.view)
 	local out = {}
 	for cont in pairs(WM.BOX) do
-		out[cont] = layout(cont, kind, art[cont])
+		out[cont] = layout(cont, kind, art[cont], d)
 		-- game art that can't be aligned: the fallback art for that box
 	end
+	area()
 	arrange(out, CACHE.focus)
 	CACHE.views = out
 	return out
+end
+
+-- what a redraw was told, d, may ask for other crops: you came to the other continent, a flight master taught the map more, or
+-- something stands outside of what is shown (once for the same places, so the art's own edge can't loop)
+local function sync(d)
+	local here, cal, out = nil, "", {}
+	for _, c in ipairs(d.continents) do
+		if c.where == "here" then here = c.id end
+		cal = cal .. "|" .. tostring(c.calKey)
+	end
+	local V = CACHE.views
+	local function look(e)
+		local L = e and V and V[e.cont]
+		if not L then return end
+		local u, v = L.uv(e.wx, e.wy)
+		if u and v and (u < L.u0 or u > L.u1 or v < L.v0 or v > L.v1) then out[#out + 1] = ("%d:%.4f:%.4f"):format(e.cont, u, v) end
+	end
+	look(d.me)
+	look(d.own)
+	for _, e in ipairs(d.drivers) do look(e) end
+	for _, e in ipairs(d.wishes) do look(e) end
+	local outside = table.concat(out, " ")
+	CACHE.data = d
+	if here ~= CACHE.focus or cal ~= CACHE.cal or (outside ~= "" and outside ~= CACHE.outside) then CACHE.views = nil end
+	CACHE.focus, CACHE.cal = here, cal
+	if outside ~= "" then CACHE.outside = outside end
 end
 
 function Mod.Project(cont, wx, wy)
@@ -427,32 +463,8 @@ function Mod.CutEdge(cont)
 end
 
 ---------------------------------------------------------------------------
--- Drawing: art, routes (pooled), nodes
+-- Lines and what the data half asks
 ---------------------------------------------------------------------------
-
-local function newPool(parent, kind)
-	return { parent = parent, kind = kind, list = {}, used = 0 }
-end
-
-local function take(pool)
-	pool.used = pool.used + 1
-	local t = pool.list[pool.used]
-	if not t then
-		if pool.kind == "line" then
-			t = pool.parent:CreateLine(nil, "ARTWORK")
-		else
-			t = pool.parent:CreateTexture(nil, "ARTWORK")
-		end
-		pool.list[pool.used] = t
-	end
-	t:Show()
-	return t
-end
-
-local function release(pool, from)
-	for i = (from or 0) + 1, #pool.list do pool.list[i]:Hide() end
-	pool.used = from or 0
-end
 
 -- Douglas-Peucker in pane pixels: { x1, y1, x2, y2, ... } -> the same, fewer points.
 local function simplify(pts, eps)
@@ -491,257 +503,6 @@ local function simplify(pts, eps)
 end
 Mod.simplify = simplify
 
-local function usable(n, s) return type(n) == "table" and type(n[5]) == "string" and n[5]:find(s, 1, true) ~= nil end
-
--- The polylines this side flies, in pane pixels: { { pts, kind = "flight"|"boat" }, ... }.
-local function routes(s, eps)
-	local V, T0 = views(), W.TAXI
-	local out = {}
-	if type(T0) ~= "table" then return out end
-	for key, p in pairs(type(W.TAXI_PATHS) == "table" and W.TAXI_PATHS or {}) do
-		local a, b = key:match("^(%d+):(%d+)$")
-		local na, nb = T0.nodes[tonumber(a or "")], T0.nodes[tonumber(b or "")]
-		if usable(na, s) and usable(nb, s) and V[na[2]] then
-			local pts = {}
-			for i = 1, #p - 1, 2 do
-				local x, y = toPane(V[na[2]], p[i], p[i + 1])
-				if x then
-					pts[#pts + 1] = x
-					pts[#pts + 1] = y
-				end
-			end
-			if #pts >= 4 then out[#out + 1] = { pts = simplify(pts, eps), kind = "flight", key = key } end
-		end
-	end
-	table.sort(out, function(x, y) return x.key < y.key end)
-	local B = type(T0.boats) == "table" and T0.boats or {}
-	for i = 1, #B - 2, 3 do
-		local na, nb = T0.nodes[B[i]], T0.nodes[B[i + 1]]
-		if B[i + 2] == s and usable(na, s) and usable(nb, s) and V[na[2]] and V[nb[2]] then
-			local x1, y1 = toPane(V[na[2]], na[3], na[4])
-			local x2, y2 = toPane(V[nb[2]], nb[3], nb[4])
-			if x1 and x2 then out[#out + 1] = { pts = { x1, y1, x2, y2 }, kind = "boat", key = B[i] .. "~" .. B[i + 1] } end
-		end
-	end
-	return out
-end
-
-local function segments(list)
-	local n = 0
-	for _, r in ipairs(list) do n = n + #r.pts / 2 - 1 end
-	return n
-end
-
--- One polyline, dashed. Lines: a Line a segment, texcoords carrying the dash phase; else dash
--- sprites every `spacing` px (rotated when the client can), else 2 px dots. Returns the phase.
-local function drawPolyline(wm, pts, colour, thick, period, spacing, solid)
-	local phase = 0
-	local useLines = wm.hasLines
-	for i = 1, #pts - 3, 2 do
-		local x1, y1, x2, y2 = pts[i], pts[i + 1], pts[i + 2], pts[i + 3]
-		local dx, dy = x2 - x1, y2 - y1
-		local len = math.sqrt(dx * dx + dy * dy)
-		if len > 0 then
-			if useLines then
-				local l = take(wm.lines)
-				l:SetStartPoint("TOPLEFT", wm.view, x1, -y1)
-				l:SetEndPoint("TOPLEFT", wm.view, x2, -y2)
-				Try(l, "SetThickness", thick)
-				if solid then
-					l:SetVertexColor(1, 1, 1, 1)
-					l:SetAlpha(1)
-					l:SetColorTexture(colour[1], colour[2], colour[3], colour[4])
-				else
-					l:SetTexture(T.MEDIA .. "dash", "REPEAT", "CLAMP")
-					l:SetTexCoord(phase, phase + len / period, 0, 1)
-					-- a reused line keeps alpha 1 in its colour; the route's alpha is the region's
-					l:SetVertexColor(colour[1], colour[2], colour[3], 1)
-					l:SetAlpha(colour[4] or 1)
-				end
-				l.wuberPhase = phase
-				phase = (phase + len / period) % 1
-			else
-				local step = solid and math.max(2, spacing / 3) or spacing
-				local at = (phase * step) % step
-				while at <= len and wm.dots.used < WM.BUDGET - #wm.tiles - 1 do
-					local d = take(wm.dots)
-					local px, py = x1 + dx * at / len, y1 + dy * at / len
-					d:ClearAllPoints()
-					d:SetPoint("CENTER", wm.view, "TOPLEFT", px, -py)
-					if wm.canRotate and not solid then
-						d:SetTexture(T.MEDIA .. "dash")
-						d:SetTexCoord(0, 0.5, 0, 1)
-						d:SetSize(6, math.max(1, thick + 0.5))
-						d:SetRotation(math.atan2(-dy, dx))
-					else
-						d:SetTexture(T.MEDIA .. "circle")
-						d:SetTexCoord(0, 1, 0, 1)
-						d:SetSize(solid and thick + 1 or 2, solid and thick + 1 or 2)
-					end
-					d:SetVertexColor(colour[1], colour[2], colour[3], colour[4])
-					at = at + step
-				end
-				phase = ((at - len) / step) % 1
-			end
-		end
-	end
-	return phase
-end
-
-local function placeArt(wm)
-	local kind = probe(wm.view)
-	local V = views()
-	for cont, box in pairs(wm.boxes) do
-		if not V[cont] then
-			box.clip:Hide()
-			box.label:Hide()
-		else
-			box.clip:Show()
-		end
-	end
-	for cont, L in pairs(V) do
-		local box = wm.boxes[cont]
-		-- the cropped box, where arrange() put it; the focus continent brighter, its name violet
-		box.clip:ClearAllPoints()
-		box.clip:SetPoint("TOPLEFT", wm.view, "TOPLEFT", L.x, -L.y)
-		box.clip:SetSize(L.w, L.h)
-		local tint = L.focus and WM.TINT_FOCUS or (CACHE.focus ~= nil and WM.TINT_DIM or WM.TINT)
-		box.bg:Show()
-		box.label:SetTextColor(T.RGB(L.focus and "accent" or "muted"))
-		local weight = L.focus and "bold" or "medium"
-		T.SetFont(box.label, WM.LABEL_SIZE, weight)
-		box.label:SetText(WM.BOX[cont].name)
-		-- (design round 4) just under the box (the route's arrow and its words are at the box's top, the routes inside it), left
-		-- edge in line with it; no room under it: above it; none there either (the box fills the area): inside its top edge
-		-- (#259; text fit, rows that flow) the name's own width as the game draws it, with the kit's margin (T.FlowNeed: the
-		-- game's measure, so a Korean or Chinese name is measured in the client's font, not the Latin font table)
-		-- (Theme/Flow.lua not loaded after a /reload: the font table with its 8% as before)
-		local need = type(T.FlowNeed) == "function" and N(T.FlowNeed(box.label))
-			or (N(T.MeasureText(WM.BOX[cont].name, WM.LABEL_SIZE, weight)) or 80) * 1.08
-		local lw = math.min(math.ceil(need or 80) + 2, math.max(20, L.w - 12))
-		local lh = T.DrawnSize(WM.LABEL_SIZE) + 2
-		local ly = L.y + L.h + 2
-		if ly + lh > WM.LEGEND_Y - 2 then
-			ly = L.y - lh - 2
-			if ly < WM.BOX_Y - 6 then ly = L.y + 4 end
-		end
-		box.label:SetWidth(lw)
-		box.label:ClearAllPoints()
-		box.label:SetPoint("TOPLEFT", wm.view, "TOPLEFT", L.x + 6, -ly)
-		box.label:Show()
-		wm.labelRects = wm.labelRects or {}
-		wm.labelRects[cont] = { L.x + 6, ly, lw, lh }
-		local art = L.art
-		local k = art and L.w / ((L.u1 - L.u0) * art.lw) or nil
-		for i = 1, art and art.cols * art.rows or 0 do
-			local t = box.tiles[i]
-			if not t then
-				t = box.clip:CreateTexture(nil, "BORDER")
-				Try(t, "SetDesaturated", true)
-				t:SetAlpha(WM.ART_ALPHA)
-				box.tiles[i] = t
-				wm.tiles[#wm.tiles + 1] = t
-			end
-			local col, row = (i - 1) % art.cols, math.floor((i - 1) / art.cols)
-			t:SetTexture(art.files[i])
-			t:SetVertexColor(tint[1], tint[2], tint[3])
-			t:SetSize(art.tw * k, art.th * k)
-			t:ClearAllPoints()
-			t:SetPoint("TOPLEFT", box.clip, "TOPLEFT", (col * art.tw - L.u0 * art.lw) * k, -(row * art.th - L.v0 * art.lh) * k)
-			t:Show()
-		end
-		for i = (art and art.cols * art.rows or 0) + 1, #box.tiles do box.tiles[i]:Hide() end
-		-- the band over the art's own lettering: at its place on the art (v), scaled with the art
-		local by = art and (WM.BAND.v - L.v0) / (L.v1 - L.v0) * L.h or WM.BAND.y
-		local half = art and math.max(10, WM.BAND.halfV * art.lh * k) or WM.BAND.half
-		for i, t in ipairs(box.band or {}) do
-			t:ClearAllPoints()
-			t:SetPoint(i == 1 and "BOTTOMLEFT" or "TOPLEFT", box.clip, "TOPLEFT", 0, -by)
-			t:SetPoint(i == 1 and "BOTTOMRIGHT" or "TOPRIGHT", box.clip, "TOPRIGHT", 0, -by)
-			t:SetHeight(half)
-			if art then t:Show() else t:Hide() end
-		end
-	end
-	wm.kind = kind
-end
-
--- The static layer: art, routes, boats and node dots, built once per session and side.
-local function drawStatic(wm)
-	local s = side() or "H"
-	-- a new focus (or calibration) re-arranges the boxes: a new views table, so redraw
-	if wm.staticFor == s and wm.staticViews == views() then return end
-	wm.staticFor, wm.staticViews = s, views()
-	placeArt(wm)
-	release(wm.lines)
-	release(wm.dots)
-	-- fewer points until the budget holds
-	local eps, list = WM.EPS, nil
-	for _ = 1, 8 do
-		list = routes(s, eps)
-		if not wm.hasLines or segments(list) + #wm.tiles <= WM.BUDGET - 40 then break end
-		eps = eps * 2
-	end
-	local spacing = WM.SPACING
-	if not wm.hasLines then
-		local total = 0
-		for _, r in ipairs(list) do
-			for i = 1, #r.pts - 3, 2 do
-				total = total + math.sqrt((r.pts[i + 2] - r.pts[i]) ^ 2 + (r.pts[i + 3] - r.pts[i + 1]) ^ 2)
-			end
-		end
-		spacing = math.max(spacing, total / math.max(1, WM.BUDGET - #wm.tiles - 40))
-	end
-	for _, r in ipairs(list) do
-		if r.kind == "boat" then
-			drawPolyline(wm, r.pts, WM.BOAT, WM.THICK, WM.BOAT_PERIOD, spacing * 1.5)
-		else
-			drawPolyline(wm, r.pts, WM.FLIGHT, WM.THICK, WM.PERIOD, spacing)
-		end
-	end
-	wm.staticLines, wm.staticDots = wm.lines.used, wm.dots.used
-	wm.routeCount = #list
-	-- node dots (hover: the town's name)
-	local V, i = views(), 0
-	local ids = {}
-	for id, n in pairs(type(W.TAXI) == "table" and W.TAXI.nodes or {}) do
-		if usable(n, s) and V[n[2]] then ids[#ids + 1] = id end
-	end
-	table.sort(ids)
-	for _, id in ipairs(ids) do
-		local n = W.TAXI.nodes[id]
-		local x, y = toPane(V[n[2]], n[3], n[4])
-		if x then
-			i = i + 1
-			local b = wm.nodes[i]
-			if not b then
-				b = CreateFrame("Button", nil, wm.nodeLayer)
-				b:SetSize(WM.NODE_HIT, WM.NODE_HIT)
-				b.dot = T.Circle(b, 4, "muted", "ARTWORK")
-				b.dot:SetPoint("CENTER", b, "CENTER")
-				wm.nodes[i] = b
-			end
-			b:ClearAllPoints()
-			b:SetPoint("CENTER", wm.view, "TOPLEFT", x, -y)
-			T.Tip(b, n[1], W.L["A flight master."])
-			b:Show()
-		end
-	end
-	for k = i + 1, #wm.nodes do wm.nodes[k]:Hide() end
-end
-
----------------------------------------------------------------------------
--- Pins: drivers, bounties, the rider, the chosen route
----------------------------------------------------------------------------
-
--- (design round 4) the sea arrow's words' width: the font's own measure (a string's width as the game reports it can be
--- the smaller, drawn one under a UI scale), never less than the string says
-local function wordsWidth(fs, text)
-	local a = N(T.MeasureText(text, "caption", "medium")) or 0
-	local b = N(fs and fs.GetStringWidth and fs:GetStringWidth()) or 0
-	local w = math.max(a, b)
-	return w > 0 and math.ceil(w) or (#text * 6)
-end
-
 -- (r33, HUNT-55) the wishes riders pinned are shown only while Settings > Driving "Show what riders want" is on
 local function watching()
 	local d = W.db and W.db.drive
@@ -767,9 +528,8 @@ end
 -- The zeppelin towers (W.TAXI node ids): a crossing between two of them is a zeppelin, any other a boat
 local ZEPPELIN = { [11] = true, [20] = true, [23] = true }
 
--- Version 3: what the view shows as plain data, and what its clicks do. The drawing in the rest of this file is still
--- today's: it only shares the three small helpers just above and ZEPPELIN.
--- Tests: tests/v3_world/data_test.lua
+-- What the view shows as plain data, what its clicks do, and the drawing of it.
+-- Tests: tests/v3_world/data_test.lua, tests/v3_world/screen_test.lua
 -- [data]
 -- A pin's click as an offer. A pin has no words of its own: its label is the tooltip's title.
 local function pinOffer(e, label, tip, act, arg)
@@ -1119,93 +879,325 @@ Mod.Acts = {
 		return true
 	end,
 }
--- [end]
-
-local function pinFor(wm, i)
-	local p = wm.pins[i]
-	if p then return p end
-	p = CreateFrame("Button", nil, wm.pinLayer)
-	p:SetSize(WM.PIN, WM.PIN)
-	p:SetFrameLevel((N(wm.pinLayer:GetFrameLevel()) or 0) + 4) -- (round 13, I21) above the bounty coins
-	p.icon = T.Icon(p, "pin", WM.PIN, "accent", "ARTWORK")
-	p.icon:SetPoint("BOTTOM", p, "CENTER", 0, -2)
-	p.count = T.Text(p, "caption", "white", "CENTER", "bold", "OVERLAY")
-	p.count:SetPoint("CENTER", p.icon, "CENTER", 0, 2)
-	p:RegisterForClicks("LeftButtonUp")
-	safeScript(p, "OnClick", function(self)
-		if self.key and UI.Show then UI.Show("confirm", self.key) end
-	end)
-	T.Press(p)
-	wm.pins[i] = p
-	return p
+-- [draw]
+-- a colour of the look (T.LOOKS, "map.*") as numbers, at a part of its strength
+local function shade(name, k)
+	local r, g, b, a = T.RGB(T.Look(name))
+	return { r, g, b, a * (k or 1) }
 end
 
-local function coinFor(wm, i)
-	local c = wm.coins[i]
-	if c then return c end
-	c = CreateFrame("Frame", nil, wm.pinLayer)
-	c:SetSize(WM.COIN, WM.COIN)
-	-- (round 13, I21) under the driver pins: a coin never hides a pin
-	c:SetFrameLevel((N(wm.pinLayer:GetFrameLevel()) or 0) + 1)
-	c.icon = T.Icon(c, "coin", WM.COIN, "white", "ARTWORK")
-	c.icon:SetPoint("CENTER", c, "CENTER")
-	c.icon:SetVertexColor(WM.SILVER[1], WM.SILVER[2], WM.SILVER[3], WM.SILVER[4])
-	c.count = T.Text(c, "caption", "ink", "CENTER", "bold", "OVERLAY")
-	c.count:SetPoint("CENTER", c, "CENTER", 0, 0)
-	c:EnableMouse(true) -- (AUD-150) a tooltip needs the mouse; the coin is not clickable
-	wm.coins[i] = c
-	return c
+local function newPool(parent, kind, layer)
+	return { parent = parent, kind = kind, layer = layer or "ARTWORK", list = {}, used = 0 }
 end
 
--- the spots the map shows besides the flight masters: you, the driver pins, your own pin, the
--- bounty coins. layout() folds them into the crop; drawDrivers keeps price tags off them.
-function Mod.extraPoints()
-	local out = {}
-	local cont, wx, wy = W.WorldPos(W.MyPosition())
-	if N(cont) and N(wx) and N(wy) and hereCont() == N(cont) then out[#out + 1] = { kind = "me", cont = N(cont), wx = wx, wy = wy } end
-	local list = type(UI.Drivers) == "function" and call(UI.Drivers) or {}
-	for _, d in ipairs(type(list) == "table" and list or {}) do
-		if type(d) == "table" and S(d.dest) then
-			local c, x, y = placeWorld(d.dest)
-			if c then out[#out + 1] = { kind = "driver", cont = c, wx = x, wy = y } end
+local function take(pool)
+	pool.used = pool.used + 1
+	local t = pool.list[pool.used]
+	if not t then
+		if pool.kind == "line" then
+			t = pool.parent:CreateLine(nil, pool.layer)
+		else
+			t = pool.parent:CreateTexture(nil, pool.layer)
+		end
+		pool.list[pool.used] = t
+	end
+	t:Show()
+	return t
+end
+
+local function release(pool, from)
+	for i = (from or 0) + 1, #pool.list do pool.list[i]:Hide() end
+	pool.used = from or 0
+end
+
+-- A line of the data in the pane, simplified: a crossing starts on one continent and ends on the other.
+local function polyline(e, eps)
+	local V, pts, n = views(), {}, #e.pts
+	for i = 1, n - 1, 2 do
+		local x, y = toPane(V[i > 1 and i == n - 1 and e.to or e.cont], e.pts[i], e.pts[i + 1])
+		if x then pts[#pts + 1], pts[#pts + 2] = x, y end
+	end
+	return simplify(pts, eps)
+end
+
+-- One polyline into pool, colour = { r, g, b, a }. solid: whole. Else dashed: Lines carry the dash phase in their texcoords. A client
+-- without Lines gets dash sprites every `spacing` px (rotated when it can), else dots.
+local function drawPolyline(wm, pool, pts, colour, thick, period, spacing, solid)
+	local phase = 0
+	for i = 1, #pts - 3, 2 do
+		local x1, y1, x2, y2 = pts[i], pts[i + 1], pts[i + 2], pts[i + 3]
+		local dx, dy = x2 - x1, y2 - y1
+		local len = math.sqrt(dx * dx + dy * dy)
+		if len > 0 then
+			if wm.hasLines then
+				local l = take(pool)
+				l:SetStartPoint("TOPLEFT", wm.view, x1, -y1)
+				l:SetEndPoint("TOPLEFT", wm.view, x2, -y2)
+				Try(l, "SetThickness", thick)
+				if solid then
+					l:SetVertexColor(1, 1, 1, 1)
+					l:SetAlpha(1)
+					l:SetColorTexture(colour[1], colour[2], colour[3], colour[4])
+				else
+					l:SetTexture(T.MEDIA .. "dash", "REPEAT", "CLAMP")
+					l:SetTexCoord(phase, phase + len / period, 0, 1)
+					-- (a line used again keeps strength 1 in its colour; the line's own is the region's)
+					l:SetVertexColor(colour[1], colour[2], colour[3], 1)
+					l:SetAlpha(colour[4])
+				end
+				l.wuberPhase = phase
+				phase = (phase + len / period) % 1
+			else
+				local step = solid and math.max(2, spacing / 3) or spacing
+				local at = (phase * step) % step
+				while at <= len and pool.used < WM.BUDGET - #wm.tiles - 1 do
+					local d = take(pool)
+					d:ClearAllPoints()
+					d:SetPoint("CENTER", wm.view, "TOPLEFT", x1 + dx * at / len, -(y1 + dy * at / len))
+					if wm.canRotate and not solid then
+						d:SetTexture(T.MEDIA .. "dash")
+						d:SetTexCoord(0, 0.5, 0, 1)
+						d:SetSize(6, math.max(1, thick + 0.5))
+						d:SetRotation(math.atan2(-dy, dx))
+					else
+						d:SetTexture(T.MEDIA .. "circle")
+						d:SetTexCoord(0, 1, 0, 1)
+						d:SetSize(solid and thick + 1 or 2, solid and thick + 1 or 2)
+					end
+					d:SetVertexColor(colour[1], colour[2], colour[3], colour[4])
+					at = at + step
+				end
+				phase = ((at - len) / step) % 1
+			end
 		end
 	end
-	local b = type(W.DriverBeacon) == "function" and call(W.DriverBeacon) or nil
-	if type(b) == "table" and not b.only then
-		local c, x, y
-		if S(b.dest) then c, x, y = placeWorld(b.dest) end
-		if not c and N(b.mapID) and N(b.x) and N(b.y) then c, x, y = W.WorldPos(b.mapID, b.x, b.y) end
-		if c then out[#out + 1] = { kind = "own", cont = c, wx = x, wy = y } end
+end
+
+---------------------------------------------------------------------------
+-- The land
+---------------------------------------------------------------------------
+
+-- a gradient on a piece of art or haze, tinted: strength a0 at its left or lower edge, a1 at the other
+local function melt(t, way, c, a0, a1)
+	if type(CreateColor) == "function" and t.SetGradient
+		and pcall(t.SetGradient, t, way, CreateColor(c[1], c[2], c[3], a0), CreateColor(c[1], c[2], c[3], a1)) then return end
+	t:SetVertexColor(c[1], c[2], c[3], (a0 + a1) / 2)
+end
+
+-- where one continent's art is drawn in the pane: to the card's own edges and, at the cut, a little into the other's sea
+local function windowOf(L, both)
+	local R, art, left = WM.AREA, L.art, WM.BOX[L.cont].left
+	local k = L.w / ((L.u1 - L.u0) * art.lw)
+	local ax, ay = L.x - L.u0 * art.lw * k, L.y - L.v0 * art.lh * k
+	local top, foot = WM.CARD.y + 1, KitMod.BodyH() - WM.CARD.foot - 1
+	local x0, x1 = R.x + 1, R.x + R.w - 1
+	local seam = left and L.x + L.w or L.x
+	local s0, s1 = seam - WM.SEAM / 2, seam + WM.SEAM / 2
+	if both then
+		if left then x1 = s1 else x0 = s0 end
 	end
-	local B = W.Bounty
-	local want = {}
-	if type(B) == "table" and type(B.Demand) == "function" and watching() then
-		local ok, l = pcall(B.Demand)
-		if ok and type(l) == "table" then for _, e in ipairs(l) do if type(e) == "table" and S(e.place) then want[#want + 1] = S(e.place) end end end
-	end
-	if type(B) == "table" and type(B.Mine) == "function" then
-		local ok, m = pcall(B.Mine)
-		if ok and type(m) == "table" and S(m.place) then want[#want + 1] = S(m.place) end
-	end
-	for _, place in ipairs(want) do
-		local c, x, y = placeWorld(place)
-		if c then out[#out + 1] = { kind = "coin", cont = c, wx = x, wy = y } end
-	end
+	return { x0 = math.max(x0, ax), x1 = math.min(x1, ax + art.lw * k), y0 = math.max(top, ay), y1 = math.min(foot, ay + art.lh * k),
+		k = k, ax = ax, ay = ay, s1 = both and not left and s1 or nil }
+end
+
+-- the strips the art is cut into, { from, to, strength at from, strength at to }: whole in the middle, melting at both ends
+local function strips(a, b, long, first, last)
+	local out, m = {}, math.min(long, (b - a) / 2)
+	if first then out[1] = { a, a + m, 0, 1 } end
+	out[#out + 1] = { first and a + m or a, last and b - m or b, 1, 1 }
+	if last then out[#out + 1] = { b - m, b, 1, 0 } end
 	return out
 end
 
--- (round 31) pins of places so close that they would overlap (Ratchet and the Crossroads) are pushed apart,
--- each half the overlap on the axis that needs less, until none overlaps; a pin that moved stays inside its
--- continent's box. Groups in their sorted order: the same drivers give the same picture.
--- The group of the place in focus (fixedKey: the ring and the gold route's end are on that place) never
--- moves: the other pin of a pair moves the whole overlap instead.
-local function spread(groups, order, fixedKey)
-	local gs, D = {}, WM.PIN
-	for k, gk in ipairs(order) do
-		if k > WM.PINS then break end
-		gs[#gs + 1] = groups[gk]
-		gs[#gs].fixed = fixedKey ~= nil and gk == fixedKey
+local function placeLand(wm)
+	local kind = probe(wm.view)
+	local V = views()
+	local both = V[1] ~= nil and V[0] ~= nil
+	for cont, box in pairs(wm.boxes) do
+		local L = V[cont]
+		local art = L and L.art
+		local n, tint = 0, shade(L and L.focus and "map.here" or CACHE.focus ~= nil and "map.other" or "map.unknown")
+		-- one piece of one tile: px, py the piece in the pane, tx, ty the tile's corner
+		local function piece(w, i, x0, x1, y0, y1, way, a0, a1)
+			local col, row = (i - 1) % art.cols, math.floor((i - 1) / art.cols)
+			local tx, ty, tw, th = w.ax + col * art.tw * w.k, w.ay + row * art.th * w.k, art.tw * w.k, art.th * w.k
+			local l, r, t, b = math.max(x0, tx), math.min(x1, tx + tw), math.max(y0, ty), math.min(y1, ty + th)
+			if r - l < 0.01 or b - t < 0.01 then return end
+			n = n + 1
+			local p = box.tiles[n]
+			if not p then
+				-- (the right-hand continent over the left one, into whose sea it melts)
+				p = wm.landLayer:CreateTexture(nil, "BORDER", nil, WM.BOX[cont].left and 0 or 1)
+				Try(p, "SetDesaturated", true)
+				box.tiles[n] = p
+				wm.tiles[#wm.tiles + 1] = p
+			end
+			p:SetTexture(art.files[i])
+			p:SetTexCoord((l - tx) / tw, (r - tx) / tw, (t - ty) / th, (b - ty) / th)
+			p:ClearAllPoints()
+			p:SetPoint("TOPLEFT", wm.view, "TOPLEFT", l, -t)
+			p:SetSize(r - l, b - t)
+			-- the strength at this piece's own ends
+			if way == "HORIZONTAL" then
+				melt(p, way, tint, WM.ART_ALPHA * (a0 + (a1 - a0) * (l - x0) / (x1 - x0)), WM.ART_ALPHA * (a0 + (a1 - a0) * (r - x0) / (x1 - x0)))
+			else
+				melt(p, "VERTICAL", tint, WM.ART_ALPHA * (a0 + (a1 - a0) * (b - y0) / (y1 - y0)), WM.ART_ALPHA * (a0 + (a1 - a0) * (t - y0) / (y1 - y0)))
+			end
+			p:Show()
+		end
+		if art then
+			local w = windowOf(L, both)
+			local down = strips(w.y0, w.y1, WM.MELT, true, true)
+			for i = 1, art.cols * art.rows do
+				for _, d in ipairs(down) do
+					piece(w, i, w.s1 or w.x0, w.x1, d[1], d[2], "VERTICAL", d[3], d[4])
+					if w.s1 then
+						-- the strip over the other's sea melts sideways; where it melts both ways, in a few steps
+						local steps = d[3] == d[4] and 1 or WM.STEPS
+						for q = 1, steps do
+							local a, b = d[1] + (d[2] - d[1]) * (q - 1) / steps, d[1] + (d[2] - d[1]) * q / steps
+							local mid = d[3] + (d[4] - d[3]) * (q - 0.5) / steps
+							piece(w, i, w.x0, w.s1, a, b, "HORIZONTAL", 0, mid)
+						end
+					end
+				end
+			end
+			-- the haze over the art's own lettering
+			local h = WM.HAZE
+			local c, from, to = { tint[1] * h.tone, tint[2] * h.tone, tint[3] * h.tone }, w.s1 or w.x0, w.s1 and w.x1 or both and w.x1 - WM.SEAM or w.x1
+			local mid, half, y = h[cont][1], h[cont][2], w.ay
+			local a, b = y + (mid - half) * art.lh * w.k, y + (mid + half) * art.lh * w.k
+			for q, d in ipairs({ { a - h.soft, a, 0, 1 }, { a, b, 1, 1 }, { b, b + h.soft, 1, 0 } }) do
+				local t = box.haze[q]
+				if not t then
+					t = wm.landLayer:CreateTexture(nil, "BORDER", nil, 2)
+					t:SetColorTexture(1, 1, 1, 1)
+					box.haze[q] = t
+				end
+				t:ClearAllPoints()
+				t:SetPoint("TOPLEFT", wm.view, "TOPLEFT", from, -d[1])
+				t:SetSize(math.max(1, to - from), math.max(1, d[2] - d[1]))
+				melt(t, "VERTICAL", c, h.alpha * d[4], h.alpha * d[3])
+			end
+		end
+		for i = n + 1, #box.tiles do box.tiles[i]:Hide() end
+		for _, t in ipairs(box.haze) do t:SetShown(art ~= nil) end
 	end
+	wm.kind = kind
+end
+
+-- The names at the card's top, each over its own land: bright and bold where you are, quiet otherwise.
+local NAME_FIELDS = { "name", "where" }
+local function placeNames(wm, d)
+	local V = views()
+	wm.labelRects = {}
+	for _, e in ipairs(d.continents) do
+		local box = wm.boxes[e.id]
+		local fs, left = box.label, WM.BOX[e.id].left
+		if T.Changed(box, e, NAME_FIELDS) then
+			local here = e.where == "here"
+			T.SetFont(fs, "sub", here and "bold" or "medium")
+			fs:SetTextColor(T.RGB(here and "white" or "quiet"))
+			fs:SetText(e.name)
+		end
+		local w, h = math.ceil(T.FlowNeed(fs)) + 2, T.DrawnSize("sub") + 4
+		local x = left and WM.AREA.x + WM.INSET or WM.AREA.x + WM.AREA.w - WM.INSET - w
+		fs:SetWidth(w)
+		T.PlaceOnce(fs, "TOPLEFT", wm.view, "TOPLEFT", x, -(WM.CARD.y + 11))
+		fs:SetShown(V[e.id] ~= nil)
+		if V[e.id] then wm.labelRects[e.id] = { x, WM.CARD.y + 11, w, h } end
+	end
+end
+
+---------------------------------------------------------------------------
+-- What stands still: the land, every line of your side, the flight masters
+---------------------------------------------------------------------------
+
+local function segments(list)
+	local n = 0
+	for _, r in ipairs(list) do n = n + #r.pts / 2 - 1 end
+	return n
+end
+
+local NODE_FIELDS = { "id", "title", "tip" }
+local function nodeFor(wm, i)
+	local b = wm.nodes[i]
+	if b then return b end
+	b = CreateFrame("Button", nil, wm.nodeLayer)
+	b:SetSize(WM.NODE_HIT, WM.NODE_HIT)
+	b.dot = T.Circle(b, 4, "white", "ARTWORK")
+	b.dot:SetPoint("CENTER", b, "CENTER")
+	b.dot:SetAlpha(0.6)
+	wm.nodes[i] = b
+	return b
+end
+
+local function drawStatic(wm, d)
+	local calm = d.route ~= nil
+	-- another arrangement of the continents is another views table; a new look or theme clears staticFor
+	if wm.staticFor == d.side and wm.staticViews == views() and wm.staticCalm == calm then return end
+	wm.staticFor, wm.staticViews, wm.staticCalm = d.side, views(), calm
+	placeLand(wm)
+	release(wm.lines)
+	release(wm.dots)
+	-- fewer points until the budget holds
+	local V, eps, list = views(), WM.EPS, nil
+	for _ = 1, 8 do
+		list = {}
+		for _, e in ipairs(d.lines) do
+			if V[e.cont] and V[e.to] then
+				local pts = polyline(e, eps)
+				if #pts >= 4 then list[#list + 1] = { pts = pts, kind = e.kind } end
+			end
+		end
+		if not wm.hasLines or segments(list) + #wm.tiles <= WM.BUDGET - 40 then break end
+		eps = eps * 2
+	end
+	local spacing = WM.SPACING
+	if not wm.hasLines then
+		local total = 0
+		for _, r in ipairs(list) do
+			for i = 1, #r.pts - 3, 2 do
+				total = total + math.sqrt((r.pts[i + 2] - r.pts[i]) ^ 2 + (r.pts[i + 3] - r.pts[i + 1]) ^ 2)
+			end
+		end
+		spacing = math.max(spacing, total / math.max(1, WM.BUDGET - #wm.tiles - 40))
+	end
+	local pool = wm.hasLines and wm.lines or wm.dots
+	local k = calm and WM.REST or WM.CALM
+	local flight, crossing = shade("map.flight", k), shade("map.crossing", k)
+	for _, r in ipairs(list) do
+		if r.kind == "boat" then
+			drawPolyline(wm, pool, r.pts, crossing, WM.BOAT_THICK, WM.BOAT_PERIOD, spacing * 1.5)
+		else
+			drawPolyline(wm, pool, r.pts, flight, WM.THICK, WM.PERIOD, spacing, wm.hasLines)
+		end
+	end
+	wm.routeCount = #list
+	local i = 0
+	for _, e in ipairs(d.points) do
+		local x, y = toPane(e.shown and V[e.cont] or nil, e.wx, e.wy)
+		if x then
+			i = i + 1
+			local b = nodeFor(wm, i)
+			b.at = { x, y }
+			T.PlaceOnce(b, "CENTER", wm.view, "TOPLEFT", x, -y)
+			if T.Changed(b, e, NODE_FIELDS) then T.Tip(b, e.title, e.tip) end
+			b:Show()
+		end
+	end
+	for q = i + 1, #wm.nodes do wm.nodes[q]:Hide() end
+end
+
+---------------------------------------------------------------------------
+-- What gives way to what. A rect is { x, y, w, h } in the pane
+---------------------------------------------------------------------------
+
+-- (round 31) pins of places so close that they would overlap (Ratchet and the Crossroads) are pushed apart, each half the overlap
+-- on the axis that needs less, until none overlaps; a pin that moved stays inside its continent's box. The list's own order: the
+-- same drivers give the same picture. The pin of the ringed place (fixed) never moves: the other one moves all of it instead.
+local function spread(gs)
+	local D = WM.PIN
 	for _ = 1, 16 do
 		local moved = false
 		for i = 1, #gs - 1 do
@@ -1215,18 +1207,10 @@ local function spread(groups, order, fixedKey)
 				local ox, oy = D - math.abs(dx), D - math.abs(dy)
 				if ox > 0 and oy > 0 then
 					local share = (a.fixed or b.fixed) and 1 or 0.5
-					local ma, mb = a.fixed, b.fixed -- the one that stays put
-					if ox <= oy then
-						local s = (dx < 0 and -1 or 1) * (ox * share + 0.5)
-						if not ma then a.x = a.x - s end
-						if not mb then b.x = b.x + s end
-					else
-						local s = (dy < 0 and -1 or 1) * (oy * share + 0.5)
-						if not ma then a.y = a.y - s end
-						if not mb then b.y = b.y + s end
-					end
-					if not ma then a.moved = true end
-					if not mb then b.moved = true end
+					local mx, my = 0, 0
+					if ox <= oy then mx = (dx < 0 and -1 or 1) * (ox * share + 0.5) else my = (dy < 0 and -1 or 1) * (oy * share + 0.5) end
+					if not a.fixed then a.x, a.y, a.moved = a.x - mx, a.y - my, true end
+					if not b.fixed then b.x, b.y, b.moved = b.x + mx, b.y + my, true end
 					moved = true
 				end
 			end
@@ -1242,499 +1226,500 @@ local function spread(groups, order, fixedKey)
 	end
 end
 
-local function rectClear(keep, x, y, w, h, own)
-	for _, r in ipairs(keep) do
-		if r ~= own and x < r[1] + r[3] and r[1] < x + w and y < r[2] + r[4] and r[2] < y + h then return false end
+local function clearOf(keep, r, own)
+	for _, k in ipairs(keep) do
+		if k ~= own and r[1] < k[1] + k[3] and k[1] < r[1] + r[3] and r[2] < k[2] + k[4] and k[2] < r[2] + r[4] then return false end
 	end
 	return true
 end
 
-local function baseKeep(wm, skipOwn)
-	local half, keep = WM.PIN / 2, {}
-	for cont in pairs(WM.BOX) do
-		local lr = wm.labelRects and wm.labelRects[cont]
-		if lr and Mod.Box(cont) then keep[#keep + 1] = { lr[1] - 2, lr[2] - 2, lr[3] + 4, lr[4] + 4 } end
+local function inside(r, x, y, w, h)
+	return r[1] >= x and r[1] + r[3] <= x + w and r[2] >= y and r[2] + r[4] <= y + h
+end
+
+-- the first of these places (each { rect }) that is clear of everything in keep and lies in the room
+local function firstClear(keep, places, own, x, y, w, h)
+	for _, p in ipairs(places) do
+		if inside(p[1], x, y, w, h) and clearOf(keep, p[1], own) then return p end
 	end
-	for _, e in ipairs(Mod.extraPoints()) do
+end
+
+-- a pin hangs over its spot: its picture stands from about 20 over it to 2 under it
+local function pinRect(x, y) return { x - WM.PIN / 2 + 2, y - WM.PIN + 2, WM.PIN - 4, WM.PIN } end
+
+---------------------------------------------------------------------------
+-- Pins, coins, you
+---------------------------------------------------------------------------
+
+local function onPin(self)
+	local o = self.wuberShown and self.wuberShown.offer
+	if not o then return end
+	if o.act == "driver" then UI.Picked("request") end -- (the driver on the next page's button is this one: the player chose)
+	UI.Act(Mod, o.act, o.arg)
+end
+local function tipTitle(self) return self.wuberShown and self.wuberShown.offer.label end
+local function tipText(self) return self.wuberShown.offer.tip end
+
+local function newPin(wm, level)
+	local p = CreateFrame("Button", nil, wm.pinLayer)
+	p:SetSize(WM.PIN, WM.PIN)
+	p:SetFrameLevel((N(wm.pinLayer:GetFrameLevel()) or 0) + level)
+	-- (an edge and a middle in the page's own ground: it stands out from land of any colour)
+	p.edge = T.Icon(p, "pin", WM.PIN + 4, "card", "BACKGROUND")
+	p.icon = T.Icon(p, "pin", WM.PIN, "accent", "BORDER")
+	p.icon:SetPoint("BOTTOM", p, "CENTER", 0, -2)
+	p.edge:SetPoint("CENTER", p.icon, "CENTER", 0, 0)
+	p.middle = T.Circle(p, 8, "card", "ARTWORK")
+	p.middle:SetPoint("CENTER", p.icon, "CENTER", 0, 2)
+	Try(p, "SetHitRectInsets", 0, 0, -WM.PIN / 2, 6) -- (the picture stands over the spot: the mouse finds it there)
+	p:RegisterForClicks("LeftButtonUp")
+	safeScript(p, "OnClick", onPin)
+	T.Press(p)
+	T.Tip(p, tipTitle, tipText)
+	return p
+end
+
+-- (what belongs to a pin but stands outside it is the layer's, over every pin)
+local function newTag(wm, colour)
+	local tag = T.Tag(wm.pinLayer, "", { h = WM.TAG_H, size = WM.TAG_SIZE, pad = 7, fill = "card", text = colour })
+	tag:SetFrameLevel((N(wm.pinLayer:GetFrameLevel()) or 0) + 7)
+	return tag
+end
+
+-- the crown over a pin: the creator's, or a VIG's; made when first needed
+local function crownOf(wm, p, field, on, key, look)
+	if on and not p[field] then
+		p[field] = T.Crown(wm.pinLayer, 14, key, look)
+		if p[field] then p[field]:SetPoint("BOTTOM", p.icon, "TOP", 0, -2) end
+	end
+	if p[field] then p[field]:SetShown(on) end
+end
+
+local function hidePin(p)
+	p:Hide()
+	for _, k in ipairs({ "tag", "crown", "vigCrown" }) do if p[k] then p[k]:Hide() end end
+	T.Forget(p) -- (shown again, it asks for its crown again)
+end
+
+local PIN_FIELDS = { "id", "key", "tone", "dim", "crown", "count", "tag", "offer" }
+local function pinFor(wm, i, e)
+	local p = wm.pins[i]
+	if not p then
+		p = newPin(wm, 4) -- (round 13, I21) above the coins
+		p.count = T.Text(p, "caption", "ink", "CENTER", "bold", "OVERLAY")
+		p.count:SetPoint("CENTER", p.icon, "CENTER", 0, 2)
+		wm.pins[i] = p
+	end
+	if T.Changed(p, e, PIN_FIELDS) then
+		p.key = e.key
+		p.icon:SetVertexColor(T.RGB(e.tone, e.dim and 0.8 or 1))
+		p.count:SetText(e.count or "")
+		-- (several drivers: the pin is whole and carries their number)
+		p.middle:SetVertexColor(T.RGB(e.count and e.tone or "card"))
+		crownOf(wm, p, "crown", e.crown == "creator", e.key)
+		crownOf(wm, p, "vigCrown", e.crown == "vig", e.key, "gold")
+		if e.tag then
+			p.tag = p.tag or newTag(wm, "gold")
+			p.tag:SetTag(e.tag)
+		end
+	end
+	return p
+end
+
+local COIN_FIELDS = { "id", "count", "title", "tip" }
+local function coinFor(wm, i, e)
+	local c = wm.coins[i]
+	if not c then
+		c = CreateFrame("Frame", nil, wm.pinLayer)
+		c:SetSize(WM.COIN, WM.COIN)
+		-- (round 13, I21) under the driver pins: a coin never hides a pin
+		c:SetFrameLevel((N(wm.pinLayer:GetFrameLevel()) or 0) + 1)
+		-- (a round edge with the number in it, in colours that read on land of any theme)
+		for i, part in ipairs({ { 2, "card", "BACKGROUND" }, { 0, "quiet", "BORDER" }, { -3, "card", "ARTWORK" } }) do
+			local disc = T.Circle(c, WM.COIN + part[1], part[2], part[3])
+			disc:SetPoint("CENTER", c, "CENTER")
+			if i == 2 then c.icon = disc end
+		end
+		c.count = T.Text(c, "caption", "white", "CENTER", "bold", "OVERLAY")
+		c.count:SetPoint("CENTER", c, "CENTER", 0, 0)
+		c:EnableMouse(true) -- (AUD-150) a tooltip needs the mouse; the coin is not clickable
+		wm.coins[i] = c
+	end
+	if T.Changed(c, e, COIN_FIELDS) then
+		c.count:SetText(e.count)
+		T.Tip(c, e.title, e.tip)
+	end
+	return c
+end
+
+-- The coins; at[id] = where one lies, and what must keep off it. Each beside its place, where it lies under no driver's pin (or
+-- where it is covered least).
+local BESIDE = { { 9, -9 }, { -9, -9 }, { 14, -8 }, { -14, -8 }, { 17, 0 }, { -17, 0 }, { 14, 8 }, { -14, 8 } }
+local function covered(gs, x, y)
+	local sum, h = 0, WM.COIN / 2
+	for _, g in ipairs(gs) do
+		local r = g.rect
+		local w, t = math.min(x + h, r[1] + r[3]) - math.max(x - h, r[1]), math.min(y + h, r[2] + r[4]) - math.max(y - h, r[2])
+		if w > 0 and t > 0 then sum = sum + w * t end
+	end
+	return sum
+end
+local function drawWishes(wm, d, keep, gs)
+	local n, at = 0, {}
+	for _, e in ipairs(d.wishes) do
 		local x, y = Mod.Project(e.cont, e.wx, e.wy)
 		if x then
-			if e.kind == "me" then
-				keep[#keep + 1] = { x - WM.ME / 2 - 1, y - WM.ME / 2 - 1, WM.ME + 2, WM.ME + 2 }
-			elseif e.kind == "coin" then
-				keep[#keep + 1] = { x, y - 18, WM.COIN, WM.COIN }
-			elseif e.kind == "driver" and skipOwn then
-				keep[#keep + 1] = { x - half + 2, y - WM.PIN + 2, WM.PIN - 4, WM.PIN }
-			elseif e.kind == "own" then
-				keep[#keep + 1] = { x - 12 - half + 2, y - WM.PIN + 2, WM.PIN - 4, WM.PIN }
-				if not skipOwn then
-					keep[#keep + 1] = wm.ownTagRect or { x - 12 - 18, y + half, 36, WM.TAG_H }
-				end
-			end
-		end
-	end
-	-- the sea arrow's head and its "continues by" label (drawGold has drawn them already)
-	local sp, seaLabel = wm.seaSpec, wm.seaArrow and wm.seaArrow.label
-	if sp and seaLabel and seaLabel.IsShown and seaLabel:IsShown() then
-		local hd = sp.head
-		keep[#keep + 1] = { math.min(hd[1], hd[3]), hd[2], math.abs(hd[3] - hd[1]), hd[6] - hd[2] }
-		local lw = wordsWidth(seaLabel, sp.label)
-		local lh = math.max(N(seaLabel.GetStringHeight and seaLabel:GetStringHeight()) or 0, T.DrawnSize("caption") + 2)
-		local slx = sp.dir > 0 and sp.x2 - lw or sp.x2
-		local sly = sp.labelY or (sp.below and (sp.y2 + 5) or (sp.y2 - 3 - lh))
-		keep[#keep + 1] = { slx - 2, sly - 2, lw + 4, lh + 4 }
-	end
-	return keep
-end
-
--- (2.9.0) the sea arrow's words never sit on a driver pin or its count (a "2" on a place with two drivers): they go under
--- the arrow, over it, or just past the pin in the way (at most 40 px from the arrow), whichever is nearest and meets no
--- pin, coin, continent's name, your own spot or your tag; nowhere clear: left as they were
-local function seaOffPins(wm, groups, order)
-	local sp, fs = wm.seaSpec, wm.seaArrow and wm.seaArrow.label
-	if not (sp and fs and fs.IsShown and fs:IsShown()) then return end
-	local half, boxes = WM.PIN / 2, {}
-	for k, gk in ipairs(order) do
-		if k > WM.PINS then break end
-		local g = groups[gk]
-		boxes[#boxes + 1] = { g.x - half + 2, g.y - WM.PIN + 2, WM.PIN - 4, WM.PIN } -- (as drawDrivers' pinBox)
-	end
-	if #boxes == 0 then return end
-	local lw = wordsWidth(fs, sp.label)
-	local lh = math.max(N(fs.GetStringHeight and fs:GetStringHeight()) or 0, T.DrawnSize("caption") + 2)
-	local lx = sp.dir > 0 and sp.x2 - lw or sp.x2
-	local function meets(r, y0, m) return lx < r[1] + r[3] + m and r[1] < lx + lw + m and y0 < r[2] + r[4] + m and r[2] < y0 + lh + m end
-	-- what else the words must keep off: the bounty coins and your own spot (as baseKeep has them), the continents' names, your tag
-	local others = {}
-	for _, e in ipairs(Mod.extraPoints()) do
-		local x, y = Mod.Project(e.cont, e.wx, e.wy)
-		if x and e.kind == "coin" then others[#others + 1] = { x, y - 18, WM.COIN, WM.COIN }
-		elseif x and e.kind == "me" then others[#others + 1] = { x - WM.ME / 2 - 1, y - WM.ME / 2 - 1, WM.ME + 2, WM.ME + 2 } end
-	end
-	for _, lr in pairs(wm.labelRects or {}) do others[#others + 1] = lr end
-	if wm.ownTagRect then others[#others + 1] = wm.ownTagRect end
-	local function hits(y0, all, m)
-		m = m or 2
-		for _, b in ipairs(boxes) do if meets(b, y0, m) then return true end end
-		if all then for _, r in ipairs(others) do if meets(r, y0, m) then return true end end end
-		return false
-	end
-	-- (only words that really lie on a pin move: a near miss stays where it was)
-	local now = sp.labelY or (sp.below and (sp.y2 + 5) or (sp.y2 - 3 - lh))
-	if not hits(now, false, 0) then return end
-	-- the places to try: under the arrow, over it, then just over or under each pin in the way; the nearest clear one
-	-- to the arrow wins (never more than 40 px from it, never off the top of the view)
-	local above, below = sp.y2 - 3 - lh, sp.y2 + 5
-	local tries = { below, above }
-	for _, b in ipairs(boxes) do
-		tries[#tries + 1] = b[2] - lh - 3
-		tries[#tries + 1] = b[2] + b[4] + 3
-	end
-	local best, bestD
-	for _, y0 in ipairs(tries) do
-		local d = math.min(math.abs(y0 - above), math.abs(y0 - below))
-		if y0 >= 0 and d <= 40 and not hits(y0, true) and (not bestD or d < bestD) then best, bestD = y0, d end
-	end
-	if not best then return end
-	if best == below then sp.below, sp.labelY = true, nil
-	elseif best == above then sp.below, sp.labelY = nil, nil
-	else sp.below, sp.labelY = nil, best end
-	local SeaMod = W.Mod("UI.Rider.SeaRoute")
-	if SeaMod then wm.seaArrow = SeaMod.Draw(wm.view, sp, WM.ROUTE, wm.seaArrow) end
-end
-
-local function drawDrivers(wm)
-	local list = type(UI.Drivers) == "function" and call(UI.Drivers) or {}
-	local groups, order = {}, {}
-	for _, d in ipairs(type(list) == "table" and list or {}) do
-		-- (round 13, I21) every driver the list shows has a pin: a busy or paused one muted
-		if type(d) == "table" and S(d.dest) then
-			local cont, wx, wy, p = placeWorld(d.dest)
-			if not cont and d.mapID and d.x and d.y then cont, wx, wy = W.WorldPos(d.mapID, d.x, d.y) end
-			local x, y = Mod.Project(cont, wx, wy)
-			if x then
-				local gk = p and W.NormPlace(p.name) or (math.floor(x) .. ":" .. math.floor(y))
-				local g = groups[gk]
-				if not g then
-					g = { x = x, y = y, cont = cont, list = {} }
-					groups[gk] = g
-					order[#order + 1] = gk
-				end
-				g.list[#g.list + 1] = d
-			end
-		end
-	end
-	table.sort(order)
-	-- the top three by prominence get a price tag
-	local ranked = {}
-	for _, gk in ipairs(order) do
-		local g = groups[gk]
-		local best, glow = g.list[1], -1
-		for _, d in ipairs(g.list) do
-			local v = type(UI.Prominence) == "function" and N(call(UI.Prominence, d, list)) or 0
-			if d.state == "open" then v = (v or 0) + 1000 end -- an open driver speaks for the place
-			if v and v > glow then best, glow = d, v end
-		end
-		g.best, g.glow = best, glow
-		ranked[#ranked + 1] = g
-	end
-	table.sort(ranked, function(a, b)
-		if a.glow ~= b.glow then return a.glow > b.glow end
-		return (a.best.price or 0) < (b.best.price or 0)
-	end)
-	for rank, g in ipairs(ranked) do g.rank = rank end
-	local fr = wm.route
-	local focus = S(wm.focus) or (type(fr) == "table" and S(fr.to)) or nil
-	local fpl = focus and select(4, placeWorld(focus))
-	spread(groups, order, fpl and W.NormPlace(fpl.name) or nil)
-	seaOffPins(wm, groups, order) -- (before the tags' keep list, which holds the words' place)
-	-- what a price tag must not cover: the continents' names and every pin
-	local half, keep, pinBox = WM.PIN / 2, baseKeep(wm, false), {}
-	for k, gk in ipairs(order) do
-		if k > WM.PINS then break end
-		local g = groups[gk]
-		-- the icon hangs from the pin's centre: about y - 20 to y + 2
-		pinBox[gk] = { g.x - half + 2, g.y - WM.PIN + 2, WM.PIN - 4, WM.PIN }
-		keep[#keep + 1] = pinBox[gk]
-	end
-	local n = 0
-	for _, gk in ipairs(order) do
-		local g = groups[gk]
-		if n >= WM.PINS then break end
-		n = n + 1
-		local p, d = pinFor(wm, n), g.best
-		p.key = d.key
-		p:ClearAllPoints()
-		p:SetPoint("CENTER", wm.view, "TOPLEFT", g.x, -g.y)
-		local open = d.state == "open"
-		p.icon:SetVertexColor(T.RGB(d.creator and "gold" or (open and "accent" or "muted"), open and 1 or 0.8))
-		p.count:SetText(#g.list > 1 and tostring(#g.list) or "")
-		local lines = {}
-		for _, o in ipairs(g.list) do
-			local wl = waitLine(o)
-			lines[#lines + 1] = o.short .. " · " .. money(o.price) .. (o.state == "paused" and W.L[" · paused"] or o.state ~= "open" and W.L[" · busy"] or (wl and (" · " .. wl) or ""))
-		end
-		T.Tip(p, W.Lf("To %s", W.PlaceLabel(d.dest)), table.concat(lines, "\n") .. (open and ("\n" .. W.Lf("Click to book %s.", d.short)) or ("\n" .. W.L["Click to see this driver."])))
-		if d.creator then
-			if not p.crown then p.crown = T.Crown(p, 14, d.key) end
-			if p.crown then
-				p.crown:ClearAllPoints()
-				p.crown:SetPoint("BOTTOM", p.icon, "TOP", 0, -2)
-				p.crown:Show()
-			end
-			if p.vigCrown then p.vigCrown:Hide() end
-		elseif d.vig then
-			if not p.vigCrown then p.vigCrown = T.Crown(p, 14, d.key, "gold") end
-			if p.vigCrown then
-				p.vigCrown:ClearAllPoints()
-				p.vigCrown:SetPoint("BOTTOM", p.icon, "TOP", 0, -2)
-				p.vigCrown:Show()
-			end
-			if p.crown then p.crown:Hide() end
-		else
-			if p.crown then p.crown:Hide() end
-			if p.vigCrown then p.vigCrown:Hide() end
-		end
-		local placed = false
-		if g.rank <= WM.TAGS then
-			if not p.tag then
-				p.tag = T.Tag(p, "", { h = WM.TAG_H, size = WM.TAG_SIZE, pad = 7, fill = "card", text = "gold" })
-				p.tag:SetPoint("LEFT", p, "RIGHT", 1, 0)
-			end
-			p.tag:SetTag(money(d.price))
-			-- (2.3.2, S7) the price stays inside its continent: near a box's right edge it goes left of the pin
-			-- right of the pin, else left; neither clear of the names, pins and tags: no tag
-			local bx, _, bw = Mod.Box(g.cont)
-			local tw = N(p.tag:GetWidth()) or (#money(d.price) * 7 + 14)
-			local th, ty = WM.TAG_H, g.y - WM.TAG_H / 2
-			local rx, lx = g.x + half + 1, g.x - half - 1 - tw
-			local inR = not bx or rx + tw <= bx + bw - 2
-			local inL = not bx or lx >= bx + 2
-			p.tag:ClearAllPoints()
-			if inR and rectClear(keep, rx, ty, tw, th, pinBox[gk]) then
-				p.tag:SetPoint("LEFT", p, "RIGHT", 1, 0)
-				placed = { rx, ty, tw, th }
-			elseif inL and rectClear(keep, lx, ty, tw, th, pinBox[gk]) then
-				p.tag:SetPoint("RIGHT", p, "LEFT", -1, 0)
-				placed = { lx, ty, tw, th }
-			end
-		end
-		if placed then
-			keep[#keep + 1] = placed
-			p.tag:Show()
-		elseif p.tag then
-			p.tag:Hide()
-		end
-		p:Show()
-	end
-	for i = n + 1, #wm.pins do wm.pins[i]:Hide() end
-	wm.pinCount = n
-end
-
--- (2.3.2, B4) your own pin while you are open as a driver: violet, "You", beside the place's driver pin; a tap
--- opens the Drive tab (you can't book yourself).
-local function drawOwn(wm)
-	local b = type(W.DriverBeacon) == "function" and call(W.DriverBeacon) or nil
-	local p = wm.ownPin
-	local cont, x, y
-	if type(b) == "table" and not b.only then
-		local wx, wy = nil, nil
-		if S(b.dest) then cont, wx, wy = placeWorld(b.dest) end
-		if not cont and N(b.mapID) and N(b.x) and N(b.y) then cont, wx, wy = W.WorldPos(b.mapID, b.x, b.y) end
-		x, y = Mod.Project(cont, wx, wy)
-	end
-	if not x then
-		if p then p:Hide() end
-		wm.ownTagRect = nil
-		return
-	end
-	if not p then
-		p = CreateFrame("Button", nil, wm.pinLayer)
-		p:SetSize(WM.PIN, WM.PIN)
-		p:SetFrameLevel((N(wm.pinLayer:GetFrameLevel()) or 0) + 5)
-		p.icon = T.Icon(p, "pin", WM.PIN, "accent", "ARTWORK")
-		p.icon:SetPoint("BOTTOM", p, "CENTER", 0, -2)
-		p.tag = T.Tag(p, W.L["You"], { h = WM.TAG_H, size = WM.TAG_SIZE, pad = 7, fill = "card", text = "white" })
-		p.tag:SetPoint("TOP", p, "BOTTOM", 0, 0)
-		p:RegisterForClicks("LeftButtonUp")
-		safeScript(p, "OnClick", function()
-			if UI.SelectTab then UI.SelectTab("Drive") end
-		end)
-		T.Press(p)
-		wm.ownPin = p
-	end
-	T.Tip(p, W.L["You, as a driver"], W.Lf("Riders see you in %s for %s.", W.PlaceLabel(S(b.destShown) or S(b.dest)) or W.L["your place"], money(N(b.price) or 0))
-		.. " " .. W.L["You can't book yourself. Click to open the Drive tab."])
-	local ox = x - 12
-	p:ClearAllPoints()
-	p:SetPoint("CENTER", wm.view, "TOPLEFT", ox, -y)
-	local half, tw, th = WM.PIN / 2, N(p.tag:GetWidth()) or 36, WM.TAG_H
-	local keep = baseKeep(wm, true)
-	local bx, by, bw, bh = Mod.Box(cont)
-	local cands = {
-		{ "TOP", p, "BOTTOM", 0, 0, { ox - tw / 2, y + half, tw, th } },
-		{ "BOTTOM", p.icon, "TOP", 0, 1, { ox - tw / 2, y - WM.PIN - 3 - th, tw, th } },
-		{ "RIGHT", p, "LEFT", -1, 0, { ox - half - 1 - tw, y - th / 2, tw, th } },
-		{ "LEFT", p, "RIGHT", 1, 0, { ox + half + 1, y - th / 2, tw, th } },
-	}
-	local function inBox(r) return bx and r[1] >= bx + 2 and r[1] + r[3] <= bx + bw - 2 and r[2] >= by + 2 and r[2] + r[4] <= by + bh - 2 end
-	local function inPane(r) return r[1] >= 0 and r[1] + r[3] <= WM.PANE_W and r[2] >= 0 and r[2] + r[4] <= WM.LEGEND_Y end
-	local picked
-	for _, fn in ipairs({ inBox, inPane }) do
-		for _, c in ipairs(cands) do
-			if not picked and fn(c[6]) and rectClear(keep, c[6][1], c[6][2], c[6][3], c[6][4]) then picked = c end
-		end
-	end
-	if not picked then
-		for _, c in ipairs(cands) do
-			if not picked and rectClear(keep, c[6][1], c[6][2], c[6][3], c[6][4]) then picked = c end
-		end
-	end
-	picked = picked or cands[1]
-	p.tag:ClearAllPoints()
-	p.tag:SetPoint(picked[1], picked[2], picked[3], picked[4], picked[5])
-	wm.ownTagRect = picked[6]
-	p:Show()
-end
-
-local function drawBounties(wm)
-	local B = W.Bounty
-	local want = {}
-	if type(B) == "table" and type(B.Demand) == "function" and watching() then
-		local ok, list = pcall(B.Demand)
-		if ok and type(list) == "table" then
-			for _, e in ipairs(list) do
-				if type(e) == "table" and S(e.place) then want[#want + 1] = { place = S(e.place), n = N(e.riders) or 1 } end
-			end
-		end
-	end
-	if type(B) == "table" and type(B.Mine) == "function" then
-		local ok, mine = pcall(B.Mine)
-		if ok and type(mine) == "table" and S(mine.place) then
-			local key, merged = W.NormPlace(S(mine.place)), false
-			for _, e in ipairs(want) do
-				if W.NormPlace(e.place) == key then e.n, e.mine, e.others, merged = e.n + 1, true, e.n, true break end
-			end
-			if not merged then want[#want + 1] = { place = S(mine.place), n = 1, mine = true } end
-		end
-	end
-	local n = 0
-	wm.coinAt = {}
-	for _, e in ipairs(want) do
-		local cont, wx, wy, pl = placeWorld(e.place)
-		local x, y = Mod.Project(cont, wx, wy)
-		if x and n < WM.PINS then
 			n = n + 1
-			local c = coinFor(wm, n)
-			c:ClearAllPoints()
-			c:SetPoint("CENTER", wm.view, "TOPLEFT", x + 9, -(y - 9))
-			wm.coinAt[W.NormPlace(pl and pl.name or e.place)] = { x + 9, y - 9 }
-			c.count:SetText(tostring(math.min(99, e.n)))
-			T.Tip(c, W.Lf("Wanted: %s", W.PlaceLabel(e.place)), ((e.mine and W.L["Your bounty. "] or "") .. ((not e.mine or e.others) and (((e.others or e.n) == 1 and W.L["1 rider wants to go here. "]) or W.Lf("%s riders want to go here. ", e.others or e.n)) or ""))
-				.. W.L["A bounty is a wish, not a payment."])
+			local c = coinFor(wm, n, e)
+			local best, least
+			for _, o in ipairs(BESIDE) do
+				local under = covered(gs, x + o[1], y + o[2])
+				if not least or under < least - 1 then best, least = o, under end
+			end
+			x, y = x + best[1], y + best[2]
+			at[e.id] = { x, y }
+			T.PlaceOnce(c, "CENTER", wm.view, "TOPLEFT", x, -y)
+			keep[#keep + 1] = { x - WM.COIN / 2, y - WM.COIN / 2, WM.COIN, WM.COIN }
 			c:Show()
 		end
 	end
 	for i = n + 1, #wm.coins do wm.coins[i]:Hide() end
-	wm.coinCount = n
+	wm.coinCount, wm.coinAt = n, at
 end
 
-local function drawRider(wm)
-	local cont, wx, wy = W.WorldPos(W.MyPosition())
-	local x, y = Mod.Project(cont, wx, wy)
+local function drawMe(wm, d, keep)
+	local me = wm.me
+	local x, y
+	if d.me then x, y = Mod.Project(d.me.cont, d.me.wx, d.me.wy) end
 	if x then
-		-- backstop: the dot never floats outside its continent's box
-		local bx, by, bw, bh = Mod.Box(cont)
-		if bx then x, y = clamp(x, bx, bx + bw), clamp(y, by, by + bh) end
-		wm.me:ClearAllPoints()
-		wm.me:SetPoint("CENTER", wm.view, "TOPLEFT", x, -y)
-		if not wm.me:IsShown() then
-			wm.me:Show()
-			if wm.me.pulse then wm.me.pulse:Start() end
+		-- the dot never floats outside its continent's box
+		local bx, by, bw, bh = Mod.Box(d.me.cont)
+		x, y = clamp(x, bx, bx + bw), clamp(y, by, by + bh)
+		T.PlaceOnce(me, "CENTER", wm.view, "TOPLEFT", x, -y)
+		keep[#keep + 1] = { x - WM.ME / 2 - 1, y - WM.ME / 2 - 1, WM.ME + 2, WM.ME + 2 }
+		if not me:IsShown() then
+			me:Show()
+			if me.pulse then me.pulse:Start() end
 		end
-	elseif wm.me:IsShown() then
-		if wm.me.pulse then wm.me.pulse:Stop() end
-		wm.me:Hide()
+	elseif me:IsShown() then
+		if me.pulse then me.pulse:Stop() end
+		me:Hide()
 	end
 end
 
--- The chosen route (Confirm): the flight the rider would take, leg by leg along the splines.
+-- The place you want to go to: Wuber's portal opens there, on the coin when one lies there.
+local function drawFocus(wm, d, keep)
+	local f, ring = d.focus, wm.focusRing
+	local x, y
+	if f then x, y = Mod.Project(f.cont, f.wx, f.wy) end
+	local coin = x and f.wish and wm.coinAt[f.id]
+	if coin then x, y = coin[1], coin[2] end
+	if x then
+		T.PlaceOnce(ring, "CENTER", wm.view, "TOPLEFT", x, -y)
+		keep[#keep + 1] = { x - WM.RING / 2 + 3, y - WM.RING / 2 + 3, WM.RING - 6, WM.RING - 6 }
+		ring:Show()
+		if ring.Set and wm.ringOf ~= f.id then
+			ring:Set({ open = 0.15 })
+			ring:Set({ open = 1 })
+		end
+		wm.ringOf = f.id
+	else
+		ring:Hide()
+		wm.ringOf = nil
+	end
+end
 
-local function drawGold(wm)
+---------------------------------------------------------------------------
+-- The way of your ride
+---------------------------------------------------------------------------
+
+-- Every leg, and where one goes over the sea an arrow on it at the cut between the continents, with the words how it goes on. They
+-- lie where they cover nothing: over or under the arrow, else just past a pin in the way (at most 40 from the arrow).
+local function drawRoute(wm, d, keep)
 	release(wm.gold)
-	-- no stale "continues by" arrow when the route has gone; it is drawn again below when needed
-	local SeaHide = W.Mod("UI.Rider.SeaRoute")
+	release(wm.glow)
+	local SeaMod, V = W.Mod("UI.Rider.SeaRoute"), views()
+	SeaMod.Hide(wm.seaArrow)
 	wm.seaSpec = nil
-	if wm.seaArrow and SeaHide then SeaHide.Hide(wm.seaArrow) end
-	wm.focusRing:Hide()
-	local r = wm.route
-	if type(r) == "table" and S(r.to) and type(W.FlightRoute) == "function" then
-		local ids = call(W.FlightRoute, S(r.from), S(r.to))
-		local V, T0 = views(), W.TAXI
-		local saveLines, saveDots = wm.lines, wm.dots
-		wm.lines, wm.dots = wm.gold, wm.gold
-		local seaLegs = {}
-		for i = 1, type(ids) == "table" and #ids - 1 or 0 do
-			local a, b = ids[i], ids[i + 1]
-			local lo, hi = math.min(a, b), math.max(a, b)
-			local p = type(W.TAXI_PATHS) == "table" and W.TAXI_PATHS[lo .. ":" .. hi]
-			local na, nb = T0.nodes[a], T0.nodes[b]
-			local pts, crossing = {}, false
-			if p and na and V[T0.nodes[lo][2]] then
-				local L = V[T0.nodes[lo][2]]
-				for k = 1, #p - 1, 2 do
-					local x, y = toPane(L, p[k], p[k + 1])
-					if x then
-						pts[#pts + 1] = x
-						pts[#pts + 1] = y
-					end
-				end
-				if a > b then
-					local rev = {}
-					for k = #pts - 1, 1, -2 do
-						rev[#rev + 1] = pts[k]
-						rev[#rev + 1] = pts[k + 1]
-					end
-					pts = rev
-				end
-			elseif na and nb and V[na[2]] and V[nb[2]] then
-				local x1, y1 = toPane(V[na[2]], na[3], na[4])
-				local x2, y2 = toPane(V[nb[2]], nb[3], nb[4])
-				if x1 and x2 then pts, crossing = { x1, y1, x2, y2 }, true end
-			end
-			-- the flight legs solid; a boat or zeppelin crossing dashed (as the boats are), in the same violet
-			if #pts >= 4 then
-				drawPolyline(wm, simplify(pts, WM.EPS), WM.ROUTE, WM.GOLD_THICK, crossing and WM.BOAT_PERIOD or WM.PERIOD, 4, not crossing)
-				if na and nb then
-					seaLegs[#seaLegs + 1] = { cont = na[2], to = nb[2], pts = pts,
-						kind = crossing and ((ZEPPELIN[a] and ZEPPELIN[b]) and "zeppelin" or "boat") or "flight" }
-				end
+	if not d.route then return end
+	local way, light = shade("map.route"), shade("map.route", WM.GLOW)
+	local legs = {}
+	for _, e in ipairs(d.route.legs) do
+		local pts = V[e.cont] and V[e.to] and polyline(e, WM.EPS) or {}
+		if #pts >= 4 then
+			local flight = e.kind == "flight"
+			if wm.hasLines then drawPolyline(wm, wm.glow, pts, light, WM.GLOW_THICK, WM.PERIOD, 4, true) end
+			drawPolyline(wm, wm.gold, pts, way, WM.GOLD_THICK, flight and WM.PERIOD or WM.BOAT_PERIOD, 4, flight)
+			legs[#legs + 1] = { cont = e.cont, to = e.to, kind = e.kind, pts = pts }
+		end
+	end
+	local split = SeaMod.Split(legs, legs[1] and legs[1].cont)
+	local edge = split.cross and Mod.CutEdge(split.cross.cont)
+	local spec = edge and SeaMod.Arrow(split, { x = edge, along = true })
+	if not spec then return end
+	spec.label = d.route.onward or spec.label
+	wm.seaArrow = SeaMod.Draw(wm.view, spec, way, wm.seaArrow)
+	local tag = wm.seaArrow.tag
+	local w, h = N(tag:GetWidth()) or 60, WM.TAG_H
+	local R = WM.AREA
+	-- (centred on the arrow, held in the card)
+	local x = clamp(spec.x2 - w / 2, R.x + WM.INSET, R.x + R.w - WM.INSET - w)
+	local over, under = spec.y2 - 8 - h, spec.y2 + 8
+	local places = { { { x, over, w, h } }, { { x, under, w, h } } }
+	local more = {}
+	for _, k in ipairs(keep) do
+		if k[1] < x + w and x < k[1] + k[3] then
+			for _, y in ipairs({ k[2] - h - 3, k[2] + k[4] + 3 }) do
+				local far = math.min(math.abs(y - over), math.abs(y - under))
+				if far <= 40 then more[#more + 1] = { { x, y, w, h }, far } end
 			end
 		end
-		wm.lines, wm.dots = saveLines, saveDots
-		-- your side's legs are drawn above; the arrow at the cut edge says how the route goes on
-		local SeaMod = W.Mod("UI.Rider.SeaRoute")
-		local split = SeaMod.Split(seaLegs, seaLegs[1] and seaLegs[1].cont)
-		local x = split.cross and Mod.CutEdge(split.cross.cont)
-		local spec = x and SeaMod.Arrow(split, x)
-		wm.seaArrow = spec and SeaMod.Draw(wm.view, spec, WM.ROUTE, wm.seaArrow) or (SeaMod.Hide(wm.seaArrow) or wm.seaArrow)
-		-- (design round 4) the words never sit on a continent's name: when they would, they go under the arrow
-		if spec and wm.seaArrow and wm.seaArrow.label then
-			local seaText = wm.seaArrow.label
-			local lw = wordsWidth(seaText, spec.label)
-			local lh = T.DrawnSize("caption") + 2
-			local lx, ly = spec.dir > 0 and spec.x2 - lw or spec.x2, spec.y2 - 3 - lh
-			local function hitsLabels(y0)
-				for _, lr in pairs(wm.labelRects or {}) do
-					if lx < lr[1] + lr[3] + 2 and lr[1] < lx + lw + 2 and y0 < lr[2] + lr[4] + 2 and lr[2] < y0 + lh + 2 then return true end
-				end
-				return false
-			end
-			if hitsLabels(ly) then
-				spec.below = true
-			else
-				local mc, mx, my = W.WorldPos(W.MyPosition())
-				mx, my = Mod.Project(mc, mx, my)
-				if mx then
-					local bx, by, bw, bh = Mod.Box(mc)
-					if bx then mx, my = clamp(mx, bx, bx + bw), clamp(my, by, by + bh) end
-					local mr = WM.ME / 2 + 1
-					if lx < mx + mr and mx - mr < lx + lw and ly < my + mr and my - mr < ly + lh then
-						if not hitsLabels(spec.y2 + 5) then
-							spec.below = true
-						else
-							spec.labelY = my - mr - lh - 1
-						end
-					end
-				end
-			end
-			if spec.below or spec.labelY then wm.seaArrow = SeaMod.Draw(wm.view, spec, WM.ROUTE, wm.seaArrow) end
+	end
+	table.sort(more, function(a, b) return a[2] < b[2] or a[2] == b[2] and a[1][2] < b[1][2] end)
+	for _, p in ipairs(more) do places[#places + 1] = p end
+	local at = (firstClear(keep, places, nil, R.x, WM.CARD.y, R.w, WM.HEAD + R.h) or places[1])[1]
+	SeaMod.PlaceWords(wm.seaArrow, wm.view, at[1], at[2])
+	spec.words = at
+	keep[#keep + 1] = at
+	wm.seaSpec = spec
+end
+
+---------------------------------------------------------------------------
+-- Drivers, and you as one
+---------------------------------------------------------------------------
+
+local OWN_FIELDS = { "tag", "offer" }
+-- Your own pin, with "You" on the first free side of it
+local function drawOwn(wm, d, keep, g)
+	local p = wm.ownPin
+	if not g then
+		if p then hidePin(p) end
+		wm.ownTagRect = nil
+		return
+	end
+	if not p then
+		p = newPin(wm, 5)
+		p.tag = newTag(wm, "white")
+		wm.ownPin = p
+	end
+	if T.Changed(p, d.own, OWN_FIELDS) then p.tag:SetTag(d.own.tag) end
+	local x, y, own = g.x, g.y, g.rect
+	T.PlaceOnce(p, "CENTER", wm.view, "TOPLEFT", x, -y)
+	local half, w, h = WM.PIN / 2, N(p.tag:GetWidth()) or 36, WM.TAG_H
+	keep[#keep + 1] = own
+	local places = {
+		{ { x - w / 2, y + half, w, h } }, { { x - w / 2, y - WM.PIN - 3 - h, w, h } },
+		{ { x - half - 1 - w, y - h / 2, w, h } }, { { x + half + 1, y - h / 2, w, h } },
+	}
+	local bx, by, bw, bh = Mod.Box(d.own.cont)
+	local C, R = WM.CARD, WM.AREA
+	local at = (firstClear(keep, places, own, bx + 2, by + 2, bw - 4, bh - 4) or firstClear(keep, places, own, R.x, C.y, R.w, WM.HEAD + R.h) or places[1])[1]
+	T.PlaceOnce(p.tag, "TOPLEFT", wm.view, "TOPLEFT", at[1], -at[2])
+	wm.ownTagRect = at
+	p.tag:Show()
+	keep[#keep + 1] = at
+	p:Show()
+end
+
+-- A price beside each pin that has one: right, else left, else none (the tooltip has it).
+local function drawPrices(wm, gs, keep)
+	for i, g in ipairs(gs) do
+		local p, at = wm.pins[i], nil
+		if g.e.tag then
+			local w, h, half = N(p.tag:GetWidth()) or 40, WM.TAG_H, WM.PIN / 2
+			local bx, by, bw, bh = Mod.Box(g.cont)
+			local y = g.y - 6 - h / 2 -- (the middle of the pin's picture)
+			-- (at the ringed place: beside the ring)
+			if g.fixed then half, y = WM.RING / 2 - 1, g.y - h / 2 end
+			at = firstClear(keep, { { { g.x + half, y, w, h } }, { { g.x - half - w, y, w, h } } }, g.rect, bx + 2, by - h, bw - 4, bh + 2 * h)
 		end
-		wm.seaSpec = spec
+		if at then
+			T.PlaceOnce(p.tag, "TOPLEFT", wm.view, "TOPLEFT", at[1][1], -at[1][2])
+			keep[#keep + 1] = at[1]
+		end
+		if p.tag then p.tag:SetShown(at ~= nil) end
 	end
 end
 
--- the ring on the booked place (after the pins and coins it may centre on)
-local function drawFocus(wm)
-	local r = wm.route
-	local focus = S(wm.focus) or (type(r) == "table" and S(r.to)) or nil
-	if focus then
-		local cont, wx, wy, pl = placeWorld(focus)
-		local x, y = Mod.Project(cont, wx, wy)
-		-- (2.3.2, S7) a bounty coin there: the ring is centred on the coin, not beside it
-		local coin = x and wm.coinAt and wm.coinAt[W.NormPlace(pl and pl.name or focus)]
-		if coin then x, y = coin[1], coin[2] end
-		if x then
-			wm.focusRing:ClearAllPoints()
-			wm.focusRing:SetPoint("CENTER", wm.view, "TOPLEFT", x, -y)
-			wm.focusRing:Show()
+local function drawDrivers(wm, d)
+	local gs = {}
+	for _, e in ipairs(d.drivers) do
+		local x, y = Mod.Project(e.cont, e.wx, e.wy)
+		if x then gs[#gs + 1] = { x = x, y = y, cont = e.cont, e = e, fixed = d.focus ~= nil and d.focus.id == e.id } end
+	end
+	-- (2.3.2, B4) your own pin, a little to the left of its place: another driver's may stand there
+	local own
+	if d.own then
+		local x, y = Mod.Project(d.own.cont, d.own.wx, d.own.wy)
+		own = x and { x = x - 12, y = y, cont = d.own.cont }
+	end
+	gs[#gs + 1] = own
+	spread(gs)
+	if own then
+		gs[#gs] = nil
+		own.rect = pinRect(own.x, own.y)
+	end
+	for i, g in ipairs(gs) do
+		local p = pinFor(wm, i, g.e)
+		g.rect = pinRect(g.x, g.y)
+		T.PlaceOnce(p, "CENTER", wm.view, "TOPLEFT", g.x, -g.y)
+		p:Show()
+	end
+	for i = #gs + 1, #wm.pins do hidePin(wm.pins[i]) end
+	wm.pinCount = #gs
+	return gs, own
+end
+
+---------------------------------------------------------------------------
+-- The legend
+---------------------------------------------------------------------------
+
+local LEGEND_FIELDS = { "text" }
+local SIGN = { -- (its colour, a name of the look or a role, and T.Legend's sign)
+	flight = { "map.flight", "line" }, boat = { "map.crossing", "line" }, driver = { "accent", "pin" }, bounty = { "quiet", "coin" },
+}
+local function signColour(name) return name:find("^map%.") and T.Look(name) or name end
+-- One centred line, or two columns where a language's words are too long for it
+local function drawLegend(wm, d)
+	local moved, sum, gap = false, 0, 14
+	for i, e in ipairs(d.legend) do
+		local f, sign = wm.legendParts[i], SIGN[e.id]
+		if not f then
+			f = T.Legend(wm.view, "", signColour(sign[1]), sign[2])
+			if e.id == "boat" then -- (dashed, as it is drawn)
+				f.swatch:SetWidth(5)
+				f.dash = f:CreateTexture(nil, "ARTWORK")
+				f.dash:SetSize(5, 2)
+				f.dash:SetPoint("LEFT", f, "LEFT", 9, 0)
+			end
+			wm.legendParts[i], wm.legend[i] = f, f.label
+		end
+		if T.Changed(f, e, LEGEND_FIELDS) then
+			f:SetLegend(e.text, signColour(sign[1]))
+			if f.dash then f.dash:SetColorTexture(T.RGB(f.colour)) end
+			moved = true
+		end
+		sum = sum + (N(f:GetWidth()) or 0) + (i > 1 and gap or 0)
+	end
+	local R, top = WM.AREA, WM.AREA.y + WM.AREA.h
+	if not moved and wm.legendTop == top then return end
+	wm.legendTop = top
+	local parts, room = wm.legendParts, R.w - 2 * WM.INSET
+	if sum <= room then
+		local x = R.x + (R.w - sum) / 2
+		for _, f in ipairs(parts) do
+			T.PlaceOnce(f, "TOPLEFT", wm.view, "TOPLEFT", x, -(top + 18))
+			x = x + f:GetWidth() + gap
+		end
+	else
+		-- (a line is 2 wider than a pin or a coin: the words stand under each other)
+		local first = math.max(parts[1]:GetWidth(), parts[3]:GetWidth() + 2)
+		local wide = first + 22 + math.max(parts[2]:GetWidth(), parts[4]:GetWidth() + 2)
+		local x = R.x + (R.w - wide) / 2
+		for i, f in ipairs(parts) do
+			T.PlaceOnce(f, "TOPLEFT", wm.view, "TOPLEFT", (i % 2 == 1 and x or x + first + 22) + (i > 2 and 2 or 0), -(top + (i > 2 and 24 or 6)))
 		end
 	end
 end
+
+---------------------------------------------------------------------------
+-- The whole view
+---------------------------------------------------------------------------
+
+local function paint(wm, d)
+	drawStatic(wm, d)
+	placeNames(wm, d)
+	-- what must not be covered by a price, a word or "You": everything that is put down goes on this list
+	local keep = {}
+	for _, r in pairs(wm.labelRects) do keep[#keep + 1] = { r[1] - 2, r[2] - 2, r[3] + 4, r[4] + 4 } end
+	local names, over = #keep, {}
+	drawMe(wm, d, keep)
+	local gs, own = drawDrivers(wm, d)
+	for _, g in ipairs(gs) do keep[#keep + 1] = g.rect end
+	drawWishes(wm, d, keep, gs)
+	for i = names + 1, #keep do over[#over + 1] = keep[i] end
+	if own then over[#over + 1] = own.rect end
+	for i, k in ipairs(over) do over[i] = { k[1] - 2, k[2] - 2, k[3] + 4, k[4] + 8 } end -- (as far as the mouse finds a pin)
+	drawFocus(wm, d, keep)
+	drawRoute(wm, d, keep)
+	drawOwn(wm, d, keep, own)
+	drawPrices(wm, gs, keep)
+	drawLegend(wm, d)
+	-- a flight master under a pin or a coin: the mouse is the pin's
+	for _, b in ipairs(wm.nodes) do
+		local e, free = b:IsShown() and b.at, true
+		if e then
+			for _, k in ipairs(over) do free = free and not (e[1] + 5 > k[1] and e[1] - 5 < k[1] + k[3] and e[2] + 5 > k[2] and e[2] - 5 < k[2] + k[4]) end
+			if b.free ~= free then
+				b.free = free
+				b:EnableMouse(free)
+			end
+		end
+	end
+end
+
+local function buildView(wm)
+	local v = wm.view
+	Try(v, "SetClipsChildren", true)
+	v.noEdgeFade = "map" -- the map, not a list (S6's check skips it)
+	wm.hasLines = type(v.CreateLine) == "function"
+	local probeTex = v:CreateTexture(nil, "BACKGROUND")
+	wm.canRotate = type(probeTex.SetRotation) == "function"
+	probeTex:Hide()
+	wm.card = CreateFrame("Frame", nil, v)
+	wm.card:SetPoint("TOPLEFT", v, "TOPLEFT", WM.CARD.x, -WM.CARD.y)
+	wm.card:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", -T.Look("pad.page"), WM.CARD.foot)
+	T.Surface(wm.card, "plain")
+	local base = N(v:GetFrameLevel()) or 0
+	local function layer(up)
+		local f = CreateFrame("Frame", nil, v)
+		f:SetAllPoints(v)
+		f:SetFrameLevel(base + up)
+		return f
+	end
+	wm.landLayer, wm.routeLayer, wm.nodeLayer, wm.pinLayer = layer(2), layer(3), layer(4), layer(6)
+	wm.boxes, wm.tiles = {}, {}
+	for cont in pairs(WM.BOX) do
+		wm.boxes[cont] = { tiles = {}, haze = {}, label = T.Text(wm.nodeLayer, "sub", "quiet", "LEFT", "medium", "OVERLAY") }
+	end
+	local kind = wm.hasLines and "line" or "tex"
+	wm.lines, wm.dots = newPool(wm.routeLayer, kind), newPool(wm.routeLayer, "tex")
+	wm.gold, wm.glow = newPool(wm.routeLayer, kind, "OVERLAY"), newPool(wm.routeLayer, kind, "ARTWORK")
+	wm.nodes, wm.pins, wm.coins, wm.legend, wm.legendParts = {}, {}, {}, {}, {}
+	-- (a client that can't draw the portal gets the flat ring)
+	wm.focusRing = W.FX.Portal(wm.pinLayer, WM.RING, { disc = true })
+	if not wm.focusRing then
+		wm.focusRing = T.Tex(wm.pinLayer, "ring", "OVERLAY")
+		wm.focusRing:SetSize(26, 26)
+		wm.focusRing:SetVertexColor(T.RGB(T.Look("map.ring")))
+	end
+	wm.focusRing:Hide()
+	wm.me = CreateFrame("Frame", nil, wm.pinLayer)
+	wm.me:SetSize(WM.ME, WM.ME)
+	wm.me:SetFrameLevel(base + 9)
+	wm.me.edge = T.Circle(wm.me, WM.ME + 4, "card", "ARTWORK")
+	wm.me.edge:SetPoint("CENTER", wm.me, "CENTER")
+	wm.me.dot = T.Circle(wm.me, WM.ME, "white", "OVERLAY")
+	wm.me.dot:SetPoint("CENTER", wm.me, "CENTER")
+	wm.me.pulse = A.Pulse(wm.me, { size = 40, colour = "glow", alpha = 0.3, period = 3, rings = 1, texture = "ring" }) -- flat rings, not the blurred pulse
+	wm.me:Hide()
+	T.OnTheme(v, function()
+		wm.staticFor = nil
+		Mod.Refresh()
+	end)
+	wm.built = true
+end
+-- [end]
+
+---------------------------------------------------------------------------
+-- When it is drawn: only shown, in the wide window, on World
+---------------------------------------------------------------------------
 
 local function redraw(wm)
-	if not (wm and wm.mode == "world" and wm.view:IsVisible() and unfolded()) then return false end
-	-- where you are: the continent you're on gets the focus (a new arrangement when it changes)
-	local here = hereCont()
-	if here ~= CACHE.focus then CACHE.focus, CACHE.views = here, nil end
-	-- you moved outside the crop: lay out again (once per spot, so an art edge can't loop)
-	local V = CACHE.views
-	if V and here and V[here] then
-		local c, wx, wy = W.WorldPos(W.MyPosition())
-		local L = V[here]
-		local u, v = L.uv(N(wx) or 0, N(wy) or 0)
-		if u and v and (u < L.u0 or u > L.u1 or v < L.v0 or v > L.v1) then
-			local key = here .. ":" .. string.format("%.4f:%.4f", u, v)
-			if CACHE.foldKey ~= key then CACHE.foldKey, CACHE.views = key, nil end
-		end
-	end
-	drawStatic(wm)
-	-- the chosen route and its sea arrow first: drawOwn and drawDrivers keep tags off the arrow's label
-	drawGold(wm)
-	drawOwn(wm)
-	drawDrivers(wm)
-	drawBounties(wm)
-	drawRider(wm)
-	drawFocus(wm)
+	if not (wm and wm.built and wm.mode == "world" and wm.view:IsVisible() and unfolded()) then return false end
+	wm.data = Mod.Data({ mode = "world", route = wm.route, focus = wm.focus }, wm.data)
+	sync(wm.data)
+	paint(wm, wm.data)
 	wm.redraws = (wm.redraws or 0) + 1
 	return true
 end
@@ -1754,142 +1739,6 @@ local function soon()
 	end)
 end
 
----------------------------------------------------------------------------
--- Build and Show
----------------------------------------------------------------------------
-
-local function buildView(wm)
-	local v = wm.view
-	Try(v, "SetClipsChildren", true)
-	v.noEdgeFade = "map" -- the map, not a list (S6's check skips it)
-	wm.hasLines = type(v.CreateLine) == "function"
-	local probeTex = v:CreateTexture(nil, "BACKGROUND")
-	wm.canRotate = type(probeTex.SetRotation) == "function"
-	probeTex:Hide()
-	wm.boxes, wm.tiles = {}, {}
-	for cont, b in pairs(WM.BOX) do
-		local box = { tiles = {} }
-		box.clip = CreateFrame("Frame", nil, v)
-		box.clip:SetPoint("TOPLEFT", v, "TOPLEFT", WM.AREA.x, -WM.BOX_Y) -- (placeArt: the cropped box)
-		box.clip:SetSize(WM.AREA.w / 2, WM.BOX_H)
-		Try(box.clip, "SetClipsChildren", true)
-		box.clip.noEdgeFade = "map"
-		-- (2.6.0) a plain fill in the theme's panel colour under the game's map art (T.Line re-sets it on a theme
-		-- change), so the box's edges and a failed map load show the colour of the cards round it
-		box.bg = T.Line(box.clip, "panel", 1, "BACKGROUND")
-		box.bg:SetAllPoints(box.clip)
-		box.fade = {}
-		for i, side_ in ipairs({ "TOP", "BOTTOM" }) do
-			local f = T.Tex(box.clip, "fade", "ARTWORK", 2)
-			f:SetPoint(side_ .. "LEFT", box.clip, side_ .. "LEFT")
-			f:SetPoint(side_ .. "RIGHT", box.clip, side_ .. "RIGHT")
-			f:SetHeight(36)
-			if i == 1 then f:SetTexCoord(0, 1, 1, 0) end
-			f:SetVertexColor(T.RGB("black", 0.7))
-			box.fade[i] = f
-		end
-		-- inside the box's top edge (over its dark fade): above the box it sat under the Here/World control
-		-- (round 13, I21) the band over the art's own name (shown with game art only: placeArt)
-		box.band = {}
-		for i = 1, 2 do
-			local t = T.Tex(box.clip, "fade", "BORDER", 3)
-			t:SetPoint(i == 1 and "BOTTOMLEFT" or "TOPLEFT", box.clip, "TOPLEFT", 0, -WM.BAND.y)
-			t:SetPoint(i == 1 and "BOTTOMRIGHT" or "TOPRIGHT", box.clip, "TOPRIGHT", 0, -WM.BAND.y)
-			t:SetHeight(WM.BAND.half)
-			if i == 2 then t:SetTexCoord(0, 1, 1, 0) end
-			t:SetVertexColor(0.05, 0.04, 0.1, WM.BAND.alpha)
-			t:Hide()
-			box.band[i] = t
-		end
-		-- (design round 4) the name stands on the pane just above its box (never under the routes); placeArt puts it
-		box.label = T.Text(v, WM.LABEL_SIZE, "muted", "LEFT", "medium", "OVERLAY")
-		box.label:SetText(b.name)
-		wm.boxes[cont] = box
-	end
-	wm.routeLayer = CreateFrame("Frame", nil, v)
-	wm.routeLayer:SetAllPoints(v)
-	wm.lines = newPool(wm.routeLayer, wm.hasLines and "line" or "tex")
-	wm.dots = newPool(wm.routeLayer, "tex")
-	wm.gold = newPool(wm.routeLayer, wm.hasLines and "line" or "tex")
-	wm.nodeLayer = CreateFrame("Frame", nil, v)
-	wm.nodeLayer:SetAllPoints(v)
-	wm.nodes = {}
-	wm.pinLayer = CreateFrame("Frame", nil, v)
-	wm.pinLayer:SetAllPoints(v)
-	wm.pinLayer:SetFrameLevel((N(wm.nodeLayer:GetFrameLevel()) or 0) + 2)
-	wm.pins, wm.coins = {}, {}
-	wm.focusRing = T.Tex(wm.pinLayer, "ring", "OVERLAY")
-	wm.focusRing:SetSize(26, 26)
-	wm.focusRing:SetVertexColor(WM.ROUTE[1], WM.ROUTE[2], WM.ROUTE[3], 0.9)
-	wm.focusRing:Hide()
-	wm.me = CreateFrame("Frame", nil, wm.pinLayer)
-	wm.me:SetSize(WM.ME, WM.ME)
-	wm.me.dot = T.Circle(wm.me, WM.ME, "white", "OVERLAY")
-	wm.me.dot:SetPoint("CENTER", wm.me, "CENTER")
-	wm.me.pulse = A.Pulse(wm.me, { size = 40, colour = "glow", alpha = 0.3, period = 3, rings = 1, texture = "ring" }) -- flat rings, not the blurred pulse
-	wm.me:Hide()
-	-- legend: -- flight  .. boat (or zeppelin)  * driver  $ bounty
-	-- (round 13, I21) the Horde's dashed crossings are mostly zeppelins: the legend says so
-	-- (text fit, rows that flow) each swatch and its word is one part of a row (T.FlowPlan): the parts are placed from each
-	-- other's edges, the words measured as the game draws them; a row too long for the pane (a longer language) goes on to
-	-- a second line under the first, both inside the pane's foot
-	wm.legend = {}
-	local crossWord = side() == "H" and W.L["Boat or zeppelin"] or W.L["Boat"]
-	-- (design round 4) the two line swatches are the lines as drawn: the same violet, strength and dashes (a flight's
-	-- long and faint, a crossing's short and strong)
-	wm.swatch = {}
-	local items = { { "dash", WM.FLIGHT, W.L["Flight"], 20, 2, WM.PERIOD, "flight" }, { "dash", WM.BOAT, crossWord, 20, 2, WM.BOAT_PERIOD, "boat" },
-		{ "pin", ACC, W.L["Driver"], 10, 10 }, { "coin", WM.SILVER, W.L["Bounty"], 10, 10 } }
-	local words, widths = {}, {}
-	for i, it in ipairs(items) do
-		local fs = T.Text(v, "sub", "muted", "LEFT", "regular")
-		fs:SetText(it[3])
-		words[i] = fs
-		local tw = type(T.FlowNeed) == "function" and N(T.FlowNeed(fs)) or N(T.MeasureText(it[3], "sub", "regular"))
-		widths[i] = it[4] + 4 + math.ceil(tw or (#it[3] * 7))
-	end
-	local LEFT, room = 12, WM.PANE_W - 24
-	local places, lines
-	if type(T.FlowPlan) == "function" then
-		places, lines = T.FlowPlan(widths, room, { gap = 14 })
-	else -- (Theme/Flow.lua not loaded after a /reload: one row, as before)
-		places, lines = {}, 1
-		local px = 0
-		for i, w in ipairs(widths) do
-			places[i] = { x = px, line = 1, w = w }
-			px = px + w + 14
-		end
-	end
-	local rowY = lines > 1 and { WM.LEGEND_Y + 2, WM.LEGEND_Y + 17 } or { WM.LEGEND_Y + 8 }
-	for i, it in ipairs(items) do
-		local x, y = LEFT + places[i].x, rowY[places[i].line] or rowY[#rowY]
-		local t
-		if it[6] and wm.hasLines then
-			-- a Line, as the routes are (the dash pattern repeats along it)
-			t = v:CreateLine(nil, "ARTWORK")
-			t:SetStartPoint("TOPLEFT", v, x, -y)
-			t:SetEndPoint("TOPLEFT", v, x + it[4], -y)
-			Try(t, "SetThickness", WM.THICK)
-		else
-			t = T.Tex(v, it[1], "ARTWORK")
-			t:SetSize(it[4], it[5])
-			t:SetPoint("LEFT", v, "TOPLEFT", x, -y)
-		end
-		t:SetVertexColor(it[2][1], it[2][2], it[2][3], 1)
-		if it[6] then
-			t:SetTexture(T.MEDIA .. "dash", "REPEAT", "CLAMP")
-			t:SetTexCoord(0, it[4] / it[6], 0, 1)
-			t:SetAlpha(it[2][4] or 1)
-			t.wuberLen = it[4]
-			wm.swatch[it[7]] = t
-		end
-		local fs = words[i]
-		fs:SetPoint("LEFT", v, "TOPLEFT", x + it[4] + 4, -y)
-		wm.legend[#wm.legend + 1] = fs
-	end
-	wm.built = true
-end
-
 local function applyMode(wm)
 	local world = wm.mode == "world"
 	if world and not wm.built and unfolded() then buildView(wm) end
@@ -1898,9 +1747,7 @@ local function applyMode(wm)
 	-- (Here only while it is docked in this pane: an undocked panel is its page's own again)
 	if wm.here and wm.here:GetParent() == wm.holder then KitMod.setShown(wm.here, not world) end
 	if wm.seg and wm.seg.value ~= wm.mode then wm.seg:SetValue(wm.mode) end
-	if world then
-		if redraw(wm) and A.FadeIn then A.FadeIn(wm.view, 0.18) end
-	end
+	if world and redraw(wm) and A.FadeIn then A.FadeIn(wm.view, 0.18) end
 end
 
 local function wire()
@@ -1908,33 +1755,23 @@ local function wire()
 	CACHE.wired = true
 	W.Listen("DRIVERS", soon)
 	W.Listen("BOUNTY", soon)
-	-- a flight master was visited: its calibration may place the map better now
-	W.Listen("FLIGHTS", function()
-		local V = CACHE.views
-		if V and V[0] and V[1] and V[0].how == "corners" and V[1].how == "corners" then return end -- (exact already)
+	W.Listen("FLIGHTS", soon) -- (a flight master was visited: what he taught may place the map better, see sync)
+	W.Listen("SETTINGS", soon) -- (hidden names, "Show what riders want")
+	W.Listen("RESIZE", function()
 		CACHE.views = nil
-		for _, wm in pairs(CACHE.maps) do wm.staticFor = nil end
-		soon()
+		for _, wm in pairs(CACHE.maps) do wm.view:SetSize(WM.PANE_W, KitMod.BodyH()) end
+		Mod.Refresh()
 	end)
 end
-
--- (round 9, S15) Here/World in the app's dark segmented look (gold is for primary actions): a dark
--- track, the chosen half violet with white words, the other muted (white on hover).
--- T.Segmented lights the chosen half with its own opaque pill, shown or hidden (never an
--- alpha change); this only sets the look.
-local function calmSeg(seg)
-	seg.bg:SetColor("panel")
-	seg.onStyle, seg.onText = "violet", "white"
-	seg:SetValue(seg.value)
-	return seg
-end
-Mod.calmSeg = calmSeg
 
 -- (round 12, item 9) World first; the player's last pick after that (W.db.mapView, per account)
 function Mod.Wanted()
 	local v = W.db and W.db.mapView
 	return v == "here" and "here" or "world"
 end
+
+-- Mod.Control() -> the Here/World control of the map built last (a tip rings it), or nil
+function Mod.Control() return CACHE.last and CACHE.last.seg or nil end
 
 -- holder: a side pane's holder (one per page). Returns the world view frame.
 function Mod.Build(holder, opts)
@@ -1947,12 +1784,11 @@ function Mod.Build(holder, opts)
 		wm.view:SetPoint("TOPLEFT", holder, "TOPLEFT", 0, 0)
 		wm.view:SetSize(WM.PANE_W, KitMod.BodyH())
 		wm.view:Hide()
-		wm.seg = T.Segmented(holder, {
-			{ value = "here", label = W.L["Here"], tip = W.L["The zone you're in, with drivers near you."] },
-			{ value = "world", label = W.L["World"], tip = W.L["Both continents: flight routes, drivers and bounties."] },
-		}, wm.mode, function(v)
+		local choices = {}
+		for i, e in ipairs(Mod.Data({ mode = "here" }).views) do choices[i] = { value = e.id, label = e.offer.label, tip = e.offer.tip } end
+		wm.seg = T.Segmented(holder, choices, wm.mode, function(v)
+			UI.Act(Mod, "view", v)
 			wm.mode = v
-			if W.db then W.db.mapView = v end -- (the player's pick: remembered)
 			applyMode(wm)
 			if type(wm.onMode) == "function" then W.Safe("map mode", wm.onMode, v) end
 		end, WM.SEG_W, WM.SEG_H)
@@ -1960,7 +1796,6 @@ function Mod.Build(holder, opts)
 		-- top right while the window is wide) and ending before them
 		wm.seg:SetPoint("TOPLEFT", holder, "TOPLEFT", WM.SEG_X, -WM.SEG_Y)
 		wm.seg:SetFrameLevel((N(wm.view:GetFrameLevel()) or 0) + 20)
-		calmSeg(wm.seg)
 		CACHE.maps[holder] = wm
 		-- the pane shows (a page unfolds, or the Fold switches to this page): draw what it missed
 		-- while hidden (a hook: the holder's own scripts stay the caller's)
@@ -1994,7 +1829,7 @@ end
 
 -- (tests) the session's caches start over: the probe, the projections, the built maps
 function Mod.Reset()
-	CACHE.kind, CACHE.art, CACHE.views, CACHE.corners, CACHE.conts, CACHE.focus = nil, nil, nil, nil, nil, nil
+	CACHE.kind, CACHE.art, CACHE.views, CACHE.corners, CACHE.conts, CACHE.focus, CACHE.cal, CACHE.outside, CACHE.data = nil, nil, nil, nil, nil, nil, nil, nil, nil
 	for _, wm in pairs(CACHE.maps) do wm.staticFor = nil end
 end
 Mod.cache = CACHE

@@ -136,7 +136,7 @@ test("fx.look removed: on Full the rank card draws its title emblem and no const
 	T.clean(w)
 end)
 
-test("fx.look removed: the world map box's backdrop is a plain fill in the theme's panel colour, following the theme", function()
+test("fx.look removed: the world map lies on the look's own card, with no picture file of its own behind it, in every theme", function()
 	local w = T.newWorld()
 	local r = T.rider(w, nil, { spot = "Orgrimmar" })
 	T.settle(w)
@@ -154,24 +154,24 @@ test("fx.look removed: the world map box's backdrop is a plain fill in the theme
 	Mod.Show("world")
 	local wm = Mod.cache.maps[holder]
 	ok(wm and wm.boxes and wm.boxes[1], "setup: the world map boxes are built")
-	local function same(bg, how)
-		local s = T.S[bg]
-		local col = s and s.color
-		ok(col, how .. ": the backdrop is a colour texture")
-		ok(not tostring(s and s.texture or ""):find("Media", 1, true), how .. ": no picture file behind it (" .. tostring(s and s.texture) .. ")")
-		local pr, pg, pb = TH.RGB("panel")
-		if col then
-			ok(math.abs(col[1] - pr) < 0.002 and math.abs(col[2] - pg) < 0.002 and math.abs(col[3] - pb) < 0.002,
-				string.format("%s: the colour is the panel's (%.3f %.3f %.3f vs %.3f %.3f %.3f)", how, col[1], col[2], col[3], pr, pg, pb))
+	-- (3.0.0) both continents lie on one card of the shared kind: Wuber's own fill and edge, no picture of a place
+	local function plain(how)
+		ok(wm.card:IsVisible(), how .. ": the card is there")
+		local n = 0
+		for _, rg in ipairs({ wm.card:GetRegions() }) do
+			if rg:GetObjectType() == "Texture" and rg:IsShown() then
+				n = n + 1
+				local path = tostring(rg:GetTextureFilePath() or "")
+				ok(not path:find("constellation", 1, true) and not path:find("WorldMap", 1, true), how .. ": no picture of a place behind it (" .. path .. ")")
+			end
 		end
-		local vr, vg, vb = bg:GetVertexColor()
-		ok(vr == 1 and vg == 1 and vb == 1, how .. ": no tint over it")
+		ok(n > 0, how .. ": it has a fill")
 	end
-	for cont, box in pairs(wm.boxes) do same(box.bg, "classic, box " .. tostring(cont)) end
+	plain("classic")
 	TH.SetTheme("daylight")
 	Mod.Refresh()
 	w:advance(0.2)
-	for cont, box in pairs(wm.boxes) do same(box.bg, "daylight, box " .. tostring(cont)) end
+	plain("daylight")
 	eq(#w.errors, 0, table.concat(w.errors, "\n"))
 	T.clean(w)
 end)
