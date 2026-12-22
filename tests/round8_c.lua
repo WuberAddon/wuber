@@ -880,7 +880,7 @@ test("r8 c: unfolded Wrapped - the slide on the left, the month as a list on the
 	ok(H.visible(st) and inLeft(r, st), "the slide on the left")
 	ok(sum and H.visible(sum), "the month list on the right")
 	ok(R(sum).l >= sideLeft(r) - 0.5, "in the side pane")
-	eq(sum.rows[1].big.wuberText, "4 summons", "row 1")
+	eq(sum.rows[1].title.wuberText, "4 summons", "row 1")
 	ok(#r:findText("in short", false, true) > 0, "its head: " .. texts(r))
 	sum.rows[3]:Click()
 	w:advance(0.5)

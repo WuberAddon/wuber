@@ -99,14 +99,16 @@ end)
 
 test("weekly recap 12: no free room beside Wuber's windows: the pop-up waits, Show my week still opens the card", function()
 	local w, r = world({ weeklyRecap = false })
-	local WN = r.W.Mod("UI.WhatsNew")
-	local keep = WN.PlaceBeside
-	WN.PlaceBeside = function() return false end -- a small screen with the window open in the middle: no room on either side
 	local M = mod(r)
-	eq(M.Show("last"), false, "the pop-up waits for room")
-	ok(not cardUp(r), "nothing shows")
 	r.W.UI.Toggle(true)
 	w:advance(3)
+	-- (3.0.0: a real small screen, the window open in the middle: no room on either side)
+	local UIP, win = r.env.UIParent, r.W.UI.state.win
+	UIP:SetSize(760, 768)
+	win:ClearAllPoints()
+	win:SetPoint("CENTER", UIP, "CENTER", 0, 0)
+	eq(M.Show("last"), false, "the pop-up waits for room")
+	ok(not cardUp(r), "nothing shows")
 	r.W.UI.SelectTab("Trips")
 	w:advance(1)
 	local tr = r.W.UI.trips
@@ -116,7 +118,6 @@ test("weekly recap 12: no free room beside Wuber's windows: the pop-up waits, Sh
 	w:advance(0.3)
 	r:clickOn(tr.week)
 	w:advance(1)
-	WN.PlaceBeside = keep
 	ok(cardUp(r), "a real click on Show my week opens the card anyway")
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)

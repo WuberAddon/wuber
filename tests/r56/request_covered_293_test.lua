@@ -284,10 +284,9 @@ test("request_covered 2.9.3 trigger 5: closing Bug sheet and standalone popups k
 		end,
 		function()
 			local wk = r.W.Mod("UI.Weekly")
-			if wk and wk.Card then
-				local c = wk.Card()
-				c:Show()
-				c:Hide()
+			if wk and wk.Show then
+				ok(wk.Show("this"), "the week's card opened")
+				wk.Hide()
 			end
 		end,
 	}) do

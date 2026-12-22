@@ -240,22 +240,26 @@ return function(Hunt)
 	Hunt.promise{
 		id = "b11wrapped.card_and_chip_return_frames_when_built",
 		area = "RiderWrapped",
-		text = "Mod.Card and Mod.Chip return frames without error on the Trips tab.",
-		source = "Wuber/UI/Rider/Wrapped.lua:180-238",
+		text = "The Trips tab offers last month's Wrapped: its card, or the Wrapped chip when the card was seen.",
+		source = "Wuber/UI/Rider/Wrapped.lua (UI.Block)",
 		kind = "scenario",
 		needs = { phone = "closed" },
 		when = function(sit) return sit.combat ~= "before" end,
 		check = function(ctx)
 			if inCombat(ctx) then ctx:na("in combat") end
 			local W = ctx.W
+			if not W.Advanced() then ctx:na("Simple has no recap") end
+			local CW = ctx:mod("Core.Wrapped")
+			local origMonth = CW.Month
+			CW.Month = function() return sampleRecap() end
 			W.UI.Toggle(true)
 			ctx:advance(0.5)
 			W.UI.SelectTab("Trips")
 			ctx:advance(0.3)
-			local M = mod(ctx)
-			if type(M.Card) ~= "function" or type(M.Chip) ~= "function" then
-				ctx:fail("Mod.Card or Mod.Chip missing.", "")
-			end
+			local tr = W.UI.trips
+			local offered = tr and (tr.wrapCard and tr.wrapCard:IsVisible() or tr.wrapChip and tr.wrapChip:IsVisible())
+			CW.Month = origMonth
+			if not offered then ctx:fail("neither the Wrapped card nor the Wrapped chip is on the Trips tab.", "") end
 		end,
 	}
 end
