@@ -132,7 +132,7 @@ test("ui.rider.where_to: Summon me clicks WuberRequestButton -> W.Booking.Start 
 	local bs = W.Booking.State()
 	eq(bs.active, true, "W.Booking.Start ran")
 	eq(bs.place, "Ratchet", "booked selected place Ratchet")
-	eq(bs.maxCopper, 100000, "passed bookMaxGold * 10000")
+	eq(bs.maxCopper, 20000, "up to the 2g the button said")
 	eq(W.UI.state.screen, "finding", "transitioned straight to 03a Finding screen")
 	W.Booking.Cancel()
 	W.UI.Dismiss(true)
