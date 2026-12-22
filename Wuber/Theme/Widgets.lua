@@ -7,9 +7,9 @@
 --   T.Segmented, T.Bar, T.OuterGlow, T.EdgeGlow, T.StateGlow, T.FxLevel, T.MayMove, T.FxFrame, T.Crown, T.DriverBadge, T.BadgeTexture, T.SetBadgeIcon, T.TIER,
 --   T.PIONEER, T.PioneerLook, T.PioneerTip, T.PioneerLabel, T.PioneerBadge, T.ShowPioneer, T.TIP_W, T.NoGlow
 -- Internals: pillText, Mod.TIP (the tip card's numbers); Mod.Moved, Mod.Near, Mod.Stuck, Mod.Longest, Mod.LinesIn, Mod.Small,
---   Mod.SmallOwn, Mod.OwnFit, Mod.Corners (measuring and drawing, for Theme.Forms)
+--   Mod.SmallOwn, Mod.OwnFit, Mod.Corners, Mod.Most, Mod.InPlace, Mod.Relay, Mod.Tell (measuring and drawing, for Theme.Forms)
 -- Uses: Theme.Tokens
--- Later: UI.Kit (UI.Act), UI.Toasts (UI.Toast), Theme.Forms (T.ParaLines), Theme.Stack (T.TextHeight): all at run time
+-- Later: UI.Kit (UI.Act), UI.Toasts (UI.Toast), Theme.Forms (T.ParaLines), Theme.Stack (T.TextHeight, Column:Layout): all at run time
 -- Events: listens (none); fires (none)
 -- Standalone: no
 -- Test: tests/theme/widgets_test.lua
@@ -238,6 +238,8 @@ for _, name in ipairs({ "primary", "dark", "ghost", "danger", "violet", "off" })
 	local names, solid = {}, SOLID[name] and { bg = {}, hover = {}, press = {} } or {}
 	for field, part in pairs(name == "off" and OFF_PART or STYLE_PART) do names[field] = name .. "." .. part end
 	STYLES[name] = setmetatable({}, { __index = function(_, field)
+		-- the look's off words read over snow, so they are nearly as bright as words that are on: on a solid page the quieter ones
+		if name == "off" and field == "text" and not T.GlassWindow() then return "offText" end
 		local c, own = names[field] and T.Look(names[field]), solid[field]
 		if not own or type(c) ~= "table" or T.GlassWindow() then return c end
 		own[1], own[2], own[3], own[4] = c[1], c[2], c[3], 1
@@ -347,6 +349,36 @@ local function small(part, sideW, h)
 	return part
 end
 
+-- relay(part): it asks for another size between two redraws of its page (b:Say), so all it stands in is laid out once more: the
+-- columns around it (part.wuberIn, Theme.Stack), up to the T.ItemRow or the T.List that places it (part.wuberOn: it has Again).
+local function relay(part)
+	while part do
+		if part.wuberOn then return part.wuberOn:Again(part) end
+		local at = part.wuberIn
+		if at and at.Layout then
+			at:Layout()
+			at = at.holder or at:GetParent() -- (the card it fills may stand in another column, or be a row of a list)
+		end
+		part = at
+	end
+end
+
+-- the most that measure(fs, words, ...) answers for the words on a button and for all it may show in their place: its own, the
+-- question, what it says. So it has its size from the start, and the second click finds it where the first one did.
+local function most(b, measure, ...)
+	local fs, a = b.label, b.wuberOffer
+	local n = measure(fs, fs.wuberText or "", ...)
+	if not a then return n end
+	if a.label then n = math.max(n, measure(fs, a.label, ...)) end
+	if a.sure then n = math.max(n, measure(fs, a.sure, ...)) end
+	if a.say then n = math.max(n, measure(fs, a.say, ...)) end
+	return n
+end
+local function inPlace(b) -- (what most() looked at, for moved)
+	local a = b.wuberOffer
+	if a then return a.label, a.sure, a.say end
+end
+
 ---------------------------------------------------------------------------
 -- (3.0.0) A button as data: Offer, SetOff, Say
 ---------------------------------------------------------------------------
@@ -357,10 +389,13 @@ end
 --       tooltip's first line, else the label) and style (a pill's). A click runs UI.Act(mod, act, arg) with what was drawn: act
 --       and arg are copied here, so a table that is filled again for the next redraw never changes what a click means, and a
 --       click that began on another act does nothing. Without act the click is someone else's (UI.Slot) and is left alone.
+--       Nothing of the offer before stays: without a style it has the one its screen gave it, without a tip the tooltip it had
+--       before any offer (T.Tip).
 --   b:SetOff(why)         looks off; a click still arrives and says why. nil: on again. b.inactive is true or false with it.
 --   b:Say(words, upto)    other words for upto seconds (2), or "fight": until the fight ends. Then its own words again,
---       also when b:SetLabel or b:Offer gave it new ones meanwhile.
+--       also when b:SetLabel or b:Offer gave it new ones meanwhile. In a column, a list or a T.ItemRow it gets the room for them.
 --   offer.sure = words    the first click shows them for 4 seconds and only a second one acts. Never on a slot's button.
+-- A button without words (a switch, a cross) shows what it says and asks in its tooltip, or in a toast when the mouse isn't on it.
 -- how: { words = function(b, words, foot), off = function(b, off), run = function(b, act) -> ok }: how this kind of button
 --   shows its words, shows that it is off, and runs its act. All may be left out.
 local SURE_FOR, SAY_FOR = 4, 2
@@ -379,13 +414,62 @@ local function copyFlat(t)
 	return c
 end
 
-local function tellWhy(a)
+local function tell(words)
 	local U = W.UI
-	if type(a.why) == "string" and a.why ~= "" and type(U) == "table" and type(U.Toast) == "function" then U.Toast(a.why) end
+	if type(words) == "string" and words ~= "" and type(U) == "table" and type(U.Toast) == "function" then U.Toast(words) end
+end
+
+-- what it shows in place of its own words now: what it says, or the question
+local function instead(a) return a.say or (a.armed and a.sure) or nil end
+
+-- the tooltip: the offer's, else the one the button had before any offer (a.tipWas); and why it is off
+local function ask(v, b)
+	if type(v) == "function" then return v(b) end
+	return v
+end
+local function offerTitle(b)
+	local a = b.wuberOffer
+	local other = not a.how.words and instead(a)
+	if other then return other end
+	if a.tip == nil and a.tipTitle == nil and type(a.why) ~= "string" then
+		if a.tipWas then return ask(a.tipWas.title, b) end
+		if a.how.words then return nil end -- (its words are on it already)
+	end
+	return a.tipTitle or a.label
+end
+local function offerTip(b)
+	local a = b.wuberOffer
+	local tip = ask(a.tip, b)
+	if tip == nil and a.tipWas then tip = ask(a.tipWas.text, b) end
+	if type(a.why) ~= "string" then return tip end
+	local lines = { { a.why, "white" } }
+	if type(tip) == "table" then
+		for _, line in ipairs(tip) do lines[#lines + 1] = line end
+	elseif tip then
+		lines[2] = tip
+	end
+	return lines
+end
+-- (again whenever somebody gave the button another one meanwhile)
+local function takeTip(b, a)
+	local was = b.wuberTip
+	if was ~= nil and was == a.ownTip then return end
+	a.tipWas = was
+	T.Tip(b, offerTitle, offerTip, was and was.anchor)
+	a.ownTip = b.wuberTip
+end
+-- the tooltip under the mouse follows what the button says now
+local function tipAgain(b, a)
+	if not moved(a.tipSeen, b, a.label, a.tipTitle, a.tip, a.why, instead(a)) or not b.wuberTipShown then return end
+	if offerTitle(b) then T.RefreshTip(b) else T.TipHide(b) end
 end
 
 local function showWords(b, a)
-	if a.how.words then a.how.words(b, a.say or (a.armed and a.sure) or a.label or "", a.foot or "") end
+	local other = instead(a)
+	if a.how.words then return a.how.words(b, other or a.label or "", a.foot or "") end
+	tipAgain(b, a)
+	if other and other ~= a.aside and not b.wuberTipShown then tell(other) end
+	a.aside = other
 end
 local function disarm(b, a)
 	if not a.armed then return end
@@ -405,7 +489,7 @@ local function offerClick(b)
 	local a = b.wuberOffer
 	local from = a.down
 	a.down = nil
-	if b.inactive then return tellWhy(a) end
+	if b.inactive then return tell(a.why) end
 	if not a.act or (from and from ~= a.turn) then return end
 	if a.sure and not a.armed then
 		local token = {}
@@ -419,7 +503,7 @@ local function offerClick(b)
 end
 -- a click that is someone else's: ours only says why the button is off
 local function offClick(b)
-	if b.inactive then tellWhy(b.wuberOffer) end
+	if b.inactive then tell(b.wuberOffer.why) end
 end
 
 -- What a button was offered, made when it is first asked for. a.click: "offer" while the click is ours, "says" while it is
@@ -447,30 +531,6 @@ local function offerOf(b)
 		disarm(self, a)
 	end)
 	return a
-end
-
-local function offerTitle(b)
-	local a = b.wuberOffer
-	if a.how.words and a.tip == nil and type(a.why) ~= "string" then return nil end -- (its words are on it already)
-	return a.tipTitle or a.label
-end
-local function offerTip(b)
-	local a = b.wuberOffer
-	local tip = a.tip
-	if type(tip) == "function" then tip = tip(b) end
-	if type(a.why) ~= "string" then return tip end
-	local lines = { { a.why, "white" } }
-	if type(tip) == "table" then
-		for _, line in ipairs(tip) do lines[#lines + 1] = line end
-	elseif tip then
-		lines[2] = tip
-	end
-	return lines
-end
--- the tooltip under the mouse follows what the button says now
-local function tipAgain(b, a)
-	if not moved(a.tipSeen, b, a.label, a.tipTitle, a.tip, a.why) or not b.wuberTipShown then return end
-	if offerTitle(b) then T.RefreshTip(b) else T.TipHide(b) end
 end
 
 local function showOffer(b, a, on)
@@ -501,15 +561,20 @@ end
 function Offers.Say(b, words, upto)
 	local a = offerOf(b)
 	if words == "" or (upto == "fight" and not W.InCombat()) then words = nil end
-	a.armed, a.say = nil, words
-	showWords(b, a)
+	if words and not a.how.words then takeTip(b, a) end
+	local function show(what)
+		a.armed, a.say = nil, what
+		showWords(b, a)
+		if b:IsShown() then relay(b) end
+	end
+	show(words)
 	if not words then return end
 	local token = {}
 	a.saying = token
 	local function over()
 		if a.saying ~= token then return end
-		a.say, a.saying = nil, nil
-		showWords(b, a)
+		a.saying = nil
+		show(nil)
 	end
 	if upto == "fight" then W.AfterCombat(over) else W.After(tonumber(upto) or SAY_FOR, over) end
 end
@@ -518,8 +583,10 @@ function Offers.Offer(b, offer, mod)
 	local a = offerOf(b)
 	if not offer then
 		if a.act ~= nil then a.turn = a.turn + 1 end
-		a.act, a.arg, a.say = nil, nil, nil
+		a.act, a.arg, a.say, a.tip, a.tipTitle = nil, nil, nil, nil, nil
 		disarm(b, a)
+		b:SetOff(nil)
+		if b.wuberTip == a.ownTip then b.wuberTip, a.ownTip, a.tipWas = a.tipWas, nil, nil end
 		return showOffer(b, a, false)
 	end
 	if offer.sure and not offer.act then W.Error("b:Offer", "sure needs an act: a slot's button never asks twice") end
@@ -533,13 +600,15 @@ function Offers.Offer(b, offer, mod)
 		a.click = "offer"
 	end
 	a.label, a.foot, a.tip, a.tipTitle = offer.label, offer.foot, offer.tip, offer.tipTitle or offer.title
-	if offer.style and offer.style ~= b.style and b.SetStyle then b:SetStyle(offer.style) end
+	local style = offer.style or b.ownStyle
+	if b.SetStyle and style and style ~= b.style then
+		a.styling = true -- (b.ownStyle stays)
+		b:SetStyle(style)
+		a.styling = nil
+	end
 	b:SetOff(offer.off)
 	showWords(b, a)
-	if not a.tipped then
-		a.tipped = true
-		T.Tip(b, offerTitle, offerTip)
-	end
+	takeTip(b, a)
 	tipAgain(b, a)
 	showOffer(b, a, true)
 end
@@ -564,7 +633,7 @@ local function corners(slice, px)
 	p.BR:SetSize(px, px)
 end
 -- the corner and the edge the look gives a pill's style (up to T.CORNER.round high it is fully round, whatever its corner).
--- An off button keeps its style's edge, in the quiet colour of its words.
+-- An off button keeps its style's edge at half its strength, so it is always the fainter one.
 local function pillShape(b)
 	local st = STYLES[b.style] or STYLES.dark
 	local h, line = tonumber(b:GetHeight()) or 0, st.border
@@ -589,7 +658,8 @@ local function pillShape(b)
 		end
 		corners(edge.rect, px)
 	end
-	edge:SetColor(b.inactive and STYLES.off.text or line)
+	local r, g, bl, strength = T.RGB(line)
+	edge:SetColor({ r, g, bl, b.inactive and strength / 2 or strength })
 	edge:SetShown(true)
 end
 
@@ -668,17 +738,43 @@ local function placeWords(b, wordsH, footH)
 end
 local function footOf(b) return b.footLine and b.footLine:IsShown() and b.footLine.wuberText or "" end
 
+-- its words at this width, on as many lines as they take, and the small line under them -> how tall they are together: as tall as
+-- the tallest of the words it may show
+local function pillWords(b, width, own)
+	local fs, foot, l, r = b.label, footOf(b), inset(b)
+	local room = math.max(1, width - l - r)
+	local n, all = linesIn(fs, fs.wuberText or "", room, PILL.lines), most(b, linesIn, room, PILL.lines)
+	local lines = math.max(n, own >= 34 and 2 or 1)
+	fs.wuberBox.lines = lines
+	fs.wuberLines = lines >= 2 and lines or nil
+	T.Fit(fs)
+	local footH = 0
+	if foot ~= "" then
+		local under = linesIn(b.footLine, foot, room)
+		footH = T.TextHeight(b.footLine, under)
+		placeWords(b, T.TextHeight(fs, n), footH)
+		T.Lines(b.footLine, under)
+	end
+	return T.TextHeight(fs, all) + (footH > 0 and footH + PILL.foot or 0)
+end
+
 local PILL_OFFER = {
 	words = function(b, words, foot)
-		if b.label.wuberText ~= words then b:setWords(words) end
-		if foot == footOf(b) then return end
-		if not b.footLine then
-			b.footLine = T.Text(b, "caption", "white", "CENTER", "regular")
-			pillPaint(b)
+		local same = b.label.wuberText == words
+		if not same then b:setWords(words) end
+		if foot ~= footOf(b) then
+			if not b.footLine then
+				b.footLine = T.Text(b, "caption", "white", "CENTER", "regular")
+				pillPaint(b)
+			end
+			b.footLine:SetShown(foot ~= "")
+			placeWords(b, T.TextHeight(b.label, 1), foot ~= "" and T.TextHeight(b.footLine, 1) or 0)
+			b.footLine:SetText(foot)
+		elseif same then
+			return
 		end
-		b.footLine:SetShown(foot ~= "")
-		placeWords(b, T.TextHeight(b.label, 1), foot ~= "" and T.TextHeight(b.footLine, 1) or 0)
-		b.footLine:SetText(foot)
+		-- one that is measured (Fit): these words may take another number of lines than the ones before. Its size is Fit's
+		if b.fitted then pillWords(b, tonumber(b:GetWidth()) or 0, b.fitted.own) end
 	end,
 	off = function(b) pillPaint(b) end,
 }
@@ -697,25 +793,13 @@ local function pillFit(b, width)
 	end
 	-- its own height: the look's while nobody gave it another
 	local own = b.lookH and box.minH == b.madeH and T.Look(b.lookH) or box.minH
-	if not moved(m, b, width, fs.wuberText, foot, own) and near(tonumber(b:GetWidth()), width) and near(tonumber(b:GetHeight()), m.height) then
+	if not moved(m, b, width, fs.wuberText, foot, own, inPlace(b)) and near(tonumber(b:GetWidth()), width) and near(tonumber(b:GetHeight()), m.height) then
 		return m.height
 	end
 	reserved(b)
-	local l, r = inset(b)
-	local room = math.max(1, width - l - r)
-	local n = linesIn(fs, fs.wuberText or "", room, PILL.lines)
-	box.lines = math.max(n, own >= 34 and 2 or 1)
-	fs.wuberLines = box.lines >= 2 and box.lines or nil
 	if not near(tonumber(b:GetWidth()), width) then b:SetWidth(width) end
-	T.Fit(fs)
-	local wordsH, footH = T.TextHeight(fs, n), 0
-	if foot ~= "" then
-		local lines = linesIn(b.footLine, foot, room)
-		footH = T.TextHeight(b.footLine, lines)
-		placeWords(b, wordsH, footH)
-		T.Lines(b.footLine, lines)
-	end
-	m.height = math.ceil(math.max(own, wordsH + (footH > 0 and footH + PILL.foot or 0) + 2 * PILL.air))
+	m.own = own
+	m.height = math.ceil(math.max(own, pillWords(b, width, own) + 2 * PILL.air))
 	if not near(tonumber(b:GetHeight()), m.height) then
 		box.sizing = true -- (T.Box: this height is not the one its maker gave it)
 		b:SetHeight(m.height)
@@ -730,11 +814,10 @@ local function pillNeed(b)
 		m = {}
 		b.asked = m
 	end
-	if moved(m, b, fs.wuberText, foot) then
+	if moved(m, b, fs.wuberText, foot, inPlace(b)) then
 		local l, r = inset(b)
-		local words = fs.wuberText or ""
-		m.need = math.ceil(math.max(T.FitWidth(fs, words), foot ~= "" and T.FitWidth(b.footLine, foot) or 0) + l + r)
-		m.least = math.min(m.need, math.ceil(longest(fs, words) + l + r))
+		m.need = math.ceil(math.max(most(b, T.FitWidth), foot ~= "" and T.FitWidth(b.footLine, foot) or 0) + l + r)
+		m.least = math.min(m.need, math.ceil(most(b, longest) + l + r))
 	end
 	return math.max(m.need, b.askW or 0, reserved(b))
 end
@@ -751,6 +834,7 @@ function T.Pill(parent, text, style, w, h, name, template)
 	b.askW, b.lookH, b.madeH = asked, look, look and h
 	b:SetSize(w, h)
 	b.style = STYLES[style] and style or "dark"
+	b.ownStyle = b.style -- (the one an offer without a style has)
 	b.fill = T.PillFill(b, STYLES[b.style].bg, h, "BACKGROUND", 0) -- its first alpha is its style's
 	b.glow = noGlow() -- (Design 1) no glow on hover; the name stays for callers
 	-- the fill follows the pill's height (capsule up to 32 high, a rounded rectangle above);
@@ -817,7 +901,8 @@ function T.Pill(parent, text, style, w, h, name, template)
 		self:setWords(t)
 	end
 	function b.SetStyle(self, s)
-		self.style = STYLES[s] and s or self.style
+		self.style = STYLES[s] and s or self.ownStyle
+		if not (self.wuberOffer and self.wuberOffer.styling) then self.ownStyle = self.style end
 		self.ownColour = nil
 		pillPaint(self)
 	end
@@ -1387,10 +1472,12 @@ end
 -- T.Toggle(parent, on, onChange(on, t)): a 44 x 24 switch, violet when on, card2 when off. t:SetOn(on, animate), t.on.
 -- (3.0.0) onChange may answer false: the change was refused and the switch goes back. As an offer (t:Offer) offer.on says
 -- how it stands; the act gets offer.arg, so that holds what the click sets, and an act that answers false puts it back too.
+-- t.onTurn(on): a click turned it, and nobody refused (for the row it stands in).
 local function turn(t, change)
 	local was = t.on
 	t:SetOn(not was, true)
 	if change() == false and t.on ~= was then t:SetOn(was, true) end
+	if t.on ~= was and t.onTurn then t.onTurn(t.on) end
 end
 local TOGGLE_OFFER = {
 	off = function(t) t:Repaint() end,
@@ -1398,7 +1485,8 @@ local TOGGLE_OFFER = {
 }
 local function toggleOffer(t, offer, mod)
 	if offer and (offer.on and true or false) ~= t.on then t:SetOn(offer.on, true) end
-	return Offers.Offer(t, offer, mod)
+	Offers.Offer(t, offer, mod)
+	if not offer and t.wuberOffer.click == "offer" then t:SetScript("OnClick", t.ownClick) end -- (its own onChange again)
 end
 function T.Toggle(parent, on, onChange)
 	local t = CreateFrame("Button", nil, parent)
@@ -1432,10 +1520,11 @@ function T.Toggle(parent, on, onChange)
 		if animate then T.Tween(self, self.pos, target, place) else T.Tween(self, target, target, place) end
 	end
 	t:RegisterForClicks("LeftButtonUp")
-	t:SetScript("OnClick", function(self)
+	function t.ownClick(self)
 		if self.inactive then return end
 		W.Safe("toggle", turn, self, function() return onChange and onChange(self.on, self) end)
-	end)
+	end
+	t:SetScript("OnClick", t.ownClick)
 	t:SetScript("OnEnter", function(self) self.hover = true pcall(paint, self) end)
 	t:SetScript("OnLeave", function(self) self.hover = nil pcall(paint, self) end)
 	T.Press(t, { paint = function(self) paint(self) end }) -- the click is the press's, on mouse down
@@ -2033,4 +2122,5 @@ T.TIER = W.LWords(function() return {
 
 -- for Theme.Forms (it asks for them when a part is measured)
 Mod.Moved, Mod.Near, Mod.Stuck, Mod.Longest, Mod.LinesIn = moved, near, stuck, longest, linesIn
+Mod.Most, Mod.InPlace, Mod.Relay, Mod.Tell = most, inPlace, relay, tell
 Mod.Small, Mod.SmallOwn, Mod.OwnFit, Mod.Corners = small, smallOwn, ownFit, corners

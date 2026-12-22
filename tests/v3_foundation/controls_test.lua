@@ -203,6 +203,141 @@ test("v3 offer: a switch turns only when its act says yes", function()
 	T.clean(w)
 end)
 
+test("v3 offer: a button that is off is quieter than one that is on, its words and its edge, in every theme", function()
+	local w, c, Th, page = world()
+	local function over(back, r, g, b, a) return { back[1] + (r - back[1]) * a, back[2] + (g - back[2]) * a, back[3] + (b - back[3]) * a } end
+	for _, glass in ipairs({ false, true }) do
+		Th.GlassWindow(glass)
+		for theme in pairs(Th.THEMES) do
+			Th.SetTheme(theme)
+			local card = { Th.RGB("card") }
+			for _, style in ipairs({ "primary", "dark", "danger", "ghost" }) do
+				local b = at(Th.Pill(page, "Pause", style, 160, 44), page)
+				local what = ("%s in %s%s"):format(style, theme, glass and " on glass" or "")
+				-- how far its edge stands out from the card it lies on (0: it has none)
+				local function edge()
+					local e = b.pillEdge and b.pillEdge.rect.parts.TL
+					return e and e:IsShown() and Th.Contrast(over(card, e:GetVertexColor()), card) - 1 or 0
+				end
+				local on = edge()
+				b:SetActive(false)
+				ok(edge() <= on * 0.75, ("the edge of %s: %.2f off, %.2f on"):format(what, edge(), on))
+				if not glass then
+					local words = { b.label:GetTextColor() }
+					ok(Th.Contrast(words, over(card, b.fill.rect.parts.M:GetVertexColor())) >= 4.5, "its words can be read: " .. what)
+					ok(Th.Contrast(words, card) < Th.Contrast("white", card) * 0.6, "and are clearly quieter than a word that is on: " .. what)
+				end
+				b:SetActive(true)
+				ok(math.abs(edge() - on) < 0.001, "on again: " .. what)
+				b:Hide()
+			end
+		end
+	end
+	T.clean(w)
+end)
+
+test("v3 offer: nothing of the offer before stays: its style, its picked edge, its reason", function()
+	local w, c, Th, page, did = world()
+	local b = at(Th.Pill(page, "", "dark", 200), page)
+	b:Offer({ label = "Leave", act = "leave", style = "danger" })
+	eq(b.style, "danger")
+	b:Offer({ label = "Share", act = "share" })
+	eq(b.style, "dark", "the style it was made with")
+	b:SetStyle("violet")
+	b:Offer({ label = "Leave", act = "leave", style = "danger" })
+	b:Offer({ label = "Share", act = "share" })
+	eq(b.style, "violet", "or the one its screen gave it")
+	local list = at(Th.ListButton(page, 300, 56, "", "", "ride"), page, 80)
+	local function picked() return list.pickedLine ~= nil and list.pickedLine.parts.TL:IsShown() end
+	list:Offer({ label = "A", act = "x", on = true })
+	ok(picked())
+	list:Offer({ label = "B", act = "y" })
+	ok(not picked(), "an offer that says nothing about it is not picked")
+	list:Offer({ label = "A", act = "x", on = true })
+	list:Offer(nil)
+	list:Offer({ label = "B", act = "y" })
+	ok(not picked(), "nor after none at all")
+	list:SetPicked(true)
+	list:Offer({ label = "B", act = "z" })
+	ok(picked(), "an edge its screen gave it by hand is the screen's")
+	-- a switch that was off as an offer is a plain switch again when the offer is gone
+	local turned = 0
+	local t = at(Th.Toggle(page, false, function() turned = turned + 1 end), page, 160)
+	t:Offer({ label = "Crew", act = "crew", on = false, off = "Not now" })
+	c:click(t)
+	t:Offer(nil)
+	t:Show()
+	eq(t.inactive, false)
+	c:click(t)
+	eq(turned .. " " .. #did .. " " .. tostring(t.on), "1 0 true")
+	T.clean(w)
+end)
+
+test("v3 offer: a button keeps the tooltip it had when the offer brings none, and gets its offer's back after anybody else's", function()
+	local w, c, Th, page = world()
+	local function tip(b)
+		c:hoverOn(page)
+		c:hoverOn(b)
+		if not b.wuberTipShown then return "none" end
+		local all = {}
+		for _, fs in ipairs(c.env.WuberTip.shown) do all[#all + 1] = fs:GetText() end
+		return table.concat(all, " / ")
+	end
+	local b = at(Th.Pill(page, "", "dark", 200), page)
+	Th.Tip(b, "Share", "Sends the line")
+	b:Offer({ label = "Share", act = "share" })
+	eq(tip(b), "Share / Sends the line")
+	b:Offer({ label = "Share", act = "share", off = "Not now" })
+	eq(tip(b), "Share / Not now / Sends the line")
+	b:Offer({ label = "Post", act = "share", tip = "Posts it" })
+	eq(tip(b), "Post / Posts it")
+	Th.Tip(b, "Something", "else")
+	b:Offer({ label = "Post", act = "share", tip = "Posts it" })
+	eq(tip(b), "Post / Posts it")
+	b:Offer(nil)
+	b:Show()
+	eq(tip(b), "Something / else", "without an offer it is the button's own")
+	T.clean(w)
+end)
+
+test("v3 offer: a switch and a cross have no words: the question and what they say stand in the tooltip, or in a toast", function()
+	local w, c, Th, page, did, said = world()
+	local parts = { Th.Toggle(page, false), Th.RoundButton(page, "close", 30, "card") }
+	for i, b in ipairs(parts) do
+		at(b, page, 60 * i)
+		b:Offer({ label = "Leave", act = "leave", arg = i, sure = "Really?", on = false })
+		local before = #did
+		c:hoverOn(b)
+		c:click(b)
+		eq(#did, before, "the first click only asks")
+		ok(b.wuberTipShown and c.env.WuberTip.shown[1]:GetText() == "Really?", "and the question can be read, part " .. i)
+		c:click(b)
+		eq(#did, before + 1)
+		eq(c.env.WuberTip.shown[1]:GetText(), "Leave", "answered")
+		c:click(b)
+		w:advance(4.2)
+		eq(c.env.WuberTip.shown[1]:GetText(), "Leave", "too late")
+		b:Say("Saved", 1)
+		eq(c.env.WuberTip.shown[1]:GetText(), "Saved")
+		w:advance(1.2)
+		eq(c.env.WuberTip.shown[1]:GetText(), "Leave")
+		c:hoverOn(page)
+		eq(#said, i - 1)
+		b:Say("Saved", 1)
+		eq(said[i], "Saved", "the mouse is elsewhere: a toast")
+		w:advance(1.2)
+	end
+	-- one that never had an offer says it too, and has its own tooltip afterwards
+	local plain = at(Th.Toggle(page, false), page, 200)
+	Th.Tip(plain, "Crew", "Shows the crew")
+	c:hoverOn(plain)
+	plain:Say("Saved", 1)
+	eq(c.env.WuberTip.shown[1]:GetText(), "Saved")
+	w:advance(1.2)
+	eq(c.env.WuberTip.shown[1]:GetText(), "Crew")
+	T.clean(w)
+end)
+
 ---------------------------------------------------------------------------
 -- The measuring rule
 ---------------------------------------------------------------------------
@@ -264,6 +399,66 @@ for _, loc in ipairs({ "enUS", "deDE", "ruRU" }) do
 			end
 			eq(#bad, 0, table.concat(bad, "\n  "))
 			ok(row and slider and field and bar)
+			T.clean(w)
+		end)
+	end)
+end
+
+-- a button's words are another text for a while: the question of its offer, "After combat". Where it stands in a column nobody
+-- lays the page out again for that
+for _, loc in ipairs({ "enUS", "deDE", "frFR", "ruRU" }) do
+	test("v3 parts: the question and what a button says are whole in a column, and the button does not move for the question: " .. loc, function()
+		real(loc ~= "enUS" and loc or nil, function()
+			local w, c, Th, page, did = world(loc ~= "enUS" and loc or nil)
+			local L = c.W.L
+			local col = Th.Column(page)
+			local leave, share, wide, list = Th.Pill(page, "", "dark"), Th.Pill(page, "", "dark"), Th.Pill(page, "", "dark"), Th.ListButton(page, 300, 56, "", "", "ride")
+			col:Row({ leave, share })
+			col:Add(wide)
+			col:Add(list)
+			local under = col:Add(Th.Text(col.body, "body", "white", "LEFT"))
+			under:SetText("Under them")
+			for _, width in ipairs({ 360, 200 }) do
+				page:SetWidth(width)
+				local where = " at " .. width
+				leave:Offer({ label = L["Leave"], act = "leave", sure = L["Click again to leave"] })
+				share:Offer({ label = L["Share"], act = "share" })
+				wide:Offer({ label = L["Leave"], act = "leave", sure = L["Click again to leave"] .. " · " .. L["Click again to leave"] })
+				list:Offer({ label = L["Leave"], foot = L["Saved"], act = "leave", sure = L["Click again to leave"] .. " · " .. L["Click again to leave"] })
+				col:Layout(width)
+				local function whole(b, words, when)
+					eq(b.label:GetText(), words, when .. where)
+					ok(not b.label:IsTruncated(), "cut: " .. words .. ", " .. when .. where)
+					local px = select(2, b.label:GetFont())
+					local r, box = H.rect(b.label), H.rect(b)
+					ok(r.b >= box.b - 0.6 and r.b + r.h <= box.b + box.h + 0.6 and r.l >= box.l - 0.6 and r.l + r.w <= box.l + box.w + 0.6,
+						("outside its button: %s, %s%s"):format(words, when, where))
+					ok(box.l + box.w <= H.rect(page).l + width + 0.6, "the button is on the page: " .. when .. where)
+					local below = H.rect(under)
+					ok(below.b + below.h <= box.b + 0.6, "nothing lies under it: " .. when .. where)
+					return px
+				end
+				for _, b in ipairs({ leave, wide, list }) do
+					local before, n, px = H.rect(b), #did, whole(b, L["Leave"], "at rest")
+					c:click(b)
+					local asked = whole(b, b.wuberOffer.sure, "asked")
+					-- (a pill has four lines at most: twice the question at 200 wide needs five in French, and is drawn a little smaller)
+					if b ~= wide or width > 200 then eq(asked, px, "in its own size" .. where) end
+					local r = H.rect(b)
+					ok(near(r.l, before.l, 0.1) and near(r.b, before.b, 0.1) and near(r.w, before.w, 0.1) and near(r.h, before.h, 0.1),
+						"the second click finds it where the first one did" .. where)
+					c:click(b)
+					eq(#did, n + 1)
+				end
+				local before = H.rect(share)
+				share:Say(L["Click again to leave"], 2)
+				whole(share, L["Click again to leave"], "said")
+				share:Say(L["After combat"], 2)
+				whole(share, L["After combat"], "said again")
+				w:advance(2.2)
+				whole(share, L["Share"], "its own words")
+				ok(near(H.rect(share).w, before.w, 0.1), "and its own width" .. where)
+			end
 			T.clean(w)
 		end)
 	end)
@@ -498,5 +693,136 @@ test("v3 sheet: a card of its own does the same, also when it closes at once, an
 	w:advance(1)
 	eq(who[2], "true")
 	eq(#covers, 4)
+	T.clean(w)
+end)
+
+test("v3 sheet: a title, a line under it, a main button or a link that comes after Open finds its room, on both kinds", function()
+	real("deDE", function()
+		local w, c, Th, page = world("deDE")
+		page:SetSize(320, 640)
+		local card = Th.SheetCard(c.env.UIParent, 320, nil, "Titel")
+		card:SetPoint("TOPLEFT", c.env.UIParent, "TOPLEFT", 460, -20)
+		card:SetFrameStrata("FULLSCREEN_DIALOG")
+		for i, sh in ipairs({ Th.Sheet(page, nil, "Titel"), card }) do
+			local col = sh.column
+			local a, b = col:Add(Th.Pill(col.body, "Eins", "dark")), col:Add(Th.Pill(col.body, "Zwei", "dark"))
+			local f = col:Foot(Th.Text(col.foot, "caption", "muted", "LEFT"))
+			f:SetText("Unten")
+			sh:Open()
+			w:advance(1)
+			local function stands(when)
+				when = when .. ", kind " .. i
+				local top, first = H.rect(sh.sub:GetText() and sh.sub:GetText() ~= "" and sh.sub or sh.title), H.rect(a)
+				ok(first.b + first.h <= top.b + 0.6, ("the title is free: %s (%.1f / %.1f)"):format(when, first.b + first.h, top.b))
+				eq(col.scroll.max, 0, "all of it is in view: " .. when)
+				local low = H.rect(f).b
+				ok(H.rect(b).b >= low + H.rect(f).h - 0.6, "its foot is under its parts: " .. when)
+				for _, one in ipairs({ sh.card.mainBtn or false, sh.card.linkBtn or false }) do
+					if one then ok(H.rect(one).b + H.rect(one).h <= low + 0.6, "and its buttons under that: " .. when) end
+				end
+				ok(H.rect(sh.card).h <= 640 - 40 + 0.5)
+				return H.rect(sh.card).h
+			end
+			local h = stands("as opened")
+			sh:SetTitle("Beschwörung nach Beutebucht jetzt gleich anfragen", "bis zu 60 Silber")
+			local h2 = stands("another title")
+			ok(h2 > h + 10, "the sheet grew")
+			sh:MainButton("Senden", function() end)
+			local h3 = stands("a main button")
+			ok(h3 > h2 + 40)
+			sh:Link("Später", function() end)
+			ok(stands("a link") > h3 + 10)
+			sh:SetTitle("Titel")
+			ok(stands("a short title again") < h3 + 30.5)
+			sh:Close(true)
+		end
+		-- a sheet with a height of its own keeps it
+		local typed = Th.Sheet(page, 300, "Titel")
+		typed:Open()
+		typed:SetTitle("Titel", "Zeile")
+		typed:MainButton("Senden", function() end)
+		eq(typed.card:GetHeight(), 300)
+		T.clean(w)
+	end)
+end)
+
+test("v3 sheet: a main button and a link given as offers keep their tooltip and their reason at every redraw", function()
+	local w, c, Th, page, did, said = world()
+	local sh = Th.Sheet(page, nil, "A title")
+	sh:Open()
+	w:advance(1)
+	local function tip(b)
+		c:hoverOn(sh.title)
+		c:hoverOn(b)
+		local all = {}
+		for _, fs in ipairs(b.wuberTipShown and c.env.WuberTip.shown or {}) do all[#all + 1] = fs:GetText() end
+		return table.concat(all, " / ")
+	end
+	for i = 1, 3 do
+		local off = i == 3 and "Not now" or nil
+		sh:MainButton(""):Offer({ label = "Send", act = "send", tip = "It sends", off = off })
+		sh:Link(""):Offer({ label = "Later", act = "later", tip = "Another day" })
+		eq(tip(sh.card.mainBtn), i == 3 and "Send / Not now / It sends" or "Send / It sends", "redraw " .. i)
+		eq(tip(sh.card.linkBtn), "Later / Another day", "redraw " .. i)
+		eq(sh.card.mainBtn.label:GetText(), "Send")
+		c:click(sh.card.mainBtn)
+	end
+	eq(#did, 2)
+	eq(said[1], "Not now")
+	sh:MainButton("Fine", function() did[#did + 1] = { act = "fine" } end, "The older way")
+	eq(tip(sh.card.mainBtn), "Fine / The older way", "words, a click and a tooltip given by hand still win")
+	T.clean(w)
+end)
+
+test("v3 sheet: one that closes while its page goes away is gone when the page comes back", function()
+	local w, c, Th, page, _, _, covers = world()
+	for _, kind in ipairs({ "sheet", "card" }) do
+		local s = kind == "sheet" and Th.Sheet(page, 300, "A title") or Th.SheetCard(page, 300, 200, "A title")
+		if kind == "card" then s:SetPoint("CENTER", page, "CENTER", 0, 0) end
+		for _, first in ipairs({ "close", "hide" }) do
+			local when = kind .. ", first " .. first
+			s:Open()
+			w:advance(1)
+			if first == "close" then s:Close() page:Hide() else page:Hide() s:Close() end
+			w:advance(30)
+			page:Show()
+			ok(not s:IsShown(), "it does not come back: " .. when)
+			eq(covers[#covers][2], false, "and covers nothing: " .. when)
+			s:Open()
+			w:advance(1)
+			ok(s:IsVisible() and near(s:GetAlpha(), 1), "and opens again whole: " .. when)
+			eq(covers[#covers][2], true, when)
+			s:Close(true)
+		end
+	end
+	T.clean(w)
+end)
+
+test("v3 sheet: a caller that sets its own OnShow and OnHide takes neither the cover nor the close away", function()
+	local w, c, Th, page, _, _, covers = world()
+	for _, kind in ipairs({ "sheet", "card" }) do
+		local s = kind == "sheet" and Th.Sheet(page, 300, "A title") or Th.SheetCard(page, 300, 200, "A title")
+		if kind == "card" then s:SetPoint("CENTER", page, "CENTER", 0, 0) end
+		local who, theirs = {}, 0
+		s.onClose = function(byPlayer) who[#who + 1] = tostring(byPlayer) end
+		s:SetScript("OnShow", function() theirs = theirs + 1 end)
+		s:SetScript("OnHide", function() theirs = theirs + 1 end)
+		for n = 1, 2 do
+			local from = #covers
+			s:Open()
+			w:advance(1)
+			eq(#covers, from + 1, kind .. ", opened " .. n)
+			ok(covers[#covers][1] == s and covers[#covers][2] == true)
+			page:Hide()
+			eq(covers[#covers][2], false, kind .. ": its page went")
+			page:Show()
+			eq(covers[#covers][2], true, kind .. ": and came back")
+			if n == 1 then s:Close() else s:Hide() end
+			w:advance(1)
+			eq(covers[#covers][2], false, kind .. ", closed " .. n)
+		end
+		eq(table.concat(who, " "), "false true", kind .. ": Wuber closed it, then Escape")
+		eq(theirs, 8, "their scripts ran as ever")
+	end
 	T.clean(w)
 end)

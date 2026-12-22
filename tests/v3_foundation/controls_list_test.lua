@@ -590,3 +590,288 @@ test("v3 row: what it was given is copied, and its colours follow the theme", fu
 	eq(row.chips[1].label:GetText(), "Danger")
 	T.clean(w)
 end)
+
+-- words that are longer than the row has room for beside the others: a question in place of the button's label, "After combat", a
+-- button that needs two lines, a chip that is wider than the row, a price or a value in words
+for _, loc in ipairs({ "enUS", "deDE", "frFR", "ruRU" }) do
+	test("v3 row: the question and what its button says are whole, the row grows with them and pushes the next one down: " .. loc, function()
+		real(loc ~= "enUS" and loc or nil, function()
+			local w, c, Th, page = world(loc ~= "enUS" and loc or nil)
+			local did = acts(c)
+			local L, bad = c.W.L, {}
+			-- in a list, in a list in a column, in a column by itself, and placed by hand
+			local col = Th.Column(page)
+			local function build(p) return Th.ItemRow(p, { left = "avatar", right = { "price", "button" } }) end
+			local inList = Th.List(page, { scroll = false, fields = FIELDS, paint = paint, build = build })
+			inList:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+			local inColumn = col:Add(Th.List(col.body, { scroll = false, fields = FIELDS, paint = paint, build = build }))
+			local alone = col:Add(build(col.body))
+			local under = col:Add(Th.Text(col.body, "body", "white", "LEFT"))
+			under:SetText("Under them")
+			local byHand = build(page)
+			byHand:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -400)
+			for _, width in ipairs({ 340, 240 }) do
+				for _, words in ipairs({ { L["Share"], L["Click again to leave"] }, { L["Leave"], L["Click again to leave"] } }) do
+					local function one(id)
+						return { id = id, name = "Mia", place = L["Booty Bay"], price = 5000, offer = { label = words[1], act = "go", arg = id, sure = words[2] } }
+					end
+					page:SetWidth(width)
+					inList:SetWidth(width)
+					inList:Set({ one("a"), one("b") })
+					inColumn:Set({ one("a"), one("b") })
+					paint(alone, one("a"))
+					paint(byHand, one("a"))
+					byHand:Fit(width)
+					col:Layout(width)
+					local places = {
+						list = { inList:Row("a"), inList:Row("b") }, column = { inColumn:Row("b"), alone }, alone = { alone, under }, hand = { byHand },
+					}
+					for name, place in pairs(places) do
+						local row, below = place[1], place[2]
+						inList:SetShown(name == "list") -- (they lie over each other)
+						col:SetShown(name == "column" or name == "alone")
+						byHand:SetShown(name == "hand")
+						local b = row.controls[2].frame
+						local function look(when, text)
+							eq(b.label:GetText(), text, when)
+							local before = #bad
+							faults(row, bad)
+							if below then
+								local r, n = H.rect(row), H.rect(below)
+								if n.b + n.h > r.b + 0.6 then bad[#bad + 1] = ("the next one lies over it by %.1f"):format(n.b + n.h - r.b) end
+							end
+							for i = before + 1, #bad do bad[i] = ("%s, %s, %d: %s"):format(name, when, width, bad[i]) end
+						end
+						look("at rest", words[1])
+						local was, px, n = H.rect(b), select(2, b.label:GetFont()), #did
+						c:click(b)
+						look("asked", words[2])
+						local r = H.rect(b)
+						ok(math.abs(r.l - was.l) + math.abs(r.b - was.b) + math.abs(r.w - was.w) + math.abs(r.h - was.h) < 0.1, "the question moves nothing under the mouse")
+						eq(select(2, b.label:GetFont()), px, "in its own size")
+						c:click(b)
+						eq(#did, n + 1)
+						b:Say(L["After combat"] .. ", " .. L["Click again to leave"], 2)
+						look("said", L["After combat"] .. ", " .. L["Click again to leave"])
+						b:Say(L["After combat"], 2)
+						look("said again", L["After combat"])
+						w:advance(2.2)
+						look("over", words[1])
+						r = H.rect(b)
+						ok(math.abs(r.l - was.l) + math.abs(r.b - was.b) + math.abs(r.w - was.w) + math.abs(r.h - was.h) < 0.1, "and all stands as before")
+					end
+				end
+			end
+			eq(#bad, 0, table.concat(bad, "\n  "))
+			T.clean(w)
+		end)
+	end)
+end
+
+test("v3 list: a card with a column of its own gets the room for what its button says, and the next card moves down", function()
+	real("deDE", function()
+		local w, c, Th, page = world("deDE", 200)
+		acts(c)
+		local L = c.W.L
+		local l = Th.List(page, { scroll = false, fields = { "id", "label" }, build = function(p)
+			local card = Th.Card(p, 200, 60, { kind = "plain" })
+			card.column = Th.Column(card)
+			card.button = card.column:Add(Th.Pill(card.column.body, "", "dark"))
+			return card
+		end, paint = function(card, d) card.button:Offer({ label = d.label, act = "go" }) end })
+		l:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+		l:SetWidth(200)
+		eq(l:Set({ { id = "a", label = L["Share"] }, { id = "b", label = L["Leave"] } }), 2)
+		local a, b = l:Row("a"), l:Row("b")
+		local h = a:GetHeight()
+		local function apart(when)
+			ok(math.abs(H.rect(a).b - H.rect(b).b - H.rect(b).h - Th.Look("gap.usual")) < 0.6, "the gap between the cards, " .. when)
+			ok(H.rect(a.button).b >= H.rect(a).b and not a.button.label:IsTruncated(), "the button is in its card, whole, " .. when)
+		end
+		apart("at rest")
+		a.button:Say(L["Click again to leave"] .. ", " .. L["Click again to leave"] .. ", " .. L["After combat"], 2)
+		ok(a:GetHeight() > h + 10, "it grew")
+		apart("said")
+		w:advance(2.2)
+		eq(a:GetHeight(), h)
+		apart("over")
+		T.clean(w)
+	end)
+end)
+
+local LONG = { -- (made up: a button, its small line, a chip, a price and a value that no line of a row holds)
+	enUS = { "Request a summon from this driver now please", "up to 60 silver, leaves your group", "Somebody died at this very landing spot a minute ago",
+		"Pays whatever the driver asks for when she lands", "Last seen in Stranglethorn Vale three hours ago" },
+	deDE = { "Beschwörung nach Beutebucht jetzt gleich anfragen", "bis zu 60 Silber, verlässt deine Gruppe", "Vor einer Minute ist genau hier am Landeplatz jemand gestorben",
+		"Zahlt nach der Landung, was die Fahrerin verlangt", "Zuletzt vor drei Stunden im Schlingendorntal gesehen" },
+	ruRU = { "Запросить призыв у этого водителя прямо сейчас", "до 60 серебра, выходит из группы", "Минуту назад прямо здесь, на месте высадки, кто-то погиб",
+		"Платит сколько попросит водитель после прибытия", "Последний раз в Тернистой долине три часа назад" },
+}
+for _, loc in ipairs({ "enUS", "deDE", "ruRU" }) do
+	test("v3 row: a long button, chip, price or value wraps inside its row and the row is as tall as all of it: " .. loc, function()
+		real(loc ~= "enUS" and loc or nil, function()
+			local w, c, Th, page = world(loc ~= "enUS" and loc or nil)
+			acts(c)
+			local say, bad = LONG[loc], {}
+			local l = Th.List(page, { scroll = false, fields = { "id", "offer", "chips", "price", "value", "fav" }, build = function(p)
+				return Th.ItemRow(p, { left = "avatar", right = { "value", "price", "heart", "button" } })
+			end, paint = function(row, d) row:Set({ title = "Mia", sub = "Ratchet", who = "Mia", offer = d.offer, chips = d.chips, price = d.price, value = d.value, fav = d.fav }) end })
+			l:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+			local chip = { { id = "x", text = "VIG", tone = "vig" }, { id = "long", text = say[3], icon = "shield", tone = "danger2" }, { id = "y", text = "GLOW", tone = "fare" } }
+			local offer = { label = say[1], foot = say[2], act = "go" }
+			local items = {
+				{ id = "button", offer = offer }, { id = "chips", chips = chip, fav = true }, { id = "price", price = say[4], fav = false }, { id = "value", value = say[5] },
+				{ id = "all", offer = offer, chips = chip, price = say[4], value = say[5], fav = true }, { id = "last", price = 5000 },
+			}
+			local first = {}
+			for turn, width in ipairs({ 340, 300, 260, 240, 600, 240, 340 }) do
+				page:SetWidth(width)
+				l:SetWidth(width)
+				eq(l:Set(items), #items)
+				l:Fit(width)
+				for i, d in ipairs(items) do
+					local before, row = #bad, l:Row(d.id)
+					faults(row, bad)
+					local r = H.rect(row)
+					if i > 1 then
+						local up = H.rect(l:Row(items[i - 1].id))
+						if r.b + r.h > up.b + 0.6 then bad[#bad + 1] = "it lies over the row above" end
+					end
+					for k = before + 1, #bad do bad[k] = ("%d %s: %s"):format(width, d.id, bad[k]) end
+					if turn == 1 then first[d.id] = r.h elseif turn == 7 then ok(math.abs(r.h - first[d.id]) < 0.6, "the same again at the same width: " .. d.id) end
+				end
+			end
+			ok(l:Row("button"):GetHeight() > 60, "it grew: " .. l:Row("button"):GetHeight())
+			ok(l:Row("last"):GetHeight() < 60, "and one with little in it did not")
+			-- the same width of button, but now a small line under its words
+			items[1] = { id = "button", offer = { label = "Go", act = "go" } }
+			l:Set(items)
+			local low = l:Row("button"):GetHeight()
+			items[1] = { id = "button", offer = { label = "Go", foot = "x", act = "go" } }
+			l:Set(items)
+			faults(l:Row("button"), bad)
+			ok(l:Row("button"):GetHeight() >= low)
+			eq(#bad, 0, table.concat(bad, "\n  "))
+			T.clean(w)
+		end)
+	end)
+end
+
+test("v3 row: a row used again for a plain switch, or for an offer without a style, has nothing of the offers before", function()
+	local w, c, Th, page = world()
+	local did = acts(c)
+	local l = Th.List(page, { scroll = false, fields = { "id", "sw", "offer", "leave" }, build = function(p)
+		local row = Th.ItemRow(p, { right = { "switch", "button" } })
+		row.onSwitch = function(self, on) did[#did + 1] = { act = "plain", arg = on } end
+		return row
+	end, paint = function(row, d)
+		local offer = d.offer
+		if d.leave then offer = { label = offer.label, act = offer.act, style = "danger" } end
+		row:Set({ title = d.id, switch = d.sw, offer = offer })
+	end })
+	l:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+	l:SetWidth(340)
+	l:Set({ { id = "a", sw = { label = "Crew", act = "one", off = "Not now", tip = "of a" }, offer = { label = "Leave", act = "leave" }, leave = true } })
+	local row = l:Row("a")
+	local switch, pill = row.controls[1].frame, row.controls[2].frame
+	eq(pill.style, "danger")
+	l:Set({ { id = "b", sw = false, offer = { label = "Open", act = "open" } } })
+	eq(l:Row("b"), row, "the same frame")
+	eq(pill.style, "dark")
+	eq(switch.inactive, false)
+	c:click(switch)
+	eq(did[1].act .. tostring(did[1].arg), "plaintrue")
+	eq(switch.on, true)
+	ok(not switch.wuberTipShown, "nor its tooltip")
+	-- and without another item between them: the same row, first one kind of switch, then the other
+	l:Set({ { id = "b", sw = { label = "Crew", act = "two", off = "Not now" }, offer = { label = "Open", act = "open" } } })
+	l:Set({ { id = "b", sw = true, offer = { label = "Open", act = "open" } } })
+	c:click(switch)
+	eq(did[2].act .. tostring(did[2].arg), "plainfalse")
+	T.clean(w)
+end)
+
+test("v3 row: a theme change keeps the heart and the switch as they were clicked, and the next redraw shows what the data says", function()
+	local w, c, Th, page = world()
+	local did = acts(c)
+	local l = Th.List(page, { scroll = false, fields = { "id", "fav", "on", "own" }, build = function(p)
+		local row = Th.ItemRow(p, { right = { "heart", "switch", { "switch", field = "own" } } })
+		row.onHeart, row.onSwitch = function() return true end, function() return true end
+		return row
+	end, paint = function(row, d) row:Set({ title = d.id, fav = d.fav, on = d.on, own = d.own }) end })
+	l:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+	l:SetWidth(340)
+	local data = { { id = "a", fav = false, on = false, own = { label = "Mine", act = "own", on = false } } }
+	-- (T.Changed does not take an offer with "on" yet, so the row is drawn by hand here)
+	local row = Th.ItemRow(page, { right = { "heart", "switch", { "switch", field = "own" } } })
+	row.onHeart, row.onSwitch = function() return true end, function() return true end
+	row:SetPoint("TOPLEFT", page, "TOPLEFT", 0, -200)
+	row:Set({ title = "a", fav = false, on = false, own = data[1].own })
+	row:Fit(340)
+	for _, k in ipairs(row.controls) do c:click(k.frame) end
+	eq(#did, 1)
+	local function all(r) return tostring(r.controls[1].frame.on) .. tostring(r.controls[2].frame.on) .. tostring(r.controls[3].frame.on) end
+	eq(all(row), "truetruetrue")
+	Th.SetTheme("fel")
+	eq(all(row), "truetruetrue", "another theme changes colours only")
+	eq(data[1].own.on, false, "the page's own table is not written in")
+	-- in a list: what the engine says at the next redraw counts, also when it is what it said before
+	data[1].own = nil
+	l:Set(data)
+	local inList = l:Row("a")
+	c:click(inList.controls[1].frame)
+	c:click(inList.controls[2].frame)
+	Th.SetTheme("classic")
+	eq(tostring(inList.controls[1].frame.on) .. tostring(inList.controls[2].frame.on), "truetrue")
+	l:Set(data)
+	eq(tostring(inList.controls[1].frame.on) .. tostring(inList.controls[2].frame.on), "falsefalse", "the engine took neither")
+	T.clean(w)
+end)
+
+test("v3 row: nothing to draw is an empty row, and a number that came as text is a number", function()
+	local w, c, Th, page = world()
+	acts(c)
+	local row = Th.ItemRow(page, { left = "avatar", right = { "stars", "price", "button" } })
+	row:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+	row:Set({ title = "Mia", who = "Mia", stars = "4", price = 5000, offer = { label = "Go", act = "go" } })
+	row:Fit(340)
+	local lit = 0
+	local r, g, b = Th.RGB("gold")
+	for _, star in ipairs(row.controls[1].frame.stars) do
+		local sr, sg, sb = star:GetVertexColor()
+		if math.abs(sr - r) + math.abs(sg - g) + math.abs(sb - b) < 0.02 then lit = lit + 1 end
+	end
+	eq(lit, 4)
+	row:Set(nil)
+	row:Fit(340)
+	eq(row.title:GetText() or "", "")
+	ok(not row.lead:IsShown(), "no letter")
+	for _, k in ipairs(row.controls) do ok(not k.frame:IsShown(), "no " .. k.kind) end
+	eq(next(row.wuberShown), nil)
+	row:Set({ title = "Mia" })
+	eq(row.title:GetText(), "Mia")
+	T.clean(w)
+end)
+
+test("v3 row: one that is off says why at a click instead of opening; one that is only dim still opens", function()
+	local w, c, Th, page = world()
+	acts(c)
+	local said, clicks = {}, 0
+	c.W.UI.Toast = function(text) said[#said + 1] = text end
+	local row = Th.ItemRow(page, { left = "avatar" })
+	row:SetPoint("TOPLEFT", page, "TOPLEFT", 0, 0)
+	row.onClick = function() clicks = clicks + 1 end
+	row:Set({ title = "Mia", who = "Mia", off = "She is in a dungeon" })
+	row:Fit(340)
+	c:hoverOn(row.title)
+	eq(row.bg.colour, Th.Look("plain.fill"), "it does not light up under the mouse")
+	c:clickOn(row.title)
+	eq(clicks .. " " .. tostring(said[1]), "0 She is in a dungeon")
+	row:Set({ title = "Mia", who = "Mia", off = true })
+	c:clickOn(row.title)
+	eq(clicks .. " " .. #said, "1 1")
+	row:Set({ title = "Mia", who = "Mia" })
+	c:clickOn(row.title)
+	eq(clicks .. " " .. #said, "2 1")
+	T.clean(w)
+end)

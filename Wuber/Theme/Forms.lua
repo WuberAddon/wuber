@@ -4,14 +4,14 @@
 --   flat-card look (the fill in the colour of the surface under it, a 1 px "line" edge). T.EdgeFade is the one look for every clipped list (soft top/bottom edges and a thin
 --   scroll bar shown while the list can scroll). (3.0.0) T.ItemRow, the row of a driver, a rider, a trip or a crew member, and
 --   T.List, rows of data that keep their place.
--- API: T.ItemRow, ItemRow:Set, ItemRow:Fit, ItemRow:Clean, T.List, List:Set, List:Fit, List:Row, T.Line, T.Outline, Outline:SetColor, Outline:SetAlpha, Outline:SetShown, T.Field, T.EdgeFade, T.Scroll, T.Sheet, T.SheetCard, T.ListButton, T.ParaLines, T.ParaFit, T.Para, T.Tag, T.AlertCard,
+-- API: T.ItemRow, ItemRow:Set, ItemRow:Fit, ItemRow:Clean, ItemRow:Again, T.List, List:Set, List:Fit, List:Row, List:Again, T.Line, T.Outline, Outline:SetColor, Outline:SetAlpha, Outline:SetShown, T.Field, T.EdgeFade, T.Scroll, T.Sheet, T.SheetCard, T.ListButton, T.ParaLines, T.ParaFit, T.Para, T.Tag, T.AlertCard,
 --   T.CutOneLine, T.WholeOnHover, T.RowGroup, T.FlatCard, Group:Row, Group:Layout, Group:LayoutNow, T.RowHeading, T.ROW, Row:SetTitle, Row:SetSub, Row:SetValue, Row:SetShown, Row:Wash, Row:Unwash, Group:Fit
 --   T.WholeOnHover(fs, owner): hovering the owner (default: the nearest mouse-taking ancestor up to 3 up, else a hover-only frame over the label) shows the whole text of a one-line label that is cut at that moment, as the first words of the tip card, before the owner's own T.Tip words; T.Fit sets it on every label it finds cut.
--- Internals: wholeOwner, WHOLE_MAX_H, fadeTex, paintFade, measure, BAR, barTex, amounts, paintBar, ROW, rowRoom, rowLayout, rowTip, routed, dress, reduced, FIT, MOT, easeOut, easeIn, run, finish, onGlass, sheetSkin, asKind, toneOf, setControl, lay, inView, stay, cue
+-- Internals: wholeOwner, WHOLE_MAX_H, fadeTex, paintFade, measure, BAR, barTex, amounts, paintBar, ROW, rowRoom, rowLayout, rowTip, routed, dress, reduced, FIT, MOT, easeOut, easeIn, run, finish, onGlass, sheetSkin, watchSight, asKind, toneOf, asks, turned, setControl, fitChip, lay, inView, stay, cue
 -- Uses: Theme.Widgets
 -- Later: UI.Window (UI.HeadAbove, run time: a sheet with opts.head lifts the header's buttons over its dim while it is up),
 --   UI.Secure (UI.Cover: a sheet covers the buttons under it), Theme.Stack (T.TextHeight, T.LineExtra, T.Column, T.Changed,
---   T.Forget), Theme.Flow (T.FitPart), FX.Effects (the medal and GLOW UP pictures of a chip)
+--   T.Forget), Theme.Flow (T.FitPart, Mod.Need), FX.Effects (the medal and GLOW UP pictures of a chip)
 -- Events: listens FONT_READY, TEXT_SCALE; fires (none)
 -- Standalone: no
 -- Test: tests/theme/forms_test.lua
@@ -21,6 +21,7 @@ local _, W = ...
 local Mod = W.Module("Theme.Forms", { "Theme.Widgets" })
 local WidgetsMod = W.Mod("Theme.Widgets")
 local moved, near, longest, linesIn = WidgetsMod.Moved, WidgetsMod.Near, WidgetsMod.Longest, WidgetsMod.LinesIn
+local most, inPlace, relay, tell = WidgetsMod.Most, WidgetsMod.InPlace, WidgetsMod.Relay, WidgetsMod.Tell
 
 local T = W.Theme
 local Try = T.Try
@@ -1259,6 +1260,7 @@ local function dress(card, close, noTop, grows)
 		card.body:ClearAllPoints()
 		card.body:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -card.topPad)
 		card.body:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", 0, foot)
+		if card.onRoom then card.onRoom() end -- (columnIn: the head or the foot takes another height now)
 	end
 	card.layFoot = lay
 	function card.SetTitle(self, t, sub)
@@ -1276,30 +1278,30 @@ local function dress(card, close, noTop, grows)
 		end
 		lay()
 	end
+	-- its words, click and tooltip. Asked for without any it is there for an offer, which brings its own: they are let be
+	local function footButton(b, label, onClick, tip)
+		if (label or "") ~= "" or onClick then
+			b:SetLabel(label)
+			b:SetScript("OnClick", onClick)
+			T.Tip(b, label, tip or label)
+		end
+		lay()
+		return b
+	end
 	-- the one gold main button at the foot; the body ends above it
 	function card.MainButton(self, label, onClick, tip)
 		if not self.mainBtn then
 			self.mainBtn = T.MainButton(self, label) -- the same button as a screen's main button (bold words); lay() places it
 			self.mainBtn:SetHeight(T.MAIN.h)
 		end
-		local b = self.mainBtn
-		b:SetLabel(label)
-		b:SetScript("OnClick", onClick)
-		T.Tip(b, label, tip or label)
-		lay()
-		return b
+		return footButton(self.mainBtn, label, onClick, tip)
 	end
 	-- a link (no fill, violet words) under the main button
 	function card.Link(self, label, onClick, tip)
 		if not self.linkBtn then
 			self.linkBtn = T.Pill(self, label, "ghost", 160, 26)
 		end
-		local b = self.linkBtn
-		b:SetLabel(label)
-		b:SetScript("OnClick", onClick)
-		T.Tip(b, label, tip or label)
-		lay()
-		return b
+		return footButton(self.linkBtn, label, onClick, tip)
 	end
 	card.body:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -card.topPad)
 	card.body:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", 0, 0)
@@ -1329,12 +1331,14 @@ local function columnIn(f, card, room, size)
 		size(card.topPad + shown + (card.layFootFoot or 0))
 	end
 	col.onHeight = fit
-	-- f:FitColumn(): asked at Open. A sheet that stays open is measured again by col:Layout().
+	-- f:FitColumn(): asked at Open, and while it is open by itself when its title, its main button or its link takes another room.
+	-- What is in the column is measured again by col:Layout().
 	function f.FitColumn()
 		card:LayTitle()
 		col.maxHeight = math.max(120, room() - card.topPad - (card.layFootFoot or 0))
 		fit((col:Layout(math.floor(tonumber(card:GetWidth()) or 0))))
 	end
+	function card.onRoom() if f.open then f.FitColumn() end end
 end
 
 local function reduced() return T.ReduceMotion and T.ReduceMotion() and true or false end
@@ -1369,6 +1373,23 @@ local function finish(f)
 	if r.done then r.done(true) end
 end
 
+-- What every sheet does when it comes into sight and goes out of it, however that happens: with its page, by Escape, by Close.
+-- It hangs on the card inside it, because a caller may put its own OnShow and OnHide on the sheet. down: what else is put back.
+local function watchSight(f, card, down)
+	card:HookScript("OnShow", function() if f.open then cover(f, true) end end)
+	card:HookScript("OnHide", function()
+		if down then down() end
+		cover(f, false)
+		if f.open and not f:IsShown() then -- (Escape, or a caller that hid it)
+			f.open = false
+			finish(f)
+			closed(f, true)
+		elseif not f.open then
+			finish(f) -- (it was on its way out when its page went: it is gone now, and does not come back with the page)
+		end
+	end)
+end
+
 -- T.Sheet(host, height, title, opts): a bottom sheet over host (a dim behind that closes it when clicked and a
 -- card the full width of host, top corners 14, that rises by its own height in 0.32 s and drops in 0.24 s).
 -- sheet.body (put rows on it, under the title), sheet:Open(), sheet:Close(instant), sheet:SetTitle(t, sub),
@@ -1377,8 +1398,7 @@ end
 -- never covers its host's top 40; a long title takes a second line. A main button that is an offer: sheet:MainButton(""):Offer(offer, mod).
 -- opts.head = n: the dim reaches over the top n of host too, but only below them does it take the mouse (a click
 -- there closes the sheet), and (r49, E1-07) the window's header buttons (fold, cog, x) are lifted over the dim while the
--- sheet is up (UI.HeadAbove), so they are drawn whole and stay usable; sheet:HeadDown() puts them back (a caller that
--- replaces the sheet's OnHide script calls it there).
+-- sheet is up (UI.HeadAbove), so they are drawn whole and stay usable; hidden in any way it puts them back.
 -- opts.secure = true: the sheet holds a secure frame, so in combat it opens and closes at once. It moves by SetPoint
 -- inside its own clipping frame (no Translation); Reduce motion: a 0.12 s fade in place.
 local sheetCount = 0
@@ -1528,22 +1548,11 @@ function T.Sheet(host, height, title, opts)
 		local U = W.UI
 		if type(U) == "table" and type(U.HeadAbove) == "function" then pcall(U.HeadAbove, on, sh) end
 	end
-	sh:HookScript("OnHide", function(self)
-		lift(false)
-		escGive(self)
-		cover(self, false)
-		-- hidden by Escape (not by Close): it was open, so say it closed
-		if self.open and not self:IsShown() then
-			self.open = false
-			if self.run then finish(self) end
-			closed(self, true)
-		end
-	end)
-	sh:HookScript("OnShow", function(self) if self.open then cover(self, true) end end) -- (its page came back)
+	watchSight(sh, card, function() lift(false) escGive(sh) end)
 	if height == nil then -- (the window opened wide or folded under it)
 		sh:HookScript("OnSizeChanged", function(self) if self.open then self.FitColumn() end end)
 	end
-	-- (a caller that sets its own OnHide script, which replaces the hook, calls this from it)
+	-- (from before 3.0.0: a caller with an OnHide script of its own calls this from it)
 	function sh.HeadDown() lift(false) escGive(sh) cover(sh, false) end
 	local function put(p, fadeOnly)
 		local y = fadeOnly and 0 or -(1 - p) * sh.sheetH
@@ -1584,7 +1593,7 @@ function T.Sheet(host, height, title, opts)
 		if not self.open then return end
 		self.open = false
 		escGive(self) -- Escape during the drop goes to the window, not to the sheet that is leaving
-		if instant_ or instant() then
+		if instant_ or instant() or not self:IsVisible() then -- (nobody sees it drop while its page is away)
 			self:Hide()
 			lift(false)
 		else
@@ -1632,15 +1641,7 @@ function T.SheetCard(parent, width, height, title)
 			if type(f.onSize) == "function" then W.Safe("sheet", f.onSize, h) end
 		end)
 	end
-	f:HookScript("OnHide", function(self)
-		cover(self, false)
-		if self.open and not self:IsShown() then -- (Escape, or a caller that hid it)
-			self.open = false
-			if self.run then finish(self) end
-			closed(self, true)
-		end
-	end)
-	f:HookScript("OnShow", function(self) if self.open then cover(self, true) end end)
+	watchSight(f, card)
 	function f.Open(self)
 		finish(self)
 		self.open = true
@@ -1659,7 +1660,7 @@ function T.SheetCard(parent, width, height, title)
 		finish(self)
 		if not self.open then return end
 		self.open = false
-		if instant_ then
+		if instant_ or not self:IsVisible() then
 			self:Hide()
 		else
 			local still = reduced()
@@ -1694,10 +1695,28 @@ end
 -- T.ListButton(parent, w, h, label, sub, glyph, colour): a big labelled row (menus, sheets).
 -- (3.0.0) It takes offers (the foot is its second line), b:SetPicked(on) gives it the violet edge, and b:Fit(width) wraps both
 -- lines and makes it as tall as they need.
+-- both its texts at this width, wrapped -> how tall each is, and the tallest of the words it may show
+local function listWords(b, width)
+	local fs, sub = b.label, b.sub
+	local room, under = math.max(1, width - b.textX - 14), sub.wuberText or ""
+	local n, k = linesIn(fs, fs.wuberText or "", room), under ~= "" and linesIn(sub, under, room) or 0
+	fs.wuberBox.lines = n
+	fs:SetWidth(room)
+	T.Lines(fs, n)
+	sub:SetWidth(room)
+	T.Lines(sub, math.max(1, k))
+	return T.TextHeight(fs, n), k > 0 and T.TextHeight(sub, k) + 2 or 0, T.TextHeight(fs, most(b, linesIn, room))
+end
+local function listPlace(b, wordsH, underH)
+	T.PlaceOnce(b.label, "TOPLEFT", b, "TOPLEFT", b.textX, -math.floor((b.fitted.height - wordsH - underH) / 2))
+	T.PlaceOnce(b.sub, "TOPLEFT", b.label, "BOTTOMLEFT", 0, -2)
+end
 local LIST_OFFER = {
 	words = function(b, words, foot)
+		if b.label.wuberText == words and b.sub.wuberText == foot then return end
 		b.label:SetText(words)
 		b.sub:SetText(foot)
+		if b.fitted.height then listPlace(b, listWords(b, tonumber(b:GetWidth()) or 0)) end -- (measured before: Fit)
 	end,
 	off = function(b, off)
 		b.label:SetTextColor(T.RGB(off and "offText" or b.glyphColour == "red" and "red" or "white"))
@@ -1706,22 +1725,15 @@ local LIST_OFFER = {
 	end,
 }
 local function listFit(b, width)
-	local fs, sub, m = b.label, b.sub, b.fitted
-	local words, under = fs.wuberText or "", sub.wuberText or ""
-	if not moved(m, b, width, words, under) and near(b:GetWidth(), width) and near(b:GetHeight(), m.height) then return m.height end
-	local room = math.max(1, width - b.textX - 14)
+	local m = b.fitted
+	if not moved(m, b, width, b.label.wuberText or "", b.sub.wuberText or "", inPlace(b)) and near(b:GetWidth(), width) and near(b:GetHeight(), m.height) then
+		return m.height
+	end
 	if not near(b:GetWidth(), width) then b:SetWidth(width) end
-	local n, k = linesIn(fs, words, room), under ~= "" and linesIn(sub, under, room) or 0
-	fs.wuberBox.lines = n
-	fs:SetWidth(room)
-	T.Lines(fs, n)
-	sub:SetWidth(room)
-	T.Lines(sub, math.max(1, k))
-	local wordsH, underH = T.TextHeight(fs, n), k > 0 and T.TextHeight(sub, k) + 2 or 0
-	m.height = math.ceil(math.max(b.ownH, wordsH + underH + 2 * 8))
+	local wordsH, underH, tallest = listWords(b, width)
+	m.height = math.ceil(math.max(b.ownH, tallest + underH + 2 * 8))
 	b:SetHeight(m.height)
-	T.PlaceOnce(fs, "TOPLEFT", b, "TOPLEFT", b.textX, -math.floor((m.height - wordsH - underH) / 2))
-	T.PlaceOnce(sub, "TOPLEFT", fs, "BOTTOMLEFT", 0, -2)
+	listPlace(b, wordsH, underH)
 	return m.height
 end
 function T.ListButton(parent, w, h, label, sub, glyph, colour)
@@ -1756,9 +1768,11 @@ function T.ListButton(parent, w, h, label, sub, glyph, colour)
 	b.textX, b.ownH, b.glyphColour, b.fitted, b.Fit, b.SetPicked = x, h, colour, {}, listFit, pickedEdge
 	T.TakesOffers(b, LIST_OFFER)
 	local show = b.Offer
-	function b.Offer(self, offer, mod) -- (offer.on: this is the one picked)
+	function b.Offer(self, offer, mod) -- (offer.on: this is the one picked. An offer without it is not, unless its screen says so)
 		show(self, offer, mod)
-		if offer and offer.on ~= nil then self:SetPicked(offer.on) end
+		local on = offer and offer.on
+		if on ~= nil or self.pickedByOffer then self:SetPicked(on) end
+		self.pickedByOffer = on ~= nil
 	end
 	return b
 end
@@ -2551,13 +2565,16 @@ end
 --   mod    whose Acts its offers run (row.mod may be set later)
 -- row:Set{ kind = a card kind ("plain"), title, tone, sub, subTone, icon, iconTone, num, who, dot (a colour), chips, price, value,
 --   fav, stars, on, offer, switch, up, down, tip (words, or a function asked under the mouse), picked,
---   off (why it can't be picked now, or true: it looks dim, and a click still arrives) }
+--   off (it looks dim. Why it can't be picked now: a click says so and row.onClick isn't called, as b:SetOff; true: no more than
+--   dim, the click arrives) }. nil: an empty row.
 --   chips: { { id, text, icon, tone, tip }, ... } under the words, wrapping. icon: a glyph, a picture of Media, "badge:<id>",
 --   "title:<id>" (a medal) or "glow:<tier>" (GLOW UP). One without text is its picture alone.
 -- Every word wraps; nothing is cut. Where the words would get too little room the button goes under them, then the stars, the
--- switch and the price. Everything is copied: row.wuberShown is what is drawn, and what a click means (in a T.List its item).
+-- switch and the price. The button has room for its offer's question from the start, and gets it for what it says (b:Say).
+-- Everything is copied: row.wuberShown is what is drawn, and what a click means (in a T.List its item).
 --   row.onClick(row, mouseButton), row.onHold(row) (held for half a second: then no click), row.onHeart(row, on) and
---   row.onSwitch(row, on) (both may answer false: it goes back). A click that began on another item does nothing.
+--   row.onSwitch(row, on) (both may answer false: it goes back). A click that began on another item does nothing. What a click
+--   turned stays so through another theme; the next redraw shows what the data says.
 -- row:Fit(width) -> height. row:Clean(): nothing of the item before is left (T.List calls it).
 do
 	local ITEM = { chip = 20, chipGap = 4, chipIcon = 12, picture = 18, small = 14, between = 6, button = 30, heart = 28, least = 0.3, dim = 0.55,
@@ -2574,6 +2591,10 @@ do
 	-- a row's words lie on glass, on any card kind: an older colour name gives way to the role that is made to read there
 	local READS = { muted = "quiet", gold = "fare", amber = "vig", red = "warn", glow = "good", accent = "crossing", teal = "coupon" }
 	local function toneOf(tone) return READS[tone] or tone end
+
+	-- the width some words ask for on one line, and that of their longest word, at their own size (Theme.Flow draws a word that is
+	-- wider than all the room smaller)
+	local function asks(fs) return W.Mod("Theme.Flow").Need(fs) end
 
 	-- a chip's or a badge's picture; a glyph takes the tone, a picture in full colour keeps its own -> whether it is a glyph
 	local PLAIN_WHITE = { chevron = true, back = true, pin = true, ring = true, circle = true }
@@ -2617,23 +2638,43 @@ do
 		end)
 	end
 
-	-- The controls at the right. make(row, c) -> its frame; set(c, v, row, data) -> width, height. c.m: what it measured last.
+	-- a click turned the heart or a switch: the row's own copy says so too (another theme draws it again from that), and in a list
+	-- the next redraw paints the row whether or not the item changed: what the engine says counts
+	local function turned(row, c, on)
+		local drawn = row.wuberDrawn
+		if type(drawn[c.field]) == "table" then
+			drawn[c.field].on = on
+		elseif c.field == "switch" and drawn.switch == nil then
+			drawn.on = on
+		else
+			drawn[c.field] = on
+		end
+		T.Forget(row)
+	end
+
+	-- The controls at the right. make(row, c) -> its frame; set(c, v, row) -> width, height, and true when its words are others.
+	-- fit(c, width) -> height: for what may get less than the width it asked for. c.m: what it measured last.
 	local CTL = {}
 	local function words(size, tone, weight)
 		return {
 			make = function(row) return T.Text(row, size, tone, "RIGHT", weight) end,
-			set = function(c, v, row, data)
+			set = function(c, v)
 				local fs = c.frame
 				fs:SetText(type(v) == "number" and c.kind == "price" and W.Money(v) or tostring(v))
 				fs:SetTextColor(T.RGB(tone))
-				if moved(c.m, fs, fs.wuberText) then c.m.w = math.ceil(T.FitWidth(fs, fs.wuberText)) end
-				return c.m.w, T.DrawnSize(fs.wuberBase) + 4
+				local other = moved(c.m, fs, fs.wuberText)
+				if other then c.m.w, c.m.h = asks(fs), T.DrawnSize(fs.wuberBase) + 4 end
+				return c.m.w, c.m.h, other
+			end,
+			fit = function(c, width)
+				c.frame:SetJustifyH(c.drops and "LEFT" or "RIGHT")
+				return T.FitPart(c.frame, width) + 4
 			end,
 		}
 	end
 	CTL.price, CTL.value = words(ROW.title, "fare", "bold"), words("sub", "quiet", "medium")
 	CTL.heart = {
-		make = function(row)
+		make = function(row, c)
 			local h = CreateFrame("Button", nil, row)
 			h:SetSize(ITEM.heart, ITEM.heart)
 			h.outline = T.Icon(h, "heart_outline", 16, "quiet", "ARTWORK")
@@ -2654,6 +2695,7 @@ do
 					local ran, answer = W.Safe("row", row.onHeart, row, on)
 					if (not ran or answer == false) and self.on == on then return self:SetFav(not on) end
 				end
+				turned(row, c, self.on)
 				if T.MayMove(self) ~= "off" then A.Pop(self, 0.3) end
 			end)
 			T.Press(h)
@@ -2680,7 +2722,8 @@ do
 			return f
 		end,
 		set = function(c, v)
-			for i, star in ipairs(c.frame.stars) do star:SetVertexColor(T.RGB(i <= v and "gold" or "off")) end
+			local n = tonumber(v) or 0
+			for i, star in ipairs(c.frame.stars) do star:SetVertexColor(T.RGB(i <= n and "gold" or "off")) end
 			return 5 * 13 - 1, 12
 		end,
 	}
@@ -2688,22 +2731,30 @@ do
 		make = function(row)
 			local b = T.Pill(row, "", "dark", nil, ITEM.button)
 			b:Stands()
+			b.wuberOn = row
 			return b
 		end,
 		set = function(c, v, row)
-			c.frame:Offer(v, row.mod)
-			return c.frame:flowNeed(), ITEM.button
+			local b = c.frame
+			b:Offer(v, row.mod)
+			return b:flowNeed(), ITEM.button, moved(c.m, b, b.label.wuberText, v.foot, inPlace(b))
 		end,
+		fit = function(c, width) return c.frame:Fit(width) end,
 	}
 	CTL.switch = {
-		make = function(row)
-			return T.Toggle(row, false, function(on) return row.onSwitch and row.onSwitch(row, on) end)
+		make = function(row, c)
+			local t = T.Toggle(row, false, function(on) return row.onSwitch and row.onSwitch(row, on) end)
+			function t.onTurn(on) turned(row, c, on) end
+			return t
 		end,
 		set = function(c, v, row)
+			c.offered = c.offered or type(v) == "table"
 			if type(v) == "table" then
 				c.frame:Offer(v, row.mod)
 			else
-				if c.frame.on ~= v then c.frame:SetOn(v) end
+				if c.offered then c.frame:Offer(nil) end -- (an offer before it: its click, its reason and its tooltip go)
+				c.offered = false
+				if c.frame.on ~= (v and true or false) then c.frame:SetOn(v) end
 				c.frame:Show()
 			end
 			return 44, 24
@@ -2744,14 +2795,14 @@ do
 					c.under:SetText(c.caption)
 				end
 			end
-			local w, h = CTL[c.kind].set(c, v, row, data)
+			local w, h, words = CTL[c.kind].set(c, v, row)
 			c.frame:Show()
 			if c.under then
 				c.under:Show()
-				if moved(c.m, c.under, c.caption) then c.m.w = math.ceil(T.FitWidth(c.under, c.caption)) end
-				w, c.partH, h = math.max(w, c.m.w), h, h + 2 + T.TextHeight(c.under, 1)
+				if moved(c.cap, c.under, c.caption) then c.cap.w = math.ceil(T.FitWidth(c.under, c.caption)) end
+				w, c.capH = math.max(w, c.cap.w), 2 + T.TextHeight(c.under, 1)
 			end
-			if c.w ~= w or c.h ~= h then c.w, c.h, on = w, h, 1 end
+			if c.w ~= w or c.h ~= h or words then c.w, c.h, on = w, h, 1 end
 		end
 		local other = c.on ~= on
 		c.on = on and true or false
@@ -2812,14 +2863,22 @@ do
 				c.label:ClearAllPoints()
 				c.label:SetPoint("LEFT", c, "LEFT", x, 0)
 			end
-			if moved(c.m, c, text) then c.m.w = math.ceil(T.FitWidth(c.label, text)) end
-			w = x + c.m.w + 9
+			if moved(c.m, c, text) then c.m.w, c.words = asks(c.label), true end
+			w, c.beside = x + c.m.w + 9, x + 9
 		end
 		c:Show()
-		if c.w == w and c.on then return false end
-		c.w, c.on = w, true
-		c:SetWidth(w)
+		if c.w == w and c.on and not c.words then return false end
+		c.w, c.on, c.words = w, true, nil
 		return true
+	end
+	-- a chip at the width it gets: its words wrap where that is less than they ask for
+	local function fitChip(c, width)
+		local h = ITEM.chip
+		if (c.label.wuberText or "") ~= "" then h = math.max(h, T.FitPart(c.label, math.max(1, width - c.beside)) + 6) end
+		c:SetSize(width, h)
+		c.fill:SetHeight(h)
+		c.line:SetHeight(h)
+		return h
 	end
 
 	-- the disc at the left
@@ -2859,7 +2918,7 @@ do
 
 	-- under the mouse and pressed: a plain card takes the colours of a quiet button, any other a step of its own fill
 	local function paintOver(row)
-		local how = row.wuberPressed and 2 or row.wuberOver and row.onClick and 1 or nil
+		local how = row.wuberPressed and 2 or row.wuberOver and row.onClick and not row.inactive and 1 or nil
 		local kind = row.cardKind
 		if not how then
 			row.surface:SetKind(kind)
@@ -2891,7 +2950,7 @@ do
 
 	function Item.Set(row, data)
 		local drawn = row.wuberDrawn
-		if data == drawn then data = copy(drawn) end
+		if type(data) ~= "table" then data = {} elseif data == drawn then data = copy(drawn) end
 		for k in pairs(drawn) do drawn[k] = nil end
 		for k, v in pairs(data) do drawn[k] = copy(v) end
 		if not row.wuberListed then row.wuberShown = drawn end -- (in a T.List: the item, which T.Changed copied)
@@ -2899,7 +2958,6 @@ do
 		local kind = data.kind or "plain"
 		if row.cardKind ~= kind then
 			asKind(row, kind)
-			row.kindTurn = (row.kindTurn or 0) + 1
 		end
 		local other = false
 		row.title:SetText(data.title or "")
@@ -2924,6 +2982,7 @@ do
 		end
 		if other then row.layout = row.layout + 1 end
 		pickedEdge(row, data.picked)
+		row.inactive = type(data.off) == "string" -- (T.Press: no press and no sound)
 		local alpha = data.off and ITEM.dim or 1
 		if row.alphaNow ~= alpha then
 			row.alphaNow = alpha
@@ -2946,15 +3005,17 @@ do
 		end
 		return w
 	end
+	-- one control gets a width: how tall it is there (c.tall, with the word under it)
+	local function size(c, width)
+		local fit = CTL[c.kind].fit
+		c.wide = width
+		c.partH = fit and math.max(c.h, fit(c, width)) or c.h
+		c.tall = c.partH + c.capH
+	end
 	local function put(row, c, x, y)
-		if c.kind == "button" then c.frame:Fit(c.w) end
-		local lift = c.under and (c.h - c.partH) / 2 or 0
-		if c.kind == "price" or c.kind == "value" then -- (words: at their own edge, their width has some air in it)
-			T.PlaceOnce(c.frame, c.drops and "LEFT" or "RIGHT", row, "TOPLEFT", c.drops and x or x + c.w, -(y - lift))
-		else
-			T.PlaceOnce(c.frame, "CENTER", row, "TOPLEFT", x + c.w / 2, -(y - lift))
-		end
-		if c.under then T.PlaceOnce(c.under, "TOP", row, "TOPLEFT", x + c.w / 2, -(y - lift + c.partH / 2 + 2)) end
+		local lift = c.capH / 2
+		T.PlaceOnce(c.frame, "CENTER", row, "TOPLEFT", x + c.wide / 2, -(y - lift))
+		if c.under then T.PlaceOnce(c.under, "TOP", row, "TOPLEFT", x + c.wide / 2, -(y - lift + c.partH / 2 + 2)) end
 	end
 
 	function Item.Fit(row, width)
@@ -2966,7 +3027,7 @@ do
 		if row.dotOn then x = x + ITEM.dot + 6 end
 		-- what does not fit beside the words goes under them
 		for _, c in ipairs(row.controls) do c.drops = false end
-		local least = math.max(width * ITEM.least, longest(row.title, title), sub ~= "" and longest(row.sub, sub) or 0)
+		local least = math.max(width * ITEM.least, (select(2, asks(row.title))), (select(2, asks(row.sub))))
 		least = math.min(least, width - x - pad)
 		local beside = wide(row, false)
 		local function room() return width - x - pad - (beside > 0 and beside + gap or 0) end
@@ -2982,7 +3043,10 @@ do
 		local titleH, subH = wordsHigh(row.title, space), wordsHigh(row.sub, space)
 		local headH = titleH + (subH > 0 and subH + ROW.between or 0)
 		local tallest = row.lead and ROW.disc or 0
-		for _, c in ipairs(row.controls) do if c.on and not c.drops then tallest = math.max(tallest, c.h) end end
+		for _, c in ipairs(row.controls) do
+			if c.on then size(c, c.drops and math.min(c.w, width - pad - x) or c.w) end
+			if c.on and not c.drops then tallest = math.max(tallest, c.tall) end
+		end
 		-- the disc and the controls stand at the middle of the words; the chips start under all of them
 		local own = subH > 0 and ROW.two or ROW.one
 		local mid = math.max(own, headH + 2 * ITEM.top, tallest + 2 * ITEM.top) / 2
@@ -2995,24 +3059,24 @@ do
 		for _, c in ipairs(row.controls) do
 			if c.on and not c.drops then
 				put(row, c, at, mid)
-				at = at + c.w + gap
+				at = at + c.wide + gap
 			end
 		end
 		local bottom = mid + math.max(headH, 0) / 2
 		-- chips, as many side by side as fit; in the words' own room while a control stands beside them
-		local cx, cy, right = x, bottom + ITEM.between, x + space
+		local cx, cy, right, lineH = x, bottom + ITEM.between, x + space, 0
 		if cy >= mid + tallest / 2 + 2 then right = width - pad end
 		for _, c in ipairs(row.chips) do
 			if c.on then
-				local w = math.min(c.w, right - x)
-				if cx > x and cx + w > right then
-					cx, cy = x, cy + ITEM.chip + ITEM.chipGap
+				if cx > x and cx + math.min(c.w, right - x) > right then
+					cx, cy, lineH = x, cy + lineH + ITEM.chipGap, 0
 					if cy >= mid + tallest / 2 + 2 then right = width - pad end
 				end
-				c:SetWidth(w)
+				local w = math.min(c.w, right - x)
+				lineH = math.max(lineH, fitChip(c, w))
 				T.PlaceOnce(c, "TOPLEFT", row, "TOPLEFT", cx, -cy)
 				cx = cx + w + ITEM.chipGap
-				bottom = cy + ITEM.chip
+				bottom = cy + lineH
 			end
 		end
 		-- and what went under the words, line by line, each line at its own middle
@@ -3024,8 +3088,8 @@ do
 				for k = i, #all do
 					local c = all[k]
 					if c.on and c.drops then
-						if ux > x and ux + c.w > width - pad then break end
-						ux, lineH = ux + c.w + gap, math.max(lineH, c.h)
+						if ux > x and ux + c.wide > width - pad then break end
+						ux, lineH = ux + c.wide + gap, math.max(lineH, c.tall)
 					end
 					last = k
 				end
@@ -3033,11 +3097,8 @@ do
 				for k = i, last do
 					local c = all[k]
 					if c.on and c.drops then
-						local w = c.w
-						c.w = math.min(w, width - pad - x)
 						put(row, c, ux, y + lineH / 2)
-						c.w = w
-						ux = ux + w + gap
+						ux = ux + c.wide + gap
 					end
 				end
 				if lineH > 0 then
@@ -3050,6 +3111,14 @@ do
 		m.height = math.ceil(math.max(2 * mid, bottom + pad - 2))
 		row:SetSize(width, m.height)
 		return m.height
+	end
+
+	-- its button asks for another width between two redraws (b:Say): the row is laid out again, and what it stands in
+	function Item.Again(row, b)
+		for _, c in ipairs(row.controls) do
+			if c.frame == b and c.on then c.w, row.layout = b:flowNeed(), row.layout + 1 end
+		end
+		if row.wuberIn or row.wuberOn then relay(row) elseif row.fitted.height then row:Fit(row:GetWidth()) end -- (placed by hand)
 	end
 
 	function Item.Clean(row)
@@ -3087,7 +3156,7 @@ do
 		for i, entry in ipairs(opts.right or {}) do
 			local c = type(entry) == "table" and { kind = entry.kind or entry[1], field = entry.field, caption = entry.caption } or { kind = entry }
 			if not CTL[c.kind] then error("T.ItemRow: there is no control " .. tostring(c.kind), 2) end
-			c.field, c.m = c.field or FIELD[c.kind], {}
+			c.field, c.m, c.cap, c.capH = c.field or FIELD[c.kind], {}, {}, 0
 			row.controls[i] = c
 		end
 		asKind(row, "plain")
@@ -3114,8 +3183,9 @@ do
 		row:SetScript("OnClick", function(self, button)
 			local from, held = self.downOn, self.held
 			self.downOn, self.held, self.holding = nil, nil, nil
-			if held or (from and from ~= (self.turn or 0)) or type(self.onClick) ~= "function" then return end
-			W.Safe("row", self.onClick, self, button)
+			if held or (from and from ~= (self.turn or 0)) then return end
+			if self.inactive then return tell(self.wuberDrawn.off) end
+			if type(self.onClick) == "function" then W.Safe("row", self.onClick, self, button) end
 		end)
 		T.Press(row, { paint = paintOver, inactive = function(self) return type(self.onClick) ~= "function" end })
 		T.Tip(row, function(self)
@@ -3173,7 +3243,7 @@ do
 			local ran, made = W.Safe("T.List", self.opts.build, self.content)
 			if not ran or type(made) ~= "table" then return nil end
 			row = made
-			row.wuberListed = self
+			row.wuberListed, row.wuberOn = self, self
 			row:Hide()
 		end
 		self.byId[id] = row
@@ -3302,12 +3372,22 @@ do
 		return self.full
 	end
 
+	local function again(self)
+		local width = tonumber(self:GetWidth()) or 0
+		if width > 1 and (#self.order > 0 or self.full) then lay(self, width) end
+	end
+
 	-- the measuring rule: the height all its rows take (a list that scrolls keeps the height it was given)
 	function List.Fit(self, width)
 		return lay(self, width)
 	end
 
 	function List.Row(self, id) return self.byId[id] end
+
+	-- one of its rows took another height by itself
+	function List.Again(self)
+		if self.wuberIn then relay(self) else again(self) end
+	end
 
 	function List.Set(self, items)
 		local seen, order, ids, max = self.seen, self.order, self.ids, tonumber(self.max) or math.huge
@@ -3351,11 +3431,6 @@ do
 			if was then stay(self, was) end
 		end
 		return shown
-	end
-
-	local function again(self)
-		local width = tonumber(self:GetWidth()) or 0
-		if width > 1 and (#self.order > 0 or self.full) then lay(self, width) end
 	end
 
 	function T.List(parent, opts)
