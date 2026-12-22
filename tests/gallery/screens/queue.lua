@@ -47,7 +47,7 @@ return {
 		g.UI.ShowDrive("console")
 		g.wait(1)
 		local v = g.W.Driver.ui.console
-		for i = 4, 1, -1 do -- (the player scrolls to the last of them)
+		for i = g.data.engine.to or 4, 1, -1 do -- (the player scrolls to the last of them, or to the one the picture is about)
 			if v.rows[i] and v.rows[i]:IsShown() then g.c:scrollIntoView(v.rows[i]) break end
 		end
 		g.c:moveMouse(0, 0) -- (no tooltip over the picture)
@@ -78,7 +78,7 @@ return {
 			{ state = "arrived", paid = 2000, price = 25000, book = { gift = 9 } },
 			{ state = "arrived", baller = true, price = 125000 },
 			{ state = "paid", paid = 5000, coupon = "redeemed" },
-		}) },
+		}, { to = 1 }) },
 		{ id = "over", title = "gifts, guests and done", shows = { { "Options", part = true } }, data = queue({
 			{ state = "arrived", gifted = true },
 			{ state = "arrived", gifted = true, guildHouse = true },
@@ -89,7 +89,7 @@ return {
 			{ state = "lead", helperOf = "Eve Night", source = "group" },
 			{ state = "lead", msg = "LF summon to Winterspring, can pay", source = "public", heardVia = "mia runner", replyIs = "live" },
 			{ heardVia = "nia walker", coupon = "available" },
-		}) },
+		}, { to = 1 }) },
 		{ id = "simple", title = "Simple: no rides, no invite", views = { "folded" }, shows = { { "Options", part = true } }, data = queue({
 			{ state = "lead", msg = "summon to Ratchet?", source = "public", wuberAsk = "ok", replyIs = "live", rides = 3 },
 			{ rides = 3 },

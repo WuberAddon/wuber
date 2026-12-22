@@ -87,4 +87,7 @@ return {
 		return s and s.frame.card or g.W.Driver.ui.console
 	end,
 	states = states,
+	allow = {
+		{ kind = "clipped", state = "sheet_full", locale = "deDE", words = { "Other Wuber heard" }, reason = "the list scrolls here, and the line over the buttons says so" },
+	},
 }

@@ -466,7 +466,7 @@ end
 -- The check sheet
 ---------------------------------------------------------------------------
 
-local CHECK = { disc = 18, text = 28, high = 32, pad = 14 }
+local CHECK = { disc = 18, text = 28, high = 30, pad = 14 }
 
 -- one of the six checks: its sign, its name and what was found, beside it or under it
 local function fitCheck(r, width)
@@ -537,6 +537,7 @@ local makeSheet = function(parent)
 	local sh = T.Sheet(parent, nil, W.L["Can riders see you?"])
 	sh:SetTitle(W.L["Can riders see you?"], W.L["Wuber only says yes when it has heard proof."])
 	local c = sh.column
+	c.cue = true -- (a problem's own card can push the last check under the edge)
 	local s = { frame = sh, rows = {}, data = {} }
 	local st = W.UI and W.UI.drive
 	if st then st.screens.reach = s end

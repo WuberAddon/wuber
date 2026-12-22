@@ -1,4 +1,11 @@
 -- Driver: the raid's list of people to summon (UI/Driver/Rows.lua draws its rows; the page belongs to UI/Driver/Raid.lua).
+local RAIDERS = {
+	{ name = "Ivy Moss", state = "summoning", claimedBy = "me" },
+	{ name = "Gus Hill", state = "summoning", claimedBy = "nia walker" },
+	{ name = "Zep Ash", state = "waiting" },
+	{ name = "Cal Brown", tries = 1 },
+	{ name = "Kit Vale" },
+}
 return {
 	id = "queue_raid",
 	title = "Drive tab: the raid list",
@@ -35,14 +42,13 @@ return {
 		g.c:moveMouse(0, 0) -- (no tooltip over the picture)
 		g.wait(1)
 	end,
-	frame = function(g) return g.UI.state.win end, -- (unfolded, the list is the side pane)
+	frame = function(g) return g.W.Driver.ui.console end,
 	states = {
-		{ id = "list", title = "asked, being summoned, once more", data = {
-			{ name = "Ivy Moss", state = "summoning", claimedBy = "me" },
-			{ name = "Gus Hill", state = "summoning", claimedBy = "nia walker" },
-			{ name = "Zep Ash", state = "waiting" },
-			{ name = "Cal Brown", tries = 1 },
-			{ name = "Kit Vale" },
-		}, shows = { { "asked for a summon", part = true } } },
+		{ id = "list", title = "asked, being summoned, once more", data = RAIDERS, views = { "folded" }, shows = { { "asked for a summon", part = true } } },
+		-- (unfolded the list stands in the side pane, which belongs to another frame)
+		{ id = "wide", title = "the same beside the page", data = RAIDERS, views = { "unfolded" }, shows = { { "Ready to summon?", part = true } } },
+	},
+	allow = {
+		{ kind = "cut", state = "list,wide", locale = "deDE", words = { "Raid summons stopped" }, known = "the big button's own title (Drive/Button.lua) is one line in German" },
 	},
 }

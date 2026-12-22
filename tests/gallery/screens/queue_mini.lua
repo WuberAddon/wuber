@@ -3,12 +3,9 @@ local base = assert(loadfile("tests/gallery/screens/queue.lua"))()
 local from = {}
 for _, s in ipairs(base.states) do from[s.id] = s end
 local states = {}
-for _, id in ipairs({ "asking", "coming", "summon", "landed", "friend", "long" }) do
-	local data = from[id].data
-	if id == "summon" then -- (while you summon somebody yourself the big button is all there is over the game)
-		data = { riders = { data.riders[2], data.riders[3], data.riders[4] }, engine = data.engine }
-	end
-	states[#states + 1] = { id = id, title = from[id].title, data = data, shows = { { "Options", part = true } } }
+-- (while people have the summon window the big button and this console are away in the fake game: "summon" is in queue.lua)
+for _, id in ipairs({ "asking", "coming", "landed", "friend", "long" }) do
+	states[#states + 1] = { id = id, title = from[id].title, data = from[id].data, shows = { { "Options", part = true } } }
 end
 
 return {
