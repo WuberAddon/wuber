@@ -27,8 +27,8 @@ local Try = T.Try
 -- Pill buttons
 ---------------------------------------------------------------------------
 -- T.Pill(parent, text, style, w, h): (Design 1) three kinds of button: "primary" the one main button of a
--- screen (gold, ink words), "dark" the second button (the raised card colour, white words), "ghost" a link
--- (no fill, violet words; "danger" the same with red words). "violet" is no kind of button: it is the look of a
+-- screen (gold, ink words), "dark" the second button (tinted, white words), "ghost" a link (no fill, the colour of links);
+-- "danger" takes something away (red words). The look table has their colours. "violet" is no kind of button: it is the look of a
 -- chosen option or a state that is on (violet fill, ink words); no action asks for it. Over T.CORNER.round (32) high a pill is a rounded
 -- rectangle, else fully round (T.PillFill); no glow on hover (b.glow draws nothing). The button's own OnEnter/OnLeave/OnMouseDown/OnMouseUp draw
 -- the hover and press looks: add your own with HookScript, and set OnClick as usual.
@@ -230,8 +230,9 @@ end
 -- "violet": what is chosen or on (never an action): the one violet with ink words (white on violet is 2.8 to 1)
 local STYLE_PART = { bg = "fill", hover = "hover", press = "press", text = "text", radius = "radius", border = "border" }
 local OFF_PART = { bg = "fill", hover = "fill", press = "fill", text = "text" } -- S12: readable when disabled
--- A button that lets the glass through is solid until the window is glass (T.GlassWindow): on the older pages a glow may lie under it.
-local SOLID = { dark = true, danger = true, off = true }
+-- The second button and an off one let the glass through, but are solid until the window is glass (T.GlassWindow): on the older
+-- pages a glow may lie under them.
+local SOLID = { dark = true, off = true }
 local STYLES = {}
 for _, name in ipairs({ "primary", "dark", "ghost", "danger", "violet", "off" }) do
 	local names, solid = {}, SOLID[name] and { bg = {}, hover = {}, press = {} } or {}
