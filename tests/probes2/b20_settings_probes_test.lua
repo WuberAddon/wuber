@@ -671,7 +671,7 @@ test("probes2 b20 Settings Riding: listButtons (Sort and Open now buttons) is of
 	W.UI.state.homeList = true
 	W.UI.Show("home")
 	w:advance(0.6)
-	ok(not hasText(c, "Sort: Price"), "no Sort chip on Home by default")
+	ok(not hasText(c, "Sort: Best"), "no Sort chip on Home by default")
 	local st = openSection(ctx, "riding", false)
 	local ctl = st.controls.listButtons
 	ok(ctl ~= nil, "Sort and Open now buttons: its switch")
@@ -690,7 +690,7 @@ test("probes2 b20 Settings Riding: listButtons (Sort and Open now buttons) is of
 	W.UI.Show("home")
 	W.UI.Refresh(true)
 	w:advance(0.5)
-	ok(hasText(c, "Sort: Price"), "on: the Sort chip shows on Home")
+	ok(hasText(c, "Sort: Best"), "on: the Sort chip shows on Home")
 	st = openSection(ctx, "riding", false)
 	ctl = st.controls.listButtons
 	c:scrollIntoView(ctl)
@@ -704,7 +704,7 @@ test("probes2 b20 Settings Riding: listButtons (Sort and Open now buttons) is of
 	W.UI.Show("home")
 	W.UI.Refresh(true)
 	w:advance(0.5)
-	ok(not hasText(c, "Sort: Price"), "off: the Sort chip is gone")
+	ok(not hasText(c, "Sort: Best"), "off: the Sort chip is gone")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

@@ -38,9 +38,10 @@ UI/Kit.lua	7	read it before 3.0
 UI/Map/Base.lua	6	read it before 3.0
 UI/Minimap.lua	1	read it before 3.0
 UI/Moments.lua	1	read it before 3.0
+UI/Rider/Cards.lua	1	one driver's row: asks only whether their fare is very cheap, to draw the row quieter; a told row is drawn like any other
 UI/Rider/Confirm.lua	1	Ride home's Where to?, moved here from UI/Rider/Home.lua: leaves told rows out
 UI/Rider/Home.lua	1	read it before 3.0
-UI/Rider/ListBar.lua	3	read it before 3.0
+UI/Rider/ListBar.lua	4	the driver list: puts the rows in order, keeps the open ones, counts the places for the chips; a told row is only shown
 UI/Rider/ScrollHop.lua	5	read it before 3.0
 UI/Secure.lua	3	read it before 3.0
 UI/Settings/Pages.lua	1	the driver's own note, moved here from UI/Settings/Rows.lua: takes CleanNote and no row

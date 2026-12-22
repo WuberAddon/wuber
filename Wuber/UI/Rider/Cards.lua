@@ -521,7 +521,7 @@ local function saysInto(it, d, place)
 	if d.summoner then say(W.Lf("Summoned by %s", d.summoner), nil, not it.quiet) end
 	local bring = not d.summoner and Mod.helpersText(d) or nil
 	local alone = d.team and d.team >= 3
-	if not alone then say(bring) end
+	if not alone then say(bring, nil, true) end -- (the rider has something to do)
 	if it.note then
 		say(it.note, nil, not it.quiet)
 		it.noteAt = n
@@ -1046,6 +1046,7 @@ local function layRow(row, wide)
 	local drawn, plain = wordsOf(row, room - x, beside and room - x or whole, down)
 	if plain[2] ~= "" and not row.more then row.more = T.Text(row.face, "caption", "quiet", "LEFT", "regular") end
 	row.sub:SetText(drawn[1])
+	row.sub:SetShown(plain[1] ~= "")
 	if row.more then
 		row.more:SetText(drawn[2])
 		row.more:SetShown(plain[2] ~= "")

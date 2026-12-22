@@ -200,7 +200,7 @@ end)
 test("v3 drivers rows: the driver's note and the Group Finder stand on the row, whole, under the fare", function()
 	local w, _, W, hear, show = rider()
 	W.GroupFinder.ListedZone = function(key) return key == "bob stone" and "Ashenvale" or nil end
-	hear("Mia Runner", "Thunder Bluff", 12500, { team = 1, note = "Whisper me when you are here" })
+	hear("Mia Runner", "Ratchet", 12500, { team = 1, note = "Whisper me when you are here" })
 	hear("Bob Stone", "Ratchet", 13000)
 	hear("Nia Walker", "Ratchet", 14000)
 	local rows = show()

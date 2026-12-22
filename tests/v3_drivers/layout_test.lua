@@ -10,8 +10,10 @@ local APART, AIR = 3, 3
 local PLACES = { "Undercity", "Orgrimmar", "Thunder Bluff", "Light's Hope Chapel", "Feathermoon Stronghold", "Booty Bay" }
 local PRICES = { 5000, 10000, 17500, 125000, 1234567 }
 local NAMES = { "Lou's Rides", "A Very Long Service Name For Drivers", "Farraswonderfulsummons" }
-local KINDS = {
+local KINDS = { -- (the first three are what most lists are made of)
 	{},
+	{ avgSummon = 45 },
+	{ state = "busy", queue = 12 },
 	{ team = 1 },
 	{ state = "busy", queue = 12, team = 1 },
 	{ avgSummon = 45, wuberHour = true },
@@ -98,7 +100,6 @@ for _, loc in ipairs({ "enUS", "deDE", "ruRU", "frFR", "zhCN" }) do
 								n = n + 1
 								local at = ("%s, %d wide, kind %d, %s, %s, %s: %s"):format(loc, wide, ki, place, used.priceText, name, tostring(used.subText))
 								check(W, used, wide, at)
-								-- the rows most lists are made of
 								if ki <= 3 and name == "Lou's Rides" and not quiet and price < 1000000 then
 									usual = usual + 1
 									if used:GetHeight() <= 34 then short = short + 1 end

@@ -36,6 +36,9 @@ local function world(make)
 	return w, c, UI.state.screens.home, list
 end
 
+-- a text as it stands on the screen, without its colour codes
+local function plainText(fs) return ((fs:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+
 local function toasts(UI)
 	local got = {}
 	UI.Toast = function(msg, kind) got[#got + 1] = { msg, kind } end
@@ -236,16 +239,37 @@ test("ui.rider.cards: a driver row's second line, price and state words follow t
 	local UI, W = c.W.UI, c.W
 	local Kit = W.Mod("UI.Kit")
 	local function row(key) return UI.state.cards[key] end
-	-- everything the driver's row has to say, in its order (3.0.0: what matters most first; the row takes what fits)
+	-- everything the driver's row has to say, in its order (3.0.0: what matters most first; the row takes what fits), and what is drawn
+	-- on its lines, without the colours
 	local function all(key) return table.concat(row(key).says, " · ") end
+	local function drawn(key)
+		local f = row(key)
+		local out = plainText(f.sub)
+		if f.more and f.more:IsShown() then out = out .. " · " .. plainText(f.more) end
+		return out
+	end
+	for _, key in ipairs({ "ana", "bea", "cal", "dan", "eve", "fay", "gus", "hal" }) do
+		eq(drawn(key), row(key).subText, key .. ": the row's words are the ones it draws")
+		for i = 1, row(key).must do
+			local short = i == row(key).briefAt and row(key).brief
+			ok(drawn(key):find(short or row(key).says[i], 1, true), key .. " draws what must be said: " .. row(key).says[i] .. ", in " .. drawn(key))
+		end
+	end
 	eq(all("ana"), "Undercity · No helpers needed", "full team") -- Cards.lua:504
+	eq(drawn("ana"), "Undercity · No helpers needed")
 	eq(all("bea"), "Ratchet · Bring 1 helper", "one short: singular") -- Cards.lua:462
+	eq(drawn("bea"), "Ratchet · Bring 1 helper")
 	eq(all("cal"), "Booty Bay · Busy · 4 waiting · Bring 2 helpers", "two short, busy with a queue")
+	eq(drawn("cal"), "Booty Bay · Busy · 4 waiting · Bring 2 helpers")
 	eq(all("dan"), "Orgrimmar · Paused · Summoned by Warla", "a Warlock casts for them; paused")
+	eq(drawn("dan"), "Orgrimmar · Paused · Summoned by Warla")
 	ok(row("dan").disabled, "a paused row is disabled")
 	eq(all("eve"), "Gadgetzan · Group full · No helpers needed", "no seats") -- Cards.lua:498
+	ok(drawn("eve"):find("Gadgetzan · Group full", 1, true), "drawn: " .. drawn("eve"))
 	eq(all("fay"), "Ironforge · Busy · about 2 min · Group full · No helpers needed", "busy and full")
+	ok(drawn("fay"):find("Ironforge · Busy", 1, true) and drawn("fay"):find("Group full", 1, true), "drawn: " .. drawn("fay"))
 	eq(all("gus"), "Darnassus · Usually about 45 sec · No helpers needed", "the usual summon") -- Cards.lua:501
+	ok(drawn("gus"):find("Darnassus", 1, true), "drawn: " .. drawn("gus"))
 	eq(all("hal"), "Stormwind City · No helpers needed", "somebody waiting: no usual")
 	ok(not all("ana"):find("Open", 1, true), "an open plain driver has no state words")
 	ok(row("cal").subText:find("Booty Bay · Busy · 4 waiting", 1, true), "the state is on the row itself: " .. row("cal").subText)

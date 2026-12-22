@@ -20,8 +20,9 @@ local function data(g)
 		if i > 24 then name = name .. string.char(97 + i % 26) .. string.char(97 + math.floor(i / 26)) end -- (nobody twice)
 		list[i] = { name, PLACES[(i * 7) % #PLACES + 1], 10000 + (i * 37 % 11) * 2500, { state = i % 4 == 0 and "busy" or "open", queue = i % 4 == 0 and i % 3 + 1 or 0, team = i % 5 == 0 and 2 or 3 } }
 	end
-	local low = {} -- (who counts as very cheap is the engine's to say: here it is said for it)
+	local low, listed = {}, {} -- (who counts as very cheap is the engine's to say, and who is in the Group Finder: here it is said for them)
 	W.DriverList.Quiet = function(v) return low[v.key] == true end
+	W.GroupFinder.ListedZone = function(key) return listed[key] end
 	for _, one in ipairs(list) do
 		local name = one[1]
 		local key = W.Key(name)
@@ -30,6 +31,7 @@ local function data(g)
 		if v.ago then v.heard = now - v.ago end
 		if v.gold then W.VigHeard(name, "1") end
 		if v.low then low[key] = true end
+		listed[key] = v.listed
 		if v.fight then v.danger, v.dangerAt = v.fight, now - 120 end
 		W.drivers[key] = v
 	end
@@ -87,6 +89,22 @@ local LONG = {
 	{ "Maximiliana Featherstonehaugh", "Light's Hope Chapel", 100000, { service = "Maximiliana's Finest Summons", gold = true, state = "busy", queue = 12 } },
 	{ "Bob Stone", "Feathermoon Stronghold", 1205050, { team = 1, state = "busy", queue = 2 } },
 }
+-- an evening's list: ten drivers, all of them in view on Home
+local TEN = {
+	{ "Nia Walker", "Undercity", 10000, { avgSummon = 45, rank = 120 } }, { "Mia Runner", "Thunder Bluff", 12500 },
+	{ "Tom Reed", "Orgrimmar", 14000 }, { "Eva Stone", "Undercity", 15000, { gold = true, rank = 640 } }, { "Ivy Moss", "Booty Bay", 15000, { ahead = 2 } },
+	{ "Kip Fern", "Gadgetzan", 17500, { team = 2 } }, { "Ada Vale", "Ratchet", 17500, { fight = 1 } }, { "Lou Quill", "Light's Hope Chapel", 20000 },
+	{ "Zoe Quill", "Everlook", 22500, { state = "busy", queue = 1 } }, { "Bob Stone", "Undercity", 25000, { state = "busy", queue = 3, team = 1 } },
+	{ "Max Fern", "Ratchet", 27500 }, { "Sam Moss", "Kargath", 30000, { state = "paused" } },
+}
+-- long names, places and fares beside waits, notes and dangers: where a row has the least room
+local TIGHT = {
+	{ "Lou Quill", "Thunder Bluff", 17500 }, { "Mia Runner", "Feathermoon Stronghold", 17500, { team = 1 } },
+	{ "Tom Reed", "Orgrimmar", 17500, { team = 1, note = "Whisper me when you are ready" } }, { "Ada Vale", "Thunder Bluff", 1205050, { fight = 2, listed = "Ashenvale" } },
+	{ "Eva Stone", "Undercity", 20050, { summoner = "Ivy Moss" } }, { "Bob Stone", "Light's Hope Chapel", 125000, { state = "busy", queue = 3 } },
+	{ "Nia Walker", "Feathermoon Stronghold", 1234567, { state = "busy", queue = 12, service = "Nia's Overnight Portals", rank = 5400 } },
+	{ "Kip Fern", "Light's Hope Chapel", 5000, { low = true, state = "busy", queue = 2 } },
+}
 
 return {
 	id = "drivers",
@@ -104,6 +122,8 @@ return {
 		{ id = "states", title = "open, busy, someone ahead, full, danger, a helper to bring, long not heard, paused", data = { drivers = STATES }, shows = { "Ride" } },
 		{ id = "marks", title = "a VIG, WUBER HOUR, titles, a favourite, a note, someone who summons for them", data = { drivers = MARKS }, shows = { "Ride", "VIG" } },
 		{ id = "cheap", title = "two very cheap drivers: last and quiet", data = { drivers = CHEAP }, shows = { "Ride" } },
+		{ id = "ten", title = "an evening's list", data = { drivers = TEN }, shows = { "Ride" } },
+		{ id = "tight", title = "long places and fares beside waits, notes and dangers", data = { drivers = TIGHT }, shows = { "Ride" } },
 		{ id = "long", title = "the longest names, places and fares", data = { drivers = LONG }, shows = { "Ride" } },
 		{ id = "place", title = "a place searched for", data = { many = 30, search = "Undercity" }, shows = { "Ride", "Drivers to %s" } },
 		{ id = "typed", title = "a name searched for", data = { many = 30, search = "Mia" }, shows = { "Ride", "Matching drivers" } },

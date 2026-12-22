@@ -114,8 +114,25 @@ test("perf cards: a refresh of a list of 20 that changes nothing leaves every ro
 	local list = W.Theme.List(host, { build = Cards.BuildRow, paint = Cards.PaintRow, fields = Cards.ROW_FIELDS, gap = "gap.small", scroll = false })
 	list:SetPoint("TOPLEFT")
 	list:SetWidth(324)
+	local allocKB = dofile(T.dir .. "/lib/alloc.lua")(T.H)
 	local data = List.Data()
 	list:Set(data.items)
+	list:Set(List.Data(nil, data).items)
+	-- (2.8.2: 20.3 KB for the 20 cards of a refresh, no more than 26. Now: the rows, their data and the order 12 KB; UI.Drivers, which
+	-- makes the views of all drivers for every page that asks, 29 KB more)
+	local still = allocKB(function() list:Set(List.Data(nil, data).items) end)
+	for _, d in pairs(W.drivers) do d.heard = d.heard - 1 end -- a tick of the clock: only how long ago they were heard is new
+	local tick = allocKB(function() list:Set(List.Data(nil, data).items) end)
+	local real, views = W.UI.Drivers, W.UI.Drivers()
+	W.UI.Drivers = function() return views end
+	local own = allocKB(function() list:Set(List.Data(nil, data).items) end)
+	W.UI.Drivers = real
+	local drawn = allocKB(function() list:Set(data.items) end)
+	print(("perf cards: 20 rows: %.1f KB garbage a refresh, %.1f KB when the clock moves; %.1f KB without UI.Drivers, %.1f KB the rows alone"):format(still, tick, own, drawn))
+	ok(own < 15, ("garbage per refresh, the list's own: %.1f KB"):format(own))
+	ok(drawn < 2, ("garbage of the rows alone: %.1f KB"):format(drawn))
+	ok(still < 46, ("garbage per refresh, all of it: %.1f KB"):format(still))
+	ok(tick < 46, ("garbage per tick: %.1f KB"):format(tick))
 	local objs = {}
 	for _, it in ipairs(data.items) do for _, x in ipairs(CC.collect(list:Row(it.id))) do objs[#objs + 1] = x end end
 	local n = CC.count(objs)
@@ -127,6 +144,14 @@ test("perf cards: a refresh of a list of 20 that changes nothing leaves every ro
 	-- (2.8.2 painted every row again: 309 calls a refresh)
 	eq((n.SetText or 0) + (n.SetTextColor or 0) + (n.SetVertexColor or 0) + (n.SetTexture or 0), 0, "no words, colours or pictures are set again")
 	ok(n.all <= 5 * 240, "calls: " .. n.all)
+	eq(n.SetAlpha or 0, 0, "no alpha is written again")
+	for _, d in pairs(W.drivers) do d.heard = d.heard - 1 end
+	n.all, n.on = 0, true
+	list:Set(List.Data(nil, data).items)
+	n.on = false
+	print(("perf cards: a tick of the clock: %d calls"):format(n.all))
+	ok(n.all <= 240, "calls of a tick: " .. n.all)
+	eq((n.SetText or 0) + (n.SetTextColor or 0) + (n.SetVertexColor or 0) + (n.SetTexture or 0), 0, "and it draws nothing")
 	W.Theme.SetFont = function(...) painted = painted + 1 return paint(...) end
 	data.items[7].view.raw = nil
 	W.drivers[data.items[7].key].price = 7777

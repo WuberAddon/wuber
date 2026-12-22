@@ -675,8 +675,9 @@ test("rings list rider: nothing new on screen: the window with told rows shows n
 		for _, t in ipairs(H.drawnTexts(client)) do
 			-- (the clock differs between two worlds; a told row does not know the crew, so the crew words a first-hand row
 			-- adds, " · Bring 2 helpers" and the like, are taken out of both: told text must still be first-hand text)
-			local s = t.text:gsub(" · Bring %d+ helpers?", ""):gsub(" · No helpers needed", "")
-			if not s:match("^%d+:%d+$") then set[s] = true end
+			-- (3.0.0: each piece of a row's words has its own colour, and the crew words may stand on a line of their own)
+			local s = t.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub(" · Bring %d+ helpers?", ""):gsub(" · No helpers needed", "")
+			if not s:match("^%d+:%d+$") and not s:match("^Bring %d+ helpers?$") then set[s] = true end
 		end
 		return set
 	end

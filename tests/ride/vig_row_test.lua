@@ -365,7 +365,31 @@ local function setupHome()
 end
 
 -- (3.0.0) the drivers' list: the gold is the look's own card of the kind "vig" under the row
-local function onVig(row) return row.card ~= nil and shown(row.card) and row.cardKind == "vig" end
+-- the colours a texture is drawn in: its two ends when it goes from one colour to another
+local function drawnColours(t)
+	local g = H.state[t].gradient
+	if g then return { { g[2].r, g[2].g, g[2].b, g[2].a }, { g[3].r, g[3].g, g[3].b, g[3].a } } end
+	local r, gr, b, a = t:GetVertexColor()
+	return { { r, gr, b, a or 1 } }
+end
+-- (as drawn: every part of its line and of its fill shows, the line in a strong gold, the fill tinted with it)
+local function onVig(row, at)
+	at = at or tostring(row.short)
+	ok(row.card ~= nil and shown(row.card) and row.cardKind == "vig", at .. ": a VIG row lies on the gold card")
+	local s = row.card.wuberSurface
+	ok(sliceVisible(s.edge) and sliceVisible(s.fill), at .. ": its line and its fill are drawn")
+	for _, name in ipairs({ "T", "B", "L", "R" }) do
+		for _, c in ipairs(drawnColours(s.edge.parts[name])) do
+			ok(isWarmGold(c[1], c[2], c[3]) and c[4] >= 0.5, ("%s: the line is gold (%s: %.2f, %.2f, %.2f, a=%.2f)"):format(at, name, c[1], c[2], c[3], c[4]))
+		end
+	end
+	for _, c in ipairs(drawnColours(s.fill.parts.M)) do
+		ok(c[4] > 0.05 and c[1] > c[3], ("%s: the fill is tinted with gold (%.2f, %.2f, %.2f, a=%.2f)"):format(at, c[1], c[2], c[3], c[4]))
+	end
+	local card, words = H.rect(row.card), H.rect(row)
+	ok(card.w >= words.w and card.h >= words.h - 0.5, at .. ": it lies under the whole row")
+	return true
+end
 
 test("vig row: Ride tab list gives VIG row its gold card and gold name; normal row stays neutral; fully still", function()
 	local w, c, W, list = setupHome()
