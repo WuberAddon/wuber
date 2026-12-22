@@ -70,7 +70,7 @@ U.HUNT_ALLOW = {
 	-- F033: the splash screen (Phone.lua:51-69) covers the whole window on purpose while it plays
 	{ kind = "chrome", key = "^Phone%.lua:%d+ Frame", what = "Summons, on demand", reason = "the splash screen covers the whole window on purpose while it plays (Phone.lua:51-69)" },
 	-- F037-F042, F049: Finding your driver (Ride.lua buildFinding: the radar) shares Fold.Page() == "confirm", so allow.lua's ^finding rules do not match in the hunt
-	{ kind = "boxes", screen = "^confirm", key = "^Confirm%.lua:%d+%(Widgets%.lua%) Frame over Ride%.lua:%d+ Frame", reason = "Waiting for the driver: the rider level chip sits at the top right corner of the radar's square holder on purpose (allow.lua:27)" },
+	{ kind = "boxes", screen = "^confirm", key = "^Booking%.lua:%d+%(Widgets%.lua%) Frame over Ride%.lua:%d+ Frame", reason = "Waiting for the driver: the rider level chip sits at the top right corner of the radar's square holder on purpose (allow.lua:27)" },
 	{ kind = "boxes", screen = "^confirm", key = "^Window%.lua:%d+%(Widgets%.lua%) Button over Ride%.lua:%d+ Frame", reason = "Waiting for the driver: the window's round buttons lie over the top right corner of the radar's square holder on purpose (allow.lua:37)" },
 	{ kind = "boxes", screen = "^confirm", key = "^Phone%.lua:%d+ Button over Ride%.lua:%d+ Frame", reason = "Waiting for the driver: the window's fold button lies over the top right corner of the radar's square holder on purpose (allow.lua:37)" },
 	{ kind = "chrome", screen = "^confirm", key = "^Ride%.lua:%d+ Frame", reason = "Waiting for the driver: the radar's square holder lies under the header's corner on purpose (allow.lua:38)" },

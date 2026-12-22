@@ -1,8 +1,8 @@
 -- Module: UI.Rider.Confirm
 -- Purpose: Confirm screen (book a driver, request via the secure button), and the side pane the Finding screen shares
 --   (Mod.side; the Finding screen itself is in UI.Rider.Ride).
--- API: UI.TierChip, UI.RaincheckCover
--- Internals: buildConfirm, Mod.rankOnCard, Mod.glowOnCard (2.9.0 GLOW UP badge; UI.Rider.Pay's helpers at run time), buildFinding (hands on to UI.Rider.Ride), leaveGroup, tierChip, stackCard, raincheckFor, side, aboutLines,
+-- API: UI.RaincheckCover
+-- Internals: buildConfirm, Mod.rankOnCard, Mod.glowOnCard (2.9.0 GLOW UP badge; UI.Rider.Pay's helpers at run time), buildFinding (hands on to UI.Rider.Ride), leaveGroup and tierChip (UI.Rider.Booking's), stackCard, raincheckFor, side, aboutLines,
 --   widenDial, foldedAbout, foldBuild, foldLayout, sideUpdate, ridesWith, againLine, againChip, aboutBuild, wideBlocks, ROW_AGAIN
 -- Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Cards, UI.Rider.Booking
 -- Sets: HomeMap's m.avoid and m.visBottom on its strip
@@ -33,7 +33,6 @@ local N = KitMod.N
 local PAD = KitMod.PAD
 local S = KitMod.S
 local call = KitMod.call
-local clamp = KitMod.clamp
 local duration = KitMod.duration
 local inCombat = KitMod.inCombat
 local money = KitMod.money
@@ -57,6 +56,7 @@ local usualSummon = CardsMod.usualSummon
 local heartButton = CardsMod.heartButton
 local isFav = CardsMod.isFav
 local paintVigSurface = CardsMod.paintVigSurface
+local leaveGroup = Booking.leaveGroup
 local T = W.Theme
 local A = T.Animate
 local Try = T.Try
@@ -73,19 +73,6 @@ local function backHeader(s, title)
 	s.title = T.Text(s.frame, "heading", "white", "LEFT", "bold")
 	s.title:SetPoint("LEFT", s.back, "RIGHT", 12, 0)
 	s.title:SetText(title)
-end
-
-local function leaveGroup()
-	local ok
-	if type(W.LeaveGroup) == "function" then
-		ok = call(W.LeaveGroup)
-	else
-		local fn = type(C_PartyInfo) == "table" and C_PartyInfo.LeaveParty or nil
-		if type(fn) ~= "function" then fn = LeaveParty end
-		ok = type(fn) == "function" and pcall(fn)
-	end
-	if ok then UI.Toast(W.L["You left your group"], "info") else UI.Toast(W.L["Leave your group from your portrait menu"], "warn") end
-	W.After(0.5, function() UI.Refresh(true) end)
 end
 
 -- A held raincheck this driver would take: id, cover (copper), or nil. The rider's
@@ -1058,40 +1045,6 @@ local function buildConfirm(body)
 	return s
 end
 
--- The rider's level chip ("Silver rider"); hidden before the first level.
-local function tierChip(parent)
-	local c = T.Chip(parent, "", "white")
-	c:EnableMouse(true)
-	T.Tip(c, W.L["Your rider level"], function()
-		local tier, rides, _, nextAt = nil, nil, nil, nil
-		if type(W.TierProgress) == "function" then tier, rides, _, nextAt = call(W.TierProgress) end
-		rides = N(rides)
-		if nextAt and rides then
-			local n = nextAt - rides
-			return W.L["Bronze from 3 rides, Silver from 10, Gold from 25."] .. " " .. W.Plural(n, "%d more ride to the next level.", "%d more rides to the next level.")
-		end
-		return W.L["Bronze from 3 rides, Silver from 10, Gold from 25. Drivers see your level."]
-	end)
-	function c.Update(self)
-		if not W.Advanced() then
-			self:Hide()
-			return
-		end
-		local tier = type(W.Tier) == "function" and N(call(W.Tier)) or 0
-		tier = clamp(math.floor(tier or 0), 0, 3)
-		if tier < 1 then
-			self:Hide()
-			return
-		end
-		local name = type(W.TierName) == "function" and S(call(W.TierName, tier)) or T.TIER[tier].name
-		self:SetChip(W.Lf("%s rider", name), T.TIER[tier].colour)
-		self:Show()
-	end
-	c:Hide()
-	return c
-end
-UI.TierChip = tierChip
-
 ---------------------------------------------------------------------------
 -- Unfolded (SPEC7 2.8 "confirm", also Finding): booking left, the trip on the map right
 ---------------------------------------------------------------------------
@@ -1435,5 +1388,5 @@ end
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.buildConfirm = buildConfirm
 function Mod.buildFinding(body) return W.Mod("UI.Rider.Ride").buildFinding(body) end -- (its code is in UI/Rider/Ride.lua, loaded later)
-Mod.leaveGroup = leaveGroup
-Mod.tierChip = tierChip
+Mod.leaveGroup = leaveGroup -- (these two are UI.Rider.Booking's: Ride and Done ask for them here)
+Mod.tierChip = Booking.tierChip

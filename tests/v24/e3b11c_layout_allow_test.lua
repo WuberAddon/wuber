@@ -18,8 +18,8 @@ test("e3b-11c: hunt allow-list covers splash (F033) and finding radar corner (F0
 	-- F037-F042, F049: finding-screen radar corner (Fold.Page() == "confirm" in hunt)
 	ok(U.allowed("confirm/folded", {
 		kind = "boxes",
-		key = "Confirm.lua:648(Widgets.lua) Frame over Ride.lua:1800 Frame",
-		what = 'Confirm.lua:648(Widgets.lua) Frame "Silver rider"',
+		key = "Booking.lua:780(Widgets.lua) Frame over Ride.lua:1800 Frame",
+		what = 'Booking.lua:780(Widgets.lua) Frame "Silver rider"',
 		detail = "half over Ride.lua:1800 Frame",
 	}) ~= nil, "finding tier chip over radar corner is allowed")
 

@@ -1,8 +1,8 @@
 -- Module: UI.Rider.Booking
 -- Purpose: the booking widgets Confirm, Finding and the Found screen share: the Fly-vs-Summon dial
---   (and its pure score), and the "Brill -> Undercity" route header.
+--   (and its pure score), the "Brill -> Undercity" route header, "Leave group" and the rider's level chip.
 -- API: Booking.CrossWord, Booking.Dial, Booking.RouteHeader, Booking.Score, Booking.DialInfo, Booking.Verdict,
---   Booking.RouteFrom, Booking.Via
+--   Booking.RouteFrom, Booking.Via, Booking.leaveGroup, Booking.tierChip, UI.TierChip
 -- Internals: tanh, arcPoint, fitOrigin
 -- Uses: UI.Kit
 -- Later: (none)
@@ -35,6 +35,7 @@ local KitMod = W.Mod("UI.Kit")
 local N = KitMod.N
 local S = KitMod.S
 local call = KitMod.call
+local clamp = KitMod.clamp
 local duration = KitMod.duration
 local money = KitMod.money
 local setShown = KitMod.setShown
@@ -777,6 +778,59 @@ function Mod.RouteHeader(parent, w)
 	end
 	return h
 end
+
+---------------------------------------------------------------------------
+-- Leaving a group and the rider's level chip (Confirm, Finding, the Found screen and Done share them)
+---------------------------------------------------------------------------
+
+local function leaveGroup()
+	local ok
+	if type(W.LeaveGroup) == "function" then
+		ok = call(W.LeaveGroup)
+	else
+		local fn = type(C_PartyInfo) == "table" and C_PartyInfo.LeaveParty or nil
+		if type(fn) ~= "function" then fn = LeaveParty end
+		ok = type(fn) == "function" and pcall(fn)
+	end
+	if ok then UI.Toast(W.L["You left your group"], "info") else UI.Toast(W.L["Leave your group from your portrait menu"], "warn") end
+	W.After(0.5, function() UI.Refresh(true) end)
+end
+
+-- The rider's level chip ("Silver rider"); hidden before the first level.
+local function tierChip(parent)
+	local c = T.Chip(parent, "", "white")
+	c:EnableMouse(true)
+	T.Tip(c, W.L["Your rider level"], function()
+		local tier, rides, _, nextAt = nil, nil, nil, nil
+		if type(W.TierProgress) == "function" then tier, rides, _, nextAt = call(W.TierProgress) end
+		rides = N(rides)
+		if nextAt and rides then
+			local n = nextAt - rides
+			return W.L["Bronze from 3 rides, Silver from 10, Gold from 25."] .. " " .. W.Plural(n, "%d more ride to the next level.", "%d more rides to the next level.")
+		end
+		return W.L["Bronze from 3 rides, Silver from 10, Gold from 25. Drivers see your level."]
+	end)
+	function c.Update(self)
+		if not W.Advanced() then
+			self:Hide()
+			return
+		end
+		local tier = type(W.Tier) == "function" and N(call(W.Tier)) or 0
+		tier = clamp(math.floor(tier or 0), 0, 3)
+		if tier < 1 then
+			self:Hide()
+			return
+		end
+		local name = type(W.TierName) == "function" and S(call(W.TierName, tier)) or T.TIER[tier].name
+		self:SetChip(W.Lf("%s rider", name), T.TIER[tier].colour)
+		self:Show()
+	end
+	c:Hide()
+	return c
+end
+UI.TierChip = tierChip
+
+Mod.leaveGroup, Mod.tierChip = leaveGroup, tierChip
 
 -- the rider moved: shown headers say where from now
 local function refreshHeaders()
