@@ -579,13 +579,13 @@ local function unread(name, old, new, mine)
 		or (old.house and not new.house) or (mine ~= "cover" and (old.cover or 0) > (new.cover or 0))
 end
 
--- `old` counts until the new words can have been read. The time runs from the first frame that has them on the screen, so a game that
--- stands still right after the redraw gives no click away. (No frame at all: three seconds, never a button that is off for good.)
+-- `old` counts until the new words can have been read: half a second from the redraw, or from the first frame that has them on the
+-- screen when the game stood still between the two. (No frame at all: three seconds, never a button that is off for good.)
 local function toRead(rec, old, t)
 	local wait = {}
 	rec.was, rec.wasUntil, rec.wait = old, t + 3, wait
 	W.After(0, function()
-		if rec.wait == wait then rec.wasUntil, rec.wait = now() + UNREAD, nil end
+		if rec.wait == wait then rec.wasUntil, rec.wait = (now() - t > OPENING and now() or t) + UNREAD, nil end
 	end)
 end
 
