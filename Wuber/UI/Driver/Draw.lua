@@ -81,6 +81,7 @@ end
 -- Version 3: what the page says (Mod.Data) and what its buttons do (Mod.Acts). Mod.Data({ view = }, out) -> out filled again, or
 -- nil: there is nothing to show now. Views:
 --   "channel" "chosen"  text: Wuber is not on its channel; listed where the driver stands, not where they chose
+--   "asked"    text, tip, tipTitle: where the riders who asked want to go, and how many only looked (under the header that counts them)
 --   "facts"    list { id, icon, tone, text, tip, tipTitle }: danger, streak, shift, praise (only with arg.calm), pioneer
 --   "ready"    title, rows { id, text, fix1, fix2, fix3 (offers) }: what is missing before the driver can start
 --   "owing" "left"  title, rows { id, title, sub, tone, block, dismiss (offers) }: who left after and before the summon
@@ -108,6 +109,13 @@ local function hourCardDue()
 	return D.ShowWuberHourCard ~= nil and D.ShowWuberHourCard() == true and not (D.WuberHourPopShown and D.WuberHourPopShown())
 end
 
+-- The header of an open driver counts the riders who asked in the last minutes. While it does, no other line of the page counts them:
+-- "asked" stands under it with what it leaves out, and the waiting room (once) says neither them nor the busy hour a card counts down to.
+local function counted()
+	local says = D.OpenHeaderState and D.OpenHeaderState() or nil
+	return says ~= nil and says.sub ~= nil
+end
+
 -- [data]
 local TONES = { muted = "quiet", white = "white", red = "warn", gold = "fare", amber = "waiting" }
 local runs = {} -- [id of a fix] = what its button does: a click runs the one that was drawn
@@ -117,6 +125,12 @@ local function offer(o, act, arg, label, tip, tipTitle, style)
 	o = o or {}
 	o.act, o.arg, o.label, o.tip, o.tipTitle, o.style = act, arg, label, tip, tipTitle, style
 	return o
+end
+
+-- a sentence of a text for another one
+local function swap(text, old, new)
+	local a, b = text:find(old, 1, true)
+	return a and text:sub(1, a - 1) .. new .. text:sub(b + 1) or text
 end
 
 local function setTip(out, title, tip) out.tipTitle, out.tip = title, tip end
@@ -174,6 +188,37 @@ local function chosenData(out)
 	local chosen = dr("IsOpen") == true and not RaidMode() and D.Role() ~= "helper" and dr("ChosenMismatch") or nil
 	out.text = chosen and W.Lf("You're listed where you stand: go to %s to be listed there", W.PlaceLabel(chosen)) or nil
 	return out.text and out or nil
+end
+
+local function askedData(out)
+	local BZ = W.BusyZones
+	if #Queue() > 0 or not counted() then return nil end
+	local s = call(BZ.Summary)
+	if type(s) ~= "table" then return nil end
+	local top, looked = type(s.zones) == "table" and s.zones[1] or nil, N(s.checking) or 0
+	out.text = type(top) == "table" and S(top.zone) and N(top.riders) and W.Lf("%d of them to %s", top.riders, W.PlaceLabel(top.zone)) or nil
+	if looked > 0 then
+		local most = s.capped == true and N(BZ.MAX) and looked >= BZ.MAX
+		local line = most and W.Plural(looked, "%d+ Wuber players checked for drivers", "%d+ Wuber players checked for drivers")
+			or W.Plural(looked, "%d Wuber player checked for drivers", "%d Wuber players checked for drivers")
+		out.text = out.text and out.text .. " · " .. line or line
+	end
+	setTip(out, W.L["Riders looking"], W.L["Wuber players who asked for a driver in the last 10 minutes, each counted once. Wuber does not know where riders stand: a zone shows only when a rider asked you for a summon to a place in it."])
+	return out.text and out or nil
+end
+local function once(stay, at)
+	if not stay then return nil end
+	local ten, BZ = D.TenMoreInfo and D.TenMoreInfo(at) or nil, W.BusyZones
+	if ten and ten.mode == "offer" then
+		stay = swap(stay, W.Plural(ten.mins, "Don't leave now: it usually gets busy in %d minute.", "Don't leave now: it usually gets busy in %d minutes."),
+			W.L["It can take a while. That is normal."])
+	end
+	if counted() then
+		local s = call(BZ.Summary, "asking")
+		stay = swap(stay, "\n\n" .. W.Plural(N(s.asking), "%d rider looked in the last %d minutes", "%d riders looked in the last %d minutes",
+			math.max(1, math.floor((N(BZ.WINDOW) or 600) / 60))), "")
+	end
+	return stay
 end
 
 -- DR.Readiness() lines that are not ok, each with its ways out, and what only this page knows. While raid summons run only the
@@ -350,7 +395,7 @@ local function ridersData(out, arg)
 	out.coach = here > 0 and W.db and not W.db.holdTip and W.L["Tip: hold a name (or tap its Options button) for more."] or nil
 	if here == 0 then
 		out.emptyKept = emptyInto(out.emptyKept or {}, #all, out.filter, helper)
-		if #all == 0 and not helper and not raidCardDue() then out.stay = D.StayLine(false, arg.at) end
+		if #all == 0 and not helper and not raidCardDue() then out.stay = once(D.StayLine(false, arg.at), arg.at) end
 		if out.stay then out.stayTip = closeWords() else out.empty = out.emptyKept end
 	end
 	return out
@@ -541,7 +586,7 @@ local function providerData(out)
 end
 
 local VIEWS = {
-	facts = factsData, channel = channelData, chosen = chosenData, ready = readyData, owing = owingData, left = leftData,
+	facts = factsData, asked = askedData, channel = channelData, chosen = chosenData, ready = readyData, owing = owingData, left = leftData,
 	raidcard = raidCardData, hour = hourData, finder = finderData, riders = ridersData, crew = crewData, join = joinData, hint = hintData,
 	business = businessData, today = todayData, rank = rankData, best = bestData, provider = providerData,
 }
@@ -727,13 +772,14 @@ local function note(icon, tone, field)
 			return f
 		end,
 		paint = function(f, d)
-			f.note.text = d.text
+			f.note.text, f.note.tip, f.note.tipTitle = d.text, d.tip, d.tipTitle
 			return paintFact(f, f.note)
 		end,
 		off = function(f) setShown(f.text, false) end,
 	}
 end
 parts.channel, parts.chosen = note("speaker", "waiting", "channelNote"), note("pin", "waiting", "chosenNote")
+parts.asked = note("pin", "quiet", "askedNote")
 
 local FACTS = { "danger", "streak", "shift", "praise", "pioneer" }
 local FACT_NAME = { streak = "streakLine", shift = "shiftLine", praise = "praiseLine", pioneer = "pioneerLine" }
@@ -1440,7 +1486,6 @@ local function drawBusiness(v, y, places)
 	ARG.places = nil
 	local links, key = v.links, ""
 	links.blocked.count = d.count
-	words(links.blocked.badge, d.count > 99 and "99" or tostring(d.count))
 	if links.blocked.label == nil or links.blocked.saidNow ~= d.blockedText then
 		links.blocked.saidNow = d.blockedText
 		links.blocked:SetLabel(d.blockedText)
@@ -1461,7 +1506,19 @@ local function drawBusiness(v, y, places)
 			p.value:SetTextColor(T.RGB(d.placesTone))
 		end
 	end
-	y = y + GAP.above + 13 + (N(v.businessHead.gap) or 8)
+	if not v.businessLook then
+		v.businessLook = true
+		local g = v.business -- (glass, as the riders' card, in the place of the see-through one)
+		if g.edge then g.edge:SetShown(false) end
+		g.bg:SetShown(false)
+		g.surface = T.Surface(g, "plain")
+		g.bg, g.edge = g.surface.fill, g.surface.edge
+		T.SetFont(v.businessHead, "heading", "bold")
+		words(v.businessHead, W.L["Your business"], "white")
+	end
+	y = y + GAP.above
+	T.PlaceOnce(v.businessHead, "TOPLEFT", v.scroll.content, "TOPLEFT", PAD + 4, -y)
+	y = y + GAP.head
 	T.PlaceOnce(v.business, "TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
 	return y + (N(v.business.height) or 0)
 end
@@ -1490,6 +1547,7 @@ local function drawConsole(v)
 	y = D.DrawReach and D.DrawReach(v, y) or y -- (UI.Driver.Reach, "Can riders see you?"; nothing after a /reload with the old file list)
 	local head = BuildMod.drawOpenHeader(v, y)
 	y = head > y and head + 4 or y -- (its own air is a caption's)
+	y = part(v, "asked", y, t)
 	y = part(v, "chosen", y, t)
 	y = BuildMod.drawTenMore(v, y, t)
 	y = part(v, "finder", y, t)
@@ -1525,7 +1583,9 @@ local function drawConsole(v)
 		elseif DemandMod.drawLine then
 			y = DemandMod.drawLine(v, y)
 		end
-		if DemandMod.drawBusy then y = DemandMod.drawBusy(v, y) end
+		if counted() then -- ("asked" says the rest)
+			if DemandMod.hideBusy then DemandMod.hideBusy(v) end
+		elseif DemandMod.drawBusy then y = DemandMod.drawBusy(v, y) end
 		y = drawQueue(v, y, t)
 		if wide then
 			if D.HidePlacesPill then D.HidePlacesPill(v) end
@@ -1592,7 +1652,7 @@ function D.DrawConsoleSide(v, t)
 	end
 	if p.softFor ~= #p.chips then -- (each row goes soft at the edge by itself)
 		p.softFor, c.soft = #p.chips, { p.today, p.rank }
-		for _, list in ipairs({ { p.parts.crew }, p.chips, { p.wanted }, { p.heat } }) do for _, f in ipairs(list) do c.soft[#c.soft + 1] = f end end
+		for _, list in ipairs({ { p.parts.crew }, p.chips, { p.wanted }, { p.heat }, { p.top } }) do for _, f in ipairs(list) do c.soft[#c.soft + 1] = f end end
 	end
 	c:Layout()
 	c:Soften()

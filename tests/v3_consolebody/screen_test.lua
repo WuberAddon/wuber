@@ -187,3 +187,31 @@ test("v3 page: a redraw that changes nothing builds nothing", function()
 		T.clean(w)
 	end
 end)
+
+test("v3 page: the riders who asked and the busy hour are each said once", function()
+	local asked = { riders = 9, asking = 5, checking = 4, zones = { { zone = "Orgrimmar", riders = 2 } } }
+	local w, a, v, redraw = page({ asked = asked, soon = 12 })
+	local function count(words)
+		local n = 0
+		for _, text in ipairs(a:visibleTexts()) do n = n + select(2, text:gsub(words, "")) end
+		return n
+	end
+	eq(count("5 riders"), 1, "how many asked")
+	eq(count("2 of them to Orgrimmar"), 1, "where to")
+	eq(count("4 Wuber players checked"), 1, "how many only looked")
+	eq(count("Busy hour in 12 min") + count("busy in 12 minutes"), 1, "the busy hour")
+	-- without the header's count (nobody asked, some looked) the older line says it
+	S.data({ W = a.W, data = { asked = { riders = 4, asking = 0, checking = 4, zones = {} } } })
+	redraw()
+	eq(count("4 Wuber players checked"), 1, "how many looked, once")
+	T.clean(w)
+end)
+
+test("v3 page: Blocked says its number once, in its words", function()
+	local w, a, v = page({ blocked = { "a", "b" } })
+	local row = v.links.blocked
+	a:scrollIntoView(row)
+	eq(row.title.wuberText, "Blocked (2)", "the row's words")
+	ok(not row.badge:IsShown() and not row.dot:IsShown(), "no second number at its picture")
+	T.clean(w)
+end)

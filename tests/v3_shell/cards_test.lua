@@ -97,7 +97,8 @@ test("v3 shell cards: the Drive console's cards have the look's line and no fill
 		w:advance(1)
 		plain(Th, v.qcards[1], id .. ", the queue card")
 		lined(Th, v.qcards[1], id .. ", the queue card")
-		clear(v.business, id .. ", Your business")
+		plain(Th, v.business, id .. ", Your business")
+		lined(Th, v.business, id .. ", Your business")
 	end
 	queue, DR.customers = {}, {}
 	W.Driver.RefreshNow()

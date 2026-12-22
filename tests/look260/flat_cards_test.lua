@@ -161,7 +161,7 @@ test("look260.flat cards: the Drive console's queue card and Your business are f
 	ok(card and card:IsVisible(), "the queue card shows")
 	eq(card.surface.kind, "plain", "the queue card is one of the look's plain cards") -- (3.0: drawn anew)
 	ok(H.visible(v.business), "Your business shows")
-	flat(Th, v.business, "panel", 0, "Your business")
+	eq(v.business.surface.kind, "plain", "Your business is one of the look's plain cards") -- (3.0: drawn anew)
 	T.clean(w)
 end)
 
@@ -193,6 +193,6 @@ test("look260.flat cards: under Daylight the fill and the edge follow that theme
 	local w2, a, W = console(threeRiders())
 	W.Theme.SetTheme("daylight")
 	w2:advance(1)
-	flat(W.Theme, W.Driver.ui.console.business, "panel", 0, "daylight: Your business")
+	eq(W.Driver.ui.console.business.surface.kind, "plain", "daylight: Your business")
 	T.clean(w2)
 end)

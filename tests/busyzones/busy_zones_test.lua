@@ -147,6 +147,13 @@ local function console(o)
 	return w, a, W, DR
 end
 
+-- (3.0) the header of an open driver counts the riders; the line under it says the rest, and the older line is away
+local function counts(a, text)
+	local n = 0
+	for _, t in ipairs(a:visibleTexts()) do if t:find(text, 1, true) then n = n + 1 end end
+	return n
+end
+
 test("busyzones: the Drive page line: hidden with nobody, then the riders and the busiest zone; a tap-free tip says what it knows", function()
 	local w, a, W = console()
 	local D = W.Driver
@@ -162,28 +169,27 @@ test("busyzones: the Drive page line: hidden with nobody, then the riders and th
 	W.BusyZones.Heard("bea jones", "org")
 	W.BusyZones.Heard("cal brown", "Ratchet")
 	D.RefreshNow()
-	eq(v.busy.text.wuberText, "3 riders asked for a summon in the last 10 minutes", "the riders asking")
-	ok(T.H.visible(v.busy.zone), "the busiest zone shows")
-	eq(v.busy.zone.wuberText, "2 of them to Orgrimmar", "the busiest zone")
-	ok(v.busy.checking and T.H.visible(v.busy.checking), "the quieter checking line shows")
-	eq(v.busy.checking.wuberText, "1 Wuber player checked for drivers", "one player checking")
-	ok(v.busy.zone:GetTop() <= v.busy.text:GetBottom(), "under the count")
-	ok(v.busy.checking:GetTop() <= v.busy.zone:GetBottom(), "checking under the zone")
-	ok(v.busy:GetBottom() <= v.busy.checking:GetBottom(), "inside the line's frame")
+	eq(counts(a, "3 riders asked for a ride in the last 10 minutes"), 1, "the riders asking, in the header")
+	eq(counts(a, "3 riders"), 1, "and nowhere else")
+	ok(not v.busy:IsShown(), "the older line is away")
+	local line = v.parts.asked
+	ok(line and T.H.visible(line), "the line under the header shows")
+	eq(v.askedNote.wuberText, "2 of them to Orgrimmar · 1 Wuber player checked for drivers", "the busiest zone, and one player checking")
+	ok(line:GetTop() <= v.openHeader:GetBottom() + 0.5, "under the count")
 	local qCard = (v.stayCard and v.stayCard:IsShown()) and v.stayCard or v.empty
-	ok(v.busy:GetBottom() > qCard:GetTop(), "above the riders")
+	ok(line:GetBottom() > qCard:GetTop(), "above the riders")
 	-- the probe: pointing at the line shows its tip, which says where the zone comes from
 	local S = T.H.state
-	S[v.busy].scripts.OnEnter(v.busy)
+	S[line].scripts.OnEnter(line)
 	local card = a.env.WuberTip
-	ok(card and card:IsShown() and W.Theme.TipOwner() == v.busy, "its tip card shows")
+	ok(card and card:IsShown() and W.Theme.TipOwner() == line, "its tip card shows")
 	eq(card.title.words, "Riders looking", "the tip's title")
 	ok(tostring(card.lines[1].words):find("does not know where riders stand", 1, true), "the tip is honest: " .. tostring(card.lines[1].words))
-	S[v.busy].scripts.OnLeave(v.busy)
+	S[line].scripts.OnLeave(line)
 	-- 10 minutes later: gone
 	w:advance(601)
 	D.RefreshNow()
-	ok(not v.busy:IsShown(), "gone after 10 minutes")
+	ok(not v.busy:IsShown() and not line:IsShown(), "gone after 10 minutes")
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
 end)
@@ -195,16 +201,17 @@ test("busyzones: the line on the unfolded console too; never for a helper or in 
 	W.BusyZones.Heard("ana smith", "Orgrimmar")
 	D.RefreshNow()
 	local v = D.ui.console
-	ok(v.busy and T.H.visible(v.busy), "the line shows unfolded")
-	eq(v.busy.text.wuberText, "1 rider asked for a summon in the last 10 minutes", "its words")
-	eq(v.busy.zone.wuberText, "1 of them to Orgrimmar", "its zone")
+	local line = v.parts.asked
+	ok(line and T.H.visible(line), "the line shows unfolded")
+	eq(counts(a, "1 rider asked for a ride in the last 10 minutes"), 1, "its words, in the header")
+	eq(v.askedNote.wuberText, "1 of them to Orgrimmar", "its zone")
 	W.Drive.Role = function() return "helper" end
 	D.RefreshNow()
-	ok(not (v.busy:IsShown() and T.H.visible(v.busy)), "a helper: no line")
+	ok(not T.H.visible(line) and not (v.busy and T.H.visible(v.busy)), "a helper: no line")
 	W.Drive.Role = function() return "driver" end
 	W.Drive.Mode = function() return "raid" end
 	D.RefreshNow()
-	ok(not (v.busy:IsShown() and T.H.visible(v.busy)), "raid summons: no line")
+	ok(not T.H.visible(line) and not (v.busy and T.H.visible(v.busy)), "raid summons: no line")
 	eq(#w.errors, 0, "no Lua errors: " .. table.concat(w.errors, "; "))
 	T.clean(w)
 end)
@@ -282,9 +289,8 @@ test("busyzones: 3 R and 40 Q-only; rider sending both R and Q counted once as a
 	eq(s.zones[1].zone, "Orgrimmar", "Orgrimmar first")
 	eq(s.zones[1].riders, 2, "2 to Orgrimmar")
 	D.RefreshNow()
-	eq(v.busy.text.wuberText, "3 riders asked for a summon in the last 10 minutes", "asking line")
-	eq(v.busy.zone.wuberText, "2 of them to Orgrimmar", "zone line")
-	eq(v.busy.checking.wuberText, "40 Wuber players checked for drivers", "checking line")
+	eq(counts(a, "3 riders asked for a ride in the last 10 minutes"), 1, "asking line")
+	eq(v.askedNote.wuberText, "2 of them to Orgrimmar · 40 Wuber players checked for drivers", "zone and checking line")
 	-- qonly1 now sends an R: moves from checking to asking
 	BZ.Heard("qonly1 test", "Undercity")
 	local s2 = BZ.Summary()

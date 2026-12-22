@@ -4,7 +4,7 @@
 --   simple, closed, paused, raid, helper, wizard (false: no crew set up), riders = { rider, ... }, stations = { station, ... },
 --   crew = { member, ... }, turns, shards, owing, left, ready = { line, ... }, ticks, danger = { level, seconds ago }, streak = { days,
 --   today }, shift (minutes left), raidCard, hour, praise, pioneer, chosen, note, finder ("listed", "open", "still"), join, hint,
---   today = { rides, copper }, rank = { rung, n }, avg, record, helped, hours, places, asked, blocked, filter
+--   today = { rides, copper }, rank = { rung, n }, avg, record, helped, hours, places, asked, soon (minutes to the busy hour), blocked, filter
 local S = {}
 
 function S.rider(name, state, o)
@@ -37,6 +37,7 @@ function S.data(g)
 	DR.Shards = always(d.shards or 14)
 	DR.LeftUnpaidList, DR.LeftEarlyList = always(d.owing or {}), always(d.left or {})
 	DR.DangerLevel = function() if d.danger then return d.danger[1], d.danger[2] end return 0 end
+	DR.BusySoon = always(d.soon)
 	DR.Streak = function() if d.streak then return d.streak[1], d.streak[2] end return 0, false end
 	DR.ChosenMismatch = always(d.chosen)
 	DR.BlockedList = always(d.blocked or {})
