@@ -937,8 +937,12 @@ local function buildClaimCard()
 	f.note:SetPoint("TOPRIGHT", f.when, "BOTTOMRIGHT", 0, -8)
 	Try(f.note, "SetWordWrap", true)
 	f.note:Hide()
+	-- as tall as its words (two lines where they are longer), never less than it was
+	local function promptHeight(self)
+		local width = self:GetWidth() - 32
+		return math.max(CLAIM_SHEET_H, self.card.topPad + 4 + T.FitPart(self.head, width) + 6 + T.FitPart(self.sub, width) + 14 + p:GetHeight() + 14)
+	end
 	function f.showPrompt(self, count)
-		self:SetHeight(CLAIM_SHEET_H)
 		self.claimCount = count
 		self.who:Hide()
 		self.ruleset:Hide()
@@ -950,6 +954,7 @@ local function buildClaimCard()
 		setShown(self.head, true)
 		setShown(self.sub, true)
 		setShown(self.claimBtn, true)
+		self:SetHeight(promptHeight(self))
 	end
 	function f.showDetails(self)
 		self:SetHeight(CLAIM_OPEN_H)
@@ -995,7 +1000,7 @@ function UI.PioneerClaimCard()
 	claimCard.news = x
 	claimCard:showPrompt(x.n)
 	news("NewsSeen", x)
-	placeRank(claimCard, CLAIM_SHEET_H)
+	placeRank(claimCard, claimCard:GetHeight())
 	if not (claimCard.open and claimCard:IsShown()) then claimCard:Open() end
 	ui.rankWatch = (ui.rankWatch or 0) + 1
 	local token = ui.rankWatch

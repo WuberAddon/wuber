@@ -542,7 +542,8 @@ local function snapshot(ctx)
 	local shown = {}
 	for _, f in ipairs(c.frames) do
 		local s = S[f]
-		if s.shown and U.isWuber(f) and H.visible(f) then shown[#shown + 1] = tostring(f) end
+		-- (a frame without a size is a clock, not something to see: it hides by itself when its work is done)
+		if s.shown and U.isWuber(f) and H.visible(f) and (tonumber(f:GetWidth()) or 0) > 0 and (tonumber(f:GetHeight()) or 0) > 0 then shown[#shown + 1] = tostring(f) end
 	end
 	local gt = c.env.GameTooltip
 	local fx = {}
