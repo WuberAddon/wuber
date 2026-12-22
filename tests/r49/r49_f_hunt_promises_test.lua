@@ -58,13 +58,13 @@ end)
 -- guard: the base already passes this; it pins the neighbouring path, a corner hit that is NOT the radar's stays reported
 test("r49-f: the hunt's radar-corner allowance covers only the Finding-your-driver confirm screen and only the radar frame", function()
 	local U = dofile("tests/hunt/lib/universal_util.lua")
-	local radar = { kind = "boxes", key = "Window.lua:730(Widgets.lua) Button over Confirm.lua:698 Frame", what = "Window.lua:730(Widgets.lua) Button", detail = "half over Confirm.lua:698 Frame" }
+	local radar = { kind = "boxes", key = "Window.lua:730(Widgets.lua) Button over Ride.lua:1800 Frame", what = "Window.lua:730(Widgets.lua) Button", detail = "half over Ride.lua:1800 Frame" }
 	ok(U.allowed("confirm/folded", radar) ~= nil, "the header button over the radar's corner is the meant overlap on confirm")
 	eq(U.allowed("home/folded", radar), nil, "the same hit on another screen is still a finding")
 	eq(U.allowed("trips/folded", radar), nil, "the same hit on Trips is still a finding")
 	eq(U.allowed("confirm/folded", { kind = "boxes", key = "Window.lua:730(Widgets.lua) Button over Trips.lua:99 Frame", what = "Window.lua:730(Widgets.lua) Button", detail = "half over Trips.lua:99 Frame" }), nil,
 		"a header button over any other frame on confirm is still a finding")
-	eq(U.allowed("confirm/folded", { kind = "windows", key = "Confirm.lua:698 Frame over WuberFrame", what = "Confirm.lua:698 Frame", detail = "over the window" }), nil,
+	eq(U.allowed("confirm/folded", { kind = "windows", key = "Ride.lua:1800 Frame over WuberFrame", what = "Ride.lua:1800 Frame", detail = "over the window" }), nil,
 		"another kind of hit on the radar frame is still a finding")
 end)
 

@@ -18,29 +18,29 @@ test("e3b-11c: hunt allow-list covers splash (F033) and finding radar corner (F0
 	-- F037-F042, F049: finding-screen radar corner (Fold.Page() == "confirm" in hunt)
 	ok(U.allowed("confirm/folded", {
 		kind = "boxes",
-		key = "Confirm.lua:648(Widgets.lua) Frame over Confirm.lua:698 Frame",
+		key = "Confirm.lua:648(Widgets.lua) Frame over Ride.lua:1800 Frame",
 		what = 'Confirm.lua:648(Widgets.lua) Frame "Silver rider"',
-		detail = "half over Confirm.lua:698 Frame",
+		detail = "half over Ride.lua:1800 Frame",
 	}) ~= nil, "finding tier chip over radar corner is allowed")
 
 	ok(U.allowed("confirm/folded", {
 		kind = "boxes",
-		key = "Window.lua:730(Widgets.lua) Button over Confirm.lua:698 Frame",
+		key = "Window.lua:730(Widgets.lua) Button over Ride.lua:1800 Frame",
 		what = "Window.lua:730(Widgets.lua) Button",
-		detail = "half over Confirm.lua:698 Frame",
+		detail = "half over Ride.lua:1800 Frame",
 	}) ~= nil, "finding window header button over radar corner is allowed")
 
 	ok(U.allowed("confirm/folded", {
 		kind = "boxes",
-		key = "Phone.lua:275 Button over Confirm.lua:698 Frame",
+		key = "Phone.lua:275 Button over Ride.lua:1800 Frame",
 		what = "Phone.lua:275 Button",
-		detail = "half over Confirm.lua:698 Frame",
+		detail = "half over Ride.lua:1800 Frame",
 	}) ~= nil, "finding fold button over radar corner is allowed")
 
 	ok(U.allowed("confirm/folded", {
 		kind = "chrome",
-		key = "Confirm.lua:698 Frame",
-		what = "Confirm.lua:698 Frame",
+		key = "Ride.lua:1800 Frame",
+		what = "Ride.lua:1800 Frame",
 		detail = "in the place of the header (32 x 32)",
 	}) ~= nil, "finding radar chrome is allowed")
 

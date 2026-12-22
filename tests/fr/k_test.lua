@@ -1,4 +1,4 @@
--- Fix round 2.4, group k: the booking card (Booking.lua) and the finding screen's pill (Confirm.lua)
+-- Fix round 2.4, group k: the booking card (Booking.lua) and the finding screen's pill (Ride.lua)
 local T = ...
 local test, ok, eq = T.test, T.ok, T.eq
 
@@ -26,7 +26,7 @@ test("fr.k: HUNT-143 the finding screen's second Leave group pill has a tooltip"
 	local Confirm = r.W.Mod("UI.Rider.Confirm")
 	local Booking = r.W.Mod("UI.Rider.Booking")
 	ok(Confirm and Booking, "modules")
-	local src = T.readFile(T.dir .. "/../Wuber/UI/Rider/Confirm.lua")
+	local src = T.readFile(T.dir .. "/../Wuber/UI/Rider/Confirm.lua") .. T.readFile(T.dir .. "/../Wuber/UI/Rider/Ride.lua") -- (Finding is in Ride.lua)
 	local n = 0
 	for _ in src:gmatch('T%.Tip%(s%.leave, W%.L%["Leave group"%]') do n = n + 1 end
 	ok(n >= 2, "both Leave group pills have T.Tip: " .. n)

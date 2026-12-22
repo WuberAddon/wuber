@@ -37,8 +37,8 @@ U.HUNT_ALLOW = {
 	-- the big Drive BUTTON (not its console list) lifted above the opened-out phone when no clear place is left beside it:
 	-- the documented fallback (Drive/Button.lua 340-344, 434-440). The console list over the phone stays reported (HUNT-92).
 	{ kind = "windows", key = "^WuberDriveButton over WuberFrame$", reason = "no clear place beside the opened-out phone: the big button goes above it (Drive/Button.lua, BRIEF18)" },
-	-- Finding your driver: the route pill sits over the radar's top left corner on purpose (Rider/Confirm.lua:641, "the route header")
-	{ kind = "boxes", key = "^Booking%.lua:%d+.- over Confirm%.lua:%d+", reason = "Finding your driver: the route pill lies over the radar's corner on purpose (Confirm.lua:641)" },
+	-- Finding your driver: the route pill sits over the radar's top left corner on purpose (Rider/Ride.lua buildFinding, "the route header")
+	{ kind = "boxes", screen = "^confirm", key = "^Booking%.lua:%d+.- over Ride%.lua:%d+ Frame", reason = "Finding your driver: the route pill lies over the radar's corner on purpose (Ride.lua buildFinding)" },
 	-- a route pill's words sit under its opaque pill, which hides the map pin they seem to straddle (the pill over the pin is allowed in allow.lua)
 	{ kind = "straddle", key = "^Booking%.lua:%d+.- straddles HomeMap%.lua:%d+", reason = "the route pill is opaque and lies over the map strip on purpose: only a pin's edge peeks out" },
 	-- the ride screen's big title ("Time to pay", "You've arrived") is drawn over the map strip on purpose (Rider/Ride.lua:261-278)
@@ -69,11 +69,14 @@ U.HUNT_ALLOW = {
 	{ kind = "windows", key = " over WuberBug$", reason = "the /wuber bug window is a window of its own; the phone's or the button's top layers lie over it (the other order of an allowed pair)" },
 	-- F033: the splash screen (Phone.lua:51-69) covers the whole window on purpose while it plays
 	{ kind = "chrome", key = "^Phone%.lua:%d+ Frame", what = "Summons, on demand", reason = "the splash screen covers the whole window on purpose while it plays (Phone.lua:51-69)" },
-	-- F037-F042, F049: Finding your driver (Confirm.lua:698 radar) shares Fold.Page() == "confirm", so allow.lua's ^finding rules do not match in the hunt
-	{ kind = "boxes", screen = "^confirm", key = "^Confirm%.lua:%d+%(Widgets%.lua%) Frame over Confirm%.lua:%d+ Frame", reason = "Waiting for the driver: the rider level chip sits at the top right corner of the radar's square holder on purpose (allow.lua:27)" },
-	{ kind = "boxes", screen = "^confirm", key = "^Window%.lua:%d+%(Widgets%.lua%) Button over Confirm%.lua:%d+ Frame", reason = "Waiting for the driver: the window's round buttons lie over the top right corner of the radar's square holder on purpose (allow.lua:37)" },
-	{ kind = "boxes", screen = "^confirm", key = "^Phone%.lua:%d+ Button over Confirm%.lua:%d+ Frame", reason = "Waiting for the driver: the window's fold button lies over the top right corner of the radar's square holder on purpose (allow.lua:37)" },
-	{ kind = "chrome", screen = "^confirm", key = "^Confirm%.lua:%d+ Frame", reason = "Waiting for the driver: the radar's square holder lies under the header's corner on purpose (allow.lua:38)" },
+	-- F037-F042, F049: Finding your driver (Ride.lua buildFinding: the radar) shares Fold.Page() == "confirm", so allow.lua's ^finding rules do not match in the hunt
+	{ kind = "boxes", screen = "^confirm", key = "^Confirm%.lua:%d+%(Widgets%.lua%) Frame over Ride%.lua:%d+ Frame", reason = "Waiting for the driver: the rider level chip sits at the top right corner of the radar's square holder on purpose (allow.lua:27)" },
+	{ kind = "boxes", screen = "^confirm", key = "^Window%.lua:%d+%(Widgets%.lua%) Button over Ride%.lua:%d+ Frame", reason = "Waiting for the driver: the window's round buttons lie over the top right corner of the radar's square holder on purpose (allow.lua:37)" },
+	{ kind = "boxes", screen = "^confirm", key = "^Phone%.lua:%d+ Button over Ride%.lua:%d+ Frame", reason = "Waiting for the driver: the window's fold button lies over the top right corner of the radar's square holder on purpose (allow.lua:37)" },
+	{ kind = "chrome", screen = "^confirm", key = "^Ride%.lua:%d+ Frame", reason = "Waiting for the driver: the radar's square holder lies under the header's corner on purpose (allow.lua:38)" },
+	-- (3.0) Finding moved to Ride.lua: these two stay for Confirm's own pin, which the header's buttons lie over (allow.lua confirm_dial_low)
+	{ kind = "boxes", screen = "^confirm", key = "^Window%.lua:%d+%(Widgets%.lua%) Button over Confirm%.lua:%d+ Frame", reason = "Confirm: the destination pin is part of the map strip the window's round buttons lie on" },
+	{ kind = "chrome", screen = "^confirm", key = "^Confirm%.lua:%d+ Frame", reason = "Confirm: the destination pin is part of the map strip the header lies on" },
 }
 
 -- Rounding of what the layout engine scanned. tests/layout/engine.lua drops a box that lies whole under another only with a slop

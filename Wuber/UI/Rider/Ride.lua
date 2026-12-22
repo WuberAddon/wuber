@@ -2,10 +2,11 @@
 -- Purpose: The Driver-found screen (accepted to paying: steps, invite, portal, arrived, pay) and
 --   UI.DoAction. (design 4, C) A back chevron at its top left (s.back) shows Home with the tabs; the ride carries on.
 --   (2.6.0 look) When you pay, the status bar sits in the pay card right under the tip row and the card fits it.
+--   Also the Finding screen (the request waits for its answer: the countdown and Cancel request).
 -- API: UI.DoAction, UI.FlexText, UI.RitualText
--- Internals: buildFound, invitePending, buildKitchen, kitchenTick, passTick, verAtLeast, founderLook,
+-- Internals: buildFound, buildFinding, leaveRow, invitePending, buildKitchen, kitchenTick, passTick, verAtLeast, founderLook,
 --   fitHeader (Mod.fitHeader), Mod.crewWait (2.5.2: the summon waits for a clicker), s.payRows (the pay card's rows)
--- Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Confirm, UI.Rider.Booking
+-- Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Confirm (sideUpdate: the map pane Finding shares), UI.Rider.Booking
 -- Later: UI.Share (the share pill's registration, at run time)
 -- Events: listens Listen RITUAL; fires (none)
 -- Standalone: no
@@ -23,6 +24,7 @@ local Booking = W.Mod("UI.Rider.Booking")
 local INNER = KitMod.INNER
 local N = KitMod.N
 local PAD = KitMod.PAD
+local REQUEST_TIMEOUT = KitMod.REQUEST_TIMEOUT
 local RIDE_RANK = KitMod.RIDE_RANK
 local S = KitMod.S
 local duration = KitMod.duration
@@ -30,6 +32,7 @@ local ui = KitMod.ui
 local WIN_W = KitMod.WIN_W
 local call = KitMod.call
 local cancellable = KitMod.cancellable
+local clamp = KitMod.clamp
 local inCombat = KitMod.inCombat
 local inGroup = KitMod.inGroup
 local inGroupWith = KitMod.inGroupWith
@@ -1789,9 +1792,210 @@ function Mod.crewWait(rv)
 	return type(g) == "table" and g.phase == "w" and (N(rv.rank) or 0) < RIDE_RANK.summoning
 end
 
+---------------------------------------------------------------------------
+-- Screen: Finding your driver (its map pane is Confirm's: ConfirmMod.sideUpdate)
+---------------------------------------------------------------------------
+
+local function leaveRow(s, f, y)
+	s.group = T.Text(f, "sub", "red", "CENTER", "medium")
+	s.group:SetPoint("TOP", f, "TOP", 0, y)
+	s.group:SetWidth(INNER)
+	Try(s.group, "SetWordWrap", true)
+	-- (a longer word: the pill's box grows it to its words, from 130)
+	s.leave = T.Pill(f, W.L["Leave group"], "dark", 130, 32)
+	s.leave:SetPoint("TOP", s.group, "BOTTOM", 0, -8)
+	safeScript(s.leave, "OnClick", leaveGroup)
+	T.Tip(s.leave, W.L["Leave group"], W.L["Leave your group so the driver can invite you to theirs."]) -- (HUNT-143) same words as the first pill
+	s.group:Hide()
+	s.leave:Hide()
+end
+
+local function buildFinding(body)
+	local s = { frame = CreateFrame("Frame", nil, body) }
+	local f = s.frame
+	f:SetAllPoints(body)
+	f:Hide()
+	local radar = CreateFrame("Frame", nil, f)
+	radar:SetSize(290, 290)
+	radar:SetPoint("TOP", f, "TOP", 0, -10)
+	s.radar = radar
+	for i, size in ipairs({ 280, 190, 100 }) do
+		local r = T.Tex(radar, "ring", "BACKGROUND", i)
+		r:SetSize(size, size)
+		r:SetPoint("CENTER", radar, "CENTER")
+		r:SetVertexColor(1, 1, 1, 0.07)
+	end
+	s.sweep = T.Tex(radar, "radar_vm", "ARTWORK")
+	s.sweep:SetSize(280, 280)
+	s.sweep:SetPoint("CENTER", radar, "CENTER")
+	s.sweep:SetVertexColor(1, 1, 1, 0.6)
+	s.pulse = A.Pulse(radar, { size = 290, colour = "magenta", alpha = 0.45, period = 2.4, rings = 3, from = 0.22, start = false })
+	local centre = CreateFrame("Frame", nil, radar)
+	centre:SetSize(84, 84)
+	centre:SetPoint("CENTER", radar, "CENTER")
+	centre:SetFrameLevel(s.pulse.frame:GetFrameLevel() + 3)
+	local ring = T.Circle(centre, 84, "black", "BACKGROUND")
+	ring:SetPoint("CENTER", centre, "CENTER")
+	local art = T.Tex(centre, "crest", "ARTWORK") -- (2.6.0) the logo's crest on the radar, not the small portal
+	art:SetSize(74, 74)
+	art:SetPoint("CENTER", centre, "CENTER")
+	s.centre = centre
+	-- (arcane fx) the wisp swarm circling behind the portal disc while the request waits: a light accent, drawn on
+	-- Full only (W.FX hides it on Light / Off / Reduce motion), click-through, under the disc
+	if W.FX and type(W.FX.Flipbook) == "function" then
+		local okW, wisps = pcall(W.FX.Flipbook, radar, "wisp_swarm", 112)
+		if okW and wisps then
+			wisps:SetPoint("CENTER", radar, "CENTER", 0, 0)
+			wisps:SetAlpha(0.75)
+			wisps:SetFrameLevel(math.max(N(radar:GetFrameLevel()) or 1, (N(centre:GetFrameLevel()) or 2) - 1))
+			s.wisps = wisps
+		end
+	end
+
+	s.title = T.Text(f, "display", "white", "CENTER", "bold")
+	s.title:SetPoint("TOP", f, "TOP", 0, -310)
+	s.title:SetText(W.L["Finding your driver"])
+	-- (a longer title: held to the window's width, then fitted; a title that fits keeps its size)
+	if type(T.MeasureText) == "function" and (N(T.MeasureText(W.L["Finding your driver"], "display", "bold")) or 0) * 1.06 > INNER then s.title:SetWidth(INNER) end
+	s.sub = T.Text(f, "body", "muted", "CENTER", "regular")
+	s.sub:SetPoint("TOP", s.title, "BOTTOM", 0, -8)
+	s.sub:SetWidth(INNER)
+	Try(s.sub, "SetWordWrap", true)
+	Try(s.sub, "SetMaxLines", 0)
+	local track = CreateFrame("Frame", nil, f)
+	track:SetSize(260, 4)
+	track:SetPoint("TOP", s.sub, "BOTTOM", 0, -10)
+	T.PillFill(track, "line", 4, "BACKGROUND")
+	s.fill = CreateFrame("Frame", nil, track)
+	s.fill:SetPoint("TOPLEFT", track, "TOPLEFT")
+	s.fill:SetSize(260, 4)
+	local grad = T.Tex(s.fill, "hgrad", "ARTWORK")
+	grad:SetAllPoints(s.fill)
+	s.left = T.Text(f, "caption", "muted", "CENTER", "regular")
+	s.left:SetPoint("TOP", track, "BOTTOM", 0, -4)
+	leaveRow(s, f, -424)
+	s.group:ClearAllPoints()
+	s.group:SetPoint("TOP", s.left, "BOTTOM", 0, -10)
+
+	s.lateInvite = T.Text(f, "sub", "gold", "CENTER", "medium")
+	s.lateInvite:SetWidth(INNER)
+	Try(s.lateInvite, "SetWordWrap", true)
+	s.lateInvite:SetText(W.L["That invite is from a driver who answered too late."])
+	s.lateInvite:Hide()
+
+	s.cancel = T.Pill(f, W.L["Cancel request"], "dark", T.MAIN.h, T.MAIN.h) -- (Design 2) the main button's place, a second button
+	s.cancel:ClearAllPoints()
+	s.cancel:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", T.MAIN.side, T.MAIN.foot)
+	s.cancel:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -T.MAIN.side, T.MAIN.foot)
+	s.cancel:SetHeight(T.MAIN.h)
+	s.lateInvite:SetPoint("BOTTOM", s.cancel, "TOP", 0, 4)
+	safeScript(s.cancel, "OnClick", function() doCancel(false) end)
+	T.Tip(s.cancel, W.L["Cancel request"], W.L["Take back your request. Nothing to pay."], "ANCHOR_TOP")
+	s.tier = tierChip(f)
+	s.tier:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -((UI.HEAD_ROW or 44) + 4)) -- (design 2, C) under the window's buttons
+	-- the route header (5.2), top left over the radar's corner
+	s.route = Booking.RouteHeader(f, INNER - 120)
+	s.route:SetPoint("TOPLEFT", f, "TOPLEFT", PAD, -12)
+	s.route:SetFrameLevel((N(centre:GetFrameLevel()) or 0) + 2)
+
+	function s.enter()
+		A.Pop(centre, 0.4)
+		s.pulse:Start()
+		A.Spin(s.sweep, 2.4, true)
+	end
+
+	function s.leaveScreen()
+		s.pulse:Stop()
+		if s.sweep.wuberSpin then s.sweep.wuberSpin:Stop() end
+	end
+
+	local function findingLines(bs)
+		local declinedByKey = {}
+		for _, dec in ipairs(bs.declined or {}) do
+			if dec.key then declinedByKey[dec.key] = dec end
+		end
+		local parts = {}
+		local curKey = (bs.accepted and bs.accepted.key) or (bs.asking and bs.asking.key)
+		for _, entry in ipairs(bs.list or {}) do
+			if curKey and entry.key == curKey then break end
+			local dec = declinedByKey[entry.key]
+			if dec then
+				parts[#parts + 1] = W.Lf("Asking %s · declined", W.ShowName(dec.name or entry.name, "driver", "as"))
+			else
+				parts[#parts + 1] = W.Lf("Asking %s · no answer", W.ShowName(entry.name, "driver", "as"))
+			end
+		end
+		if bs.accepted then
+			parts[#parts + 1] = W.Lf("Asking %s · accepted", W.ShowName(bs.accepted.name, "driver", "as"))
+		elseif bs.asking then
+			parts[#parts + 1] = W.Lf("Asking %s...", W.ShowName(bs.asking.name, "driver", "as"))
+		end
+		return table.concat(parts, " · ")
+	end
+
+	function s.update()
+		local rv = rideView()
+		local who = rv and rv.short or W.L["the driver"]
+		local bs = (type(W.Booking) == "table" and W.Booking.ON and type(W.Booking.State) == "function") and call(W.Booking.State) or nil
+		s.bookActive = (bs and bs.active) and true or false
+		if s.bookActive then
+			local NetBase = W.Mod and W.Mod("Net.Base")
+			local NETK = NetBase and NetBase.NETK
+			s.bookLimit = (NETK and N(NETK.BOOK_STEP)) or 20
+		else
+			s.bookLimit = nil
+		end
+		if bs and bs.active then
+			local lines = findingLines(bs)
+			s.sub:SetText(lines ~= "" and lines or W.Lf("Waiting for %s to accept...", who))
+			setShown(s.lateInvite, bs.lateInvite == true)
+		else
+			s.sub:SetText(W.Lf("Waiting for %s to accept...", who))
+			s.lateInvite:Hide()
+		end
+		-- (HUNT-27: ride.grouped is never set anywhere, so ask the roster itself)
+		local grouped = rv and inGroup() and not inGroupWith(rv.driverKey)
+		setShown(s.group, grouped)
+		setShown(s.leave, grouped)
+		if grouped then s.group:SetText(W.Lf("You're in a group. Leave it so %s can invite you.", who)) end
+		-- (a longer sentence takes a second line: the leave pill sits closer under it so it stays clear of the cancel button)
+		local gl = grouped and (N(Try(s.group, "GetNumLines")) or 1) or 1
+		if gl >= 2 or s.groupTight then
+			s.groupTight = gl >= 2 or nil
+			s.leave:SetPoint("TOP", s.group, "BOTTOM", 0, gl >= 2 and 0 or -8)
+		end
+		s.cancel:SetLabel(W.L["Cancel request"])
+		s.tier:Update()
+		if rv then
+			s.route:SetMaxWidth(s.tier:IsShown() and (INNER - 120) or INNER)
+			s.route:Update(rv.dest)
+		end
+		s.frameTick()
+		ConfirmMod.sideUpdate()
+	end
+
+	function s.frameTick()
+		local rv = rideView()
+		local at = rv and rv.at
+		local limit
+		if s.bookActive then
+			limit = s.bookLimit or 20
+		else
+			-- (FAB-08) a request that goes by whisper waits 120 s (Net.Rides), so the bar runs over that, not 40
+			limit = (rv and rv.raw and rv.raw.noAddon) and 120 or REQUEST_TIMEOUT
+		end
+		local left = at and (limit - (now() - at)) or limit
+		left = clamp(left, 0, limit)
+		s.fill:SetWidth(math.max(4, 260 * left / limit))
+		s.left:SetText(math.ceil(left) .. " s")
+	end
+	return s
+end
+
 -- the live tracker moved on (Net.Portal's G): redraw the Found screen
 W.Listen("RITUAL", function() UI.Refresh(true) end)
 
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.buildFound = buildFound
+Mod.buildFinding = buildFinding
 Mod.invitePending = invitePending
