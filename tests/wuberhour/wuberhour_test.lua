@@ -763,7 +763,7 @@ test("wuberhour popup: shows at 16:15 with window closed and during active up to
 	local card = D.WuberHourPopCard()
 	eq(card:GetName(), "WuberHourCard", "named WuberHourCard")
 	ok(card.logo ~= nil and card.logo:IsShown(), "Wuber crest logo shown")
-	ok(card.sheet.card.edge ~= nil, "rounded gold edge present")
+	eq(card.card.surface.edge.colour, "gold", "rounded gold edge present")
 	eq(card.title:GetText(), "WUBER HOUR at 4:20", "popup title")
 	eq(card.text:GetText(), "67s summons for an hour, and riders see you first.", "popup body line")
 	eq(card.joinBtn.label:GetText(), "Join today", "Join today label")
@@ -1043,10 +1043,12 @@ test("wuberhour popup: never shows both with in-console card; answering one hide
 	W.UI.Toggle(false)
 	eq(D.CheckWuberHourPop(), true, "popup opens with window closed (block=" .. tostring(D.WuberHourPopBlock()) .. ")")
 	local card = D.WuberHourPopCard()
-	-- Reduce motion ON: sheet card y offset stays 0 (no slide animation)
-	local _, _, _, _, yReduced = card.sheet.card:GetPoint(1)
-	eq(tonumber(yReduced) or 0, 0, "Reduce motion: no slide offset on open")
+	-- (3.0.0) it fades in where it stands, reduce motion or not: nothing slides
+	local _, _, _, xOpen, yOpen = card:GetPoint(1)
 	w:advance(0.5)
+	local _, _, _, xRest, yRest = card:GetPoint(1)
+	eq(xRest, xOpen, "Reduce motion: no slide on open (x)")
+	eq(yRest, yOpen, "Reduce motion: no slide on open (y)")
 	eq(D.ShowWuberHourCard(), false, "D.ShowWuberHourCard() is false while popup is shown")
 	W.UI.Toggle(true)
 	W.UI.SelectTab("Drive")
@@ -1080,15 +1082,15 @@ test("wuberhour popup: never shows both with in-console card; answering one hide
 	w:advance(6)
 	eq(D.WuberHourPopShown(), false, "popup does not appear after in-console Skip")
 
-	-- Normal motion (reduceMotion = false) starts with negative y slide offset and settles at 0
+	-- Normal motion (reduceMotion = false): the same, a fade and no slide; it ends whole and opaque
 	W.db.reduceMotion = false
 	W.Char().wuberHourSkipDay = 0
 	eq(D.ShowWuberHourPop(true), true, "popup opens under normal motion")
-	local _, _, _, _, yNormStart = card.sheet.card:GetPoint(1)
-	ok((tonumber(yNormStart) or 0) < 0, "normal motion starts with negative y slide offset (got " .. tostring(yNormStart) .. ")")
+	local _, _, _, _, yNormStart = card:GetPoint(1)
 	w:advance(0.5)
-	local _, _, _, _, yNormEnd = card.sheet.card:GetPoint(1)
-	eq(tonumber(yNormEnd) or 0, 0, "normal motion settles at y == 0")
+	local _, _, _, _, yNormEnd = card:GetPoint(1)
+	eq(yNormEnd, yNormStart, "normal motion: no slide")
+	eq(card:GetEffectiveAlpha(), 1, "normal motion ends opaque")
 
 	T.clean(w)
 end)
@@ -1628,15 +1630,24 @@ test("wuberhour popup (reconciled): once a realm day across /reload without answ
 	local toastOk, toastWhy = W.UI.MayOpen("toast")
 	eq(toastOk, true, "UI.MayOpen('toast') passes while WuberHourCard is up (why=" .. tostring(toastWhy) .. ")")
 
-	-- No room while shown: CheckWuberHourPop hides cleanly while keeping session live, then returns when room opens
-	local WN = W.Mod("UI.WhatsNew")
-	local origPlace = WN.PlaceBeside
-	WN.PlaceBeside = function() return false end
-	eq(D.CheckWuberHourPop(), false, "no room hides live popup")
-	eq(D.WuberHourPopShown(), false, "popup hidden when no room")
-	WN.PlaceBeside = origPlace
-	eq(D.CheckWuberHourPop(), true, "live popup returns once room is available again")
-	eq(D.WuberHourPopShown(), true, "popup shown again without resetting wuberHourPopDay")
+	-- (3.0.0) It stands beside the window and clear of it (UI.Float finds the place): it stays up when the window opens under it
+	local card = D.WuberHourPopCard()
+	W.UI.Toggle(true)
+	W.UI.SelectTab("Trips")
+	w:advance(2)
+	eq(D.WuberHourPopShown(), true, "the window opened: still up")
+	local H = T.H
+	local c, p = H.rect(card), H.rect(d.env.WuberFrame)
+	ok(c.l >= p.l + p.w or c.l + c.w <= p.l or c.b >= p.b + p.h or c.b + c.h <= p.b, "and clear of the window")
+	-- hidden by a fight it returns, without a second showing being counted
+	d.env.InCombatLockdown = function() return true end
+	d:fire("PLAYER_REGEN_DISABLED")
+	eq(D.WuberHourPopShown(), false, "a fight hides it")
+	d.env.InCombatLockdown = function() return false end
+	d:fire("PLAYER_REGEN_ENABLED")
+	w:advance(6)
+	eq(D.WuberHourPopShown(), true, "shown again without resetting wuberHourPopDay")
+	W.UI.Toggle(false)
 
 	-- /reload WITHOUT answering: does not show a second time the same realm day, shows again the next realm day
 	local d2 = w:reload(d)

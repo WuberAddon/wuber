@@ -604,13 +604,27 @@ test("you decide: every page fits in English", function()
 	T.clean(w)
 end)
 
+-- (3.0.0) measured with the shipped fonts' own widths, on as many lines as the words take: the plain rule of the harness counts
+-- a Russian or Chinese letter two or three times and never wraps
+local TL = dofile(H.root .. "/tools/preview/textlayout.lua")
+local function realWidths(fn)
+	local was = { H.textMetrics, TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH }
+	H.textMetrics = TL
+	TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH = 1080 / 1082, "round", "round", 1
+	TL.LF.installCaseModel()
+	local went, err = pcall(fn)
+	H.textMetrics, TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH = was[1], was[2], was[3], was[4], was[5]
+	TL.LF.removeCaseModel()
+	if not went then error(err, 0) end
+end
+
 for _, loc in ipairs(NINE) do
-	test("you decide: every page fits in " .. loc .. " with its own words", function()
+	test("you decide: every page fits in " .. loc .. " with its own words", function() realWidths(function()
 		local w, a, DR, D = setup({ locale = loc })
 		everyPage(w, a, D, loc)
 		ok(card(a).where:GetText() ~= "Change this any time in Settings (Advanced): Lock the big button", loc .. ": translated")
 		T.clean(w)
-	end)
+	end) end)
 end
 
 test("you decide: under Daylight UI every page fits and the grip shows", function()
