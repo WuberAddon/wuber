@@ -90,6 +90,24 @@ test("v3 trips page: narrow, all of it in one column; the last trip can be scrol
 	done(w)
 end)
 
+test("v3 trips page: the first opening makes one screen of trips, the next frames the others; closed on the way, the next opening goes on", function()
+	local w, r, W, tr = rider(60)
+	local function rows() local n = 0 for i = 1, 60 do if tr.rows[i] then n = n + 1 end end return n end
+	local first = rows()
+	ok(first >= 8 and first <= 14, "at once: " .. first)
+	ok(tr.rows[first]:GetBottom() < tr.view:GetBottom(), "more than the screen shows")
+	tr.body:Hide()
+	w:advance(2)
+	eq(rows(), first, "no work for a page nobody sees")
+	tr.body:Show()
+	w:advance(2)
+	eq(rows(), 60, "all of them")
+	for i = 2, 60 do ok(tr.rows[i]:GetTop() < tr.rows[i - 1]:GetTop(), "in their order: " .. i) end
+	add(r, W)
+	ok(tr.rows[61], "a trip that comes later is there at once")
+	done(w)
+end)
+
 test("v3 trips page: wide, the milestones stand beside it; narrow again puts them back", function()
 	local w, _, W, tr = rider(12, { wide = true })
 	w:advance(3)
