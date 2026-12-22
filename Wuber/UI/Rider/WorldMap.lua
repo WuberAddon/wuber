@@ -81,11 +81,11 @@ local WM = {
 	ART_ALPHA = 0.9, MELT = 58, SEAM = 22, STEPS = 18, MARGIN = 0.06,
 	-- (round 13, I21) the game's art has the continents' names written across it: a soft haze in the land's own tone over the
 	-- letters (v on the art: its middle and half its height), the names at the card's top say it. Not on a map without art.
-	HAZE = { [1] = { 0.5, 0.035 }, [0] = { 0.6, 0.07 }, soft = 14, alpha = 0.5, tone = 0.74 },
+	HAZE = { [1] = { 0.5, 0.035 }, [0] = { 0.6, 0.07 }, soft = 14, alpha = 0.68, tone = 0.74 },
 	PIN = 22, COIN = 18, TAG_H = 20, TAG_SIZE = "caption", ME = 10, RING = 38,
 	-- lines: a flight's thin and whole, a crossing's dashed; the way of your ride stronger, with a soft light under it. CALM and REST:
 	-- what the other lines keep of the look's strength, and while a way is shown
-	THICK = 1.25, BOAT_THICK = 1.5, GOLD_THICK = 2.5, GLOW_THICK = 8, GLOW = 0.2, CALM = 0.75, REST = 0.35,
+	THICK = 1.25, BOAT_THICK = 1.5, GOLD_THICK = 2.5, GLOW_THICK = 6, GLOW = 0.14, CALM = 0.75, REST = 0.35,
 	PERIOD = 16, BOAT_PERIOD = 8, SPACING = 8, BUDGET = 700, EPS = 1,
 	CONT_MAPS = { [1] = 1414, [0] = 1415 }, AZEROTH = 947, CONTINENT_TYPE = 2,
 	LEGACY = { [1] = "Interface\\WorldMap\\Kalimdor\\Kalimdor", [0] = "Interface\\WorldMap\\Azeroth\\Azeroth" },
