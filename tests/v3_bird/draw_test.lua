@@ -172,3 +172,27 @@ test("v3 bird: the words never lie on the portal, on each other, on the x or on 
 	apart(nextStop(w, r, W, Mod), "Next stop")
 	T.clean(w)
 end)
+
+test("v3 bird: with Wuber's window open the card is clear of it and of the flight map, also in the gap between the two", function()
+	for _, left in ipairs({ false, 893 }) do -- where the window opens by itself, and moved to the right of the map
+		local w, r, W, Mod = rider()
+		W.UI.Toggle(true)
+		w:advance(2)
+		local win = W.UI.state.win
+		if left then
+			win:ClearAllPoints()
+			win:SetPoint("TOPLEFT", r.env.UIParent, "BOTTOMLEFT", left * r.env.UIParent:GetEffectiveScale() / win:GetEffectiveScale(), 740)
+		end
+		w:openTaxiMap(r, NODES)
+		w:advance(1)
+		local c = Mod.Card()
+		ok(c and H.visible(c), "it shows")
+		local at = H.rect(c)
+		for name, f in pairs({ map = r.env.TaxiFrame, window = W.UI.state.phone or win }) do
+			local q = H.rect(f)
+			ok(at.l >= q.l + q.w - 0.5 or at.l + at.w <= q.l + 0.5 or at.b >= q.b + q.h - 0.5 or at.b + at.h <= q.b + 0.5,
+				("the card at %d to %d is clear of the %s at %d to %d"):format(at.l, at.l + at.w, name, q.l, q.l + q.w))
+		end
+		T.clean(w)
+	end
+end)

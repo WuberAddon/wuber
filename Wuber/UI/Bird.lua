@@ -188,7 +188,8 @@ end
 
 -- [draw]
 
-local CARD_W, PORTAL = 300, 58 -- (300: beside the game's wide flight map there is not more on a small screen)
+local CARD_W, PORTAL = 300, 58
+local FLIGHT_W = 258 -- (on the usual screen Wuber's window stands 274 right of the game's flight map: the card fits between them)
 local X_ROOM = 20 -- what the first line leaves free for the x
 local WORDS = { "title", "against", "line", "fare", "key", "place", "tipTitle", "tip" }
 
@@ -198,27 +199,32 @@ local function buildHead(c)
 	local pad, gap = T.Look("pad.card"), T.Look("gap.usual")
 	local h = CreateFrame("Frame", nil, c.card)
 	h:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -pad)
-	h:SetSize(CARD_W - 2 * pad, PORTAL)
 	h.portal = W.FX.Portal(h, PORTAL, { ring = true })
 	h.words = CreateFrame("Frame", nil, h)
-	local wide = CARD_W - 2 * pad - PORTAL - gap
-	local col = T.Column(h.words, { pad = 0, gap = "gap.small", width = wide })
+	local col = T.Column(h.words, { pad = 0, gap = "gap.small", width = CARD_W })
 	local free = CreateFrame("Frame", nil, col.body)
 	free:SetSize(X_ROOM, 1)
 	c.text = T.Text(col.body, "heading", "white", "LEFT", "bold")
 	c.against = T.Text(col.body, "body", "quiet", "LEFT", "medium")
-	c.sub = T.Text(col.body, "sub", "white", "LEFT", "medium")
+	local who = CreateFrame("Frame", nil, col.body)
+	c.sub = T.Text(who, "sub", "white", "LEFT", "medium")
+	c.sub:SetPoint("TOPLEFT", who, "TOPLEFT", 0, 0)
+	function who.Fit(_, width) return T.FitPart(c.sub, width) end
+	c.who = who
 	c.fare = T.Text(col.body, "heading", "fare", "RIGHT", "bold")
 	col:Add(col:Row({ c.text, free }, { fill = c.text, gap = 0 }))
 	col:Add(c.against)
-	col:Add(col:Row({ c.sub, c.fare }, { fill = c.sub }))
+	col:Add(col:Row({ who, c.fare }, { fill = who, gap = "gap.small" }))
 	c.air = CreateFrame("Frame", nil, c.column.body)
 	c.air:SetSize(1, 1)
 	local above = pad + c.x:GetHeight() - 4 -- (how far under the portal's top the column's first part stands)
 	function c.air.Fit()
+		local wide = c.wide - 2 * pad - PORTAL - gap
 		local tall = col:Fit(wide)
+		-- (a fare that did not fit beside the words has a line of its own, and starts where they do)
+		c.fare:SetJustifyH(select(4, c.fare:GetPoint(1)) == 0 and "LEFT" or "RIGHT")
 		local all = math.max(PORTAL, tall)
-		h:SetHeight(all)
+		h:SetSize(c.wide - 2 * pad, all)
 		h.words:SetSize(wide, tall)
 		T.PlaceOnce(h.words, "TOPLEFT", h, "TOPLEFT", PORTAL + gap, -math.floor((all - tall) / 2))
 		if h.portal then T.PlaceOnce(h.portal, "LEFT", h, "LEFT", 0, 0) end
@@ -241,6 +247,10 @@ local function paint(c, d)
 		c.against:SetText(d.against or "")
 		c.against:SetShown(d.against ~= nil)
 		c.sub:SetText(d.line or "")
+		-- (as narrow as its longest word and no narrower: in Chinese and Korean a line may break anywhere, also in the driver's name)
+		local least = 0
+		for word in (d.line or ""):gmatch("%S+") do least = math.max(least, T.FitWidth(c.sub, word)) end
+		c.who.flowNeed, c.who.flowMin = T.FitWidth(c.sub, d.line or ""), least
 		c.fare:SetText(d.fare)
 	end
 	if c.book then c.book:Offer(d.book, Mod) end
@@ -248,6 +258,7 @@ local function paint(c, d)
 		c.summon:Offer(d.summon, Mod)
 		c.notNow:Offer(d.quiet, Mod)
 	end
+	c.wide = d.view == "flight" and FLIGHT_W or CARD_W
 	c.column:Layout()
 end
 

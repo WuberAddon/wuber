@@ -125,7 +125,7 @@ test("offer card: the Book pill stands alone, inside the card, clear of the word
 		ok(not overlaps(pr, xr), "pill and x apart at " .. sc)
 		ok(not overlaps(pr, H.rect(c.text)) and not overlaps(pr, H.rect(c.sub)), "the words end above the pill at " .. sc)
 		ok(not overlaps(xr, H.rect(c.text)), "the words end before the x at " .. sc)
-		eq(math.floor(select(1, Mod.Layout(c)) + 0.5), 300, "the plain width, nothing reserved for a link")
+		eq(math.floor(select(1, Mod.Layout(c)) + 0.5), 258, "the plain width, nothing reserved for a link")
 		eq(select(3, Mod.Layout(c)), nil, "no stacked row any more")
 		ok(pr.b - cr.b < 20 and cr.w - pr.w < 40, "Book has the last row to itself")
 		T.clean(w)
