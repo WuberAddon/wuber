@@ -14,7 +14,22 @@ local MAPS = {
 	{ "the map at FULLSCREEN_DIALOG 10000", "FULLSCREEN_DIALOG", 10000 }, -- (raised to the top: seen in the game, 2.9.5)
 }
 
-local function setup(m, mapFirst)
+-- the map m, open; beside: a small map at the left edge, clear of Wuber's window (else it lies over the window, as large as the screen)
+local function openMap(c, m, beside)
+	local map, up = c.env.WorldMapFrame, c.env.UIParent
+	if beside then
+		map:ClearAllPoints()
+		map:SetSize(500, 400)
+		map:SetPoint("TOPLEFT", up, "TOPLEFT", 10, -10)
+	end
+	map:SetFrameStrata(m[2])
+	map:SetFrameLevel(m[3])
+	map:EnableMouse(true)
+	map:Show()
+end
+
+-- a driver on the Drive tab, open for riders, the map m open; mapFirst: the window opened after it
+local function setup(m, mapFirst, beside)
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
 	T.settle(w)
@@ -28,11 +43,7 @@ local function setup(m, mapFirst)
 	W.UI.SelectTab("Drive")
 	w:advance(1.5)
 	if m[2] then
-		local map = d.env.WorldMapFrame
-		map:SetFrameStrata(m[2])
-		map:SetFrameLevel(m[3])
-		map:EnableMouse(true)
-		map:Show()
+		openMap(d, m, beside)
 		w:advance(2)
 		if mapFirst then -- the window opens after the map, and an evening of raises has brought it to the last level there is
 			W.UI.Toggle(false)
@@ -51,13 +62,13 @@ local function setup(m, mapFirst)
 	function S.front(when)
 		ok(H.visible(slot), when .. ": the slot shows")
 		local all, got = O.reach(d, slot, big)
-		ok(all == 21 and got == 21, m[1] .. ", " .. when .. ": the big button takes the click at " .. got .. " of " .. all .. " points of its slot (else "
+		ok(all == O.ALL and got == O.ALL, m[1] .. ", " .. when .. ": the big button takes the click at " .. got .. " of " .. all .. " points of its slot (else "
 			.. O.name(d:topAt(slot)) .. ")")
 		local over, what = O.above(big, slot)
 		ok(over, m[1] .. ", " .. when .. ": the big button is strictly above the window (" .. big:GetFrameStrata() .. "/" .. big:GetFrameLevel() .. " and " .. tostring(what) .. ")")
 		eq(big:GetAlpha(), 1, m[1] .. ", " .. when .. ": and it is seen")
 	end
-	-- another page shows: nothing invisible in the way at the button's old place
+	-- another page shows: the button takes no click over the window, whether it can be seen or not, and no other invisible one is in the way
 	function S.gone(when)
 		local f = O.faults(d)
 		ok(#f == 0, m[1] .. ", " .. when .. ": " .. table.concat(f, "; "))
@@ -74,4 +85,4 @@ local function setup(m, mapFirst)
 	return S
 end
 
-return { MAPS = MAPS, setup = setup }
+return { MAPS = MAPS, setup = setup, openMap = openMap }

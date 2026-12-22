@@ -135,11 +135,18 @@ a throttled addon message, a missing media file or an addon message over 255 byt
 - **Strata and levels** (`tests/fakegame/frame_layers_test.lua`). A frame's new strata or level takes its children along, a new parent
   resets both, `SetFixedFrameStrata` / `SetFixedFrameLevel` hold one, a click raises a toplevel window, and no level is
   above 10000 (10001 gives 10000). In a fight the addon can change none of it on a protected frame.
+  Wuber itself has no ScrollFrame today: its lists move a plain frame inside a `SetClipsChildren` frame. The ScrollFrame rules are used by the
+  Lab, by the fake world map and by whatever version 3 builds.
 - **Invisible buttons** (`tests/lib/overlays.lua`, used by `tests/clicks/`). `O.faults(client)` lists every secure button that takes a click
-  where its own drawn button is not what the player sees; `O.reach(client, pill, button)` counts the points of a drawn button that reach it.
-- **Known reds** (`tests/lib/known_red.lua`). A safety test the addon fails today says what should happen and is marked with the check that
-  fails. It counts as passed only while exactly that check fails; the moment the addon is mended it fails until the mark is taken off.
-  `WUBER_KNOWN_RED=1` shows each as the failure it is.
+  where its own drawn button is not what the player sees, and the big button wherever it lies over the window but not on its slot;
+  `O.reach(client, pill, button)` counts the points of a drawn button that reach it. `tests/lib/click_scenes.lua` has a scene for each of them and the
+  list of sheets: a new secure button or a new `T.Sheet` turns `tests/clicks/sheets_every_button_test.lua` red until it has a scene or a place there.
+- **Known reds** (`tests/lib/known_red.lua`). A safety test the addon fails today says what should happen and is marked with the start of the message
+  of the check that fails. It counts as passed only while exactly that check fails; when the check passes it fails until somebody has looked why
+  and taken the mark off. None may be left in a finished version 3. The runner's last line counts them; `WUBER_KNOWN_RED=1` shows each as the
+  failure it is. `tests/attacks/` keeps its own list with the same rules (`tests/attacks/known_red.lua`).
+- **Proof that the click tests can go red** (`tests/clicks/breaks.lua`). `WUBER_PROVE=1 lua5.1 tests/run.lua --files=clicks/proof_test` breaks a copy of the
+  addon in memory, one way at a time, and wants the named test to fail. Run it after a change to these tests or to a file `breaks.lua` names.
 - **Secure buttons.** A hardware click (`client:click`) sends PreClick/OnClick/PostClick once
   for every click the button is registered for (down, then up). The action runs once
   (modern client: on down or up per `useOnKeyDown` / ActionButtonUseKeyDown) or on every

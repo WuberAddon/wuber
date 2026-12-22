@@ -113,7 +113,7 @@ end)
 
 -- Request mends itself on the click that missed (UI.RequestMissed: "a drag left hanging"); nothing does that for the others.
 red("clicks drag: a drag whose end never comes: the driver switches tabs and the big button still summons",
-	{ fails = "after two tab switches: the big button takes the click at 0 of 21", turns = "when a drag left hanging is ended for every button, not only by UI.RequestMissed" }, function()
+	{ fails = "after two tab switches: the big button takes the click at 0 of 29", turns = "when a drag left hanging is ended for every button, not only by UI.RequestMissed" }, function()
 	local w, d, W, whole = drive()
 	run(bar(d), "OnDragStart")
 	w:advance(3)
@@ -140,7 +140,7 @@ test("clicks decor: in every theme each point of Request reaches the invisible b
 		w:advance(1.2)
 		eq(Th.current or c.W.db.theme or id, id, "the theme is on")
 		local all, got = O.reach(c, c.W.UI.state.screens.confirm.request, c.env.WuberRequestButton)
-		ok(all == 21 and got == 21, id .. ": Request takes the click at " .. got .. " of " .. all .. " points")
+		ok(all == O.ALL and got == O.ALL, id .. ": Request takes the click at " .. got .. " of " .. all .. " points")
 		local f = O.faults(c)
 		ok(#f == 0, id .. ": " .. table.concat(f, "; "))
 		n = n + 1
@@ -184,7 +184,7 @@ test("clicks rows: two drivers in the list: a row opens its own driver's card, o
 		w:advance(1.5)
 		eq(r.W.UI.state.confirmKey, key, "the row's own driver's card")
 		local all, got = O.reach(r, r.W.UI.state.screens.confirm.request, r.env.WuberRequestButton)
-		ok(all == 21 and got == 21, "Request takes the click all over (" .. got .. " of " .. all .. ")")
+		ok(all == O.ALL and got == O.ALL, "Request takes the click all over (" .. got .. " of " .. all .. ")")
 		r:clickOn(r.W.UI.state.screens.confirm.request)
 		w:advance(1)
 		eq(#T.msgs(w, "R", T.TESTCHAR), 1, "one request")

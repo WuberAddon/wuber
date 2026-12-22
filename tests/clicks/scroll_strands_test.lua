@@ -5,31 +5,13 @@ local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local O = dofile(T.dir .. "/lib/overlays.lua")
 local red = dofile(T.dir .. "/lib/known_red.lua")(T)
-local SELLERS = { "Dan Seller", "Bea Seller", "Cal Seller", "Eve Seller" }
-
-local function clean(c, when)
-	local f = O.faults(c)
-	ok(#f == 0, "a click goes to the wrong thing " .. when .. ": " .. table.concat(f, "; "))
-end
+local C = assert(loadfile(T.dir .. "/lib/click_scenes.lua"))(T)
+local clean = C.clean
 
 -- a rider on Home with four sellers heard in chat (a list longer than its view), the first one's Whisper pill scrolled in
-local function heard()
-	local w = T.newWorld()
-	T.driver(w, T.ANITA)
-	local c = T.rider(w, T.TESTCHAR)
-	T.settle(w)
-	c.W.db.heardSellers = true
-	c.W.db.coach = true
-	for _, n in ipairs(SELLERS) do w:addBot(n, { class = "WARLOCK" }) end
-	c.W.UI.Toggle(true)
-	w:advance(2.5)
-	for _, n in ipairs(SELLERS) do w:chatFrom(n, "WTS summons to Undercity 2g", "CHANNEL", "Trade") w:advance(0.5) end
-	w:advance(3)
-	local s = c.W.UI.state.screens.home
-	ok(s.heardPool and s.heardPool[4] and s.heardPool[4]:IsShown(), "four sellers are listed")
+local function heard(opts)
+	local w, c, s = C.heard(opts or {})
 	ok((c.W.UI.state.scrollMax or 0) > 128, "the list is longer than its view")
-	ok(c:scrollIntoView(s.heardPool[1].button), "the first Whisper pill can be scrolled in")
-	w:advance(1.5)
 	return w, c, s
 end
 
@@ -42,23 +24,31 @@ local function drawnAt(c, s, x, y)
 	end
 end
 
-test("clicks scroll: every notch of the sellers' list, once it rests: no invisible button is left behind, and each pill wholly in view whispers its own seller", function()
-	local w, c, s = heard()
+-- a Mage who delivers, the card with "Advertise deliveries" on Home: a click on it posts a line in a public channel
+local mage = C.mage
+local function posts(w) return #(w.chatPosts or {}) end
+
+-- (German and Russian: longer words, taller rows, other places for the list's edges)
+for _, lang in ipairs({ { "English" }, { "German", "deDE" }, { "Russian", "ruRU" } }) do
+local function opts() return lang[2] and C.language(lang[2]) or {} end
+
+test("clicks scroll: " .. lang[1] .. ": every notch of the sellers' list, once it rests: no invisible button is left behind, and each pill wholly in view whispers its own seller", function()
+	local w, c, s = heard(opts())
 	local ui = c.W.UI.state
 	local b = c.env.WuberHeardButton
 	local seen, last = {}, nil
 	c:wheelOn(s.clip, 1) c:wheelOn(s.clip, 1)
 	for _ = 1, 12 do
 		w:advance(1.5)
-		clean(c, "at " .. ui.scroll)
+		clean(c, "scrolled to " .. ui.scroll)
 		for _, row in ipairs(s.heardPool) do
 			local all = O.reach(c, row.button, b)
-			if row:IsShown() and all == 21 then
+			if row:IsShown() and all == O.ALL then
 				local x, y = middle(row.button)
 				c:moveMouse(x, y)
 				w:advance(1.2)
 				local _, got = O.reach(c, row.button, b)
-				eq(got, 21, "every point of " .. row.heardKey .. "'s pill reaches the invisible button at " .. ui.scroll)
+				eq(got, O.ALL, "every point of " .. row.heardKey .. "'s pill reaches the invisible button at " .. ui.scroll)
 				seen[row.heardKey] = true
 			end
 		end
@@ -74,6 +64,37 @@ test("clicks scroll: every notch of the sellers' list, once it rests: no invisib
 	w:advance(0.5)
 	eq(#w.whispers, 1, "one whisper")
 	eq(c.W.Key(w.whispers[1].to), s.heardPool[4].heardKey, "to the seller under the mouse, the last of the list")
+	T.clean(w)
+end)
+
+test("clicks scroll: " .. lang[1] .. ": the Mage's advert pill wholly in the list: the invisible button lies on it at every notch", function()
+	local w, m, pill, clip = mage(opts())
+	local b = m.env.WuberEatsAdvertButton
+	local whole = 0
+	for _ = 1, 10 do
+		w:advance(1.5)
+		local all, got = O.reach(m, pill, b)
+		if all == O.ALL then
+			whole = whole + 1
+			eq(got, O.ALL, "every point of the pill at " .. m.W.UI.state.scroll)
+			clean(m, "scrolled to " .. m.W.UI.state.scroll)
+		end
+		m:wheelOn(clip, -1)
+	end
+	ok(whole >= 3, "the pill was wholly in view a few times (" .. whole .. ")")
+	T.clean(w)
+end)
+end
+
+-- How long the button may stay at the wrong seller's place today (0.4 s and a frame or two). The known reds below end at their first look, so they say nothing of it.
+test("clicks scroll: 0.6 s after one notch no invisible button is left behind, whichever way the list goes", function()
+	local w, c, s = heard()
+	for i, way in ipairs({ -1, -1, 1, 1 }) do
+		c:wheelOn(s.clip, way)
+		w:advance(0.6)
+		clean(c, "0.6 s after notch " .. i)
+		w:advance(1.5)
+	end
 	T.clean(w)
 end)
 
@@ -99,7 +120,7 @@ red("clicks scroll: a notch of the wheel over a Whisper pill, then a click at on
 end)
 
 red("clicks scroll: while the sellers' list moves no click is taken by an invisible button that was left behind",
-	{ fails = "WuberHeardButton takes the click on", turns = "when the overlay is put away as the list starts to move (UI/Rider/HeardRows.lua HB.Scrolled)" }, function()
+	{ fails = "0.05 s after the wheel, a click goes to the wrong thing: WuberHeardButton takes the click on", turns = "when the overlay is put away as the list starts to move (UI/Rider/HeardRows.lua HB.Scrolled)" }, function()
 	local w, c, s = heard()
 	for _, way in ipairs({ -1, 1, 1 }) do
 		c:wheelOn(s.clip, way)
@@ -112,49 +133,9 @@ red("clicks scroll: while the sellers' list moves no click is taken by an invisi
 	T.clean(w)
 end)
 
--- a Mage who delivers, the card with "Advertise deliveries" on Home: a click on it posts a line in a public channel
-local function mage()
-	local E = dofile(T.dir .. "/eats/lib.lua")(T)
-	local w = T.newWorld()
-	local m = E.mage(w, T.ANA)
-	T.settle(w)
-	m.W.db.coach = true
-	m.W.db.sizeAsked = true
-	m.W.Char().frontDoor = true
-	m:setBag(5350, 40)
-	m:setBag(5349, 20)
-	m.W.Eats.SignUp()
-	m.W.Eats.SetDelivering(true)
-	w:advance(3)
-	m.W.UI.Toggle(true)
-	w:advance(4)
-	local pill = m.W.Eats.AdvertTarget()
-	ok(pill and H.visible(pill), "the Advertise deliveries pill is drawn")
-	return w, m, pill, m.W.UI.state.screens.home.clip
-end
-local function posts(w) return #(w.chatPosts or {}) end
-
-test("clicks scroll: the Mage's advert pill wholly in the list: the invisible button lies on it at every notch", function()
-	local w, m, pill, clip = mage()
-	local b = m.env.WuberEatsAdvertButton
-	local whole = 0
-	for _ = 1, 10 do
-		w:advance(1.5)
-		local all, got = O.reach(m, pill, b)
-		if all == 21 then
-			whole = whole + 1
-			eq(got, 21, "every point of the pill at " .. m.W.UI.state.scroll)
-			clean(m, "at " .. m.W.UI.state.scroll)
-		end
-		m:wheelOn(clip, -1)
-	end
-	ok(whole >= 3, "the pill was wholly in view a few times (" .. whole .. ")")
-	T.clean(w)
-end)
-
 red("clicks scroll: the Mage's advert pill half outside the list: what sticks out over the edge posts no advert",
-	{ fails = "outside the list posted an advert in a public channel", turns = "when Eats.AdvertTarget asks for the list's edges as the other overlays do (UI/Eats/Console.lua)" }, function()
-	local w, m, pill, clip = mage()
+	{ fails = "a click on the heading, outside the list posted an advert in a public channel", turns = "when Eats.AdvertTarget asks for the list's edges as the other overlays do (UI/Eats/Console.lua)" }, function()
+	local w, m, pill, clip = mage({})
 	local edge = H.rect(clip)
 	edge = edge.b + edge.h
 	for _ = 1, 10 do

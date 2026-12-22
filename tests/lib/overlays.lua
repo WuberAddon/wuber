@@ -29,10 +29,17 @@ function O.isUnder(f, top)
 	return false
 end
 
--- the points of a frame's rect that are asked: 7 across, 3 down, all inside
+-- the points of a frame's rect that are asked: 7 across, 3 down, and one unit inside each corner and the middle of each edge (a button a few units
+-- out of its place is dead along one edge and sticks out over the other)
+O.ALL = 29
 function O.points(f)
 	local r, out = H.rect(f), {}
-	if not r or r.w <= 0 or r.h <= 0 then return out end
+	if not r or r.w <= 2 or r.h <= 2 then return out end
+	for _, x in ipairs({ r.l + 1, r.l + r.w / 2, r.l + r.w - 1 }) do
+		for _, y in ipairs({ r.b + 1, r.b + r.h / 2, r.b + r.h - 1 }) do
+			if not (x == r.l + r.w / 2 and y == r.b + r.h / 2) then out[#out + 1] = { x, y } end
+		end
+	end
 	for i = 1, 7 do
 		for j = 1, 3 do out[#out + 1] = { r.l + r.w * (i - 0.5) / 7, r.b + r.h * (j - 0.5) / 3 } end
 	end
@@ -66,14 +73,23 @@ function O.faults(c)
 			if not known then out[#out + 1] = "a secure button not in O.NAMES (tests/lib/overlays.lua): " .. O.name(f) end
 		end
 	end
-	-- the big button is drawn, unless a fight left it behind: then it is clear (alpha 0) and must not be hit
-	local big = c.env.WuberDriveButton
-	if big and H.visible(big) and big:GetAlpha() == 0 then
+	-- the big button is drawn, unless a fight left it behind: then it is clear (alpha 0) and must not be hit. Seen or clear, over the window it belongs on its slot
+	-- only: anywhere else there (another page, a sheet over the slot) it takes a click that was meant for what lies under it.
+	local big, UI = c.env.WuberDriveButton, c.W.UI
+	if big and H.visible(big) then
+		local console = c.W.Driver and c.W.Driver.ui and c.W.Driver.ui.console
+		local slot, win = console and console.slot, UI and UI.state and UI.state.win
 		for _, p in ipairs(O.points(big)) do
 			local hits = c:framesAt(p[1], p[2])
 			if hits[1] == big then
-				out[#out + 1] = "the big button, left behind and clear, takes the click on " .. O.name(hits[2])
-				break
+				local under = hits[2]
+				if big:GetAlpha() == 0 then
+					out[#out + 1] = "the big button, left behind and clear, takes the click on " .. O.name(under)
+					break
+				elseif win and under and O.isUnder(under, win) and not (slot and H.visible(slot) and O.isUnder(under, slot)) then
+					out[#out + 1] = "the big button lies over the window and takes the click on " .. O.name(under)
+					break
+				end
 			end
 		end
 	end

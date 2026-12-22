@@ -11,7 +11,7 @@ local MAPS, setup = B.MAPS, B.setup
 
 for _, m in ipairs(MAPS) do
 	test("clicks big button: out of a fight, " .. m[1] .. ": in front of its slot, out of the way on the other tabs, in front again, and a second after each click in the window", function()
-		local S = setup(m)
+		local S = setup(m, nil, true)
 		S.front("at first")
 		for _, tab in ipairs({ "Ride", "Trips" }) do
 			S.tab(tab)
@@ -30,18 +30,25 @@ end
 
 -- the map open (a driver looks where the riders come from), the window clicked: the game raises the window over everything in its layer, the button too
 for _, m in ipairs(MAPS) do
-	if m[2] and m[2] ~= "FULLSCREEN_DIALOG" then -- (a map in that strata lies over this window: the click is the map's)
-		red("clicks big button: out of a fight, " .. m[1] .. ": right after a click in the window the button is still in front",
-			{ fails = "right after a click in the window: the big button takes the click at 0 of 21",
-				turns = "when the button is a strata above the window with the map open too (Drive/Button.lua placeDocked), as Request's is" }, function()
-			local S = setup(m)
+	if m[2] then
+		local function body()
+			local S = setup(m, nil, true)
 			local win = S.W.UI.state.win
 			local was = win:GetFrameLevel()
 			S.clickWindow()
 			ok(win:GetFrameLevel() > was, "the game raised the window")
 			S.front("right after a click in the window")
 			S.done()
-		end)
+		end
+		local name = "clicks big button: out of a fight, " .. m[1] .. ": right after a click in the window the button is still in front"
+		if m[3] == 10000 then -- (the button is on TOOLTIP already)
+			test(name, body)
+		else -- (at 9950 both end at the last level: a tie, see O.above)
+			red(name, { fails = m[1] .. ", right after a click in the window: the big button " .. (m[3] == 9950 and "is strictly above the window (FULLSCREEN_DIALOG/10000 and"
+					or "takes the click at 0 of 29"),
+				turns = "when the button is a strata above the window with the map open too (Drive/Button.lua placeDocked), as Request's is; every sheet still "
+					.. "has to go over the button (big_button_sheets_test.lua, sheets_over_test.lua)" }, body)
+		end
 	end
 end
 
