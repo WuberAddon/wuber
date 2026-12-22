@@ -14,9 +14,14 @@ Check and helper tools for working on Wuber. Run them from the repository root o
 - `python tools/pr-ready.py --prefix claude/ --title ... --what ... --why ... --test ... [--issue n] [--quick] [--private-list <file>] [--dry-run]`:
   from your branch in your own worktree: check.lua, the whole suite in 16 shards (`--quick`: only the tests for the changed
   files), the layout check when a file under `Wuber/UI/` changed, the scrub check of the commit and the pull request text
-  (scrub rules and public list from origin/main, plus the private list when given), then push the checked commit to its
-  branch (never main, never force) and open the pull request from the template. Stops at the first failure with a short
+  (scrub rules and public list from the base, plus the private list when given), then push the checked commit to its
+  branch (never main or a long branch, never force) and open the pull request, into main or the long branch it grew from
+  (`tools/long-branches.txt`), from the template. Stops at the first failure with a short
   summary; `--dry-run` runs nothing. Tests: `python tools/test_pr_ready.py`.
+- `bash tools/branch-base.sh`: the base this branch is compared with, `origin/main` or a long branch; the other tools ask it.
+- `lua5.1 tools/affected/select.lua [--why]`: the test files the changes in this checkout can touch (`tools/affected/README.md`).
+- `python tools/pr-speed.py --since <day> --until <day>`: how quick small screen changes get green, and how often the checks go red.
+  The definitions are in its header; the starting numbers are in `docs/pr-speed/`. Tests: `python tools/test_pr_speed.py`.
 - `python tools/log-digest.py <log>` (or `... | python tools/log-digest.py`): a long suite, quick-check, check.lua,
   layout, scrub or Python test log in about 10 lines: counts, the failing tests grouped by first error, the result lines.
   Exit 1 when it found a failure. Tests: `python tools/test_log_digest.py`.

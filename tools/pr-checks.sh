@@ -1,7 +1,7 @@
 #!/bin/bash
 # tools/pr-checks.sh: the checks AGENTS.md asks for before a pull request, in one command, with a short summary
 # (job 2749; made so a helper runs one command instead of many steps).
-# It first reads what the branch changed against --base (default origin/main; tools/pr-scope.lua decides):
+# It first reads what the branch changed against --base (default origin/main, or the long branch it grew from: tools/branch-base.sh; tools/pr-scope.lua decides):
 #   LIGHT gate (the maintainer, 9 Dec 2026: the hosted checks prove the rest), the DEFAULT for every branch that is not small:
 #     1. check.lua  2. only the tests for the changed files (tools/quick-check.sh --since <merge base> --no-map: the changed test files and
 #     the test files written for or naming a changed module, never the coverage map's thousands), in chunks side by side by the shard rules; a branch that
@@ -80,7 +80,7 @@
 # Exit 0 when everything passed.
 if [ "$1" = "--help" ] || [ -z "$1" ]; then awk 'NR > 1 && /^#/ { print; next } NR > 1 { exit }' "$0"; exit 0; fi
 dir="$1"; shift
-baseline=""; record=""; layout="auto"; private=""; shards=8; suite=1; mode=auto; base=origin/main; wholesuite=0; plan=0; wide=0; shards_given=0; hosted=0; layout_given=0
+baseline=""; record=""; layout="auto"; private=""; shards=8; suite=1; mode=auto; base=""; wholesuite=0; plan=0; wide=0; shards_given=0; hosted=0; layout_given=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --baseline) baseline="$2"; shift ;;
@@ -125,6 +125,9 @@ cpu_state=""
 cpu_phase() { local s=off; friendly_wow && s=on; [ "$s" != "$cpu_state" ] && friendly_note "$1"; cpu_state="$s"; }
 cpu_phase start
 cd "$dir" || exit 2
+# the base: --base, else origin/main or the long branch this work grew from (tools/branch-base.sh)
+[ -n "$base" ] || base=$(bash "$here/branch-base.sh" 2>/dev/null)
+[ -n "$base" ] || base=origin/main
 mkdir -p tests/out
 out=tests/out
 fail=0

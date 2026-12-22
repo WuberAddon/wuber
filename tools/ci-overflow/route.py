@@ -5,8 +5,8 @@ Repository variable CI_OVERFLOW (the one switch):
   off or unset   always home: everything runs on WuberAddon/wuber's own runners
   on or always   split whenever the overflow can take it: 13 jobs here and 20 there at the same time, however busy or
                  idle our own runners are, so both pools fill together
-Always home, whatever the switch says: forks, release pull requests and pull requests into another branch, runs other
-than pull_request or push to main, a dispatcher whose heartbeat (variable CI_OVERFLOW_HEARTBEAT, seconds since 1970) was
+Always home, whatever the switch says: forks, release pull requests, pull requests into a branch that is neither main nor
+a long branch (tools/long-branches.txt), runs other than pull_request or push to main, a dispatcher whose heartbeat (variable CI_OVERFLOW_HEARTBEAT, seconds since 1970) was
 over 2 minutes old when this run started, a commit whose checks-heavy.yml differs from the one the overflow calls, an
 overflow repository that cannot be read or whose split.yml differs from tools/ci-overflow/split.yml, and an overflow
 already running CI_OVERFLOW_MAX_RUNS (default 4) borrowed runs.
@@ -40,8 +40,9 @@ def static_reason(env):
     if event == "pull_request":
         if env.get("HEAD_REPO") != env.get("REPO"):
             return "pull request from another repository (fork)"
-        if (env.get("BASE_REF") or "") != "main":
-            return "pull request into %s, not main" % env.get("BASE_REF")
+        base = env.get("BASE_REF") or ""
+        if base != "main" and base not in common.long_branches():
+            return "pull request into %s, not main or a long branch" % base
     elif event == "push":
         if env.get("REF") != "refs/heads/main":
             return "push to %s" % env.get("REF")

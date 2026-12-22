@@ -88,6 +88,8 @@ The heavy work runs on GitHub, not on the PC (the maintainer, 9 Dec 2026).
 - Never run `--wide`, `--suite`, the whole layout check or the languages pass locally unless the maintainer asks.
 - The hosted checks (the full suite, the layout check at three screen sizes, the nine languages; the required check is `all-checks`) run on every pull request, prove the rest and are required to merge. When one fails, fix it and run only the failing test or screen locally. A red main is fixed first.
 - Never pass `--mode`.
+- A long branch collects pull requests before main (`tools/long-branches.txt`, now `claude/300-base`). A branch made from it is compared with it and its pull request goes into it: the tools find that out themselves (`tools/branch-base.sh`; `--base origin/claude/300-base` says it outright). The hosted checks then run the test files the change can touch and always the safety tests (`tools/affected/README.md`); the whole suite runs there every night. Everything else stays as above.
+- Never take a line out of `tests/safety-tests.txt` or lower its number to make a check pass.
 - Paste the summary line into the pull request description, as a line of its own: `pr-checks: mode=light ... => PASS ...` (a small change: `pr-checks: PASS (small change: scrub only)`).
 - The hosted check `tools/pr-gate-check.py` reads that line (the older `fast gate` and `full gate` lines still count) and recomputes the scope from the changed files. A `small change` claim on a pull request that is not small fails. A pull request of docs or release text only can carry the label `no-gate`; Dependabot is skipped.
 

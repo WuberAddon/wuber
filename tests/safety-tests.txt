@@ -1,0 +1,167 @@
+# The safety tests: summons, payments and messages between players. They run on EVERY pull request, whatever changed
+# (tools/affected/select.lua), and tests/affected/safety_list_test.lua fails when one of them is gone, skipped ("pending") or empty.
+# One line each:  <test file under tests/, without .lua> <tests it has at least>    or    <folder>/* <tests in it at least>
+# Fewer tests than the number is a failure: a safety test that is not there any more is a skipped one. Raise the number when tests are
+# added. 0 = the folder comes with a later pull request of the same work; that pull request writes the number.
+
+# Asking, accepting, summoning: the clicks and the secure buttons
+r56/* 109
+leave/* 47
+mutants270/* 16
+rec/conform_a_test 25
+rec/conform_b_test 10
+rec/conform_c_test 2
+rec/conform_test 1
+rec/data_test 2
+rec/import_test 4
+rec/probe_taint_test 8
+rec/probe_test 13
+rec/probe_wizard_test 3
+rec/probe_z_labels_test 1
+rec/real_api_test 2
+rec/real_build_test 2
+rec/real_chat_test 7
+rec/real_forbidden_test 3
+rec/real_group_test 5
+rec/real_invite_test 2
+rec/real_login_test 5
+rec/real_map_test 3
+rec/real_screen_test 2
+rec/real_summon_test 6
+rec/real_taxi_test 7
+rec/real_trade_test 5
+rec/recorder_test 1
+rec/replay_test 1
+rec/safety_test 1
+clickers/d_queue_test 1
+drive/book_test 29
+drive/queue_test 33
+drive/summon_callout_test 18
+drive/summon_marker_test 12
+drive/fix337_tp_as_summon_test 5
+drive/short_summon_reply_test 4
+drive/reload_trade_test 6
+drive270/crew_summoner_join_test 4
+drive270/next_rider_default_test 6
+drive270/next_rider_switch_test 15
+drive270/offline_rider_drop_test 3
+drive270/summon_first_test 9
+drive270/take_next_rider_test 5
+bugsnext/left_before_summon_test 4
+bugsnext/rt_d_multibox_ride_test 1
+dec/dec_a2_queue_keepalive_test 3
+dec/dec_a_queue_wait_test 3
+mayopen/mo_g_secure_test 1
+mayopen/mo_h_crew_test 6
+r28/r28_b_cancelsummon_test 3
+r28/r28_lead_cancelsummon_late_test 2
+r28/r28_m_queue_ttl_test 2
+r30/r30_f_queuesafety_test 1
+r32/r32_c_summonedby_test 3
+r32/r32_f_rebookheld_test 2
+r32/r32_n_raincheck_cancel_test 1
+r33/r33_c2_rebookid_test 1
+r33/r33_n6_secondride_test 1
+r34/r34_e_bookreply_test 2
+r46/r46_k_combatrequest_test 4
+r46/r46_q_summonline_test 4
+r47/r47_f4_syncsecure_test 2
+r47/r47_o5_booking_test 5
+r52/gaps_rider_ride_test 18
+r52/gaps_secure_test 8
+r52/gaps_ui_rider_confirm_test 23
+r54/a_relog_rider_test 8
+v24/b8_left_after_summon_test 7
+v24/f3_c_summonname_test 4
+v24/f3_e_summonguard_reload_test 6
+v24/f3_e_summonguard_test 6
+v24/f3_e_summonseen_test 9
+winners/drive_queue_test 54
+winners/merged_drive_queue_test 5
+winners/drive_cast_test 30
+ui/rider/booking_test 9
+ui/rider/confirm_plain_test 2
+chatgpt265/booking_test 13
+quiet/other_addon_summon_test 11
+
+# Paying: what is owed, the trade window, tips and rainchecks
+money265/* 13
+skipprice/* 37
+bugsnext/rt_b_late_payer_ledger_test 1
+bugsnext/rt_b_late_payer_unblocked_test 1
+bugsnext/rt_b_offer_tip_price_test 3
+bugsnext/rt_b_tip_second_trade_test 2
+bugsnext/trade_nothing_due_words_test 3
+drive/underpaid_setting_test 12
+guards2/trade_and_crew_wrap_test 3
+j2935_a_pay_trade 1
+look260/pay_status_under_tips_test 5
+mayopen/mo_f_pay_flight_test 4
+p242/e_flight_pay_test 6
+r28/r28_j_trade_change_test 2
+r30/r30_n_paytip_test 1
+r32/r32_n_rebook_paid_test 1
+r33/r33_b4_payescape_test 2
+r33/r33_c4_strangertrade_test 2
+r33/r33_k2_pledgecancel_test 1
+r34/r34_n_payaftercombat_test 1
+r46/r46_g_partpay_rating_test 4
+r46/r46_lead_handpayee_test 1
+r47/r47_d4_hyphenpayer_test 1
+r47/r47_g2_paytoast_test 2
+r47/r47_i5_samepayer_test 2
+r52/gaps_ui_rider_pay_test 16
+r54/f_pay_settings_promise_test 1
+review281/baller_tip_second_trade_test 6
+taxi260/a_overpay_test 3
+v24/run1_j_paying_leave_test 2
+winners/drive_trade_test 1
+eats/open_trade_test 6
+ledger/* 9
+
+# Messages between players: what is sent, read and refused, old versions and reloads
+guards2/mixed_versions_test 2
+net/booking_test 14
+net/bounce_265_test 14
+net/channel_refused_265_test 4
+net/cold_ask_test 3
+net/driver_outbox_265_test 4
+net/flight_places_old_peer_test 6
+net/may_leave_again_test 3
+net/never_worse_265_test 16
+net/never_worse_kick_265_test 2
+net/nothing_unasked_265_test 9
+net/offers_missing_test 9
+net/paid_reload_scene_test 2
+net/raincheck_test 13
+net/reload_rides_test 9
+net/reorder_265_test 21
+net/rider_ask_test 5
+net/rider_bridge_265_test 7
+net/rings_c_mixed_test 2
+net/rings_c_trust_test 6
+net/rings_fix_protocol_test 12
+net/rings_rider_test 11
+net/rings_trust_test 27
+net/unreachable_driver_test 2
+net/waiting_rider_270_test 7
+net/names_news_test 15
+net/version_two_digit_test 6
+net/network_means_whisper_265_test 6
+offers/* 5
+winners/net_requests_test 3
+winners/net_rides_test 16
+winners/merged_net_requests_test 3
+winners/net_provider_test 3
+
+# Guards that fail when a line of the summon, pay or message code is taken out
+mutation/* 1101
+
+# The safety net of version 3: attacks on the clicks, a reload at every step, old and new versions together, clicks through scrolled lists
+attacks/* 0
+clicks/* 0
+oldnew/* 0
+reload/* 0
+
+# The choice of the tests itself (tools/affected)
+affected/* 13

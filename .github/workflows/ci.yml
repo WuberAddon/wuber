@@ -10,6 +10,10 @@
 #   pull_request (also Dependabot)     quick, quick-changed, suite x18, layout x9, layout-extra, layout-languages x5, all-checks   (36 jobs,
 #                                      20 of them in the overflow when split, plus route and overflow-wait)
 #   pull_request, head release/...     the same with quick-changed x4 (39 jobs, all here: never split)
+#   pull_request into a long branch    the same with quick-changed x3; the 18 suite jobs share only the test files the change can
+#   (tools/long-branches.txt)          touch (tools/affected/README.md) and the safety tests, or every test when in doubt. The whole
+#                                      suite runs on that branch every night (.github/workflows/nightly-long-branch.yml) and by hand:
+#                                      gh workflow run ci.yml --ref <branch> [-f sha=<commit>]
 #   pull_request, docs only            quick, quick-changed, all-checks (route, overflow-wait and heavy are skipped)
 #   push to main or claude/look-260,   quick, suite x18, layout x9, layout-extra, layout-languages x5, all-checks (waits for every job)
 #   workflow_dispatch, nightly         (quick-changed is skipped: it only makes sense for a pull request)
@@ -39,7 +43,7 @@
 #                  always on main, by hand and nightly. tools/pr-checks.sh runs the same pass locally only when asked (--mode fast).
 #   all-checks     merges the failing-test lists; it needs every job
 # The heavy jobs (suite, layout, layout-extra, layout-languages: 33 jobs) live in .github/workflows/checks-heavy.yml.
-# A pull request into main and a push to main are SPLIT: 13 of the 33 run here (job "heavy", WuberAddon's 40 runners) and
+# A pull request into main or a long branch and a push to main are SPLIT: 13 of the 33 run here (job "heavy", WuberAddon's 40 runners) and
 # 20 at the same time in the overflow repository in the wuber-garage org (60 runners), which calls that same file on the
 # same commit (tools/ci-overflow/README.md). Release runs and pull requests into a release branch run all 33 here.
 #   route          decides split or all-home and starts the overflow run (repository variable CI_OVERFLOW: off or unset =
@@ -57,6 +61,15 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      sha:
+        description: "the commit to check, in full (default: the newest of the chosen branch)"
+        type: string
+        default: ""
+      record:
+        description: "also record which tests use what (tools/affected): the artifact affected-map"
+        type: boolean
+        default: false
   schedule:
     - cron: "17 3 * * *"
 permissions:
@@ -78,8 +91,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.sha }} # empty but in a run by hand for one commit: the event's own commit
           fetch-depth: 2 # tools/ci-scope.py reads the merge commit's change against its first parent
       - uses: ./.github/actions/merge-check
+        with:
+          expect: ${{ inputs.sha }}
       - name: Which checks does this change need?
         id: scope
         env:
@@ -124,7 +140,7 @@ jobs:
     strategy:
       fail-fast: false # every part reports its own failures; needs.quick-changed.result is success only when all parts passed
       matrix:
-        part: ${{ fromJSON(startsWith(github.head_ref, 'release/') && '["1/4","2/4","3/4","4/4"]' || '["1/1"]') }}
+        part: ${{ fromJSON(startsWith(github.head_ref, 'release/') && '["1/4","2/4","3/4","4/4"]' || github.base_ref == 'claude/300-base' && '["1/3","2/3","3/3"]' || '["1/1"]') }}
     permissions:
       contents: read
       pull-requests: read
@@ -237,7 +253,7 @@ jobs:
     uses: ./.github/workflows/checks-heavy.yml
     with:
       repository: ${{ github.repository }}
-      sha: ${{ github.sha }}
+      sha: ${{ inputs.sha || github.sha }}
       event: ${{ github.event_name }}
       base_ref: ${{ github.base_ref }}
       head_ref: ${{ github.head_ref }}
@@ -251,7 +267,7 @@ jobs:
     uses: ./.github/workflows/checks-heavy.yml
     with:
       repository: ${{ github.repository }}
-      sha: ${{ github.sha }}
+      sha: ${{ inputs.sha || github.sha }}
       event: ${{ github.event_name }}
       base_ref: ${{ github.base_ref }}
       head_ref: ${{ github.head_ref }}
@@ -293,6 +309,7 @@ jobs:
           echo "== failing layout lines (all windows) =="
           cat failed/failed-layout-*.txt 2>/dev/null || true
           echo "== $(grep -c . merged-failed.txt) failing tests in total =="
+          bash tools/affected/agree.sh failed # (a pull request into a long branch: every shard chose the same tests)
           python3 tools/ci-overflow/decide.py
       - uses: actions/upload-artifact@v7
         if: always()
@@ -300,6 +317,53 @@ jobs:
           name: failed-merged
           path: merged-failed.txt
           if-no-files-found: ignore
+  # The map a pull request into a long branch is judged by (tools/affected/README.md): made by hand and every night, never on a
+  # pull request. It proves nothing itself and all-checks does not wait for it: the artifact goes into a pull request.
+  record:
+    if: github.event_name == 'workflow_dispatch' && inputs.record
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha }}
+      - name: Install Lua 5.1
+        run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
+      - name: Record eight of the 48 shares, four at once
+        run: |
+          code=0
+          for k in $(seq ${{ matrix.group }} 6 48); do echo "$k"; done | xargs -P 4 -I K bash tools/affected/build-map.sh --shard K/48 || code=1
+          exit $code
+      - uses: actions/upload-artifact@v7
+        with:
+          name: affected-record-${{ matrix.group }}
+          path: tests/out/affected/record-*-of-48.txt
+          if-no-files-found: error
+  record-join:
+    needs: record
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.sha }}
+      - name: Install Lua 5.1
+        run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: affected-record-*
+          path: tests/out/affected
+          merge-multiple: true
+      - run: bash tools/affected/build-map.sh --join 48
+      - uses: actions/upload-artifact@v7
+        with:
+          name: affected-map
+          path: tests/fixtures/affected-map.txt
+          if-no-files-found: error
   # Fallback, switched off. Turn it on only if the Linux job cannot run tests that call cmd.exe.
   checks-windows-fallback:
     needs: quick
