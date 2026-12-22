@@ -2,17 +2,18 @@
 -- Purpose: the page after a ride: Done (paid, a crew ride, not paid), Sorry (a no, no answer, cancelled, nobody could take it) and
 --   "Say thanks" (after a summon from a seller heard in chat, Net.Heard).
 -- API: UI.RaincheckAskable, Mod.Data, Mod.Acts, Mod.buildDone, Mod.buildSorry, Mod.buildThanks
--- Internals: offer, mustLeave, unpaidInto, paidInto, doneInto, nextBest, nobodyInto, whyInto, sorryInto, thanksInto, buildPage, centred, say,
---   quietLine, sayLines
+-- Internals: offer, mustLeave, lateCopper, paidLate, unpaidInto, paidInto, doneInto, nextBest, nobodyInto, whyInto, sorryInto,
+--   thanksInto, countLate, tradeDone, buildPage, centred, say, quietLine, sayLines
 -- Uses: UI.Kit
 -- Later: UI.Share (the share pill's registration), UI.Rider.Trips (Mod.Scrolling), UI.Rider.Confirm (Acts.pinFor, leaveGroup), Drive.Mail
 --   (Mod.RiderLine: the unpaid end's "Send 5g to Anita Lift by mail, subject Wuber."), Net.Heard (W.Heard.Card, SayThanks, CardDone):
 --   all at run time
--- Events: listens (none); fires (none)
+-- Events: listens On TRADE_SHOW, On TRADE_ACCEPT_UPDATE, On UI_INFO_MESSAGE, On PLAYER_MONEY (a fare traded after an unpaid end);
+--   fires (none)
 -- Standalone: no
 -- Test: tests/ui/rider/done_test.lua
 -- Also tested in: tests/v3_done/data_test.lua (all it says), tests/v3_done/nobody_test.lua (the wish is pinned once),
---   tests/v3_done/screen_test.lua (the pages themselves)
+--   tests/v3_done/late_fare_test.lua (a fare traded after the end), tests/v3_done/screen_test.lua (the pages themselves)
 -- From: UI.lua 3673-4039 (Wuber 2.2.1); drawn anew in 3.0.0
 --
 local _, W = ...
@@ -49,10 +50,10 @@ end
 -- [data]
 -- Mod.Data({ view = "done", "sorry" or "thanks", place = }, out) -> all that page shows, or nil: there is nothing to say.
 -- place: the page was opened for a place no driver is open to. Every button is an offer (b:Offer) in the field of its name.
---   done    kind "paid", "crew" or "unpaid"; title, paidLine, thanksLine, rated, stars, habit, glowTier and glowLine, saved, flight,
---           unpaidLines; done, leave, ask, shareLine and shareTip
+--   done    kind "paid", "crew", "unpaid" or "late" (ended unpaid, the fare was traded after it); title, paidLine, thanksLine,
+--           rated, stars, habit, glowTier and glowLine, saved, flight, unpaidLines; done, leave, ask, shareLine and shareTip
 --   sorry   kind "no" or "nobody"; title, sub, glyph, nextHead, next (a T.ItemRow's item with the driver's key), told (what
---           Acts.nobody wants, with an id: say it once), again, ask, unpin, watch
+--           Acts.nobody wants, with an id and its result: say it until it answers true), again, ask, unpin, watch
 --   thanks  title, here, question, why, hint, found; say, done
 local REASON_TEXT = W.LWords(function() return {
 	busy = W.L["They're busy with another ride."],
@@ -96,6 +97,15 @@ local function mustLeave(r)
 	return true
 end
 
+-- The engine counts no trade once a ride is over (Net.Rides, payRide). A fare traded after an unpaid end is seen here ([acts]), so the
+-- page does not ask for it a second time. late: ride, paid (copper given to its driver or crew since it ended).
+local late = {}
+local function lateCopper(r) return late.ride == r and late.paid or 0 end
+local function paidLate(r)
+	local fare = N(r.price) or 0
+	return fare > 0 and (N(r.paidSoFar) or 0) + lateCopper(r) >= fare
+end
+
 -- Not paid: never "saved to your trips" (it isn't), and plainly what leaving unpaid risks. After a summon that was never paid, how to
 -- pay by mail still: Wuber only says it, the rider sends the mail. Taken out of the group with the summon box up: no summon was
 -- taken, nothing is owed.
@@ -108,7 +118,9 @@ local function unpaidInto(out, r)
 	end
 	lines[1] = W.L["Not paid, so no level progress."]
 	if r.endedBy ~= "rider" then lines[2] = W.L["Drivers can block riders who don't pay."] end
-	out.mailLine = S(call(W.Mod("Drive.Mail").RiderLine, r))
+	local owes, more = r, lateCopper(r)
+	if more > 0 then owes = setmetatable({ paidSoFar = (N(r.paidSoFar) or 0) + more }, { __index = r }) end -- (the rest of it)
+	out.mailLine = S(call(W.Mod("Drive.Mail").RiderLine, owes))
 	lines[#lines + 1] = out.mailLine
 end
 
@@ -138,23 +150,25 @@ local function doneInto(out)
 	local rv = rideView()
 	if not rv then return nil end
 	local r, adv = rv.raw or {}, W.Advanced()
-	local kind = r.unpaid and "unpaid" or r.crewRide and "crew" or "paid"
+	local kind = r.unpaid and (paidLate(r) and "late" or "unpaid") or r.crewRide and "crew" or "paid"
+	local ended = kind == "unpaid" or kind == "late"
 	out.id, out.kind = rv.id, kind
-	out.title = kind == "unpaid" and W.L["Ride ended"] or W.PlaceLabel(rv.dest)
+	out.title = ended and W.L["Ride ended"] or W.PlaceLabel(rv.dest)
 	out.rated, out.stars = rv.rated and true or false, rv.stars
 	for _, field in ipairs(PAID_ONLY) do out[field] = nil end
 	if kind == "unpaid" then unpaidInto(out, r) else out.unpaidLines, out.mailLine = nil, nil end
 	if kind == "crew" then out.thanksLine = W.L["Crew ride"] elseif kind == "paid" then paidInto(out, rv, r, adv) end
+	if kind == "late" then out.paidLine = W.Lf("Paid %s to %s", money((N(r.paidSoFar) or 0) + lateCopper(r)), rv.payto or rv.short) end
 	-- one button beside Done, the first that fits: leave the group, share the arrival (UI.Share shows that one), ask for a raincheck
 	local leave = kind == "paid" and mustLeave(r)
 	local leaveTip = W.L["Leaves the driver's group for you."]
 	offer(out, "leave", leave, W.L["Leave group"], W.L["Leave group"], leaveTip)
-	local line = adv and kind ~= "unpaid" and not (ui.flexShared and ui.flexShared[rv.id]) and UI.FlexText(rv) or nil
+	local line = adv and not ended and not (ui.flexShared and ui.flexShared[rv.id]) and UI.FlexText(rv) or nil
 	out.shareLine, out.shareTipTitle = line, W.L["Share"]
 	out.shareTip = line and W.Lf("Posts to your group: \"%s\"", line) or W.L["Posts one line to your party."]
 	askInto(out, rv, not leave and not (line and inGroup()))
 	local doneTip = W.L["Back to the drivers. This trip is saved in Trips."]
-	if kind == "crew" then doneTip = W.L["Back to the list of drivers."] end
+	if kind == "crew" or kind == "late" then doneTip = W.L["Back to the list of drivers."] end
 	if kind == "unpaid" then doneTip = W.L["Back to the drivers. An unpaid ride isn't saved in Trips."] end
 	offer(out, "done", true, W.L["Done"], W.L["Done"], doneTip)
 	return out
@@ -191,9 +205,11 @@ local function nobodyInto(out, rv, place)
 	out.title = asked and W.L["Nobody could take it right now"] or W.Lf("No driver is open to %s right now.", label)
 	local told = out.told or {}
 	out.told = told
-	told.place, told.list, told.ride, told.id = place, asked, rv and rv.id or nil, (rv and rv.id or "") .. "/" .. place
 	local mine = UI.BountyMine()
 	local pinned = mine and samePlace(mine.place, place) or false
+	told.place, told.list, told.ride, told.id = place, asked, rv and rv.id or nil, (rv and rv.id or "") .. "/" .. place
+	-- (every booking has a list of its own, also an empty one: the same place without a ride again is another result)
+	told.result, told.pinned = bs and bs.list or nil, pinned
 	out.sub = pinned and W.L["Your wish is pinned: drivers see it."] or nil
 	local unpinTipTitle, unpinTip = W.L["Take the bounty down"], W.L["Drivers stop seeing it."]
 	offer(out, "unpin", pinned, W.L["Unpin"], unpinTipTitle, unpinTip)
@@ -323,12 +339,14 @@ Mod.Acts = {
 		UI.ToggleWatch(place)
 		return true
 	end,
-	-- Nobody took the ride: said once, when the result arrives (told: Data's). The wish is pinned for the player, by the rules of
-	-- UI.Rider.Confirm's Acts.pinFor. In a fight or an instance nothing is pinned -> false, "later": say it again.
+	-- Nobody took the ride (told: Data's). The wish is pinned for the player, by the rules of UI.Rider.Confirm's Acts.pinFor -> true:
+	-- it is up, and this result is not said again (a wish taken down on the page stays down). Refused (a fight, an instance, a driver
+	-- there still shown as open) -> false: say it again at the next redraw.
 	nobody = function(told)
 		if told.list then seen.list, seen.ride = told.list, told.ride end
-		if W.InCombat() or W.InInstance() then return false, "later" end
-		return W.Mod("UI.Rider.Confirm").Acts.pinFor(told.place)
+		if told.pinned then return true end
+		if W.InCombat() or W.InInstance() then return false end
+		return W.Mod("UI.Rider.Confirm").Acts.pinFor(told.place) == true
 	end,
 	-- the page goes: a booking that ended is not shown again
 	left = function()
@@ -344,6 +362,39 @@ Mod.Acts = {
 		return true
 	end,
 }
+
+-- A trade after an unpaid end (late, in [data]). Counted as Net.Rides counts a fare: only with the driver or the crew, only a trade that
+-- completed, and by what the purse lost in it; the purse may change a moment after the trade.
+local function countLate()
+	local r, purse = W.ride, N(call(GetMoney))
+	if not (late.purse and purse and late.doneAt and KitMod.now() - late.doneAt <= 3) or r ~= late.with or not r.unpaid then return end
+	local spent = late.purse - purse
+	if spent <= 0 then return end
+	late.purse = nil
+	late.ride, late.paid = r, lateCopper(r) + spent
+	UI.Refresh(true)
+end
+local function tradeDone()
+	if not late.purse then return end
+	late.doneAt = KitMod.now()
+	countLate()
+end
+W.On("TRADE_SHOW", function()
+	local r = W.ride
+	late.purse, late.doneAt = nil, nil
+	if type(r) == "table" and r.state == "done" and r.unpaid and not r.removed and W.RideTrader(r, W.UnitName("npc")) then
+		late.with, late.purse = r, N(call(GetMoney))
+	end
+end)
+W.On("TRADE_ACCEPT_UPDATE", function(mine, theirs)
+	if N(mine) == 1 and N(theirs) == 1 then tradeDone() end
+end)
+-- (messageType, message)
+W.On("UI_INFO_MESSAGE", function(_, message)
+	message = S(message)
+	if message and (message == rawget(_G, "ERR_TRADE_COMPLETE") or message == "Trade complete.") then tradeDone() end
+end)
+W.On("PLAYER_MONEY", countLate)
 
 -- [draw]
 -- One page for all three: a portal that shows how it went, the words under it in the middle, and the buttons in the foot.
@@ -673,7 +724,7 @@ local function buildDone(body)
 	-- The ride was marked as not paid, or not: the page can open a moment before that is known.
 	local function repaint(d)
 		s.unpaid, s.crew = d.kind == "unpaid", d.kind == "crew"
-		h:Say(s.unpaid and "shut" or "won", s.unpaid and "coin" or "check")
+		h:Say((s.unpaid or d.kind == "late") and "shut" or "won", s.unpaid and "coin" or "check")
 		say(s.title, d.title)
 		say(s.paid, d.paidLine)
 		say(rate.q, d.thanksLine)
@@ -713,7 +764,7 @@ local function buildDone(body)
 		paint(s.stars.chosen or 0)
 		rate.note:SetText(s.rated and W.L["Thanks for rating"] or W.L["Tap a star"])
 		-- an unpaid end is no victory: no pop, no light, no fanfare
-		if not d or d.kind == "unpaid" then return end
+		if not d or d.kind == "unpaid" or d.kind == "late" then return end
 		h:Celebrate()
 		local coming = {}
 		for _, row in ipairs({ s.title.row, s.paid.row, rate.q.row, s.starRow }) do
@@ -757,10 +808,9 @@ local function buildSorry(body)
 		arg.place = s.nobodyOpenPlace
 		local d = Mod.Data(arg, s.data)
 		s.data = d
-		if d.told and s.told ~= d.told.id then
-			local _, why = UI.Act(Mod, "nobody", d.told)
-			if why ~= "later" then s.told = d.told.id end
-			d = Mod.Data(arg, d) -- (the wish may be up now)
+		if d.told and (s.told ~= d.told.id or s.toldResult ~= d.told.result) and UI.Act(Mod, "nobody", d.told) then
+			s.told, s.toldResult = d.told.id, d.told.result
+			d = Mod.Data(arg, d) -- (the wish is up now)
 		end
 		if T.Changed(s, d, SORRY_FIELDS) then
 			h:Say("shut", d.glyph)
@@ -788,7 +838,7 @@ local function buildSorry(body)
 		A.Pop(h.medal, 0.4)
 	end
 	function s.leaveScreen()
-		if s.nobodyOpenPlace then s.nobodyOpenPlace, s.told = nil, nil end -- (opened for that place again: another result)
+		if s.nobodyOpenPlace then s.nobodyOpenPlace, s.told, s.toldResult = nil, nil, nil end -- (opened for that place again: another result)
 		UI.Act(Mod, "left")
 	end
 	return s

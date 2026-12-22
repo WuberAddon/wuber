@@ -49,20 +49,24 @@ end)
 
 test("v3 done page: with more to say than fits it scrolls, begins under the window's buttons, and keeps its buttons in view", function()
 	local long = "Bartholomewx Strongarm"
-	local w, r, W, s = page("done", "done", { dest = "Light's Hope Chapel", driver = long, payto = "Bartholomewx", paid = 1234567, saved = 5400,
+	local w, r, W, s = page("done", "done", { dest = "Zul'Farrak, behind the Sunken Temple", driver = long, payto = "Bartholomewx", paid = 1234567, saved = 5400,
 		flightCost = 8730, flightExact = 1, glow = { tier = 4, up = true } }, function(r, W)
 		r.env.IsInGroup = function() return true end
 		W.InGroupWith = function() return false end
+		for i = 1, 5 do -- (the line of a rider who rides every day)
+			W.db.rides[i] = { dest = "Undercity", driver = long, at = r.env.GetServerTime() - (5 - i) * 86400, saved = 600, price = 5000 }
+		end
+		W.RebuildTotals()
 	end)
 	eq(s.share:IsShown(), true, "in a group")
 	ok(rect(s.share).bottom >= rect(s.done).top, "Share stands over Done")
 	local frame = rect(s.frame)
-	if s.column.scroll.max > 0 then
-		eq(s.hero.ring, 72)
-		ok(s.top >= W.UI.HEAD_ROW and rect(s.view).top < frame.top, "it scrolls under the buttons, not behind them")
-	else
-		ok(math.abs(rect(s.view).top - frame.top) < 0.5)
-	end
+	ok(s.column.scroll.max > 0, "more than fits: it scrolls")
+	eq(s.hero.ring, 72, "with the smallest portal")
+	ok(s.top >= W.UI.HEAD_ROW and rect(s.view).top < frame.top, "it scrolls under the buttons, not behind them")
+	s.column.scroll:ScrollTo(s.column.scroll.max, true)
+	w:advance(1)
+	ok(rect(s.flightPill).bottom >= rect(s.view).bottom - 0.5, "its last line can be reached")
 	r.env.IsInGroup = function() return false end
 	W.UI.RefreshNow()
 	w:advance(1)

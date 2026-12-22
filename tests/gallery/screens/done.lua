@@ -79,6 +79,8 @@ return {
 		{ id = "unpaid", title = "not paid", data = { unpaid = true }, shows = ENDED },
 		{ id = "unpaid_mail", title = "not paid after the summon: how to pay by mail", data = { unpaid = true, ride = { arrivedAt = 1 } }, shows = ENDED },
 		{ id = "unpaid_self", title = "ended by the rider", data = { unpaid = true, ride = { arrivedAt = 1, endedBy = "rider" } }, shows = ENDED },
+		{ id = "unpaid_late", title = "not paid, and the fare traded after all", data = { unpaid = true, ride = { arrivedAt = 1, endedBy = "rider", paidSoFar = 5000 } },
+			shows = { "Ride ended", "Paid %s to %s", "Done" } },
 		{ id = "removed", title = "taken out of the group before the summon", data = { unpaid = true, ride = { removed = true } }, shows = ENDED },
 	},
 }
