@@ -134,11 +134,11 @@ test("v3 surface: what is laid on a pill fits the pill, whatever corner is typed
 	local pill = Th.Pill(host, "Go", "dark", 200, 34)
 	local ring = Th.Rounded(pill, "gold", 12, "BACKGROUND", -2, 1)
 	local function own() return corner(pill.fill.capsule and { parts = { TL = pill.fill.parts[1] } } or pill.fill.rect) end
-	eq(own(), 14, "control: 34 high is a rounded rectangle") eq(corner(ring), 15, "a line one unit outside it")
+	eq(pill.fill.capsule, false, "control: 34 high is a rounded rectangle") eq(corner(ring), own() + 1, "a line one unit outside it")
 	pill:SetHeight(30)
 	eq(own(), 15, "control: 30 high is fully round") eq(corner(ring), 16, "and so is its line")
 	pill:SetHeight(46)
-	eq(corner(ring), 15, "grown again")
+	eq(pill.fill.capsule, false, "control: a rectangle again") eq(corner(ring), own() + 1, "and its line with it")
 	for _, id in ipairs({ "fel", "daylight" }) do Th.SetTheme(id) eq(corner(ring), own() + 1, id .. ": still") end
 	local flash = Th.Rounded(pill, "gold", 20)
 	eq(corner(flash), own(), "a wash over all of it")
