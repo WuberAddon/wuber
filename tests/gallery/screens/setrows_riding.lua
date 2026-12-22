@@ -44,6 +44,6 @@ return {
 		{ kind = "clipped", state = "drivers", words = { "Only the player you just whispered from \"Heard in chat\", once, for 5 minutes.", "A card after a summon from a seller you found in \"Heard in chat\".", "Accept the invite of a seller I whispered", "Wuber Eats", "You found %s in \"Heard in chat\"" }, reason = "it crosses an edge of the page, which scrolls" },
 		{ kind = "clipped", state = "extras,extras_off", words = { "Food and water offers" }, reason = "it crosses an edge of the page, which scrolls" },
 		{ kind = "clipped", state = "heard", words = { "Show when Mages are delivering" }, reason = "it crosses an edge of the page, which scrolls" },
-		{ kind = "clipped", state = "suggestions", words = { "A small card after Wuber updates: your time saved and what's new.", "Update card" }, reason = "it crosses an edge of the page, which scrolls" },
+		{ kind = "clipped", state = "suggestions", words = { "Next stop rides", "Offer a ride when your next quest step is near an open driver." }, reason = "it crosses an edge of the page, which scrolls" },
 	},
 }
