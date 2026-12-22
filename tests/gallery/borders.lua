@@ -20,6 +20,7 @@ local STANDS = { { 0, 0, 130, 90 }, { 0.5, 0.5, 131, 91 }, { 0.25, 0.75, 130.5, 
 local n = 0
 for _, screen in ipairs(SCREENS) do
 	local w = H.NewWorld({})
+	w.oneKeyboard = true -- (tests/gallery/scene.lua)
 	local c = w:addClient("Pip Rider", { spot = "Orgrimmar", class = "MAGE", addons = { "Wuber" }, screenW = screen[1] / screen[2] * 768, screenH = 768, physW = screen[1], physH = screen[2] })
 	w:advance(5)
 	local T, px = c.W.Theme, screen[2] / 768
