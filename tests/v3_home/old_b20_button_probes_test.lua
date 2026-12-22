@@ -51,11 +51,12 @@ local function assertTopmost(c, region, label, allowOverlay)
 	return taker
 end
 
+-- (3.0.0: the rows as they stand on the screen, from the top; a paused driver's row is one of them)
 local function rowOrder(W)
 	local rows = {}
 	for key, card in pairs(W.UI.state.cards or {}) do
-		if card.IsShown and card:IsShown() and not card.off then
-			rows[#rows + 1] = { key = key, y = card.targetY or 0 }
+		if isVisible(card) then
+			rows[#rows + 1] = { key = key, y = H.rect(card).b }
 		end
 	end
 	table.sort(rows, function(a, b)
@@ -85,7 +86,7 @@ end
 -- 1. UI/Rider/ListBar.lua: Sort chip, Open now chip, Show button, Recent places
 ---------------------------------------------------------------------------
 
-test("probes2 b20 ListBar: Sort chip goes Price, Ready now, Best via topmost click and reorders rows", function()
+test("probes2 b20 ListBar: Sort chip goes Best, Price, Ready now via topmost click and reorders rows", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	W.db.listButtons = true -- (2.8.1) the Sort and Open now chips are off by default: Settings, Riding turns them on
@@ -97,28 +98,31 @@ test("probes2 b20 ListBar: Sort chip goes Price, Ready now, Best via topmost cli
 
 	local s = openRiderHome(ctx)
 	local sortBtn = s.listBar and s.listBar.sort
-	assertTopmost(c, sortBtn, "Sort: Price chip")
-	ok(hasText(c, "Sort: Price"), "screen starts on Sort: Price")
-	ok(hasText(c, "Drivers set their own price and note. Wuber can't check them."), "trust line is shown under chips")
-	eq(rowOrder(W), "open cheap,open dear,busy long,busy short,paused cheap", "initial Price order")
+	local PRICE = "open cheap,open dear,busy long,busy short,paused cheap"
+	assertTopmost(c, sortBtn, "Sort: Best chip")
+	ok(hasText(c, "Sort: Best"), "(3.0.0) screen starts on Sort: Best")
+	ok(hasText(c, "Drivers set their own price and note. Wuber can't check them."), "trust line is shown under the rows")
+	local best = rowOrder(W)
 
 	c:clickOn(sortBtn)
 	w:advance(0.6)
-	ok(hasText(c, "Sort: Ready now"), "clicking Sort chip changed label to Sort: Ready now")
+	ok(hasText(c, "Sort: Price"), "clicking Sort chip changed label to Sort: Price")
+	eq(W.db.ui and W.db.ui.driverSort, "price", "saved driverSort = price")
+	eq(rowOrder(W), PRICE, "Price order")
+
+	assertTopmost(c, sortBtn, "Sort: Price chip")
+	c:clickOn(sortBtn)
+	w:advance(0.6)
+	ok(hasText(c, "Sort: Ready now"), "second click goes on to Sort: Ready now")
 	eq(W.db.ui and W.db.ui.driverSort, "ready", "saved driverSort = ready")
 	eq(rowOrder(W), "open cheap,open dear,busy short,busy long,paused cheap", "Ready now placed shorter queue first")
 
 	assertTopmost(c, sortBtn, "Sort: Ready now chip")
 	c:clickOn(sortBtn)
 	w:advance(0.6)
-	ok(hasText(c, "Sort: Best"), "(2.6.0) second click goes on to Sort: Best")
-	eq(W.db.ui and W.db.ui.driverSort, "best", "saved driverSort = best")
-	assertTopmost(c, sortBtn, "Sort: Best chip")
-	c:clickOn(sortBtn)
-	w:advance(0.6)
-	ok(hasText(c, "Sort: Price"), "third click returned label to Sort: Price")
-	eq(W.db.ui and W.db.ui.driverSort, nil, "cleared driverSort back to default price")
-	eq(rowOrder(W), "open cheap,open dear,busy long,busy short,paused cheap", "Price order restored")
+	ok(hasText(c, "Sort: Best"), "third click returned label to Sort: Best")
+	eq(W.db.ui and W.db.ui.driverSort, nil, "cleared driverSort back to the default, best")
+	eq(rowOrder(W), best, "Best order restored")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

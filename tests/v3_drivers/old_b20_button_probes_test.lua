@@ -51,11 +51,12 @@ local function assertTopmost(c, region, label, allowOverlay)
 	return taker
 end
 
+-- (3.0.0: the rows as they stand on the screen, from the top; a paused driver's row is one of them)
 local function rowOrder(W)
 	local rows = {}
 	for key, card in pairs(W.UI.state.cards or {}) do
-		if card.IsShown and card:IsShown() and not card.off then
-			rows[#rows + 1] = { key = key, y = card.targetY or 0 }
+		if isVisible(card) then
+			rows[#rows + 1] = { key = key, y = H.rect(card).b }
 		end
 	end
 	table.sort(rows, function(a, b)
