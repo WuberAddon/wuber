@@ -157,7 +157,7 @@ local function levelOf(level, rides)
 	level.pioneer = (kind == "rider" or kind == "driver") and call(W.IsCreator, W.myKey) ~= true and kind or nil
 	level.me = W.myKey
 	level.silver = call(W.HasBallerBadge) == true
-	level.silverTitle, level.silverTip = W.L["Silver Badge"], silverTip
+	level.silverTitle, level.silverTip, level.silverPicture = W.L["Silver Badge"], silverTip, W.BALLER_BADGE_TEX
 	return level
 end
 
@@ -257,6 +257,7 @@ local function newer(a, b)
 	if (a.at or 0) ~= (b.at or 0) then return (a.at or 0) > (b.at or 0) end
 	return a.nth > b.nth
 end
+local function medalCount() return #W.MILESTONES end
 local function medalsInto(out)
 	local list, best = Mod.Items(out, "medals"), out.best or {}
 	out.best = best
@@ -359,7 +360,7 @@ function Mod.Data(_, out)
 		habitsInto(out, raw)
 		medalsInto(out)
 		local recap = visit.year and (out.recap or {}) or nil
-		if recap then recap.year, recap.month = visit.year, visit.month end
+		if recap then recap.year, recap.month, recap.name = visit.year, visit.month, W.Mod("Core.Wrapped").MonthName(visit.month) end
 		out.recap = recap
 	end
 	return out
@@ -581,7 +582,7 @@ local function paintLevel(f, d)
 		b:SetSize(HERO.badge, HERO.badge)
 		b.tex = b:CreateTexture(nil, "OVERLAY")
 		b.tex:SetAllPoints(b)
-		b.tex:SetTexture(W.BALLER_BADGE_TEX)
+		b.tex:SetTexture(d.silverPicture)
 		b:EnableMouse(true)
 		T.Tip(b, function() return page.data.level.silverTitle end, function() return page.data.level.silverTip() end)
 		f.ballerBadge = b
@@ -860,7 +861,7 @@ local function recapBlocks()
 			end,
 			Paint = function(row, recap)
 				row.year, row.month = recap.year, recap.month
-				row:Set({ kind = "raised", icon = "star", iconTone = "gold", title = W.Lf("Your %s in Azeroth is ready", W.Mod("Core.Wrapped").MonthName(recap.month)),
+				row:Set({ kind = "raised", icon = "star", iconTone = "gold", title = W.Lf("Your %s in Azeroth is ready", recap.name),
 					sub = W.L["Tap to see your month"] })
 			end,
 		})
@@ -1064,7 +1065,7 @@ function UI.BuildTrips(body)
 	p.mTitle, p.mCount = T.Text(main.body, "heading", "white", "LEFT", "bold"), T.Text(main.body, "sub", "quiet", "RIGHT", "regular")
 	p.shelf = T.RoundButton(main.body, "trophy", 28, "card")
 	p.cells = {}
-	for i = 1, #W.MILESTONES do p.cells[i] = buildCell(main.body) end
+	for i = 1, medalCount() do p.cells[i] = buildCell(main.body) end
 	p.tTitle, p.tCount = T.Text(main.body, "heading", "white", "LEFT", "bold"), T.Text(main.body, "sub", "quiet", "RIGHT", "regular")
 	p.list = buildList(main.body)
 	p.cue = T.Text(tr.clip, "caption", "quiet", "CENTER", "medium")

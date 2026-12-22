@@ -48,7 +48,7 @@ local function titlesInto(list)
 		it.title = S(rank.label) or S(rank.title) or ""
 		it.how = need == 1 and W.L["Get your first verified summon as a driver."] or W.Lf("Reach %s verified summons as a driver.", need)
 		it.earned, it.top = n >= need, i >= (W.TOP_RANK_RUNG or 9)
-		it.tile, it.titleId = "trophy", W.FX.TITLE_IDS and W.FX.TITLE_IDS[i]
+		it.tile, it.rung = "trophy", i
 	end
 end
 
@@ -97,8 +97,9 @@ local shown -- what it shows (Mod.Data)
 local rows, heads = {}, {} -- as they stand, from the top
 
 -- a driver title's own medal: the first picture of its run
-local function titlePicture(id)
+local function titlePicture(rung)
 	local FX = W.FX
+	local id = rung and FX.TITLE_IDS and FX.TITLE_IDS[rung]
 	local name = id and FX.TitleSheet and FX.TitleSheet(id)
 	local info = name and FX.SheetInfo(name)
 	if not info then return nil end
@@ -109,7 +110,7 @@ local function titlePicture(id)
 	end
 end
 
-local FIELDS = { "title", "how", "earned", "tile", "icon", "top", "titleId", "tip" }
+local FIELDS = { "title", "how", "earned", "tile", "icon", "top", "rung", "tip" }
 local function buildRow(parent)
 	local r = CreateFrame("Frame", nil, parent)
 	r.medal = trips().Medal(r, MEDAL)
@@ -134,7 +135,7 @@ local function paintRow(r, it)
 	r.name:SetText(it.title)
 	r.name:SetTextColor(T.RGB(not it.earned and "quiet" or it.top and "fare" or "white"))
 	r.how:SetText(it.how)
-	r.medal.paint = titlePicture(it.titleId)
+	r.medal.paint = titlePicture(it.rung)
 	r.medal:SetMedal(it.tile, it.icon, it.earned)
 end
 
