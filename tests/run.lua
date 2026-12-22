@@ -91,7 +91,16 @@ do
 		local chunk, err = realLoad(path, ...)
 		if ONLY then isPart = rel and ONLY[rel] end
 		if not chunk or not isPart then return chunk, err end
-		return function(...) inPart, CUR_PART = true, rel local ok2, e = pcall(chunk, ...) inPart, CUR_PART = false, "run" if not ok2 then error(e, 0) end return e end -- (a part that returns a value, like tools/check.lua's module, hands it on)
+		return function(...)
+			-- (a test may load a part itself, to look at its tests: the part that was loading goes on afterwards, or the rest of its tests
+			-- would be left out without a word)
+			local wasIn, was = inPart, CUR_PART
+			inPart, CUR_PART = true, rel
+			local ok2, e = pcall(chunk, ...)
+			inPart, CUR_PART = wasIn, was
+			if not ok2 then error(e, 0) end
+			return e -- (a part that returns a value, like tools/check.lua's module, hands it on)
+		end
 	end
 end
 -- --names=<file> (in-round runs, tools/quick-check.sh): every part loads, only the tests named, one exact name a line, run

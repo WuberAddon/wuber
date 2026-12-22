@@ -190,3 +190,21 @@ rm tools/long-branches.txt; say "no list"]==])
 		"told a commit: origin/main", "hosted, into main: origin/main", "hosted, into a release: origin/main",
 		"hosted, into the long branch: origin/claude/300-base", "a list that names main: origin/main", "no list: origin/main" }, "\n"), "the bases")
 end)
+
+test("affected runs: with --files= every test of a file runs, also behind a test that loads another test file to look at it", function()
+	local lua = os.getenv("WUBER_LUA") or "lua5.1"
+	local cmd = ('"%s" "%s/run.lua" --files=attacks/list_test,attacks/rings_silent_test'):format(lua, T.dir)
+	local function count(list, mark)
+		local p = assert(io.popen(list and (WINDOWS and ('"set WUBER_LIST_PARTS=1&&' .. cmd .. ' 2>&1"') or ("WUBER_LIST_PARTS=1 " .. cmd .. " 2>&1"))
+			or (WINDOWS and ('"' .. cmd .. ' 2>&1"') or (cmd .. " 2>&1"))))
+		local n, text = 0, p:read("*a")
+		p:close()
+		for line in text:gmatch("[^\r\n]+") do if line:find(mark) then n = n + 1 end end
+		return n, text
+	end
+	local named, ran = count(true, "^PART\t"), nil
+	ok(named >= 9, "tests in the files: " .. named)
+	local text
+	ran, text = count(false, "^PASS  ")
+	eq(ran, named, "tests that ran:\n" .. text)
+end)
