@@ -1,0 +1,110 @@
+-- (3.0.0) The flat cards of 2.6.0 while the window is glass: Home's drivers, "Heard in chat" and "Your usual", and the Drive console's cards.
+-- The window tells the shared parts that it is glass (T.GlassWindow), and from then on a flat card is the look table's "plain" one:
+-- a thin fill and a faint line, in dark and light themes and after a hover. On the 2.9 handset: tests/look260/flat_cards_test.lua.
+local T = ...
+local test, eq, ok, H = T.test, T.eq, T.ok, T.H
+
+local function near(a, b) return math.abs((a or -1e9) - (b or 1e9)) < 0.02 end
+
+local function filled(Th, card, tok, alpha, what)
+	ok(card and H.visible(card), what .. ": it shows")
+	eq(card.bg.colour, tok, what .. ": its fill")
+	local R, G, B, A = Th.RGB(tok, alpha)
+	for k, t in pairs(card.bg.parts) do
+		local r, g, b, a = t:GetVertexColor()
+		ok(near(r, R) and near(g, G) and near(b, B) and near(a or 1, A), ("%s: fill part %s is drawn as asked: %.2f, not %.2f"):format(what, tostring(k), a or 1, A))
+	end
+end
+local function plain(Th, card, what)
+	filled(Th, card, Th.Look("plain.fill"), Th.Look("plain.alpha"), what)
+	ok(Th.Look("plain.alpha") > 0 and Th.Look("plain.alpha") < 0.5, what .. ": and what is behind it is seen through it")
+end
+local function lined(Th, card, what)
+	ok(card.edge and card.edge.parts, what .. ": it has a line")
+	eq(card.edge.colour, Th.Look("plain.border"), what .. ": the line's colour")
+	for k, t in pairs(card.edge.parts) do ok(H.visible(t), what .. ": line part " .. tostring(k) .. " shows") end
+end
+
+local function drv(env, name, dest, price)
+	return { name = name, key = name:lower(), short = name, dest = dest, price = price, state = "open", team = 3,
+		service = name .. "'s Rides", heard = env.GetTime(), queue = 0 }
+end
+
+for _, theme in ipairs({ "classic", "daylight", "parchment" }) do
+test("v3 shell cards: Home's drivers, Heard in chat and Your usual are the look's plain cards, also after a hover: " .. theme, function()
+	local w = T.newWorld()
+	local c = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
+	T.settle(w)
+	local W, UI, Th = c.W, c.W.UI, c.W.Theme
+	W.db.heardSellers, W.db.coach, W.db.tipsOn = true, true, false
+	local list = { drv(c.env, "Mia", "Thunder Bluff", 12000), drv(c.env, "Zed", "Undercity", 7500) }
+	UI.Drivers = function() return list end
+	UI.Driver = function(key) for _, d in ipairs(list) do if d.key == key then return d end end end
+	W.Usual = function() return { dest = "Thunder Bluff", driverKey = "mia" } end
+	W.AlreadyAt = function() return nil end
+	Th.SetTheme(theme)
+	UI.Toggle(true)
+	w:advance(3)
+	w:chatFrom("Dan Seller", "WTS summons to Undercity 2g", "CHANNEL", "Trade")
+	w:advance(3)
+	UI.Refresh(true)
+	w:advance(2)
+	local s = UI.state.screens.home
+	ok(Th.GlassWindow(), "control: the window is glass")
+	plain(Th, s.rows, "the drivers")
+	lined(Th, s.rows, "the drivers")
+	local u = s.usual
+	plain(Th, u, "Your usual")
+	if not c:onScreen(u) then c:scrollIntoView(u) end
+	eq(c:hoverOn(u), u, "the mouse is over Your usual")
+	eq(u.bg.colour, "hover", "it lights up")
+	c:moveMouse(1, 1)
+	plain(Th, u, "Your usual, left again")
+	eq(u.edge.colour, "accent", "with its own accent line, and no second one")
+	UI.Drivers = function() return {} end
+	UI.Refresh(true)
+	w:advance(1)
+	plain(Th, s.heardRows, "Heard in chat")
+	lined(Th, s.heardRows, "Heard in chat")
+	T.clean(w)
+end)
+end
+
+test("v3 shell cards: the Drive console's cards have the look's line and no fill of their own", function()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	w:advance(15)
+	local W, DR, Th = a.W, a.W.Drive, a.W.Theme
+	local queue = { { name = "Dan Rider", key = "dan rider", state = "joined", source = "whisper", at = 0, price = 5000, paid = 0 } }
+	DR.Shards = function() return 12 end
+	DR.Sorted = function() return queue end
+	DR.customers = { ["dan rider"] = queue[1] }
+	DR.IsOpen = function() return true end
+	T.openDrive(a)
+	W.UI.ShowDrive("console")
+	for _ = 1, 3 do
+		W.Driver.RefreshNow()
+		w:advance(1)
+	end
+	local v = W.Driver.ui.console
+	ok(Th.GlassWindow(), "control: the window is glass")
+	local function clear(card, what)
+		filled(Th, card, "panel", 0, what)
+		lined(Th, card, what)
+	end
+	for _, id in ipairs({ "classic", "daylight" }) do
+		Th.SetTheme(id)
+		w:advance(1)
+		clear(v.qcards[1], id .. ", the queue card")
+		clear(v.business, id .. ", Your business")
+	end
+	queue, DR.customers = {}, {}
+	W.Driver.RefreshNow()
+	w:advance(1)
+	clear(v.stayCard, "the waiting-room card")
+	DR.IsOpen = function() return false end
+	W.Driver.RefreshNow()
+	w:advance(1)
+	clear(v.empty, "the empty-queue card")
+	T.clean(w)
+end)

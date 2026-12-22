@@ -193,28 +193,29 @@ test("v3 shell glass: every theme colours the glass, its line, the tab strip and
 end)
 
 test("v3 shell glass: until the new pictures are there the 2.9 handset is drawn, and it asks for no new file", function()
-	local asked, class = {}, H.classes.Texture
-	local was = class.SetTexture
-	class.SetTexture = function(t, path, ...)
-		if type(path) == "string" and path:find("v3\\", 1, true) then asked[#asked + 1] = path end
-		return was(t, path, ...)
-	end
-	local good, err = pcall(function()
-		local w, c, ui = open(nil, function(c) c.W.Theme.PICTURES = nil end)
-		eq(ui.phone.glass, nil, "no glass")
-		ok(ui.win.slices and ui.phone.ring and ui.win.bg, "the handset of 2.9")
-		c.W.UI.SelectTab("Trips")
-		w:advance(1)
-		ride(w, c, "portal", { ritual = { phase = "h", tapped = 1, need = 2 } })
-		c.W.UI.OpenSettings()
-		w:advance(1)
-		c.W.UI.CloseSettings()
-		eq(c.W.UI.Halo(10, 10, 1), false, "no light to move, and no error")
-		eq(#asked, 0, "new files asked for: " .. table.concat(asked, ", "))
-		T.clean(w)
-	end)
-	class.SetTexture = was
-	if not good then error(err, 0) end
+	-- (a /reload straight after the update: the game knows the files of the newest release packed for the tests, and no other)
+	local Old = dofile(T.dir .. "/lib/oldwuber.lua")(H)
+	local w = T.newWorld()
+	local c = w:addClient(T.TESTCHAR, { spot = "Orgrimmar", class = "MAGE", money = 100000, screenW = 1920, screenH = 1080,
+		saved = { Wuber = { coach = true } }, knownFiles = { Wuber = Old.get(Old.versions[#Old.versions]).known } })
+	c.W.Char().frontDoor = true
+	c.W.UI.Toggle(true)
+	w:advance(4)
+	local ui = c.W.UI.state
+	eq(c.W.Theme.HasArt(), false, "no new pictures")
+	eq(ui.phone.glass, nil, "no glass")
+	ok(ui.win.slices and ui.phone.ring and ui.win.bg, "the handset of 2.9")
+	c.W.UI.SelectTab("Trips")
+	w:advance(1)
+	ride(w, c, "portal", { ritual = { phase = "h", tapped = 1, need = 2 } })
+	c.W.UI.OpenSettings()
+	w:advance(1)
+	c.W.UI.CloseSettings()
+	eq(c.W.UI.Halo(10, 10, 1), false, "no light to move, and no error")
+	local asked = {}
+	for path in pairs(c.unseen or {}) do asked[#asked + 1] = path end
+	eq(#asked, 0, "new files asked for: " .. table.concat(asked, ", "))
+	T.clean(w)
 end)
 
 test("v3 shell glass: opened in a fight it is whole, and nothing is blocked", function()
@@ -483,6 +484,16 @@ test("v3 shell glass: what is asked while the window opens is drawn when it stan
 	local function halo() return select(4, g.halo[6]:GetVertexColor()) / g.haloC[4] end
 	local function foot() return select(4, g.foot.fill[5]:GetVertexColor()) / c.W.Theme.Look("tabbar.fill")[4] end
 	local function shut() UI.Toggle(false) w:advance(1) end
+	local function stale() -- the glass's own pictures that are not as strong as they were asked to be
+		local out = {}
+		for _, t in ipairs(c.widgets) do
+			if H.state[t].otype == "Texture" and t:GetParent() == ui.win and H.visible(t) then
+				local drawn, asked = select(4, t:GetVertexColor()), select(4, H.vertexAsked(t))
+				if math.abs((drawn or 1) - (asked or 1)) > 0.001 then out[#out + 1] = ("%s %.2f, asked %.2f"):format(tostring(H.state[t].texture), drawn or 1, asked or 1) end
+			end
+		end
+		return table.concat(out, "; ")
+	end
 	local function rideNow(state)
 		c.W.ride = state and { id = "r1", driver = "Bea Jones", driverKey = "bea jones", dest = "Undercity", price = 5000, state = state, at = c.env.GetTime() } or nil
 	end
@@ -513,6 +524,17 @@ test("v3 shell glass: what is asked while the window opens is drawn when it stan
 	UI.RefreshNow()
 	w:advance(2)
 	near(foot(), 0, 0.01, "a ride that came as it opened")
+	-- another look and another theme in that moment
+	for _, id in ipairs({ "slab", "phone", "glass", "mix" }) do
+		shut()
+		UI.Toggle(true)
+		w:advance(0.05)
+		c.W.Theme.SetLook(id)
+		c.W.Theme.SetTheme(id == "slab" and "daylight" or "classic")
+		ok(stale() ~= "", id .. ", control: the game does not take all of it yet")
+		w:advance(2)
+		eq(stale(), "", id .. ": the glass is as strong as it was asked to be")
+	end
 	T.clean(w)
 end)
 

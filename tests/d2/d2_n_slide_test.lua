@@ -42,7 +42,8 @@ test("d2 n: Home to Confirm pushes Confirm in from a full width right, alone on 
 	local home, confirm = ui.screens.home.frame, ui.screens.confirm.frame
 	local body = UI.GetTab("Ride")
 	eq(ui.screen, "home", "on Home")
-	ok(body:DoesClipChildren(), "the Ride tab's body cuts its pages off")
+	local cut, at = H.rect(body:GetParent()), H.rect(body)
+	ok(body:GetParent():DoesClipChildren() and near(cut.l, at.l) and near(cut.b, at.b) and near(cut.w, at.w) and near(cut.h, at.h), "the Ride tab's room, as large as its body, cuts its pages off")
 	local bw = body:GetWidth()
 	UI.Show("confirm", key)
 	eq(ui.screen, "confirm", "Confirm is the screen")

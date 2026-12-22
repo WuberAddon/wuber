@@ -416,6 +416,30 @@ test("v3 shell page: closed behind Settings or another tab, the tab is back when
 	T.clean(w)
 end)
 
+test("v3 shell page: opened while another tab or Settings is in front, it waits in its own tab", function()
+	local w, c, UI = rider()
+	UI.SelectTab("Trips")
+	w:advance(1)
+	local body = UI.GetTab("Trips")
+	local p = UI.Page(body, { title = "One trip" })
+	for _, way in ipairs({ "tab", "settings" }) do
+		if way == "tab" then UI.SelectTab("Ride") else UI.OpenSettings() end
+		w:advance(1)
+		local before = #H.drawnTexts(c)
+		eq(p:Open(), true, way .. ": it opens")
+		w:advance(1)
+		ok(not p.frame:IsVisible() and not body:IsVisible(), way .. ": nothing of it in front of what is there")
+		eq(#H.drawnTexts(c), before, way .. ": and nothing of that is gone")
+		if way == "tab" then UI.SelectTab("Trips") else UI.CloseSettings() end
+		w:advance(1)
+		ok(p.frame:IsVisible() and not body:IsVisible(), way .. ": there it is, alone")
+		p:Close()
+		w:advance(1)
+		ok(not p.frame:IsVisible() and body:IsVisible(), way .. ": and the tab is back")
+	end
+	T.clean(w)
+end)
+
 test("v3 shell page: one made in a frame of the tab opens over the whole tab; one that is in no tab says so", function()
 	local w, c, UI = rider()
 	UI.SelectTab("Trips")

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Pictures of declared screens as they are on a player's screen: every screen pixel is one pixel of the picture, and round corners are
-round (the gallery itself does not draw masks yet: masks.lua). Not a check, only a look.
+round (by masks.lua, as long as the gallery itself draws no masks). Not a check, only a look.
 
   python tests/v3_shell/pictures.py shell. --looks all --themes midnight_neon,daylight_deluxe --out <folder> [--over snow] [--config 1920x1080@1]
 
@@ -24,6 +24,8 @@ spec = importlib.util.spec_from_file_location("living_shots", os.path.join(ROOT,
 S = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(S)
 draw_plain = S._tex_layer
+with open(os.path.join(ROOT, "tests", "gallery", "scene.lua"), encoding="utf-8") as scene_file:
+    OWN_MASKS = "masks = " not in scene_file.read()  # masks.lua and layer_with_masks go when the gallery writes and draws them
 
 
 def layer_with_masks(it, bw, bh, blocks):
@@ -50,7 +52,8 @@ def picture(path, over, k):
     with open(path, encoding="utf-8") as f:
         scene = json.load(f)
     S.SCALE = k
-    S._tex_layer = layer_with_masks
+    if OWN_MASKS:
+        S._tex_layer = layer_with_masks
     win = scene.get("win")
     if win:  # the crop's edges on whole pixels of the window's own grid
         cl, cb, cr, ct = scene["crop"]
@@ -82,7 +85,9 @@ def main(argv):
         return 2
     os.makedirs(out, exist_ok=True)
     with tempfile.TemporaryDirectory() as folder:
-        env = dict(os.environ, LUA_INIT="@" + os.path.join(HERE, "masks.lua").replace("\\", "/"))
+        env = dict(os.environ)
+        if OWN_MASKS:
+            env["LUA_INIT"] = "@" + os.path.join(HERE, "masks.lua").replace("\\", "/")
         cmd = [LUA, "tools/layout-check.lua", "--screen", rest[0], "--config", cfg, "--no-languages", "--pictures", folder.replace("\\", "/")] + rest[1:]
         p = subprocess.run(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         rows = []

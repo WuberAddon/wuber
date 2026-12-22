@@ -922,14 +922,17 @@ do
 		if Mod.layLine then Mod.layLine(ui.phone) end
 	end
 
+	local function relight() glass.halo:Paint(glass.haloC, glass.haloC[4] * glass.haloAt.k) end
+
 	function Glass.Paint()
 		local g = glass
 		if not g then return end
+		g.fresh = ui.win:IsVisible() or nil -- (see Glass.Stand)
 		local light = T.IsLight()
 		g.grain:Paint(T.Look("win.edgeLight"), light and 0 or T.Look("win.grain"))
 		g.sheen:Paint(T.Look("win.sheen"))
 		g.haloC = T.Look("win.halo")
-		Glass.Relight()
+		relight()
 		g.shade:Paint(T.Look("text.shade"))
 		g.foot.fill:Paint(T.Look("tabbar.fill"))
 		g.shadow:Paint(T.Look("win.shadow"), T.Look("win.shade"))
@@ -1020,11 +1023,12 @@ do
 		g.box:SetPoint("TOPLEFT", win, "TOPLEFT", dx, g.top + dy)
 	end
 
-	-- the portal's light as it was last asked for: what is asked while the window fades in, the game does not draw (UI.Window
-	-- calls this when it stands)
-	function Glass.Relight()
-		local g = glass
-		if g then g.halo:Paint(g.haloC, g.haloC[4] * g.haloAt.k) end
+	-- The window stands (UI.Window calls this): what was asked while it faded in, the game did not draw. The portal's light once
+	-- more as it was last asked for, and the whole glass when it got another look or theme meanwhile.
+	function Glass.Stand()
+		if not glass then return end
+		if glass.fresh then Glass.Paint() else relight() end
+		glass.fresh = nil
 	end
 
 	-- the portal's light lies on the glass where a page's portal stands: x, y from WuberFrame's top left, k its strength (1: words

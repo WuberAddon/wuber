@@ -811,11 +811,16 @@ end
 -- (3.0.0) A tab is two frames. tab.room cuts off whatever belongs to the tab; in it lie tab.body, what the tab itself draws, and
 -- the pages pushed over it (UI.Page). A page stands on glass, with no wall behind it, so the whole body is hidden while one is
 -- open (tab.paged): the tab goes on working underneath, and nothing it shows or writes meanwhile is seen through the page.
--- showTab is the only place that shows or hides the two, sizeTab the only one that gives them a height.
+-- showTab is the only place that shows or hides the two (the empty room of another tab may stay: only pages have to go with it),
+-- sizeTab the only one that gives them a height.
+local function tabUp(tab) return tab.name == ui.tab and not ui.tabCovered end
 local function showTab(tab)
-	local on = tab.name == ui.tab and not ui.tabCovered
-	tab.body:SetShown(on and not tab.paged)
-	tab.room:SetShown(on)
+	local up = tabUp(tab)
+	tab.body:SetShown(up and not tab.paged)
+	if tab.paged or tab.away then
+		tab.away = tab.paged and not up or nil
+		tab.room:SetShown(not tab.away)
+	end
 end
 local function sizeTab(tab)
 	local h = KitMod.WinH() - (tab.name == "Ride" and ui.barHidden and 0 or HEAD.bar)
@@ -897,13 +902,13 @@ local function addTabNow(name, buildFn, lazy)
 		-- the primary pane, from the top of the screen down to the tab bar: WIN_W wide even when the window unfolds
 		f:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
 		f:SetWidth(WIN_W)
-		Try(f, "SetClipsChildren", true)
 		noWall(f)
-		f:Hide()
 		return f
 	end
 	local room = pane(ui.win)
+	Try(room, "SetClipsChildren", true)
 	local body = pane(room)
+	body:Hide()
 	local tab = { name = name, room = room, body = body, button = tabButton(name), build = lazy and buildFn or nil }
 	sizeTab(tab)
 	ui.tabs[#ui.tabs + 1] = tab
@@ -1169,11 +1174,12 @@ do
 		open[#open + 1] = self
 		if self.update then W.Safe("page", self.update) end
 		local under = below and below.frame or tab.body
-		if room:IsVisible() then
+		if tabUp(tab) and room:IsVisible() then
 			slide(self, tab, A.Push, f, under)
 		else
 			under:Hide()
 			f:Show()
+			showTab(tab)
 		end
 		if self.enter then W.Safe("page", self.enter, arg) end
 		return true
@@ -1189,7 +1195,7 @@ do
 		tab.paged = below ~= nil
 		if self.leaveScreen then W.Safe("page", self.leaveScreen) end
 		if above then return true end -- (hidden already: another page lies over it, and goes back to what is left)
-		if not instant and tab.room:IsVisible() then
+		if not instant and tabUp(tab) and tab.room:IsVisible() then
 			slide(self, tab, A.PopPage, f, below and below.frame or tab.body)
 		else
 			A.StopPage(tab.room)
@@ -1644,11 +1650,11 @@ local function createWindowShell()
 	safeScript(win, "OnUpdate", function(_, elapsed)
 		if not ui.winBuilt then return end
 		-- (3.0.0) while the window fades in the game drops a change of a picture's strength: the tab strip's shade and the portal's
-		-- light, which follow the ride and the page, are drawn once more when it stands
+		-- light, which follow the ride and the page, are drawn once more when it stands (and all of the glass after another look)
 		if opening and not animating(win) then
 			opening = false
 			barAt(ui.barP or 0)
-			PhoneMod.Glass.Relight()
+			PhoneMod.Glass.Stand()
 		end
 		local t = now()
 		if ui.tab == "Ride" then
