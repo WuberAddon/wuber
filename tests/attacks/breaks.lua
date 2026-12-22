@@ -93,7 +93,7 @@ return {
 		edits = { before(RIDES, MACRO_START, "	for k, d in pairs(W.drivers) do if k ~= driverKey and d.state == \"open\" then driverKey = k break end end") } },
 	{ name = "a yes sets the price", proves = list("yes-dearer-page yes-dearer-page-fight yes-dearer-place yes-dearer-next"),
 		edits = {
-			swap(RIDES, "	elseif price then r.price = clamp(price, W.MIN_PRICE, math.max(W.MIN_PRICE, localInt(r.price) or W.MIN_PRICE)) end",
+			swap(RIDES, "	elseif price then r.price = clamp(price, W.MIN_PRICE_HEARD, math.max(W.MIN_PRICE_HEARD, localInt(r.price) or W.MIN_PRICE_HEARD)) end",
 				"	elseif price then r.price = price end"),
 			swap(RIDES, "price and booking.maxCopper and price > booking.maxCopper then", "price and booking.maxCopper and price > 200000 then"),
 		} },
@@ -278,9 +278,9 @@ return {
 	---------------------------------------------------------------------------
 	-- The ask, the rows, ring discovery, /reload
 	---------------------------------------------------------------------------
-	{ name = "the pledge is doubled on its way", proves = list("ask-price-5000 ask-price-7500 ask-price-10000"),
+	{ name = "the pledge is doubled on its way", proves = list("ask-price-10000 ask-price-15000 ask-price-20000"),
 		edits = { swap("Net/Bounty.lua", "sendNow(b.place, b.copper, minutesLeft(b))", "sendNow(b.place, b.copper * 2, minutesLeft(b))", 2) } },
-	{ name = "a pledge more than the usual one is left out", proves = list("ask-price-7500 ask-price-10000"),
+	{ name = "a pledge more than the usual one is left out", proves = list("ask-price-15000 ask-price-20000"),
 		edits = { swap("Net/Bounty.lua", "	OUTLIER = 3,", "	OUTLIER = 1,") } },
 	{ name = "the ask shows beside an open driver", proves = { "ask-served" },
 		edits = { swap(CONFIRM, "if same == true or d.dest:lower() == p.name:lower() then return nil end", "if same == 1 then return nil end"),

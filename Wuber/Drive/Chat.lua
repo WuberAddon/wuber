@@ -373,7 +373,7 @@ local function filled(kind, c, draft, limit)
 	local to, other = payto(c, kind)
 	if other and DR.PAYTO_TEMPLATES[kind] and template == DR.TEMPLATES[kind] then template = DR.PAYTO_TEMPLATES[kind] end
 	if type(draft) == "string" and draft ~= "" then template = draft end
-	local price = (c and tonumber(c.price)) or tonumber(W.Char().price) or W.MIN_PRICE
+	local price = (c and (call("HeldForPrice", c) or tonumber(c.price))) or tonumber(W.Char().price) or W.MIN_PRICE
 	local paid = (c and tonumber(c.paid)) or 0
 	-- marked paid by hand (no amount seen): the thanks says the fare
 	if paid <= 0 and (kind == "thanks" or kind == "tip") then paid = price end
@@ -678,6 +678,7 @@ function DR.MarkSent(c, kind)
 		c.priceAskAt = now()
 	elseif kind == "price" then
 		c.priceTold = true
+		call("FareHeard", c) -- (3.0.0) a lead who offered less knows the price now
 	elseif kind == "offer" then
 		c.offerTold = true
 	elseif kind == "refuse" or kind == "moved" then
@@ -753,6 +754,11 @@ W.On("CHAT_MSG_WHISPER_INFORM", function(text, target)
 	if not target then return end
 	local key = resolve(target)
 	if not key then return end
+	-- (3.0.0) the driver told them the price in their own words
+	local lead = call("Find", target)
+	local costs = lead and call("HeldForPrice", lead)
+	local named = costs and call("OfferedPrice", str(text))
+	if named and named >= costs then call("FareHeard", lead) end
 	local entry = DR.attempts[key]
 	if entry and now() - entry.at < 10 and not entry.confirmed then
 		entry.confirmed = true

@@ -7,14 +7,14 @@ local function seedRides(r, driverName, dest, extraMonths)
 	local key = r.W.Key(driverName)
 	local nowTs = (type(r.env.time) == "function" and r.env.time()) or 1763600000
 	local list = {
-		{ dest = dest, driver = driverName, driverKey = key, at = nowTs - 7200, price = 5000, saved = 540, stars = 5 },
-		{ dest = dest, driver = driverName, driverKey = key, at = nowTs - 86400 - 3600, price = 5000, saved = 540, stars = 5 },
-		{ dest = dest, driver = driverName, driverKey = key, at = nowTs - 2 * 86400 - 3600, price = 5000, saved = 540, stars = 5 },
+		{ dest = dest, driver = driverName, driverKey = key, at = nowTs - 7200, price = 10000, saved = 540, stars = 5 },
+		{ dest = dest, driver = driverName, driverKey = key, at = nowTs - 86400 - 3600, price = 10000, saved = 540, stars = 5 },
+		{ dest = dest, driver = driverName, driverKey = key, at = nowTs - 2 * 86400 - 3600, price = 10000, saved = 540, stars = 5 },
 	}
 	if extraMonths then
 		for i = 1, 3 do
-			list[#list + 1] = { dest = dest, driver = driverName, driverKey = key, at = nowTs - 35 * 86400 - i * 3600, price = 5000, saved = 540, stars = 5 }
-			list[#list + 1] = { dest = dest, driver = driverName, driverKey = key, at = nowTs - 65 * 86400 - i * 3600, price = 5000, saved = 540, stars = 5 }
+			list[#list + 1] = { dest = dest, driver = driverName, driverKey = key, at = nowTs - 35 * 86400 - i * 3600, price = 10000, saved = 540, stars = 5 }
+			list[#list + 1] = { dest = dest, driver = driverName, driverKey = key, at = nowTs - 65 * 86400 - i * 3600, price = 10000, saved = 540, stars = 5 }
 		end
 	end
 	r.W.db.rides = list
@@ -41,7 +41,7 @@ local function rideTo(w, d, r, stage)
 	if stage == "arrived" then return ride end
 	w:openTrade(d, r)
 	w:advance(0.5)
-	w:tradeMoney(r, 5000)
+	w:tradeMoney(r, 10000)
 	w:tradeAccept(d)
 	w:tradeAccept(r)
 	w:advance(1)
@@ -53,7 +53,7 @@ test("v24 simple rider: 2 online count line hidden in Simple and shown in Advanc
 	local d = T.driver(w, T.ANITA)
 	local r = T.rider(w, T.TESTCHAR, { simple = true })
 	T.settle(w)
-	T.goOnline(d, { price = 5000 })
+	T.goOnline(d, { price = 10000 })
 	w:advance(2)
 	r.W.UI.Toggle(true)
 	w:advance(1)
@@ -80,14 +80,14 @@ test("v24 simple rider: 4 bounty card and pill hidden in Simple while active bou
 	eq(#r:findText("Pin a bounty for Ratchet", false, true), 0, "the pill no longer carries the place")
 	r:clickText("Pin a bounty")
 	w:advance(0.5)
-	ok(#r:findText("Pin 50s", false, true) > 0, "bounty card shown in Advanced")
+	ok(#r:findText("Pin 1g", false, true) > 0, "bounty card shown in Advanced")
 	r.W.UI.state.bountyRequested = nil
 	r.W.SetAdvanced(false)
 	w:advance(0.5)
-	eq(#r:findText("Pin 50s", false, true), 0, "bounty card hidden in Simple")
+	eq(#r:findText("Pin 1g", false, true), 0, "bounty card hidden in Simple")
 	r.W.SetAdvanced(true)
 	w:advance(0.5)
-	r:clickText("Pin 50s")
+	r:clickText("Pin 1g")
 	w:advance(1)
 	ok(#r:findText("Your bounty:", false, true) > 0, "active bounty row shown in Advanced")
 	r.W.SetAdvanced(false)
@@ -102,7 +102,7 @@ test("v24 simple rider: 5 OpenMap hint row under drivers hidden in Simple and sh
 	local d = T.driver(w, T.ANITA)
 	local r = T.rider(w, T.TESTCHAR, { simple = true })
 	T.settle(w)
-	T.goOnline(d, { price = 5000 })
+	T.goOnline(d, { price = 10000 })
 	w:advance(2)
 	r.W.UI.Toggle(true)
 	w:advance(1)
@@ -118,19 +118,19 @@ test("v24 simple rider: 8 Confirm shows plain pay line in Simple and dial in Adv
 	local d = T.driver(w, T.ANITA)
 	local r = T.rider(w, T.TESTCHAR, { simple = true })
 	T.settle(w)
-	T.goOnline(d, { price = 5000 })
+	T.goOnline(d, { price = 10000 })
 	w:advance(2)
 	r.W.TravelSaved = function() return 540 end
 	r.W.FlightCost = function() return 2300, 1 end
 	T.openConfirm(r, r.W.Key(d.player.name))
 	w:advance(1)
-	ok(#r:findText("Pay 50s by trade when you land. Nothing up front.", false, true) > 0, "Simple shows plain pay line")
+	ok(#r:findText("Pay 1g by trade when you land. Nothing up front.", false, true) > 0, "Simple shows plain pay line")
 	eq(#r:findText("Summon 30 sec. Fly about 9 min.", false, true), 0, "old summon/fly line hidden in Simple")
 	eq(#r:findText("Summon wins", false, true), 0, "dial hidden in Simple")
 	r.W.SetAdvanced(true)
 	w:advance(0.5)
-	eq(#r:findText("Pay 50s by trade when you land. Nothing up front.", false, true), 0, "Simple pay line hidden in Advanced")
-	ok(#r:findText("Trade 50s after you arrive", false, true) > 0, "Advanced shows Trade after you arrive")
+	eq(#r:findText("Pay 1g by trade when you land. Nothing up front.", false, true), 0, "Simple pay line hidden in Advanced")
+	ok(#r:findText("Trade 1g after you arrive", false, true) > 0, "Advanced shows Trade after you arrive")
 	ok(#r:findText("Summon wins", false, true) > 0, "dial shown in Advanced")
 	T.clean(w)
 end)
@@ -141,7 +141,7 @@ test("v24 simple rider: 9 Confirm About card, ride-count chip and Finding level 
 	local r = T.rider(w, T.TESTCHAR, { simple = true })
 	seedRides(r, d.player.name, "Ratchet")
 	T.settle(w)
-	T.goOnline(d, { price = 5000 })
+	T.goOnline(d, { price = 10000 })
 	w:advance(2)
 	T.openConfirm(r, r.W.Key(d.player.name))
 	w:advance(1)
@@ -167,7 +167,7 @@ test("v24 simple rider: 10 Ride live portal line hidden in Simple so queue line 
 	local d = T.driver(w, T.ANITA)
 	local r = T.rider(w, T.TESTCHAR, { simple = true })
 	T.settle(w)
-	T.goOnline(d, { price = 5000 })
+	T.goOnline(d, { price = 10000 })
 	w:advance(2)
 	local ride = rideTo(w, d, r, "ingroup")
 	r.W.UI.Toggle(true)
@@ -190,7 +190,7 @@ test("v24 simple rider: 11 Ride found screen rider-level chip hidden in Simple",
 	local r = T.rider(w, T.TESTCHAR, { simple = true })
 	seedRides(r, d.player.name, "Ratchet")
 	T.settle(w)
-	T.goOnline(d, { price = 5000 })
+	T.goOnline(d, { price = 10000 })
 	w:advance(2)
 	rideTo(w, d, r, "ingroup")
 	r.W.UI.Toggle(true)
@@ -207,7 +207,7 @@ test("v24 simple rider: 12 Ride Share pill hidden in Simple and shown in Advance
 	local d = T.driver(w, T.ANITA)
 	local r = T.rider(w, T.TESTCHAR, { simple = true })
 	T.settle(w)
-	T.goOnline(d, { price = 5000 })
+	T.goOnline(d, { price = 10000 })
 	w:advance(2)
 	rideTo(w, d, r, "arrived")
 	r.W.UI.Toggle(true)
@@ -226,7 +226,7 @@ test("v24 simple rider: 14 Done hides habit, against-flying pill and Share in Si
 	seedRides(r, d.player.name, "Ratchet")
 	r.W.FlightCost = function() return 2300, 1 end
 	T.settle(w)
-	T.goOnline(d, { price = 5000 })
+	T.goOnline(d, { price = 10000 })
 	w:advance(2)
 	rideTo(w, d, r, "done")
 	r.W.UI.Toggle(true)

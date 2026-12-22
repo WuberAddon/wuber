@@ -22,7 +22,7 @@ test("rt b: a tip paid in a second trade after the fare is in the rider's tip fa
 	DR.Do("CAST", TESTCHAR) w:advance(1)
 	w:summon(d, TESTCHAR) w:advance(1)
 	r:clickText("Accept summon") w:advance(3)
-	w:openTrade(d, r) w:tradeMoney(r, 5000) w:tradeAccept(d) w:tradeAccept(r) w:advance(2)
+	w:openTrade(d, r) w:tradeMoney(r, 10000) w:tradeAccept(d) w:tradeAccept(r) w:advance(2)
 	w:openTrade(d, r) w:tradeMoney(r, 1000) w:tradeAccept(d) w:tradeAccept(r) w:advance(2)
 	eq(d.W.db.drive.stats.tips, 1000, "control: the earnings count the 10s as a tip")
 	local f = DR.CustomerFacts(TESTCHAR)

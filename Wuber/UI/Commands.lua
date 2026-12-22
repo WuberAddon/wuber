@@ -27,7 +27,7 @@
 -- "/wuber why" lists what is hidden right now (the tip card, Skip the bird, ...) and the first rule that hides each, one line each.
 --
 -- Older words still work, quietly, and are not advertised anywhere:
---   drive [on|off], price 50s, ping, map, minimap, status, mem, test (the self-test's summary), findlog [clear], improve [clear]
+--   drive [on|off], price 1g, ping, map, minimap, status, mem, test (the self-test's summary), findlog [clear], improve [clear]
 --   emblem [1|2|3|preview|stop|on|off|mine on|off] (the Pioneers' emblem: FX.Emblem)
 --
 -- W.SelfTest() -> { { name, ok, detail }, ... }: what this game client supports, for
@@ -199,12 +199,12 @@ local function price(arg)
 	end
 	local c = W.Char()
 	if not arg or arg == "" then
-		say(W.Lf("Your price is %s. Change it with %s.", W.Money(c.price), Y .. "/wuber price 50s" .. R))
+		say(W.Lf("Your price is %s. Change it with %s.", W.Money(c.price), Y .. "/wuber price 2g" .. R))
 		return
 	end
 	local copper = W.ParseMoney(arg)
 	if not copper then
-		say(W.Lf("That isn't a price. Try %s or %s.", Y .. "/wuber price 50s" .. R, Y .. "/wuber price 1g" .. R))
+		say(W.Lf("That isn't a price. Try %s or %s.", Y .. "/wuber price 1g" .. R, Y .. "/wuber price 1g 50s" .. R))
 		return
 	end
 	if copper < W.MIN_PRICE then

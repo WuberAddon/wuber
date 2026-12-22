@@ -376,7 +376,7 @@ end)
 test("probes2 b20 Settings Driving: skipLowOffers gates lowestPrice field and OfferDeal accepts or skips offers", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
-	W.Drive.SetPrice(10000) -- 1g
+	W.Drive.SetPrice(20000) -- 2g
 	W.Drive.SetOpen(true)
 	w:advance(0.5)
 
@@ -392,8 +392,8 @@ test("probes2 b20 Settings Driving: skipLowOffers gates lowestPrice field and Of
 	eq(lowCtl.disabled, true, "lowestPrice starts disabled while skipLowOffers is on")
 	ok((lowCtl:GetParent():GetAlpha() or 1) < 0.5, "lowestPrice row starts dimmed")
 
-	-- With skipLowOffers on, 80s offer is skipped
-	eq(W.Drive.WouldDo("wtb summon to Undercity 80s", "public").action, "skip", "80s skipped when skipLowOffers is on")
+	-- With skipLowOffers on, 1g 80s offer is skipped
+	eq(W.Drive.WouldDo("wtb summon to Undercity 1g 80s", "public").action, "skip", "1g 80s skipped when skipLowOffers is on")
 
 	-- Click skipLowOffers off -> enables lowestPrice
 	c:clickOn(skipCtl)
@@ -402,15 +402,15 @@ test("probes2 b20 Settings Driving: skipLowOffers gates lowestPrice field and Of
 	eq(lowCtl.disabled, false, "lowestPrice enabled when skipLowOffers is off")
 	eq(lowCtl:GetParent():GetAlpha(), 1, "lowestPrice row alpha restored to 1")
 
-	-- Set lowestPrice to 70s via topmost click
-	commitEdit(c, w, lowCtl.edit, "70s", "Lowest price I accept EditBox")
-	eq(W.Char().lowestPrice, 7000, "saved lowestPrice = 7000 copper")
-	eq(lowCtl:Text(), "70s", "field displays formatted 70s")
+	-- Set lowestPrice to 1g 70s via topmost click
+	commitEdit(c, w, lowCtl.edit, "1g 70s", "Lowest price I accept EditBox")
+	eq(W.Char().lowestPrice, 17000, "saved lowestPrice = 17000 copper")
+	eq(lowCtl:Text(), "1g 70s", "field displays formatted 1g 70s")
 
-	local deal80 = W.Drive.WouldDo("wtb summon to Undercity 80s", "whisper")
-	eq(deal80.action, "invite", "80s whisper accepted when >= 70s floor")
-	ok(tostring(deal80.note or ""):find("80s", 1, true) ~= nil, "note records deal at 80s")
-	eq(W.Drive.WouldDo("wtb summon to Undercity 50s", "whisper").action, "skip", "50s whisper skipped below 70s floor")
+	local deal80 = W.Drive.WouldDo("wtb summon to Undercity 1g 80s", "whisper")
+	eq(deal80.action, "invite", "1g 80s whisper accepted when >= 1g 70s floor")
+	ok(tostring(deal80.note or ""):find("1g 80s", 1, true) ~= nil, "note records deal at 1g 80s")
+	eq(W.Drive.WouldDo("wtb summon to Undercity 1g 50s", "whisper").action, "skip", "1g 50s whisper skipped below 1g 70s floor")
 
 	-- Click skipLowOffers back on -> dims lowestPrice again
 	c:scrollIntoView(skipCtl)

@@ -502,12 +502,12 @@ return function(Hunt)
 		check = function(ctx)
 			if ctx.W.OnFounderRuleset and not ctx.W.OnFounderRuleset() then ctx:na("not on the founders' ruleset") end
 			local d, name = newDriver(ctx, { name = "Anita Lift", spot = "Orgrimmar" })
-			d.W.Char().price = 5000
+			d.W.Char().price = 10000
 			goOnline(ctx, d, name)
 			if not waitFor(ctx, function() return heard(ctx, name) end, 20) then ctx:cannot("her beacon never reached me") end
 			-- another driver at the same price whose name comes before hers
 			local d2, n2 = newDriver(ctx, { name = "Abe Cross", spot = "Orgrimmar" })
-			d2.W.Char().price = 5000
+			d2.W.Char().price = 10000
 			goOnline(ctx, d2, n2)
 			if not waitFor(ctx, function() return heard(ctx, n2) end, 20) then ctx:cannot("his beacon never reached me") end
 			ctx:advance(3)
@@ -515,7 +515,7 @@ return function(Hunt)
 			local order = {}
 			for _, t in ipairs(ctx:texts()) do
 				local e = ctx.W.drivers[key(t)]
-				if e and e.price == 5000 then order[#order + 1] = key(e.name) end
+				if e and e.price == 10000 then order[#order + 1] = key(e.name) end
 			end
 			local ia, ib
 			for i, k in ipairs(order) do

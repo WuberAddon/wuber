@@ -60,10 +60,15 @@ test("regulars 2: the price for a regular, a newcomer, the floor and a rule that
 	eq(DR.RegularPrice("New Rider", "Undercity"), nil, "two rides: not yet")
 	eq(DR.RegularPrice("Nobody Here", "Undercity"), nil, "no rides")
 	eq(DR.RegularPrice(nil, "Undercity"), nil, "no name")
+	DR.SetRegulars(3, 50)
+	eq(DR.RegularPrice("Pat Rider", "Undercity"), 5000, "half off 1g: 50s, the driver's own deal may be under the lowest fare they can set")
+	-- (3.0.0) only the price of an older Wuber's captain can still be under 1g
+	DR.char().captain = "Bea Other"
 	DR.char().price = 5200
-	eq(DR.RegularPrice("Pat Rider", "Undercity"), 5000, "never under Wuber's lowest fare")
+	eq(DR.RegularPrice("Pat Rider", "Undercity"), 5000, "never under 50s")
 	DR.char().price = 5000
-	eq(DR.RegularPrice("Pat Rider", "Undercity"), nil, "already at the lowest fare: nothing to give")
+	eq(DR.RegularPrice("Pat Rider", "Undercity"), nil, "already at 50s: nothing to give")
+	DR.char().captain = ""
 	T.clean(w)
 end)
 
@@ -94,10 +99,11 @@ test("regulars 4: rule off: a regular pays the normal price; a lower price they 
 	local w2, a2, DR2, f2 = openDriver()
 	DR2.SetRegulars(3, 10)
 	DR2.SetOpt("skipLowOffers", false)
-	DR2.SetLowestPrice(6000)
+	DR2.char().price = 20000
+	DR2.SetLowestPrice(16000)
 	history(a2, DR2, "Pat Rider", 5)
-	local who2 = say(w2, f2, "wtb summon to uc 70s", "Pat Rider")
-	eq(DR2.customers[key(who2)] and DR2.customers[key(who2)].price, 7000, "the accepted offer is kept, not the regular price")
+	local who2 = say(w2, f2, "wtb summon to uc 1g 70s", "Pat Rider")
+	eq(DR2.customers[key(who2)] and DR2.customers[key(who2)].price, 17000, "the accepted offer is kept, not the regular price")
 	T.clean(w2)
 end)
 

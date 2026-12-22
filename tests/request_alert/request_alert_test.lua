@@ -25,7 +25,7 @@ test("request alert: empty queue plays one non-alert sound, shows toast, flashes
 	local w = T.newWorld()
 	local c = addDriver(w)
 	local W, DR = c.W, c.W.Drive
-	DR.char().price = 5000 -- 50s
+	DR.char().price = 10000 -- 1g
 
 	local s0, f0 = #c.sounds, c.flashes
 	local r1 = DR.Request("Dan", "whisper", "summon pls")
@@ -35,7 +35,7 @@ test("request alert: empty queue plays one non-alert sound, shows toast, flashes
 	eq(#c.sounds, s0 + 1, "one sound played for first request")
 	ok(c.sounds[s0 + 1] ~= W.SOUND.alert, "request sound is not alert")
 	eq(c.flashes, f0 + 1, "FlashClientIcon called once")
-	local txt = hasToast(c, "Dan", "Orgrimmar", "50s")
+	local txt = hasToast(c, "Dan", "Orgrimmar", "1g")
 	ok(txt ~= nil, "toast shows rider name, place, and price")
 
 	-- Remove first rider so queue is empty again, then second request within 60s
@@ -81,7 +81,7 @@ test("request alert: Fares only and Off stop sound and flash; a fight does not h
 	local w = T.newWorld()
 	local c = addDriver(w)
 	local W, DR = c.W, c.W.Drive
-	DR.char().price = 5000
+	DR.char().price = 10000
 
 	-- Fares only: no sound, no flash, toast still shows
 	W.db.driverSounds = "fares"
@@ -91,7 +91,7 @@ test("request alert: Fares only and Off stop sound and flash; a fight does not h
 	ok(r1 ~= nil, "rider row created under Fares only")
 	eq(#c.sounds, s0, "Fares only: no request sound")
 	eq(c.flashes, f0, "Fares only: no flash")
-	ok(hasToast(c, "Dan", "Orgrimmar", "50s") ~= nil, "Fares only: toast still shows")
+	ok(hasToast(c, "Dan", "Orgrimmar", "1g") ~= nil, "Fares only: toast still shows")
 
 	-- Off: no sound, no flash, toast still shows
 	DR.Remove(r1, "done")
@@ -103,7 +103,7 @@ test("request alert: Fares only and Off stop sound and flash; a fight does not h
 	ok(r2 ~= nil, "rider row created under Off")
 	eq(#c.sounds, s1, "Off: no request sound")
 	eq(c.flashes, f1, "Off: no flash")
-	ok(hasToast(c, "Eve", "Orgrimmar", "50s") ~= nil, "Off: toast still shows")
+	ok(hasToast(c, "Eve", "Orgrimmar", "1g") ~= nil, "Off: toast still shows")
 
 	-- Combat: a rider is waiting, so the toast comes at once (the quiet rules hold back news only)
 	DR.Remove(r2, "done")
@@ -113,7 +113,7 @@ test("request alert: Fares only and Off stop sound and flash; a fight does not h
 	local r3 = DR.Request("Bob", "whisper", "summon pls")
 	w:advance(0.1)
 	ok(r3 ~= nil, "rider row created in combat")
-	ok(hasToast(c, "Bob", "Orgrimmar", "50s") ~= nil, "in combat: toast shows at once")
+	ok(hasToast(c, "Bob", "Orgrimmar", "1g") ~= nil, "in combat: toast shows at once")
 
 	w:leaveCombat(c)
 	w:advance(1.5)
@@ -137,7 +137,7 @@ test("request alert: Fares only and Off stop sound and flash; a fight does not h
 	ok(r4 ~= nil, "rider row created with only lead/done in queue")
 	eq(#c.sounds, s2 + 1, "lead/done do not block request sound")
 	eq(c.flashes, f2 + 1, "lead/done do not block flash")
-	ok(hasToast(c, "Zoe", "Orgrimmar", "50s") ~= nil, "lead/done do not block toast")
+	ok(hasToast(c, "Zoe", "Orgrimmar", "1g") ~= nil, "lead/done do not block toast")
 
 	T.clean(w)
 end)

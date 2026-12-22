@@ -2,7 +2,7 @@
 -- Purpose: Auto-reply whisper for clear public summon requests (Wuber 2.4).
 -- API: W.Drive, DR.REPLY_EVERY, DR.REPLY_MAX, DR.REPLY_AGAIN, DR.PORTAL_REPLY_HOURLY, DR.ReplyText, DR.DealText,
 --   DR.ReplyPlace, DR.PortalAsk, DR.PortalSeller, DR.CanReply, DR.ReplyTurn, DR.TryReply, DR.LastReply, DR.ReplyHeard,
---   DR.ReplyAsked, DR.CanManualReply, DR.ManualReply
+--   DR.ReplyAsked, DR.CanManualReply, DR.ManualReply, DR.ReplyLine
 -- Internals: NeedsMageSupplies, supplyWords, NOT_SUPPLY
 -- Uses: Drive.Places, Drive.Careful (nothing bound at load: DR.AskedPlaces, DR.PlaceEntry, DR.Norm, DR.DestIn,
 --   DR.MultiStation and DR.Careful are called at run time; the list keeps this file after them in the TOC)
@@ -795,7 +795,18 @@ local function deliverReply(key, clean, target, place, line, isPortal)
 	return true
 end
 
--- dealPrice (accept lower price): the asker's own price the driver accepts; the whisper names it (DR.DealText).
+-- The one whisper back. dealPrice (accept lower price): the asker's own price the driver accepts, and the whisper names it
+-- (DR.DealText). (3.0.0) A lead who offered less than the ride costs (DR.HeldForPrice) is told the price: the driver's own
+-- "price" whisper when it names it, else the same words as a deal. Second result: whether it was that.
+local function replyLine(place, dealPrice, c)
+	if dealPrice then return DR.DealText(place, dealPrice), false end
+	local fare = DR.HeldForPrice and DR.HeldForPrice(c)
+	if not fare then return DR.ReplyText(place), false end
+	local line = DR.Text and DR.Text("price", c)
+	if not (line and line:find(W.Money(fare), 1, true)) then line = DR.DealText(place, fare) end
+	return line, true
+end
+
 local function tryReply(sender, text, verdict, justRequested, relayPlace, dealPrice)
 	local isPortal = (verdict == "portal")
 	if verdict ~= "invite" and not isPortal then
@@ -845,11 +856,14 @@ local function tryReply(sender, text, verdict, justRequested, relayPlace, dealPr
 	if not turn then
 		return false, turnWhy
 	end
-	local line = (dealPrice and DR.DealText(place, dealPrice)) or DR.ReplyText(place)
+	local lead = DR.Find and DR.Find(sender) or nil
+	local line, named = replyLine(place, dealPrice, lead)
 	if not line or #line > 255 then
 		return false, "reply too long"
 	end
-	return deliverReply(key, clean, target, place, line, isPortal)
+	local ok, whyNot = deliverReply(key, clean, target, place, line, isPortal)
+	if ok and named then DR.FareHeard(lead) end
+	return ok, whyNot
 end
 
 local function manualPlace(c)
@@ -917,13 +931,14 @@ function DR.CanManualReply(c)
 	if not can then
 		return false, why, mins
 	end
-	local dealPrice = DR.AgreedPrice and DR.AgreedPrice(c) or nil
-	local line = (dealPrice and DR.DealText(place, dealPrice)) or DR.ReplyText(place)
+	local line = replyLine(place, DR.AgreedPrice and DR.AgreedPrice(c) or nil, c)
 	if not line or #line > 255 then
 		return false, "reply too long"
 	end
 	return true, place, isPortal
 end
+
+DR.ReplyLine = replyLine
 
 function DR.ManualReply(c)
 	local can, placeOrWhy, isPortal = DR.CanManualReply(c)
@@ -940,12 +955,12 @@ function DR.ManualReply(c)
 	if not key then
 		return false, "not a full name"
 	end
-	local dealPrice = DR.AgreedPrice and DR.AgreedPrice(c) or nil
-	local line = (dealPrice and DR.DealText(place, dealPrice)) or DR.ReplyText(place)
+	local line, named = replyLine(place, DR.AgreedPrice and DR.AgreedPrice(c) or nil, c)
 	if not line or #line > 255 then
 		return false, "reply too long"
 	end
 	local ok, why = deliverReply(key, clean, target, place, line, isPortal)
+	if ok and named then DR.FareHeard(c) end
 	if DR.ReplyNote then DR.ReplyNote(key, ok, why, "hand") end
 	return ok, why
 end

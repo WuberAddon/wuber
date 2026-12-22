@@ -205,9 +205,7 @@ function DR.ManualReplyState(c)
 	if not DR.CanManualReply then return nil end
 	local can, placeOrWhy = DR.CanManualReply(c)
 	if can then
-		local dealPrice = DR.AgreedPrice and DR.AgreedPrice(c) or nil
-		local line = (dealPrice and DR.DealText and DR.DealText(placeOrWhy, dealPrice))
-			or (DR.ReplyText and DR.ReplyText(placeOrWhy)) or ""
+		local line = DR.ReplyLine and DR.ReplyLine(placeOrWhy, DR.AgreedPrice and DR.AgreedPrice(c) or nil, c) or ""
 		local head = W.L["Whispers them Wuber's reply, once."]
 		local tip = line ~= "" and (head .. "\n" .. line) or head
 		return "live", tip, placeOrWhy

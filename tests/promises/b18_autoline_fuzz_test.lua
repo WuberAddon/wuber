@@ -186,7 +186,7 @@ test("b18_autoline_fuzz: price floor, determinism, crash-free and bounded time a
 	local rng = makeRng(BASE_SEED)
 	local configs = {
 		{ name = "skipOn_1g", skip = true, lowest = nil, autoPub = true, autoInv = true },
-		{ name = "skipOff_floor50s", skip = false, lowest = 5000, autoPub = true, autoInv = true },
+		{ name = "skipOff_floor1g", skip = false, price = 20000, lowest = 10000, autoPub = true, autoInv = true },
 		{ name = "skipOff_noFloor", skip = false, lowest = nil, autoPub = true, autoInv = true },
 		{ name = "autoPubOff", skip = true, lowest = nil, autoPub = false, autoInv = true },
 		{ name = "autoInvOff", skip = true, lowest = nil, autoPub = true, autoInv = false },
@@ -207,7 +207,7 @@ test("b18_autoline_fuzz: price floor, determinism, crash-free and bounded time a
 		o.autoPublic = cfg.autoPub
 		o.autoInvite = cfg.autoInv
 		o.watchPublic = true
-		DR.char().price = 10000 -- 1g
+		DR.char().price = cfg.price or 10000 -- 1g (3.0.0: a lowest price starts at 1g, so the driver who has one asks 2g)
 		DR.SetLowestPrice(cfg.lowest)
 
 		local floor = nil

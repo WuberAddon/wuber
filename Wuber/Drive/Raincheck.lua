@@ -425,7 +425,7 @@ local function highestFare(b)
 	local most = tonumber(type(ch) == "table" and ch.price) or 0
 	for _, e in ipairs(DR.recentPaid) do most = math.max(most, tonumber(e.fare) or 0) end
 	for _, v in pairs(b) do most = math.max(most, tonumber(v.cover) or 0) end
-	return math.max(most, W.MIN_PRICE or 0)
+	return math.max(most, W.MIN_PRICE_HEARD or 0)
 end
 
 -- An IOU fact (a crew window's, or mine through DR.Do): the book, merged.
@@ -521,6 +521,16 @@ W.Listen("RAINCHECK", function(op, a, senderKey, addr)
 	DR.RaincheckHeard(mine, senderKey, addr, a)
 end)
 
+-- (3.0.0) What a raincheck takes off a fare: its cover. One this account gave before it had version 3 was promised as a free
+-- summon at 50s or more, and the lowest fare is 1g now: it counts as that much. (Under 50s it never covered a whole ride.)
+local function worth(v)
+	local cover = tonumber(v.cover) or 0
+	local since = tonumber((driveDB() or {}).floorAt)
+	local given = (tonumber(v.expires) or 0) - RAINCHECK.DAYS * 86400
+	if since and given < since and cover >= W.MIN_PRICE_HEARD and cover < W.MIN_PRICE then return W.MIN_PRICE end
+	return cover
+end
+
 -- R field 7 (Drive.Net's onRequest): may voucher `id` lower this ride's fare? The book decides;
 -- `senderKey` is the request's event sender. Sets c.voucher, c.cover, c.fullFare and the fare due.
 function DR.RaincheckRedeem(id, senderKey, fare, c)
@@ -531,6 +541,11 @@ function DR.RaincheckRedeem(id, senderKey, fare, c)
 	if v.crew and v.crew ~= call("CaptainKey") then return false end
 	fare = math.max(0, math.floor(tonumber(fare) or 0))
 	v.onRide, v.redeemAt = DR.RideIdOf(c), stamp()
+	-- (worth more than the cover written on it: the fare of this ride comes down instead, so the rider's window, which knows the
+	-- written cover only, gets the same sum in every version)
+	local cover = tonumber(v.cover) or 0
+	local more = worth(v) - cover
+	if more > 0 then fare = math.max(math.min(fare, cover), fare - more) end
 	c.voucher, c.cover, c.fullFare = id, v.cover, fare
 	c.price = math.max(0, fare - (v.cover or 0))
 	changed("redeem", id)
@@ -570,6 +585,8 @@ end
 -- Once a second (DR.Tick): expiry, a prepaid rider's arrival, rides ended by closing, pruning.
 function DR.RaincheckTick()
 	local t = stamp()
+	local d = driveDB()
+	if d and not d.floorAt then d.floorAt = t end -- (3.0.0: since when this account has had the 1g floor, for worth())
 	local b = book(false)
 	if b then
 		local n = 0

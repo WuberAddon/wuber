@@ -7,7 +7,7 @@ local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 
 local ANA, BEA, CAL, TESTCHAR = "Ana Smith", "Bea Jones", "Cal Brown", "Wuber TestCharacter"
 local SPOT = "Undercity"
-local FARE = 5000
+local FARE = 10000
 
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 
@@ -472,8 +472,8 @@ test("drive.raincheck: can't be gamed: forged, someone else's, replayed, expired
 	book(s.ana)[id].expires = exp
 	-- cover under the new fare: the rider pays the difference
 	local x = { key = key(TESTCHAR), name = TESTCHAR }
-	eq(DR.RaincheckRedeem(id, key(TESTCHAR), 8000, x), true)
-	eq(x.price, 3000, "8000 - 5000")
+	eq(DR.RaincheckRedeem(id, key(TESTCHAR), 13000, x), true)
+	eq(x.price, 3000, "13000 - 10000")
 	T.clean(s.w)
 end)
 

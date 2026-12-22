@@ -159,16 +159,16 @@ return function(Hunt)
 			local c = ctx.W.Char()
 			local oldPrice = c.price
 			local n = #(ctx.me.chatLines or {})
-			ctx.me:slash("/wuber price 75s")
-			ctx:note("/wuber price 75s")
+			ctx.me:slash("/wuber price 1g 75s")
+			ctx:note("/wuber price 1g 75s")
 			ctx:advance(0.2)
 			local newPrice = c.price
 			c.price = oldPrice
-			if newPrice ~= 7500 then
-				ctx:fail("Typing /wuber price 75s did not update W.Char().price to 7500.", "got=" .. tostring(newPrice))
+			if newPrice ~= 17500 then
+				ctx:fail("Typing /wuber price 1g 75s did not update W.Char().price to 17500.", "got=" .. tostring(newPrice))
 			end
 			if not chatHas(ctx, n, "Your price is now ") then
-				ctx:fail("Typing /wuber price 75s did not print the new price confirmation.", lastChat(ctx))
+				ctx:fail("Typing /wuber price 1g 75s did not print the new price confirmation.", lastChat(ctx))
 			end
 		end,
 	}

@@ -39,7 +39,7 @@ X.same("free rides: a crew member's, a guild ride on the house, a coupon", funct
 	w:leave(P.RIDER2)
 	w:advance(10)
 	book(w, c3)
-	eq(c3.W.ride and c3.W.ride.price, 5000, "shown")
+	eq(c3.W.ride and c3.W.ride.price, 10000, "shown")
 	P.finish(w, d, c3)
 	for _ = 1, 6 do P.press(d) w:advance(3) end
 	P.idle(w, 20)

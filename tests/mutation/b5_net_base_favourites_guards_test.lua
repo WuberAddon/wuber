@@ -163,8 +163,8 @@ test("mutation b5 favs: FAV_ONLINE picks cheapest favourite driver and breaks ti
 	end)
 	r.W.ToggleFav("Zed Driver")
 	r.W.ToggleFav("Ana Driver")
-	T.goOnline(dZed, { price = 2000 })
-	T.goOnline(dAna, { price = 9000 })
+	T.goOnline(dZed, { price = 12000 })
+	T.goOnline(dAna, { price = 19000 })
 	w:advance(6)
 	eq(firstKey, "zed driver", "cheapest favourite driver is chosen first")
 

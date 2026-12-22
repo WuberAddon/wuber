@@ -17,7 +17,7 @@ local function incoming(text)
 end
 
 test("offers wire: heardRequest reads field 8 as ride.offer and drops a non-number", function()
-	local base = "R~1~AbCdEf~Ratchet~5000~0~1~2.4.8"
+	local base = "R~1~AbCdEf~Ratchet~10000~0~1~2.4.8"
 	local w, d, r = incoming(base)
 	ok(r ~= nil, "the request is listed")
 	eq(r and r.offer, nil, "no field 8: no offer (an R as sent today)")
@@ -26,7 +26,7 @@ test("offers wire: heardRequest reads field 8 as ride.offer and drops a non-numb
 	ok(r ~= nil, "listed")
 	eq(r and r.offer, 7000, "empty raincheck field, then the offer")
 	eq(r and r.voucher, nil, "no raincheck")
-	eq(r and r.price, 5000, "field 3 stays the price the rider saw")
+	eq(r and r.price, 10000, "field 3 stays the price the rider saw")
 	T.clean(w)
 	w, d, r = incoming(base .. "~Ab12Cd34~7000")
 	eq(r and r.offer, 7000, "with a raincheck")

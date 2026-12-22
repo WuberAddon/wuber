@@ -5,7 +5,7 @@
 --   W.ShowAllDrivers, W.Usual, NETK.{TOAST_GAP, FAV_GAP, WATCH_QUIET, WATCH_TTL}
 -- Internals: db
 -- Uses: Net.Base
--- Later: (none)
+-- Later: Net.DriverList (W.DriverList.Quiet, run time)
 -- Events: listens DRIVERS, RIDE; fires DRIVERS, FAV_ONLINE, SETTINGS, WATCH_HIT; sets
 --   Net.Beacons.noteOnline
 -- Standalone: no
@@ -19,7 +19,7 @@
 -- watched destination are collected for 4 s and fired as ONE merged event each:
 --   W.Fire("FAV_ONLINE", driver, count, list)   "Anita is online" / "3 favourites online"
 --   W.Fire("WATCH_HIT", driver, count, list)    "A driver to Ratchet is online"
--- driver: the cheapest in list. WATCH_HIT fires once per watched place (list holds that place's drivers only), 6 s apart. Only open drivers (riders never hear the other faction),
+-- driver: the cheapest in list (3.0.0: a very low fare only when there is no other). WATCH_HIT fires once per watched place (list holds that place's drivers only), 6 s apart. Only open drivers (riders never hear the other faction),
 -- never in combat (held until it ends), a WATCH_HIT 6 s after a FAV_ONLINE (one toast at a
 -- time), and each driver (per destination, for watch) at most once per 10 min, kept in
 -- W.db.toastAt with time() so a /reload doesn't repeat them.
@@ -150,7 +150,10 @@ local function favToastsOn(d0)
 	return d0.favOnline ~= false and not W.NewsHeldInside()
 end
 
+-- the driver a toast names is the first: the cheapest, a very low fare (W.DriverList.Quiet) after the others
 local function byPrice(a, b)
+	local la, lb = W.DriverList.Quiet(a), W.DriverList.Quiet(b)
+	if la ~= lb then return lb end
 	if (a.price or 0) ~= (b.price or 0) then return (a.price or 0) < (b.price or 0) end
 	return tostring(a.key) < tostring(b.key)
 end

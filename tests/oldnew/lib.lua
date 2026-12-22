@@ -114,7 +114,7 @@ return function(T)
 		end
 		local ch = d.W.Char()
 		ch.wizard = true
-		ch.price = o.price or 5000
+		ch.price = o.price or 10000
 		return d
 	end
 
@@ -142,7 +142,7 @@ return function(T)
 		for i, list in ipairs({ locks, helpers }) do
 			for _, n in ipairs(list) do if n ~= me then crew[#crew + 1] = { name = n, role = i == 1 and "lock" or "helper", app = true } end end
 		end
-		local ch = { crew = crew, captain = me == locks[1] and "" or locks[1], wizard = true, price = 5000 }
+		local ch = { crew = crew, captain = me == locks[1] and "" or locks[1], wizard = true, price = 10000 }
 		for k, v in pairs(extra or {}) do ch[k] = v end
 		return { Wuber = { chars = { [key(me)] = ch } } }
 	end

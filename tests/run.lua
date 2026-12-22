@@ -907,7 +907,7 @@ test("a driver goes online (Driver.lua) and a rider sees the driver", function()
 	local x = r.W.drivers["anita lift"]
 	ok(x, "the rider knows Anita")
 	eq(x.dest, "Ratchet", "dest")
-	eq(x.price, 5000, "price")
+	eq(x.price, 10000, "price")
 	eq(x.state, "open", "state")
 	eq(x.mapID, 1413, "mapID")
 	ok(math.abs(x.x - 0.627) < 0.002 and math.abs(x.y - 0.370) < 0.002, "position")
@@ -925,7 +925,7 @@ test("a driver goes online (Driver.lua) and a rider sees the driver", function()
 	clean(w)
 end)
 
-test("rider's window shows the driver card (name, Ratchet, 50s)", function()
+test("rider's window shows the driver card (name, Ratchet, 1g)", function()
 	local w = newWorld()
 	local d = driver(w)
 	local r = rider(w)
@@ -937,7 +937,7 @@ test("rider's window shows the driver card (name, Ratchet, 50s)", function()
 	w:advance(2)
 	ok(#r:findText("Anita") > 0, "Anita on a card (" .. list(r:visibleTexts()) .. ")")
 	ok(#r:findText("Ratchet") > 0, "Ratchet on a card")
-	ok(#r:findText("50s", false, true) > 0, "50s on a card")
+	ok(#r:findText("1g", false, true) > 0, "1g on a card")
 	clean(w)
 end)
 
@@ -997,14 +997,14 @@ test("beacons: once a minute or so, not on movement alone, at most one per 5 s",
 	-- five price changes in a second: at most two beacons in the next 6 s
 	local before = #msgs(w, "D", ANITA, "CHANNEL")
 	for i = 1, 5 do
-		d.W.Char().price = 5000 + i * 100
+		d.W.Char().price = 10000 + i * 100
 		d.env.WuberAPI.Beacon()
 		w:advance(0.2)
 	end
 	w:advance(6)
 	local after = #msgs(w, "D", ANITA, "CHANNEL")
 	ok(after - before >= 1 and after - before <= 2, "coalesced beacons: " .. (after - before))
-	eq(r.W.drivers["anita lift"].price, 5500, "the last price reached the rider")
+	eq(r.W.drivers["anita lift"].price, 10500, "the last price reached the rider")
 	clean(w)
 end)
 
@@ -1068,7 +1068,7 @@ local function checkSecure(c)
 	end
 end
 
-test("Request button: whispers exactly 'WTB summon to Ratchet for 50s' and sends R", function()
+test("Request button: whispers exactly 'WTB summon to Ratchet for 1g' and sends R", function()
 	local w = newWorld()
 	local d = driver(w)
 	local r = rider(w)
@@ -1080,13 +1080,13 @@ test("Request button: whispers exactly 'WTB summon to Ratchet for 50s' and sends
 	w:advance(1)
 	local ws = whispersTo(w, ANITA, "macro")
 	eq(#ws, 1, "one chat whisper to Anita")
-	eq(ws[1].text, "WTB summon to Ratchet for 50s", "the whisper")
+	eq(ws[1].text, "WTB summon to Ratchet for 1g", "the whisper")
 	eq(ws[1].from, TESTCHAR)
 	local R = msgs(w, "R", TESTCHAR, "WHISPER")
 	eq(#R, 1, "one R")
 	local f = fields(R[1])
 	ok(f[3]:match("^%a%a%a%a%a%a$"), "ride id: 6 letters")
-	eq(f[4], "Ratchet") eq(f[5], "5000")
+	eq(f[4], "Ratchet") eq(f[5], "10000")
 	eq(R[1].target:gsub("%-", " "), ANITA, "R goes to Anita")
 	-- (SPEC3 decision 2: the engine takes the ride at once, so it may be past "requesting")
 	ok(({ requesting = 1, accepted = 1, invited = 1, ingroup = 1 })[rideState(r) or ""], "the ride is on: " .. tostring(rideState(r)))
@@ -1430,7 +1430,7 @@ test("sender names with -Realm: the whole ride still works", function()
 	ok(r.W.drivers["anita lift"], "the key drops our realm (" .. list((function() local t = {} for k in pairs(r.W.drivers) do t[#t + 1] = k end return t end)()) .. ")")
 	eq(r.W.drivers["anita lift"].name, ANITA, "shown without the realm")
 	local m = r.W.RequestMacro("anita lift")
-	eq(m, "/w Anita-Lift WTB summon to Ratchet for 50s", "the macro")
+	eq(m, "/w Anita-Lift WTB summon to Ratchet for 1g", "the macro")
 	r.W.RequestRide("anita lift")
 	w:advance(1)
 	eq(#d.W.incoming, 1, "R arrived")
@@ -1893,15 +1893,15 @@ test("Drive tab: price typed in the box", function()
 	w:advance(1)
 	local price = d.W.UI.drive.screens.sheet.price.edit
 	ok(price and H.visible(price), "the sheet's price field")
-	ok((price:GetText() or ""):find("50s"), "the price box shows 50s (" .. tostring(price:GetText()) .. ")")
-	d:type(price, "1g")
+	ok((price:GetText() or ""):find("1g"), "the price box shows 1g (" .. tostring(price:GetText()) .. ")")
+	d:type(price, "2g")
 	w:advance(1)
-	eq(d.W.Char().price, 10000, "price saved")
+	eq(d.W.Char().price, 20000, "price saved")
 	eq(price:HasFocus(), false, "focus let go after Enter")
 	if H.visible(price) then d:pressEscape() w:advance(0.5) end
 	clickGo(d)
 	w:advance(6)
-	eq(r.W.drivers["anita lift"] and r.W.drivers["anita lift"].price, 10000, "riders see 1g")
+	eq(r.W.drivers["anita lift"] and r.W.drivers["anita lift"].price, 20000, "riders see 2g")
 	clean(w)
 end)
 
@@ -1952,10 +1952,10 @@ test("minimum fare 50s: a 1c cheater is invisible, its price drop removes it, lo
 		w:advance(2.5)
 		ok(#r:findText("Cheap") == 0 and #r:findText("Fair") == 0, "no card for them")
 	end
-	-- our own driver can't beacon under 50s
+	-- (3.0.0) our own driver can't beacon under 1g
 	goOnline(d)
 	d.W.Char().price = 100
-	eq(d.W.DriverBeacon().price, 5000, "own beacon clamped to 50s")
+	eq(d.W.DriverBeacon().price, 10000, "own beacon clamped to 1g")
 	-- a 1c request is refused with N price
 	w:addBot("Cheap Rider")
 	w:inject("Cheap Rider", "R~1~ABCDEF~Ratchet~1", "WHISPER", d)
@@ -1967,25 +1967,25 @@ test("minimum fare 50s: a 1c cheater is invisible, its price drop removes it, lo
 	clean(w)
 end)
 
-test("minimum fare 50s: /wuber price and the Drive price box refuse less", function()
+test("minimum fare 1g: /wuber price and the Drive price box refuse less", function()
 	local w = newWorld()
 	local d = driver(w)
 	settle(w)
 	d:slash("/wuber price 10s")
-	ok(d:said("lowest fare on Wuber is 50s"), "told")
-	eq(d.W.Char().price, 5000, "price unchanged")
-	d:slash("/wuber price 1g")
-	eq(d.W.Char().price, 10000, "1g taken")
+	ok(d:said("lowest fare on Wuber is 1g"), "told")
+	eq(d.W.Char().price, 10000, "price unchanged")
+	d:slash("/wuber price 2g")
+	eq(d.W.Char().price, 20000, "2g taken")
 	openDrive(d)
 	d:clickOn(d.W.Driver.ui.console.fare)
 	w:advance(1)
 	local price = d.W.UI.drive.screens.sheet.price.edit
-	ok(price and H.visible(price) and (price:GetText() or ""):find("1g"), "the price box")
+	ok(price and H.visible(price) and (price:GetText() or ""):find("2g"), "the price box")
 	d:type(price, "5c")
 	w:advance(1)
-	-- SPEC3 2.3: the field clamps to 50s and says so (1.x refused and kept 1g)
-	ok(d.W.Char().price == 10000 or d.W.Char().price == 5000, "5c refused: " .. tostring(d.W.Char().price))
-	ok(d.W.Char().price >= 5000, "never under 50s")
+	-- SPEC3 2.3: the field clamps to 1g and says so (1.x refused and kept 2g)
+	ok(d.W.Char().price == 20000 or d.W.Char().price == 10000, "5c refused: " .. tostring(d.W.Char().price))
+	ok(d.W.Char().price >= 10000, "never under 1g")
 	clean(w)
 end)
 
@@ -2056,7 +2056,7 @@ test("lost S messages: the rider still follows the ride from the game's own even
 	w:openTrade(d, r)
 	w:advance(0.5)
 	eq(rideState(r), "paying", "from TRADE_SHOW")
-	w:tradeMoney(r, 5000)
+	w:tradeMoney(r, 10000)
 	w:tradeAccept(d)
 	w:tradeAccept(r)
 	w:advance(1)
@@ -2092,7 +2092,7 @@ test("a trade from another of the driver's Warlocks still counts as paying", fun
 	r:clickText("Accept summon")
 	w:advance(3)
 	w:openTrade(helper, r)
-	w:tradeMoney(r, 5000)
+	w:tradeMoney(r, 10000)
 	w:tradeAccept(helper)
 	w:tradeAccept(r)
 	w:advance(1)
@@ -2304,6 +2304,7 @@ for _, part in ipairs(H.live({ "core/registry_test", "core/base_test", "core/vig
 	"net/many_clients_test",
 	"core/flightpaths_test", "core/flighttimes_test", "core/flightknown_test", "net/explore_test", "ui/rider/flightmap_test", "ui/rider/explore_join_test", "ui/rider/timegold_test", "core/wrapped_test", "core/flight_places_test",
 	"net/portal_test", "net/test_build_quiet_test", "net/raincheck_test", "net/offers_missing_test", "net/bounty_test", "net/update_test", "net/version_two_digit_test", "net/grouproute_test", "net/scroll_hop_wire_test", "net/find_without_channel_test", "net/find_log_test", "net/booking_test", "net/for_you_test", "net/heading_layer_test", "net/heading_polestar_test", "net/heading_spf_test", "net/heading_rxp_test", "net/heading_tomtom_test", "net/heading_pin_test", "net/usual_hours_test", "net/hotfix_flight_spread_test", "net/hotfix_beacon_first_test", "net/hotfix_tell_askers_test", "net/hotfix_ask_when_looking_test", "net/hotfix_keep_seat_test", "net/channel_join_265_test", "net/channels_keep_general_trade_test", "net/faction_channel_reload_273_test", "net/helper_channels_265_test", "net/reload_rides_test", "net/paid_reload_scene_test", "net/baller_mode_test", "net/review_fixes_281_test",
+	"net/price_floor_test", "net/quiet_price_test", "net/price_offer_test", -- (3.0.0) prices: 1g to set, 50s still heard; very low fares are quiet
 	"net/rings_switch_test", -- rings build: the switch, the hook guard, off = unchanged
 	"net/rings_outbox_test", -- rings build: placeholder, filled by its part
 	"net/rings_inbox_test", -- rings build: placeholder, filled by its part

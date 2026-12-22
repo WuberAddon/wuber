@@ -304,7 +304,7 @@ test("breakit Drive.Queue: an overlong chat request is not taken as a buyer and 
 	table.insert(DR.requestFilters, function(name, source, msg)
 		if not DR.Wanted(msg) then return true end
 	end)
-	w:botWhisper("Dan Miller", d, "WTB summon to Ratchet for 50s " .. string.rep("x", 100))
+	w:botWhisper("Dan Miller", d, "WTB summon to Ratchet for 1g " .. string.rep("x", 100))
 	w:advance(4)
 	eq(bot.group, nil, "the overlong line is not a buyer: Dan is not invited")
 	T.clean(w)

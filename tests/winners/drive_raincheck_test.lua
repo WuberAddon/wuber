@@ -763,7 +763,7 @@ test("breakit Drive.Raincheck: other addons hear that a driver gave a raincheck"
  local c = DR.customers[key(TESTCHAR)]
  ok(c and c.wuberRide, "the driver took the ride")
  local ride = c.wuberRide
- DR.Do("PAID", TESTCHAR, 5000)
+ DR.Do("PAID", TESTCHAR, 10000)
  w:advance(1)
  DR.Do("CAST", TESTCHAR)
  w:advance(1)

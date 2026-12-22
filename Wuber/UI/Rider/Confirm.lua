@@ -1358,7 +1358,7 @@ end
 -- W.Bounty's (Net.Bounty); Home only asks and shows.
 ---------------------------------------------------------------------------
 
-UI.BOUNTY_PICKS = { 5000, 7500, 10000 }
+UI.BOUNTY_PICKS = { 10000, 15000, 20000 } -- (3.0.0) from W.MIN_PRICE, the least a rider can offer
 W.LWords(function() UI.BOUNTY_NOTE = W.L["A bounty is a wish, not a payment. You still pay the driver's fare."] end)
 local BOUNTY_TTL = 30 * 60
 
@@ -1428,7 +1428,12 @@ local function buildBounty(e)
 	bb:SetSize(INNER, 120)
 	bb:SetPoint("TOPLEFT", e, "TOPLEFT", PAD, -74)
 	bb.picks = {}
-	local labels = { "50s", "75s", "1g", "Custom" }
+	local labels = { "1g", "1g 50s", "2g", "Custom" }
+	-- (3.0.0) an amount of your own is never under the least that can be offered: the button says what is really pinned
+	local function own(text)
+		local copper = W.ParseMoney(S(text) or "")
+		return copper and copper > 0 and math.max(W.MIN_PRICE, copper) or copper
+	end
 	-- (#268) each pick as wide as its words as the game draws them (about 6% over the font table) plus the pill's two ends, the
 	-- spare shared evenly: "Custom" is cut in four equal parts at the maintainer's size
 	local need, sum = {}, 0
@@ -1453,7 +1458,7 @@ local function buildBounty(e)
 				bb.custom:Hide()
 			else
 				-- (2.3.2) the box keeps its text: the state follows it (Enter on unchanged text commits nothing)
-				bb.copper = bb.custom:Text() ~= "" and W.ParseMoney(S(bb.custom:Text()) or "") or nil
+				bb.copper = bb.custom:Text() ~= "" and own(bb.custom:Text()) or nil
 				bb.custom:Show()
 				Try(bb.custom.edit, "SetFocus")
 			end
@@ -1462,8 +1467,8 @@ local function buildBounty(e)
 		T.Tip(b, label == "Custom" and W.L["Your own amount"] or W.Lf("Pledge %s", label), W.L["What you'd like to pay for a summon there. Drivers see it; nothing is paid now."])
 		bb.picks[i] = b
 	end
-	bb.custom = T.Field(bb, 120, 30, { max = 12, placeholder = "e.g. 60s", size = "caption", onCommit = function(text)
-		bb.copper = W.ParseMoney(S(text) or "")
+	bb.custom = T.Field(bb, 120, 30, { max = 12, placeholder = "e.g. 3g", size = "caption", onCommit = function(text)
+		bb.copper = own(text)
 		bb.Paint()
 	end })
 	bb.custom:SetPoint("TOPLEFT", bb, "TOPLEFT", 0, -38)
@@ -1761,7 +1766,7 @@ local function tryAutoPin(place)
 	if k and store[k] and t - (N(store[k]) or 0) < SELF_PIN_GAP then return false end
 	if UI.BountyMine and UI.BountyMine() then return false end
 	local B = W.Bounty
-	local copper = UI.BOUNTY_PICKS and UI.BOUNTY_PICKS[1] or 5000
+	local copper = UI.BOUNTY_PICKS and UI.BOUNTY_PICKS[1] or W.MIN_PRICE
 	if type(B) ~= "table" or type(B.Pin) ~= "function" then return false end
 	local ok = call(B.Pin, place, copper)
 	if ok then

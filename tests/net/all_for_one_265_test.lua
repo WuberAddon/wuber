@@ -114,7 +114,7 @@ test("all for one: a looking rider asks one driver at a time, a different one ea
 	local ds = {}
 	for i = 1, 4 do ds[i] = tDriver(w, dname(i), { netOnly = true }) end
 	T.settle(w)
-	for i = 1, 4 do T.goOnline(ds[i], { price = 6000 + i * 100 }) end
+	for i = 1, 4 do T.goOnline(ds[i], { price = 16000 + i * 100 }) end
 	w:advance(30) -- (the drivers hear each other: every driver holds the other three first-hand)
 	local r = tRider(w, { dname(1) })
 	local RR = r.W.Mod("Net.RingRider")
@@ -535,7 +535,7 @@ test("all for one: one driver, her first answer lost: she is listed within 60 s 
 	local w = T.newWorld({ seed = 31 })
 	local d = tDriver(w, dname(1), { netOnly = true })
 	T.settle(w)
-	T.goOnline(d, { price = 6100 })
+	T.goOnline(d, { price = 16100 })
 	local r = tRider(w, { dname(1) })
 	w:advance(30)
 	local lost = loseNext(w, dname(1), TESTCHAR, ANSWERS, 1)
@@ -557,8 +557,8 @@ test("all for one: two drivers, each loses her first answer: both listed within 
 	local w = T.newWorld({ seed = 32 })
 	local d1, d2 = tDriver(w, dname(1), { netOnly = true }), tDriver(w, dname(2), { netOnly = true })
 	T.settle(w)
-	T.goOnline(d1, { price = 6100 })
-	T.goOnline(d2, { price = 6200 })
+	T.goOnline(d1, { price = 16100 })
+	T.goOnline(d2, { price = 16200 })
 	w:advance(30)
 	local r = tRider(w, { dname(1), dname(2) })
 	local l1 = loseNext(w, dname(1), TESTCHAR, ANSWERS, 1)
@@ -594,7 +594,7 @@ test("all for one: one driver, her chat locked for 50 s as the rider looks: list
 	local w = T.newWorld({ seed = 35 })
 	local d = tDriver(w, dname(1), { netOnly = true })
 	T.settle(w)
-	T.goOnline(d, { price = 6100 })
+	T.goOnline(d, { price = 16100 })
 	local r = tRider(w, { dname(1) })
 	w:advance(30)
 	local lost, endAt = lockFor(w, dname(1), 50)
@@ -618,7 +618,7 @@ test("all for one: one driver who answers the 2.6.4 way (no packed list, no tabl
 	local d = R.driver(w, dname(1), { rewrite = R.onLists, spot = SPOT, netOnly = true })
 	if d.W.RINGS_ON then d.W.Mod("Net.RingList").K.TURN_ON = false end
 	T.settle(w)
-	T.goOnline(d, { price = 6100 })
+	T.goOnline(d, { price = 16100 })
 	local r = tRider(w, { dname(1) })
 	w:advance(30)
 	local lost = loseNext(w, dname(1), TESTCHAR, ANSWERS, 1)
@@ -639,7 +639,7 @@ test("all for one: the rider lists her only driver, then two answers in a row ar
 	local w = T.newWorld({ seed = 33 })
 	local d = tDriver(w, dname(1), { netOnly = true })
 	T.settle(w)
-	T.goOnline(d, { price = 6100 })
+	T.goOnline(d, { price = 16100 })
 	local r = tRider(w, { dname(1) })
 	w:advance(30)
 	r.W.UI.Toggle(true)
@@ -686,7 +686,7 @@ test("all for one T1 (red team, variant 5): a 2.6.4 driver whose D was lost is a
 	local d = R.driver(w, dname(1), { rewrite = R.onLists, spot = SPOT, netOnly = true })
 	if d.W.RINGS_ON then d.W.Mod("Net.RingList").K.TURN_ON = false end
 	T.settle(w)
-	T.goOnline(d, { price = 6100 })
+	T.goOnline(d, { price = 16100 })
 	w:advance(10)
 	local r = tRider(w, { dname(1) })
 	w:advance(20)
@@ -713,13 +713,13 @@ test("all for one T2: with turns on, a rider who lists one driver still walks th
 	local lone = tDriver(w, "Bee Starter", { netOnly = true })
 	w:splitChannel(lone, "alone") -- (nobody hears her on a channel: only a question to her finds her)
 	T.settle(w)
-	T.goOnline(d1, { price = 6100 })
+	T.goOnline(d1, { price = 16100 })
 	w:advance(10)
 	local r = tRider(w, { dname(1) })
 	w:advance(20)
 	r.W.UI.Toggle(true)
 	w:advance(30)
-	T.goOnline(lone, { price = 6300 })
+	T.goOnline(lone, { price = 16300 })
 	w:advance(5)
 	ok(listed(r, dname(1)), "she lists her own driver")
 	ok(not listed(r, "Bee Starter"), "and not the one nobody knows")
@@ -759,7 +759,7 @@ test("all for one: a driver only one other driver hears is listed from that tabl
 	local ds = {}
 	for i = 1, 4 do ds[i] = tDriver(w, dname(i), { netOnly = true }) end
 	T.settle(w)
-	for i = 1, 4 do T.goOnline(ds[i], { price = 6000 + i * 100 }) end
+	for i = 1, 4 do T.goOnline(ds[i], { price = 16000 + i * 100 }) end
 	w:advance(30)
 	local E = "Eve Onlyone"
 	w:addBot(E, { spot = SPOT })
@@ -1180,7 +1180,7 @@ test("all for one: the only driver, never listed yet, loses her first two answer
 	local w = T.newWorld({ seed = 40 })
 	local d = tDriver(w, dname(1), { netOnly = true })
 	T.settle(w)
-	T.goOnline(d, { price = 6100 })
+	T.goOnline(d, { price = 16100 })
 	local r = tRider(w, { dname(1) })
 	w:advance(30)
 	local lost = loseNext(w, dname(1), TESTCHAR, ANSWERS, 2)
@@ -1308,7 +1308,7 @@ test("spec A6: three drivers, every whisper shuffled (seeds 1 to 12): the rider 
 		local ds = {}
 		for i = 1, 3 do ds[i] = tDriver(w, dname(i), { netOnly = true }) end
 		T.settle(w)
-		for i = 1, 3 do T.goOnline(ds[i], { price = 6000 + i * 100 }) end
+		for i = 1, 3 do T.goOnline(ds[i], { price = 16000 + i * 100 }) end
 		w:advance(30)
 		local r = tRider(w, { dname(1) })
 		w:reorderWhispers(seed, 2)
@@ -1316,7 +1316,7 @@ test("spec A6: three drivers, every whisper shuffled (seeds 1 to 12): the rider 
 		w:advance(60)
 		for i = 1, 3 do
 			local d = listed(r, dname(i))
-			if not (d and d.price == 6000 + i * 100) then bad[#bad + 1] = "seed " .. seed .. ": " .. dname(i) .. " " .. (d and tostring(d.price) or "not listed") end
+			if not (d and d.price == 16000 + i * 100) then bad[#bad + 1] = "seed " .. seed .. ": " .. dname(i) .. " " .. (d and tostring(d.price) or "not listed") end
 		end
 		T.goOffline(ds[3])
 		w:advance(90)
