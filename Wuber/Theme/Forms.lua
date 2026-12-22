@@ -2231,6 +2231,7 @@ local function rowLayout(row)
 		T.PlaceOnce(row.rightFrame, "RIGHT", row, "TOPRIGHT", -ROW.pad, -mid)
 	end
 	row.wordsH = top
+	row.under = under -- (UI.Settings.Rows: such a row's words have the whole width, whatever stands beside its switch)
 	row:SetHeight(h)
 	row.laying = nil
 	row.laySig, row.layH = sig, h

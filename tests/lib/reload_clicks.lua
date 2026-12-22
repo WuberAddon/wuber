@@ -107,10 +107,14 @@ end
 
 -- what a walk's clicks did that the effects table (made on a whole Wuber) does not say: control -> words, and its screen. A control
 -- without a row there is in it with whatever its click did (new = true): only a whole Wuber can say whether that is right.
+-- (3.0.0) A field without words is named after its shape, and without Theme/Pictures.lua a pill stands where a whole Wuber has a rounded
+-- one: the same control.
+local function pillOf(id) return (id:gsub("^%[rounded%]", "[pill]")) end
+local function roundedOf(id) return (id:gsub("^%[pill%]", "[rounded]")) end
 local function strange(p)
 	local rows, out = Eff.rowsFor(p.group), {}
 	for id, c in pairs(p.r.clicks) do
-		local row = rows[id]
+		local row = rows[id] or rows[roundedOf(id)]
 		local did = c.changed and "changed something" or "did nothing the player can see"
 		if not (row and row.expect) and not c.error then
 			out[id] = { screen = c.screen, what = did .. (#c.sends > 0 and " and sent " .. table.concat(c.sends, ", ") or ""), new = true }
@@ -120,7 +124,7 @@ local function strange(p)
 		end
 	end
 	for id, row in pairs(rows) do
-		if row.on and p.on[row.on] and not p.r.seen[id] then out[id] = { screen = row.on, what = "is not there" }
+		if row.on and p.on[row.on] and not p.r.seen[id] and not p.r.seen[pillOf(id)] then out[id] = { screen = row.on, what = "is not there" }
 		elseif row.expect and not row.elsewhere and p.r.seen[id] and not p.r.clicks[id] then
 			for _, list in ipairs({ p.r.misses, p.r.covered }) do
 				for _, text in ipairs(list) do if text:find(id, 1, true) then out[id] = { screen = p.r.seen[id], what = "could not be clicked: " .. text } end end

@@ -1157,8 +1157,9 @@ function T.Badge(parent, text, colour)
 	local f = CreateFrame("Frame", nil, parent)
 	f:SetSize(60, 18)
 	f.fill = T.PillFill(f, colour or "muted", 18, "BACKGROUND", 0)
-	local parts = {}
-	for _, t in pairs(T.Edge(f, colour or "muted", nil, "BORDER").parts) do parts[#parts + 1] = t end
+	local parts, er, eg, eb = {}, T.RGB(colour or "muted")
+	-- (made at its strength: in a page that fades in the game takes no other one later)
+	for _, t in pairs(T.Edge(f, { er, eg, eb, 0.9 }, nil, "BORDER").parts) do parts[#parts + 1] = t end
 	f.edge = parts
 	f.label = T.Text(f, "caption", colour or "muted", "CENTER", "bold")
 	f.label:SetPoint("CENTER", f, "CENTER", 0, 0)
