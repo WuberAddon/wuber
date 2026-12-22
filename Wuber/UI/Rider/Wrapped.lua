@@ -2,7 +2,7 @@
 -- Purpose: Azeroth Wrapped on the Trips tab: the "Your October in Azeroth" card, the 5-slide story
 --   (tap or 6 s, progress bars, paused on hover), the share pill and the last 6 months' chip.
 -- API: Mod.Due, Mod.Months, Mod.Card, Mod.Chip, Mod.Open, Mod.Close, Mod.Shown, Mod.Next, Mod.Prev,
---   Mod.Slides, Mod.ShareText, Mod.Story, Mod.SyncSummary
+--   Mod.Slides, Mod.ShareText, Mod.Split, Mod.Data, Mod.Acts, Mod.Story, Mod.SyncSummary
 -- Internals: buildStory, showSlide, slideLines, buildSummary, summary
 -- Uses: UI.Kit
 -- Later: Core.Wrapped (the numbers, through W.Mod at run time), UI.Share (the share pill), UI.Rider.Trips (Cover)
@@ -43,7 +43,6 @@ local Try = T.Try
 local UI = W.UI
 
 local SLIDE_SECS = 6
-local SHARE_GAP = 60
 local story -- the overlay (built on first open)
 local summary -- the unfolded month list (built the first time the story shows unfolded)
 local syncSummary -- (defined below the story)
@@ -52,79 +51,192 @@ local NIGHT = { 0.06, 0.04, 0.12, 1 } -- the story's solid background
 -- (I1) the Trips page under the story: out of sight while it shows (on = true), back after
 local function coverTrips(on) W.Mod("UI.Rider.Trips").Cover("story", on) end
 
-local function recap(year, month)
-	local CW = W.Mod("Core.Wrapped")
-	if type(CW) ~= "table" or type(CW.Month) ~= "function" then return nil end
-	local m = call(CW.Month, year, month)
-	return type(m) == "table" and m or nil
-end
-
--- (3.0.0) which month is due, which can be opened, and what is saved: Core.Wrapped's
-local function wdb() return W.Mod("Core.Wrapped").Kept() end
+-- (3.0.0) which month is due, and which can be opened: Core.Wrapped's
 function Mod.Due() return W.Mod("Core.Wrapped").Due() end
 function Mod.Months() return W.Mod("Core.Wrapped").Months() end
 function Mod.MarkSeen(y, m) return W.Mod("Core.Wrapped").MarkSeen(y, m) end
 
+local SHARE_GAP = 60 -- a month is shared at most once a minute
+
+-- "14 summons" -> "14", "summons"; "Beschwörungen: 14" -> "14", "Beschwörungen": the number alone can stand large. Words that do not
+-- begin or end with it stay whole: number, nil. (Weekly's rows are "Rides taken: 14" and are split the same way.)
+local ENDS = { " ", "\194\160", "\226\128\175", ":", "\239\188\154" }
+function Mod.Split(words, n)
+	n = tostring(n)
+	if words:sub(1, #n) == n and #words > #n and not words:sub(#n + 1, #n + 1):find("[%d%.,]") then
+		return n, (words:sub(#n + 1):gsub("^%s+", ""))
+	end
+	if words:sub(-#n) == n and #words > #n then
+		local rest, cut = words:sub(1, -#n - 1), true
+		while cut do
+			cut = false
+			for _, e in ipairs(ENDS) do
+				if #rest > #e and rest:sub(-#e) == e then rest, cut = rest:sub(1, -#e - 1), true end
+			end
+		end
+		return n, rest
+	end
+	return words, nil
+end
+
+local function recap(year, month)
+	local m = call(W.Mod("Core.Wrapped").Month, year, month)
+	return type(m) == "table" and m or nil
+end
+
+local function durationOf(r) return r.about and W.Lf("about %s", duration(r.saved)) or duration(r.saved) end
+local function rideWords(n) return W.Plural(n, "%s summon", "%s summons") end
+local function placeWords(n) return W.Plural(n, "%s place", "%s places") end
+local function givenWords(n) return n .. (n == 1 and W.L[" ride given"] or W.L[" rides given"]) end
+local function driverName(r) return W.ShowName(r.topDriver, "driver", "as") end
+
 -- "My October on Wuber: 14 summons, 3 h 20 min saved, favourite driver Anita."
 function Mod.ShareText(r)
 	if type(r) ~= "table" then return nil end
-	local parts = { W.Plural(N(r.rides) or 0, "%s summon", "%s summons") }
-	if (N(r.saved) or 0) >= 60 then
-		local dur = duration(r.saved)
-		parts[#parts + 1] = W.Lf("%s saved", r.about and W.Lf("about %s", dur) or dur)
-	end
-	if S(r.topDriver) then parts[#parts + 1] = W.Lf("favourite driver %s", W.ShowName(r.topDriver, "driver", "as")) end
+	local parts = { rideWords(N(r.rides) or 0) }
+	if (N(r.saved) or 0) >= 60 then parts[#parts + 1] = W.Lf("%s saved", durationOf(r)) end
+	if S(r.topDriver) then parts[#parts + 1] = W.Lf("favourite driver %s", driverName(r)) end
 	local joined = table.concat(parts, ", ")
 	local line = S(r.name) and W.Lf("My %s on Wuber: %s.", r.name, joined) or W.Lf("My month on Wuber: %s.", joined)
 	if type(W.SentenceSpam) == "function" and call(W.SentenceSpam, line) then return nil end
 	return W.Clean(line, 240)
 end
 
--- The slides for a recap: { { kicker, big, lines = { ... } } } (only what we can back).
+-- The slides of a recap, only what we can back: { id, icon, kicker, big = "14 summons", hero = "14", unit = "summons" (nil: the hero is
+-- a word, not a count), lines = { ... } }. The last one (summary) also has facts = { { id, value, label } } in the place of its lines.
 function Mod.Slides(r)
 	local slides = {}
-	local rides = N(r.rides) or 0
-	slides[#slides + 1] = { kicker = S(r.name) and W.Lf("Your %s in Azeroth", S(r.name)) or W.L["Your month in Azeroth"], big = W.Plural(rides, "%s summon", "%s summons"),
-		lines = { W.Plural(N(r.places) or 0, "%s place", "%s places") .. (S(r.topPlace) and (" · " .. W.Lf("most of all %s", r.topPlace)) or "") } }
-	local saved = N(r.saved) or 0
-	-- (2.8.2) a month of only driving has no ride: its time saved, favourite driver and new places would be words that are
-	-- not true ("A few minutes", "Lots of drivers"), so only the month, the driver's slide and the summary show
-	if rides > 0 then
-		local s2 = { kicker = W.L["Time saved"], big = saved >= 60 and (r.about and W.Lf("about %s", duration(saved)) or duration(saved)) or W.L["A few minutes"], lines = {} }
-		if (N(r.flightSaved) or 0) > 0 then s2.lines[#s2.lines + 1] = W.Lf("%s of flights skipped", money(r.flightSaved)) end
-		s2.lines[#s2.lines + 1] = W.L["Flying you didn't have to do."]
-		slides[#slides + 1] = s2
-		local s3 = { kicker = W.L["Favourite driver"], big = S(r.topDriver) and W.ShowName(S(r.topDriver), "driver", "as") or W.L["Lots of drivers"], lines = {} }
-		if N(r.topDriverN) and r.topDriverN > 1 then s3.lines[#s3.lines + 1] = W.Lf("%s rides together", r.topDriverN) end
-		local hop = r.longestHop
-		if type(hop) == "table" and S(hop.from) and S(hop.to) then s3.lines[#s3.lines + 1] = W.Lf("Longest hop: %s to %s", hop.from, hop.to) end
-		slides[#slides + 1] = s3
-		local newN = type(r.newPlaces) == "table" and #r.newPlaces or 0
-		local s4 = { kicker = W.L["New this month"], big = W.Plural(newN, "%s new place", "%s new places"), lines = {} }
-		if newN > 0 then s4.lines[#s4.lines + 1] = table.concat(r.newPlaces, ", ", 1, math.min(3, newN)) .. (newN > 3 and W.L[" and more"] or "") end
-		if (N(r.streak) or 0) >= 2 then s4.lines[#s4.lines + 1] = W.Lf("%s days in a row", r.streak) end
-		local tier = N(r.tier) or 0
-		if tier >= 1 and type(W.TierName) == "function" then s4.lines[#s4.lines + 1] = W.Lf("%s rider", S(call(W.TierName, tier))) end
-		slides[#slides + 1] = s4
+	local function slide(id, icon, kicker, big, count)
+		local s = { id = id, icon = icon, kicker = kicker, big = big, hero = big, lines = {} }
+		if count then s.hero, s.unit = Mod.Split(big, count) end
+		slides[#slides + 1] = s
+		return s, s.lines
 	end
-	local dr = r.driver
-	if type(dr) == "table" and (N(dr.rides) or 0) > 0 then
-		local s5 = { kicker = W.L["Behind the portal"], big = dr.rides .. (dr.rides == 1 and W.L[" ride given"] or W.L[" rides given"]), lines = {} }
-		if (N(dr.gold) or 0) > 0 then s5.lines[1] = W.Format(W.LC("gold the driver took", "%s taken"), money(dr.gold)) end
-		if N(dr.bestHour) then s5.lines[#s5.lines + 1] = W.Lf("Best hour: %02d:00", dr.bestHour) end
-		if (N(dr.helpers) or 0) > 0 then s5.lines[#s5.lines + 1] = dr.helpers .. (dr.helpers == 1 and W.L[" helper thanked"] or W.L[" helpers thanked"]) end
-		slides[#slides + 1] = s5
+	local rides, saved, places = N(r.rides) or 0, N(r.saved) or 0, N(r.places) or 0
+	local dr = type(r.driver) == "table" and (N(r.driver.rides) or 0) > 0 and r.driver or nil
+	local title = S(r.name) and W.Lf("Your %s in Azeroth", S(r.name)) or W.L["Your month in Azeroth"]
+	local onlyDrove = rides == 0 and dr ~= nil
+	local _, lines
+	-- (2.8.2) a month of only driving has no ride: its time saved, favourite driver and new places would be words that are not true
+	-- ("A few minutes", "Lots of drivers"), so only the month, the driver's slide and the summary show. (3.0.0) It opens with the
+	-- rides given, not with a large 0.
+	if onlyDrove then
+		_, lines = slide("month", "crest", title, givenWords(dr.rides), dr.rides)
+		if (N(dr.riders) or 0) > 0 then lines[1] = W.Lf("Riders served: %s", dr.riders) end
+	else
+		_, lines = slide("month", "crest", title, rideWords(rides), rides)
+		lines[1] = placeWords(places) .. (S(r.topPlace) and (" · " .. W.Lf("most of all %s", r.topPlace)) or "")
+	end
+	if rides > 0 then
+		_, lines = slide("saved", "clock", W.L["Time saved"], saved >= 60 and durationOf(r) or W.L["A few minutes"])
+		if (N(r.flightSaved) or 0) > 0 then lines[#lines + 1] = W.Lf("%s of flights skipped", money(r.flightSaved)) end
+		lines[#lines + 1] = W.L["Flying you didn't have to do."]
+
+		_, lines = slide("driver", "heart", W.L["Favourite driver"], S(r.topDriver) and driverName(r) or W.L["Lots of drivers"])
+		if N(r.topDriverN) and r.topDriverN > 1 then lines[#lines + 1] = W.Lf("%s rides together", r.topDriverN) end
+		local hop = r.longestHop
+		if type(hop) == "table" and S(hop.from) and S(hop.to) then lines[#lines + 1] = W.Lf("Longest hop: %s to %s", hop.from, hop.to) end
+
+		local new = type(r.newPlaces) == "table" and r.newPlaces or {}
+		_, lines = slide("new", "pin", W.L["New this month"], W.Plural(#new, "%s new place", "%s new places"), #new)
+		if #new > 0 then lines[#lines + 1] = table.concat(new, ", ", 1, math.min(3, #new)) .. (#new > 3 and W.L[" and more"] or "") end
+		if (N(r.streak) or 0) >= 2 then lines[#lines + 1] = W.Lf("%s days in a row", r.streak) end
+		local tier = N(r.tier) or 0
+		if tier >= 1 and type(W.TierName) == "function" then lines[#lines + 1] = W.Lf("%s rider", S(call(W.TierName, tier))) end
+	end
+	if dr then
+		local gold = (N(dr.gold) or 0) > 0 and W.Format(W.LC("gold the driver took", "%s taken"), money(dr.gold)) or nil
+		local s
+		s, lines = slide("drove", "summon", W.L["Behind the portal"], givenWords(dr.rides), dr.rides)
+		if gold and onlyDrove then -- (the first slide has said how many)
+			s.big = gold
+			s.hero, s.unit = Mod.Split(gold, money(dr.gold))
+		elseif gold then lines[1] = gold end
+		if N(dr.bestHour) then lines[#lines + 1] = W.Lf("Best hour: %02d:00", dr.bestHour) end
+		if (N(dr.helpers) or 0) > 0 then lines[#lines + 1] = dr.helpers .. (dr.helpers == 1 and W.L[" helper thanked"] or W.L[" helpers thanked"]) end
 	end
 	-- (a heading starts with a capital: French and Spanish months are written lower case, "novembre en bref")
-	local sum = { kicker = S(r.name) and (W.Lf("%s in short", S(r.name)):gsub("^[a-z]", string.upper)) or W.L["Month in short"], big = W.L["That's a wrap"], lines = {}, summary = true }
-	local nPlaces = N(r.places) or 0
-	sum.lines[#sum.lines + 1] = W.Plural(rides, "%s summon", "%s summons") .. " · " .. W.Plural(nPlaces, "%s place", "%s places")
-	if saved >= 60 then sum.lines[#sum.lines + 1] = r.about and W.Lf("About %s saved", duration(saved)) or W.Lf("%s saved", duration(saved)) end
-	if S(r.topDriver) then sum.lines[#sum.lines + 1] = W.Lf("Favourite driver: %s", W.ShowName(r.topDriver, "driver", "as")) end
-	if r.capped then sum.lines[#sum.lines + 1] = W.L["From your last 100 rides"] end
-	slides[#slides + 1] = sum
+	local sum
+	sum, lines = slide("summary", "crest", S(r.name) and (W.Lf("%s in short", S(r.name)):gsub("^[a-z]", string.upper)) or W.L["Month in short"], W.L["That's a wrap"])
+	sum.summary, sum.facts = true, {}
+	local function fact(id, value, label) sum.facts[#sum.facts + 1] = { id = id, value = value, label = label } end
+	if onlyDrove then
+		sum.hero, sum.unit = Mod.Split(givenWords(dr.rides), dr.rides)
+		lines[1] = givenWords(dr.rides)
+		if (N(dr.gold) or 0) > 0 then
+			local v, label = Mod.Split(W.Lf("Gold earned: %s", money(dr.gold)), money(dr.gold))
+			fact("gold", v, label)
+			lines[#lines + 1] = W.Lf("Gold earned: %s", money(dr.gold))
+		end
+		if (N(dr.riders) or 0) > 0 then fact("riders", Mod.Split(W.Lf("Riders served: %s", dr.riders), dr.riders)) end
+	else
+		sum.hero, sum.unit = Mod.Split(rideWords(rides), rides)
+		lines[1] = rideWords(rides) .. " · " .. placeWords(places)
+		fact("places", Mod.Split(placeWords(places), places))
+		if saved >= 60 then
+			lines[#lines + 1] = r.about and W.Lf("About %s saved", duration(saved)) or W.Lf("%s saved", duration(saved))
+			fact("saved", durationOf(r), W.L["Time saved"])
+		end
+		if S(r.topDriver) then
+			lines[#lines + 1] = W.Lf("Favourite driver: %s", driverName(r))
+			fact("driver", driverName(r), W.L["Favourite driver"])
+		end
+		if dr then fact("drove", Mod.Split(givenWords(dr.rides), dr.rides)) end
+	end
+	if r.capped then
+		sum.note = W.L["From your last 100 rides"]
+		lines[#lines + 1] = sum.note
+	end
 	return slides
 end
+
+-- [data]
+local function clock() return type(time) == "function" and time() or 0 end
+
+-- Mod.Data({ year, month }, out): the story of that month, nil when nothing is saved about it:
+--   key ("2026-10"), name, listTitle ("Your October in short"), slides, shareLine (nil: a month of only driving, whose rider's line
+--   would not be true, a line the spam check refuses, or shared less than a minute ago)
+-- without arg: out.months = how many months can be opened (the Wrapped tag on the Trips page)
+function Mod.Data(arg, out)
+	out = out or {}
+	if not arg then
+		out.months = #Mod.Months()
+		return out
+	end
+	local r = recap(arg.year, arg.month)
+	if not r then return nil end
+	local d = W.Mod("Core.Wrapped").Kept()
+	out.key, out.name = r.key, S(r.name)
+	out.listTitle = out.name and W.Lf("Your %s in short", out.name) or W.L["Your month in short"]
+	out.slides = Mod.Slides(r)
+	local last = d and N(d.shared[r.key]) or nil
+	local again = last and clock() - last < SHARE_GAP
+	out.shareLine = (N(r.rides) or 0) > 0 and not again and Mod.ShareText(r) or nil
+	return out
+end
+
+-- [acts]
+Mod.Acts = {
+	-- a month's story: arg { year, month }
+	open = function(arg) return Mod.Open(arg.year, arg.month) end,
+	-- the Wrapped tag: the newest month that can be opened, or the one before `back` of them (0 is the newest)
+	month = function(back)
+		local list = Mod.Months()
+		if #list == 0 then return false end
+		local e = list[back % #list + 1]
+		return Mod.Open(e.year, e.month)
+	end,
+	-- the player's click has posted the line of this month
+	shared = function(key)
+		local d = W.Mod("Core.Wrapped").Kept()
+		if not d then return false end
+		d.shared[key] = clock()
+		return true
+	end,
+}
+
+-- [end]
+local function wdb() return W.Mod("Core.Wrapped").Kept() end
 
 ---------------------------------------------------------------------------
 -- The card, the chip

@@ -4,13 +4,14 @@
 --   served and title progress. Never in combat, in an instance, on a ride, on a flight or while summoning. The Trips tab's
 --   Show my week button opens the same card for this week so far. Settings, Riding, "Weekly recap" (on by default) turns
 --   the pop-up off; the button still works.
--- API: Mod.Lines, Mod.Due, Mod.Show, Mod.Expand, Mod.Hide, Mod.Card, Mod.Shown, Mod.Block, Mod.Note, Mod.Button, Mod.KEEP
+-- API: Mod.Lines, Mod.Due, Mod.Show, Mod.Expand, Mod.Hide, Mod.Card, Mod.Shown, Mod.Block, Mod.Note, Mod.Button, Mod.Data, Mod.Acts, Mod.KEEP
 --   Lines(week, rank) -> the card's lines (headings and rows; only what Wuber can back). Due() -> the time inside the week
 --   whose card is due now, or nil (an empty week is marked seen quietly). Show(which[, demo[, expanded]]) shows the card:
 --   "last" (the week before this one: the pop-up, unless expanded) or "this" (this week so far, opened at once: the
 --   player asked); demo = { week, rank } gives the numbers instead (the layout sweep's scenes); true when it shows.
 --   Expand(): [See my week] opens the pop-up to the lines and one button, [Got it]. [Not now], [Got it] and the x all count
 --   as seen. Block() -> the first rule that holds the pop-up back.
+--   Data(arg, out), Acts: what the card shows, what its clicks do.
 --   Note() records this character's verified summon count for this week (the per-week bucket). Button(parent) -> the
 --   Show my week button (UI.Rider.Trips places it).
 -- Internals: rankFor, bucket, prune, buildCard, layout, place, close, try, schedule
@@ -213,6 +214,109 @@ function Mod.Block()
 	if type(DR) == "table" and type(DR.Busy) == "function" and DR.Busy() == true then return "summoning" end
 	return nil
 end
+
+-- [data]
+-- "30 Nov - 6 Dec" as the shown language writes its days; nil for a week without its bounds (the demo weeks)
+local function dayText(at)
+	local ok, text = pcall(date, "%d %b", at)
+	return W.Locale.ShortDate(at) or (ok and type(text) == "string" and (text:gsub("^0", ""))) or nil
+end
+local function rangeOf(wk)
+	if not (N(wk.from) and N(wk.to)) then return nil end
+	local a, b = dayText(wk.from), dayText(wk.to - 3600) -- (an hour before the next Monday is Sunday, whatever the clocks did)
+	return a and b and (a .. " - " .. b) or nil
+end
+
+-- the id of a medal the week names (Core.Wrapped.Week gives names)
+local function medalId(name)
+	for _, m in ipairs(type(W.MILESTONES) == "table" and W.MILESTONES or {}) do if m.name == name then return m.id end end
+	for i = 1, #(type(W.TIERS) == "table" and W.TIERS or {}) do
+		local info = W.MilestoneInfo("tier" .. i)
+		if type(info) == "table" and info.name == name then return "tier" .. i end
+	end
+	return nil
+end
+
+-- "Rides taken: 14" -> what stands large and the words under it (UI.Rider.Wrapped splits its own the same way)
+local function split(key, value)
+	local v, label = W.Mod("UI.Rider.Wrapped").Split(W.Lf(key, value), value)
+	return v, label
+end
+
+-- Mod.Data({ which = "last" | "this", opened =, demo = { week, rank } }, out): the card, nil when there is no week to show:
+--   which, opened, title, range ("9 Nov - 15 Nov"), lines (Mod.Lines, the same words as ever), empty (its one sentence, or nil),
+--   hero = { value, label, icon }: the week's largest number, groups = { { id, title, tiles = { { id, value, label } }, rank = { line,
+--   share } | nil } }, medals = { { id, name } }, medalsTitle
+function Mod.Data(arg, out)
+	out = out or {}
+	local which = arg.which == "last" and "last" or "this"
+	local wk, rank
+	if type(arg.demo) == "table" then wk, rank = arg.demo.week, arg.demo.rank else wk, rank = weekFor(which) end
+	if type(wk) ~= "table" then return nil end
+	out.which, out.opened = which, which == "this" or arg.opened == true
+	out.title = which == "last" and W.L["Your week on Wuber"] or W.L["This week so far"]
+	out.range = rangeOf(wk)
+	out.lines = Mod.Lines(wk, rank)
+	local rides, summons, saved, gold = N(wk.rides) or 0, N(wk.summons) or 0, N(wk.saved) or 0, N(wk.gold) or 0
+	local medals = type(wk.medals) == "table" and wk.medals or {}
+	local gained = type(rank) == "table" and N(rank.gained) or 0
+	out.groups, out.medals, out.hero, out.empty, out.medalsTitle = {}, {}, nil, nil, nil
+	local drove, rode = summons > 0 or gained > 0, rides > 0 or #medals > 0
+	if not (drove or rode) then
+		out.empty = out.lines[1].text
+		return out
+	end
+	local tiles
+	local function group(id, title)
+		tiles = {}
+		out.groups[#out.groups + 1] = { id = id, title = title, tiles = tiles }
+	end
+	local function tile(id, value, label) if label then tiles[#tiles + 1] = { id = id, value = value, label = label } end end
+	-- the largest number of the week stands over all, and once: not among the tiles again
+	local lead = (summons >= rides and summons > 0) and "summons" or rides > 0 and "rides" or gained > 0 and "gained" or "medals"
+	if rode then
+		group("rider", W.L["As a rider"])
+		if lead ~= "rides" and rides > 0 then tile("rides", split("Rides taken: %s", rides)) end
+		if saved >= 60 then tile("saved", wk.about and W.Lf("about %s", duration(saved)) or duration(saved), W.L["Time saved"]) end
+		if S(wk.topDriver) then tile("driver", split("Top driver: %s", W.ShowName(wk.topDriver, "driver", "as"))) end
+		for i, name in ipairs(medals) do out.medals[i] = { id = medalId(name) or "", name = name } end
+		if #medals > 0 then out.medalsTitle = select(2, split("Medals earned: %s", #medals)) end
+	end
+	if drove then
+		group("driver", W.L["As a driver"])
+		if lead ~= "summons" and summons > 0 then tile("summons", split("Summons done: %s", summons)) end
+		if summons > 0 then tile("riders", split("Riders served: %s", N(wk.riders) or 0)) end
+		if gold > 0 then tile("gold", split("Gold earned: %s", W.Money(gold))) end
+		if gained > 0 and lead ~= "gained" then tile("gained", split("Verified summons: %s", gained)) end
+		if type(rank) == "table" and S(rank.label) then
+			local last = out.lines[#out.lines].text -- (the title's line is always the last)
+			local share = 1
+			if N(rank.nextAt) and rank.nextAt > 0 and S(rank.nextLabel) then share = math.min(1, (N(rank.n) or 0) / rank.nextAt) end
+			out.groups[#out.groups].rank = { line = last, share = share }
+		end
+	end
+	local value, label
+	if lead == "summons" then value, label = split("Summons done: %s", summons)
+	elseif lead == "rides" then value, label = split("Rides taken: %s", rides)
+	elseif lead == "gained" then value, label = split("Verified summons: %s", gained)
+	else value, label = split("Medals earned: %s", #medals) end
+	out.hero = { value = value, label = label, icon = (lead == "summons" or lead == "gained") and "summon" or lead == "rides" and "ride" or "trophy" }
+	return out
+end
+
+-- [acts]
+Mod.Acts = {
+	-- the Show my week row: this week so far
+	week = function() return Mod.Show("this") end,
+	-- the player closed the pop-up of this week (its key), whichever view was open: not again before the next one
+	seen = function(key)
+		local d = wdb()
+		if not d then return false end
+		d.seen = key
+		return true
+	end,
+}
+-- [end]
 
 ---------------------------------------------------------------------------
 -- The card (the What's new card's look: a sheet with a title, the lines and one button)
