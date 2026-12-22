@@ -1,0 +1,4 @@
+# made up for tests/v3_joiner/retired_test.lua
+tests/ui/there_named_test.lua  still there, so it still runs
+tests/ui/gone_named_test.lua  a new test catches the same
+tests/ui/gone_no_reason_test.lua
