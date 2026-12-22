@@ -6,7 +6,7 @@
 --   Mod.RealmAskCard, Mod.TryRealmAsk, Mod.HideRealmAsk, Mod.RealmAskWhy, Mod.RealmAskPick, Mod.RealmAskWanted (2.8.2)
 --   Mod.GetHelperCard, Mod.ShowGetHelper, Mod.HideGetHelper, Mod.GetHelperWhy
 --   Why(): nil, or the line /wuber why prints for a hidden card ("Skip the bird: ..."); read-only.
--- Internals: mapFrame, lowerStrata, aboveStrata, buildCard, onOpen
+-- Internals: mapFrame, buildCard, onOpen
 -- Uses: UI.Kit
 -- Later: (none)
 -- Events: listens On TAXIMAP_OPENED, On TAXIMAP_CLOSED, On ZONE_CHANGED, On ZONE_CHANGED_INDOORS,
@@ -41,15 +41,21 @@ local money = KitMod.money
 local myKey = KitMod.myKey
 local rideActive = KitMod.rideActive
 local safeScript = KitMod.safeScript
+-- the placing of cards and the four questions they ask (UI.Kit has them: UI.InFlight's cards use them too)
+local DOCK_TOP_Y = KitMod.DOCK_TOP_Y
+local aboveStrata, strataRank, lowerStrata = KitMod.aboveStrata, KitMod.strataRank, KitMod.lowerStrata
+local rectOf, hits, bigPieces = KitMod.rectOf, KitMod.hits, KitMod.bigPieces
+local coveredByBig, liftOverToasts, placeTop = KitMod.coveredByBig, KitMod.liftOverToasts, KitMod.placeTop
+local inRaidOrInstance, summonWaiting = KitMod.inRaidOrInstance, KitMod.summonWaiting
+local raidSummonActive, drivingNow = KitMod.raidSummonActive, KitMod.drivingNow
 local T = W.Theme
 local A = T.Animate
 local UI = W.UI
 
 local W_, H_, GAP, CHECK = 220, 74, 8, 1
-local DOCK_POLL, DOCK_TTL, DOCK_TOP_Y, ARRIVAL_COOLDOWN, GUIDE_NEAR_YARDS = 5, 60, -140, 60, 2500
+local DOCK_POLL, DOCK_TTL, ARRIVAL_COOLDOWN, GUIDE_NEAR_YARDS = 5, 60, 60, 2500
 local MIN_BACK = 60 -- the card is only worth showing when the summon gives at least a minute back
 -- the wait a summon takes off the flight is UI.SummonWait(d): the driver's own average when they send one, else W.SUMMON_SECS; the same number the Fly or summon card uses for that driver
-local STRATA = { "BACKGROUND", "LOW", "MEDIUM", "HIGH", "DIALOG", "FULLSCREEN", "FULLSCREEN_DIALOG", "TOOLTIP" }
 
 local card, shownThisOpen, placeTried
 local dockShownKeys, dockDismissedKeys, dockZoneKey, dockPollToken, startDockPoll = {}, {}
@@ -61,24 +67,6 @@ local function mapFrame()
 		if type(f) == "table" and type(f.IsShown) == "function" and W.Plain(call(f.IsShown, f)) == true then return f end
 	end
 	return nil
-end
-
-local STRATA_UP = { BACKGROUND = "LOW", LOW = "MEDIUM", MEDIUM = "HIGH", HIGH = "DIALOG", DIALOG = "FULLSCREEN",
-	FULLSCREEN = "FULLSCREEN_DIALOG", FULLSCREEN_DIALOG = "TOOLTIP", TOOLTIP = "TOOLTIP" }
-local function aboveStrata(strata) return STRATA_UP[strata] or "TOOLTIP" end
-
-local function strataRank(strata)
-	for i, s in ipairs(STRATA) do
-		if s == strata then return i end
-	end
-	return 0
-end
-
-local function lowerStrata(strata)
-	for i, s in ipairs(STRATA) do
-		if s == strata then return STRATA[math.max(1, i - 1)] end
-	end
-	return "MEDIUM"
 end
 
 -- The driver worth suggesting: open, not you, flying there is known from here and the summon
@@ -191,71 +179,7 @@ function Mod.Layout(c)
 	return w, h
 end
 
--- a frame's rectangle in UIParent units (l, r, t, b) or nil when it has none
-local function rectOf(f)
-	if type(f) ~= "table" or type(f.GetLeft) ~= "function" then return nil end
-	local l, r, t, b = N(call(f.GetLeft, f)), N(call(f.GetRight, f)), N(call(f.GetTop, f)), N(call(f.GetBottom, f))
-	if not (l and r and t and b) then return nil end
-	local fs, us = N(call(f.GetEffectiveScale, f)) or 1, N(call(UIParent.GetEffectiveScale, UIParent)) or 1
-	local k = us > 0 and fs / us or 1
-	return { l = l * k, r = r * k, t = t * k, b = b * k }
-end
-
-local function hits(x, y)
-	return x.l < y.r and y.l < x.r and x.b < y.t and y.b < x.t
-end
-
--- the big round button (the driver's WuberDriveButton) and its console, while they show: { frame, rect } for each.
--- Whatever the player dragged them onto, no part of the card may lie under them.
-local BIG_PIECES = { "WuberDriveButton", "WuberDriveMini" }
-local function bigPieces()
-	local out = {}
-	for _, name in ipairs(BIG_PIECES) do
-		local f = rawget(_G, name)
-		if type(f) == "table" and type(f.IsShown) == "function" and W.Plain(call(f.IsShown, f)) == true then
-			local r = rectOf(f)
-			if r then out[#out + 1] = { frame = f, rect = r } end
-		end
-	end
-	return out
-end
-
--- true when the big button or its console lies over any part of the card
-local function coveredByBig(c)
-	local cr = rectOf(c)
-	if not cr then return false end
-	for _, o in ipairs(bigPieces()) do
-		if hits(cr, o.rect) then return true end
-	end
-	return false
-end
-
--- (cards clear) a Wuber toast (UI.Toast: FULLSCREEN_DIALOG, and it takes clicks) lying over the card, as one does just after
--- the driver goes online: the card is drawn above it, so its x and its buttons still take the click. Called where the card is
--- placed and from each card's once-a-second check (a toast that comes after the card). The card is not moved for a toast: a
--- toast is gone in seconds, the card's place is not.
-local function liftOverToasts(c)
-	local list = type(UI.ToastFrames) == "function" and UI.ToastFrames() or nil
-	if type(list) ~= "table" then return end
-	local cr = rectOf(c)
-	if not cr then return end
-	for _, t in ipairs(list) do
-		local r = type(t) == "table" and type(t.IsShown) == "function" and W.Plain(call(t.IsShown, t)) == true and rectOf(t)
-		if r and hits(cr, r) then
-			local up = aboveStrata(S(call(t.GetFrameStrata, t)) or "FULLSCREEN_DIALOG")
-			local level = (N(call(t.GetFrameLevel, t)) or 1) + 20
-			local cs = S(call(c.GetFrameStrata, c)) or "HIGH"
-			if strataRank(up) > strataRank(cs) then
-				c:SetFrameStrata(up)
-				c:SetFrameLevel(level)
-			elseif up == cs and (N(call(c.GetFrameLevel, c)) or 0) < level then
-				c:SetFrameLevel(level)
-			end
-		end
-	end
-end
-
-local SHIFT, MAX_SHIFTS = 24, 60 -- how far the card slides along the map's edge, step by step, to get clear of the big button
+local SHIFT, MAX_SHIFTS = KitMod.CARD_SHIFT, 60 -- how far the card slides along the map's edge, step by step, to get clear of the big button
 
 -- Puts the card beside the map, fully on screen and clear of the minimap cluster: right of the
 -- map, else left of it, else below it; a spot over MinimapCluster is skipped (if every spot
@@ -815,77 +739,9 @@ local function dockMatch()
 	return nil
 end
 
--- where the dock card goes: top middle, else the nearest place on the screen clear of the big button and its console
--- (offsets from UIParent's TOP; nil when nothing is under the button or the screen's size is not known)
-local function dockOffset(cw, ch)
-	local bigs = bigPieces()
-	local sw, sh = N(call(UIParent.GetWidth, UIParent)) or 0, N(call(UIParent.GetHeight, UIParent)) or 0
-	if #bigs == 0 or sw <= 0 or sh <= 0 then return nil end
-	local function free(x, y)
-		local b = { l = sw / 2 + x - cw / 2, r = sw / 2 + x + cw / 2, t = sh + y, b = sh + y - ch }
-		if b.l < 0 or b.r > sw or b.t > sh or b.b < 0 then return false end
-		for _, o in ipairs(bigs) do if hits(b, o.rect) then return false end end
-		return true
-	end
-	if free(0, DOCK_TOP_Y) then return nil end
-	local best, bestD
-	local maxX, minY = (sw - cw) / 2, ch - sh
-	local x = -maxX
-	while x <= maxX + 0.01 do
-		local y = DOCK_TOP_Y
-		while y >= minY - 0.01 do
-			local d = x * x + (y - DOCK_TOP_Y) * (y - DOCK_TOP_Y)
-			if (not bestD or d < bestD) and free(x, y) then best, bestD = { x, y }, d end
-			y = y - SHIFT
-		end
-		y = DOCK_TOP_Y + SHIFT
-		while y <= 0 do
-			local d = x * x + (y - DOCK_TOP_Y) * (y - DOCK_TOP_Y)
-			if (not bestD or d < bestD) and free(x, y) then best, bestD = { x, y }, d end
-			y = y + SHIFT
-		end
-		x = x + SHIFT
-	end
-	return best
-end
-
--- a card of cw x ch at the top middle (the dock card, the Next stop card): clear of the big button and its console (dockOffset), drawn
--- above the window, the What's new card, the big pieces and a toast where it still lies under them
-local function placeTop(c, cw, ch)
-	local off = dockOffset(cw, ch)
-	c:ClearAllPoints()
-	c:SetPoint("TOP", UIParent, "TOP", off and off[1] or 0, off and off[2] or DOCK_TOP_Y)
-	c:SetFrameStrata("HIGH")
-	local cr = rectOf(c)
-	if not cr then return end
-	local strata, level
-	for _, fr in ipairs({ UI.state and UI.state.win or false, _G["WuberNewsCard"] or false, bigPieces()[1] and bigPieces()[1].frame or false, bigPieces()[2] and bigPieces()[2].frame or false }) do
-		if type(fr) == "table" and type(fr.IsShown) == "function" and W.Plain(call(fr.IsShown, fr)) == true then
-			local r = rectOf(fr)
-			if r and hits(cr, r) then
-				local s = S(call(fr.GetFrameStrata, fr)) or "FULLSCREEN_DIALOG"
-				local up = aboveStrata(s)
-				if not strata or strataRank(up) > strataRank(strata) then strata = up end
-				level = math.max(level or 0, (N(call(fr.GetFrameLevel, fr)) or 1) + 20)
-			end
-		end
-	end
-	if strata then
-		c:SetFrameStrata(strata)
-		c:SetFrameLevel(level)
-	end
-	liftOverToasts(c)
-end
-
 local function placeDock(c)
 	placeTop(c, Mod.Layout(c))
 end
-
--- (2.7.7) the same top-middle place for another module's self-appearing card (UI.Eats.Offer): clear of the big round button
--- and its console, drawn above the window and a toast; and its once-a-second checks
-function UI.PlaceCardTop(c, cw, ch) placeTop(c, cw, ch) end
-function UI.LiftCardOverToasts(c) liftOverToasts(c) end
-function UI.CardCoveredByBig(c) return coveredByBig(c) end
 
 function Mod.ShowDock(force)
 	if not W.db or W.db.birdTip == false then return false end
@@ -1152,50 +1008,6 @@ function UI.ShowHelperCopy()
 	pcall(copyBox.edit.SetFocus, copyBox.edit)
 	pcall(copyBox.edit.HighlightText, copyBox.edit)
 	return copyBox
-end
-
-local function inRaidOrInstance()
-	if W.InInstance() then return true end
-	local isi = rawget(_G, "IsInInstance")
-	if type(isi) == "function" then
-		local ok, inside, kind = pcall(isi)
-		if ok then
-			inside, kind = W.Plain(inside), W.Plain(kind)
-			if inside == true or kind == "party" or kind == "raid" or kind == "pvp" or kind == "arena" or kind == "scenario" then
-				return true
-			end
-		end
-	end
-	local fn = rawget(_G, "IsInRaid")
-	return type(fn) == "function" and W.Plain(call(fn)) == true
-end
-
-local function summonWaiting()
-	local SI = rawget(_G, "C_SummonInfo")
-	local fn = type(SI) == "table" and SI.GetSummonConfirmTimeLeft or rawget(_G, "GetSummonConfirmTimeLeft")
-	return (N(call(fn)) or 0) > 0
-end
-
-local function raidSummonActive()
-	if type(UI.RaidHere) == "function" and type(call(UI.RaidHere)) == "table" then return true end
-	local DR = W.Drive
-	return type(DR) == "table" and type(DR.RaidHere) == "function" and type(call(DR.RaidHere)) == "table"
-end
-
-local function drivingNow()
-	local b = type(W.DriverBeacon) == "function" and call(W.DriverBeacon) or nil
-	if type(b) == "table" and not b.only and b.state ~= "off" then return true end
-	local DR = W.Drive
-	if type(DR) ~= "table" then return false end
-	if DR.active == true or DR.open == true then return true end
-	if type(DR.IsOpen) == "function" and W.Plain(call(DR.IsOpen)) == true then return true end
-	if type(DR.Selling) == "function" and W.Plain(call(DR.Selling)) == true then return true end
-	if type(DR.RaidOn) == "function" and W.Plain(call(DR.RaidOn)) == true then return true end
-	if type(DR.State) == "function" then
-		local st = W.Plain(call(DR.State))
-		if st == "open" or st == "busy" or st == "paused" then return true end
-	end
-	return false
 end
 
 local function helperStatusNow()
