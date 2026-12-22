@@ -845,8 +845,8 @@ local function paintAdvertPill(b, label, style, active, mutedText)
 	if b.wuberAdvertLookEpoch ~= ep or b.style ~= style or (b.inactive == true) ~= (not active) or b.wuberAdvertOwn ~= own then
 		b.wuberAdvertLookEpoch = ep
 		b.wuberAdvertOwn = own
+		b.inactive = not active -- (as b:SetActive does; set first, so that the pill is painted once, by its style)
 		b:SetStyle(style)
-		b:SetActive(active)
 		if mutedText and b.label then b.label:SetTextColor(T.RGB("muted")) end
 	end
 end

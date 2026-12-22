@@ -76,7 +76,7 @@ test("reload list: every group of screens is clicked, whole, from every release 
 end)
 
 -- every file of the proof and how many tests it makes at least; a file that is not here is an error too
-local LEAST = { again = 6, both = 9, broken_dead = 1, broken_quiet = 2, broken_ride = 4, broken_state = 3, cancel_driver = 6, cancel_rider = 6, fight = 8, german = 5,
+local LEAST = { again = 6, both = 9, broken_dead = 1, broken_quiet = 2, broken_ride = 4, broken_state = 3, cancel_driver = 6, cancel_rider = 6, copies = 1, fight = 8, german = 5,
 	later = 6, list = 4, lost_driver = 8, lost_rider = 7, message = 5, needs = 4, open = 4, unsure = 8 }
 
 test("reload list: no file of the proof is gone, none makes fewer tests, none leaves one out", function()
