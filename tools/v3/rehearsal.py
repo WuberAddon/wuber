@@ -166,7 +166,7 @@ BRANCHES = [
     ("claude/300-drivers", "own file, new words in the same spot", "YES", ["entry by entry", "Wuber/Locales/deDE.lua"], drivers),
     ("claude/300-recap", "a word trips added too, with another translation", "NO",
      ["clashes", "Wuber/Locales/ruRU.lua (every part writes in it: the same entry was changed in two ways: Rehearsal of the trips page)"], recap),
-    ("claude/300-maps", "two files of other parts and one that is lent out", "NO", ["Wuber/Theme/Widgets.lua belongs to controls", "Wuber/UI/Rider/Done.lua is lent to claude/300-cut-rider", "Wuber/UI/Secure.lua belongs to slots"], maps),
+    ("claude/300-maps", "two files of other parts and one that is lent out", "NO", ["Wuber/Theme/Widgets.lua belongs to controls", "Wuber/UI/Rider/Done.lua is lent to claude/300-cut-rehearsal", "Wuber/UI/Secure.lua belongs to slots"], maps),
     ("claude/300-slots-pay", "a slot branch whose turn it is not", "NO", ["one branch at a time"], slots),
     ("claude/300-commands", "an old test deleted without a word", "NO", ["tests/ui/commands_test.lua is an old test and is deleted without a word"], commands),
     ("claude/300-commands-2", "the same, with the reason", "YES", ["old test deleted: tests/ui/commands_test.lua"], commands2),
@@ -206,9 +206,10 @@ def main():
     c.git("update-ref", "refs/remotes/origin/main", head)  # (some checks compare with it)
     if not os.path.exists(os.path.join(c.d, "tests/safety-tests.txt")):  # (nothing goes in before it: a short one stands in)
         c.write("tests/safety-tests.txt", "attacks/ask_test 1\n")
-        c.git("add", "-A")
-        c.git("commit", "-q", "-m", "Rehearsal: a list of safety tests")
-        head = c.git("rev-parse", "HEAD").strip()
+    c.end("tools/v3/owners.txt", "  Wuber/UI/Rider/Done.lua  claude/300-cut-rehearsal  rehearsal\n")  # (the loans are the last thing in it)
+    c.git("add", "-A")
+    c.git("commit", "-q", "-m", "Rehearsal: a list of safety tests, and a file that is lent out")
+    head = c.git("rev-parse", "HEAD").strip()
     todo = [b for b in BRANCHES if not a.only or b[0][len(owners.PREFIX):] in a.only.split(",")]
     for name, _, _, _, edit in todo:
         c.git("checkout", "-q", "-b", name, head)

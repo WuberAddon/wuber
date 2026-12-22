@@ -123,6 +123,14 @@ class Owner(unittest.TestCase):
                         "claude/300-kit-a": "kit", "claude/299-trips": None, "trips": None, "claude/300-": None}.items():
             self.assertEqual(r.part_of(b), part, b)
 
+    def test_the_real_file_lets_safety_sort_the_old_tests_and_nobody_else(self):
+        with open(os.path.join(ROOT, O.RULES), encoding="utf-8") as fh:
+            r = O.Rules(fh.read())
+        for path in ("tests/net/a_test.lua", "tests/v3_trips/a_test.lua", "tests/gallery/screens/trips.lua", "tests/layout/extra_screens.lua"):
+            for branch, want in (("claude/300-testsort", 0), ("claude/300-earnings", 1)):
+                self.assertEqual(len(O.judge(r, branch, [("M", path, "100644")], "", Seen())[0]), want, (branch, path))
+        self.assertEqual(len(O.judge(r, "claude/300-testsort", [("M", "Wuber/Net/Base.lua", "100644")], "", Seen())[0]), 1)
+
     def test_a_line_it_does_not_understand_is_a_fault(self):
         for bad in ("  owns Wuber/x.lua\n", "part Trips\n", "part trips\n  does twice\n", "part x1\n  own Wuber/a.lua\n", "part x1\n  owns Wuber/UI/Kit.lua\n",
                     "loans\n  a.lua claude/300-trips\n", "loans\n  a.lua somebody why\n"):

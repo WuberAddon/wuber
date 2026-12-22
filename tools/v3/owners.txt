@@ -301,6 +301,7 @@ part foundation
 # --- always there
 
 part engine
+  branches claude/300-engine2*
   does   Rides, drivers, prices, messages, casting rules, saved data
   owns   Wuber/Core/**
   owns   Wuber/Net/**
@@ -349,18 +350,33 @@ part safety
   owns   .github/**
   owns   .gitattributes
   lists  tests/safety-tests.txt
+  # it sorts the old tests before the screens start, so it may also change the tests of the engine, of the screens and their scenes
+  branches claude/300-testsort*
   sorts  old-tests
+  shares tests/core/**
+  shares tests/net/**
+  shares tests/drive/**
+  shares tests/leave/**
+  shares tests/money265/**
+  shares tests/discovery/**
+  shares tests/multibox/**
+  shares tests/upgrade/**
+  shares tests/v3_*/**
+  shares tests/gallery/screens/**
+  shares tests/layout/extra_screens.lua
   note   tests/fixtures/client/api/** : A game call Wuber did not make before needs a row here. Ask the safety builder for the row, or the joiner to lend you the file.
   note   tests/net/rings_rider_test.lua : The files that read the driver table are in tests/net/driver-readers.txt now, one a line: change your line there.
   note   tests/** : This is a safety test or the fake game every test plays in. If your screen makes it fail, the screen is wrong until the safety builder says otherwise.
 
 part cut
   does   Moves code between files before the screens start: same behaviour, same words. It works on lent files only (loans, below).
+  # (the first cuts of rider, driver and settings are on claude/300-join-1, the joiner's branch, and need no loan any more)
 
 part joiner
   does   Merging finished branches, this file, and everything nobody else owns
   # several finished branches put together by the joiner
   branches claude/300-join-*
+  branches claude/300-artjoin
   # begun before this list was there; take the two lines out once they are joined
   branches claude/300-s1-*
   branches claude/300-s2-*
@@ -413,38 +429,3 @@ shared
 # Until the branch is joined only it may change them, not even their owner. A file may be lent to two branches: they are joined one after
 # the other, and the second settles what clashes. join.py takes the lines of a branch out when its work goes in, also as part of another branch.
 loans
-  Wuber/UI/Bird.lua                          claude/300-cut-rider     moves code between these files
-  Wuber/UI/InFlight.lua                      claude/300-cut-rider     moves code between these files
-  Wuber/UI/Kit.lua                           claude/300-cut-rider     moves code between these files
-  Wuber/UI/Rider/Done.lua                    claude/300-cut-rider     moves code between these files
-  Wuber/UI/Rider/ListBar.lua                 claude/300-cut-rider     moves code between these files
-  Wuber/UI/Rider/Confirm.lua                 claude/300-cut-rider     moves code between these files
-  Wuber/UI/Rider/Ride.lua                    claude/300-cut-rider     moves code between these files
-  Wuber/UI/Rider/Booking.lua                 claude/300-cut-rider     moves code between these files
-  Wuber/UI/Rider/Home.lua                    claude/300-cut-rider     moves code between these files
-  Wuber/UI/Moments.lua                       claude/300-cut-rider     moves code between these files
-  Wuber/UI/Eats/Shop.lua                     claude/300-cut-rider     moves code between these files
-  Wuber/UI/Eats/Console.lua                  claude/300-cut-rider     moves code between these files
-  Wuber/UI/Kit.lua                           claude/300-kit           builds on the moved placing of cards
-  Wuber/UI/Bird.lua                          claude/300-kit           builds on the moved placing of cards
-  Wuber/UI/InFlight.lua                      claude/300-kit           builds on the moved placing of cards
-  Wuber/UI/Moments.lua                       claude/300-engine        today's bounty moves into the engine
-  Wuber/UI/Rider/Done.lua                    claude/300-engine        today's bounty moves into the engine
-  Wuber/UI/Rider/Home.lua                    claude/300-engine        today's bounty moves into the engine
-  Wuber/UI/Driver/Build.lua                  claude/300-cut-driver    moves code between these files
-  Wuber/UI/Driver/Draw.lua                   claude/300-cut-driver    moves code between these files
-  Wuber/UI/Driver/State.lua                  claude/300-cut-driver    moves code between these files
-  Wuber/UI/Driver/Console.lua                claude/300-cut-driver    moves code between these files
-  Wuber/UI/Driver/Decide.lua                 claude/300-cut-driver    moves code between these files
-  Wuber/UI/Settings/Pages.lua                claude/300-cut-settings  moves code between these files
-  Wuber/UI/Settings/Panel.lua                claude/300-cut-settings  moves code between these files
-  Wuber/UI/Settings/Rows.lua                 claude/300-cut-settings  moves code between these files
-  Wuber/UI/Settings/ThemePicker.lua          claude/300-cut-settings  moves code between these files
-  tests/r56/cuts_test.lua                    claude/300-cut-rider     names files whose code moved
-  docs/MODULE-GUIDE.md                       claude/300-cut-driver    names files whose code moved
-  tests/drive/button_test.lua                claude/300-cut-driver    names files whose code moved
-  tests/drive/danger_words_test.lua          claude/300-cut-driver    names files whose code moved
-  tests/fixtures/alpha-known.txt             claude/300-cut-driver    names files whose code moved
-  docs/MODULE-GUIDE.md                       claude/300-cut-settings  names files whose code moved
-  tests/lib/files.lua                        claude/300-cut-settings  names files whose code moved
-  tests/r56/cuts_test.lua                    claude/300-cut-settings  names files whose code moved
