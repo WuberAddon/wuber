@@ -494,13 +494,24 @@ local function inPlace(sh, list)
 	return order, here
 end
 
--- a Mage's row: name, zone and fee, on two lines when one can't hold them, the name on the first
+-- a Mage's row: name, zone and fee, on two lines when one can't hold them, broken at a dot where both halves fit (else the game breaks it)
 local function rowWords(sh, r, c)
 	-- (a Mage without what was chosen says what they do bring)
 	local label = rowLabel(c) .. (hasChosen(c, sh.st) and "" or DOT .. (offers(c, "water") and WORDS.water or WORDS.food))
 	T.Tip(r, label)
-	local room, name, rest = sh.inner - ROW_H, label:match("^(.-)" .. DOT .. "(.+)$")
-	if rest and T.FitWidth(r.label, label) > room and T.FitWidth(r.label, rest) <= room then label = name .. "\n" .. rest end
+	local room = sh.inner - ROW_H
+	local from, to = label:find(DOT, 1, true)
+	while from do
+		local one, two = label:sub(1, from - 1), label:sub(to + 1)
+		local both = one .. "\n" .. two
+		if T.FitWidth(r.label, both) / T.FIT.margin <= room then -- (T.FitPart, which counts no line of ours, would leave it the height of one)
+			from = nil
+		elseif T.FitWidth(r.label, one) <= room and T.FitWidth(r.label, two) <= room then
+			label, from = both, nil
+		else
+			from, to = label:find(DOT, to + 1, true)
+		end
+	end
 	r:SetLabel(label)
 	T.FitPart(r, sh.inner)
 end

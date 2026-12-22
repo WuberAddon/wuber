@@ -143,10 +143,10 @@ return {
 	},
 	allow = {
 		-- (Ride home's list scrolls, and the card is higher or lower with each state and language: these are the lines that come to stand at its edge)
-		{ kind = "clipped", state = "many,silent,list,sheet,waiting,lost,zone,boat,console,offer,buyer_zone,buyer_none", words = { "No drivers online", "Drivers show up here the moment they go online. Fares from %s.", "Tell me when a driver opens", "More" },
+		{ kind = "clipped", state = "many,silent,list,names,sheet,waiting,lost,zone,boat,console,offer,buyer_zone,buyer_none", words = { "No drivers online", "Drivers show up here the moment they go online. Fares from %s.", "Tell me when a driver opens", "More" },
 			reason = "what Ride home shows under the card crosses the lower edge of its list, which scrolls" },
 		{ kind = "clipped", state = "sheet", words = { "Your Mage comes to you. Your spot is shared with them until the order ends." }, reason = "the promise under Order crosses the lower edge of Ride home's list, which scrolls; Order itself is whole" },
-		{ kind = "clipped", state = "coming,near,faded", words = { "Your Mage is nearby. Try to look like the one who ordered water.", "Type %s", "Cancel" },
+		{ kind = "clipped", state = "coming,edge,near,faded", words = { "Your Mage is nearby. Try to look like the one who ordered water.", "Type %s", "Cancel" },
 			reason = "an order on its way is higher than the narrow window: it crosses the lower edge of Ride home's list, which scrolls" },
 		{ kind = "clipped", state = "buyer,buyer_zone,buyer_none", locale = "deDE,ruRU", words = { "More", "Accepted. The buyer is waiting for you.", "About %d yards. About %d min (a guess).", "About %d yards southeast. About %d min (a guess)." },
 			reason = "the Mage's console is higher than the window: these scenes are scrolled down to the map, and a line stands at an edge of Ride home's list" },

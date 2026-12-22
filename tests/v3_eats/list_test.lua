@@ -123,6 +123,33 @@ test("v3 eats list: See all, a name, Order: one stack is chosen, also with a Mag
 	done(w)
 end)
 
+test("v3 eats list: names of every length: the button is higher exactly when its words stand on two lines", function()
+	local w = T.newWorld()
+	local b = T.rider(w, T.BEA, { class = "PRIEST" })
+	b.W.db.helperNudgeOff = true
+	T.settle(w)
+	local zone = ""
+	b.W.Mod("Eats.Order").zoneName = function() return zone end
+	local mage = { key = "demo", name = "Talvenorith", map = 1453, water = 20, food = 20, fee = 25000, rank = 3, age = 1 }
+	b.W.Eats.Couriers = function() return { mage } end
+	local card = E.card(b, 324)
+	b.W.Eats.RefreshCard()
+	card.open(true)
+	w:advance(0.5)
+	local r, one, two = card.shop.rows[1], 0, 0
+	for n = 4, 26 do
+		zone = ("Stormwind City of Lakes and"):sub(1, n):gsub("%s$", "x")
+		b.W.Eats.RefreshCard()
+		local words = E.text(r.label)
+		local long = b.W.Theme.FitWidth(r.label, (words:gsub("\n", " \194\183 "))) / b.W.Theme.FIT.margin > r.label:GetWidth()
+		if long then two = two + 1 else one = one + 1 end
+		eq(H.rect(r).h > 40, long, zone .. ": " .. H.rect(r).h .. " high")
+		ok(long or not words:find("\n", 1, true), zone .. ": nothing broken that fits on one line")
+	end
+	ok(one > 0 and two > 0, "both were seen: " .. one .. ", " .. two)
+	done(w)
+end)
+
 test("v3 eats list: the chosen Mage stops: the stacks go with the buyer to the next one", function()
 	local w, b, ms, card = world({ mages = 2 })
 	local sh = open(w, b, card)
@@ -163,7 +190,12 @@ test("v3 eats list: a long name and a long zone, in German and Russian: the word
 			ok(H.visible(sh.rows[i]), l[1] .. ": name " .. i)
 			ok(words.b >= r.b + 3 and words.b + words.h <= r.b + r.h - 3, ("%s: name %d: words %.1f high in %.1f"):format(l[1], i, words.h, r.h))
 			ok(not under or r.b + r.h <= under - 4, l[1] .. ": name " .. i .. " under the one before")
-			ok(not E.text(sh.rows[i].label):find("\n \194\183", 1, true), l[1] .. ": no line begins with the dot")
+			local label, Fit = sh.rows[i].label, b.W.Theme.FitWidth
+			local one, two = E.text(label):match("^(.-)\n(.+)$")
+			ok(one or Fit(label, E.text(label)) > label:GetWidth(), l[1] .. ": more than one line can hold")
+			ok(r.h >= 44, ("%s: name %d: the button is as high as two lines need: %.1f"):format(l[1], i, r.h))
+			ok(not one or Fit(label, one) <= label:GetWidth() and Fit(label, two) <= label:GetWidth(), l[1] .. ": name " .. i .. ": broken by hand where both parts fit")
+			ok(one or l[1] ~= "enUS" or i == 3, "enUS: name " .. i .. ": no line begins with the dot: " .. E.text(label))
 			under = r.b
 		end
 		done(w)
