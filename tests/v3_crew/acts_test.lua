@@ -169,7 +169,7 @@ test("v3 crew acts: the ways to the other pages", function()
 	W.UI.OpenSettings = function(name) went[#went + 1] = name end
 	local Crew, Wiz = C.crewMod(a), C.wizardMod(a)
 	C.click(Crew, data(Crew).setup) C.click(Crew, data(Crew).back)
-	Wiz.Acts.open() C.click(Wiz, data(Wiz).back)
+	Wiz.Acts.open() w:advance(1) C.click(Wiz, data(Wiz).back)
 	Wiz.page.step, Wiz.page.choice = 2, "solo"
 	C.click(Wiz, data(Wiz).findClickers)
 	Wiz.Acts.open(3) C.click(Wiz, data(Wiz).alert)
@@ -183,6 +183,9 @@ test("v3 wizard acts: through the three steps with a friend: pick, offers to the
 	Mod.Acts.open()
 	local d = data(Mod)
 	local yes, why = Mod.Acts.next(1)
+	eq(yes, false) eq(why, "soon", "the double click that opened the setup presses nothing in it")
+	w:advance(1)
+	yes, why = Mod.Acts.next(1)
 	eq(yes, false) eq(why, "choice")
 	C.click(Mod, d.choices[2].offer) eq(Mod.page.choice, "friends")
 	local next1 = C.copy(data(Mod).main)
@@ -197,6 +200,8 @@ test("v3 wizard acts: through the three steps with a friend: pick, offers to the
 	eq(Mod.Acts.sendOffers({}), false) eq(Mod.page.sent, nil)
 	C.click(Mod, d.people[1].switch)
 	eq(C.click(Mod, data(Mod).main), true)
+	yes, why = C.click(Mod, data(Mod).main)
+	eq(yes, false) eq(why, "soon", "the same button says Next now: a double click does not press it") eq(Mod.page.step, 2)
 	w:advance(3)
 	ok(b.W.Drive.pendingOffers["ana smith"], "Bea has the card")
 	eq(data(Mod).main.label, "Next")
@@ -277,9 +282,11 @@ test("v3 wizard acts: back goes one step; opening again starts over and keeps th
 	local Mod = C.wizardMod(a)
 	Mod.Acts.open(3)
 	Mod.page.extra[1] = { name = "Cal Brown", key = "cal brown" }
+	w:advance(1)
 	local back = C.copy(data(Mod).back)
 	eq(C.click(Mod, back), true) eq(Mod.page.step, 2)
 	eq(C.click(Mod, back), false, "a stale Back") eq(Mod.page.step, 2)
+	eq(C.click(Mod, data(Mod).back), false, "a double click goes one step") eq(Mod.page.step, 2)
 	Mod.page.sent, Mod.page.picked = true, { x = false }
 	Mod.Acts.open()
 	eq(Mod.page.step, 1) eq(Mod.page.sent, nil) eq(next(Mod.page.picked), nil) eq(#Mod.page.extra, 1)
@@ -311,7 +318,7 @@ test("v3 wizard acts: Just me: Done clears the caster and a lone Warlock casts; 
 	local w, a, W, DR = C.driver()
 	local Mod = C.wizardMod(a)
 	W.Char().caster = "-"
-	Mod.Acts.open()
+	Mod.Acts.open() w:advance(1)
 	C.click(Mod, data(Mod).choices[1].offer)
 	Mod.Acts.next(1) w:advance(1) Mod.Acts.next(2) w:advance(1)
 	eq(Mod.page.step, 3)

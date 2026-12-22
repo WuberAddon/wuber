@@ -79,12 +79,12 @@ test("buttons b16 Driver Crew: Remove member, Add group mate, Fair split toggle,
 	local s = openDriverCrew(ctx)
 	W.Mod("UI.Driver.Crew").page.extra = { { name = "Mia Runner", key = "mia runner", class = "WARLOCK" } }
 	s.update()
-	ctx.w:advance(0.2)
+	ctx.w:advance(0.6) -- (a row that has just come takes no click for half a second)
 	local memberRow = s.members.list and s.members.list[1]
 	ok(memberRow and isVisible(memberRow.btn), "crew member Remove button is visible")
 	c:scrollIntoView(memberRow.btn)
 	c:clickOn(memberRow.btn)
-	ctx.w:advance(0.3)
+	ctx.w:advance(0.6)
 	eq(removedName, "Helper One", "clicking Remove called RemoveCrew for Helper One")
 
 	-- Group mate Add button
@@ -126,7 +126,7 @@ test("buttons b16 Driver Crew: Leave this crew arms on first click and leaves on
 	local s = openDriverCrew(ctx)
 	ok(isVisible(s.leave), "Leave this crew pill is visible for non-captain")
 	c:clickOn(s.leave)
-	ctx.w:advance(0.2)
+	ctx.w:advance(0.5) -- (sooner it would be a double click)
 	ok(not left, "first click only arms confirmation")
 	eq(s.leave.label:GetText(), "Click again to leave", "first click asks for the second one")
 

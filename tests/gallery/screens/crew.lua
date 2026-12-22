@@ -49,6 +49,10 @@ return {
 		{ id = "short", title = "one of two there; asking, two offers heard", data = { crew = { BEA }, here = 2, asking = true,
 			clickers = { { key = "dan pike", name = "Dan Pike", age = 20 }, { key = "eve moss", name = "Eve Moss", age = 60 } } }, after = part("clickers"),
 			shows = { HEAD, "Bea Jones", "Remove" } },
+		{ id = "asking", title = "asking for clickers: offers from players with long names", data = { crew = { BEA }, here = 2, asking = true,
+			clickers = { { key = "christopherx abercrombiex", name = "Christopherx Abercrombiex", age = 20 }, { key = "constantinex winterbottom", name = "Constantinex Winterbottom", age = 60 },
+				{ key = "ida reed", name = "Ida Reed", age = 90 } } }, after = part("clickers"),
+			shows = { HEAD, "Ask for clickers", "Offers to click", "Constantinex Winterbottom", "wants to click", "Add to crew" } },
 		{ id = "ready", title = "the crew is complete, notes are shared", data = { crew = { BEA, CAL, HAL }, share = true, own = "Bea Jones" },
 			after = part(), shows = captain("Crew ready", "Bea Jones", "Cal Brown", "Remove", "my window") },
 		{ id = "news", title = "every kind of news about a member", data = { here = 1, share = true, crew = {

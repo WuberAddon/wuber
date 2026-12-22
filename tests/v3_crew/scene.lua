@@ -6,7 +6,7 @@ local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 local function cut(region, top, bottom)
 	for _, r in ipairs({ region:GetRegions() }) do
 		if r:GetObjectType() == "FontString" and r:IsVisible() and (r:GetText() or "") ~= "" and r:GetTop() then
-			local t, b = r:GetTop(), r:GetTop() - r:GetStringHeight()
+			local t, b = r:GetTop(), math.min(r:GetBottom(), r:GetTop() - r:GetStringHeight()) -- (a hint stands in the middle of its box)
 			if (t > top and b < top) or (t > bottom and b < bottom) then return true end
 		end
 	end
@@ -18,12 +18,14 @@ local function reveal(g, column, part)
 	if part then column:Reveal(part) end
 	g.wait(1)
 	local from = s.target
-	for i = 0, 30 do
-		for _, y in ipairs({ from + 3 * i, from - 3 * i }) do
-			if y >= 0 and y <= s.max then
-				s:ScrollTo(y, true)
-				local whole = not part or (part:GetTop() <= s:GetTop() and part:GetBottom() >= s:GetBottom()) or part:GetHeight() > s:GetHeight()
-				if whole and not cut(s.content, s:GetTop(), s:GetBottom()) then return end
+	for try = 1, 2 do -- (the whole part first; where that can't be, no cut word is what counts)
+		for i = 0, 40 do
+			for _, y in ipairs({ from + 3 * i, from - 3 * i }) do
+				if y >= 0 and y <= s.max then
+					s:ScrollTo(y, true)
+					local whole = try == 2 or not part or (part:GetTop() <= s:GetTop() and part:GetBottom() >= s:GetBottom()) or part:GetHeight() > s:GetHeight()
+					if whole and not cut(s.content, s:GetTop(), s:GetBottom()) then return end
+				end
 			end
 		end
 	end

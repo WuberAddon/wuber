@@ -5,7 +5,7 @@
 -- API: W.UI, UI.DEFAULT_SCALE, UI.PHONE, UI.LIST_PAD, UI.state, UI.Duration, UI.SummonWait, UI.Ordinal, UI.FillSaved,
 --   UI.Prominence, UI.Drivers, UI.Driver, UI.Ride, UI.HabitLine, UI.MayOpen, UI.PlaceCardTop, UI.LiftCardOverToasts, UI.CardCoveredByBig,
 --   UI.Gate, UI.Act, UI.Block, UI.BlockArg, UI.BlockPart, UI.BlockParts, UI.HomeView, UI.RiderPlaces, UI.Float,
---   UI.ItemAt, UI.CutAfter (a list of data filled again by id)
+--   UI.ItemAt, UI.CutAfter (a list of data filled again by id), UI.Still (no click on a row that has just moved)
 --   MayOpen(what): the one "may I open now?" answer for everything that opens by itself. what: "bird", "inflight",
 --   "tip", "coach", "milestone" or "news". Returns true, or false and the first common rule that says no: "combat",
 --   "cinematic" (a cinematic or movie plays), "login" (the first 2 s after login), "other" (with the name of the
@@ -564,6 +564,50 @@ end
 function UI.CutAfter(list, n)
 	for i = #list, n + 1, -1 do list[i] = nil end
 	return list
+end
+
+-- UI.Still(mod) -> still: for a list whose rows go or move while the mouse stays where it is. After that no row of it takes a click for
+-- half a second, so the second half of a double click never does the same to the next player. (The slots and the toasts have their own.)
+--   still                      stands in for mod: T.ItemRow(host, { mod = still }), b:Offer(offer, still), UI.Act(still, name, arg).
+--                              An act that comes too soon does nothing and answers false, "soon"
+--   still:Drawn(list, ...)     at each redraw, the lists of items ({ id =, offer = }) the page shows, from the top down: a row that went,
+--                              moved, came in between, or whose button says something else is one nobody can have read yet
+--   still:Moved()              anything else that puts other buttons under the mouse: the page opened
+--   UI.Still(mod2, still)      another file's acts on the same page: the two wait together
+do
+	local UNREAD = 0.5
+	local Still = {}
+	local function note(s, v)
+		s.n = s.n + 1
+		if s.seen[s.n] == v then return end
+		s.seen[s.n], s.at = v, GetTime()
+	end
+	function Still.Moved(self) self.state.at = GetTime() end
+	function Still.Drawn(self, ...)
+		local s = self.state
+		local before = s.n
+		s.n = 0
+		for i = 1, select("#", ...) do
+			for _, it in ipairs((select(i, ...)) or {}) do
+				note(s, it.id)
+				note(s, it.offer and it.offer.label or false)
+			end
+			note(s, "") -- (where a list ends)
+		end
+		for i = s.n + 1, before do s.seen[i], s.at = nil, GetTime() end
+	end
+	function UI.Still(mod, other)
+		local state = other and other.state or { seen = {}, n = 0 }
+		local still = { state = state, Drawn = Still.Drawn, Moved = Still.Moved }
+		still.Acts = setmetatable({}, { __index = function(_, name)
+			local act = mod.Acts[name]
+			return act and function(arg)
+				if state.at and GetTime() - state.at < UNREAD then return false, "soon" end
+				return act(arg)
+			end
+		end })
+		return still
+	end
 end
 
 ---------------------------------------------------------------------------

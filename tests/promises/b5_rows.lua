@@ -352,7 +352,7 @@ return function(Hunt)
 			local s = ctx.W.Driver.ui and ctx.W.Driver.ui.screens and ctx.W.Driver.ui.screens.crew
 			if not s or not s.leave or not ctx:visible(s.leave) then ctx:na("Leave this crew button not visible") end
 			ctx.me:clickOn(s.leave)
-			ctx:advance(0.3)
+			ctx:advance(0.5) -- (sooner it would be a double click)
 			local label1 = s.leave.label and s.leave.label:GetText()
 			local stillMember = DR.IsCaptain and DR.IsCaptain() == false and ctx.W.Driver.ui.screen == "crew"
 			if label1 ~= "Click again to leave" or not stillMember then

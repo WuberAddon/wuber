@@ -14,7 +14,6 @@ local _, W = ...
 local Mod = W.Module("UI.Driver.Crew", { "UI.Driver.Screens", "UI.Driver.Wizard" })
 local ScreensMod = W.Mod("UI.Driver.Screens")
 local WizardMod = W.Mod("UI.Driver.Wizard")
-local KitMod = W.Mod("UI.Kit")
 local nameOf, opts, short, st, toast = ScreensMod.nameOf, ScreensMod.opts, ScreensMod.crewName, ScreensMod.st, ScreensMod.toast
 local ROLE_TEXT, rosterNotCrew = WizardMod.ROLE_TEXT, WizardMod.rosterNotCrew
 local T, UI = W.Theme, W.UI
@@ -33,10 +32,6 @@ local function whoText(st)
 	if helpers > 0 then t = t .. " + " .. W.Plural(helpers, "%d helper", "%d helpers") end
 	return t
 end
-
--- "Ask for clickers" and the offers heard: UI.Clickers draws them on f, from its top, and keeps them as v.clickersCard -> the
--- height it took and 12 (0: nothing)
-local function clickersCard(v, f, captain) return D.ClickersCrew(v, f, 0, captain) end
 
 ---------------------------------------------------------------------------
 -- What the page says and offers, as plain data
@@ -337,29 +332,16 @@ local function paintSplit(card, d)
 	end
 end
 
--- "Ask for clickers" and the offers heard are UI.Clickers' own card, which wants a place and a height. It was made for a page
--- 340 wide: here it is as wide as the other cards.
+-- "Ask for clickers" and the offers heard are UI.Clickers' own (v.clickersCard, made when first needed). They stand in this column.
 local function buildClickers(parent)
 	local f = CreateFrame("Frame", nil, parent)
+	local c = T.Column(f, { pad = 0 })
 	function f.Paint(self, v, captain)
-		local high = clickersCard(v, self, captain)
+		local shows = D.ClickersCrew(v, c.body, 0, captain) > 0
 		local card = v.clickersCard
-		self:SetShown(high > 0)
-		if high == 0 then return end
-		local width = KitMod.WIN_W - 2 * T.Look("pad.page")
-		if card.width ~= width then
-			card.width = width
-			card:SetWidth(width)
-			card.title:SetWidth(width - 28 - 60)
-			card.desc:SetWidth(width - 28 - 60)
-			card.desc.paraW = width - 28 - 60
-			card.desc:SetPara(card.desc.wuberText)
-			for _, r in ipairs(card.rows) do r:SetWidth(width - 28) end
-			high = clickersCard(v, self, captain)
-		end
-		card:ClearAllPoints()
-		card:SetPoint("TOPLEFT", self, "TOPLEFT", 0, 0)
-		self:SetHeight(high - 12)
+		if card and not card.wuberIn then c:Add(card) end
+		self:SetShown(shows)
+		return shows and card.items or nil
 	end
 	return f
 end
@@ -387,7 +369,8 @@ local function paint(v)
 	v.head1:Say(d.membersHead)
 	v.members:Set(d.members)
 	Say(v.ownNote, d.ownNote)
-	v.clickers:Paint(v, d.captain)
+	local heard = v.clickers:Paint(v, d.captain)
+	v.still:Drawn(d.stations and d.stations.list, d.members, heard, d.others)
 	v.head2:Say(d.othersHead)
 	v.others:SetShown(d.othersHead ~= nil)
 	v.others:Set(d.others or {})
@@ -396,7 +379,7 @@ local function paint(v)
 	v.splitHead:Say(d.split and d.split.head)
 	v.split:SetShown(d.split ~= nil)
 	if d.split then paintSplit(v.split, d.split) end
-	v.wizard:Offer(d.setup, Mod)
+	v.wizard:Offer(d.setup, v.still)
 	v.leave:Offer(d.leave, Mod)
 	v.column:Layout()
 end
@@ -408,6 +391,8 @@ local function open(parent)
 			return true -- (D.ShowScreen puts the page away)
 		end })
 	st.screens.crew, Mod.view = v, v
+	local still = UI.Still(Mod) -- (every row of the page, those of UI.Clickers too: what goes from one list moves the others)
+	v.still = still
 	local c = v.column
 	v.scroll = c.scroll
 	v.hero = c:Add(Hero(c.body, PORTAL))
@@ -415,19 +400,22 @@ local function open(parent)
 	c:Add(v.state, { gap = "gap.big" })
 	c:Add(v.intro, { gap = "gap.usual" })
 	v.stHead = headLine(c, ROOM.section)
-	v.stations = c:Add(People(c.body, Mod, { "switch" }, false))
+	v.stations = c:Add(People(c.body, still, { "switch" }, false))
 	v.head1 = headLine(c, ROOM.section)
-	v.members = c:Add(People(c.body, Mod, { { kind = "switch", field = "own", caption = W.L["my window"] }, "button" }))
+	v.members = c:Add(People(c.body, still, { "button" }, nil, true))
 	v.ownNote = c:Add(Words(c, "caption", "quiet", "LEFT"))
 	v.clickers = c:Add(buildClickers(c.body), { gap = ROOM.part })
 	v.head2 = headLine(c, ROOM.section)
-	v.others = c:Add(People(c.body, Mod, { "button" }))
-	v.adder = c:Add(AddBox(c.body, Mod), { gap = "gap.big" })
+	v.others = c:Add(People(c.body, still, { "button" }))
+	v.adder = c:Add(AddBox(c.body, still), { gap = "gap.big" })
 	v.splitHead = headLine(c, ROOM.section)
 	v.split = c:Add(buildSplit(c.body))
 	v.wizard = c:Add(T.Pill(c.body, "", "dark"), { gap = ROOM.section })
 	v.leave = c:Add(T.Pill(c.body, "", "danger"), { gap = ROOM.section })
-	v.enter = function() UI.Act(Mod, "open") end
+	v.enter = function()
+		UI.Act(Mod, "open")
+		still:Moved()
+	end
 	v.update = function() paint(v) end
 	return v
 end

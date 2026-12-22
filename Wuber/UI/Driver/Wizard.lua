@@ -3,7 +3,7 @@
 --   next step slides in; what it says is plain data, every click a named act. Also the parts the Crew page is made of too.
 -- API: D.SaveSummoners, D.screens.wizard
 -- Internals: Data, Acts, page (what it remembers, see "What the setup says"), view (the page as drawn); Button, Carry, Person, NameBox,
---   AddTyped, Portal (data) and Hero, People, AddBox, Words, Say, ROOM (drawing), shared with UI.Driver.Crew; ROLE_TEXT, plainState,
+--   AddTyped, Portal (data) and Hero, People, AddBox, Words, Say, ROOM, AIR (drawing), shared with UI.Driver.Crew; ROLE_TEXT, plainState,
 --   rosterNotCrew, offer, indexOf, isWarlock, saveOrder
 -- Uses: UI.Driver.Screens
 -- Later: UI.Share, UI.Window, UI.Settings.Panel (UI.Share.Register, UI.Page, UI.SelectTab, UI.OpenSettings, run time)
@@ -627,13 +627,14 @@ end
 function Acts.add(text)
 	local page = pageNow()
 	local ok, why = AddTyped(text, page.extra)
-	if ok then page.sent = true end
+	if ok and not page.sent then page.sent, page.at = true, GetTime() end
 	return ok, why
 end
 
 -- The page opens (arg 3: at "Who summons?").
 function Acts.open(arg)
 	Mod.page = newPage(arg, Mod.page)
+	Mod.page.at = GetTime()
 	return true
 end
 
@@ -643,7 +644,8 @@ function Acts.choose(id)
 	return redraw(true)
 end
 
--- The second click of a double click on "Next" lands on the next step's own button, unread: it does nothing.
+-- page.at: when the big button last became another one: the page opened, a step came, the offers went out. The second click of a double
+-- click lands on it, or on the way back, unread: it does nothing.
 local TOO_SOON = 0.5
 local function unread(page) return page.at ~= nil and GetTime() - page.at < TOO_SOON end
 
@@ -667,7 +669,9 @@ function Acts.next(step)
 end
 
 function Acts.back(step)
-	if pageNow().step ~= step then return redraw(false, "changed") end
+	local page = pageNow()
+	if page.step ~= step then return redraw(false, "changed") end
+	if unread(page) then return false, "soon" end
 	if step > 1 then return go(step - 1) end
 	return D.ShowScreen("console")
 end
@@ -694,7 +698,7 @@ function Acts.sendOffers(keys)
 		toast(W.L["Pick someone first, or add a name"], "warn")
 		return redraw(false, "nobody")
 	end
-	page.sent = true
+	page.sent, page.at = true, GetTime() -- (the same button says "Next" now)
 	return redraw(true)
 end
 
@@ -801,6 +805,9 @@ Mod.Person, Mod.NameBox, Mod.AddTyped, Mod.Portal = Person, NameBox, AddTyped, P
 -- What both pages are made of (UI.Driver.Crew uses these too)
 ---------------------------------------------------------------------------
 
+-- The setup's rows go through this, not through Mod: none takes a click just after it moved (UI.Still)
+local still = UI.Still(Mod)
+
 -- The room above a part of a page and above a section of it
 local ROOM = { part = 16, section = 24 }
 
@@ -822,26 +829,62 @@ local function Hero(parent, size)
 	return f
 end
 
--- Rows of people: list:Set(items). mod: whose acts their buttons run; right: what stands at a row's right (T.ItemRow); left: "icon"
--- unless false.
+-- A person's second switch ("my window") has a line of its own under the row, its words at the left and the switch at the right edge: beside
+-- "Remove" it left the names no room, and every row broke in another place. line:Paint(offer), nil: no such line
+local OWN = { over = 7, under = 10, w = 44, h = 24 }
+local function ownLine(row, mod)
+	local f = CreateFrame("Frame", nil, row)
+	f:Hide()
+	local line = T.Line(f, "hair")
+	line:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+	line:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
+	f.text = T.Text(f, "sub", "quiet", "LEFT", "regular")
+	f.toggle = T.Toggle(f, false)
+	f.toggle.onTurn = function() T.Forget(row) end -- (the next redraw says what the engine says)
+	function f.Fit(self, width)
+		local words = T.FitPart(self.text, width - OWN.w - T.Look("gap.usual"))
+		local high = math.max(OWN.h, words)
+		T.PlaceOnce(self.text, "TOPLEFT", self, "TOPLEFT", 0, -(OWN.over + (high - words) / 2))
+		T.PlaceOnce(self.toggle, "TOPRIGHT", self, "TOPRIGHT", 0, -(OWN.over + (high - OWN.h) / 2))
+		self:SetSize(width, OWN.over + high + OWN.under)
+		return OWN.over + high + OWN.under
+	end
+	function f.Paint(self, offer)
+		if self:IsShown() ~= (offer ~= nil) then
+			self:SetShown(offer ~= nil)
+			row.layout = row.layout + 1
+		end
+		self.text:SetText(offer and offer.label or "")
+		self.toggle:Offer(offer, mod)
+	end
+	return f
+end
+
+-- Rows of people: list:Set(items). mod: whose acts their buttons run (a UI.Still); right: what stands at a row's right (T.ItemRow);
+-- left: "icon" unless false; own: true: they may have a line for "my window".
+local AIR = 11 -- over and under a row's words, as much with three lines as with two
 local PERSON = { "title", "tone", "sub", "subTone", "icon", "num", "dot", "tip", "offer", "switch", "own", "up", "down", "name", "me" }
 -- (what the Lab and the photo tour call a row's parts)
-local PART = { offer = "btn", switch = "toggle", own = "own", up = "up", down = "down" }
-local function People(parent, mod, right, left)
+local PART = { offer = "btn", switch = "toggle", up = "up", down = "down" }
+local function People(parent, mod, right, left, own)
 	local l = T.List(parent, {
 		scroll = false, gap = "gap.usual", fields = PERSON,
 		build = function(host)
-			local row = T.ItemRow(host, { left = left ~= false and "icon" or nil, right = right, mod = mod })
+			local row = T.ItemRow(host, { left = left ~= false and "icon" or nil, right = right, mod = mod, air = AIR })
 			row.name = row.title
+			if own then
+				row.below = ownLine(row, mod)
+				row.own, row.ownLabel = row.below.toggle, row.below.text
+			end
 			return row
 		end,
 		paint = function(row, it)
 			row:Set(it)
+			if row.below then row.below:Paint(it.own) end
 			row.person = { key = it.id, name = it.name, me = it.me }
 			row.p = row.person
 			for _, c in ipairs(row.controls) do
 				if PART[c.field] then row[PART[c.field]] = c.frame end
-				if c.field == "own" then row.ownLabel = c.under end
 			end
 		end,
 	})
@@ -906,10 +949,10 @@ function MAKE.choices(body)
 	return T.List(body, {
 		scroll = false, gap = "gap.usual", fields = CHOICE,
 		build = function(host)
-			local row = T.ItemRow(host, { left = "icon" })
+			local row = T.ItemRow(host, { left = "icon", air = AIR })
 			function row.onClick(self)
 				local o = self.wuberShown.offer
-				UI.Act(Mod, o.act, o.arg)
+				UI.Act(still, o.act, o.arg)
 			end
 			return row
 		end,
@@ -920,18 +963,18 @@ function MAKE.choices(body)
 		end,
 	})
 end
-function MAKE.people(body) return People(body, Mod, { "button", "switch" }) end
+function MAKE.people(body) return People(body, still, { "button", "switch" }) end
 function MAKE.adder(body) return AddBox(body, Mod) end
 function MAKE.none(body) return T.Text(body, "sub", "quiet", "CENTER", "regular") end
 function MAKE.inviteCrew(body) return T.Pill(body, "", "dark") end
 function MAKE.findClickers(body) return T.Pill(body, "", "dark") end
-function MAKE.summoners(body) return People(body, Mod, { "up", "down", "switch" }) end
+function MAKE.summoners(body) return People(body, still, { "up", "down", "switch" }) end
 function MAKE.warn(body) return T.Text(body, "sub", "warn", "LEFT", "medium") end
 function MAKE.any(body)
-	local row = T.ItemRow(body, { left = "icon", right = { "switch" }, mod = Mod })
+	local row = T.ItemRow(body, { left = "icon", right = { "switch" }, mod = still, air = AIR })
 	function row.onClick() -- (the whole card, as its switch)
 		local o = Mod.view.data.anyone
-		if o then UI.Act(Mod, o.act, o.arg) end
+		if o then UI.Act(still, o.act, o.arg) end
 	end
 	return row
 end
@@ -983,9 +1026,13 @@ PAINT[1] = function(v, d)
 	for i, row in ipairs(v.choices.order) do v.choices[i] = row end -- (the Lab finds a card by its place and its id)
 end
 
+-- The height nobody needs goes half over the portal and half under the words, so the buttons stand together at the foot.
+function MAKE.over(body) return CreateFrame("Frame", nil, body) end
+MAKE.under = MAKE.over
 FILL.find = function(v, c)
 	c:Add(part(v, "people"), { gap = ROOM.part })
 	c:Add(part(v, "none"), { gap = ROOM.part })
+	c:Add(part(v, "under"), { gap = 0, fill = true })
 	c:Add(c:Grid({ part(v, "inviteCrew"), part(v, "findClickers") }, { cols = 2 }), { gap = ROOM.part })
 end
 PAINT.find = function(v, d)
@@ -1025,6 +1072,7 @@ end
 
 local function show(v, d, kind)
 	v:Steps(d.steps, d.step)
+	still:Drawn(d.people, d.summoners)
 	v.hero:Paint(d.portal)
 	v.head:SetText(d.head)
 	v.text:SetText(d.text)
@@ -1046,7 +1094,8 @@ local function fill(v, kind)
 	local c = v.column
 	c:Clear()
 	v.hero = (kind == 1 or kind == "find") and part(v, "tall") or part(v, "low")
-	c:Add(v.hero)
+	if kind == "find" then c:Add(part(v, "over"), { fill = true }) end
+	c:Add(v.hero, { gap = 0 })
 	c:Add(v.head, { gap = "gap.big" })
 	c:Add(v.text, { gap = "gap.usual" })
 	FILL[kind](v, c)
@@ -1117,6 +1166,7 @@ local function open(parent)
 	v.enter = function(arg)
 		UI.Act(Mod, "open", arg)
 		v.at, v.kind = nil, nil -- (it opens at its step, without a slide)
+		still:Moved()
 	end
 	return v
 end
@@ -1126,7 +1176,7 @@ end
 D.screens.wizard = open
 
 -- for UI.Driver.Crew's drawing
-Mod.Hero, Mod.People, Mod.AddBox, Mod.Words, Mod.Say, Mod.ROOM = Hero, People, AddBox, Words, Say, ROOM
+Mod.Hero, Mod.People, Mod.AddBox, Mod.Words, Mod.Say, Mod.ROOM, Mod.AIR = Hero, People, AddBox, Words, Say, ROOM, AIR
 
 -- for other modules: set at the end, when every local holds its final value
 Mod.ROLE_TEXT, Mod.classRole, Mod.plainState, Mod.rosterNotCrew = ROLE_TEXT, classRole, plainState, rosterNotCrew -- UI.Driver.Crew

@@ -235,7 +235,7 @@ test("ui.driver.wizard: step 3 order: ticks and arrows reorder the summoners, sa
 	eq(plain(zed.sub:GetText()), "casts second · no Wuber", "Zed casts second, and nobody sees his shards") -- Wizard.lua:640-644
 	ok(not (me.up and me.up:IsShown()) and me.down:IsShown(), "the first has only Down") -- Wizard.lua:649-650
 	ok(zed.up:IsShown() and not (zed.down and zed.down:IsShown()), "the last has only Up")
-	d:clickOn(zed.up) w:advance(0.5)
+	d:clickOn(zed.up) w:advance(0.6) -- (rows that have just changed places take no click for half a second)
 	eq(DR.Summoners()[1], zk, "Up: Zed is saved as the main caster at once") -- Wizard.lua:547-548
 	eq(DR.Summoners()[2], W.myKey, "and I am second")
 	zed = summonerRow(wz, zk)

@@ -75,9 +75,14 @@ test("r51 J: the picked Step 1 card keeps its picked background after the mouse 
 	b:GetScript("OnEnter")(b)
 	b:GetScript("OnLeave")(b)
 	eq(b.cardKind, "picked", "picked card after leave")
+	eq(b.wuberSurface.kind, "picked", "drawn as the look's picked card: its colour and its edge, which stand for the tick of before")
 	eq(other.cardKind, "plain", "unpicked card")
 	other:GetScript("OnEnter")(other)
 	other:GetScript("OnLeave")(other)
 	eq(other.cardKind, "plain", "unpicked card after leave")
+	a:clickOn(other) w:advance(0.5)
+	local picked = {}
+	for _, c in ipairs(sc.choices) do if c.cardKind == "picked" then picked[#picked + 1] = c.id end end
+	eq(table.concat(picked, ","), other.id, "the mark goes with the pick, and one card has it")
 	T.clean(w)
 end)
