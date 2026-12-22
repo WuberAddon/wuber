@@ -223,6 +223,10 @@ local function dotsProbe(loc, step, wide)
 			if b and H.visible(b) and overlaps(dr, H.rect(b)) then out.hits[#out.hits + 1] = ("dot %d under the %s"):format(i, name) end
 		end
 		local tr = H.rect(wz.title)
+		-- (version 3: the dots stand under the title. The letters end 1.2 of their size below the top of each line; the fake's box for
+		-- the game's own font is taller than that)
+		local words = (wz.title.wuberPx or 17) * 1.2 * wz.title:GetNumLines() * (wz.title:GetEffectiveScale() or 1)
+		if words < tr.h then tr = { l = tr.l, w = tr.w, h = words, b = tr.b + tr.h - words } end
 		if overlaps(dr, tr) and plain(wz.title:GetText()) ~= "" then
 			-- (2.9.0) H.rect is in screen pixels and the measure in the window's own units: the words' width is the measure
 			-- times the title's effective scale (unscaled it was too small at the old default 1.15, which hid the Spanish

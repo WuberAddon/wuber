@@ -7,7 +7,7 @@ local function overlap(d, row)
 	local e = H.effScale(row.sub)
 	local room = (b.l - s.l) / e
 	local need = d.W.Theme.MeasureText(row.sub:GetText(), row.sub.wuberPx or 10, "regular")
-	if row.sub:GetNumLines() > 1 then need = row.sub:GetWidth() end -- more lines: none is wider than the text's own box
+	if row.sub:CanWordWrap() and row.sub:GetMaxLines() == 0 then need = math.min(need, row.sub:GetWidth()) end -- it wraps inside its own box, as many lines as it takes
 	if b.b + b.h <= s.b + 0.5 then room = 9999 end -- (the button has a line of its own, under the words)
 	return need, room
 end
