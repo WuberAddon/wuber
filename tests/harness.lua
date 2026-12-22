@@ -436,7 +436,13 @@ function H.compiled(path)
 	local hit = src and H.chunks[path]
 	if hit and hit.src == src then return hit.fn end
 	local chunk, err
-	if H.memFiles[path] ~= nil or select(2, basePath(path)) then chunk, err = loadstring(src or "", "@" .. path) else chunk, err = loadfile(path) end
+	if H.memFiles[path] ~= nil or select(2, basePath(path)) then
+		chunk, err = loadstring(src or "", "@" .. path)
+	elseif src and src:sub(1, 3) ~= "\239\187\191" and src:sub(1, 1) ~= "#" then
+		chunk, err = loadstring(src, "@" .. path)
+	else
+		chunk, err = loadfile(path)
+	end
 	if chunk and src then H.chunks[path] = { src = src, fn = chunk } end
 	return chunk, err
 end
@@ -1973,6 +1979,7 @@ local function measureFS(self, text, asGame)
 	local v
 	if type(th) == "table" and type(th.MeasureText) == "function" and px and th.poppins ~= false then
 		local fn = th.MeasureText
+		local canCache = c._origMeasureText ~= nil and fn == c._origMeasureText
 		local weight = rawget(self, "wuberWeight")
 		local tp = H.TEXT_PIXELS
 		if type(tp) == "table" and tonumber(tp.px) then
@@ -1981,7 +1988,13 @@ local function measureFS(self, text, asGame)
 			local track = tonumber(tp.track) or 0
 			local ceilSnap = tp.snap == "ceil"
 			for ch in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-				local a = OPT.cachedMeasure(fn, ch, px, weight)
+				local a
+				if canCache then
+					a = OPT.cachedMeasure(fn, ch, px, weight)
+				else
+					local ok, res = pcall(fn, ch, px, weight)
+					a = (ok and tonumber(res)) or false
+				end
 				if a then
 					local p = a / 1.03 * k
 					p = ceilSnap and math.ceil(p - 1e-6) or math.floor(p + 0.5)
@@ -1990,7 +2003,13 @@ local function measureFS(self, text, asGame)
 			end
 			v = sum / k
 		else
-			local a = OPT.cachedMeasure(fn, text, px, weight)
+			local a
+			if canCache then
+				a = OPT.cachedMeasure(fn, text, px, weight)
+			else
+				local ok, res = pcall(fn, text, px, weight)
+				a = (ok and tonumber(res)) or false
+			end
 			if a then v = a / 1.03 * H.GAME_TEXT_MARGIN H.rule("font.small-width") end
 		end
 	end
@@ -2057,7 +2076,7 @@ local function wrapLines(self, text, room, asGame)
 	local fsize = (s and s.font and s.font.size) or 12
 	local stale = (asGame and s and s.stale) or false
 	local poppins = type(th) == "table" and th.poppins ~= false and th.MeasureText or false
-	local canCache = s ~= nil and tp == nil
+	local canCache = s ~= nil and tp == nil and (not poppins or (c._origMeasureText ~= nil and poppins == c._origMeasureText))
 	if canCache then
 		local wc = s._wrapCache
 		if wc and wc.text == text and wc.room == room and wc.asGame == (asGame or false)
@@ -2120,7 +2139,11 @@ local function wrapLines(self, text, room, asGame)
 	return lines
 end
 local function plainText(s)
-	return (s.text or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW"):gsub("|n", "\n")
+	local raw = s.text or ""
+	if s._plainRaw == raw then return s._plain end
+	local p = raw:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "WW"):gsub("|n", "\n")
+	s._plainRaw, s._plain = raw, p
+	return p
 end
 function H.textLines(self)
 	local s = S[self]
@@ -3915,7 +3938,7 @@ function World:frame(dt)
 			for i = 1, #list do
 				local f = list[i]
 				local s = S[f]
-				if s.scripts.OnUpdate and visible(f) then
+				if s.scripts.OnUpdate and s.shown and visible(f) then
 					ran = true
 					runScript(f, "OnUpdate", dt)
 				end
@@ -3924,7 +3947,8 @@ function World:frame(dt)
 			if sc then
 				for i = 1, #sc do
 					local sf = sc[i]
-					if S[sf].scripts.OnScrollRangeChanged and visible(sf) then
+					local ss = S[sf]
+					if ss.scripts.OnScrollRangeChanged and ss.shown and visible(sf) then
 						ran = true
 						H.scrollRangeTick(sf)
 					end
@@ -8758,6 +8782,9 @@ function World:addClient(name, opts)
 	end
 	client.W = client.ns.Wuber
 	client.RR = client.ns.RitualRides
+	if client.W and type(client.W.Theme) == "table" and type(client.W.Theme.MeasureText) == "function" then
+		client._origMeasureText = client.W.Theme.MeasureText
+	end
 	-- Tests start with an empty starter list (W.SEEDS) unless opts.seeds is set;
 	-- founders on W.FOUNDER_RULESET remain so founder-discovery tests still have them.
 	if client.W and type(client.W.SEEDS) == "table" and (not opts.seeds or type(opts.seeds) == "table") then
