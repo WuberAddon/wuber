@@ -635,6 +635,10 @@ function OPT.layoutGen(c)
 		c.mcScale = mc.scale
 		c.layoutGen = (c.layoutGen or 1) + 1
 	end
+	if H.STALE_WIDTH ~= c._staleWidth then
+		c._staleWidth = H.STALE_WIDTH
+		c.layoutGen = (c.layoutGen or 1) + 1
+	end
 	return c.layoutGen or 1
 end
 
@@ -1128,12 +1132,12 @@ local function relOf(self, rel, method)
 end
 
 -- would anchoring self to rel make a loop?
-local dependsSeen = setmetatable({}, { __mode = "k" })
 local function dependsWalk(rel, target, gen)
 	if rel == target then return true end
-	if dependsSeen[rel] == gen then return false end
-	dependsSeen[rel] = gen
-	local pts = S[rel].points
+	local s = S[rel]
+	if s._depGen == gen then return false end
+	s._depGen = gen
+	local pts = s.points
 	for i = 1, #pts do
 		local pr = pts[i].rel
 		if pr and dependsWalk(pr, target, gen) then return true end
@@ -1267,7 +1271,19 @@ end
 function OPT.effScaleGen(s, gen)
 	if not s then return 1 end
 	if s._eGen == gen then return s._eVal end
-	local sc = (s.scale or 1) * (s.parentS and OPT.effScaleGen(s.parentS, gen) or 1)
+	local sc = s.scale or 1
+	local ps = s.parentS
+	if ps then
+		if sc == 1 then
+			sc = OPT.effScaleGen(ps, gen)
+		else
+			-- preserve exact bottom-up IEEE-754 multiplication order: ((s.scale * p.scale) * gp.scale)...
+			while ps do
+				sc = sc * (ps.scale or 1)
+				ps = ps.parentS
+			end
+		end
+	end
 	s._eGen, s._eVal = gen, sc
 	return sc
 end
@@ -1285,33 +1301,41 @@ end
 H.effScale = effScale
 
 -- Return (l, b, w, h) without allocating a Lua table (real C frames do not allocate on layout queries).
-function OPT.rect4Gen(obj, depth, gen, canCacheText)
+function OPT.rect4Gen(obj, depth, gen, useCache)
 	depth = depth + 1
-	if depth > 60 then return nil end
+	if depth > 60 then return nil, nil, nil, nil, 61, true end
 	local s = S[obj]
-	local cacheable = canCacheText or not s.textWidth
-	if cacheable and s._rGen == gen then
-		if s._rNil then return nil end
-		return s._rl, s._rb, s._rw, s._rh
+	if useCache and s._rGen == gen then
+		local rd = s._rDepth
+		if depth - 1 + rd > 60 then return nil, nil, nil, nil, 61, true end
+		if s._rNil then return nil, nil, nil, nil, rd, false end
+		return s._rl, s._rb, s._rw, s._rh, rd, false
 	end
 	local e = OPT.effScaleGen(s, gen)
 	if s.isUIParent then
 		local l, b, w, h = s.ox or 0, s.oy or 0, s.w * e, s.h * e
-		s._rGen, s._rNil, s._rl, s._rb, s._rw, s._rh = gen, false, l, b, w, h
-		return l, b, w, h
+		if useCache then s._rGen, s._rNil, s._rl, s._rb, s._rw, s._rh, s._rDepth = gen, false, l, b, w, h, 1 end
+		return l, b, w, h, 1, false
 	end
 	local sf = s.scrollOf
 	local pts = s.points
 	local npts = #pts
 	if npts == 0 and not sf then
-		if cacheable then s._rGen, s._rNil = gen, true end
-		return nil
+		if useCache then s._rGen, s._rNil, s._rDepth = gen, true, 1 end
+		return nil, nil, nil, nil, 1, false
 	end
 	local left, right, cx, top, bottom, cy
+	local maxSub = 0
 	for i = 1, npts do
 		local p = pts[i]
-		local rl, rb, rw, rh = OPT.rect4Gen(p.rel, depth, gen, canCacheText)
-		if not rl then return nil end
+		local rl, rb, rw, rh, rd, hitLimit = OPT.rect4Gen(p.rel, depth, gen, useCache)
+		if hitLimit then return nil, nil, nil, nil, 61, true end
+		if not rl then
+			local totalD = (rd > maxSub and rd or maxSub) + 1
+			if useCache then s._rGen, s._rNil, s._rDepth = gen, true, totalD end
+			return nil, nil, nil, nil, totalD, false
+		end
+		if rd > maxSub then maxSub = rd end
 		local rp, pp = POINTS[p.relPoint], POINTS[p.point]
 		local ax = rl + rp[1] * rw + p.x * e
 		local ay = rb + rp[2] * rh + p.y * e
@@ -1324,26 +1348,34 @@ function OPT.rect4Gen(obj, depth, gen, canCacheText)
 	local h = (top and bottom) and (top - bottom) or ownH * e
 	local l, b
 	if sf then
-		local fl, fb, _, fh = OPT.rect4Gen(sf, depth, gen, canCacheText)
-		if not fl then return nil end
+		local fl, fb, _, fh, rd, hitLimit = OPT.rect4Gen(sf, depth, gen, useCache)
+		if hitLimit then return nil, nil, nil, nil, 61, true end
+		if not fl then
+			local totalD = (rd > maxSub and rd or maxSub) + 1
+			if useCache then s._rGen, s._rNil, s._rDepth = gen, true, totalD end
+			return nil, nil, nil, nil, totalD, false
+		end
+		if rd > maxSub then maxSub = rd end
 		local fs = S[sf]
 		l, b = fl - (fs.hscroll or 0) * e, fb + fh + (fs.vscroll or 0) * e - h
 	else
 		l = left or (right and right - w) or (cx and cx - w / 2) or 0
 		b = bottom or (top and top - h) or (cy and cy - h / 2) or 0
 	end
-	if cacheable then
-		s._rGen, s._rNil, s._rl, s._rb, s._rw, s._rh = gen, false, l, b, w, h
+	local totalD = maxSub + 1
+	if useCache then
+		s._rGen, s._rNil, s._rl, s._rb, s._rw, s._rh, s._rDepth = gen, false, l, b, w, h, totalD
 	end
-	return l, b, w, h
+	return l, b, w, h, totalD, false
 end
 local function rect4(obj, depth)
 	local s = S[obj]
 	if not s then return nil end
 	local c = s.client
 	local gen = c and OPT.layoutGen(c) or 0
-	local canCacheText = (H.textMetrics == nil and H.measuredWidths == nil)
-	return OPT.rect4Gen(obj, depth or 0, gen, canCacheText)
+	local useCache = c ~= nil and H.textMetrics == nil and H.measuredWidths == nil and H.measuredCut == nil
+	local l, b, w, h = OPT.rect4Gen(obj, depth or 0, gen, useCache)
+	return l, b, w, h
 end
 local function rect(obj, depth)
 	local l, b, w, h = rect4(obj, depth)
@@ -7049,6 +7081,7 @@ function World:addClient(name, opts)
 	client.layoutGen = 1
 	client.upS = upS
 	client.upW, client.upH, client.upOx, client.upOy, client.upScale = upS.w, upS.h, upS.ox, upS.oy, upS.scale
+	client._staleWidth = H.STALE_WIDTH
 	local function child(ftype, fname, parent)
 		local f = H.createFrame(client, ftype, fname, parent or UIParent)
 		return f
