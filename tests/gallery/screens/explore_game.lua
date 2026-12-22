@@ -55,4 +55,7 @@ return {
 			{ creature = "s6", place = "The Barrens", kind = "zone", here = M.HERE, surprise = true, after = "c1" } } }, after = finish,
 			shows = { "Picked up!", "Wait. There is another one.", "Pick it up", "Passenger list" } },
 	},
+	allow = {
+		{ kind = "boxes", state = "lift,lift_going", key = "Card%.lua:%d+ Frame", reason = "the game itself: the pad rises to the creature and touches it" },
+	},
 }
