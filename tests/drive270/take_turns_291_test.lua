@@ -116,6 +116,7 @@ end)
 
 test("2.9.1 take turns: the crew settings on the wire: off as before byte for byte; on: field 16", function()
 	local w, ana = setup({})
+	ana.W.Drive.SetOpt("takeNextRider", false) -- (field 15 is on by default)
 	ana.W.Drive.SendConfig()
 	w:advance(2)
 	local before, f = lastCfg(w, ANA)

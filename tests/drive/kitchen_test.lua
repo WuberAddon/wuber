@@ -84,6 +84,7 @@ end)
 test("drive.kitchen: the phases in order from the facts; only the network driver's window sends G", function()
 	local w, ana, bea, cal, r, sent, c = rideScene()
 	eq(c.state, "joined", "the rider joined")
+	ana.W.Drive.SetOpt("takeNextRider", false) -- (the facts are said by hand: with it on, a CAST with no real cast is taken back)
 	eq(phases(sent[ana]), "q", "in the group: q")
 	local q = sent[ana][1]
 	eq(q[1], c.wuberRide, "ride id") eq(q[2], c.wuberBuyer, "the buyer") eq(q[4], 0, "tapped") eq(q[5], 2, "need")

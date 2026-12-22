@@ -35,7 +35,7 @@ local function portalUp(opts)
 	w:group({ ANA, BEA, BOB, CAM, DAN, EVE })
 	w:advance(1)
 	ana.W.Drive.SetOpen(true)
-	if opts.on then ana.W.Drive.SetOpt("takeNextRider", true) end
+	ana.W.Drive.SetOpt("takeNextRider", opts.on == true)
 	if opts.own then bea.W.Drive.SetOpt("takeNextRider", true) end
 	w:advance(3)
 	for _, n in ipairs({ DAN, EVE }) do ana.W.Drive.Do("ADD", n) w:advance(0.5) end
@@ -135,6 +135,14 @@ test("why click: the setting off everywhere: the line is as it was, word for wor
 	local w, _, bea = portalUp({ crew = { BOB } })
 	reads(bea, nil)
 	debugSays(bea, 1, "the setting is off here")
+	T.clean(w)
+end)
+
+test("why click: the leader has it off and this Warlock never touched their own switch: the default asks nothing", function()
+	local w, _, bea = portalUp({})
+	eq(bea.W.Drive.Opt("takeNextRider"), true, "on by default")
+	reads(bea, nil)
+	debugSays(bea, 2, "the setting is off here")
 	T.clean(w)
 end)
 

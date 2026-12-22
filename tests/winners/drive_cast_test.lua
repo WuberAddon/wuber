@@ -641,6 +641,7 @@ test("breakit Drive.Cast: stopping a summon channel with one helper finishes the
 	w:group({ T.ANA, T.BEA })
 	T.settle(w)
 	T.goOnline(ana, { price = 5000 })
+	ana.W.Drive.SetOpt("takeNextRider", false) -- (on: one click alone never makes a summon, the Soul Shard decides a second later)
 	w:botWhisper(T.TESTCHAR, ana, "summon pls")
 	w:advance(3.5)
 	ana:click(ana.env.WuberDriveButton)

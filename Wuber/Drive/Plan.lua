@@ -143,13 +143,30 @@ end
 -- 10s (1000c) ignores single-digit silver keystrokes (1s-9s) while typing a two-digit amount.
 local TRADE_SOUND_FLOOR = 1000
 
+-- "Take the next rider while one is on the way" (DR.Crewed): a summon that can go right now goes before the trade of a
+-- rider who landed, so the queue never stands still for it. Only a trade Wuber opened by itself waits, and never past
+-- LANDED_WAIT seconds after the landing: who opens the window themselves is served at once. Once the driver has accepted,
+-- the rest is the rider's, and the button goes on. As soon as the cast runs, the trade is what the button offers.
+local LANDED_WAIT = 30
+local function tradeYields()
+	local t = DR.trade
+	local c = t and t.key and DR.customers and DR.customers[t.key]
+	if not c or not t.ready or call("Crewed") ~= true then return false end
+	if t.mine == 1 then return true end
+	local at = c.state == "arrived" and tonumber(c.arrivedAt)
+	return t.ours == true and at and now() - at < LANDED_WAIT or false
+end
+
 -- The trade step: returns true when the plan is complete (accept, or waiting on them).
-local function tradeStep(plan)
+-- yields: a summon goes first (tradeYields); the button's small line keeps the money in sight.
+local function tradeStep(plan, yields)
 	local t = DR.trade
 	local tc = t and t.key and DR.customers and DR.customers[t.key]
 	if not tc then return false end
 	local who = short(tc.name)
-	if t.ready and t.mine ~= 1 then
+	if t.ready and yields then
+		plan.tradeNext = t.mine == 1 and W.Lf("Waiting for %s to accept", who) or W.Lf("%s offers %s", who, money(t.money))
+	elseif t.ready and t.mine ~= 1 then
 		local owed = due(tc)
 		plan.acceptTrade = t
 		if owed > 0 then
@@ -597,7 +614,8 @@ local function title(plan)
 		else head = W.L["click: targets and casts"] end
 		local trouble, color = troubleWords(plan)
 		head, plan.color = trouble or head, color or plan.color
-		plan.sub = head .. (also and ("; " .. also) or "") .. (not trouble and plan.shards and (" · " .. W.Lf("%s shards", plan.shards)) or "")
+		local last = plan.tradeNext or (not trouble and plan.shards and W.Lf("%s shards", plan.shards)) -- (the gold on offer matters more than the count)
+		plan.sub = head .. (also and ("; " .. also) or "") .. (last and (" · " .. last) or "")
 	elseif also then
 		plan.color = "go"
 		plan.title = also
@@ -637,7 +655,8 @@ end
 -- (here, round 9: the words under the title while the button sits in Wuber's Drive tab, when they
 -- differ from sub, which is for the button floating on screen; below: floating with its
 -- console under it, when that differs from sub, which is then for the button alone)
-function DR.Plan()
+local AFTER_CAST = { thanks = true, tip = true, pay = true, short = true }
+local function build(yields)
 	local plan = { marks = {}, color = "idle", title = "", sub = "", doing = {}, says = {}, lines = 0 }
 	if call("Lock") ~= nil then
 		plan.color, plan.title = "off", W.L["Closed"]
@@ -659,8 +678,9 @@ function DR.Plan()
 	end
 
 	-- 1. a rider's trade is open: with the right amount in it the click accepts it and does
-	-- nothing else; otherwise the trade is only mentioned and the button goes on (raids are free)
-	if not raid and tradeStep(plan) then return plan end
+	-- nothing else; otherwise the trade is only mentioned and the button goes on (raids are free).
+	-- yields (DR.Plan): a summon goes before it
+	if not raid and tradeStep(plan, yields) then return plan, true end
 
 	-- 1b. this window leads the group but can't invite (a helper): the click hands the lead to
 	-- a crew Warlock. PromoteToLeader runs only from this click (2.2, review #29), never a timer.
@@ -725,17 +745,39 @@ function DR.Plan()
 		end
 	end
 
+	-- 4. the ritual (Warlocks only; with a main caster only the one whose turn it is), for riders of this window's station
+	local function ritual()
+		plan.station = myStation()
+		plan.busyName, plan.busyCaster = DR.RitualBusy(plan.station)
+		-- another Warlock's portal, and the others here click it: this Warlock goes on with the next rider
+		local spare = plan.busyName and plan.busyCaster ~= W.myKey and call("PortalSpare", plan.station)
+		if spare then
+			plan.aside, plan.busyName, plan.busyCaster = plan.busyName, nil, nil
+			plan.asideWait = spare == "wait" -- (the game takes one portal at a time: nothing is cast beside it)
+		end
+		castStep(plan, add, whisper, chat)
+	end
 	-- 2. the whispers this window owes
 	local thanking = {}
 	local pending = DR.Pending and DR.Pending() or {}
-	if chat == "macro" then
+	-- "Take the next rider while one is on the way": a whisper to a rider who is here already (AFTER_CAST) takes the room the
+	-- summon leaves. A long thank-you that does not fit is offered while the portal is up, not on a click of its own before it.
+	local castFirst = chat == "macro" and call("Crewed") == true
+	local function owed(late)
 		for _, w in ipairs(pending) do
-			if add({ whisper(w.c, w.kind) }) then
+			if (castFirst and AFTER_CAST[w.kind] == true) == late and add({ whisper(w.c, w.kind) }) then
 				marks[#marks + 1] = { kind = w.kind, c = w.c }
 				doing[#doing + 1] = W.Lf("%s %s", VERB[w.kind] or W.L["Tell"], short(w.c.name)) -- ("Thank Ann": a language may put the name first)
 				says[#says + 1] = W.Lf("whispers %s %s", short(w.c.name), SAY[w.kind] or w.kind)
 				if w.kind == "thanks" or w.kind == "tip" then thanking[w.c.key] = true end
 			end
+		end
+	end
+	if chat == "macro" then
+		owed(false)
+		if castFirst then
+			ritual()
+			owed(true)
 		end
 	elseif chat == "box" and pending[1] then
 		plan.box = pending[1]
@@ -794,17 +836,8 @@ function DR.Plan()
 		end
 	end
 
-	-- 4. the ritual (Warlocks only; with a main caster only the one whose turn it is), for
-	-- riders of this window's station; then the call for a summoner without Wuber
-	plan.station = myStation()
-	plan.busyName, plan.busyCaster = DR.RitualBusy(plan.station)
-	-- another Warlock's portal, and the others here click it: this Warlock goes on with the next rider
-	local spare = plan.busyName and plan.busyCaster ~= W.myKey and call("PortalSpare", plan.station)
-	if spare then
-		plan.aside, plan.busyName, plan.busyCaster = plan.busyName, nil, nil
-		plan.asideWait = spare == "wait" -- (the game takes one portal at a time: nothing is cast beside it)
-	end
-	castStep(plan, add, whisper, chat)
+	-- (4.) then the call for a summoner without Wuber
+	if not castFirst then ritual() end
 	callStep(plan, add, whisper, chat)
 
 	-- 3b. (run 1 item 6) a rider taken off the list who is still in the group: offered at once, never automatic
@@ -820,6 +853,24 @@ function DR.Plan()
 	if #lines > 0 then plan.type, plan.macrotext = "macro", table.concat(lines, "\n") end
 	title(plan)
 	if #says > 0 then plan.say = table.concat(says, "; ") end
+	return plan
+end
+
+-- Nothing the game says would stop this summon now (on a mount the same click gets off it).
+local function goesNow(plan)
+	local kind = plan.summon and call("SummonTrouble", plan.summon.key)
+	return plan.summon ~= nil and (kind == nil or kind == "mounted")
+end
+
+function DR.Plan()
+	local plan, trade = build(false)
+	if trade and tradeYields() then
+		local first = build(true)
+		if goesNow(first) then
+			first.acceptTrade, first.acceptMin = plan.acceptTrade, plan.acceptMin -- (the sound of a right amount still plays)
+			return first
+		end
+	end
 	return plan
 end
 

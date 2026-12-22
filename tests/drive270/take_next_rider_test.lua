@@ -1,4 +1,4 @@
--- Item 4: Drivers: OFF-BY-DEFAULT "Take the next rider while one is on the way"
+-- Item 4: Drivers: "Take the next rider while one is on the way"
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
@@ -27,7 +27,8 @@ end
 
 test("takeNextRider OFF: byte-for-byte today behaviour (busy on 1st rider, no D field 28)", function()
 	local w, a, b, _, _, _, _, _, DR = setupWorld()
-	eq(DR.Opt("takeNextRider"), false, "takeNextRider defaults to false")
+	DR.SetOpt("takeNextRider", false)
+	eq(DR.Opt("takeNextRider"), false, "switched off")
 
 	local b0 = DR.NetBeacon()
 	eq(b0.state, "open", "driver starts open")

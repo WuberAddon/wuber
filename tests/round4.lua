@@ -900,6 +900,7 @@ end)
 
 test("drive: the leader's window reloads and its crew give the queue back", function()
 	local w, ana, bea, cal = team()
+	DRof(ana).SetOpt("takeNextRider", false) -- (on, the button summons Eve before it takes Dan's fare: drive270/summon_first_test)
 	ask(w, ana, "Dan Miller")
 	ask(w, ana, "Eve Stone")
 	summon(w, ana, bea, cal)
@@ -1798,7 +1799,8 @@ test("drive: Wuber: a request is invited and accepted once; each step goes to th
 	eq(fields(msgs(w, "A", ANA)[1])[3], ride.id)
 	w:advance(3)
 	eq(state(ana, TESTCHAR), "joined")
-	eq(r.W.drivers["ana smith"].state, "busy", "a ride under way")
+	eq(r.W.drivers["ana smith"].state, "open", "a ride under way, and the next one can book")
+	eq(r.W.drivers["ana smith"].ahead, 1, "behind this one")
 	summon(w, ana, bea, cal)
 	w.hardware = r
 	r.W.AcceptSummon()

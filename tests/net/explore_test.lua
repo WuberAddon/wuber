@@ -163,6 +163,8 @@ test("net.explore: a paused or busy driver is nobody", function()
 	w:advance(30)
 	eq(offered(W, s.at), "1:" .. s.anaKey, "open again")
 	-- each takes a rider who whispers for a summon (the driver's own addon invites them): busy
+	s.ana.W.Drive.SetOpt("takeNextRider", false) -- (off, one ride makes a driver busy)
+	s.bea.W.Drive.SetOpt("takeNextRider", false)
 	w:botWhisper(T.BOB, s.ana, "WTB Summon")
 	w:botWhisper(T.CAL, s.bea, "WTB Summon")
 	w:advance(30)
