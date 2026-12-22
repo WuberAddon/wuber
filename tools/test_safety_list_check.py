@@ -51,7 +51,7 @@ class List(unittest.TestCase):
     def test_against_a_real_base(self):
         with tempfile.TemporaryDirectory() as d:
             def git(*a):
-                subprocess.run(["git", "-C", d, "-c", "user.name=x", "-c", "user.email=x@x.invalid", "-c", "commit.gpgsign=false"] + list(a),
+                subprocess.run(["git", "-C", d, "-c", "user.name=x", "-c", "user.email=none", "-c", "commit.gpgsign=false"] + list(a),
                                check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
             def said(base):

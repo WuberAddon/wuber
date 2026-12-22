@@ -57,10 +57,10 @@ here="$PWD"; [ -f tools/ci-shard.sh ] || { echo "no checkout"; exit 1; }
 lua="${WUBER_LUA:-lua5.1}"; export WUBER_LUA="$lua" WUBER_PICK_WAIT=0
 unset GITHUB_BASE_REF GITHUB_EVENT_PATH HEAVY HEAD_REF GITHUB_ACTIONS
 box="$here/tests/out/@ID@"; mkdir -p "$box/repo"; cd "$box/repo" || exit 1
-g() { git -c user.name=x -c user.email=x@x.invalid -c core.autocrlf=false -c commit.gpgsign=false "$@"; }
+g() { git -c user.name=x -c user.email=none -c core.autocrlf=false -c commit.gpgsign=false "$@"; }
 g init -q . && g checkout -q -b claude/300-base
 mkdir -p tools/affected tools/ci-overflow tests/t tests/safe tests/fixtures tests/out Wuber .github/workflows .github/actions/merge-check
-cp "$here"/tools/affected/* tools/affected/; cp "$here"/tools/{ci-shard,branch-base}.sh "$here"/tools/long-branches.txt tools/
+cp "$here"/tools/affected/*.* tools/affected/; cp "$here"/tools/{ci-shard,branch-base}.sh "$here"/tools/long-branches.txt tools/
 cp "$here"/tools/ci-overflow/{common.py,split.yml} tools/ci-overflow/
 printf 'tests/out/\n__pycache__/\n' > .gitignore
 cp "$here/tests/out/@ID@.lua" tests/run.lua
