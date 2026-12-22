@@ -96,7 +96,7 @@ test("d1 i: Get Wuber and Invite to Wuber use the speech bubble, not the bell", 
 	local f = io.open(T.dir .. "/../Wuber/UI/Driver/Rows.lua", "rb")
 	local rows = f:read("*a")
 	f:close()
-	ok(rows:find('pill:SetSign(offer.on and "check" or "chat")', 1, true), "the Invite pill's sign is the bubble")
+	ok(rows:find('queued and "check" or "chat"', 1, true), "the Invite pill's sign is the bubble") -- (3.0.0: part of its offer)
 	ok(not rows:find('"bell"', 1, true), "no bell left in the queue chips")
 	f = io.open(T.dir .. "/../Wuber/UI/Driver/Customers.lua", "rb")
 	local cust = f:read("*a")

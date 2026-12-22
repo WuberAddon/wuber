@@ -286,7 +286,7 @@ test("v3 queue rows: the buttons keep clear of the words above them, of each oth
 					if b and b:IsShown() then
 						ok(b:GetBottom() - r:GetBottom() >= 2.9, where .. field .. " over the edge by " .. (b:GetBottom() - r:GetBottom()))
 						if b:GetTop() < r.what:GetBottom() then ok(r.what:GetBottom() - b:GetTop() >= 4.9, where .. field .. " under the words by " .. (r.what:GetBottom() - b:GetTop())) end
-						ok(b:GetHeight() >= 18, where .. field .. " is high enough to hit")
+						ok(b:GetHeight() >= 20, where .. field .. " is high enough to hit")
 					end
 				end
 			end

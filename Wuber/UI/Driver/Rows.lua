@@ -820,7 +820,7 @@ end
 -- over the game. From the left: the rider's initial in a disc whose ring says how it stands (a small portal while a summon is on
 -- its way, a tick once paid), the name with the time or what is owed, what the rider is doing, and Options. What is only told
 -- (coupon, rides, station) is words; a box is always a button.
-local LINE = { x = 52, disc = 32, pad = 10, gap = 8, options = 22, optionsMin = 60, small = 20, note = 14, least = 5, tight = 50, air = 8, low = 18, edge = 3 }
+local LINE = { x = 52, disc = 32, pad = 10, gap = 8, options = 22, optionsMin = 60, small = 20, note = 14, least = 5, tight = 50, air = 8, withButton = 48 }
 
 -- the width a label's words take (Inter's own measure when the addon's fonts are on): Build, State and Mini add their own spare
 local function textW(fs)
@@ -1161,6 +1161,11 @@ local function fitRow(r, width)
 	r.less = less
 	say(r.what, text)
 	local whatH = T.FitPart(r.what, beside > 0 and math.min(room, math.ceil(T.FitWidth(r.what, text))) or room)
+	-- a small row with a button beside its words is a little higher, so that the button keeps clear of the row's middle and of its
+	-- edge. Not a friend's: the click on its button would move the riders under the mouse
+	if base < LINE.withButton and not (it.state == "lead" and it.does == "menu") then
+		for i = 1, beside do if not list[i].note and list[i].part ~= r.right then base = LINE.withButton end end
+	end
 	local block = after > 0 and nameH + 2 + LINE.note or nameH + 2 + whatH
 	local mid = math.max(base, block + 8) / 2
 	local top = math.floor(mid - block / 2)
@@ -1178,8 +1183,6 @@ local function fitRow(r, width)
 	local x, y, bottom = after > 0 and x0 - LINE.least or x0 + math.ceil(T.FitWidth(r.what, text)), nil, mid * 2
 	for i = 1, beside do
 		local e = list[i]
-		-- (in a small row a button beside the words is a little lower, so that it keeps clear of the row's edge as well)
-		if base < LINE.tight and e.h == LINE.small and e.part ~= r.right and mid + 1 + e.h > mid * 2 - LINE.edge then e.h = LINE.low end
 		x = x + (e.note and not e.note.icon and 1 or LINE.least)
 		-- (a button keeps clear of the row's middle: a click there is the row's)
 		T.PlaceOnce(e.part, "LEFT", r, "TOPLEFT", x, -(e.note and low or math.max(low, mid + 1 + e.h / 2)))
@@ -1218,13 +1221,7 @@ local function fitRow(r, width)
 		else
 			e.part.keep = true
 			local w = math.min(e.w, width - x0 - LINE.pad)
-			if e.part ~= r.right then
-				if math.abs((N(e.part:GetWidth()) or 0) - w) > 0.01 then e.part:SetWidth(w) end
-				if (e.part.rowHigh or LINE.small) ~= e.h then
-					e.part.rowHigh = e.h
-					e.part:SetHeight(e.h)
-				end
-			end
+			if e.part ~= r.right and math.abs((N(e.part:GetWidth()) or 0) - w) > 0.01 then e.part:SetWidth(w) end
 		end
 	end
 	for _, field in pairs(NOTE_FIELD) do if r[field] then setShown(r[field], r[field].keep == true) end end
