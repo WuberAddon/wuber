@@ -230,7 +230,7 @@ end
 
 function UI.ShelfShown() return sheet ~= nil and sheet.open == true and sheet:IsVisible() == true end
 
--- (tests, the Lab) the sheet, its rows and its headings
+-- (for tests) the sheet, its rows and its headings
 function UI.ShelfFrame() return sheet, rows, heads end
 
 -- [end]
