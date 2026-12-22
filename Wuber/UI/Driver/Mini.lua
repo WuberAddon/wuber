@@ -3,7 +3,7 @@
 --   UI.ShowDrive / DriveSlot / DriveSummary / DriveWantsClick. the crew offer keeps off the
 --   chat frame and the action bars (UI.ClearOfHud, at run time). (round 31) the console shows the
 --   rows its place has room for (DR.Button.MiniRows, at run time).
--- API: UI.CrewOffer, D.UpdateMini, UI.DRIVE_SIZES, UI.DriveScale, UI.DriveSizeChoice, UI.SetDriveSize, UI.ShowDrive, UI.DriveSlot, UI.DriveSummary, UI.DriveWantsClick,
+-- API: UI.CrewOffer, D.UpdateMini, D.MiniSize, UI.DRIVE_SIZES, UI.DriveScale, UI.DriveSizeChoice, UI.SetDriveSize, UI.ShowDrive, UI.DriveSlot, UI.DriveSummary, UI.DriveWantsClick,
 --   D.SyncMini, D.MiniTicking, D.ReplyChip, D.ReplyChipState, D.ReplyChipBlocked, D.PlaceReplyChip,
 --   (2.9.0 GLOW UP chip) D.GlowChip, D.PaintGlowChip, D.GlowChipInfo, D.GlowChipSig, D.GlowChipText, D.GlowMeter, D.GlowTipLines
 -- Internals: (none)
@@ -265,6 +265,17 @@ local GRIP_W = 22 -- (2.8.0) the drag grip left of Main window: the button and i
 local ICON_W = MAIN_H -- (2.9.2) Skip and Gift icon buttons on the right of Main window
 local ICON_GAP = 4
 local ICON_ROOM = ICON_GAP + ICON_W + ICON_GAP + ICON_W -- kept even when the queue is empty so the bar never shifts
+local MIN_W, ROWS, ROW_H = 240, 4, 48 -- never narrower; the most riders listed; one rider's line with its gap
+local TALL = 300 -- the console with all its riders, "+N more" and its foot, as a rule
+
+-- (E3) D.MiniSize(rows) -> width, height, most: the room the console needs under the big button (Drive.Button keeps it free),
+-- in its own units (UI.DriveScale times the button's). rows: with that many riders and no more; nil: as a rule. most: the
+-- most riders it lists. The lines over the riders (the header, the goal, the GLOW UP chip) are not in it: the console leaves out
+-- what its place has no room for. Nothing is built or read for it.
+function D.MiniSize(rows)
+	if not rows then return MIN_W, TALL, ROWS end
+	return MIN_W, 8 + ROW_H * rows + 16 + FOOT, ROWS -- (8 above the first; 16 the "+N more" line)
+end
 
 -- (2.8.0) the grip shows while the button can be moved by the player (not locked; the console only shows floating)
 local function gripWanted()
@@ -812,7 +823,7 @@ local function placeMini(f, b)
 		f.dirty = true
 	end
 	local oldAy = f.ay
-	f.baseW, f.ax, f.ay = math.max(240, bw), l * be / (ue * s), (bt - 4) * be / (ue * s)
+	f.baseW, f.ax, f.ay = math.max(MIN_W, bw), l * be / (ue * s), (bt - 4) * be / (ue * s)
 	local curH = N(f:GetHeight())
 	if oldAy and f.ay ~= oldAy and curH and f.ay and f.ay > 0 and curH > f.ay then f.dirty = true end
 	anchorMini(f)
@@ -1007,12 +1018,12 @@ local function updateMini()
 	f.lastGlow = gi and D.GlowChipSig(gi) or nil
 	-- (round 31) as many rows as the button's place has room for (B.MiniRows; nil: four)
 	local cap = type(DR.Button) == "table" and type(DR.Button.MiniRows) == "function" and N(call(DR.Button.MiniRows)) or nil
-	local n = math.min(cap or 4, 4, #list)
+	local n = math.min(cap or ROWS, ROWS, #list)
 	local t = now()
 	-- (design 3) a row whose chips need a third line is taller: each row is placed under the one before, and a
 	-- row that would pass the room the button's place has (cap rows of 48, or the screen bottom at f.ay) stays
 	-- out ("+N more" says so), keeping the Pause/Close foot on screen
-	local budget = cap and (8 + cap * 48) or nil
+	local budget = cap and (8 + cap * ROW_H) or nil
 	for i = 1, 4 do
 		local r = f.rows[i]
 		r:SetWidth(wdt - 16)

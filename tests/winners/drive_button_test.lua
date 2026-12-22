@@ -2153,6 +2153,7 @@ test("breakit Drive.Button: a lead handover click does nothing else", function()
     local leadplan = { type = "click", color = "one", title = "Give lead to Bea", sub = "one click",
         marks = {}, box = { c = "Bea Jones", kind = "invite" }, lead = { run = function() end } }
     d.W.Drive.Plan = function() return leadplan end
+    d.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
     d:click(b)
     w:advance(0.2)
     eq(opened, 0, "the lead handover click opens no other box")
@@ -2171,6 +2172,7 @@ test("breakit Drive.Button: a failed lead handover is reported in chat", functio
     local failplan = { type = "click", color = "one", title = "Give lead to Bea", sub = "one click",
         marks = {}, lead = { run = function() error("the group refused the handover") end } }
     d.W.Drive.Plan = function() return failplan end
+    d.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
     d:click(b)
     w:advance(0.2)
     ok(d:said("drive lead"), "the player is told in chat that the handover failed")

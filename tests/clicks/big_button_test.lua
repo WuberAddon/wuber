@@ -6,7 +6,6 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local B = assert(loadfile(T.dir .. "/lib/big_button.lua"))(T)
-local red = dofile(T.dir .. "/lib/known_red.lua")(T)
 local MAPS, setup = B.MAPS, B.setup
 
 for _, m in ipairs(MAPS) do
@@ -31,7 +30,7 @@ end
 -- the map open (a driver looks where the riders come from), the window clicked: the game raises the window over everything in its layer, the button too
 for _, m in ipairs(MAPS) do
 	if m[2] then
-		local function body()
+		test("clicks big button: out of a fight, " .. m[1] .. ": right after a click in the window the button is still in front", function()
 			local S = setup(m, nil, true)
 			local win = S.W.UI.state.win
 			local was = win:GetFrameLevel()
@@ -39,16 +38,7 @@ for _, m in ipairs(MAPS) do
 			ok(win:GetFrameLevel() > was, "the game raised the window")
 			S.front("right after a click in the window")
 			S.done()
-		end
-		local name = "clicks big button: out of a fight, " .. m[1] .. ": right after a click in the window the button is still in front"
-		if m[3] == 10000 then -- (the button is on TOOLTIP already)
-			test(name, body)
-		else -- (at 9950 both end at the last level: a tie, see O.above)
-			red(name, { fails = m[1] .. ", right after a click in the window: the big button " .. (m[3] == 9950 and "is strictly above the window (FULLSCREEN_DIALOG/10000 and"
-					or "takes the click at 0 of 29"),
-				turns = "when the button is a strata above the window with the map open too (Drive/Button.lua placeDocked), as Request's is; every sheet still "
-					.. "has to go over the button (big_button_sheets_test.lua, sheets_over_test.lua)" }, body)
-		end
+		end)
 	end
 end
 

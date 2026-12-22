@@ -110,6 +110,7 @@ test("room: full group of finished riders accepts a new request, removes ONE on 
 	-- Click the real named secure button WuberDriveButton through the topmost-frame click helper
 	local btn = a.env.WuberDriveButton
 	ok(btn and H.visible(btn), "WuberDriveButton visible")
+	DR.Button.Refresh() -- (its words first: a click does only what they say)
 	a:clickOn(btn)
 	w:advance(2)
 	-- After Bob Two leaves and timer pumps, Fay Six is invited without raid prompt

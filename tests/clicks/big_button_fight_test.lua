@@ -3,14 +3,9 @@
 local T = ...
 local test = T.test
 local B = assert(loadfile(T.dir .. "/lib/big_button.lua"))(T)
-local red = dofile(T.dir .. "/lib/known_red.lua")(T)
 local MAPS, setup = B.MAPS, B.setup
 
 -- in a fight, the button's old place on another tab
-local function DEAD(m)
-	return { fails = m[1] .. ", in the fight, on Ride: the big button, left behind and clear, takes the click on",
-		turns = "when a button that goes one layer up gets a low level there (Mod.OverMap in UI/Kit.lua leaves it at 10000, and nothing can go over that)" }
-end
 for _, m in ipairs(MAPS) do
 	local f = function()
 		local S = setup(m, nil, true)
@@ -29,7 +24,7 @@ for _, m in ipairs(MAPS) do
 		S.done()
 	end
 	local name = "clicks big button: in a fight, " .. m[1] .. ": on another tab its old place clicks what is drawn there"
-	if m[3] == 10000 then red(name, DEAD(m), f) else test(name, f) end
+	test(name, f)
 end
 
 -- in a fight, to another tab and back

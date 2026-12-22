@@ -83,6 +83,7 @@ end
 local function clickAndCount(w, d)
 	local b = d.env.WuberDriveButton
 	ok(T.H.visible(b), "the big button is on screen")
+	d.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
 	d:clickOn(b)
 	w:advance(1)
 	return busyTold(w)

@@ -24,6 +24,7 @@ end
 local function press(c)
 	local b = c.env.WuberDriveButton
 	ok(b and H.visible(b), c.player.name .. ": the big button")
+	c.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
 	return c:click(b)
 end
 
