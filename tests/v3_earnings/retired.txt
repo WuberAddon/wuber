@@ -1,0 +1,1 @@
+tests/v3_earnings/earnings_data_test.lua, its last test ("a real log: every word, square and bar equals today's page")  compared the data half with the old drawing, which is gone; page_test.lua compares every word, bar and square of the data with what is on the page, in the same twelve states

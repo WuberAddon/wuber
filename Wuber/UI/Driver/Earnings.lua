@@ -21,7 +21,7 @@ local INNER, PAD, Screen, WIDTH = ScreensMod.INNER, ScreensMod.PAD, ScreensMod.S
 local call, dr, money, now = ScreensMod.call, ScreensMod.dr, ScreensMod.money, ScreensMod.now
 local opts, safeScript, setShown = ScreensMod.opts, ScreensMod.safeScript, ScreensMod.setShown
 local st, toast = ScreensMod.st, ScreensMod.toast
-local T = W.Theme
+local T, UI = W.Theme, W.UI
 
 local DR = W.Drive
 local D = W.Driver
@@ -1662,6 +1662,7 @@ function Mod.RaincheckTip() return W.L["One summon later at no charge, given ins
 -- [data]
 local TONES = { "ramp1", "ramp2", "ramp3", "ramp4" } -- the ramp by name, faint to strong
 local NOTHING = {} -- never written
+local scratch = { {}, {} } -- the two grids a redraw reads (a week, and the longer period), filled again each time
 
 -- a table of last time's answer, to be filled again
 local function part(out, key)
@@ -1673,21 +1674,8 @@ local function part(out, key)
 	return t
 end
 
--- the item of `list` with this id, moved to place i (an item keeps its table by id, never by place)
-local function itemAt(list, i, id)
-	for j = i, #list do
-		if list[j].id == id then
-			list[i], list[j] = list[j], list[i]
-			return list[i]
-		end
-	end
-	table.insert(list, i, { id = id })
-	return list[i]
-end
-local function cutAfter(list, n) for i = #list, n + 1, -1 do list[i] = nil end end
-
 local function choice(list, i, value, label, tip)
-	local c = itemAt(list, i, value)
+	local c = UI.ItemAt(list, i, value)
 	c.value, c.label, c.tip = value, label, tip
 end
 
@@ -1713,10 +1701,10 @@ local function squareTone(e, best)
 end
 
 -- The heatmap as data, for this page and the console's side pane. `picked`: the tapped square's id (weekday * 24 + hour,
--- 0 = Sunday); `grid`: D.HeatGrid's answer when the caller has it (false: it has none).
+-- 0 = Sunday); `grid`: D.HeatGrid's answer when the caller has it (false: it has none). A square holds its own numbers too.
 function Mod.HeatData(days, scope, picked, out, grid)
 	out = out or {}
-	if grid == nil then grid = D.HeatGrid(days, scope) end
+	if grid == nil then grid = D.HeatGrid(days, scope, scratch[2]) end
 	grid = grid or nil
 	local bw, bh, best = D.BestSquare(grid)
 	out.has = grid ~= nil
@@ -1731,12 +1719,15 @@ function Mod.HeatData(days, scope, picked, out, grid)
 	out.picked = grid and N(picked) or nil
 	local rows, cells = part(out, "rows"), part(out, "cells")
 	for i, wd in ipairs(HM_ORDER) do
-		itemAt(rows, i, wd).day = HM_DAYS[wd]
+		UI.ItemAt(rows, i, wd).day = HM_DAYS[wd]
 		for h = 0, 23 do
 			local id = wd * 24 + h
-			local c = itemAt(cells, (i - 1) * 24 + h + 1, id)
+			local c = UI.ItemAt(cells, (i - 1) * 24 + h + 1, id)
 			c.wday, c.hour, c.on = wd, h, id == out.picked
-			c.tone, c.outline = squareTone(grid and grid[wd][h], best or 0)
+			local e = grid and grid[wd][h] or nil
+			c.tone, c.outline = squareTone(e, best or 0)
+			e = e or NOTHING
+			c.copper, c.rides, c.open, c.asks = e.copper or 0, e.rides or 0, e.open or 0, e.asks or 0
 		end
 	end
 	-- before a tap the words are the best square's
@@ -1768,7 +1759,7 @@ local function chartData(out, hours, target, span)
 	local top, any = math.max(target * 1.25, 10000), false
 	local bars = part(out, "bars")
 	for h = 0, 23 do
-		local e, b = hours[h] or NOTHING, itemAt(bars, h + 1, h)
+		local e, b = hours[h] or NOTHING, UI.ItemAt(bars, h + 1, h)
 		b.copper, b.open, b.rides, b.asks, b.span = N(e.copper) or 0, N(e.open) or 0, N(e.rides) or 0, N(e.asks) or 0, span
 		b.kind = b.open >= ENOUGH and "full" or b.open > 0 and "hollow" or "never"
 		if b.kind == "full" then top = math.max(top, b.copper / (b.open / 60)) end
@@ -1785,7 +1776,7 @@ local function chartData(out, hours, target, span)
 		if b.id < 5 then left = math.max(left, b.share) elseif b.id > 18 then right = math.max(right, b.share) end
 	end
 	out.title = W.L["Gold an hour, by time of day"]
-	out.caption = out.title .. " · " .. span
+	out.span = span
 	out.tip = W.L["Hollow: under 30 min open"]
 	out.less = any and W.LC("heat map key", "less") or nil
 	out.more = any and W.LC("heat map key", "more") or nil
@@ -1800,11 +1791,12 @@ local function topData(out, tot, scope, target, span, grid7)
 	local copper, open = N(tot.copper) or 0, N(tot.open) or 0
 	local per = open >= 1 and copper / (open / 60) or nil
 	out.figure, out.tone = per and gph(per) or "0g", per and "gold" or "off"
-	out.line = per and W.L["an hour open"] .. " · " .. span .. " · "
-		.. (per >= target and W.Lf("above your %s target", gph(target)) or W.Lf("target %s", gph(target)))
+	-- (what it is, what it averages, and how much of the target it is; before the first open minute: what to do)
+	out.unit = per and W.L["an hour open"] or nil
+	out.line = per and span .. " · " .. (per >= target and W.Lf("above your %s target", gph(target)) or W.Lf("target %s", gph(target)))
 		or W.L["Open for a while to see what you make an hour."]
+	out.aim = per and math.min(1, per / math.max(1, target)) or nil
 	out.rides, out.gold, out.open = W.Plural(N(tot.rides) or 0, "%d ride", "%d rides"), earned(copper), W.Lf("%s open", hoursText(open))
-	out.stats = out.rides .. " · " .. out.gold .. " · " .. out.open
 	local tips = N(tot.tips) or 0
 	out.statsTip = (tips > 0 and W.Format(W.LC("gratuity", "%s tips"), earned(tips)) .. " · " or "")
 		.. W.Plural(N(tot.asks) or 0, "%d rider asked", "%d riders asked")
@@ -1835,11 +1827,11 @@ local function splitData(out, advanced)
 	out.tip = W.L["Who cast and who clicked the portal since you opened. Every crew window counts the same way, so you all see the same numbers."]
 	local list = part(out, "rows")
 	for i, x in ipairs(rows) do
-		local r = itemAt(list, i, x.key or x.name)
+		local r = UI.ItemAt(list, i, x.key or x.name)
 		r.name = x.key == W.myKey and W.L["You"] or W.ShowName(x.name, "driver", "full")
 		r.words, r.gold = D.CutWords(x.casts, x.clicks), N(x.share) and earned(x.share) or nil
 	end
-	cutAfter(list, #rows)
+	UI.CutAfter(list, #rows)
 	return out
 end
 
@@ -1855,9 +1847,9 @@ local function thanksData(out)
 		for j = 1, i - 1 do
 			if list[j].at == e.at and list[j].name == e.name and list[j].text == e.text then same = same + 1 end
 		end
-		itemAt(rows, i, same > 1 and id .. " " .. same or id).words = W.Lf("%s: %s", W.ShowName(e.name, "rider", "as"), e.text)
+		UI.ItemAt(rows, i, same > 1 and id .. " " .. same or id).words = W.Lf("%s: %s", W.ShowName(e.name, "rider", "as"), e.text)
 	end
-	cutAfter(rows, #list)
+	UI.CutAfter(rows, #list)
 	return out
 end
 
@@ -1895,7 +1887,7 @@ function Mod.Data(arg, out)
 	local from, target = since(range), N(opts().target) or 100000
 	local tot, hours = dr("LogTotals", from, scope), nil
 	tot = type(tot) == "table" and tot or NOTHING
-	local grid7 = D.HeatGrid(7, scope) or false
+	local grid7 = D.HeatGrid(7, scope, scratch[1]) or false
 
 	out.title, out.advanced = W.L["Earnings"], advanced
 	out.range, out.scope = range, scope -- the lit choices are the ones the numbers use
