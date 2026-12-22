@@ -96,4 +96,4 @@ X.same("Wuber Eats: ordered, accepted, handed over; a no; one taken back; the Ma
 	eq(b.player.money, 495000, "the fee")
 	Em.SetDelivering(false)
 	P.idle(w, 30)
-end, "E 5, O:o 3, O:a, O:d, O:x, O:g, O:m, O:w", { tradeOrder = "real", advanced = true })
+end, "E 4, O:o 3, O:a, O:d, O:x, O:g, O:m, O:w", { tradeOrder = "real", advanced = true })

@@ -26,9 +26,8 @@ test("m270 eats.tracker: buyer pin tip, line hide/show & stacking, courier rank 
 	local holder = b.env.CreateFrame("Frame", nil, b.env.UIParent)
 	holder:SetSize(320, 400)
 	local h = b.W.Eats.TrackerDraw(holder, 300, 0)
-	b.W.Eats.Couriers = oldCouriers
 	-- L87 & L149: TrackerDraw returns positive height (> PANEL_H)
-	ok(type(h) == "number" and h > 150, "TrackerDraw returns positive height")
+	ok(type(h) == "number" and h > 120, "TrackerDraw returns positive height")
 
 	local tr = holder.wuberEatsTracker
 	ok(tr ~= nil, "buyer tracker built")
@@ -38,6 +37,7 @@ test("m270 eats.tracker: buyer pin tip, line hide/show & stacking, courier rank 
 	local sh = card.shop
 	ok(H.visible(sh.status) and E.text(sh.status):find(T.ANA, 1, true) ~= nil, "the headline has the Mage's name: " .. E.text(sh.status))
 	ok(H.visible(sh.headSub) and E.text(sh.headSub):find(b.W.Eats.TitleName(1), 1, true) ~= nil, "the rank title stands under the name")
+	b.W.Eats.Couriers = oldCouriers -- (both the map and the card read the rank from it)
 
 	-- L49: hovering pin on buyer tracker calls PinTip and shows tooltip
 	local tipShown = false

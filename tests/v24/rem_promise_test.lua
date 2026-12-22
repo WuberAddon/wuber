@@ -188,6 +188,8 @@ test("v24 simple promise: 3 the switch changes no saved value except advanced", 
 	r.W.UI.Toggle(true)
 	d.W.UI.Toggle(true)
 	w:advance(2)
+	-- (whoever looks at the channel first makes its empty saved table: here Ride home, which the switch draws behind the Drive tab)
+	for _, side in ipairs({ r, d }) do side.W.ChannelStatus() end
 	for _, side in ipairs({ r, d }) do
 		local before = copy(side.W.db)
 		local keyBefore = copy(side.W.Char())
