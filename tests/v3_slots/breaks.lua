@@ -2,7 +2,7 @@
 -- nothing on disk changes) and names the tests that must notice it, with words of the failure. Run by tests/v3_slots/proof_test.lua:
 --   WUBER_PROVE=1 lua5.1 tests/run.lua --files=v3_slots/proof_test
 -- { name, file = the test file, tests = { the start of a test's name, ... }, says = plain text of the failure, edits = { { file, find, put, times } } }
-local SECURE, SHARE = "UI/Secure.lua", "UI/Share.lua"
+local SECURE, SHARE, BUTTON = "UI/Secure.lua", "UI/Share.lua", "Drive/Button.lua"
 local function swap(file, find, put, times) return { file = file, find = find, put = put, times = times } end
 
 return {
@@ -84,4 +84,28 @@ return {
 		edits = { swap(SHARE, "return under or wanted or first", "return under or first") } },
 	{ name = "the mouse on another Share button does not bring the invisible one along", file = "share", tests = { "share: with two on the screen" }, says = "the second one",
 		edits = { swap(SHARE, '		W.Mod("UI.Secure").hookPillEnter(pill)', "") } },
+
+	-- button_size_test, button_layers_test: the big button (Drive/Button.lua)
+	{ name = "the big button keeps its own copy of the console's height", file = "button_size", tests = { "button size: the button asks the console" }, says = "one rider fewer",
+		edits = { swap(BUTTON, "	return D.MiniSize(rows)\n", "	return 240, rows and 90 + 48 * rows or 300, 4\n") } },
+	{ name = "a click in the window does not put the big button in front again", file = "button_layers",
+		tests = { "button layers: the map at FULLSCREEN_DIALOG 500 opens and the window is clicked" }, says = "a moment later",
+		edits = { swap(BUTTON, "	if not W.InCombat() then B.Place(true) return end\n", "	if not W.InCombat() then return end\n") } },
+	{ name = "in a fight a window that came over the big button stays there", file = "button_layers",
+		tests = { "button layers: in a fight, the map at HIGH 3 opens over", "button layers: in a fight, the map at FULLSCREEN 100 opens over" }, says = "the button lies over its slot at",
+		edits = { swap(BUTTON, "	win:SetFrameLevel(level)\nend\n", "end\n") } },
+	{ name = "in a fight the window is put under the open map to free the big button", file = "button_layers",
+		tests = { "button layers: in a fight, the map at FULLSCREEN_DIALOG 500 opens" }, says = "the window is not lowered under the map",
+		edits = { swap(BUTTON, "	if kit.StrataRank(strata) ~= ws or level ~= bl - 100 then return end\n", "	level = bl - 100\n") } },
+	{ name = "after a fight the big button goes to the place it was handed before it", file = "button_layers", tests = { "button layers: no map: a sheet opened in a fight" },
+		says = "the big button lies over the window", edits = { swap(BUTTON, "	return D.Slot() == slot and slot or nil\n", "	return slot\n") } },
+	{ name = "in a fight only a click puts the window back under the big button", file = "button_layers",
+		tests = { "button layers: in a fight, the map at HIGH 3 opens, then the window is shut" }, says = "opened again",
+		edits = { swap(BUTTON, "	if on ~= false then keepInFront() end\n", "") } },
+	{ name = "in a fight a slot that is a fraction off counts as gone", file = "button_layers", tests = { "button layers: in a fight, no map, then the window is shut" },
+		says = "opened again", edits = { swap(BUTTON, "local NEAR = 2\n", "local NEAR = 0.01\n") } },
+	{ name = "in a fight nobody looks at once when the window gets another size", file = "button_layers", tests = { "button layers: in a fight the window is made smaller" },
+		says = "in the next frame", edits = { swap(BUTTON, '	if key == "scale" then slotMoved() end\n', "") } },
+	{ name = "on the top layer the big button is as high as the tips", file = "button_layers", tests = { "button layers: with the map open the button's own tip" }, says = "the tip is above",
+		edits = { swap(BUTTON, "local TOP_LEVEL = 0 ", "local TOP_LEVEL = 1 ") } },
 }

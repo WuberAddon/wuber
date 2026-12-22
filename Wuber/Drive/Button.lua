@@ -21,9 +21,10 @@
 --   (You Drive, You Decide) a place the player gave it (W.Char().btnPos, per character; the account's old
 --   btnDB().pos is taken once) is never moved for the window: it lies above the window there, and the window opens beside it: UI.Window.
 -- Uses: Drive.Cast, Drive.Plan
--- Later: UI.Driver.Mini (D.MiniSize: how large the console under the button is)
+-- Later: UI.Driver.Mini (D.MiniSize: how large the console under the button is), UI.Driver.Console (D.Slot: whether the slot is still free)
 -- Events: listens On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, login, Listen DRIVE, Listen
---   DRIVE_CREW, Listen PROVIDER, Listen FOLD, login, On DISPLAY_SIZE_CHANGED, On UI_SCALE_CHANGED, Listen SETTINGS (miniScale); fires -
+--   DRIVE_CREW, Listen PROVIDER, Listen FOLD, login, On DISPLAY_SIZE_CHANGED, On UI_SCALE_CHANGED, On GLOBAL_MOUSE_DOWN,
+--   On GLOBAL_MOUSE_UP, Listen SETTINGS (miniScale, scale); fires -
 -- Standalone: no
 -- Test: tests/drive/button_test.lua
 -- From: Drive_Button.lua 1019-1615 (Wuber 2.2.1)
@@ -407,6 +408,28 @@ local function wanted()
 	return true
 end
 
+-- The layer of the docked button: always one that no click in the window can lift the window into (WuberFrame is a toplevel
+-- frame: the game raises it above every frame of its own strata whenever it is shown or clicked).
+--   the window in its usual layer: FULLSCREEN_DIALOG, a hundred levels above it, as its other secure overlays (the author 18 Nov);
+--   (3.0.0) the window in that layer itself (the world map is open, or it was opened from the game's Options), or the map at the
+--   top of it: TOOLTIP, at a LOW level. In a fight the button can't be moved, and once its slot is gone the window goes above it
+--   there: at the last level (10000) nothing could, and its old place was a dead spot.
+local TOP_LEVEL = 0 -- (tips stand on TOOLTIP too, at level 1: they stay over the button)
+local function dockLayer()
+	local win, kit = WuberFrame, W.Mod("UI.Kit")
+	local wl = win and N(win:GetFrameLevel()) or 0
+	local strata, level = "FULLSCREEN_DIALOG", math.min(10000, wl + 100)
+	if not (kit and kit.OverMap and kit.StrataRank) then return strata, level end
+	local usual, mapKey = kit.StrataRank(strata), nil
+	strata, level, mapKey = kit.OverMap(strata, level)
+	local wr = win and win.GetFrameStrata and kit.StrataRank(win:GetFrameStrata()) or 0
+	-- (the map shows: the window follows it into that layer within a second, so the button does not wait for it)
+	if wr < usual and (mapKey or "") == "" then return strata, level end
+	level = wr > usual and math.min(10000, wl + 100) or TOP_LEVEL
+	strata, level = kit.OverMap("TOOLTIP", level, false)
+	return strata, level
+end
+
 local function placeDocked(b, slot)
 	-- (issue 11) while the window is dragged out of combat the card is anchored to its slot, so it moves with
 	-- the window every frame; nothing here moves it until the drag ends
@@ -417,26 +440,8 @@ local function placeDocked(b, slot)
 	local ue = N(UIParent:GetEffectiveScale())
 	if not (l and bt and w and h and se and ue) or w <= 0 or h <= 0 or ue <= 0 then return false end
 	local s = se / ue
-	local win = WuberFrame
-	-- (the author 18 Nov) a strata above the window, like its other secure overlays: WuberFrame is a
-	-- toplevel frame, which the game raises above every frame of its own strata whenever it is
-	-- shown or clicked, so in that strata the button ended under its slot and clicks fell on the
-	-- slot. Frame levels stop at 10000.
-	local strata = "FULLSCREEN_DIALOG"
-	local level = math.min(10000, ((win and N(win:GetFrameLevel())) or 0) + 100)
-	-- the open world map too: it is raised to the top of its layer when the game opens it, which may be after the
-	-- button was placed (the Drive tab up, then the map): the button goes above it, and back when the map shuts
 	local kit = W.Mod("UI.Kit")
-	if kit and kit.OverMap then strata, level = kit.OverMap(strata, level) end
-	-- (2.9.5) over the open map the window shares this strata and may be raised to the very top (levels stop at 10000): with
-	-- no room left above it there, the button goes one strata up, or it lay behind the window (no words, no click)
-	if win and kit and kit.StrataRank and win.GetFrameStrata and strata ~= "TOOLTIP" then
-		local wr, sr = kit.StrataRank(win:GetFrameStrata()), kit.StrataRank(strata)
-		local wl = N(win:GetFrameLevel()) or 0
-		if wr > sr or (wr == sr and level < wl + 100) then
-			strata, level = "TOOLTIP", wr > kit.StrataRank("FULLSCREEN_DIALOG") and math.min(10000, wl + 100) or 1
-		end
-	end
+	local strata, level = dockLayer()
 	local sx, sy = 0, 0
 	if kit and kit.ScreenOrigin then sx, sy = kit.ScreenOrigin() end
 	local sig = ("D%.1f:%.1f:%.1f:%.1f:%.4f:%s:%d:%.1f:%.1f"):format(l, bt, w, h, s, tostring(strata), level, sx, sy)
@@ -892,13 +897,24 @@ local function subWords(plan)
 	return plan.sub
 end
 
+-- The slot handed over, while it is still free: a sheet, a card or another page may have come over it in a fight, when nothing
+-- could be handed back, and the button is loaded again the moment the fight ends. (A drag keeps its slot until the drop.)
+local function dockedSlot()
+	local slot = state.docked
+	if not slot or not (slot.IsVisible and slot:IsVisible()) then return nil end
+	local D, U = W.Driver, W.UI
+	local ui = type(D) == "table" and type(D.ui) == "table" and D.ui or nil
+	if state.following or not (ui and ui.console and ui.console.slot == slot) or type(D.Slot) ~= "function" then return slot end
+	if type(U) == "table" and type(U.state) == "table" and U.state.moving then return slot end
+	return D.Slot() == slot and slot or nil
+end
+
 -- Places and shows (or hides) the button as things stand. Out of combat only.
 function B.Place(fromTick)
 	local b = DR.button
 	if not b or W.InCombat() then return end
 	local prevSig, prevShown = state.sig, b:IsShown() == true
-	local slot = state.docked
-	if slot and not (slot.IsVisible and slot:IsVisible()) then slot = nil end
+	local slot = dockedSlot()
 	if slot and not placeDocked(b, slot) then slot = nil end
 	local was = state.dockedNow
 	state.dockedNow = slot ~= nil
@@ -948,7 +964,7 @@ local function windowDrag(on)
 	local b = DR.button
 	-- (T243-2) in a fight the window moves away from the button, which cannot follow: its look is taken off at once (alpha and its
 	-- own words only), and the 1 s dock check brings it back should the window be put back where it was
-	if on and b and W.InCombat() then B.CombatView(false) return end
+	if on and b and W.InCombat() then B.CombatView(false, true) return end
 	if on then
 		if not b or W.InCombat() or not state.dockedNow or not state.docked then return end
 		local slot = state.docked
@@ -999,8 +1015,18 @@ function B.MiniRows()
 	return state.miniRows
 end
 
+-- (3.0.0) the window got another size in a fight (its scale, folded or unfolded): the slot is somewhere else now, and the button
+-- can't follow: looked at in the next frame, not at the next tick of the dock (1 s), when it had taken clicks meant for the page
+local function slotMoved()
+	if not state.dockedNow or not W.InCombat() then return end
+	W.After(0, function()
+		local D = W.Driver
+		if type(D) == "table" and type(D.SyncDock) == "function" then W.Safe("drive dock", D.SyncDock) end
+	end)
+end
 -- (2.9.0) the console's own size changed (UI.SetDriveSize): the room under the button is worked out again
 W.Listen("SETTINGS", function(key)
+	if key == "scale" then slotMoved() end
 	if key ~= "miniScale" then return end
 	state.sig = nil
 	W.AfterCombat(function() B.Place() end)
@@ -1153,15 +1179,47 @@ W.On("PLAYER_REGEN_DISABLED", function()
 	paint(b, paused, true)
 end)
 
+-- (3.0.0) A click in the window, or its opening, may have raised it over the docked button (the map was opened since the button was
+-- placed). Out of a fight the button is placed again at once. In a fight it can't be lifted, so the window (a plain frame there, else
+-- it is left alone) goes back under it, unless the open map would then lie over the window.
+local function keepInFront()
+	local b, win, kit = DR.button, WuberFrame, W.Mod("UI.Kit")
+	if not (b and win and kit and kit.StrataRank) or not state.dockedNow or state.combatHidden or state.following then return end
+	if not W.InCombat() then B.Place(true) return end
+	local bs, ws = kit.StrataRank(b:GetFrameStrata()), kit.StrataRank(win:GetFrameStrata())
+	local bl, wl = N(b:GetFrameLevel()) or 0, N(win:GetFrameLevel()) or 0
+	if ws ~= bs or wl + 100 <= bl or bl < 100 then return end
+	local okp, prot = pcall(win.IsProtected, win)
+	if not okp or prot then return end
+	local strata, level = kit.OverMap(str(win:GetFrameStrata()) or "", bl - 100, false)
+	if kit.StrataRank(strata) ~= ws or level ~= bl - 100 then return end
+	win:SetFrameLevel(level)
+end
+
 -- (#204) In a fight the button cannot be moved, hidden or docked, and it is docked over the Drive tab's slot. When
 -- that slot goes away (another tab, Settings, a pushed page, the window closed or moved) the paused look would stay
 -- drawn over whatever is there now. Allowed in combat: alpha and the button's own font strings. on == false hides the
 -- look; true brings it back. Only a button that is docked at the moment (state.dockedNow) is touched: a floating one
 -- keeps its look, it has its place on the screen. The mouse is not changeable here: a click on it does nothing (the
 -- plan is the empty paused one) and the next PLAYER_REGEN_ENABLED restores everything.
-function B.CombatView(on)
+-- (3.0.0) A window that was shut and opened again in the fight stands a fraction of a unit off its old place, and the dock took
+-- the slot for gone until the fight was over: near enough (NEAR, on the screen) is back. away: it really goes (a drag begins).
+local NEAR = 2
+local function atSlot(b)
+	local D = W.Driver
+	local slot = type(D) == "table" and type(D.Slot) == "function" and D.Slot() or nil
+	if not slot then return false end
+	local bs, ss = N(b:GetEffectiveScale()), N(slot:GetEffectiveScale())
+	for _, get in ipairs({ "GetLeft", "GetBottom", "GetRight", "GetTop" }) do
+		local x, y = N(b[get](b)), N(slot[get](slot))
+		if not (bs and ss and x and y) or math.abs(x * bs - y * ss) > NEAR then return false end
+	end
+	return true
+end
+function B.CombatView(on, away)
 	local b = DR.button
 	if not b or not W.InCombat() then return end
+	if on == false and not away and state.dockedNow and atSlot(b) then on = true end
 	if on == false then
 		if not state.dockedNow or state.combatHidden then return end
 		state.combatHidden = true
@@ -1179,7 +1237,12 @@ function B.CombatView(on)
 		if type(plan) ~= "table" then plan = { marks = {}, paused = true, color = "off", title = W.L["Paused during combat"], sub = W.L["the button works again after the fight"] } end
 		paint(b, plan, true)
 	end
+	if on ~= false then keepInFront() end
 end
+
+local function clicked() if state.dockedNow then W.After(0, keepInFront) end end
+W.On("GLOBAL_MOUSE_DOWN", clicked)
+W.On("GLOBAL_MOUSE_UP", clicked)
 
 W.On("PLAYER_REGEN_ENABLED", function()
 	if state.combatHidden then
@@ -1600,6 +1663,7 @@ end)
 -- (round 19 review) the window folded or unfolded: room is made for its new box at once (the
 -- ticker's settled box would leave the button under the wide phone for half a second)
 W.Listen("FOLD", function()
+	slotMoved()
 	local b = DR.button
 	if not b or W.InCombat() or state.dockedNow then return end
 	local live = windowBox()
