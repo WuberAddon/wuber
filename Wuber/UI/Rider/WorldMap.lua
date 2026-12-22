@@ -4,7 +4,7 @@
 --   fallback), dashed flight routes, boats, driver pins, bounty coins and the rider's dot; the continent
 --   you are on gets the focus; the pane's Here/World control.
 -- API: WorldMap.Build, WorldMap.Show, WorldMap.Refresh, WorldMap.Probe, WorldMap.Project, WorldMap.Wanted,
---   WorldMap.Box, WorldMap.CutEdge
+--   WorldMap.Box, WorldMap.CutEdge, WorldMap.Data, WorldMap.Acts
 -- Internals: drawOwn (2.3.2: your own "You" pin while you are open as a driver; a tap opens the Drive tab); spread
 --   (round 31: driver pins of places so close they would overlap are pushed apart, inside their continent's box)
 -- (2.3.2, S7) A price tag near a continent box's right edge sits left of its pin; the focus ring is centred on a
@@ -742,6 +742,10 @@ local function wordsWidth(fs, text)
 	return w > 0 and math.ceil(w) or (#text * 6)
 end
 
+-- Version 3: what the view shows as plain data, and what its clicks do. The drawing in the rest of this file is still
+-- today's: it only shares the three small helpers just below and ZEPPELIN.
+-- Tests: tests/v3_world/data_test.lua
+-- [data]
 -- (r33, HUNT-55) the wishes riders pinned are shown only while Settings > Driving "Show what riders want" is on
 local function watching()
 	local d = W.db and W.db.drive
@@ -763,6 +767,372 @@ local function waitLine(d)
 	if q then return W.Lf("%s in the queue", q) end
 	return nil
 end
+
+-- One item of a list, by id: last time's table for the same thing when there is one (moved to place i), else a new one.
+local function itemAt(list, i, id)
+	for k = i, #list do
+		if list[k].id == id then
+			list[i], list[k] = list[k], list[i]
+			return list[i]
+		end
+	end
+	local e = { id = id }
+	if list[i] then list[#list + 1] = list[i] end
+	list[i] = e
+	return e
+end
+
+local function trim(list, n)
+	for k = #list, n + 1, -1 do list[k] = nil end
+	return list
+end
+
+-- A pin's click as an offer. A pin has no words of its own: its label is the tooltip's title.
+local function pinOffer(e, label, tip, act, arg)
+	local o = e.offer or {}
+	e.offer = o
+	o.label, o.tip, o.act, o.arg = label, tip, act, arg
+end
+
+local function at(e, cont, wx, wy) e.cont, e.wx, e.wy = cont, wx, wy end
+
+-- A place on a continent this map draws: cont, wx, wy, the place; nil when it is unknown or elsewhere.
+local function placeHere(name)
+	local cont, wx, wy, p = placeWorld(name)
+	if cont and WM.BOX[cont] then return cont, wx, wy, p end
+end
+
+-- The zeppelin towers (W.TAXI node ids): a crossing between two of them is a zeppelin, any other a boat
+local ZEPPELIN = { [11] = true, [20] = true, [23] = true }
+
+-- Both continents, Kalimdor first. where: "here" (you are on it), "other", or "unknown" for both when the game can't say.
+-- bounds and cal are what the map is laid out with (see layout and affineOf); calKey changes when cal does.
+local function continentsOf(out, here)
+	local list = out.continents or {}
+	out.continents = list
+	local FT = W.Mod("Core.FlightTimes")
+	for i, cont in ipairs({ 1, 0 }) do
+		local e = itemAt(list, i, cont)
+		e.name = WM.BOX[cont].name
+		e.where = here == nil and "unknown" or here == cont and "here" or "other"
+		e.tone = here == cont and "accent" or "muted"
+		local b = type(W.TAXI_BOUNDS) == "table" and W.TAXI_BOUNDS[cont] or nil
+		e.bounds = type(b) == "table" and (e.bounds or { b[1], b[2], b[3], b[4] }) or nil
+		local c = type(FT) == "table" and type(FT.MapCal) == "function" and call(FT.MapCal, cont) or nil
+		local key = type(c) == "table" and ("%.9g %.9g %.9g %.9g %.9g %.9g"):format(c.a, c.b, c.c, c.d, c.e, c.f) or nil
+		if key ~= e.calKey then e.calKey, e.cal = key, key and { a = c.a, b = c.b, c = c.c, d = c.d, e = c.e, f = c.f } or nil end
+	end
+end
+
+local function forSide(n, s) return type(n) == "table" and type(n[5]) == "string" and n[5]:find(s, 1, true) ~= nil end
+
+-- The part that only the side decides: lines (flight legs by id, then the crossings) and points (every flight master:
+-- the map is cropped to all of them; shown: the ones your side uses). Made once a side.
+local function staticOf(out, s)
+	local lines, points = {}, {}
+	out.lines, out.points, out.linesFor = lines, points, s
+	local nodes = type(W.TAXI) == "table" and W.TAXI.nodes or {}
+	for key, p in pairs(type(W.TAXI_PATHS) == "table" and W.TAXI_PATHS or {}) do
+		local a, b = key:match("^(%d+):(%d+)$")
+		local na, nb = nodes[tonumber(a or "")], nodes[tonumber(b or "")]
+		if forSide(na, s) and forSide(nb, s) and WM.BOX[na[2]] and #p >= 4 then
+			local pts = {}
+			for i = 1, #p - #p % 2 do pts[i] = p[i] end
+			lines[#lines + 1] = { id = key, kind = "flight", cont = na[2], to = na[2], pts = pts }
+		end
+	end
+	table.sort(lines, function(x, y) return x.id < y.id end)
+	local B = type(W.TAXI) == "table" and type(W.TAXI.boats) == "table" and W.TAXI.boats or {}
+	for i = 1, #B - 2, 3 do
+		local na, nb = nodes[B[i]], nodes[B[i + 1]]
+		if B[i + 2] == s and forSide(na, s) and forSide(nb, s) and WM.BOX[na[2]] and WM.BOX[nb[2]] then
+			lines[#lines + 1] = { id = B[i] .. "~" .. B[i + 1], kind = "boat", cont = na[2], to = nb[2],
+				pts = { na[3], na[4], nb[3], nb[4] } }
+		end
+	end
+	for id, n in pairs(nodes) do
+		if WM.BOX[n[2]] then
+			points[#points + 1] = { id = id, cont = n[2], wx = n[3], wy = n[4], place = n[1], shown = forSide(n, s) }
+		end
+	end
+	table.sort(points, function(x, y) return x.id < y.id end)
+end
+
+-- Which pin each driver of the list belongs to: driver -> { id, cont, wx, wy }; none for a driver this map can't place.
+-- At a place Wuber doesn't know, drivers share a pin when they stand within SPOT yards of the first of them by key. That
+-- pin is named after her, so neither a walk nor the order of the list changes its id.
+local SPOT = 70 -- (about a pixel)
+local function pinsOf(list)
+	local pinOf, loose, spots = {}, {}, {}
+	for _, d in ipairs(list) do
+		if type(d) == "table" and S(d.dest) then
+			local cont, wx, wy, p = placeWorld(d.dest)
+			if not cont and d.mapID and d.x and d.y then cont, wx, wy = W.WorldPos(d.mapID, d.x, d.y) end
+			if N(cont) and WM.BOX[cont] and N(wx) and N(wy) then
+				pinOf[d] = { id = p and W.NormPlace(p.name) or nil, cont = cont, wx = wx, wy = wy }
+				if not p then loose[#loose + 1] = d end
+			end
+		end
+	end
+	table.sort(loose, function(a, b) return a.key < b.key end)
+	for _, d in ipairs(loose) do
+		local me, shared = pinOf[d], nil
+		for _, s in ipairs(spots) do
+			if not shared and s.cont == me.cont and (s.wx - me.wx) ^ 2 + (s.wy - me.wy) ^ 2 <= SPOT ^ 2 then shared = s end
+		end
+		if not shared then
+			me.id = "at:" .. d.key
+			spots[#spots + 1] = me
+		end
+		pinOf[d] = shared or me
+	end
+	return pinOf
+end
+
+-- One pin a place, for every driver the list shows (open, busy, paused).
+local function driversOf(out)
+	local list = type(UI.Drivers) == "function" and call(UI.Drivers) or nil
+	if type(list) ~= "table" then list = {} end
+	local pinOf, groups, order = pinsOf(list), {}, {}
+	for _, d in ipairs(list) do
+		local pin = pinOf[d]
+		if pin then
+			local g = groups[pin.id]
+			if not g then
+				g = { id = pin.id, cont = pin.cont, wx = pin.wx, wy = pin.wy, weight = -1 }
+				groups[pin.id] = g
+				order[#order + 1] = g
+			end
+			g[#g + 1] = d
+			-- who speaks for the place: an open driver before any other, then the most prominent
+			local v = type(UI.Prominence) == "function" and N((call(UI.Prominence, d, list))) or 0
+			if d.state == "open" then v = v + 1000 end
+			if v > g.weight then g.best, g.weight = d, v end
+		end
+	end
+	-- the three strongest places get a price tag (the drawing leaves one out where it would cover something)
+	table.sort(order, function(a, b)
+		if a.weight ~= b.weight then return a.weight > b.weight end
+		local pa, pb = N(a.best.price) or 0, N(b.best.price) or 0
+		if pa ~= pb then return pa < pb end
+		return a.id < b.id
+	end)
+	for rank, g in ipairs(order) do g.rank = rank end
+	table.sort(order, function(a, b) return a.id < b.id end)
+	local pins, n = out.drivers or {}, math.min(#order, WM.PINS)
+	out.drivers = pins
+	for i = 1, n do
+		local g = order[i]
+		local e, d, open = itemAt(pins, i, g.id), g.best, g.best.state == "open"
+		at(e, g.cont, g.wx, g.wy)
+		e.key, e.place, e.state, e.price = d.key, d.dest, d.state, N(d.price) or 0
+		e.tone, e.dim = d.creator and "gold" or open and "accent" or "muted", not open
+		e.crown = d.creator and "creator" or d.vig and "vig" or nil
+		e.count = #g > 1 and tostring(#g) or nil
+		e.tag = g.rank <= WM.TAGS and money(d.price) or nil
+		local lines = {}
+		for _, o in ipairs(g) do
+			local wait = o.state == "open" and waitLine(o)
+			lines[#lines + 1] = o.short .. " · " .. money(o.price)
+				.. (o.state == "paused" and W.L[" · paused"] or o.state ~= "open" and W.L[" · busy"] or wait and " · " .. wait or "")
+		end
+		lines[#lines + 1] = open and W.Lf("Click to book %s.", d.short) or W.L["Click to see this driver."]
+		pinOffer(e, W.Lf("To %s", W.PlaceLabel(d.dest)), table.concat(lines, "\n"), "driver", d.key)
+	end
+	trim(pins, n)
+end
+
+-- Your own pin while riders can see you as a driver (never for a private beacon: b.only).
+local function ownOf(out)
+	local b = type(W.DriverBeacon) == "function" and call(W.DriverBeacon) or nil
+	local cont, wx, wy
+	if type(b) == "table" and not b.only then
+		if S(b.dest) then cont, wx, wy = placeWorld(b.dest) end
+		if not cont and N(b.mapID) and N(b.x) and N(b.y) then cont, wx, wy = W.WorldPos(b.mapID, b.x, b.y) end
+	end
+	if not (N(cont) and WM.BOX[cont]) then out.own = nil return end
+	local e = out.own or { id = "own" }
+	out.own = e
+	at(e, cont, wx, wy)
+	e.tag = W.L["You"]
+	pinOffer(e, W.L["You, as a driver"], W.Lf("Riders see you in %s for %s.", W.PlaceLabel(S(b.destShown) or S(b.dest)) or W.L["your place"],
+		money(N(b.price) or 0)) .. " " .. W.L["You can't book yourself. Click to open the Drive tab."], "drive")
+end
+
+-- The wishes ("bounties"): one coin a place. others: riders beside you; mine: you want to go there too.
+local function wishesOf(out)
+	local list, n = out.wishes or {}, 0
+	out.wishes = list
+	local function add(place, riders, mine)
+		local cont, wx, wy, p = placeHere(place)
+		if not cont then return end
+		local id = W.NormPlace(p.name)
+		for i = 1, n do
+			if list[i].id == id then
+				list[i].others, list[i].mine = list[i].others + (mine and 0 or riders), list[i].mine or mine
+				return
+			end
+		end
+		if n >= WM.PINS then return end
+		n = n + 1
+		local e = itemAt(list, n, id)
+		at(e, cont, wx, wy)
+		e.place, e.others, e.mine = place, mine and 0 or riders, mine
+	end
+	local B = type(W.Bounty) == "table" and W.Bounty or {}
+	local wanted = watching() and type(B.Demand) == "function" and call(B.Demand) or nil
+	for _, w in ipairs(type(wanted) == "table" and wanted or {}) do
+		if type(w) == "table" and S(w.place) then add(S(w.place), N(w.riders) or 1, false) end
+	end
+	local my = type(B.Mine) == "function" and call(B.Mine) or nil
+	if type(my) == "table" and S(my.place) then add(S(my.place), 1, true) end
+	trim(list, n)
+	for _, e in ipairs(list) do
+		e.count = tostring(math.min(99, e.others + (e.mine and 1 or 0)))
+		e.title = W.Lf("Wanted: %s", W.PlaceLabel(e.place))
+		e.tip = (e.mine and W.L["Your bounty. "] or "")
+			.. (e.others == 1 and W.L["1 rider wants to go here. "] or e.others > 1 and W.Lf("%s riders want to go here. ", e.others) or "")
+			.. W.L["A bounty is a wish, not a payment."]
+	end
+end
+
+-- The flight you would take, leg by leg in world yards; nil without a place to go or a way there. A crossing's first point
+-- is on cont, its last on to. crossing: the id of the first leg over the sea, with the words for the arrow at the cut.
+local function routeOf(out, from, to)
+	local ids = to and type(W.FlightRoute) == "function" and call(W.FlightRoute, from, to) or nil
+	if type(ids) ~= "table" then out.route = nil return end
+	local nodes = type(W.TAXI) == "table" and W.TAXI.nodes or {}
+	local r, id = out.route or { legs = {} }, table.concat(ids, ">")
+	local n = r.id == id and #r.legs or 0 -- (the same way as last time: its legs stand)
+	for i = 1, r.id == id and 0 or #ids - 1 do
+		local a, b = ids[i], ids[i + 1]
+		local na, nb = nodes[a], nodes[b]
+		if na and nb and WM.BOX[na[2]] and WM.BOX[nb[2]] then
+			local p = type(W.TAXI_PATHS) == "table" and W.TAXI_PATHS[math.min(a, b) .. ":" .. math.max(a, b)] or nil
+			local pts
+			if p then
+				pts = {}
+				for k = 1, #p - 1, 2 do
+					local q = a > b and #p - #p % 2 - k or k -- (a saved path runs from the lower id to the higher)
+					pts[k], pts[k + 1] = p[q], p[q + 1]
+				end
+			else
+				pts = { na[3], na[4], nb[3], nb[4] }
+			end
+			if #pts >= 4 then
+				n = n + 1
+				local e = itemAt(r.legs, n, a .. ":" .. b)
+				e.kind = p and "flight" or (ZEPPELIN[a] and ZEPPELIN[b]) and "zeppelin" or "boat"
+				e.cont, e.to, e.pts = na[2], nb[2], pts
+			end
+		end
+	end
+	trim(r.legs, n)
+	if n == 0 then out.route = nil return end
+	out.route = r
+	r.id = id
+	local SeaMod = W.Mod("UI.Rider.SeaRoute")
+	local split = type(SeaMod) == "table" and SeaMod.Split(r.legs, r.legs[1].cont) or {}
+	r.crossing = split.cross and split.cross.id or nil
+	r.onward = split.cross and (split.word == "zeppelin" and W.L["continues by zeppelin"] or W.L["continues by boat"]) or nil
+end
+
+-- Mod.Data(arg, out) -> out: all the world view shows, in words and world yards (cont 1 Kalimdor, 0 the Eastern Kingdoms;
+-- wx north, wy west). Where a yard falls in the pane, and what gives way to what, is the drawing's (Project, spread).
+-- arg: { route = { from =, to = }, focus = place name, mode = "here" | "world" }, each optional. mode is for a pane told what
+-- to show (a tip's "Show me"); without it the player's saved pick counts.
+--   mode; views   the Here/World control: { id, on, offer }
+-- and while mode is "world" (nil otherwise):
+--   continents    { id, name, where, tone, bounds, cal, calKey }
+--   side          "H" or "A" (unknown counts as Horde); lines { id, kind, cont, to, pts } and points { id, cont, wx, wy, place,
+--                 shown, title, tip }: their number and places change only with side
+--   drivers       { id, cont, wx, wy, key, place, state, price, tone, dim, crown, count, tag, offer }
+--   own, me       your pin as a driver { cont, wx, wy, tag, offer }; where you stand { cont, wx, wy }
+--   wishes        { id, cont, wx, wy, place, count, others, mine, title, tip }
+--   route         { id, legs = { id, kind, cont, to, pts }, crossing, onward }
+--   focus         { id, cont, wx, wy, wish }: the ringed place; id as in drivers and wishes, wish: a coin lies there
+--   legend        { id, text }
+function Mod.Data(arg, out)
+	arg, out = type(arg) == "table" and arg or {}, out or {}
+	local mode = arg.mode
+	if mode ~= "here" and mode ~= "world" then mode = Mod.Wanted() end
+	out.mode = mode
+	local V = out.views or {}
+	out.views = V
+	for i, id in ipairs({ "here", "world" }) do
+		local e = itemAt(V, i, id)
+		e.on = id == mode
+		pinOffer(e, id == "here" and W.L["Here"] or W.L["World"], id == "here" and W.L["The zone you're in, with drivers near you."]
+			or W.L["Both continents: flight routes, drivers and bounties."], "view", id)
+	end
+	if mode == "here" then
+		out.continents, out.side, out.lines, out.points, out.linesFor, out.legend = nil, nil, nil, nil, nil, nil
+		out.drivers, out.own, out.wishes, out.me, out.route, out.focus = nil, nil, nil, nil, nil, nil
+		return out
+	end
+	continentsOf(out, hereCont())
+	local known = side()
+	out.side = known or "H"
+	if out.linesFor ~= out.side then staticOf(out, out.side) end
+	for _, e in ipairs(out.points) do
+		if e.shown then e.title, e.tip = W.PlaceLabel(e.place), W.L["A flight master."] end
+	end
+	driversOf(out)
+	ownOf(out)
+	wishesOf(out)
+	local cont, wx, wy = W.WorldPos(W.MyPosition())
+	if N(cont) and WM.BOX[cont] and N(wx) and N(wy) then
+		out.me = out.me or { id = "me" }
+		at(out.me, cont, wx, wy)
+	else
+		out.me = nil
+	end
+	local r = type(arg.route) == "table" and arg.route or {}
+	routeOf(out, S(r.from), S(r.to))
+	local to = S(arg.focus) or S(r.to)
+	local fc, fx, fy, fp
+	if to then fc, fx, fy, fp = placeHere(to) end
+	if fc then
+		local f = out.focus or {}
+		out.focus = f
+		f.id = W.NormPlace(fp.name)
+		at(f, fc, fx, fy)
+		f.wish = false
+		for _, w in ipairs(out.wishes) do if w.id == f.id then f.wish = true end end
+	else
+		out.focus = nil
+	end
+	local L = out.legend or {}
+	out.legend = L
+	itemAt(L, 1, "flight").text = W.L["Flight"]
+	itemAt(L, 2, "boat").text = known == "H" and W.L["Boat or zeppelin"] or W.L["Boat"]
+	itemAt(L, 3, "driver").text = W.L["Driver"]
+	itemAt(L, 4, "bounty").text = W.L["Bounty"]
+	return out
+end
+
+-- [acts]
+Mod.Acts = {
+	-- the Here/World control: the pick is saved for the whole account
+	view = function(mode)
+		if mode ~= "here" and mode ~= "world" then return false, "view" end
+		if type(W.db) ~= "table" then return false, "saved" end
+		W.db.mapView = mode
+		return true
+	end,
+	-- a driver's pin: her page. Books nothing
+	driver = function(key)
+		if not S(key) then return false, "driver" end
+		if UI.Show("confirm", key) == false then return false, "closed" end
+		return true
+	end,
+	-- your own pin
+	drive = function()
+		if UI.SelectTab("Drive") == false then return false, "closed" end
+		return true
+	end,
+}
+-- [end]
 
 local function pinFor(wm, i)
 	local p = wm.pins[i]
@@ -1241,8 +1611,6 @@ local function drawRider(wm)
 end
 
 -- The chosen route (Confirm): the flight the rider would take, leg by leg along the splines.
--- the zeppelin towers (W.TAXI node ids): a crossing between two of them is a zeppelin, any other a boat
-local ZEPPELIN = { [11] = true, [20] = true, [23] = true }
 
 local function drawGold(wm)
 	release(wm.gold)
