@@ -49,3 +49,119 @@ test("setshell: Settings and Help, closed and opened again in the same moment, a
 		T.clean(w)
 	end
 end)
+
+-- On the glass a page has no wall: two of them on screen would show through each other.
+test("setshell: only one page is on screen at any moment while Settings and Help come and go", function()
+	for _, wide in ipairs({ false, true }) do
+		local w, c, UI = open({ wide = wide })
+		local st = UI.settings
+		local function watch(what, settled)
+			for i = 1, 14 do
+				local n = 0
+				for _, f in ipairs({ UI.GetTab("Ride"), st.panel, st.help.panel }) do
+					if f and H.visible(f) and f:GetAlpha() > 0.02 then n = n + 1 end
+				end
+				ok(n <= 1, what .. ": " .. n .. " pages at step " .. i)
+				w:advance(0.05)
+			end
+			ok(H.visible(settled()) and near(settled():GetLeft(), UI.state.win:GetLeft()), what .. ": in its place")
+		end
+		local function settings() return st.panel end
+		local function help() return st.help.panel end
+		local function ride() return UI.GetTab("Ride") end
+		UI.OpenSettings() watch("Settings comes", settings)
+		UI.OpenHelp("settings") watch("Help comes", help)
+		ok(UI.SettingsShown(), "Settings is still open behind it")
+		UI.CloseHelp() watch("Help goes", settings)
+		UI.OpenHelp("settings") w:advance(1)
+		UI.CloseSettings() watch("both go", ride)
+		ok(not UI.SettingsShown() and not UI.HelpShown() and not UI.state.settingsOpen, "all closed")
+		eq(#w.errors, 0, table.concat(w.errors, "; "))
+		T.clean(w)
+	end
+end)
+
+local function centre(f) return f:GetLeft() + f:GetWidth() / 2, f:GetBottom() + f:GetHeight() / 2 end
+
+-- The second half of a double click would press the row that came to lie under the mouse.
+test("setshell: a double click opens a section or a match and presses nothing in it", function()
+	for _, how in ipairs({ "section", "match" }) do
+		local w, c, UI, Panel = open()
+		UI.OpenSettings()
+		w:advance(1)
+		local st = UI.settings
+		local from
+		if how == "section" then
+			for _, b in ipairs(st.find.cards) do if b.key == "sound" then from = b end end
+		else
+			Panel.search("sound")
+			w:advance(0.5)
+			for _, b in ipairs(st.find.items) do if not from and H.visible(b) and b.m.key == "sound" then from = b end end
+		end
+		local x, y = centre(from)
+		local heard = {}
+		c:clickAt(x, y)
+		c.W.Listen("SETTINGS", function(key) heard[#heard + 1] = tostring(key) end)
+		eq(st.view, "section", how .. ": it is open")
+		-- wherever the rows come to lie, nothing answers yet
+		for _, wait in ipairs({ 0.05, 0.1, 0.15 }) do
+			w:advance(wait)
+			for at = st.clip:GetBottom() + 4, st.clip:GetTop() - 4, 8 do c:clickAt(x, at) end
+		end
+		eq(st.view, "section", how .. ": still open")
+		eq(table.concat(heard, " "), "", how .. ": nothing was changed")
+		w:advance(0.5)
+		local t = st.controls.sound
+		local was = c.W.db.sound ~= false
+		c:scrollIntoView(t)
+		c:clickOn(t)
+		eq(c.W.db.sound ~= false, not was, how .. ": and then a click works")
+		-- opened by the addon itself (a link on another screen) there is nothing to wait for
+		UI.CloseSettings() w:advance(1)
+		UI.OpenSettings("sound") w:advance(0.35)
+		ok(not (st.guard and H.visible(st.guard)), how .. ": no wait when the addon opens it")
+		T.clean(w)
+	end
+end)
+
+test("setshell: a match whose place another took while the button was down opens nothing", function()
+	local w, c, UI, Panel = open()
+	UI.OpenSettings()
+	Panel.search("sound")
+	w:advance(1)
+	local st = UI.settings
+	local b = st.find.items[1]
+	local first = b.m.label
+	b:GetScript("OnMouseDown")(b, "LeftButton")
+	Panel.search("minimap")
+	ok(b.m.label ~= first, "another match stands there: " .. b.m.label)
+	b:GetScript("OnMouseUp")(b, "LeftButton")
+	b:GetScript("OnClick")(b, "LeftButton")
+	eq(st.view, "results", "nothing opened")
+	w:advance(0.3)
+	c:clickOn(b)
+	eq(st.view, "section", "a whole click opens it")
+	T.clean(w)
+end)
+
+test("setshell: wide, a section fills its pane and is whole; folded again it is as before", function()
+	local w, c, UI, Panel = open({ wide = true, driver = true })
+	c.W.SetAdvanced(true)
+	UI.OpenSettings()
+	w:advance(1)
+	local st = UI.settings
+	for _, key in ipairs({ "riding", "map", "sound" }) do
+		c:clickOn(st.nav.rows[key == "riding" and 1 or key == "map" and 3 or 4])
+		w:advance(0.5)
+		eq(st.sec, key, "the section")
+		eq(st.paneTitle:GetText(), key == "riding" and "Riding" or key == "map" and "Map" or "Sound and effects", "its name over its rows")
+		for _, fr in ipairs(st.chain) do
+			if fr.page == key and fr:IsShown() then ok(near(fr:GetWidth(), st.clip:GetWidth()), key .. ": as wide as the pane, " .. fr:GetWidth()) end
+		end
+	end
+	ok(st.clip:GetWidth() > 440, "wider than the folded page")
+	UI.Fold.Toggle()
+	w:advance(1)
+	for _, fr in ipairs(st.chain) do ok(near(fr:GetWidth(), 360), "folded: 360, " .. fr:GetWidth()) end
+	T.clean(w)
+end)

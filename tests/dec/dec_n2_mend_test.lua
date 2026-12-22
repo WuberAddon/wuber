@@ -26,7 +26,7 @@ test("dec n2: under Help the Settings rows are not drawn (no row cut by a hard e
 		local UI = c.W.UI
 		ok(H.visible(st.clip) and H.visible(st.sendingRow), "before: the Riding rows show (" .. how .. ")")
 		UI.OpenHelp("settings")
-		ok(H.visible(st.clip), "they stay while Help comes in (" .. how .. ")")
+		ok(not H.visible(st.clip), "(3.0.0, glass) they are gone as Help comes in: they would show through it (" .. how .. ")")
 		w:advance(1)
 		ok(UI.HelpShown(), "Help is up")
 		ok(not H.visible(st.clip), "Help covers the window: the rows under it are not drawn (" .. how .. ")")

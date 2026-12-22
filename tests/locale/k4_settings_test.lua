@@ -58,9 +58,13 @@ local function snap(r, w)
 	local P = r.W.Mod("UI.Settings.Panel")
 	if not st.nav then P.foldBuild(st.holder or st.panel) end
 	local nl = st.nav.help.label
-	o.navW, o.navH, o.navLines, o.navText = nl:GetWidth(), nl:GetHeight(), nl.wuberLines, nl:GetText()
+	o.navW, o.navH, o.navLines, o.navText = nl:GetWidth(), nl:GetHeight(), nl.paraLines, nl:GetText()
+	o.navRowH = st.nav.help:GetHeight()
 	local h = st.help
-	o.tipW, o.bugW, o.tipHeadW, o.bugBodyW = h.tip:GetWidth(), h.bug:GetWidth(), h.tipHead.fs:GetWidth(), h.bugBody.fs:GetWidth()
+	-- (3.0.0) Help's ends are rows of one card: how wide each pill is, and how much air is left between the row's words and it
+	o.tipW, o.bugW = h.tip:GetWidth(), h.bug:GetWidth()
+	local function air(pill, words) return T.H.rect(pill).l - T.H.rect(words).l - T.H.rect(words).w end
+	o.tipAir, o.bugAir = air(h.tip, h.tipRow.title), air(h.bug, h.bugRow.sub)
 	o.noneClear = wd(st.find.none.clear)
 	return o
 end
@@ -79,14 +83,15 @@ test("locale k4 settings: an English client keeps every width and position it ha
 	eq(o.lockH, 76, "the lock row is two lines high, with the You Drive, You Decide mark over its name (2.8.0: 56 + 20)")
 	eq(o.lockTitleW, 148, "its words keep the room beside the pill")
 	eq(o.lockLines, 1, "one line")
-	eq(o.navW, 180, "the nav link to Help keeps its width")
-	eq(o.navH, 16.8, "and its height")
-	eq(o.navLines, nil, "and stays one line")
+	-- (3.0.0) the list's rows have an icon before their words, no mark behind them
+	eq(o.navW, 162, "the nav link to Help keeps its width")
+	eq(o.navLines, 1, "and stays one line")
+	eq(o.navRowH, 44, "in a row as high as the others")
 	eq(o.navText, "Help: finding drivers", "and its words")
-	eq(o.tipW, 112, "Show a tip pill")
-	eq(o.bugW, 112, "Report a bug pill")
-	eq(o.tipHeadW, 188, "the words beside Show a tip keep their room")
-	eq(o.bugBodyW, 188, "the words beside Report a bug keep their room")
+	eq(o.tipW, 102, "Show a tip pill")
+	eq(o.bugW, 118, "Report a bug pill")
+	ok(math.abs(o.tipAir - 12) < 0.01, "the words beside Show a tip end before it")
+	ok(math.abs(o.bugAir - 12) < 0.01, "the words beside Report a bug end before it")
 	eq(o.noneClear, 96, "the search's Clear pill")
 	local R = o.R
 	eq(R.pillW("Set", 84, 28), 84, "pillW: a short word keeps the old width")
@@ -112,12 +117,12 @@ test("locale k4 settings: German pills and rows take the room their words need",
 	ok(o.lockH > 76, "and the row grows (" .. tostring(o.lockH) .. ")")
 	ok(o.lockTitleW < 148, "its words keep to the room beside the pill (" .. tostring(o.lockTitleW) .. ")")
 	eq(o.navText, MARK .. "Help: finding drivers", "the nav link is German")
-	eq(o.navLines, 2, "the long nav link takes a second line, before the ? mark")
-	eq(o.navW, 164, "and stops before the ? mark")
-	eq(o.navH, 33.6, "with room for both lines")
-	ok(o.tipW > 112 and o.bugW > 112, "the help buttons are wider (" .. tostring(o.tipW) .. ", " .. tostring(o.bugW) .. ")")
-	eq(o.tipHeadW, 188 - (o.tipW - 112), "the words beside Show a tip give up exactly that width")
-	eq(o.bugBodyW, 188 - (o.bugW - 112), "the words beside Report a bug give up exactly that width")
+	eq(o.navLines, 2, "the long nav link takes a second line")
+	eq(o.navW, 162, "and keeps to its room")
+	ok(o.navRowH >= o.navH + 16, "in a row with room for both lines (" .. o.navRowH .. ")")
+	ok(o.tipW > 102 and o.bugW > 118, "the help buttons are wider (" .. tostring(o.tipW) .. ", " .. tostring(o.bugW) .. ")")
+	ok(math.abs(o.tipAir - 12) < 0.01, "the words beside Show a tip give up exactly that width")
+	ok(math.abs(o.bugAir - 12) < 0.01, "the words beside Report a bug give up exactly that width")
 	local R = o.R
 	local ch = { { label = "Quand des passagers attendent" }, { label = "Toujours" }, { label = "Seulement dans Wuber" } }
 	local eased = R.segOpts(ch, 312, 30, { byLabel = true })

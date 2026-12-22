@@ -36,9 +36,9 @@ test("d2 a: the Settings home is four groups of rows: Advanced mode, sections, t
 		ok(b.icon and b.disc and b.chevron, b.key .. ": icon disc and chevron")
 		ok(b.sub:GetText() ~= "", b.key .. ": what it is set to")
 	end
-	-- 12 between the groups, in order
+	-- 16 between the groups (3.0.0: was 12), in order
 	for i = 2, 4 do
-		ok(math.abs(f.groups[i - 1]:GetBottom() - f.groups[i]:GetTop() - 12) < 0.01, "12 between group " .. (i - 1) .. " and " .. i)
+		ok(math.abs(f.groups[i - 1]:GetBottom() - f.groups[i]:GetTop() - 16) < 0.01, "16 between group " .. (i - 1) .. " and " .. i)
 	end
 	ok(f.ver:IsShown() and f.ver:GetText():find("Wuber", 1, true), "the version line stays")
 	T.clean(w)
