@@ -6,11 +6,11 @@
 --   left or sent. The tip waits for the login to settle (the game's channels and Wuber's own come in late), never
 --   shows in a fight, shows at most once per character (the saved flag `slotTipShown`) and not at all with tips off.
 --   (2.8) W.ChannelNote: the one calm line the window shows while Wuber cannot get on its own channel (the chat list is
---   full, or it is kept off longer than the normal wait). Worked out when a screen asks: no timer, nothing joined or left.
+--   full, or it is kept off longer than the normal wait). (3.0) A clock follows it, asking changes nothing; nothing is joined or left.
 -- API: W.FreeChannelSlots, W.ChannelNote
 -- Internals: SLOTS (the constants)
 -- Uses: Core.Base, Core.Runtime
--- Later: Net.Base (isOurChannel), Net.Channels (mayJoin), Net.ChannelSlots (on, inUse, tester): read only, when a screen asks
+-- Later: Net.Base (isOurChannel), Net.Channels (mayJoin), Net.ChannelSlots (on, inUse, tester): read only, on the clock
 -- Events: listens CHAT_MSG_SYSTEM (the game's own channel limit line, by the client's own string), PLAYER_ENTERING_WORLD
 --   (a login or /reload starts the quiet time again); W.OnLogin, W.AfterCombat
 -- Standalone: no
@@ -27,6 +27,7 @@ local SLOTS = {
 	ENGLISH_LINE = "^You can only be in (%d+) channels at a time%.$", -- for a client without the global
 	WANTED = 3,  -- free slots Wuber works best with
 	SETTLE = 90, -- s after login: past the 60 s the channel join waits for the game's own channels
+	LOOK = 5,    -- s between two looks while Wuber is on its channel
 	FULL_FOR = 10, -- s the chat list has to stay full before the window says so (a join or a leave is on its way)
 }
 Mod.SLOTS = SLOTS
@@ -106,10 +107,11 @@ W.OnLogin(function() W.After(SLOTS.SETTLE, tip) end)
 
 local quietFrom              -- the login or /reload the quiet time counts from
 local offSince, fullSince    -- since when Wuber wants its channel and is not on it; since when the list is full as well
-local noteShown = false      -- the line is up: a fight that starts now does not take it away and bring it back
+local note                   -- what the window says now: "full", "kept" or nil (the clock below)
+local lookedAt               -- when the clock last looked
 
 W.On("PLAYER_ENTERING_WORLD", function(isInitialLogin, isReloadingUi)
-	if isInitialLogin or isReloadingUi then quietFrom, offSince, fullSince, noteShown = GetTime(), nil, nil, false end
+	if isInitialLogin or isReloadingUi then quietFrom, offSince, fullSince, note = GetTime(), nil, nil, nil end
 end)
 
 -- Whether Wuber is where it wants to be: on the channel it speaks on, or (a rider) on any of Wuber's own names.
@@ -151,12 +153,22 @@ local function trouble()
 	return t - offSince >= SLOTS.SETTLE and "kept" or nil
 end
 
--- The line, in the player's language, or nil (nearly always). Every screen that shows it asks here.
-function W.ChannelNote()
+-- The clock: every second while something is amiss, every LOOK s while all is well. The line never comes up in a fight, and a
+-- fight that starts while it is up does not take it away and bring it back.
+local function follow()
+	local t = GetTime()
+	if not offSince and lookedAt and t - lookedAt < SLOTS.LOOK then return end
+	lookedAt = t
 	local why = trouble()
-	if why and not noteShown and W.InCombat() then return nil end
-	noteShown = why ~= nil
-	if why == "full" then return W.L["Too many chat channels for Wuber. Leave one: type /leave and its number."], why end
-	if why == "kept" then return W.L["Wuber isn't on its channel. It keeps trying; whispers still work."], why end
+	if why and not note and W.InCombat() then return end
+	note = why
+end
+
+W.OnLogin(function() W.Every(1, follow) end)
+
+-- The line, in the player's language, or nil (nearly always). Every screen that shows it asks here; asking changes nothing.
+function W.ChannelNote()
+	if note == "full" then return W.L["Too many chat channels for Wuber. Leave one: type /leave and its number."], note end
+	if note == "kept" then return W.L["Wuber isn't on its channel. It keeps trying; whispers still work."], note end
 	return nil
 end
