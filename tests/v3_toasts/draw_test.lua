@@ -73,6 +73,8 @@ test("toast drawing: a change of theme while it is up paints it again", function
 		local r, g, b = t.icon:GetVertexColor()
 		local want = { W.Theme.RGB("gold") }
 		ok(math.abs(r - want[1]) < 0.01 and math.abs(g - want[2]) < 0.01 and math.abs(b - want[3]) < 0.01, theme .. ": the medal has its colour")
+		local sign = { t.glyph:GetVertexColor() }
+		ok(W.Theme.Contrast(sign, { r, g, b }) >= 4, theme .. ": the picture on it reads: " .. W.Theme.Contrast(sign, { r, g, b }))
 	end
 	T.clean(w)
 end)

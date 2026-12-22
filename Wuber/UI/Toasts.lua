@@ -319,7 +319,7 @@ local function wordsAt(t, width)
 	if wide <= 0 then wide = T.GameWidth(text, t.message) end
 	local lines = math.max(math.ceil(wide * (wide <= width - 2 and 1 or 1.08) / width), tonumber((Try(text, "GetNumLines"))) or 1, 1)
 	if wide > 0 and lines < text.paraLines then h = T.TextHeight(text, lines) end
-	return h - LOOSE
+	return math.max(h - LOOSE, W.Num(Try(text, "GetStringHeight")) or 0) -- (Chinese and Korean letters stand taller)
 end
 local function pillWidth(b) return math.max(b.leastW, N(b:GetWidth()) or 0) end
 

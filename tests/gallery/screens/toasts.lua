@@ -61,11 +61,12 @@ state("blocked", "a blocked rider", "%s left without paying: blocked. Click to u
 state("raincheck", "a raincheck", "Asked %s for a raincheck")
 state("away", "paused", "Paused: no new invites")
 state("ask", "a clicker is needed, one button", "%s needs a clicker.", "Click to help")
-state("offer", "riders are looking, two buttons", "%d riders are looking for a ride. Nobody is open.", "Open up", "Not now")
+-- (a sentence with a number is not named: Russian has other words for 2 than for 5)
+state("offer", "riders are looking, two buttons", "Open up", "Not now")
 state("stay", "stay for the next portal, two buttons", "Stay a minute for the next portal?", "Stay", "Leave")
 state("autosummon", "another addon accepts summons", "%s accepts summons for you. To check the fare first, switch that off: %s")
-state("undo", "after a reset", "%d settings reset.", "Undo")
-state("both", "the portal call with an Undo under it", "%d settings reset.", "Undo")
+state("undo", "after a reset", "Undo")
+state("both", "the portal call with an Undo under it", "Undo")
 
 return {
 	id = "toasts",

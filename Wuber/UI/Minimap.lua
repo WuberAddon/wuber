@@ -378,7 +378,7 @@ end
 local function drawCount(b, count)
 	if count > 0 and not b.countBg then
 		b.countBg, b.countRim = light(b, 15, "glow", 4)
-		b.countBg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 3, -3)
+		b.countBg:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 3, -1)
 		b.count = T.Text(b.signs, "caption", "ink", "CENTER", "bold", "OVERLAY")
 		b.count:SetPoint("CENTER", b.countBg, "CENTER", 0, 0)
 	end

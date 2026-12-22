@@ -1,8 +1,6 @@
 -- A toast (UI/Toasts.lua) while Wuber's window is open, narrow and wide: beside it or over its top, never over its buttons.
 local function drivers(g)
 	local W, now = g.W, g.env.GetTime()
-	W.db.rides = {}
-	for i = 1, 3 do W.db.rides[i] = { driver = "Mia Runner", driverKey = "mia runner", dest = "Undercity", price = 5000, at = 1000 + i } end
 	for _, d in ipairs({ { "Mia Runner", "Undercity", 5000 }, { "Bob Stone", "Ratchet", 6000 } }) do
 		local key = d[1]:lower()
 		W.drivers[key] = { name = d[1], key = key, dest = d[2], price = d[3], state = "open", team = 3, crew = 3, queue = 0, service = d[1] .. "'s Rides", heard = now }
@@ -32,6 +30,7 @@ return {
 	side = "rider",
 	files = { "UI/Toasts.lua" },
 	parent = "screen",
+	words = { folded = 85 }, -- (the page of today beside it, and the toast)
 	data = drivers,
 	open = function(g)
 		g.UI.Toggle(true)
