@@ -279,7 +279,7 @@ local function measure(client, win, label, bad, counted)
 	end
 end
 
-local Drawn = { MIN = MIN, measure = measure, shown = shown, clipBox = clipBox, zOf = zOf, lum = lum }
+local Drawn = { MIN = MIN, measure = measure, shown = shown, clipBox = clipBox, zOf = zOf, lum = lum, texel = texel }
 function Drawn.behind(v) world = v end
 
 local function under(obj, frame)

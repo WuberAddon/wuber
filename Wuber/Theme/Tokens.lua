@@ -123,6 +123,7 @@ T.C.helperGreen = hex("33E07A")
 
 -- A colour by name or table -> r, g, b, a. Unknown: white.
 function T.RGB(c, alpha)
+	if c == false then return 1, 1, 1, 0 end -- (a look's "no line": nothing to see, at whatever strength)
 	if type(c) == "string" then c = T.C[c] end
 	if type(c) ~= "table" then c = T.C.white end
 	return c[1] or 1, c[2] or 1, c[3] or 1, alpha or c[4] or 1
@@ -1540,11 +1541,13 @@ local function cornerFor(s, h)
 	if h and h > 0 then r = math.min(r, h / 2 + s.reach) end
 	return r
 end
+-- (a caller that typed 14 means the app's one corner, which is the look's now, whatever look was on when the card was made)
+local APP = 14
 -- what a shape on frame asks for: nil the frame's own corner, else a name or a number (without its reach outside)
 local function askCorner(s, frame, radius)
 	s.host = frame
 	if type(radius) == "string" then s.asked = radius
-	elseif tonumber(radius) and radius ~= T.CORNER.radius then s.asked = math.max(0, radius - s.reach) end
+	elseif tonumber(radius) and radius ~= T.CORNER.radius and radius - s.reach ~= APP then s.asked = math.max(0, radius - s.reach) end
 	if s.asked and not frame.wuberCorner then frame.wuberCorner = s.asked end
 end
 local TOPS, MIDS, FEET = { "TL", "T", "TR" }, { "L", "M", "R" }, { "BL", "B", "BR" }
@@ -1705,9 +1708,14 @@ end
 function Pill3:SetHeight(h, real) -- (real: its frame's own height, where the caller has just asked)
 	h = tonumber(h) or 0
 	if self.v3 then -- (one shape for both: only its corner differs)
-		self.tall, self.capsule = h, h <= T.CORNER.round and not self.outer
+		-- (a button's fill has its style's corner in self.radius: the look says up to which height it is fully round all the same)
+		self.tall, self.capsule = h, h <= (self.radius and T.Look("pill.round") or T.CORNER.round) and not self.outer
 		self.rect = not self.capsule and self.art or nil
-		if self.art then self.art:Fit(h, real) end
+		if self.art then
+			local was = self.art.pixels
+			self.art:Fit(h, real)
+			if was ~= self.art.pixels then refitRings(self) end -- (a button's style got another corner: its edge and its shine too)
+		end
 		return
 	end
 	self.parts[1]:SetWidth(h / 2)
@@ -2125,8 +2133,18 @@ local function showPart(p)
 	Slice.SetShown(p, on)
 end
 function Part:SetColor(c, alpha)
+	local of = self.of
+	-- (a caller that asked the look for this very colour gives the card nothing of its own: it goes on following the look)
+	if type(c) == "table" and self == of.fill and c == T.Look(of.kind .. ".fill") and (alpha or 1) == T.Look(of.kind .. ".alpha") then
+		self.own = nil
+		return of:Paint()
+	end
 	self.own = true
 	Shape.SetColor(self, c, alpha)
+	if self == of.edge and self.idle then
+		self.idle = nil
+		showPart(self)
+	end
 end
 function Part:Fade(...)
 	self.own = true
@@ -2186,22 +2204,18 @@ function Surface:Paint()
 	else Shape.SetColor(fill, T.Look(k .. ".fill"), T.Look(k .. ".alpha")) end
 	showPart(fill)
 	local border, e = T.Look(k .. ".border"), self.edge
-	if border and not e then
+	if not e then -- (in a look without a line too: it is there for the caller, and one the caller colours shows in every look)
 		e = partOf(self, newShape(self.frame, k .. ".radius", true, self.layer, self.sub + 1))
 		self.edge = e
 	end
-	if e then
-		if border then
-			e.asked, e.low, e.wide = k .. ".radius", not e.even and T.Look(k .. ".borderLow") or nil, T.Look(k .. ".borderWide")
-			e:Fit()
-			local foot = T.Look(k .. ".borderFoot")
-			if e.own then paintShape(e)
-			elseif foot then Shape.Fade(e, border, foot, T.Look(k .. ".borderAlpha"), e.low)
-			else Shape.SetColor(e, border, T.Look(k .. ".borderAlpha")) end
-		end
-		e.idle = not border
-		showPart(e)
-	end
+	e.asked, e.low, e.wide = k .. ".radius", not e.even and T.Look(k .. ".borderLow") or nil, T.Look(k .. ".borderWide")
+	e:Fit()
+	local foot = border and T.Look(k .. ".borderFoot")
+	if e.own then paintShape(e)
+	elseif foot then Shape.Fade(e, border, foot, T.Look(k .. ".borderAlpha"), e.low)
+	else Shape.SetColor(e, border, T.Look(k .. ".borderAlpha")) end
+	e.idle = not border and not e.own
+	showPart(e)
 	local dark, d = T.Look(k .. ".shadow") or 0, self.shadow
 	if dark > 0 and not d then
 		d = partOf(self, softShadow(self.frame, self.layer, math.max(-8, self.sub - 3)))
@@ -2520,13 +2534,14 @@ local function paintRamp()
 end
 paintRamp()
 
--- The values every look shares. Kinds of value:
+-- The values of a look. What is not named in a look of its own (BUILT below) is this. Kinds of value:
 --   a colour      a name of T.C; { of = name, by = lighter } for a shade of one (T.Look works it out from the theme of that
 --                 moment); or fixed numbers
 --   .border       a colour, or false for none; .borderLow its strength at the foot (it catches the light at the top)
 --   .alpha .borderAlpha .shadow .shade   strength, 0 (none) to 1
 --   .radius .h gap. pad. frame corner    units; glass portal   percent
--- The colours that lie on glass are not here: paintGlass works them out for the theme and the look in force (WORKED below).
+-- The colours that lie on glass are not here: paintGlass works them out for the theme and the look in force, from what the
+-- look's surfaces are made of (MADE below).
 -- Sizes and gaps are the same in all four looks: a look never moves a button.
 local SHARED = {
 	-- card kinds. plain: a row or card at rest; picked: the one that is chosen; raised: a step out of the page; alert: a danger to act
@@ -2534,8 +2549,8 @@ local SHARED = {
 	-- the tab strip); field: a box to type in; typing: the one box that has the keyboard.
 	-- .text: the words that name the card (a warning's red head). Its other words are white, quiet or a role as everywhere.
 	-- .low: the fill's colour at its foot (false: one colour all over). .borderFoot: the line's; .borderWide: its thickness in units
-	["plain.radius"] = 14, ["plain.text"] = "white", ["plain.border"] = "white", ["plain.borderAlpha"] = 0.14, ["plain.borderLow"] = 0.04, ["plain.shadow"] = 0,
-	["raised.radius"] = 14, ["raised.text"] = "white", ["raised.border"] = "white", ["raised.borderAlpha"] = 0.18, ["raised.borderLow"] = 0.05, ["raised.shadow"] = 0,
+	["plain.radius"] = 14, ["plain.text"] = "white", ["plain.border"] = "white", ["plain.borderAlpha"] = 0.16, ["plain.borderLow"] = 0.05, ["plain.shadow"] = 0,
+	["raised.radius"] = 14, ["raised.text"] = "white", ["raised.border"] = "white", ["raised.borderAlpha"] = 0.20, ["raised.borderLow"] = 0.06, ["raised.shadow"] = 0,
 	["alert.radius"] = 14, ["alert.border"] = "red", ["alert.borderAlpha"] = 1, ["alert.borderLow"] = 0.7, ["alert.shadow"] = 0,
 	["warn.radius"] = 14, ["warn.border"] = "red", ["warn.borderAlpha"] = 0.7, ["warn.borderLow"] = 0.35, ["warn.shadow"] = 0,
 	["gold.radius"] = 14, ["gold.border"] = "gold", ["gold.borderAlpha"] = 0.8, ["gold.borderLow"] = 0.35, ["gold.shadow"] = 0,
@@ -2545,7 +2560,7 @@ local SHARED = {
 	-- sheet.dim: over the page behind it
 	["sheet.text"] = "white", ["sheet.borderAlpha"] = 0.4, ["sheet.borderLow"] = 0.12, ["sheet.borderFoot"] = "accent", ["sheet.shadow"] = 0,
 	["float.radius"] = 20, ["float.text"] = "white", ["float.borderAlpha"] = 0.5, ["float.borderLow"] = 0.6, ["float.borderFoot"] = "accent", ["float.shadow"] = 0.6,
-	["field.radius"] = 12, ["field.text"] = "white", ["field.border"] = "white", ["field.borderAlpha"] = 0.22, ["field.borderLow"] = 0.10, ["field.shadow"] = 0,
+	["field.radius"] = 12, ["field.text"] = "white", ["field.border"] = "white", ["field.borderAlpha"] = 0.16, ["field.borderLow"] = 0.10, ["field.shadow"] = 0,
 	["typing.radius"] = 12, ["typing.text"] = "white", ["typing.border"] = "accent", ["typing.borderAlpha"] = 1, ["typing.borderLow"] = 1, ["typing.borderWide"] = 1.5, ["typing.shadow"] = 0,
 
 	-- the window: its frame, the light line on it, the island at the top. From paintGlass, each a colour with its strength:
@@ -2556,14 +2571,15 @@ local SHARED = {
 	--   win.shadow        round the window, at the strength win.shade
 	-- and win.living, how strong a living theme's layers are here (of their own .alpha), and win.radius, the outside corner
 	["win.edge"] = { 7 / 255, 6 / 255, 13 / 255, 1 }, ["win.edgeLight"] = { 1, 1, 1, 0.85 }, ["win.grain"] = 0.022,
-	-- the island is black in every theme, so what stands on it has fixed colours too: island.text its words, island.tag the short
-	-- word at its end (the theme's own words are dark in a light theme)
-	["island.fill"] = hex("000000"), ["island.radius"] = 12,
+	-- the island is dark in every theme, so what stands on it has fixed colours too: island.text its words, island.tag the short
+	-- word at its end (the theme's own words are dark in a light theme). island.fill comes from paintGlass
+	["island.radius"] = 12,
 	["island.text"] = { 242 / 255, 238 / 255, 1, 1 }, ["island.tag"] = { 249 / 255, 197 / 255, 62 / 255, 1 },
 
-	-- buttons (one up to T.CORNER.round high is fully round, whatever its radius)
-	-- primary.shine: the light on its upper half and on its upper edge. primary.day...: in a light theme its gold is the brown of a
-	-- price that must read on white; a button of glass has the bright gold there too, with dark words
+	-- buttons. pill.round: one up to this many units high is fully round, whatever its style's radius
+	-- primary.shine: the light on its upper half and on its upper edge. primary.day...: the same bright gold in a light theme, with dark
+	-- words (the theme's own gold is there the brown of a price that must read on white). DAYS below gives it to every main button
+	["pill.round"] = 32,
 	["primary.day"] = { 247 / 255, 191 / 255, 56 / 255 }, ["primary.dayHover"] = { 1, 206 / 255, 86 / 255 }, ["primary.dayPress"] = { 226 / 255, 170 / 255, 40 / 255 }, ["primary.dayText"] = { 0.15, 0.09, 0.02 },
 	["primary.shine"] = 0.5, ["primary.fill"] = "gold", ["primary.hover"] = "goldLight", ["primary.press"] = "goldPress", ["primary.text"] = "ink", ["primary.radius"] = 12, ["primary.border"] = false,
 	["dark.text"] = "white", ["dark.radius"] = 12, ["dark.border"] = { of = "accent", alpha = 0.22 },
@@ -2571,8 +2587,8 @@ local SHARED = {
 	["danger.radius"] = 12, ["danger.border"] = { of = "red", alpha = 0.45 },
 	["violet.fill"] = "accent", ["violet.hover"] = { of = "accent", by = 0.04 }, ["violet.press"] = { of = "accent", by = -0.03 }, ["violet.text"] = "ink", ["violet.radius"] = 12, ["violet.border"] = false,
 	["off.text"] = "quiet",
-	-- the line between two rows of a card, and what a slider, a bar, a switch or a set of choices runs in
-	["hair.line"] = { of = "accent", alpha = 0.22 }, ["track.fill"] = { of = "white", alpha = 0.12 },
+	-- the line between two rows of a card
+	["hair.line"] = { of = "accent", alpha = 0.22 },
 	["tabbar.line"] = { of = "accent", alpha = 0.22 },
 
 	-- the world map: a flight's line, a crossing's (boat, zeppelin), the way of your ride, the ring round a pin, a bounty's coin.
@@ -2606,16 +2622,214 @@ local CHANGE = {
 -- The four built-in looks, id -> values; what is not named here is SHARED's. Then the player's own (their base's values under
 -- their own changes). Never write into one: T.SetLookValue. What is worked out from the theme and the look together (win.radius,
 -- sheet.radius, every colour on glass) is in none of them: only T.Look has it, for the look that is on.
+--   mix    the picked one: a thin frame, clear glass, cards of tinted glass with a lit edge, softly rounded
+--   phone  a solid device: a thick frame, a dark (or paper) screen, solid cards and a solid tab strip, flat buttons, no glow
+--   glass  a pane and nothing else: no frame, frosted cards with a bright edge, everything very round, a see-through island
+--   slab   one flat piece: no frame, no lines round the cards, small corners; only what is chosen or dangerous has an edge
+-- Two more tables lie in each, under keys that are no names (T.Look never answers them): MADE, what its surfaces are made of, and
+-- DAYS, the values it has instead in a light theme (none: only the main button's).
 T.LOOK_ORDER = { "mix", "phone", "glass", "slab" }
 T.DEFAULT_LOOK = "mix"
+local MADE, DAYS = {}, {}
+-- MADE is a text, one recipe a line (as tables they would hold thirty KB from the login on; read when a look is painted):
+--   name   from toward 22 toward 16 @45 > foot | the same in a light theme
+-- the colour "from", 22 percent of the way to the next one, then 16 to the one after; @ how solid, in percent (none: wholly).
+-- > the colour at the foot. | the recipe in a light theme (none: the same). The names are paintGlass's: high low (the glass's own
+-- upper and lower colour), base (between them), card raised panel well (the theme's), paper night black (fixed), and any colour
+-- of T.C. What a look does not name is made as in The Mix. No surface is ever brighter (in a light theme darker) than words allow.
+-- win: the window. top low: its glass; sheen, shade: how strong the shine and the shadow round it are
+-- sheet, float: what lies over the page or stands by itself. track: what a slider, a bar, a switch or a set of choices runs in
+-- (track.solid may lie on a map: little shows through)
+local MIX = [[
+win.top      high accent 10 | high
+win.low      low
+win.sheen    white @16
+win.shade    black @60
+plain        base white 22 accent 16 @45 | high accent 6 @48
+raised       base white 22 accent 22 @70 | raised @55
+picked       base accent 50 @55 | high accent 30 @55
+field        night @42 | high accent 4 black 5 @70
+alert        base red 22 @90 | high red 13 @90
+warn         base red 14 @70 | high red 8 @70
+gold         base gold 20 @70 | high gold 12 @70
+vig          base gold 14 @90 | high gold 8 @90
+founder      base gold 7 @60 | high gold 4 @60
+sheet        high accent 16 @98.5 > low high 25 | high accent 4 @98.5 > low
+float        high accent 16 @96 > low high 25 | high accent 4 @96 > low
+dark.fill    base accent 30 @50 | high accent 18 @50
+dark.hover   base accent 42 @60 | high accent 25 @60
+dark.press   base accent 52 @70 | high accent 31 @70
+ghost.hover  base glow 18 @50 | high glow 11 @50
+ghost.press  base glow 28 @60 | high glow 17 @60
+danger.fill  base red 8 @75 | high red 5 @75
+danger.hover base red 16 @82 | high red 10 @82
+danger.press base red 24 @90 | high red 14 @90
+off.fill     base white 14 @60 | high white 10 @60
+track.fill   base white 34 @45 | high black 18 @60
+track.solid  base white 10 @92 | high white 7 @92
+tabbar.fill  night @25 | high accent 8 @50
+tabbar.pick  base accent 45 @60 | high accent 27 @60
+island.fill  black]]
+local recipes
+do
+	local read = setmetatable({}, { __mode = "v" }) -- text -> name -> { from, toward, how far, ..., a =, low = the foot, day = } (let go when memory is wanted)
+	local function recipe(text)
+		local up, foot = text:match("^(.-)>(.*)$")
+		local r = { a = 1, low = foot and recipe(foot) }
+		for word in (up or text):gmatch("%S+") do
+			if word:sub(1, 1) == "@" then r.a = tonumber(word:sub(2)) / 100
+			else r[#r + 1] = tonumber(word) and tonumber(word) / 100 or word end
+		end
+		return r
+	end
+	function recipes(text)
+		local all = read[text]
+		if all then return all end
+		all = {}
+		for line in text:gmatch("[^\n]+") do
+			local name, usual, day = line:match("^%s*(%S+)([^|]*)|?(.*)$")
+			if name then
+				all[name] = recipe(usual)
+				all[name].day = day ~= "" and recipe(day) or nil
+			end
+		end
+		if text ~= MIX then setmetatable(all, { __index = recipes(MIX) }) end
+		read[text] = all
+		return all
+	end
+end
 local BUILT = {
-	mix = { glass = 22, frame = 5, corner = 34, portal = 75, island = "always", clock = true, places = "list" },
-	phone = { glass = 0, frame = 9, corner = 36, portal = 0, island = "always", clock = true, places = "cards" },
-	glass = { glass = 30, frame = 0, corner = 26, portal = 25, island = "ride", clock = true, places = "cards" },
-	slab = { glass = 3, frame = 0, corner = 18, portal = 60, island = "off", clock = false, places = "list" },
+	mix = { glass = 22, frame = 5, corner = 34, portal = 75, island = "always", clock = true, places = "list", [MADE] = MIX },
+	phone = { glass = 0, frame = 9, corner = 36, portal = 0, island = "always", clock = true, places = "cards",
+		["win.grain"] = 0, ["pill.round"] = 0,
+		["plain.radius"] = 10, ["raised.radius"] = 10, ["alert.radius"] = 10, ["warn.radius"] = 10, ["gold.radius"] = 10, ["vig.radius"] = 10,
+		["founder.radius"] = 10, ["picked.radius"] = 10, ["field.radius"] = 10, ["typing.radius"] = 10, ["float.radius"] = 24,
+		["primary.radius"] = 10, ["dark.radius"] = 10, ["ghost.radius"] = 10, ["danger.radius"] = 10, ["violet.radius"] = 10,
+		["plain.borderAlpha"] = 0.09, ["plain.borderLow"] = 0.09, ["raised.borderAlpha"] = 0.12, ["raised.borderLow"] = 0.12,
+		["alert.borderLow"] = 1, ["warn.borderLow"] = 0.7, ["gold.borderAlpha"] = 0.6, ["gold.borderLow"] = 0.6, ["vig.borderLow"] = 0.95, ["founder.borderAlpha"] = 0.35, ["founder.borderLow"] = 0.35,
+		["field.borderAlpha"] = 0.12, ["field.borderLow"] = 0.12, ["sheet.borderAlpha"] = 0.12, ["sheet.borderLow"] = 0.12, ["sheet.borderFoot"] = false,
+		-- (a card that stands by itself has the device's own dark frame)
+		["float.border"] = { 7 / 255, 6 / 255, 13 / 255, 1 }, ["float.borderAlpha"] = 1, ["float.borderLow"] = 1, ["float.borderFoot"] = false, ["float.borderWide"] = 3, ["float.shadow"] = 0.7,
+		["primary.shine"] = 0, ["dark.border"] = false, ["danger.border"] = false,
+		["hair.line"] = { of = "white", alpha = 0.10 }, ["tabbar.line"] = { of = "white", alpha = 0.10 },
+		[DAYS] = { ["plain.borderAlpha"] = 0.12, ["plain.borderLow"] = 0.12, ["field.borderAlpha"] = 0.22, ["field.borderLow"] = 0.22 },
+		[MADE] = [[
+win.top      low high 45 | low panel 70
+win.low      low | panel
+win.sheen    white @5
+win.shade    black @70
+plain        card
+raised       raised | card accent 5
+picked       card accent 34 | card accent 20
+field        well | card
+alert        card red 24 | card red 13
+warn         card red 13 | card red 7
+gold         card gold 18 | card gold 12
+vig          card gold 13 | card gold 8
+founder      card gold 6 | card gold 4
+sheet        card
+float        card
+dark.fill    raised white 8 | card accent 16
+dark.hover   raised white 16 | card accent 24
+dark.press   raised accent 30 | card accent 30
+ghost.hover  raised | card accent 10
+ghost.press  raised accent 16 | card accent 16
+danger.fill  card red 16 | card red 8
+danger.hover card red 22 | card red 12
+danger.press card red 28 | card red 16
+off.fill     card white 6 | panel card 50
+track.fill   raised white 8 | panel black 10
+track.solid  well | panel card 50
+tabbar.fill  panel | card
+tabbar.pick  raised accent 10 | card accent 16]] },
+	glass = { glass = 30, frame = 0, corner = 26, portal = 25, island = "ride", clock = true, places = "cards",
+		["win.edgeLight"] = { 1, 1, 1, 1 }, ["win.grain"] = 0.030, ["pill.round"] = 60,
+		["plain.radius"] = 20, ["raised.radius"] = 20, ["alert.radius"] = 20, ["warn.radius"] = 20, ["gold.radius"] = 20, ["vig.radius"] = 20,
+		["founder.radius"] = 20, ["picked.radius"] = 20, ["field.radius"] = 20, ["typing.radius"] = 20, ["float.radius"] = 26,
+		["primary.radius"] = 23, ["dark.radius"] = 23, ["ghost.radius"] = 23, ["danger.radius"] = 23, ["violet.radius"] = 23,
+		["plain.borderAlpha"] = 0.42, ["plain.borderLow"] = 0.12, ["raised.borderAlpha"] = 0.55, ["raised.borderLow"] = 0.16,
+		["alert.borderLow"] = 0.45, ["warn.borderAlpha"] = 0.95, ["warn.borderLow"] = 0.5, ["gold.borderAlpha"] = 1, ["gold.borderLow"] = 0.5, ["founder.borderAlpha"] = 0.7, ["founder.borderLow"] = 0.25,
+		["picked.border"] = { of = "accent", by = 0.12 }, ["picked.borderWide"] = 1, ["typing.borderWide"] = 1, ["field.borderAlpha"] = 0.34, ["field.borderLow"] = 0.12,
+		["sheet.borderAlpha"] = 0.70, ["sheet.borderLow"] = 0.30, ["float.borderAlpha"] = 0.75, ["float.borderLow"] = 0.45, ["float.shadow"] = 0.45,
+		["primary.shine"] = 0.9, ["dark.border"] = { of = "white", alpha = 0.30 }, ["danger.border"] = { of = "red", alpha = 0.70 },
+		["hair.line"] = { of = "white", alpha = 0.16 }, ["tabbar.line"] = { of = "white", alpha = 0.26 },
+		-- (white glass has no brighter edge than itself: there the edge is a thin violet one)
+		[DAYS] = { ["plain.border"] = "accent", ["plain.borderAlpha"] = 0.30, ["plain.borderLow"] = 0.12, ["raised.border"] = "accent", ["raised.borderAlpha"] = 0.40, ["raised.borderLow"] = 0.16,
+			["field.border"] = "accent", ["field.borderAlpha"] = 0.30, ["dark.border"] = { of = "accent", alpha = 0.35 },
+			["hair.line"] = { of = "accent", alpha = 0.20 }, ["tabbar.line"] = { of = "accent", alpha = 0.22 } },
+		[MADE] = [[
+win.shade    black @45
+plain        base white 32 accent 14 @55 | paper @62
+raised       base white 40 accent 12 @72 | paper accent 6 @75
+picked       base white 10 accent 62 @60 | paper accent 26 @70
+field        base white 30 accent 12 @45 | paper @72
+alert        base red 36 @72 | paper red 22 @74
+warn         base red 26 @50 | paper red 10 @62
+gold         base gold 30 @50 | paper gold 14 @62
+vig          base gold 26 @66 | paper gold 14 @75
+founder      base gold 14 white 10 @50 | paper gold 8 @66
+sheet        high accent 22 @95 > low high 45 | paper @95 > high
+float        high accent 22 @84 > low high 45 | paper @88 > high
+dark.fill    base white 34 @50 | paper @66
+dark.hover   base white 46 @60 | paper @85
+dark.press   base white 30 accent 40 @70 | paper accent 16 @85
+ghost.hover  base white 30 @45 | paper @66
+ghost.press  base white 24 glow 24 @60 | paper glow 12 @75
+danger.fill  base red 20 @50 | paper red 6 @66
+danger.hover base red 30 @62 | paper red 12 @75
+danger.press base red 40 @75 | paper red 18 @85
+off.fill     base white 20 @40 | paper @40
+track.fill   base white 46 @50 | high black 10 accent 10 @55
+tabbar.fill  base white 20 accent 16 @34 | paper @60
+tabbar.pick  base white 42 accent 20 @70 | paper accent 12 @85
+island.fill  night @72]] },
+	slab = { glass = 3, frame = 0, corner = 18, portal = 60, island = "off", clock = false, places = "list",
+		["win.edgeLight"] = { 1, 1, 1, 0.42 }, ["win.grain"] = 0, ["island.radius"] = 6, ["pill.round"] = 0,
+		["plain.radius"] = 6, ["raised.radius"] = 6, ["alert.radius"] = 6, ["warn.radius"] = 6, ["gold.radius"] = 6, ["vig.radius"] = 6,
+		["founder.radius"] = 6, ["picked.radius"] = 6, ["field.radius"] = 6, ["typing.radius"] = 6, ["float.radius"] = 12,
+		["primary.radius"] = 6, ["dark.radius"] = 6, ["ghost.radius"] = 6, ["danger.radius"] = 6, ["violet.radius"] = 6,
+		["plain.border"] = false, ["raised.border"] = false, ["warn.border"] = false, ["gold.border"] = false, ["founder.border"] = false, ["field.border"] = false,
+		["alert.borderLow"] = 1, ["vig.borderLow"] = 0.95, ["picked.borderWide"] = 2, ["typing.borderWide"] = 2,
+		["sheet.borderAlpha"] = 0.22, ["sheet.borderLow"] = 0.22, ["sheet.borderFoot"] = false, ["float.borderAlpha"] = 0.26, ["float.borderLow"] = 0.26, ["float.borderFoot"] = false,
+		["primary.shine"] = 0.2, ["dark.border"] = false, ["danger.border"] = false,
+		["hair.line"] = { of = "accent", alpha = 0.18 }, ["tabbar.line"] = { of = "accent", alpha = 0.18 },
+		[MADE] = [[
+win.sheen    white @10
+win.shade    black @50
+plain        base accent 27 @68 | high accent 9 @80
+raised       base accent 36 @88 | high accent 15 @90
+picked       base accent 30 @85 | high accent 18 @85
+field        night @60 | high accent 5 black 5 @90
+alert        base red 34 | high red 18
+warn         base red 26 | high red 13
+gold         base gold 26 | high gold 18
+vig          base gold 18 | high gold 12
+founder      base gold 12 | high gold 8
+sheet        base accent 8 | high
+float        base accent 8 | high
+dark.fill    base accent 36 @90 | high accent 20 @90
+dark.hover   base accent 44 @95 | high accent 26 @95
+dark.press   base accent 52 | high accent 32
+danger.fill  base red 18 | high red 10
+danger.hover base red 24 | high red 14
+danger.press base red 30 | high red 18
+off.fill     base white 10 @90 | high white 10 @90
+track.fill   base accent 34 @75 | high accent 22 @85
+track.solid  base accent 14 | high accent 10
+tabbar.fill  low @0 | paper @0
+tabbar.pick  base accent 42 @80 | high accent 20 @85
+island.fill  night accentDeep 50]] },
 }
 T.LOOKS = {}
-for id, v in pairs(BUILT) do T.LOOKS[id] = setmetatable(v, { __index = SHARED }) end
+do
+	-- the main button is one gold everywhere: also on a card that opens before the window ever did
+	local day = {}
+	for part, bright in pairs({ fill = "day", hover = "dayHover", press = "dayPress", text = "dayText" }) do day["primary." .. part] = SHARED["primary." .. bright] end
+	for id, v in pairs(BUILT) do
+		v[DAYS] = setmetatable(v[DAYS] or {}, { __index = day })
+		T.LOOKS[id] = setmetatable(v, { __index = SHARED })
+	end
+end
 local lookNow = T.DEFAULT_LOOK -- the look in force
 
 -- a shade's numbers under the theme of this moment, written into its own table (no garbage: buttons ask at every repaint)
@@ -2635,7 +2849,7 @@ end
 local WORKED = {} -- name -> colour or number, rewritten in place
 local glassTop = 35 -- the most glass this theme can take
 local NEED = 4.7 -- 4.5 to 1 is the rule; the rest is room for rounding
-local SHADE_TOP = 0.60 -- a thicker shade than this would hide the moving colours: the slider stops there
+local SHADE_TOP = 0.52 -- a thicker shade than this would hide the moving colours: the slider stops there
 local function linear(v)
 	v = math.max(0, math.min(1, v))
 	return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4
@@ -2650,7 +2864,10 @@ end
 local function toward(a, b, k) return { a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k } end
 local function put(name, c, alpha)
 	local t = WORKED[name]
-	if not t then t = {} WORKED[name] = t end
+	if not t then
+		t = {}
+		WORKED[name] = t
+	end
 	t[1], t[2], t[3], t[4] = c[1], c[2], c[3], alpha or 1
 end
 -- a colour made readable on back: brighter first in its own hue and then paler, in a light theme darker. most: how far (1: all the way)
@@ -2679,20 +2896,32 @@ local function paintGlass()
 	local C, look = T.C, T.LOOKS[lookNow] or T.LOOKS[T.DEFAULT_LOOK]
 	local light, sk = T.IsLight(), T.IsLiving() and T.Skins.Get(T.activeTheme) or nil
 	local white, black = { 1, 1, 1 }, { 0, 0, 0 }
+	local made = recipes(look[MADE])
 	-- the glass's own colours: the violet of the night (or the theme's card, where that is richer), darker at the foot
 	local low = C.black
 	local high = (sk or T.activeTheme == T.DEFAULT_THEME) and C.nightTop or C.card
-	local top = light and high or toward(high, C.accent, 0.10)
+	local own = { high = high, low = low, base = light and high or toward(low, high, 0.6), paper = white, black = black,
+		night = { 8 / 255, 5 / 255, 22 / 255 }, accentDeep = toward(black, C.accent, 0.30) }
+	local function from(name) return own[name] or C[name] end
+	-- a recipe's colour, how solid it is, and the recipe (MADE)
+	local function mixed(r)
+		if light and r.day then r = r.day end
+		local c = from(r[1])
+		for i = 2, #r, 2 do c = toward(c, from(r[i]), r[i + 1]) end
+		return { c[1], c[2], c[3] }, r.a, r
+	end
+	local top, foot = mixed(made["win.top"]), mixed(made["win.low"])
+	local _, sheen = mixed(made["win.sheen"])
+	local _, thrown = mixed(made["win.shade"])
 	local shade = light and toward(high, white, 0.5) or toward(toward(low, C.accent, 0.05), high, 0.35)
 	local gleam = { 230 / 255, 215 / 255, 1 }
-	local gleamA, haloA, living = light and 0 or 0.16, 0.30 * (0.80 + 0.27 * look.portal / 100), light and 0.80 or 0.85
+	local gleamA, haloA, living = light and 0 or sheen, 0.30 * (0.80 + 0.27 * look.portal / 100), light and 0.80 or 0.85
 	local layers = {}
 	for i, l in ipairs(sk and type(sk.materialLayers) == "table" and sk.materialLayers or {}) do
 		local at = T.ART.layer[T.activeTheme .. "_" .. i]
 		local s = at and at.spot or { 1, 1, 1, 0.6 }
 		layers[#layers + 1] = { s, s[4] * (tonumber(l.alpha) or 1) * living }
 	end
-	local cardA = light and 0.055 or 0.08 -- a plain card: a breath of the words' own colour
 	local function worse(a, b) return light and shine(a) < shine(b) or not light and shine(a) > shine(b) end
 	-- the worst of the glass at this much see-through, without a shade
 	local function behind(glass)
@@ -2701,7 +2930,7 @@ local function paintGlass()
 		for _, at in ipairs(SPOTS) do
 			local x, y = at[1], at[2]
 			local f = y / 640
-			local c = toward(light and black or white, toward(top, low, f), topA + (lowA - topA) * f)
+			local c = toward(light and black or white, toward(top, foot, f), topA + (lowA - topA) * f)
 			local d = (((x - 29) / 302) ^ 2 + (y / 206) ^ 2) ^ 0.5
 			if gleamA > 0 and d < 1 then c = toward(c, gleam, gleamA * (1 - d)) end
 			for _, l in ipairs(layers) do
@@ -2718,18 +2947,15 @@ local function paintGlass()
 		return worst, topA, lowA
 	end
 	local palest = toward(C.white, C.muted, light and 1 or 0.15)
-	-- a plain card on it, with a shade; and the thinnest shade with which the quiet words and gold read there
-	local function card(glass, shadeA) return toward(toward(glass, shade, shadeA), C.white, cardA) end
+	-- do the quiet words and gold read on this? And the thinnest shade with which they do on the glass. (No card makes it worse: it
+	-- is never brighter than the glass's worst place, in a light theme never darker.)
+	local function reads(on) return T.Contrast(palest, on) >= NEED and T.Contrast(readable(C.gold, on, light, 0.30), on) >= NEED end
 	local function shadeFor(glass)
-		local function reads(a)
-			local on = card(glass, a)
-			return T.Contrast(palest, on) >= NEED and T.Contrast(readable(C.gold, on, light, 0.30), on) >= NEED
-		end
-		if reads(0) then return 0 end
+		if reads(glass) then return 0 end
 		local a, b = 0, 1
 		for _ = 1, 9 do
 			local m = (a + b) / 2
-			if reads(m) then b = m else a = m end
+			if reads(toward(glass, shade, m)) then b = m else a = m end
 		end
 		return b
 	end
@@ -2746,84 +2972,88 @@ local function paintGlass()
 	local glass = math.min(look.glass, glassTop)
 	local bare, topA, lowA = behind(glass)
 	local shadeA = shadeFor(bare)
-	local on = card(bare, shadeA) -- the worst place a word can stand
+	local on = toward(bare, shade, shadeA)
+	-- a solid card hides the glass, so it may be brighter than the glass is, as far as words read on it
+	local calmer = light and white or low
+	for _, kind in ipairs({ "plain", "raised" }) do
+		local c, a = mixed(made[kind])
+		if a >= 1 then
+			for _ = 1, 20 do
+				if reads(c) then break end
+				c = toward(c, calmer, 0.08)
+			end
+			if worse(c, on) then on = c end
+		end
+	end
+	-- (on: the worst place a word can stand)
 
 	-- the words
 	local k = light and 0.8 or 0.55
 	while k > 0 and T.Contrast(toward(C.white, C.muted, k), on) < NEED do k = k - 0.05 end
-	for role, from in pairs(ROLES) do
-		local c = role == "quiet" and toward(C.white, C.muted, math.max(0, k)) or readable(C[from], on, light)
+	for role, was in pairs(ROLES) do
+		-- (an accent word may stand on the accent's own tint: a driver's letter on its disc)
+		local c = role == "quiet" and toward(C.white, C.muted, math.max(0, k)) or readable(C[was], was == "accent" and toward(on, C.accent, 0.18) or on, light)
 		local t = C[role]
 		t[1], t[2], t[3], t[4] = c[1], c[2], c[3], 1
 	end
 	if T.glassWindow then quietWords() end
 
 	-- the window
-	put("win.top", top, topA) put("win.low", low, lowA)
+	put("win.top", top, topA) put("win.low", foot, lowA)
 	put("win.sheen", gleam, gleamA) put("win.halo", C.accent, haloA)
 	put("win.shadow", light and { 40 / 255, 30 / 255, 80 / 255 } or { 4 / 255, 2 / 255, 16 / 255 })
-	WORKED["win.shade"], WORKED["win.living"] = light and 0.42 or 0.60, living
+	WORKED["win.shade"], WORKED["win.living"] = thrown * (light and 0.7 or 1), living
 	WORKED["win.radius"], WORKED["sheet.radius"] = look.corner + look.frame, look.corner
 	put("text.shade", shade, shadeA)
-	put("tabbar.fill", light and white or { 8 / 255, 5 / 255, 22 / 255 }, light and 0.40 or 0.25)
 
-	-- a surface of colour c, at least this solid, as pale as words allow: every word that reads at the worst place (strong: only
-	-- the full-strength words) reads on it too. More solid if it must be, and then nearer to the glass's own colour. Gives back what
-	-- then lies behind its words.
+	-- a surface, as pale as words allow: every word that reads at the worst place (strong: only the full-strength words) reads on
+	-- it too. Too bright a one goes toward the glass's own dark (in a light theme toward white) and keeps its see-through. Gives
+	-- back what then lies behind its words.
 	local ink = shine(C.white) + 0.05
-	local palest1, palest2 = shine(on), light and ink * NEED - 0.05 or ink / NEED - 0.05
-	local function surface(name, c, alpha, strong)
-		local limit, a, out = strong and palest2 or palest1, alpha, nil
+	local limits = { [false] = shine(on), [true] = light and ink * NEED - 0.05 or ink / NEED - 0.05 }
+	local function surface(name, strong)
+		local c, a, r = mixed(made[name])
+		local limit, out = limits[strong == true], nil
 		for _ = 1, 60 do
 			out = toward(on, c, a)
-			if light and shine(out) >= limit or not light and shine(out) <= limit then break end
-			a = a + 0.04
-			if a > 0.98 then a, c = alpha, toward(c, shade, 0.25) end
+			-- (the colour itself too: on top of another card there is more of it)
+			if light and math.min(shine(out), shine(c)) >= limit or not light and math.max(shine(out), shine(c)) <= limit then break end
+			c = toward(c, calmer, 0.05)
 		end
-		local kind = name:match("^(%w+)%.fill$")
-		if KINDS[kind] then
-			put(name, c)
-			WORKED[kind .. ".alpha"] = a
+		if KINDS[name] then
+			put(name .. ".fill", c)
+			WORKED[name .. ".alpha"] = a
+			if r.low then put(name .. ".low", (mixed(r.low))) else WORKED[name .. ".low"] = false end
 		else put(name, c, a) end
 		return out
 	end
 	-- a card in a colour, and that colour for the words that name it: they need to read on this card only, so they keep more of it
-	local base = light and high or toward(low, high, 0.6)
-	local tint = light and 0.6 or 1
-	local function coloured(kind, c, part, alpha, words)
-		put(kind .. ".text", readable(words or c, surface(kind .. ".fill", toward(base, c, part * tint), alpha), light))
-	end
-	WORKED["plain.fill"], WORKED["plain.alpha"] = "white", cardA
-	for _, box in ipairs({ "field", "typing" }) do WORKED[box .. ".fill"], WORKED[box .. ".alpha"] = "white", cardA end
-	surface("picked.fill", toward(base, C.accent, 0.50 * tint), 0.55)
-	surface("raised.fill", light and C.raised or toward(toward(base, C.white, 0.16), C.accent, 0.10), light and 0.55 or 0.7)
-	coloured("alert", C.red, 0.22, 0.9)
-	coloured("warn", C.red, 0.14, 0.7)
-	coloured("gold", C.gold, 0.20, 0.7)
-	coloured("vig", C.gold, 0.14, 0.9, C.goldLight)
-	coloured("founder", C.gold, 0.07, 0.6)
-	-- what lies over the page or stands by itself: the glass's own colours, violet at the top and dark at the foot, with a lit edge
-	surface("sheet.fill", toward(high, C.accent, light and 0.04 or 0.16), 0.985)
-	surface("float.fill", toward(high, C.accent, light and 0.04 or 0.16), 0.96)
-	put("sheet.low", light and low or toward(low, high, 0.25)) put("float.low", light and low or toward(low, high, 0.25))
+	local function coloured(kind, words) put(kind .. ".text", readable(words, surface(kind), light)) end
+	surface("plain") surface("raised") surface("picked") surface("field")
+	WORKED["typing.fill"], WORKED["typing.alpha"], WORKED["typing.low"] = WORKED["field.fill"], WORKED["field.alpha"], WORKED["field.low"]
+	coloured("alert", C.red) coloured("warn", C.red) coloured("gold", C.gold) coloured("vig", C.goldLight) coloured("founder", C.gold)
+	surface("sheet") surface("float")
 	put("sheet.dim", { 4 / 255, 2 / 255, 16 / 255, light and 0.5 or 1 }) -- (at half its strength: T.Sheet)
-	put("sheet.border", light and C.accent or white) put("float.border", light and C.accent or white)
+	put("sheet.border", light and C.accent or white)
+	if look["float.border"] == nil then put("float.border", light and C.accent or white) else WORKED["float.border"] = nil end -- (or the look's own)
 	-- the buttons that let the glass through
-	surface("off.fill", toward(base, C.white, light and 0.10 or 0.14), 0.6)
-	put("track.solid", toward(base, C.white, light and 0.07 or 0.10), 0.92) -- (a quiet track may lie on a map: little shows through)
-	put("off.solid", toward(base, C.white, 0.04)) -- (on the older pages, until the window is glass)
+	for _, name in ipairs({ "off.fill", "track.solid", "ghost.hover", "ghost.press", "tabbar.fill" }) do surface(name) end
+	for _, name in ipairs({ "dark.fill", "dark.hover", "dark.press", "tabbar.pick", "track.fill" }) do surface(name, true) end
+	local dangerOn
+	for _, name in ipairs({ "danger.fill", "danger.hover", "danger.press" }) do
+		local c = surface(name)
+		if not dangerOn or worse(c, dangerOn) then dangerOn = c end
+	end
+	put("danger.text", readable(C.red, dangerOn, light))
+	put("off.solid", toward(own.base, C.white, 0.04)) -- (on the older pages, until the window is glass)
 	put("ghost.fill", C.glow, 0)
+	local isle, isleA = mixed(made["island.fill"])
+	put("island.fill", isle, isleA)
 	-- the land of the world map: the theme's violet (or red, or green), bleached; on a light page it is a light picture
 	local land = toward(C.accent, white, light and 0.85 or 0.45)
 	for name, k in pairs({ here = light and 1 or 0.80, other = light and 0.92 or 0.62, unknown = light and 0.80 or 0.48 }) do
 		put("map." .. name, { land[1] * k, land[2] * k, land[3] * k })
 	end
-	surface("ghost.hover", toward(base, C.glow, 0.18 * tint), 0.5) surface("ghost.press", toward(base, C.glow, 0.28 * tint), 0.6)
-	surface("dark.fill", toward(base, C.accent, 0.30 * tint), 0.5, true)
-	surface("dark.hover", toward(base, C.accent, 0.42 * tint), 0.6, true) surface("dark.press", toward(base, C.accent, 0.52 * tint), 0.7, true)
-	surface("danger.fill", toward(base, C.red, 0.08 * tint), 0.75) surface("danger.hover", toward(base, C.red, 0.16 * tint), 0.82)
-	put("danger.text", readable(C.red, surface("danger.press", toward(base, C.red, 0.24 * tint), 0.9), light))
-	surface("tabbar.pick", toward(base, C.accent, 0.45 * tint), 0.6, true)
 end
 
 -- T.Look(name) -> the value in force, the player's own change first. A colour comes as something T.RGB and every SetColor take: a
@@ -2833,7 +3063,11 @@ end
 function T.Look(name)
 	if not WORKED["text.shade"] then paintGlass() end -- (asked before the login)
 	local v = WORKED[name]
-	if v == nil then v = (T.LOOKS[lookNow] or T.LOOKS[T.DEFAULT_LOOK])[name] end
+	if v == nil then
+		local look = T.LOOKS[lookNow] or T.LOOKS[T.DEFAULT_LOOK]
+		v = look[DAYS][name]
+		if v == nil or not T.IsLight() then v = look[name] end
+	end
 	if v == nil then
 		W.Error("T.Look", "no value is called " .. tostring(name))
 		return nil
@@ -3083,17 +3317,25 @@ local function inOrder(tbl)
 	return list
 end
 
+-- Words in the theme's two violets: on glass each is drawn in the colour made from it that reads there (ROLES). A fill, a dot and a
+-- picture keep the violet, and gold and red words are money and danger as they are.
+local WORDS = { glow = "link", accent = "crossing" }
+local function wordRGB(token, alpha) return origRGB(T.glassWindow and WORDS[token] or token, alpha) end
 local origText = T.Text
 function T.Text(parent, size, colour, justify, weight, layer)
 	local fs = origText(parent, size, colour, justify, weight, layer)
 	local col = colour or "white"
-	if type(col) == "string" and T.C[col] then fs.wuberColor = col end
+	if type(col) == "string" and T.C[col] then
+		fs.wuberColor = col
+		if T.glassWindow and WORDS[col] then fs:SetTextColor(wordRGB(col)) end
+	end
 	local rawSetColor = fs.SetTextColor
 	if type(rawSetColor) == "function" then
 		fs.wuberRawSetColor = rawSetColor
 		fs.SetTextColor = function(self, r, g, b, a)
 			if rgbMatches(r, g, b, a) then
 				self.wuberColor, self.wuberAlpha = rgbLast.token, rgbLast.alpha
+				if T.glassWindow and WORDS[self.wuberColor] then return rawSetColor(self, wordRGB(self.wuberColor, self.wuberAlpha)) end
 			else
 				self.wuberColor, self.wuberAlpha = nil, nil
 			end
@@ -3322,9 +3564,11 @@ function T.ApplyTheme(id, force, same)
 	if id == T.activeTheme and not force then return id end
 	if not same then takeColours(id) end
 	T.glassK = 1 - T.GlassPercent(id) / 100
+	local worked = {} -- (what was painted with a colour paintGlass worked out is painted again too)
+	for _, v in pairs(WORKED) do if type(v) == "table" then worked[v] = true end end
 	for s in pairs(allSlices) do
 		if s.Repaint then pcall(s.Repaint, s)
-		elseif type(s.colour) == "string" and T.C[s.colour] then pcall(s.SetColor, s, s.colour, s.alpha)
+		elseif type(s.colour) == "string" and T.C[s.colour] or worked[s.colour or 0] then pcall(s.SetColor, s, s.colour, s.alpha)
 		elseif s.glass and s.colour ~= nil then pcall(s.SetColor, s, s.colour, s.alpha) end
 		if type(s.asked or s.host and s.host.wuberCorner) == "string" then pcall(s.refit) end -- (a corner named by the look)
 	end
@@ -3334,7 +3578,7 @@ function T.ApplyTheme(id, force, same)
 			if p.art then p.art:Fit(p.art.tall) else setCorners(p.rect, pillCorner(p)) end
 			refitRings(p)
 		end
-		if type(p.colour) == "string" and T.C[p.colour] then pcall(p.SetColor, p, p.colour, p.alpha)
+		if type(p.colour) == "string" and T.C[p.colour] or worked[p.colour or 0] then pcall(p.SetColor, p, p.colour, p.alpha)
 		elseif p.glass and p.colour ~= nil then pcall(p.SetColor, p, p.colour, p.alpha) end
 	end
 	for t in pairs(allIcons) do
@@ -3346,7 +3590,7 @@ function T.ApplyTheme(id, force, same)
 	for fs in pairs(T.allText) do
 		if type(fs.wuberColor) == "string" and T.C[fs.wuberColor] then
 			local fn = fs.wuberRawSetColor or fs.SetTextColor
-			if type(fn) == "function" then pcall(fn, fs, T.RGB(fs.wuberColor, fs.wuberAlpha)) end
+			if type(fn) == "function" then pcall(fn, fs, wordRGB(fs.wuberColor, fs.wuberAlpha)) end
 		end
 	end
 	for s in pairs(surfaces) do pcall(s.Paint, s) end

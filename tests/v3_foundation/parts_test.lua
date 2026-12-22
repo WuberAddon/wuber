@@ -196,8 +196,8 @@ test("v3 parts drawn: in a light theme on glass the main button is bright gold w
 	local kr, kg, kb = t.knob:GetVertexColor()
 	ok(kr > 0.95 and kg > 0.95 and kb > 0.95, "the knob is white")
 	Th.GlassWindow(false)
-	local r2 = (b.fill.parts.M or b.fill.parts[1]):GetVertexColor()
-	ok(near(r2, (Th.RGB("gold"))), "on the older pages it is the theme's gold as ever")
+	local r2, g2, b2 = (b.fill.parts.M or b.fill.parts[1]):GetVertexColor()
+	ok(near(r2, r) and near(g2, g) and near(b2, bl), "the very same gold before the window is glass (a card at the login), not the brown of a price")
 	done()
 end)
 

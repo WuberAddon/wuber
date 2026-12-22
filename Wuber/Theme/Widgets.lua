@@ -241,7 +241,7 @@ local PICKED, picked = { bg = 0, hover = 0.12, press = 0.22 }, { bg = {}, hover 
 local function glassStyle(name, field)
 	if name == "primary" then return DAY[field] and T.IsLight() and T.Look(DAY[field]) or nil end
 	if name ~= "violet" then return nil end
-	if field == "text" then return "white" elseif field == "border" then return "accent" end
+	if field == "text" then return "white" elseif field == "border" then return T.Look("picked.border") end
 	local c = picked[field]
 	if not c then return nil end
 	c[1], c[2], c[3] = T.RGB(T.Look("picked.fill"))

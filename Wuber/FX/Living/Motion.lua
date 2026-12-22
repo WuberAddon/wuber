@@ -4245,8 +4245,10 @@ end
 --     opts.corner  the glass's corner while it covers the whole host (it then follows the host's size by itself)
 --     opts.strength  how strong the layers are, times each layer's own alpha. Unless given: 0.85, in a light theme 0.80. The
 --                    look table's sum for readable words over the glass counts with the same (its "win.living")
---   g:Shape(x, y, w, h, R): the glass is that box, from the host's top left, with that corner; for a glass that reaches a pixel
---                    under its frame. Rounded to whole screen pixels, and again when the window, the interface or the screen
+--     opts.from    the frame g:Shape measures from, when the glass does not begin where the host does: a window the player put
+--                    between two pixels has its glass beside itself, by less than one (UI.Phone, Glass.Settle)
+--   g:Shape(x, y, w, h, R): the glass is that box, from the top left of opts.from or the host, with that corner; for a glass that
+--                    reaches a pixel under its frame. Rounded to whole screen pixels, and again when the window, the interface or the screen
 --                    gets another size. Called without numbers it covers the host again.
 --   Every layer is seven pieces: four corner squares, each cut by a round mask (one set of masks for all layers), and three plain
 --   strips. No frame of its own takes the mouse; nothing is scaled.
@@ -4303,6 +4305,7 @@ do
 	-- where the seven pieces stand, in whole screen pixels; the pieces of no size (a glass as round as it is high) come last
 	local function shape(h)
 		local host = h.host
+		local from = h.box[3] and h.from or host
 		local px = pixelsOf(host)
 		h.px = px
 		local function snap(n) return floor(n * px + 0.5) / px end
@@ -4334,12 +4337,12 @@ do
 				end
 				mask:SetSize(2 * R * more, 2 * R * more)
 				mask:ClearAllPoints()
-				mask:SetPoint("CENTER", host, "TOPLEFT", cx, -cy)
+				mask:SetPoint("CENTER", from, "TOPLEFT", cx, -cy)
 			end
 			for k = 1, LAYER_COUNT do
 				local p, L = h.pieces[k][n], h.defs[k]
 				p:ClearAllPoints()
-				p:SetPoint("TOPLEFT", host, "TOPLEFT", x0, -y0)
+				p:SetPoint("TOPLEFT", from, "TOPLEFT", x0, -y0)
 				p:SetSize(x1 - x0, y1 - y0)
 				if L then
 					local su, sv, at, q = (L.scaleU or 1) / UNITS, (L.scaleV or 1) / UNITS, h.span[k], n * 4
@@ -4533,9 +4536,10 @@ do
 	local function take(h, opts)
 		local corner, strength = max(0, W.Num(opts.corner) or h.corner), W.Num(opts.strength) or h.strength
 		local layer, sub = type(opts.layer) == "string" and opts.layer or h.layer, W.Num(opts.sub) or h.sub
+		local from = type(opts.from) == "table" and opts.from or h.from
 		local moved = layer ~= h.layer or sub ~= h.sub
-		if not moved and corner == h.corner and strength == h.strength then return false end
-		h.corner, h.strength, h.layer, h.sub = corner, strength, layer, sub
+		if not moved and corner == h.corner and strength == h.strength and from == h.from then return false end
+		h.corner, h.strength, h.layer, h.sub, h.from = corner, strength, layer, sub, from
 		if moved and h.pieces then
 			for k = 1, LAYER_COUNT do
 				for i = 1, PIECES do h.pieces[k][i]:SetDrawLayer(layer, sub + k - 1) end
