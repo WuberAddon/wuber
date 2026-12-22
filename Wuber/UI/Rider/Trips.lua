@@ -762,12 +762,15 @@ local function buildTrip(host)
 		self.wordsHigh = self.subAt + T.FitPart(self.sub, room)
 		self.priceHigh = T.FitPart(self.price, right) + (self.trip.stars and TRIP.under + TRIP.star or 0)
 		self.natural, self.naturalAt, self.naturalMark = math.ceil(math.max(TRIP.disc, self.wordsHigh, self.priceHigh) + 2 * TRIP.air), width, FlowMod.mark
+		self.laidHigh = nil
 		return self.natural
 	end
 	function row.Fit(self, width)
 		local high
 		if self.trip then
 			high = math.max(self:Natural(width), page.rowHigh or 0)
+			if self.laidHigh == high and self.laidWide == width then return high end -- (it stands as it did: every redraw asks every row)
+			self.laidHigh, self.laidWide = high, width
 			local top = math.floor((high - self.wordsHigh) / 2)
 			T.PlaceOnce(self.title, "TOPLEFT", self, "TOPLEFT", TRIP.disc + TRIP.gap, -top)
 			T.PlaceOnce(self.sub, "TOPLEFT", self, "TOPLEFT", TRIP.disc + TRIP.gap, -(top + self.subAt))
@@ -787,7 +790,7 @@ local function buildTrip(host)
 end
 local function paintTrip(row, it)
 	local trip = not it.head
-	row.trip, row.natural = trip and it or nil, nil
+	row.trip, row.natural, row.laidHigh = trip and it or nil, nil, nil
 	row:EnableMouse(trip)
 	for _, part in ipairs({ row.disc, row.title, row.sub, row.price }) do part:SetShown(trip) end
 	row.month:SetShown(not trip)
