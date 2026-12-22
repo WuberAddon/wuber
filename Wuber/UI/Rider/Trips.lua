@@ -121,10 +121,10 @@ end
 
 -- how long the Gold Aviator Shades still last is asked each time the tooltip opens
 local function silverTip()
-	local lines = { W.L["Earned by going BALLER MODE on a ride."] }
+	local badgeTip = { W.L["Earned by going BALLER MODE on a ride."] }
 	local left = call(W.BallerShadesLine)
-	if left then lines[2] = { left, "gold" } end
-	return lines
+	if left then badgeTip[2] = { left, "gold" } end
+	return badgeTip
 end
 
 -- One number on the whole page: the rides of the line under the time saved. (W.TierProgress counts them too; when the two
@@ -147,8 +147,9 @@ local function levelOf(level, rides)
 	else
 		level.line, level.share = count .. " · " .. W.L["the top level. Legend."], 1
 	end
-	level.tipTitle = W.L["Rider levels"]
-	level.tip = W.L["Bronze from 3 rides, Silver from 10, Gold from 25. Drivers see your level when you request."]
+	local headTip = W.L["Rider levels"]
+	local levelTip = W.L["Bronze from 3 rides, Silver from 10, Gold from 25. Drivers see your level when you request."]
+	level.tipTitle, level.tip = headTip, levelTip
 	-- my own marks on the medal: a Pioneer's (a founder has none), and the Silver Badge
 	local kind = call(W.PioneerKind, W.myKey)
 	level.pioneer = (kind == "rider" or kind == "driver") and call(W.IsCreator, W.myKey) ~= true and kind or nil
@@ -186,16 +187,16 @@ function UI.TripsChips(raw)
 end
 
 local HABITS = W.LWords(function() return {
-	{ id = "driver", tipTitle = W.L["Your go-to driver"] },
-	{ id = "streak", tipTitle = W.L["Ride streak"] },
-	{ id = "spent", tipTitle = W.L["Spent on summons"] },
+	{ id = "driver", headTip = W.L["Your go-to driver"] },
+	{ id = "streak", headTip = W.L["Ride streak"] },
+	{ id = "spent", headTip = W.L["Spent on summons"] },
 } end)
 local function habitsInto(out, raw)
 	local list, words, tips = Mod.Items(out, "habits"), UI.TripsChips(raw), UI.TripsHabits(raw)
 	for i, habit in ipairs(HABITS) do
 		if words[i] then
 			local it = Mod.Item(list, habit.id)
-			it.text, it.tipTitle, it.tip = words[i], habit.tipTitle, tips[i]
+			it.text, it.tipTitle, it.tip = words[i], habit.headTip, tips[i]
 		end
 	end
 	Mod.Items()
@@ -220,17 +221,17 @@ local function raincheckInto(out)
 		out.rainchecks = nil
 		return
 	end
-	local lines = {}
+	local rainTip = {}
 	for i, rc in ipairs(list) do
 		local who = S(rc.driver) and W.ShowName(S(rc.driver), "driver") or S(rc.service) or W.L["a crew"]
 		local cover, last = money(N(rc.cover)), UI.RaincheckDate(rc.expires)
-		lines[i] = last and W.Lf("%s: one summon at no charge, up to %s, until %s", who, cover, last)
+		rainTip[i] = last and W.Lf("%s: one summon at no charge, up to %s, until %s", who, cover, last)
 			or W.Lf("%s: one summon at no charge, up to %s", who, cover)
 	end
-	lines[#lines + 1] = W.L["Used when you book that crew again (Confirm says so)."]
+	rainTip[#rainTip + 1] = W.L["Used when you book that crew again (Confirm says so)."]
 	local it = out.rainchecks or {}
 	out.rainchecks = it
-	it.title, it.icon, it.iconTone, it.tip = W.Lf("Rainchecks (%s)", #list), "ride", "coupon", table.concat(lines, "\n")
+	it.title, it.icon, it.iconTone, it.tip = W.Lf("Rainchecks (%s)", #list), "ride", "coupon", table.concat(rainTip, "\n")
 end
 
 local function medalTip(it)
@@ -257,15 +258,16 @@ local function medalsInto(out)
 	local shelf = out.shelf or {}
 	out.shelf = shelf
 	shelf.label, shelf.act = W.L["Trophy shelf"], "shelf"
-	shelf.tip = W.L["Every medal, title and level in one place, and how to earn the ones you don't have yet."]
+	local shelfTip = W.L["Every medal, title and level in one place, and how to earn the ones you don't have yet."]
+	shelf.tip = shelfTip
 end
 
 local function tripTip(it)
-	local who, when = it.driver and W.ShowName(it.driver, "driver", "as") or W.L["a driver"], day(it.at)
-	local parts = { when and W.Lf("With %s on %s.", who, when) or W.Lf("With %s.", who) }
-	if it.saved then parts[2] = W.Lf("Saved about %s of flying.", UI.Duration(it.saved)) end
-	parts[#parts + 1] = it.rated and W.Plural(it.rated, "You gave %s star.", "You gave %s stars.") or W.L["Not rated."]
-	return table.concat(parts, " ")
+	local whoTip, when = it.driver and W.ShowName(it.driver, "driver", "as") or W.L["a driver"], day(it.at)
+	local partsTip = { when and W.Lf("With %s on %s.", whoTip, when) or W.Lf("With %s.", whoTip) }
+	if it.saved then partsTip[2] = W.Lf("Saved about %s of flying.", UI.Duration(it.saved)) end
+	partsTip[#partsTip + 1] = it.rated and W.Plural(it.rated, "You gave %s star.", "You gave %s stars.") or W.L["Not rated."]
+	return table.concat(partsTip, " ")
 end
 local function tripsInto(out)
 	local rides = W.db and type(W.db.rides) == "table" and W.db.rides or {}
