@@ -1,6 +1,6 @@
 -- Module: Theme.Tokens
 -- Purpose: media paths, fonts, sizes, palette (T.C, T.Hex, T.RGB), T.Try, text and fonts (T.SetFont, T.Text,
---   T.Fit, T.MeasureText), textures, nine-slices, pill fills, T.Card.
+--   T.Fit, T.MeasureText), textures, nine-slices, pill fills, T.Card, themes, the look table and readable glass.
 -- API: W.Theme, T.MEDIA, T.FONTS, T.FONT, T.SIZE, T.WEIGHT, T.SCALE, T.Snap, T.READABLE, T.DrawnSize, T.Hex, T.C, T.C.open, T.C.green, T.RGB, T.RAMP, T.RampRGB, T.Code, T.THEMES, T.THEME_ORDER, T.DEFAULT_THEME, T.ThemeId, T.ThemeInfo, T.ApplyTheme, T.SetTheme, T.OnTheme, T.RegisterBackdrop, T.SetBackdropHidden,
 --   T.Try, T.allText, T.RefreshTextUnder, T.RefreshOne, T.RefreshText, T.RefreshTextSoon, T.RefreshPending, T.RefreshWaiting, T.Resized, T.scaleHost,
 --   T.REFRESH_CHUNK (script time: a refresh sets the hidden strings again a few each frame), T.RefreshShown, T.layoutHold, T.HoldLayout,
@@ -10,7 +10,10 @@
 --   T.NineSlice, T.Rounded, Pill3:SetColor, Pill3:SetHeight, Pill3:SetShown, T.PillFill, T.Card, T.CORNER,
 --   T.SHARE_SHORT, T.SHARE_TALL, T.ScreenSize, T.Roomy, T.ScreenShare ((2.6.5) the share of a small game window a big piece may take),
 --   T.GLASS_MAX, T.GLASS_DEFAULT, T.glassK, T.IsLiving, T.GlassSetting, T.GlassPercent, T.Glass, T.RefreshGlass, T.SetGlass ((2.9.1) Glass: see-through card fills under a living skin),
---   T.Look, T.LOOKS, T.LOOK_ORDER ((3.0.0) the look table: how the parts are drawn, by name)
+--   T.Look, T.LOOKS, T.LOOK_ORDER, T.DEFAULT_LOOK, T.IsKind ((3.0.0) the look table: how the parts are drawn, by name),
+--   T.SetLook, T.LookId, T.LookInfo, T.LookRange, T.SetLookValue, T.SaveLook, T.DropLook (the look a character wears, and the player's own),
+--   T.Contrast, T.GlassWindow (words that read on glass), T.Surface, Shape:SetColor, Shape:Fit, Surface:Paint, Surface:SetKind,
+--   Surface:SetShown (a card kind drawn on any frame), T.ART, T.HasArt, T.SheetAt, T.PixelScale (the new pictures)
 -- Internals: hex, MISSING, method, drawn, Mod.FONT_W (the width table), Mod.ACCENT_W
 -- Uses: (none)
 -- Later: (none)
@@ -1468,44 +1471,68 @@ function T.NineSlice(frame, name, px, c, layer, sub, out, anchor)
 	return s
 end
 
--- A rounded fill on frame. (Design 1) One corner size for the whole app: T.CORNER.radius (14), whatever
--- radius the caller asks for; a frame under T.CORNER.small (28) high gets half its height. The corners
--- follow the frame when it is sized later (OnSizeChanged, OnShow). out: how far the fill reaches outside
--- the frame (an outline): its corners are that much larger. A shape that must keep a radius of its own
--- (the handset, the driver's big button) uses T.NineSlice itself.
-T.CORNER = { radius = 14, small = 28, round = 32, window = 7 } -- window: the corner of the window art (Media/winbg.tga), for what must lie inside it (a sheet's dim)
-local function cornerFor(h, out)
-	local k = T.CORNER
+-- A rounded fill on frame. (3.0.0) radius is obeyed. It is the corner of the shape that is drawn: a number (an outline one
+-- unit outside a corner of 12 asks for 13), or the name of a look's value ("float.radius": it follows the look). Nothing, or
+-- T.CORNER.radius, is the frame's own corner: that of the first rounded shape on it, else the app's. So an edge laid on a
+-- card always fits the card. A corner is never more than half the frame's height. It follows the frame when it is sized
+-- later (OnSizeChanged, OnShow). out: how far the fill reaches outside the frame (an outline): its corners are that much
+-- larger. A shape that must keep a radius of its own whatever its size (the handset, the driver's big button) uses
+-- T.NineSlice itself.
+-- T.CORNER.radius reads the look table; window: the corner of the window art (Media/winbg.tga), for what must lie inside it
+-- (a sheet's dim); small: a frame lower than this cannot hold the app's corner; round: up to here a pill is fully round.
+T.CORNER = setmetatable({ small = 28, round = 32, window = 7 }, { __index = function(_, k)
+	if k == "radius" then return type(T.Look) == "function" and T.Look("plain.radius") or 14 end
+end })
+local function cornerFor(s, h)
+	local r = s.asked or s.host.wuberCorner or T.CORNER.radius
+	if type(r) == "string" then r = tonumber(T.Look(r)) or 14 end
+	r = r + s.reach
 	h = tonumber(h)
-	if h and h > 0 and h < k.small then return h / 2 + out end
-	return k.radius + out
+	if h and h > 0 then r = math.min(r, h / 2 + s.reach) end
+	return r
+end
+-- what a shape on frame asks for: nil the frame's own corner, else a name or a number (without its reach outside)
+local function askCorner(s, frame, radius)
+	s.host = frame
+	if type(radius) == "string" then s.asked = radius
+	elseif tonumber(radius) and radius ~= T.CORNER.radius then s.asked = math.max(0, radius - s.reach) end
+	if s.asked and not frame.wuberCorner then frame.wuberCorner = s.asked end
+end
+local CORNERS = { "TL", "TR", "BL", "BR" }
+local function setCorners(s, px)
+	for _, k in ipairs(CORNERS) do s.parts[k]:SetSize(px, px) end
 end
 function T.Rounded(frame, colour, radius, layer, sub, out)
-	local reach = tonumber(out) or 0
-	local s = T.NineSlice(frame, "rounded", cornerFor(Try(frame, "GetHeight"), reach), 0.25, layer or "BACKGROUND", sub or 0, out)
+	local ask = { reach = tonumber(out) or 0 }
+	askCorner(ask, frame, radius)
+	local s = T.NineSlice(frame, "rounded", cornerFor(ask, Try(frame, "GetHeight")), 0.25, layer or "BACKGROUND", sub or 0, out)
+	s.host, s.asked, s.reach = frame, ask.asked, ask.reach
 	s:SetColor(colour or "card")
-	local function fit(self, _, h)
-		local px = cornerFor(h or Try(self, "GetHeight"), reach)
+	local function fit(_, _, h)
+		local px = cornerFor(s, h or Try(frame, "GetHeight"))
 		if px == s.px then return end
 		s.px = px
-		local p = s.parts
-		p.TL:SetSize(px, px)
-		p.TR:SetSize(px, px)
-		p.BL:SetSize(px, px)
-		p.BR:SetSize(px, px)
+		setCorners(s, px)
 	end
-	fit(frame)
+	s.refit = fit
+	fit()
 	Try(frame, "HookScript", "OnSizeChanged", fit)
-	Try(frame, "HookScript", "OnShow", function(self) fit(self) end)
+	Try(frame, "HookScript", "OnShow", function() fit() end)
 	return s
 end
 
 -- A pill fill (fully round ends) on frame; the caps are half the frame's height.
 -- (Design 1) Fully round only up to T.CORNER.round (32) high: a taller one is a rounded rectangle with
--- the app's one corner (its own nine-slice, s.rect, made when first needed; s.capsule says which shape
--- shows). SetHeight chooses, so a fill sized later changes shape with it.
+-- the app's one corner, or (3.0.0) the one asked for: radius, a number or the name of a look's value ("primary.radius").
+-- It has a nine-slice of its own, s.rect, made when first needed; s.capsule says which shape
+-- shows. SetHeight chooses, so a fill sized later changes shape with it.
 local Pill3 = {}
 Pill3.__index = Pill3
+local function pillCorner(self)
+	local r = self.radius
+	if type(r) == "string" then r = T.Look(r) end
+	return tonumber(r) or T.CORNER.radius
+end
 local function pillShow(self)
 	local on = not self.hidden
 	for _, t in ipairs(self.parts) do
@@ -1527,7 +1554,7 @@ function Pill3:SetHeight(h)
 	self.parts[3]:SetWidth(h / 2)
 	local capsule = h <= T.CORNER.round
 	if not capsule and not self.rect then
-		self.rect = T.NineSlice(self.frame, "rounded", T.CORNER.radius, 0.25, self.layer, self.sub)
+		self.rect = T.NineSlice(self.frame, "rounded", pillCorner(self), 0.25, self.layer, self.sub)
 		if self.glass and type(T.Glass) == "function" then T.Glass(self.rect) end
 		self.rect:SetColor(self.colour or "card", self.alpha)
 	end
@@ -1541,8 +1568,8 @@ function Pill3:SetShown(shown)
 	pillShow(self)
 end
 
-function T.PillFill(frame, colour, h, layer, sub)
-	local s = setmetatable({ parts = {}, frame = frame, layer = layer or "BACKGROUND", sub = sub or 0 }, Pill3)
+function T.PillFill(frame, colour, h, layer, sub, radius)
+	local s = setmetatable({ parts = {}, frame = frame, layer = layer or "BACKGROUND", sub = sub or 0, radius = radius }, Pill3)
 	local coords = { { 0, 0.25 }, { 0.25, 0.75 }, { 0.75, 1 } }
 	for i = 1, 3 do
 		local t = frame:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0)
@@ -1565,18 +1592,254 @@ end
 ---------------------------------------------------------------------------
 -- Card: one flat rounded panel
 ---------------------------------------------------------------------------
--- (Design 1) One card: a flat fill with the app's one corner (T.Rounded). No shadow, no border, no gradient,
--- whatever opts ask for. opts: { colour = "card" }; opts.radius, opts.shadow and opts.border are ignored.
--- card.bg is the fill's slice (card.bg:SetColor("line")). card.shadow (unless opts.shadow == false) and
--- card.border (when opts.border is given) are still there for callers, as slices that draw nothing.
 
+-- (3.0.0) The new pictures (Media/v3: every corner and line at every size, in screen pixels; T.ART says where). They come with
+-- a restart of the game only, so nothing may draw with them before this says they are there: the older pictures do until then.
+function T.HasArt() return (tonumber(T.PICTURES) or 0) >= 3 end
+
+-- how many screen pixels one unit takes inside frame
+function T.PixelScale(frame)
+	local ok, _, tall = pcall(GetPhysicalScreenSize)
+	tall = ok and tonumber(tall) or 0
+	local k = (tonumber(Try(frame, "GetEffectiveScale")) or 1) * (tall > 0 and tall or 768) / 768
+	return k > 0 and k or 1
+end
+
+-- T.SheetAt(kind, px) -> the picture of that kind nearest to px screen pixels: { n =, x =, y =, w =, h = } in the pixels of
+-- its sheet (T.ART.sheet wide). The table is read the first time a kind is asked for.
+local sheets = {}
+function T.SheetAt(kind, px)
+	local list = sheets[kind]
+	if not list then
+		list = {}
+		for n, x, y, more in tostring(T.ART[kind]):gmatch("(%d+)=(%d+),(%d+),?([%d,]*)") do
+			local w, h = more:match("(%d+),(%d+)")
+			n = tonumber(n)
+			list[#list + 1] = { n = n, x = tonumber(x), y = tonumber(y), w = tonumber(w) or n, h = tonumber(h) or n }
+		end
+		sheets[kind] = list
+	end
+	local best = list[1]
+	for i = 2, #list do
+		if math.abs(list[i].n - px) < math.abs(best.n - px) then best = list[i] end
+	end
+	return best
+end
+
+local fadeLow, fadeHigh -- two colour objects, used again and again
+local function fade(t, r, g, b, low, high)
+	if type(CreateColor) == "function" and t.SetGradient then
+		if not fadeLow then fadeLow, fadeHigh = CreateColor(1, 1, 1, 1), CreateColor(1, 1, 1, 1) end
+		fadeLow:SetRGBA(r, g, b, low)
+		fadeHigh:SetRGBA(r, g, b, high)
+		if pcall(t.SetGradient, t, "VERTICAL", fadeLow, fadeHigh) then return end
+	end
+	t:SetVertexColor(r, g, b, (low + high) / 2)
+end
+
+-- A card's own fill, or the thin line round it (line): a Slice with corners cut to the pixel once the new pictures are there.
+-- shape.low: its strength at the foot, for a line that catches the light at the top.
+local plainNine = T.NineSlice -- (surfaces paint these themselves: see T.ApplyTheme)
+local Shape = {}
+Shape.__index = Shape
+Shape.SetShown, Shape.SetAlpha = Slice.SetShown, Slice.SetAlpha
+function Shape:SetColor(c, alpha)
+	self.colour, self.alpha = c, alpha
+	local r, g, b, a = T.RGB(c, alpha)
+	local p, low = self.parts, self.low
+	if low == nil and not self.faded then
+		for _, t in pairs(p) do t:SetVertexColor(r, g, b, a) end
+		return
+	end
+	self.faded = true -- a picture that had a gradient once is always given one: the two do not mix
+	low = low or a
+	local k = math.min(0.5, self.px / math.max(1, self.tall))
+	local a1, a2 = a + (low - a) * k, a + (low - a) * (1 - k)
+	fade(p.TL, r, g, b, a1, a) fade(p.T, r, g, b, a1, a) fade(p.TR, r, g, b, a1, a)
+	fade(p.L, r, g, b, a2, a1) fade(p.R, r, g, b, a2, a1)
+	if p.M then fade(p.M, r, g, b, a2, a1) end
+	fade(p.BL, r, g, b, low, a2) fade(p.B, r, g, b, low, a2) fade(p.BR, r, g, b, low, a2)
+end
+-- the corner for the frame as it is now
+function Shape:Fit(h)
+	h = tonumber(h) or tonumber(Try(self.host, "GetHeight")) or 0
+	local r, k = cornerFor(self, h), self.art and T.PixelScale(self.host) or 1
+	if r == self.wants and k == self.scale and (h == self.tall or not self.faded) then return end
+	local p = self.parts
+	self.wants, self.scale, self.tall = r, k, h
+	if self.art then
+		local px = math.floor(r * k + 0.5)
+		if h > 0 then px = math.min(px, math.floor(h * k / 2 + 0.01)) end
+		px = math.max(2, px)
+		r = px / k
+		local kind, file, thick = "corner", "corner", nil
+		if self.line then
+			thick = math.max(1, math.min(4, math.floor(k + 0.5)))
+			kind, file = "edge" .. thick, thick > 2 and "edge_thick" or "edge"
+			p.T:SetHeight(thick / k) p.B:SetHeight(thick / k)
+			p.L:SetWidth(thick / k) p.R:SetWidth(thick / k)
+		end
+		local q, wide = T.SheetAt(kind, px), T.ART.sheet
+		local x0, x1, y0, y1 = q.x / wide, (q.x + q.n) / wide, q.y / wide, (q.y + q.n) / wide
+		for _, c in ipairs(CORNERS) do p[c]:SetTexture(T.MEDIA .. "v3\\" .. file) end
+		p.TL:SetTexCoord(x0, x1, y0, y1) p.TR:SetTexCoord(x1, x0, y0, y1)
+		p.BL:SetTexCoord(x0, x1, y1, y0) p.BR:SetTexCoord(x1, x0, y1, y0)
+	end
+	self.px = r
+	setCorners(self, r)
+	if self.faded then self:SetColor(self.colour, self.alpha) end
+end
+local function newShape(frame, radius, line, layer, sub)
+	local s = plainNine(frame, line and "rounded_edge" or "rounded", 14, 0.25, layer, sub)
+	setmetatable(s, Shape)
+	s.reach, s.line, s.tall, s.px, s.colour = 0, line, 0, 14, "card"
+	askCorner(s, frame, radius)
+	local p = s.parts
+	if line then -- (a line has no middle)
+		p.M:Hide()
+		p.M = nil
+	end
+	if T.HasArt() then
+		s.art = true
+		local q, wide = T.SheetAt("white", 16), T.ART.sheet
+		for k, t in pairs(p) do
+			if #k == 1 then -- the plain strips, from the sheet's white block
+				t:SetTexture(T.MEDIA .. "v3\\corner")
+				t:SetTexCoord((q.x + 4) / wide, (q.x + 12) / wide, (q.y + 4) / wide, (q.y + 12) / wide)
+			end
+		end
+		if line then
+			p.T:ClearAllPoints() p.T:SetPoint("TOPLEFT", p.TL, "TOPRIGHT") p.T:SetPoint("TOPRIGHT", p.TR, "TOPLEFT")
+			p.B:ClearAllPoints() p.B:SetPoint("BOTTOMLEFT", p.BL, "BOTTOMRIGHT") p.B:SetPoint("BOTTOMRIGHT", p.BR, "BOTTOMLEFT")
+			p.L:ClearAllPoints() p.L:SetPoint("TOPLEFT", p.TL, "BOTTOMLEFT") p.L:SetPoint("BOTTOMLEFT", p.BL, "TOPLEFT")
+			p.R:ClearAllPoints() p.R:SetPoint("TOPRIGHT", p.TR, "BOTTOMRIGHT") p.R:SetPoint("BOTTOMRIGHT", p.BR, "TOPRIGHT")
+		end
+	end
+	s:Fit()
+	Try(frame, "HookScript", "OnSizeChanged", function(_, _, h) s:Fit(h) end)
+	Try(frame, "HookScript", "OnShow", function() s:Fit() end)
+	return s
+end
+
+-- T.Surface(frame, kind, layer, sub) -> s: draws frame as one of the look's card kinds (plain raised alert warn gold vig founder
+-- sheet float): its fill, the thin line round it, its shadow. A change of look or theme paints it again by itself.
+-- s.fill, s.edge (nil while the kind has none): SetColor, SetShown, SetAlpha. A fill that a caller coloured keeps that colour
+-- until s:SetKind(kind). s:SetShown(shown).
+local surfaces = setmetatable({}, { __mode = "k" })
+local Surface = {}
+Surface.__index = Surface
+function Surface:Paint()
+	local k, fill = self.kind, self.fill
+	fill:Fit()
+	if self.own then Shape.SetColor(fill, fill.colour, fill.alpha)
+	else Shape.SetColor(fill, T.Look(k .. ".fill"), T.Look(k .. ".alpha")) end
+	local border = T.Look(k .. ".border")
+	if border and not self.edge then self.edge = newShape(self.frame, k .. ".radius", true, self.layer, self.sub + 1) end
+	local e = self.edge
+	if e then
+		if border then
+			e.asked, e.low = k .. ".radius", T.Look(k .. ".borderLow")
+			e:Fit()
+			e:SetColor(border, T.Look(k .. ".borderAlpha"))
+		end
+		e:SetShown(border and not self.hidden)
+	end
+	local dark = T.Look(k .. ".shadow") or 0
+	if dark > 0 and not self.shadow then self.shadow = plainNine(self.frame, "shadow", 26, 31 / 64, self.layer, math.max(-8, self.sub - 3), 10) end
+	if self.shadow then
+		self.shadow:SetColor("shadow", dark)
+		self.shadow:SetShown(dark > 0 and not self.hidden)
+	end
+end
+function Surface:SetKind(kind)
+	if not T.IsKind(kind) then
+		W.Error("T.Surface", "no card kind is called " .. tostring(kind))
+		kind = "plain"
+	end
+	self.kind, self.own, self.fill.asked, self.frame.wuberCorner = kind, nil, kind .. ".radius", kind .. ".radius"
+	self:Paint()
+end
+function Surface:SetShown(shown)
+	self.hidden = not shown
+	self.fill:SetShown(shown)
+	self:Paint()
+end
+function T.Surface(frame, kind, layer, sub)
+	local s = setmetatable({ frame = frame, layer = layer or "BACKGROUND", sub = sub or -4 }, Surface)
+	s.fill = newShape(frame, "plain.radius", false, s.layer, s.sub)
+	s.fill.SetColor = function(self, c, alpha)
+		s.own = true
+		Shape.SetColor(self, c, alpha)
+	end
+	surfaces[s] = true
+	s:SetKind(kind or "plain")
+	return s
+end
+
+-- the line round a card whose caller typed its colour. It is drawn when the card is first seen: a card built at login under
+-- a closed window holds no pictures for it until then.
+local function typedEdge(frame, colour)
+	local e = setmetatable({ parts = {} }, Slice)
+	e.colour = colour
+	function e.SetShown(self, shown)
+		self.hidden = not shown
+		Slice.SetShown(self, shown)
+	end
+	function e.SetAlpha(self, a)
+		self.seen = a
+		Slice.SetAlpha(self, a)
+	end
+	local function make()
+		if e.made then return end
+		e.made = true
+		local line = T.Rounded(frame, "line", nil, "BACKGROUND", -3)
+		for _, t in pairs(line.parts) do t:SetTexture(T.MEDIA .. "rounded_edge") end
+		line.parts.M:Hide() -- (a line has no middle)
+		line.parts.M = nil
+		line.colour, e.parts = nil, line.parts -- (e is the one that is painted again with a new theme)
+		e:SetColor(e.colour, e.alpha)
+		if e.seen then Slice.SetAlpha(e, e.seen) end
+		if e.hidden then Slice.SetShown(e, false) end
+	end
+	if Try(frame, "IsVisible") == true or type(frame.HookScript) ~= "function" then make() else frame:HookScript("OnShow", make) end
+	return e
+end
+
+-- T.Card(parent, w, h, opts): one flat fill with rounded corners. (3.0.0) opts are obeyed:
+--   kind = "gold"   one of the look's card kinds (T.Surface): colour, corner, line and shadow come from the look, and win over
+--                   the typed values below. card.surface is the surface, card:SetKind(kind) changes it.
+--   without a kind  colour ("card"), radius (T.CORNER.radius), border (a colour's name: a thin line; default none),
+--                   shadow (true or its strength; default none)
+--   solid           never see-through (T.Glass): a toast, a tip, a modal sheet
+-- card.bg is the fill (card.bg:SetColor("line")). card.shadow (unless opts.shadow == false) and card.border (when opts.border
+-- is given) are there for callers too; they draw nothing where none was asked for.
+local allTyped -- the typed edges, for a new theme (below)
 function T.Card(parent, w, h, opts)
 	opts = opts or {}
 	local f = CreateFrame("Frame", nil, parent)
 	if w and h then f:SetSize(w, h) end
-	if opts.shadow ~= false then f.shadow = setmetatable({ parts = {} }, Slice) end
-	if opts.border then f.border = setmetatable({ parts = {} }, Slice) end
-	f.bg = T.Rounded(f, opts.colour or "card", T.CORNER.radius, "BACKGROUND", -4)
+	if opts.kind then
+		local s = T.Surface(f, opts.kind)
+		f.surface, f.bg, f.border = s, s.fill, s.edge
+		f.shadow = s.shadow or setmetatable({ parts = {} }, Slice)
+		function f.SetKind(self, kind)
+			s:SetKind(kind)
+			self.border, self.shadow = s.edge, s.shadow or self.shadow
+		end
+		return f
+	end
+	local dark = opts.shadow == true and 0.6 or tonumber(opts.shadow)
+	if dark then
+		f.shadow = T.NineSlice(f, "shadow", 26, 31 / 64, "BACKGROUND", -7, 10)
+		f.shadow:SetColor("shadow", dark)
+	elseif opts.shadow ~= false then f.shadow = setmetatable({ parts = {} }, Slice) end
+	f.bg = T.Rounded(f, opts.colour or "card", opts.radius, "BACKGROUND", -4)
+	if opts.border then
+		if type(opts.border) == "table" or T.C[opts.border] then
+			f.border = typedEdge(f, opts.border)
+			allTyped[f.border] = true
+		else f.border = setmetatable({ parts = {} }, Slice) end -- (an old name that is no colour)
+	end
 	-- (2.9.1) Glass: the fill only (never the card's alpha, so its words stay whole); opts.solid = true for a toast, a
 	-- tip or a modal sheet, which always stay solid
 	if not opts.solid and type(T.Glass) == "function" then T.Glass(f.bg) end
@@ -1764,13 +2027,21 @@ end
 -- (3.0.0) Looks: how the parts are drawn. A theme is their colour, a look is their shape.
 ---------------------------------------------------------------------------
 
--- Colours named by what they say, beside the older names. They start as today's colours: each IS the older name's table,
--- which T.ApplyTheme rewrites in place, so it follows every theme and the colour-blind switch by itself. (One that gets a
--- colour of its own needs a table of its own first, or it would repaint the older name too.)
-T.C.fare, T.C.owed, T.C.founder = T.C.gold, T.C.gold, T.C.gold
-T.C.warn, T.C.bad, T.C.danger1, T.C.danger2 = T.C.red, T.C.red, T.C.amber, T.C.red
-T.C.good, T.C.waiting, T.C.crossing = T.C.glow, T.C.glow, T.C.accent
-T.C.vig, T.C.coupon = T.C.amber, T.C.teal
+-- Colours named by what they say, beside the older names: for WORDS and small signs. Each starts from an older name's colour and
+-- is made just as much brighter (darker in a light theme) as it takes to read on glass, so it has a table of its own; paintGlass
+-- does that again after every change of theme, look or the colour-blind switch. A filled part (a dot, a bar, a button) takes the
+-- older name or one of the look's fills. quiet: small secondary words. link: words that are a button by themselves.
+local ROLES = {} -- role -> the older name
+for from, roles in pairs({
+	gold = { "fare", "owed", "founder" }, amber = { "vig", "danger1" }, red = { "danger2", "warn", "bad" },
+	glow = { "good", "waiting", "link" }, accent = { "crossing" }, teal = { "coupon" }, muted = { "quiet" },
+}) do
+	local c = T.C[from]
+	for _, role in ipairs(roles) do
+		ROLES[role] = from
+		T.C[role] = { c[1], c[2], c[3], 1 }
+	end
+end
 -- the chart's four steps (T.RampRGB): worked out from the theme's card and accent, so again after every theme change
 T.C.ramp1, T.C.ramp2, T.C.ramp3, T.C.ramp4 = { 0, 0, 0, 1 }, { 0, 0, 0, 1 }, { 0, 0, 0, 1 }, { 0, 0, 0, 1 }
 local function paintRamp()
@@ -1781,91 +2052,489 @@ local function paintRamp()
 end
 paintRamp()
 
--- Every value a look has, with the number the parts are drawn with today. Kinds of value:
---   a colour      a name of T.C; { of = name, by = lighter, to = name, part = 0..1, alpha = } for a shade of one (T.Look
---                 works it out from the theme of that moment); or fixed numbers, where today it is part of a picture
---   .border       a colour, or false for none
+-- The values every look shares. Kinds of value:
+--   a colour      a name of T.C; { of = name, by = lighter } for a shade of one (T.Look works it out from the theme of that
+--                 moment); or fixed numbers
+--   .border       a colour, or false for none; .borderLow its strength at the foot (it catches the light at the top)
 --   .alpha .borderAlpha .shadow .shade   strength, 0 (none) to 1
 --   .radius .h gap. pad. frame corner    units; glass portal   percent
-local TODAY = {
-	-- what a player may change. corner: of the glass inside the frame; portal: the light the portal throws on the glass
-	glass = 20, frame = 8, corner = 42, portal = 0,
-	island = "always", -- "always", "ride" (only while one runs), "off"
-	clock = true,
-	places = "cards", -- "cards", "list"
+-- The colours that lie on glass are not here: paintGlass works them out for the theme and the look in force (WORKED below).
+-- Sizes and gaps are the same in all four looks: a look never moves a button.
+local SHARED = {
+	-- card kinds. plain: a row or card at rest; raised: a step out of the page; alert: a danger to act on; warn: something to
+	-- know first; gold: money; sheet: slides over the page inside the window; float: stands by itself (a pop-up, the tab strip).
+	-- .text: the words that name the card (a warning's red head). Its other words are white, quiet or a role as everywhere.
+	["plain.radius"] = 14, ["plain.text"] = "white", ["plain.border"] = "white", ["plain.borderAlpha"] = 0.14, ["plain.borderLow"] = 0.04, ["plain.shadow"] = 0,
+	["raised.radius"] = 14, ["raised.text"] = "white", ["raised.border"] = "white", ["raised.borderAlpha"] = 0.18, ["raised.borderLow"] = 0.05, ["raised.shadow"] = 0,
+	["alert.radius"] = 14, ["alert.border"] = "red", ["alert.borderAlpha"] = 1, ["alert.borderLow"] = 0.7, ["alert.shadow"] = 0,
+	["warn.radius"] = 14, ["warn.border"] = "red", ["warn.borderAlpha"] = 0.7, ["warn.borderLow"] = 0.35, ["warn.shadow"] = 0,
+	["gold.radius"] = 14, ["gold.border"] = "gold", ["gold.borderAlpha"] = 0.8, ["gold.borderLow"] = 0.35, ["gold.shadow"] = 0,
+	["vig.radius"] = 14, ["vig.border"] = "gold", ["vig.borderAlpha"] = 0.95, ["vig.borderLow"] = 0.6, ["vig.shadow"] = 0,
+	["founder.radius"] = 14, ["founder.border"] = "gold", ["founder.borderAlpha"] = 0.45, ["founder.borderLow"] = 0.12, ["founder.shadow"] = 0,
+	["sheet.text"] = "white", ["sheet.border"] = "accent", ["sheet.borderAlpha"] = 0.35, ["sheet.borderLow"] = 0.1, ["sheet.shadow"] = 0,
+	["float.radius"] = 20, ["float.text"] = "white", ["float.border"] = "accent", ["float.borderAlpha"] = 0.35, ["float.borderLow"] = 0.1, ["float.shadow"] = 0.6,
 
-	-- card kinds. plain lies flat on its sheet with a thin edge (T.FlatCard: the rows of the driver list); raised is a step
-	-- lighter without one (T.Card as it is without a kind); alert is T.AlertCard. A warning, a gold and a founder's card have
-	-- no surface of their own today, only their words. The VIG row's sum is still in UI.Rider.Cards (vigPalette): this is it
-	-- on a dark theme, to within 0.04.
-	["plain.fill"] = "panel", ["plain.alpha"] = 1, ["plain.radius"] = 14, ["plain.border"] = "line", ["plain.borderAlpha"] = 1, ["plain.shadow"] = 0,
-	["raised.fill"] = "card", ["raised.alpha"] = 1, ["raised.radius"] = 14, ["raised.border"] = false, ["raised.borderAlpha"] = 0, ["raised.shadow"] = 0,
-	["alert.fill"] = "hover", ["alert.alpha"] = 1, ["alert.radius"] = 14, ["alert.border"] = "red", ["alert.borderAlpha"] = 1, ["alert.shadow"] = 0,
-	["warn.fill"] = "card", ["warn.alpha"] = 1, ["warn.radius"] = 14, ["warn.border"] = false, ["warn.borderAlpha"] = 0, ["warn.shadow"] = 0,
-	["gold.fill"] = "card", ["gold.alpha"] = 1, ["gold.radius"] = 14, ["gold.border"] = false, ["gold.borderAlpha"] = 0, ["gold.shadow"] = 0,
-	["vig.fill"] = { of = "panel", to = "gold", part = 0.14 }, ["vig.alpha"] = 0.9, ["vig.radius"] = 14, ["vig.border"] = "gold", ["vig.borderAlpha"] = 0.95, ["vig.shadow"] = 0,
-	["founder.fill"] = "panel", ["founder.alpha"] = 1, ["founder.radius"] = 14, ["founder.border"] = "line", ["founder.borderAlpha"] = 1, ["founder.shadow"] = 0,
-	["sheet.fill"] = "panel", ["sheet.alpha"] = 1, ["sheet.radius"] = 14, ["sheet.border"] = false, ["sheet.borderAlpha"] = 0, ["sheet.shadow"] = 0,
-	["float.fill"] = "panel", ["float.alpha"] = 0.97, ["float.radius"] = 14, ["float.border"] = false, ["float.borderAlpha"] = 0, ["float.shadow"] = 0,
+	-- the window: its frame, the light line on it, the island at the top. From paintGlass, each a colour with its strength:
+	--   win.top win.low   the glass, from its upper to its lower end
+	--   win.sheen         the shine, an ellipse from its middle near the top left corner (8% in), 84% of the glass wide, 32% high
+	--   win.halo          the portal's light, round, nothing left 220 units from its middle; words stay 100 units from that
+	--   text.shade        under the words, over everything that moves, wherever words can stand
+	--   win.shadow        round the window, at the strength win.shade
+	-- and win.living, how strong a living theme's layers are here (of their own .alpha), and win.radius, the outside corner
+	["win.edge"] = { 7 / 255, 6 / 255, 13 / 255, 1 }, ["win.edgeLight"] = { 1, 1, 1, 0.85 }, ["win.grain"] = 0.022,
+	["island.fill"] = hex("000000"), ["island.radius"] = 12,
 
-	-- the window. radius: its outside corner, frame and all (corner + frame); edge, edgeLight: the frame and the light line on
-	-- it (the numbers the handset's picture was made with); shade: the shadow round it
-	["win.radius"] = 50, ["win.edge"] = hex("07060C"), ["win.edgeLight"] = hex("C9C0EE"), ["win.shade"] = 0.75,
-	["tabbar.fill"] = "panel", ["tabbar.line"] = "line",
-	["island.fill"] = hex("000000"), ["island.radius"] = 10,
-	["text.shade"] = 0, -- behind words
-
-	-- buttons (a button up to T.CORNER.round high is fully round, whatever its radius)
-	["primary.fill"] = "gold", ["primary.hover"] = "goldLight", ["primary.press"] = "goldPress", ["primary.text"] = "ink", ["primary.radius"] = 14, ["primary.border"] = false,
-	["dark.fill"] = "raised", ["dark.hover"] = { of = "raised", by = 0.05 }, ["dark.press"] = "line", ["dark.text"] = "white", ["dark.radius"] = 14, ["dark.border"] = false,
-	["ghost.fill"] = { of = "glow", alpha = 0 }, ["ghost.hover"] = { of = "glow", alpha = 0.10 }, ["ghost.press"] = { of = "glow", alpha = 0.18 }, ["ghost.text"] = "glow", ["ghost.radius"] = 14, ["ghost.border"] = false,
-	["danger.fill"] = { of = "red", alpha = 0 }, ["danger.hover"] = { of = "red", alpha = 0.10 }, ["danger.press"] = { of = "red", alpha = 0.18 }, ["danger.text"] = "red", ["danger.radius"] = 14, ["danger.border"] = false,
-	["violet.fill"] = "accent", ["violet.hover"] = { of = "accent", by = 0.04 }, ["violet.press"] = { of = "accent", by = -0.08 }, ["violet.text"] = "ink", ["violet.radius"] = 14, ["violet.border"] = false,
-	["off.fill"] = "card", ["off.text"] = "offText",
+	-- buttons (one up to T.CORNER.round high is fully round, whatever its radius)
+	["primary.fill"] = "gold", ["primary.hover"] = "goldLight", ["primary.press"] = "goldPress", ["primary.text"] = "ink", ["primary.radius"] = 12, ["primary.border"] = false,
+	["dark.text"] = "white", ["dark.radius"] = 12, ["dark.border"] = { of = "accent", alpha = 0.22 },
+	["ghost.text"] = "link", ["ghost.radius"] = 12, ["ghost.border"] = false,
+	["danger.radius"] = 12, ["danger.border"] = { of = "red", alpha = 0.45 },
+	["violet.fill"] = "accent", ["violet.hover"] = { of = "accent", by = 0.04 }, ["violet.press"] = { of = "accent", by = -0.03 }, ["violet.text"] = "ink", ["violet.radius"] = 12, ["violet.border"] = false,
+	["off.text"] = "quiet",
+	["tabbar.line"] = { of = "accent", alpha = 0.22 },
 
 	-- sizes. row.h: a row with one line (words make it taller)
 	["gap.small"] = 4, ["gap.usual"] = 8, ["gap.big"] = 12, ["pad.page"] = 18, ["pad.card"] = 12,
 	["row.h"] = 44, ["main.h"] = 46, ["pill.h"] = 44,
 }
+local KINDS = { plain = true, raised = true, alert = true, warn = true, gold = true, vig = true, founder = true, sheet = true, float = true }
+function T.IsKind(kind) return KINDS[kind] == true end
 
--- The four built-in looks, id -> values. Each names only what it draws differently; the rest is TODAY's. Nothing yet.
-T.LOOK_ORDER = { "mix", "phone", "glass", "slab" }
-local fromToday = { __index = TODAY }
-T.LOOKS = {
-	mix = setmetatable({}, fromToday), phone = setmetatable({}, fromToday),
-	glass = setmetatable({}, fromToday), slab = setmetatable({}, fromToday),
+-- What a player may change, and to what. glass: how much of the world shows through the window (its top is lower where a theme's
+-- words would stop reading, T.LookRange); frame: its thickness; corner: of the glass inside the frame; portal: the light the
+-- portal throws on the glass; island: always, only while a ride runs, or off; clock: the line with the time; places: how "Where
+-- to?" shows them.
+local CHANGE = {
+	glass = { from = 0, to = 35, step = 1 }, portal = { from = 0, to = 100, step = 5 },
+	frame = { stops = { 0, 3, 5, 7, 9 } }, corner = { stops = { 6, 12, 18, 26, 34, 36, 44 } },
+	island = { words = { always = true, ride = true, off = true } }, places = { words = { list = true, cards = true } },
+	clock = { switch = true },
 }
-local lookNow = "mix" -- the look in force
+-- The four built-in looks, id -> values; what is not named here is SHARED's. Then the player's own (their base's values under
+-- their own changes). Never write into one: T.SetLookValue.
+T.LOOK_ORDER = { "mix", "phone", "glass", "slab" }
+T.DEFAULT_LOOK = "mix"
+local BUILT = {
+	mix = { glass = 22, frame = 5, corner = 34, portal = 75, island = "always", clock = true, places = "list" },
+	phone = { glass = 0, frame = 9, corner = 36, portal = 0, island = "always", clock = true, places = "cards" },
+	glass = { glass = 30, frame = 0, corner = 26, portal = 25, island = "ride", clock = true, places = "cards" },
+	slab = { glass = 3, frame = 0, corner = 18, portal = 60, island = "off", clock = false, places = "list" },
+}
+T.LOOKS = {}
+for id, v in pairs(BUILT) do T.LOOKS[id] = setmetatable(v, { __index = SHARED }) end
+local lookNow = T.DEFAULT_LOOK -- the look in force
 
 -- a shade's numbers under the theme of this moment, written into its own table (no garbage: buttons ask at every repaint)
 local function shadeNow(v)
-	local c, to, by = T.C[v.of], v.to and T.C[v.to], v.by or 0
-	for i = 1, 3 do
-		local x = c[i]
-		if to then x = x + (to[i] - x) * v.part end
-		v[i] = math.max(0, math.min(1, x + by))
-	end
+	local c, by = T.C[v.of], v.by or 0
+	for i = 1, 3 do v[i] = math.max(0, math.min(1, c[i] + by)) end
 	v[4] = v.alpha or c[4] or 1
 	return v
 end
 
--- T.Look(name) -> the value in force, the player's own change first (today that is only Glass). A colour comes as something
--- T.RGB and every SetColor take: a name where it can (painted again with a new theme by itself), else a table of numbers.
--- Those are the theme's of this moment: ask again at each paint (T.OnTheme), never keep them. A name no look has: nil and a
--- Wuber error, so it fails a test, and in the game the page round it is still drawn.
+-- Readable glass. The world shows through the window, so for the theme and the look in force this works out the worst colour that
+-- can ever lie behind a word (pure snow behind light words, pure night behind dark ones, with the shine at the top, the portal's
+-- light and the brightest spot of all three moving layers of a living theme on it, and a card on that). Then, as little as it
+-- takes: the quiet words get brighter, gold leans to white by a third at most, a soft shade in the glass's own colour
+-- ("text.shade") goes under the words, above everything that moves, and the coloured words get brighter too. Every card and
+-- button colour is one no brighter than that worst place, so whatever reads there reads on all of them.
+local WORKED = {} -- name -> colour or number, rewritten in place
+local glassTop = 35 -- the most glass this theme can take
+local NEED = 4.7 -- 4.5 to 1 is the rule; the rest is room for rounding
+local SHADE_TOP = 0.60 -- a thicker shade than this would hide the moving colours: the slider stops there
+local function linear(v)
+	v = math.max(0, math.min(1, v))
+	return v <= 0.03928 and v / 12.92 or ((v + 0.055) / 1.055) ^ 2.4
+end
+local function shine(c) return 0.2126 * linear(c[1]) + 0.7152 * linear(c[2]) + 0.0722 * linear(c[3]) end
+-- how well one colour reads on another, 1 to 21 (4.5 is the rule for words); colours as T.RGB takes them, without see-through
+function T.Contrast(a, b)
+	a, b = shine(type(a) == "string" and T.C[a] or a), shine(type(b) == "string" and T.C[b] or b)
+	if a < b then a, b = b, a end
+	return (a + 0.05) / (b + 0.05)
+end
+local function toward(a, b, k) return { a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k } end
+local function put(name, c, alpha)
+	local t = WORKED[name]
+	if not t then t = {} WORKED[name] = t end
+	t[1], t[2], t[3], t[4] = c[1], c[2], c[3], alpha or 1
+end
+-- a colour made readable on back: brighter first in its own hue and then paler, in a light theme darker. most: how far (1: all the way)
+local function readable(c, back, light, most)
+	if T.Contrast(c, back) >= NEED then return { c[1], c[2], c[3] } end
+	local best = math.max(c[1], c[2], c[3], 0.01)
+	local full = light and c or { c[1] / best, c[2] / best, c[3] / best }
+	local out
+	for i = 0, 20 do
+		local k = i / 20
+		if k > (most or 1) + 0.001 then break end
+		out = toward(full, light and { 0, 0, 0 } or { 1, 1, 1 }, k)
+		if T.Contrast(out, back) >= NEED then break end
+	end
+	return out
+end
+-- where words can stand in a window (from its top left, of 360 x 640). The portal's light fades out from its middle at 180, 160;
+-- a page with a portal keeps its words 100 units and more away from that.
+local SPOTS = { { 29, 4 }, { 29, 21 }, { 104, 57 }, { 180, 57 }, { 29, 100 }, { 80, 160 }, { 180, 260 }, { 180, 360 }, { 29, 480 }, { 180, 620 } }
+
+local function paintGlass()
+	local C, look = T.C, T.LOOKS[lookNow] or T.LOOKS[T.DEFAULT_LOOK]
+	local light, sk = T.IsLight(), T.IsLiving() and T.Skins.Get(T.activeTheme) or nil
+	local white, black = { 1, 1, 1 }, { 0, 0, 0 }
+	-- the glass's own colours: the violet of the night (or the theme's card, where that is richer), darker at the foot
+	local low = C.black
+	local high = (sk or T.activeTheme == T.DEFAULT_THEME) and C.nightTop or C.card
+	local top = light and high or toward(high, C.accent, 0.10)
+	local shade = light and toward(high, white, 0.5) or toward(toward(low, C.accent, 0.05), high, 0.35)
+	local gleam = { 230 / 255, 215 / 255, 1 }
+	local gleamA, haloA, living = light and 0 or 0.16, 0.30 * (0.80 + 0.27 * look.portal / 100), light and 0.80 or 0.85
+	local layers = {}
+	for i, l in ipairs(sk and type(sk.materialLayers) == "table" and sk.materialLayers or {}) do
+		local at = T.ART.layer[T.activeTheme .. "_" .. i]
+		local s = at and at.spot or { 1, 1, 1, 0.6 }
+		layers[#layers + 1] = { s, s[4] * (tonumber(l.alpha) or 1) * living }
+	end
+	local cardA = light and 0.055 or 0.08 -- a plain card: a breath of the words' own colour
+	local function worse(a, b) return light and shine(a) < shine(b) or not light and shine(a) > shine(b) end
+	-- the worst of the glass at this much see-through, without a shade
+	local function behind(glass)
+		local op, worst = 1 - glass / 100, nil
+		local topA, lowA = math.min(1, light and op + 0.04 or op), math.min(1, light and op + 0.08 or op + 0.05)
+		for _, at in ipairs(SPOTS) do
+			local x, y = at[1], at[2]
+			local f = y / 640
+			local c = toward(light and black or white, toward(top, low, f), topA + (lowA - topA) * f)
+			local d = (((x - 29) / 302) ^ 2 + (y / 206) ^ 2) ^ 0.5
+			if gleamA > 0 and d < 1 then c = toward(c, gleam, gleamA * (1 - d)) end
+			for _, l in ipairs(layers) do
+				local n = toward(c, l[1], l[2])
+				if worse(n, c) then c = n end
+			end
+			d = ((x - 180) ^ 2 + (y - 160) ^ 2) ^ 0.5 / 220
+			if d < 1 then
+				local n = toward(c, C.accent, haloA * (1 - d))
+				if worse(n, c) then c = n end
+			end
+			if not worst or worse(c, worst) then worst = c end
+		end
+		return worst, topA, lowA
+	end
+	local palest = toward(C.white, C.muted, light and 1 or 0.15)
+	-- a plain card on it, with a shade; and the thinnest shade with which the quiet words and gold read there
+	local function card(glass, shadeA) return toward(toward(glass, shade, shadeA), C.white, cardA) end
+	local function shadeFor(glass)
+		local function reads(a)
+			local on = card(glass, a)
+			return T.Contrast(palest, on) >= NEED and T.Contrast(readable(C.gold, on, light, 0.30), on) >= NEED
+		end
+		if reads(0) then return 0 end
+		local a, b = 0, 1
+		for _ = 1, 9 do
+			local m = (a + b) / 2
+			if reads(m) then b = m else a = m end
+		end
+		return b
+	end
+	-- the slider's end: the most glass whose shade is not too thick
+	glassTop = CHANGE.glass.to
+	if shadeFor((behind(glassTop))) > SHADE_TOP then
+		local a, b = 0, glassTop
+		while b - a > 1 do
+			local m = math.floor((a + b) / 2)
+			if shadeFor((behind(m))) > SHADE_TOP then b = m else a = m end
+		end
+		glassTop = a
+	end
+	local glass = math.min(look.glass, glassTop)
+	local bare, topA, lowA = behind(glass)
+	local shadeA = shadeFor(bare)
+	local on = card(bare, shadeA) -- the worst place a word can stand
+
+	-- the words
+	local k = light and 0.8 or 0.55
+	while k > 0 and T.Contrast(toward(C.white, C.muted, k), on) < NEED do k = k - 0.05 end
+	for role, from in pairs(ROLES) do
+		local c = role == "quiet" and toward(C.white, C.muted, math.max(0, k)) or readable(C[from], on, light)
+		local t = C[role]
+		t[1], t[2], t[3], t[4] = c[1], c[2], c[3], 1
+	end
+	if T.glassWindow then C.muted[1], C.muted[2], C.muted[3] = C.quiet[1], C.quiet[2], C.quiet[3] end
+
+	-- the window
+	put("win.top", top, topA) put("win.low", low, lowA)
+	put("win.sheen", gleam, gleamA) put("win.halo", C.accent, haloA)
+	put("win.shadow", light and { 40 / 255, 30 / 255, 80 / 255 } or { 4 / 255, 2 / 255, 16 / 255 })
+	WORKED["win.shade"], WORKED["win.living"] = light and 0.42 or 0.60, living
+	WORKED["win.radius"], WORKED["sheet.radius"] = look.corner + look.frame, look.corner
+	put("text.shade", shade, shadeA)
+	put("tabbar.fill", light and white or { 8 / 255, 5 / 255, 22 / 255 }, light and 0.40 or 0.25)
+
+	-- a surface of colour c, at least this solid, as pale as words allow: every word that reads at the worst place (strong: only
+	-- the full-strength words) reads on it too. More solid if it must be, and then nearer to the glass's own colour. Gives back what
+	-- then lies behind its words.
+	local ink = shine(C.white) + 0.05
+	local palest1, palest2 = shine(on), light and ink * NEED - 0.05 or ink / NEED - 0.05
+	local function surface(name, c, alpha, strong)
+		local limit, a, out = strong and palest2 or palest1, alpha, nil
+		for _ = 1, 60 do
+			out = toward(on, c, a)
+			if light and shine(out) >= limit or not light and shine(out) <= limit then break end
+			a = a + 0.04
+			if a > 0.98 then a, c = alpha, toward(c, shade, 0.25) end
+		end
+		local kind = name:match("^(%w+)%.fill$")
+		if KINDS[kind] then
+			put(name, c)
+			WORKED[kind .. ".alpha"] = a
+		else put(name, c, a) end
+		return out
+	end
+	-- a card in a colour, and that colour for the words that name it: they need to read on this card only, so they keep more of it
+	local base = light and high or toward(low, high, 0.6)
+	local tint = light and 0.6 or 1
+	local function coloured(kind, c, part, alpha, words)
+		put(kind .. ".text", readable(words or c, surface(kind .. ".fill", toward(base, c, part * tint), alpha), light))
+	end
+	WORKED["plain.fill"], WORKED["plain.alpha"] = "white", cardA
+	surface("raised.fill", light and C.raised or toward(base, C.accent, 0.16), 0.55)
+	coloured("alert", C.red, 0.22, 0.9)
+	coloured("warn", C.red, 0.14, 0.7)
+	coloured("gold", C.gold, 0.20, 0.7)
+	coloured("vig", C.gold, 0.14, 0.9, C.goldLight)
+	coloured("founder", C.gold, 0.07, 0.6)
+	surface("sheet.fill", toward(high, C.accent, light and 0.04 or 0.10), 0.97)
+	surface("float.fill", toward(high, C.accent, light and 0.04 or 0.08), 0.96)
+	-- the buttons that let the glass through
+	surface("off.fill", toward(base, C.white, 0.04), 0.4)
+	put("ghost.fill", C.glow, 0)
+	surface("ghost.hover", toward(base, C.glow, 0.18 * tint), 0.5) surface("ghost.press", toward(base, C.glow, 0.28 * tint), 0.6)
+	surface("dark.fill", toward(base, C.accent, 0.30 * tint), 0.5, true)
+	surface("dark.hover", toward(base, C.accent, 0.42 * tint), 0.6, true) surface("dark.press", toward(base, C.accent, 0.52 * tint), 0.7, true)
+	surface("danger.fill", toward(base, C.red, 0.08 * tint), 0.75) surface("danger.hover", toward(base, C.red, 0.16 * tint), 0.82)
+	put("danger.text", readable(C.red, surface("danger.press", toward(base, C.red, 0.24 * tint), 0.9), light))
+	surface("tabbar.pick", toward(base, C.accent, 0.45 * tint), 0.6, true)
+end
+
+-- T.Look(name) -> the value in force, the player's own change first. A colour comes as something T.RGB and every SetColor take: a
+-- name where it can (painted again with a new theme by itself), else a table of numbers. Those are the theme's of this moment: ask
+-- again at each paint (T.OnTheme, which a change of look calls too), never keep them. A name no look has: nil and a Wuber error,
+-- so it fails a test, and in the game the page round it is still drawn.
 function T.Look(name)
-	if name == "glass" then return T.GlassSetting() end
-	local v = T.LOOKS[lookNow][name]
+	if not WORKED["text.shade"] then paintGlass() end -- (asked before the login)
+	local v = WORKED[name]
+	if v == nil then v = T.LOOKS[lookNow][name] end
 	if v == nil then
 		W.Error("T.Look", "no value is called " .. tostring(name))
 		return nil
 	end
+	if name == "glass" then return math.min(v, glassTop) end
 	if type(v) == "table" and v.of then return shadeNow(v) end
 	return v
 end
 
+-- T.LookRange(name) -> { from =, to =, step = } or { stops = { ... } } or { words = { word = true } } or { switch = true }: what the
+-- player may set it to. Glass ends where the theme in force can take no more. nil: not theirs to change.
+function T.LookRange(name)
+	local r = CHANGE[name]
+	if not r then return nil end
+	if name == "glass" then return { from = r.from, to = glassTop, step = r.step } end
+	return r
+end
+-- the nearest value the player may set, or nil when it is no such thing at all
+local function allowed(name, v)
+	local r = CHANGE[name]
+	if not r then return nil end
+	if r.switch then
+		if type(v) == "boolean" then return v end
+		return nil
+	end
+	if r.words then return type(v) == "string" and r.words[v] and v or nil end
+	v = tonumber(v)
+	if not v or v ~= v then return nil end
+	if r.stops then
+		local best = r.stops[1]
+		for _, s in ipairs(r.stops) do if math.abs(s - v) < math.abs(best - v) then best = s end end
+		return best
+	end
+	return math.max(r.from, math.min(name == "glass" and glassTop or r.to, r.from + math.floor((v - r.from) / r.step + 0.5) * r.step))
+end
+
+-- The player's own looks: WuberDB.looks = { own = { [id] = { title =, of = a built-in look, set = { name = value }, n = } },
+-- pick = { [character] = id }, last = the last number given out }. Nothing older reads it, and nothing older changes.
+local MOST = 20 -- so many named looks
+local function saved(write)
+	local db = W.db
+	local s = type(db) == "table" and db.looks or nil
+	if type(s) ~= "table" then
+		s = {}
+		if write and type(db) == "table" then db.looks = s end
+	end
+	if type(s.own) ~= "table" then s.own = {} end
+	if type(s.pick) ~= "table" then s.pick = {} end
+	s.last = tonumber(s.last) or 0
+	return s
+end
+local function me()
+	local key = W.myKey
+	if (not key or key == "?") and type(W.Char) == "function" then pcall(W.Char) key = W.myKey end
+	return key and key ~= "?" and key or nil
+end
+local function cleanTitle(title)
+	if type(title) ~= "string" then return nil end
+	title = title:gsub("[%c|]", ""):gsub("^%s+", ""):gsub("%s+$", "")
+	return title ~= "" and title or nil
+end
+-- T.LOOKS and T.LOOK_ORDER again from what is saved: the four, then the player's own in the order they were made. Saved data can
+-- be old, broken or typed by hand: what is not a value a player may set is left out.
+local function readOwn()
+	local s = saved()
+	for id in pairs(T.LOOKS) do if not BUILT[id] then T.LOOKS[id] = nil end end
+	for i = #T.LOOK_ORDER, 5, -1 do T.LOOK_ORDER[i] = nil end
+	local list = {}
+	for id, own in pairs(s.own) do
+		if type(id) == "string" and not BUILT[id] and type(own) == "table" then
+			if not BUILT[own.of] then own.of = T.DEFAULT_LOOK end
+			local set, clean = type(own.set) == "table" and own.set or {}, {}
+			local limit = glassTop
+			glassTop = CHANGE.glass.to -- (a number saved under another theme is kept)
+			for name in pairs(CHANGE) do clean[name] = allowed(name, set[name]) end
+			glassTop = limit
+			own.set, own.title, own.n = clean, cleanTitle(own.title), tonumber(own.n) or 0
+			T.LOOKS[id] = setmetatable(clean, { __index = T.LOOKS[own.of] })
+			list[#list + 1] = id
+		else s.own[id] = nil end
+	end
+	table.sort(list, function(a, b)
+		local x, y = s.own[a].n, s.own[b].n
+		if x ~= y then return x < y end
+		return a < b
+	end)
+	for _, id in ipairs(list) do T.LOOK_ORDER[#T.LOOK_ORDER + 1] = id end
+end
+function T.LookId() return lookNow end
+-- T.LookInfo(id) -> { id =, own = true when it is the player's, title = its name (nil: a built-in one, or not named yet), of = the
+-- built-in look it started from }; nil: no such look. (Back to normal is T.SetLook(info.of).)
+function T.LookInfo(id)
+	id = id or lookNow
+	if BUILT[id] then return { id = id, own = false, of = id } end
+	local own = T.LOOKS[id] and saved().own[id]
+	if not own then return nil end
+	return { id = id, own = true, title = own.title, of = own.of }
+end
+-- everything drawn from the look, again
+local function relook()
+	T.ApplyTheme(T.activeTheme, true)
+	if W.Fire then W.Fire("SETTINGS", "look") end
+end
+-- T.SetLook(id) -> id: puts a look on, and this character keeps it. An unknown id changes nothing and answers nil.
+function T.SetLook(id)
+	if not T.LOOKS[id] then
+		W.Error("T.SetLook", "no look is called " .. tostring(id))
+		return nil
+	end
+	local who = me()
+	if who then saved(true).pick[who] = id ~= T.DEFAULT_LOOK and id or nil end
+	if id ~= lookNow then
+		lookNow = id
+		relook()
+	end
+	return id
+end
+local function newOwn(title, of, set)
+	local s = saved(true)
+	-- an unnamed copy that no character wears any more is not kept
+	local worn = { [lookNow] = true }
+	for _, id in pairs(s.pick) do worn[id] = true end
+	for id, own in pairs(s.own) do if not worn[id] and not (type(own) == "table" and own.title) then s.own[id] = nil end end
+	s.last = s.last + 1
+	local id = "own" .. s.last
+	local copy = {}
+	for name in pairs(CHANGE) do copy[name] = rawget(set, name) end
+	s.own[id] = { title = title, of = of, set = copy, n = s.last }
+	readOwn()
+	return id
+end
+-- T.SetLookValue(name, value) -> the value now in force (the nearest that is allowed); value nil: back to the built-in look's. On a
+-- built-in look it first makes the player's own copy (not named yet) and puts that on. nil: not something a player may change.
+function T.SetLookValue(name, value)
+	local v = allowed(name, value)
+	if not CHANGE[name] or v == nil and value ~= nil then
+		W.Error("T.SetLookValue", tostring(name) .. " cannot be " .. tostring(value))
+		return nil
+	end
+	if v ~= nil and v == T.Look(name) then return v end
+	local info = T.LookInfo()
+	local base = T.LOOKS[info.of]
+	if v == nil then v = base[name] end
+	if v == T.LOOKS[lookNow][name] then return T.Look(name) end
+	if not info.own then
+		local id = newOwn(nil, info.of, {})
+		local who = me()
+		if who then saved(true).pick[who] = id end
+		lookNow = id
+	end
+	local set = saved().own[lookNow].set
+	if v == base[name] then set[name] = nil else set[name] = v end
+	relook()
+	return T.Look(name)
+end
+-- T.SaveLook(title) -> id: keeps what is on now under this name and wears it. The same name again writes over that look. nil and
+-- "title" (no name) or "full" (MOST names are kept already).
+function T.SaveLook(title)
+	title = cleanTitle(title)
+	if not title then return nil, "title" end
+	local s, info = saved(), T.LookInfo()
+	local set, named, same = T.LOOKS[lookNow], 0, nil
+	for id, own in pairs(s.own) do
+		if own.title then named = named + 1 end
+		if own.title == title then same = id end
+	end
+	local mine = info.own and s.own[lookNow]
+	if same == lookNow then return same end
+	if not same and named >= MOST then return nil, "full" end
+	if same then
+		local copy = {}
+		for name in pairs(CHANGE) do copy[name] = rawget(set, name) end
+		if not info.own then copy = {} end
+		s.own[same].of, s.own[same].set = info.of, copy
+		readOwn()
+		return T.SetLook(same)
+	end
+	if mine and not mine.title then -- the copy that was just being changed gets the name
+		mine.title = title
+		if W.Fire then W.Fire("SETTINGS", "look") end
+		return lookNow
+	end
+	return T.SetLook(newOwn(title, info.of, info.own and set or {}))
+end
+-- T.DropLook(id) -> true: the player's own look is gone; whoever wore it wears the built-in look it started from.
+function T.DropLook(id)
+	local info = T.LookInfo(id)
+	if not id or not info or not info.own then return false end
+	local s = saved()
+	for who, worn in pairs(s.pick) do
+		if worn == id then s.pick[who] = info.of ~= T.DEFAULT_LOOK and info.of or nil end
+	end
+	s.own[id] = nil
+	local worn = lookNow == id
+	if worn then lookNow = info.of end
+	readOwn()
+	if worn then relook() elseif W.Fire then W.Fire("SETTINGS", "look") end
+	return true
+end
+-- T.GlassWindow(on): the window's part says that the window really is glass now (T.HasArt). From then on the older pages' quiet
+-- words ("muted") take the readable colour too. Asked without a word it only answers.
+function T.GlassWindow(on)
+	if on ~= nil and (on and true or false) ~= (T.glassWindow or false) then
+		T.glassWindow = on and true or nil
+		relook()
+	end
+	return T.glassWindow == true
+end
+
 local allIcons = setmetatable({}, { __mode = "k" })
 local allSlices = setmetatable({}, { __mode = "k" })
+allTyped = setmetatable({}, { __mode = "k" })
 local glassSlices = setmetatable({}, { __mode = "k" })
 local allPills = setmetatable({}, { __mode = "k" })
 local allRepaint = setmetatable({}, { __mode = "k" })
@@ -1945,8 +2614,8 @@ function T.NineSlice(frame, name, px, c, layer, sub, out, anchor)
 end
 
 local origPillFill = T.PillFill
-function T.PillFill(frame, colour, h, layer, sub)
-	local s = origPillFill(frame, colour, h, layer, sub)
+function T.PillFill(frame, colour, h, layer, sub, radius)
+	local s = origPillFill(frame, colour, h, layer, sub, radius)
 	allPills[s] = true
 	return s
 end
@@ -2118,12 +2787,16 @@ function T.ApplyTheme(id, force)
 	T.C.helperAmber = T.C.amber
 	T.C.helperGreen = T.C.helperGreen or hex("33E07A")
 	paintRamp()
+	paintGlass()
 	T.glassK = 1 - T.GlassPercent(id) / 100
 	for s in pairs(allSlices) do
 		if type(s.colour) == "string" and T.C[s.colour] then pcall(s.SetColor, s, s.colour, s.alpha)
 		elseif s.glass and s.colour ~= nil then pcall(s.SetColor, s, s.colour, s.alpha) end
+		if type(s.asked or s.host and s.host.wuberCorner) == "string" then pcall(s.refit) end -- (a corner named by the look)
 	end
+	for e in pairs(allTyped) do if type(e.colour) == "string" then pcall(e.SetColor, e, e.colour, e.alpha) end end
 	for p in pairs(allPills) do
+		if p.rect and type(p.radius) == "string" then setCorners(p.rect, pillCorner(p)) end
 		if type(p.colour) == "string" and T.C[p.colour] then pcall(p.SetColor, p, p.colour, p.alpha)
 		elseif p.glass and p.colour ~= nil then pcall(p.SetColor, p, p.colour, p.alpha) end
 	end
@@ -2139,6 +2812,7 @@ function T.ApplyTheme(id, force)
 			if type(fn) == "function" then pcall(fn, fs, T.RGB(fs.wuberColor, fs.wuberAlpha)) end
 		end
 	end
+	for s in pairs(surfaces) do pcall(s.Paint, s) end
 	for _, e in ipairs(inOrder(allBackdrops)) do paintBackdrop(e[2]) end
 	for _, e in ipairs(inOrder(allRepaint)) do pcall(e[2], e[1]) end
 	return id
@@ -2236,7 +2910,15 @@ function T.SetTheme(id)
 	return id
 end
 
-W.OnLogin(function() T.ApplyTheme(T.ThemeId()) end)
+W.OnLogin(function()
+	readOwn()
+	local who = me()
+	local id = who and saved().pick[who]
+	if id and T.LOOKS[id] then lookNow = id end
+	-- (3.0.0) painted again in Classic too when the colours are not the file's own: the colour-blind choice was lost at each login
+	paintGlass()
+	T.ApplyTheme(T.ThemeId(), lookNow ~= T.DEFAULT_LOOK or type(W.db) == "table" and W.db.colorblind == true)
+end)
 
 ---------------------------------------------------------------------------
 -- (2.6.5) Small game windows: the share of the screen a big piece may take
@@ -2275,3 +2957,139 @@ function T.ScreenShare(w, h, small, big)
 	local shareH = small[2] + (big[2] - small[2]) * k
 	return math.min(shareW * sw / w, shareH * sh / h)
 end
+
+---------------------------------------------------------------------------
+-- (3.0.0) The new pictures: where each one lies in its sheet
+---------------------------------------------------------------------------
+
+-- The pictures of version 3: where each corner, line and sign lies in its sheet, and the ladders. Written by
+-- tools/art/make_v3_art.py --lua; made again whenever the pictures are.
+T.ART = {
+	disc = { 512, 512, 362, 512, 256, 256, 180, 256, 128, 128, 90, 128, 64, 64, 44, 64, 32, 32, 22, 32 }, -- content, picture
+	runes = { 1024, 1024, 724, 1024, 512, 512, 362, 512, 256, 256, 180, 256, 128, 128 }, -- content, picture
+	swirl = { 512, 512, 362, 512, 256, 256, 180, 256, 128, 128, 90, 128, 64, 64, 44, 64, 32, 32 }, -- content, picture
+	streak = { 512, 512, 362, 512, 256, 256, 180, 256, 128, 128, 90, 128, 64, 64, 44, 64, 32, 32 }, -- content, picture
+	hole = { 0.8, 512, 0.8, 256, 0.8, 128, 0.8, 64, 0.566, 512, 0.566, 256, 0.566, 128, 0.566, 64, 0.375, 512, 0.375, 256, 0.375, 128, 0.375, 64 }, -- how much of the picture is hole, picture
+	sheet = 1024,
+	-- corner: size=x,y
+	white = "16=866,812",
+	corner = "2=17,857 3=10,857 4=2,857 5=1010,812 6=1000,812 7=989,812 8=977,812 9=964,812 10=950,812 11=935,812 12=919,812 13=902,812 14=884,812 15=847,812 16=827,812 17=806,812 18=784,812 19=761,812 20=737,812 21=712,812 22=686,812 23=659,812 24=631,812 25=602,812 26=572,812 27=541,812 28=509,812 29=476,812 30=442,812 31=407,812 32=371,812 33=334,812 34=296,812 35=257,812 36=217,812 37=176,812 38=134,812 39=91,812 40=47,812 41=2,812 42=937,749 43=890,749 44=842,749 45=793,749 46=743,749 47=692,749 48=640,749 49=587,749 50=533,749 51=478,749 52=422,749 53=365,749 54=307,749 55=248,749 56=188,749 57=127,749 58=65,749 59=2,749 60=925,672 61=860,672 62=794,672 63=727,672 64=659,672 65=590,672 66=520,672 67=449,672 68=377,672 69=304,672 70=230,672 71=155,672 72=79,672 73=2,672 74=926,583 75=847,583 76=767,583 77=686,583 78=604,583 79=521,583 80=437,583 81=352,583 82=266,583 83=179,583 84=91,583 85=2,583 86=857,484 87=766,484 88=674,484 89=581,484 90=487,484 91=392,484 92=296,484 93=199,484 94=101,484 95=2,484 96=838,376 97=737,376 98=635,376 99=532,376 100=428,376 101=323,376 102=217,376 103=110,376 104=2,376 105=910,259 106=800,259 107=689,259 108=577,259 109=464,259 110=350,259 111=235,259 112=119,259 113=2,259 114=856,134 115=737,134 116=617,134 117=496,134 118=374,134 119=251,134 120=127,134 121=2,134 122=779,2 123=652,2 124=524,2 125=395,2 126=265,2 127=134,2 128=2,2",
+	-- edge: size=x,y
+	edge1 = "2=401,766 3=387,766 4=371,766 5=344,766 6=314,766 7=281,766 8=245,766 9=206,766 10=164,766 11=119,766 12=71,766 13=20,766 14=977,735 15=920,735 16=860,735 17=797,735 18=731,735 19=662,735 20=590,735 21=515,735 22=437,735 23=356,735 24=272,735 25=185,735 26=95,735 27=2,735 28=919,694 29=820,694 30=718,694 31=613,694 32=505,694 33=394,694 34=280,694 35=163,694 36=43,694 37=968,644 38=884,644 39=755,644 40=667,644 41=577,644 42=439,644 43=345,644 44=249,644 45=102,644 46=2,644 47=879,586 48=723,586 49=617,586 50=509,586 51=344,586 52=232,586 53=118,586 54=930,521 55=812,521 56=692,521 57=509,521 58=385,521 59=259,521 60=67,521 61=896,449 62=764,449 63=630,449 64=494,449 65=356,449 66=216,449 67=74,449 68=908,371 69=762,371 70=614,371 71=464,371 72=312,371 73=158,371 74=2,371 75=822,287 76=662,287 77=500,287 78=336,287 79=170,287 80=2,287 81=792,197 82=620,197 83=446,197 84=270,197 85=92,197 86=932,102 87=750,102 88=566,102 89=380,102 90=192,102 91=2,102 92=790,2 93=596,2 94=400,2 95=202,2 96=2,2",
+	edge2 = "3=394,766 4=379,766 5=353,766 6=324,766 7=292,766 8=257,766 9=219,766 10=178,766 11=134,766 12=87,766 13=37,766 14=995,735 15=939,735 16=880,735 17=818,735 18=753,735 19=685,735 20=614,735 21=540,735 22=463,735 23=383,735 24=300,735 25=214,735 26=125,735 27=33,735 28=951,694 29=853,694 30=752,694 31=648,694 32=541,694 33=431,694 34=318,694 35=202,694 36=83,694 37=2,694 38=926,644 39=798,644 40=711,644 41=622,644 42=485,644 43=392,644 44=297,644 45=151,644 46=52,644 47=930,586 48=775,586 49=670,586 50=563,586 51=399,586 52=288,586 53=175,586 54=2,586 55=871,521 56=752,521 57=570,521 58=447,521 59=322,521 60=131,521 61=2,521 62=830,449 63=697,449 64=562,449 65=425,449 66=286,449 67=145,449 68=2,449 69=835,371 70=688,371 71=539,371 72=388,371 73=235,371 74=80,371 75=901,287 76=742,287 77=581,287 78=418,287 79=253,287 80=86,287 81=877,197 82=706,197 83=533,197 84=358,197 85=181,197 86=2,197 87=841,102 88=658,102 89=473,102 90=286,102 91=97,102 92=886,2 93=693,2 94=498,2 95=301,2 96=102,2",
+	lip = "5=362,766 6=334,766 7=303,766 8=269,766 9=232,766 10=192,766 11=149,766 12=103,766 13=54,766 14=2,766 15=958,735 16=900,735 17=839,735 18=775,735 19=708,735 20=638,735 21=565,735 22=489,735 23=410,735 24=328,735 25=243,735 26=155,735 27=64,735 28=983,694 29=886,694 30=786,694 31=683,694 32=577,694 33=468,694 34=356,694 35=241,694 36=123,694 39=841,644 42=531,644 45=200,644 48=827,586 51=454,586 54=60,586 57=631,521 60=195,521",
+	-- edge_thick: size=x,y
+	edge3 = "4=170,725 5=152,725 6=132,725 7=110,725 8=86,725 9=60,725 10=32,725 11=2,725 12=990,690 13=956,690 14=920,690 15=882,690 16=842,690 17=800,690 18=756,690 19=710,690 20=662,690 21=612,690 22=560,690 23=506,690 24=450,690 25=392,690 26=332,690 27=270,690 28=206,690 29=140,690 30=72,690 31=2,690 32=926,643 33=852,643 34=776,643 35=698,643 36=618,643 37=536,643 38=452,643 39=366,643 40=278,643 41=188,643 42=96,643 43=2,643 44=899,586 45=801,586 46=701,586 47=599,586 48=495,586 49=389,586 50=281,586 51=171,586 52=59,586 53=921,521 54=805,521 55=687,521 56=567,521 57=445,521 58=321,521 59=195,521 60=67,521 61=896,449 62=764,449 63=630,449 64=494,449 65=356,449 66=216,449 67=74,449 68=908,371 69=762,371 70=614,371 71=464,371 72=312,371 73=158,371 74=2,371 75=822,287 76=662,287 77=500,287 78=336,287 79=170,287 80=2,287 81=792,197 82=620,197 83=446,197 84=270,197 85=92,197 86=932,102 87=750,102 88=566,102 89=380,102 90=192,102 91=2,102 92=790,2 93=596,2 94=400,2 95=202,2 96=2,2",
+	edge4 = "5=161,725 6=142,725 7=121,725 8=98,725 9=73,725 10=46,725 11=17,725 12=1006,690 13=973,690 14=938,690 15=901,690 16=862,690 17=821,690 18=778,690 19=733,690 20=686,690 21=637,690 22=586,690 23=533,690 24=478,690 25=421,690 26=362,690 27=301,690 28=238,690 29=173,690 30=106,690 31=37,690 32=962,643 33=889,643 34=814,643 35=737,643 36=658,643 37=577,643 38=494,643 39=409,643 40=322,643 41=233,643 42=142,643 43=49,643 44=947,586 45=850,586 46=751,586 47=650,586 48=547,586 49=442,586 50=335,586 51=226,586 52=115,586 53=2,586 54=863,521 55=746,521 56=627,521 57=506,521 58=383,521 59=258,521 60=131,521 61=2,521 62=830,449 63=697,449 64=562,449 65=425,449 66=286,449 67=145,449 68=2,449 69=835,371 70=688,371 71=539,371 72=388,371 73=235,371 74=80,371 75=901,287 76=742,287 77=581,287 78=418,287 79=253,287 80=86,287 81=877,197 82=706,197 83=533,197 84=358,197 85=181,197 86=2,197 87=841,102 88=658,102 89=473,102 90=286,102 91=97,102 92=886,2 93=693,2 94=498,2 95=301,2 96=102,2",
+	-- glyph: size=x,y and ,wide,tall where it is not square
+	back = "6=528,823 7=458,823 8=262,823 9=176,823 10=26,823 11=928,805 12=648,805 13=530,805 14=328,805 15=194,805 16=804,783 17=635,783 18=341,783 19=154,783 20=659,758 21=454,758 22=100,758 23=884,730 24=300,730 26=826,698 28=94,698 30=564,664 32=714,626 34=112,626 36=198,586 38=538,544 40=450,498 44=870,444 48=324,444 52=822,382 56=246,382 60=612,310",
+	next = "6=536,823 7=467,823 8=272,823 9=187,823 10=38,823 11=941,805 12=662,805 13=545,805 14=344,805 15=211,805 16=822,783 17=654,783 18=361,783 19=175,783 20=681,758 21=477,758 22=124,758 23=909,730 24=326,730 26=854,698 28=124,698 30=596,664 32=748,626 34=148,626 36=236,586 38=578,544 40=492,498 44=916,444 48=374,444 52=876,382 56=304,382 60=674,310",
+	chev = "6=544,823 7=476,823 8=282,823 9=198,823 10=50,823 11=954,805 12=676,805 13=560,805 14=360,805 15=228,805 16=840,783 17=673,783 18=381,783 19=196,783 20=703,758 21=500,758 22=148,758 23=934,730 24=352,730 26=882,698 28=154,698 30=628,664 32=782,626 34=184,626 36=274,586 38=618,544 40=534,498 44=962,444 48=424,444 52=930,382 56=362,382 60=736,310",
+	close = "6=552,823 7=485,823 8=292,823 9=209,823 10=62,823 11=967,805 12=690,805 13=575,805 14=376,805 15=245,805 16=858,783 17=692,783 18=401,783 19=217,783 20=725,758 21=523,758 22=172,758 23=959,730 24=378,730 26=910,698 28=184,698 30=660,664 32=816,626 34=220,626 36=312,586 38=658,544 40=576,498 44=2,498 48=474,444 52=2,444 56=420,382 60=798,310",
+	play = "6=560,823 7=494,823 8=302,823 9=220,823 10=74,823 11=980,805 12=704,805 13=590,805 14=392,805 15=262,805 16=876,783 17=711,783 18=421,783 19=238,783 20=747,758 21=546,758 22=196,758 23=984,730 24=404,730 26=938,698 28=214,698 30=692,664 32=850,626 34=256,626 36=350,586 38=698,544 40=618,498 44=48,498 48=524,444 52=56,444 56=478,382 60=860,310",
+	pause = "6=568,823 7=503,823 8=312,823 9=231,823 10=86,823 11=993,805 12=718,805 13=605,805 14=408,805 15=279,805 16=894,783 17=730,783 18=441,783 19=259,783 20=769,758 21=569,758 22=220,758 23=2,758 24=430,730 26=966,698 28=244,698 30=724,664 32=884,626 34=292,626 36=388,586 38=738,544 40=660,498 44=94,498 48=574,444 52=110,444 56=536,382 60=922,310",
+	signal = "10=626,823,10,5 12=576,823,12,6 14=512,823,14,7 16=322,823,16,8 18=242,823,18,9 20=98,823,20,10 22=2,823,22,11 24=732,805,24,12 26=620,805,26,13 28=424,805,28,14 30=296,805,30,15 32=912,783,32,16 34=749,783,34,17 36=461,783,36,18 38=280,783,38,19 40=791,758,40,20 42=592,758,42,21 44=244,758,44,22 46=27,758,46,23 48=456,730,48,24 50=248,730,50,25 52=2,730,52,26 54=770,698,54,27 56=274,698,56,28 58=34,698,58,29 60=756,664,60,30 62=500,664,62,31 64=918,626,64,32 66=646,626,66,33 68=328,626,68,34 70=40,626,70,35 72=426,586,72,36 74=122,586,74,37 76=778,544,76,38 78=458,544,78,39 80=702,498,80,40 82=366,498,82,41",
+	battery = "10=638,823,10,4 12=590,823,12,6 14=340,823,14,8 16=356,823,16,8 18=374,823,18,8 20=120,823,20,10 22=758,805,22,12 24=782,805,24,12 26=808,805,26,12 28=454,805,28,14 30=946,783,30,16 32=978,783,32,16 34=2,805,34,16 36=499,783,36,18 38=833,758,38,20 40=873,758,40,20 42=915,758,42,20 44=290,758,44,22 46=506,730,46,24 48=554,730,48,24 50=604,730,50,24 52=56,730,52,26 54=332,698,54,28 56=388,698,56,28 58=446,698,58,28 60=818,664,60,30 62=2,664,62,32 64=66,664,64,32 66=132,664,66,32 68=398,626,68,34 70=500,586,70,36 72=572,586,72,36 74=646,586,74,36 76=856,544,76,38 78=784,498,78,40 80=864,498,80,40 82=2,544,82,40",
+	battfill = "10=650,823,10,4 12=604,823,12,6 14=394,823,14,8 16=410,823,16,8 18=428,823,18,8 20=142,823,20,10 22=836,805,22,12 24=860,805,24,12 26=886,805,26,12 28=484,805,28,14 30=38,805,30,16 32=70,805,32,16 34=104,805,34,16 36=537,783,36,18 38=959,758,38,20 40=2,783,40,20 42=44,783,42,20 44=336,758,44,22 46=656,730,46,24 48=704,730,48,24 50=754,730,50,24 52=110,730,52,26 54=506,698,54,28 56=562,698,56,28 58=620,698,58,28 60=880,664,60,30 62=200,664,62,32 64=264,664,64,32 66=330,664,66,32 68=468,626,68,34 70=722,586,70,36 72=794,586,72,36 74=868,586,74,36 76=934,544,76,38 78=86,544,78,40 80=166,544,80,40 82=248,544,82,40",
+	cap = "16=140,805 17=785,783 18=575,783 19=320,783 20=88,783 21=636,758 22=382,758 23=75,758 24=806,730 26=164,730 28=680,698 30=942,664 32=398,664 34=538,626 36=944,586 38=2,586 40=332,544 44=140,498 48=624,444 52=164,444 56=594,382 60=2,382 64=352,310 68=74,310 72=822,222 76=590,222 80=346,222 84=90,222 88=776,120 92=496,120 96=204,120 100=878,2 104=562,2 108=234,2 112=120,2 116=2,2",
+	dot = "4=662,823 6=618,823 8=448,823 10=164,823 12=914,805 14=514,805 16=158,805 18=595,783 20=110,783 22=406,758 24=832,730 26=192,730 28=710,698 30=974,664 32=432,664 34=574,626 36=982,586 38=42,586 40=374,544 42=278,498 44=186,498 46=774,444 48=674,444 50=272,444 52=218,444 54=710,382 56=652,382 58=126,382 60=64,382 62=484,310 64=418,310 66=284,310 68=144,310 70=2,310 72=896,222 74=746,222 76=668,222 78=510,222 80=428,222 82=262,222 84=176,222 86=2,222 88=866,120 90=684,120 92=590,120 94=400,120 96=302,120 98=104,120 100=2,120 102=774,2 104=668,2 106=454,2 108=344,2",
+	hoop = "16=176,805 18=615,783 20=132,783 22=430,758 24=858,730 26=220,730 28=740,698 30=2,698 32=466,664 34=610,626 36=2,626 38=82,586 40=416,544 42=322,498 44=232,498 46=822,444 48=724,444 54=766,382 58=186,382 62=548,310 68=214,310",
+	-- mark: size=x,y
+	mark_bolt = "8=288,689 9=939,675 10=543,675 11=114,675 12=673,659 13=178,659 14=671,641 15=110,641 16=522,621 18=872,597 20=146,597 22=366,571 24=524,542 27=578,510 30=542,474 34=362,434 38=47,389 43=552,294 48=898,188 54=64,126 60=2,2",
+	mark_star = "8=298,689 9=950,675 10=555,675 11=127,675 12=687,659 13=193,659 14=687,641 15=127,641 16=540,621 18=892,597 20=168,597 22=390,571 24=550,542 27=607,510 30=574,474 34=398,434 38=87,389 43=597,294 48=948,188 54=120,126 60=64,2",
+	mark_flame = "8=308,689 9=961,675 10=567,675 11=140,675 12=701,659 13=208,659 14=703,641 15=144,641 16=558,621 18=912,597 20=190,597 22=414,571 24=576,542 27=636,510 30=606,474 34=434,434 38=127,389 43=642,294 48=2,244 54=176,126 60=126,2",
+	mark_moon = "8=318,689 9=972,675 10=579,675 11=153,675 12=715,659 13=223,659 14=719,641 15=161,641 16=576,621 18=932,597 20=212,597 22=438,571 24=602,542 27=665,510 30=638,474 34=470,434 38=167,389 43=687,294 48=52,244 54=232,126 60=188,2",
+	mark_crystal = "8=328,689 9=983,675 10=591,675 11=166,675 12=729,659 13=238,659 14=735,641 15=178,641 16=594,621 18=952,597 20=234,597 22=462,571 24=628,542 27=694,510 30=670,474 34=506,434 38=207,389 43=732,294 48=102,244 54=288,126 60=250,2",
+	mark_skull = "8=338,689 9=994,675 10=603,675 11=179,675 12=743,659 13=253,659 14=751,641 15=195,641 16=612,621 18=972,597 20=256,597 22=486,571 24=654,542 27=723,510 30=702,474 34=542,434 38=247,389 43=777,294 48=152,244 54=344,126 60=312,2",
+	mark_car = "8=348,689 9=1005,675 10=615,675 11=192,675 12=757,659 13=268,659 14=767,641 15=212,641 16=630,621 18=992,597 20=278,597 22=510,571 24=680,542 27=752,510 30=734,474 34=578,434 38=287,389 43=822,294 48=202,244 54=400,126 60=374,2",
+	mark_pin = "8=358,689 9=2,689 10=627,675 11=205,675 12=771,659 13=283,659 14=783,641 15=229,641 16=648,621 18=2,621 20=300,597 22=534,571 24=706,542 27=781,510 30=766,474 34=614,434 38=327,389 43=867,294 48=252,244 54=456,126 60=436,2",
+	mark_heart = "8=368,689 9=13,689 10=639,675 11=218,675 12=785,659 13=298,659 14=799,641 15=246,641 16=666,621 18=22,621 20=322,597 22=558,571 24=732,542 27=810,510 30=798,474 34=650,434 38=367,389 43=912,294 48=302,244 54=512,126 60=498,2",
+	mark_learner = "8=378,689 9=24,689 10=651,675 11=231,675 12=799,659 13=313,659 14=815,641 15=263,641 16=684,621 18=42,621 20=344,597 22=582,571 24=758,542 27=839,510 30=830,474 34=686,434 38=407,389 43=957,294 48=352,244 54=568,126 60=560,2",
+	mark_cabbie = "8=388,689 9=35,689 10=663,675 11=244,675 12=813,659 13=328,659 14=831,641 15=280,641 16=702,621 18=62,621 20=366,597 22=606,571 24=784,542 27=868,510 30=862,474 34=722,434 38=447,389 43=2,344 48=402,244 54=624,126 60=622,2",
+	mark_chauffeur = "8=398,689 9=46,689 10=675,675 11=257,675 12=827,659 13=343,659 14=847,641 15=297,641 16=720,621 18=82,621 20=388,597 22=630,571 24=810,542 27=897,510 30=894,474 34=758,434 38=487,389 43=47,344 48=452,244 54=680,126 60=684,2",
+	mark_founder = "8=408,689 9=57,689 10=687,675 11=270,675 12=841,659 13=358,659 14=863,641 15=314,641 16=738,621 18=102,621 20=410,597 22=654,571 24=836,542 27=926,510 30=926,474 34=794,434 38=527,389 43=92,344 48=502,244 54=736,126 60=746,2",
+	mark_night_shift = "8=418,689 9=68,689 10=699,675 11=283,675 12=855,659 13=373,659 14=879,641 15=331,641 16=756,621 18=122,621 20=432,597 22=678,571 24=862,542 27=955,510 30=958,474 34=830,434 38=567,389 43=137,344 48=552,244 54=792,126 60=808,2",
+	mark_surge_pricing = "8=428,689 9=79,689 10=711,675 11=296,675 12=869,659 13=388,659 14=895,641 15=348,641 16=774,621 18=142,621 20=454,597 22=702,571 24=888,542 27=984,510 30=990,474 34=866,434 38=607,389 43=182,344 48=602,244 54=848,126 60=870,2",
+	mark_five_stars = "8=438,689 9=90,689 10=723,675 11=309,675 12=883,659 13=403,659 14=911,641 15=365,641 16=792,621 18=162,621 20=476,597 22=726,571 24=914,542 27=2,542 30=2,510 34=902,434 38=647,389 43=227,344 48=652,244 54=904,126 60=932,2",
+	mark_rift_captain = "8=448,689 9=101,689 10=735,675 11=322,675 12=897,659 13=418,659 14=927,641 15=382,641 16=810,621 18=182,621 20=498,597 22=750,571 24=940,542 27=31,542 30=34,510 34=938,434 38=687,389 43=272,344 48=702,244 54=960,126 60=2,64",
+	mark_shard_baron = "8=458,689 9=112,689 10=747,675 11=335,675 12=911,659 13=433,659 14=943,641 15=399,641 16=828,621 18=202,621 20=520,597 22=774,571 24=966,542 27=60,542 30=66,510 34=974,434 38=727,389 43=317,344 48=752,244 54=2,188 60=64,64",
+	mark_portal_tycoon = "8=468,689 9=123,689 10=759,675 11=348,675 12=925,659 13=448,659 14=959,641 15=416,641 16=846,621 18=222,621 20=542,597 22=798,571 24=992,542 27=89,542 30=98,510 34=2,474 38=767,389 43=362,344 48=802,244 54=58,188 60=126,64",
+	mark_closet_captain = "8=478,689 9=134,689 10=771,675 11=361,675 12=939,659 13=463,659 14=975,641 15=433,641 16=864,621 18=242,621 20=564,597 22=822,571 24=2,571 27=118,542 30=130,510 34=38,474 38=807,389 43=407,344 48=852,244 54=114,188 60=188,64",
+	mark_grand_summoner = "8=488,689 9=145,689 10=783,675 11=374,675 12=953,659 13=478,659 14=991,641 15=450,641 16=882,621 18=262,621 20=586,597 22=846,571 24=28,571 27=147,542 30=162,510 34=74,474 38=847,389 43=452,344 48=902,244 54=170,188 60=250,64",
+	mark_rift_lord = "8=498,689 9=156,689 10=795,675 11=387,675 12=967,659 13=493,659 14=1007,641 15=467,641 16=900,621 18=282,621 20=608,597 22=870,571 24=54,571 27=176,542 30=194,510 34=110,474 38=887,389 43=497,344 48=952,244 54=226,188 60=312,64",
+	mark_astral_cablord = "8=508,689 9=167,689 10=807,675 11=400,675 12=981,659 13=508,659 14=2,659 15=484,641 16=918,621 18=302,621 20=630,597 22=894,571 24=80,571 27=205,542 30=226,510 34=146,474 38=927,389 43=542,344 48=2,294 54=282,188 60=374,64",
+	mark_owns_fleet = "8=518,689 9=178,689 10=819,675 11=413,675 12=995,659 13=523,659 14=18,659 15=501,641 16=936,621 18=322,621 20=652,597 22=918,571 24=106,571 27=234,542 30=258,510 34=182,474 38=967,389 43=587,344 48=52,294 54=338,188 60=436,64",
+	mark_hourglass = "8=528,689 9=189,689 10=831,675 11=426,675 12=1009,659 13=538,659 14=34,659 15=518,641 16=954,621 18=342,621 20=674,597 22=942,571 24=132,571 27=263,542 30=290,510 34=218,474 38=2,434 43=632,344 48=102,294 54=394,188 60=498,64",
+	mark_calendar = "8=538,689 9=200,689 10=843,675 11=439,675 12=2,675 13=553,659 14=50,659 15=535,641 16=972,621 18=362,621 20=696,597 22=966,571 24=158,571 27=292,542 30=322,510 34=254,474 38=42,434 43=677,344 48=152,294 54=450,188 60=560,64",
+	mark_clock = "8=548,689 9=211,689 10=855,675 11=452,675 12=16,675 13=568,659 14=66,659 15=552,641 16=990,621 18=382,621 20=718,597 22=990,571 24=184,571 27=321,542 30=354,510 34=290,474 38=82,434 43=722,344 48=202,294 54=506,188 60=622,64",
+	mark_knowledge = "8=558,689 9=222,689 10=867,675 11=465,675 12=30,675 13=583,659 14=82,659 15=569,641 16=2,641 18=402,621 20=740,597 22=2,597 24=210,571 27=350,542 30=386,510 34=326,474 38=122,434 43=767,344 48=252,294 54=562,188 60=684,64",
+	mark_portal = "8=568,689 9=233,689 10=879,675 11=478,675 12=44,675 13=598,659 14=98,659 15=586,641 16=20,641 18=422,621 20=762,597 22=26,597 24=236,571 27=379,542 30=418,510 34=362,474 38=162,434 43=812,344 48=302,294 54=618,188 60=746,64",
+	mark_chevron1 = "8=578,689 9=244,689 10=891,675 11=491,675 12=58,675 13=613,659 14=114,659 15=603,641 16=38,641 18=442,621 20=784,597 22=50,597 24=262,571 27=408,542 30=450,510 34=398,474 38=202,434 43=857,344 48=352,294 54=674,188 60=808,64",
+	mark_chevron2 = "8=588,689 9=255,689 10=903,675 11=504,675 12=72,675 13=628,659 14=130,659 15=620,641 16=56,641 18=462,621 20=806,597 22=74,597 24=288,571 27=437,542 30=482,510 34=434,474 38=242,434 43=902,344 48=402,294 54=730,188 60=870,64",
+	mark_chevron3 = "8=598,689 9=266,689 10=915,675 11=517,675 12=86,675 13=643,659 14=146,659 15=637,641 16=74,641 18=482,621 20=828,597 22=98,597 24=314,571 27=466,542 30=514,510 34=470,474 38=282,434 43=947,344 48=452,294 54=786,188 60=932,64",
+	mark_shades = "8=608,689 9=277,689 10=927,675 11=530,675 12=100,675 13=658,659 14=162,659 15=654,641 16=92,641 18=502,621 20=850,597 22=122,597 24=340,571 27=495,542 30=546,510 34=506,474 38=322,434 43=2,389 48=502,294 54=842,188 60=2,126",
+	-- mark_big: size=x,y
+	mark_big_bolt = "126=2,2",
+	mark_big_star = "126=130,2",
+	mark_big_flame = "126=258,2",
+	mark_big_moon = "126=386,2",
+	mark_big_crystal = "126=514,2",
+	mark_big_skull = "126=642,2",
+	mark_big_car = "126=770,2",
+	mark_big_pin = "126=2,130",
+	mark_big_heart = "126=130,130",
+	mark_big_learner = "126=258,130",
+	mark_big_cabbie = "126=386,130",
+	mark_big_chauffeur = "126=514,130",
+	mark_big_founder = "126=642,130",
+	mark_big_night_shift = "126=770,130",
+	mark_big_surge_pricing = "126=2,258",
+	mark_big_five_stars = "126=130,258",
+	mark_big_rift_captain = "126=258,258",
+	mark_big_shard_baron = "126=386,258",
+	mark_big_portal_tycoon = "126=514,258",
+	mark_big_closet_captain = "126=642,258",
+	mark_big_grand_summoner = "126=770,258",
+	mark_big_rift_lord = "126=2,386",
+	mark_big_astral_cablord = "126=130,386",
+	mark_big_owns_fleet = "126=258,386",
+	mark_big_hourglass = "126=386,386",
+	mark_big_calendar = "126=514,386",
+	mark_big_clock = "126=642,386",
+	mark_big_knowledge = "126=770,386",
+	mark_big_portal = "126=2,514",
+	mark_big_chevron1 = "126=130,514",
+	mark_big_chevron2 = "126=258,514",
+	mark_big_chevron3 = "126=386,514",
+	mark_big_shades = "126=514,514",
+	-- the moving layers: file, then the colour to multiply it by, then the cover at its strongest spot
+	layer = {
+		arcane_plasma_1 = { "layer_arcane_plasma_1", 0.555, 0.312, 1.000, spot = { 0.555, 0.312, 1.000, 0.656 } },
+		arcane_plasma_2 = { "layer_arcane_plasma_2_own", 1.000, 1.000, 1.000, spot = { 0.816, 0.616, 1.000, 0.698 } },
+		arcane_plasma_3 = { "layer_arcane_plasma_3_own", 1.000, 1.000, 1.000, spot = { 0.910, 0.804, 1.000, 0.635 } },
+		fel_fire_1 = { "layer_fel_fire_1", 0.206, 1.000, 0.619, spot = { 0.206, 1.000, 0.619, 0.488 } },
+		fel_fire_2 = { "layer_fel_fire_2", 0.319, 1.000, 0.654, spot = { 0.319, 1.000, 0.654, 0.693 } },
+		fel_fire_3 = { "layer_fel_fire_3_own", 1.000, 1.000, 1.000, spot = { 0.765, 1.000, 0.537, 0.620 } },
+		molten_1 = { "layer_molten_1", 1.000, 0.247, 0.115, spot = { 1.000, 0.247, 0.115, 0.616 } },
+		molten_2 = { "layer_molten_2", 1.000, 0.549, 0.241, spot = { 1.000, 0.549, 0.241, 0.741 } },
+		molten_3 = { "layer_molten_3", 1.000, 0.794, 0.379, spot = { 1.000, 0.794, 0.379, 0.659 } },
+		frost_1 = { "layer_frost_1", 0.195, 0.705, 1.000, spot = { 0.195, 0.705, 1.000, 0.556 } },
+		frost_2 = { "layer_frost_2", 0.484, 0.851, 1.000, spot = { 0.484, 0.851, 1.000, 0.678 } },
+		frost_3 = { "layer_frost_3_own", 1.000, 1.000, 1.000, spot = { 0.871, 0.965, 1.000, 0.600 } },
+		liquid_gold_1 = { "layer_liquid_gold_1", 1.000, 0.690, 0.118, spot = { 1.000, 0.690, 0.118, 0.622 } },
+		liquid_gold_2 = { "layer_liquid_gold_2_own", 1.000, 1.000, 1.000, spot = { 1.000, 0.843, 0.396, 0.678 } },
+		liquid_gold_3 = { "layer_liquid_gold_3_own", 1.000, 1.000, 1.000, spot = { 1.000, 0.961, 0.733, 0.612 } },
+		shadow_1 = { "layer_shadow_1", 0.690, 0.400, 1.000, spot = { 0.690, 0.400, 1.000, 0.577 } },
+		shadow_2 = { "layer_shadow_2_own", 1.000, 1.000, 1.000, spot = { 0.812, 0.514, 1.000, 0.639 } },
+		shadow_3 = { "layer_shadow_3", 0.901, 0.702, 1.000, spot = { 0.901, 0.702, 1.000, 0.502 } },
+		midnight_neon_1 = { "layer_midnight_neon_1_own", 1.000, 1.000, 1.000, spot = { 1.000, 0.306, 0.847, 0.540 } },
+		midnight_neon_2 = { "layer_midnight_neon_2", 0.243, 0.928, 1.000, spot = { 0.243, 0.928, 1.000, 0.600 } },
+		midnight_neon_3 = { "layer_midnight_neon_3_own", 1.000, 1.000, 1.000, spot = { 1.000, 0.492, 0.909, 0.515 } },
+		daylight_deluxe_1 = { "layer_daylight_deluxe_1", 0.824, 0.576, 0.000, spot = { 0.824, 0.576, 0.000, 0.247 } },
+		daylight_deluxe_2 = { "layer_daylight_deluxe_2", 0.822, 0.567, 0.000, spot = { 0.822, 0.567, 0.000, 0.314 } },
+		daylight_deluxe_3 = { "layer_daylight_deluxe_3", 0.811, 0.558, 0.000, spot = { 0.811, 0.558, 0.000, 0.345 } },
+		colorblind_safe_1 = { "layer_colorblind_safe_1_own", 1.000, 1.000, 1.000, spot = { 0.359, 0.768, 1.000, 0.527 } },
+		colorblind_safe_2 = { "layer_colorblind_safe_2", 0.441, 0.799, 1.000, spot = { 0.441, 0.799, 1.000, 0.565 } },
+		colorblind_safe_3 = { "layer_colorblind_safe_3", 1.000, 0.847, 0.190, spot = { 1.000, 0.847, 0.190, 0.528 } },
+	},
+}

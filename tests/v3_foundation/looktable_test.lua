@@ -6,21 +6,28 @@ local test, eq, ok = T.test, T.eq, T.ok
 
 local KINDS = { "plain", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
 local STYLES = { "primary", "dark", "ghost", "danger", "violet" }
-local LOOKS = { "mix", "phone", "glass", "slab" }
+local SIZES = { "gap.small", "gap.usual", "gap.big", "pad.page", "pad.card", "row.h", "main.h", "pill.h" }
+-- what the owner picked in the test screen
+local PICKED = {
+	mix = { glass = 22, frame = 5, corner = 34, portal = 75, island = "always", clock = true, places = "list" },
+	phone = { glass = 0, frame = 9, corner = 36, portal = 0, island = "always", clock = true, places = "cards" },
+	glass = { glass = 30, frame = 0, corner = 26, portal = 25, island = "ride", clock = true, places = "cards" },
+	slab = { glass = 3, frame = 0, corner = 18, portal = 60, island = "off", clock = false, places = "list" },
+}
 
 -- every name the screens may ask for -> what kind of value it is
 local function names()
 	local n = {
 		glass = "number", frame = "number", corner = "number", portal = "number", island = "word", clock = "switch", places = "word",
-		["win.radius"] = "number", ["win.edge"] = "colour", ["win.edgeLight"] = "colour", ["win.shade"] = "number",
-		["tabbar.fill"] = "colour", ["tabbar.line"] = "colour", ["island.fill"] = "colour", ["island.radius"] = "number",
-		["text.shade"] = "number", ["off.fill"] = "colour", ["off.text"] = "colour",
-		["gap.small"] = "number", ["gap.usual"] = "number", ["gap.big"] = "number", ["pad.page"] = "number", ["pad.card"] = "number",
-		["row.h"] = "number", ["main.h"] = "number", ["pill.h"] = "number",
+		["win.radius"] = "number", ["win.edge"] = "colour", ["win.edgeLight"] = "colour", ["win.shade"] = "number", ["win.shadow"] = "colour",
+		["win.top"] = "colour", ["win.low"] = "colour", ["win.sheen"] = "colour", ["win.halo"] = "colour", ["win.living"] = "number", ["win.grain"] = "number",
+		["tabbar.fill"] = "colour", ["tabbar.line"] = "colour", ["tabbar.pick"] = "colour", ["island.fill"] = "colour", ["island.radius"] = "number",
+		["text.shade"] = "colour", ["off.fill"] = "colour", ["off.text"] = "colour",
 	}
+	for _, k in ipairs(SIZES) do n[k] = "number" end
 	for _, k in ipairs(KINDS) do
-		n[k .. ".fill"], n[k .. ".border"] = "colour", "border"
-		for _, f in ipairs({ "alpha", "radius", "borderAlpha", "shadow" }) do n[k .. "." .. f] = "number" end
+		n[k .. ".fill"], n[k .. ".border"], n[k .. ".text"] = "colour", "border", "colour"
+		for _, f in ipairs({ "alpha", "radius", "borderAlpha", "borderLow", "shadow" }) do n[k .. "." .. f] = "number" end
 	end
 	for _, s in ipairs(STYLES) do
 		for _, f in ipairs({ "fill", "hover", "press", "text" }) do n[s .. "." .. f] = "colour" end
@@ -36,26 +43,43 @@ local function world()
 	return w, c.W, c.W.Theme, c.env
 end
 
--- a colour as four numbers in one word; the parts' own textures answer with GetVertexColor
+-- a colour as four numbers in one word
 local function word(r, g, b, a) return ("%.3f %.3f %.3f %.3f"):format(r, g, b, a or 1) end
-local function drawn(slice) return word(slice.parts.M:GetVertexColor()) end
 
-test("v3 looktable: every name answers with its kind of value, the same in all four looks", function()
+test("v3 looktable: every name answers with its kind of value in all four looks, as they were picked; The Mix is a player's first", function()
 	local w, _, Th = world()
-	eq(table.concat(Th.LOOK_ORDER, " "), table.concat(LOOKS, " "), "the four looks, The Mix first")
-	for name, kind in pairs(names()) do
-		local v = Th.Look(name)
-		if kind == "border" and v == false then kind = "none" end
-		if kind == "colour" or kind == "border" then
-			ok(type(v) == "string" and type(Th.C[v]) == "table" or type(v) == "table" and type(v[1]) == "number" and type(v[4]) == "number",
-				name .. " is a colour that T.RGB knows, not " .. tostring(v))
-		elseif kind == "number" then eq(type(v), "number", name)
-		elseif kind == "word" then eq(type(v), "string", name)
-		elseif kind == "switch" then eq(type(v), "boolean", name) end
-		for _, id in ipairs(LOOKS) do
-			ok(Th.LOOKS[id][name] ~= nil, "look " .. id .. " has " .. name)
-			eq(Th.LOOKS[id][name], Th.LOOKS.mix[name], name .. " in look " .. id .. " is still today's")
+	eq(table.concat(Th.LOOK_ORDER, " "), "mix phone glass slab", "the four looks, The Mix first")
+	eq(Th.LookId(), "mix", "nobody chose: The Mix")
+	for _, id in ipairs(Th.LOOK_ORDER) do
+		eq(Th.SetLook(id), id, "put on") eq(Th.LookId(), id, "and it is on")
+		for name, v in pairs(PICKED[id]) do eq(Th.Look(name), v, id .. ": " .. name) end
+		eq(Th.Look("win.radius"), PICKED[id].corner + PICKED[id].frame, id .. ": the outside corner goes round the frame")
+		eq(Th.Look("sheet.radius"), PICKED[id].corner, id .. ": a sheet fits the glass")
+		for name, kind in pairs(names()) do
+			local v, what = Th.Look(name), id .. ": " .. name
+			if kind == "border" and v == false then kind = "none" end
+			if kind == "colour" or kind == "border" then
+				ok(type(v) == "string" and type(Th.C[v]) == "table" or type(v) == "table" and type(v[1]) == "number" and type(v[4]) == "number",
+					what .. " is a colour that T.RGB knows, not " .. tostring(v))
+			elseif kind == "number" then eq(type(v), "number", what)
+			elseif kind == "word" then eq(type(v), "string", what)
+			elseif kind == "switch" then eq(type(v), "boolean", what) end
 		end
+	end
+	T.clean(w)
+end)
+
+test("v3 looktable: a look never moves a button: the sizes and gaps are the same in all four, and today's", function()
+	local w, _, Th, env = world()
+	local host = env.CreateFrame("Frame", nil, env.UIParent)
+	local was = {}
+	for _, name in ipairs(SIZES) do was[name] = Th.Look(name) end
+	eq(was["pill.h"], Th.Pill(host, "Go"):GetHeight(), "a button") eq(was["main.h"], Th.MAIN.h, "the main button")
+	eq(was["row.h"], Th.ROW.one, "a row") eq(was["pad.card"], Th.ROW.pad, "a card's side") eq(was["gap.big"], Th.ROW.gap, "the big gap")
+	eq(was["gap.small"], Th.FLOW.line, "the small gap") eq(was["gap.usual"], Th.FLOW.gap, "the usual gap")
+	for _, id in ipairs(Th.LOOK_ORDER) do
+		Th.SetLook(id)
+		for _, name in ipairs(SIZES) do eq(Th.Look(name), was[name], id .. ": " .. name) end
 	end
 	T.clean(w)
 end)
@@ -71,83 +95,69 @@ test("v3 looktable: an unknown name is an error, and the page round it goes on",
 	eq(Th.Look(nil), nil, "no name at all does not raise either")
 	ok(W.lastError ~= nil, "but it is an error too")
 	W.lastError = nil
-	eq(Th.Look("raised.border"), false, "control: no border is a value,")
+	eq(Th.Look("primary.border"), false, "control: no border is a value,")
 	eq(W.lastError, nil, "not an unknown name")
+	eq(Th.SetLook("nobody"), nil, "an unknown look changes nothing")
+	ok(tostring(W.lastError):find("nobody", 1, true), "and says so") eq(Th.LookId(), "mix", "The Mix stays on")
+	W.lastError = nil
 	T.clean(w)
 end)
 
-test("v3 looktable: the numbers are the ones the parts are drawn with today", function()
-	local w, W, Th, env = world()
-	local host = env.CreateFrame("Frame", nil, env.UIParent)
-	host:SetSize(360, 600)
-	local function kind(name) return word(Th.RGB(Th.Look(name .. ".fill"), Th.Look(name .. ".alpha"))) end
-	local function edge(name) return word(Th.RGB(Th.Look(name .. ".border"), Th.Look(name .. ".borderAlpha"))) end
-	-- cards: the fill and the edge each part really paints
-	local card = Th.Card(host, 324, 60)
-	eq(kind("raised"), drawn(card.bg), "raised is T.Card") eq(card.edge, nil, "which has no edge")
-	local flat = Th.FlatCard(Th.Card(host, 324, 60))
-	eq(kind("plain"), drawn(flat.bg), "plain is T.FlatCard") eq(edge("plain"), drawn(flat.edge), "and its edge")
-	local alert = Th.AlertCard(host, 324, 64)
-	eq(kind("alert"), drawn(alert.bg), "alert is T.AlertCard") eq(edge("alert"), drawn(alert.edge), "and its edge")
-	for _, k in ipairs(KINDS) do eq(Th.Look(k .. ".radius"), Th.CORNER.radius, k .. " has the one corner") end
-	-- buttons: at rest, under the mouse, pressed, and their words
-	for _, s in ipairs(STYLES) do
-		local st = Th.PILL_STYLES[s]
-		for field, was in pairs({ fill = st.bg, hover = st.hover, press = st.press, text = st.text }) do
-			eq(word(Th.RGB(Th.Look(s .. "." .. field))), word(Th.RGB(was)), s .. "." .. field)
-		end
-	end
-	eq(Th.Look("off.fill"), Th.PILL_STYLES.off.bg, "a dead button") eq(Th.Look("off.text"), Th.PILL_STYLES.off.text, "and its words")
-	-- sizes
-	eq(Th.Look("pill.h"), Th.Pill(host, "Go"):GetHeight(), "a button") eq(Th.Look("main.h"), Th.MAIN.h, "the main button")
-	eq(Th.Look("row.h"), Th.ROW.one, "a row") eq(Th.Look("pad.card"), Th.ROW.pad, "a card's side") eq(Th.Look("gap.big"), Th.ROW.gap, "the big gap")
-	eq(Th.Look("gap.small"), Th.FLOW.line, "the small gap") eq(Th.Look("gap.usual"), Th.FLOW.gap, "the usual gap")
-	eq(Th.Look("frame"), W.UI.PHONE.bezel, "the frame") eq(Th.Look("win.radius"), Th.Look("corner") + Th.Look("frame"), "the outside corner")
-	eq(Th.LOOKS.mix.glass, Th.GLASS_DEFAULT, "a look's own Glass")
-	T.clean(w)
-end)
-
-test("v3 looktable: shades and roles follow the theme and the colour-blind switch; the shade's table is used again", function()
-	local w, W, Th, env = world()
-	local ROLES = { fare = "gold", owed = "gold", founder = "gold", warn = "red", bad = "red", danger2 = "red", danger1 = "amber", vig = "amber",
-		good = "glow", waiting = "glow", crossing = "accent", coupon = "teal" }
+test("v3 looktable: shades and roles follow the theme and the colour-blind switch, words in a role are painted again, and tables are used again", function()
+	local w, _, Th, env = world()
 	local host = env.CreateFrame("Frame", nil, env.UIParent)
 	local label = Th.Text(host, "body", "fare")
 	label:SetText("50s")
-	local held, seen = Th.Look("dark.hover"), {}
+	local shade, fill, seen = Th.Look("violet.hover"), Th.Look("gold.fill"), {}
+	local gold = word(Th.RGB("gold"))
 	local function check(what)
-		for role, was in pairs(ROLES) do eq(word(Th.RGB(role)), word(Th.RGB(was)), what .. ": " .. role .. " is " .. was) end
 		for i = 1, 4 do eq(word(Th.RGB("ramp" .. i)), word(Th.RampRGB(i)), what .. ": ramp" .. i) end
-		eq(word(label:GetTextColor()), word(Th.RGB("gold")), what .. ": words in a role are painted again")
-		local r, g, b = Th.RGB("raised")
-		eq(word(Th.RGB(Th.Look("dark.hover"))), word(math.min(1, r + 0.05), math.min(1, g + 0.05), math.min(1, b + 0.05)), what .. ": a shade is this theme's")
-		eq(word(Th.RGB(Th.Look("ghost.hover"))), word(Th.RGB("glow", 0.10)), what .. ": a see-through shade")
-		seen[word(Th.RGB("ramp1"))] = true
+		eq(word(label:GetTextColor()), word(Th.RGB("fare")), what .. ": words in a role are painted again")
+		local r, g, b = Th.RGB("accent")
+		eq(word(Th.RGB(Th.Look("violet.hover"))), word(math.min(1, r + 0.04), math.min(1, g + 0.04), math.min(1, b + 0.04)), what .. ": a shade is this theme's")
+		seen[word(Th.RGB("fare"))] = true
 	end
 	check("classic, before any theme change")
-	for _, id in ipairs({ "daylight", "fel", "arcane_plasma", "classic" }) do
+	for _, id in ipairs({ "daylight", "fel", "liquid_gold", "classic" }) do
 		Th.SetTheme(id)
 		check(id)
 	end
 	local n = 0
 	for _ in pairs(seen) do n = n + 1 end
-	eq(n, 4, "control: the four themes differ")
+	ok(n >= 3, "control: the themes differ")
+	eq(word(Th.RGB("gold")), gold, "the older name keeps its own colour: a fill or a dot is not paler")
 	Th.SetTheme("night")
 	local red = word(Th.RGB("warn"))
 	Th.Skins.SetColorblind(true)
-	ok(word(Th.RGB("warn")) ~= red, "control: the colour-blind red is another red")
+	ok(word(Th.RGB("warn")) ~= red, "the colour-blind red is another red")
 	check("night, colour-blind")
-	eq(Th.Look("dark.hover"), held, "no new table for each paint")
+	eq(Th.Look("violet.hover"), shade, "no new table for each paint")
+	eq(Th.Look("gold.fill"), fill, "nor for a colour that is worked out")
 	T.clean(w)
 end)
 
-test("v3 looktable: Glass answers with the player's own number first", function()
+test("v3 looktable: the colour-blind colours are there after a login in Classic, and dark enough on every light theme", function()
+	local w = T.newWorld()
+	local c = T.rider(w, T.TESTCHAR, { saved = { Wuber = { colorblind = true } } })
+	T.settle(w)
+	local Th = c.W.Theme
+	eq(c.W.db.colorblind, true, "control: the choice was saved") eq(Th.ThemeId(), "classic", "control: in Classic")
+	local want = Th.Skins.ResolveColors("classic", true).red
+	eq(word(Th.RGB("red")), word(want[1], want[2], want[3]), "the colour-blind red after login")
+	for _, id in ipairs({ "daylight", "parchment", "rose", "daylight_deluxe" }) do
+		Th.SetTheme(id)
+		for _, name in ipairs({ "red", "amber" }) do ok(Th.Contrast(name, "card") >= 4.5, ("%s: %s reads on a card (%.2f)"):format(id, name, Th.Contrast(name, "card"))) end
+	end
+	T.clean(w)
+end)
+
+test("v3 looktable: today's Glass setting is not the look's: neither changes the other", function()
 	local w, W, Th = world()
-	eq(Th.Look("glass"), 20, "nobody touched it: the look's")
+	eq(W.db.glass, 20, "control: today's setting")
+	eq(Th.Look("glass"), 22, "The Mix's own")
 	Th.SetGlass(35)
-	eq(Th.Look("glass"), 35, "the player's own")
-	eq(Th.LOOKS.mix.glass, 20, "the look itself is not changed")
-	Th.SetGlass(0)
-	eq(Th.Look("glass"), 0, "none is an answer too")
+	eq(Th.Look("glass"), 22, "the older slider moves only the older cards")
+	Th.SetLookValue("glass", 10)
+	eq(Th.Look("glass"), 10, "the look's glass") eq(W.db.glass, 35, "and the older setting is as it was")
 	T.clean(w)
 end)

@@ -1,0 +1,172 @@
+-- tests/v3_foundation/surface_test.lua: cards that obey (Theme/Tokens.lua): T.Surface, T.Card, T.Rounded, T.PillFill, T.HasArt.
+local T = ...
+local test, eq, ok = T.test, T.eq, T.ok
+
+local KINDS = { "plain", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
+
+local function world(art)
+	local w = T.newWorld()
+	local c = T.rider(w, T.TESTCHAR)
+	T.settle(w)
+	c.W.Theme.PICTURES = art and 3 or nil
+	local host = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+	host:SetSize(360, 640)
+	host:SetPoint("CENTER")
+	return w, c.W, c.W.Theme, host, c.env
+end
+local function word(r, g, b, a) return ("%.3f %.3f %.3f %.3f"):format(r, g, b, a or 1) end
+local function drawn(s) return word((s.parts.M or s.parts.TL):GetVertexColor()) end
+local function corner(s) return s.parts.TL:GetWidth() end
+local function shown(s)
+	for _, t in pairs(s.parts) do if t:IsShown() then return true end end
+	return false
+end
+
+test("v3 surface: a card of a kind has that kind's colour, corner, line and shadow, and the kind wins over typed values", function()
+	local w, W, Th, host = world()
+	for _, kind in ipairs(KINDS) do
+		local card = Th.Card(host, 300, 120, { kind = kind, radius = 3, border = "teal", colour = "gold", shadow = true })
+		eq(drawn(card.bg), word(Th.RGB(Th.Look(kind .. ".fill"), Th.Look(kind .. ".alpha"))), kind .. ": the fill")
+		eq(corner(card.bg), Th.Look(kind .. ".radius"), kind .. ": the corner") eq(corner(card.border), corner(card.bg), kind .. ": its line fits it")
+		eq(card.border.colour, Th.Look(kind .. ".border"), kind .. ": the line's colour") eq(shown(card.border), true, kind .. ": it shows")
+		eq(card.surface.shadow ~= nil, Th.Look(kind .. ".shadow") > 0, kind .. ": a shadow only where the look has one")
+	end
+	local card = Th.Card(host, 300, 120, { kind = "plain" })
+	card:SetKind("alert")
+	eq(drawn(card.bg), word(Th.RGB(Th.Look("alert.fill"), Th.Look("alert.alpha"))), "another kind later") eq(card.border.colour, "red", "with its line")
+	eq(W.lastError, nil, "control: no error so far")
+	card:SetKind("nonsense")
+	ok(tostring(W.lastError):find("nonsense", 1, true), "an unknown kind is an error") eq(card.surface.kind, "plain", "and draws a plain card")
+	W.lastError = nil
+	T.clean(w)
+end)
+
+test("v3 surface: a card follows the theme and the look by itself; a fill the caller coloured keeps the caller's colour", function()
+	local w, _, Th, host = world()
+	local gold, mine, sheet = Th.Card(host, 300, 60, { kind = "gold" }), Th.Card(host, 300, 60, { kind = "plain" }), Th.Card(host, 300, 400, { kind = "sheet" })
+	mine.bg:SetColor("accent", 0.5)
+	eq(corner(sheet.bg), 34, "The Mix's corner")
+	for _, id in ipairs({ "daylight", "fel_fire", "night" }) do
+		Th.SetTheme(id)
+		eq(drawn(gold.bg), word(Th.RGB(Th.Look("gold.fill"), Th.Look("gold.alpha"))), id .. ": the gold card")
+		eq(drawn(mine.bg), word(Th.RGB("accent", 0.5)), id .. ": the caller's colour, in this theme")
+	end
+	Th.SetLook("slab")
+	eq(corner(sheet.bg), 18, "One Piece's corner") eq(corner(sheet.border), 18, "and its line")
+	eq(drawn(gold.bg), word(Th.RGB(Th.Look("gold.fill"), Th.Look("gold.alpha"))), "another look: the gold card")
+	mine:SetKind("plain")
+	eq(drawn(mine.bg), word(Th.RGB(Th.Look("plain.fill"), Th.Look("plain.alpha"))), "SetKind gives the fill back to the look")
+	T.clean(w)
+end)
+
+test("v3 surface: hidden stays hidden through a theme change; a low card is round and no more", function()
+	local w, _, Th, host = world()
+	local card = Th.Card(host, 300, 60, { kind = "float" })
+	eq(shown(card.surface.shadow), true, "control: a float has a shadow")
+	card.surface:SetShown(false)
+	Th.SetTheme("fel")
+	eq(shown(card.bg), false, "the fill") eq(shown(card.border), false, "the line") eq(shown(card.surface.shadow), false, "the shadow")
+	card.surface:SetShown(true)
+	eq(shown(card.bg) and shown(card.border) and shown(card.surface.shadow), true, "and all of it comes back")
+	card:SetHeight(20)
+	eq(corner(card.bg), 10, "20 high: half of it") eq(corner(card.border), 10, "the line too")
+	card:SetHeight(200)
+	eq(corner(card.bg), 20, "grown again: the kind's own")
+	T.clean(w)
+end)
+
+test("v3 surface: a card without a kind gets the corner, line and shadow it asks for, and an edge laid on a card fits that card", function()
+	local w, _, Th, host = world()
+	local plain = Th.Card(host, 300, 120)
+	eq(corner(plain.bg), 14, "nothing asked: the app's corner") eq(plain.border, nil, "no line") eq(shown(plain.shadow), false, "and no shadow")
+	local asked = Th.Card(host, 300, 120, { radius = 22, border = "gold", shadow = true })
+	eq(corner(asked.bg), 22, "the corner") eq(drawn(asked.border), word(Th.RGB("gold")), "the line") eq(corner(asked.border), 22, "that fits") eq(shown(asked.shadow), true, "the shadow")
+	asked.border:SetColor("red") Th.SetTheme("ember")
+	eq(drawn(asked.border), word(Th.RGB("red")), "a line coloured later keeps that colour in a new theme")
+	Th.FlatCard(asked)
+	eq(corner(asked.edge), 22, "T.FlatCard's edge goes round the same corner")
+	eq(corner(Th.Rounded(asked, "line", Th.CORNER.radius, "BACKGROUND", -5, 1)), 23, "an outline one unit outside is one larger")
+	eq(Th.Card(host, 300, 60, { border = "edge" }).border.made, nil, "an old name that is no colour draws none")
+	-- under a closed window
+	host:Hide()
+	local late = Th.Card(host, 300, 60, { border = "gold" })
+	eq(next(late.border.parts), nil, "a card nobody has seen holds no pictures for its line")
+	late.border:SetColor("red")
+	host:Show()
+	eq(drawn(late.border), word(Th.RGB("red")), "it is drawn when the card is first seen")
+	T.clean(w)
+end)
+
+test("v3 surface: T.Rounded gives the corner asked for, the app's when none is, never more than half the height, also when sized later", function()
+	local w, _, Th, host, env = world()
+	local function frame(h)
+		local f = env.CreateFrame("Frame", nil, host)
+		if h then f:SetSize(200, h) end
+		return f
+	end
+	for _, r in ipairs({ 8, 10, 12, 13, 14, 16, 18, 22, 23 }) do eq(corner(Th.Rounded(frame(60), "card", r)), r, "asked " .. r) end
+	eq(corner(Th.Rounded(frame(60), "card")), 14, "none asked") eq(corner(Th.Rounded(frame(20), "card", 12)), 10, "20 high") eq(corner(Th.Rounded(frame(6), "card", 12)), 3, "6 high")
+	eq(corner(Th.Rounded(frame(60), "line", nil, "BACKGROUND", -1, 1)), 15, "an outline round the app's corner")
+	local late = frame()
+	local s = Th.Rounded(late, "card")
+	late:SetSize(200, 20)
+	eq(corner(s), 10, "sized later to 20 high")
+	late:SetHeight(64)
+	eq(corner(s), 14, "and grown to 64")
+	T.clean(w)
+end)
+
+test("v3 surface: a pill takes its corner from the look by name", function()
+	local w, _, Th, host = world()
+	local f = Th.PillFill(host, "gold", 46, "BACKGROUND", 0, "primary.radius")
+	eq(corner(f.rect), 12, "a main button's corner")
+	eq(corner(Th.PillFill(host, "gold", 46).rect), 14, "none asked: the app's")
+	eq(Th.PillFill(host, "gold", 28, "BACKGROUND", 0, "primary.radius").capsule, true, "a small one is fully round as before")
+	T.clean(w)
+end)
+
+test("v3 surface: no new picture is drawn before the restart that brings it; then every corner is cut to the pixel", function()
+	local function pictures(card)
+		local v3, old = 0, 0
+		for _, t in ipairs({ card:GetRegions() }) do
+			local p = t:IsShown() and tostring(t:GetTextureFilePath() or "") or ""
+			if p:find("\\v3\\", 1, true) then v3 = v3 + 1 elseif p ~= "nil" and p ~= "" then old = old + 1 end
+		end
+		return v3, old
+	end
+	local w, _, Th, host = world()
+	eq(Th.HasArt(), false, "a /reload brings the Lua, not the pictures")
+	local v3, old = pictures(Th.Card(host, 300, 120, { kind = "warn" }))
+	eq(v3, 0, "none of the new ones") ok(old >= 17, "the older ones draw it")
+	T.clean(w)
+
+	w, _, Th, host = world(true)
+	eq(Th.HasArt(), true, "after the restart")
+	local card = Th.Card(host, 300, 120, { kind = "warn" })
+	v3, old = pictures(card)
+	ok(v3 >= 17, "the new ones draw it: " .. v3) eq(old, 0, "and nothing else")
+	local k = Th.PixelScale(card)
+	local px = corner(card.bg) * k
+	ok(math.abs(px - math.floor(px + 0.5)) < 0.001, "the corner is whole pixels: " .. px)
+	ok(math.abs(px - 14 * k) <= 0.51, "and the look's, to the nearest")
+	local q = Th.SheetAt("corner", px)
+	local function sides(t) -- (the game answers with all four corners, the fake one with the four numbers it was given)
+		local c = { t:GetTexCoord() }
+		return c[1], #c == 8 and c[5] or c[2]
+	end
+	local l, r = sides(card.bg.parts.TL)
+	ok(math.abs(l - q.x / 1024) < 0.0001 and math.abs(r - (q.x + q.n) / 1024) < 0.0001, "from its place in the sheet")
+	local R = sides(card.bg.parts.TR)
+	ok(math.abs(R - (q.x + q.n) / 1024) < 0.0001, "the right one is mirrored")
+	card:SetHeight(20)
+	ok(corner(card.bg) <= 10, "a low card is round")
+	eq(card.border.parts.M, nil, "a line has no middle")
+	local thick = card.border.parts.T:GetHeight() * k
+	ok(math.abs(thick - math.floor(thick + 0.5)) < 0.001 and thick >= 1, "a line is whole pixels thick: " .. thick)
+	-- this file may be there before the pictures are: until then only the drawing is tested, not that the files exist
+	local there = io.open("Wuber/Media/v3/corner.tga", "rb")
+	if there then there:close() else
+		for path in pairs(w.missingFiles) do if path:find("\\v3\\", 1, true) then w.missingFiles[path] = nil end end
+	end
+	T.clean(w)
+end)
