@@ -235,6 +235,7 @@ drawn	At most once every 15 minutes, never in combat, only when you click. Chang
 drawn	Auto
 drawn	Auto-accept %s · your time %dg an hour
 drawn	Auto-accept my driver's invite
+drawn	BALLER GLOW UP
 drawn	BALLER MODE
 drawn	BALLER MODE adds a flat +5g tip on a ride and unlocks the Silver Badge and Gold Aviator Shades.
 drawn	BALLER MODE shades over head
@@ -422,6 +423,7 @@ drawn	Founder (automatic): the crown shows on your card.
 drawn	From your last 100 rides
 drawn	Frost
 drawn	Full
+drawn	GLOW UP
 drawn	GLOW UP now shows only while open as a driver, with a crisp star crown on other players, plus cleaner battleground alerts.
 drawn	GLOW UP: when riders tip, their driver lights up with gold stars over their head.
 drawn	GLOWING
@@ -912,6 +914,7 @@ drawn	Thank you for riding with %s
 drawn	Thank-you message
 drawn	Thank-yous
 drawn	Thanks
+drawn	Thanks for riding with Wuber
 drawn	Thanks for the tip
 drawn	That Mage isn't delivering any more
 drawn	That invite is from a driver who answered too late.

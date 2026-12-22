@@ -145,7 +145,7 @@ local BREAKS = {
 	{ "a_settings_asks", "PR-50", "FX/Emblem.lua", "E.Sweep()\n\t\tsyncSettings()\n\t\tsay(a == \"on\"", "E.Sweep()\n\t\tsay(a == \"on\"", "OFF" },
 	{ "a_settings_asks", "PR-62", "UI/Window.lua", "top:SetHitRectInsets(inset, rinset, 0, 0)", "top:SetHitRectInsets(0, rinset, 0, 0)", "top Wuber frame" },
 	{ "a_driver_hits", "PR-62", "UI/Window.lua", "top:SetHitRectInsets(inset, rinset, 0, 0)", "top:SetHitRectInsets(0, rinset, 0, 0)", "top Wuber frame" },
-	{ "a_rider_checks", "PR-115", "UI/Moments.lua", "\t\tUI.SelectTab(\"Trips\")\n\t\t-- the tap asked for Trips", "\t\t-- the tap asked for Trips", "tab" },
+	{ "a_rider_checks", "PR-115", "UI/Moments.lua", "\tUI.SelectTab(\"Trips\")\n\t-- the tap asked for Trips", "\t-- the tap asked for Trips", "tab" },
 	{ "a_rider_checks", "PR-116", "UI/Rider/Trips.lua", 'if type(t) == "table" and not t.unpaid then', 'if type(t) == "table" then', "trips" },
 	{ "a_rider_checks", "PR-116", "Core/Stats.lua", "if trip.unpaid then return end", "", "rides" },
 	{ "a_rider_checks", "PR-48", "UI/Map/Pins.lua", 'tag:SetPoint("TOP", pin, "BOTTOM", 0, -(12 + 3))', 'tag:SetPoint("TOP", pin, "BOTTOM", 0, -3)', "aura frame" },
