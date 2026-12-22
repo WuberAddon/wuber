@@ -426,7 +426,8 @@ function Views.compare(arg, out)
 	flySide(out, info)
 	summonSide(out, info)
 	out.verdict, out.line = Mod.Verdict(info, benefit), S(info.line)
-	out.tipTitle = W.L["Fly or summon?"]
+	local headTip = W.L["Fly or summon?"]
+	out.tipTitle = headTip
 	local mine, theirs = Mod.OwnLines(info)
 	if mine then out.tip = mine .. " " .. theirs .. " " .. smallPrint()
 	elseif info.flyAbout then out.tip = W.L["Where the knob sits weighs the time a summon saves (at what your time is worth, in Settings) against what it costs more than flying. A flight time with about in front is worked out from the flight paths, not timed."]
@@ -461,7 +462,8 @@ function Views.route(arg, out)
 	if via == nil then via = Mod.Via(to) end
 	to = W.PlaceLabel(to)
 	out.from, out.to, out.via, out.viaWord = from, to, S(via), S(via) and crossNoun(via) or nil
-	out.tipTitle = W.L["Your trip"]
+	local headTip = W.L["Your trip"]
+	out.tipTitle = headTip
 	if out.via == "zeppelin" then out.tip = W.Lf("%s to %s. Flying there takes a zeppelin on the way.", from, to)
 	elseif out.via then out.tip = W.Lf("%s to %s. Flying there takes a boat on the way.", from, to)
 	else out.tip = W.Lf("%s to %s. From where you stand to where the driver summons you.", from, to) end
@@ -480,7 +482,8 @@ function Views.level(_, out)
 		local _, n, _, at = call(W.TierProgress)
 		rides, nextAt = N(n), N(at)
 	end
-	out.tipTitle = W.L["Your rider level"]
+	local headTip = W.L["Your rider level"]
+	out.tipTitle = headTip
 	out.tip = nextAt and rides
 		and W.L["Bronze from 3 rides, Silver from 10, Gold from 25."] .. " " .. W.Plural(nextAt - rides, "%d more ride to the next level.", "%d more rides to the next level.")
 		or W.L["Bronze from 3 rides, Silver from 10, Gold from 25. Drivers see your level."]
@@ -489,7 +492,8 @@ end
 
 function Views.watch(arg, out)
 	local place = S(arg.place)
-	out.label, out.act, out.arg, out.on = W.L["Tell me when a driver comes online"], "watch", place, isWatching(place)
+	local headTip = W.L["Tell me when a driver comes online"] -- (the bell is a picture: these words are its tooltip's head)
+	out.label, out.act, out.arg, out.on = headTip, "watch", place, isWatching(place)
 	out.off = not place and W.L["Search for a place first."] or nil
 	out.tipTitle, out.tip = out.label, out.off or bellTip(arg)
 	return out
@@ -497,7 +501,8 @@ end
 
 function Views.leave(_, out)
 	out.label, out.act = W.L["Leave group"], "leave"
-	out.tipTitle, out.tip = out.label, W.L["Leave your group so the driver can invite you to theirs."]
+	local leaveTip = W.L["Leave your group so the driver can invite you to theirs."]
+	out.tipTitle, out.tip = out.label, leaveTip
 	return out
 end
 
