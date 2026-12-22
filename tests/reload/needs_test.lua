@@ -42,3 +42,9 @@ test("reload needs: a new file that nobody uses is fine, and W.MissingParts may 
 		"function W.MissingParts()\n\tlocal DR = W.Drive\n\tlocal out = {}\n\tif not W.ReloadNew then out[1] = \"Core_ReloadNew\" end\n")
 	eq(#list, 0, "uses: " .. (list[1] and list[1].file .. ":" .. list[1].line .. " " .. list[1].name or ""))
 end)
+test("reload needs: the list of the features' files may name it, the line after that list may not", function()
+	local END = "-- END FEATURES\n"
+	local list = uses("Core/Registry.lua", "W.FEATURE_PARTS = {\n", "W.FEATURE_PARTS = {\n\t\"ReloadNew\",\n")
+	eq(#list, 0, "uses: " .. (list[1] and list[1].file .. ":" .. list[1].line .. " " .. list[1].name or ""))
+	caught("the line after the list", uses("Core/Registry.lua", END, END .. "W.reloadProbe = W.ReloadNew\n"), "Core/Registry.lua")
+end)
