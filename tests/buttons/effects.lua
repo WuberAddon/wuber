@@ -829,7 +829,7 @@ G.rider6 = {
 	{ id = "(no label) Messages.lua <EditBox> @Messages.lua", action = "click", on = "blocked_off", expect = "same", why = "edit field: the field already has the focus from the click on its pill, so this click changes nothing more" },
 	{ id = "(long text) <Button> @Toasts.lua", action = "click", on = "blocked_full", expect = "changed", sends = "an addon message into the fake world (nobody real is reached offline; in the game it is Wuber's own channel traffic)" },
 	{ id = "Unblock <Button> @Messages.lua", action = "click", on = "blocked_full", expect = "changed", sends = "an addon message into the fake world (nobody real is reached offline; in the game it is Wuber's own channel traffic)" },
-	{ id = "[pill] <Frame> @Messages.lua", action = "click", on = "blocked_full", expect = "same", why = "a pill with mouse scripts only (hover/press look): a click is taken and nothing else shows" },
+	{ id = "[rounded] <Frame> @Messages.lua", action = "click", on = "blocked_full", expect = "same", why = "a field with mouse scripts only (hover and press look; no pill on glass): a click is taken and nothing else shows" },
 	{ id = "(no label) Secure.lua <Button> @Secure.lua", skip = "protected (secure) button: a click runs a secure action or macro in the game, so it is never clicked here" },
 	{ id = "Wide <Button> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "Sell summons <Button> @State.lua", action = "click", on = "crew_noanswer_long", expect = "same", why = "Sell summons is already the active mode segment on crew_noanswer_long, so clicking it changes nothing" },

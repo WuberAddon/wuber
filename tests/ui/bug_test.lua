@@ -245,3 +245,34 @@ test("ui.bug: #952 Bug and Improve sheets draw strictly above driver status stri
 	ok(z(UI.Bug.frame.holder) > z(UI.state.win), "undocked sheet is still above WuberFrame")
 	T.clean(w)
 end)
+
+-- (3.0.0) The window folded while the sheet slid in: the sheet's parts had been measured for the room the card had one step
+-- before, so the box to type in stayed 128 wide in a sheet of 360 and cut its own question.
+test("ui.bug: the window folds while the sheet slides in, and the boxes are as wide as the sheet", function()
+	local w = T.newWorld()
+	local c = T.rider(w, nil, { screenW = 2560, screenH = 1440 })
+	T.settle(w)
+	local W, UI = c.W, c.W.UI
+	W.db.coach, W.db.fold = true, { v = 1, pages = {}, narrow = false }
+	UI.Toggle(true)
+	UI.SelectTab("Trips")
+	w:advance(2)
+	ok(UI.Fold.IsUnfolded(), "control: the window is wide")
+	local f = function() return UI.Bug.frame end
+	for _, unfolded in ipairs({ false, true }) do
+		local wide = UI.state.win:GetWidth()
+		ok(UI.Bug.Open(), "the sheet opens")
+		w:advance(0.05)
+		UI.Fold.Toggle()
+		w:advance(2)
+		eq(UI.Fold.IsUnfolded(), unfolded, "control: folded or not")
+		ok(math.abs(UI.state.win:GetWidth() - wide) > 100, "control: the window has another width")
+		ok(UI.Bug.Shown(), "control: the sheet stays")
+		eq(math.floor(f().note:GetWidth() + 0.5), math.floor(f().card:GetWidth() - 32 + 0.5), "the box to type in, unfolded " .. tostring(unfolded))
+		eq(math.floor(f().copy:GetWidth() + 0.5), math.floor(f().card:GetWidth() - 32 + 0.5), "the box with the report, unfolded " .. tostring(unfolded))
+		UI.Bug.Close(true)
+		w:advance(1)
+	end
+	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+	T.clean(w)
+end)
