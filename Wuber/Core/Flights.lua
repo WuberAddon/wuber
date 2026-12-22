@@ -53,6 +53,7 @@ local FLY = {
 	MAX_AGE = 90 * 86400,   -- an older shared price is not taken
 	MIN_SECS = 5, MAX_SECS = 3600,
 	NODES_MAX = 600,        -- node ids remembered per side
+	VOUCH_VALS = 16,        -- different values remembered per entry and field in vouch (the least reported goes first)
 	SPEED = 30,             -- yards a second on a flight (the estimate; calibrated by own flights; 29.8 over 4,558 recorded flights)
 	TAKEOFF = 3,            -- seconds added once per flight (the estimate)
 	CROSS = 240,            -- seconds a boat or zeppelin crossing takes (the estimate)
@@ -172,6 +173,12 @@ local function take(e, k, which, v, at, peer)
 	end
 	local by = seen[v]
 	if not by then
+		local count, dropVal, dropN = 0, nil, nil
+		for val, rec in pairs(seen) do
+			count = count + 1
+			if val ~= cur and (not dropVal or rec.n < dropN or (rec.n == dropN and val < dropVal)) then dropVal, dropN = val, rec.n end
+		end
+		if count >= FLY.VOUCH_VALS and dropVal then seen[dropVal] = nil end
 		by = { n = 0 }
 		seen[v] = by
 	end
