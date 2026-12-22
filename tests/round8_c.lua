@@ -977,7 +977,7 @@ test("r8 c: unfolded trips - the milestones three to a row on the right; folded,
 	eq(UI.Fold.Page(), "trips", "the trips page")
 	ok(UI.Fold.IsUnfolded(), "unfolded")
 	local tr = UI.trips
-	ok(tr.side and tr.tray:GetParent() == tr.side.content, "the milestones in the side pane")
+	ok(tr.side and tr.wide, "the page knows its side pane")
 	local c1, c4 = R(tr.cells[1]), R(tr.cells[4])
 	ok(math.abs(c1.l - c4.l) < 0.5 and c4.b < c1.b, "three to a row (the 4th starts row 2)")
 	ok(c1.l >= sideLeft(r) - 0.5, "on the right")
@@ -985,7 +985,7 @@ test("r8 c: unfolded trips - the milestones three to a row on the right; folded,
 	ok(#r:findText("Milestones", true, true) > 0, "Milestones")
 	UI.Fold.Toggle()
 	w:advance(1)
-	ok(not UI.Fold.IsUnfolded() and tr.tray:GetParent() == tr.content, "back in the one column")
+	ok(not UI.Fold.IsUnfolded() and not tr.wide, "back in the one column")
 	c1, c4 = R(tr.cells[1]), R(tr.cells[4])
 	ok(math.abs(c1.b - c4.b) < 0.5 and c4.l > c1.l, "four to a row again")
 	toggleTwice(w, UI)

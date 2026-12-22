@@ -501,7 +501,7 @@ test("weekly recap 16 (B2 fix): Trips tab milestone tooltip says Earned. (not 1 
 	for _, c in ipairs(r.W.UI.trips.cells or {}) do
 		if c.m and c.m.id == "streak3" then cell = c; break end
 	end
-	ok(cell ~= nil and cell.earned == true, "streak3 tile exists and is earned")
+	ok(cell ~= nil and cell.m.earned == true, "streak3 tile exists and is earned")
 	if not cell then T.clean(w) return end
 	ok(cell.wuberTip and type(cell.wuberTip.text) == "function", "tile has tooltip text fn")
 	local body = tostring(cell.wuberTip.text(cell) or "")

@@ -340,17 +340,17 @@ test("ui.tall: scroll lists show more rows at Tall (820) than Normal (600) and n
 	local function shownTripRows()
 		local n, lastRow = 0, nil
 		for _, r in ipairs(tr.rows or {}) do
-			if r.live and r:IsShown() and not r.cut then n = n + 1; lastRow = r end
+			if r:IsShown() and r:GetBottom() >= tr.clip:GetBottom() - 0.5 then n = n + 1; lastRow = r end
 		end
 		return n, lastRow
 	end
 	local trClip600 = tr.clip:GetHeight()
-	local trMax600 = tr.scrollMax
+	local trMax600 = tr.column.scroll.max
 	local trRows600 = shownTripRows()
 	eq(K.SetWinH(820), true, "Trips: resize to 820")
 	w:advance(0.2)
 	ok(tr.clip:GetHeight() > trClip600 + 180, "Trips clip grew at Tall")
-	ok(tr.scrollMax < trMax600, "Trips scrollMax decreased at Tall")
+	ok(tr.column.scroll.max < trMax600, "Trips scrolls less at Tall")
 	local trRows820, lastTripRow = shownTripRows()
 	ok(trRows820 > trRows600, "Trips shows more whole rows at Tall (" .. trRows820 .. " vs " .. trRows600 .. ")")
 	if lastTripRow then

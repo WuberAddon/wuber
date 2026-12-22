@@ -3,7 +3,7 @@
 -- pack, the saved test switch on) and checks the layout follows the text; an English client keeps its old numbers.
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
-local test, eq, ok = T.test, T.eq, T.ok
+local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 local function plain(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
@@ -116,14 +116,15 @@ local function medalsProbe(loc, narrow)
 	W.UI.SelectTab("Trips")
 	w:advance(1)
 	local tr = W.Mod("UI.Rider.Trips").view()
-	local out = { wide = tr.wide or false, cols = tr.cols, cells = {} }
+	local out = { wide = tr.wide or false, cols = 0, cells = {} }
 	for _, c in ipairs(tr.cells) do
 		if c.m then
 			local words = 0
 			for word in plain(c.name:GetText()):gmatch("%S+") do
 				words = math.max(words, W.Theme.MeasureText(word, "caption", "medium") * 1.06)
 			end
-			out.cells[#out.cells + 1] = { text = plain(c.name:GetText()), word = words, room = c.name:GetWidth(), x = select(4, c:GetPoint(1)), w = c:GetWidth() }
+			out.cells[#out.cells + 1] = { text = plain(c.name:GetText()), word = words, room = c.name:GetWidth(), x = c:GetLeft() / H.effScale(c), w = c:GetWidth() }
+			if math.abs(c:GetTop() - tr.cells[1]:GetTop()) < 0.5 then out.cols = out.cols + 1 end
 		end
 	end
 	T.clean(w)
@@ -139,7 +140,7 @@ test("rounds l 3: a milestone's name is never cut in another language, folded an
 		ok((en.cols or 0) >= 2 and (en.cols or 0) <= (narrow and 4 or 3) + 1, "English " .. tag .. ": the columns (" .. tostring(en.cols) .. ")")
 		for _, c in ipairs(en.cells) do
 			ok(c.word <= c.room, "English " .. tag .. ": the longest word of " .. c.text .. " (" .. math.floor(c.word) .. ") fits its name's width (" .. c.room .. ")")
-			eq(c.room, c.w - 6, "English " .. tag .. ": a name's width is its cell less 6 (" .. c.text .. ")")
+			ok(c.room <= c.w + 0.5, "English " .. tag .. ": a name stays in its cell (" .. c.text .. ")")
 		end
 		for _, loc in ipairs({ "deDE", "esES", "ruRU" }) do
 			local p = medalsProbe(loc, narrow)

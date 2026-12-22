@@ -19,12 +19,12 @@ local function isShown(f)
 end
 
 return {
-	-- (2.6.0) the Trophy shelf's button on the Milestones card of Trips (the Wrapped screens draw over the same page: TODO.lua)
+	-- (2.6.0) the Trophy shelf's button beside the Milestones heading of Trips (the Wrapped screens draw over the same page: TODO.lua)
 	{
 		id = "[circle] <Button> @Trips.lua",
-		srcName = "Trips.lua trophy shelf", srcMatch = S.src("Wuber/UI/Rider/Trips.lua", 'tr.shelfBtn = T.RoundButton(tr.tray, "trophy"'),
+		srcName = "Trips.lua trophy shelf", srcMatch = S.src("Wuber/UI/Rider/Trips.lua", 'p.shelf = T.RoundButton(main.body, "trophy"'),
 		on = "trips",
-		does = "The trophy button on the Milestones card opens the Trophy shelf.",
+		does = "The trophy button beside the Milestones heading opens the Trophy shelf.",
 		before = function(ctx)
 			return { open = ctx.W.UI.ShelfShown() }
 		end,

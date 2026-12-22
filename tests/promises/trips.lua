@@ -237,6 +237,13 @@ return function(Hunt)
 	---------------------------------------------------------------------------------------------------------------
 	-- The history
 	---------------------------------------------------------------------------------------------------------------
+	-- a listed trip that was never paid for (the page's own row has no such mark: the saved ride has)
+	local function neverPaid(ctx, trip)
+		for _, ride in ipairs(ctx.W.db.rides or {}) do
+			if ride.unpaid and ride.at == trip.at and ctx.W.PlaceLabel(ride.dest) == trip.title then return true end
+		end
+		return false
+	end
 	Hunt.promise{
 		id = "trips.history_newest_first",
 		area = "Trips",
@@ -249,7 +256,7 @@ return function(Hunt)
 			local tr = view(ctx)
 			local live, last = 0, nil
 			for _, r in ipairs(tr.rows or {}) do
-				if r.live and r.trip then
+				if r.trip then
 					live = live + 1
 					local at = tonumber(r.trip.at)
 					if last and at and at > last then
@@ -279,9 +286,9 @@ return function(Hunt)
 			local tr = view(ctx)
 			local unpaid, live = 0, 0
 			for _, r in ipairs(tr.rows or {}) do
-				if r.live and r.trip then
+				if r.trip then
 					live = live + 1
-					if r.trip.unpaid then unpaid = unpaid + 1 end
+					if neverPaid(ctx, r.trip) then unpaid = unpaid + 1 end
 				end
 			end
 			if unpaid > 0 then
@@ -308,13 +315,13 @@ return function(Hunt)
 			atTrips(ctx)
 			local tr = view(ctx)
 			local first = tr.rows and tr.rows[1]
-			if not (first and first.live and first.trip) then
+			if not (first and first.trip) then
 				ctx:fail("You paid for a ride and your Trips history is empty.", onScreen(ctx))
 			end
 			local short = ctx.W.Short and ctx.W.Short(d) or d
 			local sub = first.sub and first.sub:GetText() or ""
 			if not sub:find(short, 1, true) then
-				ctx:fail(("You paid %s for a ride and the first trip in your history is not with him."):format(short), "first row: " .. tostring(first.dest and first.dest:GetText()) .. " / " .. sub)
+				ctx:fail(("You paid %s for a ride and the first trip in your history is not with him."):format(short), "first row: " .. tostring(first.title and first.title:GetText()) .. " / " .. sub)
 			end
 			local rides = (ctx.W.Stats() or {}).rides or 0
 			if rides < 1 then ctx:fail("You paid for a ride and Trips still says you have no rides.", onScreen(ctx)) end
@@ -374,7 +381,7 @@ return function(Hunt)
 			for _, cell in ipairs(tr.cells or {}) do
 				if cell.m then
 					total = total + 1
-					if cell.earned then shownEarned = shownEarned + 1 end
+					if cell.m.earned then shownEarned = shownEarned + 1 end
 				end
 			end
 			for _, m in ipairs(W.MILESTONES or {}) do
@@ -383,7 +390,7 @@ return function(Hunt)
 					ctx:fail(("You have met '%s' (%s) and Trips shows it as locked."):format(tostring(m.name), tostring(m.desc)), onScreen(ctx))
 				end
 			end
-			local _, got, of = findText(ctx, "^%((%d+) of (%d+)%)$")
+			local _, got, of = findText(ctx, "^(%d+) of (%d+)$")
 			if got and (tonumber(got) ~= shownEarned or tonumber(of) ~= total) then
 				ctx:fail(("Trips says you earned %s of %s milestones, but %d of %d glow."):format(got, of, shownEarned, total), onScreen(ctx))
 			end

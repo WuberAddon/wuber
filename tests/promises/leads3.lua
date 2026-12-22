@@ -58,9 +58,9 @@ return function(Hunt)
 			if not (m and type(m.view) == "function") then ctx:cannot("no UI.Rider.Trips.view") end
 			local live, unpaid = 0, 0
 			for _, r in ipairs(m.view().rows or {}) do
-				if r.live and r.trip then
+				if r.trip then
 					live = live + 1
-					if r.trip.unpaid then unpaid = unpaid + 1 end
+					if r.trip.at == last.at then unpaid = unpaid + 1 end
 				end
 			end
 			if unpaid > 0 then
