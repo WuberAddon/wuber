@@ -420,10 +420,11 @@ function Acts.window()
 	W.Safe("window", W.UI.Toggle, true)
 	return true
 end
--- [end]
 Mod.Data, Mod.PlaceData, Mod.Acts = Data, PlaceData, Acts
 M.DriversTo = DriversTo
 function M.BookPlace(place) return W.UI.Act(Mod, "book", place) end
+
+-- [draw]
 
 -- the tag's words in one line: "Ride here · Orgrimmar · 2 drivers · from 50s" (or "... · no drivers yet")
 local tagData
@@ -433,7 +434,6 @@ local function TagText(place)
 	if tagData.price then text = text .. "  ·  " .. W.Lf("from %s", T.Code("fare") .. W.Money(tagData.price) .. "|r") end
 	return text
 end
-M.TagText = TagText
 
 ---------------------------------------------------------------------------
 -- What stands on the map beside the pins: the card by the cursor, the two buttons in the corner, the dimming
@@ -507,7 +507,7 @@ local function CornerButton()
 	if b then return b end
 	local sc = WorldMapFrame and WorldMapFrame.ScrollContainer
 	if type(sc) ~= "table" then return nil end
-	local function rideHere(self) W.Safe("ride here", function() if self.place then M.BookPlace(self.place) end end) end
+	local function rideHere(self) W.Safe("ride here", function() if self.place then W.UI.Act(Mod, "book", self.place) end end) end
 	b = MapButton(sc, "", "primary", 150, rideHere, function(self)
 		if not self.place then return end
 		-- (design 4) Wuber's own tip card: a frame under UIParent, never under the game's map
@@ -690,6 +690,8 @@ local function InView(child, x, y, width)
 	if to - from > 2 * half then x = math.max(from + half, math.min(to - half, x)) end
 	return x, y, y - top < CARD.h + CARD.up + 4
 end
+-- [end]
+M.TagText = TagText
 
 -- 10 Hz while the map shows: the tag by the cursor and the corner button (shown, stitched: the tick has read them)
 local function UpdateHover(shown, stitched)

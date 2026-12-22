@@ -50,6 +50,9 @@ return {
 			end, shows = { "2s", "1g 50s" } },
 		{ id = "tip", title = "under the mouse", data = function(g) driver(g, "Lou Carter", "Ratchet", 15000) return {} end, shows = { "1g 50s" },
 			after = function(g) g.c:hoverOn(tag(g, "lou carter")) g.wait(0.5) end },
+		{ id = "tip_no_flight", title = "under the mouse, where no flight goes", data = function(g) driver(g, "Kit Marsh", "Gadgetzan", 30000) return {} end,
+			shows = { { "No flight discovered here yet.", anywhere = true, part = true } },
+			after = function(g) g.c:hoverOn(tag(g, "kit marsh")) g.wait(0.5) end },
 		{ id = "window", title = "beside Wuber's window", data = function(g)
 				driver(g, "Lou Carter", "Ratchet", 15000) driver(g, "Mia Runner", "Crossroads", 5000)
 				return { window = true }

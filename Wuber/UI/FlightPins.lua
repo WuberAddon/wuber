@@ -219,8 +219,9 @@ function Acts.open(key)
 	UI.Show("confirm", key)
 	return true
 end
--- [end]
 Mod.Data, Mod.Acts = Data, Acts
+
+-- [draw]
 
 local function tooltipLine(v)
 	-- (decisions H, the author's words) the price beside the wait: the time first with no "about", then "costing" and
@@ -345,6 +346,8 @@ function Mod.Hide()
 	end
 	if holder then holder:Hide() end
 end
+
+-- [end]
 
 local offers -- what the tags say (Mod.Data), the same table at every redraw
 -- Builds or updates the flight map pins; returns the number of price tags shown.
