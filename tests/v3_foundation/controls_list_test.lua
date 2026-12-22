@@ -1,4 +1,4 @@
--- tests/v3_foundation/list_rows_test.lua: T.ItemRow and T.List (Theme/Forms.lua). One full driver row (VIG, Danger, GLOW UP, a
+-- tests/v3_foundation/controls_list_test.lua: T.ItemRow and T.List (Theme/Forms.lua). One full driver row (VIG, Danger, GLOW UP, a
 -- medal, the founder's mark, a long name, a price, the heart, a button) in English, German and Russian with the real fonts'
 -- widths: no cut word, nothing over anything else. A list whose order changes, a row that is used again, the place that is
 -- kept, the "more" line, and nothing that runs while it stands still.
@@ -150,27 +150,48 @@ for _, loc in ipairs({ "enUS", "deDE", "ruRU" }) do
 	end)
 end
 
-test("v3 list: words on a tinted row read 4.5 to 1, in every theme", function()
+test("v3 list: every word of a row reads 4.5 to 1 on every kind of card, in every theme and on snow under the glass", function()
 	local w, c, Th, page = world()
 	acts(c)
-	local function light(x) return x <= 0.03928 and x / 12.92 or ((x + 0.055) / 1.055) ^ 2.4 end
-	local function bright(r, g, b) return 0.2126 * light(r) + 0.7152 * light(g) + 0.0722 * light(b) end
-	local row = Th.ItemRow(page, { left = "badge", right = { "price", "value" } })
-	for _, theme in ipairs({ "classic", "daylight", "midnight" }) do
-		if Th.THEMES == nil or Th.THEMES[theme] ~= nil then
-			Th.SetTheme(theme)
-			for _, kind in ipairs({ "vig", "gold", "founder", "alert", "warn" }) do
-				paint(row, driver(c.W, "a", { kind = kind }))
-				row:Fit(340)
-				local fr, fg, fb = Th.RGB(Th.Look(kind .. ".fill"))
-				for name, fs in pairs({ title = row.title, sub = row.sub, price = row.controls[1].frame }) do
-					local a, b = bright(fs:GetTextColor()), bright(fr, fg, fb)
-					local ratio = (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05)
-					ok(ratio >= 4.45, ("%s on %s in %s: %.2f"):format(name, kind, theme, ratio))
+	local row = Th.ItemRow(page, { left = "badge", right = { "price", "heart" } })
+	row.onClick = function() end
+	-- what lies behind the words: one layer after another, each { r, g, b, strength }
+	local function over(back, r, g, b, a)
+		return { back[1] + (r - back[1]) * a, back[2] + (g - back[2]) * a, back[3] + (b - back[3]) * a }
+	end
+	local seen = 0
+	local function check(theme, how)
+		for _, kind in ipairs({ "plain", "raised", "vig", "gold", "founder", "alert", "warn" }) do
+			paint(row, driver(c.W, "a", { kind = kind }))
+			row:Fit(340)
+			-- the world at its worst (snow, in a light theme night) through the window's glass and the shade under the words
+			local light = Th.IsLight()
+			local world = light and { 0, 0, 0 } or { 1, 1, 1 }
+			local r, g, b, a = Th.RGB(Th.Look("win.top"))
+			local glass = over(over(world, r, g, b, a), Th.RGB(Th.Look("text.shade")))
+			local card = over(glass, row.bg.parts.M:GetVertexColor())
+			local words = { { "title", row.title, card }, { "sub", row.sub, card }, { "price", row.controls[1].frame, card } }
+			for _, chip in ipairs(row.chips) do
+				if chip:IsShown() and (chip.label:GetText() or "") ~= "" then
+					words[#words + 1] = { "chip " .. chip.label:GetText(), chip.label, over(card, chip.fill.parts[2]:GetVertexColor()) }
 				end
+			end
+			ok(#words >= 5, "a row with chips")
+			for _, x in ipairs(words) do
+				local ratio = Th.Contrast({ x[2]:GetTextColor() }, x[3])
+				seen = seen + 1
+				ok(ratio >= 4.5, ("%s on %s in %s, %s: %.2f"):format(x[1], kind, theme, how, ratio))
 			end
 		end
 	end
+	for theme in pairs(Th.THEMES) do
+		Th.SetTheme(theme)
+		check(theme, "at rest")
+		row:GetScript("OnEnter")(row)
+		check(theme, "under the mouse")
+		row:GetScript("OnLeave")(row)
+	end
+	ok(seen >= 9 * 2 * 7 * 5, "themes, kinds and words: " .. seen)
 	T.clean(w)
 end)
 

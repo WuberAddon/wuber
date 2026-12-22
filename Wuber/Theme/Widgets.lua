@@ -230,11 +230,18 @@ end
 -- "violet": what is chosen or on (never an action): the one violet with ink words (white on violet is 2.8 to 1)
 local STYLE_PART = { bg = "fill", hover = "hover", press = "press", text = "text", radius = "radius", border = "border" }
 local OFF_PART = { bg = "fill", hover = "fill", press = "fill", text = "text" } -- S12: readable when disabled
+-- A button that lets the glass through is solid until the window is glass (T.GlassWindow): on the older pages a glow may lie under it.
+local SOLID = { dark = true, danger = true, off = true }
 local STYLES = {}
 for _, name in ipairs({ "primary", "dark", "ghost", "danger", "violet", "off" }) do
-	local names = {}
+	local names, solid = {}, SOLID[name] and { bg = {}, hover = {}, press = {} } or {}
 	for field, part in pairs(name == "off" and OFF_PART or STYLE_PART) do names[field] = name .. "." .. part end
-	STYLES[name] = setmetatable({}, { __index = function(_, field) return names[field] and T.Look(names[field]) end })
+	STYLES[name] = setmetatable({}, { __index = function(_, field)
+		local c, own = names[field] and T.Look(names[field]), solid[field]
+		if not own or type(c) ~= "table" or T.GlassWindow() then return c end
+		own[1], own[2], own[3], own[4] = c[1], c[2], c[3], 1
+		return own
+	end })
 end
 T.PILL_STYLES = STYLES
 

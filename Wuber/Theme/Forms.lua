@@ -7,7 +7,7 @@
 -- API: T.ItemRow, ItemRow:Set, ItemRow:Fit, ItemRow:Clean, T.List, List:Set, List:Fit, List:Row, T.Line, T.Outline, Outline:SetColor, Outline:SetAlpha, Outline:SetShown, T.Field, T.EdgeFade, T.Scroll, T.Sheet, T.SheetCard, T.ListButton, T.ParaLines, T.ParaFit, T.Para, T.Tag, T.AlertCard,
 --   T.CutOneLine, T.WholeOnHover, T.RowGroup, T.FlatCard, Group:Row, Group:Layout, Group:LayoutNow, T.RowHeading, T.ROW, Row:SetTitle, Row:SetSub, Row:SetValue, Row:SetShown, Row:Wash, Row:Unwash, Group:Fit
 --   T.WholeOnHover(fs, owner): hovering the owner (default: the nearest mouse-taking ancestor up to 3 up, else a hover-only frame over the label) shows the whole text of a one-line label that is cut at that moment, as the first words of the tip card, before the owner's own T.Tip words; T.Fit sets it on every label it finds cut.
--- Internals: wholeOwner, WHOLE_MAX_H, fadeTex, paintFade, measure, BAR, barTex, amounts, paintBar, ROW, rowRoom, rowLayout, rowTip, routed, dress, reduced, FIT, MOT, easeOut, easeIn, run, finish, ofKind, asKind, paintKind, toneOn, setControl, lay, inView, stay, cue
+-- Internals: wholeOwner, WHOLE_MAX_H, fadeTex, paintFade, measure, BAR, barTex, amounts, paintBar, ROW, rowRoom, rowLayout, rowTip, routed, dress, reduced, FIT, MOT, easeOut, easeIn, run, finish, onGlass, sheetSkin, asKind, toneOf, setControl, lay, inView, stay, cue
 -- Uses: Theme.Widgets
 -- Later: UI.Window (UI.HeadAbove, run time: a sheet with opts.head lifts the header's buttons over its dim while it is up),
 --   UI.Secure (UI.Cover: a sheet covers the buttons under it), Theme.Stack (T.TextHeight, T.LineExtra, T.Column, T.Changed,
@@ -312,17 +312,20 @@ local function fadeTex(holder, top)
 end
 
 -- paints a fade: solid colour at the edge, clear towards the rows (SetGradient with CreateColor, or
--- SetGradientAlpha on older clients, or a flat half-alpha band where neither exists)
+-- SetGradientAlpha on older clients, or a flat half-alpha band where neither exists). (3.0.0) On glass nothing has one colour
+-- to fade into (T.GlassWindow): there the edge is a soft shade, no more
 local function paintFade(t, top, colour)
+	local full = 1
+	if T.GlassWindow() then colour, full = T.Look("text.shade"), 0.5 end
 	local r, g, b = T.RGB(colour)
-	local lo, hi = top and 0 or 1, top and 1 or 0 -- VERTICAL: min is the bottom, max the top
+	local lo, hi = top and 0 or full, top and full or 0 -- VERTICAL: min is the bottom, max the top
 	local ok = false
 	if type(CreateColor) == "function" and t.SetGradient then
 		Try(t, "SetVertexColor", 1, 1, 1, 1)
 		ok = pcall(t.SetGradient, t, "VERTICAL", CreateColor(r, g, b, lo), CreateColor(r, g, b, hi))
 	end
 	if not ok and t.SetGradientAlpha then ok = pcall(t.SetGradientAlpha, t, "VERTICAL", r, g, b, lo, r, g, b, hi) end
-	if not ok then Try(t, "SetVertexColor", r, g, b, 0.55) end
+	if not ok then Try(t, "SetVertexColor", r, g, b, 0.55 * full) end
 end
 
 -- how far content is scrolled past view's top, and how far it reaches past view's bottom
@@ -1408,6 +1411,28 @@ local function escGive(sh)
 		if at then list[at] = t[2] end
 	end
 end
+-- (3.0.0) paint(glass) now, and again when the window becomes glass or stops being it (T.GlassWindow): the older cards and the
+-- sheets are drawn as before until then, and as a card kind of the look from then on. One paint for each owner, the last given.
+local function onGlass(owner, paint)
+	local was = T.GlassWindow()
+	owner.glassKey = owner.glassKey or {}
+	paint(was)
+	T.OnTheme(owner.glassKey, function()
+		if T.GlassWindow() == was then return end
+		was = not was
+		paint(was)
+	end)
+end
+-- a sheet's card: its own flat fill, and on glass the look's kind
+local function sheetSkin(card, kind)
+	local flat = card.bg
+	onGlass(card, function(glass)
+		if glass and not card.surface then card.surface = T.Surface(card, kind, "BACKGROUND", 0) end
+		if card.surface then card.surface:SetShown(glass) end
+		if glass or card.bg ~= flat then flat:SetShown(not glass) end
+		card.bg = glass and card.surface.fill or flat
+	end)
+end
 local function topRounded(frame, colour, radius, layer, sub)
 	local px = radius or T.CORNER.radius
 	local c = 0.25
@@ -1436,6 +1461,7 @@ local function topRounded(frame, colour, radius, layer, sub)
 		local r, g, b, al = T.RGB(col, self.alpha)
 		for _, t in pairs(self.parts) do t:SetVertexColor(r, g, b, al) end
 	end
+	function s.SetShown(self, shown) for _, t in pairs(self.parts) do t:SetShown(shown) end end
 	s:SetColor(s.colour)
 	if type(T.OnTheme) == "function" then
 		T.OnTheme(s, function() s:SetColor(s.colour, s.alpha) end)
@@ -1464,6 +1490,7 @@ function T.Sheet(host, height, title, opts)
 		sh.dim.fill = T.NineSlice(sh.dim, "rounded", T.CORNER.window, 0.25, "BACKGROUND", 0)
 		sh.dim.fill:SetColor("black", 1) -- shown at 50% (put)
 		sh.dim.fill.px = T.CORNER.window
+		onGlass(sh.dim, function(glass) WidgetsMod.Corners(sh.dim.fill, glass and T.Look("sheet.radius") or T.CORNER.window) end)
 	else
 		sh.dim.fill = T.Line(sh.dim, "black", 1, "BACKGROUND") -- shown at 50% (put)
 		sh.dim.fill:SetAllPoints(sh.dim)
@@ -1490,6 +1517,7 @@ function T.Sheet(host, height, title, opts)
 	card:EnableMouse(true)
 	card.wuberNoTip = true
 	card.bg = topRounded(card, "panel", 14, "BACKGROUND", 0)
+	sheetSkin(card, "sheet")
 	sh.card = card
 	dress(card, function() sh:Close(nil, true) end, true, height == nil)
 	sh.title, sh.sub, sh.close, sh.body = card.title, card.sub, card.close, card.body
@@ -1584,6 +1612,7 @@ function T.SheetCard(parent, width, height, title)
 	card:EnableMouse(true)
 	card.wuberNoTip = true
 	card.bg = T.Rounded(card, "panel", 14, "BACKGROUND", 0)
+	sheetSkin(card, "float")
 	f.card = card
 	dress(card, function() f:Close(nil, true) end, nil, height == nil)
 	f.title, f.sub, f.close, f.body = card.title, card.sub, card.close, card.body
@@ -1644,58 +1673,20 @@ function T.SheetCard(parent, width, height, title)
 end
 
 ---------------------------------------------------------------------------
--- (3.0.0) A frame drawn as a card kind of the look table ("plain", "vig" ...): its fill, corner and edge
+-- (3.0.0) A frame drawn as a card kind of the look table (T.Surface)
 ---------------------------------------------------------------------------
 
-local kindNames = {}
-local function ofKind(kind, part)
-	local names = kindNames[kind]
-	if not names then
-		names = {}
-		kindNames[kind] = names
-	end
-	if not names[part] then names[part] = kind .. "." .. part end
-	return T.Look(names[part])
-end
-local function outlineOf(f, sub)
-	local e = T.NineSlice(f, "rounded_edge", T.CORNER.radius, 0.25, "BACKGROUND", sub)
-	return e
-end
-local function kindCorners(f)
-	local h = tonumber(f:GetHeight()) or 0
-	if h <= 0 then return end
-	local px = math.min(ofKind(f.cardKind, "radius") or T.CORNER.radius, h / 2)
-	WidgetsMod.Corners(f.bg, px)
-	if f.edge then WidgetsMod.Corners(f.edge, px) end
-end
--- f.cardOver: a colour in place of the kind's fill (under the mouse, pressed)
-local function paintKind(f)
-	local kind = f.cardKind
-	f.bg:SetColor(f.cardOver or ofKind(kind, "fill"), not f.cardOver and ofKind(kind, "alpha") or nil)
-	local line = ofKind(kind, "border")
-	if line and not f.edge then f.edge = outlineOf(f, 1) end
-	if f.edge then
-		f.edge:SetShown(line and true or false)
-		if line then f.edge:SetColor(line, ofKind(kind, "borderAlpha")) end
-	end
-	kindCorners(f)
-end
+-- f as a card of that kind: f.bg is its fill, f.edge the line round it. Again with the same kind: its own colours again.
 local function asKind(f, kind)
-	f.cardKind = kind
-	if not f.bg then
-		f.bg = T.NineSlice(f, "rounded", T.CORNER.radius, 0.25, "BACKGROUND", 0)
-		T.Glass(f.bg)
-		f:HookScript("OnSizeChanged", kindCorners)
-		T.OnTheme(f.bg, function() paintKind(f) end)
-	end
-	paintKind(f)
+	if f.surface then f.surface:SetKind(kind) else f.surface = T.Surface(f, kind, "BACKGROUND", 0) end
+	f.cardKind, f.bg, f.edge = kind, f.surface.fill, f.surface.edge
 end
 -- the violet edge of the one that is picked, over whatever edge the card has
 local function pickedEdge(f, on)
 	if not on and not f.pickedLine then return end
 	if not f.pickedLine then
-		f.pickedLine = outlineOf(f, 2)
-		f.pickedLine:SetColor("accent")
+		f.pickedLine = T.Rounded(f, "accent", nil, "BACKGROUND", 2) -- (nil: round the corner the card has)
+		for _, t in pairs(f.pickedLine.parts) do t:SetTexture(T.MEDIA .. "rounded_edge") end
 	end
 	f.pickedLine:SetShown(on and true or false)
 end
@@ -2285,6 +2276,11 @@ function T.RowGroup(parent, width, opts)
 	group.bg = T.Rounded(group, opts.colour or "card", T.CORNER.radius, "BACKGROUND", 0)
 	-- (2.9.1) Glass: only the card's fill lets a living skin's backdrop through (opts.solid: never)
 	if not opts.solid and type(T.Glass) == "function" then T.Glass(group.bg) end
+	if not opts.colour then
+		onGlass(group, function(glass)
+			if glass then group.bg:SetColor(T.Look("plain.fill"), T.Look("plain.alpha")) elseif group.bg.colour ~= "card" then group.bg:SetColor("card") end
+		end)
+	end
 	return group
 end
 
@@ -2299,28 +2295,32 @@ end
 function T.FlatCard(frame, fill, opts)
 	opts = opts or {}
 	fill = fill or frame.bg
-	-- (3.0.0) the look table's "plain" card; what the caller names wins
-	local surface, alpha = opts.surface or ofKind("plain", "fill"), opts.alpha
-	if not opts.surface and alpha == nil and ofKind("plain", "alpha") ~= 1 then alpha = ofKind("plain", "alpha") end
-	frame.flatColour, frame.flatAlpha = surface, alpha
-	if type(fill) == "table" and type(fill.SetColor) == "function" then
-		-- (2.9.1) Glass: the fill only, never the frame's alpha (opts.solid: never)
-		if type(T.Glass) == "function" then T.Glass(fill, opts.solid ~= true) end
-		fill:SetColor(surface, alpha)
+	local colour = type(fill) == "table" and type(fill.SetColor) == "function"
+	-- (2.9.1) Glass: the fill only, never the frame's alpha (opts.solid: never)
+	if colour and type(T.Glass) == "function" then T.Glass(fill, opts.solid ~= true) end
+	local function paintEdge(glass)
+		if frame.edge and opts.edge ~= false then
+			frame.edge:SetColor(glass and T.Look("plain.border") or "line", glass and T.Look("plain.borderAlpha") or nil)
+		end
 	end
+	-- (3.0.0) on glass the look table's "plain" card; what the caller names wins
+	onGlass(frame, function(glass)
+		local mine = glass and not opts.surface
+		frame.flatColour = opts.surface or mine and T.Look("plain.fill") or "panel"
+		frame.flatAlpha = opts.alpha or mine and T.Look("plain.alpha") or nil
+		if colour then fill:SetColor(frame.flatColour, frame.flatAlpha) end
+		paintEdge(glass)
+	end)
 	if opts.edge ~= false and not frame.edge then
 		local function makeEdge()
 			if frame.edge then return end
 			local layer, sub = "BACKGROUND", 0
 			local m = type(fill) == "table" and type(fill.parts) == "table" and fill.parts.M
 			if m and m.GetDrawLayer then layer, sub = m:GetDrawLayer() end
-			-- (a look without an edge draws it see-through: other code repaints this edge)
-			local line = ofKind("plain", "border")
-			local e = T.Rounded(frame, line or "line", T.CORNER.radius, layer or "BACKGROUND", math.min(7, (tonumber(sub) or 0) + 1))
-			local strong = line and ofKind("plain", "borderAlpha") or 0
-			if strong ~= 1 then e:SetColor(line or "line", strong) end
+			local e = T.Rounded(frame, "line", T.CORNER.radius, layer or "BACKGROUND", math.min(7, (tonumber(sub) or 0) + 1))
 			for _, t in pairs(e.parts) do t:SetTexture(T.MEDIA .. "rounded_edge") end
 			frame.edge = e
+			paintEdge(T.GlassWindow())
 		end
 		-- (login memory) a card nobody has seen yet gets its edge the first time it shows: the cards built at login
 		-- under a closed window (the Drive console's, the driver rows') do not hold nine textures each until then
@@ -2411,16 +2411,9 @@ function T.Tag(parent, text, opts)
 end
 
 -- T.AlertCard(parent, w, h): the safety card (a wrong summoner zone, a stranger's trade, PvP on the way): a dark
--- fill, a 2 px red edge, a warning sign, a bold red line and a white one. Red is the one warning colour.
+-- fill, a red edge, a warning sign, a bold red line and a white one. Red is the one warning colour.
 -- card:SetAlert(head, body) fills it; card:SetCompact(true) is the 50 high form (no ring, smaller words).
 -- (3.0.0) Its colours are the look table's "alert" card; card:Fit(width) wraps both lines, however many, and grows.
-local function alertPaint(f)
-	local alpha = ofKind("alert", "alpha")
-	f.bg:SetColor(ofKind("alert", "fill"), alpha)
-	f.edge:SetColor(ofKind("alert", "border") or "red", ofKind("alert", "border") and ofKind("alert", "borderAlpha") or 0)
-	-- under a see-through fill the edge is a line, not a red plate
-	for _, t in pairs(f.edge.parts) do t:SetTexture(T.MEDIA .. (alpha < 1 and "rounded_edge" or "rounded")) end
-end
 local function alertFit(f, width)
 	local head, body, m = f.head.wuberText or "", f.body.wuberText or "", f.fitted
 	if not moved(m, f, width, head, body, f.compact) and near(f:GetWidth(), width) and near(f:GetHeight(), m.height) then return m.height end
@@ -2441,10 +2434,7 @@ end
 function T.AlertCard(parent, w, h)
 	local f = CreateFrame("Frame", nil, parent)
 	f:SetSize(w, h)
-	f.edge = T.Rounded(f, "red", 18, "BACKGROUND", -6, 2)
-	f.bg = T.Rounded(f, "hover", 16, "BACKGROUND", -4)
-	alertPaint(f)
-	T.OnTheme(f.edge, function() alertPaint(f) end)
+	asKind(f, "alert")
 	f.fitted, f.Fit = {}, alertFit
 	f.ring = T.Icon(f, "ring", 34, "red", "ARTWORK") -- (T.Icon: a theme repaints it, as it does the words)
 	f.ring:SetPoint("LEFT", f, "LEFT", 16, 0)
@@ -2581,25 +2571,9 @@ do
 		return #letter == 1 and letter:upper() or letter
 	end
 
-	-- a tone that reads on this kind of card: the tone itself where it does (4.5 to 1), else a step lighter or darker at a time
-	local function light(c) return c <= 0.03928 and c / 12.92 or ((c + 0.055) / 1.055) ^ 2.4 end
-	local function brightness(r, g, b) return 0.2126 * light(r) + 0.7152 * light(g) + 0.0722 * light(b) end
-	local function toneOn(kind, tone)
-		if kind == "plain" or kind == "raised" then return tone end
-		local r, g, b = T.RGB(ofKind(kind, "fill"))
-		local under = brightness(r, g, b)
-		r, g, b = T.RGB(tone)
-		local to = under < 0.18 and 1 or 0
-		for step = 0, 10 do
-			local k = step / 10
-			local cr, cg, cb = r + (to - r) * k, g + (to - g) * k, b + (to - b) * k
-			local over = brightness(cr, cg, cb)
-			if (math.max(over, under) + 0.05) / (math.min(over, under) + 0.05) >= 4.5 then
-				return step == 0 and tone or { cr, cg, cb, 1 }
-			end
-		end
-		return { to, to, to, 1 }
-	end
+	-- a row's words lie on glass, on any card kind: an older colour name gives way to the role that is made to read there
+	local READS = { muted = "quiet", gold = "fare", amber = "vig", red = "warn", glow = "good", accent = "crossing", teal = "coupon" }
+	local function toneOf(tone) return READS[tone] or tone end
 
 	-- a chip's or a badge's picture; a glyph takes the tone, a picture in full colour keeps its own -> whether it is a glyph
 	local PLAIN_WHITE = { chevron = true, back = true, pin = true, ring = true, circle = true }
@@ -2651,18 +2625,18 @@ do
 			set = function(c, v, row, data)
 				local fs = c.frame
 				fs:SetText(type(v) == "number" and c.kind == "price" and W.Money(v) or tostring(v))
-				fs:SetTextColor(T.RGB(toneOn(data.kind or "plain", tone)))
+				fs:SetTextColor(T.RGB(tone))
 				if moved(c.m, fs, fs.wuberText) then c.m.w = math.ceil(T.FitWidth(fs, fs.wuberText)) end
 				return c.m.w, T.DrawnSize(fs.wuberBase) + 4
 			end,
 		}
 	end
-	CTL.price, CTL.value = words(ROW.title, "fare", "bold"), words("sub", "muted", "medium")
+	CTL.price, CTL.value = words(ROW.title, "fare", "bold"), words("sub", "quiet", "medium")
 	CTL.heart = {
 		make = function(row)
 			local h = CreateFrame("Button", nil, row)
 			h:SetSize(ITEM.heart, ITEM.heart)
-			h.outline = T.Icon(h, "heart_outline", 16, "muted", "ARTWORK")
+			h.outline = T.Icon(h, "heart_outline", 16, "quiet", "ARTWORK")
 			h.fill = T.Icon(h, "heart", 16, "red", "ARTWORK")
 			h.outline:SetPoint("CENTER", h, "CENTER")
 			h.fill:SetPoint("CENTER", h, "CENTER")
@@ -2672,7 +2646,7 @@ do
 				self.outline:SetShown(not self.on)
 			end
 			h:SetScript("OnEnter", function(self) self.outline:SetVertexColor(T.RGB("white")) end)
-			h:SetScript("OnLeave", function(self) self.outline:SetVertexColor(T.RGB("muted")) end)
+			h:SetScript("OnLeave", function(self) self.outline:SetVertexColor(T.RGB("quiet")) end)
 			h:SetScript("OnClick", function(self)
 				local on = not self.on
 				self:SetFav(on)
@@ -2766,7 +2740,7 @@ do
 			if not c.frame then
 				c.frame = CTL[c.kind].make(row, c)
 				if c.caption then
-					c.under = T.Text(row, "caption", "muted", "CENTER", "regular")
+					c.under = T.Text(row, "caption", "quiet", "CENTER", "regular")
 					c.under:SetText(c.caption)
 				end
 			end
@@ -2789,7 +2763,11 @@ do
 		if c then return c end
 		c = CreateFrame("Frame", nil, row)
 		c:SetSize(ITEM.chip, ITEM.chip)
-		c.fill = T.PillFill(c, "muted", ITEM.chip, "BACKGROUND", 3)
+		-- (a bed that keeps the words as readable as on the card, and a thin line in their colour)
+		c.fill = T.PillFill(c, "black", ITEM.chip, "BACKGROUND", 3)
+		c.fill:SetColor("black", 0.30)
+		c.line = T.PillFill(c, "quiet", ITEM.chip, "BACKGROUND", 4)
+		for _, t in ipairs(c.line.parts) do t:SetTexture(T.MEDIA .. "pill_outline") end
 		c.icon = T.Icon(c, "star", ITEM.chipIcon, "white", "ARTWORK")
 		c.label = T.Text(c, "caption", "white", "LEFT", "bold")
 		c.m = {}
@@ -2809,14 +2787,15 @@ do
 		row.chips[i] = c
 		return c
 	end
-	local function setChip(row, c, chip, kind)
-		local tone, text = toneOn(kind, chip.tone or "muted"), chip.text or ""
+	local function setChip(row, c, chip)
+		local tone, text = toneOf(chip.tone or "quiet"), chip.text or ""
 		local glyph = chip.icon and picture(c.icon, chip.icon, tone)
 		c.icon:SetShown(chip.icon ~= nil)
 		c.label:SetText(text)
 		c.label:SetTextColor(T.RGB(tone))
 		c.fill:SetShown(text ~= "")
-		c.fill:SetColor(tone, 0.12)
+		c.line:SetShown(text ~= "")
+		c.line:SetColor(tone, 0.45)
 		c.tip = chip.tip
 		c:EnableMouse(chip.tip ~= nil)
 		local size = text ~= "" and ITEM.chipIcon or (glyph and ITEM.small or ITEM.picture)
@@ -2861,7 +2840,7 @@ do
 		end
 		lead:SetShown(name ~= nil or text ~= "")
 		lead.letter:SetText(text)
-		lead.letter:SetTextColor(T.RGB(toneOn(kind, "white")))
+		lead.letter:SetTextColor(T.RGB("white"))
 		lead.icon:SetShown(name ~= nil)
 		local art = row.left == "badge" and name ~= nil
 		lead.disc:SetShown(not art)
@@ -2878,26 +2857,26 @@ do
 		end
 	end
 
-	-- under the mouse and pressed: a plain card takes today's colours, any other a step of its own fill
+	-- under the mouse and pressed: a plain card takes the colours of a quiet button, any other a step of its own fill
 	local function paintOver(row)
 		local how = row.wuberPressed and 2 or row.wuberOver and row.onClick and 1 or nil
+		local kind = row.cardKind
 		if not how then
-			row.cardOver = nil
-		elseif row.cardKind == "plain" or row.cardKind == "raised" then
-			row.cardOver = how == 2 and "line" or "hover"
+			row.surface:SetKind(kind)
+		elseif kind == "plain" or kind == "raised" then
+			row.bg:SetColor(T.Look(how == 2 and "ghost.press" or "ghost.hover"))
 		else
-			local r, g, b = T.RGB(ofKind(row.cardKind, "fill"))
-			local by = (T.IsLight() and -0.05 or 0.05) * how
-			row.cardOver = { math.max(0, math.min(1, r + by)), math.max(0, math.min(1, g + by)), math.max(0, math.min(1, b + by)), 1 }
+			local r, g, b = T.RGB(T.Look(kind .. ".fill"))
+			local by = (T.IsLight() and -0.04 or 0.04) * how
+			row.bg:SetColor({ math.max(0, math.min(1, r + by)), math.max(0, math.min(1, g + by)), math.max(0, math.min(1, b + by)), 1 }, T.Look(kind .. ".alpha"))
 		end
-		paintKind(row)
 	end
 
 	-- everything that has a colour (again after another theme: a tone may need another step to read)
 	local function paintTones(row)
-		local data, kind = row.wuberDrawn, row.cardKind
-		row.title:SetTextColor(T.RGB(toneOn(kind, data.tone or "white")))
-		row.sub:SetTextColor(T.RGB(toneOn(kind, data.subTone or "muted")))
+		local data = row.wuberDrawn
+		row.title:SetTextColor(T.RGB(toneOf(data.tone or "white")))
+		row.sub:SetTextColor(T.RGB(toneOf(data.subTone or "quiet")))
 	end
 
 	-- the row's own copy of what it was given; offers and chips too, so nothing drawn changes when the data is filled again
@@ -2935,7 +2914,7 @@ do
 		if data.dot then row.dot:SetVertexColor(T.RGB(data.dot)) end
 		for _, c in ipairs(row.controls) do other = setControl(row, c, data) or other end
 		local chips = data.chips or {}
-		for i, chip in ipairs(chips) do other = setChip(row, chipAt(row, i), chip, kind) or other end
+		for i, chip in ipairs(chips) do other = setChip(row, chipAt(row, i), chip) or other end
 		for i = #chips + 1, #row.chips do
 			local c = row.chips[i]
 			if c.on then
@@ -3104,7 +3083,7 @@ do
 			row.lead = lead
 		end
 		row.title = T.Text(row, ROW.title, "white", "LEFT", "bold")
-		row.sub = T.Text(row, ROW.sub, "muted", "LEFT", "regular")
+		row.sub = T.Text(row, ROW.sub, "quiet", "LEFT", "regular")
 		for i, entry in ipairs(opts.right or {}) do
 			local c = type(entry) == "table" and { kind = entry.kind or entry[1], field = entry.field, caption = entry.caption } or { kind = entry }
 			if not CTL[c.kind] then error("T.ItemRow: there is no control " .. tostring(c.kind), 2) end
@@ -3406,7 +3385,7 @@ do
 			l.content:SetHeight(1)
 		end
 		if opts.more then
-			l.line = T.Text(l, "caption", "muted", "CENTER", "medium")
+			l.line = T.Text(l, "caption", "quiet", "CENTER", "medium")
 			l.line:SetPoint("BOTTOMLEFT", l, "BOTTOMLEFT", 0, STRIP / 2)
 			l.line:Hide()
 		end

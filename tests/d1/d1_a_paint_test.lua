@@ -93,14 +93,14 @@ local function capsShown(fill)
 	return true
 end
 
-test("d1 a: a pill over 32 high is a rounded rectangle with corner 14; 32 high or less it stays fully round", function()
+test("d1 a: a pill over 32 high is a rounded rectangle with the look's corner; 32 high or less it stays fully round", function()
 	local w, Th, env = theme()
 	local host = frame(env, 400, 400)
 	local tall = Th.Pill(host, "Request", "primary", 300, 46)
 	eq(tall.fill.capsule, false, "46 high: not a capsule")
 	ok(not capsShown(tall.fill), "its round caps are hidden")
 	ok(tall.fill.rect and tall.fill.rect.parts.M:IsShown(), "a rounded rectangle shows")
-	eq(tall.fill.rect.parts.TL:GetWidth(), 14, "with corner 14")
+	eq(tall.fill.rect.parts.TL:GetWidth(), Th.Look("primary.radius"), "with the corner of the look table")
 	local small = Th.Pill(host, "Share", "dark", 92, 28)
 	eq(small.fill.capsule, true, "28 high: a capsule")
 	ok(capsShown(small.fill) and small.fill.rect == nil, "the round caps show, no rectangle")
@@ -140,37 +140,37 @@ test("d1 a: a pill has no hover glow; the hover and pressed fills stay", functio
 	T.clean(w)
 end)
 
-test("d1 a: three kinds of button: gold main, raised second, link without a fill; no style paints a violet fill", function()
+test("d1 a: three kinds of button, as the look table draws them: gold main, a tinted second, a link without a fill", function()
 	local w, Th = theme()
 	local S = Th.PILL_STYLES
-	local function rgba(c) return Th.RGB(c) end
-	-- violet as a fill: blue the strongest, green the weakest, well apart, and not see-through
-	local function violetFill(c)
-		local r, g, b, a = rgba(c)
-		return a >= 0.5 and b > r and r > g and b - g > 0.25
+	-- the one bright violet fill is that of a chosen option, never a button's
+	local function brightViolet(c)
+		local r, g, b, a = Th.RGB(c)
+		return a >= 0.5 and b > 0.8 and b > r and r > g and b - g > 0.25
 	end
-	ok(violetFill("accent") and violetFill("glow") and not violetFill("raised") and not violetFill("gold"), "the rule knows violet")
+	ok(brightViolet("accent") and brightViolet("glow") and not brightViolet("raised") and not brightViolet("gold"), "the rule knows violet")
 	for name, st in pairs(S) do
 		for _, k in ipairs({ "bg", "hover", "press" }) do
-			-- "violet" is no kind of button: it is the look of a chosen option (checked below)
-			if name ~= "violet" then ok(not violetFill(st[k]), name .. "." .. k .. " is not a violet fill") end
+			if name ~= "violet" then ok(not brightViolet(st[k]), name .. "." .. k .. " is not a violet fill") end
 		end
 		ok(st.glow == nil, name .. ": no glow colour")
 	end
 	eq(S.primary.bg, "gold", "main: gold")
 	eq(S.primary.text, "ink", "main: ink words")
-	eq(S.dark.bg, "raised", "second: the raised card colour")
 	eq(S.dark.text, "white", "second: white words")
-	local r0, g0, b0 = rgba(S.dark.bg)
-	local r1, g1, b1, a1 = rgba(S.dark.hover)
-	ok(r1 > r0 and g1 > g0 and b1 > b0 and r1 - r0 < 0.1 and a1 == 1, "second: hover a little lighter")
-	eq(S.ghost.text, "glow", "link: violet words")
-	eq(select(4, rgba(S.ghost.bg)), 0, "link: no fill")
-	local hv, pr = select(4, rgba(S.ghost.hover)), select(4, rgba(S.ghost.press))
-	ok(hv > 0 and hv <= 0.2 and pr > hv and pr <= 0.25, "link: a faint fill on hover and press")
-	eq(S.danger.text, "red", "destructive link: red words")
-	eq(select(4, rgba(S.danger.bg)), 0, "destructive link: no fill")
-	eq(S.off.text, "offText", "off stays")
+	local r0, g0, b0, a0 = Th.RGB(S.dark.bg)
+	local r1, g1, b1, a1 = Th.RGB(S.dark.hover)
+	ok(r1 > r0 and g1 > g0 and b1 > b0 and r1 - r0 < 0.1 and a0 == 1 and a1 == 1, "second: hover a little lighter")
+	Th.GlassWindow(true)
+	a0, a1 = select(4, Th.RGB(S.dark.bg)), select(4, Th.RGB(S.dark.hover))
+	ok(a0 < 1 and a1 > a0, "second: in a glass window it lets the glass through, less of it under the mouse")
+	Th.GlassWindow(false)
+	eq(S.ghost.text, "link", "link: the colour of links")
+	eq(select(4, Th.RGB(S.ghost.bg)), 0, "link: no fill")
+	local hv, pr = select(4, Th.RGB(S.ghost.hover)), select(4, Th.RGB(S.ghost.press))
+	ok(hv > 0 and pr > hv, "link: a fill on hover, more of it pressed")
+	ok(Th.Contrast(S.danger.text, S.danger.press) >= 4.5, "the one that takes something away: red words that read on it, pressed too")
+	eq(S.off.text, "quiet", "off: quiet words")
 	-- the old name is the look of a chosen option or an on state: the one violet with ink words, never white
 	ok(type(S.violet) == "table", "the name violet is still a style")
 	eq(S.violet.bg, "accent", "chosen: the one violet")
