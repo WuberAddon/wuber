@@ -1,5 +1,5 @@
 -- Module: UI.Rider.Home
--- Purpose: Home screen: watch bell, "your usual", raid card, empty state, place chips, buildHome,
+-- Purpose: Home screen: "your usual", raid card, empty state, place chips, buildHome,
 --   UI.LayoutCards, per-frame home animation.
 -- (Design 2, items 9 and 10) The drivers are ROWS of one card (s.rows, a T.RowGroup; ui.cards[key] is the driver's
 -- row); the OpenMap line is that card's last row (s.mapHint, with its x). "Your usual" is one flat card without a
@@ -8,7 +8,7 @@
 -- <price>" while "Your usual" shows (the list's clip then ends above it); s.empty.ping "Ping drivers" on the empty
 -- screen; s.empty.bounty.pin "Pin <price>" while a bounty is being set. Drivers listed and no usual: none. Your
 -- bounty is a plain row (s.bountyChip: coin, "Your bounty: 50s for Gadgetzan", the minutes left, "Take down" as a link).
--- API: UI.IsWatching, UI.ToggleWatch, UI.RaidHere, UI.BuildRaidCard, UI.FillPlaceChips, UI.LayoutCards,
+-- API: UI.RaidHere, UI.BuildRaidCard, UI.FillPlaceChips, UI.LayoutCards,
 --   UI.BountyMine, UI.BountyPlace, UI.PinBounty, UI.CancelBounty, UI.BOUNTY_PICKS, UI.BOUNTY_NOTE
 -- Internals: buildHome, homeFrame, buildBounty, buildBountyChip, fillBounty, foldLayout, buildOwnChip, ownBeacon, atHere,
 --   bountyMiss; Mod.WhyUsual, Mod.WhyBounty (/wuber why: why "Your usual" or a bounty offer is not on Home)
@@ -19,11 +19,11 @@
 -- Uses: UI.Kit, UI.Rider.HomeMap, UI.Rider.Cards, UI.Rider.ListBar
 -- (UI.Rider.ListBar draws the Sort and Open now chips under the place chips and the hidden-driver count and the recent
 -- places under the list; Home applies Open now and the chosen order and places those pieces.)
--- Later: UI.Rider.HeardRows (UI.HeardBlock.Layout, Tick: the "Heard in chat" block under the drivers), UI.Fold (Register: the unfolded "ride" page), UI.Rider.WorldMap (Build, Show: its Here/World
+-- Later: UI.Rider.Booking (isWatching, toggleWatch, bellTip: the bell), UI.Rider.HeardRows (UI.HeardBlock.Layout, Tick: the "Heard in chat" block under the drivers), UI.Fold (Register: the unfolded "ride" page), UI.Rider.WorldMap (Build, Show: its Here/World
 --   control and the world view in the side pane), UI.Share (Register, State: Tell a Warlock share pill), UI.Window (syncTabs)
 -- Unfolded: the drivers' sheet fills the left pane from y 16; Home's map moves
 -- into the side pane (HomeMap's Dock: 360 x 512 under the Here/World control, the rider centred).
--- Events: listens Listen SETTINGS; fires SETTINGS
+-- Events: listens login, Listen SETTINGS, Listen GROUPFINDER; fires (none)
 -- Standalone: no
 -- Test: tests/ui/rider/home_test.lua
 -- From: UI.lua 1859-2470 (Wuber 2.2.1)
@@ -34,6 +34,7 @@ local KitMod = W.Mod("UI.Kit")
 local HomeMapMod = W.Mod("UI.Rider.HomeMap")
 local CardsMod = W.Mod("UI.Rider.Cards")
 local ListBarMod = W.Mod("UI.Rider.ListBar")
+local BookingMod = W.Mod("UI.Rider.Booking") -- (loaded later)
 local CARD_GAP = KitMod.CARD_GAP
 local CARD_H = KitMod.CARD_H
 local INNER = KitMod.INNER
@@ -78,50 +79,10 @@ local UI = W.UI
 local JOIN_GRACE = 15
 local loginAt = nil
 W.OnLogin(function() loginAt = now() end)
--- "Tell me when a driver to X comes online" (W.ToggleWatch from Net; W.db.watch by place key).
-local function watchKey(place)
-	local fn = W.WatchKey or W.PlaceKey
-	if type(fn) == "function" then
-		local k = call(fn, place)
-		if type(k) == "string" and k ~= "" then return k end
-	end
-	return place and place:lower() or nil
-end
-
-local function isWatching(place)
-	if not place then return false end
-	if type(W.IsWatched) == "function" then return call(W.IsWatched, place) == true end
-	local w = W.db and W.db.watch
-	if type(w) ~= "table" then return false end
-	return w[watchKey(place)] ~= nil or w[place] ~= nil
-end
-UI.IsWatching = isWatching
-
-local function toggleWatch(place)
-	if not place then return end
-	local on
-	if type(W.ToggleWatch) == "function" then
-		on = call(W.ToggleWatch, place)
-		if type(on) ~= "boolean" then on = isWatching(place) end
-	elseif W.db then
-		if type(W.db.watch) ~= "table" then W.db.watch = {} end
-		local k = watchKey(place)
-		on = not W.db.watch[k]
-		W.db.watch[k] = on or nil
-		W.Fire("SETTINGS", "watch")
-	end
-	UI.Toast(on and W.Lf("We'll tell you when a driver to %s comes online", W.PlaceLabel(place)) or W.Lf("No more alerts for %s", W.PlaceLabel(place)), on and "watch" or "info", nil, true) -- the answer to the rider's own click: never held behind a card
-	UI.Refresh(true)
-	return on
-end
-UI.ToggleWatch = toggleWatch
-
-local function bellTip(self)
-	local place = (type(self) == "table" and self.place) or (ui.filter and ui.filter.place)
-	if not place then return W.L["Search for a place first."] end
-	if isWatching(place) then return W.Lf("You'll get a note when a driver to %s comes online. Click to stop.", W.PlaceLabel(place)) end
-	return W.Lf("Get a note the moment a driver to %s comes online.", W.PlaceLabel(place))
-end
+-- the bell (watch a place) is UI.Rider.Booking's, loaded after this file: asked by name when it is needed
+local function isWatching(place) return BookingMod.isWatching(place) end
+local function toggleWatch(place) return BookingMod.toggleWatch(place) end
+local function bellTip(self) return BookingMod.bellTip(self) end
 
 -- (2.3.2, B6) whether the rider already stands in this place (no bounty or "usual" offer for it)
 local function atHere(place)

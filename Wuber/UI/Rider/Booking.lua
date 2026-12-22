@@ -1,12 +1,14 @@
 -- Module: UI.Rider.Booking
 -- Purpose: the booking widgets Confirm, Finding and the Found screen share: the Fly-vs-Summon dial
---   (and its pure score), the "Brill -> Undercity" route header, "Leave group" and the rider's level chip.
+--   (and its pure score), the "Brill -> Undercity" route header, "Leave group", the rider's level chip and the bell
+--   (watch a place).
 -- API: Booking.CrossWord, Booking.Dial, Booking.RouteHeader, Booking.Score, Booking.DialInfo, Booking.Verdict,
---   Booking.RouteFrom, Booking.Via, Booking.leaveGroup, Booking.tierChip, UI.TierChip
+--   Booking.RouteFrom, Booking.Via, Booking.leaveGroup, Booking.tierChip, UI.TierChip,
+--   Booking.isWatching, Booking.toggleWatch, Booking.bellTip, UI.IsWatching, UI.ToggleWatch
 -- Internals: tanh, arcPoint, fitOrigin
 -- Uses: UI.Kit
 -- Later: (none)
--- Events: listens On ZONE_CHANGED and ZONE_CHANGED_INDOORS (a shown route header follows the rider); fires (none)
+-- Events: listens On ZONE_CHANGED and ZONE_CHANGED_INDOORS (a shown route header follows the rider); fires SETTINGS (watch)
 -- Standalone: no
 -- Test: tests/ui/rider/booking_test.lua
 -- From: new in Wuber 2.3.0
@@ -40,6 +42,7 @@ local duration = KitMod.duration
 local money = KitMod.money
 local setShown = KitMod.setShown
 local safeScript = KitMod.safeScript
+local ui = KitMod.ui
 local T = W.Theme
 local function wrapH(n, size) return n * T.DrawnSize(size) + (n - 1) * T.Spacing(size) end -- n wrapped lines, spacing between them
 local Try = T.Try
@@ -831,6 +834,57 @@ end
 UI.TierChip = tierChip
 
 Mod.leaveGroup, Mod.tierChip = leaveGroup, tierChip
+
+---------------------------------------------------------------------------
+-- The bell: watch a place (Home, the drivers' list, Where to? and Done)
+---------------------------------------------------------------------------
+
+-- "Tell me when a driver to X comes online" (W.ToggleWatch from Net; W.db.watch by place key).
+local function watchKey(place)
+	local fn = W.WatchKey or W.PlaceKey
+	if type(fn) == "function" then
+		local k = call(fn, place)
+		if type(k) == "string" and k ~= "" then return k end
+	end
+	return place and place:lower() or nil
+end
+
+local function isWatching(place)
+	if not place then return false end
+	if type(W.IsWatched) == "function" then return call(W.IsWatched, place) == true end
+	local w = W.db and W.db.watch
+	if type(w) ~= "table" then return false end
+	return w[watchKey(place)] ~= nil or w[place] ~= nil
+end
+UI.IsWatching = isWatching
+
+local function toggleWatch(place)
+	if not place then return end
+	local on
+	if type(W.ToggleWatch) == "function" then
+		on = call(W.ToggleWatch, place)
+		if type(on) ~= "boolean" then on = isWatching(place) end
+	elseif W.db then
+		if type(W.db.watch) ~= "table" then W.db.watch = {} end
+		local k = watchKey(place)
+		on = not W.db.watch[k]
+		W.db.watch[k] = on or nil
+		W.Fire("SETTINGS", "watch")
+	end
+	UI.Toast(on and W.Lf("We'll tell you when a driver to %s comes online", W.PlaceLabel(place)) or W.Lf("No more alerts for %s", W.PlaceLabel(place)), on and "watch" or "info", nil, true) -- the answer to the rider's own click: never held behind a card
+	UI.Refresh(true)
+	return on
+end
+UI.ToggleWatch = toggleWatch
+
+local function bellTip(self)
+	local place = (type(self) == "table" and self.place) or (ui.filter and ui.filter.place)
+	if not place then return W.L["Search for a place first."] end
+	if isWatching(place) then return W.Lf("You'll get a note when a driver to %s comes online. Click to stop.", W.PlaceLabel(place)) end
+	return W.Lf("Get a note the moment a driver to %s comes online.", W.PlaceLabel(place))
+end
+
+Mod.isWatching, Mod.toggleWatch, Mod.bellTip = isWatching, toggleWatch, bellTip
 
 -- the rider moved: shown headers say where from now
 local function refreshHeaders()
