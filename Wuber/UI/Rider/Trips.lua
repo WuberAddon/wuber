@@ -646,7 +646,13 @@ end
 -- the gap beside it is wide.
 local CELL = { medal = 48, gap = 6, cols = 4, wideCols = 3, rows = 2, word = 96, side = 8 }
 local MEDAL_FIELDS = { "title", "earned", "tile", "icon", "tip" }
-local function longest(cell) return (select(2, FlowMod.Need(cell.name))) end
+local function longest(cell) -- (kept: every redraw asks all of them, 17 calls to the game each)
+	local text = cell.name.wuberText
+	if cell.wordOf ~= text or cell.wordMark ~= FlowMod.mark then
+		cell.wordOf, cell.wordMark, cell.word = text, FlowMod.mark, select(2, FlowMod.Need(cell.name))
+	end
+	return cell.word
+end
 local function buildCell(parent)
 	local cell = CreateFrame("Frame", nil, parent)
 	cell.medal = Mod.Medal(cell, CELL.medal)
@@ -1003,6 +1009,38 @@ local function onScroll(top, max)
 	rouse()
 end
 
+-- (speed) A row is a dozen parts and its words are measured, and up to 100 trips stand here: the first opening makes the rows of
+-- one screen and the next frames the others, some at a time. Once made they stay, so this is only about lines that have no row yet.
+local FIRST, MORE = 12, 12
+local grow
+local function setLines(d)
+	local p = page
+	local some = d.lines
+	p.upTo = p.upTo or FIRST
+	if p.upTo >= #d.lines then
+		p.upTo = math.huge -- (all are made: a trip that comes later is there at once)
+	else
+		some = p.some or {}
+		p.some = some
+		for i = 1, math.max(#some, p.upTo) do some[i] = i <= p.upTo and d.lines[i] or nil end
+		if not p.growing then
+			p.growing = true
+			W.After(0, grow)
+		end
+	end
+	p.list:Set(some)
+	for i = 1, math.max(#d.trips, #tr.rows) do tr.rows[i] = d.trips[i] and p.list:Row(d.trips[i].id) or nil end
+end
+function grow()
+	local p = page
+	p.growing = nil
+	if not tr.body:IsVisible() then return end -- (the next opening goes on)
+	p.upTo = p.upTo + MORE
+	setLines(p.data)
+	p.main:Layout()
+	softParts(p.main)
+end
+
 local function paint(d, fresh)
 	local p = page
 	p.data = d
@@ -1023,9 +1061,8 @@ local function paint(d, fresh)
 	for _, block in ipairs(p.blocks) do paintBlock(block) end
 	p.tTitle:SetText(d.tripsTitle)
 	p.tCount:SetText(d.tripsCount or "")
-	p.list:Set(d.lines)
+	setLines(d)
 	if p.none then p.none:SetText(d.empty or "") end
-	for i = 1, math.max(#d.trips, #tr.rows) do tr.rows[i] = d.trips[i] and p.list:Row(d.trips[i].id) or nil end
 	p.main:Layout()
 	softParts(p.main)
 	if p.side and tr.wide then
