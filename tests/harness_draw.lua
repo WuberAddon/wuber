@@ -37,10 +37,15 @@ end
 -- the buttons whose fill the game draws lit (a visible texture, its drawn alpha over 0.3), by key
 -- (design 2) today's tabs are not pills: the open one has a violet glyph, the others grey; a button with a
 -- glyph counts as lit when its glyph is that violet (T.RGB("accent")), whatever else it draws
+-- (3.0.0) on glass the open tab lies on a fill of its own (b.pick): lit is the tab whose fill the game draws
 local function lit(buttons, key, accent)
 	local out = {}
 	for _, b in ipairs(buttons) do
-		if b.glyph then
+		if b.pick then
+			local t = b.pick.parts.M
+			local _, _, _, al = t:GetVertexColor()
+			if t:IsVisible() and (al or 1) > 0.3 then out[#out + 1] = tostring(b[key]) end
+		elseif b.glyph then
 			local r, g, bl = b.glyph:GetVertexColor()
 			local ar, ag, ab = accent[1], accent[2], accent[3]
 			if math.abs(r - ar) < 0.01 and math.abs(g - ag) < 0.01 and math.abs(bl - ab) < 0.01 then out[#out + 1] = tostring(b[key]) end
@@ -304,7 +309,7 @@ end)
 local function topNav(old, how)
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity",
-		prepare = old and function(_, c) c.rewrite = oldCode({ "0aa37c2" }) end or nil })
+		prepare = old and function(_, c) c.rewrite = oldCode({ "0aa37c2", "after a fade" }) end or nil })
 	w:advance(15)
 	local W = a.W
 	W.db.coach = true
@@ -358,7 +363,7 @@ end)
 local function earnings(old, seenBefore)
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity",
-		prepare = old and function(_, c) c.rewrite = oldCode({ "28a70b8", "441fcf8" }) end or nil })
+		prepare = old and function(_, c) c.rewrite = oldCode({ "28a70b8", "441fcf8", "after a fade" }) end or nil })
 	w:advance(15)
 	local W = a.W
 	W.db.coach = true
@@ -392,8 +397,10 @@ test("harness draw: F5 the old Earnings pills draw Today lit under 7-day totals,
 	for _, seen in ipairs({ false, true }) do
 		local when = seen and "Earnings seen before" or "first time"
 		local old = earnings(true, seen)
-		eq(old[1], "today", "old code, " .. when .. ": the game drew Today lit")
-		eq(old[2], "today", "old code, " .. when .. ": and again on the next shot")
+		-- (the game drew Today alone. Since 3.0.0 a pill's fill is made when it first shows, and the game takes the first strength of a
+		-- new picture: the 7 days pill is lit too now. The bug is that Today stays lit.)
+		eq(old[1], "today,week", "old code, " .. when .. ": Today stays lit, as the game drew it")
+		eq(old[2], "today,week", "old code, " .. when .. ": and again on the next shot")
 		local now = earnings(false, seen)
 		eq(now[1], "week", "today's code, " .. when .. ": 7 days lit")
 		eq(now[2], "week", "today's code, " .. when .. ": and on the next shot")
@@ -414,7 +421,7 @@ test("harness draw: the photo tour on the old code draws what the game drew (Dri
 	local function tour(old)
 		local w = T.newWorld()
 		local c = w:addClient("Anita Lift", { spot = "Undercity", class = "WARLOCK", money = 100000, addons = { "Wuber", "WuberLab" },
-			screenW = 1920, screenH = 1080, rewrite = old and oldCode({ "0aa37c2", "28a70b8", "441fcf8" }) or nil })
+			screenW = 1920, screenH = 1080, rewrite = old and oldCode({ "0aa37c2", "28a70b8", "441fcf8", "after a fade" }) or nil })
 		T.settle(w)
 		local W, L = c.W, c.ns.WuberLab
 		local shots = {}
@@ -444,7 +451,7 @@ test("harness draw: the photo tour on the old code draws what the game drew (Dri
 	local before = H.ADDONS.WuberLab
 	H.ADDONS.WuberLab = LAB_DIR
 	local done, err = pcall(function()
-		eq(tour(true), "Ride:Drive | Ride:Drive | Trips:Trips | Trips:Trips | Drive:Drive | Drive:Drive | Drive:Drive today | Drive:Drive today",
+		eq(tour(true), "Ride:Drive | Ride:Drive | Trips:Trips | Trips:Trips | Drive:Drive | Drive:Drive | Drive:Drive today,week | Drive:Drive today,week",
 			"the old code, shot by shot (home, trips, console, earnings; folded, unfolded)")
 		eq(tour(false), "Ride:Ride | Ride:Ride | Trips:Trips | Trips:Trips | Drive:Drive | Drive:Drive | Drive:Drive week | Drive:Drive week",
 			"today's code, shot by shot")
