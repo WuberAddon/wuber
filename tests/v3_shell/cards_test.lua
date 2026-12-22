@@ -97,8 +97,10 @@ test("v3 shell cards: the Drive console's cards have the look's line and no fill
 	for _, id in ipairs({ "classic", "daylight" }) do
 		Th.SetTheme(id)
 		w:advance(1)
-		clear(v.qcards[1], id .. ", the queue card")
-		clear(v.business, id .. ", Your business")
+		plain(Th, v.qcards[1], id .. ", the queue card")
+		lined(Th, v.qcards[1], id .. ", the queue card")
+		plain(Th, v.business, id .. ", Your business")
+		lined(Th, v.business, id .. ", Your business")
 	end
 	queue, DR.customers = {}, {}
 	W.Driver.RefreshNow()
@@ -110,6 +112,6 @@ test("v3 shell cards: the Drive console's cards have the look's line and no fill
 	DR.IsOpen = function() return false end
 	W.Driver.RefreshNow()
 	w:advance(1)
-	clear(v.empty, "the empty-queue card")
+	ok(H.visible(v.empty) and v.empty.bg == nil and v.empty.surface == nil, "the empty queue is a portal on the glass, with no card of its own")
 	T.clean(w)
 end)

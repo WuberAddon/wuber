@@ -528,6 +528,7 @@ drawn	Is your driver window in the way? Grab the grip and drag it anywhere. Wube
 drawn	Issue coupon
 drawn	It can take a while. That is normal.
 drawn	It reaches every Wuber on your realm.
+drawn	Join
 drawn	Join today
 drawn	Just 10 more minutes
 drawn	Just help a friend's summons
@@ -1084,6 +1085,7 @@ drawn	Waiting for %s to trade
 drawn	Waiting for %s's %s
 drawn	Waiting for the portal
 drawn	Waiting: riders can't see you yet. Keep driving: riders see you as busy, and nothing is summoned until two clickers can click.
+drawn	Warlock
 drawn	Warlocks
 drawn	Warlocks cast and click; others click the portal. Each says yes once.
 drawn	Warlocks pause
@@ -1287,6 +1289,7 @@ drawn	declined the invite before the summon
 drawn	for the Earnings chart
 drawn	for time saved
 drawn	from %s
+drawn	helper
 drawn	last %s
 drawn	left the group before the summon
 drawn	let go to apply

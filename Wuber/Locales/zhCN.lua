@@ -5126,6 +5126,9 @@ L["What's new in Wuber 2.9.5"] = "Wuber 2.9.5 新内容"
 L["The big button in the Drive tab is smaller, so your riders get more room."] = "“驾驶”标签页的大按钮变小了，乘客列表有了更多空间。"
 L["You can now summon the next rider before you trade with the one who just landed."] = "现在你可以先召唤下一位乘客，再与刚抵达的乘客交易。"
 
+L["helper"] = "帮手"
+L["Show only riders summoned at %s (closed: nobody summons there now)."] = "只显示在%s被召唤的乘客（已关闭：现在没有人在那里召唤）。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Drivers you chose to hide."] = "你选择隐藏的司机。"
 -- L["Drag to set how much an hour of your time is worth, from 1g to 100g."] = "拖动以设置你一小时时间的价值，从1g到100g。"

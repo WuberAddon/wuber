@@ -313,7 +313,7 @@ test("r9 c: S7 raid folded: Ready to summon?, one picker, You · 10 shards, no '
 	W.Driver.RaidSummoners = function() return { { key = W.myKey, name = T.ANITA, role = "lock", shards = 10, app = true } } end
 	D.RefreshNow()
 	w:advance(1)
-	ok(hasText(a, "· 10 shards"), "You · 10 shards: " .. table.concat(vis(a), " | "))
+	ok(hasText(a, "10 shards"), "You, 10 shards: " .. table.concat(vis(a), " | "))
 	-- raid summons running: the checklist goes (unless it can't run: see "r9 c review")
 	DR.IsOpen = function() return true end
 	DR.CanRunRaid = function() return true end
@@ -363,7 +363,7 @@ test("r9 c: S10 console unfolded: 'nobody here' once (the side pane), crew cards
 	local you
 	for _, fs in ipairs(a:findText("You", false, true)) do
 		local p = fs:GetParent()
-		if p and p.cut and p:IsVisible() then you = p end
+		if p and p.star and p:IsVisible() then you = p end
 	end
 	ok(you, "the You card")
 	ok(you and you:GetWidth() >= 320, "full width: " .. tostring(you and you:GetWidth()))

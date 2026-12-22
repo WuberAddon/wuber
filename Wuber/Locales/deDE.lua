@@ -5127,6 +5127,9 @@ L["What's new in Wuber 2.9.5"] = "Neu in Wuber 2.9.5"
 L["The big button in the Drive tab is smaller, so your riders get more room."] = "Der große Knopf im Tab „Fahren“ ist kleiner, damit deine Fahrgäste mehr Platz haben."
 L["You can now summon the next rider before you trade with the one who just landed."] = "Du kannst jetzt den nächsten Fahrgast beschwören, bevor du mit dem gerade gelandeten handelst."
 
+L["helper"] = "Helfer"
+L["Show only riders summoned at %s (closed: nobody summons there now)."] = "Nur Fahrgäste zeigen, die nach %s beschworen werden (geschlossen: dort beschwört gerade niemand)."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Drivers you chose to hide."] = "Fahrer, die du ausgeblendet hast."
 -- L["Drag to set how much an hour of your time is worth, from 1g to 100g."] = "Ziehe, um festzulegen, was eine Stunde deiner Zeit wert ist, von 1g bis 100g."

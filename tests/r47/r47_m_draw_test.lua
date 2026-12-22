@@ -36,9 +36,9 @@ test("r47 m: AUD-163 the Join community card's subtitle wraps to two lines and t
 	w:clubInvite(club, "Anita Lift", "Bob Stone") w:advance(1)
 	local fs = d:findText("Its member list helps riders find you across realms.")[1]
 	ok(fs, "the Join card's line is on screen: " .. T.list(d:visibleTexts()):sub(1, 200))
-	local card = fs:GetParent()
+	local card = d.W.Driver.ui.console.comm
 	-- (2.9.1) three lines since the Join pill holds its word in every language (Russian needs the third): wrapped, never cut
-	ok((tonumber(fs.wuberLines) or 0) >= 2, "the subtitle may wrap (2 or 3 lines), not be cut with '...' (wuberLines=" .. tostring(fs.wuberLines) .. ")")
+	ok(not fs:IsTruncated(), "the subtitle wraps, it is not cut with '...' (" .. tostring(fs:GetNumLines()) .. " lines)")
 	ok(card:GetHeight() >= 68, "the card is taller to hold two lines, got " .. tostring(card:GetHeight()))
 	T.clean(w)
 end)

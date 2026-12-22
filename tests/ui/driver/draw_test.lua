@@ -4,6 +4,7 @@
 -- controls that can't be used while closed look dimmed. The engine's queue is stubbed.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local P = assert(loadfile("tests/v3_consolebody/page.lua"))(T)
 
 local DAN, EVE, GUS = "Dan Rider", "Eve Night", "Gus Hill"
 
@@ -176,12 +177,10 @@ test("ui.driver.draw: I10 the crew header counts the team's shards (You 12 + Vex
 		local what = wide and "unfolded" or "folded"
 		ok(has(a, "14 shards") and has(a, "9 shards"), what .. ": the chips: " .. texts(a))
 		if wide then
-			ok(has(a, "· 35 shards"), what .. ": Crew · 35 shards: " .. texts(a))
-		else
-			ok(has(a, "35 shards in the team"), what .. ": 35 shards in the team: " .. texts(a))
+			eq(count(a, "35 shards in the team"), 1, what .. ": once, beside the page")
 		end
+		ok(has(a, "35 shards in the team"), what .. ": 35 shards in the team: " .. texts(a))
 		ok(not has(a, "12 shards in the team"), what .. ": never only mine")
-		if wide then eq(count(a, "· 12 shards"), 0, what .. ": not Crew · 12 shards") end
 		eq(W.Driver.CrewShards({ { role = "lock", shards = 3 }, { role = "lock", app = false, shards = 5 }, { role = "helper", shards = 4 }, { role = "lock", shards = -1 } }), 3, "the sum rule")
 		eq(W.Driver.CrewShards({ { role = "helper" } }), nil, "no Warlock's count known: nil")
 		T.clean(w)
@@ -195,7 +194,8 @@ test("ui.driver.draw: (2.3.2) the crew header's shard count is anchored, and no 
 	local v = W.Driver.ui.console
 	ok(v.shards:IsShown() and v.shards:GetNumPoints() >= 1, "the shards line has an anchor")
 	ok(v.demand and v.demand:IsShown(), "the demand line shows")
-	local vb = v.scroll:GetBottom()
+	local vb = v.scroll.clip:GetBottom() -- (what is drawn: the list ends on a whole row)
+	P.ends(v, v.scroll:GetHeight(), 90, "the page")
 	for i, r in ipairs(v.rows) do
 		if r:IsShown() and i > 1 then -- (the first row is always where it falls)
 			ok(not (r:GetTop() > vb + 1 and r:GetBottom() < vb - 1), "row " .. i .. " is not cut by the bottom edge")
@@ -246,10 +246,10 @@ test("ui.driver.draw: r18 unfolded layout - riders right under the buttons, crew
 	ok(first:GetLeft() >= v.scroll:GetLeft() and first:GetRight() <= v.scroll:GetRight() + 0.5, "the rows stay in the left column")
 	for _, n in ipairs({ "Dan", "Eve", "Gus" }) do eq(count(a, n), 1, n .. " once") end
 	-- the right column
-	ok(has(a, "· 35 shards"), "Crew in the side pane")
+	ok(has(a, "35 shards in the team"), "Crew in the side pane")
 	ok(has(a, "Today's takings") and has(a, "rides"), "today's takings")
 	ok(has(a, "Best hours, last 7 days"), "the best-hours heatmap")
-	ok(has(a, "Open a few hours") or has(a, "Top window"), "the top window line")
+	ok(has(a, "Open for a few hours") or has(a, "Top window"), "the top window line")
 	local sp = W.UI.drive and W.UI.drive.sides and W.UI.drive.sides.console
 	local tp = sp and sp.top or (D.ui and D.ui.consoleSide and D.ui.consoleSide.top)
 	if tp and tp.GetStringWidth then ok(tp:GetStringWidth() <= 316, "the Drive tab's tip line fits its column") end
@@ -303,71 +303,6 @@ test("ui.driver.draw: r18 Earnings tips stay inside the pane (no cut-off second 
 	end
 end)
 
----------------------------------------------------------------------------
--- (20 Nov, the author) the empty Riders radar turns once every 6 s, however often it is redrawn
----------------------------------------------------------------------------
-
-test("ui.driver.draw: the empty radar keeps one 6 s turn through open, pause, fold, tabs, close and reopen", function()
-	local w, a, W, DR = console({ wide = true, queue = { rider(DAN, { station = "Undercity" }) } })
-	local D = W.Driver
-	DR.Stations = function() return { { place = "Undercity" }, { place = "Orgrimmar" } } end
-	D.ui.console.stationFilter = "Orgrimmar"
-	D.RefreshNow()
-	local icon = D.ui.console.empty.icon
-	local sp = icon.wuberSpin
-	ok(sp and sp.driver, "the radar has its spinner")
-	local driver, n = sp.driver, 0
-	-- the turn, in radians, over one second of the clock
-	local function perSecond()
-		w:advance(1)
-		local before = icon:GetRotation()
-		w:advance(1)
-		local d = (before - icon:GetRotation()) % (2 * math.pi)
-		return d
-	end
-	local want = 2 * math.pi / 6
-	local function check(what)
-		n = n + 1
-		ok(icon.wuberSpin == sp and sp.driver == driver, what .. ": still the one driver")
-		eq(sp.period, 6, what .. ": the period is 6 s")
-		local d = perSecond()
-		ok(math.abs(d - want) < 0.05, what .. ": " .. string.format("%.3f", d) .. " rad/s, wanted " .. string.format("%.3f", want))
-	end
-	check("start")
-	for i = 1, 40 do W.Driver.RefreshNow() end
-	w:advance(0.3)
-	check("40 redraws")
-	-- close and open (the radar stops and starts again)
-	DR.IsOpen = function() return false end
-	W.Driver.RefreshNow()
-	w:advance(1)
-	DR.IsOpen = function() return true end
-	W.Driver.RefreshNow()
-	w:advance(0.37)
-	check("closed then open")
-	-- pause and resume
-	W.Drive.SetPaused(true) W.Driver.RefreshNow() w:advance(1)
-	W.Drive.SetPaused(false) W.Driver.RefreshNow() w:advance(0.21)
-	check("paused then resumed")
-	-- fold and unfold
-	W.UI.Fold.Toggle() w:advance(1) W.Driver.RefreshNow()
-	W.UI.Fold.Toggle() w:advance(1) W.Driver.RefreshNow()
-	check("folded then unfolded")
-	-- other tabs and back, window closed and reopened
-	for _, s in ipairs({ "raid", "console" }) do
-		W.UI.ShowDrive(s) w:advance(0.4) W.Driver.RefreshNow()
-	end
-	W.UI.Toggle(false) w:advance(1)
-	W.UI.Toggle(true) w:advance(2.5) a:clickText("Drive") w:advance(1)
-	W.UI.ShowDrive("console") w:advance(0.3) W.Driver.RefreshNow()
-	check("tabs, window closed and reopened")
-	-- the engine itself: spinning again, or twice, never adds a driver or changes the turn time
-	for i = 1, 5 do ok(W.Theme.Animate.Spin(icon, 6) == sp, "Spin again gives the same handle") end
-	sp:Start() sp:Start()
-	check("Spin and Start again")
-	T.clean(w)
-end)
-
 -- (r19, tour 43) folded with the PvP warning (or any card) above, no rider row is cut by the bottom of the list
 test("ui.driver.draw r19: folded with the PvP warning, no rider row is sliced by the bottom of the list", function()
 	for _, withDemand in ipairs({ false, true }) do
@@ -376,7 +311,8 @@ test("ui.driver.draw r19: folded with the PvP warning, no rider row is sliced by
 		W.Driver.RefreshNow()
 		local v = W.Driver.ui.console
 		ok(v.pvp and T.H.visible(v.pvp), "the PvP pill shows")
-		local sb = v.scroll:GetBottom()
+		local sb = v.scroll.clip:GetBottom() -- (what is drawn: the list ends on a whole row)
+		P.ends(v, v.scroll:GetHeight(), 90, "the page")
 		for i, r in ipairs(v.rows) do
 			if r:IsShown() then
 				local sliced = r:GetTop() > sb + 0.5 and r:GetBottom() < sb - 0.5

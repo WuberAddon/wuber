@@ -1,0 +1,2 @@
+# Old cases of the Drive tab's page that went with their drawing code. tools/v3/README.md says how a line looks.
+fewer tests/ui/driver/draw_test.lua  the empty page's turning radar went, the portal stands there: v3_consolebody/looks_test, the portal of the empty page turns at one speed, however often the page is drawn (and screen_test: it sleeps when nobody can see it)

@@ -36,7 +36,7 @@ local function crewOf(n, W)
 	return list
 end
 
-local PARTS = { "glyph", "name", "count", "cut", "star" }
+local PARTS = { "icon", "disc", "name", "count", "star" }
 local function look(b)
 	local out = {}
 	local function one(key, x)
@@ -55,7 +55,7 @@ local function look(b)
 	out[1] = ("chip shown=%s %s %s %s"):format(tostring(b:IsShown()), tostring(b:GetWidth()), tostring(b:GetHeight()), tostring(b:GetNumPoints()))
 	local _, _, _, px, py = b:GetPoint(1)
 	out[#out + 1] = tostring(px) .. "," .. tostring(py)
-	for _, k in ipairs(PARTS) do one(k, b[k]) end
+	for _, k in ipairs(PARTS) do one(k, b[k] or b.lead[k]) end
 	return table.concat(out, "\n")
 end
 
@@ -74,7 +74,7 @@ local function counter(pool, T_)
 	end
 	for _, b in ipairs(pool) do
 		wrap(b)
-		for _, k in ipairs(PARTS) do wrap(b[k]) end
+		for _, k in ipairs(PARTS) do wrap(b[k] or b.lead[k]) end
 	end
 	local fit = T_.FitWidth
 	T_.FitWidth = function(...) n.fit = n.fit + 1 n.all = n.all + 1 return fit(...) end
@@ -105,7 +105,8 @@ test("perf side chips: twenty chips refreshed through several states look as fre
 				local fresh = D.SideChip(parent)
 				D.PaintSideChip(fresh, m, turnKey)
 				fresh:ClearAllPoints()
-				fresh:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, -(10 + (j - 1) * 46))
+				fresh:SetPoint("TOPLEFT", parent, "TOPLEFT", 10, -(10 + (j - 1) * (pool[1]:GetHeight() + 6))) -- (one row under the other)
+				W.Theme.FitPart(fresh, 324)
 				fresh:Show()
 				local used = look(pool[j])
 				local want = look(fresh)

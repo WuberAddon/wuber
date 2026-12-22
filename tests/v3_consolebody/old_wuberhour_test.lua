@@ -61,6 +61,7 @@ test("wuberhour: 4:15 Drive-tab card (Join today / Not today)", function()
 	eq(v.wuberHourCard:IsShown(), false, "card hides after Join today")
 
 	-- Reset and test 16:30 (active) + "Not today"
+	w:advance(0.6) -- (what comes or moves up right after a click takes none for a moment: clicks_test)
 	W.Char().wuberHourJoinDay = 0
 	setRealmClock(d, 16, 30, srv + 900, srv + 900)
 	D.RefreshNow()

@@ -2995,7 +2995,7 @@ L["%d summon"] = "소환 %d회"
 L["%d summons"] = "소환 %d회"
 L["%d to %s"] = "%2$s까지 %1$d"
 L["Open a few hours to find your best ones"] = "몇 시간 영업하면 가장 좋은 시간대를 찾을 수 있습니다"
-L["Top window: %02d:00–%02d:00"] = "최고 시간대: %02d:00–%02d:00"
+L["Top window: %02d:00–%02d:00"] = "최고 시간대: %02d:00~%02d:00"
 L["Hide the driver window."] = "기사 창을 숨깁니다."
 L["Wuber Drive"] = "Wuber 운행"
 
@@ -5125,6 +5125,9 @@ L["Nearest driver: %s · %s · %s"] = "가장 가까운 기사: %s · %s · %s"
 L["What's new in Wuber 2.9.5"] = "Wuber 2.9.5의 새로운 점"
 L["The big button in the Drive tab is smaller, so your riders get more room."] = "운행 탭의 큰 버튼이 작아져 승객 목록 공간이 넓어졌습니다."
 L["You can now summon the next rider before you trade with the one who just landed."] = "이제 방금 도착한 승객과 거래하기 전에 다음 승객을 소환할 수 있습니다."
+
+L["helper"] = "도우미"
+L["Show only riders summoned at %s (closed: nobody summons there now)."] = "%s에서 소환되는 승객만 표시합니다 (닫힘: 지금 그곳에서 소환하는 사람이 없습니다)."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Drivers you chose to hide."] = "숨기기로 한 기사."
