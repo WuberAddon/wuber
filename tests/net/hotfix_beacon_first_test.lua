@@ -248,6 +248,7 @@ test("hotfix 01 (b): driver who goes busy, mid-summon, or back to open stays lis
 	ok(r.W.drivers[key] ~= nil, "driver listed")
 	eq(r.W.drivers[key].state, "open", "initial state is open")
 
+	d.W.Drive.SetOpt("takeNextRider", false) -- (off, one ride makes a driver busy)
 	local origBusy = d.W.Drive.Busy
 	d.W.Drive.Busy = function() return true end
 	d.W.SendBeacon()
