@@ -35,7 +35,7 @@ test("m270 eats.tracker: buyer pin tip, line hide/show & stacking, courier rank 
 	-- L112: courier line includes Mage name and title for rank 1
 	local expectedTitle = b.W.Eats.TitleName and b.W.Eats.TitleName(1)
 	if expectedTitle then
-		ok(E.text(tr.courier):find(expectedTitle, 1, true) ~= nil, "courier line includes rank title")
+		ok(H.visible(tr.title) and E.text(tr.title):find(expectedTitle, 1, true) ~= nil, "the rank title stands under the name")
 	else
 		ok(E.text(tr.courier):find(T.ANA, 1, true) ~= nil, "courier line includes Mage name")
 	end
