@@ -344,6 +344,7 @@ part safety
   owns   tests/oldnew/**
   owns   tests/reload/**
   owns   tests/affected/**
+  owns   tests/gaps300/**
   owns   tests/mutants270/**
   owns   docs/RELOAD-PROOF.md
   owns   tools/**

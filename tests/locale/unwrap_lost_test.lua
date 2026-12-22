@@ -108,5 +108,7 @@ test("unwrap-check: its own checks pass, and quick-check.sh runs the lost-wrap c
 	local f = assert(io.open(T.dir .. "/../tools/quick-check.sh", "rb"))
 	local text = f:read("*a")
 	f:close()
-	ok(text:find("tools/unwrap-check.py . --base origin/main --lost-only", 1, true), "tools/quick-check.sh runs tools/unwrap-check.py --lost-only")
+	ok(text:find("tools/unwrap-check.py . --base $guardbase --lost-only", 1, true), "tools/quick-check.sh runs tools/unwrap-check.py --lost-only")
+	-- the base: origin/main, but the long branch for work that goes into one (tools/branch-base.sh, tests/affected/shard_test.lua)
+	ok(text:find('guardbase=$(bash tools/branch-base.sh "$since" 2>/dev/null); guardbase="${guardbase:-origin/main}"', 1, true), "against the branch the work goes into, else origin/main")
 end)
