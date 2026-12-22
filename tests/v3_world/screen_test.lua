@@ -102,8 +102,7 @@ test("v3 world: a flight master under a pin leaves the mouse to the pin, and get
 	s.Mod.Refresh()
 	eq(s.wm.pinCount, 0)
 	-- (your own dot in Orgrimmar still stands over one)
-	local left = under()
-	ok(left <= 1, "without the pin only the one under your dot: " .. left)
+	eq(under(), 0, "without the pin every one has the mouse")
 	done(s)
 end)
 
@@ -282,4 +281,56 @@ test("v3 world: the legend stands inside the card in one line or two columns, no
 		end
 		done(s)
 	end
+end)
+
+-- (from the fresh review of the view)
+local HP = { "Orgrimmar", "Ratchet", "The Crossroads", "Thunder Bluff", "Gadgetzan", "Everlook", "Splintertree Post", "Camp Taurajo",
+	"Freewind Post", "Camp Mojache", "Undercity", "Tarren Mill", "Hammerfall", "Kargath", "Grom'gol", "Booty Bay", "Stonard", "Flame Crest", "Light's Hope Chapel" }
+
+test("v3 world: every flight master with no pin over it has its tooltip", function()
+	local s = open(nil, function(x)
+		for i, at in ipairs({ "Ratchet", "Undercity", "Gadgetzan", "Everlook", "Kargath", "Booty Bay" }) do driver(x, NAMES[i], at) end
+	end)
+	local seen, bad = 0, {}
+	for _, b in ipairs(s.wm.nodes) do
+		if b:IsShown() then
+			seen = seen + 1
+			local f, taken = s.r:topAt(b), false
+			for i = 1, s.wm.pinCount do taken = taken or f == s.wm.pins[i] end
+			if f ~= b and not taken then bad[#bad + 1] = b.wuberTip.title end
+			-- (one that a pin touches at its side is smaller by that much: no part of it is a pin's)
+			for i = 1, s.wm.pinCount do ok(taken or apart(rect(b), rect(s.wm.pins[i])), b.wuberTip.title .. " lies beside the pin, not under it") end
+		end
+	end
+	ok(seen > 10, "control: the flight masters are there: " .. seen)
+	eq(table.concat(bad, ", "), "")
+	done(s)
+end)
+
+test("v3 world: a wish at the place you picked lies over the portal", function()
+	local s = open(nil, function(x) x.wanted = { { place = "Hammerfall", riders = 12 } } end)
+	s.Mod.Show("world", { focus = "Hammerfall", route = false })
+	s.w:advance(1)
+	ok(s.wm.focusRing:IsShown() and s.wm.coins[1]:IsShown(), "control: both are drawn")
+	local coin, ring = s.wm.coins[1]:GetFrameLevel(), s.wm.focusRing:GetFrameLevel()
+	ok(coin > ring, "the number's level " .. coin .. ", the portal's " .. ring)
+	done(s)
+end)
+
+test("v3 world: your own pin covers no wish's number, wherever you drive to", function()
+	local s = open(nil, function(x) for _, at in ipairs(HP) do x.wanted[#x.wanted + 1] = { place = at, riders = 12 } end end)
+	ok(s.wm.coinCount > 10, "control: the wishes are there: " .. s.wm.coinCount)
+	local bad = {}
+	for _, at in ipairs(HP) do
+		s.beacon = { dest = at, price = 10000 }
+		s.Mod.Refresh()
+		local p = rect(s.wm.ownPin.icon)
+		for i = 1, s.wm.coinCount do
+			local n = rect(s.wm.coins[i].count)
+			local w, h = math.min(p[3], n[3]) - math.max(p[1], n[1]), math.min(p[4], n[4]) - math.max(p[2], n[2])
+			if w > 0 and h > 0 and w * h > 20 then bad[#bad + 1] = at .. " on " .. s.wm.coins[i].wuberTip.title end
+		end
+	end
+	eq(table.concat(bad, "; "), "")
+	done(s)
 end)

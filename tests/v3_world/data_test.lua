@@ -591,7 +591,7 @@ test("v3.world data: what is drawn is what the data says", function()
 			eq(e.count or "", p.count:GetText() or "")
 			eq(e.crown == "creator", (p.crown and p.crown:IsShown()) == true) eq(e.crown == "vig", (p.vigCrown and p.vigCrown:IsShown()) == true)
 			if p.tag and p.tag:IsShown() then ok(e.tag, e.key .. " has a price tag") end
-			placed(e, p, 0, 0, e.key .. "'s pin")
+			placed(e, p, 0, 2, e.key .. "'s pin") -- (its foot, 2 under the spot)
 		end
 		eq(#d.wishes, wm.coinCount, "coins")
 		for i, e in ipairs(d.wishes) do
@@ -603,7 +603,7 @@ test("v3.world data: what is drawn is what the data says", function()
 			ok(math.abs(cx - px) <= 17 and math.abs(cy - py) <= 9, e.id .. "'s coin beside its place")
 		end
 		eq(d.own.offer.label, tipOf(wm.ownPin, "title")) eq(d.own.offer.tip, tipOf(wm.ownPin, "text"))
-		placed(d.own, wm.ownPin, -12, 0, "your own pin")
+		placed(d.own, wm.ownPin, -12, 2, "your own pin")
 		eq(#d.lines, wm.routeCount, "lines")
 		sameLines(Mod, wm.lines, d.lines, "the line")
 		sameLines(Mod, wm.gold, d.route.legs, "the route")
@@ -612,7 +612,7 @@ test("v3.world data: what is drawn is what the data says", function()
 			if p.shown then
 				n = n + 1
 				eq(p.title, wm.nodes[n].wuberTip.title) eq(p.tip, wm.nodes[n].wuberTip.text)
-				placed(p, wm.nodes[n], 0, 0, p.title)
+				placed(p, wm.nodes[n].dot, 0, 0, p.title)
 			end
 		end
 		ok(not (wm.nodes[n + 1] and wm.nodes[n + 1]:IsShown()), "no more flight points")

@@ -89,7 +89,7 @@ local WM = {
 	PERIOD = 16, BOAT_PERIOD = 8, SPACING = 8, BUDGET = 700, EPS = 1,
 	CONT_MAPS = { [1] = 1414, [0] = 1415 }, AZEROTH = 947, CONTINENT_TYPE = 2,
 	LEGACY = { [1] = "Interface\\WorldMap\\Kalimdor\\Kalimdor", [0] = "Interface\\WorldMap\\Azeroth\\Azeroth" },
-	DEBOUNCE = 0.5, TAGS = 3, PINS = 40, NODE_HIT = 10,
+	DEBOUNCE = 0.5, TAGS = 3, PINS = 40, NODE_HIT = 10, PIN_FOOT = 2,
 }
 Mod.WM = WM
 W.LWords(function() WM.BOX[1].name, WM.BOX[0].name = W.L["Kalimdor"], W.L["Eastern Kingdoms"] end)
@@ -1130,7 +1130,6 @@ local function nodeFor(wm, i)
 	b = CreateFrame("Button", nil, wm.nodeLayer)
 	b:SetSize(WM.NODE_HIT, WM.NODE_HIT)
 	b.dot = T.Circle(b, 4, "white", "ARTWORK")
-	b.dot:SetPoint("CENTER", b, "CENTER")
 	b.dot:SetAlpha(0.6)
 	wm.nodes[i] = b
 	return b
@@ -1185,7 +1184,7 @@ local function drawStatic(wm, d)
 			i = i + 1
 			local b = nodeFor(wm, i)
 			b.at = { x, y }
-			T.PlaceOnce(b, "CENTER", wm.view, "TOPLEFT", x, -y)
+			T.PlaceOnce(b.dot, "CENTER", wm.view, "TOPLEFT", x, -y) -- (the button itself: freeNodes)
 			if T.Changed(b, e, NODE_FIELDS) then T.Tip(b, e.title, e.tip) end
 			b:Show()
 		end
@@ -1266,22 +1265,24 @@ local function tipText(self) return self.wuberShown.offer.tip end
 
 local function newPin(wm, level)
 	local p = CreateFrame("Button", nil, wm.pinLayer)
-	p:SetSize(WM.PIN, WM.PIN)
+	p:SetSize(WM.PIN, WM.PIN) -- (it stands over its spot, as its picture does: see placePin)
 	p:SetFrameLevel((N(wm.pinLayer:GetFrameLevel()) or 0) + level)
 	-- (an edge and a middle in the page's own ground: it stands out from land of any colour)
 	p.edge = T.Icon(p, "pin", WM.PIN + 4, "card", "BACKGROUND")
 	p.icon = T.Icon(p, "pin", WM.PIN, "accent", "BORDER")
-	p.icon:SetPoint("BOTTOM", p, "CENTER", 0, -2)
+	p.icon:SetPoint("BOTTOM", p, "BOTTOM", 0, 0)
 	p.edge:SetPoint("CENTER", p.icon, "CENTER", 0, 0)
 	p.middle = T.Circle(p, 8, "card", "ARTWORK")
 	p.middle:SetPoint("CENTER", p.icon, "CENTER", 0, 2)
-	Try(p, "SetHitRectInsets", 0, 0, -WM.PIN / 2, 6) -- (the picture stands over the spot: the mouse finds it there)
 	p:RegisterForClicks("LeftButtonUp")
 	safeScript(p, "OnClick", onPin)
 	T.Press(p)
 	T.Tip(p, tipTitle, tipText)
 	return p
 end
+
+-- a pin's foot is PIN_FOOT under its spot
+local function placePin(wm, p, x, y) T.PlaceOnce(p, "BOTTOM", wm.view, "TOPLEFT", x, -(y + WM.PIN_FOOT)) end
 
 -- (what belongs to a pin but stands outside it is the layer's, over every pin)
 local function newTag(wm, colour)
@@ -1356,19 +1357,19 @@ local function coinFor(wm, i, e)
 	return c
 end
 
--- The coins; at[id] = where one lies, and what must keep off it. Each beside its place, where it lies under no driver's pin (or
+-- The coins; at[id] = where one lies, and what must keep off it. Each beside its place, where it lies under no pin, yours too (or
 -- where it is covered least).
 local BESIDE = { { 9, -9 }, { -9, -9 }, { 14, -8 }, { -14, -8 }, { 17, 0 }, { -17, 0 }, { 14, 8 }, { -14, 8 } }
-local function covered(gs, x, y)
+local function covered(pins, x, y)
 	local sum, h = 0, WM.COIN / 2
-	for _, g in ipairs(gs) do
+	for _, g in ipairs(pins) do
 		local r = g.rect
 		local w, t = math.min(x + h, r[1] + r[3]) - math.max(x - h, r[1]), math.min(y + h, r[2] + r[4]) - math.max(y - h, r[2])
 		if w > 0 and t > 0 then sum = sum + w * t end
 	end
 	return sum
 end
-local function drawWishes(wm, d, keep, gs)
+local function drawWishes(wm, d, keep, pins)
 	local n, at = 0, {}
 	for _, e in ipairs(d.wishes) do
 		local x, y = Mod.Project(e.cont, e.wx, e.wy)
@@ -1377,7 +1378,7 @@ local function drawWishes(wm, d, keep, gs)
 			local c = coinFor(wm, n, e)
 			local best, least
 			for _, o in ipairs(BESIDE) do
-				local under = covered(gs, x + o[1], y + o[2])
+				local under = covered(pins, x + o[1], y + o[2])
 				if not least or under < least - 1 then best, least = o, under end
 			end
 			x, y = x + best[1], y + best[2]
@@ -1508,7 +1509,7 @@ local function drawOwn(wm, d, keep, g)
 	end
 	if T.Changed(p, d.own, OWN_FIELDS) then p.tag:SetTag(d.own.tag) end
 	local x, y, own = g.x, g.y, g.rect
-	T.PlaceOnce(p, "CENTER", wm.view, "TOPLEFT", x, -y)
+	placePin(wm, p, x, y)
 	local half, w, h = WM.PIN / 2, N(p.tag:GetWidth()) or 36, WM.TAG_H
 	keep[#keep + 1] = own
 	local places = {
@@ -1566,7 +1567,7 @@ local function drawDrivers(wm, d)
 	for i, g in ipairs(gs) do
 		local p = pinFor(wm, i, g.e)
 		g.rect = pinRect(g.x, g.y)
-		T.PlaceOnce(p, "CENTER", wm.view, "TOPLEFT", g.x, -g.y)
+		placePin(wm, p, g.x, g.y)
 		p:Show()
 	end
 	for i = #gs + 1, #wm.pins do hidePin(wm.pins[i]) end
@@ -1630,36 +1631,59 @@ end
 -- The whole view
 ---------------------------------------------------------------------------
 
-local function paint(wm, d)
-	drawStatic(wm, d)
-	placeNames(wm, d)
-	-- what must not be covered by a price, a word or "You": everything that is put down goes on this list
-	local keep = {}
-	for _, r in pairs(wm.labelRects) do keep[#keep + 1] = { r[1] - 2, r[2] - 2, r[3] + 4, r[4] + 4 } end
-	local names, over = #keep, {}
-	drawMe(wm, d, keep)
-	local gs, own = drawDrivers(wm, d)
-	for _, g in ipairs(gs) do keep[#keep + 1] = g.rect end
-	drawWishes(wm, d, keep, gs)
-	for i = names + 1, #keep do over[#over + 1] = keep[i] end
-	if own then over[#over + 1] = own.rect end
-	for i, k in ipairs(over) do over[i] = { k[1] - 2, k[2] - 2, k[3] + 4, k[4] + 8 } end -- (as far as the mouse finds a pin)
-	drawFocus(wm, d, keep)
-	drawRoute(wm, d, keep)
-	drawOwn(wm, d, keep, own)
-	drawPrices(wm, gs, keep)
-	drawLegend(wm, d)
-	-- a flight master under a pin or a coin: the mouse is the pin's
+-- The flight masters' buttons, for the mouse. One whose middle lies where a pin or a coin takes the mouse leaves it
+-- to them; one that they touch at its side is as much smaller; every other is whole.
+local function freeNodes(wm, pins)
+	local over, half, coin, hit = {}, WM.PIN / 2, WM.COIN / 2, WM.NODE_HIT / 2
+	for _, g in ipairs(pins) do over[#over + 1] = { g.x - half, g.x + half, g.y + WM.PIN_FOOT - WM.PIN, g.y + WM.PIN_FOOT } end
+	for _, c in pairs(wm.coinAt) do over[#over + 1] = { c[1] - coin, c[1] + coin, c[2] - coin, c[2] + coin } end
 	for _, b in ipairs(wm.nodes) do
-		local e, free = b:IsShown() and b.at, true
-		if e then
-			for _, k in ipairs(over) do free = free and not (e[1] + 5 > k[1] and e[1] - 5 < k[1] + k[3] and e[2] + 5 > k[2] and e[2] - 5 < k[2] + k[4]) end
+		if b:IsShown() and b.at then
+			local x, y, free = b.at[1], b.at[2], true
+			local l, r, t, f = x - hit, x + hit, y - hit, y + hit
+			for _, k in ipairs(over) do
+				if k[1] < r and k[2] > l and k[3] < f and k[4] > t then
+					-- cut where the middle is furthest outside
+					local left, right, up, down = x - k[2], k[1] - x, y - k[4], k[3] - y
+					local most = math.max(left, right, up, down)
+					if most < 0 then free = false
+					elseif most == left then l = k[2]
+					elseif most == right then r = k[1]
+					elseif most == up then t = k[4]
+					else f = k[3] end
+				end
+			end
+			if not free then l, r, t, f = x - hit, x + hit, y - hit, y + hit end
+			T.PlaceOnce(b, "CENTER", wm.view, "TOPLEFT", (l + r) / 2, -(t + f) / 2)
+			b:SetSize(r - l, f - t)
 			if b.free ~= free then
 				b.free = free
 				b:EnableMouse(free)
 			end
 		end
 	end
+end
+
+local function paint(wm, d)
+	drawStatic(wm, d)
+	placeNames(wm, d)
+	-- what must not be covered by a price, a word or "You": everything that is put down goes on this list
+	local keep = {}
+	for _, r in pairs(wm.labelRects) do keep[#keep + 1] = { r[1] - 2, r[2] - 2, r[3] + 4, r[4] + 4 } end
+	drawMe(wm, d, keep)
+	local gs, own = drawDrivers(wm, d)
+	local pins = { own }
+	for _, g in ipairs(gs) do
+		keep[#keep + 1] = g.rect
+		pins[#pins + 1] = g
+	end
+	drawWishes(wm, d, keep, pins)
+	drawFocus(wm, d, keep)
+	drawRoute(wm, d, keep)
+	drawOwn(wm, d, keep, own)
+	drawPrices(wm, gs, keep)
+	drawLegend(wm, d)
+	freeNodes(wm, pins)
 end
 
 local function buildView(wm)
@@ -1697,6 +1721,7 @@ local function buildView(wm)
 		wm.focusRing:SetSize(26, 26)
 		wm.focusRing:SetVertexColor(T.RGB(T.Look("map.ring")))
 	end
+	Try(wm.focusRing, "SetFrameLevel", N(wm.pinLayer:GetFrameLevel()) or 0) -- (under the coins: a wish's number lies over the portal)
 	wm.focusRing:Hide()
 	wm.me = CreateFrame("Frame", nil, wm.pinLayer)
 	wm.me:SetSize(WM.ME, WM.ME)

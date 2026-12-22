@@ -154,24 +154,36 @@ test("fx.look removed: the world map lies on the look's own card, with no pictur
 	Mod.Show("world")
 	local wm = Mod.cache.maps[holder]
 	ok(wm and wm.boxes and wm.boxes[1], "setup: the world map boxes are built")
-	-- (3.0.0) both continents lie on one card of the shared kind: Wuber's own fill and edge, no picture of a place
+	-- (3.0.0) both continents lie on one card of the shared kind: the look's own fill in the theme's colour, and its edge. The only files
+	-- are the two that every card's round corners are cut from.
 	local function plain(how)
 		ok(wm.card:IsVisible(), how .. ": the card is there")
-		local n = 0
+		local want, n = { TH.RGB(TH.Look("plain.fill"), TH.Look("plain.alpha")) }, 0
 		for _, rg in ipairs({ wm.card:GetRegions() }) do
 			if rg:GetObjectType() == "Texture" and rg:IsShown() then
-				n = n + 1
 				local path = tostring(rg:GetTextureFilePath() or "")
-				ok(not path:find("constellation", 1, true) and not path:find("WorldMap", 1, true), how .. ": no picture of a place behind it (" .. path .. ")")
+				local file = path:match("Media[\\/](.+)$")
+				local got = T.S[rg].vertex or T.S[rg].color or {}
+				if file and file:match("^v3[\\/]edge") then
+					for i = 1, 3 do eq(got[i], 1, how .. ": no tint on its edge") end
+				else
+					n = n + 1
+					ok(file == nil or file == "v3\\corner", how .. ": no picture file behind the map (" .. path .. ")")
+					for i = 1, 4 do
+						ok(math.abs((got[i] or 1) - want[i]) < 0.002, how .. ": the ground is the look's own fill, untinted (" .. i .. ": " .. tostring(got[i]) .. " for " .. want[i] .. ")")
+					end
+				end
 			end
 		end
 		ok(n > 0, how .. ": it has a fill")
+		return want
 	end
-	plain("classic")
+	local dark = plain("classic")
 	TH.SetTheme("daylight")
 	Mod.Refresh()
-	w:advance(0.2)
-	plain("daylight")
+	w:advance(0.5) -- (a fill takes its new strength once the page has faded in: T.AfterFade)
+	local light = plain("daylight")
+	ok(math.abs(dark[1] - light[1]) > 0.1, "the ground follows the theme")
 	eq(#w.errors, 0, table.concat(w.errors, "\n"))
 	T.clean(w)
 end)
