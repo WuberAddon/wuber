@@ -156,7 +156,7 @@ test("you decide: every answer sets the real setting (and the SETTINGS event Set
 	eq(D.SetupPage(), "reply", "1: whisper back")
 	eq(card(a).count:GetText(), a.W.Lf("%d of %d", 1, 10), "1 of 10")
 	ok(card(a).where:GetText():find(a.W.L["Whisper back to public requests"], 1, true), "names the setting: " .. tostring(card(a).where:GetText()))
-	eq(card(a).where:GetText(), a.W.Lf("Change this any time in Settings (Advanced): %s", a.W.L["Whisper back to public requests"]), "a row Advanced mode shows: says so")
+	eq(card(a).where:GetText(), (a.W.Lf("Change this any time in Settings (Advanced): %s", a.W.L["Whisper back to public requests"]):gsub(": ", ":\n")), "a row Advanced mode shows: says so")
 	click(w, a, answerFor(a, true))
 	eq(DR.opts().autoReply, true, "whisper back: on")
 	eq(D.SetupPage(), "portals", "2: portal requests (asked while whisper back is on)")
@@ -236,7 +236,7 @@ test("you decide: the clickers page asks Keep driving with clickers offline and 
 	eq(D.SetupPage(), "clickers-none", "the page")
 	eq(answerFor(a, false).label:GetText(), a.W.Lf("%s (recommended)", a.W.L["Wait until two clickers are back"]), "waiting is today's default")
 	eq(answerFor(a, true).label:GetText(), a.W.L["Keep driving with clickers offline"], "the other answer is the setting's own name")
-	eq(card(a).where:GetText(), a.W.Lf("Change this any time in Settings (Advanced): %s", a.W.L["Keep driving with clickers offline"]), "says Settings, Advanced")
+	eq(card(a).where:GetText(), (a.W.Lf("Change this any time in Settings (Advanced): %s", a.W.L["Keep driving with clickers offline"]):gsub(": ", ":\n")), "says Settings, Advanced")
 	click(w, a, answerFor(a, true))
 	eq(DR.opts().clickersOffline, true, "on")
 	eq(D.SetupPage(), "window", "the next page")
@@ -604,13 +604,27 @@ test("you decide: every page fits in English", function()
 	T.clean(w)
 end)
 
+-- (3.0.0) measured with the shipped fonts' own widths, on as many lines as the words take: the plain rule of the harness counts
+-- a Russian or Chinese letter two or three times and never wraps
+local TL = dofile(H.root .. "/tools/preview/textlayout.lua")
+local function realWidths(fn)
+	local was = { H.textMetrics, TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH }
+	H.textMetrics = TL
+	TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH = 1080 / 1082, "round", "round", 1
+	TL.LF.installCaseModel()
+	local went, err = pcall(fn)
+	H.textMetrics, TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH = was[1], was[2], was[3], was[4], was[5]
+	TL.LF.removeCaseModel()
+	if not went then error(err, 0) end
+end
+
 for _, loc in ipairs(NINE) do
-	test("you decide: every page fits in " .. loc .. " with its own words", function()
+	test("you decide: every page fits in " .. loc .. " with its own words", function() realWidths(function()
 		local w, a, DR, D = setup({ locale = loc })
 		everyPage(w, a, D, loc)
 		ok(card(a).where:GetText() ~= "Change this any time in Settings (Advanced): Lock the big button", loc .. ": translated")
 		T.clean(w)
-	end)
+	end) end)
 end
 
 test("you decide: under Daylight UI every page fits and the grip shows", function()
