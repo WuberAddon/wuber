@@ -1240,7 +1240,7 @@ local function drawRaidCard(v, y)
 end
 
 local function drawWuberHourCard(v, y)
-	if not D.ShowWuberHourCard() or (D.WuberHourPopShown and D.WuberHourPopShown()) then
+	if not (D.ShowWuberHourCard and D.ShowWuberHourCard()) or (D.WuberHourPopShown and D.WuberHourPopShown()) then
 		if v.wuberHourCard then setShown(v.wuberHourCard, false) end
 		return y
 	end
