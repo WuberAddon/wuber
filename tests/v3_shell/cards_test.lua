@@ -101,7 +101,8 @@ test("v3 shell cards: the Drive console's cards have the look's line and no fill
 	queue, DR.customers = {}, {}
 	W.Driver.RefreshNow()
 	w:advance(1)
-	clear(v.stayCard, "the waiting-room card")
+	eq(v.stayCard.surface.kind, "plain", "the waiting-room card is one of the look's plain cards") -- (3.0: drawn anew, UI.Driver.Build)
+	ok(H.visible(v.stayCard), "and it shows")
 	DR.IsOpen = function() return false end
 	W.Driver.RefreshNow()
 	w:advance(1)
