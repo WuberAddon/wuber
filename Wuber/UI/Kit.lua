@@ -4,7 +4,7 @@
 --   group/network checks.
 -- API: W.UI, UI.DEFAULT_SCALE, UI.PHONE, UI.LIST_PAD, UI.state, UI.Duration, UI.SummonWait, UI.Ordinal, UI.FillSaved,
 --   UI.Prominence, UI.Drivers, UI.Driver, UI.Ride, UI.HabitLine, UI.MayOpen, UI.PlaceCardTop, UI.LiftCardOverToasts, UI.CardCoveredByBig,
---   UI.Gate, UI.Act, UI.Block, UI.BlockArg, UI.BlockPart, UI.BlockParts, UI.HomeView, UI.RiderPlaces
+--   UI.Gate, UI.Act, UI.Block, UI.BlockArg, UI.BlockPart, UI.BlockParts, UI.HomeView, UI.RiderPlaces, UI.Float
 --   MayOpen(what): the one "may I open now?" answer for everything that opens by itself. what: "bird", "inflight",
 --   "tip", "coach", "milestone" or "news". Returns true, or false and the first common rule that says no: "combat",
 --   "cinematic" (a cinematic or movie plays), "login" (the first 2 s after login), "other" (with the name of the
@@ -17,8 +17,9 @@
 --   the self-appearing cards: DOCK_TOP_Y, CARD_SHIFT, aboveStrata, strataRank, lowerStrata, rectOf, hits, bigPieces, coveredByBig,
 --   liftOverToasts, placeTop, inRaidOrInstance, summonWaiting, raidSummonActive, drivingNow
 -- Uses: (none: Core via W)
--- Later: UI.Bird (Card: is the Skip the bird card up, for UI.MayOpen), UI.Toasts (UI.ToastFrames), UI.Rider.Home (UI.RaidHere)
--- Events: listens login (the moment UI.MayOpen counts from); fires MAYOPEN_CLOSED, RESIZE
+-- Later: UI.Bird (Card: is the Skip the bird card up, for UI.MayOpen), UI.Toasts (UI.ToastFrames, UI.ChatBox, UI.HudBoxes,
+--   UI.ClearOfHud), UI.Rider.Home (UI.RaidHere), Theme.Stack (T.Column, for UI.Float), UI.Secure (UI.Cover), UI.Driver.Mini (UI.DriveSlot)
+-- Events: listens login (the moment UI.MayOpen counts from), PAGE, WINDOW_DRAG (UI.Float); fires MAYOPEN_CLOSED, RESIZE
 -- Standalone: yes
 -- Test: tests/ui/kit_test.lua
 -- From: UI.lua 1-421 (Wuber 2.2.1)
@@ -1356,6 +1357,443 @@ do
 	Mod.coveredByBig, Mod.liftOverToasts, Mod.placeTop = coveredByBig, liftOverToasts, placeTop
 	Mod.inRaidOrInstance, Mod.summonWaiting = inRaidOrInstance, summonWaiting
 	Mod.raidSummonActive, Mod.drivingNow = raidSummonActive, drivingNow
+end
+
+---------------------------------------------------------------------------
+-- UI.Float: a card outside the window (tips, news, the flight card, offers): one frame, one place finder, one way to close
+---------------------------------------------------------------------------
+-- UI.Float(frameName, opts) -> card, the frame of that name (made once, hidden). opts:
+--   what      its name for UI.MayOpen; none: only a click of the player opens it
+--   near      "window": beside Wuber's window and moving with it (at the top middle while it is shut); "top": the top middle of
+--             the screen; or a function that gives the frame to stand beside, never over (the flight map)
+--   at        fn(card) -> left, bottom: the place the player dragged it to (from UIParent's lower left corner, in its units);
+--             used as it is while the whole card is on the screen there
+--   width     320 when none is given
+--   title     its words; card:SetTitle(text) changes them
+--   never     an offer (label, act, arg, tip): the "Don't show again" link under everything; mod: the module whose Acts it runs.
+--             The card closes after it
+--   closeTip  what the x does, for its tooltip
+--   onClose   fn(byPlayer), once each time it goes away: true for the x and the link
+-- card.column (a T.Column) takes the content. The card is as tall as that; a column that changes its height moves the card.
+-- card:Open(asked) -> true | false, why, who: asks UI.MayOpen first, but not for the player's own click (asked = true); why "room":
+--   there is no place beside its frame. card:Close(byPlayer) fades it out. card:Why() -> what holds it back now (nil: nothing).
+-- Its place: clear of every button that asks, spends or casts and of the big button; as far as there is room also of the small
+-- console, the window, toasts, the minimap, other cards, the chat and the bars. What it can't stand clear of it is drawn over,
+-- and UI.Cover is told. It looks again once a second and when the window moves, never while the mouse is on it. A fight or a
+-- cinematic doesn't close it: a card that must go then listens to MAYOPEN_CLOSED.
+do
+	local GAP_WINDOW, GAP_FRAME, GAP = 12, 8, 8
+	-- the invisible buttons of the slots; .pill is the drawn button each was last laid over. The card keeps clear of the drawn
+	-- one: that one stays where it is when the card covers it and the invisible one goes away.
+	local SLOTS = { "WuberRequestButton", "WuberCancelButton", "WuberGoButton", "WuberAdvertButton", "WuberEatsAdvertButton",
+		"WuberEatsTargetButton", "WuberHeardButton", "WuberScrollHopButton", "WuberScrollKickButton", "WuberShareButton" }
+	-- how hard it tries to stand clear of a thing: a smaller number is given up later
+	local TIER = { slot = 1, big = 1, console = 2, window = 3, other = 4, bars = 5 }
+	local made, open = {}, {}
+	local dock -- the big button's place on the Drive page, as last told (under a cover UI.DriveSlot says nil)
+
+	-- where UIParent's own corner is, in its units (Mod.ScreenOrigin): every place here is counted from that corner
+	local function origin()
+		local ox, oy = Mod.ScreenOrigin()
+		local ue = N(call(UIParent.GetEffectiveScale, UIParent)) or 1
+		if ue <= 0 then ue = 1 end
+		return ox / ue, oy / ue
+	end
+
+	-- a frame's edges in UIParent units from its lower left corner, nil when it is not on the screen
+	local function edges(f)
+		if not visibleUp(f) then return nil end
+		local l, r, t, b = N(call(f.GetLeft, f)), N(call(f.GetRight, f)), N(call(f.GetTop, f)), N(call(f.GetBottom, f))
+		if not (l and r and t and b) then return nil end
+		local fs, us = N(call(f.GetEffectiveScale, f)) or 1, N(call(UIParent.GetEffectiveScale, UIParent)) or 1
+		local k = us > 0 and fs / us or 1
+		local ox, oy = origin()
+		return l * k - ox, r * k - ox, t * k - oy, b * k - oy
+	end
+
+	local function within(f, card)
+		for _ = 1, 20 do
+			if f == card then return true end
+			f = type(f) == "table" and type(f.GetParent) == "function" and f:GetParent() or nil
+			if not f then return false end
+		end
+		return false
+	end
+
+	-- what stands on the screen now: box[1..n] = { l, r, b, t, tier, gap, frame }, filled again at every look
+	local box, n = {}, 0
+	local function put(l, r, b, t, tier, gap, frame)
+		n = n + 1
+		local x = box[n]
+		if not x then
+			x = {}
+			box[n] = x
+		end
+		x[1], x[2], x[3], x[4], x[5], x[6], x[7] = l, r, b, t, tier, gap, frame
+	end
+	local function add(card, f, tier, gap)
+		if type(f) ~= "table" or within(f, card) then return end
+		local l, r, t, b = edges(f)
+		if l and r > l and t > b then put(l, r, b, t, tier, gap or GAP, f) end
+	end
+
+	-- the frame the card stands beside, or nil
+	local function beside(card)
+		local f
+		if card.near == "window" then f = visibleUp(ui.win) and (ui.phone or ui.win) or nil
+		elseif type(card.near) == "function" then f = call(card.near) end
+		return visibleUp(f) and f or nil
+	end
+
+	-- the things that move or come and go with a click: the first box is always the frame it stands beside (or an empty one)
+	local function movers(card)
+		n = 0
+		local f = beside(card)
+		local tier = card.near == "window" and TIER.window or 1
+		if f then add(card, f, tier) end
+		if n == 0 then put(0, 0, 0, 0, tier, 0, nil) end
+		for _, name in ipairs(SLOTS) do
+			local b = rawget(_G, name)
+			if type(b) == "table" then add(card, b.pill, TIER.slot) end
+		end
+		dock = type(UI.DriveSlot) == "function" and call(UI.DriveSlot) or dock
+		add(card, dock, TIER.slot)
+		add(card, rawget(_G, "WuberDriveButton"), TIER.big)
+		add(card, rawget(_G, "WuberDriveMini"), TIER.console)
+		if card.near ~= "window" then add(card, ui.phone or ui.win, TIER.window) end
+	end
+	local function others(card)
+		for _, f in ipairs(type(UI.ToastFrames) == "function" and UI.ToastFrames() or {}) do add(card, f, TIER.other) end
+		for _, name in ipairs(UI.SELF_CARDS) do add(card, rawget(_G, name), TIER.other) end
+		for f in pairs(open) do add(card, f, TIER.other) end
+		add(card, rawget(_G, "MinimapCluster"), TIER.other)
+		local chat = type(UI.ChatBox) == "function" and UI.ChatBox() or nil
+		local ox, oy = origin()
+		local function bar(q, gap) put(q[1] - ox, q[2] - ox, q[3] - oy, q[4] - oy, TIER.bars, gap, nil) end
+		if chat then bar(chat, 14) end
+		for _, q in ipairs(type(UI.HudBoxes) == "function" and UI.HudBoxes() or {}) do bar(q, 10) end
+	end
+
+	-- is a w x h card at l, b clear of every box up to this tier (bars: of the chat and the bars too)
+	local function free(l, b, w, h, tier, bars, tight)
+		for i = 1, n do
+			local x = box[i]
+			if x[5] <= tier or (bars and x[5] == TIER.bars) then
+				local g = tight and 0 or x[6]
+				if l < x[2] + g - 0.01 and l + w > x[1] - g + 0.01 and b < x[4] + g - 0.01 and b + h > x[3] - g + 0.01 then return false end
+			end
+		end
+		return true
+	end
+
+	-- the places it likes, best first: spot[1..count] = { left, bottom }, only those that are whole on the screen
+	local spot = { {}, {}, {}, {}, {} }
+	local function spots(card, f, w, h, sw, sh)
+		local count = 0
+		local function like(l, b)
+			if l >= 0 and l + w <= sw + 0.01 and b >= 0 and b + h <= sh + 0.01 then
+				count = count + 1
+				spot[count][1], spot[count][2] = l, b
+			end
+		end
+		if f then
+			local x = box[1]
+			local g = card.near == "window" and GAP_WINDOW or GAP_FRAME
+			local high = math.max(0, math.min(x[4], sh) - h)
+			if card.near == "window" then
+				local low = math.max(x[3], 0)
+				like(x[2] + g, high) like(x[2] + g, low) like(x[1] - g - w, high) like(x[1] - g - w, low)
+			else
+				like(x[2] + g, high) like(x[1] - g - w, high) like(clamp(x[1], 0, math.max(0, sw - w)), x[3] - g - h)
+				return count
+			end
+		end
+		like((sw - w) / 2, math.max(0, math.min(sh - h, sh + Mod.DOCK_TOP_Y - h)))
+		return count
+	end
+
+	-- the best place there is: left, bottom, or nil (only for a card that must stand beside a frame)
+	local avoid = {}
+	local function find(card, f, w, h, sw, sh)
+		local count = spots(card, f, w, h, sw, sh)
+		local l0, b0 = spot[1][1], spot[1][2]
+		if count == 0 then l0, b0 = clamp(box[1][2] + GAP_FRAME, 0, math.max(0, sw - w)), clamp(box[1][4] - h, 0, math.max(0, sh - h)) end
+		for tier = TIER.other, 1, -1 do
+			for i = 1, count do
+				if free(spot[i][1], spot[i][2], w, h, tier, true) then return spot[i][1], spot[i][2] end
+			end
+			if type(UI.ClearOfHud) == "function" then
+				-- the nearest place clear of them, and of the chat and the bars as far as that goes
+				local k = 0
+				for i = 1, n do
+					if box[i][5] <= tier then
+						k = k + 1
+						avoid[k] = box[i]
+					end
+				end
+				for i = #avoid, k + 1, -1 do avoid[i] = nil end
+				local l, b = UI.ClearOfHud(l0, b0, w, h, avoid)
+				if l and b and l >= 0 and b >= 0 and l + w <= sw + 0.01 and b + h <= sh + 0.01 and free(l, b, w, h, tier) then return l, b end
+			end
+		end
+		if count > 0 then return l0, b0 end
+		return nil
+	end
+
+	-- drawn above whatever it still lies over (the strata above theirs: a click raises a window's level, not its strata)
+	local function raise(card, f, l, r, b, t)
+		local base = type(card.near) == "function" and f and Mod.lowerStrata(S(call(f.GetFrameStrata, f)) or "HIGH") or "HIGH"
+		local strata, level = base, nil
+		for i = 1, n do
+			local x = box[i]
+			local fr = x[7]
+			if fr and l < x[2] and r > x[1] and b < x[4] and t > x[3] then
+				local up = Mod.aboveStrata(S(call(fr.GetFrameStrata, fr)) or "FULLSCREEN_DIALOG")
+				if Mod.strataRank(up) > Mod.strataRank(strata) then strata = up end
+				level = math.max(level or 0, (N(call(fr.GetFrameLevel, fr)) or 1) + 20)
+			end
+		end
+		card:SetFrameStrata(strata)
+		if level then card:SetFrameLevel(math.min(level, 10000)) end
+		Mod.liftOverToasts(card)
+	end
+
+	-- the movers as they were when the card was last placed or found to be fine: card.seen = their edges in one list
+	local function remember(card)
+		local seen = card.seen
+		for i = 1, n do
+			for j = 1, 4 do seen[(i - 1) * 4 + j] = box[i][j] end
+		end
+		for i = #seen, n * 4 + 1, -1 do seen[i] = nil end
+	end
+	local function changed(card, from, to)
+		local seen = card.seen
+		for i = from, to do
+			for j = 1, 4 do
+				local was = seen[(i - 1) * 4 + j]
+				if not was or math.abs(was - box[i][j]) > 0.5 then return true end
+			end
+		end
+		return false
+	end
+
+	local function cover(card, on)
+		if type(UI.Cover) == "function" then W.Safe("UI.Float", UI.Cover, card, on) end
+	end
+
+	-- puts the card where it belongs; false when there is no place beside its frame
+	local function place(card)
+		local sw, sh = N(call(UIParent.GetWidth, UIParent)) or 0, N(call(UIParent.GetHeight, UIParent)) or 0
+		local w, h = card.wide, card.tall
+		movers(card)
+		remember(card)
+		if sw <= 0 or sh <= 0 then
+			card:ClearAllPoints()
+			card:SetPoint("TOP", UIParent, "TOP", 0, Mod.DOCK_TOP_Y)
+			return true
+		end
+		others(card)
+		local f = box[1][7]
+		local l, b
+		if card.at then
+			local ok, x, y = pcall(card.at, card)
+			x, y = ok and N(x) or nil, ok and N(y) or nil
+			if x and y and x >= 0 and y >= 0 and x + w <= sw and y + h <= sh then l, b, f = x, y, nil end
+		end
+		if not l then l, b = find(card, f, w, h, sw, sh) end
+		if not l then return false end
+		card:ClearAllPoints()
+		if f then
+			card:SetPoint("TOPLEFT", f, "TOPLEFT", l - box[1][1], b + h - box[1][4]) -- (it moves along when that frame is dragged)
+		else
+			card:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l, b + h)
+		end
+		raise(card, f, l, l + w, b, b + h) -- (told: it is still hidden when it opens)
+		return true
+	end
+
+	-- once a second and when the window moved: still clear of everything that moves?
+	local function look(card)
+		if W.Plain(card:IsVisible()) ~= true then return end
+		movers(card)
+		if n * 4 == #card.seen and not changed(card, 1, n) then return Mod.liftOverToasts(card) end
+		if W.Plain(card:IsMouseOver()) == true then return end -- (a click must land: it looks again in a second)
+		local l, r, t, b = edges(card)
+		if l and not changed(card, 1, 1) and free(l, b, r - l, t - b, TIER.window, false, true) then
+			remember(card)
+			return Mod.liftOverToasts(card)
+		end
+		if place(card) then cover(card, true) end
+	end
+	local function lookAll()
+		for card in pairs(open) do W.Safe("UI.Float", look, card) end
+	end
+	W.Listen("PAGE", lookAll)
+	W.Listen("WINDOW_DRAG", function(on) if not on then lookAll() end end)
+	local hooked
+	local function hookWindow()
+		if hooked or type(ui.win) ~= "table" or type(ui.win.HookScript) ~= "function" then return end
+		hooked = true
+		for _, script in ipairs({ "OnShow", "OnHide", "OnSizeChanged" }) do call(ui.win.HookScript, ui.win, script, lookAll) end
+	end
+
+	local function size(name, fallback) return type(T.Look) == "function" and N(T.Look(name)) or fallback end
+
+	-- the height by what is in it: title and x, the column (its own pad is the room round the content), the link
+	local function layout(card)
+		if card.laying then return end
+		card.laying = true
+		local pad = size("pad.card", 14)
+		local y = pad
+		local th = card.title.words and N(card.title:SetPara(card.title.words)) or 0
+		pcall(card.title.SetShown, card.title, card.title.words ~= nil)
+		card.title:ClearAllPoints()
+		card.title:SetPoint("TOPLEFT", card, "TOPLEFT", pad, -y)
+		y = y + math.max(th, card.x:GetHeight() - 4)
+		card.hold:ClearAllPoints()
+		card.hold:SetPoint("TOPLEFT", card, "TOPLEFT", 0, -y)
+		card.hold:SetWidth(card.wide)
+		local ok, shown = W.Safe("UI.Float " .. tostring(card.name), card.column.Layout, card.column, card.wide)
+		shown = ok and N(shown) or 0
+		card.hold:SetHeight(math.max(1, shown))
+		y = y + shown
+		if card.link then
+			card.link:ClearAllPoints()
+			card.link:SetPoint("TOP", card, "TOP", 0, -y)
+			y = y + card.link:GetHeight() + pad
+		elseif shown == 0 then
+			y = y + pad
+		end
+		card.tall = math.ceil(y)
+		card:SetSize(card.wide, card.tall)
+		card.card:SetSize(card.wide, card.tall)
+		card.laying = nil
+	end
+
+	local Card = {}
+
+	function Card.SetTitle(self, text)
+		self.title.words = S(text)
+		layout(self)
+		if self.open and place(self) then cover(self, true) end
+	end
+
+	-- gone, however it went: the last word to its owner, once
+	local function gone(self, byPlayer)
+		if not self.open then return false end
+		self.open, self.token, open[self] = nil, nil, nil
+		cover(self, false)
+		if self.onClose then W.Safe("UI.Float " .. self.name, self.onClose, byPlayer == true) end
+		return true
+	end
+
+	function Card.Open(self, asked)
+		if not asked and not self.open then
+			local ok, why, who = true, nil, nil
+			if self.what then ok, why, who = UI.MayOpen(self.what) end
+			if not ok then return false, why, who end
+		end
+		hookWindow()
+		layout(self)
+		self.noRoom = not place(self) or nil
+		if self.noRoom then
+			if gone(self) then self:Hide() end
+			return false, "room"
+		end
+		if self.open then
+			cover(self, true)
+			return true
+		end
+		self.open, open[self] = true, true
+		A.FadeIn(self, 0.2)
+		cover(self, true)
+		local token = {}
+		self.token = token
+		local function again()
+			if self.token ~= token then return end
+			W.Safe("UI.Float", look, self)
+			W.After(1, again)
+		end
+		W.After(1, again)
+		return true
+	end
+
+	function Card.Close(self, byPlayer)
+		if not gone(self, byPlayer) then return false end
+		if self.open then return true end -- (its owner opened it again on the spot)
+		A.FadeOut(self, 0.2)
+		return true
+	end
+
+	function Card.Why(self)
+		if self.open then return nil end
+		if self.what then
+			local ok, why, who = UI.MayOpen(self.what)
+			if not ok then return why, who end
+		end
+		return self.noRoom and "room" or nil
+	end
+
+	-- the "Don't show again" link: the act, then the card goes
+	local function link(card, offer, mod)
+		local acts = { Acts = { never = function(arg)
+			local ok, why = UI.Act(mod, offer.act, arg)
+			if ok ~= false then card:Close(true) end
+			return ok, why
+		end } }
+		local b = T.Pill(card.card, offer.label, "ghost", card.wide - 2 * size("pad.card", 14), size("pill.h", 24))
+		if type(b.Offer) == "function" then
+			b:Offer({ label = offer.label, tip = offer.tip, arg = offer.arg, act = "never" }, acts)
+		else
+			T.Tip(b, offer.label, offer.tip)
+			safeScript(b, "OnClick", function() UI.Act(acts, "never", offer.arg) end)
+		end
+		return b
+	end
+
+	function UI.Float(frameName, opts)
+		if made[frameName] then
+			if opts then W.Error("UI.Float", tostring(frameName) .. " is there already") end
+			return made[frameName]
+		end
+		opts = opts or {}
+		if opts.near ~= "window" and opts.near ~= "top" and type(opts.near) ~= "function" then
+			W.Error("UI.Float", tostring(frameName) .. ": near must be window, top or a function")
+		end
+		local c = CreateFrame("Frame", frameName, UIParent)
+		made[frameName] = c
+		c.name, c.what, c.near, c.at, c.onClose, c.wide, c.seen = frameName, opts.what, opts.near, opts.at, opts.onClose, N(opts.width) or 320, {}
+		c.tall = 100
+		c:SetSize(c.wide, c.tall)
+		c:SetClampedToScreen(true)
+		c:EnableMouse(true)
+		c.card = T.Card(c, c.wide, c.tall, { kind = "float", colour = "card", border = "accent", solid = true })
+		c.card:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+		local pad = size("pad.card", 14)
+		c.x = T.RoundButton(c.card, "close", 24, "card")
+		c.x:SetPoint("TOPRIGHT", c, "TOPRIGHT", -8, -8)
+		safeScript(c.x, "OnClick", function() c:Close(true) end)
+		T.Tip(c.x, W.L["Close"], opts.closeTip)
+		c.title = T.Para(c.card, "body", "white", c.wide - pad * 2 - 28, "bold")
+		c.title.words = S(opts.title)
+		c.hold = CreateFrame("Frame", nil, c.card)
+		c.hold:SetSize(c.wide, 1)
+		local sh = N(call(UIParent.GetHeight, UIParent)) or 0
+		c.column = T.Column(c.hold, { width = c.wide, pad = "pad.card", scroll = true, foot = true, maxHeight = math.floor((sh > 0 and sh or 768) * 0.7) })
+		c.column.onHeight = function()
+			if c.laying then return end
+			layout(c)
+			if c.open and place(c) then cover(c, true) end
+		end
+		if opts.never then c.link = link(c, opts.never, opts.mod) end
+		for name, fn in pairs(Card) do c[name] = fn end
+		-- hidden by anybody else (the old names, a test): closed all the same, so nothing stays covered
+		c:SetScript("OnHide", function(self)
+			if self.open and W.Plain(self:IsShown()) ~= true then W.Safe("UI.Float", gone, self) end
+		end)
+		c:Hide()
+		return c
+	end
 end
 
 Mod.RIDE_RANK = RIDE_RANK
