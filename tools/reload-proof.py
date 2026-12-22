@@ -3,6 +3,9 @@
   python tools/reload-proof.py              the packs of the released versions, then every test of tests/reload/
   python tools/reload-proof.py --tests      the tests only (no released tags needed)
   python tools/reload-proof.py --par 3      so many test programs at once (default 2)
+  python tools/reload-proof.py --hosted     the part no hosted test shard does: the packs against their tags, the list test, and that every
+                                            file of the proof is there (the shards of the suite run the tests themselves);
+                                            with --release a released file list without a pack fails too
   python tools/reload-proof.py --only rider only the test files with that in their name (never a proof: says so, exit code 1)
 
 Green means: every test that the files hold ran and passed. A test that is skipped, pending or missing, a file that makes no test and a
@@ -16,7 +19,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TESTS = os.path.join(ROOT, "tests", "reload")
 LUA = os.environ.get("WUBER_LUA") or shutil.which("lua5.1") or shutil.which("lua5.1.exe") or "lua5.1"
 # the files that must be there whatever else changes (tests/reload/list_test.lua checks what is in them)
-MUST = ["both", "broken_quiet", "broken_ride", "broken_state", "cancel_driver", "cancel_rider", "list", "lost_driver", "lost_rider", "message", "unsure"]
+MUST = ["again", "both", "broken_dead", "broken_quiet", "broken_ride", "broken_state", "cancel_driver", "cancel_rider", "fight", "german", "later", "list",
+        "lost_driver", "lost_rider", "message", "needs", "open", "unsure"]
+SUMMARY = re.compile(r"^(\d+) passed, (\d+) failed, (\d+) pending", re.M)
 
 
 def run(name, listing=False):
@@ -30,7 +35,7 @@ def run(name, listing=False):
 
 def wanted(name):
     code, out = run(name, listing=True)
-    return [line.split("\t", 2)[2] for line in out.split("\n") if line.startswith("PART\t") and "\treload" in line or "\tKNOWN RED reload" in line]
+    return [line.split("\t", 2)[2] for line in out.split("\n") if re.match(r"PART\t[^\t]*\t(KNOWN RED )?reload", line)]
 
 
 def judge(name):
@@ -44,10 +49,12 @@ def judge(name):
         if test not in passed:
             m = re.search(r"^FAIL  " + re.escape(test) + r"\n((?: .*\n?){0,6})", out, re.M)
             bad.append(test + ("\n" + m.group(1).rstrip() if m else ": did not run"))
-    total = re.search(r"^(\d+) passed, (\d+) failed, (\d+) pending", out, re.M)
+    left_out = re.findall(r"^PEND  (.*)$", out, re.M)
+    bad += [t + ": left out as pending" for t in left_out]
+    total = SUMMARY.search(out)
     if not total:
         bad.append("the test program ended without its summary:\n" + out[-600:])
-    elif (code != 0 or int(total.group(2))) and not bad:
+    elif (code != 0 or int(total.group(2)) or int(total.group(3))) and not bad:
         bad.append("the test program reports a failure outside these tests: " + total.group(0))
     return name, len(want), bad, [t for t in want if t.startswith("KNOWN RED")]
 
@@ -55,19 +62,23 @@ def judge(name):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--tests", action="store_true")
+    ap.add_argument("--hosted", action="store_true")
+    ap.add_argument("--release", action="store_true")
     ap.add_argument("--par", type=int, default=2)
     ap.add_argument("--only")
     a = ap.parse_args()
     failed = 0
     if not a.tests:
         sys.stdout.flush()
-        if subprocess.run([sys.executable, os.path.join(ROOT, "tools", "reload-pack.py"), "--check"]).returncode != 0:
+        if subprocess.run([sys.executable, os.path.join(ROOT, "tools", "reload-pack.py"), "--check"] + (["--new-later"] if a.hosted and not a.release else [])).returncode != 0:
             failed += 1
     files = sorted(f[:-4] for f in os.listdir(TESTS) if f.endswith("_test.lua"))
     for name in MUST:
         if name + "_test" not in files:
             print("FAIL  tests/reload/%s_test.lua is missing" % name)
             failed += 1
+    if a.hosted:
+        files = ["list_test"]
     if a.only:
         files = [f for f in files if a.only in f]
     count, reds = 0, []
@@ -84,7 +95,7 @@ def main():
     if a.only:
         print("reload-proof: a part only, no proof")
         return 1
-    print("reload-proof: %d tests in %d files, %d known reds, %d problems => %s" % (count, len(files), len(reds), failed, "FAIL" if failed else "PASS"))
+    print("reload-proof%s: %d tests in %d files, %d known reds, %d problems => %s" % (" (packs and list)" if a.hosted else "", count, len(files), len(reds), failed, "FAIL" if failed else "PASS"))
     return 1 if failed else 0
 
 

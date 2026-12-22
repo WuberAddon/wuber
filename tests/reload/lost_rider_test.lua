@@ -8,4 +8,4 @@ local function play(o)
 end
 
 T.test(play({ who = "rider", at = "asking", inviteLost = true })) -- (the invite never came: the ride ends by itself, asking again works)
-for _, at in ipairs({ "queued", "group", "portal", "box", "landed" }) do T.test(play({ who = "rider", at = at })) end
+for _, at in ipairs({ "queued", "group", "portal", "box", "onway", "landed" }) do T.test(play({ who = "rider", at = at })) end

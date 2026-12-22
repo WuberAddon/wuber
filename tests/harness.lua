@@ -4726,16 +4726,7 @@ function World:invite(client, name)
 	if p.client and p.client.alive then
 		p.pendingInvite = inviter
 		-- (the server's message: a window that reloads while it is under way gets it in the new one)
-		self:after(self.latency, function()
-			local c = p.client
-			if p.pendingInvite ~= inviter or not (c and c.alive) then return end
-			c.popups.PARTY_INVITE = { which = "PARTY_INVITE" }
-			-- (REC invite.args, 41 of 41) the inviter and 8 more: isTank, isHealer, isDamage, isNativeRealm, allowMultipleRoles,
-			-- inviterGUID, questSessionActive (the 7 documented for retail) and one this client adds (meaning unknown)
-			c:fire("PARTY_INVITE_REQUEST", c:secretArg("sender", inviter.name), false, false, false, true, false, false, "Player-1-x", false)
-			-- (REC chat.system.lines, 41 of 41) the invitee's line, in the same frame, after the event
-			c:fire("CHAT_MSG_SYSTEM", ("|Hplayer:%s|h[%s]|h has invited you to join a group."):format(inviter.name, inviter.name))
-		end, nil, "invite")
+		self:after(self.latency, function() if p.pendingInvite == inviter then self:showInvite(p) end end, nil, "invite")
 		return
 	end
 	if p.declines then
@@ -4743,6 +4734,20 @@ function World:invite(client, name)
 	elseif p.acceptsInvites then
 		self:after(1, function() if not p.group then self:join(inviter, p) end end, client, "invite")
 	end
+end
+
+-- The game tells a player's window of the invite that waits for him (PARTY_INVITE_REQUEST; its box opens on that event only). False when
+-- none waits or there is no window. Whether the server says it again after a /reload nobody knows: a test may (docs/RELOAD-PROOF.md).
+function World:showInvite(p)
+	local inviter, c = p.pendingInvite, p.client
+	if not inviter or not (c and c.alive) then return false end
+	c.popups.PARTY_INVITE = { which = "PARTY_INVITE" }
+	-- (REC invite.args, 41 of 41) the inviter and 8 more: isTank, isHealer, isDamage, isNativeRealm, allowMultipleRoles,
+	-- inviterGUID, questSessionActive (the 7 documented for retail) and one this client adds (meaning unknown)
+	c:fire("PARTY_INVITE_REQUEST", c:secretArg("sender", inviter.name), false, false, false, true, false, false, "Player-1-x", false)
+	-- (REC chat.system.lines, 41 of 41) the invitee's line, in the same frame, after the event
+	c:fire("CHAT_MSG_SYSTEM", ("|Hplayer:%s|h[%s]|h has invited you to join a group."):format(inviter.name, inviter.name))
+	return true
 end
 
 -- The player answers the game's "Convert to raid?" question.
@@ -4923,9 +4928,12 @@ function World:summonNear(p, pending)
 end
 
 function World:confirmSummon(p, s)
-	local c = p.client
+	-- (the /reload proof) the server moves the player, whatever the window does meanwhile: no timer here belongs to a window, and what
+	-- there is to hear goes to the window that is open then (a /reload between the click and the landing makes a new one)
+	s.accepted = true
+	local function open() local c = p.client return c and c.alive and c or nil end
 	if self.summonArrival == "old" then
-		self:after(1, function() self:arrive(p, s) end, c, "summon")
+		self:after(1, function() if open() then self:arrive(p, s) end end, nil, "summon")
 		return
 	end
 	local function land()
@@ -4934,33 +4942,38 @@ function World:confirmSummon(p, s)
 		p.mapID, p.x, p.y, p.zone, p.subZone = s.mapID, s.x, s.y, s.zone, s.sub or ""
 		return true
 	end
-	local function closeBox() if c.popups.CONFIRM_SUMMON then c.popups.CONFIRM_SUMMON = nil end end
+	local function closeBox() local c = open() if c and c.popups.CONFIRM_SUMMON then c.popups.CONFIRM_SUMMON = nil end end
 	if self:summonNear(p, s) then
 		self:after(H.SUMMON_NEAR, function()
-			if not land() or not c.alive then return end
+			local c = land() and open()
+			if not c then return end
 			c:fire("ZONE_CHANGED_NEW_AREA")
 			c:fire("ZONE_CHANGED")
-		end, c, "summon")
-		self:after(H.SUMMON_BOX, function() if p.pendingSummon == nil then closeBox() end end, c, "summon box")
+		end, nil, "summon")
+		self:after(H.SUMMON_BOX, function() if p.pendingSummon == nil then closeBox() end end, nil, "summon box")
 		return
 	end
 	self:after(H.SUMMON_BOX, function()
-		if p.pendingSummon ~= s or not c.alive then return end
+		if p.pendingSummon ~= s then return end
 		closeBox()
-		if self.loadingDropsChannels then self:dropChannels(c) end
-		c:fire("LOADING_SCREEN_ENABLED")
-		c:fire("PLAYER_LEAVING_WORLD")
+		local c = open()
+		if c then
+			if self.loadingDropsChannels then self:dropChannels(c) end
+			c:fire("LOADING_SCREEN_ENABLED")
+			c:fire("PLAYER_LEAVING_WORLD")
+		end
 		self:after((self.summonFar or H.SUMMON_FAR) - H.SUMMON_BOX, function()
-			if not land() or not c.alive then return end
-			c:fire("LOADING_SCREEN_DISABLED")
-			c:fire("PLAYER_ENTERING_WORLD", false, false)
+			local now = land() and open()
+			if not now then return end
+			now:fire("LOADING_SCREEN_DISABLED")
+			now:fire("PLAYER_ENTERING_WORLD", false, false)
 			self:after(H.SUMMON_ZONE_AFTER, function()
-				if not c.alive then return end
-				c:fire("ZONE_CHANGED_NEW_AREA")
-				c:fire("ZONE_CHANGED")
-			end, c, "summon zone")
-		end, c, "summon loading")
-	end, c, "summon")
+				if not now.alive then return end
+				now:fire("ZONE_CHANGED_NEW_AREA")
+				now:fire("ZONE_CHANGED")
+			end, now, "summon zone")
+		end, nil, "summon loading")
+	end, nil, "summon")
 end
 
 -- the player lands where the summon put them (summonArrival = "old", and a bot's summon)
@@ -5181,6 +5194,8 @@ end
 function World:openTrade(a, b)
 	a, b = a.player or a, b.player or b
 	if a.trade or b.trade or a.zone ~= b.zone then return false end
+	local function gone(p) return p.online == false and not (p.client and p.client.alive) end
+	if gone(a) or gone(b) then return false end -- (nobody trades with a player who has left the game)
 	local t = { money = { [a.name] = 0, [b.name] = 0 }, accepted = { [a.name] = 0, [b.name] = 0 }, a = a, b = b }
 	a.trade, b.trade = t, t
 	-- (fact chat.system.lines) the side that asks reads this line; recorded 0.17-0.36 s before its
@@ -8163,7 +8178,8 @@ function World:addClient(name, opts)
 		-- the game's own window asks the summon box again after every PLAYER_ENTERING_WORLD while a summon waits (71037:
 		-- Blizzard_Game/Vanilla/EventImplementation.lua:124, GetSummonConfirmTimeLeft() > 0). The invite box and the trade
 		-- window are not asked again: nothing there reads a waiting invite or an open trade.
-		if p.pendingSummon then
+		-- (A summon the player had already accepted is not asked again: World:confirmSummon goes on and lands him.)
+		if p.pendingSummon and not p.pendingSummon.accepted then
 			client.popups.CONFIRM_SUMMON = { which = "CONFIRM_SUMMON" }
 			local pending = p.pendingSummon -- (its end was a timer of the window that closed)
 			self:after(math.max(0, 120 - (self.time - pending.at)), function()

@@ -190,7 +190,7 @@ def report():
                 print("  %s: %s" % (title, p))
 
 
-def check():
+def check(new_later=False):
     bad = 0
     have = packs()
     if not have:
@@ -225,7 +225,7 @@ def check():
         if m and tuple(map(int, m.groups())) >= FIRST:
             if tuple(toc_files(git("show", tag + ":Wuber/Wuber.toc"))) not in lists:
                 print("reload-pack: %s has a file list no pack covers: python tools/reload-pack.py --add %s" % (tag, tag[1:]))
-                bad += 1
+                bad += 0 if new_later else 1
     return 1 if bad else 0
 
 
@@ -235,6 +235,7 @@ def main():
     g.add_argument("--add", metavar="VERSION")
     g.add_argument("--check", action="store_true")
     g.add_argument("--report", action="store_true")
+    ap.add_argument("--new-later", action="store_true", help="with --check: a release without a pack is said, and is no failure (a release branch fails)")
     a = ap.parse_args()
     if a.add:
         if not re.fullmatch(r"\d+\.\d+\.\d+", a.add):
@@ -248,7 +249,7 @@ def main():
     if a.report:
         report()
         return 0
-    return check()
+    return check(a.new_later)
 
 
 if __name__ == "__main__":

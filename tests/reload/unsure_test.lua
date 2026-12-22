@@ -10,7 +10,7 @@ for _, o in ipairs({ { who = "rider", at = "trade" }, { who = "driver", at = "tr
 	if o.who == "driver" and o.at == "accepted" then
 		-- (known red, today's addon) Wuber learns that the rider accepted from an event only (TRADE_ACCEPT_UPDATE) and does not
 		-- hear it again after the /reload: the big button waits for ever, the driver has to close the trade
-		Ride.red(name, { fails = "never happened: the big button says '^Accept 50s from Dana'", turns = "the driver's Wuber has to close or read again a trade it finds open after a /reload" },
+		Ride.red(name, { fails = "never happened: the big button says '^Accept 65s from Dana'", turns = "the driver's Wuber has to close or read again a trade it finds open after a /reload" },
 			function() Ride.play(o) end)
 	else
 		T.test(name, function() Ride.play(o) end)
@@ -19,6 +19,11 @@ end
 
 T.test("reload 2.9.0, the driver updates while the portal is up; the /reload ends the channel: the driver summons again", function()
 	Ride.play({ from = "2.9.0", who = "driver", at = "portal", channel = "gone" })
+end)
+
+-- (the invite box: the usual tests take it that it does not come back)
+T.test("reload 2.9.0, the rider updates while the driver's invite box is open; the server sends the invite again", function()
+	Ride.play({ from = "2.9.0", who = "rider", at = "invited", inviteAgain = true })
 end)
 
 -- the old file list also has an order: does this tree still load and ride when the game keeps it?

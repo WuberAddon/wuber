@@ -27,17 +27,43 @@ local function split(text)
 	return out
 end
 
-local cache = {}
-function Old.get(version)
-	if cache[version] then return cache[version] end
+-- (every test file loads this library anew: what was read is kept with the fake game, once per test program)
+H.oldWubers = H.oldWubers or { packs = {}, lists = {} }
+local cache, lists = H.oldWubers.packs, H.oldWubers.lists
+
+local function dirOf(version) return H.ADDONS.Wuber .. "@" .. version .. "/Wuber" end -- (the folder's name starts as this tree's does, so the fake game takes the old code for Wuber's too)
+local function openPack(version)
 	local path = Old.DIR .. "/wuber-" .. version .. ".pack"
 	local f = io.open(path, "rb")
 	if not f then error("no pack of the released " .. version .. ": " .. path .. " (python tools/reload-pack.py --add " .. version .. ")", 0) end
+	return f, path
+end
+
+-- the code files of a release, lower case, in a set: read from the pack's first block (its .toc) alone. A test file asks this while
+-- the test program collects its tests, also when none of them will run, so it must cost nothing.
+local function listed(version)
+	if lists[version] then return lists[version] end
+	local f, path = openPack(version)
+	local head, name, block = f:read("*l"), f:read("*l"), f:read("*l")
+	local n = tonumber(tostring(block):match("^text (%d+) Wuber%.toc$"))
+	if head ~= "wuber-pack 1" or name ~= "version " .. version or not n then error("not a pack of " .. version .. ": " .. path, 0) end
+	local toc = {}
+	for i = 1, n do toc[i] = f:read("*l") end
+	f:close()
+	H.memFiles[dirOf(version) .. "/Wuber.toc"] = table.concat(toc, "\n") .. "\n"
+	local set = {}
+	for _, file in ipairs(H.tocFiles("Wuber", dirOf(version))) do set[file:lower()] = true end
+	lists[version] = set
+	return set
+end
+
+function Old.get(version)
+	if cache[version] then return cache[version] end
+	local f, path = openPack(version)
 	local lines = split(f:read("*a"))
 	f:close()
 	if lines[1] ~= "wuber-pack 1" or lines[2] ~= "version " .. version then error("not a pack of " .. version .. ": " .. path, 0) end
-	-- (the folder's name starts as this tree's does, so the fake game takes the old code for Wuber's too)
-	local o = { version = version, dir = H.ADDONS.Wuber .. "@" .. version .. "/Wuber", code = {}, media = {}, known = {}, list = {} }
+	local o = { version = version, dir = dirOf(version), code = {}, media = {}, known = {}, list = {} }
 	local i = 3
 	while i <= #lines do
 		local kind, a, b = lines[i]:match("^(%a+) (%S+) ?(.*)$")
@@ -136,7 +162,7 @@ end
 
 -- this tree's code files (or those of a copy in dir) a game started with that release does not load; extra: names it knows as well
 function Old.missing(version, dir, extra)
-	local known, out = Old.get(version).known, {}
+	local known, out = listed(version), {}
 	local more = {}
 	for _, k in ipairs(extra or {}) do more[k:lower()] = true end
 	for _, file in ipairs(H.tocFiles("Wuber", dir)) do
