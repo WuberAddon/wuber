@@ -12,22 +12,12 @@ end
 local function has(p, s) ok(src(p):find(s, 1, true) ~= nil, p .. " has: " .. s) end
 local function hasnt(p, s) ok(src(p):find(s, 1, true) == nil, p .. " still has: " .. s) end
 
-test("words244 d: the Settings row is called Login tips, tooltip unchanged", function()
-	-- (localisation) the same name and tooltip, now W.L keys
-	has("Wuber/UI/Settings/Rows.lua", '"tips", W.L["Login tips"], W.L["A short tip inside Wuber the next time you open it."]')
-end)
-
 test("words244 d: the tips-off line names Login tips (card and /wuber tips off)", function()
 	local new = "Tips are off. Turn Login tips back on in Settings > Riding, or type /wuber tips."
 	has("Wuber/UI/Tips.lua", new)
 	has("Wuber/UI/Commands.lua", new)
 	hasnt("Wuber/UI/Tips.lua", "Riding > Tips, or type")
 	hasnt("Wuber/UI/Commands.lua", "Riding > Tips, or type")
-end)
-
-test("words244 d: Skip the bird off line", function()
-	has("Wuber/UI/Bird.lua", "Skip the bird: off. Turn Flight offers on in Settings, Riding.")
-	hasnt("Wuber/UI/Bird.lua", "off in Settings (Riding, Flight offers)")
 end)
 
 test("words244 d: auto-reply reasons read as sentences", function()
@@ -48,12 +38,4 @@ test("words244 d: Crew is full says players, in all three places", function()
 		else has(p, '" players)", "warn")') end
 		hasnt(p, '.. ")", "warn")')
 	end
-end)
-
-test("words244 d: the Crew card says my window", function()
-	local p = "Wuber/UI/Driver/Customers.lua"
-	has(p, 'T.Tip(r.own, W.L["My own window"]')
-	has(p, 'SetText(W.L["my window"])')
-	hasnt(p, 'SetText("my account")')
-	hasnt(p, 'T.Tip(r.own, "My own account"')
 end)

@@ -1,5 +1,6 @@
 local T = ...
 local test, eq, ok, H, clean = T.test, T.eq, T.ok, T.H, T.clean
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 
 -- 2.7.2: the danger shield says what it means. The word "PvP" (also a realm type) is on no part of it: the driver
 -- card and its tooltip, the booking sheet's danger card, the ride alert or the driver's own chip. The card shows the
@@ -68,18 +69,17 @@ test("danger words: the booking sheet's danger card is amber for enemies seen, r
 	d.danger, d.dangerSecs = 1, 30
 	r.W.UI.Show("confirm", "mia runner")
 	w:advance(1.5)
-	local s = r.W.UI.state.screens.confirm
-	ok(H.visible(s.pvp), "the danger card")
-	eq(s.pvp.head.wuberText, HEAD, "head")
-	eq(s.pvp.wuberTip.title, HEAD, "its tooltip's head")
-	noPvP(s.pvp.wuberTip.title, "the card's tooltip")
-	ok(colourOf(r, s.pvp.head, "amber") and colourOf(r, s.pvp.mark, "amber"), "amber at level 1")
+	-- the warning's head, wherever the driver's page draws it
+	local function head()
+		return P.says(r, HEAD) or error("the page doesn't say \"" .. HEAD .. "\": " .. P.words(r))
+	end
+	ok(colourOf(r, head(), "amber"), "amber at level 1")
+	noPvP(P.words(r), "the page")
 	d.danger, d.dangerSecs = 2, 120
 	r.W.UI.Refresh(true)
 	w:advance(1)
-	ok(colourOf(r, s.pvp.head, "red") and colourOf(r, s.pvp.mark, "red"), "red at level 2")
-	noPvP(s.pvp.head.wuberText, "head")
-	noPvP(s.pvp.body.wuberText, "body")
+	ok(colourOf(r, head(), "red"), "red at level 2")
+	noPvP(P.words(r), "the page in a fight")
 	clean(w)
 end)
 

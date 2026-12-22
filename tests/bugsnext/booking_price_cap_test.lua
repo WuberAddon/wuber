@@ -4,6 +4,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 local ANA, BEA, CAL, TESTCHAR = T.ANA, T.BEA, T.CAL, T.TESTCHAR
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local PLACE = "Booty Bay"
 local CHANGED = "Their price has just changed."
 
@@ -38,15 +39,15 @@ end
 
 local function onPlace()
 	local w, r, toasts = setup()
-	local b = r.W.UI.state.screens.confirm.request
-	return w, r, toasts, b, function() return b.label:GetText() or "" end
+	local b = P.request(r)
+	return w, r, toasts, b, function() return P.words(r, b) end
 end
 
 local function onHome()
 	local w, r, toasts = setup(true)
-	local go = r.W.UI.state.screens.home.where.go
-	eq(go.place, PLACE, "setup: Where to? has the place picked")
-	return w, r, toasts, go, function() return go.sub:GetText() or "" end
+	local go = P.request(r)
+	ok(P.words(r, go):find(PLACE, 1, true) or P.sees(r, PLACE), "setup: Where to? has the place picked")
+	return w, r, toasts, go, function() return P.words(r, go) end
 end
 
 local function overlayUp(r, button)

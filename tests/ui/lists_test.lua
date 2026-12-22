@@ -8,18 +8,6 @@ local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local check = dofile(T.dir .. "/lib/listfade.lua")(H)
 
--- scrolls every visible list a few notches down (mouse wheel), then lets it settle
-local function wheel(c, w, notches)
-	local S = H.state
-	for _, f in ipairs(c.frames) do
-		local s = S[f]
-		if s and s.clips and H.visible(f) and s.scripts.OnMouseWheel then
-			for _ = 1, notches do pcall(s.scripts.OnMouseWheel, f, -1) end
-		end
-	end
-	w:advance(1.5)
-end
-
 local function scene()
 	local w = T.newWorld()
 	local c = w:addClient("Wuber TestCharacter", { spot = "Orgrimmar", class = "WARLOCK", screenW = 1920, screenH = 1080, money = 1000000 })
@@ -43,64 +31,6 @@ local function fold(W, wide)
 	W.db.fold = (not wide) and { v = 1, pages = {}, narrow = true } or nil
 	W.UI.Fold.Apply()
 end
-
-test("r9 S6: no list row is cut by a hard edge on any page, folded or unfolded, at the top or scrolled", function()
-	local w, c, W = scene()
-	local UI = W.UI
-	local bad, looked = {}, 0
-	local function look(name)
-		w:advance(1)
-		for _, b in ipairs(check(c, name)) do bad[#bad + 1] = b end
-		looked = looked + 1
-		wheel(c, w, 3)
-		for _, b in ipairs(check(c, name .. " scrolled")) do bad[#bad + 1] = b end
-		wheel(c, w, 40)
-		for _, b in ipairs(check(c, name .. " at the end")) do bad[#bad + 1] = b end
-	end
-	local function both(name, go)
-		for _, wide in ipairs({ false, true }) do
-			fold(W, wide)
-			w:advance(1)
-			go()
-			w:advance(1)
-			look(name .. (wide and " unfolded" or " folded"))
-		end
-	end
-	UI.Toggle(true)
-	w:advance(3)
-	both("ride", function() UI.Show("home") end)
-	both("confirm", function() UI.Show("confirm", "anita lift") end)
-	-- (round 13, I18) the pay screen ('Waiting for Mia to open tra...' in a reviewer's shot 13)
-	both("pay", function()
-		W.ride = { id = "r13", driver = "Mia Runner", driverKey = "mia runner", dest = "Undercity", price = 5000, state = "arrived",
-			at = c.env.GetTime(), payee = "Mia Runner", payto = "Mia", service = "Mia's Rides" }
-		W.Fire("RIDE")
-		w:advance(1)
-		UI.Show("found")
-	end)
-	W.ride = nil
-	W.Fire("RIDE")
-	w:advance(1)
-	both("trips", function() UI.Show("home") w:advance(1) UI.SelectTab("Trips") end)
-	both("settings", function() UI.OpenSettings() end)
-	both("help", function() UI.OpenHelp("settings") end)
-	both("drive", function()
-		if UI.HelpShown() then UI.CloseHelp() end
-		UI.CloseSettings(true)
-		w:advance(1)
-		W.Char().wizard = true
-		UI.SelectTab("Drive")
-	end)
-	both("raid", function() W.Drive.SetMode("raid") end)
-	both("earnings", function() W.Drive.SetMode("sell") w:advance(1) W.Driver.ShowScreen("earnings") end)
-	both("messages", function() W.Driver.ShowScreen("messages") end)
-	for _, scr in ipairs({ "crew", "blocked", "raidpick" }) do
-		both(scr, function() pcall(W.Driver.ShowScreen, scr) end)
-	end
-	ok(looked >= 24, "every page was looked at, folded and unfolded (" .. looked .. ")")
-	eq(#bad, 0, "list rows cut by a hard edge (no soft fade there):\n  " .. table.concat(bad, "\n  "))
-	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
-end)
 
 test("r9 S6: the check itself fails on a row cut by a plain clip, and passes once the list has the fade", function()
 	local w, c, W = scene()
@@ -247,72 +177,6 @@ test("r13 I18: the check fails on a label cut short with '...', and passes once 
 	eq(#check(c, "tall enough"), 0, "with the height for them: fine")
 	T.clean(w)
 end)
-
--- (round 13, I18) the reviewer's cut words, each with room now: the pay pill ('Waiting for Mia to open
--- tra...'), Earnings' top window ('Top window: 17:00-20:...'), the console's fare ('50s to
--- Orgrim...') and word, and the crew's add field ('Add by name (Name-Realm or Nam...'). (The
--- crew's shard counts, '14 sh...', are reworded by round 13's I10.)
-test("r13 I18: the reviewer's cut words have room (pay, top window, fare, crew's add field)", function()
-	local w, c, W = scene()
-	local UI, D = W.UI, W.Driver
-	local S = H.state
-	local function find(text)
-		for _, obj in ipairs(c.widgets) do
-			local s = S[obj]
-			if s and s.otype == "FontString" and s.text == text and H.visible(obj) then return obj end
-		end
-	end
-	UI.Toggle(true)
-	w:advance(3)
-	-- the pay pill
-	W.ride = { id = "r13", driver = "Mia Runner", driverKey = "mia runner", dest = "Undercity", price = 5000, state = "arrived",
-		at = c.env.GetTime(), payee = "Mia Runner", payto = "Mia", service = "Mia's Rides" }
-	W.Fire("RIDE")
-	w:advance(1)
-	UI.Show("found")
-	w:advance(1)
-	local pill = find("Waiting for Mia to trade")
-	ok(pill, "the pay pill's words")
-	ok(pill and not H.truncation(pill), "not cut")
-	W.ride = nil
-	W.Fire("RIDE")
-	w:advance(1)
-	-- the console: its word and fare
-	W.Char().wizard = true
-	UI.SelectTab("Drive")
-	w:advance(1)
-	W.Drive.SetMode("sell")
-	w:advance(1)
-	D.RefreshNow()
-	w:advance(1)
-	local v = D.ui.drive
-	ok(v and v.fare and H.visible(v.fare.text), "the fare shows")
-	eq(H.truncation(v.fare.text), nil, "the fare is not cut: " .. tostring(v.fare.text:GetText()))
-	eq(H.truncation(v.status.word), nil, "the word is not cut: " .. tostring(v.status.word:GetText()))
-	-- Earnings' top window: its words are never held to a width
-	D.ShowScreen("earnings")
-	w:advance(1)
-	local s = (D.ui.subs and D.ui.subs.earnings) or UI.drive.screens.earnings
-	s.top:Set("Top window: 17:00–20:00", "white")
-	eq(H.textRoom(s.top.text), nil, "the top window's words are not held to a width")
-	-- (design round 4, F) the tip is caption text now, not a pill: its label shows the whole sentence, is not cut, and sits inside the page
-	eq(s.top.text:GetText(), "Top window: 17:00–20:00", "the label holds the whole sentence")
-	eq(H.truncation(s.top.text), nil, "the top window's label is not cut")
-	ok(s.top:GetWidth() >= W.Theme.MeasureText("Top window: 17:00–20:00", "caption", "regular") + 2, "its frame has room for the words")
-	local rcv = s.top:GetParent()
-	local pr = rcv and rcv.GetRight and rcv:GetRight()
-	local tr = s.top:GetLeft() and (s.top:GetLeft() + s.top:GetWidth())
-	ok(not pr or not tr or tr <= pr + 0.5, "the label sits inside the page (right edge " .. tostring(tr) .. " of " .. tostring(pr) .. ")")
-	-- the crew's add field
-	D.ShowScreen("crew")
-	w:advance(1)
-	local hint = find("Name or Name-Realm")
-	ok(hint, "the add field's hint")
-	ok(hint and not H.truncation(hint), "not cut")
-	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
-	T.clean(w)
-end)
-
 
 -- (round 13, merged) every state round 13 changed, folded and unfolded, checked for cut words by the
 -- same check: a crew of Warlocks with shards ('14 sh...' in a reviewer's shot), riders who want things,

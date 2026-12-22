@@ -2,6 +2,7 @@
 -- reload survival, same-second post-reset earnings, Settings UI confirm/cancel flow, zero network.
 local T = ...
 local H, test, ok, eq = T.H, T.test, T.ok, T.eq
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 
 local CONFIRM_TEXT = "Set your Wuber earnings back to 0? Your settings, badges, titles and trip count stay."
 
@@ -464,6 +465,7 @@ test("reset earnings: Settings Driving row, search, Cancel no-op, Reset executes
 	-- Build Earnings screen to verify UI refresh after Reset
 	UI.ShowDrive("earnings")
 	w:advance(0.5)
+	local pageBefore = P.words(c, P.page(c))
 	UI.OpenSettings("driving")
 	w:advance(0.5)
 	scrollToRow()
@@ -480,14 +482,22 @@ test("reset earnings: Settings Driving row, search, Cancel no-op, Reset executes
 	eq(DR.cut.gold, 0, "UI Reset zeroes cut.gold")
 	local _, todayCopper = D.Today()
 	eq(todayCopper, 0, "D.Today reflects 0 after UI Reset")
-	local earn = W.UI.drive and W.UI.drive.screens and W.UI.drive.screens.earnings
-	if earn then
-		earn.update()
-		eq(earn.per:GetText(), "0g", "Earnings per-hour shows 0g after reset")
-		ok(tostring(earn.stats:GetText()):find("0g", 1, true), "Earnings stats shows 0g after reset")
-		ok(tostring(earn.allTime:GetText()):find("0g", 1, true), "Earnings All time shows 0g after reset")
-		ok(not earn.bestShift:IsShown(), "Earnings Best shift hidden after reset")
+	UI.CloseSettings(true)
+	UI.ShowDrive("earnings")
+	w:advance(0.5)
+	-- every sum of money the page said before is gone from it, but for the ones she chose herself: what she asks for a ride, tonight's
+	-- goal, the target an hour and the place of its slider
+	local page = P.words(c, P.page(c))
+	local still, was, own = P.sums(page), 0, { ["0g"] = true, ["10g"] = true }
+	for _, copper in ipairs({ W.Char().price, W.Char().goal, W.db.drive.opts.target }) do own[W.Money(copper)] = true end
+	for sum in pairs(P.sums(pageBefore)) do
+		if not own[sum] then
+			was = was + 1
+			ok(not still[sum], "the Earnings page still says " .. sum .. ": " .. page)
+		end
 	end
+	ok(was >= 3, "control: before the reset the page told of money: " .. pageBefore)
+	ok(still["0g"], "and now it says 0g: " .. page)
 
 	-- Closing Settings or switching sections hides an open confirm step and restores the row pill
 	UI.OpenSettings("driving")

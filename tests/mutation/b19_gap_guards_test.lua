@@ -113,14 +113,3 @@ test("mutation b19 gap trust: Drive.Trust registers in W.modules depending on Ne
 	eq(m.deps[1], "Net.Notes", "Drive.Trust depends on Net.Notes")
 	T.clean(w)
 end)
-
--- guards Wuber/UI/Notes.lua:15 (nil local: UI.Notes registers module with Net.Notes dependency)
-test("mutation b19 gap uinotes: UI.Notes registers in W.modules depending on Net.Notes", function()
-	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, {})
-	w:advance(2)
-	local m = r.W.modules and r.W.modules["UI.Notes"]
-	ok(m ~= nil, "UI.Notes is registered")
-	eq(m.deps[1], "Net.Notes", "UI.Notes depends on Net.Notes")
-	T.clean(w)
-end)

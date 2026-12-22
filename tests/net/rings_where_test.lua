@@ -5,6 +5,7 @@
 -- Helpers: tests/lib/rings.lua (R.onLists: both switches on); the scene helpers are the same as in rings_fix_protocol_test.lua.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local R = dofile(T.dir .. "/lib/rings.lua")(T)
 local TESTCHAR = T.TESTCHAR
 
@@ -100,8 +101,7 @@ test("rings where: with only told rows, 'Where to?' whispers a told open driver,
 	local RR = r.W.Mod("Net.RingRider")
 	eq(RR.home(), r.W.Key(LH), "her home took her")
 	ok(RR.isTold(r.W.drivers[r.W.Key(A)]) and RR.isTold(r.W.drivers[r.W.Key(B)]), "both rows are told")
-	local home = r.W.UI.state.screens.home
-	eq(home.where.count:GetText(), "No driver is open right now.", "told rows are not counted before they answer")
+	ok(P.says(r, "No driver is open right now."), "told rows are not counted before they answer: " .. P.words(r))
 	w:advance(6)
 	local n, to = plainQsTo(w, r, { A, B }, t0)
 	ok(n >= 1 and n <= 2, "one or two plain questions to the told drivers: " .. n)
@@ -113,10 +113,10 @@ test("rings where: with only told rows, 'Where to?' whispers a told open driver,
 	r.W.UI.RefreshNow()
 	ok(not RR.isTold(r.W.drivers[r.W.Key(A)]), "her own D made Ann first-hand")
 	ok(RR.isTold(r.W.drivers[r.W.Key(B)]), "Bea is still hearsay")
-	eq(home.where.count:GetText(), "1 driver open right now", "Ann is counted, Bea is not")
+	ok(P.says(r, "1 driver open right now"), "Ann is counted, Bea is not: " .. P.words(r))
 	r.W.Mod("UI.Kit").ui.wherePlace = SPOT
 	r.W.UI.RefreshNow()
-	eq(home.where.go.title:GetText(), "Summon me", "the button offers a summon")
+	ok(P.button(r, "Summon me"), "the button offers a summon")
 	local plan = r.W.Booking.Plan(SPOT, 100000)
 	eq(#plan.drivers, 1, "the booking finds one driver")
 	eq(plan.drivers[1] and plan.drivers[1].key, r.W.Key(A), "and it is Ann, never the silent told row")

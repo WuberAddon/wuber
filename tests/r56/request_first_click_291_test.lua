@@ -6,6 +6,7 @@
 --      game's GetMouseFoci, and a missed click keeps its name.
 local T = ...
 local H, test, ok, eq = T.H, T.test, T.ok, T.eq
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local AKEY = "anita lift"
 local AGAIN = "One moment - click Request again"
 
@@ -42,7 +43,7 @@ test("2.9.1 request first click: the overlay is on the Request button during Con
 	local ui = r.W.UI.state
 	ok((tonumber(ui.animUntil) or 0) > r.env.GetTime(), "the card is still sliding up (animUntil ahead)")
 	local b = r.env.WuberRequestButton
-	local pill = ui.screens.confirm.request
+	local pill = P.request(r)
 	ok(b and b:IsShown(), "the Request overlay is shown during the slide")
 	eq(r:topAt(pill), b, "the frame on top at the Request button is its secure overlay, mid-slide")
 	T.clean(w)
@@ -53,7 +54,7 @@ test("2.9.1 request first click: a click during Confirm's slide-up books at once
 	reopen(w, r)
 	local ui = r.W.UI.state
 	ok((tonumber(ui.animUntil) or 0) > r.env.GetTime(), "the card is still sliding up")
-	r:clickOn(ui.screens.confirm.request)
+	r:clickOn(P.request(r))
 	w:advance(1)
 	ok(not said(toasts, AGAIN), "no \"" .. AGAIN .. "\" (toasts: " .. table.concat(toasts, " | ") .. ")")
 	eq(#T.msgs(w, "R", T.TESTCHAR), 1, "one click sent the request")
@@ -65,7 +66,7 @@ test("2.9.1 request first click: the overlay follows the pill to where the slide
 	reopen(w, r)
 	w:advance(1)
 	local b = r.env.WuberRequestButton
-	local pill = r.W.UI.state.screens.confirm.request
+	local pill = P.request(r)
 	eq(r:topAt(pill), b, "after the slide the overlay lies over the pill")
 	eq(r.W.UI.RequestButtonState(), "ready")
 	T.clean(w)
@@ -73,7 +74,7 @@ end)
 
 -- another addon's frame over the Request button, on top of the overlay
 local function blocker(r, name)
-	local pill = r.W.UI.state.screens.confirm.request
+	local pill = P.request(r)
 	local f = r.env.CreateFrame("Frame", name, r.env.UIParent)
 	f:SetFrameStrata("TOOLTIP")
 	f:SetAllPoints(pill)
@@ -102,7 +103,7 @@ test("2.9.1 request first click: an unnamed frame on top is named by its named p
 	local holder = r.env.CreateFrame("Frame", "SomeAddonHolder", r.env.UIParent)
 	holder:SetAllPoints(r.env.UIParent)
 	holder:Show()
-	local pill = r.W.UI.state.screens.confirm.request
+	local pill = P.request(r)
 	local f = r.env.CreateFrame("Button", nil, holder)
 	f:SetFrameStrata("TOOLTIP")
 	f:SetAllPoints(pill)
@@ -118,7 +119,7 @@ end)
 test("2.9.1 request first click: a missed click keeps the name of the frame the game had on top", function()
 	local w, r, _, toasts = setup()
 	local ui = r.W.UI.state
-	local pill = ui.screens.confirm.request
+	local pill = P.request(r)
 	ui.moving = true -- (OnDragStop never came: the overlay is off, the click falls on the pill)
 	r.W.UI.SyncSecure()
 	r:hoverOn(pill)
@@ -147,7 +148,7 @@ end)
 test("2.9.1 request first click: legacy GetMouseFocus fallback names covering frame when pointer is over Request", function()
 	local w, r = setup()
 	local env = r.env
-	local pill = r.W.UI.state.screens.confirm.request
+	local pill = P.request(r)
 	local foci, focus = env.GetMouseFoci, env.GetMouseFocus
 	env.GetMouseFoci = false
 	env.GetMouseFocus = function() return { GetName = function() return "LegacyFocusBlocker" end } end
@@ -163,7 +164,7 @@ end)
 test("2.9.1 request first click: synthetic RequestMissed records covering frame and ignores WorldFrame", function()
 	local w, r = setup()
 	local ui = r.W.UI.state
-	local pill = ui.screens.confirm.request
+	local pill = P.request(r)
 	local b = r.env.WuberRequestButton
 	local other = r.env.CreateFrame("Frame", "OtherAddonBlocker", r.env.UIParent)
 	local origFoci = r.env.GetMouseFoci
