@@ -8,7 +8,7 @@
 --   W.ValidDest, W.WorldPos, W.PlaceWorld, W.CROSSINGS, W.SUMMON_SECS, W.TravelSaved, W.TimeValue,
 --   W.PLACES_WIRE_MAX, W.PlaceSide, W.PlaceUsable, W.PlaceWire, W.PlaceWireText, W.PlaceMatch, W.PlaceFromWire, W.PlaceFromBeacon, W.TownNear,
 --   W.FlightMasterPlace, W.OwnWay
--- Internals: call, exact, ZONE_WORDS, SIDE_OF, F, TOWN_YARDS, nodeWorld, nearTown
+-- Internals: call, exact, ZONE_WORDS, SIDE_OF, F, TOWN_YARDS, nodeWorld, nearTown, nearOlderTown
 -- Uses: Core.Words (W.Words, the blocked-word lists)
 -- Later: (none)
 -- Events: listens (none); fires (none)
@@ -94,7 +94,8 @@ W.PLACES = {
 	P("town", "Grom'gol", 1434, 0.325, 0.290, "Stranglethorn Vale", { "grom gol", "grom", "gromgol base camp" }),
 	P("town", "Tarren Mill", 1424, 0.620, 0.200, "Hillsbrad Foothills", { "tarrenmill", "tm" }),
 	P("town", "Southshore", 1424, 0.505, 0.570, "Hillsbrad Foothills", { "south shore" }),
-	P("town", "Light's Hope Chapel", 1423, 0.810, 0.590, "Eastern Plaguelands", { "lights hope", "light hope", "lhc" }),
+	-- (2.9.5) this client's Eastern Plaguelands map is larger than the old one: the old pin (0.810, 0.590) was 520 yards off
+	P("town", "Light's Hope Chapel", 1423, 0.711, 0.486, "Eastern Plaguelands", { "lights hope", "light hope", "lhc" }),
 	P("town", "Kargath", 1418, 0.040, 0.470, "Badlands", {}),
 	P("town", "Stonard", 1435, 0.460, 0.550, "Swamp of Sorrows", {}),
 	P("town", "Hammerfall", 1417, 0.735, 0.330, "Arathi Highlands", {}),
@@ -736,6 +737,31 @@ function W.FlightMasterPlace(id)
 	return nil
 end
 
+-- (2.9.5) The older town nearest a world position, by its flight master within TOWN_YARDS (like nearTown for the 2.7.0
+-- towns): it needs no area name in English and no map pin. side: only that faction's and neutral towns (nil: any).
+local masters -- { place, continent, wx, wy } per flight master of an older town, built once from W.TAXI
+local function nearOlderTown(cont, wx, wy, side)
+	if not masters then
+		local T = type(W.TAXI) == "table" and type(W.TAXI.nodes) == "table" and W.TAXI.nodes or nil
+		if not T then return nil end
+		masters = {}
+		for id in pairs(T) do
+			local p = W.FlightMasterPlace(id)
+			local c, x, y = nodeWorld(id)
+			if c and p and p.kind == "town" and not p.taxi then masters[#masters + 1] = { p, c, x, y } end
+		end
+	end
+	local best, bestD
+	for i = 1, #masters do
+		local m = masters[i]
+		if m[2] == cont and (side == nil or m[1].side == nil or m[1].side == side) then
+			local d = math.sqrt((m[3] - wx) ^ 2 + (m[4] - wy) ^ 2)
+			if d <= TOWN_YARDS and (not bestD or d < bestD) then best, bestD = m[1], d end
+		end
+	end
+	return best
+end
+
 -- The text a place travels as. A place a 2.6.5 copy knows (the first W.PLACES_WIRE_MAX) and any text no place knows go as
 -- given. A 2.7.0 town goes as its zone (p.wire: exactly what a 2.6.5 driver standing there sends, so an older copy shows
 -- what it showed before); a town whose zone is not known here goes as the zone the player stands in when here is true (a
@@ -870,7 +896,8 @@ function W.DestHere()
 		local m, mx, my = W.MyPosition()
 		local wc, wx, wy = W.WorldPos(m, mx, my)
 		local oks, s = pcall(W.Faction) -- (never another faction's own town; no faction known: any)
-		local town = wc and nearTown(wc, wx, wy, oks and (s == "H" or s == "A") and s or nil) or nil
+		local side = oks and (s == "H" or s == "A") and s or nil
+		local town = wc and (nearTown(wc, wx, wy, side) or nearOlderTown(wc, wx, wy, side)) or nil
 		if town then return town.name, town end
 	end
 	local zone = str(call(GetRealZoneText)) or str(call(GetZoneText))
