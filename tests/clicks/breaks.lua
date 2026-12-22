@@ -29,7 +29,7 @@ local out = {
 		edits = { swap(BUTTON, "	local sx, sy = 0, 0\n", '	strata, level = "TOOLTIP", 1\n	local sx, sy = 0, 0\n'), NO_COVER_BIG } },
 	{ name = "what lies over the Drive page does not send the big button away", file = "big_button_sheets",
 		tests = { "big button: the map at FULLSCREEN_DIALOG 9950: a sheet over", "big button: the map at FULLSCREEN_DIALOG 10000: a sheet over" }, says = "the big button lies over the window",
-		edits = { NO_COVER_BIG } },
+		edits = { NO_COVER_BIG, swap(BUTTON, "local TOP_LEVEL = 0 ", "local TOP_LEVEL = 10000 ") } }, -- (at level 0 it lies under the sheets there anyway: both guards)
 	{ name = "a card over a button does not put the invisible one away", file = "sheets_over", tests = { "sheets: a login tip over" }, says = "WuberHeardButton takes the click on",
 		edits = { NO_COVER } },
 	{ name = "the first-open guide does not count as a cover", file = "sheets_over", tests = { "sheets: the first-open guide" }, says = "WuberHeardButton takes the click on",

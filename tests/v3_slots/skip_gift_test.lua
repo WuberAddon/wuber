@@ -50,6 +50,7 @@ local function to(w, d, DR, c, s)
 	c.state = s
 	if s == "summoning" or s == "waiting" then c.castAt, c.tries = d.env.GetTime(), 1 end
 	DR.Changed()
+	DR.Button.Refresh() -- (else the button still holds the plan of a moment ago, and Skip and Gift with it)
 end
 local function clean(w)
 	eq(#(w.violations or {}), 0, "nothing blocked")
@@ -64,6 +65,7 @@ for _, how in ipairs({ { "a rider with Wuber", wuber, T.TESTCHAR }, { "a rider w
 			to(w, d, DR, c, s)
 			eq(c.state, s, "control: the state")
 			local b = d.env.WuberDriveButton
+			if s == "waiting" or s == "arrived" then ok(not (b.plan and b.plan.summon), "control: the next click summons nobody") end
 			local title, macro = b.title:GetText(), H.state[b].attrs.macrotext
 			local who = DR.SkipTarget()
 			ok(who == c, "Skip and Gift are about them: " .. tostring(who and who.name))

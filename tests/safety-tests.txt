@@ -254,7 +254,7 @@ v3_sheets/old_b13_driver_sheets_messages_guards_test 5
 v3_sheets/old_b5_ui_driver_rows_draw_wizard_demand_guards_test 1
 v3_sheets/old_cut_273_title_countdown_test 2
 v3_sheets/old_trade_and_crew_wrap_test 1
-v3_slots/button_layers_test 32
+v3_slots/button_layers_test 33
 v3_slots/button_walk_test 6
 v3_slots/button_words_test 4
 v3_slots/old_b5_ui_rider_confirm_cards_guards_test 3

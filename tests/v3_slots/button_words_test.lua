@@ -1,4 +1,5 @@
--- The words on the big button stay on its card with the longest price and the longest names, where the title then takes two lines.
+-- The words on the big button stay on its card: with the longest price and the longest names, where the title takes two lines, and with a big
+-- title over two and three lines.
 -- A line of Chinese or Korean is drawn taller than its letters' size; German is the control: it fitted before and stands where it stood.
 -- Drawn with the letter sizes of the layout check (tools/preview/textlayout.lua), at 1920 x 1080.
 local T = ...
@@ -18,7 +19,7 @@ local function drawnIn(loc, fn)
 end
 
 for _, loc in ipairs({ "zhTW", "zhCN", "koKR", "deDE" }) do
-	test("button words: the longest price in " .. loc .. " stays on the card", function()
+	test("button words: the longest price and the biggest title in " .. loc .. " stay on the card", function()
 		drawnIn(loc, function()
 			local w = T.newWorld()
 			w:setLocale(loc)
@@ -36,10 +37,14 @@ for _, loc in ipairs({ "zhTW", "zhCN", "koKR", "deDE" }) do
 			local big, plan, lines = d.env.WuberDriveButton, W.Drive.Plan, 1
 			ok(W.Drive.Button.Docked(), "control: on the Drive tab")
 			local price = W.Money(1254567)
-			for _, title in ipairs({ W.Lf("Waiting for %s's %s", "Bartholomewz", price), W.Lf("Accept %s from %s", price, "Bartholomewz") }) do
+			local two = "Stranglethorn Vale, Stranglethorn Vale, Orgrimmar"
+			local three = two .. ", Stranglethorn Vale, Stranglethorn Vale"
+			for _, c in ipairs({ { W.Lf("Waiting for %s's %s", "Bartholomewz", price), "Stranglethorn Vale" }, { W.Lf("Accept %s from %s", price, "Bartholomewz"), "Stranglethorn Vale" },
+				{ W.Lf("Summon %s", "Dan"), two }, { W.L["CLICK THE PORTAL"], two }, { W.L["CLICK THE PORTAL"], three } }) do
+				local title = c[1]
 				W.Drive.Plan = function(...)
 					local p = plan(...)
-					p.title, p.sub, p.here, p.below, p.titleSize = title, "Stranglethorn Vale", nil, nil, nil
+					p.title, p.sub, p.here, p.below, p.titleSize = title, c[2], nil, nil, nil
 					return p
 				end
 				W.Drive.Button.Refresh()
@@ -50,12 +55,15 @@ for _, loc in ipairs({ "zhTW", "zhCN", "koKR", "deDE" }) do
 				local tr, sr = H.rect(t), H.rect(s)
 				local top, bottom = tr.b + t:GetStringHeight() * e, sr.b + sr.h - s:GetStringHeight() * e
 				lines = math.max(lines, t:GetNumLines())
+				if c[2] ~= "Stranglethorn Vale" then eq(s:GetNumLines(), c[2] == two and 2 or 3, "control: the lines under " .. title) end
+				if loc == "deDE" and t:GetNumLines() == 2 then eq(big.wordsAt, 3, "German: where the title stood before") end
 				ok(top <= card.b + card.h + 0.1, ("%s: the title stands %.1f above its card"):format(title, top - card.b - card.h))
-				ok(bottom >= card.b + 3 * e - 0.1, ("%s: the line under it runs %.1f into the bar"):format(title, card.b + 3 * e - bottom))
+				-- (three lines of Chinese under a title fill the card to its edge: no room is left for the bar)
+				local bar = c[2] == three and loc ~= "deDE" and 0 or 3
+				ok(bottom >= card.b + bar * e - 0.1, ("%s: the words under it end %.1f too low"):format(title, card.b + bar * e - bottom))
 				ok(tr.b >= sr.b + sr.h - 0.1, title .. ": the title is above the line under it")
 			end
 			eq(lines, 2, "control: the lines of the longer title")
-			if loc == "deDE" then eq(big.wordsAt, 3, "German: where the title stood before") end
 			eq(#w.violations, 0, "nothing blocked")
 		end)
 	end)

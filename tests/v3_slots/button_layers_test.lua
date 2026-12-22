@@ -105,7 +105,8 @@ test("button layers: with the map open the button's own tip lies over it", funct
 	S.done()
 end)
 
-for _, how in ipairs({ { "made smaller", function(UI) UI.SetSize("small") end }, { "folded or unfolded", function(UI) UI.Fold.Toggle() end } }) do
+for _, how in ipairs({ { "made smaller", function(UI) UI.SetSize("small") end, function(UI) UI.SetSize("large") end },
+	{ "folded or unfolded", function(UI) UI.Fold.Toggle() end, function(UI) UI.Fold.Toggle() end } }) do
 	test("button layers: in a fight the window is " .. how[1] .. ": the button left behind takes no click over it, from the next frame on", function()
 		local S = B.setup(MAPS[1])
 		local w, d, UI = S.w, S.d, S.W.UI
@@ -115,15 +116,22 @@ for _, how in ipairs({ { "made smaller", function(UI) UI.SetSize("small") end },
 		S.front("at first")
 		w:enterCombat(d)
 		w:advance(1)
-		how[2](UI)
-		w:advance(0.05)
 		-- (its old place may stick out of the smaller window: over the world nothing can take the mouse off it)
 		local function over(when)
 			for _, f in ipairs(O.faults(d)) do ok(f:find("takes the click on nothing", 1, true), when .. ": " .. f) end
 		end
-		over("in the next frame")
-		w:advance(1.5)
-		over("at rest")
+		-- (the dock looks once a second by itself: at five moments of that second, so it can't be its look that helps)
+		for i = 1, 5 do
+			how[2](UI)
+			w:advance(0.05)
+			over("in the next frame, " .. i)
+			w:advance(1.5)
+			over("at rest")
+			if how[3] then how[3](UI) end
+			w:advance(1.6 + 0.05)
+			S.front("back in its size")
+		end
+		how[2](UI)
 		w:leaveCombat(d)
 		w:advance(1.5)
 		S.front("after the fight")
@@ -243,3 +251,21 @@ for _, first in ipairs({ "nothing", "a sheet has come and gone", "a sheet is ope
 		S.done()
 	end)
 end
+
+-- the game itself puts a window in front when it is shown (a key opens it): no click tells the button of it
+test("button layers: in a fight the window comes over the button without a click: it is under it again within a second", function()
+	local S = B.setup(MAPS[1], nil, true)
+	local w, d, win = S.w, S.d, S.W.UI.state.win
+	w:enterCombat(d)
+	w:advance(1)
+	B.openMap(d, MAPS[2], true)
+	w:advance(1.2)
+	win:SetFrameLevel(S.big:GetFrameLevel() + 20)
+	ok(not O.above(S.big, S.slot), "control: the window is over the button")
+	w:advance(1.2)
+	S.front("a second later")
+	w:leaveCombat(d)
+	w:advance(1.5)
+	S.front("after the fight")
+	S.done()
+end)

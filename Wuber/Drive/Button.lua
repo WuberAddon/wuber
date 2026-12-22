@@ -104,6 +104,15 @@ local function stepTitleTo(t, T, px)
 	t.wuberBase = wasBase
 end
 
+-- (3.0.0) How much taller than its letters' size the game draws a line of this label: nothing in Wuber's own font, about a tenth in the
+-- Chinese and Korean clients' fonts, where the title stood above the card.
+local function lineTaller(fs, px)
+	local T, own = W.Theme, type(W.Locale) == "table" and W.Locale.font or nil
+	if not own or not T.Try then return 1 end
+	local h, n = num(T.Try(fs, "GetStringHeight")), math.max(1, tonumber(T.Try(fs, "GetNumLines")) or 1)
+	local size = n * T.DrawnSize(px) + (n - 1) * T.Spacing(px)
+	return h and size > 0 and math.min(1.5, math.max(1, h / size)) or 1
+end
 layoutWords = function(b)
 	local T, t, s = W.Theme, b.title, b.sub
 	if not (T and T.DrawnSize and T.Spacing and T.MeasureText and T.Lines and t and s) then return end
@@ -133,14 +142,12 @@ layoutWords = function(b)
 			pcall(t.SetWordWrap, t, false)
 			tl = 1
 		end
-		local th = tl * T.DrawnSize(tpx) + (tl - 1) * T.Spacing(tpx)
-		-- (3.0.0) two lines stand taller than their letters' size: the game's own height counts, or the title stands above the card
-		-- (Chinese and Korean with a long price)
-		if tl >= 2 then th = math.max(th, math.ceil(num(T.Try and T.Try(t, "GetStringHeight")) or 0)) end
+		local tTall, sTall = lineTaller(t, tpx), lineTaller(s, spx)
+		local th = math.ceil(tTall * (tl * T.DrawnSize(tpx) + (tl - 1) * T.Spacing(tpx)))
 		-- Under a 2-line title on a slim button, reserve room for 2 sub lines so a borderline real wrap stays above the bar,
 		-- where there is room for them.
-		if tl >= 2 and hasSub and sl < 2 and th + 2 + 2 * T.DrawnSize(spx) + T.Spacing(spx) <= usable then sl = 2 end
-		local sh = hasSub and (sl * T.DrawnSize(spx) + (sl - 1) * T.Spacing(spx)) or 0
+		if tl >= 2 and hasSub and sl < 2 and th + 2 + sTall * (2 * T.DrawnSize(spx) + T.Spacing(spx)) <= usable then sl = 2 end
+		local sh = hasSub and math.ceil(sTall * (sl * T.DrawnSize(spx) + (sl - 1) * T.Spacing(spx))) or 0
 		local gap = hasSub and 4 or 0
 		local total = th + gap + sh
 		if hasSub and total > usable - 2 then gap, total = 2, th + 2 + sh end
@@ -150,7 +157,7 @@ layoutWords = function(b)
 			for i = #T.SCALE, 1, -1 do
 				local cand = T.SCALE[i]
 				if cand < tpx and cand >= bodyPx then
-					local cth = T.DrawnSize(cand)
+					local cth = math.ceil(tTall * T.DrawnSize(cand))
 					local ctot = cth + gap + sh
 					if ctot <= usable or cand == bodyPx then
 						stepTitleTo(t, T, cand)
@@ -160,6 +167,7 @@ layoutWords = function(b)
 				end
 			end
 		end
+		if hasSub and total > usable then gap, total = 0, th + sh end
 		-- Centre inside the slim button above the 3px bottom accent bar (center is +1.5 from LEFT).
 		local top = math.min(h / 2, math.max(-h / 2 + 3 + total, total / 2 + 1.5))
 		ty = math.floor(top - th + 0.5)
