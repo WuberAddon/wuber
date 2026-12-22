@@ -16,7 +16,7 @@
 --   buildStatus, planStatus, layStatus, drawStatus, buildModeBar
 -- Uses: (none)
 -- Later: UI.Kit (UI.MayOpen, UI.OtherCardUp, UI.ToastShowing, UI.InCinematic, rideActive), UI.WhatsNew (PlaceBeside), UI.Driver.Rows (textW),
---   UI.Driver.Build (D.FuelGauge), UI.Driver.Draw (D.PaintFuel, D.RaidTonight), UI.Driver.Console (D.PillKind, D.PillWord, D.ShowSheet,
+--   UI.Driver.Build (D.FuelGauge, D.PaintFuel), UI.Driver.Draw (D.RaidTonight), UI.Driver.Console (D.PillKind, D.PillWord, D.ShowSheet,
 --   D.ShowScreen, D.Refresh)
 -- Events: listens On PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED, PLAYER_CONTROL_LOST, ZONE_CHANGED_NEW_AREA, PLAYER_ENTERING_WORLD,
 --   Listen DRIVE_MODE (2.3: fires PAGE), SETTINGS, DRIVE_LOG, DRIVE, RIDE, MAYOPEN_CLOSED, DRIVE_EARNINGS_RESET; fires SETTINGS, PAGE; the built tab `ui` (old line 52) is owned by UI.Driver.Console;

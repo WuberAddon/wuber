@@ -1,13 +1,14 @@
 -- Module: UI.Driver.Build
--- Purpose: Building the console: middle list (the queue's card, v.qcards), crew chips,
+-- Purpose: The fuel gauge and the open header, built and painted. Building the console: middle list (the queue's card, v.qcards), crew chips,
 --   (2.6.0 look) its cards flat (FLAT, T.FlatCard: see-through on the window's art, a 1 px "line" edge; Mod.FLAT for UI.Driver.Draw),
 --   the "Your business" list (v.business, v.links: the five pages as rows at the end of the page),
 --   welcome and provider views. (The status line and the mode bar: UI.Driver.State. The big button's place, Skip and the controls:
 --   UI.Driver.Console.)
--- API: D.FuelGauge, D.HeroFill, D.HERO_LOOK, D.BuildOpenHeader
--- Internals: buildConsole, buildProvider, buildWelcome, crewChip, paintWelcome, FLAT, HERO
+-- API: D.FuelGauge, D.FuelInfo, D.PaintFuel, D.HeroFill, D.HERO_LOOK, D.BuildOpenHeader, D.OpenHeaderState, D.PaintOpenHeader
+-- Internals: buildConsole, buildProvider, buildWelcome, crewChip, drawOpenHeader, paintWelcome, FLAT, HERO
 -- Uses: UI.Driver.State, UI.Driver.Rows
--- Later: UI.Driver.Console (buildSlot, buildControls, D.Refresh, D.ShowScreen)
+-- Later: UI.Driver.Console (buildSlot, buildControls, D.Refresh, D.ShowScreen, D.WrapLines, D.SheetOpen), UI.Driver.Raid (D.RaidSummoners),
+--   UI.Driver.Reach (D.ReachSheetUp)
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/ui/driver/build_test.lua
@@ -19,12 +20,15 @@ local Mod = W.Module("UI.Driver.Build", { "UI.Driver.State", "UI.Driver.Rows" })
 local StateMod = W.Mod("UI.Driver.State")
 local RowsMod = W.Mod("UI.Driver.Rows")
 local ConsoleMod = W.Mod("UI.Driver.Console")
-local Char, IsOpen, IsWarlock, N = StateMod.Char, StateMod.IsOpen, StateMod.IsWarlock, StateMod.N
+local Char, Crew, Dest, IsOpen = StateMod.Char, StateMod.Crew, StateMod.Dest, StateMod.IsOpen
+local IsPaused, IsWarlock, List, LivePrice, N = StateMod.IsPaused, StateMod.IsWarlock, StateMod.List, StateMod.LivePrice, StateMod.N
 local MAX_ROWS, PAD, QROW_H, RaidMode = StateMod.MAX_ROWS, StateMod.PAD, StateMod.QROW_H, StateMod.RaidMode
 local S, SLOT_W, TOP_FIXED, call, dr = StateMod.S, StateMod.SLOT_W, StateMod.TOP_FIXED, StateMod.call, StateMod.dr
 local money, safeScript, short = StateMod.money, StateMod.safeScript, StateMod.short
 local toast = StateMod.toast
 local buildStatus, buildModeBar = StateMod.buildStatus, StateMod.buildModeBar
+-- (the redraw counter is StateMod.drawEpoch, read each time: it counts up)
+local ensureDrawHooks, placeAt, setShown = StateMod.ensureDrawHooks, StateMod.placeAt, StateMod.setShown
 local textW = RowsMod.textW
 local T = W.Theme
 local A = T.Animate
@@ -114,6 +118,92 @@ function D.FuelGauge(parent, w, h, px)
 		return tip
 	end)
 	return g
+end
+
+-- (2.3) The fuel gauge's number, colour, tip and fill (0..1). The number is my own
+-- Soul Shards when I'm a Warlock selling, else the summoners' total (a runner who isn't a
+-- Warlock; raid summons). Violet above 2 x lowShards, amber at or below it, red at or below
+-- lowShards, grey "?" when nobody's count is known.
+local function crewLocks()
+	local out = {}
+	for _, m in ipairs(Crew()) do
+		if type(m) == "table" and m.role == "lock" and not m.me and m.key ~= W.myKey then out[#out + 1] = m end
+	end
+	return out
+end
+
+local function shardList(list)
+	local total, known, parts = 0, false, {}
+	for _, m in ipairs(list) do
+		local n = N(m.shards)
+		if n and n >= 0 then
+			total, known = total + n, true
+			parts[#parts + 1] = StateMod.crewName(m.name) .. " " .. math.floor(n)
+		elseif m.app ~= false then
+			parts[#parts + 1] = StateMod.crewName(m.name) .. " ?"
+		end
+	end
+	return known and math.floor(total) or nil, parts
+end
+
+function D.FuelInfo()
+	local o = dr("opts")
+	local low = N(type(o) == "table" and o.lowShards) or 3
+	local n, tip
+	local each = W.L[" Each summon uses one."]
+	if RaidMode() or not IsWarlock() then
+		local list = RaidMode() and (D.RaidSummoners and D.RaidSummoners() or {}) or crewLocks()
+		local parts
+		n, parts = shardList(list)
+		if n then
+			if #parts > 1 then
+				tip = W.Lf("Soul Shards: your summoners %s (%s).", n, table.concat(parts, ", ")) .. each
+			else
+				tip = W.Lf("Soul Shards: your summoners %s.", n) .. each
+			end
+		end
+	else
+		local mine = N(dr("Shards"))
+		n = mine and mine >= 0 and math.floor(mine) or nil
+		local crewN, parts = shardList(crewLocks())
+		if n then
+			if crewN then
+				tip = W.Lf("Soul Shards: you %s · crew %s (%s).", n, crewN, table.concat(parts, ", ")) .. each
+			else
+				tip = W.Lf("Soul Shards: you %s.", n) .. each
+			end
+		end
+	end
+	if not n then return nil, "off", W.L["Soul Shards: not known yet."] .. each, 0 end
+	local colour = (n <= low and "red") or (n <= 2 * low and "amber") or "accent"
+	return n, colour, tip, math.min(1, n / 20)
+end
+
+function D.PaintFuel(g)
+	if type(g) ~= "table" or not g.num then return end
+	ensureDrawHooks()
+	local n, colour = D.FuelInfo()
+	local crystal = n ~= nil
+	local words = n and W.Plural(n, "%d shard", "%d shards") or ""
+	local numColour = colour == "red" and "red" or "white"
+	local count = n and tostring(n) or nil
+	local gColour = n and colour or "off"
+	if g.wuberFuelEpoch == StateMod.drawEpoch and g.wuberFuelCrystal == crystal
+		and g.wuberFuelCrystalOn == g.crystalOn
+		and g.shardText == words and g.shardColour == numColour and g.shardCount == count
+		and g.colour == gColour then
+		return
+	end
+	-- (2.6.0) the soul shard picture is the count's label, in every state (open, paused, fighting, any role) and at every
+	-- effects setting: the number and the picture, no word "shards" in the strip. The words ("12 shards") are the gauge's
+	-- tooltip, and the strip's text when the picture cannot be made. An unknown count shows nothing.
+	if type(g.SetCrystal) == "function" then g:SetCrystal(crystal) end
+	-- the count white; red only when it warns
+	g:SetShards(words, numColour, count)
+	g.colour = gColour
+	g.wuberFuelEpoch = StateMod.drawEpoch
+	g.wuberFuelCrystal = crystal
+	g.wuberFuelCrystalOn = g.crystalOn
 end
 
 -- The hero card's fill (the author's pick "06 v2"): a filled portal-violet card, bright at the top
@@ -224,6 +314,150 @@ function D.BuildOpenHeader(parent, width)
 	card.sub:Hide()
 	card:Hide()
 	return card
+end
+
+local OPEN_GREEN = { 0.24, 0.82, 0.48 }
+
+function D.OpenHeaderState()
+	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then return nil end
+	if D.SheetOpen and D.SheetOpen() then return nil end
+	local reason = dr("AutoPauseReason")
+	if reason == "crew" then
+		return {
+			kind = "crew",
+			colour = "red",
+			border = "red",
+			title = W.L["RIDERS CANNOT SEE YOU: crew not complete."],
+			invite = true,
+			find = true,
+		}
+	end
+	if IsPaused() or reason ~= nil then return nil end
+	if dr("CrewOnCall") == true then
+		return {
+			kind = "oncall",
+			colour = "amber",
+			border = "amber",
+			title = W.L["RIDERS SEE YOU AS BUSY: crew on call"],
+			invite = true,
+			find = false,
+		}
+	end
+	if dr("CrewParked") == true or dr("LastRide") == true then return nil end
+	if not IsWarlock() and #List("Summoners") == 0 then return nil end
+	local sub
+	local BZ = W.BusyZones
+	local s = type(BZ) == "table" and call(BZ.Summary, "asking") or nil -- (the asking count is all this header shows)
+	local asking = type(s) == "table" and N(s.asking) or nil
+	if asking and asking >= 1 then
+		sub = W.Plural(math.floor(asking), "%d rider asked for a ride in the last 10 minutes", "%d riders asked for a ride in the last 10 minutes")
+	end
+	return {
+		kind = "open",
+		colour = OPEN_GREEN,
+		border = OPEN_GREEN,
+		title = W.Lf("YOU ARE OPEN in %s for %s", W.PlaceLabel(Dest()), money(LivePrice())), -- (status truth) not "riders see you": unknown here
+		sub = sub,
+		invite = false,
+		find = false,
+	}
+end
+
+function D.PaintOpenHeader(card, width, small)
+	if not card then return false, 0 end
+	local spec = D.OpenHeaderState()
+	if not spec then
+		card.wuberOpenSig = nil
+		card:Hide()
+		return false, 0
+	end
+	local w = width or SLOT_W
+	local sig = tostring(spec.kind) .. "|" .. tostring(spec.title) .. "|" .. tostring(spec.sub or "") .. "|"
+		.. tostring(spec.colour) .. "|" .. tostring(spec.border) .. "|" .. (spec.invite and "1" or "0") .. "|"
+		.. (spec.find and "1" or "0") .. "|" .. tostring(w) .. "|" .. (small and "1" or "0") .. "|"
+		.. tostring(card.markShift or 0) .. "|" .. tostring(card.markTone or "")
+	if card.wuberOpenSig == sig and card.wuberOpenH and card:IsShown() then
+		return true, card.wuberOpenH
+	end
+	card:SetWidth(w)
+	if card.border and card.border.SetColor then card.border:SetColor(spec.border) end
+	local oneLine = spec.kind ~= "open"
+	local slimOpen = spec.kind == "open" and not small and not spec.sub
+	if T and T.SetFont then
+		local titleFont = oneLine and "heading" or (slimOpen and "caption" or (small and "sub" or "body"))
+		pcall(T.SetFont, card.title, titleFont, "bold")
+	end
+	if not oneLine or T.poppins == false then
+		D.WrapLines(card.title, 2)
+	else
+		T.Lines(card.title, 1)
+		card.title.wuberLines = nil
+		pcall(card.title.SetWordWrap, card.title, false)
+	end
+	card.title.wuberMin = T.SIZE.caption
+	card.title:SetWidth(math.max(40, w - 24))
+	card.title:ClearAllPoints()
+	local padY = slimOpen and 2 or ((spec.kind == "open" and not spec.sub) and 4 or 8)
+	local shift = card.markShift or 0 -- (Reach.lua: room for its mark before the words; the width stays, so the lines and the height do)
+	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 12 + shift, -padY)
+	card.title:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12 + shift, -padY)
+	card.title:SetText(spec.title)
+	card.title:SetTextColor(T.RGB(spec.kind == "open" and card.markTone or spec.colour)) -- (no green words beside a red or amber mark)
+	if T.Fit then pcall(T.Fit, card.title) end
+	local titleH = math.max(oneLine and 18 or 14, math.ceil(N(T.Try(card.title, "GetStringHeight")) or (oneLine and 18 or 14)))
+	local hy = padY + titleH
+	if spec.sub then
+		card.sub:SetWidth(math.max(40, w - 24))
+		card.sub:SetText(spec.sub)
+		if T.Fit then pcall(T.Fit, card.sub) end
+		setShown(card.sub, true)
+		local subH = math.max(14, math.ceil(N(T.Try(card.sub, "GetStringHeight")) or 14))
+		hy = hy + 4 + subH
+	else
+		card.sub:SetText("")
+		card.sub:Hide()
+	end
+	setShown(card.invite, spec.invite == true)
+	setShown(card.find, spec.find == true)
+	if spec.invite or spec.find then
+		hy = hy + 8
+		local bx = 12
+		if spec.invite then
+			card.invite:ClearAllPoints()
+			card.invite:SetPoint("TOPLEFT", card, "TOPLEFT", bx, -hy)
+			bx = bx + (N(card.invite:GetWidth()) or 132) + 8
+		end
+		if spec.find then
+			local fw = N(card.find:GetWidth()) or 120
+			if spec.invite and bx + fw > w - 12 then
+				bx = 12
+				hy = hy + 30
+			end
+			card.find:ClearAllPoints()
+			card.find:SetPoint("TOPLEFT", card, "TOPLEFT", bx, -hy)
+		end
+		hy = hy + 26
+	end
+	hy = hy + padY
+	card:SetHeight(hy)
+	card.wuberOpenSig, card.wuberOpenH = sig, hy
+	setShown(card, true)
+	return true, hy
+end
+
+local function drawOpenHeader(v, y)
+	local card = v.openHeader
+	if not card then return y end
+	local shown, h = D.PaintOpenHeader(card, SLOT_W)
+	if not shown then
+		-- a sheet hides the header; under "Can riders see you?", opened from it, its place stays: no rider moves when the sheet opens or closes
+		if D.ReachSheetUp and D.ReachSheetUp() then return y + (v.openHeaderTook or 0) end
+		v.openHeaderTook = nil
+		return y
+	end
+	placeAt(card, "TOPLEFT", v.scroll.content, PAD, -y)
+	v.openHeaderTook = h + (h <= 22 and 4 or 8)
+	return y + v.openHeaderTook
 end
 
 -- the scrolling middle: Ready to drive, the queue, the crew strip, the community card
@@ -1238,6 +1472,7 @@ Mod.buildConsole = buildConsole
 Mod.buildProvider = buildProvider
 Mod.buildWelcome = buildWelcome
 Mod.crewChip = crewChip
+Mod.drawOpenHeader = drawOpenHeader
 Mod.drawFirstShift = drawFirstShift
 Mod.drawFirstShiftCard = drawFirstShiftCard
 Mod.drawGoalBar = drawGoalBar
