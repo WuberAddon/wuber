@@ -880,14 +880,16 @@ function T.WordsMoved(fs)
 	end
 end
 
--- a text's mark for the rows: whether it has words, and how tall they are drawn
-local function wordsMark(fs)
-	if tostring(Try(fs, "GetText") or "") == "" then return -1 end
+-- a text's mark for the rows: whether it has words (now: they were just asked), and how tall they are drawn
+local function wordsMark(fs, now)
+	if now == nil then now = Try(fs, "GetText") end
+	if tostring(now or "") == "" then return -1 end
 	return math.floor((tonumber(Try(fs, "GetStringHeight")) or 0) * 100 + 0.5)
 end
 
--- watch one object for the list ws (fresh: the new ones are added to it); nil when it is another list's
-local function watchOne(ws, obj, names, fresh)
+-- watch one object for the list ws (fresh: the new ones are added to it; ty: what it is, when that is known); nil when it is
+-- another list's
+local function watchOne(ws, obj, names, fresh, ty)
 	local r = watchOf[obj]
 	if r and r.ws ~= ws then return nil end -- (another list's, moved here: that one is not watched for this list)
 	if not r then
@@ -902,7 +904,7 @@ local function watchOne(ws, obj, names, fresh)
 		-- (once: a method put in place of a wrapper later may call it, so it is never wrapped again; the list reads every
 		-- time while it is there, layoutChanged). A method of the object's own is kept on its record, the client's once per kind.
 		r.wrapped = true
-		local ty = tostring(Try(obj, "GetObjectType"))
+		ty = ty or tostring(Try(obj, "GetObjectType"))
 		local kind = KIND[ty]
 		if not kind then
 			kind = {}
@@ -954,22 +956,22 @@ end
 local function watchTree(ws, c)
 	local fine = true
 	local fresh = {}
-	local function wrapOn(obj, names) return watchOne(ws, obj, names, fresh) end
+	local function wrapOn(obj, names, ty) return watchOne(ws, obj, names, fresh, ty) end
 	local function walk(f, depth, isContent)
 		local known = watchOf[f]
 		if not known and not isContent and Try(f, "IsProtected") then fine = false return end
 		local r = wrapOn(f, isContent and { "CreateFontString" } or WATCH_FRAME)
 		if not r then fine = false return end
 		r.frame = true
-		local nk, nr = tonumber(Try(f, "GetNumChildren")) or 0, tonumber(Try(f, "GetNumRegions")) or 0
-		local sameRegs = known and r.nr == nr
-		r.nk, r.nr = nk, nr
+		-- (how many it has is how many it gives: asked for by itself only where they are not fetched)
+		local nr = known and (tonumber(Try(f, "GetNumRegions")) or 0) or nil
 		local okR, regs = false, nil
-		if not sameRegs then okR, regs = pcall(packRegs, f) end
+		if not (known and r.nr == nr) then okR, regs = pcall(packRegs, f) end
+		r.nr = nr or (okR and #regs) or 0
 		if okR and regs then
 			for _, g in ipairs(regs) do
 				if type(g.GetText) == "function" then
-					local gr = wrapOn(g, WATCH_TEXT)
+					local gr = wrapOn(g, WATCH_TEXT, "FontString") -- (no other region has words)
 					if not gr then
 						fine = false
 					elseif gr.mark == nil then
@@ -978,11 +980,11 @@ local function watchTree(ws, c)
 				end
 			end
 		end
-		if depth < 12 then
-			local okK, kids = pcall(packKids, f)
-			if okK and kids then
-				for _, k in ipairs(kids) do walk(k, depth + 1) end
-			end
+		local okK, kids = false, nil
+		if depth < 12 then okK, kids = pcall(packKids, f) end
+		r.nk = okK and #kids or tonumber(Try(f, "GetNumChildren")) or 0
+		if okK then
+			for _, k in ipairs(kids) do walk(k, depth + 1) end
 		end
 	end
 	walk(c, 0, true)
@@ -1004,9 +1006,9 @@ end
 local function markTexts(ws)
 	for obj, r in pairs(ws.objs) do
 		if r.mark ~= nil then
-			local t = obj.wuberText
-			if t == nil then t = Try(obj, "GetText") end
-			r.text, r.words, r.mark = t, false, wordsMark(obj)
+			local t, now = obj.wuberText, nil
+			if t == nil then now = Try(obj, "GetText") t = now end
+			r.text, r.words, r.mark = t, false, wordsMark(obj, now)
 		end
 	end
 end
@@ -1057,11 +1059,11 @@ local function layoutChanged(ws)
 	for obj, r in pairs(ws.objs) do
 		-- a shown text's words as they are now, by whatever path they were set (a Theme label keeps them: T.Text)
 		if r.mark ~= nil and r.shown then
-			local t = obj.wuberText
-			if t == nil then t = Try(obj, "GetText") end
+			local t, now = obj.wuberText, nil
+			if t == nil then now = Try(obj, "GetText") t = now end
 			if t ~= r.text or r.words then
 				r.text, r.words = t, false
-				local m = wordsMark(obj)
+				local m = wordsMark(obj, now)
 				if m ~= r.mark then changed, r.mark = true, m end
 			end
 		end
