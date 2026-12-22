@@ -100,9 +100,11 @@ local function pages()
 	local portals, portalsDef = onOff("answerPortals")
 	local invite, inviteDef = onOff("autoInvite")
 	local price, priceDef = onOff("skipLowOffers")
-	local inSettings = function(name) return W.Lf("Change this any time in Settings: %s", name) end
+	-- (the setting's name on a line of its own, whole, as it is written in Settings)
+	local function ownLine(words) return (words:gsub(" +\n", "\n")) end
+	local inSettings = function(name) return ownLine(W.Lf("Change this any time in Settings: %s", "\n" .. name)) end
 	-- (a row only Advanced mode shows: Settings, Driving's Advanced part, UI.Settings.Panel's driveAdv)
-	local inAdvanced = function(name) return W.Lf("Change this any time in Settings (Advanced): %s", name) end
+	local inAdvanced = function(name) return ownLine(W.Lf("Change this any time in Settings (Advanced): %s", "\n" .. name)) end
 	local driveTab = W.Lf("Find this in the %s tab.", W.L["Drive"])
 	return {
 		{ id = "reply", kind = "ask", line = W.L["Bramble shouts in Trade: 'LF summon to Booty Bay!' You summon there. Should Wuber whisper Bramble for you?"],
@@ -367,7 +369,7 @@ Acts.join, Acts.pass, Acts.every = hourAct("WuberHourJoinToday"), hourAct("Wuber
 -- [draw]
 
 local LIFT_OVER = { "WuberFrame", "WuberDriveButton", "WuberDriveMini", "WuberGoButton" } -- the overlays the setup goes above
-local SETUP_W, HOUR_W = 312, 300 -- (312: the setup fits over the phone's own screen, 328 wide on the smallest display, where there is no room beside it)
+local SETUP_W, SMALL_W, HOUR_W = 440, 312, 380 -- (440: the longest answer stands on one line in English; 312: over the phone's own screen, 328 wide on the smallest display, or where only so much is left beside it)
 local ART, CREST = 96, 56
 local EDGE = 12 -- from the phone and the screen's edge
 local SETUP = { "page", "step", "at", "art", "line", "note", "where", "grip" }
@@ -397,7 +399,14 @@ local function sync()
 	if type(UI.Cover) ~= "function" and not W.InCombat() and type(UI.SyncSecure) == "function" then W.Safe("secure", UI.SyncSecure) end
 end
 
--- the Wuber window's screen and its handset (bezel, status bar, home strip), in UIParent units; nil while it is shut
+-- UIParent's size and where its lower left corner is, in its units
+local function ground()
+	local ox, oy = W.Mod("UI.Kit").ScreenOrigin()
+	local ue = N(UIParent:GetEffectiveScale()) or 1
+	return N(UIParent:GetWidth()) or 0, N(UIParent:GetHeight()) or 0, ox / ue, oy / ue
+end
+
+-- the Wuber window's screen and its handset (bezel, status bar, home strip), from that corner; nil while it is shut
 local function phoneBoxes()
 	local win = UI and UI.state and UI.state.win or rawget(_G, "WuberFrame")
 	if not (win and win:IsShown()) then return nil end
@@ -407,20 +416,54 @@ local function phoneBoxes()
 	local k = we / ue
 	local ph = UI.PHONE or {}
 	local bz, st, hm = N(ph.bezel) or 0, N(ph.status) or 0, N(ph.home) or 0
-	local screen = { l = l * k, r = r * k, b = b * k, t = t * k }
-	local hand = { l = (l - bz) * k, r = (r + bz) * k, b = (b - bz - hm) * k, t = (t + bz + st) * k }
+	local _, _, ox, oy = ground()
+	local screen = { l = l * k - ox, r = r * k - ox, b = b * k - oy, t = t * k - oy }
+	local hand = { l = (l - bz) * k - ox, r = (r + bz) * k - ox, b = (b - bz - hm) * k - oy, t = (t + bz + st) * k - oy }
 	return screen, hand
 end
 
--- where the setup stands (left, bottom): where the player dragged it; over the phone's screen, whole and never across the phone's
--- edge, when there is no room at its sides; nil: UI.Float's own place, beside the window
+local function besidePhone(hand, wide, sw) return not hand or hand.r + EDGE + wide <= sw or hand.l - EDGE - wide >= 0 end
+-- how wide the setup is: the wide one where that has room beside the phone (or the phone is shut)
+local function setupWidth()
+	local _, hand = phoneBoxes()
+	return besidePhone(hand, SETUP_W, (ground())) and SETUP_W or SMALL_W
+end
+
+-- does it lie over the big button, the small console or Post advert (one that came or moved after the setup did)?
+local function overButton(c)
+	local Kit = W.Mod("UI.Kit")
+	local mine = Kit.rectOf(c)
+	for i = 2, #LIFT_OVER do
+		local o = rawget(_G, LIFT_OVER[i])
+		if mine and type(o) == "table" and type(o.IsVisible) == "function" and o:IsVisible() and Kit.hits(mine, Kit.rectOf(o) or {}) then return true end
+	end
+	return false
+end
+
+local function within(v, most) return math.max(0, math.min(v, most)) end
+
+-- where the setup stands (left, bottom). Its place is chosen once, with room for its tallest page (c.tall, see buildSetup), and
+-- its left and top edge stay there from page to page. It looks again only when the window came, went or moved, or a button came
+-- under it. nil: UI.Float finds the place, beside the window; where the phone leaves no room at its sides: whole over the phone's
+-- screen, never across the phone's edge. Dragged: the left and top edge it was dragged to, moved only as far as the screen asks
+local refit
 local function stand(c)
-	if c.dragged then return c.dragged[1], c.dragged[2] end
+	local sw, sh, ox, oy = ground()
+	if c.dragged then return within(c.dragged[1], sw - c.wide), within(c.dragged[2] - c.tall, sh - c.tall) end
 	local screen, hand = phoneBoxes()
-	local sw = N(UIParent:GetWidth()) or 0
-	if not screen or hand.r + EDGE + c.wide <= sw or hand.l - EDGE - c.wide >= 0 then return nil end
-	local l, b = (screen.l + screen.r - c.wide) / 2, (screen.b + screen.t - c.tall) / 2
-	return l, math.max(EDGE, b)
+	local mark = ("%.0f %.0f"):format(sw, sh)
+	if hand then mark = ("%s %.0f %.0f %.0f %.0f"):format(mark, hand.l, hand.r, hand.b, hand.t) end
+	if c.open and mark == c.mark and not overButton(c) then return c:GetLeft() - ox, c:GetTop() - oy - c.tall end
+	c.mark = mark
+	if c.open and setupWidth() ~= c.wide then W.After(0, function() if c.open and not c.dragged then refit(c) end end) end
+	if besidePhone(hand, c.wide, sw) then return nil end
+	return (screen.l + screen.r - c.wide) / 2, math.max(EDGE, (screen.b + screen.t - c.tall) / 2)
+end
+
+-- what this screen changes on a shared card: fill whole, edge as strong at the foot as at the top. Asked again with each theme
+local function dress(c, paint)
+	paint()
+	T.OnTheme(c, paint)
 end
 
 local setup
@@ -433,7 +476,14 @@ local function buildSetup()
 			Mod.Kept.setup.on = nil
 		end })
 	-- fully opaque, also over the Drive page (UI.Float's own fill is a little see-through)
-	c.bg = T.Rounded(c.card, "panel", "float.radius", "BACKGROUND", -5) -- (over its shadow, under its fill)
+	c.bg = c.card.surface.fill
+	dress(c, function() c.bg:SetColor(T.Look("float.fill"), 1) end)
+	-- UI.Float looks for a place for a card of c.tall: that of the tallest page, whichever is up. The last thing it sizes is c.card
+	local setSize = c.card.SetSize
+	function c.card.SetSize(self, w, h)
+		setSize(self, w, h)
+		c.tall = c.dragged and h or math.max(h, c.room or 0)
+	end
 	c.close = c.x
 	-- over everything that is not a tooltip, as it was always (a driver is paused until it is answered): UI.Float asks for the layer
 	-- above what it knows to be under it, and nothing lower is taken here
@@ -447,9 +497,9 @@ local function buildSetup()
 	safeScript(c, "OnDragStart", function(self) if not W.InCombat() then self:StartMoving() end end)
 	safeScript(c, "OnDragStop", function(self)
 		self:StopMovingOrSizing()
-		local ox, oy = Kit.ScreenOrigin()
-		local ue = UIParent:GetEffectiveScale()
-		self.dragged = { self:GetLeft() - ox / ue, self:GetBottom() - oy / ue }
+		local _, _, ox, oy = ground()
+		self.dragged = { self:GetLeft() - ox, self:GetTop() - oy }
+		self.tall = self:GetHeight()
 	end)
 	c:HookScript("OnShow", sync)
 	c:HookScript("OnHide", sync)
@@ -500,10 +550,7 @@ local function buildSetup()
 end
 
 local setupOut = {}
-local function paintSetup()
-	local k, c = Mod.Kept.setup, setup
-	if not c then return end
-	if not k.on then return c:Close() end
+local function fillSetup(c, k)
 	local d = Mod.Data(k, setupOut)
 	if T.Changed(c, d, SETUP) then
 		c.head:SetShown(d.step ~= nil)
@@ -533,9 +580,44 @@ local function paintSetup()
 	c.back:Offer(d.back, Mod)
 	c.finish:Offer(d.go, Mod)
 	c.column:Layout()
+end
+local function paintSetup()
+	local k, c = Mod.Kept.setup, setup
+	if not c then return end
+	if not k.on then return c:Close() end
+	fillSetup(c, k)
 	return c
 end
 redraw.setup = paintSetup
+
+-- as wide as there is room for, and c.room: how tall its tallest page is then
+function refit(c)
+	c.wide, c.room = setupWidth(), nil
+	local tall = 0
+	local function measure(id)
+		fillSetup(c, { view = "setup", page = id, tour = true })
+		c.column.onHeight() -- (UI.Float sizes the card by it)
+		tall = math.max(tall, c:GetHeight())
+	end
+	measure("start")
+	for _, p in ipairs(pages()) do measure(p.id) end
+	c.room = tall
+	paintSetup()
+	if c.open then
+		c.mark = nil
+		c:Open(true)
+	end
+end
+
+-- it goes along while the window is dragged; then it looks for its place again
+W.Listen("WINDOW_DRAG", function(on)
+	local c, win = setup, UI.state and UI.state.win
+	if not (on and c and c.open and not c.dragged and win and win:IsShown()) then return end
+	local k = win:GetEffectiveScale() / c:GetEffectiveScale()
+	local x, y = c:GetLeft() - win:GetLeft() * k, c:GetTop() - win:GetTop() * k
+	c:ClearAllPoints()
+	c:SetPoint("TOPLEFT", win, "TOPLEFT", x, y)
+end)
 
 local pop
 local function buildHour()
@@ -547,7 +629,12 @@ local function buildHour()
 			Mod.Kept.hour.on = nil
 		end })
 	c.close = c.x
-	c.card.surface.edge:SetColor("gold", 0.8) -- (a golden hour)
+	-- a golden hour: the line round it is gold, and as strong at the foot as at the top
+	dress(c, function()
+		local edge = c.card.surface.edge
+		edge.low = 1
+		edge:SetColor("gold", 1)
+	end)
 	c.title:SetTextColor(T.RGB("gold"))
 	c:HookScript("OnShow", sync)
 	c:HookScript("OnHide", sync)
@@ -632,8 +719,8 @@ local function openAt(id, tour)
 	local k = Mod.Kept.setup
 	local c = buildSetup()
 	k.on, k.page, k.since, k.tour = true, id, now(), tour
-	c.dragged = nil
-	paintSetup()
+	c.dragged, c.mark = nil, nil
+	if c.open and c.wide == setupWidth() then paintSetup() else refit(c) end
 	return c:Open(true) -- (the player asked for it, or is paused until they answer: nothing holds it back)
 end
 

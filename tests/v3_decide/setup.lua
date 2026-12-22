@@ -43,4 +43,18 @@ function C.dump(v, seen)
 	return "{" .. table.concat(out, ",") .. "}"
 end
 
+-- fn() with the shipped fonts' own widths, on as many lines as the words take (the harness's plain rule never wraps)
+function C.realWidths(fn)
+	local H = T.H
+	local TL = dofile(H.root .. "/tools/preview/textlayout.lua")
+	local was = { H.textMetrics, TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH }
+	H.textMetrics = TL
+	TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH = 1080 / 1082, "round", "round", 1
+	TL.LF.installCaseModel()
+	local went, err = pcall(fn)
+	H.textMetrics, TL.PX, TL.SNAP, TL.SIZE_SNAP, TL.STRETCH = was[1], was[2], was[3], was[4], was[5]
+	TL.LF.removeCaseModel()
+	if not went then error(err, 0) end
+end
+
 return C
