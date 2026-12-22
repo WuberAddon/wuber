@@ -1,7 +1,7 @@
 -- Module: UI.Rider.Done
 -- Purpose: Done and Sorry screens, and "Say thanks" (after a summon from a seller heard in chat, Net.Heard).
 -- API: UI.RaincheckAskable
--- Internals: buildDone, buildSorry, buildThanks, askPill
+-- Internals: Mod.Data, Mod.Acts, buildDone, buildSorry, buildThanks, askPill
 -- Uses: UI.Kit
 -- Later: UI.Share (the share pill's registration, at run time), UI.Rider.Confirm (Acts.pinFor, tierChip), Drive.Mail (Mod.RiderLine: the unpaid end's
 --   "Send 5g to Anita Lift by mail, subject Wuber."), Net.Heard (W.Heard.Card, SayThanks, CardDone at run time)
@@ -95,6 +95,296 @@ local function samePlace(a, b)
 	if type(W.SamePlace) == "function" then return call(W.SamePlace, a, b) == true end
 	return a:lower() == b:lower()
 end
+
+-- Mod.Data({ view = "done", "sorry" or "thanks", place = }, out) -> all that page shows, or nil: there is nothing to say.
+-- place: the page was opened for a place no driver is open to. Every button is an offer (b:Offer) in the field of its name.
+--   done    kind "paid", "crew" or "unpaid"; title, paidLine, thanksLine, rated, stars, habit, glowTier and glowLine, saved, flight,
+--           unpaidLines; done, leave, ask, shareLine and shareTip
+--   sorry   kind "no" or "nobody"; title, sub, glyph, nextHead, next (a T.ItemRow's item with the driver's key), told (what
+--           Acts.nobody wants, with an id: say it once), again, ask, unpin, watch
+--   thanks  title, here, question, why, hint, found; say, done
+local REASON_TEXT = W.LWords(function() return {
+	busy = W.L["They're busy with another ride."],
+	full = W.L["Their group is full right now."],
+	closed = W.L["They've just closed for now."],
+	blocked = W.L["They can't take your request."],
+	price = W.L["Their price has just changed."],
+	helper = W.L["Leave their group first, then ask for a ride."],
+	crew = W.L["You're on their crew, so they can't take you as a rider."],
+	hold = W.L["Try again a little later."],
+	invite = W.L["Their group invite wasn't accepted. Ask again, then accept the invite."],
+} end)
+
+-- an offer in out[field], or none
+local function offer(out, field, on, label, tipTitle, tip, arg)
+	if not on then
+		out[field] = nil
+		return
+	end
+	local o = out[field] or {}
+	out[field] = o
+	o.label, o.act, o.arg, o.tipTitle, o.tip = label, field, arg, tipTitle, tip
+	return o
+end
+
+local function samePlace(a, b) return S(a) and S(b) and W.SamePlace(a, b) == true or false end
+
+local function askInto(out, rv, on)
+	local askTip = W.L["You paid and the summon didn't happen. Ask the driver for one summon later at no charge instead. "]
+		.. W.L["Wuber never sends gold back; the driver decides."]
+	offer(out, "ask", on and UI.RaincheckAskable(rv), W.L["Ask for a raincheck"], W.L["Ask for a raincheck"], askTip)
+end
+
+-- still in the group of a driver who is done with us, where the game wants a click to leave (and it was no group of our own)
+local function mustLeave(r)
+	if not (W.IsBlocked("leave") and W.db.autoLeave ~= false and inGroup()) or r.wasGrouped then return false end
+	if not (W.InGroupWith(r.driverKey or r.driver) or (r.inviter ~= nil and W.InGroupWith(r.inviter))) then return false end
+	if type(r.origGroup) == "table" then
+		for key in pairs(W.GroupKeys()) do if r.origGroup[key] then return false end end
+	end
+	return true
+end
+
+-- Not paid: never "saved to your trips" (it isn't), and plainly what leaving unpaid risks. After a summon that was never paid, how to
+-- pay by mail still: Wuber only says it, the rider sends the mail. Taken out of the group with the summon box up: no summon was
+-- taken, nothing is owed.
+local function unpaidInto(out, r)
+	local lines = out.unpaidLines or {}
+	out.unpaidLines, out.mailLine, lines[2], lines[3] = lines, nil, nil, nil
+	if r.removed then
+		lines[1] = W.L["Removed from the group"]
+		return
+	end
+	lines[1] = W.L["Not paid, so no level progress."]
+	if r.endedBy ~= "rider" then lines[2] = W.L["Drivers can block riders who don't pay."] end
+	out.mailLine = S(call(W.Mod("Drive.Mail").RiderLine, r))
+	lines[#lines + 1] = out.mailLine
+end
+
+local PAID_ONLY = { "paidLine", "thanksLine", "habit", "glowTier", "glowLine", "saved", "flight" }
+local function paidInto(out, rv, r, adv)
+	-- what was really paid (the tip included) when the trade said so, else the fare
+	local paid = N(r.paid)
+	paid = (paid and paid > 0) and paid or rv.price
+	out.paidLine = (paid and paid > 0) and W.Lf("Paid %s to %s", money(paid), rv.payto or rv.short) or nil
+	out.thanksLine = W.Lf("Thank you for\nriding with %s", rv.short):gsub("%s*\n%s*", " ")
+	out.habit = adv and UI.HabitLine(rv.driverKey) or nil
+	local glow = type(r.glow) == "table" and r.glow or nil
+	out.glowTier, out.glowLine = glow and glow.tier or nil, glow and UI.GlowLine(glow, rv.short) or nil
+	local saved = rv.saved
+	if saved and saved > 0 then
+		local known = r.savedHow == "own" or r.savedHow == "shared"
+		out.saved = known and W.Lf("You saved %s of flying · saved to your trips", duration(saved))
+			or W.Lf("You saved about %s of flying · saved to your trips", duration(saved))
+	else
+		out.saved = W.L["Saved to your trips"]
+	end
+	-- the short form: "Flying: 23s · this summon really cost 37s"
+	out.flight = adv and UI.FlightLine(rv, true, nil, true, true) or nil
+end
+
+local function doneInto(out)
+	local rv = rideView()
+	if not rv then return nil end
+	local r, adv = rv.raw or {}, W.Advanced()
+	local kind = r.unpaid and "unpaid" or r.crewRide and "crew" or "paid"
+	out.id, out.kind = rv.id, kind
+	out.title = kind == "unpaid" and W.L["Ride ended"] or W.PlaceLabel(rv.dest)
+	out.rated, out.stars = rv.rated and true or false, rv.stars
+	for _, field in ipairs(PAID_ONLY) do out[field] = nil end
+	if kind == "unpaid" then unpaidInto(out, r) else out.unpaidLines, out.mailLine = nil, nil end
+	if kind == "crew" then out.thanksLine = W.L["Crew ride"] elseif kind == "paid" then paidInto(out, rv, r, adv) end
+	-- one button beside Done, the first that fits: leave the group, share the arrival (UI.Share shows that one), ask for a raincheck
+	local leave = kind == "paid" and mustLeave(r)
+	offer(out, "leave", leave, W.L["Leave group"], W.L["Leave group"], W.L["Leaves the driver's group for you."])
+	local line = adv and kind ~= "unpaid" and not (ui.flexShared and ui.flexShared[rv.id]) and UI.FlexText(rv) or nil
+	out.shareLine, out.shareTipTitle = line, W.L["Share"]
+	out.shareTip = line and W.Lf("Posts to your group: \"%s\"", line) or W.L["Posts one line to your party."]
+	askInto(out, rv, not leave and not (line and inGroup()))
+	local doneTip = kind == "crew" and W.L["Back to the list of drivers."]
+		or kind == "unpaid" and W.L["Back to the drivers. An unpaid ride isn't saved in Trips."]
+		or W.L["Back to the drivers. This trip is saved in Trips."]
+	offer(out, "done", true, W.L["Done"], W.L["Done"], doneTip)
+	return out
+end
+
+-- The next driver to the same place, never the one who said no. One with a very low fare only when there is no other.
+local function nextBest(rv)
+	if not rv then return nil end
+	local quiet, low = W.DriverList.Quiet, nil
+	for _, d in ipairs(UI.Drivers()) do
+		if d.key ~= rv.driverKey and d.state ~= "paused" and d.key ~= myKey() and samePlace(d.dest, rv.dest) then
+			if not (quiet and call(quiet, W.drivers[d.key]) == true) then return d end
+			low = low or d
+		end
+	end
+	return low
+end
+
+-- seen: the asked list "nobody" was said about, and the ride it was said for. A single driver's no later on is not taken for it again.
+local seen = {}
+local function nobodyInto(out, rv, place)
+	local bs = W.Booking.ON and call(W.Booking.State) or nil
+	local asked
+	if not place and bs and not bs.active and bs.status == "nobody" and S(bs.place) then
+		if type(bs.list) ~= "table" or #bs.list == 0 then
+			place = bs.place
+		elseif (not rv or rv.state == "declined" or rv.state == "timeout") and not (seen.list == bs.list and rv and rv.id ~= seen.ride) then
+			place, asked = bs.place, bs.list
+		end
+	end
+	if not place then return false end
+	local label = W.PlaceLabel(place)
+	out.kind, out.glyph = "nobody", "close"
+	out.title = asked and W.L["Nobody could take it right now"] or W.Lf("No driver is open to %s right now.", label)
+	local told = out.told or {}
+	out.told = told
+	told.place, told.list, told.ride, told.id = place, asked, rv and rv.id or nil, (rv and rv.id or "") .. "/" .. place
+	local mine = UI.BountyMine()
+	local pinned = mine and samePlace(mine.place, place) or false
+	out.sub = pinned and W.L["Your wish is pinned: drivers see it."] or nil
+	offer(out, "unpin", pinned, W.L["Unpin"], W.L["Take the bounty down"], W.L["Drivers stop seeing it."])
+	local on = UI.IsWatching(place)
+	local watchTip = on and W.Lf("You'll get a note when a driver to %s comes online. Click to stop.", label)
+		or W.Lf("Get a note the moment a driver to %s comes online.", label)
+	offer(out, "watch", true, on and W.L["We'll tell you when one's online"] or W.L["Tell me when a driver opens"],
+		W.L["Tell me when a driver comes online"], watchTip, place).icon = "bell"
+	return true
+end
+
+local function whyInto(out, rv)
+	local who, state = rv and rv.short or W.L["The driver"], rv and rv.state
+	out.kind, out.glyph = "no", state == "timeout" and "ride" or "close"
+	if state == "timeout" then
+		out.title, out.sub = W.Lf("No answer from %s", who), W.L["Drivers sometimes step away. Try another one."]
+	elseif state == "cancelled" then
+		-- (AUD-190) a fare paid by trade can be asked back: "Nothing to pay" would be wrong beside that button
+		out.title, out.sub = W.L["Ride cancelled"], UI.RaincheckAskable(rv) and W.L["Pick another driver when you're ready."]
+			or W.L["Nothing to pay. Pick another driver when you're ready."]
+	elseif state == "failed" then
+		out.title, out.sub = W.L["This ride didn't work out"], W.L["Something went wrong along the way. Try another driver."]
+	else
+		local reason = rv and rv.reason or ""
+		out.title = reason == "helper" and W.Lf("You're helping %s right now", who) or W.Lf("%s can't take this one", who)
+		-- (in a group without the driver their invite can't reach us: what to do, not "busy")
+		out.sub = reason == "group" and W.Lf("You're in a group. Leave it so %s can invite you.", who)
+			or REASON_TEXT[reason] or W.L["They can't take your ride right now."]
+	end
+end
+
+local function sorryInto(out, place)
+	local rv = rideView()
+	offer(out, "again", true, W.L["Try another driver"], W.L["Try another driver"], W.L["Back to the list of drivers."])
+	if nobodyInto(out, rv, place) then
+		out.ask, out.next = nil, nil
+		return out
+	end
+	out.told, out.unpin, out.watch = nil, nil, nil
+	whyInto(out, rv)
+	askInto(out, rv, true)
+	local d = nextBest(rv)
+	local item = d and (out.next or {}) or nil
+	out.next = item
+	if d then
+		out.nextHead = W.L["Next best to the same place"]
+		local nextTip = W.L["The cheapest other driver going to the same place. Click to book them."]
+		item.key, item.title, item.who, item.price = d.key, d.service .. " · " .. d.short, d.short, money(d.price)
+		item.tipTitle, item.tip = W.L["Next best driver"], nextTip
+	end
+	return out
+end
+
+-- after a summon from a seller heard in chat, who isn't on Wuber (Net.Heard)
+local function thanksInto(out)
+	local c = call(W.Heard.Card)
+	if not c then return nil end
+	local who = W.ShowName(c.name, "seller")
+	out.title, out.here = W.PlaceLabel(c.place), W.L["You're here"]
+	out.question = W.Lf("Good summon from %s?", who)
+	out.why = W.Lf("%s sells summons in chat and isn't on Wuber yet.", who)
+	out.hint = W.L["Puts a message in your chat box. You press Enter."]
+	out.found = W.Lf("You found %s in \"Heard in chat\"", who)
+	local sayTip = W.Lf("Puts %s in your chat box. Nothing is sent until you press Enter.", "\"" .. W.Heard.THANKS .. "\"")
+	offer(out, "say", true, W.L["Say thanks"], W.L["Say thanks"], sayTip)
+	local endTip = W.L["Back to the drivers. Wuber won't ask about this player again."]
+	offer(out, "thanked", true, W.L["Done"], W.L["Done"], endTip)
+	return out
+end
+
+function Mod.Data(arg, out)
+	out = out or {}
+	if arg.view == "done" then return doneInto(out) end
+	if arg.view == "thanks" then return thanksInto(out) end
+	return sorryInto(out, S(arg.place))
+end
+
+local function away()
+	UI.Dismiss()
+	return true
+end
+Mod.Acts = {
+	done = away,
+	again = away,
+	leave = function()
+		W.Mod("UI.Rider.Confirm").leaveGroup()
+		return true
+	end,
+	-- one to five stars -> false: they could not be sent, and may be given again
+	rate = function(stars) return call(W.Rate, stars) ~= false end,
+	ask = function()
+		local rv = rideView()
+		if not rv then return false, "gone" end
+		local ok = call(W.Raincheck.Ask, rv.id)
+		if ok then
+			ui.rcAsked = ui.rcAsked or {}
+			ui.rcAsked[rv.id] = true
+			UI.Toast(W.Lf("Asked %s for a raincheck", rv.short), "info")
+		else
+			UI.Toast(W.L["Couldn't ask right now"], "warn")
+		end
+		UI.Refresh(true)
+		return ok and true or false
+	end,
+	-- the arrival went to the group: once a ride
+	shared = function(id)
+		ui.flexShared = ui.flexShared or {}
+		ui.flexShared[id] = true
+		UI.Refresh(true)
+		return true
+	end,
+	next = function(key)
+		UI.Dismiss(true)
+		return UI.Show("confirm", key)
+	end,
+	unpin = function()
+		UI.CancelBounty()
+		return true
+	end,
+	watch = function(place)
+		UI.ToggleWatch(place)
+		return true
+	end,
+	-- Nobody took the ride: said once, when the result arrives (told: Data's). The wish is pinned for the player, by the rules of
+	-- UI.Rider.Confirm's Acts.pinFor. In a fight or an instance nothing is pinned -> false, "later": say it again.
+	nobody = function(told)
+		if told.list then seen.list, seen.ride = told.list, told.ride end
+		if W.InCombat() or W.InInstance() then return false, "later" end
+		return W.Mod("UI.Rider.Confirm").Acts.pinFor(told.place)
+	end,
+	-- the page goes: a booking that ended is not shown again
+	left = function()
+		local bs = W.Booking.ON and call(W.Booking.State) or nil
+		if bs and not bs.active and bs.list then ui.dismissedBooking = bs.list end
+		return true
+	end,
+	-- fills the player's own chat box, nothing more: the player presses Enter
+	say = function() return call(W.Heard.SayThanks) end,
+	thanked = function()
+		W.Heard.CardDone()
+		UI.Refresh(true)
+		return true
+	end,
+}
 
 ---------------------------------------------------------------------------
 -- Screen: Done
@@ -499,19 +789,6 @@ local function nextBest(rv)
 	end
 	return nil
 end
-
--- Nobody took the ride. seen: the asked list and the ride this was said about, so that a single driver's no later on is not
--- taken for it again.
-local seen = {}
-Mod.Acts = {
-	-- Said once, when the result arrives (told = { place =, list =, ride = }): the wish is pinned for the player, by the rules of
-	-- UI.Rider.Confirm's Acts.pinFor. In a fight or an instance nothing is pinned -> false, "later": ask again.
-	nobody = function(told)
-		if told.list then seen.list, seen.ride = told.list, told.ride end
-		if inCombat() or (type(W.InInstance) == "function" and call(W.InInstance) == true) then return false, "later" end
-		return W.Mod("UI.Rider.Confirm").Acts.pinFor(told.place)
-	end,
-}
 
 local function buildSorry(body)
 	local s = { frame = CreateFrame("Frame", nil, body) }
