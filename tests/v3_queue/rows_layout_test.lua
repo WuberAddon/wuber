@@ -177,3 +177,40 @@ test("v3 queue rows: the same rows in a shared list, each row stays with its rid
 	eq(menu, cs[1], "Options is about Dan")
 	T.clean(w)
 end)
+
+test("v3 queue rows: a row has a card of its own only where no list gives it one, also when nothing it says changed", function()
+	local w, _, W, _, parent = world()
+	local D = W.Driver
+	local c = { name = "Dan Rider", key = "dan rider", state = "joined", source = "whisper", at = 955, price = 5000, paid = 0 }
+	local r = D.Row(parent, 340)
+	local function card() return r.surface ~= nil and r.surface.fill.parts.TL:IsShown() == true end
+	D.FlatRow(r)
+	D.PaintRow(r, c, 1000)
+	ok(not card(), "in the list's card: none of its own")
+	D.FlatRow(r, false)
+	D.PaintRow(r, c, 1000)
+	ok(card(), "out of it: its own")
+	D.FlatRow(r)
+	ok(not card(), "back in: gone")
+	T.clean(w)
+end)
+
+test("v3 queue rows: the row knows the size it was given and the one it grew to, without asking the game", function()
+	local w, _, W, DR, parent = world()
+	local D = W.Driver
+	local r = D.Row(parent, 340)
+	local c = { name = "Dan Rider", key = "dan rider", state = "lead", source = "public", msg = "summon to loch modan?", askedFor = "Loch Modan", at = 955, ask = "queued", replyIs = "live" }
+	r:SetHeight(44)
+	D.PaintRow(r, c, 1000)
+	ok(r:GetHeight() > 44, "two buttons: it grew")
+	eq(r.paintH, r:GetHeight(), "and says so")
+	c.ask, c.replyIs = nil, nil
+	D.PaintRow(r, c, 1000)
+	eq(r:GetHeight(), 44, "without them: the height it was given")
+	r:SetWidth(300)
+	r:SetHeight(52)
+	D.PaintRow(r, c, 1000)
+	eq(r:GetHeight(), 52, "given another height")
+	eq(r.laid.width, 300, "and width")
+	T.clean(w)
+end)

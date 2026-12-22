@@ -1474,7 +1474,7 @@ function D.FlatRow(r, flat)
 	flat = flat ~= false
 	if (r.flat == true) == flat then return end
 	r.flat = flat or nil
-	if r.surface then r.surface:SetShown(not flat) end -- (none yet: Mod.Paint makes it for a row that needs one)
+	if r.surface then r.surface:SetShown(not flat) elseif not flat then r.surface = T.Surface(r, "plain") end -- (its card is made when it first needs one)
 end
 
 -- (a tooltip on this row follows a note or a stamp saved under it, also when nothing drawn changed)
