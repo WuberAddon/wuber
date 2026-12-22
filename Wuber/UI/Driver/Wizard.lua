@@ -324,7 +324,7 @@ local function stepOne(w, c)
 		end)
 		T.Tip(b, function(self) return self.label.wuberText end, function(self) return self.offText or self.tipText end)
 		-- the card's own OnLeave goes back to plain; a picked card keeps its lighter colour
-		b:HookScript("OnLeave", function(self) if self.id == w.choice then self.bg:SetColor("glow") end end)
+		b:HookScript("OnLeave", function(self) self.bg:SetColor(self.id == w.choice and "glow" or "card") end)
 		b:HookScript("OnEnter", function(self) if self.id == w.choice then self.bg:SetColor("glow") end end)
 		w.choices[i] = b
 		y = y + 86
@@ -725,7 +725,7 @@ local function stepThree(w, c)
 		w.paint()
 	end)
 	w.any:HookScript("OnLeave", function(self)
-		if S((Char() or {}).caster) == "-" then self.bg:SetColor("glow") end
+		self.bg:SetColor(S((Char() or {}).caster) == "-" and "glow" or "card")
 	end)
 	w.any:HookScript("OnEnter", function(self)
 		if S((Char() or {}).caster) == "-" then self.bg:SetColor("glow") end
