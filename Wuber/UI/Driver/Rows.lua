@@ -24,6 +24,7 @@ local N, Price, ROW_H, S = StateMod.N, StateMod.Price, StateMod.ROW_H, StateMod.
 local call, dr, money, now = StateMod.call, StateMod.dr, StateMod.money, StateMod.now
 local safeScript, setShown, short, toast = StateMod.safeScript, StateMod.setShown, StateMod.short, StateMod.toast
 local T = W.Theme
+local FlowMod = W.Mod("Theme.Flow")
 
 local DR = W.Drive
 
@@ -679,7 +680,7 @@ local function offersOf(it, c)
 	local queued = app == "queued"
 	it.invite = (app == "ok" or queued) and setOffer(it.invite, queued and W.L["Next click sends"] or W.L["Invite to Wuber"], "invite", key,
 		GETAPP_TIP[queued and "queued" or "ok"]:format(name)) or nil
-	if it.invite then it.invite.on = queued end
+	if it.invite then it.invite.on, it.invite.style, it.invite.icon = queued, queued and "violet" or "dark", queued and "check" or "chat" end
 end
 
 local function riderRow(it, c, t)
@@ -846,6 +847,13 @@ local function say(fs, text)
 	if fs.wuberText ~= text then fs:SetText(text) end
 end
 
+-- a colour by name, written when it is another one (or the theme is)
+local function tint(fs, colour)
+	if fs.rowTint == colour and fs.rowMark == FlowMod.mark then return end
+	fs.rowTint, fs.rowMark = colour, FlowMod.mark
+	fs:SetTextColor(T.RGB(colour))
+end
+
 -- the rider or raider a row stands for now: the list's own record, or (in a T.List) the one its key means
 local function recordOf(r)
 	if r.c then return r.c end
@@ -888,15 +896,30 @@ local function putNote(n, note, first)
 end
 
 local BUTTONS = { { "add", "addBtn" }, { "reply", "replyBtn" }, { "invite", "getapp" } }
+-- How wide a button's words are, asked once for all the rows drawn in one moment: twenty riders may ask at once, and their
+-- buttons say the same. Kept no longer than that moment, so another size, font or language is always measured anew.
+local needs = {}
+local function needKey(r, offer)
+	local t = now()
+	if needs.at ~= t or needs.mark ~= FlowMod.mark then needs = { at = t, mark = FlowMod.mark } end
+	return offer.label .. "\1" .. (offer.icon or "") .. "\1" .. tostring(r:GetEffectiveScale())
+end
+local function needOf(r, pill, offer)
+	local key = needKey(r, offer)
+	if not needs[key] then needs[key] = math.ceil(pill:flowNeed()) end
+	return needs[key]
+end
+
+local LEAST = 40
 -- a button on the row: as high as made, so that a row over the game holds one under its middle; its width is the layout's
-local function buttonAt(r, field)
+local function buttonAt(r, field, offer)
 	local b = r[field]
 	if b then return b end
-	b = T.Pill(r, "", "dark", 40, LINE.small)
+	b = T.Pill(r, "", offer.style or "dark", needs[needKey(r, offer)] or LEAST, LINE.small)
+	b.ownStyle, b.askW = "dark", LEAST
 	T.SetFont(b.label, "caption", "medium")
 	b:RegisterForClicks("LeftButtonUp")
 	b:Stands()
-	b:Hide()
 	r[field] = b
 	return b
 end
@@ -942,7 +965,7 @@ local function paintMark(r, it)
 	end
 	say(r.initial, initialOf(it.title or "?"))
 	r.initial:SetShown(not tick and not portal)
-	r.initial:SetTextColor(T.RGB(mark == "idle" and "quiet" or "white"))
+	tint(r.initial, mark == "idle" and "quiet" or "white")
 	if mark == "portal" and not r.live then
 		r.live = T.Wash(r, "accent", 12, "BACKGROUND", 1)
 	end
@@ -971,21 +994,20 @@ end
 -- under the mouse and pressed, over the list's card or the row's own
 local function paintOver(r)
 	local how = r.wuberPressed and "ghost.press" or r.wuberOver and "ghost.hover" or nil
+	if how and not r.bg then r.bg = T.Wash(r, "hover", 12, "BACKGROUND", 2) end -- (made when the mouse first comes)
 	if how then r.bg:SetColor(T.Look(how)) end
-	r.bg:SetShown(how ~= nil)
+	if r.bg then r.bg:SetShown(how ~= nil) end
 end
 
 local BODY = {} -- every field but the right-hand words: a clock that only moved on writes only the clock
 for _, f in ipairs(Mod.FIELDS) do if f ~= "right" then BODY[#BODY + 1] = f end end
+Mod.BODY = BODY
 
 local function paintButtons(r, it)
 	for _, b in ipairs(BUTTONS) do
 		local offer = it[b[1]]
 		if offer then
-			local pill = buttonAt(r, b[2])
-			if b[1] == "invite" then pill:SetStyle(offer.on and "violet" or "dark") end
-			pill:Offer(offer, Mod)
-			if b[1] == "invite" then pill:SetSign(offer.on and "check" or "chat") end
+			buttonAt(r, b[2], offer):Offer(offer, Mod)
 		elseif r[b[2]] and r[b[2]]:IsShown() then
 			r[b[2]]:Offer(nil)
 			r[b[2]]:Hide()
@@ -993,20 +1015,22 @@ local function paintButtons(r, it)
 	end
 end
 
--- Mod.Paint(row, item): an item of Mod.Data on a row; T.Changed (or the T.List it stands in) has kept it in row.wuberShown
-function Mod.Paint(r, it)
-	local all = T.Changed(r.body, it, BODY)
+-- Mod.Paint(row, item): an item of Mod.Data on a row; T.Changed (or the T.List it stands in) has kept it in row.wuberShown.
+-- all: whether more than the right-hand words changed, from who knows it already (paintInto); a T.List does not say
+function Mod.Paint(r, it, all)
+	if not r.flat and not r.surface then r.surface = T.Surface(r, "plain") end
+	if all == nil then all = T.Changed(r.body, it, BODY) end
 	if all then
 		r.raidRow = it.raid
 		say(r.name, it.title or "")
-		r.name:SetTextColor(T.RGB((it.does == "menu" and it.state == "lead" or it.state == "done") and "quiet" or "white"))
-		r.what:SetTextColor(T.RGB(it.tone or "quiet"))
+		tint(r.name, (it.does == "menu" and it.state == "lead" or it.state == "done") and "quiet" or "white")
+		tint(r.what, it.tone or "quiet")
 		local money = it.rightTone ~= "quiet"
 		if r.money ~= money then
 			r.money = money
 			T.SetFont(r.right, money and "body" or "sub", money and "bold" or "regular")
 		end
-		r.right:SetTextColor(T.RGB(it.rightTone or "quiet"))
+		tint(r.right, it.rightTone or "quiet")
 		paintMark(r, it)
 		paintBadges(r, it)
 		paintButtons(r, it)
@@ -1046,7 +1070,7 @@ local function extrasOf(r, it, picked, less, rightW)
 		if it[b[1]] and not (less and less[b[1]] and not it[b[1]].on) then
 			local pill = r[b[2]]
 			n = n + 1
-			out[n] = { part = pill, w = math.ceil(pill:flowNeed()), h = LINE.small }
+			out[n] = { part = pill, w = needOf(r, pill, it[b[1]]), h = LINE.small }
 		end
 	end
 	return out
@@ -1065,8 +1089,11 @@ end
 -- invite, which Options offers as well, then tries every shorter form, then leaves out what its tooltip says too, before it grows
 local SPARE = { "rides", "station", "coupon" }
 local function choose(r, it, room, tight, rightW)
-	local forms = formsOf(it.words)
-	local function wide(i) return T.FitWidth(r.what, forms[i]) end
+	local forms, widths = formsOf(it.words), {}
+	local function wide(i)
+		widths[i] = widths[i] or T.FitWidth(r.what, forms[i])
+		return widths[i]
+	end
 	local function whole(less, last)
 		for i = 1, last or #forms do
 			local list = extrasOf(r, it, i, less, rightW)
@@ -1184,7 +1211,7 @@ local function fitRow(r, width)
 	for _, e in ipairs(list) do
 		if e.note then
 			e.part.keep = true
-			e.part.label:SetTextColor(T.RGB(e.tone or "quiet"))
+			tint(e.part.label, e.tone or "quiet")
 			if e.part.icon then e.part.icon:SetVertexColor(T.RGB(e.tone or "quiet")) end
 		else
 			e.part.keep = true
@@ -1354,9 +1381,6 @@ function Mod.NewRow(parent)
 	r.base, r.body, r.laid = ROW_H, {}, {}
 	r:SetSize(tonumber(parent:GetWidth()) or 1, ROW_H)
 	r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	r.surface = T.Surface(r, "plain")
-	r.bg = T.Wash(r, "hover", 12, "BACKGROUND", 2)
-	r.bg:SetShown(false)
 	r.disc = T.Circle(r, LINE.disc, "accent", "ARTWORK")
 	r.ring = T.Tex(r, "ring", "ARTWORK", 1)
 	r.ring:SetSize(LINE.disc + 2, LINE.disc + 2)
@@ -1369,6 +1393,9 @@ function Mod.NewRow(parent)
 	r.name = T.Text(r, "body", "white", "LEFT", "bold")
 	r.what = T.Text(r, "sub", "quiet", "LEFT", "regular")
 	r.right = T.Text(r, "sub", "quiet", "RIGHT", "regular")
+	for fs, colour in pairs({ [r.initial] = "white", [r.name] = "white", [r.what] = "quiet", [r.right] = "quiet" }) do
+		fs.rowTint, fs.rowMark = colour, FlowMod.mark -- (as made)
+	end
 	r.more = T.Pill(r, W.L["Options"], "dark", optW(), LINE.options)
 	T.SetFont(r.more.label, "caption", "medium")
 	r.more:RegisterForClicks("LeftButtonUp")
@@ -1415,21 +1442,39 @@ end
 -- The same rows for the pages that draw their riders one by one (Draw, Raid, Mini, the Lab)
 ---------------------------------------------------------------------------
 
+-- the row knows its size from who sets it (these pages do, by number), so a refresh never has to ask for it
+local function sized(r)
+	local high, wide, both = r.SetHeight, r.SetWidth, r.SetSize
+	function r.SetHeight(self, h)
+		self.high = h
+		return high(self, h)
+	end
+	function r.SetWidth(self, w)
+		self.wide = w
+		return wide(self, w)
+	end
+	function r.SetSize(self, w, h)
+		self.wide, self.high = w, h
+		return both(self, w, h)
+	end
+end
+
 function D.Row(parent, w)
 	local r = Mod.NewRow(parent)
+	sized(r)
 	r:SetSize(w, ROW_H)
 	return r
 end
 
 -- lays a painted row out again, at its own width or another
-function D.LayRow(r, w) return fitRow(r, N(w) or N(r:GetWidth()) or 300) end
+function D.LayRow(r, w) return fitRow(r, N(w) or N(r.wide) or 300) end
 
 -- a row that stands in its list's own card has no card of its own; D.FlatRow(r, false): its own card again
 function D.FlatRow(r, flat)
 	flat = flat ~= false
 	if (r.flat == true) == flat then return end
 	r.flat = flat or nil
-	r.surface:SetShown(not flat)
+	if r.surface then r.surface:SetShown(not flat) end -- (none yet: Mod.Paint makes it for a row that needs one)
 end
 
 -- (a tooltip on this row follows a note or a stamp saved under it, also when nothing drawn changed)
@@ -1445,15 +1490,17 @@ local function followTip(r)
 	end
 end
 
+local BODY, RIGHT = Mod.BODY, { "right" }
 local function paintInto(r, it)
-	local wide, high = N(r:GetWidth()) or 300, N(r:GetHeight()) or ROW_H
+	if not r:IsShown() then r:Show() end -- (first: every shape in a row is fitted again when it is shown, and a new row has few yet)
+	local wide, high = N(r.wide) or 300, N(r.high) or ROW_H
 	-- the height the list gave the row: its own less what it grew, unless the list has set it again since
 	if not (r.laid.height and math.abs(high - r.laid.height) < 0.5) then r.base = high end
-	if T.Changed(r, it, Mod.FIELDS) then Mod.Paint(r, it) end
+	local all, clock = T.Changed(r, it, BODY), T.Changed(r, it, RIGHT)
+	if all or clock then Mod.Paint(r, it, all) end
 	r.paintH = fitRow(r, wide)
-	if math.abs((N(r:GetHeight()) or 0) - r.paintH) > 0.01 then r:SetHeight(r.paintH) end
+	if math.abs((N(r.high) or 0) - r.paintH) > 0.01 then r:SetHeight(r.paintH) end
 	followTip(r)
-	if not r:IsShown() then r:Show() end
 end
 
 function D.PaintRow(r, c, t)
