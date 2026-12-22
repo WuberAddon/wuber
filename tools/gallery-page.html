@@ -47,7 +47,7 @@ dialog img{display:block;max-width:none;cursor:zoom-out}
 <script type="application/json" id="data">{{DATA}}</script>
 <script>
 const rows = JSON.parse(document.getElementById('data').textContent);
-const AXES = [['view','Width'],['lang','Language'],['look','Look'],['theme','Theme'],['size','Window']];
+const AXES = [['view','Width'],['lang','Language'],['look','Look'],['theme','Theme'],['size','Window'],['over','Behind it']];
 const NAMES = {folded:'narrow',unfolded:'wide','':'as it opens'};
 const $ = id => document.getElementById(id);
 const el = (tag, props, ...kids) => { const e = Object.assign(document.createElement(tag), props || {}); e.append(...kids); return e; };
@@ -76,7 +76,7 @@ function draw() {
   $('grid').replaceChildren(...list.map(r => {
     const img = el('img', {src: r.png, loading: 'lazy', width: r.w, height: r.h, alt: r.shot + ', ' + (NAMES[r.view] || r.view) + ', ' + r.lang});
     img.onclick = () => { $('big').firstElementChild.src = r.png; $('big').showModal(); };
-    const words = [r.shot, NAMES[r.view] || r.view, r.lang, r.look, r.theme, r.size].filter(Boolean).join(' · ');
+    const words = [r.shot, NAMES[r.view] || r.view, r.lang, r.look, r.theme, r.size, r.over && 'over ' + r.over].filter(Boolean).join(' · ');
     const cap = el('figcaption', {}, words);
     if (r.problems.length) cap.append(el('ul', {}, ...r.problems.map(p => el('li', {className: p[0]}, p[1] + ': ' + p[2] + ': ' + p[3] + (p[0] === 'known' ? ' (known)' : '')))));
     return el('figure', {className: failing(r) ? 'bad' : ''}, img, cap);

@@ -9,6 +9,9 @@ python tools/gallery.py --help            sizes, themes, looks, everything
 ```
 
 It ends with the path of a page, `index.html`, to browse the pictures (a folder for each thing you ask for, under `tests/out/gallery`).
+Each picture is drawn twice, over a night scene and over a snowy day (`backdrops.py`): glass, and the words on it, can only be judged over
+the darkest and the lightest world. `--over night` draws one of them, `dusk` and `black` are plain. A pixel of the player's screen is 2 x 2
+in the picture (`--zoom`), so a line one pixel thick looks like one; `--on 3840x2160@1` draws another monitor.
 Problems are printed one a line; the last line also counts the known ones. Exit code: 0 no problems, 1 layout problems, 2 something could
 not run (a Lua error in the screen is one, also when Wuber caught it itself).
 
@@ -65,4 +68,7 @@ The functions get `g`: `W`, `UI`, `env`, `state`, `view`, `data`, `g.wait(second
 Themes come from `W.Theme.THEMES`. Looks come from `W.Theme.LOOKS`, `LOOK_ORDER` and `SetLook(id)` once Wuber has them; until then
 `--looks all` draws today's look and naming one is an error.
 
-Not in a picture: 3D models, movement, glows under the mouse. The game's own art is a grey block.
+Round masks, turned pictures and see-through glass are drawn as the game draws them. Not in a picture: 3D models, movement, glows under the
+mouse. The game's own art is a grey block.
+
+`borders.lua` is no screen: cards of every kind for `python tools/test_gallery.py Borders`, which measures that a thin line meets its corners.
