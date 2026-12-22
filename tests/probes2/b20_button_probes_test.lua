@@ -49,11 +49,11 @@ local META = {
 		-- (2.6.0) the weekly recap card's See my week, Not now, Got it and close (tests/look260/weekly_recap_test.lua 2, 10 and 11 click them)
 		{ id = "See my week <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly" },
 		{ id = "Not now <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly" },
-		{ id = "[circle] <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly" },
+		{ id = "[circle] <Button> @Kit.lua", file = "Kit.lua", screen = "weekly" },
 		{ id = "Got it <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_list" },
-		{ id = "[circle] <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_list" },
+		{ id = "[circle] <Button> @Kit.lua", file = "Kit.lua", screen = "weekly_list" },
 		{ id = "Got it <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_empty" },
-		{ id = "[circle] <Button> @Weekly.lua", file = "Weekly.lua", screen = "weekly_empty" },
+		{ id = "[circle] <Button> @Kit.lua", file = "Kit.lua", screen = "weekly_empty" },
 		{ id = "Click to help <Button> @Toasts.lua", file = "Toasts.lua", screen = "clicker_toast" },
 		-- (2.6.4 05c) helper's end-of-shift card close button
 		{ id = "Nice <Button> @Sheets.lua", file = "Sheets.lua", screen = "helper_shift" },

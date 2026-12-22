@@ -189,9 +189,9 @@ local function summaryProbe(loc)
 	local text = plain(head:GetText())
 	local px = head.wuberPx or 17
 	local right = head.wuberWrapped and head:GetRight() or (head:GetLeft() + W.Theme.MeasureText(text, px, "bold") * 1.06)
-	local lines = head.wuberWrapped and 2 or 1
-	local out = { text = text, width = head:GetWidth(), right = right, foldLeft = fold:GetLeft(), wrapped = head.wuberWrapped or false,
-		headBottom = 22 + lines * W.Theme.DrawnSize(px) + (lines - 1) * W.Theme.Spacing(px), rowTop = -select(5, sum.rows[1]:GetPoint(1)) }
+	-- (3.0.0) the heading stands in the list's own card, under the header row: measured on the screen
+	local out = { text = text, room = head:GetWidth(), right = right, cardRight = sum.card:GetRight(), wrapped = head.wuberWrapped or false,
+		foldBottom = fold:GetBottom(), headTop = head:GetTop(), headBottom = head:GetTop() - W.Theme.TextHeight(head), rowTop = sum.rows[1]:GetTop() }
 	T.clean(w)
 	return out
 end
@@ -199,13 +199,12 @@ end
 test("rounds l 4: the unfolded Wrapped list's heading stays clear of the fold button and its rows start under it", function()
 	local en = summaryProbe(nil)
 	eq(en.text, "Your November in short", "English: the heading")
-	eq(en.width, 324 - 44, "English: its width, as before")
 	eq(en.wrapped, false, "English: one line")
-	eq(en.rowTop, 60, "English: the rows start at 60, as before")
-	ok(en.right <= en.foldLeft - 4, "English: clear of the fold button")
-	local de = summaryProbe("deDE")
-	ok(de.right <= de.foldLeft - 4, "German: the heading (" .. de.text .. ", right " .. math.floor(de.right) .. ") ends before the fold button (" .. math.floor(de.foldLeft) .. ")")
-	ok(de.rowTop >= de.headBottom + 4, "German: the rows (" .. de.rowTop .. ") start under the heading (" .. de.headBottom .. ")")
+	for _, x in ipairs({ en, summaryProbe("deDE"), summaryProbe("ruRU") }) do
+		ok(x.headTop <= x.foldBottom - 4, x.text .. ": under the fold button (" .. x.headTop .. ", " .. x.foldBottom .. ")")
+		ok(x.right <= x.cardRight - 4, x.text .. ": ends inside its card (" .. x.right .. ", " .. x.cardRight .. ")")
+		ok(x.rowTop <= x.headBottom - 4, x.text .. ": the rows (" .. x.rowTop .. ") start under the heading (" .. x.headBottom .. ")")
+	end
 end)
 
 ---------------------------------------------------------------------------

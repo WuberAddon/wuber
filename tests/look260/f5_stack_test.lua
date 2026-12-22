@@ -112,7 +112,9 @@ test("f5 stack 4: the six sites lay their titles out by real heights, no typed o
 	ok(not home:find("math.max(18, (lines - 1)", 1, true), "Home: the heading's typed floor of 18 is gone")
 	ok(home:find("T.TextHeight(s.header, lines)", 1, true) ~= nil, "Home: the heading's real height")
 	ok(home:find("W.Eats.HomeSlot", 1, true) == nil or home:find("s.listTop", 1, true) ~= nil, "Home: s.listTop (the Eats card's slot) is kept")
-	ok(wrapped:find("T.TextHeight(head)", 1, true) ~= nil, "Wrapped: the rows start under the head's real bottom")
+	-- (3.0.0) the head and the rows are parts of one T.Column, which places each under the one before by its real height
+	ok(wrapped:find('f.head = c:Add(T.Text(c.body, "heading"', 1, true) ~= nil and wrapped:find("list.rows[i] = c:Add(row", 1, true) ~= nil and not wrapped:find("%f[%w]row:SetPoint"),
+		"Wrapped: the rows start under the head's real bottom")
 	ok(trips:find('cell.words:SetPoint("TOP", cell.medal, "BOTTOM"', 1, true) ~= nil and trips:find('cell.name:SetPoint("TOP", cell.words, "TOP"', 1, true) ~= nil and not trips:find('c.name:SetPoint("TOP", c, "TOP", 0, -60)', 1, true),
 		"Trips: a milestone's name hangs from its tile's bottom edge, not a typed -60")
 	ok(pages:find("T.TextHeight(title, shown)", 1, true) ~= nil, "Help: the cards start under the title's real bottom")

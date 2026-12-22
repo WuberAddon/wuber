@@ -223,7 +223,10 @@ test("earnings records 3: Core.Wrapped.Week exposes gold and weekly card shows t
 	-- Showing the weekly card puts the gold line on screen
 	ok(Weekly.Show("last", nil, true), "weekly card opens for last week")
 	w:advance(1)
-	ok(r:findText("Gold earned: 14g")[1] ~= nil, "Gold earned: 14g is drawn on the weekly card")
+	-- (3.0.0) in a row of its own: the words at the left, how much at the right
+	local label, value = r:findText("Gold earned")[1], r:findText("14g")[1]
+	ok(label and value, "Gold earned and 14g are drawn on the weekly card")
+	ok(math.abs(label:GetTop() - value:GetTop()) < 8 and label:GetRight() < value:GetLeft(), "in one row")
 	Weekly.Hide()
 
 	-- Zero gold week (e.g. 0-copper summons): no "Gold earned:" line (never "free" or "0c")

@@ -61,7 +61,7 @@ test("buttons b15 Wrapped: story right/left halves navigate slides", function()
 	local Wrapped = W.Mod("UI.Rider.Wrapped")
 	local months = Wrapped.Months()
 	ok(Wrapped.Open(months[1].year, months[1].month), "Wrapped story opened")
-	ctx.w:advance(0.3)
+	ctx.w:advance(0.6) -- (3.0.0: the first moment belongs to the click that opened it)
 	local st = Wrapped.Story()
 	eq(st.index, 1, "starts on slide 1")
 
