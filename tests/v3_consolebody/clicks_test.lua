@@ -200,3 +200,97 @@ test("v3 clicks: the pause works in a fight, without a protected call", function
 	eq(#(a.blocked or {}), 0, "nothing was refused")
 	T.clean(w)
 end)
+
+-- Two small buttons beside the big one, as the console's row has them: Skip, that means the next rider after each click, and Open, where Close
+-- stands a moment later. say.skip, say.open: what they mean now; did: what a click did
+local function small(o)
+	local w, a, v = page({ riders = three() }, o)
+	local W, did, say = a.W, {}, { skip = "dan hill", open = true }
+	local Shows = W.Mod("UI.Driver.Draw").Shows
+	local function pill(x)
+		local b = W.Theme.Pill(v, "x", "dark", 60, 24)
+		b:SetFrameLevel(v:GetFrameLevel() + 30)
+		b:SetPoint("TOPLEFT", v, "TOPLEFT", x, 0)
+		return b
+	end
+	local skip, open, close = pill(0), pill(80), pill(80)
+	local function draw()
+		open:SetShown(say.open)
+		close:SetShown(not say.open)
+		return Shows("skip", skip, say.skip and "skip " .. say.skip), Shows("go", say.open and open or close, say.open and "open" or "close")
+	end
+	local NEXT = { ["dan hill"] = "eve moss", ["eve moss"] = "fay moss" }
+	skip:SetScript("OnClick", function()
+		did[#did + 1] = "skip " .. say.skip
+		say.skip = NEXT[say.skip]
+		draw()
+	end)
+	open:SetScript("OnClick", function() did[#did + 1] = "open" say.open = false draw() end)
+	close:SetScript("OnClick", function() did[#did + 1] = "close" say.open = true draw() end)
+	return w, a, v, { skip = skip, open = open, close = close, draw = draw, say = say, did = did, Shows = Shows }
+end
+
+test("v3 clicks: a small button that comes to mean something else takes no second click", function()
+	for _, gap in ipairs({ 0.05, 0.2, 0.5 }) do
+		local w, a, v, s = small()
+		s.draw()
+		for _, x in ipairs({ { s.skip, "skip dan hill" }, { s.open, "open" } }) do
+			local at, y = middle(x[1])
+			a:clickAt(at, y)
+			w:advance(gap)
+			a:clickAt(at, y)
+			eq(s.did[#s.did], x[2], x[2] .. ": twice, " .. gap .. " s apart")
+			w:advance(0.7)
+		end
+		eq(#s.did, 2, "two clicks counted")
+		a:clickOn(s.skip)
+		a:clickOn(s.close)
+		eq(table.concat(s.did, ", "), "skip dan hill, open, skip eve moss, close", "after the pause a click counts")
+		T.clean(w)
+	end
+end)
+
+test("v3 clicks: a small button's first click is never lost", function()
+	local w, a, v, s = small()
+	local on, go = s.draw()
+	ok(not on and not go, "just drawn: nothing waits")
+	for _ = 1, 3 do s.draw() end
+	a:clickOn(s.open)
+	eq(s.did[1], "open", "the first click")
+	w:advance(1)
+	-- nobody to skip, and then somebody: nothing stood there that a click could have been meant for
+	s.say.skip = nil
+	s.draw()
+	w:advance(1)
+	s.say.skip = "dan hill"
+	eq(s.draw(), false, "an empty place that gets its button")
+	a:clickOn(s.skip)
+	eq(s.did[2], "skip dan hill")
+	-- the page is shut and opened again: another rider, but no one read the old name
+	a.W.UI.Toggle(false)
+	w:advance(1)
+	T.openDrive(a)
+	w:advance(1)
+	s.say.skip = "fay moss"
+	eq(s.draw(), false, "a page that was just opened")
+	T.clean(w)
+end)
+
+test("v3 clicks: nothing ever holds the big button back", function()
+	local w, a, v, s = small()
+	local big = a.W.Drive.button
+	eq(s.Shows("big", big, "summon dan hill"), false)
+	eq(s.Shows("big", big, "summon eve moss"), false, "it means somebody else now, and still takes its click")
+	eq(big.wuberRest, nil, "no frame lies on it")
+	s.draw()
+	local slot = a:topAt(v.slot)
+	a:clickOn(s.skip)
+	ok(s.skip.wuberRest:IsShown(), "control: Skip waits")
+	eq(a:topAt(v.slot), slot, "the big button's place takes what it took")
+	w:enterCombat(a)
+	w:advance(1)
+	a:clickOn(s.skip)
+	ok(s.skip.wuberRest:IsShown(), "in a fight as well")
+	eq(#(a.blocked or {}), 0, "without a protected call")
+	T.clean(w)
+end)

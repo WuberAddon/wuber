@@ -7,6 +7,7 @@
 -- API: D.RaidTonight, D.ChipCount, D.WhisperWord, D.SideChip, D.PaintSideChip, D.LaySideChips (crew rows, one to a line),
 --   D.SidePane (the empty pane of the other driver pages), D.DrawGlowChip (the GLOW UP chip at the top of the page;
 --   UI.Driver.Console chains it onto D.DrawReach), D.DrawConsoleSide, Mod.Data, Mod.Riders, Mod.Member, Mod.MemberTip, Mod.Acts,
+--   Mod.settled, Mod.Shows (the half second without a click after something moved, or a button came to mean something else),
 --   Mod.drawConsole, Mod.drawProvider, Mod.buildConsoleSide, Mod.side, Mod.layChips (crew rows, two to a line), Mod.adv
 -- Internals: parts (each part of the page: build, paint, off), show, put, layMembers, layCard, drawQueue, drawCrew, drawBusiness
 -- Uses: UI.Driver.State, UI.Driver.Build
@@ -624,9 +625,8 @@ local function stands(v)
 		if top then list[f] = { top, what or "" } end
 	end
 	for _, f in ipairs({ v.scroll.content:GetChildren() }) do add(f, f.key or type(f.c) == "table" and f.c.key) end
-	for _, name in ipairs({ "owing", "left", "ready" }) do
-		local part = v.parts and v.parts[name]
-		if part and part:IsShown() then for _, row in ipairs(part.rows) do add(row, row.key) end end
+	for _, f in ipairs({ v.scroll.content:GetChildren() }) do
+		if f:IsShown() and type(f.rows) == "table" then for _, row in ipairs(f.rows) do add(row, row.key) end end
 	end
 	return list
 end
@@ -638,6 +638,12 @@ local function highest(was, is)
 	end
 	for f, b in pairs(is) do if not was[f] then top = math.max(top or b[1], b[1]) end end
 	return top
+end
+local function rest(f, till)
+	f:Show()
+	if f.till == till then return end
+	f.till = till
+	W.After(math.max(0, till - now()), function() if now() >= f.till - 0.02 then f:Hide() end end) -- (another change since then has a time of its own)
 end
 -- (asked by every redraw until the time is over: what the click set off may change the page a moment later)
 local function settle(v, t)
@@ -663,10 +669,7 @@ local function settle(v, t)
 	f:ClearAllPoints()
 	f:SetPoint("TOPLEFT", v.scroll, "TOPLEFT", 0, -down)
 	f:SetPoint("BOTTOMRIGHT", v.scroll, "BOTTOMRIGHT", 0, 0)
-	f:Show()
-	if held.timed then return end
-	held.timed, f.till = true, held.at + PAUSE
-	W.After(left, function() if now() >= f.till - 0.02 then f:Hide() end end) -- (another click since then has a time of its own)
+	rest(f, held.at + PAUSE)
 end
 local function settled(act)
 	return function(arg)
@@ -678,7 +681,48 @@ local function settled(act)
 		return ok, why
 	end
 end
-Mod.settled = settled -- (for the cards of other files on this page)
+Mod.settled = settled -- (for the cards of other files on this page: a card or row says whom it is about in .key)
+
+-- The same pause for a small button outside the list, that stays where it is and comes to mean something else (Skip: the next rider), or
+-- makes room for another one (Close where Open stood).
+-- Mod.Shows(place, button, what) -> true while the button waits. Said in the redraw that sets the button's words. place: a name for the spot,
+-- the same for every button that stands there. what: the act, and whom it is about ("skip dan hill"); nil: nothing stands there.
+-- Only a change waits: a place that was empty, or a page that was just opened, takes its first click at once. A button that casts is
+-- refused: nothing ever holds a summon back.
+local places = {}
+function Mod.Shows(place, button, what)
+	local v = D.ui and D.ui.console
+	local _, casts = Try(button, "IsProtected")
+	if casts or not v or button == nil or W.Drive and button == W.Drive.button then return false end
+	if not v.placesForget then
+		v.placesForget = true
+		v:HookScript("OnHide", function() wipe(places) end)
+	end
+	local p, t = places[place], now()
+	if not p then
+		p = {}
+		places[place] = p
+	end
+	if p.what ~= what then
+		if p.what ~= nil then p.till = t + PAUSE end
+		p.what = what
+	end
+	local waits = what ~= nil and p.till ~= nil and p.till > t
+	local f = button.wuberRest
+	if waits then
+		if not f then
+			f = CreateFrame("Frame", nil, button)
+			f:SetAllPoints(button)
+			f:SetFrameLevel(button:GetFrameLevel() + 10)
+			f:EnableMouse(true)
+			button.wuberRest = f
+		end
+		rest(f, p.till)
+	elseif f then
+		f:Hide()
+	end
+	return waits
+end
 
 Mod.Acts = {
 	-- what puts a missing thing right (the engine's own fix, or a page of the setup)

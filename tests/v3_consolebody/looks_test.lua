@@ -294,3 +294,90 @@ test("v3 looks: the portal of the empty page turns at one speed, however often t
 	eq(n, 6)
 	T.clean(w)
 end)
+
+-- What the reach card found, as the "!" in the header shows it (the words are its own: tests/drive/reach_test.lua tests the rule)
+local WELL = { open = true, listed = true, bstate = "open", seats = 3, price = 5000, maxGroup = 5, groupSize = 2, canInvite = true, age = 600,
+	live = "WuberRideH", speaking = "WuberRideH", joinedLive = true, joinedAny = true, echoLive = true, echoOn = "WuberRideH", othersLive = 60 }
+local WRONG = {
+	{ "full", "Riders see \"Group full\"", "warn", { seats = 0 } },
+	{ "paused", "Riders see you as paused", "vig", { bstate = "paused" } },
+	{ "busy", "Riders see you as busy", "vig", { bstate = "busy", parked = true } },
+	{ "not listed", "Riders can't see you", "warn", { listed = false } },
+	{ "resting", "Wuber's channel isn't answering", "vig", { resting = true, restLeft = 40 } },
+	{ "pause", "Wuber's channel is resting here for 24 h", "vig", { paused24 = true, pauseHours = 24 } },
+	{ "not joined", "You're not on the riders' channel", "warn", { joinedLive = false, echoLive = false } },
+	{ "no echo", "Your messages aren't getting through", "warn", { echoLive = false, doubt = true } },
+	{ "elsewhere", "Most riders listen on WuberRideHA", "vig", { most = { name = "WuberRideHA", place = 2 } } },
+}
+local function facts(more)
+	local f = {}
+	for k, v in pairs(WELL) do f[k] = v end
+	for k, v in pairs(more or {}) do f[k] = v end
+	return f
+end
+
+test("v3 looks: beside a red or amber mark the header says what is wrong, not that the driver is open", function()
+	local riders = { riders = { rider("Dan Hill", "joined") } }
+	local w, a, v, redraw = page(riders)
+	local W, D, says = a.W, a.W.Driver, facts()
+	D.ReachFacts = function() return says end
+	redraw()
+	-- what the header says: one line of the two, never both
+	local function words(card, what)
+		local wrong = card.wrong and card.wrong:IsVisible() and card.wrong
+		ok(not (wrong and card.title:IsVisible()), what .. ": one of the two")
+		return wrong or card.title
+	end
+	local open = words(v.openHeader, "well"):GetText()
+	ok(open:find("YOU ARE OPEN", 1, true), "all is well: " .. open)
+	for _, x in ipairs(WRONG) do
+		says = facts(x[4])
+		redraw()
+		ok(v.reachMark:IsVisible(), x[1] .. ": the mark shows")
+		local title = words(v.openHeader, x[1])
+		eq(title:GetText(), x[2], x[1])
+		ok(not title:IsTruncated(), x[1] .. ": whole")
+		local r, g, b = title:GetTextColor()
+		ok(same(r, g, b, W, x[3]), x[1] .. ": in the mark's colour")
+		eq(v.openHeader.kind, "open", x[1] .. ": still one quiet line")
+	end
+	says = facts({ age = 20, echoLive = false })
+	redraw()
+	eq(words(v.openHeader, "checks"):GetText(), open, "while Wuber only checks, nothing is wrong yet")
+	says = facts()
+	redraw()
+	eq(words(v.openHeader, "again"):GetText(), open, "well again")
+	-- the small console has no mark: the same words, in the same colour
+	says = facts({ seats = 0 })
+	local head = D.BuildOpenHeader(v, 300)
+	ok(D.PaintOpenHeader(head, 300), "the small console's header")
+	eq(words(head, "small"):GetText(), "Riders see \"Group full\"")
+	local r, g, b = words(head, "small"):GetTextColor()
+	ok(same(r, g, b, W, "warn"), "red there too")
+	T.clean(w)
+end)
+
+test("v3 looks: whatever the header says is wrong, it stays as high as before, in every language", function()
+	P.realWidths(function()
+		local high = {}
+		for _, loc in ipairs({ "enUS", "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }) do
+			local w, a, v, redraw = page({ riders = { rider("Dan Hill", "joined") } }, { locale = loc })
+			local says = facts()
+			a.W.Driver.ReachFacts = function() return says end
+			redraw()
+			local before, top = v.openHeader:GetHeight(), v.rows[1]:GetTop()
+			for _, x in ipairs(WRONG) do
+				says = facts(x[4])
+				redraw()
+				local h = v.openHeader:GetHeight()
+				if math.abs(h - before) > 0.5 or math.abs(v.rows[1]:GetTop() - top) > 0.5 then
+					high[#high + 1] = ("%s, %s: %.0f, not %.0f"):format(loc, x[1], h, before)
+				end
+				local wrong = v.openHeader.wrong
+				if wrong:IsTruncated() or wrong:GetNumLines() > 1 then high[#high + 1] = loc .. ", " .. x[1] .. ": cut (" .. wrong:GetText() .. ")" end
+			end
+			T.clean(w)
+		end
+		eq(table.concat(high, "; "), "", "a rider's row moves")
+	end)
+end)
