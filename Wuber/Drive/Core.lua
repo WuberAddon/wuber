@@ -1431,6 +1431,8 @@ local SNAP = { "key", "name", "state", "source", "order", "paid", "price", "trie
 	"forPlace",
 	-- (accept lower price) the price agreed in public chat and its place; old saved data has neither (the normal price)
 	"agreed", "agreedFor",
+	-- (3.0.0) what a lead offered while the ride costs more: they are told the price before any invite
+	"lowOffer",
 	-- (2.9.1) WUBER HOUR ride lock across /reload
 	"wuberHour", "agreedPrice", "baller", "ballerTip" }
 

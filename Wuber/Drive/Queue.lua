@@ -13,7 +13,8 @@
 --   DR.Travelling (a request's place; riders for a place the driver left), DR.AskedFor,
 --   DR.AskOK (a request naming a place we don't serve is a lead, never invited),
 --   DR.DEAL_KEEP, DR.AgreedPrice (accept lower price: a public asker's own price, kept on their record),
---   DR.SamePlace (2.9.2 A1: same place, or a town and the zone it stands in)
+--   DR.SamePlace (2.9.2 A1: same place, or a town and the zone it stands in),
+--   DR.HeldForPrice, DR.FareHeard (3.0.0: a lead who offered less than the ride costs hears the price before any invite)
 -- Internals: (none)
 -- Uses: Drive.Careful, Drive.AutoReply
 -- Later: Drive.Raincheck (DR.RaincheckFact: DR.Apply hands it the IOU facts), Drive.Service
@@ -94,7 +95,8 @@ function DR.AgreedPrice(c)
 	end
 	local a = tonumber(c.agreed)
 	if not a or a ~= a then return nil end
-	local mine = DR.PriceFor and DR.PriceFor(c.agreedFor) or (DR.EffectivePrice and DR.EffectivePrice()) or tonumber(DR.char().price) or 0
+	local mine = DR.PriceFor and DR.PriceFor(c.agreedFor) or tonumber(DR.char().price) or 0
+	if DR.EffectivePrice then mine = math.min(mine, DR.EffectivePrice()) end -- (WUBER HOUR: never more than the hour's fare)
 	a = math.max(W.MIN_PRICE_HEARD or 5000, math.floor(a))
 	if a >= mine then return nil end
 	return a
@@ -113,6 +115,28 @@ local function rideFare(c)
 		if reg then c.agreed, c.agreedFor, c.agreedAt = reg, c.forPlace or c.askedFor, GetTime() end
 	end
 	return DR.AgreedPrice(c) or (DR.EffectivePrice and DR.EffectivePrice()) or DR.char().price
+end
+
+-- (3.0.0) Nobody is invited at more than they offered before they heard the price. c.lowOffer: the most this lead is known to go
+-- along with, kept when they named less than the ride costs and the driver takes no lower price (DR.OfferVerdict's "tell").
+-- DR.HeldForPrice(c): what the ride costs them, while it is more than that; nil otherwise. DR.FareHeard(c): they were told.
+function DR.HeldForPrice(c)
+	local most = type(c) == "table" and c.state == "lead" and tonumber(c.lowOffer) or nil
+	if not most or c.crewRide then return nil end
+	local fare = DR.EffectivePrice and DR.EffectivePrice() or DR.char().price
+	local own = DR.AgreedPrice(c) or (DR.RegularPrice and DR.RegularPrice(c.name, c.forPlace or c.askedFor))
+	if own then fare = math.min(fare, own) end
+	return most < fare and fare or nil
+end
+function DR.FareHeard(c)
+	local fare = DR.HeldForPrice(c)
+	if fare then c.lowOffer = fare end
+end
+-- The next click of the big button whispers this lead the price (DR.Pending).
+local function tellFare(c)
+	if not c or c.state ~= "lead" then return end
+	c.wantsPrice, c.priceTold, c.heardBy = true, nil, W.myKey
+	DR.Changed()
 end
 
 local function dropDeal(c)
@@ -380,7 +404,7 @@ end
 
 -- a ride's own fields (also 2.1-2.3's); after "|" its Wuber ride, kept on a lead put back (Drive.Net ends it)
 local RIDE_KEYS = "caster cashier castAt endAt arrivedAt paidAt joinedAt invitedAt greeted thanked reminded short shortTold walked priority gone busy "
-	.. "busyTold busyWuber busyWuberAt farSeen hereSince wantsPrice kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt summonAccepted summonFailed rideId prepaid payeeBlind askWhere whereTold "
+	.. "busyTold busyWuber busyWuberAt farSeen hereSince wantsPrice lowOffer kicks kickedAt boxed tradeTries tradeAt offer offerTold cameWith helperOf awayAt summonAccepted summonFailed rideId prepaid payeeBlind askWhere whereTold "
 	.. "elsewhere elsewhereTold dest forPlace askFor askedFor placeOffAt station priceTold doneAt helps called calledAt auto autoMsg portalAsk relayFrom "
 	.. "scrollHop hopFee scrollCastSeen scrollCastAt scrollKickPending scrollHopped hopFeeDue arrivedWithoutSummon arrivedWarn arrivedWarnSent gifted crewRide guildHouse guildLine guildCounted wuberHour agreedPrice baller ballerTip | wuberRide wuberBuyer wuberPrice wuberLabel wuberVer voucher cover fullFare"
 local function resetRide(c)
@@ -525,6 +549,13 @@ function DR.Request(name, source, msg)
 		DR.Changed()
 		return nil
 	end
+	-- (3.0.0) a lead who named less than the ride costs is told the price first, also when the driver adds them by hand
+	if source ~= "wuber" and not crew and DR.HeldForPrice(c) and not ((dealNow and dealNow.key == k) or (tonumber(DR.relayFare) or math.huge) <= c.lowOffer) then
+		c.msg = msg or c.msg
+		tellFare(c)
+		if source == "manual" then DR.Alert(W.Lf("%s offers %s", W.ShowName(c.name, "rider"), W.Money(c.lowOffer)), "info") end
+		return nil
+	end
 	-- (BRIEF18 00:53) words naming only a place we don't serve (or ours and another without "to") wait as a lead; manual keeps them.
 	local want, place = askedFor(msg)
 	-- (accept lower price) a deal holds only for the place it was made for: asking for another place is the normal price
@@ -664,13 +695,32 @@ local function onWhisper(text, sender)
 	local kind = DR.Classify(text)
 	if kind == "request" then
 		-- a whisper naming a place we don't serve becomes a lead in DR.Request
+		-- (3.0.0) Wuber's own line names the fare the rider's button showed: one riders were shown a moment ago holds, as it does
+		-- for the request beside it (Drive.Net); a lower one follows the price rules like any other whisper
+		local line = DR.WuberLine(text) and not DR.CrewRideKey(key)
 		if DR.WuberLine(text) then
+			local what, offered, mine
+			if line then what, offered, mine = DR.OfferVerdict(W.ParseMoney(text:lower():match("%s+for%s+(%d.*)$")) or DR.OfferedPrice(text)) end
+			if what and DR.PriceShown and DR.PriceShown(offered) then what = "deal" end
+			if what == "skip" then
+				DR.lastLowSkip = { name = sender, offered = offered, price = mine }
+				return
+			elseif what == "deal" then
+				dealNow = { key = key, price = offered }
+			elseif what == "tell" then
+				c = DR.Lead(sender, text, "whisper")
+				if c and c.state == "lead" then c.lowOffer = offered tellFare(c) end
+				return
+			elseif line and c then
+				c.lowOffer = nil
+			end
 			DR.Request(sender, "whisper", text)
 			return
 		end
 		-- whisper naming a price: skipped below our floor, or taken at their price (dealNow) when allowed
 		local verdict, why = "lead", nil
 		if DR.Careful then verdict, why = DR.Careful(text, "whisper", sender) end
+		local low
 		if DR.OfferDeal and not (why and tostring(why):find("^seller")) then
 			local what, offered, mine = DR.OfferDeal(text, nil)
 			if what == "skip" then
@@ -679,7 +729,15 @@ local function onWhisper(text, sender)
 			elseif what == "deal" then
 				local how, named = askedFor(text)
 				dealNow = { key = key, price = offered, place = (how == "match" and named) or nil }
+			elseif what == "tell" then
+				low = offered
 			end
+			if c and c.lowOffer and what ~= "tell" and DR.OfferedPrice(text) then c.lowOffer = nil end -- (they named what it costs)
+		end
+		if low and verdict == "invite" then
+			c = DR.Lead(sender, text, "whisper")
+			if c and c.state == "lead" then c.lowOffer = low tellFare(c) end
+			return
 		end
 		if verdict == "invite" then
 			local made = DR.Request(sender, "whisper", text)
@@ -699,6 +757,7 @@ local function onWhisper(text, sender)
 			return
 		end
 		local l = DR.Lead(sender, text, "whisper")
+		if l and low and l.state == "lead" then l.lowOffer = low end
 		if l and dealNow and not l.agreed and l.state == "lead" then
 			l.price = rideFare(l)
 			DR.Changed()
@@ -784,7 +843,7 @@ local function publicLine(text, sender, inMarket)
 	-- (skip below price) the line names a price under mine (skip switch on), or under my lowest price (switch off):
 	-- no invite, no whisper, nothing passed to the leader. (accept lower price) At or above my lowest price and under
 	-- mine: the ride is at their price (dealNow), and the whisper back says so.
-	local deal
+	local deal, low
 	if DR.OfferDeal then
 		local what, offered, mine = DR.OfferDeal(text, want or portalPlace)
 		if what == "skip" then
@@ -794,19 +853,36 @@ local function publicLine(text, sender, inMarket)
 			deal = offered
 			local how, named = askedFor(text)
 			dealNow = { key = key, price = offered, place = (how == "match" and named) or portalPlace or nil }
+		elseif what == "tell" then
+			low = offered
 		end
+		local had = DR.customers[key]
+		if had and had.lowOffer and what ~= "tell" and DR.OfferedPrice(text) then had.lowOffer = nil end
 	end
 	if leadOnly then -- (2.8.2) a battleground with "Alerts in battlegrounds" on: a lead and its sound, no invite, no whisper, nothing passed on
 		local had = DR.customers[key]
 		if had and had.state ~= "lead" and had.state ~= "done" then return end
 		local made = DR.Lead(sender, text, "public") or had
 		if made and portalPlace then made.portalAsk = portalPlace end
+		if made and made.state == "lead" and low then made.lowOffer = low end
 		return
 	end
-	if portalPlace and verdict ~= "invite" and W.Mod("Drive.AutoReply").NeedsMageSupplies(text) then if helper and DR.Forward then DR.Forward(sender, text, "lead", nil) end; local c = DR.customers[key]; if not c or c.state == "lead" then c = DR.Lead(sender, text, "public"); if c then c.portalAsk = portalPlace end end; return end
-	if helper and DR.Forward then DR.Forward(sender, text, verdict, portalPlace) end
+	if portalPlace and verdict ~= "invite" and W.Mod("Drive.AutoReply").NeedsMageSupplies(text) then if helper and DR.Forward then DR.Forward(sender, text, "lead", nil) end; local c = DR.customers[key]; if not c or c.state == "lead" then c = DR.Lead(sender, text, "public"); if c then c.portalAsk, c.lowOffer = portalPlace, low or c.lowOffer end end; return end
+	if helper and DR.Forward then DR.Forward(sender, text, low and "lead" or verdict, not low and portalPlace or nil) end
 	local c = DR.customers[key]
 	if c and c.state ~= "lead" and c.state ~= "done" then return end -- already a rider: a second price changes nothing
+	-- (3.0.0) less than the price, and no lower price is taken: no invite before they heard it. The whisper back names it; when
+	-- none goes out and riders from chat are invited by themselves, the next click of the big button tells them
+	if low then
+		c = DR.Lead(sender, text, "public") or c
+		if not c or c.state ~= "lead" then return end
+		if portalPlace then c.portalAsk = portalPlace end
+		if c.lowOffer and not DR.HeldForPrice(c) then return end -- (told already)
+		c.lowOffer = low
+		local told = DR.TryReply and DR.TryReply(sender, text, portalPlace and "portal" or verdict)
+		if not told and opts.autoPublic and inMarket and (portalPlace or verdict == "invite") then tellFare(c) end
+		return
+	end
 	-- a lead heard again with a price: the first accepted price is theirs
 	local function keepDeal(rec)
 		if deal and rec and not rec.agreed and (rec.state == "lead" or rec.state == "queued" or rec.state == "invited") then
@@ -821,7 +897,7 @@ local function publicLine(text, sender, inMarket)
 			if c then c.portalAsk = portalPlace end
 		end
 		keepDeal(c)
-		DR.Send("ASK", sender, "port", portalPlace, (c and DR.AgreedPrice(c)) or DR.char().price)
+		DR.Send("ASK", sender, "port", portalPlace, (c and DR.AgreedPrice(c)) or DR.EffectivePrice())
 		return
 	end
 	local invitedNow, justRequested = false, false
@@ -1809,7 +1885,7 @@ function DR.Apply(kind, from, a, b, c3, d, e, f, g, h, i, j, k)
 		local function relayRequest(isPort, isPub)
 			local prev = DR.Find(a)
 			local leadMsg = (prev and prev.state == "lead" and type(prev.msg) == "string" and prev.msg ~= "") and prev.msg or nil
-			DR.relayStation = c3; local made = DR.Request(a, "relay"); DR.relayStation = nil
+			DR.relayStation, DR.relayFare = c3, fare; local made = DR.Request(a, "relay"); DR.relayStation, DR.relayFare = nil, nil
 			if type(made) == "table" then
 				lockPrice(made, fare); crewDeal(made, fare)
 				if isPort then made.portalAsk = c3 else made.portalAsk = nil end

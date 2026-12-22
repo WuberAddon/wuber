@@ -1,7 +1,7 @@
 -- Module: Drive.Net
 -- Purpose: Engine to network bridge (was Drive_Net.lua).
 -- API: W.Drive, DR.net, DR.NetDriver, DR.NetBeacon, DR.NetCheck, DR.NetAfterChange, DR.NetHeldBack,
---   DR.ENGINE, DR.NetAttach, DR.ChosenMismatch, W.PassphraseOn, DR.PassWire, DR.PassHeard
+--   DR.ENGINE, DR.NetAttach, DR.ChosenMismatch, W.PassphraseOn, DR.PassWire, DR.PassHeard, DR.PriceShown
 -- Internals: (none) (2.3.0: a 2.3.0 rider's request with a new ride id takes their old row off first,
 --   unless a raincheck pays for that row or its summon is under way and the rider didn't cancel it:
 --   then the request is answered N busy)
@@ -704,6 +704,15 @@ function resummon(c, key, id, buyer, ride, was, kept)
 	checkBeacon()
 end
 
+-- Whether riders were shown this fare a moment ago (on the channel or in a whisper): it still holds for them.
+function DR.PriceShown(price)
+	price = tonumber(price)
+	if not price then return false end
+	local at = NET.shown[price]
+	if at and now() - at <= PRICE_KEPT then return true end
+	return W.PriceOk ~= nil and W.PriceOk(price, myPrice()) == true
+end
+
 local function onRequest(ride)
 	if type(ride) ~= "table" then return end
 	local id, buyer = str(ride.id), str(ride.buyer)
@@ -753,9 +762,14 @@ local function onRequest(ride)
 	local current = myPrice()
 	local kept
 	if not price or price < current then
-		local at = price and NET.shown[price]
-		local fresh = at and now() - at <= PRICE_KEPT
-		if not fresh and price and W.PriceOk then fresh = W.PriceOk(price, current) end
+		local fresh = DR.PriceShown(price)
+		-- (3.0.0) or the one this rider is on the list at already, from their chat line for this same ride: that yes holds, also
+		-- when the driver has updated since and asks more now
+		local mine = not fresh and price and served and (not served.wuberRide or served.wuberRide == id) and tonumber(served.price)
+		local rank = mine and call("Rank", served.state) or 0
+		if mine and mine > 0 and mine <= price and rank >= (call("Rank", "queued") or 2) and rank < (call("Rank", "arrived") or 7) then
+			fresh, price = true, mine
+		end
 		if not fresh then
 			decline(ride, buyer, "price")
 			beaconNow()
@@ -841,6 +855,7 @@ local function onRequest(ride)
 	-- field tells the rider it was taken. The book decides; the sender is the event's sender.
 	local taken = ride.voucher ~= nil and not c.crewRide and not c.guildHouse and call("RaincheckRedeem", ride.voucher, key, charged, c) == true
 	if taken then
+		charged = tonumber(c.fullFare) or charged -- (3.0.0) less when a raincheck from before the lowest fare went up covers a whole ride
 		-- the fare due is kept like a locked price; the crew windows hear it (ST flag v)
 		NET.rides[ckey].price, c.wuberPrice = c.price, c.price
 		if W.InGroup() then call("SendState", c) end
