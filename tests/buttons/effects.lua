@@ -743,7 +743,7 @@ G.settings3 = {
 }
 G.simple = {
 	{ id = "Run the setup again <Button> @Pages.lua", skip = "a click opens the You Drive, You Decide card over the whole window, so the walk's later clicks would hit the card; its own clicks are walked on the yd_ screens (rider3) and in tests/youdecide/you_decide_test.lua" },
-	{ id = "Show my week <Button> @Weekly.lua", action = "click", on = "simple_trips", expect = "changed", why = "opens the weekly recap card for this week so far" },
+	{ id = "Show my week <Button> @Trips.lua", action = "click", on = "simple_trips", expect = "changed", why = "opens the weekly recap card for this week so far" },
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "(no label) Phone.lua <Button> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "[circle] <Button> @Window.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
