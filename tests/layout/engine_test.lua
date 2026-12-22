@@ -111,18 +111,22 @@ end)
 
 -- (3.0.0) the dim behind a sheet on the glass window stops a corner's height above the foot, where the card covers the window
 test("layout engine: a sheet's card may stand out at the foot of its own dim, at no other side and over no other sheet's", function()
-	local function run(x, y, own)
+	local function run(x, y, own, button) -- button = { parent, x, y }: one more box, on the card or beside it
 		local w, c, frame, text = screen()
 		local win = frame(nil, 100, 100, 300, 400)
 		local sheet = frame(win, 0, 0, 300, 400)
 		local dim, card = frame(sheet, 0, 20, 300, 380, true), frame(sheet, x, y, 300, 200, true)
 		text(card, 20, 100, "A sheet")
 		if own then sheet.dim, sheet.card = dim, card end
+		if button then frame(button[1] == "card" and card or sheet, button[2], button[3], 100, 30, true) end
 		return kinds(E.check(c)).boxes or 0
 	end
 	eq(run(0, 0, true), 0, "the card covers the last piece")
 	eq(run(30, 0, true), 1, "it stands out at the side")
 	eq(run(0, 0, false), 1, "control: two boxes that are no sheet")
+	eq(run(0, 0, true, { "card", 20, 10 }), 0, "a button at the card's foot, wholly on the card")
+	eq(run(0, 30, true, { "card", 20, -25 }), 1, "a button of the card that hangs out under it, half over the dim's foot")
+	eq(run(0, 30, true, { "sheet", 20, 5 }), 1, "a button that is not the card's, at the dim's foot")
 end)
 
 -- (3.0.0) a heading at the view's left edge is above a cue in its middle, though not over its words; on a wide page the other pane is not.

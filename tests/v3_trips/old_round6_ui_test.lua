@@ -49,10 +49,13 @@ test("r6 ui: streaks - Trips shows the streak, the go-to driver and the lifetime
 	w:advance(1)
 	r:clickText("Trips")
 	w:advance(2)
-	-- the chips (07 v2); their tooltips keep the long lines
-	ok(has(r, "^4%-day streak$"), "Trips streak: " .. texts(r))
-	ok(has(r, "^Go%-to: Mia %(5%)$"), "go-to driver: " .. texts(r))
-	ok(has(r, "^Spent 3g 20s$"), "spent: " .. texts(r))
+	-- (3.0.0) three columns, each a value over what it is; their tooltips keep the long lines
+	local function column(name)
+		for _, h in ipairs(r.W.UI.trips.habits) do if h:IsVisible() and h.label:GetText() == name then return h.value:GetText() end end
+	end
+	eq(column("Ride streak"), "4 days", "Trips streak: " .. texts(r))
+	eq(column("Your go-to driver"), "Mia", "go-to driver: " .. texts(r))
+	eq(column("Spent on summons"), "3g 20s", "spent: " .. texts(r))
 	local long = r.W.UI.TripsHabits()
 	eq(long[2], "4-day ride streak · ride tomorrow to keep it", "the streak chip's tooltip")
 	eq(long[1], "Your go-to driver: Mia · 5 rides", "the go-to chip's tooltip")
@@ -61,7 +64,8 @@ test("r6 ui: streaks - Trips shows the streak, the go-to driver and the lifetime
 	statsOf(r, { streakDays = 1, favouriteCount = 1 })
 	r.W.UI.UpdateTrips()
 	w:advance(1)
-	ok(not has(r, "day streak", true) and not has(r, "Go-to:", true), "nothing to say: " .. texts(r))
+	ok(not has(r, "Ride streak", true) and not has(r, "go-to driver", true), "nothing to say: " .. texts(r))
+	eq(column("Spent on summons"), "3g 20s", "what was spent stays: " .. texts(r))
 	clean(w)
 end)
 

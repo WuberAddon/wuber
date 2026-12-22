@@ -72,7 +72,10 @@ test("r13 c: I12 - Trips counts the rides once: the line under the time and the 
 	eq(r.W.Stats().rides, 11, "11 paid rides")
 	ok(tr.hero.line.wuberText:find("11 rides across 2 places", 1, true), "the line under the time: " .. tostring(tr.hero.line.wuberText))
 	eq(tr.level.title.wuberText, "Silver Rider", "11 rides is Silver (from 10)")
-	eq(tr.level.sub.wuberText, "11 rides · 14 more to Gold", "the level card from the same number")
+	eq(tr.level.sub.wuberText, "14 more to Gold", "the level card from the same number: 11 and 14 are the 25 of Gold")
+	local said = 0
+	for _, text in ipairs(r:visibleTexts()) do if text:find("11 rides", 1, true) then said = said + 1 end end
+	eq(said, 1, "(3.0.0) the count is said once on the page")
 	ok(not has(r, "12 rides", true), "no other count: " .. texts(r))
 	clean(w)
 end)

@@ -746,13 +746,20 @@ function E.check(c, opts)
 	end)
 	local sheetsUp = E.sheets(c, opts.chrome or E.chromeOf(c))
 	-- (3.0.0) a sheet's card on the glass window: the dim behind it stops a corner's height above the window's foot, and the card covers
-	-- that last piece (T.Sheet). The card may stand out at the dim's foot, at no other side.
+	-- that last piece (T.Sheet). The card, and what lies wholly on it, may stand out at the dim's foot, at no other side.
+	local boxOf = {}
+	for _, b in ipairs(boxes) do boxOf[b.frame] = b end
 	local function cardOnDim(a, b)
 		local sh = S[a.frame].parent
-		if not sh or sh ~= S[b.frame].parent then return false end
-		local dim, card = rawget(sh, "dim"), rawget(sh, "card")
-		if card == a.frame then a, b = b, a end
-		return dim == a.frame and card == b.frame and b.vis.l >= a.vis.l - K.SLOP and b.vis.r <= a.vis.r + K.SLOP and b.vis.t <= a.vis.t + K.SLOP
+		if not (sh and rawget(sh, "dim") == a.frame) then
+			a, b = b, a
+			sh = S[a.frame].parent
+			if not (sh and rawget(sh, "dim") == a.frame) then return false end
+		end
+		local card = rawget(sh, "card")
+		local on = card and boxOf[card]
+		if not on or (card ~= b.frame and not (isAncestor(card, b.frame) and inside(b.vis, on.vis))) then return false end
+		return b.vis.l >= a.vis.l - K.SLOP and b.vis.r <= a.vis.r + K.SLOP and b.vis.t <= a.vis.t + K.SLOP
 	end
 	-- box on box: a pill, card or bar half over another (neither inside the other, neither the other's ancestor)
 	pairsOf(boxes, "vis", function(a, b)
