@@ -5063,8 +5063,6 @@ L["No busy places heard in the last hour. Leave Wuber open while you play and ac
 L["Shows places your Wuber heard right now and in the last hour. Prices are what other open drivers list — your price is always yours."] = "Wuber가 지금과 최근 1시간 동안 감지한 지역을 보여줍니다. 가격은 다른 영업 기사의 기준이며 내 가격은 언제나 자유입니다."
 L["wish %s"] = "희망 %s"
 L["%d asked this hour"] = "1시간 내 요청 %d건"
-L["Places · %s: %s"] = "지역 · %s: %s"
-L["Places · %s: %s, %s"] = "지역 · %s: %s, %s"
 L["%d busy"] = "%d곳 바쁨"
 L["%d wanted"] = "%d곳 요청"
 L["Travel to %s first. Wuber summons riders to where you stand."] = "먼저 %s(으)로 이동하세요. Wuber는 내가 서 있는 곳으로 승객을 소환합니다."
@@ -5129,6 +5127,8 @@ L["The big button in the Drive tab is smaller, so your riders get more room."] =
 L["You can now summon the next rider before you trade with the one who just landed."] = "이제 방금 도착한 승객과 거래하기 전에 다음 승객을 소환할 수 있습니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Places · %s: %s"] = "지역 · %s: %s"
+-- L["Places · %s: %s, %s"] = "지역 · %s: %s, %s"
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."
 -- L["BALLER MODE shades over head"] = "머리 위 BALLER 모드 선글라스"

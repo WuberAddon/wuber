@@ -5066,8 +5066,6 @@ L["No busy places heard in the last hour. Leave Wuber open while you play and ac
 L["Shows places your Wuber heard right now and in the last hour. Prices are what other open drivers list — your price is always yours."] = "Muestra lugares que tu Wuber escuchó ahora y en la última hora. Los precios son de otros conductores abiertos: tu precio siempre es tuyo."
 L["wish %s"] = "deseo %s"
 L["%d asked this hour"] = "%d pidieron esta hora"
-L["Places · %s: %s"] = "Lugares · %s: %s"
-L["Places · %s: %s, %s"] = "Lugares · %s: %s, %s"
 L["%d busy"] = "%d movidos"
 L["%d wanted"] = "%d buscados"
 L["Travel to %s first. Wuber summons riders to where you stand."] = "Viaja primero a %s. Wuber invoca a los pasajeros donde estás parado."
@@ -5132,6 +5130,8 @@ L["The big button in the Drive tab is smaller, so your riders get more room."] =
 L["You can now summon the next rider before you trade with the one who just landed."] = "Ahora puedes invocar al siguiente pasajero antes de comerciar con el que acaba de llegar."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Places · %s: %s"] = "Lugares · %s: %s"
+-- L["Places · %s: %s, %s"] = "Lugares · %s: %s, %s"
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Ábrelo desde su ícono junto al reloj, marca este personaje y escribe /reload."
 -- L["BALLER MODE shades over head"] = "Lentes del MODO BALLER sobre la cabeza"

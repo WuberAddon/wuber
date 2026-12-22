@@ -5063,8 +5063,6 @@ L["No busy places heard in the last hour. Leave Wuber open while you play and ac
 L["Shows places your Wuber heard right now and in the last hour. Prices are what other open drivers list — your price is always yours."] = "顯示你的 Wuber 目前與過去一小時聽到的地點。價格僅為其他接單司機的報價，你的價格永遠由你決定。"
 L["wish %s"] = "心願 %s"
 L["%d asked this hour"] = "本小時 %d 次詢問"
-L["Places · %s: %s"] = "地點 · %s：%s"
-L["Places · %s: %s, %s"] = "地點 · %s：%s，%s"
 L["%d busy"] = "%d 處繁忙"
 L["%d wanted"] = "%d 處需求"
 L["Travel to %s first. Wuber summons riders to where you stand."] = "請先前往 %s。Wuber 會將乘客拉到你所在的位置。"
@@ -5129,6 +5127,8 @@ L["The big button in the Drive tab is smaller, so your riders get more room."] =
 L["You can now summon the next rider before you trade with the one who just landed."] = "現在你可以先召喚下一位乘客，再與剛抵達的乘客交易。"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Places · %s: %s"] = "地點 · %s：%s"
+-- L["Places · %s: %s, %s"] = "地點 · %s：%s，%s"
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安裝，但還沒有此角色的司機清單。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "請透過時鐘旁的圖示開啟它，勾選此角色，然後輸入 /reload。"
 -- L["BALLER MODE shades over head"] = "頭頂 BALLER 模式墨鏡"
