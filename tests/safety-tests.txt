@@ -15,9 +15,9 @@
 #                                                           released versions that a hosted check does not always have
 
 # Asking, accepting, summoning: the clicks and the secure buttons
-r56/* 109
-leave/* 47
-mutants270/* 16
+r56/* 81
+leave/* 46
+mutants270/* 9
 rec/conform_a_test 25
 rec/conform_b_test 10
 rec/conform_c_test 2
@@ -57,7 +57,6 @@ mayopen/mo_h_crew_test 6
 r28/r28_b_cancelsummon_test 3
 r28/r28_lead_cancelsummon_late_test 2
 r28/r28_m_queue_ttl_test 2
-r30/r30_f_queuesafety_test 1
 r32/r32_c_summonedby_test 3
 r32/r32_f_rebookheld_test 2
 r32/r32_n_raincheck_cancel_test 1
@@ -70,7 +69,7 @@ r47/r47_f4_syncsecure_test 2
 r47/r47_o5_booking_test 5
 r52/gaps_rider_ride_test 18
 r52/gaps_secure_test 8
-r52/gaps_ui_rider_confirm_test 23
+r52/gaps_ui_rider_confirm_test 16
 r54/a_relog_rider_test 8
 v24/b8_left_after_summon_test 7
 v24/f3_c_summonname_test 4
@@ -95,9 +94,8 @@ bugsnext/rt_b_offer_tip_price_test 3
 bugsnext/rt_b_tip_second_trade_test 2
 bugsnext/trade_nothing_due_words_test 3
 drive/underpaid_setting_test 12
-guards2/trade_and_crew_wrap_test 3
+guards2/trade_and_crew_wrap_test 1
 j2935_a_pay_trade 1
-look260/pay_status_under_tips_test 5
 mayopen/mo_f_pay_flight_test 4
 p242/e_flight_pay_test 6
 r28/r28_j_trade_change_test 2
@@ -107,7 +105,7 @@ r33/r33_b4_payescape_test 2
 r33/r33_c4_strangertrade_test 2
 r33/r33_k2_pledgecancel_test 1
 r34/r34_n_payaftercombat_test 1
-r46/r46_g_partpay_rating_test 4
+r46/r46_g_partpay_rating_test 3
 r46/r46_lead_handpayee_test 1
 r47/r47_d4_hyphenpayer_test 1
 r47/r47_g2_paytoast_test 2
@@ -162,7 +160,7 @@ v3_engine/has_wuber_mark_test 7
 v3_engine/pure_reads_test 3
 
 # Guards that fail when a line of the summon, pay or message code is taken out
-mutation/* 1101
+mutation/* 857
 
 # The safety net of version 3: attacks on the clicks, a reload at every step, old and new versions together, clicks through scrolled lists
 attacks/* 156
@@ -184,3 +182,90 @@ v3_safety/run_files_test 3
 v3_safety/swarm_places_test 1
 v3_safety/tour_test 3
 v3_safety/marks_test 7
+
+# Moved out of the lines above to the part of version 3 whose screen they look at, word for word (claude/300-testsort)
+v3_bird/old_b16_window_look_guards_test 4
+v3_bird/old_b6_ui_bird_bug_coach_fold_phone_guards_test 3
+v3_cards/old_b11_ui_cards_and_mini_guards_test 1
+v3_cards/old_b13_driver_sheets_messages_guards_test 4
+v3_cards/old_b15_rider_ui_guards_test 3
+v3_cards/old_b16_window_look_guards_test 3
+v3_cards/old_b17_ui_drive_guards_test 6
+v3_cards/old_b6_ui_bird_bug_coach_fold_phone_guards_test 8
+v3_commands/old_b11_bug_and_themes_guards_test 4
+v3_commands/old_b17_ui_drive_guards_test 6
+v3_commands/old_b19_gap_guards_test 1
+v3_commands/old_b5_ui_commands_kit_inflight_guards_test 2
+v3_consolebody/old_b5_ui_driver_rows_draw_wizard_demand_guards_test 3
+v3_consolebody/old_b9_owing_card_guards_test 1
+v3_consolebody/old_google_b3_driver_build_guards_test 1
+v3_crew/old_b13_phone_homemap_wizard_guards_test 3
+v3_crew/old_b5_ui_driver_rows_draw_wizard_demand_guards_test 1
+v3_crew/old_b6_maps_crew_screens_state_guards_test 1
+v3_crew/old_trade_and_crew_wrap_test 1
+v3_customers/old_b13_driver_sheets_messages_guards_test 4
+v3_customers/old_mutants270_driver_customers_test 1
+v3_done/old_b15_rider_ui_guards_test 2
+v3_done/old_leave_after_paying_test 1
+v3_done/old_r46_g_partpay_rating_test 1
+v3_driveparts/old_google_b3_driver_build_guards_test 1
+v3_drivers/old_b5_ui_rider_confirm_cards_guards_test 6
+v3_earnings/old_b10_ui_driver_earnings_guards_test 3
+v3_earnings/old_mutants270_driver_earnings_test 1
+v3_earnings/old_ratings_test 3
+v3_eats/old_mutants270_eats_card_test 1
+v3_eats/old_mutants270_eats_tracker_test 1
+v3_home/old_b13_phone_homemap_wizard_guards_test 3
+v3_home/old_b5_ui_rider_home_guards_test 6
+v3_home/old_b6_maps_crew_screens_state_guards_test 2
+v3_home/old_bounty_centre_test 4
+v3_home/old_empty_home_one_button_test 9
+v3_home/old_empty_ride_block_test 6
+v3_home/old_home_faction_capitals_test 4
+v3_inflight/old_b15_drive_theme_guards_test 2
+v3_inflight/old_b5_ui_commands_kit_inflight_guards_test 3
+v3_look/old_google_b3_settings_rows_guards_test 1
+v3_maps/old_b14_booking_map_guards_test 11
+v3_maps/old_b14_core_flight_guards_test 5
+v3_maps/old_b5_ui_map_guards_test 9
+v3_maps/old_b6_maps_crew_screens_state_guards_test 2
+v3_maps/old_b7_ui_map_pins_guards_test 6
+v3_maps/old_google_b3_map_guards_test 8
+v3_messages/old_b13_driver_sheets_messages_guards_test 3
+v3_mini/old_b10_minimap_mini_relay_guards_test 1
+v3_mini/old_b11_ui_cards_and_mini_guards_test 4
+v3_moments/old_b11_ui_cards_and_mini_guards_test 1
+v3_moments/old_b13_theme_moments_guards_test 5
+v3_places/old_b5_ui_driver_rows_draw_wizard_demand_guards_test 1
+v3_plates/old_b12_drive_log_fx_theme_guards_test 10
+v3_plates/old_b15_drive_theme_guards_test 2
+v3_plates/old_b16_window_look_guards_test 5
+v3_recap/old_b15_rider_ui_guards_test 3
+v3_riderparts/old_b14_booking_map_guards_test 6
+v3_riderparts/old_b5_ui_rider_confirm_cards_guards_test 1
+v3_riderparts/old_b5_ui_rider_home_guards_test 1
+v3_setdriving/old_b13_driver_sheets_messages_guards_test 1
+v3_setdriving/old_b5_ui_settings_rows_guards_test 5
+v3_setdriving/old_google_b3_settings_rows_guards_test 6
+v3_setrows/old_b5_ui_settings_rows_guards_test 2
+v3_setshell/old_b10_ui_settings_panel_guards_test 2
+v3_setshell/old_b13_driver_sheets_messages_guards_test 4
+v3_sheets/old_b13_driver_sheets_messages_guards_test 5
+v3_sheets/old_b5_ui_driver_rows_draw_wizard_demand_guards_test 1
+v3_sheets/old_cut_273_title_countdown_test 2
+v3_sheets/old_trade_and_crew_wrap_test 1
+v3_slots/old_b5_ui_rider_confirm_cards_guards_test 3
+v3_slots/old_b5_ui_rider_home_guards_test 1
+v3_slots/old_gaps_ui_rider_confirm_test 9
+v3_slots/old_google_b3_driver_build_guards_test 2
+v3_slots/old_google_b4_ui_driver_raid_guards_test 19
+v3_slots/old_mutants270_eats_console_test 1
+v3_slots/old_mutants270_eats_handover_test 1
+v3_slots/old_mutants270_eats_shop_test 1
+v3_slots/old_pay_status_under_tips_test 5
+v3_slots/old_r30_f_queuesafety_test 1
+v3_toasts/old_b10_minimap_mini_relay_guards_test 3
+v3_toasts/old_b15_rider_ui_guards_test 4
+v3_toasts/old_b17_ui_drive_guards_test 6
+v3_world/old_b14_booking_map_guards_test 3
+v3_world/old_b6_maps_crew_screens_state_guards_test 5
