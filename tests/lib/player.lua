@@ -24,7 +24,7 @@ return function(T)
 	local function plain(t) return (tostring(t or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 	P.plain = plain
 
-	-- The fields of version 2 pages, read only while UI.SlotButtons does not exist. A new page needs no line here.
+	-- The fields of version 2 pages, read while UI.SlotButtons does not exist, and for a greyed button. A new page needs no line here.
 	local TODAY = {
 		WuberRequestButton = function(ui)
 			if ui.screen == "home" then return ui.screens.home.where.go end
@@ -38,9 +38,24 @@ return function(T)
 		WuberAdvertButton = function(_, W) return W.Driver.ui and W.Driver.ui.console and W.Driver.ui.console.advert end,
 	}
 
+	-- the invisible button's name in the game -> its slot's name, the key of UI.SlotButtons()
+	local SLOT = {
+		WuberRequestButton = "request", WuberCancelButton = "cancel", WuberGoButton = "go", WuberAdvertButton = "advert",
+		WuberEatsAdvertButton = "eats", WuberEatsTargetButton = "eatsTarget", WuberShareButton = "share", WuberHeardButton = "heard",
+		WuberScrollHopButton = "scroll", WuberScrollKickButton = "kick",
+	}
+
 	function P.slot(c, name)
 		local W = c.W
-		if type(W.UI.SlotButtons) == "function" then return (W.UI.SlotButtons() or {})[name] end
+		if type(W.UI.SlotButtons) == "function" then
+			local slot = SLOT[name] or error("no slot is known for " .. tostring(name), 2)
+			local on = (W.UI.SlotButtons() or {})[slot]
+			if on then return on end
+			-- (a greyed button has no slot, and a test may press just that one: the older pages name it by their field, and only a
+			-- button that is on show and off comes from there; on a new page P.button finds it by its words)
+			local good, off = pcall(TODAY[name] or tostring, W.UI.state, W)
+			return good and type(off) == "table" and off.inactive and visible(off) and off or nil
+		end
 		if TODAY[name] then return TODAY[name](W.UI.state, W) end
 		local b = c.env[name]
 		return b and b.pill or nil
