@@ -47,6 +47,7 @@ end
 test("run1 g: mid-flight card is dragged, saves its spot, returns there next flight, falls back when off screen", function()
 	local w, r = setupRider(240)
 	local W = r.W
+	W.db.helperNudgeOff = true -- (the offer steps aside for that card, and this case is about its own place)
 	setDriver(r, "mia runner", "Mia Runner", "Tarren Mill", 5000)
 	local c = flyAndShow(w, r)
 	ok(c and H.visible(c), "card visible")
