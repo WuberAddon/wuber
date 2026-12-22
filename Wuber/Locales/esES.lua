@@ -5120,6 +5120,7 @@ L["Hide this card. It can come back after 3 days."] = "Oculta esta tarjeta. Pued
 L["Hide this card. It can come back the next time you log in."] = "Oculta esta tarjeta. Puede volver a aparecer la próxima vez que inicies sesión."
 L["Shows the web address so you can copy it."] = "Muestra la dirección web para que puedas copiarla."
 L["Shows how to get it running again."] = "Muestra cómo volver a ponerlo en marcha."
+L["%s accepts summons for you. To check the fare first, switch that off: %s"] = "%s acepta las invocaciones por ti. Para ver antes la tarifa, desactívalo aquí: %s"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper está instalado, pero aún no tiene lista de conductores para este personaje."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Ábrelo desde su icono junto al reloj, marca este personaje y escribe /reload."

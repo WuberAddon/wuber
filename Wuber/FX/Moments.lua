@@ -1271,6 +1271,8 @@ function GM.try()
 	GM.waiting = false
 	local p = GM.pending
 	if not p then return end
+	-- (2.9.5) a talk with an NPC that hides the interface (UI.NpcWindowUp) does not use up the wait
+	if W.UI and type(W.UI.NpcWindowUp) == "function" and W.UI.NpcWindowUp() then p.at = clock() end
 	if clock() - p.at > GM.WAIT then GM.pending = nil return end
 	if GM.blocked() then
 		GM.waiting = true

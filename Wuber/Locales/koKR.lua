@@ -5120,6 +5120,7 @@ L["Hide this card. It can come back after 3 days."] = "이 카드를 숨깁니�
 L["Hide this card. It can come back the next time you log in."] = "이 카드를 숨깁니다. 다음에 접속할 때 다시 나타날 수 있습니다."
 L["Shows the web address so you can copy it."] = "복사할 수 있도록 웹 주소를 보여 줍니다."
 L["Shows how to get it running again."] = "다시 실행하는 방법을 보여 줍니다."
+L["%s accepts summons for you. To check the fare first, switch that off: %s"] = "%s 애드온이 소환을 대신 수락합니다. 요금을 먼저 확인하려면 여기서 끄세요: %s"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."
