@@ -269,12 +269,16 @@ H.SECRET_METHODS = {}
 -- real client calls H.rule with its id on its code path. Only a counter: it adds the hit to the test now running (H.testName), nothing else.
 -- WUBER_RULE_LOG=<file> makes tests/run.lua append "<id><TAB><test><TAB><count>" lines at its end (H.ruleDump); the report reads them.
 H.ruleHits = {}
+do
+local ruleHits = H.ruleHits
 function H.rule(id)
-	local r = H.ruleHits[id]
-	if not r then r = { n = 0, tests = {} } H.ruleHits[id] = r end
+	local r = ruleHits[id]
+	if not r then r = { n = 0, tests = {} } ruleHits[id] = r end
 	r.n = r.n + 1
 	local t = H.testName or "(outside a test)"
-	r.tests[t] = (r.tests[t] or 0) + 1
+	local rt = r.tests
+	rt[t] = (rt[t] or 0) + 1
+end
 end
 function H.ruleDump(path)
 	local f = path and io.open(path, "ab")
@@ -743,6 +747,9 @@ end
 -- an Alpha animation playing on this region or a frame above it
 local function underAlphaAnim(obj)
 	local s = S[obj]
+	if not s then return false end
+	local c = s.client
+	if c and next(c.playing) == nil then return false end
 	while s do
 		if s.animGroups then
 			for _, g in ipairs(s.animGroups) do
@@ -752,7 +759,7 @@ local function underAlphaAnim(obj)
 				end
 			end
 		end
-		s = s.parent and S[s.parent]
+		s = s.parentS
 	end
 	return false
 end
@@ -949,6 +956,10 @@ local function setShown(self, on, method)
 	local s = st(self)
 	on = on and true or false
 	if s.shown == on then return end
+	if s.parent and not visible(s.parent) then
+		s.shown = on
+		return
+	end
 	local before = {}
 	local list = subtree(self)
 	if s.kind == "frame" then
@@ -2004,15 +2015,21 @@ local function markStale(self)
 end
 H.fontPending = fontPending
 H.markStale = markStale
-function OPT.cachedMeasure(fn, text, px, weight)
+function OPT.cachedMeasure(fn, th, text, px, weight)
 	local mc = OPT.measureCache
-	local byPx = mc[fn]
-	if not byPx then byPx = {} mc[fn] = byPx end
-	local byW = byPx[px]
-	if not byW then byW = {} byPx[px] = byW end
+	local entry = mc[fn]
+	local r = th.READABLE
+	local ru = (r and r.under) or false
+	local rb = (r and r.by) or false
+	if not entry or entry.ru ~= ru or entry.rb ~= rb then
+		entry = { ru = ru, rb = rb, byPx = {} }
+		mc[fn] = entry
+	end
+	local byPx = entry.byPx[px]
+	if not byPx then byPx = {} entry.byPx[px] = byPx end
 	local wk = weight or false
-	local byT = byW[wk]
-	if not byT then byT = {} byW[wk] = byT end
+	local byT = byPx[wk]
+	if not byT then byT = {} byPx[wk] = byT end
 	local hit = byT[text]
 	if hit ~= nil then return hit end
 	local ok, a = pcall(fn, text, px, weight)
@@ -2039,7 +2056,7 @@ local function measureFS(self, text, asGame)
 			for ch in text:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
 				local a
 				if canCache then
-					a = OPT.cachedMeasure(fn, ch, px, weight)
+					a = OPT.cachedMeasure(fn, th, ch, px, weight)
 				else
 					local ok, res = pcall(fn, ch, px, weight)
 					a = (ok and tonumber(res)) or false
@@ -2054,7 +2071,7 @@ local function measureFS(self, text, asGame)
 		else
 			local a
 			if canCache then
-				a = OPT.cachedMeasure(fn, text, px, weight)
+				a = OPT.cachedMeasure(fn, th, text, px, weight)
 			else
 				local ok, res = pcall(fn, text, px, weight)
 				a = (ok and tonumber(res)) or false
@@ -2125,17 +2142,27 @@ local function wrapLines(self, text, room, asGame)
 	local fsize = (s and s.font and s.font.size) or 12
 	local stale = (asGame and s and s.stale) or false
 	local poppins = type(th) == "table" and th.poppins ~= false and th.MeasureText or false
+	local r = type(th) == "table" and th.READABLE or nil
+	local ru = (r and r.under) or false
+	local rb = (r and r.by) or false
 	local canCache = s ~= nil and tp == nil and (not poppins or (c._origMeasureText ~= nil and poppins == c._origMeasureText))
 	if canCache then
 		local wc = s._wrapCache
 		if wc and wc.text == text and wc.room == room and wc.asGame == (asGame or false)
 			and wc.anyBreak == (anyBreak or false) and wc.px == px and wc.weight == weight
 			and wc.fsize == fsize and wc.stale == stale and wc.poppins == poppins
-			and wc.margin == H.GAME_TEXT_MARGIN then
-			if poppins and px then H.rule("font.small-width") end
+			and wc.ru == ru and wc.rb == rb and wc.margin == H.GAME_TEXT_MARGIN then
+			if wc.ruleHits > 0 then
+				local rh = H.ruleHits["font.small-width"]
+				if not rh then rh = { n = 0, tests = {} } H.ruleHits["font.small-width"] = rh end
+				rh.n = rh.n + wc.ruleHits
+				local t = H.testName or "(outside a test)"
+				rh.tests[t] = (rh.tests[t] or 0) + wc.ruleHits
+			end
 			return wc.lines, wc.wide
 		end
 	end
+	local ruleBefore = canCache and H.ruleHits["font.small-width"] and H.ruleHits["font.small-width"].n or 0
 	local slop = 1
 	local limit = room + slop
 	local lines = 0
@@ -2178,10 +2205,12 @@ local function wrapLines(self, text, room, asGame)
 		if wide then break end
 	end
 	if canCache then
+		local ruleAfter = H.ruleHits["font.small-width"] and H.ruleHits["font.small-width"].n or 0
 		s._wrapCache = {
 			text = text, room = room, asGame = asGame or false, anyBreak = anyBreak or false,
 			px = px, weight = weight, fsize = fsize, stale = stale, poppins = poppins,
-			margin = H.GAME_TEXT_MARGIN, lines = lines, wide = wide,
+			ru = ru, rb = rb, margin = H.GAME_TEXT_MARGIN, lines = lines, wide = wide,
+			ruleHits = ruleAfter - ruleBefore,
 		}
 	end
 	if wide then return lines, wide end
