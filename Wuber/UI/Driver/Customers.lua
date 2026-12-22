@@ -70,6 +70,12 @@ local function dayText(t)
 	return (s:gsub("^0", ""))
 end
 
+-- two sentences about the Gifted stamp that several places say
+local function giftHint()
+	return W.L["Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice. Your own accounts (marked on the Crew page) get the stamp too."]
+end
+local function giftedLine(at) return W.Lf("Gifted on %s: you gave them a ride as a gift.", dayText(at) or "?") end
+
 local function entry(name)
 	local rec = dr("BookEntry", name)
 	return type(rec) == "table" and rec or nil
@@ -315,7 +321,7 @@ local function noteRow(s, b)
 		if dr("CanGift", s.c) == true then return W.Lf("Gift %s's ride: no fare, no reminder, nobody is blocked.", short(s.c.name)) end
 		local at = giftOf(s.c and s.c.name)
 		if at then return W.Lf("You gave them a ride as a gift on %s. The stamp stops you gifting them twice.", dayText(at) or "?") end
-		return W.L["Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice. Your own accounts (marked on the Crew page) get the stamp too."]
+		return giftHint()
 	end)
 	-- (w4) words that need more than the buttons' room (as in German: "Notiz bearbeiten", "Beschenkt 15 Nov") share the row's 312
 	-- by what they need, and take two lines where the words allow; the usual 132 | 180 stay when they hold the words
@@ -470,7 +476,7 @@ function D.CustomerTip(c, lines)
 	if type(c) ~= "table" or not S(c.name) then return end
 	local rec = entry(c.name)
 	if rec and S(rec.note) then lines[#lines + 1] = W.Lf("Note: %s", W.Clean(rec.note, 200)) end
-	if rec and N(rec.gift) then lines[#lines + 1] = W.Lf("Gifted on %s: you gave them a ride as a gift.", dayText(rec.gift) or "?") end
+	if rec and N(rec.gift) then lines[#lines + 1] = giftedLine(rec.gift) end
 	if dr("GetAppState", c) == "queued" then lines[#lines + 1] = W.L["\"Get Wuber\" goes with your next big-button click."] end
 	-- (payment by mail, Drive.Mail) "Mail seen: 5g from Dan, 21 Nov.": what lay in the mailbox, never "paid"
 	local mail = S(dr("MailNote", c.name))
@@ -1703,7 +1709,7 @@ local function rowTip(it)
 	local why = blockWhy(keyFor(name))
 	if why then lines[#lines + 1] = blockWords(why) end
 	if rec and S(rec.note) then lines[#lines + 1] = W.Lf("Note: %s", rec.note) end
-	if rec and N(rec.gift) then lines[#lines + 1] = W.Lf("Gifted on %s: you gave them a ride as a gift.", dayText(rec.gift) or "?") end
+	if rec and N(rec.gift) then lines[#lines + 1] = giftedLine(rec.gift) end
 	if dr("CouponState", name) == "available" then lines[#lines + 1] = W.L["Coupon available"] end
 	local app = appWhy(name)
 	if app then lines[#lines + 1] = app .. "." end
@@ -1851,7 +1857,7 @@ local function menuData(arg, out)
 		out.giftStamped = false
 	else
 		out.gift = setOffer(nil, at and W.Lf("Gifted %s", dayText(at) or "") or W.L["Gifted"], "gift", { name = name, ride = stampTakesFare(name) }, at and giftTip(at)
-			or W.L["Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice. Your own accounts (marked on the Crew page) get the stamp too."], W.L["Gifted"])
+			or giftHint(), W.L["Gifted"])
 		out.giftStamped = at ~= nil
 	end
 	-- (CP.decide would number the request: the act does that. Which of the two is offered does not hang on the number.)
@@ -1879,7 +1885,7 @@ local function queueRowData(arg, out)
 	end
 	if rec and N(rec.gift) then
 		out.gift = true
-		lines[#lines + 1] = W.Lf("Gifted on %s: you gave them a ride as a gift.", dayText(rec.gift) or "?")
+		lines[#lines + 1] = giftedLine(rec.gift)
 	end
 	if dr("GetAppState", c, true) == "queued" then lines[#lines + 1] = W.L["\"Get Wuber\" goes with your next big-button click."] end
 	lines[#lines + 1] = S(dr("MailNote", c.name))
