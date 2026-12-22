@@ -262,10 +262,10 @@ test("ui.rider.worldmap: driver pins (merged per place, top three tagged), a pin
 	w:addBot("Bea Bright", { spot = "Gadgetzan" })
 	w:addBot(T.BOB, { spot = "Ratchet", class = "WARLOCK" })
 	w:advance(1)
-	w:inject(ANITA, "D~1~Gadgetzan~1446~515~285~5000~Rides~open~1~1~H~2.2.3", "CHANNEL")
-	w:inject("Bea Bright", "D~1~Gadgetzan~1446~515~285~6000~Bea's~open~1~1~H~2.2.3", "CHANNEL")
+	w:inject(ANITA, "D~1~Gadgetzan~1446~515~285~10000~Rides~open~1~1~H~2.2.3", "CHANNEL")
+	w:inject("Bea Bright", "D~1~Gadgetzan~1446~515~285~12000~Bea's~open~1~1~H~2.2.3", "CHANNEL")
 	w:advance(1)
-	w:inject(T.BOB, "D~1~Ratchet~1413~627~370~5500~Rides~open~1~1~H~2.2.3", "CHANNEL")
+	w:inject(T.BOB, "D~1~Ratchet~1413~627~370~11000~Rides~open~1~1~H~2.2.3", "CHANNEL")
 	w:advance(2)
 	W.Bounty.Demand = function() return { { place = "Everlook", riders = 3, low = 5000, high = 10000, newest = 30 } } end
 	Mod.Build(holder)

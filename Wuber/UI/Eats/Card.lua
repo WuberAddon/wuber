@@ -17,7 +17,7 @@
 -- Also tested in: tests/v3_eats/card_test.lua, tests/eats/v4_test.lua, tests/eats/order_fold_test.lua
 -- From: new in Wuber 2.6.0; drawn anew in 3.0.0
 --
--- What a card remembers, for the order screen, the Lab and tests: isOpen (the buyer opened the order screen), mageOpen (the Mage opened the
+-- What a card remembers, for the order screen and tests: isOpen (the buyer opened the order screen), mageOpen (the Mage opened the
 -- console), shop (UI.Eats.Shop's own), open(on). Its parts are made when it first shows: most logins never see it.
 local _, W = ...
 local Eats = W.Mod("Eats.Core")
@@ -513,7 +513,7 @@ local ASK = {
 	most = 60,         -- s: no room on the channel until then either, no ask
 	answer = 5,        -- s the Mages' answers take
 }
--- this opening: n (UI.Opens), at, ask (Eats.AskMages when the page was drawn: a stand-in of the Lab or a test is not outlived), looking (a
+-- this opening: n (UI.Opens), at, ask (Eats.AskMages when the page was drawn: a test's stand-in is not outlived), looking (a
 -- Mage's answer may still come), asked (by us or by somebody else), over; sent: all our messages at the last look
 local opening = {}
 local function clock() return W.Num(GetTime()) or 0 end

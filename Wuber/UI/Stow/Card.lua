@@ -480,7 +480,7 @@ end
 
 local POWER = { here = 1, out = 0.85, done = 0.45, wait = 0.35 }
 local function paintHero(h, d)
-	h.spot = d.spot -- (the Lab finds the button of a spot by it)
+	h.spot = d.spot -- (tests find the button of a spot by it)
 	h.title:SetText(d.title)
 	h.title:SetTextColor(T.RGB(d.state == "here" and "fare" or "white"))
 	h.line:SetText(d.line or "")
@@ -655,7 +655,7 @@ local function draw(shelf)
 	shelf.list:SetShown(#d.spots > 0)
 	shelf.list:Set(d.spots)
 	paintCrew(shelf.crew, d)
-	-- (the Lab and the layout check read the rows: the portal's own first)
+	-- (the layout check reads the rows: the portal's own first)
 	local rows, soft = shelf.rows, shelf.soft
 	rows[1] = shelf.hero
 	for i, it in ipairs(d.spots) do rows[i + 1] = shelf.list:Row(it.id) end

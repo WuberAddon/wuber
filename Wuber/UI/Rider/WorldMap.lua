@@ -13,7 +13,7 @@
 -- (BRIEF25 M1, round 26) crop (each continent's whole land: its coastline box WM.LAND, the flight masters and what stands on the
 -- map, plus WM.CROP.yards, inside the art) and arrange (the two crops side by side, WM.GAP apart, at one scale: the same pixels per
 -- yard on both, as large as fits WM.AREA less WM.CROP.fit, centred). The continent you are on is not larger: only brighter.
--- What gives way: pins of near places are pushed apart (never the ringed one); then the words on the sea, "You" and the prices, in
+-- What gives way: pins of near places are pushed apart (never the ringed one); then the words on the sea, your own word and the prices, in
 -- that order, each to its first free side. A price without one is left out: the pin's tooltip has it.
 -- Uses: UI.Kit
 -- Later: UI.Fold, UI.Rider.SeaRoute (the arrow and words of a crossing on your route)
@@ -1494,7 +1494,7 @@ end
 ---------------------------------------------------------------------------
 
 local OWN_FIELDS = { "tag", "offer" }
--- Your own pin, with "You" on the first free side of it
+-- Your own pin, with its word on the first free side of it
 local function drawOwn(wm, d, keep, g)
 	local p = wm.ownPin
 	if not g then
@@ -1667,7 +1667,7 @@ end
 local function paint(wm, d)
 	drawStatic(wm, d)
 	placeNames(wm, d)
-	-- what must not be covered by a price, a word or "You": everything that is put down goes on this list
+	-- what must not be covered by a price, a word or your own pin's: everything that is put down goes on this list
 	local keep = {}
 	for _, r in pairs(wm.labelRects) do keep[#keep + 1] = { r[1] - 2, r[2] - 2, r[3] + 4, r[4] + 4 } end
 	drawMe(wm, d, keep)

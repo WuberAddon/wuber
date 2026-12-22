@@ -402,7 +402,7 @@ function Acts.book(place)
 	return true
 end
 
--- "Wuber only" on or off: the rest of the map dimmed
+-- The dimming on or off: the rest of the map dimmed
 function Acts.only()
 	if not W.db then return false, "no db" end
 	W.db.mapOnly = not W.db.mapOnly or nil
@@ -420,7 +420,7 @@ end
 Mod.Data, Mod.PlaceData, Mod.Acts = Data, PlaceData, Acts
 M.DriversTo = DriversTo
 function M.BookPlace(place) return W.UI.Act(Mod, "book", place) end
-local function bookPlace(place) return M.BookPlace(place) end -- (the button goes by the public name: Wuber Lab listens there)
+local function bookPlace(place) return M.BookPlace(place) end -- (the button goes by the public name: the test addon listens there)
 
 -- [draw]
 
@@ -568,7 +568,7 @@ local function PlaceCornerButton(b)
 	end
 end
 
--- "Wuber only" stands in the first corner of the map that is free, the lower right one first (none: there). Wuber's window can lie over a
+-- The button for it stands in the first corner of the map that is free, the lower right one first (none: there). Wuber's window can lie over a
 -- corner, and a button under it takes no click; the game has things of its own in some corners (WorldMapFrame.overlayFrames).
 local CORNERS = { { "BOTTOMRIGHT", -1, 1 }, { "BOTTOMLEFT", 1, 1 }, { "TOPRIGHT", -1, -1 }, { "TOPLEFT", 1, -1 } } -- point, the way in from it
 local function Edge(f, how, scale)
