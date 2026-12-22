@@ -144,8 +144,8 @@ function UI.HudBoxes()
 	local sw, sh = N(Try(UIParent, "GetWidth")), N(Try(UIParent, "GetHeight"))
 	if not (ue and ue > 0 and sw and sh) then return out end
 	for _, name in ipairs(HUD.names) do
-		local f = rawget(_G, name)
-		local c = seen(f) and boxOf(f, ue)
+		local f = rawget(_G, name) -- (most of them are not there: other addons' bars)
+		local c = f and seen(f) and boxOf(f, ue)
 		if c and (c[2] - c[1]) * (c[4] - c[3]) <= HUD.big * sw * sh then out[#out + 1] = c end
 	end
 	return out
@@ -298,9 +298,14 @@ local toastX, toastTop = 0, TOAST.top -- where they go: from the screen's centre
 ---------------------------------------------------------------------------
 
 -- The game never breaks a word across lines: a word wider than the text's room is cut with "...". So the toast gets wider, by what
--- the longest word needs (with the usual spare), up to the screen less a margin.
-local function longestWord(t)
+-- the longest word needs (with the usual spare), up to the screen less a margin. room: words that fit in it on one line hold no word
+-- that is wider, so a short toast is measured once and not word by word.
+local function longestWord(t, room)
 	if t.longest then return t.longest end
+	if #t.message <= 40 then
+		local whole = T.FitWidth(t.text, t.message)
+		if whole <= room then return whole end
+	end
 	local widest = 0
 	for word in t.message:gmatch("%S+") do widest = math.max(widest, T.FitWidth(t.text, word)) end
 	t.longest = math.ceil(widest)
@@ -336,11 +341,12 @@ end
 -- t.most: no wider than this (a gap beside the window), unless a word is longer. small: in the smaller letters
 local function fitToast(t, small)
 	letters(t, small and "sub" or "body")
-	local wide, word, pills = t.most or TOAST.w, longestWord(t), t.pills
+	local wide, pills = t.most or TOAST.w, t.pills
 	local sw = N(Try(UIParent, "GetWidth")) or 0
 	local room, beside, textH = wide - TOAST.words - TOAST.right, nil, nil
+	local left = #pills == 1 and room - pillWidth(pills[1]) - 10 or room
+	local word = longestWord(t, left)
 	if #pills == 1 then -- at the right, as long as the words have room beside it
-		local left = wide - TOAST.words - pillWidth(pills[1]) - TOAST.right - 10
 		if left >= word then
 			textH = wordsAt(t, left)
 			if textH <= T.TextHeight(t.text, TOAST.lines) then beside = left end
@@ -395,12 +401,17 @@ local function addBox(list, f, ue)
 	if box then list[#list + 1] = box end
 	return box
 end
+local function addNamed(list, names, ue)
+	for _, name in ipairs(names) do
+		local f = rawget(_G, name)
+		if f then addBox(list, f, ue) end
+	end
+end
 -- every button on the screen that asks, pays or casts, as boxes: first in the list, never given up
 local function buttonBoxes(ue)
 	local list = {}
-	for _, names in ipairs({ GAME_BUTTONS, WUBER_BUTTONS }) do
-		for _, name in ipairs(names) do addBox(list, rawget(_G, name), ue) end
-	end
+	addNamed(list, GAME_BUTTONS, ue)
+	addNamed(list, WUBER_BUTTONS, ue)
 	addBox(list, type(UI.DriveSlot) == "function" and UI.DriveSlot(), ue)
 	for _, b in pairs(type(UI.SlotButtons) == "function" and UI.SlotButtons() or {}) do addBox(list, b, ue) end
 	return list
@@ -477,7 +488,7 @@ local function toastPlace()
 	if not (sw and sh and ue and ue > 0) then return end
 	local phone = besidePhone(ue, sw, sh)
 	local buttons, cards = buttonBoxes(ue), {}
-	for _, name in ipairs(UI.SELF_CARDS or {}) do addBox(cards, rawget(_G, name), ue) end
+	addNamed(cards, UI.SELF_CARDS or {}, ue)
 	addBox(cards, ui.minimap, ue)
 	local low = phone and { phone[1], phone[2], phone[3], phone[3] + (phone[4] - phone[3]) * 0.6 }
 	local tw, th = stackSize()
@@ -557,9 +568,12 @@ local function removeToast(t, quick, clicked)
 		if t.undoFn then t.undoFn, t.onClick = nil, nil end -- (decisions N) the reset is final: what it removed is forgotten
 		toastPool[#toastPool + 1] = t
 	end
-	A.FadeOut(t, quick and 0.1 or 0.22, function()
-		if stays then W.After(TWICE, gone) else gone() end
-	end, stays)
+	if not clicked and t.at == now() then gone() -- (another came in the same moment: nobody has seen this one, and its card is free)
+	else
+		A.FadeOut(t, quick and 0.1 or 0.22, function()
+			if stays then W.After(TWICE, gone) else gone() end
+		end, stays)
+	end
 	layoutToasts()
 end
 local function isUp(t)
@@ -642,7 +656,7 @@ local function paintToast(t)
 	t.icon:SetVertexColor(T.RGB(spec.colour))
 	local r, g, b = T.RGB(spec.colour)
 	t.halo:SetVertexColor(r, g, b, T.IsLight() and 0.25 or 0.6)
-	t.life:SetColorTexture(r, g, b, 0.85)
+	if t.life:IsShown() then t.life:SetColorTexture(r, g, b, 0.85) end
 	t.glyph:SetVertexColor(mine[1], mine[2], mine[3])
 	t.mark:SetTextColor(mine[1], mine[2], mine[3])
 end
@@ -659,8 +673,7 @@ local function drawMedal(t)
 	t.icon:SetShown(not portal)
 	t.glyph:SetShown(not portal and spec.glyph ~= nil)
 	t.mark:SetShown(not portal and spec.glyph == nil)
-	if spec.glyph then T.SetIcon(t.glyph, spec.glyph) end
-	t.mark:SetText(spec.text or "")
+	if spec.glyph then T.SetIcon(t.glyph, spec.glyph) else t.mark:SetText(spec.text or "") end
 	paintToast(t)
 end
 
@@ -682,9 +695,6 @@ local function buildToast()
 	t.mark = T.Text(t.medal, "heading", "ink", "CENTER", "bold")
 	t.mark:SetPoint("CENTER", t.icon, "CENTER", 0, 0)
 	letters(t, "body")
-	t.life = t.card:CreateTexture(nil, "ARTWORK")
-	t.life:SetHeight(2)
-	t.life:SetPoint("BOTTOMLEFT", t.card, "BOTTOMLEFT", TOAST.right + 6, 4)
 	t.actions, t.pills = {}, {}
 	t:RegisterForClicks("LeftButtonUp")
 	safeScript(t, "OnClick", function(self)
@@ -698,6 +708,10 @@ local function buildToast()
 		if self.onClick then return W.L["Click to see this driver and book a ride."] end
 		return W.L["Click to open Wuber."]
 	end)
+	t.life = t.card:CreateTexture(nil, "ARTWORK")
+	t.life:SetHeight(2)
+	t.life:SetPoint("BOTTOMLEFT", t.card, "BOTTOMLEFT", TOAST.right + 6, 4)
+	t.life:Hide()
 	T.OnTheme(t, paintToast)
 	local animMod = W.Mod("Theme.Anim")
 	if animMod and animMod.prepareFadeOut then animMod.prepareFadeOut(t) end
@@ -739,7 +753,9 @@ end
 -- the line at the foot: only when there is something to press in that time
 local function startLife(t)
 	t.stay, t.left = t.spec.stay or 4, t.spec.stay or 4
-	t.life:SetShown(#t.pills > 0 and not T.ReduceMotion())
+	local on = #t.pills > 0 and not T.ReduceMotion()
+	t.life:SetShown(on)
+	if on then paintToast(t) end
 end
 
 -- fill(t): its buttons
@@ -747,7 +763,7 @@ local function drawToast(text, kind, spec, fill)
 	if not toastHost then buildToastHost() end
 	local t = table.remove(toastPool) or buildToast()
 	t.message, t.kind, t.spec, t.tip = text, kind, spec, nil
-	t.undoFn, t.most, t.longest, t.covers, t.landed = nil, nil, nil, nil, nil
+	t.undoFn, t.most, t.longest, t.covers, t.landed, t.at = nil, nil, nil, nil, nil, nil
 	noPills(t)
 	fill(t)
 	drawMedal(t)
