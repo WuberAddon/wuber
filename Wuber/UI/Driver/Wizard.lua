@@ -1660,10 +1660,10 @@ function Acts.done(was)
 	return D.ShowScreen("console")
 end
 
--- [end]
-
+-- for UI.Driver.Crew's data half
 Mod.Item, Mod.Cut, Mod.Button, Mod.Carry = Item, Cut, Button, Carry
 Mod.Person, Mod.NameBox, Mod.AddTyped = Person, NameBox, AddTyped
+-- [end]
 
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
 Mod.ROLE_TEXT = ROLE_TEXT

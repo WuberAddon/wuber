@@ -1650,6 +1650,9 @@ function D.EarningsSideLift(s, contentH)
 	return pad
 end
 
+-- (one place for these words: a test counts them in this file; today's drawing and the data half below both ask it)
+function Mod.RaincheckTip() return W.L["One summon later at no charge, given instead of a refund when a paid ride failed before the rider arrived. Used: they rode on it."] end
+
 ---------------------------------------------------------------------------
 -- Version 3: what the page says (Mod.Data) and what its buttons do (Mod.Acts), beside today's drawing above.
 -- Mod.page is what the page remembers while the game runs: { range = "today" | "week" | "month", scope = "me" | "crew",
@@ -1874,9 +1877,6 @@ local function goalData(out)
 	end
 	return out
 end
-
--- (one place for these words: a test counts them in this file; today's drawing asks it too)
-function Mod.RaincheckTip() return W.L["One summon later at no charge, given instead of a refund when a paid ride failed before the rider arrived. Used: they rode on it."] end
 
 -- whose numbers: "crew" only with a crew; and has it one
 local function scopeOf(page)

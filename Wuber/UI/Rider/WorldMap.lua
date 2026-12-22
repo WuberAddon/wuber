@@ -742,10 +742,6 @@ local function wordsWidth(fs, text)
 	return w > 0 and math.ceil(w) or (#text * 6)
 end
 
--- Version 3: what the view shows as plain data, and what its clicks do. The drawing in the rest of this file is still
--- today's: it only shares the three small helpers just below and ZEPPELIN.
--- Tests: tests/v3_world/data_test.lua
--- [data]
 -- (r33, HUNT-55) the wishes riders pinned are shown only while Settings > Driving "Show what riders want" is on
 local function watching()
 	local d = W.db and W.db.drive
@@ -768,6 +764,13 @@ local function waitLine(d)
 	return nil
 end
 
+-- The zeppelin towers (W.TAXI node ids): a crossing between two of them is a zeppelin, any other a boat
+local ZEPPELIN = { [11] = true, [20] = true, [23] = true }
+
+-- Version 3: what the view shows as plain data, and what its clicks do. The drawing in the rest of this file is still
+-- today's: it only shares the three small helpers just above and ZEPPELIN.
+-- Tests: tests/v3_world/data_test.lua
+-- [data]
 -- One item of a list, by id: last time's table for the same thing when there is one (moved to place i), else a new one.
 local function itemAt(list, i, id)
 	for k = i, #list do
@@ -801,9 +804,6 @@ local function placeHere(name)
 	local cont, wx, wy, p = placeWorld(name)
 	if cont and WM.BOX[cont] then return cont, wx, wy, p end
 end
-
--- The zeppelin towers (W.TAXI node ids): a crossing between two of them is a zeppelin, any other a boat
-local ZEPPELIN = { [11] = true, [20] = true, [23] = true }
 
 -- Both continents, Kalimdor first. where: "here" (you are on it), "other", or "unknown" for both when the game can't say.
 -- bounds and cal are what the map is laid out with (see layout and affineOf); calKey changes when cal does.
