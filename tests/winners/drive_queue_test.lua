@@ -1126,6 +1126,7 @@ test("breakit Drive.Queue: the driver can still tell a dropped rider at the end 
   m.at = 0
   DR.PlaceSweep()
   ok(DR.moved[key] ~= nil, "at the very end of the wait the news is still owed")
+  d.W.Drive.Button.Refresh() -- (its words first: a click does only what they say)
   d:click(d.env.WuberDriveButton)
   w:advance(0.5)
   local n = 0

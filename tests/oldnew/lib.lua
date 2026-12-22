@@ -171,6 +171,8 @@ return function(T)
 	function P.press(c)
 		local b = c.env.WuberDriveButton
 		ok(b and H.visible(b), c.player.name .. ": the big button is hidden")
+		-- a driver presses what the button says: a step that is due this very moment is drawn first (a click does only what the words say)
+		if b.plan and b.plan.title ~= c.W.Drive.Plan().title then c.world:advance(0.1) end
 		local before = #c.world.macros + c.world.casts + c.world.trades
 		if c.key then c:pressKey(c.key) else c:clickOn(b) end
 		return #c.world.macros + c.world.casts + c.world.trades > before

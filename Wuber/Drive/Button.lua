@@ -1212,6 +1212,41 @@ local function apply(b, plan)
 	b.plan = plan
 end
 
+-- (3.0.0) What a plan's click does and to whom, as its title says it: the summon before all else, then what is named first.
+-- first: that step; all: every step the words name; nil: a click does nothing.
+local function stepsOf(plan)
+	local first, all = nil, {}
+	local function names(kind, who, more)
+		if type(who) ~= "string" then return end
+		local id = kind .. " " .. (W.Key(who) or who) .. (more and (" " .. tostring(more)) or "")
+		all[id] = true
+		if kind == "cast" or not first then first = id end
+	end
+	if plan.lead then
+		names("lead", plan.lead.name or "")
+	elseif plan.type == "click" then
+		names("trade", DR.trade and DR.trade.key or "")
+	else
+		for _, m in ipairs(plan.marks or {}) do
+			if m.c then names(m.kind, m.c.name, m.summoner) end
+		end
+		if plan.box and plan.box.c then names(plan.box.kind, plan.box.c.name) end
+		-- ("Summon Dan · a moment": the words name the summon before it can go)
+		local held = plan.turnHold or plan.raidHold
+		if held and not first then names("cast", held.name) end
+	end
+	return { first = first, all = all }
+end
+
+-- Is what the click would do now what the words on show said? A summon on show is that summon or nothing; of several whispers or
+-- removals on show, those that are left. A click that does nothing is always right.
+local function asShown(shown, plan)
+	if not (plan.type or plan.lead or plan.box) then return true end
+	local was, step = shown and shown.first, stepsOf(plan).first
+	if step == was then return true end
+	return step ~= nil and was ~= nil and was:sub(1, 5) ~= "cast " and shown.all[step] == true
+end
+
 function B.Refresh()
 	local b = DR.button
 	if not b then return end
@@ -1223,6 +1258,7 @@ function B.Refresh()
 		return
 	end
 	apply(b, plan)
+	b.shown = stepsOf(plan)
 	paint(b, plan, false)
 	B.Place()
 end
@@ -1243,6 +1279,7 @@ W.On("PLAYER_REGEN_DISABLED", function()
 	end
 	local paused = { marks = {}, paused = true, color = "off", title = W.L["Paused during combat"], sub = W.L["the button works again after the fight"] }
 	apply(b, paused)
+	b.shown = nil
 	paint(b, paused, true)
 end)
 
@@ -1370,8 +1407,17 @@ local function preClick(self)
 	-- each waiting rider's summon (DR.SummonLook): a rider who got a summon this second is not cast on. In combat
 	-- the button was emptied when the fight began and nothing is changed here.
 	if not W.InCombat() then
+		local shown = self.shown
 		call("SummonLook")
 		B.Refresh()
+		-- (3.0.0) "Summon Dan" was on show, Dan left in this moment and the plan is Eve now: nobody clicked for that. The new words
+		-- are on the button already; this click finds it empty, and it is loaded again right after it (PostClick) for the next one.
+		if not asShown(shown, self.plan) then
+			local p = self.plan
+			apply(self, { marks = {}, color = p.color, title = p.title, sub = p.sub, here = p.here, below = p.below })
+			state.emptyClick = true
+			return
+		end
 	end
 	-- What this click is about to do is noted before the game answers: the summon it casts,
 	-- and the whispers whose echo ("To Dan: ...") is watched for.
@@ -1576,7 +1622,9 @@ function DR.BuildButton()
 	end)
 	b:SetScript("PostClick", function(_, _, down)
 		if down then return end
-		local ok, err = pcall(B.Clicked)
+		local empty = state.emptyClick
+		state.emptyClick = nil
+		local ok, err = pcall(empty and B.Refresh or B.Clicked)
 		if not ok then W.Error("drive click", err) end
 	end)
 	-- its own tooltip (what the click does, then the macro); marked like a T.Tip for the

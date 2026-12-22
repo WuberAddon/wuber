@@ -259,6 +259,7 @@ test("drive.book: (round 12) Get Wuber never goes to a rider Wuber knows has the
 	-- the chat-only rider still gets the offer, sent by the driver's click only, once
 	eq(DR.GetAppState(dan), "ok", "a chat rider without the app may be asked")
 	ok(DR.AskGetApp(dan), "picked for Dan")
+	DR.Button.Refresh() -- (its words first: a click does only what they say)
 	press(a)
 	w:advance(2)
 	for _ = 1, 3 do
