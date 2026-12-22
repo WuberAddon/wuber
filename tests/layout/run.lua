@@ -63,6 +63,7 @@ local function newClient(cfg, name, opts)
 	TL.SNAP, TL.SIZE_SNAP = "round", "round"
 	TL.resetCache()
 	local w = H.NewWorld({})
+	w.oneKeyboard = true -- (tests/gallery/scene.lua)
 	if opts and opts.fontLate then w.fontReadyAt = (w.time or 0) + 25 end
 	if not (opts and opts.alone) then w:addClient("Mia Runner", { spot = "Undercity", class = "WARLOCK", locale = Run.locale, languageOn = Run.locale ~= nil }) end
 	local c = w:addClient(name or "Anita Lift", { spot = (opts and opts.spot) or "Undercity", class = (opts and opts.class) or "WARLOCK", money = 100000, locale = Run.locale, languageOn = Run.locale ~= nil,

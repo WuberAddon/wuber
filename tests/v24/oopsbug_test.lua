@@ -15,18 +15,20 @@ test("v24 oopsbug: bug report leaves out wrong invites and keeps intro unchanged
 	T.goOnline(d)
 	w:advance(2)
 	local W = d.W
-	local beforeReport = W.UI.Bug.Report("")
+	-- (3.0.0) the opening window says that it is glass now and which page is up: lines of this very second among the report's events
+	local function old(report) return (report:gsub("\n%s+0 s ago  [^\n]*", "")) end
+	local beforeReport = old(W.UI.Bug.Report(""))
 	W.SlashCommand("bug")
 	local f = W.UI.Bug.frame
 	local beforeIntro = f.how:GetText()
 	ok(not has(beforeReport, "Wrong invites"), "no heading when no learned lines")
 	ok(not has(beforeIntro, "It includes the chat lines you marked as wrong invites, with names removed."), "no new intro sentence when no learned lines")
 	-- (Design 2) the report opens the window first, so its Window line now says open
-	eq(f.copy:Text(), (beforeReport:gsub("Window: closed", "Window: open")), "copy box holds unchanged report")
+	eq(old(f.copy:Text()), (beforeReport:gsub("Window: closed", "Window: open")), "copy box holds unchanged report")
 	W.UI.Bug.Close()
 	-- empty oops table still leaves the report byte for byte identical
 	W.db.drive.oops = { players = {}, lines = {}, log = {} }
-	eq(W.UI.Bug.Report(""), (beforeReport:gsub("Window: closed", "Window: open")), "empty oops log leaves report byte for byte identical")
+	eq(old(W.UI.Bug.Report("")), (beforeReport:gsub("Window: closed", "Window: open")), "empty oops log leaves report byte for byte identical")
 	T.clean(w)
 end)
 

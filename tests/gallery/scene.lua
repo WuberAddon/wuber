@@ -35,7 +35,9 @@ do
 		snap(t, on)
 		free[t] = on == false or nil
 	end
-	-- a typed box: its colour and where its words begin; and one keyboard: the box that had it loses it to the next one
+	-- a typed box: its colour and where its words begin; and one keyboard: the box that had it loses it to the next one. That only in a
+	-- world that is drawn (world.oneKeyboard, set by whoever makes it): this file changes the fake game for the whole process, and a test
+	-- that runs after it (the click walks of tests/buttons) must find the same game as when it runs alone
 	local Box = H.classes.EditBox
 	function Box.SetTextColor(e, r, g, b, a) S[e].textColor = { r, g, b, a or 1 } end
 	function Box.SetJustifyH(e, to) S[e].justifyH = to end
@@ -45,7 +47,7 @@ do
 	local focus = Box.SetFocus
 	function Box.SetFocus(e)
 		local had = S[e].client.focusedEdit
-		if had and had ~= e and S[had] and S[had].focus then had:ClearFocus() end
+		if S[e].client.world.oneKeyboard and had and had ~= e and S[had] and S[had].focus then had:ClearFocus() end
 		return focus(e)
 	end
 end
