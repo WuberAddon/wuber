@@ -234,10 +234,5 @@ test("v3 surface: no new picture is drawn before the restart that brings it; the
 	eq(card.border.parts.M, nil, "a line has no middle")
 	local thick = card.border.parts.T:GetHeight() * k
 	ok(math.abs(thick - math.floor(thick + 0.5)) < 0.001 and thick >= 1, "a line is whole pixels thick: " .. thick)
-	-- this file may be there before the pictures are: until then only the drawing is tested, not that the files exist
-	local there = io.open("Wuber/Media/v3/corner.tga", "rb")
-	if there then there:close() else
-		for path in pairs(w.missingFiles) do if path:find("\\v3\\", 1, true) then w.missingFiles[path] = nil end end
-	end
 	T.clean(w)
 end)

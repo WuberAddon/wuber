@@ -8,7 +8,7 @@ local C = dofile(T.dir .. "/v3_foundation/motion_cost.lua")(H)
 
 local LIVING = { "arcane_plasma", "fel_fire", "molten", "frost", "liquid_gold", "shadow", "midnight_neon", "daylight_deluxe", "colorblind_safe" }
 
--- pictures: as after the restart that brings the new ones (the test names them; whether the files lie in Media is the art's test)
+-- pictures: as after the restart that brings the new ones; else as after a /reload, when the mark of Theme/Pictures.lua is missing
 local function stage(pictures, fx, theme, tall)
 	local w = T.newWorld({ frameStep = 1 / 60 })
 	local c = T.rider(w, "Plain Rider", { screenW = 1920, screenH = 1080, physW = (tall or 1080) * 16 / 9, physH = tall or 1080 })
@@ -16,6 +16,7 @@ local function stage(pictures, fx, theme, tall)
 	local W = c.W
 	W.db.fx = fx or "full"
 	W.Fire("SETTINGS", "fx")
+	W.Theme.PICTURES = pictures and 3 or nil
 	if pictures then
 		local layer = {}
 		for _, id in ipairs(LIVING) do
@@ -25,7 +26,6 @@ local function stage(pictures, fx, theme, tall)
 		for k, v in pairs(W.Theme.ART or {}) do all[k] = v end
 		all.layer, all.disc = layer, { 512, 512, 362, 512, 256, 256, 180, 256, 128, 128, 90, 128, 64, 64, 44, 64, 32, 32, 22, 32 }
 		W.Theme.ART = all
-		W.Theme.HasArt = function() return true end
 	end
 	local function pick(id)
 		W.db.theme = id
@@ -45,12 +45,7 @@ local function mayMove(W)
 	end
 	W.Fire("SETTINGS", "fx")
 end
-local function clean(w)
-	for path in pairs(w.missingFiles) do
-		if path:find("\\Media\\v3\\", 1, true) then w.missingFiles[path] = nil end
-	end
-	T.clean(w)
-end
+local clean = T.clean
 local function at(g, k) return g.u[k] .. " " .. g.v[k] end
 local function file(t) return tostring(S[t].texture):match("([^\\]+)$") end
 local function shown(g)

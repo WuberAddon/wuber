@@ -122,6 +122,8 @@ F.ADDED = { "Core/Registry.lua",
 	"Drive/Leads.lua",
 	-- 2.6.4: the rings build (all behind W.RINGS_ON, off)
 	"Net/Rings.lua", "Net/RingBudget.lua", "Net/RingGuard.lua", "Net/RingRider.lua", "Net/RingTurn.lua", "Net/RingList.lua", "Net/RingTrust.lua",
+	-- 3.0.0: the mark that the new pictures came with this start of the game
+	"Theme/Pictures.lua",
 	-- living themes
 	"Theme/Skins/Registry.lua", "Theme/Skins/ArcanePlasma.lua", "Theme/Skins/FelFire.lua",
 	"Theme/Skins/LiquidGold.lua", "Theme/Skins/Molten.lua", "Theme/Skins/Frost.lua",
