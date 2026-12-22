@@ -20,7 +20,7 @@
 -- Narrow: one column that scrolls, with two rows of milestones (the trophy shelf has all of them). Wide (UI.Fold): every milestone,
 -- in a card in the side pane, and the recap's card at its foot. Simple shows no habits, no milestones and no recap.
 -- The recap's own pieces are blocks (UI.Block) of the page "trips": wrapped_chip (beside the portal), wrapped_card, weekly.
--- UI.trips, for the recap's story, the Lab and tests: body, clip (all of the page), title, view (what lies under it), cue, side =
+-- UI.trips, for the recap's story and tests: body, clip (all of the page), title, view (what lies under it), cue, side =
 -- { holder, clip, card }, wide, column, sideColumn (T.Column), hero, level (.ballerBadge), habits (.habit, .value, .label), rain, cells
 -- (.m, its item; every milestone has one, shown or not), shelfBtn, hCount, rows (the trips' from the top: .trip, its item, .title, .sub,
 -- .price, .stars), wrapCard, wrapChip, week.
