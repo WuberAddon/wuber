@@ -33,8 +33,8 @@ G.rider1 = {
 	{ id = "[circle] <Button> @Minimap.lua", action = "click", on = "home", expect = "changed" },
 	{ id = "Undercity <EditBox> @Cards.lua", action = "click", on = "home_search", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
 	{ id = "[circle] <Button> @Cards.lua", action = "click", on = "home_search", expect = "changed" },
-	{ id = "All <Button> @Home.lua", action = "click", on = "home_search", expect = "changed" },
-	{ id = "Undercity <Button> @Home.lua", action = "click", on = "home_search", expect = "changed" },
+	{ id = "All <Button> @ListBar.lua", action = "click", on = "home_search", expect = "changed" },
+	{ id = "Undercity <Button> @ListBar.lua", action = "click", on = "home_search", expect = "changed" },
 	{ id = "We'll tell you when one's online <Button> @Home.lua", action = "click", on = "home_empty", expect = "changed" },
 	{ id = "Gadgetzan <EditBox> @Cards.lua", action = "click", on = "home_bounty", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
 	{ id = "50s <Button> @Confirm.lua", action = "click", on = "home_bounty", expect = "same", why = "50s is already the selected bounty amount on home_bounty, so clicking it changes nothing visible" },
@@ -42,7 +42,7 @@ G.rider1 = {
 	{ id = "1g <Button> @Confirm.lua", action = "click", on = "home_bounty", expect = "changed" },
 	{ id = "Custom <Button> @Confirm.lua", action = "click", on = "home_bounty", expect = "changed" },
 	{ id = "Pin 50s <Button> @Confirm.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
-	{ id = "Gadgetzan <Button> @Home.lua", action = "click", on = "home_bounty", expect = "changed" },
+	{ id = "Gadgetzan <Button> @ListBar.lua", action = "click", on = "home_bounty", expect = "changed" },
 }
 G.rider2 = {
 	{ id = "[signal] <Frame> @Phone.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
@@ -177,7 +177,7 @@ G.rider3 = {
 	{ id = "! <Button> @Toasts.lua", action = "click", on = "toast_long", expect = "changed", why = "the long-text toast click (it was the (long text) row on where_to_one, seen there only while the toast of an earlier screen's Tell me when a driver opens click was still up; that click now happens on drivers_online_real, so the row went in 2.8.1). Now the toast_long scene's own long toast (put up by its post hook, tests/buttons/lib.lua Lib.POST); the walk names it by its first text, the ! of the warning toast. A click takes it away" },
 	{ id = "2 <Button> @Minimap.lua", elsewhere = "rider1", why = "the same header, tab bar or minimap control on every screen: clicked on rider1's home" },
 	{ id = "Ratchet <Button> @Confirm.lua", action = "click", on = "where_to_three", expect = "changed" },
-	{ id = "All <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
+	{ id = "All <Button> @ListBar.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "(long text) <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "[icons] <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "To Booty Bay · No helpers needed <Button> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },

@@ -162,7 +162,7 @@ return {
 		end,
 	},
 	{
-		id = "All <Button> @Home.lua",
+		id = "All <Button> @ListBar.lua",
 		on = "home_search",
 		does = "Clicking the All chip clears the active destination filter.",
 		check = function(ctx)
@@ -171,7 +171,7 @@ return {
 		end,
 	},
 	{
-		id = "Undercity <Button> @Home.lua",
+		id = "Undercity <Button> @ListBar.lua",
 		on = "home_search",
 		does = "Clicking the Undercity chip sets the destination filter to Undercity.",
 		setup = function(ctx)
@@ -243,7 +243,7 @@ return {
 		skip = "broadcasts a bounty to other players (and covered by toast in home_bounty)",
 	},
 	{
-		id = "Gadgetzan <Button> @Home.lua",
+		id = "Gadgetzan <Button> @ListBar.lua",
 		on = "home_bounty",
 		does = "Clicking the Gadgetzan chip keeps the destination filter on Gadgetzan.",
 		check = function(ctx)
