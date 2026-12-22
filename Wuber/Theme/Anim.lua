@@ -47,8 +47,9 @@ end
 local hasText -- (below)
 
 -- (3.0.0) Moves with an end. The game drops an animation whose frame is hidden and never says it has finished: a page then
--- stayed half faded, or a card that was leaving came back with its window. So one hidden frame looks after the moves that
--- run: a move that is over, whose frame (or a frame round it) went away, or that takes far too long is brought to its end.
+-- stayed half faded, or a card that was leaving came back with its window. So a move ends the moment its frame (or a frame
+-- round it) goes out of sight, and one hidden frame looks after the moves that run: a move that is over, that began on a
+-- frame nobody sees, or that takes far too long is brought to its end.
 -- running[frame] = the group that moves it now (one per frame: moves replace each other). ag.wuberEnd: what is left to do
 -- at the end (hide the frame, tell the caller); a move that comes in has nothing to do: stopped, it is in its place.
 local running, watcher = {}, nil
@@ -88,9 +89,20 @@ local function moveIsOver(frame, ag)
 	ag.wuberLeft = (ag.wuberLeft or 0) - sinceMove
 	return ag.wuberLeft <= 0 or Try(frame, "IsVisible") == false or Try(ag, "IsPlaying") == false
 end
+-- The frame goes out of sight: at once, not at the watcher's next look. A list hides its rows and shows the ones it wants in
+-- the same frame; a leaving row would then be hidden after all, and its old caller told about the new row. (A frame that is
+-- given an OnHide of its own afterwards loses this one: the watcher then ends the move, a frame later.)
+local function goesAway(frame)
+	local ag = running[frame]
+	if ag then W.Safe("move ends", endMove, frame, ag) end
+end
 local function watchMove(frame, ag, seconds)
 	ag.wuberLeft = seconds + 1 -- (a second late: the game lost it)
 	running[frame] = ag
+	if not frame.wuberGoesAway then
+		frame.wuberGoesAway = true
+		Try(frame, "HookScript", "OnHide", goesAway)
+	end
 	if not watcher then
 		watcher = CreateFrame("Frame", nil, UIParent)
 		watcher:SetScript("OnUpdate", function(self, elapsed)

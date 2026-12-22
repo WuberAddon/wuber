@@ -89,6 +89,51 @@ test("v3 motion: a card that comes in is in its place when its window is hidden 
 	end
 end)
 
+test("v3 motion: a row that is hidden while it leaves and used again in the same frame stays, and its old caller is told first", function()
+	for name, go in pairs(LEAVE) do
+		local w, c, Th, box, make = stage()
+		local f, log = make(), {}
+		go(Th.Animate, f, function() log[#log + 1] = "left" end)
+		w:advance(0.1)
+		-- a list drawn anew: every row away, then the ones that are wanted
+		f:Hide()
+		for _, g in pairs(f.wuberAnims) do g:Stop() end -- (the game drops them)
+		log[#log + 1] = "used again"
+		f:SetAlpha(1)
+		f:Show()
+		w:advance(0.05)
+		ok(f:IsShown() and f:GetAlpha() == 1, name .. ": the row stays")
+		eq(table.concat(log, ", "), "left, used again", name .. ": the old move ended before the row was used again")
+		w:advance(2)
+		ok(f:IsShown() and f:GetAlpha() == 1, name .. ": it still does")
+		eq(#log, 2, name .. ": and nobody is told about the new row")
+		eq(scripts(c), 0, name .. ": nothing runs afterwards")
+		-- its window is hidden and shown in one frame: a row that was leaving is gone all the same
+		go(Th.Animate, f, function() log[#log + 1] = "left again" end)
+		w:advance(0.1)
+		box:Hide()
+		box:Show()
+		ok(not f:IsShown() and f:GetAlpha() == 1, name .. ": the window blinked, the leaving row is gone")
+		eq(log[3], "left again", name .. ": told")
+		w:advance(1)
+		eq(#log, 3, name .. ": once")
+		T.clean(w)
+	end
+	for name, go in pairs(COME) do
+		local w, c, Th, _, make = stage()
+		local f = make()
+		local ag = go(Th.Animate, f)
+		w:advance(0.15)
+		f:Hide()
+		f:Show()
+		ok(not ag:IsPlaying() and f:GetAlpha() == 1, name .. ": in its place")
+		w:advance(0.1)
+		ok(f:IsShown() and f:GetAlpha() == 1, name .. ": and it stays")
+		eq(scripts(c), 0, name .. ": nothing runs afterwards")
+		T.clean(w)
+	end
+end)
+
 test("v3 motion: a frame that is shown only after its move began still moves", function()
 	local w, _, Th, box, make = stage()
 	local f = make()
