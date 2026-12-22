@@ -461,3 +461,129 @@ test("v3 kit float: Where to? opened in a fight under an open card: the card ste
 	eq(#T.msgs(w, "R", T.TESTCHAR), 1, "one click, one request")
 	T.clean(w)
 end)
+
+-- what a card may ask for beside its place (opts.layer, solid, edge, room, drag, follow)
+test("v3 kit float: never lower than the layer it asks for, and over the open world map, also when the map is raised later", function()
+	local w, c, UI = rider({ screenW = 1600, screenH = 900 })
+	UI.Toggle(false)
+	local rank = c.W.Mod("UI.Kit").StrataRank
+	local low = card(c, "WuberTestLow", { near = "top", title = "Low" })
+	ok(low:Open())
+	ok(rank(low:GetFrameStrata()) < rank("FULLSCREEN_DIALOG"), "control: by itself it stands low: " .. low:GetFrameStrata())
+	low:Close() w:advance(1)
+	local high = card(c, "WuberTestHigh", { near = "top", title = "High", layer = "FULLSCREEN_DIALOG" })
+	ok(high:Open())
+	eq(high:GetFrameStrata(), "FULLSCREEN_DIALOG", "as asked")
+	high:Close() w:advance(1)
+	local map = c.env.WorldMapFrame
+	map:ClearAllPoints() map:SetAllPoints(c.env.UIParent) map:SetFrameStrata("FULLSCREEN") map:SetFrameLevel(300) map:Show()
+	local function above(when)
+		local cs, ms = rank(low:GetFrameStrata()), rank(map:GetFrameStrata())
+		ok(cs > ms or cs == ms and low:GetFrameLevel() > map:GetFrameLevel(), ("%s: card %s %d, map %s %d"):format(when, low:GetFrameStrata(), low:GetFrameLevel(), map:GetFrameStrata(), map:GetFrameLevel()))
+	end
+	ok(low:Open(true)) w:advance(0.5)
+	above("a click opens it over the map")
+	map:SetFrameStrata("FULLSCREEN_DIALOG") map:SetFrameLevel(2000)
+	w:advance(1.5)
+	above("the game raised the map")
+	eq(c.W.lastError, nil)
+	T.clean(w)
+end)
+
+test("v3 kit float: with room for its tallest page its upper left corner stays while the pages change", function()
+	local w, c, UI = rider({ screenW = 1600, screenH = 900 })
+	UI.Toggle(true) w:advance(1)
+	local f, part = card(c, "WuberTestCard", { near = "window", title = "Pages", room = 500 }, 300)
+	ok(f:Open()) w:advance(0.5)
+	local r = H.rect(f)
+	local top, left = r.b + r.h, r.l
+	for _, h in ipairs({ 60, 420, 120 }) do
+		part:SetHeight(h)
+		f.column:Layout()
+		w:advance(1.5)
+		r = H.rect(f)
+		ok(math.abs(r.b + r.h - top) < 1 and math.abs(r.l - left) < 1, h .. " high: its corner moved to " .. r.l .. ", " .. (r.b + r.h) .. " from " .. left .. ", " .. top)
+		ok(whole(c, f), h .. " high: whole on the screen")
+	end
+	eq(c.W.lastError, nil)
+	T.clean(w)
+end)
+
+test("v3 kit float: dragged it stays where the player left it, with its top kept, never off the screen; not in a fight", function()
+	local w, c, UI, covers = rider({ screenW = 1600, screenH = 900 })
+	UI.Toggle(true) w:advance(1)
+	local told
+	local f, part = card(c, "WuberTestCard", { near = "window", title = "Mine", drag = function(l, t) told = { l, t } end }, 100)
+	ok(f:Open()) w:advance(0.5)
+	local function drop(l, t)
+		f:GetScript("OnDragStart")(f, "LeftButton")
+		f:ClearAllPoints() f:SetPoint("TOPLEFT", c.env.UIParent, "BOTTOMLEFT", l, t) -- (what StartMoving does with the mouse)
+		w:advance(2)
+		f:GetScript("OnDragStop")(f, "LeftButton")
+		w:advance(2)
+	end
+	local s = H.rect(c.env.UIParent)
+	drop(700, 500)
+	local r = H.rect(f)
+	ok(math.abs(r.l - 700) < 1 and math.abs(r.b + r.h - 500) < 1, "where it was left: " .. r.l .. ", " .. r.b + r.h)
+	ok(told and math.abs(told[1] - 700) < 1 and math.abs(told[2] - 500) < 1, "its owner is told, to save it") eq(covers[f], true, "and it still covers")
+	part:SetHeight(220) f.column:Layout() w:advance(1.5)
+	r = H.rect(f)
+	ok(math.abs(r.b + r.h - 500) < 1, "more in it: its top stays")
+	drop(s.w - 40, 30)
+	ok(whole(c, f), "left half off the screen: whole on it again")
+	local before = H.rect(f)
+	w:enterCombat(c)
+	f:GetScript("OnDragStart")(f, "LeftButton")
+	ok(not f.dragging, "a fight: it is not picked up")
+	w:leaveCombat(c)
+	eq(H.rect(f).l, before.l)
+	f:Close() w:advance(1)
+	f.put = { 100, 600 }
+	ok(f:Open()) w:advance(0.5)
+	r = H.rect(f)
+	ok(math.abs(r.l - 100) < 1 and math.abs(r.b + r.h - 600) < 1, "a saved place is used at Open")
+	eq(c.W.lastError, nil)
+	T.clean(w)
+end)
+
+test("v3 kit float: a place that belongs to the window goes along while the window is dragged; any other stays", function()
+	local w, c, UI = rider({ screenW = 1600, screenH = 900 })
+	UI.Toggle(true) w:advance(1)
+	local win = c.env.WuberFrame
+	local function at() return 900, 200 end
+	local along, stays = card(c, "WuberTestAlong", { near = "window", at = at, follow = true }), card(c, "WuberTestStays", { near = "window", at = function() return 1250, 200 end })
+	ok(along:Open()) ok(stays:Open()) w:advance(0.5)
+	local a, b, p = H.rect(along), H.rect(stays), H.rect(win)
+	ok(math.abs(a.l - 900) < 1 and math.abs(a.b - 200) < 1, "control: its place")
+	win:ClearAllPoints() win:SetPoint("BOTTOMLEFT", c.env.UIParent, "BOTTOMLEFT", 60, 120)
+	local a2, b2, p2 = H.rect(along), H.rect(stays), H.rect(win)
+	ok(math.abs(p2.l - p.l) > 5, "control: the window moved")
+	ok(math.abs((a2.l - a.l) - (p2.l - p.l)) < 1 and math.abs((a2.b - a.b) - (p2.b - p.b)) < 1, "it went along")
+	ok(math.abs(b2.l - b.l) < 0.01, "the other stayed")
+	T.clean(w)
+end)
+
+test("v3 kit float: a solid one lets nothing through, and an edge it asks for is one colour all round, in every theme", function()
+	local w, c, UI = rider()
+	local Th = c.W.Theme
+	local f = card(c, "WuberTestCard", { near = "top", title = "Whole", solid = true, edge = "gold" })
+	ok(f:Open()) w:advance(0.5)
+	for _, theme in ipairs({ "daylight", "molten", "classic" }) do
+		Th.SetTheme(theme)
+		local _, _, _, a = f.under.parts.M:GetVertexColor()
+		ok(a == 1 and f.under.parts.M:IsShown(), theme .. ": full")
+		local r, g, b = Th.RGB("gold")
+		for _, k in ipairs({ "TL", "BR" }) do
+			local t = f.card.border.parts[k]
+			local r2, g2, b2, a2 = t:GetVertexColor()
+			local fade = H.state[t].gradient -- (a line that faded once is always drawn with a gradient: then both its ends are the colour)
+			for n = 2, fade and 3 or 1 do
+				local x = fade[n]
+				ok(math.abs(x.r - r) + math.abs(x.g - g) + math.abs(x.b - b) < 0.02 and x.a == 1, theme .. ": the edge at " .. k .. ", end " .. n .. ", is as strong as anywhere")
+			end
+			ok(fade or a2 == 1 and math.abs(r - r2) < 0.02 and math.abs(g - g2) < 0.02 and math.abs(b - b2) < 0.02, theme .. ": the edge at " .. k)
+		end
+	end
+	T.clean(w)
+end)

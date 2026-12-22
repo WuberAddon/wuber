@@ -294,11 +294,20 @@ test("ui.settings.rows: 2.6.2 08b stacked T.Segmented switches bg out of capsule
 	local Theme = d.W.Theme
 	local parent = d.env.CreateFrame("Frame", nil, d.env.UIParent)
 	parent:SetSize(400, 400)
-	local s = Theme.Segmented(parent, {
-		{ value = "a", label = "First very long option" },
-		{ value = "b", label = "Second very long option" },
-		{ value = "c", label = "Third very long option" },
-	}, "a", nil, 120, 30, { byLabel = true, stackIfTight = true })
+	local function stacked()
+		return Theme.Segmented(parent, {
+			{ value = "a", label = "First very long option" },
+			{ value = "b", label = "Second very long option" },
+			{ value = "c", label = "Third very long option" },
+		}, "a", nil, 120, 30, { byLabel = true, stackIfTight = true })
+	end
+	-- (3.0.0) with the new pictures it is one shape: its corner is a small one, not half its height
+	local new = stacked()
+	ok(new:GetHeight() > Theme.CORNER.round and new.bg.capsule == false, "the new pictures: no capsule either")
+	ok(new.bg.rect.parts.TL:IsShown() and new.bg.rect.parts.TL:GetWidth() <= Theme.CORNER.round / 2, "a corner of " .. new.bg.rect.parts.TL:GetWidth())
+	new:Hide()
+	Theme.PICTURES = 0 -- (and the older ones, until the restart that brings the new)
+	local s = stacked()
 	ok(s:GetHeight() > Theme.CORNER.round, "expected stacked height > " .. tostring(Theme.CORNER.round) .. ", got " .. tostring(s:GetHeight()))
 	eq(s.bg.capsule, false, "s.bg should leave capsule mode when stacked above CORNER.round")
 	ok(s.bg.rect ~= nil, "s.bg.rect (NineSlice) should be created")

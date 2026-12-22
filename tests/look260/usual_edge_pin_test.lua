@@ -61,7 +61,7 @@ test("usual edge 1: the Your usual card has a 1 px accent edge, one sublevel und
 		local px = U.w / u:GetWidth() -- one of the card's own units, in screen units
 		ok(near((U.l - TL.l) / px, 1) and near((TL.b + TL.h - U.b - U.h) / px, 1), "the edge reaches 1 px outside the top left")
 		ok(near((BR.l + BR.w - U.l - U.w) / px, 1) and near((U.b - BR.b) / px, 1), "the edge reaches 1 px outside the bottom right")
-		local _, eSub = u.edge.parts.M:GetDrawLayer()
+		local _, eSub = u.edge.parts.TL:GetDrawLayer()
 		local _, fSub = u.bg.parts.M:GetDrawLayer()
 		ok((eSub or 0) < (fSub or 0), "the edge draws under the fill")
 	end

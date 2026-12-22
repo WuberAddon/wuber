@@ -4,7 +4,8 @@
 --   group/network checks.
 -- API: W.UI, UI.DEFAULT_SCALE, UI.PHONE, UI.LIST_PAD, UI.state, UI.Duration, UI.SummonWait, UI.Ordinal, UI.FillSaved,
 --   UI.Prominence, UI.Drivers, UI.Driver, UI.Ride, UI.HabitLine, UI.MayOpen, UI.PlaceCardTop, UI.LiftCardOverToasts, UI.CardCoveredByBig,
---   UI.Gate, UI.Act, UI.Block, UI.BlockArg, UI.BlockPart, UI.BlockParts, UI.HomeView, UI.RiderPlaces, UI.Float
+--   UI.Gate, UI.Act, UI.Block, UI.BlockArg, UI.BlockPart, UI.BlockParts, UI.HomeView, UI.RiderPlaces, UI.Float,
+--   UI.ItemAt, UI.CutAfter (a list of data filled again by id)
 --   MayOpen(what): the one "may I open now?" answer for everything that opens by itself. what: "bird", "inflight",
 --   "tip", "coach", "milestone" or "news". Returns true, or false and the first common rule that says no: "combat",
 --   "cinematic" (a cinematic or movie plays), "login" (the first 2 s after login), "other" (with the name of the
@@ -539,6 +540,30 @@ function UI.Act(mod, name, arg)
 		return false, "unknown"
 	end
 	return actAnswer(W.Safe("UI.Act " .. tostring(name), fn, arg))
+end
+
+---------------------------------------------------------------------------
+-- A list of data that is filled again at each redraw: UI.ItemAt, UI.CutAfter
+---------------------------------------------------------------------------
+-- UI.ItemAt(list, i, id) -> the table of the thing called id, now at place i: the one it had last time, wherever it stood in the list,
+-- else a new { id = id }. So a row, a pin or a chip keeps its table (and what T.Changed knows of it) while the order changes, and a redraw
+-- makes no new tables. Fill places 1, 2, 3 ... in turn, then UI.CutAfter(list, n) -> list: it ends after n.
+-- What is in the table from last time stays in it: write every field, also with nil.
+function UI.ItemAt(list, i, id)
+	for j = i, #list do
+		local it = list[j]
+		if it.id == id then
+			list[i], list[j] = it, list[i]
+			return it
+		end
+	end
+	local it = { id = id }
+	table.insert(list, i, it)
+	return it
+end
+function UI.CutAfter(list, n)
+	for i = #list, n + 1, -1 do list[i] = nil end
+	return list
 end
 
 ---------------------------------------------------------------------------
@@ -1387,14 +1412,22 @@ end
 --   never     an offer: the "Don't show again" link under everything; mod: the module whose Acts it runs (needed with it). The
 --             card closes after it, unless the act answers false
 --   closeTip  what the x does, for its tooltip
+--   layer     the lowest layer it is drawn on ("FULLSCREEN_DIALOG"); without it as low as "HIGH"
+--   solid     true: nothing shows through (over a page with words)
+--   edge      a colour: a line of that colour all round, as strong at the foot as at the top
+--   room      a number, or fn(card): the height it looks for a place for, when its tallest page is taller than this one. Its upper left
+--             corner then stays where it is while the pages change
+--   drag      true, or fn(left, top) told where the player left it: it can be dragged, out of a fight. card.put = { left, top } is that
+--             place (set it before Open for one that was saved): used before any other, whole on the screen, its top kept whatever is in it
+--   follow    true: a place from `at` belongs to the window: the card goes along while the window is dragged
 --   onClose   fn(byPlayer), once each time it goes away: true for the x and the link
 -- card.column (a T.Column) takes the content. The card is as tall as that; a column that changes its height moves the card.
 -- card:Open(asked) -> true | false, why, who: asks UI.MayOpen first, but not for the player's own click (asked = true); why "room":
 --   there is no place beside its frame. card:Close(byPlayer) fades it out. card:Why() -> what holds it back now (nil: nothing).
 --   Never card:Show(): it is taken for Open(true), and reported.
 -- Its place: clear of every button that asks, spends or casts and of the big button, in a fight too; as far as there is room also
--- of the small console, the window, toasts, the minimap, other cards, the chat and the bars. What it can't stand clear of it is
--- drawn over, and UI.Cover is told: on from its opening until it is off the screen, the fade included. It looks again once a
+-- of the small console, the window, toasts, the minimap, other cards, the chat and the bars. What it can't stand clear of, the open world
+-- map too, it is drawn over, and UI.Cover is told: on from its opening until it is off the screen, the fade included. It looks again once a
 -- second and when the window moves. While the mouse is on it only its size may change. A fight or a cinematic doesn't close it:
 -- a card that must go then listens to MAYOPEN_CLOSED.
 do
@@ -1573,10 +1606,24 @@ do
 		return nil
 	end
 
+	-- over the open world map where it lies on it (the game raises a map that opens later), and over a toast
+	local function lift(card, l, r, b, t)
+		if not l then l, r, t, b = edges(card) end
+		local ml, mr, mt, mb = edges(rawget(_G, "WorldMapFrame"))
+		if l and ml and l < mr and r > ml and b < mt and t > mb then
+			local was, at = S(call(card.GetFrameStrata, card)) or "HIGH", N(call(card.GetFrameLevel, card)) or 1
+			local strata, level = Mod.OverMap(was, at)
+			if strata ~= was then card:SetFrameStrata(strata) end
+			if strata ~= was or level ~= at then card:SetFrameLevel(level) end
+		end
+		Mod.liftOverToasts(card)
+	end
+
 	-- drawn above whatever it still lies over (the strata above theirs: a click raises a window's level, not its strata)
 	local function raise(card, f, l, r, b, t)
 		local base = type(card.near) == "function" and f and Mod.lowerStrata(S(call(f.GetFrameStrata, f)) or "HIGH") or "HIGH"
 		local strata, level = base, nil
+		if card.layer and Mod.strataRank(card.layer) > Mod.strataRank(strata) then strata = card.layer end
 		for i = 1, n do
 			local x = box[i]
 			local fr = x[7]
@@ -1588,7 +1635,7 @@ do
 		end
 		card:SetFrameStrata(strata)
 		if level then card:SetFrameLevel(math.min(level, 10000)) end
-		Mod.liftOverToasts(card)
+		lift(card, l, r, b, t)
 	end
 
 	-- the movers as they were when the card was last placed or found to be fine: card.seen = their edges in one list
@@ -1621,6 +1668,9 @@ do
 	local function place(card)
 		local sw, sh = N(call(UIParent.GetWidth, UIParent)) or 0, N(call(UIParent.GetHeight, UIParent)) or 0
 		local w, h = card.wide, card.tall
+		local room = card.room
+		if type(room) == "function" then room = call(room, card) end
+		room = card.put and h or math.max(h, N(room) or 0)
 		movers(card)
 		card.due = underMouse(card) or nil
 		if card.due then
@@ -1638,12 +1688,17 @@ do
 		others(card)
 		local f = box[1][7]
 		local l, b
-		if card.at then
+		if card.put and N(card.put[1]) and N(card.put[2]) then
+			l, b, f = clamp(card.put[1], 0, math.max(0, sw - w)), clamp(card.put[2] - h, 0, math.max(0, sh - h)), nil
+		elseif card.at then
 			local ok, x, y = pcall(card.at, card)
 			x, y = ok and N(x) or nil, ok and N(y) or nil
-			if x and y and x >= 0 and y >= 0 and x + w <= sw and y + h <= sh then l, b, f = x, y, nil end
+			if x and y and x >= 0 and y >= 0 and x + w <= sw and y + h <= sh then l, b, f = x, y, card.follow and f or nil end
 		end
-		if not l then l, b = find(card, f, w, h, sw, sh) end
+		if not l then
+			l, b = find(card, f, w, math.min(room, math.max(h, sh)), sw, sh)
+			if l then b = b + math.min(room, math.max(h, sh)) - h end -- (its top is where the tallest page's would be)
+		end
 		if not l then return false end
 		card:ClearAllPoints()
 		if f then
@@ -1657,14 +1712,14 @@ do
 
 	-- once a second and when the window moved: still clear of everything that moves?
 	local function look(card)
-		if W.Plain(card:IsVisible()) ~= true then return end
+		if W.Plain(card:IsVisible()) ~= true or card.dragging then return end
 		movers(card)
-		if not card.due and n * 4 == #card.seen and not changed(card, 1, n) then return Mod.liftOverToasts(card) end
+		if not card.due and n * 4 == #card.seen and not changed(card, 1, n) then return lift(card) end
 		if underMouse(card) then return end -- (it looks again in a second)
 		local l, r, t, b = edges(card)
 		if l and not card.due and not changed(card, 1, 1) and free(l, b, r - l, t - b, TIER.window, false, true) then
 			remember(card)
-			return Mod.liftOverToasts(card)
+			return lift(card)
 		end
 		if place(card) then cover(card, true) end
 	end
@@ -1817,6 +1872,27 @@ do
 		return b
 	end
 
+	-- (opts.drag) the player's own place for it
+	local function drags(c, told)
+		c:SetMovable(true)
+		c:RegisterForDrag("LeftButton")
+		safeScript(c, "OnDragStart", function(self)
+			if W.InCombat() then return end -- (what lies under it could not be put away then)
+			self.dragging = true
+			self:StartMoving()
+		end)
+		safeScript(c, "OnDragStop", function(self)
+			if not self.dragging then return end
+			self.dragging = nil
+			self:StopMovingOrSizing()
+			local l, _, t = edges(self)
+			if not l then return end
+			self.put = { l, t }
+			if place(self) then cover(self, true) end
+			if type(told) == "function" then W.Safe("UI.Float " .. self.name, told, l, t) end
+		end)
+	end
+
 	function UI.Float(frameName, opts)
 		if made[frameName] then
 			if opts then W.Error("UI.Float", tostring(frameName) .. " is there already") end
@@ -1829,12 +1905,23 @@ do
 		local c = CreateFrame("Frame", frameName, UIParent)
 		made[frameName] = c
 		c.name, c.what, c.near, c.at, c.onClose, c.wide, c.seen = frameName, opts.what, opts.near, opts.at, opts.onClose, N(opts.width) or 320, {}
-		c.tall = 100
+		c.tall, c.layer, c.room, c.follow = 100, S(opts.layer), opts.room, opts.follow == true
 		c:SetSize(c.wide, c.tall)
 		c:SetClampedToScreen(true)
 		c:EnableMouse(true)
 		c.card = T.Card(c, c.wide, c.tall, { kind = "float", colour = "card", border = "accent", solid = true })
 		c.card:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+		if opts.solid and type(T.Wash) == "function" then -- (a full fill under the look's own, which lets a little through)
+			c.under = T.Wash(c.card, "card", "float.radius", "BACKGROUND", -8)
+			local function paint() c.under:SetColor(T.Look("float.fill"), 1) end
+			paint()
+			T.OnTheme(c.under, paint)
+		end
+		local border = c.card.border
+		if opts.edge and type(border) == "table" then
+			if border.Even then border:Even(opts.edge, 1) else border:SetColor(opts.edge, 1) end
+		end
+		if opts.drag then drags(c, opts.drag) end
 		local pad = size("pad.card", 14)
 		c.x = T.RoundButton(c.card, "close", 24, "card")
 		c.x:SetPoint("TOPRIGHT", c, "TOPRIGHT", -8, -8)

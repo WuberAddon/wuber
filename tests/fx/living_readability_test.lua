@@ -141,6 +141,28 @@ local function scan(client)
 			m.whole = whole
 		end
 	end
+	-- (3.0.0, the new pictures) the same for a card or a button whose nine parts are all cut from the sheet of corners
+	local shapes = {}
+	for _, m in ipairs(texs) do
+		if m.path:find("[/\\]v3[/\\]corner$") then
+			local on, k = S[m.obj].parent, m.z[4] .. "|" .. m.z[5]
+			shapes[on] = shapes[on] or {}
+			shapes[on][k] = shapes[on][k] or {}
+			table.insert(shapes[on][k], m)
+		end
+	end
+	for _, layers in pairs(shapes) do
+		for _, nine in pairs(layers) do
+			if #nine == 9 then
+				local whole = { l = math.huge, r = -math.huge, b = math.huge, t = -math.huge }
+				for _, o in ipairs(nine) do
+					whole.l, whole.r = math.min(whole.l, o.box.l), math.max(whole.r, o.box.r)
+					whole.b, whole.t = math.min(whole.b, o.box.b), math.max(whole.t, o.box.t)
+				end
+				for _, o in ipairs(nine) do o.whole = whole end
+			end
+		end
+	end
 	for _, m in ipairs(texs) do if m.whole then m.box = m.whole end end
 	return { texts = texts, texs = texs }
 end

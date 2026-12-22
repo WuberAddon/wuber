@@ -7,7 +7,7 @@ local test, eq, ok = T.test, T.eq, T.ok
 
 local RULE = 4.5
 local SNOW, NIGHT = { 1, 1, 1 }, { 0, 0, 0 }
-local KINDS = { "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
+local KINDS = { "picked", "field", "typing", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
 local WORDS = { "white", "quiet", "fare", "owed", "founder", "vig", "danger1", "danger2", "warn", "bad", "good", "waiting", "link", "crossing", "coupon" }
 
 local function round(v) return math.floor(math.max(0, math.min(1, v)) * 255 + 0.5) / 255 end -- as the screen draws it
@@ -89,6 +89,7 @@ local function worst(Th, id, bare)
 		local r = ratio(word, on)
 		if r < low then low, name = r, what end
 	end
+	for _, state in ipairs({ "day", "dayHover", "dayPress" }) do check(colour(Th, Th.Look("primary.dayText")), colour(Th, Th.Look("primary." .. state)), "main button in a light theme, " .. state) end
 	for _, s in ipairs({ "primary", "violet" }) do -- solid: nothing shows through
 		for _, state in ipairs({ "fill", "hover", "press" }) do check(colour(Th, Th.Look(s .. ".text")), colour(Th, Th.Look(s .. "." .. state)), s .. " button, " .. state) end
 	end
@@ -103,6 +104,7 @@ local function worst(Th, id, bare)
 				local on = over(colour(Th, Th.Look(k .. ".fill")), Th.Look(k .. ".alpha"), glass)
 				grounds[k] = on
 				check(colour(Th, Th.Look(k .. ".text")), on, k .. ".text, " .. where)
+				if Th.Look(k .. ".low") then grounds["the foot of " .. k] = over(colour(Th, Th.Look(k .. ".low")), Th.Look(k .. ".alpha"), glass) end
 			end
 			for _, k in ipairs({ "sheet", "float" }) do grounds["plain on " .. k] = over(colour(Th, Th.Look("plain.fill")), Th.Look("plain.alpha"), grounds[k]) end
 			for ground, on in pairs(grounds) do

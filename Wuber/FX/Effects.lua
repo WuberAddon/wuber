@@ -1481,6 +1481,7 @@ do
 	local FAR_SHARE = 26 / 44 -- how fast the deeper swirl turns, beside the swirl
 	local SOFT = 1 / 8 -- the lights breathe this often (no step of it can be seen)
 	local SPARKS = 18
+	local QUICK = 1 / 60 -- a swirl that moves half a pixel this soon (a large screen, an open portal) moves in every frame
 
 	-- what glides, and how fast each gets where it is going
 	local KEYS = { "open", "power", "rune", "sweep", "spin", "hot", "dim" }
@@ -1944,6 +1945,7 @@ do
 		p.ringTick = p.runes and min(SOFT, p.runeStep / max(0.001, p.runeSpeed)) or SOFT
 		local step = p.rate and min(SOFT, p.swirlStep / max(0.001, p.swirlSpeed)) or SOFT
 		p.tick = (p.busy or p.burst) and 0 or step
+		p.quick = step < QUICK
 		p.farTick = step / FAR_SHARE -- (slower, so it has moved its half pixel later)
 	end
 
@@ -2152,8 +2154,11 @@ do
 				local a = p.swirlAt + gone * p.swirlSpeed
 				p.swirlAt = a
 				p.swirl:SetRotation(a)
-				if p.streak then p.streak:SetRotation(a) end
-				if p.dustOn then p.dust:SetRotation(a) end
+				-- what lies on it, the bright streak and the specks: when it moves in every frame they take turns
+				local even = not p.even
+				p.even = even
+				if p.streak and (even or not p.quick) then p.streak:SetRotation(a) end
+				if p.dustOn and not (even and p.quick) then p.dust:SetRotation(a) end
 				if p.lively then extra(p, gone) end
 				gone = p.ringGone + gone
 				if gone < p.ringTick then

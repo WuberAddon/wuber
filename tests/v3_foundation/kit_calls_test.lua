@@ -210,3 +210,22 @@ test("v3 kit home view: going back to Where to? leaves the page exactly as a cli
 	end
 	T.clean(w)
 end)
+
+test("v3 kit list: filled again by id every thing keeps its table wherever it stands, what is gone goes, and nothing new is made", function()
+	local w, c, W, UI = player()
+	local list = {}
+	local function fill(ids)
+		for i, id in ipairs(ids) do UI.ItemAt(list, i, id).n = i end
+		eq(UI.CutAfter(list, #ids), list, "the same list") eq(#list, #ids)
+		for i, id in ipairs(ids) do eq(list[i].id, id, "place " .. i) eq(list[i].n, i) end
+	end
+	fill({ "a", "b", "c", "d" })
+	local a, b, d = list[1], list[2], list[4]
+	fill({ "d", "a", "e", "b" })
+	eq(list[1], d) eq(list[2], a) eq(list[4], b)
+	local e = list[3]
+	fill({ "e" }) eq(list[1], e)
+	fill({ "b", "e" }) eq(list[2], e, "one that stays keeps its table") ok(list[1] ~= b, "one that was gone is new")
+	fill({}) eq(#list, 0)
+	T.clean(w)
+end)

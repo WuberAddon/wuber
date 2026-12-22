@@ -28,16 +28,11 @@ local function num(v)
 	return v
 end
 
--- Mod.Size(v[, usual]) -> a number: a size of the look table by its name ("gap.big"), a number as it is, nil: the usual
--- name. (USUAL: today's numbers, for as long as Theme.Tokens has no T.Look.)
-local USUAL = { ["gap.small"] = 4, ["gap.usual"] = 8, ["gap.big"] = 12, ["pad.page"] = 18, ["pad.card"] = 12,
-	["row.h"] = 44, ["main.h"] = 46, ["pill.h"] = 44 }
+-- Mod.Size(v[, usual]) -> a number: a size of the look table by its name ("gap.big"), a number as it is, nil: the usual name.
 local function size(v, usual)
 	if v == nil then v = usual end
 	if type(v) ~= "string" then return num(v) or 0 end
-	if type(T.Look) == "function" then return num(T.Look(v)) or 0 end
-	if not USUAL[v] then W.Error("T.Column", "no size is called " .. v) end
-	return USUAL[v] or 0
+	return num(T.Look(v)) or 0
 end
 Mod.Size = size
 
@@ -200,10 +195,10 @@ Mod.IsWords, Mod.FitOf = isWords, fitOf
 local CJK = "[\227-\233\239]" -- Chinese and Japanese: written without spaces, a line may end after any character
 
 -- a label that was drawn smaller for one long word (fitWords) gets its own size back, unless its page picked another since: then
--- the size or the weight is not the one it was drawn in
+-- the font was set once more, maybe at the very size it was drawn in (fs.wuberPicked counts)
 local function ownSize(fs, m)
 	if m.own then
-		if fs.wuberBase == m.base and fs.wuberWeight == m.weight then T.SetFont(fs, m.own, fs.wuberWeight) end
+		if fs.wuberPicked == m.picked then T.SetFont(fs, m.own, fs.wuberWeight) end
 		m.own, m.base, m.width = nil, fs.wuberBase, nil
 	end
 end
@@ -219,7 +214,7 @@ local function memo(fs)
 		m = {}
 		fs.wuberMeasure = m
 	end
-	if m.text ~= text or m.base ~= fs.wuberBase or m.weight ~= fs.wuberWeight or m.scale ~= scale or m.mark ~= Mod.mark
+	if m.text ~= text or m.base ~= fs.wuberBase or m.weight ~= fs.wuberWeight or m.own and m.picked ~= fs.wuberPicked or m.scale ~= scale or m.mark ~= Mod.mark
 		or m.epoch ~= T.textEpoch then
 		ownSize(fs, m)
 		m.text, m.base, m.weight, m.scale, m.mark, m.epoch = text, fs.wuberBase, fs.wuberWeight, scale, Mod.mark, T.textEpoch
@@ -289,7 +284,7 @@ local function fitWords(fs, width)
 		end
 		m.own = m.own or fs.wuberBase
 		T.SetFont(fs, next, fs.wuberWeight)
-		m.base, m.weight = fs.wuberBase, fs.wuberWeight
+		m.base, m.weight, m.picked = fs.wuberBase, fs.wuberWeight, fs.wuberPicked
 	end
 	local h, lines = num(fs:GetStringHeight()) or 0, num(Try(fs, "GetNumLines")) or 1
 	-- no answer from the game: its font is still loading. The font table's guess stands in until FONT_READY

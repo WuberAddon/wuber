@@ -365,8 +365,8 @@ end
 -- the number is its own budget. Whoever makes it cheaper lowers the number or writes TODAY.
 local TODAY = "today"
 local COST = {
-	light = { looking = { 3.2, 100 }, waiting = { TODAY, TODAY }, opening = { 4.4, TODAY } },
-	full = { looking = { 3.8, TODAY }, waiting = { TODAY, TODAY }, opening = { 5.8, TODAY } },
+	light = { looking = { 3.1, 100 }, waiting = { TODAY, TODAY }, opening = { 3.2, TODAY } },
+	full = { looking = { 3.6, TODAY }, waiting = { TODAY, TODAY }, opening = { 4.5, TODAY } },
 	off = { looking = { 0, 0 }, waiting = { 0, 0 }, opening = { 0, 0 } },
 }
 local MOMENTS = { { "looking", { open = 0, sweep = true, of = 2 } }, { "waiting", { open = 0.35, of = 2 } }, { "opening", { open = 1, dots = 2, of = 2 } } }
