@@ -653,6 +653,16 @@ end)
 ---------------------------------------------------------------------------
 -- The four sheets
 ---------------------------------------------------------------------------
+-- (#952) The big Drive button while it is docked in the Drive tab's slot (FULLSCREEN_DIALOG, win + 100), else nil: a sheet at
+-- DIALOG would sit under that docked button ("Open · waiting for riders") instead of covering the Drive tab whole.
+local function dockedButton()
+	local DR = W.Drive
+	local B = type(DR) == "table" and DR.Button or nil
+	local up = type(B) == "table" and type(B.Docked) == "function" and call(B.Docked) == true
+		and DR.button ~= nil and call(DR.button.IsShown, DR.button) == true
+	return up and DR.button or nil
+end
+
 -- [data]
 
 -- what each sheet says, by mode; arg.note: what the player has typed
@@ -779,15 +789,6 @@ local function place(f)
 	if f.whole then f.drop = titleDrop(f) end -- (it reads the whole window: once for a place, never for a key that is typed)
 end
 
--- (#952) True while the big Drive button is docked in the Drive tab's slot (FULLSCREEN_DIALOG, win + 100): a sheet at
--- DIALOG would sit under that docked button ("Open · waiting for riders") instead of covering the Drive tab whole.
-local function driveDocked()
-	local DR = W.Drive
-	local B = type(DR) == "table" and DR.Button or nil
-	return type(B) == "table" and type(B.Docked) == "function" and call(B.Docked) == true
-		and DR.button ~= nil and call(DR.button.IsShown, DR.button) == true
-end
-
 -- The layer that lies over `frame` (with its own parts, `above` levels high) and over what `strata` and `level` say already. The game
 -- stops at level 10000: too near to it the sheet takes the next layer up, with its own levels whole.
 local TOP = 9800
@@ -809,7 +810,8 @@ end
 -- floating button at 800), more only when a click or a raised map has put the window itself that high (its parts end at win + 86).
 local function sheetLayer(win)
 	local strata, level = over("DIALOG", 400, win, 90)
-	if driveDocked() then strata, level = over(strata, level, W.Drive.button, 20) end
+	local docked = dockedButton()
+	if docked then strata, level = over(strata, level, docked, 20) end
 	return strata, level
 end
 local function followWindow(f)

@@ -610,16 +610,6 @@ function refit(c)
 	end
 end
 
--- it goes along while the window is dragged; then it looks for its place again
-W.Listen("WINDOW_DRAG", function(on)
-	local c, win = setup, UI.state and UI.state.win
-	if not (on and c and c.open and not c.dragged and win and win:IsShown()) then return end
-	local k = win:GetEffectiveScale() / c:GetEffectiveScale()
-	local x, y = c:GetLeft() - win:GetLeft() * k, c:GetTop() - win:GetTop() * k
-	c:ClearAllPoints()
-	c:SetPoint("TOPLEFT", win, "TOPLEFT", x, y)
-end)
-
 local pop
 local function buildHour()
 	if pop then return pop end
@@ -676,6 +666,16 @@ end
 redraw.hour = paintHour
 
 -- [end]
+
+-- the setup card goes along while the window is dragged; then it looks for its place again
+W.Listen("WINDOW_DRAG", function(on)
+	local c, win = setup, UI.state and UI.state.win
+	if not (on and c and c.open and not c.dragged and win and win:IsShown()) then return end
+	local k = win:GetEffectiveScale() / c:GetEffectiveScale()
+	local x, y = c:GetLeft() - win:GetLeft() * k, c:GetTop() - win:GetTop() * k
+	c:ClearAllPoints()
+	c:SetPoint("TOPLEFT", win, "TOPLEFT", x, y)
+end)
 
 ---------------------------------------------------------------------------
 -- When the setup comes, and when it is over
