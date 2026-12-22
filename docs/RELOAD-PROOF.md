@@ -1,0 +1,82 @@
+# The /reload proof
+
+Players update the addon's folder while the game runs and type `/reload`, often in the middle of a ride. The game then runs a Wuber
+that is half new: the old files in their new form, and none of the files that are new since the game was started. This page says what
+is proven about that, how, and what only the real game can show.
+
+Run it: `python tools/reload-proof.py` (all of it, several minutes) or one file, `lua5.1 tests/run.lua --files=reload/rider_290_early_test`.
+
+## What the proof does
+
+1. Two players run a **released** Wuber: its own code, from a pack in `tests/fixtures/reload/` (`tools/reload-pack.py` writes a pack
+   from the release's tag and checks it against the tag, byte code for byte code). The big button and the invisible Request and
+   Cancel buttons are live, and clicks land on them where they are drawn.
+2. At a moment of the ride one of them (or both) replaces the folder with this tree's and types `/reload`. Only the files the old
+   file list knew are loaded, in the new .toc's order. The saved variables go through text and back, as on disk, and arrive after the
+   files have run and before `ADDON_LOADED`.
+3. The ride goes on to its end by clicks: invite, summon, clickers, accept, trade, gold, the driver's thank-you, the rider's five
+   stars. Then: one summon, one trade, the fare moved once, in the purse, in the driver's earnings and log and in the rider's trips
+   once; every secure button there again; no Lua error in any window, also none that Wuber caught itself; the restart message seen
+   on the screen if a file was missing, and not seen if none was.
+
+| Tests in `tests/reload/` | What they play |
+|---|---|
+| `rider_*`, `driver_*`, `both` | each packed release, 11 moments: looking, asking, queued, invited, in the group, portal up, summon box open, landed, trade open, trade accepted, paid |
+| `cancel_*` | the rider calls the ride off after the update |
+| `unsure` | the other answer where nobody knows what the game does (below) |
+| `lost_*` | a `/reload` of 8 s with everything sent meanwhile lost |
+| `clicks*` | every button of every screen clicked in the half-new Wuber (the walk of `tests/buttons/`): finds a file that is missed only on a later click |
+| `message` | the restart message for each new code file alone, for none, and for pictures |
+| `broken_*` | copies of this tree broken on purpose (a new file needed while an old one loads, on a click in the ride, on a click elsewhere, and a button silently gone): the proof goes red on each, and green on the same copy written as it should be |
+| `list` | no test, moment, release or screen group has gone missing; no saved variable is new in the .toc |
+
+A test marked KNOWN RED holds a fault of today's addon: it passes while the fault is there and fails when it is gone, so that the
+mark is taken off (`tests/lib/known_red.lua`). It never counts as skipped.
+
+## What is known
+
+| About | Known | From |
+|---|---|---|
+| A file that is new since the game was started | is not loaded by `/reload`; the game says nothing | seen in game many times, `docs/FIELD-NOTES-WOW-FOREVER.md` 1.4; other addons warn their players of the same |
+| A changed old file | is loaded in its new form | the same |
+| A new picture | is not drawn before a restart of the game | `docs/FX-WIRING-PROPOSAL.md`, the release notes of 2.4.8, 2.8.1, 2.9.1 and 2.9.2; other addons say the same |
+| The order: files, saved variables, `ADDON_LOADED` | so in the fake game | `docs/FIELD-NOTES-WOW-FOREVER.md` 11.5 |
+| Events after a `/reload` | `PLAYER_ENTERING_WORLD(false, true)`, no zone event, the chat channels are kept | recorded 26 times (`login.pew.reload`, `login.channels.reload`) |
+| How long it takes | about 9 s in one recording | the same |
+| The summon box | comes back: the game's code asks for it again after every `PLAYER_ENTERING_WORLD` while a summon waits | 71037 interface code, `Blizzard_Game/Vanilla/EventImplementation.lua` |
+| The invite box | does not come back: only `PARTY_INVITE_REQUEST` opens it | 71037 interface code |
+| The trade window | does not come back by itself: only `TRADE_SHOW` and `TRADE_UPDATE` open it | 71037, `TradeFrame.lua` |
+| `Texture:SetTexture` | answers whether it worked | 71037, `SimpleTextureBaseAPIDocumentation.lua` |
+
+`ReloadUI()` is one call into the game itself (`C_UI.Reload`). The interface code holds nothing about which files are read again, so
+everything about files rests on what was seen in game.
+
+## What only the real game can show
+
+The tests take the first answer, `unsure` and `lost_*` the other one, except where the table says that nothing plays it.
+
+| Question | Why it matters | Played |
+|---|---|---|
+| Does `/reload` read the .toc again (the order of the files, the header), or keep the list from the start? | a file moved in the order may then run too early | both orders |
+| Does a new `SavedVariables` name in the .toc work after a `/reload`? | a player's data would be lost | not played; the `list` test forbids a new name |
+| Is a **changed** picture drawn in its new form or still in its old one? | the look only | no |
+| How does a missing picture look: nothing, or a green box? | the look only | no; the fake game draws nothing and `SetTexture` answers false |
+| Does the server keep an open trade over a `/reload`? | the payment | both |
+| Does the driver's channel go on? | the summon | both |
+| Are messages, invites and a trade that come during the `/reload` handed over afterwards or lost? | the driver's answer, the invite | both |
+| Is the file list read again when the player logs out to the character list and comes back? | whether "restart the game" is more than is needed | no |
+| Is a `/reload` in combat any different? Secure buttons cannot be made in combat | the invisible buttons | no; Wuber makes them when the combat ends |
+
+To find out in game: put a new file with one `print` in it and a new picture into a test addon while the game runs, type `/reload`,
+look, log out to the character list and back, look again, restart, look again. For the trade and the channel: two characters, `/reload`
+with the window open and while casting.
+
+## Adding a release
+
+After a release with a new or removed code file: `python tools/reload-pack.py --add <x.y.z>`, add the version to `Old.versions` in
+`tests/lib/oldwuber.lua`, copy the four files `rider_*` and `driver_*` for it. `python tools/reload-pack.py --check` says when a
+released file list has no pack. `--report` lists what this tree adds to each packed release, pictures too.
+
+A new code file has to be named in `W.MissingParts` (`Wuber/UI/Commands.lua`), and old files have to ask before they use it; the
+`message` and `clicks` tests turn red otherwise. No code file is ever new to the .toc without a restart being asked of the player, so a
+change that many players should get by `/reload` stays inside the old files.
