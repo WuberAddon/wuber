@@ -469,18 +469,24 @@ do
 		setFile(m, "disc_" .. best, "CLAMPTOBLACKADDITIVE")
 		m:SetSize(2 * r * square / best, 2 * r * square / best)
 	end
-	local function holeMask(m, r, need) -- need: how far from its middle the square it cuts reaches
+	-- need: how far from its middle the square it cuts reaches. best: which picture, as this gave it back for the same r and need
+	-- (the four corners of a shape are alike)
+	local function holeMask(m, r, need, best)
 		local H = T.ART.hole
-		local best, off = #H - 1, huge
-		for i = 1, #H, 2 do
-			if r / H[i] >= need - 0.01 then
-				local d = H[i] * H[i + 1] / (2 * r * s)
-				if d < 1 then d = 1 / d end
-				if d < off then best, off = i, d end
+		if not best then
+			local off
+			best, off = #H - 1, huge
+			for i = 1, #H, 2 do
+				if r / H[i] >= need - 0.01 then
+					local d = H[i] * H[i + 1] / (2 * r * s)
+					if d < 1 then d = 1 / d end
+					if d < off then best, off = i, d end
+				end
 			end
 		end
 		setFile(m, "hole_" .. floor(H[best] * 1000 + 0.5) .. "_" .. H[best + 1])
 		m:SetSize(2 * r / H[best], 2 * r / H[best])
+		return best
 	end
 	local function middle(m, host, x, y)
 		m:ClearAllPoints()
@@ -606,6 +612,7 @@ do
 	function Ring:Shape(x, y, w, h, R, t, cuts)
 		R = max(corner(R, w, h), t)
 		self.x, self.y, self.w, self.h, self.R, self.t = x, y, w, h, R, t
+		local hole
 		for i = 1, 4 do
 			local c, right, lower = self.bend[i], i % 2 == 0, i > 2
 			for _, p in ipairs({ c.t, c.glint }) do
@@ -615,7 +622,7 @@ do
 			end
 			-- (a quarter pixel more makes the soft edges of the bend as strong as the straight runs beside it)
 			discMask(c.out, R + 0.25 / s)
-			holeMask(c.cut, max(1 / s, R - t - 0.25 / s), R)
+			hole = holeMask(c.cut, max(1 / s, R - t - 0.25 / s), R, hole)
 			middle(c.out, self.host, right and x + w - R or x + R, lower and y + h - R or y + R)
 			middle(c.cut, self.host, right and x + w - R or x + R, lower and y + h - R or y + R)
 		end
@@ -756,6 +763,7 @@ do
 		-- the two halves of a side meet where both show the same shade
 		local topDeep, lowDeep = snap(IN + DROP), snap(IN - DROP)
 		if topDeep + lowDeep > h then topDeep = min(h, snap(h / 2) + drop) lowDeep = h - topDeep end
+		local hole
 		for i = 1, 4 do
 			local right, lower = i % 2 == 0, i > 2
 			local reach, fall = lower and out + drop or out - drop, lower and drop or -drop
@@ -771,7 +779,7 @@ do
 			piece(c, 0, 0, R, R)
 			piece(self.all[4 + i], 0, -reach, right and min(far, w - far) or far, 0)
 			piece(self.all[8 + i], -out, -reach, 0, lower and lowDeep or topDeep)
-			holeMask(c.cut, R, R)
+			hole = holeMask(c.cut, R, R, hole)
 			middle(c.cut, self.host, right and x + w - R or x + R, lower and y + h - R or y + R)
 		end
 		local e, M = 0.999, self.all
