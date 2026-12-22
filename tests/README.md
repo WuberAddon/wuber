@@ -81,6 +81,14 @@ tests it ran; a new test is listed, not a difference). `--record-transcript` onl
 `WUBER_TRANSCRIPT_DETAIL=1` writes every widget and every long list in full, to find what a
 digest change is.
 
+Old and new side by side (`tests/oldnew/`, `tests/lib/twin.lua`, `tests/lib/baseline.lua`): scripted rides are played
+once with the Wuber of the last main commit merged into this branch and once with this tree's, and every addon message,
+whisper, chat line, clicked macro, invite, summon and trade step must be the same bytes in the same order (`*_test.lua` from b to i);
+then in one world with one of each (`m_mixed_test.lua`). The old Wuber comes from git by itself, on a shallow clone too, and
+its absence is a failure. **After merging main, write the merged main commit into `tests/fixtures/baseline-main.txt`**;
+`a_baseline_test.lua` is red until that is done and prints the line. A red script names the first message that differs;
+`WUBER_TWIN_SHOW=1` prints everything both runs sent. A message changed on purpose needs its change on main first.
+
 `lua5.1 tools/check.lua [--warn]` (REFACTOR-MAP 6.2; the suite runs it as a test) reads every
 TOC file's bytecode: it parses, counts locals (warn 150, fail 170) and upvalues (fail 60),
 compares global reads and writes with `tools/globals-baseline.txt` (a new read is usually a lost
