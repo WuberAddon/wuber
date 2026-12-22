@@ -112,6 +112,8 @@ test("v3 eats several Mages: See all and Order water both lead to every name in 
 	three(b)
 	w:advance(0.5)
 	eq(E.text(card.heroCount), "3 Mages delivering")
+	local link, food = box(card.seeAll), box(card.orderFood)
+	ok(math.abs((link.l + link.w) - (food.l + food.w)) < 1 and link.w < 60, "the link ends where the buttons end, as wide as its words: " .. link.w .. " ends " .. (link.l + link.w) .. " / " .. (food.l + food.w))
 	b:clickOn(card.seeAll)
 	w:advance(0.5)
 	local sh = card.shop

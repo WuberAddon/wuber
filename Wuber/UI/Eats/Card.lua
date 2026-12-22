@@ -247,7 +247,7 @@ local function furnish(card)
 	nameIt(card.heroName)
 	card.heroLine = card.hero:Add(T.Text(card.hero.body, "sub", "quiet", "LEFT", "regular"))
 	card.heroCount = T.Text(card.hero.body, "caption", "white", "LEFT", "medium")
-	card.seeAll = T.Pill(card.hero.body, WORDS.all, "ghost", 72, 20)
+	card.seeAll = T.Pill(card.hero.body, WORDS.all, "ghost", 20, 20)
 	card.seeAll.label:ClearAllPoints() -- (a link: as wide as its words, which end where the buttons under it end)
 	card.seeAll.label:SetPoint("LEFT", card.seeAll, "LEFT", 0, 0)
 	card.seeAll.label:SetPoint("RIGHT", card.seeAll, "RIGHT", 0, 0)
@@ -286,7 +286,6 @@ local function paint(card, d, shopH, conH)
 	card.troubleWords = d.troubleTip
 	card.troubleTip:SetShown(d.trouble ~= nil)
 	for part, field in pairs(OFFERS) do card[part]:Offer(d[field], Mod) end
-	card.seeAll:SetWidth(math.ceil(T.TextWidth(card.seeAll.label, WORDS.all)) + 2)
 	if d.refused then card[d.refused]:Say(d.refusedWords, "fight") end
 	for holder, h in pairs({ [card.shopHolder] = shopH, [card.conHolder] = conH }) do
 		if h > 0 then holder:SetHeight(h) end
