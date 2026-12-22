@@ -178,7 +178,7 @@ end)
 test("v3 trips looks: the recap's words stay inside its card, in both widths and in German", function()
 	for _, o in ipairs({ {}, { wide = true }, { loc = "deDE" }, { loc = "deDE", wide = true } }) do
 		o.prepare = lastMonth
-		local w, _, W, tr = rider(12, o)
+		local w, r, W, tr = rider(12, o)
 		local what = (o.loc or "enUS") .. (o.wide and " wide" or " narrow")
 		local card = tr.wrapCard
 		ok(card:IsVisible(), what .. ": it is there")
@@ -202,9 +202,9 @@ test("v3 trips looks: the recap's words stay inside its card, in both widths and
 		local WR = W.Mod("UI.Rider.Wrapped")
 		local real = WR.Open
 		WR.Open = function(...) asked = { ... } return real(...) end
-		card:Click("RightButton")
+		r:clickOn(card, "RightButton")
 		eq(asked, nil, "only a left click opens it")
-		card:Click("LeftButton")
+		r:clickOn(card)
 		WR.Open = real
 		ok(asked and asked[2] == card.month and WR.Shown(), what .. ": a click opens that month")
 		done(w)
@@ -409,7 +409,7 @@ test("v3 trips looks: narrow, the shelf takes the page's place; wide, the milest
 end)
 
 test("v3 trips looks: the week's row opens the week; the rainchecks' row says the newest one", function()
-	local w, _, W, tr = rider(12, { prepare = function(W, r)
+	local w, r, W, tr = rider(12, { prepare = function(W, r)
 		local now = r.env.time()
 		W.db.rainchecks = {
 			abcd0001 = { state = "active", driver = CREW[1], driverKey = "mia runner", cover = 5000, at = now - 9, expires = now + 9 * DAY },
@@ -421,7 +421,9 @@ test("v3 trips looks: the week's row opens the week; the rainchecks' row says th
 	local WK = W.Mod("UI.Weekly")
 	eq(words(tr.week.title), "Show my week")
 	ok(tr.week:GetHeight() < 60)
-	tr.week:Click("LeftButton")
+	tr.column:Reveal(tr.week)
+	w:advance(1)
+	r:clickOn(tr.week)
 	w:advance(1)
 	ok(WK.Shown(), "the week's card")
 	done(w)
