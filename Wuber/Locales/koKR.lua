@@ -2997,7 +2997,7 @@ L["%d summon"] = "소환 %d회"
 L["%d summons"] = "소환 %d회"
 L["%d to %s"] = "%2$s까지 %1$d"
 L["Open a few hours to find your best ones"] = "몇 시간 영업하면 가장 좋은 시간대를 찾을 수 있습니다"
-L["Top window: %02d:00–%02d:00"] = "최고 시간대: %02d:00–%02d:00"
+L["Top window: %02d:00–%02d:00"] = "최고 시간대: %02d:00~%02d:00"
 L["Hide the driver window."] = "기사 창을 숨깁니다."
 L["Wuber Drive"] = "Wuber 운행"
 
