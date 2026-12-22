@@ -129,7 +129,7 @@ local function check(how, kal, spot, iso)
 		eq(#bad, 0, tag .. ": " .. WM.BOX[cont].name .. " cuts " .. table.concat(bad, ", "))
 	end
 	ok(B[1][1] + B[1][3] + WM.GAP <= B[0][1] + 1e-6, tag .. ": Kalimdor left of the Eastern Kingdoms, the cut between")
-	ok(B[1][3] + WM.GAP + B[0][3] >= A.w - 2 * MARGIN - 1 or math.max(B[1][4], B[0][4]) >= A.h - 2 * MARGIN - 1, tag .. ": fills one way")
+	ok(B[1][3] + WM.GAP + B[0][3] >= A.w - 2 * MARGIN - 1 or math.max(B[1][4], B[0][4]) >= A.h - 2 * MARGIN - 1, ("%s: fills one way: %.1f + %.1f of %.1f, %.1f and %.1f of %.1f"):format(tag, B[1][3], B[0][3], A.w, B[1][4], B[0][4], A.h))
 	-- one scale: the same pixels per yard on both continents
 	local kx, ky, kg = perYards(Mod, 1, 1677, -4315)
 	local ex, ey, eg = perYards(Mod, 0, -8913, 554)

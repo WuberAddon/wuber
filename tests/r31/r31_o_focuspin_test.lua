@@ -50,7 +50,7 @@ local function check(place, key, other)
 	ok(pin and away, "a pin for each driver")
 	local a, b = H.rect(wm.focusRing), H.rect(pin)
 	local dx = (a.l + a.w / 2) - (b.l + b.w / 2)
-	local dy = (a.b + a.h / 2) - (b.b + b.h / 2)
+	local dy = (a.b + a.h / 2) - (b.b + wm.focusRing:GetEffectiveScale() / r.env.UIParent:GetEffectiveScale() * Mod.WM.PIN_FOOT) -- (3.0.0: a pin stands on its spot, its foot PIN_FOOT under it)
 	ok(math.abs(dx) <= 1 and math.abs(dy) <= 1, ("ring centre is off the %s pin by %.1f, %.1f"):format(place, dx, dy))
 	ok(not overlap(b, H.rect(away)), "the two pins do not overlap")
 	local got

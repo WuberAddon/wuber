@@ -50,8 +50,8 @@ test("mutation b14 booking SeaRoute Arrow starts from last mine point and ends a
 	T.clean(w)
 end)
 
--- guards Wuber/UI/Rider/SeaRoute.lua:124 (if cond negated: Draw uses spec.labelY when provided)
-test("mutation b14 booking SeaRoute Draw honors spec.labelY when set", function()
+-- (3.0.0) the map looks for the free place, SeaRoute puts the words there
+test("mutation b14 booking SeaRoute puts the words where the map says", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
@@ -60,9 +60,11 @@ test("mutation b14 booking SeaRoute Draw honors spec.labelY when set", function(
 	local parent = r.env.CreateFrame("Frame", nil, r.env.UIParent)
 	parent:SetSize(300, 200)
 	local spec = { x1 = 40, y1 = 50, x2 = 100, y2 = 50, dir = 1, kind = "boat", label = "continues by boat",
-		labelY = 92, head = { 94, 47, 100, 50, 94, 53 } }
+		head = { 94, 47, 100, 50, 94, 53 } }
 	local drawn = SR.Draw(parent, spec)
-	local _, _, _, _, oy = drawn.label:GetPoint(1)
-	eq(oy, -92, "label uses -spec.labelY")
+	eq(drawn.label:GetText(), "continues by boat", "the words")
+	SR.PlaceWords(drawn, parent, 30, 92)
+	local _, rel, _, ox, oy = drawn.tag:GetPoint(1)
+	eq(rel, parent) eq(ox, 30, "the words' left edge") eq(oy, -92, "the words' upper edge")
 	T.clean(w)
 end)

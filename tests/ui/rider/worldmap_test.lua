@@ -82,11 +82,11 @@ test("ui.rider.worldmap: Build is cheap (the Here/World control only); never bui
 	-- the control itself
 	wm.seg.buttons[2]:Click()
 	eq(wm.mode, "world", "tapping World")
-	-- (round 9, S15) the dark segmented look: the chosen half violet, never the gold of primary actions
-	eq(wm.seg.buttons[2].style, "violet", "World chosen: violet")
-	eq(wm.seg.buttons[1].style, "ghost", "Here not chosen: plain")
+	-- (3.0.0) the shared control: the chosen half is lit, never the gold of primary actions
+	ok(wm.seg.buttons[2].chosen.hidden == false and wm.seg.buttons[1].chosen.hidden == true, "World chosen, Here not")
 	wm.seg.buttons[1]:Click()
-	eq(wm.seg.buttons[1].style, "violet", "Here chosen: violet")
+	eq(wm.mode, "here", "tapping Here")
+	ok(wm.seg.buttons[1].chosen.hidden == false and wm.seg.buttons[2].chosen.hidden == true, "Here chosen, World not")
 	for _, b in ipairs(wm.seg.buttons) do ok(b.style ~= "primary", "no gold") end
 	clean(w)
 end)
@@ -97,9 +97,17 @@ test("ui.rider.worldmap: art probe: C_Map art -> tiles; no C_Map art -> legacy t
 	Mod.Show("world")
 	eq(Mod.Probe(), "cmap", "the fake C_Map has continent art")
 	local wm = mapOf(Mod, holder)
-	ok(#wm.tiles >= 24, "12 tiles a continent: " .. #wm.tiles)
-	local t = wm.boxes[1].tiles[1]
-	eq(t:GetTexture(), 1414 * 100 + 1, "Kalimdor's first tile by file id")
+	-- (3.0.0) only the pieces that show are drawn, each from a tile of its own continent
+	for cont, map in pairs({ [1] = 1414, [0] = 1415 }) do
+		local n = 0
+		for _, t in ipairs(wm.boxes[cont].tiles) do
+			if t:IsShown() then
+				n = n + 1
+				eq(math.floor(t:GetTexture() / 100), map, "a tile of map " .. map .. " by file id")
+			end
+		end
+		ok(n >= 6, "pieces of continent " .. cont .. ": " .. n)
+	end
 	-- no C_Map art: the legacy WorldMap tiles
 	local CM = r.env.C_Map
 	local layers = CM.GetMapArtLayers
@@ -107,15 +115,15 @@ test("ui.rider.worldmap: art probe: C_Map art -> tiles; no C_Map art -> legacy t
 	Mod.Reset()
 	eq(Mod.Probe(), "legacy")
 	Mod.Refresh()
-	eq(wm.boxes[0].tiles[1]:GetTexture(), "Interface\\WorldMap\\Azeroth\\Azeroth1", "the Eastern Kingdoms' legacy tile")
+	ok(tostring(wm.boxes[0].tiles[1]:GetTexture()):find("^Interface\\WorldMap\\Azeroth\\Azeroth%d+$"), "the Eastern Kingdoms' legacy tile")
 	-- legacy tiles that don't load: the fallback (the plain panel-colour fill, routes on the node box)
 	Mod.WM.LEGACY = { [1] = "Interface\\AddOns\\Wuber\\Media\\nope", [0] = "Interface\\AddOns\\Wuber\\Media\\nope" }
 	Mod.Reset()
 	eq(Mod.Probe(), "fallback")
 	Mod.Refresh()
 	eq(Mod.cache.views[1].how, "bounds", "the node box")
-	ok(not wm.boxes[1].tiles[1]:IsShown(), "no tiles")
-	ok(wm.boxes[1].bg:IsShown(), "the night backdrop")
+	for _, t in ipairs(wm.tiles) do ok(not t:IsShown(), "no tiles") end
+	ok(wm.card:IsVisible(), "the card they lie on")
 	ok(wm.routeCount and wm.routeCount > 20, "routes still drawn: " .. tostring(wm.routeCount))
 	for path in pairs(w.missingFiles) do if path:match("nope") then w.missingFiles[path] = nil end end
 	CM.GetMapArtLayers = layers
@@ -188,22 +196,25 @@ test("ui.rider.worldmap: a Horde player sees no Alliance-only legs (and the reve
 		eq(wm.routeCount, legsFor(W, s), faction .. ": this side's legs and crossings")
 		ok(wm.hasLines, "Line objects")
 		ok(#wm.lines.list + #wm.dots.list + #wm.tiles <= 700, "budget: " .. (#wm.lines.list + #wm.tiles))
-		-- dash phase: each segment starts where the last one ended (or a new polyline at 0)
-		local cont, fresh = 0, 0
+		-- (3.0.0: a flight's line is whole, only a crossing is dashed)
+		-- dash phase: each dashed segment starts where the last one ended (or a new polyline at 0)
+		local whole, dashed = 0, 0
 		local prev
 		for i = 1, wm.lines.used do
 			local l = wm.lines.list[i]
-			local u0, u1 = l:GetTexCoord()
-			if prev and u0 ~= 0 then
-				local want = prev % 1
-				ok(math.abs(u0 - want) < 1e-6, ("segment %d starts at %.5f, the last ended at %.5f"):format(i, u0, want))
-				cont = cont + 1
+			if tostring(l:GetTextureFilePath()):match("dash$") then
+				local u0, u1 = l:GetTexCoord()
+				if prev and u0 ~= 0 then
+					local want = prev % 1
+					ok(math.abs(u0 - want) < 1e-6, ("segment %d starts at %.5f, the last ended at %.5f"):format(i, u0, want))
+				end
+				ok(u1 > u0, "a dash runs on")
+				prev, dashed = u1, dashed + 1
 			else
-				fresh = fresh + 1
+				whole = whole + 1
 			end
-			prev = u1
 		end
-		ok(cont > fresh, ("most segments continue a polyline (%d continue, %d start)"):format(cont, fresh))
+		ok(whole > 100 and dashed >= 3, ("flights whole, crossings dashed (%d and %d segments)"):format(whole, dashed))
 		-- node dots: this side's only
 		local shown = 0
 		for _, b in ipairs(wm.nodes) do if b:IsShown() then shown = shown + 1 end end
@@ -275,10 +286,11 @@ test("ui.rider.worldmap: driver pins (merged per place, top three tagged), a pin
 	end
 	ok(solid > 0, "the flight legs solid gold")
 	eq(dashed, 1, "the zeppelin Orgrimmar - Undercity dashed gold")
-	-- (design round 4) the continents' names stand on the pane just under their boxes (not under the routes), clear of the Here/World control
+	-- (3.0.0) the continents' names stand at the card's top, over the land and its routes, clear of the Here/World control
 	for cont, box in pairs(wm.boxes) do
-		eq(box.label:GetParent(), wm.view, "on the pane, outside the clipped box")
-		ok(box.label:GetTop() <= box.clip:GetBottom() + 4 and box.label:GetTop() < wm.seg:GetBottom(), Mod.WM.BOX[cont].name .. " under its box, under the control")
+		local _, by = Mod.Box(cont)
+		ok(box.label:GetTop() < wm.seg:GetBottom(), Mod.WM.BOX[cont].name .. " under the control")
+		ok(wm.view:GetTop() - box.label:GetBottom() <= by, Mod.WM.BOX[cont].name .. " over its land")
 	end
 	ok(wm.focusRing:IsShown(), "a ring at the destination")
 	-- click: Confirm for that driver (not secure)
