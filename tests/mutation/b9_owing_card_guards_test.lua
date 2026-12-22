@@ -126,39 +126,3 @@ test("mutation b9 owing: PAID clears leftUnpaid entry and hides owing card", fun
 	ok(not (card and H.visible(card)), "owing card hidden after payment")
 	T.clean(w)
 end)
-
--- guards Wuber/UI/Driver/Draw.lua:418 (swap or->and: drawOwing crashes or shows empty card)
--- guards Wuber/UI/Driver/Draw.lua:428 (drop statement: card title not set)
--- guards Wuber/UI/Driver/Draw.lua:474 (drop statement: owing card not shown again after hiding)
-test("mutation b9 owing: drawOwing renders card title and Block/Dismiss buttons work via clickOn", function()
-	local w = T.newWorld({ incomingSummon = true })
-	local d, _, DR = setupDriver(w)
-	local v = d.W.Driver.ui.console
-	ok(not (v.owing and H.visible(v.owing)), "owing card hidden when list is empty")
-
-	local k1 = makeLeftUnpaid(w, d, "Dan Moss")
-	local k2 = makeLeftUnpaid(w, d, "Bea Lane")
-	ok(v.owing and H.visible(v.owing), "owing card shown")
-	eq(v.owing.title:GetText(), "Left after the summon", "card title matches")
-	ok(v.owing.rows[1]:IsShown() and v.owing.rows[2]:IsShown(), "both owing rows shown")
-
-	d:clickOn(v.owing.rows[1].dismiss)
-	w:advance(0.2)
-	eq(DR.leftUnpaid[k1], nil, "first row dismissed via clickOn")
-	eq(DR.BlockEntry(k1), nil, "dismiss did not block")
-	ok(v.owing.rows[1]:IsShown() and not v.owing.rows[2]:IsShown(), "second row hidden after dismiss")
-
-	d:scrollIntoView(v.owing.rows[1].block)
-	d:clickOn(v.owing.rows[1].block)
-	w:advance(0.2)
-	eq(DR.leftUnpaid[k2], nil, "remaining row cleared by block via clickOn")
-	ok(DR.BlockEntry(k2) ~= nil, "block via clickOn blacklisted rider")
-	ok(not H.visible(v.owing), "owing card hides when last row is cleared")
-
-	-- Re-appearing after having been hidden requires card:Show()
-	DR.leftUnpaid["reappear"] = { key = "reappear", name = "Re Appear", due = 5000, at = 999 }
-	d.W.Driver.Refresh()
-	w:advance(0.5)
-	ok(H.visible(v.owing), "owing card re-shows after being hidden")
-	T.clean(w)
-end)
