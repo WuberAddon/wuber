@@ -338,25 +338,25 @@ test("ui.tall: scroll lists show more rows at Tall (820) than Normal (600) and n
 	UI.UpdateTrips()
 	w:advance(1)
 	local tr = UI.trips
-	ok(tr and tr.clip, "Trips state and clip built")
+	ok(tr and tr.view, "Trips state and clip built")
 	local function shownTripRows()
 		local n, lastRow = 0, nil
 		for _, r in ipairs(tr.rows or {}) do
-			if r:IsShown() and r:GetBottom() >= tr.clip:GetBottom() - 0.5 then n = n + 1; lastRow = r end
+			if r:IsShown() and r:GetBottom() >= tr.view:GetBottom() - 0.5 then n = n + 1; lastRow = r end
 		end
 		return n, lastRow
 	end
-	local trClip600 = tr.clip:GetHeight()
+	local trClip600 = tr.view:GetHeight()
 	local trMax600 = tr.column.scroll.max
 	local trRows600 = shownTripRows()
 	eq(K.SetWinH(820), true, "Trips: resize to 820")
 	w:advance(0.2)
-	ok(tr.clip:GetHeight() > trClip600 + 180, "Trips clip grew at Tall")
+	ok(tr.view:GetHeight() > trClip600 + 180, "Trips clip grew at Tall")
 	ok(tr.column.scroll.max < trMax600, "Trips scrolls less at Tall")
 	local trRows820, lastTripRow = shownTripRows()
 	ok(trRows820 > trRows600, "Trips shows more whole rows at Tall (" .. trRows820 .. " vs " .. trRows600 .. ")")
 	if lastTripRow then
-		ok(lastTripRow:GetBottom() >= tr.clip:GetBottom() - 0.5, "Trips last visible row is not cut by clip")
+		ok(lastTripRow:GetBottom() >= tr.view:GetBottom() - 0.5, "Trips last visible row is not cut by clip")
 		if tr.cue and tr.cue:IsShown() then
 			ok(lastTripRow:GetBottom() >= tr.cue:GetTop() - 0.5, "Trips last visible row is not covered by scroll cue")
 		end

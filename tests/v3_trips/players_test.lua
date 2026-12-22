@@ -67,7 +67,7 @@ for name, wide in pairs(WIDTHS) do
 					view:ScrollTo(y, true)
 					w:advance(0.2)
 					local at = name .. ", " .. n .. " trips" .. (recap and " and a recap" or "") .. ", at " .. y .. " of " .. view.max
-					local clip, low = H.rect(tr.clip), H.rect(lowest)
+					local clip, low = H.rect(tr.view), H.rect(lowest)
 					if low.b < clip.b - 0.5 then ok(tr.cue:IsShown(), at .. ": something lies below and nothing says so") end
 					if tr.cue:IsShown() then
 						ok(top(H.rect(tr.cue)) <= clip.b + 0.5, at .. ": the line stands under the page, not on it")
@@ -76,7 +76,7 @@ for name, wide in pairs(WIDTHS) do
 					local last = y >= view.max
 					y = math.min(y + 60, view.max)
 				until last
-				if n > 0 then ok(H.rect(lowest).b >= H.rect(tr.clip).b - 0.5, name .. ", " .. n .. ": the last trip is whole at the end") end
+				if n > 0 then ok(H.rect(lowest).b >= H.rect(tr.view).b - 0.5, name .. ", " .. n .. ": the last trip is whole at the end") end
 				done(w)
 			end
 		end
@@ -133,7 +133,7 @@ for name, wide in pairs(WIDTHS) do
 		for _, y in ipairs({ 0, 90, tr.column.scroll.max }) do
 			tr.column.scroll:ScrollTo(y, true)
 			w:advance(0.3)
-			local t, clip = H.rect(tr.title), H.rect(tr.clip)
+			local t, clip = H.rect(tr.title), H.rect(tr.view)
 			ok(H.visible(tr.title), "it stays")
 			ok(t.b >= top(clip) - 0.5, "the page scrolls under it, never behind it")
 			ok(t.l >= win.l and top(t) <= top(win), "in the window")

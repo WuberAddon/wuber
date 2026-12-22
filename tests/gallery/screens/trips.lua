@@ -54,7 +54,8 @@ local MEDALS = { "First Ride", "5 Rides", "10 Rides", "25 Rides", "50 Rides", "1
 	"First Five Stars", "Ten Riders", "Night Shift", "Far Post", "Pathfinder", "Rush Hour", "First Light", "Supernova", "WUBER HOUR Rider",
 	"WUBER HOUR Driver" }
 local WORDS = { "Milestones", "%s of %s", "Your trips", "%d trips", "Rainchecks (%s)", "Tap to see your month", "Time saved", "%d h %d min", "6h 40m", "%s across %s",
-	{ "%s more to %s", part = true }, { "the top level. Legend.", part = true }, "Go-to: %s (%s)", "%s-day streak", "Spent %s" }
+	{ "%s more to %s", part = true }, { "the top level. Legend.", part = true }, "Go-to: %s (%s)", "%s-day streak", "Spent %s",
+	"New rider", "%s Rider" }
 local TRIP = { { "with %s", part = true }, "Undercity", "Booty Bay", "Ratchet", "Thunder Bluff", "50s", "On the house" }
 local EVERY = "empty,first,bronze,silver,many,recap,milestones,trips,end,simple"
 local function edge(words) return { kind = "clipped", state = EVERY, words = words, reason = "it crosses the edge of the page, which scrolls and fades there" } end

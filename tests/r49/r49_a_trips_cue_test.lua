@@ -55,12 +55,12 @@ local function sweep(w, tr, what)
 			ok(tr.cue:IsShown(), "the cue shows while trips lie below: " .. tag)
 		end
 		for i, part in ipairs({ tr.wrapCard or false, tr.shelfBtn, tr.hCount, tr.level, tr.hero }) do
-			if part then ok(not crosses(tr.cue, part, tr.clip), "the cue is not across part " .. i .. ": " .. tag) end
+			if part then ok(not crosses(tr.cue, part, tr.view), "the cue is not across part " .. i .. ": " .. tag) end
 		end
-		for i, row in ipairs(tr.rows) do ok(not crosses(tr.cue, row, tr.clip), "the cue is not across row " .. i .. ": " .. tag) end
-		for i, cell in ipairs(tr.cells) do ok(not crosses(tr.cue, cell, tr.clip), "the cue is not across medal " .. i .. ": " .. tag) end
+		for i, row in ipairs(tr.rows) do ok(not crosses(tr.cue, row, tr.view), "the cue is not across row " .. i .. ": " .. tag) end
+		for i, cell in ipairs(tr.cells) do ok(not crosses(tr.cue, cell, tr.view), "the cue is not across medal " .. i .. ": " .. tag) end
 		local card = tr.wrapCard
-		if card and H.visible(card) and card:GetTop() <= tr.clip:GetTop() + 0.5 and card:GetBottom() >= tr.clip:GetBottom() - 0.5 then whole = whole + 1 end
+		if card and H.visible(card) and card:GetTop() <= tr.view:GetTop() + 0.5 and card:GetBottom() >= tr.view:GetBottom() - 0.5 then whole = whole + 1 end
 	end
 	ok(not tr.cue:IsShown(), "no cue at the end: " .. what)
 	ok(saw > 0, what .. ": the sweep saw the cue")
@@ -87,10 +87,10 @@ for _, step in ipairs({ 1, 5 }) do
 		for _ = 1, 30 do
 			if tr.cue:IsShown() then sawCue = true end
 			for i, cell in ipairs(tr.cells) do
-				if cell:GetTop() <= tr.clip:GetTop() + 0.5 and cell:GetBottom() >= tr.clip:GetBottom() - 0.5 then seen[i] = true end
-				ok(not crosses(tr.cue, cell, tr.clip), "the cue lies over medal " .. i)
+				if cell:GetTop() <= tr.view:GetTop() + 0.5 and cell:GetBottom() >= tr.view:GetBottom() - 0.5 then seen[i] = true end
+				ok(not crosses(tr.cue, cell, tr.view), "the cue lies over medal " .. i)
 			end
-			r:wheelOn(tr.clip, -1)
+			r:wheelOn(tr.view, -1)
 			w:advance(step)
 		end
 		ok(sawCue, "control: the cue showed on the way")

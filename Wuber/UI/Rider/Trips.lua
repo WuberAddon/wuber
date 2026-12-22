@@ -18,7 +18,7 @@
 -- Narrow: one column that scrolls. Wide (UI.Fold): the milestones have a column of their own in the side pane, and the recap's
 -- card stands at its foot. Simple shows no habits, no milestones and no recap.
 -- The recap's own pieces are blocks (UI.Block) of the page "trips": wrapped_chip (beside the portal), wrapped_card, weekly.
--- UI.trips, for the recap's story, the Lab and tests: body, title, clip (all under the title), cue, side = { holder, clip }, wide,
+-- UI.trips, for the recap's story, the Lab and tests: body, clip (all of the page), title, view (what lies under it), cue, side = { holder, clip, card }, wide,
 -- column, sideColumn (T.Column), hero, level (.ballerBadge), habits, rain, cells (.m, its item), shelfBtn, hCount, rows (the trips' from the top,
 -- .trip, its item, .price), wrapCard, wrapChip, week.
 
@@ -348,22 +348,37 @@ local WIN_W = KitMod.WIN_W
 -- the portal, the medal in it, the badges on the medal's rim, how wide the number may be, and the seconds it counts
 local HERO = { ring = 176, medal = 80, badge = 24, rim = 12, number = 300, count = 1.3 }
 -- the room above a part, above a section, and a milestone's own
-local ROOM = { part = 16, section = 24, cell = 48, cellGap = 6, cols = 4, wideCols = 3, cue = 22 }
+local ROOM = { part = 16, section = 24, cell = 48, cellGap = 6, cols = 4, wideCols = 3, cue = 22, card = 12, round = 4 }
 local page = {} -- what it is made of
 
 -- A round medal: a tile under its white glyph, or a picture of its own (a rider's level, a driver's title). Not earned: dim.
 -- medal:SetMedal(tile, glyph or nil, earned); a picture that is no icon: medal.paint(texture) puts it there instead.
+local LIT = { 1, 1, 1 } -- on a medal's own colour: white in every theme (the theme's own words are dark in a light one)
+local function dress(f)
+	-- (the grey tile of a milestone not earned yet is near black: in a light theme a quiet disc stands for it)
+	local pale = f.locked and T.IsLight()
+	f.tile:SetShown(not pale)
+	f.disc:SetShown(pale and true or false)
+	f.glyph:SetVertexColor(T.RGB(pale and "quiet" or LIT, f.locked and not pale and 0.6 or 1))
+end
 function Mod.Medal(parent, size)
 	local f = CreateFrame("Frame", nil, parent)
 	f:SetSize(size, size)
-	f.tile, f.glyph = T.Icon(f, "ms_tile_lock", size, "white", "ARTWORK"), T.Icon(f, "ms_car", size, "white", "OVERLAY")
-	f.tile:SetPoint("CENTER", f, "CENTER")
-	f.glyph:SetPoint("CENTER", f, "CENTER")
+	f.disc = T.Circle(f, size, "line", "ARTWORK")
+	f.tile, f.glyph = T.Icon(f, "ms_tile_lock", size, LIT, "ARTWORK"), T.Icon(f, "ms_car", size, LIT, "OVERLAY")
+	for _, part in ipairs({ f.disc, f.tile, f.glyph }) do part:SetPoint("CENTER", f, "CENTER") end
+	T.OnTheme(f, dress)
 	function f.SetMedal(self, tile, glyph, earned)
 		if not (self.paint and self.paint(self.tile)) then T.SetIcon(self.tile, tile) end
-		if glyph then T.SetIcon(self.glyph, glyph) end
+		if glyph then
+			T.SetIcon(self.glyph, glyph)
+			-- (a milestone's picture has its room round it, WUBER HOUR's clock little of it, and any other icon none)
+			local own = size * (glyph:find("^ms_wuberhour") and 0.64 or glyph:find("^ms_") and 1 or 0.5)
+			self.glyph:SetSize(own, own)
+		end
 		self.glyph:SetShown(glyph ~= nil)
-		self.glyph:SetAlpha(earned and 1 or 0.6)
+		self.locked = glyph and not earned
+		dress(self)
 		-- (a milestone has a grey tile of its own)
 		local grey = not (earned or glyph)
 		T.Try(self.tile, "SetDesaturated", grey)
@@ -642,7 +657,9 @@ local function onScroll(top, max)
 	if p.more ~= more then
 		p.more = more
 		p.cue:SetShown(more)
-		tr.clip:SetPoint("BOTTOMRIGHT", tr.body, "BOTTOMRIGHT", 0, more and ROOM.cue or 0)
+		p.strip:SetShown(more)
+		if p.sideStrip then p.sideStrip:SetShown(more) end
+		tr.view:SetPoint("BOTTOMRIGHT", tr.clip, "BOTTOMRIGHT", 0, more and ROOM.cue or 0)
 	end
 	if more and p.data then p.cue:SetText((p.main:InView(p.tTitle) or p.main:InView(p.list)) and p.data.cueMore or p.data.cueTrips) end
 	rouse()
@@ -694,16 +711,35 @@ local function scrolling(parent, opts)
 	return c
 end
 
+-- The strip at a pane's foot, where the cue stands: it goes on from the page's soft lower edge, in the same shade (T.EdgeFade
+-- on glass), and under the milestones' card too
+local function shade(strip)
+	local r, g, b = T.RGB(T.Look("text.shade"))
+	strip:SetColorTexture(r, g, b, T.GlassWindow() and 0.5 or 0)
+end
+local function footStrip(pane)
+	local strip = pane:CreateTexture(nil, "BACKGROUND")
+	strip:SetPoint("BOTTOMLEFT", pane, "BOTTOMLEFT", 0, 0)
+	strip:SetPoint("TOPRIGHT", pane, "BOTTOMRIGHT", 0, ROOM.cue)
+	T.OnTheme(strip, shade)
+	shade(strip)
+	strip:Hide()
+	return strip
+end
+
 function UI.BuildTrips(body)
 	tr.body = body
 	recapBlocks()
-	-- the title stands in the window's header row, beside its buttons; the page scrolls under it
-	tr.title = T.Text(body, "title", "white", "LEFT", "bold")
-	tr.title:SetPoint("LEFT", body, "TOPLEFT", T.Look("pad.page"), -28)
+	-- all of it in one frame: what opens over the page (the Wrapped story, a pushed page) puts that away, there is no wall behind it
 	tr.clip = CreateFrame("Frame", nil, body)
-	tr.clip:SetPoint("TOPLEFT", body, "TOPLEFT", 0, -UI.HEAD_ROW - 2)
-	tr.clip:SetPoint("BOTTOMRIGHT", body, "BOTTOMRIGHT", 0, 0)
-	local p, main = page, scrolling(tr.clip, { scroll = true })
+	tr.clip:SetAllPoints(body)
+	-- the title stands in the window's header row, beside its buttons; the page scrolls under it
+	tr.title = T.Text(tr.clip, "title", "white", "LEFT", "bold")
+	tr.title:SetPoint("LEFT", tr.clip, "TOPLEFT", T.Look("pad.page"), -28)
+	tr.view = CreateFrame("Frame", nil, tr.clip)
+	tr.view:SetPoint("TOPLEFT", tr.clip, "TOPLEFT", 0, -UI.HEAD_ROW - 2)
+	tr.view:SetPoint("BOTTOMRIGHT", tr.clip, "BOTTOMRIGHT", 0, 0)
+	local p, main = page, scrolling(tr.view, { scroll = true })
 	p.main = main
 	p.hero = buildHero(main.body)
 	p.level = buildLevel(main.body, p.hero.spot)
@@ -720,9 +756,10 @@ function UI.BuildTrips(body)
 	for i = 1, #W.MILESTONES do p.cells[i] = buildCell(main.body) end
 	p.tTitle, p.tCount = T.Text(main.body, "heading", "white", "LEFT", "bold"), T.Text(main.body, "sub", "quiet", "RIGHT", "regular")
 	p.list = buildList(main.body)
-	p.cue = T.Text(body, "caption", "quiet", "CENTER", "medium")
-	p.cue:SetPoint("BOTTOM", body, "BOTTOM", 0, 6)
+	p.cue = T.Text(tr.clip, "caption", "quiet", "CENTER", "medium")
+	p.cue:SetPoint("BOTTOM", tr.clip, "BOTTOM", 0, 6)
 	p.cue:Hide()
+	p.strip = footStrip(tr.clip)
 	tr.column, tr.level, tr.hero, tr.habits, tr.rain = main, p.level, p.hero, p.tags, p.rain
 	tr.cells, tr.shelfBtn, tr.hCount, tr.cue = p.cells, p.shelf, p.tCount, p.cue
 	arrange(false)
@@ -745,11 +782,17 @@ function Mod.foldBuild(holder)
 	local clip = CreateFrame("Frame", nil, holder)
 	clip:SetAllPoints(holder)
 	tr.side = { holder = holder, clip = clip }
-	local under = CreateFrame("Frame", nil, clip)
-	under:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, -UI.HEAD_ROW - 2)
-	under:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT", 0, 0)
-	page.side = scrolling(under, { scroll = true, foot = true })
-	tr.sideColumn = page.side
+	local card = CreateFrame("Frame", nil, clip)
+	card:SetPoint("TOPLEFT", clip, "TOPLEFT", ROOM.round, -UI.HEAD_ROW - ROOM.card)
+	card:SetPoint("BOTTOMRIGHT", clip, "BOTTOMRIGHT", -T.Look("pad.page"), ROOM.cue)
+	T.Surface(card, "plain")
+	tr.side.card = card
+	local under = CreateFrame("Frame", nil, card) -- (inside its round corners)
+	under:SetPoint("TOPLEFT", card, "TOPLEFT", ROOM.round, -ROOM.round)
+	under:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -ROOM.round, ROOM.round)
+	page.side = scrolling(under, { scroll = true, foot = true, pad = "pad.card" })
+	tr.sideColumn, page.sideStrip = page.side, footStrip(clip)
+	page.sideStrip:SetShown(page.more == true) -- (made while the page already scrolls)
 end
 
 function Mod.foldLayout(unfolded)

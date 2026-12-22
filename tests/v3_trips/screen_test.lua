@@ -174,7 +174,7 @@ test("v3 trips page: the line under it says where more lies, in a strip of its o
 	w:advance(3)
 	eq(words(tr.cue), "Scroll for your trips")
 	ok(H.visible(tr.cue))
-	ok(tr.cue:GetTop() <= tr.clip:GetBottom() + 0.5, "nothing of the page lies under it")
+	ok(tr.cue:GetTop() <= tr.view:GetBottom() + 0.5, "nothing of the page lies under it")
 	tr.column:Reveal(tr.rows[5])
 	w:advance(2)
 	eq(words(tr.cue), "Scroll for more", "among the trips")
@@ -238,5 +238,57 @@ test("v3 trips page: its tooltips", function()
 	title, text = tip(tr.cells[1])
 	eq(title, "First Ride")
 	ok(text:find("^Earned"), text)
+	done(w)
+end)
+
+
+test("v3 trips page: a medal not earned yet can be read in every theme, and goes back with it", function()
+	local w, _, W, tr = rider(12)
+	local Th = W.Theme
+	w:advance(2)
+	local earned, waits = tr.cells[1].medal, nil
+	for _, cell in ipairs(tr.cells) do
+		if cell.m and not cell.m.earned then waits = cell.medal break end
+	end
+	ok(waits, "one is not earned")
+	for _, id in ipairs(Th.THEME_ORDER) do
+		Th.SetTheme(id)
+		local light = Th.IsLight()
+		eq(waits.tile:IsShown(), not light, id .. ": the dark tile")
+		eq(waits.disc:IsShown(), light, id .. ": the light disc")
+		ok(earned.tile:IsShown() and not earned.disc:IsShown(), id .. ": an earned one keeps its colour")
+		if light then
+			local ink, under = { waits.glyph:GetVertexColor() }, { waits.disc:GetVertexColor() }
+			ok(Th.Contrast(ink, under) >= 3, id .. ": its icon reads, " .. Th.Contrast(ink, under))
+		end
+	end
+	done(w)
+end)
+
+test("v3 trips page: wide, the milestones' card keeps the page's margin on the right and stands clear of the foot", function()
+	local w, _, W, tr = rider(40, { wide = true })
+	w:advance(3)
+	local card, pane = tr.side.card, tr.side.holder
+	eq(math.floor(pane:GetRight() - card:GetRight() + 0.5), W.Theme.Look("pad.page"), "as much room as the title has on the left")
+	ok(card:GetBottom() > pane:GetBottom() + 8, "not cut off at the foot")
+	for _, cell in ipairs(tr.cells) do
+		if cell:IsVisible() then ok(cell:GetLeft() >= card:GetLeft() and cell:GetRight() <= card:GetRight(), "in the card") end
+	end
+	done(w)
+end)
+
+
+test("v3 trips page: an icon that fills its square stays inside its medal", function()
+	local w, _, _, tr = rider(12)
+	w:advance(2)
+	local plain = 0
+	for _, cell in ipairs(tr.cells) do
+		local m, medal = cell.m, cell.medal
+		if m and (m.icon:find("^ms_wuberhour") or not m.icon:find("^ms_")) then
+			plain = plain + 1
+			ok(medal.glyph:GetWidth() <= medal:GetWidth() * 0.65, m.icon .. ": " .. medal.glyph:GetWidth())
+		end
+	end
+	ok(plain > 0, "there are some")
 	done(w)
 end)
