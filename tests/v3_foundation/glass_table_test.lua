@@ -214,3 +214,32 @@ test("v3 glass: the older pages' quiet words change only once the window really 
 	eq(("%.3f %.3f"):format(Th.RGB("muted")), ("%.3f %.3f"):format(was[1], was[2]), "and back")
 	T.clean(w)
 end)
+
+-- (speed) the first opening does not work the colours out again (T.GlassWindow): what it is left with must be what the long way gives
+test("v3 glass: a window that becomes glass has the colours a full repaint gives, in every theme and look", function()
+	local w, _, Th = world()
+	local function word(v) return type(v) == "table" and table.concat({ v[1], v[2], v[3], v[4] or 1 }, " ") or tostring(v) end
+	local function all()
+		local out = { glassK = word(Th.glassK) }
+		for k, v in pairs(Th.C) do out["colour " .. k] = word(v) end
+		for _, k in ipairs({ "win.top", "win.low", "text.shade", "plain.fill", "ghost.hover", "danger.text", "sheet.fill", "dark.fill", "off.solid" }) do out[k] = word(Th.Look(k)) end
+		return out
+	end
+	local n = 0
+	for id in pairs(Th.THEMES) do
+		for look in pairs(Th.LOOKS) do
+			Th.GlassWindow(false)
+			Th.SetLook(look)
+			Th.ApplyTheme(id, true)
+			Th.GlassWindow(true)
+			local short = all()
+			Th.ApplyTheme(id, true)
+			for k, v in pairs(all()) do
+				n = n + 1
+				if short[k] ~= v then eq(short[k], v, id .. ", " .. look .. ": " .. k) end
+			end
+		end
+	end
+	ok(n > 1000, "control: many values looked at (" .. n .. ")")
+	T.clean(w)
+end)
