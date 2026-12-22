@@ -32,13 +32,17 @@ test("r47 n: AUD-168 a busy driver's state text is drawn over the end of a long 
 	parent:ClearAllPoints()
 	parent:SetPoint("CENTER", r.env.UIParent, "CENTER", 0, 0)
 	w:advance(0.5)
-	-- (3.0.0) one text, the place and the state first; what finds no room is in the tooltip
-	eq(c.subText, "Thunder Bluff · Busy · 3 waiting", "the state words follow the place in the same line")
+	-- (3.0.0) the place and the state first; what must be said and finds no room before the fare stands on the line below
+	eq(c.subText, "Thunder Bluff · Busy · 3 waiting · Summoned by Wuberwarlockxx", "the state words follow the place, then the Warlock")
 	ok(c.tip():find("Wuberwarlockxx (a Warlock) summons you", 1, true), "the Warlock is in the tooltip: " .. c.tip())
-	ok(c.sub:GetBottom() >= c:GetBottom() - 0.01 and c:GetHeight() >= c.title:GetHeight() + c.sub:GetHeight(), "the row is as tall as its words")
-	-- the price and the heart stand on the name's line or beside the words: never on the second line's words
-	local P, Sb = H.rect(c.price), H.rect(c.sub)
-	ok(P.b >= Sb.b + Sb.h - 0.01 or P.l >= Sb.l + Sb.w - 0.01, "the price is clear of the second line")
+	ok(c.more and H.visible(c.more) and c.more:GetBottom() >= c:GetBottom() - 0.01, "the last line is inside the row")
+	ok(c:GetHeight() >= 14 + 11 + 11, "the row is as tall as its words")
+	-- the price and the heart stand on the name's line or beside the words: never on the words under the name
+	local P = H.rect(c.price)
+	for name, fs in pairs({ ["first line"] = c.sub, ["second line"] = c.more }) do
+		local Sb = H.rect(fs)
+		ok(P.b >= Sb.b + Sb.h - 0.01 or P.l >= Sb.l + Sb.w - 0.01, "the price is clear of the words' " .. name)
+	end
 	T.clean(w)
 end)
 

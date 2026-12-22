@@ -35,13 +35,17 @@ for _, scale in ipairs({ 1, 1.5, 2.2 }) do
 		parent:ClearAllPoints()
 		parent:SetPoint("CENTER", r.env.UIParent, "CENTER", 0, 0)
 		w:advance(0.5)
-		-- (design 2) the state words are plain words of the row's second line; the row is as tall as its lines
-		ok(c.subText:find("Busy · 99 waiting · Group full", 1, true), "control: busy and full, in the second line: " .. c.subText)
-		ok(c.sub:GetHeight() > 20, "control: the second line wraps")
-		ok(c.sub:GetBottom() >= c:GetBottom() - 0.01, string.format("the second line hangs %.1f below the row", c:GetBottom() - c.sub:GetBottom()))
+		-- (design 2) the state words are plain words under the name; the row is as tall as its lines
+		-- (3.0.0) what finds no room before the fare stands on a line of its own under it (`more`), as wide as the row up to Ride
+		ok(c.subText:find("Busy · 99 waiting · Group full", 1, true), "control: busy and full, under the name: " .. c.subText)
+		ok(c.more and H.visible(c.more), "control: the words take a second line")
 		ok(c.title:GetTop() <= c:GetTop() + 0.01, "the name pokes above the row")
-		local lo = inside(c, c.sub, scale)
-		ok(lo >= -0.01, string.format("the sub line hangs %.1f px below the card", -lo))
+		for name, fs in pairs({ ["first line"] = c.sub, ["second line"] = c.more }) do
+			ok(fs:GetBottom() >= c:GetBottom() - 0.01, string.format("the %s hangs %.1f below the row", name, c:GetBottom() - fs:GetBottom()))
+			local lo = inside(c, fs, scale)
+			ok(lo >= -0.01, string.format("the %s hangs %.1f px below the card", name, -lo))
+		end
+		ok(c.sub:GetBottom() >= c.more:GetTop() - 0.01, string.format("the two lines lie %.1f over each other", c.more:GetTop() - c.sub:GetBottom()))
 		T.clean(w)
 	end))
 end
