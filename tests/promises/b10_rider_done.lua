@@ -55,9 +55,9 @@ return function(Hunt)
 		when = function(sit) return sit.combat ~= "before" end,
 		check = function(ctx)
 			local s = showRideScreen(ctx, "done", paidRide(ctx))
-			local title = s.title:GetText() or ""
-			if not title:find("Undercity", 1, true) or not title:find("Paid", 1, true) then
-				ctx:fail("Done title does not show destination and Paid amount.", "title=" .. title)
+			local title, paid = s.title:GetText() or "", s.paid:IsVisible() and s.paid:GetText() or ""
+			if not title:find("Undercity", 1, true) or not paid:find("Paid 60s", 1, true) then
+				ctx:fail("Done page does not show the place and what was paid.", "title=" .. title .. " paid=" .. paid)
 			end
 			for i = 1, 5 do
 				if not (s.stars[i] and s.stars[i]:IsShown()) then

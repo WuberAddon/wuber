@@ -40,6 +40,7 @@ return {
 	files = { "UI/Rider/Done.lua" },
 	parent = "window",
 	views = NARROW,
+	words = { folded = 45 }, -- (a shop's long name counts too)
 	data = data,
 	open = function(g)
 		g.UI.Toggle(true)

@@ -35,7 +35,7 @@ local function fight(g)
 	g.wait(2)
 end
 local function rate(g)
-	g.click(g.UI.state.screens.done.stars[4])
+	g.click(g.UI.state.screens.done.stars[5])
 	g.wait(3)
 end
 
@@ -65,7 +65,7 @@ return {
 		{ id = "glow", title = "the tip counted for GLOW UP; five rides with this driver", data = { rides = 5, ride = { glow = { tier = 3, up = true } } },
 			shows = { "Undercity", "Paid %s to %s", "Your tip took %s to %s", "Done" } },
 		{ id = "flight", title = "against flying", data = { rides = 5, ride = { flightCost = 8730, flightExact = 1, glow = { tier = 1 } } }, shows = { "Undercity", "Paid %s to %s", "Done" } },
-		{ id = "rated", title = "four stars given", data = {}, after = rate, shows = { "Undercity", "Thanks! You gave %d stars.", "Done" } },
+		{ id = "rated", title = "five stars given", data = {}, after = rate, shows = { "Undercity", "Thanks! You gave %d stars.", "Done" } },
 		{ id = "simple", title = "the simple view", data = { simple = true, rides = 5 }, shows = { "Undercity", "Tap a star", "Done" } },
 		{ id = "share", title = "in a group: the arrival can be shared", data = { group = true, rides = 3 }, shows = { "Undercity", "Share", "Done" } },
 		{ id = "share_fight", title = "the same in a fight", data = { group = true }, after = fight, shows = { "Undercity", "Share after combat", "Done" } },

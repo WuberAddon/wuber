@@ -354,7 +354,7 @@ local LOOKS = {
 	won = { open = 0.9, rune = 0.85, spin = 0.8, dim = 0 }, -- (the portal as the ride left it: you came through)
 	shut = { open = 0, rune = 0.5, spin = 0.15, dim = 0.5 },
 }
-local LIT = { 1, 1, 1 } -- (a shut portal is dark in every theme, and the theme's own white is dark in a light one)
+local LIT, DARK = { 1, 1, 1 }, { 0, 0, 0 } -- (a shut portal is dark in every theme, and the theme's own white is dark in a light one)
 local STAR = { size = 44, icon = 32, gap = 4 }
 
 -- s.frame, s.column (s.view: where it scrolls), s.hero, s.place(): everything stands where its words need it
@@ -366,7 +366,7 @@ local function buildPage(body)
 	s.view = CreateFrame("Frame", nil, f)
 	s.view:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
 	s.view:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", 0, 0)
-	local c = W.Mod("UI.Rider.Trips").Scrolling(s.view, { scroll = true, foot = true, gap = "gap.usual" })
+	local c = W.Mod("UI.Rider.Trips").Scrolling(s.view, { scroll = true, foot = true, cue = true, gap = "gap.usual" })
 	s.column = c
 
 	local h = CreateFrame("Frame", nil, c.body)
@@ -434,7 +434,7 @@ local function buildPage(body)
 		self.look, self.says = look, glyph
 		if self.portal then self.portal:Set(LOOKS[look]) end
 		local won = look == "won"
-		self.disc:SetVertexColor(T.RGB(won and "accent" or "black", won and 1 or 0.35))
+		self.disc:SetVertexColor(T.RGB(won and "accent" or DARK, won and 1 or 0.35))
 		T.SetIcon(self.glyph, glyph)
 		self.glyph:SetVertexColor(T.RGB(won and "ink" or LIT))
 	end
@@ -461,12 +461,33 @@ end
 -- Words in the middle of the page, in a frame of their own (they slide in one after the other): on as many lines as they need, all
 -- about as long, never one word alone on the last.
 local EVEN = 1.16
-local function centred(s, size, tone, weight, gap)
+-- parts: the words are parts with " · " between them ("5-day ride streak · 5 rides with Mia"): a line that is too long breaks between
+-- two parts only, never inside one, and no line starts with the dot.
+local function brokenParts(fs, words, width)
+	local out, line, breaks = "", nil, 0
+	for part in (words .. " · "):gmatch("(.-) · ") do
+		local longer = line and (line .. " · " .. part) or part
+		if line and T.FitWidth(fs, longer) > width then
+			out, line, breaks = out .. line .. "\n", part, breaks + 1
+		else
+			line = longer
+		end
+	end
+	return out .. (line or ""), breaks
+end
+local function centred(s, size, tone, weight, gap, parts)
 	local c = s.column
 	local row = CreateFrame("Frame", nil, c.body)
 	local fs = T.Text(row, size, tone, "CENTER", weight)
 	fs:SetPoint("TOP", row, "TOP", 0, 0)
 	function row.Fit(self, width)
+		if parts then
+			local words, breaks = brokenParts(fs, ((fs.wuberText or ""):gsub("\n", " · ")), width)
+			if words ~= fs.wuberText then fs:SetText(words) end
+			local high = math.max(T.FitPart(fs, width), T.TextHeight(fs, 1 + breaks))
+			self:SetSize(width, high)
+			return high
+		end
 		local need, room = T.FitWidth(fs, fs.wuberText or ""), width
 		if need > width then room = math.min(width, math.ceil(need / math.ceil(need / width) * EVEN)) end
 		local high = T.FitPart(fs, room)
@@ -569,7 +590,7 @@ local function buildDone(body)
 	s.starRow = c:Add(row)
 	c.soft[#c.soft + 1] = row
 	rate.note = centred(s, "sub", "quiet", "regular", 0)
-	s.habit = centred(s, "caption", "quiet", "medium", "gap.usual")
+	s.habit = centred(s, "caption", "quiet", "medium", "gap.usual", true)
 	s.stars = {}
 	local function paint(n)
 		for i, st in ipairs(s.stars) do
@@ -713,7 +734,7 @@ local SORRY_FIELDS = { "kind", "title", "sub", "glyph", "nextHead" }
 local function buildSorry(body)
 	local s, _, c, h = buildPage(body)
 	s.title = centred(s, "title", "white", "bold", "gap.big")
-	s.sub = centred(s, "body", "quiet", "regular", 10)
+	s.sub = centred(s, "body", "quiet", "regular", 14)
 	-- (a small button in the middle, as wide as its word)
 	s.unpin = T.Pill(c.body, "", "ghost", nil, 32)
 	s.unpinRow = c:Add(c:Row({ s.unpin }, { align = "CENTER" }), { gap = "gap.small" })
@@ -784,7 +805,7 @@ local function buildThanks(body)
 	s.title = centred(s, "display", "white", "bold", "gap.big")
 	s.here = centred(s, "body", "quiet", "medium", 6)
 	s.q = centred(s, "heading", "white", "bold", 26)
-	s.why = centred(s, "body", "quiet", "regular", 10)
+	s.why = centred(s, "body", "quiet", "regular", 12)
 	linesOf(s)
 	s.foundLine = quietLine(s, "chat")
 	s.found = s.foundLine.text
