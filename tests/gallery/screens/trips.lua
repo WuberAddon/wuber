@@ -24,15 +24,19 @@ return {
 		for i, r in ipairs(rides(g.env.GetServerTime(), g.data or 0)) do g.W.db.rides[i] = r end
 		g.W.RebuildTotals() -- the rider's stats are counted from the trips
 	end,
+	-- the words stand in the screen's own frame, each a whole text of its own (tests/gallery/words.lua)
 	states = {
-		{ id = "empty", title = "no trip yet", shows = { "Trips", "New rider" } },
-		{ id = "first", title = "one trip", data = 1, shows = { "Trips", "New rider" } },
-		{ id = "many", title = "forty trips", data = 40, shows = { "Trips", "Time saved" } },
+		{ id = "empty", title = "no trip yet", shows = { "Trips", "Time saved", "New rider" } },
+		{ id = "first", title = "one trip", data = 1, shows = { "Trips", "Time saved", "New rider" } },
+		{ id = "many", title = "forty trips", data = 40, shows = { "Trips", "Time saved", "%s Rider" } },
 	},
-	-- the screen as it is today, found when this declaration was written; its rebuild takes all three out
+	-- the screen as it is today, found when this declaration was written; its rebuild takes them all out
 	allow = {
-		{ kind = "cut", locale = "deDE,frFR,esES,esMX,ptBR,ruRU,koKR", key = "^Trips%.lua:%d+%(Tokens%.lua%) ", known = "the level card's grey line and \"No trips yet\" are cut short in translations" },
-		{ kind = "under", state = "many", locale = "deDE,frFR,esES,esMX,ptBR", known = "wide: \"Scroll for more\" lies over the heading \"Your trips\" when the chips take a third row" },
-		{ kind = "overlap", state = "many", locale = "deDE,frFR,esES,esMX,ptBR", known = "wide: \"Scroll for more\" lies over the heading \"Your trips\" when the chips take a third row" },
+		{ kind = "cut", state = "many", locale = "deDE,frFR,esES,esMX,ptBR,ruRU", words = { { "the top level. Legend.", part = true } }, known = "the level card's grey line is cut short in translations" },
+		{ kind = "cut", state = "empty,first", locale = "koKR", words = { { "%s more to %s", part = true } }, known = "the level card's grey line is cut short in Korean" },
+		{ kind = "cut", state = "empty", locale = "frFR,ptBR,koKR", words = { "No trips yet. Your first ride shows up here." }, known = "wide: the line of an empty list is cut short in translations" },
+		{ kind = "under", state = "many", locale = "deDE,frFR,esES,esMX,ptBR", words = { "Your trips" }, known = "wide: \"Scroll for more\" lies over the heading \"Your trips\" when the chips take a third row" },
+		{ kind = "under", state = "many", locale = "esES", words = { "%d trips" }, known = "wide: \"Scroll for more\" lies over the count beside \"Your trips\" when the chips take a third row" },
+		{ kind = "overlap", state = "many", locale = "deDE,frFR,esES,esMX,ptBR", words = { "Your trips", "Scroll for more" }, known = "wide: \"Scroll for more\" lies over the heading \"Your trips\" when the chips take a third row" },
 	},
 }

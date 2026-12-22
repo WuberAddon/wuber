@@ -8,8 +8,9 @@
 --   boxes     a pill, card or bar half over another (neither inside the other)
 --   clipped   a text partly cut by its scroll view
 --   outside   a control or box past the card, pill or window that holds it, a text past its window, and in a declared screen anything past
---             the screen's own frame (tests/layout/inside.lua);  parent, missing: a declared screen that is not where players see it, or does
---             not show the words it must (tests/gallery/stage.lua)
+--             the screen's own frame, a button cut off at the side of its scroll view or with no size (tests/layout/inside.lua);  parent,
+--             missing, reach: a declared screen that is not where players see it, does not show the words it must, or has a button that
+--             no scrolling reaches (tests/gallery/stage.lua)
 --   spill: a text running out of the card or pill it sits in
 --   offscreen a text, control or box off the screen;  tooltip: Wuber's tooltip off the screen
 --   type      a text drawn at a size that is not one of T.SCALE's seven, or in a font file that is not one of T.FONTS
@@ -65,7 +66,7 @@
 --                                                 The old trees stay cached in %TEMP%/wuber-layout-old (one per
 --                                                 commit); --regress --clean deletes that folder (and runs nothing)
 --   Group C (job 211): two more checks, ON by default in the full run:
---   covered   (tests/layout/topmost.lua) a drawn, mouse-enabled Wuber button whose centre has another mouse-taking visible frame drawn
+--   covered   (tests/layout/topmost.lua) a drawn, mouse-enabled Wuber button with, at its centre or near an edge, another mouse-taking visible frame drawn
 --             above it (higher strata or level; any addon or the game): a click would go there. Reuses tests/lib/topmost.lua.
 --   daylight  (tests/layout/daylight.lua) one extra run, 1920x1080 at 1, with the fake Daylight UI pack (tests/lib/fakes_daylight.lua)
 --             over the flight map and the in-flight card; its shots are "daylight/..." and its problems are counted as daylight=
@@ -369,7 +370,10 @@ local function screensForFiles(files)
 		if rel and p:match("%.lua$") or (rel and (p:match("%.toc$") or p:match("%.xml$"))) then
 			any = true
 			local hit = false
-			for _, id in ipairs(declaredScreens().forFile(rel)) do sel[#sel + 1] = id hit = true end
+			-- (a declaration adds its screen; it narrows the rest only for a file that is that screen's alone)
+			local ids, own = declaredScreens().forFile(rel)
+			for _, id in ipairs(ids) do sel[#sel + 1] = id end
+			hit = own
 			for _, m in ipairs(FILE_SCREENS) do
 				if rel:find(m[1], 1, true) == 1 then
 					for _, s in ipairs(m[2]) do sel[#sel + 1] = s end
@@ -410,7 +414,8 @@ local function runChild(cfgText)
 	local Run = assert(loadfile(root .. "/tests/layout/run.lua"))(H, E, root)
 	if opt.declared then Run.Declared.use(opt.declared) end
 	local res = Run.config(cfg, { screens = opt.screens, scenes = not opt.noScenes, verbose = opt.verbose, stretch = opt.stretch, locale = opt.locale, textRule = opt.textRule, probe = opt.probe, labels = opt.labelsOut ~= nil, sizeLang = opt.sizeLangChild,
-		themes = opt.themes, looks = opt.looks, pictures = opt.pictures, pictureTag = opt.pictureTag })
+		themes = opt.themes, looks = opt.looks, pictures = opt.pictures, pictureTag = opt.pictureTag,
+		judgeUnused = cfgText == LANG_CFG and not opt.sizeLangChild and not opt.themes and not opt.looks and opt.stretch == FitKnown.STRETCH[opt.locale or ""] })
 	if res.probeNote then res.notes[#res.notes + 1] = res.probeNote end
 	return res
 end
@@ -435,6 +440,7 @@ local function emit(res)
 	for _, e in ipairs(res.errors) do out[#out + 1] = "ERR\t" .. tostring(e):gsub("[\r\n]+", " / ") end
 	for _, b in ipairs(res.broken) do out[#out + 1] = "BROKEN\t" .. tostring(b):gsub("[\r\n]+", " / ") end
 	for _, n in ipairs(res.notes) do out[#out + 1] = "NOTE\t" .. tostring(n):gsub("[\r\n]+", " / ") end
+	for _, n in ipairs(res.unused or {}) do out[#out + 1] = "UNUSED\t" .. n end
 	out[#out + 1] = ("DONE\t%d\t%.1f"):format(res.shots, res.secs)
 	io.write(table.concat(out, "\n") .. "\n")
 end
@@ -676,6 +682,7 @@ end
 local merged, order = {}, {}
 local labelRows = {} -- (job 2893) --collect-labels: every string a run drew with a box
 local errors, broken, notes, failed, shots = {}, {}, {}, {}, 0
+local unused = {} -- (the gallery) exceptions of declared screens that match nothing any more
 local allowedN, knownN, knownSeen = 0, 0, {}
 local wordsOf, wordsOrder = {}, {}
 local pictureRows = {} -- (--pictures) pictures.tsv: a line per picture and per problem
@@ -733,6 +740,7 @@ for _, r in ipairs(results) do
 		elseif f[1] == "ERR" then errors[#errors + 1] = r.cfg .. ": " .. tostring(f[2])
 		elseif f[1] == "BROKEN" then broken[#broken + 1] = r.cfg .. ": " .. tostring(f[2])
 		elseif f[1] == "NOTE" then notes[f[2]] = true
+		elseif f[1] == "UNUSED" then unused[#unused + 1] = f[2]
 		elseif f[1] == "DONE" then done = true shots = shots + (tonumber(f[2]) or 0)
 		elseif f[1] == "FAIL" then failed[#failed + 1] = r.cfg .. ": " .. tostring(f[2]) gone = true
 		end
@@ -842,6 +850,7 @@ if opt.words then
 		print(("WORDS %s %d budget %d %s"):format(m.shot, m.n, m.budget, m.kind))
 	end
 end
+for _, n in ipairs(unused) do print("note: declared screen " .. n) end
 for n in pairs(notes) do if opt.verbose or n:find("^probe labels:") then print("note: " .. n) end end -- (job 2893) the learner's unmeasured count always shows
 -- (a run that went wrong is never a verdict: always shown, exit 2)
 for _, e in ipairs(errors) do io.stderr:write("layout-check: Lua error in the fake game: " .. e .. "\n") end

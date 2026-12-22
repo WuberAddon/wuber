@@ -1,7 +1,7 @@
 -- The gallery's drawing list: everything the fake game has on screen now, back to front, as plain data that
 -- tools/living-shots.py turns into a picture. Written at the same moment the layout check looks (tests/layout/run.lua).
 --   local Scene = assert(loadfile("tests/gallery/scene.lua"))(H, E)
---   Scene.take(c)            -> { crop, win, items }, or nil when nothing of Wuber's is on screen
+--   Scene.take(c)            -> { crop, win, items, of }, or nil when nothing of Wuber's is on screen (of: { [text widget] = its item })
 --   Scene.json(v)            -> v as JSON text
 --   Scene.write(path, scene)
 -- What is drawn and what is not: every shown texture, text and typed text, each cut to the scroll views it lies in, in the
@@ -56,7 +56,7 @@ end
 
 function Scene.write(path, scene)
 	local fh = assert(io.open(path, "wb"), "can't write " .. tostring(path))
-	fh:write(Scene.json(scene))
+	fh:write(Scene.json({ crop = scene.crop, win = scene.win, items = scene.items, blocks = scene.blocks }))
 	fh:close()
 end
 
@@ -120,6 +120,7 @@ end
 local function textItem(obj, r, z, a, clip)
 	local s = S[obj]
 	local e = H.effScale(obj)
+	a = a * (s.textColor and tonumber(s.textColor[4]) or 1)
 	local item = { k = "text", z = z, a = a, text = s.text, color = s.textColor, size = s.font and s.font.size, font = s.font and s.font.path,
 		rect = { r.l, r.b, r.l + r.w, r.b + r.h }, justify = s.justifyH or "CENTER", justifyV = s.justifyV or "MIDDLE", scale = e, clip = clip }
 	local ink = E.inkOf(obj, r)
@@ -195,7 +196,7 @@ end
 function Scene.take(c)
 	local order, up = {}, H.rect(c.env.UIParent)
 	for i, o in ipairs(c.widgets) do order[o] = i end
-	local items, own, any = {}, nil, nil
+	local items, of, own, any = {}, {}, nil, nil
 	for _, obj in ipairs(c.widgets) do
 		local s = S[obj]
 		local ot = s.otype
@@ -215,6 +216,7 @@ function Scene.take(c)
 				end
 				if item and item.a > 0.004 then
 					items[#items + 1] = item
+					of[obj] = item
 					-- the picture holds what Wuber draws, cut to its scroll views; a shade over the whole screen does not widen it
 					if E.tagOf(obj) == "Wuber" and item.a > 0.03 and not (r.w >= up.w * 0.98 and r.h >= up.h * 0.98) then
 						local l, b, rr, t = r.l, r.b, r.l + r.w, r.b + r.h
@@ -233,7 +235,7 @@ function Scene.take(c)
 	if not seen then return nil end
 	local ui = type(c.W) == "table" and type(c.W.UI) == "table" and c.W.UI.state
 	local win = type(ui) == "table" and ui.win and H.visible(ui.win) and H.rect(ui.win) or nil
-	return { items = items, blocks = true, win = win and { win.l, win.b, win.l + win.w, win.b + win.h } or nil,
+	return { items = items, of = of, blocks = true, win = win and { win.l, win.b, win.l + win.w, win.b + win.h } or nil,
 		crop = { math.max(up.l, seen[1] - MARGIN), math.max(up.b, seen[2] - MARGIN), math.min(up.l + up.w, seen[3] + MARGIN), math.min(up.b + up.h, seen[4] + MARGIN) } }
 end
 

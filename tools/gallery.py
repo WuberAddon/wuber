@@ -13,13 +13,16 @@ On demand (each takes a list, or "all"):
   --languages deDE,ruRU    --themes fel,frost    --looks all    the axes you name are multiplied with each other
   --sizes                  also the seven window sizes, the size card's two and the driving window's two
   --all                    every theme, every look, every size and every language, one after the other (not multiplied)
-More: --out <folder> (default tests/out/gallery), --over night|snow|black (what stands behind the window), --zoom 1..3, --jobs N (default 2),
+More: --out <folder> (default tests/out/gallery/<what you asked for>), --over night|snow|black (what stands behind the window), --zoom 1..3, --jobs N (default 2),
 --no-pictures (the check only), --no-check (the pictures only), --open (opens the page).
 
 The pictures come from the layout check itself (tools/layout-check.lua --pictures): the screen that is judged is the screen that is drawn,
-in the same moment. A language is drawn at its true width and judged with the check's margin (its words 8 or 15% wider), so a problem can be
+in the same moment. Words a screen must show are also judged in the picture itself: covered, or nearly the colour of what is behind them
+("unreadable"). A language is drawn at its true width and judged with the check's margin (its words 8 or 15% wider), so a problem can be
 listed for a picture that still looks fine. Not in a picture: 3D models, glows that only show under the mouse, movement; the game's own art
 is a grey block. How to add a screen: tests/gallery/README.md.
+
+Known problems (a screen's allow list, known = ...) are counted in the last line and marked on the page; they do not fail.
 
 Exit: 0 no problems, 1 layout problems (one line each), 2 something could not run.
 """
@@ -32,6 +35,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 import webbrowser
 from concurrent.futures import ProcessPoolExecutor
@@ -39,11 +43,12 @@ from concurrent.futures import ProcessPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 CHECK = os.path.join(HERE, "layout-check.lua")
-LUA = os.environ.get("WUBER_LUA") or shutil.which("lua5.1") or shutil.which("lua") or "lua5.1"
+# (the program's full path: a bare name is found by the shell, not by every way of starting a program)
+LUA = shutil.which(os.environ.get("WUBER_LUA") or "lua5.1") or (not os.environ.get("WUBER_LUA") and shutil.which("lua")) or None
 WINDOW = "1920x1080@1"
 BACKS = {"night": (24, 26, 32), "snow": (236, 240, 246), "black": (0, 0, 0)}
 KEEP = ("PICTURE", "PROBLEM")
-PICTURES, LISTS = "gallery-pictures", "gallery-lists"
+PICTURES = "gallery-pictures"
 
 
 def renderer():
@@ -68,7 +73,7 @@ def draw(job):
         scene = json.load(fh)
     img, _ = _shots.render(scene, os.path.basename(dst), back)
     img.save(dst)
-    return img.size
+    return img.size, _shots.unreadable(scene)
 
 
 def picture_name(row):
@@ -144,7 +149,7 @@ def check(name, args, folder, o, draws, judges):
     out, err = p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
     if judges:
         for line in out.splitlines():
-            if " | " in line:
+            if " | " in line or line.startswith("note: declared screen"):
                 print(line)
     code = p.returncode if p.returncode in (0, 1) else 2
     if code == 2:
@@ -186,12 +191,35 @@ def write_page(out, pics, probs, seconds):
 
 
 def clean(out):
-    """an earlier run's own two folders go; anything else in the folder stays"""
-    for sub in (PICTURES, LISTS):
-        d = os.path.join(out, sub)
-        if os.path.isdir(d):
-            shutil.rmtree(d)
-    os.makedirs(os.path.join(out, PICTURES))
+    """an earlier run's own pictures go; anything else in the folder stays"""
+    d = os.path.join(out, PICTURES)
+    if os.path.isdir(d):
+        shutil.rmtree(d)
+    os.makedirs(d)
+
+
+def folder_for(o):
+    """a folder of its own for each thing asked for, so that two builders' runs in one tree do not meet"""
+    asked = o.screens or [os.path.splitext(os.path.basename(f))[0] for f in o.files or []] or ["all"]
+    name = re.sub(r"[^\w.-]+", "_", "+".join(asked)).strip("._") or "all"
+    return os.path.join(ROOT, "tests", "out", "gallery", name[:80])
+
+
+def hold(out):
+    """this folder is ours until the program ends (however it ends): the open file that says so, or None when another run has it"""
+    fh = open(os.path.join(out, ".busy"), "a+")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            fh.seek(0)
+            msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(fh, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        fh.close()
+        return None
+    return fh
 
 
 def options(argv):
@@ -202,7 +230,7 @@ def options(argv):
         ap.add_argument("--" + name)
     for name in ("sizes", "all", "quick", "list", "no-pictures", "no-check", "open"):
         ap.add_argument("--" + name, action="store_true")
-    ap.add_argument("--out", default=os.path.join(ROOT, "tests", "out", "gallery"))
+    ap.add_argument("--out")
     ap.add_argument("--over", choices=sorted(BACKS), default="night")
     ap.add_argument("--zoom", type=float, default=2)
     ap.add_argument("--jobs", type=int, default=2)
@@ -213,6 +241,7 @@ def options(argv):
         ap.error("--no-pictures and --no-check leave nothing to do")
     if not 0.5 <= o.zoom <= 3 or o.jobs < 1:
         ap.error("--zoom 0.5 to 3, --jobs 1 or more")
+    o.out = o.out or folder_for(o)
     return o
 
 
@@ -223,7 +252,7 @@ def main(argv=None):
         except (AttributeError, ValueError):
             pass
     o = options(argv)
-    if shutil.which(LUA) is None:
+    if LUA is None:
         print("gallery: no lua5.1 found (put it on the PATH, or name it in WUBER_LUA)")
         return 2
     if o.list:
@@ -237,12 +266,26 @@ def main(argv=None):
     start = time.time()
     out = os.path.abspath(o.out)
     os.makedirs(out, exist_ok=True)
+    held = hold(out)
+    if held is None:
+        print("gallery: another run is drawing into %s: wait for it, or name another folder with --out" % out)
+        return 2
+    lists = tempfile.mkdtemp(prefix="wuber-gallery-")
+    try:
+        return draw_all(o, out, lists, start)
+    finally:
+        held.close()
+        shutil.rmtree(lists, ignore_errors=True)
+
+
+def draw_all(o, out, lists, start):
+    """every run this call needs, the pictures, the page and the last line; -> the exit code"""
     clean(out)
     judged = not o.no_check
     worst, pics, probs, done = 0, [], [], set()
     with ProcessPoolExecutor(max_workers=o.jobs) as pool:
         for i, (name, args, draws, judges) in enumerate(runs_for(o)):
-            folder = os.path.join(out, LISTS, str(i))
+            folder = os.path.join(lists, str(i))
             code, new, bad = check(name, args, folder, o, draws, judges and judged)
             worst = max(worst, code)
             probs += bad
@@ -253,8 +296,13 @@ def main(argv=None):
                     done.add(row["png"])
                     todo.append(row)
             jobs = [(os.path.join(folder, r["file"]), os.path.join(out, PICTURES, r["png"]), BACKS[o.over], o.zoom) for r in todo]
-            for row, size in zip(todo, pool.map(draw, jobs)):
+            for row, (size, dark) in zip(todo, pool.map(draw, jobs)):
                 row["w"], row["h"] = round(size[0] / o.zoom), round(size[1] / o.zoom)
+                for words, why in dark if judged else ():
+                    probs.append(dict(row, state="fails", kind="unreadable", what='"%s"' % words, detail=why))
+                    worst = max(worst, 1)
+                    print("%s%s | %s | \"%s\" | unreadable: %s%s" % (row["lang"] + ":" if row["lang"] else "", row["shot"], row["cfg"], words, why,
+                                                                "   (in %s)" % "/".join(x for x in (row["look"], row["theme"]) if x) if row["look"] or row["theme"] else ""))
             pics += todo
             if draws and not o.no_pictures:
                 page = write_page(out, pics, probs, time.time() - start)
@@ -262,13 +310,15 @@ def main(argv=None):
     failing = {(p["shot"], p["lang"], p["theme"], p["look"], p["kind"], p["what"]) for p in probs if p["state"] == "fails"}
     if not o.no_pictures:
         page = write_page(out, pics, probs, time.time() - start)
-        shutil.rmtree(os.path.join(out, LISTS), ignore_errors=True)
         print("gallery: open " + page)
         if o.open:
             webbrowser.open("file:///" + page.replace("\\", "/"))
     if worst == 0 and not o.no_pictures and not pics:
         worst = 2
+    known = {(p["shot"], p["lang"], p["kind"], p["what"]) for p in probs if p["state"] == "known"}
     verdict = {0: "no problems", 1: "%d layout problems" % len(failing), 2: "something could not run"}[worst]
+    if known:
+        verdict += ", %d known problems (marked on the page, not failing)" % len(known)
     print("gallery: %d pictures, %s, %d s" % (len(pics), verdict, time.time() - start))
     return worst
 

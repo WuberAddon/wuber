@@ -47,6 +47,20 @@ test("gallery: a mistake in a declaration is named", function()
 	says(good({ states = { { id = "a", show = { "Trips" } } } }), "unknown field show")
 	says(good({ allow = { { kind = "cut" } } }), "needs a kind and a reason")
 	says(good({ allow = { { kind = "cut", reason = "meant to be so", screen = "x" } } }), "unknown field screen")
+	local function allow(more)
+		local a = { kind = "cut", state = "a", reason = "meant to be so" }
+		for k, v in pairs(more) do a[k] = v end
+		return good({ allow = { a } })
+	end
+	eq(table.concat(D.check(allow({ words = { "No trips yet" } }), "x"), "; "), "", "an exception for one text")
+	eq(table.concat(D.check(allow({ kind = "outside", key = "^Trips%.lua:%d+ Frame outside Trips%.lua:%d+ medal$" }), "x"), "; "), "", "one for a named frame")
+	says(allow({ state = "b", words = { "No trips yet" } }), "no state called b")
+	says(good({ allow = { { kind = "cut", words = { "x1" }, reason = "meant to be so" } } }), "needs the state")
+	says(allow({ key = "^Trips%.lua:%d+%(Tokens%.lua%) label" }), "a cut exception names its words")
+	says(allow({ kind = "outside" }), "needs a key")
+	says(allow({ kind = "outside", key = "^Trips%.lua:%d+%(Tokens%.lua%) " }), "takes the whole file")
+	says(allow({ words = { "%s" } }), "names no word")
+	says(good({ states = { { id = "a", shows = { { "Trips", whole = true } } } } }), "unknown field whole")
 	local d = good()
 	d.frame = nil
 	says(d, "frame is missing")
@@ -55,7 +69,22 @@ end)
 test("gallery: a changed file leads to its declared screen", function()
 	local D = declared()
 	eq(table.concat(D.forFile("UI/Rider/Trips.lua"), ","), "trips.", "Trips.lua")
+	eq(select(2, D.forFile("UI/Rider/Trips.lua")), true, "it draws that screen and nothing else")
 	eq(#D.forFile("UI/Window.lua"), 0, "a file no declaration names")
+	D = declared("shared")
+	eq(table.concat(D.forFile("UI/Kit.lua"), ","), "kit.", "a shared file named by a declaration")
+	ok(not select(2, D.forFile("UI/Kit.lua")), "still draws every other screen")
+end)
+
+test("gallery words: a text is the whole text, what Wuber fills in is anything, and part must be asked for", function()
+	local Words = assert(loadfile(root .. "/tests/gallery/words.lua"))(E)
+	local W = { L = { ["New rider"] = "Neuer Fahrgast", ["%s more to %s"] = "noch %1$s bis %2$s" } }
+	eq(Words.is(W, "New rider", "|cffffffffNeuer  Fahrgast|r"), true, "in the client's language, colours and spaces aside")
+	eq(Words.is(W, "New rider", "Neuer Fahrgastplatz"), false, "a longer word")
+	eq(Words.is(W, "%s more to %s", "noch 9 bis Bronze"), true, "filled in")
+	eq(Words.is(W, "%s more to %s", "40 Fahrten, noch 9 bis Bronze"), false, "with words before it")
+	eq(Words.is(W, { "%s more to %s", part = true }, "40 Fahrten, noch 9 bis Bronze"), true, "part of a line")
+	eq(Words.is(W, "100%% (sure)", "100% (sure)"), true, "signs are only signs")
 end)
 
 ---------------------------------------------------------------------------
@@ -134,6 +163,87 @@ test("gallery outside: a declared screen keeps to its own frame", function()
 	ok(outside(c, page):find("past the bottom edge", 1, true), "but not inside its own page: " .. outside(c, page))
 end)
 
+test("gallery outside: a window that draws nothing is no edge, what it lies on is", function()
+	local c, frame, text = screen()
+	local win = frame("Frame", nil, 100, 100, 400, 400, true)
+	local card = frame("Frame", win, 20, 200, 200, 100, true)
+	local over = frame("Button", nil, 130, 310, 180, 50) -- (the driver's big button, standing on the console's card)
+	local fs = text(over, 10, 42, "taller than its button")
+	eq(outside(c), "", "inside the card it lies on")
+	fs:SetPoint("BOTTOMLEFT", over, "BOTTOMLEFT", 10, 90)
+	ok(outside(c):find("past the top edge", 1, true), "past that card: " .. outside(c))
+	c, frame, text = screen()
+	local glass = frame("Frame", nil, 100, 100, 200, 100)
+	local t = glass:CreateTexture(nil, "BACKGROUND")
+	t:SetAllPoints(glass)
+	t:SetColorTexture(1, 1, 1, 0.2)
+	text(glass, 10, 95, "past the glass")
+	ok(outside(c):find("past the top edge", 1, true), "a see-through window is an edge: " .. outside(c))
+end)
+
+test("gallery outside: a button cut off at the side of its view, and a button with no size", function()
+	local c, frame, text = screen()
+	local win = frame("Frame", nil, 100, 100, 400, 400, true)
+	local view = frame("Frame", win, 0, 20, 300, 300)
+	view:SetClipsChildren(true)
+	local b = frame("Button", view, 250, 50, 100, 24, true)
+	ok(outside(c):find("50 cut off at the side", 1, true), "half a button: " .. outside(c))
+	b:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", 150, 290)
+	eq(outside(c), "", "one that runs out at the top is scrolled into view")
+	b = frame("Button", win, 50, 350, 0, 0)
+	b:EnableMouse(true)
+	text(b, 0, 0, "Claim now")
+	ok(outside(c):find("a button without a size", 1, true), "only its words: " .. outside(c))
+end)
+
+test("gallery covered: two buttons on one spot, and a button half under something nobody sees", function()
+	local Top = dofile(root .. "/tests/layout/topmost.lua")
+	local function covered(c)
+		local out = {}
+		for _, h in ipairs(Top.hits(H, E, c)) do out[#out + 1] = h.detail end
+		return table.concat(out, "\n")
+	end
+	local c, frame = screen()
+	local win = frame("Frame", nil, 100, 100, 400, 400, true)
+	local a = frame("Button", win, 50, 50, 120, 30, true)
+	a:EnableMouse(true)
+	eq(covered(c), "", "one button")
+	frame("Button", win, 50, 50, 120, 30, true):EnableMouse(true)
+	ok(covered(c):find("covered at its centre", 1, true), "another on the same spot: " .. covered(c))
+	c, frame = screen()
+	win = frame("Frame", nil, 100, 100, 400, 400, true)
+	frame("Button", win, 50, 50, 120, 30, true):EnableMouse(true)
+	local ghost = frame("Frame", win, 50, 50, 55, 30)
+	ghost:EnableMouse(true)
+	ok(covered(c):find("covered on its left", 1, true), "its left half: " .. covered(c))
+	ghost:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 200, 50)
+	eq(covered(c), "", "beside it")
+	-- a page's button under a whole other page is not on the screen
+	local page = frame("Frame", win, 0, 0, 400, 400, true)
+	page:SetFrameLevel(50)
+	page:EnableMouse(true)
+	eq(covered(c), "", "under another page")
+end)
+
+test("gallery reach: a button the page never scrolls to is told", function()
+	local Stage = assert(loadfile(root .. "/tests/gallery/stage.lua"))(H, E, { root = root })
+	local c, frame = screen()
+	local win = frame("Frame", nil, 100, 100, 400, 400, true)
+	local view = frame("Frame", win, 0, 0, 400, 300)
+	view:SetClipsChildren(true)
+	view:EnableMouseWheel(true)
+	local page, at, most = frame("Frame", view, 0, -300, 400, 600), 0, 300
+	view:SetScript("OnMouseWheel", function(_, delta)
+		at = math.max(0, math.min(most, at - delta * 60))
+		page:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", 0, -300 + at)
+	end)
+	frame("Button", page, 10, 20, 100, 24, true):EnableMouse(true)
+	eq(#Stage.unreachable(c, win), 0, "at the end of the page")
+	view:GetScript("OnMouseWheel")(view, 100)
+	most = 100
+	eq(#Stage.unreachable(c, win), 1, "the page stops 200 short of it")
+end)
+
 ---------------------------------------------------------------------------
 -- The drawing list
 ---------------------------------------------------------------------------
@@ -143,6 +253,9 @@ test("gallery scene: the drawing holds what shows, in its colours", function()
 	local win = frame("Frame", nil, 100, 100, 400, 300, true)
 	text(win, 10, 10, "|cffff0000red|r and plain")
 	text(win, 10, 40, "hidden words"):Hide()
+	local clear = text(win, 10, 70, "words in a clear colour")
+	clear:SetTextColor(1, 1, 1, 0)
+	eq(#E.scan(c).texts, 1, "the check does not see words in a clear colour either")
 	local scene = Scene.take(c)
 	local words, boxes = {}, 0
 	for _, i in ipairs(scene.items) do if i.k == "text" then words[#words + 1] = E.plain(i.text) else boxes = boxes + 1 end end
@@ -182,8 +295,8 @@ end)
 
 local LUA = arg and arg[-1] or "lua5.1"
 local function q(s) return '"' .. s .. '"' end
-local function layout(args)
-	local cmd = q(LUA) .. " " .. q(root .. "/tools/layout-check.lua") .. " --config 1920x1080@1 " .. args .. " 2>&1"
+local function layout(args, config)
+	local cmd = q(LUA) .. " " .. q(root .. "/tools/layout-check.lua") .. " --config " .. (config or "1920x1080@1") .. " " .. args .. " 2>&1"
 	if package.config:sub(1, 1) == "\\" then cmd = '"' .. cmd .. '"' end
 	local p = assert(io.popen(cmd))
 	local text = p:read("*a")
@@ -213,8 +326,35 @@ test("gallery: each mistake in a screen is caught, and the good one passes", fun
 	ok(line("tailmakes", "never makes a frame"), "a frame made as the last thing it does:\n" .. text)
 	ok(line("tail", "Show: a declaration never places"), "the same as the last thing it does:\n" .. text)
 	ok(text:find("cases.narrow/unfolded[^\n]*parent: the window is"), "a screen that does not open wide:\n" .. text)
+	ok(line("window", "Wuber's whole window"), "the window named as the screen:\n" .. text)
+	ok(line("half", "missing:", "New ride"), "half a word is not the word:\n" .. text)
+	ok(line("tabword", "only outside the screen's own frame"), "a tab's name is no word of the screen:\n" .. text)
+	ok(text:find("Lua error[^\n]*cases%.breaks/folded[^\n]*planted: the screen broke"), "an error Wuber caught itself:\n" .. text)
+	ok(line("later", "Show: a declaration never places"), "a frame shown a moment later:\n" .. text)
 	ok(line("moves", "SetPoint: a declaration never places"), "a frame the declaration moved:\n" .. text)
 	eq(result, "error", "a run with broken states")
+end)
+
+test("gallery: a screen that is gone in one theme only is told, and that theme is named", function()
+	for _, themes in ipairs({ "classic,fel", "fel,classic" }) do
+		local text, result = layout("--declared " .. q(root .. "/tests/gallery/fixtures/cases") .. " --screen cases.theme --jobs 1 --themes " .. themes)
+		eq(result, "fail", themes .. ":\n" .. text)
+		ok(text:find("missing:[^\n]*%(in fel%)"), "the words, in fel:\n" .. text)
+		ok(not text:find("in classic", 1, true), "classic is fine:\n" .. text)
+	end
+end)
+
+test("gallery: an exception hides its own words only, and one that matches nothing is told", function()
+	local text, result = layout("--declared " .. q(root .. "/tests/gallery/fixtures/excuse") .. " --screen excuse. --locales deDE")
+	eq(result, "fail", "the grey line is still told:\n" .. text)
+	ok(text:find("excuse.lua: allow[1] (cut", 1, true) and text:find("matches nothing in deDE", 1, true), "and the exception is useless:\n" .. text)
+end)
+
+test("gallery: a window with no room for the wide form skips it, with no problem", function()
+	local text, result, shots = layout("--screen trips.empty --verbose", "2662x2089@1.5")
+	eq(result, "pass", text)
+	eq(shots, 1, "the folded one:\n" .. text)
+	ok(text:find("trips.empty/unfolded: skipped", 1, true), "the note:\n" .. text)
 end)
 
 test("gallery: a broken declaration stops the run, also when another screen was asked for", function()

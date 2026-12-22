@@ -245,17 +245,17 @@ local LIST = {
 	-------------------------------------------------------------------------
 	{ kind = "outside", key = "^Phone%.lua:%d+.- outside WuberFrame$", detail = "^[12]%d past the [tb]", reason = "the phone's status bar and home indicator stand on the phone's body, which is drawn round the window" },
 	{ kind = "outside", key = "^Phone%.lua:%d+ Frame outside Phone%.lua:%d+ Frame$", detail = "^2%d past the left", reason = "the signal bars hang left of the battery that places them, both in the status bar" },
-	{ kind = "outside", key = "^WuberMinimapButton outside Minimap$", detail = "^1?%d past", reason = "a minimap button rides on the minimap's rim, as every addon's does" },
 	{ kind = "outside", key = "^Home%.lua:%d+ Button outside Home%.lua:%d+%(Tokens%.lua%) Frame$", detail = "^14 past the top", reason = "the handle that drags Home's sheet reaches over its top edge, so it is easy to take hold of" },
 	{ kind = "outside", key = "^Ride%.lua:%d+%(Widgets%.lua%) Button outside Ride%.lua:%d+%(Tokens%.lua%) Frame$", detail = "past the bottom", reason = "the BALLER MODE button hangs under the pay card, on the ride screen's own ground" },
 	{ kind = "outside", screen = "^pay", key = "^Pay%.lua:%d+ Frame outside Ride%.lua:%d+%(Tokens%.lua%) Frame$", detail = "past the bottom", reason = "the five-star sign on the BALLER MODE row, which hangs under the pay card (above)" },
 	{ kind = "outside", key = "^Done%.lua:%d+ Frame outside Done%.lua:%d+%(Tokens%.lua%) Frame$", detail = "^34 past the top", reason = "the driver's round portrait stands half over the rating card's top edge" },
 	{ kind = "outside", key = "^Ride%.lua:%d+%(Effects%.lua%) Frame outside Ride%.lua:%d+ Frame$", reason = "the portal's glow spreads past the portal, over the ride screen" },
 	{ kind = "outside", key = "^Trips%.lua:%d+ Frame outside Trips%.lua:%d+ medal$", detail = "^5 past the right", reason = "the small Silver Badge sits on the level medal's rim" },
-	{ kind = "outside", key = " outside %? wuberEatsShot%a-Holder$", reason = "the checker's own stand for the Wuber Eats card and console (tests/layout/eats_screens.lua): no frame of the addon" },
 	-- real, found by this kind on its first run (22 Dec 2026), in translations with the languages pass's margin only: the 3.0 screen fixes it and
 	-- removes the entry
+	{ kind = "outside", locale = "deDE,ruRU,koKR,zhCN", key = "^Button%.lua:%d+%(Tokens%.lua%) title outside Build%.lua:%d+ hero$", known = "the big button in the Drive tab: when the line under it wraps, its title is lifted onto the top edge of the console's card" },
 	{ kind = "outside", locale = "deDE,frFR,esES,esMX,ptBR,ruRU,koKR,zhCN,zhTW", key = "^Pages%.lua:%d+%(Widgets%.lua%) Frame outside Rows%.lua:%d+%(Forms%.lua%) wuberRows$", known = "Settings, Size: the strip Small / Medium / Large / Fit my screen is wider than its card" },
+	{ kind = "outside", locale = "deDE,frFR,esES,esMX,ptBR,ruRU,koKR,zhCN,zhTW", key = "^Pages%.lua:%d+%(Widgets%.lua%) buttons%.%d+ cut at the side$", known = "the last button of that strip is cut off at the side with it" },
 	{ kind = "outside", locale = "deDE,frFR,esES,esMX,ptBR,ruRU,koKR,zhCN,zhTW", key = "^ThemePicker%.lua:%d+%(Widgets%.lua%) Frame outside Rows%.lua:%d+%(Forms%.lua%) wuberRows$", known = "Settings, the theme's effects: the Off / Low / Medium / High strip is wider than its card" },
 	{ kind = "outside", locale = "deDE,frFR,esES,esMX,ptBR,ruRU,koKR,zhCN,zhTW", key = "^Rows%.lua:%d+%(Widgets%.lua%) Button outside Rows%.lua:%d+%(Forms%.lua%) wuberRows$", known = "Settings, the window's width: Reset beside the strip reaches past its card" },
 	{ kind = "outside", locale = "deDE,frFR,esES,esMX,ptBR,ruRU,koKR,zhCN,zhTW", key = "^Moments%.lua:%d+%(Widgets%.lua%) Button outside Moments%.lua:%d+%(Forms%.lua%) card$", known = "the Pioneer claim card's button hangs under the card when its words wrap" },

@@ -342,6 +342,59 @@ def render(scene, name="scene", back=(24, 26, 32)):
     return canvas, problems
 
 
+def _light(rgb):
+    """how bright a colour is to the eye (0 to 1), as the web's contrast rule counts it"""
+    out = 0.0
+    for v, part in zip(rgb, (0.2126, 0.7152, 0.0722)):
+        v /= 255.0
+        out += part * (v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4)
+    return out
+
+
+CONTRAST = 2.0  # below this words are a stain, not words (the web asks 3 of large letters, 4.5 of small ones)
+HIDDEN = 0.08  # the share of the letters that may lie under something else
+
+
+def unreadable(scene):
+    """the words a screen must show ("must", tests/gallery/stage.lua) that nobody can read in the picture: [(words, why)]
+    Each is drawn three times over its own small place: as it is, without it, and with it on top of everything. Where it changes nothing
+    though it would on top, something is drawn over it; where it changes little, it has nearly the colour of what is behind it."""
+    out = []
+    for it in scene["items"]:
+        if not it.get("must"):
+            continue
+        l, b, r, t = it["box"]
+        if it.get("clip"):
+            l, b, r, t = max(l, it["clip"][0]), max(b, it["clip"][1]), min(r, it["clip"][2]), min(t, it["clip"][3])
+        if r - l < 1 or t - b < 1:
+            continue
+        near = [o for o in scene["items"] if o["box"][0] < r and o["box"][2] > l and o["box"][1] < t and o["box"][3] > b]
+        without = [o for o in near if o is not it]
+        words = dict(it, shadow=None)
+
+        def shot(items):
+            raw = render(dict(scene, crop=[l, b, r, t], items=items))[0].tobytes()
+            return [tuple(raw[i:i + 3]) for i in range(0, len(raw), 3)]
+
+        last = max(o["z"] for o in near)
+        behind, seen = shot(without), shot([words if o is it else o for o in near])
+        top = shot(without + [dict(words, z=list(last) + [1], a=1)])
+        ink = [i for i in range(len(behind)) if max(abs(x - y) for x, y in zip(top[i], behind[i])) >= 24]
+        if ink:
+            # (measured on the letters' full strokes, not on their soft edges)
+            full = max(max(abs(x - y) for x, y in zip(top[i], behind[i])) for i in ink)
+            ink = [i for i in ink if max(abs(x - y) for x, y in zip(top[i], behind[i])) >= 0.7 * full]
+            lost = sum(1 for i in ink if seen[i] == behind[i])
+            if lost > HIDDEN * len(ink):
+                out.append((it["must"], "something is drawn over %d%% of these words" % round(100.0 * lost / len(ink))))
+                continue
+        ratios = sorted((max(p, q) + 0.05) / (min(p, q) + 0.05) for p, q in ((_light(seen[i]), _light(behind[i])) for i in ink))
+        ratio = ratios[len(ratios) // 2] if ratios else 1.0
+        if ratio < CONTRAST:
+            out.append((it["must"], "these words hardly differ from what is behind them (contrast %.1f, at least %.0f)" % (ratio, CONTRAST)))
+    return out
+
+
 def selftest():
     """the check on made-up scenes: the 19 Dec picture fails, the same words wrapped in their box pass"""
     words = "Any class can run it: a Warlock friend or your own Warlock casts, you invite riders, set the price and press one big button."

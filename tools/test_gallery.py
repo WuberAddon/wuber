@@ -77,6 +77,19 @@ class Page(unittest.TestCase):
         self.assertEqual([len(r["problems"]) for r in rows], [0, 1], "an allowed one is no problem; the other is on its own picture")
         self.assertNotIn("{{", text)
 
+    def test_two_runs_never_share_a_folder(self):
+        first, second = gallery.options(["trips.empty"]).out, gallery.options(["trips.many"]).out
+        self.assertNotEqual(first, second)
+        self.assertEqual(gallery.options(["trips.empty", "--out", self.dir]).out, self.dir)
+        held = gallery.hold(self.dir)
+        self.assertIsNotNone(held)
+        self.assertIsNone(gallery.hold(self.dir), "a second run is told to wait")
+        self.assertEqual(gallery.main(["trips.empty", "--quick", "--no-pictures", "--out", self.dir]) if gallery.LUA else 2, 2)
+        held.close()
+        again = gallery.hold(self.dir)
+        self.assertIsNotNone(again, "free again once the first has ended")
+        again.close()
+
     def test_only_its_own_folders_are_cleared(self):
         mine = os.path.join(self.dir, "keep.txt")
         open(mine, "w").close()
@@ -117,6 +130,22 @@ class Drawing(unittest.TestCase):
         self.assertTrue(any(c[0] > 150 and c[2] < 60 for _, c in left), "red words on the left")
         self.assertTrue(any(c[2] > 150 and c[0] < 60 for _, c in right), "blue words on the right")
 
+    def words(self, colour=(1, 1, 1, 1), a=1, over=()):
+        card = self.box([1], [0, 0, 100, 100], [0.2, 0.1, 0.4])
+        text = {"k": "text", "z": [2], "a": a, "text": "Your gift", "size": 14, "color": list(colour), "rect": [5, 40, 95, 60], "box": [15, 42, 85, 58],
+                "lines": [{"text": "Your gift", "box": [15, 42, 85, 58]}], "must": "Your gift"}
+        SHOTS.SCALE = 2
+        return [why for _, why in SHOTS.unreadable({"crop": [0, 0, 100, 100], "items": [card, text] + list(over)})]
+
+    def test_words_nobody_can_read_are_told(self):
+        self.assertEqual(self.words(), [], "white words on a dark card")
+        self.assertEqual(self.words((0.65, 0.6, 0.75, 1)), [], "grey ones")
+        self.assertIn("hardly differ", self.words((0.2, 0.1, 0.4, 1))[0], "in the card's own colour")
+        self.assertIn("hardly differ", self.words(a=0.08)[0], "nearly see-through")
+        self.assertIn("drawn over", self.words(over=[self.box([3], [0, 0, 100, 100], [0.2, 0.1, 0.4])])[0], "a fill over them")
+        self.assertIn("drawn over", self.words(over=[self.box([3], [42, 42, 58, 58], [1, 0.8, 0.1])])[0], "an icon across the middle")
+        self.assertEqual(self.words(over=[self.box([3], [0, 0, 14, 100], [1, 0.8, 0.1])]), [], "an icon beside them")
+
     def test_the_games_own_art_shows_as_a_block(self):
         item = {"k": "tex", "z": 1, "a": 1, "box": [20, 20, 80, 80], "path": "Interface\\Icons\\NoSuch"}
         self.assertNotEqual(self.draw(item, blocks=True).getpixel((50, 50)), (0, 0, 0))
@@ -124,8 +153,11 @@ class Drawing(unittest.TestCase):
 
 
 @needs_pillow
-@unittest.skipIf(shutil.which(gallery.LUA) is None, "needs lua5.1")
+@unittest.skipIf(gallery.LUA is None, "needs lua5.1")
 class OneCommand(unittest.TestCase):
+    def test_the_program_is_named_by_its_full_path(self):
+        self.assertTrue(os.path.isabs(gallery.LUA), "a bare name (WUBER_LUA=lua5.1) does not start on every system: " + gallery.LUA)
+
     def test_a_builder_draws_one_screen(self):
         out = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, out)
@@ -136,7 +168,7 @@ class OneCommand(unittest.TestCase):
         self.assertIn("trips-folded__enUS.png", names, "a screen of the photo tour")
         self.assertTrue(any(n.startswith("wuberhour_list-") for n in names), "one of the late-font scenes: %s" % names)
         self.assertTrue(os.path.isfile(os.path.join(out, "index.html")))
-        self.assertFalse(os.path.isdir(os.path.join(out, gallery.LISTS)), "the drawing lists are cleared away")
+        self.assertEqual(sorted(os.listdir(out)), [".busy", gallery.PICTURES, "index.html"], "the drawing lists are not left behind")
         self.assertEqual(gallery.main(["nosuchscreen.", "--quick", "--out", out]), 2, "a name that matches nothing is no pass")
 
 

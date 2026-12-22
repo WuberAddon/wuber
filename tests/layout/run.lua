@@ -4,7 +4,8 @@
 --   Run.config({ w, h, ui, scale[, drive] }, { screens = { "trips", "side:driver" }, scenes = true })
 --     -> { hits, errors, broken, notes, words, shots, secs }   (words: { shot, n, budget, kind } per tour shot: the word rule)
 --   errors: Lua errors in the fake game; broken: the run itself went wrong (the checker threw, the tour did not
---   finish, a screen errored or a wanted screen got no shot); notes: the rest (a page that doesn't unfold here)
+--   finish, a screen errored or a wanted screen got no shot); notes: the rest (a page that doesn't unfold here); unused: exceptions of
+--   declared screens that matched nothing (opts.judgeUnused: only a run at the gate's own size and width of words can tell)
 --     opts.themes / opts.looks (lists of ids): the whole run once per look and theme (a hit says which: h.theme, h.look)
 --     opts.pictures = "<folder>": a drawing list of every shot (tests/gallery/scene.lua), res.pictures = { { shot, file, theme, look } }
 --   Run.shotList() -> { { id, side, title, views } } (the tour and the scenes)      Run.declaredList(): the declared screens
@@ -19,6 +20,7 @@ local TYPE = dofile(root .. "/tests/layout/type.lua")
 local TOFU = dofile(root .. "/tests/layout/tofu.lua")
 assert(loadfile(root .. "/tests/layout/inside.lua"))(H, E).wrap(E) -- the "outside" kind
 local Wear = dofile(root .. "/tests/gallery/wear.lua")
+local Words = assert(loadfile(root .. "/tests/gallery/words.lua"))(E)
 local Scene = assert(loadfile(root .. "/tests/gallery/scene.lua"))(H, E)
 local Declared = assert(loadfile(root .. "/tests/gallery/declared.lua"))(H, root)
 Run.Declared = Declared
@@ -113,11 +115,23 @@ local function wanted(sel, s)
 end
 Run.wanted = wanted
 
--- decl: the shot's own declaration, whose allow list (each entry with its reason) counts for its own shots only
-local function allowed(shot, h, decl)
-	for _, a in ipairs(decl and decl.allow or {}) do
-		if a.kind == h.kind and (not a.state or shot:find("." .. a.state .. "/", 1, true)) and (not a.key or h.key:find(a.key)) and (not a.detail or h.detail:find(a.detail))
-			and (not a.locale or (Run.locale and (", " .. a.locale:gsub("[,%s]+", ", ") .. ","):find(", " .. Run.locale .. ",", 1, true))) then
+local function listed(list, x) return x ~= nil and (", " .. list:gsub("[,%s]+", ", ") .. ","):find(", " .. x .. ",", 1, true) ~= nil end
+-- every text of this problem (two, when two texts overlap) is one of the words the entry names
+local function wordsFit(a, h, W)
+	if not a.words then return true end
+	local function named(text)
+		for _, want in ipairs(a.words) do if Words.is(W, want, text) then return true end end
+		return false
+	end
+	return h.text ~= nil and named(h.text) and (h.other == nil or named(h.other))
+end
+
+-- own: the shot's own declaration, { decl, W }, whose allow list (each entry with its reason) counts for its own shots only
+local function allowed(shot, h, own)
+	for _, a in ipairs(own and own.decl.allow or {}) do
+		if a.kind == h.kind and listed(a.state, shot:match("%.([^./]+)/")) and (not a.key or h.key:find(a.key)) and (not a.detail or h.detail:find(a.detail))
+			and (not a.locale or listed(a.locale, Run.locale)) and wordsFit(a, h, own.W) then
+			a.used = true
 			return a.reason or a.known, a.known ~= nil
 		end
 	end
@@ -152,7 +166,7 @@ function Run.wordHit(shot, n, words)
 	return hit, kind, budget
 end
 
-local function record(res, shot, hits, nwords, typeHits, decl, words)
+local function record(res, shot, hits, nwords, typeHits, own, words)
 	local seen = {}
 	local worn = Run.wearing or {}
 	for _, h in ipairs(typeHits or {}) do hits[#hits + 1] = h end
@@ -166,7 +180,7 @@ local function record(res, shot, hits, nwords, typeHits, decl, words)
 		if not seen[k] then
 			seen[k] = true
 			h.shot, h.theme, h.look = shot, worn.theme, worn.look
-			h.allowed, h.known = allowed(shot, h, decl)
+			h.allowed, h.known = allowed(shot, h, own)
 			res.hits[#res.hits + 1] = h
 		end
 	end
@@ -188,6 +202,10 @@ local function errorsFrom(res, w, from)
 		res.errors[#res.errors + 1] = e:match("^[^\n]*")
 	end
 	return #w.errors
+end
+-- Wuber catches its own errors (W.Error): the game's list never hears of them
+local function caughtBy(res, name, W)
+	for _, e in ipairs(W and W.errorLog or {}) do res.errors[#res.errors + 1] = ("%s: Wuber caught an error in %s: %s"):format(name, e.where, e.text:match("^[^\n]*")) end
 end
 
 -- The Lab's own tour shots for two Settings rows this tree removed for good ("Who summons" and "Report a bug"). The
@@ -370,6 +388,7 @@ local function tour(cfg, res, sel)
 		if not got[id] and not fine[id] then res.broken[#res.broken + 1] = "no shot of " .. id .. " (asked for)" end
 	end
 	errorsFrom(res, w, errs)
+	caughtBy(res, "the tour", W)
 	return n
 end
 
@@ -624,34 +643,55 @@ end }
 -- The declared screens (tests/gallery/screens): each state and width in a fake game of its own
 ---------------------------------------------------------------------------
 
-local Stage = assert(loadfile(root .. "/tests/gallery/stage.lua"))(H, E, { newClient = newClient, sizes = sizes, wear = function(c, wear) return Wear.put(c.W, wear) end })
+local Stage = assert(loadfile(root .. "/tests/gallery/stage.lua"))(H, E, { root = root, newClient = newClient, sizes = sizes, wear = function(c, wear) return Wear.put(c.W, wear) end })
 Run.Stage = Stage
 
 -- wears: every look and theme asked for; the screen is opened once and changes its clothes, as in Settings
-local function declaredShots(cfg, res, sel, wears)
+local function declaredShots(cfg, res, sel, wears, plain)
+	local ran = {} -- shot -> how many of its widths
 	for _, shot in ipairs(Declared.shots()) do
 		if wanted(sel, shot) then
 			for _, view in ipairs(shot.views) do
 				local name = shot.id .. "/" .. view
 				Run.wearing = nil
-				local ok, w, problems, note = pcall(Stage.run, shot, view, cfg, wears, function(c, wear, _, frame)
-					Run.wearing = wear
+				local W
+				local ok, w, note = pcall(Stage.run, shot, view, cfg, wears, function(c, wear, frame, judge)
+					Run.wearing, W = wear, c.W
 					local hits, _, nwords, fonts = E.check(c, { TL = TL, collect = Run.collectFn, within = shot.decl.parent ~= "screen" and frame or nil })
 					local more = TYPE.judge(fonts, TYPE.allowed(c)) or {}
 					for _, h in ipairs(TOFU.judge(fonts, root)) do more[#more + 1] = h end
-					record(res, name, hits, nwords, more, shot.decl, shot.state.words or shot.decl.words)
+					local problems, named = judge(fonts)
+					for _, h in ipairs(problems) do more[#more + 1] = h end
+					-- the picture says whether the words the state must show can be read (tools/gallery.py)
+					if Run.lastScene then for obj, words in pairs(named) do Run.lastScene.of[obj].must = words end end
+					record(res, name, hits, nwords, more, { decl = shot.decl, W = W }, shot.state.words or shot.decl.words)
 					picture(res, name, Run.lastScene)
 					res.shots = res.shots + 1
-					local seen = {}
-					for _, f in ipairs(fonts) do seen[#seen + 1] = f.text end
-					return seen
 				end)
-				if ok then
-					record(res, name, problems, nil, nil, shot.decl)
+				if not ok then res.broken[#res.broken + 1] = name .. ": " .. tostring(w)
+				else
 					if note then res.notes[#res.notes + 1] = name .. ": " .. note end
-					errorsFrom(res, w, 0)
-				else res.broken[#res.broken + 1] = name .. ": " .. tostring(w) end
+					if w then
+						errorsFrom(res, w, 0)
+						caughtBy(res, name, W)
+						ran[shot.id] = (ran[shot.id] or 0) + 1
+					end
+				end
 				Run.wearing = nil
+			end
+		end
+	end
+	-- an exception that matched nothing, though each of its states ran in both widths: it hides nothing any more and should go
+	if plain then
+		local all = {}
+		for _, shot in ipairs(Declared.shots()) do all[shot.id] = ran[shot.id] == #shot.views end
+		for _, d in ipairs(Declared.list()) do
+			for i, a in ipairs(d.allow or {}) do
+				local judged = not a.used and (not a.locale or listed(a.locale, Run.locale))
+				for s in a.state:gmatch("[^,%s]+") do judged = judged and all[d.id .. "." .. s] end
+				if judged then
+					res.unused[#res.unused + 1] = ("%s.lua: allow[%d] (%s: %s) matches nothing%s: take it out"):format(d.id, i, a.kind, a.reason or a.known, a.locale and " in " .. Run.locale or "")
+				end
 			end
 		end
 	end
@@ -677,7 +717,7 @@ end
 function Run.config(cfg, opts)
 	opts = opts or {}
 	local t0 = os.clock()
-	local res = { hits = {}, errors = {}, broken = {}, notes = {}, words = {}, shots = 0, screens = opts.screens }
+	local res = { hits = {}, errors = {}, broken = {}, notes = {}, unused = {}, words = {}, shots = 0, screens = opts.screens }
 	if opts.pictures then res.pictures, res.pictureDir, res.pictureTag = {}, opts.pictures, opts.pictureTag or "shot" end
 	local plainCheck = E.check
 	if opts.pictures then
@@ -740,7 +780,7 @@ function Run.config(cfg, opts)
 		end
 	end
 	Run.wearing = nil
-	if opts.scenes ~= false then declaredShots(cfg, res, opts.screens, wears) end
+	if opts.scenes ~= false then declaredShots(cfg, res, opts.screens, wears, opts.judgeUnused) end
 	E.check, Run.lastScene = plainCheck, nil
 	res.secs = os.clock() - t0
 	if res.probe then -- the learner's count: how many of the strings the sweep drew were never measured
