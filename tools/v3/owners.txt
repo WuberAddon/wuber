@@ -5,9 +5,12 @@
 #   does             what it is, for people
 #   owns  <path>     files only this part may change, add or delete. * = any name, ** = any depth. When two lines match a file the
 #                    more exact one wins, so "Wuber/UI/Clickers.lua" beats "Wuber/UI/**".
+#   shares <path>    files it may change beside their owner, unless a more exact line gives them to one part
+#   sorts old-tests  may take away any old test, not only those about its own files
 #   branches <name>  more branch names that count as this part (* allowed)
 #   turn  <branch>   only one branch of this part at a time: the one named here ("nobody" = none may start)
-#   lists <file>     test files named in that file belong to this part too, before any other line
+#   lists <file>     test files named in that file belong to this part too, before any other line. As long as the file is not there
+#                    join.py takes no branch but the joiner's and the one that brings it.
 #   proof <path>     tests the joiner always runs for this part, whatever it changed
 #   note  <path> : <text>   what the check tells somebody who changed that file and does not own it
 # Every part also owns its test folder tests/v3_<name>/ (new tests, its list of retired tests) and its gallery screens
@@ -220,6 +223,7 @@ part kit
   does   The rider app's kit: actions, blocks, floating cards
   owns   Wuber/UI/Kit.lua
   owns   tests/v3_foundation/kit_*
+  shares tests/v3_foundation/**
   note   Wuber/** : Every screen uses this. Ask its builder for what your screen lacks; do not copy the part into your screen.
 
 part layout
@@ -227,6 +231,7 @@ part layout
   owns   Wuber/Theme/Stack.lua
   owns   Wuber/Theme/Flow.lua
   owns   tests/v3_foundation/layout_*
+  shares tests/v3_foundation/**
   note   Wuber/** : Every screen uses this. Ask its builder for what your screen lacks; do not copy the part into your screen.
 
 part looktable
@@ -235,6 +240,7 @@ part looktable
   owns   Wuber/Theme/Skins/**
   owns   Wuber/Media/**
   owns   tests/v3_foundation/looktable_*
+  shares tests/v3_foundation/**
   note   Wuber/** : Every screen uses this. Ask its builder for what your screen lacks; do not copy the part into your screen.
 
 part controls
@@ -242,6 +248,7 @@ part controls
   owns   Wuber/Theme/Widgets.lua
   owns   Wuber/Theme/Forms.lua
   owns   tests/v3_foundation/controls_*
+  shares tests/v3_foundation/**
   note   Wuber/** : Every screen uses this. Ask its builder for what your screen lacks; do not copy the part into your screen.
 
 part motion
@@ -250,6 +257,7 @@ part motion
   owns   Wuber/FX/Effects.lua
   owns   Wuber/FX/Living/**
   owns   tests/v3_foundation/motion_*
+  shares tests/v3_foundation/**
   note   Wuber/** : Every screen uses this. Ask its builder for what your screen lacks; do not copy the part into your screen.
 
 part shell
@@ -259,6 +267,7 @@ part shell
   owns   Wuber/UI/Fold.lua
   owns   Wuber/UI/Driver/Screens.lua
   owns   tests/v3_foundation/shell_*
+  shares tests/v3_foundation/**
   note   Wuber/** : Every screen uses this. Ask its builder for what your screen lacks; do not copy the part into your screen.
 
 part foundation
@@ -310,6 +319,7 @@ part engine
   proof  tests/rides/*_test.lua
   proof  tests/reload/*_test.lua
   note   Wuber/** : Screen work changes no message, casting, trading or saved setting. What a screen needs from here is an engine pull request of its own.
+  note   tests/net/rings_rider_test.lua : The files that read the driver table are in tests/net/driver-readers.txt now, one a line: change your line there.
   note   tests/** : This test guards the engine. If your screen makes it fail, the screen is wrong until the engine builder says otherwise.
 
 part lab
@@ -336,6 +346,9 @@ part safety
   owns   .github/**
   owns   .gitattributes
   lists  tests/safety-tests.txt
+  sorts  old-tests
+  note   tests/fixtures/client/api/** : A game call Wuber did not make before needs a row here. Ask the safety builder for the row, or the joiner to lend you the file.
+  note   tests/net/rings_rider_test.lua : The files that read the driver table are in tests/net/driver-readers.txt now, one a line: change your line there.
   note   tests/** : This is a safety test or the fake game every test plays in. If your screen makes it fail, the screen is wrong until the safety builder says otherwise.
 
 part cut
@@ -343,6 +356,8 @@ part cut
 
 part joiner
   does   Merging finished branches, this file, and everything nobody else owns
+  # several finished branches put together by the joiner
+  branches claude/300-join-*
   # begun before this list was there; take the two lines out once they are joined
   branches claude/300-s1-*
   branches claude/300-s2-*
@@ -366,43 +381,67 @@ merged
   tests/layout/allow.lua            lua-row
   tests/layout/allow_languages.lua  lua-row
 
+# Lists of the above that let something through: every row a branch adds there, or raises, is printed by the check and by the join.
+watched
+  tools/globals-baseline.txt
+  tests/net/driver-readers.txt
+  tests/click-ratchet.txt
+
 # Written by a tool. No branch changes them; the joiner writes them new with  python tools/v3/join.py generated
 generated
   ARCHITECTURE.md                   lua5.1 tools/map.lua --write
   docs/localisation/KEYS.md         lua5.1 tools/i18n/i18n.lua keysmd
 
-# Tests from before version 3 that no part above owns. Any part may change them; one that is deleted must be named, with the reason,
-# in tests/v3_<part>/retired.txt. The joiner's report lists every one of them.
+# Tests from before version 3 that no part above owns. Any part may change a case in them. The check and the join print every one, with
+# the number of its tests before and after.
 old-tests
   tests/**
 
-# An old test may be deleted only by the one part it looks at (python tools/v3/owners.py reach <part>). What stands here does not count as
-# looking at a part: the parts every screen is built from, and the names a test uses to get to a page or to read a toast.
+# Taking an old test away: only by a part the test looks at (python tools/v3/owners.py reach <part>), and with a reason in
+# tests/v3_<part>/retired.txt. The whole file goes only when it looks at no other part; else the part takes out its own cases and writes
+# "fewer <file> <why>". A test of which nobody can tell what it looks at stays, unless safety (sorts old-tests) or the joiner takes it.
+# The parts named here are not "another part": every screen is built from them. The names below them are ways to get to a page or to read
+# a toast, and say nothing about what a test is for.
 shared
   kit layout looktable controls motion shell foundation
   UI.Toast UI.ToastShowing UI.EndCoach UI.ShowDrive UI.OpenSettings UI.CloseSettings UI.UpdateSettings UI.settings D.ShowScreen D.ShowSheet D.RefreshNow
 
 # Files lent to a branch:  <path>  <branch>  <why>
-# Until the branch is joined only it may change them, not even their owner. join.py takes its lines out when it joins the branch.
+# Until the branch is joined only it may change them, not even their owner. A file may be lent to two branches: they are joined one after
+# the other, and the second settles what clashes. join.py takes the lines of a branch out when its work goes in, also as part of another branch.
 loans
-  Wuber/UI/Bird.lua                  claude/300-cut-bird      moves code between these files
-  Wuber/UI/InFlight.lua              claude/300-cut-bird      moves code between these files
-  Wuber/UI/Kit.lua                   claude/300-cut-bird      moves code between these files
-  Wuber/UI/Rider/Done.lua            claude/300-cut-rider     moves code between these files
-  Wuber/UI/Rider/ListBar.lua         claude/300-cut-rider     moves code between these files
-  Wuber/UI/Rider/Confirm.lua         claude/300-cut-rider     moves code between these files
-  Wuber/UI/Rider/Ride.lua            claude/300-cut-rider     moves code between these files
-  Wuber/UI/Rider/Booking.lua         claude/300-cut-rider     moves code between these files
-  Wuber/UI/Rider/Home.lua            claude/300-cut-rider     moves code between these files
-  Wuber/UI/Moments.lua               claude/300-cut-rider     moves code between these files
-  Wuber/UI/Eats/Shop.lua             claude/300-cut-rider     moves code between these files
-  Wuber/UI/Eats/Console.lua          claude/300-cut-rider     moves code between these files
-  Wuber/UI/Driver/Build.lua          claude/300-cut-driver    moves code between these files
-  Wuber/UI/Driver/Draw.lua           claude/300-cut-driver    moves code between these files
-  Wuber/UI/Driver/State.lua          claude/300-cut-driver    moves code between these files
-  Wuber/UI/Driver/Console.lua        claude/300-cut-driver    moves code between these files
-  Wuber/UI/Driver/Decide.lua         claude/300-cut-driver    moves code between these files
-  Wuber/UI/Settings/Pages.lua        claude/300-cut-settings  moves code between these files
-  Wuber/UI/Settings/Panel.lua        claude/300-cut-settings  moves code between these files
-  Wuber/UI/Settings/Rows.lua         claude/300-cut-settings  moves code between these files
-  Wuber/UI/Settings/ThemePicker.lua  claude/300-cut-settings  moves code between these files
+  Wuber/UI/Bird.lua                          claude/300-cut-rider     moves code between these files
+  Wuber/UI/InFlight.lua                      claude/300-cut-rider     moves code between these files
+  Wuber/UI/Kit.lua                           claude/300-cut-rider     moves code between these files
+  Wuber/UI/Rider/Done.lua                    claude/300-cut-rider     moves code between these files
+  Wuber/UI/Rider/ListBar.lua                 claude/300-cut-rider     moves code between these files
+  Wuber/UI/Rider/Confirm.lua                 claude/300-cut-rider     moves code between these files
+  Wuber/UI/Rider/Ride.lua                    claude/300-cut-rider     moves code between these files
+  Wuber/UI/Rider/Booking.lua                 claude/300-cut-rider     moves code between these files
+  Wuber/UI/Rider/Home.lua                    claude/300-cut-rider     moves code between these files
+  Wuber/UI/Moments.lua                       claude/300-cut-rider     moves code between these files
+  Wuber/UI/Eats/Shop.lua                     claude/300-cut-rider     moves code between these files
+  Wuber/UI/Eats/Console.lua                  claude/300-cut-rider     moves code between these files
+  Wuber/UI/Kit.lua                           claude/300-kit           builds on the moved placing of cards
+  Wuber/UI/Bird.lua                          claude/300-kit           builds on the moved placing of cards
+  Wuber/UI/InFlight.lua                      claude/300-kit           builds on the moved placing of cards
+  Wuber/UI/Moments.lua                       claude/300-engine        today's bounty moves into the engine
+  Wuber/UI/Rider/Done.lua                    claude/300-engine        today's bounty moves into the engine
+  Wuber/UI/Rider/Home.lua                    claude/300-engine        today's bounty moves into the engine
+  Wuber/UI/Driver/Build.lua                  claude/300-cut-driver    moves code between these files
+  Wuber/UI/Driver/Draw.lua                   claude/300-cut-driver    moves code between these files
+  Wuber/UI/Driver/State.lua                  claude/300-cut-driver    moves code between these files
+  Wuber/UI/Driver/Console.lua                claude/300-cut-driver    moves code between these files
+  Wuber/UI/Driver/Decide.lua                 claude/300-cut-driver    moves code between these files
+  Wuber/UI/Settings/Pages.lua                claude/300-cut-settings  moves code between these files
+  Wuber/UI/Settings/Panel.lua                claude/300-cut-settings  moves code between these files
+  Wuber/UI/Settings/Rows.lua                 claude/300-cut-settings  moves code between these files
+  Wuber/UI/Settings/ThemePicker.lua          claude/300-cut-settings  moves code between these files
+  tests/r56/cuts_test.lua                    claude/300-cut-rider     names files whose code moved
+  docs/MODULE-GUIDE.md                       claude/300-cut-driver    names files whose code moved
+  tests/drive/button_test.lua                claude/300-cut-driver    names files whose code moved
+  tests/drive/danger_words_test.lua          claude/300-cut-driver    names files whose code moved
+  tests/fixtures/alpha-known.txt             claude/300-cut-driver    names files whose code moved
+  docs/MODULE-GUIDE.md                       claude/300-cut-settings  names files whose code moved
+  tests/lib/files.lua                        claude/300-cut-settings  names files whose code moved
+  tests/r56/cuts_test.lua                    claude/300-cut-settings  names files whose code moved

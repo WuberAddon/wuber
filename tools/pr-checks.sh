@@ -128,11 +128,12 @@ cd "$dir" || exit 2
 mkdir -p tests/out
 out=tests/out
 fail=0
-# a version 3 work branch (claude/300-...) may change only the files its part owns (tools/v3/README.md); any other branch: nothing happens here
+# a version 3 work branch (claude/300-...) may change only the files its part owns (tools/v3/README.md). Any other branch passes, but one that
+# grew out of claude/300-base: its name is wrong
 if [ "$plan" = 0 ] && [ -f tools/v3/owners.py ]; then
   case "$(git symbolic-ref --short -q HEAD)" in
-    claude/300-base) ;;
-    claude/300-*) "$PY" tools/v3/owners.py check || { echo "pr-checks: FAIL: files this branch may not change (above)"; exit 1; } ;;
+    ""|main|release/*|claude/300-base) ;;
+    *) "$PY" tools/v3/owners.py check || { echo "pr-checks: FAIL: files this branch may not change, or a wrong branch name (above)"; exit 1; } ;;
   esac
 fi
 # the lab addon checked is the worktree's own (suite-par.sh would take the one beside the script that runs it)

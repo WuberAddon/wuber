@@ -1,46 +1,46 @@
 # Every addon file outside the ring files that reads the driver table (W.drivers, W.DriversSorted, W.DriverList), and on how many lines.
 # Checked by tests/net/rings_rider_test.lua, whose comments tell what each does with a "told" row (a driver known only from hearsay):
 # it may be shown, but never leads to a toast, save, send, count, auto-pick, booking or payment.
-# <file under Wuber/><tab><lines><tab><what it does with a told row; needed for a new line>
-Drive/AutoLines.lua	1
-Drive/AutoReply.lua	2
-Drive/Book.lua	1
-Drive/Leads.lua	1
-Drive/Log.lua	1
-Drive/Queue.lua	1
-FX/Nameplates.lua	6
-Net/Base.lua	3
-Net/Beacons.lua	17
-Net/Bounty.lua	1
-Net/BusyZones.lua	1
-Net/ChannelSlots.lua	2
-Net/Clickers.lua	1
-Net/Discovery.lua	14
-Net/DriverList.lua	11
-Net/Explore.lua	2
-Net/Favourites.lua	8
-Net/Flights.lua	8
-Net/ForYou.lua	4
-Net/GroupFinder.lua	1
-Net/Heard.lua	3
-Net/Inbox.lua	4
-Net/Outreach.lua	7
-Net/Provider.lua	1
-Net/Rides.lua	8
-UI/Bird.lua	1
-UI/Bug.lua	2
-UI/Commands.lua	1
-UI/Driver/Demand.lua	2
-UI/Driver/Reach.lua	1
-UI/Driver/Sheets.lua	1
-UI/Kit.lua	7
-UI/Map/Base.lua	6
-UI/Minimap.lua	1
-UI/Moments.lua	1
-UI/Rider/Home.lua	2
-UI/Rider/ListBar.lua	3
-UI/Rider/ScrollHop.lua	5
-UI/Secure.lua	3
-UI/Settings/Rows.lua	1
-UI/Stow/Card.lua	2
-UI/Window.lua	1
+# <file under Wuber/><tab><lines><tab><what it does with a told row>. The test refuses a line without the last column.
+Drive/AutoLines.lua	1	read it before 3.0
+Drive/AutoReply.lua	2	read it before 3.0
+Drive/Book.lua	1	read it before 3.0
+Drive/Leads.lua	1	read it before 3.0
+Drive/Log.lua	1	read it before 3.0
+Drive/Queue.lua	1	read it before 3.0
+FX/Nameplates.lua	6	read it before 3.0
+Net/Base.lua	3	read it before 3.0
+Net/Beacons.lua	17	read it before 3.0
+Net/Bounty.lua	1	read it before 3.0
+Net/BusyZones.lua	1	read it before 3.0
+Net/ChannelSlots.lua	2	read it before 3.0
+Net/Clickers.lua	1	read it before 3.0
+Net/Discovery.lua	14	read it before 3.0
+Net/DriverList.lua	11	read it before 3.0
+Net/Explore.lua	2	read it before 3.0
+Net/Favourites.lua	8	read it before 3.0
+Net/Flights.lua	8	read it before 3.0
+Net/ForYou.lua	4	read it before 3.0
+Net/GroupFinder.lua	1	read it before 3.0
+Net/Heard.lua	3	read it before 3.0
+Net/Inbox.lua	4	read it before 3.0
+Net/Outreach.lua	7	read it before 3.0
+Net/Provider.lua	1	read it before 3.0
+Net/Rides.lua	8	read it before 3.0
+UI/Bird.lua	1	read it before 3.0
+UI/Bug.lua	2	read it before 3.0
+UI/Commands.lua	1	read it before 3.0
+UI/Driver/Demand.lua	2	read it before 3.0
+UI/Driver/Reach.lua	1	read it before 3.0
+UI/Driver/Sheets.lua	1	read it before 3.0
+UI/Kit.lua	7	read it before 3.0
+UI/Map/Base.lua	6	read it before 3.0
+UI/Minimap.lua	1	read it before 3.0
+UI/Moments.lua	1	read it before 3.0
+UI/Rider/Home.lua	2	read it before 3.0
+UI/Rider/ListBar.lua	3	read it before 3.0
+UI/Rider/ScrollHop.lua	5	read it before 3.0
+UI/Secure.lua	3	read it before 3.0
+UI/Settings/Rows.lua	1	read it before 3.0
+UI/Stow/Card.lua	2	read it before 3.0
+UI/Window.lua	1	read it before 3.0

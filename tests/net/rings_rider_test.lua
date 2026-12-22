@@ -392,10 +392,13 @@ end)
 -- (2.9.5: PlaceSummary asks whether my OWN key is in the table, so my own beacon is not counted twice; no other row is used)
 -- The list itself is tests/net/driver-readers.txt, one reader a line, so that two changes that each add a reader do not clash
 -- (tools/v3/merge_lists.py). A new reader says there, in a few words, what it does with a told row.
-local READERS = {}
+local READERS, UNSAID = {}, {}
 for line in (assert(R.readFile(T.dir .. "/net/driver-readers.txt")) .. "\n"):gmatch("([^\n]*)\n") do
-	local rel, n = line:match("^([^#\t]+)\t(%d+)")
-	if rel then READERS[rel] = tonumber(n) end
+	local rel, n, why = line:match("^([^#\t]+)\t(%d+)\t?([^\t]*)$")
+	if rel then
+		READERS[rel] = tonumber(n)
+		if not why:find("%S+%s+%S+") then UNSAID[#UNSAID + 1] = rel end
+	end
 end
 
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
@@ -424,6 +427,7 @@ test("rings rider: the readers of the driver table are the ones decided on: a ne
 	for rel, n in pairs(READERS) do
 		if not found[rel] then problems[#problems + 1] = rel .. ": decided " .. n .. ", found none" end
 	end
+	for _, rel in ipairs(UNSAID) do problems[#problems + 1] = rel .. ": tests/net/driver-readers.txt does not say what it does with a told row (third column)" end
 	table.sort(problems)
 	eq(table.concat(problems, "\n"), "", "a reader of the driver table appeared or went: decide whether it may act on a told row (a row from hearsay: no toast, save, send, count, auto-pick, booking), put it in the reader table of 06-rider-side.md, then update tests/net/driver-readers.txt")
 end)

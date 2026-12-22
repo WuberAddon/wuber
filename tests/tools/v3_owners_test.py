@@ -29,6 +29,11 @@ part kit
   does   Kit
   owns   Wuber/UI/Kit.lua
   owns   tests/v3_foundation/kit_*
+  shares tests/v3_foundation/**
+part controls
+  does   Buttons
+  owns   Wuber/Theme/Widgets.lua
+  shares tests/v3_foundation/**
 part foundation
   does   Shared
   branches claude/300-s2-*
@@ -39,20 +44,28 @@ part engine
 part safety
   does   Safety
   lists  tests/safety-tests.txt
+  sorts  old-tests
 part joiner
   does   Joins
   owns   **
   owns   tests/run.lua
 merged
   Wuber/Locales/*.lua   language
+  tests/click-ratchet.txt   column-2
+  tools/globals-baseline.txt   whole-line
+watched
+  tests/click-ratchet.txt
+  tools/globals-baseline.txt
 generated
   ARCHITECTURE.md   lua5.1 tools/map.lua --write
 old-tests
   tests/**
 shared
-  kit foundation
+  kit controls foundation
   UI.ShowDrive
 loans
+  Wuber/UI/Lent.lua  claude/300-trips-list  one
+  Wuber/UI/Lent.lua  claude/300-kit  two
   Wuber/UI/Window.lua  claude/300-trips-list  wants a wider list
 """
 
@@ -61,9 +74,31 @@ def rules(extra="", listed="r56/* 109\nui/pay_test 3  # paying\n"):
     return O.Rules(RULES + extra, lambda f: listed)
 
 
-def judge(branch, *changed, retired=""):
-    problems, facts = O.judge(rules(), branch, [c if isinstance(c, tuple) else ("M", c, "100644") for c in changed], retired)
-    return [(p, what) for p, what, _ in problems]
+class Seen:
+    """a Sight that knows what the test says: which parts a test looks at, its tests before and now, the files with conflict markers"""
+
+    def __init__(self, looks=("trips",), tests=(3, 3), marked=()):
+        self._looks, self._tests, self.marked = set(looks), tests, set(marked)
+
+    def looks(self, path):
+        return self._looks
+
+    def tests(self, path):
+        return self._tests
+
+    def checks(self, path):
+        return self._tests
+
+    def rows(self):
+        return []
+
+
+def full(branch, *changed, retired="", sight=None):
+    return O.judge(rules(), branch, [c if isinstance(c, tuple) else ("M", c, "100644") for c in changed], retired, sight or Seen())
+
+
+def judge(branch, *changed, **kw):
+    return [(p, what) for p, what, _ in full(branch, *changed, **kw)[0]]
 
 
 class Owner(unittest.TestCase):
@@ -108,7 +143,7 @@ class Judge(unittest.TestCase):
                 self.assertIn("belongs to %s (" % who, what)
 
     def test_the_message_says_who_and_what_to_do(self):
-        problems, facts = O.judge(rules(), "claude/300-trips", [("M", "Wuber/UI/Secure.lua", "100644")])
+        problems, facts = full("claude/300-trips", "Wuber/UI/Secure.lua")
         text = O.report("claude/300-trips", facts["part"], problems)
         self.assertIn('branch claude/300-trips (part "trips") changes 1 file it may not', text)
         self.assertIn("Wuber/UI/Secure.lua belongs to slots (Buttons that ask)", text)
@@ -132,16 +167,68 @@ class Judge(unittest.TestCase):
             "Wuber/UI/Secure.lua": "-- Module: UI.Secure\n-- API: UI.Ask, UI.Both\n",
             "Wuber/UI/Kit.lua": "-- Module: UI.Kit\n-- API: UI.state\n"})
         for text, want in {"W.UI.BuildTrips()": {"trips"}, 'W.Mod("UI.Rider.Trips").x': {"trips"}, 'read("../Wuber/UI/Trips.lua")': {"trips"},
-                           "UI.Ask() UI.BuildTrips()": {"trips", "slots"}, "UI.Both() UI.state UI.ShowDrive()": set(), 'W.Mod("UI.Kit")': set(),
+                           "UI.Ask() UI.BuildTrips()": {"trips", "slots"}, "UI.Both() UI.ShowDrive()": set(), 'W.Mod("UI.Kit") UI.state': {"kit"},
                            "UI.BuildTripsAll() UI.TooLate() D.NotMine()": set()}.items():
             self.assertEqual(x.of(text), want, text)
 
-    def test_an_old_test_that_looks_at_another_part_stays(self):
-        gone, line = [("D", "tests/ui/bug_test.lua", "000000")], "tests/ui/bug_test.lua  the page is new\n"
-        for looks, want in ((set(), 0), ({"trips"}, 0), ({"trips", "slots"}, 1), ({"engine"}, 1)):
-            problems, _ = O.judge(rules(), "claude/300-trips", gone, line, {"tests/ui/bug_test.lua": looks})
-            self.assertEqual(len(problems), want, looks)
-        self.assertIn("looks at other parts too: slots", O.judge(rules(), "claude/300-trips", gone, line, {"tests/ui/bug_test.lua": {"trips", "slots"}})[0][0][1])
+    def test_an_old_test_goes_only_with_the_part_it_looks_at(self):
+        gone, line = ("D", "tests/ui/bug_test.lua", "000000"), "tests/ui/bug_test.lua  the page is new\n"
+        for branch, looks, want in (("trips", {"trips"}, None), ("trips", {"trips", "kit"}, None), ("trips", {"trips", "slots"}, "looks at other parts too: slots"),
+                                    ("trips", {"engine"}, "does not look at your part: it looks at engine"), ("trips", set(), "nobody can tell which part"),
+                                    ("trips", {"kit"}, "only at what every screen uses (kit)"), ("kit", {"kit"}, None), ("kit", {"kit", "trips"}, "other parts too: trips"),
+                                    ("safety", set(), None), ("safety", {"engine", "trips"}, None)):
+            got = judge("claude/300-" + branch, gone, retired=line, sight=Seen(looks))
+            self.assertEqual(len(got), 1 if want else 0, (branch, looks, got))
+            if want:
+                self.assertIn(want, got[0][1])
+
+    def test_an_old_test_file_does_not_lose_tests_in_silence(self):
+        line = "fewer tests/ui/bug_test.lua  two of my own cases\n"
+        for branch, looks, tests, retired, want in (
+                ("trips", {"slots"}, (12, 1), "", "loses 11 of its 12 tests, and it does not look at your part: it looks at slots"),
+                ("trips", {"slots"}, (12, 1), line, "does not look at your part"), ("trips", set(), (12, 11), line, "nobody can tell"),
+                ("trips", {"trips", "slots"}, (12, 10), "", "loses 2 of its 12 tests, and it looks at other parts too: slots"),
+                ("trips", {"trips", "slots"}, (12, 10), "tests/ui/bug_test.lua  two of my cases\n", "looks at other parts too"),
+                ("trips", {"trips", "slots"}, (12, 10), "fewer tests/ui/bug_test.lua mine\n", "looks at other parts too"),
+                ("trips", {"trips", "slots"}, (12, 10), line, None), ("trips", {"trips"}, (12, 10), "", None), ("trips", {"slots"}, (12, 12), "", None),
+                ("trips", {"slots"}, (12, 13), "", None), ("trips", {"trips"}, (12, 0), line, "no test left in it (it had 12)"),
+                ("safety", {"slots"}, (12, 10), "", "loses 2 of its 12 tests without a word"), ("safety", {"slots"}, (12, 10), line, None),
+                ("joiner", {"slots"}, (12, 0), "", None)):
+            got = judge("claude/300-" + branch, "tests/ui/bug_test.lua", retired=retired, sight=Seen(looks, tests))
+            self.assertEqual(len(got), 1 if want else 0, (branch, looks, tests, got))
+            if want:
+                self.assertIn(want, got[0][1])
+        self.assertEqual(full("claude/300-trips", "tests/ui/bug_test.lua", sight=Seen(tests=(12, 10)))[1]["old"],
+                         ["old test changed: tests/ui/bug_test.lua (12 tests before, 10 now), 12 checks before, 10 now"])
+
+    def test_what_counts_as_a_test(self):
+        text = """local test = T.test
+local function test(name, fn) end
+-- test("off")
+--[[ test("off too") ]]
+test("a", function() eq(1, 1) ok(x) T.eq(2, 2) end)
+T.test ("b", function() assert(x) end)
+pending("c") mytest("d") x.latest("e") contest("f")
+"""
+        self.assertEqual(O.cases(text), (2, 4))
+
+    def test_a_test_that_nothing_would_run(self):
+        for path, tests, want in (("tests/v3_trips/pages/deep_test.lua", (0, 0), "call it tests/v3_trips/deep_test.lua"), ("tests/v3_trips/pages/deep.lua", (0, 2), "tests/v3_trips/deep_test.lua"),
+                                  ("tests/v3_trips/trips_tests.lua", (0, 2), "tests/v3_trips/trips_test.lua"), ("tests/v3_trips/test_trips.lua", (0, 2), "tests/v3_trips/trips_test.lua"),
+                                  ("tests/v3_trips/setup.lua", (0, 0), None), ("tests/v3_trips/data/setup.lua", (0, 0), None), ("tests/v3_trips/a_test.lua", (0, 2), None)):
+            got = full("claude/300-trips", ("A", path, "100644"), sight=Seen(tests=tests))[0]
+            self.assertEqual(len(got), 1 if want else 0, (path, got))
+            if want:
+                self.assertEqual(got[0][1], "has tests in it that never run")
+                self.assertIn(want, got[0][2])
+        self.assertEqual(judge("claude/300-trips", ("D", "tests/v3_trips/pages/deep_test.lua", "000000")), [])
+        self.assertEqual(judge("claude/300-joiner-x", ("A", "tests/v3_joiner/lists/ui/x_test.lua", "100644")), [])
+        self.assertEqual(len(judge("claude/300-joiner-x", ("A", "tests/v3_trips/pages/x_test.lua", "100644"))), 1)
+
+    def test_conflict_markers_are_a_fault_for_everybody(self):
+        for b in ("trips", "joiner-x"):
+            (_, what), = judge("claude/300-" + b, "tests/click-ratchet.txt", sight=Seen(marked=["tests/click-ratchet.txt"]))
+            self.assertIn("unfinished merge", what)
 
     def test_one_slot_branch_at_a_time(self):
         self.assertEqual(judge("claude/300-slots-request", "Wuber/UI/Secure.lua"), [])
@@ -152,6 +239,16 @@ class Judge(unittest.TestCase):
         self.assertIn("belongs to foundation", judge("claude/300-trips", "Wuber/UI/Fold.lua")[0][1])
         self.assertIn("lent to claude/300-trips-list", judge("claude/300-trips", "Wuber/UI/Window.lua")[0][1])
         self.assertIn("lent to claude/300-trips-list", judge("claude/300-foundation", "Wuber/UI/Window.lua")[0][1])
+
+    def test_a_file_lent_to_two_is_for_both(self):
+        for b, n in (("trips-list", 0), ("kit", 0), ("kit-two", 1), ("foundation", 1)):
+            self.assertEqual(len(judge("claude/300-" + b, "Wuber/UI/Lent.lua")), n, b)
+        self.assertIn("lent to claude/300-trips-list and claude/300-kit", judge("claude/300-foundation", "Wuber/UI/Lent.lua")[0][1])
+
+    def test_the_shared_parts_have_one_test_folder(self):
+        for b, path, n in (("controls", "tests/v3_foundation/list_test.lua", 0), ("kit", "tests/v3_foundation/list_test.lua", 0), ("trips", "tests/v3_foundation/list_test.lua", 1),
+                           ("kit", "tests/v3_foundation/kit_a_test.lua", 0), ("controls", "tests/v3_foundation/kit_a_test.lua", 1)):
+            self.assertEqual(len(judge("claude/300-" + b, path)), n, (b, path))
 
     def test_a_branch_of_no_part_fails_even_with_no_file(self):
         self.assertIn("no part of version 3", judge("claude/300-nobody")[0][1])
@@ -235,7 +332,8 @@ class Repo(unittest.TestCase):
     def test_deleting_an_old_test_asks_the_base_what_it_looks_at(self):
         self.put("Wuber/UI/Secure.lua", "-- Module: UI.Secure\n-- API: UI.Ask\n")
         self.put("tests/ui/a_test.lua", "UI.Ask()\n")
-        self.put("tests/ui/b_test.lua", "nothing\n")
+        self.put("tests/ui/b_test.lua", "W.Mod('x') UI.BuildTrips()\n")
+        self.put("Wuber/UI/Trips.lua", "-- Module: UI.Trips\n-- API: UI.BuildTrips\n")
         self.commit("tests")
         self.git("checkout", "-q", "-b", "claude/300-trips")
         self.put("tests/v3_trips/retired.txt", "tests/ui/a_test.lua  not needed now\ntests/ui/b_test.lua  not needed now\n")
@@ -247,9 +345,79 @@ class Repo(unittest.TestCase):
         for _ in "ab":  # not committed, then committed
             code, text = self.check(*(["--branch", "claude/300-trips"] if _ == "b" else []))
             self.assertEqual(code, 1, text)
-            self.assertIn("tests/ui/a_test.lua is an old test that looks at other parts too: slots", text)
+            self.assertIn("tests/ui/a_test.lua is an old test and is deleted, and it does not look at your part: it looks at slots", text)
             if _ == "a":
                 self.commit("gone")
+
+    def test_from_a_folder_inside_it_sees_the_same(self):
+        self.git("checkout", "-q", "-b", "claude/300-trips")
+        self.put("tests/v3_trips/new_test.lua", "test('a')\n")
+        inside = os.path.join(self.d, "tests", "v3_trips")
+        self.assertEqual(self.check("--repo", inside)[0], 0)
+        self.put("Wuber/UI/New.lua", "2\n")
+        code, text = self.check("--repo", inside)
+        self.assertEqual(code, 1)
+        self.assertIn("Wuber/UI/New.lua belongs to foundation", text)
+        self.assertNotIn("new_test", text)
+
+    def test_a_wrong_name_on_version_3_work(self):
+        self.git("branch", "main")
+        self.put("Wuber/UI/Trips.lua", "2\n")
+        self.commit("only on the base")
+        for b in ("claude/301-trips", "claude/300_trips", "claude/v3-trips"):
+            self.git("checkout", "-q", "-b", b, "claude/300-base")
+            code, text = self.check()
+            self.assertEqual(code, 1, b)
+            self.assertIn("so it is version 3 work, and its name does not begin with", text)
+        for b, start in (("claude/fix", "main"), ("release/3.0.0", "claude/300-base")):
+            self.git("checkout", "-q", "-b", b, start)
+            self.assertEqual(self.check()[0], 0, b)
+        self.git("checkout", "-q", "--detach", "claude/300-base")
+        self.assertEqual(self.check()[0], 0)
+        self.git("branch", "-f", "main", "claude/300-base")  # version 3 is out: nothing to say any more
+        self.git("checkout", "-q", "claude/301-trips")
+        self.assertEqual(self.check()[0], 0)
+
+    def test_it_reads_the_tests_the_markers_and_the_watched_lists(self):
+        self.put("Wuber/UI/Secure.lua", "-- Module: UI.Secure\n-- API: UI.Ask\n")
+        self.put("tests/ui/a_test.lua", "test('a') UI.Ask()\ntest('b')\n")
+        self.put("tests/click-ratchet.txt", "# n\n1\ta.lua\n3\tb.lua\n4\tc.lua\n")
+        self.put("tools/globals-baseline.txt", "read A\n")
+        self.commit("tests")
+        self.git("checkout", "-q", "-b", "claude/300-trips")
+        self.put("tests/click-ratchet.txt", "# n\n1\ta.lua\n2\tb.lua\n5\tc.lua\n1\td.lua\n")
+        self.put("tools/globals-baseline.txt", "read A\nread CastSpellByName\n")
+        for _ in "ab":  # not committed, then committed
+            code, text = self.check(*(["--branch", "claude/300-trips"] if _ == "b" else []))
+            self.assertEqual(code, 0, text)
+            self.assertEqual([l.strip() for l in text.split("\n") if l.startswith("  ")],
+                             ["tests/click-ratchet.txt: raised from 4: 5  c.lua", "tests/click-ratchet.txt: new: 1  d.lua", "tools/globals-baseline.txt: new: read CastSpellByName"])
+            self.commit("rows") if _ == "a" else None
+        self.put("tests/ui/a_test.lua", "test('a') UI.Ask()\n")
+        self.put("tests/v3_trips/x.txt", "a\n<<<<<<< HEAD\nb\n=======\nc\n>>>>>>> x\n")
+        self.put("tools/globals-baseline.txt", "<<<<<<< HEAD\nread A\n>>>>>>> x\n")
+        for _ in "ab":
+            code, text = self.check(*(["--branch", "claude/300-trips"] if _ == "b" else []))
+            self.assertEqual(code, 1, text)
+            self.assertIn("tests/ui/a_test.lua loses 1 of its 2 tests, and it does not look at your part: it looks at slots", text)
+            for f in ("tests/v3_trips/x.txt", "tools/globals-baseline.txt"):
+                self.assertIn(f + " has the marks of an unfinished merge", text)
+            self.commit("worse") if _ == "a" else None
+
+    def test_a_list_of_tests_that_is_not_there_is_said(self):
+        for f in ("Wuber/UI/Secure.lua", "Wuber/Theme/Widgets.lua", "Wuber/UI/Lent.lua", "Wuber/UI/Window.lua", "Wuber/Locales/deDE.lua", "tests/click-ratchet.txt", "tools/globals-baseline.txt", "ARCHITECTURE.md"):
+            self.put(f, "x\n")
+        self.assertEqual(O.self_check(self.d), [])
+        self.assertEqual(O.lists_missing(self.d), ["tests/safety-tests.txt"])
+        out, old = io.StringIO(), sys.stdout
+        sys.stdout = out
+        try:
+            self.assertEqual(O.main(["self", "--repo", self.d]), 1)
+            self.put("tests/safety-tests.txt", "r56/* 1\n")
+            self.assertEqual(O.main(["self", "--repo", self.d]), 0)
+        finally:
+            sys.stdout = old
+        self.assertIn("tests/safety-tests.txt is not there", out.getvalue())
 
     def test_other_branches_are_left_alone(self):
         for b in ("main", "claude/299-x", "release/2.9.6"):

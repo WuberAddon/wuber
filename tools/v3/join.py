@@ -31,6 +31,7 @@ import traceback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import merge_lists  # noqa: E402
 import owners  # noqa: E402
 
 BASE, RULES, MERGED, GENERATED = owners.BASE, owners.RULES, owners.MERGED, owners.GENERATED
@@ -219,7 +220,7 @@ def merge_setup(rules, tmp):
 
 
 def merge(wt, commit, rules, tmp, theirs_generated=False):
-    """merges without committing; returns the files a person must settle"""
+    """merges without committing; returns the files a person must settle: {file: why, in the words of the list's merge driver, or ""}"""
     r = subprocess.run(["git", "-C", wt] + merge_setup(rules, tmp) + ["merge", "--no-ff", "--no-commit", "-q", commit],
                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     left = [f for f in git(wt, "diff", "--name-only", "--diff-filter=U", "-z").split("\0") if f]
@@ -228,24 +229,45 @@ def merge(wt, commit, rules, tmp, theirs_generated=False):
         if rules.owner(f) == GENERATED and git(wt, "checkout", "--theirs" if theirs_generated else "--ours", "--", f, check=False) is not None:
             git(wt, "add", "--", f)
             left.remove(f)
+    said = r.stdout.decode("utf-8", "replace")
     if r.returncode != 0 and not left and rev(wt, "MERGE_HEAD") is None:
-        raise CanNot("git merge: " + r.stdout.decode("utf-8", "replace").strip()[-400:])
-    return left
+        raise CanNot("git merge: " + said.strip()[-400:])
+    why = dict(re.findall(r"^merge_lists: (\S+): (.*?)\r?$", said, re.M))
+    return {f: why.get(f, "") for f in left}
+
+
+def unreadable(wt, rules, paths):
+    """shared lists that can not be read entry by entry: joined, such a list would clash with every later change to it"""
+    out, ways = [], dict(rules.merged)
+    for p in paths:
+        name = next((w for g, w in ways.items() if owners.pattern(g).match(p)), None)
+        if name in (None, "test-times", "fit-known", "fit-coverage"):  # (these three have their own readers, and tests)
+            continue
+        try:
+            merge_lists.File(owners.blobs(wt, None, [p]).get(p, ""), merge_lists.way(name))
+        except merge_lists.Clash as e:
+            out.append("%s: %s" % (p, e))
+    return out
 
 
 def clash_text(repo, rules, files, mb, base):
     out = []
-    for f in files:
+    for f, why in files.items():
         name = rules.owner(f)
-        who = {MERGED: "every part writes in it: the same entry was changed in two ways", owners.OLD: "a test from before version 3"}.get(
+        who = {MERGED: "every part writes in it: " + (why or "the same entry was changed in two ways"), owners.OLD: "a test from before version 3"}.get(
             name, "belongs to %s" % (name or "joiner"))
         last = git(repo, "log", "-1", "--no-merges", "--format=%h %s", "%s..%s" % (mb, base), "--", f, check=False) or ""
         out.append("  %s (%s)%s" % (f, who, "\n      changed there last by: " + last.strip() if last.strip() else ""))
     return "\n".join(out)
 
 
-def after_join(wt, branch, rules):
-    """the branch's loans and its turn end with it: owners.txt, in the same commit"""
+def after_join(wt, branch, rules, start, tip):
+    """the loans and the turn of the branch end with it, and those of other branches that came in as part of it: owners.txt, in the same commit"""
+    ended = {branch}
+    for b in {l[1] for l in rules.loans} | {p.turn for p in rules.parts.values() if p.turn} - {"nobody"}:
+        for t in owners.known(wt, "refs/heads/" + b, "refs/remotes/origin/" + b)[:1]:
+            if ancestor(wt, t, tip) and not ancestor(wt, t, start):  # (a branch with no work of its own yet stands on the base)
+                ended.add(b)
     path = os.path.join(wt, RULES)
     if not os.path.exists(path):
         return []
@@ -256,11 +278,11 @@ def after_join(wt, branch, rules):
         w = line.split()
         if line[:1] not in (" ", "\t", "") and w and not line.startswith("#"):
             section = w[0]
-        if section == "loans" and line[:1] in (" ", "\t") and len(w) > 1 and w[1] == branch:
+        if section == "loans" and line[:1] in (" ", "\t") and len(w) > 1 and w[1] in ended:
             done.append("%s goes back to %s" % (w[0], rules.owner(w[0]) or "joiner"))
             continue
-        if section == "part" and len(w) == 2 and w[0] == "turn" and w[1] == branch:
-            line = line.replace(branch, "nobody")
+        if section == "part" and len(w) == 2 and w[0] == "turn" and w[1] in ended:
+            line = line.replace(w[1], "nobody")
             done.append("its turn is over: write the next branch behind 'turn' in " + RULES)
         out.append(line)
     if done:
@@ -389,9 +411,12 @@ def test_parts(repo, wt, rules, part, paths, base_map, tmp):
 
     def there(pat):
         return [os.path.relpath(f, os.path.join(wt, "tests"))[:-4].replace("\\", "/") for f in glob.glob(os.path.join(wt, pat))]
-    pick.update(there("%s%s/*_test.lua" % (owners.OWN_TESTS, part)))
-    proof = {g: there(g) for g in rules.parts[part].proof}
-    if proof and not any(proof.values()):
+    # (the joiner brings the work of others: then their tests and their proof)
+    names = {part} | ({rules.owner(p) for p in paths} & set(rules.parts) if part == "joiner" else set())
+    for name in names:
+        pick.update(there("%s%s/*_test.lua" % (owners.OWN_TESTS, name)))
+    proof = {g: there(g) for name in sorted(names) for g in rules.parts[name].proof}
+    if rules.parts[part].proof and not any(proof.values()):
         raise No("none of the proof tests of part %s are there (%s): join the branches that bring them first" % (part, ", ".join(proof)))
     for g, found in proof.items():
         pick.update(found)
@@ -452,6 +477,45 @@ def red_before(tests, start, wt, names):
         fh.write("\n".join(names) + "\n")
     (_, _, text), = tests.run([("before", [lua(), "tests/run.lua", "--names=tests/out/v3-join/names.txt"], PART_SECONDS)])
     return sorted(set(re.findall(r"^FAIL  (.*?)\r?$", text, re.M)))
+
+
+def listed(tests, parts):
+    """{test file: number of its tests}, from the test runner itself, without running one; None when it could not say"""
+    tests.env["WUBER_LIST_PARTS"] = "1"
+    try:
+        (_, code, text), = tests.run([("list", [lua(), "tests/run.lua", "--files=" + ",".join(parts)], PART_SECONDS)])
+    finally:
+        del tests.env["WUBER_LIST_PARTS"]
+    if code != 0 or not re.search(r"^0 passed, 0 failed", text, re.M):
+        return None
+    names = [l.split("\t")[1] for l in text.split("\n") if l.startswith("PART\t")]
+    return {p: names.count(p) for p in parts}
+
+
+def count_tests(tests, wt, sight, changed, start, now):
+    """how many tests each changed old test file had and has: a loop over ten cases is ten"""
+    files = [p for letter, p, _ in changed if letter not in "AD" and p in sight.old and p in sight.new and p.startswith("tests/") and p.endswith(".lua")]
+    parts = [p[len("tests/"):-len(".lua")] for p in files]
+    if not parts:
+        return
+    try:
+        git(wt, "checkout", "-q", "--detach", start)
+        before = listed(tests, parts)
+    finally:
+        git(wt, "checkout", "-q", "--detach", now)
+    after = listed(tests, parts) if before else None
+    for f, p in zip(files, parts):
+        if after and before[p]:  # (else its text has the say)
+            sight.counted[f] = (before[p], after[p])
+
+
+def tell(facts):
+    """what the joiner should look at: old tests, and rows in lists that let something through"""
+    for lines in (facts["old"], facts["rows"]):
+        for line in lines[:30]:
+            say("note", line)
+        if len(lines) > 30:
+            say("note", "... and %d more like it" % (len(lines) - 30))
 
 
 # ---------------------------------------------------------------- the commands
@@ -525,7 +589,10 @@ def join(a):
         problems, facts = owners.judge_commits(repo, rules, branch, mb, tip)
         if problems:
             print(owners.report(branch, facts["part"], problems, "join: owners  "), flush=True)
-            raise No("it changes files it does not own, or is not named after a part")
+            raise No("it may not change all it changes, or is not named after a part")
+        missing = [f for f in rules.no_list if facts["part"] != "joiner" and owners.show(repo, tip, f) is None]
+        if missing:
+            raise No("%s is not in %s yet, so nobody knows the tests that must stay: join the branch that brings it first" % (missing[0], BASE))
     part = rules.part_of(branch)
     if not part:
         raise No("no part of version 3 is called like it")
@@ -534,8 +601,6 @@ def join(a):
     say("branch", '%s (part "%s") at %s: %d commit%s, %d files' % (branch, part, tip[:9], n, "" if n == 1 else "s", len(paths)))
     if judged:
         say("owners", "OK")
-        for letter, p in facts["old"]:
-            say("note", "old test %s: %s" % ("deleted" if letter == "D" else "changed", p))
     # (a word on the branch is enough here: the files are the same on the merged tree)
     machinery = [p for p in paths if MACHINERY.match(p) and rules.owner(p) != MERGED]
     if machinery and not a.suite_green:
@@ -551,20 +616,26 @@ def join(a):
                      % (BASE, clash_text(repo, rules, left, mb, start)))
         both = [p for p in paths if rules.owner(p) == MERGED and git(repo, "diff", "--quiet", mb, start, "--", p, check=False) is None]
         say("merge", "OK" + (", entry by entry: " + ", ".join(both) if both else ""))
-        for line in after_join(wt, branch, rules):
+        for line in after_join(wt, branch, rules, start, tip):
             say("note", line)
         title = 'Join %s (part "%s")' % (branch, part)
         git(wt, "commit", "-q", "--allow-empty", "-m", title)
         merged = [p for _, p, _ in owners.changes(repo, start, rev(wt, "HEAD"))]
         # the merge can bring what the branch alone did not show (a file moved here, changed there): judge the result too
+        tests = Tests(wt, a.jobs)
         if judged:
             now = rev(wt, "HEAD")
             changed = [c for c in owners.changes(repo, start, now) if c[1] != RULES]
-            problems, _ = owners.judge(rules, branch, changed, owners.show(repo, now, "%s%s/retired.txt" % (owners.OWN_TESTS, part)) or "",
-                                       owners.looks_at(repo, rules, start, changed))
+            sight = owners.Sight(repo, rules, start, now, changed)
+            count_tests(tests, wt, sight, changed, start, now)
+            problems, facts = owners.judge(rules, branch, changed, owners.show(repo, now, "%s%s/retired.txt" % (owners.OWN_TESTS, part)) or "", sight)
             if problems:
                 print(owners.report(branch, part, problems, "join: owners  "), flush=True)
-                raise No("merged, it changes files it does not own")
+                raise No("merged, it changes what it may not")
+            tell(facts)
+        wrong = unreadable(wt, rules, merged)
+        if wrong:
+            raise No("a shared list can not be read any more, and would clash with every later change to it:\n  " + "\n  ".join(wrong))
         wrong = owners.self_check(wt)
         if wrong:
             raise No("%s does not fit the merged files:\n  %s" % (RULES, "\n  ".join(wrong)))
@@ -575,7 +646,6 @@ def join(a):
         unknown = helpers(wt, rules, merged)[1]
         if unknown and not a.suite_green:
             raise No(SUITE % ("it changes files under tests/ that no test names", few(unknown)))
-        tests = Tests(wt, a.jobs)
         extra, notes = test_parts(repo, wt, rules, part, merged, owners.show(repo, start, "tests/fixtures/affected-map.txt"), tmp)
         for line in notes:
             say("note", line)
@@ -657,7 +727,7 @@ def sync(a):
 
 
 def generated(a):
-    repo = git(a.repo, "rev-parse", "--show-toplevel").strip()
+    repo = a.repo
     if (git(repo, "symbolic-ref", "--short", "-q", "HEAD", check=False) or "").strip() != BASE:
         raise CanNot("this is for the worktree that has %s checked out" % BASE)
     if dirty(repo):
@@ -698,6 +768,7 @@ def main(argv=None):
     word = {"join": "JOIN: NO", "sync": "sync: NO", "generated": "generated: NO"}[a.cmd]
     signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
     try:
+        a.repo = git(a.repo, "rev-parse", "--show-toplevel").strip()
         return {"join": join, "sync": sync, "generated": generated}[a.cmd](a)
     except No as e:
         say("why", str(e))

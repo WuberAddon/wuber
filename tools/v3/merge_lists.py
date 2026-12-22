@@ -95,7 +95,7 @@ def merge(base, ours, theirs, key):
         if v is not None:
             want[k] = v
     if clash:
-        raise Clash("changed in two ways: " + "; ".join(str(k[1] if isinstance(k, tuple) else k)[:80] for k in clash[:5]))
+        raise Clash("the same entry was changed in two ways: " + "; ".join(str(k[1] if isinstance(k, tuple) else k)[:80] for k in clash[:5]))
     # the lines between: only one side may have changed them, apart from comments that came with a new entry
     came = {l for k in t.order if k not in b.entries for l in t.entries[k][1]}
     here = {l for k in o.order if k not in b.entries for l in o.entries[k][1]}

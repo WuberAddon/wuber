@@ -141,11 +141,31 @@ def world2(c):
     allowed(c, "world")
 
 
+def gut(c):
+    text = c.read("tests/mutation/secure_guards_test.lua")
+    at = [m.start() for m in re.finditer(r"^test\(", text, re.M)]
+    c.write("tests/mutation/secure_guards_test.lua", text[:at[1]])
+    c.write("tests/v3_earnings/retired.txt", "fewer tests/mutation/secure_guards_test.lua  old drawing gone (rehearsal)\n")
+
+
+def deep(c):
+    c.write("tests/v3_trips/pages/deep_test.lua", test_file("deep", '	error("broken")\n'))
+
+
+def marks(c):
+    text = c.read("tests/net/driver-readers.txt")
+    c.write("tests/net/driver-readers.txt", text + "<<<<<<< HEAD\n=======\n" + text.rstrip("\n").split("\n")[-1] + "\n>>>>>>> base\n")
+
+
+def rows(c):
+    c.end("tools/globals-baseline.txt", "read RehearsalName\n")
+
+
 BRANCHES = [
     ("claude/300-trips-page", "own file, new words, new test", "YES", ["tests passed"], trips),
     ("claude/300-drivers", "own file, new words in the same spot", "YES", ["entry by entry", "Wuber/Locales/deDE.lua"], drivers),
     ("claude/300-recap", "a word trips added too, with another translation", "NO",
-     ["clashes", "Wuber/Locales/ruRU.lua (every part writes in it: the same entry was changed in two ways)"], recap),
+     ["clashes", "Wuber/Locales/ruRU.lua (every part writes in it: the same entry was changed in two ways: Rehearsal of the trips page)"], recap),
     ("claude/300-maps", "two files of other parts and one that is lent out", "NO", ["Wuber/Theme/Widgets.lua belongs to controls", "Wuber/UI/Rider/Done.lua is lent to claude/300-cut-rider", "Wuber/UI/Secure.lua belongs to slots"], maps),
     ("claude/300-slots-pay", "a slot branch whose turn it is not", "NO", ["one branch at a time"], slots),
     ("claude/300-commands", "an old test deleted without a word", "NO", ["tests/ui/commands_test.lua is an old test and is deleted without a word"], commands),
@@ -157,6 +177,10 @@ BRANCHES = [
     ("claude/300-bird", "changes an old test", "YES", ["old test changed"], bird),
     ("claude/300-cards", "changes the same spot of that test", "NO", ["clashes", "changed there last by"], cards),
     ("claude/300-world-2", "a row in the layout list, where bird added one", "YES", ["entry by entry: tests/layout/allow.lua"], world2),
+    ("claude/300-earnings-gut", "tests of the summon buttons cut to one", "NO", ["and it does not look at your part: it looks at slots"], gut),
+    ("claude/300-trips-deep", "a test in a folder nobody looks in", "NO", ["has tests in it that never run", "tests/v3_trips/deep_test.lua"], deep),
+    ("claude/300-crew-marks", "a shared list with conflict markers", "NO", ["tests/net/driver-readers.txt has the marks of an unfinished merge"], marks),
+    ("claude/300-crew-rows", "a new row in a watched list", "YES", ["tools/globals-baseline.txt: new: read RehearsalName"], rows),
     ("claude/300-nobody", "a part that does not exist", "NO", ["no part of version 3"], world),
 ]
 
@@ -180,6 +204,11 @@ def main():
     c.git("checkout", "-q", "-B", BASE, head)
     c.git("remote", "remove", "origin")
     c.git("update-ref", "refs/remotes/origin/main", head)  # (some checks compare with it)
+    if not os.path.exists(os.path.join(c.d, "tests/safety-tests.txt")):  # (nothing goes in before it: a short one stands in)
+        c.write("tests/safety-tests.txt", "attacks/ask_test 1\n")
+        c.git("add", "-A")
+        c.git("commit", "-q", "-m", "Rehearsal: a list of safety tests")
+        head = c.git("rev-parse", "HEAD").strip()
     todo = [b for b in BRANCHES if not a.only or b[0][len(owners.PREFIX):] in a.only.split(",")]
     for name, _, _, _, edit in todo:
         c.git("checkout", "-q", "-b", name, head)

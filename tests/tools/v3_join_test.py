@@ -43,6 +43,9 @@ part joiner
 merged
   Wuber/Locales/*.lua         language
   tests/fixtures/test-times.txt  test-times
+  tests/click-ratchet.txt     column-2
+watched
+  tests/click-ratchet.txt
 generated
   ARCHITECTURE.md             lua5.1 tools/map.lua --write
 old-tests
@@ -60,13 +63,14 @@ if arg1:match("^%-%-names=") then
 else
 	for p in arg1:gsub("^%-%-files=", ""):gmatch("[^,]+") do parts[#parts + 1] = p end
 end
-local passed, failed = 0, 0
+local passed, failed, part = 0, 0
 local function test(name, fn)
+	if os.getenv("WUBER_LIST_PARTS") == "1" then print("PART\t" .. part .. "\t" .. name) return end
 	if only and not only[name] then return end
 	local ok, err = pcall(fn)
 	if ok then passed = passed + 1 print("PASS  " .. name) else failed = failed + 1 print("FAIL  " .. name .. "\n      " .. tostring(err)) end
 end
-for _, p in ipairs(parts) do assert(loadfile("tests/" .. p .. ".lua"))(test) end
+for _, p in ipairs(parts) do part = p assert(loadfile("tests/" .. p .. ".lua"))(test) end
 print(("\n%d passed, %d failed, 0 pending"):format(passed, failed))
 os.exit(failed == 0 and 0 or 1)
 """
@@ -124,7 +128,7 @@ class Join(unittest.TestCase):
                 "Wuber/UI/Trips.lua": "one\n", "Wuber/UI/Done.lua": "thanks\n", "Wuber/UI/Secure.lua": "ask\n", "Wuber/UI/Window.lua": "w\n",
                 "tests/ui/trips_test.lua": "local test = ...\n" + TRIPS, "tests/ui/done_test.lua": "local test = ...\n" + DONE,
                 "tests/attacks/ask_test.lua": 'local test = ...\ntest("attack: ask", function() assert(io.open("Wuber/UI/Secure.lua"):read("*a"):find("ask")) end)\n',
-                "tests/lib/x.lua": "\n", "old.txt": "1\n"}.items():
+                "tests/click-ratchet.txt": "# clicks\n1\ta.lua\n2\tb.lua\n", "tests/lib/x.lua": "\n", "old.txt": "1\n"}.items():
             self.put(path, text)
         self.commit("base")
         self.base0 = self.rev(BASE)
@@ -213,7 +217,7 @@ class Join(unittest.TestCase):
             self.branch("claude/300-" + name, {"Wuber/UI/%s.lua" % name.capitalize(): "one thanks\n", "Wuber/Locales/deDE.lua": PACK.replace('"a"', '"a%s"' % n)})
         self.yes("claude/300-trips")
         text = self.no("claude/300-done")
-        self.assertIn("Wuber/Locales/deDE.lua (every part writes in it: the same entry was changed in two ways)", text)
+        self.assertIn("Wuber/Locales/deDE.lua (every part writes in it: the same entry was changed in two ways: A)", text)
         self.assertIn("changed there last by", text)
 
     def test_two_branches_in_one_old_test(self):
@@ -271,6 +275,12 @@ class Join(unittest.TestCase):
         self.assertIn("its turn is over", self.yes("claude/300-slots-request"))
         self.assertIn("  turn   nobody\n", self.git("show", BASE + ":tools/v3/owners.txt"))
 
+    def test_the_joiner_brings_the_work_of_others_and_their_proof_runs(self):
+        self.branch("claude/300-join-2", {"Wuber/UI/Secure.lua": "tell\n"})
+        self.put("tools/v3/owners.txt", OWNERS.replace("  does   Joins\n", "  does   Joins\n  branches claude/300-join-*\n"))
+        self.commit("a name for it")
+        self.assertIn("attack: ask", self.no("claude/300-join-2"))
+
     def test_a_slot_branch_does_not_go_in_without_its_proof(self):
         os.remove(os.path.join(self.d, "tests/attacks/ask_test.lua"))
         self.commit("no attacks here")
@@ -301,7 +311,7 @@ class Join(unittest.TestCase):
         self.put("tests/ui/words.txt", "yes")
         self.put("tests/run.lua", "-- fixtures/test-times.txt, list.txt\nlocal test\n" + RUN)
         self.put("tests/more/list.txt", "1\ta\n")
-        self.put("tools/v3/owners.txt", OWNERS.replace("generated\n", "  tests/more/list.txt  column-2\ngenerated\n"))
+        self.put("tools/v3/owners.txt", OWNERS.replace("watched\n", "  tests/more/list.txt  column-2\nwatched\n"))
         self.put("tests/more/uses_test.lua", 'local test = ...\ntest("words say yes", function() assert(io.open("tests/ui/words.txt"):read("*a") == "yes") end)\n')
         self.commit("helper")
         self.branch("claude/300-trips-a", {"tests/ui/words.txt": "no"}, start=BASE)
@@ -311,6 +321,67 @@ class Join(unittest.TestCase):
         self.yes("claude/300-joiner-b", "--suite-green", "hosted run 6")
         self.branch("claude/300-trips-c", {"tests/more/list.txt": "1\ta\n1\tb\n"}, start=BASE)  # a shared list never needs it
         self.yes("claude/300-trips-c")
+
+    def test_a_test_file_that_loses_tests_of_another_part_stays_out(self):
+        loop = 'local test = ...\nfor i = 1, %d do test("ask " .. i, function() assert(io.open("Wuber/UI/Secure.lua")) end) end\n'
+        self.put("tests/ui/loop_test.lua", loop % 5)
+        self.put("tests/ui/both_test.lua", '-- Wuber/UI/Trips.lua\n' + loop % 5)
+        self.commit("loops")
+        self.branch("claude/300-trips", {"Wuber/UI/Trips.lua": "one 2\n", "tests/ui/loop_test.lua": loop % 1}, start=BASE)
+        text = self.no("claude/300-trips")
+        self.assertIn("tests/ui/loop_test.lua loses 4 of its 5 tests, and it does not look at your part: it looks at slots", text)
+        self.branch("claude/300-trips-b", {"Wuber/UI/Trips.lua": "one 2\n", "tests/ui/both_test.lua": loop % 3}, start=BASE)
+        self.assertIn("fewer tests/ui/both_test.lua", self.no("claude/300-trips-b"))
+        self.branch("claude/300-trips-c", {"Wuber/UI/Trips.lua": "one 2\n", "tests/ui/both_test.lua": loop % 3,
+                                           "tests/v3_trips/retired.txt": "fewer tests/ui/both_test.lua  the page has three now\n"}, start=BASE)
+        self.assertIn("old test changed: tests/ui/both_test.lua (5 tests before, 3 now)", self.yes("claude/300-trips-c"))
+
+    def test_a_list_that_can_not_be_read_stays_out(self):
+        self.branch("claude/300-trips", {"Wuber/UI/Trips.lua": "one 2\n", "tests/click-ratchet.txt": "# clicks\n1\ta.lua\n2\tb.lua\n2\tb.lua\n"})
+        text = self.no("claude/300-trips")
+        self.assertIn("tests/click-ratchet.txt: the same entry twice on one side: b.lua", text)
+        self.branch("claude/300-done", {"Wuber/UI/Done.lua": "thanks 2\n", "tests/click-ratchet.txt": "# clicks\n<<<<<<< HEAD\n1\ta.lua\n=======\n>>>>>>> x\n2\tb.lua\n"})
+        self.assertIn("unfinished merge", self.no("claude/300-done"))
+
+    def test_a_clash_in_a_list_says_what_the_list_says(self):
+        self.branch("claude/300-trips", {"Wuber/UI/Trips.lua": "one 2\n", "tests/click-ratchet.txt": "# clicks\n1\ta.lua\n2\tb.lua\n1\tt.lua\n"})
+        self.put("tests/click-ratchet.txt", "# clicks\n1\ta.lua\n2\tb.lua\n2\tb.lua\n")
+        self.commit("spoilt by hand")
+        self.assertIn("tests/click-ratchet.txt (every part writes in it: the same entry twice on one side: b.lua)", self.no("claude/300-trips"))
+
+    def test_new_rows_in_a_watched_list_are_told(self):
+        self.branch("claude/300-trips", {"Wuber/UI/Trips.lua": "one 2\n", "tests/click-ratchet.txt": "# clicks\n3\ta.lua\n2\tb.lua\n1\tt.lua\n"})
+        text = self.yes("claude/300-trips")
+        self.assertIn("tests/click-ratchet.txt: raised from 1: 3  a.lua", text)
+        self.assertIn("tests/click-ratchet.txt: new: 1  t.lua", text)
+
+    def test_nothing_but_the_list_of_safety_tests_goes_in_before_it(self):
+        self.put("tools/v3/owners.txt", OWNERS.replace("  owns   tests/lib/**\n", "  owns   tests/lib/**\n  owns   tests/safety-tests.txt\n  lists  tests/safety-tests.txt\n"))
+        self.commit("a list to come")
+        self.branch("claude/300-trips", {"Wuber/UI/Trips.lua": "one 2\n"}, start=BASE)
+        self.assertIn("tests/safety-tests.txt is not in claude/300-base yet", self.no("claude/300-trips"))
+        self.branch("claude/300-foundation-list", {"tests/safety-tests.txt": "attacks/* 1\n"}, start=BASE)
+        self.yes("claude/300-foundation-list", "--suite-green", "x")
+        self.yes("claude/300-trips")
+
+    def test_loans_end_when_the_work_comes_in_with_another_branch(self):
+        self.put("tools/v3/owners.txt", OWNERS + "  Wuber/UI/Done.lua  claude/300-trips-new  not begun yet\n")
+        self.commit("two loans")
+        self.branch("claude/300-trips-list", {"Wuber/UI/Window.lua": "w2\n", "tests/v3_trips/w_test.lua": 'local test = ...\ntest("w", function() end)\n'}, start=BASE)
+        self.git("branch", "claude/300-trips-new", BASE)
+        self.git("checkout", "-q", "-b", "claude/300-joiner-1", BASE)
+        self.git("merge", "-q", "--no-ff", "-m", "m", "claude/300-trips-list")
+        self.git("checkout", "-q", BASE)
+        self.assertIn("Wuber/UI/Window.lua goes back to foundation", self.yes("claude/300-joiner-1"))
+        text = self.git("show", BASE + ":tools/v3/owners.txt")
+        self.assertNotIn("claude/300-trips-list", text)
+        self.assertIn("claude/300-trips-new", text)
+
+    def test_from_a_folder_inside_the_clone(self):
+        self.branch("claude/300-trips", {"Wuber/UI/Trips.lua": "one 2\n"})
+        r = subprocess.run([sys.executable, "../../tools/v3/join.py", "join", "claude/300-trips"], cwd=os.path.join(self.d, "Wuber", "UI"), stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        self.assertEqual(r.returncode, 0, r.stdout.decode("utf-8", "replace"))
+        self.clean_everywhere()
 
     def test_what_the_quick_check_left_out_is_said(self):
         self.put("tools/quick-check.sh", QUICK + 'echo "note: older tests the change reaches: 9 test files, 4 left out by the budget of $QC_REACH_SECS s"; echo "quick-check: PASS (1 tests, 1 s)"\n')
