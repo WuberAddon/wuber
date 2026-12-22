@@ -6678,6 +6678,8 @@ function World:addClient(name, opts)
 	env.Minimap:SetSize(140, 140)
 	env.Minimap:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -20, -20)
 	env.MinimapCluster = child("Frame", "MinimapCluster")
+	env.MinimapCluster:SetSize(256, 256) -- (Blizzard_Minimap, Minimap.xml: the size and the place it is made with)
+	env.MinimapCluster:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", 0, 0)
 	env.UISpecialFrames = {}
 	env.STATICPOPUP_NUMDIALOGS = 4
 	env.StaticPopupDialogs = {}
