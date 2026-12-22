@@ -163,8 +163,9 @@ Runs.BUDGET = {
 	idle_open = { ops = 1000000, api = 2000, new = 20 },
 	close2 = { ops = 1050000, api = 12000, new = 20 },
 	-- new was 20: 21, the helper card comes up by itself here and the edges and the light of its two buttons are made one frame after
-	-- it is seen (version 3, to be set again when the Drive page and the sheets are joined)
-	idle_closed = { ops = 600000, api = 500, new = 22 },
+	-- it is seen (version 3, to be set again when the Drive page and the sheets are joined). Then 23: that card's buttons have the
+	-- approved size, 44 high and not 24, and the light on so tall a main button has a left and a right side
+	idle_closed = { ops = 600000, api = 500, new = 23 },
 	whisper = { ops = 450000, api = 500, new = 50 },
 	whisper_after = { ops = 1200000, api = 20000, new = 1650 },
 	chat_line = { ops = 400000, api = 500, new = 20 },
