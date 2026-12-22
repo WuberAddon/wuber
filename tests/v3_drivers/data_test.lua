@@ -240,8 +240,8 @@ test("v3 drivers data: the place chips: every place once, most drivers first, th
 	eq(c[1].on, false)
 	eq(c[2].on, true)
 	c = List.Chips({ place = "Ratchet" }, W.DriversSorted(), c)
-	eq(keys(c), "All Undercity Ratchet")
-	eq(c[3].on, true)
+	eq(keys(c), "All Ratchet Undercity", "the one that is on stands first, so a narrow row shows it")
+	eq(c[2].on, true)
 	done(w)
 end)
 

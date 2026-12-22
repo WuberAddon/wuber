@@ -147,7 +147,7 @@ function Mod.Data(arg, out)
 	return out
 end
 
--- The place chips: "All" and the places drivers go to, most drivers first; the place searched for stands there also when nobody goes.
+-- The place chips: "All" and the places drivers go to, most drivers first; the place searched for stands before them, also when nobody goes.
 -- (every driver counts, your own advert too; no chip for a town of the other faction: her row still shows under "All")
 function Mod.Chips(filter, drivers, out)
 	out = out or {}
@@ -164,7 +164,7 @@ function Mod.Chips(filter, drivers, out)
 		return a < b
 	end)
 	local current = filter and (filter.place or filter.text) or nil
-	local n, matched = 1, false
+	local n, lit = 1, nil
 	local all = UI.ItemAt(out, 1, "all")
 	all.label, all.place, all.on = W.L["All"], nil, current == nil
 	local function add(place, on)
@@ -173,10 +173,13 @@ function Mod.Chips(filter, drivers, out)
 		it.label, it.place, it.on = place, place, on
 	end
 	for _, p in ipairs(order) do
-		if current and current:lower() == p:lower() then matched = true end
+		if current and current:lower() == p:lower() then lit = p end
 	end
-	if filter and filter.place and not matched then add(filter.place, true) end
-	for _, p in ipairs(order) do add(p, current ~= nil and current:lower() == p:lower()) end
+	lit = lit or filter and filter.place or nil
+	if lit then add(lit, true) end -- (first, or a narrow row has no room left for the one that is on)
+	for _, p in ipairs(order) do
+		if p ~= lit then add(p, false) end
+	end
 	return UI.CutAfter(out, n)
 end
 

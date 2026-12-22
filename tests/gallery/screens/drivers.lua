@@ -97,6 +97,7 @@ return {
 	data = data,
 	open = function(g) g.UI.SelectTab("Ride") show(g) end,
 	frame = function(g) return g.UI.GetTab("Ride") end,
+	words = { folded = 95, unfolded = 140 }, -- (a list: each driver is a name, a place, what matters most, a fare and Ride)
 	states = {
 		{ id = "few", title = "three drivers", data = { drivers = FEW }, shows = { "Ride" } },
 		{ id = "many", title = "thirty drivers", data = { many = 30 }, shows = { "Ride" } },
