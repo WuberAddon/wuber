@@ -4,6 +4,7 @@
 -- API: D.STATE, D.Describe, D.RowTip, D.RowAction, D.RowClick, D.CopyName, D.OpenMenu, D.RaidAction,
 --   D.RaidRowClick, D.DescribeRaid, D.RaidTip, D.Row, D.FlatRow, D.LayRow, D.RideCount, D.PaintAgain, D.HookAgainTip,
 --   D.PaintRaidRow, D.PaintRow, D.RowArcane, D.Passphrase, D.RaincheckRide, D.GiveRaincheck, D.ToggleGetApp,
+--   Mod.Data (views "row" "raid" "queue" "raids"), Mod.FIELDS, Mod.Acts, Mod.Rider (3.0.0: the rows as plain data and named acts),
 --   D.CanAddRider, D.AddRider (the "Add rider" pill on a "came with Dan?" row: the menu's first choice in one click)
 -- Internals: paintOwes (look 2.6: "owes 50s" as a gold-tinted tag after the state words, console rows only), paintCoupon (#766: lazy "Coupon available" / "Coupon redeemed" chip), layRow (design 3: the chips flow onto more lines and the row grows, r.grown / r.laidH; lists place
 --   the next row by its height), textW, paintGetApp (the "Invite to Wuber" pill on a chat rider's row, made
@@ -1158,6 +1159,16 @@ local function fits(fs)
 	return wordsW(fs) <= room + 1
 end
 
+-- a raider's words, longest first: the short form of "summon again (try 2)" is "summon again" (the colour still says it failed)
+local function raidForms(what)
+	local forms = SUMMON.forms[what]
+	if forms then return forms end
+	if what ~= W.L["summon again"] and what:find(W.L["summon again"], 1, true) == 1 then return { what, W.L["summon again"] } end
+	return { what }
+end
+
+local function pioneerOf(name) return T.PioneerLook and T.PioneerLook(S(name)) or nil end
+
 function D.PaintRaidRow(r, row, t)
 	r.c, r.raidRow, r.rowSig = row, true, nil
 	paintOwes(r, nil)
@@ -1186,9 +1197,8 @@ function D.PaintRaidRow(r, row, t)
 	layRow(r, wdt)
 	-- (2.4) the game's word on the summon gives way to a shorter form where the row is too narrow (never cut)
 	-- (2.9.1) "summon again (try 2)" has a short form too: the bare "summon again" (the red colour still says it failed)
-	local forms = SUMMON.forms[what]
-	if not forms and what ~= W.L["summon again"] and what:find(W.L["summon again"], 1, true) == 1 then forms = { what, W.L["summon again"] } end
-	for i = 2, forms and #forms or 0 do
+	local forms = raidForms(what)
+	for i = 2, #forms do
 		if fits(r.what) then break end
 		r.what:SetText(" · " .. forms[i])
 	end
@@ -1485,3 +1495,222 @@ end
 
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
 Mod.textW = textW
+
+---------------------------------------------------------------------------
+-- Version 3: the queue as plain data and named actions. One Data for every view of this file, picked by arg.view:
+--   "row"    one rider's row        { key = the rider's, or c = the queue's own record, at = now }
+--   "raid"   one raider's row       { key = the raider's, or row = the raid queue's own record, at = now }
+--   "queue"  every rider's row      { at =, list = the riders to show (none: all, as the engine sorts them) } -> out.rows
+--   "raids"  every raider's row     { at =, list = } -> out.rows
+-- What a row (an item of out.rows) holds: id, key, raid; name (the real one), title (the shown one); state;
+--   words   what it says, longest form first, one a line ("\n"): the row shows the first that fits
+--   heard   "heard by Mia"; inline = how many of the forms say so themselves (nil: none)
+--   tone    of the words; right, rightTone: the time, or what is owed; mark: "idle" "ready" "portal" "owes" "paid" "trouble"
+--   dim     somebody else serves them already; app (booked in the app), pioneer, note, gift: true or nil
+--   notes   small words under the row, as chips { id, text, icon, tone }: coupon, whispered, station, rides, pass
+--   add, reply, invite   offers (the small buttons), their acts take the rider's key; does: what a click does ("invite" "next" "menu")
+-- Mod.FIELDS is all of it for T.Changed and T.List.
+---------------------------------------------------------------------------
+
+-- [data]
+Mod.FIELDS = { "id", "key", "raid", "name", "title", "state", "words", "heard", "inline", "tone", "right", "rightTone", "mark", "dim",
+	"app", "pioneer", "note", "gift", "notes", "add", "reply", "invite", "does" }
+
+local TONES = { muted = "quiet", white = "white", glow = "good", gold = "fare", red = "warn" }
+
+local function setNote(list, n, id, text, tone, icon)
+	if not text or text == "" then return n end
+	n = n + 1
+	local it = list[n] or {}
+	list[n] = it
+	it.id, it.text, it.tone, it.icon = id, text, tone, icon
+	return n
+end
+
+local function setOffer(o, label, act, arg, tip, off)
+	o = o or {}
+	o.label, o.act, o.arg, o.tip, o.off = label, act, arg, tip, off
+	return o
+end
+
+-- "3rd ride with you"; a lead is a whisper, not a ride yet: it says the rides so far
+local function ridesWords(c)
+	local before = adv() and D.RideCount(c.name) or 0
+	if before < 1 then return nil end
+	if c.state == "lead" then return W.Plural(before, "%d ride with you", "%d rides with you") end
+	return W.Lf("%s ride with you", W.UI.Ordinal(before + 1))
+end
+
+local function doesOf(c)
+	if S(c.helperOf) then return "menu" end
+	if c.state == "lead" or (c.state == "queued" and dr("ClickInvites", c) == true) then return "invite" end
+	if c.state == "joined" or c.state == "waiting" then return "next" end
+	return "menu"
+end
+
+local function markOf(c, colour)
+	if c.state == "summoning" or c.state == "waiting" then return colour == "red" and "trouble" or "portal" end
+	if colour == "red" then return "trouble" end
+	if c.state == "paid" then return "paid" end
+	if colour == "gold" then return "owes" end
+	return c.state == "joined" and not S(c.helperOf) and "ready" or "idle"
+end
+
+local function notesOf(it, c)
+	local list, n = it.notes or {}, 0
+	it.notes = list
+	local coupon = couponTag(c)
+	n = setNote(list, n, "coupon", coupon and (coupon == "redeemed" and W.L["Coupon redeemed"] or W.L["Coupon available"]), "coupon")
+	n = setNote(list, n, "whispered", dr("ReplyStatus", c) == "sent" and W.L["whispered"] or nil, "good", "check")
+	n = setNote(list, n, "station", S(c.station) and #D.Stations() >= 2 and W.PlaceLabel(S(c.station)) or nil, "crossing", "pin")
+	n = setNote(list, n, "rides", ridesWords(c), "quiet")
+	n = setNote(list, n, "pass", D.Passphrase(c), "crossing")
+	for i = #list, n + 1, -1 do list[i] = nil end
+end
+
+local function offersOf(it, c)
+	local key, name = it.key, short(c.name)
+	it.add = D.CanAddRider(c) and setOffer(it.add, W.L["Add rider"], "add", key, W.L["They want a summon too: puts them in your queue."]) or nil
+	local state, tip = dr("ManualReplyState", c)
+	-- (a reply that can't go now has no words for why in two cases: then it is only dim)
+	it.reply = (state == "live" or state == "grey") and setOffer(it.reply, W.L["Reply"], "reply", key, S(tip), state == "grey" and (S(tip) or true) or nil) or nil
+	local app = adv() and dr("GetAppState", c, true) or nil
+	local queued = app == "queued"
+	it.invite = (app == "ok" or queued) and setOffer(it.invite, queued and W.L["Next click sends"] or W.L["Invite to Wuber"], "invite", key,
+		GETAPP_TIP[queued and "queued" or "ok"]:format(name)) or nil
+	if it.invite then it.invite.on = queued end
+end
+
+local function riderRow(it, c, t)
+	local what, right, colour = D.Describe(c, t)
+	it.key = S(c.key) or W.Key(S(c.name) or "") or S(c.name)
+	it.id, it.raid, it.name, it.title, it.state = it.key, nil, S(c.name), short(c.name), c.state
+	local via = c.state ~= "done" and not S(c.helperOf) and S(c.heardVia) or nil
+	it.heard = via and W.Lf("heard by %s", StateMod.crewName(S(dr("WhoIs", via)) or via)) or nil
+	local forms, inline
+	if c.state == "lead" then
+		forms, inline = leadForms(c, what, it.heard or SOURCE_TEXT[c.source or ""])
+	else
+		forms = SUMMON.forms[what] or { what }
+		if it.heard then
+			local both = {}
+			for i, f in ipairs(forms) do both[i] = f .. " · " .. it.heard end
+			inline = #both
+			for _, f in ipairs(forms) do both[#both + 1] = f end
+			forms = both
+		end
+	end
+	it.words, it.inline = table.concat(forms, "\n"), it.heard and inline or nil
+	it.mark = markOf(c, colour)
+	-- (what is owed is said in gold at the right: the words beside it stay calm)
+	it.tone = colour == "gold" and "quiet" or TONES[colour] or "quiet"
+	it.right = right ~= "" and right or nil
+	it.rightTone = colour == "gold" and "fare" or c.state == "paid" and "good" or "quiet"
+	it.dim = c.state == "lead" and c.busy and true or nil
+	it.app = c.source == "wuber" or nil
+	it.pioneer = pioneerOf(c.name)
+	local book = S(c.name) and dr("BookEntry", c.name) or nil
+	it.note = type(book) == "table" and S(book.note) ~= nil or nil
+	it.gift = type(book) == "table" and N(book.gift) ~= nil or nil
+	notesOf(it, c)
+	offersOf(it, c)
+	it.does = doesOf(c)
+	return it
+end
+
+local function raidRow(it, row, t)
+	local what, right, colour = D.DescribeRaid(row, t)
+	it.key = S(row.key) or W.Key(S(row.name) or "") or S(row.name)
+	it.id, it.raid, it.name, it.title, it.state = it.key, true, S(row.name), short(row.name), row.state
+	it.words = table.concat(raidForms(what), "\n")
+	it.mark = (S(row.claimedBy) or row.state == "waiting") and colour ~= "red" and "portal" or colour == "red" and "trouble" or "ready"
+	it.tone, it.right, it.rightTone = TONES[colour] or "quiet", right ~= "" and right or nil, "quiet"
+	it.pioneer = pioneerOf(row.name)
+	it.does = S(row.claimedBy) and "menu" or "next"
+	it.heard, it.inline, it.dim, it.app, it.note, it.gift, it.notes, it.add, it.reply, it.invite = nil, nil, nil, nil, nil, nil, nil, nil, nil, nil
+	return it
+end
+
+-- the record a key means now: a rider in the queue, or one on the raid's list
+function Mod.Rider(key, raid)
+	if not key then return nil end
+	if not raid then return type(DR.customers) == "table" and DR.customers[key] or nil end
+	for _, row in ipairs(StateMod.List("RaidQueue")) do
+		if (S(row.key) or W.Key(S(row.name) or "")) == key then return row end
+	end
+	return nil
+end
+
+local rowsById = {} -- (scratch) last time's rows by id: a row's table stays with its rider
+local function rowsInto(out, list, fill, t)
+	local rows = out.rows or {}
+	out.rows = rows
+	for i = #rows, 1, -1 do rowsById[rows[i].id], rows[i] = rows[i], nil end
+	for _, c in ipairs(list) do
+		if type(c) == "table" and S(c.name) then
+			local id = S(c.key) or W.Key(c.name) or c.name
+			rows[#rows + 1] = fill(rowsById[id] or {}, c, t)
+			rowsById[id] = nil
+		end
+	end
+	for id in pairs(rowsById) do rowsById[id] = nil end
+end
+
+function Mod.Data(arg, out)
+	arg, out = arg or {}, out or {}
+	local view, t = arg.view or "queue", N(arg.at) or now()
+	if view == "queue" then
+		rowsInto(out, arg.list or StateMod.Queue(), riderRow, t)
+	elseif view == "raids" then
+		rowsInto(out, arg.list or StateMod.List("RaidQueue"), raidRow, t)
+	elseif view == "row" then
+		local c = arg.c or Mod.Rider(arg.key)
+		return c and riderRow(out, c, t) or nil
+	elseif view == "raid" then
+		local row = arg.row or Mod.Rider(arg.key, true)
+		return row and raidRow(out, row, t) or nil
+	else
+		error("UI.Driver.Rows: no view " .. tostring(view))
+	end
+	return out
+end
+
+-- [acts]
+Mod.Acts = {}
+local Acts = Mod.Acts
+
+-- the rider a drawn row meant is gone: nothing is done, the list is drawn again
+local function gone()
+	D.Refresh(true)
+	return false, "gone"
+end
+
+function Acts.add(key)
+	local c = Mod.Rider(key)
+	if not c then return gone() end
+	return D.AddRider(c)
+end
+-- one whisper; only this button may send it
+function Acts.reply(key)
+	local c = Mod.Rider(key)
+	if not c then return gone() end
+	if dr("ManualReplyState", c) ~= "live" then
+		D.Refresh(true)
+		return false, "changed"
+	end
+	dr("ManualReply", c)
+	D.Refresh()
+	return true
+end
+-- queues or cancels: the whisper leaves on the big button's next click
+function Acts.invite(key)
+	local c = Mod.Rider(key)
+	if not c then return gone() end
+	return D.ToggleGetApp(c)
+end
+function Acts.menu(key)
+	local c = Mod.Rider(key) or Mod.Rider(key, true)
+	if not c then return gone() end
+	return D.OpenMenu(c)
+end
+-- [end]
