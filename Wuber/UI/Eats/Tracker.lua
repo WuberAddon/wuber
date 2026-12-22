@@ -167,7 +167,7 @@ local function dots(tr, lay, pin)
 		-- (inside the same edge as the pin: the line ends under it, and nothing of it is cut off)
 		return { math.max(EDGE, math.min(w - EDGE, lay.ox + x * lay.cw)) / w, math.max(EDGE, math.min(MAP_H - EDGE, y * lay.ch - lay.up)) / MAP_H }
 	end
-	map.RouteOnPanel(m, at(lay.px, lay.py), at(pin.x, pin.y), { level = 3 })
+	map.RouteOnPanel(m, at(lay.px, lay.py), at(pin.x, pin.y), { level = 3, room = EDGE })
 end
 
 -- the tracker in this holder (made once, holder[field]) for the state now -> its height, nil: no order on its way

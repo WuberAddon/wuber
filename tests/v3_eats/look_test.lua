@@ -54,7 +54,7 @@ test("v3 eats map: the line to a courier at any edge ends under the face, inside
 				ok(r.l >= on.l - 0.1 and r.b >= on.b - 0.1 and r.l + r.w <= on.l + on.w + 0.1 and r.b + r.h <= on.b + on.h + 0.1, where .. ": and whole")
 			end
 		end
-		eq(rings, 2, where .. ": one ring in one glow")
+		eq(rings, 3, where .. ": one ring, on its dark ground, in one glow")
 	end
 	done(w)
 end)

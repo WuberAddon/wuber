@@ -42,6 +42,7 @@ local M = W.Map
 
 local UNDER = 1.55       -- the dark dot under each one, that much wider
 local END = 26           -- the dark ground under the ring at the destination (pixels)
+local LIGHT = 52         -- the soft light round it
 -- the first dots fade in where they appear (after the snap back)
 local function DotAlpha(r, k) return (r.alpha or 1) * (k == 0 and 0.3 or k == 1 and 0.7 or 1) end
 local function PaintDot(r, dot)
@@ -117,7 +118,8 @@ end
 
 -- draws the line from (ax, ay) to (bx, by) in the host's units (y downwards), clipped to
 -- clip = { x0, y0, x1, y1 }. upp = host units per screen pixel. opts.clear: no dot comes nearer to the destination's middle than that (in
--- pixels). Returns whether it shows.
+-- pixels); opts.room: the light round the destination goes no further from its middle than that (a small map with an edge near by).
+-- Returns whether it shows.
 local function RouteDraw(r, ax, ay, bx, by, upp, clip, opts)
 	opts = opts or {}
 	local dx, dy = bx - ax, by - ay
@@ -164,7 +166,8 @@ local function RouteDraw(r, ax, ay, bx, by, upp, clip, opts)
 		r.ring:SetSize(16 * upp, 16 * upp)
 		r.ring:ClearAllPoints()
 		r.ring:SetPoint("CENTER", r.holder, "TOPLEFT", bx, -by)
-		r.glow:SetSize(52 * upp, 52 * upp)
+		local light = math.min(LIGHT, 2 * (opts.room or LIGHT)) * upp
+		r.glow:SetSize(light, light)
 		r.glow:ClearAllPoints()
 		r.glow:SetPoint("CENTER", r.holder, "TOPLEFT", bx, -by)
 		r.ground:SetSize(END * upp, END * upp)
@@ -352,7 +355,7 @@ function M.RouteOnPanel(frame, fromXY, toXY, opts)
 		r.flow:SetFrameLevel(level + 1)
 	end
 	RouteDraw(r, ax * w, ay * h, bx * w, by * h, 1, { 0, 0, w, h },
-		{ dot = W.Num(opts.dot), gap = W.Num(opts.gap), alpha = W.Num(opts.alpha) })
+		{ dot = W.Num(opts.dot), gap = W.Num(opts.gap), alpha = W.Num(opts.alpha), room = W.Num(opts.room) })
 	return r.handle
 end
 

@@ -28,7 +28,8 @@
 --                            the same flowing dotted line on any frame (Home's mini map):
 --                            fromXY/toXY = { x, y } (or { x = , y = }) as fractions 0..1 of
 --                            the frame from its top-left corner; nil hides it. opts: dot, gap
---                            (pixels), level (above the frame), alpha. Returns a handle with
+--                            (pixels), level (above the frame), alpha, room (pixels: how far
+--                            the light at its end may go). Returns a handle with
 --                            :Hide(); also W.Map.HideRouteOnPanel(frame).
 -- W.Map.PlaceUnderCursor([wide])  the W.PLACES entry under the cursor on the world map, or nil
 --                            (wide: a click's wider search: the zone's nearest or main place)
