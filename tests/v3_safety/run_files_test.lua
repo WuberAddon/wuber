@@ -6,15 +6,17 @@ local LUA = (os.getenv("WUBER_LUA") or (arg and arg[-1]) or "lua5.1"):gsub("\\",
 local WINDOWS = package.config:sub(1, 1) == "\\"
 
 -- (the run the first test below starts: this part loads another listed part, and has a test after that)
-if os.getenv("WUBER_LIST_PARTS") == "1" then
+if os.getenv("WUBER_RUN_FILES_PROBE") == "1" then -- (a switch of its own: the safety list counts the real tests below)
 	local spy = setmetatable({ test = function() end, pending = function() end }, { __index = T })
 	assert(loadfile(T.dir .. "/attacks/ask_test.lua"))(spy)
 	test("run files: a test after another part was loaded", function() end)
 	return
 end
 
-local function lua(args, env)
-	local cmd = 'cd "' .. ROOT .. '" && ' .. (env and (WINDOWS and ('set "' .. env .. '" && ') or (env .. " ")) or "") .. '"' .. LUA .. '" ' .. args .. " 2>&1"
+local function lua(args, ...)
+	local env = ""
+	for _, e in ipairs({ ... }) do env = env .. (WINDOWS and ('set "' .. e .. '" && ') or (e .. " ")) end
+	local cmd = 'cd "' .. ROOT .. '" && ' .. env .. '"' .. LUA .. '" ' .. args .. " 2>&1"
 	local p = assert(io.popen(cmd))
 	local out = p:read("*a")
 	p:close()
@@ -22,7 +24,7 @@ local function lua(args, env)
 end
 
 test("run files: a part that loads another listed part keeps its own later tests", function()
-	local out = lua("tests/run.lua --files=v3_safety/run_files_test,attacks/ask_test", "WUBER_LIST_PARTS=1")
+	local out = lua("tests/run.lua --files=v3_safety/run_files_test,attacks/ask_test", "WUBER_LIST_PARTS=1", "WUBER_RUN_FILES_PROBE=1")
 	ok(out:find("PART\tv3_safety/run_files_test\trun files: a test after another part was loaded", 1, true),
 		"the test after it is still this part's: " .. out:sub(1, 600))
 	ok(out:find("PART\tattacks/ask_test\t", 1, true), "and the other part has its own")

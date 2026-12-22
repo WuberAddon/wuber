@@ -178,7 +178,7 @@ affected/* 17
 v3_safety/empty_home_presses_test 4
 v3_safety/page_presses_test 11
 v3_safety/player_lib_test 4
-v3_safety/run_files_test 3
+v3_safety/run_files_test 2
 v3_safety/swarm_places_test 1
 v3_safety/tour_test 3
 v3_safety/marks_test 7
