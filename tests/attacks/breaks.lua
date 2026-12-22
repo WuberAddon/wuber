@@ -261,5 +261,5 @@ return {
 	{ name = "a page that moved is not reported", proves = { "rings-moved" },
 		edits = { swap("UI/Kit.lua", "if drawn then W.Error(", "if false then W.Error(") } },
 	{ name = "an old file leans on a new one", proves = { "reload-ride" },
-		edits = { swap(SECURE, 'W.Module("UI.Secure", { "UI.Kit" })', 'W.Module("UI.Secure", { "UI.Kit", "UI.BagMarks" })') } },
+		edits = { swap(SECURE, 'W.Module("UI.Secure", { "UI.Kit" })', 'W.Module("UI.Secure", { "UI.Kit", "Features.BagMarks.Marks" })') } },
 }

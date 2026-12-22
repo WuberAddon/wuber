@@ -37,7 +37,29 @@ H.FOUNDER_REALM = "CAMWOW EU5 Realm 5 PvE" -- the founders' ruleset (EU Normal),
 local here = (arg and arg[0] or "tests/run.lua"):gsub("\\", "/"):match("^(.*)/[^/]*$") or "."
 H.root = here .. "/.."
 
+-- (the /reload proof, tests/lib/oldwuber.lua) files that live in memory: path -> text. A released Wuber is read from its
+-- pack into here, so an old version plays without being written to disk. Nothing else fills it.
+-- H.memBase[folder in memory] = a real folder: a changed copy of that folder (a file not in memory is read from there).
+H.memFiles, H.memBase = {}, {}
+local function basePath(path)
+	for dir, base in pairs(H.memBase) do
+		if path:sub(1, #dir + 1) == dir .. "/" then return base .. path:sub(#dir + 1), true end
+	end
+	return path, false
+end
+local function openFile(path, mode)
+	local text = H.memFiles[path]
+	if text == nil then return io.open((basePath(path)), mode) end
+	local f = {}
+	function f:read() return text end -- (every reader here asks for "*a")
+	function f:lines() return (text:sub(-1) == "\n" and text or text .. "\n"):gmatch("(.-)\n") end
+	function f:close() end
+	return f
+end
+
 local function exists(path)
+	if H.memFiles[path] ~= nil then return true end
+	path = basePath(path)
 	local f = io.open(path, "rb")
 	if f then f:close() return true end
 	-- Windows cannot io.open a folder (Linux can): a path ending in a slash is checked as a folder there
@@ -82,7 +104,7 @@ end
 -- An addon's TOC field ("OptionalDeps", "Dependencies"...) as a list of names
 function H.tocField(addon, field, dirOverride)
 	local dir = dirOverride or H.ADDONS[addon]
-	local f = dir and io.open(dir .. "/" .. addon .. ".toc", "r")
+	local f = dir and openFile(dir .. "/" .. addon .. ".toc", "r")
 	if not f then return {} end
 	local out = {}
 	for line in f:lines() do
@@ -118,7 +140,7 @@ end
 function H.tocFiles(addon, dirOverride)
 	local dir = dirOverride or H.ADDONS[addon]
 	local out = {}
-	local f = io.open(dir .. "/" .. addon .. ".toc", "r")
+	local f = openFile(dir .. "/" .. addon .. ".toc", "r")
 	if not f then return nil end
 	for line in f:lines() do
 		line = line:gsub("\r", ""):gsub("%s+$", ""):gsub("^%s+", "")
@@ -342,12 +364,13 @@ H.made = {}
 -- text, so a file a test rewrites is compiled again. The text is read as loadfile reads it (text mode).
 H.chunks = {}
 function H.compiled(path)
-	local f = io.open(path, "r")
+	local f = openFile(path, "r")
 	local src = f and f:read("*a")
 	if f then f:close() end
 	local hit = src and H.chunks[path]
 	if hit and hit.src == src then return hit.fn end
-	local chunk, err = loadfile(path)
+	local chunk, err
+	if H.memFiles[path] ~= nil or select(2, basePath(path)) then chunk, err = loadstring(src or "", "@" .. path) else chunk, err = loadfile(path) end
 	if chunk and src then H.chunks[path] = { src = src, fn = chunk } end
 	return chunk, err
 end
@@ -1295,6 +1318,25 @@ function H.checkFile(client, path, kind, exts)
 		local dir = client.addonDirs and client.addonDirs[addon] or H.ADDONS[addon]
 		if not dir then return true end -- another addon's media: not ours to check
 		local file = dir .. "/" .. rest:gsub("\\", "/")
+		-- (the /reload proof) a game that was started before this file existed does not see it (client.knownFiles): the picture is
+		-- not drawn. Not a wrong path, so not in w.missingFiles: client.unseen lists it. In an old version's own window (its files
+		-- are in memory) the names the game knew are all there is to check.
+		local known = client.knownFiles and client.knownFiles[addon]
+		if known then
+			local want = rest:gsub("\\", "/"):lower()
+			local seen = known[want]
+			if not want:match("%.%w%w%w$") then for _, e in ipairs(exts) do seen = seen or known[want .. e] end end
+			if not seen then
+				client.unseen = client.unseen or {}
+				client.unseen[want] = kind
+				-- (a file that is not on disk either is a wrong path, as ever)
+				local there = file:match("%.%w%w%w$") and mediaExists(file)
+				if not there then for _, e in ipairs(exts) do there = there or mediaExists(file .. e) end end
+				if not there then client.world.missingFiles[path] = kind end
+				return false
+			end
+			if H.memFiles[dir .. "/" .. addon .. ".toc"] and not H.memBase[dir] then return true end
+		end
 		if file:match("%.%w%w%w$") then
 			if mediaExists(file) then return true end
 		else
@@ -4837,16 +4879,8 @@ function World:invite(client, name)
 	answer(("You have invited %s to join your group."):format(p.name))
 	if p.client and p.client.alive then
 		p.pendingInvite = inviter
-		local c = p.client
-		self:after(self.latency, function()
-			if p.pendingInvite ~= inviter then return end
-			c.popups.PARTY_INVITE = { which = "PARTY_INVITE" }
-			-- (REC invite.args, 41 of 41) the inviter and 8 more: isTank, isHealer, isDamage, isNativeRealm, allowMultipleRoles,
-			-- inviterGUID, questSessionActive (the 7 documented for retail) and one this client adds (meaning unknown)
-			c:fire("PARTY_INVITE_REQUEST", c:secretArg("sender", inviter.name), false, false, false, true, false, false, "Player-1-x", false)
-			-- (REC chat.system.lines, 41 of 41) the invitee's line, in the same frame, after the event
-			c:fire("CHAT_MSG_SYSTEM", ("|Hplayer:%s|h[%s]|h has invited you to join a group."):format(inviter.name, inviter.name))
-		end, c, "invite")
+		-- (the server's message: a window that reloads while it is under way gets it in the new one)
+		self:after(self.latency, function() if p.pendingInvite == inviter then self:showInvite(p) end end, nil, "invite")
 		return
 	end
 	if p.declines then
@@ -4854,6 +4888,20 @@ function World:invite(client, name)
 	elseif p.acceptsInvites then
 		self:after(1, function() if not p.group then self:join(inviter, p) end end, client, "invite")
 	end
+end
+
+-- The game tells a player's window of the invite that waits for him (PARTY_INVITE_REQUEST; its box opens on that event only). False when
+-- none waits or there is no window. Whether the server says it again after a /reload nobody knows: a test may (docs/RELOAD-PROOF.md).
+function World:showInvite(p)
+	local inviter, c = p.pendingInvite, p.client
+	if not inviter or not (c and c.alive) then return false end
+	c.popups.PARTY_INVITE = { which = "PARTY_INVITE" }
+	-- (REC invite.args, 41 of 41) the inviter and 8 more: isTank, isHealer, isDamage, isNativeRealm, allowMultipleRoles,
+	-- inviterGUID, questSessionActive (the 7 documented for retail) and one this client adds (meaning unknown)
+	c:fire("PARTY_INVITE_REQUEST", c:secretArg("sender", inviter.name), false, false, false, true, false, false, "Player-1-x", false)
+	-- (REC chat.system.lines, 41 of 41) the invitee's line, in the same frame, after the event
+	c:fire("CHAT_MSG_SYSTEM", ("|Hplayer:%s|h[%s]|h has invited you to join a group."):format(inviter.name, inviter.name))
+	return true
 end
 
 -- The player answers the game's "Convert to raid?" question.
@@ -5034,9 +5082,12 @@ function World:summonNear(p, pending)
 end
 
 function World:confirmSummon(p, s)
-	local c = p.client
+	-- (the /reload proof) the server moves the player, whatever the window does meanwhile: no timer here belongs to a window, and what
+	-- there is to hear goes to the window that is open then (a /reload between the click and the landing makes a new one)
+	s.accepted = true
+	local function open() local c = p.client return c and c.alive and c or nil end
 	if self.summonArrival == "old" then
-		self:after(1, function() self:arrive(p, s) end, c, "summon")
+		self:after(1, function() if open() then self:arrive(p, s) end end, nil, "summon")
 		return
 	end
 	local function land()
@@ -5045,33 +5096,38 @@ function World:confirmSummon(p, s)
 		p.mapID, p.x, p.y, p.zone, p.subZone = s.mapID, s.x, s.y, s.zone, s.sub or ""
 		return true
 	end
-	local function closeBox() if c.popups.CONFIRM_SUMMON then c.popups.CONFIRM_SUMMON = nil end end
+	local function closeBox() local c = open() if c and c.popups.CONFIRM_SUMMON then c.popups.CONFIRM_SUMMON = nil end end
 	if self:summonNear(p, s) then
 		self:after(H.SUMMON_NEAR, function()
-			if not land() or not c.alive then return end
+			local c = land() and open()
+			if not c then return end
 			c:fire("ZONE_CHANGED_NEW_AREA")
 			c:fire("ZONE_CHANGED")
-		end, c, "summon")
-		self:after(H.SUMMON_BOX, function() if p.pendingSummon == nil then closeBox() end end, c, "summon box")
+		end, nil, "summon")
+		self:after(H.SUMMON_BOX, function() if p.pendingSummon == nil then closeBox() end end, nil, "summon box")
 		return
 	end
 	self:after(H.SUMMON_BOX, function()
-		if p.pendingSummon ~= s or not c.alive then return end
+		if p.pendingSummon ~= s then return end
 		closeBox()
-		if self.loadingDropsChannels then self:dropChannels(c) end
-		c:fire("LOADING_SCREEN_ENABLED")
-		c:fire("PLAYER_LEAVING_WORLD")
+		local c = open()
+		if c then
+			if self.loadingDropsChannels then self:dropChannels(c) end
+			c:fire("LOADING_SCREEN_ENABLED")
+			c:fire("PLAYER_LEAVING_WORLD")
+		end
 		self:after((self.summonFar or H.SUMMON_FAR) - H.SUMMON_BOX, function()
-			if not land() or not c.alive then return end
-			c:fire("LOADING_SCREEN_DISABLED")
-			c:fire("PLAYER_ENTERING_WORLD", false, false)
+			local now = land() and open()
+			if not now then return end
+			now:fire("LOADING_SCREEN_DISABLED")
+			now:fire("PLAYER_ENTERING_WORLD", false, false)
 			self:after(H.SUMMON_ZONE_AFTER, function()
-				if not c.alive then return end
-				c:fire("ZONE_CHANGED_NEW_AREA")
-				c:fire("ZONE_CHANGED")
-			end, c, "summon zone")
-		end, c, "summon loading")
-	end, c, "summon")
+				if not now.alive then return end
+				now:fire("ZONE_CHANGED_NEW_AREA")
+				now:fire("ZONE_CHANGED")
+			end, now, "summon zone")
+		end, nil, "summon loading")
+	end, nil, "summon")
 end
 
 -- the player lands where the summon put them (summonArrival = "old", and a bot's summon)
@@ -5292,6 +5348,8 @@ end
 function World:openTrade(a, b)
 	a, b = a.player or a, b.player or b
 	if a.trade or b.trade or a.zone ~= b.zone then return false end
+	local function gone(p) return p.online == false and not (p.client and p.client.alive) end
+	if gone(a) or gone(b) then return false end -- (nobody trades with a player who has left the game)
 	local t = { money = { [a.name] = 0, [b.name] = 0 }, accepted = { [a.name] = 0, [b.name] = 0 }, a = a, b = b }
 	a.trade, b.trade = t, t
 	-- (fact chat.system.lines) the side that asks reads this line; recorded 0.17-0.36 s before its
@@ -6455,6 +6513,9 @@ end
 
 function World:addClient(name, opts)
 	opts = opts or {}
+	-- (the /reload proof) H.clientDefaults: options every window gets that does not bring its own (tests/lib/reload_clicks.lua puts a
+	-- whole existing suite into a half-loaded Wuber with it, and takes it off again)
+	for k, v in pairs(H.clientDefaults or {}) do if opts[k] == nil then opts[k] = v end end
 	local p = self:player(name) or self:addBot(name, { spot = opts.spot, money = opts.money, class = opts.class or "WARLOCK", shards = opts.shards or 10,
 		faction = opts.faction })
 	p.online = true
@@ -6518,6 +6579,9 @@ function World:addClient(name, opts)
 		addonFails = opts.addonFails, realm = opts.realm, channelCopy = opts.channelCopy, layer = opts.layer,
 		-- opts.rewrite(addon, file, text) -> text: the source the client loads instead (old code from a fixture)
 		rewrite = opts.rewrite,
+		-- (the /reload proof) opts.knownFiles = { Wuber = { ["ui/window.lua"] = true, ... } }: the files the running game knows, those
+		-- that were there when it was started. A /reload loads no other (docs/FIELD-NOTES-WOW-FOREVER.md 1.4). nil: it knows them all.
+		knownFiles = opts.knownFiles, notLoaded = {},
 	}, Client)
 	client.cvars = setmetatable({}, { __index = self.cvars })
 	p.client = client
@@ -8114,23 +8178,30 @@ function World:addClient(name, opts)
 		local languageOff = addon == "Wuber" and type(opts.languageOff) == "string" and opts.languageOff or nil
 		client.ns[addon] = ns
 		local savedName = addon == "Wuber" and "WuberDB" or (addon .. "DB")
-		if client.saved[addon] ~= nil then rawset(env, savedName, client.saved[addon]) end
+		-- (the /reload proof) opts.savedAfterFiles: the game's own order (docs/FIELD-NOTES-WOW-FOREVER.md 11.5): the addon's files
+		-- run first, then the saved global arrives, then ADDON_LOADED. Off: the global is there before the first file, as older tests expect.
+		local savedLate = opts.savedAfterFiles and client.saved[addon] ~= nil
+		if client.saved[addon] ~= nil and not savedLate then rawset(env, savedName, client.saved[addon]) end
 		-- (2.4, Simple and Advanced) Wuber starts every player in Simple. The tests written before that
 		-- are about everything Wuber can show, so a window starts in Advanced unless the test asks for
 		-- the game's real start with opts.simple = true (or brings its own saved `advanced`).
-		if addon == "Wuber" and not opts.simple then
+		if addon == "Wuber" and not opts.simple and not savedLate then
 			local db = rawget(env, savedName)
 			if db == nil then db = {} rawset(env, savedName, db) end
 			if type(db) == "table" and db.advanced == nil then db.advanced = true end
 		end
+		local known = client.knownFiles and client.knownFiles[addon]
+		if opts.tocOrder and opts.tocOrder[addon] then files = opts.tocOrder[addon] end -- (the /reload proof) the list the game kept from its start
 		for _, file in ipairs(files) do
 			local path = dir .. "/" .. file:gsub("\\", "/")
-			if file:match("%.lua$") then
+			if known and not known[file:gsub("\\", "/"):lower()] then
+				client.notLoaded[#client.notLoaded + 1] = file -- the game says nothing about it
+			elseif file:match("%.lua$") then
 				if exists(path) then
 					local chunk, err
 					local gateFile = languageOff ~= nil and file:gsub("\\", "/") == "Core/Locale.lua"
 					if client.rewrite or gateFile then -- a test's changed source (tests/harness_draw.lua): never cached
-						local fh = assert(io.open(path, "rb"))
+						local fh = assert(openFile(path, "rb"))
 						local text = fh:read("*a")
 						fh:close()
 						text = client.rewrite and client.rewrite(addon, file, text) or text
@@ -8159,6 +8230,7 @@ function World:addClient(name, opts)
 				error("the harness can't load XML: " .. path)
 			end
 		end
+		if savedLate then rawset(env, savedName, client.saved[addon]) end
 	end
 	-- The game loads Bindings.xml from an addon's folder by itself (the TOC does not list it; a listed copy registers
 	-- twice). Reads <Binding name header category>body</Binding> into client.gameBindings; nothing is bound until a test
@@ -8166,7 +8238,7 @@ function World:addClient(name, opts)
 	client.gameBindings, client.gameKeys = {}, {}
 	for _, addon in ipairs(client.addons) do
 		local dir = client.addonDirs and client.addonDirs[addon] or H.ADDONS[addon]
-		local fh = dir and io.open(dir .. "/Bindings.xml", "rb")
+		local fh = dir and openFile(dir .. "/Bindings.xml", "rb")
 		if fh then
 			local xml = fh:read("*a"):gsub("<!%-%-.-%-%->", "")
 			fh:close()
@@ -8274,6 +8346,20 @@ function World:addClient(name, opts)
 	if opts.reload then
 		-- (REC login.pew.reload, 26 of 26) a /reload: PLAYER_ENTERING_WORLD(false, true) and no zone event
 		client:fire("PLAYER_ENTERING_WORLD", false, true)
+		-- the game's own window asks the summon box again after every PLAYER_ENTERING_WORLD while a summon waits (71037:
+		-- Blizzard_Game/Vanilla/EventImplementation.lua:124, GetSummonConfirmTimeLeft() > 0). The invite box and the trade
+		-- window are not asked again: nothing there reads a waiting invite or an open trade.
+		-- (A summon the player had already accepted is not asked again: World:confirmSummon goes on and lands him.)
+		if p.pendingSummon and not p.pendingSummon.accepted then
+			client.popups.CONFIRM_SUMMON = { which = "CONFIRM_SUMMON" }
+			local pending = p.pendingSummon -- (its end was a timer of the window that closed)
+			self:after(math.max(0, 120 - (self.time - pending.at)), function()
+				if p.pendingSummon ~= pending then return end
+				p.pendingSummon = nil
+				client.popups.CONFIRM_SUMMON = nil
+				client:fire("CANCEL_SUMMON")
+			end, client, "summon timeout")
+		end
 	elseif arrive == "real" then
 		client:fire("PLAYER_ENTERING_WORLD", true, false)
 		-- (REC login.channels.fresh, login.pew.fresh) about 3 s later, in one frame: the game's channels
@@ -8459,8 +8545,14 @@ function World:closeClient(client, offline)
 	if offline ~= false then client.player.online = false end
 end
 
+H.AT_SERVER = { ["addon whisper"] = true, ["addon channel"] = true, ["addon group"] = true, ["addon guild"] = true, invite = true, ["accept group"] = true }
 -- A /reload: the same character, fresh addons, saved variables kept.
-function World:reload(client)
+-- swap (the /reload proof): the player replaced the addon's folder while the game ran. swap.addonDirs = where the files are
+-- now, swap.rewrite = changed sources, swap.tocOrder = { Wuber = files }; the game still knows only the files it knew before
+-- (client.knownFiles, or swap.knownFiles for a window that had none).
+-- swap.savedAfterFiles, swap.throughDisk(v): how the saved variables come back; swap.simple: no test default is put into them.
+function World:reload(client, swap)
+	swap = swap or {}
 	local p = client.player
 	if client.alive then client:fire("PLAYER_LOGOUT") end
 	local saved = {}
@@ -8468,16 +8560,24 @@ function World:reload(client)
 		local sv = addon == "Wuber" and "WuberDB" or (addon .. "DB")
 		local v = rawget(client.env, sv)
 		if v == nil then v = client.saved[addon] end -- an addon switched off keeps its saved data on disk
+		if swap.throughDisk then v = swap.throughDisk(v) end -- (what the game's saved file keeps of it)
 		saved[addon] = v
 	end
+	-- what this window had already sent is at the server: the closed window does not take it back
+	for _, t in ipairs(self.timers) do if t.client == client and H.AT_SERVER[t.where] then t.client = nil end end
 	self:closeClient(client, false)
 	p.online = true
+	-- (recorded: 9 s between PLAYER_LOGOUT and PLAYER_ENTERING_WORLD, tests/fixtures/rec/lab-real-facts.lua login.pew.reload) swap.gap:
+	-- that long there is no window, and what is sent to it meanwhile is lost: the worst case; nobody knows if the game keeps it.
+	if swap.gap then self:advance(swap.gap) end
 	self.reloads = (self.reloads or 0) + 1
 	-- (REC login.pew.reload, login.channels.reload) a reload, not a login: channels and internal realm kept
 	return self:addClient(p.name, { saved = saved, addons = client.allAddons or client.addons, class = p.class,
 		reload = true, keepChannels = true, realm = client.realm,
-		addonDirs = client.addonDirs, loadRR = client.loadRR, lockEngine = client.lockEngine, roundOne = client.roundOne,
-		mooLoaded = client.mooLoaded, allowMissing = true, rewrite = client.rewrite })
+		addonDirs = swap.addonDirs or client.addonDirs, loadRR = client.loadRR, lockEngine = client.lockEngine, roundOne = client.roundOne,
+		knownFiles = swap.knownFiles or client.knownFiles, tocOrder = swap.tocOrder, savedAfterFiles = swap.savedAfterFiles,
+		simple = swap.simple,
+		mooLoaded = client.mooLoaded, allowMissing = true, rewrite = swap.rewrite or client.rewrite })
 end
 
 -- The player logs out (PLAYER_LOGOUT, saved variables kept in w.savedOf[name]) and the window closes.

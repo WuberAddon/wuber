@@ -4,7 +4,7 @@
 --   Wuber/Locales/<locale>.lua (one per language, listed in Wuber.toc before this file); each adds a function to
 --   W.LocalePacks, and this file runs the client's one at load, before any file that reads W.L at load.
 -- API: W.L, W.LC, W.Lf, W.Format, W.Plural, W.LWords, W.Locale (Code, Client, LANGUAGES, CHOICES, ON, Offered, Wanted,
---   Active, Decimal, ShortDate, Saved, Command, fallbacks, PluralForm, Font, font, ScriptFont, Use, Packs, Building)
+--   Active, Decimal, ShortDate, Saved, Command, fallbacks, PluralForm, Font, font, ScriptFont, Use, Packs, Building, Add)
 -- Internals: L, packs, SHORT_MONTHS, apply, fillWords, builders, rebuild, english, pluralRule, FONTS, fellBack
 -- Uses: (none)
 -- Later: (none)
@@ -253,6 +253,17 @@ function Locale.ShortDate(at)
 	return okF and text or nil
 end
 
+-- The words features bring in their own folder (W.Feature's `words`: language -> { English = translation }). A text the shared
+-- language files already hold keeps their translation, so a feature can never change another screen's words.
+local featureWords = {}
+local function addWords(words)
+	for _, loc in ipairs({ shown, FALLBACK[shown] }) do
+		for key, text in pairs(words[loc] or {}) do
+			if rawget(L, key) == nil then L[key] = text end
+		end
+	end
+end
+
 local function fillWords(loc)
 	for k in pairs(L) do L[k] = nil end
 	shown = english(loc) and "enUS" or loc
@@ -260,9 +271,18 @@ local function fillWords(loc)
 	local base = FALLBACK[shown]
 	if base and packs[base] then pcall(packs[base], L) end
 	local fn = packs[shown]
-	if type(fn) ~= "function" then return false end
-	local ok = pcall(fn, L)
+	local ok = type(fn) == "function" and pcall(fn, L)
+	for i = 1, #featureWords do addWords(featureWords[i]) end
 	return ok
+end
+
+-- A feature's words, handed over while its declaration loads: only the languages this client can show are kept.
+function Locale.Add(words)
+	local own = { [client] = words[client] }
+	if FALLBACK[client] then own[FALLBACK[client]] = words[FALLBACK[client]] end
+	if next(own) == nil then return end
+	featureWords[#featureWords + 1] = own
+	addWords(own)
 end
 
 local function apply(loc)
