@@ -67,9 +67,11 @@ return {
 	},
 	slots = {
 		deDE = {
+			["UI/Driver/Console.lua | Warlocks"] = "typed 105 only: the pill gets Advertise's width at run time, and buildControls counts this word there ('Hexenmeister' needs 91, typed room 71 x 2 line(s))",
 			["UI/Driver/State.lua | Sell summons"] = "'Beschwörungen verkaufen' needs 176, room 144 x 1 line(s)",
 		},
 		frFR = {
+			["UI/Driver/Console.lua | Warlocks"] = "typed 105 only: the pill gets Advertise's width at run time, and buildControls counts this word there ('Démonistes' needs 77, typed room 71 x 2 line(s))",
 		},
 		esES = {
 		},
@@ -78,6 +80,7 @@ return {
 		ptBR = {
 		},
 		ruRU = {
+			["UI/Driver/Console.lua | Warlocks"] = "typed 105 only: the pill gets Advertise's width at run time, and buildControls counts this word there ('Чернокнижники' needs 91, typed room 71 x 2 line(s))",
 		},
 		koKR = {
 		},
