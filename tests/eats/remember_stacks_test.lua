@@ -45,11 +45,10 @@ test("eats remember stacks: order sheet pre-fills last ordered counts (counts on
 	local card = E.card(b, 320)
 	local sh = openSheetFor(w, b, card, b.W.Key(MAGE1))
 	eq(sh.st.mode, "sheet", "opened order sheet")
-	eq(sh.st.water, 0, "fresh sheet starts at 0 water")
+	eq(sh.st.water, 1, "fresh sheet starts at 1 water (3.0.0: one stack, so Order is there at once)")
 	eq(sh.st.food, 0, "fresh sheet starts at 0 food")
 
-	-- Buyer clicks +2 water and +1 food, then Orders
-	b:clickOn(sh.addWater)
+	-- Buyer clicks +1 water and +1 food, then Orders
 	b:clickOn(sh.addWater)
 	b:clickOn(sh.addFood)
 	b:clickOn(sh.order)
@@ -101,7 +100,7 @@ test("eats remember stacks: corrupted or over-cap saved counts are clamped safel
 	w:advance(0.1)
 	b.env.WuberDB.eatsLastStacks = { waterStacks = -4, foodStacks = "bad" }
 	local sh2 = openSheetFor(w, b, card, b.W.Key(MAGE1))
-	eq(sh2.st.water, 0, "negative water clamped to 0")
+	eq(sh2.st.water, 1, "negative water is nothing saved: the one stack every sheet starts with")
 	eq(sh2.st.food, 0, "non-numeric food clamped to 0")
 	T.clean(w)
 end)

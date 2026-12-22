@@ -32,13 +32,12 @@ test("m270 eats.tracker: buyer pin tip, line hide/show & stacking, courier rank 
 
 	local tr = holder.wuberEatsTracker
 	ok(tr ~= nil, "buyer tracker built")
-	-- L112: courier line includes Mage name and title for rank 1
-	local expectedTitle = b.W.Eats.TitleName and b.W.Eats.TitleName(1)
-	if expectedTitle then
-		ok(E.text(tr.courier):find(expectedTitle, 1, true) ~= nil, "courier line includes rank title")
-	else
-		ok(E.text(tr.courier):find(T.ANA, 1, true) ~= nil, "courier line includes Mage name")
-	end
+	-- L112: the Mage's name and the title for rank 1. (3.0.0) Once, over the map: UI.Eats.Shop draws them on the order's card
+	local card = E.card(b, 324)
+	w:advance(0.5)
+	local sh = card.shop
+	ok(H.visible(sh.status) and E.text(sh.status):find(T.ANA, 1, true) ~= nil, "the headline has the Mage's name: " .. E.text(sh.status))
+	ok(H.visible(sh.headSub) and E.text(sh.headSub):find(b.W.Eats.TitleName(1), 1, true) ~= nil, "the rank title stands under the name")
 
 	-- L49: hovering pin on buyer tracker calls PinTip and shows tooltip
 	local tipShown = false
@@ -53,7 +52,7 @@ test("m270 eats.tracker: buyer pin tip, line hide/show & stacking, courier rank 
 	eq(tipShown, true, "buyer pin OnEnter shows PinTip tooltip")
 
 	-- L78: empty joke/status line is hidden
-	ok(tr.courier and H.visible(tr.courier), "non-empty courier line is shown")
+	ok(H.visible(tr.estimate) and not H.visible(tr.status), "the line with words is shown, the empty one is not")
 
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)
