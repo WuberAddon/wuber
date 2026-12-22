@@ -2,7 +2,7 @@
 -- Purpose: The crew wizard (3 steps), people rows reused by Crew, summoner order (D.SaveSummoners).
 --   (design 2, N) the next step is pushed in from the right, a step back popped (A.Push, A.PopPage).
 -- API: D.SaveSummoners, D.screens.wizard
--- Internals: ROLE_TEXT, classRole, addByName, indexOf, isWarlock, offer, paintPerson, personRow, rosterNotCrew,
+-- Internals: ROLE_TEXT, classRole, addByName, indexOf, isWarlock, offer, paintPerson, personRow, plainState, rosterNotCrew,
 --   saveOrder
 -- Uses: UI.Driver.Screens
 -- Later: (none)
@@ -95,13 +95,30 @@ local function rosterNotCrew()
 	return out
 end
 
+-- (2.9.5) a member taken with "Add anyway": what their own Wuber says since (Drive.Team asks them once when it speaks up).
+-- Text and colour, or nil; and whether their Wuber is heard after all
+local function plainState(key, name)
+	local o = type(DR.offers) == "table" and DR.offers[key] or nil
+	local heard = type(DR.apps) == "table" and DR.apps[key] ~= nil
+	if heard and type(o) == "table" then
+		if o.state == "waiting" then return W.Lf("Waiting for %s to tap Yes", short(name)), "muted", heard end
+		if o.state == "no" then return W.Lf("%s said no", short(name)), "red", heard end
+	end
+	return nil, nil, heard
+end
+
 -- what an offer row says now: text, colour, and whether "Add anyway" shows
 local function offerState(key, name)
 	local crew = dr("Crew")
 	if type(crew) == "table" then
 		for _, m in ipairs(crew) do
 			if m.key == key and not m.me then
-				if m.app == false then return W.Lf("%s doesn't have Wuber: added as a helper without it", short(name)), "muted" end
+				if m.app == false then
+					local says, tone, heard = plainState(key, name)
+					if says then return says, tone end
+					if heard then return nil end -- (they have Wuber: not "doesn't have Wuber")
+					return W.Lf("%s doesn't have Wuber: added as a helper without it", short(name)), "muted"
+				end
 				return W.Lf("%s joined", short(name)), "glow"
 			end
 		end
@@ -1075,6 +1092,7 @@ Mod.indexOf = indexOf
 Mod.isWarlock = isWarlock
 Mod.offer = offer
 Mod.paintPerson = paintPerson
+Mod.plainState = plainState
 Mod.personRow = personRow
 Mod.rosterNotCrew = rosterNotCrew
 Mod.saveOrder = saveOrder

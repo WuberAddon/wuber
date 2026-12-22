@@ -149,3 +149,129 @@ test("crew names: a crew character is named in full", function()
 	eq(ana.W.Full("Moss Runner-Somewhere"), ana.W.SplitName("Moss Runner-Somewhere"), "without the realm")
 	T.clean(w)
 end)
+
+-- (2.9.5) A clicker taken with "Add anyway" who has Wuber after all: one player, several windows, 20 s are over before the next
+-- window is reached. Their window's hello brings them the normal crew offer, once a session; only their own Yes counts.
+local function plainWorld(class, before)
+	local w = T.newWorld()
+	local ana = lock(w, T.ANA)
+	local bea = w:addClient(T.BEA, { spot = "Orgrimmar", class = class or "MAGE" })
+	T.settle(w)
+	w:group({ T.ANA, T.BEA })
+	w:advance(3)
+	if before then before(w, ana, bea) end
+	local DR = ana.W.Drive
+	ok(DR.OfferCrew(T.BEA), "setup: the driver offers")
+	w:advance(21)
+	ok(DR.AddPlainHelper(T.BEA), "setup: Add anyway")
+	eq(DR.CrewEntry(ana.W.Key(T.BEA)).app, false, "setup: a helper without Wuber")
+	return w, ana, bea, DR, ana.W.Key(T.BEA)
+end
+local function toBea(w) return #offersSent(w, T.ANA) end -- (every offer in these scenes is for her)
+local function lines(c) return #c.chatShown end
+
+for _, class in ipairs({ "MAGE", "WARLOCK" }) do
+	test("crew offers 2.9.5: Add anyway, then their Wuber is heard: one quiet offer, and their Yes makes them a member (" .. class .. ")", function()
+		local w, ana, bea, DR, k = plainWorld(class)
+		local before = toBea(w)
+		local shown = lines(ana)
+		w:advance(70)
+		eq(toBea(w), before + 1, "one more offer went out by itself")
+		eq(lines(ana), shown, "nothing is printed for it")
+		eq(DR.CrewEntry(k).app, false, "still a plain helper before the Yes")
+		eq(DR.TrustKey(k), false, "and their group messages are not trusted")
+		eq(DR.offers[k].state, "waiting", "the offer waits")
+		ok(bea.W.Drive.pendingOffers[bea.W.Key(T.ANA)], "their window has the offer")
+		bea.W.Drive.AnswerOffer(T.ANA, true)
+		w:advance(20)
+		eq(DR.CrewEntry(k).app, true, "a real member after the Yes")
+		eq(DR.TrustKey(k), true, "trusted now")
+		ok(DR.peers[k], "their window is heard")
+		eq(bea.W.Drive.CaptainKey(), ana.W.Key(T.ANA), "their window is in the crew")
+		w:advance(120)
+		eq(toBea(w), before + 1, "never asked again")
+		T.clean(w)
+	end)
+end
+
+test("crew offers 2.9.5: a No or no answer leaves the plain helper in the crew, and a /reload never asks twice", function()
+	local w, ana, bea, DR, k = plainWorld("WARLOCK")
+	w:advance(70)
+	local n = toBea(w)
+	eq(n, 2, "the click's offer and the one by itself")
+	bea.W.Drive.AnswerOffer(T.ANA, false)
+	w:advance(3)
+	eq(DR.offers[k].state, "no", "they said no")
+	ok(DR.CrewEntry(k) and DR.CrewEntry(k).app == false, "still a plain helper")
+	ana = w:reload(ana)
+	w:advance(90)
+	bea = w:reload(bea)
+	w:advance(90)
+	eq(toBea(w), n, "no further offer after two reloads")
+	local m = ana.W.Drive.CrewEntry(k)
+	ok(m and m.app == false, "still in the crew")
+	T.clean(w)
+end)
+
+test("crew offers 2.9.5: no offer by itself in raid summons, from a member, or to another captain's member", function()
+	local w, ana, _, DR, k = plainWorld("WARLOCK")
+	ana.W.Char().mode = "raid"
+	w:advance(70)
+	eq(toBea(w), 1, "raid summons: none")
+	ana.W.Char().mode = "sell"
+	ana.W.Char().captain = "Someone Else"
+	w:advance(40)
+	eq(toBea(w), 1, "in somebody's crew myself: none")
+	ana.W.Char().captain = ""
+	local lockWas = DR.Lock
+	DR.Lock = function() return "rr" end
+	w:advance(40)
+	eq(toBea(w), 1, "the old addon drives: none")
+	DR.Lock = lockWas
+	w:advance(40)
+	eq(toBea(w), 2, "none of that any more: the one offer")
+	T.clean(w)
+
+	local cal = "Cal Stone"
+	w, ana, _, DR, k = plainWorld("MAGE", function(w2, _, bea2)
+		local c = lock(w2, cal)
+		w2:advance(3)
+		w2:group({ T.ANA, T.BEA, cal })
+		w2:advance(3)
+		ok(c.W.Drive.OfferCrew(T.BEA), "setup: the other captain offers")
+		w2:advance(2)
+		bea2.W.Drive.AnswerOffer(cal, true)
+		w2:advance(5)
+		eq(bea2.W.Drive.CaptainKey(), bea2.W.Key(cal), "setup: in the other crew")
+	end)
+	local n = toBea(w)
+	w:advance(90)
+	eq(toBea(w), n, "another captain's member: none")
+	ok(DR.CrewEntry(k), "the row stays")
+	T.clean(w)
+end)
+
+test("crew offers 2.9.5: the Crew page and the setup tell the truth about a plain helper whose Wuber is heard", function()
+	local w, ana, bea, DR, k = plainWorld("WARLOCK")
+	T.openDrive(ana)
+	ana.W.Driver.ShowScreen("crew")
+	w:advance(65)
+	local function row()
+		ana.W.Driver.Refresh(true)
+		w:advance(1)
+		local s = ana.W.Mod("UI.Driver.Screens").st.screens.crew
+		for _, r in ipairs(s.members.list) do
+			if r:IsShown() and r.person and r.person.key == k then return r.sub:GetText() end
+		end
+	end
+	ok(tostring(row()):find("Waiting for Bea", 1, true), "waiting: " .. tostring(row()))
+	bea.W.Drive.AnswerOffer(T.ANA, false)
+	w:advance(3)
+	ok(tostring(row()):find("said no", 1, true), "said no: " .. tostring(row()))
+	DR.offers[k] = nil
+	ok(not tostring(row()):find("no Wuber", 1, true), "never 'no Wuber' while it is heard: " .. tostring(row()))
+	DR.apps[k] = nil
+	local says = ana.W.Mod("UI.Driver.Wizard").plainState(k, T.BEA)
+	eq(says, nil, "not heard: the old words stay")
+	T.clean(w)
+end)

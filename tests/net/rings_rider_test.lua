@@ -394,7 +394,8 @@ READERS["UI/Bird.lua"] = 1
 
 -- (2.9.2, Places right now: Net/DriverList.lua quickSignature + PlaceSummary and UI/Driver/Demand.lua W.DriverList read W.drivers
 -- for the calm read-only view only: never a toast, save, send, count, auto-pick or booking.)
-READERS["Net/DriverList.lua"] = 10
+-- (2.9.5: PlaceSummary asks whether my OWN key is in the table, so my own beacon is not counted twice; no other row is used)
+READERS["Net/DriverList.lua"] = 11
 READERS["UI/Driver/Demand.lua"] = 2
 
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()

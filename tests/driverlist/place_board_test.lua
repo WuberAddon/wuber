@@ -226,3 +226,78 @@ test("place board: VIG drivers tie-break internally on equal-pressure places wit
 	W.IsVig = origVig
 	T.clean(w)
 end)
+
+-- (2.9.5) The driver's own beacon: "Blackrock Mountain, 0 drivers, Serve it" while serving it
+test("place board 2.9.5: my own beacon counts as one driver at my place, never as a price, a new row or a crowd", function()
+	local w, d, W = driverWorld()
+	local DL = W.DriverList
+	local own = { dest = "Undercity", state = "open", price = 12300, queue = 1, ahead = 1 }
+	W.DriverBeacon = function() return own end -- stub: the real one follows the crew and the queue (played for real in the test below)
+	local function at(place)
+		W.Fire("DRIVERS")
+		for _, e in ipairs(DL.PlaceSummary()) do if e.place == place then return e end end
+	end
+	eq(at("Undercity"), nil, "me alone is no row")
+	W.BusyZones.Heard("ask one", "Undercity")
+	local e = at("Undercity")
+	eq(e.drivers, 1, "one driver: me")
+	eq(e.waiting, 2, "my queue waits there")
+	eq(e.status ~= "nodriver", true, "not 'No driver'")
+	eq(e.mine, true, "marked as mine")
+	eq(e.lo, nil, "my price is not another driver's")
+	own.state = "busy"
+	eq(at("Undercity").busy, 1, "busy counts too")
+	own.state = "paused"
+	eq(at("Undercity").drivers, 0, "paused does not")
+	own.state, own.queue, own.ahead = "open", 0, nil
+	W.drivers[W.myKey] = { key = W.myKey, name = "Me", dest = "Undercity", state = "open", price = 20000, queue = 0 }
+	eq(at("Undercity").drivers, 1, "never counted twice")
+	W.drivers[W.myKey] = nil
+	for i = 1, 3 do beacon(w, "Uc" .. i .. " Lock", { dest = "Undercity" }) end
+	e = at("Undercity")
+	eq(e.drivers, 4, "three others and me")
+	eq(e.status, "open", "my own count does not make it crowded")
+	beacon(w, "Ucx Lock", { dest = "Undercity" })
+	eq(at("Undercity").status, "crowded", "four others do")
+	T.clean(w)
+end)
+
+test("place board 2.9.5: opening shows at once, and an idle board still makes nothing", function()
+	local w, d, W = driverWorld()
+	local DL = W.DriverList
+	local isOpen = false
+	W.Drive.IsOpen = function() return isOpen end
+	W.DriverBeacon = function() return isOpen and { dest = "Undercity", state = "open", queue = 0 } or nil end
+	W.BusyZones.Heard("ask one", "Undercity")
+	W.Fire("DRIVERS")
+	eq(DL.PlaceSummary()[1].drivers, 0, "closed: nobody")
+	isOpen = true
+	eq(DL.PlaceSummary()[1].drivers, 1, "open: me, with no wait")
+	local kb = dofile(T.dir .. "/lib/alloc.lua")(T.H)(function() for _ = 1, 50 do DL.PlaceSummary() end end)
+	ok(kb < 1, ("no garbage while idle (%.2f KB)"):format(kb))
+	T.clean(w)
+end)
+
+test("place board 2.9.5: a real driver open with two clickers is the driver of the place riders ask for", function()
+	local w = T.newWorld()
+	local names = { T.ANA, "Bob Helper", "Cam Helper" }
+	local ana = w:addClient(T.ANA, { spot = "Undercity", class = "WARLOCK", shards = 10 })
+	for i = 2, 3 do w:addClient(names[i], { spot = "Undercity", class = "MAGE" }) end
+	T.settle(w)
+	w:group(names)
+	w:advance(3)
+	for i = 2, 3 do ana.W.Drive.AddPlainHelper(names[i]) end
+	local W = ana.W
+	W.BusyZones.Heard("ask one", "Undercity")
+	eq(W.DriverList.PlaceSummary()[1].status, "nodriver", "closed: nobody drives there")
+	W.Drive.SetOpen(true)
+	w:advance(5)
+	local own = W.DriverBeacon()
+	eq(own and own.state, "open", "setup: online for riders")
+	local e = W.DriverList.PlaceSummary()[1]
+	eq(e.place, "Undercity", "the place")
+	eq(e.drivers, 1, "I am its driver")
+	eq(e.mine, true, "and it is mine")
+	eq(e.lo, nil, "without my price among the others")
+	T.clean(w)
+end)
