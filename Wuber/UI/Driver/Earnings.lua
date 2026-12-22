@@ -4,14 +4,14 @@
 --   UI.Driver.Sheets' since 2.3).
 -- API: D.TopWindow, D.screens.earnings, D.HeatGrid, D.BuildHeatmap, D.HeatInfo, D.PaintHeatmap,
 --   D.CutRows, D.CutFor, D.CutWords, D.CutRowWords, D.CutRuleText, D.RaincheckCounts, D.PaintCut,
---   D.PaintIou, D.FOLD.earnings, D.OwnCutRows, D.BestSquare
+--   D.PaintIou, D.FOLD.earnings, D.OwnCutRows, D.BestSquare; version 3 (at the end of the file): Mod.Data, Mod.HeatData, Mod.BarTip, Mod.TargetWords, Mod.Acts, Mod.page
 -- Internals: figureSize (the per-hour number steps hero, display, title until it fits its 160 px room), steady (the lit part of a choice: shown or hidden, never an alpha change), moreCue
 --   ("Scroll for more" on narrow Earnings); hm.onResize (a heatmap card's owner re-lays out after a tap)
 -- Uses: UI.Driver.Screens
 -- Later: (none)
 -- Events: SETTINGS
 -- Standalone: no
--- Test: tests/ui/driver/earnings_test.lua
+-- Test: tests/ui/driver/earnings_test.lua, tests/v3_earnings/earnings_data_test.lua
 -- From: UI_Drive.lua 1458-2110 (Wuber 2.2.1)
 --
 local _, W = ...
@@ -592,7 +592,7 @@ function D.PaintIou(s, c, y, from)
 		s.iou.text:SetPoint("LEFT", s.iou, "LEFT", 4, 0)
 		s.iou.text:SetWidth(INNER - 8)
 		s.iou:EnableMouse(true)
-		T.Tip(s.iou, W.L["Rainchecks"], W.L["One summon later at no charge, given instead of a refund when a paid ride failed before the rider arrived. Used: they rode on it."])
+		T.Tip(s.iou, W.L["Rainchecks"], Mod.RaincheckTip())
 	end
 	local w = (s.side ~= nil and c == s.side.content) and SIDE_W or INNER
 	s.iou:SetWidth(w)
@@ -1649,3 +1649,363 @@ function D.EarningsSideLift(s, contentH)
 	end
 	return pad
 end
+
+---------------------------------------------------------------------------
+-- Version 3: what the page says (Mod.Data) and what its buttons do (Mod.Acts), beside today's drawing above.
+-- Mod.page is what the page remembers while the game runs: { range = "today" | "week" | "month", scope = "me" | "crew",
+-- picked = a square's id }. The page hands it to Mod.Data; only an act changes it.
+---------------------------------------------------------------------------
+
+-- [data]
+local TONES = { "ramp1", "ramp2", "ramp3", "ramp4" } -- the ramp by name, faint to strong
+local NOTHING = {} -- never written
+
+-- a table of last time's answer, to be filled again
+local function part(out, key)
+	local t = out[key]
+	if not t then
+		t = {}
+		out[key] = t
+	end
+	return t
+end
+
+-- the item of `list` with this id, moved to place i (an item keeps its table by id, never by place)
+local function itemAt(list, i, id)
+	for j = i, #list do
+		if list[j].id == id then
+			list[i], list[j] = list[j], list[i]
+			return list[i]
+		end
+	end
+	table.insert(list, i, { id = id })
+	return list[i]
+end
+local function cutAfter(list, n) for i = #list, n + 1, -1 do list[i] = nil end end
+
+local function choice(list, i, value, label, tip)
+	local c = itemAt(list, i, value)
+	c.value, c.label, c.tip = value, label, tip
+end
+
+local function rampTone(k) return TONES[math.max(1, math.min(#TONES, math.ceil(k * #TONES - 1e-9)))] end
+
+-- one square in words: "Tue 19:00 · 2.4g/h · 3 rides · open 1 h · 2 riders asked"
+local function squareWords(e, wday, hour)
+	local when = HM_DAYS[wday] .. " " .. ("%02d:00"):format(hour)
+	if not e or (e.open <= 0 and e.rides <= 0 and e.asks <= 0) then return when .. " · " .. W.L["nothing yet"] end
+	if e.open >= HEAT_ENOUGH then when = when .. " · " .. gph(e.copper / (e.open / 60)) .. "/h" end
+	when = when .. " · " .. W.Plural(e.rides, "%d ride", "%d rides") .. " · " .. W.Lf("open %s", hoursText(e.open))
+	if e.asks > 0 then when = when .. " · " .. W.Plural(e.asks, "%d rider asked", "%d riders asked") end
+	return when
+end
+
+-- a square's tone, and whether it is outlined (riders asked while closed, no gold)
+local function squareTone(e, best)
+	if not e then return "panel", false end
+	if e.copper > 0 and e.open < HEAT_ENOUGH then return TONES[1], false end -- gold in too short a time: the faintest step
+	if e.copper > 0 and best > 0 then return rampTone(math.min(1, e.copper / (e.open / 60) / best)), false end
+	if e.open >= 1 then return "raised", false end
+	return "panel", e.asks > 0
+end
+
+-- The heatmap as data, for this page and the console's side pane. `picked`: the tapped square's id (weekday * 24 + hour,
+-- 0 = Sunday); `grid`: D.HeatGrid's answer when the caller has it (false: it has none).
+function Mod.HeatData(days, scope, picked, out, grid)
+	out = out or {}
+	if grid == nil then grid = D.HeatGrid(days, scope) end
+	grid = grid or nil
+	local bw, bh, best = D.BestSquare(grid)
+	out.has = grid ~= nil
+	out.title = W.Lf("Best hours, last %s days", days)
+	out.tipTitle = W.L["Peak hours"]
+	out.tip = W.L["Each square is one hour of one weekday: the stronger the violet, the more you earned per hour open. Outlined squares: riders asked while you were closed. Tap a square for its numbers."]
+	out.empty = not grid and W.L["Open for a few hours and your best times light up here."] or nil
+	out.less = grid and W.LC("heat map key", "less") or nil
+	out.more = grid and W.LC("heat map key", "more") or nil
+	out.act = grid and "pick" or nil -- nothing logged: nothing to tap
+	out.best = bw and bw * 24 + bh or nil
+	out.picked = grid and N(picked) or nil
+	local rows, cells = part(out, "rows"), part(out, "cells")
+	for i, wd in ipairs(HM_ORDER) do
+		itemAt(rows, i, wd).day = HM_DAYS[wd]
+		for h = 0, 23 do
+			local id = wd * 24 + h
+			local c = itemAt(cells, (i - 1) * 24 + h + 1, id)
+			c.wday, c.hour, c.on = wd, h, id == out.picked
+			c.tone, c.outline = squareTone(grid and grid[wd][h], best or 0)
+		end
+	end
+	-- before a tap the words are the best square's
+	local at = out.picked or out.best
+	if at then
+		local wd, h = math.floor(at / 24), at % 24
+		out.info, out.infoTone = squareWords(grid[wd][h], wd, h), "white"
+	else
+		out.info, out.infoTone = grid and W.L["Tap a square for its numbers."] or nil, "muted"
+	end
+	return out
+end
+
+-- a bar's tip, asked under the mouse: "19:00-20:00", and its numbers
+function Mod.BarTip(bar)
+	local rate
+	if bar.kind == "full" then
+		rate = W.Lf("%s per open hour", gph(bar.copper / (bar.open / 60))) .. " · " .. bar.span
+	else
+		rate = bar.kind == "hollow" and W.L["not enough time open yet"] or W.L["never open at this hour"]
+	end
+	return ("%02d:00-%02d:00"):format(bar.id, (bar.id + 1) % 24),
+		rate .. " · " .. W.Plural(bar.rides, "%d ride", "%d rides") .. " · " .. W.Lf("%s open", hoursText(bar.open))
+			.. " · " .. W.Plural(bar.asks, "%d rider asked", "%d riders asked")
+end
+
+-- `share`, `targetShare`: heights as a part of the chart's own (0 to 1)
+local function chartData(out, hours, target, span)
+	local top, any = math.max(target * 1.25, 10000), false
+	local bars = part(out, "bars")
+	for h = 0, 23 do
+		local e, b = hours[h] or NOTHING, itemAt(bars, h + 1, h)
+		b.copper, b.open, b.rides, b.asks, b.span = N(e.copper) or 0, N(e.open) or 0, N(e.rides) or 0, N(e.asks) or 0, span
+		b.kind = b.open >= ENOUGH and "full" or b.open > 0 and "hollow" or "never"
+		if b.kind == "full" then top = math.max(top, b.copper / (b.open / 60)) end
+		any = any or b.open > 0
+	end
+	local left, right = 0, 0
+	for _, b in ipairs(bars) do
+		if b.kind == "full" then
+			b.share = b.copper / (b.open / 60) / top
+			b.tone = rampTone(b.share)
+		else -- hollow: grows to a quarter of the chart; never open: a flat line
+			b.share, b.tone = b.open / ENOUGH / 4, b.kind == "hollow" and "muted" or "line"
+		end
+		if b.id < 5 then left = math.max(left, b.share) elseif b.id > 18 then right = math.max(right, b.share) end
+	end
+	out.title = W.L["Gold an hour, by time of day"]
+	out.caption = out.title .. " · " .. span
+	out.tip = W.L["Hollow: under 30 min open"]
+	out.less = any and W.LC("heat map key", "less") or nil
+	out.more = any and W.LC("heat map key", "more") or nil
+	out.target = W.Lf("target %s", gph(target))
+	out.targetShare = target / top
+	out.targetSide = (right > out.targetShare and left < right) and "left" or "right" -- where no bar cuts its words
+	return out
+end
+
+-- the top card: the big number, its line, the period's numbers and the records
+local function topData(out, tot, scope, target, span, grid7)
+	local copper, open = N(tot.copper) or 0, N(tot.open) or 0
+	local per = open >= 1 and copper / (open / 60) or nil
+	out.figure, out.tone = per and gph(per) or "0g", per and "gold" or "off"
+	out.line = per and W.L["an hour open"] .. " · " .. span .. " · "
+		.. (per >= target and W.Lf("above your %s target", gph(target)) or W.Lf("target %s", gph(target)))
+		or W.L["Open for a while to see what you make an hour."]
+	out.rides, out.gold, out.open = W.Plural(N(tot.rides) or 0, "%d ride", "%d rides"), earned(copper), W.Lf("%s open", hoursText(open))
+	out.stats = out.rides .. " · " .. out.gold .. " · " .. out.open
+	local tips = N(tot.tips) or 0
+	out.statsTip = (tips > 0 and W.Format(W.LC("gratuity", "%s tips"), earned(tips)) .. " · " or "")
+		.. W.Plural(N(tot.asks) or 0, "%d rider asked", "%d riders asked")
+	out.tipTitle = W.L["Gold per open hour"]
+	out.tip = W.L["Gold earned divided by the hours you were open (not paused): the number to beat.\n\n"]
+		.. W.Lf("Riders seen asking: %d for your place, %d in all. Wuber requests: %d (%d declined). Most rival drivers online: %d.", N(tot.match) or 0, N(tot.asks) or 0, N(tot.wreq) or 0, N(tot.wdec) or 0, N(tot.rivals) or 0)
+	local avg, n = dr("RatingSummary")
+	avg, n = N(avg), N(n) or 0
+	out.rating = avg and n >= 3 and W.Plural(n, "%2$s from %1$d ride", "%2$s from %1$d rides", W.Locale.Decimal(("%.1f"):format(avg))) or nil
+	local rec = dr("EarningsRecords", scope)
+	rec = type(rec) == "table" and rec or NOTHING
+	local rides, all, best = N(rec.rides) or 0, N(rec.copper) or 0, N(rec.bestCopper) or 0
+	local day = best > 0 and dayText(rec.bestAt) or nil
+	out.allTime = (rides > 0 or all > 0) and W.Lf("All time: %s · %s", earned(all), W.Plural(rides, "%d ride", "%d rides")) or nil
+	out.bestShift = day and W.Lf("Best shift: %s on %s", earned(best), day) or nil
+	local wd, h, rate = D.BestSquare(grid7)
+	out.bestHour = wd and W.Lf("Best hour, last 7 days: %s · %s an hour", HM_DAYS[wd] .. " " .. ("%02d:00"):format(h), gph(rate)) or nil
+	return out
+end
+
+-- this shift's split: the whole crew in Advanced, in Simple only a crew member's own row (nil: nothing to show)
+local function splitData(out, advanced)
+	local rows = advanced and (D.CutRows()) or not advanced and D.OwnCutRows() or NOTHING
+	if #rows == 0 then return nil end
+	out = out or {}
+	out.title, out.sub = W.L["Fair split, this shift"], W.L["so far"]
+	out.tipTitle = W.L["This shift"]
+	out.tip = W.L["Who cast and who clicked the portal since you opened. Every crew window counts the same way, so you all see the same numbers."]
+	local list = part(out, "rows")
+	for i, x in ipairs(rows) do
+		local r = itemAt(list, i, x.key or x.name)
+		r.name = x.key == W.myKey and W.L["You"] or W.ShowName(x.name, "driver", "full")
+		r.words, r.gold = D.CutWords(x.casts, x.clicks), N(x.share) and earned(x.share) or nil
+	end
+	cutAfter(list, #rows)
+	return out
+end
+
+local function thanksData(out)
+	local list = dr("RecentThanks", 5)
+	if type(list) ~= "table" or #list == 0 then return nil end
+	out = out or {}
+	out.title = W.L["Thank-yous"]
+	local rows = part(out, "rows")
+	for i, e in ipairs(list) do
+		-- (the same words twice in one second: the second one still gets an id of its own)
+		local id, same = tostring(e.at) .. " " .. tostring(e.name) .. " " .. tostring(e.text), 1
+		for j = 1, i - 1 do
+			if list[j].at == e.at and list[j].name == e.name and list[j].text == e.text then same = same + 1 end
+		end
+		itemAt(rows, i, same > 1 and id .. " " .. same or id).words = W.Lf("%s: %s", W.ShowName(e.name, "rider", "as"), e.text)
+	end
+	cutAfter(rows, #list)
+	return out
+end
+
+local function goalData(out)
+	if dr("IsCaptain") == false then return nil end -- the captain's to set
+	out = out or {}
+	local goal = N(call(D.GoalCopper)) or 0
+	out.title = W.L["Tonight's goal"]
+	out.words = goal > 0 and W.Lf("Tonight: %s", money(goal)) or W.L["Tonight: off"]
+	local set, off = part(out, "set"), part(out, "clear")
+	set.label, set.act, set.tip = W.L["Set goal"], "goal", out.words
+	off.label, off.act, off.tip = W.L["Tonight: off"], "goalOff", out.words -- today's right-click on "Set goal"
+	return out
+end
+
+-- (one place for these words: a test counts them in this file; today's drawing asks it too)
+function Mod.RaincheckTip() return W.L["One summon later at no charge, given instead of a refund when a paid ride failed before the rider arrived. Used: they rode on it."] end
+
+-- Mod.Data(page, out) -> out: every word and number of the page. A block that is nil is not on the page.
+function Mod.Data(arg, out)
+	arg, out = type(arg) == "table" and arg or NOTHING, out or {}
+	local advanced = adv()
+	local range = RANGES[arg.range] and arg.range or "today"
+	local days, span = RANGES[range][1], SPANS[range]
+	local crew, crewed = dr("Crew"), false
+	for _, m in ipairs(type(crew) == "table" and crew or NOTHING) do crewed = crewed or not m.me end
+	local scope = crewed and arg.scope == "crew" and "crew" or "me"
+	local from, target = since(range), N(opts().target) or 100000
+	local tot, hours = dr("LogTotals", from, scope), nil
+	tot = type(tot) == "table" and tot or NOTHING
+	local grid7 = D.HeatGrid(7, scope) or false
+
+	out.title, out.advanced = W.L["Earnings"], advanced
+	out.range, out.scope = range, scope -- the lit choices are the ones the numbers use
+	local ranges = part(out, "ranges")
+	choice(ranges, 1, "today", RANGES.today[2], W.L["Since midnight."])
+	choice(ranges, 2, "week", RANGES.week[2], W.L["The last seven days."])
+	choice(ranges, 3, "month", RANGES.month[2], W.L["The last thirty days."])
+	if advanced and crewed then
+		local scopes = part(out, "scopes")
+		choice(scopes, 1, "me", W.L["Me"], W.L["Rides this character's window was paid for."])
+		choice(scopes, 2, "crew", W.L["Crew"], W.L["Every ride your crew took, whoever was paid."])
+	else
+		out.scopes = nil
+	end
+	topData(part(out, "top"), tot, scope, target, span, grid7 or nil)
+	out.split = splitData(out.split, advanced)
+	out.thanks = thanksData(out.thanks)
+	out.goal = goalData(out.goal)
+
+	if not advanced then
+		out.chart, out.heat, out.best, out.try, out.rainchecks, out.target, out.reset = nil, nil, nil, nil, nil, nil, nil
+		return out
+	end
+	hours = dr("Hours", days, scope)
+	hours = type(hours) == "table" and hours or NOTHING
+	chartData(part(out, "chart"), hours, target, span)
+	local heatDays = math.max(days, 7)
+	Mod.HeatData(heatDays, scope, arg.picked, part(out, "heat"), heatDays == 7 and grid7 or nil)
+
+	local first = D.TopWindow(hours)
+	if first or out.heat.has then -- (nothing logged: the heatmap's own note says it)
+		local b = part(out, "best")
+		b.words = first and W.Lf("Top window: %02d:00–%02d:00", first, (first + 3) % 24) or W.L["Open a few hours to find your best ones"]
+		b.tone = first and "white" or "muted"
+		b.tipTitle = W.L["Top window"]
+		b.tip = W.L["Your best three hours in a row, by gold per open hour. Open then."] .. " · " .. span
+	else
+		out.best = nil
+	end
+	-- (a period with no ride and no open minute has nothing to try an hour against)
+	local try = ((N(tot.rides) or 0) > 0 or (N(tot.open) or 0) > 0) and dr("TryHours", heatDays, 1) or nil
+	try = type(try) == "table" and try[1] or nil
+	if type(try) == "table" and N(try.hour) then
+		local t = part(out, "try")
+		t.words, t.tone = W.Lf("Try %s %s", dayName(try.wday), ("%02d:00"):format(N(try.hour))), "glow"
+		t.tipTitle, t.tip = W.L["Try this hour"], W.L["Riders asked for summons at this hour while you were closed."]
+	else
+		out.try = nil
+	end
+	local given, used = D.RaincheckCounts(from)
+	if given > 0 then
+		local r = part(out, "rainchecks")
+		r.words, r.tipTitle = W.Lf("Rainchecks: given %d · used %d", given, used), W.L["Rainchecks"]
+		r.tip = Mod.RaincheckTip()
+	else
+		out.rainchecks = nil
+	end
+	local t = part(out, "target")
+	t.title, t.sub, t.tip = W.L["My target per hour"], W.L["for the Earnings chart"], W.L["The gold per open hour you aim for: the dotted line on the Earnings chart."]
+	t.value, t.min, t.max, t.step = target, 10000, 500000, 10000
+	t.words, t.widest, t.act = Mod.TargetWords(target), Mod.TargetWords(500000), "target"
+	local r = part(out, "reset")
+	r.label, r.sure, r.act, r.tip = W.L["Reset stats"], W.L["Click again to reset"], "reset",
+		W.L["Sets the counters of /wuber drive stats and of this session back to zero (click twice). The totals here come from the hour-by-hour log, which stays."]
+	return out
+end
+
+-- the slider's words while it moves: "10g / hour"
+function Mod.TargetWords(copper) return W.Lf("%dg / hour", math.floor((N(copper) or 0) / 10000 + 0.5)) end
+
+-- [acts]
+Mod.page = { range = "today", scope = "me" }
+
+local function redraw()
+	call(D.Refresh, true)
+	return true
+end
+
+Mod.Acts = {
+	range = function(v)
+		if not RANGES[v] then return false, "unknown" end
+		Mod.page.range = v
+		return redraw()
+	end,
+	scope = function(v)
+		if v ~= "me" and v ~= "crew" then return false, "unknown" end
+		Mod.page.scope = v
+		return redraw()
+	end,
+	pick = function(id)
+		id = N(id)
+		if not id or id < 0 or id > 167 or id % 1 ~= 0 then return false, "unknown" end
+		Mod.page.picked = id
+		return redraw()
+	end,
+	target = function(copper)
+		if not N(copper) or dr("SetOpt", "target", N(copper)) == nil then return false, "unknown" end -- (fires SETTINGS)
+		return redraw()
+	end,
+	goal = function()
+		call(D.CycleGoalCopper) -- (redraws by itself)
+		return true
+	end,
+	goalOff = function()
+		call(D.CycleGoalCopper, true)
+		return true
+	end,
+	-- the second click of "Reset stats": the counts taken away are kept only in the toast's Undo
+	reset = function()
+		local removed = dr("ResetStats")
+		local UI = W.UI
+		if type(removed) == "table" and (removed.n or 0) > 0 then
+			UI.UndoToast(W.L["Counts reset."], function()
+				dr("RestoreStats", removed)
+				redraw()
+			end)
+		elseif not UI.UndoPending() then -- (an empty second reset leaves the Undo up)
+			toast(W.L["Counts reset"], "info")
+		end
+		return redraw()
+	end,
+}
+-- [end]
