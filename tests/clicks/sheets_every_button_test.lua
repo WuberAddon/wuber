@@ -53,7 +53,7 @@ end)
 
 -- where the addon builds its sheets, and the test that lays each over the buttons of its page
 local SHEETS = {
-	["UI/Bug.lua"] = { 1, "C.anywhere: one line builds both, Report a bug (also Improve Wuber and Network report) and Send feedback" },
+	["UI/Bug.lua"] = { 2, "C.anywhere: Report a bug (also Improve Wuber and Network report), Send feedback" },
 	["UI/Moments.lua"] = { 1, "C.anywhere: Raincheck" },
 	["UI/Coach.lua"] = { 1, "sheets_over_test: the one-time \"Have a Warlock friend?\" card" },
 	["UI/Tips.lua"] = { 1, "sheets_over_test: a login tip" },
