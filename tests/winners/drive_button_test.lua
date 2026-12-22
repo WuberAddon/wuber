@@ -1889,7 +1889,7 @@ test("breakit Drive.Button: a click on the big button accepts the open trade and
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANA)
 	T.settle(w)
-	T.goOnline(d, { price = 5000 })
+	T.goOnline(d, { price = 10000 })
 	w:advance(2)
 	w:addBot(T.TESTCHAR, { spot = "Ratchet" })
 	w:botWhisper(T.TESTCHAR, d, "summon pls")
@@ -1897,7 +1897,7 @@ test("breakit Drive.Button: a click on the big button accepts the open trade and
 	local g = w:player(T.TESTCHAR)
 	ok(g, "the rider is in the world")
 	ok(w:openTrade(g, d), "the trade opens")
-	w:tradeMoney(g, 5000)
+	w:tradeMoney(g, 10000)
 	w:advance(0.3)
 	w:tradeAccept(g)
 	w:advance(0.5)
@@ -1906,7 +1906,7 @@ test("breakit Drive.Button: a click on the big button accepts the open trade and
 	local before = d.player.money
 	d:click(b)
 	w:advance(1.5)
-	eq(d.player.money, before + 5000, "the click accepts the trade and the fare is paid")
+	eq(d.player.money, before + 10000, "the click accepts the trade and the fare is paid")
 	T.clean(w)
 end)
 

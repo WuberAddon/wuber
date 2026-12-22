@@ -7,7 +7,7 @@ test("r33 k6: HUNT-78: after a reload without opening Home, a served bounty give
 	local w = T.newWorld()
 	local r = T.rider(w)
 	T.settle(w)
-	eq(r.W.Bounty.Pin("Gadgetzan", 7500), true, "pinned")
+	eq(r.W.Bounty.Pin("Gadgetzan", 17500), true, "pinned")
 	w:advance(2)
 	local r2 = w:reload(r)
 	w:advance(3)

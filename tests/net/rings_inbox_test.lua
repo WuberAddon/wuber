@@ -166,7 +166,7 @@ test("rings inbox: switch on, a rider asking as often as the code allows and a d
 	w:advance(2)
 	local pushed0 = #dTo(w, ANITA, TESTCHAR)
 	for i = 1, 12 do -- the fastest pace of the real code: one change every BEACON_GAP (5 s)
-		d.W.Char().price = 5000 + i * 100
+		d.W.Char().price = 15000 + i * 100
 		w:advance(5.2)
 		r.W.Ping() -- the rider's own pace: the code lets one Ping through every PING_GAP (20 s)
 		if i % 4 == 0 then w:inject(TESTCHAR, qText(r), "WHISPER", d) end -- and a whispered question, about as often
@@ -176,7 +176,7 @@ test("rings inbox: switch on, a rider asking as often as the code allows and a d
 	w:advance(5)
 	local answered = #dTo(w, ANITA, TESTCHAR) - pushed0
 	ok(answered >= 2 and answered <= 6, "her questions were answered, and nothing more was sent: " .. answered .. " D")
-	eq(r.W.drivers[r.W.Key(ANITA)].price, 6200, "the rider has the last price")
+	eq(r.W.drivers[r.W.Key(ANITA)].price, 16200, "the rider has the last price")
 	for _, c in ipairs({ d, r }) do
 		eq(guard(c).stats().dropped, 0, c.player.name .. ": nothing dropped")
 		ok(guard(c).stats().seen > 0, c.player.name .. ": the guard saw the messages")

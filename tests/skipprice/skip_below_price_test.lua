@@ -136,10 +136,10 @@ test("skip price 7: the setting off answers whatever the price", function()
 end)
 
 test("skip price 8: the price compared is the driver's price now (one price for every place)", function()
-	eq((outcome("wtb summon to uc 70s", 5000)), 1, "70s is above a 50s price")
+	eq((outcome("wtb summon to uc 1g 70s", 15000)), 1, "1g 70s is above a 1g 50s price")
 	eq((outcome("wtb summon to uc 70s", GOLD)), 0, "70s is below a 1g price")
-	eq((outcome("wtb summon to uc 70s", 7000)), 1, "70s equals a 70s price")
-	eq((outcome("wtb summon to uc 69s", 7000)), 0, "69s is below a 70s price")
+	eq((outcome("wtb summon to uc 1g 70s", 17000)), 1, "1g 70s equals a 1g 70s price")
+	eq((outcome("wtb summon to uc 1g 69s", 17000)), 0, "1g 69s is below a 1g 70s price")
 end)
 
 test("skip price 9: a seller's line is no request and no price", function()

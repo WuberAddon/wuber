@@ -47,7 +47,7 @@ X.same("a crew whose Warlock has no Wuber: the leader's button asks, the cast an
 		for _, m in ipairs({ { MAGE, "helper", true }, { P.CLICK1, "helper", true }, { LOCK, "lock", false } }) do
 			if m[1] ~= me then crew[#crew + 1] = { name = m[1], role = m[2], app = m[3] } end
 		end
-		return { Wuber = { chars = { [P.key(me)] = { crew = crew, captain = me == MAGE and "" or MAGE, wizard = true, price = 5000,
+		return { Wuber = { chars = { [P.key(me)] = { crew = crew, captain = me == MAGE and "" or MAGE, wizard = true, price = 10000,
 			runner = me == MAGE or nil, summoners = me == MAGE and { LOCK } or nil } } } }
 	end
 	local mia = w:addClient(MAGE, { spot = P.SPOT, class = "MAGE", saved = saved(MAGE) })
@@ -72,7 +72,7 @@ X.same("a crew whose Warlock has no Wuber: the leader's button asks, the cast an
 		if round == 1 then eq(P.rowState(cam, P.RIDER), "joined", "and of its end") end
 	end
 	P.takeSummon(w, r)
-	P.pay(w, mia, r, 5000)
+	P.pay(w, mia, r, 10000)
 	P.stars(w, r, 5)
 	eq(P.rowState(cam, P.RIDER), "paid", "paid, the crew knows")
 	P.idle(w, 20)

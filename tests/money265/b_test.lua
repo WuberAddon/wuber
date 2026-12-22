@@ -61,12 +61,12 @@ local function active_raincheck(s, fare)
 	return id
 end
 
--- The rider holds a raincheck (5000 cover), the ride now costs 8000, so 3000 is due. The driver's acceptance (A) is
+-- The rider holds a raincheck (10000 cover), the ride now costs 13000, so 3000 is due. The driver's acceptance (A) is
 -- held back on the way; the driver reloads while the rider waits in the queue behind another rider.
 local function reloaded_queue(s)
 	local w, DR = s.w, s.DR
-	local id = active_raincheck(s, 5000)
-	DR.SetPrice(8000)
+	local id = active_raincheck(s, 10000)
+	DR.SetPrice(13000)
 	DR.SetOpen(true)
 	w:advance(8)
 	-- another rider is in the car and the driver takes one at a time: the Wuber rider waits in the queue
@@ -100,7 +100,7 @@ local function reloaded_queue(s)
 end
 
 test("money 265: a driver reload keeps the raincheck on a retried request: the retried acceptance says it was taken", function()
-	local s = scene(5000)
+	local s = scene(10000)
 	local a2, held = reloaded_queue(s)
 	-- the rider's own retry (8 s) is answered by the reloaded driver
 	s.w:advance(10)
@@ -116,7 +116,7 @@ test("money 265: a driver reload keeps the raincheck on a retried request: the r
 end)
 
 test("money 265: a driver reload and a late first acceptance never take the raincheck cover off twice", function()
-	local s = scene(5000)
+	local s = scene(10000)
 	local a2, held = reloaded_queue(s)
 	s.w:advance(10) -- the retry is answered
 	-- now the held first acceptance finally arrives

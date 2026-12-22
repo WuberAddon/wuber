@@ -117,7 +117,7 @@ test("rings fix limits: a ride request (queue change only) sends no D to the rin
 		eq(sentTo(w, "D", ANITA, n, at), 0, n .. " got no D when the queue went back to nothing")
 	end
 	at = w.time
-	a.W.Char().price = 7000
+	a.W.Char().price = 17000
 	w:advance(8)
 	for _, n in ipairs({ BOB, ANA }) do
 		eq(sentTo(w, "D", ANITA, n, at), 1, n .. " still gets the D of a price change")

@@ -335,7 +335,7 @@ test("rider walkthrough: login tip on Trips tab does not dismiss paid ride Done 
 	DR.Do("ARRIVED", T.ANA)
 	w:advance(2)
 	ok(r.player.trade or w:openTrade(r, a), "trade opened")
-	w:typeTradeMoney(r.player, 0, 50, 0)
+	w:typeTradeMoney(r.player, 1, 0, 0)
 	w:tradeAccept(r.player)
 	w:advance(0.3)
 	w:tradeAccept(a.player)

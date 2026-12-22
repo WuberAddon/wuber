@@ -11,23 +11,23 @@ Drive/Log.lua	1	read it before 3.0
 Drive/Queue.lua	1	read it before 3.0
 FX/Nameplates.lua	6	read it before 3.0
 Net/Base.lua	3	read it before 3.0
-Net/Beacons.lua	17	read it before 3.0
+Net/Beacons.lua	18	read it before 3.0; the glow of a very low fare: only drawing
 Net/Bounty.lua	1	read it before 3.0
 Net/BusyZones.lua	1	read it before 3.0
 Net/ChannelSlots.lua	2	read it before 3.0
 Net/Clickers.lua	1	read it before 3.0
 Net/Discovery.lua	14	read it before 3.0
-Net/DriverList.lua	11	read it before 3.0
-Net/Explore.lua	2	read it before 3.0
-Net/Favourites.lua	8	read it before 3.0
+Net/DriverList.lua	13	read it before 3.0; the quiet flag: a told row counts for nobody's flag, it can be quiet itself
+Net/Explore.lua	3	read it before 3.0; the same list with the quiet ones last
+Net/Favourites.lua	9	read it before 3.0; asks the quiet flag for the order of a toast's names
 Net/Flights.lua	8	read it before 3.0
-Net/ForYou.lua	4	read it before 3.0
+Net/ForYou.lua	5	read it before 3.0; a quiet driver is not suggested
 Net/GroupFinder.lua	1	read it before 3.0
 Net/Heard.lua	3	read it before 3.0
 Net/Inbox.lua	4	read it before 3.0
 Net/Outreach.lua	7	read it before 3.0
 Net/Provider.lua	1	read it before 3.0
-Net/Rides.lua	8	read it before 3.0
+Net/Rides.lua	9	read it before 3.0; the quiet flag on a plan's entry
 UI/Bug.lua	1	read it before 3.0
 UI/Commands.lua	1	read it before 3.0
 UI/Driver/Demand.lua	2	read it before 3.0

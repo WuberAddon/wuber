@@ -8,14 +8,14 @@ local function seedRides(r, driverName, dest, extraMonths)
 	local key = r.W.Key(driverName)
 	local nowTs = (type(r.env.time) == "function" and r.env.time()) or 1763600000
 	local list = {
-		{ dest = dest, driver = driverName, driverKey = key, at = nowTs - 7200, price = 5000, saved = 540, stars = 5 },
-		{ dest = dest, driver = driverName, driverKey = key, at = nowTs - 86400 - 3600, price = 5000, saved = 540, stars = 5 },
-		{ dest = dest, driver = driverName, driverKey = key, at = nowTs - 2 * 86400 - 3600, price = 5000, saved = 540, stars = 5 },
+		{ dest = dest, driver = driverName, driverKey = key, at = nowTs - 7200, price = 10000, saved = 540, stars = 5 },
+		{ dest = dest, driver = driverName, driverKey = key, at = nowTs - 86400 - 3600, price = 10000, saved = 540, stars = 5 },
+		{ dest = dest, driver = driverName, driverKey = key, at = nowTs - 2 * 86400 - 3600, price = 10000, saved = 540, stars = 5 },
 	}
 	if extraMonths then
 		for i = 1, 3 do
-			list[#list + 1] = { dest = dest, driver = driverName, driverKey = key, at = nowTs - 35 * 86400 - i * 3600, price = 5000, saved = 540, stars = 5 }
-			list[#list + 1] = { dest = dest, driver = driverName, driverKey = key, at = nowTs - 65 * 86400 - i * 3600, price = 5000, saved = 540, stars = 5 }
+			list[#list + 1] = { dest = dest, driver = driverName, driverKey = key, at = nowTs - 35 * 86400 - i * 3600, price = 10000, saved = 540, stars = 5 }
+			list[#list + 1] = { dest = dest, driver = driverName, driverKey = key, at = nowTs - 65 * 86400 - i * 3600, price = 10000, saved = 540, stars = 5 }
 		end
 	end
 	r.W.db.rides = list
@@ -27,7 +27,7 @@ test("v24 simple rider: 3 list watch bell hidden in Simple while empty-state wat
 	local d = T.driver(w, T.ANITA)
 	local r = T.rider(w, T.TESTCHAR, { simple = true })
 	T.settle(w)
-	T.goOnline(d, { price = 5000 })
+	T.goOnline(d, { price = 10000 })
 	w:advance(2)
 	r.W.UI.Toggle(true)
 	w:advance(1)
@@ -59,7 +59,7 @@ test("v24 simple rider: 7 raid card uses the screen's one main button even with 
 	-- come over Home 0.6 s later and take the click on Your usual (by design); this test is about the raid button
 	r.W.db.coach = true
 	T.settle(w)
-	T.goOnline(d, { price = 5000 })
+	T.goOnline(d, { price = 10000 })
 	w:advance(2)
 	local asked = 0
 	local raidInfo = { runner = T.BOB, place = "Molten Core", summoners = { T.BOB }, queued = false }
@@ -81,7 +81,7 @@ test("v24 simple rider: 7 raid card uses the screen's one main button even with 
 	eq(asked, 1, "clicking main button invokes RaidAsk")
 	ok(#r:findText("You're on the summon list", false, true) > 0, "raid card shows queued text")
 	eq(#r:findText("Request a summon", false, true), 0, "raid main button gone once queued")
-	ok(#r:findText("Ride again · Ratchet · 50s", false, true) > 0, "main button falls back to Ride again when queued")
+	ok(#r:findText("Ride again · Ratchet · 1g", false, true) > 0, "main button falls back to Ride again when queued")
 	raidInfo.queued = false
 	r.W.UI.Refresh(true)
 	w:advance(0.5)

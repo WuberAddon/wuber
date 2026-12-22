@@ -405,7 +405,7 @@ test("living contrast: the old screens read on the glass of 3.0, every theme and
 					measure(client, win, label .. "/" .. (behind == 1 and "snow" or "night"), found, counted)
 					world = 0
 					for _, line in ipairs(found) do
-						if sc[1] == "Ride" and (line:find("'[AB]'") or line:find("'50s'", 1, true)) and tonumber(line:match("([%d.]+):1")) >= 3.4 then
+						if sc[1] == "Ride" and (line:find("'[AB]'") or line:find("'1g'", 1, true)) and tonumber(line:match("([%d.]+):1")) >= 3.4 then
 							if not rows[id] then rows[#rows + 1], rows[id] = id, true end
 						else
 							bad[#bad + 1] = line
