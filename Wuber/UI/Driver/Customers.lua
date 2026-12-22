@@ -6,7 +6,8 @@
 --   menu, the Note sheet and the Customers pane say why; the list says it scrolls; Save says only
 --   what it did, and an empty Save over a note asks once before it removes it.
 -- API: D.CustomerMenu, D.CustomerPick, D.CustomerTip, D.PaintMarks, D.CustomerFacts, D.CrewOwnMark,
---   D.screens.note, D.screens.customers, D.FOLD.customers
+--   D.screens.note, D.screens.customers, D.FOLD.customers; Mod.WhyInvite, Mod.Data, Mod.Kept, Mod.Acts (version 3: the
+--   same screens as plain data and named actions, at the end of the file; nothing is drawn from them yet)
 --   (design 4, H) a rider who left owing gets one more pill on the Note sheet and the side pane (Advanced only):
 --   "Don't serve again until <date>" (Drive.Book's DR.ServeHold: the driver's own, never sent), a click sets or lifts it
 -- Internals: SERVE (its words), serveLook, serveClick, dayText, factsText, noteRow, giftOf, giftLook / giftTip (round 13: the tick and "a free ride"),
@@ -25,6 +26,7 @@
 --   pick is UI.Driver.Rows' D.ToggleGetApp, as the row's pill
 -- Standalone: no
 -- Test: tests/ui/driver/customers_test.lua
+--   (Mod.Data and Mod.Acts: tests/v3_customers/data_test.lua and acts_test.lua)
 -- From: new in Wuber 2.3.0 round 9 (FIXROUND-2.3.0 items 1 and 3)
 --
 -- Nothing here is made until it is first used (a row with a note, the menu opened, the screen shown),
@@ -1513,3 +1515,642 @@ function Mod.WhyInvite()
 	if state == "off" and dr("ChatMode") ~= "off" then state = "empty" end
 	return INVITE_WHY[state]
 end
+
+---------------------------------------------------------------------------
+-- Version 3: the same screens as plain data and named actions, beside the drawing above. Nothing here is drawn yet.
+-- One Data for every view of this file, picked by arg.view:
+--   "customers"  the page, and in the wide window the picked customer beside it (out.side)
+--   "note"       the Note sheet
+--   "menu"       this file's items on a rider's row menu       { key or name, raid, owedOnly }
+--   "row"        the marks and tooltip lines of a queue row    { key or name }
+--   "own"        "my window" on a crew card                    { key, name, me, app }
+-- The first two are given what the page remembers: Mod.Kept.customers / Mod.Kept.note, made by the act "enter" and
+-- changed only by acts: query, picked (a name), wide, name; the note box: textFor (whose), text, was (the note the typing
+-- began on); askFor / savedFor (whose "Remove note?" / "Saved" is up); over (the sheet has done its job: close it).
+-- Whoever draws the page runs the act "keep" with out.keep when there is one: the customer shown by default is then the
+-- pick, and the pane stays on them when another rider pays.
+---------------------------------------------------------------------------
+
+-- [data]
+local function keyFor(name)
+	name = S(name)
+	return name and name ~= "?" and W.Key(name) or nil
+end
+
+local function setOffer(o, label, act, arg, tip, tipTitle, foot)
+	o = o or {}
+	o.label, o.act, o.arg, o.tip, o.tipTitle, o.foot = label, act, arg, tip, tipTitle, foot
+	return o
+end
+
+-- the arg of an offer when one word is not enough: one flat table, used again
+local function argOf(o, name)
+	local a = o and type(o.arg) == "table" and o.arg or {}
+	a.name = name
+	return a
+end
+
+-- the block list's reason ("" when none was given), or nil: not blocked. (DR.BlockEntry rewrites an entry of an old
+-- version when it is read; a data function writes nothing.)
+local function blockWhy(k)
+	local list = DR.db and DR.db.blocklist
+	local v = k and type(list) == "table" and list[k] or nil
+	if not v then return nil end
+	if type(v) == "table" then v = v.reason end
+	return S(v) or ""
+end
+
+local function blockWords(why) return W.Lf("Blocked: %s", why ~= "" and W.L[why] or W.L["no reason given"]) end
+
+-- the queue's own customer, by the row's key first, then by name
+local function queued(arg)
+	local cs = DR.customers
+	local c = type(cs) == "table" and S(arg.key) and cs[arg.key] or nil
+	return type(c) == "table" and c or liveCustomer(S(arg.name) or S(arg.key))
+end
+
+-- whether "Gift ride" can take this fare off now (never a lead: DR.CanGift)
+local function canGiftRide(name)
+	local c = liveCustomer(name)
+	return c ~= nil and dr("CanGift", c) == true
+end
+
+-- whether the Gifted stamp now takes the fare off a ride. DR.SetGifted does that for a request too (a lead), and for
+-- nobody who has the stamp already.
+local function stampTakesFare(name)
+	local c = liveCustomer(name)
+	return c ~= nil and not giftOf(name) and not c.gifted and not c.prepaid and c.state ~= "done" and c.state ~= "paid"
+end
+
+local function couponTip(words) return words .. "\n\n" .. CP.tipBody() end
+
+-- what is in the note box: the typing while it differs from what it began on, else the book's note
+local function boxText(m, k, kept)
+	if m.textFor == k and type(m.text) == "string" and m.text ~= m.was then return m.text end
+	return kept
+end
+
+local function boxData(out, name, k, m)
+	local rec = entry(name)
+	local kept = rec and S(rec.note) or ""
+	local text = boxText(m, k, kept)
+	local box = out.box or {}
+	out.box = box
+	box.id = k -- whose words these are: a field that is typed in may keep its own words only while this stays the same
+	box.text, box.max, box.maxBytes = text, 200, DR.BOOK.NOTE_MAX
+	box.hint = W.L["Anything you want to remember (200 letters)"]
+	box.tipTitle = W.L["Note"]
+	box.tip = W.L["One note per rider, 200 letters at most (accented letters count double). Only you and your own windows see it; the rider never does."]
+	out.privacy = W.L["Only you and your own windows see notes. Never the rider."]
+	-- the button says what the next click does: "Remove note?" only while the box is still empty over a kept note
+	local asks = m.askFor == k and kept ~= "" and W.Clean(text, DR.BOOK.NOTE_MAX) == ""
+	local saved = not asks and m.savedFor == k
+	local arg = argOf(out.save, name)
+	arg.view, arg.remove = m.view, asks or nil
+	out.save = setOffer(out.save, asks and W.L["Remove note?"] or saved and W.L["Saved"] or W.L["Save"], "save", arg,
+		W.L["Keeps the note. To remove one, empty the box and click Save twice. Your own accounts get it too, once each has marked the other on the Crew page."],
+		W.L["Save"])
+	out.saveAsks, out.saveDone = asks, saved
+end
+
+local function couponData(out, name, k)
+	local d = k and k ~= W.myKey and CP.decide(name, "customer") or nil
+	if type(d) ~= "table" or not d.action then
+		out.coupon, out.couponTag, out.couponMain, out.couponCancel = nil, nil, nil, nil
+		return
+	end
+	if d.action == "redeem" then
+		out.coupon = "available"
+		out.couponMain = setOffer(out.couponMain, W.L["Redeem coupon"], "couponRedeem", name, couponTip(W.L["Marks this summon paid at no charge"]))
+		out.couponCancel = setOffer(out.couponCancel, W.L["Cancel"], "couponCancel", name, CP.tipBody())
+	else
+		out.coupon = dr("CouponState", name) == "redeemed" and "redeemed" or nil
+		out.couponMain = setOffer(out.couponMain, W.L["Issue coupon"], "couponIssue", name, couponTip(W.L["One complimentary future summon"]))
+		out.couponCancel = nil
+	end
+	out.couponTag = out.coupon == "available" and W.L["Coupon available"] or out.coupon and W.L["Coupon redeemed"] or nil
+end
+
+local function serveData(out, name, k)
+	local held = k and N(dr("ServeHold", name)) or nil
+	out.serveHeld = held ~= nil
+	if not (k and adv() and (held or dr("OwesFare", name) == true)) then
+		out.serve = nil
+		return
+	end
+	local till = held or ((type(time) == "function" and time() or 0) + DR.BOOK.HOLD_DAYS * 86400)
+	local arg = argOf(out.serve, name)
+	arg.on = held == nil
+	out.serve = setOffer(out.serve, W.Lf("Don't serve again until %s", dayText(till) or ""), "serve", arg, serveTip(name), SERVE.TIP)
+end
+
+-- the pane's "Get Wuber": the pill for a rider in the queue, else one line saying why not
+local function inviteData(out, name)
+	local lc = liveCustomer(name)
+	local state = lc and dr("GetAppState", lc, true) or nil
+	if state == "ok" or state == "queued" then
+		local waits = state == "queued"
+		local arg = argOf(out.invite, name)
+		arg.queued = waits
+		out.invite = setOffer(out.invite, waits and W.L["Next click sends"] or W.L["Invite to Wuber"], "invite", arg,
+			waits and W.Lf("Queued: your next big-button click whispers %s how to get Wuber. Click again to cancel.", short(name))
+			or W.Lf("Your next big-button click whispers %s how to get Wuber (edit it in Messages). At most once a day per rider.", short(name)))
+		out.inviteQueued, out.app, out.inviteWhy = waits, nil, nil
+		return
+	end
+	-- (as Mod.WhyInvite: "off" is both whispers off and an empty text)
+	if state == "off" and dr("ChatMode") ~= "off" then state = "empty" end
+	out.invite, out.inviteQueued = nil, false
+	out.app = appWhy(name)
+	out.inviteWhy = INVITE_WHY[lc and state or "live"]
+end
+
+-- one customer's record: the Note sheet, or the pane beside the list (pane = true)
+local function recordData(out, name, m, pane)
+	local k = keyFor(name)
+	out.name, out.title = name, shown(name)
+	local brief = not pane and appWhy(name, true) or nil
+	out.sub = not pane and (brief and W.Lf("Your note · %s", brief) or W.L["Your note"]) or nil
+	out.facts = factsText(name)
+	boxData(out, name, k, m)
+	local at = giftOf(name)
+	local arg = argOf(out.gift, name)
+	arg.ride = stampTakesFare(name)
+	out.gift = setOffer(out.gift, at and W.Lf("Gifted %s", dayText(at) or "") or W.L["Gifted"], "gift", arg, giftTip(at), W.L["Gifted"])
+	out.giftStamped = at ~= nil
+	couponData(out, name, k)
+	serveData(out, name, k)
+	local why = blockWhy(k)
+	out.blocked = why and W.L["Blocked"] or nil
+	out.blockedTip = why and blockWords(why) or nil
+	if why then
+		out.block = setOffer(out.block, W.L["Unblock"], "unblock", name, W.L["They can ask you for summons again. Your crew is told too."])
+	elseif k and canBlock(name) then
+		out.block = setOffer(out.block, W.L["Block"], "block", name, W.L["They won't be invited or summoned again by your crew. Undo it in Blocked."])
+	else
+		out.block = nil
+	end
+	if pane then inviteData(out, name) end
+	out.over = m.over == true
+	return out
+end
+
+-- a list row's tooltip, asked under the mouse
+local function rowTip(it)
+	local name = it.name
+	local rec = entry(name)
+	local lines = { factsText(name) }
+	local why = blockWhy(keyFor(name))
+	if why then lines[#lines + 1] = blockWords(why) end
+	if rec and S(rec.note) then lines[#lines + 1] = W.Lf("Note: %s", rec.note) end
+	if rec and N(rec.gift) then lines[#lines + 1] = W.Lf("Gifted on %s: you gave them a ride as a gift.", dayText(rec.gift) or "?") end
+	if dr("CouponState", name) == "available" then lines[#lines + 1] = W.L["Coupon available"] end
+	local app = appWhy(name)
+	if app then lines[#lines + 1] = app .. "." end
+	lines[#lines + 1] = " "
+	lines[#lines + 1] = it.act == "pick" and W.L["Click: their note on the right."] or W.L["Click: the note and the Gifted stamp."]
+	return table.concat(lines, "\n")
+end
+
+-- "last 12 Nov · Orgrimmar · "the whole note" · Mail seen: ...", or "no rides yet"
+local function rowSub(e)
+	local text = ""
+	local function add(words)
+		if words and words ~= "" then text = text == "" and words or (text .. " · " .. words) end
+	end
+	local day = dayText(e.last)
+	add(day and W.Lf("last %s", day))
+	add(S(e.place) and W.Clean(W.PlaceLabel(e.place), 20))
+	local note = S(e.note) and W.Clean(e.note, DR.BOOK.NOTE_MAX) or ""
+	add(note ~= "" and ("\"" .. note .. "\"") or nil)
+	if text == "" then text = W.L["no rides yet"] end
+	add(S(e.mail))
+	return text
+end
+
+-- "Blocked" and "Coupon available" in words, the note and gift marks as icons
+local function rowChips(it, blocked, coupon, note, gift)
+	local chips = it.chips or {}
+	it.chips = chips
+	local n = 0
+	local function add(on, id, text, icon, tone)
+		if not on then return end
+		n = n + 1
+		local c = chips[n] or {}
+		chips[n] = c
+		c.id, c.text, c.icon, c.tone = id, text, icon, tone
+	end
+	add(blocked, "blocked", W.L["Blocked"], nil, "bad")
+	add(coupon, "coupon", W.L["Coupon available"], nil, "coupon")
+	add(note, "note", nil, "note", nil)
+	add(gift, "gift", nil, "gift", nil)
+	for i = n + 1, #chips do chips[i] = nil end
+end
+
+local itemById = {} -- (scratch) last time's rows by id, so a row's table stays with its customer
+
+local function rowsData(out, list, n, wide, pickedKey)
+	local rows = out.rows or {}
+	out.rows = rows
+	for i = 1, #rows do itemById[rows[i].id], rows[i] = rows[i], nil end
+	for i = 1, n do
+		local e = list[i]
+		local it = itemById[e.key]
+		if not it then
+			it = { id = e.key }
+			it.tip = function() return rowTip(it) end
+		end
+		rows[i] = it
+		local rides = N(e.rides) or 0
+		it.name, it.title = e.name, shown(e.name)
+		it.rides = rides > 0 and W.Plural(rides, "%d ride", "%d rides") or nil
+		it.sub = rowSub(e)
+		rowChips(it, blockWhy(e.key) ~= nil, e.coupon == "available", S(e.note) ~= nil, N(e.gift) ~= nil)
+		it.act = wide and "pick" or "openNote" -- the row's click: UI.Act(Mod, it.act, it.name)
+		it.picked = wide and e.key == pickedKey or false
+	end
+	for id in pairs(itemById) do itemById[id] = nil end
+end
+
+local function pageData(m, out)
+	local query = S(m.query)
+	local list = dr("Customers", query) or {}
+	local n = math.min(#list, LIST_MAX)
+	out.title = W.L["Customers"]
+	out.count = #list > 0 and W.Plural(#list, "%d customer", "%d customers") or nil
+	local search = out.search or {}
+	out.search = search
+	search.text, search.max, search.hint = query or "", 40, W.L["Search by name"]
+	search.tipTitle, search.tip = W.L["Search"], W.L["Type part of a name."]
+	-- a whole name nobody here has yet may get a coupon (#766)
+	local typed = W.Clean(query or "", 24)
+	local typedKey = #typed >= 2 and #typed <= 24 and W.Key(typed) or nil
+	if typedKey == W.myKey then typedKey = nil end
+	for i = 1, #list do
+		if list[i].key == typedKey then typedKey = nil break end
+	end
+	if typedKey then
+		local fresh = out.fresh or {}
+		out.fresh = fresh
+		fresh.id, fresh.title, fresh.sub = typedKey, typed, W.L["no rides yet"]
+		fresh.offer = setOffer(fresh.offer, W.L["Issue coupon"], "couponNew", typed, couponTip(W.L["One complimentary future summon"]))
+	else
+		out.fresh = nil
+	end
+	-- wide: the pick while it is in the list, else the first
+	local wide, at = m.wide == true, nil
+	out.keep = nil
+	if wide then
+		local want = keyFor(m.picked)
+		for i = 1, n do
+			if list[i].key == want then at = i break end
+		end
+		if not at and n > 0 then
+			at = 1
+			out.keep = list[1].name
+		end
+	end
+	rowsData(out, list, n, wide, at and list[at].key)
+	out.empty = #list == 0 and (query and W.L["Nobody by that name."]
+		or W.L["Nobody yet. Riders who pay you show here, the latest first, with your notes and gifts."]) or nil
+	out.more = #list > n and W.Lf("%d more: search by name", #list - n) or nil
+	if not wide then
+		out.side = nil
+	elseif at then
+		out.side = recordData(out.side or {}, list[at].name, m, true)
+		out.side.none = nil
+	else
+		out.side = { none = W.L["Pick a customer on the left: their note, rides and Gifted stamp show here."] }
+	end
+	return out
+end
+
+-- the row menu's items, in this order: getapp or whynot, note | gift on one line, coupon. None of them: all nil.
+local function menuData(arg, out)
+	out.getapp, out.whynot, out.note, out.gift, out.giftStamped, out.coupon = nil, nil, nil, nil, nil, nil
+	local c = queued(arg)
+	if not c or not adv() or arg.raid or arg.owedOnly or c.iouOnly or S(c.helperOf) then return out end
+	local name = c.name
+	local state = dr("GetAppState", c, true)
+	if state == "ok" or state == "queued" then
+		local text, sub = getappWords(state)
+		out.getapp = setOffer(nil, text, "invite", { name = name, queued = state == "queued" },
+			W.L["For a rider who asked in chat, not through the app: whispers them how to get Wuber (edit it in Messages). Only when you click the big button, at most once a day per rider."],
+			W.L["Get Wuber"], sub)
+	elseif APP_WHY[state] then
+		out.whynot = { label = APP_WHY[state][1], foot = APP_WHY[state][2], tipTitle = W.L["Get Wuber"],
+			tip = W.L["\"Get Wuber\" whispers a rider who asked in chat how to get Wuber. It isn't offered to riders Wuber knows run it, more than once a day, or while whispers are off."] }
+	end
+	local rec = entry(name)
+	local note = rec and S(rec.note)
+	out.note = setOffer(nil, note and W.L["Edit note"] or W.L["Note..."], "openNote", name,
+		(note and ("\"" .. note .. "\"\n\n") or "") .. W.L["Your own note about this rider. Only you and your own windows see it; the rider never does."], W.L["Note"])
+	local at = giftOf(name)
+	if dr("CanGift", c) == true then
+		out.gift = setOffer(nil, W.L["Gift ride"], "giftRide", name, W.Lf("Gift %s's ride: no fare, no reminder, nobody is blocked.", short(name)))
+		out.giftStamped = false
+	else
+		out.gift = setOffer(nil, at and W.Lf("Gifted %s", dayText(at) or "") or W.L["Gifted"], "gift", { name = name, ride = stampTakesFare(name) }, at and giftTip(at)
+			or W.L["Click when you give this rider a ride as a gift: it stamps today's date, so you never gift the same person twice. Your own accounts (marked on the Crew page) get the stamp too."], W.L["Gifted"])
+		out.giftStamped = at ~= nil
+	end
+	-- (CP.decide would number the request: the act does that. Which of the two is offered does not hang on the number.)
+	local d = dr("CouponDecide", dr("CouponEntry", name), { surface = "queue", service = "summon", raid = dr("RaidMode") == true, helper = false })
+	if type(d) == "table" and d.action == "redeem" then
+		out.coupon = setOffer(nil, W.L["Redeem coupon"], "couponRedeem", name, couponTip(W.L["Marks this summon paid at no charge"]), nil, W.L["Marks this summon paid at no charge"])
+	elseif type(d) == "table" and d.action == "issue" then
+		out.coupon = setOffer(nil, W.L["Issue coupon"], "couponIssue", name, couponTip(W.L["One complimentary future summon"]), nil, W.L["One complimentary future summon"])
+	end
+	return out
+end
+
+-- a queue row: its two marks, and the lines this file adds to its tooltip
+local function queueRowData(arg, out)
+	local lines = out.lines or {}
+	out.lines = lines
+	for i = #lines, 1, -1 do lines[i] = nil end
+	out.note, out.gift, out.coupon = false, false, nil
+	local c = queued(arg)
+	if not c or not S(c.name) then return out end
+	local rec = entry(c.name)
+	if rec and S(rec.note) then
+		out.note = true
+		lines[#lines + 1] = W.Lf("Note: %s", W.Clean(rec.note, DR.BOOK.NOTE_MAX))
+	end
+	if rec and N(rec.gift) then
+		out.gift = true
+		lines[#lines + 1] = W.Lf("Gifted on %s: you gave them a ride as a gift.", dayText(rec.gift) or "?")
+	end
+	if dr("GetAppState", c, true) == "queued" then lines[#lines + 1] = W.L["\"Get Wuber\" goes with your next big-button click."] end
+	lines[#lines + 1] = S(dr("MailNote", c.name))
+	if S(c.helperOf) or c.iouOnly then return out end
+	if c.coupon == "redeemed" then
+		out.coupon = "redeemed"
+		lines[#lines + 1] = W.L["Coupon redeemed"]
+	elseif c.coupon == "available" or (dr("RaidMode") ~= true and dr("CouponState", c.name) == "available") then
+		out.coupon = "available"
+		lines[#lines + 1] = W.L["Coupon available"]
+	end
+	return out
+end
+
+local function ownData(arg, out)
+	out.shown = not arg.me and arg.app ~= false and S(arg.key) ~= nil and dr("BookShareOn") ~= false
+	out.on = out.shown and dr("BookOwn", arg.key) == true
+	out.label, out.tipTitle = W.L["my window"], W.L["My own window"]
+	out.tip = W.L["Share customer notes with this window and see the chat requests it hears. Only mark your own characters."]
+	return out
+end
+
+function Mod.Data(arg, out)
+	arg, out = arg or {}, out or {}
+	local view = arg.view or "customers"
+	out.view = view
+	if view == "customers" then return pageData(arg, out) end
+	if view == "note" then return recordData(out, S(arg.name) or "?", arg, false) end
+	if view == "menu" then return menuData(arg, out) end
+	if view == "row" then return queueRowData(arg, out) end
+	if view == "own" then return ownData(arg, out) end
+	error("UI.Driver.Customers: no view " .. tostring(view))
+end
+
+-- [acts]
+Mod.Kept = {} -- [view] = what the page remembers (the act "enter" makes it)
+Mod.Acts = {}
+local Acts = Mod.Acts
+
+local function again() D.Refresh(true) end
+
+-- the drawn button no longer says what the click would do: nothing is done, the page draws the new one
+local function changed()
+	again()
+	return false, "changed"
+end
+
+-- in secs, unless the box was typed in, saved again or opened for someone else before that
+local function later(m, secs, fn)
+	local turn = m.turn
+	W.After(secs, function()
+		if m.turn ~= turn then return end
+		fn()
+		again()
+	end)
+end
+
+-- (the box's timers, "Remove note?" and "Saved" end here)
+local function calm(m)
+	m.turn = (m.turn or 0) + 1
+	m.askFor, m.savedFor, m.over = nil, nil, nil
+end
+
+-- at most max bytes, cut at a whole letter
+local function cutBytes(text, max)
+	if #text <= max then return text end
+	while max > 0 do
+		local b = text:byte(max + 1)
+		if b < 128 or b >= 192 then break end
+		max = max - 1
+	end
+	return text:sub(1, max)
+end
+
+-- the pane is on this customer from now on
+local function pin(m, name)
+	if keyFor(m.picked) ~= keyFor(name) then calm(m) end
+	m.picked = name
+end
+
+-- the page's enter: { view, name }. The Note sheet starts fresh each time; the page keeps its search, pick and typing.
+-- { view = "menu" or "row", key or name }: the row menu opens, or a row's tooltip comes up. A rider who has Wuber now is
+-- marked so in the book (DR.GetAppState without its "peek"), so that Wuber still knows after a /reload.
+function Acts.enter(arg)
+	local view = arg.view
+	if view == "menu" or view == "row" then
+		local c = queued(arg)
+		if c then dr("GetAppState", c) end
+		return true
+	end
+	if view == "note" then
+		Mod.Kept.note = { view = "note", name = S(arg.name) or "?" }
+	elseif not Mod.Kept[view] then
+		Mod.Kept[view] = { view = view }
+	end
+	return true
+end
+
+function Acts.back() return D.ShowScreen("console") end
+
+function Acts.search(text)
+	Mod.Kept.customers.query = S(text)
+	again()
+	return true
+end
+
+-- the window became wide or narrow
+function Acts.wide(on)
+	Mod.Kept.customers.wide = on == true
+	again()
+	return true
+end
+
+function Acts.pick(name)
+	pin(Mod.Kept.customers, name)
+	again()
+	return true
+end
+
+-- the drawing shows this customer by default (out.keep): remembered, and nothing is drawn again for it
+function Acts.keep(name)
+	pin(Mod.Kept.customers, name)
+	return true
+end
+
+function Acts.openNote(name)
+	if D.ShowSheet("note", { name = name }) ~= true then return false, "closed" end
+	return true
+end
+
+-- the player typed in the note box: { view, name, text }
+function Acts.type(arg)
+	local m, k = Mod.Kept[arg.view], keyFor(arg.name)
+	if not m or not k then return false, "gone" end
+	if m.view == "customers" then pin(m, arg.name) end -- the pane never leaves a rider who is being written about
+	local rec = entry(arg.name)
+	local kept = rec and S(rec.note) or ""
+	local text = cutBytes(arg.text or "", DR.BOOK.NOTE_MAX)
+	local before = boxText(m, k, kept)
+	if text == before then return true end
+	if before == kept then m.was = kept end -- the typing starts here
+	m.textFor, m.text = k, text
+	calm(m)
+	again()
+	return true
+end
+
+-- One Save. It says only what it did: "saved", "removed", "same", "empty", or "ask" (an empty box over a kept note
+-- removes it only on a click on "Remove note?").
+function Acts.save(arg)
+	local name = arg.name
+	local m, k = Mod.Kept[arg.view], keyFor(name)
+	if not m or not k then return false, "gone" end
+	local rec = entry(name)
+	local old = rec and S(rec.note) or ""
+	local clean = W.Clean(boxText(m, k, old), DR.BOOK.NOTE_MAX)
+	local asked = arg.remove == true and m.askFor == k
+	calm(m)
+	if clean == old then
+		m.textFor, m.text, m.was = nil, nil, nil
+		m.over = clean ~= "" and m.view == "note" or nil
+		toast(clean == "" and W.L["Nothing to save: the note is empty"] or W.L["No changes to save"], "info")
+		again()
+		return false, clean == "" and "empty" or "same"
+	end
+	if clean == "" and not asked then
+		m.askFor = k
+		later(m, REMOVE_SECS, function() m.askFor = nil end)
+		toast(W.Lf("The box is empty: click again to remove the note for %s", short(name)), "warn")
+		again()
+		return false, "ask"
+	end
+	if dr("SetNote", name, clean) ~= true then return false, "refused" end
+	m.textFor, m.text, m.was = nil, nil, nil
+	toast((clean == "" and W.L["Note removed for "] or W.L["Note saved for "]) .. short(name), "info")
+	if clean == "" then
+		m.over = m.view == "note" or nil
+	else
+		m.savedFor = k
+		later(m, SAVED_SECS, function() m.savedFor = nil end)
+		if m.view == "note" then later(m, SAVED_CLOSE, function() m.over = true end) end
+	end
+	again()
+	return true, clean == "" and "removed" or "saved"
+end
+
+-- the Gifted stamp: { name, ride = whether the drawing knew that it takes the fare off a ride }
+function Acts.gift(arg)
+	local name = arg.name
+	if stampTakesFare(name) and arg.ride ~= true then return changed() end
+	local stamped, at = dr("SetGifted", name)
+	if stamped then
+		toast(W.Lf("%s stamped gifted %s", short(name), dayText(at) or W.L["today"]), "info")
+	else
+		toast(W.Lf("%s was already gifted on %s", short(name), dayText(at) or W.L["today"]), "info")
+	end
+	again()
+	if stamped then return true end
+	return false, "already"
+end
+
+-- "Gift ride" on the row menu: this ride's fare goes, and the book keeps the date of the first gift
+function Acts.giftRide(name)
+	if not canGiftRide(name) or dr("GiftRide", liveCustomer(name)) ~= true then return changed() end
+	dr("SetGifted", name)
+	toast(W.Lf("%s's ride is a gift", short(name)), "info")
+	again()
+	return true
+end
+
+-- "Get Wuber" goes with the next big-button click, or not any more: { name, queued = as drawn }
+function Acts.invite(arg)
+	local c = liveCustomer(arg.name)
+	if not c or (dr("GetAppState", c, true) == "queued") ~= (arg.queued == true) then return changed() end
+	if D.ToggleGetApp(c) ~= true then return changed() end
+	return true
+end
+
+function Acts.couponIssue(name)
+	if dr("CouponState", name) == "available" then return changed() end
+	if not CP.issue(name, liveCustomer(name)) then return false, "refused" end
+	again()
+	return true
+end
+
+-- a coupon for a typed name; the wide window then shows them
+function Acts.couponNew(name)
+	local ok, why = Acts.couponIssue(name)
+	if ok then Acts.pick(name) end
+	return ok, why
+end
+
+function Acts.couponRedeem(name)
+	if dr("CouponState", name) ~= "available" or not CP.redeem(name, liveCustomer(name)) then return changed() end
+	again()
+	return true
+end
+
+function Acts.couponCancel(name)
+	if not CP.cancel(name) then return changed() end
+	again()
+	return true
+end
+
+-- "Don't serve again": { name, on }
+function Acts.serve(arg)
+	local name, on = arg.name, arg.on == true
+	if (N(dr("ServeHold", name)) ~= nil) == on or (on and dr("OwesFare", name) ~= true) then return changed() end
+	dr("SetServeHold", name, on)
+	again()
+	return true
+end
+
+-- the row menu's own block step, with the reason filled in: nothing is blocked before its Block is clicked
+function Acts.block(name)
+	if blockWhy(keyFor(name)) then return changed() end
+	if not openBlockDialog(name) then return false, "refused" end
+	return true
+end
+
+function Acts.unblock(name)
+	if not blockWhy(keyFor(name)) then return changed() end
+	blockClick(name)
+	return true
+end
+
+-- "my window" on a crew card: { key, name, on }. false: the switch goes back
+function Acts.own(arg)
+	if dr("SetBookOwn", arg.key, arg.on == true) ~= true then return false, "refused" end
+	toast(arg.on and W.Lf("Notes go to %s once it marks this window too", ScreensMod.crewName(arg.name))
+		or W.Lf("Notes no longer go to %s", ScreensMod.crewName(arg.name)), "info")
+	return true
+end
+-- [end]
