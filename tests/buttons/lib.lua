@@ -281,7 +281,8 @@ function Lib.signature(ctx)
 	local state = ctx.W and ctx.W.UI and ctx.W.UI.state
 	local header = state and state.phone and state.phone.clock
 	local clock = header and header:GetText()
-	for _, t in ipairs(c:visibleTexts()) do parts[#parts + 1] = (t == clock) and "clock" or t end
+	-- (nor is a waiting time that counts by itself, "0:10": the queue under a page pushed over it, on the older handset)
+	for _, t in ipairs(c:visibleTexts()) do parts[#parts + 1] = (t == clock or t:find("^%d+:%d%d$")) and "clock" or t end
 	local ids = {}
 	for i, f in ipairs(c.frames) do
 		local s = S[f]
