@@ -343,7 +343,7 @@ local function fitToast(t)
 	end
 	local under = not beside and #pills > 0
 	local air = textH > 125 and TOAST.air - 3 or TOAST.air -- (a very long one takes no more of the screen than it must)
-	local h = math.max(TOAST.h, math.ceil(textH + 2 * air))
+	local h = math.max(TOAST.h, math.ceil(textH + 2 * air), math.ceil(N(t.text:GetHeight()) or 0)) -- (never less than the whole paragraph)
 	local top = (h - textH) / 2
 	if beside then
 		pills[1]:ClearAllPoints()
