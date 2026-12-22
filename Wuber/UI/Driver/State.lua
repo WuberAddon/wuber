@@ -10,8 +10,8 @@
 --   D.RidersHelpedText, D.ShowWuberHourCard, D.CanShowWuberHourPop, D.WuberHourPopBlock, D.WuberHourPopCard, D.WuberHourPopShown, D.ShowWuberHourPop, D.HideWuberHourPop, D.CheckWuberHourPop
 -- Internals: CARD_GAP, Char, Crew, Dest, FOOT_H, HERO_H, IsOpen, IsPaused, IsWarlock, List, MAX_ROWS, N, PAD,
 --   PILL_H, Price, LivePrice, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_GAP_V, ROW_H, ROW_IN, RaidMode, RidersHere, S, SLOT_H, SLOT_W,
---   STRIP_H, TOP_FIXED, advertOn, call, dr, drawEpoch, inCombat, money, now, safeScript, setShown, short,
---   toast
+--   STRIP_H, TOP_FIXED, advertOn, call, dr, inCombat, money, now, safeScript, setShown, short, toast; the console's redraw counter
+--   (drawEpoch, ensureDrawHooks) and its unchanged-write helpers (shownAt, paintAt, wordsAt, placeAt, showAt, vertexAt, textColourAt)
 -- Uses: (none)
 -- Later: UI.Kit (UI.MayOpen, UI.OtherCardUp, UI.ToastShowing, UI.InCinematic, rideActive), UI.WhatsNew (PlaceBeside)
 -- Events: listens On PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED, PLAYER_CONTROL_LOST, ZONE_CHANGED_NEW_AREA, PLAYER_ENTERING_WORLD,
@@ -1594,6 +1594,93 @@ W.Listen("DRIVE_EARNINGS_RESET", function()
 	if type(D.RefreshNow) == "function" then D.RefreshNow() elseif type(D.Refresh) == "function" then D.Refresh(true) end
 end)
 
+---------------------------------------------------------------------------
+-- The console's redraw counter, its hooks and the helpers that skip an unchanged write (UI.Driver.Build, Draw and Console use them)
+---------------------------------------------------------------------------
+
+local drawEpoch, themeHooked = 0, false
+local function bumpDrawEpoch()
+	drawEpoch = drawEpoch + 1
+	Mod.drawEpoch = drawEpoch
+end
+W.Listen("FONT_READY", bumpDrawEpoch)
+W.Listen("TEXT_SCALE", bumpDrawEpoch) -- (2.9.0, any size) a window drawn at another size: its words measure differently
+W.Listen("THEME", bumpDrawEpoch)
+W.Listen("THEME_CHANGED", bumpDrawEpoch)
+local function ensureDrawHooks()
+	if themeHooked then return end
+	themeHooked = true
+	if T and type(T.OnTheme) == "function" then T.OnTheme(Mod, bumpDrawEpoch) end
+	if T and type(T.RefreshText) == "function" then
+		local orig = T.RefreshText
+		T.RefreshText = function(...)
+			bumpDrawEpoch()
+			return orig(...)
+		end
+	end
+end
+
+-- (speed, 2.7.2, safe subset of #915) What the console's drawing alone shows, paints and writes is remembered on the widget
+-- and skipped when unchanged, invalidated when theme, font or text refreshes.
+local function shownAt(f, key, on)
+	on = on and true or false
+	if f.wuberDrawn == nil or f.wuberDrawnEpoch ~= drawEpoch then
+		f.wuberDrawn = {}
+		f.wuberDrawnEpoch = drawEpoch
+	end
+	if f.wuberDrawn[key] ~= on then
+		f.wuberDrawn[key] = on
+		setShown(f[key], on)
+	end
+end
+
+local function paintAt(slice, colour, alpha)
+	if slice.wuberPaintEpoch ~= drawEpoch or slice.colour ~= colour or slice.alpha ~= alpha then
+		slice.wuberPaintEpoch = drawEpoch
+		slice:SetColor(colour, alpha)
+	end
+end
+
+local function wordsAt(fs, text)
+	if fs.wuberWordsEpoch ~= drawEpoch or fs.wuberText ~= text then
+		fs.wuberWordsEpoch = drawEpoch
+		fs:SetText(text)
+	end
+end
+
+-- (2.8.2) A frame only the console's drawing places is anchored again only when its anchor, offsets or the theme / font epoch differ.
+local function placeAt(f, point, rel, x, y)
+	local at = f.wuberAt
+	if not at then
+		at = {} -- (a table, so a walk over the widget's fields does not wander off to the frame it is anchored to)
+		f.wuberAt = at
+	end
+	if at.epoch == drawEpoch and at.point == point and at.rel == rel and at.x == x and at.y == y then return end
+	at.epoch, at.point, at.rel, at.x, at.y = drawEpoch, point, rel, x, y
+	f:ClearAllPoints()
+	f:SetPoint(point, rel, point, x, y)
+end
+
+-- shown or hidden only when what the console's drawing last asked for differs (frames nothing else shows or hides)
+local function showAt(f, on)
+	on = on and true or false
+	if f.wuberOn == on and f.wuberOnEpoch == drawEpoch then return end
+	f.wuberOn, f.wuberOnEpoch = on, drawEpoch
+	setShown(f, on)
+end
+
+-- a texture's tint (SetVertexColor) and a label's colour, set again only when the colour or the epoch differ
+local function vertexAt(x, r, g, b, a)
+	if x.wuberVertEpoch == drawEpoch and x.wuberVertR == r and x.wuberVertG == g and x.wuberVertB == b and x.wuberVertA == a then return end
+	x.wuberVertEpoch, x.wuberVertR, x.wuberVertG, x.wuberVertB, x.wuberVertA = drawEpoch, r, g, b, a
+	x:SetVertexColor(r, g, b, a)
+end
+local function textColourAt(x, r, g, b, a)
+	if x.wuberTintEpoch == drawEpoch and x.wuberTintR == r and x.wuberTintG == g and x.wuberTintB == b and x.wuberTintA == a then return end
+	x.wuberTintEpoch, x.wuberTintR, x.wuberTintG, x.wuberTintB, x.wuberTintA = drawEpoch, r, g, b, a
+	x:SetTextColor(r, g, b, a)
+end
+
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
 Mod.CARD_GAP = CARD_GAP
 Mod.Char = Char
@@ -1630,6 +1717,9 @@ Mod.advertOn = advertOn
 Mod.call = call
 Mod.dr = dr
 Mod.drawEpoch = 0
+Mod.ensureDrawHooks = ensureDrawHooks
+Mod.shownAt, Mod.paintAt, Mod.wordsAt, Mod.placeAt = shownAt, paintAt, wordsAt, placeAt
+Mod.showAt, Mod.vertexAt, Mod.textColourAt = showAt, vertexAt, textColourAt
 Mod.inCombat = inCombat
 Mod.money = money
 Mod.now = now

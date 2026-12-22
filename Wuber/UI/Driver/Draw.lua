@@ -27,6 +27,9 @@ local Queue, ROW_GAP, ROW_H, RaidMode = StateMod.Queue, StateMod.ROW_GAP, StateM
 local S, SLOT_W, TOP_FIXED, call = StateMod.S, StateMod.SLOT_W, StateMod.TOP_FIXED, StateMod.call
 local dr, inCombat, money, now = StateMod.dr, StateMod.inCombat, StateMod.money, StateMod.now
 local safeScript, setShown, short = StateMod.safeScript, StateMod.setShown, StateMod.short
+-- (the redraw counter is StateMod.drawEpoch, read each time: it counts up)
+local ensureDrawHooks, shownAt, paintAt, wordsAt = StateMod.ensureDrawHooks, StateMod.shownAt, StateMod.paintAt, StateMod.wordsAt
+local placeAt, showAt, vertexAt, textColourAt = StateMod.placeAt, StateMod.showAt, StateMod.vertexAt, StateMod.textColourAt
 local crewChip, layStatus, FLAT = BuildMod.crewChip, BuildMod.layStatus, BuildMod.FLAT
 local T = W.Theme
 local A = T.Animate
@@ -121,28 +124,6 @@ function D.FuelInfo()
 	return n, colour, tip, math.min(1, n / 20)
 end
 
-local drawEpoch, themeHooked = 0, false
-local function bumpDrawEpoch()
-	drawEpoch = drawEpoch + 1
-	StateMod.drawEpoch = drawEpoch
-end
-W.Listen("FONT_READY", bumpDrawEpoch)
-W.Listen("TEXT_SCALE", bumpDrawEpoch) -- (2.9.0, any size) a window drawn at another size: its words measure differently
-W.Listen("THEME", bumpDrawEpoch)
-W.Listen("THEME_CHANGED", bumpDrawEpoch)
-local function ensureDrawHooks()
-	if themeHooked then return end
-	themeHooked = true
-	if T and type(T.OnTheme) == "function" then T.OnTheme(Mod, bumpDrawEpoch) end
-	if T and type(T.RefreshText) == "function" then
-		local orig = T.RefreshText
-		T.RefreshText = function(...)
-			bumpDrawEpoch()
-			return orig(...)
-		end
-	end
-end
-
 function D.PaintFuel(g)
 	if type(g) ~= "table" or not g.num then return end
 	ensureDrawHooks()
@@ -152,7 +133,7 @@ function D.PaintFuel(g)
 	local numColour = colour == "red" and "red" or "white"
 	local count = n and tostring(n) or nil
 	local gColour = n and colour or "off"
-	if g.wuberFuelEpoch == drawEpoch and g.wuberFuelCrystal == crystal
+	if g.wuberFuelEpoch == StateMod.drawEpoch and g.wuberFuelCrystal == crystal
 		and g.wuberFuelCrystalOn == g.crystalOn
 		and g.shardText == words and g.shardColour == numColour and g.shardCount == count
 		and g.colour == gColour then
@@ -165,70 +146,9 @@ function D.PaintFuel(g)
 	-- the count white; red only when it warns
 	g:SetShards(words, numColour, count)
 	g.colour = gColour
-	g.wuberFuelEpoch = drawEpoch
+	g.wuberFuelEpoch = StateMod.drawEpoch
 	g.wuberFuelCrystal = crystal
 	g.wuberFuelCrystalOn = g.crystalOn
-end
-
--- (speed, 2.7.2, safe subset of #915) What this file alone shows, paints and writes is remembered on the widget
--- and skipped when unchanged, invalidated when theme, font or text refreshes.
-local function shownAt(f, key, on)
-	on = on and true or false
-	if f.wuberDrawn == nil or f.wuberDrawnEpoch ~= drawEpoch then
-		f.wuberDrawn = {}
-		f.wuberDrawnEpoch = drawEpoch
-	end
-	if f.wuberDrawn[key] ~= on then
-		f.wuberDrawn[key] = on
-		setShown(f[key], on)
-	end
-end
-
-local function paintAt(slice, colour, alpha)
-	if slice.wuberPaintEpoch ~= drawEpoch or slice.colour ~= colour or slice.alpha ~= alpha then
-		slice.wuberPaintEpoch = drawEpoch
-		slice:SetColor(colour, alpha)
-	end
-end
-
-local function wordsAt(fs, text)
-	if fs.wuberWordsEpoch ~= drawEpoch or fs.wuberText ~= text then
-		fs.wuberWordsEpoch = drawEpoch
-		fs:SetText(text)
-	end
-end
-
--- (2.8.2) A frame only this file places is anchored again only when its anchor, offsets or the theme / font epoch differ.
-local function placeAt(f, point, rel, x, y)
-	local at = f.wuberAt
-	if not at then
-		at = {} -- (a table, so a walk over the widget's fields does not wander off to the frame it is anchored to)
-		f.wuberAt = at
-	end
-	if at.epoch == drawEpoch and at.point == point and at.rel == rel and at.x == x and at.y == y then return end
-	at.epoch, at.point, at.rel, at.x, at.y = drawEpoch, point, rel, x, y
-	f:ClearAllPoints()
-	f:SetPoint(point, rel, point, x, y)
-end
-
--- shown or hidden only when what this file last asked for differs (frames nothing else shows or hides)
-local function showAt(f, on)
-	on = on and true or false
-	if f.wuberOn == on and f.wuberOnEpoch == drawEpoch then return end
-	f.wuberOn, f.wuberOnEpoch = on, drawEpoch
-	setShown(f, on)
-end
-
--- a texture's tint (SetVertexColor) and a label's colour, set again only when the colour or the epoch differ
-local function vertexAt(x, r, g, b, a)
-	if x.wuberVertEpoch == drawEpoch and x.wuberVertR == r and x.wuberVertG == g and x.wuberVertB == b and x.wuberVertA == a then return end
-	x.wuberVertEpoch, x.wuberVertR, x.wuberVertG, x.wuberVertB, x.wuberVertA = drawEpoch, r, g, b, a
-	x:SetVertexColor(r, g, b, a)
-end
-local function textColourAt(x, r, g, b, a)
-	if x.wuberTintEpoch == drawEpoch and x.wuberTintR == r and x.wuberTintG == g and x.wuberTintB == b and x.wuberTintA == a then return end
-	x.wuberTintEpoch, x.wuberTintR, x.wuberTintG, x.wuberTintB, x.wuberTintA = drawEpoch, r, g, b, a
-	x:SetTextColor(r, g, b, a)
 end
 
 local function drawStatus(v)
@@ -274,8 +194,8 @@ local function drawStatus(v)
 			s.wisps = wisps
 		end
 	end
-	if s.wispBox and (s.wispPlaced ~= (s.pioneerShift or 0) or s.wispPlacedEpoch ~= drawEpoch) then
-		s.wispPlaced, s.wispPlacedEpoch = s.pioneerShift or 0, drawEpoch
+	if s.wispBox and (s.wispPlaced ~= (s.pioneerShift or 0) or s.wispPlacedEpoch ~= StateMod.drawEpoch) then
+		s.wispPlaced, s.wispPlacedEpoch = s.pioneerShift or 0, StateMod.drawEpoch
 		s.wispBox:ClearAllPoints()
 		s.wispBox:SetPoint("TOPLEFT", s, "TOPLEFT", s.pioneerShift or 0, 0)
 		s.wispBox:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", s.pioneerShift or 0, 0)
@@ -365,9 +285,9 @@ local function drawSlot(v)
 	plan = type(plan) == "table" and plan or {}
 	local slot, hero = v.slot, v.hero
 	local titleText = S(plan.title) or (IsOpen() and W.L["Open · waiting for riders"] or W.L["Closed"])
-	local titleChanged = slot.title.wuberWordsEpoch ~= drawEpoch or slot.title.wuberText ~= titleText
+	local titleChanged = slot.title.wuberWordsEpoch ~= StateMod.drawEpoch or slot.title.wuberText ~= titleText
 	if titleChanged then
-		slot.title.wuberWordsEpoch = drawEpoch
+		slot.title.wuberWordsEpoch = StateMod.drawEpoch
 		slot.title:SetText(titleText)
 	end
 	local T = W.Theme
@@ -408,19 +328,19 @@ end
 -- on steady refreshes when neither the pill's state nor the theme/font epoch changed.
 local function paintPill(p, label, style, active, ownColour, alpha)
 	active = active and true or false
-	if p.wuberPillLabelEpoch ~= drawEpoch or not p.label or p.label.wuberText ~= label then
-		p.wuberPillLabelEpoch = drawEpoch
+	if p.wuberPillLabelEpoch ~= StateMod.drawEpoch or not p.label or p.label.wuberText ~= label then
+		p.wuberPillLabelEpoch = StateMod.drawEpoch
 		p:SetLabel(label)
 	end
-	if p.wuberPillLookEpoch ~= drawEpoch or p.style ~= style or (p.inactive == true) ~= (not active) or p.wuberPillOwn ~= ownColour then
-		p.wuberPillLookEpoch = drawEpoch
+	if p.wuberPillLookEpoch ~= StateMod.drawEpoch or p.style ~= style or (p.inactive == true) ~= (not active) or p.wuberPillOwn ~= ownColour then
+		p.wuberPillLookEpoch = StateMod.drawEpoch
 		p.wuberPillOwn = ownColour
 		p:SetStyle(style)
 		p:SetActive(active)
 		if ownColour and p.label then p.label:SetTextColor(T.RGB(ownColour)) end
 	end
-	if alpha ~= nil and (p.wuberPillAlphaEpoch ~= drawEpoch or p.wuberPillAlpha ~= alpha) then
-		p.wuberPillAlphaEpoch = drawEpoch
+	if alpha ~= nil and (p.wuberPillAlphaEpoch ~= StateMod.drawEpoch or p.wuberPillAlpha ~= alpha) then
+		p.wuberPillAlphaEpoch = StateMod.drawEpoch
 		p.wuberPillAlpha = alpha
 		p:SetAlpha(alpha)
 	end
@@ -491,8 +411,8 @@ local function drawControls(v)
 	D.PaintAdvert(v, open)
 	-- (round 13, I24) closed: Pause and Advertise do nothing, so they look dimmed (alpha only)
 	local advertAlpha = open and 1 or 0.5
-	if v.advert.wuberPillAlphaEpoch ~= drawEpoch or v.advert.wuberPillAlpha ~= advertAlpha then
-		v.advert.wuberPillAlphaEpoch = drawEpoch
+	if v.advert.wuberPillAlphaEpoch ~= StateMod.drawEpoch or v.advert.wuberPillAlpha ~= advertAlpha then
+		v.advert.wuberPillAlphaEpoch = StateMod.drawEpoch
 		v.advert.wuberPillAlpha = advertAlpha
 		v.advert:SetAlpha(advertAlpha)
 	end
