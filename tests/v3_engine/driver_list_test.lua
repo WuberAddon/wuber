@@ -99,6 +99,59 @@ test("v3 engine: a place group names the driver who comes first in the order \"b
 	T.clean(w)
 end)
 
+test("v3 engine: a place group of the screens' own rows (UI.Drivers) names the driver a booking asks first, and that driver's time", function()
+	local w, W = world()
+	W.drivers = {
+		["ann waits"] = driver("ann waits", "Ratchet", "open", 5000, { ahead = 1, avgSummon = 20 }),
+		["bea free"] = driver("bea free", "Ratchet", "open", 5000, { ahead = 0, avgSummon = 90 }),
+	}
+	eq(W.DriverList.OpenFor("Ratchet")[1].key, "bea free", "control: a booking asks the one with nobody waiting")
+	local rows = W.UI.Drivers()
+	eq(#rows, 2, "control: two rows")
+	local g = W.DriverList.PlaceGroups(rows)[1]
+	eq(g.fastest.key, "bea free", "so does the group of the rows")
+	eq(g.fastestSec, 90, "with her time")
+	ok(g.fastest == rows[1] or g.fastest == rows[2], "what it names is the row it was given")
+	T.clean(w)
+end)
+
+test("v3 engine: place groups say the same of the screens' rows as of the drivers behind them", function()
+	local w, W = world()
+	local x = 7
+	local function roll(n) x = (x * 16807) % 2147483647 return x % n end
+	local spots, states = { "Ratchet", "Everlook", "Gadgetzan" }, { "open", "open", "busy", "paused" }
+	local compared = 0
+	for round = 1, 8 do
+		W.drivers = {}
+		for i = 1, 30 do
+			local key = ("drv %02d"):format(i)
+			W.drivers[key] = driver(key, spots[roll(3) + 1], states[roll(4) + 1], roll(6) > 0 and 5000 + roll(3) * 500 or nil, { ahead = roll(3), queue = roll(2),
+				team = roll(3) + 1, avgSummon = roll(3) > 0 and 20 + roll(4) * 10 or nil, rank = roll(4) * 5, wuberHour = roll(8) == 0 or nil, creator = roll(12) == 0 or nil })
+		end
+		local a, b = W.DriverList.PlaceGroups(W.DriversSorted()), W.DriverList.PlaceGroups(W.UI.Drivers())
+		eq(places(b), places(a), "round " .. round .. ": the same places in the same order")
+		for i, g in ipairs(a) do
+			local at = "round " .. round .. ", " .. g.place .. ": "
+			for _, f in ipairs({ "count", "openCount", "minPrice", "wuberHour" }) do eq(b[i][f], g[f], at .. f) end
+			if g.openCount > 0 then -- (nobody open: the first of the list given, and the two lists have an order of their own)
+				compared = compared + 1
+				eq(b[i].fastest.key, g.fastest.key, at .. "the first driver")
+				eq(b[i].fastestSec, g.fastestSec, at .. "that driver's time")
+			end
+		end
+	end
+	ok(compared > 15, "control: groups with somebody open (" .. compared .. ")")
+	T.clean(w)
+end)
+
+test("v3 engine: an entry that is no driver is passed over: the others keep their places", function()
+	local w, W = world()
+	local groups = W.DriverList.PlaceGroups({ driver("a one", "Ratchet", "open", 5000), false, "junk", driver("b two", "Everlook", "open", 6000) })
+	eq(places(groups), "Ratchet, Everlook", "both places")
+	eq(groups[1].count + groups[2].count, 2, "both drivers")
+	T.clean(w)
+end)
+
 -- The order W.DriversSorted has always had, written out here: VIG, an open driver in WUBER HOUR, the fare, WUBER HOUR, the founder, name, key.
 local function reference(isVig)
 	return function(a, b)

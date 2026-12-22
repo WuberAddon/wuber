@@ -1286,8 +1286,8 @@ end
 -- Which places the rider looks at is the screens' to say, through one call: UI.RiderPlaces() (UI.Kit) -> { picked = the place
 -- her list is narrowed to, or nil; tiles = the places of "Where to?" { { place, served } }, open = the open drivers it counted;
 -- both nil when it is not up }. Ring discovery used to read this out of the screens in a silent pcall: had a screen moved, riders
--- would just have found fewer drivers. So a missing answer is an error that is seen (once a session for each reason), and the old
--- way goes on.
+-- would just have found fewer drivers. So an answer that is missing, or in a shape the engine can't read, is an error that is seen
+-- (once a session for each reason), and the old way goes on.
 local placesSaid = {}
 local function sayPlaces(why)
 	why = tostring(why)
@@ -1315,12 +1315,32 @@ local function oldPlaces()
 	end
 end
 
+-- Why an answer can't be used, or nil when it can. The tiles are a page's own list, handed on as it is, so each one is looked at: an
+-- empty list is fine, a gap in it or a tile without its place is not (that place would never be asked for, and nobody would know).
+local function placesWrong(p)
+	if type(p) ~= "table" then return "UI.RiderPlaces gave no answer" end
+	if p.picked ~= nil and type(p.picked) ~= "string" then return "UI.RiderPlaces: picked is not the name of a place" end
+	if p.tiles == nil then return nil end
+	if type(p.tiles) ~= "table" then return "UI.RiderPlaces: tiles is not a list" end
+	local n = 0
+	for _ in pairs(p.tiles) do n = n + 1 end
+	for i = 1, n do
+		local tile = p.tiles[i]
+		if type(tile) ~= "table" or type(tile.place) ~= "string" or tile.place == "" then
+			return "UI.RiderPlaces: a tile without the name of its place, or a gap between the tiles"
+		end
+	end
+	return nil
+end
+
 local function riderPlaces()
 	local ask = type(W.UI) == "table" and W.UI.RiderPlaces or nil
 	if ask then
 		local ok, p = pcall(ask)
-		if ok and type(p) == "table" and (p.tiles == nil or type(p.tiles) == "table") then return p end
-		sayPlaces(ok and "UI.RiderPlaces gave no answer" or p)
+		local why = p
+		if ok then why = placesWrong(p) end
+		if ok and not why then return p end
+		sayPlaces(why)
 	elseif W.modules["UI.Kit"] then -- (a client without any screens has nobody who looks)
 		sayPlaces("UI.RiderPlaces is missing")
 	end

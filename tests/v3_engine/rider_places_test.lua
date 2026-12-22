@@ -99,12 +99,29 @@ test("v3 engine: the place the rider picked is the place her home is asked for; 
 	T.clean(w)
 end)
 
--- Every way the answer can be missing: the old way still finds the driver, and the error is there, once a session and not once a second.
+test("v3 engine: an empty list of tiles is an answer like any other: only the count of open drivers decides, and nothing is reported", function()
+	for open, want in pairs({ [0] = 1, [1] = 0 }) do
+		local w, r = rider(function(UI) UI.RiderPlaces = function() return { tiles = {}, open = open } end end)
+		eq(told(w, r), want, open .. " open: the told driver is asked " .. want .. " times")
+		T.clean(w)
+	end
+end)
+
+-- Every way the answer can be missing, or be one the engine can't read: the old way still finds the driver, and the error is there,
+-- once a session and not once a second. (A slip in a page's list must never just mean fewer drivers.)
+local function tiles(list) return function(UI) UI.RiderPlaces = function() return { tiles = list, open = 1 } end end end
 for _, case in ipairs({
 	{ "there is no such call", function(UI) UI.RiderPlaces = nil end, "UI.RiderPlaces is missing" },
 	{ "it raises an error", function(UI) UI.RiderPlaces = function() error("the page fell over", 0) end end, "the page fell over" },
 	{ "it answers nothing", function(UI) UI.RiderPlaces = function() end end, "UI.RiderPlaces gave no answer" },
-	{ "its tiles are no list", function(UI) UI.RiderPlaces = function() return { tiles = 3 } end end, "UI.RiderPlaces gave no answer" },
+	{ "its tiles are no list", tiles(3), "tiles is not a list" },
+	{ "its tiles are only names", tiles({ SPOT, "Everlook" }), "a tile without the name of its place" },
+	{ "its tiles call the place something else", tiles({ { dest = SPOT } }), "a tile without the name of its place" },
+	{ "a tile's place is a table", tiles({ { place = { name = SPOT } } }), "a tile without the name of its place" },
+	{ "a tile's place is empty", tiles({ { place = "Everlook", served = true }, { place = "" } }), "a tile without the name of its place" },
+	{ "its tiles are kept by name, not in a row", tiles({ [SPOT] = { place = SPOT } }), "a tile without the name of its place" },
+	{ "its first tile was taken away", tiles({ nil, { place = SPOT } }), "a tile without the name of its place" },
+	{ "the picked place is a table", function(UI) UI.RiderPlaces = function() return { picked = { place = SPOT } } end end, "picked is not the name of a place" },
 }) do
 	test("v3 engine: UI.RiderPlaces, " .. case[1] .. ": the told driver is asked the old way and an error says why", function()
 		local w, r = rider(case[2])

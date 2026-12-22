@@ -114,6 +114,18 @@ test("v3 engine: W.Bounty.IsFor and W.Bounty.TellServed: my bounty's place in an
 	T.clean(w)
 end)
 
+test("v3 engine: W.Bounty.TellServed without a place is no telling: it never keeps the real \"your bounty ended\" from the player", function()
+	local w, r, d = pinned()
+	local B, said = r.W.Bounty, toasts(r.W)
+	eq(B.TellServed(nil), false, "no place")
+	eq(B.TellServed(""), false, "an empty one")
+	eq(B.TellServed({ place = PLACE }), false, "a table")
+	T.goOnline(d)
+	w:advance(20)
+	eq(#about(said, "now summons to " .. PLACE), 1, "the real one is told: " .. table.concat(said, " / "))
+	T.clean(w)
+end)
+
 test("v3 engine: no screen keeps the bounty's place or the time it was told", function()
 	local files, root = T.H.tocFiles("Wuber")
 	local n = 0

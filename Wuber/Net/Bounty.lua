@@ -253,9 +253,10 @@ function Bounty.IsFor(dest)
 end
 
 -- Whether "a driver goes to <place> now, your bounty ended" is for the caller to tell: true for the first who asks, false for
--- anybody else in the next BK.TOLD seconds.
+-- anybody else in the next BK.TOLD seconds. Without a place there is nothing to tell: false, and nothing is kept.
 function Bounty.TellServed(place)
-	if justTold() then return false end
+	place = str(place)
+	if not place or justTold() then return false end
 	told = { place = place, at = now() }
 	return true
 end
