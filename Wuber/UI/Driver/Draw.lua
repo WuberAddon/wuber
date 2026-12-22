@@ -79,6 +79,553 @@ function D.ChipCount(m)
 	return "", "white"
 end
 
+---------------------------------------------------------------------------
+-- Version 3: what the page says (Mod.Data) and what its buttons do (Mod.Acts). Mod.Data({ view = }, out) -> out filled again, or
+-- nil: there is nothing to show now. Views:
+--   "channel" "chosen"  text: Wuber is not on its channel; listed where the driver stands, not where they chose
+--   "facts"    list { id, icon, tone, text, tip, tipTitle }: danger, streak, shift, praise (only with arg.calm), pioneer
+--   "ready"    title, rows { id, text, fix1, fix2, fix3 (offers) }: what is missing before the driver can start
+--   "owing" "left"  title, rows { id, title, sub, tone, block, dismiss (offers) }: who left after and before the summon
+--   "raidcard" "hour"  text, yes, no (offers): open to everyone after the raid; WUBER HOUR today
+--   "finder"   text, list or remove (an offer): the driver's place in the Group Finder
+--   "riders"   title, count (words), queued, coach, places (the filter: { id, place, label, on, ready, closed, tip, tipTitle }),
+--              filter, n (riders to list), empty { kind, title, sub, live, tip }, stay (the waiting room's words)
+--   "crew"     title, team (words), turns, turnsTip, rows (members, see Mod.Member)
+--   "join"     title, text, tip, join (an offer; nil after a refused try); "hint" text, tip, tipTitle
+--   "business" which rows of "Your business" show, blockedText, placesText, placesTone
+--   "today"    head, gold, avg, avgTip, record, helped; "rank" name, line, share, top, rung, founder, vig, tip; "best" text
+--   "provider" title, sub, rows { id, title, sub, state }, head, empty: another addon drives
+-- arg.at: the clock (none: now). arg.filter: the place picked. The riders' own rows are UI.Driver.Rows'.
+---------------------------------------------------------------------------
+
+-- (reads whose names sound like a change, and the pages a missing thing opens)
+local function whisperWord() return D.WhisperWord() end
+local function setUpCrew() D.ShowScreen("wizard") end
+local function chooseCaster() D.ShowScreen("wizard", 3) end
+local function pioneerNo()
+	return T.PioneerLook(W.myKey) == "driver" and type(W.PioneerNo) == "function" and W.PioneerNo(W.myKey) or nil
+end
+local function raidCardDue() return D.ShowRaidCard() == true end
+local function hourCardDue()
+	return D.ShowWuberHourCard ~= nil and D.ShowWuberHourCard() == true and not (D.WuberHourPopShown and D.WuberHourPopShown())
+end
+
+-- [data]
+local TONES = { muted = "quiet", white = "white", red = "warn", gold = "fare", amber = "waiting" }
+local runs = {} -- [id of a fix] = what its button does: a click runs the one that was drawn
+local refused -- the community whose invitation could not be taken
+
+local function offer(o, act, arg, label, tip, tipTitle, style)
+	o = o or {}
+	o.act, o.arg, o.label, o.tip, o.tipTitle, o.style = act, arg, label, tip, tipTitle, style
+	return o
+end
+
+local function item(list, n, id, icon, tone, text, tip, tipTitle)
+	local it = W.UI.ItemAt(list, n, id)
+	it.icon, it.tone, it.text, it.tip, it.tipTitle = icon, tone, text, tip, tipTitle
+	return n
+end
+
+local function dangerTip(level, ago)
+	if level < 2 then
+		return W.L["An enemy player who can attack you showed near your summon spot."]
+			.. " " .. W.L["Riders booking you see a warning. Wuber can't see players without nameplates, and never stops a booking for it."]
+	end
+	local mins = ago and math.max(1, math.floor(ago / 60 + 0.5))
+	return (mins and W.Lf("Your crew fought enemy players %d min ago.", mins) or W.L["Your crew fought enemy players a few minutes ago."])
+		.. " " .. W.L["Riders booking you see a warning that they may land in a fight. It clears after 5 quiet minutes."]
+		.. " " .. W.L["Wuber only sees enemy players whose nameplates show."]
+end
+
+local function factsData(out, arg)
+	local list, n = out.list or {}, 0
+	out.list = list
+	if not RaidMode() then
+		local level, ago = dr("DangerLevel")
+		level = N(level) or 0
+		if level >= 1 then
+			n = item(list, n + 1, "danger", "shield", level >= 2 and "danger2" or "danger1", W.L["Danger nearby · riders are warned"],
+				dangerTip(level, N(ago)), W.L["Danger nearby"])
+		end
+		local streak, tone = D.StreakLine()
+		if streak then n = item(list, n + 1, "streak", "ms_flame", TONES[tone] or "fare", streak) end
+		local shift, shiftTone = D.ShiftTimerText()
+		if shift then n = item(list, n + 1, "shift", "clock", TONES[shiftTone] or "quiet", shift) end
+		local praise = arg.calm and D.PraiseLine(arg.at) or nil
+		if praise then n = item(list, n + 1, "praise", "star", "fare", praise) end
+	end
+	local no = pioneerNo()
+	if no then n = item(list, n + 1, "pioneer", "crown", "coupon", W.Lf("Pioneer Driver No. %d", no)) end
+	W.UI.CutAfter(list, n)
+	return n > 0 and out or nil
+end
+
+-- while Wuber cannot get on its own channel. While Open, "Can riders see you?" says it: never twice. Not over riders either (they
+-- would move down), nor over raid summons, which do not use the channel.
+local function channelData(out)
+	local hush = (D.DrawReach and dr("IsOpen") == true) or RaidMode() or StateMod.RidersHere()
+	out.text = not hush and W.ChannelNote and W.ChannelNote() or nil
+	return out.text and out or nil
+end
+
+local function chosenData(out)
+	local chosen = dr("IsOpen") == true and not RaidMode() and D.Role() ~= "helper" and dr("ChosenMismatch") or nil
+	out.text = chosen and W.Lf("You're listed where you stand: go to %s to be listed there", W.PlaceLabel(chosen)) or nil
+	return out.text and out or nil
+end
+
+-- DR.Readiness() lines that are not ok, each with its ways out, and what only this page knows. While raid summons run only the
+-- missing lead is told.
+local FIXES = { "fix1", "fix2", "fix3" }
+local function readyData(out)
+	local rows, n = out.rows or {}, 0
+	out.rows = rows
+	for id in pairs(runs) do runs[id] = nil end
+	local function add(text, fix, fixes)
+		for i = 1, n do if rows[i].text:lower() == text:lower() then return end end
+		n = n + 1
+		local it, k = W.UI.ItemAt(rows, n, text), 0
+		it.text = text
+		local function way(f)
+			f = D.Fix(f)
+			if not f or k >= #FIXES then return end
+			k = k + 1
+			local id = text .. "\n" .. tostring(f.label)
+			runs[id] = f.run
+			it[FIXES[k]] = offer(it[FIXES[k]], "fix", id, f.label, S(f.tip) or W.L["Puts this right in one click."], S(f.label), "primary")
+		end
+		if type(fixes) == "table" then for _, f in ipairs(fixes) do way(f) end end
+		if k == 0 then way(fix) end
+		for i = k + 1, #FIXES do it[FIXES[i]] = nil end
+	end
+	local runner, raid = D.Role() == "driver", RaidMode()
+	local running = raid and IsOpen()
+	local list = not running and dr("Readiness") or nil
+	for _, l in ipairs(type(list) == "table" and list or {}) do
+		if type(l) == "table" and l.ok == false then add(S(l.text) or "", l.fix, l.fixes) end
+	end
+	if runner and raid then
+		local can, why = dr("CanRunRaid")
+		if can == false then add(S(why) or W.L["You need lead or assist"]) end
+		if not running and #List("Summoners") == 0 then add(W.L["Pick who summons: tap Warlocks"]) end
+	elseif runner and not IsWarlock() and #List("Summoners") == 0 then
+		add(W.L["Choose who summons"], { label = W.L["Choose"], run = chooseCaster, tip = W.L["Pick the Warlock (a friend or your own) who casts the summons."] })
+	end
+	local c = Char()
+	if c and c.wizard ~= true and runner and not raid then
+		local seen = false
+		for i = 1, n do
+			for _, k in ipairs(FIXES) do if rows[i][k] and rows[i][k].label == W.L["Set up my crew"] then seen = true end end
+		end
+		if not seen then
+			add(W.L["Your crew isn't set up yet"], { label = W.L["Set up my crew"], run = setUpCrew })
+		end
+	end
+	W.UI.CutAfter(rows, n)
+	out.title = raid and W.L["Ready to summon?"] or W.L["Ready to drive?"]
+	out.tipTitle = raid and W.L["Ready to summon"] or W.L["Ready to drive"]
+	return n > 0 and out or nil
+end
+
+local function leaversInto(out, list, title, block, dismiss, each)
+	if type(list) ~= "table" or #list == 0 then return nil end
+	local rows = out.rows or {}
+	out.rows, out.title = rows, title
+	for i, e in ipairs(list) do
+		local it = W.UI.ItemAt(rows, i, e.key)
+		it.name = S(e.name)
+		each(it, e)
+		local arg = it.arg or {}
+		it.arg, arg.key, arg.name = arg, e.key, it.name
+		it.block = offer(it.block, block, arg, W.L["Block"], W.L["Won't be served again. Undo it in Blocked."], W.L["Block"])
+		it.dismiss = offer(it.dismiss, dismiss, e.key, W.L["Dismiss"], W.L["Hide this card without blocking."], W.L["Dismiss"])
+	end
+	W.UI.CutAfter(rows, #list)
+	return out
+end
+-- riders who left within 30 s after the summon without paying
+local function owingData(out)
+	return leaversInto(out, dr("LeftUnpaidList"), W.L["Left after the summon"], "blockUnpaid", "dismissUnpaid", function(it, e)
+		it.title, it.sub, it.tone = short(e.name), W.Lf("owes %s", money(e.due or 0)), "fare"
+	end)
+end
+-- riders who left the group or declined the invite before the summon, for 30 minutes. Nothing is sent to them.
+local function leftData(out)
+	return leaversInto(out, dr("LeftEarlyList"), W.L["Left before the summon"], "blockLeft", "dismissLeft", function(it, e)
+		it.title = W.ShowName(dr("CleanName", e.name) or S(e.name) or "?", "rider", "as")
+		it.sub, it.tone = e.why == "declined" and W.L["declined the invite before the summon"] or W.L["left the group before the summon"], "quiet"
+	end)
+end
+
+local function raidCardData(out)
+	if not raidCardDue() then return nil end
+	out.text = W.L["Raid summons are done. Open to everyone for 15 minutes?"]
+	out.yes = offer(out.yes, "openRaid", nil, W.L["Open for 15 minutes"])
+	out.no = offer(out.no, "skipRaid", nil, W.L["Not now"])
+	return out
+end
+local function hourData(out)
+	if not hourCardDue() then return nil end
+	out.text = W.L["WUBER HOUR at 4:20"]
+	out.yes = offer(out.yes, "joinHour", nil, W.L["Join today"])
+	out.no = offer(out.no, "skipHour", nil, W.L["Not today"])
+	return out
+end
+
+-- (Group Finder, B1) nothing at all, and no C_LFGList call, with the setting off
+local function finderData(out)
+	local GF = W.GroupFinder
+	if type(GF) ~= "table" or not GF.On() then return nil end
+	local words, mine = GF.DRAFT_WORDS, GF.MyListing() == true
+	out.text = GF.StillListed() == true and words.stillListed or mine and words.listed or words.notListed
+	out.list = not mine and offer(out.listKept, "list", nil, words.listButton, words.steps, words.listButton) or nil
+	out.remove = mine and offer(out.removeKept, "delist", nil, words.removeButton, words.removeButton, words.removeButton) or nil
+	out.listKept, out.removeKept = out.list or out.listKept, out.remove or out.removeKept
+	return out
+end
+
+-- (2.5.1) a hosting driver may close the window: the big button stays on screen and keeps hosting, unless "Big button on
+-- screen" is "Only in Wuber": then the window is needed
+local function closeWords()
+	local db = W.db and W.db.drive
+	local b = type(db) == "table" and type(db.button) == "table" and db.button or {}
+	if b.shown == false then return W.L["Keep this window open to summon. The big button is set to show only in Wuber."] end
+	return W.L["You can close this window. The big button stays on screen and keeps hosting."]
+end
+
+local function placesInto(out, stations, filter)
+	local list = out.places or {}
+	out.places, out.filter = list, nil
+	if #stations < 2 then return W.UI.CutAfter(list, 0) end
+	for i = 0, #stations do
+		local st = stations[i]
+		local place = st and S(st.place) or nil
+		local it = W.UI.ItemAt(list, i + 1, place or "all")
+		it.place, it.label = place, place and W.PlaceLabel(place) or W.L["All"]
+		it.ready, it.closed = st and D.StationReady(st) and true or nil, st and st.open == false or nil
+		it.tipTitle = place and W.PlaceLabel(place) or W.L["All places"]
+		it.tip = not place and W.L["Show the riders for every place your crew summons to."]
+			or it.ready and W.Lf("Show only riders summoned at %s.", W.PlaceLabel(place))
+			or W.Lf("Show only riders summoned at %s (not enough people there to click the portal yet).", W.PlaceLabel(place))
+		if place and place == filter then out.filter = place end
+	end
+	W.UI.CutAfter(list, #stations + 1)
+	for _, it in ipairs(list) do it.on = it.place == out.filter end
+end
+
+local function emptyInto(e, all, filter, helper)
+	local open = IsOpen() or helper
+	e.sub, e.tip, e.live = nil, nil, nil
+	if all > 0 then
+		e.kind, e.title, e.sub = "place", W.Lf("Nobody at %s right now", W.PlaceLabel(filter)), W.L["Tap All to see every rider"]
+		e.live = open and not IsPaused() or nil
+	elseif not open then
+		e.kind, e.title = "closed", W.L["You're closed"]
+	elseif IsPaused() then
+		e.kind, e.title, e.sub = "paused", W.L["Paused"], W.L["No new invites until you resume"]
+	else
+		e.kind, e.title, e.sub, e.live = "waiting", W.L["Waiting for riders"], W.Lf("Whisper word: %s · or the Wuber app", whisperWord()), true
+		if not helper then e.tip = closeWords() end
+	end
+	return e
+end
+
+local function ridersData(out, arg)
+	local all, helper = Queue(), D.Role() == "helper"
+	local waiting, asking, queued, here = 0, 0, false, 0
+	placesInto(out, D.Stations(), arg.filter)
+	for _, c in ipairs(all) do
+		if c.state == "lead" then asking = asking + 1 elseif c.state ~= "paid" and c.state ~= "done" then waiting = waiting + 1 end
+		if c.state == "queued" or c.state == "invited" or c.state == "joined" then queued = true end
+		if not out.filter or S(c.station) == out.filter then here = here + 1 end
+	end
+	out.title = W.L["Riders"]
+	out.count = waiting > 0 and W.Lf("%d in progress", waiting) or asking > 0 and W.Plural(asking, "%d asking", "%d asking") or ""
+	out.queued, out.n, out.stay, out.empty = queued, here, nil, nil
+	out.coach = here > 0 and W.db and not W.db.holdTip and W.L["Tip: hold a name (or tap its Options button) for more."] or nil
+	if here == 0 then
+		out.emptyKept = emptyInto(out.emptyKept or {}, #all, out.filter, helper)
+		if #all == 0 and not helper and not raidCardDue() then out.stay = D.StayLine(false, arg.at) end
+		if out.stay then out.stayTip = closeWords() else out.empty = out.emptyKept end
+	end
+	return out
+end
+
+-- One of the crew as a row: Mod.Member(m, turn, out). m is the engine's own (DR.Crew), turn the key of who casts next.
+-- id, name, lock (a Warlock), me, count, tone, silent, turn, done (this shift's casts and clicks), tip, tipTitle
+function Mod.Member(m, turn, out)
+	local it = out or {}
+	local count, colour = D.ChipCount(m)
+	it.id, it.lock, it.me = m.key or S(m.name), m.role == "lock", m.key == W.myKey
+	it.name = it.me and W.L["You"] or StateMod.crewName(m.name)
+	it.count, it.tone = count, TONES[colour] or "white"
+	it.silent, it.turn = m.silent == true, turn ~= nil and m.key == turn
+	local casts, clicks
+	if D.CutFor then casts, clicks = D.CutFor(m.key) end
+	it.done = casts and D.CutWords and D.CutWords(casts, clicks) or nil
+	it.tipTitle = S(m.name) and W.ShowName(m.name, "driver", "as") or W.L["Crew"]
+	it.app = m.app
+	return it
+end
+function Mod.MemberTip(it)
+	local tip = it.lock and W.L["Summons and clicks."] or W.L["Clicks the portal."]
+	if it.lock and it.app == false then tip = tip .. W.L[" No Wuber: nobody sees their Soul Shards."] end
+	if it.turn then tip = tip .. W.L[" Casts the next summon."] end
+	if it.silent then tip = tip .. W.L[" Not heard from for a while."] end
+	return tip .. W.Lf("\nThis shift: %s.\nClick: your crew.", it.done or W.L["no clicks yet"])
+end
+
+-- Whether the crew's summoners take turns (Drive.Service): with a main caster the next summon goes down DR.CastOrder to the first
+-- summoner who can cast, so two or more in that order (at my station when there are several) take turns. "Whoever clicks" has none.
+local function takingTurns()
+	if not dr("MainCaster") then return false end
+	local _, turn = dr("MayCast")
+	if turn == nil then return false end
+	local order = dr("CastOrder", dr("MultiStation") and dr("MyStation") or nil)
+	return type(order) == "table" and #order >= 2
+end
+
+local mine = {} -- (scratch: me, as the engine would list me)
+local function crewData(out, arg)
+	local rows, n, all = out.rows or {}, 1, out.all or {}
+	out.rows, out.all = rows, nil
+	local _, turn = dr("MayCast")
+	mine.name, mine.key, mine.role = W.Me and W.Me() or W.L["Me"], W.myKey, IsWarlock() and "lock" or "helper"
+	mine.shards, mine.app = dr("Shards"), true
+	for i = #all, 1, -1 do all[i] = nil end
+	all[1] = mine
+	for _, m in ipairs(Crew()) do
+		if type(m) == "table" and m.here ~= false and not m.me and m.key ~= W.myKey then
+			n = n + 1
+			all[n] = m
+		end
+	end
+	-- (alone: only the wide page's panel shows me, for my shards)
+	if n == 1 and not (arg.wide and D.Role() ~= "helper") then return nil end
+	for i, m in ipairs(all) do Mod.Member(m, turn, W.UI.ItemAt(rows, i, m.key or S(m.name))) end
+	W.UI.CutAfter(rows, n)
+	local total = D.CrewShards(all) -- (I10) the rows' own counts added up
+	out.title, out.total = W.L["Crew"], total
+	out.team = total and W.Plural(total, "%d shard in the team", "%d shards in the team") or nil
+	out.turns = takingTurns() and W.L["Taking turns"] or nil
+	out.turnsTip = W.L["Your summoners cast one after another: the star on a chip shows whose turn is next."]
+	return out
+end
+
+local function invitation()
+	local open = type(W.CommunityAvailable) == "function" and call(W.CommunityAvailable) == true
+	if not open or (type(W.CommunityMember) == "function" and call(W.CommunityMember) == true) then return false end
+	return true, type(W.CommunityInvite) == "function" and call(W.CommunityInvite) or nil
+end
+local function joinData(out)
+	local open, club = invitation()
+	if not open or club == nil then return nil end
+	out.id, out.title = club, W.L["Join the Wuber community"]
+	out.text = refused == club and W.L["Open Guild & Communities (J) to accept"] or W.L["Its member list helps riders find you across realms."]
+	out.kept = offer(out.kept, "join", club, W.L["Join"], W.L["Accepts the invitation to the Wuber community. Its member list helps riders find you across realms."], W.L["Join"], "primary")
+	out.join = refused ~= club and out.kept or nil
+	out.tipTitle = W.L["Wuber community"]
+	out.tip = W.L["The community's member list helps riders on other realm copies find you (Guild & Communities, J). No channel, nothing in your chat."]
+	return out
+end
+-- (AUD-182) it talks of the founder's team: hidden off the founder ruleset
+local function hintData(out)
+	local open, club = invitation()
+	if not (open and club == nil and adv() and call(W.OnFounderRuleset) == true) then return nil end
+	out.text, out.tipTitle = W.L["Tip: join the Wuber community for more visibility"], W.L["Wuber community"]
+	out.tip = W.L["The Wuber community's member list (Guild & Communities, J) helps riders on other realm copies find you. "]
+		.. W.L["Ask the founder's team for an invitation. Wuber adds no channel and nothing shows in your chat."]
+	return out
+end
+
+-- a helper has no Messages and no Blocked; Simple has one "My advert line" row instead of Messages
+local function businessData(out, arg)
+	local blocked, more, helper = dr("BlockedList"), adv(), D.Role() == "helper"
+	local n = type(blocked) == "table" and #blocked or 0
+	out.places = arg.places == true or arg.places == nil and DemandMod.IsEligible and DemandMod.IsEligible() == true or false
+	out.crew = more or helper or (N(D.CrewCount()) or 0) >= 1
+	out.messages, out.advert = more and not helper, not more and not helper
+	out.blocked, out.customers, out.earnings = not helper and (more or n > 0), more, true
+	out.count, out.blockedText = n, n > 0 and W.Lf("Blocked (%d)", n) or W.L["Blocked"]
+	local text, tone
+	if out.places and D.PlacesBusinessSub then text, tone = D.PlacesBusinessSub(true) end
+	out.placesText, out.placesTone = S(text) or "", TONES[S(tone) or "muted"] or S(tone)
+	return out
+end
+
+-- today's takings: the Earnings page's own numbers
+local function todayData(out)
+	if D.Role() == "helper" then return nil end
+	local rides, copper = D.Today()
+	copper = math.max(0, math.floor((N(copper) or 0) + 0.5))
+	out.head = W.Lf("Today's takings · %s", W.Plural(N(rides) or 0, "%d ride", "%d rides"))
+	out.gold = copper > 0 and money(copper) or "0g" -- (nothing taken is "0g", never "free")
+	out.tipTitle, out.tip = W.L["Today's takings"], W.L["What this character was paid since midnight. Earnings has the rest."]
+	-- the average summon, from the third counted ride, worded as the Fly or summon card words one
+	local total, cast, n = dr("SummonAvg")
+	total, cast, n = N(total), N(cast), N(n)
+	out.avg = nil
+	if total and cast and n then
+		local function about(sec) return W.Lf("about %s", sec < 60 and W.Lf("%d sec", math.floor(sec + 0.5)) or W.UI.Duration(sec)) end
+		out.avg, out.avgTitle = W.Lf("Your summons: %s", about(total)), W.L["Your summons"]
+		out.avgTip = W.Lf("Request to arrival, averaged over your last %d counted summons. Counted: no queue, arrived, paid by trade. Cast to arrival: %s.", math.floor(n), about(cast))
+	end
+	out.record, out.recordTitle = S(dr("AutoRecordText")), W.L["Auto-invites"]
+	out.recordTip = W.L["Invites Wuber sent by itself after a clear request, and how many of them you marked as wrong."]
+	out.helped = S(D.RidersHelpedText())
+	return out
+end
+
+-- the driver's own rank: title, verified summons and the way to the next one
+local function rankData(out)
+	local info = D.Role() ~= "helper" and dr("RankInfo") or nil
+	if type(info) ~= "table" or not info.title then return nil end
+	local ranks, n = type(W.RANKS) == "table" and W.RANKS or {}, math.max(0, math.floor(N(info.n) or 0))
+	local here, nxt, nextAt = ranks[info.rung or 0], ranks[(info.rung or -1) + 1], N(info.nextAt)
+	out.name, out.line = W.L[info.title], W.Plural(n, "%d summon", "%d summons") -- (rank titles are English ids: translated where shown)
+	if nxt and nextAt then out.line = out.line .. " · " .. W.Lf("%d to %s", N(info.toNext) or 0, W.L[nxt.title]) end
+	local from = here and N(here.at) or 0
+	out.share = nextAt and nextAt > from and math.max(0, math.min(1, (n - from) / (nextAt - from))) or 1
+	out.rung, out.top = info.rung, info.rung ~= nil and info.rung >= (W.TOP_RANK_RUNG or 9)
+	local me = W.Me and W.Me()
+	out.founder = type(W.IsCreator) == "function" and call(W.IsCreator, me) == true
+	out.vig = type(W.VigGold) == "function" and call(W.VigGold, me) == true
+	out.tipTitle = W.L["Your title"]
+	out.tip = W.L["Verified summons count once a rider who asked through Wuber arrives by your summon: once per rider a day, never your crew."]
+		.. (nextAt and W.Lf(" The next title comes at %s.", nextAt) or "")
+	return out
+end
+
+local function bestData(out)
+	if D.Role() == "helper" then return nil end
+	local from = type(D.TopWindow) == "function" and D.TopWindow(dr("Hours", 7, "me")) or nil
+	out.text = from and W.Lf("Top window: %02d:00–%02d:00", from, (from + 3) % 24) or nil
+	return out
+end
+
+-- another addon drives: its requests, newest first. (Never the old addon's own name on screen.)
+local requests = {}
+local function providerData(out)
+	if dr("Lock") == "rr" then
+		out.title, out.sub = W.L["Your old addon is driving"], W.L["Your old addon answers Wuber requests until you switch it off."]
+	else
+		local name = Provider() or W.L["another addon"]
+		out.title, out.sub = W.Lf("Driving with %s", name), W.Lf("%s answers your Wuber requests. Use its window to drive.", name)
+	end
+	for i = #requests, 1, -1 do requests[i] = nil end
+	for _, r in pairs(type(W.incoming) == "table" and W.incoming or requests) do
+		if type(r) == "table" and r.id then requests[#requests + 1] = r end
+	end
+	table.sort(requests, function(a, b) return (N(a.at) or 0) > (N(b.at) or 0) end)
+	local rows, n = out.rows or {}, math.min(#requests, 6)
+	out.rows = rows
+	for i = 1, n do
+		local r = requests[i]
+		local it, state = W.UI.ItemAt(rows, i, r.id), S(r.stage) or S(r.state) or ""
+		it.who = short(r.buyer)
+		it.title, it.sub, it.state = it.who, W.Lf("to %s", W.PlaceLabel(S(r.dest)) or "?"), (state:gsub("^%l", string.upper))
+		it.price = S(dr("GuildHouseLabel", r.buyer)) or money(r.price) -- (a ride on the house says so, never a fare)
+	end
+	W.UI.CutAfter(rows, n)
+	return out
+end
+
+local VIEWS = {
+	facts = factsData, channel = channelData, chosen = chosenData, ready = readyData, owing = owingData, left = leftData,
+	raidcard = raidCardData, hour = hourData, finder = finderData, riders = ridersData, crew = crewData, join = joinData, hint = hintData,
+	business = businessData, today = todayData, rank = rankData, best = bestData, provider = providerData,
+}
+function Mod.Data(arg, out)
+	local view = VIEWS[arg.view]
+	if not view then error("UI.Driver.Draw: no view " .. tostring(arg.view)) end
+	return view(out or {}, arg)
+end
+-- the riders the page lists (the engine's own records, for UI.Driver.Rows): all of them, or those of one place
+function Mod.Riders(filter, out)
+	out = W.UI.CutAfter(out or {}, 0)
+	for _, c in ipairs(Queue()) do if not filter or S(c.station) == filter then out[#out + 1] = c end end
+	return out
+end
+
+-- [acts]
+local function redraw(now2, ...)
+	D.Refresh(now2)
+	return ...
+end
+Mod.Acts = {
+	-- what puts a missing thing right (the engine's own fix, or a page of the setup)
+	fix = function(id)
+		local run = runs[id]
+		if type(run) ~= "function" then return redraw(nil, false, "gone") end
+		local ok, err = pcall(run)
+		if not ok then W.Error("ready fix", err) end
+		return redraw(nil, ok, not ok and "error" or nil)
+	end,
+	blockUnpaid = function(who)
+		dr("BlockLeftUnpaid", who.key)
+		return redraw(nil, true)
+	end,
+	dismissUnpaid = function(key)
+		dr("DismissLeftUnpaid", key)
+		return redraw(nil, true)
+	end,
+	blockLeft = function(who)
+		local done = dr("BlockLeftEarly", who.key) == true
+		if done then StateMod.toast(W.Lf("%s won't be served again. Undo it in Blocked.", W.ShowName(who.name or "?", "rider", "full")), "info") end
+		return redraw(nil, done, not done and "gone" or nil)
+	end,
+	dismissLeft = function(key)
+		dr("DismissLeftEarly", key)
+		return redraw(nil, true)
+	end,
+	openRaid = function()
+		D.OpenFromRaidCard()
+		return true
+	end,
+	skipRaid = function()
+		D.DismissRaidCard()
+		return true
+	end,
+	joinHour = function()
+		dr("WuberHourJoinToday")
+		if D.HideWuberHourPop then D.HideWuberHourPop() end
+		return redraw(true, true)
+	end,
+	skipHour = function()
+		dr("WuberHourSkipToday")
+		if D.HideWuberHourPop then D.HideWuberHourPop() end
+		return redraw(true, true)
+	end,
+	list = function()
+		D.ShowSheet("gflist")
+		return true
+	end,
+	-- the driver's own click: the only place (besides the offline clicks) the listing is removed
+	delist = function()
+		local GF = W.GroupFinder
+		if type(GF.Delist) == "function" then GF.Delist() end
+		return redraw(true, true)
+	end,
+	-- a real click on Join: the only place the invitation is accepted
+	join = function(club)
+		local done = type(W.CommunityAccept) == "function" and call(W.CommunityAccept, club) == true
+		refused = not done and club or nil
+		return redraw(nil, done, not done and "refused" or nil)
+	end,
+	-- only the riders of one place (nil: of all of them)
+	filter = function(place)
+		local page = D.ui and D.ui.console
+		if page then page.stationFilter = place end
+		return redraw(true, true)
+	end,
+	crew = function()
+		D.ShowScreen("crew")
+		return true
+	end,
+}
+-- [end]
+
 -- the Ready card: DR.Readiness() lines that are not ok, each with its fix pill. (Round 9, S7) In
 -- raid mode it is "Ready to summon?"; while raid summons run it shows only "You need lead or
 -- assist" (DR.CanRunRaid false), else it hides.
