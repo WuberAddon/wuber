@@ -75,6 +75,72 @@ test("v3 looks: a named look is there after a reload, and each character remembe
 	T.clean(w3)
 end)
 
+test("v3 looks: the pick is put on when the game says the player's name only after the login", function()
+	local w, _, W, Th = world()
+	Th.SetLookValue("frame", 9)
+	local id = Th.SaveLook("Mine")
+	local saved = W.db
+	T.clean(w)
+	for _, late in ipairs({ false, true }) do
+		w = T.newWorld()
+		local known, unknown = not late, 0
+		local c = T.rider(w, T.TESTCHAR, { saved = { Wuber = saved }, prepare = function(env, client)
+			local name, fire = env.UnitName, client.fire
+			env.UnitName = function(unit)
+				if unit == "player" and not known then
+					unknown = unknown + 1
+					return nil
+				end
+				return name(unit)
+			end
+			client.fire = function(self, event, ...)
+				if event == "PLAYER_ENTERING_WORLD" then known = true end
+				return fire(self, event, ...)
+			end
+		end })
+		T.settle(w)
+		local what = late and "the name came late: " or "control: "
+		eq(unknown > 0, late, what .. "asked for a name that is not there yet")
+		eq(c.W.Theme.LookId(), id, what .. "his own look is on") eq(c.W.Theme.Look("frame"), 9, what .. "with its frame")
+		c.W.Theme.SetLookValue("portal", 0)
+		eq(c.W.Theme.LookId(), id, what .. "a change goes into it, not into a new copy") c.W.Theme.SetLookValue("portal", nil)
+		eq(#w.errors, 0, "no Lua errors") eq(c.W.lastError, nil, "and none of Wuber's")
+		saved = c.W.db
+		T.clean(w)
+	end
+end)
+
+test("v3 looks: asked before the saved settings are there, nothing changes and every value still answers", function()
+	local w, _, W, Th = world()
+	local db = W.db
+	W.db = nil
+	eq(Th.SetLookValue("portal", 50), nil, "no place to keep it") ok(W.lastError ~= nil, "and it says so") W.lastError = nil
+	eq(Th.LookId(), "mix", "the look is as it was") eq(Th.Look("gap.small"), 4, "and still answers")
+	eq(Th.SaveLook("Mine"), nil, "nor can one be saved") ok(W.lastError ~= nil, "and it says so") W.lastError = nil
+	W.db = db
+	eq(Th.SetLookValue("portal", 50), 50, "after that it works") eq(W.lastError, nil, "without an error")
+	eq(#w.errors, 0, "no Lua errors")
+	T.clean(w)
+end)
+
+test("v3 looks: a drag along the Glass slider paints the look once, when it rests, not at each step", function()
+	local w, c, W, Th = world()
+	local host = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+	host:SetSize(300, 24) host:SetPoint("CENTER")
+	local range, painted = Th.LookRange("glass"), 0
+	local s = Th.Slider(host, 280, { min = range.from, max = range.to, step = range.step, value = Th.Look("glass"), onChange = function(v) Th.SetLookValue("glass", v) end })
+	Th.OnTheme({}, function() painted = painted + 1 end)
+	for v = 21, 2, -1 do
+		s:SetValue(v)
+		s:GetScript("OnValueChanged")(s, v, true) -- (the player's hand, 20 steps in a third of a second)
+		w:advance(1 / 60)
+	end
+	eq(painted, 0, "nothing is painted while it moves")
+	w:advance(0.5)
+	eq(painted, 1, "once when it rests") eq(Th.Look("glass"), 2, "at the last step") eq(W.lastError, nil, "no error")
+	T.clean(w)
+end)
+
 test("v3 looks: save, save again under the same name, delete", function()
 	local w, _, W, Th = world()
 	Th.SetLook("slab")

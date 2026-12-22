@@ -92,6 +92,8 @@ local function worst(Th, id, bare)
 	for _, s in ipairs({ "primary", "violet" }) do -- solid: nothing shows through
 		for _, state in ipairs({ "fill", "hover", "press" }) do check(colour(Th, Th.Look(s .. ".text")), colour(Th, Th.Look(s .. "." .. state)), s .. " button, " .. state) end
 	end
+	-- the island is black in every theme, so the theme's own words (dark ones, in a light theme) do not read there
+	for _, name in ipairs({ "island.text", "island.tag" }) do check(colour(Th, Th.Look(name)), colour(Th, Th.Look("island.fill")), name) end
 	for where, world_ in pairs({ snow = SNOW, night = NIGHT }) do
 		for _, glass in ipairs(ends(places(Th, id, world_, bare))) do
 			local plain = over(colour(Th, Th.Look("plain.fill")), Th.Look("plain.alpha"), glass)

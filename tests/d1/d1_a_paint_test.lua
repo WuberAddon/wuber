@@ -41,48 +41,53 @@ test("d1 a: T.OuterGlow and T.EdgeGlow draw nothing and their objects still take
 	T.clean(w)
 end)
 
-test("d1 a: T.Card is one flat fill with corner 14: no shadow, no border, whatever the caller asks", function()
+test("d1 a: T.Card is one flat fill with corner 14 unless the caller asks for more (3.0.0: what is asked is drawn)", function()
 	local w, Th, env = theme()
 	local host = frame(env, 400, 400)
 	local plain = Th.Card(host, 300, 120)
-	local asked = Th.Card(host, 300, 120, { radius = 22, shadow = true, border = "gold", colour = "panel" })
-	for name, card in pairs({ plain = plain, asked = asked }) do
-		eq(regions(card), 9, name .. ": only the nine parts of the fill")
-		eq(corner(card.bg), 14, name .. ": corner 14")
-		for _, t in ipairs({ card:GetRegions() }) do
-			ok(not tostring(t:GetTextureFilePath() or ""):find("shadow", 1, true), name .. ": no shadow picture")
-		end
-	end
-	eq(asked.bg.colour, "panel", "opts.colour still colours the card")
+	eq(regions(plain), 9, "only the nine parts of the fill")
+	eq(corner(plain.bg), 14, "corner 14")
 	eq(plain.bg.colour, "card", "the card colour by default")
+	for _, t in ipairs({ plain:GetRegions() }) do
+		ok(not tostring(t:GetTextureFilePath() or ""):find("shadow", 1, true), "no shadow picture")
+	end
 	ok(pcall(function()
 		plain.shadow:SetColor("shadow")
 		plain.shadow:SetShown(false)
 		plain.shadow:SetAlpha(0.2)
-		asked.border:SetColor("gold")
-		asked.border:SetShown(true)
-	end), "card.shadow and card.border are safe to call")
-	eq(regions(asked), 9, "and they draw nothing")
+	end), "card.shadow is safe to call")
+	eq(regions(plain), 9, "and draws nothing")
 	ok(Th.Card(host, 10, 10, { shadow = false }).shadow == nil, "shadow = false: no shadow field, as before")
+	-- since 3.0.0 the corner, line and shadow a caller types are drawn; until then all three were ignored
+	local asked = Th.Card(host, 300, 120, { radius = 22, shadow = true, border = "gold", colour = "panel" })
+	eq(asked.bg.colour, "panel", "the colour asked for")
+	eq(corner(asked.bg), 22, "the corner")
+	eq(regions(asked), 27, "a fill, a line and a shadow, nine parts each (the line's middle is hidden)")
+	eq(asked.border.colour, "gold", "the line's colour")
 	T.clean(w)
 end)
 
-test("d1 a: T.Rounded gives corner 14 for any radius asked, half the height under 28, also when sized later", function()
+test("d1 a: T.Rounded gives the corner asked for (3.0.0), 14 when none is, never more than half the height, also when sized later", function()
 	local w, Th, env = theme()
-	for _, r in ipairs({ 8, 10, 12, 13, 16, 18, 22, 23 }) do
-		eq(corner(Th.Rounded(frame(env, 200, 60), "card", r)), 14, "asked " .. r)
+	for _, r in ipairs({ 8, 10, 12, 13, 14, 16, 18, 22, 23 }) do
+		eq(corner(Th.Rounded(frame(env, 200, 60), "card", r)), r, "asked " .. r)
 	end
 	eq(corner(Th.Rounded(frame(env, 200, 60), "card")), 14, "no radius asked")
-	eq(corner(Th.Rounded(frame(env, 200, 28), "card", 12)), 14, "28 high: 14")
+	eq(corner(Th.Rounded(frame(env, 200, 28), "card")), 14, "28 high: 14")
 	eq(corner(Th.Rounded(frame(env, 200, 20), "card", 12)), 10, "20 high: half the height")
 	eq(corner(Th.Rounded(frame(env, 200, 6), "card", 12)), 3, "6 high: 3")
 	local late = frame(env)
-	local s = Th.Rounded(late, "card", 18)
+	local s = Th.Rounded(late, "card")
 	late:SetSize(200, 20)
 	eq(corner(s), 10, "sized later to 20 high: 10")
 	late:SetHeight(64)
 	eq(corner(s), 14, "and grown to 64: 14")
-	eq(corner(Th.Rounded(frame(env, 200, 60), "line", 23, "BACKGROUND", -1, 1)), 15, "an outline 1 outside keeps the same shape: 15")
+	-- an edge fits what it lies on: the older cards type a corner for the fill and the app's one for the edge
+	local card = frame(env, 200, 60)
+	eq(corner(Th.Rounded(card, "card", 18)), 18, "a fill with a corner of its own")
+	eq(corner(Th.Rounded(card, "line", Th.CORNER.radius)), 18, "the edge laid on it")
+	eq(corner(Th.Rounded(card, "line", Th.CORNER.radius, "BACKGROUND", -1, 1)), 19, "an outline 1 outside keeps the same shape: 19")
+	eq(corner(Th.Rounded(frame(env, 200, 60), "line", nil, "BACKGROUND", -1, 1)), 15, "and round the app's corner: 15")
 	-- the handset keeps its own corners: it uses T.NineSlice itself
 	eq(Th.NineSlice(frame(env, 200, 60), "rounded", 43, 0.25).parts.TL:GetWidth(), 43, "T.NineSlice keeps the radius it is given")
 	T.clean(w)

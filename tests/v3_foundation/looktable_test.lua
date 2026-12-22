@@ -22,6 +22,7 @@ local function names()
 		["win.radius"] = "number", ["win.edge"] = "colour", ["win.edgeLight"] = "colour", ["win.shade"] = "number", ["win.shadow"] = "colour",
 		["win.top"] = "colour", ["win.low"] = "colour", ["win.sheen"] = "colour", ["win.halo"] = "colour", ["win.living"] = "number", ["win.grain"] = "number",
 		["tabbar.fill"] = "colour", ["tabbar.line"] = "colour", ["tabbar.pick"] = "colour", ["island.fill"] = "colour", ["island.radius"] = "number",
+		["island.text"] = "colour", ["island.tag"] = "colour",
 		["text.shade"] = "colour", ["off.fill"] = "colour", ["off.text"] = "colour",
 	}
 	for _, k in ipairs(SIZES) do n[k] = "number" end
@@ -151,7 +152,7 @@ test("v3 looktable: the colour-blind colours are there after a login in Classic,
 	T.clean(w)
 end)
 
-test("v3 looktable: today's Glass setting is not the look's: neither changes the other", function()
+test("v3 looktable: today's Glass setting is not the look's while the window is the older one: neither changes the other", function()
 	local w, W, Th = world()
 	eq(W.db.glass, 20, "control: today's setting")
 	eq(Th.Look("glass"), 22, "The Mix's own")
@@ -159,5 +160,31 @@ test("v3 looktable: today's Glass setting is not the look's: neither changes the
 	eq(Th.Look("glass"), 22, "the older slider moves only the older cards")
 	Th.SetLookValue("glass", 10)
 	eq(Th.Look("glass"), 10, "the look's glass") eq(W.db.glass, 35, "and the older setting is as it was")
+	T.clean(w)
+end)
+
+test("v3 looktable: once the window is glass there is one Glass: the older calls read and set the look's, and the older setting is kept", function()
+	local w, W, Th = world()
+	Th.SetTheme("fel_fire")
+	Th.SetGlass(40)
+	eq(Th.GlassPercent(), 40, "control: the older window, the older setting")
+	local told = 0
+	W.Listen("SETTINGS", function(what) if what == "glass" then told = told + 1 end end)
+	Th.GlassWindow(true)
+	eq(Th.GlassSetting(), 22, "the look's glass") eq(Th.GlassPercent(), 22, "on the older cards too")
+	eq(("%.2f"):format(Th.glassK), "0.78", "which are drawn with it") eq(told, 1, "and whoever listens for the glass is told")
+	local top = Th.LookRange("glass").to
+	ok(top < 35, "control: this theme's words end the slider early, at " .. top)
+	eq(Th.SetGlass(99), top, "the older slider ends there too") eq(Th.Look("glass"), top, "and it is the look that changed")
+	eq(told, 2, "told again")
+	Th.SetLookValue("glass", 10)
+	eq(Th.GlassSetting(), 10, "the look page's slider is the same one") eq(("%.2f"):format(Th.glassK), "0.90", "drawn at once") eq(told, 3, "and told")
+	eq(W.db.glass, 40, "the older setting is as it was")
+	Th.SetTheme("night")
+	eq(Th.GlassPercent(), 0, "an older theme's cards are solid, as before")
+	Th.SetTheme("fel_fire")
+	Th.GlassWindow(false)
+	eq(Th.GlassPercent(), 40, "and it counts again under the older window")
+	eq(#w.errors, 0, "no Lua errors") eq(W.lastError, nil, "and none of Wuber's")
 	T.clean(w)
 end)

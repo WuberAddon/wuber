@@ -17,7 +17,7 @@
 -- Internals: hex, MISSING, method, drawn, Mod.FONT_W (the width table), Mod.ACCENT_W
 -- Uses: (none)
 -- Later: (none)
--- Events: listens login, On PLAYER_REGEN_ENABLED, On UI_SCALE_CHANGED, On DISPLAY_SIZE_CHANGED; fires FONT_READY, TEXT_SCALE
+-- Events: listens login, On PLAYER_ENTERING_WORLD, On PLAYER_REGEN_ENABLED, On UI_SCALE_CHANGED, On DISPLAY_SIZE_CHANGED; fires FONT_READY, TEXT_SCALE
 -- Standalone: no
 -- Test: tests/theme/tokens_test.lua
 -- From: Theme.lua 1-504 (Wuber 2.2.1)
@@ -1474,20 +1474,23 @@ end
 -- A rounded fill on frame. (3.0.0) radius is obeyed. It is the corner of the shape that is drawn: a number (an outline one
 -- unit outside a corner of 12 asks for 13), or the name of a look's value ("float.radius": it follows the look). Nothing, or
 -- T.CORNER.radius, is the frame's own corner: that of the first rounded shape on it, else the app's. So an edge laid on a
--- card always fits the card. A corner is never more than half the frame's height. It follows the frame when it is sized
--- later (OnSizeChanged, OnShow). out: how far the fill reaches outside the frame (an outline): its corners are that much
--- larger. A shape that must keep a radius of its own whatever its size (the handset, the driver's big button) uses
--- T.NineSlice itself.
+-- card always fits the card. (That very number on a card with another corner: ask by name, "plain.radius".) On a pill
+-- (T.PillFill) it is always the pill's corner, whatever is asked: that one changes with the pill's height, so no number fits it.
+-- A corner is never more than half the frame's height. It follows the frame when it is sized later (OnSizeChanged, OnShow).
+-- out: how far the fill reaches outside the frame (an outline): its corners are that much larger. A shape that must keep a
+-- radius of its own whatever its size (the handset, the driver's big button) uses T.NineSlice itself.
 -- T.CORNER.radius reads the look table; window: the corner of the window art (Media/winbg.tga), for what must lie inside it
 -- (a sheet's dim); small: a frame lower than this cannot hold the app's corner; round: up to here a pill is fully round.
 T.CORNER = setmetatable({ small = 28, round = 32, window = 7 }, { __index = function(_, k)
 	if k == "radius" then return type(T.Look) == "function" and T.Look("plain.radius") or 14 end
 end })
 local function cornerFor(s, h)
-	local r = s.asked or s.host.wuberCorner or T.CORNER.radius
+	h = tonumber(h)
+	local pill = s.host.wuberPill -- (the corner it is drawn with now: its round caps, or its rectangle's corner)
+	local r = pill and h and h > 0 and (pill.capsule and pill.parts[1] or pill.rect.parts.TL):GetWidth()
+		or s.asked or s.host.wuberCorner or T.CORNER.radius
 	if type(r) == "string" then r = tonumber(T.Look(r)) or 14 end
 	r = r + s.reach
-	h = tonumber(h)
 	if h and h > 0 then r = math.min(r, h / 2 + s.reach) end
 	return r
 end
@@ -1501,6 +1504,10 @@ end
 local CORNERS = { "TL", "TR", "BL", "BR" }
 local function setCorners(s, px)
 	for _, k in ipairs(CORNERS) do s.parts[k]:SetSize(px, px) end
+end
+-- a pill or a surface got another corner: what lies on it (T.Rounded) takes that one too
+local function refitRings(on)
+	for _, ring in ipairs(on.rings or {}) do pcall(ring.refit) end
 end
 function T.Rounded(frame, colour, radius, layer, sub, out)
 	local ask = { reach = tonumber(out) or 0 }
@@ -1516,6 +1523,11 @@ function T.Rounded(frame, colour, radius, layer, sub, out)
 	end
 	s.refit = fit
 	fit()
+	local on = frame.wuberPill or frame.wuberSurface
+	if on then
+		on.rings = on.rings or {}
+		on.rings[#on.rings + 1] = s
+	end
 	Try(frame, "HookScript", "OnSizeChanged", fit)
 	Try(frame, "HookScript", "OnShow", function() fit() end)
 	return s
@@ -1586,6 +1598,7 @@ function T.PillFill(frame, colour, h, layer, sub, radius)
 	m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT")
 	s:SetColor(colour or "card")
 	s:SetHeight(h or 32)
+	if not (frame.wuberPill or frame.wuberCorner) then frame.wuberPill = s end
 	return s
 end
 
@@ -1687,7 +1700,7 @@ function Shape:Fit(h)
 	end
 	self.px = r
 	setCorners(self, r)
-	if self.faded then self:SetColor(self.colour, self.alpha) end
+	if self.faded then Shape.SetColor(self, self.colour, self.alpha) end
 end
 local function newShape(frame, radius, line, layer, sub)
 	local s = plainNine(frame, line and "rounded_edge" or "rounded", 14, 0.25, layer, sub)
@@ -1722,33 +1735,62 @@ local function newShape(frame, radius, line, layer, sub)
 end
 
 -- T.Surface(frame, kind, layer, sub) -> s: draws frame as one of the look's card kinds (plain raised alert warn gold vig founder
--- sheet float): its fill, the thin line round it, its shadow. A change of look or theme paints it again by itself.
--- s.fill, s.edge (nil while the kind has none): SetColor, SetShown, SetAlpha. A fill that a caller coloured keeps that colour
--- until s:SetKind(kind). s:SetShown(shown).
+-- sheet float): its fill, the thin line round it, its shadow. A change of look or theme paints it again by itself. A frame has one
+-- surface: asked again, the same one takes the new kind (so a paint function may simply call this).
+-- s.fill, s.edge, s.shadow (nil while the kind has none): SetColor, SetShown, SetAlpha. What a caller coloured or hid stays so
+-- through every theme and look, until s:SetKind(kind) gives all three back to the look. s:SetShown(shown): the whole surface.
 local surfaces = setmetatable({}, { __mode = "k" })
+local Part = setmetatable({}, { __index = Shape })
+Part.__index = Part
+local function showPart(p)
+	local on = not (p.off or p.idle or p.of.hidden)
+	if on == p.drawn then return end
+	p.drawn = on
+	Slice.SetShown(p, on)
+end
+function Part:SetColor(c, alpha)
+	self.own = true
+	Shape.SetColor(self, c, alpha)
+end
+function Part:SetShown(shown)
+	self.off = not shown
+	showPart(self)
+end
+local function partOf(s, slice)
+	slice.of, slice.drawn = s, true
+	return setmetatable(slice, Part)
+end
 local Surface = {}
 Surface.__index = Surface
 function Surface:Paint()
 	local k, fill = self.kind, self.fill
 	fill:Fit()
-	if self.own then Shape.SetColor(fill, fill.colour, fill.alpha)
+	if fill.own then Shape.SetColor(fill, fill.colour, fill.alpha)
 	else Shape.SetColor(fill, T.Look(k .. ".fill"), T.Look(k .. ".alpha")) end
-	local border = T.Look(k .. ".border")
-	if border and not self.edge then self.edge = newShape(self.frame, k .. ".radius", true, self.layer, self.sub + 1) end
-	local e = self.edge
+	showPart(fill)
+	local border, e = T.Look(k .. ".border"), self.edge
+	if border and not e then
+		e = partOf(self, newShape(self.frame, k .. ".radius", true, self.layer, self.sub + 1))
+		self.edge = e
+	end
 	if e then
 		if border then
 			e.asked, e.low = k .. ".radius", T.Look(k .. ".borderLow")
 			e:Fit()
-			e:SetColor(border, T.Look(k .. ".borderAlpha"))
+			if e.own then Shape.SetColor(e, e.colour, e.alpha) else Shape.SetColor(e, border, T.Look(k .. ".borderAlpha")) end
 		end
-		e:SetShown(border and not self.hidden)
+		e.idle = not border
+		showPart(e)
 	end
-	local dark = T.Look(k .. ".shadow") or 0
-	if dark > 0 and not self.shadow then self.shadow = plainNine(self.frame, "shadow", 26, 31 / 64, self.layer, math.max(-8, self.sub - 3), 10) end
-	if self.shadow then
-		self.shadow:SetColor("shadow", dark)
-		self.shadow:SetShown(dark > 0 and not self.hidden)
+	local dark, d = T.Look(k .. ".shadow") or 0, self.shadow
+	if dark > 0 and not d then
+		d = partOf(self, plainNine(self.frame, "shadow", 26, 31 / 64, self.layer, math.max(-8, self.sub - 3), 10))
+		self.shadow = d
+	end
+	if d then
+		if d.own then Shape.SetColor(d, d.colour, d.alpha) else Shape.SetColor(d, "shadow", dark) end
+		d.idle = dark <= 0
+		showPart(d)
 	end
 end
 function Surface:SetKind(kind)
@@ -1756,22 +1798,27 @@ function Surface:SetKind(kind)
 		W.Error("T.Surface", "no card kind is called " .. tostring(kind))
 		kind = "plain"
 	end
-	self.kind, self.own, self.fill.asked, self.frame.wuberCorner = kind, nil, kind .. ".radius", kind .. ".radius"
+	local fill, edge, shadow = self.fill, self.edge, self.shadow
+	fill.own, fill.off = nil, nil
+	if edge then edge.own, edge.off = nil, nil end
+	if shadow then shadow.own, shadow.off = nil, nil end
+	self.kind, fill.asked, self.frame.wuberCorner = kind, kind .. ".radius", kind .. ".radius"
 	self:Paint()
+	refitRings(self)
 end
 function Surface:SetShown(shown)
 	self.hidden = not shown
-	self.fill:SetShown(shown)
 	self:Paint()
 end
 function T.Surface(frame, kind, layer, sub)
-	local s = setmetatable({ frame = frame, layer = layer or "BACKGROUND", sub = sub or -4 }, Surface)
-	s.fill = newShape(frame, "plain.radius", false, s.layer, s.sub)
-	s.fill.SetColor = function(self, c, alpha)
-		s.own = true
-		Shape.SetColor(self, c, alpha)
+	local s = frame.wuberSurface
+	if s then
+		s.hidden = nil
+	else
+		s = setmetatable({ frame = frame, layer = layer or "BACKGROUND", sub = sub or -4 }, Surface)
+		s.fill = partOf(s, newShape(frame, "plain.radius", false, s.layer, s.sub))
+		surfaces[s], frame.wuberSurface = true, s
 	end
-	surfaces[s] = true
 	s:SetKind(kind or "plain")
 	return s
 end
@@ -2082,7 +2129,10 @@ local SHARED = {
 	--   win.shadow        round the window, at the strength win.shade
 	-- and win.living, how strong a living theme's layers are here (of their own .alpha), and win.radius, the outside corner
 	["win.edge"] = { 7 / 255, 6 / 255, 13 / 255, 1 }, ["win.edgeLight"] = { 1, 1, 1, 0.85 }, ["win.grain"] = 0.022,
+	-- the island is black in every theme, so what stands on it has fixed colours too: island.text its words, island.tag the short
+	-- word at its end (the theme's own words are dark in a light theme)
 	["island.fill"] = hex("000000"), ["island.radius"] = 12,
+	["island.text"] = { 242 / 255, 238 / 255, 1, 1 }, ["island.tag"] = { 249 / 255, 197 / 255, 62 / 255, 1 },
 
 	-- buttons (one up to T.CORNER.round high is fully round, whatever its radius)
 	["primary.fill"] = "gold", ["primary.hover"] = "goldLight", ["primary.press"] = "goldPress", ["primary.text"] = "ink", ["primary.radius"] = 12, ["primary.border"] = false,
@@ -2111,7 +2161,8 @@ local CHANGE = {
 	clock = { switch = true },
 }
 -- The four built-in looks, id -> values; what is not named here is SHARED's. Then the player's own (their base's values under
--- their own changes). Never write into one: T.SetLookValue.
+-- their own changes). Never write into one: T.SetLookValue. What is worked out from the theme and the look together (win.radius,
+-- sheet.radius, every colour on glass) is in none of them: only T.Look has it, for the look that is on.
 T.LOOK_ORDER = { "mix", "phone", "glass", "slab" }
 T.DEFAULT_LOOK = "mix"
 local BUILT = {
@@ -2322,7 +2373,7 @@ end
 function T.Look(name)
 	if not WORKED["text.shade"] then paintGlass() end -- (asked before the login)
 	local v = WORKED[name]
-	if v == nil then v = T.LOOKS[lookNow][name] end
+	if v == nil then v = (T.LOOKS[lookNow] or T.LOOKS[T.DEFAULT_LOOK])[name] end
 	if v == nil then
 		W.Error("T.Look", "no value is called " .. tostring(name))
 		return nil
@@ -2421,10 +2472,21 @@ function T.LookInfo(id)
 	if not own then return nil end
 	return { id = id, own = true, title = own.title, of = own.of }
 end
--- everything drawn from the look, again
+-- everything drawn from the look, again. This paints the whole addon, as a new theme does: a slider asks when it rests (T.Slider
+-- does by itself), not at each step.
 local function relook()
+	local was = T.glassK
 	T.ApplyTheme(T.activeTheme, true)
-	if W.Fire then W.Fire("SETTINGS", "look") end
+	if W.Fire then
+		W.Fire("SETTINGS", "look")
+		if T.glassK ~= was then W.Fire("SETTINGS", "glass") end -- (the older cards' Glass is the look's: T.GlassSetting)
+	end
+end
+-- a change needs the saved settings: before the login there are none
+local function canSave(who)
+	if type(W.db) == "table" then return true end
+	W.Error(who, "asked before the saved settings are there")
+	return false
 end
 -- T.SetLook(id) -> id: puts a look on, and this character keeps it. An unknown id changes nothing and answers nil.
 function T.SetLook(id)
@@ -2463,6 +2525,7 @@ function T.SetLookValue(name, value)
 		return nil
 	end
 	if v ~= nil and v == T.Look(name) then return v end
+	if not canSave("T.SetLookValue") then return nil end
 	local info = T.LookInfo()
 	local base = T.LOOKS[info.of]
 	if v == nil then v = base[name] end
@@ -2483,6 +2546,7 @@ end
 function T.SaveLook(title)
 	title = cleanTitle(title)
 	if not title then return nil, "title" end
+	if not canSave("T.SaveLook") then return nil end
 	local s, info = saved(), T.LookInfo()
 	local set, named, same = T.LOOKS[lookNow], 0, nil
 	for id, own in pairs(s.own) do
@@ -2796,7 +2860,10 @@ function T.ApplyTheme(id, force)
 	end
 	for e in pairs(allTyped) do if type(e.colour) == "string" then pcall(e.SetColor, e, e.colour, e.alpha) end end
 	for p in pairs(allPills) do
-		if p.rect and type(p.radius) == "string" then setCorners(p.rect, pillCorner(p)) end
+		if p.rect and type(p.radius) == "string" then
+			setCorners(p.rect, pillCorner(p))
+			refitRings(p)
+		end
 		if type(p.colour) == "string" and T.C[p.colour] then pcall(p.SetColor, p, p.colour, p.alpha)
 		elseif p.glass and p.colour ~= nil then pcall(p.SetColor, p, p.colour, p.alpha) end
 	end
@@ -2832,8 +2899,11 @@ function T.IsLiving(id)
 	local ok, def = pcall(sk.Get, id)
 	return ok and type(def) == "table"
 end
--- the saved Glass setting (0..40, whole), whatever the look
+-- the saved Glass setting (0..40, whole), whatever the look.
+-- (3.0.0) Once the window itself is glass (T.GlassWindow) there is one Glass, the look's: these functions read and set that one, and
+-- the older setting stays in the saved file as it was. Its end is then T.LookRange("glass").to, not T.GLASS_MAX.
 function T.GlassSetting()
+	if T.glassWindow then return T.Look("glass") end
 	local db = W.db
 	local g = tonumber(type(db) == "table" and db.glass or nil) or T.GLASS_DEFAULT
 	if g ~= g then g = T.GLASS_DEFAULT end
@@ -2880,7 +2950,9 @@ end
 -- set the saved Glass percent (0..40, default 20), repaint glass slices, and notify listeners
 function T.SetGlass(pct)
 	pct = tonumber(pct)
-	if pct == nil or pct ~= pct then pct = T.GLASS_DEFAULT end
+	if pct ~= pct then pct = nil end
+	if T.glassWindow then return T.SetLookValue("glass", pct) or T.GlassSetting() end -- (nothing: the built-in look's)
+	if pct == nil then pct = T.GLASS_DEFAULT end
 	pct = math.floor(pct + 0.5)
 	if pct < 0 then pct = 0 elseif pct > T.GLASS_MAX then pct = T.GLASS_MAX end
 	local db = W.db
@@ -2910,11 +2982,24 @@ function T.SetTheme(id)
 	return id
 end
 
+-- the look this character picked becomes the one in force; true when that is another one than before
+local pickRead = false
+local function wearPick()
+	local who = me()
+	if not who then return false end
+	pickRead = true
+	local id = saved().pick[who]
+	if not id or not T.LOOKS[id] or id == lookNow then return false end
+	lookNow = id
+	return true
+end
+-- (the player's name can be unknown at login: asked again once the world is loaded, as Core.Runtime does)
+W.On("PLAYER_ENTERING_WORLD", function()
+	if not pickRead and wearPick() then relook() end
+end)
 W.OnLogin(function()
 	readOwn()
-	local who = me()
-	local id = who and saved().pick[who]
-	if id and T.LOOKS[id] then lookNow = id end
+	wearPick()
 	-- (3.0.0) painted again in Classic too when the colours are not the file's own: the colour-blind choice was lost at each login
 	paintGlass()
 	T.ApplyTheme(T.ThemeId(), lookNow ~= T.DEFAULT_LOOK or type(W.db) == "table" and W.db.colorblind == true)
