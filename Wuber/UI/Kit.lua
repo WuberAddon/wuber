@@ -1432,6 +1432,7 @@ end
 -- a card that must go then listens to MAYOPEN_CLOSED.
 do
 	local GAP_WINDOW, GAP_FRAME, GAP = 12, 8, 8
+	local LINK_H = 28 -- the "Don't show again" line: lower than a button, for it is only words
 	-- The card keeps clear of the button a page draws: that one stays where it is when the card covers it and the invisible one
 	-- goes away. UI.SlotButtons() (UI.Secure) names them all, in a fight too. Until it is there: .pill of the invisible buttons,
 	-- the drawn one each was last laid over, and by name the Request and Cancel buttons of the pages, because in a fight nothing
@@ -1457,8 +1458,8 @@ do
 		if not visibleUp(f) then return nil end
 		local l, r, t, b = N(call(f.GetLeft, f)), N(call(f.GetRight, f)), N(call(f.GetTop, f)), N(call(f.GetBottom, f))
 		if not (l and r and t and b) then return nil end
-		local fs, us = N(call(f.GetEffectiveScale, f)) or 1, N(call(UIParent.GetEffectiveScale, UIParent)) or 1
-		local k = us > 0 and fs / us or 1
+		local fs, us = N(call(f.GetEffectiveScale, f)) or 0, N(call(UIParent.GetEffectiveScale, UIParent)) or 0
+		local k = fs > 0 and us > 0 and fs / us or 1 -- (a scale that can't be read, or reads 0, is taken for UIParent's)
 		local ox, oy = origin()
 		return l * k - ox, r * k - ox, t * k - oy, b * k - oy
 	end
@@ -1756,10 +1757,13 @@ do
 		card.hold:SetHeight(math.max(1, shown))
 		y = y + shown
 		if card.link then
+			-- (half the usual room above and below: the link brings the other half, the air round its words)
+			local half = math.floor(pad / 2)
+			if shown > 0 then y = y - (pad - half) end
 			if type(card.link.Fit) == "function" then card.link:Fit(card.wide - 2 * pad) end
 			card.link:ClearAllPoints()
 			card.link:SetPoint("TOP", card, "TOP", 0, -y)
-			y = y + card.link:GetHeight() + pad
+			y = y + card.link:GetHeight() + half
 		elseif shown == 0 then
 			y = y + pad
 		end
@@ -1824,14 +1828,21 @@ do
 		if not self.open then cover(self, false) end
 	end
 
-	-- the whole interface was hidden while the card faded: the fade ends out of sight, and no OnHide of its own follows
-	local function faded(self) if self.leaving then away(self) end end
+	-- While the whole interface is hidden (Alt-Z, a cinematic) the game sends no OnHide for a card that is hidden then, so Hide says
+	-- it itself: whoever hides the card, and whenever, it is closed and may open again.
+	local function hides(card)
+		local hide = card.Hide
+		function card.Hide(self)
+			hide(self)
+			if (self.open or self.leaving) and W.Plain(self:IsShown()) ~= true then away(self) end
+		end
+	end
 
 	function Card.Close(self, byPlayer)
 		if not gone(self, byPlayer) then return false end
 		if self.open then return true end -- (its owner opened it again on the spot)
 		self.leaving = true
-		A.FadeOut(self, 0.2, faded)
+		if W.Plain(self:IsVisible()) == true then A.FadeOut(self, 0.2) else self:Hide() end -- (nobody would see it fade)
 		return true
 	end
 
@@ -1858,7 +1869,7 @@ do
 		local own = {}
 		for k, v in pairs(offer) do own[k] = v end
 		own.act = "never"
-		local b = T.Pill(card.card, own.label, "ghost", card.wide - 2 * size("pad.card", 14), size("pill.h", 24))
+		local b = T.Pill(card.card, own.label, "ghost", card.wide - 2 * size("pad.card", 14), LINK_H)
 		if type(b.Offer) == "function" then
 			b:Offer(own, acts)
 		else -- (until the shared buttons take offers: no small line, and no second question)
@@ -1940,6 +1951,7 @@ do
 		end
 		if opts.never then c.link = link(c, opts.never, opts.mod) end
 		for name, fn in pairs(Card) do c[name] = fn end
+		hides(c)
 		c:Hide()
 		-- off the screen: faded out, or hidden by anybody else (the old names, a test), which closes it all the same
 		safeScript(c, "OnHide", function(self)

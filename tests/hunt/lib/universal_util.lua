@@ -146,6 +146,7 @@ end
 
 -- the cards in UI/InFlight.lua that come up by themselves for a while, by their frames: the flight offer in the same file is none of them.
 -- obj: a piece of a card, never the card's own frame
+local OFFER = "WuberInFlight"
 local SELF_CARDS = { WuberHelperNudgeCard = true, WuberHelperCopyBox = true, WuberGetHelperCard = true, WuberMageTipCard = true, WuberRealmAskCard = true }
 function U.onSelfCard(obj)
 	local p = S[obj].parent
@@ -178,6 +179,13 @@ function U.fxOwned(name, c)
 	-- fades in 0.2 s, stays 6 s, fades out: UI/Bird.lua header)
 	if name:find("^Toasts%.lua:") or name:find("^Bird%.lua:") then return true end
 	if not name:find("^InFlight%.lua:") then return false end
+	-- (its cards are built by the same lines, so a piece of the offer may have the name of a piece of another card: the offer counts)
+	local offer = rawget(c.env, OFFER)
+	for _, o in ipairs(offer and H.visible(offer) and c.widgets or {}) do
+		local p = H.visible(o) and E.nameOf(o) == name and S[o].parent
+		while p and p ~= offer do p = S[p].parent end
+		if p then return false end
+	end
 	for _, o in ipairs(c.widgets) do
 		if S[o].shown and U.onSelfCard(o) and E.nameOf(o) == name then return true end
 	end

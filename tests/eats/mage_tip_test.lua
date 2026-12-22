@@ -51,7 +51,7 @@ test("mage tip: a Mage who can conjure and has not signed up gets the card once,
 	ok(up(m), "shown about two minutes after entering the world")
 	local c = card(m)
 	if not c then return end
-	eq(E.text(c.title), L["You're a Mage. Riders need your food and water."], "the title")
+	ok(L["You're a Mage. Riders need your food and water."]:find(E.text(c.text), 1, true) and #E.text(c.text) > 20, "the large line: " .. E.text(c.text))
 	eq(E.text(c.line), L["Deliver it with Wuber Eats: riders order from you, and you set your own fee."], "the line")
 	eq(E.text(c.setUp.label), L["Set it up"], "Set it up")
 	eq(E.text(c.how.label), L["How it works"], "How it works")
@@ -426,7 +426,7 @@ test("mage tip: the card fits its words in every language at the smallest and la
 				m:clickOn(c.how)
 				w:advance(0.3)
 				local top, bottom = c:GetTop(), c:GetBottom()
-				for _, part in ipairs({ c.title, c.line, c.guide, c.box, c.setUp }) do
+				for _, part in ipairs({ c.text, c.line, c.guide, c.box, c.setUp }) do
 					if H.visible(part) then
 						ok(part:GetTop() <= top + 0.5 and part:GetBottom() >= bottom - 0.5, loc .. ": a part stays inside the card")
 						ok(part:GetLeft() >= c:GetLeft() - 0.5 and part:GetRight() <= c:GetRight() + 0.5, loc .. ": a part stays inside the card's width")

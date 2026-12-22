@@ -10,7 +10,6 @@ local THREE_DAYS = 3 * DAY
 
 local TITLE = "Find drivers even when channels are busy"
 local BODY = "Wuber Helper is a free Windows app that keeps the driver list fresh on every layer."
-local URL_LINE = "Get it at wuber.io/helper"
 
 local function mkHelperData(W, now, madeAge, checkedAge)
 	local rs = W.Ruleset() or "EU-PvE"
@@ -91,9 +90,9 @@ test("helper card: exact words, layering, SELF_CARDS, MayOpen, URL copy box, clo
 	ok(c and H.visible(c), "card is visible")
 	eq(c:GetName(), "WuberGetHelperCard", "card frame name")
 	eq(c:GetFrameStrata(), "DIALOG", "card uses DIALOG strata")
-	eq(c.title:GetText(), TITLE, "exact title")
-	eq(c.body:GetText(), BODY, "exact body")
-	eq(c.link.label:GetText(), URL_LINE, "exact URL line")
+	eq(c.text:GetText(), TITLE, "exact title")
+	eq(c.line:GetText(), BODY, "exact body")
+	eq(c.primary.label:GetText(), "Get it", "the one gold button")
 	eq(c.notNow.label:GetText(), "Not now", "exact Not now button")
 	eq(c.never.label:GetText(), "Don't show again", "exact Don't show again button")
 
@@ -111,15 +110,15 @@ test("helper card: exact words, layering, SELF_CARDS, MayOpen, URL copy box, clo
 	eq(why, "other", "MayOpen reason is other")
 	eq(who, "getHelper", "MayOpen names getHelper")
 
-	-- Clicking URL line hides card immediately and opens helper copy box without permanent opt-out
-	r:clickOn(c.link)
-	ok(not H.visible(c), "clicking URL line hides card immediately")
+	-- Clicking Get it hides card immediately and opens helper copy box without permanent opt-out
+	r:clickOn(c.primary)
+	ok(not H.visible(c), "clicking Get it hides card immediately")
 	local box = W.UI.HelperCopyBox and W.UI.HelperCopyBox()
-	ok(box and H.visible(box), "clicking URL line opens copy box")
+	ok(box and H.visible(box), "clicking Get it opens copy box")
 	eq(box.edit:GetText(), "wuber.io/helper", "copy box holds wuber.io/helper")
-	eq(W.db.helperCardOff, false, "clicking URL line does not set helperCardOff")
-	eq(W.db.helperCardLaterAt, nil, "clicking URL line does not set helperCardLaterAt")
-	eq(sentCount(w, W.myName), sent0, "zero outbound messages on show and URL click")
+	eq(W.db.helperCardOff, false, "clicking Get it does not set helperCardOff")
+	eq(W.db.helperCardLaterAt, nil, "clicking Get it does not set helperCardLaterAt")
+	eq(sentCount(w, W.myName), sent0, "zero outbound messages on show and Get it")
 
 	-- Clicking close x hides without setting Not now or Don't show again
 	W.UI.HideHelperCopy()
@@ -138,7 +137,9 @@ local function hoverWords(W, f)
 	f:GetScript("OnEnter")(f)
 	local tip = W.Theme.TipOwner() == f and f.wuberTip or {} -- the card is up for this control: its words
 	f:GetScript("OnLeave")(f)
-	return tostring(tip.title) .. (tip.text and " | " .. tip.text or "")
+	local function words(x) return type(x) == "function" and x(f) or x end
+	local text = words(tip.text)
+	return tostring(words(tip.title)) .. (text and " | " .. text or "")
 end
 
 test("helper card: every button and icon on both Helper cards and the copy box says what it does on hover", function()
@@ -149,7 +150,7 @@ test("helper card: every button and icon on both Helper cards and the copy box s
 	eq(hoverWords(W, c.x), "Close | Hide this card. It can come back the next time you log in.", "close x")
 	eq(hoverWords(W, c.notNow), "Not now | Hide this card. It can come back after 3 days.", "Not now")
 	eq(hoverWords(W, c.never), "Don't show again | Hide this card. You won't see it again.", "Don't show again")
-	eq(hoverWords(W, c.link), "Get Wuber Helper | Press Ctrl+C to copy, then paste in your browser.", "web address")
+	eq(hoverWords(W, c.primary), "Get Wuber Helper | Shows the web address so you can copy it.", "Get it")
 	Bird.HideGetHelper(true)
 
 	local box = W.UI.ShowHelperCopy()
