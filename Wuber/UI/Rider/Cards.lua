@@ -835,7 +835,8 @@ end
 
 -- Request on the page that has just opened says something the row did not (why): for half a second nobody can have read it, so a pane lies
 -- over the button (UI.Cover: also over an invisible one stuck in a fight), takes the click and says so. why nil: no pane.
-local CHANGED = W.LWords(function() return { price = W.L["Their price has just changed."], place = W.L["They have just moved to another place."] } end)
+local WHY = W.LWords(function() return { price = W.L["Their price has just changed."], place = W.L["They have just moved to another place."],
+	moved = W.L["One moment - click again"] } end)
 local pane
 function Mod.ReadFirst(why)
 	if pane then pane:Hide() end
@@ -846,7 +847,7 @@ function Mod.ReadFirst(why)
 	if not pane then
 		pane = CreateFrame("Button", nil, button:GetParent())
 		pane:RegisterForClicks("AnyUp")
-		pane:SetScript("OnClick", function(self) UI.Toast(CHANGED[self.why] or W.L["One moment - click again"], "info") end)
+		pane:SetScript("OnClick", function(self) UI.Toast(WHY[self.why], "info") end)
 		pane.leaving = true -- (UI.Secure: it goes by itself)
 	end
 	pane:SetParent(button:GetParent())
@@ -856,7 +857,7 @@ function Mod.ReadFirst(why)
 	pane.why = why
 	UI.Cover(pane, true)
 	pane:Show()
-	if CHANGED[why] then UI.Toast(CHANGED[why], "info") end
+	if why ~= "moved" then UI.Toast(WHY[why], "info") end
 	-- (from the first frame that shows the page, however long the game stood still)
 	local turn = {}
 	pane.turn = turn
