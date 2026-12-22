@@ -776,7 +776,7 @@ local function buildFound(body)
 	-- 2.8.1 BALLER MODE button (per ride, off until pressed; +5g flat tip; press again to undo before trade)
 	local bBtn = T.Pill(pc, W.L["BALLER MODE"], "dark", INNER - 28, s.payRows.ballerH)
 	bBtn:SetFrameLevel((N(pc:GetFrameLevel()) or 0) + 5)
-	bBtn.edge = T.Rounded(bBtn, "gold", 12, "BACKGROUND", -2, 1)
+	bBtn.edge = T.Edge(bBtn, "gold", nil, "BACKGROUND", 3) -- (a line: a filled one shows through a glass button, gold under gold words)
 	bBtn:EnableMouse(true)
 	bBtn:RegisterForClicks("LeftButtonUp")
 	function bBtn.Paint(self, on, wuberHour)
@@ -785,13 +785,14 @@ local function buildFound(body)
 		self:SetLabel(W.L["BALLER MODE"])
 		self:SetStyle(self.on and "primary" or "dark")
 		if self.edge then self.edge:SetColor("gold") end
-		if self.label then self.label:SetTextColor(T.RGB(self.on and "ink" or "gold")) end
+		-- (off: the look's gold for words. On: the style's own words, which are dark on the bright gold of a light theme too)
+		if self.label and not self.on then self.label:SetTextColor(T.RGB("fare")) end
 		if self.wuberHour then
 			if not self.whOld then
 				self.whOld = T.Text(self, "caption", "muted", "LEFT")
 				self.whStrike = self:CreateTexture(nil, "OVERLAY")
 				self.whStrike:SetHeight(1.5)
-				self.whNew = T.Text(self, "caption", "gold", "LEFT", "bold")
+				self.whNew = T.Text(self, "caption", "fare", "LEFT", "bold")
 				local fl = CreateFrame("Frame", nil, self)
 				fl:SetAllPoints(self)
 				fl:EnableMouse(false)
@@ -811,12 +812,10 @@ local function buildFound(body)
 			local newTxt = money(W.BALLER_HOUR_TIP or 25000)
 			self.whOld:SetText(oldTxt)
 			self.whNew:SetText(newTxt)
-			local cOld = self.on and "ink" or "muted"
-			local cNew = self.on and "ink" or "gold"
-			self.whOld:SetTextColor(T.RGB(cOld))
+			local sr, sg, sb = self.label:GetTextColor()
+			if self.on then self.whOld:SetTextColor(sr, sg, sb) else self.whOld:SetTextColor(T.RGB("muted")) end
 			self.whOld:SetAlpha(self.on and 0.7 or 0.9)
-			self.whNew:SetTextColor(T.RGB(cNew))
-			local sr, sg, sb = T.RGB(cNew)
+			self.whNew:SetTextColor(sr, sg, sb)
 			if self.whStrike.SetColorTexture then self.whStrike:SetColorTexture(sr, sg, sb, 0.95)
 			elseif self.whStrike.SetTexture then self.whStrike:SetTexture(sr, sg, sb, 0.95) end
 			local lw = N(Try(self.label, "GetStringWidth")) or N(T.MeasureText(W.L["BALLER MODE"], "body", "bold")) or 90
