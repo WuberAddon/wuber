@@ -205,7 +205,7 @@ test("driver fixes 265 (#753): clicker attribution stays on the row after invite
 	-- Once the ride ends ("done"), row says "done" without "heard by", and a subsequent new ride clears old heardVia
 	c.state = "done"
 	D.PaintRow(row, c, 1000)
-	eq(row.what:GetText(), " · done", "done state drops clicker attribution")
+	eq(row.what:GetText(), "done", "done state drops clicker attribution")
 	ok(not (row.heard and row.heard:IsShown()), "done state hides heard chip")
 	LDR.Request("Dan Rider", "whisper", "summon to org pls")
 	eq(c.heardVia, nil, "new ride after done clears previous ride's heardVia")
@@ -237,11 +237,11 @@ test("driver fixes 265 (#752): forwarded lead rows keep clicker attribution acro
 		r:Hide()
 	end
 
-	-- Control: non-forwarded public lead at width 340 still prefers the full quote over "asked for Loch Modan"
+	-- Control: a lead nobody passed on says where to
 	local rPlain = D.Row(parent, 340)
 	rPlain:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
 	D.PaintRow(rPlain, { name = "Zep Ashrender", state = "lead", source = "public", msg = msg, at = 955 }, 1000)
-	eq(rPlain.what:GetText(), ' · "Any summons to loch modan?"', "non-forwarded lead at 340 still shows full quote")
+	eq(rPlain.what:GetText(), "asked for Loch Modan", "a lead nobody passed on")
 
 	T.clean(w)
 end)

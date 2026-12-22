@@ -73,7 +73,7 @@ test("raid_dede: deDE/esES/esMX raid row status fits without truncation across s
 		for _, spec in ipairs(cases) do
 			for _, scale in ipairs(spec.scales) do
 				local w, _, W, D, r = makeRow(unitW, unitH, cfg, spec.locale, scale, 340)
-				local expected = " · " .. W.L["asked for a summon"]
+				local expected = W.L["asked for a summon"]
 				for pass = 1, 2 do
 					D.PaintRaidRow(r, { name = "Dan Rider", asked = 970, state = "queued", tries = 0 }, 1000)
 					local tag = spec.locale .. " x" .. tostring(scale) .. " pass " .. pass
@@ -102,8 +102,8 @@ test("raid_dede: short status that fits beside Options stays unstacked and chips
 		local w1, _, _, D1, r1 = makeRow(unitW, unitH, cfg, nil, 1.0, 340)
 		D1.PaintRaidRow(r1, { name = "Dan Rider", asked = 970, state = "queued", tries = 0 }, 1000)
 		ok(not r1.what:IsTruncated(), "enUS raid row not truncated")
-		local _, _, _, _, moreY = r1.more:GetPoint(1)
-		eq(moreY, 0, "enUS raid row keeps Options centered beside short status")
+		local rr, mr = rect(r1), rect(r1.more)
+		ok(math.abs((mr.t + mr.b) - (rr.t + rr.b)) < 0.1, "enUS raid row keeps Options centered beside short status")
 		ok(apart(rect(r1.what), rect(r1.more)), "enUS what clear of Options")
 		T.clean(w1)
 

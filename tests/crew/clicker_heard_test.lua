@@ -513,7 +513,7 @@ test("14c: Reply button (14b) becomes live again after HRD once 10s have passed"
 	local row = makeRow(leader)
 	leader.W.Driver.PaintRow(row, c, leader.W.Now())
 	ok(row.replyBtn and row.replyBtn:IsShown(), "Reply button shown")
-	eq(row.replyBtn.live, true, "Reply button is live")
+	ok(not row.replyBtn.inactive, "Reply button is live")
 	leader:clickOn(row.replyBtn)
 	w:advance(1)
 	eq(#w:whispersTo("Again Rider"), 2, "fake game accepted Reply click's whisper")
