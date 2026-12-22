@@ -206,6 +206,20 @@ end
 test("price floor: WUBER HOUR stays 67s, version 3 drives and 2.9 rides", function() hour("new", "old") end)
 test("price floor: WUBER HOUR stays 67s, 2.9 drives and version 3 rides", function() hour("old", "new") end)
 
+-- what the driver's record of a rider says was agreed: a WUBER HOUR fare, and a lower offer from chat taken before the update
+test("price floor: a fare the driver agreed to under 1g stays as agreed on their own record", function()
+	local w = T.newWorld()
+	local d = T.driver(w)
+	T.settle(w)
+	local DR = d.W.Drive
+	DR.SetPrice(20000)
+	eq(DR.AgreedPrice({ agreedPrice = 6700 }), 6700, "67s of the hour")
+	eq(DR.AgreedPrice({ agreed = 6000, agreedFor = "Ratchet" }), 6000, "60s from chat")
+	eq(DR.AgreedPrice({ agreed = 10, agreedFor = "Ratchet" }), 5000, "never under what can be heard")
+	eq(DR.AgreedPrice({}), nil, "nothing agreed")
+	T.clean(w)
+end)
+
 -- agreed at 50s, then one of them or both update in the middle of the ride: it ends at 50s
 for _, o in ipairs({ { who = "driver", at = "queued" }, { who = "driver", at = "group" }, { who = "driver", at = "landed" }, { who = "driver", at = "trade" },
 	{ who = "rider", at = "group" }, { who = "rider", at = "landed" }, { who = "both", at = "group" }, { who = "both", at = "landed" } }) do
