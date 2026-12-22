@@ -56,7 +56,7 @@ end
 local WIDTHS = { narrow = false, wide = true }
 
 for name, wide in pairs(WIDTHS) do
-	test("v3 trips players: at every scroll step the line at the foot covers nothing and shows exactly while more lies below, " .. name, function()
+	test("v3 trips players: at every scroll step the line at the foot covers nothing and shows exactly while more lies below" .. ", " .. name, function()
 		for _, n in ipairs({ 0, 1, 3, 11, 40 }) do
 			for _, recap in ipairs({ false, n > 0 or nil }) do
 				local w, _, _, tr = rider(n, { wide = wide, recap = recap, screenH = 600 })

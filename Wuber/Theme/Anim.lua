@@ -235,6 +235,7 @@ end
 -- left alone.
 local MOVES = { fadein = true, fadeout = true, move = true, out = true, pop = true, zoomin = true, zoomout = true }
 local function stopMoves(frame)
+	if T.BeforeFade then T.BeforeFade(frame) end -- (FX.Effects: every move begins here, and every one of them fades)
 	if not frame.wuberAnims then return end
 	frame.wuberToken = (frame.wuberToken or 0) + 1
 	running[frame] = nil

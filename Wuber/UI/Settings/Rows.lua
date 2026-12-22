@@ -837,7 +837,7 @@ end
 local function fitExtraRows(g)
 	for _, e in ipairs(g.wuberExtraRows or {}) do
 		local r = e.r
-		if r and r.switch then
+		if r and r.switch and not r.under then -- (under: the switch and the pill stand under the words)
 			local sw = N(r.switch:GetWidth()) or 44
 			local room = math.max(100, INNER - 16 - sw - 8 - e.w - 20)
 			if r.title then r.title:SetWidth(room) end
