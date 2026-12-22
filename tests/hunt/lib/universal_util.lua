@@ -144,9 +144,22 @@ function U.sides(h)
 	return nil
 end
 
+-- the cards in UI/InFlight.lua that come up by themselves for a while, by their frames: the flight offer in the same file is none of them.
+-- obj: a piece of a card, never the card's own frame
+local SELF_CARDS = { WuberHelperNudgeCard = true, WuberHelperCopyBox = true, WuberGetHelperCard = true, WuberMageTipCard = true, WuberRealmAskCard = true }
+function U.onSelfCard(obj)
+	local p = S[obj].parent
+	while p do
+		if SELF_CARDS[S[p].name or ""] then return true end
+		p = S[p].parent
+	end
+	return false
+end
+
 -- the files of Wuber/FX (read from the TOC once): effects that play over the window for a moment
+-- c: the client whose piece has this name (E.nameOf)
 local fxFiles
-function U.fxOwned(name)
+function U.fxOwned(name, c)
 	if not fxFiles then
 		fxFiles = {}
 		local f = io.open(tostring(H.ADDONS.Wuber) .. "/Wuber.toc", "r")
@@ -163,7 +176,12 @@ function U.fxOwned(name)
 	end
 	-- toasts and the bird card are the same kind of thing: a card that shows over the window for a few seconds (the bird card
 	-- fades in 0.2 s, stays 6 s, fades out: UI/Bird.lua header)
-	return name:find("^Toasts%.lua:") ~= nil or name:find("^Bird%.lua:") ~= nil
+	if name:find("^Toasts%.lua:") or name:find("^Bird%.lua:") then return true end
+	if not name:find("^InFlight%.lua:") then return false end
+	for _, o in ipairs(c.widgets) do
+		if S[o].shown and U.onSelfCard(o) and E.nameOf(o) == name then return true end
+	end
+	return false
 end
 
 -- the first-open coach card and the tip card with their ring (UI/Coach.lua, UI/Tips.lua): meant to lie over what they explain
