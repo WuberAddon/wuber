@@ -27,7 +27,8 @@ local function backButtons(a)
 	for _, f in ipairs(a.frames) do
 		local ok1, ot = pcall(f.GetObjectType, f)
 		local g = ok1 and ot == "Button" and rawget(f, "glyph") or nil
-		if isBackTex(g, atlas) and H.visible(f) then out[#out + 1] = f end
+		-- (3.0.0: with the new pictures the arrow is no file called "back" any more; the button says what it is, as it does in the game)
+		if (isBackTex(g, atlas) or ok1 and ot == "Button" and rawget(f, "wuberBackArrow") == true) and H.visible(f) then out[#out + 1] = f end
 	end
 	return out
 end

@@ -4,6 +4,7 @@
 -- button visibility/topmost check.
 local T = ...
 local test, eq, ok, S = T.test, T.eq, T.ok, T.S
+local Drawn = assert(loadfile(T.dir .. "/lib/drawn_contrast.lua"))(T)
 local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local TESTCHAR, BOB = T.TESTCHAR, T.BOB
 
@@ -109,6 +110,14 @@ test("baller mode: real parent state button visible, topmost, clickable, and <2s
 	w:advance(1)
 	eq(P.due(rider), "50s", "and the page asks for the fare again")
 	ok(not P.words(rider, P.page(rider)):find("5g tip", 1, true), "without a tip: " .. P.words(rider, P.page(rider)))
+	-- (3.0.0) no ghost: the words are 4.5 to 1 on what is really drawn behind them, off and on, in every look and theme, over snow and over night
+	local bad = {}
+	ok(Drawn.everywhere(rider, b, "off", bad) >= 144, "the words were measured in four looks and 18 themes")
+	rider:clickOn(b)
+	w:advance(3)
+	eq(W.BallerOn(), true, "on once more")
+	ok(Drawn.everywhere(rider, b, "on", bad) >= 144, "and measured again while it is on")
+	eq(#bad, 0, #bad .. " times the words do not read: " .. table.concat(bad, "; ", 1, math.min(#bad, 30)))
 	T.clean(w)
 end)
 

@@ -3,6 +3,7 @@
 local T = ...
 local test, eq, ok, S = T.test, T.eq, T.ok, T.S
 local TESTCHAR, BOB = T.TESTCHAR, T.BOB
+local Drawn = assert(loadfile(T.dir .. "/lib/drawn_contrast.lua"))(T)
 
 local function setupArrivedRide(rider, driverName, price)
 	price = price or 5000
@@ -54,12 +55,20 @@ test("baller mode: real parent state button visible, topmost, clickable, and <2s
 
 	-- Proof #1: button style/contrast when OFF vs ON, edge below fill, and survives OnEnter/OnLeave
 	eq(s.ballerBtn.style, "dark", "BALLER MODE button uses dark style when OFF")
-	local edgePart = s.ballerBtn.edge and s.ballerBtn.edge.parts and s.ballerBtn.edge.parts.M
-	ok(edgePart ~= nil, "BALLER MODE gold edge nine-slice exists")
-	local _, edgeSub = edgePart:GetDrawLayer()
-	ok((edgeSub or 0) < 0, "BALLER MODE gold edge sits underneath fill (sub < 0): got " .. tostring(edgeSub))
 	local gr, gg, gb = W.Theme.RGB("gold")
+	-- (3.0.0) the gold edge is a line with nothing filled in. It was a filled shape under the button's fill, and that fill lets the glass
+	-- through now: the gold words stood on brown, 2.1 to 1.
+	local lines = 0
+	for _, t in pairs(s.ballerBtn.edge and s.ballerBtn.edge.parts or {}) do
+		lines = lines + 1
+		ok(tostring(S[t].texture):gsub("\\", "/"):find("/v3/edge"), "BALLER MODE gold edge is drawn with the line's picture: " .. tostring(S[t].texture))
+		local er, eg, eb = t:GetVertexColor()
+		ok(math.abs(er - gr) < 0.02 and math.abs(eg - gg) < 0.02 and math.abs(eb - gb) < 0.02, "BALLER MODE edge is gold")
+		eq((t:GetDrawLayer()), "BACKGROUND", "BALLER MODE gold edge lies under the words")
+	end
+	ok(lines > 0, "BALLER MODE gold edge exists")
 	local ir, ig, ib = W.Theme.RGB("ink")
+	gr, gg, gb = W.Theme.RGB("fare") -- (3.0.0: the look's gold for words, which it makes readable on its own glass)
 	local lr, lg, lb = s.ballerBtn.label:GetTextColor()
 	ok(math.abs(lr - gr) < 0.02 and math.abs(lg - gg) < 0.02 and math.abs(lb - gb) < 0.02, "label is gold when OFF")
 	local offEnter = s.ballerBtn:GetScript("OnEnter")
@@ -70,10 +79,6 @@ test("baller mode: real parent state button visible, topmost, clickable, and <2s
 	ok(math.abs(lrH - gr) < 0.02 and math.abs(lgH - gg) < 0.02 and math.abs(lbH - gb) < 0.02, "label stays gold on hover when OFF")
 	if offLeave then offLeave(s.ballerBtn) end
 	eq(s.ballerBtn.style, "dark", "OFF button keeps dark style after leave")
-	if s.ballerBtn.fill and s.ballerBtn.fill.parts and s.ballerBtn.fill.parts[1] then
-		local _, _, _, fa = s.ballerBtn.fill.parts[1]:GetVertexColor()
-		ok((fa or 1) >= 0.9, "OFF button fill is opaque dark (not transparent ghost)")
-	end
 
 	-- Click the real button via Client:clickOn
 	rider:clickOn(s.ballerBtn)
@@ -111,5 +116,13 @@ test("baller mode: real parent state button visible, topmost, clickable, and <2s
 	eq(W.BallerOn(), false, "second click undoes BALLER MODE")
 	ok(tostring(s.pay.big:GetText()):find("50s", 1, true), "pay card big amount reverts to 50s")
 
+	-- (3.0.0) no ghost: the words are 4.5 to 1 on what is really drawn behind them, off and on, in every look and theme, over snow and over night
+	local bad = {}
+	ok(Drawn.everywhere(rider, s.ballerBtn, "off", bad) >= 144, "the words were measured in four looks and 18 themes")
+	rider:clickOn(s.ballerBtn)
+	w:advance(3)
+	eq(W.BallerOn(), true, "on once more")
+	ok(Drawn.everywhere(rider, s.ballerBtn, "on", bad) >= 144, "and measured again while it is on")
+	eq(#bad, 0, #bad .. " times the words do not read: " .. table.concat(bad, "; ", 1, math.min(#bad, 30)))
 	T.clean(w)
 end)
