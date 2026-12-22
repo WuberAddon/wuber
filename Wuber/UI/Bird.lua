@@ -73,6 +73,11 @@ local away = {}
 
 -- [data]
 
+-- A time that ends in a full stop itself ("30 Sek.") at the end of a sentence: one stop, not two.
+local function oneStop(text)
+	return (text:gsub("([^%.])%.%.([^%.])", "%1.%2"):gsub("([^%.])%.%.$", "%1."))
+end
+
 -- The card's words: the summon's price, the flight's gold and time, and what the summon really
 -- costs once the flight money is saved (or that it saves gold, when the flight costs more).
 function Mod.Message(d, info)
@@ -81,11 +86,13 @@ function Mod.Message(d, info)
 	local diff = (N(d.price) or 0) - info.cost
 	local back = ab(duration(info.back or info.secs))
 	if diff > 0 then
-		return s .. W.Lf("%s - %s = really %s, and %s back.", money(d.price), money(info.cost), ab(money(diff)), back)
+		s = s .. W.Lf("%s - %s = really %s, and %s back.", money(d.price), money(info.cost), ab(money(diff)), back)
 	elseif diff == 0 then
-		return s .. W.Lf("The summon costs the same as flying, and %s back.", back)
+		s = s .. W.Lf("The summon costs the same as flying, and %s back.", back)
+	else
+		s = s .. W.Lf("The summon saves %s of gold, and %s back.", ab(money(-diff)), back)
 	end
-	return s .. W.Lf("The summon saves %s of gold, and %s back.", ab(money(-diff)), back)
+	return oneStop(s)
 end
 
 -- "Skip the boat? Mia summons to Ratchet · 1g." -> the question, and what follows it without the fare: that one stands by
@@ -103,7 +110,7 @@ end
 local function versus(summon, fly)
 	local one, two = W.L["Summon %s. Fly %s."]:match("^(.-%%s)%.%s*(.-%%s)%.?$")
 	if not one then one, two = W.L["Summon %s. Fly %s."]:match("^(.-%%s)\227\128\130%s*(.-%%s)\227\128\130?$") end
-	if not one then return W.Lf("Summon %s. Fly %s.", summon, fly) end
+	if not one then return oneStop(W.Lf("Summon %s. Fly %s.", summon, fly)) end
 	return one:format(summon), two:format(fly)
 end
 

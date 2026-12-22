@@ -80,3 +80,24 @@ for _, loc in ipairs({ "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "
 		T.clean(w)
 	end)
 end
+
+test("v3 bird data: no language writes two full stops in a row (a German or Russian time ends in one itself)", function()
+	local many = 0
+	for _, loc in ipairs({ "enUS", "deDE", "frFR", "esES", "esMX", "ptBR", "ruRU", "koKR", "zhCN", "zhTW" }) do
+		local w = T.newWorld()
+		local r = w:addClient("Lockale", { spot = "Orgrimmar", class = "MAGE", locale = loc, languageOn = true })
+		w:advance(1)
+		local Mod = r.W.Mod("UI.Bird")
+		for _, arg in ipairs({ flight(), flight({ secs = 45, back = 30, wait = 20 }), flight({ price = 2300 }), flight({ price = 900 }), flight({ about = false, wait = 120 }),
+			flight({ cantFly = true }), flight({ view = "dock", kind = "by boat" }), flight({ view = "dock", kind = "by zeppelin" }), flight({ view = "next" }) }) do
+			local d = Mod.Data(arg)
+			for name, v in pairs({ title = d.title, against = d.against, line = d.line, tip = d.tip, titleTip = d.titleTip,
+				book = d.book and d.book.tip, summon = d.summon and d.summon.tip, quiet = d.quiet and d.quiet.tip }) do
+				many = many + 1
+				ok(not (v .. " "):find("[^%.]%.%.[^%.]"), loc .. " " .. arg.view .. " " .. name .. ": " .. v)
+			end
+		end
+		T.clean(w)
+	end
+	ok(many > 300, "control: the texts looked at: " .. many)
+end)
