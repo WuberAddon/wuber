@@ -797,6 +797,7 @@ local function leaveGroup()
 	end
 	if ok then UI.Toast(W.L["You left your group"], "info") else UI.Toast(W.L["Leave your group from your portrait menu"], "warn") end
 	W.After(0.5, function() UI.Refresh(true) end)
+	return ok and true or false
 end
 
 -- The rider's level chip ("Silver rider"); hidden before the first level.
@@ -894,3 +895,157 @@ local function refreshHeaders()
 end
 W.On("ZONE_CHANGED", refreshHeaders)
 W.On("ZONE_CHANGED_INDOORS", refreshHeaders)
+
+-- [data]
+-- Mod.Data({ view = name, ... }, out) -> out, or nil when there is nothing to show. The views, what each is asked with, and what it says:
+--   compare  driver (a driver view), total, line, wait, or info (Mod.DialInfo's numbers): share (0 fly .. 1 summon), better
+--            ("fly" "summon" "same"), flyHead flyTime flyCost, sumHead sumTime sumCost sumCostShort (without its net), verdict, line
+--   gold     info, or driver and total and wait; place = true on the place page: rows ({ id, text, style, drop }), rate (an offer)
+--   route    to, from (none: where the rider stands): from, to, via ("zeppelin" "boat"), viaWord
+--   level    the rider's level, none in Simple or before Bronze: tier, text, medal
+--   watch    place: the bell as an offer with `on`
+--   leave    "Leave group" as an offer
+-- All but the offers have tipTitle and tip.
+local Views = {}
+
+local function compareInfo(arg)
+	if arg.info then return arg.info end
+	return arg.driver and Mod.DialInfo(arg.driver, arg.total, arg) or nil
+end
+local function costWord(copper) return copper > 0 and money(copper) or "0g" end
+
+-- A price beside a time: the time bare, the price "costing 23s". A time alone says "about" when it was worked out.
+local function flySide(out, info)
+	local secs, cost = info.flySecs, info.flightCost
+	out.flyHead, out.flyTime, out.flyCost = S(info.flyHead) or W.L["Fly"], nil, nil
+	if info.own and info.own.state == "walk" then
+		out.flyTime = W.Lf("In all: at least %s", duration(secs))
+		return
+	end
+	local both = secs and cost and cost > 0
+	if secs then out.flyTime = (info.flyAbout and not both) and W.Lf("about %s", duration(secs)) or duration(secs) end
+	if cost then out.flyCost = both and W.Lf("costing %s", money(cost)) or money(cost) end
+end
+local function summonSide(out, info)
+	local fare, cost, wait = N(info.fare) or 0, info.flightCost, info.waitKnown and info.wait or nil
+	out.sumHead, out.sumTime = W.L["Summon"], nil
+	if wait then
+		-- (under a minute it says its seconds: "about under a minute" says less and is wider)
+		if fare > 0 then out.sumTime = wait >= 60 and duration(wait) or W.Lf("%d sec", math.floor(wait + 0.5))
+		else out.sumTime = wait >= 60 and W.Lf("about %s", duration(wait)) or W.Lf("about %d sec", math.floor(wait + 0.5)) end
+	elseif info.ahead then
+		out.sumTime = W.Lf("%d ahead of you", info.ahead)
+	end
+	local price, costing = costWord(fare), wait ~= nil and fare > 0
+	out.sumCostShort = costing and W.Lf("costing %s", price) or price
+	out.sumCost = out.sumCostShort
+	if S(info.line) or not (cost and cost > 0) or fare == cost then return end -- (the line under it says the net already)
+	local apart = money(math.abs(fare - cost))
+	if fare > cost then
+		out.sumCost = costing and W.Lf("costing %s (net %s)", price, apart) or W.Lf("%s (net %s)", price, apart)
+	else
+		out.sumCost = costing and W.Lf("costing %s (saves %s)", price, apart) or W.Lf("%s (saves %s)", price, apart)
+	end
+end
+function Views.compare(arg, out)
+	local info = compareInfo(arg)
+	if not info then return nil end
+	local share, benefit = Mod.Score(info)
+	out.share, out.benefit = share, benefit
+	out.better = math.abs(benefit) < 1000 and "same" or benefit > 0 and "summon" or "fly"
+	flySide(out, info)
+	summonSide(out, info)
+	out.verdict, out.line = Mod.Verdict(info, benefit), S(info.line)
+	out.tipTitle = W.L["Fly or summon?"]
+	local mine, theirs = Mod.OwnLines(info)
+	if mine then out.tip = mine .. " " .. theirs .. " " .. smallPrint()
+	elseif info.flyAbout then out.tip = W.L["Where the knob sits weighs the time a summon saves (at what your time is worth, in Settings) against what it costs more than flying. A flight time with about in front is worked out from the flight paths, not timed."]
+	else out.tip = W.L["Where the knob sits weighs the time a summon saves (at what your time is worth, in Settings) against what it costs more than flying."] end
+	return out
+end
+
+function Views.gold(arg, out)
+	local info = compareInfo(arg)
+	local model = info and Mod.Gold(info, arg) or nil
+	if not model then return nil end
+	local rows = out.rows or {}
+	out.rows = rows
+	for i, r in ipairs(model.rows) do
+		local it = rows[i] or {}
+		rows[i] = it
+		it.id, it.text, it.style, it.drop = i, r.text, r.style, r.drop
+	end
+	for i = #rows, #model.rows + 1, -1 do rows[i] = nil end
+	if model.rate then
+		out.rate = out.rate or {}
+		out.rate.label, out.rate.act = model.rate, "worth"
+	else out.rate = nil end
+	out.tipTitle, out.tip = W.L["My time is worth"], model.tip or smallPrint()
+	return out
+end
+
+function Views.route(arg, out)
+	local to = S(arg.to)
+	if not to then return nil end
+	local from, via = W.PlaceLabel(S(arg.from) or Mod.RouteFrom()), arg.via
+	if via == nil then via = Mod.Via(to) end
+	to = W.PlaceLabel(to)
+	out.from, out.to, out.via, out.viaWord = from, to, S(via), S(via) and crossNoun(via) or nil
+	out.tipTitle = W.L["Your trip"]
+	if out.via == "zeppelin" then out.tip = W.Lf("%s to %s. Flying there takes a zeppelin on the way.", from, to)
+	elseif out.via then out.tip = W.Lf("%s to %s. Flying there takes a boat on the way.", from, to)
+	else out.tip = W.Lf("%s to %s. From where you stand to where the driver summons you.", from, to) end
+	return out
+end
+
+local LEVEL_MEDAL = { "tier_bronze", "tier_silver", "tier_gold" }
+function Views.level(_, out)
+	if not W.Advanced() then return nil end
+	local tier = math.floor(clamp(N(call(W.Tier)) or 0, 0, #LEVEL_MEDAL))
+	if tier < 1 then return nil end
+	out.tier, out.medal, out.text = tier, LEVEL_MEDAL[tier], W.Lf("%s rider", W.TierName(tier))
+	local _, rides, _, nextAt = call(W.TierProgress)
+	rides, nextAt = N(rides), N(nextAt)
+	out.tipTitle = W.L["Your rider level"]
+	out.tip = nextAt and rides
+		and W.L["Bronze from 3 rides, Silver from 10, Gold from 25."] .. " " .. W.Plural(nextAt - rides, "%d more ride to the next level.", "%d more rides to the next level.")
+		or W.L["Bronze from 3 rides, Silver from 10, Gold from 25. Drivers see your level."]
+	return out
+end
+
+function Views.watch(arg, out)
+	local place = S(arg.place)
+	out.label, out.act, out.arg, out.on = W.L["Tell me when a driver comes online"], "watch", place, isWatching(place)
+	out.off = not place and W.L["Search for a place first."] or nil
+	out.tipTitle, out.tip = out.label, out.off or bellTip(arg)
+	return out
+end
+
+function Views.leave(_, out)
+	out.label, out.act = W.L["Leave group"], "leave"
+	out.tipTitle, out.tip = out.label, W.L["Leave your group so the driver can invite you to theirs."]
+	return out
+end
+
+function Mod.Data(arg, out) return Views[arg.view](arg, out or {}) end
+
+-- [acts]
+Mod.Acts = {
+	-- leaves the group; toasts what happened. false, "game": only the game's own menu can do it now
+	leave = function()
+		if leaveGroup() then return true end
+		return false, "game"
+	end,
+	-- the bell of a place, on or off
+	watch = function(place)
+		if not S(place) then return false, "place" end
+		toggleWatch(place)
+		return true
+	end,
+	-- Settings, at "My time is worth"
+	worth = function()
+		UI.OpenSettings("worth")
+		return true
+	end,
+}
+-- [end]
