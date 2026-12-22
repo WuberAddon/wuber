@@ -100,6 +100,7 @@ end
 
 test("d1 a: a pill over 32 high is a rounded rectangle with the look's corner; 32 high or less it stays fully round", function()
 	local w, Th, env = theme()
+	Th.PICTURES = 0 -- (the older pictures: what a player sees until the restart that brings the new ones)
 	local host = frame(env, 400, 400)
 	local tall = Th.Pill(host, "Request", "primary", 300, 46)
 	eq(tall.fill.capsule, false, "46 high: not a capsule")
@@ -122,6 +123,37 @@ test("d1 a: a pill over 32 high is a rounded rectangle with the look's corner; 3
 	ok(not capsShown(small.fill) and not small.fill.rect.parts.M:IsShown(), "a hidden fill stays hidden")
 	small.fill:SetShown(true)
 	ok(small.fill.rect.parts.M:IsShown() and not capsShown(small.fill), "and shows as the rectangle")
+	T.clean(w)
+end)
+
+test("d1 a: with the new pictures a pill is one shape: round to its middle up to 32 high, the look's corner above", function()
+	local w, Th, env = theme()
+	eq(Th.HasArt(), true, "control: the new pictures")
+	local host = frame(env, 400, 400)
+	local k = Th.PixelScale(host)
+	-- (a corner is cut on a whole pixel of the screen)
+	local function cornerIs(fill, units, what)
+		local px = corner(fill.art) * k
+		ok(math.abs(px - units * k) <= 1 and math.abs(px - math.floor(px + 0.5)) < 0.001, ("%s: %.2f pixels for %.2f"):format(what, px, units * k))
+	end
+	local function shown(fill)
+		local n = 0
+		for _, t in ipairs(fill.parts) do if t:IsShown() then n = n + 1 end end
+		return n
+	end
+	local tall, small = Th.Pill(host, "Request", "primary", 300, 46), Th.Pill(host, "Share", "dark", 92, 28)
+	eq(tall.fill.capsule, false, "46 high: not a capsule") eq(small.fill.capsule, true, "28 high: a capsule")
+	cornerIs(tall.fill, Th.Look("primary.radius"), "46 high: the corner of the look table") eq(shown(tall.fill), 9, "all of it shows")
+	cornerIs(small.fill, 14, "28 high: half the height") ok(shown(small.fill) > 0, "and it shows")
+	eq(Th.Pill(host, "x", "dark", 92, 32).fill.capsule, true, "32 high: still a capsule")
+	eq(Th.Pill(host, "x", "dark", 92, 34).fill.capsule, false, "34 high: a rounded rectangle")
+	tall:SetHeight(30)
+	eq(tall.fill.capsule, true, "made 30 high: a capsule") cornerIs(tall.fill, 15, "made 30 high")
+	small.fill:SetShown(false)
+	small.fill:SetHeight(40)
+	eq(shown(small.fill), 0, "a hidden fill stays hidden through a change of shape")
+	small.fill:SetShown(true)
+	eq(shown(small.fill), 9, "and shows as the rectangle") cornerIs(small.fill, Th.Look("dark.radius"), "40 high")
 	T.clean(w)
 end)
 

@@ -140,6 +140,15 @@ local function chain(f) local out = {} while f do out[#out + 1] = f f = S[f] and
 local function isUnder(f, anc) while f do if f == anc then return true end f = S[f] and S[f].parent end return false end
 Lib.isUnder = isUnder
 
+-- (3.0.0) every corner and line of the new pictures is cut from one sheet: a control drawn with it keeps the name of the shape it is
+-- (a pill, a card, a line), so its row in effects.lua is the same with the new pictures and with the older ones
+local function pictureOf(f, path)
+	path = path:gsub("\\", "/")
+	if path:find("/v3/corner$") then return f.wuberPill and "pill" or "rounded" end
+	if path:find("/v3/edge$") or path:find("/v3/edge_thick$") then return "rounded_edge" end
+	return path:match("([^/]+)$")
+end
+
 -- the text a control shows (its own, a font string of it or of its children), else its texture's file name
 local function labelOf(f, depth)
 	depth = depth or 0
@@ -152,7 +161,7 @@ local function labelOf(f, depth)
 			if t ~= "" then return t end
 		elseif ot == "Texture" and not tex then
 			local ok, p = pcall(r.GetTextureFilePath, r)
-			if ok and type(p) == "string" and p ~= "" then tex = p:gsub("\\", "/"):match("([^/]+)$") end
+			if ok and type(p) == "string" and p ~= "" then tex = pictureOf(f, p) end
 		end
 	end
 	if depth < 3 then

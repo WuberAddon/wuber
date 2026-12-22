@@ -4,7 +4,7 @@
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
-local KINDS = { "plain", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
+local KINDS = { "plain", "picked", "field", "typing", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
 
 local function edges(t)
 	local r = H.rect(t)
@@ -56,6 +56,6 @@ test("v3 border: a line's straight sides have the edges of its corners, at every
 			end
 		end
 	end
-	eq(seen, 90, "control: every kind, scale and look")
+	eq(seen, 120, "control: every kind, scale and look")
 	T.clean(w)
 end)

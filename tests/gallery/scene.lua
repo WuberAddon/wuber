@@ -35,6 +35,19 @@ do
 		snap(t, on)
 		free[t] = on == false or nil
 	end
+	-- a typed box: its colour and where its words begin; and one keyboard: the box that had it loses it to the next one
+	local Box = H.classes.EditBox
+	function Box.SetTextColor(e, r, g, b, a) S[e].textColor = { r, g, b, a or 1 } end
+	function Box.SetJustifyH(e, to) S[e].justifyH = to end
+	function Box.SetSpacing(e, n) S[e].spacing = tonumber(n) end
+	function Box.SetShadowColor(e, r, g, b, a) S[e].shadowColor = { r, g, b, a or 1 } end
+	function Box.SetShadowOffset(e, x, y) S[e].shadowOffset = { x, y } end
+	local focus = Box.SetFocus
+	function Box.SetFocus(e)
+		local had = S[e].client.focusedEdit
+		if had and had ~= e and S[had] and S[had].focus then had:ClearFocus() end
+		return focus(e)
+	end
 end
 
 local LAYER = { BACKGROUND = 1, BORDER = 2, ARTWORK = 3, OVERLAY = 4, HIGHLIGHT = 5 }
@@ -140,6 +153,36 @@ function Scene.runs(raw, lines)
 		out[n] = runs
 	end
 	return out
+end
+
+-- typed text: from the left, a box of several lines from its top and wrapped, a box of one line in its middle; cut at the box
+local function typedItem(obj, r, z, a, clip)
+	local s, e = S[obj], H.effScale(obj)
+	z[4] = LAYER.OVERLAY
+	local box = { r.l, r.b, r.l + r.w, r.b + r.h }
+	local c = clip
+	clip = c and { math.max(c[1], box[1]), math.max(c[2], box[2]), math.min(c[3], box[3]), math.min(c[4], box[4]) } or box
+	if clip[3] <= clip[1] or clip[4] <= clip[2] then return nil end
+	local font = s.font or {}
+	local item = { k = "text", z = z, a = a * (s.textColor and tonumber(s.textColor[4]) or 1), text = s.text, color = s.textColor, size = font.size or 14, font = font.path,
+		justify = s.justifyH or "LEFT", box = box, rect = box, scale = e, clip = clip }
+	if s.shadowOffset and (s.shadowOffset[1] ~= 0 or s.shadowOffset[2] ~= 0) then
+		item.shadow, item.shadowColor = { s.shadowOffset[1] * e, s.shadowOffset[2] * e }, s.shadowColor
+	end
+	if H.textMetrics then
+		local L = H.textMetrics.layout(font.path, item.size, s.text, { width = s.multiLine and r.w / e or nil, wrap = s.multiLine or false, spacing = s.spacing, scale = e })
+		local lh, tall = L.lineH * e, L.height * e
+		local top = s.multiLine and r.b + r.h or r.b + (r.h + tall) / 2
+		local runs = Scene.runs(s.text, L.lines)
+		item.lines = {}
+		for i, line in ipairs(L.lines) do
+			local w = L.widths[i] * e
+			local l = item.justify == "RIGHT" and r.l + r.w - w or item.justify == "CENTER" and r.l + (r.w - w) / 2 or r.l
+			local t = top - (i - 1) * lh
+			item.lines[i] = { text = line, box = { l, t - lh + (tonumber(s.spacing) or 0) * e, l + w, t }, runs = runs[i] }
+		end
+	end
+	return item
 end
 
 local function textItem(obj, r, z, a, clip)
@@ -248,11 +291,7 @@ function Scene.take(c)
 				local item
 				if ot == "Texture" then item = texItem(obj, r, z, a, clip)
 				elseif ot == "FontString" then item = textItem(obj, r, z, a, clip)
-				else -- typed text: one line from the left (the fake game keeps no inset or colour of its own for it)
-					z[4] = LAYER.OVERLAY
-					item = { k = "text", z = z, a = a, text = s.text, size = s.font and s.font.size or 14, font = s.font and s.font.path, justify = "LEFT",
-						box = { r.l, r.b, r.l + r.w, r.b + r.h }, scale = H.effScale(obj), clip = clip or { r.l, r.b, r.l + r.w, r.b + r.h } }
-				end
+				else item = typedItem(obj, r, z, a, clip) end
 				if item and item.a > 0.004 then
 					items[#items + 1] = item
 					of[obj] = item

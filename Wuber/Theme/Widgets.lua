@@ -3,10 +3,10 @@
 --   glows, crowns, tier colours.
 --   (3.0.0) A button can be given as data (b:Offer, b:SetOff, b:Say: T.TakesOffers), every part answers how tall it is at a
 --   width (part:Fit), and T.MayMove says whether anything may move now.
--- API: T.PILL_STYLES, T.Press, T.PressDown, T.PressUp, T.TakesOffers, T.Pill, T.MainButton, T.MAIN, T.Chip, T.Badge, T.RoundButton, T.TipShow, T.TipHide, T.TipOwner, T.TipHook, T.Tip, T.RefreshTip, T.SolidTip, T.Toggle, T.Slider,
+-- API: T.PILL_STYLES, T.Press, T.PressDown, T.PressUp, T.TakesOffers, T.Pill, T.MainButton, T.MAIN, T.Chip, T.Badge, T.Legend, T.TipArea, T.RoundButton, T.TipShow, T.TipHide, T.TipOwner, T.TipHook, T.Tip, T.RefreshTip, T.SolidTip, T.Toggle, T.Slider,
 --   T.Segmented, T.Bar, T.OuterGlow, T.EdgeGlow, T.StateGlow, T.FxLevel, T.MayMove, T.FxFrame, T.Crown, T.DriverBadge, T.BadgeTexture, T.SetBadgeIcon, T.TIER,
 --   T.PIONEER, T.PioneerLook, T.PioneerTip, T.PioneerLabel, T.PioneerBadge, T.ShowPioneer, T.TIP_W, T.NoGlow
--- Internals: pillText, Mod.TIP (the tip card's numbers); Mod.Moved, Mod.Near, Mod.Stuck, Mod.Longest, Mod.LinesIn, Mod.Small,
+-- Internals: pillText, glassStyle, pillShine, pillShape, track, Mod.TIP (the tip card's numbers); Mod.Moved, Mod.Near, Mod.Stuck, Mod.Longest, Mod.LinesIn, Mod.Small,
 --   Mod.SmallOwn, Mod.OwnFit, Mod.Corners, Mod.Most, Mod.InPlace, Mod.Relay, Mod.Tell (measuring and drawing, for Theme.Forms)
 -- Uses: Theme.Tokens
 -- Later: UI.Kit (UI.Act), UI.Toasts (UI.Toast), Theme.Forms (T.ParaLines), Theme.Stack (T.TextHeight, Column:Layout): all at run time
@@ -29,7 +29,7 @@ local Try = T.Try
 -- T.Pill(parent, text, style, w, h): (Design 1) three kinds of button: "primary" the one main button of a
 -- screen (gold, ink words), "dark" the second button (tinted, white words), "ghost" a link (no fill, the colour of links);
 -- "danger" takes something away (red words). The look table has their colours. "violet" is no kind of button: it is the look of a
--- chosen option or a state that is on (violet fill, ink words); no action asks for it. Over T.CORNER.round (32) high a pill is a rounded
+-- chosen option or a state that is on (violet fill, ink words; on glass the look's "picked" card, a tint with a violet edge); no action asks for it. Over T.CORNER.round (32) high a pill is a rounded
 -- rectangle, else fully round (T.PillFill); no glow on hover (b.glow draws nothing). The button's own OnEnter/OnLeave/OnMouseDown/OnMouseUp draw
 -- the hover and press looks: add your own with HookScript, and set OnClick as usual.
 -- b:SetLabel(text), b:SetStyle(style), b:SetActive(bool) (an inactive pill looks quiet and
@@ -232,14 +232,32 @@ local STYLE_PART = { bg = "fill", hover = "hover", press = "press", text = "text
 local OFF_PART = { bg = "fill", hover = "fill", press = "fill", text = "text" } -- S12: readable when disabled
 -- The second button and an off one let the glass through, but are solid until the window is glass (T.GlassWindow): on the older
 -- pages a glow may lie under them.
-local SOLID = { dark = true, off = true }
+local SOLID = { dark = true }
 local STYLES = {}
+-- On glass a chosen pill is the look's "picked" card (a tint of the glass with a violet edge), and the main button is bright gold in a
+-- light theme too. nil: the look's own value for that style.
+local DAY = { bg = "primary.day", hover = "primary.dayHover", press = "primary.dayPress", text = "primary.dayText" }
+local PICKED, picked = { bg = 0, hover = 0.12, press = 0.22 }, { bg = {}, hover = {}, press = {} }
+local function glassStyle(name, field)
+	if name == "primary" then return DAY[field] and T.IsLight() and T.Look(DAY[field]) or nil end
+	if name ~= "violet" then return nil end
+	if field == "text" then return "white" elseif field == "border" then return "accent" end
+	local c = picked[field]
+	if not c then return nil end
+	c[1], c[2], c[3] = T.RGB(T.Look("picked.fill"))
+	c[4] = math.min(1, T.Look("picked.alpha") + PICKED[field])
+	return c
+end
 for _, name in ipairs({ "primary", "dark", "ghost", "danger", "violet", "off" }) do
 	local names, solid = {}, SOLID[name] and { bg = {}, hover = {}, press = {} } or {}
 	for field, part in pairs(name == "off" and OFF_PART or STYLE_PART) do names[field] = name .. "." .. part end
 	STYLES[name] = setmetatable({}, { __index = function(_, field)
+		local glass = T.GlassWindow() and glassStyle(name, field)
+		if glass then return glass end
 		-- the look's off words read over snow, so they are nearly as bright as words that are on: on a solid page the quieter ones
-		if name == "off" and field == "text" and not T.GlassWindow() then return "offText" end
+		if name == "off" and not T.GlassWindow() then
+			if field == "text" then return "offText" elseif OFF_PART[field] then return T.Look("off.solid") end
+		end
 		local c, own = names[field] and T.Look(names[field]), solid[field]
 		if not own or type(c) ~= "table" or T.GlassWindow() then return c end
 		own[1], own[2], own[3], own[4] = c[1], c[2], c[3], 1
@@ -385,18 +403,21 @@ end
 -- T.TakesOffers(button[, how]) -> button. Every T.Pill, T.MainButton, T.RoundButton, T.ListButton and T.Toggle has these;
 -- a screen calls it for a button of its own (a pin on a map: its label is then the tooltip's first line).
 --   b:Offer(offer, mod)   shows the offer; nil hides the button. offer: { label, foot (a small line under it), act, arg, off
---       (why it can't be used now), tip (words, or a function asked under the mouse), sure (below) }; also tipTitle (the
+--       (why it can't be used now), tip (words, or a function asked under the mouse), sure (below), icon (a pill's: a small
+--       picture before its words, b:SetSign) }; also tipTitle (the
 --       tooltip's first line, else the label) and style (a pill's). A click runs UI.Act(mod, act, arg) with what was drawn: act
 --       and arg are copied here, so a table that is filled again for the next redraw never changes what a click means, and a
 --       click that began on another act does nothing. Without act the click is someone else's (UI.Slot) and is left alone.
 --       Nothing of the offer before stays: without a style it has the one its screen gave it, without a tip the tooltip it had
 --       before any offer (T.Tip).
 --   b:SetOff(why)         looks off; a click still arrives and says why. nil: on again. b.inactive is true or false with it.
---   b:Say(words, upto)    other words for upto seconds (2), or "fight": until the fight ends. Then its own words again,
+--   b:Say(words, upto, icon)  other words for upto seconds (2), or "fight": until the fight ends (icon: "check" for a "Saved"). Then its own words again,
 --       also when b:SetLabel or b:Offer gave it new ones meanwhile. In a column, a list or a T.ItemRow it gets the room for them.
 --   offer.sure = words    the first click shows them for 4 seconds and only a second one acts. Never on a slot's button.
+-- One button has one offer. What a right click did on the older pages ("Set goal" also cleared the goal) is a button of its own: nobody
+-- finds a right click, and nobody is told of it.
 -- A button without words (a switch, a cross) shows what it says and asks in its tooltip, or in a toast when the mouse isn't on it.
--- how: { words = function(b, words, foot), off = function(b, off), run = function(b, act) -> ok }: how this kind of button
+-- how: { words = function(b, words, foot, icon), off = function(b, off), run = function(b, act) -> ok }: how this kind of button
 --   shows its words, shows that it is off, and runs its act. All may be left out.
 local SURE_FOR, SAY_FOR = 4, 2
 local Offers = {}
@@ -466,7 +487,11 @@ end
 
 local function showWords(b, a)
 	local other = instead(a)
-	if a.how.words then return a.how.words(b, other or a.label or "", a.foot or "") end
+	if a.how.words then
+		local sign = a.icon
+		if other then sign = a.say and a.sayIcon or nil end
+		return a.how.words(b, other or a.label or "", a.foot or "", sign)
+	end
 	tipAgain(b, a)
 	if other and other ~= a.aside and not b.wuberTipShown then tell(other) end
 	a.aside = other
@@ -558,8 +583,9 @@ function Offers.SetOff(b, why)
 	tipAgain(b, a)
 end
 
-function Offers.Say(b, words, upto)
+function Offers.Say(b, words, upto, icon)
 	local a = offerOf(b)
+	a.sayIcon = icon
 	if words == "" or (upto == "fight" and not W.InCombat()) then words = nil end
 	if words and not a.how.words then takeTip(b, a) end
 	local function show(what)
@@ -599,7 +625,7 @@ function Offers.Offer(b, offer, mod)
 		a.setScript(b, "OnClick", offerClick)
 		a.click = "offer"
 	end
-	a.label, a.foot, a.tip, a.tipTitle = offer.label, offer.foot, offer.tip, offer.tipTitle or offer.title
+	a.label, a.foot, a.tip, a.tipTitle, a.icon = offer.label, offer.foot, offer.tip, offer.tipTitle or offer.title, offer.icon
 	local style = offer.style or b.ownStyle
 	if b.SetStyle and style and style ~= b.style then
 		a.styling = true -- (b.ownStyle stays)
@@ -623,6 +649,7 @@ end
 -- T.Pill
 ---------------------------------------------------------------------------
 
+local WHITE, CLEAR = { 1, 1, 1 }, { 1, 1, 1, 0 }
 local function corners(slice, px)
 	if (slice.px or T.CORNER.radius) == px then return end
 	slice.px = px
@@ -632,32 +659,52 @@ local function corners(slice, px)
 	p.BL:SetSize(px, px)
 	p.BR:SetSize(px, px)
 end
+-- the light on the main button, as on a thing that stands out of the glass: over its upper half and along its upper edge
+
+local function pillShine(b, st)
+	local on = b.fill.art and b.style == "primary" and not b.inactive and T.GlassWindow()
+	local s = b.shineOver
+	if not s then
+		if not on then return end
+		if Try(b, "IsVisible") ~= true then -- (made when somebody sees it: a closed window holds no pictures for it)
+			if not b.shineLater then
+				b.shineLater = true
+				b:HookScript("OnShow", function(self) if not self.shineOver then pillShine(self, STYLES[self.style] or STYLES.dark) end end)
+			end
+			return
+		end
+		s = { fill = T.Wash(b, "white", nil, "BACKGROUND", 1), line = T.Edge(b, "white", nil, "BACKGROUND", 2) }
+		b.shineOver = s
+	end
+	local k = tonumber(T.Look("primary.shine")) or 0
+	s.fill:SetShown(on) s.line:SetShown(on)
+	if on then
+		s.fill:Fade(WHITE, CLEAR, (b.pressed and 0.1 or 0.36) * k) s.line:Fade(WHITE, CLEAR, k)
+	end
+end
+
 -- the corner and the edge the look gives a pill's style (up to T.CORNER.round high it is fully round, whatever its corner).
 -- An off button keeps its style's edge at half its strength, so it is always the fainter one.
 local function pillShape(b)
 	local st = STYLES[b.style] or STYLES.dark
 	local h, line = tonumber(b:GetHeight()) or 0, st.border
 	if h <= 0 then return end
-	local px = math.min(st.radius or T.CORNER.radius, h / 2)
-	if b.fill.rect then corners(b.fill.rect, px) end
+	if b.fill.art then
+		b.fill.radius = st.radius
+		b.fill:SetHeight(h)
+	elseif b.fill.rect then corners(b.fill.rect, math.min(st.radius or T.CORNER.radius, h / 2)) end
+	pillShine(b, st)
 	local edge = b.pillEdge
 	if not line then
 		if edge then edge:SetShown(false) end
 		return
 	end
 	if not edge then
-		edge = T.PillFill(b, line, h, "BACKGROUND", 1)
-		for _, t in ipairs(edge.parts) do t:SetTexture(T.MEDIA .. "pill_outline") end
+		edge = T.Edge(b, line, nil, "BACKGROUND", 1)
 		b.pillEdge = edge
 	end
-	edge:SetHeight(h)
-	if edge.rect then
-		if not edge.outline then
-			edge.outline = true
-			for _, t in pairs(edge.rect.parts) do t:SetTexture(T.MEDIA .. "rounded_edge") end
-		end
-		corners(edge.rect, px)
-	end
+	edge.wide = b.style == "violet" and T.GlassWindow() and T.Look("picked.borderWide") or nil
+	edge.refit()
 	local r, g, bl, strength = T.RGB(line)
 	edge:SetColor({ r, g, bl, b.inactive and strength / 2 or strength })
 	edge:SetShown(true)
@@ -684,6 +731,7 @@ local function pillPaint(b)
 		b.painting = nil
 	end
 	if b.icon then b.icon:SetVertexColor(T.RGB(st.text)) end
+	if b.sign then b.sign:SetVertexColor(b.label:GetTextColor()) end
 	if b.footLine then b.footLine:SetTextColor(T.RGB(st.text)) end
 end
 
@@ -712,7 +760,7 @@ end
 
 -- (3.0.0) How a pill shows an offer, and how it is measured. air: over and under its words, foot: between the words and the
 -- small line under them, lines: the most its words take (then they are drawn a little smaller).
-local PILL = { air = 6, foot = 2, lines = 4 }
+local PILL = { air = 6, airs = 8, foot = 2, lines = 4 } -- (airs: with more than one line)
 
 -- the room beside the words, left and right: where the label was placed
 local function inset(b)
@@ -723,18 +771,56 @@ local function inset(b)
 	end
 	return l, r
 end
+-- (b.sign, the small picture before the words) They stand together in the middle: the words begin that much further right.
+local SIGN = { size = 14, gap = 5 }
+local function signRoom(b) return b.signName and SIGN.size + SIGN.gap or 0 end
+local function placeSign(b)
+	local s = b.sign
+	if not (s and b.signName) then return end
+	local l, r = inset(b)
+	local room = math.max(1, (tonumber(b:GetWidth()) or 0) - l - r)
+	local x, up = math.floor(l + (room - math.min(room, T.FitWidth(b.label, b.label.wuberText))) / 2 + 0.5) - SIGN.gap, b.wordsUp or 0
+	if s.x == x and s.up == up then return end
+	s.x, s.up = x, up
+	s:ClearAllPoints()
+	s:SetPoint("RIGHT", b, "LEFT", x, up)
+end
 -- the words in the middle, or a little higher with the small line under them. A pill needs 40 for both (Fit makes it so).
 local function placeWords(b, wordsH, footH)
 	local up = footH > 0 and (footH + PILL.foot) / 2 or 0
 	if (b.wordsUp or 0) == up and b.footUnder == wordsH then return end
 	local l, r = inset(b)
+	local under = l - signRoom(b)
 	b.wordsUp, b.footUnder = up, wordsH
 	b.label:ClearAllPoints()
 	b.label:SetPoint("LEFT", b, "LEFT", l, up)
 	b.label:SetPoint("RIGHT", b, "RIGHT", -r, up)
 	b.footLine:ClearAllPoints()
-	b.footLine:SetPoint("LEFT", b, "LEFT", l, -(wordsH + PILL.foot) / 2)
+	b.footLine:SetPoint("LEFT", b, "LEFT", under, -(wordsH + PILL.foot) / 2)
 	b.footLine:SetPoint("RIGHT", b, "RIGHT", -r, -(wordsH + PILL.foot) / 2)
+	placeSign(b)
+end
+local function setSign(b, name)
+	name = name or nil
+	if b.signName == name then return false end
+	local l, r = inset(b)
+	l = l - signRoom(b)
+	b.signName = name
+	if name then
+		if b.signIs ~= name then
+			if b.sign then b.sign:Hide() end
+			b.signs = b.signs or {}
+			b.sign = b.signs[name] or T.Icon(b, name, SIGN.size, "white", "ARTWORK")
+			b.signs[name], b.signIs = b.sign, name
+		end
+		b.sign:SetVertexColor(b.label:GetTextColor())
+	end
+	if b.sign then b.sign:SetShown(name ~= nil) b.sign.x = nil end
+	b.label:ClearAllPoints()
+	b.label:SetPoint("LEFT", b, "LEFT", l + signRoom(b), b.wordsUp or 0)
+	b.label:SetPoint("RIGHT", b, "RIGHT", -r, b.wordsUp or 0)
+	b.label.wuberRoom = math.max(1, (tonumber(b:GetWidth()) or 0) - l - r - signRoom(b))
+	return true
 end
 local function footOf(b) return b.footLine and b.footLine:IsShown() and b.footLine.wuberText or "" end
 
@@ -755,12 +841,14 @@ local function pillWords(b, width, own)
 		placeWords(b, T.TextHeight(fs, n), footH)
 		T.Lines(b.footLine, under)
 	end
+	placeSign(b)
 	return T.TextHeight(fs, all) + (footH > 0 and footH + PILL.foot or 0)
 end
 
 local PILL_OFFER = {
-	words = function(b, words, foot)
+	words = function(b, words, foot, sign)
 		local same = b.label.wuberText == words
+		if (sign or b.signOffered) and setSign(b, sign) then same, b.signOffered = false, sign end
 		if not same then b:setWords(words) end
 		if foot ~= footOf(b) then
 			if not b.footLine then
@@ -793,13 +881,15 @@ local function pillFit(b, width)
 	end
 	-- its own height: the look's while nobody gave it another
 	local own = b.lookH and box.minH == b.madeH and T.Look(b.lookH) or box.minH
-	if not moved(m, b, width, fs.wuberText, foot, own, inPlace(b)) and near(tonumber(b:GetWidth()), width) and near(tonumber(b:GetHeight()), m.height) then
+	if not moved(m, b, width, fs.wuberText, foot, own, inPlace(b), b.signName) and near(tonumber(b:GetWidth()), width) and near(tonumber(b:GetHeight()), m.height) then
 		return m.height
 	end
 	reserved(b)
 	if not near(tonumber(b:GetWidth()), width) then b:SetWidth(width) end
+	box.min, box.keep = width, true -- (it has this room and no more, also when it had it already)
 	m.own = own
-	m.height = math.ceil(math.max(own, pillWords(b, width, own) + 2 * PILL.air))
+	local words = pillWords(b, width, own)
+	m.height = math.ceil(math.max(own, words + 2 * (words > T.TextHeight(fs, 1) + 1 and PILL.airs or PILL.air)))
 	if not near(tonumber(b:GetHeight()), m.height) then
 		box.sizing = true -- (T.Box: this height is not the one its maker gave it)
 		b:SetHeight(m.height)
@@ -814,7 +904,7 @@ local function pillNeed(b)
 		m = {}
 		b.asked = m
 	end
-	if moved(m, b, fs.wuberText, foot, inPlace(b)) then
+	if moved(m, b, fs.wuberText, foot, inPlace(b), b.signName) then
 		local l, r = inset(b)
 		m.need = math.ceil(math.max(most(b, T.FitWidth), foot ~= "" and T.FitWidth(b.footLine, foot) or 0) + l + r)
 		m.least = math.min(m.need, math.ceil(most(b, longest) + l + r))
@@ -851,11 +941,12 @@ function T.Pill(parent, text, style, w, h, name, template)
 				local nh = tonumber(hh)
 				local curH = (nh and nh > 0) and nh or (tonumber((self:GetHeight())) or h)
 				if curH <= 0 then curH = h end
-				local room = math.max(1, nw - curH)
+				local room = math.max(1, nw - curH - signRoom(self))
 				if not self.label.wuberRoom or math.abs(room - self.label.wuberRoom) >= 1 or self.label.wuberBoxWait then
 					self.label.wuberRoom = room
 					T.Fit(self.label)
 				end
+				placeSign(self)
 			end
 		end
 	end)
@@ -888,9 +979,14 @@ function T.Pill(parent, text, style, w, h, name, template)
 		local box = self.label.wuberBox
 		if not curW or curW <= 0 then curW = (box and box.min and box.min > 0) and box.min or w end
 		if not curH or curH <= 0 then curH = h end
-		self.label.wuberRoom = math.max(1, curW - curH)
+		self.label.wuberRoom = math.max(1, curW - curH - signRoom(self))
 		self.label:SetText(t or "")
 		T.Fit(self.label)
+		placeSign(self)
+	end
+	-- b:SetSign(name): a small picture of T.Icon before the words, in their colour ("check": Saved); nil: none
+	function b.SetSign(self, name)
+		if setSign(self, name) then self:setWords(self.label.wuberText) end
 	end
 	function b.SetLabel(self, t)
 		local a = self.wuberOffer
@@ -1027,21 +1123,7 @@ function T.Badge(parent, text, colour)
 	f:SetSize(60, 18)
 	f.fill = T.PillFill(f, colour or "muted", 18, "BACKGROUND", 0)
 	local parts = {}
-	local coords = { { 0, 0.25 }, { 0.25, 0.75 }, { 0.75, 1 } }
-	for i = 1, 3 do
-		local t = f:CreateTexture(nil, "BORDER")
-		t:SetTexture(T.MEDIA .. "pill_outline")
-		t:SetTexCoord(coords[i][1], coords[i][2], 0, 1)
-		parts[i] = t
-	end
-	parts[1]:SetPoint("TOPLEFT", f, "TOPLEFT")
-	parts[1]:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT")
-	parts[1]:SetWidth(9)
-	parts[3]:SetPoint("TOPRIGHT", f, "TOPRIGHT")
-	parts[3]:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT")
-	parts[3]:SetWidth(9)
-	parts[2]:SetPoint("TOPLEFT", parts[1], "TOPRIGHT")
-	parts[2]:SetPoint("BOTTOMRIGHT", parts[3], "BOTTOMLEFT")
+	for _, t in pairs(T.Edge(f, colour or "muted", nil, "BORDER").parts) do parts[#parts + 1] = t end
 	f.edge = parts
 	f.label = T.Text(f, "caption", colour or "muted", "CENTER", "bold")
 	f.label:SetPoint("CENTER", f, "CENTER", 0, 0)
@@ -1066,24 +1148,64 @@ function T.Badge(parent, text, colour)
 	return f
 end
 
+-- (3.0.0) T.Legend(parent, words, colour[, sign]) -> f: what a colour on a map or in a chart means: a small swatch and its word,
+-- quiet. sign: nil or "circle" a dot, "line" a flight's or a route's line, "bar" a chart's square, else the name of an icon.
+-- f:SetLegend(words, colour). A part for a row (c:Row) like T.Chip.
+local SWATCH = { line = { 14, 2 }, bar = { 9, 9 }, circle = { 8, 8 } }
+function T.Legend(parent, words, colour, sign)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetSize(60, 16)
+	local plain, size = sign == "line" or sign == "bar", SWATCH[sign or "circle"] or { 12, 12 }
+	f.swatch = plain and f:CreateTexture(nil, "ARTWORK") or not SWATCH[sign or "circle"] and T.Icon(f, sign, 12, "white", "ARTWORK")
+		or T.Circle(f, 8, "white", "ARTWORK")
+	f.swatch:SetSize(size[1], size[2])
+	f.swatch:SetPoint("LEFT", f, "LEFT", 0, 0)
+	f.label = T.Text(f, "caption", "quiet", "LEFT", "regular")
+	f.label:SetPoint("LEFT", f, "LEFT", size[1] + 5, 0)
+	f.fill = { SetHeight = function() end } -- (small sizes a chip's fill with it: a swatch keeps its size)
+	small(f, size[1] + 5, 16)
+	local function paint(self)
+		if plain then self.swatch:SetColorTexture(T.RGB(self.colour)) else self.swatch:SetVertexColor(T.RGB(self.colour)) end
+	end
+	function f.SetLegend(self, t, c)
+		self.colour = c or self.colour or "accent"
+		self.label:SetText(t or "")
+		paint(self)
+		smallOwn(self, math.ceil(T.FitWidth(self.label, t or "") + self.sideW))
+	end
+	f:SetLegend(words, colour)
+	T.OnTheme(f, paint)
+	return f
+end
+
 ---------------------------------------------------------------------------
 -- A round icon button (close, back)
 ---------------------------------------------------------------------------
 
 -- (its label is the tooltip's first line)
 local ROUND_OFFER = { off = function(b, off) b.glyph:SetVertexColor(T.RGB(off and "offText" or "white")) end }
+-- (its disc at rest: the colour it was made with, but the quiet ones are a tint of the glass there)
+local QUIET = { card = true, raised = true, panel = true, line = true }
+local function roundRest(bg)
+	local colour, glass = bg.wuberRound.discColour, T.GlassWindow()
+	if glass and QUIET[colour] then bg:SetVertexColor(T.RGB(T.Look("plain.fill"), T.Look("plain.alpha"))) else bg:SetVertexColor(T.RGB(colour)) end
+end
 function T.RoundButton(parent, glyph, size, colour)
 	size = size or 32
 	local b = CreateFrame("Button", nil, parent)
 	b:SetSize(size, size)
-	b.bg = T.Circle(b, size, colour or "card", "BACKGROUND")
+	b.bg, b.discColour = T.Circle(b, size, colour or "card", "BACKGROUND"), colour or "card"
 	b.bg:SetPoint("CENTER", b, "CENTER")
-	b.glyph = T.Icon(b, glyph, math.floor(size * 0.6), "white", "ARTWORK")
+	if T.HasArt() and T.ART[glyph] then b.glyph = T.Glyph(b, glyph, size * 0.4, "white", "ARTWORK")
+	else b.glyph = T.Icon(b, glyph, math.floor(size * 0.6), "white", "ARTWORK") end
 	b.glyph:SetPoint("CENTER", b, "CENTER")
+	b.bg.wuberRound = b
+	roundRest(b.bg)
+	T.OnTheme(b.bg, roundRest)
 	-- (the real client's GetTexture() gives a file id, never the name: pages find a back arrow by this flag)
 	if glyph == "back" then b.wuberBackArrow = true end
-	b:SetScript("OnEnter", function(self) self.bg:SetVertexColor(T.RGB("hover")) end)
-	b:SetScript("OnLeave", function(self) self.bg:SetVertexColor(T.RGB(colour or "card")) end)
+	b:SetScript("OnEnter", function(self) self.bg:SetVertexColor(T.RGB(T.GlassWindow() and T.Look("ghost.hover") or "hover")) end)
+	b:SetScript("OnLeave", function(self) roundRest(self.bg) end)
 	T.Press(b, { fill = b.bg })
 	b.Fit = ownFit
 	return T.TakesOffers(b, ROUND_OFFER)
@@ -1312,6 +1434,17 @@ local function tipFrame()
 	-- (design 4, P1) a one-pixel edge in the line token round the fill: the same rounded picture one pixel larger, under it
 	card.edge = T.Rounded(card, "line", T.CORNER.radius, "BACKGROUND", -1, 1)
 	card.fill = T.Rounded(card, "raised", T.CORNER.radius)
+	local edge, fill = card.edge, card.fill
+	local function paint() -- (on glass: a small floating card like the others)
+		local glass = T.GlassWindow()
+		if glass and not card.surface then card.surface = T.Surface(card, "float", "BACKGROUND", -2) end
+		if card.surface then card.surface:SetShown(glass) end
+		edge:SetShown(not glass)
+		fill:SetShown(not glass)
+		card.fill = glass and card.surface.fill or fill
+	end
+	paint()
+	T.OnTheme(edge, paint)
 	card.title = tipText(card, "body", "medium")
 	card.lines, card.shown = {}, {}
 	card.probe = { body = tipText(card, "body", "medium"), sub = tipText(card, "sub", "regular") }
@@ -1447,6 +1580,18 @@ function T.Tip(frame, title, text, anchor)
 	return frame
 end
 
+-- (3.0.0) T.TipArea(parent, title, text[, over]) -> f: a tooltip on plain words or a picture in a card (over; else all of parent):
+-- something the mouse can find where there is no button. It only looks: a click goes to what lies under it. Never over a button.
+function T.TipArea(parent, title, text, over)
+	local f = CreateFrame("Frame", nil, parent)
+	f:SetAllPoints(over or parent)
+	if type(f.SetMouseClickEnabled) == "function" then -- (else no tooltip rather than a dead spot)
+		f:EnableMouse(true)
+		f:SetMouseClickEnabled(false)
+	end
+	return T.Tip(f, title, text)
+end
+
 -- The tip again, now (its words changed while the mouse is over it).
 function T.RefreshTip(frame)
 	if frame and frame.wuberTipShown then pcall(showTip, frame) end
@@ -1467,6 +1612,14 @@ end
 local function litText(fill, text)
 	if onViolet(fill) then return "ink" end
 	return text
+end
+
+-- what a slider, a bar or a set of choices runs in: on glass a quiet tint of it, on the older pages the "line" colour
+local function paintTrack(pill) pill:SetColor(T.GlassWindow() and T.Look("track.fill") or "line") end
+local function track(pill)
+	paintTrack(pill)
+	T.OnTheme(pill, paintTrack)
+	return pill
 end
 
 -- T.Toggle(parent, on, onChange(on, t)): a 44 x 24 switch, violet when on, card2 when off. t:SetOn(on, animate), t.on.
@@ -1502,14 +1655,18 @@ function T.Toggle(parent, on, onChange)
 	end
 	local function paint(self)
 		-- pressed (T.Press): the violet a little darker, the off track a step lighter
-		if self.inactive then
+		if not self.on and T.GlassWindow() then
+			local r, g, b, a = T.RGB(T.Look("track.fill"))
+			self.track:SetColor({ r, g, b, a * (self.inactive and 0.6 or self.wuberPressed and 2 or self.hover and 1.5 or 1) })
+		elseif self.inactive then
 			self.track:SetColor(self.on and shade("accent", 0, 0.35) or "raised")
 		elseif self.wuberPressed then
 			self.track:SetColor(self.on and shade("accent", -0.08) or shade("line", 0.06))
 		else
 			self.track:SetColor(self.on and "accent" or (self.hover and "line" or "raised"))
 		end
-		self.knob:SetVertexColor(T.RGB(self.inactive and "offText" or self.on and "white" or "muted"))
+		if T.GlassWindow() and T.IsLight() then self.knob:SetVertexColor(1, 1, 1, self.inactive and 0.7 or 1) -- ("white" is the ink there)
+		else self.knob:SetVertexColor(T.RGB(self.inactive and "offText" or self.on and "white" or "muted")) end
 	end
 	t.Repaint = paint
 	function t.SetOn(self, v, animate)
@@ -1563,7 +1720,7 @@ function T.Slider(parent, width, opts)
 	s.track = CreateFrame("Frame", nil, s)
 	s.track:SetSize(trackW, 6)
 	s.track:SetPoint("LEFT", s, "LEFT", 0, 0)
-	T.PillFill(s.track, "line", 6, "ARTWORK", 0)
+	track(T.PillFill(s.track, "line", 6, "ARTWORK", 0))
 	s.fill = CreateFrame("Frame", nil, s.track)
 	s.fill:SetPoint("LEFT", s.track, "LEFT", 0, 0)
 	s.fill:SetSize(6, 6)
@@ -1575,6 +1732,9 @@ function T.Slider(parent, width, opts)
 	s.top:SetFrameLevel((tonumber(Try(s.fill, "GetFrameLevel")) or 0) + 1)
 	s.halo = noGlow() -- (design 1) no halo round the knob
 	s.knob = T.Circle(s.top, 18, "white", "OVERLAY")
+	local function paintKnob() s.knob:SetVertexColor(T.RGB(T.GlassWindow() and T.IsLight() and "accent" or "white")) end -- ("white" is the ink there)
+	paintKnob()
+	T.OnTheme(s.knob, paintKnob)
 	-- the game's own thumb (what you drag): the same white knob
 	local thumb = s:CreateTexture(nil, "OVERLAY", nil, 1)
 	thumb:SetTexture(T.MEDIA .. "circle")
@@ -1738,6 +1898,7 @@ local function segFit(s, width)
 	s.fitted.height = h
 	s:SetSize(width, h)
 	s.bg:SetHeight(h)
+	for _, b in ipairs(s.buttons) do b.chosen:SetHeight(b:GetHeight()) end -- (its corner is the track's)
 	return h
 end
 local function segNeed(s)
@@ -1752,7 +1913,7 @@ function T.Segmented(parent, choices, value, onChange, width, height, opts)
 	height = height or 30
 	local s = CreateFrame("Frame", nil, parent)
 	s:SetSize(width, height)
-	s.bg = T.PillFill(s, "line", height, "BACKGROUND", 0)
+	s.bg = track(T.PillFill(s, "line", height, "BACKGROUND", 0))
 	if type(T.OnTheme) == "function" then T.OnTheme(s, segPaint) end
 	s.buttons = {}
 	local n = #choices
@@ -1822,6 +1983,8 @@ function T.Segmented(parent, choices, value, onChange, width, height, opts)
 		if ch.tip then T.Tip(b, ch.label, ch.tip) end
 		b.fill:SetShown(false)
 		b.chosen = T.PillFill(b, "accent", height - 4, "BACKGROUND", 0)
+		b.chosen.outer = s.bg
+		b.chosen:SetHeight(b:GetHeight())
 		b.chosen:SetShown(false)
 		for _, ev in ipairs({ "OnEnter", "OnLeave", "OnMouseDown", "OnMouseUp" }) do
 			b:HookScript(ev, function() pcall(segPaint, s) end)
@@ -1830,7 +1993,9 @@ function T.Segmented(parent, choices, value, onChange, width, height, opts)
 	end
 	s.onStyle = "chosen"
 	if type(opts) == "table" and opts.quiet then
-		s.bg:SetColor("panel")
+		local function paintQuiet(bg) bg:SetColor(T.GlassWindow() and T.Look("track.solid") or "panel") end
+		paintQuiet(s.bg)
+		T.OnTheme(s.bg, paintQuiet)
 		s.onStyle = "violet"
 	end
 	s.partH, s.sidePad, s.fitted, s.Fit = ph, sidePad, {}, segFit
@@ -1855,7 +2020,7 @@ function T.Bar(parent, width, height, colour)
 	height = height or 8
 	local b = CreateFrame("Frame", nil, parent)
 	b:SetSize(width, height)
-	T.PillFill(b, "line", height, "BACKGROUND", 0)
+	track(T.PillFill(b, "line", height, "BACKGROUND", 0))
 	b.fill = CreateFrame("Frame", nil, b)
 	b.fill:SetPoint("LEFT", b, "LEFT", 0, 0)
 	b.fill:SetSize(height, height)

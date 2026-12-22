@@ -2,7 +2,7 @@
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 
-local KINDS = { "plain", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
+local KINDS = { "plain", "picked", "field", "typing", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
 
 local function world(art)
 	local w = T.newWorld()
@@ -15,7 +15,15 @@ local function world(art)
 	return w, c.W, c.W.Theme, host, c.env
 end
 local function word(r, g, b, a) return ("%.3f %.3f %.3f %.3f"):format(r, g, b, a or 1) end
-local function drawn(s) return word((s.parts.M or s.parts.TL):GetVertexColor()) end
+-- (a gradient: the colour at one end of it, where the picture itself is white)
+local function atEnd(t, n)
+	local g = T.H.state[t].gradient
+	if not g then return word(t:GetVertexColor()) end
+	eq(word(t:GetVertexColor()), word(1, 1, 1, 1), "nothing lies in the gradient")
+	return word(g[n].r, g[n].g, g[n].b, g[n].a)
+end
+local function drawn(s) return s.foot and atEnd(s.parts.TL, 3) or word((s.parts.M or s.parts.TL):GetVertexColor()) end
+local function drawnFoot(s) return atEnd(s.parts.BR, 2) end
 local function corner(s) return s.parts.TL:GetWidth() end
 local function shown(s)
 	for _, t in pairs(s.parts) do if t:IsShown() then return true end end
@@ -27,6 +35,8 @@ test("v3 surface: a card of a kind has that kind's colour, corner, line and shad
 	for _, kind in ipairs(KINDS) do
 		local card = Th.Card(host, 300, 120, { kind = kind, radius = 3, border = "teal", colour = "gold", shadow = true })
 		eq(drawn(card.bg), word(Th.RGB(Th.Look(kind .. ".fill"), Th.Look(kind .. ".alpha"))), kind .. ": the fill")
+		local low = Th.Look(kind .. ".low")
+		if low then eq(drawnFoot(card.bg), word(Th.RGB(low, Th.Look(kind .. ".alpha"))), kind .. ": the fill at its foot") end
 		eq(corner(card.bg), Th.Look(kind .. ".radius"), kind .. ": the corner") eq(corner(card.border), corner(card.bg), kind .. ": its line fits it")
 		eq(card.border.colour, Th.Look(kind .. ".border"), kind .. ": the line's colour") eq(shown(card.border), true, kind .. ": it shows")
 		eq(card.surface.shadow ~= nil, Th.Look(kind .. ".shadow") > 0, kind .. ": a shadow only where the look has one")

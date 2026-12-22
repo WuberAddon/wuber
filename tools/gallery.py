@@ -8,6 +8,7 @@
   python tools/gallery.py                  every screen (minutes)
   python tools/gallery.py --files Wuber/UI/Rider/Trips.lua      the screens those files draw
   python tools/gallery.py --list           every screen's name
+  python tools/gallery.py --parts          the shared parts themselves on a few pages (tests/gallery/parts.lua), no screen; --parts sheet,rows
 
 On demand (each takes a list, or "all"):
   --languages deDE,ruRU    --themes fel,frost    --looks all    the axes you name are multiplied with each other
@@ -125,6 +126,11 @@ def runs_for(o):
     worn = (["--themes", themes] if themes else []) + (["--looks", looks] if looks else [])
     base = ["--config", o.on]
     runs = []
+    if o.parts:  # tests/gallery/parts.lua: the shared parts themselves, no screen
+        size = o.on.split(",")[0]
+        for lang in (o.languages or "enUS").split(","):
+            runs.append(("the parts, " + lang, ["parts", "all" if o.parts is True else o.parts, looks or "mix", themes or "classic", "-" if lang == "enUS" else lang, size], True, True))
+        return runs
 
     def languages(names, wear):
         if not o.no_pictures:
@@ -157,6 +163,11 @@ def check(name, args, folder, o, draws, judges):
     """one run of tools/layout-check.lua; says its problems; -> (exit code, pictures, problems)"""
     os.makedirs(folder, exist_ok=True)
     where = folder.replace("\\", "/")
+    if args[0] == "parts":
+        p = subprocess.run([LUA, "tests/gallery/parts.lua", where] + args[1:], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if p.returncode:
+            print("%s: %s" % (name, p.stdout.decode("utf-8", "replace").strip()))
+        return (2 if p.returncode else 0,) + read_rows(folder)
     cmd = [LUA, "tools/layout-check.lua"] + args + ["--jobs", str(o.jobs)] + (["--pictures", where] if draws and not o.no_pictures else ["--report", where])
     p = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     out, err = p.stdout.decode("utf-8", "replace"), p.stderr.decode("utf-8", "replace")
@@ -214,7 +225,7 @@ def clean(out):
 
 def folder_for(o):
     """a folder of its own for each thing asked for, so that two builders' runs in one tree do not meet"""
-    asked = o.screens or [os.path.splitext(os.path.basename(f))[0] for f in o.files or []] or ["all"]
+    asked = o.parts and ["parts"] or o.screens or [os.path.splitext(os.path.basename(f))[0] for f in o.files or []] or ["all"]
     name = re.sub(r"[^\w.-]+", "_", "+".join(asked)).strip("._") or "all"
     return os.path.join(ROOT, "tests", "out", "gallery", name[:80])
 
@@ -244,12 +255,15 @@ def options(argv):
         ap.add_argument("--" + name)
     for name in ("sizes", "all", "quick", "list", "no-pictures", "no-check", "open"):
         ap.add_argument("--" + name, action="store_true")
+    ap.add_argument("--parts", nargs="?", const=True)
     ap.add_argument("--out")
     ap.add_argument("--over", default="night,snow")
     ap.add_argument("--on", default=WINDOW)
     ap.add_argument("--zoom", type=float, default=2)
     ap.add_argument("--jobs", type=int, default=2)
     o = ap.parse_args(argv)
+    if o.parts and (o.screens or o.files or o.sizes or o.all):
+        ap.error("--parts draws the shared parts alone: --looks, --themes, --languages, --on and --over go with it")
     if o.screens and o.files:
         ap.error("name screens or --files, not both")
     if o.no_pictures and o.no_check:

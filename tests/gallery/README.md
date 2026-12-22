@@ -15,6 +15,10 @@ in the picture (`--zoom`), so a line one pixel thick looks like one; `--on 3840x
 Problems are printed one a line; the last line also counts the known ones. Exit code: 0 no problems, 1 layout problems, 2 something could
 not run (a Lua error in the screen is one, also when Wuber caught it itself).
 
+`python tools/gallery.py --parts` draws the shared parts themselves instead of a screen (`parts.lua`): every kind of card, rows, buttons,
+boxes to type in, sheets, floating cards and the portal, on nine pages. `--parts sheet,rows` draws some of them; `--looks`, `--themes`,
+`--languages`, `--on` and `--over` go with it. Whoever changes a shared part looks at these pages first.
+
 `trips.` with the dot is the declared screen only; `trips` also takes the photo tour's shots of that name. The same
 screens run in `lua5.1 tools/layout-check.lua` (`--sizes`, `--locales all`, `--files <your files>`).
 

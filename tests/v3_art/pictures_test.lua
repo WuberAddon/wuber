@@ -7,7 +7,7 @@ local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local S = H.state
 
 local FOLDER = H.ADDONS.Wuber .. "/Media/v3/"
-local KINDS = { "plain", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
+local KINDS = { "plain", "picked", "field", "typing", "raised", "alert", "warn", "gold", "vig", "founder", "sheet", "float" }
 
 -- the file list of an older version: that of 2.9.0 (tests/attacks/files_290.txt), or today's without the mark (2.9.5's)
 local function list290()
@@ -45,13 +45,11 @@ local function newOnes(c)
 	end
 	return n, first
 end
--- (the soft shadow under a floating card is the older one in both cases: Theme/Tokens.lua draws it with that)
-local SHADOW = "\\Media\\shadow"
 local function pictures(frame)
 	local new, old = 0, 0
 	for _, t in ipairs({ frame:GetRegions() }) do
 		local p = t:IsShown() and t.GetTextureFilePath and t:GetTextureFilePath() or nil
-		if p and p ~= "" and p:sub(-#SHADOW) ~= SHADOW then if isNew(p) then new = new + 1 else old = old + 1 end end
+		if p and p ~= "" then if isNew(p) then new = new + 1 else old = old + 1 end end
 	end
 	return new, old
 end
@@ -115,7 +113,7 @@ local function checkNew(w, c, what)
 	fine(w, c, what)
 end
 local function checkOld(w, c, what)
-	eq(c.W.Theme.PICTURES, nil, what .. ": no mark")
+	eq(c.W.Theme.PICTURES, 0, what .. ": no mark")
 	ok(type(c.W.Theme.ART) == "table", what .. ": control: the table is there all the same")
 	eq(c.W.Theme.HasArt(), false, what .. ": T.HasArt")
 	local new, old, portal, glass = look(w, c)

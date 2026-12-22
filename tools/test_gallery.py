@@ -59,6 +59,12 @@ class Runs(unittest.TestCase):
         row = {"shot": "trips.empty/folded", "lang": "", "look": "", "theme": "", "cfg": gallery.WINDOW}
         self.assertEqual([gallery.picture_name(dict(row, over=o)) for o in ("night", "snow")], ["trips.empty-folded__enUS.png", "trips.empty-folded__enUS__snow.png"])
 
+    def test_the_shared_parts_are_drawn_without_a_screen(self):
+        got = runs("--parts", "sheet,rows", "--looks", "all", "--themes", "fel", "--languages", "deDE")
+        self.assertEqual([args for _, args, _, _ in got], ["parts sheet,rows all fel deDE " + gallery.WINDOW])
+        self.assertTrue(all(d and j for _, _, d, j in got), "drawn and judged")
+        self.assertEqual([args for _, args, _, _ in runs("--parts")], ["parts all mix classic - " + gallery.WINDOW], "everything, in English")
+
     def test_pictures_only_judges_nothing(self):
         self.assertFalse(any(j and not d for _, _, d, j in runs("trips.", "--no-check")))
 

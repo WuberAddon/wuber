@@ -13,8 +13,9 @@
 --   T.Look, T.LOOKS, T.LOOK_ORDER, T.DEFAULT_LOOK, T.IsKind ((3.0.0) the look table: how the parts are drawn, by name),
 --   T.SetLook, T.LookId, T.LookInfo, T.LookRange, T.SetLookValue, T.SaveLook, T.DropLook (the look a character wears, and the player's own),
 --   T.Contrast, T.GlassWindow (words that read on glass), T.Surface, Shape:SetColor, Shape:Fit, Surface:Paint, Surface:SetKind,
---   Surface:SetShown (a card kind drawn on any frame), T.ART, T.HasArt, T.SheetAt, T.PixelScale (the new pictures)
--- Internals: hex, MISSING, method, drawn, Mod.FONT_W (the width table), Mod.ACCENT_W
+--   Surface:SetShown (a card kind drawn on any frame), T.ART, T.PICTURES, T.HasArt, T.SheetAt, T.PixelScale (the new pictures),
+--   T.Edge, T.Wash (a thin line or a fill of the look's corner on any frame), Shape:Fade, T.Hairline, T.Glyph (cut to the pixel)
+-- Internals: hex, MISSING, method, drawn, Mod.FONT_W (the width table), Mod.ACCENT_W, Mod.follow, laid, fade, newShape, softShadow, refitAll
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens login, On PLAYER_ENTERING_WORLD, On PLAYER_REGEN_ENABLED, On UI_SCALE_CHANGED, On DISPLAY_SIZE_CHANGED; fires FONT_READY, TEXT_SCALE
@@ -348,7 +349,9 @@ function T.RefreshText() layoutsHeld(refreshAll) end
 -- again (the ones on screen at once, the hidden ones a few each frame), and TEXT_SCALE tells the pages whose rows are laid
 -- out from measured widths to measure again (as FONT_READY does when the font arrives). No frame: the game's own UI scale
 -- or window changed, so every Wuber label.
+local refitAll -- (the shapes: below)
 function T.Resized(frame)
+	refitAll()
 	if frame then T.RefreshTextUnder(frame) else T.RefreshTextSoon() end
 	if W.Fire then W.Fire("TEXT_SCALE", frame) end
 end
@@ -492,7 +495,7 @@ function T.SetFont(fs, size, weight)
 	if type(fs) == "table" then
 		fs.wuberPx, fs.wuberWeight = px, weight or "medium"
 		if not fs.wuberFitting then
-			fs.wuberBase = px
+			fs.wuberBase, fs.wuberPicked = px, (fs.wuberPicked or 0) + 1 -- (counted: Theme.Flow sees a size that is picked anew)
 			fontDirty[fs] = true
 		end
 		T.allText[fs] = true
@@ -1401,6 +1404,8 @@ end
 
 function T.Circle(parent, size, colour, layer, sub)
 	local t = T.Tex(parent, "circle", layer or "ARTWORK", sub)
+	Try(t, "SetSnapToPixelGrid", false) -- (each edge put on a pixel by itself, a small one comes out as an egg)
+	Try(t, "SetTexelSnappingBias", 0)
 	t:SetSize(size or 16, size or 16)
 	t:SetVertexColor(T.RGB(colour or "white"))
 	return t
@@ -1484,8 +1489,10 @@ end
 T.CORNER = setmetatable({ small = 28, round = 32, window = 7 }, { __index = function(_, k)
 	if k == "radius" then return type(T.Look) == "function" and T.Look("plain.radius") or 14 end
 end })
+local pillCorner -- (the corner of a pill over T.CORNER.round high)
 local function cornerFor(s, h)
 	h = tonumber(h)
+	if s.pill then return math.min(s.pill.capsule and h and h / 2 or pillCorner(s.pill), h and h > 0 and h / 2 or 999) end -- (a pill's own fill)
 	local pill = s.host.wuberPill -- (the corner it is drawn with now: its round caps, or its rectangle's corner)
 	local r = pill and h and h > 0 and (pill.capsule and pill.parts[1] or pill.rect.parts.TL):GetWidth()
 		or s.asked or s.host.wuberCorner or T.CORNER.radius
@@ -1501,6 +1508,7 @@ local function askCorner(s, frame, radius)
 	elseif tonumber(radius) and radius ~= T.CORNER.radius then s.asked = math.max(0, radius - s.reach) end
 	if s.asked and not frame.wuberCorner then frame.wuberCorner = s.asked end
 end
+local TOPS, MIDS, FEET = { "TL", "T", "TR" }, { "L", "M", "R" }, { "BL", "B", "BR" }
 local CORNERS, SIDES = { "TL", "TR", "BL", "BR" }, { "T", "B", "L", "R" }
 local function setCorners(s, px)
 	for _, k in ipairs(CORNERS) do s.parts[k]:SetSize(px, px) end
@@ -1540,7 +1548,9 @@ end
 -- shows. SetHeight chooses, so a fill sized later changes shape with it.
 local Pill3 = {}
 Pill3.__index = Pill3
-local function pillCorner(self)
+function pillCorner(self)
+	local o = self.outer -- (T.PillInside: it lies in that one, 2 units from its edge: the two bends run beside each other)
+	if o then return math.max(2, (o.art and o.art.px or o.capsule and (tonumber(Try(o.frame, "GetHeight")) or 0) / 2 or pillCorner(o)) - 2) end
 	local r = self.radius
 	if type(r) == "string" then r = T.Look(r) end
 	return tonumber(r) or T.CORNER.radius
@@ -1548,20 +1558,25 @@ end
 local function pillShow(self)
 	local on = not self.hidden
 	for _, t in ipairs(self.parts) do
-		if on and self.capsule then t:Show() else t:Hide() end
+		if on and (self.capsule or self.art) then t:Show() else t:Hide() end
 	end
-	if self.rect then self.rect:SetShown(on and not self.capsule) end
+	if self.rect and not self.art then self.rect:SetShown(on and not self.capsule) end
 end
 function Pill3:SetColor(c, alpha)
 	local r, g, b, a = T.RGB(c, alpha)
 	-- (2.9.1) a pill fill marked glass (T.Glass) lets a living skin's backdrop through; its words never fade
 	if self.glass then a = (tonumber(a) or 1) * (T.glassK or 1) end
 	for _, t in ipairs(self.parts) do t:SetVertexColor(r, g, b, a) end
-	if self.rect then self.rect:SetColor(c, alpha) end
+	if self.rect and not self.art then self.rect:SetColor(c, alpha) end
 	self.colour, self.alpha = c, alpha
 end
 function Pill3:SetHeight(h)
 	h = tonumber(h) or 0
+	if self.art then -- (one shape for both: only its corner differs)
+		self.capsule = h <= T.CORNER.round and not self.outer
+		self.rect = not self.capsule and self.art or nil
+		return self.art:Fit(h)
+	end
 	self.parts[1]:SetWidth(h / 2)
 	self.parts[3]:SetWidth(h / 2)
 	local capsule = h <= T.CORNER.round
@@ -1580,8 +1595,15 @@ function Pill3:SetShown(shown)
 	pillShow(self)
 end
 
+local pillShapeOf -- the same fill with the new pictures (below, with the other shapes)
 function T.PillFill(frame, colour, h, layer, sub, radius)
 	local s = setmetatable({ parts = {}, frame = frame, layer = layer or "BACKGROUND", sub = sub or 0, radius = radius }, Pill3)
+	if T.HasArt() then
+		pillShapeOf(s, tonumber(h) or 32)
+		s:SetColor(colour or "card")
+		if not (frame.wuberPill or frame.wuberCorner) then frame.wuberPill = s end
+		return s
+	end
 	local coords = { { 0, 0.25 }, { 0.25, 0.75 }, { 0.75, 1 } }
 	for i = 1, 3 do
 		local t = frame:CreateTexture(nil, layer or "BACKGROUND", nil, sub or 0)
@@ -1608,6 +1630,7 @@ end
 
 -- (3.0.0) The new pictures (Media/v3: every corner and line at every size, in screen pixels; T.ART says where). They come with
 -- a restart of the game only, so nothing may draw with them before this says they are there: the older pictures do until then.
+T.PICTURES = 0 -- (none yet: Theme/Pictures.lua, a new file, says which there are)
 function T.HasArt() return (tonumber(T.PICTURES) or 0) >= 3 end
 
 -- how many screen pixels one unit takes inside frame
@@ -1640,18 +1663,20 @@ function T.SheetAt(kind, px)
 end
 
 local fadeLow, fadeHigh -- two colour objects, used again and again
-local function fade(t, r, g, b, low, high)
+local function fade(t, r, g, b, a, r2, g2, b2, a2) -- from the lower end to the upper
 	if type(CreateColor) == "function" and t.SetGradient then
 		if not fadeLow then fadeLow, fadeHigh = CreateColor(1, 1, 1, 1), CreateColor(1, 1, 1, 1) end
-		fadeLow:SetRGBA(r, g, b, low)
-		fadeHigh:SetRGBA(r, g, b, high)
+		t:SetVertexColor(1, 1, 1, 1) -- (or the colour it had before lies in the gradient too)
+		fadeLow:SetRGBA(r, g, b, a)
+		fadeHigh:SetRGBA(r2, g2, b2, a2)
 		if pcall(t.SetGradient, t, "VERTICAL", fadeLow, fadeHigh) then return end
 	end
-	t:SetVertexColor(r, g, b, (low + high) / 2)
+	t:SetVertexColor((r + r2) / 2, (g + g2) / 2, (b + b2) / 2, (a + a2) / 2)
 end
 
 -- A card's own fill, or the thin line round it (line): a Slice with corners cut to the pixel once the new pictures are there.
--- shape.low: its strength at the foot, for a line that catches the light at the top.
+-- shape.low: its strength at the foot, for a line that catches the light at the top. shape:Fade(top, low): from one colour at its upper
+-- end to another at its foot, each a name or a table with its strength; SetColor makes it one colour again.
 -- A line's straight sides are as wide as its corners and lie edge to edge with them (T.NineSlice's own places), and the line is in the
 -- picture. The game puts each edge of a texture on a whole pixel by itself: a side of its own, one pixel thin, could come out as none or
 -- two on a card that stands between two pixels, or a pixel beside the bend. Edges that are the same number go to the same pixel. And a
@@ -1661,30 +1686,42 @@ local plainNine = T.NineSlice -- (surfaces paint these themselves: see T.ApplyTh
 local Shape = {}
 Shape.__index = Shape
 Shape.SetShown, Shape.SetAlpha = Slice.SetShown, Slice.SetAlpha
-function Shape:SetColor(c, alpha)
-	self.colour, self.alpha = c, alpha
-	local r, g, b, a = T.RGB(c, alpha)
+local function paintShape(self)
+	local r, g, b, a = T.RGB(self.colour, self.alpha)
 	local p, low = self.parts, self.low
-	if low == nil and not self.faded then
+	if low == nil and not self.foot and not self.faded then
 		for _, t in pairs(p) do t:SetVertexColor(r, g, b, a) end
 		return
 	end
 	self.faded = true -- a picture that had a gradient once is always given one: the two do not mix
-	low = low or a
+	local fr, fg, fb, fa = r, g, b, low or a
+	if self.foot then fr, fg, fb, fa = T.RGB(self.foot, self.footAlpha) end
 	local k = math.min(0.5, self.px / math.max(1, self.tall))
-	local a1, a2 = a + (low - a) * k, a + (low - a) * (1 - k)
-	fade(p.TL, r, g, b, a1, a) fade(p.T, r, g, b, a1, a) fade(p.TR, r, g, b, a1, a)
-	fade(p.L, r, g, b, a2, a1) fade(p.R, r, g, b, a2, a1)
-	if p.M then fade(p.M, r, g, b, a2, a1) end
-	fade(p.BL, r, g, b, low, a2) fade(p.B, r, g, b, low, a2) fade(p.BR, r, g, b, low, a2)
+	local r1, g1, b1, a1 = r + (fr - r) * k, g + (fg - g) * k, b + (fb - b) * k, a + (fa - a) * k
+	local r2, g2, b2, a2 = fr + (r - fr) * k, fg + (g - fg) * k, fb + (b - fb) * k, fa + (a - fa) * k
+	for i = 1, 3 do
+		fade(p[TOPS[i]], r1, g1, b1, a1, r, g, b, a)
+		local m = p[MIDS[i]]
+		if m then fade(m, r2, g2, b2, a2, r1, g1, b1, a1) end
+		fade(p[FEET[i]], fr, fg, fb, fa, r2, g2, b2, a2)
+	end
+end
+Shape.Repaint = paintShape
+function Shape:SetColor(c, alpha)
+	self.colour, self.alpha, self.foot = c, alpha, nil
+	paintShape(self)
+end
+function Shape:Fade(top, low, alpha, lowAlpha)
+	self.colour, self.alpha, self.foot, self.footAlpha = top, alpha, low, lowAlpha
+	paintShape(self)
 end
 -- the corner for the frame as it is now
 function Shape:Fit(h)
 	h = tonumber(h) or tonumber(Try(self.host, "GetHeight")) or 0
 	local r, k = cornerFor(self, h), self.art and T.PixelScale(self.host) or 1
-	if r == self.wants and k == self.scale and (h == self.tall or not self.faded) then return end
+	if r == self.wants and k == self.scale and self.wide == self.drawnWide and (h == self.tall or not self.faded) then return end
 	local p = self.parts
-	self.wants, self.scale, self.tall = r, k, h
+	self.wants, self.scale, self.tall, self.drawnWide = r, k, h, self.wide
 	if self.art then
 		local px = math.floor(r * k + 0.5)
 		if h > 0 then px = math.min(px, math.floor(h * k / 2 + 0.01)) end
@@ -1692,7 +1729,7 @@ function Shape:Fit(h)
 		r = px / k
 		local kind, file, thick = "corner", "corner", nil
 		if self.line then
-			thick = math.max(1, math.min(4, math.floor(k + 0.5)))
+			thick = math.max(1, math.min(4, math.floor(k * (self.wide or 1) + 0.5)))
 			kind, file = "edge" .. thick, thick > 2 and "edge_thick" or "edge"
 		end
 		local q, wide = T.SheetAt(kind, px), T.ART.sheet
@@ -1709,13 +1746,15 @@ function Shape:Fit(h)
 	end
 	self.px = r
 	setCorners(self, r)
-	if self.faded then Shape.SetColor(self, self.colour, self.alpha) end
+	if self.faded then paintShape(self) end
 end
-local function newShape(frame, radius, line, layer, sub)
+local allShapes = setmetatable({}, { __mode = "k" })
+local function newShape(frame, radius, line, layer, sub, pill, tall)
 	local s = plainNine(frame, line and "rounded_edge" or "rounded", 14, 0.25, layer, sub)
 	setmetatable(s, Shape)
 	s.reach, s.line, s.tall, s.px, s.colour = 0, line, 0, 14, "card"
-	askCorner(s, frame, radius)
+	allShapes[s] = true
+	if pill then s.pill, s.host = pill, frame else askCorner(s, frame, radius) end
 	local p = s.parts
 	if line then -- (a line has no middle)
 		p.M:Hide()
@@ -1732,10 +1771,84 @@ local function newShape(frame, radius, line, layer, sub)
 			end
 		end
 	end
-	s:Fit()
-	Try(frame, "HookScript", "OnSizeChanged", function(_, _, h) s:Fit(h) end)
-	Try(frame, "HookScript", "OnShow", function() s:Fit() end)
+	s:Fit(tall)
+	if not pill then Try(frame, "HookScript", "OnSizeChanged", function(_, _, h) s:Fit(h) end) end -- (a pill is told: SetHeight)
+	Try(frame, "HookScript", "OnShow", function() s:Fit(pill and s.tall or nil) end)
 	return s
+end
+function pillShapeOf(pill, h)
+	pill.capsule = h <= T.CORNER.round
+	local s = newShape(pill.frame, nil, false, pill.layer, pill.sub, pill, h)
+	pill.art, pill.rect = s, not pill.capsule and s or nil
+	for i, k in ipairs({ "TL", "T", "TR", "L", "M", "R", "BL", "B", "BR" }) do pill.parts[i] = s.parts[k] end
+end
+
+-- T.Edge(frame, colour, radius, layer, sub, wide) -> a thin line round frame, the corner cut to the pixel: that of the card or the pill
+-- it lies on (radius as in T.Rounded). wide: 1 unit when left out. T.Wash(frame, colour, radius, layer, sub) -> the same as a fill.
+-- Both take SetColor(c, alpha), Fade(top, low, alpha, lowAlpha), SetShown, SetAlpha.
+-- Every line of the shared parts is one of these: a line from a picture that is stretched comes out thick, thin and grey.
+local function laid(frame, colour, radius, layer, sub, line, wide)
+	if not T.HasArt() then -- (until the restart that brings the new pictures)
+		local old = T.Rounded(frame, colour, radius, layer, sub)
+		if line then
+			for _, t in pairs(old.parts) do t:SetTexture(T.MEDIA .. "rounded_edge") end
+			old.parts.M:Hide()
+			old.parts.M = nil
+		end
+		old.Fade = function(e, top, _, alpha) e:SetColor(top, alpha) end
+		return old
+	end
+	local s = newShape(frame, radius, line, layer or "BACKGROUND", sub or 0)
+	s.wide = wide
+	s.refit = function() s:Fit() end
+	s:Fit()
+	s:SetColor(colour or "line")
+	local on = frame.wuberPill or frame.wuberSurface
+	if on then
+		on.rings = on.rings or {}
+		on.rings[#on.rings + 1] = s
+	end
+	Mod.follow(s)
+	return s
+end
+function T.Edge(frame, colour, radius, layer, sub, wide) return laid(frame, colour, radius, layer, sub, true, wide) end
+function T.Wash(frame, colour, radius, layer, sub) return laid(frame, colour, radius, layer, sub, false) end
+
+-- a line between two rows (a T.Line): a whole number of the player's pixels tall, or it is one thick here and two thick there
+-- (again by itself when the window or its scale changes)
+local hairs = setmetatable({}, { __mode = "k" })
+function T.Hairline(t, frame)
+	hairs[t] = frame or hairs[t]
+	local k = T.PixelScale(hairs[t])
+	local h = math.max(1, math.floor(k + 0.5)) / k
+	if math.abs((tonumber(t:GetHeight()) or 0) - h) > 0.001 then t:SetHeight(h) end
+	return t
+end
+-- T.Glyph(parent, name, size, colour, layer) -> one of the new small signs ("back", "next", "chev", "close", "play", "pause" ...: T.ART),
+-- cut to the pixel; size is what is drawn. Until the new pictures are there it is the older picture of that name.
+local glyphs = setmetatable({}, { __mode = "k" })
+local function fitGlyph(t)
+	local k = T.PixelScale(glyphs[t])
+	local q, wide = T.SheetAt(t.wuberGlyph, t.wuberGlyphSize * k), T.ART.sheet
+	t:SetTexCoord(q.x / wide, (q.x + q.w) / wide, q.y / wide, (q.y + q.h) / wide)
+	t:SetSize(q.w / k, q.h / k)
+end
+function T.Glyph(parent, name, size, colour, layer)
+	local t = T.Icon(parent, name, size, colour, layer)
+	if T.HasArt() and T.ART[name] then
+		glyphs[t], t.wuberGlyph, t.wuberGlyphSize = parent, name, size or 16
+		t:SetTexture(T.MEDIA .. "v3\\glyph")
+		fitGlyph(t)
+	else
+		t:SetSize((size or 16) * 1.5, (size or 16) * 1.5) -- (the older ones have air round them)
+	end
+	return t
+end
+-- the player's window or a scale changed: a corner of as many pixels as before is another size now
+function refitAll()
+	for t in pairs(glyphs) do pcall(fitGlyph, t) end
+	for s in pairs(allShapes) do pcall(s.Fit, s, s.pill and s.tall or nil) end
+	for t in pairs(hairs) do pcall(T.Hairline, t) end
 end
 
 -- T.Surface(frame, kind, layer, sub) -> s: draws frame as one of the look's card kinds (plain raised alert warn gold vig founder
@@ -1756,20 +1869,61 @@ function Part:SetColor(c, alpha)
 	self.own = true
 	Shape.SetColor(self, c, alpha)
 end
+function Part:Fade(...)
+	self.own = true
+	Shape.Fade(self, ...)
+end
 function Part:SetShown(shown)
 	self.off = not shown
 	showPart(self)
 end
+-- a line in the caller's colour, as strong at the foot as at the top, whatever the card's kind says
+function Part:Even(c, alpha)
+	self.even, self.low = true, nil
+	self:SetColor(c, alpha)
+end
 local function partOf(s, slice)
 	slice.of, slice.drawn = s, true
 	return setmetatable(slice, Part)
+end
+-- The soft shadow of a floating card. The picture is one corner: 66 units outside the edge, 110 along it, for a box that size and up; a
+-- smaller box gets it that much smaller. It falls a little: drawn whole a step lower, for the card hides what lies under it.
+local SOFT = { out = 66, deep = 110, fall = 16, span = 176 }
+local function fitShadow(self)
+	local w, h = tonumber(Try(self.host, "GetWidth")) or 0, tonumber(Try(self.host, "GetHeight")) or 0
+	if w <= 0 or h <= 0 or w == self.w and h == self.h then return end
+	self.w, self.h = w, h
+	local p, k = self.parts, math.min(1, math.min(w, h) / SOFT.deep)
+	local out, fall, u, v = SOFT.out * k, SOFT.fall * k, math.min(SOFT.deep * k, w / 2), math.min(SOFT.deep * k, h / 2)
+	local u1, v1 = math.min(0.999, (out + u) / (SOFT.span * k)), math.min(0.999, (out + v) / (SOFT.span * k))
+	for i, at in ipairs({ "TOPLEFT", "TOPRIGHT", "BOTTOMLEFT", "BOTTOMRIGHT" }) do
+		local t, right, low = p[CORNERS[i]], i % 2 == 0, i > 2
+		t:SetSize(out + u, out + v)
+		t:SetPoint(at, self.host, at, right and out or -out, (low and -out or out) - fall)
+		t:SetTexCoord(right and u1 or 0, right and 0 or u1, low and v1 or 0, low and 0 or v1)
+	end
+	p.T:SetTexCoord(u1, u1, 0, v1) p.B:SetTexCoord(u1, u1, v1, 0)
+	p.L:SetTexCoord(0, u1, v1, v1) p.R:SetTexCoord(u1, 0, v1, v1)
+end
+local function softShadow(frame, layer, sub)
+	if not T.HasArt() then return plainNine(frame, "shadow", 26, 31 / 64, layer, sub, 10) end
+	local s = plainNine(frame, "v3\\shadow", 26, 0.25, layer, sub)
+	s.parts.M:Hide() -- (under the card)
+	s.parts.M = nil
+	s.host, s.Fit = frame, fitShadow
+	s:Fit()
+	Try(frame, "HookScript", "OnSizeChanged", function() s:Fit() end)
+	Try(frame, "HookScript", "OnShow", function() s:Fit() end)
+	return s
 end
 local Surface = {}
 Surface.__index = Surface
 function Surface:Paint()
 	local k, fill = self.kind, self.fill
 	fill:Fit()
-	if fill.own then Shape.SetColor(fill, fill.colour, fill.alpha)
+	local low = T.Look(k .. ".low")
+	if fill.own then paintShape(fill)
+	elseif low then Shape.Fade(fill, T.Look(k .. ".fill"), low, T.Look(k .. ".alpha"), T.Look(k .. ".alpha"))
 	else Shape.SetColor(fill, T.Look(k .. ".fill"), T.Look(k .. ".alpha")) end
 	showPart(fill)
 	local border, e = T.Look(k .. ".border"), self.edge
@@ -1779,20 +1933,23 @@ function Surface:Paint()
 	end
 	if e then
 		if border then
-			e.asked, e.low = k .. ".radius", T.Look(k .. ".borderLow")
+			e.asked, e.low, e.wide = k .. ".radius", not e.even and T.Look(k .. ".borderLow") or nil, T.Look(k .. ".borderWide")
 			e:Fit()
-			if e.own then Shape.SetColor(e, e.colour, e.alpha) else Shape.SetColor(e, border, T.Look(k .. ".borderAlpha")) end
+			local foot = T.Look(k .. ".borderFoot")
+			if e.own then paintShape(e)
+			elseif foot then Shape.Fade(e, border, foot, T.Look(k .. ".borderAlpha"), e.low)
+			else Shape.SetColor(e, border, T.Look(k .. ".borderAlpha")) end
 		end
 		e.idle = not border
 		showPart(e)
 	end
 	local dark, d = T.Look(k .. ".shadow") or 0, self.shadow
 	if dark > 0 and not d then
-		d = partOf(self, plainNine(self.frame, "shadow", 26, 31 / 64, self.layer, math.max(-8, self.sub - 3), 10))
+		d = partOf(self, softShadow(self.frame, self.layer, math.max(-8, self.sub - 3)))
 		self.shadow = d
 	end
 	if d then
-		if d.own then Shape.SetColor(d, d.colour, d.alpha) else Shape.SetColor(d, "shadow", dark) end
+		if d.own then Shape.SetColor(d, d.colour, d.alpha) else Shape.SetColor(d, d.Fit == fitShadow and T.Look("win.shadow") or "shadow", dark) end
 		d.idle = dark <= 0
 		showPart(d)
 	end
@@ -1804,7 +1961,7 @@ function Surface:SetKind(kind)
 	end
 	local fill, edge, shadow = self.fill, self.edge, self.shadow
 	fill.own, fill.off = nil, nil
-	if edge then edge.own, edge.off = nil, nil end
+	if edge then edge.own, edge.off, edge.even = nil, nil, nil end
 	if shadow then shadow.own, shadow.off = nil, nil end
 	self.kind, fill.asked, self.frame.wuberCorner = kind, kind .. ".radius", kind .. ".radius"
 	self:Paint()
@@ -1832,6 +1989,10 @@ end
 local function typedEdge(frame, colour)
 	local e = setmetatable({ parts = {} }, Slice)
 	e.colour = colour
+	function e.SetColor(self, c, alpha)
+		self.colour, self.alpha = c, alpha
+		if self.line then self.line:SetColor(c, alpha) end
+	end
 	function e.SetShown(self, shown)
 		self.hidden = not shown
 		Slice.SetShown(self, shown)
@@ -1843,11 +2004,8 @@ local function typedEdge(frame, colour)
 	local function make()
 		if e.made then return end
 		e.made = true
-		local line = T.Rounded(frame, { T.RGB(e.colour, e.alpha) }, nil, "BACKGROUND", -3) -- (its own strength from the start: see Row:Wash)
-		for _, t in pairs(line.parts) do t:SetTexture(T.MEDIA .. "rounded_edge") end
-		line.parts.M:Hide() -- (a line has no middle)
-		line.parts.M = nil
-		line.colour, e.parts = nil, line.parts -- (e is the one that is painted again with a new theme)
+		e.line = T.Edge(frame, { T.RGB(e.colour, e.alpha) }, nil, "BACKGROUND", -3) -- (its own strength from the start: see Row:Wash)
+		e.parts = e.line.parts
 		e:SetColor(e.colour, e.alpha)
 		if e.seen then Slice.SetAlpha(e, e.seen) end
 		if e.hidden then Slice.SetShown(e, false) end
@@ -2112,9 +2270,11 @@ paintRamp()
 -- The colours that lie on glass are not here: paintGlass works them out for the theme and the look in force (WORKED below).
 -- Sizes and gaps are the same in all four looks: a look never moves a button.
 local SHARED = {
-	-- card kinds. plain: a row or card at rest; raised: a step out of the page; alert: a danger to act on; warn: something to
-	-- know first; gold: money; sheet: slides over the page inside the window; float: stands by itself (a pop-up, the tab strip).
+	-- card kinds. plain: a row or card at rest; picked: the one that is chosen; raised: a step out of the page; alert: a danger to act
+	-- on; warn: something to know first; gold: money; sheet: slides over the page inside the window; float: stands by itself (a pop-up,
+	-- the tab strip); field: a box to type in; typing: the one box that has the keyboard.
 	-- .text: the words that name the card (a warning's red head). Its other words are white, quiet or a role as everywhere.
+	-- .low: the fill's colour at its foot (false: one colour all over). .borderFoot: the line's; .borderWide: its thickness in units
 	["plain.radius"] = 14, ["plain.text"] = "white", ["plain.border"] = "white", ["plain.borderAlpha"] = 0.14, ["plain.borderLow"] = 0.04, ["plain.shadow"] = 0,
 	["raised.radius"] = 14, ["raised.text"] = "white", ["raised.border"] = "white", ["raised.borderAlpha"] = 0.18, ["raised.borderLow"] = 0.05, ["raised.shadow"] = 0,
 	["alert.radius"] = 14, ["alert.border"] = "red", ["alert.borderAlpha"] = 1, ["alert.borderLow"] = 0.7, ["alert.shadow"] = 0,
@@ -2122,8 +2282,12 @@ local SHARED = {
 	["gold.radius"] = 14, ["gold.border"] = "gold", ["gold.borderAlpha"] = 0.8, ["gold.borderLow"] = 0.35, ["gold.shadow"] = 0,
 	["vig.radius"] = 14, ["vig.border"] = "gold", ["vig.borderAlpha"] = 0.95, ["vig.borderLow"] = 0.6, ["vig.shadow"] = 0,
 	["founder.radius"] = 14, ["founder.border"] = "gold", ["founder.borderAlpha"] = 0.45, ["founder.borderLow"] = 0.12, ["founder.shadow"] = 0,
-	["sheet.text"] = "white", ["sheet.border"] = "accent", ["sheet.borderAlpha"] = 0.35, ["sheet.borderLow"] = 0.1, ["sheet.shadow"] = 0,
-	["float.radius"] = 20, ["float.text"] = "white", ["float.border"] = "accent", ["float.borderAlpha"] = 0.35, ["float.borderLow"] = 0.1, ["float.shadow"] = 0.6,
+	["picked.radius"] = 14, ["picked.text"] = "white", ["picked.border"] = "accent", ["picked.borderAlpha"] = 1, ["picked.borderLow"] = 1, ["picked.borderWide"] = 1.5, ["picked.shadow"] = 0,
+	-- sheet.dim: over the page behind it
+	["sheet.text"] = "white", ["sheet.borderAlpha"] = 0.4, ["sheet.borderLow"] = 0.12, ["sheet.borderFoot"] = "accent", ["sheet.shadow"] = 0,
+	["float.radius"] = 20, ["float.text"] = "white", ["float.borderAlpha"] = 0.5, ["float.borderLow"] = 0.6, ["float.borderFoot"] = "accent", ["float.shadow"] = 0.6,
+	["field.radius"] = 12, ["field.text"] = "white", ["field.border"] = "white", ["field.borderAlpha"] = 0.22, ["field.borderLow"] = 0.10, ["field.shadow"] = 0,
+	["typing.radius"] = 12, ["typing.text"] = "white", ["typing.border"] = "accent", ["typing.borderAlpha"] = 1, ["typing.borderLow"] = 1, ["typing.borderWide"] = 1.5, ["typing.shadow"] = 0,
 
 	-- the window: its frame, the light line on it, the island at the top. From paintGlass, each a colour with its strength:
 	--   win.top win.low   the glass, from its upper to its lower end
@@ -2139,19 +2303,35 @@ local SHARED = {
 	["island.text"] = { 242 / 255, 238 / 255, 1, 1 }, ["island.tag"] = { 249 / 255, 197 / 255, 62 / 255, 1 },
 
 	-- buttons (one up to T.CORNER.round high is fully round, whatever its radius)
-	["primary.fill"] = "gold", ["primary.hover"] = "goldLight", ["primary.press"] = "goldPress", ["primary.text"] = "ink", ["primary.radius"] = 12, ["primary.border"] = false,
+	-- primary.shine: the light on its upper half and on its upper edge. primary.day...: in a light theme its gold is the brown of a
+	-- price that must read on white; a button of glass has the bright gold there too, with dark words
+	["primary.day"] = { 247 / 255, 191 / 255, 56 / 255 }, ["primary.dayHover"] = { 1, 206 / 255, 86 / 255 }, ["primary.dayPress"] = { 226 / 255, 170 / 255, 40 / 255 }, ["primary.dayText"] = { 0.15, 0.09, 0.02 },
+	["primary.shine"] = 0.5, ["primary.fill"] = "gold", ["primary.hover"] = "goldLight", ["primary.press"] = "goldPress", ["primary.text"] = "ink", ["primary.radius"] = 12, ["primary.border"] = false,
 	["dark.text"] = "white", ["dark.radius"] = 12, ["dark.border"] = { of = "accent", alpha = 0.22 },
 	["ghost.text"] = "link", ["ghost.radius"] = 12, ["ghost.border"] = false,
 	["danger.radius"] = 12, ["danger.border"] = { of = "red", alpha = 0.45 },
 	["violet.fill"] = "accent", ["violet.hover"] = { of = "accent", by = 0.04 }, ["violet.press"] = { of = "accent", by = -0.03 }, ["violet.text"] = "ink", ["violet.radius"] = 12, ["violet.border"] = false,
 	["off.text"] = "quiet",
+	-- the line between two rows of a card, and what a slider, a bar, a switch or a set of choices runs in
+	["hair.line"] = { of = "accent", alpha = 0.22 }, ["track.fill"] = { of = "white", alpha = 0.12 },
 	["tabbar.line"] = { of = "accent", alpha = 0.22 },
+
+	-- the world map: a flight's line, a crossing's (boat, zeppelin), the way of your ride, the ring round a pin, a bounty's coin.
+	-- map.here map.other map.unknown (paintGlass): what the picture of the land is multiplied with where you look, elsewhere, and
+	-- where nothing is known
+	["map.flight"] = { of = "accent", alpha = 0.45 }, ["map.crossing"] = { of = "accent", alpha = 0.85 }, ["map.route"] = "accent",
+	["map.ring"] = "accent", ["map.coin"] = { 0.8, 0.82, 0.88, 1 },
 
 	-- sizes. row.h: a row with one line (words make it taller)
 	["gap.small"] = 4, ["gap.usual"] = 8, ["gap.big"] = 12, ["pad.page"] = 18, ["pad.card"] = 12,
 	["row.h"] = 44, ["main.h"] = 46, ["pill.h"] = 44,
 }
-local KINDS = { plain = true, raised = true, alert = true, warn = true, gold = true, vig = true, founder = true, sheet = true, float = true }
+local KINDS = { plain = true, picked = true, field = true, typing = true, raised = true, alert = true, warn = true, gold = true, vig = true, founder = true, sheet = true, float = true }
+for kind in pairs(KINDS) do
+	for name, usual in pairs({ low = false, borderFoot = false, borderWide = 1 }) do
+		if SHARED[kind .. "." .. name] == nil then SHARED[kind .. "." .. name] = usual end
+	end
+end
 function T.IsKind(kind) return KINDS[kind] == true end
 
 -- What a player may change, and to what. glass: how much of the world shows through the window (its top is lower where a theme's
@@ -2351,17 +2531,30 @@ local function paintGlass()
 		put(kind .. ".text", readable(words or c, surface(kind .. ".fill", toward(base, c, part * tint), alpha), light))
 	end
 	WORKED["plain.fill"], WORKED["plain.alpha"] = "white", cardA
-	surface("raised.fill", light and C.raised or toward(base, C.accent, 0.16), 0.55)
+	for _, box in ipairs({ "field", "typing" }) do WORKED[box .. ".fill"], WORKED[box .. ".alpha"] = "white", cardA end
+	surface("picked.fill", toward(base, C.accent, 0.50 * tint), 0.55)
+	surface("raised.fill", light and C.raised or toward(toward(base, C.white, 0.16), C.accent, 0.10), light and 0.55 or 0.7)
 	coloured("alert", C.red, 0.22, 0.9)
 	coloured("warn", C.red, 0.14, 0.7)
 	coloured("gold", C.gold, 0.20, 0.7)
 	coloured("vig", C.gold, 0.14, 0.9, C.goldLight)
 	coloured("founder", C.gold, 0.07, 0.6)
-	surface("sheet.fill", toward(high, C.accent, light and 0.04 or 0.10), 0.97)
-	surface("float.fill", toward(high, C.accent, light and 0.04 or 0.08), 0.96)
+	-- what lies over the page or stands by itself: the glass's own colours, violet at the top and dark at the foot, with a lit edge
+	surface("sheet.fill", toward(high, C.accent, light and 0.04 or 0.16), 0.985)
+	surface("float.fill", toward(high, C.accent, light and 0.04 or 0.16), 0.96)
+	put("sheet.low", light and low or toward(low, high, 0.25)) put("float.low", light and low or toward(low, high, 0.25))
+	put("sheet.dim", { 4 / 255, 2 / 255, 16 / 255, light and 0.5 or 1 }) -- (at half its strength: T.Sheet)
+	put("sheet.border", light and C.accent or white) put("float.border", light and C.accent or white)
 	-- the buttons that let the glass through
-	surface("off.fill", toward(base, C.white, 0.04), 0.4)
+	surface("off.fill", toward(base, C.white, light and 0.10 or 0.14), 0.6)
+	put("track.solid", toward(base, C.white, light and 0.07 or 0.10), 0.92) -- (a quiet track may lie on a map: little shows through)
+	put("off.solid", toward(base, C.white, 0.04)) -- (on the older pages, until the window is glass)
 	put("ghost.fill", C.glow, 0)
+	-- the land of the world map: the theme's violet (or red, or green), bleached; on a light page it is a light picture
+	local land = toward(C.accent, white, light and 0.85 or 0.45)
+	for name, k in pairs({ here = light and 1 or 0.80, other = light and 0.92 or 0.62, unknown = light and 0.80 or 0.48 }) do
+		put("map." .. name, { land[1] * k, land[2] * k, land[3] * k })
+	end
 	surface("ghost.hover", toward(base, C.glow, 0.18 * tint), 0.5) surface("ghost.press", toward(base, C.glow, 0.28 * tint), 0.6)
 	surface("dark.fill", toward(base, C.accent, 0.30 * tint), 0.5, true)
 	surface("dark.hover", toward(base, C.accent, 0.42 * tint), 0.6, true) surface("dark.press", toward(base, C.accent, 0.52 * tint), 0.7, true)
@@ -2602,6 +2795,7 @@ end
 
 local allIcons = setmetatable({}, { __mode = "k" })
 local allSlices = setmetatable({}, { __mode = "k" })
+Mod.follow = function(s) allSlices[s] = true end -- (T.Edge: painted again with a new theme)
 allTyped = setmetatable({}, { __mode = "k" })
 local glassSlices = setmetatable({}, { __mode = "k" })
 local allPills = setmetatable({}, { __mode = "k" })
@@ -2858,14 +3052,15 @@ function T.ApplyTheme(id, force)
 	paintGlass()
 	T.glassK = 1 - T.GlassPercent(id) / 100
 	for s in pairs(allSlices) do
-		if type(s.colour) == "string" and T.C[s.colour] then pcall(s.SetColor, s, s.colour, s.alpha)
+		if s.Repaint then pcall(s.Repaint, s)
+		elseif type(s.colour) == "string" and T.C[s.colour] then pcall(s.SetColor, s, s.colour, s.alpha)
 		elseif s.glass and s.colour ~= nil then pcall(s.SetColor, s, s.colour, s.alpha) end
 		if type(s.asked or s.host and s.host.wuberCorner) == "string" then pcall(s.refit) end -- (a corner named by the look)
 	end
 	for e in pairs(allTyped) do if type(e.colour) == "string" then pcall(e.SetColor, e, e.colour, e.alpha) end end
 	for p in pairs(allPills) do
 		if p.rect and type(p.radius) == "string" then
-			setCorners(p.rect, pillCorner(p))
+			if p.art then p.art:Fit(p.art.tall) else setCorners(p.rect, pillCorner(p)) end
 			refitRings(p)
 		end
 		if type(p.colour) == "string" and T.C[p.colour] then pcall(p.SetColor, p, p.colour, p.alpha)

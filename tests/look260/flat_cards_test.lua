@@ -36,13 +36,14 @@ local function flat(Th, card, tok, alpha, what)
 	for k, t in pairs(e.parts) do ok(H.visible(t), what .. ": edge part " .. k .. " shows") end
 	-- a ring, not a filled shape: on a see-through card a filled edge under the fill showed as a solid lighter panel
 	for k, t in pairs(e.parts) do
-		ok(tostring(t:GetTextureFilePath()):find("rounded_edge$") ~= nil, what .. ": edge part " .. k .. " is the outline texture, not a filled one")
+		local path = tostring(t:GetTextureFilePath())
+		ok(path:find("rounded_edge$") ~= nil or path:find("v3\\edge$") ~= nil or path:find("v3\\edge_thick$") ~= nil, what .. ": edge part " .. k .. " is the outline texture, not a filled one")
 	end
 	local U, TL, BR = H.rect(card), H.rect(e.parts.TL), H.rect(e.parts.BR)
 	local px = U.w / card:GetWidth()
 	ok(near((U.l - TL.l) / px, 0) and near((TL.b + TL.h - U.b - U.h) / px, 0), what .. ": the edge lies on the card's top left")
 	ok(near((BR.l + BR.w - U.l - U.w) / px, 0) and near((U.b - BR.b) / px, 0), what .. ": the edge lies on the card's bottom right")
-	local _, eSub = e.parts.M:GetDrawLayer()
+	local _, eSub = e.parts.TL:GetDrawLayer()
 	local _, fSub = card.bg.parts.M:GetDrawLayer()
 	ok((eSub or 0) > (fSub or 0), what .. ": the edge draws over the fill (an opaque fill must not hide it)")
 end
