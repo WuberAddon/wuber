@@ -8,6 +8,7 @@ local function part(name) -- scrolls the page to one of its parts
 end
 local BEA, CAL, HAL = { "Bea Jones", "lock", { shards = 12 } }, { "Cal Brown", "helper" }, { "Hal Birch", "helper" }
 local HEAD = "Your crew"
+-- (the count of "2 clickers to go" is a plural, another word in Russian: crew_data_test asks for it)
 local function captain(...) return { HEAD, "Warlocks cast and click; others click the portal. Each says yes once.", "In your crew", ... } end
 
 return {
@@ -43,8 +44,8 @@ return {
 	frame = function(g) return g.W.Driver.ui.subs.crew.frame end,
 	states = {
 		{ id = "alone", title = "a Warlock alone, who may ask for clickers", data = { asking = false }, after = part(),
-			shows = captain("%d clickers to go", "Just you", "You need two others in your group to click the portal before you can open.") },
-		{ id = "alone_other", title = "another class, alone", data = { nolock = true }, shows = captain("%d clickers to go", "Just you", "Clicks the portal", "Run the setup again") },
+			shows = captain("Just you", "You need two others in your group to click the portal before you can open.") },
+		{ id = "alone_other", title = "another class, alone", data = { nolock = true }, after = part("wizard"), shows = captain("Just you", "Clicks the portal", "Run the setup again") },
 		{ id = "short", title = "one of two there; asking, two offers heard", data = { crew = { BEA }, here = 2, asking = true,
 			clickers = { { key = "dan pike", name = "Dan Pike", age = 20 }, { key = "eve moss", name = "Eve Moss", age = 60 } } }, after = part("clickers"),
 			shows = { HEAD, "Bea Jones", "Remove" } },
