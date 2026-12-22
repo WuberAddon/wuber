@@ -350,9 +350,11 @@ test("lab auto291: tools/release.sh and tools/make_release_zip.py exclude lab/ f
 	local relSh = readAll("tools/release.sh")
 	local zipPy = readAll("tools/make_release_zip.py")
 	ok(relSh:find("tools/make_release_zip.py", 1, true) ~= nil, "release.sh builds zip via tools/make_release_zip.py")
-	ok(zipPy:find('git("archive", "--format=zip", "--mtime=@" + ctime, tree, "Wuber")', 1, true) ~= nil,
+	-- (what is exported is said once: Wuber/, less the tests a feature keeps in its own folder)
+	ok(zipPy:find('\nSHIPPED = ("Wuber", ":(exclude,glob)Wuber/Features/*/tests/**")', 1, true) ~= nil, "make_release_zip.py exports only Wuber/")
+	ok(zipPy:find('git("archive", "--format=zip", "--mtime=@" + ctime, tree, *SHIPPED)', 1, true) ~= nil,
 		"make_release_zip.py stamped archive exports only Wuber/")
-	ok(zipPy:find('git("archive", "--format=zip", ref, "Wuber")', 1, true) ~= nil,
+	ok(zipPy:find('git("archive", "--format=zip", ref, *SHIPPED)', 1, true) ~= nil,
 		"make_release_zip.py plain archive exports only Wuber/")
 	ok(zipPy:find("lab", 1, true) ~= nil and zipPy:find('not n.startswith("Wuber/")', 1, true) ~= nil,
 		"make_release_zip.py rejects any file outside Wuber/ or under lab/")

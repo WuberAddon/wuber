@@ -34,6 +34,10 @@ You almost never need to read more than one or two modules.
 - Tests replace many public names at run time: a call made through a table must stay a call through that table (and one through a local stays local).
 - A module has no hard line cap (check.lua only warns, over 1,500 and over 2,000 lines). Split by job, when there is a natural seam, not by size: never split, squeeze or delete comments just to fit, and never blame the warning in a pull request.
 
+## Add a new feature
+
+One folder, `Wuber/Features/<Name>/`, that declares itself once: `docs/FEATURES.md`. `lua5.1 tools/features.lua --write` puts it in the load order and in the list behind the restart notice. The steps below are for a part of Wuber itself.
+
 ## Add a new module
 
 1. Create `Wuber/<Folder>/<Name>.lua` starting with the header block (copy one: Module, Purpose, API, Internals, Uses, Later, Events, Standalone, Test, From), then `local _, W = ...` and `local Mod = W.Module("<Folder.Name>", { ...deps })`. The module name is the path with dots.

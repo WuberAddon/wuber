@@ -1285,6 +1285,7 @@ function Mod.buildDrivingPage(makePage)
 	-- (2.8.2) Guild rides on the house: off by default; Drive.Net checks the guild roster as each ride is taken
 	dy = optToggle(drive, dy, "guildHouse", W.L["Guild rides on the house"], W.L["Riders from your own guild pay nothing. Everyone else pays your normal price."])
 	dy = Mod.resetEarningsRow(drive, dy)
+	dy = RowsMod.featureRows(drive, dy, "driving")
 	st.driveH = dy + 6
 	drive.baseH = st.driveH
 	pcall(drive.SetHeight, drive, st.driveH)

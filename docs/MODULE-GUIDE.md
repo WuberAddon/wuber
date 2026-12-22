@@ -235,8 +235,11 @@ Settings panel, search, page navigation, and option rows/toggles/sliders. Read `
 - `Wuber/UI/Settings/Pages.lua` (`UI.Settings.Pages`): the Driving page (the badge, the engine's options, the key for the big button, notes, whisper choices, "You Drive, You Decide", "Reset my earnings"), and the old names of what moved to `Panel.lua` and `ThemePicker.lua`.
 - `Wuber/UI/Settings/Panel.lua` (`UI.Settings.Panel`): Settings panel build/layout/update (`UI.BuildSettings`, `UI.OpenSettings`, `UI.CloseSettings`, `UI.LayoutSettings`), the pushed Settings/Help/section page container and its moves, Help text (`UI.HELP_TITLE`, `UI.HELP`), the credits, and the page in the game's AddOns options (`WuberOptionsPage`).
 - `Wuber/UI/Notes.lua` (`UI.Notes`): the screens of the player's private notes (empty module so far; a later step fills it).
-- `Wuber/UI/BagMarks.lua` (`UI.BagMarks`): Wuber's small mark on conjured food, conjured water and Soul Shards in Baganator's bags, through its public corner widget API (`Mod.Setup`, `Mod.Marked`); nothing without Baganator.
 - `Wuber/UI/StreamMark.lua` (`UI.StreamMark`): "Streaming: login cover marker" (`WuberDB.streamMark`, off by default): a tiny two-colour block in the game's top-left corner while the player is in the world, which the Wuber Streamer Kit looks for in OBS to keep its login cover on everywhere else; a drawn texture only.
+
+## `Wuber/Features/`
+
+One folder for each feature, each declaring itself once; nothing about a feature is written here. `lua5.1 tools/features.lua` lists what each one is, its switch, settings, cards and tests; how to make one: `docs/FEATURES.md`. The part that reads the declarations is in `Wuber/Core/Registry.lua`.
 
 ## `Wuber/Eats/`
 
