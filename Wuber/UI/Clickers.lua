@@ -51,6 +51,7 @@ local WORDS = W.LWords(function() return {
 	askDesc = L["Players with the Clickers board see that you need clickers. Riders don't see you until your crew is complete."],
 	offersHead = L["Offers to click"],
 	add = L["Add to crew"],
+	addTip = L["Sends them a crew offer. They tap Yes in their Wuber."],
 	wantsTo = L["wants to click"],
 	-- (2.5.3) the tab's cards
 	needTitle = L["Need clickers yourself?"],
@@ -95,6 +96,244 @@ function UB.SplitText(sp)
 	return W.Lf("suggested split: clickers share %d%%", math.max(0, math.min(100, 100 - math.floor(caster))))
 end
 
+---------------------------------------------------------------------------
+-- What the tab and the Crew page's card say and offer, as plain data
+---------------------------------------------------------------------------
+--   Mod.Data({ page = Mod.page }, out) -> out   the Clickers tab
+--   Mod.CrewData(captain, out) -> out or nil    the "Ask for clickers" card on the Crew page
+--   Mod.page   what the tab remembers, changed only by an act: added = { [key] = GetTime() }, our crew offers to the clickers available
+
+-- [data]
+
+local ItemAt, CutAfter, Button, Carry = UI.ItemAt, UI.CutAfter, WizardMod.Button, WizardMod.Carry
+
+local function DRV()
+	local DR = W.Drive
+	return type(DR) == "table" and DR or nil
+end
+
+local function drCall(DR, name, ...)
+	local fn = DR and DR[name]
+	if type(fn) ~= "function" then return nil end
+	local ok, v = pcall(fn, ...)
+	if ok then return v end
+	return nil
+end
+
+-- What a Warlock is told: "asking" (the switch and offers), "button" (I need clickers), "why" and the plain reason (in someone's
+-- crew, an old summoning addon drives), or nil (not a Warlock, or no need: the crew is complete, a ride is going on).
+local function needState(cl)
+	local DR = DRV()
+	if not (DR and drCall(DR, "IsWarlock") == true) then return nil end
+	if cl.Asking() then return "asking" end
+	local lock = drCall(DR, "Lock")
+	if lock then return "why", D.OPEN_WHY and D.OPEN_WHY[lock] or nil end
+	if drCall(DR, "IsCaptain") == false then return "why", WORDS.needCrew end
+	local ok, why = cl.CanAsk()
+	if ok or why == "off" then return "button" end
+	return nil
+end
+
+-- The rows of "Ask for clickers", from the top down: the switch's own and one for each offer heard.
+local function askData(cl, out, line)
+	local asking = cl.Asking()
+	local top = ItemAt(out, 1, "ask")
+	top.title, top.sub, top.icon = WORDS.askTitle, line, "click"
+	top.switch = Button(top.switch, WORDS.askTitle, "ask", not asking, WORDS.askDesc)
+	top.switch.on = asking
+	local n = 1
+	for _, o in ipairs(asking and cl.Offers() or {}) do
+		n = n + 1
+		local it = ItemAt(out, n, o.key)
+		it.name, it.title, it.sub, it.icon = o.name, W.ShowName(o.name, "clicker", "as"), WORDS.wantsTo, "click"
+		it.offer = Button(it.offer, WORDS.add, "add", Carry(it.offer, o.key, o.name), WORDS.addTip)
+	end
+	return CutAfter(out, n)
+end
+
+function Mod.CrewData(captain, out)
+	local cl = CL()
+	if not (cl and cl.Built() and captain and (cl.Asking() or cl.CanAsk())) then return nil end
+	return askData(cl, out or {}, WORDS.askDesc)
+end
+
+-- The portal. A Warlock with a crew of their own: a dot for each clicker who is there, open as far as they are. Anyone else is a clicker:
+-- no dots, and it opens while Warlocks see them. sweep: something is being looked for.
+local function portalData(o, need, on)
+	o = o or {}
+	if need == "asking" or need == "button" then
+		o = WizardMod.Portal(o, need == "asking" and 2 or 1)
+	else
+		o.of, o.dots, o.open = 0, 0, on and 0.9 or 0.45
+	end
+	o.sweep = need == "asking" or on == true
+	return o
+end
+
+-- The Warlocks asking.
+local function boardData(list, asks)
+	for i, r in ipairs(asks) do
+		local it = ItemAt(list, i, r.key)
+		it.name, it.title, it.icon = r.name, W.ShowName(r.name, "clicker", "as"), "summon"
+		it.sub = needText(r.need)
+		it.where = W.PlaceLabel(r.place) .. DOT .. ageText(r.age)
+		it.split = UB.SplitText(r.split)
+		it.offer = Button(it.offer, r.offered and WORDS.offered or WORDS.offer, "click", Carry(it.offer, r.key, r.name),
+			WORDS.intro, r.offered and WORDS.sent or nil)
+	end
+	return CutAfter(list, #asks)
+end
+
+-- The clickers a Warlock whose crew is short can add. "Offered" for a minute after our crew offer.
+local function availData(list, clickers, added)
+	local t = GetTime()
+	for i, r in ipairs(clickers) do
+		local it = ItemAt(list, i, r.key)
+		local sent = added[r.key] ~= nil and t - added[r.key] < 60
+		it.name, it.title, it.icon = r.name, W.ShowName(r.name, "clicker", "as"), "click"
+		it.sub = W.PlaceLabel(r.place) .. DOT .. ageText(r.age)
+		it.offer = Button(it.offer, sent and WORDS.offered or WORDS.add, "offer", Carry(it.offer, r.key, r.name), WORDS.addTip,
+			sent and W.Lf("Waiting for %s to tap Yes", W.ShowName(r.name, "driver", "full")) or nil)
+	end
+	return CutAfter(list, #clickers)
+end
+
+-- arg: { page = Mod.page }. title, portal, count (the clicks so far) and, when they are there:
+--   need    "asking" (head: how many are missing; ask: the switch and the offers), "button" (head, text), "why" (why: a row with the reason)
+--   avail, availHead   the clickers available
+--   can     "I can click": on (switch: a row to turn it off) or not (head, text)
+--   rows    the Warlocks asking, with intro over them and note under them; empty: the line when there are none. Not while this player asks
+--   first   the Warlocks come before "I can click": somebody asks, and this player needs nobody
+--   main    the one big button at the foot: "I need clickers" or "I can click"
+function Mod.Data(arg, out)
+	out = out or {}
+	local page = type(arg) == "table" and arg.page or nil
+	local cl = CL()
+	local need, why = needState(cl)
+	local on = cl.IsAvailable()
+	local needs = need == "asking" or need == "button"
+	local clicks = clickCountLine()
+	out.title, out.count, out.need = WORDS.title, clicks, need
+	out.portal = portalData(out.portal, need, on)
+	local main = nil
+	out.head, out.text, out.why, out.whyHead = nil, nil, nil, nil
+	if need == "asking" then
+		out.ask = askData(cl, out.ask or {}, WORDS.needLine)
+		local short = math.max(1, out.portal.of - out.portal.dots) -- (an ask ends by itself once the crew is complete)
+		out.head = W.Plural(short, "%d clicker to go", "%d clickers to go")
+	else
+		out.ask = nil
+	end
+	if need == "button" then
+		out.head, out.text = WORDS.needTitle, WORDS.askDesc
+		main = Button(out.main, WORDS.needBtn, "need", nil, WORDS.askDesc)
+	elseif need == "why" then
+		out.why = why or ""
+		out.whyHead = WORDS.needTitle
+	end
+	out.avail = availData(out.avail or {}, cl.AvailList(), page and page.added or {})
+	out.availHead = #out.avail > 0 and WORDS.availHead or nil
+	if on or (not needs and cl.CanAvail()) then
+		local can = out.can or {}
+		out.can = can
+		can.on, can.head, can.text = on, not on and WORDS.canTitle or nil, not on and WORDS.canOff or nil
+		local tip = on and WORDS.canOn or WORDS.canOff
+		if clicks then tip = tip .. "\n" .. clicks end
+		if on then
+			can.row = can.row or {}
+			local r = can.row
+			r.title, r.sub, r.icon = WORDS.canBtn, WORDS.canOn, "click"
+			r.switch = Button(r.switch, WORDS.canBtn, "can", false, tip)
+			r.switch.on = true
+		else
+			can.row = nil
+			main = Button(out.main, WORDS.canBtn, "can", true, tip)
+		end
+	else
+		out.can = nil
+	end
+	out.main = main
+	-- a Warlock asking sees their own ask, its offers and the clickers available: the board of the others asking is not for them then
+	out.rows = boardData(out.rows or {}, need ~= "asking" and cl.List() or {})
+	local some = #out.rows > 0
+	out.first = some and not needs
+	out.intro, out.note = some and WORDS.intro or nil, some and WORDS.note or nil
+	out.empty = not some and need ~= "asking" and (need == "button" and WORDS.emptyAsk or WORDS.empty) or nil
+	return out
+end
+
+-- [acts]
+
+Mod.page = { added = {} }
+Mod.Acts = {}
+local Acts = Mod.Acts
+
+local function redraw(ok, why)
+	if D.Refresh then D.Refresh(true) end
+	UB.Update()
+	if ok then return true end
+	return false, why
+end
+
+-- The switch "Ask for clickers". (false: the switch goes back)
+function Acts.ask(on)
+	local cl = CL()
+	if cl then cl.Ask(on) end
+	return redraw(cl ~= nil and cl.Asking() == on, "refused")
+end
+
+-- "I need clickers": sell mode, open by the Drive tab's own path (paused while the crew is short) and ask. Only while that is still what
+-- this player may do: one who joined a crew since the button was drawn must not open for riders.
+function Acts.need()
+	local cl, DR = CL(), DRV()
+	if not (cl and DR) or needState(cl) ~= "button" then return redraw(false, "changed") end
+	if drCall(DR, "Mode") ~= "sell" then drCall(DR, "SetMode", "sell") end
+	if drCall(DR, "IsOpen") ~= true and D.SetOnline then D.SetOnline(true, true) end
+	cl.Ask(true)
+	return redraw(cl.Asking() == true, "refused")
+end
+
+-- In our crew with a Wuber of their own by now: there is nothing left to ask them.
+local function joined(key)
+	local m = drCall(DRV(), "CrewEntry", key)
+	return type(m) == "table" and m.app ~= false
+end
+
+-- "Add to crew" on an offer heard: the usual crew offer (they tap Yes in their Wuber), and what they offered is dealt with.
+function Acts.add(o)
+	local cl = CL()
+	local here = joined(o.key)
+	local sent = not here and WizardMod.offer(o.name)
+	if (sent or here) and cl then cl.DropOffer(o.key) end
+	return redraw(sent, here and "changed" or "failed")
+end
+
+-- The same for one of the clickers available, who stays in that list ("Offered").
+function Acts.offer(r)
+	if joined(r.key) then return redraw(false, "changed") end
+	local sent = WizardMod.offer(r.name)
+	if sent then Mod.page.added[r.key] = GetTime() end
+	return redraw(sent, "failed")
+end
+
+-- "Offer to click": one whisper to the Warlock the row showed.
+function Acts.click(o)
+	local cl = CL()
+	local ok, why = false, "off"
+	if cl then ok, why = cl.Offer(o.key) end
+	if ok and UI.Toast then UI.Toast(WORDS.sent, "info") end
+	return redraw(ok, why)
+end
+
+-- "I can click", on or off.
+function Acts.can(on)
+	local cl = CL()
+	local ok, why = false, "off"
+	if cl then ok, why = cl.Available(on) end
+	return redraw(ok, why)
+end
+
+-- [end]
 
 -- (2.5.3) a wrapped line; Chinese is written without spaces, so there it may also break between characters (as T.Para)
 local function wrapText(fs)
@@ -110,12 +349,7 @@ end
 local board = nil
 
 local function offerKey(key)
-	local cl = CL()
-	if not (key and cl) then return false end
-	local ok = cl.Offer(key)
-	if ok and UI.Toast then UI.Toast(WORDS.sent, "info") end
-	UB.Update()
-	return ok
+	return key ~= nil and Acts.click({ key = key })
 end
 
 local function shiftCopy(rec, anchor)
@@ -273,58 +507,6 @@ UB.Board = function() return board end
 -- (3.0.0) Drawn like the rest of the page: a row with the switch, then a row for each offer, every one a card of the look's own. What it
 -- says is askData, its clicks are Mod.Acts, and no row takes a click just after another one went (UI.Still).
 
-local function redraw()
-	if D.Refresh then D.Refresh(true) end
-	UB.Update()
-end
-
-Mod.Acts = {}
-local added = {} -- key -> GetTime() of our crew offer to one of the clickers available (the row says Offered for a minute)
-
-function Mod.Acts.ask(on)
-	local cl = CL()
-	if cl then cl.Ask(on) end
-	redraw()
-	return cl ~= nil and cl.Asking() == on -- (false: the switch goes back)
-end
-
--- "Add to crew": the usual crew offer (they tap Yes in their Wuber), and what they offered is dealt with
-function Mod.Acts.add(o)
-	local sent = WizardMod.offer(o.name)
-	if sent then
-		local cl = CL()
-		if cl then cl.DropOffer(o.key) end
-	end
-	redraw()
-	return sent
-end
-
--- the same for one of the clickers available, who stays in that list ("Offered")
-function Mod.Acts.offer(r)
-	local sent = WizardMod.offer(r.name)
-	if sent then added[r.key] = GetTime() end
-	UB.Update()
-	return sent
-end
-
--- askData(cl, out, line) -> out: the rows from the top down, the switch's own and one for each offer heard
-local function askData(cl, out, line)
-	local asking = cl.Asking()
-	local top = UI.ItemAt(out, 1, "ask")
-	top.title, top.sub, top.icon = WORDS.askTitle, line, "click"
-	top.switch = WizardMod.Button(top.switch, WORDS.askTitle, "ask", not asking, WORDS.askDesc)
-	top.switch.on = asking
-	local n = 1
-	for _, o in ipairs(asking and cl.Offers() or {}) do
-		n = n + 1
-		local it = UI.ItemAt(out, n, o.key)
-		it.name, it.title, it.sub, it.icon = o.name, W.ShowName(o.name, "clicker", "as"), WORDS.wantsTo, "click"
-		it.offer = WizardMod.Button(it.offer, WORDS.add, "add", WizardMod.Carry(it.offer, o.key, o.name),
-			L["Sends them a crew offer. They tap Yes in their Wuber."])
-	end
-	return UI.CutAfter(out, n)
-end
-
 local OFFER = { "title", "sub", "icon", "offer", "name" }
 
 local function offerRow(host, still)
@@ -399,45 +581,6 @@ end
 -- short) and "I can click" (anyone). Built the first time they show; plain addon clicks (no protected action).
 ---------------------------------------------------------------------------
 
-local function DRV()
-	local DR = W.Drive
-	return type(DR) == "table" and DR or nil
-end
-
-local function drCall(DR, name, ...)
-	local fn = DR and DR[name]
-	if type(fn) ~= "function" then return nil end
-	local ok, v = pcall(fn, ...)
-	if ok then return v end
-	return nil
-end
-
--- What the Warlock's card shows: "asking" (the switch and offers), "button" (I need clickers), "why" and the plain
--- reason (in someone's crew, an old summoning addon drives), or nil (not a Warlock, or no need: the crew is complete, a
--- ride is going on).
-local function needState(cl)
-	local DR = DRV()
-	if not (DR and drCall(DR, "IsWarlock") == true) then return nil end
-	if cl.Asking() then return "asking" end
-	local lock = drCall(DR, "Lock")
-	if lock then return "why", D.OPEN_WHY and D.OPEN_WHY[lock] or nil end
-	if drCall(DR, "IsCaptain") == false then return "why", WORDS.needCrew end
-	local ok, why = cl.CanAsk()
-	if ok or why == "off" then return "button" end
-	return nil
-end
-
--- "I need clickers" (a click): sell mode, open by the Drive tab's own path (paused while the crew is short) and ask.
-local function onNeed()
-	local cl, DR = CL(), DRV()
-	if not (cl and DR) then return end
-	if drCall(DR, "Mode") ~= "sell" then drCall(DR, "SetMode", "sell") end
-	if drCall(DR, "IsOpen") ~= true and D.SetOnline then D.SetOnline(true, true) end
-	cl.Ask(true)
-	if D.Refresh then D.Refresh(true) end
-	UB.Update()
-end
-
 -- Asking: as on the Crew page, with a line of its own. Before that one card: the question, and the button or why there is none.
 local function needCard(parent, still)
 	local card = crewCard(parent, still)
@@ -447,7 +590,7 @@ local function needCard(parent, still)
 	call.title = c:Add(T.Text(c.body, "body", "white", "LEFT", "bold"))
 	card.why = c:Add(T.Text(c.body, "sub", "quiet", "LEFT", "regular"))
 	card.ask = c:Add(T.Pill(c.body, WORDS.needBtn, "primary"))
-	card.ask:SetScript("OnClick", onNeed)
+	card.ask:SetScript("OnClick", function() UI.Act(Mod, "need") end)
 	card.call = card.column:Add(call)
 	return card
 end
@@ -526,7 +669,7 @@ function UB.DrawAvail(b, cl, y)
 		row.off = r == nil
 		row.avail = r
 		if r then
-			local sent = added[r.key] ~= nil and t - added[r.key] < 60
+			local sent = Mod.page.added[r.key] ~= nil and t - Mod.page.added[r.key] < 60
 			row:SetTitle(W.ShowName(r.name, "clicker", "as"))
 			row:SetSub(r.place .. DOT .. ageText(r.age))
 			if row.button then
