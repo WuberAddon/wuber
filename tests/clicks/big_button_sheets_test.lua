@@ -5,7 +5,6 @@ local T = ...
 local H, test = T.H, T.test
 local B = assert(loadfile(T.dir .. "/lib/big_button.lua"))(T)
 local C = assert(loadfile(T.dir .. "/lib/click_scenes.lua"))(T)
-local red = dofile(T.dir .. "/lib/known_red.lua")(T)
 
 for _, m in ipairs(B.MAPS) do
 	local function body()
