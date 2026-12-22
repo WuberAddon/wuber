@@ -295,6 +295,7 @@ drawn	Clean pickup
 drawn	Clear
 drawn	Click a size: the window changes at once. You can change it any time in Settings, This window.
 drawn	Click to help
+drawn	Click to see this driver.
 drawn	Clickers
 drawn	Clickers available
 drawn	Clickers offline: %s
@@ -580,6 +581,7 @@ drawn	No driver is open to %s right now.
 drawn	No driver right now
 drawn	No driver yet
 drawn	No drivers online
+drawn	No flight discovered here yet.
 drawn	No friends around? Press %s on the %s tab. In %s, the raiders click.
 drawn	No moving it by accident.
 drawn	No need to tell them about it

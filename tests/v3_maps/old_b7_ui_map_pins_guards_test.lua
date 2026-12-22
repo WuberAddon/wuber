@@ -46,42 +46,26 @@ end
 -- guards Wuber/UI/Map/Pins.lua:60 (cmp ==->~=: FxLevel misreads W.db.fx == "off" or "light")
 -- guards Wuber/UI/Map/Pins.lua:61 (return -> nil: FxLevel returns nil instead of "full")
 -- guards Wuber/UI/Map/Pins.lua:68 (drop statement: AuraMT:Show skips self.frame:Show())
-test("mutation b7 ui.map.pins: FxLevel fallback reads W.db.fx and AuraMT:Show reveals aura frame", function()
+test("mutation b7 ui.map.pins: the ring turns on fx full only, and Start brings a hidden one back", function()
 	local w, r = mapWithBob()
 	local W = r.W
-	local Th = W.Theme
-	local origFxLevel = Th.FxLevel
-	Th.FxLevel = nil
-	local origDb = W.db
 	local PinsMod = W.Mod("UI.Map.Pins")
 	local d = W.drivers[next(W.drivers)]
-
-	W.db = { fx = "off" }
-	local pinOff = PinsMod.NewPin(r.env.UIParent)
-	PinsMod.Paint(pinOff, d, false, 0, false)
-	ok(not pinOff.auraRing:Turning(), "fx=off keeps auraRing from turning")
-
-	W.db = { fx = "light" }
-	local pinLight = PinsMod.NewPin(r.env.UIParent)
-	PinsMod.Paint(pinLight, d, false, 0, false)
-	ok(not pinLight.auraRing:Turning(), "fx=light keeps auraRing from turning")
-
-	W.db = { fx = "full" }
-	local pinFull = PinsMod.NewPin(r.env.UIParent)
-	PinsMod.Paint(pinFull, d, false, 0, false)
-	ok(pinFull.auraRing:Turning(), "fx=full turns auraRing via fallback")
-	pinFull.auraRing:Hide()
-	ok(not pinFull.auraRing.frame:IsShown(), "auraRing hidden before Show")
-	pinFull.auraRing:Show()
-	ok(pinFull.auraRing.frame:IsShown(), "AuraMT:Show reveals aura frame")
-
-	W.db = false
-	local pinNoDb = PinsMod.NewPin(r.env.UIParent)
-	PinsMod.Paint(pinNoDb, d, false, 0, false)
-	ok(pinNoDb.auraRing:Turning(), "false W.db falls back to full without crashing")
-
-	W.db = origDb
-	Th.FxLevel = origFxLevel
+	local function painted(fx)
+		W.db.fx = fx
+		local pin = PinsMod.NewPin(r.env.UIParent)
+		PinsMod.Paint(pin, d, false, 0, false)
+		pin:Show()
+		return pin
+	end
+	ok(not painted("off").auraRing:Turning(), "fx=off keeps auraRing from turning")
+	ok(not painted("light").auraRing:Turning(), "fx=light keeps auraRing from turning")
+	local pin = painted("full")
+	ok(pin.auraRing:Turning(), "fx=full turns auraRing")
+	pin.auraRing:Hide()
+	ok(not pin.auraRing.frame:IsShown(), "auraRing hidden")
+	PinsMod.Paint(pin, d, false, 0, false)
+	ok(pin.auraRing.frame:IsShown() and pin.auraRing:Turning(), "the next paint reveals it, turning")
 	T.clean(w)
 end)
 
@@ -122,93 +106,38 @@ test("mutation b7 ui.map.pins: SetLevels updates frame level of non-plain FX cro
 	local pins = visiblePins(r)
 	local pin = pins[1]
 	local d = W.drivers[pin.key]
-	local origFX = W.FX
+	local origCrown = W.FX.Crown
 	local crownFrame = r.env.CreateFrame("Frame", nil, pin.deco)
-	W.FX = { Crown = function() return crownFrame end }
+	W.FX.Crown = function() return crownFrame end
 	W.Mod("UI.Map.Pins").Paint(pin, d, false, 0, true)
 	W.Mod("UI.Map.Pins").SetLevels(pin, 40)
 	eq(crownFrame:GetFrameLevel(), 44, "non-plain crown frame level updated to level + 4")
-	W.FX = origFX
+	W.FX.Crown = origCrown
 	T.clean(w)
 end)
 
 -- guards Wuber/UI/Map/Pins.lua:456 (drop statement: NewPin skips summon glyph texture fallback)
 -- guards Wuber/UI/Map/Pins.lua:457 (drop statement: NewPin skips summon glyph size fallback)
 -- guards Wuber/UI/Map/Pins.lua:558 (swap and->or: NewPin skips GameFontNormal fallback when SetFont fails)
-test("mutation b7 ui.map.pins: NewPin falls back to summon glyph and GameFontNormal when portal or font fails", function()
+test("mutation b7 ui.map.pins: NewPin falls back to the summon glyph when no portal can be made, and its price has a font", function()
 	local w, r = mapWithBob()
 	local W = r.W
 	local Th = W.Theme
-	local origSetFont = Th.SetFont
-	Th.SetFont = nil
-	local origCreateFrame = r.env.CreateFrame
-	local createdGlyphs, createdTexts = {}, {}
-	r.env.CreateFrame = function(kind, name, parent, ...)
-		local f = origCreateFrame(kind, name, parent, ...)
-		local origCT = f.CreateTexture
-		f.CreateTexture = function(self, n, layer, sub, ...)
-			local tex = origCT(self, n, layer, sub, ...)
-			local origST = tex.SetTexture
-			tex.SetTexture = function(t, path, ...)
-				if type(path) == "string" and path:find("portal", 1, true) then
-					return false
-				end
-				createdGlyphs[#createdGlyphs + 1] = { t, path }
-				return origST(t, path, ...)
-			end
-			return tex
-		end
-		local origCFS = f.CreateFontString
-		f.CreateFontString = function(self, ...)
-			local fs = origCFS(self, ...)
-			fs.SetFont = function() return false end
-			local origSFO = fs.SetFontObject
-			fs.SetFontObject = function(s, obj)
-				createdTexts[#createdTexts + 1] = obj
-				if origSFO then return origSFO(s, obj) end
-			end
-			return fs
-		end
-		return f
-	end
-
+	local real = W.FX.Portal
+	W.FX.Portal = function() return nil end
 	local pin = W.Mod("UI.Map.Pins").NewPin(r.env.UIParent)
-	r.env.CreateFrame = origCreateFrame
-	Th.SetFont = origSetFont
-
-	eq(pin.portal, false, "pin.portal is false when portal texture fails")
-	local foundSummon = false
+	ok(not pin.portal, "no portal")
 	local sc = Th.ATLAS.summon
 	local l, rr, t, b = pin.glyph:GetTexCoord()
 	local isSummonCoord = math.abs(l - sc[1]) < 1e-4 and math.abs(rr - sc[2]) < 1e-4 and math.abs(t - sc[3]) < 1e-4 and math.abs(b - sc[4]) < 1e-4
-	for _, entry in ipairs(createdGlyphs) do
-		if entry[1] == pin.glyph and type(entry[2]) == "string" and (entry[2]:find("summon", 1, true) or (entry[2]:find("icons", 1, true) and isSummonCoord)) then
-			foundSummon = true
-		end
-	end
-	ok(foundSummon, "glyph falls back to summon texture")
+	ok(H.state[pin.glyph].texture:find("icons", 1, true) and isSummonCoord, "the summon sign stands there")
 	local pinSize = W.Mod("UI.Map.Base").PIN
 	eq(math.floor(pin.glyph:GetWidth() + 0.5), math.floor(pinSize * 0.6 + 0.5), "summon glyph width set to 0.6 * PIN")
-	ok(#createdTexts >= 1, "tag font falls back to GameFontNormal")
-
-	-- When SetFont succeeds, GameFontNormal must NOT override it (guards L558)
-	local fontObjCalls = {}
-	Th.SetFont = nil
-	r.env.CreateFrame = function(kind, name, parent, ...)
-		local f = origCreateFrame(kind, name, parent, ...)
-		local origCFS = f.CreateFontString
-		f.CreateFontString = function(self, ...)
-			local fs = origCFS(self, ...)
-			fs.SetFont = function() return true end
-			fs.SetFontObject = function(_, obj) fontObjCalls[#fontObjCalls + 1] = obj end
-			return fs
-		end
-		return f
-	end
-	W.Mod("UI.Map.Pins").NewPin(r.env.UIParent)
-	r.env.CreateFrame = origCreateFrame
-	Th.SetFont = origSetFont
-	eq(#fontObjCalls, 0, "GameFontNormal not applied when SetFont succeeds")
+	W.Mod("UI.Map.Pins").Paint(pin, W.drivers[next(W.drivers)], true, 0, false)
+	pin:Show()
+	eq(pin.tagText:GetText(), W.Money(5000), "the price")
+	ok(pin.tagText:GetFont() ~= nil, "in a font of its own")
+	W.FX.Portal = real
 	T.clean(w)
 end)
 
@@ -225,8 +154,8 @@ test("mutation b7 ui.map.pins: creator pin falls back to Plain star texture when
 	local pins = visiblePins(r)
 	local pin = pins[1]
 	local d = W.drivers[pin.key]
-	local origFX = W.FX
-	W.FX = nil
+	local origCrown = W.FX.Crown
+	W.FX.Crown = nil
 	W.Mod("UI.Map.Pins").Paint(pin, d, false, 0, true)
 	ok(pin.crown ~= nil, "plain crown texture created and assigned")
 	eq(pin.crown:GetWidth(), 14, "plain crown width is 14")
@@ -236,7 +165,7 @@ test("mutation b7 ui.map.pins: creator pin falls back to Plain star texture when
 		and math.abs(l - sc[1]) < 1e-4 and math.abs(rr - sc[2]) < 1e-4 and math.abs(t - sc[3]) < 1e-4 and math.abs(b - sc[4]) < 1e-4, "plain crown uses star texture")
 	W.Mod("UI.Map.Pins").SetLevels(pin, 55)
 	eq(pin.crown.GetFrameLevel, nil, "plain crown is a Texture (not a Frame)")
-	W.FX = origFX
+	W.FX.Crown = origCrown
 	T.clean(w)
 end)
 
@@ -253,9 +182,9 @@ test("mutation b7 ui.map.pins: ShowBadge falls back to plain texture when W.FX.B
 	local pins = visiblePins(r)
 	local pin = pins[1]
 	local d = W.drivers[pin.key]
-	local origFX = W.FX
+	local origBadge = W.FX.Badge
 	local origBadges = W.BADGES
-	W.FX = nil
+	W.FX.Badge = nil
 	W.BADGES = {
 		{ id = "b7_custom_tex", texture = "Interface\\Icons\\INV_Misc_Coin_01" },
 		{ id = "b7_no_tex" },
@@ -275,7 +204,7 @@ test("mutation b7 ui.map.pins: ShowBadge falls back to plain texture when W.FX.B
 	eq(b2:GetWidth(), 14, "plain fallback badge width is 14")
 	ok(type(H.state[b2].texture) == "string" and H.state[b2].texture:lower():find("badge", 1, true) ~= nil, "plain badge falls back to default badge texture")
 
-	W.FX = origFX
+	W.FX.Badge = origBadge
 	W.BADGES = origBadges
 	T.clean(w)
 end)

@@ -1,12 +1,11 @@
 -- Module: UI.Map.Base
--- Purpose: World-map constants, colours, guarded helpers, OpenMap and Blizzard map positions, the driver
+-- Purpose: World-map constants, colours that read on the map, guarded helpers, OpenMap and Blizzard map positions, the driver
 --   list for pins.
 -- API: W.Map, M.focus
--- Internals: AMBER, Accent, BRIGHT, BadgeInfo, BlizzardPos, CHOSEN_LEVEL, CREATOR_LEVEL, CREATOR_SCALE,
---   Canvas, Chosen, ClickOver, DOT, Driver, Drivers, FILL, FLOW, GAP, GLIDE_ZOOM, GOLD, IsFav, LEVEL_ABOVE, MAGENTA,
---   MAX_DOTS, MEDIA, MUTED, MapShown, MapXY, NewFrame, OM, OMHas, OpenMapPos, PAUSED, PIN, PinsOn, PriceRanks,
---   Prominence, ROUTE, STATE_LEVEL, ScaleTo, Seed, ShownMapID, Stitched, TEXT, TICK, Text, VIOLET, World,
---   WorldUV, XY, call, hex, pins, plainIcon
+-- Internals: BadgeInfo, BlizzardPos, CHOSEN_LEVEL, CREATOR_LEVEL, CREATOR_SCALE, Canvas, Chosen, ClickOver, DOT, Driver,
+--   Drivers, FLOW, GAP, GLIDE_ZOOM, IsFav, LEVEL_ABOVE, MAX_DOTS, MEDIA, MapShown, MapXY, NewFrame, OM, OMHas, OnMap,
+--   OpenMapPos, PIN, Pic, PinsOn, PriceRanks, Prominence, ROUTE, STATE_LEVEL, ScaleTo, Seed, ShownMapID, Stitched, TICK, Text,
+--   World, WorldUV, XY, call, pins, plainIcon
 -- Uses: (none: Core via W)
 -- Later: (none)
 -- Events: listens (none); fires (none)
@@ -15,12 +14,11 @@
 -- From: Map.lua 1-381 (its pin and tick state locals, lines 68-71, moved to UI.Map.Map) (Wuber 2.2.1)
 --
 -- Wuber: drivers on the world map, both on Blizzard's map and on OpenMap's stitched map.
--- Each driver is a round pin (black circle, white summon glyph, grey while busy or paused).
--- The cheaper an open driver, the stronger its violet glow (W.Prominence); the creator's pin
--- is bigger, crowned, gold-ringed and sparkles. Badges, favourite hearts; hidden drivers are
--- not drawn. Hover: who, where to, how much. Click: the Wuber window opens on Confirm for
--- that driver; nothing else is closed. While a ride is under way (requesting..portal) an
--- animated dotted violet line runs from the rider to the destination.
+-- (3.0.0) Each driver is a small portal in a dark disc, turning, in the theme's colour: wide open while they are open, half shut while
+-- busy, shut while paused. Round an open one runs a light; the cheaper, the stronger its glow (W.Prominence). A very low price is a plain
+-- pin. The creator's pin is bigger, crowned and gold. Badges, favourite hearts; hidden drivers are not drawn. Hover: who, where to,
+-- how much. Click: the Wuber window opens on Confirm for that driver; nothing else is closed. While a ride is under way
+-- (requesting..portal) a dotted line flows from the rider to the destination.
 --
 -- W.Map.Refresh()            redraw the pins and the route (cheap; nothing while the map is closed)
 -- W.Map.ShowDriver(key)      open the world map on that driver (OpenMap: glide there)
@@ -62,27 +60,28 @@ local MAX_DOTS = 40      -- route dots per line, at most
 local FLOW = 0.7         -- seconds for the dots to flow one gap
 local CREATOR_SCALE = 1.3
 
--- the accent: violet to magenta, as the Wuber icon
-local function hex(h)
-	return { tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255 }
+-- (3.0.0) What lies on the game's map lies on a picture nobody can choose, light in one place and dark in the next. So a pin, a ring and
+-- the route have a dark line of their own round them, and their colour is the theme's hue at its brightest: OnMap("accent") -> r, g, b.
+-- Gold is the gold of what stands on black (the look's island.tag): a light theme's own gold is a brown.
+local function OnMap(role)
+	local T = W.Theme
+	local r, g, b
+	if role == "gold" then
+		local c = T.Look("island.tag")
+		return c[1], c[2], c[3]
+	end
+	r, g, b = T.RGB(role)
+	local hi = math.max(r, g, b, 0.01)
+	return r / hi, g / hi, b / hi
 end
--- (design round 4) the colours are Wuber's tokens (T.C): the route and rings violet, gold for prices only; the hex is the
--- fallback if the theme is not there
-local function tok(name, fallback)
-	local C = W.Theme and W.Theme.C
-	local c = C and C[name]
-	if type(c) == "table" then return { c[1], c[2], c[3] } end
-	return hex(fallback)
+-- Pic(frame, new, old, size, layer, sub): one of the version 3 pictures (Media/v3), until the game's restart the older one
+local function Pic(frame, new, old, size, layer, sub)
+	local t = frame:CreateTexture(nil, layer, nil, sub)
+	t:SetTexture(MEDIA .. (new and W.Theme.HasArt() and "v3\\" .. new or old))
+	if size then t:SetSize(size, size) end
+	t:SetPoint("CENTER", frame, "CENTER", 0, 0)
+	return t
 end
-local VIOLET = tok("accent", "A974F5")
-local MAGENTA = tok("magenta", "A974F5")
-local BRIGHT = tok("accent", "A974F5")
-local GOLD = tok("gold", "F9C53E")
-local AMBER = tok("amber", "F9A23E")
-local PAUSED = tok("off", "8B83AC")
-local FILL = tok("panel", "181630")    -- the pin: black-violet
-local TEXT = tok("white", "F2EEFF")
-local MUTED = tok("muted", "ABA5C9")
 
 -- open drivers draw above busy ones, busy above paused, the creator above them, the chosen on top
 local STATE_LEVEL = { open = 12, busy = 6, paused = 0 } -- each pin uses six levels
@@ -454,20 +453,6 @@ local function Text(v, fallback)
 	return W.Str(v) or fallback
 end
 
--- violet to magenta across a texture (falls back to plain violet)
-local function Accent(t, alpha)
-	local done = false
-	if type(CreateColor) == "function" then
-		done = pcall(t.SetGradient, t, "HORIZONTAL", CreateColor(VIOLET[1], VIOLET[2], VIOLET[3], alpha),
-			CreateColor(MAGENTA[1], MAGENTA[2], MAGENTA[3], alpha))
-	end
-	if not done and t.SetGradientAlpha then
-		done = pcall(t.SetGradientAlpha, t, "HORIZONTAL", VIOLET[1], VIOLET[2], VIOLET[3], alpha,
-			MAGENTA[1], MAGENTA[2], MAGENTA[3], alpha)
-	end
-	if not done then t:SetVertexColor(VIOLET[1], VIOLET[2], VIOLET[3], alpha) end
-end
-
 local function ScaleTo(a, from, to)
 	local f = a.SetScaleFrom or a.SetFromScale
 	local t = a.SetScaleTo or a.SetToScale
@@ -476,9 +461,6 @@ local function ScaleTo(a, from, to)
 end
 
 -- internals other modules use (bound at load by later modules, or called late)
-Mod.AMBER = AMBER
-Mod.Accent = Accent
-Mod.BRIGHT = BRIGHT
 Mod.BadgeInfo = BadgeInfo
 Mod.BlizzardPos = BlizzardPos
 Mod.CHOSEN_LEVEL = CHOSEN_LEVEL
@@ -490,25 +472,22 @@ Mod.ClickOver = ClickOver
 Mod.DOT = DOT
 Mod.Driver = Driver
 Mod.Drivers = Drivers
-Mod.FILL = FILL
 Mod.FLOW = FLOW
 Mod.GAP = GAP
 Mod.GLIDE_ZOOM = GLIDE_ZOOM
-Mod.GOLD = GOLD
 Mod.IsFav = IsFav
 Mod.LEVEL_ABOVE = LEVEL_ABOVE
-Mod.MAGENTA = MAGENTA
 Mod.MAX_DOTS = MAX_DOTS
 Mod.MEDIA = MEDIA
-Mod.MUTED = MUTED
 Mod.MapShown = MapShown
 Mod.MapXY = MapXY
 Mod.NewFrame = NewFrame
 Mod.OM = OM
 Mod.OMHas = OMHas
+Mod.OnMap = OnMap
 Mod.OpenMapPos = OpenMapPos
-Mod.PAUSED = PAUSED
 Mod.PIN = PIN
+Mod.Pic = Pic
 Mod.PinsOn = PinsOn
 Mod.PriceRanks = PriceRanks
 Mod.Prominence = Prominence
@@ -518,14 +497,11 @@ Mod.ScaleTo = ScaleTo
 Mod.Seed = Seed
 Mod.ShownMapID = ShownMapID
 Mod.Stitched = Stitched
-Mod.TEXT = TEXT
 Mod.TICK = TICK
 Mod.Text = Text
-Mod.VIOLET = VIOLET
 Mod.World = World
 Mod.WorldUV = WorldUV
 Mod.XY = XY
 Mod.call = call
-Mod.hex = hex
 Mod.pins = pins
 Mod.plainIcon = plainIcon
