@@ -387,6 +387,8 @@ local function drawCount(b, count)
 	if count > 0 then b.count:SetText(tostring(count)) end
 end
 
+local STILL = { running = false } -- the pulse until the button first calls the player: its rings are 23 KB nobody needs at login
+
 local function buildMinimap()
 	if ui.minimap or type(Minimap) ~= "table" then return end
 	local b = CreateFrame("Button", "WuberMinimapButton", Minimap)
@@ -400,7 +402,7 @@ local function buildMinimap()
 	ui.minimapButton = b
 	drawFace(b)
 	drawSigns(b)
-	b.pulse = A.Pulse(b, { size = 64, colour = "magenta", alpha = 0.8, period = 1.2, rings = 2, start = false })
+	b.pulse = STILL
 	safeScript(b, "OnClick", click)
 	safeScript(b, "OnDragStart", function(self)
 		self.dragging = true
@@ -433,6 +435,7 @@ function UI.FlashMinimap(on, colour)
 	if not b then return end
 	if on then
 		colour = colour or "magenta"
+		if b.pulse == STILL then b.pulse = A.Pulse(b, { size = 64, colour = colour, alpha = 0.8, period = 1.2, rings = 2, start = false }) end
 		if b.pulseColour ~= colour then
 			b.pulseColour = colour
 			b.pulse:SetColor(colour)

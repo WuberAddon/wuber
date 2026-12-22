@@ -490,15 +490,16 @@ local function toastPlace()
 end
 UI.ToastPlace = function() toastPlace() return toastX, toastTop end
 
--- A screen so full that no place is clear of them all, or a button that has just come up under a toast: UI.Cover is told, so that a
--- click on the toast's words never goes to an invisible button under them.
+-- UI.Cover is told of every toast from its first frame until it is hidden. So an invisible button is never laid over a toast, not even
+-- one that comes up under it, and a click on the toast's words never goes to it. Told again when a button comes under it or is free
+-- again: the button is looked at then.
 local function tellCover(buttons, sw, sh)
 	if type(UI.Cover) ~= "function" then return end
 	for _, t in ipairs(toasts) do
-		local over = touches(buttons, sw / 2 + toastX - t.w / 2, sh + (t.curY or t.targetY or toastTop) - t.h, t.w, t.h)
-		if over ~= (t.covers == true) then
+		local over = touches(buttons, sw / 2 + t.curX - t.w / 2, sh + t.curY - t.h, t.w, t.h)
+		if over ~= t.covers then
 			t.covers = over
-			W.Safe("toasts", UI.Cover, t, over)
+			W.Safe("toasts", UI.Cover, t, true)
 		end
 	end
 end
@@ -512,19 +513,22 @@ local function layoutToasts()
 	for i, t in ipairs(toasts) do t.targetY = toastY(i) end
 	if toastHost then toastHost:Show() end
 end
-local function putAt(t, y)
-	t.curY, t.curX = y, toastX
+local function putAt(t, x, y)
+	t.curX, t.curY = x, y
 	t:ClearAllPoints()
-	t:SetPoint("TOP", UIParent, "TOP", toastX, y)
+	t:SetPoint("TOP", UIParent, "TOP", x, y)
 end
 -- a slide from this height to its place, unless it would pass over one of the buttons on the way (or nothing may move): then it is there
 local function slideFrom(t, y, buttons, sw, sh)
 	local low, high = math.min(y, t.targetY) - t.h, math.max(y, t.targetY)
 	if T.ReduceMotion() or not sw or touches(buttons, sw / 2 + toastX - t.w / 2, sh + low, t.w, high - low) then y = t.targetY end
-	putAt(t, y)
+	putAt(t, toastX, y)
 end
 
-local function removeToast(t, quick)
+-- how long the place of a toast that was clicked over a button still takes clicks: the second half of a double-click asks nobody
+local TWICE = 0.6
+-- clicked: it goes because the player clicked it
+local function removeToast(t, quick, clicked)
 	for i, x in ipairs(toasts) do
 		if x == t then
 			table.remove(toasts, i)
@@ -532,20 +536,50 @@ local function removeToast(t, quick)
 		end
 	end
 	t.token = (t.token or 0) + 1
-	A.FadeOut(t, quick and 0.1 or 0.22, function()
+	local stays = clicked and t.covers
+	local function gone()
 		t:Hide()
-		if t.covers then
-			t.covers = nil
-			W.Safe("toasts", UI.Cover, t, false)
-		end
+		t:SetAlpha(1)
+		t.covers = nil
+		if type(UI.Cover) == "function" then W.Safe("toasts", UI.Cover, t, false) end
 		if t.undoFn then t.undoFn, t.onClick = nil, nil end -- (decisions N) the reset is final: what it removed is forgotten
 		toastPool[#toastPool + 1] = t
-	end)
+	end
+	A.FadeOut(t, quick and 0.1 or 0.22, function()
+		if stays then W.After(TWICE, gone) else gone() end
+	end, stays)
 	layoutToasts()
 end
 local function isUp(t)
 	for _, x in ipairs(toasts) do if x == t then return true end end
 	return false
+end
+
+-- the mouse is on a toast that has come to its place: none moves away from under it (a click on its way would hit what lies there)
+local function mouseOnToast()
+	for _, t in ipairs(toasts) do
+		if t.landed and Try(t, "IsMouseOver") == true then return true end
+	end
+	return false
+end
+
+-- the window opened, closed or moved while a toast is up, or a button came: each finds its place again
+local function lookRound(held)
+	if held then
+		local ue, sw, sh = N(Try(UIParent, "GetEffectiveScale")), N(Try(UIParent, "GetWidth")), N(Try(UIParent, "GetHeight"))
+		if ue and ue > 0 and sw and sh then tellCover(buttonBoxes(ue), sw, sh) end
+		return
+	end
+	local buttons, sw, sh = toastPlace()
+	if not sw then return end
+	for i, t in ipairs(toasts) do
+		local y, there = toastY(i), t.curX == toastX -- (each asks where it stands itself: a second toast may have moved the place already)
+		if y ~= t.targetY or not there then
+			t.targetY = y
+			slideFrom(t, there and t.curY or y, buttons, sw, sh)
+		end
+	end
+	tellCover(buttons, sw, sh)
 end
 
 local function buildToastHost()
@@ -555,27 +589,21 @@ local function buildToastHost()
 	toastHost:Hide()
 	safeScript(toastHost, "OnUpdate", function(self, elapsed)
 		elapsed = elapsed or 0
-		-- the window opened, closed or moved while a toast is up, or a button came: find its place again (4 times a second)
+		local held = mouseOnToast()
 		self.acc = (self.acc or 0) + elapsed
-		if self.acc >= 0.25 and #toasts > 0 then
-			self.acc = 0
-			local ox = toastX
-			local buttons, sw, sh = toastPlace()
-			for i, t in ipairs(toasts) do
-				local y = toastY(i)
-				if y ~= t.targetY or ox ~= toastX then
-					t.targetY = y
-					if sw then slideFrom(t, ox == toastX and t.curY or y, buttons, sw, sh) end
-				end
-			end
-			if sw then tellCover(buttons, sw, sh) end
+		if #toasts > 0 and (held or self.acc >= 0.25) then -- (4 times a second; in every frame while the mouse is on one)
+			self.acc = held and 0.25 or 0
+			lookRound(held)
 		end
 		local k, moving = math.min(1, elapsed * 12), false
 		for _, t in ipairs(toasts) do
-			if math.abs(t.curY - t.targetY) > 0.5 then
-				moving = true
-				putAt(t, t.curY + (t.targetY - t.curY) * k)
-			elseif t.curY ~= t.targetY then putAt(t, t.targetY) end
+			if t.curY == t.targetY then t.landed = true
+			elseif not (held and t.landed) then
+				if math.abs(t.curY - t.targetY) > 0.5 then
+					moving = true
+					putAt(t, t.curX, t.curY + (t.targetY - t.curY) * k)
+				else putAt(t, t.curX, t.targetY) end
+			end
 			if t.life:IsShown() then
 				t.left = math.max(0, t.left - elapsed)
 				t.life:SetWidth(math.max(1, (t.w - 2 * TOAST.right - 12) * t.left / t.stay))
@@ -648,8 +676,9 @@ local function buildToast()
 	t.actions, t.pills = {}, {}
 	t:RegisterForClicks("LeftButtonUp")
 	safeScript(t, "OnClick", function(self)
+		if not isUp(self) then return end -- (it is on its way out: the second half of a double-click)
 		local fn = self.onClick
-		removeToast(self, true)
+		removeToast(self, true, true)
 		if fn then fn() else UI.Toggle(true) end
 	end)
 	T.Tip(t, "Wuber", function(self)
@@ -674,7 +703,7 @@ local function makePill(t, style)
 	safeScript(b, "OnClick", function(self)
 		local fn = self.fn
 		self.fn = nil
-		if isUp(t) then removeToast(t, true) end
+		if isUp(t) then removeToast(t, true, true) end
 		if fn then fn() end
 	end)
 	return b
@@ -706,7 +735,7 @@ local function drawToast(text, kind, spec, fill)
 	if not toastHost then buildToastHost() end
 	local t = table.remove(toastPool) or buildToast()
 	t.message, t.kind, t.spec, t.tip = text, kind, spec, nil
-	t.undoFn, t.most, t.longest, t.covers = nil, nil, nil, nil
+	t.undoFn, t.most, t.longest, t.covers, t.landed = nil, nil, nil, nil, nil
 	noPills(t)
 	fill(t)
 	drawMedal(t)
@@ -898,7 +927,7 @@ local function runUndo(t)
 	local fn = t.undoFn
 	if not fn then return end
 	t.undoFn, t.onClick = nil, nil
-	if isUp(t) then removeToast(t, true) end
+	if isUp(t) then removeToast(t, true, true) end
 	fn()
 end
 
