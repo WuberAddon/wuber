@@ -105,16 +105,16 @@ end)
 
 test("v3 drivers rows: a right click offers the heart and hiding, in Advanced only", function()
 	for _, simple in ipairs({ false, true }) do
-		local w, _, W, hear, show = rider({ simple = simple })
+		local w, r, W, hear, show = rider({ simple = simple })
 		hear("Mia Runner", "Undercity", 12500)
 		local row = show()["mia runner"]
-		row:Click("RightButton")
+		r:clickOn(row, "RightButton")
 		w:advance(0.5)
 		eq(W.UI.state.screen, "home")
 		local menu = W.Mod("UI.Rider.Cards").Menu()
 		eq(menu ~= nil, not simple)
 		if menu then
-			menu.hide:Click()
+			r:clickOn(menu.hide)
 			w:advance(1)
 			eq(W.IsHidden("mia runner"), true)
 			eq(W.UI.state.cards["mia runner"], nil)

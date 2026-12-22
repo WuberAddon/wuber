@@ -28,7 +28,8 @@ local FlowMod = W.Mod("Theme.Flow")
 local INNER, PAD = KitMod.INNER, KitMod.PAD
 local N, S, call = KitMod.N, KitMod.S, KitMod.call
 local now, safeScript, setShown, ui = KitMod.now, KitMod.safeScript, KitMod.setShown, KitMod.ui
-local T, UI = W.Theme, W.UI
+local T = W.Theme
+local UI = W.UI
 local A = T.Animate
 
 -- Favourites (W.ToggleFav / W.IsFav from Net, else W.db.favs directly).
