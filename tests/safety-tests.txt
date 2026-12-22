@@ -157,6 +157,9 @@ winners/net_requests_test 3
 winners/net_rides_test 16
 winners/merged_net_requests_test 3
 winners/net_provider_test 3
+v3_engine/bounty_served_test 12
+v3_engine/has_wuber_mark_test 7
+v3_engine/pure_reads_test 3
 
 # Guards that fail when a line of the summon, pay or message code is taken out
 mutation/* 1101
