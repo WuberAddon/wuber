@@ -1,1 +1,1 @@
-tests/v3_crew/today_test.lua  compared the data half with the old drawing, which is gone; pages_test asks that every shown word stands on the new pages
+tests/v3_crew/today_test.lua  compared the data half with the old drawing, which is gone; the gallery scenes crew and crew_wizard ask for the words each state must show
