@@ -72,7 +72,7 @@ local CUTS = {
 	{
 		label = "#268: the bounty card's Custom pick is not cut",
 		screens = { "home_bounty", "inflight" },
-		patterns = { "Home%.lua:%d+.-\"Custom\"" },
+		patterns = { "Confirm%.lua:%d+.-\"Custom\"" },
 		kind = "cut",
 		fmt = "what",
 	},

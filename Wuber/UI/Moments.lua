@@ -3,7 +3,7 @@
 --   from UI.Rider.Pay, to open the app on the pay screen), the milestone / level-up pop card (UI.Celebrate,
 --   UI.ShowNextPop), favourite/watch online toasts, the note that another addon accepts summons by itself (AS).
 -- API: UI.MilestoneIcon, UI.MilestoneTile, UI.MilestoneInfo, UI.ShowNextPop, UI.Celebrate, UI.RaincheckOffer, UI.RaincheckDate, UI.RankCard, UI.FirstFareCard, UI.PioneerClaimCard
--- Internals: onRide, buildOffer, buildOfferCard, wireOffer, rankHeld, wireRank, buildRankCard
+-- Internals: onRide (rideMoved, rideToast), buildOffer, buildOfferCard, wireOffer, rankHeld, wireRank, buildRankCard
 -- Uses: UI.Kit, UI.Rider.Ride
 -- Later: UI.Share, UI.WhatsNew (PlaceBeside), UI.Tips (NoteTabAsked)
 -- Events: listens login, RIDE, MILESTONE, FAV_ONLINE, WATCH_HIT, RAINCHECK, DRIVE_RANK, DRIVE_PAID, DRIVE, On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED; fires (none);
@@ -50,17 +50,21 @@ W.Listen("GIFTED", function(r)
 end)
 W.Listen("GIFT_NOPAY", function(r) UI.Toast(W.Lf("No need to pay: %s gifted this ride", giver(r)), "warn") end)
 
-local function onRide()
-	local rv = rideView()
-	if not rv then return end
+-- What a change of the ride DOES, apart from what is said about it. Returns true when the ride really moved on.
+local function rideMoved(rv)
 	-- the flight cost is quoted while the rider is still where they booked from
 	if rideActive(rv) and rv.rank <= RIDE_RANK.ingroup then UI.FlightQuote(rv) end
 	if rv.state == "done" then UI.CountFlightSaved(rv) end
 	local seen = ui.toasted[rv.id]
 	local mark = rv.state .. (rv.portalUp and "+portal" or "")
-	if seen == mark then return end
+	if seen == mark then return false end
 	ui.toasted[rv.id] = mark
 	ui.peek = nil -- the ride moved on: back to its screen
+	return true
+end
+
+-- What is said about it: one toast.
+local function rideToast(rv)
 	local who, dest, price = rv.short, rv.dest, money(rv.price)
 	if rv.portalUp then
 		UI.Toast(W.Lf("Accept the summon to %s!", W.PlaceLabel(dest)), "summon")
@@ -74,8 +78,6 @@ local function onRide()
 		end
 	elseif rv.state == "arrived" then
 		UI.Toast(W.Lf("You've arrived in %s", W.PlaceLabel(dest)), "found")
-		-- something still due: the app opens on the pay screen (UI.Rider.Pay; once per ride, not in combat)
-		if UI.OpenForPay then UI.OpenForPay("arrived") end
 	elseif rv.state == "paying" then
 		-- the same amount the pay card and strip ask for: what is left, plus the chosen tip
 		local due = UI.PayTotal and UI.PayTotal(rv)
@@ -87,6 +89,15 @@ local function onRide()
 	elseif rv.state == "failed" then
 		UI.Toast(W.L["The ride didn't work out"], "error")
 	end
+end
+
+-- RIDE (UI.Window calls it): a toast that cannot be drawn stops nothing after it, so paying never waits for one
+local function onRide()
+	local rv = rideView()
+	if not rv or not rideMoved(rv) then return end
+	W.Safe("ride toast", rideToast, rv)
+	-- something still due: the app opens on the pay screen (UI.Rider.Pay; once per ride, not in combat)
+	if rv.state == "arrived" and not rv.portalUp and UI.OpenForPay then UI.OpenForPay("arrived") end
 	UI.FlashMinimap(rv.portalUp and not (ui.win and ui.win:IsShown()))
 end
 

@@ -266,7 +266,7 @@ local function layoutCheck(ctx, force)
 				local a, b = U.sides(h)
 				if a and b then
 					if U.coachOwned(a) ~= U.coachOwned(b) then skip = true
-					elseif U.fxOwned(a) or U.fxOwned(b) then
+					elseif U.fxOwned(a, c) or U.fxOwned(b, c) then
 						local key = h.kind .. "|" .. tostring(h.key)
 						live[key] = true
 						local t0 = seenFx[key]
@@ -858,9 +858,10 @@ local function sees(ctx, skipBig)
 	for _, t in ipairs(wuberTexts(ctx.me)) do
 		local n = normText(t.text)
 		if skipBig and underBigButton(t.obj) then n = nil end
-		-- (the bird card and toasts stay a few seconds by design, e.g. the bird card 6 s: gone after the 15 s the reload waits)
+		-- (the bird card and toasts stay a few seconds by design, e.g. the bird card 6 s: gone after the 15 s the reload waits;
+		-- the cards that come up by themselves ask once)
 		local nm = E.nameOf(t.obj)
-		if nm:find("^Bird%.lua:") or nm:find("^Toasts%.lua:") then n = nil end
+		if nm:find("^Bird%.lua:") or nm:find("^Toasts%.lua:") or U.onSelfCard(t.obj) then n = nil end
 		-- (the splash caption "Summons, on demand" plays for the first moments after the phone opens (Phone.lua:66): over after the reload's wait)
 		if nm:find("^Phone%.lua:") and t.text == "Summons, on demand" then n = nil end
 		-- (every text of the tip card and the coach marks: the tip tour re-offers after a reload on purpose, as the header says for "TIP n OF m")
