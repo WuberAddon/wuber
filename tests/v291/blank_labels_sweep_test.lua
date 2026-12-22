@@ -33,6 +33,28 @@ local function words(fs)
 	return type(t) == "string" and t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):match("%S") ~= nil
 end
 
+-- (3.0.0) How much of a label its parents let through. A page that scrolls on glass takes its parts' own strength away where its
+-- view's edge would cut them (part.softAlpha, UI/Rider/Trips.lua soften): such a part does not count, but only for a label that
+-- stands within 24 of that edge or across it. Anywhere else a part that stayed faint is a blank label like any other.
+local function through(fs)
+	local part, view, p = nil, nil, fs
+	while p and not view do
+		part = part or p.softAlpha and p or nil
+		if p.DoesClipChildren and p:DoesClipChildren() or S[p].otype == "ScrollFrame" then view = p end
+		p = p:GetParent()
+	end
+	if not (part and view) then return fs:GetEffectiveAlpha() end
+	local r, v = H.rect(fs), H.rect(view)
+	if not (r and v) or (r.b >= v.b + 24 and r.b + r.h <= v.b + v.h - 24) then return fs:GetEffectiveAlpha() end
+	local a = 1
+	p = fs
+	while p do
+		if p ~= part then a = a * (p:GetAlpha() or 1) end
+		p = p:GetParent()
+	end
+	return a
+end
+
 -- every problem on screen now: a shown button whose label(s) are all blank and has no icon; a shown label with words
 -- that draws nothing (no font, no width, see-through, or laid out in a font that had not arrived)
 local function sweep(client, where, seen)
@@ -49,7 +71,7 @@ local function sweep(client, where, seen)
 				local tr = H.truncation(obj)
 				local room = H.textRoom(obj)
 				if not path or (tonumber(size) or 0) <= 0 then bad[#bad + 1] = "no font: " .. obj:GetText()
-				elseif (a or 0) * obj:GetEffectiveAlpha() < 0.35 then
+				elseif (a or 0) * through(obj) < 0.35 then
 					local chain, p = {}, obj
 					while p and #chain < 8 do
 						chain[#chain + 1] = ("%s a%.2f %dx%d"):format(S[p] and S[p].otype or "?", p:GetAlpha() or -1, p:GetWidth() or 0, p:GetHeight() or 0)

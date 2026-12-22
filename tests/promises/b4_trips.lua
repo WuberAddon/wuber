@@ -189,7 +189,7 @@ return function(Hunt)
 			if not has(ctx, "Your first ride starts the count") then
 				ctx:fail("With no paid rides, Trips does not say 'Your first ride starts the count'.", onScreen(ctx))
 			end
-			if not has(ctx, "New rider") or not findText(ctx, "^0 rides? · 3 more to Bronze$") then
+			if not has(ctx, "New rider") or not findText(ctx, "^3 more to Bronze$") then
 				ctx:fail("With no paid rides, Trips does not show New rider and 3 more to Bronze.", onScreen(ctx))
 			end
 		end,
@@ -246,7 +246,7 @@ return function(Hunt)
 			if not has(ctx, "Gold Rider") then
 				ctx:fail("With 25+ rides, Trips does not show Gold Rider.", onScreen(ctx))
 			end
-			if not findText(ctx, "the top level%. Legend%.") then
+			if not findText(ctx, "^[Tt]he top level%. Legend%.$") then
 				ctx:fail("With 25+ rides, Trips does not say 'the top level. Legend.'.", onScreen(ctx))
 			end
 			if findText(ctx, "more to ") then
@@ -292,10 +292,7 @@ return function(Hunt)
 	}
 
 	-- 5. Trip row shows destination, driver, price, and stars
-	local function starsOf(row)
-		for _, c in ipairs(row.controls or {}) do if c.frame and c.frame.stars then return c.frame.stars end end
-		return {}
-	end
+	local function starsOf(row) return row.stars or {} end
 	Hunt.promise{
 		id = "b4trips.trip_row_shows_details",
 		area = "Trips",

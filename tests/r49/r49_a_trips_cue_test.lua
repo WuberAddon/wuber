@@ -58,7 +58,7 @@ local function sweep(w, tr, what)
 			if part then ok(not crosses(tr.cue, part, tr.view), "the cue is not across part " .. i .. ": " .. tag) end
 		end
 		for i, row in ipairs(tr.rows) do ok(not crosses(tr.cue, row, tr.view), "the cue is not across row " .. i .. ": " .. tag) end
-		for i, cell in ipairs(tr.cells) do ok(not crosses(tr.cue, cell, tr.view), "the cue is not across medal " .. i .. ": " .. tag) end
+		for i, cell in ipairs(tr.cells) do ok(not cell:IsShown() or not crosses(tr.cue, cell, tr.view), "the cue is not across medal " .. i .. ": " .. tag) end
 		local card = tr.wrapCard
 		if card and H.visible(card) and card:GetTop() <= tr.view:GetTop() + 0.5 and card:GetBottom() >= tr.view:GetBottom() - 0.5 then whole = whole + 1 end
 	end
@@ -83,10 +83,13 @@ end
 for _, step in ipairs({ 1, 5 }) do
 	test("r49 a: Trips narrow, no trips: every medal scrolls into view with the wheel, the cue goes at the end (" .. step .. " s steps)", function()
 		local w, r, tr = setup(0)
-		local sawCue, seen = false, {}
+		local sawCue, seen, all = false, {}, {}
+		-- (3.0.0: the narrow page has two rows of medals; the trophy shelf has them all, tests/v3_trips/shelf_test.lua)
+		for i, cell in ipairs(tr.cells) do if cell:IsShown() then all[i] = cell end end
+		ok(#all >= 6, "two rows of medals: " .. #all)
 		for _ = 1, 30 do
 			if tr.cue:IsShown() then sawCue = true end
-			for i, cell in ipairs(tr.cells) do
+			for i, cell in ipairs(all) do
 				if cell:GetTop() <= tr.view:GetTop() + 0.5 and cell:GetBottom() >= tr.view:GetBottom() - 0.5 then seen[i] = true end
 				ok(not crosses(tr.cue, cell, tr.view), "the cue lies over medal " .. i)
 			end
@@ -96,7 +99,7 @@ for _, step in ipairs({ 1, 5 }) do
 		ok(sawCue, "control: the cue showed on the way")
 		ok(tr.column.scroll.offset >= tr.column.scroll.max - 0.5, "scrolled to the end")
 		ok(not tr.cue:IsShown(), "no cue at the end")
-		for i in ipairs(tr.cells) do ok(seen[i], "medal " .. i .. " can scroll into view") end
+		for i in ipairs(all) do ok(seen[i], "medal " .. i .. " can scroll into view") end
 		T.clean(w)
 	end)
 end

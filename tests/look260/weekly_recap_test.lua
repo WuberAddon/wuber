@@ -223,7 +223,7 @@ test("weekly recap 7: the Show my week button on Trips opens this week so far (a
 	local b = r.W.UI.trips and r.W.UI.trips.week
 	ok(b ~= nil and b:IsVisible(), "the button is on the Trips tab")
 	if not b then T.clean(w) return end
-	eq(b.text:GetText(), "Show my week", "its words")
+	eq(b.title:GetText(), "Show my week", "its words")
 	-- the page to its end: no Scroll cue there (the cue's band would leave the button out whole)
 	local tr = r.W.UI.trips
 	tr.scrollTarget = tr.scrollMax or 0

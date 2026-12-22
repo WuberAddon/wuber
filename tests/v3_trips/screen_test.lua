@@ -71,7 +71,7 @@ test("v3 trips page: the number counts up as words and ends on the true one; not
 end)
 
 test("v3 trips page: narrow, all of it in one column; the last trip can be scrolled to whole", function()
-	local w, _, W, tr = rider(40)
+	local w, _, _, tr = rider(40)
 	w:advance(3)
 	eq(words(tr.title), "Trips")
 	eq(#tr.rows, 40)
@@ -79,7 +79,7 @@ test("v3 trips page: narrow, all of it in one column; the last trip can be scrol
 	eq(words(tr.rows[1].price), "50s")
 	ok(not tr.wide)
 	local y = 1e9
-	for _, part in ipairs({ tr.hero, tr.level, tr.cells[1], tr.cells[#W.MILESTONES], tr.hCount, tr.rows[1], tr.rows[40] }) do
+	for _, part in ipairs({ tr.hero, tr.level, tr.habits[1], tr.cells[1], tr.cells[8], tr.week, tr.hCount, tr.rows[1], tr.rows[40] }) do
 		ok(part:GetTop() < y, "one under the other")
 		y = part:GetTop()
 	end
@@ -97,7 +97,7 @@ test("v3 trips page: wide, the milestones stand beside it; narrow again puts the
 	local function side(part)
 		local at = part
 		while at do
-			if at == tr.sideColumn then return true elseif at == tr.column then return false end
+			if at == tr.side.card then return true elseif at == tr.column then return false end
 			at = at:GetParent()
 		end
 	end
@@ -136,22 +136,39 @@ test("v3 trips page: a redraw makes no frame and leaves a trip's row to its trip
 end)
 
 test("v3 trips page: a medal earned while the page is open bursts once; not on the first look, not with effects off", function()
-	local function bursts(effects)
-		local w, _, W, tr = rider(12, { effects = effects })
-		local n, real = 0, W.FX.Play
-		W.FX.Play = function(kind, on, ...) if kind == "milestone" and on == tr.cells[20].medal then n = n + 1 end return real(kind, on, ...) end
+	local function bursts(o)
+		local w, r, W, tr = rider(12, o)
+		local all, mine, real, new = 0, 0, W.FX.Play, W.MILESTONES[20].id
+		W.FX.Play = function(kind, on, ...)
+			for _, cell in ipairs(tr.cells) do -- (the notice at the top of the screen has its own)
+				if kind == "milestone" and cell.medal == on then
+					all = all + 1
+					if cell:IsVisible() and cell.m.id == new then mine = mine + 1 end
+				end
+			end
+			return real(kind, on, ...)
+		end
 		w:advance(2)
-		eq(n, 0, "nothing at the first look")
-		W.db.milestones[W.MILESTONES[20].id] = 1
-		W.Fire("MILESTONE", W.MILESTONES[20].id)
+		eq(all, 0, "nothing at the first look")
+		if o.simple then
+			W.SetAdvanced(true)
+			w:advance(1)
+			ok(tr.cells[1]:IsVisible(), "the medals are there now")
+			eq(all, 0, "and nothing for those the player has had all along")
+		end
+		W.db.milestones[new] = r.env.time()
+		W.Fire("MILESTONE", new)
 		W.UI.UpdateTrips()
 		w:advance(1)
 		W.FX.Play = real
 		done(w)
-		return n
+		eq(all, mine, "on its own medal")
+		return all
 	end
-	eq(bursts(), 1)
-	eq(bursts("off"), 0)
+	eq(bursts({}), 1)
+	eq(bursts({ wide = true }), 1)
+	eq(bursts({ simple = true }), 1, "turned from Simple to everything while it is open")
+	eq(bursts({ effects = "off" }), 0)
 end)
 
 test("v3 trips page: the portal sleeps while it is scrolled away", function()
@@ -167,6 +184,54 @@ test("v3 trips page: the portal sleeps while it is scrolled away", function()
 	w:advance(0.5)
 	eq(portal.stopped, nil, "and awake again")
 	done(w)
+end)
+
+test("v3 trips page: the portal sleeps under the month's story and under the trophy shelf, and wakes when they go", function()
+	for _, wide in ipairs({ false, true }) do
+		local w, _, W, tr = rider(60, { wide = wide })
+		w:advance(3)
+		local portal, WR = tr.hero.portal, W.Mod("UI.Rider.Wrapped")
+		local function calls() -- how often the portal's pictures are told something in two seconds
+			local n, back = 0, {}
+			for _, f in ipairs({ portal, portal:GetChildren() }) do
+				for _, g in ipairs({ f:GetRegions() }) do
+					for _, m in ipairs({ "SetRotation", "SetAlpha", "SetVertexColor", "SetTexCoord" }) do
+						local real = g[m]
+						if real then
+							back[#back + 1] = function() g[m] = real end
+							g[m] = function(...) n = n + 1 return real(...) end
+						end
+					end
+				end
+			end
+			w:advance(2)
+			for _, f in ipairs(back) do f() end
+			return n
+		end
+		eq(portal.stopped, nil, "awake")
+		ok(calls() > 0, "it moves")
+		local months = WR.Months()
+		ok(#months > 0, "a month to open")
+		WR.Open(months[1].year, months[1].month)
+		w:advance(1)
+		eq(portal.stopped, true, "under the story")
+		eq(calls(), 0, "nothing moves there")
+		eq(tr.clip:GetAlpha(), 0, "the page is out of sight")
+		WR.Close()
+		w:advance(1)
+		eq(portal.stopped, nil, "the story is over")
+		eq(tr.clip:GetAlpha(), 1)
+		W.UI.OpenShelf()
+		w:advance(1)
+		eq(portal.stopped, not wide and true or nil, wide and "the shelf stands beside it" or "under the shelf")
+		if not wide then eq(calls(), 0, "nothing moves there either") end
+		WR.Open(months[1].year, months[1].month)
+		eq(W.UI.ShelfShown(), false, "the story closes the shelf")
+		WR.Close()
+		w:advance(1)
+		eq(portal.stopped, nil, "both are gone")
+		done(w)
+	end
 end)
 
 test("v3 trips page: the line under it says where more lies, in a strip of its own, and goes at the end", function()
@@ -217,7 +282,7 @@ test("v3 trips page: a Pioneer's and a Silver Badge show before the first level 
 end)
 
 test("v3 trips page: its tooltips", function()
-	local w, _, W, tr = rider(12)
+	local w, r, W, tr = rider(12)
 	W.db.ballerBadge = 1
 	W.UI.UpdateTrips()
 	w:advance(2)
@@ -233,10 +298,18 @@ test("v3 trips page: its tooltips", function()
 	title, text = tip(tr.habits[1])
 	eq(title, "Your go-to driver")
 	ok(text:find("^Your go%-to driver: "), text)
+	W.db.rainchecks = { abcd0001 = { state = "active", driver = CREW[1], driverKey = "mia runner", cover = 5000, at = 1, expires = r.env.time() + 9 * DAY },
+		abcd0002 = { state = "active", driver = CREW[2], driverKey = "nia walker", cover = 5000, at = 2, expires = r.env.time() + 9 * DAY } }
+	W.UI.UpdateTrips()
+	eq(words(tr.rain.title), "Rainchecks (2)")
+	title, text = tip(tr.rain)
+	eq(title, "Rainchecks", "its tooltip's name has no number")
+	ok(text:find("Mia: one summon at no charge", 1, true) and text:find("Nia: one summon at no charge", 1, true), text)
 	title = tip(tr.shelfBtn)
 	eq(title, "Trophy shelf")
 	title, text = tip(tr.cells[1])
-	eq(title, "First Ride")
+	eq(title, words(tr.cells[1].name))
+	ok(tr.cells[1].m.earned, "the first one is earned")
 	ok(text:find("^Earned"), text)
 	done(w)
 end)

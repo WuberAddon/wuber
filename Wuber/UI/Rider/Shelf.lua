@@ -1,9 +1,9 @@
 -- Module: UI.Rider.Shelf
 -- Purpose: the Trophy shelf: every milestone, driver title and rider level in groups, each with one line on how to earn it.
 -- API: UI.OpenShelf, UI.CloseShelf, UI.ShelfShown, UI.ShelfGroups, UI.ShelfFrame, Mod.Data, Mod.fill
--- Internals: GROUPS, rankCount, titlesInto, levelsInto, titlePicture, buildRow, buildGroup, build
+-- Internals: GROUPS, rankCount, titlesInto, levelsInto, titlePicture, buildRow, buildGroup, home, build
 -- Uses: UI.Kit
--- Later: UI.Rider.Trips (UI.trips.body it opens over; Items, Item, MedalItem, Medal), Drive.Rank (RankCount), FX.Effects
+-- Later: UI.Rider.Trips (UI.trips, which it opens over; Items, Item, MedalItem, Medal, Scrolling, Cover), Drive.Rank (RankCount), FX.Effects
 --   (TITLE_IDS, TitleSheet, TitleFirst, SheetInfo, FrameCoords), all at run time
 -- Events: listens Listen MILESTONE, Listen DRIVE_RANK; fires (none)
 -- Standalone: no
@@ -11,7 +11,8 @@
 -- Also tested in: tests/look260/trophy_shelf_test.lua
 -- From: new in Wuber 2.6.0; drawn anew in 3.0.0
 --
--- A sheet (T.Sheet) over the Trips page, opened by the trophy beside its milestones (Acts.shelf there); it closes with the page.
+-- A sheet (T.Sheet) on the Trips page, opened by the trophy beside its milestones (Acts.shelf there); it closes with the page. Narrow,
+-- it takes the page's place under the header; wide, that of the milestones' card, and the trips beside it stay as they are.
 -- What is not earned yet is grey. It only reads: opening it writes nothing and sends nothing.
 
 local _, W = ...
@@ -141,7 +142,8 @@ local function buildGroup(column, i, id)
 	local head = T.Text(column.body, "heading", "white", "LEFT", "bold")
 	head.count, head.group = T.Text(column.body, "sub", "quiet", "RIGHT", "regular"), id
 	head.list = T.List(column.body, { scroll = false, gap = "gap.big", fields = FIELDS, build = buildRow, paint = paintRow })
-	column:Add(column:Row({ head, head.count }, { fill = head.count }), { gap = i > 1 and ROOM.section or 0 })
+	head.line = column:Row({ head, head.count }, { fill = head.count })
+	column:Add(head.line, { gap = i > 1 and ROOM.section or 0 })
 	column:Add(head.list, { gap = ROOM.row })
 	return head
 end
@@ -163,34 +165,66 @@ function Mod.fill()
 			row.group, rows[#rows + 1] = g.id, row
 		end
 	end
-	sheet.column:Layout()
+	local c, n = sheet.column, #heads
+	c:Layout()
+	for i, head in ipairs(heads) do c.soft[i] = head.line end
+	for i, row in ipairs(rows) do c.soft[n + i] = row end
+	c:Soften()
 end
 
-local function build()
-	local host = UI.trips and UI.trips.body
-	if sheet or not host then return sheet end
-	sheet = T.Sheet(host, 480, W.L["Trophy shelf"])
-	-- (a column of its own: a sheet as tall as its column would reach up to the window's buttons)
-	sheet.column = T.Column(sheet.body, { pad = 16, scroll = true, colour = "panel" })
+-- its place, a frame as large as the sheet: made once for the narrow page and once for the wide one
+local homes = {}
+local function home()
+	local tr = UI.trips
+	local wide = tr.wide and tr.side ~= nil or false
+	local f = homes[wide]
+	if not f then
+		f = CreateFrame("Frame", nil, wide and tr.side.holder or tr.body)
+		if wide then
+			f:SetAllPoints(tr.side.card)
+		else
+			f:SetPoint("TOPLEFT", tr.body, "TOPLEFT", 0, -UI.HEAD_ROW - 4)
+			f:SetPoint("BOTTOMRIGHT", tr.body, "BOTTOMRIGHT", 0, 0)
+		end
+		-- (never an open sheet nobody can see)
+		f:HookScript("OnHide", function() if sheet and sheet.open and sheet:GetParent() == f then sheet:Close(true) end end)
+		homes[wide] = f
+	end
+	return f
+end
+local function build(at)
+	if sheet then return sheet end
+	sheet = T.Sheet(at, 480, W.L["Trophy shelf"])
+	sheet.dim:Hide() -- (what is under it is put away, there is nothing to dim)
+	-- (a column of its own: it is as tall as its place, whatever is in it)
+	sheet.column = trips().Scrolling(sheet.body, { pad = 16, scroll = true })
 	sheet.scroll = sheet.column.scroll
-	-- (never an open sheet nobody can see)
-	host:HookScript("OnHide", function() if sheet.open then sheet:Close(true) end end)
+	sheet.onClose = function() trips().Cover("shelf", false) end
 	return sheet
 end
 
--- over the Trips page, which must have been made -> the sheet, or nil
+-- on the Trips page, which must have been made -> the sheet, or nil. Open already: it goes to its place in the window of now.
 function UI.OpenShelf()
-	if not build() then return nil end
-	-- as tall as the page, the window's header row left free
-	sheet:SetSheetHeight(math.max(240, (N(sheet:GetParent():GetHeight()) or 0) - UI.HEAD_ROW - 4))
+	if not (UI.trips and UI.trips.body) then return nil end
+	local at = home()
+	build(at)
+	if sheet:GetParent() ~= at then
+		if sheet.open then sheet:Close(true) end
+		sheet:SetParent(at)
+		sheet:SetAllPoints(at)
+		sheet:SetFrameLevel((N(at:GetFrameLevel()) or 1) + 50)
+	end
+	sheet:SetSheetHeight(math.max(240, N(at:GetHeight()) or 0))
 	Mod.fill()
 	sheet.scroll:ScrollTo(0, true)
 	sheet:Open()
+	sheet.column:Soften() -- (now that it stands somewhere)
+	trips().Cover("shelf", true)
 	return sheet
 end
 
-function UI.CloseShelf()
-	if sheet and sheet.open then sheet:Close() end
+function UI.CloseShelf(instant)
+	if sheet and sheet.open then sheet:Close(instant) end
 end
 
 function UI.ShelfShown() return sheet ~= nil and sheet.open == true and sheet:IsVisible() == true end

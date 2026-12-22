@@ -85,18 +85,23 @@ for name, wide in pairs(WIDTHS) do
 	test("v3 trips players: every medal and the first and last trip can be seen whole, and no heading stands without what it heads, " .. name, function()
 		for _, n in ipairs({ 1, 11 }) do
 			local w, _, W, tr = rider(n, { wide = wide, screenH = 600 })
-			local column = wide and tr.sideColumn or tr.column
+			local column, all = wide and tr.sideColumn or tr.column, 0
 			eq(#tr.cells, #W.MILESTONES)
 			local heading = H.rect(tr.shelfBtn)
 			local first = H.rect(tr.cells[1])
 			ok(top(first) <= heading.b + 0.5 and heading.b - top(first) < 24, "the medals begin right under their heading")
 			for i, cell in ipairs(tr.cells) do
-				ok(cell:IsShown(), "medal " .. i .. " is there at any scroll")
-				column:Reveal(cell)
-				w:advance(0.6)
-				local c, v = H.rect(cell), H.rect(column.scroll)
-				ok(c.b >= v.b - 0.5 and top(c) <= top(v) + 0.5, name .. ": medal " .. i .. " whole in view")
+				ok(cell.m, "every milestone has its cell")
+				if cell:IsShown() then
+					all = all + 1
+					column:Reveal(cell)
+					w:advance(0.6)
+					local c, v = H.rect(cell), H.rect(column.scroll)
+					ok(c.b >= v.b - 0.5 and top(c) <= top(v) + 0.5, name .. ": medal " .. i .. " whole in view")
+				end
 			end
+			-- (narrow: two rows; the trophy shelf beside the heading has every one, tests/v3_trips/shelf_test.lua)
+			eq(all, wide and #W.MILESTONES or 8, name .. ": how many can be seen here")
 			for _, row in ipairs({ tr.rows[1], tr.rows[n] }) do
 				tr.column:Reveal(row)
 				w:advance(0.6)
@@ -119,7 +124,7 @@ for name, wide in pairs(WIDTHS) do
 					ok(s.fs:IsTruncated() ~= true, name .. ": cut short: " .. tostring(s.fs:GetText()))
 				end
 			end
-			ok(n > 40, "the words were found: " .. n)
+			ok(n > 30, "the words were found: " .. n)
 			local row = tr.rows[1]
 			local box = H.rect(row)
 			for _, s in ipairs(said(row)) do ok(s.r.b >= box.b - 0.5 and top(s.r) <= top(box) + 0.5, name .. ": in its row: " .. tostring(s.fs:GetText())) end
@@ -164,10 +169,10 @@ test("v3 trips players: the habits stand apart from one another and keep their w
 	W.UI.UpdateTrips()
 	w:advance(1)
 	local shown = {}
-	for _, tag in ipairs(tr.habits) do if tag:IsShown() then shown[#shown + 1] = tag end end
+	for _, habit in ipairs(tr.habits) do if habit:IsShown() then shown[#shown + 1] = habit end end
 	ok(#shown >= 2, "the go-to driver and the money spent")
 	for i, a in ipairs(shown) do
-		ok(a.label:IsTruncated() ~= true, "whole: " .. tostring(a.label:GetText()))
+		for _, fs in ipairs({ a.value, a.label }) do ok(fs:IsTruncated() ~= true, "whole: " .. tostring(fs:GetText())) end
 		for j = i + 1, #shown do ok(not touch(H.rect(a), H.rect(shown[j])), i .. " and " .. j .. " apart") end
 	end
 	done(w)

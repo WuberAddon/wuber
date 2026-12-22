@@ -118,7 +118,7 @@ local function medalsProbe(loc, narrow)
 	local tr = W.Mod("UI.Rider.Trips").view()
 	local out = { wide = tr.wide or false, cols = 0, cells = {} }
 	for _, c in ipairs(tr.cells) do
-		if c.m then
+		if c.m and c:IsShown() then -- (3.0.0: two rows of them in the narrow page)
 			local words = 0
 			for word in plain(c.name:GetText()):gmatch("%S+") do
 				words = math.max(words, W.Theme.MeasureText(word, "caption", "medium") * 1.06)

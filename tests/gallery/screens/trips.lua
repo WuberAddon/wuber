@@ -3,7 +3,9 @@ local DAY = 86400
 local PLACES, CREW = { "Undercity", "Booty Bay", "Ratchet", "Thunder Bluff" }, { "Mia Runner", "Nia Walker" }
 local NARROW = { "folded" }
 
--- g.data: rides (how many), trip (fields each of them has), and what else is said of the player
+-- g.data: rides (how many), trip (fields each of them has), mixed (to every place there is, with drivers of short and long names, at
+-- all prices), lifetime (all the rides ever, of which the page keeps the last), and what else is said of the player
+local LETTERS = "Abcdefghijkl"
 local function data(g)
 	local W, d, now = g.W, g.data or {}, g.env.GetServerTime()
 	W.SetAdvanced(d.simple ~= true)
@@ -11,6 +13,10 @@ local function data(g)
 	for i = 1, d.rides or 0 do
 		local t = { dest = PLACES[(i - 1) % #PLACES + 1], driver = CREW[(i - 1) % #CREW + 1], at = now - (d.rides - i) * DAY / 2,
 			saved = 600, price = 5000, stars = i % 3 == 0 and 5 or nil }
+		if d.mixed then
+			t.dest, t.driver = W.PLACES[(i - 1) % #W.PLACES + 1].name, LETTERS:sub(1, 2 + i % 11) .. " Runner"
+			t.price = 5000 + (i % 25) * 5000 + (i % 7 == 0 and 67 or 0)
+		end
 		for k, v in pairs(d.trip or {}) do t[k] = v end
 		W.db.rides[i] = t
 	end
@@ -19,6 +25,7 @@ local function data(g)
 		W.db.rides[#W.db.rides + 1] = t
 	end
 	W.RebuildTotals() -- the rider's stats are counted from the trips
+	if d.lifetime then W.db.totals.rides = d.lifetime end
 	W.db.ballerBadge = d.silver and 1 or nil
 	W.PIONEERS = { riders = d.pioneer and { [W.Ruleset() or "here"] = { W.Me() } } or {}, drivers = {} }
 	W.db.rainchecks = nil
@@ -46,20 +53,6 @@ local function toEnd(g)
 	g.wait(2)
 end
 
--- What lies across the page's upper or lower edge while it scrolls (it fades there, and is whole once scrolled). Which words those
--- are differs from language to language, so they are all named.
-local MEDALS = { "First Ride", "5 Rides", "10 Rides", "25 Rides", "50 Rides", "100 Rides", "Explorer", "Globetrotter", "World Walker",
-	"Hour Saver", "Day Saver", "Loyal", "Night Owl", "Weekend Warrior", "Three in a Row", "Week Streak", "First City", "First Town",
-	"First Dungeon", "First Click", "10 Clicks", "50 Clicks", "First Fare", "First Shift", "Five in a Shift", "First Tip",
-	"First Five Stars", "Ten Riders", "Night Shift", "Far Post", "Pathfinder", "Rush Hour", "First Light", "Supernova", "WUBER HOUR Rider",
-	"WUBER HOUR Driver" }
-local WORDS = { "Milestones", "%s of %s", "Your trips", "%d trips", "Rainchecks (%s)", "Tap to see your month", "Time saved", "%d h %d min", "6h 40m", "%s across %s",
-	{ "%s more to %s", part = true }, { "the top level. Legend.", part = true }, "Go-to: %s (%s)", "%s-day streak", "Spent %s",
-	"New rider", "%s Rider" }
-local TRIP = { { "with %s", part = true }, "Undercity", "Booty Bay", "Ratchet", "Thunder Bluff", "50s", "On the house" }
-local EVERY = "empty,first,bronze,silver,many,recap,milestones,trips,end,simple"
-local function edge(words) return { kind = "clipped", state = EVERY, words = words, reason = "it crosses the edge of the page, which scrolls and fades there" } end
-
 local GUILD = { dest = "Light's Hope Chapel", driver = "Mia Runner", saved = 2700, price = 0, guild = true, stars = 5 }
 local GIFT = { dest = "Gadgetzan", driver = "Nia Walker", saved = 1500, price = 0, gift = true }
 local ODD = { price = 1234567, stars = 1 } -- (a place and a driver nobody knows any more)
@@ -81,13 +74,16 @@ return {
 			shows = { "Trips", "Time saved", "%s Rider", { "worth %s of your time", part = true } } },
 		{ id = "silver", title = "a Silver rider who knows the flight prices; both badges; two rainchecks",
 			data = { rides = 17, trip = { flightCost = 8730, flightExact = 1 }, silver = true, pioneer = true, rainchecks = 2 },
-			shows = { "Trips", "Time saved", "%s Rider", { "%s saved vs flying · %s", part = true } } },
+			shows = { "Trips", "Time saved", "%s Rider", "%s across %s" } },
 		{ id = "many", title = "forty trips, a Gold rider", data = { rides = 40 }, shows = { "Trips", "Time saved", "%s Rider" } },
 		{ id = "recap", title = "last month's Azeroth Wrapped is ready", data = { rides = 12, today = 3 }, shows = { "Trips", "Time saved", "%s Rider" } },
-		{ id = "milestones", title = "the milestones", data = { rides = 40 }, views = NARROW, after = reveal(function(tr) return tr.cells[9] end), shows = { "Trips", "Milestones" } },
+		{ id = "milestones", title = "the milestones", data = { rides = 40 }, views = NARROW, after = reveal(function(tr) return tr.cells[8] end), shows = { "Trips", "Milestones" } },
 		{ id = "trips", title = "the trips: a guild ride, a gift, one without its place and driver",
 			data = { rides = 12, last = { ODD, GIFT, GUILD } }, after = reveal(function(tr) return tr.rows[4] end),
 			shows = { "Trips", "Your trips", "On the house", "Gift", "Somewhere" } },
+		{ id = "mixed", title = "five hundred rides: every place, short and long names, all prices, months",
+			data = { rides = 100, mixed = true, lifetime = 500 }, after = reveal(function(tr) return tr.rows[6] end),
+			shows = { "Trips", "Your trips", "From your last 100 rides" }, words = { folded = 90, unfolded = 130 } },
 		{ id = "end", title = "scrolled to the end", data = { rides = 12 }, after = toEnd, shows = { "Trips" }, words = { folded = 90, unfolded = 130 } },
 		{ id = "simple", title = "the simple view", data = { rides = 6, simple = true, rainchecks = 1 }, views = NARROW,
 			shows = { "Trips", "Time saved", "%s Rider", "Rainchecks (%s)" } },
@@ -95,7 +91,6 @@ return {
 			shows = { "Trips", "Time saved", "New rider", "Your trips", "No trips yet. Your first ride shows up here." } },
 	},
 	allow = {
-		edge(MEDALS), edge(WORDS), edge(TRIP),
-		{ kind = "boxes", state = EVERY, key = "^Wrapped%.lua:%d+%(Forms%.lua%) tag .*Effects%.lua", reason = "it stands in the free corner beside the round portal, over the portal's square frame" },
+		{ kind = "boxes", state = "empty,first,bronze,silver,many,recap,milestones,trips,mixed,end,simple", key = "^Wrapped%.lua:%d+%(Forms%.lua%) tag .*Effects%.lua", reason = "it stands in the free corner beside the round portal, over the portal's square frame" },
 	},
 }

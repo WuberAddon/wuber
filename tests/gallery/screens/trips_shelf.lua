@@ -14,10 +14,6 @@ return {
 	open = open,
 	frame = function(g) return (g.UI.ShelfFrame()) end,
 	words = { folded = 90, unfolded = 150 },
-	allow = {
-		{ kind = "covered", state = "none,some,titles", key = "^Trips%.lua:%d+%(Forms%.lua%) Button covered by Shelf%.lua", reason = "the trips behind the open sheet" },
-		{ kind = "clipped", state = "none,some,titles", words = { "Explorer", "Weekend Warrior", "First Light" }, reason = "it crosses the edge of a page that scrolls and fades there" },
-	},
 	states = {
 		{ id = "none", title = "nothing earned yet", shows = { "Trophy shelf", "%s of %s earned", "Rides", "First Ride" } },
 		{ id = "some", title = "a rider and driver of some weeks", data = 40, shows = { "Trophy shelf", "%s of %s earned", "Rides", "First Ride" } },

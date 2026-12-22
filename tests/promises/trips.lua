@@ -165,10 +165,6 @@ return function(Hunt)
 		end
 		return n
 	end
-	local function firstNumber(s, pat)
-		local n = s and s:match(pat)
-		return n and tonumber(n) or nil
-	end
 	local function findText(ctx, pat)
 		for _, t in ipairs(plainTexts(ctx)) do
 			local a, b, c = t:match(pat)
@@ -191,24 +187,25 @@ return function(Hunt)
 		when = NOCOMBAT,
 		check = function(ctx)
 			atTrips(ctx)
-			local title = findText(ctx, "^(.-) Rider$") or (has(ctx, "New rider") and "New rider")
-			local lvl, rides = findText(ctx, "^(%d+) rides? ")
-			local sub = findText(ctx, "^%d+ rides? · ")
-			local cap = findText(ctx, "^.*(%d+) rides? across")
-			if not sub then ctx:na("no rider level line on screen (scrolled out of the page)") end
-			rides = tonumber(sub:match("^(%d+)"))
+			-- (3.0.0: the number is said once, under the time saved; the level's line says only how many more it takes)
+			local cap = findText(ctx, "(%d+) rides? across")
+			local rides = cap and tonumber(cap:match("(%d+) rides? across")) or has(ctx, "Your first ride starts the count") and 0
+			if not rides then ctx:na("no line under the time saved on screen (scrolled out of the page)") end
 			local want = rides >= 25 and "Gold Rider" or rides >= 10 and "Silver Rider" or rides >= 3 and "Bronze Rider" or "New rider"
 			if not has(ctx, want) then
 				ctx:fail(("Trips says you have %d rides and your level is not %s."):format(rides, want), onScreen(ctx))
 			end
-			local need = sub:match("· (%d+) more to")
+			local _, need = findText(ctx, "^(%d+) more to ")
 			local nextAt = rides >= 25 and nil or rides >= 10 and 25 or rides >= 3 and 10 or 3
 			if nextAt and need and tonumber(need) ~= nextAt - rides then
 				ctx:fail(("Trips says you have %d rides and %s more to the next level, but the next level is at %d rides."):format(rides, need, nextAt), onScreen(ctx))
 			end
-			local capN = firstNumber(cap, "(%d+) rides? across")
-			if capN and capN ~= rides then
-				ctx:fail(("Trips counts %d rides in one place and %d in another."):format(rides, capN), onScreen(ctx))
+			if nextAt and not need then ctx:fail(("Trips says you have %d rides and not how many more the next level takes."):format(rides), onScreen(ctx)) end
+			local all = tonumber((ctx.W.Stats and ctx.W.Stats() or {}).rides) or 0
+			if all ~= rides then ctx:fail(("Trips counts %d rides and you have paid for %d."):format(rides, all), onScreen(ctx)) end
+			local _, other = findText(ctx, "^(%d+) rides? · ")
+			if other and tonumber(other) ~= rides then
+				ctx:fail(("Trips counts %d rides in one place and %d in another."):format(rides, other), onScreen(ctx))
 			end
 		end,
 	}
@@ -266,7 +263,10 @@ return function(Hunt)
 				end
 			end
 			local label = tr.hCount and tr.hCount:GetText() or ""
-			local n = tonumber(label:match("^(%d+) trips?$"))
+			-- (a hundred trips are kept: with more rides than that the heading says so, and it must be true)
+			local kept, rides = tonumber(label:match("^From your last (%d+) rides$")), tonumber((ctx.W.Stats and ctx.W.Stats() or {}).rides) or 0
+			if kept and rides <= live then ctx:fail(("Trips says '%s', and you have ridden only %d times."):format(label, rides), onScreen(ctx)) end
+			local n = kept or tonumber(label:match("^(%d+) trips?$"))
 			if live > 0 and n ~= live then
 				ctx:fail(("Trips says '%s' and lists %d trips."):format(label, live), onScreen(ctx))
 			end
@@ -346,18 +346,32 @@ return function(Hunt)
 			for _, e in pairs((ctx.W.db.totals or {}).drivers or {}) do
 				if type(e) == "table" and (tonumber(e.n) or 0) > best then best = tonumber(e.n) end
 			end
-			local _, name, n = findText(ctx, "^Go%-to: (.+) %((%d+)%)$")
+			-- each stands in a column of its own: the value, what it is under that, and the whole of it in the tooltip
+			local function chip(id, pat)
+				for _, f in ipairs(view(ctx).habits or {}) do
+					if f.habit == id and f:IsVisible() then
+						local it = f.wuberShown or {}
+						return f.value:GetText() or "", tostring(it.tip):match(pat)
+					end
+				end
+				return nil
+			end
+			local go, n = chip("driver", "(%d+) rides?")
+			if go and not n then ctx:fail("Trips shows a go-to driver and does not say how many rides that was.", onScreen(ctx)) end
 			if n and tonumber(n) < 2 then ctx:fail("Trips shows a go-to driver you have ridden with fewer than twice.", onScreen(ctx)) end
 			if not n and best >= 2 then ctx:fail(("You have ridden with one driver %d times and Trips shows no go-to chip."):format(best), onScreen(ctx)) end
 			if n and tonumber(n) ~= best then
 				ctx:fail(("Trips says your go-to driver took you %s times; your trips say %d."):format(n, best), onScreen(ctx))
 			end
-			local _, days = findText(ctx, "^(%d+)%-day streak$")
+			local shownDays, days = chip("streak", "^(%d+)%-day ride streak")
+			if shownDays and shownDays ~= ("%s days"):format(tostring(days)) then
+				ctx:fail(("Trips shows a streak of '%s' and its tooltip says %s days."):format(shownDays, tostring(days)), onScreen(ctx))
+			end
 			if days and tonumber(days) < 2 then ctx:fail("Trips shows a ride streak shorter than two days.", onScreen(ctx)) end
 			if not days and (tonumber(st.streakDays) or 0) >= 2 then
 				ctx:fail(("You have a %d-day ride streak and Trips shows no streak chip."):format(st.streakDays), onScreen(ctx))
 			end
-			local spent = findText(ctx, "^Spent ")
+			local spent = chip("spent", "^Spent ")
 			local gold = tonumber(st.spent) or 0
 			if spent and gold <= 0 then ctx:fail("Trips says you spent gold on summons but you have spent none.", onScreen(ctx)) end
 			if not spent and gold > 0 then ctx:fail("You have paid for summons and Trips shows no Spent chip.", onScreen(ctx)) end

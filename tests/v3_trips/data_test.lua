@@ -56,7 +56,7 @@ test("v3 trips data: no ride yet", function()
 	has(d.savedTip, "(60 min to 1h). Your time's worth is in Settings.")
 	eq(d.level.name, "New rider")
 	eq(d.level.medal, nil, "no medal before Bronze")
-	eq(d.level.line, "0 rides · 3 more to Bronze")
+	eq(d.level.line, "3 more to Bronze")
 	eq(d.level.share, 0)
 	eq(#d.habits, 0, "nothing to say about habits")
 	eq(d.rainchecks, nil)
@@ -93,12 +93,12 @@ test("v3 trips data: the levels, worked out from the one number of rides the pag
 	W.Stats = function() return { rides = rides, saved = 0, savedValue = 0, places = 1 } end
 	W.TierProgress = function() return 1, 5, 3, 10 end -- (it counted five)
 	for _, case in ipairs({
-		{ 0, "New rider", nil, "0 rides · 3 more to Bronze", 0 },
-		{ 2, "New rider", nil, "2 rides · 1 more to Bronze", 2 / 3 },
-		{ 3, "Bronze Rider", "tier_bronze", "3 rides · 7 more to Silver", 0 },
-		{ 5, "Bronze Rider", "tier_bronze", "5 rides · 5 more to Silver", 2 / 7 },
-		{ 10, "Silver Rider", "tier_silver", "10 rides · 15 more to Gold", 0 },
-		{ 25, "Gold Rider", "tier_gold", "25 rides · the top level. Legend.", 1 },
+		{ 0, "New rider", nil, "3 more to Bronze", 0 },
+		{ 2, "New rider", nil, "1 more to Bronze", 2 / 3 },
+		{ 3, "Bronze Rider", "tier_bronze", "7 more to Silver", 0 },
+		{ 5, "Bronze Rider", "tier_bronze", "5 more to Silver", 2 / 7 },
+		{ 10, "Silver Rider", "tier_silver", "15 more to Gold", 0 },
+		{ 25, "Gold Rider", "tier_gold", "The top level. Legend.", 1 },
 	}) do
 		rides = case[1]
 		local level = Mod.Data().level
@@ -141,14 +141,18 @@ test("v3 trips data: a habit shows once there is something to say", function()
 	stats.favouriteCount, stats.streakDays, stats.spent = 5, 4, 64000
 	local d = Mod.Data()
 	eq(ids(d.habits), "driver streak spent")
-	has(d.habits[1].text, "Go-to: Mia")
-	has(d.habits[1].text, "(5)")
-	eq(d.habits[1].tipTitle, "Your go-to driver")
+	eq(d.habits[1].value, "Mia")
+	eq(d.habits[1].title, "Your go-to driver")
 	has(d.habits[1].tip, "5 rides")
-	eq(d.habits[2].text, "4-day streak")
+	eq(d.habits[2].value, "4 days")
+	eq(d.habits[2].title, "Ride streak")
 	eq(d.habits[2].tip, "4-day ride streak · ride tomorrow to keep it")
-	eq(d.habits[3].text, "Spent 6g 40s")
+	eq(d.habits[3].value, "6g 40s")
+	eq(d.habits[3].title, "Spent on summons")
 	eq(d.habits[3].tip, "Spent 6g 40s on summons in all")
+	stats.spent = 123450
+	eq(Mod.Data(nil, d).habits[3].value, "12g 35s", "a round sum on the page")
+	eq(d.habits[3].tip, "Spent 12g 34s 50c on summons in all", "to the copper in the tooltip")
 	stats.streakDays = 0
 	eq(ids(Mod.Data(nil, d).habits), "driver spent")
 	T.clean(w)
@@ -169,6 +173,10 @@ test("v3 trips data: rainchecks still good, the newest first, each with its driv
 	eq(first, "Undercity Express: one summon at no charge, up to 75s, until " .. W.UI.RaincheckDate(now + 5 * DAY))
 	has(second, "one summon at no charge, up to 50s, until " .. W.UI.RaincheckDate(now + 3 * DAY))
 	eq(last, "Used when you book that crew again (Confirm says so).")
+	eq(d.rainchecks.tipTitle, "Rainchecks", "no number in the tooltip's name")
+	eq(d.rainchecks.sub, first .. "\n+1 more", "the newest one's words on the page")
+	W.db.rainchecks.abcd0001 = nil
+	eq(Mod.Data(nil, d).rainchecks.sub, first)
 	W.db.rainchecks = nil
 	eq(Mod.Data(nil, d).rainchecks, nil, "gone again")
 	T.clean(w)
@@ -215,11 +223,62 @@ test("v3 trips data: the trips, the newest first; an unpaid end is none; guild r
 	has(guild.tip(), "You gave 1 star.")
 	ok(not guild.tip():find("Saved about", 1, true), "nothing saved, nothing said")
 	eq(plain.title, "Undercity")
-	eq(plain.sub, "with Mia · 5 Nov · saved 10 min")
+	eq(plain.sub, "with Mia · 5 Nov", "one short line: what it saved is in the tooltip")
+	eq(plain.who, "Mia")
+	eq(odd.who, nil)
 	eq(plain.price, "50s")
 	eq(plain.stars, 5)
 	eq(plain.tipTitle, "To Undercity")
 	has(plain.tip(), " on 5 Nov. Saved about 10 min of flying. You gave 5 stars.")
+	T.clean(w)
+end)
+
+test("v3 trips data: the medals for the narrow page: the newest earned first, then what is still to earn", function()
+	local w, r, W, Mod = rider()
+	local now = r.env.time()
+	W.db.milestones = { first = now - 50, rides5 = now - 10, explorer = 0, loyal = now - 10 }
+	local d = Mod.Data()
+	eq(d.got, 4)
+	eq(#d.best, #W.MILESTONES, "every one of them once")
+	eq(table.concat({ d.best[1].id, d.best[2].id, d.best[3].id, d.best[4].id }, " "), "loyal rides5 first explorer", "of one moment the later one, one without a day last")
+	local seen, nth = {}, 0
+	for i, it in ipairs(d.best) do
+		ok(not seen[it.id], it.id .. " once")
+		seen[it.id] = true
+		if i > d.got then ok(not it.earned and it.nth > nth, "what is to earn keeps its order") nth = it.nth end
+	end
+	T.clean(w)
+end)
+
+test("v3 trips data: a month's name stands over its trips once they are of more than one", function()
+	local w, r, W, Mod = rider()
+	local function on(month, d) return r.env.time({ year = 2026, month = month, day = d, hour = 12 }) end
+	trip(r, W, 0, { at = on(11, 3) })
+	trip(r, W, 0, { at = on(11, 5) })
+	local d = Mod.Data()
+	eq(#d.lines, 2, "one month: no heading")
+	ok(d.lines[1].first and not d.lines[2].first)
+	W.db.rides = {}
+	for _, at in ipairs({ on(9, 30), on(10, 1), on(10, 2), on(11, 3) }) do trip(r, W, 0, { at = at }) end
+	d = Mod.Data(nil, d)
+	local said = {}
+	for i, it in ipairs(d.lines) do said[i] = it.head or it.sub:match("· (.+)$") .. (it.first and "*" or "") end
+	eq(table.concat(said, ", "), "November, 3 Nov*, October, 2 Oct*, 1 Oct, September, 30 Sep*")
+	eq(#d.trips, 4, "a heading is no trip")
+	T.clean(w)
+end)
+
+test("v3 trips data: the number of rides is said once; with more rides than are kept the list says what it is", function()
+	local w, r, W, Mod = rider()
+	for i = 1, 100 do W.db.rides[i] = { at = r.env.GetServerTime() - (101 - i) * 3600, dest = "Undercity", driver = MIA, price = 5000, saved = 600 } end
+	W.RebuildTotals()
+	local d = Mod.Data()
+	eq(d.tripsCount, "100 trips", "all of them are listed")
+	W.db.totals.rides = 500
+	d = Mod.Data(nil, d)
+	has(d.savedLine, "500 rides")
+	ok(not d.level.line:find("%d"), "no number beside the level: " .. d.level.line)
+	eq(d.tripsCount, "From your last 100 rides")
 	T.clean(w)
 end)
 
@@ -231,7 +290,7 @@ test("v3 trips data: Simple has the time saved, the level, the rainchecks and th
 	W.SetAdvanced(false)
 	d = Mod.Data(nil, d)
 	eq(d.simple, true)
-	for _, field in ipairs({ "habits", "medals", "medalsTitle", "medalsCount", "shelf", "recap" }) do eq(d[field], nil, field) end
+	for _, field in ipairs({ "habits", "medals", "best", "got", "medalsTitle", "medalsCount", "shelf", "recap" }) do eq(d[field], nil, field) end
 	eq(#d.trips, 5)
 	eq(d.level.name, "Bronze Rider")
 	T.clean(w)

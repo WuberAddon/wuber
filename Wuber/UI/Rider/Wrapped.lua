@@ -5,7 +5,7 @@
 --   Mod.Slides, Mod.ShareText, Mod.Story, Mod.SyncSummary
 -- Internals: buildStory, showSlide, slideLines, buildSummary, summary
 -- Uses: UI.Kit
--- Later: Core.Wrapped (the numbers, through W.Mod at run time), UI.Share (the share pill)
+-- Later: Core.Wrapped (the numbers, through W.Mod at run time), UI.Share (the share pill), UI.Rider.Trips (Cover)
 -- Events: listens (none); fires (none)
 -- Standalone: no
 -- Test: tests/ui/rider/wrapped_test.lua
@@ -50,18 +50,7 @@ local syncSummary -- (defined below the story)
 local NIGHT = { 0.06, 0.04, 0.12, 1 } -- the story's solid background
 
 -- (I1) the Trips page under the story: out of sight while it shows (on = true), back after
-local function coverTrips(on)
-	local tr = UI.trips
-	if type(tr) ~= "table" then return end
-	local a = on and 0 or 1
-	-- (a field list with holes: ipairs would stop at the first nil, so each is named)
-	local list = { tr.clip, tr.wrapCard, tr.title, tr.cue }
-	list[#list + 1] = tr.side and tr.side.clip or nil
-	for i = 1, 5 do
-		local f = list[i]
-		if f and f.SetAlpha then f:SetAlpha(a) end
-	end
-end
+local function coverTrips(on) W.Mod("UI.Rider.Trips").Cover("story", on) end
 
 local function recap(year, month)
 	local CW = W.Mod("Core.Wrapped")
