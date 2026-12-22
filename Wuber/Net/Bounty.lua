@@ -3,7 +3,7 @@
 --   and whisper copies) and the driver side's demand per place.
 -- API: W.Bounty, W.Bounty.Pin, W.Bounty.Cancel, W.Bounty.Mine, W.Bounty.Demand, W.Bounty.Place,
 --   W.Bounty.IsFor, W.Bounty.TellServed, W.bounties
--- Internals: BK, last, bySender, senders, cancelPending, lastSendAt, knownPlace, mine, served,
+-- Internals: BK, last, bySender, senders, cancelPending, lastSendAt, told, justTold, knownPlace, mine, served,
 --   minutesLeft, sendNow, trySend, finish, forget, pruneDemand, ignored; hook slots heard (kind W,
 --   called by Net.Base's W.NetKind handler), tick (Net.Inbox's 1 s clock)
 -- Uses: Net.Base, Net.Community, Net.Transport
@@ -54,7 +54,7 @@ local BK = {
 	MAX_SENDERS = 200, -- driver: senders kept
 	WHISPERS = 6,      -- whisper copies per send
 	OUTLIER = 3,       -- driver: pledges over 3 x the median are left out of the range
-	TOLD = 10,         -- rider: seconds in which "your bounty ended" is not told a second time
+	TOLD = 10,         -- rider: seconds in which "your bounty ended" is not told a second time for the same place
 }
 
 local Bounty = {}
@@ -66,7 +66,7 @@ local bySender = {}   -- driver: senderKey -> the place their bounty is for
 local senders = 0     -- driver: senders in W.bounties
 local cancelPending   -- rider: { place } of a cancel still to send
 local lastSendAt      -- rider: GetTime() of our last W that went out (the driver's gap is on GetTime too)
-local told            -- rider: { place, at } of the last "your bounty ended" the player was told (session only)
+local told = {}       -- rider: place -> GetTime() when the player was told "your bounty ended" for it (session only)
 
 -- The cancel still to send, kept in the saved data too (a /reload must not lose it: drivers keep the demand up to 30 minutes).
 local function setCancel(c)
@@ -241,23 +241,36 @@ end
 
 -- That a driver serves my bounty's place now reaches the screens on two roads: the end of the bounty (BOUNTY "mine", nil,
 -- "served") and, because the place is watched too, WATCH_HIT. Either may come first, and the player is told once. Both roads
--- ask here, so no screen has to keep the place or the time.
-local function justTold() return told ~= nil and now() - told.at < BK.TOLD end
+-- ask here, so no screen has to keep the place or the time. Each place is remembered by itself: a second bounty that ends seconds
+-- after the first is news of its own.
+
+-- The place told of less than BK.TOLD seconds ago that dest names, or nil. Older ones are forgotten on the way.
+local function justTold(dest)
+	local t, found = now(), nil
+	for place, at in pairs(told) do
+		if t - at >= BK.TOLD then
+			told[place] = nil
+		elseif W.SamePlace(place, dest) then
+			found = place
+		end
+	end
+	return found
+end
 
 -- The place of my bounty when a driver to dest serves it, else nil. A bounty the player was told of just now counts still.
 function Bounty.IsFor(dest)
 	local b = mine()
-	local place = b and b.place or nil
-	if not place and justTold() then place = told.place end
-	return place and W.SamePlace(place, dest) and place or nil
+	if b and W.SamePlace(b.place, dest) then return b.place end
+	return justTold(dest)
 end
 
 -- Whether "a driver goes to <place> now, your bounty ended" is for the caller to tell: true for the first who asks, false for
--- anybody else in the next BK.TOLD seconds. Without a place there is nothing to tell: false, and nothing is kept.
+-- anybody else who asks about that place in the next BK.TOLD seconds. Without a place there is nothing to tell: false, and
+-- nothing is kept.
 function Bounty.TellServed(place)
 	place = str(place)
-	if not place or justTold() then return false end
-	told = { place = place, at = now() }
+	if not place or justTold(place) then return false end
+	told[place] = now()
 	return true
 end
 

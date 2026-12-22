@@ -126,6 +126,53 @@ test("v3 engine: W.Bounty.TellServed without a place is no telling: it never kee
 	T.clean(w)
 end)
 
+-- Two bounties one right after the other: the second one's end is news of its own, however soon after the first.
+for _, gap in ipairs({ 0, 2, 5, 14 }) do
+	test("v3 engine: a second bounty, pinned as the first ends and served " .. gap .. " seconds later, is told as ended too, each once", function()
+		local w = T.newWorld()
+		local first, second = T.driver(w, T.ANITA, { spot = PLACE }), T.driver(w, T.CAL, { spot = "Everlook" })
+		local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
+		T.settle(w)
+		local B, said = r.W.Bounty, toasts(r.W)
+		eq(B.Pin(PLACE, 7500), true, "the first is pinned")
+		w:advance(2)
+		T.goOnline(first)
+		for _ = 1, 40 do
+			if not B.Mine() then break end
+			w:advance(0.5)
+		end
+		eq(#about(said, "now summons to " .. PLACE), 1, "control: the first is told: " .. table.concat(said, " / "))
+		eq(B.Pin("Everlook", 7500), true, "the second is pinned")
+		w:advance(gap)
+		T.goOnline(second)
+		w:advance(20)
+		eq(B.Mine(), nil, "control: the second is over")
+		local all = table.concat(said, " / ")
+		eq(#about(said, "now summons to Everlook"), 1, "the second is told: " .. all)
+		eq(#about(said, "now summons to " .. PLACE), 1, "the first only once: " .. all)
+		eq(#about(said, "A driver to "), 0, "and neither again as a watched place: " .. all)
+		T.clean(w)
+	end)
+end
+
+test("v3 engine: the first bounty's watched place reports late, after the second is pinned or even told: nothing is said twice", function()
+	local w, r = pinned()
+	local W, said = r.W, toasts(r.W)
+	local function hit(place) W.Fire("WATCH_HIT", { key = "mia runner", name = "Mia Runner", dest = place, state = "open", price = 6000, team = 3 }, 1) end
+	W.db.bounty = nil
+	W.Fire("BOUNTY", "mine", nil, "served", "Mia Runner", PLACE)
+	eq(#about(said, "now summons to " .. PLACE), 1, "control: the first is told")
+	eq(W.Bounty.Pin("Everlook", 7500), true, "the second is pinned")
+	hit(PLACE)
+	eq(#said, 1, "the first place's own word is old news: " .. table.concat(said, " / "))
+	hit("Everlook")
+	eq(#about(said, "now summons to Everlook"), 1, "the second is told: " .. table.concat(said, " / "))
+	hit(PLACE)
+	W.Fire("BOUNTY", "mine", nil, "served", "Mia Runner", "Everlook")
+	eq(#said, 2, "nothing is told twice: " .. table.concat(said, " / "))
+	T.clean(w)
+end)
+
 test("v3 engine: no screen keeps the bounty's place or the time it was told", function()
 	local files, root = T.H.tocFiles("Wuber")
 	local n = 0
