@@ -132,6 +132,24 @@ test("2.9.1 request first click: a missed click keeps the name of the frame the 
 	T.clean(w)
 end)
 
+test("3.0.0 request first click: a drag whose end never came is over with the next click, wherever it falls: Request books at the first", function()
+	local w, r = setup()
+	local ui = r.W.UI.state
+	local pill = ui.screens.confirm.request
+	ui.moving = true -- (OnDragStop never came)
+	r.W.UI.SyncSecure()
+	r:fire("GLOBAL_MOUSE_DOWN", "LeftButton") -- (a click somewhere in the world)
+	ok(ui.moving, "not yet at the press: a button laid under the pointer now would swallow the click")
+	r:fire("GLOBAL_MOUSE_UP", "LeftButton")
+	w:advance(0.1)
+	ok(not ui.moving, "the click ended the drag")
+	eq(r:topAt(pill), r.env.WuberRequestButton, "the Request overlay is back on the button")
+	r:clickOn(pill)
+	w:advance(1)
+	eq(#T.msgs(w, "R", T.TESTCHAR), 1, "one request went, and only one")
+	T.clean(w)
+end)
+
 test("2.9.1 request first click: no GetMouseFoci or GetMouseFocus: the status works as before", function()
 	local w, r = setup()
 	local env = r.env

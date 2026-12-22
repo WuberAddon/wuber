@@ -217,8 +217,9 @@ local function sample(tx, x, y)
 	return cr, cg, cb, ca * tx.a
 end
 
+local world = 0 -- (3.0.0) what lies behind a see-through window: 0 night, 1 snow
 local function colourAt(texs, z, x, y)
-	local r, g, b = 0, 0, 0
+	local r, g, b = world, world, world
 	local top
 	for _, tx in ipairs(texs) do
 		if not E.above(tx.z, z) and x >= tx.box.l and x <= tx.box.r and y >= tx.box.b and y <= tx.box.t then
@@ -283,11 +284,14 @@ local function measure(client, win, label, bad, counted)
 end
 
 -- drivers: two open drivers, so Home lists their rows (a see-through card over the sheet's Glass layers)
-local function open(drivers)
+-- old: the 2.9 handset (a /reload straight after the update), which has the Glass slider's 0 to 40 percent for the living themes'
+-- cards and the drifting layers at the back; the glass of 3.0 is one glass, tests/v3_shell and tests/v3_foundation
+local function open(drivers, old)
 	local w = T.newWorld()
 	local d1 = drivers and T.driver(w, T.ANITA, { spot = "Orgrimmar" })
 	local d2 = drivers and T.driver(w, T.BOB, { spot = "Undercity" })
 	local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
+	if old then c.W.Theme.PICTURES = nil end
 	T.settle(w)
 	if drivers then
 		pcall(d1.W.Drive.SetOpen, true)
@@ -373,6 +377,53 @@ test("living contrast: every text on Ride (tip card, zone pill), Drive and Setti
 	T.clean(w)
 end)
 
+-- (3.0.0) The screens of 2.9 inside the glass window, until each is built again: every word on every tab and in Settings, in all 18
+-- themes and in each see-through look, over pure night and over pure snow. (The look "phone" has nothing see-through.)
+-- Two words of Home's old driver row keep a floor of their own: its letter (4.2 to 1 in 2.9 already) and its gold price, on the
+-- pale card inside a sheet. The row goes with the new Home.
+test("living contrast: the old screens read on the glass of 3.0, every theme and look, over night and over snow", function()
+	local Wear = dofile(T.dir .. "/gallery/wear.lua")
+	local W, w, c = open(true)
+	local client = S[c.env.UIParent].client
+	local win = W.UI.state.win
+	eq(W.Theme.GlassWindow(), true, "control: the glass window")
+	local screens = { SCREENS[1], { "Trips", function() W.UI.SelectTab("Trips") end }, SCREENS[2],
+		{ "Clickers", function() W.UI.SelectTab("Clickers") end }, SCREENS[3] }
+	local bad, rows, counted = {}, {}, { n = 0, seen = {} }
+	for _, look in ipairs({ "glass", "mix", "slab" }) do
+		W.Theme.SetLook(look)
+		for _, id in ipairs(Wear.themes(W)) do
+			W.Theme.SetTheme(id)
+			w:advance(0.2)
+			for _, sc in ipairs(screens) do
+				sc[2](W)
+				w:advance(0.6)
+				local label = look .. "/" .. id .. "/" .. sc[1]
+				for behind = 0, 1 do
+					local found = {}
+					world = behind
+					measure(client, win, label .. "/" .. (behind == 1 and "snow" or "night"), found, counted)
+					world = 0
+					for _, line in ipairs(found) do
+						if sc[1] == "Ride" and (line:find("'[AB]'") or line:find("'50s'", 1, true)) and tonumber(line:match("([%d.]+):1")) >= 3.4 then
+							if not rows[id] then rows[#rows + 1], rows[id] = id, true end
+						else
+							bad[#bad + 1] = line
+						end
+					end
+				end
+				if sc[3] then sc[3](W) w:advance(0.5) end
+			end
+		end
+	end
+	ok(counted.n > 5000, "texts measured (" .. counted.n .. ")")
+	table.sort(rows)
+	eq(table.concat(rows, " "), "classic daylight parchment rose", "the themes in which the old driver row is under " .. MIN .. ":1")
+	eq(#bad, 0, #bad .. " texts under " .. MIN .. ":1 -- " .. table.concat(bad, "; ", 1, math.min(#bad, 40)))
+	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+	T.clean(w)
+end)
+
 -- (2.9.1) Glass: at 0 and at 40 percent (the slider's two ends) every text on Ride, Drive and Settings keeps 4.5:1 in
 -- every living skin, its card's fill now see-through over the skin's drifting backdrop (composited above: each
 -- texture's colour alpha mixes it into what is under it, a REPEAT layer's window wrapping round). The default look
@@ -407,7 +458,7 @@ local function glassAlpha(client, W)
 end
 
 test("living contrast: Glass 0 and 40 percent keep every text on Ride, Drive and Settings at 4.5:1, every living skin", function()
-	local W, w, c = open(true)
+	local W, w, c = open(true, true)
 	local client = S[c.env.UIParent].client
 	local win = W.UI.state.win
 	local bad, counted = {}, { n = 0, seen = {} }
@@ -474,7 +525,7 @@ test("living contrast: Glass 0 and 40 percent keep every text on Ride, Drive and
 end)
 
 test("living glass: slider rules (named Glass, 0-40%, default 20, no tooltip/sub, living-only), slice-only alpha, light/dark backdrop, and live Settings reveal", function()
-	local W, w, c = open()
+	local W, w, c = open(false, true)
 	local TH = W.Theme
 	eq(W.db.glass, 20, "default glass is 20%")
 	eq(TH.GlassPercent(), 0, "classic theme: 0% glass effect")
@@ -641,6 +692,7 @@ local function openStack(skin, glass)
 	local d1 = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
 	local d2 = T.driver(w, T.BOB, { spot = "Undercity" })
 	local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
+	c.W.Theme.PICTURES = nil -- (the 2.9 handset, as above)
 	T.settle(w)
 	pcall(d1.W.Drive.SetOpen, true)
 	pcall(d2.W.Drive.SetOpen, true)

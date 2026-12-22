@@ -58,6 +58,7 @@ local function home()
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
+	c.W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell/cards_test.lua
 	local UI = c.W.UI
 	c.W.db.heardSellers = true
 	c.W.db.coach, c.W.db.tipsOn = true, false -- no first-open coach card or tip over the list (the mouse must reach the rows)
@@ -89,6 +90,7 @@ local function console(queue)
 	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
 	w:advance(15)
 	local W, DR = a.W, a.W.Drive
+	W.Theme.PICTURES = nil
 	DR.Shards = function() return 12 end
 	local cs = queue or {}
 	DR.Sorted = function() return cs end

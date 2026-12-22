@@ -71,6 +71,7 @@ end
 test("ui.window: B1 the nav lights the open tab as the game draws it (tour: Drive, shut, Ride; tabs; hover; reopen)", function()
 	local w = T.newWorld()
 	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	a.W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell
 	w:advance(15)
 	local W = a.W
 	W.db.coach = true
@@ -122,6 +123,7 @@ end)
 test("ui.phone: 3x3 sliced screen art and bezel grow cleanly at Tall without corner smearing", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
+	r.W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell
 	w:advance(15)
 	local W = r.W
 	W.db.coach = true

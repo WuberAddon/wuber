@@ -16,6 +16,7 @@ local function homeWithUsual()
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
+	c.W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell/cards_test.lua
 	local UI = c.W.UI
 	local list = { drv(c.env, "Mia", "Thunder Bluff", 12000), drv(c.env, "Zed", "Undercity", 7500) }
 	UI.Drivers = function() return list end

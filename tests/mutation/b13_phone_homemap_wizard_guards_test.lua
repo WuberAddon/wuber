@@ -72,6 +72,7 @@ end)
 test("mutation b13 phone UpdateStatusBar toggles signal bars, live dot, and sheetEnd", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
+	r.W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell
 	T.settle(w)
 	local W = r.W
 	local UI = W.UI

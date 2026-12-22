@@ -83,16 +83,21 @@ test("settings effect: theme changes window art", function()
 	local w, c, W = ctx.w, ctx.c, ctx.W
 	local st = openSection(ctx, "window", false)
 	local ctl = st.controls.theme
-	local win = W.UI.state.win
-	ok(win.slices.left:IsShown(), "classic theme: pre-baked winbg slice is shown")
+	-- (3.0.0) the window's art is its glass: the colour it has at the top (the 2.9 handset's pictures: themeswitcher)
+	local base = W.UI.state.phone.glass.base[5]
+	local function glass()
+		local at = T.H.state[base].gradient[3]
+		return ("%.2f %.2f %.2f"):format(at.r, at.g, at.b)
+	end
+	local classic = glass()
 
 	ok(clickSeg(c, ctl, "daylight"), "clicked daylight segment")
 	w:advance(0.4)
-	ok(not win.slices.left:IsShown(), "daylight theme: pre-baked winbg slice is hidden")
+	ok(glass() ~= classic, "daylight theme: another glass: " .. glass())
 
 	ok(clickSeg(c, ctl, "classic"), "clicked classic segment")
 	w:advance(0.4)
-	ok(win.slices.left:IsShown(), "classic theme restored: pre-baked winbg slice is shown")
+	eq(glass(), classic, "classic theme restored: its own glass again")
 	eq(#w.errors, 0, "no Lua errors")
 end)
 

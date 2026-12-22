@@ -21,6 +21,9 @@ local FAKE = {
 	{ id = "world_view", text = "Tap World to see every driver on the whole map.", driver = false, screen = "world" },
 }
 
+-- (3.0.0) with the glass a sheet in the window and a card beside it have the look table's own colours
+local function sheetColour(W, beside) return W.Theme.GlassWindow() and W.Theme.Look(beside and "float.fill" or "sheet.fill") or "panel" end
+
 test("d2 e: the login tip is a sheet inside the phone: grey sentence-case caption, one main button, a second button, a link, and the page dims", function()
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR, { saved = { Wuber = { coach = true } } })
@@ -41,7 +44,7 @@ test("d2 e: the login tip is a sheet inside the phone: grey sentence-case captio
 	eq(card.kicker:GetText(), "Tip 1 of 2", "the caption in sentence case")
 	eq(card.text:GetText(), FAKE[1].text, "the tip's words unchanged")
 	ok(not card.sheet.card.edge, "no outline")
-	eq(card.sheet.card.bg.colour, "panel", "the sheet colour, no violet fill")
+	eq(card.sheet.card.bg.colour, sheetColour(W), "the sheet colour, no violet fill")
 	eq(card.show.style, "primary", "Show me is the main button")
 	eq(card.next.style, "dark", "Next tip is the second button")
 	eq(card.never.style, "ghost", "Don't show again is a link")
@@ -68,7 +71,7 @@ test("d2 e: What's new is a card of the sheet look, clear of the phone, with lin
 	ok(card and H.visible(card), "the card shows: " .. tostring(Mod.Why()))
 	ok(card.sheet and card.sheet.card, "built on T.SheetCard")
 	ok(not card.sheet.card.edge, "no outline")
-	eq(card.sheet.card.bg.colour, "panel", "the sheet colour")
+	eq(card.sheet.card.bg.colour, sheetColour(c.W, true), "the sheet colour")
 	ok(Mod.Expand(), "(the 20 rewrites, W-20) See what's new opens the list")
 	eq(card.got.style, "primary", "Got it is the main button")
 	eq(primaries({ card.got }), 1)
@@ -117,7 +120,7 @@ test("d2 e: the mid-flight offer is a sheet card: gold Book with the price, Don'
 	ok(c and H.visible(c), "the offer shows")
 	ok(c.sheet and c.sheet.card, "built on T.SheetCard")
 	ok(not c.sheet.card.edge, "no outline")
-	eq(c.sheet.card.bg.colour, "panel", "the sheet colour, no violet fill")
+	eq(c.sheet.card.bg.colour, sheetColour(W, true), "the sheet colour, no violet fill")
 	eq(c.book.style, "primary", "Book is the gold main button")
 	eq(c.never.style, "ghost", "Don't show is a link")
 	eq(primaries({ c.book, c.never }), 1, "one primary button")

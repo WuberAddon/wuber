@@ -411,6 +411,7 @@ end)
 test("ui.fold 8: the 3-slice background draws as the one texture did; tab bodies, island, toasts stay put", function()
 	local w = T.newWorld()
 	local r = T.rider(w)
+	r.W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell
 	local W, UI, log, fl = open(w, r, { noPages = true, wide = false })
 	local wf = win(r)
 	eq(wf:GetWidth(), 360, "folded first (no room yet)")

@@ -241,7 +241,7 @@ test("d4 c: the ride page has the pushed pages' back chevron; Back shows Home wi
 	eq(got.whispers, plain.whispers, "as many whispers as with no click")
 	eq(ui.screen, "home", "still on Home")
 	ok(H.visible(ui.tabbar) and not UI.TabsHidden(), "with the tabs")
-	ok(ui.phone.island:IsMouseEnabled() and ui.phone.island:GetWidth() > 92, "the pill is alive: the way back in")
+	ok(ui.phone.island:IsMouseEnabled() and ui.phone.island.words:IsShown(), "the pill is alive: the way back in")
 	-- the router lets the rider go anywhere while the ride runs
 	for _, name in ipairs({ "Trips", "Drive", "Ride" }) do
 		r:clickOn(tabOf(ui, name))
