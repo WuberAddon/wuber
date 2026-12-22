@@ -15,7 +15,7 @@ Only the maintainer tags, uploads and publishes. Nobody else pushes a tag or mak
 4. **The maintainer says yes.** Then: `bash tools/release.sh <x.y.z> --ship`. It checks the pull request is still on the tested commit with every check green and that main has not moved, merges it with a merge commit (never a bypass), checks that the merged main commit has exactly the tested tree (if not it stops and tags nothing), tags `v<x.y.z>` on that merged main commit, and builds the zip from the tag into `../wuber-release/<x.y.z>/ship/` (every file the same as in the tested zip). **Never build the zip players get from a commit that is not on main**: this order keeps main and what ships the same.
 5. Upload and publish as in "Publish" below (the maintainer).
 
-Hosted checks that have not started 15 minutes after the push: the script stops. Run it again with `--local-wide`: it waits for the local wide gate and then stops with its result; the release pull request may then merge on that wide local suite on that exact commit (the CI-outage rule), recorded with the commit, the suite line and the time.
+Hosted checks that have not started 15 minutes after the push: the script stops. Run it again with `--local-wide`: it waits for the local wide gate and then stops with its result; the release pull request may then merge on that wide local suite on that exact commit, after the maintainer's yes to merge without the hosted checks (the CI-outage rule), recorded with the commit, the suite line and the time.
 
 The sections below are the detail of each step and the old manual way.
 
