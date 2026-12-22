@@ -412,7 +412,7 @@ test("r5 engine: stations - one switched off is not offered; a Wuber request for
 	settle(w)
 	ok(dan.W.drivers[key(ANA)], "the rider lists Ana")
 	local DR = c.ana.W.Drive
-	DR.ENGINE.onRequest({ id = "r1", buyer = "Dan Miller", dest = "Orgrimmar", price = 5000 })
+	DR.ENGINE.onRequest({ id = "r1", buyer = "Dan Miller", dest = "Orgrimmar", price = 10000 })
 	w:advance(3)
 	eq(customer(c.ana, "Dan Miller") and customer(c.ana, "Dan Miller").station, "Orgrimmar")
 	clean(w)
@@ -445,7 +445,7 @@ test("r5 engine: scenario 5 - 8 crew windows in a raid for 10 minutes: no window
 	local t0 = w.time
 	for minute = 1, 10 do
 		w:botWhisper("Rider R" .. string.char(96 + (minute % 6) + 1), cs[1], "summon to org pls")
-		if minute == 3 then DRof(cs[1]).SetPrice(6000) end
+		if minute == 3 then DRof(cs[1]).SetPrice(11000) end
 		if minute == 5 then DRof(cs[2]).SetPaused(true) end
 		if minute == 6 then DRof(cs[1]).SetPaused(false) end
 		w:advance(60)

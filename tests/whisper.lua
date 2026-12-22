@@ -83,7 +83,7 @@ test("whisper: a rider in another channel copy sees the founder by whisper, gets
 	local x = r.W.drivers["anita lift"]
 	ok(x, "Anita listed by whisper")
 	eq(x.via, "WHISPER", "heard by whisper")
-	eq(x.price, 5000, "her own price")
+	eq(x.price, 10000, "her own price")
 	eq(x.realm, "CAMWOW EU4 Realm 7 PvE", "her internal realm")
 	ok(x.creator, "the founder's crown (checked locally)")
 	ok(#whispered(w, "D", ANITA, TESTCHAR) >= 1, "D by whisper to Wuber")
@@ -93,13 +93,13 @@ test("whisper: a rider in another channel copy sees the founder by whisper, gets
 	ok(lines:find("Drivers online: 1 (Anita Lift: CAMWOW EU4 Realm 7 PvE, by whisper).", 1, true), "status realm line: " .. lines)
 	eq(#r.W.NetStatusLines(), 2, "as many status lines as before")
 	-- a change of price is not pushed (2.6.5): the whisper-only rider hears it on asking again
-	d.W.Char().price = 7000
+	d.W.Char().price = 17000
 	d.env.WuberAPI.Beacon()
 	w:advance(25)
-	eq(r.W.drivers["anita lift"].price, 5000, "the new price is not pushed")
+	eq(r.W.drivers["anita lift"].price, 10000, "the new price is not pushed")
 	ok(r.W.Ping(), "ping again")
 	w:advance(7)
-	eq(r.W.drivers["anita lift"].price, 7000, "new price heard by whisper")
+	eq(r.W.drivers["anita lift"].price, 17000, "new price heard by whisper")
 	-- paused and back
 	T.goOffline(d)
 	w:advance(3)
@@ -234,7 +234,7 @@ test("whisper: a driver with 30 riders whispering Q: answers paced (none dropped
 	-- a ride request is not held up by the fallback's answers
 	w:addBot("Ana Smith")
 	for i = 1, 20 do w:inject("Rider" .. string.char(64 + i) .. "a Person", "Q~1~1", "WHISPER", d) end
-	w:inject("Ana Smith", "R~1~AbCdEf~Ratchet~5000~0~0", "WHISPER", d)
+	w:inject("Ana Smith", "R~1~AbCdEf~Ratchet~10000~0~0", "WHISPER", d)
 	w:advance(0.5)
 	eq(#d.W.incoming, 1, "the request is in")
 	ok(d.W.AcceptRequest("AbCdEf", 5, "Ana Smith"), "accept queued")
@@ -267,7 +267,7 @@ test("gossip: a stranger who only whispered a founder learns a driver from her K
 	local x = s.W.drivers["dan driver"]
 	ok(x, "Sam lists Dan")
 	eq(x.via, "WHISPER", "confirmed by Dan's own whispered D")
-	eq(x.price, 5000, "the price from Dan himself")
+	eq(x.price, 10000, "the price from Dan himself")
 	eq(s.W.fallback.unconfirmed["dan driver"], nil, "no longer unconfirmed")
 	eq(s.W.drivers["hayley cab"], nil, "a founder who isn't driving isn't listed")
 	-- Sam books Dan across the realms
@@ -377,7 +377,7 @@ test("trial account: every addon message refused - Wuber listens, books by the c
 	local ride = t.W.RequestRide("anita lift")
 	ok(ride and ride.noAddon, "ride set up for a chat-only request")
 	local text = t.W.RequestWhisper("anita lift")
-	eq(text, "WTB summon to Ratchet for 50s")
+	eq(text, "WTB summon to Ratchet for 1g")
 	w:whisper(t, ANITA, text, "macro")
 	w:advance(3)
 	eq(#d.W.incoming, 1, "Wuber's driver mode lists the chat request")

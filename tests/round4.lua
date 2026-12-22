@@ -4,7 +4,7 @@
 -- Part 1 ("drive: ..."): every Ritual Rides 1.4.1 test (its own tests/run.lua,
 -- 93 of them) against Wuber's engine (W.Drive), same scenarios, names and APIs mapped:
 --   RR.x -> W.Drive.x (DR), RR.db -> W.db.drive.opts / W.Char(), /rr x -> /wuber drive x,
---   RitualRidesButton -> WuberDriveButton, prices in Wuber's fares (50s), "Ritual Rides" ->
+--   RitualRidesButton -> WuberDriveButton, prices in Wuber's fares (1g), "Ritual Rides" ->
 --   the driver's service name, the fake WuberAPI -> Wuber's own Net (real R/A/S/N/P/Q
 --   messages), RRBELL -> WUBERT BH/BE. What SPEC3 changed is said beside the test.
 -- Part 2 ("scenario N: ..."): SPEC3 5.3's scenarios.
@@ -16,7 +16,7 @@ local pending = T.pending
 
 local ANA, BEA, CAL = "Ana Smith", "Bea Jones", "Cal Brown"
 local SPOT = "Undercity"
-local FARE = 5000
+local FARE = 10000
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -304,7 +304,7 @@ test("drive: a whole ride on a live realm: invite, summon, payment typed by the 
 	eq(p.type, "macro")
 	eq(p.title, "Summon Dan")
 	ok(p.macrotext:find("/w Dan-Miller Ana Smith: summoning you to Undercity now", 1, true), "the greeting is in the macro: " .. p.macrotext)
-	ok(p.macrotext:find("The ride is 50s", 1, true), "it names the price")
+	ok(p.macrotext:find("The ride is 1g", 1, true), "it names the price")
 	ok(p.macrotext:find("\n/target [@party3]\n/cast Ritual of Summoning", 1, true), "it targets by unit and casts: " .. p.macrotext)
 	ok(#p.macrotext <= 255, "the macro fits")
 	press(ana)
@@ -336,18 +336,18 @@ test("drive: a whole ride on a live realm: invite, summon, payment typed by the 
 	ok(dan.trade ~= nil, "the trade is open")
 	eq(plan(ana).type, nil, "nothing to accept before the gold is in")
 	w:typeTradeMoney(dan, 0, 20, 0)
-	eq(plan(ana).type, nil, "20s of 50s is not accepted by the button")
+	eq(plan(ana).type, nil, "20s of 1g is not accepted by the button")
 	ok(plan(ana).title:find("20s", 1, true), plan(ana).title)
-	w:typeTradeMoney(dan, 0, 50, 0)
+	w:typeTradeMoney(dan, 1, 0, 0)
 	w:tradeAccept(dan)
 	w:advance(0.2)
 	p = plan(ana)
 	eq(p.type, "click")
 	eq(p.clickbutton, ana.env.TradeFrameTradeButton)
-	eq(p.title, "Accept 50s from Dan")
+	eq(p.title, "Accept 1g from Dan")
 	press(ana)
 	w:advance(1.5)
-	eq(w:player(ANA).money - money0, 5000, "Ana has the gold")
+	eq(w:player(ANA).money - money0, 10000, "Ana has the gold")
 	eq(state(ana, "Dan Miller"), "paid")
 	eq(state(bea, "Dan Miller"), "paid", "Bea heard about the payment")
 	p = plan(ana)
@@ -360,9 +360,9 @@ test("drive: a whole ride on a live realm: invite, summon, payment typed by the 
 	eq(state(ana, "Dan Miller"), "done", "Dan is done and keeps his seat")
 	eq(state(bea, "Dan Miller"), "done")
 	eq(session(ana).rides, 1)
-	eq(session(ana).copper, 5000)
+	eq(session(ana).copper, 10000)
 	eq(session(cal).rides, 1, "every window counts the session")
-	eq(stats(ana).copper, 5000, "the cashier's account keeps the lifetime count")
+	eq(stats(ana).copper, 10000, "the cashier's account keeps the lifetime count")
 	eq(stats(bea).copper, 0)
 	eq(plan(ana).title, "Open · waiting for riders")
 	eq(#w.blocked, 0)
@@ -425,7 +425,7 @@ test("drive: a realm that lets addons whisper: still whispered by the button, ne
 	ok(plan(ana).macrotext:find("/w Dan-Miller", 1, true), "the greeting waits on the button")
 	summon(w, ana, bea, cal)
 	land(w)
-	pays(w, "Dan Miller", 6000) -- with a tip
+	pays(w, "Dan Miller", 11000) -- with a tip
 	press(ana)
 	w:advance(3)
 	press(ana)
@@ -445,7 +445,7 @@ test("drive: a price question is answered, not invited", function()
 	eq(#w.invites, 0)
 	local p = plan(ana)
 	eq(p.title, "Answer Eve")
-	ok(p.macrotext:find("/w Eve-Stone Ana Smith: a summon to Undercity is 50s", 1, true), p.macrotext)
+	ok(p.macrotext:find("/w Eve-Stone Ana Smith: a summon to Undercity is 1g", 1, true), p.macrotext)
 	press(ana)
 	w:advance(1)
 	eq(#w:whispersTo("Eve Stone"), 1)
@@ -629,19 +629,19 @@ test("drive: a short payment is not accepted by the button; the rest completes t
 	ok(dan.trade ~= nil, "the trade is still open")
 	ana:click(ana.env.TradeFrameTradeButton) -- you accept it by hand
 	w:advance(1.5)
-	eq(state(ana, "Dan Miller"), "arrived", "20s of 50s is not paid")
+	eq(state(ana, "Dan Miller"), "arrived", "20s of 1g is not paid")
 	eq(customer(ana, "Dan Miller").paid, 2000)
 	local p = plan(ana)
-	ok(p.macrotext and p.macrotext:find("That was 20s of 50s - could you trade the remaining 30s", 1, true), tostring(p.macrotext))
+	ok(p.macrotext and p.macrotext:find("That was 20s of 1g - could you trade the remaining 80s", 1, true), tostring(p.macrotext))
 	press(ana)
 	w:advance(1)
 	w:openTrade(dan, w:player(ANA))
-	pays(w, "Dan Miller", 3000)
-	eq(plan(ana).title, "Accept 30s from Dan")
+	pays(w, "Dan Miller", 8000)
+	eq(plan(ana).title, "Accept 80s from Dan")
 	press(ana)
 	w:advance(1.5)
 	eq(state(ana, "Dan Miller"), "paid")
-	eq(session(ana).copper, 5000)
+	eq(session(ana).copper, 10000)
 	eq(session(ana).rides, 1)
 	clean(w)
 end)
@@ -655,7 +655,7 @@ test("drive: any of the three can be paid; that one says thanks, the leader remo
 	w:tradeCancel(dan) -- he closes Ana's trade and pays Cal instead
 	w:openTrade(dan, w:player(CAL))
 	pays(w, "Dan Miller", FARE)
-	eq(plan(cal).title, "Accept 50s from Dan")
+	eq(plan(cal).title, "Accept 1g from Dan")
 	press(cal)
 	w:advance(1.5)
 	eq(state(ana, "Dan Miller"), "paid")
@@ -770,7 +770,7 @@ test("drive: a rider who never pays is reminded once", function()
 	w:advance(30)
 	local p = plan(ana)
 	eq(p.title, "Remind Dan")
-	ok(p.macrotext:find("Your ride was 50s", 1, true), p.macrotext)
+	ok(p.macrotext:find("Your ride was 1g", 1, true), p.macrotext)
 	press(ana)
 	w:advance(40)
 	eq(plan(ana).type, nil, "only once")
@@ -803,7 +803,7 @@ test("drive: messages from a rider's client cannot move the queue", function()
 	eq(state(ana, "Mal Ware"), "joined", "Mal is a rider, not crew")
 	eq(DRof(ana).peers["mal ware"], nil, "and not heard as crew")
 	local send = mal.env.C_ChatInfo.SendAddonMessage
-	send("WUBERT", "PAID~1~Mal Ware~5000", "PARTY")
+	send("WUBERT", "PAID~1~Mal Ware~10000", "PARTY")
 	send("WUBERT", "CFG~1~1~1~10~1~auto~", "PARTY")
 	send("WUBERT", "DROP~1~Mal Ware", "PARTY")
 	w:advance(2)
@@ -1245,7 +1245,7 @@ test("drive: Trade and LookingForGroup: a buyer for your place is invited and of
 	w:advance(4)
 	eq(state(ana, "Dan Miller"), "invited", "Dan asked for Ratchet in Trade: invited")
 	local p = plan(ana)
-	ok(p.macrotext and p.macrotext:find("/w Dan-Miller", 1, true) and p.macrotext:find("50s", 1, true), "the offer waits on the button: " .. tostring(p.macrotext))
+	ok(p.macrotext and p.macrotext:find("/w Dan-Miller", 1, true) and p.macrotext:find("1g", 1, true), "the offer waits on the button: " .. tostring(p.macrotext))
 	eq(customer(ana, "Eve Long"), nil, "Eve wants Orgrimmar: left alone")
 	ok(state(ana, "Fay Short") == "invited" or state(ana, "Fay Short") == "joined" or state(ana, "Fay Short") == "queued", "Fay asked in LookingForGroup: " .. tostring(state(ana, "Fay Short")))
 	press(ana)
@@ -1449,7 +1449,7 @@ test("drive: a rider who leaves without paying is blocked in all three windows a
 	for _, c in ipairs({ ana, bea, cal }) do
 		local e = DRof(c).BlockEntry("dan miller")
 		ok(e, c.player.name .. " has him blocked")
-		eq(e.reason, "you left without paying last time (50s)")
+		eq(e.reason, "you left without paying last time (1g)")
 	end
 	local invites = #w.invites
 	whisperFrom(w, ana, "Dan Miller", "summon pls")
@@ -1706,7 +1706,7 @@ test("drive: log: payments by the cashier's window, buyers by every window, open
 	local before = #ana.chatLines
 	slash(ana, "log")
 	local text = table.concat(ana.chatLines, "\n", before + 1)
-	ok(text:find("today, this window: 1 rides, 50s", 1, true), text)
+	ok(text:find("today, this window: 1 rides, 1g", 1, true), text)
 	ok(text:find("heatmap", 1, true), text)
 	clean(w)
 end)
@@ -1807,7 +1807,7 @@ test("drive: Wuber: a request is invited and accepted once; each step goes to th
 	w.hardware = nil
 	land(w)
 	eq(state(ana, TESTCHAR), "arrived")
-	w:typeTradeMoney(r, 0, 50, 0)
+	w:typeTradeMoney(r, 1, 0, 0)
 	w:tradeAccept(r)
 	w:advance(0.3)
 	press(ana)
@@ -1831,7 +1831,7 @@ test("drive: Wuber: the chat line first, then the request: still one rider; a se
 	local r = rider(w)
 	local r2 = rider(w, "Fay Moss")
 	w:advance(15)
-	w:whisper(r, ANA, "WTB summon to Undercity for 50s", "macro")
+	w:whisper(r, ANA, "WTB summon to Undercity for 1g", "macro")
 	w:advance(0.2)
 	eq(state(ana, TESTCHAR), "invited", "the chat line alone is a request")
 	r.W.RequestRide("ana smith")
@@ -1886,7 +1886,7 @@ test("drive: Wuber: blocked is declined 'blocked'; closed and paused are decline
 	DRof(ana).SetPaused(true)
 	w:advance(6)
 	eq(r.W.RequestRide("ana smith"), nil, "the app refuses a paused driver itself")
-	w:inject("Eve Long", "R~1~pausea~Undercity~5000", "WHISPER", ana) -- an older app asks anyway
+	w:inject("Eve Long", "R~1~pausea~Undercity~10000", "WHISPER", ana) -- an older app asks anyway
 	w:advance(2)
 	n = lastOf(w, "N", "Eve Long")
 	ok(n and fields(n)[4] == "closed", "paused: closed")
@@ -1894,7 +1894,7 @@ test("drive: Wuber: blocked is declined 'blocked'; closed and paused are decline
 	DRof(ana).SetPaused(false)
 	w:advance(6)
 	DRof(ana).SetOpen(false)
-	w:inject("Gus Hart", "R~1~closed~Undercity~5000", "WHISPER", ana)
+	w:inject("Gus Hart", "R~1~closed~Undercity~10000", "WHISPER", ana)
 	w:advance(2)
 	n = lastOf(w, "N", "Gus Hart")
 	ok(n and fields(n)[4] == "closed", "closed: closed")
@@ -1960,30 +1960,30 @@ test("drive: Wuber: a request at a price riders were not shown is declined 'pric
 	local w, ana = team()
 	local r = rider(w) -- (someone watching the beacons)
 	for _, n in ipairs({ "Dan Miller", "Eve Long", "Fay Moss" }) do w:addBot(n) end
-	w:advance(15) -- riders saw 50s
-	ok(r.W.drivers["ana smith"] and r.W.drivers["ana smith"].price == 5000, "shown 50s")
-	slash(ana, "price 60s")
+	w:advance(15) -- riders saw 1g
+	ok(r.W.drivers["ana smith"] and r.W.drivers["ana smith"].price == 10000, "shown 1g")
+	slash(ana, "price 1g 10s")
 	w:advance(3)
-	w:inject("Dan Miller", "R~1~olderp~Undercity~5000", "WHISPER", ana) -- asks at what it was shown
+	w:inject("Dan Miller", "R~1~olderp~Undercity~10000", "WHISPER", ana) -- asks at what it was shown
 	w:advance(1)
 	ok(customer(ana, "Dan Miller"), "honoured")
-	eq(customer(ana, "Dan Miller").price, 5000, "the price the rider was shown")
-	w:inject("Eve Long", "R~1~cheapo~Undercity~4000", "WHISPER", ana)
+	eq(customer(ana, "Dan Miller").price, 10000, "the price the rider was shown")
+	w:inject("Eve Long", "R~1~cheapo~Undercity~9000", "WHISPER", ana)
 	local d0 = #msgs(w, "D", ANA)
 	w:advance(2)
 	local n = lastOf(w, "N", "Eve Long")
-	ok(n and fields(n)[4] == "price", "40s was never shown")
+	ok(n and fields(n)[4] == "price", "90s was never shown")
 	ok(#msgs(w, "D", ANA) > d0, "and the price is beaconed again")
 	eq(customer(ana, "Eve Long"), nil)
 	w:advance(200)
-	w:inject("Fay Moss", "R~1~stalex~Undercity~5000", "WHISPER", ana)
+	w:inject("Fay Moss", "R~1~stalex~Undercity~10000", "WHISPER", ana)
 	w:advance(1)
 	n = lastOf(w, "N", "Fay Moss")
-	ok(n and fields(n)[4] == "price", "50s shown more than 150 s ago")
-	w:inject("Fay Moss", "R~1~higher~Undercity~7000", "WHISPER", ana)
+	ok(n and fields(n)[4] == "price", "1g shown more than 150 s ago")
+	w:inject("Fay Moss", "R~1~higher~Undercity~12000", "WHISPER", ana)
 	w:advance(1)
 	ok(customer(ana, "Fay Moss"), "more than the price is fine")
-	eq(customer(ana, "Fay Moss").price, 6000, "and pays the price")
+	eq(customer(ana, "Fay Moss").price, 11000, "and pays the price")
 	clean(w)
 end)
 
@@ -1991,15 +1991,15 @@ test("drive: Wuber: another destination is declined 'closed'; a crew mate's requ
 	local w, ana = team()
 	w:addBot("Dan Miller")
 	w:advance(15)
-	w:inject("Dan Miller", "R~1~otherd~Ratchet~5000", "WHISPER", ana)
+	w:inject("Dan Miller", "R~1~otherd~Ratchet~10000", "WHISPER", ana)
 	w:advance(1)
 	local n = lastOf(w, "N", "Dan Miller")
 	ok(n and fields(n)[4] == "closed", "another place")
 	eq(customer(ana, "Dan Miller"), nil)
-	w:inject("Dan Miller", "R~1~sameds~undercity~5000", "WHISPER", ana)
+	w:inject("Dan Miller", "R~1~sameds~undercity~10000", "WHISPER", ana)
 	w:advance(1)
 	ok(customer(ana, "Dan Miller"), "the same place, written differently")
-	w:inject(BEA, "R~1~mateis~Undercity~5000", "WHISPER", ana)
+	w:inject(BEA, "R~1~mateis~Undercity~10000", "WHISPER", ana)
 	w:advance(1)
 	eq(lastOf(w, "N", BEA), nil, "not declined")
 	local a = lastOf(w, "A", BEA)
@@ -2026,18 +2026,18 @@ test("drive: Wuber: not grouped, only the captain's window beacons", function()
 	clean(w)
 end)
 
--- SPEC3 decision 8: the fare floor is 50s for all driving; the price clamps and says so
-test("drive: Wuber: a fare under 50s clamps to 50s and says so", function()
+-- SPEC3 decision 8: the fare floor is 1g for all driving; the price clamps and says so
+test("drive: Wuber: a fare under 1g clamps to 1g and says so", function()
 	local w, ana = team()
-	local price, clamped = DRof(ana).SetPrice(4000)
-	eq(price, 5000)
-	eq(ana.W.Char().price, 5000, "clamped to 50s")
+	local price, clamped = DRof(ana).SetPrice(9000)
+	eq(price, 10000)
+	eq(ana.W.Char().price, 10000, "clamped to 1g")
 	eq(clamped, true, "and says so (the sheet's note)")
-	slash(ana, "price 40s")
+	slash(ana, "price 90s")
 	w:advance(2)
-	eq(ana.W.Char().price, 5000)
+	eq(ana.W.Char().price, 10000)
 	w:advance(2)
-	eq(DRof(ana).NetBeacon() and DRof(ana).NetBeacon().price, 5000, "the beacon shows 50s")
+	eq(DRof(ana).NetBeacon() and DRof(ana).NetBeacon().price, 10000, "the beacon shows 1g")
 	clean(w)
 end)
 
@@ -2046,24 +2046,24 @@ test("drive: Wuber: Accept carries the price charged (after a cut, or an older o
 	w:addBot("Dan Miller")
 	w:addBot("Eve Long")
 	local r = rider(w)
-	slash(ana, "price 1g")
-	w:advance(15) -- riders see 1g
-	slash(ana, "price 80s")
+	slash(ana, "price 2g")
+	w:advance(15) -- riders see 2g
+	slash(ana, "price 1g 80s")
 	w:advance(3)
-	w:inject("Dan Miller", "R~1~cutcut~Undercity~10000", "WHISPER", ana) -- asked at 1g, the price is now 80s
+	w:inject("Dan Miller", "R~1~cutcut~Undercity~20000", "WHISPER", ana) -- asked at 2g, the price is now 1g 80s
 	w:advance(1)
 	local a = lastOf(w, "A", "Dan Miller")
 	ok(a, "accepted")
-	eq(fields(a)[4], "8000", "the rider is told 80s, what they pay")
-	eq(customer(ana, "Dan Miller").price, 8000)
-	w:advance(6) -- riders see 80s
-	slash(ana, "price 1g 20s")
+	eq(fields(a)[4], "18000", "the rider is told 1g 80s, what they pay")
+	eq(customer(ana, "Dan Miller").price, 18000)
+	w:advance(6) -- riders see 1g 80s
+	slash(ana, "price 2g 20s")
 	w:advance(3)
-	w:inject("Eve Long", "R~1~olderp~Undercity~8000", "WHISPER", ana)
+	w:inject("Eve Long", "R~1~olderp~Undercity~18000", "WHISPER", ana)
 	w:advance(1)
 	a = lastOf(w, "A", "Eve Long")
 	ok(a, "accepted")
-	eq(fields(a)[4], "8000", "the honoured price")
+	eq(fields(a)[4], "18000", "the honoured price")
 	clean(w)
 end)
 
@@ -2072,7 +2072,7 @@ test("drive: Wuber: a rider put back in the queue keeps their ride for 10 minute
 	local DAN = "Dan Miller"
 	w:addBot(DAN).group = { leader = "Zed Other", members = { "Zed Other", DAN } }
 	w:advance(15)
-	w:inject(DAN, "R~1~abcdef~Undercity~5000", "WHISPER", ana)
+	w:inject(DAN, "R~1~abcdef~Undercity~10000", "WHISPER", ana)
 	w:advance(2)
 	eq(state(ana, DAN), "lead", "already in a group")
 	w:player(DAN).group = nil
@@ -2118,8 +2118,8 @@ test("drive: Wuber: the log counts requests received and declined, and the most 
 	local rex = w:addClient("Rex Rival", { spot = "Ratchet", class = "WARLOCK" })
 	rex.W.Drive.SetOpen(true)
 	w:advance(15)
-	w:inject("Dan Miller", "R~1~rideaa~Undercity~5000", "WHISPER", ana)
-	w:inject("Eve Long", "R~1~ridebb~Ratchet~5000", "WHISPER", ana) -- declined: another place
+	w:inject("Dan Miller", "R~1~rideaa~Undercity~10000", "WHISPER", ana)
+	w:inject("Eve Long", "R~1~ridebb~Ratchet~10000", "WHISPER", ana) -- declined: another place
 	w:advance(61)
 	local hour = os.date("%Y%m%d%H", H.EPOCH + math.floor(w.time))
 	local l = dlog(ana)
@@ -2380,13 +2380,13 @@ test("drive: alert character: a ride rings the payment, the clicks and the porta
 	for _, e in ipairs(bells(w, ANA, "BE")) do texts[#texts + 1] = beText(e) end
 	local all = table.concat(texts, " / ")
 	ok(all:find("Ana Smith: Summon Dan", 1, true), all)
-	ok(all:find("Ana Smith: Accept 50s from Dan", 1, true), "the trade to accept: " .. all)
+	ok(all:find("Ana Smith: Accept 1g from Dan", 1, true), "the trade to accept: " .. all)
 	press(ana)
 	w:advance(3)
 	texts = {}
 	for _, e in ipairs(bells(w, ANA, "BE")) do texts[#texts + 1] = beText(e) end
 	all = table.concat(texts, " / ")
-	ok(all:find("Ana Smith: Dan Miller paid 50s", 1, true), "the payment: " .. all)
+	ok(all:find("Ana Smith: Dan Miller paid 1g", 1, true), "the payment: " .. all)
 	ok(all:find("Ana Smith: Thank Dan", 1, true), "the thanks to click: " .. all)
 	w:player(WUBER).online = false
 	local n = #bells(w)
@@ -2576,7 +2576,7 @@ do
 		-- forged CFG from the helper (not leader, not captain)
 		M.Send("CFG", 1, 1, 5, 1, "macro", "")
 		w:advance(2)
-		eq(A.char().price, 5000, "price unchanged")
+		eq(A.char().price, 10000, "price unchanged")
 		-- helper is never a customer
 		eq(A.customers["mia frost"], nil, "not a customer")
 		clean(w)
@@ -2968,15 +2968,15 @@ test("scenario 7: payment typed by the rider: exact, over (tip logged), under th
 	ask(w, ana, "Dan Miller")
 	summon(w, ana, bea, cal)
 	land(w)
-	pays(w, "Dan Miller", 6000)
-	eq(plan(ana).title, "Accept 60s from Dan", "over: offered")
+	pays(w, "Dan Miller", 11000)
+	eq(plan(ana).title, "Accept 1g 10s from Dan", "over: offered")
 	press(ana)
 	w:advance(1.5)
 	eq(state(ana, "Dan Miller"), "paid")
 	ok(plan(ana).macrotext:find("Thank you for the tip, Dan", 1, true), "the tip thanks")
 	eq(stats(ana).tips, 1000, "tip counted")
 	local line = dlog(ana).rides[#dlog(ana).rides]
-	ok(line:find(",6000,Dan Miller,Undercity,t,5000$"), "tip logged with the price: " .. line)
+	ok(line:find(",11000,Dan Miller,Undercity,t,10000$"), "tip logged with the price: " .. line)
 	eq(DRof(ana).LogTotals(0).tips, 1000)
 	press(ana)
 	w:advance(3)
@@ -3014,7 +3014,7 @@ test("scenario 8: non-payer auto-block: every crew window, refuse once in 10 min
 	local n, args = fired(ana, "DRIVE_BLOCKED")
 	ok(n >= 1 and args[3], "a toast with Undo (auto)")
 	r.W.ride = nil
-	w:inject(TESTCHAR, "R~1~agains~Undercity~5000", "WHISPER", ana)
+	w:inject(TESTCHAR, "R~1~agains~Undercity~10000", "WHISPER", ana)
 	w:advance(1)
 	local nn = lastOf(w, "N", TESTCHAR)
 	ok(nn and fields(nn)[4] == "blocked", "N blocked")
@@ -3459,7 +3459,7 @@ do
 		local _, nbulk = (DRof(ana).CommBacklog or function() return 0, 0 end)()
 		ok(nbulk <= 50, "the bulk of a sync is capped: " .. nbulk)
 		pays(w, "Dan Miller", FARE)
-		eq(plan(ana).title, "Accept 50s from Dan")
+		eq(plan(ana).title, "Accept 1g from Dan")
 		press(ana)
 		w:advance(2)
 		for _, c in ipairs({ ana, bea, cal }) do
@@ -3557,7 +3557,7 @@ do
 		local d = r.W.drivers["ana smith"]
 		ok(d, "the rider sees Ana")
 		eq(d.state, "paused", "not open while nobody can invite")
-		w:inject(TESTCHAR, "R~1~gusled~Undercity~5000", "WHISPER", a)
+		w:inject(TESTCHAR, "R~1~gusled~Undercity~10000", "WHISPER", a)
 		w:advance(1)
 		local n = lastOf(w, "N", TESTCHAR)
 		ok(n and fields(n)[4] == "busy", "N busy, not accepted")
@@ -3635,13 +3635,13 @@ do
 		summon(w, ana, bea, cal)
 		land(w)
 		local p = w:player("Dan Miller")
-		w:typeTradeMoney(p, 0, 50, 0)
+		w:typeTradeMoney(p, 1, 0, 0)
 		w:tradeAccept(p)
 		w:advance(0.3)
 		eq(plan(ana).type, "click", "the click accepts the trade")
 		ana.W.db.blockedBuild[ana.W.Build()] = { trade = true } -- ADDON_ACTION_FORBIDDEN AcceptTrade()
 		local pl = plan(ana)
-		eq(pl.title, "Accept 50s from Dan", "still says what to do")
+		eq(pl.title, "Accept 1g from Dan", "still says what to do")
 		eq(pl.type, nil, "no forwarded click")
 		eq(pl.sub, "click Trade in the trade window")
 		clean(w)
