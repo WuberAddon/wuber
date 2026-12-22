@@ -97,7 +97,7 @@ Mod.Acts = {
 }
 
 -- [draw]
-local HERO = { ring = 152, creature = 88, star = 14, between = 14 }
+local HERO = { ring = 148, creature = 88, star = 14, between = 14 }
 local CELL = { slot = 50, name = 3, cols = 4, ring = 3, over = 12, under = 6 } -- (over: a long name may reach into the free room beside it; under: air between a name and the ring of the row below)
 
 local function buildHero(parent)
@@ -122,7 +122,7 @@ local function buildHero(parent)
 	h.name = line("title", "white", "bold", "gap.usual")
 	h.text = line("body", "white", "regular", 6)
 	h.said = line("sub", "accent", "medium", "gap.usual")
-	h.first = line("sub", "quiet", "regular", 10)
+	h.first = line("sub", "quiet", "regular", "gap.usual")
 	-- the best time, and beside it the clean star with its words; under it where both are too long
 	h.clean = CreateFrame("Frame", nil, c.body)
 	h.best = T.Text(h.clean, "sub", "quiet", "LEFT", "regular")
@@ -175,7 +175,7 @@ local function buildCell(parent)
 	b:SetScript("OnClick", function(self) UI.Act(Mod, "choose", self.id) end)
 	T.Tip(b, function(self) return self.tip end)
 	function b.Fit(self, width)
-		local high = CELL.slot + 2 * CELL.ring + CELL.name + math.max(T.TextHeight(self.name, 1), T.FitPart(self.name, width + CELL.over)) + CELL.under
+		local high = CELL.slot + 2 * CELL.ring + CELL.name + math.max(T.TextHeight(self.name, 1), T.FitPart(self.name, width + CELL.over)) + (self.last and 0 or CELL.under)
 		self:SetSize(width, high)
 		return high
 	end
@@ -199,8 +199,11 @@ local function buildParts(p)
 	p.empty = T.Text(c.body, "sub", "quiet", "CENTER", "medium")
 	p.emptyRow = c:Add(c:Row({ p.empty }, { fill = p.empty }), { gap = "gap.big" })
 	p.cells = {}
-	for i = 1, 8 do p.cells[i] = buildCell(c.body) end
-	c:Add(c:Grid(p.cells, { cols = CELL.cols, gap = 0 }), { gap = 18 })
+	for i = 1, 8 do
+		p.cells[i] = buildCell(c.body)
+		p.cells[i].last = i > 8 - CELL.cols -- (nothing stands under the last row)
+	end
+	c:Add(c:Grid(p.cells, { cols = CELL.cols, gap = 0 }), { gap = 14 })
 	c.sleeper = { portal = p.hero.portal, spot = p.hero.bed }
 	p.soft = { p.hero.bed, p.emptyRow }
 	for _, part in ipairs(p.hero.rows) do p.soft[#p.soft + 1] = part end
