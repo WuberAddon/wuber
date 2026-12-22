@@ -1,7 +1,7 @@
 -- Module: UI.Bird
 -- Purpose: "Skip the bird": when the flight map opens and an open driver's summon beats flying, a
 --   small card beside the map (never over it), once per open, with Open Wuber.
--- API: Mod.Pick, Mod.Card, Mod.Layout, Mod.Place, Mod.Show, Mod.Hide, Mod.Why, Mod.NextStopCard, Mod.TryNextStop, Mod.HideNextStop;
+-- API: Mod.Data, Mod.Kept, Mod.Pick, Mod.Card, Mod.Layout, Mod.Place, Mod.Show, Mod.Hide, Mod.Why, Mod.NextStopCard, Mod.TryNextStop, Mod.HideNextStop;
 --   set by UI.InFlight, which holds these cards' code (their names stay here): Mod.HelperCard, Mod.ShowHelperNudge, Mod.HideHelperNudge,
 --   Mod.MageTipCard, Mod.TryMageTip, Mod.HideMageTip, Mod.MageTipWhy, Mod.MageTipSetUp, Mod.MageTipHow,
 --   Mod.RealmAskCard, Mod.TryRealmAsk, Mod.HideRealmAsk, Mod.RealmAskWhy, Mod.RealmAskPick, Mod.RealmAskWanted (2.8.2)
@@ -51,6 +51,92 @@ local raidSummonActive, drivingNow = KitMod.raidSummonActive, KitMod.drivingNow
 local T = W.Theme
 local A = T.Animate
 local UI = W.UI
+
+-- What the two cards show now: the argument of Mod.Data for each. Only the rules under [end] and the acts change it.
+--   card  view "flight" (beside the flight map) or "dock" (at a boat or a zeppelin); key, name, place and price of the driver;
+--         flight: cantFly, or wait, cost, secs, back, about; dock: kind, dockKey (which dock and place the x keeps quiet)
+--   next  view "next": name, place, price, wait
+Mod.Kept = { card = {}, next = {} }
+
+-- [data]
+
+-- The card's words: the summon's price, the flight's gold and time, and what the summon really
+-- costs once the flight money is saved (or that it saves gold, when the flight costs more).
+function Mod.Message(d, info)
+	local function ab(x) return info.about and W.Lf("about %s", x) or x end
+	local s = W.Lf("Skip the bird: %s summons to %s for %s. Flying is %s and %s. ", d.short, W.PlaceLabel(d.dest), money(d.price), ab(money(info.cost)), ab(duration(info.secs)))
+	local diff = (N(d.price) or 0) - info.cost
+	local back = ab(duration(info.back or info.secs))
+	if diff > 0 then
+		return s .. W.Lf("%s - %s = really %s, and %s back.", money(d.price), money(info.cost), ab(money(diff)), back)
+	elseif diff == 0 then
+		return s .. W.Lf("The summon costs the same as flying, and %s back.", back)
+	end
+	return s .. W.Lf("The summon saves %s of gold, and %s back.", ab(money(-diff)), back)
+end
+
+-- "Skip the boat? Mia summons to Ratchet · 1g." -> the question, and what follows it without the fare: that one stands by
+-- itself. A sentence of another shape is the question whole (nothing is lost, only not divided).
+local function divide(text)
+	local _, stop = text:find("?", 1, true)
+	local _, wide = text:find("\239\188\159", 1, true) -- (the question mark of the Chinese files)
+	if wide and (not stop or wide < stop) then stop = wide end
+	if not stop then return text end
+	return text:sub(1, stop), text:sub(stop + 1):match("^%s*(.+) · ")
+end
+
+-- "Summon %s. Fly %s." -> its two halves, each with its own time and without the full stop. One sentence where a language
+-- does not write it as two.
+local function versus(summon, fly)
+	local one, two = W.L["Summon %s. Fly %s."]:match("^(.-%%s)%.%s*(.-%%s)%.?$")
+	if not one then one, two = W.L["Summon %s. Fly %s."]:match("^(.-%%s)\227\128\130%s*(.-%%s)\227\128\130?$") end
+	if not one then return W.Lf("Summon %s. Fly %s.", summon, fly) end
+	return one:format(summon), two:format(fly)
+end
+
+local function seconds(n) return W.Lf("%s sec", math.floor(n + 0.5)) end
+
+-- Mod.Data(arg, out) -> out: title (the one large line), against (flight: what it is measured against), line (who and
+-- where), fare, tipTitle and tip (the whole card), and the buttons: book, or summon and quiet. arg: one of Mod.Kept.
+function Mod.Data(arg, out)
+	out = out or {}
+	local place, name = W.PlaceLabel(S(arg.place)) or "", S(arg.name) or ""
+	out.view, out.key, out.place, out.fare = arg.view, arg.key, arg.place, money(arg.price)
+	out.against, out.line, out.tipTitle, out.tip, out.book, out.summon, out.quiet = nil, nil, nil, nil, nil, nil, nil
+	if arg.view == "next" then
+		local wait = N(arg.wait) or 30
+		local time = wait < 60 and seconds(wait) or W.Lf("about %s", duration(wait))
+		out.title = divide(W.Lf("Next stop %s? %s · %s · %s", place, name, out.fare, time))
+		out.line = name .. " · " .. time
+		out.summon = { label = W.L["Summon me"], act = "summon", arg = arg.place, style = "primary",
+			tip = W.Lf("Opens Wuber on %s: its drivers, cheapest first.", place) }
+		out.quiet = { label = W.L["Not now"], act = "quiet", arg = arg.place, style = "dark",
+			tip = W.L["Closes this card. You can turn these off in Settings, Riding."] }
+		return out
+	end
+	out.tipTitle = W.L["Skip the bird"]
+	out.book = { label = W.L["Book"], act = "book", arg = arg.key, style = "primary",
+		tip = arg.view == "flight" and W.L["Book this summon instead of flying. The flight map stays open."] or nil }
+	if arg.view == "dock" then
+		local boat = arg.kind ~= "by zeppelin"
+		out.title, out.line = divide(W.Lf(boat and "Skip the boat? %s summons to %s · %s." or "Skip the zeppelin? %s summons to %s · %s.", name, place, out.fare))
+		out.tip = W.Lf("You can book a summon to %s instead of waiting.", place)
+		out.book.tip = out.tip
+	elseif arg.cantFly then
+		out.title, out.line = divide(W.Lf("Can't fly to %s? %s summons there · %s.", place, name, out.fare))
+		out.tip = W.Lf("You have not discovered the flight to %s yet. Click to book a summon instead.", place)
+	else
+		local wait, fly = N(arg.wait) or 30, N(arg.secs) or 60
+		out.title, out.against = versus(wait < 60 and seconds(wait) or W.Lf("about %s", duration(wait)),
+			fly < 60 and W.L["about 1 min"] or W.Lf("about %s", duration(fly)))
+		out.line = name .. " · " .. place
+		out.tip = W.L["A Wuber driver summons there faster than the flight. Click to book."] .. "\n\n"
+			.. Mod.Message({ short = name, dest = arg.place, price = arg.price }, arg)
+	end
+	return out
+end
+
+-- [end]
 
 local W_, H_, GAP, CHECK = 220, 74, 8, 1
 local DOCK_POLL, DOCK_TTL, ARRIVAL_COOLDOWN, GUIDE_NEAR_YARDS = 5, 60, 60, 2500
@@ -300,21 +386,6 @@ function Mod.Open()
 	if not key then return end
 	if UI.Toggle and not (UI.state and UI.state.win and UI.state.win:IsShown()) then UI.Toggle(true) end
 	UI.Show("confirm", key)
-end
-
--- The card's words: the summon's price, the flight's gold and time, and what the summon really
--- costs once the flight money is saved (or that it saves gold, when the flight costs more).
-function Mod.Message(d, info)
-	local function ab(x) return info.about and W.Lf("about %s", x) or x end
-	local s = W.Lf("Skip the bird: %s summons to %s for %s. Flying is %s and %s. ", d.short, W.PlaceLabel(d.dest), money(d.price), ab(money(info.cost)), ab(duration(info.secs)))
-	local diff = (N(d.price) or 0) - info.cost
-	local back = ab(duration(info.back or info.secs))
-	if diff > 0 then
-		return s .. W.Lf("%s - %s = really %s, and %s back.", money(d.price), money(info.cost), ab(money(diff)), back)
-	elseif diff == 0 then
-		return s .. W.Lf("The summon costs the same as flying, and %s back.", back)
-	end
-	return s .. W.Lf("The summon saves %s of gold, and %s back.", ab(money(-diff)), back)
 end
 
 -- Shows the card for this open if everything allows it; returns true when shown.
