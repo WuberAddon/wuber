@@ -74,7 +74,7 @@ function Share.Register(pill, textFn, opts)
 		e = { pill = pill }
 		pills[#pills + 1] = e
 		byPill[pill] = e
-		if type(pill.HookScript) == "function" and not pill:GetScript("OnClick") then
+		if type(pill.HookScript) == "function" and not W.Mod("UI.Secure").ownScript(pill, "OnClick") then
 			pill:HookScript("OnClick", function()
 				if inCombat() then return UI.Toast(W.L["Share after combat"], "warn") end
 				if UI.SyncSecure then UI.SyncSecure() end

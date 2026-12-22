@@ -26,7 +26,7 @@ local function world(opts)
 	end
 	r.W.UI.Toggle(true)
 	w:advance(3)
-	if r.W.UI.CloseCoach then pcall(r.W.UI.CloseCoach) end
+	r.W.UI.EndCoach() -- (the first-open guide lies over the Whisper buttons; since 3.0.0 a click on its card whispers nobody)
 	w:advance(1)
 	return w, r, r.W
 end

@@ -148,6 +148,7 @@ test("ui.rider.scroll_hop_card: Home scroll re-syncs WuberScrollHopButton and hi
 		m.W.drivers["drv" .. i] = { key = "drv" .. i, name = "Drv" .. i, dest = "Orgrimmar", price = 5000, state = "open", heard = w.now }
 	end
 	m.W.scrollHop = { driver = "Bob", driverKey = "bob", fee = 5000, state = "accepted", rideId = "hopAAA" }
+	m.W.db.coach = true -- (the first-open guide was read: its card lies over this button, and since 3.0.0 no invisible one lies under it)
 	m.W.UI.Show("home")
 	if type(m.W.UI.EndSplash) == "function" then m.W.UI.EndSplash() end
 	w:advance(1.5)

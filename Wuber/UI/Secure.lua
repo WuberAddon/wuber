@@ -11,7 +11,7 @@
 -- API: UI.SyncSecure, UI.Slot, UI.StillTrue, UI.Cover, UI.Covered, UI.SlotButtons, UI.HoldSlots, UI.ReleaseSlots, UI.ArmPlaceRequest,
 --   UI.RequestButtonState, UI.RequestButtonLine, UI.RequestMissed
 -- Internals: BLOCK_TEXT, buildSecure, clickBlock, stuckClick, slotClick, doCancel, hideOverlays, requestBlock, requestMacro, settleLater,
---   animHolds, mouseFoci, frameLabel, clickBlocker
+--   ownScript, animHolds, mouseFoci, frameLabel, clickBlocker
 --   (an overlay whose pill moved looks again every 0.1 s for half a second, so it follows a rising sheet)
 -- Uses: UI.Kit
 -- Later: UI.Share (Target, Macro, Shared: the share pill under WuberShareButton), UI.Rider.HeardRows (UI.HeardBlock.Target, Key: the Whisper pill under WuberHeardButton), Net.Heard (W.Heard.Whisper, Whispered)
@@ -306,7 +306,7 @@ local SLOT_KEY = { request = "request", cancel = "cancel", go = "go", advert = "
 	heard = "heard", scroll = "scrollHop", kick = "scrollKick", share = "share" } -- slot name -> its invisible button in secure
 local NAME = { scrollHop = "scroll", scrollKick = "kick" } -- and back, where they differ
 local UNREAD = 0.5 -- seconds in which nobody can have read a new offer
-local Slots = { recs = {}, last = {}, said = {}, covers = {}, holds = {}, dirty = false } -- last: slot name -> the record said last
+local Slots = { recs = {}, last = {}, said = {}, covers = {}, holds = {}, lists = {}, inList = {}, dirty = false } -- last: slot name -> the record said last
 
 -- a frame's edges on the screen in the game's own pixels: left, bottom, right, top; nil without a place
 local function edgesOf(f)
@@ -320,6 +320,65 @@ local function edgesOf(f)
 	local k = N(f:GetEffectiveScale())
 	if not (l and b and w and h and k) or w <= 0 or h <= 0 or k <= 0 then return nil end
 	return l * k, b * k, (l + w) * k, (b + h) * k
+end
+
+-- the edges of the part of f that can be seen: a list cuts off what sticks out of it. nil: nothing is left.
+local function seenEdges(f)
+	local l, b, r, t = edgesOf(f)
+	local under, up = f, type(f.GetParent) == "function" and f:GetParent() or nil
+	for _ = 1, 40 do
+		if not l or type(up) ~= "table" then break end
+		if type(up.DoesClipChildren) == "function" and up:DoesClipChildren() == true
+			or type(up.GetScrollChild) == "function" and up:GetScrollChild() == under then
+			local ul, ub, ur, ut = edgesOf(up)
+			if not ul then return nil end
+			l, b, r, t = math.max(l, ul), math.max(b, ub), math.min(r, ur), math.min(t, ut)
+			if r - l < 1 or t - b < 1 then return nil end
+		end
+		under, up = up, type(up.GetParent) == "function" and up:GetParent() or nil
+	end
+	return l, b, r, t
+end
+
+-- (3.0.0) A list that scrolls takes its buttons along; the invisible one hangs on the screen. It is away from the first notch of the
+-- wheel until the list stands still, looked at every 0.1 s, a second at most: a click between lands on what is drawn there.
+local function listMoves(list)
+	if inCombat() then return end
+	local waits, at = Slots.lists[list] ~= nil, nil
+	Slots.lists[list] = now() + 1
+	if UI.SyncSecure then UI.SyncSecure() end
+	if waits then return end
+	local first = now()
+	local function look()
+		local pill = Slots.inList[list]
+		local _, y = nil, nil
+		if pill then _, y = edgesOf(pill) end
+		local still = at ~= nil and y ~= nil and math.abs(y - at) < 0.1 and now() - first >= 0.15
+		at = y
+		if not still and pill and pill:IsVisible() == true and now() < Slots.lists[list] then return W.After(0.1, look) end
+		Slots.lists[list] = nil
+		if UI.SyncSecure then UI.SyncSecure() end
+	end
+	W.After(0.1, look)
+end
+-- the script that a page gave to one of Wuber's own frames: a drawn button, or a list round one
+local function ownScript(f, name) return type(f.GetScript) == "function" and f:GetScript(name) or nil end
+
+-- the list that a drawn button scrolls in, or nil; its wheel is listened to from then on
+local function listOf(pill)
+	local up = type(pill.GetParent) == "function" and pill:GetParent() or nil
+	for _ = 1, 40 do
+		if type(up) ~= "table" or up == UIParent then return nil end
+		if ownScript(up, "OnMouseWheel") then
+			if not up.wuberSlotList then
+				up.wuberSlotList = true
+				up:HookScript("OnMouseWheel", function(self) W.Safe("secure", listMoves, self) end)
+			end
+			return up
+		end
+		up = type(up.GetParent) == "function" and up:GetParent() or nil
+	end
+	return nil
 end
 
 local function standsOver(f, b)
@@ -701,6 +760,11 @@ local function overlayTarget(which, sheetUp)
 	if said then target = slotTarget(which) else target = oldTarget(which) end
 	-- (a page that doesn't say its slots yet gets its button back as its sheet begins to close, as before 3.0.0)
 	if target and coverOver(target, nil, nil, said) then return nil end
+	local list = target and which ~= "request" and which ~= "cancel" and listOf(target) -- (those two are pinned, never in a list)
+	if list then
+		Slots.inList[list] = target
+		if Slots.lists[list] then return nil end
+	end
 	return target
 end
 
@@ -769,6 +833,18 @@ local function placeOverlay(b, pill)
 		return
 	end
 	local s = pe / ue
+	-- (3.0.0) only as far as it can be seen: what sticks out of its list is another place on the screen. Request and Cancel are
+	-- pinned, never in a list: theirs is laid whole, also while their page slides in from the window's edge
+	local sl, sb, sr, st = l * pe, bt * pe, (l + w) * pe, (bt + h) * pe
+	if b.slot ~= "request" and b.slot ~= "cancel" then sl, sb, sr, st = seenEdges(pill) end
+	if not sl then
+		if b:IsShown() then b:Hide() end
+		b.sig = nil
+		return
+	end
+	if sl > l * pe + 0.01 or sb > bt * pe + 0.01 or sr < (l + w) * pe - 0.01 or st < (bt + h) * pe - 0.01 then
+		l, bt, w, h = sl / pe, sb / pe, (sr - sl) / pe, (st - sb) / pe
+	end
 	local curStrata = b.GetFrameStrata and b:GetFrameStrata() or nil
 	local curLevel = b.GetFrameLevel and b:GetFrameLevel() or nil
 	local ps = pill.GetFrameStrata and pill:GetFrameStrata() or nil
@@ -857,6 +933,9 @@ local function refuse(why, sending)
 	if why == "covered" then
 		if UI.SyncSecure then UI.SyncSecure() end
 		return
+	elseif why == "late" then
+		if UI.SyncSecure then UI.SyncSecure() end
+		return UI.Toast(W.L["One moment - click again"], "info")
 	end
 	UI.Toast(BLOCK_TEXT[why or ""] or sending and W.L["Couldn't send the request"] or W.L["Can't request right now"], "warn")
 	if (why == "price" or why == "place" or why == "driver") and UI.RefreshNow then UI.RefreshNow() end
@@ -974,7 +1053,7 @@ local function drawnUnder(b)
 	eachDrawn(function(f, rec, name)
 		if type(f) ~= "table" or f == best.button or f:IsVisible() ~= true then return end
 		if isDescendant(f, win) and (ui.settingsOpen or name == "request" and (ui.closing or ui.moving)) then return end
-		local l, bo, r, t = edgesOf(f)
+		local l, bo, r, t = seenEdges(f)
 		if not l then return end
 		local area = (math.min(r, br) - math.max(l, bl)) * (math.min(t, bt) - math.max(bo, bb))
 		if x then
@@ -1027,11 +1106,23 @@ local function goAhead(b)
 	return rec, nil, d, limit
 end
 
+-- The mouse is on the invisible button b, but what it serves is drawn somewhere else by now (a list moved it, no redraw came yet).
+local function leftBehind(b, pill)
+	local x, y = clickPoint(b)
+	if not x then return false end
+	local l, bt, r, t = seenEdges(pill)
+	return not l or x < l - 1 or x > r + 1 or y < bt - 1 or y > t + 1
+end
+
 -- The same for the slots that a page may still arm the old way (go, advert, eats, eatsTarget, heard, kick, scroll): true or nil,
 -- and why is kept for the click's end.
 local function mayGo(b)
-	local which = SLOT_KEY[b.slot]
-	if overlayTarget(which) == nil then return nil end
+	local pill = overlayTarget(SLOT_KEY[b.slot])
+	if pill == nil then return nil end
+	if leftBehind(b, pill) then
+		b.why = "late"
+		return nil
+	end
 	if not Slots.said[b.slot] then return true end
 	local rec, why = goAhead(b)
 	b.why = why
@@ -1105,6 +1196,8 @@ local function runSync()
 	Slots.dirty = false
 	if W.SCROLL_HOP_ON == true and not secure.scrollHop then ensureScrollHopButton() end
 	if not secure.scrollKick then ensureScrollKickButton() end
+	-- (the first-open guide's card lies over the page; its own file says so once it is built from UI.Float)
+	if ui.coach and not Slots.covers[ui.coach] then UI.Cover(ui.coach, true) end
 	local sheetUp = modalSheetUp()
 	if secure.request then placeOverlay(secure.request, not sheetUp and overlayTarget("request", false) or nil) end
 	if secure.cancel then placeOverlay(secure.cancel, not sheetUp and overlayTarget("cancel", false) or nil) end
@@ -1140,7 +1233,7 @@ end
 local function forward(b, script, pill)
 	pill = pill or b.pill
 	if not pill then return end
-	local fn = pill:GetScript(script)
+	local fn = ownScript(pill, script)
 	if fn then pcall(fn, pill) end
 end
 
@@ -1334,8 +1427,8 @@ local function buildSecure()
 		local pill = overlayTarget("share")
 		local Sh = UI.Share
 		if not (pill and Sh) then return end
-		if coverOver(pill, clickPoint(self)) then
-			self.why = "covered"
+		if coverOver(pill, clickPoint(self)) or leftBehind(self, pill) then
+			self.why = coverOver(pill, clickPoint(self)) and "covered" or "late"
 			return
 		end
 		local macro, line = call(Sh.Macro, pill)
@@ -1738,6 +1831,7 @@ Mod.buildSecure = buildSecure
 Mod.clickBlock = clickBlock
 Mod.doCancel = doCancel
 Mod.hideOverlays = hideOverlays
+Mod.ownScript = ownScript
 Mod.placeBlock = placeBlock
 Mod.placeMaxCopper = placeMaxCopper
 Mod.placePlan = placePlan

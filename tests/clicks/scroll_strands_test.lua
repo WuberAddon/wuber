@@ -4,7 +4,6 @@
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local O = dofile(T.dir .. "/lib/overlays.lua")
-local red = dofile(T.dir .. "/lib/known_red.lua")(T)
 local C = assert(loadfile(T.dir .. "/lib/click_scenes.lua"))(T)
 local clean = C.clean
 
@@ -86,7 +85,7 @@ test("clicks scroll: " .. lang[1] .. ": the Mage's advert pill wholly in the lis
 end)
 end
 
--- How long the button may stay at the wrong seller's place today (0.4 s and a frame or two). The known reds below end at their first look, so they say nothing of it.
+-- How soon every button is right again after a notch, whichever way the list goes.
 test("clicks scroll: 0.6 s after one notch no invisible button is left behind, whichever way the list goes", function()
 	local w, c, s = heard()
 	for i, way in ipairs({ -1, -1, 1, 1 }) do
@@ -98,10 +97,8 @@ test("clicks scroll: 0.6 s after one notch no invisible button is left behind, w
 	T.clean(w)
 end)
 
--- The page is redrawn at its new place within a frame or two, but the invisible button waits 0.4 s (HeardRows.lua HB.Scrolled).
-red("clicks scroll: a notch of the wheel over a Whisper pill, then a click at once: the whisper goes to the seller drawn there, not to the one who scrolled away",
-	{ fails = "the whisper went to eve seller, but the button drawn under the mouse is cal seller's",
-		turns = "when the overlay is put away as the list starts to move (UI/Rider/HeardRows.lua HB.Scrolled)" }, function()
+-- The page is redrawn at its new place within a frame or two; until the list stands still no invisible button lies in it (UI/Secure.lua listMoves; until 3.0.0 it stayed 0.4 s).
+test("clicks scroll: a notch of the wheel over a Whisper pill, then a click at once: the whisper goes to the seller drawn there, not to the one who scrolled away", function()
 	local w, c, s = heard()
 	local x, y = middle(s.heardPool[1].button)
 	c:moveMouse(x, y)
@@ -119,8 +116,7 @@ red("clicks scroll: a notch of the wheel over a Whisper pill, then a click at on
 	T.clean(w)
 end)
 
-red("clicks scroll: while the sellers' list moves no click is taken by an invisible button that was left behind",
-	{ fails = "0.05 s after the wheel, a click goes to the wrong thing: WuberHeardButton takes the click on", turns = "when the overlay is put away as the list starts to move (UI/Rider/HeardRows.lua HB.Scrolled)" }, function()
+test("clicks scroll: while the sellers' list moves no click is taken by an invisible button that was left behind", function()
 	local w, c, s = heard()
 	for _, way in ipairs({ -1, 1, 1 }) do
 		c:wheelOn(s.clip, way)
@@ -133,8 +129,7 @@ red("clicks scroll: while the sellers' list moves no click is taken by an invisi
 	T.clean(w)
 end)
 
-red("clicks scroll: the Mage's advert pill half outside the list: what sticks out over the edge posts no advert",
-	{ fails = "a click on the heading, outside the list posted an advert in a public channel", turns = "when Eats.AdvertTarget asks for the list's edges as the other overlays do (UI/Eats/Console.lua)" }, function()
+test("clicks scroll: the Mage's advert pill half outside the list: what sticks out over the edge posts no advert", function()
 	local w, m, pill, clip = mage({})
 	local edge = H.rect(clip)
 	edge = edge.b + edge.h

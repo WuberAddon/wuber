@@ -255,6 +255,67 @@ test("stuck: a slot that is off says so and does nothing", function()
 	T.clean(S.w)
 end)
 
+-- A list ----------------------------------------------------------------------------------
+
+test("lists: a button that a list cuts off has its invisible one on the part that can be seen, and none when nothing can", function()
+	local S = X.scene()
+	local list = S.env.CreateFrame("Frame", nil, S.env.UIParent)
+	list:SetSize(300, 100)
+	list:SetPoint("BOTTOMLEFT", S.env.UIParent, "BOTTOMLEFT", 280, 320)
+	list:SetClipsChildren(true)
+	list:Show()
+	local b = X.button(S, 300, 300, list) -- (its lower 20 stick out)
+	S.W.Eats.TargetMacro = function() return "/target Hungry" end
+	S.UI.Slot("eatsTarget", b, { key = "hungry", name = "Hungry" })
+	X.settle(S)
+	local over = S.env.WuberEatsTargetButton
+	ok(H.visible(over), "it is up")
+	local r = H.rect(over)
+	ok(math.abs(r.b - 320) < 0.5 and math.abs(r.h - 20) < 0.5, "from the list's edge up (" .. r.b .. ", " .. r.h .. " tall)")
+	list:SetPoint("BOTTOMLEFT", S.env.UIParent, "BOTTOMLEFT", 280, 600)
+	b:ClearAllPoints()
+	b:SetPoint("BOTTOMLEFT", S.env.UIParent, "BOTTOMLEFT", 300, 300)
+	S.UI.SyncSecure()
+	ok(not H.visible(over), "scrolled out: none")
+	T.clean(S.w)
+end)
+
+test("lists: from the first notch of the wheel until the list stands still its invisible button is away; it always comes back", function()
+	local S = X.scene()
+	local list = S.env.CreateFrame("Frame", nil, S.env.UIParent)
+	list:SetSize(300, 400)
+	list:SetPoint("BOTTOMLEFT", S.env.UIParent, "BOTTOMLEFT", 280, 200)
+	list:EnableMouseWheel(true)
+	list:Show()
+	local b = X.button(S, 300, 300, list)
+	local y, to = 300, 300
+	list:SetScript("OnMouseWheel", function(_, delta) to = to + 60 * delta end)
+	list:SetScript("OnUpdate", function()
+		if y == to then return end
+		y = math.abs(to - y) < 0.5 and to or y + (to - y) * 0.3
+		b:SetPoint("BOTTOMLEFT", S.env.UIParent, "BOTTOMLEFT", 300, y)
+	end)
+	S.W.Eats.TargetMacro = function() return "/target Hungry" end
+	S.UI.Slot("eatsTarget", b, { key = "hungry", name = "Hungry" })
+	X.settle(S)
+	local over = S.env.WuberEatsTargetButton
+	ok(H.visible(over), "control: up")
+	S.r:wheelOn(list, 1)
+	ok(not H.visible(over), "away at once")
+	for _ = 1, 40 do
+		S.w:advance(0.05)
+		if H.visible(over) then ok(math.abs(H.rect(over).b - H.rect(b).b) < 1, "never beside its button (" .. _ .. ": " .. H.rect(over).b .. ", " .. H.rect(b).b .. ")") end
+	end
+	ok(H.visible(over) and y == 360, "back, at the new place")
+	S.r:wheelOn(list, 1)
+	b:Hide()
+	S.w:advance(1.2)
+	b:Show()
+	S.w:advance(0.2)
+	ok(H.visible(over), "a button that went away meanwhile does not keep it off")
+	T.clean(S.w)
+end)
+
 -- The big summon button -----------------------------------------------------------------
 
 test("covers: the big summon button has no place on the Drive page while something lies over it", function()

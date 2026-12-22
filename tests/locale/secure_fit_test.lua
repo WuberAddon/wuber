@@ -594,6 +594,7 @@ for _, loc in ipairs(LOCALES) do
 		r = T.rider(w, T.TESTCHAR)
 		T.settle(w)
 		r.W.db.heardSellers = true
+		r.W.db.coach = true -- (the first-open guide was read: its card lies over this button, and since 3.0.0 no invisible one lies under it)
 		w:addBot("Dan Seller", { class = "WARLOCK" })
 		r.W.UI.Toggle(true)
 		w:advance(2.5)
