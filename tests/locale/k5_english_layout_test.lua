@@ -1,7 +1,7 @@
 -- The English promise of the layout made for long translations: where the old code shrank or cut a long ENGLISH text, the
 -- new grow or wrap branch must not fire on an English client (or on any client whose language is not shown). Four places a
 -- review found, each with the input that showed it, plus a German client that still gets its room:
---   1. the console's rank line of a Chauffeur with 999 summons (UI/Driver/Console.lua);
+--   1. the console's rank line of a Chauffeur with 999 summons (UI/Driver/Draw.lua);
 --   2. the Finding screen's group sentence with a ten-letter driver name, and the Leave pill under it (UI/Rider/Confirm.lua);
 --   3. the wizard's caster row "casts second · 12 shards · not heard lately" (UI/Driver/Wizard.lua);
 --   4. the live tracker's line with a wide twelve-letter caster name (UI/Rider/Ride.lua).

@@ -17,11 +17,11 @@ return {
 	sweep = {
 		deDE = {
 			["crew/folded | Wizard.lua:231(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Name oder Name-Realm')",
-			["raid/unfolded | Raid.lua:520(Tokens.lua) FontString | clipped"] = "clipped: cut by its view Console.lua:393(Forms.lua) Frame (right by 7) ('Klick: als Nächsten beschw�~')",
+			["raid/unfolded | Raid.lua:520(Tokens.lua) FontString | clipped"] = "clipped: cut by its view Draw.lua:1678(Forms.lua) Frame (right by 7) ('Klick: als Nächsten beschw�~')",
 			["wizard_noanswer_long/folded | Wizard.lua:231(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('Name oder Name-Realm')",
 		},
 		frFR = {
-			["messages_line_greet/unfolded | Messages.lua:210(Tokens.lua) FontString | clipped"] = "clipped: cut by its view Console.lua:393(Forms.lua) Frame (top by 2) ('Touchez pour ajouter')",
+			["messages_line_greet/unfolded | Messages.lua:210(Tokens.lua) FontString | clipped"] = "clipped: cut by its view Draw.lua:1678(Forms.lua) Frame (top by 2) ('Touchez pour ajouter')",
 		},
 		esES = {
 		},
@@ -58,7 +58,7 @@ return {
 			["earnings_tips/unfolded | Earnings.lua:798(Tokens.lua) FontString | cut"] = "cut: cut short ('...') ('每小时10金')",
 			["finding_grouped/folded | Booking.lua:489(Tokens.lua) to | cut"] = "cut: cut short ('...') ('Undercity')",
 			["login_paused/folded | Button.lua:983(Tokens.lua) sub | cut"] = "cut: cut short ('...') ('没有新的人被邀请：�~')",
-			["rank_own/unfolded | Console.lua:588(Tokens.lua) text | cut"] = "cut: cut short ('...') ('黑色出租车 · 73次召�~')",
+			["rank_own/unfolded | Draw.lua:1735(Tokens.lua) text | cut"] = "cut: cut short ('...') ('黑色出租车 · 73次召�~')",
 			["sheet_places/folded | Sheets.lua:164(Tokens.lua) label | cut"] = "cut: cut short ('...') ('Eastern Plaguelands')",
 		},
 		zhTW = {
