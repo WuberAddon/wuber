@@ -264,7 +264,8 @@ end
 -- Every card here is a UI.Float card with the face of UI.Bird's: a picture at the left, one large line, a quiet line under it, and
 -- one gold button.
 local CARD_W, WIDE_W, PIC = 300, 340, 58 -- (the wide one: the cards with a whole sentence on them)
-local X_ROOM = 20 -- what the first line leaves free for the x
+local ASK_W = 325 -- the realm question: beside Wuber's window on a screen 1024 wide there is room for 328
+local X_ROOM = 26 -- what the first line leaves free for the x
 local FLIGHT_TOP = 210 -- the offer in the air: this far under the top, below the zone's name and Daylight UI's bar for the flight
 local WORDS = { "title", "line", "who", "fare", "guide", "address", "region", "key", "tip" }
 
@@ -276,7 +277,7 @@ local function head(c, o)
 	c.pic = o.pic and o.pic(h) or nil
 	local side = c.pic and PIC + gap or 0
 	local words = CreateFrame("Frame", nil, h)
-	local col = T.Column(words, { pad = 0, gap = "gap.small", width = CARD_W })
+	local col = T.Column(words, { pad = 0, gap = "gap.usual", width = CARD_W })
 	c.text = T.Text(col.body, "heading", "white", "LEFT", "bold")
 	c.line = T.Text(col.body, "body", "quiet", "LEFT", "medium")
 	if o.under then
@@ -325,6 +326,7 @@ end
 
 -- the gold button and the quiet one beside it
 local function buttons(c, main, quiet)
+	c.column.gap = "gap.big" -- (as much room over the buttons as round the card)
 	c.never = c.link
 	c.main = T.Pill(c.column.foot, "", "primary", 150)
 	c[main] = c.main
@@ -415,7 +417,7 @@ end
 function make.copy()
 	local c = UI.Float("WuberHelperCopyBox", { near = "window", layer = "DIALOG", width = WIDE_W })
 	head(c, { pic = signal })
-	c.column:Add(address(c, W.L["Get Wuber Helper"], function() c:Hide() end))
+	c.column:Add(address(c, W.L["Get Wuber Helper"], function() c:Hide() end), { gap = "gap.big" })
 	return c
 end
 
@@ -453,10 +455,10 @@ function make.mage()
 end
 
 function make.realm()
-	local c = UI.Float("WuberRealmAskCard", { what = "realmAsk", near = "window", width = WIDE_W })
+	local c = UI.Float("WuberRealmAskCard", { what = "realmAsk", near = "window", width = ASK_W })
 	head(c, {})
 	c.region = T.Segmented(c.column.body, { { value = "EU", label = W.L["EU"] }, { value = "US", label = W.L["US"] } }, "EU",
-		function(v) UI.Act(Mod, "region", v) end, WIDE_W, 34)
+		function(v) UI.Act(Mod, "region", v) end, ASK_W, 34)
 	c.column:Add(c.region, { gap = "gap.big" })
 	c.types = {}
 	local cells = {}
@@ -467,7 +469,7 @@ function make.realm()
 	c.quiet = T.Pill(c.column.body, "", "ghost", 80, 34)
 	c.notNow = c.quiet
 	cells[#cells + 1] = c.quiet
-	c.column:Add(c.column:Grid(cells, { cols = 3 }))
+	c.column:Add(c.column:Grid(cells, { cols = 2 })) -- (three fit in some languages and screen sizes only)
 	return c
 end
 
@@ -855,6 +857,8 @@ do
 		if not force and not mattersNow() then return "drivers listed" end
 		if W.InCombat() or InCombatLockdown() then return "combat" end
 		if inRaidOrInstance() then return "instance" end
+		-- (Alt-Z, a cinematic: nobody would see it, and it is asked once. The window says OnShow when the interface is back: wanted)
+		if W.Plain(call(UIParent.IsVisible, UIParent)) == false then return "hidden" end
 		local may, why = UI.MayOpen("realmAsk")
 		if not may then return why or "wait" end
 		return nil
@@ -867,7 +871,7 @@ do
 	function BirdMod.TryRealmAsk(force)
 		if BirdMod.RealmAskWhy(force) then return false end
 		Mod.Kept.realm.region, Mod.Kept.realm.guess = guessRegion()
-		bring("realm")
+		if not bring("realm") then return false end
 		ra.shownSession = true
 		markAsked(true)
 		-- (no timer watches it: a type picked in Settings or learned from other players fires SETTINGS "ruleset", a fight or a

@@ -64,9 +64,10 @@ return {
 		return Bird.RealmAskCard()
 	end,
 	states = {
-		{ id = "air", title = "in the air, an open driver where it lands", data = { view = "flight" }, shows = { "Book", "Don't show" } },
+		{ id = "air", title = "in the air, an open driver where it lands", data = { view = "flight" }, shows = { "Book", "Don't show" }, words = { folded = 20 } },
 		{ id = "air_long", title = "a long place, a slow driver, a dear fare",
-			data = { view = "flight", name = "Wolfgangbert Runner", dest = "Light's Hope Chapel", avg = 150, left = 900, price = 1234567 }, shows = { "Book" } },
+			data = { view = "flight", name = "Wolfgangbert Runner", dest = "Light's Hope Chapel", avg = 150, left = 900, price = 1234567 }, shows = { "Book" },
+			words = { folded = 20 } },
 		{ id = "nudge", title = "after login, no Helper", data = { view = "nudge" }, shows = { "Get it", "Not now", "Don't show again" } },
 		{ id = "stale", title = "the Helper stands still", data = { view = "nudge", status = "stale" }, shows = { "How to fix", "Not now" } },
 		{ id = "fix", title = "How to fix was clicked", data = { view = "nudge", status = "stale", fix = true }, shows = { "Not now" } },

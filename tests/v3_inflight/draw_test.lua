@@ -189,3 +189,122 @@ test("v3 inflight: every card fits its words in every language: parts apart and 
 		T.clean(w)
 	end
 end)
+
+-- (the game sends no OnHide for a card put away while the whole interface is hidden: Alt-Z, a cinematic)
+test("v3 inflight: landed with the interface hidden: no driver is named any more, and the next flight has its offer", function()
+	local w, r, W, Mod, c = flying()
+	ok(H.visible(c), "the first flight's offer")
+	r.env.UIParent:Hide()
+	w:advance(260)
+	eq(W.OnTaxi(), false, "control: landed")
+	eq(Mod.Driver(), nil, "no driver is offered on the ground")
+	r.env.UIParent:Show()
+	w:advance(2)
+	ok(not H.visible(c), "and nothing is on the screen")
+	W.db.flights["H|undercity|tarren mill"] = { t = 240, tat = r.env.time(), tsrc = "own" }
+	driver(r, "Mia Runner")
+	w:openTaxiMap(r, NODES)
+	w:fly(r, 2, 240, "Tarren Mill")
+	w:advance(5)
+	ok(H.visible(Mod.Card()), "the second flight's offer: " .. tostring(Mod.Why()))
+	eq(Mod.Driver(), "mia runner")
+	T.clean(w)
+end)
+
+test("v3 inflight: one driver closes and another opens while the interface is hidden: the other one is offered when it is back", function()
+	local w, r, W, Mod, c = flying()
+	r.env.UIParent:Hide()
+	w:advance(1)
+	W.drivers["mia runner"].state = "closed"
+	w:advance(3)
+	eq(Mod.Driver(), nil, "nobody")
+	driver(r, "Bob Rider", 9000)
+	w:advance(3)
+	r.env.UIParent:Show()
+	w:advance(3)
+	ok(H.visible(c), "it is on the screen: " .. tostring(Mod.Why())) eq(Mod.Driver(), "bob rider") eq(c.fare:GetText(), "90s")
+	T.clean(w)
+end)
+
+local function cinematic(w, r)
+	r.env.UIParent:Hide()
+	r:fire("CINEMATIC_START")
+	w:advance(5)
+	r:fire("CINEMATIC_STOP")
+	r.env.UIParent:Show()
+	w:advance(1)
+end
+
+test("v3 inflight: the address to copy comes when it is asked for again after a cinematic", function()
+	local w, r, W = rider()
+	W.UI.ShowHelperCopy()
+	w:advance(0.5)
+	ok(H.visible(W.UI.HelperCopyBox()), "up")
+	cinematic(w, r)
+	ok(not H.visible(W.UI.HelperCopyBox()), "the cinematic put it away")
+	W.UI.ShowHelperCopy()
+	w:advance(0.5)
+	ok(H.visible(W.UI.HelperCopyBox()), "asked for again: there") ok(W.UI.HelperCopyBox().edit:HasFocus(), "ready to copy")
+	T.clean(w)
+end)
+
+local function asking()
+	local w, r, W, _, Bird = rider({ world = { realm = "" }, realm = "", allowMissing = true })
+	W.Ruleset = function() return nil end
+	W.ServerId = function() return 77 end
+	return w, r, W, Bird, function() return type(W.db.realmAsked) == "table" and W.db.realmAsked[77] == true end
+end
+
+test("v3 inflight: the realm question put away by a cinematic is not written down as asked, and is seen the next time", function()
+	local w, r, W, Bird, asked = asking()
+	ok(Bird.TryRealmAsk(true), tostring(Bird.RealmAskWhy(true)))
+	w:advance(0.5)
+	ok(H.visible(Bird.RealmAskCard()), "up") eq(asked(), true, "asked: the player sees it")
+	cinematic(w, r)
+	ok(not H.visible(Bird.RealmAskCard()), "put away") eq(asked(), false, "so it is still to be asked")
+	ok(Bird.TryRealmAsk(true), "it asks again: " .. tostring(Bird.RealmAskWhy(true)))
+	w:advance(0.5)
+	ok(H.visible(Bird.RealmAskCard()), "and is seen") eq(asked(), true)
+	T.clean(w)
+end)
+
+test("v3 inflight: with the interface hidden the realm question is not asked and not written down; it comes when the interface is back", function()
+	local w, r, W, Bird, asked = asking()
+	W.db.helperNudgeOff = true
+	W.UI.MaybeCoach = function() end
+	W.UI.Toggle(true)
+	w:advance(5)
+	eq(asked(), false, "control: too soon after login")
+	r.env.UIParent:Hide()
+	w:advance(90)
+	eq(asked(), false, "nobody saw it") eq(Bird.TryRealmAsk(true), false, "also when it is told to ask")
+	eq(asked(), false)
+	r.env.UIParent:Show()
+	w:advance(3)
+	local c = Bird.RealmAskCard()
+	ok(c and H.visible(c), "the window is on the screen again: it asks: " .. tostring(Bird.RealmAskWhy())) eq(asked(), true)
+	T.clean(w)
+end)
+
+test("v3 inflight: the realm question stands beside Wuber's window, never on it, on a screen 1024 wide too", function()
+	for _, loc in ipairs({ "enUS", "deDE", "ruRU" }) do
+		for _, wide in ipairs({ 1024, 1100, 1365 }) do
+			local w, r, W, _, Bird = rider({ world = { realm = "" }, realm = "", allowMissing = true, screenW = wide, locale = loc })
+			W.Ruleset = function() return nil end
+			W.db.helperNudgeOff = true
+			w:advance(65)
+			if not W.UI.IsShown() then W.UI.Toggle(true) end
+			w:advance(3)
+			local c = Bird.RealmAskCard()
+			local what = loc .. " " .. wide
+			ok(c and H.visible(c), what .. ": it asks: " .. tostring(Bird.RealmAskWhy()))
+			local a, b = H.rect(c), H.rect(W.UI.state.phone or W.UI.state.win)
+			ok(a.l >= b.l + b.w or a.l + a.w <= b.l, what .. ": beside the window: " .. a.l .. ".." .. a.l + a.w .. ", window " .. b.l .. ".." .. b.l + b.w)
+			ok(a.w <= 325, what .. ": " .. a.w .. " wide")
+			local t = c.types
+			ok(math.abs(H.rect(t.PvE).b - H.rect(t.PvP).b) < 1 and H.rect(t.RP).b < H.rect(t.PvE).b, what .. ": two types in a row, everywhere")
+			tidy(c, { c.text, c.line, c.region, t.PvE, t.PvP, t.RP, t.RPPvP, t.HC, c.notNow }, what) tidy(c, { c.text, c.x }, what .. ", the x")
+			T.clean(w)
+		end
+	end
+end)

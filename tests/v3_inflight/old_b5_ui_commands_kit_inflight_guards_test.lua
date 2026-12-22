@@ -65,12 +65,13 @@ test("mutation b5 ui inflight: the card stands clear of a window in its place, a
 	ok(card ~= nil and card:IsShown(), "InFlight card shown")
 	ok(apart(card, win), "clear of the window")
 
-	local origScale = card.GetEffectiveScale
+	local origScale, was = card.GetEffectiveScale, card:GetLeft()
 	card.GetEffectiveScale = function() return 0 end
 	card:GetScript("OnDragStart")(card)
 	card:GetScript("OnDragStop")(card)
 	card.GetEffectiveScale = origScale
-	ok(type(r.W.db.flightCardPos) == "table" and type(r.W.db.flightCardPos[1]) == "number", "a place was saved")
+	ok(type(r.W.db.flightCardPos) == "table" and r.W.db.flightCardPos[1] ~= 0, "a scale that reads 0 is taken for the screen's own")
+	ok(math.abs(r.W.db.flightCardPos[1] - was) <= 1, "the place it was left at: " .. r.W.db.flightCardPos[1] .. ", not " .. was)
 	eq(#w.errors, 0, table.concat(w.errors, "\n"))
 	restore()
 	T.clean(w)

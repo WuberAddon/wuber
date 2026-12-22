@@ -158,7 +158,7 @@ local LIST = {
 	{ kind = "words", screen = "^finding_grouped/", known = "141 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^float_", known = "59 words today, budget 40: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^home_usual/", known = "141 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
-	{ kind = "words", screen = "^inflight/", known = "79 words today, budget 12: the shot has all of Home beside the card, which says 12 to 15 itself" },
+	{ kind = "words", screen = "^inflight/", known = "79 words today, budget 12: this shot counts all of Home beside the card; the card alone is held to 20 by its gallery scene (inflight.air, inflight.air_long)" },
 	{ kind = "words", screen = "^menu_chat/", known = "116 words today, budget 70: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^messages/", known = "132 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
 	{ kind = "words", screen = "^messages_edit/", known = "132 words today, budget 120: waits for its rewrite (the word rule, plan 3)" },
