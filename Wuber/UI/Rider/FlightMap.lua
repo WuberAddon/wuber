@@ -188,8 +188,9 @@ local function zoneOf(name)
 end
 
 
--- "one summon, two wins": for a lacked flight path that shares its place, else its zone, with a spot of today: the words, and the creature; or nil
-local function double(id, town, spots)
+-- "one summon, two wins": for a lacked flight path that shares its place, else its zone, with a spot of today: the words (with the
+-- place only where the row's own name is another one), and the creature; or nil
+local function double(id, town, title, spots)
 	if not spots then return nil end
 	local master = W.FlightMasterPlace(id)
 	local own = master and master.name
@@ -207,7 +208,9 @@ local function double(id, town, spots)
 	local creature = hit and built and built.BY_ID[hit.creature]
 	if not creature then return nil end
 	local hours = hit.to - hit.from >= built.TIMES.day and "24h" or (built.Clock(hit.from) .. "-" .. built.Clock(hit.to))
-	return W.Lf("%s: flight path and %s, %s", W.PlaceLabel(where), creature.name, hours), creature
+	local at = W.PlaceLabel(where)
+	if at == title then return W.Lf("Flight path and %s, %s", creature.name, hours), creature end
+	return W.Lf("%s: flight path and %s, %s", at, creature.name, hours), creature
 end
 
 -- one missing flight path: { id, title, sub, price, creature, place or key (what a click opens), tipTitle, tip }
@@ -229,7 +232,7 @@ local function pathItem(id, spots)
 		local nobodyTip = W.L["Nobody summons there right now"]
 		tip[1] = nobodyTip
 	end
-	local both, creature = double(id, town, spots)
+	local both, creature = double(id, town, it.title, spots)
 	if both then
 		tip[#tip + 1] = both
 		it.sub, it.both, it.creature, it.face = both, true, creature, creature.id
@@ -1092,7 +1095,7 @@ function FM.Build(body)
 	function s.update()
 		if f:IsShown() then updatePage(s) end
 	end
-	-- (Stowaways looks again every two seconds: only its own part was drawn)
+	-- (Stowaways looks again every two seconds and calls this when something in its part moved)
 	function s.shelfRedrawn()
 		if f:IsVisible() and s.shelf then softParts(s) end
 	end

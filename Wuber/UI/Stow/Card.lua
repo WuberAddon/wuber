@@ -5,10 +5,10 @@
 --   of a creature that every Stowaway screen shares, the reason the Explore row may rise, and the one toast, once per account,
 --   when a Stowaway's zone is entered with Wuber shut.
 --   (3.0.0) Mod.Data says what is shown, Mod.Acts what a click does, the rest only draws.
--- API: Mod.Data, Mod.Acts, Mod.Creature (Stow.Creature), Mod.Slot, Stow.PageFrame, Stow.Clock, Stow.Today, Stow.ExploreShelf, Stow.Left, Stow.RefreshShelf,
+-- API: Mod.Data, Mod.Acts, Mod.Creature (Stow.Creature), Mod.Slot, Mod.Over, Stow.PageFrame, Stow.Clock, Stow.Today, Stow.ExploreShelf, Stow.Left, Stow.RefreshShelf,
 --   Stow.OpenShelf, Stow.RowReason, Stow.MaybeToast, Stow.Hint, Stow.Joke, Stow.Bio, Stow.PickedLine, Stow.MissLine, Stow.SettingsOpen
 -- Internals: HINTS, JOKES, BIOS, PICKED, MISSED, turn, WORDS, REASON, RARITY, RARE_SOON, listOf, rareAhead, nextAt, spotTip, tall, tex,
---   shelves, buildHero, paintHero, buildSpot, paintSpot, buildCrew, paintCrew, build, draw, redraw, slot, buildPage
+--   shelves, buildHero, paintHero, buildSpot, paintSpot, buildCrew, paintCrew, moved, draw, build, redraw, slot, buildPage
 -- Uses: Stow.Core, Stow.Data, Stow.Timetable, Stow.Here, Stow.List, UI.Kit
 -- Later: UI.Window (UI.Page, UI.AddPage, UI.Show), UI.Secure (UI.Picked), UI.Rider.FlightMap (its scrolling page), Net.DriverList
 --   (W.DriverList.OpenFor), UI.Toasts (UI.Toast), UI.Stow.Stage (Stow.OpenStage), UI.Stow.List (Stow.OpenList)
@@ -413,7 +413,13 @@ end
 
 -- newSlot(parent, size) (Mod.Slot) -> a place in the album: a round bed with the creature on it, its shadow while it is missing
 -- (:Put(creature, got, face))
-local function paintBed(f) f.bed:SetVertexColor(T.RGB(T.IsLight() and "quiet" or "white", f.got and 0.08 or 0.28)) end
+-- (a missing one steps back: its bed is fainter than one you own. Its shadow is dark: on a light theme that would be the strongest
+-- thing in the album, so there it is thinner)
+local SLOT = { got = 0.24, missing = 0.14, shadow = 0.5 }
+local function paintBed(f)
+	f.bed:SetVertexColor(T.RGB(T.IsLight() and "quiet" or "white", f.got and SLOT.got or SLOT.missing))
+	f.creature:SetAlpha(T.IsLight() and not f.got and SLOT.shadow or 1)
+end
 local function newSlot(parent, size)
 	local f = CreateFrame("Frame", nil, parent)
 	f:SetSize(size, size)
@@ -434,6 +440,13 @@ end
 -- The Stowaways part
 ---------------------------------------------------------------------------
 
+-- Mod.Over(part, spot): what a page says or offers beside its portal stands over it: whatever light the portal throws goes behind
+-- the words. spot: the frame the portal stands on (the portal and all its lights are one frame, one level above it).
+function Mod.Over(part, spot)
+	part:SetFrameLevel(spot:GetFrameLevel() + 2)
+	return part
+end
+
 local HERO = { ring = 152, creature = 84 }
 local SPOT = { face = 44, gap = 10, air = 5, under = 2, right = 60, chevron = 12, pick = 30, bars = 5 }
 local shelves = {} -- every one made (one per holder)
@@ -450,7 +463,7 @@ local function buildHero(parent)
 	if h.portal then h.portal:SetPoint("CENTER", bed, "CENTER") end
 	h.creature = newCreature(bed, HERO.creature)
 	h.creature:SetPoint("CENTER", bed, "CENTER", 0, 2)
-	h.creature:SetFrameLevel(bed:GetFrameLevel() + 6) -- (over the portal's own lights)
+	Mod.Over(h.creature, bed)
 	local function line(size, tone, weight, gap)
 		local fs = T.Text(c.body, size, tone, "CENTER", weight)
 		h.rows[#h.rows + 1] = c:Add(c:Row({ fs }, { fill = fs }), { gap = gap })
@@ -461,6 +474,7 @@ local function buildHero(parent)
 	h.rare = line("sub", "fare", "bold", 6)
 	h.pick = c:Add(T.Pill(c.body, "", "primary", 200, T.Look("main.h")), { gap = "gap.big" })
 	h.rows[#h.rows + 1] = h.pick
+	for _, part in ipairs(h.rows) do Mod.Over(part, bed) end
 	return h
 end
 
@@ -617,6 +631,21 @@ local function paintCrew(b, d)
 	end
 end
 
+-- is one of its parts another one, taller or lower, or gone, since this was last asked? (Where each stands follows from that. shelf.soft:
+-- the part, and beside it how tall it was; 0: hidden)
+local function moved(shelf)
+	local was, now, n = shelf.stood, false, #shelf.soft
+	for i = 1, math.max(n, #was / 2) do
+		local part = shelf.soft[i]
+		local high = part and (part:IsShown() and tall(part) or 0) or nil
+		if was[2 * i - 1] ~= part or was[2 * i] ~= high then
+			was[2 * i - 1], was[2 * i], now = part, high, true
+		end
+	end
+	return now
+end
+
+-- -> did anything move in it: only then the page has to be laid out again
 local function draw(shelf)
 	local d = Mod.Data(nil, shelf.data)
 	if not d then return end
@@ -634,7 +663,8 @@ local function draw(shelf)
 	local n = shelf.fixed
 	for i = 2, #rows do soft[n + i - 1] = rows[i] end
 	for i = #soft, n + #rows, -1 do soft[i] = nil end
-	return shelf:Fit(shelf.width)
+	shelf:Fit(shelf.width)
+	return moved(shelf)
 end
 
 local function build(holder, width)
@@ -659,7 +689,7 @@ local function build(holder, width)
 	-- what goes soft at the page's edges, part by part: these, then the spots
 	shelf.soft = { shelf.hero.bed, shelf.headRow, shelf.crew }
 	for _, part in ipairs(shelf.hero.rows) do shelf.soft[#shelf.soft + 1] = part end
-	shelf.fixed = #shelf.soft
+	shelf.fixed, shelf.stood = #shelf.soft, {}
 	return shelf
 end
 
@@ -689,9 +719,8 @@ function Stow.PageFrame(body, title, onBack, small)
 end
 
 local function redraw(shelf)
-	local was = tall(shelf) or 0
-	Stow.Safe("shelf", draw, shelf)
-	if shelf.onResize then Stow.Safe("shelf size", shelf.onResize, math.abs((tall(shelf) or 0) - was) > 0.5) end
+	local _, other = Stow.Safe("shelf", draw, shelf)
+	if other and shelf.onResize then Stow.Safe("shelf size", shelf.onResize) end
 end
 
 local function slot(content, width, x, y)

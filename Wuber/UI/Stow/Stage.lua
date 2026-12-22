@@ -150,8 +150,9 @@ local function drawAddress(s)
 	end
 end
 
--- The place's own light on the glass: a wide soft glow in the zone's colour, inside the play area
-local GROUND = { size = 620, night = 0.55, day = 0.35 }
+-- The place's own light on the glass: a wide soft glow in the zone's colour, inside the play area. card: how much of it is left once
+-- the finished card shows (its words must read on the light of every place)
+local GROUND = { size = 620, night = 0.55, day = 0.35, card = 0.4 }
 local function ground(area)
 	local f = CreateFrame("Frame", nil, area)
 	f:SetAllPoints(area)
@@ -163,15 +164,18 @@ local function ground(area)
 	f.light = tex(f.hold, "v3\\glow", -8)
 	f.light:SetPoint("CENTER", f, "CENTER", 0, -20)
 	f.light:SetSize(GROUND.size, GROUND.size)
+	-- (in a theme's own strength; a theme put on while the game is open too)
+	function f.Paint(self)
+		local c = self.colour
+		if c then self.light:SetVertexColor(c[1], c[2], c[3], T.IsLight() and GROUND.day or GROUND.night) end
+	end
+	T.OnTheme(f, f.Paint)
 	return f
 end
 
 local PORTAL = 170
 local function buildParts(s, area)
 	s.ground = ground(area)
-	s.status = T.Para(area, "body", "white", 324, "bold")
-	s.status:SetPoint("TOP", area, "TOP", 0, -10)
-	s.status:SetJustifyH("CENTER")
 	s.portal = W.FX.Portal(area, PORTAL, { ring = true, turn = 6 }) or CreateFrame("Frame", nil, area)
 	s.portal:SetPoint("CENTER", area, "CENTER", 0, 0)
 	s.portal:Hide()
@@ -189,6 +193,14 @@ local function buildParts(s, area)
 		s.ring[i] = d
 	end
 	s.creature = Art.Creature(area, SIZE.lift)
+	Art.Over(s.creature, s.portal) -- (it hops into the portal, never behind its swirl)
+	-- what the game says, over all that moves: the pad reaches up to the second line
+	local words = CreateFrame("Frame", nil, area)
+	words:SetAllPoints(area)
+	Art.Over(words, s.creature)
+	s.status = T.Para(words, "body", "white", 324, "bold")
+	s.status:SetPoint("TOP", area, "TOP", 0, -10)
+	s.status:SetJustifyH("CENTER")
 	s.runes = {}
 	for i, def in ipairs(RUNES) do
 		local b = CreateFrame("Button", nil, area)
@@ -219,7 +231,8 @@ end
 
 -- the colours of this theme and of the place (r, g, b)
 local function dress(s, r, g, b)
-	s.ground.light:SetVertexColor(r, g, b, T.IsLight() and GROUND.day or GROUND.night)
+	s.ground.colour = { r, g, b }
+	s.ground:Paint()
 	s.glow:SetVertexColor(T.RGB("accent"))
 	for _, rune in ipairs(s.runes) do
 		rune.glow:SetVertexColor(T.RGB("gold"))
@@ -228,7 +241,7 @@ local function dress(s, r, g, b)
 end
 
 -- The finished card: the creature in the portal, what it adds up to, and the way to the album
-local CARD = { ring = 128, sticker = 88 }
+local CARD = { ring = 152, sticker = 96 } -- (the portal of the day's page: at that size its picture ends at the ring, clear of the words)
 local function buildCard(s)
 	local card = CreateFrame("Frame", nil, s.area)
 	card:SetAllPoints(s.area)
@@ -244,15 +257,15 @@ local function buildCard(s)
 	if card.portal then card.portal:SetPoint("CENTER", card.bed, "CENTER") end
 	card.sticker = Art.Creature(card.bed, CARD.sticker)
 	card.sticker:SetPoint("CENTER", card.bed, "CENTER", 0, 2)
-	card.sticker:SetFrameLevel(card.bed:GetFrameLevel() + 6) -- (over the portal's own lights)
+	Art.Over(card.sticker, card.bed)
 	local function line(px, colour, weight, gap)
 		local fs = T.Text(c.body, px, colour, "CENTER", weight)
-		c:Add(c:Row({ fs }, { fill = fs }), { gap = gap })
+		Art.Over(c:Add(c:Row({ fs }, { fill = fs }), { gap = gap }), card.bed)
 		return fs
 	end
 	card.head = line("display", "white", "bold", "gap.usual")
 	card.joined = line("body", "white", "medium", 6)
-	card.said = line("sub", "accent", "medium", "gap.usual")
+	card.said = line("sub", "white", "medium", "gap.usual") -- (not in the accent: that does not read on every light)
 	card.clean = line("body", "fare", "bold", "gap.usual")
 	card.best = line("sub", "quiet", "medium", 6)
 	card.another = line("body", "fare", "bold", "gap.usual")
@@ -415,11 +428,13 @@ function finish(s)
 	for i = 1, #s.dots do s.dots[i]:Hide() end
 	s.creature:Hide()
 	s.creature:SetAlpha(1)
+	s.ground:SetAlpha(GROUND.card)
 	s.card:SetAlpha(1)
 	s.card:Show()
-	s.card.sticker:Size(96)
+	s.card.sticker:Size(CARD.sticker)
 end
 
+local PAY = { card = 1.6 } -- seconds: the portal shuts from 1.2 until then
 local function payTick(s, dt)
 	local p = s.pay
 	if not p then return halt(s) end
@@ -430,7 +445,7 @@ local function payTick(s, dt)
 	local mx, my = w / 2, h / 2
 	-- the portal opens, then shuts
 	local open = math.min(1, t / 0.35)
-	local shut = math.max(0, math.min(1, (t - 1.2) / 0.4))
+	local shut = math.max(0, math.min(1, (t - 1.2) / (PAY.card - 1.2)))
 	s.portal:SetScale(math.max(1, PORTAL * open * (1 - shut)) / PORTAL)
 	s.portal:SetShown(shut < 1)
 	-- the creature hops in
@@ -454,16 +469,17 @@ local function payTick(s, dt)
 			dot:SetAlpha(1 - b)
 		end
 	end
-	-- the sticker slaps in
-	if t >= 1.2 then
+	-- the sticker slaps in, once the portal has shut: nothing moves behind words that are being read
+	if t >= PAY.card then
 		if not p.stamped then
 			p.stamped = true
 			s.card:Show()
 			W.Sound("coin")
 		end
-		local k = math.min(1, (t - 1.2) / 0.25)
+		local k = math.min(1, (t - PAY.card) / 0.25)
+		s.ground:SetAlpha(1 - (1 - GROUND.card) * k)
 		s.card:SetAlpha(k)
-		s.card.sticker:Size(96 + 54 * (1 - k))
+		s.card.sticker:Size(CARD.sticker + 54 * (1 - k))
 	end
 end
 
@@ -577,6 +593,7 @@ local function setup(s, spot, day, demo)
 	local r, g, b = Stow.ZoneColor(place and (place.zone or place.name) or spot.place)
 	dress(s, r, g, b)
 	s.card:Hide()
+	s.ground:SetAlpha(1)
 	s.portal:Hide()
 	for i = 1, #s.dots do s.dots[i]:Hide() end
 	local lift = c.game == "lift"

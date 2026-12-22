@@ -97,8 +97,8 @@ Mod.Acts = {
 }
 
 -- [draw]
-local HERO = { ring = 140, creature = 86, star = 14, between = 14 }
-local CELL = { slot = 50, name = 3, cols = 4, ring = 3, over = 12 } -- (over: a long name may reach into the free room beside it)
+local HERO = { ring = 152, creature = 88, star = 14, between = 14 }
+local CELL = { slot = 50, name = 3, cols = 4, ring = 3, over = 12, under = 6 } -- (over: a long name may reach into the free room beside it; under: air between a name and the ring of the row below)
 
 local function buildHero(parent)
 	local h = CreateFrame("Frame", nil, parent)
@@ -111,7 +111,7 @@ local function buildHero(parent)
 	if h.portal then h.portal:SetPoint("CENTER", h.bed, "CENTER") end
 	h.over = CreateFrame("Frame", nil, h.bed)
 	h.over:SetAllPoints(h.bed)
-	h.over:SetFrameLevel(h.bed:GetFrameLevel() + 6) -- (over the portal's own lights)
+	Art.Over(h.over, h.bed)
 	h.creature = Art.Creature(h.over, HERO.creature)
 	h.creature:SetPoint("CENTER", h.bed, "CENTER", 0, 2)
 	local function line(size, tone, weight, gap)
@@ -144,6 +144,7 @@ local function buildHero(parent)
 		return high
 	end
 	h.rows[#h.rows + 1] = c:Add(h.clean)
+	for _, part in ipairs(h.rows) do Art.Over(part, h.bed) end
 	return h
 end
 local function paintHero(h, d)
@@ -174,7 +175,7 @@ local function buildCell(parent)
 	b:SetScript("OnClick", function(self) UI.Act(Mod, "choose", self.id) end)
 	T.Tip(b, function(self) return self.tip end)
 	function b.Fit(self, width)
-		local high = CELL.slot + 2 * CELL.ring + CELL.name + math.max(T.TextHeight(self.name, 1), T.FitPart(self.name, width + CELL.over))
+		local high = CELL.slot + 2 * CELL.ring + CELL.name + math.max(T.TextHeight(self.name, 1), T.FitPart(self.name, width + CELL.over)) + CELL.under
 		self:SetSize(width, high)
 		return high
 	end

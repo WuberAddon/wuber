@@ -151,3 +151,89 @@ test("v3 passenger list: the album strip opens it, a click shows each one, and b
 	eq(W.UI.state.screen, "stow")
 	done(w)
 end)
+
+-- counts how often a page's column is laid out again
+local function counted(column)
+	local n, real = { times = 0 }, column.Redrawn
+	column.Redrawn = function(...) n.times = n.times + 1 return real(...) end
+	return n
+end
+
+for _, where in ipairs({ "stow", "flightmap" }) do
+	test("v3 stowaways: the page is laid out again only when something in it moved: " .. where, function()
+		local day = M.day()
+		local w, r, W = rider(day, { drivers = M.PRICES })
+		if where == "stow" then W.Stow.OpenShelf() else W.UI.Show(where) end
+		w:advance(3)
+		local s = W.UI.state.screens[where]
+		local part = s.shelf
+		ok(part and part:IsVisible(), "Stowaways' part")
+		local n = counted(s.column)
+		w:advance(9)
+		W.Stow.RefreshShelf()
+		eq(n.times, 0, "nothing changed in nine seconds")
+		-- another fare: the new words, the old places
+		local row = part.rows[2]
+		local was = words(row.price)
+		for _, d in pairs(W.drivers) do if d.dest == "Gadgetzan" then d.price = 40000 end end
+		w:advance(3)
+		ok(words(row.price) ~= was, "the new fare: " .. words(row.price))
+		eq(n.times, 0, "a fare moves nothing")
+		-- one appears where you stand: its button moves all under it, and each row is where the page thinks it is
+		W.Stow.Here = function(spot) return spot.id == "c2" and M.HERE or { here = false, bars = 3 } end
+		w:advance(3)
+		ok(part.hero.pick:IsVisible() and n.times > 0, "laid out again")
+		local c = s.column
+		for _, p in ipairs(c.soft) do
+			if p:IsVisible() and p.softTop then ok(math.abs(c.body:GetTop() - p:GetTop() - p.softTop) < 0.5, "a part stands elsewhere") end
+		end
+		local after = n.times
+		w:advance(5)
+		eq(n.times, after, "and then not again")
+		ok(r)
+		done(w)
+	end)
+end
+
+test("v3 stowaways: words and buttons stand over the portal's lights, on the day's page and in the album", function()
+	local w, _, W = rider(M.day({ [2] = { here = M.HERE } }), { album = M.albumCopy() })
+	local s = shelf(w, W)
+	local function over(rows, portal)
+		ok(#rows >= 4)
+		for i, part in ipairs(rows) do ok(part:GetFrameLevel() > portal:GetFrameLevel(), "row " .. i .. ": " .. part:GetFrameLevel() .. ", the portal " .. portal:GetFrameLevel()) end
+	end
+	over(s.hero.rows, s.hero.portal)
+	W.Stow.OpenList()
+	w:advance(1)
+	local list = W.UI.state.screens.stowList
+	over(list.hero.rows, list.hero.portal)
+	done(w)
+end)
+
+test("v3 passenger list: the ring of the second row keeps clear of the names above it, and a missing one is quieter than one you own", function()
+	local all = {}
+	for i = 1, 8 do all["s" .. i] = { n = 1, where = "Ratchet", best = 30 } end
+	all.s7 = nil
+	local w, r, W = rider(M.day(), { album = all })
+	W.Stow.OpenList()
+	w:advance(1)
+	local list = W.UI.state.screens.stowList
+	for i = 5, 8 do
+		list.column:Reveal(list.cells[i])
+		w:advance(0.5)
+		r:clickOn(list.cells[i])
+		w:advance(0.5)
+		ok(list.cells[i].ring:IsShown(), "chosen")
+		for k = 1, 4 do
+			local gap = list.cells[k].name:GetBottom() - list.cells[i].ring:GetTop()
+			ok(gap >= 4, "between the name " .. k .. " and the ring " .. i .. ": " .. gap)
+		end
+	end
+	local function strength(slot) return select(4, slot.bed:GetVertexColor()) end
+	local own, missing = list.cells[1].slot, list.cells[7].slot
+	ok(strength(missing) < strength(own), "the bed: " .. strength(missing) .. ", owned " .. strength(own))
+	W.Theme.SetTheme("daylight")
+	w:advance(0.5)
+	ok(strength(missing) < strength(own) and missing.creature:GetAlpha() < own.creature:GetAlpha(), "in a light theme the dark shadow too")
+	done(w)
+end)

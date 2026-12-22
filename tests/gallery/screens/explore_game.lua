@@ -3,6 +3,7 @@ local HERE = debug.getinfo(1, "S").source:match("^@(.*)gallery[/\\\\]screens") o
 local M = dofile(HERE .. "v3_explore/made_up.lua")
 
 local SPOT = { s1 = { id = "c1", creature = "s1", rarity = "common", place = "The Barrens", kind = "zone" },
+	snow = { id = "c1", creature = "s1", rarity = "common", place = "Winterspring", kind = "zone" }, ash = { id = "c1", creature = "s7", rarity = "common", place = "Desolace", kind = "zone" },
 	s3 = { id = "c1", creature = "s3", rarity = "uncommon", place = "Winterspring", kind = "zone" },
 	s5 = { id = "c1", creature = "s5", rarity = "uncommon", place = "Stranglethorn Vale", kind = "zone" } }
 
@@ -51,6 +52,8 @@ return {
 		end, shows = { "Give it a lift" } },
 		{ id = "address", title = "Repeat the address", data = { who = "s3", wait = 1.6 }, shows = { "Repeat the address", "Watch the runes, then click them in the same order." } },
 		{ id = "done", title = "picked up", after = finish, shows = { "Picked up!", "%s joined your Passenger list", "Passenger list" } },
+		{ id = "done_snow", title = "picked up where the light is the brightest", data = { who = "snow" }, after = finish, shows = { "Picked up!" } },
+		{ id = "done_ash", title = "picked up where the light is red", data = { who = "ash" }, after = finish, shows = { "Picked up!" } },
 		{ id = "another", title = "picked up, and there is a second one", data = { spots = { { creature = "s1", place = "The Barrens", kind = "zone", here = M.HERE },
 			{ creature = "s6", place = "The Barrens", kind = "zone", here = M.HERE, surprise = true, after = "c1" } } }, after = finish,
 			shows = { "Picked up!", "Wait. There is another one.", "Pick it up", "Passenger list" } },
