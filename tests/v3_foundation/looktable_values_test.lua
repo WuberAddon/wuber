@@ -195,6 +195,45 @@ test("v3 look values: a button takes its look's corner, small or tall, and its e
 	T.clean(w)
 end)
 
+test("v3 look values: a chosen button has the edge of the look's picked card", function()
+	local w, _, Th, host = world(true)
+	Th.GlassWindow(true)
+	local b, card = Th.Pill(host, "On", "violet", 120, 30), Th.Card(host, 120, 60, { kind = "picked" })
+	for _, f in ipairs({ b, card }) do f:SetPoint("CENTER") f:Show() end
+	local seen, n = {}, 0
+	for _, id in ipairs({ "glass", "slab", "mix", "phone", "glass" }) do
+		Th.SetLook(id)
+		T.settle(w)
+		local r, g, bl = b.pillEdge.parts.TL:GetVertexColor()
+		local R, G, B = Th.RGB(Th.Look("picked.border"))
+		eq(word(r, g, bl), word(R, G, B), id .. ": the edge's colour")
+		local key = word(r, g, bl)
+		if not seen[key] then seen[key], n = true, n + 1 end
+	end
+	ok(n >= 2, "control: not the same in every look (" .. n .. ")")
+	T.clean(w)
+end)
+
+test("v3 look values: a flat card on a surface of the look has that surface's one line, and follows the next look", function()
+	local w, _, Th, host = world(true)
+	Th.GlassWindow(true)
+	local card = Th.Card(host, 300, 120, { kind = "plain" })
+	card:SetPoint("CENTER") card:Show()
+	Th.FlatCard(card, card.bg)
+	T.settle(w)
+	for _, id in ipairs({ "mix", "slab", "glass", "phone", "mix" }) do
+		Th.SetLook(id)
+		T.settle(w)
+		eq(card.edge, card.surface.edge, id .. ": no second line")
+		eq(card.edge.parts.TL:IsShown() and true or false, Th.Look("plain.border") and true or false, id .. ": a line only where the look has one")
+		local r, g, b, a = Th.RGB(Th.Look("plain.fill"), Th.Look("plain.alpha"))
+		local t = card.bg.parts.TL
+		local top = T.H.state[t].gradient
+		eq(top and word(top[3].r, top[3].g, top[3].b, top[3].a) or word(t:GetVertexColor()), word(r, g, b, a), id .. ": the look's own fill")
+	end
+	T.clean(w)
+end)
+
 test("v3 look values: the main button is the same bright gold with dark words in every look and light theme, before the window is glass too", function()
 	local w, _, Th, host = world()
 	local first = Th.Pill(host, "Got it", "primary", 200, 46)

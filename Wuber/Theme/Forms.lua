@@ -2542,8 +2542,15 @@ function T.FlatCard(frame, fill, opts)
 	local colour = type(fill) == "table" and type(fill.SetColor) == "function"
 	-- (2.9.1) Glass: the fill only, never the frame's alpha (opts.solid: never)
 	if colour and type(T.Glass) == "function" then T.Glass(fill, opts.solid ~= true) end
+	-- (a row group on glass is a surface of the look's already: that one paints itself, and its line is the card's)
+	local function skinned() return T.GlassWindow() and frame.surface and frame.bg == frame.surface.fill end
 	local function paintEdge(glass)
 		if frame.edge and opts.edge ~= false then
+			if skinned() then
+				if frame.edge ~= frame.surface.edge then frame.edge:SetShown(false) end
+				frame.edge = frame.surface.edge
+				return
+			end
 			local c, alpha = T.Look("plain.border"), T.Look("plain.borderAlpha")
 			if not glass then frame.edge:SetColor("line")
 			elseif frame.edge.Fade then frame.edge:Fade(c, c, alpha, T.Look("plain.borderLow"))
@@ -2551,16 +2558,20 @@ function T.FlatCard(frame, fill, opts)
 		end
 	end
 	-- (3.0.0) on glass the look table's "plain" card; what the caller names wins
-	onGlass(frame, function(glass)
+	local function paint(glass)
 		local mine = glass and not opts.surface
 		frame.flatColour = opts.surface or mine and T.Look("plain.fill") or "panel"
 		frame.flatAlpha = opts.alpha or mine and T.Look("plain.alpha") or nil
-		if colour then fill:SetColor(frame.flatColour, frame.flatAlpha) end
+		if colour then (skinned() and frame.bg or fill):SetColor(frame.flatColour, frame.flatAlpha) end
 		paintEdge(glass)
-	end)
+	end
+	onGlass(frame, paint)
+	frame.flatKey = frame.flatKey or {}
+	T.OnTheme(frame.flatKey, function() if T.GlassWindow() then paint(true) end end) -- (another look: another strength, another line)
 	if opts.edge ~= false and not frame.edge then
 		local function makeEdge()
 			if frame.edge then return end
+			if skinned() then frame.edge = frame.surface.edge return end
 			local layer, sub = "BACKGROUND", 0
 			local m = type(fill) == "table" and type(fill.parts) == "table" and fill.parts.M
 			if m and m.GetDrawLayer then layer, sub = m:GetDrawLayer() end

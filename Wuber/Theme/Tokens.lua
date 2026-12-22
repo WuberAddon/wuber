@@ -2796,8 +2796,8 @@ island.fill  night @72]] },
 		[MADE] = [[
 win.sheen    white @10
 win.shade    black @50
-plain        base accent 20 @60 | high accent 9 @80
-raised       base accent 26 @85 | high accent 15 @90
+plain        base accent 27 @68 | high accent 9 @80
+raised       base accent 36 @88 | high accent 15 @90
 picked       base accent 30 @85 | high accent 18 @85
 field        night @60 | high accent 5 black 5 @90
 alert        base red 34 | high red 18

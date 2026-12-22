@@ -4,7 +4,8 @@
 --   (3.0.0) The window's glass, frame, line of light, island and status line in the look and the theme of the moment (Glass),
 --   once its pictures are there (T.HasArt); until the restart after the update the 2.9 handset is drawn.
 -- API: UI.EndSplash, UI.SignalBars, UI.UpdateStatusBar (the island grows into the live pill while a ride runs:
---   Mod.pillWords gives its two parts, Mod.openRide is its click), UI.Halo (where the portal's light lies on the glass)
+--   Mod.pillWords gives its two parts, Mod.openRide is its click), UI.Halo (where the portal's light lies on the glass,
+--   and where the page has no words)
 -- Internals: buildPhone, buildSplash, startSplash, Glass, layLine
 -- Uses: UI.Kit, UI.Secure, UI.Window
 -- Later: UI.Fold (the fold button's click: UI.Fold.Toggle)
@@ -868,6 +869,43 @@ do
 	-- anywhere on it)
 	local HALO = { x = 180, y = 134, r = 220 * 128 / 127, rest = 0.5 }
 
+	-- The dark layer under the words (the look's text.shade) is one even layer, as words can stand anywhere on a page. A page with
+	-- a portal says where it has none (Glass.Halo, from and to): there, over the whole width, the layer thins out to nothing and
+	-- comes back, so the portal's light and the moving colours are as strong as on the approved Riding screen. Up to its first and
+	-- from its last unit the layer is whole. out, back: how much of that place it takes to go and to come; least: a lower one is left dark
+	local CLEAR = { out = 0.45, back = 0.35, least = 60 }
+	local function paintClear(g)
+		local c = g.clear and g.shade.c
+		if c then for _, t in ipairs(g.clear) do t:SetVertexColor(c[1], c[2], c[3], c[4] or 1) end end
+	end
+	local function layClear(g)
+		local at, p, mid = g.haloAt, g.pane, g.shade[6]
+		local top, foot = p.at[6][2], p.at[6][4] -- (between the round corners)
+		local from = at.from and max(top, min(foot, snap(at.from + g.top)))
+		local to = from and at.to and max(from, min(foot, snap(at.to + g.top)))
+		local on = to ~= nil and to - from >= CLEAR.least
+		if mid.hid ~= on then
+			mid.hid = on
+			seen(mid)
+		end
+		if on and not g.clear then
+			local a, b = p.on:CreateTexture(nil, "ARTWORK", nil, 2), p.on:CreateTexture(nil, "ARTWORK", nil, 2)
+			setFile(a, "fade")
+			setFile(b, "fade")
+			a:SetTexCoord(0, 1, 1, 0)
+			g.clear = { white(p.on, "ARTWORK", 2), a, b, white(p.on, "ARTWORK", 2) }
+			paintClear(g)
+		end
+		if not g.clear then return end
+		local x, w = p.at[6][1], on and p.at[6][3] - p.at[6][1] or 0
+		if not on then from, to = top, top end
+		local gone, comes = snap(from + (to - from) * CLEAR.out), snap(to - (to - from) * CLEAR.back)
+		place(g.clear[1], p.host, x, top, w, from - top)
+		place(g.clear[2], p.host, x, from, w, gone - from)
+		place(g.clear[3], p.host, x, comes, w, to - comes)
+		place(g.clear[4], p.host, x, to, w, foot - to)
+	end
+
 	local function layHalo(g)
 		local at = g.haloAt
 		local x, y = at.x, at.y + g.top
@@ -906,6 +944,7 @@ do
 		-- (under a frame the glass goes on for one pixel, so no light comes through between the two)
 		local over = fr > 0 and px or 0
 		g.pane:Shape(-over, -over, w + 2 * over, h + 2 * over, R + over)
+		layClear(g)
 		g.grain:Lay(0, 0, 128 * px, 128 * px)
 		-- the shine: an ellipse of light from near the top left corner
 		local rx, ry = w * 0.84 * 128 / 127, h * 0.322 * 128 / 127
@@ -930,7 +969,10 @@ do
 		if Mod.layLine then Mod.layLine(ui.phone) end
 	end
 
-	local function relight() glass.halo:Paint(glass.haloC, glass.haloC[4] * glass.haloAt.k) end
+	local function relight()
+		glass.halo:Paint(glass.haloC, glass.haloC[4] * glass.haloAt.k)
+		paintClear(glass)
+	end
 
 	function Glass.Paint()
 		local g = glass
@@ -940,8 +982,8 @@ do
 		g.grain:Paint(T.Look("win.edgeLight"), light and 0 or T.Look("win.grain"))
 		g.sheen:Paint(T.Look("win.sheen"))
 		g.haloC = T.Look("win.halo")
-		relight()
 		g.shade:Paint(T.Look("text.shade"))
+		relight()
 		g.foot.fill:Paint(T.Look("tabbar.fill"))
 		g.shadow:Paint(T.Look("win.shadow"), T.Look("win.shade"))
 		g.outline:Paint(light and OUTLINE.light or OUTLINE.dark)
@@ -1043,14 +1085,21 @@ do
 	end
 
 	-- the portal's light lies on the glass where a page's portal stands: x, y from WuberFrame's top left, k its strength (1: words
-	-- keep 100 units from its middle). No numbers: as on a page without a portal. Makes nothing, so a page may move it in every
-	-- frame. false: this window has no glass.
-	function Glass.Halo(x, y, k)
+	-- keep 100 units from its middle). from, to: between these two heights, down from the same top, the page has no words at all, on
+	-- its whole width: there the dark layer behind the words is taken away (without them it is even, and words may stand anywhere).
+	-- No numbers: as on a page without a portal. Makes nothing (but four pictures for the first place without words), so a page may
+	-- move it in every frame. false: this window has no glass.
+	function Glass.Halo(x, y, k, from, to)
 		local g = glass
 		if not g then return false end
 		local at = g.haloAt
 		at.x, at.y = N(x) or HALO.x, N(y) or HALO.y
 		layHalo(g)
+		from, to = N(from), N(to)
+		if from ~= at.from or to ~= at.to then
+			at.from, at.to = from, to
+			layClear(g)
+		end
 		k = max(0, min(1.5, N(k) or N(x) and 1 or HALO.rest))
 		if math.abs(k * g.haloC[4] - at.k * g.haloC[4]) >= 0.002 or k == 0 then -- (a smaller step can't be seen)
 			at.k = k
@@ -1260,7 +1309,7 @@ local function buildPhone(win)
 		-- (3.0.0) black in every theme: a small portal that opens with the ride, its words, and a short word in gold at the end
 		local isl = ph.island
 		isl:SetSize(ISLAND_W, LINE.tall)
-		isl.fill = T.PillFill(isl, T.Look("island.fill"), LINE.tall, "BACKGROUND", 0)
+		isl.fill = T.PillFill(isl, T.Look("island.fill"), LINE.tall, "BACKGROUND", 0, "island.radius")
 		if W.FX and type(W.FX.Portal) == "function" then
 			local ok, p = pcall(W.FX.Portal, isl, LINE.portal, { turn = 5 })
 			if ok and p then

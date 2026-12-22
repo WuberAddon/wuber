@@ -182,3 +182,119 @@ test("v3 glass sizes: a window the player put between two pixels has its moving 
 	for k = 1, 3 do covers(g.living.pieces[k], l, b, r, t, "layer " .. k) end
 	T.clean(w)
 end)
+
+-- How dark the layer behind the words is at each height of the glass, read from its pieces and the picture that fades.
+local function darkness(g)
+	return function(down) -- units from the window's own top
+		local l, b, r, t = edges(g.box)
+		local x, all = (l + r) / 2, {}
+		for _, p in ipairs(g.shade) do all[#all + 1] = p end
+		for _, p in ipairs(g.clear or {}) do all[#all + 1] = p end
+		local y = t - (down + g.top) * (t - b) / g.h
+		local sum = 0
+		for _, p in ipairs(all) do
+			if inside(p, x, y) then
+				local _, pb, _, pt = edges(p)
+				local a = select(4, p:GetVertexColor())
+				if S[p].texture:find("fade", 1, true) then
+					local u0, _, v0, v1 = unpack(S[p].texCoord or { 0, 1, 0, 1 })
+					a = a * select(4, Drawn.texel(S[p].texture, 0.5, v0 + (v1 - v0) * (pt - y) / (pt - pb)))
+				end
+				sum = sum + a
+			end
+		end
+		return sum
+	end
+end
+test("v3 glass: where a page says it has no words the dark layer goes and comes back; up to there and from there on it is whole", function()
+	local w, c, ui = open(1440)
+	local W, UI, g = c.W, c.W.UI, ui.phone.glass
+	W.Theme.SetTheme("arcane_plasma")
+	W.Theme.SetLook("mix")
+	w:advance(0.5)
+	local full = W.Theme.Look("text.shade")[4]
+	ok(full > 0.05, "control: this theme needs a dark layer, " .. full)
+	local at = darkness(g)
+	for y = 20, 560, 7 do near(at(y), full, 0.001, "a page that says nothing: even, at " .. y) end
+	eq(UI.Halo(180, 134, 1), true, "a portal, and words anywhere")
+	for y = 20, 560, 7 do near(at(y), full, 0.001, "still even, at " .. y) end
+	local n = #c.widgets
+	UI.Halo(180, 134, 1, 44, 300)
+	eq(#c.widgets - n, 4, "four pictures, once")
+	n = #c.widgets
+	local function band(from, to, what)
+		local was, least = 1, 1
+		for y = 12, 560, 2 do
+			local a = at(y)
+			ok(a <= full + 0.001, what .. ": nowhere darker than the look says, at " .. y)
+			if y < from - 0.5 or y > to + 0.5 then near(a, full, 0.001, what .. ": whole where words stand, at " .. y) end
+			if y < (from + to) / 2 then ok(a <= was + 0.001, what .. ": it only goes, at " .. y) end
+			was, least = a, math.min(least, a)
+		end
+		near(least, 0, 0.001, what .. ": and is gone in the middle")
+		near(at(from + (to - from) * 0.5), 0, 0.001, what .. ": there")
+	end
+	band(44, 300, "round the portal")
+	for i, h in ipairs(HEIGHTS) do
+		ui.win:SetHeight(h)
+		W.Theme.SetLook(LOOKS[i % 4 + 1])
+		w:advance(0.1)
+		full = W.Theme.Look("text.shade")[4]
+		if full > 0 then band(44, 300, LOOKS[i % 4 + 1] .. ", " .. h .. " high") end
+	end
+	W.Theme.SetLook("mix")
+	W.Theme.SetTheme("frost")
+	w:advance(0.1)
+	full = W.Theme.Look("text.shade")[4]
+	local r0, g0, b0 = W.Theme.RGB(W.Theme.Look("text.shade"))
+	local r1, g1, b1 = g.clear[2]:GetVertexColor()
+	near(r1, r0, 0.001, "another theme: its colour") near(g1, g0, 0.001, "its colour") near(b1, b0, 0.001, "its colour")
+	n = #c.widgets
+	-- the page is scrolled: the place moves, and one that is nearly out of the window or too low for it is left dark
+	UI.Halo(180, 60, 1, -40, 226)
+	band(5, 226, "half out at the top")
+	UI.Halo(180, 20, 1, 100, 140)
+	for y = 20, 560, 7 do near(at(y), full, 0.001, "a slit is none, at " .. y) end
+	UI.Halo(180, 134, 1, 60, 280)
+	band(60, 280, "again")
+	UI.Halo()
+	for y = 20, 560, 7 do near(at(y), full, 0.001, "the page is gone: even, at " .. y) end
+	eq(#c.widgets, n, "and nothing more was made")
+	T.clean(w)
+end)
+
+-- What the window's own parts take from the look: the island's and the lit tab's corner, and how strong the moving colours are.
+test("v3 glass: the island, the lit tab and the moving colours have what the look says, and change with it", function()
+	local w, c, ui = open(1440)
+	local W, g = c.W, ui.phone.glass
+	local Th = W.Theme
+	Th.SetTheme("frost")
+	w:advance(0.5)
+	local tab = ui.tabs[1].button
+	local corners = {}
+	for _, id in ipairs({ "glass", "slab", "mix", "phone", "glass" }) do
+		Th.SetLook(id)
+		w:advance(0.1)
+		near(tab.pick.parts.TL:GetWidth(), Th.Look("picked.radius"), 0.01, id .. ": the lit tab")
+		corners[Th.Look("picked.radius")] = true
+		local isl = ui.phone.island
+		local want = Th.Look("pill.round") >= isl:GetHeight() and isl:GetHeight() / 2 or math.min(Th.Look("island.radius"), isl:GetHeight() / 2)
+		near(isl.fill.art.parts.TL:GetWidth(), want, 0.6, id .. ": the island")
+	end
+	local n = 0
+	for _ in pairs(corners) do n = n + 1 end
+	eq(n, 4, "control: four looks, four corners")
+	-- (a number of its own, as a later look may have it)
+	local look = Th.LOOKS.glass
+	look["island.radius"], look["pill.round"] = 5, 0
+	Th.ApplyTheme("frost", true)
+	w:advance(0.1)
+	near(ui.phone.island.fill.art.parts.TL:GetWidth(), 5, 0.6, "the island's corner is the look's")
+	local function strength(k) return g.living.pieces[k][1]:GetAlpha() / Th.Skins.Get(Th.activeTheme).materialLayers[k].alpha end
+	near(strength(1), 0.85, 0.001, "the moving colours in a dark theme")
+	Th.SetTheme("daylight_deluxe")
+	w:advance(0.1)
+	near(strength(1), Th.Look("win.living"), 0.001, "and in a light one")
+	near(strength(1), 0.80, 0.001, "which has less of them")
+	T.clean(w)
+end)
