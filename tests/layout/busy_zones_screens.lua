@@ -56,8 +56,8 @@ function X.install(L, W)
 				local top = demo.zones[1]
 				if top then
 					local z = w.Lf("%d of them to %s", top.riders, w.PlaceLabel(top.zone))
-					if not (line.zone:IsShown() and line.zone:GetText() == z) then return "the busy-zone line's zone reads: " .. tostring(line.zone:GetText()) end
-				elseif line.zone:IsShown() then
+					if not (line.sub:IsShown() and tostring(line.sub:GetText()):sub(1, #z) == z) then return "the busy-zone line's zone reads: " .. tostring(line.sub:GetText()) end
+				elseif line.sub:GetText() ~= (demo.asking > 0 and demo.checking > 0 and w.Plural(demo.checking, "%d Wuber player checked for drivers", "%d Wuber players checked for drivers") or "") then
 					return "the busy-zone line shows a zone with none known"
 				end
 				return true

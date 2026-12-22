@@ -41,7 +41,7 @@ return {
 	files = { "UI/Driver/Demand.lua" },
 	parent = "window",
 	views = { "folded" },
-	words = { folded = 110 }, -- (full rows of today; the new drawing should need fewer)
+	words = { folded = 100 },
 	data = function(g)
 		g.W.DriverList.PlaceSummary = function() return g.data or {} end
 		g.W.DestHere = function() return "Undercity" end
@@ -59,17 +59,15 @@ return {
 		{ id = "nodriver", title = "no driver yet", data = { wanted(), busy(), here(), asked() }, after = pick("No driver yet"), shows = with("Gadgetzan", "Everlook", "Go there") },
 		{ id = "manned", title = "no driver yet, but every place has one", data = { busy() }, after = pick("No driver yet"), shows = with("Every active place has a driver right now.") },
 		{ id = "travel", title = "the travel note", data = { wanted(), busy() }, after = function(g)
-			g.click(g.UI.drive.screens.places.rows[1].btn)
+			g.click(g.UI.drive.screens.places.rows[1].serve)
 			g.wait(1)
-		end, shows = with("Gadgetzan", "Go there") },
+		end, shows = with("Gadgetzan", "Go there", { "Travel to %s first. Wuber summons riders to where you stand.", part = true }) },
 		{ id = "many", title = "more than twelve", data = many(), shows = with("Gadgetzan", "Go there") },
 	},
 	allow = {
-		-- (the page scrolls: what stands at its lower edge is cut there, in a language whose rows are higher)
-		{ kind = "clipped", state = "waiting", locale = "deDE,ruRU", words = { FOOT }, reason = "the note under the list crosses the lower edge of the page, which scrolls" },
-		{ kind = "clipped", state = "mixed", locale = "ruRU", words = { FOOT }, reason = "the note under the list crosses the lower edge of the page, which scrolls" },
-		{ kind = "clipped", state = "many", locale = "frFR,esES,ruRU,koKR,zhCN,zhTW", words = { "Go there" }, reason = "the row at the lower edge of the page, which scrolls" },
-		{ kind = "clipped", state = "many", locale = "frFR,esES,ruRU,zhCN,zhTW", words = { { "%d waiting", part = true } }, reason = "the row at the lower edge of the page, which scrolls" },
-		{ kind = "words", state = "mixed,waiting", locale = "frFR", key = "^words$", known = "today's drawing, goes with the new one: 116 words in French where 110 are allowed" },
+		-- (the page scrolls and says so: what stands at its lower edge is cut there; which row that is depends on how tall the words are)
+		{ kind = "clipped", state = "mixed,waiting,many", words = { "Everlook" }, reason = "the row at the lower edge of the page, which scrolls" },
+		{ kind = "clipped", state = "mixed,travel,many", locale = "deDE", words = { "Open", "Busy", { "%d driver", part = true }, { "%d drivers", part = true } }, reason = "the row at the lower edge of the page, which scrolls" },
+		{ kind = "clipped", state = "travel", words = { FOOT }, reason = "the note under the list, over the travel note in the page's foot: the page scrolls" },
 	},
 }

@@ -62,8 +62,9 @@ test("mutation b5 ui driver demand: Demand sheet sorts ties, sets title/note, an
 	ok(ds ~= nil, "demand sheet built")
 	eq(ds.note:GetText(), "A bounty is a wish, not a payment: riders still pay your fare. Wuber never moves gold.", "demand note text set")
 	eq(ds.frame.sub:GetText(), "Places nobody summons to right now", "demand subtitle set")
-	local emptyNoteTop = select(5, ds.note:GetPoint(1))
-	eq(emptyNoteTop, -36, "empty note offset includes +30")
+	w:advance(1)
+	ok(ds.empty:IsShown() and ds.empty:GetText() ~= "", "it says that nobody asks")
+	ok(ds.note:GetTop() <= ds.empty:GetBottom(), "the note stands under that line, not on it")
 	-- 2. Populated list with 6 equal-rider places (MAX_PLACES=5 keeps top 5 alphabetically)
 	demandList = {
 		{ place = "Zul'Farrak", riders = 1 },
@@ -75,8 +76,8 @@ test("mutation b5 ui driver demand: Demand sheet sorts ties, sets title/note, an
 	}
 	D.ShowSheet("demand")
 	w:advance(1)
-	eq(ds.rows[1].e.place, "Ashenvale", "sorted alphabetically 1")
-	eq(ds.rows[5].e.place, "Ratchet", "sorted alphabetically 5")
+	eq(ds.rows[1].wuberShown.place, "Ashenvale", "sorted alphabetically 1")
+	eq(ds.rows[5].wuberShown.place, "Ratchet", "sorted alphabetically 5")
 	-- Check row tooltip (line 144) and Serve it tooltip when away (line 139) vs here (line 140)
 	local rTip = tipText(a, ds.rows[1])
 	ok(rTip:find("A bounty is a wish", 1, true) ~= nil, "demand row tooltip set")
@@ -89,7 +90,7 @@ test("mutation b5 ui driver demand: Demand sheet sorts ties, sets title/note, an
 	ok(getToast() and tostring(getToast()):find("Go to Ashenvale to serve them", 1, true) ~= nil, "away Serve it toast shown")
 	-- Click Serve it on Orgrimmar row (index 4) -> opens price/place sheet
 	local hereRow = ds.rows[4]
-	eq(hereRow.e.place, "Orgrimmar", "Orgrimmar row at index 4")
+	eq(hereRow.wuberShown.place, "Orgrimmar", "Orgrimmar row at index 4")
 	local hTip = tipText(a, hereRow.serve)
 	ok(hTip:find("Opens your price and place with Orgrimmar chosen", 1, true) ~= nil, "here Serve it tooltip names place")
 	a:clickOn(hereRow.serve)

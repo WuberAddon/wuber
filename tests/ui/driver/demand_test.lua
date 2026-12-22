@@ -87,7 +87,8 @@ test("ui.driver.demand: the folded console shows one line above the queue (round
 	ok(s and s.frame.open, "the sheet opened")
 	ok(T.H.visible(s.rows[1]), "one row")
 	eq(s.rows[1].place.wuberText, "Gadgetzan", "the place")
-	ok(s.rows[1].sub.wuberText:find("3 riders · 50s–1g", 1, true), s.rows[1].sub.wuberText)
+	eq(s.rows[1].asks.wuberText, "3 riders", "how many")
+	ok(s.rows[1].rest.wuberText:find("50s–1g · newest ", 1, true), s.rows[1].rest.wuberText)
 	-- one rider: "1 rider wants"
 	W.Bounty.Demand = function() return { { place = "Ratchet", riders = 1 } } end
 	D.RefreshNow()
@@ -107,10 +108,10 @@ test("ui.driver.demand: Serve it opens the price and place sheet with the place,
 	local s = W.UI.drive.screens.demand
 	local uc, gz = s.rows[1], s.rows[2]
 	eq(uc.place.wuberText, "Undercity", "first row")
-	ok(not uc.serve.inactive, "Serve it is live where I stand")
+	eq(uc.serve.style, "primary", "Serve it is the strong button where I stand")
 	-- not here: the pill is quiet and its click doesn't open the sheet
 	eq(gz.place.wuberText, "Gadgetzan", "second row")
-	ok(gz.serve.inactive, "not where I stand: inactive")
+	eq(gz.serve.style, "dark", "not where I stand: a quiet one")
 	a:clickOn(gz.serve)
 	w:advance(1)
 	ok(not (W.UI.drive.screens.sheet and W.UI.drive.screens.sheet.frame.open), "no price sheet from elsewhere")
@@ -166,10 +167,10 @@ test("ui.driver.demand: newest is an age (round 9 C5): the real demand reads min
 	W.Driver.ShowSheet("demand")
 	w:advance(1)
 	local s = W.UI.drive.screens.demand
-	local sub = s.rows[2].sub.wuberText
+	local sub = s.rows[2].rest.wuberText
 	ok(sub:find("newest 10 min ago", 1, true), "ten minutes ago: " .. sub)
 	ok(not sub:find(" h ago", 1, true), "never hours: " .. sub)
-	ok(s.rows[1].sub.wuberText:find("newest just now", 1, true), s.rows[1].sub.wuberText)
+	ok(s.rows[1].rest.wuberText:find("newest just now", 1, true), s.rows[1].rest.wuberText)
 	T.clean(w)
 end)
 
@@ -208,7 +209,7 @@ test("ui.driver.demand 2.9.2: open Kargath driver in Simple mode with active rid
 
 	local v = D.ui.console
 	ok(v.placesPill and v.placesPill:IsShown(), "compact Places pill shows while Open in Simple mode with riders in queue")
-	ok(v.placesPill.text.wuberText:find("Thunder Bluff", 1, true), "pill names Thunder Bluff: " .. tostring(v.placesPill.text.wuberText))
+	ok(v.placesPill.sub.wuberText:find("Thunder Bluff", 1, true), "pill names Thunder Bluff: " .. tostring(v.placesPill.sub.wuberText))
 	-- Must sit strictly BELOW active riders (never shifting riders or D.Slot())
 	local lastRider = v.rows and v.rows[2]
 	ok(lastRider and T.H.visible(lastRider), "two active riders shown")
@@ -236,23 +237,23 @@ test("ui.driver.demand 2.9.2: open Kargath driver in Simple mode with active rid
 	-- Test sort chips: "Most waiting" and "No driver yet"
 	a:clickOn(ps.chips[2])
 	w:advance(0.2)
-	eq(ps.sort, "waiting", "switched to Most waiting sort")
+	eq(W.Mod("UI.Driver.Demand").page.sort, "waiting", "switched to Most waiting sort")
 	a:clickOn(ps.chips[3])
 	w:advance(0.2)
-	eq(ps.sort, "nodriver", "switched to No driver yet filter")
+	eq(W.Mod("UI.Driver.Demand").page.sort, "nodriver", "switched to No driver yet filter")
 	ok(ps.empty and ps.empty:IsShown(), "no unserved places shows calm empty message")
 	-- Back to default sort: clicking Serve it on Kargath (standing there) opens Price & place sheet without overwriting saved price
 	a:clickOn(ps.chips[1])
-	w:advance(0.2)
+	w:advance(0.6) -- (rows that just came take no click for half a second)
 	local savedPrice = 35000
 	DR.char().price = savedPrice
 	local karRow
 	for _, r in ipairs(ps.rows) do
-		if r:IsShown() and r.e and r.e.place == "Kargath" then karRow = r break end
+		if r:IsShown() and r.wuberShown and r.wuberShown.place == "Kargath" then karRow = r break end
 	end
-	ok(karRow and karRow.btn and T.H.visible(karRow.btn), "Kargath row has Serve it button")
-	eq(karRow.btn.label:GetText(), "Serve it", "Serve it label when standing there")
-	a:clickOn(karRow.btn)
+	ok(karRow and karRow.serve and T.H.visible(karRow.serve), "Kargath row has Serve it button")
+	eq(karRow.serve.label:GetText(), "Serve it", "Serve it label when standing there")
+	a:clickOn(karRow.serve)
 	w:advance(0.5)
 	local sheet = W.UI.drive.screens.sheet
 	ok(sheet and sheet.frame and sheet.frame.open == true, "Serve it opens Price and place sheet")
@@ -308,11 +309,11 @@ test("ui.driver.demand 2.9.2: zero toasts or sounds while Open or in combat; Go 
 	local sentBefore = #w.addonLog
 	local tbRow
 	for _, r in ipairs(ps.rows) do
-		if r:IsShown() and r.e and r.e.place == "Thunder Bluff" then tbRow = r break end
+		if r:IsShown() and r.wuberShown and r.wuberShown.place == "Thunder Bluff" then tbRow = r break end
 	end
-	ok(tbRow and tbRow.btn and T.H.visible(tbRow.btn), "Thunder Bluff row has Go there button")
+	ok(tbRow and tbRow.serve and T.H.visible(tbRow.serve), "Thunder Bluff row has Go there button")
 	alertSounds = 0
-	a:clickOn(tbRow.btn)
+	a:clickOn(tbRow.serve)
 	w:advance(0.5)
 	ok(ps.travelNote and ps.travelNote:IsShown(), "calm inline travel note shows")
 	ok(ps.travelNote.text.wuberText:find("Travel to Thunder Bluff first", 1, true), "travel note explains Wuber summons where you stand")
@@ -448,31 +449,35 @@ test("ui.driver.demand 2.9.5: the place I am online at never says Serve it or Go
 	card:SetPoint("TOPLEFT", a.env.UIParent, "TOPLEFT", 10, -10)
 	card:Update()
 	local r = card.rows[1]
-	eq(r.e.place, "Undercity", "my place is on the card")
-	eq(r.serve.label:GetText(), "Open", "its status word, not Serve it")
+	eq(r.wuberShown.place, "Undercity", "my place is on the card")
+	eq(r.word.wuberText, "Open", "its status word")
+	ok(not r.serve:IsShown(), "and no Serve it")
 	local sheets = 0
 	local realSheet = D.ShowSheet
 	D.ShowSheet = function(...) sheets = sheets + 1 return realSheet(...) end
-	a:clickOn(r.serve)
+	a:clickOn(r)
 	w:advance(1)
 	eq(sheets, 0, "a tap opens no price sheet")
+	D.ShowScreen("places")
+	w:advance(1)
 	local ps = W.UI.drive.screens.places
 	ok(ps and not ps.travelNote:IsShown(), "and no 'Travel to'")
 	local row
-	for _, x in ipairs(ps.rows) do if x:IsShown() and x.e.place == "Undercity" then row = x end end
-	ok(row and not row.btn:IsShown(), "no button on its row in the list")
+	for _, x in ipairs(ps.rows) do if x:IsShown() and x.wuberShown.place == "Undercity" then row = x end end
+	ok(row and not row.serve:IsShown(), "no button on its row in the list")
 	here = "Kargath"
 	card:Update()
 	ps.update()
-	eq(r.serve.label:GetText(), "Open", "a few steps away: the same")
-	ok(not row.btn:IsShown(), "and never Go there")
+	eq(r.word.wuberText, "Open", "a few steps away: the same")
+	ok(not r.serve:IsShown() and not row.serve:IsShown(), "and never Go there")
 	W.DriverBeacon = function() return nil end
 	here = "Undercity"
 	W.Fire("DRIVERS")
 	card:Update()
 	ps.update()
+	ok(r.serve:IsShown(), "offline: a button again")
 	eq(r.serve.label:GetText(), "Serve it", "offline: Serve it is back")
-	ok(row.btn:IsShown(), "and the button in the list")
+	ok(row.serve:IsShown(), "and the button in the list")
 	D.ShowSheet = realSheet
 	T.clean(w)
 end)

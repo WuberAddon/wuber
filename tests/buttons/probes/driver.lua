@@ -153,20 +153,17 @@ return {
 	{ id = "Busy & few drivers <Button> @Demand.lua", on = "places_screen_empty",
 		does = "Selects the 'Busy & few drivers' sort chip on the Places right now screen.",
 		check = function(ctx)
-			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.places
-			return scr and scr.sort == "pressure", "expected Places sort == 'pressure'"
+			return ctx.W.Mod("UI.Driver.Demand").page.sort == "pressure", "expected Places sort == 'pressure'"
 		end },
 	{ id = "Most waiting <Button> @Demand.lua", on = "places_screen_empty",
 		does = "Selects the 'Most waiting' sort chip on the Places right now screen.",
 		check = function(ctx)
-			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.places
-			return scr and scr.sort == "waiting", "expected Places sort == 'waiting'"
+			return ctx.W.Mod("UI.Driver.Demand").page.sort == "waiting", "expected Places sort == 'waiting'"
 		end },
 	{ id = "No driver yet <Button> @Demand.lua", on = "places_screen_empty",
 		does = "Selects the 'No driver yet' sort chip on the Places right now screen.",
 		check = function(ctx)
-			local scr = ctx.W.UI.drive and ctx.W.UI.drive.screens and ctx.W.UI.drive.screens.places
-			return scr and scr.sort == "nodriver", "expected Places sort == 'nodriver'"
+			return ctx.W.Mod("UI.Driver.Demand").page.sort == "nodriver", "expected Places sort == 'nodriver'"
 		end },
 	{ id = "Crew <Button> @Build.lua", on = "console_open",
 		does = "Opens the Crew screen from the driver console.",
