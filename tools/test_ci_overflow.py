@@ -127,7 +127,7 @@ class Identical(unittest.TestCase):
         self.assertLessEqual(len(release) + common.HEAVY_JOBS, 38)
         self.assertIn("fail-fast: false", block)
         self.assertIn("WUBER_QUICK_PART: " + E + " matrix.part }}", block)
-        self.assertEqual(block.count("startsWith(matrix.part, '1/')"), 2)  # the scope check and the stub report, once a run
+        self.assertEqual(block.count("startsWith(matrix.part, '1/')"), 3)  # the scope check, the /reload proof's packs and list, and the stub report, once a run
         self.assertNotIn("continue-on-error", block.split("- name: Test stubs")[0])
 
     def test_the_two_shares_start_together_and_fallback_runs_the_overflow_share(self):

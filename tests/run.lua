@@ -2204,6 +2204,10 @@ do
 	})
 end
 
+-- An old test file a version 3 branch took away needs no edit in the lists below: it is named in that branch's own list,
+-- tests/v3_<part>/retired.txt (tests/lib/retired.lua, tools/v3/README.md). A new one needs none either: tests/v3_<part>/ is found.
+H.live = dofile(dir .. "/lib/retired.lua")(dir, H.listFiles)
+
 -- Round four (tests/round4.lua): Wuber 2.0, Ritual Rides moved into Wuber (SPEC3.md)
 do
 	local chunk = assert(loadfile(dir .. "/round4.lua"))
@@ -2225,7 +2229,7 @@ end
 
 -- Round five (SPEC4.md, Wuber 2.1: any class runs it, raid summons, stations): one file per
 -- agent (engine A, action B, UI C), each loaded with the same helpers as round four
-for _, part in ipairs({ "round5_engine", "round5_action", "round5_ui" }) do
+for _, part in ipairs(H.live({ "round5_engine", "round5_action", "round5_ui" })) do
 	local chunk = assert(loadfile(dir .. "/" .. part .. ".lua"))
 	chunk({
 		H = H, S = S, test = test, pending = pending, take = take, clickGo = clickGo, netOnly = netOnly, goOffline = goOffline, eq = eq, ok = ok, count = count, list = list,
@@ -2238,7 +2242,7 @@ end
 
 -- Round six (SPEC5.md, Wuber 2.2: the an outside review fixes, flight-cost savings): one file per
 -- agent (engine A, action B, UI C), loaded with the same helpers as round five
-for _, part in ipairs({ "round6_engine", "round6_action", "round6_ui", "round6_review", "round6_flights" }) do
+for _, part in ipairs(H.live({ "round6_engine", "round6_action", "round6_ui", "round6_review", "round6_flights" })) do
 	local chunk = assert(loadfile(dir .. "/" .. part .. ".lua"))
 	chunk({
 		H = H, S = S, test = test, pending = pending, take = take, clickGo = clickGo, netOnly = netOnly, goOffline = goOffline, eq = eq, ok = ok, count = count, list = list,
@@ -2270,7 +2274,7 @@ end
 -- (tests/lib/contract.lua: registered, deps = header Uses, public names and their types).
 local contract = dofile(dir .. "/lib/contract.lua")({ newWorld = newWorld, rider = rider, eq = eq, ok = ok, list = list,
 	readFile = readFile, dir = dir })
-for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_test", "core/runtime_cache_test", "core/places_dest_test", "core/place_words_test",
+for _, part in ipairs(H.live({ "core/registry_test", "core/base_test", "core/vig_codes_test", "core/runtime_cache_test", "core/places_dest_test", "core/place_words_test",
 	"net/many_clients_test",
 	"core/flightpaths_test", "core/flighttimes_test", "core/flightknown_test", "net/explore_test", "ui/rider/flightmap_test", "ui/rider/explore_join_test", "ui/rider/timegold_test", "core/wrapped_test", "core/flight_places_test",
 	"net/portal_test", "net/test_build_quiet_test", "net/raincheck_test", "net/offers_missing_test", "net/bounty_test", "net/update_test", "net/version_two_digit_test", "net/grouproute_test", "net/scroll_hop_wire_test", "net/find_without_channel_test", "net/find_log_test", "net/booking_test", "net/for_you_test", "net/heading_layer_test", "net/heading_polestar_test", "net/heading_spf_test", "net/heading_rxp_test", "net/heading_tomtom_test", "net/heading_pin_test", "net/usual_hours_test", "net/hotfix_flight_spread_test", "net/hotfix_beacon_first_test", "net/hotfix_tell_askers_test", "net/hotfix_ask_when_looking_test", "net/hotfix_keep_seat_test", "net/channel_join_265_test", "net/channels_keep_general_trade_test", "net/faction_channel_reload_273_test", "net/helper_channels_265_test", "net/reload_rides_test", "net/paid_reload_scene_test", "net/baller_mode_test", "net/review_fixes_281_test",
@@ -2366,7 +2370,7 @@ for _, part in ipairs({ "core/registry_test", "core/base_test", "core/vig_codes_
 	"round8_f",
 	"round8_review_adv",
 	"helper_nudge_test",
-	"helper_card_test" }) do
+	"helper_card_test" })) do
 	local chunk = assert(loadfile(dir .. "/" .. part .. ".lua"))
 	chunk({ contract = contract,
 		H = H, S = S, test = test, pending = pending, take = take, clickGo = clickGo, netOnly = netOnly, goOffline = goOffline, eq = eq, ok = ok, count = count, list = list,
@@ -2590,7 +2594,10 @@ if TR then
 	end
 end
 
-print(("\n%d passed, %d failed, %d pending%s"):format(passed, failed, #pendings, skipped > 0 and (", " .. skipped .. " skipped") or ""))
+local knownReds = 0 -- (tests/lib/known_red.lua, tests/lib/attacks.lua: they count as passed while their fault is there)
+for _, r in ipairs(SH and SH.names or results) do if tostring(type(r) == "table" and r.name or r):find("(known red)", 1, true) then knownReds = knownReds + 1 end end
+print(("\n%d passed, %d failed, %d pending%s%s"):format(passed, failed, #pendings, skipped > 0 and (", " .. skipped .. " skipped") or "",
+	knownReds > 0 and (", " .. knownReds .. " known reds among them") or ""))
 if #failures > 0 then print("failed: " .. table.concat(failures, "; ")) end
 
 local function sorted(t)

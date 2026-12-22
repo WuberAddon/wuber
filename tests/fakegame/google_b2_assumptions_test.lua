@@ -9,6 +9,10 @@ local ASSUMPTIONS = {
 		test = "fake assumption: equal-level clip tie goes to outside sibling" },
 	{ key = "Mouse rules no real sample has measured (each test carries an `-- assumption:` line in tests/fakegame/mouse_everywhere_test.lua)",
 		test = "fake assumption: GetMouseFocus is nil and click fires no OnEnter" },
+	{ key = "Layers after the last level",
+		test = "fake assumption: levels that met 10000 stay together when the parent goes down again" },
+	{ key = "A drag whose end never comes (`OnDragStart` with no `OnDragStop`)",
+		none = "no fake input ends without OnDragStop; tests/clicks/drag_and_decor_test.lua runs the OnDragStart script alone" },
 	{ key = "Font widths at 11 px",
 		test = "fake assumption: 11 px font string width includes 6 percent margin" },
 	{ key = "OnFinished on a stopped and restarted animation",
@@ -444,4 +448,17 @@ test("fake assumption: HasAccessConstraints answers false for every frame", func
 	eq(env.UIParent:HasAccessConstraints(), false, "UIParent:HasAccessConstraints() is false")
 	local f = env.CreateFrame("Button", nil, env.UIParent)
 	eq(f:HasAccessConstraints(), false, "new Button:HasAccessConstraints() is false")
+end)
+
+-- In game: the Lab's hit samples with the map open and the window at the last level.
+test("fake assumption: levels that met 10000 stay together when the parent goes down again", function()
+	local _, _, env = bare()
+	local f = env.CreateFrame("Frame", nil, env.UIParent)
+	f:SetFrameLevel(100)
+	local child = env.CreateFrame("Frame", nil, f)
+	child:SetFrameLevel(150)
+	f:SetFrameLevel(10000)
+	eq(child:GetFrameLevel(), 10000, "both at the last level")
+	f:SetFrameLevel(100)
+	eq(child:GetFrameLevel(), 100, "the 50 levels between them are not given back")
 end)

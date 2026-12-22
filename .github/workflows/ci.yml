@@ -80,6 +80,16 @@ jobs:
         with:
           fetch-depth: 2 # tools/ci-scope.py reads the merge commit's change against its first parent
       - uses: ./.github/actions/merge-check
+      # version 3 only: a branch may change only the files its part owns. The base's own copy of the check and of the rules judges
+      # (tools/v3/README.md), so a branch can not let itself through.
+      - name: May this version 3 branch change these files?
+        if: github.event_name == 'pull_request' && github.base_ref == 'claude/300-base'
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git show HEAD^1:tools/v3/owners.py > "$RUNNER_TEMP/owners.py" || cp tools/v3/owners.py "$RUNNER_TEMP/owners.py"
+          python3 "$RUNNER_TEMP/owners.py" check --hosted
       - name: Which checks does this change need?
         id: scope
         env:
@@ -117,6 +127,9 @@ jobs:
         run: python3 tools/test_ci_scope.py
       - name: Merge drivers' own tests (tools/merge-drivers, tools/premerge.py)
         run: python3 tests/tools/merge_drivers_test.py
+      - name: Version 3 owners' and joiner's own tests (tools/v3)
+        if: github.base_ref == 'claude/300-base' || github.ref == 'refs/heads/claude/300-base'
+        run: python3 tests/tools/v3_owners_test.py && python3 tests/tools/v3_join_test.py
   quick-changed:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -145,6 +158,9 @@ jobs:
           python3 tools/pr-gate-check.py --base "origin/${{ github.base_ref }}"
       - name: Install Lua 5.1
         run: sudo apt-get install -y --no-install-recommends lua5.1 || { sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.1; }
+      - name: The /reload proof is whole (its packs are what the tags hold, no test of it is gone)
+        if: startsWith(matrix.part, '1/') # once a run; the tests themselves run in the suite's shards (docs/RELOAD-PROOF.md)
+        run: python3 tools/reload-proof.py --hosted ${{ startsWith(github.head_ref, 'release/') && '--release' || '' }}
       - name: Quick check of the changed files
         env:
           WUBER_QUICK_PART: ${{ matrix.part }} # this runner's share of the selected tests (tools/quick-plan.lua)

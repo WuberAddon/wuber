@@ -37,7 +37,29 @@ H.FOUNDER_REALM = "CAMWOW EU5 Realm 5 PvE" -- the founders' ruleset (EU Normal),
 local here = (arg and arg[0] or "tests/run.lua"):gsub("\\", "/"):match("^(.*)/[^/]*$") or "."
 H.root = here .. "/.."
 
+-- (the /reload proof, tests/lib/oldwuber.lua) files that live in memory: path -> text. A released Wuber is read from its
+-- pack into here, so an old version plays without being written to disk. Nothing else fills it.
+-- H.memBase[folder in memory] = a real folder: a changed copy of that folder (a file not in memory is read from there).
+H.memFiles, H.memBase = {}, {}
+local function basePath(path)
+	for dir, base in pairs(H.memBase) do
+		if path:sub(1, #dir + 1) == dir .. "/" then return base .. path:sub(#dir + 1), true end
+	end
+	return path, false
+end
+local function openFile(path, mode)
+	local text = H.memFiles[path]
+	if text == nil then return io.open((basePath(path)), mode) end
+	local f = {}
+	function f:read() return text end -- (every reader here asks for "*a")
+	function f:lines() return (text:sub(-1) == "\n" and text or text .. "\n"):gmatch("(.-)\n") end
+	function f:close() end
+	return f
+end
+
 local function exists(path)
+	if H.memFiles[path] ~= nil then return true end
+	path = basePath(path)
 	local f = io.open(path, "rb")
 	if f then f:close() return true end
 	-- Windows cannot io.open a folder (Linux can): a path ending in a slash is checked as a folder there
@@ -82,7 +104,7 @@ end
 -- An addon's TOC field ("OptionalDeps", "Dependencies"...) as a list of names
 function H.tocField(addon, field, dirOverride)
 	local dir = dirOverride or H.ADDONS[addon]
-	local f = dir and io.open(dir .. "/" .. addon .. ".toc", "r")
+	local f = dir and openFile(dir .. "/" .. addon .. ".toc", "r")
 	if not f then return {} end
 	local out = {}
 	for line in f:lines() do
@@ -118,7 +140,7 @@ end
 function H.tocFiles(addon, dirOverride)
 	local dir = dirOverride or H.ADDONS[addon]
 	local out = {}
-	local f = io.open(dir .. "/" .. addon .. ".toc", "r")
+	local f = openFile(dir .. "/" .. addon .. ".toc", "r")
 	if not f then return nil end
 	for line in f:lines() do
 		line = line:gsub("\r", ""):gsub("%s+$", ""):gsub("^%s+", "")
@@ -342,12 +364,13 @@ H.made = {}
 -- text, so a file a test rewrites is compiled again. The text is read as loadfile reads it (text mode).
 H.chunks = {}
 function H.compiled(path)
-	local f = io.open(path, "r")
+	local f = openFile(path, "r")
 	local src = f and f:read("*a")
 	if f then f:close() end
 	local hit = src and H.chunks[path]
 	if hit and hit.src == src then return hit.fn end
-	local chunk, err = loadfile(path)
+	local chunk, err
+	if H.memFiles[path] ~= nil or select(2, basePath(path)) then chunk, err = loadstring(src or "", "@" .. path) else chunk, err = loadfile(path) end
 	if chunk and src then H.chunks[path] = { src = src, fn = chunk } end
 	return chunk, err
 end
@@ -704,6 +727,37 @@ end
 
 local runScript -- forward
 
+-- Strata and level as the client keeps them (every frame holds its own; the fake holds one only when it differs from "as the parent"):
+--   * a frame whose parent's strata changes goes along, whatever strata it was given before, unless SetFixedFrameStrata(true) holds it;
+--   * a frame whose parent's level changes moves by the same amount, unless SetFixedFrameLevel(true) holds it;
+--   * no level is ever above 10000.
+-- Source: Blizzard_SharedTalentFrame.lua SetElementFrameLevel ("clickable frames will be raised when clicked and adjust frame levels
+-- automatically": fixed levels are the way out), PlayerFrame.lua ("Inherit parent strata while locked"), RemixArtifactUI, FrameUtil.
+local MAX_LEVEL = 10000
+local function clampLevel(l) return l < 0 and 0 or l > MAX_LEVEL and MAX_LEVEL or l end
+local function dropChildStrata(s)
+	for _, c in ipairs(s.children) do
+		local cs = S[c]
+		if cs.kind == "frame" and not cs.fixedStrata then
+			if cs.strata then H.rule("frame.strata-follows-parent") end
+			cs.strata = nil
+			dropChildStrata(cs)
+		end
+	end
+end
+local function shiftChildLevels(s, delta)
+	for _, c in ipairs(s.children) do
+		local cs = S[c]
+		if cs.kind == "frame" and not cs.fixedLevel then
+			if cs.level then
+				H.rule("frame.level-follows-parent")
+				cs.level = clampLevel(cs.level + delta)
+			end
+			shiftChildLevels(cs, delta)
+		end
+	end
+end
+
 -- A toplevel frame (SetToplevel) is raised when it is shown or clicked, as the client does:
 -- its level goes above every other shown frame in its strata, its own subtree moves with it
 -- (explicit levels shift by the same amount), 10000 at most.
@@ -722,13 +776,11 @@ local function raiseFrame(obj)
 	end
 	local cur = obj:GetFrameLevel()
 	if top < cur then return end
-	local delta = math.min(10000, top + 1) - cur
+	local delta = math.min(MAX_LEVEL, top + 1) - cur
 	if delta <= 0 then return end
-	for f in pairs(mine) do
-		local fs = S[f]
-		if f == obj then fs.level = cur + delta
-		elseif fs.kind == "frame" and fs.level then fs.level = math.min(10000, fs.level + delta) end
-	end
+	if cur + delta == MAX_LEVEL then H.rule("frame.level-limit") end
+	s.level = cur + delta
+	shiftChildLevels(s, delta)
 end
 H.raiseFrame = raiseFrame
 
@@ -888,13 +940,33 @@ function Region:SetParent(parent)
 	end
 	local s = st(self)
 	if parent ~= nil and H.taint then H.taint.parented(s.client, parent) end -- (the taint guard)
+	-- the same parent again changes nothing (Blizzard_Menu/Compositor.lua: "SetParent returns immediately without making this change")
+	if parent == s.parent then return end
 	local was = visible(self)
+	-- a scroll child taken elsewhere is no scroll child any more
+	if s.scrollOf and s.scrollOf ~= parent then
+		S[s.scrollOf].scrollChild = nil
+		s.scrollOf = nil
+	end
+	local oldLevel = s.kind == "frame" and self:GetFrameLevel() or nil
 	if s.parent then
 		local kids = S[s.parent].children
 		for i, c in ipairs(kids) do if c == self then table.remove(kids, i) break end end
 	end
 	s.parent = parent
 	if parent then table.insert(S[parent].children, self) end
+	-- a new parent resets strata and level to its own and one above it, and what is under the frame goes along (FlyoutRadial.lua "Changing
+	-- parent resets frame strata to that of the parent", LFDFrame.lua "Setting a new parent changes the frame level", FrameUtil
+	-- SetParentMaintainRenderLayering, which puts both back by hand); SetFixedFrameStrata / SetFixedFrameLevel hold theirs
+	if parent and s.kind == "frame" then
+		H.rule("frame.setparent-resets-layer")
+		if not s.fixedStrata then s.strata = nil dropChildStrata(s) end
+		if not s.fixedLevel then
+			s.level = nil
+			local delta = self:GetFrameLevel() - oldLevel
+			if delta ~= 0 then shiftChildLevels(s, delta) end
+		end
+	end
 	-- a new parent can show or hide the whole subtree
 	local now = visible(self)
 	if now ~= was then
@@ -1048,7 +1120,11 @@ local function rect4(obj, depth)
 	local s = S[obj]
 	local e = effScale(obj)
 	if s.isUIParent then return s.ox or 0, s.oy or 0, s.w * e, s.h * e end -- (2.9.1) ox/oy: a UI addon moved UIParent off the screen's corner (T.offsetUIParent)
-	if #s.points == 0 then return nil end
+	-- a ScrollFrame places its scroll child itself: the child's top left corner on its own, moved by the scroll offsets, which are in the
+	-- CHILD's units (MapCanvas_ScrollContainerMixin.lua SetNormalizedVerticalScroll divides by the child's scale). Everything placed on
+	-- the child moves with it, and GetTop / GetRect say so, not cut to the view (SmartNavigation.lua HandleScroll, AchievementUI).
+	local sf = s.scrollOf
+	if #s.points == 0 and not sf then return nil end
 	local left, right, cx, top, bottom, cy
 	for _, p in ipairs(s.points) do
 		local rl, rb, rw, rh = rect4(p.rel, depth)
@@ -1063,6 +1139,12 @@ local function rect4(obj, depth)
 	local ownH = s.h or (s.textHeight and s.textHeight(obj)) or 0
 	local w = (left and right) and (right - left) or ownW * e
 	local h = (top and bottom) and (top - bottom) or ownH * e
+	if sf then
+		local fl, fb, _, fh = rect4(sf, depth)
+		if not fl then return nil end
+		local fs = S[sf]
+		return fl - (fs.hscroll or 0) * e, fb + fh + (fs.vscroll or 0) * e - h, w, h
+	end
 	local l = left or (right and right - w) or (cx and cx - w / 2) or 0
 	local b = bottom or (top and top - h) or (cy and cy - h / 2) or 0
 	return l, b, w, h
@@ -1236,6 +1318,25 @@ function H.checkFile(client, path, kind, exts)
 		local dir = client.addonDirs and client.addonDirs[addon] or H.ADDONS[addon]
 		if not dir then return true end -- another addon's media: not ours to check
 		local file = dir .. "/" .. rest:gsub("\\", "/")
+		-- (the /reload proof) a game that was started before this file existed does not see it (client.knownFiles): the picture is
+		-- not drawn. Not a wrong path, so not in w.missingFiles: client.unseen lists it. In an old version's own window (its files
+		-- are in memory) the names the game knew are all there is to check.
+		local known = client.knownFiles and client.knownFiles[addon]
+		if known then
+			local want = rest:gsub("\\", "/"):lower()
+			local seen = known[want]
+			if not want:match("%.%w%w%w$") then for _, e in ipairs(exts) do seen = seen or known[want .. e] end end
+			if not seen then
+				client.unseen = client.unseen or {}
+				client.unseen[want] = kind
+				-- (a file that is not on disk either is a wrong path, as ever)
+				local there = file:match("%.%w%w%w$") and mediaExists(file)
+				if not there then for _, e in ipairs(exts) do there = there or mediaExists(file .. e) end end
+				if not there then client.world.missingFiles[path] = kind end
+				return false
+			end
+			if H.memFiles[dir .. "/" .. addon .. ".toc"] and not H.memBase[dir] then return true end
+		end
 		if file:match("%.%w%w%w$") then
 			if mediaExists(file) then return true end
 		else
@@ -1964,7 +2065,13 @@ function Frame:IsEventRegistered(event) return st(self).events[event] == true en
 
 function Frame:SetFrameStrata(strata)
 	if not STRATA[strata] then argerr(self, "SetFrameStrata", "Invalid strata " .. tostring(strata)) end
-	st(self).strata = strata
+	if blocked(self, "SetFrameStrata") then return end
+	-- (the same census: an addon that asks for BLIZZARD gets TOOLTIP, for WORLD gets BACKGROUND)
+	strata = strata == "BLIZZARD" and "TOOLTIP" or strata == "WORLD" and "BACKGROUND" or strata
+	local s = st(self)
+	local was = self:GetFrameStrata()
+	s.strata = strata
+	if was ~= strata then dropChildStrata(s) end
 end
 function Frame:GetFrameStrata()
 	local s = S[self]
@@ -1975,22 +2082,49 @@ function Frame:GetFrameStrata()
 	end
 	return "MEDIUM"
 end
-function Frame:SetFixedFrameStrata(v) end
-function Frame:SetFixedFrameLevel(v) end
+-- held: the parent's changes (and a new parent) leave this one alone. What it has now is what it keeps.
+function Frame:SetFixedFrameStrata(v)
+	if blocked(self, "SetFixedFrameStrata") then return end
+	local s = st(self)
+	s.fixedStrata = v and true or nil
+	if v then s.strata = self:GetFrameStrata() end
+end
+function Frame:SetFixedFrameLevel(v)
+	if blocked(self, "SetFixedFrameLevel") then return end
+	local s = st(self)
+	s.fixedLevel = v and true or nil
+	if v then s.level = self:GetFrameLevel() end
+end
 function Frame:SetFrameLevel(level)
 	if type(level) ~= "number" then argerr(self, "SetFrameLevel", "Usage: SetFrameLevel(level)") end
-	if level < 0 or level > 10000 then argerr(self, "SetFrameLevel", "level must be 0..10000") end
-	st(self).level = math.floor(level)
+	-- (the Lab's census, 37 runs on the real client: 10001 and 65535 are taken and give 10000, -1 and 65536 are errors)
+	if level < 0 or level > 65535 then argerr(self, "SetFrameLevel", "outside of expected range 0 to 65535 - Usage: self:SetFrameLevel(frameLevel)") end
+	if blocked(self, "SetFrameLevel") then return end
+	local s = st(self)
+	if level > MAX_LEVEL then H.rule("frame.level-limit") end
+	level = clampLevel(math.floor(level))
+	local delta = level - self:GetFrameLevel()
+	s.level = level
+	if delta ~= 0 then shiftChildLevels(s, delta) end
 end
 function Frame:GetFrameLevel()
 	local s = st(self)
 	if s.level then return s.level end
 	local p = s.parent
-	return p and (p:GetFrameLevel() + 1) or 0
+	if not p then return 0 end
+	local l = p:GetFrameLevel() + 1
+	if l > MAX_LEVEL then H.rule("frame.level-limit") return MAX_LEVEL end -- under a frame at the limit everything is at the limit
+	return l
 end
-function Frame:SetToplevel(v) st(self).toplevel = v end
+function Frame:SetToplevel(v)
+	if blocked(self, "SetToplevel") then return end
+	st(self).toplevel = v
+end
 function Frame:IsToplevel() return st(self).toplevel == true end
-function Frame:Raise() raiseFrame(self) end
+function Frame:Raise()
+	if blocked(self, "Raise") then return end
+	raiseFrame(self)
+end
 function Frame:Lower() end
 -- (probe pack) H.keyRules[ "<object type>|<calls, comma separated>" ] = { kb, mouse, prop }: what a real client answered for a
 -- frame that went through exactly that sequence (tests/lib/probe_learn.lua L.keyRules, from the probe's keysAuto answers).
@@ -2438,15 +2572,74 @@ function StatusBar:SetReverseFill(v) end
 function StatusBar:SetFillStyle(v) end
 
 local ScrollFrame = class("ScrollFrame", "Frame")
-function ScrollFrame:SetScrollChild(c) st(self).scrollChild = c if c then c:SetParent(self) end end
+-- The scroll child is the frame's own to place (rect4) and cut off at its edges (H.cutsOff): only the child and what is under it. A scroll
+-- bar is a child of the ScrollFrame too, stands outside it and is neither moved nor cut (SecureScrollTemplates.xml UIPanelScrollFrameTemplate).
+function ScrollFrame:SetScrollChild(c)
+	if blocked(self, "SetScrollChild") then return end
+	if not isWidget(c) or S[c].kind ~= "frame" then argerr(self, "SetScrollChild", "Usage: SetScrollChild(scrollChild)") end
+	local s = st(self)
+	if s.scrollChild and s.scrollChild ~= c then S[s.scrollChild].scrollOf = nil end
+	if S[c].parent ~= self then c:SetParent(self) end
+	s.scrollChild = c
+	S[c].scrollOf = self
+	local list = s.client.scrollers
+	if not list then list = {} s.client.scrollers = list end
+	for _, f in ipairs(list) do if f == self then return end end
+	list[#list + 1] = self
+end
 function ScrollFrame:GetScrollChild() return st(self).scrollChild end
-function ScrollFrame:SetVerticalScroll(v) st(self).vscroll = v end
+-- An offset past the range is taken as it is (every scroll bar and SmartNavigation.lua clamp by themselves). The script runs on a change
+-- only: ScrollFrame_OnVerticalScroll sets the bar, whose OnValueChanged sets the scroll again.
+local function setScroll(self, key, v, method, script)
+	if type(v) ~= "number" then argerr(self, method, "Usage: " .. method .. "(offset)") end
+	if blocked(self, method) then return end
+	local s = st(self)
+	if (s[key] or 0) == v then return end
+	s[key] = v
+	H.rule("scroll.moves-child")
+	runScript(self, script, v)
+end
+function ScrollFrame:SetVerticalScroll(v) setScroll(self, "vscroll", v, "SetVerticalScroll", "OnVerticalScroll") end
 function ScrollFrame:GetVerticalScroll() return st(self).vscroll or 0 end
-function ScrollFrame:SetHorizontalScroll(v) st(self).hscroll = v end
+function ScrollFrame:SetHorizontalScroll(v) setScroll(self, "hscroll", v, "SetHorizontalScroll", "OnHorizontalScroll") end
 function ScrollFrame:GetHorizontalScroll() return st(self).hscroll or 0 end
-function ScrollFrame:GetVerticalScrollRange() return 0 end
-function ScrollFrame:GetHorizontalScrollRange() return 0 end
-function ScrollFrame:UpdateScrollChildRect() end
+-- How far it can scroll: what is shown under the child, past the frame's own size, in the units of the offsets. The contents count, not
+-- the child's height alone (ItemTextFrame.lua sets the child 1 high and then asks for the range). The game works it out once a frame or on
+-- UpdateScrollChildRect; here the answer is always up to date.
+local function scrollRange(self)
+	local s = st(self)
+	local c = s.scrollChild
+	if not c then return 0, 0 end
+	local _, _, fw, fh = rect4(self)
+	local cl, cb, cw, ch = rect4(c)
+	if not (fw and cl) then return 0, 0 end
+	H.rule("scroll.range-from-contents")
+	local right, bottom, topEdge = cl + cw, cb, cb + ch
+	local function walk(f)
+		local inner = S[f].scrollChild
+		for _, k in ipairs(S[f].children) do
+			if S[k].shown and k ~= inner then -- (what a list inside the list scrolls is cut at that list's edge)
+				local l, b, w = rect4(k)
+				if l then right, bottom = math.max(right, l + w), math.min(bottom, b) end
+				if not S[k].clips then walk(k) end
+			end
+		end
+	end
+	if not S[c].clips then walk(c) end
+	local e = effScale(c)
+	return math.max(0, (right - cl - fw) / e), math.max(0, (topEdge - bottom - fh) / e)
+end
+function ScrollFrame:GetVerticalScrollRange() local _, y = scrollRange(self) return y end
+function ScrollFrame:GetHorizontalScrollRange() return (scrollRange(self)) end
+-- the range is looked at again: OnScrollRangeChanged(xrange, yrange) when it is another one
+function H.scrollRangeTick(self)
+	local s = st(self)
+	local x, y = scrollRange(self)
+	if math.abs(x - (s.rangeX or 0)) < 0.005 and math.abs(y - (s.rangeY or 0)) < 0.005 then return end
+	s.rangeX, s.rangeY = x, y
+	runScript(self, "OnScrollRangeChanged", x, y)
+end
+function ScrollFrame:UpdateScrollChildRect() H.scrollRangeTick(self) end
 
 local Tooltip = class("GameTooltip", "Frame")
 -- GameTooltipTextLeft1..n show the lines (the game's own font strings)
@@ -3308,6 +3501,9 @@ function World:frame(dt)
 				local f = list[i]
 				local s = S[f]
 				if s.scripts.OnUpdate and visible(f) then runScript(f, "OnUpdate", dt) end
+			end
+			for _, sf in ipairs(c.scrollers or {}) do
+				if S[sf].scripts.OnScrollRangeChanged and visible(sf) then H.scrollRangeTick(sf) end
 			end
 			if next(c.playing) ~= nil then -- most frames play no animation: no list, no sort
 				local playing = {}
@@ -4683,16 +4879,8 @@ function World:invite(client, name)
 	answer(("You have invited %s to join your group."):format(p.name))
 	if p.client and p.client.alive then
 		p.pendingInvite = inviter
-		local c = p.client
-		self:after(self.latency, function()
-			if p.pendingInvite ~= inviter then return end
-			c.popups.PARTY_INVITE = { which = "PARTY_INVITE" }
-			-- (REC invite.args, 41 of 41) the inviter and 8 more: isTank, isHealer, isDamage, isNativeRealm, allowMultipleRoles,
-			-- inviterGUID, questSessionActive (the 7 documented for retail) and one this client adds (meaning unknown)
-			c:fire("PARTY_INVITE_REQUEST", c:secretArg("sender", inviter.name), false, false, false, true, false, false, "Player-1-x", false)
-			-- (REC chat.system.lines, 41 of 41) the invitee's line, in the same frame, after the event
-			c:fire("CHAT_MSG_SYSTEM", ("|Hplayer:%s|h[%s]|h has invited you to join a group."):format(inviter.name, inviter.name))
-		end, c, "invite")
+		-- (the server's message: a window that reloads while it is under way gets it in the new one)
+		self:after(self.latency, function() if p.pendingInvite == inviter then self:showInvite(p) end end, nil, "invite")
 		return
 	end
 	if p.declines then
@@ -4700,6 +4888,20 @@ function World:invite(client, name)
 	elseif p.acceptsInvites then
 		self:after(1, function() if not p.group then self:join(inviter, p) end end, client, "invite")
 	end
+end
+
+-- The game tells a player's window of the invite that waits for him (PARTY_INVITE_REQUEST; its box opens on that event only). False when
+-- none waits or there is no window. Whether the server says it again after a /reload nobody knows: a test may (docs/RELOAD-PROOF.md).
+function World:showInvite(p)
+	local inviter, c = p.pendingInvite, p.client
+	if not inviter or not (c and c.alive) then return false end
+	c.popups.PARTY_INVITE = { which = "PARTY_INVITE" }
+	-- (REC invite.args, 41 of 41) the inviter and 8 more: isTank, isHealer, isDamage, isNativeRealm, allowMultipleRoles,
+	-- inviterGUID, questSessionActive (the 7 documented for retail) and one this client adds (meaning unknown)
+	c:fire("PARTY_INVITE_REQUEST", c:secretArg("sender", inviter.name), false, false, false, true, false, false, "Player-1-x", false)
+	-- (REC chat.system.lines, 41 of 41) the invitee's line, in the same frame, after the event
+	c:fire("CHAT_MSG_SYSTEM", ("|Hplayer:%s|h[%s]|h has invited you to join a group."):format(inviter.name, inviter.name))
+	return true
 end
 
 -- The player answers the game's "Convert to raid?" question.
@@ -4880,9 +5082,12 @@ function World:summonNear(p, pending)
 end
 
 function World:confirmSummon(p, s)
-	local c = p.client
+	-- (the /reload proof) the server moves the player, whatever the window does meanwhile: no timer here belongs to a window, and what
+	-- there is to hear goes to the window that is open then (a /reload between the click and the landing makes a new one)
+	s.accepted = true
+	local function open() local c = p.client return c and c.alive and c or nil end
 	if self.summonArrival == "old" then
-		self:after(1, function() self:arrive(p, s) end, c, "summon")
+		self:after(1, function() if open() then self:arrive(p, s) end end, nil, "summon")
 		return
 	end
 	local function land()
@@ -4891,33 +5096,38 @@ function World:confirmSummon(p, s)
 		p.mapID, p.x, p.y, p.zone, p.subZone = s.mapID, s.x, s.y, s.zone, s.sub or ""
 		return true
 	end
-	local function closeBox() if c.popups.CONFIRM_SUMMON then c.popups.CONFIRM_SUMMON = nil end end
+	local function closeBox() local c = open() if c and c.popups.CONFIRM_SUMMON then c.popups.CONFIRM_SUMMON = nil end end
 	if self:summonNear(p, s) then
 		self:after(H.SUMMON_NEAR, function()
-			if not land() or not c.alive then return end
+			local c = land() and open()
+			if not c then return end
 			c:fire("ZONE_CHANGED_NEW_AREA")
 			c:fire("ZONE_CHANGED")
-		end, c, "summon")
-		self:after(H.SUMMON_BOX, function() if p.pendingSummon == nil then closeBox() end end, c, "summon box")
+		end, nil, "summon")
+		self:after(H.SUMMON_BOX, function() if p.pendingSummon == nil then closeBox() end end, nil, "summon box")
 		return
 	end
 	self:after(H.SUMMON_BOX, function()
-		if p.pendingSummon ~= s or not c.alive then return end
+		if p.pendingSummon ~= s then return end
 		closeBox()
-		if self.loadingDropsChannels then self:dropChannels(c) end
-		c:fire("LOADING_SCREEN_ENABLED")
-		c:fire("PLAYER_LEAVING_WORLD")
+		local c = open()
+		if c then
+			if self.loadingDropsChannels then self:dropChannels(c) end
+			c:fire("LOADING_SCREEN_ENABLED")
+			c:fire("PLAYER_LEAVING_WORLD")
+		end
 		self:after((self.summonFar or H.SUMMON_FAR) - H.SUMMON_BOX, function()
-			if not land() or not c.alive then return end
-			c:fire("LOADING_SCREEN_DISABLED")
-			c:fire("PLAYER_ENTERING_WORLD", false, false)
+			local now = land() and open()
+			if not now then return end
+			now:fire("LOADING_SCREEN_DISABLED")
+			now:fire("PLAYER_ENTERING_WORLD", false, false)
 			self:after(H.SUMMON_ZONE_AFTER, function()
-				if not c.alive then return end
-				c:fire("ZONE_CHANGED_NEW_AREA")
-				c:fire("ZONE_CHANGED")
-			end, c, "summon zone")
-		end, c, "summon loading")
-	end, c, "summon")
+				if not now.alive then return end
+				now:fire("ZONE_CHANGED_NEW_AREA")
+				now:fire("ZONE_CHANGED")
+			end, now, "summon zone")
+		end, nil, "summon loading")
+	end, nil, "summon")
 end
 
 -- the player lands where the summon put them (summonArrival = "old", and a bot's summon)
@@ -5138,6 +5348,8 @@ end
 function World:openTrade(a, b)
 	a, b = a.player or a, b.player or b
 	if a.trade or b.trade or a.zone ~= b.zone then return false end
+	local function gone(p) return p.online == false and not (p.client and p.client.alive) end
+	if gone(a) or gone(b) then return false end -- (nobody trades with a player who has left the game)
 	local t = { money = { [a.name] = 0, [b.name] = 0 }, accepted = { [a.name] = 0, [b.name] = 0 }, a = a, b = b }
 	a.trade, b.trade = t, t
 	-- (fact chat.system.lines) the side that asks reads this line; recorded 0.17-0.36 s before its
@@ -5830,21 +6042,30 @@ end
 -- The frame a mouse click at a screen point lands on: the topmost visible frame there that
 -- takes the mouse, ranked as the real client ranks it (run 3, issue #36; proven by the Lab's GetMouseFoci samples,
 -- 122 of 122 rows where level order and the game disagreed, none against):
---   * a frame cut off at the point by an ancestor that clips its children (SetClipsChildren) never takes the mouse;
+--   * a frame cut off at the point by an ancestor that clips its children (SetClipsChildren), or lying in the scroll child of a ScrollFrame
+--     and outside that frame at the point, never takes the mouse. Only the PARENTS count: a button parented to UIParent and laid over a
+--     control in a list (UI.Secure's invisible buttons) is cut by nothing, however it is anchored;
 --   * a frame inside a clipping ancestor competes with frames OUTSIDE that ancestor at the clipping ancestor's own
 --     strata and level, not its own (a level-42 back arrow inside a level-2 clipping tab body loses to the level-2
 --     header drag strip next to that body); at an equal level the frame outside the clipping ancestor wins (the
 --     strip beat the tab body in every sample);
 --   * otherwise strata, then frame level, then the newer frame.
+-- does p cut off what is under its child f: SetClipsChildren, or a ScrollFrame and its scroll child (never its scroll bar)
+function H.cutsOff(p, f)
+	local ps = S[p]
+	return ps.clips == true or (ps.scrollChild ~= nil and ps.scrollChild == f)
+end
 local function clipCutsOff(f, x, y)
-	local p = S[f].parent
+	local under, p = f, S[f].parent
 	while p do
-		local ps = S[p]
-		if ps and ps.clips then
+		if H.cutsOff(p, under) then
+			local scrolls = S[p].scrollChild == under
+			if scrolls then H.rule("hit.scrollframe-rect-clip") end
 			local r = rect(p)
 			if not r or x < r.l or x > r.l + r.w or y < r.b or y > r.b + r.h then H.rule("hit.clipped-child-no-mouse") return true end
+			if scrolls and not S[p].clips then H.rule("hit.scroll-child-own-level") end
 		end
-		p = ps and ps.parent
+		under, p = p, S[p].parent
 	end
 	return false
 end
@@ -5895,13 +6116,6 @@ local function hitCandidates(client, x, y, wheel)
 			if h then H.rule("hit.hitrect-insets") end
 			if s.otype == "Button" and s.enabled == false then H.rule("hit.disabled-button-takes-mouse") end
 			if s.alpha == 0 then H.rule("hit.alpha-zero-takes-mouse") end
-			do -- a ScrollFrame's own rect is not a clip here (FAKE-GAPS "scroll clipping"): a child past its edge still takes the mouse
-				local p = s.parent
-				while p do
-					if S[p] and S[p].otype == "ScrollFrame" and not S[p].clips then H.rule("hit.scrollframe-rect-clip") break end
-					p = S[p] and S[p].parent
-				end
-			end
 			if r and h then r = { l = r.l + h[1], b = r.b + h[4], w = r.w - h[1] - h[2], h = r.h - h[3] - h[4] } end
 			if r and x >= r.l and x <= r.l + r.w and y >= r.b and y <= r.b + r.h and not clipCutsOff(f, x, y) then
 				out[#out + 1] = { f, i }
@@ -6018,10 +6232,25 @@ function Client:clickOn(region, button)
 	return f
 end
 
+-- Clicks at a point of the screen (the units of a frame's rect), the mouse standing there already: whatever is on top gets the click, the half of
+-- a button that is in view as well as its middle. Nothing is moved first and nothing hears OnEnter, as when the list scrolls or a page
+-- changes under a still mouse. Returns the frame that got it, or nil when nothing takes the mouse there (the click goes into the world).
+function Client:clickAt(x, y, button)
+	local f = self:frameAt(x, y)
+	if not f then return nil end
+	self:click(f, button, true)
+	return f
+end
+
 -- true when the region's centre is drawn: no ancestor that clips its children cuts it off (scrolled out of view)
 function Client:onScreen(region)
 	local r = rect(region)
-	return (r and visible(region) and not clipCutsOff(region, r.l + r.w / 2, r.b + r.h / 2)) or false
+	if not (r and visible(region)) then return false end
+	if clipCutsOff(region, r.l + r.w / 2, r.b + r.h / 2) then
+		H.rule("frame.visible-ignores-clipping") -- IsVisible() still says true: only a rect against the view's rect tells
+		return false
+	end
+	return true
 end
 
 -- The player scrolls a control into view with the mouse wheel: the nearest ancestor that takes the wheel is turned, a notch at a time
@@ -6284,6 +6513,9 @@ end
 
 function World:addClient(name, opts)
 	opts = opts or {}
+	-- (the /reload proof) H.clientDefaults: options every window gets that does not bring its own (tests/lib/reload_clicks.lua puts a
+	-- whole existing suite into a half-loaded Wuber with it, and takes it off again)
+	for k, v in pairs(H.clientDefaults or {}) do if opts[k] == nil then opts[k] = v end end
 	local p = self:player(name) or self:addBot(name, { spot = opts.spot, money = opts.money, class = opts.class or "WARLOCK", shards = opts.shards or 10,
 		faction = opts.faction })
 	p.online = true
@@ -6347,6 +6579,9 @@ function World:addClient(name, opts)
 		addonFails = opts.addonFails, realm = opts.realm, channelCopy = opts.channelCopy, layer = opts.layer,
 		-- opts.rewrite(addon, file, text) -> text: the source the client loads instead (old code from a fixture)
 		rewrite = opts.rewrite,
+		-- (the /reload proof) opts.knownFiles = { Wuber = { ["ui/window.lua"] = true, ... } }: the files the running game knows, those
+		-- that were there when it was started. A /reload loads no other (docs/FIELD-NOTES-WOW-FOREVER.md 1.4). nil: it knows them all.
+		knownFiles = opts.knownFiles, notLoaded = {},
 	}, Client)
 	client.cvars = setmetatable({}, { __index = self.cvars })
 	p.client = client
@@ -6450,7 +6685,7 @@ function World:addClient(name, opts)
 	sc:SetPoint("BOTTOM", wm, "BOTTOM")
 	local canvas = H.createFrame(client, "Frame", nil, sc)
 	canvas:SetSize(1002, 668)
-	canvas:SetPoint("TOPLEFT", sc, "TOPLEFT")
+	sc:SetScrollChild(canvas)
 	rawset(sc, "Child", canvas)
 	rawset(wm, "ScrollContainer", sc)
 	client.mapID = opts.mapShown or p.mapID
@@ -7943,23 +8178,30 @@ function World:addClient(name, opts)
 		local languageOff = addon == "Wuber" and type(opts.languageOff) == "string" and opts.languageOff or nil
 		client.ns[addon] = ns
 		local savedName = addon == "Wuber" and "WuberDB" or (addon .. "DB")
-		if client.saved[addon] ~= nil then rawset(env, savedName, client.saved[addon]) end
+		-- (the /reload proof) opts.savedAfterFiles: the game's own order (docs/FIELD-NOTES-WOW-FOREVER.md 11.5): the addon's files
+		-- run first, then the saved global arrives, then ADDON_LOADED. Off: the global is there before the first file, as older tests expect.
+		local savedLate = opts.savedAfterFiles and client.saved[addon] ~= nil
+		if client.saved[addon] ~= nil and not savedLate then rawset(env, savedName, client.saved[addon]) end
 		-- (2.4, Simple and Advanced) Wuber starts every player in Simple. The tests written before that
 		-- are about everything Wuber can show, so a window starts in Advanced unless the test asks for
 		-- the game's real start with opts.simple = true (or brings its own saved `advanced`).
-		if addon == "Wuber" and not opts.simple then
+		if addon == "Wuber" and not opts.simple and not savedLate then
 			local db = rawget(env, savedName)
 			if db == nil then db = {} rawset(env, savedName, db) end
 			if type(db) == "table" and db.advanced == nil then db.advanced = true end
 		end
+		local known = client.knownFiles and client.knownFiles[addon]
+		if opts.tocOrder and opts.tocOrder[addon] then files = opts.tocOrder[addon] end -- (the /reload proof) the list the game kept from its start
 		for _, file in ipairs(files) do
 			local path = dir .. "/" .. file:gsub("\\", "/")
-			if file:match("%.lua$") then
+			if known and not known[file:gsub("\\", "/"):lower()] then
+				client.notLoaded[#client.notLoaded + 1] = file -- the game says nothing about it
+			elseif file:match("%.lua$") then
 				if exists(path) then
 					local chunk, err
 					local gateFile = languageOff ~= nil and file:gsub("\\", "/") == "Core/Locale.lua"
 					if client.rewrite or gateFile then -- a test's changed source (tests/harness_draw.lua): never cached
-						local fh = assert(io.open(path, "rb"))
+						local fh = assert(openFile(path, "rb"))
 						local text = fh:read("*a")
 						fh:close()
 						text = client.rewrite and client.rewrite(addon, file, text) or text
@@ -7988,6 +8230,7 @@ function World:addClient(name, opts)
 				error("the harness can't load XML: " .. path)
 			end
 		end
+		if savedLate then rawset(env, savedName, client.saved[addon]) end
 	end
 	-- The game loads Bindings.xml from an addon's folder by itself (the TOC does not list it; a listed copy registers
 	-- twice). Reads <Binding name header category>body</Binding> into client.gameBindings; nothing is bound until a test
@@ -7995,7 +8238,7 @@ function World:addClient(name, opts)
 	client.gameBindings, client.gameKeys = {}, {}
 	for _, addon in ipairs(client.addons) do
 		local dir = client.addonDirs and client.addonDirs[addon] or H.ADDONS[addon]
-		local fh = dir and io.open(dir .. "/Bindings.xml", "rb")
+		local fh = dir and openFile(dir .. "/Bindings.xml", "rb")
 		if fh then
 			local xml = fh:read("*a"):gsub("<!%-%-.-%-%->", "")
 			fh:close()
@@ -8103,6 +8346,20 @@ function World:addClient(name, opts)
 	if opts.reload then
 		-- (REC login.pew.reload, 26 of 26) a /reload: PLAYER_ENTERING_WORLD(false, true) and no zone event
 		client:fire("PLAYER_ENTERING_WORLD", false, true)
+		-- the game's own window asks the summon box again after every PLAYER_ENTERING_WORLD while a summon waits (71037:
+		-- Blizzard_Game/Vanilla/EventImplementation.lua:124, GetSummonConfirmTimeLeft() > 0). The invite box and the trade
+		-- window are not asked again: nothing there reads a waiting invite or an open trade.
+		-- (A summon the player had already accepted is not asked again: World:confirmSummon goes on and lands him.)
+		if p.pendingSummon and not p.pendingSummon.accepted then
+			client.popups.CONFIRM_SUMMON = { which = "CONFIRM_SUMMON" }
+			local pending = p.pendingSummon -- (its end was a timer of the window that closed)
+			self:after(math.max(0, 120 - (self.time - pending.at)), function()
+				if p.pendingSummon ~= pending then return end
+				p.pendingSummon = nil
+				client.popups.CONFIRM_SUMMON = nil
+				client:fire("CANCEL_SUMMON")
+			end, client, "summon timeout")
+		end
 	elseif arrive == "real" then
 		client:fire("PLAYER_ENTERING_WORLD", true, false)
 		-- (REC login.channels.fresh, login.pew.fresh) about 3 s later, in one frame: the game's channels
@@ -8173,6 +8430,9 @@ function Client:showPlate(name, opts)
 		f:SetSize(110, 45)
 		f:SetPoint("CENTER", self.env.UIParent, "CENTER", -600 + index * 120, 200)
 		s.plate = true
+		-- (a plate stands in the world, behind every window: what is parented to it gets this strata, whatever it was given before)
+		H.rule("frame.plate-behind-ui")
+		s.strata = "BACKGROUND"
 		self.plateFrames[index] = f
 		self:fire(opts.forbidden and "FORBIDDEN_NAME_PLATE_CREATED" or "NAME_PLATE_CREATED", f)
 	end
@@ -8285,8 +8545,14 @@ function World:closeClient(client, offline)
 	if offline ~= false then client.player.online = false end
 end
 
+H.AT_SERVER = { ["addon whisper"] = true, ["addon channel"] = true, ["addon group"] = true, ["addon guild"] = true, invite = true, ["accept group"] = true }
 -- A /reload: the same character, fresh addons, saved variables kept.
-function World:reload(client)
+-- swap (the /reload proof): the player replaced the addon's folder while the game ran. swap.addonDirs = where the files are
+-- now, swap.rewrite = changed sources, swap.tocOrder = { Wuber = files }; the game still knows only the files it knew before
+-- (client.knownFiles, or swap.knownFiles for a window that had none).
+-- swap.savedAfterFiles, swap.throughDisk(v): how the saved variables come back; swap.simple: no test default is put into them.
+function World:reload(client, swap)
+	swap = swap or {}
 	local p = client.player
 	if client.alive then client:fire("PLAYER_LOGOUT") end
 	local saved = {}
@@ -8294,16 +8560,24 @@ function World:reload(client)
 		local sv = addon == "Wuber" and "WuberDB" or (addon .. "DB")
 		local v = rawget(client.env, sv)
 		if v == nil then v = client.saved[addon] end -- an addon switched off keeps its saved data on disk
+		if swap.throughDisk then v = swap.throughDisk(v) end -- (what the game's saved file keeps of it)
 		saved[addon] = v
 	end
+	-- what this window had already sent is at the server: the closed window does not take it back
+	for _, t in ipairs(self.timers) do if t.client == client and H.AT_SERVER[t.where] then t.client = nil end end
 	self:closeClient(client, false)
 	p.online = true
+	-- (recorded: 9 s between PLAYER_LOGOUT and PLAYER_ENTERING_WORLD, tests/fixtures/rec/lab-real-facts.lua login.pew.reload) swap.gap:
+	-- that long there is no window, and what is sent to it meanwhile is lost: the worst case; nobody knows if the game keeps it.
+	if swap.gap then self:advance(swap.gap) end
 	self.reloads = (self.reloads or 0) + 1
 	-- (REC login.pew.reload, login.channels.reload) a reload, not a login: channels and internal realm kept
 	return self:addClient(p.name, { saved = saved, addons = client.allAddons or client.addons, class = p.class,
 		reload = true, keepChannels = true, realm = client.realm,
-		addonDirs = client.addonDirs, loadRR = client.loadRR, lockEngine = client.lockEngine, roundOne = client.roundOne,
-		mooLoaded = client.mooLoaded, allowMissing = true, rewrite = client.rewrite })
+		addonDirs = swap.addonDirs or client.addonDirs, loadRR = client.loadRR, lockEngine = client.lockEngine, roundOne = client.roundOne,
+		knownFiles = swap.knownFiles or client.knownFiles, tocOrder = swap.tocOrder, savedAfterFiles = swap.savedAfterFiles,
+		simple = swap.simple,
+		mooLoaded = client.mooLoaded, allowMissing = true, rewrite = swap.rewrite or client.rewrite })
 end
 
 -- The player logs out (PLAYER_LOGOUT, saved variables kept in w.savedOf[name]) and the window closes.

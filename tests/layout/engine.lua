@@ -3,7 +3,8 @@
 -- E.tag(dirs)            tags every widget made from now on with the addon whose code made it (Wuber / WuberLab)
 -- E.scan(c, shot)        the drawn Wuber regions of client c now: texts, solid boxes, controls, clip views
 -- E.check(c, shot)       the layout problems on screen now: a list of { kind, what, detail, key } (then the scan, and the
---                        number of words showing: the word rule, E.countWords, tests/layout/words.lua)
+--                        number of words showing: the word rule, E.countWords, tests/layout/words.lua); a problem of a text
+--                        also has the whole text (h.text) and, for two texts, the other one (h.other)
 -- E.tooltip(c)           the game tooltip's box as the game would draw it (owner + anchor + its lines), or nil
 -- Deterministic: no AI, no pictures. Screen units are UIParent's (H.rect). A problem's key is the same
 -- from run to run (screen-independent), so the allow-list (tests/layout/allow.lua) can name it.
@@ -71,6 +72,9 @@ function E.tag(dirs)
 		-- the first Wuber code on the stack makes it Wuber's; it is named by the first caller outside the
 		-- shared widget kit (Theme/, FX/Effects), e.g. "Trips.lua:211" rather than "Widgets.lua:635"
 		local s = S[obj]
+		-- a tagger under this one (for other folders: with the Lab or without it) has named it already: naming it again would write
+		-- the maker twice, and no key of the allow lists would know the widget
+		if s.lcTag then return obj end
 		for level = 2, 40 do
 			local info = debug.getinfo(level, "Sl")
 			if not info then break end
@@ -186,17 +190,17 @@ end
 -- the nearest ancestors that clip their children (scroll views): their common box, or nil
 local function clipOf(obj)
 	local box
-	local p = S[obj].parent
+	local under, p = obj, S[obj].parent
 	while p do
 		local s = S[p]
-		if s.clips or s.otype == "ScrollFrame" then
+		if H.cutsOff(p, under) then
 			local r = H.rect(p)
 			if r then
 				if not box then box = { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h, frame = p }
 				else box = { l = math.max(box.l, r.l), b = math.max(box.b, r.b), r = math.min(box.r, r.l + r.w), t = math.min(box.t, r.b + r.h), frame = box.frame } end
 			end
 		end
-		p = s.parent
+		under, p = p, s.parent
 	end
 	return box
 end
@@ -280,6 +284,8 @@ function E.scan(c)
 			local tag = tagOf(obj)
 			if tag == "Wuber" and H.visible(obj) and not worldly(obj) then
 				local a = effAlpha(obj)
+				-- (a text in a see-through colour is as invisible as one at alpha 0)
+				if ot == "FontString" and s.textColor then a = a * (tonumber(s.textColor[4]) or 1) end
 				if a >= K.ALPHA then
 					local r = H.rect(obj)
 					if r and r.w > 0.5 and r.h > 0.5 then
@@ -735,6 +741,7 @@ function E.check(c, opts)
 			local k1, k2 = E.nameOf(a.obj), E.nameOf(b.obj)
 			if k2 < k1 then k1, k2 = k2, k1 end
 			add(out, "overlap", n1, ("overlaps %s (%.0f x %.0f)"):format(n2, w, h), k1 .. " x " .. k2)
+			out[#out].other = n2 == textName(b) and b.text or a.text
 		end
 	end)
 	local sheetsUp = E.sheets(c, opts.chrome or E.chromeOf(c))
@@ -848,8 +855,12 @@ function E.check(c, opts)
 		if t.obj ~= clock and t.obj ~= badgeCount then words = words + E.countWords(t.text) end
 		-- the type rule (tests/layout/type.lua): the font each shown text is drawn in
 		local f = S[t.obj].font
-		fonts[#fonts + 1] = { text = t.text, path = f and f.path, size = f and f.size }
+		fonts[#fonts + 1] = { text = t.text, path = f and f.path, size = f and f.size, obj = t.obj }
 	end
+	-- the whole text of a problem's words (its name has the first letters only): what an exception is tied to (tests/gallery/words.lua)
+	local whole = {}
+	for _, t in ipairs(texts) do whole[textName(t)] = t.text end
+	for _, h in ipairs(out) do h.text = whole[h.what] end
 	return out, sc, words, fonts
 end
 
@@ -988,5 +999,8 @@ function E.world(c)
 	local okr, hits = pcall(E.worldRule, WM, { w = view:GetWidth(), h = view:GetHeight() })
 	return okr and hits or {}
 end
+
+-- for the gallery (tests/gallery/scene.lua) and the inside rule (tests/layout/inside.lua): the engine's own order and scroll views
+E.zOf, E.clipOf, E.rootOf, E.texAlpha = zOf, clipOf, rootOf, texAlpha
 
 return E
