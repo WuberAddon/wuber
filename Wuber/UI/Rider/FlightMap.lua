@@ -226,7 +226,8 @@ local function pathItem(id, spots)
 		tip[1] = it.sub .. " \194\183 " .. it.price
 		if e.tier == 1 and best.byPlace and town then it.place = town else it.key = d.key end
 	else
-		tip[1] = W.L["Nobody summons there right now"]
+		local nobodyTip = W.L["Nobody summons there right now"]
+		tip[1] = nobodyTip
 	end
 	local both, creature = double(id, town, spots)
 	if both then
@@ -265,11 +266,12 @@ local function rowData()
 	return d
 end
 
--- The chip beside "Where to?": { kind, words, short, tip }, or nil
+-- The chip beside "Where to?": { kind, words, short, tipTitle, tip }, or nil
 local function chipData()
 	local kind, words, short = FM.ChipState()
 	if not kind then return nil end
-	return { kind = kind, words = words, short = short, tip = kind == "done" and W.L["All of today's Stowaways picked up."] or words }
+	local doneTip = kind == "done" and W.L["All of today's Stowaways picked up."] or nil
+	return { kind = kind, words = words, short = short, tipTitle = W.L["Stowaways"], tip = doneTip or words }
 end
 
 -- The page: { title, stow (Stowaways has its part), heading, count, big, small, goals = { { id, title, count, share } }, note (the continent not counted), open, openTitle,
@@ -296,13 +298,15 @@ local function pageData()
 		if all > 0 then d.small = W.Lf("%d to go \194\183 %d with a driver open now", all, open) end
 		if sum.unchecked[1] then d.note = W.Lf("%s: not counted yet", sum.unchecked[1].name) end
 	else
-		d.big = W.L["Open any flight map once."]
-		d.small = W.L["Wuber then lists the flight paths this character still lacks, and who can summon you there."]
+		local bigPara = W.L["Open any flight map once."] -- (Para: a part of the page that wraps and grows)
+		local smallPara = W.L["Wuber then lists the flight paths this character still lacks, and who can summon you there."]
+		d.big, d.small = bigPara, smallPara
 	end
 	d.complete = sum.complete
 	d.openTitle, d.noneTitle = W.L["Driver open now"], W.L["No driver right now"]
-	d.foot = W.L["Wuber counts your flight paths when you open a flight map. Nothing is sent."]
-	if all > 0 then d.foot = d.foot .. " " .. W.L["Got one of these already? Open the flight map there and it's ticked off."] end
+	local footPara = W.L["Wuber counts your flight paths when you open a flight map. Nothing is sent."]
+	local gotPara = W.L["Got one of these already? Open the flight map there and it's ticked off."]
+	d.foot = all > 0 and footPara .. " " .. gotPara or footPara
 	return d
 end
 
@@ -674,7 +678,7 @@ local function buildChip(parent)
 	T.Lines(c.label, 1)
 	T.Press(c, { fill = c.fill })
 	safeScript(c, "OnClick", function() UI.Act(Mod, "shelf") end)
-	T.Tip(c, W.L["Stowaways"], function(f) return f.tipWords end)
+	T.Tip(c, function(f) return f.tipTitle end, function(f) return f.tipWords end)
 	return c
 end
 
@@ -685,7 +689,7 @@ local function layChip(c, d, room)
 	c.label:SetTextColor(T.RGB(kind == "here" and "fare" or kind == "done" and "quiet" or "white"))
 	c.dot:SetVertexColor(T.RGB(kind == "done" and "accent" or "fare"))
 	c.fill:SetColor(kind == "here" and "gold" or "raised", kind == "here" and 0.16 or nil)
-	c.tipWords, c.kind = d.tip, kind
+	c.tipTitle, c.tipWords, c.kind = d.tipTitle, d.tip, kind
 	c.label:SetWidth(room)
 	c.label:SetText(words)
 	if words ~= "" and math.ceil(T.FitWidth(c.label, words)) > room then words = d.short or "" end

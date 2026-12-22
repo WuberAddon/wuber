@@ -204,3 +204,32 @@ test("v3 explore card: once, never in a fight, and its button opens the page", f
 	ok(not FM.TryCard(stand), "never again")
 	done(w)
 end)
+
+test("v3 explore blocks: the row stands in one place of Ride, where the page wants it or where 2.9.5 has it", function()
+	local w, _, W = rider({ spots = M.day({ [1] = { from = 3, to = 4 } }) })
+	W.db.explore = { opened = true }
+	local UI = W.UI
+	local host = W.UI.state.win or UI.GetTab("Ride")
+	local ids = { "explore_top", "explore_under", "explore_tail" }
+	local function where(arg)
+		UI.BlockArg("home", arg)
+		local shown = {}
+		for _, id in ipairs(ids) do
+			local part = UI.BlockPart("home", id, host)
+			if part and part:IsShown() then shown[#shown + 1] = id end
+		end
+		return table.concat(shown, " ")
+	end
+	eq(where(nil), "explore_under", "a flight map counted")
+	eq(where({ explore = "top" }), "explore_top")
+	eq(where({ explore = "tail" }), "explore_tail")
+	eq(where({ explore = false }), "")
+	W.Char().fly = nil
+	eq(where(nil), "explore_tail", "Stowaways alone")
+	M.spots(W, M.day({ [2] = { here = M.HERE } }))
+	eq(where(nil), "explore_top", "one is here")
+	UI.BlockArg("home", nil)
+	local chip = UI.BlockPart("where", "explore_chip", host)
+	ok(chip:IsShown() and chip.kind == "here")
+	done(w)
+end)
