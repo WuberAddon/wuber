@@ -21,7 +21,7 @@ end
 local function tipText(b)
 	local tip = b and b.wuberTip
 	if not tip then return nil end
-	if type(tip.text) == "function" then return tip.text() end
+	if type(tip.text) == "function" then return tip.text(b) end
 	return tip.text
 end
 
@@ -37,7 +37,11 @@ end)
 
 test("welcome crew text 2: the Just open the console tip does not say drive on your own", function()
 	local w, a = welcome()
+	a.W.SetAdvanced(true) -- (Simple does not show a Warlock this link)
+	a.W.Driver.RefreshNow()
+	w:advance(1)
 	local v = a.W.Driver.ui.welcome
+	ok(v and v.skip and v.skip:IsVisible(), "the link shows")
 	local t = tipText(v and v.skip)
 	ok(type(t) == "string", "the link has a tip")
 	ok(not tostring(t):find("on your own", 1, true), "the tip does not promise driving on your own: " .. tostring(t))

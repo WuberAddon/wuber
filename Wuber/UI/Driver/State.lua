@@ -915,34 +915,40 @@ function D.StartTenMore()
 	return true
 end
 
+local function mayStay() return IsOpen() and not RaidMode() and D.Role() == "driver" end
+local function tenBrought()
+	local tot = dr("LogTotals", stayState.tenStart or epochNow())
+	return type(tot) == "table" and N(tot.rides) or 0, type(tot) == "table" and N(tot.copper) or 0
+end
+-- D.TenMoreInfo([t]) -> where the ten minutes stand at t (now), or nil. It only reads: D.TenMoreTick ends them.
 function D.TenMoreInfo(t)
-	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then
-		D.ClearTenMore()
-		return nil
-	end
-	if stayState.tenDone then
-		return { mode = "done", rides = stayState.tenDone.rides, copper = stayState.tenDone.copper }
-	end
+	if not mayStay() then return nil end
+	local done = stayState.tenDone
+	if done then return { mode = "done", rides = done.rides, copper = done.copper } end
 	if stayState.tenEnd then
 		t = t or now() -- (speed, 2.7.0) the clock is read only while a timer runs
 		if t < stayState.tenEnd then
 			return { mode = "counting", left = math.max(0, math.ceil(stayState.tenEnd - t)) }
 		end
-		local tot = dr("LogTotals", stayState.tenStart or epochNow())
-		stayState.tenDone = {
-			rides = type(tot) == "table" and N(tot.rides) or 0,
-			copper = type(tot) == "table" and N(tot.copper) or 0,
-		}
-		stayState.tenStart, stayState.tenEnd = nil, nil
-		return { mode = "done", rides = stayState.tenDone.rides, copper = stayState.tenDone.copper }
+		local rides, copper = tenBrought()
+		return { mode = "done", rides = rides, copper = copper }
 	end
 	local mins = N(dr("BusySoon"))
 	if mins then return { mode = "offer", mins = mins } end
 	return nil
 end
+-- The console calls it at every redraw: once their time is up it keeps what they brought, and a driver who closed has none left
+function D.TenMoreTick(t)
+	if not mayStay() then return D.ClearTenMore() end
+	if not stayState.tenEnd or (t or now()) < stayState.tenEnd then return end
+	local rides, copper = tenBrought()
+	stayState.tenDone = { rides = rides, copper = copper }
+	stayState.tenStart, stayState.tenEnd = nil, nil
+end
 
 -- Returns the waiting-room lines while open with an empty queue, or nil when closed, paused, in raid mode, or riders are present.
-function D.StayLine(hasRiders)
+-- They leave out how many riders looked while the console's own line above says it; all: with that too, whatever the window shows.
+function D.StayLine(hasRiders, _, all)
 	if not IsOpen() or IsPaused() or RaidMode() or D.Role() ~= "driver" then
 		return nil
 	end
@@ -957,7 +963,7 @@ function D.StayLine(hasRiders)
 	local busyPara = mins and W.Plural(mins, "Don't leave now: it usually gets busy in %d minute.", "Don't leave now: it usually gets busy in %d minutes.") or nil
 	local base = busyPara or W.L["It can take a while. That is normal."]
 	local lines = { base }
-	local v = D.ui and D.ui.console
+	local v = not all and D.ui and D.ui.console
 	local busyShown = v and v.busy and type(v.busy.IsShown) == "function" and call(v.busy.IsShown, v.busy) == true
 	if asking > 0 and not busyShown then
 		local winMins = math.max(1, math.floor((type(BZ) == "table" and N(BZ.WINDOW) or 600) / 60))
