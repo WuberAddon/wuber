@@ -2158,7 +2158,8 @@ end
 local function anchored(f) return f == nil or (tonumber(Try(f, "GetNumPoints")) or 0) > 0 end
 local function rowLayout(row)
 	local belowH = row.below and (tonumber(Try(row.below, "GetHeight")) or 0) or -1
-	local sig = table.concat({ row.titleText, row.subText, row.markLineText or "", rowRoom(row), row.textX, belowH, tostring(row.below), row.lead and 1 or 0,
+	local room = rowRoom(row)
+	local sig = table.concat({ row.titleText, row.subText, row.markLineText or "", room, row.textX, belowH, tostring(row.below), row.lead and 1 or 0,
 		row.rightFrame and 1 or 0, T.DrawnSize(ROW.title), T.DrawnSize(ROW.sub), T.Spacing(ROW.title), T.Spacing(ROW.sub),
 		T.textEpoch or 0 }, "\1") -- (a text refresh, e.g. the font arriving, lays every row out again: its words are set again)
 	-- (review) and only while every part it places still stands where it put it: other code (a card's chips) may have cleared one
@@ -2169,7 +2170,6 @@ local function rowLayout(row)
 	end
 	row.laySig = nil
 	row.laying = true
-	local room = rowRoom(row)
 	local hasSub = row.subText ~= ""
 	-- (3.0.0) one long word that would be cut beside the control: the control goes under the words, and they get the whole width
 	local under = false

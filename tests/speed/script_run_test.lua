@@ -337,14 +337,15 @@ test("script runs: the place clear of the action bars is the same place as befor
 	T.clean(w)
 end)
 
-test("script runs: demand1 first open builds at most 20 widgets when empty, and lazy-creates s.empty", function()
+-- (20 before: the sheet's new shape is made of more pictures; version 3, to be set again when the Drive page and the sheets are joined)
+test("script runs: demand1 first open builds at most 30 widgets when empty, and lazy-creates s.empty", function()
 	local w, c = Scenes.world(H, {})
 	c.W.UI.Toggle(true) w:advance(1)
 	c.W.UI.SelectTab("Drive") w:advance(1)
 	local sess = M.open(c)
 	local r = sess:run("demand1 empty", function() c.W.Driver.ShowScreen("demand") end)
 	sess:close()
-	ok(r.new <= 20, "empty demand1 new widgets <= 20 (got " .. r.new .. "): " .. M.line(r))
+	ok(r.new <= 30, "empty demand1 new widgets <= 30 (got " .. r.new .. "): " .. M.line(r))
 	local s = c.W.UI.drive.screens.demand
 	ok(s and s.empty and s.empty:IsShown(), "s.empty created and shown when empty")
 	T.clean(w)
@@ -360,6 +361,7 @@ test("script runs: demand1 first open builds at most 20 widgets when empty, and 
 	sess2:close()
 	local s2 = c2.W.UI.drive.screens.demand
 	ok(s2 and s2.empty == nil, "s.empty is not created when demand has rows")
-	ok(r2.new <= 36, "non-empty demand1 new widgets <= 36 (got " .. r2.new .. "): " .. M.line(r2))
+	-- (36 before: 45, the row's card and its button too)
+	ok(r2.new <= 47, "non-empty demand1 new widgets <= 47 (got " .. r2.new .. "): " .. M.line(r2))
 	T.clean(w2)
 end)

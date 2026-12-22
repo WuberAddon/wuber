@@ -170,21 +170,28 @@ end
 -- set while a Scale animation runs at the animated size and keeps it (tiny labels), so frames
 -- with text never scale: they get no scale animation at all (their alpha and slides stay). A 1 -> 1 scale looks the same but
 -- is not free: opening the window took over 4 s in game once every page had been drawn (Auto check, 2.6.5 and 2.7.5).
+-- (3.0.0, speed) Looked for from the frame downwards: most frames that ask are a dot or a glow with nothing in them. From
+-- every text of the addon up to the frame it was 25,000 instructions each time, and the first opening asks six times.
+local textUnder
+local function textAmong(part, ...)
+	if part == nil then return false end
+	return T.allText[part] == true or textAmong(...)
+end
+local function textInOne(depth, kid, ...)
+	if kid == nil then return false end
+	return textUnder(kid, depth + 1) or textInOne(depth, ...)
+end
+function textUnder(frame, depth)
+	if T.allText[frame] then return true end
+	if depth > 16 or type(frame.GetRegions) ~= "function" or type(frame.GetChildren) ~= "function" then return false end
+	return textAmong(frame:GetRegions()) or textInOne(depth, frame:GetChildren())
+end
 function hasText(frame)
 	if type(frame) ~= "table" then return false end
 	local now = GetTime and GetTime() or 0
 	if frame.wuberTextAt and now - frame.wuberTextAt < 5 then return frame.wuberHasText end
-	local found = false
-	for fs in pairs(T.allText) do
-		local p, n = fs, 0
-		while p and n < 16 do
-			if p == frame then found = true break end
-			local ok, parent = pcall(p.GetParent, p)
-			p = ok and parent or nil
-			n = n + 1
-		end
-		if found then break end
-	end
+	local ok, found = pcall(textUnder, frame, 0)
+	found = not ok or found == true -- (not to be read: no scaling, the safe answer)
 	frame.wuberHasText, frame.wuberTextAt = found, now
 	return found
 end
