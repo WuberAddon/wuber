@@ -170,6 +170,7 @@ test("v3 inflight: every card fits its words in every language: parts apart and 
 		w:advance(0.5)
 		c = Mod.Card()
 		tidy(c, { c.pic, c.text, c.line, c.sub, c.fare, c.book, c.never }, loc .. " offer")
+		ok(not c.sub:GetText():find("·%s*\n") and not c.sub:GetText():find("\n%s*·"), loc .. ": no dot is left hanging: " .. c.sub:GetText())
 		T.clean(w)
 	end
 end)

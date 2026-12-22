@@ -291,7 +291,13 @@ local function head(c, o)
 		c.who = CreateFrame("Frame", nil, col.body)
 		c.sub = T.Text(c.who, "sub", "white", "LEFT", "medium")
 		c.sub:SetPoint("TOPLEFT", c.who, "TOPLEFT", 0, 0)
-		function c.who.Fit(_, width) return T.FitPart(c.sub, width) end
+		-- (a line of two halves that does not fit breaks at its dot, and the dot goes)
+		function c.who.Fit(_, width)
+			local line = c.wuberShown and c.wuberShown.who or ""
+			if c.who.flowNeed and c.who.flowNeed > width then line = line:gsub(" · ", "\n", 1) end
+			if c.sub:GetText() ~= line then c.sub:SetText(line) end
+			return T.FitPart(c.sub, width)
+		end
 		c.fare = T.Text(col.body, "heading", "fare", "RIGHT", "bold")
 		col:Add(col:Row({ c.who, c.fare }, { fill = c.who, gap = "gap.small" }))
 	end
