@@ -315,9 +315,9 @@ local function checkProbe(loc)
 	local res = W.UI.settings.results
 	local head = res.head
 	local text = plain(head:GetText())
-	local n = W.Theme.ParaLines(text, "caption", "bold", head:GetWidth())
+	local n = W.Theme.ParaLines(text, "body", "bold", head:GetWidth())
 	local first = res.lines[1]
-	local out = { text = text, lines = n, headBottom = 14 + n * W.Theme.DrawnSize("caption") + (n - 1) * W.Theme.Spacing("caption"),
+	local out = { text = text, lines = n, headBottom = 14 + n * W.Theme.DrawnSize("body") + (n - 1) * W.Theme.Spacing("body"),
 		firstTop = -select(5, first:GetPoint(1)) }
 	T.clean(w)
 	return out
@@ -326,7 +326,8 @@ end
 test("rounds l 8: Check my game's lines start under a head that takes three lines", function()
 	local en = checkProbe(nil)
 	ok(en.text:find("driver line needs a look", 1, true), "English: the head names the driver line (" .. en.text .. ")")
-	eq(en.firstTop, 44, "English: the first line at 44, as before")
+	eq(en.lines, 2, "English: the head takes two lines (3.0.0: it is as large as a row's title)")
+	ok(en.firstTop >= en.headBottom + 4 and en.firstTop <= en.headBottom + 16, "English: the first line (" .. en.firstTop .. ") right under them (" .. en.headBottom .. ")")
 	for _, loc in ipairs({ "frFR", "esES" }) do
 		local p = checkProbe(loc)
 		ok(p.lines >= 3, loc .. ": the head takes three lines (" .. p.text .. ")")

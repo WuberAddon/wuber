@@ -1233,3 +1233,40 @@ drawn	x%d
 drawn	your crew clicks the portal
 drawn	your summoners take them in turn
 drawn	{driver} becomes your driver's name.
+drawn	%d drivers are hidden.
+drawn	%d passed, %d not working (Wuber works around them)
+drawn	A small card after Wuber updates: your time saved and what's new.
+drawn	A tab of Warlocks who need people to click their portal.
+drawn	All %2$d game checks passed. %1$d driver line needs a look: see your Drive tab.
+drawn	Badges over heads
+drawn	Best with OpenMap: installed
+drawn	Best with OpenMap: not installed
+drawn	Christmas hat
+drawn	Crowns and badges over nameplates.
+drawn	Crowns, badges and Pioneer emblems over nameplates.
+drawn	Deliver as a Mage
+drawn	Easy pickups
+drawn	Food and water offers
+drawn	Hidden drivers
+drawn	Hidden messages ask your guild and group which Wuber drivers they know. Nothing shows in chat.
+drawn	List players who offer a summon in public chat. They are not Wuber drivers.
+drawn	Mage tip
+drawn	Mages deliver conjured water and food to you.
+drawn	Minimap button
+drawn	Most I'll pay for a one-tap ride
+drawn	On 24 and 25 Dec.
+drawn	Only the driver you booked, or the Mage bringing your Wuber Eats order; nobody else.
+drawn	Over your head and on your row, while open as a driver.
+drawn	Over your head, for you and others.
+drawn	Share drivers with my guild and group
+drawn	Show
+drawn	Show all
+drawn	Show my Pioneer emblem
+drawn	Show the Clickers board
+drawn	Show them above the drivers on Ride home.
+drawn	Show when Mages are delivering
+drawn	Sort and Open now buttons
+drawn	The Wuber button by the minimap.
+drawn	The lights over other drivers' heads.
+drawn	Turn on friendly nameplates
+drawn	Wuber Eats: on/off
