@@ -56,7 +56,7 @@ F.ADDED = { "Core/Registry.lua",
 	"Locales/deDE.lua", "Locales/esES.lua", "Locales/esMX.lua", "Locales/frFR.lua", "Locales/koKR.lua", "Locales/ptBR.lua", "Locales/ruRU.lua", "Locales/zhCN.lua", "Locales/zhTW.lua",
 	"Core/Locale.lua",
 	-- 2.7.2: the Streamer Kit's login cover marker
-	"UI/StreamMark.lua", "UI/BagMarks.lua",
+	"UI/StreamMark.lua",
 	-- "Can riders see you?": the row under the Drive slot and its check sheet
 	"UI/Driver/Reach.lua",
 	-- round 8 (Wuber 2.3.0): new modules, no old file's code

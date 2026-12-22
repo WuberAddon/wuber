@@ -47,7 +47,8 @@ local function writeAll(path, s)
 	f:close()
 end
 
--- The Lua files of the addon, in .toc order (the order a key's "first use" follows), without Locales/.
+-- The Lua files of the addon, in .toc order (the order a key's "first use" follows), without Locales/ and without the feature
+-- folders: a feature brings its own words (tools/features.lua checks them with LIB.keysOf and LIB.checkFile).
 function LIB.addonFiles(root)
 	root = root or ROOT
 	local toc = readAll(root .. "/Wuber/Wuber.toc") or ""
@@ -56,7 +57,7 @@ function LIB.addonFiles(root)
 		local f = line:match("^%s*([^#%s][^\r\n]-%.lua)%s*$")
 		if f then
 			f = f:gsub("\\", "/")
-			if not f:find("^Locales/") then out[#out + 1] = f end
+			if not f:find("^Locales/") and not f:find("^Features/") then out[#out + 1] = f end
 		end
 	end
 	return out
@@ -158,9 +159,8 @@ end
 LIB.keyKind = keyKind
 
 -- -> keys (list in first-use order of { key, file, line, kind, uses, where }), byKey
-local manyForm = {} -- the keys W.Plural uses as the many form (filled by LIB.codeKeys)
-function LIB.codeKeys(root)
-	root = root or ROOT
+local manyForm = {} -- the keys W.Plural uses as the many form (filled by keysIn)
+local function keysIn(files, read)
 	local keys, byKey = {}, {}
 	manyForm = {}
 	local function add(key, file, line, kind)
@@ -174,8 +174,8 @@ function LIB.codeKeys(root)
 		byKey[key] = k
 		keys[#keys + 1] = k
 	end
-	for _, f in ipairs(LIB.addonFiles(root)) do
-		local src = readAll(root .. "/Wuber/" .. f)
+	for _, f in ipairs(files) do
+		local src = read(f)
 		if src then
 			local ctx
 			for _, s in ipairs(LIB.strings(src)) do
@@ -196,6 +196,21 @@ function LIB.codeKeys(root)
 		end
 	end
 	return keys, byKey
+end
+function LIB.codeKeys(root)
+	root = root or ROOT
+	return keysIn(LIB.addonFiles(root), function(f) return readAll(root .. "/Wuber/" .. f) end)
+end
+-- the keys of these files only (texts: { { file, text }, ... }) and Russian's "plural few: " keys among them
+function LIB.keysOf(texts)
+	local files, text = {}, {}
+	for i, t in ipairs(texts) do files[i], text[t.file] = t.file, t.text end
+	local keys, byKey = keysIn(files, function(f) return text[f] end)
+	local few = {}
+	for _, k in ipairs(keys) do
+		if manyForm[k.key] then few[#few + 1] = "plural few: " .. k.key end
+	end
+	return keys, byKey, few
 end
 
 ---------------------------------------------------------------------------

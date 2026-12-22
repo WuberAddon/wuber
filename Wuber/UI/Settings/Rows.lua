@@ -5,7 +5,7 @@
 -- API: UI.settings
 -- Internals: LISTWORDS, buildOverHead, buildNotesSwitch, INNER, KEYWORDS, N, PAD, S, TOP_H, WIN_W, index, tipsOn, setTips, buildRiding8, buildRidingAdv,
 --   fieldRow, sliderRow, segHeight, attachSwitchButton, ridersWaitingRow and bgAlertsRow (the two alert rows Driving shows too),
---   buildRidingPage, buildMapPage, buildSoundPage, buildCheckPage, buildAboutPage (UI.Settings.Panel calls them), timeFormat,
+--   buildRidingPage, buildMapPage, buildSoundPage, buildCheckPage, buildAboutPage (UI.Settings.Panel calls them), timeFormat, featureRows (every page calls it),
 --   eatsRow, stowRows, syncRiding, buttonRow, call, db, hiddenCount, inCombat, isWarlock, row, runCheck,
 --   safeScript, section, headingText, groupAt, grow, set, st, toggleRow, friendlyPlatesOn, turnOnPlates, newerVersion, aboutText,
 --   syncUpdates (round 11); (decisions N) resetDone ("3 settings reset." with Undo for 10 s), SENDING and sendingRow (the
@@ -1072,6 +1072,28 @@ function Mod.stowRows(parent, y)
 		function() return db().stowEasy == true end, function(on) call(Stow.SetEasy, on and true or false) end)
 end
 
+-- The rows features declare for a page (docs/FEATURES.md): the feature's own switch, then its settings, in load order at the end
+-- of the page. Each is an ordinary switch row, so the search finds it; `find` adds words a player might type.
+function Mod.featureRows(parent, y, page)
+	local function add(control, r, get, put)
+		if r.page ~= page then return end
+		y = toggleRow(parent, y, control, W.L[r.label], r.sub and W.L[r.sub] or "", W.L[r.tip], get, put)
+		st.index[#st.index].find = r.find and W.L[r.find] or nil
+	end
+	for _, f in ipairs(W.features or {}) do
+		local id, spec = f.id, f.spec
+		if W.FeatureShown(id) then
+			if spec.switch then
+				add("feature." .. id, spec.switch, function() return W.FeatureOn(id) end, function(on) W.SetFeature(id, on) end)
+			end
+			for _, r in ipairs(spec.settings or {}) do
+				add(r.key, r, function() return W.FeatureSetting(r.key) == true end, function(on) set(r.key, on and true or false) end)
+			end
+		end
+	end
+	return y
+end
+
 local function newerVersion()
 	return type(W.NewerVersion) == "function" and S(call(W.NewerVersion)) or nil
 end
@@ -1166,6 +1188,7 @@ function Mod.buildRidingPage(makePage)
 	local y = section(riding, 6, W.L["Riding"])
 	y = buildRiding8(riding, y)
 	y = Mod.buildOverHead(riding, y) -- (2.8.2) BALLER shades, (2.9.0) GLOW UP: the over-head rows (UI.Settings.Rows)
+	y = Mod.featureRows(riding, y, "riding")
 	local hiddenBtn, hiddenRowFrame
 	y, hiddenBtn, hiddenRowFrame = buttonRow(riding, y, "hidden", W.L["Hidden drivers"], W.L["Drivers you chose to hide."],
 		W.L["In Advanced mode, right-click a driver's card to hide them. This shows every hidden driver again."], W.L["Show all"], function()
@@ -1219,6 +1242,7 @@ function Mod.buildMapPage(makePage)
 	y = toggleRow(map, y, "minimap", W.L["Minimap button"], W.L["The Wuber button by the minimap."],
 		W.L["Shows the Wuber button by the minimap. /wuber always opens the window too."],
 		function() return not db().minimapHidden end, function(on) set("minimapHidden", not on) end)
+	y = Mod.featureRows(map, y, "map")
 	map.baseH = y + 6
 
 	-- Map: Advanced (Pioneer only)
@@ -1268,6 +1292,7 @@ function Mod.buildSoundPage(makePage)
 		W.L["On: a Santa hat appears over every Wuber player's head on Christmas Eve and Christmas Day. Off: your usual badges and emblems show instead."],
 		function() return db().xmasHat ~= false end,
 		function(on) set("xmasHat", on and true or false) end)
+	y = Mod.featureRows(sound, y, "sound")
 	st.sound = sound
 	st.soundBaseY = y
 	-- a full-width button: the game's friendly nameplates (needed for the badges over heads)

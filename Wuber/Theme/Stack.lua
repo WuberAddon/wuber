@@ -720,7 +720,7 @@ function T.Column(parent, opts)
 		lend(c, parent)
 	end
 	if c.long or opts.foot then -- (too tall: the body scrolls, never over the foot)
-		local s = T.Scroll(c, { colour = opts.colour })
+		local s = T.Scroll(c, { colour = opts.colour, sleeps = true })
 		s:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
 		s:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", 0, 0)
 		c.scroll, c.body = s, s.content

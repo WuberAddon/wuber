@@ -77,7 +77,9 @@ return function(H, isUnder)
 	MT.dropSources = function() lines = {} end
 
 	local function judged(client)
-		return client and client.world and not client.rewrite
+		-- (a released version or a changed copy played from memory, tests/lib/oldwuber.lua, is not this tree's code)
+		local dir = client and client.addonDirs and client.addonDirs.Wuber
+		return client and client.world and not client.rewrite and not (dir and H.memFiles[dir .. "/Wuber.toc"])
 	end
 	local function note(client, kind)
 		if not judged(client) then return end

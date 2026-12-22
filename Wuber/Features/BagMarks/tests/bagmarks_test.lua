@@ -1,4 +1,4 @@
--- 2.9.5 (UI.BagMarks): Wuber's mark on conjured food, conjured water and Soul Shards in Baganator's bags, through its public
+-- 2.9.5, its own folder since 3.0.0 (Features.BagMarks): Wuber's mark on conjured food, conjured water and Soul Shards in Baganator's bags, through its public
 -- Baganator.API.RegisterCornerWidget(label, id, onUpdate, onInit, defaultPosition, isFast). Without Baganator: nothing.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
@@ -21,10 +21,10 @@ local function login(value)
 end
 
 test("bag marks: contract, and nothing without Baganator or when its API changed", function()
-	T.contract("UI.BagMarks", "tests/ui/bagmarks_test.lua", {})
+	T.contract("Features.BagMarks.Marks", "Wuber/Features/BagMarks/tests/bagmarks_test.lua", {})
 	for _, v in ipairs({ false, 5, {}, { API = {} }, { API = { RegisterCornerWidget = "x" } } }) do
 		local w, c = login(v or nil)
-		eq(c.W.Mod("UI.BagMarks").Setup(), false, "nothing registered")
+		eq(c.W.Mod("Features.BagMarks.Marks").Start(), false, "nothing registered")
 		eq(#w.errors, 0, "no errors")
 		T.clean(w)
 	end
@@ -46,7 +46,7 @@ test("bag marks: conjured food, water and Soul Shards get it, other items never"
 	eq(m.onUpdate(nil, { itemID = 6948 }), false, "a Hearthstone")
 	eq(m.onUpdate(nil, {}), false, "an empty slot")
 	eq(m.onUpdate(nil, nil), false, "no details")
-	c.W.Mod("UI.BagMarks").Setup()
+	c.W.Mod("Features.BagMarks.Marks").Start()
 	eq(got.n, 1, "asked twice: registered once")
 	local button = c.env.CreateFrame("Button", nil, c.env.UIParent)
 	local t = m.onInit(button)

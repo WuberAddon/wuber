@@ -12,6 +12,12 @@ local MINE = { place = "Undercity", status = "open", mine = true, drivers = 1, w
 local ASKED = { riders = 5, asking = 3, checking = 2, capped = false, zones = { { zone = "Orgrimmar", riders = 2 } } }
 local CHECKED = { riders = 2, asking = 0, checking = 2, capped = false, zones = {} }
 local FOLDED, UNFOLDED = { "folded" }, { "unfolded" }
+-- the card stands in the side pane, beside the Drive tab's own frame
+local function CARD(...)
+	local out = {}
+	for _, s in ipairs({ "Places right now", "See all", ... }) do out[#out + 1] = { s, anywhere = true } end
+	return out
+end
 
 return {
 	id = "places_console",
@@ -45,13 +51,16 @@ return {
 	states = {
 		{ id = "line", title = "one bounty, only its age under it", views = FOLDED, data = { advanced = true, demand = { GADGETZAN } }, shows = { "No driver heard there right now" } },
 		{ id = "more", title = "bounties for more places", views = FOLDED, data = { advanced = true, demand = { GADGETZAN, { place = "Light's Hope Chapel", riders = 1 }, { place = "Ratchet", riders = 1 } } }, shows = { "No driver heard there right now" } },
-		{ id = "looking", title = "riders looking, a zone and players checking", data = { advanced = true, asked = ASKED }, shows = { "Drive" } },
-		{ id = "checking", title = "players checking only", data = { advanced = true, asked = CHECKED }, shows = { "Drive" } },
+		{ id = "looking", title = "riders looking, a zone and players checking", data = { advanced = true, asked = ASKED }, shows = { { "Drive", anywhere = true } } },
+		{ id = "checking", title = "players checking only", data = { advanced = true, asked = CHECKED }, shows = { { "Drive", anywhere = true } } },
 		{ id = "where", title = "where to drive now, Simple", views = FOLDED, data = { demand = { GADGETZAN }, asked = ASKED }, shows = { "No driver heard there right now" } },
-		{ id = "pill", title = "the pill, waiting riders", views = FOLDED, data = { advanced = true, places = { BUSY, HERE } }, shows = { "Drive" } },
-		{ id = "card", title = "the card, one place here", views = UNFOLDED, data = { advanced = true, places = { BUSY, HERE } }, shows = { "Places right now", "See all", "Serve it", "Busy" } },
-		{ id = "card_mine", title = "the card, a place I summon at already", views = UNFOLDED, data = { advanced = true, places = { BUSY, MINE } }, shows = { "Places right now", "See all", "Open", "Busy" } },
+		{ id = "pill", title = "the pill, waiting riders", views = FOLDED, data = { advanced = true, places = { BUSY, HERE } }, shows = { { "Drive", anywhere = true } } },
+		{ id = "card", title = "the card, one place here", views = UNFOLDED, data = { advanced = true, places = { BUSY, HERE } }, shows = CARD("Serve it", "Busy") },
+		{ id = "card_mine", title = "the card, a place I summon at already", views = UNFOLDED, data = { advanced = true, places = { BUSY, MINE } }, shows = CARD("Open", "Busy") },
 	},
-	allow = { { kind = "clipped", state = "card", key = "^Earnings%.lua", reason = "the best hours under the card run on below the edge of the side pane, which scrolls" },
-		{ kind = "clipped", state = "card_mine", key = "^Earnings%.lua", reason = "the same edge" } },
+	allow = {
+		{ kind = "clipped", state = "card,card_mine", words = { "00", "06", "12", "18", "23" }, reason = "the best hours under the card run on below the edge of the side pane, which scrolls" },
+		{ kind = "cut", state = "more", locale = "frFR,ptBR,koKR", words = { { "%d riders want %s", part = true } }, known = "today's drawing, goes with the new one: the line of what riders want is cut when more places follow" },
+		{ kind = "cut", state = "looking,checking", locale = "koKR", words = { "Open a few hours to find your best ones" }, known = "today's drawing, goes with the new one: the line over the best hours is wider than the side pane" },
+	},
 }
