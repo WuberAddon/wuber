@@ -43,6 +43,13 @@ local Mod = W.Module("FX.Nameplates", { "Theme.Widgets" })
 local P = {}
 W.Plates = P
 
+-- Who wears what is Drive.Glow's, a file of its own: a /reload without a restart after an update can run this one without it.
+local Worn = {
+	marked = function(key) return W.BallerMarked ~= nil and W.BallerMarked(key) end,
+	any = function(but) return W.BallerAny ~= nil and W.BallerAny(but) end,
+	seen = function(key) return W.GlowSeen and W.GlowSeen(key) or 0 end,
+}
+
 local MAX_FRAMES = 10
 local CROWN_SIZE = 46        -- px: the crown frame (the crown fills about 80% of it)
 local BADGE_SIZE = 26
@@ -1143,7 +1150,7 @@ function P.StackBottom(key, layer)
 	local E = W.Emblem
 	local eTop = type(E) == "table" and type(E.PlateTop) == "function" and W.Num(E.PlateTop(key)) or nil
 	if eTop and eTop > top then top = eTop end
-	if layer == "glow" and othersWanted() and W.BallerMarked(key) == true then top = top + STACK_GAP + BALLER_SIZE end
+	if layer == "glow" and othersWanted() and Worn.marked(key) == true then top = top + STACK_GAP + BALLER_SIZE end
 	return top + STACK_GAP
 end
 
@@ -1254,10 +1261,10 @@ end
 local function ballerTryUnit(unit)
 	if not unit or ballerByUnit[unit] or ballerCount >= BALLER_MAX then return false end
 	if not othersWanted() or W.InInstance() or W.InCombat() then return false end
-	if not W.BallerAny() then return false end
+	if not Worn.any() then return false end
 	if api(UnitIsUnit, unit, "player") == true then return false end -- yours is drawn mid-screen
 	local key = playerKey(unit)
-	if not key or not W.BallerMarked(key) then return false end
+	if not key or not Worn.marked(key) then return false end
 	local myK = myKeyNow()
 	if myK and key == myK and not ownWanted() then return false end
 	local plate = getPlate(unit)
@@ -1338,7 +1345,7 @@ end
 
 function P.BallerEnsureSelf()
 	local myK = myKeyNow()
-	if not myK or not ownWanted() or W.InCombat() or W.InInstance() or not W.BallerMarked(myK) then
+	if not myK or not ownWanted() or W.InCombat() or W.InInstance() or not Worn.marked(myK) then
 		if (ballerSelf and ballerSelf:IsShown()) or ballerSelfTicker then hideSelfShades() end
 		return false
 	end
@@ -1365,7 +1372,7 @@ P.BallerSelfTicking = function() return ballerSelfTicker ~= nil end -- (tests: t
 function P.BallerSweep()
 	if W.InCombat() then return end
 	-- nobody BALLER and nothing held: nothing to look at (no plate, no unit read)
-	if ballerCount <= 0 and not W.BallerAny() then
+	if ballerCount <= 0 and not Worn.any() then
 		if (ballerSelf and ballerSelf:IsShown()) or ballerSelfTicker then hideSelfShades() end
 		return
 	end
@@ -1373,7 +1380,7 @@ function P.BallerSweep()
 	local myK = myKeyNow()
 	local others = othersWanted() and not W.InInstance()
 	for unit, h in pairs(ballerByUnit) do
-		if not others or not W.BallerMarked(h.key) or playerKey(unit) ~= h.key
+		if not others or not Worn.marked(h.key) or playerKey(unit) ~= h.key
 			or (not ownWanted() and myK and h.key == myK) or getPlate(unit) ~= h.plate then
 			ballerDrop(unit)
 		else
@@ -1382,7 +1389,7 @@ function P.BallerSweep()
 	end
 	if not others then return end
 	-- only my own key is marked: no plate to look for (mine is mid-screen)
-	if not W.BallerAny(myK) then return end
+	if not Worn.any(myK) then return end
 	for i = 1, 40 do
 		local unit = "nameplate" .. i
 		if not ballerByUnit[unit] then ballerTryUnit(unit) end
@@ -1416,7 +1423,7 @@ W.Listen("BALLER_MARK", function(key, on)
 end)
 
 -- (public name kept: the marks are Drive.Glow's)
-function P.BallerRestore() return W.BallerRestore() end
+function P.BallerRestore() return W.BallerRestore and W.BallerRestore() end
 P.BALLER_OLD_SECS = BALLER_OLD_SECS
 
 
@@ -1478,7 +1485,7 @@ P.BALLER_OLD_SECS = BALLER_OLD_SECS
 
 local GL = {
 	byUnit = {}, free = {}, count = 0, self = nil, selfTicker = nil, held = nil,
-	forecast = W.Mod("Drive.Glow").forecast, -- (read here only: is anybody lit)
+	forecast = W.Mod("Drive.Glow").forecast or {}, -- (read here only: is anybody lit)
 	played = {}, -- [key] = the rise (its row's glowRoseAt) whose burst was played: once each, however often the head comes back
 	dirty = true, lit = false, -- GL.anyLit's answer, and whether it has to be worked out again
 	active = {}, driver = nil, acc = 0, FPS = 30,
@@ -1604,7 +1611,7 @@ end
 function GL.stars() return (W.GLOW and W.GLOW.STARS) or 5 end
 
 -- the tier over this key's head now: the beacon's, or the paying rider's forecast while it is newer
-function GL.tierOf(key) return key and W.GlowSeen(key) or 0 end
+function GL.tierOf(key) return key and Worn.seen(key) or 0 end
 
 -- is anybody lit (a heard row with field 30, or a forecast)? Worked out again only after DRIVERS.
 function GL.anyLit()
@@ -1621,7 +1628,7 @@ function GL.anyLit()
 end
 
 -- shades drawn on this key's plate (the layer under the stars)
-function GL.shadesOn(key) return othersWanted() and W.BallerMarked(key) == true end
+function GL.shadesOn(key) return othersWanted() and Worn.marked(key) == true end
 
 -- a star's size in px (small: a mark AND shades under it), and the holder's size for it
 function GL.starPx(small)
@@ -2862,7 +2869,7 @@ function XM.isWuber(key)
 	if pioneerOf(key) then return true end
 	if type(W.IsVig) == "function" and W.IsVig(key) == true then return true end
 	if driverFor(key) ~= nil then return true end
-	if W.BallerMarked(key) == true then return true end
+	if Worn.marked(key) == true then return true end
 	if W.modules and W.modules["Net.Base"] then
 		local nb = W.Mod("Net.Base")
 		if type(nb) == "table" and type(nb.fb) == "table" and type(nb.fb.chanHeard) == "table" and nb.fb.chanHeard[key] ~= nil then
@@ -2904,7 +2911,7 @@ function XM.drop(unit)
 end
 
 function XM.liftFor(key)
-	if othersWanted() and W.BallerMarked(key) == true then
+	if othersWanted() and Worn.marked(key) == true then
 		return P.StackBottom(key, "shades") + XM.SHADES_OFFSET
 	end
 	return CROWN_GAP + (mooHere() and MOO_LIFT or 0)
@@ -3052,7 +3059,7 @@ W.On("PLAYER_REGEN_ENABLED", function()
 	if beamP.holder and not beamP.run and beamP.unit then beamRelease() end
 	local myK = myKeyNow()
 	for _, h in pairs(ballerByUnit) do
-		if h.key and W.BallerMarked(h.key) and othersWanted() and not W.InInstance() and not (not ownWanted() and myK and h.key == myK) then h:Show() end
+		if h.key and Worn.marked(h.key) and othersWanted() and not W.InInstance() and not (not ownWanted() and myK and h.key == myK) then h:Show() end
 	end
 	W.Safe("baller sweep", P.BallerSweep)
 	W.Safe("baller self", P.BallerEnsureSelf)

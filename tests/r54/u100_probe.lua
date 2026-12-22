@@ -8,6 +8,9 @@ local Hunt = dofile(here .. "/../hunt/lib.lua")
 Hunt.init({})
 local S = Hunt.H.state
 local which = arg[1]
+-- every button of the screen is clicked, not a seeded ten of them: Close Wuber is among them whatever else stands there
+local getenv = os.getenv
+os.getenv = function(name) if name == "HUNT_BTN_MAX" then return "99" end return getenv(name) end
 
 local function run(promise, sit, seed)
 	local res = Hunt.runPromise(promise, sit, seed, { always = false })

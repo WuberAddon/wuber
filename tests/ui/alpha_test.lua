@@ -167,6 +167,8 @@ test("ui.alpha: a faint fill made while its page fades in is faint from its firs
 	eq(drawn(item.chips[1].line), 0.45, "the line of a chip")
 	local card = Th.Card(page, 100, 40, { border = { 1, 0.5, 0, 0.4 } })
 	eq(drawn(card.border), 0.4, "the line of a card")
+	Th.Badge(page, "NEW", "good"):SetPoint("TOP", page, "TOP")
+	eq(held(w), "", "lines whose strength the game would not take (a badge's edge was one)")
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)
 end)
@@ -199,6 +201,44 @@ test("ui.alpha: Trips and Drive, built while the window fades in, are as strong 
 		eq(c.W.UI.state.tab, tab, "control: " .. tab .. " is up")
 		eq(weak(c), "", tab .. ": pictures not as strong as asked")
 	end
+	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+	T.clean(w)
+end)
+
+-- (3.0.0) A portal that is alive breathes: its lights take a new strength eight times a second. When its page faded in again (back
+-- to Home, the window shut and opened), each of them was asked for in vain.
+test("ui.alpha: a living portal keeps its strengths while its page fades in again, and breathes on after it", function()
+	local w = T.newWorld()
+	local c = T.rider(w)
+	c.W.db.fx = "full"
+	w:advance(2)
+	local Th, env = c.W.Theme, c.env
+	local page = env.CreateFrame("Frame", nil, env.UIParent)
+	page:SetSize(400, 400)
+	page:SetPoint("CENTER")
+	local inner = env.CreateFrame("Frame", nil, page)
+	inner:SetAllPoints(page)
+	local p = c.W.FX.Portal(inner, 220, { ring = true, dots = 2 })
+	p:SetPoint("CENTER", inner, "CENTER")
+	p:Show()
+	w:advance(2)
+	local function breaths(seconds)
+		local seen, last = 0, nil
+		for _ = 1, seconds * 20 do
+			w:advance(0.05)
+			if p.breath ~= last then seen, last = seen + 1, p.breath end
+		end
+		return seen
+	end
+	ok(p.turningAt and breaths(1) > 4, "control: the portal is alive and breathes")
+	for _ = 1, 2 do
+		Th.Animate.SlideIn(page, 20, 0.6)
+		ok(H.underAlphaAnim(page), "control: its page fades in again")
+		w:advance(2)
+		eq(held(w), "", "lines whose strength the game would not take")
+		eq(stale(c), "", "pictures not as strong as asked once the page stands")
+	end
+	ok(p.turningAt and breaths(1) > 4, "it breathes on")
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)
 end)
