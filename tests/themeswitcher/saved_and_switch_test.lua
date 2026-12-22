@@ -73,7 +73,7 @@ test("themeswitcher: live switching recolours existing widgets and backdrops wit
 	local cr, cg, cb = custom:GetTextColor()
 	ok(near(cr, 0.12) and near(cg, 0.77) and near(cb, 0.33), "literal custom RGB colour is preserved")
 	local pr, pg, pb = pill.label:GetTextColor()
-	ok(sameRGB(pr, pg, pb, Th.THEMES.daylight.c.ink), "T.Pill primary label recoloured to daylight ink")
+	ok(sameRGB(pr, pg, pb, Th.Look("primary.dayText")), "T.Pill primary label recoloured to the dark words of a light theme's gold button (3.0.0: one gold everywhere)")
 	local fr, fg, fb = field.hint:GetTextColor()
 	ok(sameRGB(fr, fg, fb, Th.THEMES.daylight.c.off), "T.Field placeholder text recoloured to daylight off")
 	local wr, wg, wb = field.bg.parts[1]:GetVertexColor()

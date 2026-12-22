@@ -93,13 +93,16 @@ local function worst(Th, id, bare)
 	for _, s in ipairs({ "primary", "violet" }) do -- solid: nothing shows through
 		for _, state in ipairs({ "fill", "hover", "press" }) do check(colour(Th, Th.Look(s .. ".text")), colour(Th, Th.Look(s .. "." .. state)), s .. " button, " .. state) end
 	end
-	-- the island is black in every theme, so the theme's own words (dark ones, in a light theme) do not read there
-	for _, name in ipairs({ "island.text", "island.tag" }) do check(colour(Th, Th.Look(name)), colour(Th, Th.Look("island.fill")), name) end
 	for where, world_ in pairs({ snow = SNOW, night = NIGHT }) do
 		for _, glass in ipairs(ends(places(Th, id, world_, bare))) do
 			local plain = over(colour(Th, Th.Look("plain.fill")), Th.Look("plain.alpha"), glass)
 			local tab, tabA = colour(Th, Th.Look("tabbar.fill"))
 			local grounds = { glass = glass, plain = plain, ["tab bar"] = over(tab, tabA, glass) }
+			if Th.Look("plain.low") then grounds["the foot of plain"] = over(colour(Th, Th.Look("plain.low")), Th.Look("plain.alpha"), glass) end
+			-- the island is dark in every theme, so the theme's own words (dark ones, in a light theme) do not read there: it has its own,
+			-- and in a look where the world shows through it they read over snow
+			local isle, isleA = colour(Th, Th.Look("island.fill"))
+			for _, name in ipairs({ "island.text", "island.tag" }) do check(colour(Th, Th.Look(name)), over(isle, isleA, glass), name .. ", " .. where) end
 			for _, k in ipairs(KINDS) do
 				local on = over(colour(Th, Th.Look(k .. ".fill")), Th.Look(k .. ".alpha"), glass)
 				grounds[k] = on
@@ -110,7 +113,8 @@ local function worst(Th, id, bare)
 			for ground, on in pairs(grounds) do
 				for _, word in ipairs(WORDS) do check(colour(Th, word), on, word .. " on " .. ground .. ", " .. where) end
 			end
-			for _, on in ipairs({ glass, plain }) do
+			-- (buttons stand on the page, on every card, and on the cards that lie over it)
+			for _, on in ipairs({ glass, plain, grounds.raised, grounds.picked, grounds.gold, grounds.warn, grounds.alert, grounds.sheet, grounds.float, grounds["the foot of sheet"], grounds["the foot of float"] }) do
 				for _, s in ipairs({ "dark", "ghost", "danger" }) do
 					for _, state in ipairs({ "fill", "hover", "press" }) do
 						local c, a = colour(Th, Th.Look(s .. "." .. state))
@@ -119,8 +123,13 @@ local function worst(Th, id, bare)
 				end
 				local c, a = colour(Th, Th.Look("off.fill"))
 				check(colour(Th, Th.Look("off.text")), over(c, a, on), "a button that is off, " .. where)
-				c, a = colour(Th, Th.Look("tabbar.pick"))
+			end
+			for _, on in ipairs({ glass, plain, grounds["tab bar"] }) do
+				local c, a = colour(Th, Th.Look("tabbar.pick"))
 				check(colour(Th, "white"), over(c, a, on), "the lit tab, " .. where)
+				-- (a set of choices lies in this)
+				c, a = colour(Th, Th.Look("track.fill"))
+				check(colour(Th, "white"), over(c, a, on), "a choice, " .. where)
 			end
 		end
 	end
