@@ -127,10 +127,51 @@ test("v3 layout: T.Forget, a theme, a font that arrives and another size each ma
 	T.clean(w)
 end)
 
-test("v3 layout: T.Changed makes no table after the first call, changed or not", function()
+test("v3 layout: a part may be drawn again from what it shows: part.wuberShown, or an offer out of it, loses nothing", function()
+	local w, _, Th = world()
+	local part = {}
+	Th.Changed(part, data(), FIELDS)
+	local function whole(why)
+		local s = part.wuberShown
+		eq(s.offer.label .. " " .. s.offer.act .. " " .. tostring(s.offer.arg.key) .. " " .. tostring(s.offer.arg.price), "Request ask a-1 5", why .. ": the offer")
+		eq(#s.chips .. " " .. s.chips[1].text .. " " .. s.chips[2].text, "2 VIG Raid", why .. ": the chips")
+	end
+	Th.Forget(part)
+	eq(Th.Changed(part, part.wuberShown, FIELDS), true, "forgotten: painted")
+	whole("after T.Forget")
+	-- the usual handler of a theme: the page is painted from what it shows
+	local painted = 0
+	Th.OnTheme(part, function() if Th.Changed(part, part.wuberShown, FIELDS) then painted = painted + 1 end end)
+	Th.ApplyTheme("daylight", true)
+	ok(painted > 0, "a theme: painted")
+	whole("after a theme")
+	eq(Th.Changed(part, { key = "a-1", name = "Al", price = 5, offer = part.wuberShown.offer, chips = part.wuberShown.chips }, FIELDS), true, "another name")
+	whole("with the drawn offer and chips in the data")
+	eq(Th.Changed(part, { offer = { label = "Request", act = "ask", foot = "5g", arg = part.wuberShown.offer.arg }, chips = part.wuberShown.chips }, FIELDS), true, "a small line more")
+	whole("with only the drawn arg in the data")
+	T.clean(w)
+end)
+
+test("v3 layout: what a click handed on stays what it was when the part is drawn for somebody else", function()
+	local w, _, Th = world()
+	local row, d = {}, data()
+	d.offer.arg = { key = "Bob", price = 5 }
+	Th.Changed(row, d, FIELDS)
+	local opened = row.wuberShown.offer.arg -- (a row's click opens a page with it, and the page keeps it)
+	d.offer.label = "Ask"
+	Th.Changed(row, d, FIELDS)
+	eq(row.wuberShown.offer.arg, opened, "another label: no new table")
+	d.offer.arg.key, d.offer.arg.price = "Ann", 90
+	eq(Th.Changed(row, d, FIELDS), true, "the list is drawn again")
+	eq(row.wuberShown.offer.arg.key .. row.wuberShown.offer.arg.price, "Ann90", "the row is Ann's")
+	eq(opened.key .. opened.price, "Bob5", "the page that was opened is still Bob's")
+	T.clean(w)
+end)
+
+test("v3 layout: T.Changed makes no table after the first call, changed or not, but one for an arg that is another", function()
 	local w, _, Th = world()
 	local part, a, b = {}, data(), data()
-	b.name, b.offer.arg.price, b.chips[1].text = "Al", 7, "VIP"
+	b.name, b.offer.label, b.offer.off, b.chips[1].text = "Al", "Ask", "In a fight", "VIP"
 	b.chips[2] = nil
 	Th.Changed(part, a, FIELDS)
 	Th.Changed(part, b, FIELDS)
@@ -139,12 +180,16 @@ test("v3 layout: T.Changed makes no table after the first call, changed or not",
 		for _ = 1, 200 do Th.Changed(part, a, FIELDS) end
 	end)
 	ok(kb < 0.5, "200 calls with nothing changed left " .. kb .. " KB")
-	kb = allocKB(function()
+	local function turns()
 		for _ = 1, 100 do
 			Th.Changed(part, b, FIELDS)
 			Th.Changed(part, a, FIELDS)
 		end
-	end)
+	end
+	kb = allocKB(turns)
 	ok(kb < 0.5, "200 changes left " .. kb .. " KB")
+	b.offer.arg.price = 7
+	kb = allocKB(turns)
+	ok(kb < 200 * 0.25, "200 other args left " .. kb .. " KB: one small table each")
 	T.clean(w)
 end)
