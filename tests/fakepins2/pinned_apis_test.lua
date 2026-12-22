@@ -136,7 +136,7 @@ local PINS = {
 	{
 		rank = 10,
 		api = ":SetAlpha",
-		ledgerCalls = 248,
+		ledgerCalls = 249,
 		wuberFirst = "Wuber/Theme/Widgets.lua", wuberText = "local function tipFade(card, k) card:SetAlpha(k) end",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetAlpha(a)",
