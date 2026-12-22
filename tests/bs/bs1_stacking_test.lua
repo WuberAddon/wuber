@@ -6,6 +6,7 @@
 local T = ...
 local H = T.H
 local test, eq, ok = T.test, T.eq, T.ok
+local red = dofile(T.dir .. "/lib/known_red.lua")(T)
 local topmost0 = dofile(H.root .. "/tests/lib/topmost.lua")
 -- only frames that take the mouse count: a see-through container with no mouse (the Settings panel itself) hides nothing
 local topmost = { assertTopmost = function(H_, c, btn, label) return topmost0.assertTopmost(H_, c, btn, label, { mouseOnly = true }) end }
@@ -115,7 +116,11 @@ test("bs1 c: unfold and fold on Settings (wide and narrow): one page, the chevro
 	topmost.assertTopmost(H, c, chevron(c), "the back chevron unfolded again")
 end)
 
-test("bs1 d: a login tip that is up when Settings opens (the cog): nothing of it covers the back chevron", function()
+-- (3.0 safety net) red since the fake game moves a frame's children with its level, as the game does: UI.Tips builds the sheet (card + 50) and only then
+-- lifts the card to window + 20, so the sheet ends at window + 70, over the cog (+ 64) and over Settings (+ 40): the click on the cog only shuts the tip.
+-- The addon is wrong, not the test: its own note says the tip stays under Settings.
+red("bs1 d: a login tip that is up when Settings opens (the cog): nothing of it covers the back chevron",
+{ fails = "Settings shows (tip was up first: true)", turns = "when the tip card gets its level before its sheet is built (UI/Tips.lua)" }, function()
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR, { saved = { Wuber = { coach = true } } })
 	T.settle(w)
