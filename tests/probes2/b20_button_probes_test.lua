@@ -17,7 +17,7 @@ local META = {
 		{ id = "(no label) Secure.lua <Button> @Secure.lua", file = "Secure.lua", name = "WuberHeardButton", screen = "home_heard" },
 		{ id = "Main window <Button> @Mini.lua", file = "Mini.lua", screen = "float_open" },
 		{ id = "[rounded] <Button> @Mini.lua", file = "Mini.lua", screen = "float_open" }, -- (2.8.0) the drag grip left of Main window
-		{ id = "Run the setup again <Button> @Rows.lua", file = "Rows.lua", screen = "settings_driving" }, -- (2.8.0) Settings > Driving: shows the setup card (probed in b20_settings_probes_test.lua)
+		{ id = "Run the setup again <Button> @Pages.lua", file = "Pages.lua", screen = "settings_driving" }, -- (2.8.0) Settings > Driving: shows the setup card (probed in b20_settings_probes_test.lua)
 		{ id = "Arcane Plasma <Button> @ThemePicker.lua", file = "ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- (living themes) probed in b20_settings_probes_test.lua
 		{ id = "Arcane Plasma <Button> @ThemePicker.lua", file = "ThemePicker.lua", screen = "settings_realm_type_unknown" }, -- (living themes) probed in b20_settings_probes_test.lua
 		{ id = "Fel Fire <Button> @ThemePicker.lua", file = "ThemePicker.lua", screen = "settings_realm_type_chosen" }, -- (living themes) probed in b20_settings_probes_test.lua

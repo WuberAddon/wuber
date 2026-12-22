@@ -400,6 +400,9 @@ READERS["UI/Rider/Confirm.lua"] = 1
 READERS["Net/DriverList.lua"] = 11
 READERS["UI/Driver/Demand.lua"] = 2
 
+-- (the cut for 3.0: the driver's own note rows, which take W.DriverList.CleanNote and no row of the table, went from Rows.lua to Pages.lua)
+READERS["UI/Settings/Rows.lua"], READERS["UI/Settings/Pages.lua"] = nil, 1
+
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()
 	local found = {}

@@ -29,13 +29,13 @@ end)
 
 test("r32 g3: no text promises a glide on a card click; Settings, Help and Home name the game's own world map", function()
 	local base = root()
-	local panel = slurp(base .. "/Wuber/UI/Settings/Panel.lua")
+	local panel = slurp(base .. "/Wuber/UI/Settings/Panel.lua") .. slurp(base .. "/Wuber/UI/Settings/Rows.lua") -- (the Map row is in Rows.lua)
 	local home = slurp(base .. "/Wuber/UI/Rider/Home.lua")
 	ok(not panel:find("glides the map", 1, true), "no glide promise in Settings")
 	ok(not panel:find("Needs the free OpenMap", 1, true), "Settings tooltip does not say needs")
 	ok(panel:find("Best with OpenMap; works without it.", 1, true), "Settings says OpenMap is a bonus, never a need (the 20 rewrites, W-1: it no longer names the game's own world map)")
 	-- (word rule) Help's card 7 is "World map: best with the free OpenMap addon.": it no longer names the game's own
 	-- world map; it still says OpenMap is a bonus, never a need
-	ok(slurp(base .. "/Wuber/UI/Settings/Pages.lua"):find("World map: best with the free OpenMap addon.", 1, true), "Help's map card says best with, not needs")
+	ok(slurp(base .. "/Wuber/UI/Settings/Panel.lua"):find("World map: best with the free OpenMap addon.", 1, true), "Help's map card says best with, not needs")
 	ok(home:find("game's own world map", 1, true), "the Home tip names it")
 end)

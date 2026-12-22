@@ -22,21 +22,34 @@ test("c2807 #5 the Help footer and the driver intro carry the auto-reply excepti
 	T.clean(w)
 end)
 
+-- the lines of a source that promise it (comments aside), and those of them without the exception
+local function promises(src)
+	local n, bad = 0, {}
+	for line in src:gmatch("[^\n]+") do
+		if line:find("in chat without your click", 1, true) and not line:find("^%s*%-%-") then
+			n = n + 1
+			if not line:find(EXC, 1, true) then bad[#bad + 1] = line end
+		end
+	end
+	return n, bad
+end
+
 test("c2807 #5 the no-click promise exists only with the exception while the auto-reply is on by default", function()
 	local w = T.newWorld()
 	local c = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
 	eq(c.W.Drive.OPT_DEFAULTS.autoReply, true, "the auto-reply is on by default")
+	-- (the cut for 3.0) every file the game loads, not a list of names: the rows of Settings moved to other files and the list
+	-- no longer read them
 	local n = 0
-	for _, rel in ipairs({ "Wuber/UI/Driver/Build.lua", "Wuber/UI/Settings/Panel.lua", "Wuber/UI/Settings/Pages.lua" }) do
-		for line in read(rel):gmatch("[^\n]+") do
-			if line:find("in chat without your click", 1, true) and not line:find("^%s*%-%-") then
-				n = n + 1
-				ok(line:find(EXC, 1, true), rel .. " promises no chat without a click but omits the exception: " .. line)
-			end
-		end
+	for _, file in ipairs((T.H.tocFiles("Wuber"))) do
+		local found, bad = promises(read("Wuber/" .. file))
+		if not file:find("^Locales/") then n = n + found end
+		eq(#bad, 0, file .. " promises no chat without a click but omits the exception: " .. tostring(bad[1]))
 	end
 	ok(n >= 2, "both promise texts were found, n=" .. n)
+	local _, bad = promises("\ty = row(sound, y, W.L[\"Driver sounds\"], W.L[\"Wuber never sends anything in chat without your click.\"])\n")
+	eq(#bad, 1, "control: the promise without the exception is caught")
 	T.clean(w)
 end)
 

@@ -11,7 +11,7 @@ local function read(rel)
 end
 
 local FIX = {
-	{ "Wuber/UI/Settings/Pages.lua",
+	{ "Wuber/UI/Settings/Panel.lua",
 		{ [[every Wuber nearby hears them]], [[It reaches every layer and every copy of the world.]], [[Nobody can fake a driver or a price.]] },
 		{ [[every Wuber on your realm hears them]], [[It reaches every Wuber on your realm.]], [[A driver's price comes only from that driver's own character.]] } },
 	{ "Wuber/UI/Coach.lua",
@@ -20,13 +20,13 @@ local FIX = {
 	{ "Wuber/UI/TipTexts.lua",
 		{ [[look for the \"Skip the bird\" card]], [[in Drive setup.]] },
 		{ [[look for the card that says \"Summon]], [[in Set up driving.]] } },
-	{ "Wuber/UI/Settings/Panel.lua",
+	{ "Wuber/UI/Settings/Rows.lua",
 		{ [["Right-click a driver's card to hide them.]] },
 		{ [["In Advanced mode, right-click a driver's card to hide them.]] } },
 	{ "Wuber/UI/Commands.lua",
 		{ [[Asked drivers to check in.]], [[You're not on the network yet, so riders can't see you.]] },
 		{ [[Drivers have been asked to check in.]], [[Wuber can't send messages right now, so riders may not see you. Your adverts in chat still work.]] } },
-	{ "Wuber/UI/Settings/Rows.lua",
+	{ "Wuber/UI/Settings/Pages.lua",
 		{ [[falls back to the chat box if the game refuses]], [[Fit window sizes it for small multibox windows.]], [[good for small multibox windows]], [[nobody is in your list]] },
 		{ [[falls back to the chat box if your whispers do not go through]], [[Fit window sizes it for small screens.]], [[good for small screens]], [[whether or not anyone is in your list]] } },
 	{ "Wuber/UI/Settings/Find.lua",
