@@ -169,6 +169,7 @@ end
 --   not: the kit looks only at the parent's frames); "pinned": anchored on its left and right.
 --   T.GrowPill(pill), or T.Box(pill.label, pill, { ..., flow = true }) (the frames placed off it follow its edge), frees a
 --   pill of the last three.
+-- A pill that takes another frame's width (followsWidth) is not measured here at all: its typed width is never drawn.
 local function fixedWhy(rel, src, var, pts)
 	if not var then return nil end
 	local v = "%f[%w_%.]" .. esc(var)
@@ -191,6 +192,12 @@ local function fixedWhy(rel, src, var, pts)
 	end
 	if left and right then return "pinned" end
 	return nil
+end
+-- a pill given the width another frame has at that moment (pill:SetWidth(other:GetWidth())): the number typed in its call is never
+-- drawn and the real one cannot be read from the source, so it is no slot; a test that builds its page measures its words
+-- (the raid controls' Warlocks pill, which has Advertise's width: tests/v3_cut/driver_moves_test.lua)
+local function followsWidth(src, var)
+	return var ~= nil and src:find("%f[%w_%.]" .. esc(var) .. ":SetWidth%(%s*[%w_%.]+:GetWidth%(%)%s*%)") ~= nil
 end
 -- how far the pill's edge on its anchor's side stands from its parent's same edge, and that side ("LEFT"/"RIGHT"),
 -- followed through sibling pills of the file (widths: their typed widths); nil when it cannot be read
@@ -271,6 +278,7 @@ local function scanSource(rel, src, W, slots, unsized)
 		if key then
 			local w, h = ev(a[4] or ""), ev(a[5] or "")
 			local var = pillVar(src, pos)
+			if followsWidth(src, var) then w = nil end
 			local fixed = fixedWhy(rel, src, var, pts)
 			local extra = { var = var, how = fixed }
 			if w and not fixed then
@@ -447,12 +455,19 @@ test("text fit slots: the largest size, read from a source the way the kit sizes
 		'd:SetPoint("LEFT", host, "LEFT", 10, 0)',
 		'd:SetPoint("RIGHT", host, "RIGHT", -10, 0)',
 		'local e = T.Pill(host, W.L["Skip tips"], "ghost", 90, 28)',
+		'local f = T.Pill(host, W.L["Warlocks"], "ghost", 90, 28)',
+		'f:SetWidth(a:GetWidth())',
+		'local g = T.Pill(host, W.L["Advertise"], "ghost", 90, 28)',
+		'g:SetWidth(120)',
 	}, "\n")
 	local slots, unsized = {}, {}
 	scanSource("UI/Synthetic.lua", src, client(nil).W, slots, unsized)
 	local by = {}
 	for _, s in ipairs(slots) do by[s.var] = s end
-	eq(#slots, 5, "five slots")
+	eq(#slots, 6, "six slots")
+	-- f: its width is another pill's, read while the page is built: its typed 90 is never drawn, so it is no slot
+	eq(by.f, nil, "f (another pill's width) is not a slot") eq(unsized["Warlocks"], true, "its key is one whose box cannot be read")
+	eq(by.g and by.g.how, "sized", "g is given a number later") eq(by.g and by.g.maxW, 90, "g is measured at its typed 90")
 	-- a: b is placed off it (a row: the kit never grows it); b grows left from a, up to the parent's left edge less 16
 	eq(by.a and by.a.how, "leaned", "a is leaned on") eq(by.a and by.a.maxW, 90, "a keeps 90")
 	eq(by.b and by.b.how, "grows", "b grows") eq(by.b and by.b.maxW, 300 - (12 + 90 + 4) - 16, "b: to the parent's left edge less 16")

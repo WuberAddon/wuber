@@ -4546,7 +4546,7 @@
 0.394	f6 english 1: in English a 90x28 pill whose words need more grows to hold them, and short words keep 90
 0.337	f6 english 2: T.FitOrWrap: one line a step smaller while that holds, two lines only when still cut, refitted at each SetText
 0.299	f6 english 3: no per-site cure is left in Wuber/: no wuberSpare, no UI.FitOrWrap, no English guard in the kit
-0.155	f6 english 4: the text fit known list only shrinks: 93 lines at most, its header says so, and its lines are 2.6.1 work
+0.155	f6 english 4: the text fit known list only shrinks: 32 lines at most, its header says so, and its lines are 2.6.1 work
 1.177	f6 english 5: tools/check.lua's text fit ratchets hold today's counts and fail on a new hand-built button or typed width
 1.493	f6 english 6: the strip's fare row is decided once a pass and does not flip at the boundary width or a pixel each side (enUS)
 1.030	f6 english 6: the strip's fare row is decided once a pass and does not flip at the boundary width or a pixel each side (deDE)
