@@ -246,7 +246,8 @@ test("v3 drivers click: while the mouse is on the list everybody keeps their pla
 	redraw()
 	eq(order(W), "Mia Nia Ada")
 	-- (today's Home keeps its rows in f.rows too, in the order they stand; the new one has only the list)
-	local rows = W.UI.LayoutCards and W.UI.state.screens.home.rows.rows
+	local today = W.UI.state.screens.home.rows
+	local rows = today and today.rows
 	if rows and rows[1] then eq(rows[1].short .. rows[2].short .. rows[3].short, "MiaNiaAda") end
 	r:moveMouse(2, 2)
 	w:advance(0.6)
