@@ -1,4 +1,5 @@
 local T = ...
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 do
 local test, eq, ok = T.test, T.eq, T.ok
 
@@ -15,20 +16,23 @@ local function booking()
 	w:advance(3)
 	W.UI.Show("confirm", "mia runner")
 	w:advance(1.5)
-	return w, r, W.UI.state.screens.confirm
+	return w, r
 end
 
 local function walk(event)
-	local w, r, s = booking()
-	local before = s.route.fromText
-	ok(s.route:IsVisible(), "setup: the route header shows")
+	local w, r = booking()
+	local function from() return r.W.Mod("UI.Rider.Booking").RouteFrom() end
+	local before = from()
+	ok(P.sees(r, before), "setup: the route header says where she is: " .. P.words(r))
 	-- the rider hearths / is portalled to Orgrimmar; only the one event the game sends
 	w:placePlayer(w:player(T.TESTCHAR), "Orgrimmar")
 	r:fire(event)
 	w:advance(0.5)
-	local after = s.route.fromText
+	local now = from()
+	-- the place she stands in now is on the page, and the one she left is not
+	local after = P.sees(r, now) and not P.sees(r, before) and now or before
 	T.clean(w)
-	return before, after, r.W.Mod("UI.Rider.Booking").RouteFrom()
+	return before, after, now
 end
 
 test("r47 o5: the route header follows the rider on ZONE_CHANGED (control)", function()
@@ -61,7 +65,7 @@ test("r47 o5: a summon that costs exactly the flight says (saves 0)", function()
 		d:SetPoint("CENTER", r.env.UIParent, "CENTER", 0, 0)
 		d:SetSize(324, 88)
 		d:Set({ dest = "Thunder Bluff", flySecs = 900, flyAbout = true, flightCost = 500, fare = fare, wait = nil, waitKnown = false, timeSaved = 870 })
-		return d.summonText:GetText() or ""
+		return P.words(r, d)
 	end
 	ok(summonText(200):find("saves", 1, true), "control: a summon cheaper than the flight says what it saves: " .. summonText(200))
 	ok(summonText(900):find("net", 1, true), "control: a dearer one says the net: " .. summonText(900))

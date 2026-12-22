@@ -4,6 +4,7 @@
 -- windows (addon whispers to trusted crew only; anyone else is ignored).
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 
 local ANA, BEA, CAL, DAN, EVE = "Ana Smith", "Bea Jones", "Cal Brown", "Dan Miller", "Eve Night"
 local SPOT = "Undercity"
@@ -298,13 +299,10 @@ test("drive.book: (round 12) e2e - a note saved in the Note sheet reaches my own
 	-- Ana's own window saves the note through the sheet, as Tester would
 	T.openDrive(ana)
 	w:advance(1)
-	local D = ana.W.Driver
-	D.ShowSheet("note", { name = ROCKS })
+	ok(ana.W.Driver.ShowSheet("note", { name = ROCKS }), "the Note sheet opens")
 	w:advance(1)
-	local sh = D.ui.sheets.note
-	ok(sh and sh.frame.open, "the Note sheet")
-	sh.field:SetText("Tips well, always Org")
-	ana:click(sh.save)
+	ana:type(P.box(ana) or error("the Note sheet has no box to type in"), "Tips well, always Org", false)
+	ana:clickOn(P.button(ana, "Save") or error("the Note sheet has no Save button: " .. P.words(ana)))
 	w:advance(20)
 	eq(ana.W.Drive.BookEntry(ROCKS).note, "Tips well, always Org", "saved on Ana")
 	-- Bea (marked "My own account" both ways) has it, in her Customers list too

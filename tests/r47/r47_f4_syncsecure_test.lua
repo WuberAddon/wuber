@@ -1,5 +1,6 @@
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 
 test("r47 f4: opening Crew over the console leaves the invisible Advertise overlay clickable", function()
 	local w = T.newWorld()
@@ -36,7 +37,7 @@ test("r47 f4: closing a bottom sheet leaves the Advertise pill without its secur
 	w:advance(1.5)
 	ok(W.Driver.SheetOpen(), "the sheet is open")
 	ok(not adv:IsShown(), "control: while the sheet is open the overlay is off the pill")
-	W.Driver.ui.sheets.sheet.frame:Close()
+	a:clickOn(P.button(a, "Save") or error("the price sheet has no Save button: " .. P.words(a)))
 	w:advance(0.1)
 	ok(not W.Driver.SheetOpen(), "the sheet closed")
 	ok(adv:IsShown(), "the sheet is closed and the Advertise pill is back, but its secure overlay is not: a tap on Advertise right now finds no advert macro (it comes back at the next 1 s tick)")

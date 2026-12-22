@@ -1,5 +1,5 @@
--- More menu, "Pin a bounty": the coin and the words are one group, centred in the button like the buttons under
--- it, with nothing cut or on top of anything, in the longest languages and at the layout sweep's Wuber sizes.
+-- Cases taken out of tests/r56/bounty_centre_test.lua when version 3 was split up: they look at the screens of the part "home" and nothing else,
+-- so that part may change them with its screen. A case for a bug players had goes only when a new test catches the same bug.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 

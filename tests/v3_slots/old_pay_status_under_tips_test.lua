@@ -1,9 +1,5 @@
--- (2.6.0 look) The pay card: the status bar ("Waiting for Mia to trade", the trade's "Type 60s, click Trade") sits in the
--- card right under the tip row, and the card ends just under it; End ride follows under the card. Before this change the
--- status stood at the window's foot, an empty area between the tip row and it: tests 1 to 4 failed (a gap of about 200 px).
--- Covers arrived and paying (trade open), the Custom stops open, a free ride (no tip row: the status under the band), and the
--- window's wide choice (the Found page keeps one width: the same card). The Custom key is clicked where it is drawn (topmost).
--- Loaded by tests/run.lua with its helper table T (tests/look260/ is found by the folder sweep).
+-- Cases taken out of tests/look260/pay_status_under_tips_test.lua when version 3 was split up: they look at the screens of the part "slots" and nothing else,
+-- so that part may change them with its screen. A case for a bug players had goes only when a new test catches the same bug.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 

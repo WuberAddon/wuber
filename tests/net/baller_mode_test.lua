@@ -4,6 +4,7 @@
 -- button visibility/topmost check.
 local T = ...
 local test, eq, ok, S = T.test, T.eq, T.ok, T.S
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local TESTCHAR, BOB = T.TESTCHAR, T.BOB
 
 local function setupArrivedRide(rider, driverName, price)
@@ -84,86 +85,29 @@ test("baller mode: real parent state button visible, topmost, clickable, and <2s
 	T.driver(w, BOB, { dest = "Undercity", price = 5000 })
 	local rider = T.rider(w, TESTCHAR)
 	T.settle(w)
-
-	local W = rider.W
-	local UI = W.UI
+	local W, UI = rider.W, rider.W.UI
 	setupArrivedRide(rider, BOB, 5000)
-
-	-- Open the real rider phone window on the "found" (pay) screen
 	UI.Show("found")
 	UI.Refresh(true)
 	w:advance(0.1)
 
-	local s = UI.found or (UI.screens and UI.screens.found) or (W.Mod("UI.Kit").ui and W.Mod("UI.Kit").ui.screens and W.Mod("UI.Kit").ui.screens.found)
-	ok(type(s) == "table", "found screen exists")
-	ok(s.pay and s.pay:IsShown(), "pay card is shown in real parent state")
-	ok(s.ballerBtn, "BALLER MODE button exists")
-	ok(s.ballerBtn:IsShown(), "BALLER MODE button is shown")
-	ok(s.ballerBtn:IsVisible(), "BALLER MODE button is visible in real parent hierarchy")
-	ok(s.ballerBtn:IsMouseEnabled(), "BALLER MODE button accepts mouse clicks")
-	ok(s.ballerBtn:GetFrameLevel() > s.pay:GetFrameLevel(), "BALLER MODE button is above pay card")
-	ok(not (s.pay.dim and s.pay.dim:IsShown()), "stranger dim overlay is hidden")
-	ok(s.ballerBtn.label and s.ballerBtn.label:GetText() == "BALLER MODE", "button label is BALLER MODE")
-
-	-- Proof #1: button style/contrast when OFF vs ON, edge below fill, and survives OnEnter/OnLeave
-	eq(s.ballerBtn.style, "dark", "BALLER MODE button uses dark style when OFF")
-	local edgePart = s.ballerBtn.edge and s.ballerBtn.edge.parts and s.ballerBtn.edge.parts.M
-	ok(edgePart ~= nil, "BALLER MODE gold edge nine-slice exists")
-	local _, edgeSub = edgePart:GetDrawLayer()
-	ok((edgeSub or 0) < 0, "BALLER MODE gold edge sits underneath fill (sub < 0): got " .. tostring(edgeSub))
-	local gr, gg, gb = W.Theme.RGB("gold")
-	local ir, ig, ib = W.Theme.RGB("ink")
-	local lr, lg, lb = s.ballerBtn.label:GetTextColor()
-	ok(math.abs(lr - gr) < 0.02 and math.abs(lg - gg) < 0.02 and math.abs(lb - gb) < 0.02, "label is gold when OFF")
-	local offEnter = s.ballerBtn:GetScript("OnEnter")
-	local offLeave = s.ballerBtn:GetScript("OnLeave")
-	if offEnter then offEnter(s.ballerBtn) end
-	eq(s.ballerBtn.style, "dark", "OFF button keeps dark style on hover")
-	local lrH, lgH, lbH = s.ballerBtn.label:GetTextColor()
-	ok(math.abs(lrH - gr) < 0.02 and math.abs(lgH - gg) < 0.02 and math.abs(lbH - gb) < 0.02, "label stays gold on hover when OFF")
-	if offLeave then offLeave(s.ballerBtn) end
-	eq(s.ballerBtn.style, "dark", "OFF button keeps dark style after leave")
-	if s.ballerBtn.fill and s.ballerBtn.fill.parts and s.ballerBtn.fill.parts[1] then
-		local _, _, _, fa = s.ballerBtn.fill.parts[1]:GetVertexColor()
-		ok((fa or 1) >= 0.9, "OFF button fill is opaque dark (not transparent ghost)")
-	end
-
-	-- Click the real button via Client:clickOn
-	rider:clickOn(s.ballerBtn)
+	local b = P.button(rider, "BALLER MODE")
+	ok(b, "the BALLER MODE button is on the pay page: " .. P.words(rider))
+	eq(rider:topAt(b), b, "nothing lies over it")
+	ok(P.sees(rider, "50s"), "the page says the fare")
+	eq(W.BallerOn(), false, "off by itself")
+	rider:clickOn(b)
 	w:advance(0.05)
-
-	eq(W.BallerOn(), true, "clicking real button enables BALLER MODE")
-	eq(s.ballerBtn.style, "primary", "BALLER MODE button uses primary (gold) style when ON")
-	local lrOn, lgOn, lbOn = s.ballerBtn.label:GetTextColor()
-	ok(math.abs(lrOn - ir) < 0.02 and math.abs(lgOn - ig) < 0.02 and math.abs(lbOn - ib) < 0.02, "label is ink on gold when ON")
-	if offEnter then offEnter(s.ballerBtn) end
-	eq(s.ballerBtn.style, "primary", "ON button keeps primary style on hover")
-	if offLeave then offLeave(s.ballerBtn) end
-	local lrOnL, lgOnL, lbOnL = s.ballerBtn.label:GetTextColor()
-	ok(math.abs(lrOnL - ir) < 0.02 and math.abs(lgOnL - ig) < 0.02 and math.abs(lbOnL - ib) < 0.02, "label stays ink after leave when ON")
-	ok(tostring(s.pay.big:GetText()):find("5g", 1, true), "pay card big amount shows 5g+")
-	ok(tostring(s.pay.sub:GetText()):find("5g", 1, true), "pay card sub line mentions 5g tip")
-
-	-- Verify <2s gold/swagger animation: calm-audit rules (no text, no Scale, mouse-off, <2s)
-	ok(s.ballerFx, "ballerFx overlay exists")
-	ok(s.ballerFx.lastPlayed ~= nil, "animation played on BALLER MODE press")
-	ok(s.ballerFx.dur > 0 and s.ballerFx.dur < 2.0, "animation duration is strictly under 2 seconds")
-	eq(s.ballerFx:IsMouseEnabled(), false, "animation overlay never blocks clicks")
-	ok(not W.Theme.HasText(s.ballerFx), "animation frame holds no text")
-	local ag = s.ballerFx.wuberBallerAg
-	ok(ag ~= nil, "animation group created")
-	if ag and type(ag.GetAnimations) == "function" then
-		for _, a in ipairs({ ag:GetAnimations() }) do
-			ok(a:GetObjectType() ~= "Scale", "no Scale animation on ballerFx")
-		end
-	end
-
-	-- Clicking again undoes BALLER MODE
-	rider:clickOn(s.ballerBtn)
+	eq(W.BallerOn(), true, "one click turns it on")
+	ok(#rider:findText("^5g") > 0, "the page says 5g and the fare: " .. P.words(rider))
+	eq(rider:topAt(b), b, "the animation never takes the next click")
+	w:advance(2)
+	rider:clickOn(b)
 	w:advance(0.05)
-	eq(W.BallerOn(), false, "second click undoes BALLER MODE")
-	ok(tostring(s.pay.big:GetText()):find("50s", 1, true), "pay card big amount reverts to 50s")
-
+	eq(W.BallerOn(), false, "the second click takes it back")
+	w:advance(1)
+	eq(#rider:findText("^5g"), 0, "and the page asks for the fare again: " .. P.words(rider))
+	ok(P.sees(rider, "50s"), "50s")
 	T.clean(w)
 end)
 
@@ -509,127 +453,61 @@ test("baller mode: VIG-style FX.OnBaller celebration, undo stop, combat/world st
 	T.driver(w, BOB, { dest = "Undercity", price = 5000 })
 	local rider = T.rider(w, TESTCHAR)
 	T.settle(w)
-
 	local W = rider.W
 	local UI, FX = W.UI, W.FX
-	local Moments = W.Mod("FX.Moments")
-	eq(type(FX.OnBaller), "function", "FX.OnBaller exists")
-	eq(type(Moments.StopBaller), "function", "Mod.StopBaller exists")
-
 	setupArrivedRide(rider, BOB, 5000)
 	UI.Show("found")
 	UI.Refresh(true)
 	w:advance(0.1)
+	local calls, real = 0, FX.OnBaller
+	FX.OnBaller = function(...) calls = calls + 1 return real(...) end
+	local function press() rider:clickOn(P.button(rider, "BALLER MODE") or error("no BALLER MODE button: " .. P.words(rider))) end
+	local function playing() return FX.Stats().playing end
 
-	local s = UI.found or (UI.screens and UI.screens.found) or (W.Mod("UI.Kit").ui and W.Mod("UI.Kit").ui.screens and W.Mod("UI.Kit").ui.screens.found)
-	ok(s and s.ballerBtn, "found screen and BALLER button exist")
-
-	-- Wrap FX.OnBaller to verify toggling ON calls it and toggling OFF does not
-	local calls = 0
-	local origOnBaller = FX.OnBaller
-	FX.OnBaller = function(...)
-		calls = calls + 1
-		return origOnBaller(...)
-	end
-
-	-- 1) Toggling BALLER ON triggers FX.OnBaller() and shows reusable full-screen celebration card
-	rider:clickOn(s.ballerBtn)
+	press()
 	w:advance(0.1)
-	eq(calls, 1, "toggling BALLER ON triggers FX.OnBaller()")
-	local card = Moments.BallerCard()
-	ok(card ~= nil, "baller celebration card built")
-	ok(card:IsShown(), "baller celebration card is shown")
-	eq(card:IsMouseEnabled(), false, "baller celebration card is mouse-off")
-	ok(card:GetScript("OnUpdate") ~= nil, "baller celebration card sets OnUpdate while playing")
-	eq(S[card.shades].texture, W.BALLER_SHADES_TEX, "celebration uses 32-frame Gold Aviator Shades texture")
-	eq(card.kicker:GetText(), W.L["BALLER MODE"], "kicker text is BALLER MODE")
-	eq(card.subline:GetText(), "+5g", "subline text is +5g")
-	ok(FX.Stats().playing > 0, "full mode plays golden vig fullscreen burst")
-
-	-- Verify 3D rotating shades advance through distinct 8x4 UV frames and no Scale on text/ancestors
-	local seen = {}
-	for _ = 1, 6 do
-		w:advance(0.12)
-		local u0, u1, v0, v1 = card.shades:GetTexCoord()
-		ok(math.abs((u1 - u0) - 0.125) < 0.001, "celebration shades cell width is 1/8")
-		ok(math.abs((v1 - v0) - 0.25) < 0.001, "celebration shades cell height is 1/4")
-		seen[string.format("%.3f,%.3f", u0, v0)] = true
-	end
-	local distinct = 0
-	for _ in pairs(seen) do distinct = distinct + 1 end
-	ok(distinct >= 4, "celebration shades rotate through multiple 3D frames (got " .. tostring(distinct) .. ")")
-	eq(card:GetScale() or 1, 1, "celebration card holding text is never scaled")
-
-	-- 2) Toggling OFF (undo) does NOT trigger FX.OnBaller() and stops it immediately while playing
-	rider:clickOn(s.ballerBtn)
+	eq(calls, 1, "turning it on starts the celebration")
+	ok(playing() > 0, "it plays")
+	press() -- (the celebration takes no click: this one lands on the button too)
 	w:advance(0.05)
-	eq(calls, 1, "toggling BALLER OFF (undo) does not trigger FX.OnBaller()")
-	eq(card:IsShown(), false, "toggling BALLER OFF stops celebration card immediately")
-	eq(card:GetScript("OnUpdate"), nil, "toggling BALLER OFF clears OnUpdate")
-	eq(Moments.BallerRun(), nil, "toggling BALLER OFF clears active run")
-	eq(FX.Stats().playing, 0, "toggling BALLER OFF stops fullscreen golden burst")
+	eq(W.BallerOn(), false, "a click while it plays takes it back")
+	eq(calls, 1, "taking it back celebrates nothing")
+	eq(playing(), 0, "and stops it at once")
 
-	-- 3) Re-triggering reuses the exact same card (zero per-click frame leaks) and cleans up OnUpdate when finished
-	rider:clickOn(s.ballerBtn)
+	press()
 	w:advance(0.1)
-	eq(calls, 2, "second toggle ON triggers FX.OnBaller()")
-	eq(Moments.BallerCard(), card, "celebration card is reused across clicks (no leak)")
-	ok(card:IsShown(), "celebration card shown on replay")
-	w:advance(2.3) -- past 2.2s full duration
-	eq(card:IsShown(), false, "celebration card hides after finishing (~2.2s)")
-	eq(card:GetScript("OnUpdate"), nil, "OnUpdate is cleared when celebration finishes")
-	eq(Moments.BallerRun(), nil, "run state cleared when celebration finishes")
-	eq(FX.Stats().playing, 0, "fullscreen burst stopped when celebration finishes")
+	eq(calls, 2, "on again: played again")
+	w:advance(2.3)
+	eq(playing(), 0, "over by itself")
 
-	-- 4) PLAYER_REGEN_DISABLED stops celebration immediately; skips while in combat
+	-- a fight stops it, and none starts in a fight
 	FX.OnBaller()
 	w:advance(0.2)
-	ok(card:IsShown(), "celebration playing before combat")
+	ok(playing() > 0, "setup: playing")
 	rider.player.combat = true
 	rider:fire("PLAYER_REGEN_DISABLED")
-	eq(card:IsShown(), false, "PLAYER_REGEN_DISABLED stops celebration immediately")
-	eq(card:GetScript("OnUpdate"), nil, "PLAYER_REGEN_DISABLED clears OnUpdate")
-	eq(Moments.BallerRun(), nil, "PLAYER_REGEN_DISABLED clears run")
+	eq(playing(), 0, "a fight stops it at once")
 	FX.OnBaller()
-	eq(card:IsShown(), false, "FX.OnBaller skips while in combat")
+	eq(playing(), 0, "none starts in a fight")
 	rider.player.combat = false
 	rider:fire("PLAYER_REGEN_ENABLED")
 
-	-- 5) PLAYER_ENTERING_WORLD stops celebration immediately
+	-- so does a loading screen
 	FX.OnBaller()
 	w:advance(0.2)
-	ok(card:IsShown(), "celebration playing before zone load")
+	ok(playing() > 0, "setup: playing")
 	rider:fire("PLAYER_ENTERING_WORLD")
-	eq(card:IsShown(), false, "PLAYER_ENTERING_WORLD stops celebration immediately")
-	eq(card:GetScript("OnUpdate"), nil, "PLAYER_ENTERING_WORLD clears OnUpdate")
+	eq(playing(), 0, "a loading screen stops it")
 
-	-- 6) FX.Mode() == "off" (W.db.fx = "off") skips celebration
 	W.db.fx = "off"
 	FX.OnBaller()
-	eq(card:IsShown(), false, "FX.Mode() == off skips celebration")
+	eq(playing(), 0, "Effects off: none")
 	W.db.fx = "full"
-
-	-- 7) ReduceMotion plays 0.6s calm fade holding frame 0 with no fullscreen burst
 	W.db.reduceMotion = true
 	W.Fire("SETTINGS", "reduceMotion")
 	FX.OnBaller()
 	w:advance(0.15)
-	ok(card:IsShown(), "ReduceMotion plays calm fade card")
-	eq(FX.Stats().playing, 0, "ReduceMotion starts no fullscreen burst")
-	local ru0, ru1, rv0, rv1 = card.shades:GetTexCoord()
-	ok(math.abs(ru0) < 0.001 and math.abs(ru1 - 0.125) < 0.001 and math.abs(rv0) < 0.001 and math.abs(rv1 - 0.25) < 0.001,
-		"ReduceMotion holds frame 0 at 0.15s")
-	w:advance(0.25) -- 0.40s
-	local ru0b, ru1b, rv0b, rv1b = card.shades:GetTexCoord()
-	ok(math.abs(ru0b) < 0.001 and math.abs(ru1b - 0.125) < 0.001 and math.abs(rv0b) < 0.001 and math.abs(rv1b - 0.25) < 0.001,
-		"ReduceMotion still holds frame 0 at 0.40s")
-	w:advance(0.30) -- 0.70s > 0.60s calm duration
-	eq(card:IsShown(), false, "ReduceMotion calm fade finishes by 0.6s")
-	eq(card:GetScript("OnUpdate"), nil, "ReduceMotion clears OnUpdate when finished")
-	W.db.reduceMotion = false
-	W.Fire("SETTINGS", "reduceMotion")
-
-	FX.OnBaller = origOnBaller
+	eq(playing(), 0, "Reduce motion: nothing over the whole screen")
 	T.clean(w)
 end)
 

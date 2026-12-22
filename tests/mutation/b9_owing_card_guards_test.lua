@@ -2,6 +2,7 @@
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local ANITA = T.ANITA or "Anita Lift"
 local SPOT = "Undercity"
 
@@ -118,11 +119,11 @@ test("mutation b9 owing: PAID clears leftUnpaid entry and hides owing card", fun
 	local d, _, DR = setupDriver(w)
 	local k = makeLeftUnpaid(w, d, "Dan Moss")
 	ok(DR.leftUnpaid[k] ~= nil, "Dan Moss in leftUnpaid")
+	ok(P.beside(d, "Dan", "Dismiss"), "his card is there before he pays")
 	local due = DR.leftUnpaid[k].due or 5000
 	DR.Apply("PAID", ANITA, "Dan Moss", due, "m")
 	w:advance(0.5)
 	eq(DR.leftUnpaid[k], nil, "PAID clears leftUnpaid entry")
-	local card = d.W.Driver.ui and d.W.Driver.ui.console and d.W.Driver.ui.console.owing
-	ok(not (card and H.visible(card)), "owing card hidden after payment")
+	eq(P.beside(d, "Dan", "Dismiss"), nil, "owing card hidden after payment")
 	T.clean(w)
 end)

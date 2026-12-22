@@ -3,6 +3,7 @@
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 
 local SPOT = "Undercity"
 local NAMES = {
@@ -75,11 +76,10 @@ test("mutation b4 ui driver raid: clicking + on a Not here row queues that raide
 		toasts[#toasts + 1] = { text = tostring(text), kind = kind }
 		return origToast(text, kind, ...)
 	end
-	local R = W.Driver.ui.console.raid
-	a:clickOn(R.nhHead)
+	a:clickText("^Not here", { pattern = true })
 	w:advance(1)
-	ok(R.nh[1] and H.visible(R.nh[1].add), "+ button is visible")
-	a:clickOn(R.nh[1].add)
+	ok(P.beside(a, "Fay", "+"), "+ button is visible")
+	a:clickOn((P.beside(a, "Fay", "+")))
 	w:advance(1)
 	eq(added, "Fay Storm", "RaidAdd was called with the row's raider name")
 	local sawInfo = false
@@ -103,10 +103,9 @@ test("mutation b4 ui driver raid: clicking + when RaidAdd rejects shows the warn
 		toasts[#toasts + 1] = { text = tostring(text), kind = kind }
 		return origToast(text, kind, ...)
 	end
-	local R = W.Driver.ui.console.raid
-	a:clickOn(R.nhHead)
+	a:clickText("^Not here", { pattern = true })
 	w:advance(1)
-	a:clickOn(R.nh[1].add)
+	a:clickOn((P.beside(a, "Fay", "+")))
 	w:advance(1)
 	local sawWarn, sawInfo = false, false
 	for _, t in ipairs(toasts) do
@@ -131,10 +130,9 @@ test("mutation b4 ui driver raid: clicking + when RaidAdd rejects without reason
 		toasts[#toasts + 1] = { text = tostring(text), kind = kind }
 		return origToast(text, kind, ...)
 	end
-	local R = W.Driver.ui.console.raid
-	a:clickOn(R.nhHead)
+	a:clickText("^Not here", { pattern = true })
 	w:advance(1)
-	a:clickOn(R.nh[1].add)
+	a:clickOn((P.beside(a, "Fay", "+")))
 	w:advance(1)
 	local sawFallback = false
 	for _, t in ipairs(toasts) do

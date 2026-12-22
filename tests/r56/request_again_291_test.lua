@@ -8,6 +8,7 @@
 -- And the status line: /wuber status says "Request button: ready." or what keeps the overlay off the button.
 local T = ...
 local H, test, ok, eq = T.H, T.test, T.ok, T.eq
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local AKEY = "anita lift"
 
 -- a UI addon moved UIParent: its bottom-left corner is ox, oy screen units from the screen's (the fake keeps UIParent's
@@ -43,7 +44,7 @@ local function firstClickBooks(label, prep)
 	test("2.9.1 request again: the first click on Request books (" .. label .. ")", function()
 		local w, r, _, toasts = setup(prep)
 		local b = r.env.WuberRequestButton
-		local pill = r.W.UI.state.screens.confirm.request
+		local pill = P.request(r)
 		ok(b and b:IsShown(), "the Request overlay is shown")
 		eq(r:topAt(pill), b, "the frame on top at the Request button is its secure overlay")
 		eq(r.W.UI.RequestButtonState(), "ready", "the Request button says ready")
@@ -75,7 +76,7 @@ test("2.9.1 request again: the window lifted over a stale Drive button leaves Re
 	r.W.Fire("DRIVE_BUTTON_STALE", true)
 	w:advance(0.2)
 	local b = r.env.WuberRequestButton
-	local pill = r.W.UI.state.screens.confirm.request
+	local pill = P.request(r)
 	eq(r:topAt(pill), b, "the overlay is still on top after the window lifted itself")
 	eq(r.W.UI.RequestButtonState(), "ready", "the Request button says ready")
 	r:clickOn(pill)
@@ -88,7 +89,7 @@ end)
 test("2.9.1 request again: the overlay follows the game's UI scale change at once", function()
 	local w, r = setup(function(rr) offsetUIParent(rr, 240, 0) end)
 	local b = r.env.WuberRequestButton
-	local pill = r.W.UI.state.screens.confirm.request
+	local pill = P.request(r)
 	r.env.UIParent:SetScale(0.8)
 	offsetUIParent(r, 180, 0)
 	r:fire("UI_SCALE_CHANGED")
@@ -101,7 +102,7 @@ test("2.9.1 request again: a drag the game never ended is let go by the first cl
 	local ui = r.W.UI.state
 	ui.moving = true -- (OnDragStop never came)
 	r.W.UI.SyncSecure()
-	local pill = ui.screens.confirm.request
+	local pill = P.request(r)
 	local st, why = r.W.UI.RequestButtonState()
 	eq(st, "notplaced", "status: not placed")
 	eq(why, "moving", "status names why: moving")

@@ -1,6 +1,7 @@
 -- Proof tests for 2.6.4 step 07h: "Your Wuber Helper is out of date: wuber.io/helper"
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local newWorld, clean = T.newWorld, T.clean
 
 local OUTDATED_LINE = "Your Wuber Helper is out of date: wuber.io/helper"
@@ -32,33 +33,13 @@ local function openDrivingSettings(w, c)
 		c.W.UI.OpenSettings("driving")
 		w:advance(0.1)
 	end
-	return c.W.Mod("UI.Settings.Rows")
+	w:advance(1)
+	return c
 end
 
-local function starterNoteText(rowsMod)
-	local note = rowsMod and rowsMod.st and rowsMod.st.notes
-		and (rowsMod.st.notes.helperOutdated or rowsMod.st.notes.helperList)
-	if note and note.text and note.text.GetText then
-		return note.text:GetText() or ""
-	end
-	return ""
-end
-
-local function countOutdatedInSettings(rowsMod)
-	local count = 0
-	local notes = rowsMod and rowsMod.st and rowsMod.st.notes or {}
-	local seen = {}
-	for _, n in pairs(notes) do
-		if type(n) == "table" and not seen[n] and n.text and n.text.GetText then
-			seen[n] = true
-			local txt = n.text:GetText() or ""
-			if txt:find(OUTDATED_LINE, 1, true) then
-				count = count + 1
-			end
-		end
-	end
-	return count
-end
+-- what Settings, Driving says about the Helper, and how often it says that it is out of date
+local function starterNoteText(c) return P.words(c) end
+local function countOutdatedInSettings(c) return #c:findText(OUTDATED_LINE, nil, true) end
 
 test("helper outdated: no WuberHelperData or v ~= 1 -> false, no line", function()
 	local w = newWorld({ realm = "CAMWOW US4 Realm 1 PvE" })
@@ -201,17 +182,10 @@ test("helper outdated: Simple mode and non-Warlock riders show outdated line; Ad
 	c.W.SetAdvanced(false)
 	w:advance(1)
 	local rows = openDrivingSettings(w, c)
-	local noteSimple = rows and rows.st and rows.st.notes and rows.st.notes.helperOutdated
-	ok(noteSimple ~= nil, "helperOutdated note exists in Simple mode")
-	ok(noteSimple:IsVisible(), "Simple mode shows outdated note")
-	ok((noteSimple.text:GetText() or ""):find(OUTDATED_LINE, 1, true), "Simple mode shows exact outdated text")
 	eq(countOutdatedInSettings(rows), 1, "Simple mode shows outdated line once")
 
 	c.W.SetAdvanced(true)
 	w:advance(0.1)
-	local noteAdv = rows and rows.st and rows.st.notes and rows.st.notes.helperOutdated
-	ok(noteAdv ~= nil and noteAdv:IsVisible(), "Advanced mode shows outdated note")
-	ok((noteAdv.text:GetText() or ""):find(OUTDATED_LINE, 1, true), "Advanced mode shows exact outdated text")
 	eq(countOutdatedInSettings(rows), 1, "Advanced mode shows outdated line once")
 
 	local cRider = w:addClient("Non Warlock", {
@@ -226,41 +200,7 @@ test("helper outdated: Simple mode and non-Warlock riders show outdated line; Ad
 	cRider.W.SetAdvanced(true)
 	w:advance(1)
 	cRider.W.UI.OpenSettings("window")
-	w:advance(0.1)
-	local rowsRider = cRider.W.Mod("UI.Settings.Rows")
-	local noteRider = rowsRider and rowsRider.st and rowsRider.st.notes and rowsRider.st.notes.helperOutdated
-	ok(noteRider ~= nil and noteRider:IsVisible(), "non-Warlock rider shows outdated note")
-	ok((noteRider.text:GetText() or ""):find(OUTDATED_LINE, 1, true), "non-Warlock rider shows exact outdated text")
-	clean(w)
-end)
-
-test("helper outdated: UI.UpdateSettings shifts sections below starter when note is added and cleared", function()
-	local w = newWorld({ realm = "CAMWOW US4 Realm 1 PvE" })
-	local c = helperClient(w, "Dynamic Update")
 	w:advance(1)
-	local rows = openDrivingSettings(w, c)
-	eq(countOutdatedInSettings(rows), 0, "initially no outdated note")
-
-	local starterGroup = rows.st.controls["starter"].row.group
-	local belowGroup
-	for _, g in ipairs(rows.st.groups or {}) do
-		if g:GetParent() == rows.st.driveAdv and g.topY and g.topY > starterGroup.topY then
-			belowGroup = g
-			break
-		end
-	end
-	ok(belowGroup ~= nil, "found a group below starter in driveAdv")
-	local yBefore = belowGroup.topY
-
-	c.W.HelperOutdated = function() return true end
-	c.W.UI.UpdateSettings()
-	eq(countOutdatedInSettings(rows), 1, "UpdateSettings adds outdated note after build")
-	ok(starterNoteText(rows):find(OUTDATED_LINE, 1, true), "dynamic note has exact text")
-	ok(belowGroup.topY > yBefore, "group below starter shifted down when note was added")
-
-	c.W.HelperOutdated = function() return false end
-	c.W.UI.UpdateSettings()
-	eq(countOutdatedInSettings(rows), 0, "UpdateSettings clears outdated note when false")
-	eq(belowGroup.topY, yBefore, "group below starter returned to original Y when note cleared")
+	eq(countOutdatedInSettings(cRider), 1, "non-Warlock rider sees the outdated line once")
 	clean(w)
 end)

@@ -1,6 +1,5 @@
--- 2.6.3 step 10c: Empty Home one button ("Tell me when a driver opens"), "More" menu
--- (Pin a bounty, Ping drivers, Why can't I see anyone?), and the wanted block
--- ("Wuber is looking for drivers. Got a Warlock, or a friend with one?" + Drive with Wuber + Tell a Warlock).
+-- Cases taken out of tests/r56/empty_home_one_button_test.lua when version 3 was split up: they look at the screens of the part "home" and nothing else,
+-- so that part may change them with its screen. A case for a bug players had goes only when a new test catches the same bug.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local TESTCHAR = T.TESTCHAR

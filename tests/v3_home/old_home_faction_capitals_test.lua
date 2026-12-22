@@ -1,5 +1,5 @@
--- The capitals Home falls back on are the rider's own side's. W.Faction() is the real one: only the game's
--- UnitFactionGroup is stood in.
+-- Cases taken out of tests/r56/home_faction_capitals_test.lua when version 3 was split up: they look at the screens of the part "home" and nothing else,
+-- so that part may change them with its screen. A case for a bug players had goes only when a new test catches the same bug.
 local T = ...
 local test, eq = T.test, T.eq
 local TESTCHAR = T.TESTCHAR

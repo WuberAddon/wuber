@@ -1,5 +1,5 @@
--- Earnings: the "Try <day> <hour>" chip needs a period with some activity (a ride or open minutes).
--- With 0 rides, 0g and 0 min open it used to show anyway (TryHours looks back a week).
+-- Cases taken out of tests/drive/earnings_try_test.lua when version 3 was split up: they look at the screens of the part "earnings" and nothing else,
+-- so that part may change them with its screen. A case for a bug players had goes only when a new test catches the same bug.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 

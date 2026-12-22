@@ -2,6 +2,7 @@
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 
 local function setupRiderAndDriver(opts)
 	opts = opts or {}
@@ -39,7 +40,6 @@ local function openConfirm(w, r, driverKey)
 	local UI = r.W.UI
 	UI.Show("confirm", driverKey)
 	w:advance(0.5)
-	return UI.state.screens.confirm
 end
 
 ---------------------------------------------------------------------------
@@ -53,7 +53,7 @@ test("mutation b5 ui rider confirm: Leave group button uses W.LeaveGroup, then C
 	local w, d, r = setupRiderAndDriver()
 	local origInGroup = r.W.InGroup
 	r.W.InGroup = function() return true end
-	local s = openConfirm(w, r, d.W.myKey)
+	openConfirm(w, r, d.W.myKey)
 	-- 1) W.LeaveGroup path
 	local origWLeave = r.W.LeaveGroup
 	local called = 0
@@ -61,7 +61,7 @@ test("mutation b5 ui rider confirm: Leave group button uses W.LeaveGroup, then C
 		called = called + 1
 		return true
 	end
-	r:clickOn(s.leave)
+	r:clickOn(P.button(r, "Leave group"))
 	eq(called, 1, "W.LeaveGroup called when present")
 
 	-- 2) C_PartyInfo.LeaveParty fallback
@@ -74,7 +74,7 @@ test("mutation b5 ui rider confirm: Leave group button uses W.LeaveGroup, then C
 			cpiCalled = cpiCalled + 1
 		end,
 	}
-	r:clickOn(s.leave)
+	r:clickOn(P.button(r, "Leave group"))
 	eq(cpiCalled, 1, "C_PartyInfo.LeaveParty called when W.LeaveGroup is absent")
 
 	-- 3) Global LeaveParty fallback
@@ -85,7 +85,7 @@ test("mutation b5 ui rider confirm: Leave group button uses W.LeaveGroup, then C
 	r.env.LeaveParty = function()
 		globalCalled = globalCalled + 1
 	end
-	r:clickOn(s.leave)
+	r:clickOn(P.button(r, "Leave group"))
 	eq(globalCalled, 1, "global LeaveParty called when C_PartyInfo.LeaveParty is absent")
 
 	r.env.LeaveParty = origGlobalLeave
@@ -100,8 +100,8 @@ end)
 -- guards Wuber/UI/Rider/Confirm.lua:386 (drop statement: Request OnClick skips UI.SyncSecure when not blocked)
 test("mutation b5 ui rider confirm: Request button fallback toasts block reason and syncs secure when unblocked", function()
 	local w, d, r = setupRiderAndDriver()
-	local s = openConfirm(w, r, d.W.myKey)
-	-- Hide secure overlay so clickOn hits s.request's own OnClick handler
+	openConfirm(w, r, d.W.myKey)
+	-- Hide secure overlay so the click lands on the drawn button itself
 	if r.env.WuberRequestButton then r.env.WuberRequestButton:Hide() end
 	local toasts = {}
 	local origToast = r.W.UI.Toast
@@ -113,12 +113,12 @@ test("mutation b5 ui rider confirm: Request button fallback toasts block reason 
 	-- Blocked case: rider becomes in_group after button was rendered active
 	local origInGroup = r.W.InGroup
 	r.W.InGroup = function() return true end
-	r:clickOn(s.request)
+	r:clickOn(P.request(r))
 	ok(#toasts >= 1 and toasts[#toasts].kind == "warn", "warning toast shown when blocked")
 	ok(toasts[#toasts].msg:find("group", 1, true) ~= nil, "in_group toast message shown: " .. tostring(toasts[#toasts].msg))
 	r.W.InGroup = origInGroup
 
-	-- Unblocked fallback case: click s.request directly when SyncSecure hasn't placed overlay
+	-- Unblocked fallback case: click the drawn button when SyncSecure hasn't placed overlay
 	local syncCalls = 0
 	local origSync = r.W.UI.SyncSecure
 	r.W.UI.SyncSecure = function()
@@ -126,7 +126,7 @@ test("mutation b5 ui rider confirm: Request button fallback toasts block reason 
 		return origSync()
 	end
 	toasts = {}
-	r:clickOn(s.request)
+	r:clickOn(P.request(r))
 	eq(syncCalls, 1, "UI.SyncSecure called when unblocked fallback is clicked")
 	ok(#toasts >= 1 and toasts[#toasts].msg == "One moment - click Request again", "re-click toast shown")
 
@@ -138,7 +138,7 @@ end)
 -- guards Wuber/UI/Rider/Confirm.lua:377 (swap or->and: in-combat Request failure loses BLOCK_TEXT[no] message)
 test("mutation b5 ui rider confirm: in-combat Request failure shows specific BLOCK_TEXT[no] toast", function()
 	local w, d, r = setupRiderAndDriver()
-	local s = openConfirm(w, r, d.W.myKey)
+	openConfirm(w, r, d.W.myKey)
 	if r.env.WuberRequestButton then r.env.WuberRequestButton:Hide() end
 	local toasts = {}
 	local origToast = r.W.UI.Toast
@@ -150,7 +150,7 @@ test("mutation b5 ui rider confirm: in-combat Request failure shows specific BLO
 	local origReq = r.W.RequestRide
 	r.env.InCombatLockdown = function() return true end
 	r.W.RequestRide = function() return nil, "paused" end
-	r:clickOn(s.request)
+	r:clickOn(P.request(r))
 	r.env.InCombatLockdown = origCombat
 	r.W.RequestRide = origReq
 	r.W.UI.Toast = origToast

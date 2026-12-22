@@ -3,6 +3,7 @@
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 
 local function openHome(opts)
 	opts = opts or {}
@@ -26,8 +27,7 @@ local function openHome(opts)
 	end
 	UI.Toggle(true)
 	w:advance(2.5)
-	local s = UI.state and UI.state.screens and UI.state.screens.home
-	return w, c, W, UI, s
+	return w, c, W, UI
 end
 
 local function hoverBody(c, region)
@@ -49,7 +49,7 @@ end
 -- guards Wuber/UI/Rider/Home.lua:935 (drop statement: clicking main button in raid mode does nothing)
 -- guards Wuber/UI/Rider/Home.lua:944 (return -> nil: main button raid tooltip body missing)
 test("mutation b5 ui rider home: main button in raid mode asks, cancels, and shows tooltip", function()
-	local w, c, W, UI, s = openHome()
+	local w, c, W, UI = openHome()
 	local DR = W.Drive
 	local origHere = DR.RaidHere
 	local origAsk = DR.RaidAsk
@@ -69,21 +69,25 @@ test("mutation b5 ui rider home: main button in raid mode asks, cancels, and sho
 
 	UI.Refresh(true)
 	w:advance(1)
-	ok(H.visible(s.main) and s.main.mode == "raid", "main button is in raid mode")
+	-- the button that puts you on the raid's list, and the one that takes you off it: whichever is drawn, pressed as a player would
+	local function press()
+		c:clickOn(P.button(c, "Request a summon") or P.button(c, "Cancel request") or error("no button for the raid's list: " .. P.words(c)))
+	end
+	ok(P.button(c, "Request a summon"), "Home offers the raid's summon")
 
 	-- Tooltip in raid mode
-	local body = hoverBody(c, s.main)
+	local body = hoverBody(c, P.button(c, "Request a summon"))
 	ok(type(body) == "string" and body:find("summon list", 1, true) ~= nil, "raid main button tooltip explains summon list")
 
 	-- Click to ask (success)
-	c:clickOn(s.main)
+	press()
 	w:advance(1)
 	eq(asked, 1, "clicking main button in raid mode calls RaidAsk")
 	ok(toasts[#toasts] and toasts[#toasts].msg:find("Asked", 1, true) ~= nil, "success toast shown")
 
 	-- Click to ask (failure)
 	askOk, askWhy = false, "full"
-	c:clickOn(s.main)
+	press()
 	w:advance(1)
 	eq(asked, 2, "RaidAsk called again")
 	eq(toasts[#toasts].msg, "full", "failure reason toasted")
@@ -91,7 +95,7 @@ test("mutation b5 ui rider home: main button in raid mode asks, cancels, and sho
 	-- Click when queued -> cancel
 	queued = true
 	UI.Refresh(true)
-	c:clickOn(s.main)
+	press()
 	w:advance(1)
 	eq(cancelled, 1, "clicking main button when queued calls RaidCancel")
 	ok(toasts[#toasts] and toasts[#toasts].msg:find("off the summon list", 1, true) ~= nil, "cancel toast shown")
@@ -110,7 +114,7 @@ end)
 -- guards Wuber/UI/Rider/Home.lua:655 (drop statement: cooldown toast missing)
 -- guards Wuber/UI/Rider/Home.lua:657 (drop statement: generic ping failure toast missing)
 test("mutation b5 ui rider home: Ping drivers button handles SendChannel fallback, offline, cooldown and error", function()
-	local w, c, W, UI, s = openHome()
+	local w, c, W, UI = openHome()
 	local origPing = W.Ping
 	local origSend = W.SendChannel
 	local origToast = UI.Toast
@@ -124,12 +128,15 @@ test("mutation b5 ui rider home: Ping drivers button handles SendChannel fallbac
 	local sent = {}
 	W.Ping = nil
 	W.SendChannel = function(msg) sent[#sent + 1] = msg end
-	s.empty:Show()
-	s.empty.moreOpen = true
-	UI.Refresh(true)
+	if not P.button(c, "Ping drivers") then c:clickText("More") end
 	w:advance(0.5)
-	s.empty.ping:SetActive(true)
-	c:clickOn(s.empty.ping)
+	local function ping()
+		W.UI.state.pingAt = nil
+		UI.Refresh(true)
+		w:advance(0.2)
+		c:clickOn(P.button(c, "Ping drivers") or error("no Ping drivers button: " .. P.words(c)))
+	end
+	ping()
 	eq(sent[1], "Q", "SendChannel('Q') called when W.Ping is absent")
 	ok(toasts[#toasts].msg:find("Asked every driver", 1, true) ~= nil, "fallback ping treated as ok")
 
@@ -137,20 +144,20 @@ test("mutation b5 ui rider home: Ping drivers button handles SendChannel fallbac
 	local realOn, realCant = W.OnNetwork, W.net.cantSend
 	W.OnNetwork, W.net.cantSend = function() return false end, true
 	W.Ping = function() return false, "offline" end
-	c:clickOn(s.empty.ping)
+	ping()
 	ok(toasts[#toasts].msg:find("Can't send right now", 1, true) ~= nil, "offline toast shown")
 	W.OnNetwork, W.net.cantSend = realOn, realCant
 
 	-- Cooldown number
 	UI.state.pingAt = nil
 	W.Ping = function() return false, "5" end
-	c:clickOn(s.empty.ping)
+	ping()
 	ok(toasts[#toasts].msg:find("5 s", 1, true) ~= nil, "cooldown toast shown")
 	ok(UI.state.pingAt ~= nil, "pingAt updated from cooldown")
 
 	-- Generic failure
 	W.Ping = function() return false, "busy" end
-	c:clickOn(s.empty.ping)
+	ping()
 	ok(toasts[#toasts].msg:find("Can't ping right now", 1, true) ~= nil, "generic ping failure toast shown")
 
 	W.Ping = origPing

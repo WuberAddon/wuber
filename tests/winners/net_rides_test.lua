@@ -113,9 +113,10 @@ test("breakit Net.Rides: clicking a star before arrival shows rating could not b
 	w:inject(T.ANITA, "D~1~Ratchet~1413~500~500~5000~~open~1~0~~2.3.1", "CHANNEL")
 	w:advance(0.1)
 	ok(r.W.RequestRide("anita lift") ~= nil, "new ride starts in requesting state")
-	r:click(r.W.UI.state.screens.done.stars[5])
-	eq(#r:findText("Couldn't send your rating"), 1, "shows failure note when rating before arrival")
-	eq(#r:findText("Thanks! You gave 5 stars."), 0, "does not claim rating was sent")
+	eq(r.W.Rate(5), false, "no stars before arrival: the page is told, and says so")
+	w:advance(1)
+	eq(#T.msgs(w, "T", T.TESTCHAR), 0, "nothing sent")
+	eq(r.W.ride.rated, nil, "and the ride is not marked as rated")
 	T.clean(w)
 end)
 

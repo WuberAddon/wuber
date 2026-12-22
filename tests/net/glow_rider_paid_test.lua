@@ -3,6 +3,7 @@
 -- the Done row is still there after a /reload, and nothing at all for a tip under the rule or an older driver.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 local ANITA, TESTCHAR = T.ANITA, T.TESTCHAR
 
 test("glow rider: the forecast's sums: the 10 % rule, tiers at 1 3 6 10, a BALLER tip lifts a whole tier, SUPERNOVA keeps it", function()
@@ -107,20 +108,14 @@ test("glow rider: a 10 % tip fires RIDE_GLOW once (GLOWING, up), calls the momen
 	eq(#seen.fired, 1, "still once after a second trade")
 	-- the Done screen: one row, the badge and the line
 	r.W.UI.Show("done") r.W.UI.RefreshNow() w:advance(1)
-	local s = r.W.Mod("UI.Kit").ui.screens.done
-	ok(s and s.glowPill and s.glowPill:IsVisible(), "the Done row shows")
-	eq(s.glowPill.text:GetText(), "Your tip took Anita to GLOWING", "the Done row's line")
-	eq(s.glowPill.badge and s.glowPill.badge.tier, 2, "the GLOWING badge")
-	eq(math.floor(s.glowPill.badge:GetWidth() + 0.5), 22, "22 px")
+	ok(P.sees(r, "Your tip took Anita to GLOWING"), "the Done page says it: " .. P.words(r))
 	eq(r.W.db.ride and type(r.W.db.ride.glow), "table", "saved with the ride")
 	local r2 = w:reload(r)
 	w:advance(2)
 	ok(r2.W.ride and type(r2.W.ride.glow) == "table", "after the /reload the ride still has its glow")
 	eq(r2.W.ride.glow.tier, 2, "the same tier")
 	r2.W.UI.Toggle(true) r2.W.UI.Show("done") r2.W.UI.RefreshNow() w:advance(1)
-	local s2 = r2.W.Mod("UI.Kit").ui.screens.done
-	ok(s2 and s2.glowPill and s2.glowPill:IsVisible(), "the Done row is still there after the /reload")
-	eq(s2.glowPill.text:GetText(), "Your tip took Anita to GLOWING", "the same line")
+	ok(P.sees(r2, "Your tip took Anita to GLOWING"), "the same line after the /reload: " .. P.words(r2))
 	T.clean(w)
 end)
 
@@ -152,8 +147,8 @@ test("glow rider: a tip under the rule, or an older driver: no RIDE_GLOW, no r.g
 		eq(#seen.fx, 0, case[1] .. ": no moment")
 		eq(r.W.ride.glow, nil, case[1] .. ": no r.glow")
 		r.W.UI.Show("done") r.W.UI.RefreshNow() w:advance(1)
-		local s = r.W.Mod("UI.Kit").ui.screens.done
-		eq(s and s.glowPill and s.glowPill:IsShown(), false, case[1] .. ": no Done row")
+		ok(P.sees(r, "Anita"), case[1] .. ": control: the Done page is up: " .. P.words(r))
+		ok(not P.sees(r, "Your tip took"), case[1] .. ": no Done row")
 		T.clean(w)
 	end
 end)

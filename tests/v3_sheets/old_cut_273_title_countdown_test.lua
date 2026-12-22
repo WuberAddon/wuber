@@ -1,4 +1,5 @@
--- 2.6.2 step 05b: the Shift complete card counts down to the next title.
+-- Cases taken out of tests/r56/cut_273_title_countdown_test.lua when version 3 was split up: they look at the screens of the part "sheets" and nothing else,
+-- so that part may change them with its screen. A case for a bug players had goes only when a new test catches the same bug.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
 

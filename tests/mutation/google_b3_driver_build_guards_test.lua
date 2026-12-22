@@ -2,6 +2,7 @@
 -- Each test guards one line that no other test noticed when it was broken. Loaded by tests/run.lua with its helper table T.
 local T = ...
 local test, eq, ok = T.test, T.eq, T.ok
+local P = dofile(T.dir .. "/lib/player.lua")(T) -- what the player sees and presses
 
 local function openConsole(w, a, raid)
 	T.openDrive(a)
@@ -13,7 +14,6 @@ local function openConsole(w, a, raid)
 	end
 	a.W.Driver.RefreshNow()
 	w:advance(1)
-	return a.W.Driver.ui.console
 end
 
 -- guards Wuber/UI/Driver/Build.lua:366 (== to ~= on IsShiftKeyDown in v.skip OnClick)
@@ -24,9 +24,9 @@ test("mutation b3 driver build: plain click on Skip removes rider without blocki
 	T.settle(w)
 	a.W.Drive.Request(T.BOB, "whisper", "123")
 	w:advance(1)
-	local v = openConsole(w, a)
+	openConsole(w, a)
 	a.env.IsShiftKeyDown = function() return false end
-	v.skip:GetScript("OnClick")(v.skip)
+	a:clickOn(P.button(a, "Skip") or error("no Skip button: " .. P.words(a)))
 	w:advance(1)
 	eq(a.W.Drive.db.blocklist[a.W.Key(T.BOB)], nil, "plain Skip does not add rider to blocklist")
 	T.clean(w)
@@ -41,9 +41,9 @@ test("mutation b3 driver build: shift-click on Skip toasts that the rider was sk
 	T.settle(w)
 	a.W.Drive.Request(T.BOB, "whisper", "123")
 	w:advance(1)
-	local v = openConsole(w, a)
+	openConsole(w, a)
 	a.env.IsShiftKeyDown = function() return true end
-	v.skip:GetScript("OnClick")(v.skip)
+	a:clickOn(P.button(a, "Skip") or error("no Skip button: " .. P.words(a)))
 	w:advance(1)
 	ok(a.W.Drive.db.blocklist[a.W.Key(T.BOB)] ~= nil, "control: shift-Skip added rider to blocklist")
 	ok(#a:findText("is skipped and blocked", false, true) > 0, "toast says rider is skipped and blocked")
