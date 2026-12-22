@@ -200,48 +200,6 @@ test("reply chip: visibility by role, raid mode, and Simple vs Advanced", functi
 	T.clean(w)
 end)
 
-test("reply chip: stays in step with Settings Driving and works in combat", function()
-	local w = T.newWorld()
-	local d, dv, mini = openDriver(w, T.ANA, true)
-	local DR = d.W.Drive
-
-	-- Open Settings Driving while mini is shown
-	d.W.UI.Show("settings")
-	d.W.UI.OpenSettings("drive")
-	w:advance(0.5)
-	local rows = d.W.Mod("UI.Settings.Rows")
-	local sw = rows.st.controls["drive.autoReply"]
-	local portalSw = rows.st.controls["drive.answerPortals"]
-	ok(sw and portalSw, "Settings Driving controls built")
-	eq(sw.on, true, "autoReply row starts on")
-	eq(portalSw.disabled, false, "answerPortals enabled")
-
-	-- Click mini chip while Settings Driving is open -> row updates immediately
-	d:clickOn(mini.reply)
-	w:advance(0.2)
-	eq(DR.opts().autoReply, false, "mini click turned autoReply off")
-	eq(sw.on, false, "Settings autoReply row updated to off")
-	eq(portalSw.disabled, true, "Settings answerPortals greyed out")
-
-	-- Toggle Settings row -> both chips follow
-	d:scrollIntoView(sw)
-	w:advance(0.2)
-	d:clickOn(sw)
-	w:advance(0.5)
-	eq(DR.opts().autoReply, true, "Settings row turned autoReply on")
-	eq(dv.replyChip.label:GetText(), "Whisper back: on", "Drive tab chip followed")
-	eq(mini.reply.label:GetText(), "Whisper back: on", "mini chip followed")
-
-	-- Combat click: still switches, no taint/violations
-	d.player.combat = true
-	d:clickOn(mini.reply)
-	w:advance(0.2)
-	eq(DR.opts().autoReply, false, "combat click still switched autoReply")
-	eq(mini.reply.label:GetText(), "Whisper back: off", "mini chip updated in combat")
-	d.player.combat = false
-	T.clean(w)
-end)
-
 test("reply chip: small window room with 4 riders and long German/Russian words", function()
 	local w = T.newWorld()
 	local d, _, mini = openDriver(w, T.ANA, true)

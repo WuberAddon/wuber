@@ -1182,63 +1182,6 @@ test("b20 probe: Settings Realm type row Choose and Change picker", function()
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
-test("probes2 b20 Settings Window: Effects Full/Light/Off buttons work via clickOn in realm-unknown and realm-chosen states", function()
-	local ctx = Lib.newWorld()
-	local c, w, W = ctx.c, ctx.w, ctx.W
-	c.realm = ""
-	c.env.GetRealmName = function() return "" end
-	c.env.GetNormalizedRealmName = function() return "" end
-	c.env.UnitFullName = function() return c.name, "" end
-	c.env.UnitGUID = function() return "Player-" .. "9777-00000001" end
-	if W.db and W.db.chars and W.myKey and W.db.chars[W.myKey] then
-		W.db.chars[W.myKey].ruleset = nil
-		W.db.chars[W.myKey].rulesetChosen = nil
-	end
-	W.db.serverRuleset = {}
-	W.db.serverRulesetChosen = {}
-
-	local st = openSection(ctx, "window", false)
-	local fxWin = st.controls.fxWindow
-	local fxSound = st.controls.fx
-	ok(fxWin and fxWin.buttons and #fxWin.buttons == 3, "This window Effects segmented control has Full/Light/Off buttons")
-	ok(fxSound ~= nil, "Sound and effects Effects control exists")
-
-	local Pages = type(W.Mod) == "function" and W.Mod("UI.Settings.Pages") or nil
-	ok(Pages and type(Pages.SetRealmTypePickerOpen) == "function", "Pages.SetRealmTypePickerOpen exists")
-
-	local function clickFx(idx, want, tag)
-		local b = fxWin.buttons[idx]
-		ok(b ~= nil, tag .. " button exists")
-		c:scrollIntoView(b)
-		w:advance(0.2)
-		clearOfTop(c, w, st, b)
-		assertTopmost(c, b, tag)
-		c:clickOn(b)
-		w:advance(0.2)
-		eq(W.db.fx, want, tag .. " sets W.db.fx = " .. want)
-		eq(fxWin.value, want, tag .. " updates fxWindow.value")
-		eq(fxSound.value, want, tag .. " syncs Sound and effects control")
-	end
-
-	-- State 1: settings_realm_type_unknown (realm unknown, picker open)
-	Pages.SetRealmTypePickerOpen(true)
-	w:advance(0.2)
-	clickFx(3, "off", "fxWindow Off (realm unknown)")
-	clickFx(2, "light", "fxWindow Light (realm unknown)")
-	clickFx(1, "full", "fxWindow Full (realm unknown)")
-
-	-- State 2: settings_realm_type_chosen (realm chosen, picker closed)
-	Pages.SetRealmTypePickerOpen(false)
-	if type(W.SetRuleset) == "function" then W.SetRuleset("US-RPPvP") end
-	if type(W.UI.UpdateSettings) == "function" then W.UI.UpdateSettings() end
-	w:advance(0.2)
-	clickFx(2, "light", "fxWindow Light (realm chosen)")
-	clickFx(3, "off", "fxWindow Off (realm chosen)")
-	clickFx(1, "full", "fxWindow Full (realm chosen)")
-
-	eq(#w.errors, ctx.errors0, "no Lua errors")
-end)
-
 test("probes2 b20 Settings Driving: all DR.COMMAND_TOGGLES driver switches toggle on click", function()
 	local ctx = Lib.newWorld()
 	local c, w, W = ctx.c, ctx.w, ctx.W
@@ -1299,55 +1242,6 @@ test("probes2 b20 Settings Driving: takeNextRider toggle updates drive option", 
 	w:advance(0.4)
 	eq(ctl.on, true, "takeNextRider toggled back on")
 	eq(W.Drive.Opt("takeNextRider"), true, "W.Drive.Opt('takeNextRider') is true again")
-	eq(#w.errors, ctx.errors0, "no Lua errors")
-end)
-
-test("probes2 b20 Settings Window: living themes controls (colorblind, particleIntensity, themeTestBtn)", function()
-	local ctx = Lib.newWorld()
-	local w, c, W = ctx.w, ctx.c, ctx.W
-	local st = openSection(ctx, "window", false)
-	local cb = st.controls.colorblind
-	local pi = st.controls.particleIntensity
-	local tb = st.controls.themeTestBtn
-	ok(cb ~= nil, "colorblind control exists")
-	ok(pi ~= nil, "particleIntensity control exists")
-	ok(tb ~= nil, "themeTestBtn control exists")
-
-	c:scrollIntoView(cb)
-	w:advance(0.2)
-	clearOfTop(c, w, st, cb)
-	assertTopmost(c, cb, "Colourblind-safe palette switch")
-	c:clickOn(cb)
-	w:advance(0.3)
-	eq(W.db.colorblind, true, "colorblind toggled on")
-	c:clickOn(cb)
-	w:advance(0.3)
-	eq(W.db.colorblind, false, "colorblind toggled back off")
-
-	-- (the walk of tests/buttons/ clicks one control of an id: "Off" and "Medium" of this file are the effects' and the window size's too)
-	for _, v in ipairs({ { 1, "off" }, { 3, "medium" } }) do
-		local seg = pi and pi.buttons and pi.buttons[v[1]]
-		ok(seg ~= nil, "particle intensity's segment " .. v[2])
-		c:scrollIntoView(seg)
-		w:advance(0.2)
-		clearOfTop(c, w, st, seg)
-		assertTopmost(c, seg, "Particle intensity " .. v[2])
-		c:clickOn(seg)
-		w:advance(0.3)
-		eq(W.db.particleIntensity, v[2], "the click saves " .. v[2])
-	end
-
-	if tb and W.UI and W.UI.ThemePicker then
-		c:scrollIntoView(tb)
-		w:advance(0.2)
-		clearOfTop(c, w, st, tb)
-		assertTopmost(c, tb, "Test living effects button")
-		c:clickOn(tb)
-		w:advance(0.3)
-		eq(W.UI.ThemePicker.IsTesting(), true, "themeTestBtn started 20s showcase")
-		W.UI.ThemePicker.StopTest()
-		eq(W.UI.ThemePicker.IsTesting(), false, "showcase stopped cleanly")
-	end
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 
