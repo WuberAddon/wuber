@@ -188,10 +188,14 @@ test("perf console refresh: after many changes the console looks as a console pa
 			if wide == false and s.wide == nil then s.wide = false end
 			if wide == false and step[1] == "the window wide again" then s.wide = false end
 			used.put(s)
+			settle(used.D)
+			used.w:advance(0.05) -- (the empty page's portal comes a frame after its words)
 			local got = settle(used.D)
 			-- the same state in a new world, painted once (a few refreshes only for the strip to settle)
 			local fresh = world(s.wide ~= false)
 			fresh.put(s)
+			settle(fresh.D)
+			fresh.w:advance(0.05)
 			same(settle(fresh.D), got, ("step %d (%s), %s"):format(i, step[1], wide and "wide" or "narrow"), i >= 14)
 			fresh.w:advance(0) -- (the other world is dropped here)
 			T.clean(fresh.w)

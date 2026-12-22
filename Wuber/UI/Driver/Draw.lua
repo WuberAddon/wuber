@@ -206,6 +206,7 @@ local function askedData(out)
 	setTip(out, W.L["Riders looking"], W.L["Wuber players who asked for a driver in the last 10 minutes, each counted once. Wuber does not know where riders stand: a zone shows only when a rider asked you for a summon to a place in it."])
 	return out.text and out or nil
 end
+-- (at: the clock the page is drawn with; the ten-minute card, drawn before this with the same one, has settled its timer by then)
 local function once(stay, at)
 	if not stay then return nil end
 	local ten, BZ = D.TenMoreInfo and D.TenMoreInfo(at) or nil, W.BusyZones
@@ -982,11 +983,19 @@ parts.empty = {
 		local f, c = stack(parent, nil, 3)
 		if v.empty then v.empty:Hide() end -- (the one UI.Driver.Build still makes)
 		v.empty = f
-		f.portal = W.FX and W.FX.Portal and W.FX.Portal(c.body, PORTAL, { ring = true }) or nil
-		if f.portal then c:Row({ f.portal }, { align = "CENTER" }) end
+		-- (the portal is most of what the page is made of: it comes a frame later, in the place kept for it)
+		f.spot = CreateFrame("Frame", nil, c.body)
+		f.spot:SetSize(PORTAL, PORTAL)
+		c:Row({ f.spot }, { align = "CENTER" })
+		W.After(0, function()
+			f.portal = W.FX and W.FX.Portal and W.FX.Portal(f.spot, PORTAL, { ring = true }) or nil
+			if not f.portal then return end
+			f.portal:SetPoint("CENTER", f.spot, "CENTER")
+			f.portal:Set({ open = f.pulse.running and 0.6 or 0 })
+			if f.pulse.running then f.portal:Play() else f.portal:Stop() end
+		end)
 		f.text = c:Add(T.Text(c.body, "heading", "white", "CENTER", "bold"), { gap = "gap.usual" })
 		f.sub = c:Add(T.Text(c.body, "sub", "quiet", "CENTER", "regular"))
-		f.tip = c:Add(T.Text(c.body, "caption", "quiet", "CENTER", "regular"), { gap = "gap.usual" })
 		-- (f.pulse: what UI.Driver.Build and the Lab ask whether it moves)
 		local pulse = { running = false }
 		function pulse.Start() pulse.running = true if f.portal then f.portal:Play() end end
@@ -1002,7 +1011,8 @@ parts.empty = {
 		if not T.Changed(f, d, EMPTY) then return false end
 		words(f.text, d.title)
 		words(f.sub, d.sub)
-		words(f.tip, d.tip)
+		if d.tip and not f.tip then f.tip = f.column:Add(T.Text(f.column.body, "caption", "quiet", "CENTER", "regular"), { gap = "gap.usual" }) end
+		if f.tip then words(f.tip, d.tip) end
 		return true
 	end,
 	off = function(f) if f.pulse.running then f.pulse.Stop() end end,
@@ -1493,7 +1503,13 @@ local function drawBusiness(v, y, places)
 	for _, name in ipairs(LINKS) do key = key .. (d[name] and "1" or "0") end
 	if v.linksFor ~= key then
 		v.linksFor = key
+		-- (a row that comes or goes lays the whole card out: once for all of them)
+		local g = v.business
+		local lay = g.Layout
+		g.Layout = function(self) return self.height or 0 end
 		for _, name in ipairs(LINKS) do if links[name] then links[name]:SetShown(d[name]) end end
+		g.Layout = lay
+		g:Layout()
 	end
 	local p = links.places
 	if d.places and p and p.SetValue then
@@ -1515,10 +1531,10 @@ local function drawBusiness(v, y, places)
 		g.bg, g.edge = g.surface.fill, g.surface.edge
 		T.SetFont(v.businessHead, "heading", "bold")
 		words(v.businessHead, W.L["Your business"], "white")
+		v.businessHead:ClearAllPoints()
+		v.businessHead:SetPoint("TOPLEFT", g, "TOPLEFT", 4, GAP.head)
 	end
-	y = y + GAP.above
-	T.PlaceOnce(v.businessHead, "TOPLEFT", v.scroll.content, "TOPLEFT", PAD + 4, -y)
-	y = y + GAP.head
+	y = y + GAP.above + GAP.head
 	T.PlaceOnce(v.business, "TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
 	return y + (N(v.business.height) or 0)
 end
