@@ -194,7 +194,7 @@ test("ui.rider.booking: a long verdict (Flying is 49s 50c cheaper, about 3 min s
 	local w = T.newWorld()
 	local r = T.rider(w)
 	local Mod = r.W.Mod("UI.Rider.Booking")
-	local info = { timeSaved = 180, fare = 9000, flightCost = 4050, flyAbout = true, flySecs = 600, wait = 120, rate = 1 }
+	local info = { timeSaved = 180, fare = 9000, flightCost = 4050, flyAbout = true, flySecs = 600, wait = 120, rate = 1, line = "about 1 min back" }
 	local text = Mod.Verdict(info, -9000)
 	eq(text, "Flying is 49s 50c cheaper, about 3 min slower", "two amounts read as one money, no coin icons")
 	for _, size in ipairs({ { 324, 88 }, { 324, 96 }, { 324, 62 } }) do
@@ -207,12 +207,18 @@ test("ui.rider.booking: a long verdict (Flying is 49s 50c cheaper, about 3 min s
 		ok(not H.truncation(dial.verdict), "verdict not cut at " .. tag)
 		ok(wraps(dial.verdict), "wraps rather than shrinks at " .. tag)
 		ok(dial.verdict.wuberPx >= 11, "not shrunk below 11 at " .. tag)
-		ok(near(dial:GetHeight(), size[2] + dial.extra, 0.01), "the dial grew by what the second line needs at " .. tag)
+		ok((dial.extra > 0 or size[2] <= 88) and near(dial:GetHeight(), size[2] + dial.extra, 0.01), "the dial is as tall as its words need (the full form grew for the second line) at " .. tag)
 		local dr, vr, lr = H.rect(dial), H.rect(dial.verdict), H.rect(dial.line)
 		ok(vr.b >= dr.b - 0.5 and (not dial.line:IsShown() or lr.b >= dr.b - 0.5), "verdict and line inside the dial at " .. tag .. ": " .. vr.b .. " / " .. lr.b .. " vs " .. dr.b .. " (verdict h " .. vr.h .. ")")
 		-- (the fake game draws a label one line tall: work out where two lines of verdict end)
 		local _, _, _, _, top = dial.verdict:GetPoint(1)
 		ok(-top + dial.verdict.wuberMeasure.height <= dial:GetHeight() + 0.5, "two verdict lines fit the dial at " .. tag .. ": " .. -top .. " + " .. dial.verdict.wuberMeasure.height .. " vs " .. dial:GetHeight())
+		ok(dial.line:IsShown() or size[2] == 62, "the small line shows, but for the flattest card, at " .. tag)
+		if dial.line:IsShown() then
+			local _, _, _, _, under = dial.line:GetPoint(1)
+			ok(-under >= -top + dial.verdict.wuberMeasure.height - 0.5, "the small line starts under both verdict lines at " .. tag)
+			ok(-under + dial.line.wuberMeasure.height <= dial:GetHeight() + 0.5, "two verdict lines and the small line fit the dial at " .. tag .. ": " .. -under .. " + " .. dial.line.wuberMeasure.height .. " vs " .. dial:GetHeight())
+		end
 	end
 	T.clean(w)
 end))

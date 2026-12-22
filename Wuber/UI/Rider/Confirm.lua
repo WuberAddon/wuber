@@ -1182,9 +1182,12 @@ function Mod.foldedAbout(s, blocks, d, again)
 	local save = 0
 	if (s.headExtra or 0) == 0 then
 		for _, b in ipairs(blocks) do
-			-- b.h already includes the wrapped verdict line (dial.extra), which the short card keeps
-			local short = Mod.DIAL_SHORT + (s.dial and s.dial.extra or 0)
-			if b.frame == s.dial and b.h > short then save = save + b.h - short end
+			-- (3.0.0) the short card says how tall its words make it: what they need beyond it is not what they need beyond 88
+			if b.frame == s.dial then
+				s.dial:SetSize(INNER, Mod.DIAL_SHORT)
+				save = save + math.max(0, b.h - Mod.DIAL_SHORT - (s.dial.extra or 0))
+				s.dial:SetSize(INNER, 88)
+			end
 			if b.frame == s.pvp and b.h > Mod.PVP_COMPACT then save = save + b.h - Mod.PVP_COMPACT end
 		end
 	end

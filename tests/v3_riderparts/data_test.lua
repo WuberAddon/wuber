@@ -168,3 +168,58 @@ test("v3 riderparts: Leave group leaves, or says that only the game's menu can",
 	eq(fine, false) eq(why, "game") eq(said, "Leave your group from your portrait menu")
 	T.clean(w)
 end)
+
+-- a driver on the page, and what the card says of them
+local function driverWorld(o)
+	local w, r, W, Mod = world()
+	W.TravelSaved = function() return o.fly, "same continent", true end
+	W.FlightTime = function() return o.fly, "own" end
+	W.FlightCost = function() return o.coins, true, 1 end
+	W.OwnWay = function() return o.own end
+	local function says(d)
+		d.name, d.key, d.dest, d.price, d.team, d.heard = "Mia Runner", "mia runner", "Undercity", o.price, 3, r.env.GetServerTime()
+		W.drivers["mia runner"] = d
+		return Mod.Data({ view = "compare", driver = W.UI.Driver("mia runner") })
+	end
+	return w, says, Mod
+end
+
+test("v3 riderparts: what a summon saves counts the riders before you", function()
+	local w, says = driverWorld({ fly = 600, coins = 2300, price = 5000 })
+	eq(says({ state = "open", queue = 0, avgSummon = 90 }).verdict, "Summon wins by 9 min", "nobody before you: one summon")
+	eq(says({ state = "open", queue = 0, ahead = 1, avgSummon = 90 }).verdict, "Summon wins by 7 min", "one before you: two")
+	eq(says({ state = "open", queue = 0, ahead = 2, avgSummon = 90 }).verdict, "Summon wins by 6 min", "two before you: three")
+	T.clean(w)
+	w, says = driverWorld({ fly = 180, coins = 2300, price = 5000 })
+	local one = says({ state = "open", queue = 0, avgSummon = 90 })
+	ok(one.share > 0.4, "control: a short flight, a driver who is free")
+	local d = says({ state = "open", queue = 0, ahead = 2, avgSummon = 90 })
+	eq(d.sumTime, "2 ahead of you")
+	eq(d.verdict, "Flying is 27s cheaper", "three summons take longer than the flight: nothing is said to be faster")
+	ok(d.share < one.share, "and the knob goes towards flying")
+	T.clean(w)
+end)
+
+test("v3 riderparts: a flight path you lack: the saving and the tooltip count the riders before you", function()
+	local own = { state = "walk", from = "Thunder Bluff", flight = 420, ride = 660, total = 1080 }
+	local w, says, Mod = driverWorld({ fly = 1080, coins = nil, price = 20000, own = own })
+	local d = says({ state = "open", queue = 0, avgSummon = 45 })
+	eq(d.verdict, "Saves at least 17 min") ok(d.tip:find("By summon: 2g, usually about 45 sec.", 1, true), "a driver who is free: their usual time: " .. d.tip)
+	d = says({ state = "open", queue = 0, ahead = 2, avgSummon = 90 })
+	eq(d.verdict, "Saves at least 13 min", "18 min less three summons of 90 sec")
+	ok(d.tip:find("Summon: 2g · 2 ahead of you.", 1, true) and not d.tip:find("usually", 1, true), "no time promised: " .. d.tip)
+	d = says({ state = "busy", queue = 0, avgSummon = 45 })
+	ok(d.tip:find("Summon: 2g. ", 1, true) and not d.tip:find("usually", 1, true), "a busy driver: " .. d.tip)
+	T.clean(w)
+end)
+
+test("v3 riderparts: a busy or paused driver promises no wait, however short the queue", function()
+	local w, says, Mod = driverWorld({ fly = 540, coins = 2300, price = 5000 })
+	for _, state in ipairs({ "busy", "paused" }) do
+		local d = says({ state = state, queue = 0, avgSummon = 45 })
+		eq(d.sumTime, nil, state .. ": no time") eq(d.sumCostShort, "50s", state .. ": the price alone")
+	end
+	eq(says({ state = "open", queue = 0, avgSummon = 45 }).sumTime, "45 sec", "an open one does")
+	eq(Mod.Data({ view = "compare", driver = { dest = "Undercity", price = 5000, queue = 0, avgSummon = 45 } }).sumTime, "45 sec", "and numbers without a state")
+	T.clean(w)
+end)

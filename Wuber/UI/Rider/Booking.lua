@@ -197,14 +197,16 @@ local function waitText(sec)
 end
 
 -- (2.7.0 time is gold) "On your own: fly to X, about 7 min, then ride at least 11 min." / "By summon: 12g,
--- usually about 2 min." for a trip whose flight path the character lacks (info.own).
+-- usually about 2 min." for a trip whose flight path the character lacks (info.own). A summon whose wait nobody knows has no time
+-- there either: "Summon: 12g · 2 ahead of you."
 function Mod.OwnLines(info)
 	local own = info and info.own
 	if not own or own.state ~= "walk" then return nil end
 	local from = W.PlaceLabel(own.from)
 	local mine = own.about and W.Lf("On your own: fly to %s, about %s, then ride at least %s.", from, duration(own.flight), duration(own.ride))
 		or W.Lf("On your own: fly to %s, %s, then ride at least %s.", from, duration(own.flight), duration(own.ride))
-	return mine, W.Lf("By summon: %s, usually about %s.", money(info.fare), waitText(info.wait or info.ready))
+	if info.wait then return mine, W.Lf("By summon: %s, usually about %s.", money(info.fare), waitText(info.wait)) end
+	return mine, W.L["Summon"] .. ": " .. money(info.fare) .. (info.ahead and " · " .. W.Lf("%d ahead of you", info.ahead) or "") .. "."
 end
 
 local function smallPrint()
@@ -270,15 +272,17 @@ function Mod.DialInfo(d, total, opts)
 	local ready = call(UI.SummonWait, d)
 	local wait, waitKnown = N(opts.wait), false
 	-- (the page's view of a driver leaves out how many riders are before you: her own row says it)
+	local open = d.state == nil or d.state == "open" -- (numbers made by hand have no state)
 	local before = N(d.ahead) or type(d.raw) == "table" and N(d.raw.ahead) or 0
 	if wait then
 		waitKnown = true
-	elseif N(d.queue) == 0 and before == 0 then
+	elseif open and N(d.queue) == 0 and before == 0 then
 		wait, waitKnown = ready, true
 	end
-	local ahead = d.state == "open" and before >= 1 and before or nil
+	local ahead = open and before >= 1 and before or nil
+	local takes = wait or (before + 1) * ready -- (the riders before you are summoned first)
 	if type(own) == "table" and own.state == "walk" then
-		local saved = atLeast(own.total - (wait or ready))
+		local saved = atLeast(own.total - takes)
 		if saved >= MIN_SAVED then
 			return {
 				dest = d.dest, own = own, flySecs = own.total, flyAbout = false, fare = N(total) or N(d.price) or 0,
@@ -317,7 +321,7 @@ function Mod.DialInfo(d, total, opts)
 		dest = d.dest, flySecs = flySecs, flyAbout = flyAbout, flightCost = flyCost, fare = N(total) or N(d.price) or 0,
 		crossing = crossing, flyHead = crossing and ((flyCost or 0) > 0 and (crossing == "zeppelin" and W.L["Fly + zeppelin"] or W.L["Fly + boat"]) or (crossing == "zeppelin" and W.L["Zeppelin"] or W.L["Boat"])) or nil,
 		wait = wait, waitKnown = waitKnown, ahead = ahead,
-		timeSaved = flySecs and math.max(0, flySecs - (wait or ready)) or 0,
+		timeSaved = flySecs and math.max(0, flySecs - takes) or 0,
 		line = opts.line,
 	}
 	return info
@@ -662,6 +666,11 @@ local function dialLay(dial, width, least)
 	-- (the last line's own air counts for the lower edge of the short form)
 	local low = tight and not flat and padY - T.Look("gap.small") or padY
 	local high = padY + low + sidesH + scaleH + gap + verdictH + lineH
+	-- (a short card that outgrows the height kept for it gives up air, not words)
+	if tight and not flat and high > least then
+		local less = T.Look("gap.usual") - T.Look("gap.small")
+		padY, gap, high = padY - less, gap - less, math.max(least, high - 2 * less)
+	end
 	-- (a flat card that is only too tall for its quiet line does without: the two prices above say what it says)
 	if flat and d.line and high > least and high - lineH <= least then high, lineH = high - lineH, 0 end
 	dial.line:SetShown(lineH > 0)
@@ -782,9 +791,9 @@ local GOLD_STYLE = {
 }
 local GOLD_GAP = 5
 
--- Mod.GoldCard(parent, width) -> card. card:Set(model, room) (Mod.Gold's model) shows what fits in room, highest drop number out
--- first, and returns its height and the lowest drop number left out; nil and hidden without a model, or when not even its short form
--- fits. In a column (card:Fit) nothing is left out.
+-- Mod.GoldCard(parent, width) -> card. card:Set(model, room) (Mod.Gold's model) shows what fits in room: less air, then the rows
+-- with a drop number, highest first, then the rate where two rows stay. Returns its height and the lowest drop number left out; nil and
+-- hidden without a model, or when not even its short form fits. In a column (card:Fit) nothing is left out.
 function Mod.GoldCard(parent, width)
 	local f = CreateFrame("Frame", nil, parent)
 	T.Surface(f, "plain")
@@ -804,11 +813,11 @@ function Mod.GoldCard(parent, width)
 
 	local function lay(self, wide, room)
 		local model, pad = self.model, T.Look("pad.card")
-		local inner, shown = wide - 2 * pad, {}
+		local inner, shown, side, rate = wide - 2 * pad, {}, pad, self.model.rate ~= nil
 		for i, r in ipairs(model.rows) do shown[i] = { fs = self.lines[i], drop = r.drop, h = T.FitPart(self.lines[i], inner) } end
 		local linkH = model.rate and T.FitPart(link.text, inner) or 0
 		local function total()
-			local h = 2 * pad - GOLD_GAP + (model.rate and linkH + GOLD_GAP or 0)
+			local h = 2 * pad - GOLD_GAP + (rate and linkH + GOLD_GAP or 0)
 			for _, r in ipairs(shown) do h = h + r.h + GOLD_GAP end
 			return h
 		end
@@ -818,21 +827,28 @@ function Mod.GoldCard(parent, width)
 			for i, r in ipairs(shown) do
 				if r.drop and (not worst or r.drop > shown[worst].drop) then worst = i end
 			end
-			if not worst then return nil end
-			lost = shown[worst].drop
-			table.remove(shown, worst)
+			if pad > T.Look("gap.usual") then
+				pad = T.Look("gap.usual") -- (air goes before words)
+			elseif worst then
+				lost = shown[worst].drop
+				table.remove(shown, worst)
+			elseif rate and #shown > 1 then
+				rate = false -- (Settings has it too; what a page put under the verdict, how you pay, has no other place)
+			else
+				return nil
+			end
 		end
 		for i = 1, #self.lines do self.lines[i]:Hide() end
 		local y = pad
 		for _, r in ipairs(shown) do
-			T.PlaceOnce(r.fs, "TOPLEFT", self, "TOPLEFT", pad, -y)
+			T.PlaceOnce(r.fs, "TOPLEFT", self, "TOPLEFT", side, -y)
 			r.fs:Show()
 			y = y + r.h + GOLD_GAP
 		end
-		link:SetShown(model.rate ~= nil)
-		if model.rate then
+		link:SetShown(rate)
+		if rate then
 			link:SetSize(inner, linkH)
-			T.PlaceOnce(link, "TOPLEFT", self, "TOPLEFT", pad, -y)
+			T.PlaceOnce(link, "TOPLEFT", self, "TOPLEFT", side, -y)
 		end
 		self:SetSize(wide, total())
 		return total(), lost
@@ -995,7 +1011,7 @@ function Mod.RouteHeader(parent, w)
 	function h.Update(self, dest)
 		self.dest = dest
 		live[self] = true
-		show(self, { to = dest })
+		show(self, { to = S(dest) or "?" })
 	end
 	return h
 end
@@ -1016,16 +1032,21 @@ local function tierChip(parent)
 	c.label:SetPoint("LEFT", c.medal, "RIGHT", LEVEL.gap, 0)
 	c:EnableMouse(true)
 	T.Tip(c, W.L["Your rider level"], function() return c.data and c.data.tip end)
+	-- other words in it ("Silver" where "Silver rider" has no room), until the next Update
+	function c.SetChip(self, words)
+		self.other = words ~= (self.data and self.data.text)
+		self.label:SetText(words)
+		self:SetWidth(math.ceil(LEVEL.pad + LEVEL.medal + LEVEL.gap + widthOf(self.label) + LEVEL.tail))
+	end
 	function c.Update(self)
 		self.data = Mod.Data({ view = "level" }, self.data)
 		if not self.data then
 			self:Hide()
 			return
 		end
-		if T.Changed(self, self.data, LEVEL_FIELDS) then
-			self.label:SetText(self.data.text)
+		if T.Changed(self, self.data, LEVEL_FIELDS) or self.other then
 			T.SetIcon(self.medal, self.data.medal)
-			self:SetWidth(math.ceil(LEVEL.pad + LEVEL.medal + LEVEL.gap + widthOf(self.label) + LEVEL.tail))
+			self:SetChip(self.data.text)
 		end
 		self:Show()
 	end

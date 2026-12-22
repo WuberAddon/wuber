@@ -145,9 +145,20 @@ real("v3 riderparts: time is gold in a column leaves nothing out; its rate opens
 		ok(#words(card) == 5, "four lines and the rate")
 	end
 	card:Fit(324)
-	h, lost = card:Set(model, card:GetHeight() - 5)
-	eq(lost, 3, "a page without room: the least wanted line goes first")
+	local full = card:GetHeight()
+	h, lost = card:Set(model, full - 5)
+	ok(h <= full - 5 and not lost and #words(card) == 5, "a page without room: air goes before words")
+	clean(card, "gold, less air")
+	h, lost = card:Set(model, full - 12)
+	eq(lost, 3, "then the least wanted line")
 	clean(card, "gold, one line less")
+	-- (today's Confirm puts how you pay under the verdict: those words stay before the rate)
+	local pays = { rows = { model.rows[4], { text = "Trade 9g 50c after you arrive", style = "muted" } }, rate = model.rate }
+	full = card:Set(pays)
+	h, lost = card:Set(pays, full - 20)
+	ok(h and h <= full - 20 and not lost and not card.link:IsShown() and #words(card) == 2, "the verdict and how you pay, without the rate")
+	clean(card, "gold, no rate")
+	eq(card:Set({ rows = { model.rows[4] }, rate = model.rate }, 40), nil, "a verdict alone is not worth a card without its rate")
 	eq(card:Set(model, 20), nil, "no room for its short form: hidden") ok(not card:IsShown())
 	card:Set(model)
 	local opened
@@ -175,5 +186,33 @@ real("v3 riderparts: the level chip is as wide as its words and shows its medal"
 		seen[c.medal:GetTexture()] = true
 		clean(c, name)
 	end
+	T.clean(w)
+end)
+
+real("v3 riderparts: the level chip takes other words where its own have no room, and its own again", function()
+	local w, r, W, Mod = world()
+	W.SetAdvanced(true)
+	W.Tier = function() return 2 end
+	local s = { route = put(r, Mod.RouteHeader(r.env.UIParent, 324)), tier = put(r, Mod.tierChip(r.env.UIParent)) }
+	s.tier:Update()
+	local wide = s.tier:GetWidth()
+	s.tier:SetWidth(400) -- (wider than the ride page's room for it)
+	W.Mod("UI.Rider.Ride").fitHeader(s, { dest = "Ratchet" })
+	eq(s.tier.label:GetText(), "Silver", "the level alone")
+	ok(s.tier:IsShown() and s.tier:GetWidth() < wide, "and as wide as that")
+	clean(s.tier, "Silver")
+	s.tier:Update()
+	eq(s.tier.label:GetText(), "Silver rider", "the next update has its own words") eq(s.tier:GetWidth(), wide)
+	T.clean(w)
+end)
+
+real("v3 riderparts: a route to nowhere yet says so and is no error", function()
+	local w, r, _, Mod = world()
+	local h = put(r, Mod.RouteHeader(r.env.UIParent, 324))
+	h:Update(nil)
+	eq(h.to:GetText(), "?")
+	clean(h, "no place")
+	h:Update("Ratchet")
+	eq(h.to:GetText(), "Ratchet")
 	T.clean(w)
 end)

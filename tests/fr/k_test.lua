@@ -19,10 +19,15 @@ test("fr.k: HUNT-139 the dial's grey line wraps (never cut) and the dial grows f
 	dial:Set(info)
 	ok(wraps(dial.line), "the long line wrapped")
 	ok(dial.line:IsTruncated() ~= true, "and is not cut")
-	ok((dial.extra or 0) > 0, "the dial grew for it: " .. tostring(dial.extra))
+	-- (3.0.0) the short form holds it by giving up air; as tall as it likes, the dial grows for it
+	local _, _, _, _, under = dial.line:GetPoint(1)
+	ok(dial.line:IsShown() and -under + dial.line.wuberMeasure.height <= dial:GetHeight() + 0.5, "all its lines stand inside the dial: " .. -under .. " + " .. dial.line.wuberMeasure.height .. " vs " .. dial:GetHeight())
+	local tall = dial:Fit(324)
+	dial:SetSize(324, 88)
 	dial:Set({ timeSaved = 180, fare = 9000, flightCost = 4050, flySecs = 600, wait = 120, rate = 1, line = "Short line" })
 	ok(not wraps(dial.line), "a short line stays one line")
 	eq(dial.extra or 0, 0, "no extra height for it")
+	ok(tall - dial:Fit(324) >= dial.line.wuberPx, "and the long one had made the dial taller by a line")
 	T.clean(w)
 end))
 

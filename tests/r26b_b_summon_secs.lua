@@ -46,6 +46,6 @@ test("r26b b: the author's case (Thunder Bluff to Undercity by zeppelin, about 9
 	eq(said(dial.summonText, dial.sumCost), "30 sec · costing 50s", "summon side (duration() would say \"under a minute\", too wide for a side)")
 	ok(dial.flyText.wuberText:find("^about 9 min"), "fly side: " .. tostring(dial.flyText.wuberText))
 	eq(dial.verdict.wuberText, "Summon wins by about 9 min", "headline")
-	ok(not H.truncation(dial.summonText), "not cut")
+	ok(not H.truncation(dial.summonText) and not H.truncation(dial.sumCost), "not cut")
 	clean(w)
 end)

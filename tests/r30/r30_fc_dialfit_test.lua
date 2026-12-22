@@ -3,7 +3,7 @@ local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 -- the knob's lowest edge against the verdict's top edge on the screen
 local function gap(dial)
-	if not dial.scale:IsShown() then return 0 end -- (3.0.0: the short form has no scale)
+	if not H.visible(dial.scale) then return H.visible(dial.knob) and -1 or 0 end -- (>= 0 means clear; 3.0.0: the short form has no scale and so no knob)
 	local k, v = H.rect(dial.knob), H.rect(dial.verdict)
 	return k.b - (v.b + v.h)
 end
