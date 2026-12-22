@@ -422,19 +422,12 @@ local function onlineToast(kind, driver, count)
 			text = W.Lf("%s is online · %s to %s", d.short, money(d.price), W.PlaceLabel(d.dest))
 		end
 	else
-		-- a pinned bounty's place is served now: say so; the bounty ends
-		local bplace = ui.bountyPlace
+		-- a pinned bounty's place is served now: say so, once (Net.Bounty knows the place, and whether it was said); the bounty ends
 		local B = W.Bounty
-		local mine = type(B) == "table" and type(B.Mine) == "function" and call(B.Mine) or nil
-		if type(mine) == "table" and S(mine.place) then bplace = mine.place end
-		-- the bounty just ended as served (BOUNTY listener): its place still counts for 10 s
-		local sv = ui.bountyServed
-		if not bplace and sv and sv.at and now() - sv.at < 10 then bplace = sv.place end
-		local same = bplace and type(W.SamePlace) == "function" and call(W.SamePlace, bplace, d.dest) == true
-		if same then
-			if ui.bountyServed and ui.bountyServed.at and now() - ui.bountyServed.at < 10 then return end
+		local bplace = B and call(B.IsFor, d.dest)
+		if bplace then
+			if call(B.TellServed, bplace) == false then return end
 			text = W.Lf("%s now summons to %s · %s. Your bounty ended.", d.short, W.PlaceLabel(d.dest), money(d.price))
-			ui.bountyServed = { place = bplace, at = now() }
 		elseif count > 1 then
 			text = W.Lf("%s drivers to %s are online · from %s", count, W.PlaceLabel(d.dest), money(d.price))
 		else
@@ -456,25 +449,13 @@ local function onlineToast(kind, driver, count)
 	UI.Toast(text, kind, open, nil, nil, still)
 end
 -- The rider's bounty ended because a driver serves the place now (Net.Bounty: BOUNTY("mine", nil,
--- "served", driverName)): one toast, whichever of this and WATCH_HIT comes first.
-W.Listen("BOUNTY", function(kind, b, why, who)
+-- "served", driverName, place)): one toast, whichever of this and WATCH_HIT comes first (W.Bounty.TellServed).
+W.Listen("BOUNTY", function(kind, b, why, who, place)
 	if kind ~= "mine" then return end
-	if not b and why == "served" then
-		local place = ui.bountyPlace
-		if place and not (ui.bountyServed and ui.bountyServed.at and now() - ui.bountyServed.at < 10) then
-			UI.Toast(W.Lf("%s now summons to %s. Your bounty ended.", S(who) and W.ShowName(S(who), "driver") or W.L["A driver"], W.PlaceLabel(place)), "watch")
-			ui.bountyServed = { place = place, at = now() }
-		end
+	if not b and why == "served" and S(place) and call(W.Bounty and W.Bounty.TellServed, place) ~= false then
+		UI.Toast(W.Lf("%s now summons to %s. Your bounty ended.", S(who) and W.ShowName(S(who), "driver") or W.L["A driver"], W.PlaceLabel(place)), "watch")
 	end
-	if type(b) == "table" and S(b.place) then ui.bountyPlace = S(b.place) end
-	if not b then ui.bountyPlace = nil end
 	UI.Refresh(true)
-end)
--- A bounty pinned before a /reload: remember its place now, so the toast still knows it if Home is never opened.
-W.OnLogin(function()
-	local B = W.Bounty
-	local m = type(B) == "table" and type(B.Mine) == "function" and call(B.Mine) or nil
-	if type(m) == "table" and S(m.place) then ui.bountyPlace = S(m.place) end
 end)
 W.Listen("FAV_ONLINE", function(driver, count) onlineToast("fav", driver, count) end)
 W.Listen("WATCH_HIT", function(driver, count) onlineToast("watch", driver, count) end)

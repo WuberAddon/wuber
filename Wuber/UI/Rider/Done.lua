@@ -130,7 +130,6 @@ local function tryAutoPin(place)
 	if type(B) ~= "table" or type(B.Pin) ~= "function" then return false end
 	local ok = call(B.Pin, place, copper)
 	if ok then
-		ui.bountyPlace = place
 		if k then store[k] = t end
 		return true
 	end
