@@ -60,10 +60,11 @@ local function finishRitual(w, d, name)
 	return c
 end
 
--- the row on the driver's window that says this rider owes money, found as the driver finds it: her name with Dismiss beside it
+-- the row on the driver's window that says this rider owes money, found as the driver finds it: her name with Dismiss beside it, and
+-- the words that she left unpaid (another line about her can have a Dismiss too)
 local function owingRow(d, name)
 	local dismiss, row = P.beside(d, name:match("^%S+"), "Dismiss")
-	return row, dismiss
+	if row and P.words(d, row):find("left after the summon, unpaid", 1, true) then return row, dismiss end
 end
 
 local function hasMailOffer(d, name)

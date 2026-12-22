@@ -288,8 +288,15 @@ test("ui.rider.ride: Found screen, arrived: the pay card shows the fare, a 20% t
 	local W = r.W
 	W.UI.SetTipPct(0)
 	w:advance(1)
-	-- the sum to pay, on a line of its own
-	local function due() for _, t in ipairs(r:visibleTexts()) do if P.plain(t):find("^%d+[gsc]") then return P.plain(t) end end end
+	-- the sum to pay: every line that is nothing but a sum says it (the one to type in, the short one at the top)
+	local function due()
+		local sums = {}
+		for _, t in ipairs(r:visibleTexts()) do
+			t = P.plain(t)
+			if t:find("^%d+[gsc]") and t:gsub("%d+[gsc]%s*", "") == "" and sums[#sums] ~= t then sums[#sums + 1] = t end
+		end
+		return table.concat(sums, " and ")
+	end
 	sees(r, "You've arrived")
 	eq(due(), W.Money(5000), "no tip: the fare")
 	sees(r, "Waiting for Mia to trade")
