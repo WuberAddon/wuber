@@ -19,7 +19,7 @@
 -- (UI.Rider.ListBar draws the Sort and Open now chips under the place chips and the hidden-driver count and the recent
 -- places under the list; Home applies Open now and the chosen order and places those pieces.)
 -- Later: UI.Rider.Booking (isWatching, toggleWatch, bellTip: the bell), UI.Rider.Confirm (today's bounty: buildBounty, buildBountyChip, minutesLeft,
---   UI.BountyMine, UI.BountyPlace; Where to?: buildWhere, updateWhere, whereText, pickWhereTiles),
+--   UI.BountyMine, UI.BountyPlace; Where to?: buildWhere, updateWhere, whereText, pickWhereTiles; Acts.raidAsk),
 --   UI.Rider.HeardRows (UI.HeardBlock.Layout, Tick: the "Heard in chat" block under the drivers), UI.Fold (Register: the unfolded "ride" page), UI.Rider.WorldMap (Build, Show: its Here/World
 --   control and the world view in the side pane), UI.Share (Register, State: Tell a Warlock share pill), UI.Window (syncTabs)
 -- Unfolded: the drivers' sheet fills the left pane from y 16; Home's map moves
@@ -181,19 +181,7 @@ function UI.RaidHere()
 	return info
 end
 
-local function raidAction()
-	local DRr = W.Drive
-	local info = UI.RaidHere()
-	if not info then return end
-	if info.queued then
-		call(DRr.RaidCancel)
-		UI.Toast(W.L["You're off the summon list"], "info")
-	else
-		local ok, why = call(DRr.RaidAsk)
-		if ok == false then UI.Toast(S(why) or W.L["Couldn't ask right now"], "warn") else UI.Toast(W.Lf("Asked %s's Warlocks for a summon", W.ShowName(info.runner, "driver")), "found") end
-	end
-	UI.Refresh(true)
-end
+local function raidAction() return ConfirmMod.Acts.raidAsk() end -- (asks for a summon: UI.Rider.Confirm's, by name)
 
 function UI.BuildRaidCard(content)
 	local u = CreateFrame("Frame", nil, content)

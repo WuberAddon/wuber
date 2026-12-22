@@ -6,7 +6,7 @@
 -- API: UI.RaincheckCover, UI.BountyMine, UI.BountyPlace, UI.PinBounty, UI.CancelBounty, UI.BOUNTY_PICKS, UI.BOUNTY_NOTE
 -- Internals: buildConfirm, Mod.rankOnCard, Mod.glowOnCard (2.9.0 GLOW UP badge; UI.Rider.Pay's helpers at run time), buildFinding (hands on to UI.Rider.Ride), leaveGroup and tierChip (UI.Rider.Booking's), stackCard, raincheckFor, side, aboutLines,
 --   widenDial, foldedAbout, foldBuild, foldLayout, sideUpdate, ridesWith, againLine, againChip, aboutBuild, wideBlocks, ROW_AGAIN,
---   minutesLeft, buildBounty, buildBountyChip, pickWhereTiles, whereText, buildWhere, updateWhere
+--   minutesLeft, buildBounty, buildBountyChip, pickWhereTiles, whereText, buildWhere, updateWhere, Acts (raidAsk, pinFor)
 -- Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Cards, UI.Rider.Home (usualPlace, the capitals), UI.Rider.Booking
 -- Sets: HomeMap's m.avoid and m.visBottom on its strip
 -- Later: UI.Fold (Register: the unfolded "confirm" page, Confirm and Finding), UI.Rider.WorldMap
@@ -1749,6 +1749,68 @@ local function updateWhere(s, all)
 	end
 	if UI.FlightMap then UI.FlightMap.WhereSlot(w, w.allBtn, w.pay2:IsShown() and w.pay2 or go) UI.FlightMap.WhereChip(w) end
 end
+
+---------------------------------------------------------------------------
+-- Named acts: two more ways to ask for a summon. Home's main button and raid card call Acts.raidAsk; Done pins the wish by
+-- itself when nobody could take the ride (Acts.pinFor: true when it is pinned now)
+---------------------------------------------------------------------------
+
+local function raidAction()
+	local DRr = W.Drive
+	local info = UI.RaidHere()
+	if not info then return end
+	if info.queued then
+		call(DRr.RaidCancel)
+		UI.Toast(W.L["You're off the summon list"], "info")
+	else
+		local ok, why = call(DRr.RaidAsk)
+		if ok == false then UI.Toast(S(why) or W.L["Couldn't ask right now"], "warn") else UI.Toast(W.Lf("Asked %s's Warlocks for a summon", W.ShowName(info.runner, "driver")), "found") end
+	end
+	UI.Refresh(true)
+end
+
+local SELF_PIN_GAP = 30 * 60
+
+local function nowSec()
+	return type(time) == "function" and time() or 0
+end
+
+local function placeKey(place)
+	if not place then return nil end
+	if type(W.PlaceKey) == "function" then
+		local k = call(W.PlaceKey, place)
+		if type(k) == "string" and k ~= "" then return k end
+	end
+	return place:lower()
+end
+
+local function selfPinStore()
+	local holder = type(W.db) == "table" and W.db or ui
+	if type(holder.selfPinAt) ~= "table" then holder.selfPinAt = {} end
+	return holder.selfPinAt
+end
+
+local function tryAutoPin(place)
+	if not S(place) or inCombat() then return false end
+	if type(W.InInstance) == "function" and call(W.InInstance) == true then return false end
+	local k = placeKey(place)
+	local store = selfPinStore()
+	local t = nowSec()
+	if k and store[k] and t - (N(store[k]) or 0) < SELF_PIN_GAP then return false end
+	if UI.BountyMine and UI.BountyMine() then return false end
+	local B = W.Bounty
+	local copper = UI.BOUNTY_PICKS and UI.BOUNTY_PICKS[1] or 5000
+	if type(B) ~= "table" or type(B.Pin) ~= "function" then return false end
+	local ok = call(B.Pin, place, copper)
+	if ok then
+		ui.bountyPlace = place
+		if k then store[k] = t end
+		return true
+	end
+	return false
+end
+
+Mod.Acts = { raidAsk = raidAction, pinFor = tryAutoPin }
 
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.buildConfirm = buildConfirm
