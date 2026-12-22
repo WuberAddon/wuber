@@ -202,7 +202,7 @@ return {
 		end,
 	},
 	{
-		id = "50s <Button> @Home.lua",
+		id = "50s <Button> @Confirm.lua",
 		on = "home_bounty",
 		does = "Clicking 50s selects 5000 copper as the bounty amount.",
 		check = function(ctx)
@@ -211,7 +211,7 @@ return {
 		end,
 	},
 	{
-		id = "75s <Button> @Home.lua",
+		id = "75s <Button> @Confirm.lua",
 		on = "home_bounty",
 		does = "Clicking 75s selects 7500 copper as the bounty amount.",
 		check = function(ctx)
@@ -220,7 +220,7 @@ return {
 		end,
 	},
 	{
-		id = "1g <Button> @Home.lua",
+		id = "1g <Button> @Confirm.lua",
 		on = "home_bounty",
 		does = "Clicking 1g selects 10000 copper as the bounty amount.",
 		check = function(ctx)
@@ -229,7 +229,7 @@ return {
 		end,
 	},
 	{
-		id = "Custom <Button> @Home.lua",
+		id = "Custom <Button> @Confirm.lua",
 		on = "home_bounty",
 		does = "Clicking Custom reveals the custom bounty amount input.",
 		check = function(ctx)
@@ -238,7 +238,7 @@ return {
 		end,
 	},
 	{
-		id = "Pin 50s <Button> @Home.lua",
+		id = "Pin 50s <Button> @Confirm.lua",
 		on = "home_bounty",
 		skip = "broadcasts a bounty to other players (and covered by toast in home_bounty)",
 	},

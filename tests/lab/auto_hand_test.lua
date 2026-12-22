@@ -124,7 +124,7 @@ end)
 local BREAKS = {
 	{ "a_hand_tall", "HAND-TALL", "UI/Window.lua", 'if mode ~= "tall" then return KitMod.WIN_H, false end', "do return KitMod.WIN_H, false end",
 		"list view" },
-	{ "a_hand_bounty", "HAND-BOUNTY", "UI/Rider/Home.lua",
+	{ "a_hand_bounty", "HAND-BOUNTY", "UI/Rider/Confirm.lua",
 		'self.icon:ClearAllPoints(); self.icon:SetPoint("RIGHT", self.label, "CENTER", -((room > 0 and math.min(words, room) or words) / 2 + 8), 0)',
 		'self.icon:ClearAllPoints(); self.icon:SetPoint("LEFT", self, "LEFT", 18, 0)', "away from the words" },
 	{ "a_hand_coupon", "HAND-COUPON", "Drive/Book.lua", 'or mail or coupon == "available") then return end', "or mail) then return end",
