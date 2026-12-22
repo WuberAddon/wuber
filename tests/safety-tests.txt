@@ -172,3 +172,12 @@ gaps300/* 17
 
 # The choice of the tests itself (tools/affected)
 affected/* 17
+
+# Version 3's own: presses that ask, pay, refuse or send, by the words a player sees; and the tools those tests stand on
+v3_safety/empty_home_presses_test 4
+v3_safety/page_presses_test 11
+v3_safety/player_lib_test 4
+v3_safety/run_files_test 3
+v3_safety/swarm_places_test 1
+v3_safety/tour_test 3
+v3_safety/marks_test 7
