@@ -12,7 +12,7 @@ local function world(opts)
 	return w, r
 end
 local function driver(r, key, o)
-	local d = { key = key, name = key:gsub("(%a)(%a*)", function(a, b) return a:upper() .. b end), dest = o.dest or "Ratchet", price = o.price or 5000,
+	local d = { key = key, name = key:gsub("(%a)(%a*)", function(a, b) return a:upper() .. b end), dest = o.dest or "Ratchet", price = o.price or 15000,
 		state = o.state or "open", team = 3, mapID = o.mapID or BARRENS, x = o.x or 0.5, y = o.y or 0.5, rank = o.rank, heard = r.env.GetTime() }
 	r.W.drivers[key] = d
 	return d
@@ -47,7 +47,7 @@ test("v3 maps: a pin's click opens its driver, also the second one, as soon as a
 	r:moveMouse(5, 5)
 	r:hoverOn(pinOf(r, "bob stone"))
 	w:advance(1)
-	d.price, picked = 7000, {}
+	d.price, picked = 17000, {}
 	r.W.Fire("DRIVERS")
 	w:advance(0.05)
 	r:clickOn(pinOf(r, "bob stone"))
@@ -99,19 +99,19 @@ end)
 
 test("v3 maps: the card by the cursor names the place, stays on the map at its edges and never takes the mouse", function()
 	local w, r = world()
-	driver(r, "bob stone", { dest = "Orgrimmar", price = 9000, x = 0.9, y = 0.9 })
+	driver(r, "bob stone", { dest = "Orgrimmar", price = 19000, x = 0.9, y = 0.9 })
 	open(w, r, ORG)
 	over(w, r, 0.5, 0.5)
 	local tag = r.W.Mod("UI.Map.Map").hover.tag
 	ok(tag and H.visible(tag), "it shows")
 	eq(tag.text:GetText(), "Orgrimmar")
 	ok(r.W.Plain(tag.line:GetText()):find("1 driver", 1, true), "how many drivers go there")
-	ok(tag.line:GetText():find(r.W.Money(9000), 1, true), "and from what price")
+	ok(tag.line:GetText():find(r.W.Money(19000), 1, true), "and from what price")
 	ok(not tag:IsMouseEnabled(), "it never takes the mouse")
-	driver(r, "ann lee", { dest = "Orgrimmar", price = 8000, x = 0.9, y = 0.8 })
+	driver(r, "ann lee", { dest = "Orgrimmar", price = 18000, x = 0.9, y = 0.8 })
 	r.W.Fire("DRIVERS")
 	w:advance(1)
-	ok(tag.line:GetText():find("2 drivers", 1, true) and tag.line:GetText():find(r.W.Money(8000), 1, true), "a new driver: the words follow")
+	ok(tag.line:GetText():find("2 drivers", 1, true) and tag.line:GetText():find(r.W.Money(18000), 1, true), "a new driver: the words follow")
 	local sc = H.rect(r.env.WorldMapFrame.ScrollContainer)
 	for _, at in ipairs({ { 0.01, 0.01 }, { 0.99, 0.01 }, { 0.01, 0.99 }, { 0.99, 0.99 } }) do
 		over(w, r, at[1], at[2])
@@ -178,22 +178,22 @@ end
 
 test("v3 maps: the flight map's prices follow the drivers while it is open", function()
 	local w, r = world()
-	local d = driver(r, "bob stone", { dest = "Ratchet", price = 5000 })
+	local d = driver(r, "bob stone", { dest = "Ratchet", price = 15000 })
 	w:openTaxiMap(r, ROWS)
 	w:advance(1.5)
-	eq(prices(r), r.W.Money(5000), "one driver")
-	d.price = 7000
+	eq(prices(r), r.W.Money(15000), "one driver")
+	d.price = 17000
 	r.W.Fire("DRIVERS")
 	w:advance(1)
-	eq(prices(r), r.W.Money(7000), "another price: the tag says so")
-	driver(r, "ann lee", { dest = "Crossroads", price = 6000 })
+	eq(prices(r), r.W.Money(17000), "another price: the tag says so")
+	driver(r, "ann lee", { dest = "Crossroads", price = 16000 })
 	for _ = 1, 20 do r.W.Fire("DRIVERS") end
 	w:advance(1)
-	eq(prices(r), r.W.Money(6000) .. " | " .. r.W.Money(7000), "a second driver")
+	eq(prices(r), r.W.Money(16000) .. " | " .. r.W.Money(17000), "a second driver")
 	r.W.drivers["bob stone"] = nil
 	r.W.Fire("DRIVERS")
 	w:advance(1)
-	eq(prices(r), r.W.Money(6000), "one went: so does the tag")
+	eq(prices(r), r.W.Money(16000), "one went: so does the tag")
 	w:closeTaxiMap(r)
 	w:advance(1)
 	r.W.Fire("DRIVERS")
@@ -204,7 +204,7 @@ end)
 
 test("v3 maps: a price tag on the flight map opens its driver, also after a redraw, and lights up under the mouse", function()
 	local w, r = world()
-	driver(r, "bob stone", { dest = "Ratchet", price = 5000 })
+	driver(r, "bob stone", { dest = "Ratchet", price = 15000 })
 	w:openTaxiMap(r, ROWS)
 	w:advance(1.5)
 	local tag = r.W.Mod("UI.FlightPins").Pins()[1].tag
