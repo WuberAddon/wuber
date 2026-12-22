@@ -1070,13 +1070,18 @@ end
 -- What the wizard remembers can be read, and set, on its page too: the Lab and the photo tour go to a step that way
 -- (page.step, page.choice, then page.paint()).
 local REMEMBERS = { step = true, choice = true, sent = true, picked = true, order = true, extra = true }
-local STATE = {
-	__index = function(_, k)
-		if not (REMEMBERS[k] and Mod.page) then return nil end
-		return k == "order" and orderNow(Mod.page, summonerChoices()) or Mod.page[k]
-	end,
-	__newindex = function(v, k, value) if REMEMBERS[k] and Mod.page then Mod.page[k] = value else rawset(v, k, value) end end,
-}
+local function remember(v)
+	local own = {} -- (what else is set on the page)
+	setmetatable(v, {
+		__index = function(_, k)
+			if not (REMEMBERS[k] and Mod.page) then return own[k] end
+			return k == "order" and orderNow(Mod.page, summonerChoices()) or Mod.page[k]
+		end,
+		__newindex = function(_, k, value)
+			if REMEMBERS[k] and Mod.page then Mod.page[k] = value else own[k] = value end
+		end,
+	})
+end
 
 local function open(parent)
 	local v
@@ -1085,7 +1090,7 @@ local function open(parent)
 			UI.Act(Mod, "back", v.data.back.arg)
 			return true -- (D.ShowScreen puts the page away)
 		end })
-	setmetatable(v, STATE)
+	remember(v)
 	ScreensMod.st.wizard, Mod.view = v, v
 	local c = v.column
 	v.scroll = c.scroll

@@ -67,7 +67,7 @@ return {
 			shows = { HEAD, "Fair split", "How the shift's gold is split", "By clicks", "Equal", "Casters' part", "40%" } },
 		{ id = "equal", title = "Fair split, equal parts", data = function(g)
 			g.W.Drive.SetOpt("cutRule", "equal")
-			Made.set(g, { crew = { BEA, CAL }, advanced = true })
+			Made.set(g, { crew = { BEA, CAL, HAL }, advanced = true })
 		end, after = part("wizard"), shows = { HEAD, "Fair split", "By clicks", "Equal", "Run the setup again" } },
 		{ id = "member", title = "in somebody else's crew", data = { member = "Bea Jones", crew = { { "Bea Jones", "lock", { captain = true, shards = 7 } }, CAL } },
 			shows = { HEAD, "You're in %s's crew: you get the call to click the portal, and their invites are accepted for you.", "Bea Jones", "Cal Brown", "Leave this crew" } },

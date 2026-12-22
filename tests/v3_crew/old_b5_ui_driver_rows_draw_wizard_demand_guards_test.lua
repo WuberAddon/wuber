@@ -55,15 +55,15 @@ test("mutation b5 ui driver wizard: wizard step 2 send failure toast, ghost styl
 	local ws = D.ui.subs and D.ui.subs.wizard
 	ok(ws ~= nil, "wizard screen built")
 	-- Step 1 -> Step 2
-	a:clickOn(ws.choices[2])
+	a:clickOn(ws.choices[2]) w:advance(0.1)
 	a:clickOn(ws.next)
 	w:advance(1)
 	eq(ws.step, 2, "moved to step 2")
 	-- Pick candidate on step 2 (class resolved via unitClass) and click Send offers
-	eq(ws.people.list[1].person.class, "WARLOCK", "rosterNotCrew resolves class via unitClass")
+	eq(ws.data.people[1].icon, "summon", "rosterNotCrew resolves class via unitClass: the row shows the Warlock's sign")
 	eq(ws.send.style, "primary", "send stays primary before sent")
 	a:clickOn(ws.people.list[1])
-	a:clickOn(ws.send)
+	a:clickOn(ws.send) w:advance(0.1)
 	ok(getToast() and tostring(getToast()):find("Couldn't send the offer", 1, true) ~= nil, "failed offer toast shown")
 	eq(ws.sent, true, "ws.sent set after send")
 	eq(ws.send.style, "ghost", "send switches to ghost style after sent")

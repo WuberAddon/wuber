@@ -35,7 +35,7 @@ test("buttons b16 Driver Screens: Back button returns to console and respects cu
 	ok(isVisible(s.back), "Crew screen Back button is visible")
 
 	-- Custom onBack intercepts the click
-	local intercepted = 0
+	local intercepted, own = 0, s.onBack
 	s.onBack = function()
 		intercepted = intercepted + 1
 		return true
@@ -46,7 +46,7 @@ test("buttons b16 Driver Screens: Back button returns to console and respects cu
 	eq(W.Driver.CurrentScreen(), "crew", "custom onBack kept crew screen open")
 
 	-- Default Back returns to console
-	s.onBack = nil
+	s.onBack = own
 	c:clickOn(s.back)
 	ctx.w:advance(0.3)
 	eq(W.Driver.CurrentScreen(), "console", "clicking Back returned to driver console")
@@ -70,17 +70,19 @@ test("buttons b16 Driver Crew: Remove member, Add group mate, Fair split toggle,
 		if origRemove then pcall(origRemove, name) end
 	end
 	W.Drive.Crew = function() return crewList end
+	W.Drive.CrewEntry = function(k) return crewList[1] and crewList[1].key == k and crewList[1] or nil end
 	W.Drive.IsCaptain = function() return true end
 	W.Drive.OfferCrew = function(name)
 		offeredName = name
 		return true
 	end
 	local s = openDriverCrew(ctx)
-	s.extra = { { name = "Mia Runner", key = "mia runner", class = "WARLOCK" } }
+	W.Mod("UI.Driver.Crew").page.extra = { { name = "Mia Runner", key = "mia runner", class = "WARLOCK" } }
 	s.update()
 	ctx.w:advance(0.2)
 	local memberRow = s.members.list and s.members.list[1]
 	ok(memberRow and isVisible(memberRow.btn), "crew member Remove button is visible")
+	c:scrollIntoView(memberRow.btn)
 	c:clickOn(memberRow.btn)
 	ctx.w:advance(0.3)
 	eq(removedName, "Helper One", "clicking Remove called RemoveCrew for Helper One")
@@ -88,18 +90,20 @@ test("buttons b16 Driver Crew: Remove member, Add group mate, Fair split toggle,
 	-- Group mate Add button
 	local otherRow = s.others.list and s.others.list[1]
 	ok(otherRow and isVisible(otherRow.btn), "group mate Add button is visible")
+	c:scrollIntoView(otherRow.btn)
 	c:clickOn(otherRow.btn)
 	ctx.w:advance(0.3)
 	eq(offeredName, "Mia Runner", "clicking Add called OfferCrew for Mia Runner")
 
 	-- Fair split segmented control ("By clicks" / "Equal")
-	ok(isVisible(s.cutSeg), "Fair split segmented control is visible")
-	local equalBtn = s.cutSeg.buttons and s.cutSeg.buttons[2]
+	ok(isVisible(s.split.seg), "Fair split segmented control is visible")
+	local equalBtn = s.split.seg.buttons and s.split.seg.buttons[2]
 	ok(isVisible(equalBtn), "Equal segment button is visible")
+	c:scrollIntoView(equalBtn)
 	c:clickOn(equalBtn)
 	ctx.w:advance(0.3)
-	eq(s.cutSeg.value, "equal", "clicking Equal set cutSeg value to equal")
-	ok(not isShown(s.cutCasterRow), "clicking Equal hid Casters' part slider row")
+	eq(s.split.seg.value, "equal", "clicking Equal set cutSeg value to equal")
+	ok(not isShown(s.split.slider.holder), "clicking Equal hid Casters' part slider row")
 
 	-- Run the setup again pill
 	s.scroll:ScrollTo(999, true)
@@ -124,7 +128,7 @@ test("buttons b16 Driver Crew: Leave this crew arms on first click and leaves on
 	c:clickOn(s.leave)
 	ctx.w:advance(0.2)
 	ok(not left, "first click only arms confirmation")
-	eq(s.sure, true, "first click set confirmation flag")
+	eq(s.leave.label:GetText(), "Click again to leave", "first click asks for the second one")
 
 	c:clickOn(s.leave)
 	ctx.w:advance(0.3)

@@ -52,7 +52,7 @@ test("mutation b13 phone Wizard solo skips step 2, backs to step 1, and Done sav
 	local wiz = D.ui.subs.wizard
 
 	-- Pick "friends" -> Next goes to step 2 -> Skip goes to step 3 -> onBack goes to step 2
-	d:clickOn(wiz.choices[2])
+	d:clickOn(wiz.choices[2]) w:advance(0.1)
 	d:clickOn(wiz.next)
 	w:advance(1)
 	eq(wiz.step, 2, "friends goes to step 2")
@@ -67,7 +67,7 @@ test("mutation b13 phone Wizard solo skips step 2, backs to step 1, and Done sav
 	wiz.onBack()
 	w:advance(1)
 	eq(wiz.step, 1, "onBack from step 2 returns to step 1")
-	d:clickOn(wiz.choices[1])
+	d:clickOn(wiz.choices[1]) w:advance(0.1)
 	d:clickOn(wiz.next)
 	w:advance(1)
 	eq(wiz.step, 2, "solo opens Find two clickers on step 2")
