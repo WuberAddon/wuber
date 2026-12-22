@@ -271,9 +271,8 @@ function Mod.DialInfo(d, total, opts)
 	local own = type(W.OwnWay) == "function" and call(W.OwnWay, d.dest) or nil
 	local ready = call(UI.SummonWait, d)
 	local wait, waitKnown = N(opts.wait), false
-	-- (the page's view of a driver leaves out how many riders are before you: her own row says it)
 	local open = d.state == nil or d.state == "open" -- (numbers made by hand have no state)
-	local before = N(d.ahead) or type(d.raw) == "table" and N(d.raw.ahead) or 0
+	local before = N(d.ahead) or 0
 	if wait then
 		waitKnown = true
 	elseif open and N(d.queue) == 0 and before == 0 then
@@ -373,7 +372,8 @@ end
 
 -- Mod.Data({ view = name, ... }, out) -> out, or nil when there is nothing to show. The views, what each is asked with, and what it says:
 --   compare  driver (a driver view), total, line, wait, or info (Mod.DialInfo's numbers): share (0 fly .. 1 summon), better
---            ("fly" "summon" "same"), flyHead flyTime flyCost, sumHead sumTime sumCost sumCostShort (without its net), verdict, line
+--            ("fly" "summon" "same"), flyHead flyTime flyCost, sumHead sumTime sumCost sumCostShort (without its net), verdict, line,
+--            again (the line says only what the verdict says: a small card leaves it out, the tooltip has it)
 --   gold     info, or driver and total and wait; place = true on the place page: rows ({ id, text, style, drop }), rate (an offer)
 --   route    to, from (none: where the rider stands): from, to, via ("zeppelin" "boat"), viaWord
 --   level    the rider's level, none in Simple or before Bronze: tier, text, medal
@@ -430,12 +430,15 @@ function Views.compare(arg, out)
 	flySide(out, info)
 	summonSide(out, info)
 	out.verdict, out.line = Mod.Verdict(info, benefit), S(info.line)
+	-- ("Flying is 3g 77s cheaper, 3 min slower" and "Summon is 3 min faster · Net 3g 77s vs flying" are one thing said twice)
+	out.again = out.line ~= nil and out.better == "fly" and info.flightCost ~= nil and (N(info.fare) or 0) > info.flightCost
 	local headTip = W.L["Fly or summon?"]
 	out.tipTitle = headTip
 	local mine, theirs = Mod.OwnLines(info)
 	if mine then out.tip = mine .. " " .. theirs .. " " .. smallPrint()
 	elseif info.flyAbout then out.tip = W.L["Where the knob sits weighs the time a summon saves (at what your time is worth, in Settings) against what it costs more than flying. A flight time with about in front is worked out from the flight paths, not timed."]
 	else out.tip = W.L["Where the knob sits weighs the time a summon saves (at what your time is worth, in Settings) against what it costs more than flying."] end
+	if out.line then out.tip = out.line .. "\n" .. out.tip end
 	return out
 end
 
@@ -582,10 +585,10 @@ end
 ---------------------------------------------------------------------------
 
 -- beside: the least room between the sides; short: a page that keeps this height for it or less gets the short form (no scale,
--- smaller times, each price beside its time where both go on one line), and at flat or less all a side says is one line where that
--- fits; join: between the words of such a line
+-- smaller times, each price beside its time where both go on one line, no quiet line that only repeats the verdict), and at flat or
+-- less all a side says is one line where that fits; join: between the words of such a line
 local SCALE_LOOK = { flat = 64, h = 4, knob = 14, mark = 10, beside = 16, up = 3, scale = 10, verdict = 9, line = 3, short = 88, join = 6 }
-local COMPARE_FIELDS = { "share", "better", "flyHead", "flyTime", "flyCost", "sumHead", "sumTime", "sumCost", "sumCostShort", "verdict", "line" }
+local COMPARE_FIELDS = { "again", "share", "better", "flyHead", "flyTime", "flyCost", "sumHead", "sumTime", "sumCost", "sumCostShort", "verdict", "line" }
 
 local function placeKnob(dial, p)
 	dial.p = p
@@ -640,9 +643,8 @@ end
 local function dialLay(dial, width, least)
 	local d, tight = dial.data, dial.tight
 	if not d then return 0 end
-	local pad = tight and T.Look("gap.usual") or T.Look("pad.card")
+	local pad = T.Look("pad.card")
 	local flat = tight and least and least <= SCALE_LOOK.flat
-	local padY = flat and T.Look("gap.small") or pad
 	local inner = math.max(1, width - 2 * pad)
 	local fly, sum = dial.sides[1], dial.sides[2]
 	local costAt = d.sumTime and sum[3] or sum[2]
@@ -657,24 +659,17 @@ local function dialLay(dial, width, least)
 	local rows = dial.rows
 	for i = 1, 3 do rows[i] = math.max(T.FitPart(fly[i], wide[1]), T.FitPart(sum[i], wide[2])) end
 	for i = first + 1, 3 do rows[first], rows[i] = math.max(rows[first], rows[i]), 0 end
-	local verdictH = T.FitPart(dial.verdict, inner)
-	local under = tight and 1 or SCALE_LOOK.line
-	local lineH = d.line and T.FitPart(dial.line, inner) + under or 0
+	-- (the verdict stands in the middle: it may come a little nearer to the card's sides than the words at the sides)
+	local verdictH, under = T.FitPart(dial.verdict, width - 2 * T.Look("gap.usual")), SCALE_LOOK.line
+	local lineH = d.line and not (tight and d.again) and T.FitPart(dial.line, inner) + under or 0
 	local sidesH = rows[1] + (rows[2] > 0 and SCALE_LOOK.up + rows[2] or 0) + (rows[3] > 0 and SCALE_LOOK.up + rows[3] or 0)
 	local scaleH = tight and 0 or SCALE_LOOK.scale + SCALE_LOOK.knob
-	local gap = flat and 2 or tight and T.Look("gap.usual") or SCALE_LOOK.verdict
-	-- (the last line's own air counts for the lower edge of the short form)
-	local low = tight and not flat and padY - T.Look("gap.small") or padY
-	local high = padY + low + sidesH + scaleH + gap + verdictH + lineH
-	-- (a short card that outgrows the height kept for it gives up air, not words)
-	if tight and not flat and high > least then
-		local less = T.Look("gap.usual") - T.Look("gap.small")
-		padY, gap, high = padY - less, gap - less, math.max(least, high - 2 * less)
-	end
-	-- (a flat card that is only too tall for its quiet line does without: the two prices above say what it says)
-	if flat and d.line and high > least and high - lineH <= least then high, lineH = high - lineH, 0 end
+	local gap = tight and T.Look("gap.usual") or SCALE_LOOK.verdict
+	local high = 2 * pad + sidesH + scaleH + gap + verdictH + lineH
+	-- (a flat card too tall for its quiet line does without: the two prices above say what it says)
+	if flat and lineH > 0 and high > least then high, lineH = high - lineH, 0 end
 	dial.line:SetShown(lineH > 0)
-	rows.top = padY + math.max(0, math.floor(((least or 0) - high) / 2))
+	rows.top = pad + math.max(0, math.floor(((least or 0) - high) / 2))
 	sideLay(dial, fly, "LEFT", pad, wide[1], first)
 	sideLay(dial, sum, "RIGHT", -pad, wide[2], first)
 	local y = rows.top + sidesH
@@ -733,7 +728,7 @@ function Mod.Dial(parent, w, h)
 		form(self, hh <= SCALE_LOOK.short)
 		self.extra = math.max(0, dialLay(self, ww, hh) - hh)
 		size(self, ww, hh + self.extra)
-		-- (what the Lab's row confirm_dial_zeppelin reads until the Lab knows the new pages: drop, the room that is no line of the verdict)
+		-- (what the in-game check's row confirm_dial_zeppelin reads until it knows the new pages: drop, the room that is no line of the verdict)
 		local lines = N(self.verdict:GetNumLines()) or 1
 		self.verdict.wuberWrapped = lines > 1
 		self.drop = self.extra - (lines > 1 and T.TextHeight(self.verdict, lines) - T.TextHeight(self.verdict, 1) or 0)

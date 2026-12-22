@@ -32,7 +32,7 @@ return {
 	spot = "Orgrimmar",
 	files = { "UI/Rider/Booking.lua" },
 	parent = "window",
-	words = { folded = 85 }, -- (the page round these pieces is today's, which says the gain three times: its new drawing should need fewer)
+	words = { folded = 75 }, -- (two states with the longest "time is gold" card say their own)
 	data = data,
 	open = function(g)
 		g.UI.SelectTab("Ride")
@@ -51,12 +51,20 @@ return {
 		{ id = "boat", title = "a flight to the port, then a boat", data = { fly = 12 * MIN, how = "by boat", sea = true, coins = 4200, place = "Booty Bay", from = "Ratchet" }, shows = { "Fly + boat", "Summon", "boat" } },
 		{ id = "queue", title = "two riders before you, a price to the copper", data = { fly = 9 * MIN, coins = 123456, driver = { price = 234567, ahead = 2 } }, shows = { "Fly", "Summon", "%d ahead of you" } },
 		{ id = "house", title = "on the house", data = { fly = 9 * MIN, measured = true, coins = 2300, driver = { price = 0 } }, shows = { "Fly", "Summon" } },
-		{ id = "walk", title = "a flight path the character lacks; time is gold", data = { walk = { "Thunder Bluff", 7 * MIN, 11 * MIN }, place = "Gadgetzan", gold = true, driver = { price = 20000 } },
+		{ id = "walk", words = { folded = 85 }, title = "a flight path the character lacks; time is gold", data = { walk = { "Thunder Bluff", 7 * MIN, 11 * MIN }, place = "Gadgetzan", gold = true, driver = { price = 20000 } },
 			shows = { "On your own", "In all: at least %s", { "Saves at least %s", part = true } } },
 		{ id = "gold", title = "time is gold: worth it", data = { fly = 25 * MIN, measured = true, coins = 2300, gold = true }, shows = { "Fly", "Summon", "Worth it at your rate" } },
+		{ id = "sell_dear", title = "time is gold: a dear summon", data = { fly = 9 * MIN, measured = true, coins = 2300, gold = true, driver = { price = 90000 } },
+			shows = { "Fly", "Summon", "Flying is %s cheaper, %s slower", "Costs more than the time it saves, at your rate", "Trade %s after you arrive" } },
+		{ id = "sell_long", title = "a dear summon, the longest verdict", data = { fly = 9 * MIN, coins = 2350, driver = { price = 32500 } },
+			shows = { "Fly", "Summon", "Flying is %s cheaper, about %s slower", "Trade %s after you arrive" } },
+		{ id = "sell_ahead", title = "time is gold: a cheap summon, two riders before you", data = { fly = 9 * MIN, measured = true, coins = 2300, gold = true, driver = { ahead = 2 } },
+			shows = { "Fly", "Summon", "%d ahead of you", "Worth it at your rate", "Trade %s after you arrive" } },
+		{ id = "sell_late", title = "a dear summon, two riders before you", data = { fly = 9 * MIN, measured = true, coins = 2300, driver = { price = 40000, ahead = 2 } },
+			shows = { "Fly", "Summon", "%d ahead of you", "Trade %s after you arrive" } },
 		{ id = "dear", title = "a place: a summon that costs more than the time it saves", data = { page = true, place = "Ratchet", fly = 9 * MIN, measured = true, coins = 2300, gold = true, driver = { price = 90000 } },
 			shows = { "Costs more than the time it saves, at your rate" } },
-		{ id = "place", title = "a place: every line of time is gold", data = { page = true, walk = { "Thunder Bluff", 7 * MIN, 11 * MIN }, place = "Gadgetzan", gold = true, driver = { price = 20000 } },
+		{ id = "place", words = { folded = 90 }, title = "a place: every line of time is gold", data = { page = true, walk = { "Thunder Bluff", 7 * MIN, 11 * MIN }, place = "Gadgetzan", gold = true, driver = { price = 20000 } },
 			shows = { "Saves at least %s", "At most %s for each minute saved", "Worth it at your rate" } },
 		{ id = "unread", title = "a place on a continent whose flight map was never opened", data = { page = true, place = "Gadgetzan", gold = true, unread = true },
 			shows = { "Open a flight map here once and Wuber can compare flying with a summon." } },

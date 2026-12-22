@@ -213,7 +213,8 @@ test("ui.rider.booking: a long verdict (Flying is 49s 50c cheaper, about 3 min s
 		-- (the fake game draws a label one line tall: work out where two lines of verdict end)
 		local _, _, _, _, top = dial.verdict:GetPoint(1)
 		ok(-top + dial.verdict.wuberMeasure.height <= dial:GetHeight() + 0.5, "two verdict lines fit the dial at " .. tag .. ": " .. -top .. " + " .. dial.verdict.wuberMeasure.height .. " vs " .. dial:GetHeight())
-		ok(dial.line:IsShown() or size[2] == 62, "the small line shows, but for the flattest card, at " .. tag)
+		-- (3.0.0) the short card says it once: "Flying is ... cheaper, ... slower"; the full form and the tooltip keep the other side of it
+		eq(dial.line:IsShown(), size[2] > 88, "the small line only repeats the verdict: on the full form alone, at " .. tag)
 		if dial.line:IsShown() then
 			local _, _, _, _, under = dial.line:GetPoint(1)
 			ok(-under >= -top + dial.verdict.wuberMeasure.height - 0.5, "the small line starts under both verdict lines at " .. tag)

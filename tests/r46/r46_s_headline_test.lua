@@ -44,7 +44,7 @@ test("r46 s: REV-r46-1: control, a short place keeps one line at the old size an
 	eq(fs:GetText(), "Summon to Undercity")
 	ok(not fs.wuberWrapped, "one line")
 	local _, y = (function() local p, _, _, x, y = fs:GetPoint(1) return x, y end)()
-	eq(y, -28, "the headline's old place")
+	eq(y, -24, "the headline's place (3.0.0: 4 higher, for air under the fare)")
 	local _, _, _, _, ry = s.card.row:GetPoint(1)
 	local w2, r2, W2, s2 = card("Feathermoon Stronghold")
 	local _, _, _, _, ry2 = s2.card.row:GetPoint(1)

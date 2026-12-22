@@ -5,14 +5,13 @@
 --   home.empty.bounty, where.go).
 -- API: UI.RaincheckCover, UI.BountyMine, UI.BountyPlace, UI.PinBounty, UI.CancelBounty, UI.BOUNTY_PICKS, UI.BOUNTY_NOTE
 -- Internals: buildConfirm, Mod.rankOnCard, Mod.glowOnCard (2.9.0 GLOW UP badge; UI.Rider.Pay's helpers at run time), buildFinding (hands on to UI.Rider.Ride), leaveGroup and tierChip (UI.Rider.Booking's), stackCard, raincheckFor, side, aboutLines,
---   widenDial, foldedAbout, foldBuild, foldLayout, sideUpdate, ridesWith, againLine, againChip, aboutBuild, wideBlocks, ROW_AGAIN,
+--   widenDial, foldedAbout, foldBuild, foldLayout, sideUpdate, ridesWith, againLine, againChip, aboutBuild, wideBlocks,
 --   minutesLeft, buildBounty, buildBountyChip, pickWhereTiles, whereText, buildWhere, updateWhere, Acts (raidAsk, pinFor)
 -- Uses: UI.Kit, UI.Secure, UI.Rider.HomeMap, UI.Rider.Cards, UI.Rider.Home, UI.Rider.Booking
 -- Sets: HomeMap's m.avoid and m.visBottom on its strip
 -- Later: UI.Fold (Register: the unfolded "confirm" page, Confirm and Finding), UI.Rider.WorldMap
 --   (Build, Show, Wanted: the side pane's Here/World control, the route and the destination's ring), UI.Rider.Ride (buildFinding)
--- Unfolded: booking on the left as folded (the dial 324 x 96 plus the
--- savings pill when they fit), the trip on the map on the right (Confirm's map docked; the World
+-- Unfolded: booking on the left as folded (the dial in its full form when it fits), the trip on the map on the right (Confirm's map docked; the World
 -- view first, else the rider's last pick on Here/World: round 12). Finding keeps the map on the right. The secure
 -- Request pill never leaves the left pane. (2.3.2, I29) "About this driver" sits in the booking column under the
 -- driver card when it fits (before the bigger dial), never over the map, and (2.3.2) folded too when the sheet has
@@ -37,6 +36,7 @@ local N = KitMod.N
 local PAD = KitMod.PAD
 local S = KitMod.S
 local call = KitMod.call
+local clamp = KitMod.clamp
 local duration = KitMod.duration
 local inCombat = KitMod.inCombat
 local money = KitMod.money
@@ -114,43 +114,69 @@ local function setRaincheckWanted(on)
 	if type(R) == "table" and type(R.Use) == "function" then call(R.Use, on and true or false) end
 end
 
--- Lays the sheet's blocks top to bottom (the dial or the savings pill, the driver, the PvP card,
--- the raincheck toggle, how you pay, the group warning) over the Request pill, and moves the sheet
--- up over the map strip when they need the room (never above 100: the route header sits there).
-local GAP = 10
+-- The sheet: its words at the top (head.y the headline's, head.price the fare's, head.air to the first card), then the blocks (the
+-- dial or the savings pill, the driver, the PvP card, the raincheck toggle, how you pay, the group warning), then the Request button,
+-- whose place never moves. Between two blocks, and over the button, is the same space: SPACE.gap at least, SPACE.best when the sheet
+-- can take it, and what is left over is shared out up to SPACE.most. The sheet moves up over the map strip when they need the room
+-- (never above SPACE.high: the route header sits there). SPACE.pad: the space inside a card, on all sides. SPACE.pin: the strip a pin
+-- needs over the route header (the pin, the ring at its foot, and air).
+local SPACE = { gap = 8, best = 14, most = 28, high = 100, low = 168, pad = 12, pin = 72 }
+local HEAD = { y = 24, price = 20, air = 10, least = 60 }
 local WIDE_TOP = 62 -- unfolded: the sheet's top, under the back + route header row
-local function stackCard(s, blocks)
+
+-- where the first block starts, under the headline's and the fare's real bottoms (the headline may have wrapped, and the client's own
+-- font, Chinese or Russian, is drawn taller)
+local function stackStart(s)
 	local card = s.card
-	local hx = s.headExtra or 0 -- (r46, REV-r46-1) the headline wrapped to two lines: everything under it moves down
-	-- (text fit) the first block (the dial sits 4 higher) starts under the headline's and the fare's real bottoms: the
-	-- client's own font (Chinese, Russian) draws them taller than the typed 58 allows for; English keeps 58
 	local function low(fs, top)
 		if not (fs and fs:IsShown() and (fs.wuberText or "") ~= "") then return 0 end
 		return top + math.ceil(N(fs:GetStringHeight()) or 0)
 	end
-	if T.poppins == false then hx = math.max(hx, math.max(low(card.headline, 28), low(card.price, 24)) + 6 - 58) end
-	local need = 58 + hx
-	for _, b in ipairs(blocks) do need = need + b.h + GAP end
-	local bottom = 54 + PAD + 8
-	-- (round 9, S9) unfolded the map is in the side pane: the back button and the route share one
-	-- header row and the sheet starts right under it
-	local top = s.wide and WIDE_TOP or math.max(100, math.min(168, KitMod.BodyH() - need - bottom))
+	local under = HEAD.y + T.DrawnSize("title") + (s.headExtra or 0)
+	if T.poppins == false then under = math.max(under, low(card.headline, HEAD.y), low(card.price, HEAD.price)) end
+	return math.max(HEAD.least, math.ceil(under) + HEAD.air)
+end
+
+-- the sheet's highest place: folded a route header of two lines keeps under the back button too
+local function sheetHigh(s)
+	if s.wide then return WIDE_TOP end
+	return SPACE.high + math.max(0, math.ceil((N(s.route:GetHeight()) or 32) - 32 - 4))
+end
+
+-- what the sheet, at its highest, has left beside these blocks with the least space between them (less than 0: they don't fit)
+local function sheetRoom(s, blocks)
+	local left = KitMod.BodyH() - sheetHigh(s) - T.MAIN.foot - (N(s.request:GetHeight()) or T.MAIN.h) - stackStart(s)
+	for _, b in ipairs(blocks) do left = left - b.h - SPACE.gap end
+	return left
+end
+
+local function stackCard(s, blocks)
+	local card = s.card
+	local left = sheetRoom(s, blocks)
 	-- still too tall: how-you-pay steps aside (the raincheck row says what to pay)
-	if KitMod.BodyH() - top - bottom < need then
+	if left < 0 then
 		for i, b in ipairs(blocks) do
 			if b.frame == s.pay then
 				table.remove(blocks, i)
-				need = need - b.h - GAP
+				left = left + b.h + SPACE.gap
 				s.pay:Hide()
 				break
 			end
 		end
 	end
+	-- (round 9, S9) unfolded the map is in the side pane: the back button and the route share one
+	-- header row and the sheet starts right under it
+	local n, top = math.max(1, #blocks), sheetHigh(s)
+	if not s.wide then
+		local down = clamp(left - n * (SPACE.best - SPACE.gap), 0, SPACE.low - top)
+		top, left = top + down, left - down
+	end
+	local gap = clamp(SPACE.gap + math.floor(left / n), SPACE.gap / 2, SPACE.most)
 	card:ClearAllPoints()
 	card:SetPoint("TOPLEFT", s.frame, "TOPLEFT", 0, -top)
 	card:SetPoint("BOTTOMRIGHT", s.frame, "BOTTOMRIGHT", 0, 0)
 	s.cardTop = top
-	local y = 58 + hx
+	local y = stackStart(s)
 	for _, b in ipairs(blocks) do
 		local fr = b.frame
 		fr:ClearAllPoints()
@@ -159,21 +185,21 @@ local function stackCard(s, blocks)
 			b.also:ClearAllPoints()
 			b.also:SetPoint("TOPRIGHT", card, "TOPRIGHT", -PAD, -y)
 		end
-		y = y + b.h + GAP
+		y = y + b.h + gap
 	end
-	s.stackEnd = y
+	s.stackEnd = y - gap
+	-- a strip too low for the pin over the route header: no way is drawn on it (the header says it), only where you stand
+	if not s.wide and top - 8 - (N(s.route:GetHeight()) or 32) < SPACE.pin then s.map.routeDest = nil end
 end
 
 -- (2.7.0 time is gold) Puts the card in the stack at `at` with the room the sheet has left beside the other
 -- blocks, or hides it. How-you-pay stays as its own row when the card fits beside it whole (but for the last
 -- line); else its words move into the card and its row's room is the card's, so nothing is lost.
 local function placeGold(s, blocks, model, at)
-	local need, pay = 58 + (s.headExtra or 0), 0
+	local pay, room = 0, sheetRoom(s, blocks) - SPACE.gap
 	for _, b in ipairs(blocks) do
-		need = need + b.h + GAP
-		if b.frame == s.pay then pay = b.h + GAP end
+		if b.frame == s.pay then pay = b.h + SPACE.gap end
 	end
-	local room = KitMod.BodyH() - (s.wide and WIDE_TOP or 100) - (54 + PAD + 8) - need - GAP
 	local h, lost = s.gold:Set(model, room)
 	local words = s.note and s.note.wuberText
 	if model and pay > 0 and (not h or (lost and lost <= 3)) then
@@ -307,7 +333,8 @@ local function buildConfirm(body)
 		local h = s.route
 		if s.wide or not (h and h:IsShown()) then return nil end
 		local bottom = (N(s.cardTop) or 168) - 8
-		return { l = PAD, r = PAD + (N(h:GetWidth()) or INNER), t = bottom - (N(h:GetHeight()) or 32), b = bottom }
+		-- (8 more over it: the ring where the route ends lies round the pin's foot)
+		return { l = PAD, r = PAD + (N(h:GetWidth()) or INNER), t = bottom - (N(h:GetHeight()) or 32) - 8, b = bottom }
 	end }
 	-- (round 37, REV-r37-2) the strip's visible bottom is where the sheet really begins (higher when the dial lifts it),
 	-- and the route header's top over it (the rider is kept above that); unfolded (docked) the map shows all
@@ -358,11 +385,11 @@ local function buildConfirm(body)
 	T.PillFill(grab, "raised", 5, "ARTWORK")
 	card.grab = grab -- (round 9, S9: hidden in two-pane)
 	card.headline = T.Text(card, "title", "white", "LEFT", "bold")
-	card.headline:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -28)
+	card.headline:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -HEAD.y)
 	card.headline:SetWidth(INNER - 92)
 	T.FitOrWrap(card.headline) -- (r46, REV-r46-1) shrink first; a place still too long wraps to a second line, never cut
 	card.price = T.Text(card, "display", "gold", "RIGHT", "bold")
-	card.price:SetPoint("TOPRIGHT", card, "TOPRIGHT", -PAD, -24)
+	card.price:SetPoint("TOPRIGHT", card, "TOPRIGHT", -PAD, -HEAD.price)
 	-- what the summon saves: one violet pill (hidden when we know nothing)
 	s.saved = T.Tag(card, "", { fill = { 0.36, 0.2, 0.62, 0.95 }, text = "white", h = 28, size = "sub", pad = 14 })
 	s.saved:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -62)
@@ -370,7 +397,7 @@ local function buildConfirm(body)
 	T.Tip(s.saved, W.L["Against flying"], function() return s.savedTip end)
 	s.saved:Hide()
 	-- the dial: Fly <-> Summon, in place of the pill when flying is known
-	s.dial = Booking.Dial(card, INNER, 88)
+	s.dial = Booking.Dial(card, INNER, Mod.DIAL_FOLDED)
 	s.gold = Booking.GoldCard(card, INNER) -- (2.7.0 time is gold) under the driver card, never above it
 	-- (Simple mode) one wrapped text line in place of the dial
 	local ds = T.Card(card, INNER, 36, { colour = "card", radius = 14, shadow = false })
@@ -392,7 +419,7 @@ local function buildConfirm(body)
 	row:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -102)
 	card.row = row
 	card.avatar = T.Circle(row, 46, "accent", "ARTWORK")
-	card.avatar:SetPoint("LEFT", row, "LEFT", 14, 0)
+	card.avatar:SetPoint("LEFT", row, "LEFT", SPACE.pad, 0)
 	card.glyph = T.Icon(row, "summon", 24, "ink", "OVERLAY")
 	card.glyph:SetPoint("CENTER", card.avatar, "CENTER")
 	-- (2.6.0) the soul shard picture (Media/soulshard, still at every effects setting) on the driver's disc in place of the
@@ -426,6 +453,30 @@ local function buildConfirm(body)
 	card.note:SetWidth(INNER - 74 - favRoom - 2)
 	T.FitOrWrap(card.note)
 	card.note:Hide()
+	-- the driver card's words in the middle of it with SPACE.pad over and under them. more: what stands under the grey line, each
+	-- { frame, its height, the space over it } -> the card's height
+	local function driverRow(more)
+		local one, grey = T.DrawnSize(card.service.wuberPx or "body"), T.DrawnSize(card.driver.wuberPx or "caption")
+		-- (HUNT-118, design 1) a wrapped grey line by its real height: wrapped lines have room between them
+		if card.driver.wuberWrapped or tostring(card.driver.wuberText or ""):find("\n", 1, true) then grey = math.max(grey + 13, math.ceil(N(card.driver:GetStringHeight()) or grey)) end
+		local high = one + 8 + grey
+		for _, m in ipairs(more) do high = high + m[3] + m[2] end
+		local h = math.max(46 + 2 * SPACE.pad, math.ceil(high) + 2 * SPACE.pad)
+		local y = math.floor((h - high) / 2)
+		local function at(fs, under)
+			fs:ClearAllPoints()
+			fs:SetPoint("TOPLEFT", row, "TOPLEFT", 74, -y)
+			y = y + under
+		end
+		at(card.service, one + 8)
+		at(card.driver, grey)
+		for _, m in ipairs(more) do
+			y = y + m[3]
+			at(m[1], m[2])
+		end
+		row:SetHeight(h)
+		return h
+	end
 	card.heart:SetPoint("RIGHT", row, "RIGHT", -(12 + math.max(0, math.ceil((favW - heartW) / 2))), 6)
 	card.heart.word = T.Text(card.heart, "caption", "muted", "CENTER", "regular")
 	card.heart.word:SetPoint("TOP", card.heart, "BOTTOM", 0, 2)
@@ -448,15 +499,22 @@ local function buildConfirm(body)
 	end)
 	-- how you pay: one quiet row
 	local pay = CreateFrame("Frame", nil, card)
-	pay:SetSize(INNER, 40)
+	pay:SetSize(INNER, 36)
 	pay:SetPoint("TOPLEFT", card, "TOPLEFT", PAD, -182)
 	pay.bg = T.Rounded(pay, "hover", 12, "BACKGROUND", 0)
 	pay.icon = T.Icon(pay, "coin", 16, "muted", "ARTWORK")
-	pay.icon:SetPoint("LEFT", pay, "LEFT", 16, 0)
+	pay.icon:SetPoint("LEFT", pay, "LEFT", SPACE.pad, 0)
 	s.note = T.Text(pay, "sub", "white", "LEFT", "medium")
-	s.note:SetPoint("LEFT", pay, "LEFT", 44, 0)
-	s.note:SetWidth(INNER - 56)
+	s.note:SetPoint("LEFT", pay, "LEFT", 40, 0)
+	s.note:SetWidth(INNER - 40 - SPACE.pad)
 	T.FitOrWrap(s.note)
+	-- how you pay, in its words -> its row's height
+	local function payRow(words)
+		s.note:SetText(words)
+		local h = 2 * SPACE.pad + math.ceil(N(s.note:GetStringHeight()) or 12)
+		pay:SetHeight(h)
+		return h
+	end
 	pay:EnableMouse(true)
 	T.Tip(pay, W.L["How you pay"], W.L["Nothing now. After the summon your driver opens a trade: you type the gold yourself and click Trade."])
 	s.pay = pay
@@ -625,7 +683,6 @@ local function buildConfirm(body)
 			row.vigOpts = row.vigOpts or { base = "card", fillSub = -2, title = card.service, subs = { card.driver, card.note } }
 			paintVigSurface(row, false, row.vigOpts)
 		end
-		row:SetHeight(70)
 		setShown(row, true)
 		for _, h in ipairs({ s.dial, s.dialSimple, s.saved, s.pvp, s.rc, s.gold }) do h:Hide() end
 		if Mod.side and Mod.side.about then Mod.side.about:Hide() end
@@ -633,11 +690,11 @@ local function buildConfirm(body)
 		setShown(s.route, not atDest)
 		if not atDest then s.route:Update(place) end
 		local showPay = (why ~= "nobody" and why ~= "here")
-		local blocks = { { frame = row, h = 70 } }
+		if card.rankChip then card.rankChip:Hide() end
+		local blocks = { { frame = row, h = driverRow({}) } }
 		setShown(pay, showPay)
 		if showPay then
-			s.note:SetText(W.L["Pay by trade after you arrive"])
-			blocks[#blocks + 1] = { frame = pay, h = 40 }
+			blocks[#blocks + 1] = { frame = pay, h = payRow(W.L["Pay by trade after you arrive"]) }
 		end
 		s.leave:Hide()
 		s.limitLink:Hide()
@@ -746,55 +803,37 @@ local function buildConfirm(body)
 		-- (FEAT-01 b) an open driver with nobody waiting who sends their average: "· usually about 45 sec" at the end
 		local usual = usualSummon(d)
 		card.driver:SetText(W.PlaceLabel(d.dest) .. (crew and (" · " .. crew) or "") .. " · " .. state .. (who and (" · " .. who) or "") .. (usual and (" · " .. W.Lf("usually %s", usual)) or ""))
+		-- (3.0.0) riders before you, on two lines: "2 ahead of you" stays in one piece on the second
+		if d.ahead and not who and card.driver.wuberWrapped then
+			card.driver:SetText(W.PlaceLabel(d.dest) .. (crew and (" · " .. crew) or "") .. " ·\n" .. state)
+		end
 		card.heart.key, card.heart.name = d.key, d.name
 		card.heart:SetFav(isFav(d.key))
 		-- (2.3.2, I29) a returning rider: "10th ride with Mia" in the driver card, folded too (none
 		-- for a first ride; the chip is made the first time it is wanted)
 		local again = adv and Mod.againLine(d) or nil
-		local drop = 0
-		if again then
-			local chip = Mod.againChip(card)
-			chip:SetChip(again, "muted")
-			-- (2.7.1) a longer name than "Mia" ("Driver 1", a long real name): a chip that reaches under the Favourite word goes a little lower
-			if chip:GetWidth() > INNER - 74 - (card.favRoom or 0) - 2 then drop = 6 end
-		end
-		if card.again then setShown(card.again, again ~= nil) end
-		-- (HUNT-118) the grey line wrapped: the card grows a line and the chip goes down with it
-		-- (design 1) by the line's real height: wrapped lines have room between them now, and a third line counts too
-		local extra = 0
-		if card.driver.wuberWrapped then
-			local one = T.DrawnSize(card.driver.wuberPx or "caption")
-			extra = math.max(13, math.ceil((N(card.driver:GetStringHeight()) or one) - one))
-		end
+		-- (2.7.1) a chip that reaches under the Favourite word goes a little lower
+		local function chipOver(chip) return (N(chip:GetWidth()) or 0) > INNER - 74 - (card.favRoom or 0) - 2 and 12 or 6 end
+		local more = {}
 		-- (driver list) the note under the grey line, when notes are on and the driver sent one
 		local LB = W.Mod("UI.Rider.ListBar")
 		local noteOf = LB and LB.NoteOf
 		local note = noteOf and noteOf(d)
-		local noteH = 0
+		card.note:SetText(note or "")
+		setShown(card.note, note ~= nil and note ~= false)
 		if note then
-			card.note:SetText(note)
-			card.note:ClearAllPoints()
-			card.note:SetPoint("TOPLEFT", row, "TOPLEFT", 74, -(58 + extra))
-			local one = T.DrawnSize(card.note.wuberPx or "caption")
-			noteH = math.max(13, math.ceil(N(card.note:GetStringHeight()) or one))
-			card.note:Show()
-		else
-			card.note:SetText("")
-			card.note:Hide()
+			more[#more + 1] = { card.note, math.ceil(N(card.note:GetStringHeight()) or T.DrawnSize(card.note.wuberPx or "caption")), 6 }
 		end
-		local rankH, rankDrop = 0, 0
 		if card.rankChip and card.rankChip:IsShown() then
-			if (N(card.rankChip:GetWidth()) or 0) > INNER - 74 - (card.favRoom or 0) - 2 then rankDrop = 6 end
-			card.rankChip:ClearAllPoints()
-			card.rankChip:SetPoint("TOPLEFT", card.row, "TOPLEFT", 74, -(58 + extra + noteH + rankDrop))
-			rankH = (N(card.rankChip:GetHeight()) or 18) + 6 + rankDrop
+			more[#more + 1] = { card.rankChip, N(card.rankChip:GetHeight()) or 18, chipOver(card.rankChip) }
 		end
-		local rowH = (again and Mod.ROW_AGAIN or 70) + extra + noteH + rankH + drop
-		if card.again then
-			card.again:ClearAllPoints()
-			card.again:SetPoint("TOPLEFT", card.row, "TOPLEFT", 74, -58 - extra - noteH - rankH - drop)
+		if again then
+			local chip = Mod.againChip(card)
+			chip:SetChip(again, "muted")
+			more[#more + 1] = { chip, N(chip:GetHeight()) or 20, chipOver(chip) }
 		end
-		row:SetHeight(rowH)
+		if card.again then setShown(card.again, again ~= nil) end
+		local rowH = driverRow(more)
 		local vigGold = d.vig == true and not d.creator
 		card.avatar:SetVertexColor(T.RGB((d.creator or vigGold) and "goldDeep" or "accent"))
 		if type(paintVigSurface) == "function" then
@@ -856,7 +895,7 @@ local function buildConfirm(body)
 		-- the dial when flying is known (the pill's words go under its verdict), else the pill; Simple mode omits both
 		local info = adv and Booking.DialInfo(d, total, { line = line }) or nil
 		if adv and info then
-			s.dial:SetSize(INNER, 88)
+			s.dial:SetSize(INNER, Mod.DIAL_FOLDED)
 			s.dial:Set(info)
 		end
 		local blocks = {}
@@ -866,11 +905,11 @@ local function buildConfirm(body)
 		row:Show()
 		if adv and info then
 			s.saved:Hide()
-			blocks[#blocks + 1] = { frame = s.dial, h = 88 + (s.dial.extra or 0), dy = -4 }
+			blocks[#blocks + 1] = { frame = s.dial, h = Mod.DIAL_FOLDED + (s.dial.extra or 0) }
 		elseif adv and line then
 			s.saved:SetTag(line)
 			if not s.saved:IsShown() then A.FadeIn(s.saved, 0.25) end
-			blocks[#blocks + 1] = { frame = s.saved, h = 28, dy = 4 }
+			blocks[#blocks + 1] = { frame = s.saved, h = 28 }
 		else
 			s.saved:Hide()
 		end
@@ -918,6 +957,7 @@ local function buildConfirm(body)
 		if type(W.GuildRideWith) == "function" and W.GuildRideWith(d) == true then rcId, cover = nil, nil end
 		s.rcId, s.rcCover = rcId, cover
 		local useRc = rcId and raincheckWanted()
+		local payBlock
 		if rcId then
 			s.rc.label:SetText(W.Lf("Use raincheck (covers %s)", money(cover)))
 			if s.rc.toggle.on ~= (useRc and true or false) then s.rc.toggle:SetOn(useRc and true or false) end
@@ -927,7 +967,8 @@ local function buildConfirm(body)
 		else
 			s.rc:Hide()
 			pay:Show()
-			blocks[#blocks + 1] = { frame = pay, h = 40 }
+			payBlock = { frame = pay, h = pay:GetHeight() } -- (its words, and with them its height, further down)
+			blocks[#blocks + 1] = payBlock
 		end
 		local _, wline = requestMacro(d.key, d)
 		s.whisper = wline or ("WTB summon to " .. d.dest .. " for " .. money(d.price))
@@ -963,8 +1004,9 @@ local function buildConfirm(body)
 				payText = W.Lf("Raincheck covers %s · nothing to pay", money(math.min(cover, N(d.price) or 0)))
 			end
 		end
-		s.note:SetText(inside and W.L["You're inside: your driver waits until you're out"]
+		local payH = payRow(inside and W.L["You're inside: your driver waits until you're out"]
 			or (payText .. (d.seats == 0 and W.L[" · group full"] or "")))
+		if payBlock then payBlock.h = payH end
 		if rcId then s.rc.sub:SetText(s.note.wuberText or payText) end
 		-- (2.7.0 time is gold) the verdict at the player's own rate, right under the driver card
 		local gold = info and Booking.Gold(info) or nil
@@ -1019,33 +1061,20 @@ local side = { holder = nil, about = nil, conf = nil, mode = nil, dest = nil }
 Mod.side = side
 -- "About this driver" (2.3.2, I29: it covered the south of both continents in the side pane): a
 -- card in the booking column under the driver card; its top, heading, each line, bottom
-local ABOUT = { top = 10, head = 18, line = 16, pad = 8 }
-local ABOUT_TIGHT = { top = 4, head = 14, line = 13, pad = 3 } -- folded, when the sheet is full (r19, F3)
-Mod.DIAL_SHORT = 62 -- folded, squeezed: the flight card's short form (Booking's layoutDial)
+local ABOUT = { top = SPACE.pad, head = 17, line = 15, pad = SPACE.pad - 4 } -- (a line's own air counts for the lower edge)
+Mod.DIAL_FOLDED = 76 -- the flight card's height with one line of verdict (Booking's short form)
+Mod.DIAL_SHORT = 62 -- folded, squeezed: the flight card with all of a side on one line
 Mod.PVP_COMPACT = 50 -- ... and the PvP warning's compact form (T.AlertCard:SetCompact)
-Mod.ROW_AGAIN = 90 -- the driver card's height with the "10th ride with Mia" chip
-local DIAL_WIDE = 96 -- the unfolded dial's height (the bigger arc), plus its line under the verdict
-local DIAL_LINE = 16
 
--- Unfolded, when everything still fits over the Request pill: the dial at 324 x 96 and the
--- savings pill under it (the pill's words leave the dial then). blocks: Confirm's stack.
-function Mod.widenDial(s, blocks, d, total, line)
-	local need = 58 + (s.headExtra or 0)
-	for _, b in ipairs(blocks) do need = need + b.h + GAP end
-	local room = KitMod.BodyH() - WIDE_TOP - (54 + PAD + 8)
-	-- (round 9, S9) the line stays under the verdict as folded (no separate pill): the bigger dial
-	-- grows by the line's height
-	local h = DIAL_WIDE + (line and DIAL_LINE or 0)
-	local rest = need - blocks[1].h
-	s.dial:SetSize(INNER, h)
-	h = h + (s.dial.extra or 0) -- (round 22, C1) a verdict wrapped onto two lines
-	if rest + h > room then
-		s.dial:SetSize(INNER, 88)
-		blocks[1].h = 88 + (s.dial.extra or 0)
-		return false
-	end
-	blocks[1].h = h
-	return true
+-- Unfolded, when everything still fits over the Request pill: the dial in its full form, with its scale and the line under the
+-- verdict. blocks: Confirm's stack, the dial first.
+function Mod.widenDial(s, blocks)
+	local room = sheetRoom(s, blocks) + blocks[1].h
+	blocks[1].h = s.dial:Fit(INNER)
+	if blocks[1].h <= room then return true end
+	s.dial:SetSize(INNER, Mod.DIAL_FOLDED)
+	blocks[1].h = Mod.DIAL_FOLDED + (s.dial.extra or 0)
+	return false
 end
 
 -- the rides with this driver in the trips kept
@@ -1102,7 +1131,6 @@ Mod.aboutLines = aboutLines
 function Mod.againChip(card)
 	if card.again then return card.again end
 	local c = T.Chip(card.row, "", "muted")
-	c:SetPoint("TOPLEFT", card.row, "TOPLEFT", 74, -58)
 	c:EnableMouse(true)
 	T.Tip(c, W.L["Rides with this driver"], W.L["Counted from the trips Wuber keeps on this account."])
 	c:Hide()
@@ -1114,13 +1142,13 @@ end
 function Mod.aboutBuild(card)
 	local a = T.Card(card, INNER, 60, { colour = "card", radius = 16, shadow = false })
 	a.head = T.Text(a, "sub", "white", "LEFT", "bold")
-	a.head:SetPoint("TOPLEFT", a, "TOPLEFT", 16, -ABOUT.top)
+	a.head:SetPoint("TOPLEFT", a, "TOPLEFT", SPACE.pad, -ABOUT.top)
 	a.head:SetText(W.L["About this driver"])
 	a.lines = {}
 	for i = 1, 3 do
 		local fs = T.Text(a, "caption", "muted", "LEFT", "regular")
-		fs:SetPoint("TOPLEFT", a, "TOPLEFT", 16, -(ABOUT.top + ABOUT.head + (i - 1) * ABOUT.line))
-		fs:SetWidth(INNER - 32)
+		fs:SetPoint("TOPLEFT", a, "TOPLEFT", SPACE.pad, -(ABOUT.top + ABOUT.head + (i - 1) * ABOUT.line))
+		fs:SetWidth(INNER - 2 * SPACE.pad)
 		a.lines[i] = fs
 	end
 	a:EnableMouse(true)
@@ -1129,20 +1157,11 @@ function Mod.aboutBuild(card)
 	side.about = a
 end
 
--- the heading and lines at one of the spacings (ABOUT, or ABOUT_TIGHT folded when the sheet is full);
--- both paths call it so a tight folded layout never leaves the unfolded card's lines too close
-local function placeAbout(a, m)
-	a.head:ClearAllPoints()
-	a.head:SetPoint("TOPLEFT", a, "TOPLEFT", 16, -m.top)
-	for i, fs in ipairs(a.lines) do
-		fs:ClearAllPoints()
-		fs:SetPoint("TOPLEFT", a, "TOPLEFT", 16, -(m.top + m.head + (i - 1) * m.line))
-	end
-end
+local function aboutHeight(n) return ABOUT.top + ABOUT.head + n * ABOUT.line + ABOUT.pad end
 
--- (2.3.2, S3) folded, "About this driver" shows too when the sheet has the room (the card is made the first time it
--- is wanted). Every line stays while a tighter card or the short flight card makes the room; only then the fare
--- line, then the crew line, leave. Nothing is made when it can't fit.
+-- (2.3.2, S3) folded, "About this driver" shows too when the sheet has the room (the card is made the first time it is wanted). Every
+-- line stays while the short flight card and the compact PvP warning make the room (decisions X3); only then the fare line, then the
+-- crew line, leave. Its lines never stand closer than elsewhere (3.0.0), and how you pay stays: what you trade matters more.
 function Mod.foldedAbout(s, blocks, d, again)
 	local a = side.about
 	if not W.Advanced() then
@@ -1151,71 +1170,34 @@ function Mod.foldedAbout(s, blocks, d, again)
 	end
 	local lines = aboutLines(d)
 	if again then table.remove(lines, 1) end
-	local room = KitMod.BodyH() - 100 - (54 + PAD + 8)
-	local need = 58 + (s.headExtra or 0)
-	for _, b in ipairs(blocks) do need = need + b.h + GAP end
 	local at = #blocks
 	for i, b in ipairs(blocks) do
 		if b.frame == s.card.row then at = i end
 	end
-	-- (r19, F3) with the flight card and a PvP warning both up the card was dropped (a reviewer's
-	-- shot 8). Tiers: as is; then a tighter card, one line only. The
-	-- "how you pay" row always stays (what you trade matters more); if neither fits, About is hidden.
-	local tight = false
-	local h
-	local function sized(m, n) return m.top + m.head + n * m.line + m.pad end
-	local function find(n0, base)
-		local n = n0
-		while n >= 1 do
-			if base + sized(tight and ABOUT_TIGHT or ABOUT, n) + GAP <= room then return n end
-			n = n - 1
-		end
-		return 0
+	local room = sheetRoom(s, blocks) - SPACE.gap
+	local function find(more)
+		local n = #lines
+		while n > 0 and aboutHeight(n) > room + more do n = n - 1 end
+		return n
 	end
-	-- the fare line, then the crew line, leave first (the trimmed set keeps the last)
-	local function trim(n)
-		while #lines > n do table.remove(lines, #lines > 2 and 2 or #lines) end
-	end
-	local n = find(#lines, need)
-	-- what the short flight card (62) and the compact PvP warning (50) give back, same words
+	-- what the short flight card and the compact PvP warning give back, same words
 	-- (r46, REV-r46-1) a wrapped headline takes that room: About steps aside rather than the flight card going short
 	local save = 0
 	if (s.headExtra or 0) == 0 then
 		for _, b in ipairs(blocks) do
-			-- (3.0.0) the short card says how tall its words make it: what they need beyond it is not what they need beyond 88
+			-- (3.0.0) the short card says how tall its words make it: what they need beyond it is not what they need beyond DIAL_FOLDED
 			if b.frame == s.dial then
 				s.dial:SetSize(INNER, Mod.DIAL_SHORT)
 				save = save + math.max(0, b.h - Mod.DIAL_SHORT - (s.dial.extra or 0))
-				s.dial:SetSize(INNER, 88)
+				s.dial:SetSize(INNER, Mod.DIAL_FOLDED)
 			end
 			if b.frame == s.pvp and b.h > Mod.PVP_COMPACT then save = save + b.h - Mod.PVP_COMPACT end
 		end
 	end
-	local squeezed = false
-	-- (decisions X3) no line leaves while the sheet can still make the room: first the tighter card with every
-	-- line, then the short flight card too (a driver line that wrapped took 13 off the sheet and the crew line went)
-	if n < #lines then
-		tight = true
-		if find(#lines, need) == #lines then
-			n = #lines
-		elseif save > 0 and find(#lines, need - save) == #lines then
-			n = #lines
-			squeezed = true
-		else
-			tight = false
-		end
-	end
+	local n = find(0)
+	local squeezed = n < #lines and save > 0 and (n < 1 and find(save) >= 1 or find(save) == #lines)
+	if squeezed then n = find(save) end
 	if n < 1 then
-		tight = true
-		n = find(#lines, need)
-	end
-	-- last tier: the flight card goes short and the PvP warning compact for the lines that still fit
-	if n < 1 and save > 0 then
-		n = find(#lines, need - save)
-		squeezed = n >= 1
-	end
-	if n < 1 then
-		tight = false
 		if a then a:Hide() end
 		return
 	end
@@ -1230,16 +1212,15 @@ function Mod.foldedAbout(s, blocks, d, again)
 			end
 		end
 	end
-	trim(n)
+	-- the fare line, then the crew line, leave first (the trimmed set keeps the last)
+	while #lines > n do table.remove(lines, #lines > 2 and 2 or #lines) end
 	if not a then
 		Mod.aboutBuild(s.card)
 		a = side.about
 	end
-	local m = tight and ABOUT_TIGHT or ABOUT
-	h = sized(m, #lines)
+	local h = aboutHeight(#lines)
 	table.insert(blocks, at + 1, { frame = a, h = h })
 	a:SetHeight(h)
-	placeAbout(a, m)
 	for i, fs in ipairs(a.lines) do
 		fs:SetText(lines[i] or "")
 		setShown(fs, lines[i] ~= nil)
@@ -1261,29 +1242,25 @@ function Mod.wideBlocks(s, blocks, d, total, line, info, again)
 		return
 	end
 	if not a then
-		if info then Mod.widenDial(s, blocks, d, total, line) end
+		if info then Mod.widenDial(s, blocks) end
 		return
 	end
 	local lines = aboutLines(d)
 	if again then table.remove(lines, 1) end
-	local h = ABOUT.top + ABOUT.head + #lines * ABOUT.line + ABOUT.pad
+	local h = aboutHeight(#lines)
 	local at = #blocks
 	for i, b in ipairs(blocks) do
 		if b.frame == s.card.row then at = i end
 	end
 	table.insert(blocks, at + 1, { frame = a, h = h })
-	local need = 58 + (s.headExtra or 0)
-	for _, b in ipairs(blocks) do need = need + b.h + GAP end
-	local room = KitMod.BodyH() - WIDE_TOP - (54 + PAD + 8)
-	local fits = (info and Mod.widenDial(s, blocks, d, total, line)) or need <= room
+	local fits = (info and Mod.widenDial(s, blocks)) or sheetRoom(s, blocks) >= 0
 	if not fits then
 		table.remove(blocks, at + 1)
 		a:Hide()
-		if info then Mod.widenDial(s, blocks, d, total, line) end
+		if info then Mod.widenDial(s, blocks) end
 		return
 	end
 	a:SetHeight(h)
-	placeAbout(a, ABOUT)
 	for i, fs in ipairs(a.lines) do
 		fs:SetText(lines[i] or "")
 		setShown(fs, lines[i] ~= nil)
@@ -1346,7 +1323,7 @@ function Mod.foldLayout(unfolded, holder)
 		if type(WorldMod) == "table" and type(WorldMod.Build) == "function" then WorldMod.Build(holder, { here = s.map }) end
 	else
 		HomeMapMod.Undock(s.map)
-		s.dial:SetSize(INNER, 88)
+		s.dial:SetSize(INNER, Mod.DIAL_FOLDED)
 	end
 	side.dest = nil
 	updateMap(s.map, UI.Drivers())

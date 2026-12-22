@@ -21,15 +21,15 @@ test("d3 h2: the dial's second verdict line adds the drawn size plus the line sp
 	dial:SetPoint("CENTER", r.env.UIParent, "CENTER")
 	local info = { fare = 5000, wait = 30, waitKnown = true, flySecs = 600, timeSaved = 570, line = "Net 27s vs flying" }
 	dial:Set(info)
-	eq(dial.extra, 0, "control: one line fits the height the page keeps")
+	local before = dial.extra
 	local one = dial:Fit(324)
 	dial:SetSize(324, 88)
 	r.W.Mod("UI.Rider.Booking").Verdict = function() return "This is a long verdict that cannot possibly fit on one line of the dial, so it must go on a second line" end
 	dial:Set(info)
 	ok(dial.verdict.wuberMeasure.height > dial.verdict.wuberPx * 2, "control: the verdict wrapped")
 	local px = dial.verdict.wuberPx
-	-- (3.0.0) the short form gives up some air first, so it grows by less than the line; both lines and the small one stand inside it
-	ok(dial.extra > 0, "the dial grew: " .. tostring(dial.extra))
+	-- (3.0.0) the short form keeps its even air and grows by the whole line; both lines and the small one stand inside it
+	ok(dial.extra - before >= Th.DrawnSize(px), "the dial grew: " .. tostring(before) .. " -> " .. tostring(dial.extra))
 	local _, _, _, _, top = dial.verdict:GetPoint(1)
 	local _, _, _, _, under = dial.line:GetPoint(1)
 	ok(dial.line:IsShown() and -under >= -top + dial.verdict.wuberMeasure.height - 0.5, "the small line starts under both lines")
