@@ -2005,11 +2005,7 @@ function Mod.featureRows(parent, y, page)
 				add("feature." .. id, spec.switch, function() return W.FeatureOn(id) end, function(on) W.SetFeature(id, on) end)
 			end
 			for _, r in ipairs(spec.settings or {}) do
-				add(r.key, r, function()
-					local v = db()[r.key]
-					if v == nil then v = r.default end
-					return v == true
-				end, function(on) set(r.key, on and true or false) end)
+				add(r.key, r, function() return W.FeatureSetting(r.key) == true end, function(on) set(r.key, on and true or false) end)
 			end
 		end
 	end

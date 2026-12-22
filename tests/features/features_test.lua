@@ -67,10 +67,11 @@ local function checkWith(change, more)
 	return (FE.check(ROOT, opts))
 end
 local function sub(a, b) return function(text) return (text:gsub(a, b, 1)) end end
+local function add(line) return function(text) return text .. line .. "\n" end end
 
 test("features: a new folder is all a new feature needs; each mistake in one is named", function()
 	eq(list(checkWith(), "\n"), "", "the made-up feature, not finished yet")
-	local D, M = "Feature.lua", "Main.lua"
+	local D, M, TEST, INBOX = "Feature.lua", "Main.lua", "tests/sample_test.lua", "Wuber/Net/Inbox.lua"
 	for _, c in ipairs({
 		{ "its list of features is behind the folders", nil, { behind = true } },
 		{ "unknown field `colour`", { [D] = sub('id = "sample"', 'id = "sample", colour = "red"') } },
@@ -98,11 +99,79 @@ test("features: a new folder is all a new feature needs; each mistake in one is 
 		{ "names the feature BagMarks", { [M] = sub("Mod%.heard = Mod%.heard %+ 1", 'W.Mod("Features.BagMarks.Marks").Start()') } },
 		{ "UI/Bird.lua:0 names a feature's file", { ["Wuber/UI/Bird.lua"] = function(t) return t .. '\nW.Mod("Features.Sample.Main").Start()\n' end } },
 		{ "Net/Inbox.lua:0 switches a feature", { ["Wuber/Net/Inbox.lua"] = function(t) return t .. '\nW.SetFeature("sample", true)\n' end } },
-		{ "Net/Inbox.lua:0 switches a feature", { ["Wuber/Net/Inbox.lua"] = function(t) return t .. "\nW.db.features = {}\n" end } },
+		{ "Net/Inbox.lua:0 switches a feature", { [INBOX] = add("W.db.features = {}") } },
+		{ "Net/Inbox.lua:0 switches a feature", { [INBOX] = add("local d = W.db d.features = { bagmarks = false }") } },
+		{ "Net/Inbox.lua:0 switches a feature", { [INBOX] = add('W.db["features"] = nil') } },
+		{ "Net/Inbox.lua:0 switches a feature", { [INBOX] = add('W.FeatureCommand("bagmarks off")') } },
+		-- the shape of a declaration
+		{ "`settings` is a list of tables", { [D] = sub("settings = {( {.-} )},", "settings = %1,") } },
+		{ "`settings` is a list of tables", { [D] = sub("settings = {.-} },", 'settings = { "sampleLoud" },') } },
+		{ "`messages` is a list of tables", { [D] = sub("\twords = {", '\tmessages = { kind = "Y", heard = "Heard", limit = "one" },\n\twords = {') } },
+		{ "`words`: esES is a table of", { [D] = sub("esES = {.-}", 'esES = "muestras"') } },
+		{ "`files` is a list of names", { [D] = sub('files = { "Main" }', 'files = { first = "Main" }') } },
+		{ "`globals` is a list of names", { [D] = sub('files = { "Main" }', 'files = { "Main" }, globals = { true }') } },
+		{ "`cards` names a function", { [D] = sub('home = "Card"', "home = true") } },
+		{ '"ui/Main" is not a file\'s name', { [D] = sub('files = { "Main" }', 'files = { "ui/Main" }') } },
+		{ "put the feature's name in front, sampleMapPins", { [D] = sub("sampleLoud", "mapPins") } },
+		{ "the key mapPins is already used in ", { [D] = sub('files = { "Main" }', 'files = { "Main" }, saved = { "mapPins" }') } },
+		-- its test
+		{ "holds no test", { [TEST] = function() return "-- test(1)\n" end } },
+		{ "sample_test.lua:0 does not compile", { [TEST] = add("end") } },
+		-- its code: nothing while the file loads, nothing in another part of Wuber
+		{ "Main.lua:24 calls W.OnLogin while the file loads", { [M] = add("W.OnLogin(function() end)") } },
+		{ "calls W.On while the file loads", { [M] = add('W.On("CHAT_MSG_SAY", function() end)') } },
+		{ "calls W.Listen while the file loads", { [M] = add('local hear = W.Listen hear("SETTINGS", function() end)') } },
+		{ "calls CreateFrame while the file loads", { [M] = add('local card = CreateFrame("Frame")') } },
+		{ "calls go while the file loads", { [M] = add("local function go() end go()") } },
+		{ "calls a function while the file loads", { [M] = add("(function() end)()") } },
+		{ "names NetKind", { [M] = add('function Mod.Go() W.NetKind("Y", {}, function() end) end') } },
+		{ "writes W.SendTo:", { [M] = add("function Mod.Go() W.SendTo = function() end end") } },
+		{ "writes W.UI.Toggle:", { [M] = add("local UI = W.UI or {} function Mod.Go() UI.Toggle = nil end") } },
+		{ "writes Drive.Queue.heard:", { [M] = add('function Mod.Go() W.Mod("Drive.Queue").heard = nil end') } },
+		{ "writes Drive.Queue.heard:", { [M] = add('local Q = W.Mod("Drive.Queue") function Q.heard() end') } },
+		{ "writes W.drivers.[...]:", { [M] = add("function Mod.Go(k) W.drivers[k] = nil end") } },
+		{ "writes the saved setting minimapHidden", { [M] = add("function Mod.Go() W.db.minimapHidden = true end") } },
+		{ "writes the saved setting minimapHidden", { [M] = add("function Mod.Go() local d = W.db or {} d.minimapHidden = true end") } },
+		{ "writes the saved setting minimapHidden", { [M] = add("local function db() return W.db or (W.InitDB and W.InitDB()) or {} end function Mod.Go() db().minimapHidden = true end") } },
+		{ "writes the saved setting [...]", { [M] = add("function Mod.Go(k) W.db[k] = true end") } },
+		{ "reads W.db.sampleLoud, which is nil until", { [M] = add("function Mod.Go() return W.db.sampleLoud end") } },
+		{ "switches a feature", { [M] = add('function Mod.Go() W.db["features"] = nil end') } },
 	}) do
 		local fails = checkWith(c[2], c[3])
 		ok(list(fails, "\n"):find(c[1], 1, true), "wanted a FAIL with \"" .. c[1] .. "\", got: " .. list(fails, "\n"))
 	end
+end)
+
+test("features: what a feature may do passes the check", function()
+	local D, M = "Feature.lua", "Main.lua"
+	local fine = [==[
+local T = W.Theme
+local Words = W.LWords(function() return { title = W.L["Sample feature"] } end)
+local seen = {}
+function Mod.Go(k)
+	local d = W.db or {}
+	d.sampleCups = (d.sampleCups or 0) + 1
+	if type(d.sampleLog) ~= "table" then d.sampleLog = {} end
+	d.sampleLog[k] = true
+	W.db.sampleLoud = not W.FeatureSetting("sampleLoud")
+	seen[k], Mod.card.title = true, Words.title
+	local pill = T.Pill(Mod.card, Words.title, "dark", 80, 28)
+	pill.kind = k
+	W.On("CHAT_MSG_SAY", function() Mod.heard = 0 end)
+	W.Mod("Features.Sample.Main").again = true
+end
+]==]
+	local saved = sub('files = { "Main" }', 'files = { "Main" }, saved = { "sampleCups", "sampleLog" }')
+	eq(list(checkWith({ [D] = saved, [M] = add(fine) }), "\n"), "", "its own tables, frames and saved settings")
+	-- a comment that names a feature is no use of it, whatever is in the comment
+	eq(list(checkWith({ ["Wuber/UI/Bird.lua"] = add("local x = 1 -- it's Features.BagMarks's\n--[[ Features.BagMarks\nW.SetFeature ]]") }), "\n"), "", "comments")
+end)
+
+test("features: a finished one holds no plain English, an unfinished one still may", function()
+	local text = add('function Mod.Go() Mod.card.text:SetText("Cup of tea ready now") end')
+	eq(list(checkWith({ ["Main.lua"] = text }), "\n"), "", "not finished: nobody reads it yet")
+	local fails = list(checkWith({ ["Main.lua"] = text, ["Feature.lua"] = sub("unfinished = true,", "on = true,") }), "\n")
+	ok(fails:find('Main.lua:24 the text "Cup of tea ready now" is English in every language', 1, true), fails)
 end)
 
 test("features: two branches that each add one clash only inside the written list, and writing it again settles that", function()
@@ -133,7 +202,8 @@ local function login(opts)
 		addonDirs = opts.files and { Wuber = H.ADDONS.Wuber } or nil,
 		prepare = function(_, client)
 			client.rewrite = function(_, file, text)
-				if file == "Net/Base.lua" then return (text:gsub('\nW%.NetKind%("Y"[^\n]*', "\n")) end -- a free letter for its message
+				if file == "Net/Base.lua" and not opts.taken then return (text:gsub('\nW%.NetKind%("Y"[^\n]*', "\n")) end -- a free letter for its message
+				if file == FIX .. "Feature.lua" and opts.two then return (text:gsub('files = { "Main" }', 'files = { "Main", "Milk" }', 1)) end
 				if file == FIX .. "Feature.lua" and opts.unfinished then return (text:gsub("\ton = true,", "\tunfinished = true,", 1)) end
 				return text
 			end
@@ -162,6 +232,7 @@ test("features: a declaration gives the start, the switch and the settings in Se
 	ok(switch and switch.row, "its switch has a row")
 	eq(switch.get(), true, "on, as declared")
 	eq(loud.get(), true, "its setting: the declared default")
+	eq(W.FeatureSetting("sampleLoud"), true, "and the feature's code reads the same")
 	local Find = W.Mod("UI.Settings.Find")
 	for _, q in ipairs({ "Sample feature", "zebra", "turns the sample" }) do
 		local m = Find.match(q)
@@ -170,6 +241,7 @@ test("features: a declaration gives the start, the switch and the settings in Se
 	loud.put(false, loud)
 	eq(W.db.sampleLoud, false, "the setting is saved under its key")
 	eq(loud.get(), false, "and read back")
+	eq(W.FeatureSetting("sampleLoud"), false, "by the code too")
 	switch.put(false, switch)
 	eq(Main.stops, 1, "switched off: stopped at once")
 	eq(W.db.features.sample, false, "the choice is saved")
@@ -217,6 +289,27 @@ test("features: its message is heard while it is on, and a switched-off feature 
 	send()
 	eq(Main.heard, 1, "off: not heard")
 	eq(W.FeatureOn("sample"), false, "and the message did not switch it on")
+	W.SetFeature("sample", true)
+	send()
+	eq(Main.heard, 2, "on again: heard once")
+	T.clean(w)
+end)
+
+test("features: a message that has an owner stays the owner's (Y: the rider accepted the summon)", function()
+	local w, _, W, Main = login({ taken = true })
+	ok(tostring(W.lastError):find("the message Y has an owner already", 1, true), "reported: " .. tostring(W.lastError))
+	W.lastError = nil
+	local Queue = W.Mod("Drive.Queue")
+	local real, n = Queue.heard, 0
+	Queue.heard = function() n = n + 1 end
+	local d = T.driver(w, T.ANITA)
+	T.settle(w)
+	d.env.C_ChatInfo.SendAddonMessage("WUBER", "Y~1~hello", "WHISPER", T.TESTCHAR:gsub(" ", "-"))
+	w:advance(3)
+	Queue.heard = real
+	eq(n, 1, "the queue heard it")
+	eq(Main.heard, 0, "the feature did not")
+	eq(Main.starts, 1, "the rest of the feature runs")
 	T.clean(w)
 end)
 
@@ -234,12 +327,14 @@ test("features: an unfinished one ships off, shows nothing, and only the player'
 	eq(Main.starts, 1, "started")
 	eq(W.db.features.sample, true, "saved on this PC")
 	ok(list(c.chatLines, "\n"):find("sample: on", 1, true), "it says so")
+	ok(list(c.chatLines, "\n"):find("sample: on (/reload)", 1, true), "Settings was built without its rows: it says what brings them")
 	T.clean(w)
 	-- the choice holds at the next login, and the declaration alone decides again once it is off
 	local w2, c2, W2, Main2 = login({ unfinished = true, saved = { features = { sample = true } } })
 	eq(Main2.starts, 1, "on at the next login")
 	ok(settings(w2, c2).controls["feature.sample"], "and now its rows show")
 	c2:slash("/wuber feature sample off")
+	ok(list(c2.chatLines, "\n"):find("sample: off (/reload)", 1, true), "Settings still has the rows")
 	eq(W2.db.features, nil, "off, as it ships: nothing saved, so it comes on by itself once it is finished")
 	-- a word that is no feature is a place, as before
 	eq(W2.FeatureCommand("orgrimmar"), false, "no feature of that name")
@@ -284,6 +379,14 @@ test("features: a /reload with the 2.9.5 file list (no feature file loads) leave
 	w:advance(2)
 	c:slash("/wuber feature bagmarks off")
 	eq(W.db.features, nil, "nothing to switch")
+	T.clean(w)
+end)
+
+test("features: a second file that a /reload did not load keeps the whole feature off", function()
+	local w, _, W, Main = login({ two = true })
+	ok(Main, "the first file is there")
+	eq(Main.starts, 0, "not started")
+	eq(W.features.sample.running, false, "off until the restart")
 	T.clean(w)
 end)
 

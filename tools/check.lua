@@ -233,6 +233,87 @@ local function walk(f, visit)
 	end
 end
 
+-- Walks f and every function inside it, naming a value by where it came from and not by the local that holds it: after
+-- `local d = W.db or {}` (also as an upvalue) d is "W.db", and so is db() after `local function db() return W.db end`; W.Mod("X")
+-- and W.Module("X") are "mod:X". For tools/features.lua. -> what f returns, named the same way
+-- visit(kind, base, key, line, f): "call" (base: what is called, else the local's name), "read" and "set" (base[key]; key nil
+-- when it is worked out at run time). base is nil when unknown: what another call made, an argument. One pass, in code order:
+-- a local filled in one function and used in another stays unknown.
+local function origins(f, visit, ups)
+	local sym, kval, label, joins, gives = {}, {}, {}, {}, nil
+	local function K(x) return f.k[x + 1] end
+	local function rk(x) if x >= 256 then return K(x - 256) end return kval[x] end
+	local function from(r, pc) return sym[r] or (localName(f, r, pc) == "W" and "W" or nil) end
+	local function up(b) return ups and ups[b + 1] or (f.upnames[b + 1] == "W" and "W" or nil) end
+	local function clear(a, b) for r = a, b do sym[r], kval[r] = nil, nil end end
+	local pc0, n = 1, #f.code
+	while pc0 <= n do
+		-- `x or y`: both ways meet here, and x is what it was
+		for _, j in ipairs(joins[pc0] or {}) do sym[j.r] = j.sym or sym[j.r] end
+		local pc, line = pc0 - 1, f.lines[pc0] or f.line
+		local op, a, b, c, bx = decode(f.code[pc0])
+		local called = label[a]
+		label[a] = op == OP.MOVE and localName(f, b, pc) or op == OP.GETUPVAL and f.upnames[b + 1] or nil -- (what a call says it calls)
+		if op == OP.MOVE then sym[a], kval[a] = from(b, pc), kval[b]
+		elseif op == OP.LOADK then sym[a], kval[a] = nil, K(bx)
+		elseif op == 3 then clear(a, b) -- LOADNIL
+		elseif op == OP.GETUPVAL then sym[a], kval[a] = up(b), nil
+		elseif op == OP.GETGLOBAL then sym[a], kval[a] = K(bx), nil
+		elseif op == OP.GETTABLE then
+			local base, key = from(b, pc), rk(c)
+			key = type(key) == "string" and key or nil
+			visit("read", base, key, line, f)
+			sym[a], kval[a] = base and (base .. "." .. (key or "?")) or nil, nil
+		elseif op == OP.SETTABLE then
+			local key = rk(b)
+			visit("set", from(a, pc), type(key) == "string" and key or nil, line, f)
+		elseif op == OP.SELF then
+			local base, key = from(b, pc), rk(c)
+			clear(a, a + 1)
+			sym[a + 1], sym[a] = base, base and type(key) == "string" and (base .. ":" .. key) or nil
+		elseif op == 26 or op == 27 then -- TEST A C, TESTSET A B C, each followed by its jump; C 1: `or`
+			local jop, _, _, _, jbx = decode(f.code[pc0 + 1] or 0)
+			if c == 1 and jop == 22 then
+				local to = pc0 + 2 + jbx - 131071
+				joins[to] = joins[to] or {}
+				table.insert(joins[to], { r = a, sym = from(op == 27 and b or a, pc) })
+			end
+		elseif op == OP.CALL or op == OP.TAILCALL then
+			local fn, arg = from(a, pc), kval[a + 1]
+			local made = fn and fn:match("^%(%)(.*)$") -- (a local function, by what it returns)
+			visit("call", not made and fn or called, nil, line, f)
+			clear(a, a + 30)
+			if made then sym[a] = made
+			elseif (fn == "W.Mod" or fn == "W.Module") and type(arg) == "string" then sym[a] = "mod:" .. arg
+			elseif fn == "W.InitDB" then sym[a] = "W.db"
+			elseif fn == "W.Char" then sym[a] = "W.Char()" end
+		elseif op == OP.CLOSURE then
+			local child, held = f.p[bx + 1], {}
+			for i = 1, child.nups do -- (its upvalues: MOVE or GETUPVAL 0 B, not code)
+				local uop, _, ub = decode(f.code[pc0 + i])
+				held[i] = uop == OP.MOVE and from(ub, pc) or uop == OP.GETUPVAL and up(ub) or nil
+			end
+			local ret = origins(child, visit, held)
+			sym[a], kval[a] = ret and ("()" .. ret) or nil, nil
+			pc0 = pc0 + child.nups
+		elseif op == 30 then gives = gives or (b == 2 and from(a, pc) or nil) -- RETURN of one value
+		elseif op == 37 then clear(a, a + 30) -- VARARG
+		elseif not (op >= 7 and op <= 9) and not (op >= 22 and op <= 25) and op ~= 34 and op ~= 35 then
+			sym[a], kval[a] = nil, nil
+		end
+		pc0 = pc0 + 1
+	end
+	return gives
+end
+-- of a source text; false when it does not compile
+function C.origins(src, visit)
+	local chunk = loadstring(src, "=text")
+	if not chunk then return false end
+	local main = undump(string.dump(chunk))
+	origins(main, function(kind, base, key, line, f) visit(kind, base, key, line, f == main) end)
+	return true
+end
+
 local function eachProto(f, fn)
 	fn(f)
 	for _, p in ipairs(f.p) do eachProto(p, fn) end
@@ -324,6 +405,7 @@ local function code(src)
 	end
 	return table.concat(out)
 end
+C.code = code
 
 local function readAll(path)
 	local f = io.open(path, "rb")

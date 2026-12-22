@@ -1,1 +1,3 @@
--- (the made-up feature has a test file, as every feature must)
+-- The made-up feature's own test, as every feature must have one (read by tests/features/features_test.lua, never run)
+local T = ...
+T.test("sample: it is there", function() end)

@@ -15,14 +15,28 @@ local LIB = {}
 
 LIB.PAGES = { riding = true, driving = true, map = true, sound = true, window = true } -- the Settings pages a row may go on
 LIB.PLACES = { home = true }                                                          -- the screens a card may go on
+-- what a feature's code may call while the file loads: that part runs for every player, switched off or not
+LIB.LOAD_OK = { ["W.Module"] = true, ["W.Mod"] = true, ["W.LWords"] = true }
 LIB.LOCALES = { "deDE", "esES", "esMX", "frFR", "koKR", "ptBR", "ruRU", "zhCN", "zhTW" }
 -- every field a declaration may have, and its type
 local FIELDS = { id = "string", folder = "string", about = "string", on = "boolean", unfinished = "boolean", files = "table",
-	globals = "table", switch = "table", settings = "table", cards = "table", messages = "table", words = "table" }
+	globals = "table", switch = "table", settings = "table", saved = "table", cards = "table", messages = "table", words = "table" }
 local ROW = { page = "string", label = "string", sub = "string", tip = "string", find = "string" }
+local SETTING = { key = "string", default = "boolean" }
+for k, v in pairs(ROW) do SETTING[k] = v end
 local MESSAGE = { kind = "string", heard = "string", channel = "boolean", whisperToo = "boolean", limit = "string" }
--- who may switch a feature: its own settings row and the typed command (never anything that hears another player)
-local SWITCHERS = { ["Core/Registry.lua"] = true, ["UI/Settings/Rows.lua"] = true }
+-- who may switch a feature: its own settings row and the typed command (never anything that hears another player).
+-- The words that do it, and the files that may say them
+local SWITCHERS = {
+	{ "%f[%w_]SetFeature%f[^%w_]", { ["Core/Registry.lua"] = true, ["UI/Settings/Rows.lua"] = true } },
+	{ "%f[%w_]FeatureCommand%f[^%w_]", { ["Core/Registry.lua"] = true, ["UI/Commands.lua"] = true } },
+	{ "%.%s*features%f[^%w_]", { ["Core/Registry.lua"] = true, ["UI/Settings/Rows.lua"] = true } }, -- (W.db.features, W.features)
+	{ "%[%s*[\"']features[\"']%s*%]", { ["Core/Registry.lua"] = true } },
+}
+local function switches(src, file)
+	for _, s in ipairs(SWITCHERS) do if src:find(s[1]) and not s[2][file] then return true end end
+	return false
+end
 
 local function readAll(path)
 	local f = io.open(path, "rb")
@@ -65,6 +79,52 @@ function LIB.declaration(text, name)
 	if not ok then return nil, "a declaration is data only (W.Module and one W.Feature): " .. tostring(why) end
 	if n ~= 1 or type(spec) ~= "table" then return nil, "declares " .. n .. " features: one W.Feature({ ... }), please" end
 	return spec
+end
+
+-- only 1, 2, 3 ... as names, each value of this type?
+local function plainList(t, kind)
+	local n = 0
+	for k, v in pairs(t) do
+		if type(k) ~= "number" or type(v) ~= kind then return false end
+		n = n + 1
+	end
+	return n == #t
+end
+local function textsOnly(t)
+	for k, v in pairs(t) do if type(k) ~= "string" or type(v) ~= "string" then return false end end
+	return true
+end
+
+-- is it put together as docs/FEATURES.md says? -> what is wrong, in plain sentences (nothing else may read a wrong one)
+function LIB.shape(spec)
+	local out = {}
+	local function bad(what) out[#out + 1] = what end
+	local function fields(t, known, where)
+		for k, v in pairs(t) do
+			if known[k] == nil then bad(where .. "unknown field `" .. tostring(k) .. "`")
+			elseif type(v) ~= known[k] then bad(where .. "`" .. k .. "` is a " .. known[k]) end
+		end
+	end
+	fields(spec, FIELDS, "")
+	local function part(name) return type(spec[name]) == "table" and spec[name] or {} end
+	fields(part("switch"), ROW, "switch: ")
+	for name, known in pairs({ settings = SETTING, messages = MESSAGE }) do
+		if not plainList(part(name), "table") then bad("`" .. name .. "` is a list of tables, each in its own braces: " .. name .. " = { { ... } }")
+		else for _, r in ipairs(part(name)) do fields(r, known, name .. ": ") end end
+	end
+	for _, name in ipairs({ "files", "globals", "saved" }) do
+		if not plainList(part(name), "string") then bad("`" .. name .. "` is a list of names: " .. name .. ' = { "Name" }') end
+	end
+	for _, name in ipairs(plainList(part("files"), "string") and part("files") or {}) do
+		if not name:find("^%a[%w_]*$") then bad("`files`: \"" .. name .. "\" is not a file's name without .lua (a feature is one folder with no code in folders inside it)") end
+	end
+	if not textsOnly(part("cards")) then bad('`cards` names a function for each place: cards = { home = "Card" }') end
+	for loc, t in pairs(part("words")) do
+		if type(t) ~= "table" or not textsOnly(t) then
+			bad("`words`: " .. tostring(loc) .. ' is a table of English text to translation: { ["Tea time"] = "Teezeit" }')
+		end
+	end
+	return out
 end
 
 -- -> list, sorted by folder, of { folder, spec, why (no spec), code = { its files in load order }, tests = { ... }, disk = set }
@@ -164,9 +224,32 @@ end
 -- The check
 ---------------------------------------------------------------------------
 
--- Lua source without its comments (whole-line and trailing ones; a "--" inside a string on the same line is left alone)
-local function code(src)
-	return (("\n" .. src):gsub("\n%s*%-%-[^\n]*", "\n"):gsub("%s%-%-%s[^\n\"']*\n", "\n"))
+-- What a code file does that a feature may not (src: its text; spec: its declaration, of the right shape) -> { { line, what } }
+local function misdeeds(CHECK, src, folder, spec)
+	local out = {}
+	local settings, saved = {}, {}
+	for _, r in ipairs(spec.settings or {}) do settings[r.key or ""] = true end
+	for _, k in ipairs(spec.saved or {}) do saved[k] = true end
+	local function add(line, what) out[#out + 1] = { line, what } end
+	CHECK.origins(src, function(kind, base, key, line, top)
+		if kind == "call" then
+			if top and not LIB.LOAD_OK[base or ""] then
+				add(line, "calls " .. (base or "a function") .. " while the file loads: that runs for every player, also with the feature switched off. Do it in Mod.Start")
+			end
+		elseif base == "W.db" then
+			if kind == "read" and key and settings[key] then add(line, "reads W.db." .. key .. ', which is nil until the player changes it: W.FeatureSetting("' .. key .. '")')
+			elseif kind == "set" and not (key and (settings[key] or saved[key])) then
+				add(line, "writes the saved setting " .. (key or "[...]") .. ", which it does not declare (`settings` or `saved`)")
+			end
+		elseif kind == "set" and base then
+			local mod, inDB = base:match("^mod:([%w_%.]+)"), base:match("^W%.db%.([^%.]+)")
+			local own = mod and (mod .. "."):find("Features." .. folder .. ".", 1, true) == 1 or inDB and saved[inDB]
+			if (mod or base == "W" or base:find("^W%.")) and not own then
+				add(line, "writes " .. base:gsub("^mod:", "") .. "." .. (key or "[...]") .. ": a feature changes only its own tables, never another part of Wuber")
+			end
+		end
+	end)
+	return out
 end
 
 local function defines(src, name)
@@ -219,12 +302,15 @@ local function checkWords(root, f, texts, read)
 	return out
 end
 
--- opts as LIB.scan. -> list of "FAIL file:0 what"
+-- opts as LIB.scan. -> list of "FAIL file:line what"
 function LIB.check(root, opts)
 	local _, read = source(root, opts)
+	local CHECK = assert(loadfile(root .. "/tools/check.lua"))("--lib")
+	local I18N = assert(loadfile(root .. "/tools/i18n/i18n.lua"))("--lib")
+	local code = CHECK.code -- (without its comments)
 	local list = LIB.scan(root, opts)
 	local fails = {}
-	local function fail(file, what) fails[#fails + 1] = "FAIL " .. file .. ":0 " .. what end
+	local function fail(file, what, line) fails[#fails + 1] = "FAIL " .. file .. ":" .. (line or 0) .. " " .. what end
 
 	-- the rest of the addon, without comments: a feature may be missing (a /reload after an update), so nothing outside may name it
 	local rest, features = {}, {}
@@ -242,7 +328,7 @@ function LIB.check(root, opts)
 		if r.src:find("Features%.%u") or r.src:find("Features[/\\]") then
 			if r.file ~= "Core/Registry.lua" then fail(r.file, "names a feature's file: the rest of Wuber must work without it (docs/FEATURES.md)") end
 		end
-		if (r.src:find("SetFeature", 1, true) or r.src:find("db%.features") or r.src:find("db%(%)%.features")) and not SWITCHERS[r.file] then
+		if switches(r.src, r.file) then
 			fail(r.file, "switches a feature: only its Settings row and /wuber feature may (W.SetFeature), never anything another player sends")
 		end
 		for k in r.src:gmatch("NetKind%(%s*\"(%u)\"") do kinds[k] = kinds[k] or r.file end
@@ -260,19 +346,9 @@ function LIB.check(root, opts)
 		if not spec then
 			bad(f.why)
 		else
-			local typesOk = true
-			local function fields(t, known, where)
-				for k, v in pairs(t) do
-					if known[k] == nil then bad(where .. "unknown field `" .. tostring(k) .. "`") typesOk = false
-					elseif type(v) ~= known[k] then bad(where .. "`" .. k .. "` is a " .. known[k]) typesOk = false end
-				end
-			end
-			fields(spec, FIELDS, "")
-			if type(spec.switch) == "table" then fields(spec.switch, ROW, "switch: ") end
-			local SETTING = { key = "string", default = "boolean" }
-			for k, v in pairs(ROW) do SETTING[k] = v end
-			for _, r in ipairs(type(spec.settings) == "table" and spec.settings or {}) do fields(r, SETTING, "settings: ") end
-			for _, m in ipairs(type(spec.messages) == "table" and spec.messages or {}) do fields(m, MESSAGE, "messages: ") end
+			local wrong = LIB.shape(spec)
+			for _, why in ipairs(wrong) do bad(why) end
+			local typesOk = #wrong == 0
 			if type(spec.id) ~= "string" or not spec.id:find("^%l[%l%d]*$") then bad("`id` is small letters and digits, a letter first") typesOk = false
 			elseif ids[spec.id] then bad("the id " .. spec.id .. " is " .. ids[spec.id] .. "'s") else ids[spec.id] = f.folder end
 			if spec.folder ~= f.folder then bad("`folder` is not the name of its folder") end
@@ -289,6 +365,12 @@ function LIB.check(root, opts)
 				if not listed[file] and not file:find("^tests/") then bad(file .. " is not in `files`, so it would never load") end
 			end
 			if #f.tests == 0 then bad("has no test: tests/<what>_test.lua in its own folder") end
+			for _, t in ipairs(f.tests) do
+				local text = read(dir .. t) or ""
+				local fn, err = loadstring(text, "=" .. t)
+				if not fn then fail(dir .. t, "does not compile: " .. tostring(err))
+				elseif not code(text):gsub("function%s+test%s*%(", ""):find("%f[%w_]test%s*%(") then fail(dir .. t, "holds no test: test(\"<what it promises>\", function() ... end)") end
+			end
 
 			-- (its own files, comments out: the functions the declaration names, and no other feature)
 			local texts, main = {}, ""
@@ -301,7 +383,17 @@ function LIB.check(root, opts)
 					for other in src:gmatch("Features[%./\\]+(%u%w*)") do
 						if other ~= f.folder then fail(dir .. f.code[i], "names the feature " .. other .. ": it may be missing or switched off") end
 					end
-					if src:find("SetFeature", 1, true) or src:find("db%.features") then fail(dir .. f.code[i], "switches a feature: only the player does") end
+					if switches(src, "") then fail(dir .. f.code[i], "switches a feature: only the player does") end
+					if src:find("NetKind", 1, true) then fail(dir .. f.code[i], "names NetKind: a message is declared (`messages`), so that its letter has one owner") end
+					if typesOk then
+						for _, m in ipairs(misdeeds(CHECK, raw, f.folder, spec)) do fail(dir .. f.code[i], m[2], m[1]) end
+					end
+					for _, s in ipairs(spec.unfinished and {} or I18N.strings(raw)) do
+						local group = I18N.classify(f.code[i], s)
+						if group == "static" or group == "format" then
+							fail(dir .. f.code[i], "the text " .. I18N.quote(s.text) .. " is English in every language: W.L, W.Lf or W.Plural, and its translations in `words`", s.line)
+						end
+					end
 				end
 			end
 			if typesOk then
@@ -316,22 +408,27 @@ function LIB.check(root, opts)
 					row(spec.switch, "switch: ")
 					needs("Stop", "a feature with a switch stops at once when it is switched off")
 				end
-				for _, r in ipairs(spec.settings or {}) do
-					row(r, "settings: ")
-					if r.default == nil then bad("settings: `default` is true or false") end
-					local key = r.key or ""
-					if not key:find("^%a[%w]*$") then bad("settings: `key` (its name in the saved settings) is letters and digits")
-					elseif keys[key] then bad("settings: the key " .. key .. " is " .. keys[key] .. "'s")
+				local function own(key, where)
+					if not key:find("^%a[%w]*$") then bad(where .. "`key` (its name in the saved settings) is letters and digits")
+					elseif keys[key] then bad(where .. "the key " .. key .. " is " .. keys[key] .. "'s")
 					else
 						keys[key] = f.folder
 						for _, o in ipairs(rest) do
 							if o.src:find("[%.\"]" .. key .. "%f[^%w_]") or o.src:find("%f[%w_]" .. key .. "%s*=") then
-								bad("settings: the key " .. key .. " is already used in " .. o.file .. ": a saved setting has one owner")
+								-- (any name counts, a local too: telling them apart would miss a real one)
+								bad(where .. "the key " .. key .. " is already used in " .. o.file .. ", and a saved setting has one owner: put the feature's name in front, "
+									.. spec.id .. key:sub(1, 1):upper() .. key:sub(2))
 								break
 							end
 						end
 					end
 				end
+				for _, r in ipairs(spec.settings or {}) do
+					row(r, "settings: ")
+					if r.default == nil then bad("settings: `default` is true or false") end
+					own(r.key or "", "settings: ")
+				end
+				for _, key in ipairs(spec.saved or {}) do own(key, "saved: ") end
 				for place, draw in pairs(spec.cards or {}) do
 					if not LIB.PLACES[place] then bad("cards: no place `" .. tostring(place) .. "`") end
 					needs(draw, "it draws the card on " .. tostring(place))
@@ -365,12 +462,13 @@ end
 function LIB.docs(list)
 	local out = {}
 	for _, f in ipairs(list) do
-		local s = f.spec or {}
+		local s = f.spec and #LIB.shape(f.spec) == 0 and f.spec or { about = f.spec and "its declaration is wrong: lua5.1 tools/features.lua --check" }
 		local bits = { s.unfinished and "unfinished, off (`/wuber feature " .. tostring(s.id) .. " on`)" or s.on and "on" or "off until switched on" }
 		if s.switch then bits[#bits + 1] = "switch: Settings, " .. tostring(s.switch.page) .. ', "' .. tostring(s.switch.label) .. '"' end
 		for _, r in ipairs(s.settings or {}) do
 			bits[#bits + 1] = "setting `" .. tostring(r.key) .. "`: Settings, " .. tostring(r.page) .. ', "' .. tostring(r.label) .. '" (' .. (r.default and "on" or "off") .. ")"
 		end
+		if s.saved then bits[#bits + 1] = "saves " .. table.concat(s.saved, ", ") end
 		for place in pairs(s.cards or {}) do bits[#bits + 1] = "card on " .. place end
 		for _, m in ipairs(s.messages or {}) do bits[#bits + 1] = "message " .. tostring(m.kind) .. ": " .. tostring(m.limit) end
 		bits[#bits + 1] = #f.tests .. (#f.tests == 1 and " test file" or " test files")

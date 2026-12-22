@@ -5,11 +5,11 @@
 -- W.CheckModules runs once, at PLAYER_LOGIN. And the features (docs/FEATURES.md): a folder Wuber/Features/<Name>/ declares
 -- itself once through W.Feature; the login start, the on/off switch, the settings rows, the cards and the words follow from that.
 -- API: W.Module, W.Mod, W.modules, W.CheckModules, W.Feature, W.features, W.FEATURE_PARTS, W.FeatureOn, W.FeatureShown, W.SetFeature,
---   W.FeatureCards, W.FeatureCommand
+--   W.FeatureSetting, W.FeatureCards, W.FeatureCommand
 -- Internals: (none)
 -- Uses: (none)
--- Later: Core.Runtime (W.OnLogin, W.Safe, W.Fire, W.Print), Core.Locale (Locale.Add), Net.Base (W.NetKind): only when a feature
---   declares itself, starts or is switched
+-- Later: Core.Runtime (W.OnLogin, W.Safe, W.Fire, W.Print), Core.Locale (Locale.Add), Net.Base (W.NetKind, netHandler), UI.Settings.Rows
+--   (UI.settings: is the page built?): only when a feature declares itself, starts or is switched
 -- Events: listens login (one for each feature: its start); fires SETTINGS (Core.Runtime's PLAYER_LOGIN handler calls W.CheckModules)
 -- Standalone: no
 -- Test: tests/core/registry_test.lua
@@ -109,17 +109,38 @@ function W.FeatureShown(id)
 	return f ~= nil and (not f.spec.unfinished or W.FeatureOn(id))
 end
 
-local function startFeature(f)
-	if f.running or not W.FeatureOn(f.id) then return end
-	local start = codeOf(f, "Start")
-	if not start then return end -- (its code file is not loaded: a /reload with the old file list)
-	f.running = true
+-- what a setting is now: the player's own choice, else its declared default (W.db holds nothing until the player changes it)
+local defaults = {}
+function W.FeatureSetting(key)
+	local v
+	if type(W.db) == "table" then v = W.db[key] end
+	if v == nil then v = defaults[key] end
+	return v
+end
+
+-- its messages, once: Start may run again after Stop. A letter that somebody hears already stays theirs.
+local function hear(f)
+	if f.hears then return end
+	f.hears = true
 	for _, m in ipairs(f.spec.messages or {}) do
+		if W.Mod("Net.Base").netHandler(m.kind) then error("the message " .. tostring(m.kind) .. " has an owner already") end
 		W.NetKind(m.kind, m, function(...)
 			local heard = f.running and W.FeatureOn(f.id) and codeOf(f, m.heard)
 			if heard then W.Safe("feature " .. f.id, heard, ...) end
 		end)
 	end
+end
+
+local function startFeature(f)
+	if f.running or not W.FeatureOn(f.id) then return end
+	-- every one of its files, or nothing: a /reload after an update has the old file list, which may hold only some of them
+	for _, name in ipairs(f.spec.files or {}) do
+		if not W.modules["Features." .. tostring(f.spec.folder) .. "." .. tostring(name)] then return end
+	end
+	local start = codeOf(f, "Start")
+	if not start then return end
+	f.running = true
+	W.Safe("feature " .. f.id, hear, f)
 	W.Safe("feature " .. f.id, start)
 end
 
@@ -128,6 +149,7 @@ function W.Feature(spec)
 	local f = { id = spec.id, spec = spec, running = false }
 	W.features[#W.features + 1] = f
 	W.features[spec.id] = f
+	for _, r in ipairs(spec.settings or {}) do defaults[r.key] = r.default end
 	if spec.words then
 		if type(W.Locale) == "table" and type(W.Locale.Add) == "function" then W.Locale.Add(spec.words) end
 		spec.words = nil -- (the client's language is kept by Core.Locale; the other eight are let go)
@@ -175,14 +197,18 @@ function W.FeatureCards(place, parent, width, pad, top)
 	return total, last
 end
 
--- "/wuber feature <id> on|off": the way to a feature that is not finished, on this player's own PC. -> false when it names none
+-- "/wuber feature <id> on|off": the way to a feature that is not finished, on this player's own PC. -> false when it names none.
+-- It says "(/reload)" when that is needed: a feature that can't stop at once, or a Settings page built without (or with) its rows.
 function W.FeatureCommand(rest)
 	local id, want = tostring(rest or ""):lower():match("^%s*(%S+)%s*(%S*)%s*$")
 	local f = id and W.features[id]
 	if not f then return false end
+	local shown = W.FeatureShown(id)
 	if want == "on" or want == "off" then W.SetFeature(id, want == "on") end
 	local on = W.FeatureOn(id)
-	W.Print(id .. ": " .. (on and W.L["on"] or W.L["off"]) .. (f.running ~= on and " (/reload)" or ""))
+	local page = type(W.UI) == "table" and type(W.UI.settings) == "table" and W.UI.settings.panel
+	local rows = page and (f.spec.switch or f.spec.settings) and shown ~= W.FeatureShown(id)
+	W.Print(id .. ": " .. (on and W.L["on"] or W.L["off"]) .. ((f.running ~= on or rows) and " (/reload)" or ""))
 	return true
 end
 
