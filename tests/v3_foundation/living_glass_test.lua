@@ -1,6 +1,6 @@
 -- tests/v3_foundation/living_glass_test.lua: FX.Motion.LivingGlass (FX/Living/Motion.lua, version 3): a living theme's three
 -- drifting pictures on a glass of any size, cut to its round corners. It moves only where and while it may, costs nothing while
--- nobody sees it, and less than 2.9's living window while it is open.
+-- nobody sees it, and on Full less than 2.9's living window while it is open.
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 local S = H.state
@@ -182,6 +182,84 @@ test("v3 living glass: at any size and corner the pieces cover the glass exactly
 	end)
 end)
 
+test("v3 living glass: drawn at another size while it is open, its edges are on whole pixels at once, also while it stands still", function()
+	for _, fx in ipairs({ "full", "off" }) do
+		local w, c, W, host = stage(true, fx, "frost")
+		local win = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+		win:SetPoint("TOPLEFT", c.env.UIParent, "TOPLEFT", 100, -100) win:SetSize(360, 640)
+		host:SetParent(win) host:ClearAllPoints() host:SetAllPoints(win)
+		local g = W.FX.Motion.LivingGlass(host, { corner = 33 })
+		w:advance(0.1)
+		local mask = file(g.masks[1])
+		local function check(what)
+			local px = host:GetEffectiveScale() * c.physH / 768
+			ok(math.abs(g.px - px) < 0.001, ("%s, effects %s: laid for %.3f pixels a unit, it is %.3f"):format(what, fx, g.px, px))
+			for i = 1, 7 do
+				local _, _, _, x, y = g.pieces[1][i]:GetPoint(1)
+				for _, e in ipairs({ x, -y, x + g.pieces[1][i]:GetWidth(), -y + g.pieces[1][i]:GetHeight() }) do
+					ok(math.abs(e * px - math.floor(e * px + 0.5)) < 0.01, ("%s, effects %s: piece %d has an edge between two pixels (%.3f)"):format(what, fx, i, e * px))
+				end
+			end
+		end
+		c.physH, c.physW = 1080, 1920
+		check("as it was made")
+		win:SetScale(1.3) -- the size in Settings; an addon that scales the whole interface does it to UIParent, and nobody says so
+		check("the window's size")
+		ok(file(g.masks[1]) ~= mask, "its corners from a larger picture: " .. file(g.masks[1]))
+		c.env.UIParent:SetScale(c.env.UIParent:GetScale() * 0.83)
+		check("the interface's size, without a word from the game")
+		c.physH, c.physW = 1440, 2560
+		c:fire("DISPLAY_SIZE_CHANGED")
+		check("another screen")
+		S[c.env.UIParent].scale = (S[c.env.UIParent].scale or 1) * 1.21 -- (the game's own slider calls no Lua)
+		c:fire("UI_SCALE_CHANGED")
+		check("the game's own slider")
+		-- hidden meanwhile: nothing is done until it is seen
+		win:Hide()
+		local was = g.px
+		win:SetScale(0.9)
+		eq(g.px, was, "hidden: left alone")
+		win:Show()
+		check("seen again")
+		clean(w)
+	end
+end)
+
+test("v3 living glass: asked for again with another corner, strength or layer, it takes them over", function()
+	local w, _, W, host = stage(true, "full", "frost")
+	local M = W.FX.Motion
+	local g = M.LivingGlass(host, { corner = 33 })
+	w:advance(0.1)
+	local L = W.Theme.Skins.Get("frost").materialLayers[1]
+	local px = g.px
+	local function corner() return math.floor(g.pieces[1][1]:GetWidth() * px + 0.5) end
+	eq(corner(), math.floor(33 * px + 0.5), "the corner it was made with")
+	eq(M.LivingGlass(host, { corner = 10, strength = 0.2, layer = "ARTWORK", sub = 3 }), g, "the same handle")
+	eq(corner(), math.floor(10 * px + 0.5), "the new corner, at once")
+	ok(math.abs(g.pieces[1][1]:GetAlpha() - L.alpha * 0.2) < 0.001, "the new strength: " .. g.pieces[1][1]:GetAlpha())
+	for k = 1, 3 do
+		local layer, sub = g.pieces[k][1]:GetDrawLayer()
+		eq(layer .. " " .. sub, "ARTWORK " .. (2 + k), "the new layer, in the same order")
+	end
+	-- what is not given stays, and a second call that says nothing changes nothing
+	M.LivingGlass(host, { corner = 20 })
+	ok(math.abs(g.pieces[1][1]:GetAlpha() - L.alpha * 0.2) < 0.001, "only the corner was given: the strength stays")
+	M.LivingGlass(host)
+	eq(corner(), math.floor(20 * px + 0.5), "nothing given: nothing changes")
+	-- hidden: there when it is next seen
+	host:Hide()
+	M.LivingGlass(host, { corner = 14 })
+	host:Show()
+	eq(corner(), math.floor(14 * px + 0.5), "changed while hidden")
+	-- a glass with a shape of its own keeps that shape's corner
+	g:Shape(0, 0, 200, 100, 25)
+	M.LivingGlass(host, { corner = 8 })
+	eq(corner(), math.floor(25 * px + 0.5), "the corner of g:Shape is the one that counts")
+	g:Shape()
+	eq(corner(), math.floor(8 * px + 0.5), "and the whole host again has its own")
+	clean(w)
+end)
+
 test("v3 living glass: hidden, in a fight, with Reduce motion or Effects off it stands where it is and no script runs", function()
 	for _, pictures in ipairs({ true, false }) do
 		for _, fx in ipairs({ "full", "light" }) do
@@ -302,39 +380,53 @@ test("v3 living glass: it never takes the mouse, scales nothing, has no words an
 	clean(w)
 end)
 
--- against 2.9's living window, alone: its glass, its edge and its painted places on a window of this size
-test("v3 living glass: open, it costs less than 2.9's living window, and leaves no memory behind", function()
-	for _, how in ipairs({ "full", "calm", "light", "off" }) do
-		local fx, most = how == "calm" and "light" or how, nil
-		for _, id in ipairs(LIVING) do
-			local w, c, W, host = stage(true, "full", id)
-			W.db.glass = 40
-			local M = W.FX.Motion
-			local win = c.env.CreateFrame("Frame", nil, c.env.UIParent)
-			win:SetPoint("CENTER") win:SetSize(360, 640)
-			local old = M.AttachPhoneArt(win, win)
-			w:advance(0.5)
-			local was = C.run(w, c, 1)
-			old:Stop()
-			win:Hide()
-			W.db.fx = fx
-			if how == "calm" then mayMove(W) end
-			W.Fire("SETTINGS", "fx")
-			M.LivingGlass(host, { corner = 33 })
-			w:advance(0.5)
-			local is = C.run(w, c, 1)
-			local what = "effects " .. how .. ", " .. id
-			if how == "full" or how == "calm" then
-				ok(is.calls <= was.calls, ("%s: %.1f calls to the game a frame, 2.9's living window %.1f"):format(what, is.calls, was.calls))
-				ok(is.steps <= was.steps, ("%s: %d Lua steps a frame, 2.9's living window %d"):format(what, is.steps, was.steps))
-			else -- (Light, until T.MayMove calls it Calm: the layers stand, as in 2.9)
-				eq(is.calls, 0, what .. ": calls") eq(is.steps, 0, what .. ": steps")
-			end
-			ok(is.kb <= 0.5, ("%s: %.1f KB left behind in a second"):format(what, is.kb))
-			if not most or is.calls > most[1] then most = { is.calls, is.steps, id, was.calls, was.steps } end
-			clean(w)
-		end
-		print(("  living glass, effects %-5s dearest theme %-15s %4.1f calls, %3d Lua steps a frame   (2.9 on Full: %.1f calls, %d steps)"):format(
-			how, most[3], most[1], most[2], most[4], most[5]))
+-- Beside 2.9's living window alone (its glass, its edge and its painted places, on a window of this size), both under the same
+-- saved setting: what a player pays today and what the new glass asks. calm: T.MayMove answers "calm" for a saved Light.
+local function beside(fx, calm, judge)
+	local most
+	for _, id in ipairs(LIVING) do
+		local w, c, W, host = stage(true, fx, id)
+		W.db.glass = 40
+		local M = W.FX.Motion
+		local win = c.env.CreateFrame("Frame", nil, c.env.UIParent)
+		win:SetPoint("CENTER") win:SetSize(360, 640)
+		local old = M.AttachPhoneArt(win, win)
+		w:advance(0.5)
+		local was = C.run(w, c, 1)
+		old:Stop()
+		win:Hide()
+		if calm then mayMove(W) end
+		M.LivingGlass(host, { corner = 33 })
+		w:advance(0.5)
+		local is = C.run(w, c, 1)
+		judge(("effects %s%s, %s"):format(fx, calm and " as Calm" or "", id), is, was)
+		ok(is.kb <= 0.5, ("%s: %.1f KB left behind in a second"):format(id, is.kb))
+		if not most or is.calls > most[1] then most = { is.calls, is.steps, id, was.calls, was.steps } end
+		clean(w)
 	end
+	print(("  living glass, effects %-13s dearest theme %-15s %4.1f calls, %3d Lua steps a frame   (2.9 on the same setting: %.1f calls, %d steps)"):format(
+		fx .. (calm and " as Calm" or ""), most[3], most[1], most[2], most[4], most[5]))
+end
+
+test("v3 living glass: open, on Full it costs less than 2.9's living window, on Light and Off nothing, as in 2.9; no memory left behind", function()
+	beside("full", false, function(what, is, was)
+		ok(is.calls <= was.calls, ("%s: %.1f calls to the game a frame, 2.9's living window %.1f"):format(what, is.calls, was.calls))
+		ok(is.steps <= was.steps, ("%s: %d Lua steps a frame, 2.9's living window %d"):format(what, is.steps, was.steps))
+	end)
+	for _, fx in ipairs({ "light", "off" }) do -- (Light, until T.MayMove calls it Calm: the layers stand, as in 2.9)
+		beside(fx, false, function(what, is, was)
+			eq(was.calls + was.steps, 0, what .. ": 2.9's stand still")
+			eq(is.calls + is.steps, 0, what .. ": and these")
+		end)
+	end
+end)
+
+-- The one place where the new glass is DEARER than today: once T.MayMove calls a saved Light Calm, its layers drift where 2.9's
+-- stand still. A budget of its own; one unit a step in place of half (CALM_STEP in FX/Living/Motion.lua) would halve it.
+test("v3 living glass: a saved Light that is shown as Calm costs MORE than in 2.9, where it stood still, within its own budget", function()
+	beside("light", true, function(what, is, was)
+		eq(was.calls + was.steps, 0, what .. ": 2.9's stand still")
+		ok(is.calls > 0 and is.calls <= 18, ("%s: %.1f calls to the game a frame, budget 18"):format(what, is.calls))
+		ok(is.steps <= 500, ("%s: %d Lua steps a frame, budget 500"):format(what, is.steps))
+	end)
 end)

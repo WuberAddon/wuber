@@ -10,7 +10,8 @@
 -- Internals: (none)
 -- Uses: Theme.Tokens
 -- Later: (none)
--- Events: listens On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, SETTINGS; fires (none)
+-- Events: listens On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, On UI_SCALE_CHANGED, On DISPLAY_SIZE_CHANGED, SETTINGS;
+--   fires (none)
 -- Standalone: no
 -- Test: tests/fx/living_fx_test.lua, tests/fx/living_crossfade_test.lua, tests/fx/living_layers_test.lua
 -- Also tested in: tests/v3_foundation/living_glass_test.lua
@@ -4239,12 +4240,14 @@ end
 --   g = M.LivingGlass(host, opts): the three drifting pictures of a living theme (its skin's materialLayers) on a window's
 --   glass of any size, cut to the glass's round corners. host: the frame that draws the glass; the pictures are its own (layer
 --   opts.layer "BORDER", sublevels opts.sub 1 and the two above), so the host puts its fill under them and its shades over them.
---   Once per host: the same handle comes back. In an ordinary theme nothing is made and nothing is drawn.
+--   Once per host: the same handle comes back, and takes over the options given this time (what is not given stays). In an
+--   ordinary theme nothing is made and nothing is drawn.
 --     opts.corner  the glass's corner while it covers the whole host (it then follows the host's size by itself)
 --     opts.strength  how strong the layers are, times each layer's own alpha. Unless given: 0.85, in a light theme 0.80. The
 --                    look table's sum for readable words over the glass counts with the same (its "win.living")
 --   g:Shape(x, y, w, h, R): the glass is that box, from the host's top left, with that corner; for a glass that reaches a pixel
---                    under its frame. Rounded to whole screen pixels. Called without numbers it covers the host again.
+--                    under its frame. Rounded to whole screen pixels, and again when the window, the interface or the screen
+--                    gets another size. Called without numbers it covers the host again.
 --   Every layer is seven pieces: four corner squares, each cut by a round mask (one set of masks for all layers), and three plain
 --   strips. No frame of its own takes the mouse; nothing is scaled.
 --   Effects Full: it drifts in every frame. Calm: slower, and a layer is laid again only when it has moved half a unit, which
@@ -4287,6 +4290,7 @@ do
 		return s > 0 and s or 1
 	end
 
+	local show -- (below)
 	local function lay(h, k)
 		local u, v = h.u[k], h.v[k]
 		local ps, at = h.pieces[k], h.span[k]
@@ -4371,8 +4375,35 @@ do
 		if type(t.SetTexelSnappingBias) == "function" then t:SetTexelSnappingBias(0) end
 		return t
 	end
+	-- The window or a frame round it is scaled, or the screen changes: a unit has another number of pixels. The game tells no
+	-- frame of it, so the scale of every frame round the glass is listened to, and nothing has to look again and again.
+	local function sizeChanged()
+		for h in pairs(registry) do
+			if h.kind == "livingglass" and h.on and isVisible(h.watch) and abs(pixelsOf(h.host) - h.px) > 0.0001 then
+				shape(h)
+				show(h)
+			end
+		end
+	end
+	local function safeSizeChanged() W.Safe("living glass", sizeChanged) end
+	local listened = setmetatable({}, { __mode = "k" })
+	local function listenToScale(frame)
+		while type(frame) == "table" do
+			if not listened[frame] and type(frame.SetScale) == "function" and type(hooksecurefunc) == "function" then
+				listened[frame] = true
+				hooksecurefunc(frame, "SetScale", safeSizeChanged)
+			end
+			frame = type(frame.GetParent) == "function" and frame:GetParent() or nil
+		end
+	end
+	if type(W.On) == "function" then
+		W.On("UI_SCALE_CHANGED", safeSizeChanged)
+		W.On("DISPLAY_SIZE_CHANGED", safeSizeChanged)
+	end
+
 	local function build(h) -- the first time a living theme is seen
 		local host = h.host
+		listenToScale(host)
 		h.pieces, h.masks, h.masked = {}, {}, {}
 		for i = 1, 4 do h.masks[i] = free(host:CreateMaskTexture()) end
 		for k = 1, LAYER_COUNT do
@@ -4418,7 +4449,7 @@ do
 		end
 	end
 
-	local function show(h)
+	function show(h)
 		for k = 1, LAYER_COUNT do
 			local on = h.on and h.defs[k] ~= nil
 			for i = 1, PIECES do h.pieces[k][i]:SetShown(on and i <= h.used) end
@@ -4498,10 +4529,29 @@ do
 	end
 	function LivingProto:onHostShow() self:Refresh() end
 
+	-- The options that are given; true when one is another than before.
+	local function take(h, opts)
+		local corner, strength = max(0, W.Num(opts.corner) or h.corner), W.Num(opts.strength) or h.strength
+		local layer, sub = type(opts.layer) == "string" and opts.layer or h.layer, W.Num(opts.sub) or h.sub
+		local moved = layer ~= h.layer or sub ~= h.sub
+		if not moved and corner == h.corner and strength == h.strength then return false end
+		h.corner, h.strength, h.layer, h.sub = corner, strength, layer, sub
+		if moved and h.pieces then
+			for k = 1, LAYER_COUNT do
+				for i = 1, PIECES do h.pieces[k][i]:SetDrawLayer(layer, sub + k - 1) end
+			end
+		end
+		return true
+	end
+
 	function M.LivingGlass(host, opts)
 		if not host or type(host.CreateTexture) ~= "function" then return nil end
-		if host.wuberLivingGlass then return host.wuberLivingGlass end
-		opts = type(opts) == "table" and opts or {}
+		opts = type(opts) == "table" and opts or nil
+		local made = host.wuberLivingGlass
+		if made then
+			if opts and take(made, opts) then made:Refresh() end
+			return made
+		end
 		local watch = CreateFrame("Frame", nil, host) -- (draws nothing: it says when the host is seen)
 		watch:SetAllPoints(host)
 		if type(watch.EnableMouse) == "function" then pcall(watch.EnableMouse, watch, false) end
@@ -4509,10 +4559,9 @@ do
 			kind = "livingglass",
 			host = host,
 			watch = watch,
-			layer = type(opts.layer) == "string" and opts.layer or "BORDER",
-			sub = W.Num(opts.sub) or 1,
-			corner = max(0, W.Num(opts.corner) or 0),
-			strength = W.Num(opts.strength),
+			layer = "BORDER",
+			sub = 1,
+			corner = 0,
 			box = {},
 			used = 0,
 			u = { START[1], START[3], START[5] },
@@ -4527,6 +4576,7 @@ do
 			active = false,
 			activeIdx = 0,
 		}, LivingProto)
+		if opts then take(h, opts) end
 		hookHostVisibility(h, watch)
 		pcall(host.HookScript, host, "OnSizeChanged", function()
 			if not h.box[3] and h.on and isVisible(watch) then
