@@ -1560,7 +1560,7 @@ local function createWindowShell()
 				tries = tries + 1
 				if tries <= 20 and animating(win) then return W.After(0.1, build) end
 				ui.settingsAsked = nil
-				W.Safe("settings", UI.BuildSettings, win)
+				W.Safe("settings", UI.BuildSettings, win, true) -- (3.0.0) a part a frame
 			end
 			W.After(0, build)
 		end

@@ -593,7 +593,11 @@ local sectionMove = Mod.sectionMove
 -- Building
 ---------------------------------------------------------------------------
 
-local function build(win)
+-- (3.0.0) Settings is made in parts, one page a part: all of it in one go was by far the longest run of the window's first open. The
+-- window makes it ready one part a frame (UI.BuildSettings(win, true)); who wants it sooner gets the parts still missing at once.
+-- st.panel, by which everyone knows that Settings is there, is set as the last part begins; until then it is st.making.
+local making -- { i = the part begun last, makePage = } while it is being made
+local function makeHead(win)
 	st.controls, st.fields, st.sliders, st.chain, st.frameTop = {}, {}, {}, {}, {}
 	st.creditsHead, st.creditsCount, st.creditsBox, st.credits = nil, nil, nil, nil
 	st.creditsW, st.creditsRs, st.creditsP, st.creditsDn, st.creditsRn = nil, nil, nil, nil, nil
@@ -611,7 +615,7 @@ local function build(win)
 	-- 3x3 slice: unfolded the panel is 720 wide, tall it grows vertically; at 360x600 it draws as before
 	p.slices = KitMod.threeSlice(p.bg, p, T.MEDIA .. "winbg", "BACKGROUND", 0, 504 / 512, 0, (1 - TOP_H / KitMod.WIN_H) * (840 / 1024), 0, 0, KitMod.BODY_H)
 	p:Hide()
-	st.panel = p
+	st.making = p
 	st.builtKey = W.myKey -- the name the name-based rows (founder crown, Pioneer switch) were built for
 
 	local back = T.RoundButton(p, "back", 32, "card")
@@ -680,7 +684,7 @@ local function build(win)
 		c:SetPoint("TOPLEFT", clip, "TOPLEFT", 0, y)
 	end)
 
-	local function makePage(page, adv)
+	function making.makePage(page, adv)
 		local f = CreateFrame("Frame", nil, c)
 		f:SetSize(WIN_W, 10)
 		f.page = page
@@ -688,19 +692,12 @@ local function build(win)
 		st.chain[#st.chain + 1] = f
 		return f
 	end
-
-	-- the pages, in this order, each made by its section's own file
-	RowsMod.buildRidingPage(makePage)
-	PagesMod.buildDrivingPage(makePage)
-	RowsMod.buildMapPage(makePage)
-	RowsMod.buildSoundPage(makePage)
-	if LookMod.buildWindowPage then LookMod.buildWindowPage(makePage) end -- (a file list from before 2.9.0 has no ThemePicker.lua until the game restarts)
-	RowsMod.buildCheckPage(makePage)
-	RowsMod.buildAboutPage(makePage)
-
+end
+local function makeLast()
+	st.panel, st.making = st.making, nil
 	-- the search and the folded home (UI.Settings.Find); "How Wuber finds drivers" is the home's
 	-- last card (unfolded: the list's Help link)
-	FindMod.build(p)
+	FindMod.build(st.panel)
 	st.helpRow = st.find.help
 	if type(RowsMod.syncStarterNote) == "function" then RowsMod.syncStarterNote() end
 	UI.LayoutSettings()
@@ -709,6 +706,27 @@ local function build(win)
 	if type(F) == "table" and type(F.Register) == "function" then
 		F.Register("settings", { build = Mod.foldBuild, layout = Mod.foldLayout })
 	end
+end
+-- the pages stand in this order, each made by its section's own file
+local PARTS = {
+	makeHead,
+	function() RowsMod.buildRidingPage(making.makePage) end,
+	function() PagesMod.buildDrivingPage(making.makePage) end,
+	function() RowsMod.buildMapPage(making.makePage) RowsMod.buildSoundPage(making.makePage) end,
+	function() if LookMod.buildWindowPage then LookMod.buildWindowPage(making.makePage) end end, -- (a file list from before 2.9.0 has no ThemePicker.lua until the game restarts)
+	function() RowsMod.buildCheckPage(making.makePage) RowsMod.buildAboutPage(making.makePage) end,
+	makeLast,
+}
+local function buildPart(win)
+	making = making or { i = 0 }
+	local i = making.i + 1
+	making.i = i -- (a part that fails is not tried again: the others still come)
+	local ok, err = pcall(PARTS[i], win)
+	if i == #PARTS then making = nil end
+	if not ok then error(err, 0) end
+end
+local function build(win)
+	repeat buildPart(win) until not making
 end
 
 -- Places the sections (Driving only for Warlocks; Advanced frames only in Advanced; the check's results grow the window section).
@@ -900,15 +918,23 @@ W.Listen("SETTINGS", function(key)
 	end
 end)
 
-function UI.BuildSettings(win)
+-- inParts: one part now and one each frame after it; without it all that is missing now
+function UI.BuildSettings(win, inParts)
 	if st.panel or not W.modules["UI.Settings.Pages"] then return end -- no Pages.lua yet (a reload after an update): the restart notice covers it
-	build(win)
+	if not inParts then return build(win) end
+	if making then return end -- (on its way)
+	local function step()
+		W.Safe("settings", buildPart, win)
+		if making then W.After(0, function() if making then step() end end) end
+	end
+	step()
 end
 
 function UI.OpenSettings(where)
 	local ui = UI.state
 	local winMod = W.Mod and W.Mod("UI.Window"); if ui and not ui.winBuilt and winMod and type(winMod.buildWindow) == "function" then winMod.buildWindow() end
 	if not (ui and ui.win) then return false end
+	if making then build(ui.win) end
 	-- built while the game gave no player name ("?"), and the name is known now: build again so the
 	-- founder crown tile and the Pioneer switch are there (the old page stays hidden, unused)
 	-- (not once the wide page's left list exists: the fold keeps that holder, and a new page would come up without it)
