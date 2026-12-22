@@ -962,7 +962,7 @@ local function addFilter()
 end
 
 -- WUBER_HOUR_DUE (true): today's WUBER HOUR waits for the driver's answer. Again at every tick, because the pop-up that asks may
--- have to wait for room; (false) once when it does no longer.
+-- have to wait for room; (false) once when it does no longer. (Core.Runtime keeps it out of the bug report's last 20 events.)
 local hourDue = false
 local function checkHour()
 	local due = call("WuberHourDue") == true

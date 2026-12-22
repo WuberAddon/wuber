@@ -78,6 +78,32 @@ test("v3 engine: the engine's tick calls no screen: with the pop-up's check gone
 	end
 end)
 
+-- A bug report prints the last 20 events (W.eventLog). The question comes back every five seconds for up to an hour, with other
+-- events in between: it is no event a report needs, and it may not push out the ones that are.
+test("v3 engine: a WUBER HOUR question that waits for an answer takes no room in the bug report's events", function()
+	local w = T.newWorld()
+	local d = driver(w)
+	local W = d.W
+	local said = heard(W)
+	clock(d, 16, 25)
+	W.Fire("SOMETHING_HAPPENED")
+	for i = 1, 12 do
+		w:advance(5)
+		W.Fire(i % 2 == 0 and "THIS" or "THAT")
+	end
+	ok(#said >= 10, "control: asked at every tick (" .. #said .. ")")
+	local kept, asked = false, 0
+	for _, e in ipairs(W.eventLog) do
+		if e.name == "SOMETHING_HAPPENED" then kept = true end
+		if e.name == "WUBER_HOUR_DUE" then asked = asked + 1 end
+	end
+	eq(asked, 0, "the question is not in the list")
+	eq(kept, true, "what happened a minute ago still is")
+	local report = W.UI.Bug.Report("")
+	eq(report:find("WUBER_HOUR_DUE", 1, true), nil, "nor in the report")
+	T.clean(w)
+end)
+
 -- What the engine calls due and what the Drive tab's own card and the pop-up go by must be the same, or the pop-up would never come
 local STATES = {
 	{ "nothing said yet", function() end, true },
