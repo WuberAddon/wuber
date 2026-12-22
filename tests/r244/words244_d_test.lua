@@ -30,12 +30,9 @@ test("words244 d: auto-reply reasons read as sentences", function()
 	hasnt(p, 'return false, "switched off"')
 end)
 
-test("words244 d: Crew is full says players, in all three places", function()
-	for _, p in ipairs({ "Wuber/UI/Driver/Crew.lua", "Wuber/UI/Driver/Wizard.lua", "Wuber/UI/Driver/Sheets.lua" }) do
-		-- (localisation) a converted file says it as one format key, the others as before
-		local converted = src(p):find('W.Lf("Crew is full (%d players)"', 1, true) ~= nil
-		if converted then has(p, 'W.Lf("Crew is full (%d players)", tonumber(W.Drive.CREW_MAX) or 8), "warn")')
-		else has(p, '" players)", "warn")') end
+test("words244 d: Crew is full says players, in every place that says it", function()
+	for _, p in ipairs({ "Wuber/UI/Driver/Wizard.lua", "Wuber/UI/Driver/Sheets.lua" }) do -- (the Crew page's button runs the setup's act)
+		has(p, 'W.Lf("Crew is full (%d players)", ')
 		hasnt(p, '.. ")", "warn")')
 	end
 end)

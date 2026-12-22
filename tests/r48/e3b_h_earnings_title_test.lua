@@ -38,6 +38,5 @@ test("e3b-h: guard: the other driver screens keep the small title in the header 
 	local a, D, Th = world()
 	local s = D.screens.crew(a.env.UIParent)
 	eq(s.title.wuberPx, Th.SIZE.heading, "Your crew keeps the heading size")
-	local _, _, _, _, sy = s.scroll:GetPoint(1)
-	eq(sy, -50, "and its scroll area still starts at 50")
+	ok(s.scroll:GetTop() <= s.title:GetBottom() and s.scroll:GetTop() <= s.back:GetBottom(), "and its scroll area starts under it")
 end)

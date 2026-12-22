@@ -285,7 +285,7 @@ return function(Hunt)
 			end
 			openCrew(ctx)
 			local s = ctx.W.Driver.ui and ctx.W.Driver.ui.screens and ctx.W.Driver.ui.screens.crew
-			if not s or not s.cutSeg or not s.cutCasterRow then ctx:cannot("no split controls on Crew screen") end
+			if not s or not s.split.seg or not s.split.slider then ctx:cannot("no split controls on Crew screen") end
 			local oldRule = ctx.W.Drive and ctx.W.Drive.opts and ctx.W.Drive.opts().cutRule
 			local eqBtn = ctx.me:button("Equal")
 			local bcBtn = ctx.me:button("By clicks")
@@ -294,10 +294,10 @@ return function(Hunt)
 			end
 			ctx.me:clickOn(eqBtn)
 			ctx:advance(0.4)
-			local hiddenOnEqual = not ctx:visible(s.cutCasterRow)
+			local hiddenOnEqual = not ctx:visible(s.split.slider.holder)
 			ctx.me:clickOn(bcBtn)
 			ctx:advance(0.4)
-			local shownOnClicks = ctx:visible(s.cutCasterRow)
+			local shownOnClicks = ctx:visible(s.split.slider.holder)
 			if oldRule and ctx.W.Drive and ctx.W.Drive.SetOpt then
 				ctx.W.Drive.SetOpt("cutRule", oldRule)
 				s.update()

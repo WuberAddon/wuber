@@ -216,7 +216,7 @@ local function dotsProbe(loc, step, wide)
 	ok(wz and H.visible(wz.frame), "the setup shows")
 	local ui = W.Mod("UI.Kit").ui
 	local out = { hits = {}, dots = {} }
-	for i, dot in ipairs(wz.dots) do
+	for i, dot in ipairs(wz.dotRow.list) do
 		local dr = H.rect(dot)
 		out.dots[i] = dr
 		for name, b in pairs({ x = ui.close, cog = ui.gear, fold = ui.phone and ui.phone.fold, back = wz.back }) do

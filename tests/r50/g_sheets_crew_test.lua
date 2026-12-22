@@ -61,10 +61,10 @@ test("r50 G: Add anyway with room in the crew still toasts that the helper was a
 	s.update()
 	local row
 	for i = 1, 12 do
-		local r = s.others.get(i)
+		local r = s.others.list[i]
 		if r and H.visible(r) and r.person and W.Key(r.person.name) == key then row = r break end
 	end
-	ok(row and row.anyway, "Add anyway shows")
+	ok(row and row.btn and row.btn.label:GetText() == "Add anyway", "Add anyway shows")
 	a:clickOn(row.btn)
 	w:advance(1)
 	local said

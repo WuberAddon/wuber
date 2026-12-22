@@ -85,6 +85,7 @@ test("guards3 238 ui 2: the Crew page card: its switch shows the ask, Add to cre
 	ok(card and card:IsVisible(), "the card shows")
 	eq(card and card.toggle.on, true, "its switch shows the ask")
 	ok(card.rows[1] and card.rows[1]:IsVisible() and card.rows[2] and card.rows[2]:IsVisible(), "two offers")
+	ok(a:scrollIntoView(card.rows[1].btn), "the button scrolls into view")
 	a:clickOn(card.rows[1].btn)
 	w:advance(1)
 	draw()

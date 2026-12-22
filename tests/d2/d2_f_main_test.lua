@@ -170,7 +170,7 @@ test("d2 f: the wizard has one main button at the bottom on every step, no Back 
 	oneMain("wizard step 2 (before offers)", s.frame, s.frame, s.send)
 	eq(s.skip.style, "ghost", "Skip for now is a link")
 	ok(H.visible(s.skip), "the link is shown")
-	ok(not H.visible(s.next), "Next waits until the offers are sent")
+	ok(s.next == s.skip and #d:findText("^Next$", true) == 0, "Next waits until the offers are sent: the link goes on without them")
 	s.sent = true s.paint() w:advance(0.3)
 	oneMain("wizard step 2 (after offers)", s.frame, s.frame, s.next)
 	eq(s.send.style, "ghost", "Send offers again is a link")

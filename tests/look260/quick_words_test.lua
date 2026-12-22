@@ -29,14 +29,16 @@ test("quick words 2 (C7): wizard Skip for now tip says what skipping does", func
 	T.openDrive(d)
 	d.W.Driver.ShowScreen("wizard")
 	w:advance(1)
+	d:clickText("My friends help") w:advance(0.5)
 	local wz = d.W.Driver.ui.subs.wizard
+	eq(wz.next.wuberTip.text(wz.next), "The next step.", "Next button tip still says The next step.")
+	d:clickOn(wz.next) w:advance(1)
 	ok(wz and wz.skip, "wizard has skip button")
 	-- hover Skip for now
 	local onEnter = wz.skip:GetScript("OnEnter")
 	ok(type(onEnter) == "function", "skip has OnEnter tip hook")
 	if onEnter then onEnter(wz.skip) end
 	ok(hasVisible(d, "Skip this. You can set it up later on the Drive tab."), "Skip tip explains what skipping does")
-	eq(wz.next.wuberTip.text(), "The next step.", "Next button tip still says The next step.")
 	T.clean(w)
 end)
 

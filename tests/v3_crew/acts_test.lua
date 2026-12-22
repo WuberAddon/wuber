@@ -188,6 +188,8 @@ test("v3 wizard acts: through the three steps with a friend: pick, offers to the
 	local next1 = C.copy(data(Mod).main)
 	eq(C.click(Mod, next1), true) eq(Mod.page.step, 2)
 	eq(C.click(Mod, next1), false, "a second click on the same Next does not skip a step") eq(Mod.page.step, 2)
+	eq(C.click(Mod, data(Mod).main), false, "nor does it land on Send offers") eq(Mod.page.sent, nil)
+	w:advance(1)
 	-- unticked: nobody to ask; ticked again: she gets the card
 	C.click(Mod, data(Mod).people[1].switch)
 	d = data(Mod)
@@ -212,6 +214,7 @@ test("v3 wizard acts: through the three steps with a friend: pick, offers to the
 	C.click(Mod, data(Mod).summoners[2].switch)
 	eq(T.list(DR.Summoners(), ","), "bea jones", "my own tick is off")
 	W.Char().wizard = nil
+	w:advance(1)
 	local seen = C.toasts(a)
 	C.click(Mod, data(Mod).main)
 	eq(W.Char().wizard, true) eq(last(seen), "You're set up. Press Open when you're ready.")
@@ -310,7 +313,7 @@ test("v3 wizard acts: Just me: Done clears the caster and a lone Warlock casts; 
 	W.Char().caster = "-"
 	Mod.Acts.open()
 	C.click(Mod, data(Mod).choices[1].offer)
-	Mod.Acts.next(1) Mod.Acts.next(2)
+	Mod.Acts.next(1) w:advance(1) Mod.Acts.next(2) w:advance(1)
 	eq(Mod.page.step, 3)
 	C.click(Mod, data(Mod).summoners[1].switch)
 	eq(#DR.Summoners(), 0)
