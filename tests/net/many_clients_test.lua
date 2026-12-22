@@ -52,19 +52,35 @@ local function lightMode(Swarm)
 		window = function(c, open) Swarm.setWindow(c, open) end }
 end
 
+-- Shared read-only result of the fast-clock full-client scenario (reused by both fast-clock and light-clients comparisons)
+local cachedFullFast
+local function getFullFast(Swarm)
+	if not cachedFullFast then
+		local w = smallScenario(Swarm, setmetatable({ fast = true }, { __index = fullMode() }))
+		T.clean(w)
+		cachedFullFast = {
+			count = #w.addonLog,
+			text = Swarm.logText(w),
+			time = w.time,
+			drawn = w.drawn,
+			framers = #w.swarmFramers,
+		}
+	end
+	return cachedFullFast
+end
+
 test("swarm fast clock: the same small game on the stock clock and the fast clock gives the same addon log", function()
 	local Swarm = lib()
 	local w1 = smallScenario(Swarm, setmetatable({ fast = false }, { __index = fullMode() }))
-	local w2 = smallScenario(Swarm, setmetatable({ fast = true }, { __index = fullMode() }))
 	T.clean(w1)
-	T.clean(w2)
-	local s1, s2 = Swarm.logText(w1), Swarm.logText(w2)
+	local s1 = Swarm.logText(w1)
+	local f2 = getFullFast(Swarm)
 	ok(#w1.addonLog > 20, "the scenario sends something (" .. #w1.addonLog .. " messages)")
-	eq(#w2.addonLog, #w1.addonLog, "number of addon messages")
-	eq(s2, s1, "the addon log")
-	eq(w2.time, w1.time, "the clock ends at the same time")
-	eq(w2.drawn, w1.drawn, "the same number of frames drawn")
-	ok(#w2.swarmFramers > 0, "the full clients have OnUpdate scripts: their frames are stepped")
+	eq(f2.count, #w1.addonLog, "number of addon messages")
+	eq(f2.text, s1, "the addon log")
+	eq(f2.time, w1.time, "the clock ends at the same time")
+	eq(f2.drawn, w1.drawn, "the same number of frames drawn")
+	ok(f2.framers > 0, "the full clients have OnUpdate scripts: their frames are stepped")
 end)
 
 test("swarm fast clock: timers keep the stock order: ties by sequence, repeats, cancelled, dead client, errors, minimum delay", function()
@@ -103,14 +119,13 @@ end)
 
 test("swarm light clients: the same small game with full clients and with light clients gives the same addon log", function()
 	local Swarm = lib()
-	local w1 = smallScenario(Swarm, setmetatable({ fast = true }, { __index = fullMode() }))
+	local f1 = getFullFast(Swarm)
 	local w2 = smallScenario(Swarm, setmetatable({ fast = true }, { __index = lightMode(Swarm) }))
-	T.clean(w1)
 	T.clean(w2)
-	ok(#w1.addonLog > 20, "the scenario sends something (" .. #w1.addonLog .. " messages)")
-	local s1, s2 = Swarm.logText(w1), Swarm.logText(w2)
-	eq(#w2.addonLog, #w1.addonLog, "number of addon messages")
-	eq(s2, s1, "the addon log")
+	ok(f1.count > 20, "the scenario sends something (" .. f1.count .. " messages)")
+	local s2 = Swarm.logText(w2)
+	eq(#w2.addonLog, f1.count, "number of addon messages")
+	eq(s2, f1.text, "the addon log")
 end)
 
 test("swarm light clients: only Core and Net are loaded; W.UI answers the window the harness sets", function()

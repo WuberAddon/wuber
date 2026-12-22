@@ -33,12 +33,15 @@ local function row(name, state, price, age, mark, place)
 	return { name = name, state = state or "o", price = price or 6000, age = age or 10, mark = mark == nil and 1 or mark, place = place }
 end
 
+local sharedCodecW, sharedCodecC, sharedCodecRL
 local function codecWorld()
-	local w = T.newWorld({ seed = 7 })
-	local c = R.driver(w, T.ANITA, { netOnly = true, rewrite = R.onLists, version = NEW, packed = true, codes = true })
-	local RL = c.W.Mod("Net.RingList")
-	RL.ensure()
-	return w, c, RL
+	if not sharedCodecW then
+		sharedCodecW = T.newWorld({ seed = 7 })
+		sharedCodecC = R.driver(sharedCodecW, T.ANITA, { netOnly = true, rewrite = R.onLists, version = NEW, packed = true, codes = true })
+		sharedCodecRL = sharedCodecC.W.Mod("Net.RingList")
+		sharedCodecRL.ensure()
+	end
+	return sharedCodecW, sharedCodecC, sharedCodecRL
 end
 
 -- what a row says, however it came
@@ -73,13 +76,20 @@ local function wire(c, RL, fields, tab)
 	return kind == "I" and RL.parseI(back, tab) or nil, text
 end
 
--- two driver names whose open rows at the same price and place have one code
+-- two driver names whose open rows at the same price and place have one code (cached per price)
+local cachedTwins = {}
 local function twins(RL, key, price)
+	local p = price or 6000
+	local hit = cachedTwins[p]
+	if hit then return hit[1], hit[2], hit[3] end
 	local seen = {}
 	for i = 1, 5000 do
 		local name = dname(i)
-		local code = RL.code(key(name), "o", price or 6000, SPOT)
-		if seen[code] then return seen[code], name, code end
+		local code = RL.code(key(name), "o", p, SPOT)
+		if seen[code] then
+			cachedTwins[p] = { seen[code], name, code }
+			return seen[code], name, code
+		end
 		seen[code] = name
 	end
 end
@@ -226,6 +236,16 @@ test("rings codes: the worst case stays within 250 bytes: 40-byte two-part names
 		return first .. " " .. sur
 	end
 	local worst, least, shapes, most = 0, 99, 0, 0
+	local placeCache = {}
+	local function normPlace(r)
+		local raw = r.place or ""
+		local got = placeCache[raw]
+		if got == nil then
+			got = RL.parseM(RL.buildM("c", { r })).rows[1].place or false
+			placeCache[raw] = got
+		end
+		return got ~= false and got or nil
+	end
 	for _, bytes in ipairs({ 5, 12, 20, 33, 40 }) do
 		for _, wide in ipairs({ false, true }) do
 			for _, nPlaces in ipairs({ 1, 2, 5, 12 }) do
@@ -264,7 +284,7 @@ test("rings codes: the worst case stays within 250 bytes: 40-byte two-part names
 								for i = 1, took do
 									if m and m.rows[i] then
 										eq(m.rows[i].name, left[i].name, "name") eq(m.rows[i].price, left[i].price, "price") eq(m.rows[i].state, left[i].state, "state")
-										eq(m.rows[i].mark, left[i].mark, "mark") eq(m.rows[i].place, RL.parseM(RL.buildM("c", { left[i] })).rows[1].place, "place")
+										eq(m.rows[i].mark, left[i].mark, "mark") eq(m.rows[i].place, normPlace(left[i]), "place")
 									end
 								end
 								if pass == 1 then eq(#refs, 0, "new drivers go by name") end

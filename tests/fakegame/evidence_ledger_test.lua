@@ -156,7 +156,26 @@ test("ledger: past bug B1 and B7: the arrow tests lean on guessed rules and the 
 	mkdirp(OUT)
 	local hitsFile = OUT .. "/ledger-hits-arrows.txt"
 	writeFile(hitsFile, "") -- (a fresh file: the harness appends)
-	local out = run(envSet("WUBER_RULE_LOG", hitsFile) .. envSet("WUBER_LEDGER_SUB", "1") .. '"' .. luaExe() .. '" "' .. ROOT .. '/tests/run.lua" "back arrow"')
+	-- Scan tests/ for the files that contain "back arrow" so the sub-run skips loading hundreds of unrelated test files
+	local listCmd = WIN
+		and ('findstr /S /M /L /C:"back arrow" "' .. T.dir:gsub("/", "\\") .. '\\*_test.lua" 2>nul')
+		or ('grep -rlF "back arrow" "' .. T.dir .. '" --include="*_test.lua" 2>/dev/null')
+	local parts, seenPart = {}, {}
+	local tdirNorm = T.dir:gsub("\\", "/"):gsub("/$", "")
+	for line in run(listCmd):gmatch("[^\r\n]+") do
+		local norm = line:gsub("\\", "/")
+		local rel = norm:match("/tests/(.+)%.lua$")
+		if not rel and norm:sub(1, #tdirNorm + 1) == tdirNorm .. "/" then
+			rel = norm:sub(#tdirNorm + 2):gsub("%.lua$", "")
+		end
+		if rel and not rel:find("evidence_ledger_test", 1, true) and not seenPart[rel] then
+			seenPart[rel] = true
+			parts[#parts + 1] = rel
+		end
+	end
+	table.sort(parts)
+	local filesArg = (#parts > 0) and ('--files=' .. table.concat(parts, ",") .. ' ') or ''
+	local out = run(envSet("WUBER_RULE_LOG", hitsFile) .. envSet("WUBER_LEDGER_SUB", "1") .. '"' .. luaExe() .. '" "' .. ROOT .. '/tests/run.lua" ' .. filesArg .. '"back arrow"')
 	local passed, failed = out:match("(%d+) passed, (%d+) failed")
 	ok(passed and tonumber(passed) >= 10 and tonumber(failed) == 0, "the sub-run of the arrow tests: " .. out:sub(-300))
 	local hits = assert(E.readHits(hitsFile))
