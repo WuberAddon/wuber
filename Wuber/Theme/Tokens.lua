@@ -9,7 +9,8 @@
 --   T.FIT, T.fitFails, T.GameWidth, T.FitWidth, T.Box, T.Reserve, T.ReservePending, T.FitReport, T.Fit, T.Lines, T.Text, T.ATLAS, T.SetIcon, T.Tex, T.Icon, T.Circle, Slice:SetColor, Slice:SetShown, Slice:SetAlpha,
 --   T.NineSlice, T.Rounded, Pill3:SetColor, Pill3:SetHeight, Pill3:SetShown, T.PillFill, T.Card, T.CORNER,
 --   T.SHARE_SHORT, T.SHARE_TALL, T.ScreenSize, T.Roomy, T.ScreenShare ((2.6.5) the share of a small game window a big piece may take),
---   T.GLASS_MAX, T.GLASS_DEFAULT, T.glassK, T.IsLiving, T.GlassSetting, T.GlassPercent, T.Glass, T.RefreshGlass, T.SetGlass ((2.9.1) Glass: see-through card fills under a living skin)
+--   T.GLASS_MAX, T.GLASS_DEFAULT, T.glassK, T.IsLiving, T.GlassSetting, T.GlassPercent, T.Glass, T.RefreshGlass, T.SetGlass ((2.9.1) Glass: see-through card fills under a living skin),
+--   T.Look, T.LOOKS, T.LOOK_ORDER ((3.0.0) the look table: how the parts are drawn, by name)
 -- Internals: hex, MISSING, method, drawn, Mod.FONT_W (the width table), Mod.ACCENT_W
 -- Uses: (none)
 -- Later: (none)
@@ -1759,6 +1760,110 @@ function T.RGB(c, alpha)
 	return r, g, b, a
 end
 
+---------------------------------------------------------------------------
+-- (3.0.0) Looks: how the parts are drawn. A theme is their colour, a look is their shape.
+---------------------------------------------------------------------------
+
+-- Colours named by what they say, beside the older names. They start as today's colours: each IS the older name's table,
+-- which T.ApplyTheme rewrites in place, so it follows every theme and the colour-blind switch by itself. (One that gets a
+-- colour of its own needs a table of its own first, or it would repaint the older name too.)
+T.C.fare, T.C.owed, T.C.founder = T.C.gold, T.C.gold, T.C.gold
+T.C.warn, T.C.bad, T.C.danger1, T.C.danger2 = T.C.red, T.C.red, T.C.amber, T.C.red
+T.C.good, T.C.waiting, T.C.crossing = T.C.glow, T.C.glow, T.C.accent
+T.C.vig, T.C.coupon = T.C.amber, T.C.teal
+-- the chart's four steps (T.RampRGB): worked out from the theme's card and accent, so again after every theme change
+T.C.ramp1, T.C.ramp2, T.C.ramp3, T.C.ramp4 = { 0, 0, 0, 1 }, { 0, 0, 0, 1 }, { 0, 0, 0, 1 }, { 0, 0, 0, 1 }
+local function paintRamp()
+	for i = 1, 4 do
+		local c = T.C["ramp" .. i]
+		c[1], c[2], c[3] = T.RampRGB(i)
+	end
+end
+paintRamp()
+
+-- Every value a look has, with the number the parts are drawn with today. Kinds of value:
+--   a colour      a name of T.C; { of = name, by = lighter, to = name, part = 0..1, alpha = } for a shade of one (T.Look
+--                 works it out from the theme of that moment); or fixed numbers, where today it is part of a picture
+--   .border       a colour, or false for none
+--   .alpha .borderAlpha .shadow .shade   strength, 0 (none) to 1
+--   .radius .h gap. pad. frame corner    units; glass portal   percent
+local TODAY = {
+	-- what a player may change. corner: of the glass inside the frame; portal: the light the portal throws on the glass
+	glass = 20, frame = 8, corner = 42, portal = 0,
+	island = "always", -- "always", "ride" (only while one runs), "off"
+	clock = true,
+	places = "cards", -- "cards", "list"
+
+	-- card kinds. plain lies flat on its sheet with a thin edge (T.FlatCard: the rows of the driver list); raised is a step
+	-- lighter without one (T.Card as it is without a kind); alert is T.AlertCard. A warning, a gold and a founder's card have
+	-- no surface of their own today, only their words. The VIG row's sum is still in UI.Rider.Cards (vigPalette): this is it
+	-- on a dark theme, to within 0.04.
+	["plain.fill"] = "panel", ["plain.alpha"] = 1, ["plain.radius"] = 14, ["plain.border"] = "line", ["plain.borderAlpha"] = 1, ["plain.shadow"] = 0,
+	["raised.fill"] = "card", ["raised.alpha"] = 1, ["raised.radius"] = 14, ["raised.border"] = false, ["raised.borderAlpha"] = 0, ["raised.shadow"] = 0,
+	["alert.fill"] = "hover", ["alert.alpha"] = 1, ["alert.radius"] = 14, ["alert.border"] = "red", ["alert.borderAlpha"] = 1, ["alert.shadow"] = 0,
+	["warn.fill"] = "card", ["warn.alpha"] = 1, ["warn.radius"] = 14, ["warn.border"] = false, ["warn.borderAlpha"] = 0, ["warn.shadow"] = 0,
+	["gold.fill"] = "card", ["gold.alpha"] = 1, ["gold.radius"] = 14, ["gold.border"] = false, ["gold.borderAlpha"] = 0, ["gold.shadow"] = 0,
+	["vig.fill"] = { of = "panel", to = "gold", part = 0.14 }, ["vig.alpha"] = 0.9, ["vig.radius"] = 14, ["vig.border"] = "gold", ["vig.borderAlpha"] = 0.95, ["vig.shadow"] = 0,
+	["founder.fill"] = "panel", ["founder.alpha"] = 1, ["founder.radius"] = 14, ["founder.border"] = "line", ["founder.borderAlpha"] = 1, ["founder.shadow"] = 0,
+	["sheet.fill"] = "panel", ["sheet.alpha"] = 1, ["sheet.radius"] = 14, ["sheet.border"] = false, ["sheet.borderAlpha"] = 0, ["sheet.shadow"] = 0,
+	["float.fill"] = "panel", ["float.alpha"] = 0.97, ["float.radius"] = 14, ["float.border"] = false, ["float.borderAlpha"] = 0, ["float.shadow"] = 0,
+
+	-- the window. radius: its outside corner, frame and all (corner + frame); edge, edgeLight: the frame and the light line on
+	-- it (the numbers the handset's picture was made with); shade: the shadow round it
+	["win.radius"] = 50, ["win.edge"] = hex("07060C"), ["win.edgeLight"] = hex("C9C0EE"), ["win.shade"] = 0.75,
+	["tabbar.fill"] = "panel", ["tabbar.line"] = "line",
+	["island.fill"] = hex("000000"), ["island.radius"] = 10,
+	["text.shade"] = 0, -- behind words
+
+	-- buttons (a button up to T.CORNER.round high is fully round, whatever its radius)
+	["primary.fill"] = "gold", ["primary.hover"] = "goldLight", ["primary.press"] = "goldPress", ["primary.text"] = "ink", ["primary.radius"] = 14, ["primary.border"] = false,
+	["dark.fill"] = "raised", ["dark.hover"] = { of = "raised", by = 0.05 }, ["dark.press"] = "line", ["dark.text"] = "white", ["dark.radius"] = 14, ["dark.border"] = false,
+	["ghost.fill"] = { of = "glow", alpha = 0 }, ["ghost.hover"] = { of = "glow", alpha = 0.10 }, ["ghost.press"] = { of = "glow", alpha = 0.18 }, ["ghost.text"] = "glow", ["ghost.radius"] = 14, ["ghost.border"] = false,
+	["danger.fill"] = { of = "red", alpha = 0 }, ["danger.hover"] = { of = "red", alpha = 0.10 }, ["danger.press"] = { of = "red", alpha = 0.18 }, ["danger.text"] = "red", ["danger.radius"] = 14, ["danger.border"] = false,
+	["violet.fill"] = "accent", ["violet.hover"] = { of = "accent", by = 0.04 }, ["violet.press"] = { of = "accent", by = -0.08 }, ["violet.text"] = "ink", ["violet.radius"] = 14, ["violet.border"] = false,
+	["off.fill"] = "card", ["off.text"] = "offText",
+
+	-- sizes. row.h: a row with one line (words make it taller)
+	["gap.small"] = 4, ["gap.usual"] = 8, ["gap.big"] = 12, ["pad.page"] = 18, ["pad.card"] = 12,
+	["row.h"] = 44, ["main.h"] = 46, ["pill.h"] = 44,
+}
+
+-- The four built-in looks, id -> values. Each names only what it draws differently; the rest is TODAY's. Nothing yet.
+T.LOOK_ORDER = { "mix", "phone", "glass", "slab" }
+local fromToday = { __index = TODAY }
+T.LOOKS = {
+	mix = setmetatable({}, fromToday), phone = setmetatable({}, fromToday),
+	glass = setmetatable({}, fromToday), slab = setmetatable({}, fromToday),
+}
+local lookNow = "mix" -- the look in force
+
+-- a shade's numbers under the theme of this moment, written into its own table (no garbage: buttons ask at every repaint)
+local function shadeNow(v)
+	local c, to, by = T.C[v.of], v.to and T.C[v.to], v.by or 0
+	for i = 1, 3 do
+		local x = c[i]
+		if to then x = x + (to[i] - x) * v.part end
+		v[i] = math.max(0, math.min(1, x + by))
+	end
+	v[4] = v.alpha or c[4] or 1
+	return v
+end
+
+-- T.Look(name) -> the value in force, the player's own change first (today that is only Glass). A colour comes as something
+-- T.RGB and every SetColor take: a name where it can (painted again with a new theme by itself), else a table of numbers.
+-- Those are the theme's of this moment: ask again at each paint (T.OnTheme), never keep them. A name no look has: nil and a
+-- Wuber error, so it fails a test, and in the game the page round it is still drawn.
+function T.Look(name)
+	if name == "glass" then return T.GlassSetting() end
+	local v = T.LOOKS[lookNow][name]
+	if v == nil then
+		W.Error("T.Look", "no value is called " .. tostring(name))
+		return nil
+	end
+	if type(v) == "table" and v.of then return shadeNow(v) end
+	return v
+end
+
 local allIcons = setmetatable({}, { __mode = "k" })
 local allSlices = setmetatable({}, { __mode = "k" })
 local glassSlices = setmetatable({}, { __mode = "k" })
@@ -2012,6 +2117,7 @@ function T.ApplyTheme(id, force)
 	T.C.helperRed = T.C.red
 	T.C.helperAmber = T.C.amber
 	T.C.helperGreen = T.C.helperGreen or hex("33E07A")
+	paintRamp()
 	T.glassK = 1 - T.GlassPercent(id) / 100
 	for s in pairs(allSlices) do
 		if type(s.colour) == "string" and T.C[s.colour] then pcall(s.SetColor, s, s.colour, s.alpha)
