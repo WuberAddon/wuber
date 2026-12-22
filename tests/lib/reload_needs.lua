@@ -4,7 +4,7 @@
 -- /reload plays on without it. A click test finds a break only where it clicks; this reads every line. It starts two windows, a whole
 -- Wuber and one the way a game started with that release loads it, and takes every name the whole one has and the other has not:
 -- fields of W, W.UI, W.Drive, W.Driver, W.Theme, W.FX and the modules' own tables, globals, module names. Then it reads the old files
--- for those names. W.MissingParts and its lists (UI/Commands.lua) are there to name them; anybody else has to be in the list
+-- for those names. W.MissingParts and its lists (UI/Commands.lua, W.FEATURE_PARTS in Core/Registry.lua) are there to name them; anybody else has to be in the list
 -- Needs.KNOWN with what the player sees until the restart. Asking first ("if W.New then") is not enough to pass: a button that asks
 -- first and then does nothing is dead without any Lua error.
 --
@@ -98,6 +98,17 @@ local function askers(src)
 	end
 	return ok
 end
+-- the generated list in Core/Registry.lua that W.MissingParts reads (tools/features.lua): the files every feature ships. Its lines only.
+local function featureList(src)
+	local ok, inside, n = {}, false, 0
+	for text in (src .. "\n"):gmatch("(.-)\n") do
+		n = n + 1
+		if text:find("^W%.FEATURE_PARTS = {") then inside = true end
+		if inside then ok[n] = true end
+		if text:find("^}") then inside = false end
+	end
+	return ok
+end
 
 function Needs.find(version, dir)
 	local home = dir or H.ADDONS.Wuber
@@ -136,7 +147,7 @@ function Needs.find(version, dir)
 	for _, file in ipairs(H.tocFiles("Wuber", dir)) do
 		if not missing[file] and file:find("%.lua$") and not file:find("^Locales/") then
 			local src = source(home, file)
-			local may = file == "UI/Commands.lua" and askers(src) or {}
+			local may = file == "UI/Commands.lua" and askers(src) or file == "Core/Registry.lua" and featureList(src) or {}
 			local tokens, me = nil, nil
 			local maybe = false
 			for k in pairs(new) do maybe = maybe or src:find(k, 1, true) ~= nil end

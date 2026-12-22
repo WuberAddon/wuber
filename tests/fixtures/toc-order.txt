@@ -177,7 +177,6 @@ UI\Driver\Decide.lua
 UI\Clickers.lua
 FX\Nameplates.lua
 FX\Emblem.lua
-UI\BagMarks.lua
 UI\Bug.lua
 UI\Commands.lua
 Eats\Core.lua
