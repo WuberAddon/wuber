@@ -126,6 +126,10 @@ local function openRiderHome(ctx)
 	return W.UI.state.screens.home
 end
 
+local function isShown(f)
+	return f ~= nil and f.IsShown ~= nil and f:IsShown() == true
+end
+
 test("probes2 b20 ListBar: recent place chip on filtered home_list toggles watch for Ratchet", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
