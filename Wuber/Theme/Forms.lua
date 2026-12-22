@@ -106,10 +106,12 @@ end
 
 -- (3.0.0) paint(glass) now, and again when the window becomes glass or stops being it (T.GlassWindow): the older cards and the
 -- sheets are drawn as before until then, and as a card kind of the look from then on. One paint for each owner, the last given.
+local function softDisc(disc) disc:SetVertexColor(T.RGB(disc.wuberTone or "accent", 0.18)) end -- (behind an icon of the same colour)
 local function onGlass(owner, paint)
 	local was = T.GlassWindow()
 	owner.glassKey = owner.glassKey or {}
 	paint(was)
+	if T.Fades(owner) then T.AfterFade(owner, owner.glassKey, function() paint(T.GlassWindow()) end) end -- (what must not be seen would stay solid)
 	T.OnTheme(owner.glassKey, function()
 		if T.GlassWindow() == was then return end
 		was = not was
@@ -2353,7 +2355,8 @@ function Group:Row(opts)
 		row.lead = CreateFrame("Frame", nil, row)
 		row.lead:SetSize(ROW.disc, ROW.disc)
 		row.disc = T.Circle(row.lead, ROW.disc, "accent", "ARTWORK")
-		row.disc:SetVertexColor(T.RGB("accent", 0.18)) -- (by its name: another theme repaints it)
+		softDisc(row.disc) -- (by its name: another theme repaints it)
+		T.AfterFade(row.lead, row.disc, softDisc) -- (made while its page fades in it would stay solid, and hide the icon)
 		row.disc:SetPoint("CENTER", row.lead, "CENTER")
 		row.icon = T.Icon(row.lead, opts.icon, 16, "accent", "OVERLAY")
 		row.icon:SetPoint("CENTER", row.lead, "CENTER")
@@ -3139,7 +3142,12 @@ do
 		lead.icon:SetShown(name ~= nil)
 		local art = row.left == "badge" and name ~= nil
 		lead.disc:SetShown(not art)
-		lead.disc:SetVertexColor(T.RGB(data.iconTone or "accent", 0.18))
+		lead.disc.wuberTone = data.iconTone
+		softDisc(lead.disc)
+		if not lead.disc.wuberSoft then
+			lead.disc.wuberSoft = true
+			T.AfterFade(lead, lead.disc, softDisc)
+		end
 		if name then
 			if art and name ~= "crown" then
 				T.SetBadgeIcon(lead.icon, data.icon, kind == "vig")

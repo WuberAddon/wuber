@@ -1819,13 +1819,19 @@ test("Trips tab (Ride · Trips · Drive): level and progress, stats tiles, miles
 	r:clickText("Trips")
 	w:advance(1.5)
 	ok(#findCI(r, "Bronze") > 0, "level Bronze (4 rides) (" .. texts(r) .. ")")
-	ok(#r:findText("First Ride") > 0, "milestones grid")
+	-- (3.0.0) the page shows the newest medals and the next ones to earn; all of them stand on the trophy shelf, which the page opens
+	for _, name in ipairs({ "First Town", "First City", "Three in a Row", "Weekend Warrior", "5 Rides", "10 Rides" }) do ok(#r:findText(name) > 0, "milestones grid: " .. name) end
+	ok(#r:findText("5 of 36") > 0, "milestones counted")
 	ok(#r:findText("^4$") + #r:findText("4 rides") > 0, "rides tile")
 	-- locked milestones say how to earn them
 	local tipped = false
-	-- (walk the page top to end)
+	local shelf = r.W.UI.OpenShelf()
+	w:advance(1)
+	ok(shelf and shelf:IsVisible(), "the trophy shelf is open")
+	ok(#r:findText("First Ride") > 0, "the first medal of all is on the shelf (" .. texts(r) .. ")")
+	-- (walk the shelf top to end)
 	do
-		local view = r.W.UI.trips.column.scroll
+		local view = shelf.scroll
 		for y = 0, view.max + 60, 60 do
 			view:ScrollTo(y, true)
 			w:advance(0.1)

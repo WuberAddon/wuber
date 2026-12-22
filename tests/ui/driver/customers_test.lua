@@ -954,6 +954,9 @@ local function drawn(btn)
 	for _, r in ipairs({ btn:GetRegions() }) do
 		if r:GetObjectType() == "Texture" and r:IsVisible() then
 			local cr, cg, cb, al = r:GetVertexColor()
+			-- (3.0.0: a shape with a gradient has its strength in there; the plain colour under it stays white at 1)
+			local g = T.H.state[r].gradient
+			if g then al = (al or 1) * math.max(g[2].a or 1, g[3].a or 1) end
 			if cr > 0.9 and cg < 0.5 and cb < 0.6 and (al or 1) > 0.05 then return "pink" end
 			if (al or 1) > 0.9 then look = "solid" end
 		end

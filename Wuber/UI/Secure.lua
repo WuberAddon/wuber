@@ -1181,7 +1181,7 @@ local function stuckClick(b)
 	end
 	if rec and (button.inactive or not rec.offer) then -- (a button that is off: why, and no act)
 		local said = button.inactive and button.wuberOffer and button.wuberOffer.why or rec.why
-		local words = BLOCK_TEXT[said or ""] or (said ~= "off" and S(said)) or (name == "request" and W.L["Can't request in combat"])
+		local words = BLOCK_TEXT[said or ""] or (said ~= "off" and S(said)) or (name == "request" and W.L["Can't request in combat"]) -- (a toast)
 		if not words then return notNow() end
 		return UI.Toast(words, "warn")
 	end
