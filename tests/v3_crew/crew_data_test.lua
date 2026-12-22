@@ -47,11 +47,11 @@ test("v3 crew data: a member's line gives the news, red only when it is bad; the
 		{ name = "Lou Marsh", role = "helper" },
 		{ name = "Moe Hill", role = "helper", app = false, silent = true },
 		{ name = "Ned Ford", role = "helper", app = false, silent = true },
-		{ name = "Oda Glen", role = "helper", app = false, silent = true },
+		{ name = "Oda Reed", role = "helper", app = false, silent = true },
 	})
 	DR.CrewOffline = function(k) return k == "lou marsh" end
 	-- three taken without Wuber whose Wuber was heard since: waiting for their Yes, said no, not asked yet
-	for _, k in ipairs({ "moe hill", "ned ford", "oda glen" }) do DR.apps[k] = { name = k } end
+	for _, k in ipairs({ "moe hill", "ned ford", "oda reed" }) do DR.apps[k] = { name = k } end
 	DR.offers["moe hill"] = { state = "waiting" }
 	DR.offers["ned ford"] = { state = "no" }
 	local d = crew(a)
@@ -66,7 +66,7 @@ test("v3 crew data: a member's line gives the news, red only when it is bad; the
 		{ "Lou Marsh", "offline", "bad", "ride" },
 		{ "Moe Hill", "Waiting for Moe Hill to tap Yes", nil, "ride" },
 		{ "Ned Ford", "Ned Ford said no", "bad", "ride" },
-		{ "Oda Glen", "Clicks the portal", nil, "ride" },
+		{ "Oda Reed", "Clicks the portal", nil, "ride" },
 	}
 	eq(#d.members, #want, "one card each, never me")
 	for i, r in ipairs(want) do
