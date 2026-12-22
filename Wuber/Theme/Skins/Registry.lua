@@ -277,7 +277,8 @@ function S.ResolveColors(id, cb)
 	end
 	if cb == nil then cb = S.IsColorblind() end
 	if cb then
-		local over = th.cb or (th.isLight and DEFAULT_CB_LIGHT or DEFAULT_CB_DARK)
+		-- (3.0.0) T.IsLight, not th.isLight: Daylight, Parchment and Rose do not say it themselves and got the dark themes' pale orange
+		local over = th.cb or (T.IsLight(id) and DEFAULT_CB_LIGHT or DEFAULT_CB_DARK)
 		for k, col in pairs(over) do
 			out[k] = copyCol(col)
 		end
