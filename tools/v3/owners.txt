@@ -243,6 +243,9 @@ part looktable
   shares tests/v3_foundation/**
   note   Wuber/** : Every screen uses this. Ask its builder for what your screen lacks; do not copy the part into your screen.
 
+part art
+  does   The version 3 pictures (their code stays with foundation and safety; this part has its test folder only)
+
 part controls
   does   Buttons, rows, lists, fields, sheets
   owns   Wuber/Theme/Widgets.lua
