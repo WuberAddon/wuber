@@ -170,3 +170,35 @@ test("ui.alpha: a faint fill made while its page fades in is faint from its firs
 	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
 	T.clean(w)
 end)
+
+-- (3.0.0) The window itself fades in as it opens. A page that is built in that moment, because Wuber opens on it, asks for its
+-- strengths in vain: a disc of 18 percent was solid and hid its icon, a locked medal shone like one that was earned.
+test("ui.alpha: Trips and Drive, built while the window fades in, are as strong as asked once it stands", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.BOB)
+	local r = T.rider(w)
+	T.settle(w)
+	r.W.db.coach, d.W.db.coach = true, true
+	-- (a texture's own strength too, not only its colour's)
+	local function weak(c)
+		local out = { stale(c) }
+		for _, o in ipairs(c.widgets) do
+			local s = S[o]
+			if s and s.otype == "Texture" and H.visible(o) and math.abs(H.alphaAsked(o) - o:GetAlpha()) > 0.02 then
+				out[#out + 1] = ("%s %.2f (asked %.2f)"):format(tostring(s.texture), o:GetAlpha(), H.alphaAsked(o))
+			end
+		end
+		return table.concat(out, ", ")
+	end
+	for _, at in ipairs({ { r, "Trips" }, { d, "Drive" } }) do
+		local c, tab = at[1], at[2]
+		c.W.UI.Toggle(true)
+		c.W.UI.SelectTab(tab)
+		ok(H.underAlphaAnim(c.W.UI.GetTab(tab)), "control: " .. tab .. " is built while the window fades in")
+		w:advance(2)
+		eq(c.W.UI.state.tab, tab, "control: " .. tab .. " is up")
+		eq(weak(c), "", tab .. ": pictures not as strong as asked")
+	end
+	eq(#w.errors, 0, "Lua errors (" .. table.concat(w.errors, "; ") .. ")")
+	T.clean(w)
+end)
