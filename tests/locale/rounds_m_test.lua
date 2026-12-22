@@ -216,13 +216,14 @@ local function dotsProbe(loc, step, wide)
 	ok(wz and H.visible(wz.frame), "the setup shows")
 	local ui = W.Mod("UI.Kit").ui
 	local out = { hits = {}, dots = {} }
-	for i, dot in ipairs(wz.dots) do
+	for i, dot in ipairs(wz.dotRow.list) do
 		local dr = H.rect(dot)
 		out.dots[i] = dr
 		for name, b in pairs({ x = ui.close, cog = ui.gear, fold = ui.phone and ui.phone.fold, back = wz.back }) do
 			if b and H.visible(b) and overlaps(dr, H.rect(b)) then out.hits[#out.hits + 1] = ("dot %d under the %s"):format(i, name) end
 		end
 		local tr = H.rect(wz.title)
+		-- (version 3: the dots stand under the title, clear of the font's whole box: the tail of a Russian letter reaches its foot)
 		if overlaps(dr, tr) and plain(wz.title:GetText()) ~= "" then
 			-- (2.9.0) H.rect is in screen pixels and the measure in the window's own units: the words' width is the measure
 			-- times the title's effective scale (unscaled it was too small at the old default 1.15, which hid the Spanish

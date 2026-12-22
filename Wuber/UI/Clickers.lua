@@ -7,7 +7,7 @@
 --   the driver list or the map. (2.6.0) A board row says the Warlock's suggested split, and a trade with a crew member
 --   shows that member's suggested share so far (Drive.Cut, read only) under the trade window.
 -- API: UI.ClickersBoard (Build, Update, Board, WORDS, SplitText, ShareLine, ShowStayPrompt), D.ClickersCrew
--- Internals: WORDS, ageText, needText, board, buildBoard, crewCard, offerRow, layoutAsk, needState, onNeed, drawNeed,
+-- Internals: WORDS, ageText, needText, board, buildBoard, Acts, askData, crewCard, offerRow, needState, onNeed, needCard, DrawNeed,
 --   onAdd, drawAvail, canCard, drawCan, shareBand, shareLine, showShare, wireShare
 -- Uses: UI.Kit, UI.Driver.Screens, UI.Driver.Wizard
 -- Later: Net.Clickers (W.Clickers at run time), UI.Driver.Crew (calls D.ClickersCrew), UI.Driver.State (D.SetOnline,
@@ -132,7 +132,7 @@ local function onOffer(row)
 end
 
 local function buildBoard(body)
-	local b = { body = body }
+	local b = { body = body, still = UI.Still(Mod) } -- (still: for the offers and the clickers available under them, which move up with them)
 	b.title = T.Text(body, "heading", "white", "LEFT", "bold")
 	b.title:SetPoint("TOPLEFT", body, "TOPLEFT", 16, -18)
 	b.title:SetText(WORDS.title)
@@ -184,6 +184,7 @@ function UB.Update()
 	if cl then
 		y = UB.DrawNeed(b, cl, y)
 		y = UB.DrawAvail(b, cl, y)
+		b.still:Drawn(b.needState == "asking" and b.need.items or nil, b.avail and b.avail.list)
 		y = UB.DrawCan(b, cl, y)
 	end
 	local countText = clickCountLine()
@@ -269,113 +270,128 @@ UB.Board = function() return board end
 -- The Crew page: "Ask for clickers" and the offers (D.ClickersCrew, called by UI.Driver.Crew)
 ---------------------------------------------------------------------------
 
-local function offerRow(parent, width)
-	local r = CreateFrame("Frame", nil, parent)
-	r:SetSize(width - 28, 40)
-	r.name = T.Text(r, "body", "white", "LEFT", "bold")
-	r.name:SetPoint("LEFT", r, "LEFT", 0, 0)
-	r.name:SetWidth(width - 28 - 152)
-	wrapText(r.name) -- (two lines: "<name> wants to click" in the longer languages)
-	r.btn = T.Pill(r, WORDS.add, "dark", 144, 28)
-	r.btn:SetPoint("RIGHT", r, "RIGHT", 0, 0)
-	r.btn:SetScript("OnClick", function()
-		local o = r.offer
-		if not o then return end
-		if shiftCopy(o, r) then return end
-		if WizardMod.offer(o.name) then
-			local cl = CL()
-			if cl then cl.DropOffer(o.key) end
-		end
-		if D.Refresh then D.Refresh(true) end
-		UB.Update()
-	end)
-	T.Tip(r.btn, WORDS.add, L["Sends them a crew offer. They tap Yes in their Wuber."])
-	r:EnableMouse(true)
-	wireShiftRow(r, "offer")
-	return r
+-- (3.0.0) Drawn like the rest of the page: a row with the switch, then a row for each offer, every one a card of the look's own. What it
+-- says is askData, its clicks are Mod.Acts, and no row takes a click just after another one went (UI.Still).
+
+local function redraw()
+	if D.Refresh then D.Refresh(true) end
+	UB.Update()
 end
 
--- The "Ask for clickers" card: the Crew page's (width INNER, the 2.5.0 words) or the Clickers tab's (width CARD_W, its
--- own line under the switch).
-local function crewCard(c, width, desc)
-	width = width or INNER
-	local card = T.Card(c, width, 80, { colour = "card", radius = 14, shadow = false })
-	card.width = width
-	card.title = T.Text(card, "body", "white", "LEFT", "bold")
-	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -12)
-	card.title:SetWidth(width - 28 - 56)
-	wrapText(card.title) -- (a longer title wraps; layoutAsk puts the line under its measured height)
-	card.title:SetText(WORDS.askTitle)
-	card.desc = T.Para(card, "caption", "muted", width - 28 - 56)
-	card.desc:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -32)
-	card.desc:SetPara(desc or WORDS.askDesc)
-	card.toggle = T.Toggle(card, false, function(on)
+Mod.Acts = {}
+local added = {} -- key -> GetTime() of our crew offer to one of the clickers available (the row says Offered for a minute)
+
+function Mod.Acts.ask(on)
+	local cl = CL()
+	if cl then cl.Ask(on) end
+	redraw()
+	return cl ~= nil and cl.Asking() == on -- (false: the switch goes back)
+end
+
+-- "Add to crew": the usual crew offer (they tap Yes in their Wuber), and what they offered is dealt with
+function Mod.Acts.add(o)
+	local sent = WizardMod.offer(o.name)
+	if sent then
 		local cl = CL()
-		if cl then cl.Ask(on) end
-		if D.Refresh then D.Refresh(true) end
-		UB.Update()
-	end)
-	card.toggle:SetPoint("TOPRIGHT", card, "TOPRIGHT", -14, -12)
-	T.Tip(card.toggle, WORDS.askTitle, WORDS.askDesc)
-	card.head = T.Text(card, "caption", "glow", "LEFT", "bold")
-	card.head:SetText(WORDS.offersHead)
-	card.rows = {}
+		if cl then cl.DropOffer(o.key) end
+	end
+	redraw()
+	return sent
+end
+
+-- the same for one of the clickers available, who stays in that list ("Offered")
+function Mod.Acts.offer(r)
+	local sent = WizardMod.offer(r.name)
+	if sent then added[r.key] = GetTime() end
+	UB.Update()
+	return sent
+end
+
+-- askData(cl, out, line) -> out: the rows from the top down, the switch's own and one for each offer heard
+local function askData(cl, out, line)
+	local asking = cl.Asking()
+	local top = UI.ItemAt(out, 1, "ask")
+	top.title, top.sub, top.icon = WORDS.askTitle, line, "click"
+	top.switch = WizardMod.Button(top.switch, WORDS.askTitle, "ask", not asking, WORDS.askDesc)
+	top.switch.on = asking
+	local n = 1
+	for _, o in ipairs(asking and cl.Offers() or {}) do
+		n = n + 1
+		local it = UI.ItemAt(out, n, o.key)
+		it.name, it.title, it.sub, it.icon = o.name, W.ShowName(o.name, "clicker", "as"), WORDS.wantsTo, "click"
+		it.offer = WizardMod.Button(it.offer, WORDS.add, "add", WizardMod.Carry(it.offer, o.key, o.name),
+			L["Sends them a crew offer. They tap Yes in their Wuber."])
+	end
+	return UI.CutAfter(out, n)
+end
+
+local OFFER = { "title", "sub", "icon", "offer", "name" }
+
+local function offerRow(host, still)
+	local row = T.ItemRow(host, { left = "icon", right = { "button" }, mod = still, air = WizardMod.AIR })
+	-- Shift and a click copy the name, on the row and on its button
+	local function copied() return shiftCopy(row.wuberShown, row) end
+	row.mod = { Acts = { add = function(o)
+		if copied() then return false, "copied" end
+		return UI.Act(still, "add", o)
+	end } }
+	row:HookScript("OnMouseUp", function(_, btn) if btn == nil or btn == "LeftButton" then copied() end end)
+	return row
+end
+
+-- The "Ask for clickers" part of the Crew page, and of the Clickers tab: card:Paint(cl, line). of: the page's own UI.Still, which
+-- hears from the page what is drawn.
+-- card.items is what it shows; card.rows the offers' rows. card:Fit(width): how tall it is (T.Column)
+local function crewCard(parent, of)
+	local card = CreateFrame("Frame", nil, parent)
+	local c = T.Column(card, { pad = 0 })
+	local still = UI.Still(Mod, of)
+	card.column, card.items = c, {}
+	card.top = c:Add(T.ItemRow(c.body, { left = "icon", right = { "switch" }, mod = still, air = WizardMod.AIR }))
+	card.title, card.desc = card.top.title, card.top.sub
+	card.head = c:Add(T.Text(c.body, "sub", "quiet", "LEFT", "bold"), { gap = "gap.big" })
+	card.offers = c:Add(T.List(c.body, { scroll = false, gap = "gap.usual", fields = OFFER,
+		build = function(host) return offerRow(host, still) end,
+		paint = function(row, it)
+			row:Set(it)
+			for _, control in ipairs(row.controls) do row.btn = control.frame end
+			row.name = row.title
+		end }))
+	card.rows = card.offers.order
+	local heard = {}
+	function card.Paint(self, cl, line)
+		local items = askData(cl, self.items, line)
+		self.top:Set(items[1])
+		self.toggle = self.top.controls[1].frame
+		for i = 2, math.max(#items, #heard + 1) do heard[i - 1] = items[i] end
+		self.head:SetText(#heard > 0 and WORDS.offersHead or "")
+		self.head:SetShown(#heard > 0)
+		self.offers:SetShown(#heard > 0)
+		self.offers:Set(heard)
+	end
 	return card
 end
 
--- Lays out an "Ask for clickers" card (the switch, its line, the offers heard); returns its height.
-local function layoutAsk(card, cl)
-	local asking = cl.Asking()
-	if card.toggle.on ~= asking then card.toggle:SetOn(asking) end
-	-- the line sits under the title as measured (a two-line title in a longer language pushes it down)
-	local descY = math.max(32, 12 + math.ceil(tonumber(card.title:GetStringHeight()) or 16) + 4)
-	card.desc:ClearAllPoints()
-	card.desc:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -descY)
-	local h = descY + math.max(14, tonumber(card.desc.paraH) or 28) + 12
-	local offers = asking and cl.Offers() or {}
-	if #offers > 0 then
-		card.head:ClearAllPoints()
-		card.head:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -h)
-		card.head:Show()
-		h = h + 20
-	else
-		card.head:Hide()
-	end
-	for i, o in ipairs(offers) do
-		local r = card.rows[i] or offerRow(card, card.width)
-		card.rows[i] = r
-		r.offer = o
-		-- the name takes what the pill (it grows with a longer label) leaves, and the row grows with the wrapped name
-		local bw = math.max(144, tonumber((r.btn:GetWidth())) or 144)
-		r.name:SetWidth(card.width - 28 - bw - 8)
-		r.name:SetText(W.ShowName(o.name, "clicker", "as") .. "  " .. WORDS.wantsTo)
-		local rowH = math.max(40, math.ceil(tonumber(r.name:GetStringHeight()) or 0) + 8)
-		r:SetHeight(rowH)
-		r:ClearAllPoints()
-		r:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -h)
-		r:Show()
-		h = h + rowH + 4
-	end
-	for i = #offers + 1, #card.rows do card.rows[i]:Hide() end
-	card:SetHeight(h + 4)
-	return h + 4
-end
-
--- Draws the card at y on the Crew page's content c; returns the y under it (y itself when nothing shows).
+-- Draws it at y on the Crew page's content c; returns the y under it (y itself when nothing shows). A page with a column puts
+-- s.clickersCard in it: then the column gives it its place and its width.
 function D.ClickersCrew(s, c, y, captain)
 	local cl = CL()
 	local show = cl and cl.Built() and captain and (cl.Asking() or cl.CanAsk())
+	local card = s.clickersCard
 	if not show then
-		if s.clickersCard then s.clickersCard:Hide() end
+		if card then card:Hide() end
 		return y
 	end
-	local card = s.clickersCard or crewCard(c)
-	s.clickersCard = card
-	local h = layoutAsk(card, cl)
+	if not card then
+		card = crewCard(c, s.still)
+		s.clickersCard = card
+	end
+	card:Paint(cl, WORDS.askDesc)
+	card:Show()
+	if card.wuberIn then return y + 1 end
 	card:ClearAllPoints()
 	card:SetPoint("TOPLEFT", c, "TOPLEFT", PAD, -y)
-	card:Show()
-	return y + h + 12
+	return y + card:Fit(INNER) + 12
 end
 
 ---------------------------------------------------------------------------
@@ -422,12 +438,17 @@ local function onNeed()
 	UB.Update()
 end
 
-local function needCard(c)
-	local card = crewCard(c, CARD_W, WORDS.needLine)
-	wrapText(card.title)
-	card.ask = T.Pill(card, WORDS.needBtn, "primary", CARD_W - 28, 32)
+-- Asking: as on the Crew page, with a line of its own. Before that one card: the question, and the button or why there is none.
+local function needCard(parent, still)
+	local card = crewCard(parent, still)
+	local call = CreateFrame("Frame", nil, card.column.body)
+	T.Surface(call, "plain")
+	local c = T.Column(call, { pad = "pad.card", gap = "gap.big" })
+	call.title = c:Add(T.Text(c.body, "body", "white", "LEFT", "bold"))
+	card.why = c:Add(T.Text(c.body, "sub", "quiet", "LEFT", "regular"))
+	card.ask = c:Add(T.Pill(c.body, WORDS.needBtn, "primary"))
 	card.ask:SetScript("OnClick", onNeed)
-	card.why = T.Para(card, "caption", "muted", CARD_W - 28)
+	card.call = card.column:Add(call)
 	return card
 end
 
@@ -438,59 +459,39 @@ function UB.DrawNeed(b, cl, y)
 		if b.need then b.need:Hide() end
 		return y
 	end
-	local card = b.need or needCard(b.scroll.content)
+	local card = b.need or needCard(b.scroll.content, b.still)
 	b.need = card
-	local h
-	if state == "asking" then
-		card.title:SetWidth(CARD_W - 28 - 56)
-		card.title:SetText(WORDS.askTitle)
-		card.desc:Show()
-		card.toggle:Show()
-		card.ask:Hide()
-		card.why:Hide()
-		h = layoutAsk(card, cl)
+	local asking = state == "asking"
+	card.top:SetShown(asking)
+	card.call:SetShown(not asking)
+	if asking then
+		card:Paint(cl, WORDS.needLine)
 	else
-		card.title:SetWidth(CARD_W - 28) -- (no switch beside it)
-		card.title:SetText(WORDS.needTitle)
-		card.desc:Hide()
-		card.toggle:Hide()
 		card.head:Hide()
-		for _, r in ipairs(card.rows) do r:Hide() end
-		h = 12 + math.max(16, tonumber(card.title:GetStringHeight()) or 16) + 10
-		setShown(card.ask, state == "button")
-		setShown(card.why, state == "why")
-		if state == "button" then
-			card.ask:ClearAllPoints()
-			card.ask:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -h)
-			h = h + 32 + 12
-		else
-			local wh = card.why:SetPara(why or "")
-			card.why:ClearAllPoints()
-			card.why:SetPoint("TOPLEFT", card, "TOPLEFT", 14, -h)
-			h = h + math.max(14, tonumber(wh) or 14) + 12
-		end
-		card:SetHeight(h)
+		card.offers:Hide()
+		card.call.title:SetText(WORDS.needTitle)
+		card.ask:SetShown(state == "button")
+		card.why:SetShown(state == "why")
+		card.why:SetText(state == "why" and why or "")
 	end
 	card:ClearAllPoints()
 	card:SetPoint("TOPLEFT", b.scroll.content, "TOPLEFT", 16, -y)
 	card:Show()
-	return y + h + 12
+	return y + card:Fit(CARD_W) + 12
 end
 
 -- "Add to crew" on a clicker available (a click): the usual crew offer (they tap Yes in their Wuber).
-local added = {} -- key -> GetTime() of our crew offer from this list (the row says Offered for a minute)
-
 local function onAdd(row)
 	local r = row.avail
 	if not r then return end
 	if shiftCopy(r, row) then return end
-	if WizardMod.offer(r.name) then added[r.key] = GetTime() end
-	UB.Update()
+	UI.Act(board.still, "offer", r)
 end
 
 function UB.DrawAvail(b, cl, y)
 	local list = cl.AvailList()
 	local a = b.avail
+	if a then a.list = list end
 	if #list == 0 then
 		if a then
 			a.head:Hide()
@@ -505,7 +506,7 @@ function UB.DrawAvail(b, cl, y)
 		a.head:SetWidth(CARD_W - 8)
 		a.head:SetText(WORDS.availHead)
 		a.group = T.RowGroup(c, CARD_W)
-		b.avail = a
+		b.avail, a.list = a, list
 	end
 	local c = b.scroll.content
 	a.head:ClearAllPoints()
@@ -515,6 +516,7 @@ function UB.DrawAvail(b, cl, y)
 	local t = GetTime()
 	for i = 1, math.min(MAX_ROWS, math.max(#list, #a.rows)) do
 		local r = list[i]
+		if r then r.id = r.key end
 		local row = a.rows[i]
 		if not row then
 			row = a.group:Row({ title = "", sub = "", right = "button", value = WORDS.add, tip = false, onClick = onAdd })

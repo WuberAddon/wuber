@@ -26,11 +26,11 @@ end)
 test("v3 crew data: alone, another class clicks the portal; so does a Warlock too low to summon", function()
 	local w, a = C.driver({ class = "MAGE" })
 	local d = crew(a)
-	eq(d.members[1].icon, "ride") eq(d.members[1].sub, "Clicks the portal")
+	eq(d.members[1].icon, "click") eq(d.members[1].sub, "Clicks the portal")
 	T.clean(w)
 	w, a = C.driver({ level = 5, knowsRitual = false })
 	d = crew(a)
-	eq(d.members[1].icon, "ride") eq(d.members[1].tip, "Any other class: clicks the portal.")
+	eq(d.members[1].icon, "click") eq(d.members[1].tip, "Any other class: clicks the portal.")
 	T.clean(w)
 end)
 
@@ -56,17 +56,17 @@ test("v3 crew data: a member's line gives the news, red only when it is bad; the
 	DR.offers["ned ford"] = { state = "no" }
 	local d = crew(a)
 	local want = {
-		{ "Ben Oak", "Clicks the portal", nil, "ride" },
+		{ "Ben Oak", "Clicks the portal", nil, "click" },
 		{ "Fay Moss", "Summons and clicks", nil, "summon" },
 		{ "Gil Reed", "1 shard", nil, "summon" },
 		{ "Hal Birch", "captain" .. DOT .. "7 shards", nil, "summon" },
-		{ "Ida Fern", "captain" .. DOT .. "no Wuber", "bad", "ride" },
+		{ "Ida Fern", "captain" .. DOT .. "no Wuber", "bad", "click" },
 		{ "Jon Pike", "not heard lately" .. DOT .. "not in your group", "bad", "summon" },
-		{ "Kim Vale", "not heard lately", "bad", "ride" },
-		{ "Lou Marsh", "offline", "bad", "ride" },
-		{ "Moe Hill", "Waiting for Moe Hill to tap Yes", nil, "ride" },
-		{ "Ned Ford", "Ned Ford said no", "bad", "ride" },
-		{ "Oda Reed", "Clicks the portal", nil, "ride" },
+		{ "Kim Vale", "not heard lately", "bad", "click" },
+		{ "Lou Marsh", "offline", "bad", "click" },
+		{ "Moe Hill", "Waiting for Moe Hill to tap Yes", nil, "click" },
+		{ "Ned Ford", "Ned Ford said no", "bad", "click" },
+		{ "Oda Reed", "Clicks the portal", nil, "click" },
 	}
 	eq(#d.members, #want, "one card each, never me")
 	for i, r in ipairs(want) do
@@ -223,5 +223,26 @@ test("v3 crew data: a used table keeps each person's own table by id and drops w
 	W.Char().captain = T.BEA
 	crew(a, out)
 	eq(out.add, nil) eq(out.others, nil) ok(out.leave, "the same table as a member")
+	T.clean(w)
+end)
+
+test("v3 crew data: the portal has a dot for each clicker in the group who is online, and the words count the same", function()
+	local w, a, W, DR = C.driver({ crew = { { T.BEA, "lock" }, { T.CAL, "helper" }, { "Hal Birch", "helper" } }, group = { T.BEA, T.CAL, "Hal Birch" } })
+	local Mod = C.crewMod(a)
+	local d = C.data(a, Mod, {})
+	eq(d.state, "Crew ready")
+	eq(d.portal.dots .. "/" .. d.portal.of .. "/" .. d.portal.open, "2/2/1", "never more dots than are needed")
+	local here = 2
+	DR.CrewHere = function() return here end
+	d = C.data(a, Mod, {})
+	eq(d.state .. " " .. d.portal.dots, "1 clicker to go 1")
+	ok(d.portal.open < 1)
+	here = 1
+	eq(C.data(a, Mod, {}).state, "2 clickers to go")
+	here = 0 -- (while she is being summoned herself)
+	d = C.data(a, Mod, {})
+	eq(d.state .. " " .. d.portal.dots, "2 clickers to go 0")
+	DR.Mode = function() return "raid" end
+	eq(C.data(a, Mod, {}).state, nil, "in a raid the raid clicks")
 	T.clean(w)
 end)

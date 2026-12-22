@@ -10,7 +10,7 @@ end
 local function near(a, b) return math.abs(a[1] - b[1]) < 0.02 and math.abs(a[2] - b[2]) < 0.02 and math.abs(a[3] - b[3]) < 0.02 end
 local function textIs(d, fs, token) local r, g, b = fs:GetTextColor() return near({ r, g, b }, rgbOf(d, token)) end
 
-test("d1 e: a chosen set-up wizard option is a violet fill with ink words", function()
+test("d1 e: a chosen set-up wizard option is the violet card, its words as easy to read as the others'", function()
 	local w = T.newWorld()
 	local d = T.driver(w, T.ANITA, { spot = "Ratchet" })
 	T.settle(w)
@@ -21,14 +21,15 @@ test("d1 e: a chosen set-up wizard option is a violet fill with ink words", func
 	local on, off
 	for _, c in ipairs(sc.choices) do if c.id == sc.choice then on = c else off = off or c end end
 	ok(on and off, "control: one choice is picked, another is not")
-	eq(on.bg.colour, "glow", "the picked option's fill is the violet token")
-	ok(textIs(d, on.label, "ink"), "its title is ink")
-	ok(textIs(d, on.sub2, "ink"), "its words are ink")
-	ok(textIs(d, off.label, "white"), "an unpicked title stays white")
-	eq(off.bg.colour, "card", "an unpicked option stays a card")
+	eq(on.cardKind, "picked", "the picked option is the look's violet card")
+	ok(textIs(d, on.title, "white"), "its title is in the words' own colour, which is made to read on it")
+	ok(textIs(d, on.sub, "quiet"), "and so is its small line")
+	ok(textIs(d, off.title, "white"), "an unpicked title stays white")
+	ok(textIs(d, off.sub, "quiet"), "and its small line quiet")
+	eq(off.cardKind, "plain", "an unpicked option stays a card")
 	on:GetScript("OnEnter")(on)
 	on:GetScript("OnLeave")(on)
-	eq(on.bg.colour, "glow", "hover on and off keeps the violet fill")
+	eq(on.cardKind, "picked", "hover on and off keeps the violet fill")
 	T.clean(w)
 end)
 

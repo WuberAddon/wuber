@@ -2794,13 +2794,16 @@ end
 -- (3.0.0) T.ItemRow: one row for a driver, a rider, a trip, a Mage or a crew member
 ---------------------------------------------------------------------------
 
--- T.ItemRow(parent, { left =, right =, mod = }) -> row, a button drawn as a card.
+-- T.ItemRow(parent, { left =, right =, mod =, air = }) -> row, a button drawn as a card.
 --   left   "avatar" (a disc with the first letter of who), "badge" (the driver's badge: icon = a W.BADGES id or "crown", else
 --          the letter), "icon" (a glyph, or num, in a disc), or none
 --   right  an ordered list of "price" (copper or words), "value" (grey words), "heart", "stars" (0 to 5), "button" (offer),
 --          "switch" (an offer with on, or a plain on), "up" and "down" (offers: two small arrows), "chevron"; or
 --          { kind, field =, caption = }: that control from another field, with a word under it. What has no value is hidden.
 --   mod    whose Acts its offers run (row.mod may be set later)
+--   air    the least room over and under the words (7); 11: a row of three lines breathes as one of two does
+-- row.below: a part of the caller's own (with Fit), under everything else while it is shown, from the words' left edge to the row's right
+--   room; whoever shows or hides it counts row.layout up.
 -- row:Set{ kind = a card kind ("plain"), title, tone, sub, subTone, icon, iconTone, num, who, dot (a colour), chips, price, value,
 --   fav, stars, on, offer, switch, up, down, tip (words, or a function asked under the mouse), picked,
 --   off (it looks dim. Why it can't be picked now: a click says so and row.onClick isn't called, as b:SetOff; true: no more than
@@ -3293,7 +3296,7 @@ do
 		end
 		-- the disc and the controls stand at the middle of the words; the chips start under all of them
 		local own = subH > 0 and ROW.two or ROW.one
-		local mid = math.max(own, headH + 2 * ITEM.top, tallest + 2 * ITEM.top) / 2
+		local mid = math.max(own, headH + 2 * (row.air or ITEM.top), tallest + 2 * ITEM.top) / 2
 		local top = mid - headH / 2
 		T.PlaceOnce(row.title, "TOPLEFT", row, "TOPLEFT", x, -math.floor(top))
 		if subH > 0 then T.PlaceOnce(row.sub, "TOPLEFT", row, "TOPLEFT", x, -math.floor(top + titleH + ROW.between)) end
@@ -3353,6 +3356,11 @@ do
 			end
 		end
 		m.height = math.ceil(math.max(2 * mid, bottom + pad - 2))
+		if row.below and row.below:IsShown() then
+			local h = T.FitPart(row.below, width - x - pad)
+			T.PlaceOnce(row.below, "TOPLEFT", row, "TOPLEFT", x, -m.height)
+			m.height = math.ceil(m.height + h)
+		end
 		row:SetSize(width, m.height)
 		return m.height
 	end
@@ -3383,6 +3391,7 @@ do
 		local row = CreateFrame("Button", nil, parent)
 		for k, fn in pairs(Item) do row[k] = fn end
 		row:SetSize(tonumber(parent:GetWidth()) or 1, ROW.one)
+		row.air = opts.air
 		row.left, row.mod, row.controls, row.chips, row.wuberDrawn, row.fitted, row.layout = opts.left, opts.mod, {}, {}, {}, {}, 0
 		if opts.left then
 			local lead = CreateFrame("Frame", nil, row)

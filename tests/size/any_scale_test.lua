@@ -83,7 +83,7 @@ local function setupProbeOn(w, d, scale, step, wide)
 	local tr = H.truncation(wz.title)
 	if (tr and tr.stale) or (okT and isT and not rawget(wz.title, "wuberEllipsis")) then out.hits[#out.hits + 1] = "the title is cut" end
 	local frame = box(wz.frame)
-	for i, dot in ipairs(wz.dots) do
+	for i, dot in ipairs(wz.dotRow.list) do
 		local dr = box(dot)
 		for name, b in pairs({ x = ui.close, cog = ui.gear, fold = ui.phone and ui.phone.fold, back = wz.back }) do
 			if b and H.visible(b) and not apart(dr, box(b)) then out.hits[#out.hits + 1] = ("dot %d under the %s"):format(i, name) end

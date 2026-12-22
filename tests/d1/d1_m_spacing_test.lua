@@ -105,9 +105,11 @@ test("d1 m: a person row with the two-line 'No answer' line is tall enough for i
 		local parent = d.env.CreateFrame("Frame", nil, d.env.UIParent)
 		parent:SetSize(400, 400)
 		parent:SetPoint("CENTER", d.env.UIParent, "CENTER", 0, 0)
-		local row = WM.personRow(parent)
-		row:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-		WM.paintPerson(row, { name = "Wolfgangbertwolf", key = key, class = "WARLOCK" }, "pick", {})
+		local people = WM.People(parent, WM, { "button", "switch" })
+		people:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+		people:Set({ WM.Person({ id = key }, { name = "Wolfgangbertwolf", key = key, class = "WARLOCK" }, "pick", {}) })
+		people:Fit(324)
+		local row = people.list[1]
 		ok(row.sub:GetText():find("No answer", 1, true), "control: the offer's line is up")
 		-- (2.6.0, text fit group 6) the Add anyway button that is too wide to sit beside the line takes a line of its own under it, so the
 		-- line has the row's width; the row holds the line and the button, whichever way they lie

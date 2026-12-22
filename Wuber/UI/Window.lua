@@ -988,7 +988,7 @@ end
 -- While anything here moves no slot lies still (hold). A chosen tab or another Ride screen puts an open page away at once.
 local leavePages, eachPage
 do
-	local PAGE = { x = 14, y = 12, text = 58, row = 44, big = 46, air = 6, level = 20, dot = 8, pitch = 14 }
+	local PAGE = { x = 14, y = 12, text = 58, row = 44, big = 46, air = 6, level = 20, dot = 8, dots = 8, pitch = 14 }
 	local Page = {}
 	local open = {} -- the pages that page:Open() put up, the uppermost last
 
@@ -1072,7 +1072,7 @@ do
 		end
 		local titleH = tall(p.title)
 		local below = quiet and tall(p.small) + 2 or 0
-		if up and not p.big then below = below + PAGE.dot + 4 end
+		if up and not p.big then below = below + PAGE.dot + PAGE.dots end -- (clear of the title's own tails)
 		local mid, x, y = PAGE.y + HEAD.btn / 2, PAGE.text, PAGE.big
 		if p.big then x = p.pad else y = math.max(PAGE.air, mid - (titleH + below) / 2) end
 		p.title:ClearAllPoints()

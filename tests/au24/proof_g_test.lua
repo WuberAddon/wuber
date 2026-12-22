@@ -87,10 +87,10 @@ proof("AU24-21", "a full crew (8 beside the captain) never toasts that a ninth p
 	s.update()
 	local row
 	for i = 1, 12 do
-		local r = s.others.get(i)
+		local r = s.others.list[i]
 		if r and H.visible(r) and r.person and W.Key(r.person.name) == key then row = r break end
 	end
-	ok(row and row.anyway, "the ninth person shows with an Add anyway button")
+	ok(row and row.btn and row.btn.label:GetText() == "Add anyway", "the ninth person shows with an Add anyway button")
 	ok(a:scrollIntoView(row.btn), "the player scrolls the Add anyway button into view")
 	a:clickOn(row.btn)
 	w:advance(1)
@@ -130,7 +130,7 @@ proof("AU24-21", "the wizard's Add anyway never toasts that a ninth person was a
 	for _, r in ipairs(wz.people.list) do
 		if H.visible(r) and r.person and W.Key(r.person.name) == key then row = r end
 	end
-	ok(row and row.anyway, "the ninth person shows with Add anyway")
+	ok(row and row.btn and row.btn.label:GetText() == "Add anyway", "the ninth person shows with Add anyway")
 	row.btn:GetScript("OnClick")(row.btn)
 	w:advance(1)
 	local inCrew = false

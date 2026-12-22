@@ -139,6 +139,13 @@ test("v3 offer: sure asks first, forgets the question after four seconds, and wh
 	c:clickOn(b)
 	eq(b.label:GetText(), "Sure?")
 	eq(#did, 0)
+	for _, gap in ipairs({ 0, 0.15, 0.2 }) do
+		w:advance(gap)
+		c:clickOn(b)
+		eq(#did, 0, "the second half of a double click is no answer")
+		eq(b.label:GetText(), "Sure?", "and the question stands")
+	end
+	w:advance(0.1)
 	c:clickOn(b)
 	eq(#did, 1)
 	eq(b.label:GetText(), "Remove")
@@ -150,6 +157,7 @@ test("v3 offer: sure asks first, forgets the question after four seconds, and wh
 	b:Offer({ label = "Remove", act = "remove", arg = "b", sure = "Sure?" })
 	eq(b.label:GetText(), "Remove", "another one: no question is open")
 	c:clickOn(b)
+	w:advance(0.5)
 	c:clickOn(b)
 	eq(did[2].arg, "b")
 	T.clean(w)
@@ -317,6 +325,7 @@ test("v3 offer: a switch and a cross have no words: the question and what they s
 		c:clickOn(b)
 		eq(#did, before, "the first click only asks")
 		ok(b.wuberTipShown and c.env.WuberTip.shown[1]:GetText() == "Really?", "and the question can be read, part " .. i)
+		w:advance(0.5) -- (sooner it would be a double click)
 		c:clickOn(b)
 		eq(#did, before + 1)
 		eq(c.env.WuberTip.shown[1]:GetText(), "Leave", "answered")
@@ -453,6 +462,7 @@ for _, loc in ipairs({ "enUS", "deDE", "frFR", "ruRU" }) do
 					local r = H.rect(b)
 					ok(near(r.l, before.l, 0.1) and near(r.b, before.b, 0.1) and near(r.w, before.w, 0.1) and near(r.h, before.h, 0.1),
 						"the second click finds it where the first one did" .. where)
+					w:advance(0.5) -- (sooner it would be a double click)
 					c:clickOn(b)
 					eq(#did, n + 1)
 				end

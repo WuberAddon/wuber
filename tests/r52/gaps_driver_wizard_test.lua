@@ -56,8 +56,8 @@ test("ui.driver.wizard: contract; classRole, ROLE_TEXT and indexOf", function()
 	local W, w, r, Mod = T.contract("UI.Driver.Wizard", "tests/ui/driver/wizard_test.lua", {
 		["D.SaveSummoners"] = "function", ["D.screens.wizard"] = "function",
 		["Mod.classRole"] = "function", ["Mod.indexOf"] = "function", ["Mod.saveOrder"] = "function", ["Mod.offer"] = "function",
-		["Mod.rosterNotCrew"] = "function", ["Mod.paintPerson"] = "function", ["Mod.personRow"] = "function",
-		["Mod.addByName"] = "function", ["Mod.isWarlock"] = "function", ["Mod.ROLE_TEXT"] = "table",
+		["Mod.rosterNotCrew"] = "function", ["Mod.Person"] = "function", ["Mod.People"] = "function",
+		["Mod.AddTyped"] = "function", ["Mod.isWarlock"] = "function", ["Mod.ROLE_TEXT"] = "table",
 	})
 	eq(Mod.classRole("WARLOCK"), "lock", "a Warlock summons and clicks") -- Wizard.lua:63
 	eq(Mod.classRole("MAGE"), "helper", "any other class clicks")
@@ -101,7 +101,7 @@ test("ui.driver.wizard: Next with nothing picked asks to pick; Just me opens Fin
 	local w, d, W = setup({ fresh = true })
 	local wz = wiz(w, d)
 	eq(wz.choice, nil, "control: nothing picked")
-	wz.next:GetScript("OnClick")(wz.next) w:advance(0.5)
+	d:clickOn(wz.next) w:advance(0.5)
 	eq(wz.step, 1, "still on step one") -- Wizard.lua:783
 	ok(has(d, "Pick one of the three first"), "the toast tells why: " .. T.list(d:visibleTexts()):sub(-200))
 	d:clickText("Just me") w:advance(0.5)
@@ -117,7 +117,8 @@ test("ui.driver.wizard: Next with nothing picked asks to pick; Just me opens Fin
 	eq(wz.onBack(), true, "the chevron goes back to step 1")
 	eq(wz.step, 1, "back from step 2 lands on step 1")
 	w:advance(1)
-	eq(wz.onBack(), false, "nothing before step one: the chevron leaves the wizard") -- Wizard.lua:778
+	wz.onBack() w:advance(1.5)
+	eq(d.W.Driver.CurrentScreen(), "console", "nothing before step one: the chevron leaves the wizard") -- Wizard.lua:778
 	T.clean(w)
 end)
 
@@ -156,7 +157,10 @@ test("ui.driver.wizard: a non-Warlock is asked who casts; Just me is refused wit
 	eq(wz.step, 1, "still on step one")
 	wz.choice = "solo"
 	wz.paint()
-	eq(wz.choice, nil, "a solo choice left from before is dropped") -- Wizard.lua:296
+	eq(wz.data.choice, nil, "a solo choice left from before is no choice") -- Wizard.lua:296
+	ok(not wz.choices[1].wuberDrawn.picked, "and no card is lit")
+	r:clickOn(wz.next) w:advance(1)
+	eq(wz.step, 1, "nor does Next take it for one")
 	T.clean(w)
 end)
 
@@ -171,9 +175,9 @@ test("ui.driver.wizard: step 2 lists the group with their roles, ticked; Send of
 	ok(mia and wanda, "both group members are listed: " .. T.list(d:visibleTexts()):sub(1, 300))
 	eq(plain(wanda.sub:GetText()), "Summons and clicks", "a Warlock's line") -- Wizard.lua:67,159
 	eq(plain(mia.sub:GetText()), "Clicks the portal", "any other class")
-	ok(wanda.toggle:IsShown() and wanda.picked == true and mia.picked == true, "everyone is ticked to start with") -- Wizard.lua:177
+	ok(wanda.toggle:IsShown() and wanda.toggle.on == true and mia.toggle.on == true, "everyone is ticked to start with") -- Wizard.lua:177
 	d:clickOn(mia.toggle) w:advance(0.3)
-	eq(mia.picked, false, "Mia unticked")
+	eq(mia.toggle.on, false, "Mia unticked")
 	d:clickText("^Send offers$", { pattern = true }) w:advance(1)
 	ok(DR.offers[wanda.person.key], "Wanda got an offer") -- Wizard.lua:326-332
 	eq(DR.offers[mia.person.key], nil, "Mia did not")
@@ -229,8 +233,8 @@ test("ui.driver.wizard: step 3 order: ticks and arrows reorder the summoners, sa
 	ok(me and zed, "both Warlocks are rows")
 	ok(plain(me.sub:GetText()):find("main caster", 1, true), "I am the main caster: " .. plain(me.sub:GetText())) -- Wizard.lua:640
 	eq(plain(zed.sub:GetText()), "casts second · no Wuber", "Zed casts second, and nobody sees his shards") -- Wizard.lua:640-644
-	ok(not me.up:IsShown() and me.down:IsShown(), "the first has only Down") -- Wizard.lua:649-650
-	ok(zed.up:IsShown() and not zed.down:IsShown(), "the last has only Up")
+	ok(not (me.up and me.up:IsShown()) and me.down:IsShown(), "the first has only Down") -- Wizard.lua:649-650
+	ok(zed.up:IsShown() and not (zed.down and zed.down:IsShown()), "the last has only Up")
 	d:clickOn(zed.up) w:advance(0.5)
 	eq(DR.Summoners()[1], zk, "Up: Zed is saved as the main caster at once") -- Wizard.lua:547-548
 	eq(DR.Summoners()[2], W.myKey, "and I am second")
@@ -298,10 +302,18 @@ test("ui.driver.wizard: a person row says what the offer is doing and offers the
 	w:advance(15)
 	local W = r.W
 	local Mod, DR = W.Mod("UI.Driver.Wizard"), W.Drive
-	local row = Mod.personRow(r.env.UIParent)
+	local modes = {}
+	for _, mode in ipairs({ "add", "pick", "member" }) do modes[mode] = Mod.People(r.env.UIParent, Mod, { "button", "switch" }) end
+	local row
 	local key = W.Key("Wanda Lock")
 	local p = { name = "Wanda Lock", key = key, role = "lock" }
-	local function paint(mode) Mod.paintPerson(row, p, mode, {}) return plain(row.sub:GetText()), plain(row.btn.label:GetText()) end
+	local function paint(mode)
+		local it = Mod.Person({ id = key }, p, mode, {})
+		if mode == "member" then it.offer = Mod.Button(nil, "Remove", "remove") end -- (as the crew page has it)
+		modes[mode]:Set({ it })
+		row = modes[mode].list[1]
+		return plain(row.sub:GetText()), row.btn and plain(row.btn.label:GetText())
+	end
 	DR.offers[key] = nil
 	local sub, btn = paint("add")
 	eq(sub, "Summons and clicks", "no offer: the role line") -- Wizard.lua:159
@@ -324,11 +336,11 @@ test("ui.driver.wizard: a person row says what the offer is doing and offers the
 	sub, btn = paint("member")
 	eq(btn, "Remove", "a crew member's row offers Remove") -- Wizard.lua:185
 	paint("pick")
-	ok(row.toggle:IsShown() and not row.btn:IsShown(), "a pick row has the tick, not a button") -- Wizard.lua:176-179
-	eq(row.picked, true, "ticked by default")
+	ok(row.toggle:IsShown() and not (row.btn and row.btn:IsShown()), "a pick row has the tick, not a button") -- Wizard.lua:176-179
+	eq(row.toggle.on, true, "ticked by default")
 	DR.offers[key] = { name = "Wanda Lock", at = r.env.GetTime(), state = "waiting" }
 	paint("pick")
-	ok(not row.toggle:IsShown() and not row.btn:IsShown(), "while waiting there is neither a tick nor a button") -- Wizard.lua:170-174
+	ok(not row.toggle:IsShown() and not (row.btn and row.btn:IsShown()), "while waiting there is neither a tick nor a button") -- Wizard.lua:170-174
 	DR.offers[key] = nil
 	T.clean(w)
 end)
