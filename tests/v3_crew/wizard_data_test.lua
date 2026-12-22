@@ -242,7 +242,7 @@ test("v3 wizard data: Streaming hide names: no word of any step has a real name"
 	local function words(v, at)
 		for k, x in pairs(v) do
 			if type(x) == "table" and k ~= "arg" then words(x, at .. "." .. tostring(k))
-			elseif type(x) == "string" and k ~= "id" then
+			elseif type(x) == "string" and k ~= "id" and k ~= "name" then -- (name: whom a row is about, never drawn)
 				ok(not (x:find("Bea") or x:find("Cal ")), at .. "." .. k .. " says " .. x)
 			end
 		end

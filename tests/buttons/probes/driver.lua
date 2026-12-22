@@ -293,7 +293,7 @@ return {
 		setup = function(ctx)
 			ctx.W.Drive.opts().cutRule = "equal"
 			local scr = ctx.W.UI.drive.screens.crew
-			if scr and scr.cutSeg then scr.cutSeg:SetValue("equal") end
+			if scr and scr.split.seg then scr.split.seg:SetValue("equal") end
 			ctx.w:advance(0.2)
 		end,
 		does = "Switches the fair-split rule from Equal back to By clicks.",

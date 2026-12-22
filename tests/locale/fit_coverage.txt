@@ -3,6 +3,10 @@
 # The test fails when the count rises. Lower it when it falls. "drawn" lines: the keys the English sweep drew (written by
 # WUBER_FIT_LABELS=<a layout-check --collect-labels file> lua5.1 tests/run.lua "text fit coverage"). 4290 keys in all.
 count	1806
+drawn	 · away
+drawn	 · off
+drawn	 · ready
+drawn	 · riders bring a friend
 drawn	"Did someone order a spark?"
 drawn	"Going my way?"
 drawn	"Zap! Going up!"
@@ -17,6 +21,8 @@ drawn	%d Wuber players checked for drivers
 drawn	%d asked this hour
 drawn	%d casts
 drawn	%d click
+drawn	%d clicker to go
+drawn	%d clickers to go
 drawn	%d clicks
 drawn	%d confirmed summons.
 drawn	%d customer
@@ -227,7 +233,9 @@ drawn	Answered riders are asked your own price. To take less, set %s.
 drawn	Anything you want to remember (200 letters)
 drawn	Anywhere in %s
 drawn	Arcane Plasma
+drawn	Ask again
 drawn	Ask for clickers
+drawn	Ask my guild
 drawn	Ask or search settings
 drawn	Ask or search: how do I mute sounds?
 drawn	Asking %s · accepted
@@ -295,6 +303,7 @@ drawn	Classic
 drawn	Clean pickup
 drawn	Clear
 drawn	Click a size: the window changes at once. You can change it any time in Settings, This window.
+drawn	Click again to leave
 drawn	Click to help
 drawn	Clickers
 drawn	Clickers available
@@ -320,6 +329,7 @@ drawn	Coupon available
 drawn	Coupon redeemed
 drawn	Crew
 drawn	Crew messages: %d sent, %d refused, %d heard
+drawn	Crew ready
 drawn	Crew ride
 drawn	Crowded
 drawn	Crowns over heads (nameplates)
@@ -386,6 +396,7 @@ drawn	Explore: see the flight paths you're missing, who can summon you there, an
 drawn	Explorer
 drawn	FLIGHT MAP
 drawn	FLIGHT PATHS NOTED
+drawn	Fair split
 drawn	Fares only
 drawn	Favourite driver: %s
 drawn	Favourite drivers online
@@ -398,6 +409,7 @@ drawn	Find a summon
 drawn	Find and be found through the game's Group Finder
 drawn	Find clickers
 drawn	Find this in the %s tab.
+drawn	Find two clickers
 drawn	Finish a paid summon during a shift.
 drawn	First Fare
 drawn	First Five Stars
@@ -474,6 +486,8 @@ drawn	In %s. %s
 drawn	In all: at least %s
 drawn	In those ten minutes: %d riders, %s. Another ten?
 drawn	In your bags
+drawn	In your crew
+drawn	In your group
 drawn	In your own words (empty: sends nothing).
 drawn	Invite %s
 drawn	Invite my buyers so we can find each other
@@ -504,6 +518,7 @@ drawn	Leave group
 drawn	Leave it empty to use where you stand.
 drawn	Leave the driver's group after I pay
 drawn	Leave their group first, then ask for a ride.
+drawn	Leave this crew
 drawn	Left before the summon
 drawn	Left-click: open or close. Right-click: your driver console. Drag: move.
 drawn	Left-click: open or close. Right-click: your driver console. Shift-right-click: pause or resume driving. Drag: move.
@@ -539,7 +554,9 @@ drawn	More
 drawn	More users, more drivers. Your list grows with every ride and favourite.
 drawn	Most riders listen on %s
 drawn	Most waiting
+drawn	My friends help
 drawn	My other account
+drawn	My other characters
 drawn	My price
 drawn	My target per hour
 drawn	My time is worth
@@ -558,8 +575,8 @@ drawn	New effects for every ride: a new portal opening, riders beamed up, a Than
 drawn	New title
 drawn	New to driving? You Drive, You Decide asks a few short questions and sets Wuber up your way.
 drawn	Next
-drawn	Next stop %s? %s · %s · %s
 drawn	Next stop %s? %s summons there · %s.
+drawn	Next stop %s? %s · %s · %s
 drawn	Next stop rides
 drawn	Next stop · %s
 drawn	Next tip
@@ -568,6 +585,7 @@ drawn	Night
 drawn	Night Owl
 drawn	Night Shift
 drawn	No Soul Shards on this Warlock
+drawn	No Warlock in your crew yet. Go Back and add your Warlock friend (or your own Warlock), then tick them here.
 drawn	No Warlock is asking for clickers right now.
 drawn	No Warlock is asking for clickers right now. Warlocks: press "I need clickers" above.
 drawn	No answer: %s may not have Wuber
@@ -603,6 +621,7 @@ drawn	Nobody
 drawn	Nobody by that name.
 drawn	Nobody could take it right now
 drawn	Nobody in your group can invite. Make yourself group leader.
+drawn	Nobody in your group yet. Invite your friends, then they show here. Or add a name below.
 drawn	Nobody summons to %s right now
 drawn	Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me.
 drawn	Nobody to wait for
@@ -691,6 +710,7 @@ drawn	People in your group now. Warlocks summon and click; anyone else clicks th
 drawn	Pick a customer on the left: their note, rides and Gifted stamp show here.
 drawn	Pick a style and how much motion you like.
 drawn	Pick it up
+drawn	Pick your crew
 drawn	Pick your realm type in Settings, or change it in the Helper.
 drawn	Pick your window size, request a summon on the first click, and enjoy Wuber Eats upgrades. Wuber learns your realm type.
 drawn	Picked up!
@@ -730,6 +750,7 @@ drawn	Raincheck
 drawn	Rare: %s, %s to %s
 drawn	Read more
 drawn	Read these
+drawn	Ready to drive
 drawn	Ready to teleport to %s
 drawn	Realm type
 drawn	Realm type: %s
@@ -779,6 +800,7 @@ drawn	Riders: the driver list has a "Sort: Price" / "Sort: Ready now" chip, an "
 drawn	Rides
 drawn	Riding
 drawn	Rose
+drawn	Run the setup again
 drawn	Running
 drawn	STOWAWAYS
 drawn	Save
@@ -807,6 +829,7 @@ drawn	Send "Get Wuber"
 drawn	Send You're next by itself
 drawn	Send feedback
 drawn	Send offers
+drawn	Send offers again
 drawn	Send the greeting by itself
 drawn	Send the pay reminder by itself
 drawn	Sent %s.
@@ -859,6 +882,7 @@ drawn	Spent on summons
 drawn	Start
 drawn	Start delivering
 drawn	Start driving
+drawn	Stations
 drawn	Stay
 drawn	Stay a minute for the next portal?
 drawn	Stay put
@@ -890,6 +914,7 @@ drawn	Summon wins by %s
 drawn	Summon wins by about %s
 drawn	Summoning %s
 drawn	Summons
+drawn	Summons and clicks
 drawn	Take down
 drawn	Take off the list
 drawn	Take the next rider while one is on the way
@@ -937,6 +962,7 @@ drawn	Their summon comes before the others
 drawn	Theme
 drawn	Then: %s
 drawn	They came to click the portal: never billed
+drawn	They click the portal. Warlocks can summon too.
 drawn	They paid some other way (Ctrl-click)
 drawn	Thirsty? A Mage can bring it.
 drawn	This Mage hasn't said what they can make.
@@ -946,7 +972,9 @@ drawn	This is my alert window
 drawn	This week so far
 drawn	This window
 drawn	Three in a Row
+drawn	Tick at least one Warlock: someone has to cast.
 drawn	Tick the Warlocks who cast. The first one is the main caster; when they can't, the next one does.
+drawn	Tick to summon
 drawn	Time to pay
 drawn	Tips
 drawn	Tips %s · flight offers %s
@@ -1045,8 +1073,11 @@ drawn	Whisper back: %s
 drawn	Whisper my driver a thank-you after I pay
 drawn	Whispers and Wuber app requests.
 drawn	Whispers are the backup, so a driver may show a few seconds late. A driver's price comes only from that driver's own character.
+drawn	Who casts?
 drawn	Who is told they can still pay by mail. What riders owe and the mail list stay as they are.
 drawn	Who is told to leave their group and whisper you again.
+drawn	Who summons with you?
+drawn	Who summons?
 drawn	Whoever clicks first
 drawn	Why can't I see anyone?
 drawn	Wick takes your summon and runs off without paying. What now?
@@ -1099,6 +1130,7 @@ drawn	You
 drawn	You Drive, You Decide
 drawn	You Drive, You Decide: set up driving your way.
 drawn	You Drive, You Decide: short stories from a driver's day, and you pick what Wuber does.
+drawn	You and two who click the portal. You can change this later.
 drawn	You are not listed in the Group Finder
 drawn	You are offline but still listed in the Group Finder
 drawn	You can claim a Pioneer Driver place.
@@ -1114,6 +1146,7 @@ drawn	You know the job. Start your own service?
 drawn	You need %s.
 drawn	You need a Warlock to cast: pick one in the next step.
 drawn	You need two others in your group to click the portal before you can open.
+drawn	You need two others in your group to click.
 drawn	You saved %s of flying · saved to your trips
 drawn	You saved about %s of flying · saved to your trips
 drawn	You set your own price (50s or more)
@@ -1153,6 +1186,7 @@ drawn	Your messages come back
 drawn	Your name ships in the next Wuber release so new riders can find you.
 drawn	Your next big-button click whispers how to get Wuber
 drawn	Your note
+drawn	Your other characters in this group. Each window shows a card: tap Yes there once.
 drawn	Your portal to %s is coming.
 drawn	Your position on the map
 drawn	Your report
@@ -1170,7 +1204,10 @@ drawn	about %s
 drawn	auto: 5, or 10 with a crew of 3+
 drawn	baller mode shades sunglasses aviator gold head overhead plates
 drawn	battleground bg pvp warsong arathi alterac alerts sounds pop-ups news instance
+drawn	captain
 drawn	casts %s
+drawn	casts second
+drawn	casts third
 drawn	click Open below
 drawn	click Trade in the trade window
 drawn	click the portal here when it opens
@@ -1188,20 +1225,27 @@ drawn	from %s
 drawn	last %s
 drawn	left the group before the summon
 drawn	let go to apply
+drawn	main caster
 drawn	matches: %s
 drawn	my window
+drawn	no Wuber
 drawn	no answer
 drawn	no clicks yet
 drawn	no driver yet
 drawn	no rides yet
 drawn	no second summon while it is up: it would waste a Soul Shard
+drawn	no summoner
 drawn	nobody is summoned: tap Resume
 drawn	nobody new is invited: tap Resume
 drawn	not enough mana for the summon
+drawn	not heard lately
+drawn	not in your group
 drawn	not on %s
 drawn	not yet this shift
+drawn	offline
 drawn	on %s
 drawn	on %s only
+drawn	one price for all
 drawn	owes %s
 drawn	raiders say 123 in raid chat to ask
 drawn	right-click the portal (%s is casting)

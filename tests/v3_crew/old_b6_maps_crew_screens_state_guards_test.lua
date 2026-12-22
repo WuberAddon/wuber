@@ -34,7 +34,7 @@ test("mutation b6 maps: Crew screen builds cleanly and updates station rows", fu
 	ok(built ~= nil and built.frame ~= nil, "crew screen built")
 	if built.update then built.update() end
 	local function findReady(f)
-		if f.who and f.who.GetText and tostring(f.who:GetText()):find("ready", 1, true) then return true end
+		if f.person and f.sub and tostring(f.sub:GetText()):find("ready", 1, true) then return true end
 		for _, ch in ipairs({ f:GetChildren() }) do
 			if findReady(ch) then return true end
 		end

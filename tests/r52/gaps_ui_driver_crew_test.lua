@@ -13,6 +13,7 @@ local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end -- same as W.Key for these names (checked below)
 local function screen(c) return c.W.Mod("UI.Driver.Screens").st.screens.crew end
 local function shown(f) return f ~= nil and f:IsShown() and true or false end
+local function casters(s) return shown(s.split) and s.split.slider ~= nil and shown(s.split.slider.holder) end -- the casters' part
 
 -- every toast a window shows (as tests/au24/proof_g_test.lua does)
 local function toasts(c)
@@ -116,7 +117,7 @@ test("ui.driver.crew: the captain's screen adds and runs the setup; the member's
 	eq(sb.leave.label:GetText(), "Leave this crew", "the Leave label")
 	ok(not shown(sb.adder), "a member adds nobody")
 	ok(not shown(sb.wizard), "a member has no setup")
-	ok(not shown(sb.cutRuleRow), "a member has no Fair split")
+	ok(not shown(sb.split), "a member has no Fair split")
 	T.clean(w)
 end)
 
@@ -168,24 +169,24 @@ test("ui.driver.crew: Fair split shows only with Advanced on; the caster's part 
 	W.Fire("SETTINGS", "advanced")
 	w:advance(0.5)
 	local s = screen(a)
-	ok(not shown(s.cutRuleRow), "Advanced off: no Fair split")
-	ok(not shown(s.splitHead), "no heading either")
+	ok(not shown(s.split), "Advanced off: no Fair split")
+	ok(not shown(s.splitHead.title), "no heading either")
 	W.db.advanced = true -- (Core/Base.lua W.Advanced)
 	W.Fire("SETTINGS", "advanced")
 	w:advance(0.5)
-	ok(shown(s.cutRuleRow), "Advanced on: the rule")
-	ok(shown(s.cutCasterRow), "By clicks (the default): the caster's part")
-	eq(s.cutSeg.value, "clicks", "By clicks is chosen")
+	ok(shown(s.split), "Advanced on: the rule")
+	ok(casters(s), "By clicks (the default): the caster's part")
+	eq(s.split.seg.value, "clicks", "By clicks is chosen")
 	W.Drive.opts().cutRule = "equal"
 	W.Fire("SETTINGS", "drive.cutRule")
 	w:advance(0.5)
-	ok(shown(s.cutRuleRow), "still the rule")
-	ok(not shown(s.cutCasterRow), "Equal: no caster's part")
-	eq(s.cutSeg.value, "equal", "Equal is chosen")
+	ok(shown(s.split), "still the rule")
+	ok(not casters(s), "Equal: no caster's part")
+	eq(s.split.seg.value, "equal", "Equal is chosen")
 	W.Drive.opts().cutRule = "bogus"
 	W.Fire("SETTINGS", "drive.cutRule")
 	w:advance(0.5)
-	eq(s.cutSeg.value, "clicks", "an unknown rule reads as By clicks")
-	ok(shown(s.cutCasterRow), "with the caster's part")
+	eq(s.split.seg.value, "clicks", "an unknown rule reads as By clicks")
+	ok(casters(s), "with the caster's part")
 	T.clean(w)
 end)

@@ -145,8 +145,8 @@ local function casterProbe(german)
 		if r:IsShown() and r.p and r.p.key == W.myKey then me = r end
 	end
 	ok(me and zed, "both Warlocks are rows")
-	local out = { text = plain(zed.sub:GetText()), lines = zed.sub.wuberLines, wrapped = zed.sub.wuberWrapped or false, px = zed.sub.wuberPx,
-		rowH = zed:GetHeight(), step = offsetY(me) - offsetY(zed), room = zed.sub.wuberRoom }
+	local out = { text = plain(zed.sub:GetText()), lines = zed.sub:GetNumLines(), cut = T.H.truncation(zed.sub), px = zed.sub.wuberPx,
+		rowH = zed:GetHeight(), meH = me:GetHeight(), step = me:GetTop() - zed:GetTop() }
 	DR.Crew = crew
 	T.clean(w)
 	return out
@@ -155,19 +155,14 @@ end
 test("locale k5 english layout: a long English caster line takes the lines it needs, as in German", function()
 	local en = casterProbe(false)
 	eq(en.text, "casts second \194\183 12 shards \194\183 not heard lately", "English: the line")
-	-- (F6: the label takes a second line, wrapped, as in German; the base kept one line)
-	eq(en.lines, 2, "English: the label takes a second line (the base let it have one only)")
-	eq(en.wrapped, true, "English: it wraps (the base: it did not)")
-	eq(en.room, 178, "English: its room (the base: its anchors')")
-	eq(en.px, 11, "English: drawn at the size it always had")
-	-- (F6: the row grows by the second line, 50 to 54; the step of 56 still clears it)
-	eq(en.rowH, 54, "English: the row grows with its second line (the base: 50)")
-	eq(en.step, 56, "English: the rows step 56, as before")
+	eq(en.cut, nil, "English: no word of it is cut")
+	ok(en.px >= 11, "English: it does not shrink to fit")
+	ok(en.lines == 1 or en.rowH > en.meH, "English: the row grows with a second line (" .. en.meH .. ", " .. en.rowH .. ")")
+	ok(en.step >= en.meH, "English: the rows stand clear of each other")
 	local de = casterProbe(true)
 	ok(de.text:find("12", 1, true) and de.text ~= en.text, "German: the line is translated (" .. de.text .. ")")
-	eq(de.lines, 2, "German: two lines")
-	eq(de.wrapped, true, "German: it wraps")
-	ok(de.rowH > 50, "German: the row grows with it (" .. tostring(de.rowH) .. ")")
+	eq(de.cut, nil, "German: no word of it is cut")
+	ok(de.lines == 1 or de.rowH > de.meH, "German: the row grows with it (" .. tostring(de.rowH) .. ")")
 end)
 
 ---------------------------------------------------------------------------

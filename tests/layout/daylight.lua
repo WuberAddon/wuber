@@ -113,6 +113,7 @@ function D.config(cfg, opts)
 	TL.STRETCH = 1
 	E.tag({ Wuber = H.ADDONS.Wuber })
 	local w = H.NewWorld({})
+	w.oneKeyboard = true -- (tests/gallery/scene.lua)
 	local r = w:addClient("Anita Lift", { spot = "Undercity", class = "WARLOCK", money = 100000, addons = { "Wuber" },
 		screenW = unitW, screenH = unitH, physW = cfg.w, physH = cfg.h })
 	w:advance(15)

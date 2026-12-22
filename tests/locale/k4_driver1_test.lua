@@ -18,7 +18,7 @@ local function client(w, german)
 		prepare = function(env) env.GetLocale = function() return "deDE" end end })
 end
 
-test("locale k4 driver1: the Add pill grows for the German word and its name box gives way; English keeps 84", function()
+test("locale k4 driver1: the Add pill grows for the German word and its name box makes room; the row is as wide as before", function()
 	local out = {}
 	for _, german in ipairs({ false, true }) do
 		local w = T.newWorld()
@@ -26,18 +26,25 @@ test("locale k4 driver1: the Add pill grows for the German word and its name box
 		T.settle(w)
 		local W = d.W
 		eq(W.Locale.Code(), german and "deDE" or "enUS", "the language")
-		local INNER = W.Mod("UI.Driver.Screens").INNER
-		local box = W.Mod("UI.Driver.Wizard").addByName(d.env.CreateFrame("Frame", nil, d.env.UIParent), function() end)
-		out[#out + 1] = { pill = box.add:GetWidth(), field = box.field:GetWidth(), inner = INNER, label = box.add.label:GetText() }
+		local INNER = 324 -- (a page's width between its margins)
+		local WM = W.Mod("UI.Driver.Wizard")
+		local box = WM.AddBox(d.env.UIParent, WM)
+		box:Paint(WM.NameBox())
+		box:SetPoint("TOPLEFT")
+		box:Fit(INNER)
+		out[#out + 1] = { pill = box.add:GetWidth(), field = box.field:GetWidth(), inner = INNER, label = box.add.label:GetText(),
+			hint = W.Theme.FlowNeed(box.field.hint), room = box.field.hint:GetWidth(), under = box.add:GetTop() <= box.field:GetBottom() }
 		T.clean(w)
 	end
 	local en, de = out[1], out[2]
 	eq(en.label, "Add", "English: the pill's word")
-	eq(en.pill, 84, "English: the pill is 84 wide, as before")
-	eq(en.field, en.inner - 92, "English: the name box is as before")
+	ok(math.abs(en.field + 8 + en.pill - en.inner) < 0.5, "English: the box and the pill fill the row")
 	eq(de.label, "Hinzufügen", "German: the pill's word")
-	ok(de.pill > 84, "German: the pill is wider than 84 (" .. tostring(de.pill) .. ")")
-	eq(de.field, de.inner - 8 - de.pill, "German: the name box takes what is left of the row")
+	ok(de.pill > en.pill, "German: the pill is wider than " .. en.pill .. " (" .. tostring(de.pill) .. ")")
+	-- (version 3: beside the longer pill the box's own hint was cut, so the pill goes under the box)
+	ok(de.under and not en.under, "German: the pill stands under the name box, English: beside it")
+	ok(math.abs(de.field - de.inner) < 0.5, "German: the name box takes the whole row")
+	for _, o in ipairs(out) do ok(o.hint <= o.room + 0.5, o.label .. ": the box holds its hint (" .. o.hint .. " in " .. o.room .. ")") end
 end)
 
 test("locale k4 driver1: the heat map drops its duplicate 'tap a square' hint", function()

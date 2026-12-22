@@ -123,6 +123,20 @@ local function outside(c, within)
 	return table.concat(out, "\n")
 end
 
+-- (3.0.0) tests/gallery/scene.lua changes the fake game of the whole process. When its one keyboard held in every world, the click walk
+-- rider3 found another control name after any test that had loaded the layout check, and was red in one part of the hosted suite only.
+test("gallery scene: the one keyboard holds in a world that is drawn, and a test after it finds the fake game as it was", function()
+	for _, drawn in ipairs({ true, false }) do
+		local c, frame = screen()
+		c.world.oneKeyboard = drawn or nil
+		local one, two = frame("EditBox", nil, 10, 10, 100, 20), frame("EditBox", nil, 10, 40, 100, 20)
+		one:SetFocus()
+		two:SetFocus()
+		eq(two:HasFocus(), true, "the second box has the keyboard")
+		eq(one:HasFocus(), not drawn, "the first box, drawn " .. tostring(drawn))
+	end
+end)
+
 test("gallery outside: what stands past its card, its window or its button is told", function()
 	local c, frame, text = screen()
 	local win = frame("Frame", nil, 100, 100, 400, 400, true)
