@@ -1053,7 +1053,8 @@ function DR.PortalWhy(caster)
 	local n = DR.PortalClickers(W.myKey, true, caster)
 	if mode() == "raid" or not W.IsWarlock() or call("CantSummon", W.myKey) == true then return nil, nil, n end -- (clicks, like any other class)
 	local on = call("TakesNext") == true
-	if not on and call("Opt", "takeNextRider") ~= true then return "off", nil, n end
+	-- (only who switched it on themselves asks why: the default says nothing about what they expect)
+	if not on and opts().takeNextRider ~= true then return "off", nil, n end
 	if n < (DR.CLICKERS or 2) then return n == 0 and "nobody" or "clicker", nil, n end
 	if not on then
 		local cap = call("CaptainKey")

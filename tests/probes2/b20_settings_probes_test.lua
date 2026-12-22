@@ -1282,8 +1282,8 @@ test("probes2 b20 Settings Driving: takeNextRider toggle updates drive option", 
 	local st = openSection(ctx, "driving", true)
 	local ctl = st.controls["drive.takeNextRider"]
 	ok(ctl ~= nil, "drive.takeNextRider control exists")
-	eq(ctl.on, false, "takeNextRider starts off")
-	eq(W.Drive.Opt("takeNextRider"), false, "W.Drive.Opt('takeNextRider') starts false")
+	eq(ctl.on, true, "takeNextRider starts on")
+	eq(W.Drive.Opt("takeNextRider"), true, "W.Drive.Opt('takeNextRider') starts true")
 
 	c:scrollIntoView(ctl)
 	w:advance(0.2)
@@ -1291,13 +1291,14 @@ test("probes2 b20 Settings Driving: takeNextRider toggle updates drive option", 
 	assertTopmost(c, ctl, "Take the next rider while one is on the way switch")
 	c:clickOn(ctl)
 	w:advance(0.4)
-	eq(ctl.on, true, "takeNextRider toggled on")
-	eq(W.Drive.Opt("takeNextRider"), true, "W.Drive.Opt('takeNextRider') is true")
+	eq(ctl.on, false, "takeNextRider toggled off")
+	eq(W.Drive.Opt("takeNextRider"), false, "W.Drive.Opt('takeNextRider') is false")
+	eq(W.Drive.opts().takeNextRider, false, "and saved as the player's own choice")
 
 	c:clickOn(ctl)
 	w:advance(0.4)
-	eq(ctl.on, false, "takeNextRider toggled back off")
-	eq(W.Drive.Opt("takeNextRider"), false, "W.Drive.Opt('takeNextRider') is false again")
+	eq(ctl.on, true, "takeNextRider toggled back on")
+	eq(W.Drive.Opt("takeNextRider"), true, "W.Drive.Opt('takeNextRider') is true again")
 	eq(#w.errors, ctx.errors0, "no Lua errors")
 end)
 

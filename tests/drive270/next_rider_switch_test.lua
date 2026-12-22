@@ -1,4 +1,4 @@
--- "Take the next rider while one is on the way" for two Warlocks in one crew: off by default, and the driver's switch
+-- "Take the next rider while one is on the way" for two Warlocks in one crew: on by default, and the driver's switch
 -- alone decides for the whole crew (CFG field 15). Off: one summon after the other, as in 2.7.4. The two-Warlock
 -- behaviour itself, switched on, is in second_warlock_test.lua.
 -- Loaded by tests/run.lua with its helper table T.
@@ -91,9 +91,9 @@ local function untilTitle(w, c, want)
 end
 
 for _, mode in ipairs({ "me (the default)", "whoever clicks" }) do
-	test("next rider switch: never touched (off): the second Warlock clicks the portal, as in 2.7.4; main caster: " .. mode, function()
-		local w, ana, bea = setup({ caster = mode == "whoever clicks" and "-" or nil })
-		eq(ana.W.Drive.TakesNext(), false, "off by default") eq(bea.W.Drive.TakesNext(), false)
+	test("next rider switch: off: the second Warlock clicks the portal, as in 2.7.4; main caster: " .. mode, function()
+		local w, ana, bea = setup({ caster = mode == "whoever clicks" and "-" or nil, on = false })
+		eq(ana.W.Drive.TakesNext(), false) eq(bea.W.Drive.TakesNext(), false)
 		bea.W.Drive.SetOpt("takeNextRider", true) -- (a crew member's own switch decides nothing in someone's crew)
 		w:advance(1)
 		eq(bea.W.Drive.TakesNext(), false, "the captain's word, not her own setting")
@@ -112,7 +112,7 @@ for _, mode in ipairs({ "me (the default)", "whoever clicks" }) do
 end
 
 test("next rider switch: off: a crew Warlock's own cast takes its second too, and nobody is offered the next rider meanwhile", function()
-	local w, ana, bea = setup({ caster = BEA })
+	local w, ana, bea = setup({ caster = BEA, on = false })
 	eq(title(bea), "Summon Dan")
 	press(bea)
 	w:advance(5)
@@ -125,7 +125,7 @@ test("next rider switch: off: a crew Warlock's own cast takes its second too, an
 end)
 
 test("next rider switch: off: the crew settings on the wire are the 2.7.4 ones, byte for byte; on: one more field", function()
-	local w, ana = setup({})
+	local w, ana = setup({ on = false })
 	ana.W.Drive.SendConfig()
 	w:advance(2)
 	local before, f = lastCfg(w, ANA)
@@ -143,7 +143,7 @@ end)
 test("next rider switch: only the driver has it on: the crew Warlock takes the next rider and finishes her own cast at once", function()
 	local w, ana, bea = setup({ on = true })
 	eq(bea.W.Drive.TakesNext(), true, "she heard the driver's switch")
-	eq(bea.W.Drive.Opt("takeNextRider"), false, "her own setting is not overwritten")
+	eq(bea.W.Drive.opts().takeNextRider, nil, "her own setting is not written")
 	press(ana)
 	w:advance(2)
 	eq(title(bea), "Summon Eve")
@@ -276,6 +276,7 @@ test("next rider switch: what was heard goes when she leaves the crew; then her 
 	local w, ana, bea = setup({ on = true })
 	local DR = bea.W.Drive
 	eq(DR.TakesNext(), true)
+	DR.SetOpt("takeNextRider", false)
 	DR.LeaveCrew()
 	eq(DR.TakesNext(), false, "her own setting is off")
 	DR.char().captain = ANA -- (the same driver again: nothing is remembered from before)
@@ -288,6 +289,7 @@ end)
 
 test("next rider switch: the driver ends the crew, or she joins another driver: what was heard goes", function()
 	local w, ana, bea = setup({ on = true })
+	bea.W.Drive.SetOpt("takeNextRider", false)
 	ana.W.Drive.RemoveCrew(BEA)
 	w:advance(2)
 	eq(bea.W.Drive.IsCaptain(), true) eq(bea.W.Drive.TakesNext(), false)
