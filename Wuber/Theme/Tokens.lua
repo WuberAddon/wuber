@@ -1649,6 +1649,11 @@ do
 		end
 		if next(waits) == nil then self:Hide() end
 	end
+	-- T.Fades(frame): does one run on it or round it now?
+	function T.Fades(frame)
+		for k in pairs(seen) do seen[k] = nil end
+		return fades(frame)
+	end
 	function T.AfterFade(frame, key, fn)
 		local w = waits[key]
 		if w then
@@ -1826,9 +1831,13 @@ Shape.SetShown, Shape.SetAlpha = Slice.SetShown, Slice.SetAlpha
 local function paintShape(self)
 	local r, g, b, a = T.RGB(self.colour, self.alpha)
 	local p, low = self.parts, self.low
-	if self.drawn ~= a then
-		if self.drawn and self.host then T.AfterFade(self.host, self, self.Repaint) end
-		self.drawn = a
+	if self.strong ~= a then -- (strong: how strong it was painted last; a part's drawn says whether it is on show)
+		local late = false
+		if self.strong and self.host then
+			T.AfterFade(self.host, self, self.Repaint)
+			late = low == nil and not self.foot and not self.faded and T.Fades(self.host)
+		end
+		if late then a = self.strong else self.strong = a end -- (its colour now, its strength when it is taken)
 	end
 	if low == nil and not self.foot and not self.faded then
 		for _, t in pairs(p) do t:SetVertexColor(r, g, b, a) end
