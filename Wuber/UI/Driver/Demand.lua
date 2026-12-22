@@ -1439,16 +1439,19 @@ do
 	local NO_ARG = {}
 	local SORTS = { "pressure", "waiting", "nodriver" }
 
-	-- the client's own font (Russian, Korean, Chinese) has no long dash
+	-- a client's own font (Russian, Korean, Chinese) has no long dash. It is chosen at load (Locale.font) and stays when
+	-- the player chose English, so the language shown now (Locale.Font) is only half the question
 	local function dash()
-		return W.Locale and type(W.Locale.Font) == "function" and W.Locale.Font() and "-" or "–"
+		local L = W.Locale
+		return (L.font or L.Font()) and "-" or "–"
 	end
 
-	-- one button; its table is used again. off: why it can't be used now
-	local function offer(t, field, label, act, arg, tip, off)
+	-- one button; its table is used again. None here has an `off`: where the driver stands is asked in the click (Acts.serve),
+	-- because a reason written when the button was drawn would still refuse a driver who has arrived since
+	local function offer(t, field, label, act, arg, tip)
 		local o = t[field]
 		if not o then o = {} t[field] = o end
-		o.label, o.act, o.arg, o.tip, o.off = label, act, arg, tip, off
+		o.label, o.act, o.arg, o.tip = label, act, arg, tip
 		return o
 	end
 
@@ -1520,9 +1523,9 @@ do
 			if it.mine then
 				it.offer = nil -- (2.9.5) a place I summon at already: nothing to serve, nowhere to travel
 			elseif it.here then
-				offer(it, "offer", W.L["Serve it"], "goThere", e.place, W.Lf("Opens your price and place with %s chosen. Your price stays yours.", W.PlaceLabel(e.place)))
+				offer(it, "offer", W.L["Serve it"], "serve", e.place, W.Lf("Opens your price and place with %s chosen. Your price stays yours.", W.PlaceLabel(e.place)))
 			else
-				offer(it, "offer", W.L["Go there"], "goThere", e.place, travelHint(e.place))
+				offer(it, "offer", W.L["Go there"], "travel", e.place, travelHint(e.place))
 			end
 		end
 		out.count = #list
@@ -1554,8 +1557,7 @@ do
 			it.tipText = W.L["Riders pinned a bounty for this place: nobody summons there right now. A bounty is a wish, not a payment: they still pay your fare."] -- Tip
 			it.here = Here(e.place, at)
 			offer(it, "offer", W.L["Serve it"], "serve", e.place,
-				it.here and serveHint(e.place) or W.L["Go there to serve them. Wuber summons riders to where you stand."], -- Tip
-				not it.here and W.Lf("Go to %s to serve them: Wuber summons riders to where you stand", it.title) or nil)
+				it.here and serveHint(e.place) or W.L["Go there to serve them. Wuber summons riders to where you stand."]) -- Tip
 		end
 		out.count = #list
 		trim(out.items, out.count)
@@ -1648,13 +1650,15 @@ do
 		for i = 1, out.count do
 			local e = list[i]
 			local it = placeItem(itemAt(out.items, i, e.place), e, at, sep, true)
-			-- the button is "Serve it" where I stand, else the status word: a click on it opens the page
+			-- the button is "Serve it" where I stand, else the status word: a click on it opens the page. A place I summon
+			-- at has the status word too, so `here` (the strong button) is not said of it
 			if it.mine then
+				it.here = false
 				offer(it, "offer", it.word, "openPlaces", nil, all)
 			elseif it.here then
-				offer(it, "offer", W.L["Serve it"], "serveOrSee", e.place, serveHint(e.place))
+				offer(it, "offer", W.L["Serve it"], "serve", e.place, serveHint(e.place))
 			else
-				offer(it, "offer", it.word, "serveOrSee", e.place, travelHint(e.place))
+				offer(it, "offer", it.word, "see", e.place, travelHint(e.place))
 			end
 		end
 		trim(out.items, out.count)
@@ -1782,29 +1786,27 @@ do
 		Mod.page.sort = id
 		return redraw()
 	end
-	-- a row of the page: the price and place sheet where the driver stands, else the note "Travel to %s first". Sends nothing
-	function Acts.goThere(place)
-		if Here(place) then
-			Mod.page.note = nil
-			redraw()
-			return priceSheet(place)
-		end
-		Mod.page.note = place
-		return redraw()
-	end
-	-- a row of "What riders want": where the driver stands only, else it says so
+	-- Each button's words have an act of their own, so a click does what was read, also when the driver has walked since.
+	-- "Serve it", on the page, the sheet and the card: the price and place sheet where the driver stands, else it says so
 	function Acts.serve(place)
 		if not Here(place) then
-			serve(place)
+			serve(place) -- (the words why not)
+			redraw()
 			return false, "elsewhere"
+		end
+		if Mod.page.note then
+			Mod.page.note = nil
+			redraw()
 		end
 		return priceSheet(place)
 	end
-	-- a row of the card
-	function Acts.serveOrSee(place)
-		if Here(place) then return priceSheet(place) end
-		return places(place)
+	-- "Go there", on the page: only the note "Travel to %s first" (none once the driver stands there). Moves and sends nothing
+	function Acts.travel(place)
+		Mod.page.note = not Here(place) and place or nil
+		return redraw()
 	end
+	-- the status word on the card: the page, with that note
+	function Acts.see(place) return places(not Here(place) and place or nil) end
 	function Acts.openPlaces() return places() end
 	function Acts.openWanted()
 		if D.ShowSheet("demand") == true then return true end

@@ -11,12 +11,14 @@ local NOBODY = "No driver heard there right now"
 local WIDE, NARROW = { wide = true }, { wide = false }
 
 -- a Warlock in Undercity, never open; o.places: the summary of the places heard, o.demand: the riders' bounties
+-- o.real: the engine's own reads, no stubs
 local function world(o)
 	o = o or {}
 	local w = T.newWorld()
-	local a = T.driver(w, T.ANITA, { spot = "Undercity", simple = o.simple, locale = o.locale, languageOn = o.locale and true or nil })
+	local a = T.driver(w, T.ANITA, { spot = "Undercity", simple = o.simple, locale = o.locale, languageOn = o.locale and true or nil, saved = o.saved })
 	w:advance(15)
 	local W = a.W
+	if o.real then return w, a, W, W.Mod("UI.Driver.Demand") end
 	local s = { places = o.places or {}, demand = o.demand or {}, here = "Undercity" }
 	W.DriverList.PlaceSummary = function() return s.places end -- stub: the real one is made from beacons (tests/driverlist/place_board_test.lua plays it)
 	W.Bounty.Demand = function() return s.demand end -- stub: the real one is made from bounties heard over the channel
@@ -99,10 +101,10 @@ test("v3 places: the page says each kind of place, its numbers and its button", 
 	-- where I stand: Serve it; elsewhere: Go there
 	eq(by.Undercity.title, "Undercity (you are here)")
 	eq(by.Undercity.here, true)
-	eq(by.Undercity.offer.label, "Serve it") eq(by.Undercity.offer.act, "goThere") eq(by.Undercity.offer.arg, "Undercity")
+	eq(by.Undercity.offer.label, "Serve it") eq(by.Undercity.offer.act, "serve") eq(by.Undercity.offer.arg, "Undercity")
 	eq(by.Undercity.offer.tip, "Opens your price and place with Undercity chosen. Your price stays yours.")
 	eq(by.Kargath.title, "Kargath") eq(by.Kargath.here, false)
-	eq(by.Kargath.offer.label, "Go there") eq(by.Kargath.offer.act, "goThere") eq(by.Kargath.offer.arg, "Kargath")
+	eq(by.Kargath.offer.label, "Go there") eq(by.Kargath.offer.act, "travel") eq(by.Kargath.offer.arg, "Kargath")
 	eq(by.Kargath.offer.tip, "Travel to Kargath first. Wuber summons riders to where you stand.")
 	T.clean(w)
 end)
@@ -162,7 +164,7 @@ end)
 -- The sheet and the console
 ---------------------------------------------------------------------------
 
-test("v3 places: What riders want, five at most, Serve it off with its reason where I do not stand", function()
+test("v3 places: What riders want, five at most, and which one I stand at", function()
 	local demand = {
 		{ place = "Gadgetzan", riders = 3, low = 5000, high = 10000, newest = 120 },
 		{ place = "Undercity", riders = 1, low = 7500, high = 7500, newest = 30 },
@@ -179,14 +181,15 @@ test("v3 places: What riders want, five at most, Serve it off with its reason wh
 	eq(by.Everlook.sub, "1 rider")
 	eq(by.Gadgetzan.tipText, "Riders pinned a bounty for this place: nobody summons there right now. A bounty is a wish, not a payment: they still pay your fare.")
 	for _, it in ipairs(d.items) do eq(it.offer.label, "Serve it") eq(it.offer.act, "serve") eq(it.offer.arg, it.id) end
-	eq(by.Undercity.offer.off, nil, "on where I stand")
+	eq(by.Undercity.here, true) eq(by.Gadgetzan.here, false, "its button is quiet")
 	eq(by.Undercity.offer.tip, "Opens your price and place with Undercity chosen. Riders who wanted it hear you serve it.")
-	eq(by.Gadgetzan.offer.off, "Go to Gadgetzan to serve them: Wuber summons riders to where you stand")
+	-- (the click asks where I stand and says why not: a reason written when it was drawn would still refuse me on arrival)
+	for _, it in ipairs(d.items) do eq(it.offer.off, nil, it.id) end
 	eq(by.Gadgetzan.offer.tip, "Go there to serve them. Wuber summons riders to where you stand.")
 	s.here = "Gadgetzan"
 	Mod.SheetData(nil, d)
 	by = byId(d.items)
-	eq(by.Gadgetzan.offer.off, nil) ok(by.Undercity.offer.off, "off once I left")
+	eq(by.Gadgetzan.here, true) eq(by.Undercity.here, false, "once I left")
 	s.demand = {}
 	Mod.SheetData(nil, d)
 	eq(d.count, 0) eq(#d.items, 0) eq(d.empty, "Nobody is asking for a place right now.")
@@ -296,15 +299,16 @@ test("v3 places: the card of the side pane, two places and See all", function()
 	eq(ids(d.items), "Gadgetzan, Thunder Bluff") eq(d.count, 2)
 	eq(d.items[1].sub, "3 riders wish · wish 50s–1g · newest 2 min ago", "short on the card")
 	eq(d.items[1].full, "0 drivers · 3 riders wish · wish 50s–1g · newest 2 min ago", "whole in the tooltip")
-	eq(d.items[1].offer.label, "No driver") eq(d.items[1].offer.act, "serveOrSee") eq(d.items[1].offer.arg, "Gadgetzan")
+	eq(d.items[1].offer.label, "No driver") eq(d.items[1].offer.act, "see") eq(d.items[1].here, false) eq(d.items[1].offer.arg, "Gadgetzan")
 	eq(d.items[1].offer.tip, "Travel to Gadgetzan first. Wuber summons riders to where you stand.")
 	s.here = "Thunder Bluff"
 	Mod.CardData(WIDE, d)
-	eq(d.items[2].offer.label, "Serve it") eq(d.items[2].offer.act, "serveOrSee")
+	eq(d.items[2].offer.label, "Serve it") eq(d.items[2].offer.act, "serve") eq(d.items[2].here, true, "the strong button")
 	eq(d.items[2].offer.tip, "Opens your price and place with Thunder Bluff chosen. Riders who wanted it hear you serve it.")
 	s.places[2].mine = true
 	Mod.CardData(WIDE, d)
-	eq(d.items[2].offer.label, "Busy", "mine: its status word") eq(d.items[2].offer.act, "openPlaces") eq(d.items[2].offer.arg, nil)
+	eq(d.items[2].offer.label, "Busy", "mine: its status word") eq(d.items[2].mine, true) eq(d.items[2].here, false, "and a quiet button, as today")
+	eq(d.items[2].offer.act, "openPlaces") eq(d.items[2].offer.arg, nil)
 	eq(d.items[2].offer.tip, ALL)
 	s.places = {}
 	eq(Mod.CardData(WIDE, d), nil)
@@ -358,6 +362,20 @@ test("v3 places: a client with its own font gets a short dash in prices", functi
 	end
 end)
 
+test("v3 places: a Russian, Korean or Chinese client that chose English keeps its font, and the short dash", function()
+	for _, loc in ipairs({ "ruRU", "koKR", "zhCN" }) do
+		local w, a, W, Mod, s = world({ locale = loc, saved = { Wuber = { showEnglish = true } }, places = mixed(),
+			demand = { { place = "Gadgetzan", riders = 3, low = 5000, high = 10000 } } })
+		eq(W.Locale.Code(), "enUS", loc)
+		local old = Mod.Range(s.demand[1])
+		eq(old, "50s-1g", loc .. ": today's words")
+		for name, d in pairs({ Data = Mod.Data(), SheetData = Mod.SheetData(), CardData = Mod.CardData(WIDE) }) do
+			ok(d.items[1].sub:find(old, 1, true), loc .. " " .. name .. ": " .. d.items[1].sub)
+		end
+		T.clean(w)
+	end
+end)
+
 ---------------------------------------------------------------------------
 -- The promises of plain data
 ---------------------------------------------------------------------------
@@ -385,6 +403,39 @@ test("v3 places: data is plain, sends and saves nothing, builds no window and an
 		end
 	end
 	ok(n >= 14, "most of them had something to say: " .. n)
+	eq(#w.addonLog, sent, "nothing sent") eq(dump(W.db), saved, "nothing saved") eq(W.Driver.ui, nil, "no page built")
+	T.clean(w)
+end)
+
+test("v3 places: on the engine's own reads too, only what has run out goes, and nothing is sent or saved", function()
+	local w, a, W, Mod = world({ real = true })
+	W.SetAdvanced(true)
+	local Bounty, fac = W.Mod("Net.Bounty"), W.Faction()
+	Bounty.heard("Bob Stone", "Bob Stone", "bob stone", { "Gadgetzan", "5000", fac, "30" })
+	Bounty.heard("Cal Brown", "Cal Brown", "cal brown", { "Gadgetzan", "10000", fac, "30" })
+	Bounty.heard("Ana Smith", "Ana Smith", "ana smith", { "Ratchet", "7500", fac, "30" })
+	W.BusyZones.Heard("bea jones", "Everlook")
+	w:advance(6)
+	W.bounties["Ratchet"]["ana smith"].untilAt = 0 -- (run out since the clock last looked)
+	local kept = dump(W.bounties["Gadgetzan"])
+	local sent, saved = #w.addonLog, dump(W.db)
+	local d = Mod.SheetData()
+	eq(ids(d.items), "Gadgetzan") eq(d.items[1].sub, "2 riders · 50s–1g · newest just now")
+	local engine = { [W.db] = true, [W.bounties] = true, [W.bounties["Gadgetzan"]] = true }
+	for _, e in ipairs(W.DriverList.PlaceSummary()) do engine[e] = true end
+	local n = 0
+	for _, name in ipairs({ "Data", "SheetData", "LineData", "HintData", "PillData", "CardData", "BusinessData", "WantedData", "LookingToastData" }) do
+		for _, arg in ipairs({ NARROW, WIDE }) do
+			local one = Mod[name](arg)
+			if one then
+				n = n + 1
+				plain(one, engine, name)
+				eq(dump(Mod[name](arg)), dump(one), name .. " says the same again")
+			end
+		end
+	end
+	ok(n >= 12, "most of them had something to say: " .. n)
+	eq(dump(W.bounties["Gadgetzan"]), kept, "a wish that still counts is untouched")
 	eq(#w.addonLog, sent, "nothing sent") eq(dump(W.db), saved, "nothing saved") eq(W.Driver.ui, nil, "no page built")
 	T.clean(w)
 end)
@@ -426,18 +477,51 @@ test("v3 places: the actions of the page, the sheet and the console open what th
 	local okSort, why = Acts.sort("nonsense")
 	eq(okSort, false) eq(why, "unknown") eq(Mod.page.sort, "waiting")
 	eq(Acts.enter(), true) eq(Mod.page.note, nil, "a new opening has no note") eq(Mod.page.sort, "waiting", "and keeps the sort")
-	eq(Acts.goThere("Kargath"), true) eq(Mod.page.note, "Kargath") eq(last(), nil, "only the note")
+	eq(Acts.travel("Kargath"), true) eq(Mod.page.note, "Kargath") eq(last(), nil, "only the note")
 	ok(Mod.Data(Mod.page).note:find("Travel to Kargath first", 1, true))
-	eq(Acts.goThere("Undercity"), true) eq(last(), "sheet:Undercity") eq(Mod.page.note, nil, "the note goes")
-	eq(Acts.serve("Undercity"), true) eq(last(), "sheet:Undercity")
+	eq(Acts.serve("Undercity"), true) eq(last(), "sheet:Undercity") eq(Mod.page.note, nil, "the note goes")
 	local served, whyNot = Acts.serve("Gadgetzan")
 	eq(served, false) eq(whyNot, "elsewhere") eq(last(), nil)
 	eq(toasts[1], "Go to Gadgetzan to serve them: Wuber summons riders to where you stand")
-	eq(Acts.serveOrSee("Undercity"), true) eq(last(), "sheet:Undercity")
-	eq(Acts.serveOrSee("Gadgetzan"), true) eq(last(), "places:Gadgetzan")
+	eq(Acts.see("Gadgetzan"), true) eq(last(), "places:Gadgetzan")
 	eq(Acts.openPlaces(), true) eq(last(), "places:nil")
 	eq(Acts.openWanted(), true) eq(last(), "demand:nil")
 	eq(#w.addonLog, sent, "nothing sent") eq(W.Drive.char().price, price) eq(W.Drive.char().dest, dest) eq(#toasts, 1)
+	T.clean(w)
+end)
+
+test("v3 places: a click does what its button said, also when I have walked since it was drawn", function()
+	local w, a, W, Mod, s = world({ places = mixed(), demand = { { place = "Gadgetzan", riders = 3 }, { place = "Undercity", riders = 1 } } })
+	local D, Acts = W.Driver, Mod.Acts
+	local opened, said
+	D.ShowSheet = function(name, arg) opened = name .. ":" .. tostring(arg and arg.dest) return true end -- stub: which sheet
+	D.ShowScreen = function(name, arg) opened = name .. ":" .. tostring(arg and arg.notePlace) return true end -- stub: which page
+	W.UI.Toast = function(text) said = text end -- stub: what is said
+	local function click(it)
+		opened, said, Mod.page.note = nil, nil, nil
+		ok(not it.offer.off, it.id .. ": nothing refuses the click before it is asked")
+		return Acts[it.offer.act](it.offer.arg)
+	end
+	local function drawn(here, name, id)
+		s.here = here
+		return byId(Mod[name](name == "CardData" and WIDE or nil).items)[id]
+	end
+	-- drawn in Undercity, clicked in Gadgetzan
+	local go, busy, sheet = drawn("Undercity", "Data", "Gadgetzan"), drawn("Undercity", "CardData", "Gadgetzan"), drawn("Undercity", "SheetData", "Gadgetzan")
+	eq(go.offer.label, "Go there") eq(busy.offer.label, "No driver") eq(sheet.offer.label, "Serve it")
+	s.here = "Gadgetzan"
+	eq(click(go), true) eq(opened, nil, "Go there opens nothing") eq(Mod.page.note, nil, "and does not send me where I stand")
+	eq(click(busy), true) eq(opened, "places:nil", "the status word opens the page")
+	eq(click(sheet), true) eq(opened, "sheet:Gadgetzan", "Serve it works on arrival") eq(said, nil)
+	-- drawn in Gadgetzan, clicked in Undercity: Serve it says why not, everywhere
+	for _, name in ipairs({ "Data", "CardData", "SheetData" }) do
+		local it = drawn("Gadgetzan", name, "Gadgetzan")
+		eq(it.offer.label, "Serve it", name)
+		s.here = "Undercity"
+		local okServe, why = click(it)
+		eq(okServe, false, name) eq(why, "elsewhere", name) eq(opened, nil, name) eq(Mod.page.note, nil, name)
+		eq(said, "Go to Gadgetzan to serve them: Wuber summons riders to where you stand", name)
+	end
 	T.clean(w)
 end)
 
@@ -488,16 +572,17 @@ test("v3 places: today's page, sheet and card draw the words the data has", func
 	local sh, d = W.UI.drive.screens.demand, Mod.SheetData()
 	for i, it in ipairs(d.items) do
 		eq(sh.rows[i].place.wuberText, it.title) eq(sh.rows[i].sub.wuberText, it.sub)
-		eq(sh.rows[i].serve.inactive and true or false, it.offer.off ~= nil, it.id)
+		eq(sh.rows[i].serve.inactive and true or false, not it.here, it.id)
 	end
 	local host = a.env.CreateFrame("Frame", nil, a.env.UIParent)
 	host:SetSize(360, 544)
 	local card = D.DemandCard(host, 340)
-	for _, here in ipairs({ "Undercity", "Thunder Bluff" }) do
-		s.here = here
+	for _, here in ipairs({ "Undercity", "Thunder Bluff", "mine" }) do
+		if here == "mine" then s.places[2].mine = true else s.here = here end
 		card:Update()
 		for i, it in ipairs(Mod.CardData(WIDE).items) do
 			eq(card.rows[i].place.wuberText, it.title) eq(card.rows[i].sub.wuberText, it.sub) eq(card.rows[i].serve.label:GetText(), it.offer.label)
+			eq(card.rows[i].serve.inactive and true or false, not it.here, here .. ": how strong the button is")
 		end
 	end
 	T.clean(w)

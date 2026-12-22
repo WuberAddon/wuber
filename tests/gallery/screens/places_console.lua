@@ -8,6 +8,7 @@ local function board(status, o)
 end
 local BUSY = board("busy", { drivers = 2, waiting = 5, lo = 20000, hi = 30000 })
 local HERE = { place = "Undercity", status = "open", drivers = 1, waiting = 0, askedHour = 4, bountyRiders = 0 }
+local MINE = { place = "Undercity", status = "open", mine = true, drivers = 1, waiting = 0, askedHour = 4, bountyRiders = 0 }
 local ASKED = { riders = 5, asking = 3, checking = 2, capped = false, zones = { { zone = "Orgrimmar", riders = 2 } } }
 local CHECKED = { riders = 2, asking = 0, checking = 2, capped = false, zones = {} }
 local FOLDED, UNFOLDED = { "folded" }, { "unfolded" }
@@ -49,6 +50,8 @@ return {
 		{ id = "where", title = "where to drive now, Simple", views = FOLDED, data = { demand = { GADGETZAN }, asked = ASKED }, shows = { "No driver heard there right now" } },
 		{ id = "pill", title = "the pill, waiting riders", views = FOLDED, data = { advanced = true, places = { BUSY, HERE } }, shows = { "Drive" } },
 		{ id = "card", title = "the card, one place here", views = UNFOLDED, data = { advanced = true, places = { BUSY, HERE } }, shows = { "Places right now", "See all", "Serve it", "Busy" } },
+		{ id = "card_mine", title = "the card, a place I summon at already", views = UNFOLDED, data = { advanced = true, places = { BUSY, MINE } }, shows = { "Places right now", "See all", "Open", "Busy" } },
 	},
-	allow = { { kind = "clipped", state = "card", key = "^Earnings%.lua", reason = "the best hours under the card run on below the edge of the side pane, which scrolls" } },
+	allow = { { kind = "clipped", state = "card", key = "^Earnings%.lua", reason = "the best hours under the card run on below the edge of the side pane, which scrolls" },
+		{ kind = "clipped", state = "card_mine", key = "^Earnings%.lua", reason = "the same edge" } },
 }
