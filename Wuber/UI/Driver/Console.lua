@@ -566,8 +566,8 @@ local function paintPill(p, label, style, active, ownColour, alpha)
 	if p.wuberPillLookEpoch ~= StateMod.drawEpoch or p.style ~= style or (p.inactive == true) ~= (not active) or p.wuberPillOwn ~= ownColour then
 		p.wuberPillLookEpoch = StateMod.drawEpoch
 		p.wuberPillOwn = ownColour
+		p.inactive = not active -- (as p:SetActive does; set first, so that the pill is painted once, by its style)
 		p:SetStyle(style)
-		p:SetActive(active)
 		if ownColour and p.label then p.label:SetTextColor(T.RGB(ownColour)) end
 	end
 	if alpha ~= nil and (p.wuberPillAlphaEpoch ~= StateMod.drawEpoch or p.wuberPillAlpha ~= alpha) then

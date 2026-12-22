@@ -325,7 +325,6 @@ G.rider5 = {
 	{ id = "50s to Undercity <Button> @State.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "-- <Button> @Console.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "(no label) State.lua <Frame> @State.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
-	{ id = "(no label) Console.lua <Frame> @Console.lua", skip = "the big button's slot: the secure WuberDriveButton is docked over it, so the click is the button's (it shared today's take's row while one file made both)" },
 	{ id = "Closed <Frame> @Console.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Open <Button> @Console.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "-- <Button> @Console.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },

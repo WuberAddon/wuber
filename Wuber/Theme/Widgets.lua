@@ -642,7 +642,7 @@ local function pillShape(b)
 	if b.fill.rect then corners(b.fill.rect, px) end
 	local edge = b.pillEdge
 	if not line then
-		if edge then edge:SetShown(false) end
+		if edge and not edge.hidden then edge:SetShown(false) end
 		return
 	end
 	if not edge then
@@ -660,7 +660,7 @@ local function pillShape(b)
 	end
 	local r, g, bl, strength = T.RGB(line)
 	edge:SetColor({ r, g, bl, b.inactive and strength / 2 or strength })
-	edge:SetShown(true)
+	if edge.hidden ~= false then edge:SetShown(true) end
 end
 
 local function pillPaint(b)

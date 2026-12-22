@@ -802,16 +802,19 @@ local function watchOne(ws, obj, names, fresh)
 			KIND[ty] = kind
 		end
 		r.kind = kind
-		for _, name in ipairs(names) do
-			local cur = obj[name]
-			if type(cur) == "function" and cur ~= WRAP[name] then
-				if rawget(obj, name) == nil and (kind[name] == nil or kind[name] == cur) then
-					kind[name] = cur
+		local rawget, type = rawget, type -- (this loop is the dearest part of a long list's first draw)
+		for i = 1, #names do
+			local name = names[i]
+			local cur, wrap = obj[name], WRAP[name]
+			if cur ~= wrap and type(cur) == "function" then
+				local usual = kind[name]
+				if (usual == cur or usual == nil) and rawget(obj, name) == nil then
+					if usual == nil then kind[name] = cur end
 				else
 					r.prev = r.prev or {}
 					r.prev[name] = cur
 				end
-				obj[name] = WRAP[name]
+				obj[name] = wrap
 			end
 		end
 	end
@@ -1686,8 +1689,7 @@ end
 local function pickedEdge(f, on)
 	if not on and not f.pickedLine then return end
 	if not f.pickedLine then
-		f.pickedLine = T.Rounded(f, "accent", nil, "BACKGROUND", 2) -- (nil: round the corner the card has)
-		for _, t in pairs(f.pickedLine.parts) do t:SetTexture(T.MEDIA .. "rounded_edge") end
+		f.pickedLine = T.Rounded(f, "accent", nil, "BACKGROUND", 2, nil, "line") -- (nil: round the corner the card has)
 	end
 	f.pickedLine:SetShown(on and true or false)
 end
@@ -2332,10 +2334,9 @@ function T.FlatCard(frame, fill, opts)
 			local layer, sub = "BACKGROUND", 0
 			local m = type(fill) == "table" and type(fill.parts) == "table" and fill.parts.M
 			if m and m.GetDrawLayer then layer, sub = m:GetDrawLayer() end
-			local e = T.Rounded(frame, "line", T.CORNER.radius, layer or "BACKGROUND", math.min(7, (tonumber(sub) or 0) + 1))
-			for _, t in pairs(e.parts) do t:SetTexture(T.MEDIA .. "rounded_edge") end
+			local e = T.Rounded(frame, "line", T.CORNER.radius, layer or "BACKGROUND", math.min(7, (tonumber(sub) or 0) + 1), nil, "line")
 			frame.edge = e
-			paintEdge(T.GlassWindow())
+			if T.GlassWindow() then paintEdge(true) end
 		end
 		-- (login memory) a card nobody has seen yet gets its edge the first time it shows: the cards built at login
 		-- under a closed window (the Drive console's, the driver rows') do not hold nine textures each until then

@@ -159,18 +159,20 @@ local function segPaint(s)
 		b.label:SetTextColor(T.RGB(on and litText(lit, s.onText or st.text) or (b.hover and "white" or "muted")))
 	end
 end
-
--- T.Segmented(parent, choices, value, onChange, width, height, opts): opts.byLabel = true sizes the segments by
--- their labels (each one's text plus its pill padding, the spare width shared evenly) instead of equal widths,
--- so a long label is not cut beside short ones; opts.pad overrides the horizontal padding per side (default ph/2).
-function T.Segmented(parent, choices, value, onChange, width, height, opts)
-	height = height or 30
-	local s = CreateFrame("Frame", nil, parent)]],
+]],
 		old = [[
 end
 
 -- T.Segmented(parent, choices, value, onChange(value), width, height): a pill split into
 -- choices ({ { value =, label =, tip = } }); the chosen one is gold. s:SetValue(v).
+]] },
+	{ commit = "28a70b8", file = "Theme/Widgets.lua", hunk = "@@ -537,7 +537,27 @@ (the function's first lines; since 3.0.0 s:Fit stands between them and the paint)",
+		why = "BRIEF20 B1: T.Segmented before its fix (the chosen part lit by flipping its fill between ghost, alpha 0, and an opaque style)",
+		fixed = [[
+function T.Segmented(parent, choices, value, onChange, width, height, opts)
+	height = height or 30
+	local s = CreateFrame("Frame", nil, parent)]],
+		old = [[
 function T.Segmented(parent, choices, value, onChange, width, height)
 	height = height or 30
 	local s = CreateFrame("Frame", nil, parent)]] },
@@ -189,6 +191,15 @@ function T.Segmented(parent, choices, value, onChange, width, height)
 		s.buttons[i] = b
 	end
 	s.onStyle = "chosen"
+	if type(opts) == "table" and opts.quiet then
+		s.bg:SetColor("panel")
+		s.onStyle = "violet"
+	end
+	s.partH, s.sidePad, s.fitted, s.Fit = ph, sidePad, {}, segFit
+	function s.Stands(self) -- (only in a T.Column's row: what it asks for, and one label under the other)
+		self.flowNeed = function() return (segNeed(self)) end
+		self.flowMin = function() return (select(2, segNeed(self))) end
+	end
 	function s.Paint(self) segPaint(self) end
 	function s.SetValue(self, v)
 		self.value = v
@@ -214,7 +225,7 @@ function T.Segmented(parent, choices, value, onChange, width, height)
 	end
 	s:SetValue(value)
 	return s]] },
-	{ commit = "28a70b8", file = "UI/Driver/Build.lua", hunk = "@@ -556,29 +556,12 @@",
+	{ commit = "28a70b8", file = "UI/Driver/State.lua", hunk = "@@ -556,29 +556,12 @@ (of UI/Driver/Build.lua)",
 		why = "BRIEF20 B1: D.CalmSegmented before its fix (the calm look painted on the same fill)",
 		fixed = [[
 
