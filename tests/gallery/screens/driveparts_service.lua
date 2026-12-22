@@ -20,6 +20,6 @@ return {
 	end,
 	frame = function(g) return g.W.Driver.ui.welcome end,
 	states = {
-		{ id = "service", title = "a Warlock friend casts", shows = { "Run a summoning service", "Set up driving", "Just help a friend's summons", "What you need" } },
+		{ id = "service", title = "a Warlock friend casts", shows = { "Run a summoning service", "Set up driving", "Just help a friend's summons" } },
 	},
 }

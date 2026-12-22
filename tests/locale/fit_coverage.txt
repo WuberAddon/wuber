@@ -39,6 +39,7 @@ drawn	%d more verified summons to %s
 drawn	%d of %d
 drawn	%d of %d in %s
 drawn	%d of %d picked up
+drawn	%d of %d places were left when this version came out.
 drawn	%d of them to %s
 drawn	%d open driver
 drawn	%d open drivers
@@ -168,6 +169,7 @@ drawn	67s summons for an hour, and riders see you first.
 drawn	7 days
 drawn	A Stowaway is here!
 drawn	A Warlock friend
+drawn	A Warlock friend or your own Warlock summons
 drawn	A Warlock of level 20+ who knows the summoning spell
 drawn	A Warlock who joins your crew later now summons too, and the button says why it wants you to click.
 drawn	A behind-the-scenes update so new versions of Wuber can reach you faster.
@@ -223,6 +225,7 @@ drawn	Always
 drawn	Animations
 drawn	Another ten
 drawn	Answered riders are asked your own price. To take less, set %s.
+drawn	Any class can run it: a Warlock friend or your own Warlock casts, you invite riders, set the price and press one big button.
 drawn	Anything you want to remember (200 letters)
 drawn	Anywhere in %s
 drawn	Arcane Plasma
@@ -489,7 +492,9 @@ drawn	It can take a while. That is normal.
 drawn	It reaches every Wuber on your realm.
 drawn	Join today
 drawn	Just 10 more minutes
+drawn	Just help a friend's summons
 drawn	Just me
+drawn	Just open the console
 drawn	Just you
 drawn	Kalimdor
 drawn	Keep this window open to summon. The big button is set to show only in Wuber.
@@ -604,6 +609,7 @@ drawn	Nobody could take it right now
 drawn	Nobody in your group can invite. Make yourself group leader.
 drawn	Nobody summons to %s right now
 drawn	Nobody there? Wait a minute. Tap Ping drivers. Tap Tell me.
+drawn	Nobody this time. Thanks for staying.
 drawn	Nobody to wait for
 drawn	None set
 drawn	Normal
@@ -700,6 +706,7 @@ drawn	Ping drivers
 drawn	Pings, chimes and the summon alert.
 drawn	Pioneer Driver
 drawn	Pioneer Driver No. %d
+drawn	Places
 drawn	Places right now
 drawn	Play Wuber sounds on the Master channel
 drawn	Players Wuber won't invite or summon. Your crew shares this list.
@@ -724,11 +731,13 @@ drawn	RP
 drawn	Raid summons
 drawn	Raid summons - nobody waiting
 drawn	Raid summons are done. Open to everyone for 15 minutes?
+drawn	Raid summons at no charge for your own raid too
 drawn	Raid summons stopped
 drawn	Raincheck
 drawn	Rare: %s, %s to %s
 drawn	Read more
 drawn	Read these
+drawn	Ready to drive?
 drawn	Ready to teleport to %s
 drawn	Realm type
 drawn	Realm type: %s
@@ -764,6 +773,7 @@ drawn	Riders can't see you
 drawn	Riders find drivers faster and more reliably: Wuber uses your own faction's channel first and keeps going by whisper when channels fail.
 drawn	Riders find you on the map and in chat. Wuber invites them, whispers and reads the trade: you press one big button.
 drawn	Riders from your own guild pay nothing. Everyone else pays your normal price.
+drawn	Riders pay the Warlock who summons them
 drawn	Riders see "Group full"
 drawn	Riders see you as busy
 drawn	Riders see you as paused
@@ -778,6 +788,7 @@ drawn	Riders: the driver list has a "Sort: Price" / "Sort: Ready now" chip, an "
 drawn	Rides
 drawn	Riding
 drawn	Rose
+drawn	Run a summoning service
 drawn	Running
 drawn	STOWAWAYS
 drawn	Save
@@ -1145,6 +1156,7 @@ drawn	Your crew
 drawn	Your crew isn't complete. Invite your clickers to the group.
 drawn	Your driver window now stays where you put it, even when the main window opens.
 drawn	Your driver window stays where you put it.
+drawn	Your first shift
 drawn	Your go-to driver
 drawn	Your group has %d of %d places taken. Remove finished riders, or raise Group size in Settings.
 drawn	Your messages aren't getting through

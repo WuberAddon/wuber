@@ -938,15 +938,15 @@ local function buildWelcome(root)
 	local c = W.Mod("UI.Rider.Trips").Scrolling(v, { scroll = true, foot = true, cue = true, pad = T.MAIN.side })
 	local body, soft = c.body, c.soft
 	v.column = c
+	v.over = CreateFrame("Frame", nil, body) -- (the window's own buttons stand in the top right corner: what stands here starts under them)
+	v.over:SetHeight((W.UI.HEAD_ROW or 44) - T.MAIN.side)
+	c:Add(v.over)
 	v.hero = CreateFrame("Frame", nil, body)
 	v.hero:SetHeight(LOGO + 12)
 	v.art = T.Tex(v.hero, "badge", "ARTWORK") -- (2.6.0) the whole logo: its wordmark reads at this size
 	v.art:SetSize(LOGO, LOGO)
 	v.art:SetPoint("BOTTOM", v.hero, "BOTTOM", 0, 0)
 	c:Add(v.hero)
-	v.over = CreateFrame("Frame", nil, body) -- (the window's own buttons stand in the top right corner: the card starts under them)
-	v.over:SetHeight((W.UI.HEAD_ROW or 44) - T.MAIN.side)
-	c:Add(v.over)
 	v.nudge = T.Card(body, 300, 42, { kind = "gold" })
 	local n = T.Column(v.nudge, { gap = "gap.usual" })
 	v.nudge.text = T.Text(n.body, "sub", "white", "LEFT", "medium")
@@ -988,7 +988,10 @@ local function paintWelcome(v)
 		v.skip:Offer(d.skip, Mod)
 	end
 	showIf(v.nudge, d.nudge ~= nil)
-	showIf(v.over, d.nudge ~= nil)
+	-- (the word on the window's fold button is long in some languages: then the picture starts under the buttons too)
+	local wide = N(v:GetWidth()) or 0
+	local tight = wide > 0 and wide - (N(W.UI.HeadRoom()) or 0) < (wide + LOGO) / 2 + 4
+	showIf(v.over, d.nudge ~= nil or tight)
 	showIf(v.hero, d.nudge == nil) -- (who knows the job already has seen the picture: the card stands in its place)
 	if d.nudge and T.Changed(v.nudge, d.nudge, NUDGE) then
 		v.nudge.text:SetText(d.nudge.text)
@@ -1176,6 +1179,7 @@ local function buildMiddle(v)
 	v.empty.sub = T.Text(v.empty, "caption", "muted", "LEFT", "regular")
 	v.empty.sub:SetPoint("TOPLEFT", v.empty.text, "BOTTOMLEFT", 0, -3)
 	v.empty.sub:SetPoint("RIGHT", v.empty, "RIGHT", -12, 0)
+	T.Lines(v.empty.sub, 2) -- (Russian: the card has the room)
 	v.coach = T.Text(c, "caption", "muted", "LEFT", "regular")
 	v.coach:SetText(W.L["Tip: hold a name (or tap its Options button) for more."])
 	v.coach:SetWidth(SLOT_W)

@@ -40,7 +40,7 @@ local function console(d, D, DR, W)
 		D.TenMoreInfo = function() return d.ten end
 	end
 end
-local SEE = "YOU ARE OPEN in Undercity for 1g"
+local SEE = "YOU ARE OPEN in %s for %s"
 return {
 	id = "driveparts_console",
 	title = "Drive console: its header, goal and cards",
@@ -64,9 +64,9 @@ return {
 	frame = function(g) return g.W.Driver.ui.console end,
 	states = {
 		{ id = "open", title = "open, nobody there yet", shows = { SEE, "It can take a while. That is normal.", "You can close this window. The big button stays on screen and keeps hosting." } },
-		{ id = "asking", title = "open, riders asked, a goal on its way, a busy hour near", data = { asking = 3, goal = 50000, earned = 21500, busy = 12 }, shows = { SEE, "3 riders asked for a ride in the last 10 minutes", "Tonight: 5g", "2g 15s of 5g", "Just 10 more minutes" } },
-		{ id = "reached", title = "the goal is reached, the ten minutes run", data = { goal = 50000, earned = 60000, ten = { mode = "counting", left = 432 } }, shows = { "Goal reached", "Staying 7:12" } },
-		{ id = "tendone", title = "the ten minutes brought riders; no goal yet earned", data = { goal = 100000, ten = { mode = "done", rides = 2, copper = 15000 } }, shows = { "0g of 10g", "In those ten minutes: 2 riders, 1g 50s. Another ten?", "Another ten", "Close" } },
+		{ id = "asking", title = "open, riders asked, a goal on its way, a busy hour near", data = { asking = 5, goal = 50000, earned = 21500, busy = 12 }, shows = { SEE, { "%d riders asked for a ride in the last 10 minutes" }, "Tonight: %s", "%s of %s", "Just 10 more minutes" } },
+		{ id = "reached", title = "the goal is reached, the ten minutes run", data = { goal = 50000, earned = 60000, ten = { mode = "counting", left = 432 } }, shows = { "Goal reached", "Staying %d:%02d" } },
+		{ id = "tendone", title = "the ten minutes brought riders; no goal yet earned", data = { goal = 100000, ten = { mode = "done", rides = 5, copper = 15000 } }, shows = { "%s of %s", "In those ten minutes: %d riders, %s. Another ten?", "Another ten", "Close" } },
 		{ id = "nobody", title = "the ten minutes brought nobody; the bag was not read yet", data = { uncounted = true, ten = { mode = "done", rides = 0, copper = 0 } }, shows = { "Nobody this time. Thanks for staying.", "Another ten", "Close" } },
 		{ id = "seen", title = "open, and riders can see the driver: the green mark", data = { reach = { level = "ok", key = "ok", line = "Riders can see you" } }, shows = { SEE } },
 		{ id = "unseen", title = "open, and the check found something: the mark warns", data = { reach = { level = "warn", key = "warn", line = "Riders may not see you" } }, shows = { SEE } },
@@ -74,7 +74,7 @@ return {
 		{ id = "oncall", title = "the crew is on call: riders see the driver as busy", data = { oncall = true }, shows = { "RIDERS SEE YOU AS BUSY: crew on call", "Invite my crew" } },
 		{ id = "first", title = "closed, the first shift: two of five", data = { closed = true, ticks = 2, simple = true }, views = { "folded" }, shows = { "Your first shift", "Price and place", "First fare" } },
 		{ id = "firstready", title = "closed, not ready yet, with the first shift under what is missing", data = { closed = true, ticks = 1, simple = true, missing = true }, views = { "folded" }, shows = { "Ready to drive?", "Your first shift" } },
-		{ id = "firstopen", title = "open, the first shift as a card of its own", data = { ticks = 3, simple = true, busyPage = true }, views = { "folded" }, shows = { "Your first shift", "First rider" } },
-		{ id = "pioneer", title = "closed, on the way to Pioneer Driver", data = { closed = true, pioneer = 82 }, shows = { "Pioneer Driver: 317 of 420 confirmed summons." } },
+		{ id = "firstopen", title = "open, the first shift as a card of its own", data = { ticks = 3, simple = true, busyPage = true }, after = function(g) g.c:scrollIntoView(g.W.Driver.ui.console.firstShift) g.wait(1) end, views = { "folded" }, shows = { "Your first shift", "First rider" } },
+		{ id = "pioneer", title = "closed, on the way to Pioneer Driver", data = { closed = true, pioneer = 82 }, after = function(g) g.c:scrollIntoView(g.W.Driver.ui.console.pioneerRace) g.wait(1) end, shows = { "Pioneer Driver: %d of %d confirmed summons." } },
 	},
 }
