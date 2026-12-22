@@ -4,7 +4,11 @@
 --   the "Your business" list (v.business, v.links: the five pages as rows at the end of the page),
 --   welcome and provider views. (The status line and the mode bar: UI.Driver.State. The big button's place, Skip and the controls:
 --   UI.Driver.Console.)
--- API: D.FuelGauge, D.FuelInfo, D.PaintFuel, D.HeroFill, D.HERO_LOOK, D.BuildOpenHeader, D.OpenHeaderState, D.PaintOpenHeader
+--   (3.0) Mod.Data({ view = ... }, out) and Mod.Acts: what these parts say and do, as plain data and named actions (their list stands
+--   at [data]). They become blocks of the page "drive" (UI.Block; T.Column's Blocks("drive", ids)): "open" the header, "goal", "tenmore",
+--   "stay" the waiting room, "firstshift", "pioneer". The page only says where they stand.
+-- API: D.FuelGauge, D.FuelInfo, D.PaintFuel, D.HeroFill, D.HERO_LOOK, D.BuildOpenHeader, D.OpenHeaderState, D.PaintOpenHeader,
+--   D.GoalCopper, D.SetGoalCopper, D.CycleGoalCopper, D.ShiftGoalState, D.ShiftGoalText, D.BuildGoalBar, D.PaintGoalBar, Mod.Data, Mod.Acts
 -- Internals: buildConsole, buildProvider, buildWelcome, crewChip, drawOpenHeader, paintWelcome, FLAT, HERO
 -- Uses: UI.Driver.State, UI.Driver.Rows
 -- Later: UI.Driver.Console (buildSlot, buildControls, D.Refresh, D.ShowScreen, D.WrapLines, D.SheetOpen), UI.Driver.Raid (D.RaidSummoners),
@@ -49,6 +53,531 @@ local CRYSTAL_GAP = 5 -- (arcane fx) clear space between the shard count and its
 -- the card is exactly the surface behind it, and its 1 px "line" edge draws it. (The red, gold and goldDeep bordered
 -- alert cards keep their own look.)
 local FLAT = { surface = "panel", alpha = 0 }
+
+-- The hero card's fill (the author's pick "06 v2"): a filled portal-violet card, bright at the top
+-- left and deepening to night at the bottom right. Two rounded 9-slices lie over the dark
+-- card: a violet one that fades left to right and a dark one that deepens top to bottom
+-- (vertex gradients: SetGradient, or SetGradientAlpha on older clients, or a flat middle
+-- shade). Shared with the floating big button (Drive_Button.lua's face).
+-- D.HeroFill(frame, w, h, radius, sub) -> fill; fill:Paint(lit 0..1); fill:SetShown(on)
+do
+	local COL = { TL = 1, L = 1, BL = 1, T = 2, M = 2, B = 2, TR = 3, R = 3, BR = 3 }
+	local ROW = { TL = 1, T = 1, TR = 1, L = 2, M = 2, R = 2, BL = 3, B = 3, BR = 3 }
+	-- orient HORIZONTAL: a1 left, a2 right; VERTICAL: a1 bottom, a2 top (as the game has it)
+	local function ramp(t, orient, c, a1, a2)
+		local r, g, b = T.RGB(c)
+		local ok = false
+		if type(CreateColor) == "function" and t.SetGradient then
+			ok = pcall(t.SetGradient, t, orient, CreateColor(r, g, b, a1), CreateColor(r, g, b, a2))
+		end
+		if not ok and t.SetGradientAlpha then
+			ok = pcall(t.SetGradientAlpha, t, orient, r, g, b, a1, r, g, b, a2)
+		end
+		if not ok then t:SetVertexColor(r, g, b, (a1 + a2) / 2) end
+	end
+	local Fill = {}
+	Fill.__index = Fill
+	function Fill:Paint(lit)
+		lit = math.max(0, math.min(1, N(lit) or 1))
+		if self.lit == lit then return end
+		self.lit = lit
+		local w, h, r = self.w, self.h, self.r
+		local xs = { 0, r / w, 1 - r / w, 1 }
+		local ys = { 0, r / h, 1 - r / h, 1 }
+		local function violet(x) return lit * (0.95 - 0.78 * x) end -- across: lit to dim
+		local function night(y) return 0.6 * y end                    -- down: clear to dark
+		for k, t in pairs(self.violet.parts) do
+			ramp(t, "HORIZONTAL", "accent", violet(xs[COL[k]]), violet(xs[COL[k] + 1]))
+		end
+		for k, t in pairs(self.night.parts) do
+			ramp(t, "VERTICAL", "card", night(ys[ROW[k] + 1]), night(ys[ROW[k]]))
+		end
+	end
+	function Fill:SetShown(on)
+		self.violet:SetShown(on)
+		self.night:SetShown(on)
+	end
+	function D.HeroFill(frame, w, h, radius, sub)
+		sub = sub or 1
+		local f = setmetatable({ w = w, h = h, r = radius or 16 }, Fill)
+		f.violet = T.NineSlice(frame, "rounded", f.r, 0.25, "BACKGROUND", sub)
+		f.night = T.NineSlice(frame, "rounded", f.r, 0.25, "BACKGROUND", sub + 1)
+		f.parts = f.violet.parts -- (marks it a slice for the button's skin)
+		f:Paint(1)
+		return f
+	end
+end
+
+-- the hero card follows the plan: lit violet for a click, an amber or red rim while waiting
+-- or for the portal, dimmer while idle ({ glow, glow alpha, rim, rim alpha, how lit })
+local HERO = {
+	go = { "accent", 0.5, "glow", 0.95, 1 }, wait = { "amber", 0.22, "amber", 0.6, 0.75 },
+	alert = { "red", 0.4, "red", 0.85, 0.7 }, off = { "accent", 0.16, "glow", 0.3, 0.42 },
+}
+D.HERO_LOOK = HERO -- (the floating button's face reads the same table)
+
+---------------------------------------------------------------------------
+-- What my parts say (data) and what their buttons do (acts)
+---------------------------------------------------------------------------
+-- [data]
+-- What my parts of the Drive tab say: Mod.Data({ view = ... }, out) -> out filled again, or nil: there is nothing to show now.
+--   "fuel"      count, words ("12 shards"), low (true: at or under the driver's own warning), colour, tip, share (0 .. 1)
+--   "open"      kind ("open" | "crew" | "oncall"), tone ("good" | "bad" | "waiting"), title, sub, invite and find (offers)
+--   "goal"      title ("Tonight: 5g"), value ("3g 20s of 5g"), share (0 .. 1), reached, goal and earned (copper), tipTitle
+--   "tenmore"   mode ("offer" | "counting" | "done"), text, again (an offer), close (an offer)
+--   "stay"      text (the waiting room's first sentence), more (the lines under it, or nil), tip (the window may be closed)
+--   "shift"     title, rows { { id, text, done } }, done (how many), next (the id of the first one that is not done)
+--   "pioneer"   text, sub, close (an offer)
+--   "welcome"   kind ("lock" | "other"), title, sub, points { words }, needTitle, needs { words }, go and skip (offers; no skip:
+--               nil), nudge ({ text, show, close }, or nil)
+-- arg.now: the clock, for "tenmore" (left out: now). The offers are in the words of UI.Act: Mod.Acts below.
+local OFFERS = {} -- one table for each button: filled again, never made again
+local function offer(id, act, label, tip, tipTitle, off)
+	local o = OFFERS[id] or {}
+	OFFERS[id] = o
+	o.act, o.label, o.tip, o.tipTitle, o.off = act, label, tip, tipTitle, off
+	return o
+end
+local function lines(list, ...)
+	list = list or {}
+	local n = select("#", ...)
+	for i = 1, n do list[i] = (select(i, ...)) end
+	for i = #list, n + 1, -1 do list[i] = nil end
+	return list
+end
+
+-- (2.3) The fuel gauge's number, colour, tip and fill (0..1). The number is my own
+-- Soul Shards when I'm a Warlock selling, else the summoners' total (a runner who isn't a
+-- Warlock; raid summons). Violet above 2 x lowShards, amber at or below it, red at or below
+-- lowShards, grey "?" when nobody's count is known.
+local function crewLocks()
+	local out = {}
+	for _, m in ipairs(Crew()) do
+		if type(m) == "table" and m.role == "lock" and not m.me and m.key ~= W.myKey then out[#out + 1] = m end
+	end
+	return out
+end
+
+local function shardList(list)
+	local total, known, parts = 0, false, {}
+	for _, m in ipairs(list) do
+		local n = N(m.shards)
+		if n and n >= 0 then
+			total, known = total + n, true
+			parts[#parts + 1] = StateMod.crewName(m.name) .. " " .. math.floor(n)
+		elseif m.app ~= false then
+			parts[#parts + 1] = StateMod.crewName(m.name) .. " ?"
+		end
+	end
+	return known and math.floor(total) or nil, parts
+end
+
+function D.FuelInfo()
+	local o = dr("opts")
+	local low = N(type(o) == "table" and o.lowShards) or 3
+	local n, tip
+	local each = W.L[" Each summon uses one."]
+	if RaidMode() or not IsWarlock() then
+		local list = RaidMode() and (D.RaidSummoners and D.RaidSummoners() or {}) or crewLocks()
+		local parts
+		n, parts = shardList(list)
+		if n then
+			if #parts > 1 then
+				tip = W.Lf("Soul Shards: your summoners %s (%s).", n, table.concat(parts, ", ")) .. each
+			else
+				tip = W.Lf("Soul Shards: your summoners %s.", n) .. each
+			end
+		end
+	else
+		local mine = N(dr("Shards"))
+		n = mine and mine >= 0 and math.floor(mine) or nil
+		local crewN, parts = shardList(crewLocks())
+		if n then
+			if crewN then
+				tip = W.Lf("Soul Shards: you %s · crew %s (%s).", n, crewN, table.concat(parts, ", ")) .. each
+			else
+				tip = W.Lf("Soul Shards: you %s.", n) .. each
+			end
+		end
+	end
+	if not n then return nil, "off", W.L["Soul Shards: not known yet."] .. each, 0 end
+	local colour = (n <= low and "red") or (n <= 2 * low and "amber") or "accent"
+	return n, colour, tip, math.min(1, n / 20)
+end
+
+-- (3.0) D.OpenHeaderState([out]) -> what the header says, or nil: it shows only while the driver is open for riders, or is held up by
+-- the crew. tone is what it means; the colours stand in the drawing.
+local function openData(out)
+	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then return nil end
+	if D.SheetOpen and D.SheetOpen() then return nil end
+	local reason = dr("AutoPauseReason")
+	if reason == "crew" then
+		out.kind, out.tone, out.title, out.sub = "crew", "bad", W.L["RIDERS CANNOT SEE YOU: crew not complete."], nil
+		out.invite = offer("invite", "invite", W.L["Invite my crew"], W.L["Fills in /invite for each saved crew member not in your group yet."])
+		out.find = offer("find", "find", W.L["Find clickers"], W.L["Open the Clickers tab to find players who offered to click."])
+		return out
+	end
+	if IsPaused() or reason ~= nil then return nil end
+	if dr("CrewOnCall") == true then
+		out.kind, out.tone, out.title, out.sub, out.find = "oncall", "waiting", W.L["RIDERS SEE YOU AS BUSY: crew on call"], nil, nil
+		out.invite = offer("invite", "invite", W.L["Invite my crew"], W.L["Fills in /invite for each saved crew member not in your group yet."])
+		return out
+	end
+	if dr("CrewParked") == true or dr("LastRide") == true then return nil end
+	if not IsWarlock() and #List("Summoners") == 0 then return nil end
+	local BZ = W.BusyZones
+	local s = type(BZ) == "table" and call(BZ.Summary, "asking") or nil -- (the asking count is all this header shows)
+	local asking = math.floor(type(s) == "table" and N(s.asking) or 0)
+	out.kind, out.tone, out.invite, out.find = "open", "good", nil, nil
+	out.title = W.Lf("YOU ARE OPEN in %s for %s", W.PlaceLabel(Dest()), money(LivePrice())) -- (status truth) not "riders see you": unknown here
+	out.sub = asking >= 1 and W.Plural(asking, "%d rider asked for a ride in the last 10 minutes", "%d riders asked for a ride in the last 10 minutes") or nil
+	return out
+end
+D.OpenHeaderState = function(out) return openData(out or {}) end
+
+local function goalChar()
+	local c = dr("char")
+	if type(c) == "table" then return c end
+	return Char()
+end
+
+function D.GoalCopper()
+	local c = goalChar()
+	local g = 0
+	if type(c) == "table" then g = N(c.goal) or 0 end
+	if g > 0 then return math.floor(g + 0.5) end
+	return 0
+end
+
+-- D.ShiftGoalState([sum, forCard, out]) -> { goal, earned, fraction, reached, leftText, rightText }, or nil without a goal.
+-- sum: a shift's own numbers (Shift complete); forCard: also when that shift ended on another day; out: filled again
+function D.ShiftGoalState(sum, forCard, out)
+	local goal = D.GoalCopper()
+	if goal <= 0 then return nil end
+	local s = sum
+	if type(s) ~= "table" then
+		s = dr("ShiftSummary")
+		if type(s) == "table" and forCard ~= true and not IsOpen() and N(s.stop) and type(DR.ServerDay) == "function" then
+			local stopDay = call(DR.ServerDay, N(s.stop))
+			local curDay = call(DR.ServerDay)
+			if N(stopDay) and N(curDay) and stopDay < curDay then s = nil end
+		end
+	end
+	local earned = 0
+	if type(s) == "table" then
+		earned = math.max(0, math.floor((N(s.copper) or 0) + (N(s.crewCopper) or 0) + 0.5))
+	end
+	local reached = earned >= goal
+	local fraction = 0
+	if reached then
+		fraction = 1
+	elseif earned > 0 then
+		fraction = math.min(1, earned / goal)
+	end
+	out = out or {}
+	out.goal, out.earned, out.fraction, out.reached = goal, earned, fraction, reached
+	out.leftText = W.Lf("Tonight: %s", money(goal))
+	local goalRowReached = W.L["Goal reached"]
+	out.rightText = reached and goalRowReached or W.Lf("%s of %s", earned > 0 and money(earned) or "0g", money(goal))
+	return out
+end
+
+function D.ShiftGoalText(sum)
+	local st = D.ShiftGoalState(sum, true)
+	if not st then return nil, false end
+	return st.rightText, st.reached
+end
+
+-- something on the page waits for the driver: a rider, a card about one, an invitation
+local function busyNow()
+	local unpaid = dr("LeftUnpaidList")
+	if type(unpaid) == "table" and #unpaid > 0 then return true end
+	local left = dr("LeftEarlyList")
+	if type(left) == "table" and #left > 0 then return true end
+	if type(DR.scrollAbuse) == "table" then
+		for _, a in pairs(DR.scrollAbuse) do
+			if type(a) == "table" and not a.dismissed then return true end
+		end
+	end
+	if type(DR.customers) == "table" and next(DR.customers) ~= nil then return true end
+	if type(W.CommunityInvite) == "function" and W.CommunityInvite() ~= nil then return true end
+	return false
+end
+
+
+local PIONEER_TARGET = 420
+local function pioneerRaceText()
+	if D.Role() ~= "driver" then return nil end
+	local ch = Char()
+	if ch and ch.pioneerRaceHidden == true then return nil end
+	local left = N(W.PIONEER_LEFT) or 0
+	if left <= 0 then return nil end
+	if type(W.IsPioneer) == "function" then
+		local me = (type(W.Me) == "function" and call(W.Me)) or W.myKey
+		if me and call(W.IsPioneer, me, "driver") == true then return nil end
+	end
+	local life = dr("Stats")
+	local paidRides = type(life) == "table" and (N(life.rides) or 0) or 0
+	if paidRides < 1 then return nil end
+	local info = dr("RankInfo")
+	local count = type(info) == "table" and (N(info.n) or 0) or (N(dr("RankCount")) or 0)
+	if count >= PIONEER_TARGET then return nil end
+	local total = N(W.PIONEER_PLACES) or 100
+	local first = W.Lf("Pioneer Driver: %d of %d confirmed summons.", count, PIONEER_TARGET)
+	local second = W.Plural(left, "%d of %d place was left when this version came out.", "%d of %d places were left when this version came out.", total)
+	return first, second
+end
+
+-- Closed and never set up: "Sell summons with Wuber" (a Warlock), "Run a summoning service"
+-- (any other class: a Warlock friend or your own Warlock casts)
+local WELCOME = W.LWords(function() return {
+	lock = {
+		title = W.L["Sell summons with Wuber"],
+		sub = W.L["Riders find you on the map and in chat. Wuber invites them, whispers and reads the trade: you press one big button."],
+		points = { W.L["You set your own price (50s or more)"], W.L["Drive with friends or multibox"], W.L["Nothing goes in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off)"] },
+	},
+	other = {
+		title = W.L["Run a summoning service"],
+		sub = W.L["Any class can run it: a Warlock friend or your own Warlock casts, you invite riders, set the price and press one big button."],
+		points = { W.L["A Warlock friend or your own Warlock summons"], W.L["Riders pay the Warlock who summons them"], W.L["Raid summons at no charge for your own raid too"] },
+	},
+} end)
+
+-- "Start your own service?": a Warlock who clicked 25 portals for others and never drove, until it is put away
+local function ownServiceNudgeShown()
+	if not IsWarlock() then return false end
+	local ch = Char()
+	if not ch or ch.ownServiceNudged == true then return false end
+	if IsOpen() or ch.drive == true or ch.wizard == true then return false end
+	if type(ch.rank) == "table" and (N(ch.rank.n) or 0) > 0 then return false end
+	local life = dr("Stats")
+	if type(life) == "table" and (N(life.rides) or 0) > 0 then return false end
+	local clicks = type(W.ClickTotal) == "function" and (N(call(W.ClickTotal)) or 0) or 0
+	return clicks >= 25
+end
+
+
+local function fuelData(out)
+	local n, colour, tip, share = D.FuelInfo()
+	out.count, out.colour, out.tip, out.share, out.low = n, colour, tip, share, colour == "red"
+	out.words = n and W.Plural(n, "%d shard", "%d shards") or ""
+	return out
+end
+
+local function goalData(out)
+	if RaidMode() or D.Role() ~= "driver" then return nil end
+	local st = D.ShiftGoalState(nil, nil, out)
+	if not st then return nil end
+	out.title, out.value, out.share, out.tipTitle = st.leftText, st.rightText, st.fraction, W.L["Tonight's goal"]
+	return out
+end
+
+local function tenMoreData(out, at)
+	local info = D.TenMoreInfo(at)
+	if not info then return nil end
+	out.mode, out.again, out.close = info.mode, nil, nil
+	if info.mode == "offer" then
+		out.text = W.Lf("Busy hour in %d min", info.mins or 15)
+		out.again = offer("tenMore", "tenMore", W.L["Just 10 more minutes"])
+	elseif info.mode == "counting" then
+		out.text = W.Lf("Staying %d:%02d", math.floor(info.left / 60), info.left % 60)
+	else
+		local rides, copper = N(info.rides) or 0, N(info.copper) or 0
+		if rides > 0 then
+			out.text = W.Plural(rides, "In those ten minutes: %d rider, %s. Another ten?", "In those ten minutes: %d riders, %s. Another ten?", copper > 0 and money(copper) or "0c")
+		else
+			out.text = W.L["Nobody this time. Thanks for staying."]
+		end
+		out.again = offer("another", "tenMore", W.L["Another ten"])
+		out.close = offer("stop", "stop", W.L["Close"])
+	end
+	return out
+end
+
+-- (2.6.4, step 02b) The waiting room, while the driver is open and nobody is there. (2.5.1) A hosting driver may close the window:
+-- the big button stays on screen and keeps hosting, unless "Big button on screen" is "Only in Wuber".
+local function stayData(out)
+	if #StateMod.Queue() > 0 then return nil end
+	local all = D.StayLine(false)
+	if not all then return nil end
+	local first, more = all:match("^(.-)\n\n(.+)$")
+	out.text, out.more = first or all, more and more:gsub("\n\n", "\n") or nil
+	local db = W.db and W.db.drive
+	local b = type(db) == "table" and type(db.button) == "table" and db.button or nil
+	out.tip = b and b.shown == false and W.L["Keep this window open to summon. The big button is set to show only in Wuber."]
+		or W.L["You can close this window. The big button stays on screen and keeps hosting."]
+	return out
+end
+
+-- (2.6.4) The five ticks of a driver whom nobody has paid yet
+local function shiftData(out)
+	if RaidMode() or D.Role() ~= "driver" then return nil end
+	local ticks = dr("FirstShiftTicks")
+	if type(ticks) ~= "table" or #ticks == 0 then return nil end
+	out.title, out.done, out.next = W.L["Your first shift"], 0, nil
+	local rows = out.rows or {}
+	out.rows = rows
+	for i, tk in ipairs(ticks) do
+		local row = rows[i] or {}
+		rows[i] = row
+		row.id, row.text, row.done = tk.id or i, S(tk.label) or "", tk.done == true
+		if row.done then out.done = out.done + 1 elseif not out.next then out.next = row.id end
+	end
+	for i = #rows, #ticks + 1, -1 do rows[i] = nil end
+	return out
+end
+
+local function pioneerData(out)
+	local first, second = pioneerRaceText()
+	if not first then return nil end
+	out.text, out.sub = first, second
+	out.close = offer("hidePioneer", "hidePioneer", W.L["Close"], W.L["Hide this Pioneer Driver progress line for this character."])
+	return out
+end
+
+local function welcomeData(out)
+	local lock = IsWarlock() and true or false
+	local w = lock and WELCOME.lock or WELCOME.other
+	out.kind, out.title, out.sub = lock and "lock" or "other", w.title, w.sub
+	out.points = lines(out.points, w.points[1], w.points[2], w.points[3])
+	out.needTitle = W.L["What you need"]
+	out.needs = lines(out.needs, W.L["A Warlock of level 20+ who knows the summoning spell"], W.L["Two clickers in the group"], W.L["A price"])
+	out.go = offer("setup", "setup", W.L["Set up driving"], lock
+		and W.L["Three short steps: who summons with you, your crew, then a quick check. No commands to type."]
+		or W.L["Three short steps: whose Warlock summons, your crew, then who casts. No commands to type."])
+	out.skip = nil
+	if not lock then
+		out.skip = offer("skip", "helpOnly", W.L["Just help a friend's summons"],
+			W.L["Any class can click a Warlock's portal. When a friend adds you to their crew, a card asks you to say yes; then Wuber calls you when it's time to click."])
+	elseif type(W.Advanced) == "function" and W.Advanced() then
+		out.skip = offer("skip", "console", W.L["Just open the console"],
+			W.L["Skip the setup. Open needs two others in your group: set up your crew any time from Crew."])
+	end
+	if lock and ownServiceNudgeShown() then
+		local n = out.nudgeKept or {}
+		out.nudgeKept, out.nudge = n, n
+		n.text = W.L["You know the job. Start your own service?"]
+		n.show = offer("nudgeShow", "nudgeShow", W.L["Show me"])
+		n.close = offer("nudgeClose", "nudgeClose", W.L["Close"])
+	else
+		out.nudge = nil
+	end
+	return out
+end
+
+local VIEWS = {
+	fuel = fuelData, open = openData, goal = goalData, tenmore = tenMoreData, stay = stayData,
+	shift = shiftData, pioneer = pioneerData, welcome = welcomeData,
+}
+function Mod.Data(arg, out)
+	local view = VIEWS[type(arg) == "table" and arg.view or arg]
+	if not view then return nil end
+	return view(out or {}, type(arg) == "table" and N(arg.now) or nil)
+end
+
+-- [acts]
+local function redraw()
+	if type(D.RefreshNow) == "function" then D.RefreshNow() end
+	return true
+end
+-- writes one of this character's settings, then draws again
+local function keep(key, value)
+	local ch = Char()
+	if not ch then return false, "character" end
+	ch[key] = value
+	return true
+end
+
+Mod.Acts = {
+	-- the next missing crew member's /invite in the chat box, for the player to send
+	invite = function()
+		dr("InviteMissingCrew")
+		return true
+	end,
+	-- the Clickers tab, also from the mini console while the window is closed
+	find = function()
+		local UI = W.UI
+		if not UI.IsShown() then
+			local may, why = UI.MayOpen("mini")
+			if not may then
+				toast(why == "cinematic" and W.L["Not during a cinematic."] or W.L["Not in combat."], "warn")
+				return false, why or "combat"
+			end
+		end
+		call(UI.Show, "Clickers")
+		return true
+	end,
+	tenMore = function()
+		if D.StartTenMore() then return true end
+		return false, "closed"
+	end,
+	-- the end of the ten minutes: stop taking riders
+	stop = function()
+		D.SetOnline(false)
+		if IsOpen() then return false, "riders" end -- (it asks first while riders are still there)
+		D.DelistOnOffline()
+		return true
+	end,
+	hidePioneer = function()
+		local ok, why = keep("pioneerRaceHidden", true)
+		redraw()
+		return ok, why
+	end,
+	setup = function()
+		D.ShowScreen("wizard")
+		return true
+	end,
+	console = function()
+		local ok, why = keep("welcomed", true)
+		D.Refresh()
+		return ok, why
+	end,
+	helpOnly = function()
+		toast(W.L["When a Warlock adds you to their crew, a card asks you to say yes"], "info")
+		return true
+	end,
+	nudgeClose = function()
+		local ok, why = keep("ownServiceNudged", true)
+		redraw()
+		return ok, why
+	end,
+	nudgeShow = function()
+		local ok, why = keep("ownServiceNudged", true)
+		keep("welcomed", false)
+		redraw()
+		return ok, why
+	end,
+}
+
+local GOAL_STEPS = { 20000, 50000, 100000, 200000, 500000, 0 }
+
+function D.SetGoalCopper(copper)
+	local g = math.max(0, math.floor((N(copper) or 0) + 0.5))
+	local c = goalChar()
+	if type(c) == "table" then
+		if g > 0 then c.goal = g else c.goal = nil end
+	end
+	if type(W.Fire) == "function" then W.Fire("SETTINGS", "drive.goal") end
+	if type(D.Refresh) == "function" then D.Refresh(true) end
+	return D.GoalCopper()
+end
+
+function D.CycleGoalCopper(clear)
+	if clear == true then return D.SetGoalCopper(0) end
+	local cur = D.GoalCopper()
+	local nextGoal = GOAL_STEPS[1]
+	for i, step in ipairs(GOAL_STEPS) do
+		if cur == step then
+			nextGoal = GOAL_STEPS[(i % #GOAL_STEPS) + 1]
+			break
+		end
+	end
+	return D.SetGoalCopper(nextGoal)
+end
+
+-- [draw]
+-- (the drawing below already asks the data half and runs its acts; it moves in here piece by piece)
+-- [end]
 
 -- (2.3; design 1 J, 2.6.0) The fuel gauge: the Soul Shard count and the soul shard picture (Media/soulshard, the
 -- maintainer's design C, still at every effects setting): "12" and the shard, white (red when it warns). The picture is
@@ -120,65 +649,6 @@ function D.FuelGauge(parent, w, h, px)
 	return g
 end
 
--- (2.3) The fuel gauge's number, colour, tip and fill (0..1). The number is my own
--- Soul Shards when I'm a Warlock selling, else the summoners' total (a runner who isn't a
--- Warlock; raid summons). Violet above 2 x lowShards, amber at or below it, red at or below
--- lowShards, grey "?" when nobody's count is known.
-local function crewLocks()
-	local out = {}
-	for _, m in ipairs(Crew()) do
-		if type(m) == "table" and m.role == "lock" and not m.me and m.key ~= W.myKey then out[#out + 1] = m end
-	end
-	return out
-end
-
-local function shardList(list)
-	local total, known, parts = 0, false, {}
-	for _, m in ipairs(list) do
-		local n = N(m.shards)
-		if n and n >= 0 then
-			total, known = total + n, true
-			parts[#parts + 1] = StateMod.crewName(m.name) .. " " .. math.floor(n)
-		elseif m.app ~= false then
-			parts[#parts + 1] = StateMod.crewName(m.name) .. " ?"
-		end
-	end
-	return known and math.floor(total) or nil, parts
-end
-
-function D.FuelInfo()
-	local o = dr("opts")
-	local low = N(type(o) == "table" and o.lowShards) or 3
-	local n, tip
-	local each = W.L[" Each summon uses one."]
-	if RaidMode() or not IsWarlock() then
-		local list = RaidMode() and (D.RaidSummoners and D.RaidSummoners() or {}) or crewLocks()
-		local parts
-		n, parts = shardList(list)
-		if n then
-			if #parts > 1 then
-				tip = W.Lf("Soul Shards: your summoners %s (%s).", n, table.concat(parts, ", ")) .. each
-			else
-				tip = W.Lf("Soul Shards: your summoners %s.", n) .. each
-			end
-		end
-	else
-		local mine = N(dr("Shards"))
-		n = mine and mine >= 0 and math.floor(mine) or nil
-		local crewN, parts = shardList(crewLocks())
-		if n then
-			if crewN then
-				tip = W.Lf("Soul Shards: you %s · crew %s (%s).", n, crewN, table.concat(parts, ", ")) .. each
-			else
-				tip = W.Lf("Soul Shards: you %s.", n) .. each
-			end
-		end
-	end
-	if not n then return nil, "off", W.L["Soul Shards: not known yet."] .. each, 0 end
-	local colour = (n <= low and "red") or (n <= 2 * low and "amber") or "accent"
-	return n, colour, tip, math.min(1, n / 20)
-end
-
 function D.PaintFuel(g)
 	if type(g) ~= "table" or not g.num then return end
 	ensureDrawHooks()
@@ -206,68 +676,6 @@ function D.PaintFuel(g)
 	g.wuberFuelCrystalOn = g.crystalOn
 end
 
--- The hero card's fill (the author's pick "06 v2"): a filled portal-violet card, bright at the top
--- left and deepening to night at the bottom right. Two rounded 9-slices lie over the dark
--- card: a violet one that fades left to right and a dark one that deepens top to bottom
--- (vertex gradients: SetGradient, or SetGradientAlpha on older clients, or a flat middle
--- shade). Shared with the floating big button (Drive_Button.lua's face).
--- D.HeroFill(frame, w, h, radius, sub) -> fill; fill:Paint(lit 0..1); fill:SetShown(on)
-do
-	local COL = { TL = 1, L = 1, BL = 1, T = 2, M = 2, B = 2, TR = 3, R = 3, BR = 3 }
-	local ROW = { TL = 1, T = 1, TR = 1, L = 2, M = 2, R = 2, BL = 3, B = 3, BR = 3 }
-	-- orient HORIZONTAL: a1 left, a2 right; VERTICAL: a1 bottom, a2 top (as the game has it)
-	local function ramp(t, orient, c, a1, a2)
-		local r, g, b = T.RGB(c)
-		local ok = false
-		if type(CreateColor) == "function" and t.SetGradient then
-			ok = pcall(t.SetGradient, t, orient, CreateColor(r, g, b, a1), CreateColor(r, g, b, a2))
-		end
-		if not ok and t.SetGradientAlpha then
-			ok = pcall(t.SetGradientAlpha, t, orient, r, g, b, a1, r, g, b, a2)
-		end
-		if not ok then t:SetVertexColor(r, g, b, (a1 + a2) / 2) end
-	end
-	local Fill = {}
-	Fill.__index = Fill
-	function Fill:Paint(lit)
-		lit = math.max(0, math.min(1, N(lit) or 1))
-		if self.lit == lit then return end
-		self.lit = lit
-		local w, h, r = self.w, self.h, self.r
-		local xs = { 0, r / w, 1 - r / w, 1 }
-		local ys = { 0, r / h, 1 - r / h, 1 }
-		local function violet(x) return lit * (0.95 - 0.78 * x) end -- across: lit to dim
-		local function night(y) return 0.6 * y end                    -- down: clear to dark
-		for k, t in pairs(self.violet.parts) do
-			ramp(t, "HORIZONTAL", "accent", violet(xs[COL[k]]), violet(xs[COL[k] + 1]))
-		end
-		for k, t in pairs(self.night.parts) do
-			ramp(t, "VERTICAL", "card", night(ys[ROW[k] + 1]), night(ys[ROW[k]]))
-		end
-	end
-	function Fill:SetShown(on)
-		self.violet:SetShown(on)
-		self.night:SetShown(on)
-	end
-	function D.HeroFill(frame, w, h, radius, sub)
-		sub = sub or 1
-		local f = setmetatable({ w = w, h = h, r = radius or 16 }, Fill)
-		f.violet = T.NineSlice(frame, "rounded", f.r, 0.25, "BACKGROUND", sub)
-		f.night = T.NineSlice(frame, "rounded", f.r, 0.25, "BACKGROUND", sub + 1)
-		f.parts = f.violet.parts -- (marks it a slice for the button's skin)
-		f:Paint(1)
-		return f
-	end
-end
-
--- the hero card follows the plan: lit violet for a click, an amber or red rim while waiting
--- or for the portal, dimmer while idle ({ glow, glow alpha, rim, rim alpha, how lit })
-local HERO = {
-	go = { "accent", 0.5, "glow", 0.95, 1 }, wait = { "amber", 0.22, "amber", 0.6, 0.75 },
-	alert = { "red", 0.4, "red", 0.85, 0.7 }, off = { "accent", 0.16, "glow", 0.3, 0.42 },
-}
-D.HERO_LOOK = HERO -- (the floating button's face reads the same table)
-
 -- Open state header: full-width card showing YOU ARE OPEN, RIDERS CANNOT SEE YOU, or RIDERS SEE YOU AS BUSY.
 function D.BuildOpenHeader(parent, width)
 	local w = width or SLOT_W
@@ -288,26 +696,11 @@ function D.BuildOpenHeader(parent, width)
 	local maxBtnW = math.floor((w - 24 - 8) / 2)
 	card.invite = T.Pill(card, W.L["Invite my crew"], "primary", 132, 26)
 	T.Box(card.invite.label, card.invite, { min = 100, max = maxBtnW, pad = 22, flow = true })
-	safeScript(card.invite, "OnClick", function() dr("InviteMissingCrew") end)
+	safeScript(card.invite, "OnClick", function() W.UI.Act(Mod, "invite") end)
 	T.Tip(card.invite, W.L["Invite my crew"], W.L["Fills in /invite for each saved crew member not in your group yet."])
 	card.find = T.Pill(card, W.L["Find clickers"], "dark", 120, 26)
 	T.Box(card.find.label, card.find, { min = 96, max = maxBtnW, pad = 22, flow = true })
-	safeScript(card.find, "OnClick", function()
-		local UI = W.UI
-		if not UI then return end
-		if UI.IsShown and not UI.IsShown() and UI.MayOpen then
-			local mayOpen, why = UI.MayOpen("mini")
-			if not mayOpen then
-				toast(why == "cinematic" and W.L["Not during a cinematic."] or W.L["Not in combat."], "warn")
-				return
-			end
-		end
-		if UI.Show then
-			call(UI.Show, "Clickers")
-		elseif UI.SelectTab then
-			UI.SelectTab("Clickers")
-		end
-	end)
+	safeScript(card.find, "OnClick", function() W.UI.Act(Mod, "find") end)
 	T.Tip(card.find, W.L["Find clickers"], W.L["Open the Clickers tab to find players who offered to click."])
 	card.invite:Hide()
 	card.find:Hide()
@@ -316,56 +709,11 @@ function D.BuildOpenHeader(parent, width)
 	return card
 end
 
-local OPEN_GREEN = { 0.24, 0.82, 0.48 }
-
-function D.OpenHeaderState()
-	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then return nil end
-	if D.SheetOpen and D.SheetOpen() then return nil end
-	local reason = dr("AutoPauseReason")
-	if reason == "crew" then
-		return {
-			kind = "crew",
-			colour = "red",
-			border = "red",
-			title = W.L["RIDERS CANNOT SEE YOU: crew not complete."],
-			invite = true,
-			find = true,
-		}
-	end
-	if IsPaused() or reason ~= nil then return nil end
-	if dr("CrewOnCall") == true then
-		return {
-			kind = "oncall",
-			colour = "amber",
-			border = "amber",
-			title = W.L["RIDERS SEE YOU AS BUSY: crew on call"],
-			invite = true,
-			find = false,
-		}
-	end
-	if dr("CrewParked") == true or dr("LastRide") == true then return nil end
-	if not IsWarlock() and #List("Summoners") == 0 then return nil end
-	local sub
-	local BZ = W.BusyZones
-	local s = type(BZ) == "table" and call(BZ.Summary, "asking") or nil -- (the asking count is all this header shows)
-	local asking = type(s) == "table" and N(s.asking) or nil
-	if asking and asking >= 1 then
-		sub = W.Plural(math.floor(asking), "%d rider asked for a ride in the last 10 minutes", "%d riders asked for a ride in the last 10 minutes")
-	end
-	return {
-		kind = "open",
-		colour = OPEN_GREEN,
-		border = OPEN_GREEN,
-		title = W.Lf("YOU ARE OPEN in %s for %s", W.PlaceLabel(Dest()), money(LivePrice())), -- (status truth) not "riders see you": unknown here
-		sub = sub,
-		invite = false,
-		find = false,
-	}
-end
-
+local TONES = { good = "coupon", waiting = "danger1", bad = "bad" }
+local headerNow = {}
 function D.PaintOpenHeader(card, width, small)
 	if not card then return false, 0 end
-	local spec = D.OpenHeaderState()
+	local spec = D.OpenHeaderState(headerNow)
 	if not spec then
 		card.wuberOpenSig = nil
 		card:Hide()
@@ -373,14 +721,14 @@ function D.PaintOpenHeader(card, width, small)
 	end
 	local w = width or SLOT_W
 	local sig = tostring(spec.kind) .. "|" .. tostring(spec.title) .. "|" .. tostring(spec.sub or "") .. "|"
-		.. tostring(spec.colour) .. "|" .. tostring(spec.border) .. "|" .. (spec.invite and "1" or "0") .. "|"
+		.. tostring(spec.tone) .. "|" .. (spec.invite and "1" or "0") .. "|"
 		.. (spec.find and "1" or "0") .. "|" .. tostring(w) .. "|" .. (small and "1" or "0") .. "|"
 		.. tostring(card.markShift or 0) .. "|" .. tostring(card.markTone or "")
 	if card.wuberOpenSig == sig and card.wuberOpenH and card:IsShown() then
 		return true, card.wuberOpenH
 	end
 	card:SetWidth(w)
-	if card.border and card.border.SetColor then card.border:SetColor(spec.border) end
+	if card.border and card.border.SetColor then card.border:SetColor(TONES[spec.tone]) end
 	local oneLine = spec.kind ~= "open"
 	local slimOpen = spec.kind == "open" and not small and not spec.sub
 	if T and T.SetFont then
@@ -402,7 +750,7 @@ function D.PaintOpenHeader(card, width, small)
 	card.title:SetPoint("TOPLEFT", card, "TOPLEFT", 12 + shift, -padY)
 	card.title:SetPoint("TOPRIGHT", card, "TOPRIGHT", -12 + shift, -padY)
 	card.title:SetText(spec.title)
-	card.title:SetTextColor(T.RGB(spec.kind == "open" and card.markTone or spec.colour)) -- (no green words beside a red or amber mark)
+	card.title:SetTextColor(T.RGB(spec.kind == "open" and card.markTone or TONES[spec.tone])) -- (no green words beside a red or amber mark)
 	if T.Fit then pcall(T.Fit, card.title) end
 	local titleH = math.max(oneLine and 18 or 14, math.ceil(N(T.Try(card.title, "GetStringHeight")) or (oneLine and 18 or 14)))
 	local hy = padY + titleH
@@ -417,8 +765,8 @@ function D.PaintOpenHeader(card, width, small)
 		card.sub:SetText("")
 		card.sub:Hide()
 	end
-	setShown(card.invite, spec.invite == true)
-	setShown(card.find, spec.find == true)
+	setShown(card.invite, spec.invite ~= nil)
+	setShown(card.find, spec.find ~= nil)
 	if spec.invite or spec.find then
 		hy = hy + 8
 		local bx = 12
@@ -654,33 +1002,6 @@ local function buildConsole(root)
 	return v
 end
 
--- Closed and never set up: "Sell summons with Wuber" (a Warlock), "Run a summoning service"
--- (any other class: a Warlock friend or your own Warlock casts)
-local WELCOME = W.LWords(function() return {
-	lock = {
-		title = W.L["Sell summons with Wuber"],
-		sub = W.L["Riders find you on the map and in chat. Wuber invites them, whispers and reads the trade: you press one big button."],
-		points = { W.L["You set your own price (50s or more)"], W.L["Drive with friends or multibox"], W.L["Nothing goes in chat without your click, except the short auto-reply to riders who ask in public and the Messages lines you switch on (Settings can turn the auto-reply off)"] },
-	},
-	other = {
-		title = W.L["Run a summoning service"],
-		sub = W.L["Any class can run it: a Warlock friend or your own Warlock casts, you invite riders, set the price and press one big button."],
-		points = { W.L["A Warlock friend or your own Warlock summons"], W.L["Riders pay the Warlock who summons them"], W.L["Raid summons at no charge for your own raid too"] },
-	},
-} end)
-
-local function ownServiceNudgeShown()
-	if not IsWarlock() then return false end
-	local ch = Char()
-	if not ch or ch.ownServiceNudged == true then return false end
-	if IsOpen() or ch.drive == true or ch.wizard == true then return false end
-	if type(ch.rank) == "table" and (N(ch.rank.n) or 0) > 0 then return false end
-	local life = dr("Stats")
-	if type(life) == "table" and (N(life.rides) or 0) > 0 then return false end
-	local clicks = type(W.ClickTotal) == "function" and (N(call(W.ClickTotal)) or 0) or 0
-	return clicks >= 25
-end
-
 local function buildWelcome(root)
 	local v = CreateFrame("Frame", nil, root)
 	v:SetAllPoints(root)
@@ -691,22 +1012,11 @@ local function buildWelcome(root)
 	v.nudge:SetPoint("TOP", v, "TOP", 0, -46)
 	v.nudge.close = T.RoundButton(v.nudge, "close", 20, "raised")
 	v.nudge.close:SetPoint("TOPRIGHT", v.nudge, "TOPRIGHT", -8, -8)
-	safeScript(v.nudge.close, "OnClick", function()
-		local ch = Char()
-		if ch then ch.ownServiceNudged = true end
-		if type(D.RefreshNow) == "function" then D.RefreshNow() end
-	end)
+	safeScript(v.nudge.close, "OnClick", function() W.UI.Act(Mod, "nudgeClose") end)
 	T.Tip(v.nudge.close, W.L["Close"], W.L["Close"])
 	v.nudge.showMe = T.Pill(v.nudge, W.L["Show me"], "primary", 84, 24)
 	v.nudge.showMe:SetPoint("RIGHT", v.nudge.close, "LEFT", -6, 0)
-	safeScript(v.nudge.showMe, "OnClick", function()
-		local ch = Char()
-		if ch then
-			ch.ownServiceNudged = true
-			ch.welcomed = false
-		end
-		if type(D.RefreshNow) == "function" then D.RefreshNow() end
-	end)
+	safeScript(v.nudge.showMe, "OnClick", function() W.UI.Act(Mod, "nudgeShow") end)
 	v.nudge.text = T.Para(v.nudge, "caption", "white", 182, "medium")
 	v.nudge.text:SetPoint("TOPLEFT", v.nudge, "TOPLEFT", 12, -6)
 	v.nudge:Hide()
@@ -742,7 +1052,7 @@ local function buildWelcome(root)
 	for _, l in ipairs(v.need.lines) do l.paraSlack = 1 end -- (2.9.0) even gaps, as the points above
 	-- (Design 2) the main button's place; the link under it ("Just open the console") takes the 12 under the page's foot
 	v.go = T.MainButton(v, W.L["Set up driving"], { foot = T.MAIN.foot + 30 + 6 })
-	safeScript(v.go, "OnClick", function() D.ShowScreen("wizard") end)
+	safeScript(v.go, "OnClick", function() W.UI.Act(Mod, "setup") end)
 	T.Tip(v.go, W.L["Set up driving"], function()
 		if IsWarlock() then return W.L["Three short steps: who summons with you, your crew, then a quick check. No commands to type."] end
 		return W.L["Three short steps: whose Warlock summons, your crew, then who casts. No commands to type."]
@@ -757,15 +1067,7 @@ local function buildWelcome(root)
 	v.skip.label:SetTextColor(T.RGB("muted"))
 	-- (2.9.0) the link's words follow the look (they stayed the first look's grey: unreadable on a light page)
 	if type(T.OnTheme) == "function" then T.OnTheme(v.skip.label, function() v.skip.label:SetTextColor(T.RGB("muted")) end) end
-	safeScript(v.skip, "OnClick", function()
-		if not IsWarlock() then
-			toast(W.L["When a Warlock adds you to their crew, a card asks you to say yes"], "info")
-			return
-		end
-		local c = Char()
-		if c then c.welcomed = true end
-		D.Refresh()
-	end)
+	safeScript(v.skip, "OnClick", function() W.UI.Act(Mod, IsWarlock() and "console" or "helpOnly") end)
 	T.Tip(v.skip, function() return IsWarlock() and W.L["Just open the console"] or W.L["Just help a friend's summons"] end, function()
 		if IsWarlock() then return W.L["Skip the setup. Open needs two others in your group: set up your crew any time from Crew."] end
 		return W.L["Any class can click a Warlock's portal. When a friend adds you to their crew, a card asks you to say yes; then Wuber calls you when it's time to click."]
@@ -996,7 +1298,7 @@ local function drawTenMore(v, y, t)
 		setShown(card.btn2, false)
 		card.btn1:SetStyle("dark")
 		card.btn1:SetLabel(W.L["Just 10 more minutes"])
-		safeScript(card.btn1, "OnClick", function() D.StartTenMore() end)
+		safeScript(card.btn1, "OnClick", function() W.UI.Act(Mod, "tenMore") end)
 		card.btn1:ClearAllPoints()
 		card.btn1:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -(10 + th + 8))
 		setShown(card.btn1, true)
@@ -1026,13 +1328,10 @@ local function drawTenMore(v, y, t)
 		local th = math.max(14, math.ceil(N(Try(card.text, "GetStringHeight")) or 14))
 		card.btn1:SetStyle("dark")
 		card.btn1:SetLabel(W.L["Close"])
-		safeScript(card.btn1, "OnClick", function()
-			D.SetOnline(false)
-			if not IsOpen() then D.DelistOnOffline() end
-		end)
+		safeScript(card.btn1, "OnClick", function() W.UI.Act(Mod, "stop") end)
 		card.btn2:SetStyle("primary")
 		card.btn2:SetLabel(W.L["Another ten"])
-		safeScript(card.btn2, "OnClick", function() D.StartTenMore() end)
+		safeScript(card.btn2, "OnClick", function() W.UI.Act(Mod, "tenMore") end)
 		card.btn1:ClearAllPoints()
 		card.btn1:SetPoint("TOPLEFT", card, "TOPLEFT", 12, -(10 + th + 8))
 		setShown(card.btn1, true)
@@ -1140,21 +1439,6 @@ local function drawFirstShift(card, ticks, hasBad, ly)
 	return ly
 end
 
-local function hasActiveAlertOrQueue()
-	local unpaid = dr("LeftUnpaidList")
-	if type(unpaid) == "table" and #unpaid > 0 then return true end
-	local left = dr("LeftEarlyList")
-	if type(left) == "table" and #left > 0 then return true end
-	if type(DR.scrollAbuse) == "table" then
-		for _, a in pairs(DR.scrollAbuse) do
-			if type(a) == "table" and not a.dismissed then return true end
-		end
-	end
-	if type(DR.customers) == "table" and next(DR.customers) ~= nil then return true end
-	if type(W.CommunityInvite) == "function" and W.CommunityInvite() ~= nil then return true end
-	return false
-end
-
 local function hideFirstShiftCard(v)
 	if v.firstShift then shiftShown(v.firstShift, false) end
 end
@@ -1206,29 +1490,6 @@ local function readyTitle(card, hasBad, raid)
 	return 12 + math.max(16, math.ceil(N(T.Try(card.title, "GetStringHeight")) or 16))
 end
 
-local PIONEER_TARGET = 420
-local function pioneerRaceText()
-	if D.Role() ~= "driver" then return nil end
-	local ch = Char()
-	if ch and ch.pioneerRaceHidden == true then return nil end
-	local left = N(W.PIONEER_LEFT) or 0
-	if left <= 0 then return nil end
-	if type(W.IsPioneer) == "function" then
-		local me = (type(W.Me) == "function" and call(W.Me)) or W.myKey
-		if me and call(W.IsPioneer, me, "driver") == true then return nil end
-	end
-	local life = dr("Stats")
-	local paidRides = type(life) == "table" and (N(life.rides) or 0) or 0
-	if paidRides < 1 then return nil end
-	local info = dr("RankInfo")
-	local count = type(info) == "table" and (N(info.n) or 0) or (N(dr("RankCount")) or 0)
-	if count >= PIONEER_TARGET then return nil end
-	local total = N(W.PIONEER_PLACES) or 100
-	local first = W.Lf("Pioneer Driver: %d of %d confirmed summons.", count, PIONEER_TARGET)
-	local second = W.Plural(left, "%d of %d place was left when this version came out.", "%d of %d places were left when this version came out.", total)
-	return first, second
-end
-
 local function drawPioneerRace(v, y)
 	local first, second = pioneerRaceText()
 	if not first then
@@ -1241,11 +1502,7 @@ local function drawPioneerRace(v, y)
 		box:SetWidth(SLOT_W)
 		box.close = T.RoundButton(box, "close", 20, "raised")
 		box.close:SetPoint("TOPRIGHT", box, "TOPRIGHT", 0, 0)
-		safeScript(box.close, "OnClick", function()
-			local ch = Char()
-			if ch then ch.pioneerRaceHidden = true end
-			if type(D.RefreshNow) == "function" then D.RefreshNow() end
-		end)
+		safeScript(box.close, "OnClick", function() W.UI.Act(Mod, "hidePioneer") end)
 		T.Tip(box.close, W.L["Close"], W.L["Hide this Pioneer Driver progress line for this character."])
 		box.text = T.Text(box, "caption", "muted", "LEFT", "regular")
 		box.text:SetPoint("TOPLEFT", box, "TOPLEFT", 2, -2)
@@ -1267,94 +1524,6 @@ local function drawPioneerRace(v, y)
 	box:SetPoint("TOPLEFT", v.scroll.content, "TOPLEFT", PAD, -y)
 	box:Show()
 	return y + h + 6
-end
-
-local GOAL_STEPS = { 20000, 50000, 100000, 200000, 500000, 0 }
-
-local function goalChar()
-	local c = dr("char")
-	if type(c) == "table" then return c end
-	return Char()
-end
-
-function D.GoalCopper()
-	local c = goalChar()
-	local g = 0
-	if type(c) == "table" then g = N(c.goal) or 0 end
-	if g > 0 then return math.floor(g + 0.5) end
-	return 0
-end
-
-function D.SetGoalCopper(copper)
-	local g = math.max(0, math.floor((N(copper) or 0) + 0.5))
-	local c = goalChar()
-	if type(c) == "table" then
-		if g > 0 then c.goal = g else c.goal = nil end
-	end
-	if type(W.Fire) == "function" then W.Fire("SETTINGS", "drive.goal") end
-	if type(D.Refresh) == "function" then D.Refresh(true) end
-	return D.GoalCopper()
-end
-
-function D.CycleGoalCopper(clear)
-	if clear == true then return D.SetGoalCopper(0) end
-	local cur = D.GoalCopper()
-	local nextGoal = GOAL_STEPS[1]
-	for i, step in ipairs(GOAL_STEPS) do
-		if cur == step then
-			nextGoal = GOAL_STEPS[(i % #GOAL_STEPS) + 1]
-			break
-		end
-	end
-	return D.SetGoalCopper(nextGoal)
-end
-
-function D.ShiftGoalState(sum, forCard)
-	local goal = D.GoalCopper()
-	if goal <= 0 then return nil end
-	local s = sum
-	if type(s) ~= "table" then
-		s = dr("ShiftSummary")
-		if type(s) == "table" and forCard ~= true and not IsOpen() and N(s.stop) and type(DR.ServerDay) == "function" then
-			local stopDay = call(DR.ServerDay, N(s.stop))
-			local curDay = call(DR.ServerDay)
-			if N(stopDay) and N(curDay) and stopDay < curDay then s = nil end
-		end
-	end
-	local earned = 0
-	if type(s) == "table" then
-		earned = math.max(0, math.floor((N(s.copper) or 0) + (N(s.crewCopper) or 0) + 0.5))
-	end
-	local reached = earned >= goal
-	local fraction = 0
-	if reached then
-		fraction = 1
-	elseif earned > 0 then
-		fraction = math.min(1, earned / goal)
-	end
-	local earnedText = "0g"
-	if earned > 0 then earnedText = money(earned) end
-	local rightText
-	if reached then
-		local goalRowReached = W.L["Goal reached"]
-		rightText = goalRowReached
-	else
-		rightText = W.Lf("%s of %s", earnedText, money(goal))
-	end
-	return {
-		goal = goal,
-		earned = earned,
-		fraction = fraction,
-		reached = reached,
-		leftText = W.Lf("Tonight: %s", money(goal)),
-		rightText = rightText,
-	}
-end
-
-function D.ShiftGoalText(sum)
-	local st = D.ShiftGoalState(sum, true)
-	if not st then return nil, false end
-	return st.rightText, st.reached
 end
 
 function D.BuildGoalBar(parent, width)
@@ -1474,7 +1643,7 @@ Mod.drawStayCard = drawStayCard
 Mod.drawTenMore = drawTenMore
 Mod.FLAT = FLAT
 Mod.HERO = HERO
-Mod.hasActiveAlertOrQueue = hasActiveAlertOrQueue
+Mod.hasActiveAlertOrQueue = busyNow
 Mod.hideFirstShift = hideFirstShift
 Mod.hideFirstShiftCard = hideFirstShiftCard
 Mod.layStatus, Mod.planStatus = StateMod.layStatus, StateMod.planStatus -- (UI.Driver.State's; kept under their old names)
