@@ -1,0 +1,29 @@
+-- Settings: Sound and effects (UI.Settings.Rows, Mod.Data "sound").
+local function to(id)
+	return function(g)
+		local st = g.UI.settings
+		local r = g.W.Mod("UI.Settings.Rows").Shown("sound").rows[id]
+		if r == r.group.rows[1] and r.group.head then r = r.group.head end -- (with its heading)
+		st.scrollTarget = math.max(st.scrollMin or 0, math.min(st.scrollMax or 0, st.scroll + st.clip:GetTop() - r:GetTop() - 8))
+		g.wait(2)
+	end
+end
+return {
+	id = "setrows_sound", title = "Settings: Sound and effects", side = "settings",
+	words = { folded = 110, unfolded = 130 }, -- (a page of settings says what each of them does)
+	files = { "UI/Settings/Rows.lua" },
+	open = function(g) g.UI.OpenSettings("sound") end,
+	frame = function(g) return g.UI.settings.sound end,
+	data = function(g)
+		local d = g.data or {}
+		g.W.db.driverSounds, g.W.db.fx = d.sounds, d.fx
+		g.env.C_CVar = setmetatable({ GetCVar = function(name) if name == "nameplateShowFriends" then return d.plates and "1" or "0" end end }, { __index = g.env.C_CVar })
+		if d.pioneer then g.W.PIONEERS = { riders = { [g.W.Ruleset() or "here"] = { g.W.Me() } }, drivers = {} } end
+	end,
+	states = {
+		{ id = "sounds", shows = { "Sounds", "Driver sounds", "Fares only", "Zensunim ping" } },
+		{ id = "effects", title = "friendly nameplates are off", after = to("fx"), shows = { "Effects", "Light", "Reduce motion", "Badges over heads", "Turn on friendly nameplates" } },
+		{ id = "effects_on", title = "friendly nameplates are on, light effects, emblems", data = { plates = true, fx = "light", sounds = "fares", pioneer = true }, after = to("fx"),
+			shows = { "Badges over heads", "Crowns, badges and Pioneer emblems over nameplates.", "Christmas hat" } },
+	},
+}
