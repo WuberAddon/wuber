@@ -8545,15 +8545,21 @@ function World:addClient(name, opts)
 	if H.onApi then H.onApi(client, api) end -- (perf-audit --own: before the namespaces hide behind their proxies)
 
 	-- namespaces (C_Map...): reads are noted, like globals
+	local usedApi = H.used.api
 	for k, v in pairs(api) do
 		if type(k) == "string" and (k:match("^C_") or k == "OpenMapAPI" or k == "ChatFrameUtil" or k == "Enum") and type(v) == "table" then
 			local inner = v
+			local prefix = k .. "."
 			api[k] = setmetatable({}, {
 				__index = function(_, f)
 					local x = inner[f]
 					if type(f) == "string" then
-						if x ~= nil then H.noteUse("api", k .. "." .. f, nil, 2)
-						else local who = H.caller(2) if who then H.missingGlobals[k .. "." .. f] = who end end
+						local full = prefix .. f
+						if x ~= nil then
+							if usedApi[full] == nil then H.noteUse("api", full, nil, 2) end
+						else
+							local who = H.caller(2) if who then H.missingGlobals[full] = who end
+						end
 					end
 					return x
 				end,
@@ -8572,7 +8578,7 @@ function World:addClient(name, opts)
 	local slow = function(_, k)
 		local v = api[k]
 		if v ~= nil then
-			if H.used.api[k] == nil and type(k) == "string" then H.noteUse("api", k, nil, 2) end
+			if usedApi[k] == nil and type(k) == "string" then H.noteUse("api", k, nil, 2) end
 			if client.envReady then fast[k] = v end
 			return v
 		end
@@ -8645,6 +8651,15 @@ function World:addClient(name, opts)
 	if client.locale and self.localeLayer and H.locales then H.locales.install(client) end
 	if H.onEnv then H.onEnv(client, env, fast, api) end -- (perf-audit --own: the finished globals, before any addon loads)
 	if H.taint then H.taint.snap(client) end -- (tests/fakegame/taint-allow.lua) what the game owns, before any addon loads
+	-- Wrap client.api so test overrides after login (c.api.Foo = ...) invalidate fast[k] cleanly.
+	client.rawApi = api
+	client.api = setmetatable({}, {
+		__index = api,
+		__newindex = function(_, k, v)
+			api[k] = v
+			fast[k] = nil
+		end,
+	})
 	client.envReady = true
 
 	-- load the addons as the client does: every file of each TOC, called with (name, namespace)
@@ -9385,8 +9400,8 @@ do
 	-- called once per client, after the game's world is built and before any addon loads
 	function TG.snap(client)
 		local snap = { tables = {}, refs = {}, widgets = {}, names = {} }
-		for k, v in pairs(client.api) do
-			if type(v) == "table" and not isWidget(v) and v ~= client.api then snap.tables[k] = copy(v) snap.refs[k] = v end
+		for k, v in pairs(client.rawApi or client.api) do
+			if type(v) == "table" and not isWidget(v) and v ~= client.rawApi and v ~= client.api then snap.tables[k] = copy(v) snap.refs[k] = v end
 		end
 		for _, obj in ipairs(client.widgets) do snap.widgets[obj] = true S[obj].isGameSnap = true end
 		client.taintSnap = snap
