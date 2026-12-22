@@ -2,8 +2,9 @@
 -- Purpose: Azeroth Wrapped, the monthly recap's numbers (pure): rides, places, time and flights
 --   saved, favourite driver, longest hop, new places, streak, tier, and the driver's month.
 -- API: Core.Wrapped.Month, Core.Wrapped.Range, Core.Wrapped.MonthName, Core.Wrapped.Key,
---   Core.Wrapped.Week, Core.Wrapped.WeekRange, Core.Wrapped.WeekKey
--- Internals: monthRange, weekRange, tripsIn, scanRides, driverMonth
+--   Core.Wrapped.Week, Core.Wrapped.WeekRange, Core.Wrapped.WeekKey, Core.Wrapped.Due, Core.Wrapped.Months,
+--   Core.Wrapped.MarkSeen, Core.Wrapped.Kept
+-- Internals: monthRange, weekRange, tripsIn, scanRides, driverMonth, today, lastMonth
 -- Uses: (none)
 -- Later: (none)
 -- Events: listens (none); fires (none)
@@ -24,8 +25,13 @@
 --     medals (names of the medals earned that week, oldest first), summons (payments the earnings log took),
 --     riders (different riders among them), gold (copper taken), empty (true: no ride, medal or summon) } or nil without saved data.
 --     WeekRange(at) -> that week's first second and the next week's; WeekKey(at) -> its key.
+--   (3.0.0) WrappedMod.Due() -> year, month, recap: the month whose card is due now (the month before, in the first 10
+--     days of a month, 3 rides or more, not seen yet), else nil. Months() -> the last 6 months with rides or driving, newest
+--     first: { { year, month, recap } }. MarkSeen(year, month): its card was shown, never again for that month.
+--     Kept() -> what is saved about the recaps: W.db.wrapped = { seen = "2026-10", shared = { [key] = time } }.
 -- Reads W.db.rides (the rider's trips, newest last) and W.db.drive.log (the driver's lines
--- "time,copper,name,dest,how,price" and, from 2.3.0, log.cut shift entries). Stores nothing.
+-- "time,copper,name,dest,how,price" and, from 2.3.0, log.cut shift entries). Every reading here stores nothing;
+-- only MarkSeen and Kept write (W.db.wrapped).
 
 local _, W = ...
 local Mod = W.Module("Core.Wrapped", {})
@@ -263,6 +269,60 @@ function Mod.Month(year, month)
 	out.capped = #all >= 100 and type(first) == "table" and (num(first.at) or 0) > a or false
 	out.driver = driverMonth(a, b)
 	return out
+end
+
+---------------------------------------------------------------------------
+-- (3.0.0) Which month's card is due, and which months can be opened (was in UI.Rider.Wrapped)
+---------------------------------------------------------------------------
+
+local DUE_DAYS, DUE_RIDES, OPEN_MONTHS = 10, 3, 6
+
+local function today()
+	if type(date) ~= "function" then return nil end
+	local ok, t = pcall(date, "*t")
+	if ok and type(t) == "table" and t.year then return t end
+	return nil
+end
+
+local function lastMonth(y, m)
+	if m <= 1 then return y - 1, 12 end
+	return y, m - 1
+end
+
+function Mod.Due()
+	local t = today()
+	if not t or t.day > DUE_DAYS or type(W.db) ~= "table" then return nil end
+	local y, m = lastMonth(t.year, t.month)
+	local seen = type(W.db.wrapped) == "table" and W.Str(W.db.wrapped.seen) or nil
+	if seen and seen >= Mod.Key(y, m) then return nil end
+	local r = Mod.Month(y, m)
+	if not r or r.rides < DUE_RIDES then return nil end
+	return y, m, r
+end
+
+function Mod.Months()
+	local t = today()
+	local out = {}
+	if not t then return out end
+	local y, m = t.year, t.month
+	for _ = 1, OPEN_MONTHS do
+		y, m = lastMonth(y, m)
+		local r = Mod.Month(y, m)
+		if r and (r.rides > 0 or r.driver) then out[#out + 1] = { year = y, month = m, recap = r } end
+	end
+	return out
+end
+
+function Mod.Kept()
+	if type(W.db) ~= "table" then return nil end
+	if type(W.db.wrapped) ~= "table" then W.db.wrapped = {} end
+	if type(W.db.wrapped.shared) ~= "table" then W.db.wrapped.shared = {} end
+	return W.db.wrapped
+end
+
+function Mod.MarkSeen(year, month)
+	local d = Mod.Kept()
+	if d then d.seen = Mod.Key(year, month) end
 end
 
 ---------------------------------------------------------------------------

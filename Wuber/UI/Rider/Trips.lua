@@ -82,6 +82,32 @@ end
 local tr = { cells = {}, rows = {}, seen = nil, scroll = 0, scrollTarget = 0 }
 UI.trips = tr -- for tests
 
+-- [acts]
+-- (3.0.0) What an opening of the page writes, and nothing the page draws does: medals whose rule holds now are recorded, with
+-- their celebration (W.CheckMilestones: only new ones, so an earned one never locks again), and the month whose Wrapped card
+-- is due is asked for once and marked as seen. visit: what this opening found.
+local visit = {}
+
+Mod.Acts = {
+	-- the page came into view
+	open = function()
+		visit.asked, visit.year, visit.month = nil, nil, nil
+		return Mod.Acts.look()
+	end,
+	-- the same page, now with everything on (Simple shows no Wrapped card, so it uses none up)
+	look = function()
+		local CW = W.Mod("Core.Wrapped")
+		if not visit.asked and W.Advanced() and type(CW) == "table" then
+			visit.asked = true
+			visit.year, visit.month = CW.Due()
+			if visit.year then CW.MarkSeen(visit.year, visit.month) end
+		end
+		W.CheckMilestones()
+		return true
+	end,
+}
+-- [end]
+
 ---------------------------------------------------------------------------
 -- Building
 ---------------------------------------------------------------------------
@@ -343,7 +369,7 @@ function UI.BuildTrips(body)
 
 	safeScript(body, "OnShow", function()
 		tr.fresh = true
-		tr.wrapChecked = false
+		UI.Act(Mod, "open")
 		UI.UpdateTrips()
 	end)
 	-- the smooth scroll
@@ -656,14 +682,7 @@ local function fillRound8(top)
 			tr.wrapCard:Hide()
 			tr.wrapChip:Hide()
 		else
-			local y, m = nil, nil
-			if tr.fresh or not tr.wrapChecked then
-				tr.wrapChecked = true
-				y, m = WR.Due()
-				if y then WR.MarkSeen(y, m) tr.wrapDue = { y, m } else tr.wrapDue = nil end
-			elseif tr.wrapDue then
-				y, m = tr.wrapDue[1], tr.wrapDue[2]
-			end
+			local y, m = visit.year, visit.month
 			if y and tr.wide then
 				-- unfolded: at the foot of the side pane
 				tr.wrapCard:SetMonth(y, m)
@@ -1002,15 +1021,6 @@ end
 
 function UI.UpdateTrips()
 	if not tr.body then return end
-	-- (round 13, I12) a milestone whose rule holds now is recorded first, by the recorder with its
-	-- celebration (it fires only for new ones), so W.db.milestones is the one source and an earned
-	-- one never locks again. Before anything is drawn, and its MILESTONE redraws nothing: a redraw
-	-- inside this one would take the first visit's Wrapped card away (MarkSeen already done)
-	if type(W.CheckMilestones) == "function" and not tr.recording then
-		tr.recording = true
-		pcall(W.CheckMilestones)
-		tr.recording = false
-	end
 	local st = stats()
 	fillLevel(st)
 	fillHero(st)
@@ -1068,13 +1078,16 @@ function UI.UpdateTrips()
 end
 
 W.Listen("MILESTONE", function()
-	if tr.body and tr.body:IsVisible() and not tr.recording then UI.UpdateTrips() end
+	if tr.body and tr.body:IsVisible() then UI.UpdateTrips() end
 end)
 W.Listen("RAINCHECK", function()
 	if tr.body and tr.body:IsVisible() then UI.UpdateTrips() end
 end)
 W.Listen("SETTINGS", function(key)
-	if key == "advanced" and tr.body and tr.body:IsVisible() then UI.UpdateTrips() end
+	if key == "advanced" and tr.body and tr.body:IsVisible() then
+		UI.Act(Mod, "look")
+		UI.UpdateTrips()
+	end
 end)
 W.Listen("RESIZE", function()
 	if not tr.body then return end
