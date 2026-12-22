@@ -4,9 +4,9 @@
 local T = ...
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
-local function setup(screenW, scale)
+local function setup(screenW, scale, screenH)
 	local w = T.newWorld()
-	local r = T.rider(w, T.TESTCHAR, { screenW = screenW or 1365, screenH = 768 })
+	local r = T.rider(w, T.TESTCHAR, { screenW = screenW or 1365, screenH = screenH or 768 })
 	w:advance(15)
 	local W = r.W
 	local Mod = W.Mod("UI.Bird")
@@ -36,7 +36,8 @@ test("r24 B1: the Book pill sits alone on its row and inside the card, whatever 
 		local cr, p = H.rect(c), H.rect(c.book)
 		ok(p.l >= cr.l - 0.5 and p.l + p.w <= cr.l + cr.w + 0.5, "the pill is inside the card at '" .. word .. "' (" .. p.w .. " in " .. cw .. ")")
 		ok(cw >= 34 + 76 + 10, "wide enough for the pill at '" .. word .. "'")
-		ok(p.b - cr.b < 20 and ch - cr.h < 1, "no second row under Book at '" .. word .. "'")
+		ok(p.b - cr.b < 20, "no second row under Book at '" .. word .. "'")
+		ok(ch < 143 + 20, "no second row: the card stays " .. ch .. " high at '" .. word .. "'") -- (143: the card's usual height)
 	end
 	T.clean(w)
 end)
@@ -55,7 +56,10 @@ test("r24 B1: placement stays on screen at several UI scales and never overlaps 
 end)
 
 test("r24 B1: clear of the minimap cluster: other side of the map, then below", function()
-	local w, r, W, Mod = setup()
+	-- (3.0.0) the real flight map is 638 high and the card 143, so the place below the map needs a screen of 900; on one of
+	-- 768 there is none, and with both sides taken as well the card stays off the map and on the screen
+	for _, screenH in ipairs({ 900, 768 }) do
+	local w, r, W, Mod = setup(1365, nil, screenH)
 	w:advance(0.5)
 	local c, env = Mod.Card(), r.env
 	local map = env.TaxiFrame
@@ -63,8 +67,8 @@ test("r24 B1: clear of the minimap cluster: other side of the map, then below", 
 	-- (rec) near the top: the real TaxiFrame is 638 high, so centred on this 768-high screen it leaves no
 	-- room for the card below it (the case this test checks); the 384 x 512 fake one did
 	map:SetPoint("TOP", env.UIParent, "TOP", 0, -10)
-	map:SetHeight(580) -- (3.0.0) the card is 143 high now, not 74: again room for it below
 	local m = H.rect(map)
+	eq(m.h, 638, "as tall as the real one")
 	local function mini(l, b, wd, ht)
 		env.MinimapCluster:ClearAllPoints()
 		env.MinimapCluster:SetSize(wd, ht)
@@ -84,7 +88,10 @@ test("r24 B1: clear of the minimap cluster: other side of the map, then below", 
 		eq(side(), "left", "right blocked: left (map " .. m.l .. "," .. m.w .. "," .. m.b .. "," .. m.h .. ")")
 		mini(0, m.b, m.l + m.w + 230, m.h) -- covers both sides
 		local s = side()
-		eq(s, "below", "both sides blocked: below")
+		local cr = H.rect(c)
+		if screenH == 900 then eq(s, "below", "both sides blocked: below") else ok(not overlaps(cr, H.rect(map)), "both sides blocked, no room below: never on the map") end
+		ok(cr.l >= -0.5 and cr.b >= -0.5 and cr.l + cr.w <= 1365.5 and cr.b + cr.h <= screenH + 0.5, "on the screen")
 	end
 	T.clean(w)
+	end
 end)
