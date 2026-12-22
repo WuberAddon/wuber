@@ -41,6 +41,7 @@ test("bs4 rec04b (30s): summon ran out in the group, rider leaves 30s later: cle
 	local d = T.driver(w, T.ANITA)
 	local r = T.rider(w, "Wuber Rocks")
 	T.settle(w)
+	d.W.Drive.SetOpt("takeNextRider", false) -- (on, a CAST with no portal behind it, as w:summon makes, is taken back after 2 s)
 	r.W.db.autoAccept = false
 	T.goOnline(d)
 	r.W.RequestRide("anita lift")
