@@ -47,19 +47,18 @@ local PAD = RowsMod.PAD
 local S = RowsMod.S
 local TOP_H = RowsMod.TOP_H
 local WIN_W = RowsMod.WIN_W
-local btn = RowsMod.btn
-local buildDriving = RowsMod.buildDriving
-local buildDriving2 = RowsMod.buildDriving2
-local buildDriving3 = RowsMod.buildDriving3
-local keyRow = RowsMod.keyRow
-local optToggle = RowsMod.optToggle
+local btn = PagesMod.btn
+local buildDriving = PagesMod.buildDriving
+local buildDriving2 = PagesMod.buildDriving2
+local buildDriving3 = PagesMod.buildDriving3
+local keyRow = PagesMod.keyRow
+local optToggle = PagesMod.optToggle
 local buildRiding8 = RowsMod.buildRiding8
 local buildWindow8 = RowsMod.buildWindow8
-local sync8 = RowsMod.sync8
 local buttonRow = RowsMod.buttonRow
 local call = RowsMod.call
 local db = RowsMod.db
-local dopts = RowsMod.dopts
+local dopts = PagesMod.dopts
 local hiddenCount = RowsMod.hiddenCount
 local inCombat = RowsMod.inCombat
 local isWarlock = RowsMod.isWarlock
@@ -755,7 +754,7 @@ local function build(win)
 	local drive = makePage("driving", false)
 	st.drive = drive
 	st.secY.driving = { drive, 0 }
-	local dy = RowsMod.youDecideRow(drive, 6) -- (2.8.0) "You Drive, You Decide" asked again, at the top of Driving
+	local dy = PagesMod.youDecideRow(drive, 6) -- (2.8.0) "You Drive, You Decide" asked again, at the top of Driving
 	dy = optToggle(drive, dy, "autoInvite", W.L["Invite riders who whisper me"], W.L["Whispers and Wuber app requests."],
 		W.L["Invites whisperers and app requests, 1.5 s apart. A place you don't summon to waits in your list. Off: click a name to invite."])
 	st.notes = st.notes or {}
@@ -856,7 +855,7 @@ local function build(win)
 	dy = keyRow(drive, dy)
 	-- (2.8.2) Guild rides on the house: off by default; Drive.Net checks the guild roster as each ride is taken
 	dy = optToggle(drive, dy, "guildHouse", W.L["Guild rides on the house"], W.L["Riders from your own guild pay nothing. Everyone else pays your normal price."])
-	dy = RowsMod.resetEarningsRow(drive, dy)
+	dy = PagesMod.resetEarningsRow(drive, dy)
 	st.driveH = dy + 6
 	drive.baseH = st.driveH
 	pcall(drive.SetHeight, drive, st.driveH)
@@ -1141,6 +1140,15 @@ function UI.LayoutSettings()
 	return Mod.viewLayout()
 end
 
+-- every section's rows show their saved values: each section's file has its own sync
+local function sync8()
+	RowsMod.syncRiding()
+	PagesMod.syncDriving()
+	if LookMod.syncWidePages then LookMod.syncWidePages() end
+	RowsMod.syncUpdates()
+end
+RowsMod.sync8 = sync8 -- (the old name: it stood in UI.Settings.Rows)
+
 local TOGGLE_KEYS = { "advanced", "mapPins", "plates", "ballerShades", "ballerOthers", "glowMine", "glowOthers", "xmasHat", "myEmblem", "minimap", "sound", "soundMaster", "leadSound", "autoAccept", "autoLeave", "thankWhisper", "advertOnline", "starter", "reduceMotion", "groupFinder", "showDriverNotes", "listButtons", "heardSellers", "thankSellers", "acceptSeller", "onlyWhenOpened", "nextStop", "clickersBoard", "mageTip", "bgAlerts", "drive.autoInvite", "drive.guildHouse", "drive.wuberHourAuto", "drive.autoReply", "drive.autoPublic", "drive.acceptUnder", "drive.kickAfter", "drive.locked" }
 -- The controls show the saved values (something else may have changed them).
 function UI.UpdateSettings()
@@ -1215,7 +1223,6 @@ function UI.UpdateSettings()
 		st.keyRow.desc:SetText(k and W.Format(W.LC("key", "On %s"), k) or W.L["None set"])
 	end
 	sync8()
-	if LookMod.syncWidePages then LookMod.syncWidePages() end
 	local ch = type(W.Char) == "function" and call(W.Char)
 	local badge = type(ch) == "table" and S(ch.badge) or ""
 	local rm = type(T.ReduceMotion) == "function" and T.ReduceMotion() == true or false

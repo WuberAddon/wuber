@@ -68,11 +68,11 @@ end
 local function keyCapBroken()
 	local hit = false
 	local function rewrite(addon, f, text)
-		if addon ~= "Wuber" or not f:gsub("\\", "/"):find("UI/Settings/Rows.lua", 1, true) then return text end
-		-- (after every line that sets the cover up, so a fixed Rows.lua is broken the same way: keys on, propagate off, no OnShow reset)
+		if addon ~= "Wuber" or not f:gsub("\\", "/"):find("UI/Settings/Pages.lua", 1, true) then return text end
+		-- (after every line that sets the cover up, so a fixed Pages.lua is broken the same way: keys on, propagate off, no OnShow reset)
 		local find = 'safeScript(clear, "OnClick", function()'
 		local s, e = text:find(find, 1, true)
-		if not s then error("the broken copy's text is not in Rows.lua") end
+		if not s then error("the broken copy's text is not in Pages.lua") end
 		hit = true
 		return text:sub(1, s - 1) .. 'cap:EnableKeyboard(true) cap:SetPropagateKeyboardInput(false) cap:SetScript("OnShow", nil)\n\t' .. text:sub(s)
 	end

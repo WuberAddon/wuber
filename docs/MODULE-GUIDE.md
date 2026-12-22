@@ -228,10 +228,10 @@ Rider-facing screens: Home, Confirm/Booking, Ride progress, Payment/Tips, Done/S
 
 Settings panel, search, page navigation, and option rows/toggles/sliders. Read `Wuber/UI/Settings/Panel.lua`, `Wuber/UI/Settings/Pages.lua`, and `Wuber/UI/Settings/Rows.lua` first. Covered by `tests/ui/settings/` (including `tests/ui/settings/pages_test.lua`, `tests/ui/settings/rows_test.lua`, and `tests/ui/settings/find_test.lua`). Easy to get wrong: rows must not clip or overlap their controls in either folded (narrow) or unfolded (wide) mode.
 
-- `Wuber/UI/Settings/Rows.lua` (`UI.Settings.Rows`): Settings row builders (`UI.settings`), toggles, buttons, driving/riding options, and "Check my game".
+- `Wuber/UI/Settings/Rows.lua` (`UI.Settings.Rows`): Settings row builders (`UI.settings`), toggles, buttons, riding options, and "Check my game".
 - `Wuber/UI/Settings/ThemePicker.lua` (`UI.Settings.ThemePicker`): Settings Living Theme Picker (`UI.ThemePicker`) with live mini preview, particle intensity slider, Reduce Motion toggle, colourblind-safe toggle, and `/wuber theme test` showcase; the rows of "This window": window size and height, effects, realm type, language, streaming, wide pages, theme.
 - `Wuber/UI/Settings/Find.lua` (`UI.Settings.Find`): Settings "Ask or search" box, keyword matching (`Mod.match`), section summaries, and match highlight.
-- `Wuber/UI/Settings/Pages.lua` (`UI.Settings.Pages`): small helpers, and the old names of what moved to `Panel.lua` and `ThemePicker.lua`.
+- `Wuber/UI/Settings/Pages.lua` (`UI.Settings.Pages`): the Driving rows (the engine's options, the key for the big button, notes, whisper choices, "You Drive, You Decide", "Reset my earnings"), and the old names of what moved to `Panel.lua` and `ThemePicker.lua`.
 - `Wuber/UI/Settings/Panel.lua` (`UI.Settings.Panel`): Settings panel build/layout/update (`UI.BuildSettings`, `UI.OpenSettings`, `UI.CloseSettings`, `UI.LayoutSettings`), the pushed Settings/Help/section page container and its moves, Help text (`UI.HELP_TITLE`, `UI.HELP`), the credits, and the page in the game's AddOns options (`WuberOptionsPage`).
 - `Wuber/UI/Notes.lua` (`UI.Notes`): the screens of the player's private notes (empty module so far; a later step fills it).
 - `Wuber/UI/BagMarks.lua` (`UI.BagMarks`): Wuber's small mark on conjured food, conjured water and Soul Shards in Baganator's bags, through its public corner widget API (`Mod.Setup`, `Mod.Marked`); nothing without Baganator.
