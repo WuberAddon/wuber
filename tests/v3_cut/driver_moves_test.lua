@@ -1,5 +1,7 @@
 -- Version 3, the cut of the driver files: code moved between UI/Driver/State, Build, Draw, Console and Decide, nothing else changed.
 -- What a move can leave behind, and no other test sees:
+--   * a file that takes a helper from the module it now needs, while its own old copy still stands further down: the top half of
+--     the file calls the one and the rest the other, so a later change to either reaches half the file
 --   * a list that names a line by file and number, when a later move makes that file shorter: the number points at nothing
 --   * the raid controls' Warlocks pill: the text fit scan cannot read its box (its width is the Advertise pill's, set while the row
 --     is built), so its words are measured here, on the built row, in every language
@@ -7,7 +9,34 @@ local T = ...
 local H, test, eq, ok = T.H, T.test, T.eq, T.ok
 local root = H.root
 
+local FILES = { "State", "Build", "Draw", "Console", "Decide" }
+
 local function read(rel) return assert(T.readFile(root .. "/" .. rel), rel):gsub("\r\n", "\n") end
+
+-- the names a file declares at its top level (a line that starts with "local"), declared before: { "<name> (lines a and b)" }
+local function declaredTwice(src)
+	local first, out, n = {}, {}, 0
+	for line in (src .. "\n"):gmatch("(.-)\n") do
+		n = n + 1
+		local names = line:match("^local function ([%w_]+)") or line:gsub("%s*%-%-.*$", ""):match("^local ([%w_, ]+)=?")
+		for name in (names or ""):gmatch("[%w_]+") do
+			if first[name] and name ~= "_" then out[#out + 1] = ("%s (lines %d and %d)"):format(name, first[name], n) end
+			first[name] = n
+		end
+	end
+	return out
+end
+
+test("v3 cut driver: each driver file declares a top-level name once (a taken helper is not declared again further down)", function()
+	-- the reading itself: a second declaration is seen, a local of a function and another name are not
+	eq(table.concat(declaredTwice("local a, show = X.a, X.show\nlocal function f()\n\tlocal show = 1\nend\nlocal function show(x) end\nlocal b"), ", "),
+		"show (lines 1 and 5)", "a helper taken from a module and declared again")
+	local bad = {}
+	for _, name in ipairs(FILES) do
+		for _, d in ipairs(declaredTwice((read("Wuber/UI/Driver/" .. name .. ".lua")))) do bad[#bad + 1] = name .. ".lua: " .. d end
+	end
+	eq(#bad, 0, "declared twice:\n  " .. table.concat(bad, "\n  "))
+end)
 
 test("v3 cut driver: every source line the text fit known list names stands in its file", function()
 	-- how long each file of the addon is; a name two folders share counts as its longest

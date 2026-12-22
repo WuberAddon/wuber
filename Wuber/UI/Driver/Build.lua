@@ -669,10 +669,6 @@ local WELCOME = W.LWords(function() return {
 	},
 } end)
 
-local function setShown(f, on)
-	if on then f:Show() else f:Hide() end
-end
-
 local function ownServiceNudgeShown()
 	if not IsWarlock() then return false end
 	local ch = Char()
