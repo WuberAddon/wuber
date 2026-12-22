@@ -1,0 +1,48 @@
+The replay of 22 December 2026 (tools/affected/replay.py --report). Red runs of 2 to 22 December, 94 of the pull requests were merged since.
+"Red before the change" was compared with the hosted run of the base too: the same tests were red there, except for pull requests 921 and
+930, whose base run was cancelled (the same seven tests, red on the main of that day).
+The two tests left out (pull request 1178) are no fault of the change's code: they fail only next to certain other tests in one
+process, and the change moved them to other shards. Only a run of the whole suite can see such a test; it runs every night.
+
+red runs replayed: 104, of 103 pull requests; failing tests in them: 343
+    162 were red before the change too (not the change's doing)
+      1 picked: their own test file is new or changed
+    177 picked by a rule about what the test used (in 78 runs, of 77 pull requests)
+      1 run only because everything runs (the rules alone would leave them out)
+      2 LEFT OUT
+everything would have run in 23 of the runs; where it did, the rules were asked too, and counted above
+only because everything runs: run 49481056132, pull request 958: r52 c: with no route map, the marker sits in the map art (InsetBg), not the outer frame (r52/c_pins_wizard_test)
+LEFT OUT: run 50543358654, pull request 1178: autocheck 237: AUD-200 passes on the current Wuber (the picked card's glow look, methods not functions) (r55/autocheck_237_test)
+    (its test file is green on that very commit when it runs by itself: the other tests of its shard made it red)
+LEFT OUT: run 50543358654, pull request 1178: ui.driver.messages: (#748) Blocked list caps drawn rows at 100 with search cue, shows Scroll for N more, and passes layout across EN, deDE, ruRU, zhCN (ui/driver/messages_test)
+    (its test file is green on that very commit when it runs by itself: the other tests of its shard made it red)
+red before too: 05b: shift card counts down to the next title for 0, 49, 50 and hides at top title (pull requests 1198)
+red before too: fakegaps270 C_ChatInfo, UnitClass, GetNormalizedRealmName, WOW_PROJECT_ID, and missing globals [Blizzard_APIDocumentationGenerated/ChatInfoDocumentation.lua:469,516 | ProjectConstants.lua:1-2] (pull requests 872, 881, 883, 886, 921, 922, 923, 924, 925, 926, 927, 928, 930, 932, 933, 934, 935, 937, 938)
+red before too: fakegaps270 C_LFGList.GetSearchResults and RemoveListing [Blizzard_APIDocumentationGenerated/LFGListInfoDocumentation.lua:446 | Blizzard_GroupFinder_VanillaStyle/Blizzard_LFGVanilla_Listing.lua:330] (pull requests 872, 881, 883, 886, 921, 922, 923, 924, 925, 926, 927, 928, 930, 932, 933, 934, 935, 937, 938)
+red before too: fakegaps270 C_Spell.GetSpellInfo and GetSpellCooldown shapes and nil cases [Blizzard_APIDocumentationGenerated/SpellDocumentation.lua:416,1183 | SpellSharedDocumentation.lua:19] (pull requests 872, 881, 883, 886, 921, 922, 923, 924, 925, 926, 927, 928, 930, 932, 933, 934, 935, 937, 938)
+red before too: fakegaps270 GetInboxHeaderInfo shape [Blizzard_MailFrame/MailFrame.lua:340] (pull requests 872, 881, 883, 886, 921, 922, 923, 924, 925, 926, 927, 928, 930, 932, 933, 934, 935, 937, 938)
+red before too: fakegaps270 GetTradePlayerItemInfo and GetTradeTargetItemInfo shapes [Blizzard_UIPanels_Game/Mainline/TradeFrame.lua:102,151] (pull requests 872, 881, 883, 886, 921, 922, 923, 924, 925, 926, 927, 928, 930, 932, 933, 934, 935, 937, 938)
+red before too: fakegaps270 PARTY_INVITE_REQUEST payload slot 7/8 swap gap [Blizzard_APIDocumentationGenerated/PartyInfoDocumentation.lua:342] (pull requests 872, 881, 883, 886, 921, 922, 923, 924, 925, 926, 927, 928, 930, 932, 933, 934, 935, 937, 938)
+red before too: fit handbuilt: English keeps every hand-built button's width (its words fit it) and shows its words whole (pull requests 1198)
+red before too: fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: deDE (pull requests 1198)
+red before too: fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: esES (pull requests 1198)
+red before too: fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: esMX (pull requests 1198)
+red before too: fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: frFR (pull requests 1198)
+red before too: fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: koKR (pull requests 1198)
+red before too: fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: ptBR (pull requests 1198)
+red before too: fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: ruRU (pull requests 1198)
+red before too: fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: zhCN (pull requests 1198)
+red before too: fit handbuilt: in the nine other languages Skip, Skip tips, the tip keys, the trips cue, Why?, Book and Hide them show their whole words: zhTW (pull requests 1198)
+red before too: locale rounds m: the hero card's Skip pill is as wide as its word and stays inside the card; English keeps 58 px (pull requests 1198)
+red before too: script runs: the costliest single run of every player path is inside its budget (tests/speed/runs.lua) (pull requests 922, 925, 928, 930, 932, 933, 934, 935, 937, 938)
+red before too: secure_fit: deDE: the Drive button's title and sub stay inside the button (pull requests 1198)
+red before too: secure_fit: esES: the Drive button's title and sub stay inside the button (pull requests 1198)
+red before too: secure_fit: esMX: every label of the six overlay pills fits its box (margin 1.08) (pull requests 1198)
+red before too: secure_fit: esMX: the Drive button's title and sub stay inside the button (pull requests 1198)
+red before too: secure_fit: frFR: every label of the six overlay pills fits its box (margin 1.08) (pull requests 1198)
+red before too: secure_fit: frFR: the Drive button's title and sub stay inside the button (pull requests 1198)
+red before too: secure_fit: ptBR: the Drive button's title and sub stay inside the button (pull requests 1198)
+red before too: speed: (wins 2) the first open of the driver's Messages screen allocates under 6,000 KB (was 16,800) (pull requests 1036, 1044, 1050)
+red before too: text fit slots: every slot fits in the nine languages with the margin, or is on the known list (and still fails) (pull requests 1198)
+not judged: run 49676695490, pull request 977: no failing test has a file here
+the runs: 50941513309, 50937832255, 50926217325, 50914771159, 50908767906, 50900879809, 50873978888, 50868958995, 50839310184, 50817827812, 50816409662, 50765869097, 50756290856, 50716211281, 50700723816, 50698750862, 50696758254, 50666475179, 50665787243, 50656939061, 50647110534, 50638623626, 50589678034, 50586858750, 50018423785, 50541593850, 50031571498, 49856598775, 49999633073, 50667186092, 50099718021, 50444671571, 49987561932, 49481056132, 49849927893, 50444195141, 49968413660, 50011396882, 50393150366, 50391589635, 50257854021, 50440479581, 50160484744, 49971974490, 50042526445, 49981334185, 50149399228, 50436467160, 49542307317, 50435993177, 50008345387, 49557718453, 50018159443, 50016770349, 50008595372, 49484513415, 49802068359, 49491757489, 49419639054, 49687696641, 50554672978, 49676592232, 49958079325, 50543358654, 50157117384, 50108854227, 49889704434, 49692686019, 49431211528, 50548633929, 49913402252, 49885545430, 50392148502, 49423186592, 50583403068, 49388252173, 49370248963, 50413887175, 50190371383, 49406118393, 49404552997, 49403037858, 49401535005, 49391369622, 49389817733, 49383569757, 49380763628, 49376641583, 49375108819, 49374405620, 49374228672, 49374046078, 49372422136, 49369489199, 49364957215, 49363234095, 49868246172, 49863146651, 49876632802, 50543638433, 50435040624, 49402850650, 50497881351, 50112950003
