@@ -103,10 +103,11 @@ end
 
 -- A changed copy of this tree: files = { ["UI/New.lua"] = text (new or instead of the real one) }, after = { [new file] = the
 -- file it stands behind in the .toc }. A picture is any other name. Gives the folder for how.dir.
-local copies = 0
+-- (counted on the fake game, not here: every test file loads this file anew, and two copies in one process may never share a folder,
+-- or the second plays with files the first left there)
 function Old.copy(files, after)
-	copies = copies + 1
-	local dir = H.ADDONS.Wuber .. "@copy" .. copies .. "/Wuber"
+	H.memCopies = (H.memCopies or 0) + 1
+	local dir = H.ADDONS.Wuber .. "@copy" .. H.memCopies .. "/Wuber"
 	local f = assert(io.open(H.ADDONS.Wuber .. "/Wuber.toc", "rb"))
 	local toc = f:read("*a"):gsub("\r\n", "\n")
 	f:close()
