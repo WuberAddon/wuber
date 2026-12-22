@@ -630,22 +630,31 @@ function OPT.bumpLayout(s)
 	local c = s and s.client
 	if c then c.layoutGen = (c.layoutGen or 1) + 1 end
 end
+function OPT.bumpScale(s)
+	local c = s and s.client
+	if c then
+		c.scaleGen = (c.scaleGen or 1) + 1
+		c.layoutGen = (c.layoutGen or 1) + 1
+	end
+end
 function OPT.layoutGen(c)
 	local up = c.upS
 	if up and (up.w ~= c.upW or up.h ~= c.upH or up.ox ~= c.upOx or up.oy ~= c.upOy or up.scale ~= c.upScale) then
+		if up.scale ~= c.upScale then c.scaleGen = (c.scaleGen or 1) + 1 end
 		c.upW, c.upH, c.upOx, c.upOy, c.upScale = up.w, up.h, up.ox, up.oy, up.scale
 		c.layoutGen = (c.layoutGen or 1) + 1
 	end
 	local mc = c.mcS
 	if mc and mc.scale ~= c.mcScale then
 		c.mcScale = mc.scale
+		c.scaleGen = (c.scaleGen or 1) + 1
 		c.layoutGen = (c.layoutGen or 1) + 1
 	end
 	if H.STALE_WIDTH ~= c._staleWidth then
 		c._staleWidth = H.STALE_WIDTH
 		c.layoutGen = (c.layoutGen or 1) + 1
 	end
-	return c.layoutGen or 1
+	return c.layoutGen or 1, c.scaleGen or 1
 end
 
 -- What the game draws of a vertex colour's alpha. Seen in game twice (BRIEF19
@@ -1064,7 +1073,7 @@ function Region:SetScale(scale)
 	local s = st(self)
 	if s.scale ~= scale then
 		s.scale = scale
-		OPT.bumpLayout(s)
+		OPT.bumpScale(s)
 	end
 end
 function Region:GetScale() return st(self).scale end
@@ -1096,7 +1105,7 @@ function Region:SetParent(parent)
 	end
 	s.parent = parent
 	s.parentS = parent and S[parent] or nil
-	OPT.bumpLayout(s)
+	OPT.bumpScale(s)
 	if parent then table.insert(S[parent].children, self) end
 	-- a new parent resets strata and level to its own and one above it, and what is under the frame goes along (FlyoutRadial.lua "Changing
 	-- parent resets frame strata to that of the parent", LFDFrame.lua "Setting a new parent changes the frame level", FrameUtil
@@ -1187,10 +1196,17 @@ function Region:SetPoint(point, a, b, c, d)
 	if rel then S[rel].hasDep = true end
 	local s = st(self)
 	local pts = s.points
-	for i = 1, #pts do
-		if pts[i].point == point then table.remove(pts, i) break end
+	local nx, ny = x or 0, y or 0
+	local npts = #pts
+	for i = 1, npts do
+		local p = pts[i]
+		if p.point == point then
+			if i == npts and p.rel == rel and p.relPoint == relPoint and p.x == nx and p.y == ny then return end
+			table.remove(pts, i)
+			break
+		end
 	end
-	pts[#pts + 1] = { point = point, rel = rel, relPoint = relPoint, x = x or 0, y = y or 0 }
+	pts[#pts + 1] = { point = point, rel = rel, relPoint = relPoint, x = nx, y = ny }
 	OPT.bumpLayout(s)
 end
 
@@ -1201,6 +1217,11 @@ function Region:SetAllPoints(rel)
 	if dependsOn(rel, self) then error("Action[SetAllPoints] failed because[Cannot anchor to a region dependent on it]", 2) end
 	S[rel].hasDep = true
 	local s = st(self)
+	local pts = s.points
+	if #pts == 2 and pts[1].point == "TOPLEFT" and pts[1].rel == rel and pts[1].relPoint == "TOPLEFT" and pts[1].x == 0 and pts[1].y == 0
+		and pts[2].point == "BOTTOMRIGHT" and pts[2].rel == rel and pts[2].relPoint == "BOTTOMRIGHT" and pts[2].x == 0 and pts[2].y == 0 then
+		return
+	end
 	s.points = {
 		{ point = "TOPLEFT", rel = rel, relPoint = "TOPLEFT", x = 0, y = 0 },
 		{ point = "BOTTOMRIGHT", rel = rel, relPoint = "BOTTOMRIGHT", x = 0, y = 0 },
@@ -1210,8 +1231,10 @@ end
 function Region:ClearAllPoints()
 	if blocked(self, "ClearAllPoints") then return end
 	local s = st(self)
-	s.points = {}
-	OPT.bumpLayout(s)
+	if #s.points > 0 then
+		s.points = {}
+		OPT.bumpLayout(s)
+	end
 end
 function Region:GetNumPoints() return #st(self).points end
 function Region:GetPoint(i)
@@ -1226,13 +1249,20 @@ function Region:GetPointByName(name)
 end
 function Region:AdjustPointsOffset(dx, dy)
 	local s = st(self)
-	for _, p in ipairs(s.points) do p.x, p.y = p.x + dx, p.y + dy end
+	local pts = s.points
+	if #pts == 0 or (dx == 0 and dy == 0) then return end
+	for i = 1, #pts do local p = pts[i] p.x, p.y = p.x + dx, p.y + dy end
 	OPT.bumpLayout(s)
 end
 function Region:ClearPointsOffset()
 	local s = st(self)
-	for _, p in ipairs(s.points) do p.x, p.y = 0, 0 end
-	OPT.bumpLayout(s)
+	local pts = s.points
+	local changed = false
+	for i = 1, #pts do
+		local p = pts[i]
+		if p.x ~= 0 or p.y ~= 0 then p.x, p.y = 0, 0 changed = true end
+	end
+	if changed then OPT.bumpLayout(s) end
 end
 function Region:IsAnchoringRestricted() return false end
 
@@ -1302,12 +1332,13 @@ local function effScale(obj)
 		while s do sc = sc * (s.scale or 1) s = s.parentS end
 		return sc
 	end
-	return OPT.effScaleGen(s, OPT.layoutGen(c))
+	local _, sgen = OPT.layoutGen(c)
+	return OPT.effScaleGen(s, sgen)
 end
 H.effScale = effScale
 
 -- Return (l, b, w, h) without allocating a Lua table (real C frames do not allocate on layout queries).
-function OPT.rect4Gen(obj, depth, gen, useCache)
+function OPT.rect4Gen(obj, depth, gen, sgen, useCache)
 	depth = depth + 1
 	if depth > 60 then return nil, nil, nil, nil, 61, true end
 	local s = S[obj]
@@ -1317,7 +1348,7 @@ function OPT.rect4Gen(obj, depth, gen, useCache)
 		if s._rNil then return nil, nil, nil, nil, rd, false end
 		return s._rl, s._rb, s._rw, s._rh, rd, false
 	end
-	local e = OPT.effScaleGen(s, gen)
+	local e = OPT.effScaleGen(s, sgen)
 	if s.isUIParent then
 		local l, b, w, h = s.ox or 0, s.oy or 0, s.w * e, s.h * e
 		if useCache then s._rGen, s._rNil, s._rl, s._rb, s._rw, s._rh, s._rDepth = gen, false, l, b, w, h, 1 end
@@ -1332,21 +1363,38 @@ function OPT.rect4Gen(obj, depth, gen, useCache)
 	end
 	local left, right, cx, top, bottom, cy
 	local maxSub = 0
-	for i = 1, npts do
-		local p = pts[i]
-		local rl, rb, rw, rh, rd, hitLimit = OPT.rect4Gen(p.rel, depth, gen, useCache)
+	if npts == 1 then
+		local p = pts[1]
+		local rl, rb, rw, rh, rd, hitLimit = OPT.rect4Gen(p.rel, depth, gen, sgen, useCache)
 		if hitLimit then return nil, nil, nil, nil, 61, true end
 		if not rl then
-			local totalD = (rd > maxSub and rd or maxSub) + 1
+			local totalD = rd + 1
 			if useCache then s._rGen, s._rNil, s._rDepth = gen, true, totalD end
 			return nil, nil, nil, nil, totalD, false
 		end
-		if rd > maxSub then maxSub = rd end
+		maxSub = rd
 		local rp, pp = POINTS[p.relPoint], POINTS[p.point]
 		local ax = rl + rp[1] * rw + p.x * e
 		local ay = rb + rp[2] * rh + p.y * e
 		if pp[1] == 0 then left = ax elseif pp[1] == 1 then right = ax else cx = ax end
 		if pp[2] == 0 then bottom = ay elseif pp[2] == 1 then top = ay else cy = ay end
+	else
+		for i = 1, npts do
+			local p = pts[i]
+			local rl, rb, rw, rh, rd, hitLimit = OPT.rect4Gen(p.rel, depth, gen, sgen, useCache)
+			if hitLimit then return nil, nil, nil, nil, 61, true end
+			if not rl then
+				local totalD = (rd > maxSub and rd or maxSub) + 1
+				if useCache then s._rGen, s._rNil, s._rDepth = gen, true, totalD end
+				return nil, nil, nil, nil, totalD, false
+			end
+			if rd > maxSub then maxSub = rd end
+			local rp, pp = POINTS[p.relPoint], POINTS[p.point]
+			local ax = rl + rp[1] * rw + p.x * e
+			local ay = rb + rp[2] * rh + p.y * e
+			if pp[1] == 0 then left = ax elseif pp[1] == 1 then right = ax else cx = ax end
+			if pp[2] == 0 then bottom = ay elseif pp[2] == 1 then top = ay else cy = ay end
+		end
 	end
 	local ownW = s.w or (s.textWidth and s.textWidth(obj)) or 0
 	local ownH = s.h or (s.textHeight and s.textHeight(obj)) or 0
@@ -1354,7 +1402,7 @@ function OPT.rect4Gen(obj, depth, gen, useCache)
 	local h = (top and bottom) and (top - bottom) or ownH * e
 	local l, b
 	if sf then
-		local fl, fb, _, fh, rd, hitLimit = OPT.rect4Gen(sf, depth, gen, useCache)
+		local fl, fb, _, fh, rd, hitLimit = OPT.rect4Gen(sf, depth, gen, sgen, useCache)
 		if hitLimit then return nil, nil, nil, nil, 61, true end
 		if not fl then
 			local totalD = (rd > maxSub and rd or maxSub) + 1
@@ -1378,9 +1426,10 @@ local function rect4(obj, depth)
 	local s = S[obj]
 	if not s then return nil end
 	local c = s.client
-	local gen = c and OPT.layoutGen(c) or 0
+	local gen, sgen = 0, 0
+	if c then gen, sgen = OPT.layoutGen(c) end
 	local useCache = c ~= nil and H.textMetrics == nil and H.measuredWidths == nil and H.measuredCut == nil
-	local l, b, w, h = OPT.rect4Gen(obj, depth or 0, gen, useCache)
+	local l, b, w, h = OPT.rect4Gen(obj, depth or 0, gen, sgen, useCache)
 	return l, b, w, h
 end
 local function rect(obj, depth)
@@ -2961,11 +3010,16 @@ function ScrollFrame:SetScrollChild(c)
 	if blocked(self, "SetScrollChild") then return end
 	if not isWidget(c) or S[c].kind ~= "frame" then argerr(self, "SetScrollChild", "Usage: SetScrollChild(scrollChild)") end
 	local s = st(self)
-	if s.scrollChild and s.scrollChild ~= c then S[s.scrollChild].scrollOf = nil end
+	if s.scrollChild and s.scrollChild ~= c then
+		S[s.scrollChild].scrollOf = nil
+		OPT.bumpLayout(s)
+	end
 	if S[c].parent ~= self then c:SetParent(self) end
-	s.scrollChild = c
-	S[c].scrollOf = self
-	OPT.bumpLayout(s)
+	if s.scrollChild ~= c or S[c].scrollOf ~= self then
+		s.scrollChild = c
+		S[c].scrollOf = self
+		OPT.bumpLayout(s)
+	end
 	local list = s.client.scrollers
 	if not list then list = {} s.client.scrollers = list end
 	for _, f in ipairs(list) do if f == self then return end end
@@ -7103,6 +7157,7 @@ function World:addClient(name, opts)
 	upS.isUIParent = true
 	upS.w, upS.h = opts.screenW or 1920, opts.screenH or 1080
 	client.layoutGen = 1
+	client.scaleGen = 1
 	client.upS = upS
 	client.upW, client.upH, client.upOx, client.upOy, client.upScale = upS.w, upS.h, upS.ox, upS.oy, upS.scale
 	client._staleWidth = H.STALE_WIDTH
@@ -8697,7 +8752,7 @@ function World:addClient(name, opts)
 				client.notLoaded[#client.notLoaded + 1] = file -- the game says nothing about it
 			elseif file:match("%.lua$") then
 				local cachedHit = H.chunks[path]
-				local fileExists = (cachedHit and cachedHit.repo and H.memFiles[path] == nil) or exists(path)
+				local fileExists = (cachedHit and cachedHit.repo and H.memFiles[path] == nil and not select(2, basePath(path))) or exists(path)
 				if fileExists then
 					local chunk, err
 					local gateFile = languageOff ~= nil and file:gsub("\\", "/") == "Core/Locale.lua"
