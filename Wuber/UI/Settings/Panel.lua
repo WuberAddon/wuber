@@ -26,19 +26,20 @@
 -- "home" | "results" | "section"; st.query what is typed. UI.OpenSettings(where): where = a
 -- section key ("riding", "driving", "map", "sound", "window"; "drive" and "bell" = Driving)
 -- opens that section, else the home.
--- Uses: UI.Settings.Rows, UI.Settings.ThemePicker, UI.Settings.Find, UI.Settings.Pages, UI.Kit
+-- Uses: UI.Settings.Rows, UI.Settings.Find, UI.Settings.Pages, UI.Kit
 -- Later: UI.Tips (ShowAgain, else ShowNow: Help's "Show a tip" row), UI.Fold (Register, IsUnfolded: the unfolded layout),
---   UI.Bug (UI.Bug.Open: the "Report a bug" rows)
+--   UI.Bug (UI.Bug.Open: the "Report a bug" rows), UI.Settings.ThemePicker (the page This window; loads before, named here because a
+--   file list from before 2.9.0 has no such file until the game restarts: Settings then opens without that page)
 -- Events: listens Listen SETTINGS (advanced, glass, theme), THEME, RESIZE, OnLogin (the options page); fires SETTINGS, PAGE (open, close, help)
 -- Standalone: no
 -- Test: tests/ui/settings/panel_test.lua
 -- From: UI_Settings.lua 583-1259 (Wuber 2.2.1)
 --
 local _, W = ...
-local Mod = W.Module("UI.Settings.Panel", { "UI.Settings.Rows", "UI.Settings.ThemePicker", "UI.Settings.Find", "UI.Settings.Pages", "UI.Kit" })
+local Mod = W.Module("UI.Settings.Panel", { "UI.Settings.Rows", "UI.Settings.Find", "UI.Settings.Pages", "UI.Kit" })
 local PagesMod = W.Mod("UI.Settings.Pages")
 local RowsMod = W.Mod("UI.Settings.Rows")
-local LookMod = W.Mod("UI.Settings.ThemePicker")
+local LookMod = W.modules["UI.Settings.ThemePicker"] and W.Mod("UI.Settings.ThemePicker") or {} -- (none after a /reload with a file list from before 2.9.0)
 local FindMod = W.Mod("UI.Settings.Find")
 local KitMod = W.Mod("UI.Kit")
 local INNER = RowsMod.INNER

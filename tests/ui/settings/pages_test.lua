@@ -33,3 +33,50 @@ test("settings panel: the pages frame and the section moves are on UI.Settings.P
 	eq(Panel.sectionRanges, Pages.sectionRanges, "Panel.sectionRanges is the same function")
 	T.clean(w)
 end)
+
+-- (the cut for 3.0) The rows of This window went to ThemePicker.lua, a file of 2.9.0. A player who updates from an older Wuber
+-- and types /reload gets the changed old files and not that one until he restarts the game. That costs him this one page; it
+-- must not put red error lines in his chat, and every other page and the old names must work.
+test("settings panel: a file list without ThemePicker.lua (a /reload after an update from before 2.9.0) costs one page, no error", function()
+	local GONE = "UI/Settings/ThemePicker.lua"
+	local w = T.newWorld()
+	local left = false
+	local d = T.driver(w, T.BOB, { prepare = function(_, c)
+		c.rewrite = function(addon, file, text)
+			if addon == "Wuber" and file:gsub("\\", "/") == GONE then left = true return "" end
+			return text
+		end
+	end })
+	local W = d.W
+	T.settle(w)
+	ok(left and not W.modules["UI.Settings.ThemePicker"], "control: the file is left out")
+	eq(table.concat(W.CheckModules(), "; "), "", "no module asks the registry for the missing one")
+	ok(not d:said("error"), "no error line in chat after the login")
+	W.UI.Toggle(true)
+	w:advance(3)
+	local st
+	for _, adv in ipairs({ true, false }) do
+		W.SetAdvanced(adv)
+		for _, key in ipairs({ "riding", "driving", "map", "sound", "window" }) do
+			ok(W.UI.OpenSettings(key), key .. " opens")
+			w:advance(1)
+			st = W.UI.settings
+			W.UI.UpdateSettings()
+			ok((st.contentH or 0) > 0, key .. ": the pages are laid out")
+		end
+	end
+	for _, name in ipairs({ "autoInvite", "mapPins", "sound", "check" }) do
+		ok(st.controls[name] or st.controls["drive." .. name], "the row " .. name .. " is there")
+	end
+	ok(st.winChk and st.winFoot, "This window still has the check and the footer")
+	W.Fire("SETTINGS", "scale")
+	W.Fire("SETTINGS", "ruleset")
+	W.Mod("UI.Settings.Pages").SetRealmTypePickerOpen(true)
+	W.UI.OpenHelp()
+	w:advance(1)
+	W.UI.CloseSettings(true)
+	w:advance(1)
+	eq(W.lastError, nil, "no error on the way")
+	eq(#w.errors, 0, "no Lua error: " .. table.concat(w.errors, "\n"))
+	T.clean(w)
+end)

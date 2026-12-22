@@ -11,18 +11,19 @@
 --   the old names of what stood here: Mod.scaleNow, Mod.realmTypeRow, Mod.syncRealmType, Mod.SetRealmTypePickerOpen,
 --   Mod.winHeightRow, Mod.syncWinHeight, Mod.sizeRow, Mod.syncSizes, Mod.fxRow (UI.Settings.ThemePicker's), Mod.timeFormat (UI.Settings.Rows'); UI.Settings.Panel puts
 --   the old names of its page movement, options page, credits and sections here
--- Uses: UI.Settings.Rows, UI.Settings.ThemePicker
+-- Uses: UI.Settings.Rows
 -- Later: UI.Settings.Panel (UI.UpdateSettings and UI.LayoutSettings are called through UI at run time), Drive.* (W.Drive),
---   UI.Driver.Decide (W.Driver.ShowSetup)
+--   UI.Driver.Decide (W.Driver.ShowSetup), UI.Settings.ThemePicker (its rows' old names here; loads before, named here because a file list
+--   from before 2.9.0 has no such file until the game restarts)
 -- Events: listens Listen SETTINGS (drive.*), DRIVE_CREW, On PLAYER_REGEN_DISABLED (a key capture ends); fires SETTINGS
 -- Standalone: no
 -- Test: tests/ui/settings/pages_test.lua
 -- From: UI.Settings.Panel (Wuber 2.4.2); the Driving rows from UI.Settings.Rows
 --
 local _, W = ...
-local Mod = W.Module("UI.Settings.Pages", { "UI.Settings.Rows", "UI.Settings.ThemePicker" })
+local Mod = W.Module("UI.Settings.Pages", { "UI.Settings.Rows" })
 local RowsMod = W.Mod("UI.Settings.Rows")
-local LookMod = W.Mod("UI.Settings.ThemePicker")
+local LookMod = W.modules["UI.Settings.ThemePicker"] and W.Mod("UI.Settings.ThemePicker") or {} -- (none after a /reload with a file list from before 2.9.0)
 local INNER = RowsMod.INNER
 local PAD = RowsMod.PAD
 local S = RowsMod.S
@@ -1312,4 +1313,4 @@ Mod.realmTypeRow, Mod.syncRealmType = LookMod.realmTypeRow, LookMod.syncRealmTyp
 Mod.winHeightRow, Mod.syncWinHeight = LookMod.winHeightRow, LookMod.syncWinHeight
 Mod.sizeRow, Mod.syncSizes, Mod.scaleNow = LookMod.sizeRow, LookMod.syncSizes, LookMod.scaleNow
 Mod.fxRow = LookMod.fxRow
-function Mod.SetRealmTypePickerOpen(want) return LookMod.SetRealmTypePickerOpen(want) end -- (the row sets it when it is built)
+function Mod.SetRealmTypePickerOpen(want) if LookMod.SetRealmTypePickerOpen then return LookMod.SetRealmTypePickerOpen(want) end end -- (the row sets it when it is built)
