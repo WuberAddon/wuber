@@ -12,15 +12,10 @@
 --   Shared limits: one Eats card an hour (saved), "Not now" or the x on any quiets them all for the session, an order on
 --   the go ends them. Never in a fight, an instance, a ride, a booking, a flight, with the window open or another Wuber card
 --   on screen (UI.OtherCardUp, UI.MayOpen "eatsOffer"). Nothing is sent: no whisper, chat line or sound.
---   (2.8.3) The quiet listen (Mod.Listening, W.Eats.Listening): while the player is low the way the cards read it (sitting
---   down to eat or drink bought food; health under half with no food, or mana under half with no drink, nothing conjured
---   of that kind) Net.ChannelSlots holds the faction's channel name as for a rider, window shut too, so the cards and the
---   mark can find the Mages' beacons. It sends nothing. It ends LISTEN_TAIL s after the player is no longer low; it never
---   starts in a fight, and never runs in an instance or a raid, for a Mage, with an order on the go or with both Eats
---   settings off. Mages first heard while low get the card's look again (couriersChanged).
--- API: Mod.Card, Mod.Mark, Mod.Why, Mod.Kinds, Mod.Try, Mod.Hide, Mod.NotNow, Mod.Order, Mod.RefreshMark, Mod.MarkTip,
---   Mod.Low, Mod.Listening (also Eats.Listening)
--- Internals: WORDS, st, data, call, num, eatingNow, bagsHave, hasMana, lowHealth, lowMana, conjured, recentConj, orderLive,
+--   (2.8.3) The first Mage heard by the quiet listen (Eats.Listening, Eats.Mage) gets the food or water card's look again
+--   (couriersChanged).
+-- API: Mod.Card, Mod.Mark, Mod.Why, Mod.Kinds, Mod.Try, Mod.Hide, Mod.NotNow, Mod.Order, Mod.RefreshMark, Mod.MarkTip
+-- Internals: WORDS, st, data, call, num, noteBags, recentConj,
 --   buildCard, layout, place, show, watch, sitCheck, helloLook, buildMark, placeMark, markFits
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Mage, Eats.Order, UI.Eats.Card
 -- Later: UI.Kit (UI.MayOpen, UI.OtherCardUp, UI.PlaceCardTop, UI.LiftCardOverToasts, UI.CardCoveredByBig), UI.Minimap
@@ -53,16 +48,11 @@ local LOGIN_SETTLE = 60  -- a Mage heard this soon after login was open already 
 local CONJ_RECENT = 15   -- conjured food or water that left the bags this recently was what they sat down with
 local CHECK = 1          -- seconds between the shown card's checks
 local PIC = 56            -- (2.8.0) the gnome picture on the "Wuber Eats is here" card
-local LISTEN_TAIL = 30    -- (2.8.3) seconds the quiet listen goes on after the player is no longer low (a health bar near
-                          -- half does not join, leave and join the channel name again)
-local LISTEN_LOOK = 1     -- (2.8.3) seconds one answer of Mod.Listening is kept (Net.ChannelSlots asks it often)
-local BAGS_KEEP = 10      -- (2.8.3) seconds a look at the bags for food and drink is kept (a bag change clears it)
 -- (2.8.0) one point, the old ones cleared first
 local function anchor(f, ...)
 	f:ClearAllPoints()
 	f:SetPoint(...)
 end
-local MANA = { MAGE = true, PRIEST = true, WARLOCK = true, DRUID = true, SHAMAN = true, PALADIN = true, HUNTER = true }
 
 local WORDS = W.LWords(function() return {
 	food = W.L["Hungry? A Mage can bring you food."], -- drawn by a T.Para line (wraps; the card grows)
@@ -76,8 +66,7 @@ local WORDS = W.LWords(function() return {
 } end)
 
 local st = { card = nil, mark = nil, quiet = false, sitting = false, sitToken = nil, conj = nil, conjDropAt = {},
-	open = 0, loginAt = nil, newOpen = false, helloToken = nil, hooked = false,
-	listening = false, listenAt = nil, lowAt = nil, bags = nil, bagsAt = nil } -- (2.8.3) the quiet listen
+	open = 0, loginAt = nil, newOpen = false, helloToken = nil, hooked = false }
 
 local function call(fn, ...)
 	if type(fn) ~= "function" then return nil end
@@ -90,6 +79,10 @@ local function num(v)
 	return type(v) == "number" and v or nil
 end
 local function now() return num(call(GetTime)) or 0 end
+-- how hungry and thirsty the player is, and whether an order is on the go, are the engine's facts (Eats.Mage)
+local MageMod = W.Mod("Eats.Mage")
+local eatingNow, bagsHave, hasMana, lowHealth, lowMana, conjured, orderLive, inRaidOrInstance = MageMod.eatingNow, MageMod.bagsHave,
+	MageMod.hasMana, MageMod.lowHealth, MageMod.lowMana, MageMod.conjured, MageMod.orderLive, MageMod.inRaidOrInstance
 
 -- this character's saved line (made when asked to write)
 local function data(make)
@@ -102,76 +95,7 @@ local function data(make)
 	return c.eatsOffer
 end
 
--- the game's own names of the Food and Drink buffs (the buff of bread from a vendor, spell 433, and of water, 430;
--- UNVERIFIED ids), English when the game does not say
-local function buffNames()
-	local cs = rawget(_G, "C_Spell")
-	local get = type(cs) == "table" and cs.GetSpellName or nil
-	local f, d = W.Plain(call(get, 433)), W.Plain(call(get, 430))
-	return (type(f) == "string" and f ~= "") and f or "Food", (type(d) == "string" and d ~= "") and d or "Drink"
-end
-
--- sitting with the Food buff, the Drink buff (a missing or secret answer: no)
-local function eatingNow()
-	local ua = rawget(_G, "C_UnitAuras")
-	local get = type(ua) == "table" and ua.GetBuffDataByIndex or nil
-	if type(get) ~= "function" then return false, false end
-	local food, drink = buffNames()
-	local f, d = false, false
-	for i = 1, 40 do
-		local a = W.Plain(call(get, "player", i))
-		if type(a) ~= "table" then break end
-		local n = W.Plain(a.name)
-		if n == food then f = true elseif n == drink then d = true end
-	end
-	return f, d
-end
-
--- anything to eat, anything to drink in the bags (an item whose use spell is Food or Drink); nil, nil when the game cannot say
-local function bagsHave()
-	local cc, ci = rawget(_G, "C_Container"), rawget(_G, "C_Item")
-	local slots = type(cc) == "table" and cc.GetContainerNumSlots or nil
-	local idAt = type(cc) == "table" and cc.GetContainerItemID or nil
-	local spell = type(ci) == "table" and ci.GetItemSpell or nil
-	if type(slots) ~= "function" or type(idAt) ~= "function" or type(spell) ~= "function" then return nil, nil end
-	local food, drink = buffNames()
-	local f, d = false, false
-	for bag = 0, 4 do
-		for slot = 1, num(call(slots, bag)) or 0 do
-			local id = num(call(idAt, bag, slot))
-			if id then
-				local n = W.Plain(call(spell, id))
-				if n == food then f = true elseif n == drink then d = true end
-			end
-		end
-	end
-	return f, d
-end
-
-local function hasMana()
-	local _, cls = call(UnitClass, "player")
-	return MANA[W.Plain(cls)] == true
-end
-
-local function share(cur, max)
-	cur, max = num(cur), num(max)
-	if not (cur and max and max > 0) then return nil end
-	return cur / max
-end
-local function lowHealth()
-	local s = share(call(rawget(_G, "UnitHealth"), "player"), call(rawget(_G, "UnitHealthMax"), "player"))
-	return s ~= nil and s < 0.5
-end
-local function lowMana()
-	local s = share(call(rawget(_G, "UnitPower"), "player", 0), call(rawget(_G, "UnitPowerMax"), "player", 0))
-	return s ~= nil and s < 0.5
-end
-
--- conjured food and water in the bags now; a drop is remembered (what they sat down with was conjured)
-local function conjured()
-	local s = type(Eats.Stock) == "function" and Eats.Stock() or {}
-	return { water = tonumber(s.water) or 0, food = tonumber(s.food) or 0 }
-end
+-- conjured food and water in the bags: a drop is remembered (what they sat down with was conjured)
 local function noteBags()
 	local c = conjured()
 	local old = st.conj
@@ -185,16 +109,6 @@ end
 local function recentConj(kind)
 	local t = st.conjDropAt[kind]
 	return t ~= nil and now() - t < CONJ_RECENT
-end
-
-local function orderLive()
-	local o = type(Eats.MyOrder) == "function" and call(Eats.MyOrder) or nil
-	return type(o) == "table" and (o.state == "waiting" or o.state == "accepted")
-end
-
-local function inRaidOrInstance()
-	if W.InInstance() then return true end
-	return W.Plain(call(rawget(_G, "IsInRaid"))) == true
 end
 
 local function rideOn()
@@ -272,57 +186,6 @@ function Mod.Why(moment, force)
 	end
 	return nil
 end
-
----------------------------------------------------------------------------
--- (2.8.3) The quiet listen
----------------------------------------------------------------------------
-
--- food, drink in the bags (bagsHave), kept BAGS_KEEP s: the quiet listen asks it only while health or mana is low
-local function bagsKept()
-	local t = now()
-	if not st.bags or not st.bagsAt or t - st.bagsAt >= BAGS_KEEP then
-		local f, d = bagsHave()
-		st.bags, st.bagsAt = { f, d }, t
-	end
-	return st.bags[1], st.bags[2]
-end
-
--- Mod.Low() -> true while the player is low the way the food and water cards read it, whether or not a Mage is known:
--- sitting down to eat or drink (the Food or Drink buff), or health under half with no food in the bags and nothing
--- conjured to eat, or (the classes with mana) mana under half with no drink and nothing conjured to drink.
-function Mod.Low()
-	if st.sitting then return true end
-	local have = st.conj or conjured()
-	if have.food <= 0 and lowHealth() then
-		local f = bagsKept()
-		if f == false then return true end
-	end
-	if have.water <= 0 and hasMana() and lowMana() then
-		local _, d = bagsKept()
-		if d == false then return true end
-	end
-	return false
-end
-
--- Mod.Listening() -> true while Wuber listens for Mages' beacons in the background (Net.ChannelSlots holds the channel
--- name as for a rider whose window is open). Nothing is sent for it.
-function Mod.Listening()
-	local t = now()
-	if st.listenAt and t >= st.listenAt and t - st.listenAt < LISTEN_LOOK then return st.listening end
-	st.listenAt = t
-	local on = false
-	if W.db and not (W.db.eatsOffers == false and W.db.eatsMark == false) and Eats.IsOn() and call(Eats.IsMage) ~= true
-		and not inRaidOrInstance() and not orderLive()
-		and W.Plain(call(rawget(_G, "UnitIsDeadOrGhost"), "player")) ~= true then
-		-- (never starts in a fight: the channel name is joined after it; one already held stays)
-		if (st.listening or not W.InCombat()) and Mod.Low() then st.lowAt = t end
-		on = st.lowAt ~= nil and t >= st.lowAt and t - st.lowAt <= LISTEN_TAIL
-	end
-	if not on then st.lowAt = nil end
-	st.listening = on
-	return on
-end
-Eats.Listening = Mod.Listening
 
 ---------------------------------------------------------------------------
 -- The card
@@ -522,8 +385,7 @@ end
 
 -- sat down: a few seconds later, if still sitting, the card; stood up: the card of that moment goes (not a Not now)
 local function sitCheck()
-	local f, d = eatingNow()
-	local sitting = f or d
+	local sitting = Eats.Sitting()
 	if sitting and not st.sitting then
 		st.sitting = true
 		local token = {}
@@ -697,7 +559,7 @@ local function couriersChanged()
 		if st.loginAt and now() - st.loginAt >= LOGIN_SETTLE then st.newOpen = true end
 		helloLook()
 		-- (2.8.3) the first Mage heard by the quiet listen: the food or water card looks again (the fight's look found none)
-		if st.listening and not (st.card and st.card:IsShown()) then
+		if Eats.Listening(true) and not (st.card and st.card:IsShown()) then
 			local moment = st.sitting and "eat" or "fight"
 			W.After(0, function() Eats.Safe("offer-heard", Mod.Try, moment) end)
 		end
@@ -726,10 +588,7 @@ W.On("UNIT_AURA", function(unit)
 	if unit ~= "player" then return end
 	Eats.Safe("offer-aura", sitCheck)
 end)
-W.On("BAG_UPDATE_DELAYED", function()
-	st.bags, st.bagsAt = nil, nil
-	Eats.Safe("offer-bags", noteBags)
-end)
+W.On("BAG_UPDATE_DELAYED", function() Eats.Safe("offer-bags", noteBags) end)
 W.On("PLAYER_REGEN_ENABLED", function()
 	W.After(FIGHT_DELAY, function() Eats.Safe("offer-fight", Mod.Try, "fight") end)
 end)
