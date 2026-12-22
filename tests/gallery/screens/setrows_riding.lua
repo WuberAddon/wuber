@@ -38,4 +38,12 @@ return {
 		{ id = "extras", title = "the rest", after = to("stowOff"), shows = { "Extras", "Stowaways", "Show my GLOW UP" } },
 		{ id = "extras_off", title = "the rest, Stowaways off", data = { off = true }, after = to("stowOff"), shows = { "Extras", "Stowaways" } },
 	},
+	allow = {
+		-- (one long page that scrolls: what stands at an edge of the view is cut there, in one language or another)
+		{ kind = "clipped", state = "changed,first", words = { "A note with a Ride button when a favourite starts driving.", "Favourite drivers online" }, reason = "it crosses an edge of the page, which scrolls" },
+		{ kind = "clipped", state = "drivers", words = { "Only the player you just whispered from \"Heard in chat\", once, for 5 minutes.", "A card after a summon from a seller you found in \"Heard in chat\".", "Accept the invite of a seller I whispered", "Wuber Eats", "You found %s in \"Heard in chat\"" }, reason = "it crosses an edge of the page, which scrolls" },
+		{ kind = "clipped", state = "extras,extras_off", words = { "Food and water offers" }, reason = "it crosses an edge of the page, which scrolls" },
+		{ kind = "clipped", state = "heard", words = { "Show when Mages are delivering" }, reason = "it crosses an edge of the page, which scrolls" },
+		{ kind = "clipped", state = "suggestions", words = { "A small card after Wuber updates: your time saved and what's new.", "Update card" }, reason = "it crosses an edge of the page, which scrolls" },
+	},
 }
