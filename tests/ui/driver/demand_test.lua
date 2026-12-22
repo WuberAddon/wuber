@@ -431,3 +431,48 @@ test("ui.driver.demand 2.9.2: Mages, helpers, and raid mode never see Places pil
 	eq(card:Update(), 0, "Mage: DemandCard hidden (height 0)")
 	T.clean(w)
 end)
+
+test("ui.driver.demand 2.9.5: the place I am online at never says Serve it or Go there", function()
+	local w = T.newWorld()
+	local a = T.driver(w, T.ANITA, { spot = "Undercity" })
+	w:advance(15)
+	local W, D = a.W, a.W.Driver
+	local here = "Undercity"
+	W.DestHere = function() return here end -- stub: the real one names where I stand; the scene walks a few steps away
+	W.DriverBeacon = function() return { dest = "Undercity", state = "open", queue = 0 } end -- stub: the real one is nil until a crew stands here (place_board_test plays the real one)
+	W.Bounty.Demand = function() return { { place = "Undercity", riders = 3, low = 10000, high = 20000, newest = 30 } } end
+	W.Fire("BOUNTY", "demand")
+	T.openDrive(a)
+	local card = D.DemandCard(a.env.UIParent, 300)
+	card:SetFrameStrata("TOOLTIP")
+	card:SetPoint("TOPLEFT", a.env.UIParent, "TOPLEFT", 10, -10)
+	card:Update()
+	local r = card.rows[1]
+	eq(r.e.place, "Undercity", "my place is on the card")
+	eq(r.serve.label:GetText(), "Open", "its status word, not Serve it")
+	local sheets = 0
+	local realSheet = D.ShowSheet
+	D.ShowSheet = function(...) sheets = sheets + 1 return realSheet(...) end
+	a:clickOn(r.serve)
+	w:advance(1)
+	eq(sheets, 0, "a tap opens no price sheet")
+	local ps = W.UI.drive.screens.places
+	ok(ps and not ps.travelNote:IsShown(), "and no 'Travel to'")
+	local row
+	for _, x in ipairs(ps.rows) do if x:IsShown() and x.e.place == "Undercity" then row = x end end
+	ok(row and not row.btn:IsShown(), "no button on its row in the list")
+	here = "Kargath"
+	card:Update()
+	ps.update()
+	eq(r.serve.label:GetText(), "Open", "a few steps away: the same")
+	ok(not row.btn:IsShown(), "and never Go there")
+	W.DriverBeacon = function() return nil end
+	here = "Undercity"
+	W.Fire("DRIVERS")
+	card:Update()
+	ps.update()
+	eq(r.serve.label:GetText(), "Serve it", "offline: Serve it is back")
+	ok(row.btn:IsShown(), "and the button in the list")
+	D.ShowSheet = realSheet
+	T.clean(w)
+end)

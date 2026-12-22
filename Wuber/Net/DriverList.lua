@@ -380,6 +380,13 @@ end
 -- (2.9.2) Unified calm per-place board combining live Warlock summon drivers (W.drivers), rolling 60-min asks
 -- (W.BusyZones.HourByPlace), and unserved bounties (W.Bounty.Demand). Memoized with dirty flag + SUMMARY_TTL (0
 -- idle allocations). No player names or keys anywhere in the output.
+-- (2.9.5) My own beacon counts as one driver at a place on the board (its row says mine = true): it never adds a row by
+-- itself, is never in the prices (other drivers' only) and never makes a place "crowded".
+local summaryOpen = false -- (was I open when the board was made?)
+local function amOpen()
+	local DR = W.Drive
+	return type(DR) == "table" and type(DR.IsOpen) == "function" and DR.IsOpen() == true
+end
 local summaryDirty = true
 local summaryCache = nil
 local summaryAt = -100
@@ -453,6 +460,8 @@ end
 function DL.PlaceSummary()
 	local t = BaseMod.now and BaseMod.now() or 0
 	local B = W.Bounty
+	local open = amOpen()
+	if open ~= summaryOpen then summaryDirty = true end
 	if not summaryDirty and summaryCache and (t - summaryAt) < DL.SUMMARY_TTL
 		and (not origBountyDemand or (type(B) == "table" and B.Demand == origBountyDemand)) then
 		return summaryCache
@@ -483,7 +492,7 @@ function DL.PlaceSummary()
 	end
 
 	local byKey, list = {}, {}
-	local function getEntry(rawName)
+	local function getEntry(rawName, onlyListed)
 		local place = canonPlace(rawName)
 		if not place then return nil end
 		local lk = place:lower()
@@ -497,7 +506,7 @@ function DL.PlaceSummary()
 				end
 			end
 		end
-		if not e then
+		if not e and not onlyListed then
 			e = {
 				place = place,
 				open = 0,
@@ -583,6 +592,18 @@ function DL.PlaceSummary()
 		end
 	end
 
+	-- 4. (2.9.5) Me, while I summon: W.drivers never holds my own character
+	local own = not (W.drivers and W.drivers[W.myKey or "?"]) and type(W.DriverBeacon) == "function" and W.DriverBeacon() or nil
+	if own and isSummonDriver(own) and (own.state == "open" or own.state == "busy") then
+		local e = getEntry(own.dest, true)
+		if e then
+			e.mine = true
+			e[own.state] = e[own.state] + 1
+			e.drivers = e.open + e.busy
+			e.waiting = e.waiting + math.max(0, math.floor(tonumber(own.queue) or 0)) + math.max(0, math.floor(tonumber(own.ahead) or 0))
+		end
+	end
+
 	-- Compute per-place price ranges, status tags, and calm demand-to-supply pressure
 	for _, e in ipairs(list) do
 		local ps = e._prices
@@ -597,7 +618,7 @@ function DL.PlaceSummary()
 			e.status = "nodriver"
 		elseif e.waiting >= 3 or (e.busy >= e.open and e.waiting >= 2) or e.askedHour >= 5 then
 			e.status = "busy"
-		elseif e.drivers >= 4 and e.waiting == 0 and e.askedHour < 5 then
+		elseif e.drivers - (e.mine and 1 or 0) >= 4 and e.waiting == 0 and e.askedHour < 5 then
 			e.status = "crowded"
 		else
 			e.status = "open"
@@ -631,6 +652,7 @@ function DL.PlaceSummary()
 	summaryCache = list
 	summaryAt = t
 	summaryDirty = false
+	summaryOpen = open
 	summaryDrvN, summaryDrvSum, summaryBzRev = drvN, drvSum, bzRev
 	summaryBtyN, summaryBtySum, summaryBtyFn, summaryWatchBty = btyN, btySum, btyFn, watchBty
 	return list

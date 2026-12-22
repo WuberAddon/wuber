@@ -313,7 +313,10 @@ D.screens.crew = function(parent)
 					paintPerson(r, m, captain and "member" or nil)
 					local bits = { ROLE_TEXT[m.role] or ROLE_TEXT.helper }
 					if m.captain then bits[#bits + 1] = W.L["captain"] end
-					if m.app == false then bits[#bits + 1] = W.L["no Wuber"]
+					local says, tone, wuber
+					if m.app == false then
+						says, tone, wuber = WizardMod.plainState(m.key, m.name)
+						if says or not wuber then bits[#bits + 1] = says or W.L["no Wuber"] end
 					elseif m.silent then bits[#bits + 1] = W.L["not heard lately"] end
 					-- (2.4.8) in the group but disconnected: does not count for Open
 					local offline = m.here ~= false and dr("CrewOffline", m.key) == true
@@ -324,7 +327,7 @@ D.screens.crew = function(parent)
 					-- 'Summons and clicks · not in your ...' was cut
 					if #bits > 1 then table.remove(bits, 1) end
 					r.sub:SetText(table.concat(bits, " · "))
-					r.sub:SetTextColor(T.RGB((m.silent or m.here == false or offline) and "red" or "muted"))
+					r.sub:SetTextColor(T.RGB((tone == "red" or (m.silent and not wuber) or m.here == false or offline) and "red" or "muted"))
 					if D.CrewOwnMark then D.CrewOwnMark(r, m) end -- round 9: who gets my customer notes
 					if r.own and r.own:IsShown() then anyOwn = true end
 					-- placed before it is fitted: a row not placed yet has no width, and fitSub would never wrap its line

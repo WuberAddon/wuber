@@ -523,16 +523,19 @@ local function placesCardRow(parent, w)
 	D.RoomyPill(r.serve, 90, 9)
 	safeScript(r.serve, "OnClick", function()
 		if not r.e then return end
-		if Here(r.e.place) then
+		if r.e.mine then -- (2.9.5) I summon there already: nothing to serve, nowhere to travel
+			D.ShowScreen("places")
+		elseif Here(r.e.place) then
 			D.ShowSheet("sheet", { dest = r.e.place })
 		else
 			D.ShowScreen("places", { notePlace = r.e.place })
 		end
 	end)
 	T.Tip(r.serve, function()
-		if r.e and Here(r.e.place) then return W.L["Serve it"] end
+		if r.e and not r.e.mine and Here(r.e.place) then return W.L["Serve it"] end
 		return W.L["Places right now"]
 	end, function()
+		if r.e and r.e.mine then return W.L["See all places Wuber hears right now and in the last hour."] end
 		if r.e and Here(r.e.place) then
 			return W.Lf("Opens your price and place with %s chosen. Riders who wanted it hear you serve it.", W.PlaceLabel(r.e.place))
 		end
@@ -548,7 +551,7 @@ local function placesCardRow(parent, w)
 		self.e = e
 		local placeText = W.PlaceLabel(e.place)
 		local subText = P.subText(e, true)
-		local here = Here(e.place, at)
+		local here = not e.mine and Here(e.place, at) -- (a place I summon at already shows its status word)
 		local tagWord, tone = P.statusInfo(e)
 		local btnLabel = here and W.L["Serve it"] or tagWord
 		local theme, poppins, size = T.activeTheme or T.ThemeId(), T.poppins, T.DrawnSize("caption")
@@ -697,7 +700,7 @@ local function placesScreenRow(parent, w, onGoThere)
 	r.btn = T.Pill(r, W.L["Go there"], "dark", 84, 24)
 	r.btn:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", -10, 8)
 	safeScript(r.btn, "OnClick", function()
-		if not r.e then return end
+		if not r.e or r.e.mine then return end
 		if Here(r.e.place) then
 			onGoThere(nil)
 			D.ShowSheet("sheet", { dest = r.e.place })
@@ -736,7 +739,9 @@ local function placesScreenRow(parent, w, onGoThere)
 		self.btn:SetLabel(btnText)
 		self.btn:SetStyle(here and "primary" or "dark")
 		self.btn:SetActive(true)
-		self.sub:SetWidth(math.max(90, w - 12 - bw - 18))
+		-- (2.9.5) a place I summon at already: its status word above is all there is to say, no "Serve it", no "Go there"
+		self.btn:SetShown(not e.mine)
+		self.sub:SetWidth(e.mine and w - 24 or math.max(90, w - 12 - bw - 18))
 		self.sub:SetText(P.subText(e, false))
 		local sh = math.max(16, math.ceil(N(T.Try(self.sub, "GetStringHeight")) or 16))
 		local rh = math.max(64, 32 + sh + 8)

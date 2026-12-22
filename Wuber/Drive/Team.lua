@@ -528,6 +528,7 @@ end
 -- (AUD-76) the last window heard running raid summons (HI "R"): a raider's own window forgets its
 -- mirrored queue when that runner's CFG says raid summons stopped (a pause keeps the queue)
 local raidRunner = nil
+local askPlain -- (2.9.5, below the offers) one offer to an "Add anyway" member whose Wuber speaks up after all
 
 local function heardHello(key, name, p)
 	local was = DR.apps[key]
@@ -537,7 +538,7 @@ local function heardHello(key, name, p)
 		mode = (p[12] == "R" or p[12] == "r") and p[12] or nil, shards = W.Int(p[4]) }
 	if (was and was.mode) ~= DR.apps[key].mode then W.Fire("DRIVE_RAID") end
 	if DR.apps[key].mode == "R" then raidRunner = key end
-	if not DR.TrustKey(key) then return end
+	if not DR.TrustKey(key) then askPlain(key) return end
 	local known = DR.peers[key] ~= nil
 	local wantsSync = p[6] == "1"
 	local shards = W.Int(p[4])
@@ -785,7 +786,8 @@ function DR.KnownOffline(name)
 	return off == true
 end
 
-function DR.OfferCrew(name, kind)
+-- quiet: Wuber's own offer (askPlain below), not a click: nothing about it is ever printed
+function DR.OfferCrew(name, kind, quiet)
 	name = W.Clean(name, 48)
 	local k = W.Key(name)
 	if not k or k == W.myKey then return false, "name" end
@@ -802,21 +804,85 @@ function DR.OfferCrew(name, kind)
 	local service = (ch.service ~= "" and ch.service) or W.myName or ""
 	if kind == "raid" then service = "raid" end
 	if DR.Lock and DR.Lock() == "rr" then return false, "offline" end
-	local b = asked(k)
+	local b = not quiet and asked(k) or nil
 	if DR.KnownOffline(name) then
 		DR.offers[k] = nil
-		notOnline(b, k, name)
+		if b then notOnline(b, k, name) end
 		W.Fire("DRIVE_CREW")
 		DR.Changed()
 		return false, "offline"
 	end
-	DR.offers[k] = { name = name, at = clock(), state = "waiting", kind = kind == "raid" and "raid" or nil }
-	b.unsent = b.unsent + 1
+	DR.offers[k] = { name = name, at = clock(), state = "waiting", kind = kind == "raid" and "raid" or nil, quiet = quiet and true or nil }
+	if b then b.unsent = b.unsent + 1 end
 	offerWait[#offerWait + 1] = { target = name, click = b, service = service }
 	pumpOffers()
 	W.Fire("DRIVE_CREW")
 	DR.Changed()
 	return true
+end
+
+-- (2.9.5) A member taken with "Add anyway" whose Wuber says hello in the group has Wuber after all (one player with three
+-- windows cannot reach the next one in NOAPP_AFTER s). They get the normal crew offer, once a session each (kept with the
+-- character, so a /reload does not ask again); only their own Yes makes them more than a plain helper. Not while the last
+-- card for them may still count (their window shows one card a minute), not in raid summons, not to another captain's crew.
+local otherCrews = {} -- [captain's key] = { [member's key] = true }: the other crews in my group, from their CRW
+local askDue = {}     -- [key] = true: an offer waits for that minute to end
+
+local function inOtherCrew(k)
+	for cap, set in pairs(otherCrews) do
+		if set[k] and DR.units[cap] then return true end
+	end
+	return false
+end
+
+function askPlain(k)
+	local m = DR.CrewEntry(k)
+	local app = DR.apps[k]
+	if not m or m.app ~= false or not app or not DR.units[k] or not DR.IsCaptain() then return end
+	if app.mode or DR.Mode() == "raid" or (DR.Lock and DR.Lock() == "rr") or inOtherCrew(k) then return end
+	local ch = DR.char()
+	if type(ch.crewAsked) == "table" and ch.crewAsked[k] then return end
+	local o = DR.offers[k]
+	local wait = o and OFFER_SHOWN + 1 - (clock() - o.at) or 0
+	if wait > 0 then
+		if askDue[k] then return end
+		askDue[k] = true
+		W.After(wait, function()
+			askDue[k] = nil
+			askPlain(k)
+		end)
+		return
+	end
+	if DR.OfferCrew(m.name, nil, true) then
+		if type(ch.crewAsked) ~= "table" then ch.crewAsked = {} end
+		ch.crewAsked[k] = true
+	end
+end
+
+W.On("PLAYER_ENTERING_WORLD", function(isInitialLogin)
+	if W.Plain(isInitialLogin) == true then DR.char().crewAsked = nil end -- (a new session; a /reload is not one)
+end)
+
+-- Another captain's crew list. When it has me as a helper without Wuber, my window says hello once, so that captain's
+-- window can ask me (a window in no crew says nothing in the group by itself).
+local saidHere = {} -- [captain's key] = true
+local function heardOtherCrew(cap, list)
+	local set, n, plainMe = {}, 0, false
+	for pair in tostring(list or ""):gmatch("[^,]+") do
+		local name, role = pair:match("^%s*(.-)%s*:%s*([LHPS])%s*$")
+		local k = name and W.Key(name)
+		if k and (role == "P" or role == "S") then
+			if k == W.myKey then plainMe = true end
+		elseif k then
+			set[k], n = true, n + 1
+		end
+	end
+	otherCrews[cap] = n > 1 and set or nil -- (a captain alone has no crew)
+	if plainMe and not saidHere[cap] and DR.IsCaptain() and not (W.IsHidden and W.IsHidden(cap))
+		and not (DR.db and DR.db.blocklist[cap]) and GetTime() - (DR.lastHi or -100) >= 2 then
+		saidHere[cap] = true
+		DR.Hello()
+	end
 end
 
 -- Forget what the old captain's crew said (open, mode, run, stations, summoners).
@@ -1131,7 +1197,7 @@ local function onAddon(prefix, text, ch, sender)
 	end
 	if kind == "CRW" then
 		local chr = DR.char()
-		if chr.captain ~= "" and W.Key(chr.captain) == key then applyCrew(p[3]) end
+		if chr.captain ~= "" and W.Key(chr.captain) == key then applyCrew(p[3]) else heardOtherCrew(key, p[3]) end
 		return
 	end
 	if kind == "RQ" or kind == "RN" then
@@ -1192,7 +1258,8 @@ W.On("CHAT_MSG_SYSTEM", function(text)
 	if not o or o.state ~= "waiting" then return end
 	DR.offers[k] = nil
 	local b = asks[k]
-	if b and not b.done then
+	if o.quiet then -- (2.9.5) nobody clicked for this one: nothing is said
+	elseif b and not b.done then
 		notOnline(b, k, o.name or who)
 		if b.n == 1 then report(b) end
 	else
