@@ -12,7 +12,7 @@ local function beacon(w, name, o)
 	local f = {}
 	for i, v in ipairs(BASE) do f[i] = v end
 	f[3] = o.dest or f[3]
-	f[7] = tostring(o.price or 5000)
+	f[7] = tostring((o.price or 5000) * 2) -- (twice the number in the scenes: under 1g the row would be a quiet one)
 	f[9] = o.state or "open"
 	f[11] = tostring(o.seats or 4)
 	f[15] = tostring(o.queue or 0)

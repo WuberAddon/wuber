@@ -294,10 +294,11 @@ function UI.Drivers(atMost, order)
 		local bar = W.Mod("UI.Rider.ListBar")
 		order = type(bar) == "table" and type(bar.Order) == "function" and call(bar.Order) or nil
 	end
-	local best = order == "best" and not atMost and type(W.DriverList) == "table" and call(W.DriverList.Sorted, "best") or nil
+	local engine = type(W.DriversSorted) == "function"
+	local best = order == "best" and engine and not atMost and type(W.DriverList) == "table" and call(W.DriverList.Sorted, "best")
 	if type(best) == "table" then
 		src = best
-	elseif type(W.DriversSorted) == "function" then
+	elseif engine then
 		local list = call(W.DriversSorted)
 		if type(list) == "table" then src = list end
 	end

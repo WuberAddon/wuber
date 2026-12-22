@@ -302,8 +302,8 @@ test("vig driver list row: badge, gold marks, reuse, and VIG lists first without
 	local W, UI = r.W, r.W.UI
 
 	-- Two drivers at same price: VIG lists first (the maintainer, 18 Dec 2026); price, trust, counts and prominence unchanged
-	W.drivers["alpha lock"] = { key = "alpha lock", name = "Alpha Lock", dest = "Undercity", price = 5000, state = "open", team = 3, badge = "star", rank = 25, heard = r.env.GetTime() }
-	W.drivers["beta lock"] = { key = "beta lock", name = "Beta Lock", dest = "Undercity", price = 5000, state = "open", team = 3, badge = "star", rank = 25, heard = r.env.GetTime() }
+	W.drivers["alpha lock"] = { key = "alpha lock", name = "Alpha Lock", dest = "Undercity", price = 10000, state = "open", team = 3, badge = "star", rank = 25, heard = r.env.GetTime() }
+	W.drivers["beta lock"] = { key = "beta lock", name = "Beta Lock", dest = "Undercity", price = 10000, state = "open", team = 3, badge = "star", rank = 25, heard = r.env.GetTime() }
 	local before = UI.Drivers()
 	eq(before[1].key, "alpha lock"); eq(before[2].key, "beta lock")
 	local gBefore = UI.Prominence(before[2], before)

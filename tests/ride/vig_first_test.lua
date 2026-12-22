@@ -72,8 +72,8 @@ test("vig_first: VIG drivers list first for a place, usual order kept inside eac
 	-- Sorted(ready): VIG first, open->busy->paused and price inside each group
 	eq(names(W.DriverList.Sorted("ready")), "Vig Mid,Vig Dear,Vig Paused,Norm Cheap,Norm Dear,Norm Paused", "Sorted(ready) puts VIG first, ready order inside each group")
 
-	-- UI.Drivers(): VIG first, open->paused and price inside each group
-	local uiAll = W.UI.Drivers()
+	-- UI.Drivers() by price: VIG first, open->paused and price inside each group
+	local uiAll = W.UI.Drivers(nil, "price")
 	eq(names(uiAll), "Vig Mid,Vig Dear,Vig Paused,Norm Cheap,Norm Dear,Norm Paused", "UI.Drivers puts VIG first, state+price order inside each group")
 
 	-- Price, trust (rank), and counts are untouched

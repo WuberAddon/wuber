@@ -34,7 +34,7 @@ UI/Driver/Demand.lua	2	read it before 3.0
 UI/Driver/Reach.lua	1	read it before 3.0
 UI/Driver/Sheets.lua	1	read it before 3.0
 UI/InFlight.lua	1	the realm type question, moved here from UI/Bird.lua: asks only whether anybody is listed
-UI/Kit.lua	7	read it before 3.0
+UI/Kit.lua	8	read it before 3.0; UI.Drivers takes the engine's order for Best: a told row is shown in its place, nothing is picked
 UI/Map/Base.lua	6	read it before 3.0
 UI/Minimap.lua	1	read it before 3.0
 UI/Moments.lua	1	read it before 3.0
