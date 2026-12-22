@@ -3,7 +3,8 @@
 --   ride views (UI.Drivers, UI.Driver, UI.Ride, UI.Prominence), flight-cost lines, UI.HabitLine,
 --   group/network checks.
 -- API: W.UI, UI.DEFAULT_SCALE, UI.PHONE, UI.LIST_PAD, UI.state, UI.Duration, UI.SummonWait, UI.Ordinal, UI.FillSaved,
---   UI.Prominence, UI.Drivers, UI.Driver, UI.Ride, UI.HabitLine, UI.MayOpen, UI.RiderPlaces
+--   UI.Prominence, UI.Drivers, UI.Driver, UI.Ride, UI.HabitLine, UI.MayOpen, UI.Gate, UI.Act,
+--   UI.Block, UI.BlockArg, UI.BlockPart, UI.BlockParts, UI.HomeView, UI.RiderPlaces
 --   MayOpen(what): the one "may I open now?" answer for everything that opens by itself. what: "bird", "inflight",
 --   "tip", "coach", "milestone" or "news". Returns true, or false and the first common rule that says no: "combat",
 --   "cinematic" (a cinematic or movie plays), "login" (the first 2 s after login), "other" (with the name of the
@@ -515,6 +516,180 @@ local function inRaid()
 end
 
 ---------------------------------------------------------------------------
+-- UI.Act: a click on a screen becomes a named action (Mod.Acts) of the file that owns the screen
+---------------------------------------------------------------------------
+
+local function actAnswer(ran, ...)
+	if ran then return ... end
+	return false, "error"
+end
+
+-- UI.Act(mod, name, arg) -> ok, why: runs mod.Acts[name](arg) and hands its answer on: true, or false and a reason word.
+-- An act that breaks is reported and answers false, "error"; a name nobody made is reported and answers false, "unknown".
+-- Both reach the player (W.Error) and fail a test, but never break the click that asked.
+function UI.Act(mod, name, arg)
+	local acts = type(mod) == "table" and mod.Acts
+	local fn = type(acts) == "table" and acts[name]
+	if type(fn) ~= "function" then
+		W.Error("UI.Act", "there is no act called " .. tostring(name))
+		return false, "unknown"
+	end
+	return actAnswer(W.Safe("UI.Act " .. tostring(name), fn, arg))
+end
+
+---------------------------------------------------------------------------
+-- UI.Block: one file puts a block on another file's page without touching it
+---------------------------------------------------------------------------
+-- The file that draws it:   UI.Block("home", "eats", { Data = fn(arg, out) -> out or nil, Build = fn(parent) -> part,
+--                               Paint = fn(part, data, foot), Foot = fn(parent) -> part })
+-- The page, at each redraw: UI.BlockArg("home", { place =, text = })   what the page shows now, handed to every Data
+--                           column:Blocks("home", { "search", "eats", ... })   (T.Column asks UI.BlockParts), or
+--                           UI.BlockPart("home", "chip", parent)   for a block that stands beside something.
+-- Data gives nil: the block is hidden and takes no room. Foot (optional) is a part for the page's own pinned foot; only the
+-- first block in the page's order that shows and has one gets it, and only then does Paint get it as foot.
+-- A block is built when it is first shown. An error in one hides that block alone, and is reported.
+do
+	local blocks, args = {}, {} -- blocks[page][id] = { def =, on = { [parent] = { part =, foot =, out =, bad = } } }
+
+	local function name(page, id) return "UI.Block " .. tostring(page) .. "/" .. tostring(id) end
+
+	function UI.Block(page, id, block)
+		local why
+		if type(page) ~= "string" or type(id) ~= "string" then why = "a page and an id are needed"
+		elseif type(block) ~= "table" or type(block.Data) ~= "function" or type(block.Build) ~= "function" or type(block.Paint) ~= "function" then
+			why = "Data, Build and Paint are needed"
+		elseif block.Foot ~= nil and type(block.Foot) ~= "function" then why = "Foot must be a function"
+		elseif blocks[page] and blocks[page][id] then why = "it is there already" end
+		if why then
+			W.Error(name(page, id), why)
+			return false
+		end
+		blocks[page] = blocks[page] or {}
+		blocks[page][id] = { def = block, on = {} }
+		return true
+	end
+
+	function UI.BlockArg(page, arg) args[page] = arg end
+
+	local function off(b)
+		if not b then return end
+		if b.part then b.part:Hide() end
+		if b.foot then b.foot:Hide() end
+	end
+
+	-- calls a block's function; ok is false after an error, which is reported
+	local function run(page, id, fn, ...)
+		local ok, got = pcall(fn, ...)
+		if not ok then W.Error(name(page, id), got) end
+		return ok, got
+	end
+
+	-- makes a part once. One that can't be made is not tried again: each try would leave another frame behind.
+	local function make(page, id, b, field, fn, parent)
+		if b[field] then return b[field] end
+		local ok, part = run(page, id, fn, parent)
+		if ok and not (type(part) == "table" and type(part.Hide) == "function") then
+			ok = false
+			W.Error(name(page, id), "it made no part that can be shown and hidden")
+		end
+		if not ok then
+			b.bad = true
+			return nil
+		end
+		part:Hide()
+		b[field] = part
+		return part
+	end
+
+	-- one block, brought up to date -> its part and (when footParent is given and the block has one) its foot, or nil: not shown
+	local function bring(page, id, parent, footParent)
+		local e = blocks[page] and blocks[page][id]
+		if not e then
+			W.Error(name(page, id), "nobody made this block")
+			return nil
+		end
+		local b, def = e.on[parent], e.def
+		if not b then
+			b = {}
+			e.on[parent] = b
+		end
+		local ok, data, part, foot
+		if not b.bad then ok, data = run(page, id, def.Data, args[page], b.out) end
+		if ok and type(data) == "table" then
+			b.out = data
+			part = make(page, id, b, "part", def.Build, parent)
+			if part and footParent and def.Foot then
+				foot = make(page, id, b, "foot", def.Foot, footParent)
+				if not foot then part = nil end
+			end
+			if part and not run(page, id, def.Paint, part, data, foot) then part = nil end
+		end
+		if not part then
+			off(b)
+			return nil
+		end
+		part:Show()
+		if b.foot then setShown(b.foot, foot ~= nil) end
+		return part, foot
+	end
+
+	function UI.BlockPart(page, id, parent) return (bring(page, id, parent)) end
+
+	-- UI.BlockParts(page, ids, parent, footParent) -> parts, foot: what T.Column's Blocks asks at each redraw: the parts to show
+	-- now, in this order (one list for each parent, filled again by the next call), and the one foot to pin lowest (nil: none).
+	-- What the page no longer names under this parent is hidden. One list of ids for each parent.
+	local lists = {}
+	function UI.BlockParts(page, ids, parent, footParent)
+		local l = lists[parent]
+		if not l then
+			l = { parts = {}, named = {} }
+			lists[parent] = l
+		end
+		local parts, named = l.parts, l.named
+		for i = #parts, 1, -1 do parts[i] = nil end
+		for id in pairs(named) do named[id] = nil end
+		local foot
+		for _, id in ipairs(ids) do
+			if not named[id] then
+				named[id] = true
+				local part, own = bring(page, id, parent, not foot and footParent or nil)
+				parts[#parts + 1] = part
+				foot = foot or own
+			end
+		end
+		for id, e in pairs(blocks[page] or {}) do
+			if not named[id] then off(e.on[parent]) end
+		end
+		return parts, foot
+	end
+end
+
+---------------------------------------------------------------------------
+-- UI.HomeView: which half of Ride home shows
+---------------------------------------------------------------------------
+
+-- UI.HomeView() -> "where" ("Where to?") or "list" (the driver list). The list also shows by itself: in Advanced, during a
+-- search, with booking off, and in a raid whose summoner takes riders.
+-- UI.HomeView("list") opens the list; UI.HomeView("where") goes back to "Where to?" and clears the search, as Back does. Both
+-- ask for a redraw and answer what shows now, which is still "list" where the list shows by itself.
+-- ui.homeList is the player's choice; other files read it, but only this writes it once every screen has moved.
+function UI.HomeView(view)
+	if view == "list" or view == "where" then
+		local list = view == "list"
+		local was = ui.homeList and true or false
+		ui.homeList = list
+		if not list and ui.filter and UI.SetSearch then UI.SetSearch("") end
+		if was ~= list and UI.Refresh then UI.Refresh(true) end
+	elseif view ~= nil then
+		W.Error("UI.HomeView", "there is no view called " .. tostring(view))
+	end
+	if ui.homeList or ui.filter or W.Advanced() then return "list" end
+	if not (type(W.Booking) == "table" and W.Booking.ON == true) then return "list" end
+	if UI.RaidHere and UI.RaidHere() then return "list" end
+	return "where"
+end
+
+---------------------------------------------------------------------------
 -- What the rider is looking at (for ring discovery, Net.RingRider): one answer, so the engine never reads a screen
 ---------------------------------------------------------------------------
 
@@ -523,7 +698,7 @@ local places = {}
 -- The "Where to?" view as it stands on the page (nil when it is not up). A page that drew its places but whose view or
 -- places can't be found any more (it was rebuilt or renamed) is said out loud: riders would otherwise just find fewer drivers.
 local function whereUp()
-	if ui.filter or ui.homeList or (W.Advanced and W.Advanced()) then return false end
+	if ui.filter or ui.homeList or W.Advanced() then return false end
 	local home = type(ui.screens) == "table" and rawget(ui.screens, "home") or nil -- (rawget: asking never builds the page)
 	local view = type(home) == "table" and home.where or nil
 	local drawn = type(ui.whereTiles) == "table"
@@ -867,6 +1042,50 @@ GATE.lets.wuberHour = { toast = true }
 GATE.order[#GATE.order + 1] = "size"
 GATE.rank.size = 13
 GATE.up.size = function() return namedUp("WuberSizeCard") end
+
+-- UI.Gate(what, { rank =, up = fn, skip =, calm =, offer = }) -> true | false: a new name for UI.MayOpen, told by the file that
+-- draws the thing. rank: it waits for every name of its own or a smaller rank that is up (none given: last in line). up() -> is
+-- it on screen now; an error in it is reported and counts as no. skip: { combat =, login =, map =, npc =, other = }, the rules it
+-- does not ask. calm: it asks the quiet rules too. offer: "Only when I open it" keeps it away.
+-- A name that is already there keeps its place and its rules for good: only how to ask for it (up) can be told anew.
+do
+	local SKIPS = { combat = true, login = true, map = true, npc = true, other = true }
+	local function wrong(what, why)
+		W.Error("UI.Gate", ("%s: %s"):format(tostring(what), why))
+		return false
+	end
+	function UI.Gate(what, opts)
+		opts = type(opts) == "table" and opts or {}
+		local up, skip = opts.up, opts.skip
+		if type(what) ~= "string" or what == "" then return wrong(what, "a name is needed") end
+		if type(up) ~= "function" then return wrong(what, "up must be a function that says whether it is on screen") end
+		if skip ~= nil and type(skip) ~= "table" then return wrong(what, "skip must be a list of rules") end
+		for rule in pairs(skip or {}) do
+			if not SKIPS[rule] then return wrong(what, "no rule called " .. tostring(rule)) end
+		end
+		local function ask() return call(up) and true or false end
+		if GATE.rank[what] or GATE.skip[what] then
+			if not GATE.up[what] then return wrong(what, "it is there already, and nothing waits for it") end
+			if opts.rank ~= nil or skip ~= nil or opts.calm ~= nil or opts.offer ~= nil then
+				return wrong(what, "it is there already: its rank and rules stay as they are")
+			end
+			GATE.up[what] = ask
+			return true
+		end
+		local rank = opts.rank
+		if rank == nil then
+			rank = 0
+			for _, r in pairs(GATE.rank) do rank = math.max(rank, r) end
+			rank = rank + 1
+		elseif not N(rank) then
+			return wrong(what, "rank must be a number")
+		end
+		GATE.order[#GATE.order + 1] = what
+		GATE.rank[what], GATE.up[what], GATE.skip[what] = rank, ask, skip
+		GATE.calm[what], GATE.offers[what] = opts.calm == true or nil, opts.offer == true or nil
+		return true
+	end
+end
 
 -- (2.7.7) the one list of Wuber's cards that come by themselves, by their frame names (asking a module for its card could
 -- build it). UI.OtherCardUp(except) -> the name of one that is on screen (never the except one), or nil: the "no other
