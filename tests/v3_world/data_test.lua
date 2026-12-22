@@ -1,7 +1,7 @@
 -- Tests of the world view's data half: UI.Rider.WorldMap Mod.Data and Mod.Acts. No window is ever built, except in the last
 -- test, which holds the data against what today's drawing of the same scene shows (it goes with that drawing).
 local T = ...
-local test, eq, ok = T.test, T.eq, T.ok
+local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 local PLACES = { ["anita lift"] = T.ANITA, ["bob stone"] = T.BOB, ["cal cole"] = "Cal Cole", ["dee dark"] = "Dee Dark", ["eve ember"] = "Eve Ember" }
 
@@ -35,6 +35,14 @@ local function byId(list, id)
 	for _, e in ipairs(list or {}) do if e.id == id then return e end end
 end
 
+-- It stands there: a spot of a zone map (typed in here), turned into world yards by the fake game, never by the addon.
+local function stands(e, mapID, x, y, what)
+	ok(e, what .. ": is there")
+	local cont, wx, wy = H.toWorld(mapID, x, y)
+	eq(e.cont, cont, what .. ": its continent")
+	ok(math.abs(e.wx - wx) < 1 and math.abs(e.wy - wy) < 1, ("%s: stands at %.0f, %.0f, not %.0f, %.0f"):format(what, e.wx, e.wy, wx, wy))
+end
+
 -- a table as text, keys sorted; a frame, a function or anything else that is not plain data is an error
 local function dump(v, path)
 	path = path or "out"
@@ -60,7 +68,7 @@ local STATES = {
 		eq(d.mode, "world", "World is the default")
 		eq(#d.drivers, 0) eq(#d.wishes, 0)
 		eq(d.own, nil) eq(d.route, nil) eq(d.focus, nil)
-		eq(d.me.cont, 1, "you, in Kalimdor")
+		stands(d.me, 1454, 0.5, 0.5, "you, in Orgrimmar")
 		eq(d.continents[1].id, 1, "Kalimdor first") eq(d.continents[2].id, 0)
 		eq(d.continents[1].name, "Kalimdor") eq(d.continents[2].name, "Eastern Kingdoms")
 		eq(d.continents[1].where, "here") eq(d.continents[2].where, "other")
@@ -88,6 +96,7 @@ local STATES = {
 		eq(p.key, "bob stone") eq(p.place, "Ratchet") eq(p.cont, 1) eq(p.state, "open") eq(p.price, 5500)
 		eq(p.tone, "accent") eq(p.dim, false) eq(p.crown, nil) eq(p.count, nil, "one driver: no number")
 		eq(p.tag, "55s")
+		stands(p, 1413, 0.627, 0.370, "Ratchet's pin")
 		eq(p.offer.label, "To Ratchet")
 		eq(p.offer.tip, s.W.ShowName(T.BOB, "driver") .. " · 55s · No queue\nClick to book " .. s.W.ShowName(T.BOB, "driver") .. ".")
 		eq(p.offer.act, "driver") eq(p.offer.arg, "bob stone")
@@ -142,7 +151,8 @@ local STATES = {
 		driver(s, "cal cole", "Somewhere else entirely")
 	end, check = function(d)
 		eq(#d.drivers, 1, "a place nobody knows gets a pin only where the driver says she stands")
-		eq(d.drivers[1].key, "bob stone") eq(d.drivers[1].cont, 1)
+		eq(d.drivers[1].key, "bob stone")
+		stands(d.drivers[1], 1413, 0.40, 0.40, "where she says she stands")
 		eq(d.drivers[1].offer.label, "To Behind the old mill")
 	end },
 	{ id = "names_hidden", set = function(s)
@@ -153,19 +163,20 @@ local STATES = {
 		eq(d.drivers[1].offer.arg, "cal cole", "the click still knows her")
 	end },
 	{ id = "own", set = function(s) s.beacon = { dest = "Undercity", price = 5000 } end, check = function(d)
-		eq(d.own.cont, 0) eq(d.own.tag, "You") eq(d.own.offer.label, "You, as a driver")
+		stands(d.own, 1458, 0.5, 0.5, "your own pin, Undercity") eq(d.own.tag, "You") eq(d.own.offer.label, "You, as a driver")
 		eq(d.own.offer.tip, "Riders see you in Undercity for 50s. You can't book yourself. Click to open the Drive tab.")
 		eq(d.own.offer.act, "drive") eq(d.own.offer.arg, nil)
 	end },
 	{ id = "own_unnamed", set = function(s) s.beacon = { mapID = 1413, x = 0.4, y = 0.4, price = 5000 } end, check = function(d)
-		eq(d.own.cont, 1)
+		stands(d.own, 1413, 0.40, 0.40, "your own pin, where you stand")
 		ok(d.own.offer.tip:find("^Riders see you in your place for 50s%."), d.own.offer.tip)
 	end },
 	{ id = "own_private", set = function(s) s.beacon = { dest = "Undercity", price = 5000, only = { ["cal cole"] = "Cal Cole" } } end,
 		check = function(d) eq(d.own, nil, "a private beacon is on no map") end },
 	{ id = "own_nowhere", set = function(s) s.beacon = { price = 5000 } end, check = function(d) eq(d.own, nil) end },
 	{ id = "wish_one", set = function(s) s.wanted = { { place = "Everlook", riders = 1 } } end, check = function(d)
-		eq(#d.wishes, 1) eq(d.wishes[1].count, "1") eq(d.wishes[1].cont, 1) eq(d.wishes[1].mine, false)
+		eq(#d.wishes, 1) eq(d.wishes[1].count, "1") eq(d.wishes[1].mine, false)
+		stands(d.wishes[1], 1452, 0.615, 0.385, "Everlook's coin")
 		eq(d.wishes[1].title, "Wanted: Everlook")
 		eq(d.wishes[1].tip, "1 rider wants to go here. A bounty is a wish, not a payment.")
 		eq(d.wishes[1].offer, nil, "a coin has no click")
@@ -217,11 +228,13 @@ local STATES = {
 		eq(legs[1].id, "23:11") eq(legs[1].kind, "zeppelin") eq(legs[1].cont, 1) eq(legs[1].to, 0)
 		eq(d.route.crossing, "23:11") eq(d.route.onward, "continues by zeppelin")
 		eq(legs[2].kind, "flight") eq(legs[2].cont, 0)
-		eq(d.focus.id, "tarren mill") eq(d.focus.cont, 0)
+		eq(d.focus.id, "tarren mill")
+		stands(d.focus, 1424, 0.620, 0.200, "the ring, Tarren Mill")
 	end },
 	{ id = "route_boat", arg = { route = { from = "Ratchet", to = "Booty Bay" } }, check = function(d)
 		local cross = byId(d.route.legs, d.route.crossing)
 		eq(cross.kind, "boat") eq(cross.cont, 1) eq(cross.to, 0)
+		eq(table.concat(cross.pts, " "), "-894.6 -3773 -14444.3 509.6", "from Ratchet to Booty Bay")
 		eq(d.route.onward, "continues by boat")
 	end },
 	{ id = "route_back", arg = { route = { from = "Gadgetzan", to = "Orgrimmar" } }, check = function(d, s)
@@ -234,7 +247,12 @@ local STATES = {
 	{ id = "route_none", arg = { route = { from = "Gadgetzan", to = "Gadgetzan" }, focus = "Gadgetzan" }, check = function(d)
 		eq(d.route, nil, "no way to fly") eq(d.focus.id, "gadgetzan", "the ring stays")
 	end },
-	{ id = "arrived", arg = { route = false, focus = false }, check = function(d) eq(d.route, nil) eq(d.focus, nil) end },
+	-- (what UI/Rider/Confirm.lua hands over there: the route and the ring, wherever you stand)
+	{ id = "arrived", spot = "Ratchet", arg = { route = { to = "Ratchet" }, focus = "Ratchet" }, check = function(d)
+		stands(d.me, 1413, 0.627, 0.370, "you, in Ratchet")
+		eq(d.route, nil, "nothing left to fly") eq(d.focus.id, "ratchet", "the place is still ringed")
+	end },
+	{ id = "no_destination", arg = { route = false, focus = false }, check = function(d) eq(d.route, nil) eq(d.focus, nil) end },
 	{ id = "focus_searched", arg = { focus = "Everlook" }, set = function(s)
 		s.mine = "Everlook"
 		driver(s, "bob stone", "Everlook")
@@ -249,6 +267,7 @@ local STATES = {
 local function setup(s, st)
 	clear(s)
 	s.creator, s.vig = nil, nil
+	s.w:placePlayer(s.r.player, st.spot or "Orgrimmar")
 	if st.set then st.set(s) end
 	s.W.IsCreator = function(key) return key ~= nil and key == s.creator end
 	s.W.IsVig = function(key) return key ~= nil and key == s.vig end
@@ -298,6 +317,32 @@ test("v3.world data: a pin keeps its table by place when others come and go", fu
 	T.clean(s.w)
 end)
 
+test("v3.world data: drivers at an unknown place share a pin by how near they stand, and a walk never changes its id", function()
+	local s = world()
+	setup(s, {})
+	-- (the fake game's Barrens is 2380 yards wide: 0.0004 of it is about a yard)
+	local bob = driver(s, "bob stone", "Behind the old mill", "open", 5000, { mapID = 1413, y = 0.40 })
+	local cal = driver(s, "cal cole", "Behind the old mill", "open", 6000, { mapID = 1413, y = 0.40 })
+	for step = 0, 200 do
+		bob.x = 0.40 + step * 0.0004
+		cal.x = bob.x + 0.0004
+		local d = s.Mod.Data()
+		eq(#d.drivers, 1, "a yard apart, one pin, at step " .. step)
+		eq(d.drivers[1].id, "at:bob stone") eq(d.drivers[1].count, "2")
+	end
+	cal.x = bob.x + 0.0273
+	eq(#s.Mod.Data().drivers, 1, "65 yards apart: still one")
+	cal.x = bob.x + 0.0319
+	eq(#s.Mod.Data().drivers, 2, "76 yards apart: two")
+	cal.x = bob.x + 0.0273
+	local pin = s.Mod.Data().drivers[1]
+	bob.price = 9000 -- (the list now starts with Cal)
+	local after = s.Mod.Data().drivers[1]
+	eq(after.key, "cal cole", "the cheaper one speaks") eq(after.id, pin.id, "the same pin")
+	eq(after.wx, pin.wx, "in the same place") eq(after.wy, pin.wy)
+	T.clean(s.w)
+end)
+
 test("v3.world data: at most 40 pins and 40 coins", function()
 	local s = world()
 	setup(s, {})
@@ -334,6 +379,20 @@ test("v3.world data: each side sees its own lines, flight points and legend; unk
 			if l.kind == "boat" then boats = boats + 1 end
 		end
 		ok(#d.lines - boats > 20 and boats >= 2, "flights and crossings: " .. #d.lines .. ", " .. boats)
+		-- where they run: each end lies at its own flight master, a crossing's exactly, on the continents it names
+		local at = {}
+		for _, p in ipairs(d.points) do at[p.id] = p end
+		for _, l in ipairs(d.lines) do
+			local a, b = l.id:match("^(%d+)[:~](%d+)$")
+			local p, near = l.pts, l.kind == "boat" and 0.01 or 200
+			a, b = at[tonumber(a)], at[tonumber(b)]
+			eq(l.cont, a.cont) eq(l.to, b.cont)
+			ok(math.abs(p[1] - a.wx) + math.abs(p[2] - a.wy) < near, l.id .. " starts at " .. a.place)
+			ok(math.abs(p[#p - 1] - b.wx) + math.abs(p[#p] - b.wy) < near, l.id .. " ends at " .. b.place)
+		end
+		local ratchet, uc = byId(d.points, 80), byId(d.points, 11)
+		eq(table.concat({ ratchet.cont, ratchet.wx, ratchet.wy }, " "), "1 -894.6 -3773", "Ratchet's flight master")
+		eq(table.concat({ uc.cont, uc.wx, uc.wy }, " "), "0 1568.6 268", "Undercity's")
 		local all, shown = 0, 0
 		for _ in pairs(nodes) do all = all + 1 end
 		eq(#d.points, all, "every flight master, for the crop")
@@ -422,18 +481,57 @@ test("v3.world acts: every offer in every state names an act that is there", fun
 	T.clean(s.w)
 end)
 
+-- A list of lines as today's drawing cuts them up: pane pixels, simplified by eps, one piece for each two points.
+local function pieces(Mod, lines, eps)
+	local out = {}
+	for _, l in ipairs(lines) do
+		local px = {}
+		for i = 1, #l.pts, 2 do
+			local x, y = Mod.Project(i == 1 and l.cont or l.to, l.pts[i], l.pts[i + 1])
+			px[#px + 1], px[#px + 2] = x, y
+		end
+		px = Mod.simplify(px, eps)
+		for i = 1, #px - 3, 2 do
+			if px[i] ~= px[i + 2] or px[i + 1] ~= px[i + 3] then out[#out + 1] = { l.id, px[i], px[i + 1], px[i + 2], px[i + 3] } end
+		end
+	end
+	return out
+end
+
+local function near(ax, ay, bx, by, what)
+	ok(ax and ay and bx and by and math.abs(ax - bx) < 0.01 and math.abs(ay - by) < 0.01,
+		("%s: %s, %s and not %s, %s"):format(what, tostring(ax), tostring(ay), tostring(bx), tostring(by)))
+end
+
+local function sameLines(Mod, pool, lines, what)
+	-- (the drawing doubles its tolerance until its texture budget holds)
+	local eps, want = Mod.WM.EPS, nil
+	for _ = 1, 8 do
+		want = pieces(Mod, lines, eps)
+		if #want <= pool.used then break end
+		eps = eps * 2
+	end
+	eq(#want, pool.used, what .. ": as many pieces")
+	for i, p in ipairs(want) do
+		local a, b = H.state[pool.list[i]].startPoint, H.state[pool.list[i]].endPoint
+		near(a[3], -a[4], p[2], p[3], what .. " " .. p[1] .. " from")
+		near(b[3], -b[4], p[4], p[5], what .. " " .. p[1] .. " to")
+	end
+end
+
 test("v3.world data: says the same as today's drawing of the same scene", function()
 	for _, side in ipairs({ "Horde", "Alliance" }) do
 		local s = world({ faction = side, spot = side == "Horde" and "Orgrimmar" or "Stormwind" })
 		local Mod, W = s.Mod, s.W
 		setup(s, {})
 		s.creator, s.vig = "dee dark", "eve ember"
+		-- (no two places so close that the drawing pushes their pins apart: each pin must stand where the data says)
 		driver(s, "bob stone", "Ratchet", "open", 5500, { queue = 1 })
 		driver(s, "cal cole", "Ratchet", "busy", 100)
 		driver(s, "dee dark", "Undercity", "paused", 7000)
 		driver(s, "eve ember", "Gadgetzan", "open", 6000)
 		driver(s, "fay fern", "Everlook", "open", 9000, { queue = 0 })
-		driver(s, "gil gray", "Behind the old mill", "open", 9500, { mapID = 1413, x = 0.40, y = 0.40 })
+		driver(s, "gil gray", "Behind the old mill", "open", 9500, { mapID = 1451, x = 0.40, y = 0.40 })
 		s.wanted, s.mine = { { place = "Everlook", riders = 1 }, { place = "Kargath", riders = 4 } }, "Everlook"
 		s.beacon = { dest = "Booty Bay", price = 5000 }
 		s.UI.Fold.IsUnfolded = function() return true end
@@ -444,6 +542,17 @@ test("v3.world data: says the same as today's drawing of the same scene", functi
 		Mod.Build(holder)
 		Mod.Show("world", arg)
 		local wm, d = Mod.cache.maps[holder], Mod.Data(arg)
+		-- where a drawn thing stands in the pane, and where the data's yards put it
+		local function drawn(f)
+			local _, _, _, x, y = f:GetPoint()
+			return x, -y
+		end
+		local function placed(e, f, dx, dy, what)
+			local fx, fy = drawn(f)
+			local x, y = Mod.Project(e.cont, e.wx, e.wy)
+			ok(x, what .. " is on the map")
+			near(fx, fy, x + dx, y + dy, what)
+		end
 		local pins = {}
 		for i = 1, wm.pinCount do pins[wm.pins[i].key] = wm.pins[i] end
 		eq(#d.drivers, wm.pinCount, "pins")
@@ -454,27 +563,36 @@ test("v3.world data: says the same as today's drawing of the same scene", functi
 			eq(e.count or "", p.count:GetText() or "")
 			eq(e.crown == "creator", (p.crown and p.crown:IsShown()) == true) eq(e.crown == "vig", (p.vigCrown and p.vigCrown:IsShown()) == true)
 			if p.tag and p.tag:IsShown() then ok(e.tag, e.key .. " has a price tag") end
+			placed(e, p, 0, 0, e.key .. "'s pin")
 		end
 		eq(#d.wishes, wm.coinCount, "coins")
 		for i, e in ipairs(d.wishes) do
 			eq(e.title, wm.coins[i].wuberTip.title) eq(e.tip, wm.coins[i].wuberTip.text) eq(e.count, wm.coins[i].count:GetText())
+			placed(e, wm.coins[i], 9, -9, e.id .. "'s coin")
 		end
 		eq(d.own.offer.label, wm.ownPin.wuberTip.title) eq(d.own.offer.tip, wm.ownPin.wuberTip.text)
+		placed(d.own, wm.ownPin, -12, 0, "your own pin")
 		eq(#d.lines, wm.routeCount, "lines")
+		sameLines(Mod, wm.lines, d.lines, "the line")
+		sameLines(Mod, wm.gold, d.route.legs, "the route")
 		local n = 0
 		for _, p in ipairs(d.points) do
 			if p.shown then
 				n = n + 1
 				eq(p.title, wm.nodes[n].wuberTip.title) eq(p.tip, wm.nodes[n].wuberTip.text)
-				local x, y = Mod.Project(p.cont, p.wx, p.wy)
-				local _, _, _, px, py = wm.nodes[n]:GetPoint()
-				ok(math.abs(px - x) < 0.01 and math.abs(py + y) < 0.01, p.title .. " stands where it is drawn")
+				placed(p, wm.nodes[n], 0, 0, p.title)
 			end
 		end
 		ok(not (wm.nodes[n + 1] and wm.nodes[n + 1]:IsShown()), "no more flight points")
 		for i, l in ipairs(d.legend) do eq(l.text, wm.legend[i]:GetText()) end
 		eq(d.route ~= nil, wm.gold.used > 0, "a route") eq(d.route and d.route.onward, wm.seaSpec and wm.seaSpec.label)
 		eq(d.focus ~= nil, wm.focusRing:IsShown() == true, "the ring") eq(d.me ~= nil, wm.me:IsShown() == true, "the dot")
+		placed(d.me, wm.me, 0, 0, "the dot")
+		placed(d.focus, wm.focusRing, 9, -9, "the ring round the coin")
+		Mod.Show("world", { focus = "Kargath", route = false })
+		s.wanted = {}
+		Mod.Refresh()
+		placed(Mod.Data({ focus = "Kargath" }).focus, wm.focusRing, 0, 0, "the ring where no coin lies")
 		T.clean(s.w)
 	end
 end)

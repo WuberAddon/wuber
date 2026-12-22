@@ -858,30 +858,56 @@ local function staticOf(out, s)
 	table.sort(points, function(x, y) return x.id < y.id end)
 end
 
--- One pin a place, for every driver the list shows (open, busy, paused).
-local SPOT = 70 -- yards: drivers at a place Wuber doesn't know share a pin when they stand this close (about a pixel)
-local function driversOf(out)
-	local list = type(UI.Drivers) == "function" and call(UI.Drivers) or nil
-	if type(list) ~= "table" then list = {} end
-	local groups, order = {}, {}
+-- Which pin each driver of the list belongs to: driver -> { id, cont, wx, wy }; none for a driver this map can't place.
+-- At a place Wuber doesn't know, drivers share a pin when they stand within SPOT yards of the first of them by key. That
+-- pin is named after her, so neither a walk nor the order of the list changes its id.
+local SPOT = 70 -- (about a pixel)
+local function pinsOf(list)
+	local pinOf, loose, spots = {}, {}, {}
 	for _, d in ipairs(list) do
 		if type(d) == "table" and S(d.dest) then
 			local cont, wx, wy, p = placeWorld(d.dest)
 			if not cont and d.mapID and d.x and d.y then cont, wx, wy = W.WorldPos(d.mapID, d.x, d.y) end
 			if N(cont) and WM.BOX[cont] and N(wx) and N(wy) then
-				local id = p and W.NormPlace(p.name) or ("at:%d:%d:%d"):format(cont, math.floor(wx / SPOT), math.floor(wy / SPOT))
-				local g = groups[id]
-				if not g then
-					g = { id = id, cont = cont, wx = wx, wy = wy, weight = -1 }
-					groups[id] = g
-					order[#order + 1] = g
-				end
-				g[#g + 1] = d
-				-- who speaks for the place: an open driver before any other, then the most prominent
-				local v = type(UI.Prominence) == "function" and N((call(UI.Prominence, d, list))) or 0
-				if d.state == "open" then v = v + 1000 end
-				if v > g.weight then g.best, g.weight = d, v end
+				pinOf[d] = { id = p and W.NormPlace(p.name) or nil, cont = cont, wx = wx, wy = wy }
+				if not p then loose[#loose + 1] = d end
 			end
+		end
+	end
+	table.sort(loose, function(a, b) return a.key < b.key end)
+	for _, d in ipairs(loose) do
+		local me, shared = pinOf[d], nil
+		for _, s in ipairs(spots) do
+			if not shared and s.cont == me.cont and (s.wx - me.wx) ^ 2 + (s.wy - me.wy) ^ 2 <= SPOT ^ 2 then shared = s end
+		end
+		if not shared then
+			me.id = "at:" .. d.key
+			spots[#spots + 1] = me
+		end
+		pinOf[d] = shared or me
+	end
+	return pinOf
+end
+
+-- One pin a place, for every driver the list shows (open, busy, paused).
+local function driversOf(out)
+	local list = type(UI.Drivers) == "function" and call(UI.Drivers) or nil
+	if type(list) ~= "table" then list = {} end
+	local pinOf, groups, order = pinsOf(list), {}, {}
+	for _, d in ipairs(list) do
+		local pin = pinOf[d]
+		if pin then
+			local g = groups[pin.id]
+			if not g then
+				g = { id = pin.id, cont = pin.cont, wx = pin.wx, wy = pin.wy, weight = -1 }
+				groups[pin.id] = g
+				order[#order + 1] = g
+			end
+			g[#g + 1] = d
+			-- who speaks for the place: an open driver before any other, then the most prominent
+			local v = type(UI.Prominence) == "function" and N((call(UI.Prominence, d, list))) or 0
+			if d.state == "open" then v = v + 1000 end
+			if v > g.weight then g.best, g.weight = d, v end
 		end
 	end
 	-- the three strongest places get a price tag (the drawing leaves one out where it would cover something)
