@@ -1713,7 +1713,6 @@ L["Size, wide pages, position, tips, updates and Check my game."] = "크기, 넓
 L["Back to Settings: every section and the search."] = "설정으로 돌아갑니다: 모든 항목과 검색."
 L["Close Settings. Changes are saved as you make them."] = "설정을 닫습니다. 변경 사항은 바꾸는 즉시 저장됩니다."
 L["Hover over anything for help"] = "무엇이든 마우스를 올리면 도움말이 나옵니다"
-L["Drivers you chose to hide."] = "숨기기로 한 기사."
 L["In Advanced mode, right-click a driver's card to hide them. This shows every hidden driver again."] = "고급 모드에서 기사 카드를 오른쪽 클릭하면 숨길 수 있습니다. 숨긴 기사를 모두 다시 표시합니다."
 L["Show all"] = "모두 표시"
 L["%d driver is back"] = "기사 %d명이 돌아왔습니다"
@@ -1724,7 +1723,6 @@ L["When the driver you booked, or the Mage bringing your Wuber Eats order, invit
 L["Leaves the driver's group by itself a few seconds after you've paid (never in combat)."] = "지불하고 몇 초 뒤에 기사의 파티에서 자동으로 나갑니다 (전투 중에는 나가지 않음)."
 L["for time saved"] = "절약한 시간의 가치"
 L["Wuber shows how much flying each summon saves. This turns that time into gold, so you can see if a fare is worth it."] = "소환마다 비행을 얼마나 아끼는지 Wuber가 보여 줍니다. 그 시간을 골드로 환산해 요금이 합당한지 볼 수 있습니다."
-L["Drag to set how much an hour of your time is worth, from 1g to 100g."] = "끌어서 내 한 시간의 가치를 1g에서 100g 사이로 정하세요."
 L["Whispers and Wuber app requests."] = "귓속말과 Wuber 앱 요청."
 L["Invites whisperers and app requests, 1.5 s apart. A place you don't summon to waits in your list. Off: click a name to invite."] = "귓속말과 앱 요청을 보낸 사람을 1.5초 간격으로 초대합니다. 소환하지 않는 장소의 요청은 목록에서 대기합니다. 끔: 이름을 클릭해 초대합니다."
 L["One line in public chat, by the same click."] = "같은 클릭으로 공개 대화에 한 줄."
@@ -4066,7 +4064,6 @@ L["No open driver under your price limit"] = "가격 한도 내 예약 가능한
 L["Most I'll pay for a one-tap ride"] = "원탭 탑승 최대 지불 요금"
 L["per summon"] = "소환당"
 L["Wuber only asks open drivers at or under this amount when you book a place. Drag to set from 1g to 20g."] = "장소를 예약할 때 이 금액 이하의 예약 가능한 기사에게만 요청합니다. 드래그해 1g~20g로 설정하세요."
-L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."] = "드래그해 원탭 탑승의 최대 요금을 1g~20g로 설정하세요."
 L["%dm"] = "%d분"
 L["Part-time clock"] = "운행 타이머"
 L["Open until I close"] = "닫을 때까지 운행"
@@ -5130,6 +5127,9 @@ L["The big button in the Drive tab is smaller, so your riders get more room."] =
 L["You can now summon the next rider before you trade with the one who just landed."] = "이제 방금 도착한 승객과 거래하기 전에 다음 승객을 소환할 수 있습니다."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Drivers you chose to hide."] = "숨기기로 한 기사."
+-- L["Drag to set how much an hour of your time is worth, from 1g to 100g."] = "끌어서 내 한 시간의 가치를 1g에서 100g 사이로 정하세요."
+-- L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."] = "드래그해 원탭 탑승의 최대 요금을 1g~20g로 설정하세요."
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."
 -- L["BALLER MODE shades over head"] = "머리 위 BALLER 모드 선글라스"

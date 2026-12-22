@@ -142,14 +142,12 @@ test("eats switch: the Settings row Wuber Eats: on/off flips the saved switch an
 	ok(type(Eats) == "table", "W.Eats is there")
 	if type(Eats) ~= "table" then return end
 	local Rows = c.W.Mod("UI.Settings.Rows")
-	ok(type(Rows.eatsRow) == "function", "the Settings rows have the Eats row")
-	if type(Rows.eatsRow) ~= "function" then return end
 	local holder = c.env.CreateFrame("Frame", nil, c.env.UIParent)
 	holder:SetSize(400, 400)
 	local st = c.W.UI.settings
-	st.controls = st.controls or {} -- (the panel makes it when Settings first opens; the row alone here)
-	local y = Rows.eatsRow(holder, 0)
-	ok(y > 0, "the row takes room")
+	st.controls = st.controls or {} -- (the panel makes it when Settings first opens; the page alone here)
+	local row = Rows.Page(holder, Rows, "riding").rows.eatsOff
+	ok(row and row:IsShown() and row:GetHeight() > 0, "the Settings rows have the Eats row, and it takes room")
 	local sw = c.W.UI.settings.controls.eatsOff
 	ok(sw and sw.put and sw.get, "the switch is listed as eatsOff")
 	eq(sw.get(), true, "it reads on")

@@ -1716,7 +1716,6 @@ L["Size, wide pages, position, tips, updates and Check my game."] = "Разме�
 L["Back to Settings: every section and the search."] = "Назад к настройкам: все разделы и поиск."
 L["Close Settings. Changes are saved as you make them."] = "Закрыть настройки. Изменения сохраняются сразу."
 L["Hover over anything for help"] = "Наведите курсор на что угодно для справки"
-L["Drivers you chose to hide."] = "Водители, которых вы скрыли."
 L["In Advanced mode, right-click a driver's card to hide them. This shows every hidden driver again."] = "В расширенном режиме щелкните правой кнопкой по карточке водителя, чтобы скрыть его. Эта кнопка снова показывает всех скрытых водителей."
 L["Show all"] = "Показать всех"
 L["%d driver is back"] = "Вернулся %d водитель"
@@ -1727,7 +1726,6 @@ L["When the driver you booked, or the Mage bringing your Wuber Eats order, invit
 L["Leaves the driver's group by itself a few seconds after you've paid (never in combat)."] = "Сам выходит из группы водителя через несколько секунд после оплаты (никогда в бою)."
 L["for time saved"] = "за сэкономленное время"
 L["Wuber shows how much flying each summon saves. This turns that time into gold, so you can see if a fare is worth it."] = "Wuber показывает, сколько полета экономит каждый призыв. Эта настройка переводит время в золото, чтобы вы видели, стоит ли тариф своих денег."
-L["Drag to set how much an hour of your time is worth, from 1g to 100g."] = "Перетащите, чтобы задать цену часа вашего времени, от 1з до 100з."
 L["Whispers and Wuber app requests."] = "Шепот и запросы из приложения Wuber."
 L["Invites whisperers and app requests, 1.5 s apart. A place you don't summon to waits in your list. Off: click a name to invite."] = "Приглашает тех, кто шепчет, и запросы из приложения с интервалом 1,5 с. Место, куда вы не призываете, ждет в вашем списке. Выкл.: щелкните имя, чтобы пригласить."
 L["One line in public chat, by the same click."] = "Одна строка в открытом чате тем же щелчком."
@@ -4146,7 +4144,6 @@ L["No open driver under your price limit"] = "Нет свободного вод
 L["Most I'll pay for a one-tap ride"] = "Максимум за поездку в один клик"
 L["per summon"] = "за призыв"
 L["Wuber only asks open drivers at or under this amount when you book a place. Drag to set from 1g to 20g."] = "При заказе места Wuber обращается только к свободным водителям не дороже этой суммы. Потяните от 1g до 20g."
-L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."] = "Потяните, чтобы задать максимум за поездку в один клик (от 1g до 20g)."
 L["%dm"] = "%d мин"
 L["Part-time clock"] = "Таймер смены"
 L["Open until I close"] = "Свободен, пока не закрою"
@@ -5236,6 +5233,9 @@ L["The big button in the Drive tab is smaller, so your riders get more room."] =
 L["You can now summon the next rider before you trade with the one who just landed."] = "Теперь можно призвать следующего пассажира до обмена с тем, кто только что прибыл."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Drivers you chose to hide."] = "Водители, которых вы скрыли."
+-- L["Drag to set how much an hour of your time is worth, from 1g to 100g."] = "Перетащите, чтобы задать цену часа вашего времени, от 1з до 100з."
+-- L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."] = "Потяните, чтобы задать максимум за поездку в один клик (от 1g до 20g)."
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Откройте его через значок у часов, отметьте этого персонажа, затем введите /reload."
 -- L["BALLER MODE shades over head"] = "Очки РЕЖИМА BALLER над головой"
