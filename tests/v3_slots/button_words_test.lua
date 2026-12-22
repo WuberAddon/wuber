@@ -68,3 +68,72 @@ for _, loc in ipairs({ "zhTW", "zhCN", "koKR", "deDE" }) do
 		end)
 	end)
 end
+
+-- (the review of the Drive page) a title over two lines touched the card's edge, and in Russian the line along the bottom ran through the words
+for _, loc in ipairs({ "enUS", "deDE", "ruRU", "zhTW" }) do
+	test("button words: a title over two lines has air above it and below in " .. loc, function()
+		drawnIn(loc, function()
+			local w = T.newWorld()
+			if loc ~= "enUS" then w:setLocale(loc) end
+			local d = T.driver(w, T.ANITA, { spot = "Orgrimmar", screenW = 1920 / 1080 * 768, screenH = 768, physW = 1920, physH = 1080 })
+			T.settle(w)
+			local W = d.W
+			W.db.coach, W.db.sizeAsked = true, true
+			W.Char().wizard = true
+			w:advance(2)
+			W.UI.Toggle(true)
+			w:advance(1)
+			W.UI.SelectTab("Drive")
+			w:advance(1.5)
+			local big, plan, two = d.env.WuberDriveButton, W.Drive.Plan, 0
+			local function air(what)
+				w:advance(0.1)
+				W.Drive.Button.Refresh()
+				local card, t, s = H.rect(big), big.title, big.sub
+				local e = big:GetEffectiveScale() / d.env.UIParent:GetEffectiveScale()
+				local tr, sr = H.rect(t), H.rect(s)
+				local above = (card.b + card.h - tr.b) / e - t:GetStringHeight()
+				local below = (sr.b + sr.h - card.b) / e - s:GetStringHeight()
+				if s:GetNumLines() == 2 then two = two + 1 end
+				ok(above >= 2.9, ("%s: %.1f above the title"):format(what, above))
+				ok(below >= 5.9, ("%s: %.1f from the words to the card's edge, the line there takes 3"):format(what, below))
+				ok(t.wuberPx >= 14, what .. ": the title is no smaller than the words under it")
+			end
+			air("closed")
+			W.Driver.SetOnline(true)
+			w:advance(2)
+			air("open")
+			W.Drive.Plan = function(...)
+				local p = plan(...)
+				p.title, p.sub = W.Lf("Waiting for %s's %s", "Eve", W.Money(20000)), W.L["they open a trade with any of you and type the gold"]
+				p.here, p.below, p.titleSize, p.color = nil, nil, nil, "alert"
+				return p
+			end
+			air("waiting for the gold")
+			ok(big.bar:IsShown(), "control: the line along the bottom shows")
+			ok(two >= 1, "control: two lines under a title")
+			W.Drive.Plan = plan
+		end)
+	end)
+end
+
+test("button words: dark words of a light theme have no shadow, light words keep theirs", function()
+	local w = T.newWorld()
+	local d = T.driver(w, T.ANITA, { spot = "Orgrimmar" })
+	T.settle(w)
+	local W = d.W
+	local b = d.env.WuberDriveButton
+	local function shadow(theme, want)
+		W.Theme.SetTheme(theme)
+		w:advance(1.5)
+		for _, name in ipairs({ "title", "sub" }) do
+			W.Theme.SetFont(b[name], "body") -- (a refit sets the font again: the shadow must not come back with it)
+			local _, _, _, a = b[name]:GetShadowColor()
+			eq(a, want, ("%s: the shadow of the %s"):format(theme, name))
+		end
+	end
+	shadow("classic", 0.45)
+	shadow("daylight", 0)
+	shadow("classic", 0.45)
+	eq(#w.violations, 0, "nothing blocked")
+end)

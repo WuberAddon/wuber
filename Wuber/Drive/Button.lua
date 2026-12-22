@@ -152,17 +152,19 @@ layoutWords = function(b)
 		local total = th + gap + sh
 		if hasSub and total > usable - 2 then gap, total = 2, th + 2 + sh end
 		-- Never shrink below body (14): if a display/title/heading line + sub exceeds the slim height, step the title down.
-		if hasSub and total > usable and tl == 1 and T.SCALE and T.SIZE then
+		-- (3.0.0) Over two lines a big title touched the card's edge: there it gives way for a little air (3 above, 3 over the bar).
+		local goal = (total > usable or sl ~= 2) and usable or usable - 6
+		if hasSub and total > goal and tl == 1 and T.SCALE and T.SIZE then
 			local bodyPx = T.SIZE.body or 14
 			for i = #T.SCALE, 1, -1 do
 				local cand = T.SCALE[i]
 				if cand < tpx and cand >= bodyPx then
 					local cth = math.ceil(tTall * T.DrawnSize(cand))
 					local ctot = cth + gap + sh
-					if ctot <= usable or cand == bodyPx then
+					if ctot <= goal or cand == bodyPx then
 						stepTitleTo(t, T, cand)
 						tpx, th, total = cand, cth, ctot
-						if ctot <= usable then break end
+						if ctot <= goal then break end
 					end
 				end
 			end
@@ -170,6 +172,8 @@ layoutWords = function(b)
 		if hasSub and total > usable then gap, total = 0, th + sh end
 		-- Centre inside the slim button above the 3px bottom accent bar (center is +1.5 from LEFT).
 		local top = math.min(h / 2, math.max(-h / 2 + 3 + total, total / 2 + 1.5))
+		-- (room kept for a second line the game does not draw: the words as low as that line would allow)
+		if tl == 1 and sl == 2 and numLines == 1 then top = math.min(top, -h / 2 + 5 + total) end
 		ty = math.floor(top - th + 0.5)
 		sy = ty - gap
 	else
@@ -1122,7 +1126,27 @@ end
 -- Painting and applying the plan
 ---------------------------------------------------------------------------
 
+-- (3.0.0) the words' soft shadow is for light words over the game world: under the dark words of a light theme it looks smeared
+local function shade(b)
+	local T = W.Theme
+	if not (T and T.WorldText and T.RGB) then return end
+	local r, g, bl = T.RGB("white")
+	local light = r + g + bl > 1.5
+	if b.wordsLight == light then return end
+	b.wordsLight = light
+	for _, fs in ipairs({ b.title, b.sub }) do
+		if light then
+			T.WorldText(fs)
+		else
+			fs.wuberWorld = nil
+			pcall(fs.SetShadowOffset, fs, 0, 0)
+			pcall(fs.SetShadowColor, fs, 0, 0, 0, 0)
+		end
+	end
+end
+
 local function paint(b, plan, combat)
+	shade(b)
 	local col = COLORS[plan.color] or COLORS.idle
 	-- the accent along the bottom (round 7: the hero card's gold line); S3 (round 9): none while
 	-- idle or off (closed, raid stopped), a clean full-width line while something is on
@@ -1491,6 +1515,7 @@ skinButton = function(b)
 	b.sub = text(b, "body", "regular")
 	b.sub:SetPoint("TOPLEFT", b, "LEFT", 20, -6)
 	b.sub:SetPoint("TOPRIGHT", b, "RIGHT", -16, -6)
+	if W.Theme and W.Theme.OnTheme then W.Theme.OnTheme(b, shade) end
 	-- three lines at most (2.6.0; layoutWords lifts the words for a third): a longer text is cut by the game, so
 	-- T.Fit's check of the game's answer (IsTruncated) shrinks it, instead of a fourth line running into the accent
 	pcall(b.sub.SetMaxLines, b.sub, 3)
