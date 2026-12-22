@@ -169,13 +169,10 @@ function UI.EndSplash()
 	ui.splashToken = (ui.splashToken or 0) + 1
 	stopShine(sp) -- a click mid-splash leaves nothing glowing
 	A.SlideOut(sp.art, 0, 0.3, nil, 40)
-	A.FadeOut(sp, 0.4, function()
-		if not UI.ReleaseSlots then ui.animUntil = 0 end
-		letGo("splash")
-	end)
+	hold("splash", 0.45)
+	A.FadeOut(sp, 0.4, function() letGo("splash") end)
 	local home = screens.home
 	if ui.screen == "home" and home then W.Safe("splash", home.enter) end
-	hold("splash", 0.45)
 	-- the page unfolds as the splash fades (SPEC7 2.1: always folded under the splash)
 	if UI.Fold then W.Safe("fold", UI.Fold.Apply) end
 end
@@ -391,6 +388,12 @@ local function foldButton(bar, right)
 	return b
 end
 
+-- (3.0.0) the status line, in units: how high it is and how far down its middle is, from the glass's top; the clock's place from
+-- the left and the battery's from the right, their widths and the room between them; in the island: its height, the portal's
+-- width and place, and where its words and its tag stand, with the room between those two (at least "near")
+local LINE = { strip = 29, y = 16, clock = 28, right = 24, battery = 22, signal = 18, apart = 6, tall = 24, portal = 22, spot = 13,
+	words = 27, tag = 10, gap = 22, near = 10, clear = 8 }
+
 ---------------------------------------------------------------------------
 -- (3.0.0) The window as glass: what the approved Riding screen has, at any size, corner, frame and scale
 ---------------------------------------------------------------------------
@@ -490,19 +493,20 @@ do
 	end
 
 	-- Pane: a box with round corners. Each picture on it is seven pieces: four corner squares, each cut by one mask that all
-	-- pictures share, and three strips. flat: its two upper corners are square (the tab strip).
+	-- pictures share, and three strips. on: the frame that draws it; host: the frame it is measured from; flat: its two upper
+	-- corners are square (the tab strip).
 	local Pane, Sheet = {}, {}
 	Pane.__index, Sheet.__index = Pane, Sheet
-	local function newPane(host, flat)
-		local o = setmetatable({ host = host, flat = flat, cut = {}, all = {}, at = {} }, Pane)
-		for i = flat and 3 or 1, 4 do o.cut[i] = mask(host) end
+	local function newPane(on, host, flat)
+		local o = setmetatable({ on = on, host = host, flat = flat, cut = {}, all = {}, at = {} }, Pane)
+		for i = flat and 3 or 1, 4 do o.cut[i] = mask(on) end
 		for i = 1, 7 do o.at[i] = { 0, 0, 0, 0 } end -- left, top, right, bottom
 		return o
 	end
 	function Pane:Picture(layer, sub, file, wrap)
 		local o = setmetatable({ pane = self, hold = wrap == "REPEAT" or not file }, Sheet)
 		for i = 1, 7 do
-			o[i] = free(tex(self.host, layer, sub, file, nil, wrap))
+			o[i] = free(tex(self.on, layer, sub, file, nil, wrap))
 			if not file then plain(o[i]) end
 			if self.cut[i] then o[i]:AddMaskTexture(self.cut[i]) end
 		end
@@ -534,7 +538,15 @@ do
 			end
 		end
 	end
-	function Sheet:Paint(c, a) for i = 1, 7 do self[i]:SetVertexColor(c[1], c[2], c[3], a or c[4] or 1) end end
+	function Sheet:Paint(c, a)
+		self.c = c
+		a = (a or c[4] or 1) * (self.k or 1)
+		for i = 1, 7 do self[i]:SetVertexColor(c[1], c[2], c[3], a) end
+	end
+	function Sheet:Dim(k) -- k of its colour's strength (a texture has one alpha: SetAlpha would throw the colour's own away)
+		self.k = k
+		self:Paint(self.c)
+	end
 	function Sheet:Fade(a, b, solid) -- colour a at the box's top, b at its foot; solid: not see-through
 		local p = self.pane
 		local aa, ba = solid and 1 or a[4] or 1, solid and 1 or b[4] or 1
@@ -570,17 +582,17 @@ do
 	-- masks, its outside edge and its inside edge.
 	local Ring = {}
 	Ring.__index = Ring
-	local function newRing(host, layer, sub, parts, shine)
+	local function newRing(on, host, layer, sub, parts, shine)
 		local o = setmetatable({ host = host, parts = parts or 1, side = { {}, {} }, bend = {}, all = {} }, Ring)
 		local function piece()
-			local t = white(host, layer, sub)
+			local t = white(on, layer, sub)
 			o.all[#o.all + 1] = t
 			return t
 		end
 		for i = 1, 4 do
-			local c = { t = piece(), out = mask(host), cut = mask(host) }
+			local c = { t = piece(), out = mask(on), cut = mask(on) }
 			o.bend[i] = c
-			if shine then c.glint = free(tex(host, layer, sub + 1, "glow", "ADD")) end
+			if shine then c.glint = free(tex(on, layer, sub + 1, "glow", "ADD")) end
 			for _, t in ipairs({ c.t, c.glint }) do
 				t:AddMaskTexture(c.out)
 				t:AddMaskTexture(c.cut)
@@ -590,7 +602,7 @@ do
 		for i = 1, o.parts do o.side[1][i], o.side[2][i] = piece(), piece() end
 		if shine then
 			o.run = {}
-			for i = 1, 4 do o.run[i] = free(tex(host, layer, sub + 1, "glow", "ADD")) end
+			for i = 1, 4 do o.run[i] = free(tex(on, layer, sub + 1, "glow", "ADD")) end
 			o:NoGlint()
 		end
 		return o
@@ -734,11 +746,11 @@ do
 	local Shadow = {}
 	Shadow.__index = Shadow
 	local OUT, IN, DROP, SPAN = 66, 110, 16, 176 -- reach outside, reach along the edge, how far it falls, the picture's width
-	local function newShadow(host, layer, sub)
+	local function newShadow(on, host, layer, sub)
 		local o = setmetatable({ host = host, all = {} }, Shadow)
-		for i = 1, 16 do o.all[i] = tex(host, layer, sub, "shadow") end
+		for i = 1, 16 do o.all[i] = tex(on, layer, sub, "shadow") end
 		for i = 1, 4 do
-			o.all[i].cut = mask(host)
+			o.all[i].cut = mask(on)
 			o.all[i]:AddMaskTexture(o.all[i].cut)
 		end
 		return o
@@ -779,6 +791,50 @@ do
 	end
 	function Shadow:Paint(c, a) for i = 1, 16 do self.all[i]:SetVertexColor(c[1], c[2], c[3], a) end end
 
+	-- Bloom: the walking light's soft glow on the world beside the window, never behind the glass (nothing may move under words):
+	-- four strips outside the edge, and the four corner squares, cut by the shadow's own hole masks.
+	local Bloom = {}
+	Bloom.__index = Bloom
+	local function newBloom(on, host, shadow, layer, sub)
+		local o = setmetatable({ host = host }, Bloom)
+		for i = 1, 8 do
+			o[i] = free(tex(on, layer, sub, "glow"))
+			o[i].at = { 0, 0, 0, 0 }
+			if i <= 4 then o[i]:AddMaskTexture(shadow.all[i].cut) end
+		end
+		o:Hide()
+		return o
+	end
+	function Bloom:Shape(x, y, w, h, R, out)
+		R, out = corner(R, w, h), snap(out)
+		local function set(i, l, t, wide, tall)
+			local p = self[i]
+			local q = p.at
+			q[1], q[2], q[3], q[4] = l, t, wide, tall
+			p:ClearAllPoints()
+			p:SetPoint("TOPLEFT", self.host, "TOPLEFT", l, -t)
+			p:SetSize(wide, tall)
+		end
+		for i = 1, 4 do set(i, i % 2 == 0 and x + w - R or x, i > 2 and y + h - R or y, R, R) end
+		set(5, x - out, y - out, w + 2 * out, out)
+		set(6, x - out, y + h, w + 2 * out, out)
+		set(7, x - out, y, out, h)
+		set(8, x + w, y, out, h)
+	end
+	function Bloom:At(bx, by, size)
+		for i = 1, 8 do
+			local q = self[i].at
+			slide(self[i], q[1], q[2], q[3], q[4], bx, by, 1 / size)
+		end
+	end
+	function Bloom:Paint(c, a) for i = 1, 8 do self[i]:SetVertexColor(c[1], c[2], c[3], a) end end
+	function Bloom:Hide()
+		for i = 1, 8 do
+			self[i].wuberOn = false
+			self[i]:Hide()
+		end
+	end
+
 	-- What a sign of the status line is on screen: drawn pixel for pixel, nearest to units wide. -> its width and height
 	function Glass.Sign(t, kind, units, share)
 		local q, n = T.SheetAt(kind, floor(units * s + 0.5)), T.ART.sheet
@@ -794,15 +850,20 @@ do
 	-- how much of the window's own picture stands above WuberFrame: the status line, or in a look without one just what the
 	-- round corners need, so that no page's square corner stands out beside them
 	local function lineHeight(R, fr)
-		if T.Look("clock") or T.Look("island") ~= "off" then return STATUS_H end
+		if T.Look("clock") or T.Look("island") ~= "off" then return LINE.strip end
 		local bend = fr + 0.75
 		if R <= bend then return 0 end
-		return min(STATUS_H, math.ceil(R - math.sqrt(R * R - (R - bend) * (R - bend))))
+		return min(LINE.strip, math.ceil(R - math.sqrt(R * R - (R - bend) * (R - bend))))
 	end
 
+	-- the walking light: seconds for a round, how wide, how wide its glow round the window, how strong both are, seconds to grow
+	local SHINE = { round = 9, size = 240, bloom = 190, strength = 0.75, soft = 0.20, rise = 1.5 }
 	-- the outline and the grain: the same in every look
 	local OUTLINE = { dark = { 8 / 255, 5 / 255, 24 / 255, 0.50 }, light = { 60 / 255, 40 / 255, 110 / 255, 0.30 } }
-	local HALO = { x = 180, y = 134, r = 220 * 128 / 127 } -- where the portal of a page stands, down from WuberFrame's top
+	-- where the portal of a page stands, down from WuberFrame's top, and how strong its light is on a page that has none. (Words
+	-- keep 100 units from the middle of a full one, tests/v3_foundation/glass_table_test.lua; at half its strength they may lie
+	-- anywhere on it)
+	local HALO = { x = 180, y = 134, r = 220 * 128 / 127, rest = 0.5 }
 
 	local function layHalo(g)
 		local at = g.haloAt
@@ -824,7 +885,7 @@ do
 		if not force and g.s == scale and g.fr == fr and g.top == top and g.w == w and g.h == h and g.R == R then return end
 		g.s, g.fr, g.top, g.w, g.h, g.R = scale, fr, top, w, h, R
 		local px = 1 / s
-		g.box:SetPoint("TOPLEFT", win, "TOPLEFT", 0, top)
+		g.box:SetPoint("TOPLEFT", win, "TOPLEFT", g.dx, top + g.dy)
 		g.box:SetSize(w, h)
 		g.hull:SetPoint("TOPLEFT", g.box, "TOPLEFT", -fr, fr)
 		g.hull:SetPoint("BOTTOMRIGHT", g.box, "BOTTOMRIGHT", fr, -fr)
@@ -837,13 +898,14 @@ do
 		local rx, ry = w * 0.84 * 128 / 127, h * 0.322 * 128 / 127
 		g.sheen:Lay(w * 0.08 - rx, -ry, w * 0.08 + rx, ry)
 		layHalo(g)
-		if g.living then g.living:Shape(-over, -over, w + 2 * over, h + 2 * over, R + over) end
+		if g.living then g.living:Shape(-over, -over - top, w + 2 * over, h + 2 * over, R + over) end
 		for _, p in ipairs(g.grounds) do p:Shape(-over, -over, w + 2 * over, h + 2 * over, R + over) end
 		local foot = snap(HOME_H + (UI.TABBAR_H or 56))
 		g.foot:Shape(-over, h - foot, w + 2 * over, foot + over, R + over)
 
 		-- the frame lies round the glass, the line of light on its outside edge (without a frame: on the glass)
 		g.shadow:Shape(-fr, -fr, w + 2 * fr, h + 2 * fr, R + fr)
+		g.bloom:Shape(-fr, -fr, w + 2 * fr, h + 2 * fr, R + fr, SHINE.bloom / 2)
 		g.outline:Shape(-fr - px, -fr - px, w + 2 * fr + 2 * px, h + 2 * fr + 2 * px, R + fr + px, px)
 		if fr > 0 then g.frame:Shape(-fr, -fr, w + 2 * fr, h + 2 * fr, R + fr, fr) end
 		g.frame:SetShown(fr > 0)
@@ -870,15 +932,22 @@ do
 		g.frame:Paint(T.Look("win.edge"))
 		local a = T.C.accent
 		local hot = light and a or { a[1] + (1 - a[1]) * 0.6, a[2] + (1 - a[2]) * 0.6, a[3] + (1 - a[3]) * 0.6 }
-		g.hot, g.addLight = hot, not light
-		g.lit = nil
-		g.bloom:SetVertexColor(a[1], a[2], a[3], 1)
+		g.light:PaintGlint(hot, SHINE.strength, not light)
+		g.bloom:Paint(a, SHINE.strength * SHINE.soft)
+		-- (the drifting colours are made with the first living theme: a plain one builds nothing for them)
+		local M = W.FX and W.FX.Motion
+		if g.living == nil and T.IsLiving() and M and type(M.LivingGlass) == "function" then
+			local ok, living = pcall(M.LivingGlass, ui.win, { corner = T.Look("corner") })
+			g.living = ok and living or false
+			if not ok then W.Error("living glass", living) end
+		end
 		Glass.Shape(true)
 	end
 
-	-- The shine that walks round the frame: only with Effects on Full. It comes up softly, takes nine seconds for a round and is
-	-- one script, which runs only while something may move here (T.MayMove): hidden, in a fight, with Reduce motion: none.
-	local SHINE = { round = 9, size = 240, bloom = 190, strength = 0.75, soft = 0.20, rise = 1.5 }
+	-- The shine that walks round the frame: only with Effects on Full. It takes nine seconds for a round and is one script, which
+	-- runs only while something may move here (T.MayMove): hidden, in a fight, with Reduce motion or a living theme's Intensity on
+	-- Off: none. It begins as a point and grows (its strength never changes: under a window that fades in the game would not draw
+	-- that).
 	local function walk(_, elapsed)
 		local g = glass
 		local r = g.light
@@ -891,17 +960,10 @@ do
 		elseif d < w + h then x, y = r.x + w, r.y + d - w
 		elseif d < 2 * w + h then x, y = r.x + 2 * w + h - d, r.y + h
 		else x, y = r.x, r.y + 2 * (w + h) - d end
-		if g.lit ~= g.shineA then
-			g.lit = g.shineA
-			r:PaintGlint(g.hot, SHINE.strength * g.shineA, g.addLight)
-			g.bloom:SetAlpha(SHINE.soft * SHINE.strength * g.shineA)
-		end
-		r:Glint(x, y, SHINE.size)
-		g.bloom:SetPoint("CENTER", g.box, "TOPLEFT", x, -y)
-		if not g.shining then
-			g.shining = true
-			g.bloom:Show()
-		end
+		local k = max(0.05, g.shineA * (2 - g.shineA))
+		r:Glint(x, y, SHINE.size * k)
+		g.bloom:At(x, y, SHINE.bloom * k)
+		g.shining = true
 	end
 	local function rest(g)
 		if g.walks then
@@ -909,7 +971,7 @@ do
 			g.edge:SetScript("OnUpdate", nil)
 		end
 		if g.shining then
-			g.shining, g.shineA, g.lit = nil, 0, nil
+			g.shining, g.shineA = nil, 0
 			g.bloom:Hide()
 			g.light:NoGlint()
 		end
@@ -917,7 +979,13 @@ do
 	function Glass.Move(fight)
 		local g = glass
 		if not g then return end
-		if not fight and T.MayMove(g.edge) == "full" then
+		local still = W.db and W.db.particleIntensity == "off"
+		local live = ui.phone.island and ui.phone.island.live
+		if live and g.portalStill ~= still then -- (the rest it asks itself)
+			g.portalStill = still
+			if still then live:Stop() else live:Play() end
+		end
+		if not fight and not still and T.MayMove(g.edge) == "full" then
 			if not g.walks then
 				g.walks = true
 				safeScript(g.edge, "OnUpdate", walk)
@@ -927,15 +995,36 @@ do
 		end
 	end
 
-	-- the portal's light lies on the glass where a page's portal stands: x, y from WuberFrame's top left, k its strength (1). No
-	-- numbers: back to its usual place. Makes nothing, so a page may move it in every frame.
+	-- The glass on whole screen pixels: half a pixel beside them every edge would be soft. At Wuber's own place the window moves,
+	-- by less than a pixel, and its anchor stays the same kind; never in a fight (it holds the buttons that cast). A place the
+	-- player chose is never moved, not by a hair: there, and in a fight, only the picture moves.
+	function Glass.Settle()
+		local g, win = glass, ui.win
+		if not g or ui.moving then return end
+		Glass.Shape()
+		local l, t = N(win:GetLeft()), N(win:GetTop())
+		if not (l and t) then return end
+		local dx, dy = snap(l) - l, snap(t) - t
+		local p, rel, rp, x, y = win:GetPoint(1)
+		if (math.abs(dx) * s >= 0.02 or math.abs(dy) * s >= 0.02) and not (W.db and W.db.pos) and not KitMod.inCombat()
+			and win:GetNumPoints() == 1 and p and N(x) and N(y) then
+			win:SetPoint(p, rel, rp, x + dx, y + dy)
+			dx, dy = 0, 0
+		end
+		g.dx, g.dy = dx, dy
+		g.box:SetPoint("TOPLEFT", win, "TOPLEFT", dx, g.top + dy)
+	end
+
+	-- the portal's light lies on the glass where a page's portal stands: x, y from WuberFrame's top left, k its strength (1: words
+	-- keep 100 units from its middle). No numbers: as on a page without a portal. Makes nothing, so a page may move it in every
+	-- frame. false: this window has no glass.
 	function Glass.Halo(x, y, k)
 		local g = glass
 		if not g then return false end
 		local at = g.haloAt
 		at.x, at.y = N(x) or HALO.x, N(y) or HALO.y
 		layHalo(g)
-		k = max(0, min(1.5, N(k) or 1))
+		k = max(0, min(1.5, N(k) or N(x) and 1 or HALO.rest))
 		if math.abs(k * g.haloC[4] - at.k * g.haloC[4]) >= 0.002 or k == 0 then -- (a smaller step can't be seen)
 			at.k = k
 			g.halo:Paint(g.haloC, g.haloC[4] * k)
@@ -949,7 +1038,7 @@ do
 		local host = CreateFrame("Frame", nil, frame)
 		host:SetAllPoints(g.box)
 		host:SetFrameLevel(frame:GetFrameLevel())
-		local p = newPane(host)
+		local p = newPane(host, host)
 		p.fill = p:Picture("BACKGROUND", 0)
 		g.grounds[#g.grounds + 1] = p
 		Glass.Shape(true)
@@ -957,50 +1046,41 @@ do
 	end
 
 	function Glass.Build(win, ph)
-		local level = win:GetFrameLevel()
-		local function frame(at, over)
+		local function frame(at)
 			local f = CreateFrame("Frame", nil, win)
-			f:SetFrameLevel(level + at)
+			f:SetFrameLevel(win:GetFrameLevel() + at)
 			f:EnableMouse(false)
-			if over then f:SetAllPoints(over) end
 			return f
 		end
-		local g = { grounds = {}, haloAt = { x = HALO.x, y = HALO.y, k = 1 } }
-		g.box = frame(2)
-		g.hull = frame(1)
+		local g = { grounds = {}, dx = 0, dy = 0, haloAt = { x = HALO.x, y = HALO.y, k = HALO.rest } }
+		-- (two frames that only measure: the window's own textures are the glass, so it lies under every page)
+		g.box, g.hull = frame(1), frame(1)
 		-- under the glass, seen only outside it
-		g.back = frame(1, g.box)
-		g.shadow = newShadow(g.back, "BACKGROUND", 0)
-		g.bloom = free(tex(g.back, "BACKGROUND", 1, "glow"))
-		g.bloom:SetSize(SHINE.bloom, SHINE.bloom)
-		g.bloom:Hide()
-		g.outline = newRing(g.back, "BORDER", 0)
+		g.shadow = newShadow(win, g.box, "BACKGROUND", -8)
+		g.bloom = newBloom(win, g.box, g.shadow, "BACKGROUND", -7)
+		g.outline = newRing(win, g.box, "BACKGROUND", -6)
 		-- the glass, in this order. (BORDER 1 to 3: the living theme's colours)
-		g.pane = newPane(g.box)
-		g.base = g.pane:Picture("BACKGROUND", 0)
-		g.grain = g.pane:Picture("BACKGROUND", 1, "grain", "REPEAT")
-		g.sheen = g.pane:Picture("BACKGROUND", 2, "fall")
+		g.pane = newPane(win, g.box)
+		g.base = g.pane:Picture("BACKGROUND", -5)
+		g.grain = g.pane:Picture("BACKGROUND", -4, "grain", "REPEAT")
+		g.sheen = g.pane:Picture("BACKGROUND", -3, "fall")
 		g.halo = g.pane:Picture("ARTWORK", 0, "fall")
 		g.shade = g.pane:Picture("ARTWORK", 2)
 		-- the tab strip's fill, down to the glass's foot; the window fades it with the strip (UI.Window, barAt)
-		g.strip = frame(29, g.box)
-		g.foot = newPane(g.strip, true)
-		g.foot.fill = g.foot:Picture("BACKGROUND", 0)
+		g.foot = newPane(win, g.box, true)
+		g.foot.fill = g.foot:Picture("ARTWORK", 3)
 		-- over every page
-		g.edge = frame(85, g.box)
-		g.frame = newRing(g.edge, "ARTWORK", 0)
-		g.light = newRing(g.edge, "ARTWORK", 2, 3, true)
+		g.edge = frame(85)
+		g.edge:SetAllPoints(g.box)
+		g.frame = newRing(g.edge, g.box, "ARTWORK", 0)
+		g.light = newRing(g.edge, g.box, "ARTWORK", 2, 3, true)
 		glass = g
 		ph.glass = g
-		local M = W.FX and W.FX.Motion
-		if M and type(M.LivingGlass) == "function" then
-			local ok, living = pcall(M.LivingGlass, g.box, { corner = T.Look("corner") })
-			if ok then g.living = living else W.Error("living glass", living) end
-		end
 		Glass.Paint()
 		T.OnTheme(g, function() W.Safe("glass", Glass.Paint) end) -- (another look comes here too)
 		win:HookScript("OnSizeChanged", function() W.Safe("glass", Glass.Shape) end)
 		win:HookScript("OnShow", function()
+			W.Safe("glass", Glass.Settle)
 			W.Safe("glass", Glass.Shape)
 			Glass.Move()
 		end)
@@ -1016,18 +1096,19 @@ do
 			Glass.Move()
 		end
 	end)
-	local function screenChanged() W.After(0, function() W.Safe("glass", Glass.Shape) end) end
+	W.Listen("WINDOW_DRAG", function(on) if not on then W.Safe("glass", Glass.Settle) end end)
+	W.Listen("RESIZE", function() W.Safe("glass", Glass.Settle) end) -- (another height: a window held by its middle moved its top)
+	local function screenChanged()
+		W.After(0, function()
+			W.Safe("glass", Glass.Settle)
+			W.Safe("glass", Glass.Shape)
+		end)
+	end
 	W.On("UI_SCALE_CHANGED", screenChanged)
 	W.On("DISPLAY_SIZE_CHANGED", screenChanged)
 end
 Mod.Glass = Glass
 UI.Halo = Glass.Halo
-
--- (3.0.0) the status line, in units: how far down from the glass's top its middle is, the clock's place from the left and the
--- battery's from the right, their widths and the room between them; in the island: its height, the portal's width and place, and
--- where its words and its tag stand, with the room between those two (at least "near")
-local LINE = { y = 17, clock = 28, right = 24, battery = 22, signal = 18, apart = 6, tall = 24, portal = 22, spot = 13, words = 27,
-	tag = 10, gap = 22, near = 10, clear = 8 }
 
 -- the island of the 2.9 handset
 local function oldIsland(isl)
@@ -1250,7 +1331,8 @@ local function buildPhone(win)
 	if type(T.OnTheme) == "function" then
 		T.OnTheme(ph, function()
 			if ph.paintArt then ph.paintArt() end
-			if T.activeTheme == T.DEFAULT_THEME then
+			if glassy then ph.charge:SetVertexColor(T.RGB("white")) end
+			if not glassy and T.activeTheme == T.DEFAULT_THEME then
 				ph.signal.dim:SetVertexColor(1, 1, 1, 0.28)
 				ph.battery:SetVertexColor(1, 1, 1, 0.5)
 			else

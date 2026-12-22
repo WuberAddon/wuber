@@ -12,6 +12,7 @@ local function near(a, b, eps) return math.abs(a - b) <= (eps or 1e-6) end
 local function open(intensity)
 	local w = T.newWorld({ frameStep = 1 / 60 })
 	local c = T.rider(w, T.TESTCHAR, { screenW = 1920, screenH = 1080 })
+	c.W.Theme.PICTURES = nil -- the 2.9 handset (a /reload straight after the update); the glass: tests/v3_shell
 	T.settle(w)
 	local W = c.W
 	W.db.reduceMotion = false

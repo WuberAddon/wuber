@@ -53,7 +53,8 @@ test("d2 n: Home to Confirm pushes Confirm in from a full width right, alone on 
 	ok(mid > 20 and mid < bw - 20, "half-way Confirm is between: " .. mid)
 	local cover = body.wuberPageCover
 	ok(not (cover and cover:IsShown()), "no cover: nothing lies under the page but the flat fill")
-	ok(body.wuberPageBacking and body.wuberPageBacking:IsShown(), "the flat fill is behind it")
+	-- (3.0.0) the page travels over the window's glass; a flat fill would be a dark block in it (the 2.9 handset has one: d2 ta)
+	ok(r.W.Theme.GlassWindow() and not body.wuberPageBacking:IsShown(), "and on the glass there is no fill either")
 	-- a refresh in the middle repaints and leaves the travel alone
 	UI.RefreshNow()
 	ok(near(dx(confirm), mid), "a refresh does not move the travelling page")

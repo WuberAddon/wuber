@@ -96,17 +96,22 @@ local UI = W.UI
 -- (3.0.0) No invisible button lies still while something slides: hold(owner, seconds) says so, letGo(owner) that it has arrived
 -- (they are laid again at once). UI.Secure's UI.HoldSlots does it; until it is there, ui.animUntil as before. longest: never
 -- shorten what somebody else asked for.
+local held = setmetatable({}, { __mode = "k" })
 local function hold(owner, seconds, longest)
-	if UI.HoldSlots then return UI.HoldSlots(owner, seconds) end
+	local ask = UI.HoldSlots
+	if ask then return ask(owner, seconds) end
 	local till = now() + seconds
 	if not longest or till > (N(ui.animUntil) or 0) then ui.animUntil = till end
+	held[owner] = ui.animUntil
 end
 local function letGo(owner)
-	if UI.ReleaseSlots then
-		if not UI.ReleaseSlots(owner) then UI.SyncSecure() end
+	local ask = UI.ReleaseSlots
+	if ask then
+		if not ask(owner) then UI.SyncSecure() end
 		return
 	end
-	if (N(ui.animUntil) or 0) > now() then ui.animUntil = now() end
+	if held[owner] and ui.animUntil == held[owner] then ui.animUntil = now() end -- (not what somebody else asked for since)
+	held[owner] = nil
 	UI.SyncSecure()
 end
 Mod.hold, Mod.letGo = hold, letGo
@@ -271,7 +276,10 @@ local function applyScale()
 	-- (round 12, item 8) only a real change: opening, Settings and the Fold never call SetScale
 	local s = wantedScale()
 	local resized = math.abs((N(win:GetScale()) or 0) - s) > 0.0001
-	if resized then win:SetScale(s) end
+	if resized then
+		win:SetScale(s)
+		PhoneMod.Glass.Settle()
+	end
 	-- the Fold: does an unfolded window still fit at this size?
 	if UI.Fold and win:IsShown() then W.Safe("fold", UI.Fold.Apply) end
 	-- (2.9.0, any size) another size: the game draws the same words a little wider or narrower at it, so every label of the
@@ -396,6 +404,7 @@ end
 function UI.PlaceWindow()
 	if not ui.win or W.InCombat() then return false end
 	placeWindow()
+	PhoneMod.Glass.Settle()
 	return true
 end
 
@@ -670,8 +679,8 @@ local function paintTab(b)
 	local active = b.tabName == ui.tab
 	local c = active and "accent" or ((b.hover or b.wuberPressed) and "white" or "offText")
 	if b.pick then
-		local r, g, bl, a = T.RGB(T.Look("tabbar.pick"))
-		b.pick:SetColor({ r, g, bl, active and a or 0 })
+		b.pick:SetColor(T.Look("tabbar.pick"))
+		b.pick:SetShown(active)
 		c = (active or c == "white") and "white" or "quiet"
 	end
 	b.glyph:SetVertexColor(T.RGB(c))
@@ -711,11 +720,7 @@ local function tabButton(name)
 	b:RegisterForClicks("LeftButtonUp")
 	b.tabName = name
 	if ui.phone and ui.phone.glass then
-		local at = CreateFrame("Frame", nil, b)
-		at:SetPoint("TOPLEFT", b, "TOPLEFT", 6, -5)
-		at:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -6, 5)
-		at:SetFrameLevel(b:GetFrameLevel())
-		b.pick = T.Rounded(at, { 0, 0, 0, 0 }, 14, "BACKGROUND", 0)
+		b.pick = T.NineSlice(b, "rounded", 14, 0.25, "BACKGROUND", 0, -5)
 	end
 	b.glyph = T.Icon(b, TAB_GLYPH[name] or "circle", HEAD.glyph, "offText", "ARTWORK")
 	b.glyph:SetPoint("TOP", b, "TOP", 0, -8)
@@ -779,7 +784,7 @@ local function barAt(p)
 	bar:SetPoint("BOTTOMLEFT", ui.barClip, "BOTTOMLEFT", 0, y)
 	bar:SetPoint("BOTTOMRIGHT", ui.barClip, "BOTTOMRIGHT", 0, y)
 	bar:SetAlpha(1 - p)
-	if bar.under then bar.under:SetAlpha(1 - p) end
+	if bar.under then bar.under:SetAlpha(1 - p) elseif ui.phone.glass then ui.phone.glass.foot.fill:Dim(1 - p) end
 end
 
 -- The bar is away while the live ride is the page on screen, and the Ride tab's body has its room then. still: no
@@ -808,8 +813,7 @@ local function syncBar(still)
 	bar:Show()
 	T.Glide(bar, secs, function(_, k) barAt(from + (to - from) * k) end, function()
 		if ui.barHidden then bar:Hide() end
-		if UI.ReleaseSlots then UI.ReleaseSlots(bar) end
-		UI.SyncSecure()
+		letGo(bar)
 	end, "OUT")
 end
 
@@ -1727,9 +1731,7 @@ buildWindow = function()
 			if glass then bar.line:SetVertexColor(T.RGB(T.Look("tabbar.line"))) end
 		end)
 	end
-	if glass then
-		bar.under = glass.strip -- (3.0.0) its fill, down to the glass's foot with the glass's own corners (UI.Phone)
-	else
+	if not glass then -- (on glass the strip's fill, down to the glass's own corners, is a part of the glass: UI.Phone)
 		-- the same colour carries on under the home indicator, round at the handset's bottom corners (its own top
 		-- corners are behind the bar)
 		local under = CreateFrame("Frame", nil, win)
