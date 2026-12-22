@@ -11,19 +11,25 @@ local function world()
 	return w, r
 end
 
-test("d3 h2: the dial's second verdict line adds the drawn size plus the line spacing", function()
+-- (the words wrap as in the game)
+local function inRealWords(fn) return function() dofile(T.dir .. "/v3_riderparts/realwords.lua")(T, fn) end end
+
+test("d3 h2: the dial's second verdict line adds the drawn size plus the line spacing", inRealWords(function()
 	local w, r = world()
 	local Th = r.W.Theme
 	local dial = r.W.Mod("UI.Rider.Booking").Dial(r.env.UIParent, 324, 88)
 	dial:SetPoint("CENTER", r.env.UIParent, "CENTER")
-	dial.verdict:SetText("This is a long verdict that cannot possibly fit on one line of the dial, so it must go on a second line")
-	dial:SetSize(324, 88)
-	ok(dial.verdict.wuberWrapped == true, "control: the verdict wrapped")
+	local info = { fare = 5000, wait = 30, waitKnown = true, flySecs = 600, timeSaved = 570, line = "Net 27s vs flying" }
+	dial:Set(info)
+	eq(dial.extra, 0, "control: one line fits the height the page keeps")
+	r.W.Mod("UI.Rider.Booking").Verdict = function() return "This is a long verdict that cannot possibly fit on one line of the dial, so it must go on a second line" end
+	dial:Set(info)
+	ok(dial.verdict.wuberMeasure.height > dial.verdict.wuberPx * 2, "control: the verdict wrapped")
 	local px = dial.verdict.wuberPx
 	ok((dial.extra or 0) >= Th.DrawnSize(px) + Th.Spacing(px), "the dial grew by a line: " .. tostring(dial.extra))
 	ok(dial:GetHeight() >= 88 + Th.DrawnSize(px) + Th.Spacing(px), "and its height holds it: " .. dial:GetHeight())
 	T.clean(w)
-end)
+end))
 
 test("d3 h2: the Tips card grows by one line of text for each extra line (1, 2 and 3+ lines)", function()
 	local w, r = world()

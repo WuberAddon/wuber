@@ -40,14 +40,17 @@ local function open(w, grouped)
 	w:advance(3)
 	return r, W
 end
-test("r34 c: folded booking card, wrapped verdict and a group warning keeps the how-you-pay row", function()
+-- (the words wrap as in the game)
+local function inRealWords(fn) return function() dofile(T.dir .. "/v3_riderparts/realwords.lua")(T, fn) end end
+test("r34 c: folded booking card, wrapped verdict and a group warning keeps the how-you-pay row", inRealWords(function()
 	local w = T.newWorld()
 	local r, W = open(w, false)
 	ok(#r:findText("Trade 50s after you arrive") > 0, "control: without a group the card says 'Trade 50s after you arrive'")
-	ok(W.UI.state.screens.confirm.dial.extra > 0, "control: the dial's verdict wraps onto a second line (extra " .. tostring(W.UI.state.screens.confirm.dial.extra) .. ")")
+	local said = W.UI.state.screens.confirm.dial.verdict
+	ok(said.wuberMeasure.height > said.wuberPx * 2, "control: the dial's verdict wraps onto a second line: " .. said.wuberText)
 	local w2 = T.newWorld()
 	local r2, W2 = open(w2, true)
 	ok(#r2:findText("You're in a group") > 0, "control: the group warning shows")
 	ok(#r2:findText("Trade 50s after you arrive") > 0, "the About card squeezed in (the squeeze counted the wrapped line as saved space twice) so the 'Trade 50s after you arrive' how-you-pay row is hidden. Visible: " .. T.list(r2:visibleTexts()):sub(1, 700))
 	T.clean(w2)
-end)
+end))

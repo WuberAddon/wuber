@@ -3,11 +3,23 @@
 -- estimates, the knob moved along the arc without scale; the route header's names, truncation
 -- at 324 px, the unknown origin, the zone-only fallback and ZONE_CHANGED.
 local T = ...
-local SI = "s" -- (design 1 H: money is letters, "23s", no coin icons)
-local function G(s) return "|cfff9c53e" .. s .. "|r" end -- (design 1 P) an amount beside a time is gold letters
 local test, eq, ok, H = T.test, T.eq, T.ok, T.H
 
 local function near(a, b, eps) return math.abs(a - b) <= (eps or 0.01) end
+
+-- (3.0.0) a side's time and its price are two labels now: read together, "9 min · costing 23s"
+local function said(time, cost) return cost:IsShown() and time.wuberText .. " · " .. cost.wuberText or time.wuberText end
+-- (3.0.0) the whole price is written in the fare's colour (it was only its number, by a colour code)
+local function inFare(W, fs)
+	local r, g, b = W.Theme.RGB("fare")
+	local x, y, z = fs:GetTextColor()
+	return math.abs(r - x) + math.abs(g - y) + math.abs(b - z) < 0.01
+end
+-- (3.0.0) a part of the page measures its words itself: more than one line of them
+local function wraps(fs) return fs.wuberMeasure.height > fs.wuberPx * 2 end
+
+-- (the words wrap as in the game)
+local function inRealWords(fn) return function() dofile(T.dir .. "/v3_riderparts/realwords.lua")(T, fn) end end
 
 test("ui.rider.booking: contract (registered, deps, header, public names)", function()
 	local W, w, r, Mod = T.contract("UI.Rider.Booking", "tests/ui/rider/booking_test.lua", {
@@ -63,17 +75,19 @@ test("ui.rider.booking: the dial hides with no data, says about for estimates, m
 	dial:SetPoint("CENTER", r.env.UIParent, "CENTER")
 	dial:Set(info)
 	ok(H.visible(dial), "shown")
-	eq(dial.flyText.wuberText, "9 min · costing " .. G("23" .. SI), "fly label")
-	-- (2.3.2) "~2 min · 50s (net 27s)" doesn't fit a side even at its smallest: "(net 27s)" steps aside
-	-- (the game cut it with "...")
-	eq(dial.summonText.wuberText, "30 sec · costing " .. G("50" .. SI), "summon label")
+	eq(said(dial.flyText, dial.flyCost), "9 min · costing 23s", "fly label")
+	ok(inFare(W, dial.flyCost) and inFare(W, dial.sumCost), "the prices in the fare's colour")
+	eq(said(dial.summonText, dial.sumCost), "30 sec · costing 50s", "summon label: no room for the net")
 	ok(not H.truncation(dial.summonText), "not cut")
 	eq(dial.verdict.wuberText, "Summon wins by about 9 min", "verdict")
-	-- the knob sits on the arc where p says
+	-- the knob sits on the scale where p says (a page that keeps a low height for the card shows no scale)
+	ok(not H.visible(dial.scale), "88 high: the short form")
+	dial:Fit(324)
+	ok(H.visible(dial.scale) and H.visible(dial.knob), "as tall as it likes: the scale")
+	eq(said(dial.summonText, dial.sumCost), "30 sec · costing 50s (net 27s)", "and the net")
 	local p = Mod.Score(info)
-	local kr, dr = H.rect(dial.knob), H.rect(dial)
-	local a = math.pi * (1 - p)
-	ok(near(kr.l + kr.w / 2 - dr.l, 162 + 38 * math.cos(a), 0.6), "knob x on the arc")
+	local kr, sr = H.rect(dial.knob), H.rect(dial.scale)
+	ok(near(kr.l - sr.l, p * (sr.w - kr.w), 0.6), "knob x on the scale")
 	-- measured flight: no "about"
 	W.TravelSaved = function() return 540, "same continent", true end
 	W.FlightTime = function() return 480, "own" end
@@ -82,7 +96,7 @@ test("ui.rider.booking: the dial hides with no data, says about for estimates, m
 	-- a busy driver: the wait isn't shown
 	info = Mod.DialInfo({ dest = "Undercity", price = 5000, queue = 3 }, 5000)
 	dial:Set(info)
-	eq(dial.summonText.wuberText, G("50" .. SI) .. " (net " .. G("27" .. SI) .. ")", "no wait we can't back")
+	eq(said(dial.summonText, dial.sumCost), "50s (net 27s)", "no wait we can't back")
 	ok(not H.truncation(dial.summonText), "the net fits without the wait")
 	w:advance(1)
 	for _, f in ipairs({ dial, dial.knob }) do
@@ -99,8 +113,12 @@ test("ui.rider.booking: the dial hides with no data, says about for estimates, m
 		local rr = H.rect(dial)
 		ok(fr.b >= rr.b - 0.5 and fr.b + fr.h <= rr.b + rr.h + 0.5, "inside the wide dial: " .. tostring(fs.wuberText))
 	end
-	-- (2.3.2) the wide dial's narrower sides: no "(net 27s)" there either, nothing cut
-	eq(dial.summonText.wuberText, "30 sec · costing " .. G("50" .. SI), "wide: no (net) on the summon side")
+	eq(said(dial.summonText, dial.sumCost), "30 sec · costing 50s (net 27s)", "wide: the net where it has room")
+	ok(not H.truncation(dial.sumCost), "nor the price")
+	-- (2.3.2) where it would need a line more, "(net 27s)" steps aside
+	dial:Fit(200)
+	eq(dial.sumCost.wuberText, "costing 50s", "narrow: no (net) on the summon side")
+	dial:SetSize(324, 120)
 	ok(not H.truncation(dial.summonText), "not cut")
 	dial:Set(Mod.DialInfo({ dest = "Undercity", price = 5000, queue = 3 }, 5000))
 	ok(not H.truncation(dial.summonText), "wide, no wait: not cut (" .. tostring(dial.summonText.wuberText) .. ")")
@@ -119,7 +137,7 @@ test("ui.rider.booking: route header (names, truncation, unknown origin, zone fa
 	eq(h.to.wuberText, "Undercity", "to")
 	ok(H.rect(h).w <= 324, "fits")
 	h:Set("The Stranglethorn Vale Rebel Camp Of The Long Name", "Undercity", "zeppelin")
-	eq(h.fromShown, "The Stranglethorn Vale Rebel Camp Of The Long Name", "the origin wraps whole, never cut (2.4 fix round 3)")
+	eq(h.from.wuberText, "The Stranglethorn Vale Rebel Camp Of The Long Name", "the origin wraps whole, never cut (2.4 fix round 3)")
 	eq(h.to.wuberText, "Undercity", "the destination stays whole")
 	ok(H.rect(h).w <= 324.5, "still 324 at most: " .. H.rect(h).w)
 	ok(h.via:IsShown() and h.via.label.wuberText == "zeppelin", "the zeppelin tag")
@@ -172,7 +190,7 @@ test("ui.rider.booking 2.3.2 C8: the route header tooltip has a title, one text 
 	T.clean(w)
 end)
 
-test("ui.rider.booking: a long verdict (Flying is 49s 50c cheaper, about 3 min slower) is plain money and wraps to two full lines", function()
+test("ui.rider.booking: a long verdict (Flying is 49s 50c cheaper, about 3 min slower) is plain money and wraps to two full lines", inRealWords(function()
 	local w = T.newWorld()
 	local r = T.rider(w)
 	local Mod = r.W.Mod("UI.Rider.Booking")
@@ -187,19 +205,19 @@ test("ui.rider.booking: a long verdict (Flying is 49s 50c cheaper, about 3 min s
 		dial:Set(info)
 		eq(dial.verdict.wuberText, text, "verdict at " .. tag)
 		ok(not H.truncation(dial.verdict), "verdict not cut at " .. tag)
-		ok(dial.verdict.wuberWrapped, "wraps rather than shrinks at " .. tag)
+		ok(wraps(dial.verdict), "wraps rather than shrinks at " .. tag)
 		ok(dial.verdict.wuberPx >= 11, "not shrunk below 11 at " .. tag)
-		ok((dial.extra or 0) > 0 and near(dial:GetHeight(), size[2] + dial.extra, 0.01), "the dial grew by the second line at " .. tag)
+		ok(near(dial:GetHeight(), size[2] + dial.extra, 0.01), "the dial grew by what the second line needs at " .. tag)
 		local dr, vr, lr = H.rect(dial), H.rect(dial.verdict), H.rect(dial.line)
-		ok(vr.b >= dr.b - 0.5 and lr.b >= dr.b - 0.5, "verdict and line inside the dial at " .. tag .. ": " .. vr.b .. " / " .. lr.b .. " vs " .. dr.b .. " (verdict h " .. vr.h .. ")")
-		-- (the fake game draws a label one line tall: work out where two lines of verdict and the line end)
-		local need = dial.top + dial.r + 6 + 2 * dial.verdict.wuberPx * 1.2 + 3 + 10 * 1.2
-		ok(need <= dial:GetHeight() + 0.5, "two verdict lines and the line fit the dial at " .. tag .. ": " .. need .. " vs " .. dial:GetHeight())
+		ok(vr.b >= dr.b - 0.5 and (not dial.line:IsShown() or lr.b >= dr.b - 0.5), "verdict and line inside the dial at " .. tag .. ": " .. vr.b .. " / " .. lr.b .. " vs " .. dr.b .. " (verdict h " .. vr.h .. ")")
+		-- (the fake game draws a label one line tall: work out where two lines of verdict end)
+		local _, _, _, _, top = dial.verdict:GetPoint(1)
+		ok(-top + dial.verdict.wuberMeasure.height <= dial:GetHeight() + 0.5, "two verdict lines fit the dial at " .. tag .. ": " .. -top .. " + " .. dial.verdict.wuberMeasure.height .. " vs " .. dial:GetHeight())
 	end
 	T.clean(w)
-end)
+end))
 
-test("ui.rider.booking 2.8.2: a long German dial head (Auf eigene Faust) on a narrow dial shrinks or wraps whole, never cut", function()
+test("ui.rider.booking 2.8.2: a long German dial head (Auf eigene Faust) on a narrow dial shrinks or wraps whole, never cut", inRealWords(function()
 	local w = T.newWorld()
 	local r = T.rider(w)
 	local W = r.W
@@ -218,7 +236,7 @@ test("ui.rider.booking 2.8.2: a long German dial head (Auf eigene Faust) on a na
 		dial:SetSize(size[1], size[2])
 		for _, fs in ipairs({ dial.flyHead, dial.sumHead }) do
 			local need = Th.MeasureText(fs.wuberText, fs.wuberPx, fs.wuberWeight)
-			ok(fs.wuberWrapped or need <= fs:GetWidth() + 0.5, tag .. ": '" .. fs.wuberText .. "' fits its " .. fs:GetWidth() .. " (needs " .. need .. ") or wraps")
+			ok(wraps(fs) or need <= fs:GetWidth() + 0.5, tag .. ": '" .. fs.wuberText .. "' fits its " .. fs:GetWidth() .. " (needs " .. need .. ") or wraps")
 		end
 		local dr = H.rect(dial)
 		for _, fs in ipairs({ dial.flyHead, dial.flyText, dial.sumHead, dial.summonText, dial.verdict }) do
@@ -227,9 +245,9 @@ test("ui.rider.booking 2.8.2: a long German dial head (Auf eigene Faust) on a na
 		end
 	end
 	T.clean(w)
-end)
+end))
 
-test("ui.rider.booking 2.8.2: a destination that wraps onto two lines makes the route pill as tall as its lines", function()
+test("ui.rider.booking 2.8.2: a destination that wraps onto two lines makes the route pill as tall as its lines", inRealWords(function()
 	local w = T.newWorld()
 	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar" })
 	T.settle(w)
@@ -240,10 +258,10 @@ test("ui.rider.booking 2.8.2: a destination that wraps onto two lines makes the 
 	h:SetMaxWidth(204)
 	h:Set("Orgrimmar", "Bloodhoof Village")
 	w:advance(0.1)
-	ok(h.to.wuberWrapped, "the narrow pill wraps 'Feathermoon Stronghold' (px " .. tostring(h.to.wuberPx) .. ", width " .. tostring(h.to:GetWidth()) .. ")")
+	ok(wraps(h.to), "the narrow pill wraps 'Feathermoon Stronghold' (px " .. tostring(h.to.wuberPx) .. ", width " .. tostring(h.to:GetWidth()) .. ")")
 	local toH = Th.TextHeight(h.to)
 	local rr, tr = H.rect(h), H.rect(h.to)
 	local mid = tr.b + tr.h / 2
 	ok(mid - toH / 2 >= rr.b + 2 - 0.01 and mid + toH / 2 <= rr.b + rr.h - 2 + 0.01, string.format("both lines (%.1f tall) inside the pill (%.1f tall) with 2 px to spare", toH, rr.h))
 	T.clean(w)
-end)
+end))

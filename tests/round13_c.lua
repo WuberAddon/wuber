@@ -157,6 +157,9 @@ local function allowed(file, lit, srcLine)
 	return false
 end
 
+-- (3.0.0) a side's time and its price are two labels now: read together, "9 min · costing 23s"
+local function said(time, cost) return cost:IsShown() and time.wuberText .. " · " .. cost.wuberText or time.wuberText end
+
 test("r13 c: I8 - no string a player can see says ritual (every literal in Wuber's files and the TOC)", function()
 	local root = T.dir .. "/../Wuber/"
 	local toc = assert(T.readFile(root .. "Wuber.toc"), "the TOC")
@@ -234,8 +237,8 @@ test("r13 c: I14 - Orgrimmar to Undercity by zeppelin: Confirm compares against 
 	local dial = s.dial
 	ok(H.visible(dial), "the dial: " .. texts(r))
 	eq(dial.flyHead.wuberText, "Zeppelin", "the left side is the zeppelin")
-	eq(dial.flyText.wuberText, "about 5 min · free", "its time, and free")
-	ok(not dial.summonText.wuberText:find("net", 1, true), "no net against a free trip: " .. dial.summonText.wuberText)
+	eq(said(dial.flyText, dial.flyCost), "about 5 min · free", "its time, and free")
+	ok(not said(dial.summonText, dial.sumCost):find("net", 1, true), "no net against a free trip: " .. said(dial.summonText, dial.sumCost))
 	ok(not dial.verdict.wuberText:find("Flying", 1, true), "the verdict: " .. dial.verdict.wuberText)
 	ok(not has(r, "vs flying", true), "nothing says vs flying: " .. texts(r))
 	ok(not has(r, "^Fly$"), "no Fly head: " .. texts(r))
@@ -244,7 +247,7 @@ test("r13 c: I14 - Orgrimmar to Undercity by zeppelin: Confirm compares against 
 	r.W.UI.Refresh(true)
 	w:advance(1)
 	eq(dial.flyHead.wuberText, "Fly + zeppelin", "flights and the zeppelin")
-	ok(dial.flyText.wuberText:find("23", 1, true), "the flights' price: " .. dial.flyText.wuberText)
+	ok(said(dial.flyText, dial.flyCost):find("23", 1, true), "the flights' price: " .. said(dial.flyText, dial.flyCost))
 	-- a flight on one continent: as before
 	r.W.TravelSaved = function() return 300 end
 	r.W.FlightCost = function() return 2300, 1 end
@@ -269,7 +272,7 @@ test("r13 c: I16 - the portal screen's route and level chip sit on a dark bar ab
 	w:advance(1)
 	ok(s.bar and H.visible(s.bar), "the bar")
 	ok(H.visible(s.route), "the route: " .. texts(r))
-	eq(s.route.fromShown, "Orgrimmar", "the start whole, not Or...")
+	eq(s.route.from.wuberText, "Orgrimmar", "the start whole, not Or...")
 	ok(H.visible(s.route.via), "the zeppelin tag")
 	ok(inside(R(s.route), R(s.bar), 1), "the route on the bar")
 	if H.visible(s.tier) then

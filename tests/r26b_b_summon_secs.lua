@@ -2,8 +2,6 @@
 local c = ...
 local H, test, eq, ok, newWorld, rider, clean = c.H, c.test, c.eq, c.ok, c.newWorld, c.rider, c.clean
 
-local SI = "s" -- (design 1 H: money is letters, "23s", no coin icons)
-local function G(s) return "|cfff9c53e" .. s .. "|r" end -- (design 1 P) an amount beside a time is gold letters
 local function setup()
 	local w = newWorld()
 	local r = rider(w)
@@ -12,6 +10,9 @@ local function setup()
 	W.FlightCost = function() return nil end
 	return w, r, W, Mod
 end
+
+-- (3.0.0) a side's time and its price are two labels now: read together, "9 min · costing 23s"
+local function said(time, cost) return cost:IsShown() and time.wuberText .. " · " .. cost.wuberText or time.wuberText end
 
 test("r26b b: W.SUMMON_SECS is under a minute and is the card's default wait", function()
 	local w, r, W, Mod = setup()
@@ -42,7 +43,7 @@ test("r26b b: the author's case (Thunder Bluff to Undercity by zeppelin, about 9
 	local dial = Mod.Dial(r.env.UIParent, 324, 88)
 	dial:SetPoint("CENTER", r.env.UIParent, "CENTER")
 	dial:Set(info)
-	eq(dial.summonText.wuberText, "30 sec · costing " .. G("50" .. SI), "summon side (duration() would say \"under a minute\", too wide for a side)")
+	eq(said(dial.summonText, dial.sumCost), "30 sec · costing 50s", "summon side (duration() would say \"under a minute\", too wide for a side)")
 	ok(dial.flyText.wuberText:find("^about 9 min"), "fly side: " .. tostring(dial.flyText.wuberText))
 	eq(dial.verdict.wuberText, "Summon wins by about 9 min", "headline")
 	ok(not H.truncation(dial.summonText), "not cut")

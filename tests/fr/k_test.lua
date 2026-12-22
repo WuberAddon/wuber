@@ -2,7 +2,13 @@
 local T = ...
 local test, ok, eq = T.test, T.ok, T.eq
 
-test("fr.k: HUNT-139 the dial's grey line wraps (never cut) and the dial grows for it", function()
+-- (3.0.0) a part of the page measures its words itself: more than one line of them
+local function wraps(fs) return fs.wuberMeasure.height > fs.wuberPx * 2 end
+
+-- (the words wrap as in the game)
+local function inRealWords(fn) return function() dofile(T.dir .. "/v3_riderparts/realwords.lua")(T, fn) end end
+
+test("fr.k: HUNT-139 the dial's grey line wraps (never cut) and the dial grows for it", inRealWords(function()
 	local w = T.newWorld()
 	local r = T.rider(w)
 	local Mod = r.W.Mod("UI.Rider.Booking")
@@ -11,14 +17,14 @@ test("fr.k: HUNT-139 the dial's grey line wraps (never cut) and the dial grows f
 	local info = { timeSaved = 180, fare = 9000, flightCost = 4050, flySecs = 600, wait = 120, rate = 1,
 		line = "Summon is 3 min faster \194\183 worth about 12g 34s 56c of your time, which is a lot of money to you indeed" }
 	dial:Set(info)
-	ok(dial.line.wuberWrapped, "the long line wrapped")
+	ok(wraps(dial.line), "the long line wrapped")
 	ok(dial.line:IsTruncated() ~= true, "and is not cut")
 	ok((dial.extra or 0) > 0, "the dial grew for it: " .. tostring(dial.extra))
 	dial:Set({ timeSaved = 180, fare = 9000, flightCost = 4050, flySecs = 600, wait = 120, rate = 1, line = "Short line" })
-	ok(not dial.line.wuberWrapped, "a short line stays one line")
+	ok(not wraps(dial.line), "a short line stays one line")
 	eq(dial.extra or 0, 0, "no extra height for it")
 	T.clean(w)
-end)
+end))
 
 test("fr.k: HUNT-143 the finding screen's second Leave group pill has a tooltip", function()
 	local w = T.newWorld()

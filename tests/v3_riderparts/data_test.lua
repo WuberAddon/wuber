@@ -52,6 +52,18 @@ test("v3 riderparts: fly or summon, every state in words", function()
 	T.clean(w)
 end)
 
+test("v3 riderparts: riders before you are said on the page too, and no wait is promised then", function()
+	local w, r, W, Mod = world()
+	W.TravelSaved = function() return 540, "same continent" end
+	W.FlightCost = function() return nil end
+	W.drivers["mia runner"] = { name = "Mia Runner", key = "mia runner", dest = "Undercity", price = 5000, state = "open", team = 3, queue = 0, ahead = 2, heard = r.env.GetServerTime() }
+	local d = Mod.Data({ view = "compare", driver = W.UI.Driver("mia runner") }) -- (as the page asks: UI.Driver's view has no "ahead" in it)
+	eq(d.sumTime, "2 ahead of you") eq(d.sumCost, "50s", "and the fare without a wait")
+	W.drivers["mia runner"].ahead = nil
+	eq(Mod.Data({ view = "compare", driver = W.UI.Driver("mia runner") }).sumTime, "30 sec", "nobody before you: how long a summon takes")
+	T.clean(w)
+end)
+
 test("v3 riderparts: the same table is filled again, and nothing of the last driver stays", function()
 	local w, _, _, Mod = world()
 	local out = Mod.Data({ view = "compare", info = info({ line = "a line" }) })
