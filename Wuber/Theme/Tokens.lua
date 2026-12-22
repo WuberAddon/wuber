@@ -1772,29 +1772,30 @@ function T.PixelScale(frame)
 end
 
 -- T.SheetAt(kind, px) -> the picture of that kind nearest to px screen pixels: { n =, x =, y =, w =, h = } in the pixels of
--- its sheet (T.ART.sheet wide). The table is read the first time a kind is asked for.
+-- its sheet (T.ART.sheet wide). Only the pictures somebody asked for get a table: all the sizes of the few kinds a login
+-- draws were 90 KB. (Kept under the size asked for, a number, and under the picture's own size, the word in T.ART.)
 local sheets = {}
 function T.SheetAt(kind, px)
 	local list = sheets[kind]
-	if not list then
-		list = {}
-		for n, x, y, more in tostring(T.ART[kind]):gmatch("(%d+)=(%d+),(%d+),?([%d,]*)") do
-			local w, h = more:match("(%d+),(%d+)")
-			n = tonumber(n)
-			x, y = tonumber(x), tonumber(y)
-			local wide = T.ART.sheet
-			list[#list + 1] = { n = n, x = x, y = y, w = tonumber(w) or n, h = tonumber(h) or n,
-				x0 = x / wide, x1 = (x + n) / wide, y0 = y / wide, y1 = (y + n) / wide } -- (as SetTexCoord takes them)
-		end
-		sheets[kind], list.near = list, {}
-	end
-	local best = list.near[px]
+	if not list then list = {} sheets[kind] = list end
+	local best = list[px]
 	if best then return best end
-	best = list[1]
-	for i = 2, #list do
-		if math.abs(list[i].n - px) < math.abs(best.n - px) then best = list[i] end
+	local art, name, off = tostring(T.ART[kind]), nil, nil
+	for size in art:gmatch("(%d+)=") do
+		local by = math.abs(tonumber(size) - px)
+		if not off or by < off then name, off = size, by end
 	end
-	list.near[px] = best
+	if not name then return nil end
+	best = list[name]
+	if not best then
+		local x, y, w, h = art:match("%f[%d]" .. name .. "=(%d+),(%d+),?(%d*),?(%d*)")
+		local n, wide = tonumber(name), T.ART.sheet
+		x, y = tonumber(x), tonumber(y)
+		best = { n = n, x = x, y = y, w = tonumber(w) or n, h = tonumber(h) or n,
+			x0 = x / wide, x1 = (x + n) / wide, y0 = y / wide, y1 = (y + n) / wide } -- (as SetTexCoord takes them)
+		list[name] = best
+	end
+	list[px] = best
 	return best
 end
 
