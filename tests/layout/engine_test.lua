@@ -126,7 +126,7 @@ test("layout engine: a sheet's card may stand out at the foot of its own dim, at
 	eq(run(0, 0, false), 1, "control: two boxes that are no sheet")
 	eq(run(0, 0, true, { "card", 20, 10 }), 0, "a button at the card's foot, wholly on the card")
 	eq(run(0, 30, true, { "card", 20, -25 }), 1, "a button of the card that hangs out under it, half over the dim's foot")
-	eq(run(0, 30, true, { "sheet", 20, 5 }), 1, "a button that is not the card's, at the dim's foot")
+	eq(run(0, 60, true, { "sheet", 20, 5 }), 1, "a button that is not the card's, at the dim's foot (the card stands clear of it)")
 end)
 
 -- (3.0.0) a heading at the view's left edge is above a cue in its middle, though not over its words; on a wide page the other pane is not.
