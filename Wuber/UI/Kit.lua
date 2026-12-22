@@ -20,7 +20,7 @@
 -- Uses: (none: Core via W)
 -- Later: UI.Bird (Card: is the Skip the bird card up, for UI.MayOpen), UI.Toasts (UI.ToastFrames, UI.ChatBox, UI.HudBoxes,
 --   UI.ClearOfHud), UI.Rider.Home (UI.RaidHere), Theme.Stack (T.Column, for UI.Float), UI.Secure (UI.Cover, UI.SlotButtons),
---   UI.Driver.Mini (UI.DriveSlot)
+--   UI.Driver.Mini (UI.DriveSlot), UI.Rider.ListBar (Order: the rider's sort) and Net.DriverList (W.DriverList.Sorted), for UI.Drivers
 -- Events: listens login (the moment UI.MayOpen counts from), PAGE, WINDOW_DRAG (UI.Float); fires MAYOPEN_CLOSED, RESIZE
 -- Standalone: yes
 -- Test: tests/ui/kit_test.lua
@@ -283,12 +283,21 @@ local function sortDrivers(list)
 	return list
 end
 
--- Every driver heard, open first, then busy, then paused; cheapest first within each.
+-- Every driver heard, in the order the rider has for the driver list (UI.Rider.ListBar), or the one asked for. "best" (3.0.0) is
+-- W.DriverList's: the price last, and a very low fare behind everybody who is as ready, so it leads no page. Any other: open first,
+-- then busy, then paused; cheapest first within each, and there a very low fare stands where it belongs.
 -- UI.Drivers(1): just the first one that has a view, in no order (what "is anyone heard" needs: the signal bars ask it at
 -- every redraw, and a view of all forty is a lot to make for a yes or a no); the list is empty exactly when the full list is.
-function UI.Drivers(atMost)
+function UI.Drivers(atMost, order)
 	local src
-	if type(W.DriversSorted) == "function" then
+	if not (order or atMost) then
+		local bar = W.Mod("UI.Rider.ListBar")
+		order = type(bar) == "table" and type(bar.Order) == "function" and call(bar.Order) or nil
+	end
+	local best = order == "best" and not atMost and type(W.DriverList) == "table" and call(W.DriverList.Sorted, "best") or nil
+	if type(best) == "table" then
+		src = best
+	elseif type(W.DriversSorted) == "function" then
 		local list = call(W.DriversSorted)
 		if type(list) == "table" then src = list end
 	end
@@ -307,7 +316,7 @@ function UI.Drivers(atMost)
 			if atMost and #out >= atMost then return out end
 		end
 	end
-	return sortDrivers(out)
+	return src == best and out or sortDrivers(out)
 end
 
 function UI.Driver(key)
