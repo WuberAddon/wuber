@@ -38,6 +38,7 @@ function X.install(L, W)
 					pcall(w.SetAdvanced, false)
 				end
 				shotStub(w.Drive, "RankInfo", function() return { n = 420 } end)
+				if type(w.Drive.RankCount) == "function" then shotStub(w.Drive, "RankCount", function() return 420 end) end -- (3.0.0: the engine counts)
 				if mode == "unknown" then
 					shotStub(w, "Ruleset", function() return nil end)
 				elseif mode == "details" then
