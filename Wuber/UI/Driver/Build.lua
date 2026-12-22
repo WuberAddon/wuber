@@ -11,7 +11,7 @@
 -- Internals: buildConsole, buildProvider, buildWelcome, paintWelcome, crewChip, stand, bring, drawOpenHeader, FLAT, HERO
 -- Uses: UI.Driver.State, UI.Driver.Rows
 -- Later: UI.Driver.Console (buildSlot, buildControls, D.Refresh, D.ShowScreen, D.WrapLines, D.SheetOpen), UI.Driver.Raid (D.RaidSummoners),
---   UI.Driver.Reach (D.ReachSheetUp, Data: what the header says beside its "!"), UI.Rider.Trips (Scrolling: a page whose parts go soft at its edges)
+--   UI.Driver.Reach (D.ReachSheetUp; v.reachMark: what the header says beside its "!"), UI.Rider.Trips (Scrolling: a page whose parts go soft at its edges)
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/ui/driver/build_test.lua
@@ -121,7 +121,8 @@ D.HERO_LOOK = HERO -- (the floating button's face reads the same table)
 -- [data]
 -- What my parts of the Drive tab say: Mod.Data({ view = ... }, out) -> out filled again, or nil: there is nothing to show now.
 --   "fuel"      count, words ("12 shards"), low (true: at or under the driver's own warning), colour, tip, share (0 .. 1)
---   "open"      kind ("open" | "crew" | "oncall"), tone ("good" | "bad" | "waiting"), title, sub, invite and find (offers)
+--   "open"      kind ("open" | "crew" | "oncall"), tone ("good" | "bad" | "waiting"; beside a "!" its level), title, wrong (the "!"'s own
+--               words, in place of the title), sub, invite and find (offers)
 --   "goal"      title ("Tonight: 5g"), value ("3g 20s of 5g"), share (0 .. 1), reached, goal and earned (copper), tipTitle
 --   "tenmore"   mode ("offer" | "counting" | "done"), text, share (0 .. 1, while it counts: what is left), again and close (offers)
 --   "stay"      text (the waiting room's first sentence), more (the lines under it, or nil), tip (the window may be closed)
@@ -221,9 +222,7 @@ end
 
 -- (3.0) D.OpenHeaderState([out]) -> what the header says, or nil: it shows only while the driver is open for riders, or is held up by
 -- the crew. tone is what it means; the colours stand in the drawing.
-local ReachMod = W.Mod("UI.Driver.Reach")
-local MARK, mark = { view = "mark" }, {}
-local function openData(out)
+local function openData(out, arg)
 	if not IsOpen() or RaidMode() or D.Role() ~= "driver" then return nil end
 	out.wrong = nil
 	local reason = dr("AutoPauseReason")
@@ -247,9 +246,10 @@ local function openData(out)
 	out.kind, out.tone, out.invite, out.find = "open", "good", nil, nil
 	out.title = W.Lf("YOU ARE OPEN in %s for %s", W.PlaceLabel(Dest()), money(LivePrice())) -- (status truth) not "riders see you": unknown here
 	out.sub = asking >= 1 and W.Plural(asking, "%d rider asked for a ride in the last 10 minutes", "%d riders asked for a ride in the last 10 minutes") or nil
-	-- wrong: a red or amber "!" stands there while riders are on the page, and these words are drawn in place of the title
-	local m = ReachMod.Data(MARK, mark)
-	out.wrong = m and (m.level == "bad" or m.level == "warn") and m.title or nil
+	-- wrong: a red or amber "!" stands there while riders are on the page, and its words are drawn in place of the title. (arg.line: the
+	-- mark that this redraw has just painted, its level and line. The small console has no mark; asking the rule itself costs 2.8 KB a time)
+	local m = arg and arg.line
+	out.wrong = m and (m.level == "bad" or m.level == "warn") and m.line or nil
 	if out.wrong then out.tone = m.level end
 	return out
 end
@@ -1103,7 +1103,8 @@ local function drawOpenHeader(v, y)
 	if D.SheetOpen and D.SheetOpen() then
 		if v.openHeader then showIf(v.openHeader, false) end
 	else
-		local under = stand(v, "openHeader", "open", buildHeader, paintHeader, y, 8)
+		local m = v.reachMark
+		local under = stand(v, "openHeader", "open", buildHeader, paintHeader, y, 8, m and m:IsShown() and m or nil)
 		if under > y then
 			v.openHeaderTook = under - y
 			return under

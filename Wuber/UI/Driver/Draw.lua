@@ -112,8 +112,9 @@ end
 
 -- The header of an open driver counts the riders who asked in the last minutes. While it does, no other line of the page counts them:
 -- "asked" stands under it with what it leaves out, and the waiting room (once) says neither them nor the busy hour a card counts down to.
+local SAYS = {}
 local function counted()
-	local says = D.OpenHeaderState and D.OpenHeaderState() or nil
+	local says = D.OpenHeaderState and D.OpenHeaderState(SAYS) or nil
 	return says ~= nil and says.sub ~= nil
 end
 

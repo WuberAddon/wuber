@@ -351,14 +351,6 @@ test("v3 looks: beside a red or amber mark the header says what is wrong, not th
 	says = facts()
 	redraw()
 	eq(words(v.openHeader, "again"):GetText(), open, "well again")
-	-- the small console has no mark: the same words, in the same colour
-	says = facts({ seats = 0 })
-	local head = D.BuildOpenHeader(v, 300)
-	ok(D.PaintOpenHeader(head, 300), "the small console's header")
-	eq(words(head, "small"):GetText(), "Riders see \"Group full\"")
-	local r, g, b = words(head, "small"):GetTextColor()
-	local x, y, z = W.Theme.RGB(W.Theme.Look("danger.text"))
-	ok(math.abs(r - x) + math.abs(g - y) + math.abs(b - z) < 0.02, "red there too")
 	T.clean(w)
 end)
 
