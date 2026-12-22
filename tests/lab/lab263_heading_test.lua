@@ -53,7 +53,9 @@ end
 
 local function findPanelButton(c, label)
 	c.ns.WuberLab.GameFacts.Open()
-	return findButtonIn(c.env.WuberLabFactsPanel, label)
+	local b = findButtonIn(c.env.WuberLabFactsPanel, label)
+	if b then c:scrollIntoView(b) end -- the list is longer than its window: the player turns the wheel before the click
+	return b
 end
 
 local function installAddonLoaded(c, loadedMap, versions)

@@ -153,6 +153,7 @@ function X.install(L, W)
 				local plate = env.CreateFrame("Frame", nil, env.UIParent)
 				plate:SetSize(110, 22)
 				plate:SetPoint("CENTER", env.UIParent, "CENTER", 0, 40)
+				plate:SetFrameStrata("BACKGROUND") -- a plate stands in the world, behind every window, and what is parented to it goes along
 				plate.IsForbidden = function() return false end
 				plate:Show()
 				local prevBob = type(w.drivers) == "table" and w.drivers["bob stone"] or nil

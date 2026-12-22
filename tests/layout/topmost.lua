@@ -18,17 +18,17 @@ Top.POINTS = { { 0.5, 0.5, "at its centre" }, { 0.15, 0.5, "on its left" }, { 0.
 -- the nearest scroll views' common box above a frame (as the engine's clipOf), or nil
 local function clipBox(S, H, f)
 	local box
-	local p = S[f].parent
+	local under, p = f, S[f].parent
 	while p do
 		local s = S[p]
-		if s.clips or s.otype == "ScrollFrame" then
+		if H.cutsOff(p, under) then
 			local r = H.rect(p)
 			if r then
 				local b = { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h }
 				if not box then box = b else box = { l = math.max(box.l, b.l), b = math.max(box.b, b.b), r = math.min(box.r, b.r), t = math.min(box.t, b.t) } end
 			end
 		end
-		p = s.parent
+		under, p = p, s.parent
 	end
 	return box
 end
