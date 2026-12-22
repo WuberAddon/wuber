@@ -111,7 +111,7 @@ local function lineTaller(fs, px)
 	if not own or not T.Try then return 1 end
 	local h, n = num(T.Try(fs, "GetStringHeight")), math.max(1, tonumber(T.Try(fs, "GetNumLines")) or 1)
 	local size = n * T.DrawnSize(px) + (n - 1) * T.Spacing(px)
-	return h and size > 0 and math.min(1.5, math.max(1, h / size)) or 1
+	return h and size > 0 and math.min(1.15, math.max(1, h / size)) or 1 -- (the client fonts measured: 1.11 to 1.14)
 end
 layoutWords = function(b)
 	local T, t, s = W.Theme, b.title, b.sub
