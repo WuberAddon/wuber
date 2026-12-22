@@ -8,7 +8,7 @@ local SPOT = "Undercity"
 local function key(name) return (name:lower():gsub("[%s%-]+", " ")) end
 local function plain(t) return (tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
 
-test("console words 1: Clickers page quotes button names and hides 'press I need clickers above' when button is absent", function()
+test("console words 1: Clickers page quotes button names; I need clickers is there for a Warlock only", function()
 	local w = T.newWorld()
 	-- Non-Warlock: "I need clickers" button is NOT drawn
 	local mage = w:addClient(BEA, { spot = SPOT, class = "MAGE" })
@@ -32,8 +32,12 @@ test("console words 1: Clickers page quotes button names and hides 'press I need
 
 	local lb = lock.W.UI.ClickersBoard.Board()
 	ok(lb and lb.empty and lb.empty:IsShown(), "warlock sees empty board message")
+	-- (3.0.0: the button stands at the foot, under the line, and says it itself; no words say "above")
 	local ltxt = lb.empty.wuberText or ""
-	ok(ltxt:find('"I need clickers"', 1, true), "Warlock with button sees quoted '\"I need clickers\"' above: " .. ltxt)
+	ok(not ltxt:find("I need clickers", 1, true), "the line does not send a Warlock to a button above it: " .. ltxt)
+	ok(lb.need.ask:IsVisible() and lb.need.ask.label:GetText() == "I need clickers", "the Warlock sees the button itself")
+	ok(lb.need.text:IsVisible(), "and what it does")
+	ok(mb.need.ask.label:GetText() ~= "I need clickers", "the non-Warlock has no such button")
 
 	eq(#w.errors, 0, "no Lua errors")
 	T.clean(w)

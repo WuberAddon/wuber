@@ -217,10 +217,10 @@ test("perf console refresh: a row the paint leaves alone gives its height to the
 			eq(r.paintH, r:GetHeight(), "an unchanged row says its height, row " .. i)
 		end
 	end
-	-- a new look for one row: it is repainted, so it says nothing and the list reads the height itself
+	-- a new look for one row: it is repainted and says its new height (3.0.0: it said nothing and the list read it)
 	list[2].state = "arrived"
 	D.PaintRow(v.rows[2], list[2], D.ui.at)
-	eq(v.rows[2].paintH, nil, "a repainted row leaves no height")
+	eq(v.rows[2].paintH, v.rows[2]:GetHeight(), "a repainted row says its new height")
 	T.clean(w)
 end)
 

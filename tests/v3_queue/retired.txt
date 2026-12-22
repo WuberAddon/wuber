@@ -1,0 +1,2 @@
+# Old tests of the riders' rows that went with their drawing code. tools/v3/README.md says how a line looks.
+tests/d3/d3_r1_rows_test.lua  v3_queue/rows_layout_test: nothing on a row lies on anything else, at any width; a small row stays 44 high

@@ -41,6 +41,7 @@ local function hover(a, D)
 	r:Show()
 	D.PaintRow(r, a.W.Drive.customers["zed return"], a.env.time())
 	local tt = a.env.GameTooltip
+	if not r.again then return {}, r end -- (3.0.0: no ride before, no words)
 	local enter = r.again:GetScript("OnEnter")
 	ok(enter, "the ride count has a tooltip")
 	enter(r.again)
@@ -142,7 +143,7 @@ test("ride history: an empty log, or no rider, shows no tooltip and raises nothi
 	local lines, r = hover(a, D)
 	eq(#lines, 0, "no card: " .. table.concat(lines, "|"))
 	r.c = nil
-	r.again:GetScript("OnEnter")(r.again)
+	ok(not (r.again and r.again:IsShown()), "and no words on the row")
 	eq(a.W.Theme.TipOwner(), nil, "a row with no rider")
 	T.clean(w)
 end)

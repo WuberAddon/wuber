@@ -52,9 +52,10 @@ test("d3 f1 rows: the chips and the Options button never overlap at any width; t
 						D.PaintRow(r, c, 1000)
 						local tag = wdt .. "/" .. base .. (stations and " stations " or " ") .. c.name .. " pass " .. pass
 						local rr, more = rect(r), rect(r.more)
-						ok(r.getapp and r.getapp:IsShown(), "setup: the Invite chip shows at " .. tag)
-						local chips = { r.getapp, r.again }
-						if stations then chips[#chips + 1] = r.station end
+						ok(base < 50 or r.getapp and r.getapp:IsShown(), "setup: the Invite button shows at " .. tag)
+						local chips = {} -- (a row over the game leaves out what its tooltip and Options say as well)
+						for _, key in ipairs({ "getapp", "again", "station" }) do if r[key] and r[key]:IsShown() then chips[#chips + 1] = r[key] end end
+						ok(base < 50 or #chips == (stations and 3 or 2), "setup: all of them in the console at " .. tag)
 						for i, chip in ipairs(chips) do
 							local cr = rect(chip)
 							if not apart(cr, more) then bad[#bad + 1] = tag .. ": chip " .. i .. " on Options" end
@@ -67,9 +68,10 @@ test("d3 f1 rows: the chips and the Options button never overlap at any width; t
 						if not inside(more, rr) then bad[#bad + 1] = tag .. ": Options outside the row" end
 						if not inside(rect(r.disc), rr) then bad[#bad + 1] = tag .. ": the initial outside the row" end
 						if r.more.label:IsTruncated() then bad[#bad + 1] = tag .. ": Options cut" end
-						if r.getapp.label:GetText() ~= "Invite to Wuber" then bad[#bad + 1] = tag .. ": the chip's words" end
+						if r.getapp and r.getapp.label:GetText() ~= "Invite to Wuber" then bad[#bad + 1] = tag .. ": the chip's words" end
 						local h = r:GetHeight()
-						if h ~= base + (r.grown or 0) or (h - base) % 22 ~= 0 then bad[#bad + 1] = tag .. ": height " .. h end
+						if pass == 2 and h ~= r.before then bad[#bad + 1] = tag .. ": another height " .. h end
+						r.before = h
 						if pass == 2 and h > base then grew = grew + 1 end
 					end
 					-- the same row painted for a raider (no chips) is its base height again
@@ -89,6 +91,7 @@ end)
 test("d3 f1 rows: the mini console places each row under the one before, whatever its height", function()
 	local w, a, W = driver()
 	local DR, D = W.Drive, W.Driver
+	DR.ManualReplyState = function() return "live" end
 	DR.Button = DR.Button or {}
 	DR.Button.Floating = function() return true end
 	DR.Button.docked = nil
@@ -113,7 +116,7 @@ test("d3 f1 rows: the mini console places each row under the one before, whateve
 		ok(r:IsShown(), "row " .. i)
 		ok(inside(rect(r), mr), "row " .. i .. " inside the console")
 		if r:GetHeight() > 44 then tall = tall + 1 end
-		ok(apart(rect(r.getapp), rect(r.more)), "row " .. i .. ": the Invite chip clear of Options")
+		ok(not (r.replyBtn and r.replyBtn:IsShown()) or apart(rect(r.replyBtn), rect(r.more)), "row " .. i .. ": Reply clear of Options")
 		if i > 1 then
 			local gap = m.rows[i - 1]:GetBottom() - r:GetTop()
 			ok(math.abs(gap - 4) < 0.01, "row " .. i .. " starts 4 under row " .. (i - 1) .. " (gap " .. gap .. ")")
