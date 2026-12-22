@@ -6,13 +6,15 @@
 -- API: W.FX.Motion, M.AttachLiquid, M.AttachCTA, M.AttachPortalSwirl, M.AttachMaterial, M.AttachBorder,
 --   M.AttachFrame, M.AttachPhoneArt, M.AttachFlipbook, M.AttachTabUnderline, M.SpringIn, M.CountUp, M.RollCounter, M.Burst,
 --   M.PaidBurst, M.ReadyFlash, M.DriverAccept, M.AttachShimmer, M.Flash, M.StopAll, M.Refresh, M.Stats,
---   M.CellCoords, M.MATERIAL_MODES, M.GLASS_LAYER, M.GlassBed
+--   M.CellCoords, M.MATERIAL_MODES, M.GLASS_LAYER, M.GlassBed, M.LivingGlass
 -- Internals: (none)
 -- Uses: Theme.Tokens
 -- Later: (none)
--- Events: listens On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, SETTINGS; fires (none)
+-- Events: listens On PLAYER_REGEN_DISABLED, On PLAYER_REGEN_ENABLED, On UI_SCALE_CHANGED, On DISPLAY_SIZE_CHANGED, SETTINGS;
+--   fires (none)
 -- Standalone: no
 -- Test: tests/fx/living_fx_test.lua, tests/fx/living_crossfade_test.lua, tests/fx/living_layers_test.lua
+-- Also tested in: tests/v3_foundation/living_glass_test.lua
 -- From: new (living-themes)
 --
 -- Performance & safety contract:
@@ -4234,6 +4236,362 @@ function M.AttachFlipbook(frame, opts)
 end
 
 ---------------------------------------------------------------------------
+-- 12e. The living theme inside the glass of version 3
+--   g = M.LivingGlass(host, opts): the three drifting pictures of a living theme (its skin's materialLayers) on a window's
+--   glass of any size, cut to the glass's round corners. host: the frame that draws the glass; the pictures are its own (layer
+--   opts.layer "BORDER", sublevels opts.sub 1 and the two above), so the host puts its fill under them and its shades over them.
+--   Once per host: the same handle comes back, and takes over the options given this time (what is not given stays). In an
+--   ordinary theme nothing is made and nothing is drawn.
+--     opts.corner  the glass's corner while it covers the whole host (it then follows the host's size by itself)
+--     opts.strength  how strong the layers are, times each layer's own alpha. Unless given: 0.85, in a light theme 0.80. The
+--                    look table's sum for readable words over the glass counts with the same (its "win.living")
+--   g:Shape(x, y, w, h, R): the glass is that box, from the host's top left, with that corner; for a glass that reaches a pixel
+--                    under its frame. Rounded to whole screen pixels, and again when the window, the interface or the screen
+--                    gets another size. Called without numbers it covers the host again.
+--   Every layer is seven pieces: four corner squares, each cut by a round mask (one set of masks for all layers), and three plain
+--   strips. No frame of its own takes the mouse; nothing is scaled.
+--   Effects Full: it drifts in every frame. Calm: slower, and a layer is laid again only when it has moved half a unit, which
+--   no eye can tell from every frame. Off, Reduce motion, in a fight: it stands where it is. Hidden: no script runs, and a theme
+--   picked meanwhile is loaded when the window is next seen. While it drifts it makes nothing. T.MayMove says which of these it
+--   is; until that is there, Effects Light keeps the layers still, as in 2.9.
+--   Until the restart that brings the new pictures (T.HasArt) it draws 2.9's own, as strong as 2.9 shows them.
+---------------------------------------------------------------------------
+do
+	local V3 = "Interface\\AddOns\\Wuber\\Media\\v3\\"
+	local UNITS = 520 -- one picture is this wide, at scale 1
+	local FULL, CALM, CALM_STEP = 0.6, 0.35, 0.5 -- shares of the skin's own speed; units
+	local PIECES = 7
+	local START = { 0.10, 0.35, 0.62, 0.20, 0.45, 0.05 } -- where each layer starts (u, v): a picture that is good standing still
+
+	local LivingProto = {}
+	LivingProto.__index = LivingProto
+
+	local function newArt()
+		if type(T.ART) == "table" and type(T.HasArt) == "function" and T.HasArt() == true then return T.ART end
+		return nil
+	end
+	local function mayDrift(h)
+		if blocked() then return "off" end
+		if type(T.MayMove) == "function" then
+			local ok, v = pcall(T.MayMove, h.host)
+			if ok and (v == "full" or v == "calm" or v == "off") then return v end
+		end
+		return isLayersBlocked() and "off" or "full"
+	end
+	-- screen pixels in one unit of the host
+	local function pixelsOf(host)
+		local tall
+		if type(GetPhysicalScreenSize) == "function" then
+			local _, high = GetPhysicalScreenSize()
+			tall = W.Num(high)
+		end
+		local ok, s = pcall(host.GetEffectiveScale, host)
+		s = (ok and W.Num(s) or 1) * (tall and tall > 0 and tall or 768) / 768
+		return s > 0 and s or 1
+	end
+
+	local show -- (below)
+	local function lay(h, k)
+		local u, v = h.u[k], h.v[k]
+		local ps, at = h.pieces[k], h.span[k]
+		for i = 1, h.used do
+			local q = i * 4
+			ps[i]:SetTexCoord(u + at[q - 3], u + at[q - 2], v + at[q - 1], v + at[q])
+		end
+	end
+
+	-- where the seven pieces stand, in whole screen pixels; the pieces of no size (a glass as round as it is high) come last
+	local function shape(h)
+		local host = h.host
+		local px = pixelsOf(host)
+		h.px = px
+		local function snap(n) return floor(n * px + 0.5) / px end
+		local x, y, w, tall, R = 0, 0, host:GetWidth(), host:GetHeight(), h.corner
+		local box = h.box
+		if box[3] then x, y, w, tall, R = box[1], box[2], box[3], box[4], box[5] end
+		local l, t, r, b = snap(x), snap(y), snap(x + w), snap(y + tall)
+		w, tall = max(0, r - l), max(0, b - t)
+		R = max(0, min(floor(R * px + 0.5), floor(min(w, tall) * px / 2 + 0.01))) / px
+		local A = newArt()
+		local n = 0
+		local function put(x0, y0, x1, y1, cx, cy)
+			if x1 - x0 < 0.001 or y1 - y0 < 0.001 then return end
+			n = n + 1
+			local mask = h.masks[n] -- (the corners come first, or there are none)
+			if cx then
+				-- the round mask nearest above this size; its square is that much larger than the disc on it
+				local file, more = T.MEDIA .. "circle", 1
+				if A and type(A.disc) == "table" then
+					local best = 1
+					for i = 1, #A.disc, 2 do
+						if A.disc[i] >= 2 * R * px * 0.88 then best = i end
+					end
+					file, more = V3 .. "disc_" .. A.disc[best], A.disc[best + 1] / A.disc[best]
+				end
+				if mask.wuberFile ~= file then
+					mask.wuberFile = file
+					safeSetTexture(mask, file, nil, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+				end
+				mask:SetSize(2 * R * more, 2 * R * more)
+				mask:ClearAllPoints()
+				mask:SetPoint("CENTER", host, "TOPLEFT", cx, -cy)
+			end
+			for k = 1, LAYER_COUNT do
+				local p, L = h.pieces[k][n], h.defs[k]
+				p:ClearAllPoints()
+				p:SetPoint("TOPLEFT", host, "TOPLEFT", x0, -y0)
+				p:SetSize(x1 - x0, y1 - y0)
+				if L then
+					local su, sv, at, q = (L.scaleU or 1) / UNITS, (L.scaleV or 1) / UNITS, h.span[k], n * 4
+					at[q - 3], at[q - 2], at[q - 1], at[q] = (x0 - l) * su, (x1 - l) * su, (y0 - t) * sv, (y1 - t) * sv
+				end
+			end
+		end
+		if R > 0 then
+			put(l, t, l + R, t + R, l + R, t + R)
+			put(r - R, t, r, t + R, r - R, t + R)
+			put(l, b - R, l + R, b, l + R, b - R)
+			put(r - R, b - R, r, b, r - R, b - R)
+		end
+		h.cornered = n == 4
+		put(l + R, t, r - R, t + R)
+		put(l, t + R, r, b - R)
+		put(l + R, b - R, r - R, b)
+		h.used = n
+		-- (without corners the plain strips use the first pieces: those go without their masks)
+		for i = 1, 4 do
+			if h.masked[i] ~= h.cornered then
+				h.masked[i] = h.cornered
+				for k = 1, LAYER_COUNT do
+					local p = h.pieces[k][i]
+					if h.cornered then p:AddMaskTexture(h.masks[i]) else p:RemoveMaskTexture(h.masks[i]) end
+				end
+			end
+		end
+	end
+
+	local function free(t) -- what glides must not jump from pixel to pixel, nor a mask beside the edge it cuts
+		if type(t.SetSnapToPixelGrid) == "function" then t:SetSnapToPixelGrid(false) end
+		if type(t.SetTexelSnappingBias) == "function" then t:SetTexelSnappingBias(0) end
+		return t
+	end
+	-- The window or a frame round it is scaled, or the screen changes: a unit has another number of pixels. The game tells no
+	-- frame of it, so the scale of every frame round the glass is listened to, and nothing has to look again and again.
+	local function sizeChanged()
+		for h in pairs(registry) do
+			if h.kind == "livingglass" and h.on and isVisible(h.watch) and abs(pixelsOf(h.host) - h.px) > 0.0001 then
+				shape(h)
+				show(h)
+			end
+		end
+	end
+	local function safeSizeChanged() W.Safe("living glass", sizeChanged) end
+	local listened = setmetatable({}, { __mode = "k" })
+	local function listenToScale(frame)
+		while type(frame) == "table" do
+			if not listened[frame] and type(frame.SetScale) == "function" and type(hooksecurefunc) == "function" then
+				listened[frame] = true
+				hooksecurefunc(frame, "SetScale", safeSizeChanged)
+			end
+			frame = type(frame.GetParent) == "function" and frame:GetParent() or nil
+		end
+	end
+	if type(W.On) == "function" then
+		W.On("UI_SCALE_CHANGED", safeSizeChanged)
+		W.On("DISPLAY_SIZE_CHANGED", safeSizeChanged)
+	end
+
+	local function build(h) -- the first time a living theme is seen
+		local host = h.host
+		listenToScale(host)
+		h.pieces, h.masks, h.masked = {}, {}, {}
+		for i = 1, 4 do h.masks[i] = free(host:CreateMaskTexture()) end
+		for k = 1, LAYER_COUNT do
+			local ps = {}
+			for i = 1, PIECES do
+				local t = free(host:CreateTexture(nil, h.layer, nil, h.sub + k - 1))
+				t:Hide()
+				t.wuberGlass = true -- (a drifting Glass layer: tests/theme/living_contrast_test.lua judges its worst moment)
+				ps[i] = t
+			end
+			h.pieces[k] = ps
+		end
+	end
+
+	-- the pictures, their colours and speeds for the theme of now
+	local function dress(h, id, def)
+		local A = newArt()
+		local light = def.isLight == true
+		h.defs = def.materialLayers
+		for k = 1, LAYER_COUNT do
+			local L = h.defs[k]
+			local at = L and A and type(A.layer) == "table" and A.layer[id .. "_" .. k] or nil
+			local path, blend, r, g, b, a
+			if at then
+				path, blend, r, g, b = V3 .. at[1], "BLEND", at[2], at[3], at[4]
+				a = (L.alpha or 0.35) * (h.strength or light and 0.80 or 0.85)
+			elseif L then
+				path, blend, r, g, b = L.tex:find("\\") and L.tex or SKIN_DIR .. L.tex, L.blend or light and "MOD" or "ADD", 1, 1, 1
+				a = (L.alpha or 0.35) * (light and GLASS_LAYER.light or GLASS_LAYER.dark)
+			end
+			h.path[k] = path
+			for i = 1, PIECES do
+				local p = h.pieces[k][i]
+				if L then
+					if p.wuberFile ~= path or p.wuberBlend ~= blend then
+						p.wuberFile, p.wuberBlend = path, blend
+						safeSetTexture(p, path, blend, "REPEAT", "REPEAT")
+					end
+					p:SetVertexColor(r, g, b, 1)
+					p:SetAlpha(min(1, a))
+				end
+			end
+		end
+	end
+
+	function show(h)
+		for k = 1, LAYER_COUNT do
+			local on = h.on and h.defs[k] ~= nil
+			for i = 1, PIECES do h.pieces[k][i]:SetShown(on and i <= h.used) end
+			if on then lay(h, k) end
+		end
+	end
+
+	-- drifts or stands, as it may now
+	local function pace(h)
+		local how = h.on and mayDrift(h) or "off"
+		h.how = how
+		if how == "off" then return deactivate(h) end
+		local rate, step = how == "full" and FULL or CALM, how == "full" and 0 or CALM_STEP
+		for k = 1, LAYER_COUNT do
+			local L = h.defs[k]
+			local du, dv = L and (L.dirU or 0) * rate or 0, L and (L.dirV or 0) * rate or 0
+			h.du[k], h.dv[k], h.owed[k] = du, dv, 0
+			-- how long until it has moved one step
+			local fast = L and max(abs(du) / (L.scaleU or 1), abs(dv) / (L.scaleV or 1)) * UNITS or 0
+			h.wait[k] = fast > 0 and step / fast or 1e9
+		end
+		activate(h)
+	end
+
+	stepDispatch.livingglass = function(h, elapsed)
+		local owed, wait = h.owed, h.wait
+		for k = 1, LAYER_COUNT do
+			local gone = owed[k] + elapsed
+			if gone < wait[k] then
+				owed[k] = gone
+			else
+				owed[k] = 0
+				h.u[k] = (h.u[k] + gone * h.du[k]) % 1
+				h.v[k] = (h.v[k] + gone * h.dv[k]) % 1
+				lay(h, k)
+			end
+		end
+		return true
+	end
+
+	-- A look at the theme, the size of a pixel and whether it may move. Hidden, only a note that it has to be done.
+	function LivingProto:Refresh()
+		if not isVisible(self.watch) then
+			deactivate(self)
+			return
+		end
+		local id = activeSkinId()
+		local def = phoneSkin(id)
+		if def and (type(def.materialLayers) ~= "table" or #def.materialLayers == 0) then def = nil end
+		if not def then
+			self.on, self.id = false, nil
+			deactivate(self)
+			if self.pieces then show(self) end
+			return
+		end
+		if not self.pieces then build(self) end
+		self.on, self.id = true, id
+		dress(self, id, def)
+		shape(self)
+		show(self)
+		pace(self)
+	end
+	function LivingProto:Shape(x, y, w, h, R)
+		local box = self.box
+		x, y, w, h = W.Num(x), W.Num(y), W.Num(w), W.Num(h)
+		if x and y and w and h then
+			box[1], box[2], box[3], box[4], box[5] = x, y, w, h, max(0, W.Num(R) or self.corner)
+		else
+			box[3] = nil
+			if W.Num(R) then self.corner = max(0, R) end
+		end
+		if self.on and isVisible(self.watch) then
+			shape(self)
+			show(self)
+		end
+		return self
+	end
+	function LivingProto:onHostShow() self:Refresh() end
+
+	-- The options that are given; true when one is another than before.
+	local function take(h, opts)
+		local corner, strength = max(0, W.Num(opts.corner) or h.corner), W.Num(opts.strength) or h.strength
+		local layer, sub = type(opts.layer) == "string" and opts.layer or h.layer, W.Num(opts.sub) or h.sub
+		local moved = layer ~= h.layer or sub ~= h.sub
+		if not moved and corner == h.corner and strength == h.strength then return false end
+		h.corner, h.strength, h.layer, h.sub = corner, strength, layer, sub
+		if moved and h.pieces then
+			for k = 1, LAYER_COUNT do
+				for i = 1, PIECES do h.pieces[k][i]:SetDrawLayer(layer, sub + k - 1) end
+			end
+		end
+		return true
+	end
+
+	function M.LivingGlass(host, opts)
+		if not host or type(host.CreateTexture) ~= "function" then return nil end
+		opts = type(opts) == "table" and opts or nil
+		local made = host.wuberLivingGlass
+		if made then
+			if opts and take(made, opts) then made:Refresh() end
+			return made
+		end
+		local watch = CreateFrame("Frame", nil, host) -- (draws nothing: it says when the host is seen)
+		watch:SetAllPoints(host)
+		if type(watch.EnableMouse) == "function" then pcall(watch.EnableMouse, watch, false) end
+		local h = setmetatable({
+			kind = "livingglass",
+			host = host,
+			watch = watch,
+			layer = "BORDER",
+			sub = 1,
+			corner = 0,
+			box = {},
+			used = 0,
+			u = { START[1], START[3], START[5] },
+			v = { START[2], START[4], START[6] },
+			du = { 0, 0, 0 },
+			dv = { 0, 0, 0 },
+			owed = { 0, 0, 0 },
+			wait = { 0, 0, 0 },
+			span = { {}, {}, {} },
+			path = {},
+			on = false,
+			active = false,
+			activeIdx = 0,
+		}, LivingProto)
+		if opts then take(h, opts) end
+		hookHostVisibility(h, watch)
+		pcall(host.HookScript, host, "OnSizeChanged", function()
+			if not h.box[3] and h.on and isVisible(watch) then
+				shape(h)
+				show(h)
+			end
+		end)
+		host.wuberLivingGlass = h
+		registry[h] = true
+		h:Refresh()
+		return h
+	end
+end
+
+---------------------------------------------------------------------------
 -- Lifecycle, theme sync, combat & Reduce Motion handling
 ---------------------------------------------------------------------------
 
@@ -4293,7 +4651,7 @@ function M.StopAll()
 end
 
 -- the handles whose Refresh is safe while still (they only rebind the skin's art and draw it still when blocked)
-local STILL_REBIND = { material = true, frame9 = true, flipbook = true, phoneart = true }
+local STILL_REBIND = { material = true, frame9 = true, flipbook = true, phoneart = true, livingglass = true }
 
 function M.Refresh()
 	if activeCount == 0 and burstUsed == 0 and next(registry) == nil then return end
