@@ -5229,6 +5229,11 @@ L["Shows how to get it running again."] = "Показывает, как снов
 L["%s accepts summons for you. To check the fare first, switch that off: %s"] = "%s принимает призыв за вас. Чтобы сначала проверить тариф, отключите это здесь: %s"
 L["open Wuber"] = "открыть Wuber"
 L["Nearest driver: %s · %s · %s"] = "Ближайший водитель: %s · %s · %s"
+
+L["What's new in Wuber 2.9.5"] = "Что нового в Wuber 2.9.5"
+L["The big button in the Drive tab is smaller, so your riders get more room."] = "Большая кнопка на вкладке «Вождение» стала меньше, и для пассажиров теперь больше места."
+L["You can now summon the next rider before you trade with the one who just landed."] = "Теперь можно призвать следующего пассажира до обмена с тем, кто только что прибыл."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Откройте его через значок у часов, отметьте этого персонажа, затем введите /reload."

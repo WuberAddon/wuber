@@ -5123,6 +5123,11 @@ L["Shows how to get it running again."] = "다시 실행하는 방법을 보여 
 L["%s accepts summons for you. To check the fare first, switch that off: %s"] = "%s 애드온이 소환을 대신 수락합니다. 요금을 먼저 확인하려면 여기서 끄세요: %s"
 L["open Wuber"] = "Wuber 열기"
 L["Nearest driver: %s · %s · %s"] = "가장 가까운 기사: %s · %s · %s"
+
+L["What's new in Wuber 2.9.5"] = "Wuber 2.9.5의 새로운 점"
+L["The big button in the Drive tab is smaller, so your riders get more room."] = "운행 탭의 큰 버튼이 작아져 승객 목록 공간이 넓어졌습니다."
+L["You can now summon the next rider before you trade with the one who just landed."] = "이제 방금 도착한 승객과 거래하기 전에 다음 승객을 소환할 수 있습니다."
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper가 설치되어 있지만 이 캐릭터의 기사 목록이 아직 없습니다."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "시계 옆 아이콘으로 열고 이 캐릭터를 체크한 뒤 /reload를 입력하세요."

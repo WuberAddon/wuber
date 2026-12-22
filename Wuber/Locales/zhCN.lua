@@ -5123,6 +5123,11 @@ L["Shows how to get it running again."] = "显示如何让它重新运行。"
 L["%s accepts summons for you. To check the fare first, switch that off: %s"] = "%s 会替你接受召唤。 想先确认车费， 请在此关闭： %s"
 L["open Wuber"] = "打开Wuber"
 L["Nearest driver: %s · %s · %s"] = "最近的司机：%s · %s · %s"
+
+L["What's new in Wuber 2.9.5"] = "Wuber 2.9.5 新内容"
+L["The big button in the Drive tab is smaller, so your riders get more room."] = "“驾驶”标签页的大按钮变小了，乘客列表有了更多空间。"
+L["You can now summon the next rider before you trade with the one who just landed."] = "现在你可以先召唤下一位乘客，再与刚抵达的乘客交易。"
+
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "请通过时钟旁的图标打开它，勾选此角色，然后输入 /reload。"
