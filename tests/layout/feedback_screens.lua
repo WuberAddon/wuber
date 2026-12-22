@@ -29,7 +29,7 @@ function X.install(L, W)
 			-- the line comes with a real Send: typed as a player does, then the button
 			f.note.edit:SetText("A sound when a driver is near.")
 			f.note.edit:GetScript("OnTextChanged")(f.note.edit, true)
-			f.send:Click()
+			f.send:Click() -- direct-click: a layout scene has no player; tests/v3_commands/sheets_test.lua clicks Send through the hit test
 			return true
 		end,
 		hide = function()

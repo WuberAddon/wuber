@@ -28,7 +28,7 @@ local PINS = {
 	{
 		rank = 1,
 		api = ":SetPoint",
-		ledgerCalls = 2625,
+		ledgerCalls = 2584,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "p.TL:SetPoint(\"TOPLEFT\", to, \"TOPLEFT\", -out, out)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetPoint(",
@@ -40,7 +40,7 @@ local PINS = {
 	{
 		rank = 2,
 		api = ":Hide",
-		ledgerCalls = 1358,
+		ledgerCalls = 1332,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "f:Hide()", wuberAfter = "local function probeWidth(weight)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:Hide()",
@@ -52,7 +52,7 @@ local PINS = {
 	{
 		rank = 3,
 		api = ":ClearAllPoints",
-		ledgerCalls = 878,
+		ledgerCalls = 856,
 		wuberFirst = "Wuber/Theme/Anim.lua", wuberText = "frame:ClearAllPoints()",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:ClearAllPoints()",
@@ -64,7 +64,7 @@ local PINS = {
 	{
 		rank = 4,
 		api = ":SetText",
-		ledgerCalls = 821,
+		ledgerCalls = 811,
 		wuberFirst = "Wuber/Theme/Widgets.lua", wuberText = "b.label:SetText(text or \"\")",
 		harness = "tests/harness.lua",
 		harnessToken = "function FontString:SetText(",
@@ -76,7 +76,7 @@ local PINS = {
 	{
 		rank = 5,
 		api = ":SetWidth",
-		ledgerCalls = 624,
+		ledgerCalls = 620,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "self.parts[1]:SetWidth(h / 2)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetWidth(",
@@ -88,7 +88,7 @@ local PINS = {
 	{
 		rank = 6,
 		api = ":SetSize",
-		ledgerCalls = 618,
+		ledgerCalls = 608,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "t:SetSize(size or 16, size or 16)", wuberAfter = "-- A white glyph from Media (summon, ride, check, star, close, back, search, ...), tinted.",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetSize(",
@@ -100,7 +100,7 @@ local PINS = {
 	{
 		rank = 7,
 		api = ":Show",
-		ledgerCalls = 605,
+		ledgerCalls = 589,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "if shown then t:Show() else t:Hide() end",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:Show()",
@@ -112,7 +112,7 @@ local PINS = {
 	{
 		rank = 8,
 		api = ":IsShown",
-		ledgerCalls = 519,
+		ledgerCalls = 508,
 		wuberFirst = "Wuber/Core/Flights.lua", wuberText = "if type(f.IsShown) == \"function\" and W.Plain(call(f.IsShown, f)) == true then W.Safe(\"flight map shown\", mapShown) end",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:IsShown()",
@@ -124,7 +124,7 @@ local PINS = {
 	{
 		rank = 9,
 		api = ":SetHeight",
-		ledgerCalls = 329,
+		ledgerCalls = 326,
 		wuberFirst = "Wuber/Theme/Tokens.lua", wuberText = "s:SetHeight(h or 32)",
 		harness = "tests/harness.lua",
 		harnessToken = "function Region:SetHeight(",
