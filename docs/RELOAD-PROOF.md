@@ -27,7 +27,7 @@ Run it: `python tools/reload-proof.py` (all of it, several minutes) or one file,
 | `lost_*` | a `/reload` of 8 s with everything sent meanwhile lost |
 | `clicks*` | every button of every screen clicked in the half-new Wuber (the walk of `tests/buttons/`): finds a file that is missed only on a later click |
 | `message` | the restart message for each new code file alone, for none, and for pictures |
-| `broken_*` | copies of this tree broken on purpose (a new file needed while an old one loads, on a click in the ride, on a click elsewhere, and a button silently gone): the proof goes red on each, and green on the same copy written as it should be |
+| `broken_*` | copies of this tree broken on purpose (a new file needed while an old one loads, on a click in the ride, on a click elsewhere, a button silently gone, a list or a ride not restored, no restart message): the proof goes red on each, and green on the same copy written as it should be |
 | `list` | no test, moment, release or screen group has gone missing; no saved variable is new in the .toc |
 
 A test marked KNOWN RED holds a fault of today's addon: it passes while the fault is there and fails when it is gone, so that the

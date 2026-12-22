@@ -47,7 +47,7 @@ function Clicks.walk(version, part, dir)
 	local r, ctx, group, bad = p.r, p.ctx, p.group, {}
 	local want, got = table.concat(Old.missing(version, dir), ", "), table.concat(ctx.c.notLoaded, ", ")
 	if want ~= got then bad[#bad + 1] = "control: not loaded are [" .. got .. "], and it should be [" .. want .. "]" end
-	if r.screens == 0 then bad[#bad + 1] = "no screen of " .. part .. " came up" end
+	if r.screens == 0 and not next(r.skippedScreens) then bad[#bad + 1] = "no screen of " .. part .. " came up" end
 	-- (some screens of the tour need more than this world has: they must fail to come up in a whole Wuber as well)
 	if next(r.skippedScreens) then
 		local whole = p.newWorld()
@@ -63,7 +63,7 @@ function Clicks.walk(version, part, dir)
 		n = n + 1
 		if (c.errors or 0) > 0 then bad[#bad + 1] = c.screen .. ": the click on " .. id .. " raised an error" end
 	end
-	if n == 0 and group ~= "floats" then -- (the pop-ups' own buttons are in the walk's list of other groups)
+	if n == 0 and r.screens > 0 and group ~= "floats" then -- (the pop-ups' own buttons are in the walk's list of other groups)
 		bad[#bad + 1] = "nothing was clicked"
 	end
 	if #p.errors > 0 then

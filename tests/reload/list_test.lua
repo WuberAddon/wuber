@@ -62,7 +62,7 @@ test("reload list: every group of screens is clicked, whole", function()
 end)
 
 test("reload list: the other halves of the proof are there", function()
-	for file, least in pairs({ both = 9, broken_quiet = 2, broken_ride = 4, cancel_driver = 6, cancel_rider = 6, lost_driver = 7, lost_rider = 6, message = 5, unsure = 7 }) do
+	for file, least in pairs({ both = 9, broken_quiet = 2, broken_ride = 4, broken_state = 3, cancel_driver = 6, cancel_rider = 6, lost_driver = 7, lost_rider = 6, message = 5, unsure = 7 }) do
 		local _, all = namesOf(file .. "_test.lua")
 		ok(#all >= least, ("tests/reload/%s_test.lua makes %d tests, it had %d"):format(file, #all, least))
 	end

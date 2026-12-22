@@ -16,7 +16,7 @@ A pack is one text file (no archive, so git can compare two versions and a reade
   file <blob> <path>      any other file of the addon (pictures, sounds, fonts): its name is what the game knew
 Never edit a pack by hand: --check compares it with the tag.
 """
-import argparse, os, re, subprocess, sys, tempfile
+import argparse, os, re, shutil, subprocess, sys, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PACKS = os.path.join(ROOT, "tests", "fixtures", "reload")
@@ -122,7 +122,7 @@ def same_code(version, pack):
     """the packed code compiles to the same byte code as the tag's (names and line numbers included)"""
     files = read_pack(pack)["text"]
     bad = []
-    lua = os.environ.get("WUBER_LUA") or "lua5.1"
+    lua = os.environ.get("WUBER_LUA") or shutil.which("lua5.1") or shutil.which("lua5.1.exe") or "lua5.1"
     with tempfile.TemporaryDirectory() as tmp:
         names = [p for p in files if p.endswith(".lua")]
         for i, p in enumerate(names):

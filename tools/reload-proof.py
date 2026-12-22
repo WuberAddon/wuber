@@ -9,14 +9,14 @@ Green means: every test that the files hold ran and passed. A test that is skipp
 program that ends without its summary are failures. The known reds of today's addon are listed: they pass while the fault is there and
 turn red when it is gone, so that the mark is taken off.
 """
-import argparse, os, re, subprocess, sys
+import argparse, os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TESTS = os.path.join(ROOT, "tests", "reload")
-LUA = os.environ.get("LUA", "lua5.1")
+LUA = os.environ.get("WUBER_LUA") or shutil.which("lua5.1") or shutil.which("lua5.1.exe") or "lua5.1"
 # the files that must be there whatever else changes (tests/reload/list_test.lua checks what is in them)
-MUST = ["both", "broken_quiet", "broken_ride", "cancel_driver", "cancel_rider", "list", "lost_driver", "lost_rider", "message", "unsure"]
+MUST = ["both", "broken_quiet", "broken_ride", "broken_state", "cancel_driver", "cancel_rider", "list", "lost_driver", "lost_rider", "message", "unsure"]
 
 
 def run(name, listing=False):
