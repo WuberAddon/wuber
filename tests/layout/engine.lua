@@ -186,17 +186,17 @@ end
 -- the nearest ancestors that clip their children (scroll views): their common box, or nil
 local function clipOf(obj)
 	local box
-	local p = S[obj].parent
+	local under, p = obj, S[obj].parent
 	while p do
 		local s = S[p]
-		if s.clips or s.otype == "ScrollFrame" then
+		if H.cutsOff(p, under) then
 			local r = H.rect(p)
 			if r then
 				if not box then box = { l = r.l, b = r.b, r = r.l + r.w, t = r.b + r.h, frame = p }
 				else box = { l = math.max(box.l, r.l), b = math.max(box.b, r.b), r = math.min(box.r, r.l + r.w), t = math.min(box.t, r.b + r.h), frame = box.frame } end
 			end
 		end
-		p = s.parent
+		under, p = p, s.parent
 	end
 	return box
 end
