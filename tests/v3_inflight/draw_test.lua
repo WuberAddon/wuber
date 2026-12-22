@@ -89,6 +89,21 @@ test("v3 inflight: the offer follows its driver: a new price, another driver whe
 	T.clean(w)
 end)
 
+test("v3 inflight: the offer does not lie on another card of Wuber's that is up", function()
+	local w, r, W, Mod, Bird = rider()
+	W.HelperStatus = function() return "none" end
+	w:advance(65)
+	ok(H.visible(Bird.HelperCard()), "the Helper card is up")
+	W.OnTaxi = function() return true end
+	W.FlightLeft = function() return 200, "Tarren Mill" end
+	W.UI.MayOpen = function() return true end
+	driver(r, "Mia Runner")
+	eq(Mod.Check(), true, tostring(Mod.Why()))
+	local a, b = H.rect(Mod.Card()), H.rect(Bird.HelperCard())
+	ok(a.l + a.w <= b.l or b.l + b.w <= a.l or a.b + a.h <= b.b or b.b + b.h <= a.b, "the two are apart")
+	T.clean(w)
+end)
+
 test("v3 inflight: Get it brings the address to copy in place of the card; typing does not change it, Escape closes it", function()
 	for _, which in ipairs({ "nudge", "helper" }) do
 		local w, r, W, _, Bird = rider()

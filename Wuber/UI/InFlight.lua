@@ -375,7 +375,7 @@ local function window()
 end
 
 -- where that offer likes to be: in the middle, FLIGHT_TOP under the top, or the nearest place clear of the game's bars, the
--- window, the big button and its console. nil: UI.Float looks for one beside the window.
+-- window, the big button and its console and Wuber's other cards. nil: UI.Float looks for one beside the window.
 local function inAir(c)
 	local sw, sh = N(call(UIParent.GetWidth, UIParent)) or 0, N(call(UIParent.GetHeight, UIParent)) or 0
 	local l, b = (sw - c.wide) / 2, math.max(0, sh - FLIGHT_TOP - c.tall)
@@ -384,6 +384,10 @@ local function inAir(c)
 	local function clear(r) if r then avoid[#avoid + 1] = { r.l - 12, r.r + 12, r.b - 12, r.t + 12 } end end
 	clear(KitMod.rectOf(window()))
 	for _, o in ipairs(KitMod.bigPieces()) do clear(o.rect) end
+	for _, name in ipairs(UI.SELF_CARDS or {}) do
+		local other = name ~= c.name and rawget(_G, name)
+		if type(other) == "table" and W.Plain(call(other.IsVisible, other)) == true then clear(KitMod.rectOf(other)) end
+	end
 	l, b = UI.ClearOfHud(l, b, c.wide, c.tall, avoid)
 	for _, x in ipairs(avoid) do
 		if l < x[2] - 1 and l + c.wide > x[1] + 1 and b < x[4] - 1 and b + c.tall > x[3] + 1 then return nil end
@@ -396,7 +400,8 @@ local flightGone -- under [end]: the offer in the air has gone, however that cam
 
 function make.flight()
 	local c = UI.Float("WuberInFlight", { what = "inflight", near = window, at = inAir, layer = "HIGH", width = CARD_W, mod = Mod,
-		never = { label = W.L["Don't show"], act = "flightOff", tip = W.L["No more offers while you fly."] },
+		never = { label = W.L["Don't show"], act = "flightOff",
+			tip = W.L["No more offers while you fly."] },
 		onClose = function() flightGone() end,
 		drag = function(l, t)
 			UI.Act(Mod, "moved", { math.floor(l + 0.5), math.floor(t - cards.flight.tall + 0.5) })
@@ -417,7 +422,8 @@ end
 function make.nudge()
 	local c = UI.Float("WuberHelperNudgeCard", { what = "helperNudge", near = "top", layer = "DIALOG", width = WIDE_W, mod = Mod,
 		closeTip = W.L["Hide this card. It can come back after 3 days."], -- (HELPER_COOLDOWN runs from the show)
-		never = { label = W.L["Don't show again"], act = "nudgeOff", tip = W.L["Hide this card. You won't see it again."] } })
+		never = { label = W.L["Don't show again"], act = "nudgeOff",
+			tip = W.L["Hide this card. You won't see it again."] } })
 	head(c, { pic = signal })
 	buttons(c, "primary", "notNow")
 	return c
@@ -426,7 +432,8 @@ end
 function make.helper()
 	local c = UI.Float("WuberGetHelperCard", { what = "getHelper", near = "top", layer = "DIALOG", width = WIDE_W, mod = Mod,
 		closeTip = W.L["Hide this card. It can come back the next time you log in."],
-		never = { label = W.L["Don't show again"], act = "helperOff", tip = W.L["Hide this card. You won't see it again."] } })
+		never = { label = W.L["Don't show again"], act = "helperOff",
+			tip = W.L["Hide this card. You won't see it again."] } })
 	head(c, { pic = signal })
 	buttons(c, "primary", "notNow")
 	return c
