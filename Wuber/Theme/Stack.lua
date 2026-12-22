@@ -128,7 +128,7 @@ Mod.Stack = Stack
 ---------------------------------------------------------------------------
 
 -- An offer (one button as data) and a chip hold these fields and no others.
-local OFFER = { "label", "foot", "act", "off", "tip", "sure" } -- and arg
+local OFFER = { "label", "foot", "act", "off", "tip", "sure", "on", "style", "tipTitle", "title" } -- and arg (what b:Offer reads)
 local CHIP = { "id", "text", "icon", "tone", "tip" }
 local isOffer, isChip = { arg = true }, {}
 for _, k in ipairs(OFFER) do isOffer[k] = true end

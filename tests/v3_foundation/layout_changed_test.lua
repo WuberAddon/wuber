@@ -29,6 +29,9 @@ test("v3 layout: T.Changed is true at the first draw and for each field that dif
 		{ "the offer's words", function(x) x.offer.label = "Ask" end }, { "the offer's small line", function(x) x.offer.foot = "5g" end },
 		{ "the offer's action", function(x) x.offer.act = "book" end }, { "why it is off", function(x) x.offer.off = "In a fight" end },
 		{ "its tooltip", function(x) x.offer.tip = "tip" end }, { "a second click", function(x) x.offer.sure = "Sure?" end },
+		-- (what the controls read of an offer too: Theme/Widgets.lua b:Offer, Theme/Forms.lua)
+		{ "its tooltip's own title", function(x) x.offer.tipTitle = "Places right now" end }, { "the same by its short name", function(x) x.offer.title = "Places" end },
+		{ "how strong it looks", function(x) x.offer.style = "danger" end }, { "a switch that is on", function(x) x.offer.on = true end },
 		{ "a value its click carries", function(x) x.offer.arg.price = 6 end }, { "a value more in it", function(x) x.offer.arg.max = 9 end },
 		{ "a value less in it", function(x) x.offer.arg.price = nil end }, { "a plain arg", function(x) x.offer.arg = "a-1" end },
 		{ "no offer", function(x) x.offer = nil end }, { "a chip's words", function(x) x.chips[2].text = "Boss" end },
