@@ -145,6 +145,7 @@ for _, loc in ipairs(NINE) do
 		local cr, pr, xr = H.rect(c), H.rect(c.book), H.rect(c.x)
 		ok(inside(pr, cr) and inside(xr, cr), "pill and x inside the card")
 		ok(not overlaps(pr, H.rect(c.text)) and not overlaps(pr, H.rect(c.sub)), "the words end above the pill")
+		ok(cr.h < 143 + 20, "no second row: the card is " .. cr.h .. " high") -- (143: its usual height in English)
 		ok(pr.b - cr.b < 20 and cr.w - pr.w < 40, "no second row: Book is the last thing on the card, and as wide as it")
 		local st = H.state[c.x]
 		st.scripts.OnEnter(c.x)

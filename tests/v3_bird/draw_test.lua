@@ -98,22 +98,27 @@ test("v3 bird: the x at a dock keeps only that place quiet; Book does not", func
 	T.clean(w)
 end)
 
-test("v3 bird: a flight map that goes without a word takes the card along, and it never jumps to the top first", function()
-	local w, r, _, Mod = rider()
-	w:openTaxiMap(r, NODES)
-	w:advance(0.5)
-	local c = Mod.Card()
-	local at = H.rect(c)
-	r.env.TaxiFrame:Hide()
-	for _ = 1, 15 do
-		w:advance(0.1)
-		if H.visible(c) then
-			local now = H.rect(c)
-			ok(math.abs(now.l - at.l) < 1 and math.abs(now.b - at.b) < 1, "it stays where it was until it is gone")
+test("v3 bird: a flight map that goes without a word takes the card along, and it never jumps first, also when Wuber opens or turns a page then", function()
+	for _, then_ in ipairs({ "nothing", "window", "page" }) do
+		local w, r, W, Mod = rider()
+		w:openTaxiMap(r, NODES)
+		w:advance(0.5)
+		local c = Mod.Card()
+		local at = H.rect(c)
+		r.env.TaxiFrame:SetScript("OnHide", nil) -- (this script tells the game, which sends TAXIMAP_CLOSED)
+		r.env.TaxiFrame:Hide()
+		ok(H.visible(c), "no event came")
+		if then_ == "window" then W.UI.Toggle(true) elseif then_ == "page" then W.Fire("PAGE", "home") end
+		for _ = 1, 15 do
+			w:advance(0.1)
+			if H.visible(c) then
+				local now = H.rect(c)
+				ok(math.abs(now.l - at.l) < 1 and math.abs(now.b - at.b) < 1, then_ .. ": it stays where it was until it is gone")
+			end
 		end
+		ok(not H.visible(c), "gone within a second or so")
+		T.clean(w)
 	end
-	ok(not H.visible(c), "gone within a second or so")
-	T.clean(w)
 end)
 
 test("v3 bird: opening the flight map at a dock: the same card goes from the top beside the map, with the flight's words", function()
@@ -134,6 +139,56 @@ test("v3 bird: opening the flight map at a dock: the same card goes from the top
 	w:closeTaxiMap(r)
 	w:advance(0.05)
 	ok(not H.visible(c), "it goes with the map, at once")
+	T.clean(w)
+end)
+
+test("v3 bird: the mouse is on the dock's card when the flight map opens: the flight's card comes beside the map, not on it", function()
+	local w, r, W, Mod = rider({ spot = "Orgrimmar", faction = "Horde", screenW = 1365, screenH = 768 })
+	W.drivers["mia runner"].dest = "Undercity"
+	r.player.mapID, r.player.x, r.player.y, r.player.subzone, r.player.zone = 1411, 0.5082, 0.1354, "Zeppelin Tower", "Durotar"
+	r:fire("ZONE_CHANGED")
+	w:advance(0.5)
+	local c = Mod.Card()
+	local at = H.rect(c)
+	r:moveMouse(at.l + 30, at.b + at.h / 2)
+	w:advance(0.2)
+	w:openTaxiMap(r, { { name = "Orgrimmar, Durotar", type = "CURRENT", cost = 0, x = 0.4, y = 0.4 } })
+	w:advance(1)
+	ok(H.visible(c) and said(c):find("Fly about", 1, true), "the flight's card shows")
+	at = H.rect(c)
+	local map = H.rect(r.env.TaxiFrame)
+	ok(at.l >= map.l + map.w or at.l + at.w <= map.l or at.b + at.h <= map.b, ("at %d to %d it is off the map"):format(at.l, at.l + at.w))
+	T.clean(w)
+end)
+
+test("v3 bird: a card that can't be built says why once; the look a second later adds no error of its own", function()
+	local w, r, W, Mod = rider()
+	W.UI.Float = function() error("no card today") end
+	w:openTaxiMap(r, NODES)
+	for _, secs in ipairs({ 0.5, 3 }) do
+		w:advance(secs)
+		eq(Mod.Card(), nil)
+		ok(tostring(W.lastError):find("no card today", 1, true), "the real error, not " .. tostring(W.lastError))
+	end
+	W.lastError = nil
+	T.clean(w)
+end)
+
+test("v3 bird: who and where on one line while it fits; else a line each, without the dot", function()
+	local w, r, W, Mod = rider()
+	local d = W.drivers["mia runner"]
+	for _, x in ipairs({ { "Mia Runner", "Tarren Mill", "Mia · Tarren Mill" }, { "Wolfgangbert Runner", "Light's Hope Chapel", "Wolfgangbert\nLight's Hope Chapel" },
+		{ "Mia Runner", "Tarren Mill", "Mia · Tarren Mill" } }) do
+		d.name, d.dest = x[1], x[2]
+		w:openTaxiMap(r, NODES)
+		w:advance(0.5)
+		eq(Mod.Card().sub:GetText(), x[3])
+		w:closeTaxiMap(r)
+		w:advance(0.5)
+	end
+	d.name, d.dest, d.price = "Wolfgangbert Runner", "Tarren Mill", 125000
+	W.UI.SummonWait = function() return 150 end
+	eq(nextStop(w, r, W, Mod).sub:GetText(), "Wolfgangbert\nabout 3 min")
 	T.clean(w)
 end)
 

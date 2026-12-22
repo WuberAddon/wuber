@@ -8,7 +8,7 @@
 --   Mod.RealmAskCard, Mod.TryRealmAsk, Mod.HideRealmAsk, Mod.RealmAskWhy, Mod.RealmAskPick, Mod.RealmAskWanted (2.8.2)
 --   Mod.GetHelperCard, Mod.ShowGetHelper, Mod.HideGetHelper, Mod.GetHelperWhy
 --   Why(): nil, or the line /wuber why prints for a hidden card ("Skip the bird: ..."); read-only.
--- Internals: mapFrame, divide, versus, buildHead, build, paint, drawCard, drawNext, watch
+-- Internals: mapFrame, divide, versus, buildHead, build, paint, stay, drawCard, drawNext, watch
 -- Uses: UI.Kit
 -- Later: Theme.Stack (T.Column, T.Changed), FX.Effects (FX.Portal), UI.Secure (UI.Picked), UI.InFlight (its MAYOPEN_CLOSED and PAGE handlers also put the
 --   Next stop card away: Mod.HideNextStop)
@@ -209,7 +209,13 @@ local function buildHead(c)
 	local who = CreateFrame("Frame", nil, col.body)
 	c.sub = T.Text(who, "sub", "white", "LEFT", "medium")
 	c.sub:SetPoint("TOPLEFT", who, "TOPLEFT", 0, 0)
-	function who.Fit(_, width) return T.FitPart(c.sub, width) end
+	-- (a line of two halves that does not fit breaks at its dot, and the dot goes)
+	function who.Fit(_, width)
+		local line = c.wuberShown and c.wuberShown.line or ""
+		if who.flowNeed and who.flowNeed > width then line = line:gsub(" · ", "\n", 1) end
+		if c.sub:GetText() ~= line then c.sub:SetText(line) end
+		return T.FitPart(c.sub, width)
+	end
 	c.who = who
 	c.fare = T.Text(col.body, "heading", "fare", "RIGHT", "bold")
 	col:Add(col:Row({ c.text, free }, { fill = c.text, gap = 0 }))
@@ -234,8 +240,8 @@ local function buildHead(c)
 	c.head = h
 end
 
-local function build(name, near, onClose)
-	local c = UI.Float(name, { what = "bird", near = near, width = CARD_W, onClose = onClose,
+local function build(name, near, onClose, at)
+	local c = UI.Float(name, { what = "bird", near = near, at = at, width = CARD_W, onClose = onClose,
 		closeTip = W.L["Closes this card. You can turn these off in Settings, Riding."] })
 	buildHead(c)
 	return c
@@ -274,11 +280,17 @@ local function bring(c)
 	return true
 end
 
+-- the flight map went without a word: the card stands still for the moment until watch() puts it away
+local function stay(c)
+	if Mod.Kept.card.view ~= "flight" or not c.open or mapFrame() then return nil end
+	return c:GetLeft() - UIParent:GetLeft(), c:GetBottom() - UIParent:GetBottom()
+end
+
 -- the whole card is one button: it does what Book does
 local function buildCard()
 	local c = build("WuberBirdCard", function() return Mod.Kept.card.view == "flight" and mapFrame() or nil end, function(byPlayer)
 		if byPlayer then UI.Act(Mod, "dismiss", Mod.Kept.card.dockKey) end
-	end)
+	end, stay)
 	c.book = T.Pill(c.column.foot, "", "primary", 120)
 	c.column:Foot(c.book)
 	c.hit = CreateFrame("Button", nil, c.card)
@@ -359,7 +371,7 @@ local function watch(gone)
 	cardToken = token
 	local function look()
 		if cardToken ~= token then return end
-		if not card.open then cardToken = nil return end
+		if not (card and card.open) then cardToken = nil return end -- (none: it could not be built)
 		if gone() then return Mod.Hide() end
 		W.After(CHECK, look)
 	end
@@ -422,6 +434,8 @@ function Mod.Show()
 	local d, info = Mod.Pick()
 	if not d then return false end
 	placeTried = true
+	-- (the card of a dock goes first: one under the mouse stays where it is, and that may be on the map)
+	if card and card.open and Mod.Kept.card.view == "dock" then away.card(true) end
 	keep({ view = "flight", key = d.key, name = S(d.short), place = S(d.dest), price = d.price, cantFly = info.cantFly,
 		wait = UI.SummonWait(d), cost = info.cost, secs = info.secs, back = info.back, about = info.about })
 	-- no timed hide (the player reads at their own pace); a light check only so the card is never left
