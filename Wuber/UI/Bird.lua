@@ -1,15 +1,17 @@
 -- Module: UI.Bird
 -- Purpose: "Skip the bird": when the flight map opens and an open driver's summon beats flying, a
 --   small card beside the map (never over it), once per open, with Open Wuber.
--- API: Mod.Pick, Mod.Card, Mod.Layout, Mod.Place, Mod.Show, Mod.Hide, Mod.Why, Mod.NextStopCard, Mod.TryNextStop, Mod.HideNextStop;
+-- API: Mod.Data, Mod.Acts, Mod.Kept, Mod.Message, Mod.Pick, Mod.Card, Mod.Layout, Mod.Place, Mod.Show, Mod.Open, Mod.Hide, Mod.Why, Mod.ShowDock,
+--   Mod.DismissDock, Mod.NextStopCard, Mod.TryNextStop, Mod.HideNextStop, Mod.QuietNextStop;
 --   set by UI.InFlight, which holds these cards' code (their names stay here): Mod.HelperCard, Mod.ShowHelperNudge, Mod.HideHelperNudge,
 --   Mod.MageTipCard, Mod.TryMageTip, Mod.HideMageTip, Mod.MageTipWhy, Mod.MageTipSetUp, Mod.MageTipHow,
 --   Mod.RealmAskCard, Mod.TryRealmAsk, Mod.HideRealmAsk, Mod.RealmAskWhy, Mod.RealmAskPick, Mod.RealmAskWanted (2.8.2)
 --   Mod.GetHelperCard, Mod.ShowGetHelper, Mod.HideGetHelper, Mod.GetHelperWhy
 --   Why(): nil, or the line /wuber why prints for a hidden card ("Skip the bird: ..."); read-only.
--- Internals: mapFrame, buildCard, onOpen
+-- Internals: mapFrame, divide, versus, buildHead, build, paint, stay, drawCard, drawNext, watch
 -- Uses: UI.Kit
--- Later: UI.InFlight (its MAYOPEN_CLOSED and PAGE handlers also put the Next stop card away: Mod.HideNextStop)
+-- Later: Theme.Stack (T.Column, T.Changed), FX.Effects (FX.Portal), UI.Secure (UI.Picked), UI.InFlight (its MAYOPEN_CLOSED and PAGE handlers also put the
+--   Next stop card away: Mod.HideNextStop)
 -- Events: listens On TAXIMAP_OPENED, On TAXIMAP_CLOSED, On ZONE_CHANGED, On ZONE_CHANGED_INDOORS,
 --   On ZONE_CHANGED_NEW_AREA, On PLAYER_ENTERING_WORLD, Listen FLIGHTMAP_SHOWN (the map frame's OnShow,
 --   from Core.Flights); for the Next stop card also Listen DRIVERS, SETTINGS, RIDE, On PLAYER_REGEN_ENABLED,
@@ -41,25 +43,16 @@ local money = KitMod.money
 local myKey = KitMod.myKey
 local rideActive = KitMod.rideActive
 local safeScript = KitMod.safeScript
--- the placing of cards and the four questions they ask (UI.Kit has them: UI.InFlight's cards use them too)
-local DOCK_TOP_Y = KitMod.DOCK_TOP_Y
-local aboveStrata, strataRank, lowerStrata = KitMod.aboveStrata, KitMod.strataRank, KitMod.lowerStrata
-local rectOf, hits, bigPieces = KitMod.rectOf, KitMod.hits, KitMod.bigPieces
-local coveredByBig, liftOverToasts, placeTop = KitMod.coveredByBig, KitMod.liftOverToasts, KitMod.placeTop
+-- the four questions a card asks before it comes (UI.Kit has them: UI.InFlight's cards use them too)
 local inRaidOrInstance, summonWaiting = KitMod.inRaidOrInstance, KitMod.summonWaiting
 local raidSummonActive, drivingNow = KitMod.raidSummonActive, KitMod.drivingNow
 local T = W.Theme
-local A = T.Animate
 local UI = W.UI
 
-local W_, H_, GAP, CHECK = 220, 74, 8, 1
+local CHECK = 1
 local DOCK_POLL, DOCK_TTL, ARRIVAL_COOLDOWN, GUIDE_NEAR_YARDS = 5, 60, 60, 2500
 local MIN_BACK = 60 -- the card is only worth showing when the summon gives at least a minute back
 -- the wait a summon takes off the flight is UI.SummonWait(d): the driver's own average when they send one, else W.SUMMON_SECS; the same number the Fly or summon card uses for that driver
-
-local card, shownThisOpen, placeTried
-local dockShownKeys, dockDismissedKeys, dockZoneKey, dockPollToken, startDockPoll = {}, {}
-local lastDockState, recentArrival
 
 -- the game's flight map that is showing (TaxiFrame, else the newer FlightMapFrame)
 local function mapFrame()
@@ -68,6 +61,335 @@ local function mapFrame()
 	end
 	return nil
 end
+
+-- What the two cards show now: the argument of Mod.Data for each. Only the rules under [end] and the acts change it.
+--   card  view "flight" (beside the flight map) or "dock" (at a boat or a zeppelin); key, name, place and price of the driver;
+--         flight: cantFly, or wait, cost, secs, back, about; dock: kind, dockKey (which dock and place the x keeps quiet)
+--   next  view "next": name, place, price, wait
+Mod.Kept = { card = {}, next = {} }
+
+-- puts a card away, set by the drawing below: away.card(now), away.next(now); now: without the fade
+local away = {}
+
+-- [data]
+
+-- The card's words: the summon's price, the flight's gold and time, and what the summon really
+-- costs once the flight money is saved (or that it saves gold, when the flight costs more).
+function Mod.Message(d, info)
+	local function ab(x) return info.about and W.Lf("about %s", x) or x end
+	local s = W.Lf("Skip the bird: %s summons to %s for %s. Flying is %s and %s. ", d.short, W.PlaceLabel(d.dest), money(d.price), ab(money(info.cost)), ab(duration(info.secs)))
+	local diff = (N(d.price) or 0) - info.cost
+	local back = ab(duration(info.back or info.secs))
+	if diff > 0 then
+		return s .. W.Lf("%s - %s = really %s, and %s back.", money(d.price), money(info.cost), ab(money(diff)), back)
+	elseif diff == 0 then
+		return s .. W.Lf("The summon costs the same as flying, and %s back.", back)
+	end
+	return s .. W.Lf("The summon saves %s of gold, and %s back.", ab(money(-diff)), back)
+end
+
+-- "Skip the boat? Mia summons to Ratchet · 1g." -> the question, and what follows it without the fare: that one stands by
+-- itself. A sentence of another shape is the question whole (nothing is lost, only not divided).
+local function divide(text)
+	local _, stop = text:find("?", 1, true)
+	local _, wide = text:find("\239\188\159", 1, true) -- (the question mark of the Chinese files)
+	if wide and (not stop or wide < stop) then stop = wide end
+	if not stop then return text end
+	return text:sub(1, stop), text:sub(stop + 1):match("^%s*(.+) · ")
+end
+
+-- "Summon %s. Fly %s." -> its two halves, each with its own time and without the full stop. One sentence where a language
+-- does not write it as two.
+local function versus(summon, fly)
+	local one, two = W.L["Summon %s. Fly %s."]:match("^(.-%%s)%.%s*(.-%%s)%.?$")
+	if not one then one, two = W.L["Summon %s. Fly %s."]:match("^(.-%%s)\227\128\130%s*(.-%%s)\227\128\130?$") end
+	if not one then return W.Lf("Summon %s. Fly %s.", summon, fly) end
+	return one:format(summon), two:format(fly)
+end
+
+local function seconds(n) return W.Lf("%s sec", math.floor(n + 0.5)) end
+
+-- Mod.Data(arg, out) -> out: title (the one large line), against (flight: what it is measured against), line (who and
+-- where), fare, titleTip and tip (the whole card), and the buttons: book, or summon and quiet. arg: one of Mod.Kept.
+function Mod.Data(arg, out)
+	out = out or {}
+	local place, name = W.PlaceLabel(S(arg.place)) or "", S(arg.name) or ""
+	out.view, out.key, out.place, out.fare = arg.view, arg.key, arg.place, money(arg.price)
+	out.against, out.line, out.titleTip, out.tip, out.book, out.summon, out.quiet = nil, nil, nil, nil, nil, nil, nil
+	if arg.view == "next" then
+		local wait = N(arg.wait) or 30
+		local time = wait < 60 and seconds(wait) or W.Lf("about %s", duration(wait))
+		out.title = divide(W.Lf("Next stop %s? %s · %s · %s", place, name, out.fare, time))
+		out.line = name .. " · " .. time
+		out.summon = { label = W.L["Summon me"], act = "summon", arg = arg.place, style = "primary",
+			tip = W.Lf("Opens Wuber on %s: its drivers, cheapest first.", place) }
+		local quietTip = W.L["Closes this card. You can turn these off in Settings, Riding."]
+		out.quiet = { label = W.L["Not now"], act = "quiet", arg = arg.place, style = "dark", tip = quietTip }
+		return out
+	end
+	out.titleTip = W.L["Skip the bird"]
+	local flightTip = W.L["Book this summon instead of flying. The flight map stays open."]
+	out.book = { label = W.L["Book"], act = "book", arg = arg.key, style = "primary", tip = flightTip }
+	if arg.view == "dock" then
+		local boat = arg.kind ~= "by zeppelin"
+		out.title, out.line = divide(W.Lf(boat and "Skip the boat? %s summons to %s · %s." or "Skip the zeppelin? %s summons to %s · %s.", name, place, out.fare))
+		out.tip = W.Lf("You can book a summon to %s instead of waiting.", place)
+		out.book.tip = out.tip
+	elseif arg.cantFly then
+		out.title, out.line = divide(W.Lf("Can't fly to %s? %s summons there · %s.", place, name, out.fare))
+		out.tip = W.Lf("You have not discovered the flight to %s yet. Click to book a summon instead.", place)
+	else
+		local wait, fly = N(arg.wait) or 30, N(arg.secs) or 60
+		out.title, out.against = versus(wait < 60 and seconds(wait) or W.Lf("about %s", duration(wait)),
+			fly < 60 and W.L["about 1 min"] or W.Lf("about %s", duration(fly)))
+		out.line = name .. " · " .. place
+		out.tip = W.L["A Wuber driver summons there faster than the flight. Click to book."] .. "\n\n"
+			.. Mod.Message({ short = name, dest = arg.place, price = arg.price }, arg)
+	end
+	return out
+end
+
+-- [acts]
+
+-- Nothing here books, asks or sends: the page that opens shows the driver and the price as they are then, and its own button asks.
+Mod.Acts = {}
+
+-- Book, and the card itself: the booking page of the driver the card showed. The game's flight map stays open.
+function Mod.Acts.book(key)
+	away.card()
+	if not key then return false, "gone" end
+	if UI.Toggle and not (UI.IsShown and UI.IsShown()) then UI.Toggle(true) end
+	UI.Picked("request") -- (the player's own pick, so the page's first click counts)
+	UI.Show("confirm", key)
+	return true
+end
+
+-- Summon me: the booking page of the place
+function Mod.Acts.summon(place)
+	away.next(true)
+	if not place then return false, "gone" end
+	UI.Picked("request")
+	UI.Show("place", place)
+	return true
+end
+
+-- the x of the card at a dock: that place is not offered there again this session
+function Mod.Acts.dismiss(dockKey)
+	Mod.DismissDock(dockKey)
+	return true
+end
+
+-- Not now, and the x: this place is quiet for the session, and every place for a while
+function Mod.Acts.quiet(place)
+	Mod.QuietNextStop(place)
+	away.next()
+	return true
+end
+
+-- [draw]
+
+local CARD_W, PORTAL = 300, 58
+local FLIGHT_W = 258 -- (on the usual screen Wuber's window stands 274 right of the game's flight map: the card fits between them)
+local X_ROOM = 20 -- what the first line leaves free for the x
+local WORDS = { "title", "against", "line", "fare", "key", "place", "titleTip", "tip" }
+
+-- The portal, and beside it the words: the large line, what it is measured against, then who and where with the fare. It
+-- starts at the card's top edge, beside the x; c.air holds its room in the column of UI.Float.
+local function buildHead(c)
+	local pad, gap = T.Look("pad.card"), T.Look("gap.usual")
+	local h = CreateFrame("Frame", nil, c.card)
+	h:SetPoint("TOPLEFT", c, "TOPLEFT", pad, -pad)
+	h.portal = W.FX.Portal(h, PORTAL, { ring = true })
+	h.words = CreateFrame("Frame", nil, h)
+	local col = T.Column(h.words, { pad = 0, gap = "gap.small", width = CARD_W })
+	local free = CreateFrame("Frame", nil, col.body)
+	free:SetSize(X_ROOM, 1)
+	c.text = T.Text(col.body, "heading", "white", "LEFT", "bold")
+	c.against = T.Text(col.body, "body", "quiet", "LEFT", "medium")
+	local who = CreateFrame("Frame", nil, col.body)
+	c.sub = T.Text(who, "sub", "white", "LEFT", "medium")
+	c.sub:SetPoint("TOPLEFT", who, "TOPLEFT", 0, 0)
+	-- (a line of two halves that does not fit breaks at its dot, and the dot goes)
+	function who.Fit(_, width)
+		local line = c.wuberShown and c.wuberShown.line or ""
+		if who.flowNeed and who.flowNeed > width then line = line:gsub(" · ", "\n", 1) end
+		if c.sub:GetText() ~= line then c.sub:SetText(line) end
+		return T.FitPart(c.sub, width)
+	end
+	c.who = who
+	c.fare = T.Text(col.body, "heading", "fare", "RIGHT", "bold")
+	col:Add(col:Row({ c.text, free }, { fill = c.text, gap = 0 }))
+	col:Add(c.against)
+	col:Add(col:Row({ who, c.fare }, { fill = who, gap = "gap.small" }))
+	c.air = CreateFrame("Frame", nil, c.column.body)
+	c.air:SetSize(1, 1)
+	local above = pad + c.x:GetHeight() - 4 -- (how far under the portal's top the column's first part stands)
+	function c.air.Fit()
+		local wide = c.wide - 2 * pad - PORTAL - gap
+		local tall = col:Fit(wide)
+		-- (a fare that did not fit beside the words has a line of its own, and starts where they do)
+		c.fare:SetJustifyH(select(4, c.fare:GetPoint(1)) == 0 and "LEFT" or "RIGHT")
+		local all = math.max(PORTAL, tall)
+		h:SetSize(c.wide - 2 * pad, all)
+		h.words:SetSize(wide, tall)
+		T.PlaceOnce(h.words, "TOPLEFT", h, "TOPLEFT", PORTAL + gap, -math.floor((all - tall) / 2))
+		if h.portal then T.PlaceOnce(h.portal, "LEFT", h, "LEFT", 0, 0) end
+		return math.max(1, all - above)
+	end
+	c.column:Add(c.air)
+	c.head = h
+end
+
+local function build(name, near, onClose, at)
+	local c = UI.Float(name, { what = "bird", near = near, at = at, width = CARD_W, onClose = onClose,
+		closeTip = W.L["Closes this card. You can turn these off in Settings, Riding."] })
+	buildHead(c)
+	return c
+end
+
+local function paint(c, d)
+	if T.Changed(c, d, WORDS) then
+		c.text:SetText(d.title)
+		c.against:SetText(d.against or "")
+		c.against:SetShown(d.against ~= nil)
+		c.sub:SetText(d.line or "")
+		-- (as narrow as its longest word and no narrower: in Chinese and Korean a line may break anywhere, also in the driver's name)
+		local least = 0
+		for word in (d.line or ""):gmatch("%S+") do least = math.max(least, T.FitWidth(c.sub, word)) end
+		c.who.flowNeed, c.who.flowMin = T.FitWidth(c.sub, d.line or ""), least
+		c.fare:SetText(d.fare)
+	end
+	if c.book then c.book:Offer(d.book, Mod) end
+	if c.summon then
+		c.summon:Offer(d.summon, Mod)
+		c.notNow:Offer(d.quiet, Mod)
+	end
+	c.wide = d.view == "flight" and FLIGHT_W or CARD_W
+	c.column:Layout()
+end
+
+-- the flight and the dock card (one frame): beside the flight map, or at the top middle; and the Next stop card
+local card, nextCard
+
+-- a card comes on the screen, or is drawn again where it is. The portal opens with it.
+local function bring(c)
+	local new = not c.open
+	if new and c.head.portal then c.head.portal:Set({ open = 0 }) end
+	if not Mod.Place(c) then return false end
+	if new and c.head.portal then c.head.portal:Set({ open = 1 }) end
+	return true
+end
+
+-- the flight map went without a word: the card stands still for the moment until watch() puts it away
+local function stay(c)
+	if Mod.Kept.card.view ~= "flight" or not c.open or mapFrame() then return nil end
+	return c:GetLeft() - UIParent:GetLeft(), c:GetBottom() - UIParent:GetBottom()
+end
+
+-- the whole card is one button: it does what Book does
+local function buildCard()
+	local c = build("WuberBirdCard", function() return Mod.Kept.card.view == "flight" and mapFrame() or nil end, function(byPlayer)
+		if byPlayer then UI.Act(Mod, "dismiss", Mod.Kept.card.dockKey) end
+	end, stay)
+	c.book = T.Pill(c.column.foot, "", "primary", 120)
+	c.column:Foot(c.book)
+	c.hit = CreateFrame("Button", nil, c.card)
+	c.hit:SetPoint("TOPLEFT", c, "TOPLEFT")
+	c.hit:SetPoint("BOTTOMRIGHT", c.book, "TOPRIGHT", T.Look("pad.card"), 0)
+	c.hit:SetFrameLevel(c.card:GetFrameLevel()) -- (under the x and Book)
+	c.hit:RegisterForClicks("LeftButtonUp")
+	safeScript(c.hit, "OnClick", function() UI.Act(Mod, "book", c.wuberShown.key) end)
+	T.Tip(c.hit, function() return c.wuberShown.titleTip end, function() return c.wuberShown.tip end)
+	return c
+end
+
+local out = { card = {}, next = {} }
+local function drawCard()
+	card = card or buildCard()
+	paint(card, Mod.Data(Mod.Kept.card, out.card))
+	return bring(card)
+end
+
+local function drawNext()
+	if not nextCard then
+		local c = build("WuberNextStopCard", "top", function(byPlayer)
+			if byPlayer then UI.Act(Mod, "quiet", Mod.Kept.next.place) end
+		end)
+		c.summon = T.Pill(c.column.foot, "", "primary", 150)
+		c.notNow = T.Pill(c.column.foot, "", "dark", 90)
+		c.column:Foot(c.column:Row({ c.summon, c.notNow }, { fill = c.summon }))
+		nextCard = c
+	end
+	paint(nextCard, Mod.Data(Mod.Kept.next, out.next))
+	return bring(nextCard)
+end
+
+-- off the screen: with its fade, or at once
+local function put(c, atOnce)
+	if not c then return end
+	if atOnce then c:Hide() else c:Close() end
+end
+function away.card(atOnce) put(card, atOnce) end
+function away.next(atOnce) put(nextCard, atOnce) end
+
+-- [end]
+
+function Mod.Card() return card end
+function Mod.NextStopCard() return nextCard end
+
+-- The card's size with the words it has now: width, height.
+function Mod.Layout(c)
+	c.column:Layout()
+	return c.wide, c.tall
+end
+
+-- Puts a card where it belongs (UI.Float finds the place): the flight card right of the map, else left of it, else below
+-- it, on the screen, clear of the big button and its console, and where there is room of the window, the What's new card and
+-- the minimap; a layer below the map's, or above what it can't stand clear of. false: there is no room beside the map.
+function Mod.Place(c) return (c:Open(true)) end
+
+---------------------------------------------------------------------------
+-- "Skip the bird": when it comes and when it goes
+---------------------------------------------------------------------------
+
+local shownThisOpen, placeTried
+local cardToken -- the look once a second at the card that shows now
+local dockShownKeys, dockDismissedKeys, dockZoneKey, dockPollToken, startDockPoll = {}, {}
+local lastDockState, recentArrival
+
+-- what the card shows from now on: one table for every offer, so nothing of the last one stays
+local function keep(offer)
+	local k = Mod.Kept.card
+	for name in pairs(k) do k[name] = nil end
+	for name, v in pairs(offer) do k[name] = v end
+end
+
+-- once a second while the card is up: gone() says when it goes. (That the big button or a toast came over it is looked
+-- after by UI.Float.) Started before the card opens, so it looks first: a map that is gone takes the card with it.
+local function watch(gone)
+	local token = {}
+	cardToken = token
+	local function look()
+		if cardToken ~= token then return end
+		if not (card and card.open) then cardToken = nil return end -- (none: it could not be built)
+		if gone() then return Mod.Hide() end
+		W.After(CHECK, look)
+	end
+	W.After(CHECK, look)
+end
+
+-- the x at a boat or a zeppelin: this place is not offered here again this session
+function Mod.DismissDock(key)
+	if key then dockDismissedKeys[key] = true end
+end
+
+function Mod.Hide()
+	cardToken = nil
+	away.card()
+end
+
+-- (Book, and the click on the card)
+function Mod.Open() return UI.Act(Mod, "book", Mod.Kept.card.key) end
 
 -- The driver worth suggesting: open, not you, flying there is known from here and the summon
 -- beats flying by at least a minute (the flight less that driver's summon wait, UI.SummonWait, is MIN_BACK or more, so the
@@ -100,223 +422,6 @@ function Mod.Pick()
 	return best, bestInfo
 end
 
-local function buildCard()
-	local c = CreateFrame("Button", nil, UIParent)
-	c:SetSize(W_, H_)
-	c:SetClampedToScreen(true)
-	c.card = T.Card(c, W_, H_, { colour = { 0.09, 0.08, 0.17, 0.97 }, radius = 14, border = "accent", solid = true })
-	c.card:SetAllPoints(c)
-	c.icon = T.Icon(c.card, "summon", 18, "glow", "ARTWORK")
-	c.icon:SetPoint("TOPLEFT", c, "TOPLEFT", 10, -10)
-	c.text = T.Text(c.card, "caption", "white", "LEFT", "medium")
-	c.text:SetPoint("TOPLEFT", c, "TOPLEFT", 34, -8)
-	c.text:SetWidth(W_ - 60)
-	T.Lines(c.text, 4) -- never cut: a long wait or flight wraps
-	c.sub = T.Text(c.card, "caption", "muted", "LEFT", "regular")
-	c.sub:SetPoint("TOPLEFT", c.text, "BOTTOMLEFT", 0, -2)
-	c.sub:SetWidth(W_ - 60)
-	T.Lines(c.sub, 4) -- a long name or place wraps
-	c.open = T.Pill(c.card, W.L["Book"], "primary", 76, 22)
-	c.open:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 34, 7)
-	safeScript(c.open, "OnClick", function() Mod.Open() end)
-	T.Tip(c.open, W.L["Book"], W.L["Book this summon instead of flying. The flight map stays open."])
-	c.x = CreateFrame("Button", nil, c.card)
-	c.x:SetSize(22, 22)
-	c.x:SetPoint("TOPRIGHT", c, "TOPRIGHT", -3, -3)
-	c.x:RegisterForClicks("LeftButtonUp")
-	c.x.glyph = T.Icon(c.x, "close", 9, "muted", "ARTWORK")
-	c.x.glyph:SetPoint("CENTER", c.x, "CENTER")
-	T.Press(c.x)
-	safeScript(c.x, "OnClick", function()
-		if c.dockMode and c.dockKey then dockDismissedKeys[c.dockKey] = true end
-		Mod.Hide()
-	end)
-	-- the x closes this one card; the offers are switched off in Settings, Riding, only (there is no link on the card)
-	T.Tip(c.x, W.L["Close"], W.L["Closes this card. You can turn these off in Settings, Riding."])
-	c:RegisterForClicks("LeftButtonUp")
-	T.Press(c)
-	safeScript(c, "OnClick", function() Mod.Open() end)
-	c.tipBody = W.L["A Wuber driver summons there faster than the flight. Click to book."]
-	T.Tip(c, W.L["Skip the bird"], function(self) return self.tipBody end)
-	c:Hide()
-	return c
-end
-
-function Mod.Card() return card end
-
--- Sizes the card from its real contents: the words, and the Book pill alone on the bottom row under them. Returns width, height.
-function Mod.Layout(c)
-	-- (text fit) Book's width: its box widens it for a longer word, so the card counts the width the kit gives it
-	-- (its word's measure plus its height), even before Book has been fitted; 76 at least
-	local pillW, left, pad = 76, 34, 10
-	local ol = c.open.label
-	if ol and ol.wuberBox then
-		local need = N(call(T.FitWidth, ol, ol.wuberText or "")) or 0
-		pillW = math.max(pillW, N(call(c.open.GetWidth, c.open)) or 0, math.ceil(need + (N(call(c.open.GetHeight, c.open)) or 22)))
-	end
-	local w, h = math.max(W_, left + pillW + pad), H_
-	c:SetSize(w, h)
-	c.card:SetSize(w, h)
-	c.text:SetWidth(w - 60)
-	c.sub:SetWidth(w - 60)
-	-- the card follows the two lines: taller if either wraps (11pt text is about 13 high)
-	local th1 = N(call(c.text.GetStringHeight, c.text)) or 0
-	local lh = 13
-	if th1 <= 0 then th1 = lh end
-	-- no second line (the boat and zeppelin cards): no room kept for it
-	local th = th1
-	local sub = S(call(c.sub.GetText, c.sub)) or ""
-	if sub ~= "" then
-		local th2 = N(call(c.sub.GetStringHeight, c.sub)) or 0
-		if th2 <= 0 then th2 = lh end
-		th = th + 2 + th2
-	end
-	h = math.max(h, math.ceil(th) + 8 + 8 + 29)
-	c:SetSize(w, h)
-	c.card:SetSize(w, h)
-	c.open:ClearAllPoints()
-	c.open:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", left, 7)
-	return w, h
-end
-
-local SHIFT, MAX_SHIFTS = KitMod.CARD_SHIFT, 60 -- how far the card slides along the map's edge, step by step, to get clear of the big button
-
--- Puts the card beside the map, fully on screen and clear of the minimap cluster: right of the
--- map, else left of it, else below it; a spot over MinimapCluster is skipped (if every spot
--- would, the first that fits the screen is used). Returns false when none fits the screen.
-function Mod.Place(c, map)
-	local m = rectOf(map)
-	if not m then return false end
-	local screenW, screenH = N(UIParent:GetWidth()) or 0, N(UIParent:GetHeight()) or 0
-	local cw, ch = Mod.Layout(c)
-	local top = screenH > 0 and math.min(m.t, screenH) or m.t
-	top = math.max(top, ch)
-	local mini
-	local mc = _G["MinimapCluster"]
-	if type(mc) == "table" and type(mc.IsShown) == "function" and W.Plain(call(mc.IsShown, mc)) == true then mini = rectOf(mc) end
-	local below = m.l
-	if below + cw > screenW then below = screenW - cw end
-	local spots = {
-		{ ok = m.r + GAP + cw <= screenW, l = m.r + GAP, t = top, pt = "TOPLEFT", rel = "TOPRIGHT", x = GAP },
-		{ ok = m.l - GAP - cw >= 0, l = m.l - GAP - cw, t = top, pt = "TOPRIGHT", rel = "TOPLEFT", x = -GAP },
-		{ ok = m.b - GAP - ch >= 0 and below >= 0, l = below, t = m.b - GAP, pt = "TOPLEFT", rel = "BOTTOMLEFT", x = below - m.l, y = -GAP },
-	}
-	-- the Wuber window and the What's new card, when open: a spot clear of them is preferred (the card stays clickable)
-	-- (the What's new card, when up, is the same: it sits in a high strata, so a card under it cannot be clicked)
-	local others = {}
-	for _, fr in ipairs({ UI.state and UI.state.win or false, _G["WuberNewsCard"] or false }) do
-		if type(fr) == "table" and type(fr.IsShown) == "function" and W.Plain(call(fr.IsShown, fr)) == true then
-			local r = rectOf(fr)
-			if r then others[#others + 1] = { frame = fr, rect = r } end
-		end
-	end
-	local function box(sp) return { l = sp.l, r = sp.l + cw, t = sp.t, b = sp.t - ch } end
-	local function coveredBy(sp)
-		for _, o in ipairs(others) do if hits(box(sp), o.rect) then return o end end
-		return nil
-	end
-	-- the big button: a spot under it is not used while any spot clear of it exists
-	local bigs = bigPieces()
-	local function underBig(sp)
-		local b = box(sp)
-		for _, o in ipairs(bigs) do if hits(b, o.rect) then return true end end
-		return false
-	end
-	local function choose(list, clearOfBig)
-		local pick, firstFit, clearOfMini
-		for _, sp in ipairs(list) do
-			if sp.ok and not (clearOfBig and underBig(sp)) then
-				firstFit = firstFit or sp
-				if not (mini and hits(box(sp), mini)) then
-					clearOfMini = clearOfMini or sp
-					if not coveredBy(sp) then pick = sp break end
-				end
-			end
-		end
-		return pick or clearOfMini or firstFit
-	end
-	local pick = choose(spots, #bigs > 0)
-	if not pick and #bigs > 0 then
-		-- every place beside the map is under the big button: slide along the map's edges, nearest first
-		local slid = {}
-		local topMax = screenH > 0 and screenH or top
-		for k = 1, MAX_SHIFTS do
-			local d = k * SHIFT
-			for _, dir in ipairs({ -1, 1 }) do
-				local t = top + dir * d
-				if t >= ch and t <= topMax then
-					slid[#slid + 1] = { ok = m.r + GAP + cw <= screenW, l = m.r + GAP, t = t, pt = "TOPLEFT", rel = "TOPRIGHT", x = GAP }
-					slid[#slid + 1] = { ok = m.l - GAP - cw >= 0, l = m.l - GAP - cw, t = t, pt = "TOPRIGHT", rel = "TOPLEFT", x = -GAP }
-				end
-				local l = below + dir * d
-				if l >= 0 and l + cw <= screenW then
-					slid[#slid + 1] = { ok = m.b - GAP - ch >= 0, l = l, t = m.b - GAP, pt = "TOPLEFT", rel = "BOTTOMLEFT", x = l - m.l, y = -GAP }
-				end
-			end
-		end
-		pick = choose(slid, true)
-	end
-	-- (no spot at all is clear of the big button: the card goes where it fits and is drawn above the button, so every control on it can be clicked)
-	pick = pick or choose(spots, false)
-	if not pick then return false end
-	c:ClearAllPoints()
-	c:SetPoint(pick.pt, map, pick.rel, pick.x, pick.y or (pick.t - m.t))
-	c:SetFrameStrata(lowerStrata(S(map:GetFrameStrata()) or "HIGH"))
-	-- no spot clear of them: draw the card above them, so every button on it can be clicked
-	local strata, level
-	local raise = {}
-	for _, o in ipairs(others) do raise[#raise + 1] = o end
-	for _, o in ipairs(bigs) do raise[#raise + 1] = o end
-	for _, o in ipairs(raise) do
-		if hits(box(pick), o.rect) then
-			local fr = o.frame
-			local s = S(call(fr.GetFrameStrata, fr)) or "FULLSCREEN_DIALOG"
-			local up = aboveStrata(s)
-			-- the strata ABOVE theirs: the window is Toplevel, so a click inside it raises its level (not its strata)
-			if not strata or strataRank(up) > strataRank(strata) then strata = up end
-			level = math.max(level or 0, (N(call(fr.GetFrameLevel, fr)) or 1) + 20)
-		end
-	end
-	if strata then
-		c:SetFrameStrata(strata)
-		c:SetFrameLevel(level)
-	end
-	liftOverToasts(c)
-	return true
-end
-
-function Mod.Hide()
-	if card and card:IsShown() then
-		card.token = nil
-		card.dockMode = nil
-		card.dockKey = nil
-		A.FadeOut(card, 0.2)
-	end
-end
-
-function Mod.Open()
-	local key = card and card.key
-	Mod.Hide()
-	if not key then return end
-	if UI.Toggle and not (UI.state and UI.state.win and UI.state.win:IsShown()) then UI.Toggle(true) end
-	UI.Show("confirm", key)
-end
-
--- The card's words: the summon's price, the flight's gold and time, and what the summon really
--- costs once the flight money is saved (or that it saves gold, when the flight costs more).
-function Mod.Message(d, info)
-	local function ab(x) return info.about and W.Lf("about %s", x) or x end
-	local s = W.Lf("Skip the bird: %s summons to %s for %s. Flying is %s and %s. ", d.short, W.PlaceLabel(d.dest), money(d.price), ab(money(info.cost)), ab(duration(info.secs)))
-	local diff = (N(d.price) or 0) - info.cost
-	local back = ab(duration(info.back or info.secs))
-	if diff > 0 then
-		return s .. W.Lf("%s - %s = really %s, and %s back.", money(d.price), money(info.cost), ab(money(diff)), back)
-	elseif diff == 0 then
-		return s .. W.Lf("The summon costs the same as flying, and %s back.", back)
-	end
-	return s .. W.Lf("The summon saves %s of gold, and %s back.", ab(money(-diff)), back)
-end
-
 -- Shows the card for this open if everything allows it; returns true when shown.
 function Mod.Show()
 	if shownThisOpen or not W.db or W.db.birdTip == false then return false end
@@ -325,45 +430,22 @@ function Mod.Show()
 	-- only a ride still before the summon lands blocks it (arrived, paying, done, ended do not)
 	local rv = KitMod.rideView()
 	if rideActive(rv) and (rv.rank or 0) < KitMod.RIDE_RANK.arrived then return false end
-	local map = mapFrame()
-	if not map then return false end
+	if not mapFrame() then return false end
 	local d, info = Mod.Pick()
 	if not d then return false end
-	card = card or buildCard()
 	placeTried = true
-	card.dockMode = nil
-	card.dockKey = nil
-	if info.cantFly then
-		card.text:SetText(W.Lf("Can't fly to %s? %s summons there · %s.", W.PlaceLabel(S(d.dest)) or "", S(d.short) or "", money(d.price)))
-		card.sub:SetText("")
-		card.tipBody = W.Lf("You have not discovered the flight to %s yet. Click to book a summon instead.", W.PlaceLabel(S(d.dest)) or "")
-	else
-		local wait = N(UI.SummonWait(d)) or 30
-		local sumText = wait < 60 and W.Lf("%s sec", math.floor(wait + 0.5)) or W.Lf("about %s", duration(wait))
-		local flySecs = N(info.secs) or 60
-		local flyText = flySecs < 60 and W.L["about 1 min"] or W.Lf("about %s", duration(flySecs))
-		card.text:SetText(W.Lf("Summon %s. Fly %s.", sumText, flyText))
-		card.sub:SetText((S(d.short) or "") .. " · " .. (W.PlaceLabel(S(d.dest)) or "") .. " · " .. money(d.price))
-		card.tipBody = W.L["A Wuber driver summons there faster than the flight. Click to book."] .. "\n\n" .. Mod.Message(d, info)
-	end
-	if not Mod.Place(card, map) then return false end
-	shownThisOpen = true
-	card.key = d.key
-	A.FadeIn(card, 0.2)
-	local token = {}
-	card.token = token
+	-- (the card of a dock goes first: one under the mouse stays where it is, and that may be on the map)
+	if card and card.open and Mod.Kept.card.view == "dock" then away.card(true) end
+	keep({ view = "flight", key = d.key, name = S(d.short), place = S(d.dest), price = d.price, cantFly = info.cantFly,
+		wait = UI.SummonWait(d), cost = info.cost, secs = info.secs, back = info.back, about = info.about })
 	-- no timed hide (the player reads at their own pace); a light check only so the card is never left
 	-- on screen once the flight map is gone without TAXIMAP_CLOSED
-	local function watch()
-		if card.token ~= token then return end
-		local mf = mapFrame()
-		if not mf then Mod.Hide() return end
-		-- the player dragged the big button onto the card: the card moves clear of it
-		if coveredByBig(card) then Mod.Place(card, mf) end
-		liftOverToasts(card)
-		W.After(CHECK, watch)
+	watch(function() return not mapFrame() end)
+	if not drawCard() then
+		cardToken = nil
+		return false
 	end
-	W.After(CHECK, watch)
+	shownThisOpen = true
 	return true
 end
 
@@ -452,9 +534,9 @@ W.Listen("FLIGHTMAP_SHOWN", mapOpened)
 W.On("TAXIMAP_CLOSED", function()
 	shownThisOpen, placeTried = false, false
 	openToken = openToken + 1
-	if card and not card.dockMode then
-		card.token = nil
-		card:Hide()
+	if card and Mod.Kept.card.view == "flight" then
+		cardToken = nil
+		away.card(true)
 	end
 	startDockPoll()
 end)
@@ -739,10 +821,6 @@ local function dockMatch()
 	return nil
 end
 
-local function placeDock(c)
-	placeTop(c, Mod.Layout(c))
-end
-
 function Mod.ShowDock(force)
 	if not W.db or W.db.birdTip == false then return false end
 	if mapFrame() then return false end
@@ -752,31 +830,13 @@ function Mod.ShowDock(force)
 	local d, dest, kind, spot, dockKey = dockMatch()
 	if not d or not dockKey then return false end
 	if not force and (dockDismissedKeys[dockKey] or dockShownKeys[dockKey]) then return false end
-	if not force and card and card:IsShown() and card.dockMode and card.dockKey == dockKey then return false end
-	card = card or buildCard()
-	local fmt = (kind == "by zeppelin") and "Skip the zeppelin? %s summons to %s · %s." or "Skip the boat? %s summons to %s · %s."
-	card.text:SetText(W.Lf(fmt, S(d.short) or "", W.PlaceLabel(S(dest)) or "", money(d.price)))
-	card.sub:SetText("")
-	card.tipBody = W.Lf("You can book a summon to %s instead of waiting.", W.PlaceLabel(S(dest)) or "")
-	placeDock(card)
+	local k = Mod.Kept.card
+	if not force and card and card.open and k.view == "dock" and k.dockKey == dockKey then return false end
+	keep({ view = "dock", key = d.key, name = S(d.short), place = S(dest), price = d.price, kind = kind, dockKey = dockKey })
 	dockShownKeys[dockKey] = true
-	card.key = d.key
-	card.dockMode = true
-	card.dockKey = dockKey
-	A.FadeIn(card, 0.2)
-	local token = {}
-	card.token = token
 	local shownAt = GetTime()
-	local function watch()
-		if card.token ~= token then return end
-		if mapFrame() or GetTime() - shownAt >= DOCK_TTL or not inSpot(spot) then Mod.Hide() return end
-		-- the player dragged the big button onto the card: the card moves clear of it
-		if coveredByBig(card) then placeDock(card) end
-		liftOverToasts(card)
-		W.After(CHECK, watch)
-	end
-	W.After(CHECK, watch)
-	return true
+	watch(function() return mapFrame() or GetTime() - shownAt >= DOCK_TTL or not inSpot(spot) end)
+	return drawCard()
 end
 
 local function currentZoneKey()
@@ -929,14 +989,12 @@ do
 	local NEXT_STOP_MIN_SAVED = 120 -- must save at least 2 minutes when travel time is known
 
 	local ns = {
-		card = nil,
 		lastShownAt = -1000,
 		quietUntil = -1000,
 		lastSummonAt = -1000,
 		lastSummonRideId = nil,
 		shownAt = {}, -- the times of the last NEXT_STOP_HOUR cards, oldest first
 		shownPlaces = {}, -- place key -> when it showed this session (at most once per destination)
-		ranOut = {}, -- place -> how often its card ran out unused
 		loginAt = nil,
 		waiting = false, -- the one timer is running
 		dismissed = {},
@@ -969,135 +1027,15 @@ do
 		return d
 	end
 
-	local function driverShort(d)
-		return S(d.short) or (S(d.name) and W.ShowName(S(d.name), "driver")) or ""
-	end
-
-	local function waitText(d)
-		local wait = type(UI.SummonWait) == "function" and N(call(UI.SummonWait, d)) or nil
-		if not wait or wait ~= wait or wait <= 0 then wait = W.SUMMON_SECS or 30 end
-		if wait < 60 then return string.format("~%ds", math.floor(wait + 0.5)) end
-		return string.format("~%dm", math.max(1, math.floor(wait / 60 + 0.5)))
-	end
-
-	local function repaintNextStopCard(c)
-		if not c then return end
-		if c.card and c.card.bg and type(c.card.bg.SetColor) == "function" then
-			c.card.bg:SetColor("card", 1)
-		end
-		if c.edge and type(c.edge.SetColor) == "function" then
-			c.edge:SetColor("accent", 1)
-		end
-		if c.icon and type(c.icon.SetVertexColor) == "function" then
-			c.icon:SetVertexColor(T.RGB("glow"))
-		end
-		if c.text and type(c.text.SetTextColor) == "function" then
-			c.text:SetTextColor(T.RGB("white"))
-		end
-		if c.summon and type(c.summon.SetStyle) == "function" then
-			c.summon:SetStyle("primary")
-		end
-		if c.notNow and type(c.notNow.SetStyle) == "function" then
-			c.notNow:SetStyle("dark")
-		end
-	end
-
-	function Mod.NextStopCard()
-		return ns.card
+	-- Not now, and the x
+	function Mod.QuietNextStop(place)
+		if place then ns.dismissed[placeKey(place)] = true end
+		ns.quietUntil = math.max(ns.quietUntil, GetTime() + NEXT_STOP_DISMISS_QUIET)
 	end
 
 	function Mod.HideNextStop(immediate)
-		local c = ns.card
-		if not c then return end
-		c.token = nil
-		c.place = nil
-		if c:IsShown() then
-			if immediate then
-				c:Hide()
-			else
-				A.FadeOut(c, 0.2)
-			end
-		end
-	end
-
-	local function pillNeed(b, minW)
-		local fs = b.label
-		local h = N(call(b.GetHeight, b)) or 24
-		local fit = fs and N(call(T.FitWidth, fs, fs.wuberText or "")) or 0
-		return math.max(minW, N(call(b.GetWidth, b)) or 0, math.ceil(fit + h + 4))
-	end
-
-	local function layoutNextStopCard(c)
-		local left, pad, gap = 34, 12, 8
-		local pw1 = pillNeed(c.summon, 124)
-		local pw2 = pillNeed(c.notNow, 76)
-		c.summon:SetWidth(pw1)
-		c.notNow:SetWidth(pw2)
-		local w = math.max(240, left + pw1 + gap + pw2 + pad)
-		local stacked = false
-		if w > 340 then
-			stacked = true
-			w = math.max(240, left + pw1 + pad, left + pw2 + pad)
-		end
-		c.text:SetWidth(w - left - pad)
-		local th = N(call(c.text.GetStringHeight, c.text)) or 26
-		if th < 26 then th = 26 end
-		local btnH = stacked and (24 + 6 + 24 + 10) or (24 + 10)
-		local h = math.max(82, math.ceil(th) + 10 + 10 + btnH)
-		c:SetSize(w, h)
-		c.card:SetSize(w, h)
-		c.summon:ClearAllPoints()
-		c.notNow:ClearAllPoints()
-		if stacked then
-			c.summon:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", left, 10 + 24 + 6)
-			c.notNow:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", left, 10)
-		else
-			c.summon:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", left, 10)
-			c.notNow:SetPoint("LEFT", c.summon, "RIGHT", gap, 0)
-		end
-		T.GrowPill(c.summon)
-		T.GrowPill(c.notNow)
-		-- (cards clear) top middle, else the nearest place clear of the big button and its console, as the dock card
-		placeTop(c, w, h)
-	end
-
-	local function buildNextStopCard()
-		local f = CreateFrame("Frame", "WuberNextStopCard", UIParent)
-		f:SetSize(260, 88)
-		f:SetPoint("TOP", UIParent, "TOP", 0, DOCK_TOP_Y)
-		f:SetFrameStrata("HIGH")
-		f:SetClampedToScreen(true)
-		f:EnableMouse(true)
-		f.card = T.Card(f, 260, 88, { colour = "card", radius = 14, border = "accent", solid = true })
-		f.card:SetAllPoints(f)
-		f.edge = T.Rounded(f, "accent", (T.CORNER and T.CORNER.radius or 14) + 1, "BACKGROUND", -5, 1)
-		f.icon = T.Icon(f.card, "summon", 18, "glow", "ARTWORK")
-		f.icon:SetPoint("TOPLEFT", f, "TOPLEFT", 10, -10)
-		f.text = T.Text(f.card, "caption", "white", "LEFT", "medium")
-		f.text:SetPoint("TOPLEFT", f, "TOPLEFT", 34, -10)
-		f.text:SetWidth(214)
-		T.Lines(f.text, 4)
-		f.summon = T.Pill(f.card, W.L["Summon me"], "primary", 136, 24)
-		f.summon:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 34, 10)
-		safeScript(f.summon, "OnClick", function()
-			local place = f.place
-			Mod.HideNextStop(true)
-			if place and type(UI.Show) == "function" then
-				UI.Show("place", place)
-			end
-		end)
-		f.notNow = T.Pill(f.card, W.L["Not now"], "dark", 76, 24)
-		f.notNow:SetPoint("LEFT", f.summon, "RIGHT", 8, 0)
-		safeScript(f.notNow, "OnClick", function()
-			if f.place then
-				ns.dismissed[placeKey(f.place)] = true
-			end
-			ns.quietUntil = math.max(ns.quietUntil, GetTime() + NEXT_STOP_DISMISS_QUIET)
-			Mod.HideNextStop()
-		end)
-		repaintNextStopCard(f)
-		f:Hide()
-		return f
+		ns.token = nil
+		away.next(immediate)
 	end
 
 	-- the first moment another card may show
@@ -1140,7 +1078,7 @@ do
 		if W.InCombat() or InCombatLockdown() or inRaidOrInstance() or dead() then return false end
 		if UI.IsShown and UI.IsShown() then return false end
 		if not UI.MayOpen("bird") then return false end
-		if (card and card:IsShown()) or (ns.card and ns.card:IsShown()) then return false end
+		if (card and card:IsShown()) or (nextCard and nextCard:IsShown()) then return false end
 		local nowT = GetTime()
 		if not force then
 			if not ns.loginAt or nowT < nextAllowedAt() then return false end
@@ -1165,32 +1103,19 @@ do
 		local d = openDriverFor(entry.place)
 		if not d then return false end
 
-		local c = ns.card or buildNextStopCard()
-		ns.card = c
-		c.place = entry.place
-		c.text:SetText(W.Lf("Next stop %s? %s · %s · %s", W.PlaceLabel(entry.place) or entry.place, driverShort(d), money(d.price), waitText(d)))
-		repaintNextStopCard(c)
-		layoutNextStopCard(c)
+		local k = Mod.Kept.next
+		k.view, k.name, k.place, k.price = "next", S(d.short) or (S(d.name) and W.ShowName(S(d.name), "driver")) or "", entry.place, d.price
+		k.wait = type(UI.SummonWait) == "function" and N(call(UI.SummonWait, d)) or nil
+		if not k.wait or k.wait ~= k.wait or k.wait <= 0 then k.wait = W.SUMMON_SECS or 30 end
+		if not drawNext() then return false end
 		ns.lastShownAt = nowT
 		ns.shownPlaces[pk] = nowT
 		ns.shownAt[#ns.shownAt + 1] = nowT
 		if #ns.shownAt > NEXT_STOP_HOUR then table.remove(ns.shownAt, 1) end
-		A.FadeIn(c, 0.2)
 		local token = {}
-		c.token = token
-		-- (cards clear) the driver dragged the big button onto the card, or a toast came over it: as the dock card, once a second
-		local function watch()
-			if c.token ~= token then return end
-			if coveredByBig(c) then layoutNextStopCard(c) end
-			liftOverToasts(c)
-			W.After(CHECK, watch)
-		end
-		W.After(CHECK, watch)
+		ns.token = token
 		W.After(NEXT_STOP_TTL, function()
-			if c.token == token then
-				ns.ranOut[pk] = (ns.ranOut[pk] or 0) + 1
-				Mod.HideNextStop()
-			end
+			if ns.token == token then Mod.HideNextStop() end
 		end)
 		return true
 	end
@@ -1215,9 +1140,6 @@ do
 		lookSoon()
 	end)
 	W.Listen("DRIVERS", lookSoon)
-	W.Listen("THEME", function()
-		if ns.card then repaintNextStopCard(ns.card) end
-	end)
 	W.Listen("SETTINGS", function(key)
 		if key ~= "nextStop" then return end
 		if switchedOff() then Mod.HideNextStop() else lookSoon() end
@@ -1275,7 +1197,7 @@ do
 			Mod.HideNextStop(true)
 			return
 		end
-		local c = ns.card
+		local c = nextCard
 		if not (c and c:IsShown()) then return end
 		local bs = type(W.Booking) == "table" and type(W.Booking.State) == "function" and call(W.Booking.State) or nil
 		if (bs and bs.active) or rideActive(rv) then
