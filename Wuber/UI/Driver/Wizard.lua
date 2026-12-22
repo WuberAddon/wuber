@@ -3,7 +3,7 @@
 --   (design 2, N) the next step is pushed in from the right, a step back popped (A.Push, A.PopPage).
 -- API: D.SaveSummoners, D.screens.wizard
 -- Internals: ROLE_TEXT, classRole, addByName, indexOf, isWarlock, offer, paintPerson, personRow, plainState, rosterNotCrew,
---   saveOrder
+--   saveOrder; version 3: Data, Acts, page (see "Version 3" below), Item, Cut, Button, Carry, Person, NameBox, AddTyped
 -- Uses: UI.Driver.Screens
 -- Later: (none)
 -- Events: listens Listen FOLD; fires (none)
@@ -282,7 +282,8 @@ local function offer(name)
 		toast(W.Lf("Couldn't send the offer to %s", short(name)), "warn")
 	end
 	D.Refresh(true)
-	return ok and true or false
+	if ok then return true end
+	return false, why
 end
 
 local function stepOne(w, c)
@@ -1083,6 +1084,567 @@ D.screens.wizard = function(parent)
 	w.update = function() w.paint() end
 	return w
 end
+
+---------------------------------------------------------------------------
+-- Version 3: what the two pages say and offer, as plain data, and what a click does. Nothing here draws; the pages above
+-- are still today's drawing and use none of it yet.
+--   Mod.Data({ page = Mod.page }, out) -> out   the wizard as it stands (no page: as it would open now)
+--   Mod.page   what the wizard remembers, made by Mod.Acts.open and changed only by an act:
+--     step, choice, picked = { [key] = false }, extra = { { name, key } }, sent, order = { keys }, seen, allIn
+--   Item, Cut, Button, Carry, Person: the makers UI.Driver.Crew uses too
+---------------------------------------------------------------------------
+
+-- [data]
+
+-- Entry i of a list for this id: last time's table for the same id, wherever it stood, else a new one.
+local function Item(list, i, id)
+	for j = i, #list do
+		if list[j].id == id then
+			list[i], list[j] = list[j], list[i]
+			return list[i]
+		end
+	end
+	local it = { id = id }
+	table.insert(list, i, it)
+	return it
+end
+
+-- The list ends after n entries.
+local function Cut(list, n)
+	for i = #list, n + 1, -1 do list[i] = nil end
+	return list
+end
+
+-- One button as data, in last time's table o.
+local function Button(o, label, act, arg, tip, off)
+	o = o or {}
+	o.label, o.act, o.arg, o.tip, o.off = label, act, arg, tip, off
+	return o
+end
+
+-- The flat table a click about one player carries, in the one button o carried last time.
+local function Carry(o, key, name)
+	local a = o and type(o.arg) == "table" and o.arg or {}
+	for k in pairs(a) do a[k] = nil end
+	a.key, a.name = key, name
+	return a
+end
+
+local TONE = { red = "bad", glow = "good" } -- (muted: the usual colour of a row's line)
+
+local TIPS = W.LWords(function() return {
+	add = W.L["Sends them a crew offer. They tap Yes in their Wuber. No answer? You can add them anyway as a helper."],
+	anyway = W.L["Trusts them on this window only: they're never treated as a rider. They don't get the portal call."],
+	pick = W.L["On: this person gets a crew offer when you tap Send offers. They must tap Yes on their side."],
+} end)
+
+-- One person on it: words, icon and, by mode, a switch ("pick") or a button ("add", and "pick" after no answer).
+local function Person(it, p, mode, picks)
+	local name = S(p.name) or "?"
+	local role = p.role or classRole(p.class)
+	local lock = role == "lock" and not (p.key and DR.CantSummon(p.key) == true) -- (too low for the summoning spell: clicks)
+	local live, colour, anyway = offerState(p.key, name)
+	it.title = W.ShowName(name, "driver", "as")
+	it.sub = live or (lock and ROLE_TEXT.lock or ROLE_TEXT.helper)
+	it.subTone = TONE[colour or ""]
+	it.icon = lock and "summon" or "ride"
+	it.tip = lock and W.L["A Warlock: summons and clicks the portal."] or W.L["Any other class: clicks the portal."]
+	local btn, switch = it.offer, it.switch
+	it.offer, it.switch = nil, nil
+	if (mode == "pick" or mode == "add") and anyway then
+		local a = Carry(btn, p.key, name)
+		a.role = role == "lock" and "lock" or "helper"
+		it.offer = Button(btn, W.L["Add anyway"], "addAnyway", a, TIPS.anyway)
+	elseif mode == "add" then
+		it.offer = Button(btn, live and W.L["Ask again"] or W.L["Add"], "ask", Carry(btn, p.key, name), TIPS.add)
+	elseif mode == "pick" and not live then
+		local on = not (picks and picks[p.key] == false)
+		local a = Carry(switch, p.key, name)
+		a.on = not on
+		it.switch = Button(switch, W.L["In my crew"], "pick", a, TIPS.pick)
+		it.switch.on = on
+	end
+	return it
+end
+
+-- "Add by name": the box and its button.
+local function NameBox(o)
+	o = Button(o, W.L["Add"], "add", nil,
+		W.L["Sends a crew offer to this player. They tap Yes in their Wuber. Someone without Wuber can be added anyway as a helper."])
+	o.title = W.L["Add by name"]
+	o.hint = W.L["Name or Name-Realm"]
+	o.fieldTip = W.L["A player who isn't in your group yet: type their name (with -Realm if they're on another realm)."]
+	o.max = 48
+	return o
+end
+
+-- The order the page shows: the driver's own (page.order) with what changed in the engine since it was read (page.seen): a
+-- Warlock who says Yes while the page is open is in, one who left is out, the driver's own ticks stay. Also the engine's now.
+local function orderNow(page, list)
+	local now = summonerOrder()
+	local was, isNow, can, has, order = {}, {}, {}, {}, {}
+	for k in string.gmatch(page.seen or "", "[^,]+") do was[k] = true end
+	for _, k in ipairs(now) do isNow[k] = true end
+	for _, p in ipairs(list) do can[p.key] = true end
+	local function add(k)
+		if can[k] and not has[k] then
+			has[k] = true
+			order[#order + 1] = k
+		end
+	end
+	for _, k in ipairs(page.order) do if isNow[k] or not was[k] then add(k) end end
+	for _, k in ipairs(now) do if not was[k] then add(k) end end
+	-- nothing was ever chosen and no tick touched: every Warlock of the crew
+	if page.allIn then for _, p in ipairs(list) do add(p.key) end end
+	return order, table.concat(now, ",")
+end
+
+-- Step 3 starts from the saved order; nothing saved: me, then every Warlock of the crew ("Just me": me alone).
+local function readOrder(page)
+	page.order = summonerOrder()
+	page.seen = table.concat(page.order, ",")
+	page.allIn = nil
+	if #page.order == 0 and isWarlock() and W.myKey then
+		page.order[1] = W.myKey
+		page.allIn = page.choice ~= "solo" or nil
+	end
+	return page
+end
+
+-- What the wizard remembers when it opens (arg 3: straight to "Who summons?"). Names added by hand stay from before.
+local function newPage(arg, before)
+	local n = 0
+	for _, m in ipairs(DR.Crew()) do if not m.me then n = n + 1 end end
+	local c = Char()
+	local page = { step = 1, picked = {}, extra = before and before.extra or {},
+		choice = n > 0 and "friends" or ((c and c.wizard and isWarlock()) and "solo" or nil) }
+	if tonumber(arg) == 3 then
+		page.step = 3
+		page.choice = page.choice or "friends"
+	end
+	return readOrder(page)
+end
+
+-- The line "Ask my guild" posts, or nil: no guild, or asked less than 10 minutes ago.
+local function guildLine()
+	if type(IsInGuild) ~= "function" or not W.Plain(call(IsInGuild)) then return nil end
+	if lastGuildAskAt and GetTime() - lastGuildAskAt < GUILD_ASK_COOLDOWN then return nil end
+	return W.Lf("Looking for 2 clickers for Warlock summons!")
+end
+
+local function nextButton(o, out, off)
+	return Button(o, W.L["Next"], "next", out.step, W.L["The next step."], off)
+end
+
+local function dataOne(out, page, lock)
+	out.head = lock and W.L["Who summons with you?"] or W.L["Who casts?"]
+	out.text = lock and W.L["You and two who click the portal. You can change this later."]
+		or W.L["One Warlock casts. Two more click the portal."]
+	out.choices = out.choices or {}
+	for i, ch in ipairs(lock and CHOICES or CHOICES_OTHER) do
+		local it = Item(out.choices, i, ch.id)
+		it.icon = ch.glyph
+		it.picked = ch.id == out.choice
+		it.offer = Button(it.offer, ch.title, "choose", ch.id, ch.tip, ch.off and ch.tip or nil)
+		it.offer.foot = ch.text
+	end
+	out.main = nextButton(out.main, out, not out.choice and W.L["Pick one of the three first"] or nil)
+end
+
+-- Whom "Send offers" asks: everyone ticked, and again everyone who has not said yes or no.
+local function wantsOffer(p, page)
+	if not offerState(p.key, p.name) then return page.picked[p.key] ~= false end
+	local o = type(DR.offers) == "table" and DR.offers[p.key] or nil
+	return type(o) == "table" and o.state ~= "yes" and o.state ~= "no"
+end
+
+local function dataTwoSolo(out)
+	out.head = W.L["Find two clickers"]
+	out.text = W.L["Two others in your group click the portal. Invite your crew, ask your guild, or find clickers on the board."]
+	local list = W.Clickers.AvailList()
+	out.people = out.people or {}
+	for i, r in ipairs(list) do
+		r.role = "helper"
+		Person(Item(out.people, i, r.key), r, "add")
+	end
+	Cut(out.people, #list)
+	out.empty = #list == 0 and W.L["No clickers on the board right now."] or nil
+	out.inviteCrew = Button(out.inviteCrew, W.L["Invite my crew"], "inviteCrew", nil,
+		W.L["Fills in /invite for each saved crew member not in your group yet."])
+	-- a share slot (UI.Share.Register, guild): it has a line to post and no act; "guildAsked" after the post
+	local line = guildLine()
+	out.guild = line and Button(out.guild, W.L["Ask my guild"], nil, nil,
+		W.L["Posts one line in guild chat asking for clickers (at most once in 10 minutes)."]) or nil
+	if line then out.guild.line = line end
+	out.findClickers = Button(out.findClickers, W.L["Find clickers"], "findClickers", nil,
+		W.L["Open the Clickers tab to find players who offered to click."])
+	out.main = nextButton(out.main, out)
+end
+
+local function dataTwo(out, page)
+	local multi = out.choice == "multi"
+	out.head = W.L["Pick your crew"]
+	out.text = multi and W.L["Your other characters in this group. Each window shows a card: tap Yes there once."]
+		or W.L["People in your group now. Warlocks summon and click; anyone else clicks the portal."]
+	local list = wizardPeople(page)
+	out.people = out.people or {}
+	-- the names a click asks are the ones ticked on screen, not who stands in the group by then
+	local send = page.sent and out.second or out.main
+	local ask = send and type(send.arg) == "table" and send.arg or {}
+	local n = 0
+	for i, p in ipairs(list) do
+		Person(Item(out.people, i, p.key), p, "pick", page.picked)
+		if wantsOffer(p, page) then
+			n = n + 1
+			ask[n] = p.key
+		end
+	end
+	Cut(out.people, #list)
+	Cut(ask, n)
+	out.empty = #list == 0 and (multi and W.L["Nobody in your group yet. Invite your other characters, then they show here."]
+		or W.L["Nobody in your group yet. Invite your friends, then they show here. Or add a name below."]) or nil
+	out.add = NameBox(out.add)
+	send = Button(send, page.sent and W.L["Send offers again"] or W.L["Send offers"], "sendOffers", ask,
+		W.L["Each person you picked gets one card: \"Join your summoning crew?\" They tap Yes or No thanks. Nobody joins without their own click."],
+		n == 0 and W.L["Pick someone first, or add a name"] or nil)
+	if page.sent then
+		out.main, out.second = nextButton(out.main, out), send
+	else
+		out.main = send
+		out.second = Button(out.second, W.L["Skip for now"], "next", out.step, W.L["Skip this. You can set it up later on the Drive tab."])
+	end
+end
+
+local CAST = { up = -1, down = 1 }
+
+local function dataThree(out, page, lock)
+	out.head = W.L["Who summons?"]
+	out.text = W.L["Tick the Warlocks who cast. The first one is the main caster; when they can't, the next one does."]
+	local list = summonerChoices()
+	local order = orderNow(page, list)
+	-- the ticked ones first, in their order, then the others by name
+	table.sort(list, function(a, b)
+		local pa, pb = indexOf(order, a.key) or 99, indexOf(order, b.key) or 99
+		if pa ~= pb then return pa < pb end
+		return (a.name or "") < (b.name or "")
+	end)
+	out.summoners = out.summoners or {}
+	for i, p in ipairs(list) do
+		local it = Item(out.summoners, i, p.key)
+		local n = indexOf(order, p.key)
+		local bits = {}
+		if n then
+			bits[1] = (n == 1 and W.L["main caster"]) or (n == 2 and W.L["casts second"]) or (n == 3 and W.L["casts third"])
+				or W.Lf("casts %s", UI.Ordinal(n))
+		end
+		if not p.app then
+			bits[#bits + 1] = W.L["no Wuber"]
+		else
+			if N(p.shards) then bits[#bits + 1] = W.Plural(p.shards, "%d shard", "%d shards") end
+			if p.silent then bits[#bits + 1] = W.L["not heard lately"] end
+		end
+		it.title = p.me and W.Lf("You (%s)", short(p.name)) or short(p.name)
+		it.sub = #bits > 0 and table.concat(bits, " · ") or W.L["Tick to summon"]
+		it.subTone = n and "good" or nil
+		it.num, it.icon = n, not n and "summon" or nil
+		it.tip = p.app and W.L["A Warlock with Wuber: their big button casts when it's their turn."]
+			or W.L["A Warlock without Wuber: when it's their turn, your big button asks them in party chat to summon the rider."]
+		local a = Carry(it.switch, p.key)
+		a.on = not n
+		it.switch = Button(it.switch, W.LC("caster toggle", "Summons"), "tick", a,
+			p.me and W.L["On: you cast summons too (first in the list = the main caster)."]
+			or W.L["On: this Warlock casts summons. The first in the list casts; when they can't (no shard, away), the next one does."])
+		it.switch.on = n ~= nil
+		for dir, by in pairs(CAST) do
+			if n and order[n + by] then
+				local m = Carry(it[dir], p.key)
+				m.by, m.past = by, order[n + by]
+				it[dir] = Button(it[dir], by < 0 and W.L["Earlier"] or W.L["Later"], "move", m,
+					by < 0 and W.L["Move up the order: the first one casts first."]
+					or W.L["Move down the order: casts only when the ones above can't."])
+			else
+				it[dir] = nil
+			end
+		end
+	end
+	Cut(out.summoners, #list)
+	out.warn = nil
+	if #list == 0 then
+		out.warn = W.L["No Warlock in your crew yet. Go Back and add your Warlock friend (or your own Warlock), then tick them here."]
+	elseif #order == 0 and not lock then
+		out.warn = W.L["Tick at least one Warlock: someone has to cast."]
+	end
+	if #order >= 2 then
+		local on = S((Char() or {}).caster) == "-"
+		out.anyone = Button(out.anyone, W.L["Whoever clicks first"], "anyone", not on,
+			W.L["On: no main caster. Any ticked Warlock casts when they click their big button first. Click again for the order above."])
+		out.anyone.on = on
+	else
+		out.anyone = nil
+	end
+	out.checksHead = W.L["Ready to drive"]
+	out.checks = out.checks or {}
+	local n = 0
+	for _, l in ipairs(DR.Readiness()) do
+		if S(l.text) then
+			n = n + 1
+			local it = Item(out.checks, n, l.text)
+			local bad = l.ok == false
+			it.title = l.text
+			it.tone = bad and "bad" or nil
+			it.icon = bad and "close" or (l.ok and "check" or "star")
+			it.iconTone = bad and "bad" or (l.ok and "good" or nil)
+			it.tip = bad and W.Lf("%s Fix it on your console's Ready card.", l.text) or l.text
+		end
+	end
+	Cut(out.checks, n)
+	out.alert = Button(out.alert, W.L["I have a second account to alert"], "alertSettings", nil,
+		W.L["A character on another account that flashes and beeps when one of your windows needs a click. Set it in Settings."])
+	out.main = Button(out.main, W.L["Done"], "done", nil,
+		#order == 0 and not lock and W.L["Finish the setup. Nobody is ticked to summon yet: your console will ask you to choose."]
+		or W.L["Finish the setup and go back to your console. Press Open there to take riders."])
+end
+
+-- arg: { page = Mod.page }. step and steps are the dots; head and text the step's own words; main is the big button and
+-- second the small one above it. By step: choices | people, empty, add | people, empty, inviteCrew, guild, findClickers |
+-- summoners, warn, anyone, checksHead, checks, alert.
+function Mod.Data(arg, out)
+	out = out or {}
+	local page = type(arg) == "table" and arg.page or newPage()
+	local lock = isWarlock()
+	local choice = page.choice
+	if choice == "solo" and not lock then choice = nil end
+	-- another step (or another kind of step 2) starts from an empty table: nothing of the one before stays
+	if out.step ~= page.step or (out.choice == "solo") ~= (choice == "solo") or out.sent ~= (page.sent == true) then
+		for k in pairs(out) do out[k] = nil end
+	end
+	out.step, out.steps, out.choice, out.sent = page.step, 3, choice, page.sent == true
+	out.title = W.L["Set up driving"]
+	out.back = Button(out.back, W.L["Back"], "back", page.step, W.L["Back to your driver console."])
+	if page.step == 1 then
+		dataOne(out, page, lock)
+	elseif page.step == 3 then
+		dataThree(out, page, lock)
+	elseif choice == "solo" then
+		dataTwoSolo(out)
+	else
+		dataTwo(out, page)
+	end
+	return out
+end
+
+-- [acts]
+
+Mod.Acts = {}
+local Acts = Mod.Acts
+
+local function pageNow()
+	if not Mod.page then Mod.page = newPage() end
+	return Mod.page
+end
+
+local function redraw(ok, why)
+	D.Refresh(true)
+	if ok then return true end
+	return false, why
+end
+
+-- A crew offer to one player. One who joined since the button was drawn is not asked again.
+function Acts.ask(a)
+	local m = DR.CrewEntry(a.key)
+	if m and m.app ~= false then return redraw(false, "changed") end
+	local ok, why = offer(a.name)
+	return ok, not ok and (why or "failed") or nil
+end
+
+-- "Add anyway", only while there is still no answer: a Yes that came in since would be turned into a helper without Wuber.
+function Acts.addAnyway(a)
+	local _, _, anyway = offerState(a.key, a.name)
+	if not anyway then return redraw(false, "changed") end
+	if not DR.AddPlainHelper(a.name, a.role == "lock" and "lock" or nil) then
+		toast(W.Lf("Crew is full (%d players)", DR.CREW_MAX), "warn")
+		return redraw(false, "full")
+	end
+	toast(W.Lf("%s added as a helper (without Wuber)", short(a.name)), "info")
+	return redraw(true)
+end
+
+-- A typed name: offered and, unless refused, kept in extra. "empty" and "badname": the box keeps the words.
+local function AddTyped(text, extra)
+	-- (the ends are trimmed for the player; a double space inside is still refused, so ValidName gets the text as typed)
+	local typed = tostring(text or ""):gsub("^%s+", ""):gsub("%s+$", "")
+	local name = W.Clean(typed, 48)
+	if name == "" then
+		toast(W.L["Type a name first"], "warn")
+		return false, "empty"
+	end
+	if not DR.ValidName(typed) then
+		toast(W.L["That isn't a player's name. Type the name as the game shows it (each part 2 to 12 letters), with -Realm for another realm."], "warn")
+		return false, "badname"
+	end
+	local ok, why = offer(name)
+	if not ok then return false, why or "failed" end
+	local key = W.Key(name)
+	for _, p in ipairs(extra) do if p.key == key then return true end end
+	extra[#extra + 1] = { name = name, key = key }
+	return true
+end
+
+function Acts.add(text)
+	local page = pageNow()
+	local ok, why = AddTyped(text, page.extra)
+	if ok then page.sent = true end
+	return ok, why
+end
+
+-- The page opens (arg 3: at "Who summons?").
+function Acts.open(arg)
+	Mod.page = newPage(arg, Mod.page)
+	return true
+end
+
+function Acts.choose(id)
+	if id == "solo" and not isWarlock() then return false, "off" end
+	pageNow().choice = id
+	return redraw(true)
+end
+
+local function go(step)
+	local page = pageNow()
+	page.step = step
+	if step == 3 then readOrder(page) end
+	return redraw(true)
+end
+
+-- "Next" and "Skip for now", from the step they were drawn on.
+function Acts.next(step)
+	local page = pageNow()
+	if page.step ~= step or step >= 3 then return redraw(false, "changed") end
+	if step == 1 and not page.choice then
+		toast(W.L["Pick one of the three first"], "warn")
+		return false, "choice"
+	end
+	return go(step + 1)
+end
+
+function Acts.back(step)
+	if pageNow().step ~= step then return redraw(false, "changed") end
+	if step > 1 then return go(step - 1) end
+	return D.ShowScreen("console")
+end
+
+function Acts.pick(a)
+	pageNow().picked[a.key] = a.on
+	return redraw(true)
+end
+
+-- keys: the players ticked or unanswered on the page as drawn.
+function Acts.sendOffers(keys)
+	local page = pageNow()
+	local asked = {}
+	for _, k in ipairs(keys) do asked[k] = true end
+	local n = 0
+	for _, p in ipairs(wizardPeople(page)) do
+		if asked[p.key] and wantsOffer(p, page) then
+			offer(p.name)
+			n = n + 1
+		end
+	end
+	if n == 0 then
+		toast(W.L["Pick someone first, or add a name"], "warn")
+		return redraw(false, "nobody")
+	end
+	page.sent = true
+	return redraw(true)
+end
+
+function Acts.inviteCrew()
+	if DR.InviteMissingCrew() then return true end
+	return false, "nobody" -- (the engine said why)
+end
+
+-- After the line was posted in guild chat (UI.Share's onShared).
+function Acts.guildAsked()
+	lastGuildAskAt = GetTime()
+	return redraw(true)
+end
+
+function Acts.findClickers()
+	UI.SelectTab("Clickers")
+	return true
+end
+
+function Acts.alertSettings()
+	UI.OpenSettings("bell")
+	return true
+end
+
+-- The driver's own change of the order: change(order) -> false when it no longer fits; saved at once.
+local function reorder(change)
+	local page = pageNow()
+	local order = orderNow(page, summonerChoices())
+	if change(order) == false then return redraw(false, "changed") end
+	saveOrder(order)
+	page.order, page.seen, page.allIn = order, table.concat(summonerOrder(), ","), nil
+	return true
+end
+
+function Acts.tick(a)
+	return reorder(function(order)
+		local i = indexOf(order, a.key)
+		if not a.on then
+			if i then table.remove(order, i) end
+			return
+		end
+		if i then return end
+		for _, p in ipairs(summonerChoices()) do
+			if p.key == a.key then
+				order[#order + 1] = a.key
+				return
+			end
+		end
+		return false
+	end)
+end
+
+-- One place up (by -1) or down (1), past the Warlock it was drawn beside.
+function Acts.move(a)
+	return reorder(function(order)
+		local i = indexOf(order, a.key)
+		if not i or order[i + a.by] ~= a.past then return false end
+		order[i], order[i + a.by] = a.past, a.key
+	end)
+end
+
+function Acts.anyone(on)
+	if on then
+		DR.SetCaster("-")
+	else
+		local first = orderNow(pageNow(), summonerChoices())[1]
+		DR.SetCaster((not first or first == W.myKey) and "" or nameOf(first))
+	end
+	return redraw(true)
+end
+
+function Acts.done()
+	local page = pageNow()
+	if page.step ~= 3 then return redraw(false, "changed") end
+	local order = orderNow(page, summonerChoices())
+	local c = Char()
+	if c then c.wizard = true end
+	if page.choice == "solo" then DR.SetCaster("") end
+	if #order == 0 and isWarlock() and W.myKey then order[1] = W.myKey end
+	saveOrder(order)
+	readOrder(page)
+	W.Sound("found")
+	toast(W.L["You're set up. Press Open when you're ready."], "found")
+	return D.ShowScreen("console")
+end
+
+-- [end]
+
+Mod.Item, Mod.Cut, Mod.Button, Mod.Carry = Item, Cut, Button, Carry
+Mod.Person, Mod.NameBox, Mod.AddTyped = Person, NameBox, AddTyped
 
 -- for other modules (REFACTOR-MAP section 2): set at the end, when every local holds its final value
 Mod.ROLE_TEXT = ROLE_TEXT
