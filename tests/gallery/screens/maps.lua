@@ -88,6 +88,8 @@ return {
 			after = function(g) g.c:hoverOn(pin(g, "lou carter")) g.wait(0.5) end },
 		{ id = "place", title = "a place under the cursor", data = function(g)
 				driver(g, "Lou Carter", 0.9, 0.9, { dest = "Orgrimmar" }) driver(g, "Mia Runner", 0.9, 0.8, { dest = "Orgrimmar", price = 9000 })
+				-- (five: the number that takes the plain plural in every language, Russian too)
+				for i, name in ipairs({ "Bob Stone", "Ann Lee", "Kit Marsh" }) do driver(g, name, 0.8, 0.6 + i / 10, { dest = "Orgrimmar", price = 20000 }) end
 				return { map = ORG, tag = true }
 			end, shows = { "Orgrimmar", { "%d drivers", part = true }, { "Ride here: %s", anywhere = true }, { "Wuber only", anywhere = true } },
 			after = function(g) hover(g, 0.5, 0.5) end },
