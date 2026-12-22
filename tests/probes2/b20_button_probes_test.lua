@@ -130,6 +130,22 @@ local function isShown(f)
 	return f ~= nil and f.IsShown ~= nil and f:IsShown() == true
 end
 
+local function rowOrder(W)
+	local rows = {}
+	for key, card in pairs(W.UI.state.cards or {}) do
+		if card.IsShown and card:IsShown() and not card.off then
+			rows[#rows + 1] = { key = key, y = card.targetY or 0 }
+		end
+	end
+	table.sort(rows, function(a, b)
+		if a.y ~= b.y then return a.y > b.y end
+		return a.key < b.key
+	end)
+	local out = {}
+	for i, r in ipairs(rows) do out[i] = r.key end
+	return table.concat(out, ",")
+end
+
 test("probes2 b20 ListBar: recent place chip on filtered home_list toggles watch for Ratchet", function()
 	local ctx = Lib.newWorld()
 	local w, c, W = ctx.w, ctx.c, ctx.W
