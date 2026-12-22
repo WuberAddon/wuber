@@ -117,7 +117,7 @@ real("v3 riderparts: the route is whole at every width, with and without its pil
 		eq(h.surface.fill == nil or not h.surface.hidden, not bare, "the pill")
 		for _, via in ipairs({ false, "zeppelin" }) do
 			h:Set("Feathermoon Stronghold", "Light's Hope Chapel", via or nil)
-			for _, width in ipairs({ 420, 324, 204 }) do
+			for _, width in ipairs({ 420, 324, 204, 162, 140 }) do
 				eq(h:Fit(width), h:GetHeight())
 				ok(h:GetWidth() <= width + 0.5, "no wider than it may be")
 				clean(h, (bare and "bare " or "pill ") .. width .. (via and " with its crossing" or ""))
@@ -152,7 +152,7 @@ real("v3 riderparts: time is gold in a column leaves nothing out; its rate opens
 	card:Set(model)
 	local opened
 	W.UI.OpenSettings = function(at) opened = at end
-	card.link:Click()
+	r:clickOn(card.link)
 	eq(opened, "worth")
 	T.clean(w)
 end)

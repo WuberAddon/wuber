@@ -3,7 +3,8 @@ local MIN = 60
 local KEY = "mia runner"
 
 -- g.data: fly (seconds, or false), how (the way: "by zeppelin"), sea (a crossing on it), measured (timed by the player), coins (the flight's price), place,
--- from, driver (fields), walk (a flight path the character lacks: { near, flight, ride }), gold = false: that card is off
+-- from, driver (fields), walk (a flight path the character lacks: { near, flight, ride }), gold: that card
+-- is on, unread: the continent's flight map was never opened, page: the page of a place instead of a driver
 local function data(g)
 	local W, d, env = g.W, g.data or {}, g.env
 	W.SetAdvanced(d.simple ~= true)
@@ -19,7 +20,7 @@ local function data(g)
 	W.FlightRoute = function() return nil end
 	W.OwnWay = function()
 		local w = d.walk
-		return w and { state = "walk", from = w[1], flight = w[2], ride = w[3], total = w[2] + w[3] } or d.gold and { state = "known" } or nil
+		return w and { state = "walk", from = w[1], flight = w[2], ride = w[3], total = w[2] + w[3] } or d.gold and { state = d.unread and "unchecked" or "known" } or nil
 	end
 	if d.from then W.DestHere = function() return d.from, { name = d.from, kind = "town" } end end
 end
@@ -31,10 +32,11 @@ return {
 	spot = "Orgrimmar",
 	files = { "UI/Rider/Booking.lua" },
 	parent = "window",
+	words = { folded = 85 }, -- (the page round these pieces is today's, which says the gain three times: its new drawing should need fewer)
 	data = data,
 	open = function(g)
 		g.UI.SelectTab("Ride")
-		g.UI.Show("confirm", KEY)
+		if g.data and g.data.page then g.UI.Show("place", g.data.place) else g.UI.Show("confirm", KEY) end
 		g.wait(3)
 	end,
 	frame = function(g) return g.UI.state.screens.confirm.frame end,
@@ -54,6 +56,13 @@ return {
 		{ id = "gold", title = "time is gold: worth it", data = { fly = 25 * MIN, measured = true, coins = 2300, gold = true }, shows = { "Fly", "Summon", "Worth it at your rate" } },
 		{ id = "dear", title = "time is gold: costs more than the time it saves", data = { fly = 9 * MIN, measured = true, coins = 2300, gold = true, driver = { price = 90000 } },
 			shows = { "Fly", "Summon", "Costs more than the time it saves, at your rate" } },
+		{ id = "place", title = "a place: every line of time is gold", data = { page = true, walk = { "Thunder Bluff", 7 * MIN, 11 * MIN }, place = "Gadgetzan", gold = true, driver = { price = 20000 } },
+			shows = { "Saves at least %s", "At most %s for each minute saved", "Worth it at your rate" } },
+		{ id = "unread", title = "a place on a continent whose flight map was never opened", data = { page = true, place = "Gadgetzan", gold = true, unread = true },
+			shows = { "Open a flight map here once and Wuber can compare flying with a summon." } },
 		{ id = "plain", title = "nothing known about flying: no comparison", data = {}, shows = { "Orgrimmar", "Ratchet" } },
+	},
+	allow = {
+		{ kind = "missing", state = "dear", locale = "deDE,ruRU", words = { "Costs more than the time it saves, at your rate" }, known = "today's page, goes with the new one: it has one height, and leaves this card out when a longer verdict above it wraps" },
 	},
 }

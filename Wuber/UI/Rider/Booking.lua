@@ -6,12 +6,12 @@
 --   Booking.Via, Booking.RouteFrom, Booking.leaveGroup, Booking.isWatching, Booking.toggleWatch, Booking.bellTip, UI.IsWatching,
 --   UI.ToggleWatch
 -- Internals: tanh, dialLay, sideLay, placeKnob
--- Uses: UI.Kit, Theme.Flow
+-- Uses: UI.Kit
 -- Later: (none)
 -- Events: listens On ZONE_CHANGED and ZONE_CHANGED_INDOORS (a shown route header follows the rider); fires SETTINGS (watch)
 -- Standalone: no
--- Test: tests/ui/rider/booking_test.lua, tests/v3_riderparts/data_test.lua, tests/v3_riderparts/draw_test.lua
--- From: new in Wuber 2.3.0, drawn anew in 3.0.0
+-- Test: tests/ui/rider/booking_test.lua
+-- From: new in Wuber 2.3.0, drawn anew in 3.0.0 (tests/v3_riderparts/)
 --
 -- The parts for a page (each has Fit(width) -> height, so T.Column holds it; none is ever cut):
 --   Booking.Dial(parent, w, h): "Fly or summon". dial:Set(info) (nil hides it). In a column it takes its full form. A page that keeps
@@ -471,11 +471,15 @@ end
 local LEVEL_MEDAL = { "tier_bronze", "tier_silver", "tier_gold" }
 function Views.level(_, out)
 	if not W.Advanced() then return nil end
-	local tier = math.floor(clamp(N(call(W.Tier)) or 0, 0, #LEVEL_MEDAL))
+	local level = N(call(W.Tier)) or 0
+	local tier = math.floor(clamp(level, 0, #LEVEL_MEDAL))
 	if tier < 1 then return nil end
 	out.tier, out.medal, out.text = tier, LEVEL_MEDAL[tier], W.Lf("%s rider", W.TierName(tier))
-	local _, rides, _, nextAt = call(W.TierProgress)
-	rides, nextAt = N(rides), N(nextAt)
+	local rides, nextAt
+	if level == tier and tier < #LEVEL_MEDAL then
+		local _, n, _, at = call(W.TierProgress)
+		rides, nextAt = N(n), N(at)
+	end
 	out.tipTitle = W.L["Your rider level"]
 	out.tip = nextAt and rides
 		and W.L["Bronze from 3 rides, Silver from 10, Gold from 25."] .. " " .. W.Plural(nextAt - rides, "%d more ride to the next level.", "%d more rides to the next level.")
@@ -649,8 +653,10 @@ local function dialLay(dial, width, least)
 	local lineH = d.line and T.FitPart(dial.line, inner) + under or 0
 	local sidesH = rows[1] + (rows[2] > 0 and SCALE_LOOK.up + rows[2] or 0) + (rows[3] > 0 and SCALE_LOOK.up + rows[3] or 0)
 	local scaleH = tight and 0 or SCALE_LOOK.scale + SCALE_LOOK.knob
-	local gap = flat and 2 or tight and T.Look("gap.small") or SCALE_LOOK.verdict
-	local high = 2 * padY + sidesH + scaleH + gap + verdictH + lineH
+	local gap = flat and 2 or tight and T.Look("gap.usual") or SCALE_LOOK.verdict
+	-- (the last line's own air counts for the lower edge of the short form)
+	local low = tight and not flat and padY - T.Look("gap.small") or padY
+	local high = padY + low + sidesH + scaleH + gap + verdictH + lineH
 	-- (a flat card that is only too tall for its quiet line does without: the two prices above say what it says)
 	if flat and d.line and high > least and high - lineH <= least then high, lineH = high - lineH, 0 end
 	dial.line:SetShown(lineH > 0)
@@ -713,6 +719,10 @@ function Mod.Dial(parent, w, h)
 		form(self, hh <= SCALE_LOOK.short)
 		self.extra = math.max(0, dialLay(self, ww, hh) - hh)
 		size(self, ww, hh + self.extra)
+		-- (what the Lab's row confirm_dial_zeppelin reads until the Lab knows the new pages: drop, the room that is no line of the verdict)
+		local lines = N(self.verdict:GetNumLines()) or 1
+		self.verdict.wuberWrapped = lines > 1
+		self.drop = self.extra - (lines > 1 and T.TextHeight(self.verdict, lines) - T.TextHeight(self.verdict, 1) or 0)
 	end
 	function dial.Fit(self, ww)
 		self.baseH, self.extra = nil, nil
@@ -862,14 +872,15 @@ end
 
 local live = setmetatable({}, { __mode = "k" }) -- headers that follow the rider
 
-local ROUTE = { h = 32, pad = 14, sign = 9, gap = 7, air = 5, tag = 2, least = 30 }
+local ROUTE = { h = 32, pad = 14, sign = 9, gap = 7, air = 5, tag = 2 }
 -- (prep-242 r3 b) from the window's right edge: 16 edge + the x and the cog (32 + 8 each) + the fold button (48 + 8) + 6 clear
 local HEAD_REACH = 16 + 2 * (32 + 8) + 48 + 8 + 6
 local ROUTE_FIELDS = { "from", "to", "via", "viaWord" }
 
 -- Mod.RouteHeader(parent, w) -> h, as wide as its words, at most w. h:Update(dest): from where the rider stands, and it follows;
 -- h:Set(from, to, via); h:SetMaxWidth(w); h:SetBare(on): without its ground, for a page's own header row (else it is a pill
--- that can lie on a map). Nothing is ever cut: the crossing goes under the route first, then both names wrap.
+-- that can lie on a map). Nothing is ever cut: the first name wraps, then the crossing goes under the route,
+-- then the second name wraps, and in a very narrow place it goes under the first.
 function Mod.RouteHeader(parent, w)
 	local h = CreateFrame("Frame", nil, parent)
 	h:SetSize(w or 324, ROUTE.h)
@@ -899,31 +910,54 @@ function Mod.RouteHeader(parent, w)
 		local toW, toMin = FlowMod.Need(self.to)
 		local viaW = d.via and widthOf(self.via.label) or 0
 		local room = maxW - 2 * pad - sign
-		local below = d.via ~= nil and fromW + toW + ROUTE.gap + viaW > room
-		if fromW + toW > room then
-			-- the names share the room: each keeps its longest word, then the place the ride goes to keeps its line
-			toW = math.max(ROUTE.least, math.min(toW, math.max(toMin, room - fromMin)))
-			fromW = math.max(ROUTE.least, room - toW)
-			toW = math.max(ROUTE.least, math.min(toW, room - fromW))
+		-- no row holds the longest word of each name: the place the ride goes to stands under where it starts
+		local stacked = fromMin + toMin > room
+		local start = pad + (stacked and ROUTE.sign + ROUTE.gap or fromW + sign) -- (where its name begins)
+		local below
+		if stacked then
+			fromW, toW = math.min(fromW, maxW - 2 * pad), math.min(toW, maxW - pad - start)
+			below = start + toW + ROUTE.gap + viaW > maxW - pad
+		else
+			local beside = d.via and room - ROUTE.gap - viaW or room -- (what the names have with the crossing beside them)
+			below = fromMin + toW > beside
+			if not below then
+				fromW = math.min(fromW, beside - toW)
+				start = pad + fromW + sign
+			elseif fromW + toW > room then
+				-- the names share the room: each keeps its longest word, then the place the ride goes to keeps its line
+				toW = math.min(toW, math.max(toMin, room - fromMin))
+				fromW = room - toW
+				start = pad + fromW + sign
+			end
 		end
+		below = d.via ~= nil and below
 		local fromH, toH = T.FitPart(self.from, fromW), T.FitPart(self.to, toW)
-		local rowH = math.max(self.bare and 0 or ROUTE.h, math.max(fromH, toH) + 2 * ROUTE.air)
 		local viaH = d.via and T.FitPart(self.via.label, viaW) or 0
+		local rowH, mid, fromMid
+		if stacked then
+			fromMid = -(ROUTE.air + fromH / 2)
+			mid = -(ROUTE.air + fromH + ROUTE.tag + toH / 2)
+			rowH = ROUTE.air * 2 + fromH + ROUTE.tag + toH
+		else
+			rowH = math.max(self.bare and 0 or ROUTE.h, math.max(fromH, toH) + 2 * ROUTE.air)
+			mid = -rowH / 2
+			fromMid = mid
+		end
 		local high = rowH + (below and viaH + ROUTE.tag or 0)
-		local mid = -rowH / 2
-		T.PlaceOnce(self.from, "LEFT", self, "TOPLEFT", pad, mid)
-		T.PlaceOnce(self.arrow, "CENTER", self, "TOPLEFT", pad + fromW + sign / 2 - 2, mid)
-		T.PlaceOnce(self.to, "LEFT", self, "TOPLEFT", pad + fromW + sign, mid)
-		local used = fromW + sign + toW
+		T.PlaceOnce(self.from, "LEFT", self, "TOPLEFT", pad, fromMid)
+		T.PlaceOnce(self.arrow, "CENTER", self, "TOPLEFT", stacked and pad + ROUTE.sign / 2 or start - sign / 2 - 2, mid)
+		T.PlaceOnce(self.to, "LEFT", self, "TOPLEFT", start, mid)
+		local used = math.max(pad + fromW, start + toW) - pad
 		self.via:SetShown(d.via ~= nil)
 		if d.via then
 			self.via:SetSize(viaW, viaH)
-			if below then T.PlaceOnce(self.via, "TOPLEFT", self, "TOPLEFT", pad, -(rowH - ROUTE.air))
+			if below then
+				T.PlaceOnce(self.via, "TOPLEFT", self, "TOPLEFT", stacked and start or pad, -(rowH - ROUTE.air))
+				used = math.max(used, (stacked and start - pad or 0) + viaW)
 			else
-				T.PlaceOnce(self.via, "LEFT", self, "TOPLEFT", pad + used + ROUTE.gap, mid)
-				used = used + ROUTE.gap + viaW
+				T.PlaceOnce(self.via, "LEFT", self, "TOPLEFT", start + toW + ROUTE.gap, mid)
+				used = math.max(used, start - pad + toW + ROUTE.gap + viaW)
 			end
-			if below then used = math.max(used, viaW) end
 		end
 		self.viaBelow, self.natural = below, math.ceil(used + 2 * pad)
 		self:SetSize(math.min(maxW, self.natural), high)
