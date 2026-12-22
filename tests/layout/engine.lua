@@ -72,6 +72,9 @@ function E.tag(dirs)
 		-- the first Wuber code on the stack makes it Wuber's; it is named by the first caller outside the
 		-- shared widget kit (Theme/, FX/Effects), e.g. "Trips.lua:211" rather than "Widgets.lua:635"
 		local s = S[obj]
+		-- a tagger under this one (for other folders: with the Lab or without it) has named it already: naming it again would write
+		-- the maker twice, and no key of the allow lists would know the widget
+		if s.lcTag then return obj end
 		for level = 2, 40 do
 			local info = debug.getinfo(level, "Sl")
 			if not info then break end
