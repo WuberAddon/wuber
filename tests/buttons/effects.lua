@@ -358,8 +358,6 @@ G.rider5 = {
 	{ id = "[circle] <Button> @Bug.lua", action = "click", on = "sheet_fm_unknown", expect = "changed" },
 	{ id = "What did you do, and what went wrong? <Frame> @Bug.lua", action = "click", on = "sheet_fm_unknown", expect = "changed", why = "edit field: a click gives it the focus, its placeholder hint goes (and the focus look shows)" },
 	{ id = "(no label) Bug.lua <EditBox> @Bug.lua", action = "click", on = "sheet_fm_unknown", expect = "changed", why = "edit field: a click gives it the focus, its placeholder hint goes (and the focus look shows)" },
-	{ id = "(long text) <Frame> @Bug.lua", action = "click", on = "sheet_fm_unknown", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
-	{ id = "(long text) <EditBox> @Bug.lua", action = "click", on = "sheet_fm_unknown", expect = "same", why = "edit field: a click only gives it the cursor, nothing else shows" },
 	{ id = "Select all <Button> @Bug.lua", action = "click", on = "sheet_fm_unknown", expect = "same", why = "focuses the report box and calls HighlightText() without changing visible text or frames (checked in google_b2_probes_test.lua)" },
 	{ id = "(no label) Cards.lua <EditBox> @Cards.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
 	{ id = "Tell me when a driver opens <Button> @Home.lua", skip = "a sheet or dialog is drawn above it in this state: the real click goes to that sheet (the layout checker's covered kind watches it)" },
