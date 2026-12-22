@@ -5,7 +5,7 @@ Methods and skills are written by role. Any capable tool or person can play a ro
 ## Roles
 | Role | What it does |
 |---|---|
-| Planner / lead | Reads the issue, splits the work into groups, judges real failures, merges after the checks pass and the maintainer approves, writes the summary |
+| Planner / lead | Reads the issue, splits the work into groups, judges real failures, merges the groups into the work branch; merges a pull request into main only after the checks pass and the maintainer approves, writes the summary |
 | Builder | Makes one group's change in its own worktree with its tests; check.lua and its tests green before hand-back |
 | Test runner | Runs check.lua, filtered tests, layout checks of single screens, greps and the local gate (AGENTS.md, "Testing gate"); reports only the short result; never designs a fix |
 | Reviewer | Reads a branch's diff (code, screens, new-player read, security) and lists findings, each marked "proven" (with the failing test) or "not proven / to prove it:" |

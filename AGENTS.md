@@ -27,7 +27,7 @@ Wuber is a World of Warcraft addon for WoW Forever (Interface 16001, Lua 5.1) th
 - **No one-click payment claims.** Never word or design anything as if one click pays: the trade needs the players' own steps, and Wuber only says what to type.
 - **Only `[Wuber]` drivers appear as drivers** in the rider's list. A line tagged `[Wuber]` is another driver's advert, never a buyer. Sellers heard in public chat may be shown only in the separate "Heard in chat" block (off unless the player turns it on), never as drivers: never in `W.drivers`, on a map, in a count or in a ride record.
 - **Founder status is locked** to EU-PvE and `W.CREATOR` (`Core/Base.lua`: `W.FOUNDER_RULESET`, `W.IsCreator`). Do not loosen it or add another way to become a founder.
-- **Mages get only Wuber Eats deliveries:** no Mage portals and no coupons for anything Mage; ride coupons are for Warlock summons only. The one exception is the Scroll of Liminal Passage (item 213548, spell 434752), allowed as (a) driver protection, on by default, and (b) an opt-in Wuber-to-Wuber hop route behind `W.SCROLL_HOP_ON`.
+- **Mages get only Wuber Eats deliveries:** no Mage portals and no coupons for anything Mage; ride coupons are for Warlock summons only. The Scroll of Liminal Passage (item 213548, spell 434752) is allowed only as (a) driver protection, on by default, and (b) an opt-in Wuber-to-Wuber hop route behind `W.SCROLL_HOP_ON` (off); neither lets a Mage sell portals.
 - **Public names never change** (`W.*`, `UI.*`, `DR.*`, `D.*`, `T.*`, `FX.*`, `W.Map.*`, `WuberAPI.*`): they keep name and behaviour even if you move the code.
 - **New files need a full game restart** (a `/reload` does not find them); say so in the pull request. The other steps for a new file: `CODE-RULES.md`, "Add a new module".
 - **Generated files** (`ARCHITECTURE.md`, the seed and flight blocks) are regenerated only by the maintainer or lead after the last merge, never on a feature branch.
@@ -37,7 +37,7 @@ Wuber is a World of Warcraft addon for WoW Forever (Interface 16001, Lua 5.1) th
 |---|---|
 | The addon | `Wuber/{Core,Net,Theme,FX,UI,Drive}/` (`Wuber/Wuber.toc` is the load order) |
 | Module map (generated) | `ARCHITECTURE.md`; hand-written intro `tools/architecture-intro.md` |
-| Tests and fake game | `tests/`, `tests/run.lua`, `tests/harness.lua`; setup and failures: `docs/RUNNING-TESTS.md` |
+| Tests and fake game | `tests/`, `tests/run.lua`, `tests/harness.lua`; the fake game: `tests/README.md` (when to run what: only "Testing gate" below) |
 | Every limit on what Wuber sends to other players (checked by a test) | `docs/POLITE-SENDING.md` |
 | Every helper script and its options | `tools/README.md` |
 | In-game test addon (Wuber never mentions it) | `lab/` |
@@ -97,5 +97,5 @@ Change no file, push nothing, and post the review with `gh pr review <n> --comme
 ## What needs the maintainer
 - Choosing the work, and rule changes.
 - Any wording players see (`needs-author`), art, and decisions about behaviour.
-- Anything run in the real game, uploads, releases and tags.
+- Anything run in the real game, uploads, releases, tags, and anything public (Discord posts and edits, the website, the store page).
 - If you are stuck on a choice, write it into the issue or the pull request with a recommended answer and carry on with the rest.

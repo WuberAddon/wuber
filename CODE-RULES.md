@@ -51,7 +51,7 @@ You almost never need to read more than one or two modules.
 - The fake game is a guess: a UI fix is not proven until it has been seen in the real game (the workflow skill, section 3).
 - Tests that cover shared helpers or the fake game go in first, before the tests that depend on them.
 - `lua5.1 tools/map.lua --check` fails if `ARCHITECTURE.md` is stale.
-- `node tests/heatmap.test.js`, `tools/build-seeds.js`, `tools/build-flights.js`: the generated seed and flight blocks in `Core/Base.lua` and `Core/Flights.lua` are rewritten by these; do not hand-edit between their markers.
+- The generated seed and flight blocks in `Core/Base.lua`, `Core/Flights.lua` and `Core/FlightPaths.lua` are never edited by hand between their markers. `tools/build-seeds.js` writes the seeds (test: `node tests/build-seeds.test.js`); the flight tool is not in this repository.
 - The behaviour transcript (`tests/lib/transcript.lua`, `--compare-transcript`) is optional: the baseline file is not stored in this repository, so a comparison only runs where one has been made locally. A restructure must leave a transcript byte-identical.
 
 ## Commands and git
