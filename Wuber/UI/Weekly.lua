@@ -404,7 +404,7 @@ local function buildCard()
 	c.brand:SetPoint("LEFT", c, "TOPLEFT", K.x, -20)
 	local col = c.column
 	c.top = col:Add(buildTop(c))
-	c.text = col:Add(T.Text(col.body, "body", "quiet", "CENTER", "regular"))
+	c.text = col:Add(T.Text(col.body, "body", "quiet", "CENTER", "regular"), { gap = "gap.big" })
 	c.groups = {}
 	c.medals = {}
 	for i = 1, K.medals do c.medals[i] = buildMedal(col.body) end
