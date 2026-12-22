@@ -20,8 +20,8 @@ local SWAPS = {
 	{ "Wuber/UI/Driver/Customers.lua", "Click when you give this rider a free ride:", "Click when you give this rider a ride as a gift:", 2 },
 	{ "Wuber/UI/Driver/Customers.lua", ": you gave them a free ride.", ": you gave them a ride as a gift.", 2 },
 	-- (localisation) the same words, now a W.L key before the colour's end; neither old form may come back
-	{ "Wuber/UI/Driver/Draw.lua", "Free|r", 'W.L["No charge"] .. "|r"', 1 },
-	{ "Wuber/UI/Driver/Draw.lua", 'W.L["Free"]', 'W.L["No charge"] .. "|r"', 1 },
+	{ "Wuber/UI/Driver/State.lua", "Free|r", 'W.L["No charge"] .. "|r"', 1 },
+	{ "Wuber/UI/Driver/State.lua", 'W.L["Free"]', 'W.L["No charge"] .. "|r"', 1 },
 	{ "Wuber/UI/Driver/Earnings.lua", "One free summon later, given instead", "One summon later at no charge, given instead", 1 },
 	{ "Wuber/UI/Driver/Mini.lua", "next raider. Free, for your own raid", "next raider. No charge, for your own raid", 1 },
 	{ "Wuber/UI/Driver/Mini.lua", "one free summon later. It counts", "one summon later at no charge. It counts", 1 },

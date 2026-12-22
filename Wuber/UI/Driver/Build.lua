@@ -3,8 +3,8 @@
 --   (2.6.0 look) its cards flat (FLAT, T.FlatCard: see-through on the window's art, a 1 px "line" edge; Mod.FLAT for UI.Driver.Draw),
 --   the "Your business" list (v.business, v.links: the five pages as rows at the end of the page),
 --   welcome and provider views. (The status line and the mode bar: UI.Driver.State.)
--- API: D.FuelGauge, D.BuildOpenHeader, D.ActionTipTitle, D.ActionTip, D.SkipTip, D.GiftTip, D.CanGiftTarget, D.SkipClick, D.GiftClick
--- Internals: buildConsole, buildProvider, buildWelcome, crewChip, paintWelcome, FLAT
+-- API: D.FuelGauge, D.HeroFill, D.HERO_LOOK, D.BuildOpenHeader, D.ActionTipTitle, D.ActionTip, D.SkipTip, D.GiftTip, D.CanGiftTarget, D.SkipClick, D.GiftClick
+-- Internals: buildConsole, buildProvider, buildWelcome, crewChip, paintWelcome, FLAT, HERO
 -- Uses: UI.Driver.State, UI.Driver.Rows
 -- Later: UI.Driver.Console (D.Refresh, when the header's buttons change beside the switch)
 -- Events: (none)
@@ -170,6 +170,14 @@ do
 		return f
 	end
 end
+
+-- the hero card follows the plan: lit violet for a click, an amber or red rim while waiting
+-- or for the portal, dimmer while idle ({ glow, glow alpha, rim, rim alpha, how lit })
+local HERO = {
+	go = { "accent", 0.5, "glow", 0.95, 1 }, wait = { "amber", 0.22, "amber", 0.6, 0.75 },
+	alert = { "red", 0.4, "red", 0.85, 0.7 }, off = { "accent", 0.16, "glow", 0.3, 0.42 },
+}
+D.HERO_LOOK = HERO -- (the floating button's face reads the same table)
 
 -- (2.7.0) The pill beside the big button, the window's: "gift" once the ride it is about
 -- is under way, else "skip"; nil: no pill (Simple mode, nobody, or that ride is a gift already).
@@ -1650,6 +1658,7 @@ Mod.drawPioneerRace = drawPioneerRace
 Mod.drawStayCard = drawStayCard
 Mod.drawTenMore = drawTenMore
 Mod.FLAT = FLAT
+Mod.HERO = HERO
 Mod.hasActiveAlertOrQueue = hasActiveAlertOrQueue
 Mod.hideFirstShift = hideFirstShift
 Mod.hideFirstShiftCard = hideFirstShiftCard

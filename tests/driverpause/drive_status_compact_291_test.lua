@@ -5,7 +5,7 @@
 -- "Checking if riders can see you..." row drew its title and the line under it on top of each other, and the
 -- "Ready to drive?" block under the card is slimmed to compact rows with inline buttons.
 -- Wuber/UI/Driver/State.lua (HERO_H, SLOT_H, PILL_H, ROW_IN, the gaps, the status line), Build.lua (buildSlot, buildControls,
--- readyTitle, drawFirstShift), Draw.lua (drawStatus, drawControls, drawReady, drawNames), Reach.lua (paintRow).
+-- readyTitle, drawFirstShift), State.lua (drawStatus), Console.lua (drawControls), Draw.lua (drawReady, drawNames), Reach.lua (paintRow).
 -- Loaded by tests/run.lua with its helper table T.
 local T = ...
 local H, S, test, eq, ok = T.H, T.H.state, T.test, T.eq, T.ok

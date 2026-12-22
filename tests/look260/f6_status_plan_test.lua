@@ -156,7 +156,7 @@ local function strip(locale)
 	W.Driver.RefreshNow()
 	return w, c, W.Driver.ui.console, set, put
 end
--- the row under the strip, as Draw.lua's drawControls reads it
+-- the row under the strip, as Console.lua's drawControls reads it
 local function extra(v) return tonumber(v.stripExtra) or 0 end
 local function near(a, b) return type(a) == "number" and type(b) == "number" and math.abs(a - b) < 0.01 end
 -- where things stand: the console under the strip, the list under that, the big button's slot, the strip and the fare

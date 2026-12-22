@@ -1,12 +1,12 @@
 -- Module: UI.Driver.Draw
--- Purpose: Drawing the console each refresh: status, slot, controls, ready list, filter, queue, crew
+-- Purpose: Drawing the console each refresh (status: UI.Driver.State; slot and controls: UI.Driver.Console): ready list, filter, queue, crew
 --   names line ("You · Mia · Vex", "Taking turns") and chips, community strip, the "Your business" list at the page's end, drawConsole/drawProvider.
--- API: D.RaidTonight, D.HERO_LOOK, D.SlotWords, D.FuelInfo, D.PaintFuel, D.ChipCount, D.WhisperWord, D.OpenHeaderState, D.PaintOpenHeader
+-- API: D.RaidTonight, D.FuelInfo, D.PaintFuel, D.ChipCount, D.WhisperWord, D.OpenHeaderState, D.PaintOpenHeader
 -- (2.6.0 look) the queue's card, the Group Finder card and the provider's request cards are flat (T.FlatCard with
 --   UI.Driver.Build's FLAT: see-through on the window's art, a 1 px "line" edge); the gold-edged cards keep their look.
--- Internals: drawConsole, drawLeftEarly, drawFilter, drawNames/takingTurns (the Crew names line and its turn rule), queueCard/layCards (the queue's one card and its dividers), drawProvider, layChips, slotWords, crewLocks, drawDanger, drawBusiness
+-- Internals: drawConsole, drawLeftEarly, drawFilter, drawNames/takingTurns (the Crew names line and its turn rule), queueCard/layCards (the queue's one card and its dividers), drawProvider, layChips, adv, crewLocks, drawDanger, drawBusiness
 -- Uses: UI.Driver.State, UI.Driver.Build
--- Later: UI.Driver.Console (D.Refresh), UI.Driver.Raid (drawRaid, hideRaid), UI.Driver.Demand (drawLine, hideLine, List, D.DemandCard,
+-- Later: UI.Driver.Console (D.Refresh, drawSlot, drawControls), UI.Driver.Raid (drawRaid, hideRaid), UI.Driver.Demand (drawLine, hideLine, List, D.DemandCard,
 --   drawBusy, hideBusy)
 -- Events: listens Listen SETTINGS; fires -
 -- Standalone: no
@@ -19,18 +19,20 @@ local StateMod = W.Mod("UI.Driver.State")
 local BuildMod = W.Mod("UI.Driver.Build")
 local RaidMod = W.Mod("UI.Driver.Raid")
 local DemandMod = W.Mod("UI.Driver.Demand")
+local ConsoleMod = W.Mod("UI.Driver.Console")
 local Char, Crew, Dest = StateMod.Char, StateMod.Crew, StateMod.Dest
 local IsOpen, IsPaused, IsWarlock, List = StateMod.IsOpen, StateMod.IsPaused, StateMod.IsWarlock, StateMod.List
 local MAX_ROWS, N, PAD, PILL_H = StateMod.MAX_ROWS, StateMod.N, StateMod.PAD, StateMod.PILL_H
 local Price, LivePrice, Provider, QROW_GAP, QROW_H = StateMod.Price, StateMod.LivePrice, StateMod.Provider, StateMod.QROW_GAP, StateMod.QROW_H
 local Queue, ROW_GAP, ROW_H, RaidMode = StateMod.Queue, StateMod.ROW_GAP, StateMod.ROW_H, StateMod.RaidMode
-local S, SLOT_W, TOP_FIXED, call = StateMod.S, StateMod.SLOT_W, StateMod.TOP_FIXED, StateMod.call
+local S, SLOT_W, call = StateMod.S, StateMod.SLOT_W, StateMod.call
 local dr, inCombat, money, now = StateMod.dr, StateMod.inCombat, StateMod.money, StateMod.now
 local safeScript, setShown, short = StateMod.safeScript, StateMod.setShown, StateMod.short
 -- (the redraw counter is StateMod.drawEpoch, read each time: it counts up)
-local ensureDrawHooks, shownAt, paintAt, wordsAt = StateMod.ensureDrawHooks, StateMod.shownAt, StateMod.paintAt, StateMod.wordsAt
-local placeAt, showAt, vertexAt, textColourAt = StateMod.placeAt, StateMod.showAt, StateMod.vertexAt, StateMod.textColourAt
-local crewChip, layStatus, FLAT = BuildMod.crewChip, BuildMod.layStatus, BuildMod.FLAT
+local ensureDrawHooks, wordsAt = StateMod.ensureDrawHooks, StateMod.wordsAt
+local placeAt, showAt = StateMod.placeAt, StateMod.showAt
+local crewChip, FLAT = BuildMod.crewChip, BuildMod.FLAT
+local drawStatus = StateMod.drawStatus
 local T = W.Theme
 local A = T.Animate
 
@@ -42,21 +44,9 @@ local function adv()
 	return type(W.Advanced) ~= "function" or W.Advanced() == true
 end
 
-local function inRaid()
-	if type(IsInRaid) ~= "function" then return false end
-	local r = W.Plain(call(IsInRaid))
-	return r == true or r == 1
-end
-
 ---------------------------------------------------------------------------
 -- Drawing the console
 ---------------------------------------------------------------------------
-
-local STATUS = W.LWords(function() return {
-	open = { W.L["Open"], "glow" }, paused = { W.L["Paused"], "amber" }, closed = { W.L["Closed"], "off" }, combat = { W.L["In combat"], "red" },
-	-- raid summons
-	ropen = { W.L["Running"], "glow" }, rpaused = { W.L["Paused"], "amber" }, rclosed = { W.L["Stopped"], "off" },
-} end)
 
 -- raiders summoned "tonight": the last six hours (Drive_Log's raid count)
 function D.RaidTonight()
@@ -149,273 +139,6 @@ function D.PaintFuel(g)
 	g.wuberFuelEpoch = StateMod.drawEpoch
 	g.wuberFuelCrystal = crystal
 	g.wuberFuelCrystalOn = g.crystalOn
-end
-
-local function drawStatus(v)
-	ensureDrawHooks()
-	local s = v.status
-	D.PaintFuel(s.fuel)
-	local key = inCombat() and "combat" or (IsOpen() and ((IsPaused() or dr("AutoPauseReason") ~= nil) and "paused" or "open") or "closed") -- (2.4.9) the automatic pause counts as a pause, as on the fuel
-	local helper = D.Role() == "helper"
-	if helper and key == "closed" then key = "open" end
-	local raid = RaidMode()
-	if raid and key ~= "combat" then key = "r" .. key end
-	-- (2.9.1) the Part-time clock and Skip are on this line now: shown (and Skip's word set) before it is laid out
-	local skipOn = D.PillKind() ~= nil
-	shownAt(v, "clock", not helper and not raid)
-	shownAt(v, "skip", skipOn)
-	if skipOn then wordsAt(v.skip.label, D.PillWord()) end
-	local st = STATUS[key]
-	local pb = T.ShowPioneer(s, "pioneer", T.PioneerLook(W.myKey), 16, nil, true, W.myKey) -- mine, left of the dot
-	if pb then pb:ClearAllPoints() pb:SetPoint("LEFT", s, "LEFT", 0, 0) end
-	if (s.pioneerShift or 0) ~= (pb and 20 or 0) then
-		s.pioneerShift = pb and 20 or 0
-		s.dot:ClearAllPoints()
-		s.dot:SetPoint("LEFT", s, "LEFT", 4 + s.pioneerShift, 0)
-	end
-	vertexAt(s.dot, T.RGB(st[2]))
-	vertexAt(s.halo, T.RGB(st[2], 0.45))
-	showAt(s.halo, key ~= "closed" and key ~= "rclosed") -- hidden when closed, never an alpha change
-	-- (arcane fx) the wisp swarm circling the status dot while the service is open: a light accent drawn on Full only
-	-- (W.FX hides it on Light / Off / Reduce motion), a plain click-through frame with no text; made on first use
-	local wantWisps = key == "open" or key == "ropen"
-	if wantWisps and not s.wisps and W.FX and type(W.FX.Flipbook) == "function" then
-		-- inside a box that clips it round the dot (4 either side, the strip's height), so it never hangs past the strip
-		-- or over a Pioneer's badge or the status word; placed below, with the dot
-		local box = type(W.FX.Clip) == "function" and W.FX.Clip(s) or s
-		if box ~= s then
-			box:SetWidth(18)
-			s.wispBox = box
-		end
-		local okW, wisps = pcall(W.FX.Flipbook, box, "wisp_swarm", 28)
-		if okW and wisps then
-			wisps:SetPoint("CENTER", s.dot, "CENTER", 0, 0)
-			wisps:SetAlpha(0.7)
-			s.wisps = wisps
-		end
-	end
-	if s.wispBox and (s.wispPlaced ~= (s.pioneerShift or 0) or s.wispPlacedEpoch ~= StateMod.drawEpoch) then
-		s.wispPlaced, s.wispPlacedEpoch = s.pioneerShift or 0, StateMod.drawEpoch
-		s.wispBox:ClearAllPoints()
-		s.wispBox:SetPoint("TOPLEFT", s, "TOPLEFT", s.pioneerShift or 0, 0)
-		s.wispBox:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", s.pioneerShift or 0, 0)
-	end
-	if s.wisps then showAt(s.wisps, wantWisps) end
-	local c = Char()
-	local cap = c and S(c.captain) or nil
-	local lastRide = not helper and not raid and key ~= "combat" and dr("LastRide") == true
-	local word
-	if helper then
-		word = W.Lf("%s's crew", cap and cap ~= "" and StateMod.crewName(cap) or W.L["Your captain"])
-	elseif lastRide then
-		local left = N(dr("UnfinishedCount")) or 0
-		if left == 0 then left = N(dr("LastRideOwed")) or 0 end -- (#920) only the thank-you or uninvite is left
-		word = W.Plural(left, "Last ride: %d rider to go", "Last ride: %d riders to go")
-	else
-		word = st[1]
-	end
-	wordsAt(s.word, word)
-	textColourAt(s.word, T.RGB((key == "closed" or key == "rclosed") and "muted" or "white"))
-	-- (round 9) no "· " before the fare: the pill and its chevron set it apart (and the room is tight)
-	if raid then
-		-- (2.8.2) the state words are already set above (a raid has no last ride, so a driver's word is st[1] there too)
-		wordsAt(v.fare.text, T.Code("glow") .. W.L["No charge"] .. "|r")
-		showAt(v.fare, not helper)
-		wordsAt(s.gold, tostring(D.RaidTonight()))
-		wordsAt(s.rides, W.L["summoned tonight"])
-		s.todayRides = nil
-		layStatus(v)
-		return
-	end
-	-- 2+ stations: one price, each Warlock summons where they stand
-	local nst = #D.Stations()
-	local whOn = dr("WuberHourActive") == true
-	local liveP = LivePrice()
-	local fareTxt = nst >= 2 and W.Plural(nst, "%2$s to %1$d place", "%2$s to %1$d places", T.Code("gold") .. money(liveP) .. "|r") or W.Lf("%s to %s", T.Code("gold") .. money(liveP) .. "|r", W.PlaceLabel(Dest()))
-	if whOn then fareTxt = fareTxt .. " · " .. T.Code("gold") .. W.L["WUBER HOUR"] .. "|r" end
-	wordsAt(v.fare.text, fareTxt)
-	showAt(v.fare, not helper)
-	local rides, copper = D.Today()
-	wordsAt(s.gold, copper > 0 and money(copper) or "0g")
-	wordsAt(s.rides, W.Lf("today (%s)", rides))
-	s.todayRides = rides
-	layStatus(v)
-end
-
--- the hero card follows the plan: lit violet for a click, an amber or red rim while waiting
--- or for the portal, dimmer while idle ({ glow, glow alpha, rim, rim alpha, how lit })
-local HERO = {
-	go = { "accent", 0.5, "glow", 0.95, 1 }, wait = { "amber", 0.22, "amber", 0.6, 0.75 },
-	alert = { "red", 0.4, "red", 0.85, 0.7 }, off = { "accent", 0.16, "glow", 0.3, 0.42 },
-}
-D.HERO_LOOK = HERO -- (the floating button's face reads the same table)
-
--- one sweep of light across the card (position only, 0.65 s)
-local function sweep(hero)
-	if T.FxLevel and T.FxLevel() == "off" then return end
-	local t0 = now()
-	local travel = SLOT_W - 90
-	hero.shine:SetVertexColor(T.RGB("white"))
-	hero.shine:Show()
-	safeScript(hero, "OnUpdate", function(self)
-		local p = (now() - t0) / 0.65
-		if p >= 1 then
-			self.shine:SetAlpha(0)
-			self.shine:Hide()
-			self:SetScript("OnUpdate", nil)
-			return
-		end
-		self.shine:SetPoint("LEFT", self, "LEFT", travel * p, 0)
-		self.shine:SetAlpha(0.25 * math.sin(math.pi * p))
-	end)
-end
-
--- the slot's own words show only while no big button is docked over it (noLine: idle or closed draws no line)
-local function slotWords(v, docked, noLine)
-	local slot = v.slot
-	shownAt(slot, "title", not docked)
-	shownAt(slot, "sub", not docked)
-	shownAt(slot, "bar", not docked and not noLine)
-end
-D.SlotWords = slotWords
-
-local function drawSlot(v)
-	ensureDrawHooks()
-	local plan = dr("Plan")
-	plan = type(plan) == "table" and plan or {}
-	local slot, hero = v.slot, v.hero
-	local titleText = S(plan.title) or (IsOpen() and W.L["Open · waiting for riders"] or W.L["Closed"])
-	local titleChanged = slot.title.wuberWordsEpoch ~= StateMod.drawEpoch or slot.title.wuberText ~= titleText
-	if titleChanged then
-		slot.title.wuberWordsEpoch = StateMod.drawEpoch
-		slot.title:SetText(titleText)
-	end
-	local T = W.Theme
-	if T and T.SIZE and T.SetFont then
-		local sizeName = (plan.titleSize and T.SIZE[plan.titleSize]) and plan.titleSize or "display"
-		local px = T.SIZE[sizeName]
-		if slot.title.wuberBase ~= px then
-			pcall(T.SetFont, slot.title, sizeName, "bold")
-			titleChanged = true
-		end
-		if titleChanged and T.Fit then pcall(T.Fit, slot.title) end
-	end
-	wordsAt(slot.sub, S(plan.here) or S(plan.sub) or "") -- (the slot is in the Drive tab)
-	local pc = S(plan.color) or "off"
-	local colour = ({ go = "gold", wait = "amber", alert = "red", off = "off", idle = "off" })[pc] or "accent"
-	paintAt(slot.barFill, colour)
-	local look = HERO[pc] or HERO.off
-	-- the colours keep alpha 1; how strong each is, is the region's alpha
-	paintAt(hero.glow, look[1])
-	hero.glow:SetAlpha(look[2])
-	paintAt(hero.rim, look[3])
-	hero.rim:SetAlpha(look[4])
-	hero.fill:Paint(look[5])
-	local B = DR.Button
-	slotWords(v, type(B) == "table" and call(B.Docked) == true and DR.button ~= nil and DR.button:IsShown(), colour == "off") -- S3: no line while idle or closed
-	-- Skip on the status line (not secure: it may come and go in a fight; drawStatus showed it first, for the line's layout)
-	-- (2.7.0) "Gift ride" once the ride is under way (Build.lua D.PillKind)
-	local skipOn = D.PillKind() ~= nil
-	shownAt(v, "skip", skipOn)
-	if skipOn then wordsAt(v.skip.label, D.PillWord()) end
-	-- a new click is due: one sweep of light
-	local due = plan.type ~= nil
-	if due and not hero.wasDue and hero:IsVisible() then sweep(hero) end
-	hero.wasDue = due
-end
-
--- (2.9.1) Control-row pills (Open / Pause / Warlocks): skip redundant SetLabel / SetStyle / SetActive / SetAlpha
--- on steady refreshes when neither the pill's state nor the theme/font epoch changed.
-local function paintPill(p, label, style, active, ownColour, alpha)
-	active = active and true or false
-	if p.wuberPillLabelEpoch ~= StateMod.drawEpoch or not p.label or p.label.wuberText ~= label then
-		p.wuberPillLabelEpoch = StateMod.drawEpoch
-		p:SetLabel(label)
-	end
-	if p.wuberPillLookEpoch ~= StateMod.drawEpoch or p.style ~= style or (p.inactive == true) ~= (not active) or p.wuberPillOwn ~= ownColour then
-		p.wuberPillLookEpoch = StateMod.drawEpoch
-		p.wuberPillOwn = ownColour
-		p:SetStyle(style)
-		p:SetActive(active)
-		if ownColour and p.label then p.label:SetTextColor(T.RGB(ownColour)) end
-	end
-	if alpha ~= nil and (p.wuberPillAlphaEpoch ~= StateMod.drawEpoch or p.wuberPillAlpha ~= alpha) then
-		p.wuberPillAlphaEpoch = StateMod.drawEpoch
-		p.wuberPillAlpha = alpha
-		p:SetAlpha(alpha)
-	end
-end
-
-local function drawControls(v)
-	ensureDrawHooks()
-	local open, paused = IsOpen(), IsPaused()
-	local helper = D.Role() == "helper"
-	local raid = RaidMode()
-	shownAt(v, "open", not helper)
-	shownAt(v, "clock", not helper and not raid)
-	shownAt(v, "pause", not helper)
-	shownAt(v, "advert", not helper and not raid)
-	shownAt(v, "pick", not helper and raid)
-	-- the Sell / Raid header: for the character that runs the service
-	local runs = D.Role() == "driver" and (type(DR.SetMode) == "function" or raid)
-	local bar = runs and (adv() or raid or inRaid())
-	shownAt(v, "modeBar", bar)
-	if bar and v.modeBar.value ~= (raid and "raid" or "sell") then v.modeBar:SetValue(raid and "raid" or "sell") end
-	-- (design 2, P2) the switch is in the header zone, left of the window's buttons (D.PlaceModeBar, looked at on
-	-- every draw: the fold button comes and goes): it takes 2 more than the buttons do. Only when its words do not
-	-- fit there is it a row of its own under them (36).
-	local hdr = 0
-	-- (#23) in Simple a driver keeps the 2 the switch takes in Advanced (the switch itself is only hidden there), so the
-	-- Drive tab, and the big summon button docked in its slot, do not move when the mode is switched in a fight.
-	-- The one case that still moves: Advanced needing the row of its own (36, its words do not fit the header zone):
-	-- a switch to Simple in a fight then moves the slot, and the button follows it when the fight ends.
-	if bar then hdr = D.PlaceModeBar(v) and 2 or 36 elseif runs then hdr = 2 end
-	-- (design 2, C) the status strip is full width: it starts under the window's buttons (UI.HEAD_ROW)
-	local head = N(W.UI.HEAD_ROW) or 44
-	-- (text fit group 6) v.stripExtra: the fare's own row under the status strip (Build.lua layStatus); 0 else
-	local extra = N(v.stripExtra) or 0
-	if v.hdr ~= hdr or v.upExtra ~= extra then
-		v.hdr, v.upExtra = hdr, extra
-		v.up:ClearAllPoints()
-		v.up:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(hdr + head + extra))
-		v.up:SetPoint("TOPRIGHT", v, "TOPRIGHT", 0, -(hdr + head + extra))
-	end
-	-- (text fit) v.rowExtra: the Drive row laid on two lines when its words do not fit one (Build.lua buildControls); nil else
-	-- (2.9.1) the Drive row is the card's bottom row: a crew helper has none, so the card is just the slot there
-	local heroH = helper and StateMod.SLOT_H or (StateMod.HERO_H + (v.rowExtra or 0))
-	if v.heroH ~= heroH then
-		v.heroH = heroH
-		v.hero:SetHeight(heroH)
-	end
-	local top = (helper and (TOP_FIXED - (StateMod.HERO_H - StateMod.SLOT_H)) or (TOP_FIXED + (v.rowExtra or 0))) + hdr + head + extra
-	if v.scrollTop ~= top then
-		v.scrollTop = top
-		v.scroll:ClearAllPoints()
-		v.scroll:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -top)
-		v.scroll:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", 0, 0)
-	end
-	if helper then return end
-	if raid then
-		paintPill(v.open, open and W.L["Close"] or W.L["Start"], open and "dark" or "primary", true, open and "white" or nil)
-		paintPill(v.pause, paused and W.L["Resume"] or W.L["Pause"], paused and "violet" or "dark", open, nil, open and 1 or 0.5)
-		local n = #List("Summoners")
-		paintPill(v.pick, W.L["Warlocks"], n > 0 and "dark" or "violet", true)
-		return
-	end
-	local shiftMins = D.ShiftMinutes()
-	wordsAt(v.clock.label, shiftMins == 0 and "--" or W.Lf("%dm", shiftMins))
-	paintAt(v.clock.fill, shiftMins > 0 and "accent" or "white", shiftMins > 0 and 0.35 or 0.12)
-	paintPill(v.open, open and W.L["Close"] or W.LC("button", "Open"), open and "dark" or "primary",
-		open or not (dr("IsCaptain") ~= false and dr("CrewStops") == true), open and "white" or nil)
-	paintPill(v.pause, paused and W.L["Resume"] or W.L["Pause"], paused and "violet" or "dark", open, nil, open and 1 or 0.5)
-	D.PaintAdvert(v, open)
-	-- (round 13, I24) closed: Pause and Advertise do nothing, so they look dimmed (alpha only)
-	local advertAlpha = open and 1 or 0.5
-	if v.advert.wuberPillAlphaEpoch ~= StateMod.drawEpoch or v.advert.wuberPillAlpha ~= advertAlpha then
-		v.advert.wuberPillAlphaEpoch = StateMod.drawEpoch
-		v.advert.wuberPillAlpha = advertAlpha
-		v.advert:SetAlpha(advertAlpha)
-	end
 end
 
 -- (round 9) the first whisper word riders can use ("summon" when none is set)
@@ -2057,8 +1780,8 @@ end
 local function drawConsole(v)
 	local t = now()
 	drawStatus(v)
-	drawSlot(v)
-	drawControls(v)
+	ConsoleMod.drawSlot(v)
+	ConsoleMod.drawControls(v)
 	local y = drawChannelNote(v, 2)
 	y = D.DrawReach and D.DrawReach(v, y) or y -- (Reach.lua, "Can riders see you?"; nothing after a /reload with the old file list)
 	local pioNo = T.PioneerLook(W.myKey) == "driver" and type(W.PioneerNo) == "function" and W.PioneerNo(W.myKey) or nil
@@ -2222,4 +1945,4 @@ Mod.drawConsole = drawConsole
 Mod.drawFilter = drawFilter
 Mod.drawProvider = drawProvider
 Mod.layChips = layChips
-Mod.slotWords = slotWords
+Mod.adv = adv

@@ -1,7 +1,7 @@
 -- Module: UI.Driver.Console
 -- Purpose: Screens, sheets and the big button's dock (D.ShowScreen, D.ShowSheet, D.Slot, D.SyncDock),
---   refresh, D.Build, the Drive tab, wiring.
--- API: D.ShowScreen, D.CurrentScreen, D.ShowSheet, D.SheetOpen, D.PageOver, D.Slot, D.SyncDock, D.Refresh,
+--   the drawing of the big button's place and the controls under it (drawSlot, drawControls), refresh, D.Build, the Drive tab, wiring.
+-- API: D.ShowScreen, D.CurrentScreen, D.ShowSheet, D.SheetOpen, D.PageOver, D.Slot, D.SlotWords, D.SyncDock, D.Refresh,
 --   D.RefreshNow, D.Build, D.Toggle, D.SideChip, D.PaintSideChip, D.LaySideChips, D.SidePane, D.DrawGlowChip (2.9.0, the
 --   GLOW UP chip at the top of the console; chained onto D.DrawReach),
 --   D.DrawConsoleSide, D.WideLayout, D.FOLD.console (r18: unfolded, the riders stay on the left under the
@@ -11,7 +11,7 @@
 -- (design 2, N) D.ShowScreen pushes a page in from the right over the console or the page before it (A.Push) and
 --   "console" pops it (A.PopPage), inside the Drive tab's body; D.pageMoving is true while one travels (D.Slot then
 --   gives no slot) and the dock and the overlays are laid when it ends; in combat the swap is at once.
--- Internals: (none)
+-- Internals: drawSlot, drawControls
 -- Uses: UI.Kit, UI.Driver.State, UI.Driver.Build, UI.Driver.Draw
 -- Later: UI.Driver.Earnings (D.BuildHeatmap, D.PaintHeatmap, D.TopWindow), UI.Driver.Demand (List, D.DemandCard), run time
 -- Events: listens Listen (loop: DRIVE, DRIVE_CREW, DRIVE_LOG, DRIVE_PAID, DRIVE_RANK, SETTINGS, PROVIDER,
@@ -29,6 +29,10 @@ local StateMod = W.Mod("UI.Driver.State")
 local BuildMod = W.Mod("UI.Driver.Build")
 local DrawMod = W.Mod("UI.Driver.Draw")
 local N, S, call, inCombat = StateMod.N, StateMod.S, StateMod.call, StateMod.inCombat
+local IsOpen, IsPaused, List, RaidMode = StateMod.IsOpen, StateMod.IsPaused, StateMod.List, StateMod.RaidMode
+local SLOT_W, TOP_FIXED, dr = StateMod.SLOT_W, StateMod.TOP_FIXED, StateMod.dr
+-- (the redraw counter is StateMod.drawEpoch, read each time: it counts up)
+local ensureDrawHooks, shownAt, paintAt, wordsAt = StateMod.ensureDrawHooks, StateMod.shownAt, StateMod.paintAt, StateMod.wordsAt
 
 -- (arcane fx) the title emblem of the driver's rank at the rank card's right, drawn alone (2.6.0: no ring behind it).
 -- The founder's own character gets the founder's crest (W.IsCreator on the player). A plain click-through frame with
@@ -99,7 +103,8 @@ local function sideShow(f, on)
 	if on then f:Show() else f:Hide() end
 end
 local buildConsole, buildProvider, buildWelcome, paintWelcome = BuildMod.buildConsole, BuildMod.buildProvider, BuildMod.buildWelcome, BuildMod.paintWelcome
-local drawConsole, drawProvider, slotWords = DrawMod.drawConsole, DrawMod.drawProvider, DrawMod.slotWords
+local drawConsole, drawProvider, adv = DrawMod.drawConsole, DrawMod.drawProvider, DrawMod.adv
+local HERO = BuildMod.HERO
 local T = W.Theme
 local A = T.Animate
 local Try = T.Try
@@ -116,6 +121,184 @@ function D.WrapLines(fs, n)
 		fs.wuberLines = n
 		Try(fs, "SetWordWrap", true)
 		fs.wuberWrapped = true
+	end
+end
+
+---------------------------------------------------------------------------
+-- The big button's place, the pills under it and the Skip pill: painted each refresh (UI.Driver.Draw's drawConsole calls these)
+---------------------------------------------------------------------------
+
+local function inRaid()
+	if type(IsInRaid) ~= "function" then return false end
+	local r = W.Plain(call(IsInRaid))
+	return r == true or r == 1
+end
+
+-- one sweep of light across the card (position only, 0.65 s)
+local function sweep(hero)
+	if T.FxLevel and T.FxLevel() == "off" then return end
+	local t0 = now()
+	local travel = SLOT_W - 90
+	hero.shine:SetVertexColor(T.RGB("white"))
+	hero.shine:Show()
+	safeScript(hero, "OnUpdate", function(self)
+		local p = (now() - t0) / 0.65
+		if p >= 1 then
+			self.shine:SetAlpha(0)
+			self.shine:Hide()
+			self:SetScript("OnUpdate", nil)
+			return
+		end
+		self.shine:SetPoint("LEFT", self, "LEFT", travel * p, 0)
+		self.shine:SetAlpha(0.25 * math.sin(math.pi * p))
+	end)
+end
+
+-- the slot's own words show only while no big button is docked over it (noLine: idle or closed draws no line)
+local function slotWords(v, docked, noLine)
+	local slot = v.slot
+	shownAt(slot, "title", not docked)
+	shownAt(slot, "sub", not docked)
+	shownAt(slot, "bar", not docked and not noLine)
+end
+D.SlotWords = slotWords
+
+local function drawSlot(v)
+	ensureDrawHooks()
+	local plan = dr("Plan")
+	plan = type(plan) == "table" and plan or {}
+	local slot, hero = v.slot, v.hero
+	local titleText = S(plan.title) or (IsOpen() and W.L["Open · waiting for riders"] or W.L["Closed"])
+	local titleChanged = slot.title.wuberWordsEpoch ~= StateMod.drawEpoch or slot.title.wuberText ~= titleText
+	if titleChanged then
+		slot.title.wuberWordsEpoch = StateMod.drawEpoch
+		slot.title:SetText(titleText)
+	end
+	local T = W.Theme
+	if T and T.SIZE and T.SetFont then
+		local sizeName = (plan.titleSize and T.SIZE[plan.titleSize]) and plan.titleSize or "display"
+		local px = T.SIZE[sizeName]
+		if slot.title.wuberBase ~= px then
+			pcall(T.SetFont, slot.title, sizeName, "bold")
+			titleChanged = true
+		end
+		if titleChanged and T.Fit then pcall(T.Fit, slot.title) end
+	end
+	wordsAt(slot.sub, S(plan.here) or S(plan.sub) or "") -- (the slot is in the Drive tab)
+	local pc = S(plan.color) or "off"
+	local colour = ({ go = "gold", wait = "amber", alert = "red", off = "off", idle = "off" })[pc] or "accent"
+	paintAt(slot.barFill, colour)
+	local look = HERO[pc] or HERO.off
+	-- the colours keep alpha 1; how strong each is, is the region's alpha
+	paintAt(hero.glow, look[1])
+	hero.glow:SetAlpha(look[2])
+	paintAt(hero.rim, look[3])
+	hero.rim:SetAlpha(look[4])
+	hero.fill:Paint(look[5])
+	local B = DR.Button
+	slotWords(v, type(B) == "table" and call(B.Docked) == true and DR.button ~= nil and DR.button:IsShown(), colour == "off") -- S3: no line while idle or closed
+	-- Skip on the status line (not secure: it may come and go in a fight; drawStatus showed it first, for the line's layout)
+	-- (2.7.0) "Gift ride" once the ride is under way (Build.lua D.PillKind)
+	local skipOn = D.PillKind() ~= nil
+	shownAt(v, "skip", skipOn)
+	if skipOn then wordsAt(v.skip.label, D.PillWord()) end
+	-- a new click is due: one sweep of light
+	local due = plan.type ~= nil
+	if due and not hero.wasDue and hero:IsVisible() then sweep(hero) end
+	hero.wasDue = due
+end
+
+-- (2.9.1) Control-row pills (Open / Pause / Warlocks): skip redundant SetLabel / SetStyle / SetActive / SetAlpha
+-- on steady refreshes when neither the pill's state nor the theme/font epoch changed.
+local function paintPill(p, label, style, active, ownColour, alpha)
+	active = active and true or false
+	if p.wuberPillLabelEpoch ~= StateMod.drawEpoch or not p.label or p.label.wuberText ~= label then
+		p.wuberPillLabelEpoch = StateMod.drawEpoch
+		p:SetLabel(label)
+	end
+	if p.wuberPillLookEpoch ~= StateMod.drawEpoch or p.style ~= style or (p.inactive == true) ~= (not active) or p.wuberPillOwn ~= ownColour then
+		p.wuberPillLookEpoch = StateMod.drawEpoch
+		p.wuberPillOwn = ownColour
+		p:SetStyle(style)
+		p:SetActive(active)
+		if ownColour and p.label then p.label:SetTextColor(T.RGB(ownColour)) end
+	end
+	if alpha ~= nil and (p.wuberPillAlphaEpoch ~= StateMod.drawEpoch or p.wuberPillAlpha ~= alpha) then
+		p.wuberPillAlphaEpoch = StateMod.drawEpoch
+		p.wuberPillAlpha = alpha
+		p:SetAlpha(alpha)
+	end
+end
+
+local function drawControls(v)
+	ensureDrawHooks()
+	local open, paused = IsOpen(), IsPaused()
+	local helper = D.Role() == "helper"
+	local raid = RaidMode()
+	shownAt(v, "open", not helper)
+	shownAt(v, "clock", not helper and not raid)
+	shownAt(v, "pause", not helper)
+	shownAt(v, "advert", not helper and not raid)
+	shownAt(v, "pick", not helper and raid)
+	-- the Sell / Raid header: for the character that runs the service
+	local runs = D.Role() == "driver" and (type(DR.SetMode) == "function" or raid)
+	local bar = runs and (adv() or raid or inRaid())
+	shownAt(v, "modeBar", bar)
+	if bar and v.modeBar.value ~= (raid and "raid" or "sell") then v.modeBar:SetValue(raid and "raid" or "sell") end
+	-- (design 2, P2) the switch is in the header zone, left of the window's buttons (D.PlaceModeBar, looked at on
+	-- every draw: the fold button comes and goes): it takes 2 more than the buttons do. Only when its words do not
+	-- fit there is it a row of its own under them (36).
+	local hdr = 0
+	-- (#23) in Simple a driver keeps the 2 the switch takes in Advanced (the switch itself is only hidden there), so the
+	-- Drive tab, and the big summon button docked in its slot, do not move when the mode is switched in a fight.
+	-- The one case that still moves: Advanced needing the row of its own (36, its words do not fit the header zone):
+	-- a switch to Simple in a fight then moves the slot, and the button follows it when the fight ends.
+	if bar then hdr = D.PlaceModeBar(v) and 2 or 36 elseif runs then hdr = 2 end
+	-- (design 2, C) the status strip is full width: it starts under the window's buttons (UI.HEAD_ROW)
+	local head = N(W.UI.HEAD_ROW) or 44
+	-- (text fit group 6) v.stripExtra: the fare's own row under the status strip (State.lua layStatus); 0 else
+	local extra = N(v.stripExtra) or 0
+	if v.hdr ~= hdr or v.upExtra ~= extra then
+		v.hdr, v.upExtra = hdr, extra
+		v.up:ClearAllPoints()
+		v.up:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -(hdr + head + extra))
+		v.up:SetPoint("TOPRIGHT", v, "TOPRIGHT", 0, -(hdr + head + extra))
+	end
+	-- (text fit) v.rowExtra: the Drive row laid on two lines when its words do not fit one (Build.lua buildControls); nil else
+	-- (2.9.1) the Drive row is the card's bottom row: a crew helper has none, so the card is just the slot there
+	local heroH = helper and StateMod.SLOT_H or (StateMod.HERO_H + (v.rowExtra or 0))
+	if v.heroH ~= heroH then
+		v.heroH = heroH
+		v.hero:SetHeight(heroH)
+	end
+	local top = (helper and (TOP_FIXED - (StateMod.HERO_H - StateMod.SLOT_H)) or (TOP_FIXED + (v.rowExtra or 0))) + hdr + head + extra
+	if v.scrollTop ~= top then
+		v.scrollTop = top
+		v.scroll:ClearAllPoints()
+		v.scroll:SetPoint("TOPLEFT", v, "TOPLEFT", 0, -top)
+		v.scroll:SetPoint("BOTTOMRIGHT", v, "BOTTOMRIGHT", 0, 0)
+	end
+	if helper then return end
+	if raid then
+		paintPill(v.open, open and W.L["Close"] or W.L["Start"], open and "dark" or "primary", true, open and "white" or nil)
+		paintPill(v.pause, paused and W.L["Resume"] or W.L["Pause"], paused and "violet" or "dark", open, nil, open and 1 or 0.5)
+		local n = #List("Summoners")
+		paintPill(v.pick, W.L["Warlocks"], n > 0 and "dark" or "violet", true)
+		return
+	end
+	local shiftMins = D.ShiftMinutes()
+	wordsAt(v.clock.label, shiftMins == 0 and "--" or W.Lf("%dm", shiftMins))
+	paintAt(v.clock.fill, shiftMins > 0 and "accent" or "white", shiftMins > 0 and 0.35 or 0.12)
+	paintPill(v.open, open and W.L["Close"] or W.LC("button", "Open"), open and "dark" or "primary",
+		open or not (dr("IsCaptain") ~= false and dr("CrewStops") == true), open and "white" or nil)
+	paintPill(v.pause, paused and W.L["Resume"] or W.L["Pause"], paused and "violet" or "dark", open, nil, open and 1 or 0.5)
+	D.PaintAdvert(v, open)
+	-- (round 13, I24) closed: Pause and Advertise do nothing, so they look dimmed (alpha only)
+	local advertAlpha = open and 1 or 0.5
+	if v.advert.wuberPillAlphaEpoch ~= StateMod.drawEpoch or v.advert.wuberPillAlpha ~= advertAlpha then
+		v.advert.wuberPillAlphaEpoch = StateMod.drawEpoch
+		v.advert.wuberPillAlpha = advertAlpha
+		v.advert:SetAlpha(advertAlpha)
 	end
 end
 
@@ -1059,3 +1242,6 @@ W.OnLogin(function()
 	-- the dock follows the window even when the tab isn't redrawn (moved, opened, closed)
 	W.Every(1, function() D.SyncDock() end)
 end)
+
+-- for other modules: UI.Driver.Draw's drawConsole calls these while it draws (it loads before this file)
+Mod.drawSlot, Mod.drawControls = drawSlot, drawControls

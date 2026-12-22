@@ -1,4 +1,4 @@
--- From the efficiency search (2.8.2): the driver console's refresh (Wuber/UI/Driver/Rows.lua PaintRow, Draw.lua drawStatus and
+-- From the efficiency search (2.8.2): the driver console's refresh (Wuber/UI/Driver/Rows.lua PaintRow, State.lua drawStatus, Draw.lua
 -- drawQueue, Console.lua DrawConsoleSide) writes again only what changed: a row that was not touched says its height to the list,
 -- the Riders heading, the status strip's words and colours, the "more" and tip lines, and the side pane's cards keep what they were
 -- given. What must not change: after any change of the list, the window width, open / paused / closed, raid mode, the rank,

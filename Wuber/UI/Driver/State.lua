@@ -1,7 +1,7 @@
 -- Module: UI.Driver.State
 -- Purpose: Drive tab kit and state: layout constants, helpers (D.kit), engine read-outs, D.Role/Mode,
 --   going online and pausing (D.SetOnline, D.SetPaused), advert hooks for the secure overlays
---   (D.AdvertPlan/Target/Clicked/Why, D.PaintAdvert), the console's status line (built, planned, placed) and its Sell / Raid switch.
+--   (D.AdvertPlan/Target/Clicked/Why, D.PaintAdvert), the console's status line (built, planned, placed, drawn) and its Sell / Raid switch.
 -- API: W.Drive, W.Driver, D.screens, D.kit, D.FOLD, D.wide, D.Wide, D.CrewCount, D.Fix, D.Today,
 --   D.Stations, D.StationReady, D.PayeeName, D.Role, D.Mode, D.OPEN_WHY, D.ShiftEnded, D.SetOnline,
 --   (D.SetOnline(false) asks "N riders are still with you. Close anyway?" when riders are listed),
@@ -13,10 +13,11 @@
 --   PILL_H, Price, LivePrice, Provider, QROW_GAP, QROW_H, Queue, ROW_GAP, ROW_GAP_V, ROW_H, ROW_IN, RaidMode, RidersHere, S, SLOT_H, SLOT_W,
 --   STRIP_H, TOP_FIXED, advertOn, call, dr, inCombat, money, now, safeScript, setShown, short, toast; the console's redraw counter
 --   (drawEpoch, ensureDrawHooks) and its unchanged-write helpers (shownAt, paintAt, wordsAt, placeAt, showAt, vertexAt, textColourAt);
---   buildStatus, planStatus, layStatus, buildModeBar
+--   buildStatus, planStatus, layStatus, drawStatus, buildModeBar
 -- Uses: (none)
 -- Later: UI.Kit (UI.MayOpen, UI.OtherCardUp, UI.ToastShowing, UI.InCinematic, rideActive), UI.WhatsNew (PlaceBeside), UI.Driver.Rows (textW),
---   UI.Driver.Build (D.FuelGauge), UI.Driver.Console (D.ShowSheet, D.ShowScreen, D.Refresh)
+--   UI.Driver.Build (D.FuelGauge, D.PillKind, D.PillWord), UI.Driver.Draw (D.PaintFuel, D.RaidTonight), UI.Driver.Console (D.ShowSheet,
+--   D.ShowScreen, D.Refresh)
 -- Events: listens On PLAYER_REGEN_DISABLED, PLAYER_REGEN_ENABLED, PLAYER_CONTROL_LOST, ZONE_CHANGED_NEW_AREA, PLAYER_ENTERING_WORLD,
 --   Listen DRIVE_MODE (2.3: fires PAGE), SETTINGS, DRIVE_LOG, DRIVE, RIDE, MAYOPEN_CLOSED, DRIVE_EARNINGS_RESET; fires SETTINGS, PAGE; the built tab `ui` (old line 52) is owned by UI.Driver.Console;
 --   read here as D.ui
@@ -76,7 +77,7 @@ local STRIP_H = 34
 -- space". One card holds both: the big button's slot at its top (104: the docked button's two-line title and three
 -- lines of words in the long languages and Chinese, clear of the row), then Open / Pause / Advertise as the card's bottom
 -- row (34 tall, 6 apart, ROW_IN inside the card's sides). The card's old top band is gone: the Part-time clock and Skip are on the
--- status line above it (Build.lua). Was a 146 card (a 34 band, a 112 slot) and a 40 row 12 under it: 198, now 148.
+-- status line above it (placeStatus). Was a 146 card (a 34 band, a 112 slot) and a 40 row 12 under it: 198, now 148.
 -- The big button and the secure Go / Advert overlays take the size and place of the frame they lie over when they are
 -- placed (out of a fight), as before.
 local SLOT_H = 72 -- (2.9.5) slimmer again on the owner's repeated ask: one-line title, up to two lines of words
@@ -1961,7 +1962,7 @@ local function placeStatus(v, m, plan)
 	s.gold:SetWidth(plan.goldW)
 	v.today:SetWidth(plan.take + (plan.stacked and 1 or 4))
 	-- the fare's row: the strip stays where it is and the console under it (v.up, the scroll) starts lower by the row.
-	-- v.stripExtra is read by Draw.lua's drawControls later in the same paint, and the paint ends by docking the big button
+	-- v.stripExtra is read by Console.lua's drawControls later in the same paint, and the paint ends by docking the big button
 	-- over its slot (D.SyncDock), so nothing is asked to draw again
 	local extra = plan.fareRow and FARE_ROW or 0
 	if v.stripExtra ~= extra then
@@ -2034,6 +2035,103 @@ local function layStatus(v)
 	k.clockOn, k.clockW, k.skipOn, k.skipText, k.fuelW = clockOn, clockW, skipOn, skipText, fuelW
 	k.ridesN, k.ridesText, k.goldText = ridesN, s.rides.wuberText or S(s.rides:GetText()) or "", goldText
 	k.fareOn, k.fareText = fareOn, fareText
+end
+
+local STATUS = W.LWords(function() return {
+	open = { W.L["Open"], "glow" }, paused = { W.L["Paused"], "amber" }, closed = { W.L["Closed"], "off" }, combat = { W.L["In combat"], "red" },
+	-- raid summons
+	ropen = { W.L["Running"], "glow" }, rpaused = { W.L["Paused"], "amber" }, rclosed = { W.L["Stopped"], "off" },
+} end)
+
+local function drawStatus(v)
+	ensureDrawHooks()
+	local s = v.status
+	D.PaintFuel(s.fuel)
+	local key = inCombat() and "combat" or (IsOpen() and ((IsPaused() or dr("AutoPauseReason") ~= nil) and "paused" or "open") or "closed") -- (2.4.9) the automatic pause counts as a pause, as on the fuel
+	local helper = D.Role() == "helper"
+	if helper and key == "closed" then key = "open" end
+	local raid = RaidMode()
+	if raid and key ~= "combat" then key = "r" .. key end
+	-- (2.9.1) the Part-time clock and Skip are on this line now: shown (and Skip's word set) before it is laid out
+	local skipOn = D.PillKind() ~= nil
+	shownAt(v, "clock", not helper and not raid)
+	shownAt(v, "skip", skipOn)
+	if skipOn then wordsAt(v.skip.label, D.PillWord()) end
+	local st = STATUS[key]
+	local pb = T.ShowPioneer(s, "pioneer", T.PioneerLook(W.myKey), 16, nil, true, W.myKey) -- mine, left of the dot
+	if pb then pb:ClearAllPoints() pb:SetPoint("LEFT", s, "LEFT", 0, 0) end
+	if (s.pioneerShift or 0) ~= (pb and 20 or 0) then
+		s.pioneerShift = pb and 20 or 0
+		s.dot:ClearAllPoints()
+		s.dot:SetPoint("LEFT", s, "LEFT", 4 + s.pioneerShift, 0)
+	end
+	vertexAt(s.dot, T.RGB(st[2]))
+	vertexAt(s.halo, T.RGB(st[2], 0.45))
+	showAt(s.halo, key ~= "closed" and key ~= "rclosed") -- hidden when closed, never an alpha change
+	-- (arcane fx) the wisp swarm circling the status dot while the service is open: a light accent drawn on Full only
+	-- (W.FX hides it on Light / Off / Reduce motion), a plain click-through frame with no text; made on first use
+	local wantWisps = key == "open" or key == "ropen"
+	if wantWisps and not s.wisps and W.FX and type(W.FX.Flipbook) == "function" then
+		-- inside a box that clips it round the dot (4 either side, the strip's height), so it never hangs past the strip
+		-- or over a Pioneer's badge or the status word; placed below, with the dot
+		local box = type(W.FX.Clip) == "function" and W.FX.Clip(s) or s
+		if box ~= s then
+			box:SetWidth(18)
+			s.wispBox = box
+		end
+		local okW, wisps = pcall(W.FX.Flipbook, box, "wisp_swarm", 28)
+		if okW and wisps then
+			wisps:SetPoint("CENTER", s.dot, "CENTER", 0, 0)
+			wisps:SetAlpha(0.7)
+			s.wisps = wisps
+		end
+	end
+	if s.wispBox and (s.wispPlaced ~= (s.pioneerShift or 0) or s.wispPlacedEpoch ~= drawEpoch) then
+		s.wispPlaced, s.wispPlacedEpoch = s.pioneerShift or 0, drawEpoch
+		s.wispBox:ClearAllPoints()
+		s.wispBox:SetPoint("TOPLEFT", s, "TOPLEFT", s.pioneerShift or 0, 0)
+		s.wispBox:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", s.pioneerShift or 0, 0)
+	end
+	if s.wisps then showAt(s.wisps, wantWisps) end
+	local c = Char()
+	local cap = c and S(c.captain) or nil
+	local lastRide = not helper and not raid and key ~= "combat" and dr("LastRide") == true
+	local word
+	if helper then
+		word = W.Lf("%s's crew", cap and cap ~= "" and crewName(cap) or W.L["Your captain"])
+	elseif lastRide then
+		local left = N(dr("UnfinishedCount")) or 0
+		if left == 0 then left = N(dr("LastRideOwed")) or 0 end -- (#920) only the thank-you or uninvite is left
+		word = W.Plural(left, "Last ride: %d rider to go", "Last ride: %d riders to go")
+	else
+		word = st[1]
+	end
+	wordsAt(s.word, word)
+	textColourAt(s.word, T.RGB((key == "closed" or key == "rclosed") and "muted" or "white"))
+	-- (round 9) no "· " before the fare: the pill and its chevron set it apart (and the room is tight)
+	if raid then
+		-- (2.8.2) the state words are already set above (a raid has no last ride, so a driver's word is st[1] there too)
+		wordsAt(v.fare.text, T.Code("glow") .. W.L["No charge"] .. "|r")
+		showAt(v.fare, not helper)
+		wordsAt(s.gold, tostring(D.RaidTonight()))
+		wordsAt(s.rides, W.L["summoned tonight"])
+		s.todayRides = nil
+		layStatus(v)
+		return
+	end
+	-- 2+ stations: one price, each Warlock summons where they stand
+	local nst = #D.Stations()
+	local whOn = dr("WuberHourActive") == true
+	local liveP = LivePrice()
+	local fareTxt = nst >= 2 and W.Plural(nst, "%2$s to %1$d place", "%2$s to %1$d places", T.Code("gold") .. money(liveP) .. "|r") or W.Lf("%s to %s", T.Code("gold") .. money(liveP) .. "|r", W.PlaceLabel(Dest()))
+	if whOn then fareTxt = fareTxt .. " · " .. T.Code("gold") .. W.L["WUBER HOUR"] .. "|r" end
+	wordsAt(v.fare.text, fareTxt)
+	showAt(v.fare, not helper)
+	local rides, copper = D.Today()
+	wordsAt(s.gold, copper > 0 and money(copper) or "0g")
+	wordsAt(s.rides, W.Lf("today (%s)", rides))
+	s.todayRides = rides
+	layStatus(v)
 end
 
 -- Sell summons / Raid summons: only for characters that set up driving
@@ -2182,7 +2280,7 @@ Mod.shownAt, Mod.paintAt, Mod.wordsAt, Mod.placeAt = shownAt, paintAt, wordsAt, 
 Mod.showAt, Mod.vertexAt, Mod.textColourAt = showAt, vertexAt, textColourAt
 Mod.inCombat = inCombat
 Mod.buildStatus, Mod.buildModeBar = buildStatus, buildModeBar
-Mod.planStatus, Mod.layStatus = planStatus, layStatus
+Mod.planStatus, Mod.layStatus, Mod.drawStatus = planStatus, layStatus, drawStatus
 Mod.money = money
 Mod.now = now
 Mod.safeScript = safeScript
