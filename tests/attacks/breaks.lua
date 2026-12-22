@@ -25,32 +25,29 @@ local REQUESTS = "Net/Requests.lua"
 local PAGE_DRIVER = "		if d then s.last = d end"
 local PAGE_PLACE = '			local btnLabel = W.Lf("Request summon · up to %s", money(hi))'
 local HOME_PRICE = '		local priceText = (lo and hi) and (lo == hi and money(hi) or W.Lf("up to %s", money(hi))) or ""'
-local RIDE_START = '	if d.key == myKey() then return nil, "self" end\n	if W.RideActive() then'
 local MACRO_START = "	local text, to = W.RequestWhisper(driverKey)"
 local PLAN_START = "		local plan = W.Booking.Plan(place, maxCopper)"
-local FINDING_CANCEL = '	safeScript(s.cancel, "OnClick", function() doCancel(false) end)\n	T.Tip(s.cancel, W.L["Cancel request"]'
-local FOUND_CANCEL = '	safeScript(s.cancel, "OnClick", function() doCancel(false) end)\n	-- (AU24-17, as AUD-190)'
 local CANCEL_START = "local function doCancel(whispered)\n	local rv = rideView()"
-local CANCEL_CLICK = "		if armed == nil and inCombat() and not overPill(self) then return end\n		doCancel(armed == \"whisper\")"
-local DRAWN_IN_FIGHT = "inCombat() and not why then"
-local HOME_IN_FIGHT = "			if inCombat() then\n				local why, _, limit = clickBlock(self, ap.place)"
-local DRAWN_CANCEL = "ui.screens and ui.screens[ui.screen] and ui.screens[ui.screen].cancel and ui.screens[ui.screen].cancel:IsVisible()"
-local IN_FIGHT_ASK = "	local why = requestBlock(key)\n	if not why then ride, why = call(W.RequestRide, key) end"
-local PLACE_IN_FIGHT_ASK = "	local why, _, limit = clickBlock(pill, place)\n	local ride"
+local FOUND_CANCEL = '		UI.Slot("cancel", s.cancel, cancellable(rv) and {} or nil)'
 
--- what the page showed is kept as it is drawn, and every way in compares with it
+-- the one compare (UI.StillTrue) and the ways that ask it
+local PLACE_RULE = '	if o.place and d.dest ~= o.place and not samePlace(d.dest, o.place) then return false, "place" end\n	if (N(d.price)'
+local PRICE_RULE = '	if (N(d.price) or 0) > o.price then return false, "price" end'
+local HOUSE_RULE = '	if o.house and not (type(W.GuildRideWith) == "function" and call(W.GuildRideWith, d) == true) then return false, "price" end\n'
+local COVER_RULE = '	if o.cover and liveCover(d) < o.cover then return false, "price" end\n'
+local BEFORE_CLICK = "	local ok, why, d, limit = stillTrue(rec)\n	if not ok then return nil, why end\n"
+local AFTER_CLICK = "			ride, why = sendRequest(armed.offer, limit)"
+local QUIET_START = "local function askQuietly(rec)"
+local QUIET_ASK = "	ride, why = sendRequest(rec.offer, limit)"
+local DRAWN_IN_FIGHT = "	if inCombat() then return (FIGHT[rec.name] or notNow)(rec) end"
+local STUCK = "	local button, rec, name, x, y = drawnUnder(b)"
+local COVER_ASKED = "	if not button or coverOver(button, x, y) then"
+
+-- what a place's page showed is kept as it is drawn
 local SHOWN = {
-	after(CONFIRM, PAGE_DRIVER, "		W.shownOffer = d and { key = d.key, price = d.price, dest = d.dest } or nil"),
 	after(CONFIRM, PAGE_PLACE, "			W.shownOffer = { place = place, max = hi, first = drivers[1].key }"),
 	after(CONFIRM, HOME_PRICE, "		W.shownOffer = hi and { place = selected, max = hi, first = plan and plan.drivers[1] and plan.drivers[1].key } or nil"),
 }
-local REFUSE = [[
-	if d.key == myKey() then return nil, "self" end
-	local o = W.shownOffer
-	if o and o.key == d.key and (d.price > o.price or d.dest ~= o.dest) then return nil, "changed" end
-	if W.RideActive() then]]
-local OTHER_DRIVER = "	for k, d in pairs(W.drivers) do if k ~= key and d.state == \"open\" then key = k break end end\n"
-local DRAWN_ASK = "			local ride, no = call(W.RequestRide, ui.confirmKey)"
 local function shown(...)
 	local out = {}
 	for _, e in ipairs(SHOWN) do out[#out + 1] = e end
@@ -62,28 +59,30 @@ return {
 	---------------------------------------------------------------------------
 	-- What is shown is what is asked for
 	---------------------------------------------------------------------------
-	{ name = "a driver's page compares with what it showed", fix = true, proves = list(each("shown-page-price shown-page-place", "before after stuck drawn")),
-		edits = shown(swap(RIDES, RIDE_START, REFUSE), before(RIDES, MACRO_START, [[
-	local o, live = W.shownOffer, W.drivers[driverKey]
-	if o and live and o.key == live.key and (live.price > o.price or live.dest ~= o.dest) then return nil end]])) },
-	{ name = "half of that: the request is refused, the whisper of the old offer still goes", proves = list(each("shown-page-price shown-page-place", "before after")),
-		edits = shown(swap(RIDES, RIDE_START, REFUSE), before(RIDES, MACRO_START, [[
-	local o, live = W.shownOffer, W.drivers[driverKey]
-	if o and live and o.key == live.key then return "/w " .. W.MacroName(live.name) .. " WTB summon to " .. o.dest .. " for " .. W.Money(o.price) end]])) },
+	{ name = "a driver's price is not compared (2.9.5)", proves = list(each("shown-page-price", "before after stuck drawn") .. each("unread-page", "after stuck drawn")),
+		edits = { swap(SECURE, PRICE_RULE, "") } },
+	{ name = "a driver's place is not compared (2.9.5)", proves = list(each("shown-page-place", "before after stuck drawn")),
+		edits = { swap(SECURE, PLACE_RULE, "	if (N(d.price)") } },
+	{ name = "on the house: nobody asks whether it still is", proves = list(each("shown-page-house", "before after stuck drawn")),
+		edits = { swap(SECURE, HOUSE_RULE, "") } },
+	{ name = "a raincheck: nobody asks whether it is still good", proves = list(each("shown-page-cover", "before after stuck drawn")),
+		edits = { swap(SECURE, COVER_RULE, "") } },
+	{ name = "half of that: the request is refused, the whisper of the live offer still goes", proves = list("shown-page-price-before shown-page-place-before "
+			.. "shown-page-house-before shown-page-cover-before"),
+		edits = { swap(SECURE, BEFORE_CLICK, (BEFORE_CLICK:gsub("return nil, why end", "\n		if not rec.offer.key then return nil, why end\n		d = UI.Driver(rec.offer.key)\n	end"))) } },
+	{ name = "nobody waits until the new price can have been read", proves = list(each("unread-page unread-place unread-home", "after stuck drawn")),
+		edits = { swap(SECURE, "local UNREAD = 0.5", "local UNREAD = 0") } },
 	{ name = "a place's booking goes up to the limit in Settings (2.9.5)", proves = list(each("shown-place-price shown-place-driver shown-home-price "
-			.. "shown-home-driver", "before after stuck drawn") .. "later-place later-home"),
-		edits = { swap(SECURE, "	local shown = button and N(button.shownMax)", "	local shown = nil") } },
+			.. "shown-home-driver", "before after stuck drawn") .. each("favourite-place favourite-home", "after stuck drawn") .. "later-place later-home"),
+		edits = { swap(SECURE, "	if why or not max or max >= limit then return why, plan, limit end", "	do return why, plan, limit end") } },
 	{ name = "the button names the lowest price, the booking goes up to the highest", proves = list("limit-place limit-home"),
 		edits = { swap(CONFIRM, PAGE_PLACE, '			local btnLabel = W.Lf("Request summon · up to %s", money(lo))'),
 			swap(CONFIRM, HOME_PRICE, '		local priceText = lo and W.Lf("up to %s", money(lo)) or ""') } },
 	{ name = "a click on a driver's page books whoever goes there", proves = list("better-page-after halves-page reach-page fresh-page"),
-		edits = { swap(SECURE, "			local ride, why = call(W.RequestRide, armed)",
-			"			local ride, why = call(W.Booking.Start, (W.drivers[armed] or {}).dest, placeMaxCopper())") } },
+		edits = { swap(SECURE, AFTER_CLICK, "			ride, why = call(W.Booking.Start, armed.offer.place, placeMaxCopper())") } },
 	{ name = "in a fight a driver's page asks another open driver", proves = list("better-page-stuck better-page-drawn fresh-page"),
-		edits = {
-			swap(SECURE, IN_FIGHT_ASK, OTHER_DRIVER .. IN_FIGHT_ASK),
-			swap(CONFIRM, DRAWN_ASK, "			local key = ui.confirmKey\n" .. OTHER_DRIVER .. "			local ride, no = call(W.RequestRide, key)"),
-		} },
+		edits = { swap(SECURE, QUIET_ASK, "	local key = rec.offer.key\n	for k, d in pairs(W.drivers) do if key and k ~= key and d.state == \"open\" then key = k break end end\n"
+			.. "	if ok then ride, why = sendRequest(key and { key = key } or rec.offer, limit) end") } },
 	{ name = "the whisper goes to another open driver than the request", proves = list("better-page-after better-place-after better-home-after "
 			.. "halves-page halves-place halves-home fresh-page fresh-place fresh-home reach-page reach-place reach-home row-opens"),
 		edits = { before(RIDES, MACRO_START, "	for k, d in pairs(W.drivers) do if k ~= driverKey and d.state == \"open\" then driverKey = k break end end") } },
@@ -96,23 +95,14 @@ return {
 
 	-- the player picks another offer
 	{ name = "the invisible Request stays with the first offer it was used for", proves = list(each("switch-page switch-place switch-home", "after")),
+		edits = { swap(SECURE, "		local o = rec.offer\n		local macro\n", "		self.bound = self.bound or rec.offer\n		local o = self.bound\n		local macro\n") } },
+	{ name = "in a fight Request stays with the driver or place it was laid for", proves = list(each("switch-page switch-place switch-home", "stuck drawn")),
 		edits = {
-			swap(SECURE, "		local key = ui.confirmKey\n		local why, d = requestBlock(key)", "		self.bound = self.bound or ui.confirmKey\n		local key = self.bound\n		local why, d = requestBlock(key)"),
-			after(SECURE, "		local button, place = activePlaceTarget()", "		self.boundTo = self.boundTo or place\n		place = place and self.boundTo"),
+			swap(SECURE, "	local sheetUp = modalSheetUp()", "	for _, x in pairs(Slots.recs) do x.laid = x.offer end\n	local sheetUp = modalSheetUp()"),
+			after(SECURE, QUIET_START, "	if rec.laid then rec = { name = rec.name, offer = rec.laid, button = rec.button } end"),
 		} },
-	{ name = "in a fight Request stays with the driver or place it was laid for", proves = list(each("switch-page switch-place", "stuck drawn")),
-		edits = {
-			after(SECURE, "	local sheetUp = modalSheetUp()", "	ui.boundKey, ui.boundPlace = ui.confirmKey, ui.placeName"),
-			swap(SECURE, IN_FIGHT_ASK, "	key = ui.boundKey or key\n" .. IN_FIGHT_ASK),
-			swap(CONFIRM, DRAWN_ASK, "			local ride, no = call(W.RequestRide, ui.boundKey or ui.confirmKey)"),
-			swap(SECURE, "				combatPlaceRequest(self, ui.placeName)", "				combatPlaceRequest(self, ui.boundPlace or ui.placeName)"),
-			swap(CONFIRM, "				local ride, no = call(W.Booking.Start, ui.placeName, limit)", "				local ride, no = call(W.Booking.Start, ui.boundPlace or ui.placeName, limit)"),
-		} },
-	{ name = "in a fight Summon me stays with the tile picked before", proves = list(each("switch-home", "stuck drawn")),
-		edits = { swap(SECURE, "	ui.armedPlace = { button = button, place = place }",
-			"	if not (inCombat() and ui.armedPlace and ui.armedPlace.button == button) then ui.armedPlace = { button = button, place = place } end") } },
 	{ name = "a page that refuses every change of the price, better ones too", proves = list(each("better-page", "after stuck drawn")),
-		edits = shown(swap(RIDES, RIDE_START, (REFUSE:gsub("d%.price > o%.price", "d.price ~= o.price")))) },
+		edits = { swap(SECURE, PRICE_RULE, (PRICE_RULE:gsub(">", "~="))) } },
 	{ name = "a place's page that refuses when another driver is first in line", proves = list(each("better-place better-home", "after stuck drawn")),
 		edits = shown(after(RIDES, PLAN_START,
 			"		if W.shownOffer and W.shownOffer.first and plan.drivers[1] and plan.drivers[1].key ~= W.shownOffer.first then return nil, \"changed\" end")) },
@@ -138,11 +128,11 @@ return {
 			swap(RIDES, "	elseif booking.active then bookingStop(\"cancelled\") end", "	end"),
 		} },
 	{ name = "the invisible Cancel does nothing in a fight", proves = list(each("cancel-hop cancel-ask cancel-yes cancel-ride", "stuck")
-			.. "words-finding-de-stuck words-finding-ru-stuck status-tried"),
-		edits = { swap(SECURE, CANCEL_CLICK, "		if armed == nil and inCombat() then return end\n		doCancel(armed == \"whisper\")") } },
+			.. "words-finding-de-stuck words-finding-ru-stuck status-tried cancel-later-stuck edge-cancel-stuck"),
+		edits = { after(SECURE, STUCK, "	if b.slot == \"cancel\" then return end") } },
 	{ name = "the drawn Cancel does nothing in a fight", proves = list(each("cancel-hop cancel-ask cancel-yes", "drawn")
-			.. "words-finding-de-drawn words-finding-ru-drawn fresh-page fresh-place fresh-home cancel-next-home"),
-		edits = { swap(RIDE, FINDING_CANCEL, '	safeScript(s.cancel, "OnClick", function() if not inCombat() then doCancel(false) end end)\n	T.Tip(s.cancel, W.L["Cancel request"]') } },
+			.. "words-finding-de-drawn words-finding-ru-drawn fresh-page fresh-place fresh-home cancel-next-home edge-cancel-drawn"),
+		edits = { swap(SECURE, DRAWN_IN_FIGHT, "	if inCombat() and rec.name == \"cancel\" then return end\n" .. DRAWN_IN_FIGHT) } },
 	{ name = "the cancel whisper goes to the driver asked first", proves = { "cancel-hop-after" },
 		edits = {
 			after(RIDES, "		booking.token = booking.token + 1\n		local r = askNext(booking.token)", "		W.firstAsked = r and r.driver"),
@@ -156,8 +146,8 @@ return {
 		edits = { after(SECURE, CANCEL_START, "	local b = bookingState()\n	if b and b.active and b.asking ~= b.list[1] and #b.declined == 0 then return end") } },
 	{ name = "a silent driver is not told that the booking moves on", proves = list(each("cancel-silent", "after stuck drawn")),
 		edits = { swap(RIDES, '		W.SendTo(r.addr, "C", r.id)\n		bookingAdvanceOrEnd(r, "timeout", nil)', '		bookingAdvanceOrEnd(r, "timeout", nil)') } },
-	{ name = "the ride's page made in a fight has a dead Cancel", proves = { "cancel-later-drawn" },
-		edits = { swap(RIDE, FOUND_CANCEL, '	if not (InCombatLockdown and InCombatLockdown()) then safeScript(s.cancel, "OnClick", function() doCancel(false) end) end\n	-- (AU24-17, as AUD-190)') } },
+	{ name = "the ride's page made in a fight has a dead Cancel", proves = { "cancel-later-drawn", "cancel-later-stuck" },
+		edits = { swap(RIDE, FOUND_CANCEL, '		if not (InCombatLockdown and InCombatLockdown()) then UI.Slot("cancel", s.cancel, cancellable(rv) and {} or nil) end') } },
 	{ name = "the cancel whisper is never sent", proves = list("cancel-ask-after cancel-hop-after cancel-yes-after cancel-ride-after cancel-silent-after "
 			.. "cancel-invited-after reach-cancel-finding reach-cancel-found reload-ride driver-fights-cancelled"),
 		edits = { swap(SECURE, "		local macro = rv and cancelMacro(rv)", "		local macro = nil") } },
@@ -168,12 +158,12 @@ return {
 	{ name = "a driver does nothing with a Cancel", proves = list(each("cancel-ask cancel-hop cancel-yes cancel-ride cancel-silent", "after stuck drawn")
 			.. "cancel-moved cancel-sliding cancel-next-home"),
 		edits = { after(REQUESTS, "local function heardCancel(key, f)", "	if true then return end") } },
-	{ name = "a stuck Request over a drawn Cancel cancels", fix = true, proves = list("cancel-next-page cancel-next-place"),
-		edits = { swap(SECURE, "		elseif inCombat() then\n			local ap = ui.armedPlace", "		elseif inCombat() and " .. DRAWN_CANCEL
-			.. " then doCancel(false)\n		elseif inCombat() then\n			local ap = ui.armedPlace") } },
-	{ name = "a stuck Cancel cancels whenever a Cancel is drawn", fix = true, proves = list("cancel-later-stuck"),
-		edits = { swap(SECURE, CANCEL_CLICK, "		if armed == nil and inCombat() and not overPill(self) and not (" .. DRAWN_CANCEL
-			.. ") then return end\n		doCancel(armed == \"whisper\")") } },
+	{ name = "a stuck button acts only for the slot it was laid for (2.9.5)", proves = list("cancel-next-page cancel-next-place request-next-page request-next-place"),
+		edits = { after(SECURE, STUCK, "	if rec and rec.name ~= b.slot then return end") } },
+	{ name = "a stuck button acts only on the drawn button it was laid on (2.9.5)", proves = list("cancel-later-stuck cancel-next-page request-next-page"),
+		edits = { after(SECURE, STUCK, "	if button ~= b.pill then return end") } },
+	{ name = "the invisible Cancel stays where a card lies over its button", proves = { "edge-cancel-quiet" },
+		edits = { swap(SECURE, "	if target and coverOver(target, nil, nil, said) then return nil end\n", "") } },
 	{ name = "Cancel waits for a drag that never ended", proves = { "cancel-moved" }, edits = { after(SECURE, CANCEL_START, "	if ui.moving then return end") } },
 	{ name = "Cancel waits for the page to stop sliding", proves = { "cancel-sliding" },
 		edits = { after(SECURE, CANCEL_START, "	if now() < (N(ui.animUntil) or 0) then return end") } },
@@ -194,7 +184,7 @@ return {
 	{ name = "a long place makes Request higher", proves = list(each("words-moved-de words-moved-ru", "stuck drawn")),
 		edits = { after(CONFIRM, PAGE_DRIVER, "		s.request:SetHeight(T.MAIN.h + ((d and #W.PlaceLabel(d.dest) > 12) and 14 or 0))") } },
 	{ name = "in another language a place's Request is dead in a fight", proves = list("words-place-de-drawn words-place-ru-drawn"),
-		edits = { after(CONFIRM, '	safeScript(s.request, "OnClick", function(self)', "		if inCombat() and W.Locale.Active() and ui.placeName and not ui.confirmKey then return end") } },
+		edits = { after(SECURE, "function slotClick(rec)", "	if inCombat() and W.Locale.Active() and rec.offer and rec.offer.place and not rec.offer.key then return end") } },
 	{ name = "Cancel goes up as the ride goes on", proves = list(each("words-joined-de words-joined-ru", "stuck drawn")),
 		edits = { after(RIDE, "		setShown(s.cancel, cancellable(rv))",
 			"		s.cancel:ClearAllPoints() s.cancel:SetPoint(\"BOTTOMLEFT\", s.cancel:GetParent(), \"BOTTOMLEFT\", PAD, T.MAIN.foot + T.MAIN.h + (rv.rank > 2 and 24 or 8))") } },
@@ -209,36 +199,32 @@ return {
 	---------------------------------------------------------------------------
 	-- A page first opened in a fight; both halves of a request
 	---------------------------------------------------------------------------
-	{ name = "the drawn Request does nothing in a fight", proves = list("fresh-page fresh-place " .. each("better-page better-place", "drawn")
-			.. each("words-request-de words-request-ru", "drawn")),
-		edits = { swap(CONFIRM, DRAWN_IN_FIGHT, "false then", 2) } },
-	{ name = "the drawn Summon me does nothing in a fight", proves = list("fresh-home better-home-drawn words-tiles-de-drawn words-tiles-ru-drawn"),
-		edits = { swap(SECURE, HOME_IN_FIGHT, "			if inCombat() then\n				if ap then return end\n				local why, _, limit = clickBlock(self, ap.place)") } },
+	{ name = "the drawn Request does nothing in a fight", proves = list("fresh-page fresh-place fresh-home request-next-home " .. each("better-page better-place better-home", "drawn")
+			.. each("words-request-de words-request-ru words-tiles-de words-tiles-ru", "drawn")),
+		edits = { swap(SECURE, DRAWN_IN_FIGHT, "	if inCombat() and rec.name == \"request\" then return end\n" .. DRAWN_IN_FIGHT) } },
 	{ name = "the invisible Request does nothing in a fight", proves = list("better-page-stuck better-place-stuck better-home-stuck "
 			.. "words-request-de-stuck words-request-ru-stuck words-tiles-de-stuck words-tiles-ru-stuck"),
-		edits = {
-			swap(SECURE, IN_FIGHT_ASK, "	local why = \"offline\""),
-			swap(SECURE, PLACE_IN_FIGHT_ASK, "	local why, limit = \"offline\"\n	local ride"),
-		} },
-	{ name = "the drawn Request asks without a whisper out of a fight too", proves = list("halves-page halves-place"),
-		edits = { swap(CONFIRM, DRAWN_IN_FIGHT, "not why then", 2) } },
-	{ name = "the drawn Summon me asks without a whisper out of a fight too", proves = { "halves-home" },
-		edits = { swap(SECURE, HOME_IN_FIGHT, "			if true then\n				local why, _, limit = clickBlock(self, ap.place)") } },
+		edits = { after(SECURE, STUCK, "	if b.slot == \"request\" then return end") } },
+	{ name = "the drawn Request asks without a whisper out of a fight too", proves = list("halves-page halves-place halves-home"),
+		edits = { swap(SECURE, "		if coverOver(rec.button) or modalSheetUp() then return askQuietly(rec) end", "		if rec then return askQuietly(rec) end") } },
 	{ name = "Request whispers and sends no message", proves = list("fresh-page halves-page better-page-after reach-page row-opens ask-hands-over-tried"),
-		edits = { swap(SECURE, "			local ride, why = call(W.RequestRide, armed)", "			local ride, why = true, nil") } },
+		edits = { swap(SECURE, AFTER_CLICK, "			if armed.offer.key then ride = true else ride, why = sendRequest(armed.offer, limit) end") } },
 	{ name = "a place's Request whispers and sends no message", proves = list("fresh-place fresh-home halves-place halves-home better-place-after "
 			.. "better-home-after reach-place reach-home"),
-		edits = { swap(SECURE, "			local ride, why = call(W.Booking.Start, armed.place, armed.maxCopper)", "			local ride, why = true, nil") } },
+		edits = { swap(SECURE, AFTER_CLICK, "			if not armed.offer.key then ride = true else ride, why = sendRequest(armed.offer, limit) end") } },
 	{ name = "Open says nothing in a fight", proves = { "fresh-go" },
 		edits = { after("UI/Driver/Console.lua", "	safeScript(v.open, \"OnClick\", function()", "		if inCombat() then return end") } },
 	{ name = "Whisper says nothing in a fight", proves = { "fresh-heard" },
 		edits = { swap("UI/Rider/HeardRows.lua", 'if inCombat() then UI.Toast(WORDS.combat, "warn") end', "return r") } },
 	{ name = "Share says nothing in a fight", proves = { "fresh-share" },
-		edits = { swap("UI/Share.lua", 'st == "combat" and W.L["Share after combat"] or e.label', "e.label") } },
-	{ name = "another cure: in a fight a sheet comes up above the stuck button", fix = true, proves = list("sheet-page sheet-place sheet-cancel"),
-		edits = { after("UI/Bug.lua", "local function sheetLayer(win)", "	if W.InCombat() then return \"TOOLTIP\", 9000 end") } },
-	{ name = "a sheet blocks every invisible button, in a fight too", fix = true, proves = list("sheet-page sheet-place sheet-cancel"),
-		edits = { after(SECURE, "local function securePostClick(self, _, down)\n	if down then return end", "	if inCombat() and modalSheetUp() then return end") } },
+		edits = { swap("UI/Share.lua", 'st == "combat" and W.L["Share after combat"] or e.label', "e.label"),
+			swap("UI/Share.lua", 'if inCombat() then return UI.Toast(W.L["Share after combat"], "warn") end', "if inCombat() then return end") } },
+	{ name = "a stuck button doesn't ask what lies over the page (2.9.5)", proves = list("sheet-page sheet-place sheet-cancel edge-cancel-stuck"),
+		edits = { swap(SECURE, COVER_ASKED, "	if not button then") } },
+	{ name = "the invisible Share goes for the first pill, also under a sheet", proves = { "sheet-share" },
+		edits = { swap("UI/Share.lua", 'state(e) == "ok" and not UI.Covered(e.pill) then', 'state(e) == "ok" then') } },
+	{ name = "the big button keeps its place under a sheet or a card", proves = list(each("big-sheet big-card", "calm fight")),
+		edits = { swap("UI/Driver/Console.lua", 'if type(U.Covered) == "function" and U.Covered(ui.console.slot) then return nil end', "") } },
 
 	---------------------------------------------------------------------------
 	-- The first click

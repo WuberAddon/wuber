@@ -55,6 +55,22 @@ for _, name in ipairs({ "confirm", "place", "home" }) do
 	end)
 end
 
+-- The other way round: Cancel is stuck, and Request of the page opened next lies where it was.
+for _, name in ipairs({ "confirm", "place", "home" }) do
+	local screen = SCREENS[name]
+	A.attack("request-next-" .. screen.id, "Cancel is stuck in a fight; the ride is cancelled, then Request on " .. screen.name, function()
+		C.requestAfterCancel(screen)
+	end)
+end
+
+-- A small card over one end of Cancel: the rest of it still cancels.
+for _, way in ipairs({ "quiet", "stuck", "drawn" }) do
+	A.attack("edge-cancel-" .. way, "a card floats over the edge of Cancel; " .. way, function()
+		local S = C.booked(SCREENS.confirm)
+		C.cardOnEdge(S, screenOf(S).finding.cancel, T.ANITA, way)
+	end)
+end
+
 -- The fight began on the page that looks for a driver; the ride's page is made and drawn during it.
 for _, way in ipairs({ "stuck", "drawn" }) do
 	A.attack("cancel-later-" .. way, "the driver says yes during the fight, then Cancel on the ride's page; " .. way, function()

@@ -5,8 +5,12 @@
 --   Wuber Eats is built in, never shown in combat; the line is set only in the click itself from Eats.AdvertPlan).
 --   (2.9.2) WuberEatsTargetButton (which = "eatsTarget") over the Mage's "Target <buyer>" pill: "/target <buyer>" from
 --   Eats.TargetMacro, set only in the click, out of combat.
--- API: UI.SyncSecure, UI.ArmPlaceRequest, UI.RequestButtonState, UI.RequestButtonLine, UI.RequestMissed
--- Internals: BLOCK_TEXT, blockToast, buildSecure, clickBlock, combatRequest, doCancel, hideOverlays, requestBlock, requestMacro, settleLater,
+--   (3.0.0) Slots: a page says which button it drew for an act that asks, spends, casts or posts, and what that button shows
+--   (UI.Slot). Every way in then goes by what was shown (UI.StillTrue): the whisper made before the click, the request sent after
+--   it, an invisible button stuck in a fight, and the drawn button itself. UI.Cover says what lies over the page.
+-- API: UI.SyncSecure, UI.Slot, UI.StillTrue, UI.Cover, UI.Covered, UI.SlotButtons, UI.HoldSlots, UI.ReleaseSlots, UI.ArmPlaceRequest,
+--   UI.RequestButtonState, UI.RequestButtonLine, UI.RequestMissed
+-- Internals: BLOCK_TEXT, buildSecure, clickBlock, stuckClick, slotClick, doCancel, hideOverlays, requestBlock, requestMacro, settleLater,
 --   animHolds, mouseFoci, frameLabel, clickBlocker
 --   (an overlay whose pill moved looks again every 0.1 s for half a second, so it follows a rising sheet)
 -- Uses: UI.Kit
@@ -65,7 +69,10 @@ local BLOCK_TEXT = W.LWords(function() return {
 	here = W.L["You're already there"],
 	nobody = W.L["No open driver under your price limit"],
 	nonet = W.L["The network is unavailable"],
-	price = W.L["Their price has just changed."], -- (clickBlock) every driver now asks more than the button said
+	price = W.L["Their price has just changed."], -- (UI.StillTrue) dearer now than the button said
+	place = W.L["They have just moved to another place."],
+	driver = W.L["That has just changed. Look again."], -- another player, or another line, than the button said
+	under = W.L["Something lies over this button. Close it, then click again."],
 } end)
 
 local function placeMaxCopper()
@@ -118,23 +125,16 @@ local function placeBlock(place)
 end
 
 -- A click on a place's Request button: placeBlock, the plan and the booking's price limit. The rider agreed to the
--- highest price the button said when it was drawn (button.shownMax, set with its words by UI.Rider.Confirm and
--- UI.ArmPlaceRequest), so that is the limit for every driver asked, never more than the one in Settings; a button that
--- said no price keeps the Settings limit. "price": there are drivers, but all of them ask more than the button said.
-local function clickBlock(button, place)
+-- highest price the button said when it was drawn (max, copper), so that is the limit for every driver asked, never more
+-- than the one in Settings; a button that said no price keeps the Settings limit. "price": there are drivers, but all of
+-- them ask more than the button said.
+local function clickBlock(place, max)
 	local why, plan = placeBlock(place)
 	local limit = placeMaxCopper()
-	local shown = button and N(button.shownMax)
-	if why or not shown or shown >= limit then return why, plan, limit end
-	plan = placePlan(place, shown)
-	if not (plan and plan.drivers and #plan.drivers > 0) then return "price", plan, shown end
-	return nil, plan, shown
-end
-
--- Says why a click asked nobody; after a price change the button is drawn again with the price of now.
-local function blockToast(why, other)
-	UI.Toast(BLOCK_TEXT[why or ""] or other, "warn")
-	if why == "price" then UI.Refresh(true) end
+	if why or not max or max >= limit then return why, plan, limit end
+	plan = placePlan(place, max)
+	if not (plan and plan.drivers and #plan.drivers > 0) then return "price", plan, max end
+	return nil, plan, max
 end
 
 -- "/w Name-Surname text" checked: one line, a plain name, at most 255 bytes.
@@ -240,7 +240,7 @@ end
 local function isDescendant(frame, ancestor)
 	if not (frame and ancestor) then return false end
 	local cur = frame
-	for _ = 1, 20 do
+	for _ = 1, 40 do
 		if cur == ancestor then return true end
 		cur = type(cur.GetParent) == "function" and cur:GetParent() or nil
 		if not cur then break end
@@ -254,11 +254,14 @@ end
 -- (a sheet may start to move a frame after it opens), until the pill holds still.
 local SETTLE = 0.5
 local settling = false
+local lookUntil = 0 -- (3.0.0) a slot or a cover changed: looks go on until then, for a page that lays its button a moment later
+local settleLater
 local function onSettle()
 	settling = false
 	if UI.SyncSecure then UI.SyncSecure() end
+	if now() < lookUntil and not inCombat() then settleLater() end
 end
-local function settleLater()
+function settleLater()
 	if settling or type(W.After) ~= "function" then return end
 	settling = true
 	W.After(0.1, onSettle)
@@ -276,39 +279,6 @@ local function animHolds(which)
 	return true
 end
 
-local function armedPlaceTarget()
-	local ap = ui.armedPlace
-	if not (ap and ap.button and ap.place and ap.button:IsVisible() and not ap.button.inactive) then return nil end
-	local win = ui.win
-	if isDescendant(ap.button, win) then
-		if not (win and win:IsShown()) or ui.moving or ui.splashing or ui.settingsOpen or ui.closing or animHolds("request") then
-			return nil
-		end
-	end
-	if placeBlock(ap.place) then return nil end
-	return ap.button, ap.place
-end
-
-local function confirmActive()
-	local win = ui.win
-	return win and win:IsShown() and ui.tab == "Ride" and ui.screen == "confirm"
-		and not (ui.moving or ui.splashing or ui.settingsOpen or ui.closing or animHolds("request"))
-end
-
-local function activePlaceTarget()
-	if confirmActive() then
-		if ui.placeName and not ui.confirmKey then
-			if not placeBlock(ui.placeName) then
-				local scr = ui.screens and ui.screens.confirm
-				if scr and scr.request then return scr.request, ui.placeName end
-			end
-			return nil
-		end
-		if ui.confirmKey then return nil end
-	end
-	return armedPlaceTarget()
-end
-
 -- True while a modal sheet (Report a bug, Improve Wuber, netreport, Send feedback, Raincheck offer) is open over the window.
 local function modalSheetUp()
 	if ui.rcOffer ~= nil and type(ui.rcOffer.IsVisible) == "function" and ui.rcOffer:IsVisible() == true then
@@ -322,15 +292,347 @@ local function modalSheetUp()
 		or (type(B.FeedbackShown) == "function" and call(B.FeedbackShown) == true)
 end
 
--- What each overlay sits on, and whether it may be used now. The Drive tab's two (GO when
--- it would also post the advert, and the Advertise pill) come from Driver.lua.
-local function overlayTarget(which, sheetUp)
-	if sheetUp == true or (sheetUp == nil and modalSheetUp()) then return nil end
-	local win = ui.win
-	if which == "request" then
-		local placeBtn = activePlaceTarget()
-		if placeBtn then return placeBtn end
+---------------------------------------------------------------------------
+-- (3.0.0) Slots: which drawn button asks, spends, casts or posts now, and what it shows
+---------------------------------------------------------------------------
+-- UI.Slot(name, button, shown, why) -> on, why. Called in the redraw that sets the button's words, only for a button that is
+-- drawn; shown nil turns it off, with why for the player (a key of BLOCK_TEXT or words). shown is copied. The drawn button gets
+-- its click here: a page never writes one. A slot lets go of a button that is not on the screen, and takes one that has no
+-- place yet. Slots: request { key, price, place, house, cover } (a driver) or { place, max } (a place); cancel, go, advert,
+-- eats, scroll {}; eatsTarget { key, name }; heard { key, name, place, price }; kick { key, name }. share: UI.Share.Register.
+-- One record for each button: { button, name, offer = what it shows now or nil, why, was, wasUntil = what it showed before the
+-- offer got worse and until when that still counts }.
+local SLOT_KEY = { request = "request", cancel = "cancel", go = "go", advert = "advert", eats = "eats", eatsTarget = "eatsTarget",
+	heard = "heard", scroll = "scrollHop", kick = "scrollKick", share = "share" } -- slot name -> its invisible button in secure
+local NAME = { scrollHop = "scroll", scrollKick = "kick" } -- and back, where they differ
+local UNREAD = 0.5 -- seconds in which nobody can have read a new offer
+local Slots = { recs = {}, last = {}, said = {}, covers = {}, holds = {}, dirty = false } -- last: slot name -> the record said last
+
+-- a frame's edges on the screen in the game's own pixels: left, bottom, right, top; nil without a place
+local function edgesOf(f)
+	local l, b, w, h
+	if type(f.GetRect) == "function" then
+		l, b, w, h = f:GetRect()
+	else
+		l, b, w, h = f:GetLeft(), f:GetBottom(), f:GetWidth(), f:GetHeight()
 	end
+	l, b, w, h = N(l), N(b), N(w), N(h)
+	local k = N(f:GetEffectiveScale())
+	if not (l and b and w and h and k) or w <= 0 or h <= 0 or k <= 0 then return nil end
+	return l * k, b * k, (l + w) * k, (b + h) * k
+end
+
+local function standsOver(f, b)
+	local fr, br = KitMod.StrataRank(S(call(f.GetFrameStrata, f))), KitMod.StrataRank(S(call(b.GetFrameStrata, b)))
+	if fr ~= br then return fr > br end
+	return (N(call(f.GetFrameLevel, f)) or 0) > (N(call(b.GetFrameLevel, b)) or 0)
+end
+
+-- What lies over a button now: a visible cover that touches it (or is under the mouse at x, y) and stands above it. A cover
+-- never covers a button inside it. leaving false: a sheet on its way out no longer counts.
+local function coverOver(button, x, y, leaving)
+	if next(Slots.covers) == nil then return false end
+	local l, b, r, t = edgesOf(button)
+	if not l then return false end
+	for f in pairs(Slots.covers) do
+		if f:IsVisible() == true and not (leaving == false and f.open == false) and not isDescendant(button, f) and standsOver(f, button) then
+			local fl, fb, fr, ft = edgesOf(f)
+			if fl then
+				if x then
+					if x >= fl and x <= fr and y >= fb and y <= ft then return true end
+				elseif fl < r - 0.5 and fr > l + 0.5 and fb < t - 0.5 and ft > b + 0.5 then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
+-- UI.Covered(button) -> true | false: something that UI.Cover was told of lies over this button now.
+function UI.Covered(button)
+	if type(button) ~= "table" or type(button.IsVisible) ~= "function" or button:IsVisible() ~= true then return false end
+	return coverOver(button)
+end
+
+local function samePlayer(a, b)
+	if a == nil or b == nil then return false end
+	return a == b or (type(W.Key) == "function" and W.Key(a) == W.Key(b))
+end
+
+-- the raincheck of this driver's that a request would take along now: what it covers, in copper
+local function liveCover(d)
+	local RC = W.Raincheck
+	if type(RC) ~= "table" or type(RC.ForDriver) ~= "function" then return 0 end
+	if type(RC.Using) == "function" and call(RC.Using, d.key) ~= true then return 0 end
+	local id, cover = call(RC.ForDriver, d)
+	return id and N(cover) or 0
+end
+
+-- the rider whom Remove from group would remove now: the name the game knows
+local function kickName(key)
+	local _, name = call(W.Driver and W.Driver.ScrollKickTarget)
+	if samePlayer(name, key) then return name end
+	return nil
+end
+
+local function targetMacro()
+	local Ea = W.Eats
+	local macro = type(Ea) == "table" and S(call(Ea.TargetMacro)) or nil
+	if not macro or #macro > 255 or not macro:match("^/target %S") or macro:sub(9):find("[%c|;/\\%[%]]") then return nil end
+	return macro
+end
+
+-- Is what was shown still true? COMPARE[slot](shown) -> true, or false and why. No entry: that slot never compares.
+local COMPARE = {}
+
+-- a driver: the same one, at the same place, nothing dearer. -> true, nil, her view. A place: a driver at or under the highest
+-- price shown is left. -> true, nil, the plan, the booking's limit
+function COMPARE.request(o)
+	if not o.key then
+		local why, plan, limit = clickBlock(o.place, o.max)
+		return why == nil, why, plan, limit
+	end
+	local why, d = requestBlock(o.key)
+	if why then return false, why end
+	if o.place and d.dest ~= o.place and not samePlace(d.dest, o.place) then return false, "place" end
+	if (N(d.price) or 0) > o.price then return false, "price" end
+	if o.house and not (type(W.GuildRideWith) == "function" and call(W.GuildRideWith, d) == true) then return false, "price" end
+	if o.cover and liveCover(d) < o.cover then return false, "price" end
+	return true, nil, d
+end
+
+function COMPARE.heard(o)
+	local H = W.Heard
+	if type(H) ~= "table" or not H.On() then return false, "off" end
+	for _, row in ipairs(H.List()) do
+		if samePlayer(row.key, o.key) then
+			if o.place and row.place ~= o.place and not samePlace(row.place, o.place) then return false, "place" end
+			local price = N(row.price)
+			if price and (not o.price or price > o.price) then return false, "price" end
+			return true
+		end
+	end
+	return false, "driver"
+end
+
+function COMPARE.kick(o)
+	if kickName(o.key) then return true end
+	return false, "driver"
+end
+
+function COMPARE.eatsTarget(o)
+	local macro = targetMacro()
+	if macro and samePlayer(macro:sub(9), o.key) then return true end
+	return false, "driver"
+end
+
+-- The record a slot belongs to now: on the screen and on; the one said last when there are two.
+local function activeRec(name)
+	local rec = Slots.last[name]
+	if rec and rec.name == name and rec.offer and rec.button:IsVisible() == true then return rec end
+	local best
+	for _, x in pairs(Slots.recs) do
+		if x.name == name and x.offer and x.button:IsVisible() == true and (not best or x.serial > best.serial) then best = x end
+	end
+	return best
+end
+
+-- UI.StillTrue(name, shown, reached) -> true | false, why: "driver", "price", "place", "covered", "off" or one of today's reasons.
+-- The one question all four ways in ask. reached: the click arrived at the drawn button itself, so nothing lay over it there.
+-- (After why, for the click itself: the driver's view, or the plan and the booking's limit.)
+function UI.StillTrue(name, shown, reached)
+	if not SLOT_KEY[name] or type(shown) ~= "table" then return false, "off" end
+	if not reached then
+		local rec = activeRec(name)
+		if rec and coverOver(rec.button) then return false, "covered" end
+	end
+	if not COMPARE[name] then return true end
+	return COMPARE[name](shown)
+end
+
+-- The question for one button's record: what it shows now, and for half a second after that got worse also what it showed
+-- before, because nobody can have read the new words yet.
+local function stillTrue(rec)
+	local ok, why, d, limit = UI.StillTrue(rec.name, rec.offer, true)
+	if not ok then return false, why end
+	if rec.was and now() < rec.wasUntil then
+		ok, why, d, limit = UI.StillTrue(rec.name, rec.was, true)
+		if not ok then return false, why end
+	end
+	return true, nil, d, limit
+end
+
+-- what a page said, copied into this file's own table; nil and why when it can't be a slot
+local function copyOffer(name, shown)
+	if type(shown) ~= "table" then return nil, "shown is no table" end
+	local o = { key = S(shown.key), name = S(shown.name), place = S(shown.place), price = N(shown.price), max = N(shown.max),
+		house = shown.house == true or nil, cover = N(shown.cover) }
+	if o.cover and o.cover <= 0 then o.cover = nil end
+	if name == "request" then
+		if o.key and not o.price then return nil, "a driver without her price" end
+		if not o.key and not o.place then return nil, "no driver and no place" end
+	elseif (name == "heard" or name == "kick" or name == "eatsTarget") and not o.key then
+		return nil, "no player"
+	end
+	return o
+end
+local FIELDS = { "key", "name", "place", "price", "max", "house", "cover" }
+local function sameOffer(a, b)
+	if a == b then return true end
+	if not (a and b) then return false end
+	for _, k in ipairs(FIELDS) do if a[k] ~= b[k] then return false end end
+	return true
+end
+
+-- Did the shown offer get worse for the player, for the same driver, seller or place? Another one is the player's own pick;
+-- under Remove from group and Target it is another player under the same button.
+local function worse(name, old, new)
+	if name == "kick" or name == "eatsTarget" then return not samePlayer(old.key, new.key) end
+	if name ~= "request" and name ~= "heard" then return false end
+	if old.key or new.key then
+		if not samePlayer(old.key, new.key) then return false end
+		return (old.place ~= new.place and not samePlace(old.place, new.place)) or (new.price or 0) > (old.price or 0)
+			or (old.house and not new.house) or (old.cover or 0) > (new.cover or 0)
+	end
+	if old.place ~= new.place and not samePlace(old.place, new.place) then return false end
+	return (new.max or placeMaxCopper()) > (old.max or placeMaxCopper())
+end
+
+-- something about the slots changed: the invisible buttons are laid again in the next frame, and looked at for half a second
+local waiting = false
+local function layAgain()
+	Slots.dirty = true
+	lookUntil = now() + SETTLE
+	if waiting or inCombat() then return end
+	waiting = true
+	W.After(0, function()
+		waiting = false
+		if inCombat() then return end
+		if Slots.dirty and UI.SyncSecure then UI.SyncSecure() end
+		settleLater()
+	end)
+end
+
+local slotClick -- (below)
+local function hookSlot(rec)
+	local b = rec.button
+	if type(b.HookScript) ~= "function" then return end
+	b:HookScript("OnShow", function()
+		-- back on the screen: a page just opened, so its first click counts. Hidden and shown in one redraw is no opening.
+		if rec.hidAt ~= now() then rec.cameAt, rec.was, rec.left = now(), nil, nil end
+		W.Safe("slot", layAgain)
+	end)
+	b:HookScript("OnHide", function()
+		rec.hidAt = now()
+		W.Safe("slot", layAgain)
+	end)
+	b:HookScript("OnClick", function() W.Safe("slot click", slotClick, rec) end)
+end
+
+local serial = 0
+function UI.Slot(name, button, shown, why)
+	if not SLOT_KEY[name] or name == "share" or type(button) ~= "table" or type(button.IsVisible) ~= "function" then
+		W.Error("UI.Slot", "no such slot, or no button: " .. tostring(name))
+		return false, "slot"
+	end
+	local offer
+	if shown ~= nil then
+		local bad
+		offer, bad = copyOffer(name, shown)
+		local f = button
+		for _ = 1, 40 do
+			if type(f) ~= "table" then break end
+			if f.wuberListed then offer, bad = nil, "a slot's button never stands in a list" break end
+			f = type(f.GetParent) == "function" and f:GetParent() or nil
+		end
+		if bad then
+			W.Error("UI.Slot", name .. ": " .. bad)
+			why = "off"
+		end
+	end
+	local rec = Slots.recs[button]
+	if not rec then
+		rec = { button = button, name = name, serial = 0 }
+		Slots.recs[button] = rec
+		hookSlot(rec)
+	elseif rec.name ~= name then
+		if not offer then return false, why or "off" end -- (another slot has this button now)
+		rec.name, rec.offer, rec.was, rec.left = name, nil, nil, nil
+	end
+	if offer then Slots.said[name] = true end
+	local t = now()
+	if not sameOffer(rec.offer, offer) then
+		local held = rec.was and t < rec.wasUntil and rec.was or nil
+		if offer then
+			local old = held or rec.offer or (rec.left and t < rec.leftUntil and rec.left) or nil
+			-- (a button that was not on the screen, or only came in this frame, showed nobody the old offer)
+			local seen = rec.cameAt ~= t and (button:IsVisible() == true or rec.hidAt == t)
+			if old and seen and worse(name, old, offer) then
+				rec.was, rec.wasUntil = old, t + UNREAD
+			else
+				rec.was = nil
+			end
+			rec.left = nil
+		else
+			-- off for this redraw: what it showed is remembered as long as nobody can have read what comes next
+			rec.left, rec.leftUntil, rec.was = held or rec.offer, t + UNREAD, nil
+		end
+		rec.offer = offer
+		layAgain()
+	end
+	rec.why = not offer and why or nil
+	if offer and Slots.last[name] ~= rec then
+		Slots.last[name] = rec
+		layAgain()
+	end
+	if offer then
+		serial = serial + 1
+		rec.serial = serial
+	end
+	return offer ~= nil, not offer and (why or "off") or nil
+end
+
+-- until when a hold keeps the slots off (UI.HoldSlots); 0 for none
+local function holdUntil()
+	local last = 0
+	for owner, at in pairs(Slots.holds) do
+		if at <= now() then Slots.holds[owner] = nil else last = math.max(last, at) end
+	end
+	return last
+end
+
+-- the window is not there for a click now, or something moves (ui.*); a button outside of it minds the holds only
+local function windowBusy(which)
+	local win = ui.win
+	return not (win and win:IsShown()) or ui.moving or ui.splashing or ui.settingsOpen or ui.closing or animHolds(which)
+end
+
+-- the drawn button of a slot that a page has said (UI.Slot), when its invisible button may lie on it now
+local function slotTarget(which)
+	local rec = activeRec(NAME[which] or which)
+	if not rec then return nil end
+	local b, o = rec.button, rec.offer
+	if b.inactive then return nil end
+	if isDescendant(b, ui.win) then
+		if windowBusy(which) then return nil end
+	elseif which ~= "request" and holdUntil() > now() then
+		return nil
+	end
+	if which == "request" then
+		if o.key and requestBlock(o.key) or not o.key and placeBlock(o.place) then return nil end
+	elseif which == "cancel" then
+		local bs = bookingState()
+		if not (cancellable(rideView()) or (bs and bs.active)) then return nil end
+	end
+	return b
+end
+
+-- What each overlay sits on, and whether it may be used now. The Drive tab's two (GO when
+-- it would also post the advert, and the Advertise pill) come from Driver.lua. (3.0.0) A slot that a page has said is asked
+-- first (slotTarget); the rest of this list is for the pages that don't say theirs yet.
+local function oldTarget(which)
+	local win = ui.win
 	if which == "share" then
 		-- the visible share pill of the current page or standalone card (UI.Share: flex, wrapped, cut, rank)
 		if win and win:IsShown() and (ui.moving or ui.splashing or ui.settingsOpen or ui.closing or now() < ui.animUntil) then
@@ -389,19 +691,17 @@ local function overlayTarget(which, sheetUp)
 		local pill = call(Sh.Target)
 		return pill
 	end
-	if ui.tab ~= "Ride" then return nil end
-	local scr = ui.screens and ui.screens[ui.screen]
-	if not scr then return nil end
-	if which == "request" then
-		if ui.screen ~= "confirm" or not ui.confirmKey then return nil end
-		if requestBlock(ui.confirmKey) then return nil end
-		return scr.request
-	else
-		local rv = rideView()
-		local bs = bookingState()
-		if not (cancellable(rv) or (bs and bs.active)) then return nil end
-		return scr.cancel
-	end
+	return nil
+end
+
+local function overlayTarget(which, sheetUp)
+	if sheetUp == true or (sheetUp == nil and modalSheetUp()) then return nil end
+	local said = Slots.said[NAME[which] or which] == true
+	local target
+	if said then target = slotTarget(which) else target = oldTarget(which) end
+	-- (a page that doesn't say its slots yet gets its button back as its sheet begins to close, as before 3.0.0)
+	if target and coverOver(target, nil, nil, said) then return nil end
+	return target
 end
 
 -- (settleLater: above, before overlayTarget, which uses it)
@@ -533,72 +833,209 @@ local function placeOverlay(b, pill)
 	end
 end
 
--- (red-team a) an overlay the fight left up (it cannot be hidden or moved then) may be over nothing now: the window shut,
--- another page opened, or the window was dragged away. Its click acts only while the pill it was laid over is still
--- on the screen AND still where the overlay lies (the place placeOverlay saw: b.sig).
-local function overPill(b)
-	local pill = b.pill
-	if not (pill and pill:IsVisible() == true) then return false end
-	local l, bt, w, h
-	if type(pill.GetRect) == "function" then
-		l, bt, w, h = pill:GetRect()
-		l, bt, w, h = N(l), N(bt), N(w), N(h)
-	else
-		l, bt = N(pill:GetLeft()), N(pill:GetBottom())
-		w, h = N(pill:GetWidth()), N(pill:GetHeight())
+---------------------------------------------------------------------------
+-- (3.0.0) The clicks of a slot that no macro runs for: on the drawn button, and on an invisible one stuck in a fight
+---------------------------------------------------------------------------
+
+-- lets go of what keeps the invisible buttons off (a drag the game never ended, the splash, an animation, a hold) and lays them
+local function heal()
+	local win = ui.win
+	if ui.moving and win then
+		ui.moving = false
+		pcall(win.StopMovingOrSizing, win)
+		W.Fire("WINDOW_DRAG", false)
 	end
-	local pe, ue = N(pill:GetEffectiveScale()), N(UIParent:GetEffectiveScale())
-	if not (l and bt and w and h and pe and ue) or ue <= 0 then return false end
-	local ox, oy = KitMod.ScreenOrigin()
-	return b.sig == overlaySig(l, bt, w, h, pe / ue, ox, oy)
+	if ui.splashing and UI.EndSplash then W.Safe("splash", UI.EndSplash) end
+	for owner in pairs(Slots.holds) do Slots.holds[owner] = nil end
+	ui.animUntil = 0
+	if UI.SyncSecure then UI.SyncSecure() end
 end
 
--- A click on the Request overlay in a fight. The overlay is put away as a fight begins (UI.Window),
--- but if the lockdown came first it stays over the pill with an empty macro (nothing protected runs).
--- Book as the pill does in a fight (UI.Rider.Confirm): the request goes, the whisper doesn't. Only
--- while the open card's own Request pill is under it, for a driver who can still be asked;
--- W.RequestRide sends nothing again for a ride already asked for, so one click is one request.
-local function combatPlaceRequest(b, place)
-	local pill = b.pill
-	if not (place and pill and overPill(b) and pill:IsVisible() and not pill.inactive) then
-		UI.Toast(W.L["Can't request in combat"], "warn")
+-- A click that asks nobody says why, and the page draws what is true now; another offer at once: the player can read it from here
+-- on, and UNREAD counts from its redraw. sending: the offer held, the request itself failed.
+local function refuse(why, sending)
+	if why == "covered" then
+		if UI.SyncSecure then UI.SyncSecure() end
 		return
 	end
-	if isDescendant(pill, ui.win) and not (ui.win and ui.win:IsShown() and not (ui.closing or ui.settingsOpen or ui.moving)) then
-		UI.Toast(W.L["Can't request in combat"], "warn")
-		return
-	end
-	local why, _, limit = clickBlock(pill, place)
+	UI.Toast(BLOCK_TEXT[why or ""] or sending and W.L["Couldn't send the request"] or W.L["Can't request right now"], "warn")
+	if (why == "price" or why == "place" or why == "driver") and UI.RefreshNow then UI.RefreshNow() end
+	UI.Refresh(true)
+end
+
+-- the request itself, for what was shown: the driver by her key, or the place with the booking's limit. -> the ride, or nil and why
+local function sendRequest(o, limit)
+	if o.key then return call(W.RequestRide, o.key) end
+	return call(W.Booking.Start, o.place, limit)
+end
+
+-- Asks without the whisper: in a fight, and out of one when something lies over the button's edge.
+local function askQuietly(rec)
+	local ok, why, _, limit = stillTrue(rec)
+	if not ok then return refuse(why) end
 	local ride
-	if not why then ride, why = call(W.Booking.Start, place, limit) end
-	if not ride then
-		blockToast(why, W.L["Couldn't send the request"])
-		return
-	end
-	UI.Toast(W.L["Request sent. No whisper in combat."], "info")
+	ride, why = sendRequest(rec.offer, limit)
+	if not ride then return refuse(why, true) end
+	if inCombat() then UI.Toast(W.L["Request sent. No whisper in combat."], "info") end
 	ui.manual = "home"
 	UI.Refresh(true)
 end
 
-local function combatRequest(b)
-	local key, win = ui.confirmKey, ui.win
-	local scr = ui.screens and ui.screens.confirm
-	local pill = scr and scr.request
-	if not (key and pill and b.pill == pill and overPill(b) and ui.tab == "Ride" and ui.screen == "confirm" and win and win:IsShown()
-		and pill:IsVisible() and not pill.inactive and not (ui.closing or ui.settingsOpen or ui.moving)) then
-		UI.Toast(W.L["Can't request in combat"], "warn")
+local function planner(which)
+	if which == "eats" then return W.Eats end
+	return W.Driver
+end
+-- the advert buttons' own words and acts (UI.Driver, W.Eats); plan nil: no line went out with this click
+local function advertClicked(which, plan)
+	local P = planner(which)
+	if type(P) == "table" and type(P.AdvertClicked) == "function" then call(P.AdvertClicked, which, plan) end
+end
+
+-- in a fight, each slot's own act: only Request and Cancel work then
+local FIGHT = {
+	request = askQuietly,
+	cancel = function() doCancel(false) end,
+	go = function() advertClicked("go") end,
+	advert = function() advertClicked("advert") end,
+	eats = function() UI.Toast(W.L["Not in combat."], "warn") end,
+	eatsTarget = function()
+		local Ea = W.Eats
+		if type(Ea) == "table" and type(Ea.TargetClicked) == "function" then return call(Ea.TargetClicked, false) end
+		UI.Toast(W.L["Not in combat."], "warn")
+	end,
+	share = function() UI.Toast(W.L["Share after combat"], "warn") end,
+}
+local function notNow() UI.Toast(W.L["Not in combat."], "warn") end
+
+-- out of a fight a click reaches the drawn button only when the invisible one was not on it
+local CALM = {
+	cancel = FIGHT.cancel,
+	go = FIGHT.go, -- (it opens; the line needs the invisible button)
+	request = function(rec)
+		if coverOver(rec.button) or modalSheetUp() then return askQuietly(rec) end
+		local ok, why = stillTrue(rec)
+		if not ok then return refuse(why) end
+		UI.RequestMissed() -- (2.9.1) let go of what kept the overlay off, lay it again, keep why
+		UI.Toast(W.L["One moment - click Request again"], "info")
+	end,
+}
+local function clickAgain(rec)
+	local ok, why = stillTrue(rec)
+	if not ok then return refuse(why) end
+	if rec.name == "advert" and not call(planner("advert").AdvertPlan, "advert") then return advertClicked("advert") end
+	if coverOver(rec.button) then return UI.Toast(BLOCK_TEXT.under, "warn") end
+	heal()
+	UI.Toast(W.L["One moment - click again"], "info")
+end
+
+-- the drawn button's click (UI.Slot gives it). A greyed one says why by itself (b:SetOff).
+function slotClick(rec)
+	if rec.button.inactive then return end
+	if not rec.offer then
+		if rec.why and rec.why ~= "off" then UI.Toast(BLOCK_TEXT[rec.why] or rec.why, "warn") end
 		return
 	end
-	local ride
-	local why = requestBlock(key)
-	if not why then ride, why = call(W.RequestRide, key) end
-	if not ride then
-		UI.Toast(BLOCK_TEXT[why or ""] or W.L["Couldn't send the request"], "warn")
+	if inCombat() then return (FIGHT[rec.name] or notNow)(rec) end
+	return (CALM[rec.name] or clickAgain)(rec)
+end
+
+-- where this click fell, in pixels; nil when the mouse is not on the button that got it (a click made by code)
+local function clickPoint(b)
+	local x, y = call(GetCursorPosition)
+	x, y = N(x), N(y)
+	local l, bt, r, t = edgesOf(b)
+	if x and y and l and x >= l and x <= r and y >= bt and y <= t then return x, y end
+	return nil
+end
+
+-- Every drawn button a stuck click may be meant for, in UI.Slot's words or a page's own: fn(button, record or nil, slot name)
+local function eachDrawn(fn)
+	for b, rec in pairs(Slots.recs) do fn(b, rec, rec.name) end
+	local v = W.Driver and W.Driver.ui and W.Driver.ui.console
+	if type(v) == "table" then
+		if not Slots.said.go then fn(v.open, nil, "go") end
+		if not Slots.said.advert then fn(v.advert, nil, "advert") end
+		if not Slots.said.kick then fn(v.scrollKickPill, nil, "kick") end
+	end
+	for _, e in ipairs(W.Mod("UI.Share").pills or {}) do fn(e.pill, nil, "share") end
+	for key, b in pairs(secure) do
+		local name = NAME[key] or key
+		if not Slots.said[name] and name ~= "share" then fn(b.pill, nil, name) end
+	end
+end
+
+-- The drawn button under this click on the stuck invisible button b, the highest one: button, record, slot name, x, y.
+local function drawnUnder(b)
+	local x, y = clickPoint(b)
+	local bl, bb, br, bt = edgesOf(b)
+	local best = {}
+	if not bl then return nil end
+	local win = ui.win
+	eachDrawn(function(f, rec, name)
+		if type(f) ~= "table" or f == best.button or f:IsVisible() ~= true then return end
+		if isDescendant(f, win) and (ui.settingsOpen or name == "request" and (ui.closing or ui.moving)) then return end
+		local l, bo, r, t = edgesOf(f)
+		if not l then return end
+		local area = (math.min(r, br) - math.max(l, bl)) * (math.min(t, bt) - math.max(bo, bb))
+		if x then
+			if x < l or x > r or y < bo or y > t then return end
+			area = 1
+		elseif math.min(r, br) - math.max(l, bl) <= 0.5 or math.min(t, bt) - math.max(bo, bb) <= 0.5 then
+			return
+		end
+		if not best.button or area > best.area + 1 or (area > best.area - 1 and standsOver(f, best.button)) then
+			best.button, best.rec, best.name, best.area = f, rec, name, area
+			best.x, best.y = (math.min(r, br) + math.max(l, bl)) / 2, (math.min(t, bt) + math.max(bo, bb)) / 2
+		end
+	end)
+	return best.button, best.rec, best.name, x or best.x, y or best.y
+end
+
+-- A click on an invisible button that a fight left where it was (it can't be hidden or moved then). It belongs to the drawn slot
+-- button under the mouse now, whichever slot that is, and does that one's act in a fight. Never the act of the slot the invisible
+-- button used to belong to. Something that lies over the drawn button there takes the click.
+-- The second half of a double-click does no other slot's act: the page changed under the mouse, so Request twice would book and
+-- cancel at once, and Cancel twice would cancel and book.
+local TWICE = 0.6
+local function stuckClick(b)
+	local button, rec, name, x, y = drawnUnder(b)
+	if not button or coverOver(button, x, y) then
+		if b.slot == "request" then return UI.Toast(W.L["Can't request in combat"], "warn") end
+		if b.slot ~= "cancel" and b.slot ~= "go" and b.slot ~= "advert" then (FIGHT[b.slot] or notNow)() end -- (words only)
 		return
 	end
-	UI.Toast(W.L["Request sent. No whisper in combat."], "info")
-	ui.manual = "home"
-	UI.Refresh(true)
+	if rec and (button.inactive or not rec.offer) then -- (a button that is off: why, and no act)
+		local said = button.inactive and button.wuberOffer and button.wuberOffer.why or rec.why
+		local words = BLOCK_TEXT[said or ""] or (said ~= "off" and S(said)) or (name == "request" and W.L["Can't request in combat"])
+		if not words then return notNow() end
+		return UI.Toast(words, "warn")
+	end
+	if b.didSlot and b.didSlot ~= name and now() - b.didAt <= TWICE then return UI.Toast(W.L["Can't request in combat"], "warn") end
+	b.didSlot, b.didAt = name, now()
+	return (FIGHT[name] or notNow)(rec)
+end
+
+-- What the invisible button b may do with this click, out of a fight: the record of the button it lies on, when that is still on
+-- the screen, nothing lies over the mouse and what it shows still holds. nil and why else.
+local function goAhead(b)
+	local pill = b.pill
+	local rec = pill and Slots.recs[pill]
+	if not (rec and rec.name == b.slot and rec.offer and pill:IsVisible() == true and not pill.inactive) then return nil, "off" end
+	if coverOver(pill, clickPoint(b)) then return nil, "covered" end
+	local ok, why, d, limit = stillTrue(rec)
+	if not ok then return nil, why end
+	return rec, nil, d, limit
+end
+
+-- The same for the slots that a page may still arm the old way (go, advert, eats, eatsTarget, heard, kick, scroll): true or nil,
+-- and why is kept for the click's end.
+local function mayGo(b)
+	local which = SLOT_KEY[b.slot]
+	if overlayTarget(which) == nil then return nil end
+	if not Slots.said[b.slot] then return true end
+	local rec, why = goAhead(b)
+	b.why = why
+	return rec
 end
 
 local makeSecure
@@ -616,11 +1053,11 @@ end
 local function ensureScrollKickButton()
 	if secure.scrollKick then return end
 	if not (isDriverOrCrew() or overlayTarget("scrollKick") ~= nil) then return end
-	secure.scrollKick = makeSecure("WuberScrollKickButton", function(self, _, down)
-		self.armed = nil
+	secure.scrollKick = makeSecure("WuberScrollKickButton", "kick", function(self, _, down)
+		self.armed, self.why = nil, nil
 		if down or inCombat() then return end
 		self:SetAttribute("macrotext", "")
-		if overlayTarget("scrollKick") == nil then return end
+		if not mayGo(self) then return end
 		local Dr = W.Driver
 		local _, name = call(Dr and Dr.ScrollKickTarget)
 		if not name then return end
@@ -629,23 +1066,23 @@ local function ensureScrollKickButton()
 		self:SetAttribute("type", "macro")
 		self:SetAttribute("macrotext", macro)
 		self.armed = name
-	end, function(_, armed)
+	end, function(self, armed)
 		if armed then
 			local Dr = W.Driver
 			if Dr and type(Dr.OnScrollKicked) == "function" then call(Dr.OnScrollKicked, armed) end
-		elseif inCombat() then
-			UI.Toast(W.L["Not in combat."], "warn")
+		elseif self.why then
+			return refuse(self.why)
 		end
 		UI.Refresh(true)
 	end)
 end
 local function ensureScrollHopButton()
 	if secure.scrollHop or W.SCROLL_HOP_ON ~= true then return end
-	secure.scrollHop = makeSecure("WuberScrollHopButton", function(self, _, down)
-		self.armed = nil
+	secure.scrollHop = makeSecure("WuberScrollHopButton", "scroll", function(self, _, down)
+		self.armed, self.why = nil, nil
 		if down or inCombat() then return end
 		self:SetAttribute("macrotext", "")
-		if overlayTarget("scrollHop") == nil then return end
+		if not mayGo(self) then return end
 		local Sh = W.Mod and W.Mod("UI.Rider.ScrollHop")
 		local _, itemId = call(Sh and Sh.Target)
 		if not itemId then return end
@@ -658,8 +1095,6 @@ local function ensureScrollHopButton()
 		if armed then
 			local Sh = W.Mod and W.Mod("UI.Rider.ScrollHop")
 			if Sh and type(Sh.UsedScroll) == "function" then call(Sh.UsedScroll) end
-		elseif inCombat() then
-			UI.Toast(W.L["Not in combat."], "warn")
 		end
 		UI.Refresh(true)
 	end)
@@ -667,6 +1102,7 @@ end
 -- Lays the secure buttons over their pills (out of combat only).
 local syncing = false
 local function runSync()
+	Slots.dirty = false
 	if W.SCROLL_HOP_ON == true and not secure.scrollHop then ensureScrollHopButton() end
 	if not secure.scrollKick then ensureScrollKickButton() end
 	local sheetUp = modalSheetUp()
@@ -730,12 +1166,14 @@ local function securePostClick(self, _, down)
 	if down then return end
 	local armed = self.armed
 	self.armed = nil
-	if not inCombat() then self:SetAttribute("macrotext", "") end
-	local ok, err = pcall(self._post, self, armed)
+	local fight = inCombat()
+	if not fight then self:SetAttribute("macrotext", "") end
+	local ok, err
+	if fight and not armed then ok, err = pcall(stuckClick, self) else ok, err = pcall(self._post, self, armed) end
 	if not ok then W.Error("secure button", err) end
 end
 
-makeSecure = function(name, pre, post)
+makeSecure = function(name, slot, pre, post)
 	local b = CreateFrame("Button", name, UIParent, "SecureActionButtonTemplate")
 	b:SetSize(10, 10)
 	b:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -745,7 +1183,7 @@ makeSecure = function(name, pre, post)
 	b:SetAttribute("type", "macro")
 	b:SetAttribute("macrotext", "")
 	b:Hide()
-	b._name, b._pre, b._post = name, pre, post
+	b._name, b.slot, b._pre, b._post = name, slot, pre, post
 	b:SetScript("PreClick", securePreClick)
 	b:SetScript("PostClick", securePostClick)
 	-- the pill underneath shows hover and press
@@ -762,69 +1200,57 @@ local function buildSecure()
 		if W.AfterCombat then W.AfterCombat(buildSecure) end
 		return
 	end
-	secure.request = makeSecure("WuberRequestButton", function(self, _, down)
-		self.armed = nil
+	secure.request = makeSecure("WuberRequestButton", "request", function(self, _, down)
+		self.armed, self.why = nil, nil
 		if down or inCombat() then return end
 		self:SetAttribute("macrotext", "")
-		local button, place = activePlaceTarget()
-		if place then
-			local why, plan, limit = clickBlock(button, place)
-			if why then return end
-			local first = plan and plan.drivers and plan.drivers[1]
-			local d = first and (first.driver or first)
-			local macro = d and requestMacro(first.key, d)
-			if macro then
-				self:SetAttribute("type", "macro")
-				self:SetAttribute("macrotext", macro)
-			end
-			self.armed = { place = place, maxCopper = limit }
+		local rec, why, d, limit = goAhead(self)
+		if not rec then
+			self.why = why
 			return
 		end
-		local key = ui.confirmKey
-		local why, d = requestBlock(key)
-		if why then return end
-		local macro = requestMacro(d.key, d)
-		if not macro then return end
-		self:SetAttribute("type", "macro")
-		self:SetAttribute("macrotext", macro)
-		self.armed = d.key
-	end, function(self, armed)
-		if type(armed) == "table" and armed.place then
-			local ride, why = call(W.Booking.Start, armed.place, armed.maxCopper)
-			if not ride and why then UI.Toast(BLOCK_TEXT[why] or W.L["Couldn't send the request"], "warn") end
-			ui.manual = "home"
-			UI.Refresh(true)
-		elseif armed then
-			local ride, why = call(W.RequestRide, armed)
-			if not ride and why then UI.Toast(BLOCK_TEXT[why] or W.L["Couldn't send the request"], "warn") end
-			ui.manual = "home"
-			UI.Refresh(true)
-		elseif inCombat() then
-			local ap = ui.armedPlace
-			if ap and self.pill == ap.button and ap.place then
-				combatPlaceRequest(self, ap.place)
-			elseif ui.placeName and not ui.confirmKey and self.pill == (ui.screens and ui.screens.confirm and ui.screens.confirm.request) then
-				combatPlaceRequest(self, ui.placeName)
-			else
-				combatRequest(self)
-			end
+		local o = rec.offer
+		local macro
+		if o.key then
+			macro = requestMacro(d.key, d)
+			if not macro then return end
 		else
-			local ap = ui.armedPlace
-			local why
-			if ap and self.pill == ap.button and ap.place then
-				why = clickBlock(ap.button, ap.place)
-			elseif ui.placeName and not ui.confirmKey then
-				why = clickBlock(self.pill, ui.placeName)
-			else
-				why = requestBlock(ui.confirmKey)
-			end
-			blockToast(why, W.L["Couldn't send the request"])
+			-- the place's plan, made once in this click: its first driver gets the whisper, the booking the same limit
+			local first = d.drivers[1]
+			macro = requestMacro(first.key, first.driver or first)
+		end
+		if macro then
+			self:SetAttribute("type", "macro")
+			self:SetAttribute("macrotext", macro)
+		end
+		self.armed = { name = "request", offer = o, was = rec.was, wasUntil = rec.wasUntil, limit = limit }
+	end, function(self, armed)
+		if armed then
+			local ok, why, _, limit = stillTrue(armed)
+			if not ok then return refuse(why) end
+			local ride
+			ride, why = sendRequest(armed.offer, limit)
+			if not ride and why then UI.Toast(BLOCK_TEXT[why] or W.L["Couldn't send the request"], "warn") end
+			ui.manual = "home"
+			UI.Refresh(true)
+		elseif self.why == "off" then
+			-- its button went away under the mouse: nothing is asked; the one that is drawn now works with the next click
+			if not activeRec("request") then return UI.SyncSecure() end
+			UI.RequestMissed()
+			UI.Toast(W.L["One moment - click Request again"], "info")
+		else
+			refuse(self.why, true)
 		end
 	end)
-	secure.cancel = makeSecure("WuberCancelButton", function(self, _, down)
-		self.armed = nil
+	secure.cancel = makeSecure("WuberCancelButton", "cancel", function(self, _, down)
+		self.armed, self.why = nil, nil
 		if down or inCombat() then return end
 		self:SetAttribute("macrotext", "")
+		local rec, why = goAhead(self)
+		if not rec then
+			self.why = why
+			return
+		end
 		local rv = rideView()
 		local bs = bookingState()
 		if not (cancellable(rv) or (bs and bs.active)) then return end
@@ -837,25 +1263,26 @@ local function buildSecure()
 		self:SetAttribute("macrotext", macro)
 		self.armed = "whisper"
 	end, function(self, armed)
-		if armed == nil and inCombat() and not overPill(self) then return end
+		if self.why == "off" then
+			-- the page changed under the mouse before this button moved along: another Cancel drawn there cancels, without the whisper
+			local button, rec, name, x, y = drawnUnder(self)
+			if name == "cancel" and rec and rec.offer and not coverOver(button, x, y) then return doCancel(false) end
+		end
+		if self.why then return UI.SyncSecure() end
 		doCancel(armed == "whisper")
 	end)
 	-- the Drive tab: GO ONLINE that also posts the advert, and the Advertise pill. The line is
 	-- only set here, in the click itself, when Driver.lua's plan allows it (out of combat,
 	-- not within 15 min of the last, a public channel joined). (2.6.0) which = "eats": the Mage's
 	-- advert, planned by Wuber Eats (W.Eats.AdvertPlan / AdvertClicked) the same way.
-	local function planner(which)
-		if which == "eats" then return W.Eats end
-		return W.Driver
-	end
 	local function advertButton(name, which)
-		return makeSecure(name, function(self, _, down)
-			self.armed = nil
+		return makeSecure(name, which, function(self, _, down)
+			self.armed, self.why = nil, nil
 			if down or inCombat() then return end
 			self:SetAttribute("macrotext", "")
 			local Dr = planner(which)
 			if type(Dr) ~= "table" or type(Dr.AdvertPlan) ~= "function" then return end
-			if overlayTarget(which) == nil then return end
+			if not mayGo(self) then return end
 			local plan = call(Dr.AdvertPlan, which)
 			local macro = type(plan) == "table" and S(plan.macro)
 			if not macro or macro:find("[\r\n|]") or #macro > 255 or not macro:match("^/%d+ %S") then
@@ -866,11 +1293,8 @@ local function buildSecure()
 			self:SetAttribute("macrotext", macro)
 			self.armed = plan
 		end, function(self, armed)
-			if armed == nil and inCombat() and not overPill(self) then return end
-			local Dr = planner(which)
-			if type(Dr) == "table" and type(Dr.AdvertClicked) == "function" then
-				call(Dr.AdvertClicked, which, type(armed) == "table" and armed or nil)
-			end
+			if self.why then return refuse(self.why) end
+			advertClicked(which, type(armed) == "table" and armed or nil)
 			UI.Refresh(true)
 		end)
 	end
@@ -881,18 +1305,18 @@ local function buildSecure()
 	-- (2.9.2) the Mage's "Target <buyer>": "/target <buyer>" (W.Eats.TargetMacro), set only in the click itself, emptied after;
 	-- never in combat. Targeting needs a secure button: Wuber never calls TargetUnit.
 	if type(W.Eats) == "table" then
-		secure.eatsTarget = makeSecure("WuberEatsTargetButton", function(self, _, down)
-			self.armed = nil
+		secure.eatsTarget = makeSecure("WuberEatsTargetButton", "eatsTarget", function(self, _, down)
+			self.armed, self.why = nil, nil
 			if down or inCombat() then return end
 			self:SetAttribute("macrotext", "")
-			local Ea = W.Eats
-			if type(Ea) ~= "table" or type(Ea.TargetMacro) ~= "function" or overlayTarget("eatsTarget") == nil then return end
-			local macro = S(call(Ea.TargetMacro))
-			if not macro or #macro > 255 or not macro:match("^/target %S") or macro:sub(9):find("[%c|;/\\%[%]]") then return end
+			if not mayGo(self) then return end
+			local macro = targetMacro()
+			if not macro then return end
 			self:SetAttribute("type", "macro")
 			self:SetAttribute("macrotext", macro)
 			self.armed = true
-		end, function(_, armed)
+		end, function(self, armed)
+			if self.why then return refuse(self.why) end
 			local Ea = W.Eats
 			if type(Ea) == "table" and type(Ea.TargetClicked) == "function" then
 				call(Ea.TargetClicked, armed == true)
@@ -903,37 +1327,47 @@ local function buildSecure()
 	end
 	-- the share pills: "/p <line>", "/ra <line>", or "/g <line>" (guild pills),
 	-- set only in the click itself by UI.Share from the pill under it, emptied after; never in combat
-	secure.share = makeSecure("WuberShareButton", function(self, _, down)
-		self.armed = nil
+	secure.share = makeSecure("WuberShareButton", "share", function(self, _, down)
+		self.armed, self.why = nil, nil
 		if down or inCombat() then return end
 		self:SetAttribute("macrotext", "")
 		local pill = overlayTarget("share")
 		local Sh = UI.Share
 		if not (pill and Sh) then return end
+		if coverOver(pill, clickPoint(self)) then
+			self.why = "covered"
+			return
+		end
 		local macro, line = call(Sh.Macro, pill)
+		if macro and line ~= call(W.Mod("UI.Share").Line, pill) then
+			self.why = "driver" -- (not the line that was drawn: nothing goes, and the page draws again)
+			return
+		end
 		macro = S(macro)
 		if not macro or macro:find("[\r\n|]") or #macro > 255 or not (macro:match("^/r?[ap] %S") or macro:match("^/g %S")) then return end
 		self:SetAttribute("type", "macro")
 		self:SetAttribute("macrotext", macro)
 		self.armed = { pill = pill, line = line }
-	end, function(_, armed)
+	end, function(self, armed)
 		local Sh = UI.Share
-		if type(armed) == "table" then
-			if Sh then call(Sh.Shared, armed.pill, armed.line) end
-		elseif inCombat() then
-			UI.Toast(W.L["Share after combat"], "warn")
+		if type(armed) == "table" and Sh then
+			call(Sh.Shared, armed.pill, armed.line)
+		elseif self.why then
+			if Sh then W.Safe("share", Sh.Sync) end
+			return refuse(self.why)
 		end
 		UI.Refresh(true)
 	end)
 	-- the Whisper pill of a heard seller (Heard in chat): "/w <name> WTB summon to <place>[ for <money>]", set only in the click itself
 	-- from W.Heard.Whisper (the sender, Wuber's own place and W.Money: nothing of the seller's text), emptied after; never in combat
-	secure.heard = makeSecure("WuberHeardButton", function(self, _, down)
-		self.armed = nil
+	secure.heard = makeSecure("WuberHeardButton", "heard", function(self, _, down)
+		self.armed, self.why = nil, nil
 		if down or inCombat() then return end
 		self:SetAttribute("macrotext", "")
-		local HB = UI.HeardBlock
-		if overlayTarget("heard") == nil or type(HB) ~= "table" then return end
-		local key = call(HB.Key)
+		local rec = mayGo(self)
+		if not rec then return end
+		local key
+		if rec == true then key = call(UI.HeardBlock and UI.HeardBlock.Key) else key = rec.offer.key end
 		local line, to = nil, nil
 		if key and W.Heard then line, to = W.Heard.Whisper(key) end
 		if not (line and to) then return end
@@ -945,8 +1379,8 @@ local function buildSecure()
 	end, function(self, armed)
 		if armed then
 			if W.Heard then W.Heard.Whispered(armed) end
-		elseif inCombat() then
-			UI.Toast(W.L["Not in combat."], "warn")
+		elseif self.why then
+			return refuse(self.why)
 		end
 		UI.Refresh(true)
 	end)
@@ -955,56 +1389,141 @@ local function buildSecure()
 	UI.secure = secure
 end
 
--- Arms a Request button (on Confirm, Home, or a standalone UIParent card) to start a place booking.
+-- COVER of UI.Slot("request", button, { place =, max = }) (Where to? still arms its button this way; one at a time).
 -- shown (copper, optional): the highest price the button says, the limit of the booking a click on it starts (clickBlock).
+-- ui.armedPlace stays readable: UI.Window follows an armed button that stands outside of the window by it.
 function UI.ArmPlaceRequest(button, place, shown)
-	if not button then
-		ui.armedPlace = nil
-		if not inCombat() and UI.SyncSecure then UI.SyncSecure() end
-		return
-	end
+	local before = ui.armedPlace and ui.armedPlace.button
 	place = S(place)
-	if not place then
-		if ui.armedPlace and ui.armedPlace.button == button then ui.armedPlace = nil end
-		if not inCombat() and UI.SyncSecure then UI.SyncSecure() end
-		return
-	end
-	button.shownMax = N(shown)
-	ui.armedPlace = { button = button, place = place }
-	if not button._wuberPlaceHooked and type(button.HookScript) == "function" then
-		button._wuberPlaceHooked = true
-		button:HookScript("OnShow", function() if not inCombat() and UI.SyncSecure then UI.SyncSecure() end end)
-		button:HookScript("OnHide", function() if not inCombat() and UI.SyncSecure then UI.SyncSecure() end end)
-		button:HookScript("OnClick", function(self)
-			if self.inactive then return end
-			local ap = ui.armedPlace
-			if not (ap and ap.button == self and ap.place) then return end
-			if inCombat() then
-				local why, _, limit = clickBlock(self, ap.place)
-				if why then
-					blockToast(why, W.L["Couldn't send the request"])
-					return
-				end
-				local ride, rwhy = call(W.Booking.Start, ap.place, limit)
-				if not ride and rwhy then
-					UI.Toast(BLOCK_TEXT[rwhy] or W.L["Couldn't send the request"], "warn")
-				else
-					UI.Toast(W.L["Request sent. No whisper in combat."], "info")
-					ui.manual = "home"
-					UI.Refresh(true)
-				end
-			else
-				local why = clickBlock(self, ap.place)
-				if why then
-					blockToast(why, W.L["Couldn't send the request"])
-					return
-				end
-				UI.RequestMissed() -- (2.9.1) let go of what kept the overlay off, lay it again, keep why
-				UI.Toast(W.L["One moment - click Request again"], "info")
-			end
-		end)
+	if button and place then
+		if before and before ~= button then UI.Slot("request", before, nil) end
+		ui.armedPlace = { button = button, place = place }
+		UI.Slot("request", button, { place = place, max = shown })
+	else
+		if not button or before == button then ui.armedPlace = nil end
+		if button or before then UI.Slot("request", button or before, nil) end
 	end
 	if not inCombat() and UI.SyncSecure then UI.SyncSecure() end
+end
+
+---------------------------------------------------------------------------
+-- (3.0.0) What lies over the page, what keeps the slots off for a moment, and which buttons they are on
+---------------------------------------------------------------------------
+
+local function protected(f)
+	local ok, yes = pcall(f.IsProtected, f)
+	return not ok or W.Plain(yes) == true
+end
+
+-- In a fight the big button can't move out of the way and can't ask first: a frame outside of the window that lies over it goes
+-- above it. (A sheet inside the window goes there with the window: D.SyncDock.) Back in its own layer after the fight.
+local function liftCovers()
+	local big = rawget(_G, "WuberDriveButton")
+	if type(big) ~= "table" or big:IsVisible() ~= true then return end
+	local l, b, r, t = edgesOf(big)
+	if not l then return end
+	for f, c in pairs(Slots.covers) do
+		if f:IsVisible() == true and not isDescendant(f, ui.win) and not standsOver(f, big) and not protected(f) then
+			local fl, fb, fr, ft = edgesOf(f)
+			if fl and fl < r and fr > l and fb < t and ft > b then
+				c.strata, c.level = c.strata or f:GetFrameStrata(), c.level or f:GetFrameLevel()
+				local top = KitMod.StrataRank("TOOLTIP")
+				local over = KitMod.StrataRank(big:GetFrameStrata()) >= top and (N(big:GetFrameLevel()) or 0) + 20 or c.level
+				f:SetFrameStrata("TOOLTIP")
+				f:SetFrameLevel(math.min(10000, over))
+			end
+		end
+	end
+end
+local function putBack(f, c)
+	if not c.strata then return end
+	if f:GetFrameStrata() == "TOOLTIP" then
+		f:SetFrameStrata(c.strata)
+		f:SetFrameLevel(c.level)
+	end
+	c.strata, c.level = nil, nil
+end
+
+local function coversChanged()
+	if not inCombat() then
+		if UI.SyncSecure then UI.SyncSecure() end
+		return layAgain() -- (a sheet rises, a card is put in its place: looked at again for half a second)
+	end
+	local Dr = W.Driver
+	if type(Dr) == "table" and type(Dr.SyncDock) == "function" then call(Dr.SyncDock) end
+	liftCovers()
+end
+
+-- UI.Cover(frame, on): frame lies over the page now (a sheet with its dim, a floating card), or no longer. The slots under it
+-- are covered while it is visible, touches their button and stands above it: a hidden frame covers nothing, so a forgotten
+-- "off" can't stop a summon. Told twice is harmless.
+function UI.Cover(frame, on)
+	if type(frame) ~= "table" or type(frame.IsVisible) ~= "function" then return false end
+	local c = Slots.covers[frame]
+	if on then
+		Slots.covers[frame] = c or {}
+		if not frame.wuberCoverHooked and type(frame.HookScript) == "function" then
+			frame.wuberCoverHooked = true
+			for _, script in ipairs({ "OnShow", "OnHide" }) do
+				frame:HookScript(script, function() if Slots.covers[frame] then W.Safe("UI.Cover", coversChanged) end end)
+			end
+		end
+	elseif c then
+		putBack(frame, c)
+		Slots.covers[frame] = nil
+	else
+		return true
+	end
+	coversChanged()
+	return true
+end
+W.On("PLAYER_REGEN_ENABLED", function()
+	for f, c in pairs(Slots.covers) do W.Safe("UI.Cover", putBack, f, c) end
+	if UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
+end)
+
+-- UI.HoldSlots(owner, seconds): no slot while something slides (at most a second; it ends by itself). Request goes on following
+-- its button out of a fight (animHolds). UI.ReleaseSlots(owner): it stands still. ui.animUntil says until when.
+function UI.HoldSlots(owner, seconds)
+	seconds = N(seconds)
+	if owner == nil or not seconds or seconds <= 0 then
+		W.Error("UI.HoldSlots", "needs an owner and seconds")
+		return false
+	end
+	seconds = math.min(seconds, 1)
+	Slots.holds[owner] = now() + seconds
+	local before = N(ui.animUntil) or 0
+	if before ~= Slots.heldTo then Slots.animWas = before end -- (somebody else's: it stays when the holds go)
+	Slots.heldTo = math.max(before, holdUntil())
+	ui.animUntil = Slots.heldTo
+	if UI.SyncSecure then UI.SyncSecure() end
+	W.After(seconds + 0.02, function() if UI.SyncSecure then UI.SyncSecure() end end)
+	return true
+end
+function UI.ReleaseSlots(owner)
+	if owner == nil or not Slots.holds[owner] then return false end
+	Slots.holds[owner] = nil
+	if ui.animUntil == Slots.heldTo then
+		Slots.heldTo = math.max(Slots.animWas or 0, holdUntil())
+		ui.animUntil = Slots.heldTo
+	end
+	if UI.SyncSecure then UI.SyncSecure() end
+	return true
+end
+
+-- UI.SlotButtons() -> { [slot] = the drawn button }: every slot that is on, in a fight too. A slot that no page has said (UI.Slot)
+-- answers with the button its invisible one was last laid over.
+function UI.SlotButtons()
+	local out = {}
+	for name, key in pairs(SLOT_KEY) do
+		local rec = activeRec(name)
+		local b = rec and rec.button
+		if not b and not Slots.said[name] then
+			b = name == "share" and call(W.Mod("UI.Share").Drawn) or secure[key] and secure[key].pill
+		end
+		if b and b:IsVisible() == true and not b.inactive then out[name] = b end
+	end
+	return out
 end
 
 ---------------------------------------------------------------------------
@@ -1013,11 +1532,8 @@ end
 
 -- the Request pill on the screen now (a driver's card, a place card, an armed Request elsewhere), if any
 local function requestPillShown()
-	local ap = ui.armedPlace
-	if ap and ap.button and ap.button:IsVisible() and not ap.button.inactive then return ap.button end
-	local scr = ui.screens and ui.screens.confirm
-	local p = scr and scr.request
-	if p and p:IsVisible() and not p.inactive then return p end
+	local rec = activeRec("request")
+	if rec and not rec.button.inactive then return rec.button end
 	return nil
 end
 
@@ -1098,7 +1614,10 @@ function UI.RequestButtonState()
 	local pill = requestPillShown()
 	if not pill then return "ready" end -- (nothing to lie over now: it is laid when a Request button shows)
 	local target = overlayTarget("request")
-	if target ~= pill then return "notplaced", holdReason() or (requestBlock(ui.confirmKey) or "page") end
+	if target ~= pill then
+		local _, why = UI.StillTrue("request", activeRec("request").offer)
+		return "notplaced", holdReason() or why or "page"
+	end
 	if not b:IsShown() then return "notplaced", "hidden" end
 	local bl, bb, be = N(b:GetLeft()), N(b:GetBottom()), N(b:GetEffectiveScale())
 	local pl, pb, pe = N(pill:GetLeft()), N(pill:GetBottom()), N(pill:GetEffectiveScale())
@@ -1173,15 +1692,7 @@ function UI.RequestMissed()
 	end
 	ui.requestMiss = { at = now(), why = said, top = topName or (state == "covered" and why or nil) }
 	W.Crumb("request missed " .. tostring(ui.requestMiss.why))
-	local win = ui.win
-	if ui.moving and win then
-		ui.moving = false
-		pcall(win.StopMovingOrSizing, win)
-		W.Fire("WINDOW_DRAG", false)
-	end
-	if ui.splashing and UI.EndSplash then W.Safe("splash", UI.EndSplash) end
-	ui.animUntil = 0
-	if UI.SyncSecure then UI.SyncSecure() end
+	heal()
 end
 
 -- (2.9.1) the game's interface scale or window size changed: UIParent moved or grew, the overlays follow at once
@@ -1223,7 +1734,6 @@ hookUIParentScale()
 
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.BLOCK_TEXT = BLOCK_TEXT
-Mod.blockToast = blockToast
 Mod.buildSecure = buildSecure
 Mod.clickBlock = clickBlock
 Mod.doCancel = doCancel

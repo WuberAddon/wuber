@@ -48,8 +48,6 @@ local setShown = KitMod.setShown
 local ui = KitMod.ui
 local BLOCK_TEXT = SecureMod.BLOCK_TEXT
 local placeBlock = SecureMod.placeBlock
-local blockToast = SecureMod.blockToast
-local clickBlock = SecureMod.clickBlock
 local placeMaxCopper = SecureMod.placeMaxCopper
 local requestBlock = SecureMod.requestBlock
 local requestMacro = SecureMod.requestMacro
@@ -511,50 +509,6 @@ local function buildConfirm(body)
 	s.limitLink:Hide()
 
 	s.request = T.MainButton(card, W.L["Request summon"]) -- (Design 2) the one main button's place; the secure overlay follows its rect
-	safeScript(s.request, "OnClick", function(self)
-		-- only reached when the secure button isn't over it
-		if self.inactive then return end
-		if ui.placeName and not ui.confirmKey then
-			local why, _, limit = clickBlock(self, ui.placeName)
-			if inCombat() and not why then
-				local ride, no = call(W.Booking.Start, ui.placeName, limit)
-				if ride then
-					UI.Toast(W.L["Request sent. No whisper in combat."], "info")
-					ui.manual = "home"
-					UI.Refresh(true)
-				else
-					UI.Toast(BLOCK_TEXT[no or ""] or W.L["Couldn't send the request"], "warn")
-				end
-				return
-			end
-			if why then
-				blockToast(why, W.L["Can't request right now"])
-				return
-			end
-			UI.RequestMissed() -- (2.9.1) UI.Secure: let go of what kept the overlay off, lay it again, keep why
-			UI.Toast(W.L["One moment - click Request again"], "info")
-			return
-		end
-		local why = requestBlock(ui.confirmKey)
-		if inCombat() and not why then
-			-- book while busy: the request goes out, the chat whisper (protected) doesn't
-			local ride, no = call(W.RequestRide, ui.confirmKey)
-			if ride then
-				UI.Toast(W.L["Request sent. No whisper in combat."], "info")
-				ui.manual = "home"
-				UI.Refresh(true)
-			else
-				UI.Toast(BLOCK_TEXT[no or ""] or W.L["Couldn't send the request"], "warn")
-			end
-			return
-		end
-		if why then
-			UI.Toast(BLOCK_TEXT[why] or W.L["Can't request right now"], "warn")
-			return
-		end
-		UI.RequestMissed() -- (2.9.1) UI.Secure: let go of what kept the overlay off, lay it again, keep why
-		UI.Toast(W.L["One moment - click Request again"], "info")
-	end)
 	T.Tip(s.request, W.L["Request summon"], function()
 		local helping = UI.HelpingTip(ui.confirmKey)
 		if helping then return helping end
@@ -725,7 +679,8 @@ local function buildConfirm(body)
 		end
 		stackCard(s, blocks)
 		if s.map:IsVisible() then updateMap(s.map, UI.Drivers()) end
-		s.request.shownMax = not why and hi or nil -- (UI.Secure clickBlock) the price it says is the booking's limit
+		-- (3.0.0) the price it says is the booking's limit; UI.Slot gives the button its click
+		UI.Slot("request", s.request, not why and { place = place, max = hi } or nil, why)
 		if why then
 			s.request:SetLabel(BLOCK_TEXT[why] or W.L["Can't request"])
 			s.request:SetActive(false)
@@ -748,7 +703,6 @@ local function buildConfirm(body)
 			return
 		end
 		s.limitLink:Hide()
-		s.request.shownMax = nil -- (one driver's card: not a place booking)
 		setShown(card.heart, true)
 		card.headline:SetWidth(INNER - 92)
 		local d = UI.Driver(ui.confirmKey)
@@ -761,6 +715,7 @@ local function buildConfirm(body)
 			card.headline:SetText(W.L["This driver went offline"])
 			s.request:SetLabel(W.L["Driver went offline"])
 			s.request:SetActive(false)
+			UI.Slot("request", s.request, nil, "gone")
 			-- (AUD-134) the earlier driver's price, route, dial and rows go
 			card.price:SetText("")
 			for _, f in ipairs({ s.route, s.dial, s.dialSimple, s.saved, s.pvp, s.rc, s.gold, pay, s.warn, s.leave, row }) do f:Hide() end
@@ -1018,6 +973,8 @@ local function buildConfirm(body)
 		stackCard(s, blocks)
 		-- (round 37, REV-r37-1) the map after the sheet and the route header are laid out: the pin keeps clear of the header
 		if s.map:IsVisible() then updateMap(s.map, UI.Drivers()) end
+		-- (3.0.0) what a click on Request agrees to: this driver at this place, her fare, and what the page says is off it
+		UI.Slot("request", s.request, not why and { key = d.key, price = d.price, place = d.dest, house = guildRide, cover = useRc and cover or nil } or nil, why)
 		if why == "here" then
 			local place = type(W.AlreadyAt) == "function" and call(W.AlreadyAt, d.dest) or d.dest
 			s.request:SetLabel(W.Lf("You're already in %s.", tostring(place)))

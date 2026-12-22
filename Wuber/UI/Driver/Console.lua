@@ -1100,6 +1100,7 @@ function D.Slot()
 	if D.SheetOpen() then return nil end
 	-- the game is asked last: the tests above are plain Lua and answer most calls
 	if not ui.console:IsVisible() or not st.win:IsShown() then return nil end
+	if type(U.Covered) == "function" and U.Covered(ui.console.slot) then return nil end -- (3.0.0) a sheet or a card lies over it
 	return ui.console.slot
 end
 

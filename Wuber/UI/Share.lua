@@ -4,7 +4,7 @@
 --   on the player's click.
 -- API: UI.Share, UI.Share.Register, UI.Share.Target, UI.Share.Sync, UI.Share.State, UI.Share.Macro,
 --   UI.Share.Shared
--- Internals: (none)
+-- Internals: Mod.pills, Mod.Drawn, Mod.Line (UI.Secure: a click on a stuck invisible button, UI.SlotButtons)
 -- Uses: UI.Kit, UI.Secure
 -- Later: (none)
 -- Events: listens (none); fires (none)
@@ -28,6 +28,9 @@
 --     the checks (one line, at most 240 characters, W.SentenceSpam, no links, never the word
 --     "gold": "Goldshire" and "Marigold" are fine).
 --   UI.Share.Shared(pill, line): the overlay's PostClick (calls opts.onShared, a toast).
+--   (3.0.0) The line posted is the one drawn: what textFn() gave when the pill was last synced. When it gives another one in the
+--   click, nothing is posted, the player is told and the page draws again. A pill under a sheet or a card (UI.Cover) is no target.
+--   A click that reaches the pill itself says why nothing went, unless the page gave the pill a click of its own.
 -- Hard rules: the macro text is set only in the secure button's PreClick and emptied in its
 -- PostClick (UI.Secure); nothing is posted from code; out of combat only (H1, H6).
 
@@ -53,7 +56,7 @@ local MAX_LINE = 240 -- "/ra " + 240 stays well under the macro's 255
 -- (the secure share overlay lies on it). The old widen for "Share after combat" (HUNT-97, HUNT-129) is gone with it; a
 -- pill built in a fight is sized at the fight's end instead (T.ReservePending).
 
-local pills = {} -- in the order they were registered: { pill, textFn, label, onShared }
+local pills = {} -- in the order they were registered: { pill, textFn, label, onShared, line = the one drawn }
 local byPill = {}
 
 local function inGuild()
@@ -71,6 +74,13 @@ function Share.Register(pill, textFn, opts)
 		e = { pill = pill }
 		pills[#pills + 1] = e
 		byPill[pill] = e
+		if type(pill.HookScript) == "function" and not pill:GetScript("OnClick") then
+			pill:HookScript("OnClick", function()
+				if inCombat() then return UI.Toast(W.L["Share after combat"], "warn") end
+				if UI.SyncSecure then UI.SyncSecure() end
+				UI.Toast(W.L["One moment - click again"], "info")
+			end)
+		end
 	end
 	e.textFn = textFn
 	e.label = S(opts.label) or W.L["Share"]
@@ -114,6 +124,7 @@ function Share.Sync()
 		local st = state(e)
 		local show = st == "ok" or st == "combat"
 		setShown(p, show)
+		e.line = show and lineOf(e) or nil
 		local words = st == "combat" and W.L["Share after combat"] or e.label
 		if show and e.words ~= words then
 			e.words = words
@@ -128,14 +139,24 @@ function Share.Sync()
 	end
 end
 
--- the pill the share overlay should sit on now
+-- the pill the share overlay should sit on now: one that nothing lies over (a sheet has its own on top of the page's)
 function Share.Target()
 	if inCombat() then return nil end
 	for _, e in ipairs(pills) do
-		if e.pill:IsVisible() and not e.pill.dockHold and state(e) == "ok" then return e.pill end
+		if e.pill:IsVisible() and not e.pill.dockHold and state(e) == "ok" and not UI.Covered(e.pill) then return e.pill end
 	end
 	return nil
 end
+-- the same button in a fight too, when no overlay may be laid
+local function drawnPill()
+	for _, e in ipairs(pills) do
+		if e.pill:IsVisible() and e.line and not UI.Covered(e.pill) then return e.pill end
+	end
+	return nil
+end
+Mod.pills, Mod.Drawn = pills, drawnPill
+-- the line a pill was drawn with (its last sync): the only one a click posts
+function Mod.Line(pill) return byPill[pill] and byPill[pill].line end
 
 -- "/g <line>" (guild when opts.guild), "/p <line>" (party) or "/ra <line>" (raid) for the pill's line now, and the line
 function Share.Macro(pill)

@@ -42,7 +42,6 @@ local ordinal = KitMod.ordinal
 local rideView = KitMod.rideView
 local safeScript = KitMod.safeScript
 local setShown = KitMod.setShown
-local doCancel = SecureMod.doCancel
 local buildMapPanel = HomeMapMod.buildMapPanel
 local updateMap = HomeMapMod.updateMap
 local leaveGroup = ConfirmMod.leaveGroup
@@ -1044,7 +1043,6 @@ local function buildFound(body)
 	s.cancel = T.Pill(f, W.L["Cancel ride"], "ghost", INNER, 40)
 	s.cancel:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", PAD, T.MAIN.foot + T.MAIN.h + 8) -- a link above the main button
 	s.cancel.label:SetTextColor(T.RGB("muted"))
-	safeScript(s.cancel, "OnClick", function() doCancel(false) end)
 	-- (AU24-17, as AUD-190) once part or all of the fare is paid, "Nothing to pay" would be wrong
 	T.Tip(s.cancel, W.L["Cancel ride"], function()
 		local rv = rideView()
@@ -1431,6 +1429,7 @@ local function buildFound(body)
 			if s.spin.wuberSpin then s.spin.wuberSpin:Stop() end
 		end
 		setShown(s.cancel, cancellable(rv))
+		UI.Slot("cancel", s.cancel, cancellable(rv) and {} or nil) -- (3.0.0) its click too
 		setShown(s.endRide, paying)
 		-- the arrival share (once per ride, never a price); UI.Share shows the pill when grouped
 		-- (AUD-116: no Share pill over a stranger's-trade warning)
@@ -1889,7 +1888,6 @@ local function buildFinding(body)
 	s.cancel:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -T.MAIN.side, T.MAIN.foot)
 	s.cancel:SetHeight(T.MAIN.h)
 	s.lateInvite:SetPoint("BOTTOM", s.cancel, "TOP", 0, 4)
-	safeScript(s.cancel, "OnClick", function() doCancel(false) end)
 	T.Tip(s.cancel, W.L["Cancel request"], W.L["Take back your request. Nothing to pay."], "ANCHOR_TOP")
 	s.tier = tierChip(f)
 	s.tier:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD, -((UI.HEAD_ROW or 44) + 4)) -- (design 2, C) under the window's buttons
@@ -1965,6 +1963,7 @@ local function buildFinding(body)
 			s.leave:SetPoint("TOP", s.group, "BOTTOM", 0, gl >= 2 and 0 or -8)
 		end
 		s.cancel:SetLabel(W.L["Cancel request"])
+		UI.Slot("cancel", s.cancel, {}) -- (3.0.0) its click too
 		s.tier:Update()
 		if rv then
 			s.route:SetMaxWidth(s.tier:IsShown() and (INNER - 120) or INNER)

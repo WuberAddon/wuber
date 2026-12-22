@@ -161,6 +161,7 @@ test("booking price cap: a Settings limit lowered since the button was drawn sti
 	for _, who in ipairs({ ANA, BEA, CAL }) do heardAt(r, who, 30000) end
 	r.W.UI.RefreshNow()
 	r.W.UI.SyncSecure()
+	w:advance(0.6) -- (3.0.0) for half a second after the price went up the button refuses: nobody can have read it yet
 	heardAt(r, ANA, 15000)
 	r.W.db.bookMaxGold = 2
 	r:clickOn(button)
