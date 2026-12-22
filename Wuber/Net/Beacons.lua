@@ -400,14 +400,15 @@ end
 -- All known drivers, VIG first, then sorted by price, the founder first among equal prices, then by name
 -- (the tables themselves: read only). Hidden drivers are never in the list.
 function W.DriversSorted()
-	local list, vig = {}, {} -- (the marks are looked up once, not at every comparison)
+	local list, vig = {}, {} -- (the marks are looked up once, not at every comparison; only the marked are noted)
 	local anyHidden = maybeHidden() -- nobody hidden (the usual): no key needs looking up
 	local ours = type(W.Ruleset) == "function" and W.Ruleset() or nil
 	if ours == "" then ours = nil end
 	for key, d in pairs(W.drivers) do
 		local drs = type(d) == "table" and d.ruleset or nil
 		if not (anyHidden and W.IsHidden(key)) and not (ours and drs and drs ~= "" and drs ~= ours) then
-			list[#list + 1], vig[d] = d, isVigKey(d.key)
+			list[#list + 1] = d
+			if isVigKey(d.key) then vig[d] = true end
 		end
 	end
 	table.sort(list, function(a, b)

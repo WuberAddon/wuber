@@ -193,7 +193,7 @@ function DL.Sorted(order, filter)
 	end
 	if order == "ready" or order == "best" then
 		vig = {}
-		for _, d in ipairs(list) do vig[d] = isVigKey(d.key) end
+		for _, d in ipairs(list) do if isVigKey(d.key) then vig[d] = true end end
 	end
 	if order == "ready" then
 		table.sort(list, function(a, b)
