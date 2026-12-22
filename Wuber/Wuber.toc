@@ -73,6 +73,7 @@ Net\ChannelScale.lua
 Net\Slots.lua
 Net\Explore.lua
 Theme\Tokens.lua
+Theme\Pictures.lua
 Theme\Skins\Registry.lua
 Theme\Skins\ArcanePlasma.lua
 Theme\Skins\FelFire.lua

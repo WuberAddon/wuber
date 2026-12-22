@@ -81,7 +81,8 @@ Peer-to-peer addon messaging, discovery beacons, ride state protocol, community 
 
 Visual tokens, fonts, animation helpers, and reusable widgets (pills, toggles, sliders, sheets, and edit boxes). Read `Wuber/Theme/Tokens.lua`, `Wuber/Theme/Widgets.lua`, and `Wuber/Theme/Anim.lua` first. Covered by `tests/theme/` (including `tests/theme/tokens_test.lua` and `tests/theme/widgets_test.lua`). Easy to get wrong: never `Scale`-animate a frame that holds text (use alpha, translation, or non-text container sizing instead).
 
-- `Wuber/Theme/Tokens.lua` (`Theme.Tokens`): media paths, fonts, sizes, palette (`T.C`, `T.Hex`, `T.RGB`), text helpers (`T.SetFont`, `T.Fit`, `T.MeasureText`, `T.Text`), textures, and `T.Card`.
+- `Wuber/Theme/Tokens.lua` (`Theme.Tokens`): media paths, fonts, sizes, palette (`T.C`, `T.Hex`, `T.RGB`), text helpers (`T.SetFont`, `T.Fit`, `T.MeasureText`, `T.Text`), textures, and `T.Card`. Holds `T.ART`, the table of the pictures in `Wuber/Media/v3/` (written by `tools/art/make_v3_art.py --lua`, never by hand), and `T.HasArt()`, the only question that says whether they may be drawn with.
+- `Wuber/Theme/Pictures.lua` (`Theme.Pictures`): one line, `T.PICTURES = 3`, the mark that the pictures of version 3 came with this start of the game. After an update and a `/reload` this file is missing, `T.HasArt()` answers false and the older pictures are drawn. No other file may need it.
 - `Wuber/Theme/Skins/Registry.lua` (`Theme.Skins.Registry`): Living Skins registry (`T.Skins`), colourblind-safe overrides (`W.db.colorblind`), and motion/particle style hints integrated with `T.THEMES` without changing `T.THEME_ORDER`.
 - `Wuber/Theme/Skins/ArcanePlasma.lua` (`Theme.Skins.ArcanePlasma`): Arcane Plasma living skin (`arcane_plasma`, motes).
 - `Wuber/Theme/Skins/FelFire.lua` (`Theme.Skins.FelFire`): Fel Fire living skin (`fel_fire`, embers).
@@ -280,7 +281,7 @@ The Wuber Eats screens. Only the Ride home card draws anything so far. Covered b
 
 ## `Wuber/Media/`
 
-Packaged font and effect assets (`Wuber/Media/fonts/`, `Wuber/Media/fx/`), with no Lua code. Covered indirectly by `tests/harness.lua`, which fails `T.clean(w)` if any referenced texture or font is missing on disk. Easy to get wrong: adding or renaming a media file requires a full game restart, and every path referenced by `Wuber/Theme/Tokens.lua` must exist on disk.
+Packaged font and effect assets (`Wuber/Media/fonts/`, `Wuber/Media/fx/`, `Wuber/Media/v3/`), with no Lua code. Covered indirectly by `tests/harness.lua`, which fails `T.clean(w)` if any referenced texture or font is missing on disk. Easy to get wrong: adding or renaming a media file requires a full game restart, and every path referenced by `Wuber/Theme/Tokens.lua` must exist on disk.
 
 ## Net.RingRider: how it reaches the addon
 
