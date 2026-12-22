@@ -15,7 +15,7 @@ local function putArt(W, mine)
 	for k, v in pairs(mine) do all[k] = v end
 	W.Theme.ART = all
 end
--- pictures: as after the restart that brings the new ones. (The test names them; whether the files lie in Media is the art's test.)
+-- pictures: as after the restart that brings the new ones; else as after a /reload, when the mark of Theme/Pictures.lua is missing
 local function stage(pictures, fx, tall)
 	local w = T.newWorld({ frameStep = 1 / 60 })
 	local c = T.rider(w, "Plain Rider", { screenW = 1920, screenH = 1080, physW = (tall or 1080) * 16 / 9, physH = tall or 1080 })
@@ -23,10 +23,8 @@ local function stage(pictures, fx, tall)
 	local W = c.W
 	W.db.fx = fx or "light"
 	W.Fire("SETTINGS", "fx")
-	if pictures then
-		putArt(W, { swirl = STEPS, streak = STEPS, disc = STEPS, runes = { 1024, 1024, 512, 512, 256, 256, 128, 128 } })
-		W.Theme.HasArt = function() return true end
-	end
+	W.Theme.PICTURES = pictures and 3 or nil
+	if pictures then putArt(W, { swirl = STEPS, streak = STEPS, disc = STEPS, runes = { 1024, 1024, 512, 512, 256, 256, 128, 128 } }) end
 	local box = c.env.CreateFrame("Frame", nil, c.env.UIParent)
 	box:SetPoint("CENTER") box:SetSize(360, 640)
 	local function portal(size, opts)
@@ -36,12 +34,7 @@ local function stage(pictures, fx, tall)
 	end
 	return w, c, W, box, portal
 end
-local function clean(w)
-	for path in pairs(w.missingFiles) do
-		if path:find("\\Media\\v3\\", 1, true) then w.missingFiles[path] = nil end
-	end
-	T.clean(w)
-end
+local clean = T.clean
 local function file(t) return tostring(S[t].texture):match("([^\\]+)$") end
 local function rgb(t)
 	local r, g, b = t:GetVertexColor()
