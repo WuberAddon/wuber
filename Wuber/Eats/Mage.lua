@@ -13,7 +13,7 @@
 -- (2.8.3) The ask: a buyer who opens Wuber Eats sends one "any Mages?" (Eats.AskMages, at most once in EATS.ASK_EVERY s)
 -- over the channel, and a Delivering Mage answers it with her normal beacon at once (heardAsk, at most once in
 -- EATS.ASK_ANSWER_GAP s; her once-a-minute rhythm starts again from it). No whisper, nothing to any one player.
--- (2.8.3) The quiet listen (Eats.Listening): while the player is low the way the cards read it (sitting down to eat or drink
+-- (2.8.3) The quiet listen, Eats.Listening: while the player is low the way the cards read it (sitting down to eat or drink
 -- bought food; health under half with no food, or mana under half with no drink, nothing conjured of that kind)
 -- Net.ChannelSlots holds the faction's channel name as for a rider, window shut too, so the cards and the mark can find the
 -- Mages' beacons. It sends nothing. It ends LISTEN_TAIL s after the player is no longer low; it never starts in a fight, and
