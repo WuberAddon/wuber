@@ -622,7 +622,7 @@ do
 		out = out or {}
 		out.title = W.L["What riders want"] -- Tip
 		out.sub = W.L["Places nobody summons to right now"]
-		out.foot = W.L["A bounty is a wish, not a payment: riders still pay your fare. Wuber never moves gold."]
+		out.foot = W.L["A bounty is a wish, not a payment: riders still pay your fare. Wuber never moves gold."] -- Para
 		local list = List(MAX_PLACES)
 		local at, sep = hereName(), dash()
 		out.items = out.items or {}
@@ -639,7 +639,7 @@ do
 		end
 		out.count = #list
 		compare(UI.CutAfter(out.items, out.count))
-		out.empty = out.count == 0 and W.L["Nobody is asking for a place right now."] or nil
+		out.empty = out.count == 0 and W.L["Nobody is asking for a place right now."] or nil -- Para
 		return out
 	end
 
@@ -1030,9 +1030,8 @@ local shape = W.Mod("Theme.Flow")
 local function tone(name) return T.RGB(TONE[name] or name or "quiet") end
 
 -- What the rows are clicked through: after a row went, came or moved, none of them takes a click for half a second, so the second
--- half of a double click never does the same to another place. (UI.Still of the part "crew", as soon as it is there.)
+-- half of a double click never does the same to another place. (The part "crew" brings the same as a shared part, UI.Still: then this one goes.)
 local function stillFor(mod)
-	if UI.Still then return UI.Still(mod) end
 	local s, seen, n, at = { Acts = {} }, {}, 0, nil
 	setmetatable(s.Acts, { __index = function(_, name)
 		local act = mod.Acts[name]
