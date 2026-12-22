@@ -57,7 +57,8 @@ test("b4 api frames: inventory and fake-game conformance", function()
 	local vec = env.CreateVector2D(0, 0)
 	local colour = env.CreateColor(1, 1, 1, 1)
 
-	local sampleWidgets = { f, b, eb, sf, sb, ms, actor, tex, line, fs, ag, animAlpha, animTrans, animScale, animFlip, vec, colour }
+	local cd = env.CreateFrame("Cooldown", nil, f)
+	local sampleWidgets = { f, b, eb, sf, sb, ms, actor, tex, line, fs, ag, animAlpha, animTrans, animScale, animFlip, vec, colour, cd }
 	local function findWidget(m)
 		for _, obj in ipairs(sampleWidgets) do
 			if type(obj[m]) == "function" then return obj end
