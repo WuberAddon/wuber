@@ -176,7 +176,8 @@ test("v3 drive parts data: the first shift's ticks and the Pioneer line", functi
 		return { { id = "crew", label = "Crew", done = true }, { id = "open", label = "Open", done = false }, { id = "firstFare", label = "First fare", done = false } }
 	end
 	local d = Mod.Data({ view = "shift" })
-	eq(#d.rows, 3) eq(d.done, 1) eq(d.next, "open") eq(d.title, "Your first shift")
+	eq(#d.rows, 3) eq(d.done, 1) eq(d.next, "open") eq(d.title, "Your first shift") eq(d.count, "1 of 3")
+	eq(d.rows[1].now, false) eq(d.rows[2].now, true, "what comes next") eq(d.rows[3].now, false)
 	again(Mod, { view = "shift" }, d)
 	DR.FirstShiftTicks = function() return nil end
 	eq(Mod.Data({ view = "shift" }, d), nil, "paid once: gone")
@@ -185,7 +186,7 @@ test("v3 drive parts data: the first shift's ticks and the Pioneer line", functi
 	W.PIONEER_LEFT, W.PIONEER_PLACES = 82, 100
 	W.IsPioneer = function() return false end
 	local p = Mod.Data({ view = "pioneer" })
-	eq(p.text, "Pioneer Driver: 317 of 420 confirmed summons.") has(p.sub, "82 of 100 places")
+	eq(p.text, "Pioneer Driver: 317 of 420 confirmed summons.") has(p.sub, "82 of 100 places") eq(p.share, 317 / 420)
 	again(Mod, { view = "pioneer" }, p)
 	eq((W.UI.Act(Mod, p.close.act)), true)
 	eq(Mod.Data({ view = "pioneer" }, p), nil, "put away")

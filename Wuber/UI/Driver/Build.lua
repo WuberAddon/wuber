@@ -126,8 +126,8 @@ D.HERO_LOOK = HERO -- (the floating button's face reads the same table)
 --   "goal"      title ("Tonight: 5g"), value ("3g 20s of 5g"), share (0 .. 1), reached, goal and earned (copper), tipTitle
 --   "tenmore"   mode ("offer" | "counting" | "done"), text, again (an offer), close (an offer)
 --   "stay"      text (the waiting room's first sentence), more (the lines under it, or nil), tip (the window may be closed)
---   "shift"     title, rows { { id, text, done } }, done (how many), next (the id of the first one that is not done)
---   "pioneer"   text, sub, close (an offer)
+--   "shift"     title, count ("2 of 5"), done (how many), next (the id of the first one that is not done), rows { { id, text, done, now } }
+--   "pioneer"   text, sub, share (0 .. 1), close (an offer)
 --   "welcome"   kind ("lock" | "other"), title, sub, points { words }, needTitle, needs { words }, go and skip (offers; no skip:
 --               nil), nudge ({ text, show, close }, or nil)
 -- arg.now: the clock, for "tenmore" (left out: now). The offers are in the words of UI.Act: Mod.Acts below.
@@ -325,7 +325,7 @@ local function pioneerRaceText()
 	local total = N(W.PIONEER_PLACES) or 100
 	local first = W.Lf("Pioneer Driver: %d of %d confirmed summons.", count, PIONEER_TARGET)
 	local second = W.Plural(left, "%d of %d place was left when this version came out.", "%d of %d places were left when this version came out.", total)
-	return first, second
+	return first, second, count / PIONEER_TARGET
 end
 
 -- Closed and never set up: "Sell summons with Wuber" (a Warlock), "Run a summoning service"
@@ -410,9 +410,7 @@ local function stayData(out)
 end
 
 -- (2.6.4) The five ticks of a driver whom nobody has paid yet
-local function shiftData(out)
-	if RaidMode() or D.Role() ~= "driver" then return nil end
-	local ticks = dr("FirstShiftTicks")
+local function ticksData(ticks, out)
 	if type(ticks) ~= "table" or #ticks == 0 then return nil end
 	out.title, out.done, out.next = W.L["Your first shift"], 0, nil
 	local rows = out.rows or {}
@@ -422,15 +420,21 @@ local function shiftData(out)
 		rows[i] = row
 		row.id, row.text, row.done = tk.id or i, S(tk.label) or "", tk.done == true
 		if row.done then out.done = out.done + 1 elseif not out.next then out.next = row.id end
+		row.now = out.next == row.id
 	end
 	for i = #rows, #ticks + 1, -1 do rows[i] = nil end
+	out.count = W.Lf("%s of %s", out.done, #ticks)
 	return out
+end
+local function shiftData(out)
+	if RaidMode() or D.Role() ~= "driver" then return nil end
+	return ticksData(dr("FirstShiftTicks"), out)
 end
 
 local function pioneerData(out)
-	local first, second = pioneerRaceText()
+	local first, second, share = pioneerRaceText()
 	if not first then return nil end
-	out.text, out.sub = first, second
+	out.text, out.sub, out.share = first, second, share
 	out.close = offer("hidePioneer", "hidePioneer", W.L["Close"], W.L["Hide this Pioneer Driver progress line for this character."])
 	return out
 end
