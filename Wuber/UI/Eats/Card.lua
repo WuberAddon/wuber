@@ -11,7 +11,7 @@
 --   card shows only when there is something to do: Mages delivering, an order, the "Orders aren't getting through"
 --   line (design U2, with Details), or the player is a Mage. Every line wraps (T.Para) and the card grows to hold it:
 --   no typed width on a translated label. Ride home places it through Eats.HomeSlot (one guarded line).
--- API: Eats.HomeCard, Eats.HomeSlot, Eats.RefreshCard, Eats.OpenMage, Eats.CARD_WORDS,
+-- API: Mod.Data, Eats.HomeCard, Eats.HomeSlot, Eats.RefreshCard, Eats.OpenMage, Eats.CARD_WORDS,
 --   Eats.OpenOrder, Eats.Mark, Eats.Brand, Eats.Picture, Eats.HomeReveal
 -- Internals: WORDS, REASON, PAD, GAP, PIC, cards, wantMage, applyOrder, buildOn, build, line, detailsText, hero, orderButtons, draw,
 --   drawOn, redraw, relayout, slot, reveal, FADE, cardPage
@@ -65,6 +65,87 @@ local cards = {} -- every card made (one per holder), redrawn on EATS and SETTIN
 local wantMage = false -- set by Eats.OpenMage() so the console opens even before conjuring or signing up
 local applyOrder -- (2.8.0) the order screen opened on a card (defined below; the card's Order buttons call it)
 local wantOrder = nil -- (2.7.7) set by Eats.OpenOrder() for a card drawn after it: { kinds = { water, food } | false }
+
+-- the Mages who have something to bring (Eats.OpenCouriers only looks, whatever tools/marks.lua makes of its name)
+local function delivering() return Eats.OpenCouriers() end
+
+-- [data]
+-- What the card shows, from the engine and from what the card itself remembers: arg = { card (which one), open (the buyer opened the
+-- order screen), mage (the Mage opened the console), dismissed (the ended order that was put away) }.
+-- out.view: nil no card at all | "first" the first look | "order" the order screen | "console" the Mage's console
+--   picture, line, count         the first look: which picture, and the words beside it
+--   water, food, start, back     its buttons, as offers
+--   trouble, troubleTip          orders are not getting through, and what the login check found
+--   note                         a quiet line under everything
+local FIELDS = { "view", "picture", "line", "count", "water", "food", "start", "back", "trouble", "troubleTip", "note" }
+local NOBODY = {}
+
+-- the login check's answers (names of game calls: never translated), for whoever is asked what is wrong
+local function probeWords()
+	local p = Eats.probe
+	if type(p) ~= "table" or type(p.results) ~= "table" then return nil end
+	local parts = {}
+	for _, r in ipairs(p.results) do parts[#parts + 1] = tostring(r[1]) .. " " .. tostring(r[2]) end
+	return parts[1] and table.concat(parts, " \194\183 ") or nil
+end
+
+local function isLive(o) return o ~= nil and (o.state == "waiting" or o.state == "accepted") end
+
+-- a ride or a booking on: the card gives way, as the other cards on Ride home do
+local function rideOrBooking()
+	local K = W.Mod("UI.Kit")
+	if K.rideActive(K.rideView()) then return true end
+	local bs = type(W.Booking) == "table" and type(W.Booking.State) == "function" and W.Booking.State() or nil
+	return type(bs) == "table" and bs.active and true or false
+end
+
+-- a Mage gets the Mage's side once signed up, with conjured food or water in the bags, with a Conjure spell, or sent here by Settings
+local function mageSide(arg)
+	if not Eats.IsMage() then return false end
+	return Eats.SignedUp() or not Eats.Stock().byHand or arg.mage or (tonumber((Eats.CanMake("water"))) or 0) > 0
+		or (tonumber((Eats.CanMake("food"))) or 0) > 0
+end
+
+function Mod.Data(arg, out)
+	arg, out = arg or NOBODY, out or {}
+	for _, k in ipairs(FIELDS) do out[k] = nil end
+	if Eats.CardState() ~= "on" or rideOrBooking() then return out end
+	local mages, order, mage = delivering(), Eats.MyOrder(), mageSide(arg)
+	local live = isLive(order)
+	local ordered = live or order ~= nil and order.id ~= arg.dismissed
+	out.trouble = Eats.SilentText()
+	if #mages == 0 and not ordered and not out.trouble and not mage then return out end -- (nothing to do: no card)
+	local card = arg.card or 1
+	if out.trouble then out.troubleTip = probeWords() end
+	if mage then
+		if arg.mage or Eats.Delivering() then
+			out.view = "console"
+			return out
+		end
+		local can = Eats.CanDeliver()
+		out.view, out.picture, out.line = "first", "mage", WORDS.mageLine
+		out.start = { label = WORDS.start, act = "start", arg = { card = card }, off = not can and WORDS.noSpell or nil }
+		out.note = not can and WORDS.noSpell or nil
+		return out
+	end
+	if arg.open or ordered then
+		out.view = "order"
+		-- (an order on its way has nothing to go back to)
+		if not live then out.back = { label = WORDS.back, act = "back", arg = { card = card } } end
+		return out
+	end
+	local water, food = false, false
+	for _, c in ipairs(mages) do
+		water = water or Eats.CourierOffers(c, "water")
+		food = food or Eats.CourierOffers(c, "food")
+	end
+	out.view, out.line = "first", WORDS.title
+	out.count = #mages > 0 and W.Plural(#mages, "%d Mage delivering", "%d Mages delivering") or nil -- (a T.Para line: it wraps)
+	out.water = water and { label = WORDS.orderWater, act = "order", arg = { card = card, water = true } } or nil
+	out.food = food and { label = WORDS.orderFood, act = "order", arg = { card = card, food = true } } or nil
+	return out
+end
+-- [end]
 
 -- (2.7.7) true while an Eats home card is on screen (the player is already looking at Wuber Eats: no offer card on top)
 function Eats.HomeUp()

@@ -9,7 +9,7 @@
 --   same estimate line; (2.9.2) when the pin cannot be placed on the strip, the buyer line ("<buyer> is in <zone>", or near
 --   a place) and the compass line with the yards instead (Eats.FindLines / PinView). Alpha and translation only: no frame that holds text is ever scaled. Under Reduce motion the
 --   route dots stand still (UI.Map.Route); under Effects Off no route is drawn. No trail footprints.
--- API: Eats.TrackerDraw, Eats.DrawTrack
+-- API: Mod.Data, Eats.TrackerDraw, Eats.DrawTrack
 -- Internals: PANEL_H, GAP, build, newPin, line, route, courierText, draw
 -- Uses: Eats.Core, Eats.Switch, Eats.Track, UI.Rider.HomeMap
 -- Later: UI.Eats.Shop (the buyer's status), UI.Eats.Console (console.track)
@@ -24,6 +24,70 @@ local Mod = W.Module("UI.Eats.Tracker", { "Eats.Core", "Eats.Switch", "Eats.Trac
 if not Eats.ENABLED then return end
 local T = W.Theme
 local HM = W.Mod("UI.Rider.HomeMap")
+
+-- where the other one is (Eats.PinView only looks, whatever tools/marks.lua makes of its name)
+local function whereIs(id) return Eats.PinView(id) end
+
+-- [data]
+-- The order on its way, for the buyer (arg.role "buyer") or the Mage who brings it ("mage"): no id, no order on its way.
+--   name, title        the Mage's name and title (the buyer sees them)
+--   pin                { map, x, y, alpha }: where the other one was last seen; nil: not known
+--   line               what there is to say about that place, wherever it is drawn
+--   away, heading      said instead when the pin is not on this map: where the other one is, and which way
+--   estimate, joke     how far and how long; and the joke a real fact allows
+--   asking             the Mage only: no place yet, and it is too early to say that there will be none
+local GRACE = 4.5 -- seconds a buyer's first position may take
+local FIELDS = { "id", "name", "title", "line", "away", "heading", "estimate", "joke", "asking" }
+
+local function mineToBring()
+	local o = Eats.ActiveOrder()
+	if o then return o end
+	for _, x in ipairs(Eats.Offers()) do if x.state == "accepted" then return x end end
+	return nil
+end
+
+function Mod.Data(arg, out)
+	out = out or {}
+	for _, k in ipairs(FIELDS) do out[k] = nil end
+	local buyer = arg.role == "buyer"
+	local o
+	if buyer then o = Eats.MyOrder() else o = mineToBring() end
+	if not o or buyer and o.state ~= "accepted" then
+		out.pin = nil
+		return out
+	end
+	local v = whereIs(o.id)
+	out.id = o.id
+	if (v.state == "shown" or v.state == "faded") and v.x and v.y then
+		local pin = out.pin or {}
+		pin.map, pin.x, pin.y, pin.alpha = v.map, v.x, v.y, v.alpha or 1
+		out.pin = pin
+	else
+		out.pin = nil
+	end
+	out.line, out.estimate = Eats.TrackLine(o.id), Eats.EstimateText(o.id)
+	if buyer then
+		out.name = W.ShowName(tostring(o.mageName or "?"), "mage", "as")
+		for _, c in ipairs(Eats.Couriers()) do
+			if c.key == o.mage and c.rank then out.title = Eats.TitleName(c.rank) end
+		end
+		out.line = out.line or v.line
+		local _, joke = Eats.TrackJoke(o.id)
+		out.joke = joke
+		return out
+	end
+	out.name = o.buyerName and W.ShowName(tostring(o.buyerName), "rider", "as") or nil
+	if v.state ~= "hidden" then
+		local where, heading = Eats.FindLines(o.id)
+		out.away, out.heading = where or v.line, heading or v.heading
+	end
+	if v.state == "none" or v.state == "wait" then
+		local left = GRACE - ((W.Num(GetTime()) or 0) - (o.acceptedAt or 0))
+		if left > 0 then out.asking = left else out.away = out.away or W.L["Position not shared by the game here"] end -- (a T.Para line: it wraps)
+	end
+	return out
+end
+-- [end]
 
 local PANEL_H, GAP = 150, 8
 

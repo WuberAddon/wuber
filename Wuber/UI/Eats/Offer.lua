@@ -14,7 +14,7 @@
 --   on screen (UI.OtherCardUp, UI.MayOpen "eatsOffer"). Nothing is sent: no whisper, chat line or sound.
 --   (2.8.3) The first Mage heard by the quiet listen (Eats.Listening, Eats.Mage) gets the food or water card's look again
 --   (couriersChanged).
--- API: Mod.Card, Mod.Mark, Mod.Why, Mod.Kinds, Mod.Try, Mod.Hide, Mod.NotNow, Mod.Order, Mod.RefreshMark, Mod.MarkTip
+-- API: Mod.Data, Mod.Card, Mod.Mark, Mod.Why, Mod.Kinds, Mod.Try, Mod.Hide, Mod.NotNow, Mod.Order, Mod.RefreshMark, Mod.MarkTip
 -- Internals: WORDS, st, data, call, num, noteBags, recentConj,
 --   buildCard, layout, place, show, watch, sitCheck, helloLook, buildMark, placeMark, markFits
 -- Uses: Eats.Core, Eats.Switch, Eats.Items, Eats.Mage, Eats.Order, UI.Eats.Card
@@ -186,6 +186,26 @@ function Mod.Why(moment, force)
 	end
 	return nil
 end
+
+-- how many Mages have something to bring (Eats.OpenCouriers only looks, whatever tools/marks.lua makes of its name)
+local function delivering() return #Eats.OpenCouriers() end
+
+-- [data]
+-- What the card says: arg = { moment ("eat" | "fight" | "hello"), kinds = { food, water } } -> title, line, picture ("hungry" | "thirsty" |
+-- "here"), order and notNow (offers).
+function Mod.Data(arg, out)
+	out = out or {}
+	local food, water = arg.kinds ~= nil and arg.kinds.food == true, arg.kinds ~= nil and arg.kinds.water == true
+	local both = arg.moment == "hello" or food == water
+	out.title = both and WORDS.both or food and WORDS.food or WORDS.water
+	out.line = arg.moment == "hello" and WORDS.helloLine or W.Plural(delivering(), "%d Mage delivering", "%d Mages delivering") -- (a T.Para line: it wraps)
+	out.picture = both and "here" or food and "hungry" or "thirsty"
+	-- (the button says what it orders)
+	out.order = { label = both and WORDS.order or food and WORDS.orderFood or WORDS.orderWater, act = "order" }
+	out.notNow = { label = WORDS.notNow, act = "notNow" }
+	return out
+end
+-- [end]
 
 ---------------------------------------------------------------------------
 -- The card
