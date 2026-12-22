@@ -229,7 +229,7 @@ G.rider3 = {
 	{ id = "[circle] <Button> @Confirm.lua", action = "click", on = "hide_names_confirm", expect = "changed" },
 	{ id = "Driver went offline <Button> @Confirm.lua", action = "click", on = "hide_names_confirm", expect = "same", why = "when the driver is offline Confirm disables the button (SetActive(false)), so a click does nothing" },
 	-- (2.8.0) "You Drive, You Decide": the setup's pages; an answer sets the setting and shows the next page, Back and Next turn the page, Done closes the card
-	{ id = "[icons] <Button> @Decide.lua", action = "click", on = "yd_first", expect = "changed" },
+	{ id = "[circle] <Button> @Kit.lua", action = "click", on = "yd_first", expect = "changed", why = "the cross of the setup card (UI.Float): it ends the setup" },
 	{ id = "Start <Button> @Decide.lua", action = "click", on = "yd_first", expect = "changed" },
 	{ id = "Skip: I'm happy with the defaults <Button> @Decide.lua", action = "click", on = "yd_first", expect = "changed" },
 	{ id = "Yes, whisper Bramble (recommended) <Button> @Decide.lua", action = "click", on = "yd_reply", expect = "changed" },
@@ -423,7 +423,7 @@ G.driver1 = {
 	{ id = "Invite to Wuber <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "changed" },
 	{ id = "Reply <Button> @Rows.lua", action = "click", on = "console_lead_whispered", expect = "changed" },
 	-- (2.8.0 fix) the setup's first page over the open Drive tab (console_yd_first, tests/layout/you_decide_screens.lua)
-	{ id = "[icons] <Button> @Decide.lua", action = "click", on = "console_yd_first", expect = "changed" },
+	{ id = "[circle] <Button> @Kit.lua", action = "click", on = "console_yd_first", expect = "changed", why = "the cross of the setup card (UI.Float): it ends the setup" },
 	{ id = "Start <Button> @Decide.lua", action = "click", on = "console_yd_first", expect = "changed" },
 	{ id = "Skip: I'm happy with the defaults <Button> @Decide.lua", action = "click", on = "console_yd_first", expect = "changed" },
 }
