@@ -24,7 +24,7 @@
 -- Uses: Eats.Core, Eats.Switch, Eats.Net, Eats.Order
 -- Later: UI.Eats.Tracker (the buyer's map panel, console.track)
 -- Events: listens Listen EATS, login, On PARTY_INVITE_REQUEST, On GROUP_ROSTER_UPDATE, On PLAYER_UPDATE_RESTING, On PLAYER_CONTROL_GAINED, On PLAYER_CONTROL_LOST; fires EATS ("track", id: a position arrived, the pin's view
---   changed, an invite went out or was accepted; "order": the invite setting changed)
+--   changed, an invite went out or was accepted; "order": the invite setting changed; "resting": this player went to an inn or left it)
 -- Standalone: no
 -- Test: tests/eats/track_test.lua
 -- From: new in Wuber 2.6.0
@@ -481,7 +481,7 @@ end)
 
 W.On("PLAYER_UPDATE_RESTING", function()
 	if not Eats.IsOn() then return end
-	if type(Eats.RefreshCard) == "function" then Eats.Safe("track-resting-card", Eats.RefreshCard) end
+	W.Fire("EATS", "resting")
 	for _, t in pairs(tracks) do
 		if t.role == "buyer" then Eats.Safe("track-resting-send", sendNow, t) end
 	end

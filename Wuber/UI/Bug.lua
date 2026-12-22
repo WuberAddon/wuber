@@ -5,9 +5,9 @@
 --   and the last 20 events, the settings that differ from their defaults, and the other loaded addons) and a box for what happened. Other players' names become "player 1",
 --   "player 2"; nothing from chat; the report is cut to a cap (CAP) in a fixed order (CUT_ORDER) and ends with a line saying what was cut; nothing is ever sent: the player copies it to CurseForge.
 -- API: UI.Bug, UI.Bug.Open, UI.Bug.Close, UI.Bug.Shown, UI.Bug.Report, UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames, UI.Bug.ImproveReport, UI.Bug.OpenImprove, UI.Bug.CloseImprove, UI.Bug.ImproveShown, UI.Bug.NetReport, UI.Bug.OpenNetReport, UI.Bug.CloseNetReport, UI.Bug.NetReportShown, UI.Bug.OpenFeedback, UI.Bug.CloseFeedback, UI.Bug.FeedbackShown
--- Internals: names, anonymise, ago, line, shownName, charCount, assemble, build, frame
+-- Internals: ago, line, shownName, charCount, assemble, build, frame
 -- Uses: UI.Kit
--- Later: UI.Fold (IsUnfolded), UI.Window (UI.IsShown), Drive.Core (DR.Role), Drive.Button (DR.Button.Docked), Drive.Careful (DR.OopsLog, DR.FalseLeadLog, DR.FalseLeadNames, DR.UnsureLog), Net.Beacons (W.DriverBeacon)
+-- Later: Core.Words (W.NameScrubber, W.ScrubNames: players' names left out), UI.Fold (IsUnfolded), UI.Window (UI.IsShown), Drive.Core (DR.Role), Drive.Button (DR.Button.Docked), Drive.Careful (DR.OopsLog, DR.FalseLeadLog, DR.FalseLeadNames, DR.UnsureLog), Net.Beacons (W.DriverBeacon)
 -- Events: listens (none); fires (none)
 -- Standalone: no
 -- Test: tests/ui/bug_test.lua
@@ -48,236 +48,9 @@ local NET = W.LWords(function() return {
 } end)
 local SIZE = { w = 420, h = 486, inner = 380 }
 
----------------------------------------------------------------------------
--- Names: every other player becomes "player N" (the same name, the same N); you are "me"
----------------------------------------------------------------------------
-
--- the fields that hold a player's name in Wuber's tables (never "service": a driver's own words)
-local NAME_FIELDS = { name = true, addr = true, driver = true, driverKey = true, buyer = true, buyerKey = true,
-	summoner = true, caster = true, captain = true, key = true }
-
-local function plain(v)
-	v = W.Plain(v)
-	if type(v) ~= "string" then return nil end
-	v = v:gsub("^%s+", ""):gsub("%s+$", "")
-	-- (review) two-letter names too: they only match whole and capitalised (anonymise)
-	if #v < 2 or #v > 60 then return nil end
-	return v
-end
-
--- the person a written name stands for (W.Key: lower case, one form whatever the separator)
-local function canon(v)
-	local k = type(W.Key) == "function" and call(W.Key, v) or nil
-	k = type(k) == "string" and k or v:lower()
-	return (k:gsub("[%s%-]+", " "))
-end
-
--- every name Wuber holds now: drivers, requests, the ride, trips, favourites, crew, the group
-local function names()
-	local found, list = {}, {}
-	local function add(v)
-		v = plain(v)
-		if not v or found[v] then return end
-		found[v] = true
-		list[#list + 1] = v
-	end
-	-- t's name fields, and those of the tables in it down to `depth` levels (keys too when keysAreNames)
-	local function walk(t, depth, keysAreNames)
-		if type(t) ~= "table" then return end
-		for k, v in pairs(t) do
-			if keysAreNames and type(k) == "string" then add(k) end
-			if type(v) == "string" and NAME_FIELDS[k] then add(v)
-			elseif type(v) == "table" and depth > 0 then walk(v, depth - 1, false) end
-		end
-	end
-	walk(W.drivers, 1, true)
-	walk(W.incoming, 1, false)
-	walk(W.ride, 1, false)
-	local db = W.db
-	if type(db) == "table" then
-		walk(db.rides, 1, false)
-		walk(db.favs, 0, true)
-		walk(db.hidden, 0, true)
-		walk(db.directory, 1, true)
-		if type(db.chars) == "table" then
-			for k in pairs(db.chars) do if type(k) == "string" then add(k:match("^(.-)%s+%-%s+") or k) end end
-		end
-	end
-	local ok, c = pcall(W.Char)
-	if ok and type(c) == "table" then
-		walk(c.crew, 1, false)
-		add(c.captain)
-		add(c.caster)
-		walk(c.queue, 2, false)
-		-- (H24-11) the rank count's riders: [key] = day, the key is the rider's name
-		if type(c.rank) == "table" then walk(c.rank.seen, 0, true) end
-	end
-	local DR = W.Drive
-	if type(DR) == "table" then
-		-- the driver's riders and group: [key] = customer, unit, crew window
-		walk(DR.customers, 1, true)
-		walk(DR.units, 0, true)
-		walk(DR.peers, 0, true)
-		walk(DR.apps, 0, true)
-		walk(DR.attempts, 0, true)
-		-- (#1131) the players whose lines were marked false leads (gone from the list, still named in their words)
-		if type(DR.FalseLeadNames) == "function" then
-			local fl = call(DR.FalseLeadNames)
-			if type(fl) == "table" then for _, n in ipairs(fl) do add(n) end end
-		end
-		if type(DR.db) == "table" then
-			if type(DR.db.blocklist) == "table" then
-				for k, v in pairs(DR.db.blocklist) do add(k) if type(v) == "table" then add(v.name) end end
-			end
-			if type(DR.db.oops) == "table" and type(DR.db.oops.players) == "table" then
-				for k in pairs(DR.db.oops.players) do add(k) end
-			end
-		end
-	end
-	if type(UnitName) == "function" then
-		for i = 1, 4 do add(W.UnitName("party" .. i)) end
-		if type(GetNumGroupMembers) == "function" and type(IsInRaid) == "function" and call(IsInRaid) then
-			for i = 1, math.min(40, tonumber(call(GetNumGroupMembers)) or 0) do add(W.UnitName("raid" .. i)) end
-		end
-	end
-	return list
-end
-
--- the forms a name is written in: as held, with a space or a hyphen, and the first name alone
-local function variants(list, me)
-	local out, seen = {}, {}
-	local function put(text, id)
-		local low = text:lower()
-		if #low < 2 or seen[low] then return end
-		local entry = { low = low, id = id, short = #low <= 2 }
-		seen[low] = entry
-		out[#out + 1] = entry
-	end
-	local function forms(v, id)
-		put(v, id)
-		put((v:gsub("%-", " ")), id)
-		put((v:gsub(" ", "-")), id)
-		local first = v:match("^([^%s%-]+)")
-		if first then put(first, id) end
-	end
-	if me then forms(me, "me") end
-	for _, v in ipairs(list) do
-		local id = canon(v)
-		local first = id:match("^(%S+)")
-		-- "Anita" and "Anita Lift" are one person: the full name's id wins
-		forms(v, id)
-		if first and first ~= id then
-			local x = seen[first]
-			if x and x.id ~= "me" then x.id = id end
-		end
-	end
-	-- the longest first, so "Anita Lift" is taken before "Anita"
-	table.sort(out, function(a, b) if #a.low ~= #b.low then return #a.low > #b.low end return a.low < b.low end)
-	return out
-end
-
-local function isWordByte(c) return c ~= nil and c ~= "" and (c:match("[%w_]") ~= nil or c:byte() > 127) end
-
--- text with each name replaced; ctx = { vars, ids = { [id] = n }, n } shared by the whole report
--- a tail after "Name-": a capitalised word (a realm or surname) or what W.IsRealmTail accepts (digits, CAMWOW)
-local function realmWord(tail)
-	if not tail or tail == "" then return false end
-	-- (a short tail such as the 1 of "Alt-1" or the 2 of "Wuber-2" is no realm: a server node is long and holds letters)
-	return tail:find("^%u%l") ~= nil or (#tail >= 5 and tail:find("%a") ~= nil and W.IsRealmTail(tail))
-end
-
-local function anonymise(text, ctx)
-	text = tostring(text or "")
-	if text == "" then return text end
-	local low, out, pos = text:lower(), {}, 1
-	while pos <= #text do
-		local bestS, bestE, bestId
-		for _, v in ipairs(ctx.vars) do
-			local from = pos
-			while true do
-				local s, e = low:find(v.low, from, true)
-				if not s then break end
-				-- whole words only; a two-letter name only where it is written with a capital ("Al", never "al")
-				if not isWordByte(low:sub(s - 1, s - 1)) and not isWordByte(low:sub(e + 1, e + 1))
-					and (not v.short or text:sub(s, s):match("%u")) then
-					if not bestS or s < bestS then bestS, bestE, bestId = s, e, v.id end
-					break
-				end
-				from = s + 1
-			end
-		end
-		if not bestS then break end
-		out[#out + 1] = text:sub(pos, bestS - 1)
-		if ctx.mask then
-			out[#out + 1] = ctx.mask
-		elseif bestId == "me" then
-			out[#out + 1] = "me"
-		else
-			if not ctx.ids[bestId] then
-				ctx.n = ctx.n + 1
-				ctx.ids[bestId] = ctx.n
-			end
-			out[#out + 1] = "player " .. ctx.ids[bestId]
-		end
-		pos = bestE + 1
-		-- "Name-Realm": the realm goes with the name
-		local realm = text:match("^%-[%u%d][%w\128-\255']*", pos)
-		if realm and not realmWord(realm:sub(2)) then realm = nil end
-		if realm and not isWordByte(text:sub(pos + #realm, pos + #realm)) then pos = pos + #realm end
-	end
-	out[#out + 1] = text:sub(pos)
-	return table.concat(out)
-end
-
--- (review) in error lines, anything shaped like Name-Realm ("Zed-Argent": a capitalised word, a
--- hyphen, a capitalised word) is a player too, even one in none of Wuber's tables
-local NAME_REALM = "()(%u%l[%w\128-\255']*%-[%u%d][%w\128-\255']*)()"
-
-local function anonymiseRealms(text, ctx)
-	text = text:gsub(NAME_REALM, function(s, word, e)
-		if isWordByte(text:sub(s - 1, s - 1)) or isWordByte(text:sub(e, e)) or text:sub(e, e) == "-" then return nil end
-		if not realmWord(word:match("%-(.*)$")) then return nil end
-		if ctx.mask then return ctx.mask end
-		local id = canon(word)
-		if not ctx.ids[id] then
-			ctx.n = ctx.n + 1
-			ctx.ids[id] = ctx.n
-		end
-		return "player " .. ctx.ids[id]
-	end)
-	-- (a tag that starts with a known name: "<name>#1234" by now, its number goes too)
-	return (text:gsub("[%w\128-\255]+#%d%d%d%d+", "<battletag>"):gsub("(<name>)#%d%d%d%d+", "%1"))
-end
-
--- Builds a reusable scrubber function(text) -> scrubbedText (building the name map once per batch).
-function Bug.MakeNameScrubber(extra, extraSet)
-	local list, seen = names(), {}
-	for _, v in ipairs(list) do seen[v] = true end
-	local function addExtra(raw)
-		if type(raw) ~= "string" or raw == "" then return end
-		local full = plain(raw)
-		if full and not seen[full] then seen[full] = true list[#list + 1] = full end
-		local short = plain((type(W.Short) == "function" and call(W.Short, raw)) or raw:match("^([^%-]+)") or raw)
-		if short and not seen[short] then seen[short] = true list[#list + 1] = short end
-	end
-	if type(extra) == "string" then addExtra(extra)
-	elseif type(extra) == "table" then for _, v in ipairs(extra) do addExtra(v) end end
-	if type(extraSet) == "table" then for k in pairs(extraSet) do addExtra(k) end end
-	local me = type(W.Me) == "function" and call(W.Me) or nil
-	local ctx = { vars = variants(list, plain(me)), ids = {}, n = 0, mask = "<name>" }
-	return function(text)
-		text = tostring(text or "")
-		if text == "" then return "" end
-		return anonymiseRealms(anonymise(text, ctx), ctx)
-	end
-end
-
--- Replaces every known player or character name (and any Name-Realm token) with "<name>".
-function Bug.ScrubNames(text, extra, extraSet)
-	text = tostring(text or "")
-	if text == "" then return "" end
-	return Bug.MakeNameScrubber(extra, extraSet)(text)
-end
+-- Names leave a text by the engine's rule (W.NameScrubber, Core.Words); these two names of it stay for whoever uses them.
+function Bug.MakeNameScrubber(extra, extraSet) return W.NameScrubber(extra, extraSet) end
+function Bug.ScrubNames(text, extra, extraSet) return W.ScrubNames(text, extra, extraSet) end
 
 ---------------------------------------------------------------------------
 -- The report
@@ -688,8 +461,8 @@ local function assemble(entries, cap)
 end
 
 local function build(note)
-	local me = type(W.Me) == "function" and call(W.Me) or nil
-	local ctx = { vars = variants(names(), plain(me)), ids = {}, n = 0 }
+	-- every other player is "player N" (the same name, the same N), you are "me"; scrub(text, true): known names only
+	local scrub = W.NameScrubber(nil, nil, true)
 	local out = {}
 	-- add(text): a line that always stays; add(text, kind): a header or blank line of a kind; add(text, kind, true): a line of that kind that may be cut
 	-- a line with no kind takes the one set in "section" (a line that starts with two spaces is then a line of it); the settings
@@ -716,14 +489,14 @@ local function build(note)
 	add("")
 	add("What happened:")
 	local n = W.NoCodes(note):gsub("|n", " "):gsub("|", ""):gsub("^%s+", ""):gsub("%s+$", "")
-	add(n ~= "" and anonymiseRealms(anonymise(n, ctx), ctx) or "(not filled in)")
+	add(n ~= "" and scrub(n) or "(not filled in)")
 	add("", "error")
 	add("Errors (last 10):", "error")
 	local errs = type(W.errorLog) == "table" and W.errorLog or {}
 	if #errs == 0 then add("  none", "error", true) end
 	for i = math.max(1, #errs - 9), #errs do
 		local e = errs[i]
-		add("  " .. ago(e.at) .. "  " .. anonymiseRealms(anonymise(line(shownName(e.where) .. ": " .. tostring(e.text)), ctx), ctx)
+		add("  " .. ago(e.at) .. "  " .. scrub(line(shownName(e.where) .. ": " .. tostring(e.text)))
 			.. ((e.n or 1) > 1 and (" (x" .. e.n .. ")") or ""), "error", true)
 	end
 	add("", "event")
@@ -732,21 +505,21 @@ local function build(note)
 	if #evs == 0 then add("  none", "event", true) end
 	for i = math.max(1, #evs - 19), #evs do
 		local e = evs[i]
-		add("  " .. ago(e.at) .. "  " .. anonymise(line(shownName(e.name)), ctx) .. ((e.n or 1) > 1 and (" (x" .. e.n .. ")") or ""), "event", true)
+		add("  " .. ago(e.at) .. "  " .. scrub(line(shownName(e.name)), true) .. ((e.n or 1) > 1 and (" (x" .. e.n .. ")") or ""), "event", true)
 	end
 	local blocked = type(W.blockedAt) == "table" and W.blockedAt or {}
 	if #blocked > 0 then
 		add("", "blocked")
 		add("Blocked actions (last 5, the Wuber code that made the call):", "blocked")
 		for _, b in ipairs(blocked) do
-			add("  " .. ago(b.at) .. "  " .. anonymise(line(tostring(b.func) .. " from " .. tostring(b.where or "unknown")), ctx)
+			add("  " .. ago(b.at) .. "  " .. scrub(line(tostring(b.func) .. " from " .. tostring(b.where or "unknown")), true)
 				.. (b.guess and " (the last Wuber call before it)" or "") .. ((b.n or 1) > 1 and (" (x" .. b.n .. ")") or ""), "blocked", true)
 		end
 		local crumbs = type(W.crumbs) == "table" and W.crumbs or {}
 		add("Wuber calls the game may refuse (last 5):", "blocked")
 		if #crumbs == 0 then add("  none recorded", "blocked", true) end
 		for _, c in ipairs(crumbs) do
-			add("  " .. ago(c.at) .. "  " .. anonymise(line(tostring(c.tag) .. " from " .. tostring(c.where or "unknown")), ctx)
+			add("  " .. ago(c.at) .. "  " .. scrub(line(tostring(c.tag) .. " from " .. tostring(c.where or "unknown")), true)
 				.. ((c.n or 1) > 1 and (" (x" .. c.n .. ")") or ""), "blocked", true)
 		end
 	end
@@ -755,7 +528,7 @@ local function build(note)
 		add("", "oops")
 		add("Wrong invites (last 10):", "oops")
 		for _, s in ipairs(oops) do
-			add("  " .. anonymiseRealms(anonymise(line(s), ctx), ctx), "oops", true)
+			add("  " .. scrub(line(s)), "oops", true)
 		end
 	end
 	local falseLeads = falseLeadLines()
@@ -763,7 +536,7 @@ local function build(note)
 		add("", "oops")
 		add("False leads (last 10):", "oops")
 		for _, s in ipairs(falseLeads) do
-			add("  " .. anonymiseRealms(anonymise(line(s), ctx), ctx), "oops", true)
+			add("  " .. scrub(line(s)), "oops", true)
 		end
 	end
 	add("")

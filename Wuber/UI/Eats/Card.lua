@@ -11,7 +11,7 @@
 --   card shows only when there is something to do: Mages delivering, an order, the "Orders aren't getting through"
 --   line (design U2, with Details), or the player is a Mage. Every line wraps (T.Para) and the card grows to hold it:
 --   no typed width on a translated label. Ride home places it through Eats.HomeSlot (one guarded line).
--- API: Eats.HomeCard, Eats.HomeSlot, Eats.RefreshCard, Eats.OpenMage, Eats.CARD_WORDS, Eats.CourierOffers, Eats.OpenCouriers,
+-- API: Eats.HomeCard, Eats.HomeSlot, Eats.RefreshCard, Eats.OpenMage, Eats.CARD_WORDS,
 --   Eats.OpenOrder, Eats.Mark, Eats.Brand, Eats.Picture, Eats.HomeReveal
 -- Internals: WORDS, REASON, PAD, GAP, PIC, cards, wantMage, applyOrder, buildOn, build, line, detailsText, hero, orderButtons, draw,
 --   drawOn, redraw, relayout, slot, reveal, FADE, cardPage
@@ -66,33 +66,12 @@ local wantMage = false -- set by Eats.OpenMage() so the console opens even befor
 local applyOrder -- (2.8.0) the order screen opened on a card (defined below; the card's Order buttons call it)
 local wantOrder = nil -- (2.7.7) set by Eats.OpenOrder() for a card drawn after it: { kinds = { water, food } | false }
 
--- (2.7.7) Eats.CourierOffers(c, kind) -> true when one Mage heard (an Eats.Couriers row) offers that kind ("water" | "food"):
--- ready by the stack, or (2.6.1 Mages) made to order. The one rule for "a Mage can bring it": the card's count, the order
--- screen's list and the offer cards (UI.Eats.Offer) all ask it.
-function Eats.CourierOffers(c, kind)
-	if type(c) ~= "table" then return false end
-	local v = kind == "water" and c.water or c.food
-	if v == "r" or (tonumber(v) or 0) >= (Eats.TUNE.stackSize or 20) then return true end
-	local mx = kind == "water" and c.maxWater or c.maxFood
-	return Eats.RANKS and (tonumber(mx) or 0) > 0 or false
-end
-
--- Eats.OpenCouriers() -> the Mages open for Wuber Eats who can bring this player something (the "%d Mages delivering" count)
 -- (2.7.7) true while an Eats home card is on screen (the player is already looking at Wuber Eats: no offer card on top)
 function Eats.HomeUp()
 	for _, card in ipairs(cards) do
 		if card.IsVisible and card:IsVisible() then return true end
 	end
 	return false
-end
-
-function Eats.OpenCouriers()
-	local out = {}
-	local list = type(Eats.Couriers) == "function" and Eats.Couriers() or {}
-	for _, c in ipairs(list) do
-		if Eats.CourierOffers(c, "water") or Eats.CourierOffers(c, "food") then out[#out + 1] = c end
-	end
-	return out
 end
 
 -- (2.7.7) the Wuber Eats mark: Wuber's own round face in a gold ring (the Wuber colours). A stand-in drawn from what the addon

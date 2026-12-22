@@ -170,6 +170,8 @@ local listeners = {}
 -- W.eventLog { at, name, n }, oldest first; a run of the same name only counts (n).
 W.eventLog = W.eventLog or {}
 local function sameEvent(a, b) return a.name == b.name end
+-- (3.0) What a clock says again at every tick is no news: kept in the log, it would push out what happened.
+local TICKS = { WUBER_HOUR_DUE = true }
 function W.Listen(name, fn)
 	listeners[name] = listeners[name] or {}
 	table.insert(listeners[name], fn)
@@ -177,12 +179,14 @@ end
 
 function W.Fire(name, ...)
 	-- a repeat only counts: no new table (no garbage per event)
-	local log, key, at = W.eventLog, tostring(name), type(GetTime) == "function" and GetTime() or 0
-	local last = log[#log]
-	if last and last.name == key then
-		last.n, last.at = (last.n or 1) + 1, at
-	else
-		remember(log, 20, sameEvent, { at = at, name = key, n = 1 })
+	if not TICKS[name] then
+		local log, key, at = W.eventLog, tostring(name), type(GetTime) == "function" and GetTime() or 0
+		local last = log[#log]
+		if last and last.name == key then
+			last.n, last.at = (last.n or 1) + 1, at
+		else
+			remember(log, 20, sameEvent, { at = at, name = key, n = 1 })
+		end
 	end
 	local list = listeners[name]
 	if not list then return end

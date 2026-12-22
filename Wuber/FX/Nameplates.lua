@@ -1,8 +1,8 @@
 -- Module: FX.Nameplates
 -- Purpose: crowns and badges over heads, and the mouse-over tooltip line (was Nameplates.lua).
 -- API: W.Plates (2.6.5: P.CastPortalOn, P.CastPortalOff, P.CastPortalUpdate, P.CastPortal: the warlock's portal;
---   P.BeamOn, P.BeamOff, P.Beam: the rider beamed up; 2.8.1/2.8.2 BALLER MODE: W.BallerMark, W.BallerMarked,
---   W.BallerMarkLeft, P.BallerSweep, P.BallerEnsureSelf, P.BallerSelf, P.BallerSelfTicking, P.BallerRestore, P.MarkTop, P.StackBottom,
+--   P.BeamOn, P.BeamOff, P.Beam: the rider beamed up; 2.8.1/2.8.2 BALLER MODE:
+--   P.BallerSweep, P.BallerEnsureSelf, P.BallerSelf, P.BallerSelfTicking, P.BallerRestore, P.MarkTop, P.StackBottom,
 --   P.SelfShadesUp: the Gold Aviator Shades and the one over-head stack; 2.9.0 GLOW UP: P.GlowSweep, P.GlowSelf,
 --   P.GlowHolder, P.GlowCount, P.GlowReleaseAll, P.GLOW, and the stack's "glow" layer; 2.9.0 Christmas hat:
 --   P.XmasSweep, P.XmasEnsureSelf, P.XmasReleaseAll, P.XmasHolder, P.XmasSelf, P.XmasCount;
@@ -11,9 +11,9 @@
 -- Internals: hook slot emblem (set by FX.Emblem: the Pioneers' emblems follow the same plates)
 -- Uses: Theme.Widgets
 --   (T.PioneerLook, T.PioneerBadge, T.PIONEER are read at run time)
--- Later: (none)
+-- Later: Drive.Glow (who wears the shades: W.BallerMarked, W.BallerAny, W.BallerRestore; a driver's tier: W.GlowSeen)
 -- Events: listens On NAME_PLATE_UNIT_ADDED, On NAME_PLATE_UNIT_REMOVED, On PLAYER_ENTERING_WORLD, Listen
---   SETTINGS, Listen DRIVERS, Listen RITUAL, Listen RIDE, Listen DRIVE_RITUAL, Listen DRIVE_GLOW, Listen RIDE_GLOW, On PLAYER_REGEN_DISABLED, On
+--   SETTINGS, Listen DRIVERS, Listen RITUAL, Listen RIDE, Listen DRIVE_RITUAL, Listen DRIVE_GLOW, Listen RIDE_GLOW, Listen BALLER_MARK, On PLAYER_REGEN_DISABLED, On
 --   PLAYER_REGEN_ENABLED, login;
 --   fires (none)
 -- Standalone: no
@@ -1074,15 +1074,12 @@ end
 -- shades go above both. Over your own head (mid-screen, as your crown: no nameplate needed) the same order: the
 -- crown, your emblem, the shades, each above the top of the one under it, at one scale (the camera's zoom).
 -- Others' shades need "Show shades on other players" (W.db.ballerOthers) and friendly nameplates; yours need "Show my
--- BALLER shades" (W.db.ballerShades). The ends are time() values: a heard "2"/"4" is saved (W.db.ballerHeard) so a
--- /reload keeps showing them.
+-- BALLER shades" (W.db.ballerShades). Who wears them, and until when, is Drive.Glow's (W.BallerMark; BALLER_MARK says so).
 ---------------------------------------------------------------------------
 
 local BALLER_SIZE = 44
 local BALLER_MAX = 8
-local BALLER_RIDE_TTL = 1200 -- s: a BALLER ride under way ("1") shows at most this long without news
 local BALLER_OLD_SECS = 600  -- s: a 2.8.1 sender's "2" carries no time left: its own 10 minutes
-local BALLER_HEARD_MAX = 200 -- heard shades kept over a /reload, at most
 local STACK_GAP = 2          -- px between two layers of the stack
 local SELF_BASE = 34         -- your crown's own lift over the middle of the screen (placeSelf)
 local BALLER_COLS = 8
@@ -1091,7 +1088,6 @@ local BALLER_FRAMES = 32
 local BALLER_DU = 1 / BALLER_COLS
 local BALLER_DV = 1 / BALLER_ROWS
 local BALLER_SPIN_SECS = 2.4 -- full 360-deg 3D yaw turn (calm, matches crown rhythm)
-local ballerActive = {}      -- [key] = { untilAt = time() value, ride = bool }
 local ballerByUnit = {}      -- [unit] = holder
 local ballerFree = {}
 local ballerCount = 0
@@ -1112,14 +1108,10 @@ local function ballerSetFrame(h, idx)
 	h.art:SetTexCoord(u0, u0 + BALLER_DU, v0, v0 + BALLER_DV)
 end
 
--- the animation's clock (GetTime) and the ends' clock (time(): real time, the same after a /reload or a restart)
+-- the animation's clock (GetTime)
 local function ballerNow()
 	if type(W.Now) == "function" then return W.Now() end
 	return clock()
-end
-local function ballerWall()
-	local t = type(W.WallNow) == "function" and W.WallNow() or nil
-	return t or ballerNow()
 end
 
 local function myKeyNow() return W.myKey or (W.Me and W.Key(W.Me())) end
@@ -1248,26 +1240,6 @@ local function ballerDrop(unit)
 	end
 end
 
-function W.BallerMarked(nameOrKey)
-	local key = W.Key(W.Str(nameOrKey))
-	if not key then return false end
-	local e = ballerActive[key]
-	if not e then return false end
-	if ballerWall() >= (e.untilAt or 0) then
-		ballerActive[key] = nil
-		return false
-	end
-	return true
-end
-
--- seconds left on a key's shades (any key), or nil
-function W.BallerMarkLeft(nameOrKey)
-	local key = W.Key(W.Str(nameOrKey))
-	local e = key and ballerActive[key]
-	if not e or not W.BallerMarked(key) then return nil end
-	return math.max(0, (e.untilAt or 0) - ballerWall())
-end
-
 -- (re)anchors a plate holder at its key's place in the stack; true when it moved
 local function ballerPlace(h, plate, key)
 	local lift = P.StackBottom(key, "shades") + (plateLift(plate))
@@ -1282,7 +1254,7 @@ end
 local function ballerTryUnit(unit)
 	if not unit or ballerByUnit[unit] or ballerCount >= BALLER_MAX then return false end
 	if not othersWanted() or W.InInstance() or W.InCombat() then return false end
-	if next(ballerActive) == nil then return false end
+	if not W.BallerAny() then return false end
 	if api(UnitIsUnit, unit, "player") == true then return false end -- yours is drawn mid-screen
 	local key = playerKey(unit)
 	if not key or not W.BallerMarked(key) then return false end
@@ -1387,19 +1359,15 @@ P.BallerSelf = function() return (ballerSelf and ballerSelf:IsShown()) and balle
 P.BallerSelfTicking = function() return ballerSelfTicker ~= nil end -- (tests: the 0.2 s placer runs only while they show)
 
 ---------------------------------------------------------------------------
--- The sweep, the marks and the saved heard ones
+-- The sweep, and a mark that came or went
 ---------------------------------------------------------------------------
 
 function P.BallerSweep()
 	if W.InCombat() then return end
 	-- nobody BALLER and nothing held: nothing to look at (no plate, no unit read)
-	if ballerCount <= 0 and next(ballerActive) == nil then
+	if ballerCount <= 0 and not W.BallerAny() then
 		if (ballerSelf and ballerSelf:IsShown()) or ballerSelfTicker then hideSelfShades() end
 		return
-	end
-	local t = ballerWall()
-	for k, e in pairs(ballerActive) do
-		if t >= (e.untilAt or 0) then ballerActive[k] = nil end
 	end
 	P.BallerEnsureSelf()
 	local myK = myKeyNow()
@@ -1414,11 +1382,7 @@ function P.BallerSweep()
 	end
 	if not others then return end
 	-- only my own key is marked: no plate to look for (mine is mid-screen)
-	local any = false
-	for k in pairs(ballerActive) do
-		if k ~= myK then any = true break end
-	end
-	if not any then return end
+	if not W.BallerAny(myK) then return end
 	for i = 1, 40 do
 		local unit = "nameplate" .. i
 		if not ballerByUnit[unit] then ballerTryUnit(unit) end
@@ -1439,72 +1403,20 @@ function P.BallerCount()
 	return ballerCount
 end
 
--- the heard shades kept for a /reload: W.db.ballerHeard[key] = end (time()); never my own (Net.Rides keeps those)
-local function saveHeard(key, untilAt)
-	local db = W.db
-	if type(db) ~= "table" or not key or key == myKeyNow() then return end
-	if type(db.ballerHeard) ~= "table" then
-		if not untilAt then return end
-		db.ballerHeard = {}
+W.Listen("BALLER_MARK", function(key, on)
+	if on then
+		P.glowRestack = true
+		if not W.InCombat() then P.BallerSweep() end
+		return
 	end
-	local list = db.ballerHeard
-	if not untilAt then list[key] = nil return end
-	if list[key] == nil then
-		local n, t = 0, ballerWall()
-		for k, v in pairs(list) do
-			if (tonumber(v) or 0) <= t then list[k] = nil else n = n + 1 end
-		end
-		if n >= BALLER_HEARD_MAX then return end
+	for unit, h in pairs(ballerByUnit) do
+		if h.key == key then ballerDrop(unit) end
 	end
-	list[key] = untilAt
-end
+	if key == myKeyNow() then P.BallerEnsureSelf() end
+end)
 
--- Marks a key's shades. flag "1": a BALLER ride under way (at most BALLER_RIDE_TTL); "2" (paid) and "4" (still wearing
--- them): until expiresAt (a time() value; "2" without one: W.BALLER_SHADES_SECS from now); "0" (undone) and "3"
--- (hidden by their owner): gone.
-function W.BallerMark(nameOrKey, flag, expiresAt)
-	local key = W.Key(W.Str(nameOrKey))
-	if not key or key == "" then return false end
-	if flag == "0" or flag == "3" or flag == false or flag == nil then
-		ballerActive[key] = nil
-		saveHeard(key, nil)
-		for unit, h in pairs(ballerByUnit) do
-			if h.key == key then ballerDrop(unit) end
-		end
-		if key == myKeyNow() then P.BallerEnsureSelf() end
-		return true
-	end
-	local t = ballerWall()
-	expiresAt = W.Num(expiresAt)
-	if flag == "2" or flag == "4" then
-		local untilAt = expiresAt or (t + (W.BALLER_SHADES_SECS or 259200))
-		ballerActive[key] = { untilAt = untilAt, ride = false }
-		saveHeard(key, untilAt)
-	else
-		ballerActive[key] = { untilAt = expiresAt or (t + BALLER_RIDE_TTL), ride = true }
-	end
-	P.glowRestack = true
-	if not W.InCombat() then P.BallerSweep() end
-	return true
-end
-
--- after a /reload or a login: the heard shades that have not ended yet
-function P.BallerRestore()
-	local db = W.db
-	local list = type(db) == "table" and type(db.ballerHeard) == "table" and db.ballerHeard or nil
-	if not list then return 0 end
-	local t, n = ballerWall(), 0
-	for k, v in pairs(list) do
-		local untilAt = tonumber(v)
-		if type(k) ~= "string" or not untilAt or untilAt <= t or k == myKeyNow() then
-			list[k] = nil
-		elseif not ballerActive[k] then
-			ballerActive[k] = { untilAt = untilAt, ride = false }
-			n = n + 1
-		end
-	end
-	return n
-end
+-- (public name kept: the marks are Drive.Glow's)
+function P.BallerRestore() return W.BallerRestore() end
 P.BALLER_OLD_SECS = BALLER_OLD_SECS
 
 
@@ -1558,14 +1470,17 @@ P.BALLER_OLD_SECS = BALLER_OLD_SECS
 -- while you are on the road) only with "Show my GLOW UP" (DR.GlowTierNow reads 0 when it is off).
 -- The tier-up: on a rise against the tier this client held for that head (never on the first beacon heard: a new
 -- holder starts quiet; a stale row released the holder), your own from DRIVE_GLOW, the paying rider's at once from
--- RIDE_GLOW (a forecast, held GL.FORECAST s at most, until the beacon says it); bystanders on the beacon. A SUPERNOVA
+-- RIDE_GLOW (Drive.Glow's forecast, until the beacon says it: W.GlowSeen); bystanders on the beacon. A SUPERNOVA
 -- that burns out: the stars dim and come back gold. Reduce motion or effects Light/Off (FX.Mode): five still stars in a
 -- row and the tier's parts on the v4 pack's still frames (SUPERNOVA gold, not turning); a tier-up is one 0.6 s fade of
 -- the NEW parts only: what stays (the stars, the parts the old tier had too) never blinks out.
 ---------------------------------------------------------------------------
 
 local GL = {
-	byUnit = {}, free = {}, count = 0, self = nil, selfTicker = nil, forecast = {}, held = nil, dirty = true, lit = false,
+	byUnit = {}, free = {}, count = 0, self = nil, selfTicker = nil, held = nil,
+	forecast = W.Mod("Drive.Glow").forecast, -- (read here only: is anybody lit)
+	played = {}, -- [key] = the rise (its row's glowRoseAt) whose burst was played: once each, however often the head comes back
+	dirty = true, lit = false, -- GL.anyLit's answer, and whether it has to be worked out again
 	active = {}, driver = nil, acc = 0, FPS = 30,
 	STAR = 14, SMALL_STAR = 10, STAR_GAP = 2, BRIGHT = 0.25, PULSE = 0.15, PULSE_SECS = 1.6, ORBIT_K = 0.22,
 	ORBIT_SLOW = 9, ORBIT_FAST = 3.2, DEPTH = 0.1, STAR_STEP = 0.06, GAP = 2,
@@ -1629,7 +1544,7 @@ local GL = {
 	-- the tier-up's new parts: the first comes in once the core flash is over (0.65 s) while the burst and the shockwave
 	-- still burn (their 16 frames at 20 a second end at 0.8 s), the next ones as those end, IN_STEP apart: no empty moment
 	-- between the burst and the new tier, and never more than three layers (flash, burst, shock; burst, shock, first part)
-	IN_SECS = 0.25, IN_FIRST = 0.7, IN_AFTER = 0.8, IN_STEP = 0.1, BURST_DONE = 1.3, CALM = 0.6, FORECAST = 20,
+	IN_SECS = 0.25, IN_FIRST = 0.7, IN_AFTER = 0.8, IN_STEP = 0.1, BURST_DONE = 1.3, CALM = 0.6,
 	GLINT_MIN = 6, GLINT_MAX = 10,
 	GOLD = { 0.976, 0.773, 0.243 }, WARM = { 1, 0.847, 0.4 }, AMBER = { 0.976, 0.635, 0.243 }, NOVA = { 1, 0.95, 0.82 },
 	HOT = { 1, 0.984, 0.902 }, VIOLET = { 0.784, 0.635, 1 }, WHITE = { 1, 1, 1 },
@@ -1688,21 +1603,8 @@ function GL.calm()
 end
 function GL.stars() return (W.GLOW and W.GLOW.STARS) or 5 end
 
--- the tier over this key's head now: the beacon's (W.GlowOf), or the paying rider's forecast while it is newer
-function GL.tierOf(key)
-	if not key or type(W.GlowOf) ~= "function" then return 0 end
-	if key ~= W.myKey and driverFor(key) == nil then
-		GL.forecast[key] = nil
-		return 0
-	end
-	local tier = tonumber((W.GlowOf(key))) or 0
-	local f = GL.forecast[key]
-	if f then
-		if ballerWall() >= f.untilAt or tier >= f.tier then GL.forecast[key] = nil
-		elseif f.tier > tier then tier = f.tier end
-	end
-	return tier
-end
+-- the tier over this key's head now: the beacon's, or the paying rider's forecast while it is newer
+function GL.tierOf(key) return key and W.GlowSeen(key) or 0 end
 
 -- is anybody lit (a heard row with field 30, or a forecast)? Worked out again only after DRIVERS.
 function GL.anyLit()
@@ -2715,8 +2617,9 @@ function GL.try(unit)
 	GL.rest(ballerByUnit[unit], tier >= 3)
 	-- a driver heard before at a lower tier who just rose (0 to LIT makes the holder): the burst, as for a held head
 	local d = W.drivers and W.drivers[key]
-	if type(d) == "table" and d.glowRoseAt and W.Now() - d.glowRoseAt < 5 then
-		d.glowRoseAt = nil
+	local rose = type(d) == "table" and d.glowRoseAt or nil
+	if rose and W.Now() - rose < 5 and GL.played[key] ~= rose then
+		GL.played[key] = rose
 		GL.burst(h, false)
 	end
 	return h
@@ -2857,7 +2760,7 @@ function P.GlowSweep()
 					if tier > was and was >= 1 then
 						GL.burst(h, false)
 						local d = W.drivers and W.drivers[key]
-						if type(d) == "table" then d.glowRoseAt = nil end
+						if type(d) == "table" then GL.played[key] = d.glowRoseAt end
 					elseif was >= 4 and tier < was then
 						GL.cool(h) -- (SUPERNOVA burned out)
 					end
@@ -2892,7 +2795,6 @@ function GL.onRideGlow(r)
 	local key = W.Str(r.driverKey) or (W.Str(r.driver) and W.Key(W.Str(r.driver)))
 	local tier = tonumber(g.tier) or 0
 	if not key or tier < 1 or driverFor(key) == nil then return end
-	GL.forecast[key] = { tier = tier, untilAt = ballerWall() + GL.FORECAST }
 	for i = 1, 40 do
 		local unit = GL.UNITS[i]
 		if playerKey(unit) == key then
@@ -2916,8 +2818,8 @@ W.Listen("DRIVE_GLOW", function(tier, was, why)
 	W.Safe("glow self", GL.ensureSelf, tier > was and (why == "tip" or why == "baller"), why == "baller")
 end)
 W.Listen("DRIVERS", function()
-	for k in pairs(GL.forecast) do
-		if driverFor(k) == nil then GL.forecast[k] = nil end
+	for k in pairs(GL.played) do
+		if driverFor(k) == nil then GL.played[k] = nil end
 	end
 	GL.dirty, P.glowRestack = true, true
 	if GL.count > 0 or GL.anyLit() then W.Safe("glow sweep", P.GlowSweep) end
@@ -3222,7 +3124,6 @@ end)
 
 W.OnLogin(function()
 	hookTooltip()
-	W.Safe("baller restore", P.BallerRestore)
 	W.Every(2, function() P.Sweep() P.BallerSweep() P.GlowSweep() P.XmasSweep() end)
 	P.EnsureSelf()
 	P.XmasEnsureSelf()

@@ -2,6 +2,7 @@
 # Checked by tests/net/rings_rider_test.lua, whose comments tell what each does with a "told" row (a driver known only from hearsay):
 # it may be shown, but never leads to a toast, save, send, count, auto-pick, booking or payment.
 # <file under Wuber/><tab><lines><tab><what it does with a told row>. The test refuses a line without the last column.
+Core/Words.lua	1	the names to take out of a bug report, moved here from UI/Bug.lua: reads names only, nothing is shown or done with a row
 Drive/AutoLines.lua	1	read it before 3.0
 Drive/AutoReply.lua	2	read it before 3.0
 Drive/Book.lua	1	read it before 3.0
@@ -27,7 +28,7 @@ Net/Inbox.lua	4	read it before 3.0
 Net/Outreach.lua	7	read it before 3.0
 Net/Provider.lua	1	read it before 3.0
 Net/Rides.lua	8	read it before 3.0
-UI/Bug.lua	2	read it before 3.0
+UI/Bug.lua	1	read it before 3.0
 UI/Commands.lua	1	read it before 3.0
 UI/Driver/Demand.lua	2	read it before 3.0
 UI/Driver/Reach.lua	1	read it before 3.0

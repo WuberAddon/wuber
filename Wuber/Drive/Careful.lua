@@ -4,7 +4,7 @@
 --   DR.OfferedPrice, DR.PriceFor, DR.OfferBelowPrice, DR.LowestPrice, DR.SetLowestPrice, DR.OfferDeal, DR.OfferVerdict, DR.SellerLine
 -- Internals: IsWhisperIf
 -- Uses: Drive.Places
--- Later: Drive.Queue, Drive.Log (DR.Remove, DR.Changed, DR.CountWrong at run time), UI.Bug (UI.Bug.MakeNameScrubber, UI.Bug.ScrubNames at run time)
+-- Later: Drive.Queue, Drive.Log (DR.Remove, DR.Changed, DR.CountWrong at run time)
 -- Events: (none)
 -- Standalone: no
 -- Test: tests/v24/careful_test.lua
@@ -570,9 +570,7 @@ function DR.RecordUnsure(text, why, sender)
 	end
 	rememberSeenSender(sender)
 	local clean = cleanUnsureLine(text)
-	local bug = clean ~= "" and type(W.UI) == "table" and W.UI.Bug or nil
-	if type(bug) ~= "table" or type(bug.ScrubNames) ~= "function" then return false end
-	local scrubbed = cleanUnsureLine(bug.ScrubNames(clean, sender, unsureSeen))
+	local scrubbed = clean ~= "" and cleanUnsureLine(W.ScrubNames(clean, sender, unsureSeen)) or ""
 	local o = scrubbed ~= "" and oopsDB(true) or nil
 	if not o then return false end
 	if type(o.unsure) ~= "table" then o.unsure = {} end
@@ -592,21 +590,13 @@ function DR.UnsureLog()
 	end
 	if #rows == 0 then return out, true end
 	table.sort(rows, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.text < b.text end)
-	local bug = type(W.UI) == "table" and W.UI.Bug or nil
-	local scrub = nil
-	if type(bug) == "table" then
-		if type(bug.MakeNameScrubber) == "function" then
-			scrub = bug.MakeNameScrubber(nil, unsureSeen)
-		elseif type(bug.ScrubNames) == "function" then
-			scrub = function(s) return bug.ScrubNames(s, nil, unsureSeen) end
-		end
-	end
+	local scrub = W.NameScrubber(nil, unsureSeen)
 	for _, r in ipairs(rows) do
-		local line = scrub and cleanUnsureLine(scrub(r.text)) or r.text
+		local line = cleanUnsureLine(scrub(r.text))
 		local low = line:lower()
 		if line ~= "" and not seen[low] then seen[low] = true out[#out + 1] = line end
 	end
-	return out, scrub ~= nil
+	return out, true -- (true: the names are out)
 end
 
 function DR.ClearUnsure()

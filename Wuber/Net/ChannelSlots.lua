@@ -5,7 +5,7 @@
 --   K.AFTER s after she closes; a rider holds her name(s) while her Wuber window is open and K.AFTER s after it closes.
 --   A Wuber Eats Mage who is Delivering holds them as a rider does, window shut too (her courier beacon goes only there),
 --   and K.AFTER s after Delivering stops. (2.8.3) A player Wuber Eats is quietly listening for (low on food or water:
---   W.Eats.Listening, UI.Eats.Offer) holds them as a rider does too, window shut, and sends nothing; that ends when
+--   W.Eats.Listening, Eats.Mage) holds them as a rider does too, window shut, and sends nothing; that ends when
 --   Eats.Listening does (its own short tail), with no K.AFTER s after it.
 --   Nobody else is in any Wuber name; nothing is joined at login. At most one join of ours every K.JOIN_GAP s; every
 --   name hidden, nothing printed. Leftovers (v3): for as long as Wuber is not in use, every look (K.TICK s) leaves any walk
@@ -324,7 +324,7 @@ local function uiShown()
 	return ok and shown == true
 end
 
--- (2.8.3) Whether Wuber Eats listens for Mages now: a player low on food or water (UI.Eats.Offer's Mod.Listening).
+-- (2.8.3) Whether Wuber Eats listens for Mages now: a player low on food or water (Eats.Mage's Eats.Listening).
 local function eatsListening()
 	local E = W.Eats
 	if type(E) ~= "table" or type(E.Listening) ~= "function" then return false end

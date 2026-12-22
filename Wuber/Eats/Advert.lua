@@ -10,7 +10,7 @@
 -- Internals: MAX, channelLabel
 -- Uses: Eats.Core, Eats.Switch, Eats.Mage
 -- Later: UI.Secure (WuberEatsAdvertButton), UI.Eats.Console (console.advert: the pill and Eats.AdvertTarget)
--- Events: listens (none); fires EATS ("advert": the line went out)
+-- Events: listens (none); fires EATS ("advert": the Mage clicked Advertise)
 -- Standalone: no
 -- Test: tests/eats/advert_test.lua
 -- From: new in Wuber 2.6.0
@@ -65,7 +65,6 @@ function Eats.AdvertClicked(a, b)
 		if type(UI) == "table" and type(UI.Toast) == "function" then
 			pcall(UI.Toast, W.Lf("Advert posted in %s", channelLabel(plan)), "info")
 		end
-		W.Fire("EATS", "advert")
 	end
-	if type(Eats.RefreshConsole) == "function" then Eats.RefreshConsole() end
+	W.Fire("EATS", "advert")
 end

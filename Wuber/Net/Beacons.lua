@@ -8,8 +8,9 @@
 --   W.CleanRealm, CX.isolated, CX.beacon, CX.found, W.SendBeacon, W.RiderBooked,
 --   W.SetDriving, W.ChannelTestD (Net.Channels' test of a name: her unchanged D there),
 --   W.RealmClaimTag, W.HeardRealmClaim, W.RealmClaims, W.ResetRealmClaims (2.9.0: realm type learned from other players, D field 32, Q field 9),
+--   W.GlowTier, W.GlowOf (2.9.0 GLOW UP: a driver's tier as heard),
 --   W.InMyGuild, W.GuildRideWith (2.8.2: "Guild rides on the house", D field 31), NETK.{RIDER_KEEP,PUSH_MAX,REPLY_QUIET,REPLY_CAP,STAGGER_MAX,BOOKED_FOR,DRIVER_TTL_WHISPER,PRICE_GRACE_WHISPER}
--- Internals: askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
+-- Internals: glowRow, askerBooked, beaconFor, chanFlag, dangerLevel, heardBeacon, heardPing, heardWhisperPing, impl, tickBeacon,
 --   tickPass (the passphrase flag to whisper riders riding with us), whisperBeacon; hook slots noteOnline (set by Net.Favourites), noteDirectory (Net.Discovery),
 --   noteWire (our D field 23, the driver's note) and noteHeard (field 23 of a heard D), both set by Net.DriverList; noteFull (set here: the note was left out, D too long),
 --   noteInvite (nothing sets it since round 12, when community invites were forbidden; still
@@ -1444,6 +1445,13 @@ function W.GlowTier(bars)
 	return 0
 end
 
+-- a heard driver's row, or nil (nobody, or hidden by this player)
+local function glowRow(key)
+	local d = W.drivers and W.drivers[key]
+	if type(d) ~= "table" or W.IsHidden(key) then return nil end
+	return d
+end
+
 -- W.GlowOf(key) -> tier 0..4, bars (nil when unknown): the own character from DR.GlowInfo, anyone else from
 -- W.drivers[key].glow (field 30; nil, "0", hidden or a stale row: 0)
 function W.GlowOf(key)
@@ -1455,12 +1463,13 @@ function W.GlowOf(key)
 		local tier, bars = DR.GlowTierNow()
 		return tonumber(tier) or 0, bars
 	end
-	local d = W.drivers and W.drivers[key]
-	if type(d) ~= "table" or d.glow == nil or d.glow == "0" then return 0, nil end
-	if W.IsHidden(key) then return 0, nil end
+	local d = glowRow(key)
+	if not d or d.glow == nil or d.glow == "0" then return 0, nil end
 	if not W.VerAtLeast(d.ver, W.GLOW.VER) then return 0, nil end
 	local bars = d.glow == "X" and 10 or tonumber(d.glow)
 	return d.glowTier or W.GlowTier(bars), bars
 end
+
+Mod.glowRow = glowRow -- (Drive.Glow: is this driver known)
 
 Mod.beaconArgs = beaconArgs -- (2.6.5, Net.ChannelSlots: a public D when her cold answers are spent)

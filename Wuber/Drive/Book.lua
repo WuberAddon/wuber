@@ -5,7 +5,7 @@
 -- API: DR.BOOK, DR.BookEntry, DR.SetNote, DR.SetGifted, DR.CanGift, DR.GiftRide, DR.GuildHouseRide, DR.GuildHouseLabel (2.8.2), DR.CustomerFacts, DR.Customers, DR.GetAppState,
 --   DR.ServeHold, DR.SetServeHold, DR.OopsHold, DR.OopsMigrate, DR.LiftOopsHold, DR.OwesFare, DR.HasWuber, DR.AskGetApp, DR.GetAppOwed, DR.GetAppSent, DR.BookShareOn, DR.BookOwn, DR.SetBookOwn, DR.BookPeers,
 --   DR.BookHeard, DR.BookTick, DR.BookBacklog, DR.Regulars, DR.SetRegulars, DR.SetRegularsPart, DR.RegularPrice
--- Internals: book, ensure, touch, apply, newer, recordMessages, parts, pump (the sync's own paced queue),
+-- Internals: book, noteWuber, ensure, touch, apply, newer, recordMessages, parts, pump (the sync's own paced queue),
 --   ask (my open BKQ per crew window), ownList, appHeard (who sent a Wuber addon message this session)
 -- Uses: (none)
 -- Later: Drive.Mail (DR.MailNote, DR.MailList: DR.Customers lists a rider whose mail was seen; DR.MailRecord: OwesFare),
@@ -14,7 +14,7 @@
 --   time: DR.Crew, DR.TrustKey, DR.peers, DR.Whisper, DR.CommBacklog, DR.ChatMode, DR.Log, DR.Opt,
 --   DR.IsCrewKey, DR.WuberLine, DR.TPREFIX)
 -- Events: listens On CHAT_MSG_ADDON (round 12: notes who runs Wuber, nothing else), On CHAT_MSG_SYSTEM ("No player named" after a sync whisper; a chat filter added at login
---   hides that line), login; Drive.Ready's DR.Tick calls DR.BookTick once a second; Drive.Team's whisper
+--   hides that line), Listen DRIVE_STATE (3.0: a rider in my queue who runs Wuber is noted), login; Drive.Ready's DR.Tick calls DR.BookTick once a second; Drive.Team's whisper
 --   handler hands BKH / BKQ / BKR to DR.BookHeard; Drive.Chat's DR.Pending / DR.MarkSent call
 --   DR.GetAppOwed / DR.GetAppSent; fires (none: DR.Changed after an edit)
 -- Standalone: no
@@ -68,7 +68,9 @@
 -- ride id), the Wuber request line or a [Wuber] line, me or my crew, a driver heard, any Wuber addon
 -- message from them this session, a saved Wuber contact (W.db.peers, W.db.seenDrivers), a rider who
 -- pinged or booked on the network, or a book record marked so (rec.wuber, set the first time one of
--- the others said so while the rider has a record: it outlives a reload).
+-- the others said so while the rider has a record: it outlives a reload). (3.0) That is written when Wuber learns it
+-- (noteWuber: an addon message from them, a ride of theirs moving on, a record made), not when a menu is opened; and never for the
+-- request line or a [Wuber] line alone: they are words that anybody can type, so they count while the row stands and no longer.
 
 local _, W = ...
 local Mod = W.Module("Drive.Book", {})
@@ -158,6 +160,18 @@ function DR.BookEntry(name)
 	return type(rec) == "table" and rec or nil
 end
 
+-- c (a queue customer or a name) has a record and Wuber knows they run Wuber: the record remembers it past a /reload. This
+-- window's own mark: no record is made for it and nothing is sent. What they typed ("line") is no proof: then only what is known
+-- of the name counts.
+local function noteWuber(c)
+	local name = type(c) == "table" and c.name or c
+	local rec = DR.BookEntry(name)
+	if not rec or rec.wuber then return end
+	local why = DR.HasWuber(c)
+	if why == "line" then why = DR.HasWuber(name) end
+	if why and why ~= "crew" then rec.wuber = stamp() end
+end
+
 local function ensure(b, name)
 	local k = keyOf(name)
 	if not k then return nil end
@@ -167,6 +181,7 @@ local function ensure(b, name)
 		b.list[k] = rec
 	end
 	rec.name = W.Clean(S(name) or rec.name or k, BOOK.NAME_MAX)
+	noteWuber(k)
 	return rec, k
 end
 
@@ -493,6 +508,11 @@ W.On("CHAT_MSG_ADDON", function(prefix, _, _, sender)
 	if appHeardN >= BOOK.HEARD_MAX then appHeard, appHeardN = {}, 0 end
 	appHeard[k] = true
 	appHeardN = appHeardN + 1
+	noteWuber(k)
+end)
+
+W.Listen("DRIVE_STATE", function(c)
+	if type(c) == "table" and S(c.name) and not S(c.helperOf) and not c.iouOnly then noteWuber(c) end
 end)
 
 -- "No player named X is currently playing." just after the sync whispered X (a marked window outside my
@@ -956,15 +976,13 @@ end
 -- "ok" (may be asked), "queued" (the next click sends it), "sent" (today already), "app" (Wuber
 -- knows they run Wuber: DR.HasWuber), "crew", "off" (whispers are off), "raid", or "none".
 -- peek = true: the same answer, read only (painting a row or a pane writes nothing; without
--- it an "app" answer stamps the rider's book record, as before).
+-- it an "app" answer stamps the rider's book record, by the same rule as everywhere: noteWuber. (3.0) No screen has to ask for that).
 function DR.GetAppState(c, peek)
 	if type(c) ~= "table" or not S(c.name) or S(c.helperOf) or c.iouOnly then return "none" end
 	local why = DR.HasWuber(c)
 	if why == "crew" then return "crew" end
 	if why then
-		-- their record (if they have one) remembers it past a reload; this window's own mark
-		local rec = not peek and DR.BookEntry(c.name) or nil
-		if rec and not rec.wuber then rec.wuber = stamp() end
+		if not peek then noteWuber(c) end
 		return "app"
 	end
 	if call("ModeNow") == "raid" then return "raid" end

@@ -1,13 +1,17 @@
 -- Module: Drive.Glow
 -- Purpose: GLOW UP (2.9.0): riders' tips light up their driver. Counts the tipped rides of this window (DRIVE_PAID),
 --   keeps the bars and the road clocks (W.Char().glow), fires DRIVE_GLOW. No UI here: no frames, no textures.
--- API: DR.GlowInfo, DR.GlowWire, DR.GlowTick, DR.GlowName, DR.GlowNext, DR.GlowProgress, DR.GlowTierNow
--- Internals: Mod.rides (the tips per ride in memory), Mod.reset (tests)
+--   And on every client, what tips put over other heads: the tier the paying rider already knows of (W.GlowSeen), and who wears
+--   the BALLER shades (W.BallerMark).
+-- API: DR.GlowInfo, DR.GlowWire, DR.GlowTick, DR.GlowName, DR.GlowNext, DR.GlowProgress, DR.GlowTierNow, W.GlowSeen,
+--   W.BallerMark, W.BallerMarked, W.BallerMarkLeft, W.BallerAny, W.BallerRestore
+-- Internals: Mod.rides (the tips per ride in memory), Mod.reset (tests), forecast, shades, saveHeard
 -- Uses: (none)
--- Later: Drive.Service (DR.Selling), Drive.Core (DR.Role, DR.IsCaptain, DR.IsCrewKey), Drive.Book (DR.BookOwn),
+-- Later: Net.Beacons (W.GlowOf, glowRow: is this driver known), Drive.Service (DR.Selling), Drive.Core (DR.Role, DR.IsCaptain, DR.IsCrewKey), Drive.Book (DR.BookOwn),
 --   Drive.Queue (DR.Find, DR.owing, DR.leftUnpaid, DR.recentLeft), Drive.Net (DR.NetCheck; its 5 s clock calls
 --   DR.GlowTick) (all through the W / DR tables at run time)
--- Events: listens Listen DRIVE_PAID, Listen SETTINGS, Listen DRIVE; fires DRIVE_GLOW (tier, wasTier, why)
+-- Events: listens Listen DRIVE_PAID, Listen SETTINGS, Listen DRIVE, Listen RIDE_GLOW, Listen DRIVERS, login;
+--   fires DRIVE_GLOW (tier, wasTier, why), BALLER_MARK (key, true | false)
 -- Standalone: no
 -- Test: tests/drive/glow_count_test.lua, tests/drive/glow_clock_test.lua, tests/net/glow_wire_test.lua
 -- From: new in 2.9.0
@@ -319,6 +323,146 @@ W.Listen("SETTINGS", function(key)
 	end
 	if key == nil or key == "drive" then syncRoad() end
 end)
+
+---------------------------------------------------------------------------
+-- What everybody sees over heads (FX.Nameplates draws it): the GLOW UP a rider already knows of
+---------------------------------------------------------------------------
+
+-- real time (time()): the same after a /reload or a restart
+local function wallNow() return type(W.WallNow) == "function" and W.WallNow() or W.Now() end
+
+-- The GLOW UP a rider has just paid for (RIDE_GLOW, their own ride) is known before the driver's beacon says it: the forecast,
+-- FORECAST s at most
+local FORECAST = 20
+local function heardRow(key) return W.Mod("Net.Beacons").glowRow(key) end
+local forecast = {} -- [driver key] = { tier, untilAt = wallNow() value }
+
+-- W.GlowSeen(key) -> the tier to show over this driver's head: W.GlowOf's, or the forecast while that is higher (0: none, or no such
+-- driver)
+function W.GlowSeen(key)
+	if key == nil or (key ~= W.myKey and not heardRow(key)) then return 0 end
+	local tier = tonumber((W.GlowOf(key))) or 0
+	local f = forecast[key]
+	return f and f.tier > tier and wallNow() < f.untilAt and f.tier or tier
+end
+
+W.Listen("RIDE_GLOW", function(r)
+	local g = type(r) == "table" and r.glow
+	if type(g) ~= "table" or not g.up then return end
+	local key = W.Str(r.driverKey) or W.Key(W.Str(r.driver))
+	local tier = tonumber(g.tier) or 0
+	if key and tier >= 1 and heardRow(key) then forecast[key] = { tier = tier, untilAt = wallNow() + FORECAST } end
+end)
+-- over: the driver is gone, the time is up, or the beacon says it now
+W.Listen("DRIVERS", function()
+	for key, f in pairs(forecast) do
+		if not heardRow(key) or wallNow() >= f.untilAt or (tonumber((W.GlowOf(key))) or 0) >= f.tier then forecast[key] = nil end
+	end
+end)
+Mod.forecast = forecast
+
+---------------------------------------------------------------------------
+-- BALLER MODE: who wears the Gold Aviator Shades (2.8.1; 2.8.2: 3 days). Heard from other players' "U" and set for this player by
+-- Net.Rides; FX.Nameplates draws them. The ends are time() values: a heard "2"/"4" is saved (W.db.ballerHeard) so a /reload
+-- keeps showing them.
+---------------------------------------------------------------------------
+
+local BALLER_RIDE_TTL = 1200 -- s: a BALLER ride under way ("1") counts at most this long without news
+local BALLER_HEARD_MAX = 200 -- heard shades kept over a /reload, at most
+local shades = {}            -- [key] = { untilAt = wallNow() value, ride = bool }
+
+local function myKeyNow() return W.myKey or (W.Me and W.Key(W.Me())) end
+
+-- W.BallerMarked(name or key) -> true while that player wears the shades
+function W.BallerMarked(nameOrKey)
+	local key = W.Key(W.Str(nameOrKey))
+	local e = key and shades[key]
+	return e ~= nil and wallNow() < (e.untilAt or 0)
+end
+
+-- seconds left on a key's shades (any key), or nil
+function W.BallerMarkLeft(nameOrKey)
+	local key = W.Key(W.Str(nameOrKey))
+	local e = key and shades[key]
+	if not e or not W.BallerMarked(key) then return nil end
+	return math.max(0, (e.untilAt or 0) - wallNow())
+end
+
+-- W.BallerAny(but) -> true while anybody (but this key) wears them
+function W.BallerAny(but)
+	local t = wallNow()
+	for k, e in pairs(shades) do
+		if k ~= but and t < (e.untilAt or 0) then return true end
+	end
+	return false
+end
+
+-- the heard shades kept for a /reload: W.db.ballerHeard[key] = end (time()); never my own (Net.Rides keeps those)
+local function saveHeard(key, untilAt)
+	local db = W.db
+	if type(db) ~= "table" or not key or key == myKeyNow() then return end
+	if type(db.ballerHeard) ~= "table" then
+		if not untilAt then return end
+		db.ballerHeard = {}
+	end
+	local list = db.ballerHeard
+	if not untilAt then list[key] = nil return end
+	if list[key] == nil then
+		local n, t = 0, wallNow()
+		for k, v in pairs(list) do
+			if (tonumber(v) or 0) <= t then list[k] = nil else n = n + 1 end
+		end
+		if n >= BALLER_HEARD_MAX then return end
+	end
+	list[key] = untilAt
+end
+
+-- Marks a key's shades. flag "1": a BALLER ride under way (at most BALLER_RIDE_TTL); "2" (paid) and "4" (still wearing
+-- them): until expiresAt (a time() value; "2" without one: W.BALLER_SHADES_SECS from now); "0" (undone) and "3"
+-- (hidden by their owner): gone. Says BALLER_MARK (key, true | false).
+function W.BallerMark(nameOrKey, flag, expiresAt)
+	local key = W.Key(W.Str(nameOrKey))
+	if not key or key == "" then return false end
+	if flag == "0" or flag == "3" or flag == false or flag == nil then
+		shades[key] = nil
+		saveHeard(key, nil)
+		W.Fire("BALLER_MARK", key, false)
+		return true
+	end
+	local t = wallNow()
+	for k, e in pairs(shades) do -- (what has run out goes here: asking about it changes nothing)
+		if t >= (e.untilAt or 0) then shades[k] = nil end
+	end
+	expiresAt = W.Num(expiresAt)
+	if flag == "2" or flag == "4" then
+		local untilAt = expiresAt or (t + (W.BALLER_SHADES_SECS or 259200))
+		shades[key] = { untilAt = untilAt, ride = false }
+		saveHeard(key, untilAt)
+	else
+		shades[key] = { untilAt = expiresAt or (t + BALLER_RIDE_TTL), ride = true }
+	end
+	W.Fire("BALLER_MARK", key, true)
+	return true
+end
+
+-- W.BallerRestore() -> how many heard shades came back after a /reload or a login: those that have not ended yet
+function W.BallerRestore()
+	local db = W.db
+	local list = type(db) == "table" and type(db.ballerHeard) == "table" and db.ballerHeard or nil
+	if not list then return 0 end
+	local t, n = wallNow(), 0
+	for k, v in pairs(list) do
+		local untilAt = tonumber(v)
+		if type(k) ~= "string" or not untilAt or untilAt <= t or k == myKeyNow() then
+			list[k] = nil
+		elseif not shades[k] then
+			shades[k] = { untilAt = untilAt, ride = false }
+			n = n + 1
+		end
+	end
+	return n
+end
+W.OnLogin(function() W.Safe("baller restore", W.BallerRestore) end)
 
 Mod.rides = rides
 Mod.GlowInfo = DR.GlowInfo
