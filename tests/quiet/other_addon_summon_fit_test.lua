@@ -10,10 +10,11 @@ test("other addon's summons: the note keeps the toast's normal width in all ten 
 		local W = r.W
 		local en = "%s accepts summons for you. To check the fare first, switch that off: %s"
 		if l ~= "enUS" then ok(W.L[en] ~= en, l .. ": translated") end
-		local t = W.UI.Toast(W.Lf(en, "Naowh Forever", "/naowh > Group Tools > Accept Summons"), "autosummon")
+		local t = W.UI.Toast(W.Lf(en, "Naowh Forever", "/naowh > Dungeons & Groups > Group Tools > Accept Summons"), "autosummon")
 		ok(t, l .. ": shown")
 		ok(t:GetWidth() <= 330, l .. ": width " .. t:GetWidth())
-		ok(t:GetHeight() <= 150, l .. ": height " .. t:GetHeight())
+		ok(t.text:GetStringHeight() + 16 <= t:GetHeight(), l .. ": words " .. t.text:GetStringHeight() .. " in a card of " .. t:GetHeight())
+		ok(t:GetHeight() <= 160, l .. ": height " .. t:GetHeight())
 		T.clean(w)
 	end
 end)

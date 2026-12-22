@@ -94,7 +94,8 @@ end
 -- (2.9.5) Another addon that accepts summons by itself. Wuber never does that, so a rider who switched "Auto-accept my driver's
 -- invite" off to check the fare is still taken along by it. While that addon's own switch is really on, one calm note says so and
 -- where to switch it off: once a ride is booked (or, if that comes first, when the summon is up), after the ride's own notes, once
--- per addon (W.db.summonTold; asked again only after its switch has been seen off). Read only: nothing of theirs is ever changed.
+-- per addon (W.db.summonTold: the character it was said to; said again only after that character has seen its switch off).
+-- Read only: nothing of theirs is ever changed.
 local AS = { WAIT = 5, SEEN = 4, TRIES = 90, LOGIN = 10, loginAt = nil, on = false }
 -- (a plain pcall: another addon's error is not written down as ours)
 function AS.ask(fn, ...)
@@ -109,7 +110,7 @@ end
 -- isOn() -> true, false (its switch is off) or nil (not here, or not to be told)
 AS.list = {
 	-- (accepts at once out of a fight, else when it ends; it stands down while the game's gamepad screens are on)
-	{ id = "naowh", name = "Naowh Forever", path = "/naowh > Group Tools > Accept Summons", isOn = function()
+	{ id = "naowh", name = "Naowh Forever", path = "/naowh > Dungeons & Groups > Group Tools > Accept Summons", isOn = function()
 		if not AS.loaded("NaowhForever_QoL") then return nil end
 		local ns = rawget(_G, "NaowhForever")
 		local q = type(ns) == "table" and ns.QoLSettings
@@ -135,7 +136,8 @@ function AS.next()
 	local told = type(db.summonTold) == "table" and db.summonTold or {}
 	for _, a in ipairs(AS.list) do
 		local on = AS.ask(a.isOn)
-		if on == false then told[a.id] = nil end -- (not when the addon is only missing on this character)
+		-- (not when the addon is only missing on this character, nor for another character: Naowh Forever keeps a profile for each)
+		if on == false and told[a.id] == W.Me() then told[a.id] = nil end
 		if on == true and not told[a.id] then return a end
 	end
 	return nil
@@ -148,7 +150,7 @@ function AS.due()
 end
 function AS.told(a)
 	if type(W.db.summonTold) ~= "table" then W.db.summonTold = {} end
-	W.db.summonTold[a.id] = true
+	W.db.summonTold[a.id] = W.Me()
 end
 function AS.step(left)
 	local a = left > 0 and AS.due() and AS.next() or nil

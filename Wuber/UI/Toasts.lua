@@ -351,6 +351,17 @@ local function toastPlace()
 		avoid = avoid or {}
 		avoid[#avoid + 1] = card
 	end
+	-- (2.9.5) the note about another addon's summons is tall and stays long: never over the game's own boxes (Accept the summon)
+	if ue and ue > 0 and toasts[1] and toasts[1].kind == "autosummon" then
+		for i = 1, 4 do
+			local pop = rawget(_G, "StaticPopup" .. i)
+			local at = seen(pop) and boxOf(pop, ue)
+			if at then
+				avoid = avoid or {}
+				avoid[#avoid + 1] = at
+			end
+		end
+	end
 	local nl, nb, moved = UI.ClearOfHud(l, b, tw, th, avoid, true)
 	if moved then toastX, toastTop = nl + tw / 2 - sw / 2, nb + th - sh end
 	-- a wide toast centred on a phone near the screen's edge would hang off it: keep it inside, with a margin of 12

@@ -62,7 +62,7 @@ test("other addon's summons: Leatrix Plus on, Wuber's auto-accept off: told once
 	r.W.Fire("RIDE", r.W.ride)
 	w:advance(40)
 	eq(#notes, 1, "once")
-	eq(r.W.db.summonTold.leatrix, true, "remembered for the next login")
+	eq(r.W.db.summonTold.leatrix, r.W.Me(), "remembered for the next login")
 	eq(#w.errors, 0, table.concat(w.errors, "; "))
 	T.clean(w)
 end)
@@ -74,7 +74,7 @@ test("other addon's summons: Naowh Forever on: told with its own path; both on: 
 	book(w, a, r)
 	w:advance(12)
 	eq(#notes, 1, "one first")
-	ok(notes[1]:find("Naowh Forever", 1, true) and notes[1]:find("/naowh > Group Tools > Accept Summons", 1, true), notes[1])
+	ok(notes[1]:find("Naowh Forever", 1, true) and notes[1]:find("/naowh > Dungeons & Groups > Group Tools > Accept Summons", 1, true), notes[1])
 	w:advance(20)
 	eq(#notes, 2, "then the other")
 	ok(notes[2]:find("Leatrix Plus", 1, true), notes[2])
@@ -140,7 +140,7 @@ test("other addon's summons: switched off and on again later, it is said again",
 	local w, a, r, notes = world()
 	local set = { enabled = true, acceptSummons = false }
 	naowh(r, set)
-	r.W.db.summonTold = { naowh = true }
+	r.W.db.summonTold = { naowh = r.W.Me() }
 	book(w, a, r)
 	w:advance(10)
 	eq(#notes, 0, "off: nothing to say")
@@ -153,7 +153,7 @@ end)
 
 test("other addon's summons: a character without the addon does not make the rider hear it again", function()
 	local w, a, r, notes = world()
-	r.W.db.summonTold = { naowh = true, leatrix = true }
+	r.W.db.summonTold = { naowh = r.W.Me(), leatrix = r.W.Me() }
 	book(w, a, r)
 	w:advance(10)
 	naowh(r, { enabled = true, acceptSummons = true })
@@ -187,5 +187,41 @@ test("other addon's summons: it waits while an NPC window hides the interface", 
 	r.env.DUIQuestFrame = nil
 	w:advance(3)
 	eq(#notes, 1, "shown after the talk")
+	T.clean(w)
+end)
+
+test("other addon's summons: another character whose own profile has the switch off does not make the rider hear it again", function()
+	local w, a, r, notes = world()
+	local set = { enabled = true, acceptSummons = false }
+	naowh(r, set)
+	r.W.db.summonTold = { naowh = "Someone Else" } -- told on another character (Naowh Forever keeps a profile per character)
+	book(w, a, r)
+	w:advance(10)
+	set.acceptSummons = true
+	r.W.Fire("RIDE", r.W.ride)
+	w:advance(20)
+	eq(#notes, 0, "told once, on the other character")
+	eq(r.W.db.summonTold.naowh, "Someone Else", "and still remembered")
+	T.clean(w)
+end)
+
+test("other addon's summons: the note never lies over the game's own summon box, also when the box opens under it", function()
+	local w = T.newWorld()
+	local r = T.rider(w, T.TESTCHAR, { spot = "Orgrimmar", locale = "ruRU" }) -- (the tallest note)
+	w:advance(15)
+	local W, env = r.W, r.env
+	local t = W.UI.Toast(W.Lf("%s accepts summons for you. To check the fare first, switch that off: %s", "Naowh Forever",
+		"/naowh > Dungeons & Groups > Group Tools > Accept Summons"), "autosummon")
+	ok(t, "setup: the note is up")
+	w:advance(1)
+	-- the game's box: top centre, 135 under the screen's top
+	local box = env.CreateFrame("Frame", "StaticPopup1", env.UIParent)
+	box:SetSize(320, 100)
+	box:SetPoint("TOP", env.UIParent, "TOP", 0, -135)
+	box:Show()
+	w:advance(2)
+	ok(t:IsShown(), "setup: still up")
+	local apart = t:GetBottom() >= box:GetTop() or t:GetTop() <= box:GetBottom() or t:GetLeft() >= box:GetRight() or t:GetRight() <= box:GetLeft()
+	ok(apart, ("the note (bottom %.0f) clear of the box (top %.0f)"):format(t:GetBottom(), box:GetTop()))
 	T.clean(w)
 end)
