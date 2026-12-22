@@ -119,15 +119,31 @@ test("2.9.1 request first click: a missed click keeps the name of the frame the 
 	local w, r, _, toasts = setup()
 	local ui = r.W.UI.state
 	local pill = ui.screens.confirm.request
-	ui.moving = true -- (OnDragStop never came: the overlay is off, the click falls on the pill)
+	ui.splashing = true -- (the splash's end never came: the overlay is off, the click falls on the pill)
 	r.W.UI.SyncSecure()
 	r:hoverOn(pill)
 	r:clickOn(pill)
 	w:advance(0.5)
 	ok(said(toasts, AGAIN), "the first click asks for a second")
 	local line = r.W.UI.RequestButtonLine()
-	ok(line:find("Last missed click: notplaced moving, top: ", 1, true), "status names what was on top: " .. line)
+	ok(line:find("Last missed click: notplaced splash, top: ", 1, true), "status names what was on top: " .. line)
 	ok(ui.requestMiss and ui.requestMiss.top, "the top frame's name is kept")
+	T.clean(w)
+end)
+
+test("3.0.0 request first click: a drag whose end never came is over with the next press, so the second click books", function()
+	local w, r = setup()
+	local ui = r.W.UI.state
+	local pill = ui.screens.confirm.request
+	ui.moving = true -- (OnDragStop never came)
+	r.W.UI.SyncSecure()
+	r:clickOn(pill)
+	ok(not ui.moving, "the press ends the drag")
+	w:advance(0.5)
+	eq(r:topAt(pill), r.env.WuberRequestButton, "the Request overlay is back on the button")
+	r:clickOn(pill)
+	w:advance(1)
+	eq(#T.msgs(w, "R", T.TESTCHAR), 1, "one request went, and only one")
 	T.clean(w)
 end)
 

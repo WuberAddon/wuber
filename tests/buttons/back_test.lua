@@ -2,14 +2,14 @@
 -- centre takes it), must land on that arrow and return to the exact screen before; the screen after must still take a click.
 local T = ...
 local Lib = assert(loadfile(T.dir .. "/buttons/lib.lua"))(T)
-local ARROW_FILES = { ["Panel.lua"] = true, ["Confirm.lua"] = true, ["Ride.lua"] = true, ["Screens.lua"] = true }
+local ARROW_FILES = { ["Panel.lua"] = true, ["Confirm.lua"] = true, ["Ride.lua"] = true }
 local PAGES = { { "settings", "home" }, { "confirm", "home" }, { "customers", "console_open" } }
 
 local function arrows(ctx)
 	local out = {}
 	for _, ctl in ipairs(Lib.controls(ctx)) do
 		local file = ctl.id:match("@(%S+)$")
-		if ctl.id:find("^%[circle%]") and ARROW_FILES[file or ""] then out[#out + 1] = ctl end
+		if ctl.id:find("^%[back%]") or ctl.id:find("^%[circle%]") and ARROW_FILES[file or ""] then out[#out + 1] = ctl end
 	end
 	return out
 end

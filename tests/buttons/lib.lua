@@ -160,6 +160,12 @@ local function labelOf(f, depth)
 			if ch:IsVisible() then local t = labelOf(ch, depth + 1) if t and not t:match("^%[") then return t end end
 		end
 	end
+	-- (3.0.0) the signal bars: one name, drawn from the sheet of signs on the glass or from a picture of their own on the 2.9 handset
+	if tex == "glyph" then
+		local W = S[f].client and S[f].client.W
+		local ph = W and W.UI and W.UI.state and W.UI.state.phone
+		if ph and ph.signal == f then tex = "signal" end
+	end
 	return tex and ("[" .. tex .. "]") or nil
 end
 
@@ -226,6 +232,8 @@ function controlsHere(ctx)
 					if not clipped and cx >= 0 and cx <= ctx.screenW and cy >= 0 and cy <= ctx.screenH then
 						local label = labelOf(f)
 						local file = tostring(s.lcSrc or "?"):match("^([^:(]+)") or "?"
+						-- (3.0.0) the way back of every page made with UI.Page, apart from the window's own cog and x
+						if file == "Window.lua" and rawget(f, "wuberBackArrow") then label = "[back]" end
 						local id = label or ("(no label) " .. file)
 						id = id .. " <" .. ot .. "> @" .. file
 						perSite[id .. tostring(s.lcSrc)] = (perSite[id .. tostring(s.lcSrc)] or 0) + 1
@@ -339,8 +347,9 @@ Lib.plainKey = plainKey
 -- (once per id, in the first screen it shows) clicked the real way. mode "record" returns what a click did, for writing the table.
 -- Returns { seen = { [id] = { screen, order } }, misses = {...}, clicks = { [id] = result }, errors = {...}, screens = n }
 -- the header, tab bar and minimap controls are the same on every screen: they are clicked on rider1's home only (the other groups'
--- rows say elsewhere = "rider1"), which keeps each group's walk short
-local function isChrome(id) local f = id:match("@(%a+)%.lua$") return f == "Phone" or f == "Window" or f == "Minimap" end
+-- rows say elsewhere = "rider1"), which keeps each group's walk short. (3.0.0: a pushed page's way back is made in UI/Window.lua too,
+-- and is each page's own)
+local function isChrome(id) local f = id:match("@(%a+)%.lua$") return (f == "Phone" or f == "Window" or f == "Minimap") and not id:find("^%[back%]") end
 Lib.isChrome = isChrome
 function Lib.pass(group, skipIds)
 	local ctx = Lib.newWorld()

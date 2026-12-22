@@ -26,6 +26,10 @@ return {
 		{ id = "opening", title = "the portal is opening", data = "Trips", after = ride("portal", { ritual = { phase = "h", tapped = 1, need = 2 } }),
 			shows = TABS },
 		{ id = "arrived", title = "arrived, a price to pay", data = "Trips", after = ride("arrived"), shows = TABS },
+		{ id = "tall", title = "the tall window", views = { "folded" }, data = "Trips", after = function(g)
+			g.W.db.winHeight = "tall"
+			g.W.Fire("SETTINGS", "winHeight")
+		end, shows = TABS },
 		{ id = "settings", title = "Settings on the glass", views = { "folded" }, after = function(g) g.UI.OpenSettings() end, shows = { { "Settings", anywhere = true } } },
 	},
 }

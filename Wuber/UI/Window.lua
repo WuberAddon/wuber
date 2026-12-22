@@ -7,7 +7,7 @@
 --   UI.HideOtherScreens, UI.Dismiss, UI.Refresh, UI.RefreshNow, UI.Toggle, UI.Show, UI.IsShown, UI.Opens, UI.Closing,
 --   UI.SetSearch, UI.PlaceWindow, UI.PaintGear, UI.AddPage, UI.SyncClose, UI.HEAD_H, UI.TABBAR_H, UI.HEAD_ROW, UI.HeadRoom, UI.HeadPush,
 --   UI.HeadControl, UI.HeadHit, UI.HeadLayout, UI.TabsHidden, UI.HeadAbove, UI.AddPage, UI.Page
--- Internals: savePosition, screens, tabShown, syncTabs, syncDriveTabMark, hold, letGo
+-- Internals: savePosition, endDrag, screens, tabShown, syncTabs, syncDriveTabMark, hold, letGo
 -- (design 2, C) The screen from the top: a 56-high header ZONE (UI.HEAD_H) that draws nothing: an invisible strip
 --   (ui.top) the window is dragged by, UNDER the pages, and at its right end the round buttons (fold, cog, x: 32
 --   high, 8 apart, 16 from the edge), over the pages. The tab bodies start at the top of the screen and are 360 x 544;
@@ -344,6 +344,7 @@ local function raise()
 	local map = type(WorldMapFrame) == "table" and WorldMapFrame or nil
 	local over = map and type(map.IsShown) == "function" and W.Plain(call(map.IsShown, map)) == true
 	local want = (over or ui.overOptions or ui.overPaused) and "FULLSCREEN_DIALOG" or "HIGH" -- (T243-2: ui.overPaused, see the end of this file)
+	if ui.overPaused and ui.overTop then want = "TOOLTIP" end -- (3.0.0: the button is at the very top of the usual one)
 	local changed = false
 	if ui.strata ~= want then
 		win:SetFrameStrata(want)
@@ -427,6 +428,21 @@ local function savePosition()
 		W.db.pos = { point, relPoint, math.floor(x + 0.5), math.floor(y + 0.5) }
 	end
 end
+
+-- The end of a window drag, for each of its grips. (3.0.0) The game can lose it (the mouse button let go outside the game), and then
+-- every invisible button stayed off: so the next press of the left button, or another tab, ends it too.
+local function endDrag()
+	ui.win:StopMovingOrSizing()
+	ui.moving = false
+	W.Fire("WINDOW_DRAG", false)
+	savePosition()
+	-- (AUD-186) a place the player chose may now be clear of the chat: the fold answers it at once
+	if UI.Fold then W.Safe("fold", UI.Fold.Apply) end
+	UI.SyncSecure()
+end
+W.On("GLOBAL_MOUSE_DOWN", function(button)
+	if ui.moving and ui.win and button == "LeftButton" then endDrag() end
+end)
 
 -- PAGE: the page key (UI.Fold.Page) changed: the tab, the screen, the window shown.
 -- UI.Fold unfolds or folds on it.
@@ -1271,6 +1287,7 @@ function UI.SelectTab(name)
 		if tab.name == name and tabShown(tab.name) then found = true end
 	end
 	if not found then return false end
+	if ui.moving then endDrag() end
 	local old = ui.tab
 	-- (r53 A) a click on the Ride tab while Ride is up leaves the driver's confirm page for Home (a ride in progress keeps its page)
 	if old == name and name == "Ride" and ui.screen == "thanks" and not ui.settingsOpen then dropThanks() end
@@ -1772,15 +1789,7 @@ buildWindow = function()
 		win:StartMoving()
 		W.Fire("WINDOW_DRAG", true)
 	end)
-	safeScript(top, "OnDragStop", function()
-		win:StopMovingOrSizing()
-		ui.moving = false
-		W.Fire("WINDOW_DRAG", false)
-		savePosition()
-		-- (AUD-186) a place the player chose may now be clear of the chat: the fold answers it at once
-		if UI.Fold then W.Safe("fold", UI.Fold.Apply) end
-		UI.SyncSecure()
-	end)
+	safeScript(top, "OnDragStop", endDrag)
 
 	-- the tabs: Ride, Trips (UI_Trips.lua), then the ones other files add (Drive, Clickers).
 	-- Unshown Ride screens and unshown tabs build lazily on first visit.
@@ -2351,7 +2360,7 @@ end)
 
 -- internals other modules use (bound at load by later modules, or called late)
 Mod.buildWindow = buildWindow
-Mod.savePosition = savePosition
+Mod.savePosition, Mod.endDrag = savePosition, endDrag
 Mod.screens = screens
 Mod.tabShown = tabShown
 Mod.syncTabs = syncTabs
@@ -2360,15 +2369,32 @@ Mod.syncDriveTabMark = syncDriveTabMark
 -- (T243-2) The Drive button was left where it was in a fight (its slot moved or went; it cannot be moved, hidden or made mouse-free
 -- then, and it takes the clicks over its place), or is back: the window lifts itself above it and goes down again after. A window the
 -- game counts as protected in a fight is left alone, so no call here can be blocked.
+-- (3.0.0) With the world map open the button and the window share a layer, or the button is a layer higher: then the window goes to
+-- the button's own, and its level is put back with it, or it stayed in front of the button that came back.
+local TOP_LEVELS = 9000 -- (levels stop at 10000: from here on a window lifted over the button has no room for its own pages)
 W.Listen("DRIVE_BUTTON_STALE", function(on)
 	local win = ui.win
-	if on and win and W.InCombat() then
+	local free = true
+	if win and W.InCombat() then
 		local okp, prot = pcall(win.IsProtected, win)
-		if not okp or prot then return end
+		free = okp and not prot
 	end
-	ui.overPaused = on == true or nil
+	if on and not free then return end
+	on = on == true
+	local lift = on
+	if on and win then
+		local b = W.Drive and W.Drive.button
+		local strata, level = b and call(b.GetFrameStrata, b), b and N(call(b.GetFrameLevel, b)) or 0
+		ui.overTop = strata == "TOOLTIP" or level > TOP_LEVELS
+		lift = strata == "TOOLTIP" or not ui.overTop -- (else its new layer alone is above the button)
+		if not ui.overPaused then ui.levelWas = N(win:GetFrameLevel()) end
+	elseif win and free and ui.levelWas and (N(win:GetFrameLevel()) or 0) > ui.levelWas then
+		win:SetFrameLevel(ui.levelWas)
+	end
+	ui.overPaused = on or nil
+	if not on then ui.overTop, ui.levelWas = nil, nil end
 	raise()
-	if on and win and type(win.Raise) == "function" then win:Raise() end
+	if lift and win and type(win.Raise) == "function" then win:Raise() end
 	-- (2.9.1) the lifted window went over the Request overlay (same layer, a higher level): every first click on Request fell on
 	-- its pill ("One moment - click Request again") until something laid the overlays again
 	if not W.InCombat() and UI.SyncSecure then W.Safe("secure", UI.SyncSecure) end
