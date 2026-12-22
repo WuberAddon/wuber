@@ -86,7 +86,7 @@ for _, loc in ipairs({ "enUS", "deDE", "ruRU", "zhTW" }) do
 			W.UI.SelectTab("Drive")
 			w:advance(1.5)
 			local big, plan, two = d.env.WuberDriveButton, W.Drive.Plan, 0
-			local function air(what)
+			local function air(what, least)
 				w:advance(0.1)
 				W.Drive.Button.Refresh()
 				local card, t, s = H.rect(big), big.title, big.sub
@@ -96,7 +96,7 @@ for _, loc in ipairs({ "enUS", "deDE", "ruRU", "zhTW" }) do
 				local below = (sr.b + sr.h - card.b) / e - s:GetStringHeight()
 				if s:GetNumLines() == 2 then two = two + 1 end
 				ok(above >= 2.9, ("%s: %.1f above the title"):format(what, above))
-				ok(below >= 5.9, ("%s: %.1f from the words to the card's edge, the line there takes 3"):format(what, below))
+				ok(below >= (least or 5.9), ("%s: %.1f from the words to the card's edge, the line there takes 3"):format(what, below))
 				ok(t.wuberPx >= 14, what .. ": the title is no smaller than the words under it")
 			end
 			air("closed")
@@ -111,6 +111,24 @@ for _, loc in ipairs({ "enUS", "deDE", "ruRU", "zhTW" }) do
 			end
 			air("waiting for the gold")
 			ok(big.bar:IsShown(), "control: the line along the bottom shows")
+			W.UI.Toggle(false)
+			w:advance(1)
+			ok(not W.Drive.Button.Docked(), "control: it floats")
+			air("floating, waiting for the gold", 10)
+			local words = "Stranglethorn Vale, Stranglethorn Vale, Orgrimmar, Stranglethorn Vale, Stranglethorn Vale"
+			W.Drive.Plan = function(...)
+				local p = plan(...)
+				p.title, p.sub, p.here, p.below, p.titleSize, p.color = W.Lf("Summon %s", "Dan"), words, nil, nil, nil, "alert"
+				return p
+			end
+			w:advance(0.1)
+			W.Drive.Button.Refresh()
+			local card, t, s, e = H.rect(big), big.title, big.sub, big:GetEffectiveScale() / d.env.UIParent:GetEffectiveScale()
+			eq(s:GetNumLines(), 3, "control: three lines, floating")
+			local above = (card.b + card.h - H.rect(t).b) / e - t:GetStringHeight()
+			local below = (H.rect(s).b + H.rect(s).h - card.b) / e - s:GetStringHeight()
+			ok(above >= 0, ("floating, three lines: %.1f above the title"):format(above))
+			ok(below >= 5, ("floating, three lines: %.1f from the words to the card's edge"):format(below))
 			ok(two >= 1, "control: two lines under a title")
 			W.Drive.Plan = plan
 		end)

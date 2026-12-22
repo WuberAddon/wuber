@@ -128,7 +128,9 @@ layoutWords = function(b)
 	if fight then return end
 	local tpx, spx = t.wuberPx or t.wuberBase, s.wuberPx or s.wuberBase
 	local ty, sy = 2, -6
-	if slim then
+	-- (3.0.0) floating, three lines in a font of taller lines stood on the bar, two close to it: placed as on the slim button
+	local tall = not slim and lineTaller(s, spx) > 1 and math.max(subLines(b, spx), tonumber(T.Try(s, "GetNumLines")) or 1) >= 2
+	if slim or tall then
 		local h = num(b:GetHeight()) or HEIGHT
 		local usable = h - 3 -- above the 3px bottom accent bar
 		local numLines = tonumber(T.Try and T.Try(s, "GetNumLines")) or 1
