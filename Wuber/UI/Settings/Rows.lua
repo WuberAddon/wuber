@@ -337,7 +337,7 @@ function PAGES.riding()
 		-- (2.6.3) the rider's own limit for one-tap booking
 		{ id = "price", rows = {
 			{ id = "bookMaxGold", kind = "slider", big = true, title = W.L["Most I'll pay for a one-tap ride"], unit = W.L["per summon"],
-				tip = W.L["Wuber only asks open drivers at or under this amount when you book a place. Drag to set from 1g to 20g."],
+				tip = W.L["Wuber only asks open drivers at or under this amount when you book a place. Drag to set from 1g to 20g."], -- the row's tip
 				min = PRICE.min, max = PRICE.max, step = 1, value = Mod.Value("bookMaxGold"),
 				format = function(v) return W.Money(math.floor((tonumber(v) or PRICE.normal) + 0.5) * 10000) end },
 		} },
@@ -359,7 +359,8 @@ function PAGES.riding()
 		{ id = "drivers", title = W.L["Drivers"], rows = {
 			switch("showDriverNotes", LISTWORDS.showName, LISTWORDS.showDesc, LISTWORDS.showTip),
 			-- (2.8.1) the Sort and Open now chips over Ride home's driver list (UI.Rider.ListBar.BarOn)
-			switch("listButtons", W.L["Sort and Open now buttons"], W.L["Show them above the drivers on Ride home."], W.L["On: Sort and Open now show above the drivers on Ride home. Off: the list keeps its usual order and shows every driver."]),
+			switch("listButtons", W.L["Sort and Open now buttons"], W.L["Show them above the drivers on Ride home."],
+				W.L["On: Sort and Open now show above the drivers on Ride home. Off: the list keeps its usual order and shows every driver."]), -- the row's tip
 			{ id = "hidden", kind = "button", title = W.L["Hidden drivers"], label = W.L["Show all"], act = "showHidden", hidden = hidden == 0,
 				sub = hidden > 0 and W.Plural(hidden, "%d driver is hidden.", "%d drivers are hidden.") or W.L["In Advanced mode, right-click a card to hide a driver."],
 				tip = W.L["In Advanced mode, right-click a driver's card to hide them. This shows every hidden driver again."] },
@@ -390,9 +391,11 @@ function PAGES.riding()
 	local extras = {}
 	-- (2.7.0) Stowaways, only when it is built
 	if type(Stow) == "table" and type(Stow.SetOn) == "function" then
-		extras[1] = switch("stowOff", W.L["Stowaways"], "", W.L["Daily creatures to pick up at places around the world. Nothing is sent to anyone."],
+		extras[1] = switch("stowOff", W.L["Stowaways"], "",
+			W.L["Daily creatures to pick up at places around the world. Nothing is sent to anyone."], -- the row's tip
 			{ extra = { id = "stowOpen", label = W.LC("button", "Open"), tipTitle = W.L["Stowaways"], act = "openStow" } })
-		extras[2] = switch("stowEasy", W.L["Easy pickups"], "", W.L["Easier games, always. You can still earn every creature."])
+		extras[2] = switch("stowEasy", W.L["Easy pickups"], "",
+			W.L["Easier games, always. You can still earn every creature."]) -- the row's tip
 	end
 	-- (2.8.2) BALLER MODE's Gold Aviator Shades: yours (and whether others hear of them), and other players'
 	extras[#extras + 1] = switch("ballerShades", W.L["Show my BALLER shades"], W.L["Over your head, for you and others."],
@@ -431,12 +434,13 @@ function PAGES.ridingAdv()
 			{ id = "thankText", kind = "field", title = W.L["Thank-you message"], sub = W.L["{driver} becomes your driver's name."], value = Mod.Value("thankText"),
 				tip = W.L["Sent once by whisper after a paid or free ride. {driver} becomes your driver's name. Leave empty to send nothing."],
 				max = 255, hint = W.L["Thank you, {driver}! o/"],
-				extra = { id = "thankReset", label = W.L["Reset"], tip = W.L["Puts the default thank-you message back."], act = "thankReset" } },
+				extra = { id = "thankReset", label = W.L["Reset"],
+					tip = W.L["Puts the default thank-you message back."], act = "thankReset" } }, -- the row's tip
 		} },
 		{ id = "worth", rows = {
 			{ id = "timeValue", kind = "slider", title = W.L["My time is worth"], sub = W.L["for time saved"],
-				tip = W.TIMEGOLD_ON and W.L["What an hour of your time is worth, in gold. Wuber uses it to tell you if a fare is worth it, before you book. It's your number: set it how you like."]
-					or W.L["Wuber shows how much flying each summon saves. This turns that time into gold, so you can see if a fare is worth it."],
+				tip = W.TIMEGOLD_ON and W.L["What an hour of your time is worth, in gold. Wuber uses it to tell you if a fare is worth it, before you book. It's your number: set it how you like."] -- the row's tip
+					or W.L["Wuber shows how much flying each summon saves. This turns that time into gold, so you can see if a fare is worth it."], -- the row's tip
 				min = 10000, max = 1000000, step = 10000, widest = 100, value = Mod.Value("timeValue"), format = Mod.timeFormat },
 		} },
 		{ id = "sending", rows = { { id = "sending", kind = "text", title = SENDING.title, sub = SENDING.text, tip = SENDING.tip } } }, -- (decisions N) what Wuber sends, and how much
@@ -466,11 +470,14 @@ function PAGES.sound()
 	local emblems = emblemsOn()
 	local effects = {
 		{ id = "fx", kind = "choice", title = W.L["Effects"], sub = W.L["Portals, sparkles and celebrations."], value = Mod.Value("fx"),
-			tip = W.L["Full: every effect. Light: no full-screen effects, still badges. Off: no effects at all. Only the minimap button still pulses, while your summon is up or the big button has a click for you."],
+			tip = W.L["Full: every effect. Light: no full-screen effects, still badges. Off: no effects at all. Only the minimap button still pulses, while your summon is up or the big button has a click for you."], -- the row's tip
 			choices = {
-				{ value = "full", label = W.L["Full"], tip = W.L["Every effect, full screen portals included."] },
-				{ value = "light", label = W.L["Light"], tip = W.L["Effects in the window only, still badges."] },
-				{ value = "off", label = W.L["Off"], tip = W.L["No effects. Calm and quick."] },
+				{ value = "full", label = W.L["Full"],
+					tip = W.L["Every effect, full screen portals included."] }, -- the row's tip
+				{ value = "light", label = W.L["Light"],
+					tip = W.L["Effects in the window only, still badges."] }, -- the row's tip
+				{ value = "off", label = W.L["Off"],
+					tip = W.L["No effects. Calm and quick."] }, -- the row's tip
 			} },
 		-- (design 2) pages and sheets fade in place instead of sliding (Theme.Anim's T.ReduceMotion reads it)
 		switch("reduceMotion", W.L["Reduce motion"], "", W.L["Nothing slides, grows, pulses or turns. Pages and sheets fade in place instead."]),
@@ -478,7 +485,7 @@ function PAGES.sound()
 		switch("plates", W.L["Badges over heads"], emblems and W.L["Crowns, badges and Pioneer emblems over nameplates."] or W.L["Crowns and badges over nameplates."],
 			emblems and W.L["Shows badges, crowns and Pioneer emblems (violet riders, teal drivers) over heads. Needs friendly nameplates on. Not in dungeons or raids."]
 				or W.L["Shows driver badges (and the founders' crown) above players' heads. Needs friendly nameplates on."],
-			{ extra = { id = "nameplates", label = W.L["Turn on friendly nameplates"], act = "nameplates", hidden = friendlyPlatesOn(),
+			{ extra = { id = "nameplates", found = true, label = W.L["Turn on friendly nameplates"], act = "nameplates", hidden = friendlyPlatesOn(),
 				tip = W.L["Turns on the game's nameplates for friendly players, so badges and crowns can show over their heads. Out of combat only."] } }),
 		switch("xmasHat", W.L["Christmas hat"], W.L["On 24 and 25 Dec."],
 			W.L["On: a Santa hat appears over every Wuber player's head on Christmas Eve and Christmas Day. Off: your usual badges and emblems show instead."]),
@@ -486,13 +493,16 @@ function PAGES.sound()
 	for _, r in ipairs(Mod.FeatureItems("sound")) do effects[#effects + 1] = r end
 	return {
 		{ id = "sounds", rows = {
-			switch("sound", W.L["Sounds"], W.L["Pings, chimes and the summon alert."], W.L["Plays a sound when a driver accepts, when the summon is up, and on milestones."]),
+			switch("sound", W.L["Sounds"], W.L["Pings, chimes and the summon alert."],
+				W.L["Plays a sound when a driver accepts, when the summon is up, and on milestones."]), -- the row's tip
 			switch("soundMaster", W.L["Play Wuber sounds on the Master channel"], W.L["Heard with the game's Sound Effects off."], W.L["Wuber's sounds then follow the game's Master volume."]), -- the row's tip
 			{ id = "driverSounds", kind = "choice", title = W.L["Driver sounds"], sub = W.L["Coin chime and rising notes on every fare."], value = Mod.Value("driverSounds"),
-				tip = W.L["All: fare chimes, rising run notes and request alerts. Fares only: coin chime and rising notes on fares. Off: silent."],
+				tip = W.L["All: fare chimes, rising run notes and request alerts. Fares only: coin chime and rising notes on fares. Off: silent."], -- the row's tip
 				choices = {
-					{ value = "all", label = W.L["All"], tip = W.L["Fare chimes, rising notes and request alerts."] },
-					{ value = "fares", label = W.L["Fares only"], tip = W.L["Coin chime and rising notes on fares only."] },
+					{ value = "all", label = W.L["All"],
+						tip = W.L["Fare chimes, rising notes and request alerts."] }, -- the row's tip
+					{ value = "fares", label = W.L["Fares only"],
+						tip = W.L["Coin chime and rising notes on fares only."] }, -- the row's tip
 					{ value = "off", label = W.L["Off"], tip = W.L["No driver sounds or flashes. Toasts still show."] },
 				} },
 			switch("leadSound", W.L["Zensunim ping"], W.L["A sound when a new chat request arrives."], W.L["Plays again when that player asks again. Needs Driver sounds on All."]), -- the row's tip
@@ -1049,7 +1059,7 @@ end
 --   row:   { id, kind, title, sub (the line under it), tip, find (more words for the search), icon, hidden (not shown; made when it first shows),
 --            off (why it can't be changed now), note (a quiet line under everything), mark (a gold line over the title),
 --            act (its name in mod.Acts; "set" by itself), arg (more fields for the act),
---            extra = { id, label, tip, tipTitle, act, sure, off, hidden } a small button of the same row }
+--            extra = { id, label, tip, tipTitle, act, sure, off, hidden, found } a small button of the same row (found: search knows it by its own name) }
 --   kinds: "switch"  on
 --          "choice"  value, choices = { { value, label, tip } ... }
 --          "slider"  value, min, max, step, format(v), widest (the room for the value's words); big = true: the value as a big gold number
@@ -1191,7 +1201,7 @@ local function makeRow(page, box, item)
 	end
 	local rec = { frame = r, label = item.title }
 	r.found, st.index[#st.index + 1] = rec, rec
-	if item.extra then
+	if item.extra and item.extra.found then
 		r.extraFound = { label = item.extra.label }
 		st.index[#st.index + 1] = r.extraFound
 	end
@@ -1237,9 +1247,10 @@ local function paintRow(page, r, item)
 	end
 	if r.extra then
 		local stands = x ~= nil and not x.hidden
-		r.extra.stands, r.extraFound.frame = stands, stands and r or nil
+		r.extra.stands = stands
+		if r.extraFound then r.extraFound.frame = stands and r or nil end
 		if stands then
-			r.extraFound.label, r.extraFound.tip = x.label, x.tip
+			if r.extraFound then r.extraFound.label, r.extraFound.tip = x.label, x.tip end
 			r.extra:Sync(x)
 		else r.extra:Offer(nil) end
 	end

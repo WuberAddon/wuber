@@ -1202,6 +1202,7 @@ drawn	not yet this shift
 drawn	on %s
 drawn	on %s only
 drawn	owes %s
+drawn	per summon
 drawn	raiders say 123 in raid chat to ask
 drawn	right-click the portal (%s is casting)
 drawn	search

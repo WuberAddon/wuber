@@ -11,7 +11,7 @@ local function toy()
 		return { groups = {
 			{ id = "top", rows = {
 				{ id = "toy.a", kind = "switch", title = "First", sub = "Its line.", tip = "Its tooltip.", on = v.a, off = v.why,
-					extra = { id = "toy.again", label = "Again", tip = "Once more.", act = "again", hidden = v.noExtra } },
+					extra = { found = true, id = "toy.again", label = "Again", tip = "Once more.", act = "again", hidden = v.noExtra } },
 				{ id = "toy.gone", kind = "switch", title = "Seldom", on = false, hidden = not v.seldom },
 			} },
 			{ id = "more", title = "More", rows = {
@@ -186,5 +186,6 @@ test("setrows toolkit: the search knows the rows, by name, line, tooltip and sma
 	for _, rec in ipairs(st.index) do seen[rec.label] = rec end
 	eq(seen.First and seen.First.frame, p.rows["toy.a"]) eq(seen.First.desc, "Its line.") eq(seen.First.tip, "Its tooltip.")
 	eq(seen.Again and seen.Again.frame, p.rows["toy.a"], "the small button leads to its row")
+	eq(seen.Reset, nil, "one with no name of its own is not in the search")
 	T.clean(w)
 end)

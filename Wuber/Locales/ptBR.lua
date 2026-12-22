@@ -1718,7 +1718,6 @@ L["Size, wide pages, position, tips, updates and Check my game."] = "Tamanho, p�
 L["Back to Settings: every section and the search."] = "Voltar às Configurações: todas as seções e a pesquisa."
 L["Close Settings. Changes are saved as you make them."] = "Fechar Configurações. As mudanças são salvas conforme você as faz."
 L["Hover over anything for help"] = "Passe o mouse sobre qualquer coisa para ver ajuda"
-L["Drivers you chose to hide."] = "Motoristas que você escolheu ocultar."
 L["In Advanced mode, right-click a driver's card to hide them. This shows every hidden driver again."] = "No modo Avançado, clique com o botão direito no cartão de um motorista para ocultá-lo. Isto mostra de novo todos os motoristas ocultos."
 L["Show all"] = "Mostrar todos"
 L["%d driver is back"] = "%d motorista voltou"
@@ -1729,7 +1728,6 @@ L["When the driver you booked, or the Mage bringing your Wuber Eats order, invit
 L["Leaves the driver's group by itself a few seconds after you've paid (never in combat)."] = "Sai do grupo do motorista sozinho alguns segundos depois de você pagar (nunca em combate)."
 L["for time saved"] = "pelo tempo poupado"
 L["Wuber shows how much flying each summon saves. This turns that time into gold, so you can see if a fare is worth it."] = "O Wuber mostra quanto voo cada evocação poupa. Isto transforma esse tempo em ouro, para você ver se uma tarifa vale a pena."
-L["Drag to set how much an hour of your time is worth, from 1g to 100g."] = "Arraste para definir quanto vale uma hora do seu tempo, de 1g a 100g."
 L["Whispers and Wuber app requests."] = "Sussurros e pedidos do app Wuber."
 L["Invites whisperers and app requests, 1.5 s apart. A place you don't summon to waits in your list. Off: click a name to invite."] = "Convida quem sussurra e pedidos do app, com 1,5 s de intervalo. Um lugar para onde você não evoca espera na sua lista. Desligado: clique num nome para convidar."
 L["One line in public chat, by the same click."] = "Uma linha no chat público, pelo mesmo clique."
@@ -4074,7 +4072,6 @@ L["No open driver under your price limit"] = "Nenhum motorista aberto abaixo do 
 L["Most I'll pay for a one-tap ride"] = "Máximo por uma corrida em um toque"
 L["per summon"] = "por evocação"
 L["Wuber only asks open drivers at or under this amount when you book a place. Drag to set from 1g to 20g."] = "O Wuber só chama motoristas abertos por este valor ou menos ao escolher um local. Arraste para ajustar de 1g a 20g."
-L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."] = "Arraste para definir o máximo que você paga por uma corrida em um toque, de 1g a 20g."
 L["%dm"] = "%d min"
 L["Part-time clock"] = "Relógio de turno"
 L["Open until I close"] = "Aberto até eu fechar"
@@ -5137,6 +5134,9 @@ L["The big button in the Drive tab is smaller, so your riders get more room."] =
 L["You can now summon the next rider before you trade with the one who just landed."] = "Agora você pode evocar o próximo passageiro antes de negociar com o que acabou de chegar."
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
+-- L["Drivers you chose to hide."] = "Motoristas que você escolheu ocultar."
+-- L["Drag to set how much an hour of your time is worth, from 1g to 100g."] = "Arraste para definir quanto vale uma hora do seu tempo, de 1g a 100g."
+-- L["Drag to set the most you'll pay for a one-tap ride, from 1g to 20g."] = "Arraste para definir o máximo que você paga por uma corrida em um toque, de 1g a 20g."
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "O Wuber Helper está instalado, mas ainda não tem lista de motoristas para este personagem."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Abra-o pelo ícone perto do relógio, marque este personagem e digite /reload."
 -- L["BALLER MODE shades over head"] = "Óculos do MODO BALLER sobre a cabeça"
