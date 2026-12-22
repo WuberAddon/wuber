@@ -681,7 +681,8 @@ test("riders looking: recycled multi-button toast clears explicit t.text width f
 
 	local t1 = W.UI.Toast("2 riders want Gadgetzan", "ask", nil, true, { label = "Open my shift", fn = function() end })
 	eq(t1, t2, "1-button toast recycles pooled toast frame")
-	eq(H.state[t1.text].w, 0, "1-button recycled toast resets explicit text width to 0")
+	local words, button = H.rect(t1.text), H.rect(t1.action)
+	ok(words.l + words.w <= button.l and H.state[t1.text].w < (t1.w or 320) - 69, "1-button recycled toast: the words' width ends at the button")
 	w:advance(10)
 
 	local t2b = W.UI.Toast("Drivers wanted: Kargath (2). Nobody is open there.", "offer", nil, true, {
@@ -694,7 +695,7 @@ test("riders looking: recycled multi-button toast clears explicit t.text width f
 
 	local t0 = W.UI.Toast("Mia is online", "favonline", nil, true)
 	eq(t0, t2b, "0-button toast recycles pooled toast frame")
-	eq(H.state[t0.text].w, 0, "0-button recycled toast resets explicit text width to 0")
+	eq(H.state[t0.text].w, (t0.w or 320) - 69, "0-button recycled toast: the words have the whole width again")
 	T.clean(w)
 end)
 

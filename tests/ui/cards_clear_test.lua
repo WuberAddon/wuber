@@ -112,8 +112,10 @@ test("cards clear: a tall toast over the Next stop card: its Not now button stil
 	local w, d, W = driver(1366, 10)
 	local shown, c = nextStop(W)
 	ok(shown and c and H.visible(c), "the Next stop card shows")
-	-- one toast at a time shows; a long one grows tall enough to reach down over the card
-	W.UI.Toast(string.rep("A long warning that wraps. ", 24), "warn")
+	-- one toast at a time shows; a long one grows tall enough to reach down over the card (3.0.0: a toast steps aside for Wuber's cards,
+	-- so for this case it is not told of any, and it does not reach as far as the big button: what a card does under a toast that found no other place)
+	W.UI.SELF_CARDS = {}
+	W.UI.Toast(string.rep("A long warning that wraps. ", 8), "warn")
 	w:advance(1.5)
 	local cr, under, seen = H.rect(c), false, {}
 	for _, t in ipairs(W.UI.ToastFrames()) do

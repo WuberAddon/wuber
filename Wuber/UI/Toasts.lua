@@ -8,9 +8,10 @@
 --   favourite online toast's "Ride").
 --   (decisions N) UI.UndoToast(text, undo): a toast with an Undo button that stays 10 s; what was reset is kept only
 --   in the undo function, which is dropped when the toast goes.
+--   (3.0.0) A toast never lies over a button that asks, pays or casts (toastPlace); with no other place left it says so (UI.Cover).
 -- Internals: (none)
 -- Uses: UI.Kit
--- Later: (none)
+-- Later: UI.Secure (UI.SlotButtons, UI.Cover), UI.Driver.Mini (UI.DriveSlot), UI.Minimap (ui.minimap), FX (W.FX.Portal), run time
 -- Events: listens (none); fires (none)
 -- Standalone: no
 -- Test: tests/ui/toasts_test.lua
@@ -240,17 +241,22 @@ function UI.ClearOfHud(l, b, w, h, avoid, edit)
 end
 
 ---------------------------------------------------------------------------
--- Toasts: slide down from the top centre, one at a time (a new one replaces it), gone after
--- 4 s (favourite and watch toasts stay 6 s)
+-- Toasts: one note at a time in the look's floating glass, sliding in at the top centre (a new one replaces it), gone after 4 s
+-- (favourite and watch toasts stay 6 s). 3.0.0: drawn anew; it stands clear of every button that asks, pays or casts.
 ---------------------------------------------------------------------------
 
 do -- the toasts (a block: its locals stay out of the file's top level)
 local toasts, toastPool = {}, {}
 local toastHost
-local TOAST_W, TOAST_H, TOAST_GAP, TOAST_TOP = 320, 56, 8, -18
+-- top: from the screen's upper edge; least: a narrow one, in a gap beside the open window that is too small for w; lines: the most the
+-- words take beside a button, before the button goes under them; medal: the picture at the left, at from the edge, gap to the words
+local TOAST = { w = 320, least = 248, h = 56, gap = 8, top = -18, air = 12, right = 14, medal = 32, at = 12, lines = 3, off = 12 }
+TOAST.words = TOAST.at + TOAST.medal + 11
+-- colour: a name of the theme; glyph: the picture on the medal, or text; portal: a portal turns there instead; sound; stay: seconds
+-- (4); sticky: a lesser toast does not push it off
 local TOAST_KIND = {
 	found = { colour = "glow", glyph = "check", sound = "found" },
-	summon = { colour = "magenta", glyph = "summon", sound = "alert" },
+	summon = { colour = "magenta", glyph = "summon", portal = true, sound = "alert", stay = 4 },
 	request = { colour = "glow", glyph = "summon", sound = "found" },
 	ask = { colour = "glow", glyph = "summon" },
 	info = { colour = "accent", glyph = "ride" },
@@ -261,7 +267,7 @@ local TOAST_KIND = {
 	warn = { colour = "red", text = "!" },
 	error = { colour = "red", text = "!" },
 	-- the driver's alerts (DRIVE_ALERT kinds; UI_Drive.lua plays the sound)
-	portal = { colour = "red", glyph = "summon", stay = 8, sticky = true },
+	portal = { colour = "red", glyph = "summon", portal = true, stay = 8, sticky = true },
 	shards = { colour = "red", text = "!" },
 	advert = { colour = "glow", glyph = "bell", stay = 6 },
 	nonpayer = { colour = "red", glyph = "lock", stay = 10 },
@@ -281,158 +287,248 @@ local TOAST_KIND = {
 	-- (decisions N) "3 settings reset." with its Undo button (UI.UndoToast): 10 s to change your mind
 	undo = { colour = "accent", glyph = "check", stay = 10 },
 	-- (2.6.4 05b) "Stay a minute for the next portal?" with [Stay] and [Leave] buttons
-	stay = { colour = "accent", glyph = "summon", stay = 15, sticky = true },
+	stay = { colour = "accent", glyph = "summon", portal = true, stay = 15, sticky = true },
 }
--- glyphs on light circles are drawn in ink, on dark ones in white
-local LIGHT = { glow = true, accent = true, gold = true, amber = true, magenta = true, muted = true } -- (design 1) accent is the one violet: ink on it
 
--- Where toasts go (x offset from the screen's centre, y of the first one from its top): at the
--- top of the screen, but never over the open window's tabs - then just above the phone, else
--- beside it, else under it (the author, 18 Nov: toasts landed on Ride / Trips / Drive).
-local toastX, toastTop = 0, TOAST_TOP
--- the widest toast now up: a toast widens when a word of its text is wider than the text's room (toastWiden below)
-local function toastW()
-	local w = TOAST_W
-	for _, t in ipairs(toasts) do if (t.w or 0) > w then w = t.w end end
-	return w
+-- [draw]
+local toastX, toastTop = 0, TOAST.top -- where they go: from the screen's centre, and the first one's top from the screen's
+
+---------------------------------------------------------------------------
+-- How large a toast is: it holds all of its words, whatever the language, and its buttons
+---------------------------------------------------------------------------
+
+-- The game never breaks a word across lines: a word wider than the text's room is cut with "...". So the toast gets wider, by what
+-- the longest word needs (with the usual spare), up to the screen less a margin.
+local function longestWord(t)
+	if t.longest then return t.longest end
+	local widest = 0
+	for word in t.message:gmatch("%S+") do widest = math.max(widest, T.FitWidth(t.text, word)) end
+	t.longest = math.ceil(widest)
+	return t.longest
 end
--- the height of the toasts up, stacked (a taller toast, or two, needs more room than TOAST_H)
-local function toastStackH()
-	local h = 0
-	for i, t in ipairs(toasts) do h = h + (t.h or TOAST_H) + (i > 1 and TOAST_GAP or 0) end
-	return math.max(h, TOAST_H)
+-- the words at this width -> the height of the letters. A paragraph's own height is generous: a line more than there is when the words
+-- only just fit (many more in Russian), and always some air under the last one (LOOSE), so the words would stand too high in the card.
+-- So the lines are the ones the game draws, and never fewer than the words need end to end, with some to spare.
+local LOOSE = 7
+local function wordsAt(t, width)
+	local text = t.text
+	text.paraW = width
+	text:SetWidth(width)
+	local h = text:SetPara(t.message)
+	local wide = W.Num(Try(text, "GetUnboundedStringWidth")) or 0
+	if wide <= 0 then wide = T.GameWidth(text, t.message) end
+	local lines = math.max(math.ceil(wide * (wide <= width - 2 and 1 or 1.08) / width), tonumber((Try(text, "GetNumLines"))) or 1, 1)
+	if wide > 0 and lines < text.paraLines then h = T.TextHeight(text, lines) end
+	return math.max(h - LOOSE, W.Num(Try(text, "GetStringHeight")) or 0) -- (Chinese and Korean letters stand taller)
 end
--- (returns the open phone's box, for the chat check below)
-local function phonePlace()
-	toastX, toastTop = 0, TOAST_TOP
+local function pillWidth(b) return math.max(b.leastW, N(b:GetWidth()) or 0) end
+
+-- t.most: no wider than this (a gap beside the window), unless a word is longer
+local function fitToast(t)
+	local wide, word, pills = t.most or TOAST.w, longestWord(t), t.pills
+	local sw = N(Try(UIParent, "GetWidth")) or 0
+	local room, beside, textH = wide - TOAST.words - TOAST.right, nil, nil
+	if #pills == 1 then -- at the right, as long as the words have room beside it
+		local left = wide - TOAST.words - pillWidth(pills[1]) - TOAST.right - 10
+		if left >= word then
+			textH = wordsAt(t, left)
+			if textH <= T.TextHeight(t.text, TOAST.lines) then beside = left end
+		end
+	end
+	if not beside then
+		local extra = math.max(0, word - room)
+		if sw > 0 then extra = math.min(extra, math.max(0, sw - 24 - wide)) end
+		wide, room = wide + extra, room + extra
+		textH = wordsAt(t, room)
+	end
+	local under = not beside and #pills > 0
+	local air = textH > 125 and TOAST.air - 3 or TOAST.air -- (a very long one takes no more of the screen than it must)
+	local h = math.max(TOAST.h, math.ceil(textH + 2 * air), math.ceil(N(t.text:GetHeight()) or 0)) -- (never less than the whole paragraph)
+	local top = (h - textH) / 2
+	if beside then
+		pills[1]:ClearAllPoints()
+		pills[1]:SetPoint("RIGHT", t.card, "RIGHT", -TOAST.right, 0)
+	elseif under then -- under the words, on as many lines as they need
+		local x, y, tall = TOAST.words, air + textH + 8, 0
+		for _, b in ipairs(pills) do
+			local w = pillWidth(b)
+			if x > TOAST.words and x + w > wide - TOAST.right then x, y = TOAST.words, y + tall + 8 end
+			b:ClearAllPoints()
+			b:SetPoint("TOPLEFT", t.card, "TOPLEFT", x, -y)
+			x, tall = x + w + 8, N(b:GetHeight()) or 30
+			wide = math.max(wide, x - 8 + TOAST.right)
+		end
+		h, top = math.ceil(y + tall + TOAST.air + 2), air
+	end
+	t.text:ClearAllPoints()
+	t.text:SetPoint("TOPLEFT", t.card, "TOPLEFT", TOAST.words, -top)
+	t.medal:ClearAllPoints()
+	if under then t.medal:SetPoint("TOPLEFT", t.card, "TOPLEFT", TOAST.at, -math.max(air, top + textH / 2 - TOAST.medal / 2))
+	else t.medal:SetPoint("LEFT", t.card, "LEFT", TOAST.at, 0) end
+	t.w, t.h = wide, h
+	t:SetSize(wide, h)
+end
+
+---------------------------------------------------------------------------
+-- Where toasts go: at the top of the screen, but never over a button that asks, pays or casts, nor over the open window, Wuber's cards,
+-- the chat, the bars and the party frames (the author, 18 Nov: toasts landed on Ride / Trips / Drive).
+---------------------------------------------------------------------------
+
+-- the game's own windows whose buttons take a summon or pay: Accept, Trade, Send
+local GAME_BUTTONS = { "StaticPopup1", "StaticPopup2", "StaticPopup3", "StaticPopup4", "TradeFrame", "SendMailFrame" }
+local WUBER_BUTTONS = { "WuberDriveButton", "WuberDriveMini" }
+
+local function addBox(list, f, ue)
+	local box = seen(f) and boxOf(f, ue)
+	if box then list[#list + 1] = box end
+	return box
+end
+-- every button on the screen that asks, pays or casts, as boxes: first in the list, never given up
+local function buttonBoxes(ue)
+	local list = {}
+	for _, names in ipairs({ GAME_BUTTONS, WUBER_BUTTONS }) do
+		for _, name in ipairs(names) do addBox(list, rawget(_G, name), ue) end
+	end
+	addBox(list, type(UI.DriveSlot) == "function" and UI.DriveSlot(), ue)
+	for _, b in pairs(type(UI.SlotButtons) == "function" and UI.SlotButtons() or {}) do addBox(list, b, ue) end
+	return list
+end
+local function touches(list, l, b, w, h)
+	for _, a in ipairs(list) do
+		if l < a[2] - 0.5 and l + w > a[1] + 0.5 and b < a[4] - 0.5 and b + h > a[3] + 0.5 then return true end
+	end
+	return false
+end
+
+-- how wide the widest toast is, and how tall they are stacked
+local function stackSize()
+	local w, h = 0, 0
+	for i, t in ipairs(toasts) do w, h = math.max(w, t.w), h + t.h + (i > 1 and TOAST.gap or 0) end
+	return w > 0 and w or TOAST.w, math.max(h, TOAST.h)
+end
+local function narrow(most)
+	for _, t in ipairs(toasts) do
+		if t.most ~= most then
+			t.most = most
+			fitToast(t)
+		end
+	end
+end
+
+-- beside the open phone: above it, right, left or under it; in a gap that is a little too small, a narrower toast. Fills the place,
+-- answers the phone's box.
+local function besidePhone(ue, sw, sh)
+	toastX, toastTop = 0, TOAST.top
 	local ph = ui.phone or ui.win
 	-- (IsVisible, not IsShown: the phone stays shown inside a window that is closed)
-	if not (ph and W.Plain(Try(ph, "IsVisible"))) then return nil end
-	local ue = N(Try(UIParent, "GetEffectiveScale")) or 1
-	local pe = N(Try(ph, "GetEffectiveScale")) or ue
-	local l, r, t, b = N(Try(ph, "GetLeft")), N(Try(ph, "GetRight")), N(Try(ph, "GetTop")), N(Try(ph, "GetBottom"))
-	local sw, sh = N(Try(UIParent, "GetWidth")), N(Try(UIParent, "GetHeight"))
-	if not (l and r and t and b and sw and sh) or ue <= 0 then return nil end
-	local k = pe / ue
-	l, r, t, b = l * k, r * k, t * k, b * k
-	local box = { l, r, b, t }
-	local tw, th = toastW(), toastStackH()
-	-- the screen-top toast clears the window: nothing to move
-	if sh + TOAST_TOP - th > t + 4 or r < sw / 2 - tw / 2 or l > sw / 2 + tw / 2 then return box end
-	-- above or under: centred on the primary pane (the left one when the window unfolds)
-	local cx = l + ((ph == ui.phone and KitMod.BEZEL or 0) + KitMod.WIN_W / 2) * k - sw / 2
-	if sh - t >= th + 16 then
-		toastX, toastTop = cx, (t + 10 + th) - sh
-	elseif sw - r >= tw + 16 then
-		toastX, toastTop = r + 12 + tw / 2 - sw / 2, t - 40 - sh
-	elseif l >= tw + 16 then
-		toastX, toastTop = l - 12 - tw / 2 - sw / 2, t - 40 - sh
-	elseif b >= th + 16 then
-		toastX, toastTop = cx, (b - 10) - sh
+	local box = seen(ph) and boxOf(ph, ue)
+	if not box then
+		narrow(nil)
+		return nil
+	end
+	local l, r, b, t = box[1], box[2], box[3], box[4]
+	local function place()
+		local tw, th = stackSize()
+		-- the screen-top toast clears the window: nothing to move
+		if sh + TOAST.top - th > t + 4 or r < sw / 2 - tw / 2 or l > sw / 2 + tw / 2 then return true end
+		-- above or under: centred on the primary pane (the left one when the window unfolds)
+		local k = (N(Try(ph, "GetEffectiveScale")) or ue) / ue
+		local cx = l + ((ph == ui.phone and KitMod.BEZEL or 0) + KitMod.WIN_W / 2) * k - sw / 2
+		if sh - t >= th + 16 then toastX, toastTop = cx, (t + 10 + th) - sh
+		elseif sw - r >= tw + 16 then toastX, toastTop = r + 12 + tw / 2 - sw / 2, t - 40 - sh
+		elseif l >= tw + 16 then toastX, toastTop = l - 12 - tw / 2 - sw / 2, t - 40 - sh
+		elseif b >= th + 16 then toastX, toastTop = cx, (b - 10) - sh
+		else return false end
+		return true
+	end
+	-- (asked with its usual width only when something changed: a narrow one stays narrow while the window stands still)
+	local tight = toasts[1] and toasts[1].most
+	if tight and math.abs(tight - (math.max(sw - r, l) - 2 * TOAST.off)) < 0.5 then
+		if place() then return box end
+	end
+	narrow(nil)
+	if place() then return box end
+	local gap = math.max(sw - r, l) - 2 * TOAST.off
+	if gap >= TOAST.least and gap < TOAST.w then
+		narrow(gap)
+		place()
 	end
 	return box
 end
 
--- and never over the chat frame (a squarer game window, or a UI pack that moved it);
--- nor an action bar or the party frames; (decisions N2) nor the What's new card (WuberNewsCard)
+-- Tried in this order, each time giving up a little more: clear of everything; not of Wuber's own cards (they are drawn above a toast)
+-- and the minimap button; not of the window's upper part, where nothing asks (its main buttons stand at its foot); not of the window.
+-- Never given up: the buttons.
 local function toastPlace()
-	local box = phonePlace()
 	local sw, sh = N(Try(UIParent, "GetWidth")), N(Try(UIParent, "GetHeight"))
-	if not (sw and sh) then return end
-	local th = toastStackH()
-	local tw = toastW()
-	local l, b = sw / 2 + toastX - tw / 2, sh + toastTop - th
-	-- (decisions N2) nor over the What's new card while it is up: it stands beside the phone, where a toast goes too
-	local avoid = box and { box } or nil
-	local news = rawget(_G, "WuberNewsCard")
 	local ue = N(Try(UIParent, "GetEffectiveScale"))
-	local card = ue and ue > 0 and seen(news) and boxOf(news, ue)
-	if card then
-		avoid = avoid or {}
-		avoid[#avoid + 1] = card
-	end
-	-- (2.9.5) the note about another addon's summons is tall and stays long: never over the game's own boxes (Accept the summon)
-	if ue and ue > 0 and toasts[1] and toasts[1].kind == "autosummon" then
-		for i = 1, 4 do
-			local pop = rawget(_G, "StaticPopup" .. i)
-			local at = seen(pop) and boxOf(pop, ue)
-			if at then
-				avoid = avoid or {}
-				avoid[#avoid + 1] = at
-			end
+	if not (sw and sh and ue and ue > 0) then return end
+	local phone = besidePhone(ue, sw, sh)
+	local buttons, cards = buttonBoxes(ue), {}
+	for _, name in ipairs(UI.SELF_CARDS or {}) do addBox(cards, rawget(_G, name), ue) end
+	addBox(cards, ui.minimap, ue)
+	local low = phone and { phone[1], phone[2], phone[3], phone[3] + (phone[4] - phone[3]) * 0.6 }
+	local tw, th = stackSize()
+	local l0, b0 = sw / 2 + toastX - tw / 2, sh + toastTop - th
+	for try = 1, 4 do
+		local avoid = {}
+		for i, a in ipairs(buttons) do avoid[i] = a end
+		if try <= 2 and phone then avoid[#avoid + 1] = phone elseif try == 3 and low then avoid[#avoid + 1] = low end
+		if try == 1 then for _, a in ipairs(cards) do avoid[#avoid + 1] = a end end
+		local l, b = UI.ClearOfHud(l0, b0, tw, th, avoid, true)
+		if not touches(avoid, l, b, tw, th) then
+			if l ~= l0 or b ~= b0 then toastX, toastTop = l + tw / 2 - sw / 2, b + th - sh end
+			break
 		end
 	end
-	local nl, nb, moved = UI.ClearOfHud(l, b, tw, th, avoid, true)
-	if moved then toastX, toastTop = nl + tw / 2 - sw / 2, nb + th - sh end
-	-- a wide toast centred on a phone near the screen's edge would hang off it: keep it inside, with a margin of 12
-	if tw <= sw - 24 then
-		toastX = math.max(12 + tw / 2 - sw / 2, math.min(sw / 2 - 12 - tw / 2, toastX))
+	-- a wide toast centred on a phone near the screen's edge would hang off it: keep it inside, with a margin
+	if tw <= sw - 2 * TOAST.off then
+		local x = math.max(TOAST.off + tw / 2 - sw / 2, math.min(sw / 2 - TOAST.off - tw / 2, toastX))
+		if x ~= toastX and not touches(buttons, sw / 2 + x - tw / 2, sh + toastTop - th, tw, th) then toastX = x end
 	end
+	return buttons, sw, sh
 end
 UI.ToastPlace = function() toastPlace() return toastX, toastTop end
 
--- (round 11) whether a toast is on screen (Net.Update waits for it to go before its own)
-function UI.ToastShowing() return #toasts > 0 end
--- (cards clear) the toasts on screen, top first (a copy): UI.Bird draws its cards above one that lies over them
-function UI.ToastFrames()
-	local out = {}
-	for i, t in ipairs(toasts) do out[i] = t end
-	return out
-end
-
--- a toast grows taller to hold its whole text (never cut): a 2 line toast is TOAST_H, each line more adds TOAST_LINE
-local TOAST_LINE, TOAST_ROOM = 17, 251 -- the text's width: TOAST_W less the icon (13 + 30 + 12) and the right margin 14
-local UNDO = W.LWords(function() return { w = 66, h = 28, right = 12, gap = 10, tip = W.L["Puts back what was just reset."] } end) -- (decisions N) the Undo button
-local function toastTextLines(t)
-	local fs = t.text
-	local need = W.Num(fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth()) or 0
-	if need <= 0 then need = #(W.Str(fs:GetText()) or "") * 7 end
-	return math.max(1, math.ceil(need * 1.08 / ((t.room or TOAST_ROOM) + (t.extra or 0))))
-end
-
-local function toastHeight(t)
-	local lines = toastTextLines(t)
-	local h = TOAST_H + TOAST_LINE * math.max(0, lines - 2)
-	-- the text's own height as the game lays it out (a larger text size makes the lines taller than TOAST_LINE): 11 above and below
-	local drawn = W.Num(Try(t.text, "GetStringHeight")) or 0
-	return math.max(h, math.ceil(drawn + 22))
-end
-
--- The game never breaks a word across lines: a word wider than the text's room is cut with "...". So the toast gets
--- wider, by what that word needs, up to the screen less a margin (the same 1.08 spare as the height above). When even
--- that is not enough (a word wider than the screen) the text stays as it is: nothing else keeps the characters whole.
-local function toastWiden(t)
-	local probe = t.probe
-	if not probe then
-		probe = T.Text(t.card, "body", "white", "LEFT", "medium")
-		Try(probe, "SetWordWrap", false)
-		probe:SetAlpha(0)
-		t.probe = probe
+-- UI.Cover is told of every toast from its first frame until it is hidden. So an invisible button is never laid over a toast, not even
+-- one that comes up under it, and a click on the toast's words never goes to it. Told again when a button comes under it or is free
+-- again: the button is looked at then.
+local function tellCover(buttons, sw, sh)
+	if type(UI.Cover) ~= "function" then return end
+	for _, t in ipairs(toasts) do
+		local over = touches(buttons, sw / 2 + t.curX - t.w / 2, sh + t.curY - t.h, t.w, t.h)
+		if over ~= t.covers then
+			t.covers = over
+			W.Safe("toasts", UI.Cover, t, true)
+		end
 	end
-	local widest = 0
-	for word in (W.Str(t.text:GetText()) or ""):gmatch("%S+") do
-		probe:SetText(word)
-		widest = math.max(widest, W.Num(T.TextWidth(probe, word)) or 0)
-	end
-	local sw = N(Try(UIParent, "GetWidth")) or 0
-	local extra = math.max(0, math.ceil(widest * 1.08 - (t.room or TOAST_ROOM)))
-	if sw > 0 then extra = math.min(extra, math.max(0, sw - 24 - TOAST_W)) end
-	t.extra, t.w = extra, TOAST_W + extra
-	t:SetWidth(t.w)
 end
 
 local function toastY(i)
 	local y = toastTop
-	for j = 1, i - 1 do y = y - ((toasts[j] and toasts[j].h) or TOAST_H) - TOAST_GAP end
+	for j = 1, i - 1 do y = y - toasts[j].h - TOAST.gap end
 	return y
 end
-
 local function layoutToasts()
 	for i, t in ipairs(toasts) do t.targetY = toastY(i) end
 	if toastHost then toastHost:Show() end
 end
+local function putAt(t, x, y)
+	t.curX, t.curY = x, y
+	t:ClearAllPoints()
+	t:SetPoint("TOP", UIParent, "TOP", x, y)
+end
+-- a slide from this height to its place, unless it would pass over one of the buttons on the way (or nothing may move): then it is there
+local function slideFrom(t, y, buttons, sw, sh)
+	local low, high = math.min(y, t.targetY) - t.h, math.max(y, t.targetY)
+	if T.ReduceMotion() or not sw or touches(buttons, sw / 2 + toastX - t.w / 2, sh + low, t.w, high - low) then y = t.targetY end
+	putAt(t, toastX, y)
+end
 
-local function removeToast(t, quick)
+-- how long the place of a toast that was clicked over a button still takes clicks: the second half of a double-click asks nobody
+local TWICE = 0.6
+-- clicked: it goes because the player clicked it
+local function removeToast(t, quick, clicked)
 	for i, x in ipairs(toasts) do
 		if x == t then
 			table.remove(toasts, i)
@@ -440,45 +536,50 @@ local function removeToast(t, quick)
 		end
 	end
 	t.token = (t.token or 0) + 1
-	A.FadeOut(t, quick and 0.1 or 0.22, function()
+	local stays = clicked and t.covers
+	local function gone()
 		t:Hide()
+		t:SetAlpha(1)
+		t.covers = nil
+		if type(UI.Cover) == "function" then W.Safe("toasts", UI.Cover, t, false) end
 		if t.undoFn then t.undoFn, t.onClick = nil, nil end -- (decisions N) the reset is final: what it removed is forgotten
 		toastPool[#toastPool + 1] = t
-	end)
+	end
+	A.FadeOut(t, quick and 0.1 or 0.22, function()
+		if stays then W.After(TWICE, gone) else gone() end
+	end, stays)
 	layoutToasts()
 end
+local function isUp(t)
+	for _, x in ipairs(toasts) do if x == t then return true end end
+	return false
+end
 
-local function buildToast()
-	local t = CreateFrame("Button", nil, UIParent)
-	t:SetSize(TOAST_W, TOAST_H)
-	t:SetFrameStrata("FULLSCREEN_DIALOG")
-	t.card = T.Card(t, TOAST_W, TOAST_H, { colour = { 0.086, 0.086, 0.157, 0.97 }, radius = 18, border = "line", solid = true })
-	t.card:SetAllPoints(t)
-	t.icon = T.Circle(t.card, 30, "white", "ARTWORK")
-	t.icon:SetPoint("LEFT", t.card, "LEFT", 13, 0)
-	t.glyph = T.Icon(t.card, "check", 16, "ink", "OVERLAY")
-	t.glyph:SetPoint("CENTER", t.icon, "CENTER")
-	t.mark = T.Text(t.card, "heading", "ink", "CENTER", "bold")
-	t.mark:SetPoint("CENTER", t.icon, "CENTER", 0, 0)
-	t.text = T.Text(t.card, "body", "white", "LEFT", "medium")
-	t.text:SetPoint("LEFT", t.icon, "RIGHT", 12, 0)
-	t.text:SetPoint("RIGHT", t.card, "RIGHT", -14, 0)
-	Try(t.text, "SetWordWrap", true)
-	Try(t.text, "SetMaxLines", 0)
-	t:RegisterForClicks("LeftButtonUp")
-	safeScript(t, "OnClick", function(self)
-		local fn = self.onClick
-		removeToast(self, true)
-		if fn then fn() else UI.Toggle(true) end
-	end)
-	T.Tip(t, "Wuber", function(self)
-		if self.tip then return self.tip end
-		if self.onClick then return W.L["Click to see this driver and book a ride."] end
-		return W.L["Click to open Wuber."]
-	end)
-	local animMod = W.Mod and W.Mod("Theme.Anim")
-	if animMod and animMod.prepareFadeOut then animMod.prepareFadeOut(t) end
-	return t
+-- the mouse is on a toast that has come to its place: none moves away from under it (a click on its way would hit what lies there)
+local function mouseOnToast()
+	for _, t in ipairs(toasts) do
+		if t.landed and Try(t, "IsMouseOver") == true then return true end
+	end
+	return false
+end
+
+-- the window opened, closed or moved while a toast is up, or a button came: each finds its place again
+local function lookRound(held)
+	if held then
+		local ue, sw, sh = N(Try(UIParent, "GetEffectiveScale")), N(Try(UIParent, "GetWidth")), N(Try(UIParent, "GetHeight"))
+		if ue and ue > 0 and sw and sh then tellCover(buttonBoxes(ue), sw, sh) end
+		return
+	end
+	local buttons, sw, sh = toastPlace()
+	if not sw then return end
+	for i, t in ipairs(toasts) do
+		local y, there = toastY(i), t.curX == toastX -- (each asks where it stands itself: a second toast may have moved the place already)
+		if y ~= t.targetY or not there then
+			t.targetY = y
+			slideFrom(t, there and t.curY or y, buttons, sw, sh)
+		end
+	end
+	tellCover(buttons, sw, sh)
 end
 
 local function buildToastHost()
@@ -487,34 +588,184 @@ local function buildToastHost()
 	toastHost:SetPoint("TOP", UIParent, "TOP", 0, 0)
 	toastHost:Hide()
 	safeScript(toastHost, "OnUpdate", function(self, elapsed)
-		local moving = false
-		-- the window opened, closed or moved while a toast is up: find its place again (4 times a second)
-		self.acc = (self.acc or 0) + (elapsed or 0)
-		if self.acc >= 0.25 and #toasts > 0 then
-			self.acc = 0
-			local ox, oy = toastX, toastTop
-			toastPlace()
-			if ox ~= toastX or oy ~= toastTop then
-				for i, t in ipairs(toasts) do t.targetY = toastY(i) end
-			end
+		elapsed = elapsed or 0
+		local held = mouseOnToast()
+		self.acc = (self.acc or 0) + elapsed
+		if #toasts > 0 and (held or self.acc >= 0.25) then -- (4 times a second; in every frame while the mouse is on one)
+			self.acc = held and 0.25 or 0
+			lookRound(held)
 		end
-		local k = math.min(1, (elapsed or 0) * 12)
+		local k, moving = math.min(1, elapsed * 12), false
 		for _, t in ipairs(toasts) do
-			local y = t.curY or t.targetY
-			if t.targetY and math.abs(y - t.targetY) > 0.5 then
-				y = y + (t.targetY - y) * k
-				moving = true
-			else
-				y = t.targetY or y
+			if t.curY == t.targetY then t.landed = true
+			elseif not (held and t.landed) then
+				if math.abs(t.curY - t.targetY) > 0.5 then
+					moving = true
+					putAt(t, t.curX, t.curY + (t.targetY - t.curY) * k)
+				else putAt(t, t.curX, t.targetY) end
 			end
-			if y ~= t.curY or t.curX ~= toastX then
-				t.curY, t.curX = y, toastX
-				t:ClearAllPoints()
-				t:SetPoint("TOP", UIParent, "TOP", toastX, y)
+			if t.life:IsShown() then
+				t.left = math.max(0, t.left - elapsed)
+				t.life:SetWidth(math.max(1, (t.w - 2 * TOAST.right - 12) * t.left / t.stay))
 			end
 		end
 		if not moving and #toasts == 0 then self:Hide() end
 	end)
+end
+
+---------------------------------------------------------------------------
+-- What a toast is made of: the glass card, a medal with a glow in its kind's colour (or a portal that turns), the words, its buttons,
+-- and with buttons a thin line at the foot that runs out with its time
+---------------------------------------------------------------------------
+
+-- what reads best on the medal: the theme's ink or plain white
+local function onMedal(colour)
+	local c, ink = { T.RGB(colour) }, { T.RGB("ink") }
+	return T.Contrast(ink, c) >= T.Contrast({ 1, 1, 1 }, c) and ink or { 1, 1, 1 }
+end
+local function paintToast(t)
+	local spec = t.spec
+	if not spec then return end
+	local mine = onMedal(spec.colour)
+	t.icon:SetVertexColor(T.RGB(spec.colour))
+	local r, g, b = T.RGB(spec.colour)
+	t.halo:SetVertexColor(r, g, b, T.IsLight() and 0.25 or 0.6)
+	t.life:SetColorTexture(r, g, b, 0.85)
+	t.glyph:SetVertexColor(mine[1], mine[2], mine[3])
+	t.mark:SetTextColor(mine[1], mine[2], mine[3])
+end
+-- the picture at the left for its kind
+local function drawMedal(t)
+	local spec, FX = t.spec, W.FX
+	if spec.portal and not t.portal and type(FX) == "table" and type(FX.Portal) == "function" then
+		t.portal = FX.Portal(t.card, TOAST.medal + 8, { ring = true })
+		if t.portal then t.portal:SetPoint("CENTER", t.medal, "CENTER") end
+	end
+	local portal = spec.portal and t.portal or nil
+	if t.portal then t.portal:SetShown(portal ~= nil) end
+	if portal then portal:Set({ open = 1, colour = spec.colour, hot = spec.sticky and spec.colour == "red" and 0.6 or false }) end
+	t.icon:SetShown(not portal)
+	t.glyph:SetShown(not portal and spec.glyph ~= nil)
+	t.mark:SetShown(not portal and spec.glyph == nil)
+	if spec.glyph then T.SetIcon(t.glyph, spec.glyph) end
+	t.mark:SetText(spec.text or "")
+	paintToast(t)
+end
+
+local function buildToast()
+	local t = CreateFrame("Button", nil, UIParent)
+	t:SetSize(TOAST.w, TOAST.h)
+	t:SetFrameStrata("FULLSCREEN_DIALOG")
+	t.card = T.Card(t, TOAST.w, TOAST.h, { kind = "float" })
+	t.card:SetAllPoints(t)
+	t.medal = CreateFrame("Frame", nil, t.card)
+	t.medal:SetSize(TOAST.medal, TOAST.medal)
+	t.halo = T.Tex(t.medal, T.HasArt() and "v3\\glow" or "glow", "BORDER")
+	t.halo:SetSize(TOAST.medal * 2, TOAST.medal * 2)
+	t.halo:SetPoint("CENTER", t.medal, "CENTER")
+	t.icon = T.Circle(t.medal, TOAST.medal, "accent", "ARTWORK")
+	t.icon:SetPoint("CENTER", t.medal, "CENTER")
+	t.glyph = T.Icon(t.medal, "check", 18, "ink", "OVERLAY")
+	t.glyph:SetPoint("CENTER", t.icon, "CENTER")
+	t.mark = T.Text(t.medal, "heading", "ink", "CENTER", "bold")
+	t.mark:SetPoint("CENTER", t.icon, "CENTER", 0, 0)
+	t.text = T.Para(t.card, "body", "white", TOAST.w - TOAST.words - TOAST.right, "medium")
+	t.life = t.card:CreateTexture(nil, "ARTWORK")
+	t.life:SetHeight(2)
+	t.life:SetPoint("BOTTOMLEFT", t.card, "BOTTOMLEFT", TOAST.right + 6, 4)
+	t.actions, t.pills = {}, {}
+	t:RegisterForClicks("LeftButtonUp")
+	safeScript(t, "OnClick", function(self)
+		if not isUp(self) then return end -- (it is on its way out: the second half of a double-click)
+		local fn = self.onClick
+		removeToast(self, true, true)
+		if fn then fn() else UI.Toggle(true) end
+	end)
+	T.Tip(t, "Wuber", function(self)
+		if self.tip then return self.tip end
+		if self.onClick then return W.L["Click to see this driver and book a ride."] end
+		return W.L["Click to open Wuber."]
+	end)
+	T.OnTheme(t, paintToast)
+	local animMod = W.Mod("Theme.Anim")
+	if animMod and animMod.prepareFadeOut then animMod.prepareFadeOut(t) end
+	return t
+end
+
+-- (2.6.0) a button of the toast's own ("Ride", "Stay", Undo). A click on it takes the toast away and runs its fn; a click on the rest of
+-- the toast still runs the toast's onClick.
+local ACTION = { w = 66, h = 30 }
+local function makePill(t, style)
+	-- (before Wuber's window was first opened nobody has said yet that the new pictures are on: a light theme's gold would be brown)
+	if style == "primary" and T.HasArt() then T.GlassWindow(true) end
+	local b = T.Pill(t.card, "", style, ACTION.w, ACTION.h)
+	b.leastW = ACTION.w
+	safeScript(b, "OnClick", function(self)
+		local fn = self.fn
+		self.fn = nil
+		if isUp(t) then removeToast(t, true, true) end
+		if fn then fn() end
+	end)
+	return b
+end
+local function showPill(t, b, label, tip, fn)
+	b:SetWidth(ACTION.w) -- (it may have grown for another word)
+	b:SetLabel(label)
+	T.Tip(b, label, tip)
+	b.fn = fn
+	b:Show()
+	T.GrowPill(b)
+	t.pills[#t.pills + 1] = b
+end
+local function noPills(t)
+	for i = #t.pills, 1, -1 do
+		t.pills[i]:Hide()
+		t.pills[i].fn = nil
+		t.pills[i] = nil
+	end
+end
+-- the line at the foot: only when there is something to press in that time
+local function startLife(t)
+	t.stay, t.left = t.spec.stay or 4, t.spec.stay or 4
+	t.life:SetShown(#t.pills > 0 and not T.ReduceMotion())
+end
+
+-- fill(t): its buttons
+local function drawToast(text, kind, spec, fill)
+	if not toastHost then buildToastHost() end
+	local t = table.remove(toastPool) or buildToast()
+	t.message, t.kind, t.spec, t.tip = text, kind, spec, nil
+	t.undoFn, t.most, t.longest, t.covers, t.landed = nil, nil, nil, nil, nil
+	noPills(t)
+	fill(t)
+	drawMedal(t)
+	fitToast(t)
+	startLife(t)
+	toasts[#toasts + 1] = t
+	local buttons, sw, sh = toastPlace()
+	t.targetY = toastY(#toasts)
+	slideFrom(t, t.targetY + (toastX == 0 and toastTop == TOAST.top and 70 or 24), buttons or {}, sw, sh) -- starts a little above
+	A.FadeIn(t, 0.22)
+	layoutToasts()
+	toastHost.acc = 0.25 -- (what lies under it is looked at in the next frame, never in the middle of the click that made it)
+	return t
+end
+-- its words have a button more now
+local function redrawToast(t)
+	fitToast(t)
+	startLife(t)
+	toastPlace()
+	layoutToasts()
+end
+-- [end]
+
+-- (round 11) whether a toast is on screen (Net.Update waits for it to go before its own)
+function UI.ToastShowing() return #toasts > 0 end
+-- (cards clear) the toasts on screen, top first (a copy): UI.Bird draws its cards above one that lies over them
+function UI.ToastFrames()
+	local out = {}
+	for i, t in ipairs(toasts) do out[i] = t end
+	return out
 end
 
 -- Toast(text, kind, onClick, direct): kind "found", "summon", "request", "info", "fav", "watch", "warn",
@@ -528,7 +779,7 @@ end
 -- Held news comes back by itself, never as a pile: see holdNews. "update" returns nil, which Net.Update reads as "try again later". A
 -- held one returns nil.
 -- still (optional): for news, a function asked when a held note's turn comes; false drops it (the driver has gone offline since).
--- button (optional): { label, tip, fn }, a button at the toast's right (see showAction).
+-- button (optional): { label, tip, fn }, a button at the toast's right, or a list of them, under its words. The first is the main one.
 local BACKGROUND = { fav = true, favonline = true, watch = true, update = true, ask = true, advert = true, shards = true, offer = true, news = true }
 -- (2.9.5) with "Only when I open it" on, a note that offers something is not shown: a favourite online, riders looking for a driver, a
 -- group that needs a clicker. Kept: a place the player asked to be told about ("watch"), a newer Wuber ("update"), and everything while
@@ -599,22 +850,6 @@ local function holdNews(h)
 	waitForNews()
 end
 
--- (2.6.0) a toast's own button at its right, the same kind as Undo's (the favourite online toast's "Ride"). A click on it
--- takes the toast away and runs button.fn; a click on the rest of the toast still runs its onClick.
-local ACTION = { w = 66, h = 28, right = 12, gap = 10 }
-local function makeToastAction(t)
-	local b = T.Pill(t.card, "", "dark", ACTION.w, ACTION.h) -- the second button kind, like Undo
-	safeScript(b, "OnClick", function(self)
-		local fn = self.fn
-		self.fn = nil
-		for _, x in ipairs(toasts) do
-			if x == t then removeToast(t, true) break end
-		end
-		if fn then fn() end
-	end)
-	return b
-end
-
 local function normalizeButtons(button)
 	local out = {}
 	if type(button) ~= "table" then return out end
@@ -626,27 +861,6 @@ local function normalizeButtons(button)
 		if type(b) == "table" and (S(b.label) or S(b[1])) then out[#out + 1] = b end
 	end
 	return out
-end
-
-local function showAction(t, button)
-	local label = S(button.label) or S(button[1])
-	local fn = type(button.fn) == "function" and button.fn or (type(button.run) == "function" and button.run or (type(button[2]) == "function" and button[2] or nil))
-	if not t.action then
-		t.action = makeToastAction(t)
-	end
-	t.actions = t.actions or {}
-	t.actions[1] = t.action
-	t.action:ClearAllPoints()
-	t.action:SetPoint("RIGHT", t.card, "RIGHT", -ACTION.right, 0)
-	t.action:SetLabel(label)
-	T.Tip(t.action, label, S(button.tip))
-	t.action.fn = fn
-	t.action:Show()
-	T.GrowPill(t.action)
-	-- the toast's text keeps clear of the button's real width (it grows for a long word in another language)
-	local aw = math.max(ACTION.w, tonumber((t.action:GetWidth())) or 0)
-	t.text:SetPoint("RIGHT", t.card, "RIGHT", -ACTION.right - aw - ACTION.gap, 0)
-	t.room = TOAST_ROOM + 14 - ACTION.right - aw - ACTION.gap
 end
 
 function UI.Toast(text, kind, onClick, direct, button, still)
@@ -663,113 +877,39 @@ function UI.Toast(text, kind, onClick, direct, button, still)
 	return nil
 end
 
+-- a button's words and what it does, by name or by place
+local function buttonFn(b)
+	for _, key in ipairs({ "fn", "run", 2 }) do
+		if type(b[key]) == "function" then return b[key] end
+	end
+	return nil
+end
+-- the first is the one main button of the toast, the others are quiet
+local function fillButtons(t, buttons)
+	for i, b in ipairs(buttons) do
+		if not t.actions[i] then t.actions[i] = makePill(t, i == 1 and "primary" or "dark") end
+		showPill(t, t.actions[i], S(b.label) or S(b[1]), S(b.tip), buttonFn(b))
+	end
+	t.action = t.actions[1]
+end
+
 function showToast(text, kind, onClick, button, news, silent)
 	local spec = TOAST_KIND[kind or "info"] or TOAST_KIND.info
 	local t0 = now()
 	for _, x in ipairs(toasts) do
 		if x.message == text and t0 - (x.at or 0) < 2 then return x end -- no repeats
 	end
-	if not toastHost then buildToastHost() end
 	-- "CLICK THE PORTAL" jumps the queue and is not pushed off by a lesser toast while it stays
 	-- (prep-242 AU24-24) an Undo toast is never lost: it stacks under the portal toast instead of being dropped
 	local cur = toasts[1]
-	local stack = false
-	if cur and TOAST_KIND[cur.kind or ""] and TOAST_KIND[cur.kind].sticky and not spec.sticky
-		and t0 - (cur.at or 0) < (TOAST_KIND[cur.kind].stay or 4) then
+	if cur and cur.spec.sticky and not spec.sticky and t0 - (cur.at or 0) < (cur.spec.stay or 4) then
 		if kind ~= "undo" then return nil end
-		stack = true
-	end
-	if not stack then
+		if toasts[2] then removeToast(toasts[2], true) end
+	else
 		while #toasts >= 1 do removeToast(toasts[1], true) end
 	end
-	local t = table.remove(toastPool) or buildToast()
-	t.message, t.at, t.onClick, t.kind, t.tip = text, t0, onClick, kind or "info", nil
-	t.undoFn, t.room, t.extra, t.w, t.news = nil, nil, 0, TOAST_W, news
-	if t.undo then -- (decisions N) a toast that had the Undo button: a plain one again
-		t.undo:Hide()
-	end
-	if t.action then -- (2.6.0) a toast that had its own button: a plain one again
-		t.action:Hide()
-		t.action.fn = nil
-	end
-	for _, b in ipairs(t.actions or {}) do
-		b:Hide()
-		b.fn = nil
-	end
-	t.text:ClearAllPoints()
-	t.text:SetWidth(0)
-	t.text:SetPoint("LEFT", t.icon, "RIGHT", 12, 0)
-	t.text:SetPoint("RIGHT", t.card, "RIGHT", -14, 0)
-	Try(t.text, "SetJustifyV", "MIDDLE")
-	t.text:SetText(text)
-	local btns = normalizeButtons(button)
-	if #btns == 1 then
-		showAction(t, btns[1])
-		toastWiden(t)
-		t.h = toastHeight(t)
-		t:SetHeight(t.h)
-	elseif #btns > 1 then
-		t.text:ClearAllPoints()
-		t.text:SetPoint("TOPLEFT", t.card, "TOPLEFT", 55, -12)
-		t.text:SetPoint("TOPRIGHT", t.card, "TOPRIGHT", -14, -12)
-		Try(t.text, "SetJustifyV", "TOP")
-		toastWiden(t)
-		t.text:SetWidth((t.w or TOAST_W) - 69)
-		local drawn = W.Num(Try(t.text, "GetStringHeight")) or 0
-		local textH = math.max(20, math.ceil(drawn), toastTextLines(t) * TOAST_LINE)
-		local bx, by = 55, 12 + textH + 8
-		t.actions = t.actions or {}
-		for i, b in ipairs(btns) do
-			local pill = (i == 1 and t.action) or t.actions[i]
-			if not pill then
-				pill = makeToastAction(t)
-				if i == 1 then t.action = pill end
-				t.actions[i] = pill
-			end
-			local lbl = S(b.label) or S(b[1])
-			pill:SetLabel(lbl)
-			T.Tip(pill, lbl, S(b.tip))
-			pill.fn = type(b.fn) == "function" and b.fn or (type(b.run) == "function" and b.run or (type(b[2]) == "function" and b[2] or nil))
-			pill:Show()
-			T.GrowPill(pill)
-			local pw = math.max(ACTION.w, tonumber((pill:GetWidth())) or 0)
-			pill:ClearAllPoints()
-			pill:SetPoint("TOPLEFT", t.card, "TOPLEFT", bx, -by)
-			bx = bx + pw + 8
-		end
-		if bx + 6 > t.w then
-			t.w = bx + 6
-			t:SetWidth(t.w)
-			t.text:SetWidth(t.w - 69)
-		end
-		t.h = math.max(TOAST_H, by + ACTION.h + 12)
-		t:SetHeight(t.h)
-	else
-		toastWiden(t)
-		t.h = toastHeight(t)
-		t:SetHeight(t.h)
-	end
-	t.icon:SetVertexColor(T.RGB(spec.colour))
-	if spec.glyph then
-		T.SetIcon(t.glyph, spec.glyph)
-		t.glyph:SetVertexColor(T.RGB(LIGHT[spec.colour] and "ink" or "white"))
-		t.glyph:Show()
-		t.mark:Hide()
-	else
-		t.glyph:Hide()
-		t.mark:SetText(spec.text or "")
-		t.mark:SetTextColor(T.RGB(LIGHT[spec.colour] and "ink" or "white"))
-		t.mark:Show()
-	end
-	toasts[#toasts + 1] = t
-	toastPlace()
-	t.targetY = toastY(#toasts)
-	t.curY = t.targetY + (toastX == 0 and toastTop == TOAST_TOP and 70 or 24) -- starts a little above, slides down
-	t:ClearAllPoints()
-	t:SetPoint("TOP", UIParent, "TOP", toastX, t.curY)
-	t.curX = toastX
-	A.FadeIn(t, 0.22)
-	layoutToasts()
+	local t = drawToast(text, kind or "info", spec, function(x) fillButtons(x, normalizeButtons(button)) end)
+	t.at, t.onClick, t.news = t0, onClick, news
 	if spec.sound and not silent then W.Sound(spec.sound) end
 	local token = (t.token or 0) + 1
 	t.token = token
@@ -782,38 +922,24 @@ end
 -- (decisions N) Undo after a reset. UndoToast(text, undo): the toast with an "Undo" button at its right, for 10 s. A
 -- click on the button (or on the toast) runs undo() once and takes the toast away; when the toast goes by itself, or
 -- another toast replaces it, undo is dropped and the reset is final. Returns the toast (nil when none could show).
+local undoTip = W.LWords(function() return { tip = W.L["Puts back what was just reset."] } end)
 local function runUndo(t)
 	local fn = t.undoFn
 	if not fn then return end
 	t.undoFn, t.onClick = nil, nil
-	for _, x in ipairs(toasts) do
-		if x == t then removeToast(t, true) break end
-	end
+	if isUp(t) then removeToast(t, true, true) end
 	fn()
 end
 
 function UI.UndoToast(text, undo)
 	local t = UI.Toast(text, "undo")
 	if type(t) ~= "table" or type(undo) ~= "function" or not t.card then return t end
-	if not t.undo then
-		t.undo = T.Pill(t.card, W.L["Undo"], "dark", UNDO.w, UNDO.h) -- the second button kind: gold is only for a price and the one main button
-		t.undo:SetPoint("RIGHT", t.card, "RIGHT", -UNDO.right, 0)
-		T.GrowPill(t.undo)
-		safeScript(t.undo, "OnClick", function() runUndo(t) end)
-		T.Tip(t.undo, W.L["Undo"], UNDO.tip)
-	end
-	t.undo:Show()
-	-- (wave 4) the button grows for a long word in another language (T.Pill): the toast's text keeps clear of its real width
-	local uw = math.max(UNDO.w, tonumber((t.undo:GetWidth())) or 0)
-	t.text:SetPoint("RIGHT", t.card, "RIGHT", -UNDO.right - uw - UNDO.gap, 0)
-	t.room = TOAST_ROOM + 14 - UNDO.right - uw - UNDO.gap
-	t.undoFn, t.tip = undo, UNDO.tip
+	t.undo = t.undo or makePill(t, "dark") -- the quiet kind: gold is only for a price and the one main button
+	noPills(t)
+	showPill(t, t.undo, W.L["Undo"], undoTip.tip, function() runUndo(t) end)
+	t.undoFn, t.tip = undo, undoTip.tip
 	t.onClick = function() runUndo(t) end
-	toastWiden(t)
-	t.h = toastHeight(t)
-	t:SetHeight(t.h)
-	toastPlace()
-	layoutToasts()
+	redrawToast(t)
 	return t
 end
 
@@ -825,4 +951,3 @@ function UI.UndoPending()
 	return false
 end
 end -- the toasts
-
