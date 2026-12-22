@@ -2,7 +2,8 @@
 -- Purpose: Pin pool layout (Release, HideAll, PinLevel, Layout), book-from-the-map hover and clicks
 --   (M.PlaceUnderCursor, M.BookPlace), M.Refresh, the tick, OpenMap setup, M.Open (the one map opener), M.ShowDriver and wiring.
 -- API: M.PlaceUnderCursor, M.DriversTo, M.TagText, M.BookPlace, M.UpdateHover, M.Refresh, M.SetShown,
---   M.ShowDriver, M.Open, M.Veil, M.OnlyPill, M.redraws, M.RedrawSoon
+--   M.ShowDriver, M.Open, M.Veil, M.OnlyPill, M.redraws, M.RedrawSoon; (2.9.5) the nearest driver on OpenMap's dungeon
+--   card and the right-click on Wuber's button there (both given to OpenMap's own API, nothing hooked on the map)
 -- Internals: PinLevel
 -- Uses: UI.Map.Base, UI.Map.Pins, UI.Map.Route
 -- Later: UI.InFlight (Driver)
@@ -793,6 +794,76 @@ local function Tick(self, elapsed)
 	W.Safe("map tick", tickBody)
 end
 
+-- (2.9.5) OpenMap's dungeon card tells us the dungeon by the name the client shows (a wing: "Scarlet Monastery - Library",
+-- or "<name> (Scarlet Monastery - Library)" in another language). The game names an instance by its id
+-- (GetRealZoneText(id)), so the same id finds Wuber's own place for it in every language.
+local INSTANCE_PLACE = {
+	[33] = "Shadowfang Keep", [43] = "Wailing Caverns", [47] = "Razorfen Kraul", [48] = "Blackfathom Deeps",
+	[70] = "Uldaman", [90] = "Gnomeregan", [109] = "Sunken Temple", [129] = "Razorfen Downs",
+	[189] = "Scarlet Monastery", [209] = "Zul'Farrak", [229] = "Blackrock Mountain", [230] = "Blackrock Mountain",
+	[249] = "Onyxia's Lair", [289] = "Scholomance", [309] = "Zul'Gurub", [329] = "Stratholme", [349] = "Maraudon",
+	[409] = "Blackrock Mountain", [429] = "Dire Maul", [469] = "Blackrock Mountain", [509] = "Ahn'Qiraj", [531] = "Ahn'Qiraj",
+}
+
+local function DungeonPlace(name)
+	name = W.Str(name)
+	if not name or name == "" then return nil end
+	local p = W.ExactPlace(name)
+	if p then return p.kind == "dungeon" and p or nil end
+	if type(GetRealZoneText) ~= "function" then return nil end
+	for id, place in pairs(INSTANCE_PLACE) do
+		local ok, zone = pcall(GetRealZoneText, id)
+		zone = ok and W.Str(zone) or nil
+		if zone and zone ~= "" and name:find(zone, 1, true) then return W.ExactPlace(place) end
+	end
+	return nil
+end
+
+-- The open driver standing nearest to a place, on the same continent (among equals the first in the list's own order:
+-- the cheapest), or nil. Never me, never a hidden, busy or paused driver.
+local function NearestDriver(place)
+	local cont, px, py = W.PlaceWorld(place)
+	if not cont then return nil end
+	local best, bestD
+	for _, d in ipairs(Drivers()) do
+		if d.state == "open" and W.Num(d.price) and not (W.myKey and d.key == W.myKey) then
+			local c, x, y
+			if W.Num(d.mapID) and W.Num(d.x) and W.Num(d.y) then c, x, y = World(d.mapID, d.x, d.y) end
+			if not c then
+				local at = W.Str(d.dest) and W.ExactPlace(d.dest)
+				if at then c, x, y = W.PlaceWorld(at) end
+			end
+			if c == cont then
+				local dist = (x - px) ^ 2 + (y - py) ^ 2
+				if not bestD or dist < bestD then best, bestD = d, dist end
+			end
+		end
+	end
+	return best
+end
+
+-- the section on OpenMap's dungeon card: a title and one line, or nil (nobody near, a dungeon Wuber has no place for, or
+-- Wuber's drivers are switched off on the map). Asked by OpenMap whenever it fills the card.
+local function DungeonSection(info)
+	if not PinsOn() then return nil end
+	local list = type(info) == "table" and info.instances
+	if type(list) ~= "table" then return nil end
+	for _, inst in ipairs(list) do
+		local place = type(inst) == "table" and DungeonPlace(inst.name) or nil
+		local d = place and NearestDriver(place)
+		if d then
+			local name = W.ShowName(W.Str(d.name) or "?", "driver", "as")
+			return "Wuber", { W.Lf("Nearest driver: %s · %s · %s", name, W.PlaceLabel(W.Str(d.dest) or "?"),
+				"|cfff9c53e" .. W.Money(W.Num(d.price)) .. "|r") }
+		end
+	end
+	return nil
+end
+
+local function OpenWuber()
+	if W.UI and type(W.UI.Toggle) == "function" then W.Safe("window", W.UI.Toggle, true) end
+end
+
 local function SetupOpenMap()
 	if omDone then return end
 	local api = OM()
@@ -805,7 +876,17 @@ local function SetupOpenMap()
 			icon = MEDIA .. "pin",
 			get = function() return PinsOn() end,
 			set = function(on) M.SetShown(on) end,
+			-- (2.9.5; OpenMap's API version 5, an older one does not look at these two) on Wuber's button on its map
+			onRightClick = OpenWuber,
+			rightClickTip = W.L["open Wuber"],
 		})
+	end
+	if type(api.RegisterDungeonSection) == "function" then
+		W.Safe("map dungeon card", api.RegisterDungeonSection, "Wuber", function(info)
+			local ok, title, lines = pcall(DungeonSection, info)
+			if ok then return title, lines end
+			return nil
+		end)
 	end
 	if type(api.RegisterCallback) == "function" then
 		pcall(api.RegisterCallback, M, "OpenMap_ViewChanged", function()

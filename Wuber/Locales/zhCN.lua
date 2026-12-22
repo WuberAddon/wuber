@@ -5121,6 +5121,8 @@ L["Hide this card. It can come back the next time you log in."] = "隐藏这张�
 L["Shows the web address so you can copy it."] = "显示网址，方便你复制。"
 L["Shows how to get it running again."] = "显示如何让它重新运行。"
 L["%s accepts summons for you. To check the fare first, switch that off: %s"] = "%s 会替你接受召唤。 想先确认车费， 请在此关闭： %s"
+L["open Wuber"] = "打开Wuber"
+L["Nearest driver: %s · %s · %s"] = "最近的司机：%s · %s · %s"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper 已安装，但还没有此角色的司机列表。"
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "请通过时钟旁的图标打开它，勾选此角色，然后输入 /reload。"

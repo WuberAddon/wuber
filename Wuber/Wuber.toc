@@ -217,3 +217,4 @@ Stow\Games.lua
 UI\Stow\Card.lua
 UI\Stow\Stage.lua
 UI\Stow\List.lua
+UI\BagMarks.lua

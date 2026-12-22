@@ -5227,6 +5227,8 @@ L["Hide this card. It can come back the next time you log in."] = "Скрыть 
 L["Shows the web address so you can copy it."] = "Показывает адрес сайта, чтобы вы могли его скопировать."
 L["Shows how to get it running again."] = "Показывает, как снова его запустить."
 L["%s accepts summons for you. To check the fare first, switch that off: %s"] = "%s принимает призыв за вас. Чтобы сначала проверить тариф, отключите это здесь: %s"
+L["open Wuber"] = "открыть Wuber"
+L["Nearest driver: %s · %s · %s"] = "Ближайший водитель: %s · %s · %s"
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Wuber Helper is installed, but has no driver list for this character yet."] = "Wuber Helper установлен, но у него пока нет списка водителей для этого персонажа."
 -- L["Open it from its icon by your clock, tick this character, then type /reload."] = "Откройте его через значок у часов, отметьте этого персонажа, затем введите /reload."
