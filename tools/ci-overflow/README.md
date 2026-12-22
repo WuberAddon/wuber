@@ -1,7 +1,7 @@
 # CI overflow: the heavy checks on borrowed runners
 
-WuberAddon's own runners run 40 jobs at once; the wuber-garage organisation's run 60. A run of a pull request into main,
-or of a push to main, is split across both at the same time, whether or not either pool is busy: of its 33 heavy jobs, 13
+WuberAddon's own runners run 40 jobs at once; the wuber-garage organisation's run 60. A run of a pull request into main
+or into a long branch (`tools/long-branches.txt`), or of a push to main, is split across both at the same time, whether or not either pool is busy: of its 33 heavy jobs, 13
 run at home (suite 7 of 18, layout 4 of 9, languages 2 of 5) and 20 in the repository wuber-garage/wuber-overflow (suite 11,
 layout 5, layout-extra, languages 3). Both pools fill together and one run finishes sooner. quick, quick-changed, route,
 overflow-wait and all-checks always run at home.
@@ -30,7 +30,7 @@ overflow-wait and all-checks always run at home.
 | `all-checks` | the required check (`decide.py`): the home jobs green, and the overflow share green there or in `fallback` |
 
 Always home: forks and Dependabot (no secret), release pull requests (head release/...; they also run every check, whatever
-changed), pull requests into other branches, pushes other than main, the nightly run and runs by hand, a commit that changes
+changed), pull requests into any other branch, pushes other than main, the nightly run and runs by hand, a commit that changes
 checks-heavy.yml (until it is on main), a stale dispatcher heartbeat, and while the overflow already runs 4 borrowed runs.
 
 ## The switch
