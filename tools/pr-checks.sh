@@ -128,6 +128,13 @@ cd "$dir" || exit 2
 mkdir -p tests/out
 out=tests/out
 fail=0
+# a version 3 work branch (claude/300-...) may change only the files its part owns (tools/v3/README.md); any other branch: nothing happens here
+if [ "$plan" = 0 ] && [ -f tools/v3/owners.py ]; then
+  case "$(git symbolic-ref --short -q HEAD)" in
+    claude/300-base) ;;
+    claude/300-*) "$PY" tools/v3/owners.py check || { echo "pr-checks: FAIL: files this branch may not change (above)"; exit 1; } ;;
+  esac
+fi
 # the lab addon checked is the worktree's own (suite-par.sh would take the one beside the script that runs it)
 export WUBER_LAB_DIR="$PWD/lab/WuberLab"
 # 0. what the branch changed: committed since the merge base, uncommitted, and untracked (as added)

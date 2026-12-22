@@ -46,6 +46,7 @@ The full list is in `CODE-RULES.md`. The ones every session needs:
 | Scrub check (no personal data) | `scrub-check.py`, `scrub-patterns.public.txt` |
 | Lines no test protects (mutation run) | `tools/audit/README.md` |
 | Every helper script (surface guard, click ratchet, PR summary, probe import, evidence report) | `tools/README.md` |
+| Version 3 (branches `claude/300-...`): who owns which file, new and old tests, joining | `tools/v3/README.md` |
 
 To find code: search `ARCHITECTURE.md` for the screen, event or `W.`/`UI.`/`DR.`/`D.` name, then read only that module's file and its test (its `Test:` line). The header block at the top of each file is its contract.
 

@@ -385,18 +385,18 @@ end)
 -- W.GlowDriverRow reads it for the pay card's GLOW UP forecast; FX/Nameplates.lua GL.anyLit (two lines: is anybody lit, to run the
 -- sweep at all), GL.try and the sweep (a driver who just rose: the tier-up burst, and its glowRoseAt mark cleared). A told row may
 -- light the picture: shown only, never a toast, save, send, count, auto-pick, booking or payment change.)
-local READERS = { ["UI/Driver/Demand.lua"] = 1, ["UI/Driver/Reach.lua"] = 1, ["UI/Moments.lua"] = 1, ["UI/Stow/Card.lua"] = 2, ["Drive/AutoLines.lua"] = 1, ["Drive/AutoReply.lua"] = 2, ["Drive/Book.lua"] = 1, ["Drive/Leads.lua"] = 1, ["Drive/Log.lua"] = 1, ["Drive/Queue.lua"] = 1, ["FX/Nameplates.lua"] = 6, ["Net/Base.lua"] = 3, ["Net/Beacons.lua"] = 17, ["Net/Bounty.lua"] = 1, ["Net/BusyZones.lua"] = 1, ["Net/Clickers.lua"] = 1, ["Net/Discovery.lua"] = 14, ["Net/DriverList.lua"] = 8, ["Net/Explore.lua"] = 2, ["Net/Favourites.lua"] = 8, ["Net/Flights.lua"] = 8, ["Net/ForYou.lua"] = 4, ["Net/GroupFinder.lua"] = 1, ["Net/ChannelSlots.lua"] = 2, ["Net/Heard.lua"] = 3, ["Net/Inbox.lua"] = 4, ["Net/Outreach.lua"] = 7, ["Net/Provider.lua"] = 1, ["Net/Rides.lua"] = 8, ["UI/Bug.lua"] = 2, ["UI/Commands.lua"] = 1, ["UI/Driver/Sheets.lua"] = 1, ["UI/Kit.lua"] = 7, ["UI/Map/Base.lua"] = 6, ["UI/Minimap.lua"] = 1, ["UI/Rider/Home.lua"] = 2, ["UI/Rider/ListBar.lua"] = 3, ["UI/Rider/ScrollHop.lua"] = 5, ["UI/Secure.lua"] = 3, ["UI/Settings/Rows.lua"] = 1, ["UI/Window.lua"] = 1 }
-
 -- (2.9.0, UI/Bird.lua the realm type question: W.DriversSorted only asks whether anybody is listed, to leave the question
--- for later; a told row counts, as it only means no card: never a toast, save, send, count, auto-pick or booking. Its own
--- line, so two changes that each add a reader do not meet on the one long line above.)
-READERS["UI/Bird.lua"] = 1
-
+-- for later; a told row counts, as it only means no card: never a toast, save, send, count, auto-pick or booking.)
 -- (2.9.2, Places right now: Net/DriverList.lua quickSignature + PlaceSummary and UI/Driver/Demand.lua W.DriverList read W.drivers
 -- for the calm read-only view only: never a toast, save, send, count, auto-pick or booking.)
 -- (2.9.5: PlaceSummary asks whether my OWN key is in the table, so my own beacon is not counted twice; no other row is used)
-READERS["Net/DriverList.lua"] = 11
-READERS["UI/Driver/Demand.lua"] = 2
+-- The list itself is tests/net/driver-readers.txt, one reader a line, so that two changes that each add a reader do not clash
+-- (tools/v3/merge_lists.py). A new reader says there, in a few words, what it does with a told row.
+local READERS = {}
+for line in (assert(R.readFile(T.dir .. "/net/driver-readers.txt")) .. "\n"):gmatch("([^\n]*)\n") do
+	local rel, n = line:match("^([^#\t]+)\t(%d+)")
+	if rel then READERS[rel] = tonumber(n) end
+end
 
 test("rings rider: the readers of the driver table are the ones decided on: a new reader must be judged against a told row", function()
 	local files, root = R.wuberFiles()
@@ -425,7 +425,7 @@ test("rings rider: the readers of the driver table are the ones decided on: a ne
 		if not found[rel] then problems[#problems + 1] = rel .. ": decided " .. n .. ", found none" end
 	end
 	table.sort(problems)
-	eq(table.concat(problems, "\n"), "", "a reader of the driver table appeared or went: decide whether it may act on a told row (a row from hearsay: no toast, save, send, count, auto-pick, booking), put it in the reader table of 06-rider-side.md, then update READERS here")
+	eq(table.concat(problems, "\n"), "", "a reader of the driver table appeared or went: decide whether it may act on a told row (a row from hearsay: no toast, save, send, count, auto-pick, booking), put it in the reader table of 06-rider-side.md, then update tests/net/driver-readers.txt")
 end)
 
 -- The expiry pass is one takeover line in W.ExpireDrivers (Net.Rings asks Net.RingRider for a told row's life first): a row nobody
