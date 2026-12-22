@@ -285,6 +285,8 @@ part foundation
   owns   tests/fixtures/toc-order.txt
   owns   tests/lib/files.lua
   owns   tests/layout/engine.lua
+  owns   tests/layout/engine_test.lua
+  owns   tests/layout/inside.lua
   owns   tests/layout/run.lua
   owns   tests/layout/topmost.lua
   owns   tests/layout/routes.lua
@@ -292,6 +294,7 @@ part foundation
   owns   tools/layout-check.lua
   owns   tools/features.lua
   owns   tools/gallery*
+  owns   tools/test_gallery.py
   note   Wuber/** : No screen part owns this file. A new addon file is missing after a /reload, so put the code in a file you own; for a new feature see docs/FEATURES.md.
   note   tests/layout/** : Declare your screens in tests/gallery/screens/<your part>.lua: they are found by themselves.
 
