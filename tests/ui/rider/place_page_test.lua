@@ -97,7 +97,7 @@ test("ui.rider.place_page: UI.Show('place') opens place page, Request clicks Wub
 	local bs = W.Booking.State()
 	eq(bs.active, true, "clicking WuberRequestButton started booking")
 	eq(bs.place, "Booty Bay", "started for Booty Bay")
-	eq(bs.maxCopper, 100000, "started with maxCopper 10g (100000)")
+	eq(bs.maxCopper, 20000, "up to the 2g the button said")
 
 	-- Cancel and set limit to 1g when drivers are 12g/15g -> nobody under limit
 	W.Booking.Cancel()
